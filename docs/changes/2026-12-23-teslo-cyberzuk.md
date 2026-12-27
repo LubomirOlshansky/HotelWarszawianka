@@ -1,0 +1,1 @@
+- Bartek's dead TESŁO is now a Cyberżuk: an angular steel pickup you recognise at once, in the street and hanging under your helicopter.

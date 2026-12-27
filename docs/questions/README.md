@@ -20,7 +20,7 @@ section: In progress
 
 A Waiting entry joins the top of that list (newest first); an In progress row joins the end of the lane
 table. `python3 -I tools/pr_lists.py --check` checks the format (CI, every pull request; verify step
-`prlists`); the weekly bookkeeping fold (`python3 -I tools/changelog.py --fold`) moves them into
+`prlists`); the bookkeeping fold after a store build (`python3 -I tools/changelog.py --fold`) moves them into
 `docs/QUESTIONS.md` and deletes the files.
 
 Answering a question and freeing a lane (removing the lane's row once its item lands) still edit

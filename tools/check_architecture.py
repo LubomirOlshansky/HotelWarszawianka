@@ -25,7 +25,9 @@ Usage: python3 -I tools/check_architecture.py [--root=DIR | --selftest]
    Android). The landmark parts (every game/scripts/landmarks/*.gd but LANDMARK_BASES) each extend
    landmarks/shared.gd, are listed in landmarks.gd's PARTS (it loads them one at a time and calls
    into them with `_run`), define no function another part defines, and are never preloaded by
-   landmarks.gd, the bases or another part. game/tools/check_load_memory.gd measures the result.
+   any script under game/scripts/ (it would be compiled with main.tscn at the start; since 2026-12-26
+   not only landmarks.gd, the bases and the parts are held to it). Neither are the side scenes of
+   OPENED_LATER. game/tools/check_load_memory.gd measures the result.
 6. Android ids (2026-12-21, Play updates failing on the Nothing phone): the Android preset keeps the
    Play package id, and `tools/export_android.sh --apk` (debug key, for adb) builds under its own
    DEV_PACKAGE, never the Play id (a debug-signed install blocks Play's updates).
@@ -57,7 +59,9 @@ POLISH = re.compile("[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]")
 # and anything under landmarks/ count as signs too.
 SIGN_SCRIPTS = {"landmarks.gd", "storefronts.gd", "neon_signs.gd", "map_builder.gd", "map_icons.gd", "pixel_font.gd",
         # The 3D padel clubs' painted boards (WTS DESKA, PALETY PADEL · BŁONIA): signs on walls, not words said.
-        "padel3d/venue.gd", "padel3d/venue_deska.gd", "padel3d/venue_palety.gd"}
+        "padel3d/venue.gd", "padel3d/venue_deska.gd", "padel3d/venue_palety.gd",
+        # Lettering built into the quay plaque and the starter's pontoon.
+        "river/river_bank.gd", "river/river_model_fleet.gd"}
 
 # Boundaries at zero: (name, regex, whether the regex reads the strings, the scripts allowed). The
 # regex reads the code with comments and strings blanked, or with comments only blanked when the
@@ -86,6 +90,8 @@ WORKER_LIST = "game/tools/worker_main_thread.json"
 MAX_EXTENDS_DEPTH = 4
 MAX_CHAIN_LINES = 30000
 LANDMARK_BASES = {"landmarks/common.gd", "landmarks/shared.gd", "landmarks/jarmark_kit.gd"}
+# Side scenes `load()`ed when the player first opens them, so the start never compiles them.
+OPENED_LATER = ("padel_match.gd", "dawn_match.gd", "palm_tasting_ui.gd", "kemal_window_ui.gd", "lounge.gd")
 # TD-31 (docs/design/heights.md 4.2): the height readers only read. Every store they use is made at
 # setup (`_freeze_heights`) and saved in the prebuilt index, so a read on the streamer's worker and one
 # on the main thread never race (the NaN car, #880) and the phone reads what the bake made (#824).
@@ -186,7 +192,7 @@ RATCHETS = {
     "main.gd functions": (258, "band"),  # 252 + 6
     "main.gd _build_* lines": (1613, "band"),  # 1,573 + 40 after TD-4 b12 (the wiring of the kit is out; phase 2 next)
     "main.gd flags. reads": (470, "band"),  # 460 + 10 after TD-4 b12 (activities read their own; test flags in the harness)
-    "main.gd private busy tests": (4, "exact"),  # _free_block, _story_free, _world_free, _ev_free (TD-1)
+    "main.gd private busy tests": (3, "exact"),  # _free_block, _story_free, _world_free, _ev_free (TD-1)
     # TD-4 b (docs/design/wiring-out-of-main.md): an activity of the kit wires itself and main.gd joins
     # it with `_join` (or `_install`, then `_add`); this counts the calls still wired by hand (the two
     # tours share one). Measured on b1's head (2026-11-15): 12; on b2's: 11; on b3's: 10; on b4's: 9; on b5's: 8; on b6's: 7; on b7's: 6; on b8's: 4 (Łuber and the deliveries, two); on b9's: 3; on b10's: 2; on b11's: 1; on b12's: 0 (the rescue line, the last). It stays at 0.
@@ -197,7 +203,8 @@ RATCHETS = {
     # on 38754de; with plain fields (`wallet.zl +=`, 25) and in-place calls (`.erase(`, 9): 110 on 54d0e72.
     # A section with get/set/bump (wave 3) lowers it. 104 on 2026-12-04 (Astra S1 #3: tajny_klient.gd
     # writes its run's keys in one merge). 103 on 2026-12-07 (#1434: first10 marks through one `_keep`). 102 on 2026-12-10 (the beta card's beta_pick write retired).
-    "wallet writes outside wallet.gd": (102, "exact"),
+    # 99 on 2026-12-24 (Za deckami gone; its follower in Smoła keeps two values, not five).
+    "wallet writes outside wallet.gd": (98, "exact"),
     "wallet.gd public vars": (43, "exact"),  # top-level `var` without `_` (45 with _extra and _saved_frame)
 }
 
@@ -365,15 +372,19 @@ def chain_problems(scripts_dir: pathlib.Path, scripts: list[str]) -> list[str]:
     for name in listed:
         if f"landmarks/{name}.gd" not in texts:
             problems.append(f"landmarks.gd's PARTS names {name}, and there is no game/scripts/landmarks/{name}.gd (rule 5)")
-    for rel in ["landmarks.gd", "facade_kit.gd"] + sorted(LANDMARK_BASES) + parts:
-        if rel not in texts:
-            continue
+    # Every script of the game, not only the landmarks' own (2026-12-26): seven small ones preloaded a part
+    # for a constant or two, and each part was compiled with main.tscn at the start.
+    for rel in sorted(texts):
         # A preload line outside a comment (the code lines only: blanking every part is slow).
         code = "\n".join(ln.split("#", 1)[0] for ln in texts[rel].split("\n") if "preload" in ln)
         for part in parts:
             if re.search(r'\bpreload\s*\(\s*"res://scripts/' + re.escape(part) + '"', code):
                 problems.append(f"game/scripts/{rel} preloads the part {part}: landmarks.gd loads the parts one at a "
-                        "time (part_scripts), and what two parts share goes to landmarks/shared.gd (rule 5)")
+                        "time (part_scripts), and what two parts or the game share goes to landmarks/shared.gd (rule 5)")
+        for late in OPENED_LATER:
+            if f'"res://scripts/{late}"' in code:
+                problems.append(f"game/scripts/{rel} preloads {late}: it loads when the player first opens it, "
+                        "not with the start (rule 5, OPENED_LATER)")
     return problems
 
 
@@ -618,6 +629,9 @@ def selftest() -> int:
             ("landmarks/row_237.gd", "\nfunc _build_kemal(_s: Dictionary) -> void:\n\tpass\n", "func _build_kemal is in both"),
             ("landmarks/row_237.gd", "\nconst _SELFTEST_PART := preload(\"res://scripts/landmarks/centre.gd\")\n",
                 "game/scripts/landmarks/row_237.gd preloads the part landmarks/centre.gd"),
+            ("eggs.gd", "\nconst _SELFTEST_PART := preload(\"res://scripts/landmarks/river.gd\")\n",
+                "game/scripts/eggs.gd preloads the part landmarks/river.gd"),
+            ("main.gd", "\nconst _SELFTEST_LATE := preload(\"res://scripts/lounge.gd\")\n", "any:game/scripts/main.gd preloads lounge.gd"),
             ("landmarks/row_237.gd", "\n# preload(\"res://scripts/landmarks/centre.gd\") in a comment\n", ""),
         ]
         for rel, change, want in cases:

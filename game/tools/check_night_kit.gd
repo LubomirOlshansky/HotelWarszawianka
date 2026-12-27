@@ -19,8 +19,8 @@ const SHADER := "res://shaders/building.gdshader"
 const ALL_NIGHT := ["0.85 * lights_on"]
 ## Position, normal, colour, UV and material stream at 5c100c1.
 const KEEP_MESH := {
-	"palace": "cf93d9b88cc70379a32f64df467147b72c7e551309999b31fd775992eaec465e",
-	"zlota44": "9dabe07841aebe53e54e207d2fbcbd42c9f1339d4e93d7550fe3e7ab17d5b698",
+	"palace": "20aeb74884b653bbb12ad7f64d2c9ec1595ae4992234e59dc70d8bace3cb74c5",  # 2026-12-25: the south porches
+	"zlota44": "94817ffd1ed87ae83b2f9da060cc57a2e208c5fc21ad8f958b54b6e05ce96089",  # 2026-12-25: the outline measured from the 3D view
 	"warsaw_towers": "dd645540f0c544f1099468685089fd0767c8c5c9aed0e6a7ccdd97597efdb851",
 	"asbud": "ae2b989080b5be5acfa6f1661694ab3ea4fb24230c3ce9661bb17ce60c73bde6",
 }
@@ -88,6 +88,7 @@ func _initialize() -> void:
 	_check_occupancy(code, sunset)
 	_check_houses()
 	_check_crowns()
+	_check_reel_sites()
 	_check_tall_fallback()
 	if _fails.is_empty():
 		print("check_night_kit: OK")
@@ -316,7 +317,7 @@ func _check_crowns() -> void:
 	var ribbon := KIT.skin_use(KIT.S_RIBBON, KIT.Use.OFFICE)
 	var walls := {
 		"q22": {Color("#40464b"): stone},
-		"rondo1": {Color("#3b4147"): stone},
+		"rondo1": {Color("#6c6561"): stone},
 		"skyliner": {Color("#1e2226"): stone},
 		"unit": {Color("#1b1e22"): stone, Color("#20252c"): stone},
 		"wtt": {Color("#c5c6c5"): tile},
@@ -346,6 +347,44 @@ func _check_crowns() -> void:
 	_check_b1a_uses(marks)
 	_check_b1b_uses(marks)
 	_check_keep(marks)
+	map.free()
+
+
+## The reel's light table (facade_kit.gd `reel_sites`): a filmed site builds the same geometry with
+## every listed pane dark, each row can be lit from its place and size alone, and a game build lists nothing.
+func _check_reel_sites() -> void:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	if not data is Dictionary:
+		return  # _check_crowns says so
+	var map := Fakes.BuilderMap.new()
+	var landmarks: GDScript = load("res://scripts/landmarks.gd")
+	for key: String in ["smolna_10", "smolna_10a", "szczygla_slab", "foksal_10", "foksal_city", "okolnik_9", "okolnik_9a", "szczygla_8",
+			"kopernika_6", "kopernika_8"]:
+		var plain := CrownRecorder.new()
+		landmarks.new(map, data).build(plain, Rect2(), key)
+		KIT.reel_sites = {key: []}
+		var filmed := CrownRecorder.new()
+		landmarks.new(map, data).build(filmed, Rect2(), key)
+		var rows: Array = KIT.reel_sites[key]
+		KIT.reel_sites = {}
+		if plain.pos != filmed.pos:
+			_fails.append("%s: the reel's switch changes its shape" % key)
+			continue
+		var changed := 0
+		for i in range(0, plain.pos.size(), 3):
+			if not is_equal_approx(plain.codes[i], filmed.codes[i]):
+				changed += 1
+			if filmed.codes[i] >= KIT.M_LAMP and filmed.codes[i] < KIT.M_LAMP + 1.0:
+				_fails.append("%s: a lamp at %s still glows for the reel" % [key, filmed.pos[i]])
+				break
+		if rows.is_empty() or changed == 0:
+			_fails.append("%s: the reel's switch lists %d panes and darkens %d triangles" % [key, rows.size(), changed])
+		for row: Dictionary in rows:
+			var facing: Vector3 = (row["right"] as Vector3).cross(row["up"])
+			if row["face"] == "" or row["w"] <= 0.0 or row["h"] <= 0.0 or facing.dot(row["out"]) < 0.99:
+				_fails.append("%s: a reel pane without a face, a size or a front: %s" % [key, row])
+				break
+		print("check_night_kit reel: %s lists %d panes" % [key, rows.size()])
 	map.free()
 
 
@@ -379,7 +418,7 @@ func _check_tower_uses(marks: RefCounted, towers: Array) -> void:
 		_fails.append("kit_front lost the office profile on the return")
 
 	var offices := ["gpxz", "v_tower", "prosta_office", "gbc", "intraco", "intraco_prime",
-			"central_point", "blk_238169923", "blk_238772839", "blk_105154470",
+			"central_point", "pepeo_tower", "blk_238772839", "blk_105154470",
 			"blk_947207791", "blk_947207792"]
 	var seeded := ["blk_31002630", "blk_305521858"]
 	var service := {
@@ -414,8 +453,8 @@ func _check_tower_uses(marks: RefCounted, towers: Array) -> void:
 			var mode := rec.codes[i]
 			if key in offices and int(mode) == int(KIT.M_PANE):
 				var cls := int(KIT.unpack_pane(mode).x)
-				if key == "blk_238169923" and cls != KIT.PANE_OFFICE_ROOM:
-					seen["imported panes outside the office-room class"] = true
+				if key == "pepeo_tower" and cls != KIT.PANE_OFFICE_ROOM:
+					seen["panes outside the office-room class"] = true
 				if cls == KIT.PANE_HOME:
 					seen["home-class panes on office faces"] = true
 				found_office = found_office or cls in [KIT.PANE_OFFICE, KIT.PANE_OFFICE_ROOM]
@@ -539,13 +578,13 @@ func _check_b1b_uses(marks: RefCounted) -> void:
 	if office_panes == 0 or not m32.codes.has(KIT.M_PAVILION):
 		_fails.append("m32 needs office panes and its warm lobby")
 
-	var sign := CrownRecorder.new()
+	# PEPEO ŻUBR's name is part of its crown: a sign record would hang on the wide base's outline,
+	# in the air beside the shaft (F, 2026-12-22).
+	var bank := CrownRecorder.new()
 	var first_sign: int = marks.signs.size()
-	marks.build(sign, Rect2(), "pepeo_tower")
-	var crown: Array = marks.signs.slice(first_sign)
-	if not sign.pos.is_empty() or crown.size() != 1 or crown[0][0] != "PEPEO ŻUBR" \
-			or not is_equal_approx((crown[0][1] as Vector3).y, 77.22527):
-		_fails.append("pepeo_tower must retain the imported block's existing sign record")
+	marks.build(bank, Rect2(), "pepeo_tower")
+	if bank.pos.is_empty() or marks.signs.size() != first_sign:
+		_fails.append("pepeo_tower must build its whole body, with its name on the crown and no sign record")
 
 
 func _service_material(mode: float) -> bool:

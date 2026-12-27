@@ -1,0 +1,1 @@
+- The next city videos show the stadium on Łazienkowska before kick-off: children with a giant Warsaw flag, flags all over the stands, and a courier who picked the wrong shortcut.

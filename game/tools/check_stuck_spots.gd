@@ -235,13 +235,11 @@ const SPOTS := [
 	[-1619.2, 688.3, -129.0, 8.0, 3.0, 0.0, "WKD slot's east end, west-south-west over the plaza above the tunnel", null, false, 99.0, 11.0],
 	[-1623.0, 694.0, -120.0, 8.0, 3.0, 0.0, "WKD slot's east end, from the plaza along the tunnel's roof", null, false, 99.0, 11.0],
 	[-1612.0, 692.0, -150.0, 8.0, 3.0, 0.0, "WKD slot's east end, from the car park's edge towards the slot's mouth", null, false, 99.0, 11.0],
-	# Mirek's workshop on Grzybowska (F, 2026-12-21: "I can't enter"): the plot is a fenced building site in
-	# OpenStreetMap and its fence stood solid across the forecourt (landmarks.gd site_free opens it).
-	# Up the driveway to the bay, from the pavement where F's car stood (on the old map both slide along the
-	# fence and never reach the bay), and back out through the front (stopped by it).
-	[-1720.8, -254.4, 150.0, 7.0, 2.4, 0.5, "Mirek's workshop, off Grzybowska up the driveway to the bay", -156.0, false, null, null, [-1727.0, -235.0, 2.0]],
-	[-1723.9, -246.2, -135.0, 6.0, 1.3, 0.6, "Mirek's workshop, from the pavement (F's spot) to the bay", -135.0, false, null, null, [-1730.0, -238.3, 2.5]],
-	[-1730.0, -238.3, -30.0, 6.0, 1.2, 0.6, "Mirek's workshop, from the bay straight out to Grzybowska"],
+	# Mirek's workshop on Emilii Plater (F, 2026-12-22; on Grzybowska before, F 2026-12-21: "I can't enter"): the
+	# plot has a solid hoarding on all four sides in OpenStreetMap (landmarks.gd site_free opens it). From the
+	# carriageway over the pavement and between the portal's pylons onto the platform, and straight back out.
+	[-1445.3, 113.8, -108.9, 8.0, 2.6, 0.5, "Mirek's workshop, off Emilii Plater through the portal to the platform", -108.9, false, null, null, [-1484.1, 127.1, 2.5]],
+	[-1484.1, 127.1, 71.1, 8.0, 3.8, 0.5, "Mirek's workshop, from the platform straight out to Emilii Plater", 71.1],
 	# Kino Muranów's forecourt (F, 2026-12-20: the doors were buried two thirds deep by the grid's ramp,
 	# the side stairs a sloped slab). The forecourt is now a flat floor at the sill (8.10) with its own
 	# rings along the wings (map_builder.gd SUNKEN km_*), the flights are the site's (muranow.gd
@@ -255,6 +253,11 @@ const SPOTS := [
 	[-1646.2, -1185.3, 331.0, 6.0, 3.0, 0.0, "Kino Muranów, into the south side flight's foot", 331.0, false, 9.9, 8.6],
 	[-1678.0, -1244.3, 331.0, 8.0, 2.2, 0.0, "Kino Muranów, along the north wing's arcade front", 331.0, false, 9.6, 8.5],
 	[-1639.5, -1174.2, 151.0, 8.0, 2.2, 0.0, "Kino Muranów, along the south wing's arcade front", 151.0, false, 10.3, 8.65],
+	# The car park beside Młotek (F, 2026-12-22, tools/mlotek_carpark.py): 83 parked cars, posts and lamps
+	# along three aisles. In from Smolna, straight up each aisle to its far end without touching a bumper.
+	[84.0, 77.7, 71.6, 6.0, 1.6, 0.9, "Młotek's car park, in from Smolna along the north aisle", null, false, null, null, [99.6, 72.4, 2.5]],
+	[90.0, 93.3, 71.8, 6.0, 2.4, 0.9, "Młotek's car park, up the middle aisle", null, false, null, null, [120.0, 83.4, 2.0]],
+	[95.0, 109.2, 71.9, 6.0, 2.4, 0.9, "Młotek's car park, up the south aisle by the blue bays", null, false, null, null, [125.0, 99.2, 2.0]],
 	# The houses over the W-Z tunnel by Plac Zamkowy (F's recording, 2026-12-20): from the square west into
 	# each house's east wall. Fields 10, 11 and 12 are inert; the 13th is the house's inside, shrunk 1.5 m.
 	[-724.0, -1404.0, 270.0, 8.0, 3.0, 0.0, "Houses by Plac Zamkowy, west into the south house's east wall", null, false, 9999.0, -9999.0, null, [-745.0, -1408.0, -735.0, -1400.0]],

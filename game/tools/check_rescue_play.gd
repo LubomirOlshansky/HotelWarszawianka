@@ -194,7 +194,7 @@ class RescueHud extends Fakes.Hud:
 				out.append("%s %.2f,%.2f,%.2f w%s p%d c%s s%s r%.2f ring%s col%s per%s [%s]" % [
 						"B%d" % i, b.global_position.x, b.global_position.y, b.global_position.z, str(b.visible).left(1) + str(b.get("waving")).left(1),
 						int(b.get("pattern")), (b.get("_colour") as Color).to_html(), b.call("shown_colour").to_html(), float(b.get("_ring_radius")),
-						str((b.get("_ring") as Node3D).visible).left(1), str((b.get("_column") as Node3D).visible).left(1),
+						str((b.get("_ring") as Node3D).visible).left(1), str((b.get("_ring") as Node3D).visible).left(1),
 						str((b.get("_person") as Node3D).visible).left(1), ",".join(clothes)])
 		out.append("buzz %d %d %.2f" % [Haptics.count, Haptics.last_ms, Haptics.last_amp])
 		Haptics._last_usec = -Haptics.GAP_USEC
@@ -1123,7 +1123,6 @@ const NO_ROOFS := [[Rect2(1990.0, 1990.0, 1.0, 1.0), 0.0]]
 ## The hospital's door in the rig, and what the status line says at the hold.
 const DOOR := Vector3(810, 0, 0)
 const HOLD_DROP := "Nie ruszaj się… przekazujemy"
-const HOLD_PICK := "Nie ruszaj się… zabieramy"
 
 
 ## A small city for a lab: `roads`, `landmarks` and `pois` and, unless `hospital` is off, the rig's one hospital

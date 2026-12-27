@@ -65,13 +65,147 @@ func _check_sign(digest: PackedStringArray) -> void:
 	for h: float in want:
 		if Buses.sign_on(h) != want[h]:
 			problems.append("N sign at %.2f: %s, want %s" % [h, Buses.sign_on(h), want[h]])
-	var day: ArrayMesh = Models.bus_mesh()
-	var night: ArrayMesh = Traffic.night_bus_mesh()
+	var mask := ["#..#", "##.#", "#.##", "#..#", "#..#"]
+	for y in mask.size():
+		for x in 4:
+			var pixel := Vector2i(x, y)
+			var on := Traffic.N_GLYPH.any(func(rect: Rect2i) -> bool: return rect.has_point(pixel))
+			if on != (mask[y][x] == "#"):
+				problems.append("N sign changed its pixel mask at %s" % pixel)
+	for rich in [false, true]:
+		var day := Models.bus_mesh(rich)
+		var night := Traffic.night_bus_mesh(rich)
+		var added := (night.surface_get_array_index_len(0) - day.surface_get_array_index_len(0)) / 3
+		if night.get_surface_count() != 1 or added != 40:
+			problems.append("night bus: %d surfaces, %d added triangles (want 1 and 40)" % [night.get_surface_count(), added])
+		if Traffic.night_bus_mesh(rich) != night or Models.bus_mesh(rich) != day:
+			problems.append("BUS day and night must be cached at each detail")
+		_check_sign_emission(day, night, rich)
+		for which in 3:
+			_check_shell(which, rich)
+			_check_sign_faces(which, rich)
+	digest.append("N sign 22:30-05:00, four 10-triangle signs")
+
+
+func _check_shell(which: int, rich: bool) -> void:
+	var body := Models.bus_shape(which, rich)
+	var span: Vector3 = Models.TRAFFIC[Traffic.Kind.BUS][which]["size"]
+	var fire := which == Models.BUS_FIRE
+	var artic := which == Models.BUS_ARTIC
+	var axles := [-2.9, 2.0, 3.25] if fire else [-6.9, 0.4, 7.4] if artic else [-3.3, 2.6]
+	var doors := 0
+	var ribs := 0
+	var bellows_min := Vector3.INF
+	var bellows_max := -Vector3.INF
+	var rungs := 0
+	var tyres := {}
+	var front := INF
+	var rear := -INF
+	for i in range(0, body.pos.size(), 3):
+		if body.pos[i] == body.pos[i + 1]:
+			continue
+		var colour := body.col[i]
+		for j in range(i, i + 3):
+			var v := body.pos[j]
+			front = minf(front, v.z)
+			rear = maxf(rear, v.z)
+			if colour == Models.TYRE:
+				for axle: float in axles:
+					if absf(v.z - axle) < 0.6:
+						var key := Vector2(axle, signf(v.x))
+						tyres[key] = minf(float(tyres.get(key, INF)), v.y)
+			if colour == Color("#1c1d20"):
+				bellows_min = bellows_min.min(v)
+				bellows_max = bellows_max.max(v)
+		if colour == Color("#2d3640") and body.pos[i].x > 1.25:
+			doors += 1
+		if colour == Color("#34363b") and body.pos[i].z > 3.0 and body.pos[i].z < 3.7:
+			ribs += 1
+		if colour == Color("#c9ccd1") and absf(body.pos[i].x) == absf(body.pos[i + 1].x) 				and absf(body.pos[i].x) > 0.44 and absf(body.pos[i].x) < 0.46:
+			rungs += 1
+	if absf(front + span.z * 0.5) > 0.18 or absf(rear - span.z * 0.5) > 0.18:
+		problems.append("BUS shape %d: length %.2f (want %.2f plus bumper trim)" % [which, rear - front, span.z])
+	if doors != (0 if fire else 6) or ribs != (8 if artic else 0) or rungs != (18 if fire else 0):
+		problems.append("BUS shape %d: %d right-side door, %d bellows rib and %d rung triangles" % [which, doors, ribs, rungs])
+	if artic:
+		if not bellows_min.is_equal_approx(Vector3(-1.15, 0.9, 2.95)) \
+				or not bellows_max.is_equal_approx(Vector3(1.15, 3.0, 3.75)):
+			problems.append("articulated bus: bellows envelope is %s to %s" % [bellows_min, bellows_max])
+	elif bellows_min != Vector3.INF:
+		problems.append("BUS shape %d: bellows shell is visible" % which)
+	for axle: float in axles:
+		for side: float in [-1.0, 1.0]:
+			var bottom: float = tyres.get(Vector2(axle, side), INF)
+			if absf(bottom) > 0.001:
+				problems.append("BUS shape %d: axle z=%.2f side %+.0f tyre bottom is %s" % [which, axle, side, bottom])
+
+
+func _check_sign_faces(which: int, rich: bool) -> void:
+	var body := Models.bus_shape(which, rich)
+	var night := Traffic._night_bus_shape(which, rich)
+	var first := body.pos.size()
+	var last := night.pos.size()
+	if last - first != 120:
+		problems.append("BUS shape %d: wrong N sign allocation" % which)
+		return
+	for sign in 4:
+		var i := first + sign * 30
+		if which == Models.BUS_FIRE:
+			for j in range(i, i + 30):
+				if night.pos[j] != night.pos[i]:
+					problems.append("fire engine: N sign is visible")
+					return
+			continue
+		var out: Vector3 = [Vector3.LEFT, Vector3.RIGHT, Vector3.BACK, Vector3.FORWARD][sign]
+		var plate := night.pos[i]
+		var across := Vector3.BACK if sign < 2 else Vector3.RIGHT
+		var footprint := Rect2(Vector2(plate.dot(across), plate.y), Vector2.ZERO)
+		for j in range(i, i + 6):
+			var v := night.pos[j]
+			footprint = footprint.expand(Vector2(v.dot(across), v.y))
+			if night.nrm[j].dot(out) < 0.99 or night.uv[j].x != Models.FIXED \
+					or absf((v - plate).dot(out)) > 0.0001:
+				problems.append("BUS shape %d: invalid N plate %d" % [which, sign])
+				break
+		var clearance := _plate_clearance(body, footprint, plate.dot(out), across, out)
+		if clearance == INF or clearance < 0.001:
+			problems.append("BUS shape %d: N plate %d has %s m exterior clearance" % [which, sign, clearance])
+		for j in range(i + 6, i + 30):
+			if night.uv[j].x != Models.LIT_SIGN or not is_equal_approx((night.pos[j] - plate).dot(out), 0.006):
+				problems.append("BUS shape %d: N pixels missing or behind plate %d" % [which, sign])
+				break
+
+
+## Project shell triangles into the sign plane. The closest point of each
+## overlap gives clearance, including glazing that covers only part of the plate.
+func _plate_clearance(body: Models.Shape, plate: Rect2, depth: float, across: Vector3, out: Vector3) -> float:
+	var corners := PackedVector2Array([plate.position, Vector2(plate.end.x, plate.position.y),
+			plate.end, Vector2(plate.position.x, plate.end.y)])
+	var clearance := INF
+	for i in range(0, body.pos.size(), 3):
+		var a := body.pos[i]
+		var b := body.pos[i + 1]
+		var c := body.pos[i + 2]
+		var normal := (b - a).cross(c - a)
+		var normal_depth := normal.dot(out)
+		if absf(normal_depth) < 0.000001:
+			continue
+		var triangle := PackedVector2Array([Vector2(a.dot(across), a.y), Vector2(b.dot(across), b.y),
+				Vector2(c.dot(across), c.y)])
+		for overlap: PackedVector2Array in Geometry2D.intersect_polygons(corners, triangle):
+			for point in overlap:
+				var offset := across * point.x + Vector3.UP * point.y
+				var surface_depth := normal.dot(a - offset) / normal_depth
+				clearance = minf(clearance, depth - surface_depth)
+	return clearance
+
+
+func _check_sign_emission(day: ArrayMesh, night: ArrayMesh, rich: bool) -> void:
 	var dv := (day.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	var nv := (night.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	if night.get_surface_count() != 1 or nv <= dv:
 		problems.append("night bus: %d surfaces, %d vertices (the day bus %d)" % [night.get_surface_count(), nv, dv])
-	if Traffic.night_bus_mesh() != night:
+	if Traffic.night_bus_mesh(rich) != night:
 		problems.append("night bus: made again (not cached)")
 	var base_indices: PackedInt32Array = day.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
 	var arrays := night.surface_get_arrays(0)
@@ -91,7 +225,6 @@ func _check_sign(digest: PackedStringArray) -> void:
 				signs += 1
 		if (signs > 0) != (shape != Models.BUS_FIRE):
 			problems.append("night sign: shape %d has %d visible sign triangles" % [shape, signs])
-	digest.append("N sign 22:30-05:00, bus +%d vertices" % (nv - dv))
 
 
 func _bus_vertex(vertices: PackedVector3Array, arrays: Array, shape: int, index: int) -> Vector3:

@@ -1,0 +1,2 @@
+part: 4
+| 24zzcow1 | Once on an Android phone and once on an iPhone, before a build with the pixel scenes: start with `--cow=film`; then QUESTS, HELICOPTER, "The flying cow", fly Mućka from the beach to the roof | the three pixel scenes are sharp and the game comes back after each; the rope's green, yellow and red read in daylight, she hangs smoothly, and over the ring she goes down while the helicopter keeps its height | the flying cow |

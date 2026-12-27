@@ -54,7 +54,6 @@ const Access := preload("res://scripts/access.gd")
 const H := 216
 const MIN_W := 384
 const PX := 2
-const HORIZON := 78.0
 const ROAD_Y := 112.0
 const PAVE_Y := 146.0
 const FEET := 196.0
@@ -190,7 +189,6 @@ const KRAFT := [Color("#c8a06a"), Color("#a07a48"), Color("#dcbc88")]
 ## The bun (the default dish, F's "buła taka nie za sucha"): crust, shade, the lit top; and its napkin.
 const BUN := [Color("#e0a556"), Color("#b87a34"), Color("#f6cb84")]
 const PAPER := [Color("#f2eee6"), Color("#cfc8ba"), Color("#ffffff")]
-const NICKS := [Kit.GO, CYAN, GOLD, Color("#ff7ab8"), Color("#ffa35c")]
 
 ## The floaters' sprites: a heart and a little kebab, a "#" a lit pixel.
 const HEART := [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."]

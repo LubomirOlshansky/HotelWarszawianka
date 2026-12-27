@@ -1,61 +1,86 @@
-# Academy of Fine Arts, Wybrzeże Kościuszkowskie 37: spec
+# Academy of Fine Arts, Wybrzeże Kościuszkowskie 37 and 39: spec
 
-Site key `asp37` in `game/scripts/landmarks.gd` (`_find_asp37`, `_build_asp37`). Written 2026-11-13
-from the mapped outlines and sixteen Commons photos of Nos. 37 and 41 (gathered on the Mac into the
-gitignored refs/asp37/, with its REPORT.md). Reference only, not in the repository. Not the
-Krasiński-Czapski palace on Krakowskie Przedmieście (that is `czapski`). Dimensions are estimates
-from the photos.
+Site key `asp37` in `game/scripts/landmarks/powisle.gd` (`_find_asp37`, `_build_asp37`,
+`_asp_head`). First written 2026-11-13 from sixteen Commons photos; rebuilt 2026-12-22 from the 3D
+view for the still reel (F's frame 9818): the first model was two flat-topped prisms of the mapped
+outlines, the street wing in dark glass, which the real one is not. Not the Krasiński-Czapski palace on
+Krakowskie Przedmieście (that is `czapski`).
 
 ## 1. Identity
 
-The Powiśle campus of the Academy: the 1911-14 school (Alfons Gravier) in cream-peach render with
-white columns and cornices under a dark zinc roof, and JEMS Architekci's four-storey wing running
-along its side, cream render bands alternating with tall reflective glass strips under a grey zinc
-top floor. What makes a passer-by say it: the warm old front next to the glass-and-cream wing.
+1. **JEMS's street bar (2013)**: pale concrete, one long dark window band under the roof, slit windows.
+2. **A ribbed zinc box** set back on the bar's roof, the studios stepping back behind it.
+3. **The 1911-14 school**: white Ionic columns and an arched window to the river, and a long range behind it under a steep zinc roof with five big roof lights on its north slope.
 
 ## 2. Massing
 
-The mapped outlines. The old school three storeys to 12.4 m with a roof stepping in twice to 15.4 m;
-the new wing four storeys, 16.2 m.
+3D check: refs/bank/3dtiles/bank_top.png 2026-12-22
+
+Heights are over the lowest ground under the building; the roofs are GUGiK's 2018 laser model
+(`tools/massing_parts.py 330,-660,560,-440 --heights`) where it covers the building.
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| Street bar | one outline, h 10.9 | 10 m deep, level with No. 41's roof | fixed: 17.8 m, carried on to No. 41's wall |
+| Zinc box | none | about 5.5 m over the bar, set back | fixed: to 23.2 m |
+| Studios | the same outline | stepped back from the street, stone garden side | fixed: 19.2 m |
+| School range | h 14.2 | 51 x 15 m, ridge 27 to 28 m (GUGiK) | fixed: zinc from 15.6, eave 19.4, ridge 26.8 m |
+| School head | h 14.2 | 23 m (GUGiK), hipped | fixed: eave 17.6, roof to 22.6 m |
+| Round stair on the school's south side | in the outline | a round bay | differs: left out, hidden in the court from every street |
 
 ## 3. Facade, base to top
 
-Old school: dark plinth 1 m, cream-peach render with punched windows, a white cornice 0.6 m, then
-two zinc steps. New wing: dark reflective glass up to the top floor, a cream band 0.9 m at each of
-the three floor lines, a dark plinth, the top floor 3.8 m in grey zinc.
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| Street bar | north-east | 225 | refs/wk39/street/map_1135892206924064.jpg | yes | band, slits, lower ribbon, entrance |
+| School front | north-east | 225 | refs/asp37/Akademia_Sztuk_Pi_knych_ul._Wybrze_e_Ko_ciuszkowskie_2021.jpg | yes | columns, arched window, attic row |
+| Garden side | north-west | 135 | refs/wk39/street/map_1135892206924064.jpg | no | not seen from the street: stone, slits and roof kerbs after the 3D view |
+| Court | south | 0 | refs/asp37/Wybrze_e_Ko_ciuszkowskie_39.jpg | no | glass wall opposite the school's studio bays |
+
+Bar: band 29 x 3.7 m at 12.4 m, five slits 0.65 x 3.8 m beside it, a row of 2.6 m slits under it.
+School: cream ground floor, white piers and columns to 14 m, five attic windows, zinc eave.
 
 ## 4. Roof
 
-Old school: dark zinc, two inset steps, flat grey cap. New wing: zinc to the flat grey cap.
+Bar and studios flat; the box with a white kerb and ribs every 1.5 m; the range a steep gable with
+five roof lights on the north slope; the head a low hip.
 
 ## 5. Colour and material
 
-Render #e2cbae, cream #e6d8be, zinc #596066, glass #4d6670, plinth #625d55.
+Concrete #c9c5bb, zinc #6d7680, roof #59636f, deck #b7a899, band #3d3a38, cream #ecd3b0, white
+#efece5. No new material.
 
-## 6. Ground and night
+## 6. Ground
 
-Both collide. Windows follow the building shader's night rule.
+Every volume collides as built.
 
-## 7. Detail level and budget
+## 7. Night and hours
 
-L2, budget 1600 triangles (measured 1316). One surface with the city.
+Night check: no night photo (none found with an open licence), family default
 
-## 8. Parts table
+Family: residential grid
+
+Profile: office_rows
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| none | the panes only, lit by chance | mixed | office hours, a few late | kit_night |
+
+By day and in rain: the zinc goes blue under the sky; the roof lights catch it.
+
+## 8. Detail level and budget
+
+L2, triangle budget 2600
+
+## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| school | prism of the mapped outline | 12.4 m | old building | render, punched skin | the 1914 school |
-| roof | two inset prisms | 3 m, 1 and 3.2 m back | over the school | zinc | dark zinc roof |
-| wing | prism of the mapped outline | 12.4 m of glass | JEMS wing | reflective glass | glass strips |
-| bands | three offset bands | 0.9 m | floor lines of the wing | cream render | render bands |
-| top | prism | 3.8 m | over the wing | zinc | grey top floor |
-| plinth | band | 1 m | both | dark stone | base |
-
-## 9. Driving
-
-Both buildings collide as mapped.
-
-## Open
-
-- The two white columns and the arched window over the school's door, the back of the school and the
-  roof from above are not modelled (no photo of them yet).
+| bar | prism | 42 x 10 x 17.8 m | along the street | M_STONE | 1 |
+| band and slits | ribbon and panes | 3.7 m, 3.8 m, 2.6 m | street front | M_PANE | 1 |
+| box | prism with ribs | 27 x 14 m, 17.6 to 23.2 m | on the studios | M_STONE | 2 |
+| studios | prism | 19.2 m | behind the bar | M_STONE | 2 |
+| court glass | curtain wall | 18 m | south side | M_PANE | 2 |
+| range | prism, zinc storey, gable | 51 x 15 x 26.8 m | along the court | M_STONE | 3 |
+| roof lights | 5 framed panes | 3.4 x 4.2 m | north slope | M_STONE | 3 |
+| head | prism, columns, hip | 21 x 15 x 22.6 m | river front | M_STONE, M_PANE | 3 |

@@ -52,6 +52,25 @@ window.ground = async (lat, lon) => {
 	return r && Number.isFinite(r.height) ? r.height : null;
 };
 
+/** Heights under many [lat, lon] pairs at once (null where the mesh has none). */
+window.grounds = async (spots) => {
+	const got = await viewer.scene.sampleHeightMostDetailed(spots.map(([la, lo]) => Cesium.Cartographic.fromDegrees(lo, la)));
+	return got.map((r) => r && Number.isFinite(r.height) ? r.height : null);
+};
+
+/** The game's camera: no perspective, `width` metres across the picture (0 = back to perspective). */
+let flatWidth = 0;
+window.flat = (width) => {
+	flatWidth = width;
+	const c = viewer.scene.canvas;
+	const f = width ? new Cesium.OrthographicFrustum() : new Cesium.PerspectiveFrustum();
+	if (!width) f.fov = Math.PI / 3;
+	f.aspectRatio = c.clientWidth / c.clientHeight;
+	f.near = 1;
+	viewer.camera.frustum = f;
+	viewer.scene.screenSpaceCameraController.enableInputs = false;
+};
+
 /** Point the camera at (lat, lon, h) from heading/pitch (degrees) and range (m); resolves when tiles settle. */
 window.shoot = (lat, lon, h, heading, pitch, range, label, timeoutMs, far) => new Promise((resolve) => {
 	// A far plane culls the tiles out to the horizon that low views would otherwise wait for.
@@ -63,6 +82,7 @@ window.shoot = (lat, lon, h, heading, pitch, range, label, timeoutMs, far) => ne
 	const t0 = performance.now();
 	let calm = 0;
 	const tick = () => {
+		if (flatWidth) viewer.camera.frustum.width = flatWidth;   // lookAt() resets it to its own guess
 		calm = tileset && tileset.tilesLoaded ? calm + 1 : 0;
 		if (calm >= 20) return resolve({ settled: true, ms: performance.now() - t0 });
 		if (performance.now() - t0 > timeoutMs) return resolve({ settled: false, ms: performance.now() - t0 });

@@ -2075,6 +2075,12 @@ func _phone_review_gates() -> void:
 	order_on[0] = true
 	_run(req, STEP * 2.0)
 	_expect(req.idle() and not hud.card_is(req), "gates: a taken food order withdraws a roadside request (PH-01)")
+	req.ring()
+	hud.press(0)
+	_run(req, STEP * 2.0)
+	_expect(req.phase == Activity.Phase.OFFER and hud.card_is(req),
+			"gates: a card the player asked for over an order they already have stays up")
+	req.card_pressed(1)
 	order_on[0] = false
 	var caller := _probe(hud, "caller")
 	d.add(caller)

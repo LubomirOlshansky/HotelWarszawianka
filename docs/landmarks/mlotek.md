@@ -17,3 +17,9 @@ Spec: [specs/mlotek.md](specs/mlotek.md). Site key `mlotek` (`landmarks.gd` `_fi
 Adjacent strip windows now share warm glazing in pairs, with separate occupancy patterns on the two
 long faces. The existing city aviation markers cover the tower's 66 m mapped height. The roof is
 62.8 m above the foot. The light cue follows the curator's row O for the Powiśle opening.
+
+## 2026-12-22 · remodel for the light reel
+
+- F's photos and the 3D view: mass, facades, head, roof and foot built again; uneven window groups from one table (`mlotek_lights.gd`), the shared lived-in windows with one lamp colour per flat, a head of glass that glows blue to magenta (F: any colour is fine, it is an event room).
+- The yard (F: "driveways, unclear fences, something between the trees"): the wide stair, seat tiers and knee-high edges from Street View and Mapillary in place of 2 m walls and three narrow flights. The aerial cannot show the stair under the trees; its plan is the gap between OSM's two lawns, which steps with it.
+- Red lamps set by hand: the automatic ones stood at the mapped outline's corners, one inside the head's front.

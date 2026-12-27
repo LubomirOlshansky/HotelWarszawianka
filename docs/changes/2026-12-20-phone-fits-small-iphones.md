@@ -1,3 +1,0 @@
-- Ride offers fit on smaller iPhones, with the ride buttons and home bar in view.
-- Route tickets show the upgrade or kebab stand on its own line. Missed calls show who rang and how many more calls you missed.
-- The phone follows your larger-text setting. COTAM keeps Send and Close easy to tap while the keyboard is open.

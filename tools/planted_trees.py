@@ -28,6 +28,9 @@ the project's number is the street's total), and `paving`, when set, re-tags the
 area surfaces (`surfaces` kind "paving") whose centre is in the zone, e.g. "granite" for the new
 slabs (map_builder.gd SURFACE_STYLE).
 
+A PLACE with `trees` names each tree itself ([x, z, top, crown radius, crown base]): full-grown trees
+the scan missed. Only a spot with no tree within SAME m is planted, like every other place.
+
 Sources for Bracka: krajobraz.com.pl/projekt/ul-bracka/ (Al. Jerozolimskie to Krucza, 2023-24,
 for Zarząd Terenów Publicznych), whiteMAD 26.04.2024 (33 trees replacing a temporary car park:
 planes, bird cherry, cherries, maples), Architektura & Biznes (a woonerf, "nearly 40" trees,
@@ -272,6 +275,27 @@ PLACES = [
         "step": 1.0,
         "gap": 4.5,
         "mix": ["garden_linden", "garden_maple"],
+    },
+    {
+        # The full-grown crowns between the church and the tram stop that the scan has no tree for
+        # (read off Google's 3D view from above, 2026-12-22, the Wileński still reel).
+        "id": "wilenski_church",
+        "name": "Cerkiew św. Marii Magdaleny, the wood on its east and south sides",
+        "trees": [(654.4, -2293.2, 19.0, 5.4, 6.0), (669.0, -2289.2, 18.0, 5.0, 5.6),
+                  (675.8, -2295.2, 14.5, 4.0, 4.6), (628.2, -2284.6, 17.5, 4.6, 5.6),
+                  (630.9, -2262.2, 18.5, 4.9, 6.0), (641.4, -2277.4, 16.5, 4.4, 5.2)],
+    },
+    {
+        # The clipped trees in front of the Supreme Court's columns (Street View, 2026-09, three spots on
+        # Plac Krasińskich): balls of leaves on bare stems, about 4 m tall, in the flower bed 2.3 m before
+        # the piers, none across the entrance. The scan has a few beside them, none in this row.
+        "id": "sad_najwyzszy",
+        "name": "Sąd Najwyższy, the clipped trees in front of the columns",
+        "trees": [(-1273.7, -1703.5, 3.9, 1.25, 2.0), (-1276.4, -1707.5, 3.9, 1.25, 2.0),
+                  (-1282.7, -1716.7, 3.9, 1.25, 2.0), (-1284.7, -1719.7, 3.9, 1.25, 2.0),
+                  (-1288.1, -1724.5, 3.9, 1.25, 2.0), (-1304.4, -1748.3, 3.9, 1.25, 2.0),
+                  (-1307.3, -1752.6, 3.9, 1.25, 2.0), (-1310.4, -1757.0, 3.9, 1.25, 2.0),
+                  (-1313.5, -1761.6, 3.9, 1.25, 2.0)],
     },
 ]
 
@@ -670,6 +694,8 @@ def carve(data, verbose=True):
 
 def plant(data, place, solids=None):
     """The new trees for one place, [x, z, top, radius, base, 0] each (not yet in the data)."""
+    if place.get("trees"):
+        return [[*tree, 0] for tree in place["trees"]]
     if place.get("kind") == "grounds":
         return plant_grounds(data, place, solids)
     if place.get("kind") == "garden":

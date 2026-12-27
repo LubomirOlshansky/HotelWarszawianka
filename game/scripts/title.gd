@@ -23,6 +23,7 @@ signal new_game
 const UiKit := preload("res://scripts/ui_kit.gd")  # the one look (docs/design/ui-kit.md)
 const Lang := preload("res://scripts/lang.gd")
 const SIDE_MARGIN := 16.0
+const LaunchMark := preload("res://scripts/launch_mark.gd")
 ## The sound engine, loaded when the title goes and not preloaded: this script is one of the few
 ## the boot scene waits for before the first frame (check_boot's BOOT_SCRIPTS), and sfx.gd there
 ## put 23 ms more in front of the title (debug engine, 2026-11-12). The title can only go once
@@ -108,8 +109,8 @@ var _line: Label
 var _gone := false
 var _t := 0.0
 ## The loading bar (F, 2026-11-05: the start screen looked frozen, then the city popped in): a
-## thin neon bar over the prompt while the city loads, its share in the prompt ("budujemy
-## miasto… 42 %"). main.gd sets `progress` (0..1) as the load goes (threaded loads, the build's
+## thin neon bar over the prompt while the city loads, its share in the prompt beside what
+## is loading (`stage_text`). main.gd sets `progress` (0..1) as the load goes (threaded loads, the build's
 ## steps, the start's sectors); the bar eases towards it and never goes back; set_ready fills it
 ## and fades it out.
 ##
@@ -155,6 +156,16 @@ var _tip_t := 0.0
 var _tip_w := 0.0
 ## Safe area in pixels: left, top, right, bottom.
 var _safe := Rect2()
+
+
+## The words come before the tree: boot.gd starts the first phase on a title that isn't in it yet, and
+## `phase` puts the first start's own tip in front.
+func _init() -> void:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(TIPS_FILE))
+	if d is Dictionary:
+		tips = (d as Dictionary).get("tips", [])
+		_kicker = (d as Dictionary).get("kicker", ["", ""])
+		_bar_words = (d as Dictionary).get("bar", {})
 
 
 func _ready() -> void:
@@ -213,11 +224,6 @@ func _ready() -> void:
 	for l: Label in [_tip_kind, _tip]:
 		_root.remove_child(l)
 		_card.add_child(l)
-	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(TIPS_FILE))
-	if d is Dictionary:
-		tips = (d as Dictionary).get("tips", [])
-		_kicker = (d as Dictionary).get("kicker", ["", ""])
-		_bar_words = (d as Dictionary).get("bar", {})
 	_new_btn = _make_button()
 	_yes_btn = _make_button()
 	_no_btn = _make_button()
@@ -462,10 +468,10 @@ func _set_prompt() -> void:
 		gold = true
 	elif queued:
 		_prompt.text = "✓ " + _word("queued")
-		_aside.text = "%d%%" % roundi(_shown * 100.0)
+		_aside.text = "%s · %d%%" % [stage_text(), roundi(_shown * 100.0)]
 	else:
-		_prompt.text = _word("building") % roundi(_shown * 100.0)
-		_aside.text = Lang.pick("dotknij, ruszysz od razu", "tap to go at once") if not touch_off else ""
+		_prompt.text = "%s… %d%%" % [stage_text(), roundi(_shown * 100.0)]
+		_aside.text = _word("wait") if not touch_off else ""
 	_go.visible = not (ready_to_drive and touch_off and not choosing and not auto_go)
 	_gold = gold
 	_place_bar_words(gold)
@@ -527,6 +533,13 @@ func _place_bar_words(gold: bool) -> void:
 ## One of the bar's words in the game's language ("" when tips.json lacks it).
 func _word(key: String) -> String:
 	var w: Array = _bar_words.get(key, ["", ""])
+	return Lang.pick(str(w[0]), str(w[1]))
+
+
+## What the load is doing now (F 2026-12-26: say what is being put together, not only how much):
+## tips.json `bar.stages`, a line for each of PHASES.
+func stage_text() -> String:
+	var w: Array = (_bar_words.get("stages", {}) as Dictionary).get(phase_name if phase_name != "" else PHASES[0], ["", ""])
 	return Lang.pick(str(w[0]), str(w[1]))
 
 
@@ -596,17 +609,24 @@ func phase(name: String) -> void:
 	if phase_name != "":
 		took[phase_name] = now - _ph_t0
 	if _plan.is_empty():
-		_plan = load_plan(plan_settings.get("load_bar") if plan_settings != null else {})
+		var kept: Dictionary = plan_settings.get("load_bar") if plan_settings != null else {}
+		_plan = load_plan(kept)
+		if plan_settings != null and kept.is_empty() and _bar_words.has("first"):
+			# No kept times: the first start on this phone, the slow one. The first tip says so.
+			tips = [_bar_words["first"]] + tips
 	var span: Array = bar_shares(_plan).get(name, [])
 	if span.is_empty():
 		push_warning("title: no load phase %s" % name)
 		return
 	phase_name = name
+	LaunchMark.stage(name)
 	_ph_from = span[0]
 	_ph_to = span[1]
 	_ph_ms = maxf(float(_plan.get(name, 1)), 1.0)
 	_ph_t0 = now
 	progress = maxf(progress, _ph_from)
+	if _go != null:
+		_set_prompt()
 
 
 ## A report inside the phase: `f` (0..1) of it is done (the threaded files, the sectors in).
@@ -699,6 +719,7 @@ func set_ready(cap_hit := false) -> void:
 	if phase_name != "":
 		took[phase_name] = now - _ph_t0
 		phase_name = ""
+	LaunchMark.stage("ready")
 	prompt_ready.emit(now, cap_hit)
 	_keep_plan()
 	progress = 1.0
@@ -815,6 +836,7 @@ func _lang_at(at: Vector2, key: Key) -> String:
 ## Shows the title in `code` (the player's pick; check_language.gd calls it too) and tells main.gd.
 func choose_language(code: String) -> void:
 	if code == Lang.code:
+		language_chosen.emit(code)  # picked by hand, so it is kept: the phone's own language may change
 		return
 	Lang.set_code(code)
 	language_chosen.emit(code)  # main.gd saves it and renews the save line
@@ -876,6 +898,16 @@ func new_game_failed() -> void:
 	choose("no")
 
 
+## Whether a launch that ends before the game began was in the background then (launch_mark.gd): the
+## title is the one node that lives through the whole loading.
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST:
+			LaunchMark.away(true)
+		NOTIFICATION_APPLICATION_RESUMED:
+			LaunchMark.away(false)
+
+
 func dismiss() -> void:
 	if _gone:
 		return
@@ -887,6 +919,7 @@ func dismiss() -> void:
 	sfx.world_hold(false)  # the world's sounds come on with the tap (main.gd holds them till here)
 	sfx.ui("start")
 	dismissed.emit()
+	LaunchMark.done()  # after main.gd began the session: its own file is there now
 	var tween := create_tween()
 	tween.tween_property(_root, "modulate:a", 0.0, 0.6).set_trans(Tween.TRANS_SINE)
 	tween.tween_callback(queue_free).set_delay(0.6)

@@ -14,6 +14,27 @@ app-taxi's GPS joke (Łuber), the race card (two-line title, the metres, the hin
 English line), the police pill, the partner's bubble (Darek „Bawarka") and the COTAM pin. None of
 them knew about the others: each script decided on its own that its line mattered.
 
+## 0. One place, one voice (F 2026-12-22; wins over the places named below)
+
+F: messages "appear at random, now here, now there, wherever there is free room". The director chose
+WHEN, but the layout tried up to five places for each box. Research and plan:
+docs/research/2026-12-22-driving-screen-messages.md.
+
+| Place | What lives there |
+| --- | --- |
+| Top left | the controls, the phone (its badge counts missed calls and missed messages) |
+| Top right | the job row or the quiet NEXT line; every question (offer, call) right under it |
+| Bottom centre, the message line (`hud.line_slot()`) | toast, find, radio, note, landmark card and the person speaking |
+| Top centre | danger only: the police, a countdown, a warning when the message line is taken |
+| Over the road | only the turn arrow and its street name |
+
+- While moving or flying one message shows at a time (`messages.gd` `LINE`, `contends`); a waiting one
+  never moves to another place. A standing instruction steps aside for a quest's line and comes back
+  only if it had not been read yet.
+- Street talk only under 15 km/h (`Chatter.STREET_KMH`); the answer to a knock or a bump always.
+- A feedback line is two rows at most on a 667 pt phone, in both languages (`check_hud.gd`).
+- The MISSED chip is gone: the list opens from the phone's row.
+
 ## 1. What talks today (the inventory)
 
 About fifty scripts put text on screen through seven channels:

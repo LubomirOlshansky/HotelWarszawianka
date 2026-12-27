@@ -1,11 +1,14 @@
 ## One athlete on court: turns what the simulation says (place, speed, the coming contact, the hit)
 ## into a body. Feet are planted on the court and step, never slide; the torso and hands follow
 ## motion.gd; the arm is solved so the racket face is on the ball at the contact tick.
+## The bodies are blocks (cube_cast.gd), so the recorded moves are played up for them (F 2026-12-25): a
+## bouncy run, a lean into it, a big wind-up, a head that squashes and lags behind, and a face.
 ## Pictures only: nothing here reaches back into the rules.
 extends Node3D
 
 const Motion := preload("res://scripts/padel3d/motion.gd")
 const Cast := preload("res://scripts/padel3d/cast.gd")
+const CubeCast := preload("res://scripts/padel3d/cube_cast.gd")
 const Art := preload("res://scripts/threaded_art.gd")
 const SHADER := preload("res://shaders/padel3d_athlete.gdshader")
 const TICKS := 120.0
@@ -24,6 +27,84 @@ const STEP_TICKS := 27.0
 const SPLIT_TICKS := 21.0
 const HOME := 0.31
 const HOME_TURN := 0.23
+## Reactions, in body space (metres, facing -z): how far the back bends forward, how much the hips
+## sink, then for the racket hand and the free hand its place, where the fingers point and its elbow.
+## `beat` is a small movement up and down that keeps it alive, `leap` a jump, `down` drops the eyes. A dance
+## goes to a second pose `to` and back every `time` ticks; `sway` moves the hips aside, `twist` turns the
+## chest; `spin` is a full turn every so many ticks, `fall` drops the whole body on its back.
+const EMOTES := {
+	&"fist": {"bend": 0.10, "sink": 0.04, "beat": 0.05, "leap": 0.0, "down": false,
+		"racket": [Vector3(0.36, 0.86, -0.10), Vector3(0.15, -0.8, -0.6), Vector3(0.50, 1.10, 0.10)],
+		"free": [Vector3(-0.27, 1.34, -0.34), Vector3(0.1, 1.0, -0.15), Vector3(-0.46, 1.05, -0.10)]},
+	&"jump": {"bend": -0.06, "sink": 0.0, "beat": 0.03, "leap": 0.24, "down": false,
+		"racket": [Vector3(0.38, 1.92, -0.12), Vector3(0.15, 1.0, -0.1), Vector3(0.56, 1.58, 0.0)],
+		"free": [Vector3(-0.38, 1.92, -0.12), Vector3(-0.15, 1.0, -0.1), Vector3(-0.56, 1.58, 0.0)]},
+	&"head_hands": {"bend": 0.24, "sink": 0.04, "beat": 0.0, "leap": 0.0, "down": true,
+		"racket": [Vector3(0.34, 0.84, -0.22), Vector3(0.1, -0.9, -0.4), Vector3(0.46, 1.08, 0.02)],
+		"free": [Vector3(-0.08, 1.63, -0.30), Vector3(0.5, 0.85, 0.1), Vector3(-0.40, 1.34, -0.24)]},
+	&"sulk": {"bend": 0.34, "sink": 0.05, "beat": 0.0, "leap": 0.0, "down": true,
+		"racket": [Vector3(0.30, 0.78, -0.24), Vector3(0.0, -1.0, -0.1), Vector3(0.38, 1.06, -0.04)],
+		"free": [Vector3(-0.30, 0.78, -0.24), Vector3(0.0, -1.0, -0.1), Vector3(-0.38, 1.06, -0.04)]},
+	&"knees": {"bend": 0.72, "sink": 0.12, "beat": 0.02, "leap": 0.0, "down": true,
+		"racket": [Vector3(0.24, 0.64, -0.36), Vector3(0.1, -0.7, -0.7), Vector3(0.42, 0.92, -0.20)],
+		"free": [Vector3(-0.24, 0.64, -0.36), Vector3(0.1, -0.8, -0.5), Vector3(-0.42, 0.92, -0.20)]},
+	&"racket": {"bend": 0.08, "sink": 0.0, "beat": 0.02, "leap": 0.0, "down": true,
+		"racket": [Vector3(0.13, 1.12, -0.40), Vector3(-0.35, 1.0, -0.1), Vector3(0.42, 1.02, -0.06)],
+		"free": [Vector3(-0.14, 1.34, -0.42), Vector3(0.6, 0.6, -0.4), Vector3(-0.42, 1.10, -0.08)]},
+	&"dab": {"bend": 0.22, "sink": 0.06, "beat": 0.0, "leap": 0.0, "down": true, "time": 26.0, "twist": 0.35, "sway": 0.05,
+		"racket": [Vector3(0.70, 1.80, -0.02), Vector3(0.75, 0.66, 0.0), Vector3(0.50, 1.58, 0.05)],
+		"free": [Vector3(0.16, 1.68, -0.36), Vector3(0.85, 0.45, -0.1), Vector3(-0.30, 1.50, -0.42)],
+		"to": {"bend": 0.02, "sink": 0.0, "twist": -0.2, "sway": -0.05,
+			"racket": [Vector3(0.46, 1.10, -0.26), Vector3(0.2, 0.9, -0.4), Vector3(0.50, 1.00, 0.05)],
+			"free": [Vector3(-0.44, 1.12, -0.26), Vector3(-0.2, 0.9, -0.4), Vector3(-0.50, 1.00, 0.05)]}},
+	&"floss": {"bend": 0.06, "sink": 0.05, "beat": 0.0, "leap": 0.0, "down": false, "time": 13.0, "twist": 0.22, "sway": -0.12,
+		"racket": [Vector3(0.62, 0.90, 0.10), Vector3(0.3, -0.95, 0.0), Vector3(0.46, 1.14, 0.12)],
+		"free": [Vector3(0.20, 0.90, -0.36), Vector3(0.5, -0.85, -0.1), Vector3(-0.16, 1.10, -0.32)],
+		"to": {"bend": 0.06, "sink": 0.05, "twist": -0.22, "sway": 0.12,
+			"racket": [Vector3(-0.20, 0.90, -0.36), Vector3(-0.5, -0.85, -0.1), Vector3(0.16, 1.10, -0.32)],
+			"free": [Vector3(-0.62, 0.90, 0.10), Vector3(-0.3, -0.95, 0.0), Vector3(-0.46, 1.14, 0.12)]}},
+	&"muscles": {"bend": -0.08, "sink": 0.02, "beat": 0.02, "leap": 0.0, "down": false, "time": 34.0, "twist": 0.18, "sway": 0.0,
+		"racket": [Vector3(0.44, 1.74, -0.06), Vector3(-0.3, 0.95, 0.0), Vector3(0.62, 1.42, 0.0)],
+		"free": [Vector3(-0.44, 1.74, -0.06), Vector3(0.3, 0.95, 0.0), Vector3(-0.62, 1.42, 0.0)],
+		"to": {"bend": 0.26, "sink": 0.08, "twist": -0.18, "sway": 0.0,
+			"racket": [Vector3(0.14, 1.02, -0.36), Vector3(-0.8, -0.5, -0.1), Vector3(0.56, 1.18, -0.02)],
+			"free": [Vector3(-0.14, 1.02, -0.36), Vector3(0.8, -0.5, -0.1), Vector3(-0.56, 1.18, -0.02)]}},
+	&"belly": {"bend": -0.24, "sink": 0.03, "beat": 0.0, "leap": 0.0, "down": false, "time": 14.0, "twist": 0.08, "sway": 0.03,
+		"racket": [Vector3(0.40, 1.16, -0.34), Vector3(-0.3, -0.7, -0.4), Vector3(0.54, 1.18, 0.02)],
+		"free": [Vector3(-0.17, 1.06, -0.30), Vector3(0.8, -0.3, -0.2), Vector3(-0.50, 1.16, 0.0)],
+		"to": {"bend": -0.24, "sink": 0.03, "twist": -0.08, "sway": -0.03,
+			"racket": [Vector3(0.40, 1.02, -0.34), Vector3(-0.3, -0.7, -0.4), Vector3(0.54, 1.14, 0.02)],
+			"free": [Vector3(-0.36, 1.10, -0.44), Vector3(0.8, -0.3, -0.2), Vector3(-0.54, 1.18, -0.06)]}},
+	&"spin": {"bend": -0.05, "sink": 0.0, "beat": 0.0, "leap": 0.22, "down": false, "spin": 52.0,
+		"racket": [Vector3(0.44, 1.86, -0.05), Vector3(0.3, 1.0, 0.0), Vector3(0.58, 1.54, 0.0)],
+		"free": [Vector3(-0.44, 1.86, -0.05), Vector3(-0.3, 1.0, 0.0), Vector3(-0.58, 1.54, 0.0)]},
+	&"shrug": {"bend": 0.05, "sink": 0.02, "beat": 0.0, "leap": 0.0, "down": false, "time": 30.0, "twist": 0.0, "sway": 0.0,
+		"racket": [Vector3(0.50, 1.18, -0.24), Vector3(0.8, 0.3, -0.4), Vector3(0.36, 0.98, 0.05)],
+		"free": [Vector3(-0.50, 1.18, -0.24), Vector3(-0.8, 0.3, -0.4), Vector3(-0.36, 0.98, 0.05)],
+		"to": {"bend": 0.12, "sink": 0.05, "twist": 0.0, "sway": 0.0,
+			"racket": [Vector3(0.38, 0.92, -0.20), Vector3(0.4, -0.6, -0.5), Vector3(0.42, 1.08, 0.08)],
+			"free": [Vector3(-0.38, 0.92, -0.20), Vector3(-0.4, -0.6, -0.5), Vector3(-0.42, 1.08, 0.08)]}},
+	&"tantrum": {"bend": -0.04, "sink": 0.0, "beat": 0.0, "leap": 0.0, "down": true, "time": 15.0, "twist": 0.0, "sway": 0.0,
+		"racket": [Vector3(0.36, 1.66, -0.26), Vector3(0.0, 1.0, -0.2), Vector3(0.50, 1.40, -0.02)],
+		"free": [Vector3(-0.36, 1.66, -0.26), Vector3(0.0, 1.0, -0.2), Vector3(-0.50, 1.40, -0.02)],
+		"to": {"bend": 0.42, "sink": 0.12, "twist": 0.0, "sway": 0.0,
+			"racket": [Vector3(0.30, 0.86, -0.50), Vector3(0.0, -0.8, -0.6), Vector3(0.44, 1.10, -0.10)],
+			"free": [Vector3(-0.30, 0.86, -0.50), Vector3(0.0, -0.8, -0.6), Vector3(-0.44, 1.10, -0.10)]}},
+	&"cry": {"bend": 0.26, "sink": 0.05, "beat": 0.03, "leap": 0.0, "down": true,
+		"racket": [Vector3(0.30, 0.84, -0.24), Vector3(0.0, -1.0, -0.2), Vector3(0.40, 1.08, 0.0)],
+		"free": [Vector3(-0.05, 1.56, -0.42), Vector3(0.7, 0.6, 0.1), Vector3(-0.42, 1.28, -0.28)]},
+	&"faint": {"bend": -0.02, "sink": 0.0, "beat": 0.0, "leap": 0.0, "down": false, "fall": true,
+		"racket": [Vector3(0.66, 1.34, 0.02), Vector3(1.0, 0.2, 0.0), Vector3(0.44, 1.30, 0.10)],
+		"free": [Vector3(-0.66, 1.34, 0.02), Vector3(-1.0, 0.2, 0.0), Vector3(-0.44, 1.30, 0.10)]},
+}
+## How far the shorts and the skirt go with the thigh: less, and a wide stance pokes through the hem.
+const CLOTH := 0.78
+const EMOTE_TICKS := 20.0
+## Taking a point well: a smile or a shout; the other reactions are sad.
+const HAPPY: Array[StringName] = [&"fist", &"jump", &"dab", &"floss", &"muscles", &"belly", &"spin"]
+## The fall on the back: how long it takes, and how thick the body is that then lies there (m).
+const FALL_TICKS := 34.0
+const LYING := 0.17
 
 
 class Foot:
@@ -69,6 +150,11 @@ var _fade := 0.0
 ## The point is won: the free arm goes up (match3d.gd sets it, the pose eases in and out).
 var cheer := false
 var _cheer := 0.0
+## What the player shows between points (EMOTES), or nothing. match3d.gd sets it; it eases in and out.
+var emote: StringName = &""
+var _showing: StringName = &""
+var _shown := 0.0
+var _emote_ticks := 0.0
 var _key: StringName = &""
 var _hand := 1
 ## The swing this one took over from, when it was on the same side: both run on while they blend.
@@ -87,6 +173,23 @@ var _head := Vector2.ZERO
 var _placed := false
 ## How far both feet are off the court to reach a high ball, in the model's size.
 var hop := 0.0
+## A jump for joy: it lifts the whole body.
+var _leap := 0.0
+## A turn on the spot (radians) and the fall on the back (0 stands, 1 lies).
+var _spin := 0.0
+var _fallen := 0.0
+## Something to jump away from is near (match3d.gd): the mouth is open.
+var scared := false
+## The head as jelly: how flat it is pressed and how far it hangs behind to one side, each on a spring.
+var _flat := 0.0
+var _flat_speed := 0.0
+var _lag := 0.0
+var _lag_speed := 0.0
+## The clock of the small bounce of someone waiting, and of the eyelids (ticks).
+var _life := 0.0
+var _blink := 200.0
+var _mat: ShaderMaterial
+var _face := Vector3i.ZERO
 
 
 func setup(key: String, moves: Motion) -> void:
@@ -103,18 +206,16 @@ func setup(key: String, moves: Motion) -> void:
 		above.scale = Vector3.ONE
 		above = above.get_parent() as Node3D
 	for m: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
-		var mat := ShaderMaterial.new()
-		mat.shader = SHADER
-		mat.set_shader_parameter("cloth", (m.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture)
-		Cast.dress(key, mat)
-		m.material_override = mat
-		Cast.shape(key, m, _bones)
+		_mat = ShaderMaterial.new()
+		_mat.shader = SHADER
+		m.material_override = _mat
+		CubeCast.wear(key, m)
 		# The bones move far from the rest pose the box was measured in.
 		m.custom_aabb = AABB(Vector3(-2, -1, -2), Vector3(4, 4, 4))
 	for i in _bones.get_bone_count():
 		_id[StringName(_bones.get_bone_name(i))] = i
 		_rest[StringName(_bones.get_bone_name(i))] = _bones.get_bone_global_rest(i).origin / size
-	Cast.hat(key, _bones)
+	_life = float(hash(key) % 400)
 	_feet[0].out = 1
 	_feet[1].out = -1
 	_features.resize(Motion.FEATURES)
@@ -137,9 +238,18 @@ func put(at: Vector3, facing: int) -> void:
 	# The last point is over: its stroke and its raised arm must not hold back the new one's first swing.
 	cheer = false
 	_cheer = 0.0
+	emote = &""
+	_showing = &""
+	_shown = 0.0
 	_struck = false
 	_aimed = false
 	_ticks = 999.0
+	_spin = 0.0
+	_fallen = 0.0
+	_flat = 0.0
+	_flat_speed = 0.0
+	_lag = 0.0
+	_lag_speed = 0.0
 	for f in _feet:
 		f.step = -1.0
 		f.at = _home(f, 0.0)
@@ -191,6 +301,7 @@ func strike(kind: StringName, when: float, point: Vector3) -> void:
 	_when = when
 	_ticks = 0.0
 	_weight = 1.0
+	_flat_speed += 0.028
 
 
 func _change(key: StringName, hand: int, retimed := false) -> void:
@@ -224,17 +335,20 @@ func foot(k: int) -> Vector3:
 
 ## Stands at ease: before a match and on the title, weight going slowly from foot to foot.
 func lounge(seconds: float) -> void:
-	position = place
-	rotation.y = 0.0 if side > 0 else PI
+	_stand()
 	for i in Motion.SIZE:
 		_pose[i] = motion.waiting[i]
-	var sway := 0.025 * sin(seconds * 0.5)
+	var sway := 0.045 * sin(seconds * 1.1)
+	_pose[1] -= 0.018 * (1.0 - cos(seconds * 4.4))
 	_pose[0] += sway
 	_pose[12] += sway * 0.5
 	_feet[0].at = _world(Vector3(0.183, 0.0, 0.219))
 	_feet[1].at = _world(Vector3(-0.183, 0.0, -0.219))
 	_feet[0].turn = deg_to_rad(-32.0)
 	_feet[1].turn = deg_to_rad(-6.0)
+	_lag = 0.09 * sin(seconds * 1.1 - 0.7)
+	_flat = 0.03 * sin(seconds * 4.4 - 0.6)
+	_show_face(CubeCast.EYES_SHUT if fmod(seconds, 3.1) > 2.98 else CubeCast.EYES_OPEN, CubeCast.MOUTH_SMILE, CubeCast.BROWS_CALM)
 	_skeleton(0.0)
 
 
@@ -243,8 +357,6 @@ func move(dt: float, now: float) -> void:
 	if not _placed:
 		put(place, side)
 	var ticks := dt * TICKS
-	position = place
-	rotation.y = 0.0 if side > 0 else PI
 	if dt > 0.0:
 		_eased = _eased.move_toward(speed, 0.3 * ticks)
 		_push = _push.lerp(((_eased - _was_speed) / dt).limit_length(32.0), minf(1.0, ticks / 8.0))
@@ -257,7 +369,71 @@ func move(dt: float, now: float) -> void:
 			_key = &""
 	_walk(ticks)
 	_shape(ticks)
+	_stand()
+	_wobble(ticks)
+	_look_alive(ticks)
 	_skeleton(ticks)
+
+
+## The whole body on its place: turned to the net, and spinning or lying down if it takes the point that way.
+func _stand() -> void:
+	var turn := Basis(Vector3.UP, (0.0 if side > 0 else PI) + _spin)
+	position = place + Vector3(0.0, LYING * size * _fallen, 0.0)
+	basis = turn * Basis(Vector3.RIGHT, PI * 0.5 * _fallen) if _fallen > 0.0 else turn
+
+
+## The head's two springs. A hit and a landing press it flat, a start and a stop leave it behind.
+func _wobble(ticks: float) -> void:
+	var left := minf(ticks, 12.0)
+	var hang := clampf(-_push.x * side * 0.011, -0.3, 0.3)
+	while left > 0.0:
+		var h := minf(left, 2.0)
+		_flat_speed += (-_flat * 0.05 - _flat_speed * 0.13) * h
+		_flat = clampf(_flat + _flat_speed * h, -0.22, 0.26)
+		_lag_speed += ((hang - _lag) * 0.03 - _lag_speed * 0.14) * h
+		_lag += _lag_speed * h
+		left -= h
+
+
+## The face: shut eyes now and then, a cross brow over a stroke, an open mouth at the hit, and the point's
+## joy or grief.
+func _look_alive(ticks: float) -> void:
+	_blink -= ticks
+	if _blink < -14.0:
+		# Everyone has an own rhythm, from where the clock of the bounce is.
+		_blink = 190.0 + fmod(_life * 7.3, 260.0)
+	var lids := CubeCast.EYES_SHUT if _blink < 0.0 else CubeCast.EYES_OPEN
+	var lips := CubeCast.MOUTH_FLAT
+	var brow := CubeCast.BROWS_CALM
+	if scared:
+		lids = CubeCast.EYES_OPEN
+		lips = CubeCast.MOUTH_SHOUT
+		brow = CubeCast.BROWS_SAD
+	elif _shown > 0.3:
+		if _showing in HAPPY:
+			lips = CubeCast.MOUTH_SHOUT if fmod(_emote_ticks, 70.0) < 44.0 else CubeCast.MOUTH_SMILE
+		else:
+			lips = CubeCast.MOUTH_SHOUT if _showing == &"tantrum" or _showing == &"cry" else CubeCast.MOUTH_SAD
+			brow = CubeCast.BROWS_CROSS if _showing == &"tantrum" else CubeCast.BROWS_SAD
+			if _showing == &"faint" or _showing == &"cry":
+				lids = CubeCast.EYES_SHUT
+	elif _cheer > 0.3:
+		lips = CubeCast.MOUTH_SMILE
+	elif _key != &"" and _weight > 0.35 and _ticks < 34.0:
+		brow = CubeCast.BROWS_CROSS
+		if _ticks > -9.0:
+			lips = CubeCast.MOUTH_SHOUT
+	_show_face(lids, lips, brow)
+
+
+func _show_face(lids: int, lips: int, brow: int) -> void:
+	var want := Vector3i(lids, lips, brow)
+	if want == _face or _mat == null:
+		return
+	_face = want
+	_mat.set_shader_parameter("eyes", lids)
+	_mat.set_shader_parameter("mouth", lips)
+	_mat.set_shader_parameter("brows", brow)
 
 
 # Feet ---------------------------------------------------------------------------------------------
@@ -320,7 +496,7 @@ func _walk(ticks: float) -> void:
 		var goal := _home(f, f.length - f.step)
 		var reach := Vector2(goal.x - f.from.x, goal.z - f.from.z).length() / size
 		f.at = f.from.lerp(goal, _curve(PATH, u))
-		f.at.y = _curve(RISE, u) * (0.043 if f.hop else 0.043 + 0.074 * minf(reach, 1.9)) * size
+		f.at.y = _curve(RISE, u) * (0.075 if f.hop else 0.055 + 0.115 * minf(reach, 1.9)) * size
 		f.turn = lerp_angle(f.from_turn, _home_turn(f), _curve(PATH, u))
 		f.tilt = _curve(TILT, u) * (0.05 if f.hop else clampf(reach * 0.35, 0.05, 0.45))
 		if u >= 1.0:
@@ -329,6 +505,8 @@ func _walk(ticks: float) -> void:
 			f.at.y = 0.0
 			f.tilt = 0.0
 			_last_foot = n
+			# Every landing shakes the head a little, a hop of both feet more.
+			_flat_speed += 0.014 if f.hop else 0.006 * minf(pace / 4.0, 1.0)
 	# On the move the second foot leaves well before the first is down; standing, it waits.
 	var gap := lerpf(13.0, 16.0, clampf((pace - 1.0) / 3.0, 0.0, 1.0)) if pace > 0.3 else 99.0
 	var stay := lerpf(8.0, 10.0, clampf((pace - 1.0) / 3.0, 0.0, 1.0))
@@ -376,6 +554,7 @@ func _shape(ticks: float) -> void:
 	f[11] = p.y / 20.0
 	f[12] = absf(place.z) / 10.0
 	motion.running(f, _pose)
+	_play_up(a, b, v, ticks)
 	var want := 0.0
 	if _key != &"" and (_struck or _aimed):
 		want = 1.0 - smoothstep(42.0, 60.0, _ticks)
@@ -404,12 +583,86 @@ func _shape(ticks: float) -> void:
 	_cheer = move_toward(_cheer, 1.0 if cheer else 0.0, ticks / 26.0)
 	if _cheer > 0.0:
 		_raise_arm(smoothstep(0.0, 1.0, _cheer))
+	_react(ticks)
 	if _struck and _fade > 0.0 and absf(_ticks) < 12.0:
 		# Keep the body transition while the hitting hand meets the ball through a late swing change.
 		var near := exp(-_ticks * _ticks / 81.0)
 		var hand := _contact - _hand_basis(_pose, 12) * (FACE[_hand] as Vector3)
 		for k in 3:
 			_pose[12 + k] = lerpf(_pose[12 + k], hand[k], near)
+
+
+## The recorded run and wait, played up for blocks: the hips ride the steps up and roll with them, the free
+## arm swings, the body leans into its way, and someone who waits bounces on the toes. A stroke covers all
+## of it, so the racket still meets the ball where the recording has it.
+func _play_up(right: Vector3, left: Vector3, v: Vector2, ticks: float) -> void:
+	_life += ticks
+	var pace := smoothstep(0.8, 3.6, v.length())
+	var rise := (right.y + left.y) * 0.5
+	var roll := clampf(right.y - left.y, -0.22, 0.22)
+	_pose[1] += (rise * 0.55 - 0.02) * pace - 0.02 * (1.0 - cos(_life * 0.105)) * (1.0 - pace)
+	_pose[3] += clampf(v.y * 0.024, -0.13, 0.13)
+	_pose[5] += roll * 0.75 - clampf(v.x * 0.024, -0.13, 0.13)
+	_pose[11] -= roll * 1.1
+	var swing := clampf(right.z - left.z, -0.7, 0.7) * pace
+	_pose[26] += swing * 0.3
+	_pose[25] += absf(swing) * 0.08
+	_pose[14] -= swing * 0.10
+
+
+## Ease the reaction asked for in, and the one before it out first.
+func _react(ticks: float) -> void:
+	if _showing != emote and _shown <= 0.0:
+		_showing = emote
+		_emote_ticks = 0.0
+	_shown = move_toward(_shown, 1.0 if emote != &"" and _showing == emote else 0.0, ticks / EMOTE_TICKS)
+	_leap = 0.0
+	_spin = 0.0
+	if _shown <= 0.0 or not EMOTES.has(_showing):
+		_fallen = 0.0
+		return
+	_emote_ticks += ticks
+	var e: Dictionary = EMOTES[_showing]
+	var part := smoothstep(0.0, 1.0, _shown)
+	var beat := float(e.beat) * sin(_emote_ticks * 0.16)
+	# How far a dance is over in its second pose; it snaps there and holds.
+	var over := 0.0
+	var other: Dictionary = e
+	if e.has("to"):
+		other = e["to"]
+		over = smoothstep(0.18, 0.82, absf(fposmod(_emote_ticks / float(e.time) + 1.0, 2.0) - 1.0))
+	var bend := lerpf(e.bend, other.bend, over)
+	_pose[0] += lerpf(e.get("sway", 0.0), other.get("sway", 0.0), over) * part
+	_pose[1] -= lerpf(e.sink, other.sink, over) * part
+	# A turn about +x leans back, so bending forward is negative; the small of the back takes a third.
+	_pose[6] = lerpf(_pose[6], -bend * 0.34, part)
+	_pose[9] = lerpf(_pose[9], -bend * 0.66, part)
+	_pose[10] = lerpf(_pose[10], lerpf(e.get("twist", 0.0), other.get("twist", 0.0), over), part)
+	for hand in 2:
+		var at := 12 + 12 * hand
+		var want: Array = e["racket" if hand == 0 else "free"]
+		var next: Array = other["racket" if hand == 0 else "free"]
+		var fingers := (want[1] as Vector3).normalized().slerp((next[1] as Vector3).normalized(), over)
+		var z := -fingers
+		var x := Vector3.RIGHT if hand == 0 else Vector3.LEFT
+		x = (x - z * x.dot(z)).normalized()
+		var numbers: Array[Vector3] = [(want[0] as Vector3).lerp(next[0], over) + Vector3.UP * beat, x, z, (want[2] as Vector3).lerp(next[2], over)]
+		for k in 4:
+			for n in 3:
+				_pose[at + k * 3 + n] = lerpf(_pose[at + k * 3 + n], numbers[k][n], part)
+	if float(e.leap) > 0.0:
+		var before := sin((_emote_ticks - ticks) * 0.075)
+		var up := sin(_emote_ticks * 0.075)
+		_leap = float(e.leap) * part * absf(up)
+		if before * up < 0.0:
+			_flat_speed += 0.03
+	if e.has("spin"):
+		_spin = TAU * _emote_ticks / float(e["spin"]) * part
+	if e.has("fall"):
+		var t := clampf(_emote_ticks / FALL_TICKS, 0.0, 1.0)
+		# Slowly out of balance, then all at once, with one small bounce off the turf.
+		_fallen = pow(minf(t / 0.8, 1.0), 2.6) - (0.07 * sin(PI * (t - 0.8) / 0.2) if t > 0.8 else 0.0)
+		_fallen *= part
 
 
 ## The racket sinks to the side and the open hand goes up beside the head, waving a little.
@@ -427,6 +680,8 @@ func _raise_arm(part: float) -> void:
 func _swing(key: StringName, out: PackedFloat32Array) -> void:
 	motion.striking(key, _ticks, _contact, out)
 	var near := exp(-_ticks * _ticks / 81.0)
+	# A bigger wind-up and follow-through than the recording's; the hand is where it was, so the hit is true.
+	out[10] *= 1.0 + 0.35 * (1.0 - near)
 	if near < 0.01:
 		return
 	motion.striking(key, 0.0, _contact, _at_hit)
@@ -479,6 +734,8 @@ func _skeleton(ticks: float) -> void:
 		root += stretch.normalized() * minf(over, 0.52)
 	# ...unless the ball is above them: then both feet leave the court.
 	hop = _short(root, hips, ankles) if over > 0.0 else 0.0
+	hop += _leap
+	root.y += _leap
 	ankles[0].y += hop
 	ankles[1].y += hop
 	_bones.set_bone_pose_position(_id[&"pelvis"], root * size)
@@ -492,8 +749,8 @@ func _skeleton(ticks: float) -> void:
 		_bend(StringName("hip" + tail), hips.inverse() * two[0])
 		_bend(StringName("knee" + tail), two[0].inverse() * two[1])
 		_bend(StringName("ankle" + tail), two[1].inverse() * soles[k])
-		# Shorts and skirt follow the thigh part of the way.
-		_bend(StringName("cloth" + tail), Basis.IDENTITY.slerp(hips.inverse() * two[0], 0.63))
+		# Shorts and skirt follow the thigh most of the way.
+		_bend(StringName("cloth" + tail), Basis.IDENTITY.slerp(hips.inverse() * two[0], CLOTH))
 	_bend(&"lumbar", hips.inverse() * waist)
 	_bend(&"chest", waist.inverse() * chest)
 	var chest_at := root + spine
@@ -524,9 +781,12 @@ func _look(ticks: float, chest: Basis, chest_at: Vector3) -> void:
 	var facing := atan2(-chest.z.x, chest.z.z)
 	var want := Vector2(clampf(wrapf(atan2(to.x, -to.z) - facing, -PI, PI), -0.82, 0.82),
 			clampf(asin(clampf(to.normalized().y, -1.0, 1.0)) * 0.9 - 0.02, -0.7, 0.9))
+	if _shown > 0.0 and EMOTES.has(_showing) and bool(EMOTES[_showing].down):
+		want = want.lerp(Vector2(0.0, -0.55), _shown)
 	_head = _head.lerp(want, 1.0 - exp(-ticks / 7.0))
-	var head := Basis(Vector3.UP, -(facing + _head.x)) * Basis(Vector3.RIGHT, _head.y)
+	var head := Basis(Vector3.UP, -(facing + _head.x)) * Basis(Vector3.RIGHT, _head.y) * Basis(Vector3.BACK, _lag)
 	_bend(&"head", chest.inverse() * head)
+	_bones.set_bone_pose_scale(_id[&"head"], Vector3(1.0 + _flat * 0.55, 1.0 - _flat, 1.0 + _flat * 0.55))
 
 
 func _bend(bone: StringName, turn: Basis) -> void:

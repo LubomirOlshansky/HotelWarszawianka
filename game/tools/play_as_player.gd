@@ -19,6 +19,7 @@ extends SceneTree
 ##   wait     s                let s seconds pass; ends early on a new card (until: "text": on that text)
 ##   tap      what | x, y      a tap on the button with that text or name, or on a point
 ##   hold     what[], s        thumbs held on named controls: gas, brake, left, right, climb, sink
+##            x, y, s          or one finger held on a point (pouring the sauce)
 ##   drive    s [x, z] [kmh]   drive by road to the arrow's goal (or x, z) the way a player follows the line
 ##   fly      s [x, z]         fly to the arrow's goal (or x, z), above the roofs, and stop over it
 ##   quit
@@ -30,10 +31,11 @@ extends SceneTree
 const PlaytestRoute := preload("res://scripts/playtest_route.gd")
 const Messages := preload("res://scripts/messages.gd")
 
-## Fingers: the left thumb steers, the right thumb is on the pedals, a tap uses a third.
+## Fingers: the left thumb steers, the right thumb is on the pedals. A tap has the first finger too:
+## nothing is held between moves, and the full-screen scenes (the counter, the tasting) hear only that one.
 const STEER_FINGER := 0
 const PEDAL_FINGER := 1
-const TAP_FINGER := 2
+const TAP_FINGER := 0
 ## A tap's length in frames (the HUD takes up to 350 ms as a tap).
 const TAP_FRAMES := 5
 ## How far (pt) the steering thumb goes for full lock, and the bearing (degrees) that asks for it.
@@ -47,6 +49,8 @@ const ARRIVE_KMH := 4.0
 const STUCK_S := 3.0
 const STUCK_MOVED_M := 1.5
 const BACK_S := 1.6
+## A drive ends when the pedals have been gone this long (s): a full-screen scene or a police talk is up.
+const NO_PEDALS_S := 1.0
 ## The answer lists what came and went on the screen, looked at this often (s).
 const WATCH_S := 0.2
 ## With no move for this long (s of real time) the agent is gone: quit.
@@ -73,6 +77,7 @@ var _tap_at := Vector2.INF
 var _moved_at := Vector2.INF
 var _still := 0.0
 var _backing := 0.0
+var _no_pedals := 0.0
 var _back_side := 1.0
 var _loading := true
 
@@ -136,6 +141,7 @@ func _next() -> bool:
 	_still = 0.0
 	_moved_at = Vector2.INF
 	_backing = 0.0
+	_no_pedals = 0.0
 	match str(_cmd.get("do", "")):
 		"look":
 			_end("looked")
@@ -153,6 +159,9 @@ func _next() -> bool:
 				_tap_left = TAP_FRAMES
 				_left = maxf(_left, 0.6)
 		"hold":
+			if _cmd.has("x") and _cmd.has("y"):
+				_held["steer"] = Vector2(float(_cmd["x"]), float(_cmd["y"]))
+				_touch(STEER_FINGER, _held["steer"], true)
 			for w: String in _cmd.get("what", []):
 				if not _press_control(w.to_lower(), true):
 					_lift_all()
@@ -213,6 +222,10 @@ func _end(why: String) -> void:
 func _drive(m: Node, dt: float) -> bool:
 	if m.get("flying") == true:
 		_end("in the helicopter: use fly")
+		return true
+	_no_pedals = 0.0 if _named("gas").has_area() else _no_pedals + dt
+	if _no_pedals > NO_PEDALS_S:
+		_end("the pedals are gone: a scene or a talk is up, take a shot and tap it")
 		return true
 	var st := _route_state()
 	if st.has("error"):
@@ -282,12 +295,11 @@ func _fly(m: Node) -> bool:
 		_stick(Vector2.ZERO)
 		_end("over the goal, %.0f m above what is under it" % over)
 		return true
-	# The stick is in the screen's directions: the goal as the camera sees it.
-	var cam: Camera3D = m.cam
-	var right := Vector2(cam.global_transform.basis.x.x, cam.global_transform.basis.x.z).normalized()
-	var ahead := Vector2(right.y, -right.x)
-	var push := clampf(to.length() / 40.0, 0.25, 1.0)
-	_stick(Vector2(to.normalized().dot(right), -to.normalized().dot(ahead)) * push)
+	# The stick turns the nose (x) and pushes ahead (up): turn to the goal first, then go.
+	var nose := Vector2(-sin(h.rotation.y), -cos(h.rotation.y))
+	var off := nose.angle_to(to)
+	var push := clampf(to.length() / 40.0, 0.25, 1.0) * maxf(0.0, cos(off))
+	_stick(Vector2(clampf(off, -1.0, 1.0) if absf(off) > 0.05 else 0.0, -push))
 	return false
 
 
@@ -327,13 +339,14 @@ func _steer(side: float) -> void:
 ## The left thumb on the strip (the car) or the stick (the helicopter), `v` of its reach.
 func _stick(v: Vector2) -> void:
 	var hud := _hud()
+	var pad := _drift_pad()
 	if hud == null:
 		return
-	var home: Vector2 = hud._strip_hint_centre()
+	var home: Vector2 = pad.steer_home() if pad != null else hud._strip_hint_centre()
 	if not _held.has("steer"):
 		_touch(STEER_FINGER, home, true)
 		_held["steer"] = home
-	var to: Vector2 = home + v.limit_length(1.0) * STEER_REACH * float(hud.pt)
+	var to: Vector2 = home + v.limit_length(1.0) * (float(pad.THROW) if pad != null else STEER_REACH) * float(hud.pt)
 	if to.distance_to(_held["steer"]) > 0.5:
 		_slide(STEER_FINGER, _held["steer"], to)
 		_held["steer"] = to
@@ -366,7 +379,7 @@ func _press_control(which: String, down: bool) -> bool:
 		"left", "right":
 			_steer((-1.0 if which == "left" else 1.0) if down else 0.0)
 			return true
-		"gas", "brake", "climb", "sink":
+		"gas", "brake", "hand", "climb", "sink":
 			_control(which, down)
 			return _held.get("pedal", "") == which
 	return false
@@ -386,7 +399,17 @@ func _hud() -> Node:
 	return m.get("hud") if m != null else null
 
 
+## The stadium's own screen (drift_pad.gd), when the car is driven there: the city's controls are hidden then.
+func _drift_pad() -> Control:
+	var m := _main()
+	var at: Variant = m.get("drift") if m != null else null
+	return at.drive.pad if at != null and at.inside() and at.drive != null else null
+
+
 func _named(what: String) -> Rect2:
+	var pad := _drift_pad()
+	if pad != null:
+		return pad.pedal_rect(what)
 	var hud := _hud()
 	if hud == null or not hud.is_visible():
 		return Rect2()

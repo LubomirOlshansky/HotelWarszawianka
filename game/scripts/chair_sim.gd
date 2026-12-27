@@ -2,7 +2,7 @@ extends RefCounted
 ## Open Space Grand Prix, the office-chair race on floor 45 of the Spire (docs/design/chair-race.md as
 ## changed by the critiques of 2026-11-30 and 2026-12-03; PR 1, the grey box, and PR 2a, the race): the
 ## pure rules. A deterministic 60 Hz sim, seeded, no nodes, no engine time; chair_match.gd draws it and
-## feeds the thumbs in (the sim/view split of pong_sim.gd and decks_sim.gd).
+## feeds the thumbs in (the sim/view split of pong_sim.gd and dawn_sim.gd).
 ##
 ## Units: metres and seconds on the track's floor plate (u drawn left to right, v top to bottom). A
 ## track of chair_race.json "tracks" is a path of straights and arcs, sampled every ~0.25 m (`cx`, the

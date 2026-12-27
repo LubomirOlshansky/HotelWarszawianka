@@ -9,7 +9,891 @@ docs/changes/ (docs/changes/README.md) with one short line in plain words a play
 (no file names, no spoilers). The pages show the notes at once, and a weekly bookkeeping pull request
 moves them here (python3 -I tools/changelog.py --fold).
 
+## 2026-12-23
+- In the night meet's race the club's racers have names (Bąbel, Kombi, Żaba, Iskra, Kosa, Szefowa, Darek, Lena), and the race line says who is just ahead of you and who is just behind, with the metres. Pass someone into first place and they honk at you; the crowd at the second meet cheers a win and groans at any other place.
+- Nothing changes in play: Bokiem na Narodowym keeps its stadium car park when the night meet moves to the left bank in build 23.
+
+## 2026-12-22
+- The metres by the car now sit on a small dark plate, so they read over asphalt, lane arrows and buses. GAS and BRAKE have a darker foot under the word.
+- Long place names on the delivery strip get smaller instead of being cut, and WRITE TO THE AUTHOR fits its button in English.
+- On phones without a notch, Pause, the map, QUESTS and COLLECTION no longer touch the edge of the screen. Small labels are a little bigger.
+- Kebabulo now calls even if you grab a GŁODNO order right after your first delivery, so the kebab stand no longer ignores you.
+- A police chase no longer makes you lose a friend's story call: it stays in the phone as a missed call.
+- Rescue calls ring again while you fly, even when a friend is waiting to call; the card now asks you to land for that call.
+- Chair race with left-handed controls: the item panel no longer covers the mini-map.
+- Smoother driving on Galaxy A16, A35 and A54 and other phones with a small Mali graphics chip: Auto now starts them on Low, which aims for a steady 30 frames a second.
+- In a police chase, the roadblock the megaphone warns you about now really turns up, and it is announced once it stands.
+- The game loads faster: the squares, stalls and street details are put in place in about half the time.
+- Padel is faster: a match takes about two minutes. Games start at 15:15, the pauses are short and a tap skips them, and the ball flies quicker.
+- Rivals (and your partner) now miss some serves, more often at the easier levels.
+- A swipe shows where the ball will land and how hard you hit it. The lesson before your first match starts with it, and you can leave it at any time.
+- After a match you see what it paid and who is waiting for you in the city.
+- Pause, the map, the phone and the driving screen now agree on what to do next: the story first, then the nearest job, with the distance by road. While nothing is on, one quiet line under the radio says it.
+- UP NEXT on the pause screen is a button: tap it to call or to start the route.
+- Kebabulo's first call offers LATER, and tells you he stays in your phone. A call that cannot go out says why, for example "Finish this delivery first".
+- In the night meet the rivals racing beside you no longer vanish at the finish line; they drive on and take their places at the stadium out of view. Steering with the default strip in the drag no longer shifts gear by accident.
+- Darek's night meet moved to the centre: the first gathering is in front of Teatr Wielki, the race runs through Plac Bankowy and down Marszałkowska, the second gathering is by Śródmieście station, and the drag against Tadek is on the Chałubińskiego flyover past Centralna.
+- The rivals drive into the second gathering in front of you instead of appearing there, and the drag has a clear road with no traffic lights and no cross traffic.
+- During the Nocny spot race the other racers show on the big map too, as coloured dots; off screen they wait at the map's edge.
+- The stadium scene stays in view when the drag pin arrives. A lit patrol car marks the raid and the searchlight explains how to escape, including in Calm mode. Tap free screen space on green to shift in the drag. The minimap drops racers as they finish.
+- The car park between Młotek and Powiśle station is a real car park now: two double rows and a single one on old granite setts, 73 cars parked the way people really park (a little askew, some backed in, a few out of line), five black swan-neck lamps, bollards, parking meters and blue P signs. By night the lamps light the whole yard.
+- You can drive into Mirek's workshop on Grzybowska again: the fence across his forecourt is gone, and there is concrete where the mud was.
+- Mirek's is easy to find now: a tall neon sign by the road, a spanner on the roof, lit arrows to the bay and a blue light over the forecourt when you are near.
+- Both maps show his spanner bigger, and the full map has his name under it.
+- The night meet racers stay closer to you, so there’s more racing all the way to the finish.
+- Places to reach have a new look: a circle with a low wall of light around it, instead of the ring and the tall column. The main mission's start is gold and stands higher.
+- You now pick how you steer before the first metre: two pictures, ARROWS and SLIDER, on the opening card and again in the steering lesson. The control changes at once. One turn either way finishes the step.
+- The lesson no longer darkens the city, its words sit beside the control, and SKIP is a small button.
+- The button in the driving lesson says SKIP TIPS again, because it turns off every later tip too.
+- On Android the game should start faster from the second launch on: it keeps the shaders it built the first time.
+- Kebabulo now really calls about ten seconds after your first delivery, even if you grab a GŁODNO order right away.
+- The English helicopter hint no longer names keyboard keys on a phone.
+- Phones without a notch: the garage, QUESTS and the title screen keep a margin from the edge of the glass, and PICTURE and ACCESS in Settings show every row whole.
+- The full map: roomier filter buttons, and "Hold the map to jump there" stands on a dark plate you can read.
+- The minimap: a bigger car arrow, and quieter side streets so the main ones stand out.
+- Chair race: your first Cup now tells you how to drift, and a good start says so.
+- Your first helicopter flight tells you how to fly forward and turn.
+- Switching to winter warns you that the roads are slippery, and the weather setting says Snow instead of Rain.
+- The gold spot is on the map for the first two chapters too. Stop there and your friend calls.
+- Kebabulo keeps you company on the drive to Kemal's.
+- Calm mode no longer flashes on the screen during a police chase, and the headlights stay steady too.
+- Night race: every racer has a different colour on the map.
+- Lose the night race or the Bokiem final and the rematch gets a little easier. Win and it is back to normal.
+- Car parks turn snowy in winter.
+- A long drive no longer thins the traffic a little after each fire engine.
+- The game loads a little faster again: finding the footpaths, the tram stops and the rescue roofs, and drawing the shop signs, takes less than half the time.
+- Town traffic keeps its manners (braking at crossings, different tempers, giving way) while crazy drivers work and during a police chase.
+- At night the shop chains' signs keep their colours: BIEDRONIX is yellow again, not brown, and FROGS, MIDL, ROSOMAK and HEJ BEJBE no longer go dark. The cube sign no longer covers the end of a shop's name.
+- On Android your progress now comes back on a new phone or after you reinstall the game, from your own Google backup.
+- Started a new game by mistake? Settings → Game now has a button that brings the previous one back.
+- In front of St Alexander's church the two stone blocks are now what they are in the real square: a raised paved level that joins the portico steps, a broad flight of steps between two solid pale parapet blocks with small iron grilles, a short flight beside each, and big oval stone planters on the square (this replaces the flat terrace of the day before).
+
+## 2026-12-21
+- Office towers light up in occupied floors and shorter runs of windows. Offices quiet down on weekend evenings, while apartments and hotels keep home hours. Cooler office lights and warmer rooms give the skyline more variety, and entrances with lobbies glow warmly.
+- Six Warsaw towers reflect the sky and a moving skyline as you rotate the camera on Medium quality and above.
+- Modern offices including Vibe, Zaułek Piękna and IPC now have bands of glass between dark panels, with lit windows that follow the workday schedule.
+- Warsaw’s offices empty out earlier on weekends, hotel rooms and flats follow their own hours, and rooftop screens and fins stay dark.
+- Warsaw Spire, Warsaw UNIT, Skyliner, Q22, Cosmopolitan and the InterContinental get window grids that follow their real floor heights and panel widths, the first step of the new tower glass.
+- JM Tower has dark glass, grey ribs and separate lighting for its offices and hotel rooms. Its card places it on Grzybowska.
+- The Chilton has a ribbed conference roof, a recessed loading bay and lit crown lettering. The Platinum twins have deeper balconies, cream entrance piers and separate patterns of lit flats.
+- At night, Most Świętokrzyski’s pylon is lit from the deck up, the cables fade toward the summit, and the red beacon reads as a smaller point.
+- Ordinary street lamps now have slim galvanised steel poles, curved arms and flat LED heads.
+- Warm street lamps now follow Marszałkowska’s kerbs between Rondo Dmowskiego and Świętokrzyska. Six verified zebra approaches gain D-6 signs. Existing stop assemblies keep their flags.
+- You may pass a small bumper-to-bumper bump on an avenue. Drivers signal around it while the people involved stand on the pavement.
+- Skipping the tutorial on the first card now skips only the controls lesson: you still get the short first kebab delivery before Kebabulo calls.
+- After the first delivery (or if you drive past it), Kebabulo's call comes before any other kebab order, so a long delivery can't push his call back.
+- Roadside scenes can appear along the road you are following, including after a navigation reroute.
+- A night-meet restart after the stadium fine now resumes at the drag with the fined stake, ŁUBER no longer offers a ride during a chase, and Bartek's missed call keeps its callback button while flying.
+- Nothing visible in play; the store release gate can read CI job logs again, so a known red step can be let through on F's yes.
+- Driving now starts with the realistic car (the one with weight that slides better); the old arcade feel stays as a switch on the DEV page.
+- Police and rivals finish the turns they start when their route changes. If one turn is blocked, they avoid it for a while and can still take the same road from another approach.
+- When the player blocks the only lane of a one-way street, rivals can start a safe back-out sooner.
+- Rivals keep using familiar yard shortcuts and can wait for moving traffic to clear a wrong-way shortcut.
+- Rivals give up a queued lane change before taking a junction and use the road when traffic will take too long to clear a shortcut.
+- The poster band on an advertising column near Rondo Dmowskiego now turns slowly.
+- The pause menu has a "NAPISZ DO AUTORA / WRITE TO THE AUTHOR" button, so testers find the feedback card at once (it stays in Settings too).
+- 3D padel: when your partner hits the net, the game no longer tells you to change your swing. A court that failed to load once now loads again on your next visit.
+- Town drivers now change lanes on Marszałkowska and Aleje Jerozolimskie.
+- The Nocny spot on Plac Defilad no longer starts inside the big Christmas tree: the meeting place moved a little north-east onto clear paving.
+- The night meet’s drag dial shows when a shift is perfect, good or late. The result shows your launch and calls out a close finish. There’s one bottle per attempt from night two onward.
+- The club talks as you drive into each meet, and you can head straight to the drag line or watch a pair run on your first night.
+- Everyone in the night club race now shares one finish on Wybrzeże Szczecińskie by the Ryszarda Siwca merge. Live places use the same route distances, and club cars leave with room to merge.
+- Cancelling the night meet while its parked cars are off screen no longer uses up the city's traffic drivers, so repeated cancels cannot leave the streets without cars.
+- Mati now waits for you near Smolna, in the centre, instead of at the far edge of the map, and his night can no longer be skipped by jumping into the helicopter.
+- The main story mission is now a bold gold spot on the minimap and the big map, always there, and it follows the chapter's goal while you play it; the other quest badges are smaller.
+- After a story chapter ends, the next friend rings within seconds, also when you come out of Smoła's club or finish padel in the air.
+- No player-visible change: main stays inside its architecture band again.
+- The helicopter no longer sinks down onto a roof by itself when you stop or slow down over a tall building; it hovers above it until you press ▼.
+- The game loads faster: the loading screen no longer keeps stopping the work to redraw a city you cannot see yet.
+- Meet running clubs warming up and cycling packs slipping into single file on your drive through Warsaw.
+- Every real MIDL, ROSOMAK and HEJ BEJBE in the map now stands in its own building, each with a sign of its own colour and its own mark: a shopping basket for MIDL, a paw print for ROSOMAK, a heart for HEJ BEJBE. The MIDL hall on the edge of the map is a standalone store with its parapet sign.
+- Every real FROGS corner shop now stands in its own building: a green sign box with the cream FROGS word and the new lily pad "24" badge, green window foil where the real shop has it, and the sign turning the corner on corner shops. The loyalty stamp now goes to each real FROGS, not to one shop every 70 m.
+- When the car is behind a shop's building, the chain store's sign and windows now thin away with the building, so they no longer block the car. Random neon words no longer hang across seven of the stores' signs at night. The FROGS that covered the U WUJKA ERDALA kebab stand's sign is gone from that wall.
+- Cedet's blue neon on Aleje Jerozolimskie now has its real shape and colour: an arrow, a loop and a bigger one overlapping it, and a long tail down to the Krucza corner, glowing deep blue at night.
+- Warm lamps stand out over softer, more even lighting on bridge roads. The pavement stays easier to read in rain.
+- Android: updates from Google Play no longer fail on phones that also have a test build.
+- The forecourt in front of St Alexander's church is now the real stone terrace: a paved platform with three broad steps down to the square, low stone walls with an iron rail on both sides and an iron grate in the paving, instead of two odd stone boxes.
+
+## 2026-12-20
+- Winter days are now sunny and calm: the snow lies on the ground, and flakes fall only in a snow shower, when the light turns grey.
+- Wild boars in the city: at dusk and night a sow and her striped piglets wander the park paths (Ogród Saski, Krasińskich, Park Praski, Rydza-Śmigłego, the river parks and more). The little ones trail after mum, one always lags and sprints to catch up, walkers step aside, and a honk or a car coming at them sends the whole family trotting off. Nobody gets hurt.
+- New helicopter and car icons on the vehicle button (top right): bold cream shapes with cyan glass, easy to read on a small phone.
+- Warsaw's drivers now vary their pace, leave different amounts of room, and wait for different lengths of time before honking or going around something in their way.
+- Town drivers signal and steer smoothly around stopped cars, across to bus stops and out of lanes that end.
+- Groundwork for smarter lane changes: the city's road map now knows where zebras, cycle crossings, junctions, solid lines and bus lanes forbid a car from changing lane or overtaking. Drivers start using it in the next traffic update.
+- Drivers signal before moving around a stopped car or across to a bus stop. They wait for the next lane to clear and keep their turn at the junction.
+- Warsaw's drivers can honk when the car directly ahead blocks their lane. They wait quietly at red lights and behind buses that are boarding.
+- Nearby drivers brake for cars cutting into their path. Their brake lights come on, the car dips under hard braking, and a hard hit sets off the hazards while the driver recovers.
+- Tall towers without a custom exterior now have darker blue-grey glass. Solid crown panels and Warsaw UNIT’s black strips stay dark at night, and Warsaw Spire’s window columns align across its tapered shaft.
+- Warsaw Prime’s roof beacons cast red halos from their lamp positions.
+- Glass towers show more of their own colour, and lights in ribbon-window buildings and the Eastern Wall shops follow the floors.
+- The Form, the glass office at Pańska 97, now stands in Wola as itself: stacked pale rounded bands, dark glass, stepped terraces, an open planted court and lit shops at street level (it replaces the pale octagon ring that stood there).
+- Bartek's dead TESŁO now waits in the open middle of Plac Konstytucji, in front of MDM, where you can see it from the air.
+- The Teatr Narodowy on Plac Teatralny no longer has tiny grey window slots: it is now a pale plaster block with a limestone ground storey of wide piers and tall dark openings, four rows of dark-framed windows and a cornice, lit at night.
+- Targowa 74's portico gate and Kino Muranów's granite stairs now stop the car instead of letting it drive through them.
+- The garden fence of the railway directorate on Solidarności is built once, not twice, so it no longer shows doubled bars.
+- New colour look "Taco" in Settings → Kolory / Colours: the cold, rainy night-drive film look from our reels (navy shade, muted colour, warm lamps, a little mist and grain). Day and dusk stay as Natural.
+- The first-drive lesson's left/right step is much easier to find: a big lit strip with a sweeping finger (or thick pulsing rings round the arrow buttons), and each side turns green once you have steered that way.
+- When it snows in winter, people no longer walk under umbrellas and the streets no longer get rain puddles, ripples or long lamp streaks; the rain sound is gone too, only snow falls.
+- Traffic lights now show the phase of the junction they stand at.
+- Rivals who take shortcuts through yards no longer slip past people on their first cut, still watch for people after you quit a race, and no longer sit reversing forever when your car is parked right behind them.
+- In a race the rival is now a big pulsing dot on the minimap, and when they are out of the map's reach an arrow on the rim points the way to them.
+- Rivals' yard and car-park shortcuts now wait for people, like their street shortcuts
+- Stuck rivals now honk, back up and try another way. A rival that needs the town's gridlock release forfeits its place against the player.
+- Android Back steps out of COTAM or an app before putting the phone away. Controller focus stays on the feedback form while it is open.
+- The open phone fits the window as it resizes, and a ringing call updates when you switch languages.
+- Missed calls disappear when they expire, even with the phone open. Calling a bar-crawl group back reaches the same group for the same route.
+- The phone no longer offers what it then refuses: missed calls you can't return from the air wait until you land, a police chase clears a ringing call or open offer, and ŁUBER can't be taken mid-chase.
+- After his story chapter, Bartek stops phoning about ordinary tows (stranded strangers' cars still wait for you).
+- Ride offers fit on smaller iPhones, with the ride buttons and home bar in view.
+- Route tickets show the upgrade or kebab stand on its own line. Missed calls show who rang and how many more calls you missed.
+- The phone follows your larger-text setting. COTAM keeps Send and Close easy to tap while the keyboard is open.
+- The footbridge in Park Ujazdowski now spans the pond, and the fountain in Skwer Markowska is flush with the pavement.
+- Removed duplicate monuments and the extra fountain model in Ogród Krasińskich.
+- 3D padel: smarter partners and rivals. They read the ball better, cover for each other, wait for the ball off the glass, and miss only under pressure. Rallies are longer, and Elite is clearly harder than Club.
+- 3D padel: lighter and quicker on phones. Courts open faster, the Błonia crowd and the DESKA garden cost less, players wear the right colours again, and small text stays readable.
+- 3D padel: menu and match letters are sharp on phones, and you choose Club, Tour or Elite before story and walk-in matches; the game remembers your pick.
+- 3D padel: full matches show sets on the scoreboard, and story matches call the golden point instead of "deuce".
+- 3D padel no longer shows a few seconds of black when it opens: the "Opening the court" card stays until the court is drawn. The lesson's card no longer hides a second hint under it.
+- On a game controller, B no longer drops the helicopter; only LT sinks it.
+- Rondo ONZ no longer has odd extra tents and stone walls standing on top of the metro entrances and lift boxes.
+- The night meet is fairer: the club races you at one level for the whole night (set by your club wins), and closing the game after the race lets you carry on from the stadium meet with your pot.
+- Fines in the night meet now count once per police stop, the warning siren stops when you leave, and Bokiem's locked entry names the right story chapter.
+- The long grey office slab near Plac Bankowy (Mazowieckie Biuro Planowania Regionalnego) is rebuilt as the real building: three offset blocks with a pale stair core between them, panel windows floor by floor, shops along the ground floor and a blank white south end. The odd stair-step roof is gone.
+- Zoom the full map with the + and − buttons or the keyboard.
+- Use the controller to pick any boat or start the race from the marina card.
+- The title logo clears the language buttons on iPads and in narrower Mac windows.
+- Escape reaches the game on screen. In Photo, Escape and the controller's Back buttons return to the city.
+- Switching away releases held touch controls, padel and Decks inputs, and map gestures.
+- In keyboard mode, clicking a HUD button keeps the touch pads hidden. Pressing the driving area brings them back. How to Play shows the controls for the input in use.
+- Floor 38 (MAC-3, one click counts once, Start and A per screen): already fixed on main by the Circle Back input rewrite, so this PR leaves floor 38 alone.
+- On a Mac, the game now knows it is on a Mac: a larger interface, the Mac's own picture quality, and the touch buttons step aside when you drive with the keyboard.
+- Kino Muranów's doors are no longer buried: the square in front of the cinema lies flat at the doors, the grand stairs either side are real stone flights with a solid parapet, a wide flight climbs from the cinema roof to the columns' terrace, and the fountain stands on its own level ground.
+- The tall grey slogan wall opposite the Muranów tram stop is the low kerb round the shrub bed it really is.
+- The city's first moments after the loading screen should stutter less: the graphics prepared while it loads are no longer thrown away just before you drive.
+- Fixed: the car no longer drives into the houses by Plac Zamkowy and gets stuck in them; their walls are solid again.
+- The helicopter flies closer: it starts nearer, widens less as it climbs, and the − / + zoom buttons now work in flight too.
+- The helicopter now turns like the car: hold left or right to turn, the camera swings round behind it.
+- After a story chapter, PLAY on the next chapter now opens your friend's call first (who, what and where) instead of dropping you straight in, and a new ALL QUESTS button opens the quests list.
+- Low masonry, fountain rims and ordinary steel railings now visibly break where you hit them in the fence test mode.
+- Fence panels on slopes and panels knocked flat no longer blink out at the screen edge, and the city draws fewer fence batches that are off screen.
+- Hard barriers by water, drops and roads now look solid in the fence test mode.
+- Low barriers give way more easily, creeping into a fence folds it gently, and each hit has one burst of sound and debris in the fence test mode.
+- Neighbouring fences now break on their own, and scraping along a fence you already knocked down no longer slows the car.
+- Dom Polonii on Krakowskie Przedmieście is a whole white palace now: the porch on four columns with its balcony, the statues on the attic, pedimented windows, wings with arched shop windows, and a proper back with real windows.
+- A light touch against a patrol car counts as one bump while you stay in contact.
+- A fence or parked car can slow you down just after a wall graze. Moving the car to a new spot clears the old collision's speed.
+- Tows and helicopter landings look for room clear of parked cars. Squeezing through a jam no longer lets you drive through a newly arrived car.
+- Circle Back on floor 38 reads better on phones: sharper text, a cleaner lobby that keeps your colleague and chair in view, and bigger buttons.
+- The race screen shows one message line at a time, with hazards first, and the countdown no longer hides the HR caption.
+- Spilled coffee, trays and envelopes now show on the floor, with a warning before you hit them.
+- Weaker phones get a lighter office (no shadows, simpler skyline) so the race runs smoother.
+- New pause menu with a Nitro guide, and clearer result cards with your time, best lap, bonus and earnings.
+- Rival bots in Circle Back race smarter: they follow real racing lines, overtake and defend, recover from spins and bump into each other far less.
+- Pick your rivals' level in the lobby: Stażysta (Intern), Specjalista (Specialist) or Dyrektor (Director). Pay stays the same, and each level keeps its own Promotion List.
+- BIEDRONIX supermarkets now stand in their real buildings all over the map: a big yellow sign with a red name and a butterfly badge, glass fronts, and their own pavilions with car parks where the store has its own building.
+- With Calm on, police, guard, ambulance and fire engine roof lights now burn steady and softer instead of flashing; with colour-safe on, the red lens shows white.
+- Walkers who jump out of your way now really leap: arms up, legs split, they land on their seat, look round and spring back up (some just hop, some take two quick bounds). Mopeds and motorbikes now ride in the city's traffic: a 50 cc scooter, a delivery moped with a food box, a sport bike and a chopper, each with its own speed and pull. Hit one and the rider flies off spread-eagled, tucks round onto his back, slides, sits up holding his helmet and jumps up shaking his fist; your car only feels a light bump. No reward for it.
+- The Atlas Tower on Aleje Jerozolimskie is rebuilt from photos: the white tiled frame running up its full height, the round dark-glass end under three white rings, the big blue curtain wall with its fine grid, the slim dark slots on the other faces, the white podium with its curved blue entrance and the name on the pier. The old generic dark box with black slot windows is gone, and the rooftop club still sits on its crown.
+
+## 2026-12-19
+- The Warsaw Spire's mirrored entrance canopy now stands at its real, south-west end, and Plac Europejski round it is pale granite with planted beds, the pools, a glass pavilion, a grass mound and the round garden instead of grey empty ground.
+- Big tree crowns now turn see-through round the car like buildings do, so a drive through a park (Powiśle and everywhere else) no longer loses the car under the leaves.
+- The Orthodox cathedral on al. Solidarności now has five gold onion domes, its real yellow walls after the 2024 renovation, the columned west entrance and a warm floodlight at night; the white railway directorate opposite it on Targowa is no longer a flat box: two wings under green copper roofs with dormers, a tall office spine with a lit KOLEJ sign, the Doric portico with its iron gates and the garden railing on Solidarności.
+- 3D padel's court draws on the iPhone 11 again, and 3D padel is offered there once more.
+- 3D padel: Back now works while the court is loading, and going straight back in opens the court cleanly.
+- The race back to Kemal's now says where to go in words that fit on a phone ("To the church", then "To Kemal's!"); the full route and the chat lines come once as short messages.
+- Finishing the first story chapter now says HELICOPTER UNLOCKED, and the start of Bartek's tow no longer tells you to go to the helicopter you are already flying.
+- Near a delivery door the mission line and the tip now use the same words: "Stop in the ring", then "Brake in the ring".
+- Cars no longer drive through the pub on the corner of Plac Konstytucji or through the stone pillars of the new arcades on Aleja Wyzwolenia, and the car park on the square no longer has two cars standing inside each other.
+- The steering step of the first-drive lesson now works without holding GAS, the screen is no longer greyed for it, and the early steps move on faster.
+- The driving lesson explains your steering layout, resumes where you left off, and gives you time to see each confirmation.
+- Kino Muranów and the whole Andersa complex are rebuilt from photos: both housing blocks, the tall gate arch, the arcaded podium with its stairs and terrace, the two corner pavilions and the fountain square.
+- Behind the scenes: Gemini modelling runs now start on the Mac, where its sign-in already works.
+- Your very first kebab delivery no longer cools on the way, so it always earns three stars.
+- Friends call you again even when you leave the 112 dispatcher's calls unanswered.
+- The cars in the DESKA padel club's car park stand straight in their row instead of poking into each other.
+- The padel club by Port Czerniakowski looks like the real one: a striped lawn along the tennis hall with a tall hedge, tall poplars and thujas, a see-through glass-and-mesh padel cage under curved floodlights, deckchairs and people watching the game, a timber clubhouse front with its outside stair, and a pale tree-lined car park.
+- Circle Back: Restart from the pause menu replays the same Cup race without using up another of the day's paid races.
+- Circle Back on a phone held upright: the chase camera sits further back with a taller view, like the web game's vertical recordings, and the promotion card fills the width under your manager.
+- Circle Back's promotion card: "Performance review" no longer runs off the edge of the card on a phone held upright.
+- The Zapiekanki truck and the ice-cream cart on the Vistula boulevard are rebuilt in more detail: the truck is now a proper step van with a cab, windscreen, mirror, grille, lamps, bumpers, wheel arches, an air-conditioner and a vent on the roof, a striped flap awning on poles with a string of warm bulbs, chalk menu boards and a grill and shelves inside; the cart has two proper wheels, open ice-cream tubs, handlebars, a kickstand, a scalloped umbrella fringe, a lit cone on its name board and a chalk A-board in front.
+
+## 2026-12-18
+- Sun shadows no longer shimmer on Ultra: they move in rare small steps while parked or driving.
+- The phone's home stays on one page on small phones too: one row under the story, a missed call shown on the story card, and a CALL BACK button at the top when the screen is crowded.
+- The phone's home fits on one screen again: the story with CALL, your trip with its button and the apps are all in view, no scrolling.
+- The order card's TAKE button keeps its size while the seconds count down, so the word is never cut.
+- Pawilon 512 on the Vistula boulevard by Kopernik is now the real long wall of banded earth: dark red-brown and ochre courses, tall glass door slots that glow at night, a grassed roof edged with glass, a grey end block with the number 512 and a timber flight beside it, and the grey walls of the ramp trench towards the bridge.
+- The secret rave (Lekti on MORDOR FM, Mati's block, the QUESTS row and map pin) is taken out of build 21 while it is tested; Smoła stays.
+- At night the whole Palace of Culture glows warm gold again, tower included; its top no longer turns white.
+- (no player-visible change)
+- Nowy Świat at night: the Kossakowski palace is now a real house with a lit bar front (a parody "Pijalnia Wódki i Piany"), the street's shops glow, and people in muted Warsaw clothes stand outside the bars.
+- Plac Konstytucji looks like the real MDM square: paired-window hotel and gate fronts with iron balconies, full arcades on both long blocks, the warm orange MDM sign, the vertical HOTEL neon, three candelabras that glow green, the green and white pub on the corner (U Szwagra) and a full car park on the square.
+- The MDM blocks along Aleja Wyzwolenia are brick red over cream, under red roofs, instead of grey boxes at night.
+- The first drive teaches you to swipe left and right to steer. A green check confirms each control you try.
+- Kebabulo calls again if you miss his invitation. You can call him back from the SMS at the top of STORY.
+- Incoming calls start their countdown when the HUD lays out a visible card. A cover pauses the timer and ringtone. If Kebabulo's first-win ring is displaced before it appears, the pending invitation can ring again when the call gate reopens. The wallet records the presentation and clears the pending invitation together.
+- The first delivery receipt measures its text at the 330-point ticket width. The payout and the NICE! button keep their rows, and the body scrolls when the available height is too short.
+- The first kebab stand is marked as soon as you start driving. If you leave it behind or abandon the delivery, the tour ends and the stand returns to regular orders.
+- The first pickup instruction comes back after a braking tip, with the time you had left to read it.
+- If you turn down a friend in person and Continue nearby, they wait until you drive away and return. You can still call them from QUESTS.
+- Circle Back's review card now ends with a verdict: first place gets "We have promoted your manager." and a PROMOTED stamp, the middle of the field "You met expectations.", the back of the pack "Noted. We will circle back." (Polish too).
+- Circle Back on floor 38 gets the web game's solo modes: a Time Trial against the see-through ghost of your best run (also the floor's After Hours race, with medals), the one-lap Appeal with sector splits and challenge codes you can swap with friends who play the web version, Procurement to pick your colleague, chair and kit and buy the better chairs with the cup's bonus money (with an 18-second test drive), the Promotion List of the fastest laps on your phone, and a nitro meter that says where each charge came from.
+- Circle Back on floor 38: after the race the lobby comes back with your manager in the boss's chair and HR's decision card: "Fantastic work. We've promoted your manager." with a PROMOTED stamp (or "You came 3rd. Your manager got promoted."). The review card now uses the original lines ("Unfortunately, the budget was approved for one.", "You met expectations. We've moved them.", "I've put fifteen minutes on your calendar."). During the race the office talks back at the top of the screen: HR FILE, YOU'RE FIRED, Rehired as consultant · 2× rate, Promoted / VP, Slide deck delivered, lap splits and who took your spot.
+- Circle Back on floor 38 opens each race with the web game's caster shot (Skip it if you like) and a memo on the rival beside you, the pause gets Restart and the music station, and the review card adds the Final standings and View incident: a slowed replay of your best moment of the cup.
+- The Spire's lift has a second floor: 38, Circle Back, the office chair race in 3D. Pick it on the lift's panel beside floor 45 (the pixel Grand Prix), pick who rides in the lobby, and race seven colleagues through reception, the trading floor, the print room, the pantry and the boardroom with drifts, back kicks, Full Circle, nitro, AB panels and nine office documents. Same pay, slots and story as floor 45. Phones on Low or Medium graphics keep floor 45 only.
+- Circle Back (floor 38) no longer freezes on some Android phones: the office loads in the background while the lift comes up, a loading bar shows on RACE if it is still coming, and the race office now appears in under a second instead of over a minute.
+- The 3D office's furniture is lit from the right side again (about one face in forty was shaded as if turned away).
+- Kebabulo can call after your first delivery while you're still driving. Other incoming calls can ring at road speed too.
+- Kebabulo's call after the first delivery no longer dims the whole city behind it.
+- The Bolonez Karo gets a detailed body at High, Ultra and Max, in the garage and on the road: new wheels, slatted grille, split rear lights and the long sloping hatch.
+- The striped starter hatch now looks like a classic Golf: round headlights, vented steel wheels and a squared-off tailgate, at High and above.
+- The Paszat sits low on black steel wheels, with dark windows, roof rails and round red lights stacked at the corners of the tailgate.
+- The Mjata drives with the roof down and pop-up lights raised. Look inside for the two seats, roll hoops and little gear lever.
+- The Kadilak wears whitewalls, wire wheel covers and a dark vinyl roof, with chrome from the grille to the tall rear lights.
+- Darek’s silver and blue number 87 gets five-spoke wheels, twin headlights on each side and a low coupe roof.
+- The Mruczelago gets a sharper wedge, deep side scoops and a louvred engine cover under its silver wing.
+
+## 2026-12-17
+- The WKD tunnel mouth under the big car park by Varso stands square to its tracks now: both tracks run in together. And you can no longer drive over the slot's wall by the car park and fall 6 m onto the tracks.
+- In winter the Plac Bankowy pub terrace no longer keeps its summer umbrellas, tables, red chairs and the people sitting out under the snow; the planters and benches stay.
+- Shrubs and other planted greenery in places (such as the Błękitny plaza) now turn dull frosted green with a dusting of snow in winter, instead of staying summer green.
+- Winter no longer shows summer through the snow: bare lawns turn dull grey-brown, hedges a dark frosted green with a dusting on top, and roofs the snow misses are wet grey tile instead of bright red blotches.
+- Most Świętokrzyski at night: the stays no longer blaze as white-hot bars with a halo; they glow softly like the lit pylon, so the deck and the cars under them read again.
+- Skipping a stuck chapter now tells you when the save was busy and the skip did not happen, so you can tap again.
+- Pause follows a window resize; the gamepad opens Collection tiles and RB into Collection moves the header; Kebabulo's "Stop in Kemal's ring" hint no longer blinks away; the tips switch in General follows How to Play; a kebab receipt from a shop with a multiplier shows its "Sklep ×1,25" row.
+- (Internal) A building lost from the phone's sectors, and padel_shots writing outside the checkout, are now caught by checks.
+- The Ratusz Arsenał metro entrances no longer have the stone lift towers: one stood on the tram track and two on traffic lanes (F asked for the one by the tram to go). The tram-stop pavilion's roof edge beams now sit on the glass, and no shrub bed crosses the open stair flights.
+- The Ratusz Arsenał metro entrances (Plac Bankowy, Andersa, the tram stops) now read as real ones: low stone rims with shrub beds and a steel railing round the stairs instead of tall grey walls, a small lift tower beside each entrance, and the pavilion by the tram stop has a sloped glass roof.
+- CALL from QUESTS starts the chapter (the open map no longer refuses it), a tracked place no longer re-searches its route every frame, and a roadside kebab cannot start in the middle of Tajny klient.
+- The Giełda rotunda on Plac Bankowy is solid: a car no longer drives through its rounded corner.
+- Promo Mode's buttons (VERTICAL, -15 MIN, PROMO and the rest) answer taps again while the first-drive lesson is on screen.
+- Padel in 3D at WTS DESKA and PALETY PADEL: choose the new 3D court or the pixel one, with a short lesson on your first visit. Phones that run the city on Low or Medium graphics keep the pixel court.
+- A snowflake button on the full map, left of the sun and moon, switches Lato and Zima in one tap (the Settings row stays and shows the same choice).
+- Steer while holding the gas during the driving lesson. The lesson fits on smaller screens and gives way to Kebabulo's call when the first order ends.
+- Start steering away from the resting controls, see the lesson return when space clears, and read why the kebab stays at the stand before Kebabulo calls.
+- Nothing changes in the game: the first-ten-minutes architecture document gained a flow diagram and a rule for keeping it true.
+- Story destinations you track in QUESTS stay pinned when you return to the game.
+- QUESTS explains how to unlock later chapters and shows call and route buttons when a chapter is available.
+- A friend who has already invited you in person leaves the next move to you.
+- Skipping the opening chapter unlocks the helicopter right away.
+- The driving lesson gives players time to read the first pickup instruction, and an interrupted reverse lesson starts its brake hold again.
+- The first drive now teaches GAS, BRAKE and reversing with a clear card and a ring on the real pedal. It stays until you try the control or tap elsewhere.
+- The "kebab will wait at the stand" line now stays on screen when the first pickup is let go, and the map's clock picker works while the quests tab is open.
+- Buses and cars no longer stay stuck for good in a jammed junction while you watch: a car that has stood 50 s with no red light ahead pushes on and the jam clears. A bus no longer stops at a bus stop from an inner lane of a wide street, blocking it: if it cannot get to the kerb lane, it drives on.
+- Apteka Ujazdowska on Aleje Ujazdowskie 47 now has its real front: six stone arches, a red-brown door on granite steps, glowing white pharmacy windows and a green cross hung out over the pavement, all lit through the night.
+- The two stone giants at the Pod Gigantami gate are now pale marble figures with raised arms holding the balcony block, and at night a warm uplight from the pavement washes them, the gate and the balcony.
+- The two odd П-shaped stone boxes on the square south of St Alexander's church are gone.
+
+## 2026-12-16
+- The mission panel is a small strip that stays the same size while you drive and shows the same distance as the arrow. Long street names keep the house number visible.
+- The welcome card is smaller and shows the controls you're using. How to Play opens with its page filled in from Pause, and the helicopter button shows when you can fly.
+- Buttons keep an even gap, the map's round buttons are truly round, and switching the map between day and night keeps your place selected. The radio stays the same size when you change stations and no longer shows the frequency. New helicopter icon.
+- Pause shows the job you're on (address, distance, heat, tip time), your money, stars and stories, and the next chapter.
+- Every Collection page has a Back button, districts show their names, and the phone's button says what it will do.
+- Plac Bankowy rebuilt to look like the real square: the arcaded palace front with the colonnade wings and the green copper roofs, the car park full of parked cars with its bay lines and hatched borders, the long block on the east side with its supermarket (a parody "Kerfik Express") and the benches in front, and the Błękitny Wieżowiec's ground level with its arcades, entrance hall and metro entrances.
+
+## 2026-12-15
+- Low graphics draw simpler trees and fewer street props. Low and Medium also simplify falling snow and snow patches.
+- Auto keeps traffic and crowds lighter when it steps down. Flight and wide views can temporarily reduce detail further. Returning to the driving view restores its previous reductions.
+- The sun now moves between clock updates. The Rising camera keeps the same shadow coverage as the car speeds up.
+- The city stops drawing behind the map, quests, collection and garage. The garage preview keeps turning.
+- Trams light the road at night with the same soft, spreading headlight beam as the cars.
+- A chapter you cannot beat can be skipped from the phone's STORY page after three tries (Szprotka: three eliminations or three minutes without a checkpoint). A skip pays nothing; a cleared chapter can be replayed from STORY, Chapters.
+- QUESTS no longer offers the Łuber ride while the phone is still locked, and missing the first kebab door and taking the long loop no longer drops the guided first order.
+- Fly straight to DESKA after finishing the tow.
+- An accepted drag rematch resumes at the starting line with its stake after reopening the game.
+- The Drift final shows the battle totals. The Pong tap board uses full names and keeps the rival's speech clear of penalties. The Decks result gives the DJ's early return its own line.
+- Settings shows the Auto graphics tier in the selected language.
+- STORY stays at the top of your phone. Your next friend calls once and leaves a text you can return to when you’re ready.
+- A first free flight can point you towards Old Town Square.
+- The National Museum's lit MUZEUM NARODOWE letters are back on its roof next to the zigzag mark, facing the palm at Rondo de Gaulle'a.
+- No visible change: a check fix after the map hub v3.
+- The tip jar closes when the order is paid, and Kebabulo keeps his call in the car.
+- Quitting an activity keeps your tracked destination. Closing MOJE AUTO leaves Mirek's workshop available.
+- Turning down Kebabulo's offer can bring up the phone hint. His return offer remembers the advance, and a saved tasting sends you back to the Palm for the race.
+- Kebabulo's car leaves the street when you quit the race. Rescue directions name the pickup and hospital.
+- Your phone opens after the first delivery or SKIP TOUR. Kebabulo calls first, and finishing his chapter earns the helicopter.
+- The radio gives you time to learn the controls. Missed Kebabulo calls keep their remaining time when you return.
+- The first delivery keeps its destination on screen after pickup. A call takes priority over a notebook discovery until you close it.
+- The controls card leaves the radio grace period intact. Kebabulo’s missed call can resume a chapter you left, and the Palm directions return after the bribe decision.
+- The first kebab delivery takes you left onto Świętokrzyska. The turn cue stays visible as you approach, and you pull in by the westbound kerb to deliver at the pavilion.
+- If you cancel the first delivery and continue later, the stand still has the short order waiting.
+- Driving tips use the new ticket style. You can skip them from the tip itself.
+- Janusz offers a race beside the road view. Keep driving and the offer expires on its own.
+- Your first flight points you to the helicopter rescue in QUESTS. Mixtapes are still there to collect.
+- The navigation arrow and delivery card show the same distance. The route can recover when you miss a turn.
+
+## 2026-12-14
+- Osiedle Za Żelazną Bramą now looks like the real estate: the slabs have their own colours, recessed loggias with balustrades, framed windows, entrances with canopies, shop bands at the foot and stair slits on the end walls.
+- The title screen no longer starts or cancels a game from a mouse wheel, the N key or a phone's doubled tap, and the map's place card, chips and NEW badge stop stealing or misplacing taps.
+- New in Settings → Game: "Pora roku / Season". Zima · Winter covers the city in snow (roofs, pavements, parks, bare trees), lets light snow fall and makes the roads slippery; Lato · Summer stays the default. For testing winter driving for now.
+- A new look for the driving screen, the phone, calls, orders and receipts, the pause screen, the settings and Mirek's garage: dark tickets with a neon edge, clearer numbers and bigger buttons.
+- The pause key now opens a pause screen (resume, map, quests, settings, how to play) with what you are doing now and who is next.
+- A call or offer with long words on a small phone now scrolls its words, so its buttons always stay on screen; Mirek's paint tiles keep their prices and names whole on small phones and in English.
+- The old newspaper kiosk by the steps at Nowy Świat and Aleje Jerozolimskie now looks like the real one: shut, dark steel, shutters down, the green band, and only a poster box lit at night.
+- The "ease off the gas near the kebab stand" and door-brake cues show again while you drive fast, and the door cue is told again on the next delivery.
+- Calling a rescue off with the ✕ now says "Called off", not "Too late".
+- Emilii Plater 18 at the corner of Hoża is a whole house again: its street front no longer stands alone over a dark gap, and about twenty other houses with photo-made fronts got their missing walls back.
+- At night, warm light pools around the Palace of Culture’s entrance. Cooler light climbs the tower, and the gold fades toward the tip of the spire.
+- A kebab order no longer drops while you follow the route on a long one-way detour.
+- After the opening flight, the shadows are already where they belong when you get the car; they no longer swing round after landing.
+- Navigation under bridges: the street name at your turn no longer blinks on and off under a viaduct, and inside a roundabout the exit number by the car stays when a bridge hides the exit's name.
+- Navigation: the distance over a nearby target no longer runs off the side of the screen, and with a job card up the arrow at the screen's edge no longer lands on your car.
+- Navigation: between turns the arrow at the screen's edge points the way again, so a job or order taken far away shows where to go right away; near a turn the cue by the car and the street name take over.
+- The map is now a hub with real tabs (MAPA, ZADANIA, KOLEKCJA) that stay on top: tap a place and its card opens down the right side with PROWADŹ and SZCZEGÓŁY, ZADANIA lists every quest grouped by kind, and KOLEKCJA shows what you have found as tiles with progress bars.
+- On the map, a chosen filter chip no longer grows over its neighbour or cuts its word, and a questline's card no longer says its name twice.
+- On the map, the place card has a ✕ and a tap on the map beside it closes it, the map no longer shows a dark band past the city's edge, and the clock's time no longer touches its pill's edge.
+- The website has a new look for the beta: sign up right on the first screen, a map of the playable city with its numbers, Powiśle in summer and winter, funny moments from the missions in English and Polish, and a "send it to a friend" step after you sign up.
+- Smolna 23, the dark grey house by the Aleje tram stop before Rondo de Gaulle'a, has its grey look back.
+- Jamnik, the half-kilometre block facing Wschodnia station, now looks like itself: ochre and grey panels, loggias, shops at the foot and the long dog on its gable.
+- After Kemal's counter opens by itself on the first kebab run, the car no longer keeps driving with GAS held, and the stop assist no longer brakes you towards the finish during Kebabulo's race.
+- The kebab hint now shows while you drive (shorter, and the "slow down" line is no longer muted at speed), a coach tip that was dropped gets another chance, the HELI refusals ("finish the job first", "land on open ground") are shown in the air, and skipping the opening no longer also presses a button.
+- The helicopter turns to where you push straight away, and when you let go it keeps the way it faces instead of turning on after its drift.
+- On the first garage visit the money in the corner already counts the reward for finding Mirek's garage.
+- A new game starts on Marszałkowska where it used to, and the first kebab stand now waits right in front of you there.
+- A new first minute: a short card shows how to drive, then you drive freely for a few seconds before an arrow leads you to Pan Zdzich's kebab stand right ahead; the first order needs no ticket to accept, and the receipt opens the helicopter and the phone.
+- The first kebab stand on Marszałkowska no longer stands on the asphalt.
+- A second Christmas tree, covered in glowing crystals, now stands at the Palace entrance to the market.
+- During a mission or race, DEV → Driving now says that its tuning rows ("Strojenie", "Czucie jazdy") are locked and go back to Game when a mission starts.
+- The first-minute tips beside the controls now show their words on Android phones instead of white blocks.
+- A new game starts with the road clear: no car waits stuck behind you, and cars coming up go round your standing car.
+- Hotel Bristol rebuilt from 3D views and street photos: a wide round belvedere on its Karowa corner, a real zinc mansard with dormers, triangular pediments and dressed windows with iron balconies on both street fronts.
+- Holy Cross Church on Krakowskie rebuilt as a whole church: twin towers with fat green bell helms and lanterns, a verdigris copper cross roof, the baroque front with its terrace, stairs and the Christ statue.
+- Aleje Jerozolimskie from Powiśle to Rondo de Gaulle'a is rebuilt house by house: the National Museum's open courts and ribbed skylights, the SOWA pavilion back at its real spot by the Smolna lawn, Aleje 2, 4, 4a and 6, the Party House roof, Nowy Świat 15/17 with its copper roofs, Al. Jerozolimskie 28 and Pałac Branickich.
+- Every house on the north end of Smolna (Nos. 10 to 36, with the Zamoyski school) has its own front, balconies, roofline and courtyard; Smolna 38's club entrance stays as it was.
+- SOWA's glass pavilion glows all over after dark, and the LUSTERKO club next door has its blue door, red portrait panel, red facade wash and a logo projected on the pavement.
+- Smolna 23, the new house by the Aleje bus stop, is built from the developer's render and 2026 photos, with its glass-railed top floors and roof terrace.
+- Powiśle station lights its stairs and platform edge after dusk, and the whole street has its own night light for rain reflections.
+- After your first delivery, the map and phone show the next story chapter. Mirek waits until you have at least 300 zł and something to buy.
+- GŁODNO shows where to collect your kebab. Tap ✕ twice to cancel on the way to the stand or the customer.
+
+## 2026-12-13
+- Coming back after three days or more? If you just sit there, the game reminds you how to drive and where the help is.
+- Races show your place as 1/2 or 2/4 in both languages (no more "2ND" in Polish).
+- Settings: NEW GAME and RESTORE DEFAULTS no longer stay armed after you close the settings or change the language.
+- If a new game cannot start, the settings stay open and say why.
+- The map's first tip no longer covers the MY CAR button.
+- Quitting a quest asks in red, never in the gold "press me" colour.
+- The English end card names the map credits and the source like the Polish one.
+- Mirek's garage has its English name in English, and the nitro tip points at the pedals.
+- The start screen has the logo from our videos, glowing neon hints that fade from one to the next every few seconds (tap them for the next), a thin neon line that fills while Warsaw loads, and a neon-outlined "tap to drive" ticket when it is ready.
+- Tap while it loads and the game starts by itself as soon as the city is ready.
+- The cars pick up speed more gradually: the starter hatch now takes about 6 seconds to 100 km/h (was 3) and tops out at 116 km/h (was 108), and every racer and police car accelerates on the same curve, so races stay as close as before. Testers can compare with the old pull in DEV ("Strojenie: 0-100" → Stary).
+- Rivals check the full length of wrong-way shortcuts and can back up past a dead end to find a usable junction. The race stays open for the player to finish. Police detour around recently blocked roads and can use them again once the block is forgotten. Rivals at a map edge or roadworks barrier now hold and re-land out of view instead of teleporting.
+- Rivals still take shortcuts through Warsaw. When a crossing is occupied, they take the road. If someone steps into a shortcut after entry, drivers brake and can back out if the crossing stays blocked.
+- Car parks you can drive into: painted rows follow the drives, a clear aisle and a turn-in at the street, and parked cars sit inside their bays. Many more car parks across the city have painted spaces.
+- The English kebab order card now says who it is for and where to drive.
+- The "slow down, it lifts off" hint now comes in time for the first kebab stand, and only while you drive towards it.
+- A locked helicopter stays locked from the keyboard and the gamepad too.
+- The steering hint stays on screen until you actually steer or press gas.
+- Clearer mission words: Kemal's ring, Bartek's tow, the rescue's HELI hints, the ŁUBER pick-up, the boat race rules, the chair race.
+- New players get short tips right on the real buttons at the first kebab stand: let go of gas, then brake if still too fast. A SKIP TIPS button turns all tips off for players who know the game.
+- The steering hint comes after 2 seconds on a fresh start instead of 4.
+- The very first kebab order now waits for you to press TAKE instead of starting by itself; if you just wait, it closes after 15 seconds and the stand offers it again when you drive back in. The delivery door gets the same slow-down and brake tips. The first receipt says that HELI and the phone are now unlocked.
+- A small turn sign now appears by your car before a turn, with a Quiet/Balanced/Clear choice in Settings, and the radio waits while you turn.
+- The route on the map and the guide arrow now always agree after a missed turn, and turn hints come earlier at speed.
+- The minimap shows your route as one solid amber line, zooms out as you speed up, and has a smaller car mark that no longer hides the next turn. Its edge shows only where you are heading: the target, the main story star, and while driving free the two nearest story starts as small dots.
+- Close to a turn, the street's name now appears right at the entrance you turn into.
+- The full map has MAPA / ZADANIA / KOLEKCJA tabs on top, filter chips (everything, questlines, side jobs) instead of the legend box, the tapped place as a ticket card with its buttons inside, and a sun / moon switch for a night map look (saved; the minimap follows).
+- Rainy nights are easier to read: the lamps light more of the wet road between them, while the reflections stay the same.
+- Other drivers' cars at races and meets now throw the same soft headlight beams as the traffic, and your own headlights fade in at dusk instead of switching on all at once.
+- Glass roofs fade into their night look, cloud shadows leave every surface when it rains, and the daytime rain haze looks the same at every graphics quality.
+- Krakowskie Przedmieście looks more like the real street from above: Hotel Europejski's top storey is teal copper, the courtyard blocks and ranges have red tile or silver roofs, the Carmelite front has small corner lanterns, Grodzicki's house is pale sandstone and Dom Bez Kantów is grey sandstone.
+- Messages on screen stay out of your way while you drive: chatter never covers the road ahead, your car or the turn sign, and offers move beside a moving car.
+- Less to read while driving: radio chatter and discoveries share a small reading allowance, fast driving and turns stay quiet, calls wait until you are through a turn, and moving captions appear in full at once.
+- Radio hosts and passengers use short captions while you drive (the full line when you stop), and songs show just the title.
+- When you stop, a MISSED chip lets you read the radio lines and messages you drove past, in full.
+- Fixed lost messages: the rave password always reaches the screen (also with the sound off), the police trap report survives a station change, and notes and toasts no longer cut each other off.
+- Pause → General → HOW TO PLAY: driving, camera, where to go and flying explained for the controls you use, plus buttons to turn tips off or on and to replay them.
+- On a new game the HELI button now shows from the start, greyed out; tapping it says your first job unlocks the helicopter.
+- Lawns, paved walks, asphalt drives and worn dirt now fill more of the courtyards around Konopnickiej, Wójtowska and Koneser. The hand-traced beds and paths at Konopnickiej stay in place.
+- Testers can try four small driving changes in DEV → "Driving feel": a steering slider whose centre stays put, a wheel that straightens quicker when you let go, softer arrow taps with quicker reversals, and a camera that shows more road ahead when you speed up (one at a time or all together; this session only).
+- A tram no longer stops for a car driving alongside it, a distant car no longer makes it brake, a helicopter landing never puts the car inside a tram, and nitro stops when the map teleports you.
+- Auto quality remembers a drop all the way to Low after a restart, and switching quality modes no longer carries old steps into the new stretch.
+- A walk-up offer (Magda at PALETY) is withdrawn when you take off, and MY CAR waits while a drag race holds your car.
+- The helicopter rescue rows in QUESTS wait until HELI is unlocked, so a new player is no longer sent to a roof they cannot reach.
+- Bartek's tow now hands you on to DESKA even while you are still flying.
+- Closing the game while Janusz rolls up no longer loses her race offer, and PÓŹNIEJ on a chapter call keeps its full minute after a restart.
+- Old Town: the ice rink's way in is open again (no invisible wall) and its boards and the skate hire stop a car; the Powiśle club's glass annex stops a car; trams stop for a car standing across the rails.
+- A rival win counts as the first win for the guide, and a drag rematch win is recorded.
+- Auto quality is steadier: switching back to Auto starts from the level your phone earned, a second drop after the 3-minute verdict is remembered, and a drop while the phone was hot no longer costs a saved step.
+- MY CAR on the map during a drag now says why it waits instead of closing the map silently, and a walk-up greeting cannot be accepted after a map teleport.
+- Rival rematches keep the same finish and get you back on the road even if you went into the water. A tie in Trzy Mosty goes to you.
+- You can land the helicopter during a car-only outing, and opening Fotka during a descent keeps the car where you land. Looking for a Łuber ride keeps your waypoint, and the next kebab stand appears alongside other jobs in QUESTS.
+- Garage purchases, VIPKAC jobs, tours and City Life rewards now save their payments and progress together.
+- A paid Smoła rejection no longer resumes the drive after a restart.
+- A damaged wallet save can recover from the last good backup.
+- Play chair races and the lounge with a controller, choose more answers on cards, and keep driving when the camera starts to look ahead. Chair race rewards now settle with the result, and the lounge gives its last line time to read.
+- Missed calls stay available after another offer, and the controller answers the card you can see. Kuba's callback brings back the DESKA match, and Bokiem opens after your first full night meet.
+- Auto graphics remembers when a slow device needs Low, and umbrellas disappear with the crowd when a rainy walk ends.
+
+## 2026-12-12
+- Walkers spread out across the pavements ahead as you drive, sometimes in small groups. People coming out of underpasses walk up from below street level.
+- The WKD entrance by Varso looks like the real one now: a thin curved canopy on slim columns over two stair wells going down under the street. The dark floating block is gone, and so are the holes and white slopes in the pavement and car park around it.
+- In the hookah lounge Stas now jokes about sleepy altcoins, and the fans get a gag: someone feels a draft, but it's only the arbitrage lads walking past.
+- Stas has three new lines on the way to the hookah lounge: he asks you to pay, since his money is all in crypto, to lend him a hundred until he's back from Monaco, and he bought a course on financial freedom (in instalments).
+- Kebabulo's first night is quicker: fewer words between the kebab, the tasting and the race home. Stopping at Kemal's walks you straight in, the review card itself calls the race, the race names the church and then Kemal's, and falling behind tells you second place still gets the sticker.
+- The wall between Bella Wiślana and the Patton steps and the canopy columns at Varso’s WKD entrance now stop the car. Gravel fills the gaps beyond the platforms at Warszawa Powiśle, and trains still stop at the same spots.
+- The Powiśle saucer club is rebuilt from street photos and the 3D view: a deeper dish with the letters on its rim, the drum's dark frames and doors, and a garden of concrete planters, bench planters, bike hoops and a low iron fence.
+- DESKA and PALETY now remember unfinished matches separately. Playing at PALETY leaves Kuba’s chapter open, and QUESTS shows the route to the hall without asking you to call Magda.
+- Behind the scenes: the game now sees which offers you take and which runs you finish, to make better ones
+- Say no to Kebabulo once and Janusz offers a race. Say no twice and the calls stop. With HELI unlocked, Bartek’s tow is waiting in WHAT NOW? PLAY on a chapter card starts or resumes that chapter in one tap.
+- Wet streets keep their lamp reflections in low camera shots. Moonlight stays on the flowing river and fades out in heavy rain at every graphics quality.
+- The car steers the new way: it turns in quicker, straightens up faster when you swap sides, and at high speed it needs a lift to make a tight corner (about 11 m at 50 km/h, 43 m at 100). Testers can compare with the old steering in DEV ("Strojenie: kierownica" → Stary).
+- After a kebab delivery, the phone names one reachable stop and shows the route on tap. Finish a ŁUBER ride and you can take another fare to a new part of town or just drive on.
+- Warsaw's late morning has dog walkers, runners near parks and boulevards, busier tram platforms on Marszałkowska, and office workers out for coffee before lunch.
+- Dog walkers and runners keep moving smoothly when the man carrying an armchair walks nearby.
+- Behind the scenes, the game now measures how long it takes to get you driving when anonymous stats are on.
+- A tap where the minimap sits inside the club, the lounge or padel no longer freezes the game behind an invisible map.
+- You can request a Łuber ride from Quests again. GŁODNO skips the stand where you just declined an order.
+- M and the gamepad’s A button answer the friend who’s greeting you. Stas now waits for you to stop the car at both ends of the trip.
+- The engine settles down at top speed with nitro, and easing off the gas slowly on snow no longer kicks the tail out.
+- You can switch straight from Ukrainian to Polish in Settings.
+- At the first kebab stand, a fast driver now hears "Puść gaz!": the stand only takes orders from slow cars. Winning Kebabulo's race now also counts as your first success.
+- Kebabulo’s chapter now remembers a gold win, and story cards count all seven chapters.
+- The DEV menu is sorted into four groups (Driving, Camera, Look, Tests), and Look can try seven night looks, including three film looks for videos.
+- Police roadblocks leave a way through, street shouts show again, and a long drive can bring a hazards van sooner. Ambulance and fire engine icons are gone from the screen edge. Their sirens and warnings still tell you when they’re coming.
+- Racers and trams take turns at crossings. Drivers on bridges ignore traffic below, and drivers on ramps account for cars ahead when braking or passing.
+- Ambulances warn and respond to drivers on their road level. Blocking one counts only while you keep driving in its way with room to pull aside, including in tunnels.
+- Crash scenes wait for the driving guide to finish. A night-meet raid brings the police back into pursuit while they’re searching for you.
+- Stay in the car through Darek’s meets, raids, road race and drag. Close race finishes count as soon as you arrive, the drag leaves your nitro charge intact, and an interrupted rematch resumes the night. Pad A answers police stops, a map jump clears an officer’s wave, and opening and closing Fotka in place keeps it active.
+- Fixes in Kebabulo's chapter, the first-hour guide and the story cards.
+
+## 2026-12-11
+- The colonnade house on Plac Zbawiciela's Nowowiejska corner is a whole building now: hooded windows over every arch, a cornice and an attic, and the curved block behind it has windows on its back wall instead of a blank face.
+- Wilcza 35's middle wing on Marszałkowska is no longer a dark gap between the tall MDM blocks: it stands as the lower pale stone house it is, with its tall arched gateway into the yard and a balcony row over it.
+- The bare pale wall standing in the courtyard behind Wilcza 31 (by Marszałkowska) is gone: the low yard building there is drawn as itself again.
+- Pending story calls survive the chapter update. Mirek's missed call stays in your phone after a restart, and he skips the introduction if you've already visited his garage.
+- Snowy roads drive like snow: the back steps out when you lift off or brake in a corner and catches itself in about a second, braking takes longer, the wheels spin from a stop, and your tyres leave a trail. The town's cars drive slower, sometimes slide wide in a corner near you, and fender benders turn up more often. Races and other timed runs stay on a dry road so they are fair; jobs keep the snow. For now a tester switches it on in DEV ("Śnieg na drodze"); the snowy look will switch it on by itself.
+- The track beneath the WKD Ochota kiosks is clear, Resort’s pergola posts stop the car, and pedestrians at Warszawa Główna step down where the platform ends.
+- Railway: at Warszawa Ochota the white jagged slope between Aleje Jerozolimskie and the tracks is gone: a concrete retaining wall holds the pavement, with a grass bank below it where the wall stands back from the tracks.
+- Railway: the island platforms west of Plac Zawiszy have straight edges along their tracks, with no more kinks at their west ends.
+- Railway: behind the Powiśle club the outer tracks keep their sleepers; where the ground falls away the track no longer sinks into the grass.
+- Promo Mode: a screenshot of a framed reel shot now carries the shot itself, so the frame can be rendered exactly as seen, with no separate COPY step.
+- The four little houses on the viaduct over Al. 3 Maja now look like the real ones (rebuilt by Gemini from 3D Tiles, Street View and F's photos): white render on a granite plinth, tall arched windows with diamond leaded glass in a group of four, bronze plaques, three arched windows over the deck, a parapet of ball finials, and the open three-arch loggia pavilions on the deck.
+- The south-west house (by the arch) has its café again: a glazed arch with two white umbrellas, a fenced terrace and bushes on the lawn, and black ball-top bollards along the pavement.
+- The walk between the two crossings under the viaduct is plain grey asphalt, the two crossings by the houses lie square across their roads, and the trees in the Powiśle reel are summer green.
+- Powiśle station's ground looks like the real place: grey slabs under the viaduct at Kruczkowskiego, the grey cycle path with white bikes past the round pavilion, and grass up to the tracks.
+- No more viaduct piers standing in the cycle lanes, across the whole city.
+- The young trees round the saucer and the viaduct's gate towers are grown to full size (their crowns kept clear of the lanes).
+- The pavilion's festoon posts stand beside the cycle path, not on it.
+- The footway under the Poniatowski viaduct now walks through the south-east gate tower's arched passage, and the little zebra by the saucer lies square across its slip road.
+- The two white Platinum Towers by the Browary car meet have one closed roof now: no more loose wall fins standing above the glass bays, and the corners close up.
+- BUW's corner at Lipowa looks like the real one: concrete and green-framed windows under ivy, an open steel-mesh dome, the 1886-1936 stone portal with its round steps, and the pizzeria's tables under umbrellas.
+- Bella Wiślana's quay wall now drops straight into the Vistula, as the real one does; the water meets it in a straight line.
+- Around the Pawilon Tańca: Palomka's terrace now looks like the real one (cream sails over the deck, a golden slatted bar, leżaki scattered on the lawn), the restaurant pavilion on the lower boulevard has its dark timber front, pergola and a sand deck with eight parasols and guests, and the buildings behind the riverside blocks (the long slab by the power station, the courtyard estate's sand-coloured wing, four houses on Lipowa) are modelled instead of plain boxes; the University Library's roof garden has shrubs and small trees toward the Dobra corner.
+- The viewing point on the Vistula boulevard, south-east of the Pawilon Tańca, is built like the real one: wide concrete seat steps down to a lower plaza by the water, a raised landing with a railing, slanting stripes of granite across the whole floor, three ship masts by the river, white sail lamps, rust lamp posts, boulders, a planter garden and small yellow lights set in the paving. People sit on the steps in the evening.
+- Cyclists ride the boulevards' wide promenade too, both ways.
+- The riverside by the University Library looks like the real one: the two blocks on Wybrzeże Kościuszkowskie rebuilt from the 3D view with balconies and busy roofs, the library's river front with its round air shafts, the stepped quay steps down to the water by the Patton viewpoint, and Bella Wiślana's deck now flat at the boulevard with a lower quay walk.
+- BUW's river wall no longer shows a black slab by the glass rotunda, the roof garden's east lawn is planted with shrubs, bushes and paths, a little ice-cream café (Syrenka) with a queue stands on Wybrzeże Kościuszkowskie, more people can stand on the rotunda's lookout, and Boskajola's terrace at the library's corner is bigger.
+- The chain-link fence across the skwer by the library on Wybrzeże Kościuszkowskie is gone.
+- A new padel hall stands on the Błonia north of the stadium, and you can walk in by its clubhouse and play padel on a covered court.
+- Every offer now answers the same way: BIORĘ / NIE TERAZ (TAKE / NOT NOW), on the call card, the side card and the phone. The KEBAB FM host sometimes reads an ad for Mirek's garage while you can afford something there.
+- The Old Town is dressed for Christmas 2026: an ice rink round the Syrenka under a canopy of thousands of bulbs, a ring of wooden stalls, white light trees, coloured arches and a tree with gold gifts on the Rynek; on Plac Zamkowy the WARSZAWA letters with a star, a turquoise maze with the golden fish, the Golden Duck in her crown, a Wars i Sawa frame, a lit book of legends and a gold sleigh drawn by swans.
+- Skaters circle the rink on glossy ice that throws coloured light pools at night; the boards carry a garland and warm bulbs.
+- The Plac Zamkowy maze is about 80 glowing teal and gold panels round a gold lattice egg, 18 m across, as built this year.
+- Every tree along Krakowskie Przedmieście is wrapped in warm, twinkling fairy lights.
+- The wild boars can wear Santa hats.
+- Dispatch keeps its rescue offer while you browse Quests. Rival challenges give way to incoming calls.
+- A food order keeps rival challenges and Łuber requests quiet on the way to the stand.
+- Mirek waits until Tajny klient is over, and tracked places stay out of the way while a chapter is running.
+- Streetlamp reflections appear as streets load, stay centred in the helicopter view, and shimmer smoothly as rain changes. The river mirror keeps the right reflections at the edges of foreground objects.
+- Two big MDM blocks on Marszałkowska by Wilcza now look like themselves: stone shop floors, rows of real windows and the iron balconettes, by day and at night.
+- The Carmelite church on Krakowskie Przedmieście is now a whole church: a proper crown with the green copper globe, solid sculpture groups and the two lantern turrets, a cruciform copper roof and real round-headed windows down its sides.
+- GŁODNO searches from the vehicle you’re using, works after NASTĘPNE, and keeps directions up until pickup or expiry. NIE TERAZ returns to the phone home screen. Food orders end when you restart.
+- Hotel Europejski's inner courtyard is no longer an empty slab: a glazed atrium roof with a steel frame and a lantern, courtyard walls with window rows, a glass roof storey and plant on the roof deck. At night the atrium glows warm.
+- The office-chair race is now part of the story: chapter 4 of 7. After padel, Aga from IT phones at six: drive to the Spire's staff door off Łucka, finish a race on floor 45 and the chapter is done (win it for gold). Then Mati's Smoła. THE TAPCZAN stays a side quest.
+- The hookah night's five people now have their own faces: Stas with his compass patch, Artur on the door, Mistrz Edik with the coals, Vika with her selfie grip and Tima from the laptop booth.
+- The old hidden shisha night is gone. A new secret waits at Browary Warszawskie in the evenings, if you stop beside the right person.
+- The lounge on the 38th floor got floor fans that blow the smoke about, a team of laptops at the next booth, a lightbox over the bar and a ring light on the balcony. And someone at Browary is very proud of the patch on his sleeve.
+
+## 2026-12-10
+- The apartment blocks across Skwer Cubryny from the Pawilon Tańca are now modelled: three white balconied blocks along Wybrzeże Kościuszkowskie and the seven-storey comb-shaped block behind them, instead of plain generic boxes.
+- Rainy nights look properly wet: the street goes dark, water stands in the gutters and dips, and every street lamp throws a long broken reflection across the road towards you.
+- On the Max graphics level (Mac play and video shots), wide zoomed-out rainy nights keep a reflection streak under every street lamp.
+- Rainy nights look moodier: the wet road is darker and shines mainly in its puddles, every car's headlights spread softly on the wet asphalt, and your car's brake lights leave short red reflections behind it.
+- The game now remembers which streets you have driven (and flown low over), so later jobs can send you somewhere new.
+- On rainy nights every car's rear lights now leave short red reflections on the wet road, not only yours.
+- Texts no longer pile up over your first seconds of driving: the radio host, the city's chatter and flavour toasts keep quiet until you have driven 30 s.
+- A driver's shout at a hard bump or a crazy taxi's line now shows at any speed and in a race (at most one per 10 s), instead of almost never.
+- KEBAB FM's "what's on in the city" lines (coffee raves, runs, matches) now show during quests, so the first hour hears them; the host waits for a race or chase to end instead of being dropped.
+- The story's second chapter is now Bartek's dead TESŁO: after Kebabulo, fly his car from Plac Konstytucji by MDM to a new charger at Stadion Leguminy, then padel at DESKA starts right next door. After padel comes Smoła, then the night meet.
+- The race back to Kemal's after the kebab tasting now runs through Plac Trzech Krzyży: down Nowy Świat round the church, along Bracka, Nowogrodzka and Marszałkowska, and only the last stretch on Aleje Jerozolimskie, instead of the same Aleje you just drove the other way. Kebabulo races through the same checkpoint.
+- A rival's race challenge and the trend courier's roadside fares now wait while a friend's or a story call is waiting to ring, so the game offers one thing at a time in a clear order.
+- New funny lines about Warsaw's streets: radio ads for the parody shops, more chatter in the frog-green corner shop, new street signs and column posters about parking on hazard lights and the parcel locker that works one time in sixty.
+- A padel match interrupted when the phone closes the game now comes back at the games you had, not at 0:0.
+- Picking Mati up at his block now plays Lekti's password on MORDOR FM, so the door never asks one you couldn't have heard.
+- When Bartek's call can't find a place to meet, he rings again a minute later instead of the story stalling.
+- Padel: a win can no longer be thrown away by the ✕ after the last point, and the ✕ asks for a second tap before you give a match up.
+- Padel: you play in a lemon shirt with a gold TY / YOU ring, and the left thumb now runs your player while you hold it (let go and you run to the ball by yourself).
+- After padel the result card says what comes next (Bartek, by helicopter, 19:30) with one GRAJ that starts it, or PÓŹNIEJ.
+- Arriving late at DESKA still gets you a match, and if you skip or leave padel Kuba calls back in about a minute, not twenty.
+- The DESKA arrow stays on when you fly there, and padel starts only when you come down to the gate, not from a fly-over.
+- Dropping the secret rave no longer leaves Mati talking later, and the radio goes back to your station.
+- A friend's offer in person goes away when you drive off, and a dropped mission can be picked up again as soon as you come back to its circle.
+- Night reflections hold still: the street lamps' streaks on wet roads no longer flicker, and the river's mirror of the bridges keeps a clean edge when the view turns.
+- Refitted St Anthony of Padua church and the adjoining Reformati Franciscan friary on Senatorska as one coherent historic block with its four-wing courtyard quadrangle, cloister arcades, classicist gate pavilions, octagonal chapel and crossing turret.
+- Street lamps light the ground in soft round pools on every night, dry or wet, instead of pixel rings on dry nights.
+- Car headlights now throw the same smooth light on every night, dry or wet; the red tail streaks still appear only on wet roads.
+- The website now links to the game's Instagram and TikTok (@aroundwarsaw.game) in the footer.
+- Mirek's garage now sells seven cars, each with its own job: the hatch, Bolonez, Paszat, Mjata, Kadilak, Bawarka and the Mruczelago. If you already bought the TT, the GieR 86 or the Porsza, it stays yours.
+- Crash scenes, taxi checks and the ambulance now appear along the road you are following to your goal, not just wherever your car happens to point.
+- River Cafe below the Śląsko-Dąbrowski bridge is no longer a 14 m house in the Vistula: it is two white riverboats moored side by side, Kaskada has one hull again, and the floating sauna in the Praga harbour sits on a hull. At Warszawa Ochota no overhead-wire portal runs through the hall's roof any more, and the WARSZAWA OCHOTA letters are on the hall's glass front instead of over the rails.
+- The corner bar on Bielańska (Resort, shown in the game as RESORTO) is now a real building: a pale concrete pavilion with a folded roof edge, a roof deck with vents, a sign on the roof, a warm glass front and black awnings. A crowd sits and smokes on the terrace under string lights.
+- Rescue calls now ring like any other call, with ANSWER and DECLINE. A missed one waits on your phone. The button at the top is only for things you can do right now, like the tow truck.
+- Plac Zawiszy: the paving where the trams leave the slab is whole again, the railway goes into a proper covered way under the square with clean mouths each side.
+- Railway: the sleepers run on evenly through bends and where two pieces of track meet, with no jump in the track.
+- QUESTS is now one tidy list in the order you meet things: the story, your friends, side jobs, races and your collection, with First steps at the end.
+- RACES gathers every race in one place: the boat race, the office-chair race and the rivals. The drift event shows from the start, greyed out, with how to open it.
+- Your ŁUBER driver account now sits on the rides row under side jobs instead of a tab of its own.
+- Asking for a ŁUBER ride in the phone finds a passenger at once, even in your first two minutes.
+- The "That was just a kebab" card with six tiles is gone; QUESTS and Pani Janusz z Paszatem's what-next card do that job.
+- Nordic Park by the Powiśle rail arch is a real office now: red granite, blue glass, a curved green-glass corner on Al. 3 Maja under a thin white roof, and its tall stair tower.
+- The city-line trains have the real ones' long rounded noses now, red cabs with a cream window belt.
+- The streets under the Poniatowski and Gdański bridges lost the stray tram crossings and island ends that belonged to the tracks up on the bridge.
+- Klubokawiarnia Warszawa Powiśle gets its tall gold letters, a white underside with spotlights and a proper front door.
+- The Poniatowski viaduct's stone towers and arcades over Kruczkowskiego stand where four plain houses were.
+- The railway now crosses Kruczkowskiego on two stone arches, one over each carriageway.
+- Pawilon Tańca on the Vistula boulevards now faces the right way: Palomka's terrace and the MUZEUM letters stand at the tunnel end, as in real life, and the murals follow the real walls.
+- The Leżak round-up night job is taken out of the game for now (it was buggy): no depots, offers, map squares or QUESTS row.
+- Pałac Błękitny (Sky Blue Palace) on Senatorska now stands with its five blue-green copper-roofed wings, four-column courtyard portico, octagonal courtyard basin and former Zamoyski Library pavilion along Marszałkowska.
+- Plac Bankowy: the restaurant terrace and the evening lights of Hotel Saski.
+- At speed the screen no longer piles up text: the radio host waits while the race prompt or a person's panel is up or you are driving fast, and the radio caption always sits in the right-hand column instead of jumping between the bottom, the middle and the top.
+- The gold rescue button now says what it is: "ODBIERZ · POMOC" / "answer · someone needs help".
+- When several friends want to call at once, the story comes first, then friends, then rescues and side jobs. A call you miss waits on your phone for 5 minutes.
+- The arrow always leads to the job you are on.
+- Warszawa Ochota stands where it really does: the striped saddle-roof hall is up at street level on the Aleje Jerozolimskie bridge with the trains running underneath, its stairs go down along the platform, the sand and grey roof dips to white wedges by the pavement, the WARSZAWA OCHOTA board stands on two posts past the hall, and the WKD kiosk row sits on the pavement by the road.
+- The loading bar moves at the pace your phone really loads: no more sitting at 0-3 % or stalling at 60-65 % and then jumping to 100 %.
+- On Auto graphics, a phone that runs steadily under 20 fps now steps down a level during play (never for a short dip) and steps back up after two calm minutes; a hot Android phone never steps up.
+- Nothing visible in play; the anonymous stats now also time the drive between two jobs (how long, how far, how much by helicopter), so the next drives can be tuned from real numbers.
+- Kebab orders now start only from stands in the best-built parts of the city, with three new stands (Senatorska, Plac Trzech Krzyży, Wilcza).
+- The kebab stands show on the map at every zoom, with a new döner icon.
+- Kebab orders and ŁUBER rides now prefer streets you haven't driven yet, and an order card tells you when there's a "?" place to find near the door.
+- Kebab orders are shorter (about 1.5 to 2.5 minutes, never the old 3-4 km slogs) and both kebab orders and ŁUBER rides now pick doors you reach through the best-built streets.
+- The first racer is now Janusz z Paszatem: a mullet-and-moustache Warsaw uncle in a lime Paszat TDI "imported from Germany, one careful owner", with new lines in Polish and English. He replaces Pani Halina.
+- A food order taken on the phone in the helicopter now shows its arrow in the air, stays on the map after the landing and gets its road route; while you drive to it, no race offer or call pops up.
+- On a long drive to a goal you now meet a courier van parked on its hazards on the road ahead, once per trip.
+- The courier on his hazards now has his own excuses ("Hazards aren't parking, they're a prayer for understanding"), and a different one at night.
+- Mirek's garage now has its own spanner icon on the map and the minimap, and after your first pay Mirek phones once to invite you over, with an arrow to his door.
+- The gold "what next?" arrow to Mirek's garage no longer keeps coming back every minute and a half: it shows at most twice, and not again once you have driven up to the garage.
+- During a job the minimap shows only that job: the gold main-story star steps off it until the job ends, and the KASETA button no longer pops up mid-delivery.
+- A new game now starts a few seconds' drive from the first kebab stand. Drive past it and Kebabulo phones you instead.
+- The first delivery ends with a plain "First kebab delivered!" and your pay. About ten seconds later Kebabulo calls, even if you have stopped.
+- If you tell Kebabulo "not now", he says he'll ring later and leaves you alone for a few minutes. Pani Halina rolls up at once to offer a race, and the other friends can start calling.
+- Pani Halina lines up beside you for her first race. Kebabulo and the rival you're racing show on the minimap, pinned to its edge when they're out of sight.
+- People on the pavement now dive out of the way when you drive at them, and get back up grumbling.
+- Scooter kids and food couriers you drive into wobble, tip over softly, get up and shout after you. Nobody gets hurt, and there is nothing to win by doing it.
+- Warsaw's map data now knows its real shops, cafés, banks, filling stations and parcel lockers, every chain under its own parody name (Biedronix, Żubr, Membank, Skrytkomat and 60 more); their fronts come next, built into the buildings.
+- Plac Zbawiciela: the frog-green corner shop no longer hangs on the church.
+- The phone is now CO TERAZ? (WHAT NOW?): it suggests one next thing on top (the story's next chapter, or an upgrade you can afford at Mirek's), then a call you missed to call back, then the apps. A red number on the phone button counts the calls you missed.
+- New players start on the rising camera, zoomed in close: it tilts up and widens a little as you speed up.
+- The helicopter flies faster, its camera turns with you when you fly ahead, and it keeps its own wide view however close you zoom the car.
+- The engine eases off on a long straight instead of droning at full throttle, and the tyre hiss is gone.
+- Fixed four things build 20 testers ran into: a finished padel match no longer offers itself again at the gate, the first kebab no longer leaves Kebabulo's call stuck when you say "not now" at another stand, the game shows its real build number, and Kemal's counter, the Palm tasting and the padel court now have their own quiet sound instead of the engine, rotor and radio.
+
+## 2026-12-08
+- In the rain, street lamps no longer paint the road with rows of hard circles: the light blends softly along the street and each lamp shows a long streak on the wet asphalt. Dry nights keep the pixel look. Lamps on the river show as narrow broken streaks with dark water between, and bridge decks lose their gold glare blotches.
+- At night the streets under the viaducts are lit by lamps under the deck: Kruczkowskiego under Aleje Jerozolimskie, Solec and Wybrzeże Kościuszkowskie under Most Poniatowskiego, the Wisłostrada under the bridges are no longer black holes (100 lamps).
+- The model site at models.aroundwarsaw.app draws every building again, and a model no longer fails to load after the site is updated.
+- At night Marszałkowska, Aleje Jerozolimskie and Aleje Ujazdowskie glow from their shop windows: warm light on the pavement and lit ground floors.
+- New bright chain-store fronts on the high streets: ROSOMAK drugstores, HEJ BEJBE beauty, PO GROSZU and SZAFISKO, lit at night.
+- Ulica Frascati now looks like the real street: its interwar villas and apartment houses, the white gatehouses by the Senate and Willa Pniewskiego on the Skarpa, with warm windows after dark and no shop neons where the real street has none.
+- A stack of blue CZYTAJNIK letters lights up the travertine corner on Wiejska.
+- Frascati's bent-arm lamps and the paired lanterns at the Wiejska gate light the wet street. Black bollards trace the corners and parked cars line the kerbs.
+- The gilt columns and St John of Nepomuk now stand across from St Alexander's on Plac Trzech Krzyży. After dark, warm light picks out the porticoes, the white drum and the foot of the copper dome.
+- The square's street lamps cast tight, warm-white pools, and warm display glass lights Sheraton, Ethos and the Nowy Świat and Książęca corners.
+- The Clock Tower's dials and the gold Bazyliszek on Plac Zamkowy no longer speckle when the camera comes close.
+
+## 2026-12-07
+- Plac Zbawiciela is rebuilt for the night: fat stone colonnades with a balustrade round the whole roundabout, warm shops glowing behind the columns, and the fronts around the square refitted to match the church.
+- PLAN C, the bar on Plac Zbawiciela, has its lit upstairs windows and neon, and a crowd stands outside every night of the year, under umbrellas when it rains. Taxis wait on Aleja Wyzwolenia and a patrol car keeps an eye on the bar.
+- Warm shop windows, glowing arcades, a handful of new neon shop signs and light on the wet pavement bring Plac Konstytucji and Marszałkowska to life after dark.
+- Rainy nights on the bridges look calmer: the river under Most Świętokrzyski no longer shows the street's puddles, the deck stops mirroring the lit stays into white smears, the deck lamps' reflections no longer run into one glare, and lamps on the river in the rain read as long broken streaks instead of round blotches.
+- Behind the scenes: the automatic test runs no longer trip over a loading race that only exists without a screen.
+- Under the big viaducts (Trasa Łazienkowska, the Poniatowski viaduct) the see-through window opens again, so the car no longer vanishes under the deck.
+- The see-through window now reaches a little ahead of the car when it moves, so the street you are driving into shows through the building in front of it.
+- From the driving camera the railway's rails now read as two unbroken lines instead of dashes.
+- The model site at models.aroundwarsaw.app now shows the buildings with their windows, shop fronts, glass and lit night windows, the way the game draws them.
+- The helicopter is easier to fly: it lifts itself over towers in its way instead of stopping dead against them, brakes and turns much more firmly, and the camera stays still while you steer so the helicopter goes where your thumb points.
+- A new player starts with the kebab stand on Świętokrzyska in sight: the first order pays before any story call.
+- The helicopter and the phone unlock with the first payout.
+- Kebabulo's call now comes a few seconds after that first delivery and is labelled Story 1/6.
+- Saying "not now" to Kebabulo shows what else there is to do.
+- WHAT NEXT? after chapter 1 has a PLAY 2/6 button that starts the next chapter straight away.
+- On a first start the game now speaks your phone's language: Polish on a Polish phone, English on any other (you can still switch on the title screen).
+- The first driving hint shows one language, not Polish and English together.
+- The very first launch after installing no longer freezes for many seconds on the loading screen: the city's graphics are now prepared while the loading bar moves.
+- The beta sign-up guide now shows real iPhone screenshots for the TestFlight and Install steps, and links straight to TestFlight in the App Store.
+- Changing between Polish and English now also updates an open story card, the garage card, the phone's COTAM app and the feedback form.
+- Map jumps cancel a helicopter landing, the night-bus race and a pending water tow, and roadside help says so when it finds no clear spot.
+- Boat races: rivals that miss the finish arch turn back for it, same-moment finishes rank by the real crossing, boats in the air no longer bump the boat below, and trams stop braking for a boat under their bridge.
+- Toasts wait while a menu is open, the guide arrow snaps after a tow, QUESTS shows the right opening hours after moving the map's watch, and the last church bell rings out.
+- The Effects slider now also sets the ringtone and menu blips. Restore Defaults saves once with one blip; New Game says so when it can't write the save.
+- Continue puts a car parked under a flyover back under it, not on the deck above.
+- A gamepad now works in the phone, at Kemal's counter, the Palm, Kemal's window, padel, pong, the DJ set and the Traffic and Rivals sliders.
+- Results are no longer lost when you tap ✕ right after a pong win or a DJ set, or close the game on a lost drag's card.
+- Smoother tows and teleports, shower drying and first loads; the English rescue card shows the time, score and pay.
+- The kebab night bonus now pays at night, and the Leżak scooter round-up opens after dark.
+- Kuba's padel chapter and Darek's night meet stay open when you didn't really play them (a late arrival, a false start).
+- Boat steering with the arrow keys reaches full lock, and Szymek's boat chapter can be started from the helicopter.
+- A fresh install opens on TAP TO DRIVE, not CONTINUE.
+- The Wednesday running club runs at a running pace again, so the Zając egg can be earned.
+- A chapter's reward can no longer be paid twice when the game closes on its result card, and a won boat race or drag stays gold.
+- Android's Back button no longer freezes the game at Kemal's counter or during padel.
+- The full map no longer freezes the game when you open it again after switching between Polish and English.
+- Kebabulo's first mission can be started from STORY on older saves where it never rang.
+
+## 2026-12-06
+- The map grew north-east: New Town, the fountain park, the Vistula boulevards and Praga up to Wileński station and the Koneser vodka factory are now part of the drive.
+- Plac Zamkowy has a 27 m Christmas tree with a 3, 2, 1 light-up show, a crowd in winter coats and Santa's sleigh pulled by flying boars.
+- Fifty more buildings are rebuilt as their own models: offices, schools, public buildings, Praga's landmarks and the New Town churches.
+- Showers now roll over the city now and then, and the streets stay wet after them.
+- The railway tracks no longer shimmer into stripes and dots from the driving camera: sleepers and ballast blend smoothly with distance.
+- Ochota station: the tracks stay down in their cutting under the hall, the footbridge no longer sags into the trains, no catenary mast stands on a platform, and the trains tilt with the line.
+- Warszawa Ochota's platform now has a long flat canopy on steel columns, like the real station.
+- The red corner house opposite St Anne's (Kamienica Roeslera i Hurtiga, Krakowskie Przedmieście 79 at Miodowa) is rebuilt whole: ten-bay front with cream window dressings, two balconies, a deep cornice and its own grey roof, with no windows cut by the roof any more.
+- The Jana Pawła II block by Solidarności gets its real roofs: low zinc hips with rows of chimney stacks instead of a flat cap.
+- Twelve houses along Jagiellońska in Praga now have their own fronts from street photos: the worn grey and bare-brick tenements with their iron balconies and shop floors, and the white modern blocks between them.
+- The iPhone 11 and the iPhone SE run smoothly again on Auto graphics: Auto now draws the same picture as High picked by hand, at a steady 60 fps on the iPhone 11 (it had fallen to about 35, and 25 at Rondo ONZ by night).
+- The police escort to the hospital no longer crawls at walking pace when a car gets between you and it.
+- Fixed: the game crashed a few seconds after launch on every Android phone since 4 December. It also starts faster now.
+
+## 2026-12-05
+- Christmas evening on Plac Zamkowy: after dusk the square fills with a crowd in winter coats in front of the tree and a row of Santas by the stage; phones go up while the tree's lights climb to the star, and everyone cheers and hops when it lights. Over the castle, Santa flies round in his sleigh, pulled by four of our winged boars.
+- KEBAB FM's host now tells you what is on in the city: today's coffee rave and where, a running club out on the streets, a match evening at Łazienkowska, the morning and evening rush, Fat Thursday and 11 listopada.
+- The kerb in front of the Palace of Culture's Sala Kongresowa has its real row of black bollards instead of a head-high bar fence.
+- Fences, walls and hedges now look like the real ones everywhere: bar fences, mesh panels, pier-and-iron railings, board fences and hedges you can see through, walls with feet, caps and piers, gates in the openings, and graffiti on the city's walls.
+- At night the glass towers now light up the way offices do: whole floors and long runs of soft ceiling light with the window frames showing. The scattered white dots are gone, and the dark glass is no longer pitch black.
+- Thirteen houses along Dobra in Powiśle now have their own fronts read from street photos: balconies, shop floors and colours as they are, built as whole houses so no front floats off its wall or leaves a gap under the roof.
+- Steering is easier to trust: a thumb that just misses the gas pedal no longer drops your steering, the slider eases into full lock more evenly, a hard stop no longer rolls you straight into reverse, the brake pedal says WSTECZ while you back up, and the "Charakter jazdy" slider now changes Realnie handling along its whole length.
+- The steering slider now shows what it does: a knob that grows and lights up under your thumb, a bar showing how hard you steer, and a tap on either end of the slider steers that way at once.
+- A new driving camera to try: Settings → Obraz → Kamera → **Wznosząca (Rising)**. It sits a little steeper than the classic view in town and rises and widens as you speed up, so you see about three seconds of road ahead even flat out. Klasyczna stays the default.
+- Short random rain showers: now and then a few drops start falling, the rain builds, holds for a minute or so and fades, by day and at night, and the streets stay wet for a while after. They never begin while a race, a job or a quest is on. Settings → Weather: Showers (the new default), Dry or Rain.
+- The ordinary houses of Nowe Miasto now look like the rebuilt New Town: Old Town style fronts in pastel colours round the market square, and 1950s blocks along Bonifraterska and Konwiktorska.
+- The new north-east of the map gets its real buildings: Koneser's red-brick vodka works, Galeria Wileńska, the Sobór on Solidarności, the New Town churches of St Casimir, the Visitation, St Benon and the Stigmata with Pałac Sapiehów, the PWPW printing works, St John of God, Polonia's stone stand and the zoo's south gate.
+- Praga's streets around them are filled in house by house: Ząbkowska, Targowa, Brzeska, Wileńska, Inżynierska, Kawęczyńska, Radzymińska, Jagiellońska, Białostocka, Stalowa, Konopacka, 11 Listopada and Ratuszowa, plus the 1950s blocks on Bonifraterska and Konwiktorska, each with its own windows, shop fronts and evening lights.
+- The long 1950s block on Aleja Jana Pawła II's east side (by Solidarności) is now its real self: sand render, a taller middle with a pediment, balconies, shops with red awnings, and flats lit by flat at night.
+- Warsaw's Christmas tree stands on Plac Zamkowy: a 27 m spruce on a lit stage in front of the Clock Tower, blue light strings, big white drop baubles and a gold star. When you first come near it after dusk, its lights switch on from the foot up to the star. A gold-lit basilisk with a red crest and wide wings stands beside it.
+- The Plac Zamkowy Christmas tree was redone from this year's photos: a slim dark-green spruce with drooping ragged tiers, small blue and white bulbs, rows of white teardrop baubles, a gold star with a white disc, and a blue stage with a fir garland and red bows. Far less glare at night.
+- The Plac Zamkowy Christmas tree now looks like the real one: a dark spruce studded with dense blue point lights, bigger white teardrop baubles, a larger gold star and thinner light strings.
+- The Christmas tree lights up twice as fast after the 3-2-1, the crowd gathers all round it, and the oak beside it stands bare for winter.
+- The Christmas tree on Plac Zamkowy now counts down 3, 2, 1 before it lights, then switches on band by band from the foot with a flash, the star last; the whole square fills with people, and the summer cafe tables are packed away.
+- The cars feel more different now: every car still jumps off the line, but from about 60 km/h each one pulls in its own way (Bawarka and the Mjata keep pulling, the Paszat's top end is a rumour, the Kadilak takes its time), engine upgrades are felt on every straight, and nitro still kicks hard but now tops out at ×1.15 of your car's top speed instead of ×1.3, so you can see where you're going.
+- Kamienica Johna and Kamienica Prażmowskich by Zygmunt's Column are rebuilt whole: Johna's mansard with its row of dormers over the square, Prażmowskich's steep tiled roofs round the courtyard, and both roofs now meet their walls cleanly.
+- Old modelled houses across the city no longer show two window grids on top of each other: their own window frames now hold real glass that lights up at night.
+- The beaches and wild banks have no invisible wall any more: drive off the sand into the Vistula (or a park pond), the car sinks out of sight and is pulled back out a moment later, on the beach it went in from.
+
+## 2026-12-04
+- Budget Android phones (Mali-G52 and G57, older Adreno) now start on Low quality instead of Medium, and an Android GPU the game doesn't know starts on Medium instead of High.
+- Klaudia, Pani Bożena, Fabian and the three queue sitters (Pani Wiesia, Pan Gienek, Julka) now show their own portraits in the Vipkac questlines instead of an initial.
+- The night meet now counts as finished only after the drag on Zieleniecka, and on an older save a friend no longer phones about a chapter the STORY list already shows as done.
+- (No player-visible change: tooling note.)
+- A replay you start from QUESTS now picks up again if the app closes mid-run, a stranger's car towed from the helicopter no longer brings Bartek's "shall we finish?" call, and turning down a replay no longer marks a finished story NEW.
+- Settings → GAME has a new Race rivals choice (Luzik / Normalnie / Ostro): easier rivals drive slower with no catch-up, harder ones race a clean day with fewer mistakes and sharper launches.
+- The beta's anonymous stats now say which settings people actually play with (camera angle, quality, controls), so the next test shows what to make the default.
+- Asking for a ŁUBER ride or a GŁODNO kebab from the phone works again: TAKE starts the ride or pins the place.
+- The Multimedia Fountain Park at Podzamcze: the treble-clef pool with its crown of jets, the spiral and the two jet channels, the amphitheatre paving, the light tower and Lindley on his bench. Drive past and the jets leap up round your car; honk and every jet fires. After dark, park at the amphitheatre for the evening show: coloured jets in patterns to a KEBAB FM track and our own pictures on a mist screen. In the evening people gather on the amphitheatre, round the pool and on the bench to watch, and you hear the water and their talk as you drive by. The notebook's pin for the park now sits on the park itself (it was 400 m off).
+- Kuba's padel chapter is now finished only by the real match at the Deck: a roadside fare near the padel club no longer ticks it off, and walking off the court mid-match pays nothing and lets Kuba call again.
+- Kebabulo's first mission can no longer disappear: if you earn money before answering his call, he still rings, and the STORY list has a button to call him.
+- The map now reaches north to Arkadia's line: New Town's north end, the fountain park and the Vistula boulevards, and Praga round Dworzec Wileński, Ząbkowska and Koneser (first version: streets, crossings, courtyards; buildings get their own models next).
+- A public page with every building we have modelled or plan to, on the map and in 3D by day and night: models.aroundwarsaw.app.
+- The ✕ on a mission card now needs a second tap to quit, and while a mission runs the map's hold no longer teleports you and the quest list no longer starts another one.
+- Kebabulo now sometimes wants a kebab from KEBAB U KEMALA: make it yourself at Kemal's counter to his wish, and his review grades what you made, how hot it arrived and how you poured the sauce.
+- The three houses beside Kebab u Kemala now have their own roofs, entrances and window rhythms, including the yellow tenement's columned balcony.
+- The square over the W-Z tunnel by Plac Zamkowy holds the car and the people walking there (before, a car rolling onto it fell 11 m into the tunnel), the tunnel mouths get low concrete parapets and wing walls where their roofs stand over the road, and traffic and the guard rails on Andersa's viaduct by Dworzec Gdański keep to the bridge's own level.
+- Closing the game in the middle of any story chapter now brings it back on the next launch, for all six friends, not only two of them.
+- Asphalt car parks have painted bays in clean, closed rows that stop short of fences and trees, and a courtyard by Marii Konopnickiej has kerbed lawns, paths to the doors and driveways traced from the aerial photo. Car parks in the new north-east area get bays too, and car parks shine and hold puddles in the rain.
+- Tree trunks have been cleared from footways, cycleways and zebra crossings across the city. Crowns can still shade the paths.
+- The drift stadium at the Narodowy feels like a real event night: old skid marks in the bends, red and white barriers, a META arch over the finish, team tents with their cars, a DJ booth, a zapiekanka truck, a camera crane, marshals with flags and photographers by the track.
+- Fans wave flags and burn red and white flares in the stands, confetti flies on every zone and at the end of a run, and searchlights sweep the floor at night.
+- The DJ game in Smoła gets a new, more detailed pixel-art look: a packed club seen from the booth with a packed Berlin-style techno floor of ravers in black, with black shades, harnesses and bucket hats, waving glow sticks and stomping and shuffling on the kick, lit from the truss above, phones out when the floor is bored and arms up when it's hot; a neon SMOŁA sign, the bar with its bottles and bartender, the club's taped-camera sticker, moving heads whose beams and lasers jump with the beat, and a proper DJ desk with a spinning record, a mixer with level meters and a tempo fader.
+- The Craft Route bar crawl from THE TAPCZAN now ends with a kebab "na ostro": drive the group to Kemal's and make their order at his counter for extra pay.
+- Closing the game during the first mission now picks up where you were: after the tasting you go straight to the race, after the race straight to the sticker. The reward is never paid twice.
+- The office-chair race gets its new look and a new lap. The picture is a sharper pixel art in a three-quarter view: riders on chairs in eight directions, tall windows over the Warsaw skyline and the Palace of Culture, the lift core with its WORK HARD, DRIFT HARDER plate, the gold Goldmen Snacks sign, cheering colleagues in the cubicles, a glass meeting room, a coffee bar and a new race HUD with your place, the lap, your item and a minimap. After the lift lobby the chairs now thread a left-right-left chicane between the cubicles, and the floor comes alive with office life: posters and stand signs every office worker will recognise, a Q4 target board, pizza boxes, rugs, announcements over the PA, named corners (the HR Chicane, the Yoghurt Pass, the Onboarding Hairpin), new shouts from the cubicles and new trash talk from the rivals.
+- The office-chair race opens after hours: after 21:00 the floor is empty and you race five laps alone against the pale ghost of your own best lap, for bronze, silver and gold in each league. Medals and league wins unlock four new chairs (a bar stool, a mesh chair, a gaming chair and the boss's leather one) to pick in the lobby. The office crew now invites you by phone once you have met them over a game of pong, and the race has its own row in QUESTS.
+- Pałac pod Blachą and the Royal Library now stand as their own buildings on the slope below the Royal Castle, with the palace's copper roof and an extra storey showing on the river side; the houses north of the castle have their own tiled roofs and fronts, the Dean's House with its raised link, a tree court and a café terrace.
+- The Royal Castle's river front no longer shows holes at its two ends, its Great Courtyard has fan-laid setts and a granite cross, and the castle gardens light up in the evening.
+- A phone that struggled on Auto now gets its lower quality as soon as you come back to the game, not only after closing it completely.
+
+## 2026-12-03
+- Zagłębie Kebabowe moved to where it really is: the row of green-roofed kebab pavilions on Al. Jana Pawła II by Nowolipie, modelled from 3D views with the block of flats behind it.
+- Three more parody kebabs light up the row: ŁAPKO KEBAB, TANDEM KEBAB and PITA PAN.
+- Three buildings around Koszykowa and Oczki have their own roofs and windows. The school and campus office have warm entrances after dark, while the former clinic keeps its boarded arch.
+- Pankiewicza’s courthouse, Kamienica Hoserów and Warsaw Corporate Centre now have their own roofs, street fronts and nighttime windows.
+- The three buildings use wall colliders along their new models. There is no terrain cut or change to ground collision.
+- The glass offices on Hrubieszowska, the flats at Joteyki 3 and the editorial building on Słupecka now have distinct fronts, lit entrances and windows that change through the night.
+- Warsaw Towers has curved office ribbons over its brick base, and Dworzec Gdański has a glazed hall, lit metro stairs and its station name above the forecourt.
+- Two new questlines at Vipkac on Bracka: Klaudia's personal shopper run (five bags, one very particular client and an ecru-or-beige emergency) and Fabian's sneaker drop, with a queue committee straight out of the 1980s.
+- The WKD line beside Varso runs down in its real concrete slot now, with a tunnel mouth at each end, instead of across Aleje Jerozolimskie at street level.
+- The car park south of Varso is asphalt with painted bays, not railway gravel.
+- The ground south of Złote Tarasy is paved, not railway gravel.
+- The car park's entrance bridges cross the whole WKD slot, so you drive in and out without dropping onto the tracks.
+- Drive past the six-column baths on Bednarska and look across the open court of Biała Willa on Dobra. Both places have their own map cards and change after dark.
+- Three university buildings get recognisable fronts along Oboźna, Karowa and the main campus, with their own map cards and lights after dark.
+- New building models around Warsaw include the glass-roofed office and ZUS on Senatorska, Helvetia in Powiśle, and the former telephone exchange and Różycki tenement in Praga. Office lights fade after closing, while a few flats and stairwells stay lit.
+- The Krasiński Library’s courtyard trim follows the lower roofline, and its courtyard windows and the palace’s service-court windows stay dark after hours.
+- The television studios and administrative court by Plac Powstańców Warszawy have new street fronts, landmark cards and lights that change through the evening.
+- Hotel Żuraw on Muranowska has a covered walk, a lit reception and guest rooms that light up through the evening.
+- The former baths on Bednarska stay subdued after dark, with a single room behind the portico on the evening schedule.
+- The Wiślana Szprotka boat race is wilder and closer: a gold buoy on every ring is a risky fast line (PO BOI! boost, ŚCINKA! if you clip it), banks scrape instead of stopping you, the camera sits lower, leans and shakes on bumps, the rivals stay with you instead of racing off, three duck families paddle across the course (hit the mother: KWA! Ducks have right of way), and your best time is kept.
+- The boat race is an arcade race now: a nitro you fill from rings, jumps, slipstreams, bank hugs and tins of sprats and burn with the lightning button, a rocket start (or a false start), gas that stays on so your thumb is free, spray, speed streaks and a wider view on nitro.
+- SwedeCenter, Collegium Anatomicum and Forensic Medicine, and Park Avenue now have detailed windows, entrances and evening lighting.
+- The models make no terrain cuts, so cars still follow the existing ground. The new walls replace the old ones, with separate outlines for the two medical buildings on either side of Oczki.
+- Four Wola offices now have recognisable street fronts and night lighting, from the brick factory gables on Karolkowa to the glass tower beside Kolmex.
+- After every story chapter, the next chapter's friend is now the first to call (after Kebabulo: Kuba and padel), and the CO DALEJ card names the next chapter instead of three side quests.
+- A story chapter cut off by closing the game now picks up again by itself on the next launch, with no phone call, and no other friend calls before it.
+- Nine Warsaw monuments get individual stone, bronze and steel models and bilingual map cards. Look for the small cream lights around the Dmowski, Korfanty and Kościuszko monuments.
+- The map now routes you all the way to the stadium gate parking, the boats on the Port Czerniakowski spit and the DeSki club on Zaruskiego, along their real access roads.
+- Warszawa Śródmieście's two station pavilions in front of the Palace are rebuilt as the real low stone halls, with the flower beds and the compass rose between them, and the zapiekanki kiosk LUZIK serves through its lit hatch on the steps.
+- Explore three recognisable South Centre buildings, from the blue mansard on Śniadeckich to the glass-roofed library courts on Koszykowa.
+- The mathematics institute’s office floors go dark as the night goes on. The faculty’s porter door stays lit and the Koszykowa library entrances dim after closing.
+- Solec Residence and the office at Ludna 2 now have their own facades, planted terraces and windows that light by the hour.
+- The see-through window round the car now opens only when a building really hides the car, and fades in and out instead of popping; a car in plain sight drives without a dithered circle.
+- The round block that stood on the square south of Filharmonia Narodowa is gone: there is an open square there.
+- Plac Piłsudskiego gets its real stepped granite field, the Pałac Brühla dig as it looks this year, and low shrub planters beside the Tomb of the Unknown Soldier.
+- Look for the four stone figures holding up the Tyszkiewicz palace balcony and the iron balconies across the street at Kamienica Grodzickiego. After dusk the palace entrance glows and the tenement's windows follow the hour.
+- Two Wola hotels have their own street fronts and night lights. Look for the copper grid on Towarowa and the dark blue glass bands at Grzybowska and Waliców.
+- The science ministry on Hoża and the tenement at Bracka 18 have their own roofs, street fronts and after-dark window patterns.
+- Pasaż Saski, Saski Park and Grzybowska Park now have their own facades, with warm flat windows, office floors that empty late and a gold roof light on Grzybowska.
+- Nowogrodzka’s two telephone exchanges have their own street fronts, from the old Telegraph Office’s sandstone lettering to CST’s glass grid and red tower lights.
+- Around Plac Teatralny, Kamienica Petyskusa, Reduta Bank Polski and the hotel on Canaletta have their own facades, roofs and lights that change through the night.
+- Pod Strzelcem and the Pilecki Institute have their own facades and warm entrances on Sienna. A bronze archer stands above the corner terraces.
+- Dom Pod Królami and Pałac Blanka have their own windows, gateways, courtyards and evening lights.
+- At Chmielna 122, Kamienica Bagieńskiego has its iron balconies, pale sash windows and two courtyards. At night, the entrance and stairwells glow while the flats light up by the hour.
+- Długa gains the Palace of the Four Winds and Villa Bogoria, with their own facades, courtyards and evening lights.
+- The hotel at Wilcza and Koszykowa has its curved glass wing and historic corner, with a warm entrance after dark.
+- Aleja Niepodległości 243 has its long rows of paired windows, with fewer offices lit late at night.
+- The Ombudsman’s office on Długa has its ochre pavilion, iron balcony and open courtyard. After dark, a warm light marks the entrance inside the gate.
+- The two ibis hotels on Zagórna now have their own window patterns, glazed entrances and green and blue lighting after dark.
+- Rezydencja Foksal and Restaura Górskiego now have their own sandstone fronts, balconies and warm entrances after dark.
+- Mokotowska Square, Stratos and Norway House now have their own windows, shopfronts and lit entrances. Office floors gradually go dark after hours.
+- Vizja Park and Intraco Prime now have their own street fronts and evening lighting.
+- The Desa Unicum auction house by Park Ujazdowski has its planted wedge roof, glazed gallery and softly lit entrance bridge.
+- Finlandzka 10 in Saska Kępa and Praga’s former Komora Wodna now have their own entrances, windows, roofs and evening lights.
+- Ethos has a tall glass shopfront and rows of windows around its stone corner. Nautilus has a silver prow, ribbon windows and a dark office tower behind it. Their entrances stay warm after the offices empty.
+- The Ministry of Digital Affairs on Królewska now has four rows of windows set in pale stone, recessed entrances and warm lobbies after dark.
+- Around Okrzei and Sierakowskiego, the two Symfonia wings and Szpital Praski's dialysis pavilion now have their own balconies, windows, roofs and after-dark lighting.
+- Atelier Residence and Radysław Collection on Grzybowska have their own facades, rooflines and lights that change through the night.
+- The ministry on Krucza has its stone window bays, open courtyard and a warmly lit entrance on Wspólna.
+- Dom Dziennikarza has pale sashes and a warm entrance on Foksal. Allegro’s balcony rows overlook its open court, and the long arcade at Stare Powązki is visible beneath its grey roof.
+- The car can no longer drive down the open metro stairs at Rondo Dmowskiego.
+- The mission arrow now follows the roads: it points into the next turn, names the street ~80 m before it, shows the road distance and stays small and quiet while you are on the way. Settings → Access → Arrow: Route, Straight (the old arrow) or Off.
+- Low walls, tram-stop railings and stair balustrades no longer stop the car dead: anything 1.2 m or lower with no drop, water or bridge edge behind it now breaks like a fence when you drive through it.
+- Closing the game in the middle of Kebabulo's mission no longer loses it: on the next launch it picks up again at its last checkpoint by itself, and no other friend calls before it.
+- A friend whose mission was cut off by a closed app now calls back before anyone else.
+- The 50 zł advance for Kebabulo's kebab is paid once, not again after a restart or a second yes.
+- The palace at Długa 26 has red dormers and a softly lit forecourt. The courthouse at Ogrodowa 51A has a pitched attic, an open rear recess and a warm entrance after dark.
+- The palace and court replace the old building collision with walls on their model footprints. There is no terrain cut or change to ground collision.
+- On any mission, the map now shows only that mission's target: other quests' badges and beacons hide until it ends.
+- A fresh install opens with the flight over the city again.
+- Lane assist is now off by default (it can be turned on in the settings). Every existing save starts with it off once, even if it was turned on by choice; after that the game keeps your choice.
+- Four Warsaw University of Technology buildings now have their own roofs, street fronts and landmark cards. Watch the campus windows go dark as the evening winds down.
+- Three buildings on the Politechnika campus now have their own roofs, window rows and evening lighting. Look for Elektrotechniki’s entrance pavilion, Fizyki’s domed tower and Nowa Kreślarnia’s round stair.
+- The campus models replace building collision along the walls and keep the ground clearance under the raised Kreślarnia link. There is no terrain cut or change to ground collision.
+- Pałac Przezdzieckich on Foksal and the former Krasiński Library on Okólnik now have their own facades, rooflines and warm entrance lighting.
+- Prima Court and Dom Katolicki Roma now show their own facades and night lighting.
+- Six Praga buildings get their own street fronts and nighttime lighting, from the postal hall on Targowa to the timber Oficyna Burkego.
+- The terrain cut stays as mapped and its collision is unchanged. The six new building perimeters change building collision.
+- Two new Powiśle landmarks recreate the teachers’ union courtyard and Carpathia’s sandstone offices, with warm entrances and windows that change by the hour.
+- Two buildings in Powiśle now have their own facades. Biały Pałacyk has a softly lit portico, and Rezydencja Orłowicza has glass balconies and flats that go dark room by room.
+- 34 more faces: every Łuber passenger, the Tapczan's Pan Hubert, Pani Gienia and Barman Kuba, and the kebab customers now show their own portrait instead of an initial.
+- The DESKA club now stands where the real one does, south of Most Łazienkowski: a white air dome, the tennis hall, the squash and bar block, the terrace tent and an open-air padel court. The padel calls send you there.
+- The sand courts north of the bridge became the beach club Przystań Warszafka: two pavilions, a timber terrace with umbrellas and the round white tent.
+- Port Czerniakowski filled up: every hall on the spit rebuilt to its real shape, the rowing boathouse with its kayak racks, a boat yard on the west bank and about fifty boats moored along the quays.
+- Bazar Polna has its covered market entrance and red letters, and Polna Corner has a glass office front beside its two restored tenements. Tap either building to learn its name.
+- Three buildings near Plac Politechniki have their own fronts and night looks. Look for the mosaics at Gmach Elektroniki, the blue ITB letters and the long glass dining room at Stołówka Centralna.
+- Mysia 2 and the stock exchange now have their own street fronts, rooflines and office windows that change by the hour.
+- Opera Kameralna, Central Point, Igrek and the Brenkin and Trachtenberg tenements have their own facades and evening lighting.
+- ŁUBER rides now have one way in: the ŁUBER app on your phone. The old ŁUBER button at the top of the screen is gone, and "ask for a ride" in the quest list opens the app.
+- Three Muranów institutions have their own buildings. Look for the dormitory behind Zamenhofa, Bursa’s curved Okopowa corner and the school’s covered link to its gym. The residences keep a scatter of lit rooms late into the night.
+- All three sites use the existing grade. The dormitory, Bursa and the school and gym perimeters replace the old building collision. The school's covered link leaves the passage below open.
+- Drive past three newly modelled Muranów landmarks: Kamienica Muranów, the shops at Pasaż Muranów and Pływalnia Foka.
+- The waterworks headquarters on Starynkiewicza Square now has a stone facade, stepped corner entrance and office windows that go dark floor by floor.
+- The hotels on Tamka and Twarda and the Wise Point and LIFE Building offices now have their own fronts, with hotel rooms and office floors lighting up on different schedules.
+- The development ministry, the city offices on Kredytowa and UOKiK have their own facades, courtyards and entrance lighting.
+- Elektoralna gets the culture institute’s columned entrance and curved hall. At Rondo ONZ the Osnos tenement has its rounded corner, iron balconies and sealed windows.
+- Meridian Grand on Krucza and Meridian Central on Złota have new street fronts, entrance canopies and glowing signs. Guest-room lights change through the evening.
+- Plac Konstytucji (MDM) rebuilt from 3D views and street photos: every block of the ring and the Marszałkowska wings has its real shape, stone base, arcades, paired windows and balconies, the red roof is back on the east block, and the square has its three tall stone candelabras that glow at night.
+- On a Mac keyboard, A / D and the arrow keys now steer smoothly: a tap nudges the car, a held key turns in fully, instead of every press jerking the wheel to full lock.
+- Four more Warsaw landmarks have detailed street fronts and evening lighting on Chałubińskiego, Świętokrzyska, Prosta and Stawki.
+- The replacement wings and schools supply their own building collision. The ministry annex keeps its existing street-block walls, and its replacement roof adds no car collision. The models make no terrain cuts.
+- Five Warsaw buildings now show their own roofs, windows and entrances, from the Wał Miedzeszyński pavilion to Szpital Nowowiejski. Office rows and shop windows change with the hour.
+- Five Warsaw buildings now have their own facades and after-hours lighting, from the triangular offices in Muranów to the chocolate factory wing on Jana Zamoyskiego.
+- The automotive school on Jana Pawła II, Centrum Okopowa, Jasna 24 and Krucza 6/14 now show their own windows, entrances and evening lights.
+- found: The replacement shells carry car collision along their solid edges. The school slot and the northern Krucza roof run stay separate. No terrain cuts change collision. M27 stays parked with the existing Gmach Technologii Chemicznej spec.
+- Five Warsaw buildings have new fronts and night lighting, including the Karowa hospital, the ministry colonnade on Wspólna and the offices at Kijowska and Targowa.
+- found: The replacement walls carry car collision along the occupied perimeters and keep the Kijowska drive-through open. No terrain cuts change collision. The shared ministry LoD2 run gives way to M24 and the existing M20 Krucza wing. The office across Żurawia stays separate.
+- Five more Warsaw landmarks have their own façades and night lighting, from the schools on Targowa and Raszyńska to the park-side office on Słomińskiego, the brick Monopol wings and the stone ministry wing on Krucza.
+- The model perimeters replace the old building walls. The Krucza wing clips its share of the LoD2 building mesh and keeps the adjoining ministry ranges. No terrain cut or moat changes collision.
+- Five more Warsaw buildings now have their own street fronts, including the printing school on Stawki, the graphite apartments on Dobra and the pale district offices in Praga. Their windows and entrances change from dusk to the small hours.
+- The model perimeters replace the old building walls. The two printing-school courts use interior walls. No terrain cut or moat changes collision.
+- Five landmark sites on Ratuszowa, Grójecka, Aleja Solidarności and Krucza have new facades, with office lights that change by the hour.
+- The building perimeters replace the old building collision. The models make no terrain cuts.
+- The covered footbridge from Centrum LIM to Oxford Tower over Nowogrodzka is level and full width now, on its columns, with the raised gallery along the tower, stone stairs up to it, and asphalt on the car parks underneath.
+- Kamienica Lilpopów has its narrow balcony corner, Rezydencja Warecka has stepped terraces and warm flat windows, and Arkada’s shop fronts sit beneath the Poniatowski viaduct.
+- Look for the low sports hall beside Łazienkowska and the Wisełka hostel across the river. The hall's entrance glows in the evening, and the hostel's guest windows change through the night.
+- Komuna Warszawa has its brick school wings, white classroom windows and a red garden sign. The former Zoology Museum on Wilcza has a recessed entrance court, tall sash windows and a warm glow under its green canopy.
+- Kebab u Kemala now has a red-orange shopfront, a glowing döner grill and pavement tables by Aleje Jerozolimskie.
+- Kebabulo races you straight back to the kebab now: faster, with shortcuts, and no more waiting in queues at the lights.
+- The Palm scene no longer fakes a livestream (no LIVE badge, viewer count or chat). The fan who wants a photo now gets a quick "Subscribed to my channel? No sub, no photo." from Kebabulo, and the score is labelled as the rating of your delivery.
+- Look for three detailed buildings around Plac Dąbrowskiego and Czackiego. Pałac Szlenkierów and Dom Technika have lit stone entrances, and Brain Embassy's office windows thin out late at night.
+- Switching between the car and the helicopter is quicker both ways: take-off and landing take about a second and a half less.
+- Fewer drops through the bridges: the car no longer falls through the gaps between a bridge's lanes, tracks and footways, at its joints, or on the bend of Most Poniatowskiego's west approach.
+- See the griffin tenement, the hotel on Smolna and the palace hidden behind Bracka with new façades and night lighting.
+- Grzybowska’s Osiedle Graniczna has its paired street bays, a covered shopping arcade and a terraced courtyard. The entrance glass glows at night as the flats gradually go dark.
+- Both blocks use the existing grade. The footprint split changes which model supplies the building walls. The arcade and the space under the gallery keep their ground clearance.
+- The goal ring in the secret-customer story now shows the spot where arriving counts: a smaller ring at Kemal's and at the Palm, a wider one for the race back.
+- Stopping on the Palm's island now counts as arriving at the Palm, not only the kerb ring beside it.
+- Fort Legionów and five Warsaw Zoo buildings have their own rooflines, windows and evening entrances, including the Żabińskis’ villa.
+- The city terrain keeps its existing collision, including the fort’s moat and entrance court. Building collision follows the new pavilion and fort perimeters.
+- Stacja Filtrów has its brick water tower, arched workshop windows and gate lamps back. The tower and museum entrance light up after dusk.
+- The fences round the estate car park by Marii Konopnickiej are gone, so you can drive straight into the yards there; fences marked as gone no longer stand anywhere in the city.
+- The empty ground between buildings is now grey concrete pavement instead of flat beige that looked like brown dirt.
+- Nowa Dziekanka, the old Dziekanka inn and the Kino Kultura corner now have their own facades, roofs and night lighting on the Royal Route.
+- In the night drag on a touch screen the top button stays empty: stop on the line to stage, tap the rev counter to shift (keyboard and gamepad still get START DRAG and ⬆ BIEG). Ivan's secret call no longer rings over a rescue call.
+- The Lubomirski Palace has its open colonnade and a softly lit entrance. At Małachowski Square, the Krasiński tenement has tall shop windows and an office wing that dims after closing.
+- The office-chair race on floor 45 now looks like an office: navy carpet, rows of desks, the lift core with the parody bank's logo, a kitchen with an espresso machine, glass meeting rooms and Wola far below the windows; riders sit on their chairs and kick, coworkers jump up and cheer as you pass, rivals and the office talk back in short lines, and the result card says how far you were from the next chair and what cost you most. Still on the DEV page.
+- The office-chair race gets items and hazards: grab an in-tray on the glass row for a double espresso, sticky notes, Out of Office or a Reply All that slows the two chairs ahead; mind the wet-floor sign, the ficuses, Jadzia's birthday cake on the kitchen bend, printer paper and a colleague stepping out of the lift from lap 2, and the 16:55 fog on the last lap. Still grey, still on the DEV page.
+- The office-chair race is in the city: park at the staff door at the back of the Spire, off Łucka, say hello to Pan Zenek at the desk and take the lift to floor 45. Three paid races a day (the first pays double), a coffee fund once a visit, a bonus for each league's first win, three leagues that open as you win, and your best lap and race kept, with the gain shown on the payslip.
+- The office-chair race is a real race now: bends have a grip limit, kicking in rhythm pays, holding the button is a slow but safe gear, the kitchen is a tight omega round the birthday-cake table, and four leagues of rivals you beat by driving better. Still grey, still on the DEV page.
+- Taxis wait at Warszawa Centralna again, and their drivers will tell you the price to the centre.
+- The car park in front of Warszawa Centralna on Aleje Jerozolimskie no longer traps your car: its edge is a low granite kerb you can roll over, not a two-metre wall. On the station's north side, the bus islands' edges are now low grey street railings instead of tall wire fences.
+- The bus terminus north of Warszawa Centralna has its orange canopies, benches and stop signs.
+- The ground round Warszawa Centralna looks like the real one: grey station paving instead of brown gravel, worn grey car parks with full rows of painted bays, the billboards out of the bays and onto the corner plaza (and two stacked billboards elsewhere, KLATKA by Hala Mirowska and METRAŻ by Świętokrzyska, now stand on their own), and lamps over the bus islands at night.
+- Testers can try any camera angle, from low behind the car to straight down, and a bigger see-through window round the car, from two new sliders on the DEV page.
+- The story friends now call in the story's order after Kebabulo's opening.
+- Kebabulo's DŻEMINI and MLASK errands now pay by the real road you drive, not a straight-line guess.
+- The student residence on Wiślana now has its open courtyard, iron roof rail and warm windows after dark.
+- Building walls and roofs no longer flicker: blocks made of several parts (like the one next to Kebab u Kemala) used to draw the same wall twice, so windows blinked in and out.
+- The Dom Księdza Boduena facade at 03:00 is unchecked after two interrupted renders.
+- Three Warsaw landmarks have detailed roofs and facades. Look for the brick and cream of Dom Księdza Boduena on Koszykowa, the paired bay windows of Kamienica Rostkowskiego on Aleje Jerozolimskie, and the lit stone corner of Kamienica Krongolda on Żelazna.
+- Skorupki 4 and Żurawia 47 have their own building models, with a glazed barrel roof on Skorupki, rows of pale sash windows on Żurawia and warm entrances after dark.
+- Karowa's green-grey office and the curved Hygiene Society building now have their own facades, roofs, and warm entrances after dark.
+- Atrium Centrum, Atrium Plaza and Atrium Garden now have their own rooflines, glass facades and office lights that thin out after hours along Aleja Jana Pawła II.
+- Astoria, Centrum Jasna and Hotel Mazowiecki now have their own street fronts and rooflines. Office windows thin out late, while the hotel keeps a scatter of lit rooms and a warm entrance.
+- The models make no terrain cuts, so cars still follow the existing ground. Building walls now follow the recessed ground floors at Astoria and Centrum Jasna.
+
+## 2026-12-01
+- The cinema tour's Kino Atlantic and Kinoteka stops now sit on kerbs the route can reach, so the minimap draws a road line to them.
+- Rondo Dmowskiego looks cleaner. The square by the Empik pavilion has no more dark patches, its tree beds are soft islands with shrubs and timber seats, and the café umbrellas stand apart. The Novotel's front onto the roundabout has bright shop glass, posters, a cash machine and a white canopy with the hotel's name in big blue letters. The metro stairs by the Museum of Modern Art lost a stray second entrance that stood inside them.
+- The Eastern Wall's three towers now stand as one design: Chmielna 35 in grey metal panels with its loggias, shop floor and two masts, and its two white-banded sisters to the north. The Wars, Sawa and Junior stores have their set-back glass top storey and full-height glazed links again, the Empik pavilion has its reopened look, the Novotel's podium got taller green-tinted glass, and the Rotunda square is one light granite floor.
+- Two more real buildings: the Torwar II ice rink on Łazienkowska and the Ministry of Funds on Wspólna, shaped from 3D views, with their own windows and night lights.
+- Seven more buildings are now their own models, shaped from the 3D view: the Politechnika's Gmach Architektury on Koszykowa with its terracotta corner hips and garden pavilion, and the seven- and ten-storey Gmach Inżynierii Środowiska on Nowowiejska; three houses south of the centre, the Kamienica „Krakowiacy i Górale” on Mokotowska, the Dom Oficerski by the park on Myśliwiecka and the Kamienica Breslauera on Górnośląska; and in Praga the Narodowe Centrum Sportu offices by the stadium and the suburban hall of Warszawa Wschodnia with its nine folded roof bays on Lubelska, each with windows that light by the hour at night.
+- Łuber's "recalculating" no longer sends you back behind the car, and its clock now counts the new road.
+- Carrying a car with the helicopter, a roof in the way now tells you to climb.
+- The office chair race from the developer page waits for you instead of silently refusing.
+- The map's NEXT line follows the secret client's current step.
+
 ## 2026-11-30
+- Three Wola buildings are now their own models, shaped from the 3D view: the Kamienica pod Zegarem on Chłodna 20 with its clock, tiled roof and two courtyards; the sanitary station on Żelazna, a long 1960s office slab with ribbon windows and the mural on its end wall; and the stone office block on Skwer Wyszyńskiego that housed the Catholic news agency, each with windows that light by the hour at night.
+- Loading a new part of the city is a little smoother: the fences and hedges arrive with their walls already built.
+- The Arka entrance cut by Stadion Narodowy keeps its stone parapet tops whichever way you drive into Praga.
+- The far blocks past the map edge light up less late at night: they go dark with the city instead of staying lit until dawn.
+- On a new game, Pani Halina's first race now starts on time: no friend's call cuts in while she rolls up behind your car, and Kuba's padel call waits until the first-minutes guide is over.
+- Ethos on Plac Trzech Krzyży and Nautilus on Nowogrodzka are now their own models, shaped from the 3D view: Ethos as the pale stone office block with the glass atrium, the long metal roof light and the dark glass ground floor; Nautilus as the dark grey office with its narrow prow; both with windows and lobbies that light by the hour at night.
+- A first, flat test version of the office-chair race, Open Space Grand Prix, on floor 45 of the Goldmen Snacks tower: six swivel chairs round the lift core, for the developers' phones only (DEV page).
 - At night Warsaw UNIT's name on its crown now shines white, as on the real tower, and Skyliner's made-up sign no longer glows like a real one.
 - At night Most Świętokrzyski's pylon stands washed in cool white light and its cables glow as white lines over the river.
 - At night the tall buildings keep a faint blue-grey outline against the sky, even after their windows go dark.
@@ -180,6 +1064,8 @@ moves them here (python3 -I tools/changelog.py --fold).
 - All Saints church on Plac Grzybowski rebuilt whole from photos: twin towers with open lanterns and copper bell caps, the two-storey front, the arcades, the crossing dome and the pale copper roofs.
 
 ## 2026-11-25
+- A kebab no longer starts a new order the moment you finish one; the stand next to the customer waits until you drive off.
+- The radio no longer stays off at the start of a new game: it goes back to KEBAB FM until you choose a station yourself.
 - THE TAPCZAN's inside is small and sharp now, in the same pixel look as the padel match: slim chips, speech bubbles at whoever speaks, and three tiles right on the bar, the pong table and the door. The tap list is a chalkboard.
 - Beer pong is new: "Rzut na raz". Hold your breath to steady the swing, let go to throw, drag down for a bounce shot worth two cups, flick their spinner out of your cup. Three rivals who each play differently, six rounds, then last orders.
 - More of the real pub inside: copper lamps over the bar, stickers on the column, a lit fridge, plants, a barrel table, and Chmiel the pub dog asleep on the slate.
@@ -215,6 +1101,7 @@ moves them here (python3 -I tools/changelog.py --fold).
 - Inside THE TAPCZAN now looks like the real pub (curved copper bar, chrome taps, chalk tap list, mezzanine, BREW ENJOY EMPTY REPEAT), WYPIJ PIWKO opens a tap list of six craft beers with prices on your bill, and the pub has a beer-mug mark on both maps from the start.
 
 ## 2026-11-23
+- A car stuck against a wall now gets the tow truck button even while a rescue call is ringing; the call comes back after.
 - Nothing changes on the page for visitors; the author now sees, for every beta signup and feedback message, which country and city it came from and which language the browser uses.
 - Settings are regrouped into six tabs: GRA (tow truck, controls, lane assist, weather, traffic), OBRAZ, DŹWIĘK, DOSTĘP, OGÓLNE (language, stats, credits, tips) and DEV.
 - An ambulance on a call now races through the city with its siren: let it pass for respect, block it or hit it and you lose some.

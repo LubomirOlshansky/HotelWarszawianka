@@ -44,6 +44,7 @@ func _initialize() -> void:
 		n += 1
 		for v in _offenders(FileAccess.get_file_as_string(DIR + f)):
 			fails.append("%s: varying `%s` comes from UV2 and goes through int(): declare it `flat`" % [f, v])
+	fails.append_array(_check_ground_lift())
 	fails.append_array(_check_glass_transport())
 	if not fails.is_empty():
 		for line in fails:
@@ -53,6 +54,19 @@ func _initialize() -> void:
 		return
 	print("check_shader_ids: OK (%d shaders)" % n)
 	quit(0)
+
+
+## The old Adreno's and Blocks' ground lift one layer over another as the city's own does: with a lift of their own the
+## road was drawn over the wheels behind the car on those phones alone (2026-12-26).
+func _check_ground_lift() -> PackedStringArray:
+	var lines := {}
+	for f: String in ["ground.gdshader", "old_adreno/ground.gdshader", "blocks/ground.gdshader"]:
+		var lift := ""
+		for line in FileAccess.get_file_as_string(DIR + f).split("\n"):
+			if line.contains("POSITION.z *=") or line.contains("const float LENS_LIFT"):
+				lift += line.strip_edges()
+		lines[lift] = f
+	return [] if lines.size() == 1 and not lines.has("") else PackedStringArray(["the three ground shaders lift their layers differently under a lens: %s" % [lines.values()]])
 
 
 func _check_glass_transport() -> PackedStringArray:
@@ -100,13 +114,27 @@ func _check_glass_transport() -> PackedStringArray:
 	var baked_mat := loaded.mesh.surface_get_material(0) as ShaderMaterial
 	var forced := GpuQuirks.forced
 	GpuQuirks.forced = true
-	GpuQuirks.apply_prebuilt_building_shader(baked_mat)
+	var ground := ShaderMaterial.new()
+	ground.shader = load(GpuQuirks.GROUND) as Shader
+	var ground_uniforms := ground.shader.get_shader_uniform_list()
+	GpuQuirks.apply_prebuilt_shaders(baked_mat, ground)
+	var old_paths := baked_mat.shader.resource_path == GpuQuirks.OLD_BUILDING and ground.shader.resource_path == GpuQuirks.OLD_GROUND
 	GpuQuirks.forced = forced
 	var baked := loaded.mesh.surface_get_arrays(0)
 	var swapped := baked_mat.shader.code.contains(GpuQuirks.BUILDING_LITE_MODE)
-	var lite_uniforms := baked_mat.shader.get_shader_uniform_list()
+	# The old copy's one extra: the house rows, uniforms there and never empty (give_building).
+	var lite_uniforms: Array = []
+	for input: Dictionary in baked_mat.shader.get_shader_uniform_list():
+		if not str(input["name"]).begins_with("HOUSE_"):
+			lite_uniforms.append(input)
+			continue
+		var rows: Variant = baked_mat.get_shader_parameter(input["name"])
+		if not rows is PackedVector4Array or (rows as PackedVector4Array).size() != 16:
+			return ["an old Adreno's building material has no rows in %s (gpu_quirks.gd give_building)" % input["name"]]
 	loaded.free()
-	if lite_uniforms != full_uniforms:
+	if not old_paths or ground_uniforms.is_empty() or ground.shader.get_shader_uniform_list() != ground_uniforms:
+		return ["an old Adreno must draw shaders/old_adreno's ground and building, with today's material inputs (gpu_quirks.gd)"]
+	if lite_uniforms != Array(full_uniforms):
 		return ["lite building shader did not compile with the full shader's material inputs"]
 	if not swapped or baked != arrays or not _glass_ids_match(baked):
 		return ["curtain tags, UVs or normals changed through the saved scene and lite swap"]

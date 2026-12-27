@@ -27,6 +27,7 @@ const IndexPack := preload("res://scripts/index_pack.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const BarrierRules := preload("res://scripts/barrier_rules.gd")
 const Solidity := preload("res://scripts/solidity.gd")
+const BlockCity := preload("res://scripts/block_city.gd")
 const SHARED := "res://map/shared/"
 ## index.json keys used by the builder. The FurnitureDressing Place still reads
 ## furniture_signs, furniture_payloads and furniture_kinds from the exported index.
@@ -39,13 +40,14 @@ const BUILDER_ONLY := ["site_parts", "kerbs", "medians", "islands", "shore", "fi
 ## CITY_INPUTS is the same list, in the same order (check_map_data.py --inputs checks both).
 const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bin", "map/lots.json", "map/lights.bin", "map/water.bin",
 		"scripts/map_builder.gd", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/furniture_dressing.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd", "scripts/landmarks.gd",
-		"scripts/sector_proxies.gd", "scripts/models.gd", "scripts/pixel_font.gd", "scripts/index_pack.gd",
+		"scripts/sector_proxies.gd", "scripts/models.gd", "scripts/ogorek.gd", "scripts/fleet_looks.gd", "scripts/lorry_model.gd", "scripts/roof_loads.gd", "scripts/pixel_font.gd", "scripts/index_pack.gd",
 		"scripts/city_maps.gd", "tools/bake_city.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
-		"scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd", "scripts/house_types.gd",
+		"scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/mlotek_lights.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd", "scripts/house_types.gd", "scripts/block_fit.gd", "scripts/block_city.gd", "scripts/tiers.gd",
 		"data/house_types.json", "scripts/glass_profiles.gd", "data/glass_profiles.json",
 		# 2026-12-01: the scripts the bake reaches that the list missed, and the data files they
 		# read (tools/check_map_data.py --inputs fails when another one is missing).
 		"scripts/edge_roadworks.gd", "scripts/first_scene.gd", "scripts/fountain_jets.gd", "scripts/gpu_quirks.gd", "scripts/instance_buffers.gd",
+		"scripts/access.gd", "scripts/gamepad.gd", "scripts/haptics.gd",
 		"scripts/lang.gd", "scripts/load_yield.gd", "scripts/map_edge.gd", "scripts/night_look.gd",
 		"scripts/old_town_roofs.gd", "scripts/osm_roofs.gd", "scripts/place.gd", "scripts/powisle_houses.gd",
 		"scripts/props.gd", "scripts/rail_cut.gd", "scripts/rail_yard.gd", "scripts/ratusz_hub.gd",
@@ -54,7 +56,7 @@ const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/gro
 		"scripts/trains.gd", "scripts/wall_marks.gd", "data/eastern_wall_shops.json", "data/photo_fronts.json",
 		"data/ground_poc.json", "data/ground_classes.json", "data/pkin_grounds.json", "data/road_objects.json", "data/wall_marks.json",
 		# 2026-12-20 (chain-shops PR 1): the chain stores' fronts, built with the street
-		"scripts/front_kit.gd", "scripts/chain_catalogue.gd", "data/chains.json", "data/chain_stores.json"]
+		"scripts/front_kit.gd", "scripts/chain_catalogue.gd", "data/chains.json", "data/chain_stores.json", "data/fuel_stations.json"]
 ## TD-10 (2026-11-15): and every file of landmarks.gd's base chain (`scripts/landmarks/*.gd`, by name).
 const CITY_INPUT_DIRS := ["scripts/landmarks", "data/street_fronts", "data/street_blocks"]
 
@@ -134,7 +136,7 @@ func _bake() -> Error:
 				root.free()
 				map.free()
 				return FAILED
-		var pieces := _save_pieces(root, key)
+		var pieces := _save_pieces(root, key, map.building_material)
 		if pieces < 0:
 			root.free()
 			map.free()
@@ -213,8 +215,9 @@ func _bake() -> Error:
 ## their GPU buffers and the physics server their shapes a piece a frame instead of all of them
 ## in the frame the sector's load ends (BACKLOG "From loop G0+": 25-65 ms on the iPhone 11, one
 ## frame per load; on the Mac the collider, built on the main thread, was most of it). The number
-## saved, or -1 on an error.
-func _save_pieces(root: Node3D, key: Vector2i) -> int:
+## saved, or -1 on an error. The houses' meshes are saved a second time as blocks, for the Blocks level
+## (block_city.gd); the scene doesn't refer to those.
+func _save_pieces(root: Node3D, key: Vector2i, building: Material) -> int:
 	var dir := "res://map/sectors/%s/" % MapBuilder.sector_name(key)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
 	var n := 0
@@ -234,6 +237,13 @@ func _save_pieces(root: Node3D, key: Vector2i) -> int:
 			push_error("bake_city: %s: %s" % [path, error_string(err)])
 			return -1
 		res.take_over_path(path)
+		if node is MeshInstance3D and BlockCity.is_building(node as MeshInstance3D, building):
+			var blocks := BlockCity.pack(res as Mesh)
+			if blocks != null:
+				err = ResourceSaver.save(blocks, BlockCity.piece_path(path), ResourceSaver.FLAG_COMPRESS)
+				if err != OK:
+					push_error("bake_city: %s: %s" % [BlockCity.piece_path(path), error_string(err)])
+					return -1
 		n += 1
 	return n
 
@@ -242,6 +252,8 @@ func _dir_bytes(dir: String) -> int:
 	var total := 0
 	if DirAccess.dir_exists_absolute(dir):
 		for f in DirAccess.get_files_at(dir):
+			if f.ends_with("b.res"):
+				continue  # a house mesh's blocks: read in its place, never with it
 			total += FileAccess.get_file_as_bytes(dir + f).size()
 	return total
 

@@ -43,6 +43,7 @@ buildings (churches, offices, palaces) are not this skill: they go to model-from
    - `balc` (which bays of the unit carry balconies), `balc_from`;
    - `roof_shape: "mansard"` only where the photo shows one over the street front.
    Merge: `front_set.py read --set=NAME --looks=FILE`. A cheaper model may read; Opus accepts.
+   Then `front_set.py old --set=NAME --write`: old LoD2 houses still drawn inside ours get their probe.
 5. `godot --headless --path game --script res://tools/check_fronts.gd -- --set=NAME > LOG`, then
    `front_set.py budget --set=NAME --log=LOG`, then the check again: `fronts: OK`.
 6. `tools/closeups.sh sf_ID --rows=day,night` for the biggest houses; compare with the photo

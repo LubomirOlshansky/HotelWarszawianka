@@ -5,7 +5,7 @@ note's date, its pull request, the line). Sorted into lanes by keyword, so a lin
 lane: move it. A lane's thread takes from here: fix it (its change note says `fixed:`), move it to
 `docs/BACKLOG.md` as an item, or strike it as stale (`~~line~~ stale, date`). Rules: `docs/inbox/README.md`.
 
-## Open (16)
+## Open (43)
 
 - 2026-11-13 (#647): Experimental graphics, Mac shots against Ultra at night and in the rain: do MSAA 4x, the post shader's depth outlines and the mirror reflections still agree (the trailer's `--trailer-aa=0` was the escape)?
 - 2026-11-19 (#936): F's call: a level with every Experimental extra at the x2 image (60 fps on the 16 Pro Max), with the full image as its own choice for shots and trailers (the website's shots use Experimental at full resolution)
@@ -23,3 +23,30 @@ lane: move it. A lane's thread takes from here: fix it (its change note says `fi
 - 2026-11-21 (#1000): the full trailer still waits on its Mac re-render (draft PRs #640/#655)
 - 2026-11-22 (#1003): the trailer capture flag on the Jarmark branch does not keep the governor off by itself
 - 2026-11-25 (#1068): Rondo Dmowskiego to trailer quality, and the empty square (car park) by the Empik pavilion to rebuild from the city's plan (BACKLOG "NEXT, Thursday 2026-11-26: Rondo Dmowskiego"); the city's page did not open from the cloud, so the list is from F's two pictures
+- 2026-12-03 (#1384): The existing Filtry precinct already includes Muzeum Wodociągów and the Sokrates plant. The site check now covers their replacement zones.
+- 2026-12-03 (#1294): the reel's 1930 still needs the Poniatowski statue, the 1930s car, period roads (setts, no markings or signals) and the grades (docs/saski-reel/README.md); the Papal Cross is the map's generic cross and stays in 1930 for now
+- 2026-12-04 (#1363): the --cam-move flag was lost once with the Mac's Developer folder; it is back, so the map-rise reel can be re-rendered
+- 2026-12-04 (#1358): Pałac pod Blachą and the Royal Library are still map blocks on the slope (Codex build next, in the castle reel thread)
+- 2026-12-04: the drift clip for the "6 mini games" reel needs a shot where the Narodowy reads at once (the `:wide` camera or the loop camera with the stands in frame); the reel thread chooses
+- 2026-12-04 (#1326): tools/clip.sh adds --prebuilt, which drops the eras; the reel's Mac takes use tools/reel/saski_take.sh
+- 2026-12-08 (#1444): the viaduct's underside itself has no lamp fixtures to see (pools only); add small lamp heads if the reel's close shots need them
+- 2026-12-10 (#1451): site Worker (site/forms.js) drops the new feedback keys; they also ride in `device` until the site lane adds them. privacy page needs a site_build regenerate.
+- 2026-12-10 (#1459): the club square is grass where the real one is paving under big trees (Powiśle reel, after F picks the view)
+- 2026-12-11 (#1521): Stas, Artur, Edik and Vika still need their own portraits (Codex), and the reel
+- 2026-12-11 (#1516): Stas, Artur, Edik and Vika have no portraits yet (initials for now; Codex portraits come in the reel PR)
+- 2026-12-11 (#1525): the Bitok po 200 reel (10 shots, Ukrainian captions) still needs the Mac.
+- 2026-12-11 (#1526): no mapped footway reaches BUW's east lawn, so the city's walkers never walk the roof there (only the Pawilon reel rig's strollers do)
+- 2026-12-11 (#1503): rings 2284, 2291, 2293, 2294, 2300 and 12662 (the Dobra row) show only slivers in the reel frame and stay plain blocks; no night photo for the five background sites
+- 2026-12-11 (#1513): promo_stamp.gd draws a thin black and white code in the dimmed band outside the guide (camera, frame and screen view, ratio, clock, date, weather, a SHA-256 check); `tools/promo_shot.py SCREENSHOT` reads it from a PNG (standard library) or JPEG (Pillow), also resized, and prints the game flags, `--lines` and the render size. check_promo.gd round-trips it
+- 2026-12-12 (#1547): the KASA BILETOWA storefront sign sits on the jazz stage truss in the reel frame
+- 2026-12-12 (#1538): Pixelify Sans (Google Fonts v3) has no glyph for the capitals І, О, П and a broken К: Ukrainian captions in reels swap in I, O, Π and K
+- 2026-12-17 (#1651): the promo reel branches still carry the old snow shaders; they need main's shaders to get this look
+- 2026-12-17 (#1659): the buildings along the west side of Plac Bankowy (Ratusz wings, Wojewódzki, the blocks behind) read plain from the tram reel's low east view; the Plac Bankowy thread owns them
+- 2026-12-18 (#1699): on the cup's review card the PROMOTED stamp covers the bonus line's end (the card belongs to the reel thread)
+- 2026-12-18 (#1690): the chair race reel needs a HUD-free vertical camera for floor 38 (reel side, not in this change)
+- 2026-12-18 (#1689): pass B's own turntable and closeup sheets show only sky for `mdm_wyzwolenia` (the site is 249 m wide, the camera range is wrong); looked at in the city instead
+- 2026-12-18 (#1684): the reel's walking pedestrians on Nowy Świat are not added yet (only standing groups outside bars)
+- 2026-12-19 (#1712): the "yellow-roofed kiosk" named in the brief is not on the plaza on current main (no kiosk is placed in x 430-640, z -880..-740; the nearest small building is the 4 m glass lift head at 461,-780, already a glass box under a dark slab); not remodelled, needs the reel frame or a coordinate
+- 2026-12-20 (#1724): s_-4_-3's sector weight recorded on purpose in bytes: 3,111,615 (was 2,706,778, +15 %). Its ground piece grew 0.65 to 0.98 MB because the site's 13 floor rings draw the forecourt, the flights' feet and the fountain in 2 m (1 m) ground sub-cells instead of the 10 m grid, which is the fix for the buried doors; nodes 60 and pieces 42 (one fewer each), draw calls unchanged, nothing duplicated
+- 2026-12-20 (#1786): B09, the boat story blurb says "three laps" and the lock line says chapter 6 (it is 7); left for the promotion PR so the flag-off path stays unchanged here
+- 2026-12-20 (#1796): Taco is the reel's grade B only (no reel lamp-glow or wet-road extras beyond what weather already gives); the phone cost of the mist and halation taps at night is unmeasured (bench owed)

@@ -5,7 +5,7 @@ note's date, its pull request, the line). Sorted into lanes by keyword, so a lin
 lane: move it. A lane's thread takes from here: fix it (its change note says `fixed:`), move it to
 `docs/BACKLOG.md` as an item, or strike it as stale (`~~line~~ stale, date`). Rules: `docs/inbox/README.md`.
 
-## Open (43)
+## Open (54)
 
 - 2026-11-12 (#679): the boot scene's first launch froze on the title for 219 s once (2026-11-12, iPhone 16 Pro Max, the first install of the app on that phone, a debug export of main with #673 in it: `boot: the title up 4013 ms after the engine started, the game's scene loaded in 219284 ms on a thread (2 frames drawn meanwhile)`). Not reproduced in 11 launches after it, 4 of them fresh installs after deleting the app (3 the new way, 1 the old way, title up 3.8 s and the game's scene 2.2 to 2.4 s later); the cause is unknown, and the old way was never tried on a very first install. A first launch after an install costs about 3.6 s before any game code runs, the old way and the new way alike. The audit lifted the build hold on #673 for closed-beta builds on three conditions: this line, the next beta's release notes ask testers to report a first launch that hangs on the title, and any such report brings the hold back with the boot scene the first suspect. Evidence: `/mnt/project-files/architecture/boot-device-run-2026-11-12.md`
 - 2026-11-12 (#670): architecture TD-21, a release build does not report a script's mistakes (three kinds end the app, the rest carry on with a wrong value and no line); F decided on 2026-11-12 that testers' builds stay on the release engine, unchanged, and script mistakes are found in debug runs
@@ -51,3 +51,13 @@ lane: move it. A lane's thread takes from here: fix it (its change note says `fi
 - 2026-11-30 (#1236): owed before a store build: re-bake with --prebuilt looks and the phone check 15zzcyfr
 - 2026-11-30 (#1230): owed before a store build: re-bake with --prebuilt looks and the phone check 15zzklif
 - 2026-12-03 (#1276 and the Centralna canopies/taxis PR): owed before a store build: re-bake chain (bake_sectors, bake_city with a renderer, check_map_data) for the retyped centrum.json (object_types v5), --prebuilt looks round Centralna, and the phone check 15zzcentralna1
+- 2026-11-30 (#1240): owed before a store build: re-bake with --prebuilt looks and the phone check 15zzethnau
+- 2026-11-30 (#1249): owed before a store build: re-bake with --prebuilt looks and the phone check 15zzwola49
+- 2026-12-01: owed before a store build: re-bake with --prebuilt looks and a phone check of the seven sites
+- 2026-12-04 (#1319): FALL at Zygmunta Słomińskiego (-1658, -2733), a 1.5 m drop at the new north-west edge (check_walk); fix or fence it before any store build
+- 2026-12-04 (#1319): phone bench (iPhone, A56, Nothing) owed for the new area before a store build
+- 2026-12-06 (#1404): Mac release gate on 247e1e6 (2026-12-06): `kebab` and `ride` exit with "4 / 10 ObjectDB instances were leaked at exit" warnings, counted red by tools/release.sh
+- 2026-12-06 (#1415): `tools/release.sh` bakes the prebuilt city once with the default walls look (panels) and then runs `export_android.sh --skip-city`, so a release from it ships Android with panels instead of the typed look ADR-0017 calls for (Codex Astra review); needs a typed bake or a stamp check before packaging Android
+- 2026-12-12 (#1554): store privacy answers do not change: these are still anonymous app-activity analytics with the same random install ID, no personal data and no tracking. The privacy page (EN+PL) names the new measures and goes live with this merge (site.yml deploys on push to main when docs/privacy.md changes), before any store build sends them.
+- 2026-12-16 (#1644): the footer's build number (v0.1 (1)) needs checking against the signed store build
+- 2026-12-20 (#1735): `streaming` runs only with release.sh --thorough (the nightly skips it): no build gate has run it since the fast gate was added

@@ -59,6 +59,13 @@ func _street_moments(config: Dictionary) -> void:
 	var major_gap: Array = config.get("major_gap", [])
 	_expect(lookahead.size() == 2 and major_gap.size() == 2 and float(major_gap[0]) > float(lookahead[1]),
 			"street moments need a major quiet interval longer than a placement horizon")
+	var small_gap: Array = config.get("small_gap", [])
+	_expect(small_gap.size() == 2 and major_gap.size() == 2 and float(small_gap[0]) > float(lookahead[1])
+			and float(small_gap[1]) < float(major_gap[0]),
+			"street moments: small ones come more often than big ones, and further apart than a placement horizon")
+	var apart: float = config.get("apart", 0.0)
+	_expect(apart > 0.0 and small_gap.size() == 2 and apart < float(small_gap[0]), "street moments: `apart` is shorter than the small gap")
+	_expect(float(config.get("kind_gap", 0.0)) >= 300.0, "street moments: a seen kind rests at least 5 minutes")
 
 
 func _expect(ok: bool, what: String) -> void:
@@ -139,6 +146,16 @@ func _all_numbers(a: Array) -> bool:
 	return true
 
 
+## A script's static value, or the one its inner class holds (road_rules.gd Recency).
+func _held(script: GDScript, own_name: String) -> Variant:
+	for holder: Variant in [script] + script.get_script_constant_map().values():
+		if holder is GDScript and (holder == script or (holder as GDScript).resource_path == ""):
+			var value: Variant = (holder as GDScript).get(own_name)
+			if value != null:
+				return value
+	return null
+
+
 ## The scripts that ask, read as text and loaded: every own name holds the file's value.
 func _asks() -> void:
 	var own := RegEx.create_from_string(OWN)
@@ -156,7 +173,8 @@ func _asks() -> void:
 			_names += 1
 			var own_name := m.get_string(1)
 			var file: Variant = _wanted(m.get_string(2), m.get_string(3), m.get_string(4))
-			_expect(script.get(own_name) == file, "%s %s is %s, the file says %s" % [f, own_name, str(script.get(own_name)), str(file)])
+			var held: Variant = _held(script, own_name)
+			_expect(held == file, "%s %s is %s, the file says %s" % [f, own_name, str(held), str(file)])
 		for m: RegExMatch in ask.search_all(text):
 			_wanted(m.get_string(1), m.get_string(2), m.get_string(3))
 	# The kit's defaults are fields, filled when an activity is made.
