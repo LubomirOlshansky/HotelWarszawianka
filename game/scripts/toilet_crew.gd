@@ -23,7 +23,7 @@ signal door_open(i: int)
 
 ## The truck of the firm: car.gd lends it as this model.
 const MODEL := "toilet_truck"
-const LOOK := {"word": "TUP", "paint": Color("#e9833a"), "deep": Color("#b85f22"), "letters": Color("#2a1a10"), "board": 0.98, "boxes": false}
+const LOOK := {"word": "TUP", "paint": Color("#e9833a"), "deep": Color("#b85f22"), "letters": Color("#2a1a10"), "board": 0.98}
 
 ## A toilet's width, depth and height (m); its door is on -Z.
 const W := 0.95

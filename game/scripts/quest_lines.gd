@@ -66,7 +66,7 @@ const GROUP_KEEP := {"cassette": 3}
 const PIN_REACH := 25.0
 ## The groups whose place is a start circle (start_circle.gd), a friend's or a stand's: driving in starts it, so its pin
 ## stays, to be seen and taken off, until the start has used it.
-const STARTS := ["closed_race", "rally", "bus_tour", "crawl", "chairs", "kebab", "sloik", "story"]
+const STARTS := ["closed_race", "rally", "bus_tour", "crawl", "chairs", "kebab", "sloik", "story", "boar_rush"]
 const COMPASS_PL := ["płn.", "płn.-wsch.", "wsch.", "płd.-wsch.", "płd.", "płd.-zach.", "zach.", "płn.-zach."]
 const COMPASS_EN := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 

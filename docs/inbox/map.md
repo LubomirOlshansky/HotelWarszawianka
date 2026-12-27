@@ -5,7 +5,7 @@ note's date, its pull request, the line). Sorted into lanes by keyword, so a lin
 lane: move it. A lane's thread takes from here: fix it (its change note says `fixed:`), move it to
 `docs/BACKLOG.md` as an item, or strike it as stale (`~~line~~ stale, date`). Rules: `docs/inbox/README.md`.
 
-## Open (251)
+## Open (318)
 
 - 2026-11-12 (#676): six of the beds were raised 4 to 29 dB from quiet 128 kbps mp3 files and nobody has heard them in the game; listen on the phone for hiss, for the loop point, and for the night and river levels (`sfx.gd` LOOPS: night -12.4 dB, river -9.6 dB)
 - 2026-11-12 (#686): the baseline for step 4b on the 272 races (step 4a's driver; nothing in the game changed): 473 cars driven through (139, 136 and 147 by draw in Busy traffic), 382 dead stops, moved by the game in view 170 times, a wait of more than 4 s behind a slower car in 21 of 196 races in traffic (12 of them in Low traffic), 3 races that never finish (one race in three draws)
@@ -258,3 +258,70 @@ lane: move it. A lane's thread takes from here: fix it (its change note says `fi
 - 2026-12-21 (#1806): until street furniture PR 3, the light pool under an ordinary lamp sits 0.4 m behind its halo along the arm (bake keeps the 1.2 m arm, the head is at 1.6 m)
 - 2026-12-21 (#1806): a store re-bake of the prebuilt city is owed for the new lamp
 - 2026-12-22 (#1890): loading the start's sectors while the scripts load gains nothing (they come in about 0.5 s after the scripts, as they do one after the other) and gives "Bug in ResourceLoader logic" errors: not worth trying again on 4.7
+- 2026-12-20 (#1799): GUGiK LoD2 covers small researched uses (kiosk, pavilion, lift head) with a plain box, so `small_buildings.gd` never ran for them; `map_builder.gd` now drops the LoD2 run and keeps the OSM building for the three uses `SMALL_OVER_USES`, 8 to 60 m2. Today that is exactly one building (OSM 10290 at 441,-729). The broader set (30 garages, sheds, annexes, bin shelters under LoD2) was left alone on purpose; it is a separate look decision.
+- 2026-12-20 (#1799): the other two `staircase_or_lift_head` buildings (-1294,742 and 1880,-1848) were already drawn from OSM and now take the same pavilion look; the tiny 1 m2 kiosk 12563 is below the 8 m2 floor and unchanged.
+- 2026-12-20 (#1787): older sectors baked before this change keep the old parked look until they are re-baked (check_streaming --only=parked-legacy)
+- 2026-12-22 (#1912): a posed car's tyres stand 5 to 18 cm inside the drawn asphalt (its mesh is coarser than `ground_height`); each film wheel stands on the drawn road, with a contact shadow
+- 2026-12-22 (#2033): `building_colours` joins `remove_paths` in point_fixes for a building whose OSM colour is missing or wrong
+- 2026-12-22 (#2069): the garden planting is the first pass; a wilder, denser planting and a polytunnel by the gate are still to do
+- 2026-12-22 (#1904): Karowa's north-west bend leans 0.9 m across its outer lane; the old terrain does that, the wider road only shows more of it (S3)
+- 2026-12-22 (#1899): the west row's south end lies by the junction of the plac's link road, whose lanes reach the island's kerb there; parked_thin's check (verify step `parkedthin`, CI) flagged 7 cars there (1 in a lane, 1 moved, 5 within 1 m of a lane by the junction). Those bays south of s 54 m stay painted and empty (mdm_ground.py WEST_EMPTY_S).
+- 2026-12-22 (#1899): the lot bake's kerb mouths at the island's three driveways went with its lot (lots.json `lot_entries` 231 to 225); the street kerbs there already leave the openings, so nothing closes, but the corners are square now.
+- 2026-12-22 (#1899): the real island's north tip is an exit on the 3D view; the game's north end stays a dead end (kerbs are drivable).
+- 2026-12-22 (#1900): the raw OSM export behind centrum.json lacks four real buildings (Dobra 55 relation 5627370, ways 961531969, 136491717, 1043093383), not a bake rule: tools/bake_osm.py keeps relations and ways it is given; the export (tile_r0c1.json holds about half the buildings centrum.json has in its own area) was incomplete. Sites with an explicit zone polygon are the fix; a re-fetch of the export would drift the map
+- 2026-12-22 (#1933): the brief build/kolejowa/brief.md had a wrong premise: the white block (OSM 3978, probably ul. Towarowa 5) was never missing, the city already draws it; the missing building was the shed (OSM 8212) hidden by site `nocny`
+- 2026-12-22 (#1933): a second lost piece, OSM part 12118 (102 m2, 24.1 m, about (-2410, 184)), whose centre lies just outside `P28_BOX` and is not in `keep_osm`: a separate follow-up job
+- 2026-12-22 (#1881): sector 1,-1's houses differ by some 200 triangles with the order the sectors are built in (`check_sector_order.gd -- --sectors=-2_-3,1_-1`), on main before this change too
+- 2026-12-22 (#1892): 12 fuel stations; canopies are dropped by the bake and canopy posts have no collision (plan in docs/design/petrol-stations.md)
+- 2026-12-22 (#1928): the high retaining wall between the convent terrace and the Karowa viaduct is a lawn in the game
+- 2026-12-22 (#1909): most tries for a roadside scene find no room on the avenues (two lanes, no junction, 6-12 s ahead); steps 2-6 of docs/design/eventful-drives.md add kinds that need less
+- 2026-12-22 (#1910): tunnels have no ceiling: a street-level view (DEV) inside one shows the sky between its walls
+- 2026-12-23 (#1982): without the wider view the start zoom shows less road at top speed (about 1.6 s ahead at 108 km/h, was 2.0 s; 1.1 s and 0.8 s at the two new steps)
+- 2026-12-23 (#1982): a 15 m step was played and left out: it shows about 0.6 s of road at 108 km/h (calculated), too little to steer round a van
+- 2026-12-23 (#1942): Karowa viaduct has nine invisible guard colliders with nothing drawn near them (sector -1,-2, by -299,-917 to -326,-904): `check_colliders` kind B, in a sector no pull request or nightly run looks at for that kind
+- 2026-12-23 (#1934): the street under that bridge has a 14 m gap in the map's road (the bake drops `tunnel=building_passage`), so there is no asphalt there and traffic turns round instead of driving through
+- 2026-12-23 (#1934): the clipped trees in front of the Supreme Court's columns are missing from the map
+- 2026-12-23 (#2024): the garden and inner walls are in the garden PRs; the retaining wall above the viaduct waits for the bridge merge
+- 2026-12-23 (#1990): tree trunks near the middle of the screen are drawn half see-through in every view, because their material never gets the car's place (map_builder.gd `trunk_mat`)
+- 2026-12-23 (#1990): in the High view a pole or a lamp post right before the lens is not faded, and in the Wisłostrada tunnel the lens sits above the grass (`_low_deck` asks `map._decks_at`, which has no tunnel lids)
+- 2026-12-23 (#1936): Hoża still gets only 0.64 moments a minute; an avalanche rests five minutes, so a second kind that needs no lane is what it lacks (step 3 of docs/design/eventful-drives.md)
+- 2026-12-23 (#1996): the wet pavement and road before a floodlit gate show no warm reflection (Pod Gigantami at night in rain)
+- 2026-12-23 (#2007): most broken markings lie where a street's lane count changes between two OSM ways (59 % of about 340 places); the kerb, asphalt and lines there need one shared edge
+- 2026-12-23 (#2007): Prosta (-2059, 205), the kerb runs inside the tram bed, 1.5 m from the asphalt
+- 2026-12-23 (#1960): Karowa's still-shot script asked for a 12 s loop, but the way from over the bridge to under it is about 200 m; at a believable speed the loop is 24.4 s
+- 2026-12-24 (#2032): Plac Defilad's car park is empty in summer: the map clears its parked cars, trees and lamps for the market
+- 2026-12-24 (#2032): the far city's low-detail blocks (proxies) are baked with the Christmas tree and the stalls, so from far away a few grey boxes can show there before the near city loads
+- 2026-12-24 (#2077): its winter cast (`hala_mirowska_winter.json`): the city tree's bauble rolls down Plac Mirowski, cars flee backwards, boars pull a sleigh, a rink, trees for sale
+- 2026-12-24 (#2068): a stray patch of asphalt about 7 by 4 m behind the kerb of Marszałkowska at about (-985, 14), north of the Sienkiewicza crossing, beside the join of roads 960 and 7802; not traced
+- 2026-12-24 (#2068): Okrzei between the river and Jagiellońska is being rebuilt (one lane, a two-way cycle path, 70 new trees); the game still has the wide old street
+- 2026-12-24 (#2019): `check_walk` baseline recorded again, since the lanes are sampled up to 1.6 m aside: 2307 -> 2308 cells; the biggest change is a dip of 0.27 m that is now 0.50 m on Aleja Solidarności (-1000, -1380); four lanes on Nowy Zjazd and Błońska keep their old line, a drop of up to 1.2 m lies beside them (`LEDGES`)
+- 2026-12-24 (#2019): 127 lane changes the pass leaves as they were (`python3 -I tools/lane_lines.py --list`): 52 where OSM's two directions lie on top of each other, 46 with no lane lines, Karowa with its hand-made double line, 28 others
+- 2026-12-24 (#2092): `check_colliders` has sweeps for the Targowa and Muranów sectors that its default sector list never runs
+- 2026-12-24 (#2092): about 120 m2 of wheel tracks, gutters and paint lie 1 m or more over or under their road, mostly on the two-level ramps at --at=-1937,-2718 and by --at=-1797,45
+- 2026-12-24 (#1988): on old Adrenos the 23 December glass profiles, home rooms and bridge night profiles are not drawn until one shader works on every phone
+- 2026-12-24 (#2038): the thirty houses add 0.8 MB to map sector s_-5_-4 and 0.6 MB to s_-4_-4 (recorded in tools/sector_weight.json); draw calls beside the museum 114 to 116
+- 2026-12-24 (#2065): on Koszykowa, x -1100 z 1236 facing east, a tree's crown covers about a third of the race view
+- 2026-12-24 (#2025): the driving game's long buses go on every main road, with or without a real line (Aleja Jana Pawła II north of Rondo Radosława has only night lines), and never on Nowy Świat, Miodowa or Tamka, which do have lines (`traffic.gd`)
+- 2026-12-24 (#2025): `centrum.json` roads leave out the one-way mark where OpenStreetMap says only `junction=roundabout` (Plac Zbawiciela); the lane graph has it right
+- 2026-12-24 (#2022): Christmas trees and markets stand in summer too (Plac Zamkowy, Rynek); place.gd has `pour_summer` but no winter twin, so a summer reel there shows a Christmas tree
+- 2026-12-24 (#2037): the park and the walking streets of Towarowa 22 have lamps but no light on the ground at night, because lights.bin is baked from the map's lamps only
+- 2026-12-25 (#2114): the sector streamer tests all 120 sectors every frame (0.3 to 0.7 ms on a desktop), also when the car stands still
+- 2026-12-25 (#2085): the real avenue has a dense row of street trees before no. 42; the map's trees there are few and small (a map change)
+- 2026-12-25 (#2088): the stadium's own collider (site `legia`) stands up to 4 m before what is drawn on three stretches: 63 m at 1208,1578, 61 m at 1200,1408 and 33 m at 1078,1590 (`check_colliders.gd -- --sectors=1,2;1,3;2,2;2,3`; the default sectors don't include them)
+- 2026-12-25 (#2091): `check_colliders.gd -- --sectors=-4,0` names a 6 m slit in a pocket wall at -1805,284 (outside the default sectors)
+- 2026-12-25 (#2113): from above, a fence on the viaduct's deck stays solid over the car while the bridge itself is seen through
+- 2026-12-25 (#2112): the shore lines of the inlet have a gap under the deck of Most Śląsko-Dąbrowski, so the drawn kerb there shows as a hard pale edge
+- 2026-12-25 (#2107): the bank under the bridge is lawn and a paved path in the game; the real island is trodden sand with an old concrete groyne
+- 2026-12-25 (#2099): Wznosząca at a 28 m zoom shows about 1.2 s of road at 108 km/h; it is not the default, so its own numbers were left alone
+- 2026-12-26 (#2152): B at Plac Wileński needs a traffic feature that holds a junction for a crossing family (docs/plans/2026-12-26-boar-roundup.md)
+- 2026-12-26 (#2182): a delivery to the museum's own kerb needs route guidance for a turn back over the tram tracks (route_track.gd gives turns of 150° and more no direction)
+- 2026-12-26 (#2121): the link under Most Poniatowskiego's west end (848, -99) has the ground about 2.2 m over its road for 22 m, and Trasa Łazienkowska's west mouth (43, 1648) up to 2.6 m for 9 m; check_roads C11 reads tunnels now and allows these two until somebody looks at them
+- 2026-12-26 (#2136): the town's road signs (no stopping, parking) still stand inside the barriers of the Koszyki lap, they are part of the sector's one mesh
+- 2026-12-26 (#2117): `lorries.gd` `can_turn` tests the middle lane only; a lorry in the inner lane turns tighter
+- 2026-12-26 (#2117): a lorry stays level on ramps
+- 2026-12-26 (#2197): the monument beside the park basin is a generic bust in the game; the real one is a pale stone tree trunk about 5 m tall with dark figures on a cobbled mound
+- 2026-12-26 (#2196): the Palace loop at 880 m (Marszałkowska, x -996, z 60) starts with a 2 m sideways jog in the lane map; every car there, the player's line too, slows to about 30 km/h
+- 2026-12-26 (#2130): a street lamp's halo is made for the view from above; in a lens it stands over the bridge like a moon, so the rave film turns the halos down
+- 2026-12-26 (#2130): the city's drawn paths and kerbs are pulled towards the camera, so from far off they shine through anything laid over them; the rig leaves the city's ground out under its own
+- 2026-12-26 (#2201): at High a shorter shadow reach from behind the car (70 m) lights up the far road visibly; kept at 110 m until phones say what it costs
+- 2026-12-27 (#2229): a shorter shadow reach there saves nothing on the phone and lights up the far road, so it stays at 110 m

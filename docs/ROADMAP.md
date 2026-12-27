@@ -14,6 +14,39 @@ docs/BACKLOG.md (the audit section at its top, then the older sections); this li
 item. Updated 2026-11-01 from the audit. v1.0 = the Demo and TestFlight gates in docs/WORKFLOW.md,
 then the Launch gate.
 
+### Added by change notes, folded 2026-12-27
+
+Each line keeps its note's date and pull request; a lane moves an open line to its "Left" block when it
+next touches it. The full record is `docs/archive/fold-2026-12-27.md`.
+
+- [ ] 2026-12-20 (#1750): "Winter: Realnie snow handling tuned on the phone (slide, kicks, catch, stop, launch)"
+- [ ] 2026-12-22 (#1918): "Mirek's shop, part 1 (docs/plans/2026-12-22-mirek-shop.md)"
+- [ ] 2026-12-22 (#1895): "Livelier places A2: varied people in the streets"
+- [ ] 2026-12-22 (#1892): "Model every petrol station (kit + tier A full models)"
+- [ ] 2026-12-22 (#1862): Steering and first minutes: read the steering before the physics step, a quicker Realnie turn-in, and the default control (steps 4 to 6, waiting for F)
+- [ ] 2026-12-23 (#1979): "Helicopter jobs: the flying cow (KROWA 2.0)"
+- [ ] 2026-12-23 (#1940): "Gameplay reels: missions played on the real controls for Instagram (`--reel=play`)"
+- [ ] 2026-12-23 (#1983): "Helicopter jobs: the late striker (THE WJU to Stadion Leguminy)"
+- [ ] 2026-12-23 (#1973): "Winter: snow sounds and the size of the slide judged on the phone (DEV Zima: poślizg)"
+- [ ] 2026-12-23 (#1992): "Side quests: Foto Wesele, the wedding photographer (plan in docs/design/wedding-quest.md; the convoy is in behind a flag, next are the stops, the photo, the words)"
+- [ ] 2026-12-24 (#2011): "The flying cow's music video on the roof of Chałubińskiego 8"
+- [ ] 2026-12-24 (#2053): "Landmarks: Rondo Daszyńskiego to Rondo ONZ matched to 3D Tiles for reels"
+- [ ] 2026-12-24 (#2016): "Street events, pack 1 step 6: road works beside the road"
+- [ ] 2026-12-24 (#2039): "Do świtu: the vampire game in Smoła, first played on the phone (F)"
+- [ ] 2026-12-24 (#2017): "Street events, pack 1 step 7: all of them measured together and tuned"
+- [ ] 2026-12-24 (#2012): "Street events, pack 1 step 5: the police chase someone else past the player"
+- [ ] 2026-12-24 (#2027): "Closed street races: the start in the street (test, Koszyki)"
+- [ ] 2026-12-24 (#2018): "Side quests: Foto Wesele, the photo: viewfinder, verdicts and the album (behind --wedding-quest; next: words, faces and sounds)"
+- [ ] 2026-12-24 (#2015): "Side quests: Foto Wesele, the stops, the Old Town, the brama, save and pay (behind --wedding-quest; next: the photo, then words, faces and sounds)"
+- [ ] 2026-12-24 (#2026): "Side quests: Foto Wesele, words, faces and sounds (behind --wedding-quest; next: the A56 number and the phone check, then on for players)"
+- [ ] 2026-12-25 (#2105): "Side jobs: sightseeing bus tours (three routes)"
+- [ ] 2026-12-26 (#2188): "Play the modelled Puchar Wisły and check frame and draw-call budgets on Low"
+- [ ] 2026-12-27 (#2218): "Puchar Wisły, second version: F's word on the film, then speed on the phones at Low and High before it opens to players"
+- [x] 2026-12-21 (#2053): "Landmarks: Ilmet rebuilt from photos"
+- [x] 2026-12-22 (#1900): "Landmarks: missing real buildings (Gemini lane)"
+- [x] 2026-12-22 (#1933): "Landmarks: missing real buildings (Gemini lane)": houses 6 to 10 built from Opus specs by Sonnet
+- [x] 2026-12-23 (#2024): "Karowa pilot: convent yard houses"
+
 ### Added by change notes, folded 2026-12-22
 
 Each line keeps its note's date and pull request; a lane moves an open line to its "Left" block when it
@@ -167,7 +200,7 @@ next touches it. The full record is `docs/archive/fold-2026-12-22.md`.
 - [ ] 2026-12-19 (#1705): "MDM: phone look at the central island bays (the lot bake's) and at the Wyzwolenia arcade piers"
 - [ ] 2026-12-19 (#1718): "Praga: Sobór św. Marii Magdaleny gold refit (L3) and Targowa 74 railway directorate modelled"
 - [ ] 2026-12-20 (#1752): (done): "Atlas Tower body remodelled from photos (white tile frame, round end, curtain wall)"
-- [ ] 2026-12-20 (#1734): "Mopeds and motorbikes in traffic you can knock over (rider fly-off, light car answer)"
+- [x] 2026-12-20 (#1734): "Mopeds and motorbikes in traffic you can knock over (rider fly-off, light car answer)"
 - [ ] 2026-12-20 (#1745): "Chain stores: every real store of the parody chains in its real building (BIEDRONIX done; FROGS, MIDL, ROSOMAK, HEJ BEJBE next)"
 - [ ] 2026-12-20 (#1757): "Circle Back: phone benches of the Low/Medium floor profile and a six-person level check"
 - [ ] 2026-12-20 (#1728): "Nightly first10-run green again (garage judged from when it is due)"

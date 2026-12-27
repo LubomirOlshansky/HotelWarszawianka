@@ -874,7 +874,9 @@ const MINI_MARGIN := 120.0
 const MINI_AHEAD := 60.0
 var _mini_cells: Dictionary[Vector2i, PackedInt32Array] = {}
 var _mini_vertices := PackedVector2Array()
-var _mini_colours := PackedColorArray()
+## A triangle's colour is one byte, its place in the palette: a few colours paint all of the map.
+var _mini_colours := PackedByteArray()
+var _mini_palette := PackedColorArray()
 ## The middle of the cut drawn now (INF: the whole city's mesh).
 var _mini_origin := Vector2.INF
 ## The worker's task (-1: none): first the index, then a cut round `_mini_next`.
@@ -4616,8 +4618,9 @@ func setup_minimap(data: Dictionary, outline := PackedVector2Array(), outside: A
 	await LoadYield.tick("minimap mesh")
 	var outline_now := _map_outline
 	var outside_now := _map_outside.duplicate()
+	var city := data.duplicate()  # the worker's own table: the game drops lists from `data` meanwhile (LaneGraph.let_go)
 	_map_art_task = WorkerThreadPool.add_task(func() -> void:
-		_map_art = MapArt.prepare(data, outline_now, outside_now), false, "full map art")
+		_map_art = MapArt.prepare(city, outline_now, outside_now), false, "full map art")
 	_mini_clip = ShaderMaterial.new()
 	_mini_clip.shader = Shader.new()
 	_mini_clip.shader.code = MINI_CLIP
@@ -4820,7 +4823,11 @@ func _index_minimap(verts: PackedVector2Array, cols: PackedColorArray) -> void:
 	_mini_vertices = verts
 	var unit := MINI_CELL * _mini_base_scale
 	for i in range(0, verts.size(), 3):
-		_mini_colours.append(cols[i])
+		var ink := _mini_palette.find(cols[i])
+		if ink < 0:
+			ink = _mini_palette.size()
+			_mini_palette.append(cols[i])
+		_mini_colours.append(ink)
 		var lo := Vector2i((verts[i].min(verts[i + 1]).min(verts[i + 2]) / unit).floor())
 		var hi := Vector2i((verts[i].max(verts[i + 1]).max(verts[i + 2]) / unit).floor())
 		for x in range(lo.x, hi.x + 1):
@@ -4857,7 +4864,7 @@ func _cut_minimap(at: Vector2) -> Array:
 		if i == prev:
 			continue
 		prev = i
-		var colour := _mini_colours[i / 3]
+		var colour := _mini_palette[_mini_colours[i / 3]]
 		for j in 3:
 			verts[n] = _mini_vertices[i + j]
 			cols[n] = colour
@@ -6203,7 +6210,7 @@ func consume_nitro_taps() -> int:
 	return taps
 
 
-## A horn in the nitro's place, with the same finger, key and pad button: the zoo's truck alone has one (boar_rush.gd).
+## A horn in the nitro's place, with the same finger, key and pad button: only with the zoo's trailer on (boar_rush.gd).
 ## `ready`: how rested it is (0..1). `lit`: somebody would hear it, the disc pulses.
 var horn_on := false
 var _horn_ready := 1.0

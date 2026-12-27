@@ -18,8 +18,8 @@ const IRON := Color("#2b2f33")
 const IRON_LIGHT := Color("#47505a")
 const BOWL_WATER := Color("#4f7472")
 const FROG_SIZE := 1.35
-const IRON_SIDES := 20
-const PARK_SIDES := 48
+const IRON_SIDES := Basins.IRON_SIDES
+const PARK_SIDES := Basins.PARK_SIDES
 const FALLS := 26   ## strands of the fringe round each iron bowl
 const FROG_ANGLES := [-75.9, -56.4, 13.7, 32.7, 104.7, 123.5, 194.7, 214.0]
 

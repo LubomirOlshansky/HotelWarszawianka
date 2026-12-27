@@ -40,6 +40,7 @@ const Tapczan := preload("res://scripts/tapczan.gd")
 const TajnyKlient := preload("res://scripts/tajny_klient.gd")
 const ClosedRace := preload("res://scripts/closed_race.gd")
 const BusTour := preload("res://scripts/bus_tour.gd")
+const BoarRush := preload("res://scripts/boar_rush.gd")
 const StartCircle := preload("res://scripts/start_circle.gd")
 const QuestLines := preload("res://scripts/quest_lines.gd")
 const Napkin := preload("res://scripts/napkin.gd")
@@ -53,7 +54,7 @@ const REFUSED := ["Nie teraz: najpierw skończ to, co trwa", "Not now: finish wh
 const COUNTDOWNS := ["_next_call", "call_in", "_call_in", "_offer_in", "tease_in"]
 ## The activities with no call of their own: they start from a place in the street, by the owed call
 ## or by a rival's approach, all columns of their own.
-const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour", "boar_rush", "toilets", "river"]
+const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour", "boar_rush", "toilets", "night", "river"]
 ## Frames a caller or a place is given in the first row; the other rows wait as long as it took there.
 const PATIENCE := 240
 const MARGIN := 10
@@ -380,6 +381,7 @@ func _places() -> Dictionary:
 	out["DZIKI on the DEV page"] = {"is": "boar_rush", "pressed": true, "due": hud.settings_panel.changed.emit.bind("boar_rush", 1)}
 	out["Puchar Wisły on the DEV page"] = {"is": "river", "pressed": true, "due": hud.settings_panel.river_race_requested.emit}
 	out["KIBELKI on the DEV page"] = {"is": "toilets", "pressed": true, "due": hud.settings_panel.changed.emit.bind("toilets", 1)}
+	out["NOCNA TRASA on the DEV page"] = {"is": "night", "pressed": true, "due": hud.settings_panel.changed.emit.bind("night_tour", 1)}
 	return out
 
 
@@ -406,6 +408,8 @@ func _circles_apart() -> void:
 		elif a is BusTour:
 			for t: Dictionary in a.tours:
 				spots["bus %s" % t["id"]] = t["at"]
+		elif a is BoarRush:
+			spots["boar round-up"] = a._start_at()
 	for a: String in spots:
 		for b: String in spots:
 			var d := (spots[a] as Vector2).distance_to(spots[b])
