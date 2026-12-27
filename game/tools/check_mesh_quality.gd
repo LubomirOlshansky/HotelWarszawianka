@@ -598,7 +598,7 @@ const BUDGET := {
 	"bialy_palacyk": 1375,
 	"rezydencja_orlowicza": 2700,
 	"urzad_telekom": 2800,
-	"cst": 1800,
+	"cst": 2450,
 	"dom_katolicki_roma": 2650,
 	"pasaz_saski": 2650,
 	"saski_park": 2700,
@@ -669,7 +669,10 @@ const BUDGET := {
 	"pokorna2": 5000,
 	"slominskiego7": 6000,  # two 18-storey towers and their wings (spec section 7)
 	"slominskiego5": 6000,  # the banded block, its gate and the tower (spec section 7)
+	"roma_office": 5000, "nowogrodzka_urzad": 5000, "nowogrodzka_palac": 5000,
 	"marsz136": 2700,  # 2026-12-24 the portico house on the Świętokrzyska crossing (first_route.gd)
+	"wolf_marszalkowska": 5000, "pko_marszalkowska": 5000,  # Aleje offices, 2026-12-26
+	"marszalkowska_87": 6000, "marszalkowska_85": 6000, "wspolna_47": 4500,
 	"swieto30": 3500,  # 2026-12-24 the first customer's long block (first_route.gd)
 	"pko_branch": 900,  # 2026-12-24 refit: piers, office floors, curved top floor, roof plant; 2026-11-09 photo rebuild (F): 162 tris (granite slab, glass bays, wings, courtyard)
 	"dekalog_estate": 18000,
@@ -961,7 +964,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 7280,  # The rooflight grid, hotel curtain, panel loggias and flat-roof parapets, the palace fanlight and the zinc and gabled dormers (2026-12-27, joined).
+	"kit_sampler": 7330,  # The rooflight grid, hotel curtain, panel loggias and flat-roof parapets, the palace fanlight, the zinc and gabled dormers and the Poznańska bowed oriel (2026-12-27, joined).
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,

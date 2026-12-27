@@ -346,6 +346,9 @@ const TOTAL := 43589
 ## 39466 → 39502 (+36): Żyletkowiec's row of piers is solid along its six street fronts (2026-12-27).
 ## 39502 → 39623 (+121, class pocket only, in three of the six sectors): the houses of every street set hand their outline to
 ## _bridge_pockets, so their notches and slits are closed for a sliding car (check_stuck_spots PT-7).
+## 2026-12-27 the houses behind Aleje, Centralna to Marszałkowska (street sets nowogrodzka_zachod and wspolna, landmarks/
+## aleje_*.gd), all in (-2, 1): clean rings in place of LoD2 runs: lod2 -3958, landmarks +1475, pocket -204, small
+## buildings -8: 42132 → 39437 (-2695), `--record` with and without them (TOTAL not measured again).
 const TOTAL_TYPED := 49458
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken

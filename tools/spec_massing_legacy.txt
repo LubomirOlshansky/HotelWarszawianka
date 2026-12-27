@@ -90,7 +90,6 @@ pallotyni_dom.md
 patelnia.md
 pawilony.md
 piotr_pawel.md
-pko_marszalkowska.md
 plac_centralny.md
 plac_pilsudskiego.md
 plebania_augustyn.md

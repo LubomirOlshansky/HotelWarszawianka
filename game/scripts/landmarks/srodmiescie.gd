@@ -12832,13 +12832,9 @@ func _find_skorupki_and_zurawia() -> void:
 				_square(Vector2(-562.38, 928.98), 0.75)])
 	var dsp := _landmark("Dom Spółdzielczości Pracy")
 	if dsp.size() >= 3:
-		# The run centre and the target's OSM centre are 5 m apart. Keep the run only.
-		_add_site("dsp", [dsp], [_square(Vector2(-868.1, 737.85), 0.35)])
+		# The LoD2 run holds this house and Poznańska 38, which has its own model (wspolna_1529): both replace it.
+		_add_site("dsp", [dsp])
 		sites[-1]["replaces_photo_front"] = "b1532"  # Żurawia 47
-		kit_front(DSP_ORIGIN, DSP_FRONT_END)
-		var cut := _lpoly([[-0.25, -0.25], [23.55, -0.25], [23.82, 14.92],
-			[14.18, 14.98], [14.60, 35.71], [0.48, 36.19], [0.34, 31.50], [-0.25, 31.50]])
-		lod2_tops.append([cut, -1.5, DSP_ORIGIN])
 
 
 func _build_bfg(site: Dictionary) -> void:
@@ -14973,13 +14969,13 @@ func _polna_house_front(ring: PackedVector2Array, first: int, last: int, rhythm:
 const TELEKOM_ORIGIN := Vector2(-1003.0, 664.4)
 const TELEKOM_ALONG := Vector2(0.9468, -0.3218)
 const TELEKOM_IN := Vector2(0.3218, 0.9468)
-const TELEKOM_WALL := Color("#c8c0b7")
-const TELEKOM_SANDSTONE := Color("#8d6155")
+const TELEKOM_WALL := Color("#dedad4")
+const TELEKOM_SANDSTONE := Color("#7c4c46")
 const TELEKOM_FRAME := Color("#383b40")
-const TELEKOM_GLASS := Color("#4d6779")
+const TELEKOM_GLASS := Color("#3b4954")
 const TELEKOM_LETTERS := Color("#c4a88b")
-const TELEKOM_ROOF := Color("#575960")
-const TELEKOM_UPPER_ROOF := Color("#696b70")
+const TELEKOM_ROOF := Color("#535b66")
+const TELEKOM_UPPER_ROOF := Color("#626b76")
 const TELEKOM_FOOT := [
 	0.0, 0.0, 45.6, 0.0, 45.6, -1.7, 53.0, -1.7, 53.0, -0.3, 63.4, -0.3,
 	63.4, 96.0, 47.6, 96.0, 47.6, 15.7, 27.1, 15.7, 27.1, 41.1, 11.5, 41.1,
@@ -14996,7 +14992,9 @@ const CST_FRAME := Color("#e0e3e5")
 const CST_GLASS := Color("#54728b")
 const CST_DECK := Color("#565a63")
 const CST_UPPER_DECK := Color("#97938a")
-const CST_SHAFT := Color("#816962")
+const CST_SHAFT := Color("#96664f")
+const CST_SPANDREL := Color("#b5835c")
+const CST_CONCRETE := Color("#999ea1")
 const CST_SERVICE_FACE := Color("#83848a")
 const CST_LINK := [-46.3, 15.55, -43.0, 15.55, -43.0, 34.6, -46.3, 34.6]
 
@@ -15127,11 +15125,17 @@ func _build_cst(site: Dictionary) -> void:
 	for i in tower.size():
 		var a := tower[i]
 		var b := tower[(i + 1) % tower.size()]
-		var wall := CST_SHAFT if i == 0 or i == 1 else CST_SERVICE_FACE
+		var wall := CST_SHAFT if i % 2 == 1 else CST_CONCRETE
 		_wall(a, b, _g - 1.2, _g + 73.0, _out(tower, a, b), wall)
 	_cap(tower, _g + 73.0, CST_DECK)
 	var service_roof := _telekom_plan([-46.8, 39.2, -26.1, 39.2, -26.1, 65.6, -46.8, 65.6])
-	_prism(service_roof, _g + 73.0, _g + 78.0, CST_SERVICE_FACE, CST_DECK)
+	_prism(service_roof, _g + 73.0, _g + 78.0, CST_CONCRETE, CST_DECK)
+	for unit: Array in [
+		[-43.6, 43.4, 3.4, 5.2, 0.9], [-38.2, 42.6, 1.6, 9.8, 0.7], [-33.4, 44.0, 2.6, 2.6, 1.3],
+		[-43.0, 53.6, 5.0, 2.2, 0.8], [-34.6, 55.0, 4.4, 1.5, 0.7], [-34.6, 58.4, 4.4, 1.5, 0.7],
+	]:
+		_prism(_telekom_plan([unit[0], unit[1], unit[0] + unit[2], unit[1], unit[0] + unit[2], unit[1] + unit[3],
+				unit[0], unit[1] + unit[3]]), _g + 78.0, _g + 78.0 + unit[4], CST_SERVICE_FACE, CST_WALL.darkened(0.12))
 	var points: Array[Vector3] = []
 	for at: Vector2 in [_telekom_point(-46.0, 40.0), _telekom_point(-26.9, 64.8)]:
 		points.append(Vector3(at.x, _g + 78.27, at.y))
@@ -15216,11 +15220,22 @@ func _telekom_streets() -> void:
 			3.58, 1.52, TELEKOM_FRAME, TELEKOM_GLASS, Bars.NONE, false)
 	kit_shade(0.05, w - 0.05, _g + 44.4, 0.29, TELEKOM_WALL)
 
+	# Toward Nowogrodzka the tower stands clear of the low wing: three rows of two big dark windows.
+	w = kit_front_out(_telekom_point(47.6, 71.0), _telekom_point(63.4, 71.0), -TELEKOM_IN)
+	kit_night("public_dark")
+	kit_casements([w * 0.27, w * 0.66], [_g + 28.6, _g + 33.6, _g + 38.6], 3.6, 2.8,
+			TELEKOM_FRAME, TELEKOM_GLASS.darkened(0.2), Bars.NONE, false)
+	kit_shade(0.06, w - 0.06, _g + 44.4, 0.29, TELEKOM_WALL)
+
 	w = kit_front_out(_telekom_point(47.6, 96.0), _telekom_point(63.4, 96.0), TELEKOM_IN)
 	kit_night("public_dark")
-	cols = kit_rhythm(0.48, w - 0.48, [1.05, 1, 1, 1.05])
-	kit_casements(cols, [_g + 27.8, _g + 33.05, _g + 38.3], 3.58, 1.25,
-			TELEKOM_FRAME, TELEKOM_GLASS, Bars.NONE, false)
+	# The end wall on Wspólna is white and blank but for one maroon stair strip, two rows of small panes wide.
+	kit_shade(w * 0.36, w * 0.66, _g + 43.6, 38.4, TELEKOM_SANDSTONE.lightened(0.12), 0.05)
+	var landings := []
+	for i in 20:
+		landings.append(_g + 6.1 + i * 1.86)
+	kit_panes([w * 0.445, w * 0.575], landings, 1.24, 1.28, TELEKOM_GLASS.darkened(0.3), 0.09)
+	kit_shade(0.1, w - 0.1, _g + 5.0, 5.2, TELEKOM_SANDSTONE.lightened(0.12), 0.05)
 	kit_shade(0.06, w - 0.06, _g + 44.4, 0.29, TELEKOM_WALL)
 
 
@@ -15306,8 +15321,11 @@ func _cst_slab_fronts() -> void:
 	kit_night("office_rows")
 	kit_curtain(0.62, w - 0.64, _g + 1.03, _g + 24.8, 60.0, 3.4,
 			CST_GLASS.darkened(0.26), Color("#697582"), CST_FRAME.darkened(0.27))
-	kit_face(0.09)
-	kit_lesenes(0.78, w - 0.81, _g + 0.62, _g + 29.98, 37, CST_FRAME, 0.23)
+	kit_face(0.16)
+	# Dense pale fins hide most of the glass, then a brick-red pier and the open bays by the office next door.
+	kit_lesenes(w * 0.22, w - 0.81, _g + 0.62, _g + 29.98, 36, CST_FRAME.darkened(0.06), 0.52)
+	kit_lesenes(0.78, w * 0.13, _g + 0.62, _g + 29.98, 5, CST_FRAME.darkened(0.06), 0.3)
+	kit_shade(w * 0.145, w * 0.205, _g + 29.98, 29.3, CST_PIER.lightened(0.2), 0.11)
 	kit_face(0.0)
 	w = kit_front_out(_telekom_point(-46.65, 15.7), _telekom_point(-0.12, 15.7), TELEKOM_IN)
 	kit_night("office_rows")
@@ -15325,13 +15343,19 @@ func _cst_tower_fronts(tower: PackedVector2Array) -> void:
 		var b := tower[(i + 1) % tower.size()]
 		var w := kit_front_out(a, b, _out(tower, a, b))
 		kit_night("office_rows")
-		if i < 2:
-			var cols := kit_rhythm(0.28, w - 0.28, [-0.8, 1, 1, 1, 1, 1, 1, 1, 1, -0.55])
-			kit_panes(cols, rows, 2.38, 1.98, CST_GLASS.darkened(0.2))
+		if i % 2 == 1:
+			# The panel faces look east and west: an ochre band under each row of windows, pale mullions from top to bottom.
+			var cols := kit_rhythm(0.9, w - 0.9, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+			for y: float in rows.slice(1):
+				kit_shade(0.9, w - 0.9, y - 0.12, 1.02, CST_SPANDREL.lightened(0.5))
+			kit_panes(cols, rows, (w - 1.8) / 10.0 - 0.72, 1.98, CST_GLASS.darkened(0.32), 0.06)
+			kit_face(0.08)
+			kit_lesenes(0.9 - 0.11, w - 0.9 + 0.11, _g + 7.2, _g + 71.9, 11, CST_CONCRETE.lightened(0.12), 0.22)
+			kit_face(0.0)
 			var base := kit_rhythm(0.28, w - 0.28, [-1, 1, 1, 1, 1, -1])
 			kit_casements(base, [_g + 4.25], 1.81, 1.42, CST_FRAME.darkened(0.34),
 					CST_GLASS.darkened(0.17), Bars.NONE, false)
-			if i == 0:
+			if i == 1:
 				kit_gateway(w * 0.63, _g + 0.12, 3.38, 2.04, CST_SHAFT.darkened(0.26), false)
 				kit_lobby(w * 0.63 - 1.75, w * 0.63 + 1.75, 3.24, Color("#bba284"))
 			else:
@@ -15339,8 +15363,24 @@ func _cst_tower_fronts(tower: PackedVector2Array) -> void:
 						CST_GLASS.darkened(0.19), Bars.NONE, false)
 			kit_shade(0.12, w - 0.12, _g + 7.06, 0.23, CST_SHAFT)
 		else:
-			var strip := kit_rhythm(0.22, w - 0.22, [-0.55, 1, 1, -4.8] if i == 2 else [-4.8, 1, 1, -0.55])
-			kit_panes(strip, rows, 1.62, 2.08, CST_GLASS.darkened(0.31))
+			# The concrete face: one tall strip of small dark panes, then seams between the cast panels.
+			var side := 1.0 if i == 2 else -1.0  # the strip is near the west corner on both
+			var from := 0.0 if i == 2 else w
+			var mid := from + side * w * 0.305
+			kit_shade(mid - 2.15, mid + 2.15, _g + 71.6, 66.0, CST_CONCRETE.darkened(0.2), 0.055)
+			var strip := [mid - 1.02, mid + 1.02]
+			var panes := []
+			for y: float in rows:
+				panes.append(y - 0.75)
+				panes.append(y + 0.95)
+			kit_panes(strip, panes, 1.76, 1.42, CST_GLASS.darkened(0.45), 0.09)
+			for seam: float in [0.465, 0.56, 0.725, 0.82, 0.905]:
+				var u := from + side * w * seam
+				kit_shade(u - 0.3, u + 0.3, _g + 71.6, 70.4, CST_CONCRETE.darkened(0.12), 0.055)
+			for row in range(1, 10):
+				kit_shade(0.1, w - 0.1, _g + row * 7.1, 0.16, CST_CONCRETE.lightened(0.06), 0.028)
+		# The pale concrete band round the top ties the two pairs of faces together.
+		kit_ledge(0.0, w, _g + 71.9, 1.5, CST_CONCRETE.lightened(0.1), 0.12)
 
 
 # --- Dom Katolicki Roma, Nowogrodzka 49 -----------------------------------------------------

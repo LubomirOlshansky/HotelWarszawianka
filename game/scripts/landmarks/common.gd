@@ -46,6 +46,8 @@ var tree_set: Array = []
 ## Plans ([ring, its box], world x, z) no parked car stands in: a market or a fair on a car park
 ## (Jarmark Warszawski on Plac Defilad), read by map_builder's parked cars on both city paths.
 var parked_free: Array = []
+## Plans ([ring, its box], world x, z) where mapped street furniture would be inside a new wall.
+var prop_free: Array = []
 ## Plans ([ring, its box], world x, z) a landmark has taken over from a mapped building site or plot: no
 ## fence, wall or hedge line stands inside one (city_barriers.gd `_site_gaps` opens the line there) and no
 ## building-site dirt lies there (map_builder.gd `_build_surfaces`). Mirek's workshop stands on a plot
@@ -1133,13 +1135,15 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##   dormers: metres between the dormers of a sloped street roof
 ##   party: colour for non-open, undressed faces under a pitched roof
 ##   facades: [{at: [x,z], ...}] matches a mapped edge within 0.85 m of its anchor:
-##       bays: [{at: fraction, width, from, to, depth, balcony}]: projecting flat window bays
-##       gable: {at, width, rise, run, windows, depth, color, rim, shape}; shape can be "triangle"
+##       bays: [{at: fraction, width, from, to, depth, balcony, bowed}]: projecting window bays,
+##       flat by default or bowed with three casements per storey
+##       gable: one crown or an array of crowns {at, width, rise, run, windows, depth, color, rim, shape, scrolled};
+##       shape can be "triangle"
 ##       arched and pediments index floors (-1 is top); flat_windows uses two planes per casement
 ##       win2: [floor indexes, half width, height, sill]; pair: windows per bay; rhythm: bay widths
 ##       rustication: [course spacing, height, groove color]; pilasters: {at: [fractions], width, base, top, depth, color}
 ##       stacks: [{at, width, from, to, depth, color, slab, every, phase}]: balcony runs by floor;
-##       recess uses the lean kit loggia with a shaded back and solid rail
+##       recess uses the lean kit loggia with a shaded back and solid rail, stone: true the bracketed stone balcony
 ##       loggias: like stacks, with share, slab thickness and parapet height; relief offsets the storey wall
 ##       panel_loggias: [{at, width, depth, color}] recessed columns through all the upper storeys
 ##       stair: [face fraction, half width] for an independently lit stair window strip
@@ -1150,7 +1154,8 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       shops.shallow: continuous fascia with lit display windows and optional lit_letters by bay
 ##       solid_base: skip the default retail ribbon where an attached pavilion fronts the wall
 ##       shops mesh_signs: true uses luminous kit lettering in the building surface.
-##       firewall: {color, stripes, above, mural}: blind wall with flues or painted polygons (face fractions)
+##       firewall: {color, stripes, above, mural, patches}: blind wall with flues, painted polygons
+##           (face fractions) or render repairs
 ##       lean: two-plane casements, with optional mullion; folds: [count, color, color] for metal panels
 ##       duct: shaft at a face fraction; band: [start fraction, end fraction, depth] for a window ribbon
 ##       ribbon: [start fraction, end fraction, pane pitch] for a lean strip of glazing; give the
@@ -1161,21 +1166,33 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       storey's bays; stair_strips: [[face fraction, half width]]: lit stair strips, bays make way
 ##       course_depth: projecting storey band; wall: paint override; ground_window: one at centre
 ##       floor, ground: override storey and shop heights on the face; panes: single lit quads.
-##       yard: [start fraction, end fraction] for upright windows; [] for a blank wall
+##       yard: [start fraction, end fraction, glazing?] for upright windows; [] for a blank wall. glazing is
+##       "sash" (simple sash frames) or "bare" (panes without a frame)
+##       grooves: [course spacing, height, upper?]. Set upper to continue above the ground floor.
+##       gate: [half width, spring height] frames a gateway on this face.
+##       cornice_brackets: pitch in metres under the cornice. parapet: height above the eave.
+##       roof_panels: [[start, end, near, far, color]] in fractions of the eave and pitch.
+##       retail: ground-floor shop panes follow the retail clock, with the upper floors on their own profile.
+##       stair: [face fraction, half width]. Stacks may set curved: true for shallow curved
+##       iron balconies. A chamfer is a face and takes its own profile.
+##   night: kit lighting profile for the house; a facade can override it with its own night key.
 ##       panels: [[centre fraction, width, sill, height, color, arch?]] for doors and other
 ##           shallow face panels, measured from the building's foot; arch adds a rounded head.
-##       A true third yard entry adds simple sash frames. dress is window surround projection in m.
+##       dress is window surround projection in m.
 ##       hoods: {straight, triangular}, floor indexes for deep lintels and pediments on dressed windows.
 ##       columns: {span: [left fraction, right fraction], count, radius, depth, color, round, drop}
 ##       pediment: {at: fraction, width, rise, run, depth, rim, oculus}; run is the depth of its roof.
 ##       shops.fixed uses widths once. shops.portals maps bay index to [half width, spring height, arched].
 ##   yard: true makes unmatched faces blank. upper_glass: cladding height on styled faces.
+##   curtain_wall: [bay pitch, sill above foot, head below eave, glass, spandrel] for a glazed face.
 ##   outline_step: simplification in metres; corners: [[x, z, tangent length]]; corner_rail: [x, z, reach]
+##       A fourth value "chamfer" clips a corner to one straight face rather than a rounded arc.
 ##   wrap: [drop, height, projection, color, repeat interval?]; setbacks: [[inset, height, glass or stone]]
 ##       A fourth entry [[x,z], ...] in a setback row moves only the edges at those anchors.
 ##   setback_min: minimum part height for setbacks. A cut can supply a wall colour and a front a look override.
 ##   attic: {rise, inset, step, width, height, color, rows, style, return, hip, all, sag, closed, well}.
 ##       Face dormers override attic; belt puts them on the eave. closed makes a solid round or gabled dormer.
+##       skip lists zero-based dormer positions to leave free for larger gables.
 ##       flat_windows uses the dormer face as the window frame, with a single pane.
 ##       well is a flat [x, z, ...] outline inside the ridge ring for a court recessed to eave height.
 ##       deck paints a flat ridge deck separately from the sloping roof faces.
@@ -1276,9 +1293,13 @@ func _mf_outline(part: Dictionary, look: Dictionary) -> PackedVector2Array:
 				continue
 			var a := p.move_toward(poly[posmod(i - 1, poly.size())], minf(float(row[2]), p.distance_to(poly[posmod(i - 1, poly.size())]) * 0.42))
 			var b := p.move_toward(poly[(i + 1) % poly.size()], minf(float(row[2]), p.distance_to(poly[(i + 1) % poly.size()]) * 0.42))
-			for j in 5:
-				var t := j * 0.25
-				ring.append(a.lerp(p, t).lerp(p.lerp(b, t), t))
+			if row.size() > 3 and row[3] == "chamfer":
+				ring.append(a)
+				ring.append(b)
+			else:
+				for j in 5:
+					var t := j * 0.25
+					ring.append(a.lerp(p, t).lerp(p.lerp(b, t), t))
 			found = true
 			break
 		if not found:

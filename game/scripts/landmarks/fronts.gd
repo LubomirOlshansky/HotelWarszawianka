@@ -215,6 +215,9 @@ const OFFICE_BLOCKS := ["238772839", "105154470", "947207791", "947207792"]
 ## Built whole by jerozolimskie.gd: Aleje Jerozolimskie 57, 53 and 49.
 const JZ_BLOCKS := ["44190665", "28513067", "1630491"]
 
+## Whole buildings modelled in nowogrodzka_offices.gd.
+const NOWOGRODZKA_BLOCKS := ["32132419", "118252374", "28823435"]
+
 
 func _find_blocks(tower_uses: Dictionary) -> void:
 	if not FileAccess.file_exists(BLOCKS_DIR + "/index.json"):
@@ -238,7 +241,7 @@ func _find_blocks(tower_uses: Dictionary) -> void:
 			continue
 		var id := str(d["id"])
 		if replaced.has(id) or id in DE_BLOCKS or id in LM_BLOCKS \
-				or id in [CM_BLOCK, MP_BLOCK, UP_BLOCK, NIKIDW_BLOCK, MANSJONARIA_BLOCK, ZAMOYSKI_BLOCK] or id in JZ_BLOCKS:
+				or id in [CM_BLOCK, MP_BLOCK, UP_BLOCK, NIKIDW_BLOCK, MANSJONARIA_BLOCK, ZAMOYSKI_BLOCK] or id in JZ_BLOCKS or id in NOWOGRODZKA_BLOCKS:
 			continue
 		var key := "blk_" + id
 		var zone: Array = [_largest(Geometry2D.offset_polygon(q, 1.0, Geometry2D.JOIN_MITER))]
@@ -1586,6 +1589,7 @@ func _find_street_fronts() -> void:
 			if not site.is_empty():
 				site["sf_id"] = key
 				site["parts"] = parts
+				site["probes"] = house.get("probes", [])
 				site["look"] = _sf_look(house["look"])
 				site["street_front"] = true   # check_fronts.gd judges it (not check_mesh_quality)
 				site["budget"] = int(house.get("budget", 0))
@@ -1690,7 +1694,7 @@ func _sf_look(j: Dictionary) -> Dictionary:
 	for k: String in ["villa", "turnings"]:
 		if j.has(k):
 			look[k] = j[k]
-	for k: String in ["facades", "attic", "roof_step", "rooflights", "roof_parts", "volume_looks", "rooftop", "chimneys", "wrap", "outline_step", "corners", "corner_rail", "setbacks", "setback_min", "upper_glass", "yard", "night", "crown"]:
+	for k: String in ["facades", "attic", "roof_step", "rooflights", "roof_parts", "volume_looks", "rooftop", "chimneys", "wrap", "outline_step", "corners", "corner_rail", "setbacks", "setback_min", "upper_glass", "yard", "night", "crown", "curtain_wall"]:
 		if j.has(k):
 			look[k] = j[k]
 			look["profiled"] = true

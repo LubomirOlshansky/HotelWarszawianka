@@ -144,6 +144,7 @@ SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote T
               "Muzeum Wodociągów i Kanalizacji",
               "Telewizja Polska", "Naczelny Sąd Administracyjny",
               'Dom Katolicki "Roma"',  # Named outline, west wing and auditorium.
+              "Urząd Dzielnicy Śródmieście",  # nowogrodzka_palac and its court parts
               "Mercure Warszawa Grand", "Mercure Warszawa Centrum",
               "Polska Grupa Energetyczna", "Centrum Giełdowe",
               "Central Point",  # Row 205: tower, podium and recessed ground-floor parts
@@ -160,7 +161,9 @@ SITE_NAMES = ["Polski Związek Niewidomych", "Pałac Kultury i Nauki", "Złote T
               "Salzburg Center",  # Row 230: the named courtyard return and upper overhang at Grójecka 5.
               "Biblioteka Publiczna m.st. Warszawy",  # Koszykowa library's unnamed rear halls
               "XVIII Liceum Ogólnokształcące im. Jana Zamoyskiego",
-              'Trybuna "Kamienna"']
+              'Trybuna "Kamienna"',
+              "Wolf Marszałkowska", "PKO BP",  # Aleje offices (landmarks/aleje_offices.gd)
+              ]
 SITE_PAD = 12.0
 # Building kinds landmarks.gd finds wherever they lie (the barges, 2026-11-01: _find_barges).
 SITE_KINDS = ("boat", "houseboat")
@@ -187,6 +190,13 @@ SITE_AREAS = [
     (-456.0, -790.0, -410.0, -680.0), (-370.0, -765.0, -220.0, -580.0), (-740.0, -520.0, -636.0, -350.0),
     # Pałac Wesslów, the Kozia wing and the row on the east side of Kozia (landmarks/kp_wessel.gd).
     (-724.0, -1182.0, -679.0, -1056.0),
+    (-1065.4, 715.4, -1063.3, 717.5),  # roma_office (landmarks/nowogrodzka_offices.gd)
+    (-1135.0, 670.3, -1132.9, 672.4),  # nowogrodzka_urzad (former Bank Rolny)
+    (-830.0, 645.0, -797.0, 672.0),  # wolf_marszalkowska podium, plant and east frontage
+    (-842.0, 606.0, -810.0, 640.0),  # pko_marszalkowska shaft, podium and service court
+    (-781.0, 719.0, -770.0, 735.0),  # marszalkowska_87 footprint has no OSM building
+    (-746.0, 821.0, -742.0, 825.0),  # marszalkowska_85, unnamed outline 1567
+    (-798.0, 833.0, -795.0, 836.0),  # wspolna_47, unnamed outline 416
     (-1563.0, 762.0, -1555.0, 770.0), (-1554.0, 792.0, -1546.0, 800.0),  # jerozolimskie_83
     (-1080.1, 582.5, -1078.1, 584.5),  # jerozolimskie_53 (landmarks/jerozolimskie.gd)
     (-1067.0, 585.5, -1065.0, 587.5),  # jerozolimskie_53 (landmarks/jerozolimskie.gd)
@@ -634,6 +644,13 @@ SITE_AREAS = [
     (-290.0, 356.0, -288.0, 358.0),         # BGK's stray roof part by Bracka (srodmiescie.gd BGK_STRAY_PARTS)
     (-313.0, 363.0, -311.0, 365.0),         # the other one
     (-1053.0, 795.0, -995.0, 852.0),        # Ufficio Primo, Wspólna 62 (unnamed in OSM; srodmiescie.gd UP_AT, _find_ufficio_primo)
+    (-997, 782, -927, 796),                # Wspólna street set: the glass pavilion by Ufficio Primo.
+    (-1115, 855, -966, 925),               # Wspólna west: the square frontage and courtyard wings.
+    (-981, 828, -873, 925),                # Wspólna and Poznańska, including the red-roof court.
+    (-882, 804, -744, 903),                # The wings between Wspólna and Hoża, behind the office.
+    (-887, 711, -775, 803),                # Żurawia and the north side of Wspólna.
+    (-1066, 930, -925, 977),               # The Hoża mansard row.
+    (-775, 899, -700, 919),                # Hoża east and the Marszałkowska slab.
     (-165.0, 55.0, -155.0, 65.0),           # Foksal 13 (unnamed in OSM; landmarks.gd _find_foksal, its address point)
     (-193.0, 46.0, -183.0, 56.0),           # and Foksal 15
     (70.0, 20.0, 100.0, 45.0),              # Młotek, Smolna 8 (landmarks.gd ML_AT)
