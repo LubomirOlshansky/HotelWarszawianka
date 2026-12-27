@@ -44,6 +44,7 @@ const WP_CREAM := Color("#c1b8a6")
 const WP_JOINERY := Color("#dfdbcf")
 const WP_IRON := Color("#52413c")
 const WP_GREEN := Color("#337b5d")
+const WP_CHARCOAL := Color("#34373c")
 const WP_NO_CAP := Color(0, 0, 0, 0)
 
 
@@ -602,13 +603,63 @@ func _build_wp_new_east(site: Dictionary) -> void:
 	_soffit(ring, _g + 3.3, WP_CHALK.darkened(0.28))
 	for part: PackedVector2Array in site["plinths"]:
 		var plinth := kit_ccw(_simplify(part, 0.055))
-		_prism(plinth, _g - 0.85, _g + 3.3, WP_CHALK.darkened(0.12), WP_GRAVEL, M_STONE, M_STONE)
+		_prism(plinth, _g - 0.85, _g + 3.3, WP_CHARCOAL, WP_GRAVEL, M_STONE, M_STONE)
 		_collide_low(plinth, 3.3)
-	# Newer than the 3D view: a developer block of its years, an assumption (see the spec).
-	kit_plain_sides(ring, _wp_sills(_g + 4.6, 3.0, 9), {"h": 1.7, "hw": 0.95, "pitch": 3.0, "frame": WP_SLATE,
-			"flat": 6.0, "lean": true, "every": 2, "rail": Rail.GLASS, "rail_colour": PAL_GLASS_PALE,
-			"slab": WP_CHALK, "depth": 1.1})
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		if a.distance_to(b) > 2.6:
+			var width := kit_front_out(a, b, _out(ring, a, b))
+			kit_night("flats_warm")
+			kit_flat(6.4, true, WP_FLAT_DARK)
+			_wp_checker(width, _g + 3.3, 3.04, 9)
+	kit_roof_parapet_ring(ring, _g + 30.72, _g + 31.35, WP_CHALK, WP_CHALK.lightened(0.05), 0.4)
+	_wp_new_plant(ring, _g + 30.72)
 	_collide_span(ring, _g + 3.3, _g + 6.0)
+
+
+## The new block's front (Street View, April 2026): a pale frame of slabs and piers, filled storey
+## by storey in turn with a charcoal panel and its French window or with a loggia behind a glass
+## rail. The two lowest storeys have the frame in charcoal too.
+func _wp_checker(width: float, y: float, step: float, floors: int) -> void:
+	var count := maxi(1, roundi(width / 3.25))
+	var cell := width / count
+	var axes: Array = []
+	for k in range(1, count):
+		axes.append(cell * k)
+	var front := 0.42
+	for row in floors:
+		var at := y + step * row
+		var frame := WP_CHARCOAL if row < 2 else WP_CHALK
+		var low := at + 0.16
+		var high := at + step - 0.14
+		kit_ledge(0.0, width, at - 0.14, 0.3, frame, front + 0.05)
+		for k in count:
+			var left := cell * k + 0.16
+			var right := cell * (k + 1) - 0.16
+			var u := (left + right) * 0.5
+			if (k + row) % 2 == 0:
+				kit_deep_loggia(left, right, low, high, front, 0.05, WP_CHALK.darkened(0.12), WP_MULLION,
+						PAL_GLASS_DARK, _lit_flat(u, at + 1.0))
+				_kquad(left, right, low, low + 1.0, front - 0.04, WP_GLASS_RAIL)
+				continue
+			_kquad(left, right, low, high, front - 0.1, WP_CHARCOAL)
+			var pane := right - 0.12 - minf(1.25, (right - left) * 0.45)
+			_kquad(pane, right - 0.12, low + 0.1, high - 0.25, front - 0.07, PAL_GLASS_DARK, _lit_flat(u, at + 1.0))
+			_kquad(pane - 0.04, right - 0.08, low + 0.05, low + 0.95, front - 0.04, WP_GLASS_RAIL)
+	kit_pier_slots(axes, y, y + step * 2.0, 0.32, front, WP_CHARCOAL, false)
+	kit_pier_slots(axes, y + step * 2.0, y + step * floors, 0.32, front, WP_CHALK, false)
+
+
+## Two short rows of plant and a stair head on a new block's deck.
+func _wp_new_plant(ring: PackedVector2Array, deck: float) -> void:
+	_o = _centre(ring)
+	_a = (ring[1] - ring[0]).normalized() if ring[0].distance_to(ring[1]) > 8.0 else Vector2.DOWN
+	_b = Vector2(-_a.y, _a.x)
+	_lbox(-5.0, 0.0, 2.2, 1.7, deck, deck + 2.3, WP_CHALK.darkened(0.12), M_STONE, WP_PLANT)
+	for u: float in [-0.5, 1.7, 3.9, 6.1]:
+		_lbox(u, -1.3, 0.85, 0.7, deck, deck + 1.0, WP_PLANT.lightened(0.18), M_STONE, WP_PLANT)
+		_lbox(u, 1.4, 0.85, 0.55, deck, deck + 0.75, WP_PLANT, M_STONE, WP_SLATE)
 
 
 func _build_wp_new_west(site: Dictionary) -> void:
