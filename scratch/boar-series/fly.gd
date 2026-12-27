@@ -195,7 +195,40 @@ func _bus_at(s: Dictionary, t: float) -> Transform3D:
 
 const SEATS := [[0.0, -3.1], [-0.42, -0.9], [0.4, 0.5], [-0.3, 2.0]]  # on the roof: right, back
 
+var guards: MultiMeshInstance3D
+
 func _abs(a: Array, y: float) -> Vector3: return Vector3(a[0], y + float(a[1]), a[2])
+
+## The palace guard of the Karowa reel (still_reels/karowa.json): six in uniform, two abreast.
+## "guards": [x, z, to x, to z, metres a second, size]: where the first pair starts, where it walks to.
+func _guards(s: Dictionary, t: float) -> void:
+	if guards != null: guards.visible = s.has("guards")
+	if not s.has("guards"): return
+	var kit: GDScript = load("res://scripts/still_reel.gd")
+	if guards == null:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = load("res://scripts/people_models.gd").call("walker_mesh")
+		mm.instance_count = 6
+		mm.custom_aabb = AABB(Vector3(-5000.0, -200.0, -5000.0), Vector3(10000.0, 600.0, 10000.0))
+		guards = MultiMeshInstance3D.new()
+		guards.multimesh = mm
+		guards.material_override = kit.call("_gait")
+		guards.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		(main.get("world") if main.get("world") != null else main).add_child(guards)
+	var q: Array = s["guards"]
+	var dir := Vector3(float(q[2]) - float(q[0]), 0.0, float(q[3]) - float(q[1])).normalized()
+	for j in 6:
+		var size := float(q[5])
+		var at := Vector3(q[0], 0.0, q[1]) + dir * (float(q[4]) * t - (j / 2) * 1.5 * size) + dir.cross(Vector3.UP) * (0.5 if j % 2 else -0.5) * size
+		at.y = _g(at.x, at.z) + 0.1
+		guards.multimesh.set_instance_transform(j, Transform3D(Basis.looking_at(dir).scaled(Vector3.ONE * size), at))
+		guards.multimesh.set_instance_color(j, Color.WHITE)
+		var paint := Color("#4c5a48")
+		paint.a = kit.call("_looks", "walker", 0.8, 0, 0)
+		guards.multimesh.set_instance_custom_data(j, paint)
 
 func late() -> void:
 	cam = main.get("cam")
@@ -308,6 +341,7 @@ func late() -> void:
 		for j in folk.size():
 			var q: Array = folk[j]
 			main.get("walkers").call("set_fixed", j, Vector3(q[0], _g(q[0], q[1]) + float(s.get("kerb", 0.15)) * 0.7, q[1]), atan2(-float(q[2]), -float(q[3])), Color(q[4]), float(q[5]))
+	_guards(s, t)
 	var f: Array = s.get("floor", [s["way"][0][0], s["way"][0][2]])
 	var y := _g(f[0], f[1])
 	if s.has("balloon"):

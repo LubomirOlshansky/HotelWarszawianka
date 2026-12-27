@@ -3,14 +3,14 @@
 #   zsh scratch/boar-series/film_mac.sh bake    the whole city, drawn once ("bake_city: OK")
 #   zsh scratch/boar-series/film_mac.sh still   build/handoff/krakowskie/still-NAME.png, one per shot (look at them first)
 #   zsh scratch/boar-series/film_mac.sh film    build/handoff/krakowskie/NAME.mkv, lossless, one per shot, then "ALL OK"
-# `film d01 d05` films only those. The cut and the sound are made afterwards by cut.py. About 2 GB for the pictures.
+# `film d02c d05b` films only those. The cut and the sound are made afterwards by cut.py. About 2 GB for the pictures.
 emulate -L zsh
 setopt err_exit pipe_fail
 ROOT=$PWD; HERE=${0:A:h}; OUT=$ROOT/build/handoff/krakowskie; F=$ROOT/build/clips/krakowskie.frames; GODOT=${GODOT:-godot}
 W=${W:-1080}; H=${H:-1920}; Q=${Q:-max}
 [[ -f $HERE/krak_final.json && -f $ROOT/game/project.godot ]] || { print "run me from the film checkout"; exit 2; }
 step=${1:-}; shift 2>/dev/null || true
-all=(d01 d02b d04 d05 d09 d10 d11 d13 n05 d14 d15 d16); late=(n05 d14 d15 d16)  # late: these four at 11:00, the rest at 12:20
+all=(d01 d02c d04 d05b d09 d10 d11 d13 n05 d14 d15 d16); late=(n05 d14 d15 d16)  # late: these four at 11:00, the rest at 12:20
 names=($@); (( $#names )) || names=($all)
 mkdir -p $OUT $ROOT/build/clips
 free=$(df -Pk $ROOT | awk "NR==2 {print int(\$4/1048576)}")
