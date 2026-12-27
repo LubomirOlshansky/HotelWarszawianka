@@ -339,6 +339,8 @@ func _fly_checks() -> int:
 			alt = 3.0  # the statue stands 5.1 m, the water station's roof 4 m: a 6 m heli flies over them
 		elif info["key"] == "schodki_wisla":
 			alt = 12.0  # ground-level steps; the way in from the river passes the 7.2 m bar barges moored before them
+		elif info["key"] == "bulwar_stone_b":
+			alt = 12.0  # low steps and quays; the way in over the river meets the footbridge beside them at 6 m
 		elif info["key"] == "defilad_ramp":
 			alt = 12.0  # ground-level walls: the heli is stopped by the Palace forecourt's blocks on its way in, not by the ramp
 		elif info["key"] == "underpass":
