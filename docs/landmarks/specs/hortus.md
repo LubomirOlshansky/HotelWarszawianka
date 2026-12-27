@@ -2,9 +2,9 @@
 
 Site key `hortus` in `game/scripts/landmarks.gd` (`_find_hortus`, `_build_hortus`). Written
 2026-11-02 in a cloud thread from the OpenStreetMap outlines and heights and the published
-description (iwaw.pl, urbanity.pl, office listings); no photo reachable and no LoD2 here, so the
-colours and the pier rhythm are estimates *(photo check)*. It replaces the plain blocks the map
+description (iwaw.pl, urbanity.pl, office listings); no photo reachable and no LoD2 here. It replaces the plain blocks the map
 builder drew from the same outlines.
+Rebuilt 2026-12-26 from Google's 3D view (eight sides and the top) and open street photos, all local refs only.
 
 ## 1. Identity
 
@@ -17,55 +17,74 @@ fabryka cukierków. Hortus to po łacinie ogród."
 
 ## 2. Massing
 
-- Offices: the outline OSM names "Hortus" (an L, about 95 by 80 m, 12-15 m deep), 20.8 m (OSM),
-  simplified 0.35 m. The ground floor (to 4.5 m) is pulled in 1.4 m; the five floors above
-  overhang it; a 0.6 m parapet band on top.
-- Flats: the unnamed 20.8 m outline north of it on Drewniana (found by `HORTUS_FLATS_AT`
-  (110, -580); its part is kept for the sector path by "Hortus" in `tools/bake_sectors.py`
-  SITE_NAMES). Walls to 17.9 m, a cornice 0.35 m proud to 18.45 m, a mansard floor pulled in
-  1.2 m to 20.8 m.
-- The L's box centre lies in the courtyard, so the zone adds the outline's hull (only the garden
-  is in it; its trees are the scanned ones).
+3D check: refs/pw_topiel/3dtiles/pw_topiel_top.png 2026-12-26 (and the eight side views)
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| offices on Topiel and Zajęcza | an L of 95 by 80 m, 12 to 15 m deep, 20.8 m high | the same L, 24.6 m with its glazed attic floor | fixed: attic floor added, dark coping |
+| flats on Drewniana | one outline, 20.8 m | flat gravel roof at 25.3 m | fixed: the mansard and the cornice are gone |
+| ground floor | not told apart | recessed behind piers on the street sides | match: 4.5 m high, 1.4 m deep |
+
+The flats are found by `HORTUS_FLATS_AT` (110, -580). The L's box centre lies in the courtyard, so the zone
+adds the outline's hull; only the garden is in it.
 
 ## 3. Facade, base to top
 
-Offices: dark glass ground floor (`S_DARK`, lit warm at night) behind white piers 0.5 m square
-every ~7.5 m on the street sides (an edge whose outside falls outside the hull); above, big
-panes in a white frame (`S_GRID`). Flats: warm plaster with tall windows between piers
-(`M_MONUMENT`), a light cornice, a dark grey mansard.
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| south-west | Topiel | 315 | refs/hortus/street/map_302469991470606.jpg, refs/hortus/street/map_1227869217648977.jpg | yes | stone bays with single windows, a tall glazed break, a recessed ground floor behind round-cornered piers |
+| south-east | Zajęcza | 45 | refs/hortus/street/map_180413450629199.jpg, refs/hortus/street/map_1352430256681071.jpg | yes | the corner with its glazed attic floor, piers, a cafe under the overhang |
+| north | Drewniana, the flats | 180 | none (no open photo of that side, 3D view only) | no | pale plaster, single windows |
+| court | the garden | 0 | none (closed court, 3D view only) | no | plain windows, balcony stacks on the flats |
+
+Offices: windows 2.8 m apart in pale stone, a glazed break from 40 to 61 % of each long street front, a glazed
+attic floor under a dark coping. Flats: pale plaster with punched windows and balcony stacks to the garden.
 
 ## 4. Roof
 
-Flat, grey `#8a8d90`, on both.
+Flat: a dark walkway along the offices' edge, pale gravel 0.4 m higher inside it, grey service decks at the Topiel corner and on the two wings, plant zones at the Topiel corner, on the cross wing and on the flats.
 
 ## 5. Colour and material
 
 | Part | Colour | Material code |
 | --- | --- | --- |
-| Office glass | #5c6f72 | M_SKIN S_GRID |
-| Ground floor | #5c6f72 darkened | M_SKIN S_DARK |
-| Piers, parapet | #e6e4de | M_STONE |
-| Flats | #dcc6a3 | M_MONUMENT |
-| Mansard | #5f6367 | M_STONE |
+| Offices, piers | #dedad1 | M_STONE |
+| Glass | #506470 | M_SKIN S_GRID, S_FINS |
+| Coping | #5c6165 | M_STONE |
+| Flats | #e5ddd0 | M_SKIN S_PUNCHED |
+| Roofs | #aaa193, decks #868e93 | M_STONE |
 
-## 6. Ground and night
+## 6. Ground
 
-Car collision follows both outlines (the offices' full outline: the recess is not drivable).
-Night: the ground floor and lit office floors (the skins).
+Car collision follows the mapped outline; the pavement and the garden come from the map.
 
-## 7. Detail level and budget
+## 7. Night and hours
 
-L2, 488 triangles, budget 590. Shots: from Zajęcza (`--at=118,-494`), looking north and with
+Night check: no night photo (the open photos of 2020 and 2025 are by day or at dusk), family default
+
+Family: residential grid
+
+Profile: flats_warm
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| none | lit windows and the ground floor's glass only | none | all night | none, the real house has no facade light |
+
+By day and in rain: the glazed breaks mirror the sky between the pale stone; the wet street shows the cafe under the overhang.
+
+## 8. Detail level and budget
+
+L2, 2,168 triangles, budget 2,600. Shots: from Zajęcza (`--at=118,-494`), looking north and with
 `--yaw=135 --pitch=-30` over the courtyard.
 
-## 8. Parts table
+## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| lobby | prism | 0-4.5 m | outline pulled in 1.4 m | S_DARK | recessed ground floor |
-| offices | prism | 4.5-20.8 m | mapped outline | S_GRID | glass in a white frame |
-| parapet | prism | 0.6 m | mapped outline | M_STONE | roof edge |
-| piers | 0.5 m square | 0-4.5 m | street sides every ~7.5 m, in the recess | M_STONE | 3 facade |
-| flats | prism | 17.9 m | Drewniana outline | M_MONUMENT | tenement look |
-| cornice | prism | 0.55 m | flats + 0.35 m | M_STONE | 3 facade |
-| mansard | prism | 18.45-20.8 m | flats simplified 1 m, pulled in 1.2 m | M_STONE | 4 roof |
+| lobby | walls | 0 to 4.5 m | outline pulled in 1.4 m on the streets | S_DARK | recessed ground floor |
+| offices | walls, panes | 4.5 to 21.2 m | mapped outline | M_STONE | stone bays |
+| breaks | box | 21 % of a long front | Topiel and Zajęcza | S_GRID | glazed break |
+| attic | walls | 21.2 to 24.6 m | mapped outline | S_FINS | glazed top floor |
+| piers | 0.5 m square | 0 to 4.5 m | every 7.5 m on the streets | M_STONE | 3 facade |
+| flats | prism | 25.3 m | Drewniana outline | S_PUNCHED | 2 massing |
+| plant | boxes | 1 to 3 m | roofs | M_STONE | 4 roof |

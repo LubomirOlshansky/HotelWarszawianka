@@ -9,13 +9,11 @@ arkadia.md
 ateneum.md
 augustyn.md
 baptysci.md
-barbakan.md
 barbara.md
 barki.md
 barki_bary.md
 batalion_kilinski.md
 bazar.md
-bazylianie.md
 bez_kantow.md
 bgk.md
 brama_uw.md
@@ -24,10 +22,8 @@ browary.md
 bulwary.md
 bulwary_basen.md
 cedet.md
-cerkiew.md
 chrystusa_krola.md
 churches.md
-cube_house.md
 czapski.md
 czestochowska.md
 dekalog_estate.md
@@ -48,7 +44,6 @@ forest.md
 franciszkanki_piwna.md
 generation_park_xz.md
 harczyk.md
-hortus.md
 jablkowscy.md
 jacek.md
 jarmark.md
@@ -57,8 +52,6 @@ jezuici.md
 kaplica_florianska.md
 kaplica_hoza.md
 kaplica_lucka.md
-kapucyni.md
-kapucyni_klasztor.md
 karol.md
 kaskada.md
 katedra_polowa.md
@@ -79,11 +72,9 @@ mariensztat.md
 mf.md
 mickiewicz.md
 miloserdzie.md
-miodowa.md
 misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md
-moderna.md
 mpw.md
 msn.md
 narodzenia.md
@@ -100,10 +91,8 @@ palac_prymasowski.md
 palace.md
 pallotyni.md
 pallotyni_dom.md
-pasta.md
 patelnia.md
 pawilony.md
-piano_house.md
 piotr_pawel.md
 pko_marszalkowska.md
 plac_centralny.md
@@ -120,7 +109,6 @@ poczta.md
 politechnika.md
 polskie_radio.md
 pomnik_witosa.md
-poniatowski.md
 port_praski.md
 potocki.md
 powstancow_ramp.md
@@ -130,7 +118,6 @@ prosta32.md
 przystan.md
 pzu_jm.md
 q22.md
-reformowany.md
 rodziny_maryi.md
 rodziny_maryi_pawilon.md
 rondo-dmowskiego.md
@@ -159,7 +146,6 @@ targowa33a.md
 teatr.md
 teatr_polski.md
 tides.md
-trojca.md
 trojca_solec.md
 uczennice_boskiego_mistrza.md
 ufficio_primo.md
@@ -171,13 +157,10 @@ wcf.md
 wedel.md
 wiecha.md
 wiecha_swieta.md
-wiktoria.md
 wizytki.md
 wizytki_klasztor.md
 wschodnia.md
-wszystkich.md
 wtt.md
-zacheta.md
 zachodni_brzezek.md
 zielonoswiatkowy.md
 zwycieska.md

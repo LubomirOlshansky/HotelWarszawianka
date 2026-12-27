@@ -115,7 +115,6 @@ const Dziki := preload("res://scripts/dziki.gd")
 ## Loop MW-2: storefronts and parodies (Frogs, the venues' neon, Leżak, the metro entrances).
 const Storefronts := preload("res://scripts/storefronts.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
-const TajnyKlient := preload("res://scripts/tajny_klient.gd")
 const CoffeeRun := preload("res://scripts/coffee_run.gd")
 const RoundupJob := preload("res://scripts/roundup_job.gd")
 const Weather := preload("res://scripts/weather.gd")
@@ -166,7 +165,6 @@ const Tour := preload("res://scripts/tour.gd")
 
 ## "Bitok po 200", Stas's hidden shisha night (shisha.gd, F 2026-11-08, redone 2026-12-11), and the
 ## lounge upstairs at Emilii Plater 53 (lounge.gd).
-const Shisha := preload("res://scripts/shisha.gd")
 const LOUNGE := "res://scripts/lounge.gd"  ## loaded as it first opens, not with the game: check_load_memory.gd
 ## "Padel na Desce", the arcade padel match at WTS DESKA's court (padel_match.gd, padel_sim.gd),
 ## played when the friend's "Czwarty" call (trend_job.gd) arrives on time.
@@ -178,7 +176,6 @@ const StoryQuests := preload("res://scripts/story_quests.gd")
 const Club := preload("res://scripts/club.gd")
 const EvTow := preload("res://scripts/ev_tow.gd")
 ## Bar crawl (bar_crawl.gd, F's ask 2026-11-04): a group through three bars before they close.
-const BarCrawl := preload("res://scripts/bar_crawl.gd")
 ## THE TAPCZAN's door, room, beer pong and the tipsy drive after (tapczan.gd, F 2026-11-24).
 const Tapczan := preload("res://scripts/tapczan.gd")
 ## Bokiem na Narodowym's stadium (drift_stadium.gd) and the venue owner (venues.gd).
@@ -451,7 +448,7 @@ var life: CityLife
 var dziki: Dziki
 var trend_job: TrendJob
 ## F 2026-11-26: the Tajny klient opening (tajny_klient.gd), behind DEV → Tajny klient or --tajny.
-var tajny: TajnyKlient
+var tajny: Activity
 ## The night-buses loop (buses.gd): the N sign, the night hub at Centralny, the bus stops' people,
 ## the player's horn (B, L3), E23-E25; flags --night-hub (a gathering now, parked at once), --bus-log,
 ## --honk=F1,F2 (the horn at those frames).
@@ -478,7 +475,7 @@ var road_life: RoadLife
 var ev_tow: EvTow
 ## Bar crawl (bar_crawl.gd): flags --crawl-call (the group rings a second in, any hour),
 ## --crawl-route=ID, --crawl-group=ID, --crawl=0 (none), --crawl-log.
-var crawl: BarCrawl
+var crawl: Activity
 var tapczan: Tapczan
 var chairs: Node  # the office-chair race (chair_race.gd): its QUESTS row and facts (PR 3b)
 ## The drift stadium (--drift=free, the DEV page's BOKIEM) and the scenes off the map that joined venues.gd.
@@ -531,7 +528,7 @@ var kino_tour: Tour
 ## lounge's entrance), --shisha-arrive (stopped at it, the lounge playing itself from the door),
 ## --shisha-lounge (straight into the lounge, the mini-game playing itself), --shisha=0 (none),
 ## --shisha-log.
-var shisha: Shisha
+var shisha: Activity
 var lounge: Node  ## lounge.gd
 ## The arcade padel match (padel_match.gd): --padel-match[=HOUR] (straight onto the court, it plays
 ## itself, then the game quits), --padel-hall (the covered Błonia hall), --padel-log, --padel-3d (the
@@ -573,7 +570,9 @@ var quest_pin: Dictionary = {}:
 			jobs.clear_pickup()
 		if not v.is_empty() and jobs != null:
 			jobs.clear_next_stand()
+		var left := quest_pin
 		quest_pin = v
+		if rivals != null: rivals.pin_changed(left, v)
 		if tracking.pin(v) and wallet != null:  # the full map's track (map_track.gd): kept in the save
 			tracking.save_to(wallet.intro)
 			wallet.save()
@@ -1727,7 +1726,7 @@ func _build_world() -> void:
 	# M1: the rescue line counts through `_quest_running` (its target), not its two cards, as before it
 	# joined the director (the pacer, TD-3, is to settle whether its cards are a quest too).
 	hud.local_clock = func() -> Dictionary: return tod.local_clock()
-	hud.quest_on = func() -> bool: return activities.focus(_quest_running() or tracking.order_on(quest_pin), missions)
+	hud.quest_on = func() -> bool: return activities.focus(_quest_running() or activities.automatic_offers_held(), missions)
 	hud.messages.decision_up = func() -> bool: return hud.cards_up() or hud.call_showing()
 	bubbles.project = func(p: Vector3) -> Vector2: return eyes.spot(cam, p) * float(view.stretch_shrink)
 	hud.add_speech(bubbles)  # above the target pointer, below the panels (PT-10)
@@ -1905,7 +1904,7 @@ func _build_world() -> void:
 	# or --shisha=0. Its way into the lounge's room (`_enter_lounge`) is main.gd's hook, set after the
 	# join, and so are the --shisha-lounge / --shisha-terrace test starts: the room is main.gd's. The
 	# lounge plays itself in a test run that arrives at it by itself.
-	shisha = _join(Shisha.new(), world) as Shisha
+	shisha = _join(load("res://scripts/shisha.gd").new(), world)
 	if shisha != null:
 		var self_played := flags.shisha_flag == "arrive" or flags.autopilot
 		shisha.enter_lounge = _enter_lounge if not self_played else func(v: Dictionary) -> void: _enter_lounge(v, true)
@@ -1918,17 +1917,19 @@ func _build_world() -> void:
 	await LoadYield.tick("shisha")
 	# Bartek's call and the stranded TESŁO cars (none with --no-traffic or --ev=0); it may start from the air.
 	ev_tow = _join(EvTow.new(), self, _ev_free) as EvTow
-	for flown: GDScript in [preload("res://scripts/striker_lift.gd"), preload("res://scripts/cow_lift.gd"), preload("res://scripts/speaker_lift.gd")]: (func(a: Activity) -> void: _join(a, self, _ev_free.bind(a))).call(flown.new())  # flown from the air too
+	# `load`, not `preload`, for most activities (TD-55): main.gd's own preloads are all parsed before map_builder.gd's
+	# chain compiles, and those trees together are the launch's memory peak (check_load_memory.gd).
+	for flown: GDScript in [load("res://scripts/striker_lift.gd"), load("res://scripts/cow_lift.gd"), load("res://scripts/speaker_lift.gd")]: (func(a: Activity) -> void: _join(a, self, _ev_free.bind(a))).call(flown.new())  # flown from the air too
 	await LoadYield.tick("ev_tow")
 	drift = venues.join("stadium", _join(DriftEvent.new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
-	chairs = venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
+	chairs = venues.join("chairs", _join(load("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
 	venues.join("river", _join(load("res://scripts/river_race.gd").new(), world), "boat")  # DEV; loaded here, so the launch peak stays as it was
-	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd"), preload("res://scripts/closed_race.gd"), preload("res://scripts/rally.gd"), preload("res://scripts/wedding.gd"), preload("res://scripts/bus_tour.gd"), preload("res://scripts/boar_rush.gd"), preload("res://scripts/toilet_run.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go); the sightseeing bus
+	for v: Script in [load("res://scripts/vipkac_shop.gd"), load("res://scripts/vipkac_drop.gd"), load("res://scripts/closed_race.gd"), load("res://scripts/rally.gd"), load("res://scripts/wedding.gd"), load("res://scripts/bus_tour.gd"), load("res://scripts/boar_rush.gd"), load("res://scripts/toilet_run.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go); the sightseeing bus
 	_build_stories(world)
 	_join(MirekCall.new(garage), world)  # A restored invitation needs the garage's story gate.
 	await LoadYield.tick("_build_stories")
 	# The night groups' calls and their crawls (bar_crawl.gd wires itself); none with --no-traffic or --crawl=0.
-	crawl = _join(BarCrawl.new(), world) as BarCrawl
+	crawl = _join(load("res://scripts/bar_crawl.gd").new(), world)
 	# The pub's door is open any time (no quest): its own test, not the offers' `_free_block` (the guide,
 	# the quiet time after a finish); only a title, the bench or a card up keeps the pill away.
 	tapczan = _join(Tapczan.new(), world, func() -> bool: return title == null and not _phone_bench and not hud.cards_up()) as Tapczan
@@ -2093,6 +2094,7 @@ func _build_life(data: Dictionary, world: Node3D) -> void:
 	# director keeps one activity of the kit at a time; the race's own tests for the air, the rescue
 	# and the cards stay in rivals.gd (`world_free` would refuse the guide's first race).
 	rivals = _join(Rivals.new(), self, func() -> bool: return true) as Rivals
+	if rivals != null: rivals.waiting.connect(func() -> void: _drop_food_pickup(false, true); quest_pin = rivals.out_pin())
 	rivals.chase_on = func() -> bool: return police != null and not police.calm()
 	await LoadYield.tick("rivals.setup")
 	print("living city: %d lanes, %d trams in %d ms" % [graph.lane_count, trams.trams.size(), Time.get_ticks_msec() - t0])
@@ -3849,7 +3851,7 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 				_enter_padel({"partner": "Kuba", "rivals": TrendJob.ARCADE_RIVALS, "hour": flags.padel_flag, "seed": flags.padel_seed, "indoor": flags.padel_hall}, not flags.padel_hand))
 		trend_job.egg = func(id: String) -> bool: return egg_book != null and egg_book.fire(id, _egg_state())
 	# The Tajny klient opening (tajny_klient.gd) wires itself; while it is on, its story has DŻEMINI.
-	tajny = _join(TajnyKlient.new(), world) as TajnyKlient
+	tajny = _join(load("res://scripts/tajny_klient.gd").new(), world)
 	activities.opening_caller = tajny
 	if tajny != null: tajny.place_car = _place_car; tajny.free_spot = _free_car_spot; tajny.tasting2 = func() -> bool: return settings.tasting2 or flags.tasting2  # the race back's grid by the Palm (as the meet's)
 	if tajny != null and tajny.on and trend_job != null: trend_job.dz_off = true
@@ -4925,6 +4927,8 @@ func _quest_entries() -> Array:
 func _quest_now(next_stand := false) -> Dictionary:
 	if tracking.order_on(quest_pin) and not activities.focus(_quest_running(), missions):
 		return Jobs.PhoneRules.pickup_entry(quest_pin, flying)
+	if rivals != null and rivals.awaits_player() and not activities.busy():
+		return rivals.out_pin(true)
 	var what: Array = []
 	var at := Vector3.INF
 	var colour := Color.WHITE
@@ -4985,7 +4989,7 @@ func _quest_now(next_stand := false) -> Dictionary:
 func _quest_quit_name() -> Array:
 	if tracking.order_on(quest_pin) and not activities.focus(_quest_running(), missions):
 		return Jobs.PhoneRules.words("pickup_title")
-	if not activities.names_run() and not _quest_running() and (tajny == null or tajny.phase != Activity.Phase.RUN):
+	if not activities.names_run() and not _quest_running() and activities.awaited() == null and (tajny == null or tajny.phase != Activity.Phase.RUN):
 		return []
 	if stories != null:
 		for d: Dictionary in stories.defs:
@@ -5048,14 +5052,9 @@ func _call_rival_out(rung: int) -> void:
 	if rivals == null or rung < 0 or rung >= Ladder.RUNGS.size():
 		return
 	var who := str(Ladder.RUNGS[rung]["rival"])
-	var at: Vector2 = rivals.call_out(Rivals.index_of(who)) if not flying else Vector2.INF
-	if at == Vector2.INF:
+	if flying or rivals.call_out(Rivals.index_of(who)) == Vector2.INF:  # its `waiting` sets the pin
 		hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first", Messages.ALERT)
 		return
-	var e := Lines.entry("rival", "rival", Lines.Line.CAR, "Rywal · %s" % who, "Rival · %s" % who, at, Rivals.RACE_COLOUR)
-	e["who"] = who
-	e["call_out"] = rivals.call_out_generation
-	quest_pin = e
 	hud.toast("%s czeka w kole" % who, "%s waits in the ring" % who)
 
 
@@ -6391,7 +6390,8 @@ func _show_target() -> void:
 			var source := "call-out:%d" % int(quest_pin["call_out"]) if rival_ring else "track:%d" % tracking.generation
 			_put_target(qp, cq, false, source, false, level)
 			hud.set_target(on_q, "%d m" % mq, cq, mq > 12 or rival_ring, mq)
-			if jobs != null and quest_pin.get("order", false):
+			if rival_ring: rivals.out_status(mq, source)
+			elif jobs != null and quest_pin.get("order", false):
 				jobs.pickup_status(mq, flying, Vector3(qp.x, level, qp.y), source)
 			return
 	# The guide's car targets wait while airborne.

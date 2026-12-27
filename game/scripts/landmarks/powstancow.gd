@@ -23,6 +23,9 @@ const HW_WING_S := Rect2(-16.5, -5.0, 6.0, 5.6)
 const HW_COURT := Rect2(-8.6, -47.4, 11.8, 31.8)    # the glass-roofed court in the middle (part 11857)
 const HW_COURT_ROOF := 21.0  # its glass, 4 m under the wings' roofs
 const HW_BARREL := Rect2(5.4, -43.6, 7.8, 27.2)     # the curved glass roof over the north wing
+const HW_GF_FACE := 0.6                              # how far the ground floor's stone stands before the shaft
+const HW_PORCH := Vector2(-4.35, 5.05)               # the porch, u from and to
+const HW_PORCH_DEPTH := 2.2
 const HW_BASE_TOP := 8.6     # the ground floor (5 m) and the low base storey
 const HW_STOREY := 3.8
 const HW_ROWS := 12          # the shaft's storeys over the base
@@ -102,7 +105,6 @@ func _build_hotel_warszawa(site: Dictionary) -> void:
 			high.append(y)
 	var front_cols := _spread(u0, u1, 7)
 	_hw_panes(false, 0.0, 1.0, front_cols, rows, 1.4, 1.8, HW_GLASS)
-	_hw_panes(false, 0.0, 1.0, front_cols, [5.7], 1.3, 1.6, HW_GLASS)   # the base storey's small row
 	_hw_panes(false, vb, -1.0, front_cols, high, 1.4, 1.8, HW_GLASS)
 	# The two sides are stone, not windows: close fins from the wings' roofs to the cornice, one
 	# column of windows on the north side, none on the south (3D view h180 and h270, photo 8).
@@ -116,7 +118,7 @@ func _build_hotel_warszawa(site: Dictionary) -> void:
 	var pitch := s.size.x / 7.0
 	for k in 8:
 		var u := u0 + pitch * k
-		_lbox(u, 0.2, 0.45, 0.2, g + HW_BASE_TOP - 3.6, g + HW_CORNICE, HW_PIER, M_STONE, HW_PIER)
+		_lbox(u, 0.2, 0.45, 0.2, g + HW_BASE_TOP, g + HW_CORNICE, HW_PIER, M_STONE, HW_PIER)
 		_hw_glow_strip(Vector2(u, 0.48), Vector2(0.0, 1.0), g + HW_BASE_TOP, g + HW_CORNICE - 0.4)
 	for side: float in [-1.0, 1.0]:
 		var uf := u1 if side > 0.0 else u0
@@ -165,19 +167,6 @@ func _build_hotel_warszawa(site: Dictionary) -> void:
 	# to the back wings' height (one mass with them, no step), and a granite plinth, the ground
 	# floor's stone band and its string course run unbroken across the whole front, wings and
 	# shaft; each wing's top cornice turns the corner onto its side.
-	var fu0 := HW_WING_S.position.x
-	var fu1 := HW_WING_N.position.x + HW_WING_N.size.x
-	var fv := 1.0
-	_lbox((fu0 + fu1) * 0.5, fv * 0.5 - 0.05, (fu1 - fu0) * 0.5 + 0.15, fv * 0.5 + 0.05, g - 0.6, g + 0.9,
-			Color("#b9b09f"), M_STONE, Color("#c4bba9"))
-	for side: Array in [[fu0, -10.5], [11.2, fu1]]:
-		# The ground floor's stone face over each wing up to the string course, flush with the
-		# portal's frame, and the course itself, both carried across the joint into the shaft.
-		var su0: float = side[0]
-		var su1: float = side[1]
-		_lbox((su0 + su1) * 0.5, fv * 0.5, (su1 - su0) * 0.5 + 0.6, fv * 0.5, g + 0.9, g + 5.2, HW_PIER, M_STONE, HW_SHADE)
-	_lbox((fu0 + fu1) * 0.5, fv * 0.5 + 0.1, (fu1 - fu0) * 0.5 + 0.2, fv * 0.5 + 0.1, g + 5.2, g + 5.65, HW_SHADE,
-			M_STONE, HW_SHADE.darkened(0.05))
 	for w: Rect2 in [HW_WING_N, HW_WING_S]:
 		var outer := w.position.x + w.size.x - 1.6 if w.position.x > 0.0 else w.position.x + 1.6
 		var wf := w.position.y + w.size.y
@@ -185,42 +174,11 @@ func _build_hotel_warszawa(site: Dictionary) -> void:
 		for k in 4:
 			tall.append(HW_BASE_TOP + 0.6 + HW_STOREY * k)
 		_hw_panes(false, wf, 1.0, [outer], tall, 1.1, 2.6, HW_GLASS)
-		_hw_panes(false, 1.0, 1.0, [outer], [1.4], 1.6, 3.0, HW_GLASS)   # on the base's stone face
 		_prism(_lrect(w), g - 0.6, g + HW_BACK, HW_STONE, HW_MEMBRANE, M_STONE, M_STONE)
 		_prism(_lrect(w, 0.35), g + HW_BACK - 0.7, g + HW_BACK, HW_PIER, none, M_STONE)
 		_parapet(_lrect(w, 0.35), g + HW_BACK, 0.45, HW_SHADE)
-	# The portal: a stone frame proud of the base with three openings, each in a darker reveal,
-	# under a projecting cornice slab with its shadow line, WARSZAWA cut over it, a copper door
-	# either side, the shop-tall ground-floor windows beyond (F's look check: refine the portal).
-	var pf := 1.3
-	_mode = M_STONE
-	for op: Vector3 in [Vector3(0.4, 1.6, 4.2), Vector3(-3.0, 0.8, 3.5), Vector3(3.8, 0.8, 3.5)]:
-		_wall(_w(op.x - op.y - 0.25, pf + 0.03), _w(op.x + op.y + 0.25, pf + 0.03), g, g + op.z + 0.25, _b, HW_SHADE.darkened(0.25))
-		_mode = M_PAVILION + 0.90625   # the lobby behind, lit all night
-		_wall(_w(op.x - op.y, pf + 0.07), _w(op.x + op.y, pf + 0.07), g, g + op.z, _b, HW_DARK)
-		_mode = M_STONE
-	_lbox(0.4, pf * 0.5, 4.7, pf * 0.5, g - 0.6, g + 5.0, HW_PIER, M_STONE, HW_SHADE)
-	_lbox(0.4, pf * 0.5 + 0.25, 5.1, pf * 0.5 + 0.25, g + 5.0, g + 5.5, HW_PIER, M_STONE, HW_SHADE)
-	_wall(_w(-4.7, pf + 0.52), _w(5.5, pf + 0.52), g + 4.86, g + 5.0, _b, HW_DARK.lightened(0.15))
-	# F's photos (2026-11-08): the end doors are tall copper-framed panels (about 2.3 m wide and 5 m
-	# high, the 2018 restoration) around a dark glass door with a bronze handle, and the centre
-	# opening holds a slim copper door with a lit slit.
-	for d: float in [-6.6, 7.6]:
-		_wall(_w(d - 1.15, 0.08), _w(d + 1.15, 0.08), g, g + 5.0, _b, HW_COPPER)
-		_mode = M_PAVILION + 0.875
-		_wall(_w(d - 0.7, 0.14), _w(d + 0.7, 0.14), g, g + 3.4, _b, HW_DARK)
-		_mode = M_STONE
-		_wall(_w(d - 0.05, 0.17), _w(d + 0.05, 0.17), g + 0.9, g + 2.1, _b, HW_COPPER.lightened(0.3))
-	_wall(_w(-0.2, pf + 0.1), _w(1.0, pf + 0.1), g, g + 3.9, _b, HW_COPPER)
-	_mode = M_LAMP
-	_wall(_w(0.3, pf + 0.13), _w(0.5, pf + 0.13), g + 0.6, g + 3.4, _b, HW_GLOW)
-	_mode = M_STONE
-	_hw_panes(false, 0.0, 1.0, [-8.9, 9.7], [0.9], 1.8, 3.4, HW_GLASS)
-	var scale := 0.42 / (Neon.ROW_H * Neon.PIXEL)
-	var mid := _w(0.4, pf + 0.1)
-	signs.append(["WARSZAWA", Vector3(mid.x, g + 4.55, mid.y), Vector3(_b.x, 0.0, _b.y), scale, HW_LETTERS])
-	# A granite step before the portal and three flagpoles on the square, north of it.
-	_lbox(0.4, pf + 1.2, 6.0, 1.2, g - 0.3, g + 0.14, Color("#bdb6a8"), M_STONE, Color("#c9c2b3"))
+	_hw_ground_floor(g)
+	# Three flagpoles on the square, north of the portal.
 	for k in 3:
 		var p := _w(12.5 + 1.6 * k, 4.0)
 		_beam(Vector3(p.x, g, p.y), Vector3(p.x, g + 9.0, p.y), 0.12, Color("#e6e6e2"))
@@ -240,6 +198,173 @@ func _build_hotel_warszawa(site: Dictionary) -> void:
 	_hw_back_roof(g)
 	_mode = M_STONE
 	_collide(ring)
+
+
+## The ground floor and the low storey over it, for a camera that comes close (F, 2026-12-27; Street
+## View of April 2026): pale sorted ashlar down to the pavement; a real porch 2.2 m deep behind four
+## stone piers, its middle door standing open on the lit lobby; a tall copper niche with a glass door
+## either side; bronze window frames; the copper garage gate in the south wing; WARSZAWA cut in the
+## lintel; box trees in copper tubs. The stone stands HW_GF_FACE m in front of the shaft, so every
+## opening is a real recess.
+func _hw_ground_floor(g: float) -> void:
+	var fu0 := HW_WING_S.position.x
+	var fu1 := HW_WING_N.position.x + HW_WING_N.size.x
+	var f := HW_GF_FACE
+	var granite := Color("#a9a194")
+	_mode = M_STONE
+	# The wings' stone faces (the south one leaves the garage gate open) and the shaft's between the niches.
+	for w: Array in [[fu0, -15.6, 1.0, 0.0], [-15.6, -12.0, 1.0, 2.75], [-12.0, -9.7, 1.0, 0.0], [10.4, fu1, 1.0, 0.0],
+			[-9.7, -9.55, f, 0.0], [-9.55, -7.25, f, 4.6], [-7.25, HW_PORCH.x, f, 0.0], [HW_PORCH.y, 7.95, f, 0.0],
+			[7.95, 10.25, f, 4.6], [10.25, 10.4, f, 0.0]]:
+		_lbox((w[0] + w[1]) * 0.5, w[2] * 0.5, (w[1] - w[0]) * 0.5, w[2] * 0.5, g + (w[3] if w[3] > 0.0 else -0.6), g + 5.2,
+				HW_PIER, M_STONE, HW_SHADE)
+	# The string course over it, one line across wings and shaft; the low storey's pale face.
+	for c: Array in [[fu0 - 0.2, -9.6, 1.2], [-9.6, 10.3, f + 0.2], [10.3, fu1 + 0.2, 1.2]]:
+		_lbox((c[0] + c[1]) * 0.5, c[2] * 0.5, (c[1] - c[0]) * 0.5, c[2] * 0.5, g + 5.2, g + 5.6, HW_SHADE, M_STONE, HW_SHADE.darkened(0.05))
+	_kquad(-10.5, 11.2, g + 5.6, g + HW_BASE_TOP - 0.25, 0.03, HW_PIER)
+	for p: Array in [[fu0, -15.6, 1.0], [-12.0, -9.7, 1.0], [10.4, fu1, 1.0], [-7.25, HW_PORCH.x, f], [HW_PORCH.y, 7.95, f]]:
+		_kquad(p[0], p[1], g - 0.3, g + 0.42, p[2] + 0.05, granite)
+	_hw_ashlar(fu0, -9.7, g + 0.42, g + 5.2, 1.0, 1, [Rect2(-15.75, 0.0, 3.9, 2.9), Rect2(-14.75, 3.0, 2.0, 1.9)])
+	_hw_ashlar(10.4, fu1, g + 0.42, g + 5.2, 1.0, 4, [Rect2(12.9, 3.0, 2.0, 1.9), Rect2(12.7, 0.0, 2.4, 1.5)])
+	_hw_ashlar(-7.25, HW_PORCH.x, g + 0.42, g + 5.2, f, 2)
+	_hw_ashlar(HW_PORCH.y, 7.95, g + 0.42, g + 5.2, f, 7)
+	var cols := _spread(HW_SHAFT.position.x, HW_SHAFT.position.x + HW_SHAFT.size.x, 7)
+	var holes: Array[Rect2] = []
+	for c: float in cols:
+		holes.append(Rect2(c - 0.85, 5.8, 1.7, 2.0))
+	_hw_ashlar(-10.4, 11.1, g + 5.6, g + HW_BASE_TOP - 0.25, 0.03, 3, holes)
+	var bronze := HW_COPPER.darkened(0.42)
+	kit_night("hotel_late")
+	_face = 0.03   # the kit's windows stand on the face of each part of the storey
+	kit_casements(cols, [g + 5.95], 1.6, 0.65, bronze, HW_GLASS)
+	_face = 1.0
+	kit_casements([-13.75, 13.9], [g + 3.2], 1.45, 0.75, bronze, HW_GLASS)
+	kit_casement(13.9, g + 0.62, 0.7, 0.95, bronze, HW_GLASS, Bars.MULLION)
+	_face = 0.0
+	_kquad(16.0, 16.45, g + 1.6, g + 2.15, 1.07, HW_COPPER.darkened(0.25))   # the bronze plate
+	# The garage gate at the foot of the ramp: copper leaves under a louvre with the light behind it.
+	_kquad(-15.6, -12.0, g - 0.3, g + 2.75, 0.64, HW_COPPER)
+	_kquad(-15.45, -12.15, g + 2.05, g + 2.65, 0.68, HW_GLOW.darkened(0.25), M_LAMP)
+	for k in 12:
+		_kquad(-15.42 + 0.295 * k, -15.32 + 0.295 * k, g + 1.98, g + 2.7, 0.72, HW_COPPER.darkened(0.45))
+	for k in 5:
+		_kquad(-15.6 + 0.72 * k - 0.03, -15.6 + 0.72 * k + 0.03, g - 0.3, g + 1.98, 0.68, HW_COPPER.darkened(0.35))
+	# The two niches: copper from the pavement to the lintel, a glass door with a long handle in it.
+	for u: float in [-8.4, 9.1]:
+		var h := _hw_pavement(u, f + 0.6)
+		_kquad(u - 1.15, u + 1.15, g, g + 4.6, 0.1, HW_COPPER)
+		for s: float in [-1.0, 1.0]:
+			_lbox(u + s * 1.09, f * 0.5 + 0.02, 0.06, f * 0.5 + 0.02, g, g + 4.6, HW_COPPER.lightened(0.12))
+			_kquad(u + s * 0.42 - 0.03, u + s * 0.42 + 0.03, g + 3.6, g + 4.5, 0.15, HW_COPPER.darkened(0.3))
+		_kquad(u - 0.86, u + 0.86, h + 0.05, g + 3.5, 0.15, HW_COPPER.darkened(0.45))
+		_kquad(u - 0.74, u + 0.74, h + 0.12, g + 3.38, 0.19, HW_DARK, M_PAVILION + 0.875)
+		_kquad(u - 0.035, u + 0.035, h + 0.12, g + 3.38, 0.23, HW_COPPER.darkened(0.3))
+		_kquad(u + 0.12, u + 0.2, h + 0.8, h + 2.2, 0.25, HW_LAMP.darkened(0.15))
+		_lbox(u, f + 0.3, 1.45, 0.3, g - 0.3, h + 0.12, granite, M_STONE, Color("#c9c2b3"))
+	_hw_porch(g, granite)
+	_mode = M_STONE
+	# The outline's wall stops short of the porch: it, its tubs and the two by the niches stop a car too.
+	_collide(_lrect(Rect2(HW_PORCH.x - 0.4, 0.0, HW_PORCH.y - HW_PORCH.x + 0.8, HW_PORCH_DEPTH + 0.9)))
+	for u: float in [-6.05, 6.75]:
+		_collide(_lrect(Rect2(u - 0.36, 0.0, 0.72, 1.61)))
+
+
+## The porch: four piers and a lintel in front, the open door on the lit lobby behind, a small
+## bronze window over each side bay, the steps and the runner that the square's carpet joins.
+func _hw_porch(g: float, granite: Color) -> void:
+	var d := HW_PORCH_DEPTH
+	var mid := (HW_PORCH.x + HW_PORCH.y) * 0.5
+	var h := _hw_pavement(mid, d + 0.3)   # the square rises half a metre from the garage to the door
+	var inner := HW_PIER.darkened(0.16)
+	_face = 0.12   # the porch's back wall, for the kit's windows in the side bays
+	for s: float in [-1.0, 1.0]:
+		_lbox(mid + s * 4.325, d * 0.5, 0.375, d * 0.5, g - 0.6, g + 4.35, HW_PIER, M_STONE, HW_SHADE)
+		_lbox(mid + s * 1.8, d - 0.36, 0.34, 0.36, g - 0.6, g + 4.35, HW_PIER, M_STONE, HW_SHADE)
+		_lbox(mid + s * 1.8, d - 0.36, 0.4, 0.42, h + 0.1, h + 0.45, granite, M_STONE, HW_SHADE)
+		_kquad(mid + s * 2.725 - 1.225, mid + s * 2.725 + 1.225, g, g + 4.35, 0.12, inner)
+		kit_casement(mid + s * 2.95, h + 2.1, 1.35, 0.625, HW_COPPER.darkened(0.42), HW_GLASS)
+		# A bronze lantern on each inner pier, and the copper leaf of the open door.
+		_lbox(mid + s * 1.8, d + 0.1, 0.13, 0.1, h + 2.45, h + 3.15, HW_GLOW, M_LAMP, HW_COPPER.darkened(0.4))
+		_lbox(mid + s * 1.8, d + 0.1, 0.17, 0.13, h + 3.15, h + 3.24, HW_COPPER.darkened(0.4))
+		_lbox(mid + s * 1.8, d + 0.1, 0.17, 0.13, h + 2.36, h + 2.45, HW_COPPER.darkened(0.4))
+		_lbox(mid + s * 1.38, 0.62, 0.05, 0.5, h + 0.1, g + 4.2, HW_COPPER)
+		_lbox(mid + s * 1.3, 0.98, 0.03, 0.04, h + 0.9, h + 2.4, HW_LAMP.darkened(0.15))
+	_face = 0.0
+	_kquad(mid - 1.5, mid + 1.5, g, g + 4.35, 0.12, HW_COPPER)
+	_kquad(mid - 1.26, mid + 1.26, h + 0.1, g + 3.4, 0.16, Color("#f0b45e"), M_LAMP)   # the lobby
+	_kquad(mid - 1.26, mid + 1.26, g + 3.52, g + 4.2, 0.16, HW_DARK, M_PAVILION + 0.90625)
+	_kquad(mid - 0.62, mid + 0.62, h + 0.1, h + 1.1, 0.2, HW_COPPER.darkened(0.5))   # its desk
+	for k in 3:
+		_kquad(mid - 0.42 + 0.42 * k - 0.05, mid - 0.42 + 0.42 * k + 0.05, h + 1.9 - 0.2 * (k % 2), g + 3.4, 0.2, HW_COPPER)
+	# The lintel with the word, its two-stepped top.
+	_lbox(mid, d * 0.5, 4.7, d * 0.5, g + 4.35, g + 5.45, HW_PIER, M_STONE, HW_SHADE)
+	_lbox(mid, d * 0.5 + 0.08, 4.88, d * 0.5 + 0.08, g + 5.45, g + 5.68, HW_SHADE, M_STONE, HW_PIER)
+	_kquad(mid - 4.7, mid + 4.7, g + 5.37, g + 5.45, d + 0.02, HW_SHADE.darkened(0.3))
+	_hw_word("WARSZAWA", mid, g + 4.58, 0.6, d + 0.03)
+	for e: Array in [[HW_PORCH.x + 0.75, mid - 2.14], [mid - 1.46, mid + 1.46], [mid + 2.14, HW_PORCH.y - 0.75]]:
+		_kquad(e[0], e[1], g + 4.35, g + 4.42, d + 0.02, HW_SHADE.darkened(0.35))
+	# Two granite steps, the runner, the box trees.
+	_lbox(mid, d * 0.5 + 0.9, 5.6, d * 0.5 + 0.9, g - 0.3, h + 0.07, granite, M_STONE, Color("#bdb6a8"))
+	_lbox(mid, d * 0.5 + 0.55, 5.1, d * 0.5 + 0.55, g - 0.3, h + 0.14, granite, M_STONE, Color("#cfc8ba"))
+	_lbox(mid, 2.0, 1.0, 1.7, h, h + 0.18, Color("#b3262b"), M_STONE, Color("#b3262b"))
+	for q: Vector2 in [Vector2(-1.8, 2.72), Vector2(1.8, 2.72), Vector2(-4.4, 2.72), Vector2(4.4, 2.72), Vector2(-6.4, 1.25), Vector2(6.4, 1.25)]:
+		var t := maxf(_hw_pavement(mid + q.x, q.y), h + 0.1 if q.y > 2.0 else 0.0)
+		_lbox(mid + q.x, q.y, 0.36, 0.36, g, t + 0.75, HW_COPPER.darkened(0.3), M_STONE, Color("#3a2f28"))
+		var at := _w(mid + q.x, q.y)
+		var leaf := Color("#3f6b35")
+		_frustum(_circle(at, 0.24, 7), t + 0.78, _circle(at, 0.46, 7), t + 1.05, leaf.darkened(0.25))
+		_frustum(_circle(at, 0.46, 7), t + 1.05, _circle(at, 0.42, 7), t + 1.35, leaf)
+		_frustum(_circle(at, 0.42, 7), t + 1.35, _circle(at, 0.18, 7), t + 1.59, leaf.lightened(0.1), leaf.lightened(0.18))
+
+
+## The pavement's height in front of the hotel at (u, v).
+func _hw_pavement(u: float, v: float) -> float:
+	var p := _w(u, v)
+	return map.terrain_height(p.x, p.y)
+
+
+## Sorted sandstone blocks on a face `v` m out: a fine bed joint each course, and about every second
+## block a shade warmer or greyer. `holes` (u, height over the ground) are left clear.
+func _hw_ashlar(u0: float, u1: float, y0: float, y1: float, v: float, salt: int, holes: Array[Rect2] = []) -> void:
+	const TINTS: Array[Color] = [Color("#e3d3b6"), Color("#e6dfd0"), Color("#dccfb8"), Color("#ead9ba"), Color("#d9d2c4")]
+	var courses := maxi(1, roundi((y1 - y0) / 0.68))
+	var step := (y1 - y0) / courses
+	for r in courses:
+		var y := y0 + step * r
+		var u := u0
+		var k := 0
+		while u < u1 - 0.05:
+			var h := (r * 7 + k * 5 + salt * 3 + (r * k) % 4) % 11
+			var to := minf(u + 0.95 + 0.13 * ((h * 3 + r) % 7), u1)
+			var block := Rect2(u, y - _g, to - u, step)
+			if h < 5 and not holes.any(func(q: Rect2) -> bool: return q.intersects(block)):
+				_kquad(u, to, y + 0.02, y + step - 0.02, v + 0.03, TINTS[h])
+			u = to
+			k += 1
+
+
+## A word cut in the stone: plain strokes in the letters of 1933, `h` m high, centred on u.
+func _hw_word(word: String, u: float, y: float, h: float, v: float) -> void:
+	const STROKES := {
+		"W": [0.9, [[0, 1, 0.22, 0], [0.22, 0, 0.45, 0.85], [0.45, 0.85, 0.68, 0], [0.68, 0, 0.9, 1]]],
+		"A": [0.66, [[0, 0, 0.33, 1], [0.33, 1, 0.66, 0], [0.12, 0.3, 0.54, 0.3]]],
+		"R": [0.56, [[0, 0, 0, 1], [0, 1, 0.5, 1], [0.52, 1, 0.52, 0.5], [0.5, 0.48, 0, 0.48], [0.24, 0.48, 0.56, 0]]],
+		"S": [0.54, [[0.54, 1, 0, 1], [0.02, 1, 0.02, 0.52], [0, 0.52, 0.54, 0.52], [0.52, 0.52, 0.52, 0], [0.54, 0, 0, 0]]],
+		"Z": [0.58, [[0, 1, 0.58, 1], [0.56, 1, 0.02, 0], [0, 0, 0.58, 0]]],
+	}
+	const GAP := 0.26
+	var length := -GAP
+	for c in word:
+		length += STROKES[c][0] + GAP
+	var x := u - length * h * 0.5
+	var ink := HW_LETTERS.darkened(0.25)
+	for c in word:
+		for i: int in STROKES[c][1].size():
+			var s: Array = STROKES[c][1][i]
+			var p := _w(x + s[0] * h, v + 0.03 * (i % 2))
+			var q := _w(x + s[2] * h, v + 0.03 * (i % 2))
+			_beam(Vector3(p.x, y + s[1] * h, p.y), Vector3(q.x, y + s[3] * h, q.y), h * 0.13, ink, false)
+		x += (STROKES[c][0] + GAP) * h
 
 
 ## A side's fins between v0 and v1 on the face at u = `uf`: each a wide low step with a narrow

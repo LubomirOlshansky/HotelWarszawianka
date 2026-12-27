@@ -707,6 +707,7 @@ func _button(parent: Control, key: String, text: String, pressed: Callable, kind
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(36.0 * _pt, 32.0 * _pt)
+	b.set_meta("silent", true)  # the player films here: no tick in the film
 	UiKit.style_button(b, kind, _pt, UiKit.T_FINE)
 	b.pressed.connect(pressed)
 	b.set_meta("kind", kind)
@@ -828,6 +829,7 @@ func _mark(key: String, chosen: bool) -> void:
 		return
 	var kind: int = UiKit.Kind.SELECTED if chosen else int(b.get_meta("kind", UiKit.Kind.SECONDARY))
 	var text := b.text
+	b.set_meta("silent", true)  # the player films here: no tick in the film
 	UiKit.style_button(b, kind, _pt, UiKit.T_FINE)
 	b.text = text
 

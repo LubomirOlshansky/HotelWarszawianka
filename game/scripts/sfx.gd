@@ -23,6 +23,7 @@ extends Node3D
 const DIR := "res://audio/sfx/"
 ## Build 19's gate: every sound is stopped and let go at the quit, so none leaks at exit.
 const QuietQuit := preload("res://scripts/quiet_quit.gd")
+const UiKit := preload("res://scripts/ui_kit.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 enum HornReason { PLAYER_BLOCK, NPC_STALL, BUMP, GREEN_WAIT, WEDDING, EMERGENCY, CRAZY, SCRIPTED }
 const HORN_GAP := 2.5
@@ -99,6 +100,9 @@ const DUCKS := {
 	"speakers": ["radio", -60.0, 0.15, 1.5],
 	# Park Fontann's evening show (park_fontann.gd): its own track plays from the screen, the radio off.
 	"fountain_show": ["radio", -60.0, 0.5, 1.5],
+	# The toilets' big rig (toilet_run.gd): its diesel and the people inside before the station, and the end at the concert.
+	"toilets": ["radio", -7.0, 0.3, 1.0],
+	"toilets_live": ["radio", -40.0, 0.8, 2.0],
 	# The night tour's five seconds of silence (tour.gd "hush"): no music and hardly an engine, so the rain is heard.
 	"hush": ["radio", -60.0, 0.8, 2.0],
 	"hush_sfx": ["SFX", -30.0, 0.8, 1.5],
@@ -156,7 +160,15 @@ const LOOPS := {
 	# The arcade pass (boat_race.gd, tools/make_sfx.py, 2026-11-26): the Szprotka's nitro roar under
 	# its motor while it burns (`boat_nitro`).
 	"boat_nitro_loop": ["SFX", -12.0],
+	# The portable toilets' big rig (toilet_run.gd, tools/add_sfx.py from ElevenLabs takes, 2026-12-27): its diesel in place
+	# of the car's engine (DIESELS), the cabins that knock together, the feet of those that run after it.
+	"truck_idle": ["SFX", -3.0], "truck_pull": ["SFX", -5.0], "toilet_rattle": ["SFX", -7.0], "toilet_feet": ["SFX", 0.0],
 }
+## What is driven with the lorry's diesel: car.gd's models. Its loop was recorded at DIESEL_RPM of the box's rpm, and it is
+## pitched less than a car's.
+const DIESELS := ["toilet_truck"]
+const DIESEL_RPM := 2700.0
+const DIESEL_PITCH := Vector2(0.72, 1.5)
 ## Inside the pub the city's beds (day, night, rain, the district's) keep this share: through the windows.
 const PUB_OUTSIDE := 0.2
 ## v1.0 juice: the district's own bed (districts.json ids): the river at Powiśle, trees in the
@@ -197,6 +209,9 @@ const SHOTS := {
 	"horn_player": -12.0,
 	# The zoo's horn (boar_rush.gd, tools/make_sfx.py): its two-tone horn.
 	"truck_horn": -9.0,
+	# The portable toilets' big rig (toilet_run.gd, tools/add_sfx.py from ElevenLabs takes): its air brakes and air horn, the
+	# people inside when all the cabins fly up, a cabin that lands on the boards.
+	"truck_air": -7.0, "rig_horn": -9.0, "toilet_yell": -2.0, "toilet_land": -2.0,
 	# v1.0 juice: the ting of a payment (money_pop.gd).
 	"coin": -11.0,
 	# Senatorek's arrival (lounge.gd): the revolving door and the lift's ding.
@@ -267,7 +282,7 @@ const SHOT_RULES := {
 	"jar_break": [HIGH, 1, 0.05], "jar_clink": [LOW, 1, 0.08], "scooter_clatter": [NORMAL, 1, 0.06],
 	"police_whoop": [HIGH, 1, 0.0], "megaphone": [HIGH, 1, 0.0], "whistle": [NORMAL, 1, 0.03], "stamp": [NORMAL, 1, 0.0],
 	"scribble": [LOW, 1, 0.0], "clank": [NORMAL, 1, 0.04],
-	"coin": [NORMAL, 2, 0.0], "horn_player": [NORMAL, 1, 0.0], "truck_horn": [NORMAL, 1, 0.0], "nitro_whoosh": [NORMAL, 1, 0.04],
+	"coin": [NORMAL, 2, 0.0], "horn_player": [NORMAL, 1, 0.0], "truck_horn": [NORMAL, 1, 0.0], "rig_horn": [NORMAL, 1, 0.0], "truck_air": [NORMAL, 1, 0.05], "toilet_yell": [NORMAL, 1, 0.06], "toilet_land": [NORMAL, 3, 0.12], "nitro_whoosh": [NORMAL, 1, 0.04],
 	"door_swish": [NORMAL, 1, 0.0], "lift_ding": [NORMAL, 1, 0.0],
 	"birds_a": [LOW, 1, 0.06], "birds_b": [LOW, 1, 0.06], "siren_far": [LOW, 1, 0.0], "dog_far": [LOW, 1, 0.08],
 	"horn": [NORMAL, 2, 0.05], "horn_double": [NORMAL, 2, 0.05], "pigeons": [NORMAL, 1, 0.06],
@@ -301,6 +316,8 @@ const LEVEL_SPREAD := {"smash_fence_metal": 1.5, "smash_fence_wood": 1.5, "smash
 ## and before the city is built (the title), so they have their own players, one per sound.
 const UI := {
 	"blip": ["res://audio/ui/blip.wav", -11.0],
+	# Every kit button's press (`tap`): a dry tick well under the blip.
+	"tap": ["res://audio/ui/tap.wav", -5.0],
 	"ring": ["res://audio/ui/ring.wav", -9.0],
 	# The title's tap. It sat on Master at -8 dB; on SFX (-3 dB) this keeps its level.
 	"start": ["res://audio/ui/start.wav", -5.0],
@@ -413,6 +430,9 @@ var mode := "car"
 ## motor (the engine loops in mode "boat") runs at `motor_pitch` of its pitch.
 var boat_nitro := false
 var motor_pitch := 1.0
+## The load of the portable toilets' rig (toilet_run.gd): how loud the cabins knock and the runners' feet slap (0..1).
+var rattle := 0.0
+var feet := 0.0
 ## A race exit cuts the race-only loop immediately. The shared motor returns to normal pitch.
 func stop_boat_nitro() -> void:
 	boat_nitro = false
@@ -578,11 +598,15 @@ static func mix_reset() -> void:
 static var _ui_root: Node
 static var _ui_players := {}
 static var _ui_extra := {}
+## The frame an interface sound or a 2D one-shot was last asked for, and the ticks given (the checks read it).
+static var _spoke := -1
+static var taps := 0
 
 
 ## An interface sound (UI, or one added with ui_add): the menu blip, the ringtone, the title's tap.
 ## Plays under the pause; asking again starts it over. An unknown name is an error.
 static func ui(n: String, gain_db := 0.0) -> void:
+	_spoke = Engine.get_process_frames()
 	var row: Array = UI.get(n, _ui_extra.get(n, []))
 	if row.is_empty():
 		push_error("sfx: no interface sound named \"%s\" (add it to Sfx.UI)" % n)
@@ -595,6 +619,18 @@ static func ui(n: String, gain_db := 0.0) -> void:
 	if p != null and p.stream != null and p.is_inside_tree():
 		p.volume_db = float(row[1]) + gain_db + user_db["SFX"]
 		p.play()
+
+
+## A kit button was pressed (ui_kit.gd `clicks`): the quiet tick, unless the press itself sounded (the
+## map's blip, a coin, the radio), which its handler does in the same frame. So it asks at the frame's end.
+static func tap() -> void:
+	_tap_if_silent.call_deferred(Engine.get_process_frames())
+
+
+static func _tap_if_silent(pressed_at: int) -> void:
+	if _spoke != pressed_at:
+		ui("tap")
+		taps += 1
 
 
 ## Stops interface sound `n` if it is sounding (the ringtone when the call is answered).
@@ -655,6 +691,7 @@ static func _ui_player(n: String, row: Array) -> AudioStreamPlayer:
 static func setup_buses() -> void:
 	mix_reset()
 	_ui_warm()
+	UiKit.press_sound = tap
 	if AudioServer.get_bus_effect_count(0) == 0:
 		var limiter := AudioEffectHardLimiter.new()
 		limiter.ceiling_db = LIMIT_DB
@@ -841,6 +878,7 @@ func _engine(dt: float, wet: float) -> void:
 	var say := speaks(mode, flying)
 	var on: bool = say[1]
 	var motor: bool = say[0]
+	var diesel: bool = on and car.get(&"model") in DIESELS
 	var v := absf(car.forward_speed)
 	var accel := (v - _last_v) / dt
 	_last_v = v
@@ -856,6 +894,8 @@ func _engine(dt: float, wet: float) -> void:
 		_gear += 1
 		_dip = 0.22
 		_steady = 0.0
+		if motor and diesel:
+			play("truck_air", -12.0)
 	elif _gear > 1 and v < _gears[_gear - 1] - 1.5:
 		_gear -= 1
 	var lo: float = _gears[_gear - 1]
@@ -887,7 +927,13 @@ func _engine(dt: float, wet: float) -> void:
 		spin = float(spin_v) if spin_v != null else 0.0
 	_rev = lerpf(_rev, snow_rev(spin), 1.0 - exp(-10.0 * dt))
 	for k in 3:
-		_drive(names[k], level * sqrt(weights[k]), clampf(_rpm / ENGINE_RPM[k] * note * _rev, 0.5, 2.2) * lift, dt, 14.0)
+		_drive(names[k], level * sqrt(weights[k]) * float(not diesel), clampf(_rpm / ENGINE_RPM[k] * note * _rev, 0.5, 2.2) * lift, dt, 14.0)
+	var slow_turn := clampf((1900.0 - _rpm) / 800.0, 0.0, 1.0)
+	var lorry := level * float(diesel)
+	_drive("truck_idle", lorry * sqrt(slow_turn), clampf(_rpm / RPM_IDLE, 0.9, 1.5), dt, 14.0)
+	_drive("truck_pull", lorry * sqrt(1.0 - slow_turn), clampf(_rpm / DIESEL_RPM, DIESEL_PITCH.x, DIESEL_PITCH.y), dt, 14.0)
+	_drive("toilet_rattle", rattle * float(on), 0.9 + 0.25 * rattle, dt, 12.0)
+	_drive("toilet_feet", feet * float(on), 1.25, dt, 10.0)
 	var fast := clampf(v / TYRE_FULL, 0.0, 1.0)
 	var roll := tyre_levels(v, wet)
 	_drive("tyre_roll", roll.x * (1.0 - SNOW_MUFFLE * snow) * float(on), lerpf(0.75, TYRE_PITCH_TOP, fast), dt, 6.0)
@@ -1240,6 +1286,7 @@ func _loudness(n: String) -> float:
 ## A one-shot with no place (the player's own car, a cue): SHOTS name, dB on top of its level,
 ## pitch, bus. Returns the selected pool slot, or -1 when skipped.
 func play(n: String, gain_db := 0.0, pitch := 1.0, bus := &"SFX") -> int:
+	_spoke = Engine.get_process_frames()
 	if not _known(n) or _silent:
 		return -1
 	for i in _pool2.size():
