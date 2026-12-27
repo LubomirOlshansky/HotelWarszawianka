@@ -5,6 +5,7 @@
 ## Backlog
 - fixed: the quay walls showed ragged stone teeth, and pale paving hung down over them
 - fixed: lamps never lit the flat stone slabs of modelled places on the boulevards at night
+- found: the ground pass for the boulevards (trees, parked cars, lamp pools, paths off the new steps) waits for the next map batch
 - found: the red cycle path on Solec ends by the big tree, and the kerbs are kinked where the river road splits by Most Poniatowskiego (map data)
 - found: the plaza by Kopernik (`pw_plaza`) has thin even stripes that read as steps; the real one has a few broad uneven bands
 

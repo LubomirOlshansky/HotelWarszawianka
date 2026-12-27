@@ -396,10 +396,10 @@ func _st_bank(p: Vector2, q: Vector2, width: float) -> void:
 	_st_stop(p - _b * width, q - _b * width, ST_TOP - 0.3, ST_TOP + 0.9, ST_TOP + 0.9)
 
 
-## The top of the wall at ST_WALL: slabs from its face back to the street's edge.
+## The top of the wall at ST_WALL: slabs from its face back to the street's own slab, which starts at 38.0.
 func _st_sill(from: float, to: float) -> void:
 	var y := ST_STREET + 0.045
-	_st_strip(_w(from, ST_WALL), _w(to, ST_WALL), _w(to, 38.3), _w(from, 38.3), y, y, ST_SLAB)
+	_st_strip(_w(from, ST_WALL), _w(to, ST_WALL), _w(to, 37.98), _w(from, 37.98), y, y, ST_SLAB)
 
 
 ## An ivy slope from the crest `p`-`q` down to the promenade, `width` deep: four rows of lumps that
