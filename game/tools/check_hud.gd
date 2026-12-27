@@ -2792,6 +2792,14 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	facts["play_now"] = true
 	fm.centre = fm.car  # as the map opens
 	fm.set_book(facts.duplicate(true))
+	# The first receipt opens the map like this: posters that are up already move the map no second time.
+	var middle: Vector2 = fm.centre
+	var tips: Variant = fm.hints
+	fm.first_choice()
+	if not fm.centre.is_equal_approx(middle):
+		problems.append("%s: the first receipt pushes the map twice (%s to %s)" % [where, middle, fm.centre])
+	fm.hints = tips
+	fm._note_t = 0.0
 	await process_frame
 	_expect_play(fm, where, true)
 	var rs: Dictionary = fm.rects()
