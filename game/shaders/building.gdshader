@@ -11,7 +11,7 @@ render_mode cull_disabled;
 // shop fronts on the ground floor, a cornice, and curtain walls on glass towers.
 // It also opens a dithered hole wherever a building stands between camera and car,
 // and (v0.8, reworked in loop 1) turns everything on the camera's side of the car that
-// covers the car's surroundings on screen into a thin dithered ghost (ghost.gdshaderinc).
+// covers the car's surroundings on screen away: a clean hole with a dithered rim (ghost.gdshaderinc).
 //
 // v0.8 landmarks (landmarks.gd) carry a material code in UV2.x (2 and up; ordinary
 // buildings keep their 0..1 style seed there): the Palace of Culture's stone with tall
@@ -44,9 +44,10 @@ global uniform int glass_mode;
 #endif
 uniform float clouds = 0.18;
 uniform float fade_radius = 7.5;
-// The share of the ghost's pixels that stay in its core (a thin ghost keeps the tower's
-// shape; the rim is a soft dither out to the whole wall).
-uniform float ghost_keep = 0.19;
+// The share of the ghost's pixels that stay in its core: none (F, 2026-12-27). It was 0.19 to keep
+// the tower's shape, but 3 pixels of each 4 x 4 read as stripes and dots over the street; the rim is
+// a soft dither out to the whole wall. check_camera.gd holds every copy at 0.
+uniform float ghost_keep = 0.0;
 // --ghost-debug (main.gd): 1 paints the ghost magenta and the other buildings green,
 // 2 cuts the ghost fully.
 uniform int ghost_debug = 0;
@@ -2546,9 +2547,8 @@ void fragment() {
 			}
 		}
 		// Occlusion ghost (ghost.gdshaderinc): whatever stands on the camera's side of the
-		// car and covers its surroundings on screen keeps only a thin dither of its pixels
-		// (ghost_keep) in the core, more towards a soft rim, so the street shows through,
-		// a tower keeps its shape and nothing above the cut floats. Every fragment goes,
+		// car and covers its surroundings on screen keeps none of its pixels
+		// (ghost_keep) in the core and more towards a soft rim, so the street shows clean. Every fragment goes,
 		// near walls, far walls and roofs alike; looking into a cut building, its inner
 		// faces go too (a little past the car, where the building runs on beyond it).
 		// The tunnel cutaway (tunnel_cut.gdshaderinc): whatever of a building stands in the

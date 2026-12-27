@@ -6010,7 +6010,7 @@ func _process(dt: float) -> void:
 		_busy(flags._stress_n)
 
 ## The occlusion ghost (ghost.gdshaderinc, loop 1): what stands on the camera's side of
-## the vehicle and covers it and its surroundings on screen keeps only a thin dither
+## the vehicle and covers it and its surroundings on screen is cut away, with a dithered rim
 ## (building.gdshader); the ground lifts the buildings' baked shade there and gives a
 ## ghosted footprint the sunlight its building takes (ground.gdshader); the post pass
 ## leaves the ghost's pixels without outlines. The same values go to all three.
@@ -6781,7 +6781,7 @@ func _on_tap(at: Vector2) -> void:
 
 # --- sweep 2: a tap sees through the ghost --------------------------------------------------
 ## A roof-grid cell counts as see-through for a tap where the ghost takes at least this share
-## of its pixels (building.gdshader keeps ghost_keep, 19 %, in the core).
+## of its pixels (building.gdshader keeps none in the core, ghost_keep).
 const GHOST_PICK := 0.5
 
 

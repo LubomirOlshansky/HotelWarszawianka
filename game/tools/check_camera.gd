@@ -532,6 +532,7 @@ func _street_views() -> void:
 	_expect(eyes.pick(1, FollowCamera.VIEW_NORMAL) == FollowCamera.VIEW_CHASE and eyes.pick(2, FollowCamera.VIEW_CHASE) == FollowCamera.VIEW_CABIN
 			and eyes.pick(3, FollowCamera.VIEW_CABIN) == FollowCamera.VIEW_HIGH and eyes.pick(0, FollowCamera.VIEW_HIGH) == FollowCamera.VIEW_NORMAL, "the DEV row switches, and off gives the old view back")
 	await _street_shaders(eyes, cam, sun, car)
+	_clean_hole()
 	await _no_stop(cam, sun, car)
 	world.free()
 
@@ -579,6 +580,22 @@ func _street_shaders(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car:
 		eyes.release(cam, sun)
 		eyes.clear_trees(town, Vector3.ZERO)
 		_expect(town.building_material.shader == load(pair[0]) and town.flat_material.shader == load(pair[1]), "from above %s have their holes back" % [pair])
+
+
+## The middle of the see-through hole is clean (F, 2026-12-27): no shader the ghost cuts keeps a share of its pixels
+## there. A kept share (it was 0.19, 3 pixels of each 4 x 4) read as stripes and dots over the street, and one
+## shader keeping its own would hang specks of a sign or a deck in the hole of its house.
+func _clean_hole() -> void:
+	var kept := RegEx.create_from_string("(?i)\\b\\w*ghost_keep\\s*=\\s*([0-9.]+)")
+	var found := 0
+	for dir: String in ["res://shaders", "res://shaders/old_adreno", "res://shaders/blocks"]:
+		for file in DirAccess.get_files_at(dir):
+			if file.get_extension() not in ["gdshader", "gdshaderinc"]:
+				continue
+			for hit in kept.search_all(FileAccess.get_file_as_string(dir.path_join(file))):
+				found += 1
+				_expect(hit.get_string(1).to_float() == 0.0, "%s/%s keeps %s of the pixels in the see-through hole" % [dir, file, hit.get_string(1)])
+	_expect(found > 0, "the see-through hole's kept share is found in the shaders")
 
 
 ## The switch to the view from behind never compiles its shaders on the spot (it stopped the Galaxy A56 for
