@@ -165,7 +165,10 @@ func tap(i: int) -> void:
 	choose(i)
 
 
+## Only a real change is told: the map makes room for the posters each time it hears one (full_map.gd).
 func fold(on: bool) -> void:
+	if on == folded:
+		return
 	folded = on
 	folded_changed.emit()
 

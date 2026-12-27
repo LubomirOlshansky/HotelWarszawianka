@@ -15,7 +15,7 @@ extends Node
 ## passes the level in (`set_level`), so a change in Settings mid-spell takes effect at once.
 
 const Lang := preload("res://scripts/lang.gd")
-const Room := preload("res://scripts/tapczan_room.gd")
+const Words := preload("res://scripts/tapczan_words.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 
 ## How long it lasts (s) from the full amount, and the amount a drink adds.
@@ -105,7 +105,7 @@ func go() -> void:
 	_log_t = 0.0
 	_log("start: amount %.2f, level %d, screen pass %s" % [amount, level, "on" if _overlay.visible else "off"])
 	if hud != null:
-		var p := Room.pair("drunk_toast")
+		var p := Words.pair("drunk_toast")
 		hud.toast(str(p[0]), str(p[1]))
 
 
@@ -177,7 +177,7 @@ func _thoughts(dt: float) -> void:
 	if _thought_t < 0.0:
 		_next_thought -= dt
 		if _next_thought <= 0.0:
-			var lines: Array = Room.data().get("tipsy", [])
+			var lines: Array = Words.data().get("tipsy", [])
 			if not lines.is_empty():
 				var l: Array = lines[_rng.randi() % lines.size()]
 				_text.text = Lang.pick(str(l[0]), str(l[1]))
@@ -211,5 +211,5 @@ func _stop() -> void:
 	if was:
 		_log("over at %.0f s" % _t)
 	if was and hud != null:
-		var p := Room.pair("drunk_over")
+		var p := Words.pair("drunk_over")
 		hud.toast(str(p[0]), str(p[1]))

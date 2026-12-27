@@ -63,6 +63,8 @@ const StopAssist := preload("res://scripts/stop_assist.gd")
 const GameCtx := preload("res://scripts/game_ctx.gd")
 const GameTime := preload("res://scripts/game_time.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
+const PlayNow := preload("res://scripts/play_now.gd")
+const InviteCard := preload("res://scripts/invite_card.gd")
 const OfferSlot := preload("res://scripts/offer_slot.gd")
 const MessagesScript := preload("res://scripts/messages.gd")
 
@@ -124,6 +126,9 @@ var rescue_busy: Callable = func() -> bool: return false
 ## This one may ring now by its own clock (TD-3's variety, F 2026-11-15): false while it rang last and
 ## another activity's call is due and waits (`call_waits`). The director sets this too (`my_turn`).
 var my_turn: Callable = func() -> bool: return true
+## A friend's fuller mission, not played yet, took this one's turn to ring (`come_forward`): only the rescue
+## line asks. The director sets this (`better_first`).
+var better_first: Callable = func() -> bool: return false
 ## The director's opening admission also applies to callers with their own pacing.
 var auto_admitted: Callable = func() -> bool: return true
 ## Flight-dependent offers also ask for the story milestone on manual starts.
@@ -257,8 +262,15 @@ var dark := Color.BLACK
 var hours := Vector2(0.0, 24.0)
 var first_call: float = Pacer.num("activity", "first_call")
 var call_cool: float = Pacer.num("activity", "call_cool")
+## This friend's first call may come before `first_call`, in place of a plain 112 rescue (`come_forward`).
+var early_call := false
+## It rings in 112's turn (`come_forward`), so what does not hold 112 does not hold it either: the first
+## hour guide's spacing of new friends (main.gd `_ev_free`). Until it has rung.
+var came_forward := false
 ## A call or an offer nobody answers goes after this long (s).
 var card_life := 12.0
+## The opened offer's own time (s), for one with a story to read and a choice to make; 0: `card_life`, as the ring's.
+var opened_life := 0.0
 ## The run gives up after this long (s) without finishing; 0 for no limit.
 var play_limit := 0.0
 ## The target ring's radius (m): the stop assist's ring.
@@ -578,7 +590,7 @@ func _process(dt: float) -> void:
 				withdraw()
 			elif phase == Phase.RING and not ring_visible:
 				return
-			elif _t > card_life and (phase != Phase.RING or call_origin != CallOrigin.PLAYER):
+			elif _t > life_now() and (phase != Phase.RING or call_origin != CallOrigin.PLAYER):
 				close_offer("expired", "timer")
 				_hide_own_card()
 				if phase == Phase.RING:
@@ -618,7 +630,8 @@ func _process(dt: float) -> void:
 func _idle_tick(dt: float) -> void:
 	if _session < _next_call or int(_session * 2.0) == int((_session - dt) * 2.0):
 		return
-	if vehicle.is_valid() and bool(vehicle.call()[2]):
+	# A driver's call waits for the ground; a flown mission's (`flown`: the cow, the footballer) is best in the air.
+	if vehicle.is_valid() and bool(vehicle.call()[2]) and not flown:
 		return
 	var h: float = clock.call()
 	if not force_hours and (h < hours.x or h >= hours.y):
@@ -730,6 +743,30 @@ func _ring_turn(story := "?") -> bool:
 	return false
 
 
+## Rings at the next free moment instead of at `first_call`, in place of a plainer call that is due
+## (F 2026-12-26: "why offer some rescue when we have missions with cows"). Only its first call of the
+## session comes forward: one turned down waits its `call_cool`. True: it is due now.
+func come_forward() -> bool:
+	if not early_call or phase != Phase.IDLE or _next_call != first_call or _session >= first_call:
+		return false
+	var h: float = clock.call()
+	if not can_call() or story_closed_now(invitation_id()) or not automatic_story(invitation_id()) \
+			or not (force_hours or (h >= hours.x and h < hours.y)):
+		return false
+	came_forward = true
+	if not bool(free_now.call()):
+		came_forward = false
+		return false
+	_next_call = _session
+	_log("its first call comes early, in place of a rescue")
+	return true
+
+
+## This one's call has something to offer now (a helicopter mission: the helicopter is the player's).
+func can_call() -> bool:
+	return true
+
+
 ## The questline this call invites to was cut short last session (a closed app mid-run), or the
 ## chapter this activity resumes (`_resume_id`: known before its call has set the state `_invite` reads).
 func cut_short() -> bool:
@@ -791,6 +828,11 @@ func _call_gate() -> bool:
 	return hud == null or not hud.has_method("call_ok") or bool(hud.call_ok())
 
 
+## How long the call or the opened offer that is up now waits for a press (s).
+func life_now() -> float:
+	return opened_life if phase == Phase.OFFER and opened_life > 0.0 else card_life
+
+
 ## The quiet time after a finish is on (hud.gd `offers_quiet`, TD-3): an offer that does not ask the
 ## call gate waits for it (the ride app's requests, Bartek's call). False with a HUD that has none.
 func _hushed() -> bool:
@@ -806,6 +848,7 @@ func ring() -> bool:
 	phase = Phase.RING
 	_t = 0.0
 	_waited = -INF
+	came_forward = false
 	if quiet_ring:
 		_log("call put through (no ring: the player chose it)")
 		return true
@@ -839,6 +882,11 @@ func open_offer_now() -> bool:
 
 
 func answer_now(before_start := Callable()) -> bool:
+	return _start_ringing(before_start)
+
+
+## The ringing quest taken and started with no second card (`answer_now`, an invite's start button).
+func _start_ringing(before_start := Callable()) -> bool:
 	if phase != Phase.RING:
 		return false
 	_hide_own_card()
@@ -851,7 +899,7 @@ func answer_now(before_start := Callable()) -> bool:
 	if before_start.is_valid():
 		before_start.call()
 	start()
-	if phase == Phase.RUN and before_start.is_valid() and not replay_run:
+	if phase == Phase.RUN and (before_start.is_valid() or not poster.is_empty()) and not replay_run:
 		var opening := QuestBook.StoryArc.hook(invitation_id(), "opening", wallet.intro if wallet != null else {})
 		if not opening.is_empty():
 			hud.toast(opening[0], opening[1], MessagesScript.QUEST_LINE)
@@ -943,9 +991,53 @@ func _send_handoff(nid: String, now: bool) -> void:
 		handoff_step(nid, "blocked")
 
 
+## The quest's invite now showing ({}: the plain ringing card), and what it is made of: the words by questline
+## (invite_card.gd `of`), what it pays (`_reward`, so a card never promises another sum than the mission's own), how long it
+## takes. A night run offered by day says when; one cut off last time says FINISH IT.
+var poster: Dictionary = {}
+
+
+func _poster() -> Dictionary:
+	var id := invitation_id()
+	var p := InviteCard.of(id)
+	if p.is_empty() or not hud.has_method("show_invite") or _offer_card().is_empty():
+		return {}
+	var pay := _reward()
+	var when := InviteCard.words("minutes")
+	var how_long: Variant = PlayNow.minutes(id)
+	if not _night_line().is_empty():
+		when = InviteCard.words("tonight" if run_hours.x >= EVENING else "at")
+		how_long = "%d:00" % int(run_hours.x)
+	p["reward"] = ["%s · %s" % [pay[0], str(when[0]) % how_long], "%s · %s" % [pay[1], str(when[1]) % how_long]]
+	p["tag"] = QuestBook.fmt("story_call", [QuestBook.StoryArc.number(id), QuestBook.StoryArc.chapters().size()]) \
+			if QuestBook.StoryArc.number(id) > 0 else []
+	if cut_short():
+		p["go"] = [InviteCard.words("go_on")]
+	p["life"] = 0.0 if call_origin == CallOrigin.PLAYER else card_life
+	return p
+
+
+## What the quest pays, [pl, en], for its invite.
+func _reward() -> Array:
+	return ["", ""]
+
+
+## "up to N zł": the best the run can pay.
+static func up_to(zl: int) -> Array:
+	var w := InviteCard.words("up_to")
+	return [str(w[0]) % zl, str(w[1]) % zl]
+
+
 ## How the call shows: the phone's call card from `_call_card` (its buttons come here: `own_card`),
 ## the news ticker out, a buzz. A subclass with `pill_call` shows its own (the rescue line's pill).
 func _show_ring() -> void:
+	poster = _poster()
+	if not poster.is_empty():
+		hud.show_invite(poster, call_origin)
+		_own_card()
+		hud.ticker_out()
+		Access.buzz(60, 0.6)
+		return
 	var c := _call_card()
 	var about: Array = c.get("about", ["", ""])
 	var pl := str(about[0])
@@ -1222,8 +1314,27 @@ func close_card() -> void:
 		_hide_own_card()
 
 
+## Start button `index` of the invite was pressed, just before the start (an invite with two ways to go).
+func _poster_taken(_index: int) -> void:
+	pass
+
+
 ## A button on a card this activity showed (the HUD calls this on the card's owner only).
 func card_pressed(index: int) -> void:
+	if phase == Phase.RING and not poster.is_empty():
+		var taken := index < (poster["go"] as Array).size()
+		close_offer("accepted" if taken else "refused", choice_source())
+		if taken:
+			if intent == "":
+				intent = choice_source()
+			_poster_taken(index)
+			_start_ringing()
+			return
+		_hide_own_card()
+		_call_said("declined")
+		_refuse(false)
+		_end(call_cool)
+		return
 	if phase == Phase.RING or phase == Phase.OFFER:
 		close_offer("accepted" if index == 0 else "refused", choice_source())
 		if index == 0 and intent == "":

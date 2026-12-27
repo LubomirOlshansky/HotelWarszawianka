@@ -50,13 +50,14 @@ const CUTS := 5
 ## The tags drift_event.gd asks dialogue.json "bokiem" for.
 const TAGS := ["call", "car", "gate", "decline", "practice", "rematch", "out", "tip", "retry", "retry_rough", "bank", "transition", "zone", "spin",
 		"warm_kick", "warm_shallow", "warm_deep", "warm_flick", "warm_hand", "warm_wall", "warm_done", "quali_pass", "chase", "draw", "podium", "bjorn", "kaska",
-		"hrabia_intro", "hrabia_run2", "hrabia_lost", "hrabia_won"]
+		"hrabia_intro", "hrabia_run2", "hrabia_lost", "hrabia_won",
+		"patelnia_won", "patelnia_lost", "osemka_won", "osemka_lost", "agrafka_won", "agrafka_lost", "wisla_won", "wisla_lost"]
 ## The 13 lines of 0b.5 (the second tip as critique change 11 has it; its retry line about the wall dropped).
 const OB_TAGS := ["call", "car", "gate", "tip", "bank", "transition", "zone", "spin", "bjorn", "hrabia_lost", "out", "retry"]
 const WORDS := ["warmup", "quali", "final", "start", "to_final", "rematch", "again", "next", "take", "q_line", "you", "hrabia",
 		"close", "contact", "gap", "off_track", "gift", "parked", "run1", "run2", "won", "lost_final", "draw", "passed", "short", "prize", "paid", "practice",
-		"quest_name", "tail", "blurb", "tracks", "no_finish", "new_star", "new_stars", "all_stars", "goal_zones", "goal_swings", "goal_slide", "goal_yanks",
-		"live_swings", "live_slide", "live_yanks"]
+		"quest_name", "tail", "blurb", "tracks", "no_finish", "new_star", "new_stars", "all_stars", "goal_reach", "goal_swings", "goal_chain", "goal_slide", "goal_yanks",
+		"live_swings", "live_chain", "live_slide", "live_yanks"]
 
 
 ## The wallet with what the event reads beyond fakes.gd's (which has the jobs and the intro): the paints.
@@ -493,6 +494,7 @@ func _e3_qualifying() -> void:
 	ev._card_button("start")
 	ev.run_over(ev.q_line + 10, true)
 	_expect("to_final" in ev._ui.card_ids(), "E3: a run over the cut offers DO FINAŁU (%s)" % ev._ui.card_ids())
+	_expect(ev._rematch() and (ev.wallet as EventWallet).saves > 0, "E3: leaving at that card loses the final")
 	ev._card_button("to_final")
 	_expect(ev.stage == DriftEvent.Stage.FINAL and int(ev.wallet.keep.get(DriftEvent.FINAL_KEY, 0)) == 1, "E3: DO FINAŁU opens the final and remembers it")
 	_free(ev)
@@ -518,6 +520,7 @@ func _e4_final() -> void:
 	ev.final_result(30000, 20000)
 	_expect(ev.finals_lost() == 0, "E4: a win clears the finals lost in a row (%d)" % ev.finals_lost())
 	var w := ev.wallet as EventWallet
+	_expect("tracks" in ev._ui.card_ids(), "E4: a win's card shows the way to the tracks (%s)" % ev._ui.card_ids())
 	_expect("take" in ev._ui.card_ids(), "E4: a win's card has ODBIERZ (%s)" % ev._ui.card_ids())
 	_expect(w.money == DriftEvent.PRIZE_ZL and w.respect == DriftEvent.PRIZE_RESPECT and w.paints.has(DriftEvent.PAINT_ID) and ev.won() and w.saves > saves,
 			"E4: a win is paid, done and saved on its card, before ODBIERZ: %d zł, %d respect, paints %s, done %s, saves %d→%d" % [w.money, w.respect, w.paints, ev.won(), saves, w.saves])
@@ -710,6 +713,23 @@ func _e8_tracks() -> void:
 	_expect(ev.stage == DriftEvent.Stage.FINAL and ev.line.key == "osemka" and ev.drive.duel != null and ev.finals_lost() == 1, "E8: REWANŻ from the tracks is the final on Ósemka (%s, %d lost)" % [ev.line.key, ev.finals_lost()])
 	_expect(not ev.won(), "E8: practising closes the quest")
 	_free(ev)
+	# ✕ in the chooser, then in again on the same run of the game: nothing of the last visit is left.
+	ev = _inside()
+	ev._open_final()
+	ev.final_result(1000, 20000)
+	ev.wallet.keep[DriftStars.run_key("wisla")] = 9000
+	ev.wallet.keep[DriftEvent.QUALI_KEY] = 1000
+	ev._ui.press_card("tracks")
+	ev._ui.sheet.choose("wisla")
+	ev._ui.press_card("start")
+	ev._card_button("tracks")
+	ev.quali_runs = 2
+	ev._leave()
+	_expect(not ev._ui.result_up(), "E8: the chooser stays open after the stadium is left")
+	ev._enter_stadium()
+	_expect(ev.stage == DriftEvent.Stage.FINAL and not ev._ui.sheet.visible and "start" in ev._ui.card_ids(), "E8: the chooser lies over the rematch's card (%s)" % ev._ui.card_ids())
+	_expect(ev.quali_runs == 0 and ev.line.key == "osemka" and ev.best == ev._best_run() and ev.best != 9000, "E8: the next visit starts with the last one's runs or best (%d, %d)" % [ev.quali_runs, ev.best])
+	_free(ev)
 	# ✕ on a track after a short qualifying is out, as from its card.
 	ev = _inside()
 	ev._warm_over()
@@ -756,7 +776,7 @@ func _warmup() -> void:
 	for i in 30:
 		_step(ev)
 	var spun: Array[String] = ["spin"]
-	var speaking := ev._ui.saying()
+	var speaking: bool = ev._ui.saying()
 	ev._tick_more(DT, spun)
 	for i in 60 * 6:
 		_step(ev)

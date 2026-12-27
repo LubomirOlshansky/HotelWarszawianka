@@ -41,12 +41,12 @@ extends Node
 ## --model=ID picks as if on that device (iPhone12,1), --governor=on|off, --stress=cpu:N|wait:N
 ## with --stress-from=S --stress-to=S (load that makes the governor step down and back up).
 
+const MapBuilder := preload("res://scripts/map_builder.gd")  # first: it compiles with the least in memory beside it, 7 MB off the launch's peak (check_load_memory.gd)
 const Lang := preload("res://scripts/lang.gd")  # one language at a time (2026-11-02)
 const EdgeRoadworks := preload("res://scripts/edge_roadworks.gd")  # rebuilt on a language change
 const Release := preload("res://scripts/release.gd")  # DEMO 3j: no flags in a release build
 const DevFlags := preload("res://scripts/dev_flags.gd")
 const Access := preload("res://scripts/access.gd")
-const MapBuilder := preload("res://scripts/map_builder.gd")
 const Car := preload("res://scripts/car.gd")
 const TunnelXray := preload("res://scripts/tunnel_xray.gd")
 const PedZones := preload("res://scripts/ped_zones.gd")
@@ -456,6 +456,7 @@ var tajny: TajnyKlient
 ## the player's horn (B, L3), E23-E25; flags --night-hub (a gathering now, parked at once), --bus-log,
 ## --honk=F1,F2 (the horn at those frames).
 var buses: Buses
+var roof_tricks: Node  # what the load on the roof does in the city (roof_tricks.gd)
 ## The vintage-tram loop (old_tram.gd): the old two-car set on summer weekends, E39; flags
 ## --old-tram (the set now near the car; =follow: and the car kept behind it), --tram-log.
 var old_tram: OldTram
@@ -1124,7 +1125,7 @@ func _put_at_resume() -> void:
 ## Every REMEMBER_EVERY s (and on the way to the background): the car's spot into the save, when
 ## it is on the ground and the player's own (not a rally's, not flying, not in the water, not mid-air off a kerb).
 func _remember_frame(dt: float, now := false) -> void:
-	if not _remember_on or not _started or title != null or _phone_bench or car == null or map == null or car.rally != null:
+	if not _remember_on or not _started or title != null or _phone_bench or car == null or map == null or car.rally != null or venues.sound_mode() == "boat":
 		return
 	_remember_t += dt
 	if not now and _remember_t < REMEMBER_EVERY:
@@ -1851,6 +1852,7 @@ func _build_world() -> void:
 	dziki = await Dziki.build(self, data, world)
 	await _load_mark(0.85)
 	_build_buses(data, world)
+	roof_tricks = preload("res://scripts/roof_tricks.gd").new(); world.add_child(roof_tricks); roof_tricks.setup(_build_ctx(), eggs, buses)
 	await LoadYield.tick("_build_buses")
 	_build_old_tram(world)
 	await LoadYield.tick("_build_old_tram")
@@ -1916,11 +1918,12 @@ func _build_world() -> void:
 	await LoadYield.tick("shisha")
 	# Bartek's call and the stranded TESŁO cars (none with --no-traffic or --ev=0); it may start from the air.
 	ev_tow = _join(EvTow.new(), self, _ev_free) as EvTow
-	for flown: GDScript in [preload("res://scripts/striker_lift.gd"), preload("res://scripts/cow_lift.gd"), preload("res://scripts/speaker_lift.gd")]: _join(flown.new(), self, _ev_free)  # flown from the air too
+	for flown: GDScript in [preload("res://scripts/striker_lift.gd"), preload("res://scripts/cow_lift.gd"), preload("res://scripts/speaker_lift.gd")]: (func(a: Activity) -> void: _join(a, self, _ev_free.bind(a))).call(flown.new())  # flown from the air too
 	await LoadYield.tick("ev_tow")
 	drift = venues.join("stadium", _join(DriftEvent.new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
 	chairs = venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
-	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd"), preload("res://scripts/closed_race.gd"), preload("res://scripts/rally.gd"), preload("res://scripts/wedding.gd"), preload("res://scripts/bus_tour.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go); the sightseeing bus
+	venues.join("river", _join(load("res://scripts/river_race.gd").new(), world), "boat")  # DEV; loaded here, so the launch peak stays as it was
+	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd"), preload("res://scripts/closed_race.gd"), preload("res://scripts/rally.gd"), preload("res://scripts/wedding.gd"), preload("res://scripts/bus_tour.gd"), preload("res://scripts/boar_rush.gd"), preload("res://scripts/toilet_run.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go); the sightseeing bus
 	_build_stories(world)
 	_join(MirekCall.new(garage), world)  # A restored invitation needs the garage's story gate.
 	await LoadYield.tick("_build_stories")
@@ -2619,7 +2622,7 @@ func _build_notebook(data: Dictionary) -> void:
 	notes.probe = func() -> Array:
 		# Not on the title screen or during TEST · BENCH (its wallet is put back after); --bench's
 		# route does find places, so its scripts' time includes the checks.
-		var away := title != null or _phone_bench
+		var away := title != null or _phone_bench or venues.inside_name() != ""
 		if flying:
 			# Astra bug hunt 2026-12-07 A26: the notebook's flight limit is measured from the ground.
 			return [heli.global_position, heli.speed() * 3.6, true, heli.above_ground, away]
@@ -2931,7 +2934,7 @@ func _build_play_stats() -> void:
 			"controls": controls.scheme, "test_device": settings.test_device})
 	play_stats.watch({"wallet": wallet, "car": car, "is_flying": func() -> bool: return flying, "activities": activities, "stories": stories,
 			"boot_ms": Boot.title_ms, "title": title, "hud": hud, "hints": hints, "pinned": func() -> bool: return not quest_pin.is_empty(),
-			"police": police, "first10": first10, "tajny": tajny, "districts": districts, "egg_book": egg_book, "napkin": napkin, "garage": garage,
+			"police": police, "first10": first10, "tajny": tajny, "districts": districts, "egg_book": egg_book, "napkin": napkin, "garage": garage, "roof_tricks": roof_tricks,
 			"heli": heli, "radio": radio, "boat_race": boat_race, "venues": venues, "streamer": streamer, "panel": hud.settings_panel, "settings": settings, "fcam": fcam, "governor": governor, "save_note": wallet.load_note, "look": func() -> Array: return [Tiers.name_of(quality), view.stretch_shrink, _cap]})
 
 
@@ -3050,10 +3053,7 @@ func _build_buses(data: Dictionary, world: Node3D) -> void:
 	buses.log_on = flags.bus_log
 	buses.clock = tod.local_clock
 	buses.focus = func() -> Vector3: return cam_focus
-	buses.vehicle = func() -> Array:
-		if flying:
-			return [heli.global_position, heli.speed() * 3.6, true]
-		return [car.global_position, car.vel.length() * 3.6, false]
+	buses.vehicle = _build_ctx().vehicle
 	buses.probe = _egg_state
 	world.add_child(buses)
 	buses.setup(data)
@@ -3102,7 +3102,7 @@ const STORY_BLURBS := {
 	"dekalog": ["Warszawa Kieślowskiego z Claire.", "Kieślowski's Warsaw, with Claire."],
 	"kawa": ["Kawowy rajd po mieście.", "A coffee run across the city."],
 	"padel": ["Czwarty do padla w WTS Deska.", "A fourth for padel at WTS Deska."],
-	"meet": ["Nocny spot na Defiladzie.", "A night car meet on Plac Defilad."],
+	"meet": ["Nocny spot na placu Teatralnym.", "A night car meet on Plac Teatralny."],
 	"kino": ["Kopia filmu, cztery kina.", "One film print, four cinemas."],
 	"tesla": ["Bartek, śmigłowiec i martwe TESŁO.", "Bartek, a helicopter and a dead TESŁO."],
 }
@@ -3605,15 +3605,13 @@ func _build_ctx() -> GameCtx:
 	_ctx.graph = graph
 	_ctx.traffic = traffic
 	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.walkers = walkers; 
-	_ctx.lend_view = func(v: int) -> void: _view_lent = v >= 0; _set_view(v if v >= 0 else settings.camera_view, false, false)  # below 0: the player's own back
+	_ctx.lend_view = func(v: int) -> void: _view_lent = v >= 0; _set_view(v if v >= 0 else settings.camera_view, false, false); _keep.borrowed = _view_lent and fcam.eyed()  # below 0: the player's own back
 	_ctx.car_view = func() -> float: return fcam.start_from(base_size, true, false)  # a line of its own: a lambda takes the rest of its line
 	_ctx.jobs = jobs
 	_ctx.rides = rides
 	_ctx.police = police
 	_ctx.rivals = rivals
-	_ctx.weather = weather
-	_ctx.life = life
-	_ctx.crowds = crowds
+	_ctx.weather = weather; _ctx.life = life; _ctx.crowds = crowds
 	_ctx.notes = notes
 	_ctx.storefronts = storefronts
 	_ctx.car = car
@@ -3633,6 +3631,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.night_now = func() -> void: _story_skip_to(22.0)
 	_ctx.pause = _pause
 	_ctx.quality = func() -> int: return quality
+	_ctx.cut_view = _cut_camera; _ctx.venue_lens = func(c: Camera3D, xf: Transform3D, fov: float) -> void: eyes.venue_lens(c, sun, quality, xf, fov); cam_yaw = rad_to_deg(xf.basis.get_euler().y)
 	return _ctx
 
 
@@ -3673,13 +3672,13 @@ func _join(a: Activity, parent: Node, world_test := Callable()) -> Activity:
 ## main.gd's own state, so it stays here until TD-1's end): nothing outside the kit is on: no
 ## title, bench, guide, card, rescue call, ride, job or race, and not the quiet time after a
 ## finish (TD-3; the director adds: no other activity of the kit, the rescue line's card and run
-## among them). The air is fine.
-func _ev_free() -> bool:
+## among them). The air is fine. The guide's spacing of friends doesn't hold `a` in 112's turn (`came_forward`).
+func _ev_free(a: Activity = null) -> bool:
 	if club != null and club.inside:
 		return false
 	if title != null or _phone_bench or _bench_ghost != null:
 		return false
-	if first10 != null and first10.friends_wait():
+	if first10 != null and first10.friends_wait() and not (a != null and a.came_forward):
 		return false
 	if hud.cards_up() or activities.call_fresh() or hud.offers_quiet():
 		return false
@@ -4313,7 +4312,7 @@ func _egg_state() -> Dictionary:
 	return {"pos": pos, "kmh": (heli.speed() if flying else car.vel.length()) * 3.6, "flying": flying,
 			"alt": heli.global_position.y - map.ground_height(pos.x, pos.z) if flying else 0.0,
 			"skids": heli.height_above if flying else 0.0, "roof": roof,
-			"away": title != null or _phone_bench or (fotka != null and fotka.is_open()),
+			"away": title != null or _phone_bench or venues.inside_name() != "" or (fotka != null and fotka.is_open()),
 			"look": TimeOfDay.NAMES[tod.mode], "hour": float(c["hour"]), "weekday": int(c["weekday"]), "month": month,
 			"live": live, "sun": tod.sun_elevation, "rain": weather.raining(), "station": station, "date": ymd,
 			"roadworks": eggs.barrier_street if eggs != null else "", "crowds": _crowd_levels(), "paint": str(wallet.paint)}
@@ -4708,8 +4707,8 @@ func _open_full_map() -> void:
 	hud.full_map.quit_what = _quest_quit_name()  # F 2026-11-08: QUIT on the QUESTS screen's NOW line
 	hud.full_map.hints = hints  # 2026-11-16: the map's coach marks (hints.gd)
 	hud.full_map.next_step = step
+	_wire_full_map()  # before the list: filling it tells the statistics that PLAY NOW was shown
 	_fill_map_list(_quest_entries())  # 2026-11-17: the QUESTS screen's facts (quest_book.gd)
-	_wire_full_map()
 	if quest_tab_flag >= 0:
 		hud.full_map.show_tab(quest_tab_flag)
 		quest_tab_flag = -1
@@ -4736,7 +4735,7 @@ func _fill_map_list(entries: Array) -> void:
 	var f := {"car": here, "entries": entries, "jobs": wallet.jobs if wallet != null else {},
 			"now": entries[0] if not entries.is_empty() and str(entries[0]["action"]) == Lines.NOW else {},
 			"friends": first10 == null or first10.friends_open(), "steps": [], "stories": [],
-			"chairs": chairs.book_facts() if chairs != null else {}, "play_now": not First10.first_win_due(wallet) and _teleport_refusal().is_empty()}
+			"chairs": chairs.book_facts() if chairs != null else {}, "rally": QuestBook.rally_facts(wallet), "play_now": not First10.first_win_due(wallet) and _teleport_refusal().is_empty()}
 	var by_group := {}
 	for e: Dictionary in entries:
 		if str(e["action"]) != Lines.NOW:
@@ -4986,7 +4985,7 @@ func _quest_now(next_stand := false) -> Dictionary:
 func _quest_quit_name() -> Array:
 	if tracking.order_on(quest_pin) and not activities.focus(_quest_running(), missions):
 		return Jobs.PhoneRules.words("pickup_title")
-	if not _quest_running() and (tajny == null or tajny.phase != Activity.Phase.RUN):
+	if not activities.names_run() and not _quest_running() and (tajny == null or tajny.phase != Activity.Phase.RUN):
 		return []
 	if stories != null:
 		for d: Dictionary in stories.defs:
@@ -5280,7 +5279,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"unstuck":
 			_unstuck.call_deferred()
 			return
-		"drift", "chairs", "closed_race", "rally":
+		"drift", "chairs", "closed_race", "rally", "boar_rush", "toilets":
 			return  # DEV → BOKIEM / KRZESŁA / TOR: drift_stadium.gd's, chair_race.gd's and closed_race.gd's own (`_ask_in`), nothing to save
 		"chairs_3d", "race_spots":
 			settings.set(key, int(value) == 1)  # Circle Back's floor 38 (chair_race.gd makes its view when on); closed_race.gd's starts
@@ -5891,7 +5890,7 @@ func _process(dt: float) -> void:
 	var touring := activities.busy() and not activities.current().is_job and activities.current() != missions  # (a rescue holds the jobs off by its own tests: M1)
 	if police != null:
 		# Astra bug hunt 2026-12-07 B-09: driving to the pontoon is still road traffic.
-		police.flying = flying or (boat_race != null and boat_race.boating())
+		police.flying = flying or (boat_race != null and boat_race.boating()) or venues.sound_mode() == "boat"
 		police.zone = zone  # loop 3g-2: the city guards' zone pill and whistle
 		police.zone_cap = zone_cap_on  # F's asks: the pill and the whistle only with the cap on
 	if jobs != null:
@@ -6155,7 +6154,7 @@ func _feed_life(pos: Vector3) -> void:
 	traffic.player_vel = car.vel if not flying else Vector3.ZERO
 	traffic.player_yaw = car.rotation.y
 	# Astra bug hunt 2026-12-07 B-20: the car proxy follows the boat under bridges.
-	var on_road := not flying and (boat_race == null or not boat_race.boating())
+	var on_road := not flying and (boat_race == null or not boat_race.boating()) and venues.sound_mode() != "boat"
 	traffic.player_on_road = on_road
 	traffic.player_hits = car.collision_mask != 0
 	trams.player_pos = ground
@@ -6552,10 +6551,10 @@ func _read_input(dt: float) -> void:
 	# G13: the nitro (bought at the garage): the disc, Shift on a keyboard, LB or RB on a pad (N1: the
 	# press is a tap that fires a bottle; car.gd). Not N: N switches the time of day.
 	car.nitro_hold = car.nitro_fitted() and (hud.nitro_held or Input.is_physical_key_pressed(KEY_SHIFT) or Gamepad.nitro())
-	if hud.nitro_pulse and car.nitro_owned and not car.nitro_on:
+	if hud.nitro_pulse and car.nitro_owned and not car.nitro_on and venues.sound_mode() != "boat":
 		car.nitro_charge = 1.0  # --pedal=nitro: one bottle after another, for shots of the flame
 		car.nitro_fire()
-	hud.set_nitro(car.nitro_fitted(), car.nitro_charge, car.nitro_bottles, car.nitro_on)
+	if venues.sound_mode() != "boat": hud.set_nitro(car.nitro_fitted(), car.nitro_charge, car.nitro_bottles, car.nitro_on)  # a boat venue owns the touch taps
 	# Loop 3g-1: a pull-over holds the car; the police's test drivers (--police-auto, --trap with
 	# --pedal=gas, the soak's roaming autopilot) drive it.
 	if police != null and police.control_car(car, dt):

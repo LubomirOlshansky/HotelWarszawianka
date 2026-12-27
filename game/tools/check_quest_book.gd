@@ -484,6 +484,10 @@ func _rivals(f: Dictionary) -> void:
 				and it["about"] == QuestBook.fmt("unlock_bokiem", [QuestBook.StoryArc.number("meet")])
 				and str(it["about"][1]).contains("night meet"),
 				"locked: no button, says how it opens: %s" % [it["about"]])
+	# Each locked chapter names its own number in the story (the boat said 6 after the chairs made it 7).
+	for id: String in ["meet", "boat"]:
+		var gated := QuestBook._race_lines([{"id": id, "pl": id, "en": id, "locked": true}], Vector2.ZERO, "", {})
+		_expect(str(gated[0]["about"][1]).contains("chapter %d." % QuestBook.StoryArc.number(id)), "locked %s: %s" % [id, gated[0]["about"]])
 
 
 ## F 2026-12-23: the missions flown with a load have a group of their own, once one is open.
@@ -535,6 +539,13 @@ func _play_now(f: Dictionary) -> void:
 	_expect(got[1]["kind"] != got[2]["kind"] and got[1]["kind"] != got[0]["kind"], "PLAY NOW: among equals another kind: %s" % [got.map(func(o: Dictionary) -> String: return o["kind"])])
 	for i in range(1, got.size()):
 		_expect(PlayNow.worth(got[i]) <= PlayNow.worth(got[i - 1]), "PLAY NOW: %s before a fuller one" % got[i - 1]["id"])
+	# The rally keeps no count of jobs, only its best times: never driven it goes before a finished mission.
+	var r0 := f.duplicate(true)
+	r0["entries"].append((f["entries"][0] as Dictionary).merged({"id": "rally_karowa", "group": "rally"}, true))
+	for driven: bool in [false, true]:
+		r0["rally"] = {"driven": driven}
+		var row: Array = PlayNow._pool(QuestBook.tabs(r0), Vector2.ZERO).filter(func(o: Dictionary) -> bool: return o["id"] == "job_rally")
+		_expect(row.size() == 1 and float(row[0]["played"]) == float(driven), "PLAY NOW: a rally %s counts as %s" % ["driven" if driven else "never driven", row])
 	# Finished ones step back, and with nothing else on offer the plain jobs still come.
 	var h0 := f.duplicate(true)
 	h0["jobs"]["rave"] = 1

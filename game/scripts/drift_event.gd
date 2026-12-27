@@ -33,12 +33,16 @@ extends "res://scripts/drift_stadium.gd"
 ## rematch), --drift=free:<track> (straight onto that track, no chooser; with :bot it drives itself).
 
 const DriftStars := preload("res://scripts/drift_stars.gd")
-const DriftTandem := preload("res://scripts/drift_tandem.gd")
-const DriftPoints := preload("res://scripts/drift_points.gd")
 const StreetMeet := preload("res://scripts/street_meet.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const GameTimeX := preload("res://scripts/game_time.gd")
 const Lang := preload("res://scripts/lang.gd")
+
+## The final and the points, with the stadium (drift_stadium.gd `_part`).
+static var DriftTandem: GDScript:
+	get: return _part("drift_tandem")
+static var DriftPoints: GDScript:
+	get: return _part("drift_points")
 
 const ID := "bokiem"
 ## The car park by the stadium, Bokiem's own (it was street_meet.gd's MEETS "narodowy" row, which the
@@ -126,6 +130,8 @@ var _home := Stage.NONE
 var _track := TRACK
 var _next_mark := 0
 var _told := false
+## The tracks whose rival has already had a laugh this visit.
+var _teased: Array[String] = []
 
 var _call_in := INF
 var _gate_was := false
@@ -405,6 +411,8 @@ func _entered() -> void:
 	_ui.bar_on = false
 	_ui.goal = ""
 	touring = false
+	quali_runs = 0  # this visit's: the last one's must not make its ✕ a short qualifying
+	quali_best = 0
 	_told = not practice  # the quest has Lena for that
 	_home = Stage.NONE
 	if practice:
@@ -418,9 +426,11 @@ func _entered() -> void:
 			_track = asked if asked != "" else TRACK
 			_go_track()
 		else:
+			_track = _next_track()
 			_open_tracks()
 		return
 	lay(TRACK)
+	best = _best_run()  # Ósemka's: the last visit may have ended on another track
 	if _rematch():
 		_open_final()
 	else:
@@ -429,6 +439,8 @@ func _entered() -> void:
 
 ## TORY: the chooser over the standing car.
 func _open_tracks() -> void:
+	if not touring:
+		_track = _next_track()
 	touring = true
 	drive.over = true
 	stage = Stage.NONE
@@ -439,6 +451,16 @@ func _open_tracks() -> void:
 	_ui.scored = true
 	_ui.quiet()
 	_ui.sheet.open(wallet.keep if wallet != null else {}, _track, {Stage.QUALI: "quali", Stage.FINAL: "rematch"}.get(_home, ""))
+
+
+## The one to offer: the first without a star, or the first with one missing.
+func _next_track() -> String:
+	var save: Dictionary = wallet.keep if wallet != null else {}
+	for few: int in [1, DriftStars.EACH]:
+		for id in DriftLine.ids():
+			if DriftStars.count(DriftStars.kept(save, id)) < few:
+				return id
+	return _track
 
 
 ## Onto the chosen track.
@@ -522,7 +544,7 @@ func _tick_more(dt: float, said: Array[String]) -> void:
 
 ## The track's trick counts live under the time, and Wisła says which bridge comes.
 func _track_frame() -> void:
-	var g: Array = line.goals[2]
+	var g: Array = line.goals[DriftStars.TRICK]
 	_ui.goal = "%s %d / %d%s" % [_w("live_" + str(g[0])), DriftStars.has(g, drive.points), int(g[1]), " m" if str(g[0]) == "slide" else ""]
 	if _next_mark < line.marks.size() and drive.points.s >= float(line.segments[int(line.marks[_next_mark][0])]["s0"]) - 6.0:
 		_ui.say("", str(line.marks[_next_mark][1]), 2.4)
@@ -539,7 +561,7 @@ func _warm_frame(dt: float, said: Array[String]) -> void:
 	_tip_t -= dt
 	var deg := absf(rad_to_deg(drive.body.angle()))
 	var v: float = drive.body.speed()
-	var sliding := deg > DriftPoints.FROM and v > DriftPoints.SLOW
+	var sliding: bool = deg > DriftPoints.FROM and v > DriftPoints.SLOW
 	_slide_t = _slide_t + dt if sliding else 0.0
 	_warm_t = maxf(_warm_t, _slide_t)
 	_shallow_t = _shallow_t + dt if sliding and deg < SHALLOW else 0.0
@@ -652,6 +674,7 @@ func _run_card(total: int, fresh: bool) -> void:
 				_keep_best(QUALI_KEY, total)
 				_keep_best(DriftStars.run_key(TRACK), total)
 			if finished and total >= q_line:
+				_keep_final()  # won now, whichever way the player leaves from here
 				_ui.show_card("%s\n%s · %s\n%s %s" % [_w("passed"), _w("run"), DriftUi.num(total), _w("q_line"), DriftUi.num(q_line)], [["to_final", "to_final"]])
 				_queue_say("quali_pass")
 				hud.cue("win")
@@ -662,7 +685,7 @@ func _run_card(total: int, fresh: bool) -> void:
 				hud.cue("fail")
 			_log("qualifying: run %d, %d (cut %d, best %d)" % [quali_runs, total, q_line, quali_best])
 		Stage.FINAL:
-			var duel: DriftTandem = drive.duel
+			var duel: RefCounted = drive.duel
 			you_runs.append(total)
 			him_runs.append(roundi(duel.his))
 			_log("final: run %d over: you %d, Hrabia %d (%d contacts, %d gifts, close %.1f s)" % [final_run, total, roundi(duel.his),
@@ -691,16 +714,26 @@ func _track_card(total: int, fresh: bool) -> void:
 		best = total
 	var lines := PackedStringArray()
 	lines.append(DriftPicker.goals_text(line, DriftStars.kept(save, line.key), "\n", drive.points))
-	lines.append("")
-	lines.append("%s %d°   %s %d m" % [_w("top_angle"), roundi(drive.points.best_angle), _w("longest"), roundi(drive.points.longest)])
 	if int(paid[0]) != 0:
+		lines.append("")
 		lines.append("%s  %s%s" % [_w("new_star") if DriftStars.count(paid[0]) == 1 else _w("new_stars") % DriftStars.count(paid[0]),
 				_w("paid") % DriftUi.num(int(paid[1])), "" if int(paid[2]) == 0 else "\n" + _w("all_stars")])
 		_fire_flames()
 		_wave()
 	_ui.show_card("\n".join(lines), [["retry", "retry"], ["tracks", "tracks"], ["leave", "leave"]], head)
+	_rival_says(int(paid[0]), DriftStars.kept(save, line.key))
 	hud.cue("win" if finished else "fail")
 	_log("track %s: %d, stars %s, new %d, paid %d" % [line.key, total, DriftStars.line_of(DriftStars.kept(save, line.key)), DriftStars.count(paid[0]), int(paid[1])])
+
+
+## The track's rival about it: once when beaten, and once a visit while not.
+func _rival_says(fresh: int, kept: int) -> void:
+	var bit := 1 << DriftStars.RIVAL
+	if fresh & bit:
+		_queue_say(line.key + "_won")
+	elif not kept & bit and not line.key in _teased:
+		_teased.append(line.key)
+		_queue_say(line.key + "_lost")
 
 
 ## The final's two (or more) runs are in: a win, a loss or a draw (one more pair).
@@ -716,7 +749,7 @@ func final_result(you: int, him: int) -> void:
 	if how == "won":
 		stage = Stage.PODIUM
 		_award()  # paid and done here: the card only closes (Fable's review)
-		_ui.show_card("%s\n%s\n\n%s" % [_w("won"), line_t, _prize_words()], [["take", "take"]])
+		_ui.show_card("%s\n%s\n\n%s" % [_w("won"), line_t, _prize_words()], [["take", "take"], ["tracks", "tracks"]])
 		_queue_say("hrabia_lost")
 		_queue_say("podium")
 		_fire_flames()
@@ -811,9 +844,7 @@ func _open_final() -> void:
 	him_runs.clear()
 	_lost_paid = false
 	_won_paid = false
-	if wallet != null and int(wallet.keep.get(FINAL_KEY, 0)) == 0:
-		wallet.keep[FINAL_KEY] = 1
-		wallet.save()
+	_keep_final()
 	drive.over = true
 	_ui.stage = _w("final")
 	_ui.scored = true
@@ -821,6 +852,13 @@ func _open_final() -> void:
 	_queue_say("hrabia_intro")
 	_queue_say("chase")
 	_log("final: try %d" % final_try)
+
+
+## The way to the final is open for good: the next visit starts there (`_rematch`).
+func _keep_final() -> void:
+	if wallet != null and int(wallet.keep.get(FINAL_KEY, 0)) == 0:
+		wallet.keep[FINAL_KEY] = 1
+		wallet.save()
 
 
 ## PONÓW: the practice's and the qualifying's without limit, the warm-up's again; none in the final.
@@ -837,9 +875,9 @@ func _leave() -> void:
 	if phase != Phase.RUN:
 		return
 	if stage == Stage.NONE:  # on the tracks: out of a run to the chooser's stage, and out as from the card that led here
-		_close({Stage.QUALI: "out", Stage.FINAL: "lost"}.get(_home, "practice"))
+		_close({Stage.QUALI: "out", Stage.FINAL: "lost", Stage.PODIUM: "won"}.get(_home, "practice"))
 		return
-	var card := _ui.result_up()
+	var card: bool = _ui.result_up()
 	if card and stage == Stage.QUALI and quali_runs > 0 and quali_best < q_line:
 		_close("out")
 	elif card and stage == Stage.FINAL and _lost_paid:

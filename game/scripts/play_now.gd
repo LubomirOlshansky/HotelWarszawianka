@@ -32,7 +32,7 @@ const MINUTES := {
 	"kebab": 1, "call": 2, "peacock": 2, "sloik": 2, "lezak": 3, "trend": 3, "mlask": 3, "drop": 3, "crawl": 3,
 	"chairs": 1, "closed_race": 2, "rally": 2, "rival": 1, "final": 3,
 	"tajny": 5, "tesla": 3, "padel": 3, "smola": 3, "rave": 4, "meet": 6, "boat": 3,
-	"bus_tour": 6, "dekalog": 7, "kino": 4, "kawa": 3, "bokiem": 2, "palety": 3, "cow": 4, "speakers": 4, "striker": 4, "wedding": 8,
+	"bus_tour": 6, "boar_rush": 2, "dekalog": 7, "kino": 4, "kawa": 3, "bokiem": 2, "palety": 3, "cow": 4, "speakers": 4, "striker": 4, "wedding": 8,
 	"vipkac_shop": 3, "vipkac_drop": 3,
 }
 ## Rows that are no mission to start from here: a shop, a tape to find, and the Łuber ride (its START
@@ -50,7 +50,7 @@ const PLACES := {
 const PLACE_ANY := "palace"
 ## A job has no giver of its own: the portrait its card shows (none: its icon, large).
 const JOB_FACES := {"kebab": "michal", "call": "kamil", "sloik": "ola", "trend": "nikola", "mlask": "pan_hubert", "drop": "fabian",
-	"peacock": "pani_krysia", "crawl": "barman_kuba", "closed_race": "tadek", "rally": "tadek"}
+	"peacock": "pani_krysia", "crawl": "barman_kuba", "closed_race": "tadek", "rally": "tadek", "bus_tour": "pani_lucyna"}
 ## What a finished mission loses of its stars (`worth`).
 const PLAYED_STARS := 1.5
 ## A star, and a kind not shown yet, in metres: more than the city is wide, so the way only decides among equals.

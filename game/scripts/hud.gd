@@ -63,6 +63,9 @@ const T_SUB := UiKit.T_SUB
 const T_LABEL := UiKit.T_LABEL
 ## Loop 2e: the layout, in points. TOUCH is Apple's smallest comfortable tap; EDGE is kept from
 ## the safe area's sides; the top row starts ROW_Y down and is ROW_H tall.
+const InviteCard := preload("res://scripts/invite_card.gd")
+## A finger already on its way when an invite appears doesn't take it: nothing counts for this long, seconds.
+const INVITE_GRACE := 0.6
 const TOUCH := UiKit.TOUCH
 const EDGE := UiKit.HUD_EDGE
 const GAP := UiKit.GAP
@@ -390,6 +393,9 @@ var _card_face_accent := ACCENT
 var _card_style: StyleBoxFlat
 var _call_style: StyleBoxFlat
 var _call_mode := false
+## A quest's invite on the card in place of the ringing one (invite_card.gd, `show_invite`): the same slot, clock and owner.
+var _invite: InviteCard
+var _invite_up := false
 var _call_box: HBoxContainer
 var _call_screen_box: PanelContainer
 var _call_screen: StyleBoxFlat
@@ -426,6 +432,7 @@ var _status: Panel
 var _status_title: Label
 var _status_clock: Label
 var _status_distance: Label
+var _status_tip: Label
 var _status_track: Control
 var _status_bar: Panel
 var _status_facts := {}
@@ -1422,7 +1429,9 @@ func _layout() -> void:
 	_placed.clear()
 	_unplaced.clear()
 	_forced.clear()
-	if _call_mode and (not is_equal_approx(_call_w, _call_base()) or _call_about.text != _call_about_full):
+	if _invite_up:
+		_lay_invite(Access.text_scale, false)  # its full form first; it gives way only if it must
+	elif _call_mode and (not is_equal_approx(_call_w, _call_base()) or _call_about.text != _call_about_full):
 		_call_about.text = _call_about_full
 		_set_call_width()  # the phone's own width first; it grows again only if it must
 	for c: Control in [_gear, _pill, _radio_button, _skip_button, _vehicle_button, _phone_button, _zoom_out_button, _zoom_in_button, _minimap, _wallet, _koguty]:
@@ -1597,6 +1606,14 @@ func _fit_text(c: Control) -> int:
 ## left of the car beside the minimap; else the same without the caller's own line (what the call is
 ## for stays: the night, the quest it invites to). Returns the spot it took, or -1.
 func _fit_call() -> int:
+	if _invite_up:
+		for form: Array in [[1.0, false], [1.0, true]]:
+			_lay_invite(form[0], form[1])
+			var ns := _card.get_combined_minimum_size()
+			var spot := _place(_card, ns, _spots(_card, ns))
+			if spot >= 0:
+				return spot
+		return -1
 	var at := _widen_call()
 	if at < 0 and "\n" in _call_about_full:
 		_call_about.text = _call_about_full.substr(_call_about_full.find("\n") + 1)
@@ -1665,7 +1682,7 @@ func _force_card() -> int:
 			s = _card.get_combined_minimum_size()
 		if at >= 0:
 			return at
-	if _call_mode:
+	if _call_mode and not _invite_up:
 		_set_call_width(minf(float(CALL_STEPS[-1]), side_card_width()))
 		s = _card.get_combined_minimum_size()
 	var cx := _safe.get_center().x - s.x * 0.5
@@ -2128,7 +2145,9 @@ var _can_skip := false
 func language_changed(state: Dictionary) -> void:
 	set_radio_name(_radio_name)
 	if card_showing():
-		if _call_mode:
+		if _invite_up:
+			_invite.relabel()
+		elif _call_mode:
 			_label_call()
 		else:
 			_label_card()
@@ -2210,7 +2229,7 @@ func pill_free() -> bool:
 ## has a rank (check_stuck_offer.gd fails on an unranked show_pill): the offers by a place (KASETA,
 ## START KURS, PRZYSTAŃ, the Tapczan door, the chair race's staff door) lowest, the tow, a rescue call, and the drag race's own
 ## controls (START DRAG, ⬆ BIEG) on top, since a race must never lose its start or its gear button.
-const PILL_RANK := {"tape": 1, "ride_start": 1, "boat": 1, "tapczan": 1, "chairs": 1, "race_spot": 1, "rally_spot": 1, "bus_tour": 1, "unstuck": 2, "call": 3,
+const PILL_RANK := {"tape": 1, "ride_start": 1, "boat": 1, "tapczan": 1, "chairs": 1, "race_spot": 1, "rally_spot": 1, "bus_tour": 1, "boar_rush": 1, "unstuck": 2, "call": 3,
 		"drag": 4, "drag_shift": 4, "closed_race": 4, "rally": 4}
 
 
@@ -2843,6 +2862,9 @@ func _build_status() -> void:
 	_status_distance = UiKit.line(_status, UiKit.STATUS_DISTANCE[large], pt, font_pt, 600, INK, HORIZONTAL_ALIGNMENT_LEFT)
 	_status_clock = UiKit.line(_status, UiKit.STATUS_STATE[large], pt, UiKit.T_META * Access.text_scale,
 			600, UiKit.SECONDARY_INK, HORIZONTAL_ALIGNMENT_RIGHT)
+	_status_tip = UiKit.line(_status, Rect2(), pt, UiKit.T_BODY * Access.text_scale, 600, INK, HORIZONTAL_ALIGNMENT_LEFT)
+	_status_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status_tip.hide()
 	var track: Rect2 = UiKit.STATUS_TRACK[large]
 	_status_track = Panel.new()
 	_status_track.position = (track.position * pt).round()
@@ -2902,6 +2924,19 @@ func _size_status() -> void:
 	if not _status_facts.is_empty():
 		_status_title.text = _objective(_status_facts.objective, _status_facts.badge)
 		_status_bar.size.x = _status_track.size.x * float(_status_facts.get("heat", _status_facts.progress))
+	_size_status_tip()
+
+
+func _size_status_tip() -> void:
+	var dims := UiKit.STATUS_LARGE if Access.text_scale > 1.0 else UiKit.STATUS
+	var height := 52.0 * Access.text_scale
+	UiKit.leading(_status_tip, UiKit.T_BODY * Access.text_scale, pt, height, 600)
+	_status_tip.position = (Vector2(8.0, dims.y - 5.0) * pt).round()
+	_status_tip.size = (Vector2(dims.x - 16.0, height) * pt).round()
+	var size_now := (Vector2(dims.x, dims.y + height * float(_status_tip.visible)) * pt).round()
+	_status.custom_minimum_size = size_now
+	_status.size = size_now
+	_mark()
 
 
 ## A call or a result: title, text, and up to three buttons (emit card_pressed(index)), each
@@ -3324,7 +3359,7 @@ func press_card_selection() -> bool:
 
 ## An unclaimed X answers button 1 if the visible card has an owner and a second button.
 func press_card_secondary() -> bool:
-	var buttons: BoxContainer = _call_buttons if _call_mode else _card_buttons
+	var buttons: BoxContainer = _invite.buttons if _invite_up else (_call_buttons if _call_mode else _card_buttons)
 	return _card_actionable() and is_instance_valid(_card_owner) and buttons.get_child_count() > 1 and press_card(1)
 
 
@@ -3510,8 +3545,11 @@ func card_showing() -> bool:
 
 ## A button of the card was pressed: to the card's owner, or to every listener when it has none.
 func _press_card(index: int) -> void:
-	# A call's card: the first button answers (ODBIERZ), any other turns it down (messages.gd).
-	messages.call_closed(index == 0)
+	if _invite_up and _call_t < INVITE_GRACE:
+		return
+	# A call's card: the first button answers (ODBIERZ), any other turns it down (messages.gd). An invite may
+	# have two that start it (fly or drive).
+	messages.call_closed(index < (_invite.starts() if _invite_up else 1))
 	if _card_owner != null and is_instance_valid(_card_owner):
 		_card_owner.card_pressed(index)
 	else:
@@ -3636,19 +3674,11 @@ func _set_call_width(w := 0.0) -> void:
 	_card.reset_size()
 
 
-## An incoming call in the phone view, in the right-hand column beside the car like the side
-## card: `who` the caller's name ("Stas", "+33 · Claire"; "POLISH|ENGLISH" when it differs),
-## `about` what they are to you. The
-## buttons are [answer, decline] ("ODBIERZ|ANSWER", "ODRZUĆ|DECLINE" by default) and press as
-## the card's 0 and 1 (card_pressed), so a caller only swaps show_side_card for this. `face`
-## names the portrait (Portraits.face; default: `who`); without art, the initial on a disc.
-func show_call(who: String, about: String, accent: Color, about_en := "", face := "",
-		buttons := PackedStringArray(["ODBIERZ|ANSWER", "NIE TERAZ|NOT NOW"]),
-		origin := Messages.CallOrigin.AUTO) -> void:
+## The card's slot cleared for a new call or invite.
+func _open_call(origin: Messages.CallOrigin) -> void:
 	_leave_welcome()
 	coach_off(DRIVE_LESSON)
 	_close_history()
-	accent = Access.tint(accent)  # colour-safe (access.gd)
 	_card.hide()  # the previous card's placement cannot expose a new call
 	_card_scrim.set_meta("on", false)  # a dimmed receipt's flag must not dim the call (code review 18 Dec)
 	_card_scrim.visible = false
@@ -3658,6 +3688,44 @@ func show_call(who: String, about: String, accent: Color, about_en := "", face :
 	_set_card_x(-1)
 	_call_origin = origin
 	messages.call_rang(true, origin)
+
+
+## A quest's invite in the call's slot (invite_card.gd): `what` is the activity's `_poster`. It counts as a ringing call for
+## everything else (`call_visible`, the pacing, the owner); its start buttons press 0 (and 1), the × the one after them.
+func show_invite(what: Dictionary, origin := Messages.CallOrigin.AUTO) -> void:
+	_open_call(origin)
+	if _invite == null:
+		_invite = InviteCard.new()
+		_invite.pressed.connect(_press_card)
+		_card.add_child(_invite)
+	_set_call_mode(true, true)
+	_card_side = true
+	_card_bottom = false
+	_call_t = 0.0
+	_invite.fill(what, pt)
+	_lay_invite(Access.text_scale, false)
+	_show(_card, true)
+	hide_pill()
+	_mark()
+
+
+func _lay_invite(k: float, compact: bool) -> void:
+	_invite.lay(minf(side_card_width(), InviteCard.WIDTH), k, _safe.size.y / pt < 400.0, compact)
+	_card.custom_minimum_size.x = 0.0
+	_card.reset_size()
+
+
+## An incoming call in the phone view, in the right-hand column beside the car like the side
+## card: `who` the caller's name ("Stas", "+33 · Claire"; "POLISH|ENGLISH" when it differs),
+## `about` what they are to you. The
+## buttons are [answer, decline] ("ODBIERZ|ANSWER", "ODRZUĆ|DECLINE" by default) and press as
+## the card's 0 and 1 (card_pressed), so a caller only swaps show_side_card for this. `face`
+## names the portrait (Portraits.face; default: `who`); without art, the initial on a disc.
+func show_call(who: String, about: String, accent: Color, about_en := "", face := "",
+		buttons := PackedStringArray(["ODBIERZ|ANSWER", "NIE TERAZ|NOT NOW"]),
+		origin := Messages.CallOrigin.AUTO) -> void:
+	accent = Access.tint(accent)  # colour-safe (access.gd)
+	_open_call(origin)
 	_call_who = who
 	_call_words = PackedStringArray([about, about_en])
 	_call_face_id = face
@@ -3765,9 +3833,12 @@ func _set_face(who: String, accent: Color) -> void:
 
 
 ## The phone view or the card's own rows, and the panel's look to match.
-func _set_call_mode(on: bool) -> void:
+func _set_call_mode(on: bool, invite := false) -> void:
 	_call_mode = on
-	_call_box.visible = on
+	_invite_up = on and invite
+	_call_box.visible = on and not invite
+	if _invite != null:
+		_invite.visible = _invite_up
 	_card_rows.visible = not on
 	_card.add_theme_stylebox_override("panel", _call_style if on else _card_style)
 
@@ -3849,6 +3920,11 @@ func show_status(title: String, clock: String, distance: String, hint: String, p
 		messages.withdraw("status_hint")
 	_status_chase = chase
 	var action := Lang.pick(hint, hint_en)
+	var tip_text := action if facts.get("tip_row", false) else ""
+	if _status_tip.text != tip_text:
+		_status_tip.text = tip_text
+		_status_tip.visible = tip_text != ""
+		_size_status_tip()
 	title = Lang.title(title)
 	var objective := str(facts.get("address", title.get_slice(" → ", 1) if " → " in title else title))
 	if action != "" and (facts.get("urgent", false) or (chase and clock == "" and not facts.has("address"))):
@@ -3885,7 +3961,7 @@ func show_status(title: String, clock: String, distance: String, hint: String, p
 			messages.withdraw("status_hint")
 			_hint_key = shape
 			_hint_left = Chatter.read_time(action) + HINT_HOLD if action != "" else 0.0
-			if action != "" and action != objective and facts.get("explain", true) and not _hints_read.has(shape):
+			if action != "" and action != objective and tip_text == "" and facts.get("explain", true) and not _hints_read.has(shape):
 				_sync_messages()
 				messages.request({"channel": "toast", "priority": Messages.QUEST_LINE, "id": "status_hint",
 						"text_pl": hint, "text_en": hint_en, "expires": _hint_left})
@@ -4125,12 +4201,16 @@ func _frame(dt: float) -> void:
 	radio_hold_tick(Time.get_ticks_msec())
 	var ring_visible := call_visible()
 	if ring_visible:
+		if _invite_up:
+			if _call_t == 0.0:
+				cue("offer")
+			_invite.tick(dt)
 		_call_t += dt
 		_call_face.queue_redraw()
 	# The ringtone while the phone view rings (and not a moment after it is answered or gone).
 	# Not under a paused screen (the map, settings, the garage card): the call waits there unseen,
 	# its ring-out timer stopped, so it would ring every 2.6 s for as long as the screen stays open.
-	if ring_visible and (_call_origin != Messages.CallOrigin.PLAYER or _call_t < PLAYER_RING_S):
+	if ring_visible and not _invite_up and (_call_origin != Messages.CallOrigin.PLAYER or _call_t < PLAYER_RING_S):
 		_ringing = true
 		_ring_wait -= dt
 		if _ring_wait <= 0.0:
@@ -5310,6 +5390,19 @@ func poi_mark(at: Vector2, half: float, colour: Color, shape: int) -> void:
 				_tri_rect(Rect2(at + Vector2(-0.56 + 0.4 * k, -0.28) * h, Vector2(0.3, 0.24) * h), white)
 			for k: float in [-0.36, 0.36]:
 				_tri_fan(at + Vector2(k, 0.34) * h, h * 0.17, 0.0, TAU, ink)
+		MapIcons.POI_SNOUT:
+			# A boar's face in `colour`: two ears, the pink snout with its nostrils, two tusks.
+			var h := half * 1.25
+			var ink := Color(OUTLINE, colour.a)
+			for k: float in [-0.7, 0.7]:
+				_tri_fan(at + Vector2(k, -0.7) * h, h * 0.36, 0.0, TAU, ink)
+			_tri_fan(at, h + o, 0.0, TAU, ink)
+			_tri_fan(at, h, 0.0, TAU, colour)
+			_tri_fan(at + Vector2(0, 0.24) * h, h * 0.5, 0.0, TAU, Color(1.0, 0.62, 0.66, colour.a))
+			for k: float in [-0.2, 0.2]:
+				_tri_fan(at + Vector2(k, 0.24) * h, h * 0.12, 0.0, TAU, ink)
+				_tri_fan(at + Vector2(k * 2.0, -0.4) * h, h * 0.12, 0.0, TAU, ink)
+				_tri_rect(Rect2(at + Vector2(k * 3.0 - 0.07, 0.1) * h, Vector2(0.14, 0.4) * h), white)
 		_:
 			_tri_rect(Rect2(at - Vector2.ONE * (half + o), Vector2.ONE * (half + o) * 2.0), Color(OUTLINE, colour.a))
 			_tri_rect(Rect2(at - Vector2.ONE * half, Vector2.ONE * half * 2.0), colour)
@@ -6085,9 +6178,29 @@ func consume_nitro_taps() -> int:
 	return taps
 
 
+## A horn in the nitro's place, with the same finger, key and pad button: the zoo's truck alone has one (boar_rush.gd).
+## `ready`: how rested it is (0..1). `lit`: somebody would hear it, the disc pulses.
+var horn_on := false
+var _horn_ready := 1.0
+var _horn_lit := false
+
+
+func set_horn(on: bool, ready: float, lit: bool) -> void:
+	if on != horn_on and _pad != null:
+		_pad.queue_redraw()
+	horn_on = on
+	_horn_ready = ready
+	_horn_lit = lit
+
+
 ## G13: the nitro's state from the car (main.gd, every frame): owned (the disc shows), the kit's
 ## fill, N1's bottles and whether one burns. The disc redraws only when it would visibly change.
 func set_nitro(owned: bool, charge: float, bottles := 2, burning := false) -> void:
+	if horn_on:  # the lent truck's horn has the disc (`set_horn`)
+		owned = true
+		charge = _horn_ready
+		bottles = 1
+		burning = _horn_lit and Time.get_ticks_msec() % 500 < 300
 	var q := roundf(charge * 48.0) / 48.0
 	if owned == nitro_owned and is_equal_approx(q, nitro_charge) and bottles == nitro_bottles and burning == nitro_burning:
 		return
@@ -8082,8 +8195,17 @@ func _draw_nitro(c: Vector2, held: bool) -> void:
 			_arr_ring(pts, cols, idx, c, r - 3.5 * pt, r, a0, lerpf(a0, a1, f), maxi(2, roundi(14.0 * f)),
 					hot if f >= 0.999 else Color(0.6, 0.6, 0.62))
 	var ink := ACCENT if lit else (INK if ready else SUB)
-	_arr_fan(pts, cols, idx, [c + Vector2(3, -10) * pt, c + Vector2(-5, 2) * pt, c + Vector2(1, 2) * pt], ink)
-	_arr_fan(pts, cols, idx, [c + Vector2(-3, 10) * pt, c + Vector2(5, -2) * pt, c + Vector2(-1, -2) * pt], ink)
+	if horn_on:
+		# An old bulb horn, so nobody takes it for the sound switch: the rubber bulb, the tube, the bell.
+		c.x -= 2.5 * pt
+		_arr_ring(pts, cols, idx, c + Vector2(-7.5, 0) * pt, 0.0, 4.6 * pt, 0.0, TAU, 14, ink)
+		_arr_fan(pts, cols, idx, [c + Vector2(-4, -1.4) * pt, c + Vector2(4, -1.8) * pt, c + Vector2(4, 1.8) * pt, c + Vector2(-4, 1.4) * pt], ink)
+		_arr_fan(pts, cols, idx, [c + Vector2(3, -1.8) * pt, c + Vector2(7.5, -4) * pt, c + Vector2(10.5, -8.5) * pt, c + Vector2(10.5, 8.5) * pt, c + Vector2(7.5, 4) * pt, c + Vector2(3, 1.8) * pt], ink)
+		for k in 2:
+			_arr_ring(pts, cols, idx, c + Vector2(8, 0) * pt, (4.8 + 3.2 * k) * pt, (6.3 + 3.2 * k) * pt, -0.6, 0.6, 5, ink)
+	else:
+		_arr_fan(pts, cols, idx, [c + Vector2(3, -10) * pt, c + Vector2(-5, 2) * pt, c + Vector2(1, 2) * pt], ink)
+		_arr_fan(pts, cols, idx, [c + Vector2(-3, 10) * pt, c + Vector2(5, -2) * pt, c + Vector2(-1, -2) * pt], ink)
 	RenderingServer.canvas_item_add_triangle_array(_pad.get_canvas_item(), idx, pts, cols)
 
 

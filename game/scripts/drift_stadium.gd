@@ -22,17 +22,26 @@ extends "res://scripts/activity.gd"
 ## Add-ons: Beehave and Dialogue Manager not used (a car and a score; no NPC, no conversation).
 
 const DriftLine := preload("res://scripts/drift_line.gd")
-const DriftDress := preload("res://scripts/drift_dress.gd")
-const DriftPaddock := preload("res://scripts/drift_paddock.gd")
-const DriftUi := preload("res://scripts/drift_ui.gd")
 const Skids := preload("res://scripts/skids.gd")
-const DriftVenue := preload("res://scripts/drift_venue.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const Models := preload("res://scripts/models.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
-const DriftDrive := preload("res://scripts/drift_drive.gd")
-const DriftPicker := preload("res://scripts/drift_picker.gd")
-const DriftPad := preload("res://scripts/drift_pad.gd")
+
+## The place, the driving and its screen: 4,000 lines loaded as the player first goes in, not with the game
+## (check_load_memory.gd). Nothing here may ask for one of them before the visit (check_architecture.py, OPENED_LATER).
+static var DriftVenue: GDScript:
+	get: return _part("drift_venue")
+static var DriftDress: GDScript:
+	get: return _part("drift_dress")
+static var DriftPaddock: GDScript:
+	get: return _part("drift_paddock")
+static var DriftDrive: GDScript:
+	get: return _part("drift_drive")
+static var DriftUi: GDScript:
+	get: return _part("drift_ui")
+static var DriftPicker: GDScript:
+	get: return _part("drift_picker")
+static var _parts := {}
 
 const PLACE := Vector3(-9000.0, 0.0, -9000.0)
 const TRACK := "osemka"
@@ -99,14 +108,21 @@ var _sfx_car: Node
 var _hud_was := true
 var _ui_layer: CanvasLayer
 ## The screen and the controls (drift_pad.gd), the drive's.
-var _ui: DriftPad
+var _ui: Control
 var _clock := 0.0
 var _frame_noted := false
 var _set_awake_on := false
 ## The cars, the driving, the points and the camera (drift_drive.gd).
-var drive: DriftDrive
+var drive: Node3D
 ## The stadium's cars, the only ones that may cast a shadow (the player's; drift_event.gd adds Hrabia's).
 var _cars: Array[Node3D] = []
+
+
+## A script of the stadium, loaded once and kept.
+static func _part(script: String) -> GDScript:
+	if not _parts.has(script):
+		_parts[script] = load("res://scripts/%s.gd" % script)
+	return _parts[script]
 
 
 func install(ctx: GameCtx) -> bool:
@@ -239,6 +255,7 @@ func _exit_stadium() -> void:
 		_flood.visible = false
 		_beams.visible = false
 	if _ui_layer != null:
+		_ui.hide_result()  # a card or the chooser left open would lie over the next visit
 		_ui_layer.visible = false
 	_set_awake(false)
 	hud.visible = _hud_was
@@ -414,7 +431,7 @@ func _apply_tiers() -> void:
 
 ## A zone: the jets on the island nearest the car fire for FLAME_LIFE s (as many as the tier's cap allows).
 func _fire_flames() -> void:
-	var at := drive.car.global_position - PLACE
+	var at: Vector3 = drive.car.global_position - PLACE
 	var best_d := INF
 	var best_i := 0
 	for i in _flame_spots.size():
@@ -424,7 +441,7 @@ func _fire_flames() -> void:
 			best_i = i
 	if _flame_spots.is_empty():
 		return
-	var per := DriftVenue.FLAMES_PER_ISLAND
+	var per: int = DriftVenue.FLAMES_PER_ISLAND
 	var first := best_i - best_i % per
 	# Two instances a jet: Low's cap of 4 fires two of the island's jets.
 	for k in mini(per, _flame_cap >> 1):
@@ -441,7 +458,7 @@ func _confetti() -> void:
 
 ## A bank or a zone: the crowd's wave starts at the car's side of the bowl.
 func _wave() -> void:
-	var at := drive.car.global_position - PLACE
+	var at: Vector3 = drive.car.global_position - PLACE
 	_wave_t = 0.0
 	_crowd_mat.set_shader_parameter("wave_from", atan2(at.z, at.x))
 
@@ -534,7 +551,7 @@ func _build() -> void:
 	_ui.retry_pressed.connect(_retry)
 	_ui.leave_pressed.connect(_leave)
 	_ui.card_button.connect(_card_button)
-	var picker := DriftPicker.new()
+	var picker: Control = DriftPicker.new()
 	_ui.add_child(picker)
 	picker.build(_ui.pt)
 	picker.pressed.connect(_card_button)
@@ -546,8 +563,8 @@ func _build() -> void:
 ## PR 2: the Stadion Narodowy round the floor (drift_venue.gd): the bowl and the spire in the venue's
 ## unshaded material, the crowd, the flame jets' pool, the floodlight. Nothing of it casts a shadow.
 func _build_venue() -> void:
-	var tex := DriftVenue.atlas()
-	var mat := DriftVenue.material(tex, false)
+	var tex: Texture2D = DriftVenue.atlas()
+	var mat: ShaderMaterial = DriftVenue.material(tex, false)
 	_bowl = MeshInstance3D.new()
 	_bowl.name = "Bowl"
 	_bowl.mesh = DriftVenue.bowl_mesh(line, DriftPaddock.prints.bind(line))
@@ -735,7 +752,11 @@ static func floor_mesh(ln: RefCounted) -> ArrayMesh:
 	# The ideal line.
 	var turn: float = ln.length if ln.second < 0 else float(ln.segments[ln.second]["s0"])
 	_strip(st, ln, 0.0, turn, -0.13, 0.13, 0.017, PAINT, GLOW_PAINT)
-	_strip(st, ln, turn, ln.length, -0.16, 0.16, 0.018, DriftDress.ARROW, GLOW_PAINT)
+	# The second lap's in dashes, so that the first one's is the road to take.
+	var dash := turn
+	while dash < ln.length:
+		_strip(st, ln, dash, minf(dash + 1.6, ln.length), -0.13, 0.13, 0.018, DriftDress.ARROW, GLOW_PAINT)
+		dash += 3.4
 	# Start and finish: a checker across the line.
 	for s0 in [0.4, ln.length - 1.4]:
 		for i in 8:
