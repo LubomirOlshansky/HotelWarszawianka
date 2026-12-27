@@ -335,7 +335,9 @@ const TOTAL := 43589
 ## 346009e5, in (3, -1), (2, -1) and (1, -1): landmark +1214 (own walls, the podium's kerb, mast feet, car park gates) in
 ## place of lod2 -1154, building -80, small_building -80, pocket -198 and fence -8 (now soft): 42132 → 41826 (-306),
 ## `--record`; CI's fresh bake compares the paths.
-const TOTAL_TYPED := 49458
+## 2026-12-27 house batch 1 joined on the squares' ground: the three changes above add up exactly, -1471 -306 -550
+## (#2215, #2212, #2192, #2205 and #2180 move no face in SECTORS): 49458 → 47131, `--record` on a fresh bake.
+const TOTAL_TYPED := 47131
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).
