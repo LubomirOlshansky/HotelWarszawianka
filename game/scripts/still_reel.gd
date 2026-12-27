@@ -62,6 +62,7 @@ const MotoModels := preload("res://scripts/moto_models.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const MatchShow := preload("res://scripts/match_show.gd")
 const MatchUltras := preload("res://scripts/match_ultras.gd")
+const MatchBear := preload("res://scripts/match_bear.gd")
 const RaveShow := preload("res://scripts/rave_show.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const TramFleet := preload("res://scripts/tram_fleet.gd")
@@ -145,6 +146,7 @@ func setup(spec: Dictionary, map: Node) -> void:
 	var winter: bool = spec.get("season", "") == "winter"
 	if winter:
 		Winter.bare_trees(map)
+		Winter.snowy_edge(map)
 	for d: Dictionary in spec["movers"]:
 		for one: Dictionary in _train(d):
 			movers.append(_mover(one.merged({"winter": winter})))
@@ -166,7 +168,8 @@ func setup(spec: Dictionary, map: Node) -> void:
 		_tyre_marks(spec["marks"])
 	_build_pools()
 	if spec.has("match") and map != null:
-		_show = MatchUltras.new() if (spec["match"] as Dictionary).has("flares") else MatchShow.new()
+		var day: Dictionary = spec["match"]
+		_show = MatchBear.new() if day.has("bear") else (MatchUltras.new() if day.has("flares") else MatchShow.new())
 		add_child(_show)
 		_show.call("setup", spec["match"], map)
 	elif spec.has("rave") and map != null:
