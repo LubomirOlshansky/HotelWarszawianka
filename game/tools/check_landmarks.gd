@@ -96,6 +96,7 @@ const MODEL_APPROACH := {
 	"m37": [Vector2(2037, -1511), Vector2(2037, -1493), 9.0],
 	"m38": [Vector2(-2137, 308), Vector2(-2142, 291), 12.0],
 	"m39": [Vector2(-2213, 331), Vector2(-2217, 313), 9.0],
+	"gdanska_huts": [Vector2(-1976.3, -2727.8), Vector2(-1976.0, -2710.0), 2.0],  # 4.6 m brick huts: from further off the station yard stops the heli first
 	"m40": [Vector2(-1082, 1560), Vector2(-1082, 1542), 7.0],
 }
 
@@ -312,7 +313,7 @@ func _fly_checks() -> int:
 						top_at = Vector2(x, z)
 		if info["key"] in ["elektrownia", "stadion_pkp", "ostrogski", "mpw", "equator2", "bulwary_pawilony", "bulwary_bary", "umschlagplatz", "pomnik_wschod", "obeliski"]:
 			c = top_at  # open yards, platforms, rows along the river (Ostrogski's courtyard between its two blocks), Umschlagplatz's open enclosure, the Eastern memorial's long low track, the two obelisks 350 m apart: the box's middle is air, aim at the tallest cell
-		if info["key"] in ["urzad_marszalkowski", "arte_praga", "medyczna"]:
+		if info["key"] in ["urzad_marszalkowski", "arte_praga", "medyczna", "stawki_triangle"]:
 			c = top_at  # Aim at the building itself where the box includes a court or other roofs.
 		if info["key"] in ["port_halls", "szarytki_zaulek"]:
 			c = top_at  # the box's middle is open yard: the heli passed only by sliding 26 m past it into a wall; with the firmer brakes (ADR-0026) it hovers in the yard, so aim at the building
@@ -363,6 +364,8 @@ func _fly_checks() -> int:
 			alt = 2.5  # the six halls stand 3.4-7.4 m: the 6 m floor flies over most of them (before ADR-0026 the slow brakes slid it into the 7.4 m workshop)
 		elif info["key"] == "zoo_akwarium":
 			alt = 4.5  # The aquarium's 6.3 m roof is within STEP of the default 6 m approach.
+		elif info["key"] == "carwash_slominskiego":
+			alt = 2.0  # a one-storey shed (5.5 m to the top): the 6 m floor flies over it
 		elif LOW_MONUMENTS.has(info["key"]):
 			alt = LOW_MONUMENTS[info["key"]]
 		var dir := Vector2(1, 0.35).normalized()
