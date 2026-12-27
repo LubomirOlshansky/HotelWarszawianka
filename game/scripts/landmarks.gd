@@ -2602,6 +2602,7 @@ const PARTS: Array[String] = [
 	"skyline",
 	"smolna_north",
 	"srodmiescie",
+	"srodmiescie_south",
 	"ujazdow",
 	"uw_campus",
 	"wiecha_swieta",
