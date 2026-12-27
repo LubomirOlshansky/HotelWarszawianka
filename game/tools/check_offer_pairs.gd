@@ -125,6 +125,8 @@ func _run() -> void:
 			await _clear()
 		await _play_now()
 		await _play_end_card()
+		await _play_seen()
+		await _play_past_prompt()
 		await _rows()
 	if part != "runs":
 		await _moments()
@@ -574,6 +576,69 @@ func _play_end_card() -> void:
 	if not fm._play.open_up() and not fm._play.folded:
 		_fail("PLAY NOW after an end card", "it did not come back (%s)" % _why())
 	fm.close()
+
+
+## The statistics hear "shown" once an opening, on the map's very first list and when folded strips are opened, and
+## before any START.
+func _play_seen() -> void:
+	cells += 1
+	_career("")
+	var stats: Node = g.play_stats
+	var begun: bool = stats._begun
+	var mode: int = stats.mode
+	stats._begun = true
+	stats.mode = stats.Mode.LOG
+	stats.tracked.clear()
+	hud.full_map.free()  # the game's very first map, joined to the statistics as it opens
+	hud.full_map = null
+	var shown := func() -> int:
+		return stats.tracked.filter(func(e: Dictionary) -> bool: return e.event == "play_now" and e.props.how == "shown").size()
+	g._open_full_map()
+	var fm: Control = hud.full_map
+	_expect_seen(shown.call(), 1, "opened with its posters")
+	fm._play.fold(true)
+	fm.close()
+	stats.tracked.clear()
+	g._open_full_map()
+	_expect_seen(shown.call(), 0, "opened folded")
+	for i in 2:
+		fm._play.fold(false)
+		await process_frame
+		_expect_seen(shown.call(), 1, "its strips opened, time %d" % (i + 1))
+		fm._play.fold(true)
+	fm._play.fold(false)
+	fm.close()
+	stats._begun = begun
+	stats.mode = mode
+
+
+func _expect_seen(got: int, want: int, how: String) -> void:
+	if got != want:
+		_fail("PLAY NOW in the statistics", "%s: shown %d times, want %d" % [how, got, want])
+
+
+## A street rival's challenge that nobody answered is up: START on another race begins that race.
+func _play_past_prompt() -> void:
+	cells += 1
+	_career("")
+	_pacing_shut()
+	var race := {}
+	for x: Dictionary in _pool():
+		if str(x["id"]).begins_with("rival_"):
+			race = x
+	if race.is_empty():
+		_fail("PLAY NOW over a street rival's prompt", "no race on offer (%s)" % _why())
+		return
+	g.rivals.rival = 0
+	g.rivals.state = Rivals.State.PROMPT
+	hud.full_map._play_start(race)
+	var n := 0
+	while not g.rivals.racing() and n < PATIENCE:
+		await process_frame
+		n += 1
+	if not g.rivals.racing():
+		_fail("PLAY NOW over a street rival's prompt", "START does not begin the race (%s)" % _why())
+	await _clear()
 
 
 func _pool() -> Array[Dictionary]:

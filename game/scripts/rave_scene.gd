@@ -304,7 +304,7 @@ func _pose_boat() -> void:
 	_boat.position = Vector3(lerpf(BOAT.x, BOAT.y, u), RIVER + 0.02 * sin(_age * 1.7), BOAT.z)
 	var lit := part >= Part.LIGHT
 	for i in 2:
-		_beacons[i].visible = lit and int(_age * 4.0) % 2 == i
+		_beacons[i].visible = lit and (Access.calm or int(_age * 4.0) % 2 == i)  # calm: both burn steady
 	_beam.visible = lit
 	_search.visible = lit
 	if lit:
@@ -391,7 +391,7 @@ static func _along(from: Vector3, to: Vector3, eye: Vector3) -> Transform3D:
 
 
 func _pose_lights() -> void:
-	var kick := pow(1.0 - fposmod(_beats, 1.0), 2.5)
+	var kick := 0.0 if Access.calm else pow(1.0 - fposmod(_beats, 1.0), 2.5)
 	var silent := part == Part.SILENCE
 	var cold := part >= Part.LIGHT and part != Part.DROP
 	_stage_light.light_color = Color("#ff6a52") if not silent else Color("#7f8fb8")
@@ -407,7 +407,7 @@ func _pose_lights() -> void:
 		var x := (i - 3.5) * 0.85
 		var swing := sin(_beats * PI * 0.25 + i * 0.9) * 5.0
 		var to := Vector3(x * 2.6 + swing, 0.2 if i % 2 == 0 else 7.0, 13.0)
-		var power := 0.0 if silent else (0.35 + 0.65 * kick) if (int(_beats) + i) % 2 == 0 else 0.12
+		var power := 0.0 if silent else 0.4 if Access.calm else (0.35 + 0.65 * kick) if (int(_beats) + i) % 2 == 0 else 0.12
 		_shafts.set_instance_transform(i, _along(Vector3(x, 5.9, 1.5), to, _eye))
 		_shafts.set_instance_color(i, (Color("#ff4a36") if i % 3 != 0 else Color("#ffe9d8")) * Color(1, 1, 1, power))
 
@@ -558,7 +558,7 @@ func _look() -> void:
 	if eye.y < 4.0:  # down there somebody holds the camera
 		var alive := 0.3 if part == Part.SILENCE else 1.0
 		var hit := 0.0 if part == Part.SILENCE else pow(1.0 - fposmod(_beats, 1.0), 3.0)
-		eye += Vector3(sin(_age * 2.3), sin(_age * 3.1 + 1.0) - 0.9 * hit, 0.0) * 0.03 * alive
+		eye += Vector3(sin(_age * 2.3), sin(_age * 3.1 + 1.0) - 0.9 * hit, 0.0) * 0.03 * alive * Access.shake()
 	_eye = eye
 	_city.rotation.y = CITY_TURN if part == Part.DROP and eye.z > 47.0 else 0.0
 	_cam.projection = Camera3D.PROJECTION_PERSPECTIVE

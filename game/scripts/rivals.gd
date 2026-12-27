@@ -2271,6 +2271,13 @@ func start_called(i: int) -> bool:
 	return true
 
 
+## A street rival's challenge that nobody answered goes: the player pressed START on something (play_start.gd).
+func drop_prompt() -> void:
+	if state == State.PROMPT:
+		state = State.CRUISE
+		hud.hide_challenge()
+
+
 ## Rival `i` can be called out now (`call_out`, `start_called`).
 func _may_call(i: int) -> bool:
 	if i < 0 or i >= _drivers.size() or flying or state != State.CRUISE or _caller >= 0:
