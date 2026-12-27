@@ -357,6 +357,8 @@ func _fly_checks() -> int:
 			alt = 20.0  # the hotel stands 31.5-40 m; its west link meets PZU Tower, whose 92 m cell at the seam would lift the heli over it
 		elif info["key"] == "cyfryzacja":
 			alt = 12.0  # the ministry stands 16.65 m; its west end is a few metres from Centrum Królewska, whose 54 m cell would lift the heli over it
+		elif info["key"] == "towarowa25":
+			alt = 5.0  # the low block stands 8.7 m; the 36 m office behind it shares its box and would lift the heli over it
 		elif info["key"] == "wschodnia_podm":
 			alt = 4.0  # the suburban hall stands 4.3-4.8 m to its eaves (folds 7.1 m); the 14 m Koleje Mazowieckie office in its box lifts the default over it
 		elif info["key"] == "port_halls":

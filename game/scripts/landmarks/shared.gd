@@ -871,6 +871,9 @@ const SKINS := [
 	# Both Proximos and Wronia 31 are whole models since 2026-12-24 (landmarks/daszynski.gd).
 	{"key": "proximo1", "osm": "Proximo I", "hull": true, "model": true, "photo_front": "b5886", "mode": M_GLASS, "wall": "#454b50", "roof": "#6d7377"},
 	{"key": "proximo2", "osm": "Proximo II", "hull": true, "model": true, "mode": M_GLASS, "wall": "#454b50", "roof": "#596168"},
+	# Towarowa 25: the tall office with the round glass end (at) and the low block in front (daszynski.gd, 2026-12-26).
+	{"key": "towarowa25a", "at": [Vector2(-2861.0, 345.0)], "model": true, "mode": M_GLASS, "wall": "#dcdedd", "roof": "#8a7f7a"},
+	{"key": "towarowa25", "at": [Vector2(-2834.0, 330.0)], "model": true, "mode": M_GLASS, "wall": "#cfcfca", "roof": "#625e5b"},
 	{"key": "wronia31", "at": [Vector2(-2627.0, 193.0)], "model": true, "mode": M_GLASS, "wall": "#46535e", "roof": "#7a7b62"},
 	# The white homes with balconies behind it (3D Tiles 2026-12-24): off-white plaster, sandy roofs.
 	# Kaskada by Rondo ONZ: the whole model takes its street block's place.
