@@ -15,6 +15,8 @@ extends SceneTree
 ##     2026-12-05 (F: drive in at a beach, sink, come back): its gaps are counted as "beach", not
 ##     failed, and fewer than NATURAL_OPEN of the natural bank's probed metres open fails (a
 ##     wall back on the sand, the invisible one that stood there before).
+##     The Palace's five fountains (palace_basins.gd) also stop the car at their drawn stone: from
+##     sixteen sides the wall stands within RIM_NEAR of the rim's outer edge.
 ##  2. Bridge decks over the water: every 2 m along each deck piece, the box steps sideways off
 ##     the piece (and past its ends) at deck height; where nothing stops it and drive_height
 ##     then drops it onto the water, it fell off the bridge: a deck gap.
@@ -43,12 +45,15 @@ const MapBuilder := preload("res://scripts/map_builder.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Car := preload("res://scripts/car.gd")
+const PalaceBasins := preload("res://scripts/palace_basins.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 
 ## The car's collision box (car.gd) and how far it is lifted off the ground.
 const BOX := Vector3(1.8, 1.2, 4.0)
 const BOX_LIFT := 0.8
 const STEP := 0.5
+## How far a Palace fountain's wall may stand from the rim's outer edge (m).
+const RIM_NEAR := 0.1
 ## Water bodies under this area are ponds (tools/bake_water.py's RIVER_AREA).
 const RIVER_AREA := 20000.0
 ## 91 km/h: the user's screenshot.
@@ -123,6 +128,7 @@ func _physics_process(_delta: float) -> bool:
 		space = map.get_world_3d().direct_space_state
 		var t := Time.get_ticks_msec()
 		_check_edges()
+		_check_basin_rims()
 		_check_decks()
 		_check_walkers()
 		_check_tunnel_lanes()
@@ -238,6 +244,25 @@ func _check_edges() -> void:
 	for pl in places:
 		print("   %-12s %5.0f m at %6.0f, %6.0f" % [pl[0], pl[1], pl[2].x, pl[2].y])
 	_failures += places.size()
+
+
+## The Palace's fountains: a ray at bumper height from a metre outside each rim meets the wall at the stone.
+func _check_basin_rims() -> void:
+	var worst := 0.0
+	for basin in PalaceBasins.ALL:
+		var c: Vector2 = basin["c"]
+		var r: float = basin["r"]
+		for i in 16:
+			var out := Vector2.from_angle(TAU * i / 16.0)
+			var from := c + out * (r + 1.0)
+			var y: float = map.terrain_height(from.x, from.y) + BOX_LIFT
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(from.x, y, from.y), Vector3(c.x, y, c.y), 1))
+			var at := INF if hit.is_empty() else Vector2(hit["position"].x, hit["position"].z).distance_to(c)
+			worst = maxf(worst, absf(at - r))
+			if absf(at - r) > RIM_NEAR:
+				print("   FAIL: fountain %s, side %d: the wall is %.2f m from its middle, the stone at %.2f" % [basin["key"], i, at, r])
+				_failures += 1
+	print("   the Palace's fountains: walls within %.2f m of the stone (limit %.2f)" % [worst, RIM_NEAR])
 
 
 ## The car's box driven at `p` from the land, straight on and 40° either side, starting 2.5 to

@@ -12128,6 +12128,9 @@ func _build_shore() -> void:
 		if int(line[2]) != 0:
 			continue
 		var poly: PackedVector2Array = line[0]
+		var basin := PalaceBasins.at((line[3] as Rect2).get_center())
+		if not basin.is_empty():
+			poly = PalaceBasins.rim_ring(basin)   # the stone palace_fountains.gd draws, not the map's outline
 		for i in poly.size() - 1:
 			var a := poly[i]
 			var b := poly[i + 1]
