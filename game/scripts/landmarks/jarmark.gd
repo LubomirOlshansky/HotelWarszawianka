@@ -226,6 +226,8 @@ const JM_LINES := [[158.0, 0.0, 60.0], [259.0, -3.0, 80.0], [90.5, 46.0, 95.0]]
 ## Kept clear of parked cars besides JM_PAVED: the Plac Centralny part, [u0, u1, v0, v1] (its chalets, rides
 ## and kit objects span u 14-147, v -24-135; v from -9.5 so Marszałkowska's own parking lane stays).
 const JM_PARK_FREE := [[10.0, 147.0, -9.5, 140.0]]
+## Two ticket booths of the car park, mapped as buildings (u, v): the market covers their ground.
+const JM_OLD_BOOTHS := [Vector2(207.1, 26.1), Vector2(256.6, 24.5)]
 ## The car park's old bay lines that still show in the aisles (v).
 const JM_BAYS := [17.0, 40.0, 60.0]
 ## The tower carousel's carrier at its top (metres over the ground); jarmark_rides.gd runs it down to the base.
@@ -281,6 +283,10 @@ func _find_jarmark() -> void:
 		zones.append(_rect(h[0], h[1], big, big))
 	for c: Vector2 in [JM_TREE, JM_CAROUSEL, JM_TOWER, JM_TEACUPS, JM_SANTA, JM_KURANT, JM_STAGE, JM_FOODZONE, JM_ENTRY_TREE]:
 		zones.append(_rect(c.x, c.y, 4.0, 4.0))
+	# The old car park's booths, still mapped as buildings: plain tan boxes in the middle of the aisles
+	# (F, 2026-12-26). The market stands there now, so they go.
+	for c: Vector2 in JM_OLD_BOOTHS:
+		zones.append(_rect(c.x, c.y, 2.4, 2.4))
 	_add_site("jarmark", zones)
 	# The cars that park on Plac Defilad the rest of the year, and the trees in the rides' way.
 	for p: Array in JM_PAVED:
@@ -487,7 +493,7 @@ func _jm_kit_objects() -> void:
 				elif an == "g":
 					args.append(g)
 				elif not put_arg and int(d["type"]) == TYPE_VECTOR2 and bld == "cabin":
-					args.append(Vector2(1.5, 1.2))
+					args.append(Vector2(1.15, 1.2))
 				elif not put_arg and int(d["type"]) == TYPE_INT:
 					args.append(e[4])
 					put_arg = true
@@ -1128,6 +1134,19 @@ func _jm_stage(at: Vector2) -> void:
 	for su: float in [-hu + 0.15, hu - 0.15]:
 		_lbox(su, 0.0, 0.15, hv, g, g + 4.97, JM_WHITE, M_STONE, JM_WHITE)
 	_lbox(0.0, 0.0, hu + 0.2, hv + 0.2, g + 5.0, g + 5.5, JM_WHITE, M_STONE, Color("#dcdad4"))
+	# A red and white striped tent roof: from above the flat white slab read as a nameless box
+	# (F, 2026-12-26). The name stands on it for the camera too, besides the gold one on the front.
+	_gable(hu + 0.2, -hu - 0.2, 0.0, hv + 0.35, g + 5.5, 1.5, JM_WHITE, JM_WHITE.darkened(0.08), true)
+	var step := (2.0 * hu + 0.4) / 9.0
+	for k in 4:
+		var u0 := -hu - 0.2 + step * (2.0 * float(k) + 1.0)
+		for side: float in [-1.0, 1.0]:
+			var pts: Array[Vector3] = []
+			for q: Vector3 in [Vector3(u0, side, 5.55), Vector3(u0 + step, side, 5.55), Vector3(u0 + step, 0.0, 7.05), Vector3(u0, 0.0, 7.05)]:
+				var at_w := _w(q.x, q.y * (hv + 0.33))
+				pts.append(Vector3(at_w.x, g + q.z, at_w.y))
+			_mode = M_STONE
+			_quad(pts[0], pts[1], pts[2], pts[3], Vector3(_b.x * side, 2.0, _b.y * side).normalized(), JM_RED)
 	_no_roof = true
 	_jm_bar(-hu, -hv - 0.25, g + 4.8, hu, -hv - 0.25, g + 4.8, 0.22, JM_LED, M_LAMP)
 	for su: float in [-hu, hu]:
@@ -1135,6 +1154,9 @@ func _jm_stage(at: Vector2) -> void:
 	_no_roof = false
 	_jm_word("SCENA", 0.0, -hv - 0.2, g + 5.5, 1.1, JM_GOLD, M_LAMP)
 	_collide(_rect(0.0, 0.0, hu + 0.2, hv + 0.2))
+	var world := _o
+	_jm_frame()
+	JmKit.roof_sign(self, world, _a.angle(), g, 7.0, "SCENA", JM_RED.darkened(0.35), 1.1)
 	_jm_frame()
 	_jm_ledtree(at.x - 9.0, at.y - 3.0, 3.8)
 	_jm_ledtree(at.x + 9.0, at.y - 3.0, 3.8)

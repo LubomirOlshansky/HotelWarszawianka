@@ -1,159 +1,139 @@
-# Arkadka (Westfield Arkadia): spec
+# Arkadka · Westfield Arkadia, al. Jana Pawła II 82 · centre (−2692, −2555), east of the avenue, facing southwest to Rondo Radosława · sign in refs/arkadia/street/map_281224327038866.jpg
 
-Site key `arkadia` in `game/scripts/landmarks.gd` (`_build_arkadia` and its helpers
-`_arkadia_entrance`, `_arkadia_tower`, `_arkadia_rotunda`, `_arkadia_office`, `_arkadia_wing`,
-`_arkadia_plaza`). The Forest next door has its own spec, `forest.md`.
+## Identity
 
-- First built 2026-11-01 in a cloud thread from the OpenStreetMap outline alone (158 points, about
-  300 x 330 m, 10.9 m in OSM, 21 m built) with a guessed glass rotunda on the roof.
-- **Rebuilt 2026-11-03 from F's ten photos** (F: "Westfield Arkadia can be better"): four aerials of
-  the plaza side (summer, autumn, a drone frame from the south, the old 2004 aerial), the entrance at
-  street level, the sign tower behind the letter sign, the night open-air cinema on the lawns, the
-  office wing from the tram stop, and the plaza with the playground from the south-east. The photos
-  are F's own reference set; they are not stored in the repo. The real names are never shown: the
-  parodies are in section 5.
+Site `arkadia` lives in `game/scripts/landmarks/arkadia.gd`. The neon names are parodies.
 
-## 1. Identity (what the photos show, in order of what a player sees first)
+1. The silver hall rises above a long glass street, dark planted roofs and rows of mechanical equipment.
+2. Six gables fan out from three curved entrance bays on the fountain circle.
+3. The tower carries shop names, a lit diamond, the screen and the red and white name box.
+4. The avenue bends twice under projecting square caps. A striped brown café drum ends the red brick return.
+5. The office glass and the glazed roof drum meet the fan on the west. Two big sheds step down to a working yard on the railway side.
 
-1. **The round plaza** in front of the south-west entrance: a paved circle, the fountain in its
-   middle (OSM `fountain` surface at (-2761, -2443), r 11 m), lawns and paths running down to Rondo
-   Radosława.
-2. **The sign tower** at the plaza's north-west corner: a pale rendered base with a big screen on its
-   plaza face, a shaft of grey corner piers round dark louvres carrying three shop logo panels, and a
-   sign box on four posts at the top with the mall's name in red over ARKADKA in white.
-3. **The entrance**: a glass wall between four stone piers in three bays, each bay with a low dark
-   canopy (planted on top) and a deep pale cornice near the top; the name over the middle bay. The
-   OSM outline curves round the plaza (a 29.5 m arc from the tower to the south-east wing), so the
-   front is built as that arc; behind it **six glass gables fan out** over the entrance hall (the
-   "sawtooth" skylights of the aerials).
-4. **The dark glass office wing** on the left (west, along Jana Pawła II), four storeys, pale floor
-   slabs, a line of cypresses along its south face (OSM).
-5. **The brick and render wing** on the right (the south-east face along the expressway), with **the
-   rotunda** on its corner: a glass ground floor under yellow café awnings, a rendered drum, a pale
-   cornice ring. Terracotta brick boxes between pale render pilasters along the wing.
-6. **The roof**: the main block's deck with the roof car park, three skylight strips with glass
-   pyramids, stair cores and floodlights (kept from the first build; the aerials show the deck full of
-   plant and the old aerial shows the parked rows).
-7. **The big letter sign** by the lawns at the foot of the paths towards the rondo: red letters on a
-   long grey plinth with ARKADKA in white.
+## Massing
 
-## 2. Massing (game metres; x east, z south)
+3D check: refs/arkadia/3dtiles/arkadia_top.png 2026-12-26
 
-| Part | Plan | Height |
-| --- | --- | --- |
-| Main block | OSM outline `_simplify`d 1.5 m, less the plaza circle (r 29.5 m round the fountain), the office box and the wing strip | 21 m (ARKADIA_TOP), parapet 1.1 m |
-| Office wing | outline inside x -2860..-2796, z -2600..-2440 | 18 m, cornice to 18.9 m |
-| Brick wing | outline inside a strip 12 m out and 26 m in from the line (-2700, -2404) → (-2545, -2517), 52 m deep at its west end (the low block between the rotunda and the entrance) | 13.6 m, parapet 0.9 m |
-| Rotunda | circle r 13 m at (-2705, -2413) | 13.4 m, roof plant drum r 6 m to 15.6 m |
-| Sign tower | 12 x 12 m square at (-2779, -2466), square to the office wing | base 14 m, shaft 41 m, posts to 42.6 m, sign box 15.2 m square 42.6..49.4 m |
-| Entrance | ring sector r 29.1..31.5 m, from -104° to +4° round the fountain (plan angles, 0° east, -90° north) | 20 m glass, piers 21.6 m |
-| Gables | six, radial, r 32.5..63.5 m, 6 m wide | 21 → 25.2 m ridge |
-| Letter sign | 10.4 x 2 m plinth on the lawns' flowerbed at (-2797, -2361), facing the rondo's flag | 1.9 m |
+Read h000 through h315 at 45° intervals, north up on the top view. Heading means where the camera looks.
+The sides table uses game yaw. The plan below uses x east, z south, in metres. The one-metre
+`roof_grid` and `levels` in `tools/massing_parts.py` read `game/map/lod2.bin` over
+(-2880,-2760) to (-2520,-2380). The seven large bands average 8.8, 17.0, 20.5,
+23.2, 25.0, 28.6 and 33.9 m above the lowest ground. Coordinates are rounded at the changes
+in level. Where the laser merges equipment with its deck, the top and obliques separate them.
 
-## 3. Facade, base to top
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| Whole mall | One OSM outline, 158 points, 10.9 m tag | Many steps, service lane down west side, open plaza terrace | fixed with separate roof plates and street collision |
+| Yard | 9 m along z -2728 to -2692, 10 m western return | Open apron with two sheds, garden stock and loading bays | fixed with low perimeter and ramp cut |
+| Garden centre | x -2796 to -2731, z -2715 to -2698 | White lantern and narrower west leg | fixed at 17.5 m with long blue inset |
+| Northwest hall | x -2826 to -2732, z -2698 to -2650, two steps south to -2627 | Grey sheet hall and rows of vents | fixed at 17 m |
+| North link | x -2732 to -2699, z -2706 to -2650 | Offset link and high head | fixed in steps of 19, 21.3, 22 and 24.8 m |
+| Northeast hall | x -2715 to -2539, z -2692 to -2650 | Long pale hall with deeper east end | fixed at 17.2 m with 34 × 14 m return to 18.2 m |
+| Planted strip | z -2650 to -2604, 21 m, two 25 m heads | Brown-green beds and aligned vents | fixed at 20.7 m with raised walks |
+| Glass street | x -2748 to -2587 at z -2595, two peaks near -2703 and -2631 | Long gallery with two pointed cross bays | fixed with 23 m curb, 25.4 m vaults and 27.2 m peaks |
+| West shell | quarter circle round (-2755,-2578), r 22 | Green glass sweeps up to outer rim | fixed in three courses to 26.8 m |
+| East folds | x -2587 to -2565, z -2590 to -2549 | Four paired folds between round ends in h270 and top | fixed with alternating glass and pale facets |
+| Central hall | x -2748 to -2635, z -2579 to -2531, 5461 m² in high band | Single silver box with four ranks of plant | fixed at 34 m with raised coping |
+| South plant | Between z -2531 and -2503 | Triangular setbacks behind fan | fixed at 25.1 and 28.2 m |
+| Entrance | 29.5 m radius around (-2761,-2443) | Three bays, six pitched strips on a wider fan | fixed to the 28.6 m level, arc retained |
+| West wing | Office front near z -2478, plant deck west of -2789 | Four storeys, dense plant, sedum square, raised service head | fixed with 21 m deck, 23.7 m walks and 28/31 m head |
+| West drum | (-2769,-2534) with lenses to north | Two small ovals and longer framed light to south | fixed with a 12.2 m radius drum and glazed shoulder |
+| Southeast | 21 m deck cut by 23–25 m strips | Four white-framed vaults and branching service corridors | fixed on the two avenue bearings |
+| Turrets | (-2693,-2405), (-2653,-2428), (-2607,-2455), (-2556,-2499) | Four projecting cap roofs | fixed at 24.6, 25, 26.8 and 26.5 m |
+| Café | Rounded OSM return at (-2720,-2429) | Brown striped drum with thin silver rim | fixed with r 9.2 m and roof at 20.9 m |
+| Sign tower | Tall isolated return by plaza | Louvred shaft and name box on posts | fixed to charcoal at the existing place (-2779,-2466), 49.4 m, to keep moving screen aligned |
+| Lawn sign | Beyond main footprint | Low plinth on walk to rondo | match (-2797,-2361) and expanded site box |
+| South of road | Separate high roof near (-2545,-2400) | Flats across the avenue | not ours, outside the mall outline |
 
-- **Main block**: 0..5.6 m shop glass lit from inside (M_PAVILION #a9c6d2); 5.6..20 m pale panels
-  #dcdbd5 with a row of punched windows (M_SKIN S_PUNCHED); 20..21 m grey cornice #b9bab6.
-- **Entrance**: glass #a3c2cf (M_PAVILION) on the arc; four stone piers #cbb38e 3 m wide, 1.2 m proud,
-  at the arc's ends and thirds; per bay a low canopy 4.6 m deep at 5.0..5.6 m (#3a3f44, green top
-  #6f9a4a) and an upper cornice 5 m deep at 18.4..19.6 m (#ece9e1). ZACHODNIE POLE (red, scale 0.62)
-  at 13 m and ARKADKA (white, 0.42) at 10.6 m over the middle bay, facing the fountain.
-- **Office wing**: dark glass #2d3a44 (M_SKIN S_DARK), floor slabs #c9ccce 0.35 m proud at 4.6, 9.0 and
-  13.4 m, dark cornice #22292f.
-- **Brick wing**: shop glass 0..4.8 m, brick #a9583c 4.8..12.6 m, render cornice #dcc9a6 12.6..13.6 m;
-  on its street face's long edges a render pilaster 4.4 m wide every 22 m (0.35 m proud, to 13.9 m)
-  and yellow awnings #f2c230 (7.6 m wide, 3 m deep, sloping 0.9 m, 0.4 m valance) on the bays
-  15..60 m from the rotunda.
-- **Rotunda**: glass 0..4.6 m, render drum #dcc9a6 with punched windows to 12.4 m, cornice ring r 13.7 m
-  to 13.4 m, parapet, six yellow awnings (6.4 m) round its outer side (40°..190°).
-- **Sign tower**: base #c8c9c6; shaft louvres #30353a (M_SKIN S_FINS) inset 0.7 m inside grey corner
-  piers #9a9da0 (1.5 m square); sign box #d7d8d6. On all four faces of the box: ZACHODNIE POLE (red,
-  0.72) at 46 m over ARKADKA (white, 0.5) at 43.6 m. On the south (plaza) and east (entrance) faces of
-  the shaft: a white panel at 33..37.6 m with KARFUREK (blue), MERLINEK's green triangle (lit) at
-  27..31.4 m over MERLINEK (green), KINO SITKO (orange) at 20.4 m. The screen: 9.2 x 10.6 m pink lit
-  panel (M_LAMP #d93d8e) on the base's south face with PROMOCJA in white.
+## Facade
 
-## 4. Roof
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| Entrance | SW plaza | 315 | refs/arkadia/street/map_281224327038866.jpg refs/arkadia/street/map_414058913360175.jpg | yes | Pale piers, glazed arc, low canopies and screen under tower signs |
+| Café | S plaza | 0 | refs/arkadia/street/map_1174006579713118.jpg refs/arkadia/street/map_185356240124179.jpg refs/arkadia/street/map_414058913360175.jpg | yes | Brown brick with fine stripes, straight window heads, square lights and yellow summer awnings |
+| Brick return | SW | 315 | refs/arkadia/street/map_6295352300490972.jpg refs/arkadia/street/map_904915823403018.jpg | yes | Dark red steps towards tall three-column glazing under silver overhang |
+| Avenue | SE | 45 | refs/slominskiego_s/street/map_956632480697790.jpg refs/slominskiego_s/street/map_3098738193651877.jpg refs/arkadia/street/map_385854922661565.jpg | yes | Caps, cream sign bands, brick piers and tall dark bays. Intermediate counts are a guess from h315 |
+| Back | E | 90 | refs/slominskiego_n/street/map_477762213446899.jpg refs/slominskiego_n/street/map_176080337807068.jpg | yes | Pale stripes, large signs, dark grille groups and railings |
+| Service | N | 180 | refs/arkadia/street/map_1869155927597466.jpg | no | Ramp, rail and dark opening. Exact stair layout and the rest of the pier spacing are a guess from h180 |
+| Office | S | 0 | refs/arkadia/street/map_138455138276498.jpg refs/arkadia/street/map_281224327038866.jpg | yes | Dark horizontal office glass to the left of the screen |
+| Service lane | W | 270 | none (no close west street view in the supplied pack) | no | Guess continuing the brick sign bays above a low grille run, with the west setback from h090 |
 
-Main deck #77797a with its parapet; three skylight strips (10 m wide glass with 18 m pyramids 3.8 m
-high) across the deck, 70 m apart; four 8 m stair cores; floodlight masts on a 45 m grid (max 40);
-up to 1500 parked cars in back-to-back rows (55 % fill, seeded), straight into the mesh and not the
-roof grid. Since the rebuild the deck is the main block's biggest piece less the entrance hall's
-sector (r 66 m), so no car or mast stands on the office wing, the brick wing or the gables. The lower
-wings' roofs are plain grey with a parapet.
+The avenue rhythm from the café eastward is turret, four bays, turret, five bays, turret,
+six bays, turret. Each has three panes across, two glazed levels and a cream sign field.
+The west return groups five, seven and six bays. The office front has seventeen bays across
+four floors. At the drum the roof and band curve, while the upper windows have straight
+transoms in the close photos. The ramp photo looks east from (-2806,-2722).
+The descending strip at x -2633 to -2603 follows the laser on the north edge.
 
-## 5. Colour, material and names
+## Roof
 
-| Part | Colour | Material code |
-| --- | --- | --- |
-| Shop storey, entrance glass | #a9c6d2, #a3c2cf | M_PAVILION |
-| Main block panels | #dcdbd5 | M_SKIN S_PUNCHED |
-| Stone piers | #cbb38e | M_STONE |
-| Office wing | #2d3a44 | M_SKIN S_DARK |
-| Brick, render | #a9583c, #dcc9a6 | M_STONE |
-| Awnings | #f2c230 | M_STONE |
-| Tower louvres, piers, box | #30353a, #9a9da0, #d7d8d6 | M_SKIN S_FINS, M_STONE |
-| Screen, MERLINEK triangle | #d93d8e, #3fae49 | M_LAMP |
-| Gables | #a7c8d6 | M_GLASS_ROOF |
+The large fields carry the silhouette. The central hall has four banks divided into three groups
+each, with silver feeds, intake tops and dark bases. Five beds behind the gallery carry rows of
+small vents. The northern halls have aligned skylights, with taller exhausts towards the planted
+strip. The apron holds sheds, timber, blue covers and three lorries. The east wing has raised
+stair heads. The western square and the three southeast fields leave sedum visible between
+pipe runs. The fan ends at the curved edge of the high mechanical terrace. There is no roof parking.
 
-Names (warsaw-tone: parodies only):
+## Colour and material
 
-| Real | In game | Why |
-| --- | --- | --- |
-| Westfield | ZACHODNIE POLE | "west field" said in Polish |
-| Arkadia | ARKADKA | the first build's diminutive, kept |
-| Carrefour | KARFUREK | the hypermarket, spelt the way it is said, made small |
-| Leroy Merlin | MERLINEK (and a plain green triangle) | the DIY store's wizard, made small |
-| Cinema City | KINO SITKO | "sitko" is a sieve: the city's cinema as a sieve |
-| the screen's advert | PROMOCJA | a generic word |
+The daylight photos give warm pink brick #bd806b, cream #e2cfaa and blue-black frames #2d3a44.
+Sedum starts at #776c50 and zinc at #bbbcb9. Metal, walls and plant use M_STONE.
+Glass roofs use M_GLASS_ROOF with actual ribs, folds and curbs for contrast. Shop and office panes
+use M_PANE. The tower retains the M_SKIN fins. In-game words are ZACHODNIE POLE, ARKADKA,
+KARFUREK, GEOBENT and NOSE AGENCY. The moving screen plays the existing game promo.
 
-Neon words are in `neon_signs.gd` LANDMARK_WORDS.
+## Ground and collision
 
-## 6. Ground, collision and night
+Collision follows the main wall with the plaza circle removed, the service apron and access,
+turrets, drum, tower and letter plinth. The square owns paving, court and shrubs.
+The fountain ground is about 7.4 m above the low edge. The entrance doors, planted canopies,
+café awnings, office floor cuts and plaza shop glazing follow the high side. The four
+turret doors sample the terrain at their own feet.
+Nine jets stand on the mapped fountain. The sign box samples ground at the screen centre,
+tower plus (1.2,6.85), independently of the lowest terrain under the mall.
 
-The car stops at the mapped outline less the plaza circle (`_collide` on the raw ring, cut by the
-circle), at the tower's 12 m square, the rotunda's circle and the letter sign's plinth. Arkadia shares
-no wall with a neighbour, so no slit can open (PR #385's `_collide_raw` / `pocket_rings` are not
-needed here). The shop glass, the entrance glass and the rotunda's ground floor glow at night; the
-screen and MERLINEK's triangle are lit panels; all the words are neon. The fountain stays the map's
-water disc with nine white jets on it (eight round, one tall in the middle).
+## Night and hours
 
-## 7. Detail level and budget
+Night check: no night photo (the local street pack shows daylight and low sun only), family default
 
-L2, triangle budget 24000 (an exception to the L2 limit: a 300 m mall with its roof car park, as
-before the rebuild). Cost: one landmark mesh, no new material, no new draw call (the words join the existing landmark
-sign meshes). Triangles: the first build measured 16 900 (the parked cars 1500 x 10 of it); the
-rebuild adds the entrance (arc sectors, piers, canopies, six gables), the tower, the rotunda, the
-wings' parapets, pilasters and awnings and the plinth, about 4 000 more, and the smaller deck holds
-fewer cars. Shots: `--at=-2760,-2450 --yaw=0 --pitch=-30 --size=90` (the plaza from the south, as in
-photos 4, 5 and 8), `--at=-2770,-2440 --yaw=30 --pitch=-20 --size=50 --lift=18` (tower and entrance),
-`--at=-2760,-2440 --yaw=20 --pitch=-22 --time=night --size=70 --lift=18`. The Forest has its own spec since 2026-11-03 (`forest.md`).
+Family: screens and shop glass, neon and letters
 
-## 8. Parts table
+Profile: glass_lantern (roof family), with retail panes on shops, office_rows on the office, lobby on stair strips and service on blind walls.
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| crown | Gallery, folds, fan, dome, shell and roof lights | Soft warm | Night through dawn | kit_glass_vault and M_GLASS_ROOF |
+| lobby | Plaza arc, café, shops and turret glass | Warm pale | Evening, closed from Late | kit_night("retail"), kit_curtain_grid and pack_pane(PANE_RETAIL) |
+| lobby | Office return | Cool with some warm rooms | Weekday office schedule | kit_night("office_rows") and kit_curtain |
+| stairwells | East service heads | Pale | Lobby share by phase | kit_night("lobby") and kit_stair_strip |
+| letters | Hall ends, railway, brick signs, tower, entrance and lawn | Red, white and tenant colours | All night | kit_letters with M_LAMP and existing neon words |
+| screen | South tower base and upper diamond | Existing promo, orange and blue | Day and night | arkadia_screen.gd and M_LAMP |
+
+The shop share drops from 0.80 in Evening to 0.50 in Late and 0.30 in Dead. All closing
+panes use ranks strictly between 0.50 and 0.80. The service equipment stays dark.
+
+By day and in rain: Low western sun catches the silver drum and cream cap edges. Wet plaza paving picks up the warm entrance and red letters.
+
+## Detail level and budget
+
+L2, triangle budget 30000. Large-site exception for the 300 m mall with its stepped roofs,
+working yard and four fronts. The headless mesh measures 23,265 triangles. One shared
+building surface, existing screen and sign systems.
+Renderer review still needs the overhead silhouette and the day, dusk, Evening and Dead facade rows.
+
+## Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| main | outline less plaza, office, wing | 21 m | the block | M_PAVILION, M_SKIN | 6 roof |
-| plaza cut | circle | r 29.5 m | fountain (-2761, -2443) | none | 1 plaza |
-| entrance | ring sector, 4 piers, 6 canopies | 108°, 20 m | r 29.1..31.5 | M_PAVILION, M_STONE | 3 entrance |
-| gables | 6 pitched glass roofs | 31 x 6 m, 4.2 m | radial, r 32.5..63.5 | M_GLASS_ROOF | 3 entrance |
-| tower | base, shaft, piers, posts, box | 12 m square, 49.4 m | (-2779, -2466) | M_STONE, M_SKIN | 2 tower |
-| logos | panel, triangle, 3 words | 8.8 x 4.6 m | tower S and E faces | M_STONE, M_LAMP, neon | 2 tower |
-| screen | lit panel | 9.2 x 10.6 m | tower base, south | M_LAMP | 2 tower |
-| office | outline piece, 3 slabs | 18.9 m | x < -2796 | M_SKIN S_DARK | 4 office |
-| wing | outline piece, pilasters, awnings | 13.6 m | south-east strip | M_PAVILION, M_STONE | 5 wing |
-| rotunda | drum, cornice, plant drum, 6 awnings | r 13 m, 15.6 m | (-2705, -2413) | M_PAVILION, M_SKIN, M_STONE | 5 wing |
-| deck | parapet, skylights, cores, masts, cars | up to 1500 cars | main block's biggest piece | M_STONE, M_GLASS_ROOF | 6 roof |
-| jets | 9 thin columns | r 0.3 m, 1.8 / 3.2 m | fountain | M_STONE | 1 plaza |
-| letter sign | plinth and 2 words | 10.4 x 2 x 1.9 m | (-2797, -2361) | M_STONE, neon | 7 sign |
-
-## 9. Open (photo check on the phone)
-
-- The plaza's paving pattern (the photos show dark radial stripes on pale stone) and the dry
-  fountain's jets in the paving: the map draws OSM's fountain as water today (map lane).
-- The playground's green rope "worm" stands south-east of the plaza in the photos (OSM `playground`
-  at (-2738, -2387)); K8's rope course was placed in the strip west of the mall. Moving it needs a
-  clean `park` area there (the OSM polygon is self-crossing, `bake_park_details.py` finds none).
-- The open-air cinema on the lawns (photo 2): a summer-night event, a content idea.
-- The service road the map draws across the plaza (OSM) is a delivery lane in reality; check that
-  traffic never uses it.
+| hall | silver prism | 113 × 48 m | centre | M_STONE | 1 high roof |
+| gallery | ribbed vaults and folds | 161 m plus elbow | north of hall | M_GLASS_ROOF | 1 glass street |
+| fan | six ridges | 108° | entrance | M_GLASS_ROOF | 2 fan |
+| plaza | three bays, four piers | r 29.5 m | fountain | M_PANE, M_STONE | 2 entrance |
+| tower | shaft and box | 12 m base, 15.2 m cap | west of arc | M_SKIN, M_LAMP | 3 signs |
+| café | drum and awnings | r 9.2 m | east of arc | M_STONE, M_PANE | 4 brick |
+| avenue | three runs and four turrets | 24.6–26.8 m | southeast | M_STONE, M_PANE | 4 caps |
+| office | four floors | 51 m face | west | M_PANE | 5 office |
+| yard | apron and sheds | 9 m deck | north | M_STONE | 5 working edge |
+| stores | stepped halls | 17–18 m | north | M_STONE | 5 stores |
+| sign | plinth and letters | 10.4 × 2 m | lawn | M_STONE, neon | 3 signs |
+| jets | eight plus one | 1.8 and 3.2 m | fountain | M_STONE | 2 plaza |

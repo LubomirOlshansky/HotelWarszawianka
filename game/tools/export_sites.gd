@@ -17,6 +17,7 @@ extends SceneTree
 ##   measured roofs over a block that keeps them. Each building stands on the flat ground the
 ##   models are built on (its lowest vertex at 0); a last u32 counts their vertices (the tail). Without them a skin or photo front showed only
 ##   its trims, floating (F's shot of the Adwentyści church, 8 Dec).
+## --ground=M puts the flat ground at M metres, --ground=map takes the real one from terrain.json: for sites whose heights are absolute (rynek_houses.gd).
 ## --zones writes PATH as JSON {key: [[x0, z0, x1, z1, ...], ...]}: every outline a site claims (all parts),
 ##   for tools/front_needs.py, which must test outlines, not boxes (a riverside site's box covers 2 km²).
 ## Prints `export_sites: N sites, M dumped` and exits 0; exit 1 when the map can't be read.
@@ -93,6 +94,10 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var map := Fakes.BuilderMap.new()
+	if str(args.get("ground", "")) == "map":
+		map.hills = JSON.parse_string(FileAccess.get_file_as_string("res://map/terrain.json"))
+	else:
+		map.flat = float(args.get("ground", 0.0))
 	var bounds: Array = data.get("bounds", [-3200.0, -2200.0, 3200.0, 2200.0])
 	map._roof_x0 = float(bounds[0])
 	map._roof_z0 = float(bounds[1])

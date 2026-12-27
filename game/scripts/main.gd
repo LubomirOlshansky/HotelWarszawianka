@@ -172,26 +172,16 @@ const PadelDoor := preload("res://scripts/padel_door.gd")
 ## Wątki (story_quests.gd, F's ask 2026-11-07): the questlines' starts on the map, the friend in
 ## person at the start, the beta list; quest focus (the map goes quiet while a quest runs).
 const StoryQuests := preload("res://scripts/story_quests.gd")
-## Inside the club after the door (club.gd): the cutaway room.
-const Club := preload("res://scripts/club.gd")
 const EvTow := preload("res://scripts/ev_tow.gd")
-## Bar crawl (bar_crawl.gd, F's ask 2026-11-04): a group through three bars before they close.
 ## THE TAPCZAN's door, room, beer pong and the tipsy drive after (tapczan.gd, F 2026-11-24).
 const Tapczan := preload("res://scripts/tapczan.gd")
 ## Bokiem na Narodowym's stadium (drift_stadium.gd) and the venue owner (venues.gd).
 const DriftStadium := preload("res://scripts/drift_stadium.gd")
-const DriftEvent := preload("res://scripts/drift_event.gd")  # PR 3: the side quest on the stadium (one activity)
 const Venues := preload("res://scripts/venues.gd")
-## Packs (docs/design/packs.md): running clubs, cycling packs and coffee raves.
-const Packs := preload("res://scripts/packs.gd")
-## Kibice (docs/design/city-life-satire.md 7): friendly fans by Stadion Leguminy on match evenings.
-const Fans := preload("res://scripts/fans.gd")
 ## 11 listopada (event_day.gd): the Independence Day crowd, barriers and lights round the rondo.
 const EventDay := preload("res://scripts/event_day.gd")
 const LoudCars := preload("res://scripts/loud_cars.gd")
 const CrazyDrivers := preload("res://scripts/crazy_drivers.gd")
-## Wellness circles (docs/design/city-life-satire.md): sound healing, techno yoga, the 40+ club, park kung-fu.
-const Wellness := preload("res://scripts/wellness.gd")
 ## The garage loop: Warsztat u Mirka and its paint jobs (garage.gd, its card garage_card.gd).
 const Garage := preload("res://scripts/garage.gd")
 ## Mirek's one invitation after the first mission: a free roof load (mirek_call.gd, an activity of the kit).
@@ -490,7 +480,7 @@ var rave: Rave
 var meet: StreetMeet
 var _view_lent := false  # closed_race.gd drives with a camera of its own
 ## The ground's material (the skids' and the meet's tyre marks).
-var club: Club
+var club: Node3D
 ## The boat race (boat_race.gd): --boat-race=call (Szymek phones now), =race (the car at the
 ## pontoon, straight onto the grid), =auto (that, with the player's boat driven by the rivals'
 ## driver), =free / free0..2 (the car at the pontoon, out in a free-ride boat: 0 the jet ski,
@@ -540,7 +530,7 @@ var _city_sv_mode := SubViewport.UPDATE_ALWAYS
 var _city_was_visible := true
 ## Packs (packs.gd): running clubs, cycling packs, coffee raves; flags --packs=0 (none), --packs-now
 ## (every club and rave on whatever the clock, the packs near the car timed to pass it), --packs-log.
-var packs: Packs
+var packs: Node3D
 ## City-life satire #1 (loud_cars.gd): the car meet at Browary and the loud supercars in traffic.
 ## --loud=N: at most N loud cars at once (default 3; 0: none, and no meet); --loud-log prints
 ## their revs and lines.
@@ -551,12 +541,12 @@ var loud_cars: LoudCars
 var crazy_drivers: CrazyDrivers
 ## Kibice (fans.gd): the fans by Stadion Leguminy; flags --fans=0 (none), --fans-now (out whatever the
 ## clock), --fans-log, --fans-phase= and --fans-result= (the match day's walkers).
-var fans: Fans
+var fans: Node3D
 ## --event-day forces the 11 listopada event on (any date), --event-day=0 turns it off, --event-smoke=0
 ## leaves out its glow and haze, --event-log prints its summary.
 var event_day: EventDay
 ## Wellness circles (wellness.gd); flags --wellness=0 (none), --wellness-now (every spot on at any hour), --wellness-log.
-var wellness: Wellness
+var wellness: Node3D
 ## The garage loop (garage.gd): Warsztat u Mirka on Emilii Plater; flags --paint=<id> (the car starts in
 ## that paint, owned for the run), --garage (the car on the garage's forecourt, the card open; the
 ## garage shown whatever the wallet), --garage-log (`garage:` lines).
@@ -1921,7 +1911,7 @@ func _build_world() -> void:
 	# chain compiles, and those trees together are the launch's memory peak (check_load_memory.gd).
 	for flown: GDScript in [load("res://scripts/striker_lift.gd"), load("res://scripts/cow_lift.gd"), load("res://scripts/speaker_lift.gd")]: (func(a: Activity) -> void: _join(a, self, _ev_free.bind(a))).call(flown.new())  # flown from the air too
 	await LoadYield.tick("ev_tow")
-	drift = venues.join("stadium", _join(DriftEvent.new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
+	drift = venues.join("stadium", _join(load("res://scripts/drift_event.gd").new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
 	chairs = venues.join("chairs", _join(load("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
 	venues.join("river", _join(load("res://scripts/river_race.gd").new(), world), "boat")  # DEV; loaded here, so the launch peak stays as it was
 	for v: Script in [load("res://scripts/vipkac_shop.gd"), load("res://scripts/vipkac_drop.gd"), load("res://scripts/closed_race.gd"), load("res://scripts/rally.gd"), load("res://scripts/wedding.gd"), load("res://scripts/bus_tour.gd"), load("res://scripts/boar_rush.gd"), load("res://scripts/toilet_run.gd"), load("res://scripts/taken_way.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go); the sightseeing bus
@@ -2780,7 +2770,7 @@ var _guided_start := false
 func _build_packs(data: Dictionary, world: Node3D) -> void:
 	if flags.packs_flag == 0 or flags.crowd_flag == 0:
 		return
-	packs = Packs.new()
+	packs = load("res://scripts/packs.gd").new()
 	packs.name = "Packs"
 	packs.map = map
 	packs.dialogue = dialogue
@@ -2806,7 +2796,7 @@ func _build_packs(data: Dictionary, world: Node3D) -> void:
 func _build_fans(data: Dictionary, world: Node3D) -> void:
 	if flags.fans_flag == 0 or flags.crowd_flag == 0:
 		return
-	fans = Fans.new()
+	fans = load("res://scripts/fans.gd").new()
 	fans.name = "Fans"
 	fans.map = map
 	fans.dialogue = dialogue
@@ -2907,7 +2897,7 @@ func _build_crazy_drivers(world: Node3D) -> void:
 func _build_wellness(world: Node3D) -> void:
 	if flags.wellness_flag == 0 or flags.crowd_flag == 0:
 		return
-	wellness = Wellness.new()
+	wellness = load("res://scripts/wellness.gd").new()
 	wellness.name = "Wellness"
 	wellness.map = map
 	wellness.dialogue = dialogue
@@ -3427,7 +3417,7 @@ func _boat_frame() -> void:
 ## on the room (`_update_camera`).
 func _enter_club(pl: String, en: String) -> void:
 	if club == null:
-		club = Club.new()
+		club = load("res://scripts/club.gd").new()
 		club.name = "Club"
 		club.hud = hud
 		club.dialogue = dialogue

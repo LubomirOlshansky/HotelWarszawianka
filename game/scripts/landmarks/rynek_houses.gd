@@ -104,6 +104,8 @@ const ROW_FILES := [
 	preload("res://scripts/kanonia_rows.gd"),
 	preload("res://scripts/dunaj_rows.gd"),
 	preload("res://scripts/podwale_rows.gd"),
+	preload("res://scripts/krakowskie_rows.gd"),
+	preload("res://scripts/czackiego_rows.gd"),
 ]
 const RH_WHITE := Color("#efebe0")
 const RH_CREAM := Color("#e4d9c0")
@@ -413,7 +415,7 @@ func _rh_spaced(row: Dictionary) -> Dictionary:
 	var h := row.duplicate()
 	var foot: float = row.get("base_top", _g + float(row.get("base_rise", 4.1)))
 	h["base_top"] = foot
-	var floors: int = row["floors"]
+	var floors: int = row["floors"]  # above the ground floor: 0 for a shed
 	var step := (float(row["eave"]) - foot) / maxi(floors, 1)
 	var rows: Array = []
 	for k in floors:
@@ -511,6 +513,8 @@ func _rh_front(h: Dictionary, q: PackedVector2Array) -> void:
 		if h.get("rake_window", false):
 			var share := 0.72 if _rh_cross(h, 1.0) > _rh_cross(h, 0.0) else 0.28
 			kit_casement(w * share, eave + 0.5, 1.05, 0.43, frame, RH_GLASS, Bars.TEE, true, trim)
+	if h.has("bare"):  # another part draws this front
+		return
 	var base_top: float = h.get("base_top", 7.2)
 	_rh_front_base(h, w, g, base_top)
 	if h.has("top_floor"):
@@ -532,6 +536,8 @@ func _rh_front(h: Dictionary, q: PackedVector2Array) -> void:
 		kit_face(0.03 if h.has("top_floor") and top_row else 0.0)
 		for x: float in h["x"]:
 			var head := Head.LINTEL if r == 0 else Head.NONE
+			if h.get("hoods", false) and r == 0:
+				head = Head.GABLE
 			if h.get("head", "") == "seg" and not top_row:
 				head = Head.SEGMENTAL
 			if h.get("arched_top", false) and top_row:
@@ -813,9 +819,14 @@ func _rh_dress(h: Dictionary, w: float, col: Color, trim: Color) -> void:
 			for r: Array in [[0.5, trim, 0.03], [0.36, col.darkened(0.2), 0.055]]:
 				_kdiamond(x * w, 14.4 + base_shift, float(r[0]), float(r[2]), r[1])
 	if h.has("sign"):
-		kit_letters(h["sign"], w * 0.5, 11.75 + base_shift, 0.42, Color("#4a4650"))
+		kit_letters(h["sign"], w * 0.5, float(h.get("sign_at", 11.75)) + base_shift, 0.42, Color("#4a4650"))
 	if h.has("balcony"):
 		kit_balcony(w * 0.5, float(h["balcony"]) + 0.1, 0.95, Balcony.IRON, RH_PIPE, trim, 0.7)
+	for b: Array in h.get("balconies", []):  # several on one front: [share, floor]
+		kit_balcony(w * float(b[0]), float(b[1]) + 0.1, 0.95, Balcony.IRON, RH_PIPE, trim, 0.7)
+	if h.has("gable_mid"):  # a low plastered gable over the middle bays: [share, half width, rise]
+		var m: Array = h["gable_mid"]
+		kit_pediment(w * float(m[0]), w * float(m[1]), eave, float(m[2]), trim, _rh_tile(h), 0.28, col, 0.34)
 	if h.get("hood", false):
 		kit_pediment(w * 0.46, 1.3, 11.6 + base_shift, 0.8, trim, trim.darkened(0.1), 0.35)
 	if h.has("rounds"):
@@ -827,8 +838,9 @@ func _rh_dress(h: Dictionary, w: float, col: Color, trim: Color) -> void:
 	if h.has("niche"):
 		_rh_niche(w, eave, float(h["niche"]), col, trim)
 	if h.has("gable"):
-		kit_pediment(w * 0.5, w * 0.48, eave, float(h["gable"]), Color(h["col"]).lightened(0.2), RH_COPPER, 0.28, col.darkened(0.12), 0.34)
-		_rh_gable_back(w, eave, float(h["gable"]))
+		var lid := Color(h.get("gable_back", RH_COPPER))
+		kit_pediment(w * 0.5, w * 0.48, eave, float(h["gable"]), Color(h["col"]).lightened(0.2), lid, 0.28, col.darkened(0.12), 0.34)
+		_rh_gable_back(w, eave, float(h["gable"]), h.get("gable_run", 0.0), lid)
 	if h.has("scroll"):
 		_rh_scroll_attic(w, eave, float(h["scroll"]))
 	if h.has("obelisks"):
@@ -912,18 +924,21 @@ func _rh_niche(w: float, eave: float, top: float, col: Color, trim: Color) -> vo
 					u + cos(a1) * hw * float(r[0]), eave + 0.05 + sin(a1) * rise * float(r[0]), float(r[2]), r[1])
 
 
-## The back of no. 18's gable: the triangle's own thickness, so it stands from above.
-func _rh_gable_back(w: float, eave: float, rise: float) -> void:
+## The back of a gable: two slopes that meet the roof behind in a point, or (`deep` over 0) a whole
+## gabled roof that runs `deep` metres back, into the slope of the wing behind it.
+func _rh_gable_back(w: float, eave: float, rise: float, deep: float, col: Color) -> void:
 	var l := _w(w * 0.02, -0.02)
 	var r := _w(w * 0.98, -0.02)
 	var m := _w(w * 0.5, -0.02)
-	var back := _w(w * 0.5, -5.6)
+	var back := _w(w * 0.5, -deep if deep > 0.0 else -5.6)
 	var pl := Vector3(l.x, eave, l.y)
 	var pr := Vector3(r.x, eave, r.y)
 	var pm := Vector3(m.x, eave + rise, m.y)
 	var pb := Vector3(back.x, eave + rise, back.y)
-	_rh_plane(pl, pm, pb, pl, RH_COPPER)
-	_rh_plane(pr, pm, pb, pr, RH_COPPER)
+	var bl := _w(w * 0.02, -deep)
+	var br := _w(w * 0.98, -deep)
+	_rh_plane(pl, pm, pb, pl if deep <= 0.0 else Vector3(bl.x, eave, bl.y), col)
+	_rh_plane(pr, pm, pb, pr if deep <= 0.0 else Vector3(br.x, eave, br.y), col)
 
 
 ## No. 32's attic: a white parapet of scrolls that rises in three waves, a finial on each.
@@ -1097,6 +1112,7 @@ func _rh_roof(h: Dictionary, q: PackedVector2Array) -> void:
 	var w := _rh_frame(q)
 	var roof: Array = h["roof"]
 	var tile := _rh_tile(h)
+	var over: float = h.get("eaves", 0.38)  # how far the roof reaches past the walls
 	var sheet := Color(h.get("sheet", "#7d8588"))
 	var cloth := {"t": tile, "z": sheet, "c": RH_COPPER, "f": RH_FELT}
 	var wall := Color(h.get("lantern", "#ece6d8"))
@@ -1133,11 +1149,11 @@ func _rh_roof(h: Dictionary, q: PackedVector2Array) -> void:
 			# The eaves reach past the walls.
 			var rise := (y1 - y0) / maxf(v1 - v0, 0.01)
 			if i == 1:
-				v0 -= 0.38
-				y0 -= 0.38 * rise
+				v0 -= over
+				y0 -= over * rise
 			if i == roof.size() - 1:
-				v1 += 0.38
-				y1 += 0.38 * rise
+				v1 += over
+				y1 += over * rise
 			elif roof[i + 1].size() > 2 and str(roof[i + 1][2]) == "w" and float(roof[i + 1][1]) < y1:
 				v1 += 0.3  # over the lantern's back wall
 				y1 += 0.3 * rise
@@ -1149,10 +1165,18 @@ func _rh_roof(h: Dictionary, q: PackedVector2Array) -> void:
 		var s1 := 1.0
 		if h.has("end"):  # hipped at the right-hand street: the ridge stops short of it
 			var short := 1.0 - float(h["end"]["run"]) / w
-			var past := 1.0 + 0.38 / w
+			var past := 1.0 + over / w
 			s0 = past if i == 1 else short
 			s1 = short if i == 1 else past
-		_rh_plane(_rh_p(q, 0.0, v0, y0), _rh_p(q, s0, v0, y0), _rh_p(q, s1, v1, y1), _rh_p(q, 0.0, v1, y1), cloth[kind])
+		var l0 := 0.0
+		var l1 := 0.0
+		if h.has("tent"):  # hipped at both ends, on all four sides
+			var short := float(h["tent"]["run"]) / w
+			l0 = -over / w if i == 1 else short
+			l1 = short if i == 1 else -over / w
+			s0 = 1.0 - l0
+			s1 = 1.0 - l1
+		_rh_plane(_rh_p(q, l0, v0, y0), _rh_p(q, s0, v0, y0), _rh_p(q, s1, v1, y1), _rh_p(q, l1, v1, y1), cloth[kind])
 	if h.has("end"):
 		_rh_hip_end(h, q, tile)
 		_rh_frame(q)
@@ -1164,6 +1188,9 @@ func _rh_roof(h: Dictionary, q: PackedVector2Array) -> void:
 				var b := _rh_p(q, side, roof[2][0], float(roof[2][1]) + _rh_cross(h, side, float(roof[2][0])))
 				_rh_plane(a, b, _rh_p(q, ridge, roof[1][0], float(roof[1][1]) + _rh_cross(h, ridge, float(roof[1][0]))), a, tile)
 		_rh_measured_sides(h, q, roof)
+	elif h.has("tent"):
+		_rh_tent_ends(h, q, tile)
+		_rh_frame(q)
 	else:
 		for s: float in [0.0] if h.has("end") else [0.0, 1.0]:
 			_rh_party(q, roof, s, h.has("flat"), wall, _g - 0.6 if h.has("foot") else 12.0,
@@ -1207,6 +1234,27 @@ func _rh_hip_end(h: Dictionary, q: PackedVector2Array, tile: Color) -> void:
 	var tip := _rh_p(q, 1.0 - float(h["end"]["run"]) / w, float(roof[1][0]), float(roof[1][1]))
 	_rh_plane(_rh_p(q, past, -0.38, low - f0), _rh_p(q, past, depth + 0.38, back - f1), tip, _rh_p(q, past, -0.38, low - f0), tile)
 	_rh_street_wall(h, q[1], q[2], minf(low, back), int(h["end"]["bays"]), {})
+
+
+## The two end slopes of a roof hipped all round ("tent": {"run": metres the ridge stops short of each
+## end, "bays": windows in the end walls}), and the walls under them. The roof is [eave, ridge, eave].
+func _rh_tent_ends(h: Dictionary, q: PackedVector2Array, tile: Color) -> void:
+	var roof: Array = h["roof"]
+	var depth := _rh_depth(q)
+	var w := _rh_frame(q)
+	var low: float = roof[0][1]
+	var back: float = roof[2][1]
+	var out: float = h.get("eaves", 0.38)
+	var f0 := (float(roof[1][1]) - low) / float(roof[1][0]) * out
+	var f1 := (float(roof[1][1]) - back) / (float(roof[2][0]) - float(roof[1][0])) * out
+	var cloth := Color(h.get("sheet", "#7d8588")) if roof[1].size() > 2 else tile
+	for k in 2:
+		var s := -out / w if k == 0 else 1.0 + out / w
+		var tip := _rh_p(q, float(h["tent"]["run"]) / w if k == 0 else 1.0 - float(h["tent"]["run"]) / w, float(roof[1][0]), float(roof[1][1]))
+		var front := _rh_p(q, s, -out, low - f0)
+		_rh_plane(front, _rh_p(q, s, depth + out, back - f1), tip, front, cloth)
+	_rh_street_wall(h, q[1], q[2], minf(low, back), int(h["tent"]["bays"]), {"plain": true})
+	_rh_street_wall(h, q[3], q[0], minf(low, back), int(h["tent"]["bays"]), {"plain": true})
 
 
 ## A white dormer with a flat lid: its box runs back into the slope.
@@ -1275,6 +1323,8 @@ func _rh_party(q: PackedVector2Array, roof: Array, s: float, flat: bool, wall :=
 			# Beside the lantern storey: its own plaster, 3 cm proud of the bare wall.
 			var step := out * 0.03
 			_quad(_rh_p(q, s, v0, lantern.z) + step, _rh_p(q, s, v1, lantern.z) + step, b + step, a + step, out, wall)
+		if up < 0.0:
+			continue  # a wall kept under its roof: nothing of it stands over the tiles
 		var c := _rh_p(q, s1, v1, y1 + up)
 		var d := _rh_p(q, s1, v0, y0 + up)
 		var n := (b - a).cross(d - a).normalized()
@@ -1515,6 +1565,8 @@ func _rh_street_wall(h: Dictionary, a: Vector2, b: Vector2, low: float, bays: in
 	var frame := Color(h.get("frame", "#f0ece2"))
 	var base_top: float = h.get("base_top", 7.2)
 	_wall(a, b, _g - 0.6, low, _b, col)
+	if h.has("bare"):
+		return
 	_kquad(0.0, length, _g - 0.3, base_top, 0.03, _rh_plaster(h["base"]))
 	kit_ledge(0.0, length, low - 0.32, 0.32, trim.lerp(col, 0.25), 0.3)
 	kit_ledge(0.0, length, base_top + 0.2, 0.18, trim.lerp(col, 0.3), 0.12)
@@ -1530,7 +1582,7 @@ func _rh_street_wall(h: Dictionary, a: Vector2, b: Vector2, low: float, bays: in
 		if hip.get("cellar", false) and k != 2:
 			_rh_low_arch(open * (k + 0.5) / bays)
 			continue
-		_rh_opening([kind, (k + 0.5) / bays, 0.7, 1.6], open, trim, frame)
+		_rh_opening(["w", (k + 0.5) / bays, 0.5, 1.4] if hip.has("plain") else [kind, (k + 0.5) / bays, 0.7, 1.6], open, trim, frame)
 	kit_face(0.0)
 	var out := 0.45 * (hip.get("steps", []) as Array).size()
 	if out > 0.0:
@@ -1597,6 +1649,8 @@ func _rh_yard(h: Dictionary, q: PackedVector2Array) -> void:
 	if h.has("cross"):
 		var depth := _rh_depth(q)
 		_rh_raked_wall(0.0, w, top, top + _rh_cross(h, 1.0, depth), top + _rh_cross(h, 0.0, depth), col)
+	if h.has("bare") and int(h["yard_bays"]) == 0:
+		return
 	var gap := 0.03 if h.has("coping") else 0.0  # as on the front
 	var drop := 0.06 if h.has("grade") else 0.0
 	kit_ledge(gap, w - gap, top - 0.3 - drop, 0.3, col.lightened(0.12), 0.25)
