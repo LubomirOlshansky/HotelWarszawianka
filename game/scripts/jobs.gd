@@ -2161,9 +2161,7 @@ func _arrive() -> void:
 	# The customer (or the passenger, home at last) stands at the door.
 	_beacon.waving = false
 	_beacon.place(ring3, ARRIVE - 0.5, false, true)
-	if job == Job.KEBAB and bool(_order.get("filmed", false)):
-		play_scenes([FIRST_FILMS[1]] as Array[String], _kebab_result)
-	elif job == Job.KEBAB:
+	if job == Job.KEBAB:
 		_kebab_result()
 	else:
 		_sloik_result()
@@ -2241,7 +2239,6 @@ func _kebab_result() -> void:
 			" · new best!" if record and best > 0.0 else (" · best %s" % _clock_text(best) if best > 0.0 else "")]
 	var times_pl := "%s, ciepło %d%%%s" % [_clock_text(_clock), roundi(_heat * 100.0),
 			" · nowy rekord!" if record and best > 0.0 else (" · rekord %s" % _clock_text(best) if best > 0.0 else "")]
-	hud.cue("win")
 	var head := result_title(first, _heat)
 	var body := ["%s%s, %s: %s\n%s%s" % [quote, _order["customer"], _order["name"], times_pl, money_pl, race_pl],
 			"%s%s · %s%s" % [quote_en, times, money, race_en]] if not first else \
@@ -2274,7 +2271,15 @@ func _kebab_result() -> void:
 		for lang in 2:
 			var tail := str(next_line[lang]) if lang < next_line.size() else ""
 			body[lang] = (str(quote_line[lang]) + str(race_line[lang]) + ("\n" + tail if tail != "" else "")).strip_edges()
-	show_card(head, body, _opening.get("buttons", result_buttons(first, not _next_offer.is_empty())), 0.0, false, KEBAB_COLOUR if hot or first else Color("#7fb8de"))
+	var shown := func() -> void:
+		hud.cue("win")
+		show_card(head, body, _opening.get("buttons", result_buttons(first, not _next_offer.is_empty())), 0.0, false, KEBAB_COLOUR if hot or first else Color("#7fb8de"))
+	# The pay, the first win and Kebabulo's owed call are saved by now: the scene holds back only the receipt, so an app
+	# closed during it doesn't start the opening again (code review 2026-12-27, O2).
+	if bool(_order.get("filmed", false)):
+		play_scenes([FIRST_FILMS[1]] as Array[String], shown)
+	else:
+		shown.call()
 	print("kebab delivered: %s in %.1f s, heat %d%%, %s, paid %d zł (wallet %d zł)" % [_order["name"], _clock,
 			roundi(_heat * 100.0), "hot" if hot else "cold", total, wallet.zl])
 
