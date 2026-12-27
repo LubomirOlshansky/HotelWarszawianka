@@ -1,20 +1,14 @@
 extends RefCounted
-## The zoo's old open truck of the boar round-up (boar_rush.gd; docs/plans/2026-12-26-boar-roundup.md): a small
-## snub-nosed flatbed in faded blue, "ZOO" on its cab's roof for the view from above, no badge. car.gd lends it as the
-## model "boar_truck" (its size, speed and turn are the row in `BORROWED`); models.gd builds it through `lent_bodies`.
-##
-## `SEATS` are the eight places in the back (`seats` adds the pile on top of them), in the car's own frame (front -Z): the grown ones stand crossways with
-## their heads over the boards, so each is seen from above; the young ones stand on the wheel boxes beside their rumps and look out over the boards, the last of them on the cab.
+## A small old open truck: a snub-nosed flatbed with low boards all round, a word on its cab's roof for the view from above
+## and on its tailgate, no badge. The portable toilets ride on it (toilet_crew.gd; docs/plans/2026-12-26-toilet-truck.md);
+## it was drawn for the boars, who have a trailer now (boar_trailer.gd). car.gd lends it (its size, speed and turn are the
+## row in `BORROWED`); models.gd builds it through `lent_bodies`.
 
 const Models := preload("res://scripts/models.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 
-const MODEL := "boar_truck"
 const HALF := Vector2(1.0, 2.6)
 
-## What one owner's truck has of its own: the paint, the word on its cab and tailgate, how high its boards stand (m) and
-## whether the piglets' boxes are in the back. The portable toilets' truck is another (toilet_crew.gd).
-const ZOO := {"word": "ZOO", "paint": Color("#6f9dbb"), "deep": Color("#4d7894"), "letters": Color("#1f3a52"), "board": 1.36, "boxes": true}
 const CREAM := Color("#efe6cf")
 const FRAME := Color("#2c3036")
 const PLANK := Color("#b08a5a")
@@ -28,41 +22,12 @@ const CAB_TOP := 2.02
 const WORD_PX := 0.085
 const TAIL_PX := 0.07
 
-## {"at", "yaw" (0: looks ahead), "young": who it is for, "scale": of that animal}.
-const SEATS: Array[Dictionary] = [
-	{"at": Vector3(0.12, FLOOR, -0.45), "yaw": PI * 0.5, "young": false, "scale": 1.12},
-	{"at": Vector3(-0.12, FLOOR, 0.35), "yaw": -PI * 0.5, "young": false, "scale": 1.12},
-	{"at": Vector3(0.12, FLOOR, 1.15), "yaw": PI * 0.5, "young": false, "scale": 1.12},
-	{"at": Vector3(-0.12, FLOOR, 1.95), "yaw": -PI * 0.5, "young": false, "scale": 1.12},
-	{"at": Vector3(0.45, FLOOR + 0.35, 1.15), "yaw": -PI * 0.5, "young": true, "scale": 1.45},
-	{"at": Vector3(-0.45, FLOOR + 0.35, 0.35), "yaw": PI * 0.5, "young": true, "scale": 1.45},
-	{"at": Vector3(-0.45, FLOOR + 0.35, 1.95), "yaw": PI * 0.5, "young": true, "scale": 1.45},
-	{"at": Vector3(0.0, CAB_TOP, -1.75), "yaw": 0.0, "young": true, "scale": 1.45},
-]
-
-## Over the first eight they stand on one another's backs, four to a layer: the pile sways, but nobody falls off.
-const LAYERS := 4
-const LAYER_H := 0.86
-
-
-## Every place: the eight in the back, then the pile. "layer" 0 is the back itself.
-static func seats() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for s in SEATS:
-		out.append(s.merged({"layer": 0}))
-	for l in range(1, LAYERS + 1):
-		for i in 4:
-			var side := 1.0 if (i + l) % 2 == 0 else -1.0
-			out.append({"at": Vector3(0.12 * side, FLOOR + 0.16 + LAYER_H * l, 0.75 + (i - 1.5) * (0.76 - 0.05 * l)), "yaw": PI * 0.5 * side,
-					"young": false, "scale": 1.12, "layer": l})
-	return out
-
-
 static var _parts := {}
 
 
-## The body, the head lamps and the tail lamps, as models.gd `player_meshes` gives any car: built at the first run.
-static func meshes(look := ZOO) -> Array[ArrayMesh]:
+## The body, the head lamps and the tail lamps, as models.gd `player_meshes` gives any car: built at the first run. `look`
+## is its owner's: "word" on the cab and tailgate, "paint", "deep" and "letters" (colours), "board": how high its boards stand (m).
+static func meshes(look: Dictionary) -> Array[ArrayMesh]:
 	if not _parts.has(look["word"]):
 		var body := Models.Shape.new()
 		var heads := Models.Shape.new()
@@ -102,8 +67,6 @@ static func _build(s: Models.Shape, heads: Models.Shape, tails: Models.Shape, lo
 	s.box(Vector3(0, FLOOR - 0.06, 0.8), Vector3(1.96, 0.12, 3.56), Models.fin(PLANK))
 	for k in 5:
 		s.box(Vector3(-0.72 + k * 0.36, FLOOR + 0.004, 0.8), Vector3(0.03, 0.01, 3.4), Models.fin(PLANK_DARK))
-	for at: Vector2 in ([Vector2(0.72, 1.15), Vector2(-0.72, 0.35), Vector2(-0.72, 1.95)] if look["boxes"] else []):
-		s.box(Vector3(at.x, FLOOR + 0.17, at.y), Vector3(0.44, 0.34, 0.7), Models.fin(PLANK_DARK))
 	var mid := (FLOOR + board) * 0.5
 	for sgn: float in [-1.0, 1.0]:
 		s.box(Vector3(sgn * 0.97, mid, 0.8), Vector3(0.06, board - FLOOR + 0.2, 3.6), blue, true)

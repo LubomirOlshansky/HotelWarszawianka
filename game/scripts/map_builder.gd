@@ -1581,6 +1581,7 @@ func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMateria
 	if FileAccess.file_exists("res://map/terrain.json"):
 		_terrain = JSON.parse_string(FileAccess.get_file_as_string("res://map/terrain.json"))
 		_t_h = PackedFloat32Array(_terrain["h"])
+		_terrain.erase("h")  # both are saved with the map, so a phone held the heights twice (5.5 MB)
 		_hold_grid()
 
 	_load_fills()
@@ -12664,6 +12665,9 @@ func _build_shore() -> void:
 		if int(line[2]) != 0:
 			continue
 		var poly: PackedVector2Array = line[0]
+		var basin := PalaceBasins.at((line[3] as Rect2).get_center())
+		if not basin.is_empty():
+			poly = PalaceBasins.rim_ring(basin)   # the stone palace_fountains.gd draws, not the map's outline
 		for i in poly.size() - 1:
 			var a := poly[i]
 			var b := poly[i + 1]

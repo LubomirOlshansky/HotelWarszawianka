@@ -404,6 +404,10 @@ var boat_flag := ""
 var boat_log := false
 var kino_flag := ""
 var kino_log := false
+## Latarnik's rainy night drive (tour.gd, data/night_tour.json): --night-tour=go (the car stands by him), =auto (that, the cards
+## answered by themselves), =call (he phones), =0 (off); --night-tour-log.
+var night_tour_flag := ""
+var night_tour_log := false
 var shisha_flag := ""
 var padel_flag := -1.0
 var padel_log := false
@@ -565,6 +569,8 @@ var wet_hold := Vector2.INF
 var film_rain := "-"
 ## --film-splash[=AMOUNT[,PARTS]]: the wheels' splashes and wet tracks (film_splash.gd) for reel takes; "-" = off.
 var film_splash := "-"
+## --film-street=NAME[,shoot:CAMS.json:OUT]: data/film_street/NAME.json drawn at street level (film_street.gd) for reel takes; "" = off.
+var film_street := ""
 ## --film-riders: the close-up runners, cyclists, bikes and motorbikes (film_riders.gd) for reel takes.
 var film_riders := false
 ## --film-cast: police, a taxi driver and a night crowd placed for reel takes (film_cast.gd, data/film_cast.json).
@@ -1198,6 +1204,8 @@ func parse_with(args: PackedStringArray) -> void:
 			film_rain = arg.trim_prefix("--film-rain").trim_prefix("=")
 		elif arg == "--film-splash" or arg.begins_with("--film-splash="):
 			film_splash = arg.trim_prefix("--film-splash").trim_prefix("=")
+		elif arg.begins_with("--film-street="):
+			film_street = arg.trim_prefix("--film-street=")
 		elif arg == "--film-riders":
 			film_riders = true
 		elif arg == "--film-cast":
@@ -1466,6 +1474,10 @@ func parse_with(args: PackedStringArray) -> void:
 				dekalog_flag = arg.trim_prefix("--dekalog=") if arg.contains("=") else "call"
 		elif arg.begins_with("--kino-tour"):
 			kino_flag = arg.trim_prefix("--kino-tour=") if arg.contains("=") else "call"
+		elif arg.begins_with("--night-tour="):
+			night_tour_flag = arg.trim_prefix("--night-tour=")
+		elif arg == "--night-tour-log":
+			night_tour_log = true
 		elif arg == "--kino-log":
 			kino_log = true
 		elif arg == "--ev-call" or arg == "--ev-tow" or arg == "--ev-stranded":
@@ -1773,7 +1785,7 @@ func parse_with(args: PackedStringArray) -> void:
 		show_title = false  # loop 3h slice 4: --first10 and --end-card are test runs
 	# PT-71: --chairs= and --drift= start their test race at once; the title would sit over it.
 	if (chairs_flag != "" and chairs_flag != "0") or (drift_flag != "" and drift_flag != "0") \
-			or (closed_race_flag != "" and closed_race_flag != "0") or not river_race_flag in ["", "0"] or not rally_flag in ["", "0"] or not boar_rush_flag in ["", "0"] or not toilets_flag in ["", "0"] or not bus_tour_flag in ["", "0", "1"] or not wedding_quest_flag in ["", "0", "on"]:
+			or (closed_race_flag != "" and closed_race_flag != "0") or not river_race_flag in ["", "0"] or not rally_flag in ["", "0"] or not boar_rush_flag in ["", "0"] or not toilets_flag in ["", "0"] or not night_tour_flag in ["", "0"] or not bus_tour_flag in ["", "0", "1"] or not wedding_quest_flag in ["", "0", "on"]:
 		show_title = false
 	# Loop MW-4: --zajac is Kolka's Wednesday evening (Live), --life-soak a Friday dusk.
 	if zajac_flag or life_soak or trend_job_flag > 0 or armchair_flag or dzemini_flag:

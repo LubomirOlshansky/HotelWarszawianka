@@ -1739,8 +1739,7 @@ func _build_world() -> void:
 		get_tree().create_timer(2.0).timeout.connect(func() -> void: wallet.pay(flags.pop_flag))
 	await _load_mark(0.26)
 	if data.has("graph"):
-		if graph == null:
-			graph = LaneGraph.new(data["graph"], map, data)
+		if graph == null: graph = LaneGraph.new(data["graph"], map, data)
 		var kerb := graph.kerb_spot(Vector2(start_at.x, start_at.z), 12.0, Vector2(-sin(car.rotation.y), -cos(car.rotation.y))) if _guided_start else []
 		if not kerb.is_empty():  # at spawn: before the traffic, the flyover and the first frame shown
 			car.global_position = Vector3(kerb[0].x, map.drive_height(kerb[0].x, kerb[0].y, car.global_position.y), kerb[0].y)
@@ -1748,6 +1747,7 @@ func _build_world() -> void:
 	promo_heli = PromoMode.make_video_rigs(flags, map, world, self, graph, data)
 	if flags.contacts_to != "":
 		if harness != null: harness._start_contact_log(data)
+	LaneGraph.let_go(data)
 	_start_soft_things()
 	if flags.collider_view:
 		world.add_child((load(COLLIDER_VIEW) as GDScript).new())
@@ -1882,11 +1882,11 @@ func _build_world() -> void:
 		boat_race.boarded.connect(_on_boat_boarded)
 		boat_race.left_boat.connect(_on_boat_left); boat_race.v2_camera_reset.connect(boat_camera_reset)  # TD-53
 	await LoadYield.tick("boat_race")
-	# The two guided tours, one script (tour.gd: each wires itself from its data file and its flags):
-	# Claire's drive round the Dekalog's places and Wiktor's round the cinemas. None with
-	# --dekalog=0 / --kino-tour=0.
+	# The guided tours, one script (tour.gd: each wires itself from its data file and its flags): Claire's round the
+	# Dekalog's places, Wiktor's round the cinemas, Latarnik's rainy night. None with --dekalog=0 / --kino-tour=0.
 	dekalog_tour = _join(Tour.new("dekalog"), world) as Tour
 	kino_tour = _join(Tour.new("kino"), world) as Tour
+	_join(Tour.new("night"), world)
 	await LoadYield.tick("tours")
 	# Stas's spot at Browary, his call, the pickup and the entrance (shisha.gd wires itself); none with --no-traffic
 	# or --shisha=0. Its way into the lounge's room (`_enter_lounge`) is main.gd's hook, set after the
@@ -5268,7 +5268,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"unstuck":
 			_unstuck.call_deferred()
 			return
-		"drift", "chairs", "closed_race", "rally", "boar_rush", "toilets":
+		"drift", "chairs", "closed_race", "rally", "boar_rush", "toilets", "night_tour":
 			return  # DEV → BOKIEM / KRZESŁA / TOR: drift_stadium.gd's, chair_race.gd's and closed_race.gd's own (`_ask_in`), nothing to save
 		"chairs_3d", "race_spots":
 			settings.set(key, int(value) == 1)  # Circle Back's floor 38 (chair_race.gd makes its view when on); closed_race.gd's starts
@@ -6761,10 +6761,10 @@ func _on_tap(at: Vector2) -> void:
 		return
 	var p := at / float(view.stretch_shrink)
 	var k: int = _pick_unghosted(cam.project_ray_origin(p), cam.project_ray_normal(p))  # sweep 2
-	if k < 0 or k >= map.landmark_info.size():
-		return
-	print("landmark tapped: ", map.landmark_info[k]["name"])
-	var card: Dictionary = map.landmark_info[k]
+	var card: Dictionary = map.landmark_info[k] if k >= 0 and k < map.landmark_info.size() else {}
+	if activities.tapped(cam.project_ray_origin(p), cam.project_ray_normal(p), card) or card.is_empty():
+		return  # a tour's guide answers it herself
+	print("landmark tapped: ", card["name"])
 	hud.show_info(card["name"], card["pl"], card["en"])
 
 
@@ -6824,6 +6824,8 @@ func _zoom_view(steps: int) -> void:
 	if flying:
 		fcam.heli_view = FollowCamera.heli_step(fcam.heli_view, steps)  # the helicopter's own, this session
 		return
+	if hud.zoom_held:
+		return  # the tour's view isn't the player's to zoom: nothing changes, nothing is saved
 	base_size = fcam.ask_zoom(base_size, steps)
 	settings.view = base_size
 	settings.save()
@@ -6832,14 +6834,11 @@ func _zoom_view(steps: int) -> void:
 ## The follow-camera loop: a pinch (`ratio`: the fingers' span now / before) steps the zoom each
 ## time the span has changed by PINCH_STEP since the last step.
 func _on_pinch(ratio: float) -> void:
-	_pinch_run *= ratio
-	if _pinch_run >= FollowCamera.PINCH_STEP:
+	_pinch_run = 1.0 if hud.zoom_held else _pinch_run * ratio
+	var closer := _pinch_run >= FollowCamera.PINCH_STEP
+	if closer or _pinch_run <= 1.0 / FollowCamera.PINCH_STEP:
 		_pinch_run = 1.0
-		_zoom_view(-1)
-		hud.count_pinch(wallet)
-	elif _pinch_run <= 1.0 / FollowCamera.PINCH_STEP:
-		_pinch_run = 1.0
-		_zoom_view(1)
+		_zoom_view(-1 if closer else 1)
 		hud.count_pinch(wallet)
 
 
