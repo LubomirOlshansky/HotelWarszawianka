@@ -1,11 +1,11 @@
 """Fetch one Godot export template (the Linux release engine) without the whole 1.3 GB archive.
 
 Usage (from the repository root):
-    python3 -I tools/release_template.py [--version 4.7.2] [--member linux_release.x86_64]
+    python3 -I tools/release_template.py [--version 4.8] [--member linux_release.x86_64]
                                          [--dest DIR]
 
 Godot publishes every platform's templates as one zip (`Godot_v<V>-stable_export_templates.tpz`,
-1.28 GB for 4.7.2). The release smoke (tools/release_smoke.sh, tech-debt TD-40) needs one file of
+1.35 GB for 4.8). The release smoke (tools/release_smoke.sh, tech-debt TD-40) needs one file of
 it, the Linux release engine (about 70 MB). GitHub serves the asset with byte ranges, so this reads
 the zip's end record and central directory with two small range requests, then the one member's
 bytes, and inflates it here. The download goes through curl, so the shell's proxy and CA settings
@@ -104,7 +104,7 @@ def find_member(cd: bytes, member: str) -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--version", default="4.7.2")
+    ap.add_argument("--version", default="4.8")
     ap.add_argument("--member", default="linux_release.x86_64")
     ap.add_argument("--dest", default="")
     a = ap.parse_args()

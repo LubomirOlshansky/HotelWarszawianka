@@ -1,10 +1,10 @@
 extends Node3D
 ## Kebabulo's helicopter comes to the new player (F 2026-12-24, docs/plans/2026-12-24-first-flight.md
 ## part 3): on the way to the first delivery's door it comes down beside the street ahead of the car,
-## and stands there with its rotor turning while Kebabulo calls. FLY takes off from it.
+## and stands there with its rotor turning while Kebabulo calls.
 ##
 ## A helicopter of its own (heli.gd), never the player's: that one stays put away until it flies.
-## tajny_klient.gd owns this, says when it may come and hides it when it is taken.
+## tajny_klient.gd owns this, says when it may come and clears it once it is left behind.
 
 const Heli := preload("res://scripts/heli.gd")
 const FirstFlight := preload("res://scripts/first_flight.gd")
@@ -22,8 +22,6 @@ const NEAR := 125.0
 const FACING := 0.75
 ## It is gone once the car is this far away (m).
 const GONE := 150.0
-## FLY starts from it when the car is this near: it is in the picture then.
-const BOARD := 60.0
 ## The body the car meets (m).
 const SIZE := Vector3(2.6, 3.0, 8.0)
 
@@ -95,14 +93,7 @@ func _landed() -> void:
 	_body.global_transform = Transform3D(heli.global_basis, heli.global_position + Vector3.UP * SIZE.y * 0.5)
 
 
-## Where the player boards it, or INF when it isn't standing in the picture round `at`.
-func board(at: Vector2) -> Vector3:
-	if state == State.STANDS and at.distance_to(PAD) <= BOARD:
-		return heli.global_position
-	return Vector3.INF
-
-
-## Taken, or left behind: gone for this drive.
+## Left behind: gone for this drive.
 func leave() -> void:
 	_flight.stop()
 	if heli != null:

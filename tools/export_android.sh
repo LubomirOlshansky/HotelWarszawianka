@@ -16,7 +16,7 @@
 #                ...-TESTKEY.aab: proves the build where the upload key isn't (the `release`
 #                workflow). Play refuses it.
 #
-# Needs (README, "Android (Google Play)"): Godot 4.7.2's Android export templates, the Android
+# Needs (README, "Android (Google Play)"): Godot 4.8's Android export templates, the Android
 # SDK and a JDK set in Godot's editor settings, and the upload key at
 # ~/.android-keys/nocnawarszawa-upload.jks with its password in the login keychain
 # (service nocnawarszawa-android-upload, account upload). No key, user or password is ever
@@ -78,7 +78,19 @@ else
 	godot --path . --resolution 320x180 --script res://tools/bake_city.gd -- --barriers=typed
 fi
 
-# Godot installs the Gradle build template (game/android/build, gitignored) on the first run.
+# Godot installs the Gradle build template (game/android/build, gitignored) on the first run, and again after
+# an engine update: a template of another version stops the export, and its old files would stay under the
+# new ones, so it is moved to build/ first.
+engine=$(godot --version)
+engine=${engine%%.official*}
+if [[ -f android/.build_version ]]; then
+	had=$(cat android/.build_version)
+	if [[ $had != $engine && -d android/build ]]; then
+		mkdir -p ../build
+		mv android/build ../build/android-template-$had-$(date +%s)
+		echo "android template: $had moved to build/, $engine is installed now"
+	fi
+fi
 template=()
 [[ -f android/build/build.gradle ]] || template=(--install-android-build-template)
 mkdir -p ../build/android

@@ -11,7 +11,10 @@ const DENSE_END := 56.0
 const DENSE_COUNT := int(DENSE_END / 4.0)
 const HEIGHT_COLUMNS := DENSE_COUNT + int((440.0 - DENSE_END) / 8.0) + 1
 const MARGIN := 0.06
-const COLUMNS := [6, 8, 60, 22]
+const COLUMNS := [6, 8, 30, 22]
+## The still level bends with the mapped river: it is the highest bed under the lane, smoothed over this many rows.
+const LEVEL_ROWS := 12
+const LEVEL_SPAN := 8.0
 const SNAP := 32.0
 
 var origin: Vector2
@@ -21,6 +24,7 @@ var start: float
 var _profile := PackedVector4Array()
 var _heights := PackedFloat32Array()
 var _height_rows: int
+var _levels := PackedFloat32Array()
 var _shore_rows: Array[PackedFloat32Array] = []
 
 
@@ -42,7 +46,9 @@ func build(sim: Sim, map: Node3D, level: float, material: ShaderMaterial) -> voi
 		_profile[i] = Vector4(local(a).x, local(b).x, INF, -INF)
 	for i: int in sim.data["line"].size():
 		var s := i * sim.spacing
-		var next := minf(s + sim.spacing, sim.length) - 0.001
+		if s >= sim.length:
+			break
+		var next := minf(s + sim.spacing, sim.length)
 		var w := sim.widths(s)
 		var v := sim.widths(next)
 		var a := local(sim.point(s, -w.x))
@@ -54,7 +60,8 @@ func build(sim: Sim, map: Node3D, level: float, material: ShaderMaterial) -> voi
 		_cut(a, c)
 		_cut(b, d)
 	var profile_bytes := PackedByteArray()
-	profile_bytes.resize(_profile.size() * 8)
+	profile_bytes.resize(_profile.size() * 12)
+	_survey_levels(map, level)
 	for i in _profile.size():
 		var cut := _profile[i]
 		if is_inf(cut.z):
@@ -67,12 +74,51 @@ func build(sim: Sim, map: Node3D, level: float, material: ShaderMaterial) -> voi
 			cut[channel] = _encode(profile_bytes, i * 4 + channel % 2 * 2 + channel / 2 * _profile.size() * 4,
 					cut[channel], CROSS_MIN, CROSS_MAX - CROSS_MIN)
 		_profile[i] = cut
-	var profile := Image.create_from_data(_profile.size(), 2, false, Image.FORMAT_RGBA8, profile_bytes)
+		_levels[i] = _encode(profile_bytes, (i + _profile.size() * 2) * 4, _levels[i], LEVEL_SPAN * -0.5, LEVEL_SPAN)
+	var profile := Image.create_from_data(_profile.size(), 3, false, Image.FORMAT_RGBA8, profile_bytes)
 	material.set_shader_parameter("bank_profile", ImageTexture.create_from_image(profile))
 	material.set_shader_parameter("bank_frame", Vector4(origin.x, origin.y, along.x, along.y))
 	material.set_shader_parameter("bank_span", Vector3(start, 1.0 / (_profile.size() * ROW), 0.5 / _profile.size()))
 	_shoreline(map, material)
 	_terrain(map, level, west.size(), sim.data.get("hulls", []), material)
+
+
+## The city's river bed isn't flat: under the lane it differs by a metre and a half over the course. The sheet
+## lies just over it everywhere, so no patch of the city's own water shows through.
+func _survey_levels(map: Node3D, level: float) -> void:
+	var rough := PackedFloat32Array()
+	rough.resize(_profile.size())
+	_levels.resize(_profile.size())
+	for i in rough.size():
+		var cut := _profile[i]
+		var from := cut.z if not is_inf(cut.z) else cut.x + 12.0
+		var to := cut.w if not is_inf(cut.z) else cut.x + 30.0
+		var top := -INF
+		for k in 5:
+			var p := world(Vector2(lerpf(from, to, k * 0.25), start + i * ROW))
+			top = maxf(top, map.terrain_height(p.x, p.y) - level)
+		rough[i] = clampf(top, -2.0, 1.4)
+	for i in rough.size():
+		var top := -INF
+		for k in range(maxi(0, i - LEVEL_ROWS), mini(rough.size(), i + LEVEL_ROWS + 1)):
+			top = maxf(top, rough[k])
+		_levels[i] = top
+	var soft := _levels.duplicate()
+	for i in rough.size():
+		var sum := 0.0
+		for k in range(-LEVEL_ROWS, LEVEL_ROWS + 1):
+			sum += soft[clampi(i + k, 0, rough.size() - 1)]
+		_levels[i] = sum / (LEVEL_ROWS * 2 + 1)
+
+
+## The still level at a distance along the bank, over the height the sheet was built at.
+func still(z: float) -> float:
+	var at := clampf((z - start) / ROW, 0.0, _levels.size() - 1.0)
+	return lerpf(_levels[floori(at)], _levels[mini(floori(at) + 1, _levels.size() - 1)], at - floorf(at))
+
+
+func still_at(p: Vector2) -> float:
+	return still((p - origin).dot(along))
 
 
 func _vector(row: Array) -> Vector2:
@@ -171,7 +217,7 @@ func _terrain(map: Node3D, level: float, rows: int, hulls: Array, material: Shad
 		for i in HEIGHT_COLUMNS:
 			var x := mini(i, DENSE_COUNT) * 4.0 + maxi(0, i - DENSE_COUNT) * 8.0
 			var p := world(Vector2(_wet_sample(edge.x + x, edge, shore), z))
-			var diff: float = map.terrain_height(p.x, p.y) - level
+			var diff: float = map.terrain_height(p.x, p.y) - level - still(z)
 			var gain := _mooring_gain(world(Vector2(edge.x + x, z)), hulls)
 			var index := j * HEIGHT_COLUMNS + i
 			_heights[index] = _encode(bytes, index * 4, lerpf(minf(diff, -0.12), diff, gain), -16.0, 32.0)
@@ -233,8 +279,8 @@ func _cross_at(column: int, edge: Vector4) -> float:
 			+ (inner_shore - edge.x) * clampf((column - 1.0) / 5.0, 0.0, 1.0) \
 			+ (toe - inner_shore) * clampf((column - 6.0) / 7.0, 0.0, 1.0) \
 			+ (edge.z - toe) * clampf(column - 13.0, 0.0, 1.0) \
-			+ (edge.w - edge.z) * clampf((column - 14.0) / 60.0, 0.0, 1.0) \
-			+ (edge.y + 0.25 - edge.w) * clampf((column - 74.0) / 22.0, 0.0, 1.0)
+			+ (edge.w - edge.z) * clampf((column - 14.0) / 30.0, 0.0, 1.0) \
+			+ (edge.y + 0.25 - edge.w) * pow(clampf((column - 44.0) / 22.0, 0.0, 1.0), 1.7)
 
 
 ## Interpolate the vertices of the near sheet using its actual triangle diagonal.
@@ -246,10 +292,10 @@ func sheet_extra_height(p: Vector2) -> float:
 	var mid := low.lerp(high, t)
 	if p.x >= mid.z and p.x <= mid.w and low.w - low.z > 0.019 and high.w - high.z > 0.019:
 		return 0.0
-	var column := 14 if p.x < mid.z else 96
+	var column := 14 if p.x < mid.z else 66
 	while column > 0 and _cross_at(column, mid) > p.x:
 		column -= 1
-	column = mini(column, 95)
+	column = mini(column, 65)
 	var a := Vector2(_cross_at(column, low), z)
 	var b := Vector2(_cross_at(column + 1, low), z)
 	var c := Vector2(_cross_at(column + 1, high), z + ROW)
@@ -269,7 +315,7 @@ func sheet_extra_height(p: Vector2) -> float:
 	return lerpf(from_height, to_height, clampf((p.x - from.x) / maxf(0.00001, to.x - from.x), 0.0, 1.0))
 
 
-## Two-metre rows in view, coarser rows towards the horizon. Columns 14 and 74
+## One-metre rows in view, coarser rows towards the horizon. Columns 14 and 44
 ## are the outer boom cuts, so lifted vertices never interpolate into the lane.
 func mesh() -> ArrayMesh:
 	var rows := PackedFloat32Array()
@@ -278,7 +324,7 @@ func mesh() -> ArrayMesh:
 		rows.append(z)
 		var outer := maxi(absi(z + 1), absi(z))
 		var distance := outer - int(z < 0)
-		z += 2 if distance < 112 else (4 if distance < 192 else (8 if distance < 336 else 16))
+		z += 1 if distance < 72 else (2 if distance < 136 else (4 if distance < 200 else (8 if distance < 336 else 16)))
 	rows.append(576)
 	var vertices := PackedVector3Array()
 	var indices := PackedInt32Array()

@@ -23,7 +23,8 @@ const CROP := 0.12
 const BARS := Color("#1b1822")
 const TINTS := {"vika": Color("#ff8fc0"), "pyza": Color("#ffc72e"), "mucka": Color("#ee9a94"),
 		"bouncer": Color("#ff6a6a"), "mati": Color("#c58cff"), "kolek": Color("#7ad7ff"),
-		"tourist": Color("#ffd9a0"), "director": Color("#c9b8ff"), "kasia": Color("#ffc48a")}
+		"tourist": Color("#ffd9a0"), "director": Color("#c9b8ff"), "kasia": Color("#ffc48a"),
+		"borys": Color("#c58cff"), "expert": Color("#7ad7ff"), "zdzich": Color("#ffc72e")}
 
 var dialogue: Node
 ## The scene on the screen, its frame, and seconds since it began.

@@ -241,7 +241,7 @@ func _taken_pin(e: Array) -> void:
 	_expect("main.gd tests the pin's reach with `flying`", src.contains("Lines.pin_reached(quest_pin, Vector2(at_q.x, at_q.z), flying)"))
 	# 2026-12-11 review: the hold moved from `_free_block` into the director's automatic-offer gate,
 	# so rivals and ŁUBER see it too (check_rivals.gd and check_ride_play.gd play it).
-	_expect("the director holds the offers while an order is on", src.contains("Activities.new(func() -> bool: return tracking.order_on(quest_pin), _drop_food_pickup)"))
+	_expect("the director holds the offers while an order is on", src.contains("Activities.new(func() -> bool: return tracking.order_on(quest_pin), _drop_food_pickup,"))
 	_expect("main.gd `quest_on` counts an order as quest focus", src.contains("activities.focus(_quest_running() or tracking.order_on(quest_pin), missions)"))
 
 
