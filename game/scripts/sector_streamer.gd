@@ -203,6 +203,11 @@ var _last_tick := 0
 ## Frames where the car's sector or a sector the view needs wasn't in yet, and the forced loads.
 var missing_frames := 0
 var forced := 0
+## The same sector loaded at once this many times, each within AGAIN_FRAMES of the last: it is loaded and dropped in a
+## circle, a whole load a frame (the stadium's test run, 2026-12-27: 20 frames a second on the Samsung A56). An error.
+const AGAIN_FRAMES := 30
+const AGAIN_MOST := 5
+var _again := {}
 var loads := 0
 var unloads := 0
 ## Loop 3d-2b: the most sectors in full detail (or being added) at once, and the loads that waited
@@ -447,6 +452,7 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 		if _state[key]["s"] != IN and (key == car_key or _in_reach(key, car, CAR_REACH)):
 			missing = true
 			forced += 1
+			_count_again(key)
 			_load_now(key)
 			_jump_left = JUMP_FRAMES
 	_clock += get_process_delta_time()
@@ -468,7 +474,8 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 			in_full += 1
 		# Loop 3d-2b: the cheap square tests first, the view's only where they don't decide (the
 		# view tests were most of the streamer's frame once the look-ahead doubled them).
-		var near := _in_reach(key, focus, LOAD_REACH)
+		# The car's own too (loaded above): it can be far from the focus (a car put somewhere while a venue off the map has the view).
+		var near: bool = _in_reach(key, focus, LOAD_REACH) or st["s"] == IN and _in_reach(key, car, CAR_REACH)
 		var want := near
 		var keep := near or _in_reach(key, focus, KEEP_REACH)
 		var seen := false
@@ -555,6 +562,15 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 	if log and t2 - t0 > BUDGET_USEC:
 		print("stream: frame %d took %.2f ms (the tests %.2f, loading and adding %.2f)" % [frame, (t2 - t0) / 1000.0,
 				(t1 - t0) / 1000.0, (t2 - t1) / 1000.0])
+
+
+## The car's sector had to be loaded at once: again and again is a circle, said once.
+func _count_again(key: Vector2i) -> void:
+	var last: Array = _again.get(key, [-AGAIN_FRAMES - 1, 0])
+	var n: int = int(last[1]) + 1 if frame - int(last[0]) <= AGAIN_FRAMES else 0
+	_again[key] = [frame, n]
+	if n == AGAIN_MOST:
+		push_error("sectors: %s is loaded and dropped in a circle (the car stands in it, the view's focus is elsewhere)" % MapBuilder.sector_name(key))
 
 
 ## Loop 3d-2b: lets the worker load its next piece (once a frame, when it waits for it).
