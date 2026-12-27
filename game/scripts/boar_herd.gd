@@ -425,11 +425,10 @@ func bail(vel: Vector3, top: Callable) -> bool:
 	_put(who, Transform3D.IDENTITY, Vector3(0, h + 1.2, 0), Vector3(1.25, 0.1, 1.25), RED, "umbrella")
 	_put(who, Transform3D.IDENTITY, Vector3(0, h + 1.1, 0), Vector3(1.7, 0.1, 1.7), PAPER, "umbrella")
 	_put(who, Transform3D.IDENTITY, Vector3(0, h + 1.0, 0), Vector3(2.0, 0.1, 2.0), RED, "umbrella")
-	_fit()
 	return true
 
 
-## Down on the lawn round `mid`: one after the other they jump out and take the garden: a running club, yoga, a rave.
+## Down on the lawn round `mid`: one after the other they jump out and run after the people there, then calm down to yoga and a rave.
 func settle(mid: Vector3) -> void:
 	var n := 0
 	_lawn_t = 0.0
