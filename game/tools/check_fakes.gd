@@ -53,7 +53,7 @@ const VIRTUALS := ["_init", "_ready", "_process", "_physics_process", "_enter_tr
 		"_input", "_unhandled_input", "_draw", "_to_string", "_get", "_set", "_get_property_list"]
 ## The functions that are a stand-in's own (a check calls them; the game's script has no such function).
 const OWN := {
-	"Hud": ["press"],
+	"Hud": ["press", "tap_nitro"],
 	"Dialogue": ["count", "forget"],
 	"Calls": ["put"],
 }
