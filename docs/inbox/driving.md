@@ -5,7 +5,7 @@ note's date, its pull request, the line). Sorted into lanes by keyword, so a lin
 lane: move it. A lane's thread takes from here: fix it (its change note says `fixed:`), move it to
 `docs/BACKLOG.md` as an item, or strike it as stale (`~~line~~ stale, date`). Rules: `docs/inbox/README.md`.
 
-## Open (155)
+## Open (211)
 
 - 2026-11-12 (#677): 13 activities still carry their own state machine (`roundup_job`, `courier_race`, `shisha`, `bar_crawl`, `missions`, `ev_tow`, `rave`, `jobs`, `boat_race`, `rides`, `trend_job`, `rivals`, `street_meet`); each moves to the kit in its own pull request (tech-debt TD-1)
 - 2026-11-12 (#678): 12 activities still carry their own state machine (`shisha`, `ev_tow`, `rave`, `missions`, `boat_race`, `rivals`, `street_meet`, and the jobs family: `jobs` with `courier_race` and `roundup_job`, `rides`, `trend_job`); each moves to the kit in its own pull request (tech-debt TD-1)
@@ -162,3 +162,59 @@ lane: move it. A lane's thread takes from here: fix it (its change note says `fi
 - 2026-12-22 (#1875): #1855 made the traffic step about 20 % dearer in cloud runs (four streets, 9 to 37 %); this takes back about a fifth of that, the rest is still to find
 - 2026-12-22: night-meet cars still brush in the pack (12 average races: Low 37, Busy 82 overlaps, as before this fix). This change removes one cause, the stopped car a racer steers round.
 - 2026-12-23 (#1836): check_drift_event printed OK while drift_event.gd failed to compile (a member clash with drift_stadium.gd's GATE); the check's own expectations ran on a null event without failing
+- 2026-12-20: mid2 hit-frame p99 348 us vs 300 us target and +9 us/tick traffic bodies; must be cut before mid2 becomes the default
+- 2026-12-20 (#1750): Realnie's dry stop at the fastest stage-3 nitro top is up to ~71 m longer than the rising chase shows (pre-existing, camera and balance owners; winter adds at most ~7 m and never more than today's winter rule above 80 km/h)
+- 2026-12-20 (#1750): police and rival fairness on snow is unmeasured with a real player car (Astra plan v2 §8, PR C)
+- 2026-12-22 (#1871): with seven rivals in Low traffic one of 42 did not get home in time; the test version races three
+- 2026-12-22 (#1871): a road with every lane blocked by parked cars and no way round keeps a ladder racer rocking for 150 s or more, since each reverse restarts the count to its last step (racer recovery, seen by the racer thread)
+- 2026-12-22 (#1921): iOS gives no such reason to the game; its crashes are read in Xcode's Organizer in the weekly crash look (docs/WORKFLOW.md)
+- 2026-12-22 (#1921): before build 23 goes to a store, tick Crash Data in App Store Connect and Crash logs in Play's Data safety (docs/store/)
+- 2026-12-22 (#1918): the police chip ("SZUKAJĄ CIĘ") covers the top of a delivery receipt when both come at once.
+- 2026-12-22 (#1918): the drift stadium lends its own car, so Mirek's tyres change nothing there.
+- 2026-12-22 (#1918): race results with bought tyres were not benched; rivals did not change, so a race with tyres is a little easier.
+- 2026-12-22 (#1903): build 22, night meet: a player who stands still through the first raid gets the traffic check while the race starts (no pedals for about 8 s, last place)
+- 2026-12-22 (#1903): build 22, Kebabulo's "Even sauce, not on your jacket" shows again at the start of the race to Kemal's
+- 2026-12-22 (#1862): whether the slider or the arrows should be the default needs 50 or more new players on this build (`session_end.steer`, `first_turn_s`, `crashes`, `tows`)
+- 2026-12-23 (#1990): the Nobu Hotel's upper floors stand out over the pavement but are not solid in the city; in this race they are (street level data `overhangs`)
+- 2026-12-23 (#1990): the race from behind the car keeps the zoom, helicopter and phone buttons on the screen; none of them helps in a race
+- 2026-12-23 (#1974): the full map shows no police cars during a chase, only the search circle
+- 2026-12-23 (#1957): a police edge marker can cover a word of the police subtitle
+- 2026-12-23 (#1973): police fairness on snow and the optional arcade drift stay parked (winter plan v2, parts C and D)
+- 2026-12-24 (#2066): "Fly the helicopter" among the first steps stays open after the borrowed flight, on purpose: it is for the player's own first flight
+- 2026-12-24 (#2019): on both maps one of those extra races (`halina/ladder/tamka/heavy-s1/none`) has the game move the stuck rival in the player's view once; the full set is where that is counted
+- 2026-12-24 (#2019): in Low traffic Kebabulo drives through a car in 16 of 20 draws on the old map and 15 of 20 on the new one, mostly on Nowy Świat about 16 s after the start
+- 2026-12-24 (#2046): on the Palace course rivals leave the road for about 2 s a race in the wide squares
+- 2026-12-24 (#2046): seven rivals at Koszyki, a player stopped nearly sideways: one careful rival (Darek) nudged them for about 19 s before going round
+- 2026-12-24 (#2046): a town car once stood on the shut Koszyki course behind the grid, and the race's result waits a minute after the last car
+- 2026-12-24 (#2012): at Busy traffic a street pursuit mostly gets stuck behind the queue and gives up unseen (Marszałkowska, 3 of 3); at Low and Normal it comes through
+- 2026-12-24 (#2027): a police or ambulance car of a street scene that is already on the course when it is shut stays inside the barriers
+- 2026-12-25 (#2097): a Galaxy A36 on build 23 ran at 9-18 fps for about ten minutes, partly in the boat race; the cause is not known
+- 2026-12-25 (#2113): a closed race's `stop_spot` is its next gate, so the braking help may brake for it (closed_race.gd; the rally has none)
+- 2026-12-25 (#2113): in a closed race seen from above the phone stays, so a rival's race can be taken on mid run (the rally hides it)
+- 2026-12-26 (#2156): idea, not approved: a family of boars on the helicopter rope, one biting the next (docs/plans/2026-12-26-boar-roundup.md, C)
+- 2026-12-26 (#2131): CHALLENGE in QUESTS from the air refuses with "finish what's on first" though nothing is on (main.gd `_call_rival_out`)
+- 2026-12-26 (#2131): E2, the helicopter can sink through the winter domes of the Legia tennis courts (legia_courts.gd)
+- 2026-12-26 (#2131): D06, Kuba's match can start while police are pulling you over (trend_job.gd)
+- 2026-12-26 (#2165): Lena's gran driving her own recorded lap on Agrafka as a rival to chase (both critics' favourite idea; the final's recorder does it for Hrabia)
+- 2026-12-26 (#2135): Bokiem na Narodowym's quest, qualifying and final still run on the old rail car; part 2 of docs/plans/2026-12-26-drift-rebuild.md moves them
+- 2026-12-26 (#2204): Kebabulo's race home against his Porsza is now met only when the first chapter is played again
+- 2026-12-26 (#2167): vipkac_shop and vipkac_drop have no QUESTS icon (a colour dot), and closed_race, rally, the six rivals and the final share one
+- 2026-12-26 (#2167): the boat race stands in STORY and RACES under two names (The Vistula Sprat, Wiślana Szprotka); a friend's page shows "Open now" over "Not yet", which is DONE without its label
+- 2026-12-26 (#2136): traffic lights go on changing in a street that is shut for a race
+- 2026-12-26 (#2136): traffic's and rivals' headlights still draw their light the old way
+- 2026-12-26 (#2145): the loading tip "Finish Kebabulo's chapter to unlock HELI." is out of date, he lends the helicopter on his first job
+- 2026-12-26 (#2117): traffic deeper than 15 m in a tunnel is not drawn but keeps its collision boxes, so a player who drives in could hit something unseen (all traffic, read in the code, not played)
+- 2026-12-26 (#2133): START on a street rival's poster puts the rival in a ring 120 to 280 m away; the race starts only once you drive there
+- 2026-12-26 (#2191): a planned side questline, "Cichy kurs" / "Quiet Ride" (three night rides from Rondo Daszyńskiego to Arkadia, hiding from the police by matching the street's light); plan in docs/plans/2026-12-26-quiet-ride.md, waits on F
+- 2026-12-26 (#2196): in the first race downtown an average driver loses Halina out of sight for the last 45 s, about 100 m ahead; her driving itself is smooth
+- 2026-12-26 (#2196): on the Palace loop (DEV page only) the rivals queue in the town's traffic behind lorries, once for 16 s at -874, 423; race craft doesn't go round town cars
+- 2026-12-26 (#2196): a radar-gun message from the police comes in the middle of the Palace loop's race
+- 2026-12-26 (#2196): from above, the turn sign's pill sits right on the car ahead in a closed race
+- 2026-12-26 (#2196): when the player stops dead at the Poznańska crossing in front of the field, the rivals queue for about 4 s before they go round
+- 2026-12-26 (#2196): idea from the code review: a split time against the player's last clean lap when Halina is out of sight in the first race downtown
+- 2026-12-26 (#2122): a closed race's `stop_spot` is still its next gate, so the braking help may brake for it (closed_race.gd)
+- 2026-12-26 (#2143): the drive panel's English title of the drift quest is Polish and cut off ("BOKIEM NA NARODO…")
+- 2026-12-27 (#2223): the boat race, Promo Mode, the wedding and the rave still compile with the start (TD-55)
+- 2026-12-27 (#2225): a hard hit doesn't shake the view behind the car, because eyes.place writes the camera after crash_fx.shake_cam (main.gd)
+- 2026-12-27 (#2225): with the camera set to Fixed, the heading of a race from behind stays after the race (main.gd _ctx.lend_view, _cut_camera)
+- 2026-12-27 (#2225): gamepad B in the stadium both brakes and leaves

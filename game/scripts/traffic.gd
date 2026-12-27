@@ -48,6 +48,7 @@ const BikeRiders := preload("res://scripts/bike_riders.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Manners := preload("res://scripts/traffic_manners.gd")
+const LaneMove := preload("res://scripts/lane_move.gd")
 const MotoModels := preload("res://scripts/moto_models.gd")
 const SirenWay := preload("res://scripts/siren_way.gd")
 const Lorries := preload("res://scripts/lorries.gd")
@@ -588,6 +589,11 @@ var car_box := CAR_BOX
 var player_tow := 0.0
 
 
+func _init() -> void:
+	_lane_moves = Manners.LaneMoves.new()
+	scene_hint = Manners.SceneHint.new()
+
+
 func fit_player(half: Vector2) -> void:
 	car_box = Vector3(half.x * 2.0, CAR_BOX.y, half.y * 2.0)
 	player_long = PLAYER_LONG - CAR_BOX.z + car_box.z
@@ -680,8 +686,8 @@ class Driver:
 	var reg := -1
 	## Primary registration changes at the centreline. The reservation owns the sweep;
 	## the physical interval stays live while any part of the body overlaps a second lane.
-	var move_state := Manners.Move.FOLLOW
-	var move_reason := Manners.MoveReason.BLOCKED
+	var move_state := LaneMove.Move.FOLLOW
+	var move_reason := LaneMove.MoveReason.BLOCKED
 	var move_from_lane := -1
 	var move_to_lane := -1
 	var move_edge := -1
@@ -793,7 +799,9 @@ class Driver:
 	var horn_ready_at := 0.0
 	var attempt_ready_at := 0.0
 	var reverse_used := false
-	var recovery: Recovery
+	## A race_recovery.gd and a race_commit.gd. Not typed so: those scripts name this one's types, and two
+	## scripts that name each other in their fields are both held in memory (tools/check_load_memory.gd).
+	var recovery: RefCounted
 	var squeeze := 0.0
 	var pos := Vector3.ZERO
 	var yaw := 0.0
@@ -1013,7 +1021,7 @@ class Driver:
 	var way_wrong := PackedByteArray()
 	var way_rolled := false
 	## The physical junction movement and its preview for a competitive driver.
-	var commit: RaceCommit
+	var commit: RefCounted
 	## The street from whose end a shortcut was last counted (`cuts_taken`: once a street, though
 	## its way on is chosen again and again, and a way decided ahead comes as a shortcut already).
 	var cut_edge := -1
@@ -1228,8 +1236,9 @@ var _sirens: Array[Driver] = []
 var _active: Array[Driver] = []
 var _free: Array[Driver] = []
 var _lane_cars: Array = []
-var _lane_moves := Manners.LaneMoves.new()
-var scene_hint := Manners.SceneHint.new()
+## Manners.LaneMoves and Manners.SceneHint, made in _init and not typed so: see Driver.recovery.
+var _lane_moves: RefCounted
+var scene_hint: RefCounted
 var _mm: Array[MultiMesh] = []
 var _rich_bodies := false
 var _want_rich_bodies := false
@@ -3428,7 +3437,7 @@ func lane_free(e: int, lane: int, s0: float, s1: float, room: float) -> bool:
 ## An off-rail actor owns a handle for its lifetime and supplies its live footprint
 ## before the traffic step. Dimensions are longitudinal length and lateral width.
 func add_near_occupant(at: Vector3, velocity: Vector3, yaw: float, size: Vector2) -> int:
-	var slot := _lane_moves.add_near()
+	var slot: int = _lane_moves.add_near()
 	update_near_occupant(slot, at, velocity, yaw, size)
 	return slot
 
@@ -3517,7 +3526,7 @@ static func gives_way(o: Driver) -> bool:
 
 
 ## Loop 3g-1: moves to lane `k` of its road if it is free alongside (giving way).
-func _change_lane_to(d: Driver, k: int, reason := Manners.MoveReason.SIREN) -> void:
+func _change_lane_to(d: Driver, k: int, reason := LaneMove.MoveReason.SIREN) -> void:
 	if steady_buses and d.kind == Kind.BUS and not d.lights:
 		return
 	var e := d.edge
@@ -4837,7 +4846,7 @@ func _drive(d: Driver, dt: float) -> void:
 	var recovery_obstacle := 0
 	var crossing_lead: Driver
 	var crawl_room := INF
-	var releasing := ladder and d.recovery.releasing
+	var releasing: bool = ladder and d.recovery.releasing
 	var physical_lead: Driver
 	var physical_gap := INF
 	var controlled := false
@@ -4978,7 +4987,7 @@ func _drive(d: Driver, dt: float) -> void:
 							physical_lead = o
 							physical_gap = g
 			if _lane_moves.owner_count > 0:
-				var mover := _lane_moves.physical_lead(self, d, lane_id, gap)
+				var mover: Driver = _lane_moves.physical_lead(self, d, lane_id, gap)
 				if mover != null:
 					gap = _lane_moves.mover_station(mover, graph, lane_id) - d.ls - (mover.length + d.length) * 0.5
 					lead_v = mover.v
@@ -5276,7 +5285,7 @@ func _drive(d: Driver, dt: float) -> void:
 		return
 	if ladder and not releasing and d.recovery.can_crawl(d, recovery_cross) and red > MIN_GAP + 0.5 and not cut_yield and gap <= RACE_GAP + 0.5:
 		var finish_crawl := player_gap == gap and Recovery.crawl_to_finish(self, d)
-		var close_queue := d.recovery.short_waits and binding_lead != null and not binding_lead.parked \
+		var close_queue: bool = d.recovery.short_waits and binding_lead != null and not binding_lead.parked \
 				and binding_lead.v < Recovery.CRAWL_SPEED
 		if finish_crawl or (player_gap != gap and (recovery_cross or close_queue or Recovery.queued_at_box(self, d, binding_lead))):
 			_line_settle(d)
@@ -5600,7 +5609,7 @@ func _drive(d: Driver, dt: float) -> void:
 					and d.move_after.x >= 0 and d.move_after.x == d.next_edge:
 				if d.s >= graph.e_len[e]:
 					var trail := d.s - graph.e_len[e]
-					var landing := _lane_moves.cross_seam(graph, d)
+					var landing: int = _lane_moves.cross_seam(graph, d)
 					_enter_edge(d, d.next_edge, landing, trail, false, true)
 				else:
 					d.ls = d.s

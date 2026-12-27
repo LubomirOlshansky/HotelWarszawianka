@@ -102,6 +102,9 @@ const DUCKS := {
 	# The toilets' big rig (toilet_run.gd): its diesel and the people inside before the station, and the end at the concert.
 	"toilets": ["radio", -7.0, 0.3, 1.0],
 	"toilets_live": ["radio", -40.0, 0.8, 2.0],
+	# The night tour's five seconds of silence (tour.gd "hush"): no music and hardly an engine, so the rain is heard.
+	"hush": ["radio", -60.0, 0.8, 2.0],
+	"hush_sfx": ["SFX", -30.0, 0.8, 1.5],
 	# The host's greeting on a launch (greeting_clips.gd) and the opening line over the flyover
 	# (opening_audio.gd): the radio is a quiet bed under the voice, then swells back.
 	"greeting": ["radio", -16.0, 0.5, 2.5],
@@ -203,7 +206,7 @@ const SHOTS := {
 	"frog_chime": -15.0, "scooter_clatter": -12.0,
 	# The night-buses loop (buses.gd, tools/make_sfx.py): the player's own horn.
 	"horn_player": -12.0,
-	# The zoo's truck (boar_rush.gd, tools/make_sfx.py): its two-tone horn.
+	# The zoo's horn (boar_rush.gd, tools/make_sfx.py): its two-tone horn.
 	"truck_horn": -9.0,
 	# The portable toilets' big rig (toilet_run.gd, tools/add_sfx.py from ElevenLabs takes): its air brakes and air horn, the
 	# people inside when all the cabins fly up, a cabin that lands on the boards.

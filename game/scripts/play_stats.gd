@@ -37,6 +37,7 @@ const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Thermal := preload("res://scripts/thermal.gd")
 const DriveControls := preload("res://scripts/drive_controls.gd")
 const LaunchMark := preload("res://scripts/launch_mark.gd")
+const Launch := preload("res://scripts/launch_record.gd")
 const ExitReason := preload("res://scripts/exit_reason.gd")
 
 ## The project's token and host, written on the Mac (gitignored; data/*.json goes into the export).
@@ -57,18 +58,6 @@ const JUMP := 80.0
 const HITCH_MS := 100.0
 
 enum Mode { OFF, LOG, SEND }
-
-## Shared by the game scenes of one process (New Game reloads main.gd). No scene references.
-class Launch:
-	var ordinal := 0
-	var run := 0
-	var stretch := 0
-	var stage := -1
-	var controlled := false
-	var input_pending := false
-	var foreground_ms := 0
-	var first_move_ms := -1
-	var moving_s := 0
 
 const STAGES := ["boot_ready", "title_ready", "title_dismissed", "opening_ended"]
 const SCHEMA := 2
