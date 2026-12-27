@@ -23,6 +23,7 @@ extends Node3D
 const DIR := "res://audio/sfx/"
 ## Build 19's gate: every sound is stopped and let go at the quit, so none leaks at exit.
 const QuietQuit := preload("res://scripts/quiet_quit.gd")
+const UiKit := preload("res://scripts/ui_kit.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 enum HornReason { PLAYER_BLOCK, NPC_STALL, BUMP, GREEN_WAIT, WEDDING, EMERGENCY, CRAZY, SCRIPTED }
 const HORN_GAP := 2.5
@@ -301,6 +302,8 @@ const LEVEL_SPREAD := {"smash_fence_metal": 1.5, "smash_fence_wood": 1.5, "smash
 ## and before the city is built (the title), so they have their own players, one per sound.
 const UI := {
 	"blip": ["res://audio/ui/blip.wav", -11.0],
+	# Every kit button's press (`tap`): a dry tick well under the blip.
+	"tap": ["res://audio/ui/tap.wav", -5.0],
 	"ring": ["res://audio/ui/ring.wav", -9.0],
 	# The title's tap. It sat on Master at -8 dB; on SFX (-3 dB) this keeps its level.
 	"start": ["res://audio/ui/start.wav", -5.0],
@@ -578,11 +581,15 @@ static func mix_reset() -> void:
 static var _ui_root: Node
 static var _ui_players := {}
 static var _ui_extra := {}
+## The frame an interface sound or a 2D one-shot was last asked for, and the ticks given (the checks read it).
+static var _spoke := -1
+static var taps := 0
 
 
 ## An interface sound (UI, or one added with ui_add): the menu blip, the ringtone, the title's tap.
 ## Plays under the pause; asking again starts it over. An unknown name is an error.
 static func ui(n: String, gain_db := 0.0) -> void:
+	_spoke = Engine.get_process_frames()
 	var row: Array = UI.get(n, _ui_extra.get(n, []))
 	if row.is_empty():
 		push_error("sfx: no interface sound named \"%s\" (add it to Sfx.UI)" % n)
@@ -595,6 +602,18 @@ static func ui(n: String, gain_db := 0.0) -> void:
 	if p != null and p.stream != null and p.is_inside_tree():
 		p.volume_db = float(row[1]) + gain_db + user_db["SFX"]
 		p.play()
+
+
+## A kit button was pressed (ui_kit.gd `clicks`): the quiet tick, unless the press itself sounded (the
+## map's blip, a coin, the radio), which its handler does in the same frame. So it asks at the frame's end.
+static func tap() -> void:
+	_tap_if_silent.call_deferred(Engine.get_process_frames())
+
+
+static func _tap_if_silent(pressed_at: int) -> void:
+	if _spoke != pressed_at:
+		ui("tap")
+		taps += 1
 
 
 ## Stops interface sound `n` if it is sounding (the ringtone when the call is answered).
@@ -655,6 +674,7 @@ static func _ui_player(n: String, row: Array) -> AudioStreamPlayer:
 static func setup_buses() -> void:
 	mix_reset()
 	_ui_warm()
+	UiKit.press_sound = tap
 	if AudioServer.get_bus_effect_count(0) == 0:
 		var limiter := AudioEffectHardLimiter.new()
 		limiter.ceiling_db = LIMIT_DB
@@ -1240,6 +1260,7 @@ func _loudness(n: String) -> float:
 ## A one-shot with no place (the player's own car, a cue): SHOTS name, dB on top of its level,
 ## pitch, bus. Returns the selected pool slot, or -1 when skipped.
 func play(n: String, gain_db := 0.0, pitch := 1.0, bus := &"SFX") -> int:
+	_spoke = Engine.get_process_frames()
 	if not _known(n) or _silent:
 		return -1
 	for i in _pool2.size():
