@@ -285,16 +285,24 @@ func _bikes() -> void:
 func _carpet() -> void:
 	var side := Vector2(-HOTEL_OUT.y, HOTEL_OUT.x)
 	var yaw := atan2(-HOTEL_OUT.y, HOTEL_OUT.x)
+	# One straight cloth from the porch's step (landmarks/powstancow.gd lays the runner inside) to the kerb, held over
+	# the highest bump under it: pieces at their own heights showed the pavement in the joints (2026-12-27).
+	var from := HOTEL + side * -0.4 + HOTEL_OUT * 3.3
+	var to := HOTEL + side * -0.4 + HOTEL_OUT * 11.45
+	var ya := _cloth_ground(from, side)
+	var yb := _cloth_ground(to, side)
+	var bump := 0.0
+	for k in 13:
+		var t := k / 12.0
+		bump = maxf(bump, _cloth_ground(from.lerp(to, t), side) - lerpf(ya, yb, t))
+	var a := Vector3(from.x, ya + bump, from.y)
+	var b := Vector3(to.x, yb + bump, to.y)
+	var along := (b - a).normalized()
+	var across := along.cross(Vector3.UP).normalized()
+	_xb(_st, Transform3D(Basis(along, across.cross(along), across), (a + b) * 0.5), Vector3(0, 0.05, 0), Vector3(a.distance_to(b), 0.06, 2.0), Color("#b3262b"))
 	for k in 6:
 		var p := HOTEL + side * -0.4 + HOTEL_OUT * (4.0 + 1.35 * k)
-		var y: float = map.ground_height(p.x, p.y)
-		if map.has_method("_drawn_height"):  # the drawn pavement lies over the measured ground here and cut the carpet in pieces
-			for e: float in [-0.65, 0.0, 0.65]:
-				for w: float in [-0.95, 0.95]:
-					var q := p + HOTEL_OUT * e + side * w
-					y = maxf(y, map._drawn_height(q.x, q.y))
-		var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, y, p.y))
-		_xb(_st, xf, Vector3(0, 0.05, 0), Vector3(1.35, 0.06, 2.0), Color("#b3262b"))
+		var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, _cloth_ground(p, side), p.y))
 		for s: float in [-1.0, 1.0]:
 			_xb(_st, xf, Vector3(0, 0.5, s * 1.3), Vector3(0.08, 1.0, 0.08), Color("#d8b04a"))
 			if k < 5:
@@ -303,6 +311,15 @@ func _carpet() -> void:
 		var p := HOTEL + side * (-0.4 + s * 2.1) + HOTEL_OUT * 4.6
 		Props.add_person(_st, Transform3D(Basis(Vector3.UP, yaw - PI * 0.5), Vector3(p.x, map.ground_height(p.x, p.y), p.y)),
 				Color("#5b1f2a"), Color("#1f2024"))
+
+
+## The highest ground across the carpet at `p`: the drawn pavement lies over the measured ground here.
+func _cloth_ground(p: Vector2, side: Vector2) -> float:
+	var y: float = map.ground_height(p.x, p.y)
+	if map.has_method("_drawn_height"):
+		for w: float in [-0.95, 0.0, 0.95]:
+			y = maxf(y, map._drawn_height(p.x + side.x * w, p.y + side.y * w))
+	return y
 
 
 ## A black dog on a lead, trotting beside its owner.

@@ -458,7 +458,7 @@ func figures(t: float) -> Array:
 				one.basis *= Basis.from_scale(Vector3(1.0, 1.1 + sin(TAU * (float(c["flap"]) * t / span + i * 0.37)), 1.0))
 			if c.has("pose"):
 				one *= _boar_pose(c, t)
-			out.append([c["id"], c["kind"], c["mesh"], one, _boar_rest(c, t) if c.has("pose") else _paint(c)])
+			out.append([c["id"], c["kind"], c["mesh"], one, _boar_rest(c, t) if _is_boar(c["mesh"]) else _paint(c)])
 	return out
 
 
@@ -483,7 +483,7 @@ func _boar_pose(c: Dictionary, t: float) -> Transform3D:
 	var k := 0.55 if c["mesh"] == "piglet" else 1.0
 	var own := float(hash(str(c["id"])) % 100) * 0.01
 	var sway := sin(TAU * (12.0 * t / span + own))
-	match str(c["pose"]):
+	match str(c.get("pose", "")):
 		"yoga", "fall":
 			var u := fposmod(5.0 * t / span, 1.0) * span / 5.0
 			var falls: bool = c["pose"] == "fall"
@@ -504,8 +504,8 @@ func _boar_pose(c: Dictionary, t: float) -> Transform3D:
 func _boar_rest(c: Dictionary, t: float) -> Color:
 	var kind := BoarModels.PIGLET if c["mesh"] == "piglet" else BoarModels.SOW
 	var key := hash(str(c["id"]))
-	var graze := 0.5 + 0.5 * sin(TAU * (5.0 * t / span + key % 7 * 0.1)) if c["pose"] == "graze" else 0.0
-	return BoarModels.custom(kind, fposmod(key % 10 * 0.1 + 15.0 * t / span, 1.0), 0.6 if c["pose"] == "back" else 0.0, graze, true, fposmod(key * 0.013, 1.0))
+	var graze := 0.5 + 0.5 * sin(TAU * (5.0 * t / span + key % 7 * 0.1)) if c.get("pose") == "graze" else 0.0
+	return BoarModels.custom(kind, fposmod(key % 10 * 0.1 + 15.0 * t / span, 1.0), 0.6 if c.get("pose") == "back" else 0.0, graze, true, fposmod(key * 0.013, 1.0))
 
 
 ## The value at `s` of [[metres, value], ...], eased between the marks and held at both ends.
