@@ -287,8 +287,10 @@ func _carpet() -> void:
 	var yaw := atan2(-HOTEL_OUT.y, HOTEL_OUT.x)
 	# One straight cloth from the porch's step (landmarks/powstancow.gd lays the runner inside) to the kerb, held over
 	# the highest bump under it: pieces at their own heights showed the pavement in the joints (2026-12-27).
+	# It ends short of the guest's long car; a filmed reel's car stops further out, so there it runs on to it.
+	var posts := 6 if _filmed() else 5
 	var from := HOTEL + side * -0.4 + HOTEL_OUT * 3.3
-	var to := HOTEL + side * -0.4 + HOTEL_OUT * 11.45
+	var to := HOTEL + side * -0.4 + HOTEL_OUT * (11.45 if _filmed() else 10.1)
 	var ya := _cloth_ground(from, side)
 	var yb := _cloth_ground(to, side)
 	var bump := 0.0
@@ -300,13 +302,13 @@ func _carpet() -> void:
 	var along := (b - a).normalized()
 	var across := along.cross(Vector3.UP).normalized()
 	_xb(_st, Transform3D(Basis(along, across.cross(along), across), (a + b) * 0.5), Vector3(0, 0.05, 0), Vector3(a.distance_to(b), 0.06, 2.0), Color("#b3262b"))
-	for k in 6:
+	for k in posts:
 		var p := HOTEL + side * -0.4 + HOTEL_OUT * (4.0 + 1.35 * k)
 		var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, _cloth_ground(p, side), p.y))
 		for s: float in [-1.0, 1.0]:
-			_xb(_st, xf, Vector3(0, 0.5, s * 1.3), Vector3(0.08, 1.0, 0.08), Color("#d8b04a"))
-			if k < 5:
-				_xb(_st, xf, Vector3(0.675, 0.86, s * 1.3), Vector3(1.32, 0.06, 0.05), Color("#8e1f25"))
+			_xb(_st, xf, Vector3(0, 0.5, s * 1.3), Vector3(0.1, 1.0, 0.1), Color("#d8b04a"))
+			if k < posts - 1:
+				_xb(_st, xf, Vector3(0.675, 0.86, s * 1.3), Vector3(1.3, 0.06, 0.05), Color("#8e1f25"))
 	for s: float in [-1.0, 1.0]:
 		var p := HOTEL + side * (-0.4 + s * 2.1) + HOTEL_OUT * 4.6
 		Props.add_person(_st, Transform3D(Basis(Vector3.UP, yaw - PI * 0.5), Vector3(p.x, map.ground_height(p.x, p.y), p.y)),
