@@ -41,12 +41,12 @@ extends Node
 ## --model=ID picks as if on that device (iPhone12,1), --governor=on|off, --stress=cpu:N|wait:N
 ## with --stress-from=S --stress-to=S (load that makes the governor step down and back up).
 
+const MapBuilder := preload("res://scripts/map_builder.gd")  # first: it compiles with the least in memory beside it, 7 MB off the launch's peak (check_load_memory.gd)
 const Lang := preload("res://scripts/lang.gd")  # one language at a time (2026-11-02)
 const EdgeRoadworks := preload("res://scripts/edge_roadworks.gd")  # rebuilt on a language change
 const Release := preload("res://scripts/release.gd")  # DEMO 3j: no flags in a release build
 const DevFlags := preload("res://scripts/dev_flags.gd")
 const Access := preload("res://scripts/access.gd")
-const MapBuilder := preload("res://scripts/map_builder.gd")
 const Car := preload("res://scripts/car.gd")
 const TunnelXray := preload("res://scripts/tunnel_xray.gd")
 const PedZones := preload("res://scripts/ped_zones.gd")
@@ -456,6 +456,7 @@ var tajny: TajnyKlient
 ## the player's horn (B, L3), E23-E25; flags --night-hub (a gathering now, parked at once), --bus-log,
 ## --honk=F1,F2 (the horn at those frames).
 var buses: Buses
+var roof_tricks: Node  # what the load on the roof does in the city (roof_tricks.gd)
 ## The vintage-tram loop (old_tram.gd): the old two-car set on summer weekends, E39; flags
 ## --old-tram (the set now near the car; =follow: and the car kept behind it), --tram-log.
 var old_tram: OldTram
@@ -1851,6 +1852,7 @@ func _build_world() -> void:
 	dziki = await Dziki.build(self, data, world)
 	await _load_mark(0.85)
 	_build_buses(data, world)
+	roof_tricks = preload("res://scripts/roof_tricks.gd").new(); world.add_child(roof_tricks); roof_tricks.setup(_build_ctx(), eggs, buses)
 	await LoadYield.tick("_build_buses")
 	_build_old_tram(world)
 	await LoadYield.tick("_build_old_tram")
@@ -2932,7 +2934,7 @@ func _build_play_stats() -> void:
 			"controls": controls.scheme, "test_device": settings.test_device})
 	play_stats.watch({"wallet": wallet, "car": car, "is_flying": func() -> bool: return flying, "activities": activities, "stories": stories,
 			"boot_ms": Boot.title_ms, "title": title, "hud": hud, "hints": hints, "pinned": func() -> bool: return not quest_pin.is_empty(),
-			"police": police, "first10": first10, "tajny": tajny, "districts": districts, "egg_book": egg_book, "napkin": napkin, "garage": garage,
+			"police": police, "first10": first10, "tajny": tajny, "districts": districts, "egg_book": egg_book, "napkin": napkin, "garage": garage, "roof_tricks": roof_tricks,
 			"heli": heli, "radio": radio, "boat_race": boat_race, "venues": venues, "streamer": streamer, "panel": hud.settings_panel, "settings": settings, "fcam": fcam, "governor": governor, "save_note": wallet.load_note, "look": func() -> Array: return [Tiers.name_of(quality), view.stretch_shrink, _cap]})
 
 
@@ -3051,10 +3053,7 @@ func _build_buses(data: Dictionary, world: Node3D) -> void:
 	buses.log_on = flags.bus_log
 	buses.clock = tod.local_clock
 	buses.focus = func() -> Vector3: return cam_focus
-	buses.vehicle = func() -> Array:
-		if flying:
-			return [heli.global_position, heli.speed() * 3.6, true]
-		return [car.global_position, car.vel.length() * 3.6, false]
+	buses.vehicle = _build_ctx().vehicle
 	buses.probe = _egg_state
 	world.add_child(buses)
 	buses.setup(data)
@@ -4708,8 +4707,8 @@ func _open_full_map() -> void:
 	hud.full_map.quit_what = _quest_quit_name()  # F 2026-11-08: QUIT on the QUESTS screen's NOW line
 	hud.full_map.hints = hints  # 2026-11-16: the map's coach marks (hints.gd)
 	hud.full_map.next_step = step
+	_wire_full_map()  # before the list: filling it tells the statistics that PLAY NOW was shown
 	_fill_map_list(_quest_entries())  # 2026-11-17: the QUESTS screen's facts (quest_book.gd)
-	_wire_full_map()
 	if quest_tab_flag >= 0:
 		hud.full_map.show_tab(quest_tab_flag)
 		quest_tab_flag = -1
@@ -4736,7 +4735,7 @@ func _fill_map_list(entries: Array) -> void:
 	var f := {"car": here, "entries": entries, "jobs": wallet.jobs if wallet != null else {},
 			"now": entries[0] if not entries.is_empty() and str(entries[0]["action"]) == Lines.NOW else {},
 			"friends": first10 == null or first10.friends_open(), "steps": [], "stories": [],
-			"chairs": chairs.book_facts() if chairs != null else {}, "play_now": not First10.first_win_due(wallet) and _teleport_refusal().is_empty()}
+			"chairs": chairs.book_facts() if chairs != null else {}, "rally": QuestBook.rally_facts(wallet), "play_now": not First10.first_win_due(wallet) and _teleport_refusal().is_empty()}
 	var by_group := {}
 	for e: Dictionary in entries:
 		if str(e["action"]) != Lines.NOW:
@@ -4986,7 +4985,7 @@ func _quest_now(next_stand := false) -> Dictionary:
 func _quest_quit_name() -> Array:
 	if tracking.order_on(quest_pin) and not activities.focus(_quest_running(), missions):
 		return Jobs.PhoneRules.words("pickup_title")
-	if not _quest_running() and (tajny == null or tajny.phase != Activity.Phase.RUN):
+	if not activities.names_run() and not _quest_running() and (tajny == null or tajny.phase != Activity.Phase.RUN):
 		return []
 	if stories != null:
 		for d: Dictionary in stories.defs:

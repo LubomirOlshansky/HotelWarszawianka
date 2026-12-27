@@ -40,7 +40,7 @@ var _left := false
 var _said := -2
 var _back: ColorRect
 var _picture: TextureRect
-var _image: Image
+var _film: PixelReel.Player
 var _texture: ImageTexture
 var _panel: PanelContainer
 var _who: Label
@@ -127,8 +127,8 @@ func _start(name: String, reel: PixelReel, mine: Dictionary) -> void:
 	_said = -2
 	_t = 0.0
 	frame = 0
-	_image = _unpack(_reel.first)
-	_texture = ImageTexture.create_from_image(_image)
+	_film = reel.player()
+	_texture = ImageTexture.create_from_image(_film.image)
 	_picture.texture = _texture
 	_panel.visible = false
 	_lay_out()
@@ -163,23 +163,11 @@ func _lay_out() -> void:
 	_panel.position = Vector2(safe.position.x + 14.0 * pt if _left else (screen.x - _panel.size.x) * 0.5, safe.end.y - _panel.size.y - 8.0 * pt)
 
 
-func _unpack(bytes: PackedByteArray) -> Image:
-	var img := Image.new()
-	img.load_webp_from_buffer(bytes)
-	img.convert(Image.FORMAT_RGBA8)
-	return img
-
-
 ## Plays the changes up to picture `n` onto the one on the screen.
 func _show(n: int) -> void:
-	if n <= frame:
-		return
-	while frame < n:
-		frame += 1
-		if not _reel.frames[frame].is_empty():
-			var box := _unpack(_reel.frames[frame])
-			_image.blend_rect(box, Rect2i(Vector2i.ZERO, box.get_size()), Vector2i(_reel.at[frame * 2], _reel.at[frame * 2 + 1]))
-	_texture.update(_image)
+	if n > frame and _film.show(n):
+		frame = n
+		_texture.update(_film.image)
 
 
 func _process(dt: float) -> void:

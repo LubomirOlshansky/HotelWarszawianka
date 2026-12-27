@@ -78,6 +78,7 @@ extends Node
 ## textured rects (the floor, drawn once a race) plus at most 300 rects or stamps a frame (C11), one small
 ## native Control. Nothing allocated a frame but the sim's events and the words' stamps.
 
+const Table := preload("res://scripts/chair_table.gd")
 const Sim := preload("res://scripts/chair_sim.gd")
 const Kit := preload("res://scripts/pixel_kit.gd")
 const Lang := preload("res://scripts/lang.gd")
@@ -121,10 +122,10 @@ const POINT_LEASH := 60.0
 const POINT_FULL := 30.0
 const HINT_S := 4.0
 const RESULT_AFTER := 0.6
-const ZOOM_DEFAULT := 20.0
+const ZOOM_DEFAULT := Table.ZOOM_DEFAULT
 ## The zoom flag's range (world canvas px a metre across).
-const ZOOM_MIN := 14.0
-const ZOOM_MAX := 28.0
+const ZOOM_MIN := Table.ZOOM_MIN
+const ZOOM_MAX := Table.ZOOM_MAX
 ## The player's chair, the static layer's colours.
 const ME := Kit.US
 ## Lap 3's fog (alpha from the track's data).
