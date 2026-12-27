@@ -2622,7 +2622,7 @@ func _build_notebook(data: Dictionary) -> void:
 	notes.probe = func() -> Array:
 		# Not on the title screen or during TEST · BENCH (its wallet is put back after); --bench's
 		# route does find places, so its scripts' time includes the checks.
-		var away := title != null or _phone_bench
+		var away := title != null or _phone_bench or venues.inside_name() != ""
 		if flying:
 			# Astra bug hunt 2026-12-07 A26: the notebook's flight limit is measured from the ground.
 			return [heli.global_position, heli.speed() * 3.6, true, heli.above_ground, away]
@@ -4312,7 +4312,7 @@ func _egg_state() -> Dictionary:
 	return {"pos": pos, "kmh": (heli.speed() if flying else car.vel.length()) * 3.6, "flying": flying,
 			"alt": heli.global_position.y - map.ground_height(pos.x, pos.z) if flying else 0.0,
 			"skids": heli.height_above if flying else 0.0, "roof": roof,
-			"away": title != null or _phone_bench or (fotka != null and fotka.is_open()),
+			"away": title != null or _phone_bench or venues.inside_name() != "" or (fotka != null and fotka.is_open()),
 			"look": TimeOfDay.NAMES[tod.mode], "hour": float(c["hour"]), "weekday": int(c["weekday"]), "month": month,
 			"live": live, "sun": tod.sun_elevation, "rain": weather.raining(), "station": station, "date": ymd,
 			"roadworks": eggs.barrier_street if eggs != null else "", "crowds": _crowd_levels(), "paint": str(wallet.paint)}
