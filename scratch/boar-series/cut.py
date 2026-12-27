@@ -73,7 +73,7 @@ def words(a, b):
     base = Image.new("RGBA", im.size, (18, 14, 30, 0)); base.putalpha(sh.filter(ImageFilter.GaussianBlur(2))); base.alpha_composite(im); return base.resize((W, H), Image.LANCZOS)
 lay = [(words(a, b), int(p * 15), int(q * 15)) for a, b, p, q in WORDS]
 ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", "30", "-i", "-", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "/tmp/bs/cut.f32",
-    "-vf", "scale=1080:1920:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", OUT], stdin=subprocess.PIPE)
+    "-vf", "scale=1080:1920:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-crf", os.environ.get("CRF", "17"), "-preset", "medium", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", OUT], stdin=subprocess.PIPE)
 j = 0
 for name, b in CUT:
     for i in range(b * 15):
