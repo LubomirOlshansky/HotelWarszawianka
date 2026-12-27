@@ -571,7 +571,7 @@ var quest_pin: Dictionary = {}:
 		if not v.is_empty() and jobs != null:
 			jobs.clear_next_stand()
 		var left := quest_pin
-		quest_pin = v
+		quest_pin = v; _ctx.starts.aim(v.get("at", Vector2.INF))
 		if rivals != null: rivals.pin_changed(left, v)
 		if tracking.pin(v) and wallet != null:  # the full map's track (map_track.gd): kept in the save
 			tracking.save_to(wallet.intro)
@@ -3117,7 +3117,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.hud = hud
 	stories.log_on = flags.stories_log
 	stories.auto_yes = flags.story_meet_flag or flags.autopilot
-	stories.vehicle = _ctx.vehicle
+	stories.vehicle = _ctx.vehicle; stories.starts = _ctx.starts
 	stories.free_now = func() -> bool: return _free_block(true, true) == ""  # Walk-ups allow a ringing rescue and the opening guide.
 	stories.why_blocked = _free_block.bind(true, true)
 	stories.skip_to = _story_skip_to
@@ -3355,9 +3355,9 @@ func _world_free() -> bool:
 
 ## Register the world's automatic and player-start gates before activities join the director.
 func _wire_activity_start_gates() -> void:
+	_ctx.starts.used = func() -> void: if not quest_pin.get("order", false): quest_pin = {}  # an order's reservation is the stand's
 	activities.world_free = _world_free
-	activities.player_world_block = func(closing: Activity, air_ok: bool) -> String:
-		return _free_block(false, true, true, closing, air_ok)
+	activities.player_world_block = func(closing: Activity, air_ok: bool) -> String: return _free_block(false, true, true, closing, air_ok)
 
 
 ## The player takes the boat: the car waits on the bank, out of the world (no process, no

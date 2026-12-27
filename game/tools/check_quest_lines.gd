@@ -219,7 +219,7 @@ func _order_arrival() -> void:
 			and hud.card_is(jobs) and main.quest_pin == order)
 	hud.press(0)
 	main._show_target()
-	_expect("A still has a stop hint after closing B", hud.hint_en == Jobs.PhoneRules.words("pickup_stop")[1])
+	_expect("A still has a stop hint after closing B", hud.hint_en == Jobs.PhoneRules.words("pickup_enter")[1])
 	jobs._look_for_work()
 	main._show_target()
 	_expect("A opens without driving away and releases the route and hold",
@@ -234,6 +234,18 @@ func _order_arrival() -> void:
 	car.position = Vector3(50, 0, 0)
 	main._show_target()
 	_expect("expiry releases and notifies once", main.quest_pin.is_empty() and hud.toasts_en.count("Order expired") == 1)
+	# A start the player chose: its pin waits in front of the circle, can be taken off, and goes with the start.
+	var starts: RefCounted = main._ctx.starts
+	main._wire_activity_start_gates()
+	var rally := Lines.entry("rally", "rally", Lines.Line.CAR, "R", "R", Vector2(35, 0), Color.RED)
+	main.quest_pin = rally
+	main._show_target()
+	_expect("15 m short of its circle a chosen start is still on the map", main.quest_pin == rally and starts.chosen(Vector2(35, 0)))
+	main._on_quest_picked({})
+	_expect("STOP TRACKING there takes the choice back", main.quest_pin.is_empty() and not starts.chosen(Vector2(35, 0)))
+	main.quest_pin = rally
+	starts.rest(Vector2(35, 0))
+	_expect("the start takes its pin off", main.quest_pin.is_empty())
 	jobs.free()
 	rig.free()
 	main.free()
@@ -254,8 +266,11 @@ func _taken_pin(e: Array) -> void:
 	var over := Vector2(0, -300)
 	_expect("a picked car place shows while flying", Lines.pin_shows(stand, true) and Lines.pin_shows(stand, false))
 	_expect("a request or no pin shows no target", not Lines.pin_shows(e[3], false) and not Lines.pin_shows({}, true))
-	_expect("a car place is not reached by flying over it", not Lines.pin_reached(stand, over, true))
-	_expect("a car place is reached on the ground", Lines.pin_reached(stand, over, false))
+	var garage := stand.duplicate()
+	garage["group"] = "garage"
+	_expect("a car place is not reached by flying over it", not Lines.pin_reached(garage, over, true) and not Lines.pin_reached(stand, over, true))
+	_expect("a car place is reached on the ground", Lines.pin_reached(garage, over, false))
+	_expect("a stand's pin stays until its order starts", not Lines.pin_reached(stand, over, false))
 	var call := Lines.entry("roof", "rescue", Lines.Line.HELI, "Dach", "Roof", Vector2(10, 0), Color.WHITE)
 	_expect("a heli place is reached from the air", Lines.pin_reached(call, Vector2(10, 0), true))
 	var order := stand.duplicate()
@@ -280,8 +295,8 @@ func _taken_pin(e: Array) -> void:
 	_expect("offers come back when the player doesn't board", not track.holds_offers({}))
 	track.pin(stand)
 	_expect("a plain pin holds no offers", not track.holds_offers(stand))
-	var by: Vector2 = tour["at"] + Vector2(Lines.TAKEN_REACH + 1.0, 0)
-	_expect("a taken tour stays pinned until the car is at the bus", not Lines.pin_reached(tour, by) and Lines.pin_reached(tour, tour["at"]))
+	tour["group"] = "bus_tour"
+	_expect("a taken tour stays pinned until its start circle has used it", not Lines.pin_reached(tour, tour["at"]))
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	_expect("main.gd draws the quest pin by Lines.pin_shows, not by its line", src.contains("Lines.pin_shows(quest_pin, flying)") \
 			and not src.contains("Lines.shows(int(quest_pin[\"line\"]), flying)"))

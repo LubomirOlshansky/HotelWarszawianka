@@ -28,6 +28,7 @@ const Activities := preload("res://scripts/activities.gd")
 const GameCtx := preload("res://scripts/game_ctx.gd")
 const DevFlags := preload("res://scripts/dev_flags.gd")
 const BoarRush := preload("res://scripts/boar_rush.gd")
+const StartCircle := preload("res://scripts/start_circle.gd")
 const Herd := preload("res://scripts/boar_herd.gd")
 const Gags := preload("res://scripts/boar_gags.gd")
 const Trailer := preload("res://scripts/boar_trailer.gd")
@@ -139,7 +140,7 @@ func _open() -> void:
 	ctx.car = _car as CharacterBody3D
 	ctx.police = _police
 	ctx.traffic = _traffic
-	ctx.vehicle = func() -> Array: return [_car.global_position, 0.0, false, 0.0]
+	ctx.vehicle = func() -> Array: return [_car.global_position, 0.0, false, _kmh]
 	ctx.place_car = func(at: Vector3, yaw: float) -> void:
 		_car.global_position = at
 		_car.rotation.y = yaw
@@ -154,6 +155,10 @@ func _open() -> void:
 
 
 # --- the driver ------------------------------------------------------------------------------------
+
+## The car's speed as the activities are told it (km/h).
+var _kmh := 0.0
+
 
 func _tick(seconds := DT) -> void:
 	for i in maxi(roundi(seconds / DT), 1):
@@ -480,6 +485,25 @@ func _street() -> void:
 	_paid = _wallet.money
 	_hud.abort_pressed.emit()
 	_back("the cross after the circle")
+	# Driven into at speed (start_circle.gd): picked on the map it begins, by chance it only asks.
+	for picked: bool in [true, false]:
+		_q.starts = StartCircle.new()
+		if picked:
+			_q.starts.aim(at)
+		_kmh = 60.0
+		_car.global_position = Vector3(at.x + 20.0, 0, at.y)
+		_tick(0.5)
+		_ok(_q.phase == Activity.Phase.IDLE, "R8 it begins 20 m from its circle (picked %s)" % picked)
+		_car.global_position = Vector3(at.x, 0, at.y)
+		_tick(0.5)
+		_ok(_q.phase == (Activity.Phase.RUN if picked else Activity.Phase.OFFER), "R8 driven into at 60 km/h, picked %s: phase %s" % [picked, _q.phase])
+		if picked:
+			_paid = _wallet.money
+			_hud.abort_pressed.emit()
+			_back("the cross after a picked start")
+		else:
+			_hud.press(1)
+	_kmh = 0.0
 	_q._flag = ""
 
 

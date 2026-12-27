@@ -13,6 +13,8 @@ extends "res://scripts/closed_race.gd"
 ##
 ## Flags: --rally=go, =bot, =spot, =spot:card, each with `:above`, the first two with `:at:M` (from metre M of the stage); =0 (none).
 
+## How long the first hint stands after GO (s).
+const HOW_S := 5.0
 const RallyStage := preload("res://scripts/rally_stage.gd")
 const RallyDrive := preload("res://scripts/rally_drive.gd")
 const RallySign := preload("res://scripts/rally_sign.gd")
@@ -240,7 +242,8 @@ func _set_grid() -> bool:
 	_round_hit = false
 	_after = 0.0
 	_cheer_in = 0.0
-	_word_t = 0.0
+	_hint = _say("how")  # a chosen start shows no offer card (start_circle.gd), so the road says it
+	_word_t = HOW_S
 	_miss_t = 0.0
 	_astray_t = 0.0
 	var parts := _flag.split(":")

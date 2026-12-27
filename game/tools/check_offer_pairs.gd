@@ -40,6 +40,9 @@ const Tapczan := preload("res://scripts/tapczan.gd")
 const TajnyKlient := preload("res://scripts/tajny_klient.gd")
 const ClosedRace := preload("res://scripts/closed_race.gd")
 const BusTour := preload("res://scripts/bus_tour.gd")
+const BoarRush := preload("res://scripts/boar_rush.gd")
+const StartCircle := preload("res://scripts/start_circle.gd")
+const QuestLines := preload("res://scripts/quest_lines.gd")
 const Napkin := preload("res://scripts/napkin.gd")
 const PlayNow := preload("res://scripts/play_now.gd")
 
@@ -363,13 +366,14 @@ func _places() -> Dictionary:
 	if g.jobs.roundup != null:  # parked: not in the game unless its flag is on
 		g.jobs.roundup.force = true
 		out["round-up depot"] = {"is": g.jobs.roundup.tag, "at": _flat(g.jobs.roundup.depots[0]["at"])}
-	out["pub door"] = {"is": Tapczan.PILL, "at": Tapczan.ring_point()}
-	out["chairs door"] = {"is": ChairRace.PILL, "at": ChairRace.RING}
+	# A start circle asks by itself when the car drives in (start_circle.gd).
+	out["pub door"] = _circle("tapczan", Tapczan.ring_point())
+	out["chairs door"] = _circle("chairs", ChairRace.RING)
 	g.settings.race_spots = true  # DEV's switch: a player does not meet it yet
 	for a: Activity in g.activities.list:
 		if a is ClosedRace:  # the street race and what extends it: the rally stage (rally.gd)
-			out["street start of " + a.tag] = {"is": a.spot_pill, "at": a._spots[0]["at"]}
-	out["tour bus stop"] = {"is": BusTour.PILL, "at": g.activities.list.filter(func(a: Activity) -> bool: return a is BusTour)[0].tours[0]["at"]}
+			out["street start of " + a.tag] = _circle(a.tag, a._spots[0]["at"])
+	out["tour bus stop"] = _circle("bus_tour", g.activities.list.filter(func(a: Activity) -> bool: return a is BusTour)[0].tours[0]["at"])
 	out["shisha spot"] = {"is": "shisha", "at": _flat(g.shisha.spot), "due": func() -> void: g.shisha._spot_armed = true}
 	out["rival ahead"] = {"is": "rival prompt", "due": _rival_near}
 	# A button the player presses, so a food order on its way does not hold it (main.gd `_free_block`).
@@ -383,6 +387,39 @@ func _places() -> Dictionary:
 
 func _flat(p: Vector3) -> Vector2:
 	return Vector2(p.x, p.z)
+
+
+## The start circle at `at` of the activity `tag`. Its due: the car comes from the street and the circle was not turned
+## down lately (this check puts the car straight into it, again and again).
+func _circle(tag: String, at: Vector2) -> Dictionary:
+	var starts: RefCounted = g._ctx.starts
+	return {"is": tag, "at": at, "asks": true, "due": func() -> void:
+		starts._places.erase(at)
+		starts._place(at, Vector2.INF)}
+
+
+## The circles of the street's starts are 8 m wide: a car that stands in one stands in no other.
+func _circles_apart() -> void:
+	var spots := {"pub door": Tapczan.ring_point(), "chairs door": ChairRace.RING}
+	for a: Activity in g.activities.list:
+		if a is ClosedRace:
+			for s: Dictionary in a._spots:
+				spots["%s %s" % [a.tag, s["id"]]] = s["at"]
+		elif a is BusTour:
+			for t: Dictionary in a.tours:
+				spots["bus %s" % t["id"]] = t["at"]
+		elif a is BoarRush:
+			spots["boar round-up"] = a._start_at()
+	for a: String in spots:
+		for b: String in spots:
+			var d := (spots[a] as Vector2).distance_to(spots[b])
+			if a < b and d < 2.0 * StartCircle.R:
+				_fail("%s, %s" % [a, b], "their start circles overlap: %.1f m apart" % d)
+	# Its pin stays on the map up to the start, or a choice could not be taken back in front of the circle.
+	for a: Activity in g.activities.list:
+		for e: Dictionary in a.quest_entries() if a.has_method("quest_entries") else []:
+			if (e["at"] as Vector2) in spots.values() and not str(e["group"]) in QuestLines.STARTS:
+				_fail(str(e["id"]), "a start circle whose group is not in quest_lines.gd STARTS")
 
 
 ## A rival drives up beside the car.
@@ -403,6 +440,7 @@ func _rival_near() -> void:
 
 func _control() -> void:
 	columns = _clocks().merged(_places())
+	_circles_apart()
 	for name: String in columns:
 		var c: Dictionary = columns[name]
 		_set_up(c)
@@ -846,14 +884,17 @@ func _moment(row: String, m: Dictionary) -> void:
 			_put_at(c["at"])
 		if c.has("owed"):
 			g.stories._queue_owed(c["next"])
-		var by_itself: bool = not c.has("at") and not c.has("pressed")
+		# A circle takes the car away from a friend who stands at another place: then it may ask.
+		var by_itself: bool = c.has("asks") and row != "a friend at the car" or not c.has("at") and not c.has("pressed")
 		for i in int(took[name]) + MARGIN:
 			_pacing_open()
 			_make_due(c)
 			_hold_card()
 			await process_frame
 			var now := _on()
-			if now.size() > 1 or (now != before and by_itself and m.has("keeps") and _moment_on(m, before)):
+			# A circle's button for a car that stands there is the player's to press.
+			var harmless: bool = c.has("asks") and before.is_empty() and now.size() == 1 and now[0] == "%s button" % c["is"]
+			if now.size() > 1 or (now != before and not harmless and by_itself and m.has("keeps") and _moment_on(m, before)):
 				_fail("%s, %s" % [row, name], "%s became %s" % [before, now])
 				await _clear()
 				break
