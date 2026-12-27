@@ -648,7 +648,7 @@ func _active_card(into: Control, active: Array) -> void:
 	stack.add_child(route)
 
 
-## The destination, the garage or the nearest job, when no friend waits.
+## The route that is on, the garage or the nearest job, when no friend waits.
 func _next_card(into: Control, nx: Dictionary) -> void:
 	var stack := _card(into, "next_ticket")
 	var kicker := _line(Rules.words("k_" + str(nx["kind"])), "label")
@@ -661,7 +661,8 @@ func _next_card(into: Control, nx: Dictionary) -> void:
 	var far := _wrap(nx.get("distance", nx["sub"]), "sub")
 	far.name = "route_detail"
 	stack.add_child(far)
-	var go := _button("next", Rules.words(nx["verb"]), UiKit.Kind.PRIMARY)
+	var ends: bool = nx["kind"] == "pin"  # ending a route is a quiet button, never the gold one
+	var go := _button("next", Rules.words(nx["verb"]), UiKit.Kind.SECONDARY if ends else UiKit.Kind.PRIMARY)
 	go.pressed.connect(func() -> void: next_pressed.emit(str(nx["kind"]), str(nx["id"])))
 	stack.add_child(go)
 

@@ -63,7 +63,7 @@ static func keys() -> Array:
 			"chapter_blocked", "story_busy", "next_line", "next_call", "next_blocked", "next_far", "next_pin_now",
 			"b_route", "b_ride", "next_route", "ride_short", "next_trip", "next_ride", "next_pin", "map_pin", "stand", "stale",
 			"next_garage_sub", "missed", "missed_expired", "people_waits", "people_empty", "people_again",
-			"k_now", "k_pin", "k_garage", "k_trip", "b_guide", "messages_missed", "story_complete", "story_land",
+			"k_now", "k_pin", "k_garage", "k_trip", "b_guide", "b_end_route", "route_ended", "messages_missed", "story_complete", "story_land",
 			"story_call", "story_callback", "story_route", "story_underway", "story_resume", "story_retry", "story_look", "story_show", "story_ignore",
 			"story_skipped", "story_ended", "story_skip_trouble", "story_skip_retry_title", "story_skip_retry_body",
 			"story_skip", "story_skip_quit", "story_skip_confirm", "story_skip_unlock", "story_skip_commit", "story_skip_back",
@@ -216,8 +216,9 @@ static func next_of(facts: Dictionary) -> Dictionary:
 			return {"kind": "pickup", "id": pin.id, "colour": pin.colour, "title": [pin.pl, pin.en],
 					"verb": "b_view_pickup", "sub": far}
 		var w := words("next_pin")
-		# The ticket's kicker already identifies the pin. Pause uses the full context.
-		return {"kind": "pin", "id": pin["id"], "colour": pin["colour"], "title": [pin["pl"], pin["en"]], "verb": "b_guide",
+		# A pin IS the route: the arrow and the road line follow it already, so its card ends it. GUIDE ME
+		# here only closed the phone (F 2026-12-27: "what does guide me do?").
+		return {"kind": "pin", "id": pin["id"], "colour": pin["colour"], "title": [pin["pl"], pin["en"]], "verb": "b_end_route",
 				"distance": far, "sub": [w[0] % far[0], w[1] % far[1]]}
 	var g: Array = facts.get("garage_buy", [])
 	if not g.is_empty():

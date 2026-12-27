@@ -465,8 +465,12 @@ func _next(kind: String, id: String) -> void:
 	if valid and kind == "pickup":
 		ok = not busy() and pin.get("order", false) and pin.id == id and pin.at == shown.pin.at and _open_quests("", true)
 	elif valid and kind == "pin":
-		# Closing the phone reveals the existing route. Re-pinning would renew an order hold.
+		# The route is on: the tap ends it, as STOP TRACKING on the map does.
 		ok = not pin.get("order", false) and pin.get("id") == id and pin.get("at") == shown.pin.at
+		if ok:
+			m.call("_on_quest_picked", {})
+			var line := Rules.words("route_ended")
+			hud.toast(line[0], line[1])
 	elif valid and pin.is_empty() and not busy():
 		match kind:
 			"garage":
