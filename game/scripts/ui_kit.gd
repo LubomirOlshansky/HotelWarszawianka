@@ -372,13 +372,30 @@ static func shrinks(l: Label, least: float, pt: float) -> void:
 	l.clip_text = true
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.resize_font_to_fit = true
+	var fit := func() -> void:
+		var font := l.get_theme_font("font")
+		var full: int = l.get_meta("full_size")
+		var low := mini(px(least, pt), full)
+		var size := full
+		while size > low and l.size.x > 0.0 and \
+				font.get_string_size(l.tr(l.text), HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x > l.size.x:
+			size -= 1
+		l.set_meta("fitted_size", size)
+		if l.get_theme_font_size("font_size") != size:
+			l.set_meta("fitting", true)
+			l.add_theme_font_size_override("font_size", size)
+			l.remove_meta("fitting")
 	var sizes := func() -> void:  # again when Settings changes the text size
-		l.maximum_font_size = l.get_theme_font_size("font_size")
-		l.minimum_font_size = mini(px(least, pt), l.maximum_font_size)
-		l.custom_minimum_size.y = ceilf(l.get_theme_font("font").get_height(l.maximum_font_size))
+		if l.has_meta("fitting"):
+			return
+		if l.get_theme_font_size("font_size") != l.get_meta("fitted_size", -1):
+			l.set_meta("full_size", l.get_theme_font_size("font_size"))
+		l.custom_minimum_size.y = ceilf(l.get_theme_font("font").get_height(l.get_meta("full_size")))
+		fit.call()
+	l.set_meta("fit", fit)  # for a caller that needs the size before the next frame
 	sizes.call()
 	l.theme_changed.connect(sizes)
+	l.draw.connect(fit)  # drawn again after a new text or a new width
 
 
 ## All states share one physical diameter and the same centred art rectangle.

@@ -40,9 +40,7 @@ func to(buf: PackedFloat32Array, n: int, span: float) -> void:
 	_back = _to
 	# A packed array is handed over by reference and the caller writes on in his: keep copies.
 	_to = buf.duplicate()
-	_shown = buf.duplicate()
 	_t = 0.0
-	_span = span
 	for i in mini(n, _n):
 		var b := i * 16
 		var from := Vector3(_back[b + 3], _back[b + 7], _back[b + 11])
@@ -58,15 +56,23 @@ func to(buf: PackedFloat32Array, n: int, span: float) -> void:
 		if buf[b + 1] != _back[b + 1] or buf[b + 5] != _back[b + 5]:
 			_rolling.append(i)
 	_n = n
+	if _rows.is_empty() and _turning.is_empty() and _rolling.is_empty():
+		# Parked bikes, waiting riders and new slots already have their final pose.
+		_span = 0.0
+		_shown = _to
+	else:
+		_span = span
+		_shown = _to.duplicate()
 	_place(0.0)
 
 
-## Every frame, `dt` s after the last: the rows a little further. Nothing is sent once they have arrived.
-func frame(dt: float) -> void:
+## Every frame, `dt` s after the last. Returns true when a pose was sent to the renderer.
+func frame(dt: float) -> bool:
 	if _t >= _span:
-		return
+		return false
 	_t += dt
 	_place(minf(_t / _span, 1.0))
+	return true
 
 
 ## The rows as they are on the screen now (the check's look at them).
