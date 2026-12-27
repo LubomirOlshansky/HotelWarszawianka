@@ -325,6 +325,9 @@ const TOTAL := 43589
 ## 2026-12-27 the ground of fifteen places (map batch 3, #2197), per class against main df056e8d: parked 1464 → 8770
 ## (+7306, its new parked cars, about eight faces each, most of them round Marszałkowska and the stadium), hedge +20 in
 ## (-2, 1), no other class moved: 42132 → 49458 (+7326), `--record --verbose` on both; both paths agree.
+## 2026-12-26 lower Powiśle's houses (street sets powisle_*, #2190), in (0, 0) and (1, -1): they stand on their own clean
+## rings in place of LoD2 walls, and what they draw at bumper height is solid: 42132 → 41582 (-550), `--record`;
+## CI's fresh bake compares the paths (TOTAL not measured again).
 const TOTAL_TYPED := 49458
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
