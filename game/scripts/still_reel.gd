@@ -36,6 +36,8 @@ extends Node3D
 ## "take": [first, last] seconds that are used, for a reel with a hard cut that never closes its loop: only they are checked.
 ## "match": a match day in Stadion Leguminy (match_show.gd, and match_ultras.gd for one with "flares", have the line's format).
 ## "rave": a techno rave under a bridge, with a lens of its own (rave_show.gd has the line's format).
+## "cam": [[second, [x, y, z] in the middle of the picture, metres of height], ...]: the camera's way, at the frame's own angle.
+## "air": true on a mover or a figure: it flies, so it touches nobody and may be faster than a car.
 ## "lift": a camera on a bridge that a boar knocks over, then a flight to the skyline (lift_show.gd).
 ## "season": "winter" (beside "fps") dresses everyone for snow. "streets": another reel's street card (tools/reel_traffic.py).
 ## The winter props are meshes too: still_reel_winter.gd IDS. A "cast" row with "throw" is one shovelful of snow (its `thrown`).
@@ -110,6 +112,7 @@ var _main: Node = null
 var _show: Node3D = null  ## the match day, if the place has one
 var _clear: Array = []  ## the parked cars still to be taken away: [x, z]
 var _t := 0.0
+var shown := 0.0  ## the second that this picture shows
 var _rolling := false  ## the first frame of the take has been told
 var _pools := {}  ## mesh name -> {"mm": MultiMesh, "n": int, "at": int} or {"nodes": Array}
 
@@ -182,6 +185,11 @@ func setup(spec: Dictionary, map: Node) -> void:
 		_show = LiftShow.new()
 		add_child(_show)
 		_show.call("setup", spec["lift"], map)
+	elif spec.has("cam") and map != null:
+		var fly := Flight.new()
+		fly.way = spec["cam"]
+		fly.reel = self
+		add_child(fly)
 	elif spec.has("rave") and map != null:
 		_show = RaveShow.new()
 		add_child(_show)
@@ -211,6 +219,7 @@ func _process(dt: float) -> void:
 		(_main.get("sv") as SubViewport).scaling_3d_scale = clampf(float(OS.get_environment("AW_SS")), 1.0, 2.0)
 	if Engine.get_process_frames() % 5 == 0:
 		_hide_marks()
+	shown = _t
 	_place(_t)
 	_t += dt
 
@@ -1086,8 +1095,12 @@ func faults() -> PackedStringArray:
 				out.append("%s rides on %s, who is not in the cast" % [m["id"], m["on"]])
 			seen["%s and %s" % [m["on"], m["id"]]] = true
 			seen["%s and %s" % [m["id"], m["on"]]] = true
+	var air := {}
+	for m: Dictionary in movers + cast:
+		if m.get("air", false):
+			air[m["id"]] = true
 	for n in range(first_frame, last_frame, 3):
-		var figs := figures(n / fps)
+		var figs := figures(n / fps).filter(func(f: Array) -> bool: return not air.has(f[0]))
 		# Only a car, a bus or a bike can be in the way, so a crowd of thousands is not compared with itself.
 		for i in figs.size():
 			if not figs[i][1] in SOLID:
@@ -1141,7 +1154,7 @@ func crossings() -> PackedStringArray:
 				(near.get_or_add(Vector2i(i, j), []) as Array).append(w)
 	var seen := {}
 	for m in movers + cast:
-		if m.has("door"):
+		if m.has("door") or m.get("air", false):
 			seen[m["id"]] = true
 	var was := {}
 	for n in range(first_frame, last_frame + 1, 3):
@@ -1203,7 +1216,7 @@ func pops() -> PackedStringArray:
 		return out
 	var behind := {}
 	for d: Dictionary in movers + cast:
-		if d.has("behind") or d.has("spin"):  # blades that turn never face the same way twice
+		if d.has("behind") or d.has("spin") or d.get("air", false):  # blades that turn never face the same way twice
 			behind[d["id"]] = true
 	var was := figures(first_frame / fps)
 	var was_by := _by_id(was)
@@ -1292,3 +1305,57 @@ func report() -> PackedStringArray:
 	var bad := faults()
 	out.append("layout OK" if bad.is_empty() else "layout FAIL: " + "; ".join(bad))
 	return out
+
+
+## Moves the game's camera along the reel's "cam" without turning it, after the game has placed it.
+class Flight extends Node:
+	var way: Array = []
+	var reel: Node = null
+	var _far := NAN  ## how far the camera stands behind the picture's plane
+
+	func _init() -> void:
+		process_priority = 1000
+
+	func _process(_dt: float) -> void:
+		var cam := get_viewport().get_camera_3d()
+		if cam == null or cam.projection != Camera3D.PROJECTION_ORTHOGONAL:
+			return
+		var b := cam.global_basis
+		var from: Array = way[0][1]
+		var start := Vector3(from[0], from[1], from[2])
+		if is_nan(_far):
+			_far = (cam.global_position - start).dot(b.z)
+		var q := at(way, fposmod(float(reel.get("shown")), float(way[-1][0])))
+		var p := Vector3(q[0], q[1], q[2])
+		p -= b.z * (p - start).dot(b.z)
+		cam.global_transform = Transform3D(b, p + b.z * _far)
+		cam.size = exp(q[3])
+
+	## x, y, z and the logarithm of the height at second `t`: a smooth curve through the keys that never swings past one.
+	static func at(keys: Array, t: float) -> Array[float]:
+		var i := 0
+		while i < keys.size() - 2 and t > float(keys[i + 1][0]):
+			i += 1
+		var h := float(keys[i + 1][0]) - float(keys[i][0])
+		var u := clampf((t - float(keys[i][0])) / h, 0.0, 1.0)
+		var out: Array[float] = []
+		for c in 4:
+			var slope := [0.0, 0.0]
+			for e in 2:
+				var j := i + e
+				if j == 0 or j == keys.size() - 1:
+					continue
+				var a := (_part(keys[j], c) - _part(keys[j - 1], c)) / (float(keys[j][0]) - float(keys[j - 1][0]))
+				var b := (_part(keys[j + 1], c) - _part(keys[j], c)) / (float(keys[j + 1][0]) - float(keys[j][0]))
+				slope[e] = 0.0 if a * b <= 0.0 else 2.0 * a * b / (a + b)
+			out.append(_curve(_part(keys[i], c), _part(keys[i + 1], c), slope[0] * h, slope[1] * h, u))
+		return out
+
+	static func _part(key: Array, c: int) -> float:
+		return log(float(key[2])) if c == 3 else float(key[1][c])
+
+	## The curve from `a` to `b` that leaves with slope `m` and arrives with slope `n`.
+	static func _curve(a: float, b: float, m: float, n: float, u: float) -> float:
+		var u2 := u * u
+		var u3 := u2 * u
+		return (2.0 * u3 - 3.0 * u2 + 1.0) * a + (u3 - 2.0 * u2 + u) * m + (3.0 * u2 - 2.0 * u3) * b + (u3 - u2) * n
