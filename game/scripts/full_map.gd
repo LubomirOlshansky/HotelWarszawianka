@@ -580,6 +580,7 @@ func _build() -> void:
 	_sheet_kicker.name = "sheet_kicker"
 	_sheet_title = _sheet_label(22.0, UiKit.INK, 600)
 	_sheet_title.name = "sheet_title"
+	UiKit.shrinks(_sheet_title, UiKit.T_BODY, pt)
 	_sheet_sub = _sheet_label(UiKit.T_META, UiKit.SUB, 500)
 	_sheet_sub.name = "sheet_sub"
 	for c: Control in [_sheet_disc, _sheet_kicker, _sheet_title, _sheet_sub]:

@@ -5293,6 +5293,19 @@ func _check_map_coach(fm: Control, where: String, pt: float, safe: Rect2) -> voi
 		_history_tap(fm.get_viewport(), fm._looks[int(night)].get_global_rect())
 		if not fm.sheet_on() or fm.night_look != night or place != [fm._story_sel, fm.centre, fm.ppm, fm.filter, fm.quest_pick]:
 			problems.append("%s: changing look lost the selected place or moved the map" % where)
+	# A long place name gets smaller before it ends in "…", and the lines under it stay put.
+	var title: Label = fm._sheet_title
+	var short_size := title.size
+	var full: int = title.get_rendered_font_size()
+	var kept := title.text
+	title.text = "Dworzec Śródmieście"
+	fm.call("_fit")
+	var words_w: float = title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_rendered_font_size()).x
+	if title.get_rendered_font_size() >= full or words_w > title.size.x or title.size.y != short_size.y:
+		problems.append("%s: a long name on the place sheet is %d px of %d, %.0f of %.0f px wide, %.0f px high (was %.0f)"
+				% [where, title.get_rendered_font_size(), full, words_w, title.size.x, title.size.y, short_size.y])
+	title.text = kept
+	fm.call("_fit")
 	clear_of.call("hold", ["quests", "my_car", "clock", "next", "close", "note", "offer", "details", "zoom_in", "zoom_out"])
 	var sheet: Dictionary = fm.rects()
 	if sheet.has("note"):
