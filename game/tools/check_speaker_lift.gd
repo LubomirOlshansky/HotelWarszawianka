@@ -32,6 +32,7 @@ const ASK_CHARS := 80
 const LINE_CHARS := 60
 const SCRATCH := "user://check_speaker_lift.cfg"
 
+var _track: WeakRef    ## the last run's playing track
 var bad: Array[String] = []
 var _hud: Fakes.Hud
 var _wallet: Wallet
@@ -66,6 +67,13 @@ func _run() -> void:
 	_scene_again()
 	_wild_run()
 	_given_up()
+	# The mixer lets go of a stopped track some moments later, on its own thread: a quit before that leaves the track's
+	# four objects behind and a warning that fails the step (CI, 2026-12-26).
+	var until := Time.get_ticks_msec() + 5000
+	while _track != null and _track.get_ref() != null and Time.get_ticks_msec() < until:
+		OS.delay_msec(5)
+		await process_frame
+	_ok(_track != null and _track.get_ref() == null, "the music's track is still held after the run")
 	_wallet.free()
 	if FileAccess.file_exists(SCRATCH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH))
@@ -378,6 +386,7 @@ func _given_up() -> void:
 	_lift.start()
 	_hook()
 	var zl := _wallet.zl
+	_track = weakref(_lift._music.get_stream_playback())
 	_lift.drop(true)
 	_ok(_wallet.zl == zl and _heli.sling == 0.0 and not _lift.sling.visible and _lift._rig == null, "given up with a load: something of it is left, or it was paid")
 	_quiet("given up")

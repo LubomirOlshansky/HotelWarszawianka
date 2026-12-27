@@ -590,6 +590,15 @@ func _check_retap() -> bool:
 	good = good and SettingsPanel.UiKit.pill_text(third) == Lang.pick("Śnieg", "Snow").to_upper()
 	tap.call("season", 0)
 	good = good and SettingsPanel.UiKit.pill_text(third) == Lang.pick("Deszcz", "Rain").to_upper()
+	# A test's button past the panel's edge can't be tapped (the boar round-up's, 2026-12-26).
+	panel.set_page("dev")
+	panel.show_dev_group(3)
+	await process_frame
+	await process_frame
+	for b: Control in panel.find_child("dev_tests", true, false).get_children():
+		if b.get_global_rect().end.x > vp.size.x:
+			print("DEV, TESTS: %s ends at %d of %d px" % [b, b.get_global_rect().end.x, vp.size.x])
+			good = false
 	asked.clear()
 	var stats: Node = load("res://scripts/play_stats.gd").new()
 	stats.mode = 1  # PlayStats.Mode.LOG: tracked, not sent
