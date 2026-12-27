@@ -566,6 +566,7 @@ func _play_end_card() -> void:
 		if str(x["id"]) == "job_kebab":
 			g._open_full_map()
 			fm._play_start(x)
+			_put_at(x["at"])  # and the player has driven there
 	var n := 0
 	while not acts.job_on() and n < PATIENCE:
 		await process_frame
@@ -624,7 +625,7 @@ func _expect_seen(got: int, want: int, how: String) -> void:
 		_fail("PLAY NOW in the statistics", "%s: shown %d times, want %d" % [how, got, want])
 
 
-## A street rival's challenge that nobody answered is up: START on another race begins that race.
+## A street rival's challenge that nobody answered is up: START on another race still calls its rival into the ring.
 func _play_past_prompt() -> void:
 	cells += 1
 	_career("")
@@ -639,13 +640,16 @@ func _play_past_prompt() -> void:
 	g.rivals.rival = 0
 	g.rivals.state = Rivals.State.PROMPT
 	hud.full_map._play_start(race)
-	var n := 0
-	while not g.rivals.racing() and n < PATIENCE:
-		await process_frame
-		n += 1
-	if not g.rivals.racing():
-		_fail("PLAY NOW over a street rival's prompt", "START does not begin the race (%s)" % _why())
+	if not _rival_waits():
+		_fail("PLAY NOW over a street rival's prompt", "START does not show the way to the race (%s)" % _why())
+	g.quest_pin = {}
+	g.rivals.end_call_out()
 	await _clear()
+
+
+## The rival called out stands in the ring and the pin leads there.
+func _rival_waits() -> bool:
+	return g.rivals.called_out >= 0 and not g.rivals.racing() and str(g.quest_pin.get("id", "")) == "rival"
 
 
 func _pool() -> Array[Dictionary]:
@@ -673,10 +677,34 @@ func _play_start(id: String, next: String, from_air: bool, janusz := false) -> v
 		_fail(where, "it is not on offer any more (%s)" % _why())
 		return
 	g._open_full_map()
+	var stood: Vector3 = g.car.global_position
 	hud.full_map._play_start(o)
 	if hud.full_map_open():
 		_fail(where, "the map stayed open (%s)" % _why())
 		hud.full_map.close()
+	# One with a place: the way there, and the car stays where it is (START once set it down among the pub's terrace
+	# tables; F 2026-12-27). What begins at the place is the other columns' matter.
+	if not (o["place"] as Dictionary).is_empty():
+		if _flat(g.car.global_position).distance_to(_flat(stood)) > 1.0 or g.flying != from_air:
+			_fail(where, "START moved the player instead of showing the way (%s to %s)" % [stood, g.car.global_position])
+		elif str(g.quest_pin.get("id", "")) != str(o["place"]["id"]):
+			_fail(where, "START shows no way to it (the pin: %s, %s)" % [g.quest_pin.get("id", "none"), _why()])
+		elif g.rivals.first_waiting():
+			_fail(where, "Janusz still holds the road")
+		g.quest_pin = {}
+		await _clear()
+		return
+	if id.begins_with("rival_"):  # the way to the ring too: the race begins there, not under the car
+		if not _rival_waits():
+			_fail(where, "START shows no way to the race (%s)" % _why())
+		elif not from_air and _flat(g.car.global_position).distance_to(_flat(stood)) > 1.0:
+			_fail(where, "START moved the car instead of showing the way to the race")
+		elif g.flying or g.rivals.first_waiting():
+			_fail(where, "still in the air, or Janusz still holds the road")
+		g.quest_pin = {}
+		g.rivals.end_call_out()
+		await _clear()
+		return
 	var n := 0
 	while _on().is_empty() and n < PATIENCE:
 		await process_frame
@@ -688,8 +716,6 @@ func _play_start(id: String, next: String, from_air: bool, janusz := false) -> v
 		_fail(where, "START made the phone ring instead of opening the offer")
 	elif from_air and g.flying:
 		_fail(where, "still in the air")
-	elif id.begins_with("rival_") and not g.rivals.racing():  # the other races begin at their own place
-		_fail(where, "START sent the player to look for the rival instead of starting the race (%s)" % [now])
 	elif g.rivals.first_waiting():
 		_fail(where, "Janusz still holds the road")
 	elif log_on:

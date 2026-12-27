@@ -8633,8 +8633,6 @@
     ["WYZWIJ RYWALA", "CHALLENGE A RIVAL", {"only": "b_race_any"}],
     ["NOC NA TRZY MOSTY", "NIGHT FOR TRZY MOSTY", {"only": "b_night"}],
     ["START", "START", {"only": "b_start"}],
-    ["JEDŹ TAM", "DRIVE THERE", {"only": "play_drive"}],
-    ["LEĆ TAM", "FLY THERE", {"only": "play_fly"}],
     ["Wybierz misję albo zamknij mapę i jedź, gdzie chcesz", "Pick a mission, or close the map and drive anywhere", {"only": "play_first"}],
     ["Brak miejsca na auto, trasa prowadzi na start", "No room for the car there, the route leads to the start", {"only": "play_no_room"}],
     ["FABUŁA", "MAIN STORY", {"only": "play_story"}],

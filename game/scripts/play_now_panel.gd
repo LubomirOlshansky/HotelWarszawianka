@@ -2,7 +2,7 @@ extends Control
 ## The full map's PLAY NOW cards (play_now.gd picks what is on them; F's ask of 2026-12-25 for pictures):
 ## down the map's right side, one big poster and the other missions small under it. A poster is the
 ## character who gives the mission in front of a real place in two colours (game/art/mission_cards, made by
-## tools/mission_art.py), with its tag, title, how it is played, minutes and metres, START and DRIVE THERE; a tap
+## tools/mission_art.py), with its tag, title, how it is played, minutes and metres, and START; a tap
 ## on a small one makes it the big one. The same faces stand on the map at the missions' places
 ## (`paint_faces`, `face_at`). The arrow folds it all to thin strips at the right edge, a face and a title each (F,
 ## 2026-12-26: folded, they seemed gone); the same arrow, gold and turned round, opens it again, a strip or a face on
@@ -10,7 +10,6 @@ extends Control
 ## It waits on the map and never comes up by itself. full_map.gd places it (`fit`) and does what its buttons say.
 
 signal started(offer: Dictionary)
-signal driven(offer: Dictionary)
 ## Another card became the big one.
 signal chosen(offer: Dictionary)
 signal folded_changed
@@ -48,7 +47,6 @@ var folded := false
 var offers: Array[Dictionary] = []
 var pick := 0
 var car := Vector2.ZERO
-var flying := false
 ## The main mission's spot on the map: where the story's next chapter stands when it has no place of its own.
 var main_at := Vector2.INF
 ## What the map's own controls leave of the screen (px): a mission outside it has its face at the edge.
@@ -58,7 +56,6 @@ var _sheet: Control
 var _fold: Button
 var _open: Button
 var _start: Button
-var _drive: Button
 var _cards: Array[Button] = []
 ## The pictures of the offers now, by file name (null: no such file).
 var _art := {}
@@ -90,8 +87,6 @@ func _ready() -> void:
 		_cards.append(c)
 	_start = _button("b_start", UiKit.Kind.PRIMARY, "play_start")
 	_start.pressed.connect(func() -> void: started.emit(offers[pick]))
-	_drive = _button("play_drive", UiKit.Kind.SECONDARY, "play_drive")
-	_drive.pressed.connect(func() -> void: driven.emit(offers[pick]))
 	_fold = _arrow("play_fold", UiKit.NIGHT_CARD, UiKit.INK, 1.0)
 	_fold.pressed.connect(fold.bind(true))
 	_open = _arrow("play_open", UiKit.GOLD, UiKit.ON_GOLD, -1.0)
@@ -127,11 +122,10 @@ func _button(key: String, kind: int, name_: String, radius := UiKit.R_CARD) -> B
 
 
 ## Shows `list` (play_now.gd `offers`); the first card is the big one unless the one chosen is still there.
-func set_offers(list: Array[Dictionary], car_at: Vector2, in_air: bool) -> void:
+func set_offers(list: Array[Dictionary], car_at: Vector2) -> void:
 	var was := str(offers[pick]["id"]) if pick < offers.size() else ""
 	offers = list
 	car = car_at
-	flying = in_air
 	pick = 0
 	for i in offers.size():
 		if str(offers[i]["id"]) == was:
@@ -178,7 +172,7 @@ func rects() -> Dictionary:
 	var out := {}
 	if not visible:
 		return out
-	for c: Control in [_sheet, _open, _fold, _start, _drive] + _cards:
+	for c: Control in [_sheet, _open, _fold, _start] + _cards:
 		if c.visible:
 			out["play_sheet" if c == _sheet else str(c.name)] = c.get_global_rect()
 	return out
@@ -209,7 +203,6 @@ func fit(s: Rect2, top: float, fold_end: Vector2) -> float:
 	_open.visible = shown() and folded
 	for i in _cards.size():
 		_cards[i].visible = shown() and i < offers.size()
-	_drive.visible = up and not (chosen_offer()["place"] as Dictionary).is_empty()
 	if _open.visible:
 		return _fit_folded(s, fold_end)
 	if not up:
@@ -242,15 +235,10 @@ func fit(s: Rect2, top: float, fold_end: Vector2) -> float:
 	var bx := at + Vector2(PAD * pt, h - (PAD + UiKit.TOUCH) * pt)
 	var bw := w - 2.0 * PAD * pt
 	_start.position = bx
-	_start.size = Vector2(bw if not _drive.visible else (bw - gap) * 0.5, UiKit.TOUCH * pt)
+	_start.size = Vector2(bw, UiKit.TOUCH * pt)
 	var go := PlayNow.start_word(chosen_offer())
 	_start.text = Lang.pick(str(go[0]), str(go[1]))
-	var dw := QuestBook.words("play_fly" if flying else "play_drive")
-	_drive.text = Lang.pick(str(dw[0]), str(dw[1]))
-	_drive.position = bx + Vector2(_start.size.x + gap, 0.0)
-	_drive.size = _start.size
-	for b: Button in [_start, _drive]:
-		move_child(b, -1)
+	move_child(_start, -1)
 	return at.x
 
 

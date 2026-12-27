@@ -185,15 +185,9 @@ static func ring_point() -> Vector2:
 ## The SIDE JOBS row's entry (quest_lines.gd), for QUESTS and its SHOW ON MAP pin.
 func quest_entry() -> Dictionary:
 	var t := Words.pair("quest_title")
-	return QuestLines.entry("crawl_tapczan", "crawl", QuestLines.Line.CAR, str(t[0]), str(t[1]), door(), AMBER)
-
-
-## START on the map (play_start.gd): straight in, the pill is for a player who drove here. False when a run is on.
-func go_in() -> bool:
-	if phase != Phase.IDLE:
-		return false
-	start()
-	return true
+	var e := QuestLines.entry("crawl_tapczan", "crawl", QuestLines.Line.CAR, str(t[0]), str(t[1]), ring_point(), AMBER)
+	e["reach"] = PILL_R  # the way there leads right to GO IN; let go sooner, the arrow turned to the main story just before it
+	return e
 
 
 # --- idle: the ring and the pill -----------------------------------------------------------------
