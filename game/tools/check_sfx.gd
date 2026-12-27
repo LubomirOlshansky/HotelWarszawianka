@@ -15,12 +15,15 @@ extends SceneTree
 ## never touches the 2D voices (the nitro, the player's horn).
 ## The hits heard in a row (2026-12-24): four different takes each, made again byte for byte by
 ## tools/make_sfx.py, never the same one twice in a row.
+## Under the pause (Godot 4.8) a one-shot sounds at once and is over when the game runs again, never late.
+## A kit button ticks once a press, not when the press sounded by itself, never in Promo Mode.
 ##   godot --headless --path game --script res://tools/check_sfx.gd
 
 ## Loop MW-5: club_leak and busker are the city sounds' loops (city_sounds.gd); loop MW-3: crowd_murmur and
 ## steps_guitar the crowds' (crowds.gd); traffic_car, traffic_bus and traffic_tram the traffic's
 ## (traffic_sounds.gd).
 const Sfx := preload("res://scripts/sfx.gd")
+const UiKit := preload("res://scripts/ui_kit.gd")
 const StreetMeet := preload("res://scripts/street_meet.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
 const Feedback := CollideRules.Feedback
@@ -87,6 +90,9 @@ func _initialize() -> void:
 			if got != exp:
 				ok = false
 				print("mode %s%s: speaks %s, want %s  <-- wrong loops" % [m, " (heli)" if heli else "", got, exp])
+	for line in await _under_pause() + await _ticks():
+		ok = false
+		print("  PROBLEM: " + line)
 	var problems := _door() + _scene_hold() + _drive_feel() + _varied() + _stone() + _traffic_brake()
 	await process_frame  # QuietQuit is installed deferred by Sfx.setup().
 	for line in problems + _impact_voice():
@@ -100,6 +106,53 @@ func _initialize() -> void:
 		await process_frame
 	print("sfx: %d files, %s" % [names.size(), "OK" if ok else "PROBLEM"])
 	quit(0 if ok else 1)
+
+
+func _ticks() -> Array[String]:
+	var out: Array[String] = []
+	UiKit.press_sound = Sfx.tap
+	for row: Array in [["a plain kit button", false, false, 1], ["a button with its own sound", true, false, 0],
+			["a silent button", false, true, 0]]:
+		var b := Button.new()
+		root.add_child(b)
+		for _twice in 2:  # a button is dressed again when its state changes
+			UiKit.style_button(b, UiKit.Kind.PRIMARY, 1.0)
+		if row[1]:
+			b.pressed.connect(func() -> void: Sfx.ui("blip"))
+		if row[2]:
+			b.set_meta("silent", true)
+		var before := Sfx.taps
+		b.pressed.emit()
+		await process_frame
+		if Sfx.taps - before != int(row[3]):
+			out.append("%s ticked %d times, not %d" % [row[0], Sfx.taps - before, row[3]])
+		b.free()
+	return out
+
+
+func _under_pause() -> Array[String]:
+	var out: Array[String] = []
+	var sfx := Sfx.new()
+	root.add_child(sfx)
+	sfx.setup({})
+	paused = true
+	await process_frame
+	for voice: Node in [sfx._pool2[0], sfx._pool3[0]]:
+		voice.stream = load(Sfx.DIR + "coin.wav")
+		Sfx._start(voice)
+		await create_timer(0.1, true).timeout
+		if not voice.playing:
+			out.append("a %s started under the pause waits for the game to run again" % voice.get_class())
+		voice.stop()
+	paused = false
+	Sfx._start(sfx._pool2[0])
+	if sfx._pool2[0].process_mode != Node.PROCESS_MODE_INHERIT:
+		out.append("a voice used under the pause no longer stops with the game")
+	sfx._pool2[0].stop()
+	for _i in 5:
+		await process_frame
+	sfx.free()
+	return out
 
 
 func _traffic_brake() -> Array[String]:

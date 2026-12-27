@@ -297,8 +297,6 @@ const INFO := {
 	"m33": ["Żurawia 6/12", "Długi biurowiec z podcieniem przy ulicy Żurawiej.", "A long office building with an arcade on Żurawia."],
 	"m34": ["Grzybowska 81", "Ciemny biurowiec naprzeciw muzeum.", "A dark office building across from the museum."],
 	"m35": ["Jana Zamoyskiego", "Jasne skrzydło historycznej fabryki czekolady.", "The pale street wing of the historic chocolate factory."],
-	"m36": ["Pawilon nad Wisłą", "Niski pawilon handlowy na skarpie przy Wale.",
-			"A low riverside retail pavilion on the embankment."],
 	"m37": ["Liceum im. Jakuba Jasińskiego", "Długie skrzydło szkolne przy Grochowskiej.",
 			"A long classroom wing facing Grochowska."],
 	"m38": ["Pańska 73", "Biurowiec z niższym skrzydłem przy Żelaznej.",
@@ -724,8 +722,11 @@ const INFO := {
 			"Rokokowa fasada z 1761 roku, tuż przy Krakowskim Przedmieściu.",
 			"A rococo facade of 1761, right on Krakowskie Przedmieście."],
 	"branickich": ["Pałac Branickich",
-			"Barokowy pałac z 1740 roku przy Miodowej, z attyką pełną rzeźb i lukarnami z oculusami.",
-			"The baroque palace of 1740 on Miodowa, its attic crowded with statues and oculus dormers."],
+			"Barokowy pałac przy Miodowej, z rzędem wazonów na attyce.",
+			"The baroque palace on Miodowa, with a row of vases along its attic."],
+	"senatorska_srebrny": ["Biurowiec przy Senatorskiej", "Nowy dom w starym szeregu, pod srebrnym dachem.", "A new house in an old row, under a silver roof."],
+	"szaniawski": ["Pałac Szaniawskich", "Mały biały pałac przy Miodowej z balkonem nad bramą.", "A small white palace on Miodowa, a balcony over its gate."],
+	"mlodziejowski": ["Pałac Młodziejowskiego", "Dwa dziedzińce między Miodową a Podwalem.", "Two courtyards between Miodowa and Podwale."],
 	"prymasowski": ["Pałac Prymasowski",
 			"Klasycystyczny pałac przy Senatorskiej z półkolistymi kolumnadami.",
 			"A classical palace on Senatorska with curved courtyard colonnades."],
@@ -735,6 +736,8 @@ const INFO := {
 	"dom_pod_krolami": ["Dom Pod Królami",
 			"Dawna Biblioteka Załuskich z popiersiami królów przy Hipotecznej.",
 			"The former Załuski Library, with royal busts on Hipoteczna."],
+	"paca": ["Pałac Paca", "Wklęsła brama i okrągły dziedziniec przy Miodowej.", "A curved gateway and circular court on Miodowa."],
+	"chodkiewicz": ["Pałac Chodkiewiczów", "Pałac przy Miodowej z balkonem na czterech kolumnach.", "A palace on Miodowa with a balcony on four columns."],
 	"palac_blanka": ["Pałac Blanka",
 			"Pałac przy Senatorskiej z dziedzińcem między dwiema oficynami.",
 			"A palace on Senatorska with a courtyard between its two wings."],
@@ -798,9 +801,15 @@ const INFO := {
 	"gielda": ["Giełda i Bank Polski",
 			"Klasycystyczny gmach Corazziego z rotundą, kiedyś giełda, dziś siedziba spółek.",
 			"Corazzi's classical bourse and bank with its rotunda, now offices."],
+	"urzad_miar": ["Główny Urząd Miar",
+			"Tu Polska przechowuje wzorce kilograma i metra.",
+			"Poland keeps its kilogram and metre standards here."],
 	"bankowy_east": ["Plac Bankowy 4",
 			"Długi modernistyczny galeriowiec wzdłuż torów tramwajowych z pasażem sklepów i Kerfik Express w parterze.",
 			"Long 1960s modernist gallery slab along the tram tracks with ground-floor shops and Kerfik Express."],
+	"bank_marszalkowska": ["Bank · Marszałkowska 115",
+			"Białe żebra kamienne otaczają dziedziniec nad cofniętym parterem.",
+			"White stone fins wrap a courtyard above the recessed ground floor."],
 	"filharmonia": ["Filharmonia Narodowa",
 			"Sala koncertowa przy Jasnej, otwarta w 1901 roku, odbudowana w 1955. Tu odbywa się Konkurs Chopinowski.",
 			"The concert hall on Jasna, opened in 1901, rebuilt in 1955. The Chopin Competition is played here."],
@@ -1551,9 +1560,93 @@ const INFO := {
 	"rynek_kollataj": ["Rynek, Strona Kołłątaja",
 			"Kominy wyższe niż ambicje sąsiadów.",
 			"Chimneys taller than the neighbours' ambitions."],
+	"mariensztat_rynek": ["Pierzeje Rynku Mariensztackiego",
+			"Podcienia, pastelowe elewacje i białe kominy nad rynkiem.",
+			"Arcades, pastel fronts and white chimneys around the square."],
+	"mariensztat_ulica": ["Kamienice przy Mariensztacie",
+			"Rzędy powojennych domów wzdłuż ulicy Mariensztat.",
+			"Rows of post-war houses along Mariensztat Street."],
+	"mariensztat_dobra": ["Kamienice przy Dobrej",
+			"Różowe kamienice od Dobrej do Bednarskiej.",
+			"Pink houses from Dobra to Bednarska."],
+	"bednarska_gora": ["Górna Bednarska",
+			"Kamienice na skarpie i dawna łaźnia przy Bednarskiej.",
+			"Hillside houses and the former bathhouse on Bednarska."],
+	"bednarska_dol": ["Dolna Bednarska i Sowia",
+			"Schodkowe dachy, arkady i brama przejazdowa.",
+			"Stepped rooflines, arcades and a carriage passage."],
+	"furmanska": ["Domy przy Furmańskiej",
+			"Willa i długi dom z otwartymi galeriami.",
+			"A villa and a long house with open galleries."],
 	"zamkowy_pierzeja": ["Kamienice przy Kolumnie Zygmunta",
 			"Limonka, róż i cegła. Najczęściej fotografowane ściany w Warszawie.",
 			"Lime, pink and brick. The most photographed walls in Warsaw."],
+	"kanonia_polnoc": ["Północna pierzeja Kanonii",
+			"Kręcone szczyty kamienic nad placem Kanonia.",
+			"Scrolled house gables above Kanonia Square."],
+	"kanonia_wschod": ["Wschodnia pierzeja Kanonii",
+			"Pastelowe kamienice z białymi lukarnami od strony Wisły.",
+			"Pastel houses with white dormers on the river side."],
+	"jezuicka": ["Kamienice Jezuickiej i Celnej",
+			"Długi dom na Jezuickiej i bramy w stronę Kanonii.",
+			"The long range on Jezuicka and passage arches towards Kanonia."],
+	"brzozowa_skarpa": ["Kamienice Brzozowej pod skarpą",
+			"Domy z przyporami wzdłuż stromej ulicy poniżej Rynku.",
+			"Buttressed houses along the steep lane below the Market Square."],
+	"brzozowa_ogrody": ["Kamienice Brzozowej nad ogrodami",
+			"Jasne kamienice z ogrodami na stoku ku Wiśle.",
+			"Pale houses above gardens on the slope to the Vistula."],
+	"dunaj_waski": ["Kamienice Wąskiego Dunaju",
+			"Portale i lukarny przy drodze od Rynku do murów.",
+			"Portals and dormers between the Market Square and the walls."],
+	"dunaj_szeroki": ["Kamienice Szerokiego Dunaju",
+			"Ceglane fasady i malowane tynki po obu stronach placu.",
+			"Brick-red fronts and painted plaster on both sides of the square."],
+	"nowomiejska_zachod": ["Nowomiejska, pierzeja zachodnia",
+			"Jasne nadbudówki nad dachami w drodze do Barbakanu.",
+			"Pale raised storeys along the way to the Barbican."],
+	"nowomiejska_wschod": ["Nowomiejska, pierzeja wschodnia",
+			"Kamienice przy Nowomiejskiej i zaułki za ich dachami.",
+			"The Nowomiejska houses and the lanes behind their roofs."],
+	"krzywe_kolo": ["Kamienice Krzywego Koła",
+			"Malowane fryzy, wysokie dachy i bramy na zakręcie.",
+			"Painted friezes, tall roofs and gates around the bend."],
+	"rycerska": ["Kamienice Rycerskiej",
+			"Wąskie domy stojące wzdłuż staromiejskich murów.",
+			"Narrow houses along the Old Town walls."],
+	"podwale_polnoc": ["Północne Podwale",
+			"Powojenne domy, łącznik i pasy okien.",
+			"Post-war houses, a low link and ribbon windows."],
+	"podwale_srodek": ["Kamienice przy Podwalu",
+			"Lukarny i frontony przy zakręcie w Kapitulną.",
+			"Dormers and pediments by the Kapitulna turn."],
+	"podwale_dziedziniec": ["Dziedzińce Podwala",
+			"Szkolne skrzydła i ceglane arkady.",
+			"School wings and brick arcades."],
+	"kapitulna": ["Kamienice przy Kapitulnej",
+			"Ochrowe fasady pod rzędami lukarn.",
+			"Ochre façades beneath rows of dormers."],
+	"senatorska_rog": ["Kamienice Miodowej i Senatorskiej",
+			"Narożne fasady, fronton i dach pałacowego skrzydła.",
+			"Corner façades, a pediment and a palace wing roof."],
+	"piwna_zapiecek": ["Kamienice Piwnej i Piekarskiej",
+			"Od Zapiecka po zakręt Piekarskiej.",
+			"From Zapiecek to the bend in Piekarska."],
+	"piwna_dunaj": ["Kamienice Piwnej przy Wąskim Dunaju",
+			"Kamienne portale i malowane tynki przy Wąskim Dunaju.",
+			"Stone portals and painted plaster by Wąski Dunaj."],
+	"piwna_kosciol": ["Kamienice Piwnej przy kościele św. Marcina",
+			"Kamienice przy kościele i wzdłuż Piekarskiej.",
+			"Houses by St Martin’s and along Piekarska."],
+	"swietojanska_zachod": ["Kamienice Świętojańskiej od Zapiecka",
+			"Pierzeja od strony Zapiecka.",
+			"The row of houses on the Zapiecek side."],
+	"swietojanska_zaulek": ["Kamienice Piwnej i Świętojańskiej",
+			"Malowane fasady kamienic w zaułkach obu ulic.",
+			"Painted tenement fronts in the lanes off both streets."],
+	"swietojanska_jezuici": ["Kamienice obok kościoła Jezuitów",
+			"Trzy fasady pod rzędem lukarn.",
+			"Three façades below a row of dormers."],
 	"krakowskie_57_67": ["Krakowskie Przedmieście 57-67",
 			"Od frontu lody, od Koziej cisza. Dachy wszystkie na czerwono.",
 			"Ice cream at the front, quiet on Kozia. Red roofs all the way."],
@@ -1585,8 +1678,8 @@ const INFO := {
 			"Dom na Zajęczej, tuż pod Akademią Muzyczną. Elewacja jak klawiatura: białe klawisze, czarne okna.",
 			"Flats on Zajęcza, just below the music university. The front is a keyboard: white keys, black windows."],
 	"cube_house": ["Cube House",
-			"Biała kostka przy Topieli, z wykuszami jak wysunięte szuflady.",
-			"A white cube on Topiel, its bays sticking out like half-open drawers."],
+			"Biała wieża przy Topieli. Kostka tylko z nazwy, za to z ceglaną koroną na dachu.",
+			"A white tower on Topiel. A cube in name only, but it wears a brick crown on its roof."],
 	"znp": ["Związek Nauczycielstwa Polskiego",
 			"Wieża z wysokim oknem klatki schodowej zamyka dziedziniec.",
 			"A tall stair window faces the courtyard at the teachers’ union."],
@@ -1633,8 +1726,8 @@ const INFO := {
 			"Marek Budzyński i Zbigniew Badowski, 1999. Na zielonych kolumnach łacińskie sentencje prawa, na dachu ogród, a IPN mieszka częściowo nad ulicą.",
 			"The Supreme Court and the Institute of National Remembrance, 1999. Latin maxims on green columns, a garden on the roof, and the Institute partly lives over the street."],
 	"moderna": ["Modernka Powiśle",
-			"Od frontu odnowiona przedwojenna kamienica, z tyłu nowe szkło i penthouse'y. Wisła trzysta kroków stąd.",
-			"A restored pre-war tenement at the front, new glass and penthouses behind. The Vistula is three hundred steps away."],
+			"Z jednej strony odnowiona przedwojenna kamienica, z drugiej nowe szkło i penthouse'y. Wisła trzysta kroków stąd.",
+			"A restored pre-war tenement on one side, new glass and penthouses on the other. The Vistula is three hundred steps away."],
 	"zygmunt": ["Kolumna Zygmunta",
 			"Najstarszy świecki pomnik Warszawy, z 1644 roku.",
 			"Warsaw's oldest secular monument, of 1644."],
@@ -2346,6 +2439,7 @@ const PARTS: Array[String] = [
 	"churches",
 	"fronts",
 	"front_profiles",
+	"villa_kit",
 	"jarmark",
 	"karowa",
 	"karowa_yard",
@@ -2357,6 +2451,11 @@ const PARTS: Array[String] = [
 	"mdm",
 	"lazienkowska",
 	"mdm_houses",
+	"mazowiecka_houses",
+	"malachowskiego_houses",
+	"kredytowa_houses",
+	"prozna_houses",
+	"twarda_houses",
 	"zbawiciela_houses",
 	"jerozolimskie",
 	"mirek",
@@ -2371,6 +2470,7 @@ const PARTS: Array[String] = [
 	"mokotowska",
 	"the_nest",
 	"old_town",
+	"miodowa_zachod",
 	"sad_najwyzszy",
 	"plac",
 	"powisle",
@@ -2397,6 +2497,7 @@ const PARTS: Array[String] = [
 	"row_235",
 	"row_236",
 	"row_237",
+	"miodowa_wschod",
 	"aleje_mid",
 	"frascati",
 	"skyline",
@@ -2415,6 +2516,7 @@ const PARTS: Array[String] = [
 	"works",
 	"first_route",
 	"powstancow",
+	"elektoralna",
 	"kladka_west",
 ]
 const PART_DIR := "res://scripts/landmarks/"
@@ -2835,7 +2937,7 @@ func _find_sites() -> void:
 	_run(&"_find_dom_pod_krolami", [])
 	_run(&"_find_palac_blanka", [])
 	_run(&"_find_plac_teatralny", [])
-	_run(&"_find_biskupow_krakowskich", [])
+	_run(&"_find_miodowa_wschod", [])
 	_run(&"_find_zus_senatorska", [])
 	_run(&"_find_mbpr", [])
 	_run(&"_find_resort", [])
@@ -3406,6 +3508,7 @@ func _find_sites() -> void:
 	_run(&"_find_pwt", [])
 	_run(&"_find_frascati", [])
 	_run(&"_find_padel_blonia", [])
+	_run(&"_find_nar_small_sites", [])
 	_run(&"_find_zoo_brama", [])
 	_run(&"_find_smolna_north", [])
 	_run(&"_find_okolnik", [])
@@ -3472,6 +3575,12 @@ func _find_sites() -> void:
 	_run(&"_find_aleje11_19", [])
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_run(&"_find_krzyzy_houses", [])
+	# The plain houses of Zachęta and Plac Grzybowski (squares F6 and E7, 2026-12-26).
+	_run(&"_find_mazowiecka_houses", [])
+	_run(&"_find_malachowskiego_houses", [])
+	_run(&"_find_kredytowa_houses", [])
+	_run(&"_find_prozna_houses", [])
+	_run(&"_find_twarda_houses", [])
 	_run(&"_find_radoslawa", [])
 	_run(&"_find_photo_fronts", [])
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
@@ -3504,6 +3613,8 @@ func _find_sites() -> void:
 	_run(&"_find_karowa_corner_pavilions", [])
 	# Petrol stations (game/data/fuel_stations.json), quiet: after the existing picking IDs.
 	_run(&"_find_fuel", [])
+	_run(&"_find_bank_marszalkowska", [])
+	_run(&"_find_urzad_miar", [])
 
 
 # --- building -------------------------------------------------------------------------
@@ -3533,6 +3644,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 		_near = Rect2(Vector2((tiles as Rect2i).position) * tile, Vector2((tiles as Rect2i).size) * tile)
 	pocket_rings.clear()
 	aviation.clear()
+	aviation_colours.clear()
 	_aviation_keep.clear()
 	_pick.resize(map._roof_nx * map._roof_nz * 2)
 	_pick.fill(0)
@@ -3656,8 +3768,14 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"syrenka":
 				_run(&"_build_syrenka", [s])
 			"rynek_dekerta", "rynek_barssa", "rynek_zakrzewski", "rynek_kollataj",\
-			"zamkowy_pierzeja", "krakowskie_57_67", "krakowskie_45_55", "kozia_long", "muzeum_karykatury":
-				_run(&"_build_rynek_houses", [s])  # the houses round the square, a site a side
+			"zamkowy_pierzeja", "krakowskie_57_67", "krakowskie_45_55", "kozia_long", "muzeum_karykatury",\
+			"kanonia_polnoc", "kanonia_wschod", "jezuicka", "brzozowa_skarpa", "brzozowa_ogrody",\
+			"dunaj_waski", "dunaj_szeroki", "nowomiejska_zachod", "nowomiejska_wschod", "krzywe_kolo", "rycerska",\
+			"podwale_polnoc", "podwale_srodek", "podwale_dziedziniec", "kapitulna", "senatorska_rog",\
+			"piwna_zapiecek", "piwna_dunaj", "piwna_kosciol",\
+			"swietojanska_zachod", "swietojanska_zaulek", "swietojanska_jezuici",\
+			"mariensztat_rynek", "mariensztat_ulica", "mariensztat_dobra", "bednarska_gora", "bednarska_dol", "furmanska":
+				_run(&"_build_rynek_houses", [s])
 			"rynek_swieta":
 				_run(&"_build_rynek_swieta", [s])
 			"zamkowy_swieta":
@@ -3672,6 +3790,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_biurowiec_sklepienie", [s])
 			"dom_pod_krolami":
 				_run(&"_build_dom_pod_krolami", [s])
+			"paca", "chodkiewicz", "church_kapucyni", "church_kapucyni_klasztor", "church_bazylianie", "church_cerkiew":
+				_run(&"_build_miodowa_zachod", [s])
 			"palac_blanka":
 				_run(&"_build_palac_blanka", [s])
 			"petyskus":
@@ -3680,8 +3800,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_reduta_bp", [s])
 			"puro_hotel":
 				_run(&"_build_puro_hotel", [s])
-			"biskupow_krakowskich":
-				_run(&"_build_biskupow_krakowskich", [s])
+			"biskupow_krakowskich", "branickich", "szaniawski", "mlodziejowski", "senatorska_srebrny":
+				_run(&"_build_miodowa_wschod", [s])
 			"zus_senatorska":
 				_run(&"_build_zus_senatorska", [s])
 			"mbpr":
@@ -4100,8 +4220,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_m34", [s])
 			"m35":
 				_run(&"_build_m35", [s])
-			"m36":
-				_run(&"_build_m36", [s])
 			"m37":
 				_run(&"_build_m37", [s])
 			"m38":
@@ -4361,8 +4479,14 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"gielda":
 				_mark_zone(s)
 				_run(&"_build_gielda", [s])
+			"mniszchow":
+				_run(&"_build_mniszchow", [s])
+			"urzad_miar":
+				_run(&"_build_urzad_miar", [s])
 			"bankowy_east":
 				_run(&"_build_bankowy_east", [s])
+			"bank_marszalkowska":
+				_run(&"_build_bank_marszalkowska", [s])
 			"filharmonia":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the Jasna front is ours
 				_run(&"_build_filharmonia", [s])
@@ -4393,9 +4517,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_wizytki", [s])  # the whole church (SKINS entry with `model`: it replaces LoD2)
 			"karmelici":
 				_run(&"_build_karmelici", [s])  # the whole church (SKINS entry with `model`: it replaces LoD2)
-			"branickich":
-				_mark_zone(s)  # the mass stays LoD2's, in its skin; the pilasters, cornice and attic are ours
-				_run(&"_build_branickich", [s])
 			"mickiewicz":
 				_run(&"_build_mickiewicz", [s])
 			"prus":
@@ -4713,6 +4834,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_ncs", [s])
 			"padel_blonia":
 				_run(&"_build_padel_blonia", [s])
+			"nar_wybrzeze", "nar_toalety", "nar_pawilon", "nar_wentylatornia", "nar_brama":
+				_run(StringName("_build_" + key), [s])
 			"barka_wieczor", "barka_biala", "barka_marina", "barka_kaskada", "barka_rzeczna":
 				_run(&"_build_barge", [s])
 			"marina":
@@ -5097,10 +5220,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"ujazdowskie47":
 				_id = 0  # not tappable
 				_run(&"_build_ujazdowskie47", [])
-			"prozna":
-				_id = 0  # not tappable
-				_mark_zone(s)  # the mass stays LoD2's, in its plaster; the fronts and the street's furniture are ours
-				_run(&"_build_prozna", [s])
 			"plac_grzybowski":
 				_id = 0  # not tappable
 				_run(&"_build_plac_grzybowski", [s])
@@ -5191,6 +5310,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			_:
 				if key.begins_with("church_"):
 					_run(&"_build_church", [s])
+				elif s.has("make"):
+					_id = 0  # a quiet house of its own part: no card
+					_run(s["make"], [s])
 				elif s.has("block"):
 					_id = 0  # not tappable
 					_run(&"_build_block", [s])
@@ -5199,7 +5321,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 					_run(&"_build_photo_fronts", [s])
 				elif s.has("look"):
 					_id = 0  # not tappable
-					if (s["look"] as Dictionary).has("profiled"):
+					if (s["look"] as Dictionary).has("villa"):
+						_run(&"_build_villa_front", [s])
+					elif (s["look"] as Dictionary).has("profiled"):
 						_run(&"_build_profiled_front", [s])
 					else:
 						_mf_site(s, s["look"])

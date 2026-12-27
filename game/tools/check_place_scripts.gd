@@ -69,11 +69,12 @@ const KNOWN := {
 	"arkadia_screen": {"float": 1},  # the screen hangs on the tower's box (landmarks/skyline.gd), off the ground by design
 	"dtc_screen": {"float": 1},  # the screen hangs on Wars's curtain wall over the shop floor (landmarks/centre.gd), off the ground by design
 	"spire_motion": {"float": 271},  # 2026-11-15: the night lines and LED band lie on the tower's glass (landmarks.gd), not on this mesh
-	"street_details": {"zfight": 7091, "float": 7},
+	"street_details": {"zfight": 7510, "float": 12},  # 2026-12-27: 12 more cafe sets and 37 planters by the Palace and on Zlota (marszalkowska_ground.py), the same coplanar faces
 	"ratusz_hub": {"zfight": 271, "degenerate": 8, "float": 382},
 	"park_details": {"zfight": 2357, "float": 3602},
 	# 2026-12-23: the undersides of the sitting people (inside the chess stools and the lawn), the cafe sets'
 	# and bike stands' feet; the cradle hangs under the hotel's cornice, a landmark's, by design.
+	"saska_kepa": {"zfight": 380, "float": 3},  # 2026-12-26: its 27 cafe sets, 14 each, the same coplanar faces as first_scene's; three canopies lie across the defect pass's tile cut, which parts them from their poles
 	"plac_powstancow": {"zfight": 77, "float": 35},  # 35 since 2026-12-24: the long car, turned round, has one more part across the defect pass's tile cut, which parts it from its wheels
 	"tamka": {"zfight": 364, "float": 20},
 	# 2026-12-23: the undersides of shared props (people's shoes, scooters, benches) that rest on the ground, never seen.
@@ -97,10 +98,12 @@ const KNOWN := {
 	# flat stub omits, and Zgoda 12's balconies, which hang on the map's house.
 	"music_garden": {"zfight": 64, "float": 594},
 	"museum_strip": {"zfight": 35},
+	"palace_fountains": {"float": 49},  # 2026-12-26: foam and jets that stand on map_builder.gd's water, which the stub map has not
 	"palace_forecourt": {"zfight": 22, "float": 92},
 	"skatepark": {"zfight": 46, "float": 92},
 	"port_jetty": {"zfight": 32},  # 2026-12-24: the ends of the canvases on the moored boats
 	"zamkowy_summer": {"zfight": 113, "float": 12},  # 2026-12-24: the shared person's own boxes (the guests of the café gardens), as at the other places; the oak's leaf balls hang on its limbs, which landmarks/old_town.gd draws
+	"stare_miasto_things": {"zfight": 170, "float": 124},  # 2026-12-26: the shared person's own boxes (café guests); the painters' pictures stand on the Barbican's deck, a landmark's, which the flat stub has not
 	"light_garden": {"float": 3},  # the dandelion clocks' bulb tips on their spikes (2026-11-15; 7 before the flower rebuild)
 	"jarmark_rides": {"float": 274},  # 2026-11-22 (the official-map layout moved the rides; 270 before), 2026-11-21: the turning parts hang on the market's static mast and bases (landmarks/jarmark.gd): the tower's carrier and chairs 20-26 m up, the canopies and sleighs on their poles
 	"trasa_wz": {"zfight": 249, "float": 128},  # 2026-11-15: the walls, rails and stairs keep set heights (walls and steps are sector-only data) and the kiosk front hangs on the map's kiosk, so on the flat stub the pilaster feet meet and the rails and the front stand off the ground
@@ -200,6 +203,7 @@ func _initialize() -> void:
 	var places := Places.new()
 	places.name = "Places"
 	_build_and_count(places, map, ctx)
+	_nowy_swiat_solids(places)
 	_mdm_square(map, ctx)
 	_phone(data, places.facts)
 	_solo(map, ctx)
@@ -218,6 +222,24 @@ func _initialize() -> void:
 		for p in problems:
 			print("  " + p)
 		quit(1)
+
+
+## Every kiosk, shed and garage on Nowy Świat's data rows stops a car: a box of the place's body
+## stands on the row (drawn alone until 2026-12-27, a car drove through them).
+func _nowy_swiat_solids(places: Node3D) -> void:
+	var body := places.get_node_or_null("NowySwiatStreet/NowySwiatSolids") as StaticBody3D
+	var at: Array[Vector2] = []
+	if body != null:
+		for cs: CollisionShape3D in body.get_children():
+			at.append(Vector2(cs.position.x, cs.position.z))
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/places/nowy_swiat_street.json"))
+	for part: Dictionary in data["parts"]:
+		for kind: String in ["kiosk", "shed", "garage"]:
+			for group: Array in part.get("fixed", {}).get(kind, {}).values():
+				for row: Array in group:
+					var p := Vector2(row[0], row[1])
+					if not at.any(func(q: Vector2) -> bool: return q.distance_to(p) < 0.1):
+						problems.append("nowy_swiat_street: the %s at (%.1f, %.1f) has no collider" % [kind, p.x, p.y])
 
 
 func _zbawiciela_patrol(map: Node3D, ctx: Dictionary, fixture: String) -> void:

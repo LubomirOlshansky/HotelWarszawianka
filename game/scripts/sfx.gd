@@ -23,6 +23,7 @@ extends Node3D
 const DIR := "res://audio/sfx/"
 ## Build 19's gate: every sound is stopped and let go at the quit, so none leaks at exit.
 const QuietQuit := preload("res://scripts/quiet_quit.gd")
+const UiKit := preload("res://scripts/ui_kit.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 enum HornReason { PLAYER_BLOCK, NPC_STALL, BUMP, GREEN_WAIT, WEDDING, EMERGENCY, CRAZY, SCRIPTED }
 const HORN_GAP := 2.5
@@ -99,6 +100,9 @@ const DUCKS := {
 	"speakers": ["radio", -60.0, 0.15, 1.5],
 	# Park Fontann's evening show (park_fontann.gd): its own track plays from the screen, the radio off.
 	"fountain_show": ["radio", -60.0, 0.5, 1.5],
+	# The night tour's five seconds of silence (tour.gd "hush"): no music and hardly an engine, so the rain is heard.
+	"hush": ["radio", -60.0, 0.8, 2.0],
+	"hush_sfx": ["SFX", -30.0, 0.8, 1.5],
 	# The host's greeting on a launch (greeting_clips.gd) and the opening line over the flyover
 	# (opening_audio.gd): the radio is a quiet bed under the voice, then swells back.
 	"greeting": ["radio", -16.0, 0.5, 2.5],
@@ -192,7 +196,7 @@ const SHOTS := {
 	"frog_chime": -15.0, "scooter_clatter": -12.0,
 	# The night-buses loop (buses.gd, tools/make_sfx.py): the player's own horn.
 	"horn_player": -12.0,
-	# The zoo's truck (boar_rush.gd, tools/make_sfx.py): its two-tone horn.
+	# The zoo's horn (boar_rush.gd, tools/make_sfx.py): its two-tone horn.
 	"truck_horn": -9.0,
 	# v1.0 juice: the ting of a payment (money_pop.gd).
 	"coin": -11.0,
@@ -298,6 +302,8 @@ const LEVEL_SPREAD := {"smash_fence_metal": 1.5, "smash_fence_wood": 1.5, "smash
 ## and before the city is built (the title), so they have their own players, one per sound.
 const UI := {
 	"blip": ["res://audio/ui/blip.wav", -11.0],
+	# Every kit button's press (`tap`): a dry tick well under the blip.
+	"tap": ["res://audio/ui/tap.wav", -5.0],
 	"ring": ["res://audio/ui/ring.wav", -9.0],
 	# The title's tap. It sat on Master at -8 dB; on SFX (-3 dB) this keeps its level.
 	"start": ["res://audio/ui/start.wav", -5.0],
@@ -327,6 +333,11 @@ const UI := {
 	"voice_kemal": ["res://audio/ui/voice_kemal.wav", -15.0],
 	"voice_zbyszek": ["res://audio/ui/voice_zbyszek.wav", -15.0],
 	"voice_fan": ["res://audio/ui/voice_fan.wav", -16.0],
+	# Mirek's shutter and his ratchet (garage_roof.gd).
+	"ratchet": ["res://audio/ui/ratchet.wav", -10.0],
+	# Kemal's shop (kemal_scene.gd), where the city's own sounds stand still too: his knife, a boar.
+	"carve": ["res://audio/sfx/blade_whiff.wav", -17.0],
+	"boar": ["res://audio/sfx/boar_grunt.wav", -7.0],
 }
 ## Positional sounds: full level within UNIT metres of the listener, gone past REACH.
 const UNIT := 14.0
@@ -570,11 +581,15 @@ static func mix_reset() -> void:
 static var _ui_root: Node
 static var _ui_players := {}
 static var _ui_extra := {}
+## The frame an interface sound or a 2D one-shot was last asked for, and the ticks given (the checks read it).
+static var _spoke := -1
+static var taps := 0
 
 
 ## An interface sound (UI, or one added with ui_add): the menu blip, the ringtone, the title's tap.
 ## Plays under the pause; asking again starts it over. An unknown name is an error.
 static func ui(n: String, gain_db := 0.0) -> void:
+	_spoke = Engine.get_process_frames()
 	var row: Array = UI.get(n, _ui_extra.get(n, []))
 	if row.is_empty():
 		push_error("sfx: no interface sound named \"%s\" (add it to Sfx.UI)" % n)
@@ -587,6 +602,18 @@ static func ui(n: String, gain_db := 0.0) -> void:
 	if p != null and p.stream != null and p.is_inside_tree():
 		p.volume_db = float(row[1]) + gain_db + user_db["SFX"]
 		p.play()
+
+
+## A kit button was pressed (ui_kit.gd `clicks`): the quiet tick, unless the press itself sounded (the
+## map's blip, a coin, the radio), which its handler does in the same frame. So it asks at the frame's end.
+static func tap() -> void:
+	_tap_if_silent.call_deferred(Engine.get_process_frames())
+
+
+static func _tap_if_silent(pressed_at: int) -> void:
+	if _spoke != pressed_at:
+		ui("tap")
+		taps += 1
 
 
 ## Stops interface sound `n` if it is sounding (the ringtone when the call is answered).
@@ -647,6 +674,7 @@ static func _ui_player(n: String, row: Array) -> AudioStreamPlayer:
 static func setup_buses() -> void:
 	mix_reset()
 	_ui_warm()
+	UiKit.press_sound = tap
 	if AudioServer.get_bus_effect_count(0) == 0:
 		var limiter := AudioEffectHardLimiter.new()
 		limiter.ceiling_db = LIMIT_DB
@@ -1232,6 +1260,7 @@ func _loudness(n: String) -> float:
 ## A one-shot with no place (the player's own car, a cue): SHOTS name, dB on top of its level,
 ## pitch, bus. Returns the selected pool slot, or -1 when skipped.
 func play(n: String, gain_db := 0.0, pitch := 1.0, bus := &"SFX") -> int:
+	_spoke = Engine.get_process_frames()
 	if not _known(n) or _silent:
 		return -1
 	for i in _pool2.size():
@@ -1247,10 +1276,18 @@ func play(n: String, gain_db := 0.0, pitch := 1.0, bus := &"SFX") -> int:
 	p.bus = bus
 	p.volume_db = float(SHOTS[n]) + gain_db + _loudness(n)
 	p.pitch_scale = _spread(n, pitch)
-	p.play()
+	_start(p)
 	_voice2[i] = n
 	_started2[i] = _t
 	return i
+
+
+## Starts a one-shot's voice so that it sounds now, under the pause too (the coin of a payment while a card
+## is open). From Godot 4.8 on a pausable player that starts under the pause waits and sounds when the game
+## runs again, long after its moment; it also says it isn't playing, so its voice looks free.
+static func _start(voice: Node) -> void:
+	voice.process_mode = Node.PROCESS_MODE_ALWAYS if voice.get_tree().paused else Node.PROCESS_MODE_INHERIT
+	voice.play()
 
 
 ## A positional one-shot: skipped out of reach; a free voice, or the farthest busy
@@ -1295,7 +1332,7 @@ func _play3(n: String, at: Vector3, gain_db: float) -> bool:
 	pick.global_position = at
 	pick.volume_db = float(SHOTS[n]) + gain_db + _loudness(n)
 	pick.pitch_scale = _spread(n, 1.0)
-	pick.play()
+	_start(pick)
 	return true
 
 

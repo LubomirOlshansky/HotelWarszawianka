@@ -2,19 +2,19 @@
 	"about": "Each prebuilt sector's weight (tools/check_sector_weight.py; nodes, own pieces, bytes on disk), from game/map/sectors/weights.json. A change that makes a sector heavier on purpose records it again.",
 	"sectors": {
 		"s_-1_-1": {
-			"nodes": 101,
-			"pieces": 82,
-			"bytes": 5273530
+			"nodes": 102,
+			"pieces": 83,
+			"bytes": 6145021
 		},
 		"s_-1_-2": {
-			"nodes": 108,
-			"pieces": 88,
-			"bytes": 3810578
+			"nodes": 109,
+			"pieces": 89,
+			"bytes": 4832284
 		},
 		"s_-1_-3": {
-			"nodes": 86,
-			"pieces": 66,
-			"bytes": 2597534
+			"nodes": 96,
+			"pieces": 76,
+			"bytes": 3643701
 		},
 		"s_-1_-4": {
 			"nodes": 76,
@@ -52,24 +52,24 @@
 			"bytes": 1878478
 		},
 		"s_-2_-1": {
-			"nodes": 92,
-			"pieces": 74,
-			"bytes": 4006988
+			"nodes": 93,
+			"pieces": 75,
+			"bytes": 4756766
 		},
 		"s_-2_-2": {
-			"nodes": 91,
-			"pieces": 74,
-			"bytes": 3330387
+			"nodes": 101,
+			"pieces": 84,
+			"bytes": 3657600
 		},
 		"s_-2_-3": {
-			"nodes": 105,
-			"pieces": 85,
-			"bytes": 5037078
+			"nodes": 111,
+			"pieces": 90,
+			"bytes": 6265307
 		},
 		"s_-2_-4": {
-			"nodes": 105,
-			"pieces": 85,
-			"bytes": 4987773
+			"nodes": 109,
+			"pieces": 88,
+			"bytes": 7402537
 		},
 		"s_-2_-5": {
 			"nodes": 68,
@@ -82,14 +82,14 @@
 			"bytes": 212474
 		},
 		"s_-2_0": {
-			"nodes": 103,
-			"pieces": 84,
-			"bytes": 9391019
+			"nodes": 114,
+			"pieces": 92,
+			"bytes": 9978564
 		},
 		"s_-2_1": {
-			"nodes": 101,
-			"pieces": 81,
-			"bytes": 4247312
+			"nodes": 114,
+			"pieces": 93,
+			"bytes": 4458478
 		},
 		"s_-2_2": {
 			"nodes": 96,
@@ -102,19 +102,19 @@
 			"bytes": 1657692
 		},
 		"s_-3_-1": {
-			"nodes": 100,
-			"pieces": 82,
-			"bytes": 3522658
+			"nodes": 101,
+			"pieces": 83,
+			"bytes": 4284971
 		},
 		"s_-3_-2": {
-			"nodes": 92,
-			"pieces": 73,
-			"bytes": 2645609
+			"nodes": 97,
+			"pieces": 78,
+			"bytes": 3133636
 		},
 		"s_-3_-3": {
-			"nodes": 94,
-			"pieces": 74,
-			"bytes": 3150574
+			"nodes": 101,
+			"pieces": 81,
+			"bytes": 4131665
 		},
 		"s_-3_-4": {
 			"nodes": 74,
@@ -157,14 +157,14 @@
 			"bytes": 2822385
 		},
 		"s_-4_-2": {
-			"nodes": 74,
-			"pieces": 60,
-			"bytes": 2825163
+			"nodes": 85,
+			"pieces": 71,
+			"bytes": 4301798
 		},
 		"s_-4_-3": {
-			"nodes": 81,
-			"pieces": 63,
-			"bytes": 2927005
+			"nodes": 84,
+			"pieces": 66,
+			"bytes": 3341351
 		},
 		"s_-4_-4": {
 			"nodes": 75,
@@ -227,9 +227,9 @@
 			"bytes": 2363780
 		},
 		"s_-5_-6": {
-			"nodes": 44,
-			"pieces": 31,
-			"bytes": 731464
+			"nodes": 46,
+			"pieces": 32,
+			"bytes": 828687
 		},
 		"s_-5_0": {
 			"nodes": 91,
@@ -332,9 +332,9 @@
 			"bytes": 118136
 		},
 		"s_-7_0": {
-			"nodes": 39,
-			"pieces": 27,
-			"bytes": 266748
+			"nodes": 45,
+			"pieces": 32,
+			"bytes": 278124
 		},
 		"s_-7_1": {
 			"nodes": 37,
@@ -352,14 +352,14 @@
 			"bytes": 105045
 		},
 		"s_0_-1": {
-			"nodes": 89,
-			"pieces": 68,
-			"bytes": 2905105
+			"nodes": 92,
+			"pieces": 71,
+			"bytes": 5197171
 		},
 		"s_0_-2": {
-			"nodes": 96,
-			"pieces": 77,
-			"bytes": 3733357
+			"nodes": 97,
+			"pieces": 78,
+			"bytes": 4687382
 		},
 		"s_0_-3": {
 			"nodes": 73,
@@ -402,9 +402,9 @@
 			"bytes": 1816204
 		},
 		"s_1_-1": {
-			"nodes": 104,
-			"pieces": 79,
-			"bytes": 3363643
+			"nodes": 107,
+			"pieces": 82,
+			"bytes": 4063306
 		},
 		"s_1_-2": {
 			"nodes": 70,
@@ -452,9 +452,9 @@
 			"bytes": 909261
 		},
 		"s_2_-1": {
-			"nodes": 76,
-			"pieces": 61,
-			"bytes": 2334820
+			"nodes": 70,
+			"pieces": 58,
+			"bytes": 2735051
 		},
 		"s_2_-2": {
 			"nodes": 68,
@@ -502,9 +502,9 @@
 			"bytes": 725643
 		},
 		"s_3_-1": {
-			"nodes": 81,
-			"pieces": 62,
-			"bytes": 2538673
+			"nodes": 99,
+			"pieces": 80,
+			"bytes": 5232576
 		},
 		"s_3_-2": {
 			"nodes": 66,
@@ -532,9 +532,9 @@
 			"bytes": 945948
 		},
 		"s_3_0": {
-			"nodes": 52,
-			"pieces": 41,
-			"bytes": 1675797
+			"nodes": 64,
+			"pieces": 52,
+			"bytes": 3140472
 		},
 		"s_3_1": {
 			"nodes": 65,
@@ -552,9 +552,9 @@
 			"bytes": 516759
 		},
 		"s_4_-1": {
-			"nodes": 33,
-			"pieces": 24,
-			"bytes": 505287
+			"nodes": 42,
+			"pieces": 32,
+			"bytes": 1626627
 		},
 		"s_4_-2": {
 			"nodes": 32,
@@ -582,9 +582,9 @@
 			"bytes": 184239
 		},
 		"s_4_0": {
-			"nodes": 40,
-			"pieces": 29,
-			"bytes": 619792
+			"nodes": 52,
+			"pieces": 39,
+			"bytes": 1462947
 		},
 		"s_4_1": {
 			"nodes": 44,

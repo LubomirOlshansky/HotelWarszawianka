@@ -53,10 +53,16 @@ the rectangles, LoD2 the heights (ground ~13 m), the 3D view the roofs and the w
 - String course at 8.6 m (the shaft grown 0.32 m); heavy cornice 1.6 m tall, 1.5 m out.
 - Crown: 6 pilasters on the front, 5 bays x 2 rows on front and back; the sides carry the fins on.
 - Front wings: one column of tall narrow windows (1.1 x 2.6 m, five stacked) 1.6 m in from the outer
-  edge, a shop-tall window at the foot.
+  edge.
 - Back block: small windows only on Świętokrzyska's side and into the court; blank to the south and west.
-- Ground floor: the porch with three dark openings (centre 3.2 m wide, sides 1.6 m), copper-red
-  doors (1.4 x 3.1 m) at u -6.6 and 7.6, tall ground-floor windows at u -8.9 and 9.7.
+- Ground floor (rebuilt 2026-12-27 for a camera that comes close; Street View of April 2026 and
+  Mapillary of March 2021, both in `refs/hotel_gf` and `refs/hotel_tvp`): the stone stands 0.6 m
+  before the shaft, so every opening is a real recess. The porch is 9.4 m wide and 2.2 m deep, four
+  stone piers, three openings (2.9 m in the middle, 2.45 m at the sides), the middle door open on the
+  lit lobby, a small bronze window over each side bay. A copper niche 2.3 x 4.6 m with a glass door
+  either side (u -8.4 and 9.1), plain ashlar between; until then these were windows the hotel
+  doesn't have. The south wing has the copper garage gate (3.6 x 2.75 m) at the foot of the ramp,
+  both wings a small square window over it, the north one a cellar window and a bronze plate.
 
 ## 4. Roof
 
@@ -69,11 +75,12 @@ roof, two rows of units with round fans along the fire wall and larger plant box
 
 Tower stone #b9a27b (sandy in the Street View of May 2026), base and wings #dccaa6 (the photos' #e3d6bc sunlit, calmed), pilasters #ebdfc4, spandrel/course shade
 #cdbd9e, all M_STONE; windows #5f7079 (M_GLASS); portal dark #3c3733; copper #a5583f; roof #55504a;
-membrane #cfcbc4. Lettering WARSZAWA in warm grey (0.45, 0.43, 0.40), 0.42 m tall.
+membrane #cfcbc4. Lettering WARSZAWA in warm grey (0.45, 0.43, 0.40), built strokes 0.6 m tall.
 
 ## 6. Ground
 
-A granite step (12 x 2.4 m) before the portal; three flagpoles (9 m) with white-and-red flags on the
+Two granite steps before the porch (the square rises half a metre from the garage to the door), a red
+runner inside it, six box trees in copper tubs; three flagpoles (9 m) with white-and-red flags on the
 square north of it. Car collision on the OSM outline. The red carpet, the long car and the window
 cleaners' cradle are the square's place script (`game/scripts/plac_powstancow.gd`).
 
@@ -88,7 +95,7 @@ Profile: skin
 | flood | every pilaster and side fin, shaft and crown | warm gold | all night | M_LAMP strips, 0.3 m, 0.46 m on the sides, near white at the foot, amber above, drawn only at night |
 | flood | the shaft's and crown's stone | warm gold | all night | kit_flood(FLOOD_WARM) |
 | crown | both cornices' lit edges | warm white | all night | M_LAMP strips |
-| lobby | the portal's three openings and the two copper doors | warm white | all night | M_PAVILION lit glass |
+| lobby | the porch's open door and lanterns, the two niches' glass doors | warm white | all night | M_PAVILION lit glass |
 
 About a third of the rooms stay lit all night (`hotel_late`).
 
@@ -97,7 +104,7 @@ of the portal mirrors the floodlit pilasters.
 
 ## 7. Detail level and budget
 
-L3 (the start area's south, a skyline tower), 3710 triangles, budget 4000 (2026-12-23: the light fading up every rib; 2026-12-22: the back block's glass roofs and plant) (check_mesh_quality
+L3 (the start area's south, a skyline tower), 4855 triangles, budget 5200 (2026-12-27: the ground floor, +1,145 in the same mesh; 2026-12-23: the light fading up every rib; 2026-12-22: the back block's glass roofs and plant) (check_mesh_quality
 BUDGET "hotel_warszawa"). No new material, node or draw call. Shots: the front from the square
 (`--at=-740,-170 --yaw=125 --lift=30`), the crown (`--at=-765,-188 --yaw=140 --lift=55`), night, solo.
 
@@ -117,9 +124,12 @@ BUDGET "hotel_warszawa"). No new material, node or draw call. Shots: the front f
 | masts | beams | 0.22 m, 8 m; flagpole 0.12 m, 6.5 m | roof | M_STONE #e6e6e2 | 1 masts and flag |
 | lift_head | box | 4.4 x 3.6 x 2.6 m | u 2.5, v -9 | M_STONE #cdbd9e | roof |
 | wings | prisms | 6.1 x 6.4 and 6 x 5.6 m, 24 m | either side of the shaft | M_STONE #dccaa6 | 5 flush wings |
-| portal | box + quads | 9.4 x 1.1 x 5.8 m, 3 openings | u -4.3..5.1, v 0..1.1 | M_STONE #ebdfc4, #3c3733 | 4 portal |
-| letters | sign | WARSZAWA, 0.42 m | over the portal, 4.55 m | sign (0.45, 0.43, 0.40) | 4 lettering |
-| doors | quads | 1.4 x 3.1 m | u -6.6, 7.6 | M_STONE #a5583f | 4 copper doors |
+| portal | boxes + quads | 9.4 x 2.2 x 5.7 m, 3 openings, open door | u -4.35..5.05, v 0..2.2 | M_STONE #ebdfc4, lobby M_LAMP #f0b45e | 4 portal |
+| letters | beams | WARSZAWA, 0.6 m | on the lintel, 4.58 m | M_STONE, warm grey | 4 lettering |
+| niches | boxes + quads | 2.3 x 4.6 m, 0.6 m deep, glass door | u -8.4, 9.1 | M_STONE #a5583f, M_PAVILION | 4 copper doors |
+| ashlar | quads | courses of 0.68 m, five creams | wings, between the niches, low storey | M_STONE | 4 low base |
+| garage_gate | quads | 3.6 x 2.75 m | u -15.6..-12, south wing | M_STONE #a5583f, M_LAMP | 5 wings |
+| tubs | boxes + frustums | 0.72 m tubs, 0.9 m box trees, 6 | steps and niches | M_STONE | ground |
 | back_u | prism | 25 m, a U round the hall | u -16.1..18.8, v -54.5..-5 | M_STONE #dccaa6, roof #cfcbc4 | 2 massing |
 | court_roof | quads + bars | 11.8 x 31.8 m at 21 m, barrel 7.8 x 27.2 m | the court, the north wing | M_GLASS_ROOF #7f9faf | roof |
 | roof_plant | boxes | two rows of units, larger boxes | along the fire wall | M_STONE | roof |

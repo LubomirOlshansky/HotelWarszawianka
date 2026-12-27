@@ -413,9 +413,12 @@
 # `rally` runs game/tools/check_rally.gd (2026-12-25): the rally stage laid, driven, left in every way.
 # `boarrush` runs game/tools/check_boar_rush.gd (2026-12-26): the boar round-up caught, called, timed, left in every way.
 # `toiletrun` runs game/tools/check_toilet_run.gd (2026-12-26): the portable toilets' load, their run back, the end, every way out.
+# `nighttour` runs game/tools/check_night_tour.gd (2026-12-26): Latarnik's rainy night drive, its three tasks, and the player's own
+# weather, colours, station and sound back after every way out (centrum.json only).
 # `closedrace` runs game/tools/check_closed_race.gd (2026-12-22): the closed courses on the lane graph
 # (the lap's length, no street that leads in or out left open, a barrier on each, the graph as it was
 # afterwards), the ruler of laps and gates, and races of 3 and 7 rivals in Low traffic, all home.
+# `filmstreet` runs game/tools/check_film_street.gd (2026-12-26): every street-level place for reel takes builds.
 # `bustours` runs game/tools/check_bus_tours.gd (2026-12-25): the sightseeing bus's words, ways and three whole
 # tours, a careless one, a lost one and one given up at every stage; `busroutes` runs tools/bake_bus_routes.py
 # --check (data/bus_routes.json is what the map and data/bus_tours.json give).
@@ -713,7 +716,7 @@ for s in $want; do
 done
 
 if ! command -v $GODOT > /dev/null; then
-	print -r -- "FAIL: '$GODOT' not found (Godot 4.7.2; set GODOT=/path/to/godot)"; exit 1
+	print -r -- "FAIL: '$GODOT' not found (Godot 4.8; set GODOT=/path/to/godot)"; exit 1
 fi
 [[ -z $logs ]] && logs=$ROOT/build/verify/$(strftime %Y%m%d-%H%M%S $EPOCHSECONDS)
 mkdir -p $logs || exit 1
@@ -2136,7 +2139,7 @@ for s in $want; do
 		# 2026-11-17 (F's QUESTS screen): the tabs and items quest_book.gd builds from the facts, the
 		# words of every key, the icons and the beta card's tiles (pure, no map, ~1 s).
 		questbook) check questbook '^check_quest_book:' --script res://tools/check_quest_book.gd ;;
-		# 2026-11-26 (the phone with jobs): phone_rules.gd's apps and featured quests for made-up facts, the
+		# 2026-11-26 (the phone with jobs): phone_rules.gd's apps, jobs and one card for made-up facts, the
 		# words of every key, and phone_hub.gd's card (buttons of 44 pt, presses handed back; pure, ~1 s).
 		phonehub) check phonehub '^check_phone_hub:' --script res://tools/check_phone_hub.gd ;;
 		# Wątki (2026-11-07): the questlines' hours, starts, map badges, quest focus, the WĄTKI tab and
@@ -2286,6 +2289,14 @@ for s in $want; do
 		camera) check camera '^check_camera:' --script res://tools/check_camera.gd ;;
 		# Car balance (camera rework PR 4): launch, reach, knee, engine stages, pinned classes, sight at top and in nitro.
 		carbalance) check carbalance '^check_car_balance:' --script res://tools/check_car_balance.gd ;;
+		riverrace)
+			if python3 -I "$ROOT/tools/river_course.py" --check > "$logs/riverrace-course.log" 2>&1; then
+				check riverrace '^check_river_race:' --script res://tools/check_river_race.gd --quit-after 1200 -- --nosave
+			else
+				row FAIL riverrace 0 "course validation failed ($logs/riverrace-course.log)"
+			fi
+			;;
+
 		boatrace) check boatrace '^check_boat_race:' --script res://tools/check_boat_race.gd ;;
 		dekalog) check dekalog '^check_dekalog_tour:' --script res://tools/check_dekalog_tour.gd ;;
 		kinotour) check kinotour '^check_kino_tour:' --script res://tools/check_kino_tour.gd ;;
@@ -2393,7 +2404,7 @@ for s in $want; do
 		trafficbodies) check trafficbodies '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
 		# PR #1555: the same check with the sector split, so its ramp, bridge and tram-deck level cases run (smoke).
 		trafficlevels) [[ -f $GAME/map/index.res ]] || { row FAIL trafficlevels 0 "no game/map/index.res: run tools/setup_map.sh"; continue }; check trafficlevels '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
-		# The borrowed first flight (first_flight.gd, F 2026-12-24): every kind of thumb, over the city's own roofs.
+		# The flight home from the Palm (first_flight.gd, F 2026-12-24 and 26): every kind of thumb, over the city's own roofs.
 		firstflight) [[ -f $GAME/map/index.res ]] || { row FAIL firstflight 0 "no game/map/index.res: run tools/setup_map.sh"; continue }; check firstflight '^check_first_flight:' --script res://tools/check_first_flight.gd -- --nosave ;;
 		# Sound engine plan step 5: traffic you can hear (traffic_sounds.gd): who is heard, fades, jumps, Doppler, cost.
 		trafficsounds) check trafficsounds '^traffic_sounds:' --script res://tools/check_traffic_sounds.gd ;;
@@ -2446,8 +2457,10 @@ for s in $want; do
 		bustours) check bustours '^check_bus_tours:' --script res://tools/check_bus_tours.gd -- --nosave ;;
 		rally) check rally '^check_rally:' --script res://tools/check_rally.gd ;;
 		boarrush) check boarrush '^check_boar_rush:' --script res://tools/check_boar_rush.gd ;;
+		nighttour) check nighttour '^check_night_tour:' --script res://tools/check_night_tour.gd ;;
 		toiletrun) check toiletrun '^check_toilet_run:' --script res://tools/check_toilet_run.gd ;;
 		closedrace) check closedrace '^check_closed_race:' --script res://tools/check_closed_race.gd ;;
+		filmstreet) check filmstreet '^check_film_street:' --script res://tools/check_film_street.gd ;;
 		raceplanner) check raceplanner '^check_race_planner:' --script res://tools/check_race_planner.gd ;;
 		# The street races on the activity kit (2026-11-14): the real rivals.gd played headless on the real lane graph.
 		rivals) check rivals '^check_rivals:' --quit-after 200000 --script res://tools/check_rivals.gd -- --nosave ;;

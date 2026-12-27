@@ -368,5 +368,26 @@ func _minimap(map: Node3D, data: Dictionary) -> String:
 			problems.append("E3 the off-map ground covers %.0f m² of the outside part's %.0f m²" % [area, o.get_area()])
 	if not corner_vertex and not map.outside.is_empty():
 		problems.append("E3 the minimap's edge line has no vertex at the inner corner %s" % corner)
+	# The cut drawn round the car keeps a byte for each triangle's colour: the same triangles, the same paint.
+	hud.call("_wait_minimap")
+	(hud.get("_mini_cells") as Dictionary).clear()
+	hud.set("_mini_colours", PackedByteArray())
+	hud.set("_mini_palette", PackedColorArray())
+	hud.call("_index_minimap", verts, cols)
+	var painted := {}
+	for t in range(0, verts.size() - 2, 3):
+		painted[[verts[t], verts[t + 1], verts[t + 2], cols[t]]] = true
+	var cut_drawn := 0
+	for at: Vector2 in [Vector2.ZERO, map.bounds.get_center(), map.bounds.position, Vector2(1500.0, 0.0)]:
+		var cut: Array = hud.call("_cut_minimap", at)
+		if cut.is_empty():
+			continue
+		for t in range(0, cut[0].size(), 3):
+			cut_drawn += 1
+			if not painted.has([cut[0][t], cut[0][t + 1], cut[0][t + 2], cut[1][t]]):
+				problems.append("E3 the minimap's cut round %s paints a triangle the whole map doesn't have" % at)
+				break
+	if cut_drawn < 1000:
+		problems.append("E3 the minimap's cuts hold only %d triangles" % cut_drawn)
 	vp.free()
 	return "%d triangles, 0 drawn in the corner left outside, the off-map ground over it whole" % (verts.size() / 3)

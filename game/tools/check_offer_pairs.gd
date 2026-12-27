@@ -51,7 +51,7 @@ const REFUSED := ["Nie teraz: najpierw skończ to, co trwa", "Not now: finish wh
 const COUNTDOWNS := ["_next_call", "call_in", "_call_in", "_offer_in", "tease_in"]
 ## The activities with no call of their own: they start from a place in the street, by the owed call
 ## or by a rival's approach, all columns of their own.
-const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour", "boar_rush", "toilets"]
+const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour", "boar_rush", "toilets", "night", "river"]
 ## Frames a caller or a place is given in the first row; the other rows wait as long as it took there.
 const PATIENCE := 240
 const MARGIN := 10
@@ -112,7 +112,7 @@ func _run() -> void:
 	if g._ctx.walkers == null:
 		_fail("the activities' ctx", "`walkers` is not set")
 	g.wallet.intro[Napkin.DAWN_KEY] = 1  # the story's end card came long ago
-	g.wallet.zl = 100000  # Mirek calls once something can be bought
+	g.wallet.zl = 100000
 	await _clear()
 	await _frames(30)
 	await _control()
@@ -125,6 +125,8 @@ func _run() -> void:
 			await _clear()
 		await _play_now()
 		await _play_end_card()
+		await _play_seen()
+		await _play_past_prompt()
 		await _rows()
 	if part != "runs":
 		await _moments()
@@ -246,6 +248,8 @@ func _clear() -> void:
 	paused = false
 	if hud.phone_open():
 		hud.phone_hub.close()
+	if g.garage.is_open():
+		g.garage.close_card()
 	if hud.card_showing() and not hud._card_owner is Activity:
 		hud.press_card(_last_button())
 	for a: Activity in acts.list:
@@ -330,7 +334,10 @@ func _due(a: Activity) -> void:
 		a._call_rest = 0.0
 		a._played = maxf(a._played, 1000.0)
 	if a.tag == "mirek":
-		g.wallet.keep.erase("mirek_called")
+		g.wallet.keep.erase(g.garage.INVITE)
+		g.wallet.keep.erase(g.garage.GIFT)
+		g.wallet.tune.clear()
+		g.garage.earn_gift()
 	if a == g.tajny:
 		a._due = 0.0
 
@@ -368,7 +375,9 @@ func _places() -> Dictionary:
 	# A button the player presses, so a food order on its way does not hold it (main.gd `_free_block`).
 	out["TRACK on the DEV page"] = {"is": "closed_race", "pressed": true, "due": hud.settings_panel.changed.emit.bind("closed_race", 1)}
 	out["DZIKI on the DEV page"] = {"is": "boar_rush", "pressed": true, "due": hud.settings_panel.changed.emit.bind("boar_rush", 1)}
+	out["Puchar Wisły on the DEV page"] = {"is": "river", "pressed": true, "due": hud.settings_panel.river_race_requested.emit}
 	out["KIBELKI on the DEV page"] = {"is": "toilets", "pressed": true, "due": hud.settings_panel.changed.emit.bind("toilets", 1)}
+	out["NOCNA TRASA on the DEV page"] = {"is": "night", "pressed": true, "due": hud.settings_panel.changed.emit.bind("night_tour", 1)}
 	return out
 
 
@@ -475,9 +484,10 @@ func _tap(b: Dictionary) -> Callable:
 	var model: Dictionary = Rules.model(g.phone._suggestion)
 	match b["phone"]:
 		"luber", "glodno":
-			for app: Dictionary in model["apps"]:
-				if app["key"] == b["phone"] and app["enabled"]:
-					return _take.bind(b["phone"])
+			g.phone._app("work")
+			var card := hud.phone_hub.find_child("take_" + str(b["phone"]), true, false) as Button
+			if card != null and not card.disabled:
+				return _take.bind(b["phone"])
 		"story":
 			var story: Dictionary = model["story"]
 			if str(story.get("action", "")) in ["call", "callback", "retry", "resume"]:
@@ -575,6 +585,69 @@ func _play_end_card() -> void:
 	fm.close()
 
 
+## The statistics hear "shown" once an opening, on the map's very first list and when folded strips are opened, and
+## before any START.
+func _play_seen() -> void:
+	cells += 1
+	_career("")
+	var stats: Node = g.play_stats
+	var begun: bool = stats._begun
+	var mode: int = stats.mode
+	stats._begun = true
+	stats.mode = stats.Mode.LOG
+	stats.tracked.clear()
+	hud.full_map.free()  # the game's very first map, joined to the statistics as it opens
+	hud.full_map = null
+	var shown := func() -> int:
+		return stats.tracked.filter(func(e: Dictionary) -> bool: return e.event == "play_now" and e.props.how == "shown").size()
+	g._open_full_map()
+	var fm: Control = hud.full_map
+	_expect_seen(shown.call(), 1, "opened with its posters")
+	fm._play.fold(true)
+	fm.close()
+	stats.tracked.clear()
+	g._open_full_map()
+	_expect_seen(shown.call(), 0, "opened folded")
+	for i in 2:
+		fm._play.fold(false)
+		await process_frame
+		_expect_seen(shown.call(), 1, "its strips opened, time %d" % (i + 1))
+		fm._play.fold(true)
+	fm._play.fold(false)
+	fm.close()
+	stats._begun = begun
+	stats.mode = mode
+
+
+func _expect_seen(got: int, want: int, how: String) -> void:
+	if got != want:
+		_fail("PLAY NOW in the statistics", "%s: shown %d times, want %d" % [how, got, want])
+
+
+## A street rival's challenge that nobody answered is up: START on another race begins that race.
+func _play_past_prompt() -> void:
+	cells += 1
+	_career("")
+	_pacing_shut()
+	var race := {}
+	for x: Dictionary in _pool():
+		if str(x["id"]).begins_with("rival_"):
+			race = x
+	if race.is_empty():
+		_fail("PLAY NOW over a street rival's prompt", "no race on offer (%s)" % _why())
+		return
+	g.rivals.rival = 0
+	g.rivals.state = Rivals.State.PROMPT
+	hud.full_map._play_start(race)
+	var n := 0
+	while not g.rivals.racing() and n < PATIENCE:
+		await process_frame
+		n += 1
+	if not g.rivals.racing():
+		_fail("PLAY NOW over a street rival's prompt", "START does not begin the race (%s)" % _why())
+	await _clear()
+
+
 func _pool() -> Array[Dictionary]:
 	g._open_full_map()
 	var fm: Control = hud.full_map
@@ -605,16 +678,18 @@ func _play_start(id: String, next: String, from_air: bool, janusz := false) -> v
 		_fail(where, "the map stayed open (%s)" % _why())
 		hud.full_map.close()
 	var n := 0
-	while _on().is_empty() and g.quest_pin.get("call_out") == null and n < PATIENCE:
+	while _on().is_empty() and n < PATIENCE:
 		await process_frame
 		n += 1
 	var now := _on()
-	if now.size() > 1 or (now.is_empty() and g.quest_pin.get("call_out") == null):
+	if now.size() != 1:
 		_fail(where, "started, and what came is %s (%s)" % [now, _why()])
 	elif not now.is_empty() and now[0].ends_with(" rings") and str(o["ask"].get("action", "")) == "story":
 		_fail(where, "START made the phone ring instead of opening the offer")
 	elif from_air and g.flying:
 		_fail(where, "still in the air")
+	elif id.begins_with("rival_") and not g.rivals.racing():  # the other races begin at their own place
+		_fail(where, "START sent the player to look for the rival instead of starting the race (%s)" % [now])
 	elif g.rivals.first_waiting():
 		_fail(where, "Janusz still holds the road")
 	elif log_on:
@@ -627,13 +702,12 @@ func _tour() -> Activity:
 	return g.dekalog_tour if acts.current() != g.dekalog_tour else g.kino_tour
 
 
-## The app's search is over at once, and its offer is taken.
+## WORK's card `key` is tapped.
 func _take(key: String) -> void:
-	g.phone._app(key)
 	for i in SEARCHES:  # nobody near is an answer too: the player looks again
-		g.phone._searched(key)
-		if not g.phone._ride.is_empty() or not g.phone._food.is_empty():
+		if g.phone._offers.has(key):
 			break
+		g.phone._app("work")
 	g.phone._taken(key)
 
 
@@ -648,6 +722,14 @@ func _rows() -> void:
 		if only != "" and not name.contains(only):
 			continue
 		var a := await _enter(name)
+		if a == null and g.garage.is_open() and g.garage.mode == "remote":
+			for mirek: Activity in acts.list:  # his card opens the roof screen, there is no run
+				if mirek.tag == "mirek":
+					ran[mirek] = true
+			await _clear()
+			if g._free_block(true, true) != "" or not _on().is_empty() or not hud.visible:
+				_fail(name, "the roof screen closed, and something still holds the next start: %s" % _why())
+			continue
 		if a == null:
 			_fail(name, "its offer was taken and it does not run: %s" % _why())
 			await _clear()
@@ -853,7 +935,14 @@ func _enter(name: String) -> Activity:
 		await process_frame
 		var a: Activity = acts.current()
 		if a != null and a.phase == Activity.Phase.RUN:
+			# A run that begins with a film is tried once the player has tapped it away: under the film the
+			# game stands still and the HUD, with every button, is hidden (the cow's, 2026-12-26).
+			if a.pixel_scenes != null and not a.pixel_scenes is PixelTalk:
+				a.pixel_scenes._age = PixelScene.GRACE
+				a.pixel_scenes.skip()
 			return a
+		if g.garage.is_open():
+			return null
 		if hud.card_showing():
 			hud.press_card(0)
 		elif g.rivals.state == Rivals.State.PROMPT:
