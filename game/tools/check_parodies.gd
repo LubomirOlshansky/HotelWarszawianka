@@ -143,9 +143,9 @@ func _run() -> void:
 	var tick_us := _check_hooks(sf, dlg, hud, wallet, eggs)
 	var tris := _check_meshes()
 	if problems.is_empty():
-		print("check_parodies: OK (stamp card, detour once, couriers; %d Frogs, %d at 2 triple corners, %d venues, %d Leżaks in %d zones, %d metro entrances, %d Rowerilo docks; no brand, lines ≤ 70, font; wall %.2f m; stamps, free hot dog once, knock, eggs easter_rechotka easter_lezak once; setup %.0f ms, hook %.1f µs a frame; Frogs %d, Leżak %d, Pędzik %d triangles)" % [
+		print("check_parodies: OK (stamp card, detour once, couriers; %d Frogs, %d at 2 triple corners, %d venues, %d Leżaks in %d zones, %d metro entrances, %d Rowerilo docks; no brand, lines ≤ 70, font; wall %.2f m; stamps, free hot dog once, knock, eggs easter_rechotka easter_lezak once; setup %.0f ms, hook %.1f µs a frame; Frogs %d, Leżak %d, Pędzik %d, wedge %d triangles)" % [
 				sf.shops.size(), _triple_n, sf.venues.size(), sf.scooters.size(), sf.zones.size(), sf.metros.size(), sf.docks.size(), wall,
-				setup_ms, tick_us, tris[0], tris[1], tris[2]])
+				setup_ms, tick_us, tris[0], tris[1], tris[2], tris[6]])
 		quit(0)
 	else:
 		for p in problems:
@@ -346,6 +346,12 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 	_expect(roofs == 13, "Leżaks: %d on a shelter roof (want 13)" % roofs)
 	for m in sf.metros:
 		_expect(str(m["station"]) != "", "a metro entrance without a station")
+		if m["station"] == Storefronts.GDANSKA and m["ref"] in Storefronts.GDANSKA_FLIGHTS:
+			_expect(m["form"] == "wedge" and not m["lift"], "Dworzec Gdański ref %s: wrong canopy" % m["ref"])
+			var down := Vector2(sin(m["yaw"]), cos(m["yaw"]))
+			for offset: float in [-5.5, 0.0, 5.5]:
+				var centre := Vector2(m["at"].x, m["at"].z) + offset * down
+				_expect(_to_road(data["roads"], centre) >= 2.45, "Dworzec Gdański ref %s: wedge in road" % m["ref"])
 		# Dworzec Wileński's glass stands over a mapped stair (centrum.json `steps`), its deep end at the
 		# entrance point's end of the flight; "canopy" or "steps" is the fallback of a ref without a row.
 		if str(m["station"]) == Storefronts.WILENSKI:
@@ -722,12 +728,17 @@ func _frames(sf: Storefronts, seconds: float) -> void:
 func _check_meshes() -> Array[int]:
 	var out: Array[int] = []
 	var rows: Array = [[Props.frogs_shop(), 600, "Frogs shop"], [Props.lezak(), 120, "Leżak"], [Props.pedzik_rider(), 300, "Pędzik rider"]]
-	# The metro entrances: the three forms with a lift, each into a mesh of its own (≤ 900 triangles).
-	for form: String in ["canopy", "steps", "footway"]:
+	# Exercise the whole prop including any common treads, lift and post.
+	for form: String in ["canopy", "steps", "footway", "wedge"]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		Props.add_metro_entrance(st, Transform3D.IDENTITY, form, true)
-		rows.append([st.commit(), 900, "metro entrance " + form])
+		var entrance := st.commit()
+		if form == "wedge":
+			var size := entrance.get_aabb().size
+			_expect(entrance.get_surface_count() == 1 and size.z >= 11.0 and size.x >= 4.8 and size.y >= 4.5,
+					"Dworzec Gdański: expected one long, tall wedge")
+		rows.append([entrance, 250 if form == "wedge" else 900, "metro entrance " + form])
 	for row: Array in rows:
 		var m: ArrayMesh = row[0]
 		var n := 0

@@ -241,6 +241,24 @@ func _collide_proud(u0: float, u1: float, v: float, y0: float, y1: float) -> voi
 				Vector3(a.x, low_a, a.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)], _r2)
 
 
+## Car collision round a tall house on uneven ground: one wall from under the lowest ground along the ring
+## to 6 m over the highest. `_collide` runs straight between the ground at an edge's two ends, and where
+## that differs by metres (Arkadka's plaza, 7 m over the avenue) the wall passes over or under a car midway.
+func _collide_tall(ring: PackedVector2Array) -> void:
+	var low := INF
+	var high := -INF
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var n := maxi(1, ceili(a.distance_to(b) / 4.0))
+		for k in n:
+			var p := a.lerp(b, float(k) / n)
+			var y: float = map.terrain_height(p.x, p.y)
+			low = minf(low, y)
+			high = maxf(high, y)
+	_collide_span(ring, low - 1.0, high + 6.0)
+
+
 ## Car collision round something low (a bed, a table with its benches, a stone animal): up to `h` over the
 ## ground under it, so nothing invisible stands above it.
 func _collide_low(ring: PackedVector2Array, h: float) -> void:
@@ -1192,6 +1210,8 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##   setback_min: minimum part height for setbacks. A cut can supply a wall colour and a front a look override.
 ##   attic: {rise, inset, step, width, height, color, rows, style, return, hip, all, sag, closed, well}.
 ##       Face dormers override attic; belt puts them on the eave. closed makes a solid round or gabled dormer.
+##   shop_band: false for a separately modelled foot. flat_width: 0 gives the kit separate panes.
+##   skin_use sets the occupancy of the punched skin on unmodeled sides.
 ##       skip lists zero-based dormer positions to leave free for larger gables.
 ##       flat_windows uses the dormer face as the window frame, with a single pane.
 ##       well is a flat [x, z, ...] outline inside the ridge ring for a court recessed to eave height.
@@ -1379,7 +1399,8 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 			field = _mf_face(width, g, y0, top, face_look, style, bridged)
 			_mf_trimmings(width, g, top, face_look, bridged)
 		# Faces off the street carry no parts: the punched-window tower skin draws their floors.
-		_mode = M_STONE if style in ["full", "windows", "blank"] else M_SKIN + float(S_PUNCHED) / 16.0
+		_mode = M_STONE if style in ["full", "windows", "blank"] else skin_use(
+				S_PUNCHED, int(look.get("skin_use", Use.LEGACY)))
 		var base := y0 - (0.0 if bridged else 0.4)
 		if dressed and not bridged and face_look.has("base"):   # the ground floor's own stone
 			var stone_top := minf(g + float(face_look["base"][1]), top - 1.0)
@@ -1989,7 +2010,7 @@ func _mf_face(width: float, g: float, y0: float, top: float, look: Dictionary, s
 	if not gate.is_empty():
 		kit_gateway(mid, g, float(gate[1]), float(gate[0]), wall.darkened(0.12))
 		gate_top = g + float(gate[1]) + float(gate[0]) + 0.3
-	if not bridged and ground > 0.0 and width >= 8.0:
+	if not bridged and ground > 0.0 and width >= 8.0 and look.get("shop_band", true):
 		var spans: Array[Vector2] = [Vector2(0.3, width - 0.3)]
 		if not gate.is_empty():
 			spans = [Vector2(0.3, mid - float(gate[0]) - 0.6), Vector2(mid + float(gate[0]) + 0.6, width - 0.3)]
@@ -2012,7 +2033,7 @@ func _mf_face(width: float, g: float, y0: float, top: float, look: Dictionary, s
 			var hw := minf(1.5, width / cols.size() * 0.42)
 			_kbox(cols[c] - hw, cols[c] + hw, _face - 0.04, _face + 0.95, g + ground - 1.15, g + ground - 0.95, look["awning"])
 	var band := Vector2.ZERO
-	kit_flat(float(look["unit_w"]) * 0.67)
+	kit_flat(float(look.get("flat_width", float(look["unit_w"]) * 0.67)))
 	var bands: bool = look["bands"] and style != "windows" and width >= 6.0
 	var rail: Rail = look["rail"]
 	if style == "full" and look.has("panel") and floors > int(look["panel"][2]) + 1:

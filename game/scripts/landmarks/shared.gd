@@ -23,6 +23,14 @@ const BANK_DARK := Color("#28323c")       # dark glass and shadowed recesses
 const BANK_WARM := Color("#e4c48a")       # warm amber night illumination inside arcade vaults
 
 
+## Warszawa Gdańska. The station owns the poster drums at these two map points,
+## and the collision for the wedge that StreetProps pours beside its west shops.
+const GDANSKA_CLASSIC := Vector2(-1997.5, -2686.6)
+const GDANSKA_MODERN := Vector2(-2024.9, -2675.7)
+const GDANSKA_ACCESS := Vector2(-2014.8, -2683.6)
+const GDANSKA_YAW := -1.20
+
+
 # --- from landmarks/centre.gd -----------------------------------------------------------------------
 
 ## `kit_seamed_pitch`'s spacing for a smooth sheet roof: 8 cm seams break into dots from the city's camera (2026-12-26).

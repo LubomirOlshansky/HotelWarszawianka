@@ -6,7 +6,6 @@ adwentysci.md
 alberta.md
 anna.md
 archiwum_agad.md
-arkadia.md
 ateneum.md
 auditorium_maximum.md
 augustyn.md
@@ -49,7 +48,6 @@ filharmonia.md
 foksal.md
 forest.md
 franciszkanki_piwna.md
-gbc.md
 generation_park_xz.md
 gmach_chemii.md
 harczyk.md
@@ -149,8 +147,6 @@ sienkiewicza3.md
 sienkiewicza4.md
 sienna_center.md
 siostry_milosierdzia_zytnia.md
-slominskiego5.md
-slominskiego7.md
 sluzki_dom_generalny.md
 smolna38.md
 sobieski.md

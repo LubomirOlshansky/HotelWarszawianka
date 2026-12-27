@@ -411,6 +411,7 @@ buw
 carpathia
 cedet
 central
+central_garden
 central_point
 centralna
 centrum_gieldowe
@@ -1988,6 +1989,8 @@ sienna_center
 skyliner
 skysawa
 slabs
+slominskiego17
+slominskiego19
 slominskiego5
 slominskiego7
 slowacki
@@ -2273,3 +2276,9 @@ sf_chmielna_plater_8333
 marszalkowska_87
 marszalkowska_85
 wspolna_47
+carwash_slominskiego
+gdanska_huts
+gdanska_sheds
+inflancka_small
+inflancka_estate
+stawki_triangle

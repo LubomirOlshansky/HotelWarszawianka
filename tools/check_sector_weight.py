@@ -73,6 +73,11 @@ Agriculture): five sectors recorded in bytes only, a cloud bake: s_-1_-1 5273530
 s_-1_1 4483250 -> 5586295, s_-2_0 9391019 -> 10408608, s_-2_1 4247312 -> 5735723 (+11 to +35 %): roofs, windows and
 balconies of their own in place of plain LoD2 walls. Nodes and pieces stay within the record.
 
+2026-12-26, Arkadia and Dworzec Gdański: three sectors recorded in bytes only (a cloud bake): s_-4_-6 1207785 -> 1346030,
+s_-5_-5 2363780 -> 2659844, s_-5_-6 731464 -> 966118. The mall's real roof, the station, Słomińskiego's houses and the
+Inflancka estate stand there in place of plain walls. At most two pieces more each; --probe: 156 -> 162 draw calls by
+Gdański Business Center, 153 -> 157 by the station.
+
 2026-12-25, the first race's houses (street set nowogrodzka, #2087): s_-1_0 recorded in bytes only, 5278887 -> 6115583
 (+16 %, CI's bake): Bracka and the east half of Nowogrodzka with windows, balconies and roofs of their own in place
 of plain LoD2 walls. One node and one piece more (106 and 87), inside the slack; --probe shows no new draw calls.
