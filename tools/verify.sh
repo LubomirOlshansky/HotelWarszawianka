@@ -411,6 +411,8 @@
 # (tools/race_bench.sh --write; the full matrix, ~4 min: tools/race_bench.sh), one recorded as
 # unsteady (it turns with the draw of the traffic) is shown and not held (CI too). Step 3 of the rebuild:
 # `rally` runs game/tools/check_rally.gd (2026-12-25): the rally stage laid, driven, left in every way.
+# `boarrush` runs game/tools/check_boar_rush.gd (2026-12-26): the boar round-up caught, called, timed, left in every way.
+# `toiletrun` runs game/tools/check_toilet_run.gd (2026-12-26): the portable toilets' load, their run back, the end, every way out.
 # `closedrace` runs game/tools/check_closed_race.gd (2026-12-22): the closed courses on the lane graph
 # (the lap's length, no street that leads in or out left open, a barrier on each, the graph as it was
 # afterwards), the ruler of laps and gates, and races of 3 and 7 rivals in Low traffic, all home.
@@ -1305,12 +1307,13 @@ for s in $want; do
 		safedelete)
 			t0=$EPOCHREALTIME
 			{ python3 -I $ROOT/tools/check_safe_delete.py && python3 -I $ROOT/tools/hooks/guard_godot.py --selftest \
-				&& python3 -I $ROOT/tools/prepush.py --selftest; } > $logs/safedelete.log 2>&1
+				&& python3 -I $ROOT/tools/prepush.py --selftest \
+				&& python3 -I $ROOT/tools/mac_cleanup.py --selftest; } > $logs/safedelete.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
 				0) row PASS "safedelete" $secs "check_safe_delete: OK" ;;
-				*) row FAIL "safedelete" $secs "$(grep -m1 -E '^(check_safe_delete|guard_godot selftest|prepush selftest): FAIL|^(check_safe_delete|guard_godot selftest):' $logs/safedelete.log) ($logs/safedelete.log)" ;;
+				*) row FAIL "safedelete" $secs "$(grep -m1 -E '^(check_safe_delete|guard_godot selftest|prepush selftest|mac_cleanup selftest): FAIL|^(check_safe_delete|guard_godot selftest):' $logs/safedelete.log) ($logs/safedelete.log)" ;;
 			esac ;;
 		# Decision records (F, 2026-12-06, ADR-0001): every record in docs/architecture/decisions/ is well
 		# formed and has its row in decisions.md's index (no map; CI also runs --changed on every PR).
@@ -2133,7 +2136,7 @@ for s in $want; do
 		# 2026-11-17 (F's QUESTS screen): the tabs and items quest_book.gd builds from the facts, the
 		# words of every key, the icons and the beta card's tiles (pure, no map, ~1 s).
 		questbook) check questbook '^check_quest_book:' --script res://tools/check_quest_book.gd ;;
-		# 2026-11-26 (the phone with jobs): phone_rules.gd's apps and featured quests for made-up facts, the
+		# 2026-11-26 (the phone with jobs): phone_rules.gd's apps, jobs and one card for made-up facts, the
 		# words of every key, and phone_hub.gd's card (buttons of 44 pt, presses handed back; pure, ~1 s).
 		phonehub) check phonehub '^check_phone_hub:' --script res://tools/check_phone_hub.gd ;;
 		# Wątki (2026-11-07): the questlines' hours, starts, map badges, quest focus, the WĄTKI tab and
@@ -2283,6 +2286,14 @@ for s in $want; do
 		camera) check camera '^check_camera:' --script res://tools/check_camera.gd ;;
 		# Car balance (camera rework PR 4): launch, reach, knee, engine stages, pinned classes, sight at top and in nitro.
 		carbalance) check carbalance '^check_car_balance:' --script res://tools/check_car_balance.gd ;;
+		riverrace)
+			if python3 -I "$ROOT/tools/river_course.py" --check > "$logs/riverrace-course.log" 2>&1; then
+				check riverrace '^check_river_race:' --script res://tools/check_river_race.gd --quit-after 1200 -- --nosave
+			else
+				row FAIL riverrace 0 "course validation failed ($logs/riverrace-course.log)"
+			fi
+			;;
+
 		boatrace) check boatrace '^check_boat_race:' --script res://tools/check_boat_race.gd ;;
 		dekalog) check dekalog '^check_dekalog_tour:' --script res://tools/check_dekalog_tour.gd ;;
 		kinotour) check kinotour '^check_kino_tour:' --script res://tools/check_kino_tour.gd ;;
@@ -2442,6 +2453,8 @@ for s in $want; do
 		weddingquest) check weddingquest '^check_wedding_quest:' --script res://tools/check_wedding_quest.gd -- --nosave ;;
 		bustours) check bustours '^check_bus_tours:' --script res://tools/check_bus_tours.gd -- --nosave ;;
 		rally) check rally '^check_rally:' --script res://tools/check_rally.gd ;;
+		boarrush) check boarrush '^check_boar_rush:' --script res://tools/check_boar_rush.gd ;;
+		toiletrun) check toiletrun '^check_toilet_run:' --script res://tools/check_toilet_run.gd ;;
 		closedrace) check closedrace '^check_closed_race:' --script res://tools/check_closed_race.gd ;;
 		raceplanner) check raceplanner '^check_race_planner:' --script res://tools/check_race_planner.gd ;;
 		# The street races on the activity kit (2026-11-14): the real rivals.gd played headless on the real lane graph.

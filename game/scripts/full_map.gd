@@ -608,6 +608,7 @@ func _build() -> void:
 			_look_at(to))
 	_play.folded_changed.connect(func() -> void:
 		_play_folded = _play.folded
+		_note_shown.call_deferred()  # after the tapped poster became the big one
 		if _play.folded:
 			centre.x -= _play_push()
 		_fit()
@@ -1559,9 +1560,8 @@ func _rebuild() -> void:
 		_screen.show_book(tabs)
 	_fit()
 	if _play.open_up() and not _play_shown:
-		_play_shown = true
 		_look_at(centre)  # the car over the panel, not under it
-		play_noted.emit("shown", _play.chosen_offer())
+		_note_shown()
 		if Gamepad.in_use():
 			var pw: Array = QuestBook.words("play_pad")
 			_say([Gamepad.fmt(str(pw[0])), Gamepad.fmt(str(pw[1]))])
@@ -1570,6 +1570,13 @@ func _rebuild() -> void:
 
 ## The one next step (phone.gd `next_step`), the same as Pause and the driving screen show. Set before `set_book`.
 var next_step: Dictionary = {}
+
+
+## The statistics hear once an opening that PLAY NOW was seen: with the map, or when its strips are opened.
+func _note_shown() -> void:
+	if _play.open_up() and not _play_shown:
+		_play_shown = true
+		play_noted.emit("shown", _play.chosen_offer())
 
 
 ## A phone-only chapter still has a destination in STORY.

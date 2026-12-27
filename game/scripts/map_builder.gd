@@ -10271,7 +10271,7 @@ func _build_paths(st) -> void:
 		if p.has("tone"):
 			col = Color(p["tone"])  # a walk across a place's own paving takes its tone (centralna_ground.py)
 		var y := Y_PATH + (0.005 if p["k"] == "cycle" else 0.0)
-		_layer = L_CYCLE if p["k"] == "cycle" else L_FOOT
+		_layer = L_CYCLE if p["k"] == "cycle" else (L_PLAZA if p.get("slabs", false) else L_FOOT)
 		if p.has("tone") and (p["k"] == "cycle" or int(p.get("flat", 0)) == 1):
 			# A toned cycle path (powisle_ground.py: grey asphalt) leaves the cycle layer, which
 			# ground.gdshader paints brick red whatever the vertex colour says, for the asphalt's;
@@ -10749,7 +10749,13 @@ func _build_surfaces(st) -> void:
 			for part in _cut_out(_pts(a["p"]), _marks.site_free.map(func(f: Array) -> Array: return [f[1], f[0]])):
 				_fill_on_grid(st, part, y, Color(style[0]))
 			continue
-		if _dk >= 0:
+		if a.get("raised_island", 0) == 1:
+			# Beds and narrow dividers sit well above the raised island: both are draped in long pieces, and
+			# at 1 cm the island's own pieces came through and hid the whole bed (Emilii Plater, 2026-12-26).
+			if a["k"] == "garden":
+				_layer = L_GREEN
+			_fill(st, _pts(a["p"]), KERB_UP + 0.1, Color(style[0]))
+		elif _dk >= 0:
 			_fill(st, _pts(a["p"]), y, Color(style[0]))
 		elif a["k"] == "ballast":
 			# Where a carriageway crosses the tracks they lie in the road's own paving, not on
@@ -12851,11 +12857,16 @@ func _build_markings(st) -> void:
 			var y := WEAR_Y if track else GUTTER_Y
 			if keep_bias >= 0.0:
 				_drape_bias = WEAR_BIAS if track else GUTTER_BIAS
+			var asphalt: Color = Color(m["tone"]) if m.has("tone") else COL["road"]
 			if _dk >= 0 or _tn >= 0:
-				_strip(st, poly, width, y, COL["road"], false)  # a deck is asphalt from side to side
+				_strip(st, poly, width, y, asphalt, false)  # a deck is asphalt from side to side
 			else:
-				_wear_strip(st, poly, width, y, COL["road"], track)
+				_wear_strip(st, poly, width, y, asphalt, track)
 			_drape_bias = keep_bias
+			continue
+		if kind == "road_joint":
+			_layer = L_ROAD
+			_strip(st, poly, float(m["w"]), Y_MARK - 0.006, Color("#646468"), false)
 			continue
 		_layer = L_MARK
 		if kind == "stopzz":

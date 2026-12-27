@@ -98,11 +98,13 @@ extends "res://scripts/activity.gd"
 ## the invite's countdown (a few compares a frame until it is sent).
 
 const Tiers := preload("res://scripts/tiers.gd")
-const Match := preload("res://scripts/chair_match.gd")
-const Lobby := preload("res://scripts/chair_lobby.gd")
+## The race (with its rules and art) and the lobby: 6,000 lines loaded as the player first goes in (`_make_views`),
+## not with the game (check_load_memory.gd).
+const MATCH := "res://scripts/chair_match.gd"
+const LOBBY := "res://scripts/chair_lobby.gd"
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const MapIcons := preload("res://scripts/map_icons.gd")
-const Sim := preload("res://scripts/chair_sim.gd")
+const Table := preload("res://scripts/chair_table.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Messages := preload("res://scripts/messages.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
@@ -144,7 +146,9 @@ const KASIA_ANSWERS: Array[String] = ["space", "dropped", "nothing"]
 ## COTAM's green (street_meet.gd's, the messenger parody's pins).
 const COTAM_GREEN := Color("#2fd36b")
 
-var race_view: Match
+## The race full screen (chair_match.gd) and the lobby (chair_lobby.gd), made on the first visit; null until then.
+var race_view: Node
+var lobby: Node
 ## Circle Back's floor 38 view (floor.gd), made only when the `chairs_3d` gate is on; null otherwise.
 var floor3d: CanvasLayer
 ## The floor this race is on (45 pixel, 38 the 3D one) and whether floor 38 is offered.
@@ -171,8 +175,7 @@ var _pending_start := 0.0
 var _request_toast := ""
 ## PT-72: once due, the flag waits for the player-start gate so it cannot interrupt a flyover.
 var _flag_start_pending := false
-## PR 3a: the lobby, the lane graph (the probe), the ring and the visit's state.
-var lobby: Lobby
+## PR 3a: the lane graph (the probe), the ring and the visit's state.
 var graph: RefCounted
 var _poll := 0.0
 var _mark_on := false
@@ -274,18 +277,18 @@ static func parse(flag: String) -> Dictionary:
 			"seed":
 				out["seed"] = int(v)
 			"feel":
-				if v in Sim.FEELS:
+				if v in Table.FEELS:
 					out["feel"] = v
 			"steer":
 				if v in STEERS:
 					out["steer"] = v
 			"track":
-				if v in Sim.TRACKS:
+				if v in Table.TRACKS:
 					out["track"] = v
 			"zoom":
-				out["zoom"] = clampf(float(v), Match.ZOOM_MIN, Match.ZOOM_MAX)
+				out["zoom"] = clampf(float(v), Table.ZOOM_MIN, Table.ZOOM_MAX)
 			"league":
-				if v in Sim.LEAGUES:
+				if v in Table.LEAGUES:
 					out["league"] = v
 			"items", "hazards":
 				out[k] = v != "0"
@@ -307,34 +310,9 @@ static func parse(flag: String) -> Dictionary:
 
 func setup(world: Node3D) -> void:
 	super.setup(world)
-	race_view = Match.new()
-	race_view.name = "ChairMatch"
-	race_view.log_on = log_on
 	# On the root viewport beside the HUD, as THE TAPCZAN's pong view: the city's SubViewport, where
 	# this activity lives, stops drawing while the race plays.
 	var parent: Node = hud.get_parent() if hud != null and hud.get_parent() != null else self
-	parent.add_child(race_view)
-	race_view.finished.connect(_on_finished)
-	race_view.closed.connect(_on_closed)
-	race_view.sound = func(n: String, gain: float, pitch: float) -> void:
-		if sfx != null and sfx.has_method("play"):
-			sfx.play(n, gain, pitch)
-	race_view.cue = func(n: String) -> void:
-		if hud != null and hud.has_method("cue"):
-			hud.cue(n)
-	race_view.started.connect(_on_started)
-	lobby = Lobby.new()
-	lobby.name = "ChairLobby"
-	lobby.log_on = log_on
-	parent.add_child(lobby)
-	lobby.race_pressed.connect(_on_race_pressed)
-	lobby.leave_pressed.connect(_on_leave_pressed)
-	lobby.lift_done.connect(_from_lift)
-	lobby.skin_picked.connect(func(id: String) -> void:
-		if wallet != null and id in skins_open(wallet):
-			wallet.call("keep_set", "chair_skin", id))
-	lobby.bye_done.connect(_bye_done)
-	lobby.floor_pressed.connect(_on_floor_pressed)
 	_parent = parent
 	if _three_d:
 		_make_floor3d(parent)
@@ -348,6 +326,37 @@ func setup(world: Node3D) -> void:
 		(panel as Control).connect("changed", func(key: String, _v: Variant) -> void:
 			if key == "chairs":
 				_ask_in.call_deferred())
+
+
+## The race's view and the lobby, on the first visit.
+func _make_views() -> void:
+	if race_view != null:
+		return
+	race_view = load(MATCH).new()
+	race_view.name = "ChairMatch"
+	race_view.log_on = log_on
+	_parent.add_child(race_view)
+	race_view.finished.connect(_on_finished)
+	race_view.closed.connect(_on_closed)
+	race_view.sound = func(n: String, gain: float, pitch: float) -> void:
+		if sfx != null and sfx.has_method("play"):
+			sfx.play(n, gain, pitch)
+	race_view.cue = func(n: String) -> void:
+		if hud != null and hud.has_method("cue"):
+			hud.cue(n)
+	race_view.started.connect(_on_started)
+	lobby = load(LOBBY).new()
+	lobby.name = "ChairLobby"
+	lobby.log_on = log_on
+	_parent.add_child(lobby)
+	lobby.race_pressed.connect(_on_race_pressed)
+	lobby.leave_pressed.connect(_on_leave_pressed)
+	lobby.lift_done.connect(_from_lift)
+	lobby.skin_picked.connect(func(id: String) -> void:
+		if wallet != null and id in skins_open(wallet):
+			wallet.call("keep_set", "chair_skin", id))
+	lobby.bye_done.connect(_bye_done)
+	lobby.floor_pressed.connect(_on_floor_pressed)
 
 
 ## Queue the flag start after the join so the director can wait for camera control.
@@ -403,7 +412,7 @@ func _airborne() -> bool:
 func _show_request_toast() -> void:
 	if not hud.visible or hud.hush or hud.settings_open():
 		return
-	var words := Sim.ui(_request_toast)
+	var words := Table.ui(_request_toast)
 	hud.toast(str(words[0]), str(words[1]), Messages.ALERT)
 	_request_toast = ""
 
@@ -486,6 +495,7 @@ func _go_in() -> void:
 		_car_body.process_mode = Node.PROCESS_MODE_DISABLED
 	if _city_drawn.is_valid():
 		_city_drawn.call(false)
+	_make_views()
 	race_view.visit = _visit
 	_floor_no = 38 if floor3d != null and int(_opts.get("floor", 0)) == 38 else 45
 	if _visit:
@@ -521,7 +531,7 @@ func _start_race(again: bool) -> void:
 	race_view.feel = str(_opts.get("feel", "kick"))
 	race_view.steer_mode = str(_opts.get("steer", "slide"))
 	race_view.track = str(_opts.get("track", "tour"))
-	race_view.zoom = float(_opts.get("zoom", Match.ZOOM_DEFAULT))
+	race_view.zoom = float(_opts.get("zoom", Table.ZOOM_DEFAULT))
 	race_view.league = str(_opts.get("league", _league))
 	if _visit:
 		race_view.league = race_league(_picked, wallet)
@@ -681,7 +691,7 @@ func _ended() -> void:
 
 ## The floor left: the race and the lobby down, the city, the HUD and the car back (twice is harmless).
 func _back_to_city() -> void:
-	if race_view.inside:
+	if race_view != null and race_view.inside:
 		race_view.leave()
 	if floor3d != null and floor3d.inside:
 		floor3d.leave()
@@ -756,7 +766,7 @@ func _door_tick(dt: float) -> void:
 	var near := d < PILL_R and not flying and absf(float(v[1])) < STOP_KMH
 	if near and free_now.call() and (hud.pill_shown(PILL) or hud.pill_free_for(PILL)):
 		if not hud.pill_shown(PILL):
-			var w := Sim.ui("enter")
+			var w := Table.ui("enter")
 			hud.show_pill(str(w[0]), str(w[1]), PILL)
 			print("chairs: pill %s at %.1f m from the ring, %.1f km/h" % [str(w[1]), d, absf(float(v[1]))])
 	elif hud.pill_shown(PILL):
@@ -870,7 +880,7 @@ static func slots_used(w: Node, day: int) -> int:
 ## `slot` this race took (0 the first, -1 none left), whether it is the league's first win. Returns
 ## {"base", "bonus", "league" (zł), "respect"}; the coffee fund is the visit's, not here.
 static func pay_of(place: int, finished: bool, slot: int, league_first: bool) -> Dictionary:
-	var t: Dictionary = Sim.table().get("pay", {})
+	var t: Dictionary = Table.table().get("pay", {})
 	var out := {"base": 0, "bonus": 0, "league": 0, "respect": 0}
 	var slots := int(t.get("slots", 3))
 	if finished and place >= 1 and slot >= 0 and slot < slots:
@@ -888,7 +898,7 @@ static func pay_of(place: int, finished: bool, slot: int, league_first: bool) ->
 
 ## The record keys of `track` under the tune's `rev` (critique-2 item 17): [lap, race].
 static func record_keys(track_id: String) -> Array:
-	var rev := int(Sim.table().get("rev", 1))
+	var rev := int(Table.table().get("rev", 1))
 	return ["chair_gp_lap_%s_r%d" % [track_id, rev], "chair_gp_%s_r%d" % [track_id, rev]]
 
 
@@ -901,12 +911,12 @@ func _guard(tag: String) -> String:
 
 
 func _fund() -> int:
-	return int((Sim.table().get("pay", {}) as Dictionary).get("fund", 20))
+	return int((Table.table().get("pay", {}) as Dictionary).get("fund", 20))
 
 
 ## The lobby's state for chair_lobby.gd, and Zenek's line for it.
 func _show_lobby() -> void:
-	var slots := int((Sim.table().get("pay", {}) as Dictionary).get("slots", 3))
+	var slots := int((Table.table().get("pay", {}) as Dictionary).get("slots", 3))
 	var used := slots_used(wallet, today())
 	var k: Dictionary = wallet.get("keep") if wallet != null and wallet.get("keep") is Dictionary else {}
 	var tag := "hello"
@@ -921,11 +931,11 @@ func _show_lobby() -> void:
 	var night := night_now()
 	if night:
 		tag = "door" if int(k.get("chair_races", 0)) == 0 and not k.has("chair_medal_staz") else "night"
-	var race := Sim.ui("race_go")
+	var race := Table.ui("race_go")
 	if night:
-		race = Sim.ui("after_hours")
+		race = Table.ui("after_hours")
 	elif not _fund_paid:
-		race = Sim.ui("race_btn") if _zl() >= _fund() else Sim.ui("race_free")
+		race = Table.ui("race_btn") if _zl() >= _fund() else Table.ui("race_free")
 	var rw := Lang.pick(str(race[0]), str(race[1]))
 	if rw.contains("%d"):
 		rw = rw % _fund()
@@ -952,13 +962,13 @@ func _tick(dt: float) -> void:
 	if _auto_t < AUTO_PRESS:
 		return
 	_auto_t = -1.0
-	if lobby.screen == Lobby.Screen.LOBBY:
+	if lobby.screen == lobby.Screen.LOBBY:
 		lobby.press_race()
-		if lobby.screen == Lobby.Screen.PANEL:
+		if lobby.screen == lobby.Screen.PANEL:
 			_auto_t = 0.0  # Circle Back's panel: the floor is pressed a moment later
-	elif lobby.screen == Lobby.Screen.PANEL:
+	elif lobby.screen == lobby.Screen.PANEL:
 		lobby.press_floor(38 if int(_opts.get("floor", 0)) == 38 else 45)
-	elif lobby.screen == Lobby.Screen.BYE:
+	elif lobby.screen == lobby.Screen.BYE:
 		lobby.tap(Vector2.ZERO)
 
 
@@ -1013,7 +1023,7 @@ func _on_started(again: bool) -> void:
 				"%.2f s" % race_view.ghost_t if race_view.ghost_t < INF else "none"])
 		return
 	var day := today()
-	var slots := int((Sim.table().get("pay", {}) as Dictionary).get("slots", 3))
+	var slots := int((Table.table().get("pay", {}) as Dictionary).get("slots", 3))
 	var used := slots_used(wallet, day)
 	var k: Dictionary = wallet.get("keep")
 	k["chair_day"] = day
@@ -1023,7 +1033,7 @@ func _on_started(again: bool) -> void:
 	else:
 		_slot = -1
 		k["chair_paid"] = used
-	k["chair_rev"] = int(Sim.table().get("rev", 1))
+	k["chair_rev"] = int(Table.table().get("rev", 1))
 	_race_open = true
 	if wallet.has_method("save"):
 		wallet.call("save")
@@ -1122,7 +1132,7 @@ func _records(r: Dictionary) -> String:
 	if key == "":
 		return ""
 	_log("record: %s, race %.3f (was %.3f), lap %.3f (was %.3f)" % [key, t, race_prev, lap, lap_prev])
-	var w := Sim.ui(key)
+	var w := Table.ui(key)
 	var pl := str(w[0])
 	var en := str(w[1])
 	if key != "record_new":
@@ -1192,7 +1202,7 @@ func send_invite() -> void:
 	_invite_t = -1.0
 	_put_mark()
 	if not (intro is Dictionary and QuestBook.StoryArc.next_id(intro, wallet.jobs) == STORY_ID):
-		var who := Sim.ui("invite_from")
+		var who := Table.ui("invite_from")
 		hud.show_note("COTAM · %s" % Lang.pick(str(who[0]), str(who[1])), body, COTAM_GREEN, Messages.QUEST_LINE)
 	print("chairs: invite: the map mark is up")
 	if bool(_opts.get("book", false)):
@@ -1209,7 +1219,7 @@ func night_now() -> bool:
 
 
 static func is_night(h: float) -> bool:
-	var ah: Dictionary = Sim.table().get("after_hours", {})
+	var ah: Dictionary = Table.table().get("after_hours", {})
 	var a := float(ah.get("from", 21))
 	var b := float(ah.get("to", 6))
 	return h >= a or h < b if a > b else (h >= a and h < b)
@@ -1217,7 +1227,7 @@ static func is_night(h: float) -> bool:
 
 ## A league's medal lap times [bronze, silver, gold].
 static func medal_times(league: String) -> Array:
-	return ((Sim.table().get("after_hours", {}) as Dictionary).get("medals", {}) as Dictionary).get(league, [])
+	return ((Table.table().get("after_hours", {}) as Dictionary).get("medals", {}) as Dictionary).get(league, [])
 
 
 ## The medal (0 none, 1 bronze .. 3 gold) a lap of `lap` s wins in `league` (snapped to 0.01 s first).
@@ -1248,7 +1258,7 @@ static func ghost_key(track_id: String) -> String:
 
 
 static func _solo_save_rev(track_id: String) -> int:
-	return FLOOR38_SOLO_SAVE_REV if track_id == "floor38" else int(Sim.table().get("rev", 1))
+	return FLOOR38_SOLO_SAVE_REV if track_id == "floor38" else int(Table.table().get("rev", 1))
 
 
 ## The saved ghost of `track_id` under this rev (empty when none: another rev's key is never read).
@@ -1258,7 +1268,7 @@ static func ghost_of(w: Node, track_id: String) -> PackedByteArray:
 
 ## The chairs the save has opened, in order (the office chair always).
 static func skins_open(w: Node) -> PackedStringArray:
-	var sk: Dictionary = Sim.table().get("skins", {})
+	var sk: Dictionary = Table.table().get("skins", {})
 	var k := _keep(w)
 	var best_medal := 0
 	for lg: String in RUNGS:
@@ -1284,13 +1294,13 @@ static func skin_of(w: Node) -> String:
 
 ## YOUR CHAIR's rows: [id, open, name, what opens it] in the player's language.
 static func skin_rows(w: Node) -> Array:
-	var sk: Dictionary = Sim.table().get("skins", {})
+	var sk: Dictionary = Table.table().get("skins", {})
 	var open := skins_open(w)
 	var out: Array = []
 	for id: String in sk.get("order", ["office"]):
 		var u: Array = (sk.get(id, {}) as Dictionary).get("unlock", [])
-		var nm := Sim.ui("skin_" + id)
-		var how := Sim.ui("unlock_%s_%s" % [str(u[0]), str(u[1]) if u[1] is String else str(int(u[1]))]) if u.size() == 2 else ["", ""]
+		var nm := Table.ui("skin_" + id)
+		var how := Table.ui("unlock_%s_%s" % [str(u[0]), str(u[1]) if u[1] is String else str(int(u[1]))]) if u.size() == 2 else ["", ""]
 		out.append([id, id in open, Lang.pick(str(nm[0]), str(nm[1])), Lang.pick(str(how[0]), str(how[1]))])
 	return out
 
@@ -1300,8 +1310,8 @@ func _new_skins(before: PackedStringArray) -> Array:
 	var out: Array = []
 	for id in skins_open(wallet):
 		if not id in before:
-			var nm := Sim.ui("skin_" + id)
-			var w := Sim.ui("slip_skin")
+			var nm := Table.ui("skin_" + id)
+			var w := Table.ui("slip_skin")
 			out.append(Lang.pick(str(w[0]) % str(nm[0]), str(w[1]) % str(nm[1])))
 			_log("skin open: %s" % id)
 	return out
@@ -1322,7 +1332,7 @@ func _after_finished(r: Dictionary) -> void:
 	if lap < INF and bool(wallet.call("record", ah_key(tr), lap, 0.01)):
 		if not g.is_empty():
 			wallet.call("keep_set", ghost_key(tr), Ghost.to_text(g))
-		var w := Sim.ui("ghost_first" if prev < 0.0 else "ghost_record")
+		var w := Table.ui("ghost_first" if prev < 0.0 else "ghost_record")
 		head = Lang.pick(str(w[0]), str(w[1]))
 		if prev >= 0.0:
 			var gain := prev - snappedf(lap, 0.01)
@@ -1335,7 +1345,7 @@ func _after_finished(r: Dictionary) -> void:
 	var lines: Array = []
 	var zl := 0
 	var respect := 0
-	var pays: Array = (Sim.table().get("after_hours", {}) as Dictionary).get("medal_pay", [])
+	var pays: Array = (Table.table().get("after_hours", {}) as Dictionary).get("medal_pay", [])
 	for m in range(had, got):
 		var mp: Array = pays[m] if m < pays.size() else [0, 0]
 		rows.append(["slip_medal_%d" % (m + 1), int(mp[0])])
@@ -1347,10 +1357,10 @@ func _after_finished(r: Dictionary) -> void:
 	if hold:
 		wallet.release_save()
 	if got > had:
-		var rw := Sim.ui("slip_respect")
+		var rw := Table.ui("slip_respect")
 		lines.append(Lang.pick(str(rw[0]), str(rw[1])) % respect)
 	else:
-		var nw := Sim.ui("slip_kept" if got > 0 else "slip_no_medal")
+		var nw := Table.ui("slip_kept" if got > 0 else "slip_no_medal")
 		lines.append(Lang.pick(str(nw[0]), str(nw[1])))
 	lines.append_array(_new_skins(before))
 	race_view.slip = {"title": "ah_slip", "rows": rows, "total": zl, "lines": lines, "record": head}
@@ -1385,18 +1395,18 @@ static func facts_of(w: Node) -> Dictionary:
 	for lg: String in RUNGS:
 		var n := int(k.get("chair_medal_" + lg, 0))
 		got += n
-		var nm := Sim.ui("league_" + lg)
+		var nm := Table.ui("league_" + lg)
 		pl.append("%s %d/%d" % [str(nm[0]), n, MEDALS])
 		en.append("%s %d/%d" % [str(nm[1]), n, MEDALS])
 	var ah := float(w.call("best_time", ah_key("tour")))
 	if ah > 0.0:
 		pl.append(("%.2f" % ah).replace(".", ",") + " s")
 		en.append("%.2f s" % ah)
-	return {"league": top_league(w), "league_w": Sim.ui("league_" + top_league(w)),
+	return {"league": top_league(w), "league_w": Table.ui("league_" + top_league(w)),
 			"medals_w": [" · ".join(pl), " · ".join(en)] if got > 0 or ah > 0.0 else [], "races": int(k.get("chair_races", 0)), "wins": int(k.get("chair_wins", 0)),
 			"lap": float(w.call("best_time", keys[0])), "race": float(w.call("best_time", keys[1])),
 			"ah": ah, "medals": medals_of(w),
-			"skins": [skins_open(w).size(), ((Sim.table().get("skins", {}) as Dictionary).get("order", []) as Array).size()],
+			"skins": [skins_open(w).size(), ((Table.table().get("skins", {}) as Dictionary).get("order", []) as Array).size()],
 			"new": intro is Dictionary and (intro as Dictionary).has(QuestBook.NEW_KEY + ROW_ID)}
 
 
@@ -1424,6 +1434,15 @@ func _call_card() -> Dictionary:
 
 func _offer_card() -> Dictionary:
 	return {"title": _sw("name"), "body": QuestBook.StoryArc.prepend(QuestBook.StoryArc.hook(STORY_ID, "opening"), _sw("offer"))}
+
+
+## A win now: the day's first race pays double, a league's first win on top.
+func _reward() -> Array:
+	if wallet == null:
+		return super()
+	var pay := pay_of(1, true, slots_used(wallet, today()), not (wallet.keep as Dictionary).has("chair_first_" + top_league(wallet)))
+	var zl := int(pay["base"]) + int(pay["bonus"]) + int(pay["league"])
+	return up_to(zl) if zl > 0 else InviteCard.words("glory")
 
 
 ## Met at the door (the story's walk-up): the visit at once, as the pill.
@@ -1618,7 +1637,7 @@ func _floor38_solo(r: Dictionary) -> void:
 			wallet.call("keep_set", ghost_key("floor38"), _ghost38().to_text(g))
 			floor3d.ghost = g
 		floor3d.ghost_t = snappedf(t, 0.001)
-		var w := Sim.ui("ghost_first" if prev < 0.0 else "ghost_record")
+		var w := Table.ui("ghost_first" if prev < 0.0 else "ghost_record")
 		head = Lang.pick(str(w[0]), str(w[1]))
 		if prev >= 0.0:
 			var gain := prev - snappedf(t, 0.001)
@@ -1628,7 +1647,7 @@ func _floor38_solo(r: Dictionary) -> void:
 		var had := int(keep.get("chair_medal_floor38", 0))
 		var got := medal_of("floor38", t) if done else 0
 		var respect := 0
-		var pays: Array = (Sim.table().get("after_hours", {}) as Dictionary).get("medal_pay", [])
+		var pays: Array = (Table.table().get("after_hours", {}) as Dictionary).get("medal_pay", [])
 		for m in range(had, got):
 			var mp: Array = pays[m] if m < pays.size() else [0, 0]
 			rows.append(["slip_medal_%d" % (m + 1), int(mp[0])])

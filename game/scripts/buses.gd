@@ -156,6 +156,9 @@ var _tick_n := 0
 var _last_honk := -100.0
 var _last_bubble := -100.0
 var _bubbled := {}
+## Asked before the people at a stop beside the standing car speak, with where from (a Callable giving the
+## point): true when it took the word (roof_tricks.gd: a taxi sign or a sofa on the roof).
+var first_word := Callable()
 var _near: Array[int] = []
 var _figures_sig := ""
 ## G8: stop indexes by graph edge; {stop * 64 + bus slot: when served}; {stop: [people boarded,
@@ -1117,24 +1120,33 @@ func _session_tick() -> void:
 			walkers.set_stop(int(f["slot"]), Vector3(q.x, map.ground_height(q.x, q.y) if map != null else 0.0, q.y), atan2(-dir.x, -dir.y), f["shirt"], float(f["tr"]))
 
 
+## Where the people at stop `st` speak from.
+func _stop_mouth(st: Dictionary) -> Callable:
+	var q: Vector2 = (st["at"] as Vector2) + (st["side"] as Vector2) * 1.2
+	var y: float = map.ground_height(q.x, q.y) if map != null else 0.0
+	return func() -> Vector3: return Vector3(q.x, y + 2.0, q.y)
+
+
 func _stop_bubble(car: Vector2, kmh: float, flying: bool, hour: float) -> void:
-	if flying or kmh >= 1.0 or _now - _last_bubble < BUBBLE_GAP or dialogue == null:
+	if flying or kmh >= 1.0 or dialogue == null:
 		return
 	for i: int in _near:
 		var st: Dictionary = stops[i]
 		var at: Vector2 = st["at"]
 		if car.distance_to(at) > STOP_REACH or people_at(i, hour) == 0:
 			continue
+		if first_word.is_valid() and first_word.call(_stop_mouth(st)):
+			_last_bubble = _now
+			return
+		if _now - _last_bubble < BUBBLE_GAP:
+			return
 		if _now - float(_bubbled.get(i, -1000.0)) < BUBBLE_AGAIN:
 			continue
 		_bubbled[i] = _now
 		_last_bubble = _now
 		stop_bubbles += 1
-		var side: Vector2 = st["side"]
-		var q := at + side * 1.2
-		var y: float = map.ground_height(q.x, q.y) if map != null else 0.0
 		var night := not (hour >= DAY_FROM and hour < DAY_TO)
-		dialogue.say_ambient(func() -> Vector3: return Vector3(q.x, y + 2.0, q.y), "", "bus_stop", "night" if night else "", 4.0, BUBBLE, 2.2, night)
+		dialogue.say_ambient(_stop_mouth(st), "", "bus_stop", "night" if night else "", 4.0, BUBBLE, 2.2, night)
 		if log_on:
 			print("buses: a bus_stop line at the stop at %.0f, %.0f" % [at.x, at.y])
 		return

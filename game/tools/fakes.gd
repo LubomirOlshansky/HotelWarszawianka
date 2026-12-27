@@ -183,6 +183,21 @@ class Hud extends CanvasLayer:
 		face = f
 		body_en = be
 
+	## A quest's invite: its start buttons, then the ×.
+	func show_invite(what: Dictionary, _origin := 0) -> void:
+		var btn := PackedStringArray()
+		for g: Array in what["go"]:
+			btn.append("%s|%s" % g)
+		btn.append("×")
+		var says: Array[String] = []
+		for k in 2:
+			var tag: Array = what["tag"]
+			says.append(" ".join([str(tag[k]) if not tag.is_empty() else "", str(what["line"][k]), str(what["reward"][k])]).strip_edges())
+		_up(str(what["head"][0]).replace("\n", " "), says[0], btn)
+		side = true
+		card_en = str(what["head"][1]).replace("\n", " ")
+		body_en = says[1]
+
 	func _up(title: String, text: String, btn: PackedStringArray) -> void:
 		_owner = null
 		card_modal = false
@@ -298,6 +313,16 @@ class Hud extends CanvasLayer:
 
 	func set_nitro(owned: bool, charge: float, bottles := 2, burning := false) -> void:
 		nitro_display = [owned, charge, bottles, burning]
+
+	var horn: Array = [false, 1.0, false]
+
+	## The pedals are off the screen while the car is held.
+	var pedals_hidden := false
+	func set_pedals_hidden(on: bool) -> void:
+		pedals_hidden = on
+
+	func set_horn(on: bool, ready: float, lit: bool) -> void:
+		horn = [on, ready, lit]
 
 	func set_minimap_dots(points: PackedVector2Array, _colours: PackedColorArray) -> void:
 		mini_dots = points.size()

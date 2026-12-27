@@ -74,7 +74,7 @@ SIDEWALK_TREE_SPACING = 4.0
 TREE_PIT_HALF = 0.6
 # Rows set by hand from photos on a wide square (map keys written by their ground passes), not scanned
 # street trees: one at least SQUARE_TREE_KERB from every kerb keeps its place instead of moving to the kerb.
-SQUARE_TREE_KEYS = ("mdm_square_trees", "zbawiciela_trees", "pkin_trees")
+SQUARE_TREE_KEYS = ("mdm_square_trees", "zbawiciela_trees", "pkin_trees", "marszalkowska_trees")
 SQUARE_TREE_KERB = 2.0
 
 
@@ -1143,8 +1143,11 @@ def apply_rules(lots, city, obstacles, min_run=MIN_RUN):
     bays_by_lot = [None] * len(lots)
     kept_bays = [None] * len(lots)
     source_positions = defaultdict(list)
+    surveyed = set(map(tuple, city.get("marszalkowska_cars", [])))
     for car in cars:
         p = car[:2]
+        if p in surveyed:
+            continue  # these photographed street bays do not seed a lot's grid
         for i in lot_index[1].meeting(bounds([p])):
             if shapes[i].contains(p):
                 source_positions[i].append(p)
@@ -1182,7 +1185,7 @@ def apply_rules(lots, city, obstacles, min_run=MIN_RUN):
     owned = defaultdict(list)
     placed = []
     for i, owner in enumerate(car_owners(cars, lot_index, neighbours, bays_by_lot)):
-        if owner is None or lots[owner]["s"] != "asphalt" or not access[owner][0]:
+        if cars[i][:2] in surveyed or owner is None or lots[owner]["s"] != "asphalt" or not access[owner][0]:
             placed.append(car_shapes[i])
         else:
             owned[owner].append(i)
