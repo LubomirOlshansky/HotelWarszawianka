@@ -331,6 +331,10 @@ const TOTAL := 43589
 ## 2026-12-26 Francuska, Saska Kępa and Rondo Waszyngtona (347 houses in 11 street sets, #2187): the houses stand on their
 ## own clean rings in place of the old LoD2 walls, plus the fronts of ground-floor balconies and low awnings
 ## (`_collide_proud`): 42132 → 40661 (-1471), `--record`'s count; CI's fresh bake compares the paths.
+## 2026-12-26 Stadion Narodowy's outside, 49 Saska Kępa houses and the hall by the river (#2195), per class against main
+## 346009e5, in (3, -1), (2, -1) and (1, -1): landmark +1214 (own walls, the podium's kerb, mast feet, car park gates) in
+## place of lod2 -1154, building -80, small_building -80, pocket -198 and fence -8 (now soft): 42132 → 41826 (-306),
+## `--record`; CI's fresh bake compares the paths.
 const TOTAL_TYPED := 49458
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken

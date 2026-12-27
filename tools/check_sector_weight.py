@@ -21,6 +21,10 @@ SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, piece
 7348431 (from 4987773): the Old Town's 208 houses, the Barbican and Miodowa's palaces join the sectors' landmark meshes
 in place of plain blocks. Nodes and pieces stay inside the record's slack.
 
+2026-12-26, Stadion Narodowy, Most Poniatowskiego and 49 houses behind its ramp: recorded in bytes only (a cloud bake),
+s_1_-1 3363643 -> 3723454, s_2_-1 2334820 -> 2615374, s_3_-1 2538673 -> 2959756. The new geometry sits in the sectors'
+shared building surfaces, so nodes and pieces stay inside the slack.
+
 2026-12-24: s_-1_3 recorded at 67 nodes, 50 pieces, 1698354 bytes (from 61, 44, 1651779) and s_-6_-4 at
 75, 60, 1970580 (from 69, 54). The wheel tracks and gutters are now cut to the asphalt, so they have more
 triangles; a ground block in each sector passes the 10000 limit and is cut in four (3 more draws while in view).

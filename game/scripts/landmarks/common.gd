@@ -1109,6 +1109,8 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       the eave and slopes up from its open edges to the ridge, straight gables on party walls
 ##   roof_in (optional, pitched): how far the slopes run in from the eaves (default 1.43 x the rise);
 ##       near half the house's depth it is a low gable with a ridge (Muranów's felt roofs)
+##   roof_under (optional): [eave height, colour]: flat roofs of this colour on volumes at or
+##       below that height, where a lower wing or terrace has a different finish from the main roof
 ##   course (optional): a colour: a flat band at every floor line of the dressed faces
 ##   vents (optional): [metres apart, colour]: low chimney slabs lying across the roof behind each long wall
 ##   huts (optional): [[x, z, half along, half across, height]]: lift houses on the roof, square to the longest wall
@@ -1207,12 +1209,18 @@ func _mf_site(site: Dictionary, look: Dictionary, build_part := Callable()) -> v
 			part_look = part_look.merged({"roof": Color(bld["roof"])}, true)
 		if bld.has("rondo") and site["key"].begins_with("sf_rondo_waszyngtona_"):
 			part_look = part_look.merged({"rondo": bld["rondo"]}, true)
+		var lower: Array = look.get("roof_under", [])
 		for vol: Array in _mf_volumes(poly, h, part_look):
+			var height := float(vol[1])
 			var finish := part_look if vol.size() < 3 else part_look.merged({"wall": vol[2]}, true)
+			var vol_roof := roof
+			if not lower.is_empty() and height <= float(lower[0]):
+				finish = finish.merged({"roof": lower[1], "roof_shape": "flat", "attic": {}}, true)
+				vol_roof = {}
 			if build_part.is_valid():
-				build_part.call(vol[0], g, y0, g + float(vol[1]), finish, roof)
+				build_part.call(vol[0], g, y0, g + height, finish, vol_roof)
 			else:
-				_mf_part(vol[0], g, y0, g + float(vol[1]), finish, roof)
+				_mf_part(vol[0], g, y0, g + height, finish, vol_roof)
 		_collide(poly)
 	_mode = M_STONE
 

@@ -166,6 +166,12 @@ SITE_KINDS = ("boat", "houseboat")
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
 SITE_BUILDING_NAMES = ("Sauna Wisła", "Pałac Kossakowskich")
 SITE_AREAS = [
+    (1438.0, -174.0, 1440.0, -172.0), (1464.0, -136.0, 1466.0, -134.0),
+    (1481.0, -134.0, 1484.0, -132.0), (1427.5, -160.5, 1430.0, -158.0),  # nar_wybrzeze
+    (1293.0, -414.5, 1295.5, -412.0), (1272.5, -446.5, 1275.0, -444.0),  # nar_toalety
+    (1649.0, -441.0, 1651.0, -439.0), (1666.0, -431.0, 1668.0, -429.0),  # nar_pawilon
+    (1710.5, -459.5, 1713.0, -457.0), (1689.5, -448.0, 1692.0, -445.5),  # nar_wentylatornia
+    (1442.0, -408.0, 1445.0, -406.0), (1287.0, -672.0, 1290.0, -669.0),  # nar_brama
     (-1563.0, 762.0, -1555.0, 770.0), (-1554.0, 792.0, -1546.0, 800.0),  # jerozolimskie_83
     (-1080.1, 582.5, -1078.1, 584.5),  # jerozolimskie_53 (landmarks/jerozolimskie.gd)
     (-1067.0, 585.5, -1065.0, 587.5),  # jerozolimskie_53 (landmarks/jerozolimskie.gd)

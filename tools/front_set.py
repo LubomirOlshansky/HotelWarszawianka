@@ -43,6 +43,7 @@ skin_over, skin_under, panel, cuts, rest, win [half width, height, sill], balc [
 balc_from, balc_to, balc_d, roof_shape ("flat" | "mansard"), roof_rise, roof_in, gate [half width,
 height to the springing] (an arched gateway in the middle of the street face), plant (false: no plant room),
 skylight [x, z, half size] (a glass pyramid on the flat roof). A front may also be "blank" (a party wall).
+The reader also accepts the roof and facade profile keys documented at `_mf_site`.
 A house may carry `probes` [[x, z]]: the middle of a LoD2 building it shares with nobody else's outline
 (two mapped houses, one LoD2 model), so that LoD2 building goes. Standard library only.
 """
@@ -194,7 +195,8 @@ def cmd_brief(args: dict) -> int:
 LOOK_KEYS = {"wall", "frame", "accent", "roof", "rail", "bars", "floor", "ground", "unit", "unit_w", "bands",
              "fronts", "skin_over", "skin_under", "panel", "cuts", "rest", "win", "balc", "balc_from", "balc_to",
              "balc_d", "roof_shape", "roof_rise", "roof_in", "gate", "plant", "skylight",
-             "course", "vents", "huts"}
+             "course", "vents", "huts", "roof_under", "facades", "attic", "rooflights", "rooftop",
+             "chimneys", "outline_step", "corner_rail", "setbacks", "eaves", "flues", "base", "cornice"}
 
 
 def cmd_read(args: dict) -> int:

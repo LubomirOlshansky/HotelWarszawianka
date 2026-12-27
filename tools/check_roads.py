@@ -88,12 +88,13 @@ COLOURS = {"C1": (255, 60, 60), "C2": (255, 140, 0), "C3": (255, 230, 0), "C4": 
            "C9": (190, 120, 255), "C10": (255, 170, 170), "C11": (255, 255, 120)}
 
 
-# Most Poniatowskiego's tower shafts and stair turrets (landmarks.gd PT_SHAFT, PT_SHAFT_U,
-# PT_SHAFT_V, PT_TURRET): the shaft's half size, its centre past the seat's land end and out
-# from its deck-side face; the turret's (along, out, radius) in the seat's frame.
+# Most Poniatowskiego's shafts and south stair enclosures (landmarks/river.gd). The stair
+# noses have different centres and radii in the fixed west and east seat frames.
 PT_SHAFT, PT_SHAFT_U, PT_SHAFT_V = 3.5, 0.5, 3.5
-PT_TURRET = (3.5, 9.5, 2.5)
-PT_RAMP_BOX = (-0.6, 6.6, 11.8)   # the north groups' stair (landmarks.gd PT_RAMP_BOX: u0, u1, v1; v0 = hv)
+PT_STAIR_W = (3.10, 8.03, 3.04)
+PT_STAIR_E = (4.75, 8.88, 2.98)
+PT_STAIR_WN = (2.80, 7.85, 2.95)
+PT_STAIR_EN = (4.63, 7.86, 2.98)
 
 def pairs(f):
     return list(zip(f[0::2], f[1::2]))
@@ -565,8 +566,8 @@ class Landmarks:
         # tools/bake_structures.py), as landmarks.gd builds them: the plinth (0.6 m round the
         # shaft) is the collider, the zone is the one the bake wrote.
         # Since the photo build (landmarks.gd `_pt_group`) each group is also its shaft at the
-        # land end (PT_SHAFT*) and, on the south groups, a stair turret (PT_TURRET), on the north
-        # ones the switchback stair (PT_RAMP_BOX), all solid.
+        # land end (PT_SHAFT*) and, on the south groups, a rounded enclosure. The north and south noses use separate
+        # surveyed positions in the fixed seat frames.
         seats = d.get("towers", [])
         if len(seats) == 4:
             self.towers = []
@@ -593,12 +594,16 @@ class Landmarks:
                 su, sv, r = t["hu"] + PT_SHAFT_U, -t["hv"] + PT_SHAFT_V, PT_SHAFT + 0.3
                 self.colliders.append(("poniatowski tower", [at(su + u, sv + v) for u, v in ((-r, -r), (r, -r), (r, r), (-r, r))]))
                 if cz > pz:
-                    tu, tv, tr = PT_TURRET
-                    self.colliders.append(("poniatowski tower", [at(tu + tr * math.cos(k * math.pi / 4), tv + tr * math.sin(k * math.pi / 4)) for k in range(8)]))
+                    tu, tv, tr = PT_STAIR_W if cx < mx else PT_STAIR_E
                 else:
-                    u0, u1, v1 = PT_RAMP_BOX
-                    v0 = t["hv"]
-                    self.colliders.append(("poniatowski tower", [at(u, v) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]))
+                    tu, tv, tr = PT_STAIR_WN if cx < mx else PT_STAIR_EN
+                back = t["hv"] + 0.075
+                drum = [at(tu + tr, back)]
+                for k in range(8):
+                    angle = math.pi * k / 7
+                    drum.append(at(tu + math.cos(angle) * tr, tv + math.sin(angle) * tr))
+                drum.append(at(tu - tr, back))
+                self.colliders.append(("poniatowski tower", drum))
                 zone.append(pairs(t["zone"]))
             self.zones.append(("poniatowski", zone, []))
             return
