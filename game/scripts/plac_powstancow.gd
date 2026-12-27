@@ -306,7 +306,7 @@ func _carpet() -> void:
 		for s: float in [-1.0, 1.0]:
 			_xb(_st, xf, Vector3(0, 0.5, s * 1.3), Vector3(0.08, 1.0, 0.08), Color("#d8b04a"))
 			if k < 5:
-				_xb(_st, xf, Vector3(0.675, 0.86, s * 1.3), Vector3(1.35, 0.06, 0.05), Color("#8e1f25"))
+				_xb(_st, xf, Vector3(0.675, 0.86, s * 1.3), Vector3(1.32, 0.06, 0.05), Color("#8e1f25"))
 	for s: float in [-1.0, 1.0]:
 		var p := HOTEL + side * (-0.4 + s * 2.1) + HOTEL_OUT * 4.6
 		Props.add_person(_st, Transform3D(Basis(Vector3.UP, yaw - PI * 0.5), Vector3(p.x, map.ground_height(p.x, p.y), p.y)),
