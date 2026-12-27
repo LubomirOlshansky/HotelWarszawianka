@@ -32,7 +32,6 @@ dominikanie.md
 duch.md
 dworzec_wodny.md
 dzieciatka.md
-dzielnica19.md
 elzbietanki.md
 faustyna_klasztor.md
 filharmonia.md
@@ -71,7 +70,6 @@ miloserdzie.md
 misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md
-mpw.md
 narodzenia.md
 niecala7.md
 niepokalanego.md
@@ -147,7 +145,6 @@ wedel.md
 wiecha_swieta.md
 wizytki.md
 wschodnia.md
-wtt.md
 zachodni_brzezek.md
 zielonoswiatkowy.md
 zwycieska.md

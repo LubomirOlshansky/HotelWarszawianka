@@ -1567,6 +1567,9 @@ const INFO := {
 	"d19": ["19. Dzielnica",
 			"Warszawa ma osiemnaście dzielnic. To osiedle przy Kolejowej uważa się za dziewiętnastą.",
 			"Warsaw has eighteen districts. This estate on Kolejowa counts itself as the nineteenth."],
+	"kolejowa43": ["Kolejowa 43",
+			"Południowe skrzydło 19. Dzielnicy: jasny kamień, głębokie loggie i sklepy pod arkadami.",
+			"The southern wing of 19. Dzielnica: pale stone, deep loggias and shops under the arcades."],
 	"asbud": ["Towarowa Towers",
 			"Dwie wieże mieszkalne w złotych i pomarańczowych ramach. Widok na Mordor w cenie.",
 			"Two towers of flats in gold and orange frames. The view of Mordor comes with the rent."],
@@ -2610,6 +2613,12 @@ const PARTS: Array[String] = [
 	"wola",
 	"wola_offices",
 	"daszynski",
+	"wola_przyokopowa",
+	"wola_karolkowa",
+	"wola_okopowa",
+	"wola_d19_west",
+	"wola_noho_strip",
+	"wola_d19_east",
 	"pepeo_tower",
 	"plac_krasinskich",
 	"towarowa",
@@ -3010,6 +3019,12 @@ func _find_sites() -> void:
 	_run(&"_find_dom_polonii", [])
 	# The glass block beside Ilmet has no mapped outline (daszynski.gd).
 	_run(&"_find_jp2_13", [])
+	# Western Wola round the Uprising Museum (2026-12-26), each street its own part.
+	_run(&"_find_wola_przyokopowa", [])
+	_run(&"_find_wola_karolkowa", [])
+	_run(&"_find_wola_okopowa", [])
+	_run(&"_find_wola_d19_west", [])
+	_run(&"_find_wola_noho_strip", [])
 	# The buttressed house by the oak (F, 2026-11-26): a model instead of a street block.
 	_run(&"_find_mansjonaria", [])
 	# Before the column: a later site's tap cells win, and the column's must (check_landmarks).
@@ -3057,6 +3072,7 @@ func _find_sites() -> void:
 	_run(&"_find_sienna_landmarks", [])
 	# F's photos (2026-11-07): the Kolejowa estate, Asbud's towers, the drug works' building site.
 	_run(&"_find_dzielnica19", [])
+	_run(&"_find_kolejowa43", [])
 	_run(&"_find_stacja_muzeum", [])
 	_run(&"_find_kolejowa", [])
 	_run(&"_find_bridge", [])
@@ -3937,10 +3953,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_nocny", [s])
 			"kolejowa":
 				_run(&"_build_kolejowa", [s])
-			"d19":
-				_run(&"_build_d19", [s])
-			"asbud":
-				_run(&"_build_asbud", [s])
+			"kolejowa43":
+				_run(&"_build_kolejowa43", [s])
 			"gbc":
 				_run(&"_build_gbc", [s])
 			"bridge":
@@ -5499,7 +5513,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"jm":
 				_run(&"_build_jm", [s])
 			_:
-				if key.begins_with("church_"):
+				if s.has("builder"):
+					_run(s["builder"], [s])  # the part that found the site named its own builder
+				elif key.begins_with("church_"):
 					_run(&"_build_church", [s])
 				elif s.has("make"):
 					_id = 0  # a quiet house of its own part: no card

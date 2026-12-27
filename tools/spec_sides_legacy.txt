@@ -104,7 +104,6 @@ duch.md
 dworzec_wodny.md
 dzieciatka.md
 dziekanka.md
-dzielnica19.md
 dziennikarstwa.md
 elzbietanki.md
 faustyna_klasztor.md
@@ -274,7 +273,6 @@ mokotowska_square.md
 mostowski.md
 motel_one.md
 moxy_city.md
-mpw.md
 mpwik.md
 muzeum_etnograficzne.md
 muzeum_niepodleglosci.md
@@ -492,7 +490,6 @@ wola_center.md
 wsa.md
 wschodnia.md
 wschodnia_podm.md
-wtt.md
 wydzial_pedagogiczny.md
 zabkowska_east_north.md
 zabkowska_east_south_brzeska.md

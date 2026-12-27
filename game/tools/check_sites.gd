@@ -2606,7 +2606,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 	}
 	for key: String in row_232_neighbours:
 		for at: Vector2 in row_232_neighbours[key]:
-			if _host_at(marks, at, {}).get("key") == key:
+			if _lost(marks, at, key):
 				problems.append("%s: its neighbour at %s would be dropped" % [key, at])
 
 	# Row 233: five OSM replacements, including both Nieporęcka wings, and a complete school run.
@@ -2667,7 +2667,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 					or _host_at(marks, at, {}).get("key") != key:
 				problems.append("%s: its OSM shell or LoD2 run at %s would stay" % [key, at])
 		for at: Vector2 in entry[2]:
-			if _swallowed(marks, at):
+			if _lost(marks, at, key):
 				problems.append("%s: neighbouring building at %s would be dropped" % [key, at])
 	var brzeska_garage := Vector2(1351.5, -1830.5)
 	if not marks.replaces(brzeska_garage) \
@@ -2730,7 +2730,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
 				problems.append("%s: run or OSM shell at %s would stay" % [key, at])
 		for at: Vector2 in fixture[3]:
-			if marks.replaces(at):
+			if _lost(marks, at, key):
 				problems.append("%s: neighbouring shell at %s would be dropped" % [key, at])
 	for neighbour: Array in [["jm", Vector2(-2297.55, -22.9)], ["nautilus", Vector2(-408.36, 506.59)],
 			["min_funduszy", Vector2(-281.96, 570.99)], ["mpw", Vector2(-2955, 145)]]:

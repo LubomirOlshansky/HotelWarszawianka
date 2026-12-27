@@ -22,7 +22,7 @@ const KEEP_MESH := {
 	"palace": "c880d6c7fba428641edd690cc3bf81e6e336bf0928373b05038d6af7fb3da500",  # 2026-12-26: the wings, roofs and terraces from the 3D view
 	"zlota44": "94817ffd1ed87ae83b2f9da060cc57a2e208c5fc21ad8f958b54b6e05ce96089",  # 2026-12-25: the outline measured from the 3D view
 	"warsaw_towers": "dd645540f0c544f1099468685089fd0767c8c5c9aed0e6a7ccdd97597efdb851",
-	"asbud": "ae2b989080b5be5acfa6f1661694ab3ea4fb24230c3ce9661bb17ce60c73bde6",
+	"asbud": "2851e714757eb9265032e1c6dc6092b3881e4f95e4ead5c4fd45049e7e7c3f83",  # 2026-12-27: the quarter rebuilt whole, asbud.md
 }
 
 var _fails: PackedStringArray = []

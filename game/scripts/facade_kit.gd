@@ -766,6 +766,46 @@ func kit_pitch_rooflight(centre: Vector3, size: Vector2, gradient: Vector2,
 	_mode = keep
 
 
+## A shallow barrel roof along local u. Its six curved strips close against
+## the end walls, with an optional taller shoulder above the original wall top.
+func kit_barrel_roof(plan: Rect2, base: float, rise: float, shoulder: float,
+		wall: Color, roof: Color) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var sides := PackedVector2Array([_w(plan.position.x, plan.position.y), _w(plan.end.x, plan.position.y),
+			_w(plan.end.x, plan.end.y), _w(plan.position.x, plan.end.y)])
+	if shoulder > 0.0:
+		_wall(sides[0], sides[1], base, base + shoulder, -_b, wall)
+		_wall(sides[2], sides[3], base, base + shoulder, _b, wall)
+	for i in 6:
+		var t0 := float(i) / 6.0
+		var t1 := float(i + 1) / 6.0
+		var h0 := base + shoulder + rise * sin(PI * t0)
+		var h1 := base + shoulder + rise * sin(PI * t1)
+		var a := sides[0].lerp(sides[3], t0)
+		var b := sides[1].lerp(sides[2], t0)
+		var c := sides[1].lerp(sides[2], t1)
+		var d := sides[0].lerp(sides[3], t1)
+		var pa := Vector3(a.x, h0, a.y)
+		var pb := Vector3(b.x, h0, b.y)
+		var pc := Vector3(c.x, h1, c.y)
+		var pd := Vector3(d.x, h1, d.y)
+		var n := (pb - pa).cross(pd - pa).normalized()
+		_quad(pa, pb, pc, pd, n if n.y > 0.0 else -n, roof)
+		for end: Array in [[pa, pd, -_a], [pb, pc, _a]]:
+			var p: Vector3 = end[0]
+			var q: Vector3 = end[1]
+			var out: Vector2 = end[2]
+			var foot_p := Vector3(p.x, base, p.z)
+			var foot_q := Vector3(q.x, base, q.z)
+			var normal := Vector3(out.x, 0, out.y)
+			if p.distance_squared_to(foot_p) > 0.0001:
+				_tri(foot_p, p, q, normal, wall, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, -1.0)
+			if q.distance_squared_to(foot_q) > 0.0001:
+				_tri(foot_p, q, foot_q, normal, wall, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, -1.0)
+	_mode = keep
+
+
 ## A rooflight field of staggered raised and low panes on a shared metal curb.
 func kit_rooflight_grid(rect: Rect2, y: float, cells: Vector2i, frame: Color, glass: Color) -> void:
 	var keep := _mode
@@ -1589,6 +1629,7 @@ func kit_front(from: Vector2, to: Vector2) -> float:
 	_face = 0.0
 	_flat = 0.0
 	_flat_warm = false
+	_flat_dark = 0.0
 	_front_w = from.distance_to(to)
 	return _front_w
 
@@ -1645,9 +1686,13 @@ func _ring_slab(ring: PackedVector2Array, y0: float, y1: float, proud: float, co
 	_mode = keep
 
 
-## The wall slab of a front from u0 to u1, y0 to y1 (absolute), 0.4 m thick, its front on the face.
-func kit_wall(u0: float, u1: float, y0: float, y1: float, col: Color) -> void:
-	_kbox(u0, u1, _face - 0.4, _face, y0, y1, col)
+## The wall slab of a front from u0 to u1, y0 to y1 (absolute), its front on the face.
+## Use a zero thickness when adjacent geometry already supplies the sides and the top.
+func kit_wall(u0: float, u1: float, y0: float, y1: float, col: Color, thickness := 0.4) -> void:
+	if thickness <= 0.0:
+		_wall(_w(u0, _face), _w(u1, _face), y0, y1, _b, col)
+	else:
+		_kbox(u0, u1, _face - thickness, _face, y0, y1, col)
 
 
 ## A single wall face that closes a raked eave or height step. Heights at each end are absolute.
@@ -2768,15 +2813,19 @@ const KIT_SHADE := Color("#1d2126")
 ## How wide a flat is for the night lights (`kit_flat`): 0 lights every window by itself.
 var _flat := 0.0
 var _flat_warm := false
+var _flat_dark := 0.0
 
 
 ## Says how wide one flat is along the current front (metres; 0 = every window by itself): the
 ## windows of one flat on one floor then share their night light, on or off together in one room
 ## colour, as lived-in blocks really light up. Warm flats can use the pale amber tone throughout.
+## `dark` keeps that share of the flats that would light up unlit: a house glazed from wall to wall
+## (19. Dzielnica) otherwise glows as one lamp, since each lit pane is a whole room wide.
 ## Costs nothing. `kit_front` resets it.
-func kit_flat(width: float, warm_only := false) -> void:
+func kit_flat(width: float, warm_only := false, dark := 0.0) -> void:
 	_flat = maxf(width, 0.0)
 	_flat_warm = warm_only
+	_flat_dark = clampf(dark, 0.0, 1.0)
 
 
 ## A pane's material at u, y on the current front, by flat when `kit_flat` is set.
@@ -2787,7 +2836,7 @@ func _lit_flat(u: float, y: float, bay_width := 1.6) -> float:
 	if not _flat_warm or int(mode) != int(M_PANE):
 		return mode
 	var pane := unpack_pane(mode)
-	return pack_pane(int(pane.x), pane.y, 0.70)
+	return pack_pane(int(pane.x), lerpf(_flat_dark, 1.0, pane.y), 0.70)
 
 
 ## The light table of a filmed building (the Młotek light reel, 2026-12-22). A reel puts a site's key
@@ -2937,6 +2986,55 @@ func kit_casements(cols: Array, rows: Array, h: float, hw: float, frame: Color, 
 			if skip.has(Vector2i(c, r)):
 				continue
 			kit_casement(float(cols[c]), float(rows[r]), h, hw, frame, glass, bars, sill, trim, lights)
+
+
+## Dresses the walls of `ring` that no street photograph shows: rows of ordinary windows on every wall
+## long enough, so a yard side seen from above is never a blank slab. A wall that passes within a metre
+## of a point in `done` is left alone (it has its own front, or a neighbour leans on it). `rows` are the
+## sill heights (absolute). `look` holds `h`, `hw`, `pitch` (metres between windows), `frame`, and if
+## wanted `glass`, `bars`, `sill`, `flat` (`kit_flat`; 0 = by itself), `margin`, `lights`, or `lean`
+## (a frame and a pane only, 4 triangles a window: a big block far from the street); with
+## `every` = n each n-th window is a balcony door behind a `rail` (Rail) in `rail_colour` on a `slab`,
+## `depth` deep, from the row `first` on. The same triangles as the parts it calls.
+func kit_plain_sides(ring: PackedVector2Array, rows: Array, look: Dictionary, done: Array = []) -> void:
+	var h: float = look["h"]
+	var hw: float = look["hw"]
+	var frame: Color = look["frame"]
+	var glass: Color = look.get("glass", PAL_GLASS_DARK)
+	var bars: Bars = look.get("bars", Bars.MULLION)
+	var every: int = look.get("every", 0)
+	var margin: float = look.get("margin", 0.7)
+	var sill: bool = look.get("sill", false)
+	var lights: bool = look.get("lights", true)
+	var bare := Color(0, 0, 0, 0)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var taken := false
+		for at: Vector2 in done:
+			taken = taken or Geometry2D.get_closest_point_to_segment(at, a, b).distance_to(at) < 1.0
+		var room := a.distance_to(b) - margin * 2.0
+		if taken or room < hw * 2.0:
+			continue
+		kit_front_out(a, b, _out(ring, a, b))
+		kit_flat(look.get("flat", 0.0), true)
+		var n := maxi(1, roundi(room / float(look["pitch"])))
+		for c in n:
+			var u := margin + room * (c + 0.5) / n
+			var door := every > 0 and n > 1 and c % every == every / 2
+			for r in rows.size():
+				var y: float = rows[r]
+				var opens := door and r >= int(look.get("first", 0))
+				var low := y - (0.72 if opens else 0.0)
+				if look.get("lean", false):
+					_kquad(u - hw - 0.08, u + hw + 0.08, low - 0.08, y + h + 0.08, _face + 0.055, frame)
+					_kquad(u - hw, u + hw, low, y + h, _face + 0.09, glass, _lit_flat(u, y) if lights else pack_pane(1, 0.99, 0.5))
+				else:
+					kit_casement(u, low, y + h - low, hw, frame, glass, bars, sill and not opens, bare, lights)
+				if opens:
+					var half := minf(float(look.get("balcony", hw + 0.55)), room / n * 0.5 - 0.05)
+					kit_balcony_run(u - half, u + half, y - 0.82, look["rail"], look["rail_colour"], look["slab"],
+							look.get("depth", 1.0))
 
 
 ## How a home's window looks when the room is lit (`kit_home_window`): AUTO deals one by hash.
@@ -3285,6 +3383,81 @@ func kit_deep_loggia(u0: float, u1: float, y0: float, y1: float, front: float, b
 	_kquad(u0 + 0.8, u1 - 0.1, y0 + 0.1, y1 - 0.05, back + 0.04, frame)
 	_kquad(u0 + 0.9, u1 - 0.2, y0 + 0.2, y1 - 0.15, back + 0.09, glass, pane)
 	_mode = keep
+
+
+## A warm-lined recessed loggia at u on the storey whose floor is at y (absolute), 2 * `hw` wide
+## and `h` tall: a recess backing in `lining` with a shaded top soffit, floor-to-ceiling glazing in
+## a `frame` split into `panes` leaves (lit by flat after `kit_flat`), and a flush 1.02 m
+## balustrade (`GLASS`, `SOLID` or `SCREEN`) with its top rail. 12 triangles + 2 per mullion
+## (`panes - 1`); flat layers 2.5 cm apart, never cut into the wall (19. Dzielnica, 2026-12-20).
+func kit_framed_loggia(u: float, y: float, h: float, hw: float, lining: Color, frame: Color,
+		rail: Color, glass := PAL_GLASS_DARK, panes := 2, kind := Rail.GLASS, lights := true) -> void:
+	var f := _face
+	var soffit_h := clampf(h * 0.16, 0.24, 0.42)
+	var win_top := y + h - soffit_h
+	var win_hw := maxf(hw - clampf(hw * 0.16, 0.16, 0.34), hw * 0.65)
+	var frame_t := 0.07
+	_kquad(u - hw, u + hw, y, y + h, f + 0.03, lining)
+	_kquad(u - hw, u + hw, win_top, y + h, f + 0.055, lining.darkened(0.32))
+	_kquad(u - win_hw, u + win_hw, y + 0.04, win_top, f + 0.055, frame)
+	var pane := _lit_flat(u, y) if lights else pack_pane(1, 0.99, 0.5)
+	var g_hw := maxf(win_hw - frame_t, 0.15)
+	_kquad(u - g_hw, u + g_hw, y + 0.04 + frame_t, win_top - frame_t, f + 0.08, glass, pane)
+	var n := maxi(panes, 1)
+	for k in range(1, n):
+		var mu := lerpf(u - g_hw, u + g_hw, float(k) / float(n))
+		_kquad(mu - 0.03, mu + 0.03, y + 0.04 + frame_t, win_top - frame_t, f + 0.105, frame)
+	var rail_h := minf(1.02, h * 0.44)
+	var body := rail.lerp(Color.WHITE, 0.22) if kind == Rail.GLASS else (rail.lerp(lining, 0.35) if kind == Rail.SCREEN else rail)
+	_kquad(u - hw, u + hw, y, y + rail_h, f + 0.13, body)
+	var top_col := PAL_ALUMINIUM if kind == Rail.GLASS else body.lightened(0.18)
+	_kquad(u - hw, u + hw, y + rail_h - 0.07, y + rail_h, f + 0.155, top_col)
+
+
+## A deep loggia cut into a stone lattice, at u on the storey whose floor is at y (absolute),
+## 2 * `hw` wide and `h` tall (one bay or a merged wide bay): the opening shows its `reveal` stone
+## as cheeks `cheek` m wide at both sides and as a deep soffit band across its top (the `soffit`
+## share of h, a shade darker: the ceiling of a deep recess read from the street), floor-to-
+## ceiling glazing in pale `frame`s between them split into `panes` leaves (lit by flat after
+## `kit_flat`), and a clear glass balustrade the full width (`rail`, pale, the room greyed through
+## it) with a thin aluminium top rail. Unlike `kit_framed_loggia` (a framed window in a lined
+## niche), the opening here is light and warm, so the front reads as a lattice of deep openings,
+## not as dark windows (Kolejowa 43, 2026-12-20). 12 triangles + 2 per mullion (`panes - 1`);
+## Flat layers 2.5 cm apart by default. With a positive depth, the caller leaves the
+## opening in the wall and the kit draws its reveals, floor and ceiling.
+func kit_lattice_loggia(u: float, y: float, h: float, hw: float, reveal: Color, frame: Color,
+		rail: Color, glass := PAL_GLASS_DARK, panes := 2, cheek := 0.3, soffit := 0.28,
+		lights := true, depth := 0.0) -> void:
+	var f := _face - depth
+	if depth > 0.0:
+		var left := u - hw
+		var right := u + hw
+		var ring := kit_ccw(PackedVector2Array([_w(left, f), _w(right, f),
+			_w(right, _face), _w(left, _face)]))
+		_wall(_w(left, f), _w(left, _face), y, y + h, _a, reveal)
+		_wall(_w(right, _face), _w(right, f), y, y + h, -_a, reveal.darkened(0.20))
+		var keep_roof := _no_roof
+		_no_roof = true
+		_cap(ring, y, reveal)
+		_soffit(ring, y + h, reveal.darkened(0.25))
+		_no_roof = keep_roof
+	var c := clampf(cheek, 0.05, hw * 0.4)
+	var top := y + h - clampf(h * soffit, 0.2, h * 0.45)
+	var frame_t := 0.06
+	_kquad(u - hw, u + hw, y, y + h, f + 0.03, reveal)
+	_kquad(u - hw, u + hw, top, y + h, f + 0.055, reveal.darkened(0.16))
+	_kquad(u - hw + c, u + hw - c, y, top, f + 0.055, frame)
+	var pane := _lit_flat(u, y) if lights else pack_pane(1, 0.99, 0.5)
+	var g0 := u - hw + c + frame_t
+	var g1 := u + hw - c - frame_t
+	_kquad(g0, g1, y + frame_t, top - frame_t, f + 0.08, glass, pane)
+	var n := maxi(panes, 1)
+	for k in range(1, n):
+		var mu := lerpf(g0, g1, float(k) / float(n))
+		_kquad(mu - 0.035, mu + 0.035, y + frame_t, top - frame_t, f + 0.105, frame)
+	var rail_h := minf(1.0, h * 0.4)
+	_kquad(u - hw, u + hw, y, y + rail_h, _face + 0.13, rail)
+	_kquad(u - hw, u + hw, y + rail_h - 0.06, y + rail_h, _face + 0.155, PAL_ALUMINIUM)
 
 
 ## Stacked panel-block loggias. One backing wall and full-height returns share the 0.95 m
@@ -3653,6 +3826,26 @@ func kit_slot_window(u: float, y0: float, y1: float, hw: float, trim: Color,
 	_kquad(u - hw - 0.14, u + hw + 0.14, y0 - 0.12, y1 + 0.16, _face + 0.04, trim)
 	_kquad(u - hw - 0.2, u + hw + 0.2, y0 - 0.24, y0 - 0.1, _face + 0.08, trim)
 	_kquad(u - hw, u + hw, y0, y1, _face + 0.07, glass, _lit_flat(u, y0) if lights else M_STONE)
+
+
+## A flat segmental opening with a shallow masonry surround and an unlit infill.
+## Use for industrial glazing, boards or blocked doors. 12 triangles plus two per mullion.
+func kit_segmental_panel(u: float, y: float, spring: float, hw: float, rise: float,
+		surround: Color, infill: Color, mullions := 0) -> void:
+	for layer in 2:
+		var half := hw + (0.13 if layer == 0 else 0.0)
+		var arch := rise + (0.12 if layer == 0 else 0.0)
+		var v := _face + 0.035 + layer * 0.04
+		var colour := surround if layer == 0 else infill
+		_kquad(u - half, u + half, y, spring, v, colour)
+		for k in 4:
+			var a := PI * k / 4.0
+			var b := PI * (k + 1) / 4.0
+			_ktri(u, spring, u + half * cos(a), spring + arch * sin(a),
+					u + half * cos(b), spring + arch * sin(b), v, colour)
+	for k in range(1, mullions + 1):
+		var mid := u - hw + 2.0 * hw * k / (mullions + 1)
+		_kquad(mid - 0.022, mid + 0.022, y, spring + rise * 0.55, _face + 0.115, surround.darkened(0.55))
 
 
 ## A stone ball on a parapet or a post at a local spot, its foot at y: a five-sided cup and cap, round
@@ -5862,6 +6055,15 @@ func kit_sampler() -> void:
 	# The west side: flat lit panes.
 	kit_front(Vector2(x0 + 38.0, z0 - 8.0), Vector2(x0 + 38.0, z0))
 	kit_panes([1.5, 3.2, 4.8, 6.5], [g + 1.2, g + 5.1], 1.0, 1.6, glass)
+	kit_segmental_panel(2.0, g + 3.05, g + 4.05, 0.65, 0.24, PAL_SANDSTONE, glass, 2)
+	kit_segmental_panel(6.0, g + 3.05, g + 4.05, 0.65, 0.24, PAL_SANDSTONE, PAL_OAK)
+	# The yard sides of a small house: two window rows and a stack of balconies.
+	var yard := kit_ccw(PackedVector2Array([Vector2(x0 + 254.0, z0 - 8.0), Vector2(x0 + 262.0, z0 - 8.0),
+			Vector2(x0 + 262.0, z0), Vector2(x0 + 254.0, z0)]))
+	_prism(yard, g - 0.3, g + 6.4, PAL_CREAM_STONE, PAL_ROOF_GRAVEL, M_STONE, M_STONE)
+	kit_plain_sides(yard, [g + 1.2, g + 4.1], {"h": 1.4, "hw": 0.6,
+			"pitch": 2.4, "frame": PAL_WHITE_STONE, "every": 3, "rail": Rail.GLASS, "rail_colour": PAL_GLASS_PALE,
+			"slab": PAL_PALE_CONCRETE}, [Vector2(x0 + 262.0, z0 - 4.0)])
 	# The east side: a Corinthian colonnade under a beam.
 	kit_front(Vector2(x0 + 48.0, z0), Vector2(x0 + 48.0, z0 - 8.0))
 	kit_colonnade(1.2, 6.8, 2, 1.4, g, g + 4.4, PAL_WHITE_STONE, 0.3, Order.CORINTHIAN)
@@ -5886,7 +6088,8 @@ func kit_sampler() -> void:
 	for k in cols.size():
 		kit_casement(cols[k], g + 1.2, 1.7, 0.8, PAL_DARK_STEEL, glass, styles[k], true, PAL_GREY_STONE)
 	kit_casements(cols, floors, 1.5, 0.75, PAL_WHITE_STONE, glass, Bars.CROSS, true, Color(0, 0, 0, 0),
-			[Vector2i(0, 1), Vector2i(0, 2), Vector2i(7, 1), Vector2i(7, 2), Vector2i(3, 3), Vector2i(4, 3), Vector2i(5, 3)])
+			[Vector2i(0, 1), Vector2i(0, 2), Vector2i(3, 1), Vector2i(4, 1),
+			Vector2i(7, 1), Vector2i(7, 2), Vector2i(3, 3), Vector2i(4, 3), Vector2i(5, 3)])
 	# a lived-in home's window in each of its states
 	for k in 3:
 		kit_home_window(cols[3 + k], g + 13.1, 1.4, 0.8, [1, 2, 1], PAL_WHITE_STONE, glass, 0.1, k * 2 as HomeLight, true)
@@ -5894,6 +6097,8 @@ func kit_sampler() -> void:
 	kit_loggia(cols[0], g + 9.4, 2.5, 1.5, Rail.GLASS, PAL_GLASS_PALE, plaster, glass)
 	kit_loggia(cols[7], g + 6.5, 2.5, 1.5, Rail.SCREEN, PAL_IRON, plaster, glass)
 	kit_loggia(cols[7], g + 9.4, 2.5, 1.5, Rail.SOLID, PAL_SIGNAL_RED, plaster, glass)
+	kit_framed_loggia(cols[3], g + 6.5, 2.5, 1.4, PAL_SANDSTONE, PAL_OAK, PAL_GLASS_PALE, glass, 2)
+	kit_lattice_loggia(cols[4], g + 6.5, 2.5, 1.4, PAL_SANDSTONE, PAL_ALUMINIUM, PAL_GLASS_PALE, glass, 2)
 	kit_balcony_run(cols[3] - 1.4, cols[4] + 1.4, g + 12.3, Rail.GLASS, PAL_GLASS_PALE, PAL_PALE_CONCRETE, 1.2, plaster)
 	kit_balcony_run(cols[1] - 1.0, cols[2] + 1.0, g + 9.4, Rail.SCREEN, PAL_IRON, PAL_PALE_CONCRETE, 1.0, plaster)
 	kit_balcony_run(cols[5] - 1.0, cols[6] + 1.0, g + 6.5, Rail.SOLID, PAL_CREAM_STONE, PAL_PALE_CONCRETE, 1.0, plaster)

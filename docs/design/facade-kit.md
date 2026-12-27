@@ -55,7 +55,7 @@ the spec.
 
 | Part | What it builds | Triangles |
 | --- | --- | --- |
-| `kit_wall(u0, u1, y0, y1, col)` | the wall slab of a front, 0.4 m thick, its front on the face | 10 |
+| `kit_wall(u0, u1, y0, y1, col, thickness := 0.4)` | the wall slab of a front, with its front on the face. Use zero thickness where adjacent geometry supplies the sides and top | 10, or 2 at zero thickness |
 | `kit_wall_profile(u0, u1, low, high, col)` | a wall face with a raked top or bottom, with absolute heights at the two ends in each Vector2 | 1 to 2 |
 | `kit_bands(u0, u1, y0, y1, step, col, flat := false)` | rustication at each `step` between y0 and y1. The flat joint suits a deep plinth | 10 each, 2 flat |
 | `kit_faceted_ashlar(u0, u1, y0, y1, cell, stone)` | diamond-cut ashlar in two shaded facets per square, 2.5 cm above the wall and behind window layers (Moliera) | 2 per square |
@@ -153,6 +153,8 @@ hood, an arched head).
 | `kit_pier_windows(width, rows, h, glass, wide, narrow)` | tall windows between stone piers across a whole front: at each row a pane `h` tall, in the turn wide, narrow, narrow with 0.6 m piers (a stone-clad office whose windows run two floors high) | 2 a pane |
 | `kit_loggia(u, y, h, hw, kind, rail, wall, glass, recess_shade := 0.42)` | a shaded opening with a glazed door lit by chance and a 1 m parapet across the front. Set `recess_shade` to deepen the shadow behind the parapet | 10 |
 | `kit_deep_loggia(u0, u1, y0, y1, front, back, recess, frame, glass, pane)` | a real hole: the cheeks, back wall and a glazed door-window of a recess whose opening, floor and ceiling the caller draws; only where the dark gaps are the building's look from above (Karowa 18a) | 10 |
+| `kit_framed_loggia(u, y, h, hw, lining, frame, rail, glass, panes := 2, kind := Rail.GLASS, lights := true)` | a warm-lined recessed loggia with a shaded top soffit, full-height glazing in `frame` divided into `panes` leaves (lit by flat after `kit_flat`), and a flush 1.02 m balustrade with its top rail (19. Dzielnica, 2026-12-20) | 12 + 2 a mullion |
+| `kit_lattice_loggia(u, y, h, hw, reveal, frame, rail, glass, panes := 2, cheek := 0.3, soffit := 0.28, lights := true, depth := 0.0)` | a deep loggia in a stone lattice, one bay or a merged wide bay: `reveal` stone cheeks at both sides and a deep soffit band across the top (the `soffit` share of h, a shade darker), floor-to-ceiling glazing in pale `frame`s split into `panes` leaves (lit by flat after `kit_flat`), and a clear glass balustrade the full width (`rail`, pale) with a thin aluminium top rail. Use it where the photos show a light, warm, deep opening with a see-through balustrade, not a dark window in a niche (`kit_framed_loggia`); stagger merged wide bays floor to floor on `kit_rhythm` modules (Kolejowa 43, 2026-12-20). With positive depth, leave an opening in the wall for the kit’s recessed lining, jambs, floor and soffit | 12 + 2 a mullion, +8 with depth |
 | `kit_fin_curtain(width, run, y0, y1, floors, pitch, glass, sky, granite, fascia, finned := true, corners := Vector2.ZERO)` | Office glazing in runs of up to three bays, staggered granite wedges every other floor, dark slab edges and soffits. Cumulative `run` holds the cadence around a curved plan. `corners` gives the slab mitres in u. | 4–5 a fin, 2 a glass run, 2–4 a floor edge |
 | `kit_curtain_grid(u0, u1, cuts, bays, glass, frame, lit_cells, lit_mode, mullion := 0.084, transom := 0.11, all_lit := false, closed_mode := M_PAVILION + 0.96875, pane_gap := 0.025)` | Full-height curtain panes separated by mullions and transoms of the specified widths. The absolute Y cuts set the transom heights. Use `closed_mode` for cells outside the lit selection. Set `pane_gap` to control the separation from the frame | 2 for the backing, 2 per pane |
 | `kit_grid_skin(u0, u1, y0, y1, bays, rows, crown, glass, top)` | Office tower skin with a measured bay count, regular rows and one taller top row. Set `crown` to zero for regular rows to the top. The existing silver grid and office glazing schedule run in the shared building material | 2 plus 2 for a taller top row |
@@ -172,6 +174,14 @@ f + 0.155. The lip stands in for a cut reveal: a real 15 cm recess costs
 8 more triangles and a hole in the wall and shows as the same dark line at the game's zoom.
 
 ### Lean parts II: Warsaw's building types (2026-11-28)
+
+`kit_plain_sides(ring, rows, look, done)` gives every wall of a house that has no front of its own
+its ordinary windows, and with `every` a stack of balconies. A yard side without a street photo is
+read from the 3D view and still gets its windows: from above, a blank wall reads as a mistake.
+
+`kit_segmental_panel(u, y, spring, hw, rise, surround, infill, mullions)` draws an
+unlit shallow-arched masonry opening. Use boards, brick or dark glazing as the infill.
+It costs 12 triangles plus two per mullion.
 
 F asked whether the window base should grow (windows, balconies and the rest). These are the
 parts the first lean set lacked for the kinds of building Warsaw is made of. Same rules: flat
@@ -292,6 +302,7 @@ A casement or casement grid can set `lights = false` to use dark night glass wit
 | `kit_sloped_canopy(u0, u1, y, depth, col, wall, fascia := none)` | Shallow raked entrance canopy with a fascia, soffit, cheeks and a shade line. An opaque fascia colour adds a pale cap band. | 12 to 14 |
 | `kit_seamed_pitch(eave_a, eave_b, ridge_a, ridge_b, copper, spacing)` | Local roof plane with folded seams running up the pitch. Repeat the ridge point for a hip. | 1–2 per plane and 4 per seam |
 | `kit_pitch_rooflight(centre, size, gradient, frame, glass)` | Framed rectangular skylight raised off a slope, matching its rise in u and v | 4 |
+| `kit_barrel_roof(plan, base, rise, shoulder, wall, roof)` | Shallow six-strip barrel roof along local u, with closed ends and an optional shoulder above the host wall. Used by the Przyokopowa works hall. | 32–40 |
 | `kit_rooflight_grid(rect, y, cells, frame, glass)` | Rows of staggered raised and low glazed panels over one metal curb in the local frame | 10 for the curb, 2 per pane and 10 per raised panel |
 | `kit_small_barrel_dormer(at, out, y, pitch, roof, face, glass)` | A round-topped dormer with a four-segment barrel dying into the pitch, two cheeks and an arched pane (Kozia) | 22 |
 | `kit_moulded_cornice_ring(ring, y0, h, proud, bed, fascia, top, inset := 0.05)` | a moulded cornice round a whole plan: sloping bed, fascia, weathered top running back under the next stage | 6 a corner |
