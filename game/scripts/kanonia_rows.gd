@@ -207,13 +207,14 @@ const SITES := {
 				"ground": [["a", 0.48, 0.67, 1.85], ["g", 0.19, 0.6, 1.17], ["g", 0.78, 0.6, 1.17]],
 				"roof": [[0, 8.2], [2.3, 10.5], [5.3, 13.4], [6.8, 11.3], [9.784, 9.12]], "coping": 0.29, "ground_at_bay": true,
 				"yard_floors": 1, "yard_bays": 3, "chimneys": [[0.17, 5.2, 14.63, 0.78]]},
-			# 3026. Tall ochre front, stone steps and a buttress at each end.
+			# 3026. Tall ochre front, stone steps and a buttress at each end. They stand 0.95 m out: any further
+			# and they reach into Brzozowa's lane (check_drive.gd).
 			{"q": [-774.3, -1832.8, -782.1, -1841.4, -790.1, -1833.9, -781.9, -1825.9], "grade": [-1.2, -1.5, 2.7, 2.6], "foot": true,
 				"free": [0, 2], "col": "#cfa05c", "base": "#bc9254", "trim": "#eee4ce", "back": "#c99b59", "eave": 13.61, "base_top": 2.5,
 				"rows": [[3.14, 1.5], [5.92, 1.5], [8.69, 1.5], [11.47, 1.5]], "x": [0.125, 0.375, 0.625, 0.875], "hw": 0.54,
 				"ground": [["d", 0.51, 0.47, 1.94, 2, "#796b59"], ["w", 0.29, 0.51, 1.12], ["w", 0.73, 0.51, 1.12]],
 				"roof": [[0, 13.61], [2.3, 15.3], [6.8, 18.9], [7.55, 18.72], [7.55, 13.5, "w", 2], [10.615, 13.5]], "coping": 0.29,
-				"ground_at_bay": true, "sloping_buttresses": [["l", 1.2, 1.5, 5.7, "#8d877d"], ["r", 1.2, 1.5, 5.85, "#8d877d"]],
+				"ground_at_bay": true, "sloping_buttresses": [["l", 1.2, 0.95, 5.7, "#8d877d"], ["r", 1.2, 0.95, 5.85, "#8d877d"]],
 				"cross": [0.7, 0.0, 5.0], "lantern": "#ddc4a3", "chimneys": [[0.18, 6.0, 20.05, 0.95]], "yard_floors": 2},
 			# 5117. Rose plaster on the uphill side of the lane steps.
 			{"q": [-769.3, -1827.6, -774.3, -1832.8, -781.9, -1825.9, -776.2, -1821.5], "grade": [-1.0, -1.2, 2.6, 2.2], "foot": true,
@@ -261,14 +262,15 @@ const SITES := {
 				"sloping_buttresses": [["l", 1.2, 1.5, 5.9, "#8d877d"]], "yard_floors": 1, "yard_bays": 3,
 				"chimneys": [[0.46, 11.8, 13.7, 0.95]]},
 			# 3009. A narrow yellow-tan front.
-			{"q": [-805.3, -1871.8, -810.9, -1878.0, -819.3, -1870.6, -812.9, -1864.7], "grade": [-5.2, -5.1, -0.3, 0.8], "foot": true,
+			{"q": [-805.64, -1871.58, -810.9, -1878.0, -819.3, -1870.6, -812.9, -1864.7], "grade": [-5.2, -5.1, -0.3, 0.8], "foot": true,
 				"free": [0, 2], "col": "#d9ad66", "base": "#c59d5d", "trim": "#eee4ce", "back": "#d2a863", "eave": 8.46, "base_top": -1.15,
 				"rows": [[-0.41, 1.73], [2.79, 1.73], [5.99, 1.73]], "x": [0.25, 0.75], "hw": 0.61,
 				"ground": [["a", 0.26, 0.56, 2.1], ["w", 0.73, 0.54, 1.29]],
 				"roof": [[0, 8.46], [2.3, 10.3], [5.3, 12.21], [8.3, 10.7], [10.798, 9.0]], "coping": 0.29, "ground_at_bay": true,
 				"yard_floors": 2, "chimneys": [[0.78, 5.5, 13.7, 0.82]]},
-			# 5118. A grey-beige base with iron grilles and ivy.
-			{"q": [-797.7, -1860.0, -805.3, -1871.8, -812.9, -1864.7, -809.4, -1861.7], "grade": [-3.3, -5.2, 0.8, 1.4], "foot": true,
+			# 5118. A grey-beige base with iron grilles and ivy. Its corner with 3009 stands 0.4 m back from the
+			# surveyed one, which touches Brzozowa's lane (check_drive.gd).
+			{"q": [-797.7, -1860.0, -805.64, -1871.58, -812.9, -1864.7, -809.4, -1861.7], "grade": [-3.3, -5.2, 0.8, 1.4], "foot": true,
 				"col": "#b9ab8e", "base": "#a89c81", "trim": "#eee4ce", "back": "#b3a68a", "eave": 8.29, "base_top": -0.25,
 				"rows": [[0.4, 1.54], [3.25, 1.54], [6.1, 1.54]], "x": [0.25, 0.75], "hw": 0.62,
 				"ground": [["g", 0.29, 0.87, 1.31], ["g", 0.69, 0.87, 1.31]],

@@ -1562,8 +1562,15 @@ func build_city_walls(st) -> void:
 			var ga: float = map.terrain_height(a.x, a.y)
 			var gb: float = map.terrain_height(b.x, b.y)
 			if h >= 1.0 and a.distance_to(b) >= 0.02:
-				var l := _cw(a, ga - 0.3)
-				var r := _cw(b, gb - 0.3)
+				# A long straight wall crosses hollows: the foot goes under the lowest ground on its way,
+				# or a car drives in beneath it (check_colliders.gd, kind T).
+				var dip := 0.0
+				var steps := ceili(a.distance_to(b) / 2.0)
+				for k in range(1, steps):
+					var q := a.lerp(b, float(k) / steps)
+					dip = maxf(dip, lerpf(ga, gb, float(k) / steps) - map.terrain_height(q.x, q.y))
+				var l := _cw(a, ga - 0.3 - dip)
+				var r := _cw(b, gb - 0.3 - dip)
 				var top := _cw(b, original[j] + 1.5)
 				map._solid(&"wall", [l, r, top, l, top, _cw(a, original[i] + 1.5)], {"same": true, "h": h})
 		foot -= 0.7
@@ -1936,6 +1943,15 @@ func _podwale_crossing(st, foot: float) -> void:
 	var half := (p.distance_to(PODWALE_BRIDGE) - 1.5)*0.5
 	var mid := p-d*(half+1.5)
 	_crossing_arch(st, mid,d,half,1.53,half-0.72,foot,-1.12,1.86,level,CURTAIN_STONE)
+	# The deck stands about bumper high over the moat's grass: the car stops at it all round.
+	var solid := PackedVector2Array([PODWALE_BRIDGE-n*1.53, PODWALE_BRIDGE+n*1.53, p+d*1.5+n*1.76, p+d*1.5-n*1.76])
+	for i in 4:
+		var s := solid[i]
+		var t := solid[(i+1)%4]
+		var gs: float = map.terrain_height(s.x, s.y)
+		var gt: float = map.terrain_height(t.x, t.y)
+		var up := _cw(t, maxf(gt, level) + 0.78)
+		map._solid(&"wall", [_cw(s, gs-0.3), _cw(t, gt-0.3), up, _cw(s, gs-0.3), up, _cw(s, maxf(gs, level) + 0.78)], {"same": true, "h": 0.78})
 	_crossing_arch(st, p,n,1.76,1.5,1.09,level,level+1.61,1.09,eave,white)
 	var a := p - d*1.5
 	var b := p + d*1.5

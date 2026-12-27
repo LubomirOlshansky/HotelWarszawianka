@@ -976,6 +976,7 @@ func _mw_sr_shell(plan: PackedVector2Array, roof: Array, eave: float, storeys: i
 	var axis := _a
 	var depth_axis := _b
 	var world := _mw_world(plan)
+	_collide(world)
 	var patches_pitched: bool = roof.size() > 1  # a flat link has no gutter of its own
 	for patch: Dictionary in roof:
 		_mw_roof_face(patch["plan"], patch["plane"], patch["colour"])
