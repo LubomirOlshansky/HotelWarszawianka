@@ -412,6 +412,7 @@
 # unsteady (it turns with the draw of the traffic) is shown and not held (CI too). Step 3 of the rebuild:
 # `rally` runs game/tools/check_rally.gd (2026-12-25): the rally stage laid, driven, left in every way.
 # `boarrush` runs game/tools/check_boar_rush.gd (2026-12-26): the boar round-up caught, called, timed, left in every way.
+# `toiletrun` runs game/tools/check_toilet_run.gd (2026-12-26): the portable toilets' load, their run back, the end, every way out.
 # `closedrace` runs game/tools/check_closed_race.gd (2026-12-22): the closed courses on the lane graph
 # (the lap's length, no street that leads in or out left open, a barrier on each, the graph as it was
 # afterwards), the ruler of laps and gates, and races of 3 and 7 rivals in Low traffic, all home.
@@ -2285,6 +2286,14 @@ for s in $want; do
 		camera) check camera '^check_camera:' --script res://tools/check_camera.gd ;;
 		# Car balance (camera rework PR 4): launch, reach, knee, engine stages, pinned classes, sight at top and in nitro.
 		carbalance) check carbalance '^check_car_balance:' --script res://tools/check_car_balance.gd ;;
+		riverrace)
+			if python3 -I "$ROOT/tools/river_course.py" --check > "$logs/riverrace-course.log" 2>&1; then
+				check riverrace '^check_river_race:' --script res://tools/check_river_race.gd --quit-after 1200 -- --nosave
+			else
+				row FAIL riverrace 0 "course validation failed ($logs/riverrace-course.log)"
+			fi
+			;;
+
 		boatrace) check boatrace '^check_boat_race:' --script res://tools/check_boat_race.gd ;;
 		dekalog) check dekalog '^check_dekalog_tour:' --script res://tools/check_dekalog_tour.gd ;;
 		kinotour) check kinotour '^check_kino_tour:' --script res://tools/check_kino_tour.gd ;;
@@ -2445,6 +2454,7 @@ for s in $want; do
 		bustours) check bustours '^check_bus_tours:' --script res://tools/check_bus_tours.gd -- --nosave ;;
 		rally) check rally '^check_rally:' --script res://tools/check_rally.gd ;;
 		boarrush) check boarrush '^check_boar_rush:' --script res://tools/check_boar_rush.gd ;;
+		toiletrun) check toiletrun '^check_toilet_run:' --script res://tools/check_toilet_run.gd ;;
 		closedrace) check closedrace '^check_closed_race:' --script res://tools/check_closed_race.gd ;;
 		raceplanner) check raceplanner '^check_race_planner:' --script res://tools/check_race_planner.gd ;;
 		# The street races on the activity kit (2026-11-14): the real rivals.gd played headless on the real lane graph.
