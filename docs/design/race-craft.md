@@ -38,7 +38,8 @@ we will make this a series of races". So: rivals that race, each in their own ca
 | Stops far enough behind it to steer out; in a narrow street the first in the queue goes, the rest wait in one file and follow | No knot behind a player who has stopped: they come round one after another |
 | Pushes past slowly on the wider side when the car fills the street | A player across the road costs them time, not the race |
 
-It never reads the player's controls, never rams, and doesn't speed up beyond the catch-up all our races have.
+It never reads the player's controls, never rams, and doesn't speed up beyond 1.12 times when it is over 2 s behind the player. It leans in bends, dives on the
+brakes (`race_body.gd`) blinks its lights when the player runs into it and stays on the gas.
 
 **Characters** (`game/data/race_cast.json`): eight drivers. A row is the night club's racer it is (name and basic skill),
 what it does better or worse, its traits (`bold`, `guard`, `nerve`, `straight`) and its car.
@@ -61,20 +62,16 @@ cars, map dots and names follow. The checks race every course in the file.
 
 ## 5. The pace against the player
 
-The rivals no longer wait at half speed. A leader eases the further ahead it is, each by a different amount that drifts
-with its form, so that a slow player sees them swap places in front instead of a gap. Bench, one lap of Koszyki, six draws:
+One grade for the whole field (`race_grade.gd`, 2026-12-26; docs/plans/2026-12-26-race-rivals-smarter.md). Before, a leader eased the further ahead of the player it was, down to
+half its pace on an empty straight, and one behind was up to 1.6 times faster than its car: F called the rivals "kind of dumb". Now the field drives one steady share of its pace that
+suits this player, in the bends and on the brakes as on the straights. Bench, three rivals, two to three draws:
 
-| Test player | Before: rivals home | Now: rivals home, player | Places changed | A rival within 1 s |
-| --- | --- | --- | --- | --- |
-| average (73.5 s) | 61.7 to 81.0 s | 67.3 to 71.9 s, last by 1.6 s | 0 → 2.5 | 16 s of the lap |
-| fast (50.2 s) | 59.7 to 67.3 s | 51.6 to 52.8 s, first by 1.4 s | 0 → 3.2 | 12 s |
-| very fast (44.7 s) | 59.2 to 66.3 s | 47.1 to 48.8 s, first by 2.4 s | 0 → 3.2 | 7 s |
-
-(Script cost of the new driving: about 0.08 ms a frame for four cars and 0.23 ms for eight, debug build on a cloud
-machine.)
-
-(The test players are the race bench's; before, they could not pass on this course either and never got to the line in the
-bench. With seven rivals: 8 to 10 changes, the average player sixth of eight.)
+| Test player | Before: rivals home | Now: rivals home, player's place |
+| --- | --- | --- |
+| Koszyki, average (73.6 s) | 67.5, 70, 72 s: last | 71, 74, 76 s: second |
+| Koszyki, very fast (44.6 s) | 47, 48, 49 s, boosted 1.6 times: first | 47, 49, 50 s, 1.16 of their pace and 1.12 of catch-up at most: first |
+| Palace loop, average (251 s) | 247, 249, 251 s: third | 252.5, 254, 256 s: first |
+| Palace loop, very fast (160 s) | 161, 164, 166 s, 44 m/s in 30 m/s cars | 164, 166, 170 s: first |
 
 Overlap of two rivals and time off the road are held by `check_closed_race` C5b.
 

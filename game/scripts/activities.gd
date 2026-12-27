@@ -50,6 +50,7 @@ const StoryArc := preload("res://scripts/story_arc.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Messages := preload("res://scripts/messages.gd")
 const Pacer := preload("res://scripts/pacer.gd")
+const Appeal := preload("res://scripts/quest_appeal.gd")
 
 enum Callback { EXPIRED, BLOCKED, RINGING }
 
@@ -73,6 +74,7 @@ signal inbox_changed(count: int)
 var world_free: Callable = func() -> bool: return true
 ## A hold shared by automatic offers, including activities with their own world tests.
 var _automatic_hold: Callable
+var _road_taken: Callable
 ## A reservation can own the status only when no activity owns the run.
 var abort_fallback: Callable
 ## (closing: Activity, air_ok: bool) -> String. Skips automatic-offer pacing for a player request.
@@ -119,9 +121,11 @@ var _last: Activity = null
 var _holds := {}
 
 
-func _init(automatic_hold := Callable(), fallback := Callable()) -> void:
+## `road_taken`: told as any run but the order's own starts (main.gd drops the GŁODNO pickup).
+func _init(automatic_hold := Callable(), fallback := Callable(), road_taken := Callable()) -> void:
 	_automatic_hold = automatic_hold
 	abort_fallback = fallback
+	_road_taken = road_taken
 
 
 ## A taken food order holds offers until its tracked route is reached or expires.
@@ -144,6 +148,7 @@ func add(a: Activity, world := Callable()) -> void:
 	a.call_waiting = call_on_pill.bind(a)
 	a.rescue_busy = rescue_busy.bind(a)
 	a.my_turn = my_turn.bind(a)
+	a.better_first = better_first.bind(a)
 	a.auto_admitted = automatic_admitted.bind(a)
 	a.opening_settled = opening_settled
 	a.outranked = _outranked_as.bind(a)
@@ -339,6 +344,21 @@ func my_turn(a: Activity, retry_id := "") -> bool:
 			if a == _last and not _chapter_before(mine_id, their_id) and not OfferSlot.before(mine_kind, their_kind):
 				return false
 	return true
+
+
+## The rescue line `a` is due: a friend's mission where more happens (quest_appeal.gd), not played yet and
+## open now, rings in its place (F 2026-12-26). The kinds' order alone could not do it: 112's clock is a
+## minute, the cow's seven to eleven, so the cow was never due when 112 was, and no player ever heard her call.
+func better_first(a: Activity) -> bool:
+	var due: Array[Activity] = []
+	for o in list:
+		if o != a and o.early_call and Appeal.stars(o.invite_id()) > Appeal.stars("call") and automatic_admitted(o):
+			due.append(o)
+	due.sort_custom(func(x: Activity, y: Activity) -> bool: return Appeal.stars(x.invite_id()) > Appeal.stars(y.invite_id()))
+	for o in due:
+		if o.come_forward():
+			return true
+	return false
 
 
 ## Another activity's call of a kind before `a`'s (offer_slot.gd's order) is due and waits: a roadside
@@ -695,6 +715,10 @@ func _take_offer_slot(keep: Activity) -> void:
 ## them off.
 func _started(a: Activity) -> void:
 	_take_offer_slot(a)
+	# A GŁODNO pickup's card only borrows the idle status line, so a run that took the road made it
+	# vanish without a word (build 22 play-test): let the order go out loud instead.
+	if _road_taken.is_valid() and not a.keeps_pickup():
+		_road_taken.call()
 	run_started.emit(a)
 	clear_miss(a)
 	for o in list:
