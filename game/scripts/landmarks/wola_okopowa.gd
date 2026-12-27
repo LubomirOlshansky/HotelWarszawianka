@@ -12,6 +12,7 @@ const WO_67_OCHRE := Color("#bea474")
 const WO_65_WALL := Color("#dddcd6")
 const WO_65_BRICK := Color("#524743")
 const WO_71_WALL := Color("#b4a48e")
+const WO_71_BRICK := Color("#80594a")
 const WO_73_WALL := Color("#e3dfd4")
 const WO_73_BASE := Color("#634641")
 
@@ -388,6 +389,13 @@ func _build_wo_grzybowska(site: Dictionary) -> void:
 	a = Vector2(-2730.1, 59.75)
 	b = Vector2(-2703.1, 52.6)
 	width = kit_front_out(a, b, Vector2(-0.24, -0.97))
+	# The plaster has fallen off in sheets and the shop bases are each painted their own colour.
+	for patch: Array in [[0.3, 5.6, 4.1, 7.3], [6.4, 9.2, 4.1, 5.6], [18.4, 21.7, 4.1, 6.4], [23.0, 27.2, 4.1, 8.6],
+			[2.2, 6.0, 8.4, 10.9], [10.4, 12.0, 7.0, 13.6], [16.6, 20.4, 9.6, 11.2], [22.1, 25.0, 11.0, 13.1],
+			[0.3, 2.6, 12.6, 15.8], [6.6, 9.6, 14.2, 16.6], [17.2, 19.4, 13.9, 17.8], [24.2, 27.2, 15.0, 17.6]]:
+		_kquad(patch[0], minf(patch[1], width - 0.2), _g + float(patch[2]), _g + float(patch[3]), 0.022, WO_71_BRICK)
+	for base: Array in [[0.2, 5.2, "#8b949d"], [5.2, 10.2, "#b3918a"], [15.2, 20.4, "#d2b54c"], [20.4, 27.4, "#8f8778"]]:
+		_kquad(base[0], minf(base[1], width - 0.16), _g, _g + 3.6, 0.03, Color(str(base[2])))
 	var rhythm := [1, 1, 1, 1, -0.45, 1.20, -0.45, 1, 1, 1, 1]
 	var rows: Array = [_g + 4.7, _g + 8.03, _g + 11.36, _g + 14.69]
 	kit_casements(kit_rhythm(0.7, width - 0.7, rhythm), rows, 1.9, 0.65, Color("#7d6e60"),

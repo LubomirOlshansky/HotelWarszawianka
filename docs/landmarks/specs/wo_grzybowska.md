@@ -19,9 +19,9 @@ Grzybowska 71 (−2714, 68) and 73 (−2737, 69) stand on the south side of Grzy
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| No. 73 north | Grzybowska | 180 | [Street photo of No. 73 after the scaffold came down](https://www.whitemad.pl/wp-content/uploads/2026/05/IMG_8803.jpg) | yes | Pale plaster, two horizontal fields around the tall narrow glazed stair, brown ceramic foot and an added roof storey |
+| No. 73 north | Grzybowska | 180 | refs/wola_g73/street/map_841789793107025.jpg (2020, before the works; the restored colours are from the May 2026 coverage) | yes | Pale plaster, two horizontal fields around the tall narrow glazed stair, brown ceramic foot and an added roof storey |
 | No. 73 west | Plac Europejski and The Bridge | 90 | none (street set does not clearly resolve the restored return) | no | Broad party end visible in the orbit and the restored building's coverage |
-| No. 71 north | Grzybowska | 180 | [Street photo of No. 71](https://commons.wikimedia.org/wiki/File:Grzybowska_71.jpg) | yes | Vertical punched openings and a central entrance in a plain weathered wall with former shops below |
+| No. 71 north | Grzybowska | 180 | refs/wola_g71/street/map_768890347143794.jpg | yes | Vertical punched openings in grey plaster that has come off in sheets down to the brick, a passage in the middle, and shop bases in blue-grey, pink and yellow |
 | No. 71 east | Service gap | 270 | none (recent street photograph does not resolve the return) | no | Deep east wing encloses the court with its plain party end |
 | Both rear elevations | Plac Europejski and private court | 0 | none (no verified restored rear close-up) | no | Older orbit shows No. 73's shallow step and No. 71's two rear wings |
 
@@ -33,7 +33,7 @@ No. 73 uses a dark upper cap set behind the cream street eave. No. 71 retains a 
 
 ## 5. Colour and material
 
-No. 73 restored cream `#e3dfd4`, cherry-brown ground `#634641` and dark bronze window frames. No. 71 muted beige `#b4a48e`, darker wood-look joinery and grey roof.
+No. 73 restored cream `#e3dfd4`, cherry-brown ground `#634641` and dark bronze window frames. No. 71 muted beige `#b4a48e` with bare brick `#80594a`, darker wood-look joinery and grey roof.
 
 ## 6. Ground
 
