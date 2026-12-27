@@ -48,6 +48,7 @@ const CoffeeRun := preload("res://scripts/coffee_run.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const KebabStand := preload("res://scripts/kebab_stand.gd")
 const KebabStandUi := preload("res://scripts/kebab_stand_ui.gd")
+const Lines := preload("res://scripts/quest_lines.gd")
 ## Story PR 2 (fix-plan v2 "the next chapter rings early and first"): while padel is the story's next
 ## chapter, Kuba's call comes this many seconds of play into a session, or after the run that
 ## finished the chapter before it (the opening), instead of DESKI_FIRST.
@@ -282,6 +283,7 @@ var hour_now: Callable
 var force_drop := false
 var _keep_games := false
 var last_usec := 0
+var _fare_pin := {}
 ## The order: {slot, word, day, kerb, ring (pickup), door ring, road, customer, name}.
 var order := {}
 ## The jobs done (the check, the log).
@@ -628,9 +630,12 @@ func _run_tick(dt: float) -> void:
 
 ## Twice a second: an open slot within 60 m offers the job.
 func _look() -> void:
+	var p := Vector2(car.global_position.x, car.global_position.z)
+	if not _fare_pin.is_empty() and p.distance_to(_fare_pin["at"]) <= Lines.PIN_REACH:
+		_arrive_at_fare()
+		return
 	if not _free() or life.slots_now.is_empty() or _dest == Vector2.INF:
 		return
-	var p := Vector2(car.global_position.x, car.global_position.z)
 	var hour: float = life.hour_now()
 	_van_tick(hour, life.weekday_now())
 	var fares_wait := fares_outranked()
@@ -684,6 +689,34 @@ func _look() -> void:
 			return
 
 
+func pin_changed(_was: Dictionary, pin: Dictionary) -> void:
+	_fare_pin = pin if str(pin.get("group", "")) in Lines.FARE_STARTS else {}
+
+
+## Show the request for this door when the player arrives. A fare taken with START uses the player's own gate,
+## since the quiet time on arrival holds the automatic requests.
+func _arrive_at_fare() -> void:
+	var taken := bool(_fare_pin.get("taken", false))
+	if flying or (str(start_blocker.call()) != "" if taken else not _free()):
+		return
+	var shown := false
+	match str(_fare_pin["group"]):
+		"mlask":
+			shown = offer_mlask()
+			_cool[-3] = _played + ML_COOL
+		"drop":
+			shown = offer_drop()
+			_cool[-1] = _played + SLOT_COOL
+		"trend":
+			var slot: int = life.slot_doors.find(_fare_pin["at"])
+			if slot >= 0 and slot < life.slots_now.size():
+				shown = offer(slot)
+				_cool[slot] = _played + SLOT_COOL
+	drop_pin.call()
+	if not shown:
+		hud.toast("To zlecenie nie jest już dostępne", "This job is no longer available")
+
+
 ## G12c: the places for the full map's ZADANIA list while nothing is on: the open Wiralek
 ## slots ("Na czasie", only those not cooling down, so driving there brings the request), Kebabulo's
 ## van while it is out (Mlask) and PISTACJA's door during its Friday drop (Limitka). Each:
@@ -710,22 +743,6 @@ func offer_places() -> Array:
 		out.append({"group": "drop", "at": site["door"], "colour": DROP_COLOUR,
 				"name": ["Limitka · PISTACJA DO KOŃCA", "Limited drop · PISTACJA DO KOŃCA"]})
 	return out
-
-
-## PLAY NOW's START at one of `offer_places` (play_start.gd): its request at once, without waiting for `_look`.
-func offer_at(group: String, at: Vector2) -> bool:
-	match group:
-		"mlask":
-			_cool[-3] = _played + ML_COOL
-			return offer_mlask()
-		"drop":
-			_cool[-1] = _played + SLOT_COOL
-			return offer_drop()
-	var i: int = life.slot_doors.find(at) if life != null else -1
-	if i < 0:
-		return false
-	_cool[i] = _played + SLOT_COOL
-	return offer(i)
 
 
 ## The request at slot `i` (--trend-job too). False if no door fits. As every `offer_…` here: never
