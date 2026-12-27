@@ -35,6 +35,8 @@ const RacePlanner := preload("res://scripts/race_planner.gd")
 const RaceCommit := preload("res://scripts/race_commit.gd")
 const RaceSignals := preload("res://scripts/race_signals.gd")
 const PullCurve := preload("res://scripts/pull_curve.gd")
+const Pace := preload("res://scripts/race_pace.gd")
+const Racer := preload("res://scripts/racer.gd")
 
 ## The finish's circle (m on the ground), the same line for both cars.
 const FINISH_RADIUS := 16.0
@@ -87,79 +89,6 @@ const GAP_PACE := 0.8
 ## caller allows it) once the two are further apart than this share of the larger one.
 const PLAN_STALE := 0.2
 
-
-## One race's pace memory: the route's length at the start, the rival's effort now (`effort_of`,
-## settled at EFFORT_RATE), and its range for the race log.
-class Pace:
-	var route_total := 0.0
-	var effort := 1.0
-	var lo := 1.0
-	var hi := 1.0
-	## The catch-up boost now (CATCH_* above) and the most it reached this race.
-	var boost := 1.0
-	var boost_hi := 1.0
-
-
-## One car in the race.
-class Racer:
-	## Its traffic Driver.
-	var d
-	## Its name, for the log and its shortcut dice (hash(name), as RaceCuts.links wants it).
-	var name := ""
-	## The racer stats it was added with (ladder.gd's keys), before easing; and the profile its
-	## shortcuts come from (rivals.gd's rung's own, also on Janusz's gentle day; the bench's the
-	## rival's rung's, also in the final).
-	var profile := {}
-	var cuts_of := {}
-	## The stats as armed (`profile` eased by `ease`): what its plans and its lights read.
-	var stats := {}
-	var ease := 0.0
-	## [speed_factor, accel_factor] (Ladder.pace), the car's top speed (m/s) and its dice's seed.
-	var pace := Vector2.ONE
-	var top := 30.0
-	var dice := 0
-	## Whether it knows shortcuts at all (opts "cuts") and drives by a plan (opts "plan").
-	var knows_cuts := true
-	var planned := true
-	## The street it will set off from (opts "from"; -1: its Driver's): its plan is searched
-	## towards that one before the start, also while it has no Driver yet (step 6b part 1b: Darek
-	## and Lena get theirs at the road, and their whole search fell on the start's frame).
-	var from_e := -1
-	## Its shortcuts (RaceCuts.links: [table, links into nodes]).
-	var table := {}
-	var cut_in := {}
-	## Cut directions refused on any leg of this race.
-	var no_cut: Dictionary[Vector2i, bool] = {}
-	var cut_key: Array = []
-	var safe_dists: Array[PackedFloat32Array] = []
-	var refresh_leg := -1
-	var refresh_tables := false
-	var refresh_key: Variant
-	## Per leg: the distances to the leg's junction (PackedFloat32Array) and the plan
-	## (RacePlanner.Plan), each made on demand and kept (null: not yet); and the metres of course
-	## left after each leg (`prepare`).
-	var dists: Array = []
-	var plans: Array = []
-	## This racer's observations outlive any single plan or leg.
-	var road_memory: RacePlanner.RoadMemory
-	var distance_search: Variant
-	var cut_distance_search: RacePlanner.MovementDistances
-	var private_legs: Dictionary[int, bool] = {}
-	var after := PackedFloat32Array()
-	## The leg it drives now, its effort and its lights.
-	var leg := 0
-	## The next leg `_plan_ahead` has searched as far as its start.
-	var ahead := -1
-	var effort := Pace.new()
-	var sig := RaceSignals.State.new()
-	## Metres of course left (5 Hz, `rank`), started, and once home: when and its place.
-	var left := INF
-	var started := false
-	var home := false
-	var home_t := 0.0
-	var place := 0
-
-
 var graph: LaneGraph
 ## The race's traffic (traffic.gd; untyped: check_street_meet.gd races on a stand-in).
 var traffic
@@ -203,7 +132,7 @@ var _distance_turn := 0
 var target_heading := Vector2.ZERO
 var racers: Array[Racer] = []
 var trace_enabled := false
-var _trace: RaceTrace
+var _trace: RefCounted
 ## Node -> the roads' own distances to it (the owner's cache, kept across races).
 var _roads := {}
 
