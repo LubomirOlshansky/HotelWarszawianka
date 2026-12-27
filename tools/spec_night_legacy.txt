@@ -101,7 +101,6 @@ offices.md
 orly.md
 ostrogski.md
 oxygen.md
-palac_jablonowskich.md
 palac_prymasowski.md
 pallotyni.md
 pallotyni_dom.md
@@ -159,7 +158,6 @@ szarytki_zaulek.md
 szpitalna5.md
 tapczan.md
 targowa33a.md
-teatr.md
 teatr_polski.md
 tides.md
 trojca_solec.md

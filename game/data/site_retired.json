@@ -87,9 +87,9 @@
   "pf_b1887": "replaced by sf_bankowy_senatorska_1887: the house is built whole from the 3D view and photos (Plac Bankowy squares, 2026-12-26)",
   "pf_b1890": "replaced by sf_bankowy_senatorska_1890: the house is built whole from the 3D view and photos (Plac Bankowy squares, 2026-12-26)",
   "pf_b372": "replaced by sf_bankowy_solidarnosci_372: the house is built whole from the 3D view and photos (Plac Bankowy squares, 2026-12-26)",
-  "pf_b810": "replaced by sf_bankowy_saski_815: the house is built whole from the 3D view (Plac Bankowy squares, 2026-12-26)",
-  "pf_b811": "replaced by sf_bankowy_saski_815: the house is built whole from the 3D view (Plac Bankowy squares, 2026-12-26)",
-  "pf_b812": "replaced by sf_bankowy_saski_815: the house is built whole from the 3D view (Plac Bankowy squares, 2026-12-26)",
+  "pf_b810": "replaced by niecala_wieza, the north tower (2026-12-26)",
+  "pf_b811": "replaced by niecala_wieza, the south tower (2026-12-26)",
+  "pf_b812": "replaced by niecala_wieza, the middle tenement (2026-12-26)",
   "pf_b1399": "replaced by prozna_14, the complete Wolanowski tenement with its pavement canopy",
   "prozna": "replaced by prozna_7 and prozna_9. The street furniture remains in prozna_furniture",
   "blk_422648044": "replaced by bagno_7: the slab, entrance wings and roof are built whole (2026-12-26)",
@@ -247,6 +247,8 @@
   "pf_lod4914": "replaced by sf_wspolna_1552: the Wspólna set builds this house whole",
   "pf_lod4915": "replaced by sf_wspolna_1558: the Wspólna set builds this house whole",
   "pf_lod5162": "replaced by sf_wspolna_1574: the Wspólna set builds this house whole",
-  "pf_lod5635": "replaced by sf_wspolna_1491: the Wspólna set builds this house whole"
+  "pf_lod5635": "replaced by sf_wspolna_1491: the Wspólna set builds this house whole",
+  "pf_b1943": "replaced by moliera8, the whole stepped slab (2026-12-26)",
+  "pf_b3177": "replaced by niecala_park, the whole garden apartment house (2026-12-26)"
  }
 }

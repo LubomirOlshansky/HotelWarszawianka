@@ -399,7 +399,7 @@ class Shape:
 	## A wheel turning about x, its outer face towards sgn: a `sides`-gon tyre with a flat
 	## bottom on the ground and a hub cap. No inner face (nobody sees it).
 	func wheel(centre: Vector3, r: float, width: float, sides: int, sgn: float, tyre: Array, hub: Array,
-			slots := 0, open_bottom := false, hub_scale := 0.55) -> void:
+			slots := 0, open_bottom := false, hub_scale := 0.55, hub_lift := 0.012) -> void:
 		var xo := centre.x + sgn * width * 0.5
 		var xi := centre.x - sgn * width * 0.5
 		var ring: Array[Vector2] = []
@@ -420,7 +420,7 @@ class Shape:
 					Vector3(0, q.y, q.x))
 		for k in range(sides, slots):
 			quad(centre, centre, centre, centre, tyre, Vector3(sgn, 0, 0))
-		var xh := xo + sgn * 0.012
+		var xh := xo + sgn * hub_lift
 		for k in range(1, sides - 1):
 			tri(at.call(xh, 0, hub_scale), at.call(xh, k, hub_scale), at.call(xh, k + 1, hub_scale), hub, Vector3(sgn, 0, 0))
 		for k in range(sides, slots):
@@ -1134,11 +1134,11 @@ static func _road_vehicle(s: Shape, p: Dictionary, rich: bool, roof_rails := tru
 
 
 ## Keep the existing lenses and give traffic an upper face for the orthographic camera.
-static func _rect_lamp_pair(s: Shape, face: Array, u: Vector2, v: Vector2, head: bool, traffic_lamps: bool) -> void:
+static func _rect_lamp_pair(s: Shape, face: Array, u: Vector2, v: Vector2, head: bool, traffic_lamps: bool, lift := 0.012) -> void:
 	var lens := fin(HEADLIGHT if head else TAIL, HEAD_LAMP if head else TAIL_LAMP, ROAD_LAMP_FACE if traffic_lamps else 0.0)
 	var lip := 0.14 if traffic_lamps else 0.0
-	s.pane(face, u.x, u.y, v.x, v.y, lens, 0.012, lip)
-	s.pane(face, 1.0 - u.y, 1.0 - u.x, v.x, v.y, lens, 0.012, lip)
+	s.pane(face, u.x, u.y, v.x, v.y, lens, lift, lip)
+	s.pane(face, 1.0 - u.y, 1.0 - u.x, v.x, v.y, lens, lift, lip)
 
 
 ## Four amber lenses, each with an end face, an outboard face and a raked top with a brighter
@@ -1854,7 +1854,7 @@ static func gone(at: Vector3) -> Transform3D:
 
 
 ## One of the buses (bus_mesh) as a Shape, so traffic.gd's night signs can join it.
-static func bus_shape(which: int, rich := false) -> Shape:
+static func bus_shape(which: int, rich := false, boarding := false) -> Shape:
 	var solo := which == BUS_SOLO
 	var fire := which == BUS_FIRE
 	var lorry := which == BUS_LORRY
@@ -1864,71 +1864,92 @@ static func bus_shape(which: int, rich := false) -> Shape:
 	var red := fin(Color("#c8282a"))
 	var yellow := fin(Color("#f2c12e"))
 	var W := 1.25
+	var door_z: Array[float] = []
+	var rear_door_z: Array[float] = []
+	if boarding:
+		door_z.assign([-5.0, -0.6, 4.25] if solo else [-5.0, -0.6])
+		if not solo:
+			rear_door_z.append(4.8)
+	var pane_lift := 0.043 if boarding else 0.012
 	s.xform = none * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.0 if solo or fire else -3.0))
 	var lower := PackedVector2Array([Vector2(-5.96, 0.36), Vector2(-6.0, 0.6), Vector2(-5.98, 1.0),
 			Vector2(-5.96, 1.04), Vector2(5.97, 1.15), Vector2(5.99, 1.15), Vector2(6.0, 0.6), Vector2(5.96, 0.36)])
 	var lw := PackedFloat32Array([W, W, W, W, W, W, W, W])
-	s.loft(lower, lw, [red, red, red, red, red, red, red, null], red)
+	_bus_shell(s, lower, lw, [red, red, red, red, red, red, red, null], red, door_z)
 	var house := PackedVector2Array([Vector2(-5.96, 1.04), Vector2(-5.82, 2.98), Vector2(5.97, 2.98), Vector2(5.97, 1.15)])
 	var hw := PackedFloat32Array([W, W - 0.03, W - 0.03, W])
-	s.loft(house, hw, [yellow, yellow, yellow, null], yellow)
+	_bus_shell(s, house, hw, [yellow, yellow, yellow, null], yellow, door_z)
 	var glass := fin(GLASS, LIT_WINDOW)
-	s.pane(s.edge_face(house, hw, 0), 0.04, 0.96, 0.03, 0.8, fin(GLASS))
-	s.pane(s.edge_face(house, hw, 0), 0.12, 0.88, 0.84, 0.96, fin(Color("#f0c674"), LIT_SIGN))
+	s.pane(s.edge_face(house, hw, 0), 0.04, 0.96, 0.03, 0.8, fin(GLASS), pane_lift)
+	s.pane(s.edge_face(house, hw, 0), 0.12, 0.88, 0.84, 0.96, fin(Color("#f0c674"), LIT_SIGN), pane_lift)
 	var bands := [Vector2(0.01, 0.12), Vector2(0.14, 0.33), Vector2(0.35, 0.52), Vector2(0.54, 0.73), Vector2(0.75, 0.96)]
 	for sgn: float in [-1.0, 1.0]:
 		var side := s.side_face(house, hw, sgn)
 		for b: Vector2 in bands:
-			s.pane(side, b.x, b.y, 0.28, 0.82, glass)
+			_bus_window(s, side, b, glass, door_z if sgn > 0.0 else [], pane_lift)
 	# Doors on the right (+x): the front one ahead of the front axle and one mid-section.
-	for z: float in [-5.0, -0.6]:
-		_bus_door(s, z, rich)
+	if boarding:
+		for z in door_z:
+			_bus_open_door(s, z)
+	else:
+		for z: float in [-5.0, -0.6]:
+			_bus_door(s, z, rich)
 	s.box(Vector3(0.0, 3.12, 1.0), Vector3(1.7, 0.28, 3.2), fin(Color("#d9d4c8")))
-	_rect_lamp_pair(s, s.edge_face(lower, lw, 1), Vector2(0.05, 0.22), Vector2(0.25, 0.85), true, true)
+	_rect_lamp_pair(s, s.edge_face(lower, lw, 1), Vector2(0.05, 0.22), Vector2(0.25, 0.85), true, not boarding, pane_lift)
 	s.box(Vector3(0.0, 0.3, -5.92), Vector3(2.54, 0.2, 0.2), fin(TRIM))
 	# The section's back end: tail lamps and a back window (the solo bus's own; on the
 	# articulated bus they sit inside the bellows).
-	_rect_lamp_pair(s, s.edge_face(lower, lw, 5), Vector2(0.04, 0.18), Vector2(0.1, 0.9), false, true)
-	s.pane(s.edge_face(house, hw, 2), 0.1, 0.9, 0.12, 0.5, fin(GLASS))
+	_rect_lamp_pair(s, s.edge_face(lower, lw, 5), Vector2(0.04, 0.18), Vector2(0.1, 0.9), false, not boarding, pane_lift)
+	s.pane(s.edge_face(house, hw, 2), 0.1, 0.9, 0.12, 0.5, fin(GLASS), pane_lift)
 	var r := 0.48
 	var sides := 8 if rich else 6
 	var wc := r * cos(PI / sides)
 	# A 12 m bus's axles: 2.7 m behind its front, 3.4 m ahead of its back.
 	for z: float in ([-3.3, 2.6] if solo else [-3.9, 3.4]):
 		for sgn: float in [-1.0, 1.0]:
-			s.arch(sgn * (W + 0.006), sgn, z, wc, r + 0.08, 0.36, fin(WELL))
-			s.wheel(Vector3(sgn * (W + 0.02 - 0.15), wc, z), r, 0.3, sides, sgn, fin(TYRE), fin(HUB))
+			if not boarding:
+				s.arch(sgn * (W + 0.006), sgn, z, wc, r + 0.08, 0.36, fin(WELL))
+			s.wheel(Vector3(sgn * (W + (0.065 if boarding else 0.02) - 0.15), wc, z), r, 0.3, sides, sgn,
+					fin(TYRE), fin(HUB), 0, false, 0.042 if boarding else 0.012)
 	# The third door: behind the solo bus's rear axle, or behind the articulated bus's bellows.
 	s.xform = none
-	_bus_door(s, 4.25 if solo else 4.8, rich)
+	if not boarding:
+		_bus_door(s, 4.25 if solo else 4.8, rich)
 	# The rear section: its own lower and upper bodies with square ends, an axle.
 	s.keep_if(not solo, Vector3(0.0, 1.5, 0.0))
 	var rl := PackedVector2Array([Vector2(3.7, 0.36), Vector2(3.7, 1.15), Vector2(8.97, 1.15), Vector2(9.0, 0.6),
 			Vector2(8.96, 0.36)])
 	var rlw := PackedFloat32Array([W, W, W, W, W])
-	s.loft(rl, rlw, [red, red, red, red, null], red)
+	_bus_shell(s, rl, rlw, [red, red, red, red, null], red, rear_door_z)
 	var rh := PackedVector2Array([Vector2(3.7, 1.15), Vector2(3.7, 2.98), Vector2(9.0, 2.98), Vector2(9.0, 1.15)])
 	var rhw := PackedFloat32Array([W - 0.03, W - 0.03, W - 0.03, W - 0.03])
-	s.loft(rh, rhw, [yellow, yellow, yellow, null], yellow)
+	_bus_shell(s, rh, rhw, [yellow, yellow, yellow, null], yellow, rear_door_z)
+	for z in rear_door_z:
+		_bus_open_door(s, z)
 	var rb := [Vector2(0.02, 0.2), Vector2(0.24, 0.46), Vector2(0.5, 0.72), Vector2(0.76, 0.97)]
 	for sgn: float in [-1.0, 1.0]:
 		var rside := s.side_face(rh, rhw, sgn)
 		for b: Vector2 in rb:
-			s.pane(rside, b.x, b.y, 0.28, 0.82, glass)
-	_rect_lamp_pair(s, s.edge_face(rl, rlw, 2), Vector2(0.04, 0.18), Vector2(0.1, 0.7), false, true)
-	s.pane(s.edge_face(rh, rhw, 2), 0.1, 0.9, 0.12, 0.5, fin(GLASS))
+			_bus_window(s, rside, b, glass, rear_door_z if sgn > 0.0 else [], pane_lift)
+	_rect_lamp_pair(s, s.edge_face(rl, rlw, 2), Vector2(0.04, 0.18), Vector2(0.1, 0.7), false, not boarding, pane_lift)
+	s.pane(s.edge_face(rh, rhw, 2), 0.1, 0.9, 0.12, 0.5, fin(GLASS), pane_lift)
 	s.box(Vector3(0.0, 0.3, 8.92), Vector3(2.54, 0.2, 0.2), fin(TRIM))
 	for sgn: float in [-1.0, 1.0]:
-		s.arch(sgn * (W + 0.006), sgn, 7.4, wc, r + 0.08, 0.36, fin(WELL))
-		s.wheel(Vector3(sgn * (W + 0.02 - 0.15), wc, 7.4), r, 0.3, sides, sgn, fin(TYRE), fin(HUB))
+		if not boarding:
+			s.arch(sgn * (W + 0.006), sgn, 7.4, wc, r + 0.08, 0.36, fin(WELL))
+		s.wheel(Vector3(sgn * (W + (0.065 if boarding else 0.02) - 0.15), wc, 7.4), r, 0.3, sides, sgn,
+				fin(TYRE), fin(HUB), 0, false, 0.042 if boarding else 0.012)
 	# The articulation: black bellows, a turntable plate and a roof cover across the gap.
 	var bellows := fin(Color("#1c1d20"))
-	s.box(Vector3(0.0, 1.95, 3.35), Vector3(2.3, 2.1, 0.8), bellows)
+	s.box(Vector3(0.0, 1.915 if boarding else 1.95, 3.35), Vector3(2.3, 2.03 if boarding else 2.1, 0.8), bellows)
 	s.box(Vector3(0.0, 0.62, 3.35), Vector3(2.3, 0.5, 0.8), fin(TRIM))
 	for side: float in [-1.0, 1.0]:
 		for z: float in [3.2, 3.5]:
-			s.side_rect(side * 1.152, side, 0.88, 2.99, z, z + 0.045, fin(Color("#34363b")))
+			s.side_rect(side * (1.18 if boarding else 1.152), side, 0.88, 2.99, z, z + 0.045, fin(Color("#34363b")))
 	s.show()
+	if boarding:
+		s.xform = Transform3D.IDENTITY
+		return s
 	s.xform = Transform3D.IDENTITY if fire else gone(Vector3(0.0, 1.5, 0.0))
 	_fire_engine(s, rich)
 	s.xform = Transform3D.IDENTITY if lorry else gone(Vector3(0.0, 1.5, 0.0))
@@ -1939,6 +1960,69 @@ static func bus_shape(which: int, rich := false) -> Shape:
 	_indicator_pair(s, W + 0.021, 1.06, (-half_length if not lorry else -LorryModel.FRONT) - 0.028, BUS_SIGNAL_SIZE, true)
 	_indicator_pair(s, W + 0.021, 1.14, (half_length if not lorry else LorryModel.REAR) + 0.028, BUS_SIGNAL_SIZE, false)
 	return s
+
+
+## The same bus shell with openings in its right side for the stationary boarding pose.
+static func _bus_shell(s: Shape, profile: PackedVector2Array, widths: PackedFloat32Array,
+		edges: Array, finish: Array, doors: Array[float]) -> void:
+	if doors.is_empty():
+		s.loft(profile, widths, edges, finish)
+		return
+	s.loft(profile, widths, edges, [])
+	for k in range(1, profile.size() - 1):
+		s.tri(Vector3(-widths[0], profile[0].y, profile[0].x),
+				Vector3(-widths[k], profile[k].y, profile[k].x),
+				Vector3(-widths[k + 1], profile[k + 1].y, profile[k + 1].x), finish, Vector3.LEFT)
+	var pieces: Array[PackedVector2Array] = [profile]
+	for z in doors:
+		var hole := PackedVector2Array([Vector2(z - 0.56, 0.43), Vector2(z + 0.56, 0.43),
+				Vector2(z + 0.56, 2.60), Vector2(z - 0.56, 2.60)])
+		var rest: Array[PackedVector2Array] = []
+		for piece in pieces:
+			rest.append_array(Geometry2D.clip_polygons(piece, hole))
+		pieces = rest
+	var bottom := profile[0].y
+	var top := bottom
+	for p in profile:
+		top = maxf(top, p.y)
+	for piece in pieces:
+		var indices := Geometry2D.triangulate_polygon(piece)
+		for k in range(0, indices.size(), 3):
+			var triangle: Array[Vector3] = []
+			for i in 3:
+				var p := piece[indices[k + i]]
+				var x := lerpf(widths[0], widths[1], (p.y - bottom) / (top - bottom)) if widths[0] != widths[1] else widths[0]
+				triangle.append(Vector3(x, p.y, p.x))
+			s.tri(triangle[0], triangle[1], triangle[2], finish, Vector3.RIGHT)
+
+
+## Split a window around the open door rather than leaving a pane over the gap.
+static func _bus_window(s: Shape, side: Array, band: Vector2, glass: Array, doors: Array, lift: float) -> void:
+	var from: float = side[0].z
+	var length: float = side[1].z - from
+	var u := band.x
+	for z: float in doors:
+		var left := (z - 0.61 - from) / length
+		var right := (z + 0.61 - from) / length
+		if left >= band.y:
+			break
+		if left > u:
+			s.pane(side, u, minf(left, band.y), 0.28, 0.82, glass, lift)
+		u = maxf(u, right)
+	if u < band.y:
+		s.pane(side, u, band.y, 0.28, 0.82, glass, lift)
+
+
+static func _bus_open_door(s: Shape, z: float) -> void:
+	var jamb := fin(Color("#555954"))
+	var void_finish := fin(Color("#253139"))
+	s.side_rect(0.76, 1.0, 0.43, 2.60, z - 0.56, z + 0.56, void_finish)
+	s.box(Vector3(1.00, 0.47, z), Vector3(0.49, 0.08, 1.12), jamb)
+	for side: float in [-1.0, 1.0]:
+		var hinge := z + side * 0.54
+		s.box(Vector3(1.29, 0.93, hinge - side * 0.06), Vector3(0.52, 0.94, 0.08), jamb)
+		s.box(Vector3(1.31, 1.98, hinge - side * 0.09), Vector3(0.50, 1.16, 0.06), fin(Color("#67808a")))
+		s.box(Vector3(1.49, 1.05, hinge - side * 0.15), Vector3(0.054, 0.43, 0.065), fin(Color("#f2c12e")))
 
 
 static func _bus_door(s: Shape, z: float, rich: bool) -> void:
@@ -3247,7 +3331,7 @@ const LOOK_NAMES := ["bag", "pack", "long_hair", "coat", "phone"]
 ## The figure in `pose` as a Shape. `rich` false leaves out the rich-only rows (shoes, long hair, the
 ## coat). A look row is always built and marked for the shader (the game picks the look per person)
 ## unless `pose` names looks (the sheet), which then folds away the rows the figure doesn't have.
-static func person_shape(pose := {}, rich := true) -> Shape:
+static func person_shape(pose := {}, rich := true, static_clothes := false) -> Shape:
 	var s := Shape.new()
 	var root := Transform3D(Basis.IDENTITY, Vector3(0, -float(pose.get("drop", 0.0)), 0))
 	var upper := _about(PERSON_HIP, pose.get("upper", Vector3.ZERO))
@@ -3262,7 +3346,7 @@ static func person_shape(pose := {}, rich := true) -> Shape:
 		var turn: Variant = pose.get(p[0], Vector3.ZERO)
 		var x := parent * _about(p[7], turn if turn is Vector3 else Vector3.ZERO)
 		xf.append(x)
-		if p[8] and not rich:
+		if p[8] and not rich or static_clothes and str(p[0]).begins_with("shoe"):
 			continue
 		var mark: float = p[5]
 		var shown := true
@@ -3273,7 +3357,10 @@ static func person_shape(pose := {}, rich := true) -> Shape:
 		s.xform = x
 		if not shown:
 			s.hide(p[1])
-		s.box(p[1], p[2], fin(p[3], p[4], mark))
+		if static_clothes and p[0] == "coat":
+			s.box(Vector3(0, 0.655, 0.02), Vector3(0.41, 0.335, 0.38), fin(p[3], p[4], mark))
+		else:
+			s.box(p[1], p[2], fin(p[3], p[4], mark))
 		s.show()
 	s.xform = Transform3D.IDENTITY
 	return s

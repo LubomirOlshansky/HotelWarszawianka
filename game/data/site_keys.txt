@@ -408,6 +408,10 @@ burke
 bursa_6
 bursa_salezjanska
 buw
+canaletta_n
+canaletta_pavilion
+canaletta_se
+canaletta_sw
 carpathia
 cedet
 central
@@ -845,6 +849,7 @@ mokotowska_69
 mokotowska_71
 mokotowska_73
 mokotowska_square
+moliera8
 monkey_love
 mostowski
 motel_one
@@ -879,6 +884,9 @@ ncs
 neofilologii
 nepomuk
 niecala7
+niecala_park
+niecala_szkola
+niecala_wieza
 nik
 nike
 nikidw
@@ -1472,12 +1480,9 @@ sf_bankowy_podworka_9600
 sf_bankowy_podworka_9613
 sf_bankowy_podworka_9616
 sf_bankowy_podworka_9621
-sf_bankowy_podworka_9825
 sf_bankowy_saski_2142
 sf_bankowy_saski_4577
 sf_bankowy_saski_7094
-sf_bankowy_saski_809
-sf_bankowy_saski_815
 sf_bankowy_senatorska_1885
 sf_bankowy_senatorska_1887
 sf_bankowy_senatorska_1889
@@ -1551,6 +1556,7 @@ sf_chmielna_7278
 sf_chmielna_95
 sf_chmielna_98
 sf_chmielna_99
+senatorska_corner
 sf_dobra_12663
 sf_dobra_12814
 sf_dobra_1345

@@ -123,7 +123,6 @@ gmach_chemii.md
 gmach_technologii_chemicznej.md
 graniczna_a.md
 graniczna_b.md
-grob.md
 grodzicki.md
 grzybowska_park.md
 harczyk.md
@@ -306,7 +305,6 @@ ostrogski.md
 oxygen.md
 palac_blanka.md
 palac_bruhla.md
-palac_jablonowskich.md
 palac_lubomirskich.md
 palac_pod_blacha.md
 palac_prymasowski.md
@@ -453,7 +451,6 @@ targowa33a.md
 targowa_east.md
 targowa_west_81.md
 targowa_west_83.md
-teatr.md
 teatr_polski.md
 teppera_duckerta.md
 tides.md

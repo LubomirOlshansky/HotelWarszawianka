@@ -305,6 +305,11 @@ sector's one landmark mesh; the probe on the crossing counts 137 draw calls befo
 from a bake of the branch; main's own bake of the two is within 1 % of the old record, so all of it is the
 thirty dressed houses and the museum. The added pieces are the 128 m tiles their walls now fill. The probe
 beside the museum (-2150, -1700) counts 114 draw calls before and 116 after, 45 in the main pass both times.
+
+2026-12-27, the houses round Plac Teatralny (PR #2224), bytes only: s_-2_-3 5630656 (from 5037078, +12 %) and
+s_-3_-2 2930565 (from 2645609, +11 %). Most of it was in main already, unrecorded because it stayed under 10 %:
+main at fd2b3aae bakes to 5424528 and 2820344. The houses add 3.8 % and 3.9 % to that: windows, doors and roofs
+of their own in the sectors' landmark tiles (about 10k triangles more in s_-2_-3).
 """
 import json
 import os

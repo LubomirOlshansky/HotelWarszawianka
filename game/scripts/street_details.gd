@@ -50,7 +50,7 @@ static func add_item(st: SurfaceTool, kind: String, xf: Transform3D, colour: Str
 		"stall":
 			Props.add_flower_stall(st, xf)
 		"cafe":
-			Props.add_cafe_set(st, xf, Color.from_string(colour, Color("#eee7d5")), colour != "open")
+			Props.add_cafe_set(st, xf, Color.from_string(colour, Color("#eee7d5")), -1.0, Color("#8a5a34"), colour != "open")
 		"planter":
 			Props.add_planter(st, xf, Color.from_string(colour, Color("#586949")), colour == "long")
 		"column":

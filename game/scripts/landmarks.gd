@@ -1780,6 +1780,9 @@ const INFO := {
 	"krasinski": ["Pałac Krasińskich",
 			"Barok Tylmana z Gameren, 1677–1683. Dziś zbiory specjalne Biblioteki Narodowej.",
 			"Tylman van Gameren's baroque palace, 1677–1683. Today the National Library's special collections."],
+	"wierzbowa_ratusz": ["Urząd Miasta Stołecznego Warszawy",
+		"Gmach urzędu miasta na rogu Wierzbowej i Niecałej.",
+		"Warsaw municipal offices at the corner of Wierzbowa and Niecała."],
 	"sad_najwyzszy": ["Sąd Najwyższy i IPN",
 			"Marek Budzyński i Zbigniew Badowski, 1999. Na zielonych kolumnach łacińskie sentencje prawa, na dachu ogród, a IPN mieszka częściowo nad ulicą.",
 			"The Supreme Court and the Institute of National Remembrance, 1999. Latin maxims on green columns, a garden on the roof, and the Institute partly lives over the street."],
@@ -2524,8 +2527,10 @@ const PARTS: Array[String] = [
 	"mirek",
 	"mirowska",
 	"mlotek",
+	"moliera",
 	"muranow",
 	"niecala",
+	"niecala_west",
 	"norblin",
 	"nowe_miasto",
 	"nowowiejska",
@@ -2535,6 +2540,9 @@ const PARTS: Array[String] = [
 	"old_town",
 	"miodowa_zachod",
 	"sad_najwyzszy",
+	"teatr_wielki",
+	"wierzbowa",
+	"canaletta",
 	"plac",
 	"powisle",
 	"powisle2",
@@ -3189,6 +3197,7 @@ func _find_sites() -> void:
 	# Sąd Najwyższy and the IPN, the whole complex (sad_najwyzszy.gd, 2026-12-23).
 	# Found (and built) before the monument: its beams' cells would cover the monument's tap.
 	_run(&"_find_sad_najwyzszy", [])
+	_run(&"_find_moliera_sites", [])
 	_run(&"_find_plac_krasinskich", [])
 	_run(&"_find_krasinski", [])
 	# The Długa whole-building models keep their courts open.
@@ -3448,6 +3457,7 @@ func _find_sites() -> void:
 	_run(&"_find_warsztat_mirka", [])
 	# Rezydencja Opera, Niecała 7 (F, 2026-11-26): a whole model over the mapped outline, with a card.
 	_run(&"_find_niecala7", [])
+	_run(&"_find_wierzbowa_ratusz", [])
 	_run(&"_find_unique", [])
 	_run(&"_find_the_form", [])
 	# Row 44 has cards. Its site indices must still match the picking IDs.
@@ -3570,6 +3580,7 @@ func _find_sites() -> void:
 	# Quiet sites from here: the Traugutta office and the University campus's escarpment wall and furniture.
 	_run(&"_find_traugutta_block", [])
 	_run(&"_find_uw_kampus_quiet", [])
+	_run(&"_find_wierzbowa_houses", [])
 	_run(&"_find_karowa_yard", [])
 	_run(&"_find_polonia_trybuna", [])
 	_run(&"_find_desa_unicum", [])
@@ -3620,6 +3631,8 @@ func _find_sites() -> void:
 	_run(&"_find_nowogrodzka_offices", [])
 	# Quiet houses that replace photo fronts: before the fronts they replace.
 	_run(&"_find_kp_wessel", [])
+	_run(&"_find_niecala_west", [])
+	_run(&"_find_canaletta", [])
 	_run(&"_find_marsz136", [])
 	_run(&"_find_swieto30", [])
 	_run(&"_find_aleje42", [])
@@ -4049,6 +4062,19 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_krasinski", [s])
 			"sad_najwyzszy":
 				_run(&"_build_sad_najwyzszy", [s])
+			"moliera2", "trebacka4", "kozia_yard", "trebacka_biuro", "moliera_yard":
+				_run(&"_build_moliera_sites", [s])
+			"teatr_narodowy":
+				_mark_zone(s)
+				_run(&"_build_teatr_narodowy", [s])
+			"wierzbowa_ratusz":
+				_run(&"_build_wierzbowa_ratusz", [s])
+			"fredry6":
+				_run(&"_build_fredry6", [s])
+			"niecala_blok":
+				_run(&"_build_niecala_blok", [s])
+			"ratusz_biuro":
+				_run(&"_build_ratusz_biuro", [s])
 			"zbawiciela":
 				_run(&"_build_zbawiciela", [s])
 			"aleje42":
@@ -4538,7 +4564,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"pasta":
 				_run(&"_build_pasta", [s])
 			"teatr":
-				_mark_zone(s)  # the mass stays LoD2's, in its skin; the portico is ours
 				_run(&"_build_teatr", [s])
 			"plac_zamkowy_north":
 				_run(&"_build_plac_zamkowy_north", [s])
@@ -4569,9 +4594,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"filharmonia":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the Jasna front is ours
 				_run(&"_build_filharmonia", [s])
-			"teatr_narodowy":
-				_mark_zone(s)  # the mass stays LoD2's, in its pale stone; the faces and windows are ours
-				_run(&"_build_teatr_narodowy", [s])
 			"teatr_polski":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the Karasia front is ours
 				_run(&"_build_teatr_polski", [s])
@@ -4894,6 +4916,20 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_kamienica_roeslera", [s])
 			"niecala7":
 				_run(&"_build_niecala7", [s])
+			"niecala_wieza":
+				_run(&"_build_niecala_wieza", [s])
+			"canaletta_sw", "canaletta_se", "canaletta_n":
+				_run(&"_build_canaletta_tower", [s])
+			"senatorska_corner":
+				_run(&"_build_senatorska_corner", [s])
+			"canaletta_pavilion":
+				_run(&"_build_canaletta_pavilion", [s])
+			"moliera8":
+				_run(&"_build_moliera8", [s])
+			"niecala_park":
+				_run(&"_build_niecala_park", [s])
+			"niecala_szkola":
+				_run(&"_build_niecala_szkola", [s])
 			"orly":
 				_run(&"_build_orly", [s])
 			"hotel_warszawa":
@@ -5554,7 +5590,7 @@ func _mark_zone(site: Dictionary) -> void:
 # --- Plac Piłsudskiego, part 2 (2026-10-31) ---------------------------------------------------
 
 ## The far skyline's colour of each (sector_proxies.gd, through `tower_colour`).
-const PLAC_WALLS := {"metropolitan": Color("#8a979c"), "wiktoria": Color("#d9d7d0"),
+const PLAC_WALLS := {"metropolitan": Color("#53616a"), "wiktoria": Color("#d9d7d0"),
 		"europejski": Color("#e7ddc5"), "grob": Color("#ddd3bf"), "bez_kantow": Color("#cfcbbf"),
 		"departament": PAL_GREY_STONE, "traugutta_block": PAL_CREAM_STONE}
 

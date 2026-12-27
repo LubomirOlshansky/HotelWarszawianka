@@ -391,10 +391,10 @@ static func _planter(st: SurfaceTool, xf: Transform3D, w: float, green: float, k
 
 static func _scooter(st: SurfaceTool, xf: Transform3D, tint: Color) -> void:
 	box(st, xf, Vector3(0, 0.16, 0), Vector3(0.16, 0.1, 1.0), Color("#24272a"))
-	box(st, xf, Vector3(0, 0.62, 0.48), Vector3(0.08, 1.05, 0.08), tint)
+	box(st, xf, Vector3(0, 0.62, 0.48), Vector3(0.11, 1.05, 0.08), tint)
 	box(st, xf, Vector3(0, 1.14, 0.48), Vector3(0.5, 0.06, 0.06), Color("#24272a"))
 	for z: float in [-0.5, 0.52]:
-		box(st, xf, Vector3(0, 0.13, z), Vector3(0.07, 0.26, 0.26), Color("#17181c"))
+		box(st, xf, Vector3(0, 0.13, z), Vector3(0.06, 0.26, 0.26), Color("#17181c"))
 
 
 ## A crown of eight flat faces.

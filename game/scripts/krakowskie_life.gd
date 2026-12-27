@@ -194,7 +194,7 @@ func _copernicus(st: SurfaceTool) -> void:
 	for p: Vector2 in [Vector2(-392.0, -479.4), Vector2(-392.6, -478.1), Vector2(-392.7, -476.6), Vector2(-391.9, -475.0)]:
 		Props.add_ball_top_bollard(st, _at(p))
 
-	Props.add_bike_dock(st, _at(Vector2(-382.7, -477.3), -17.0), 3, true)
+	Props.add_bike_dock(st, _at(Vector2(-382.7, -477.3), -17.0), 3, true, false, true)
 	## The brown walking-direction arms stand apart from the cycle stands and stay clear of the crossing.
 	var sign := _at(Vector2(-388.9, -478.8), -19.0)
 	Props._xbox(st, sign, Vector3(0, 1.20, 0), Vector3(0.09, 2.40, 0.09), Color("#674a38"))
