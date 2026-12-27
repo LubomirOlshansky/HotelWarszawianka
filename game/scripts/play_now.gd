@@ -10,7 +10,7 @@ extends RefCounted
 ## An offer: {"id" (its QUESTS row), "slot" (SLOTS: why it was picked), "title": [pl, en], "who": [pl, en], "face" (its portrait's file, "" none), "icon" (a key
 ## of quest_book.gd ICONS), "scene" (PLACES),
 ## "kind" (KINDS), "min" (0: not known), "at" (map point or INF), "colour", "place": the entry START
-## and DRIVE THERE take ({}: nowhere to drive), "ask": the entry START hands on when there is no
+## takes ({}: nowhere to drive), "ask": the entry START hands on when there is no
 ## place, "key": that button's key (full_map.gd `_on_acted`), "next": the
 ## story's next chapter, "stars": how much happens in it (quest_appeal.gd), "stage": how far a job left in the middle got (0: not begun), so START says CONTINUE}.
 
