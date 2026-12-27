@@ -20,6 +20,11 @@ them with tools/sector_weight.json:
 
 SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, pieces 2, 64 KiB).
 
+2026-12-27, house batch 2 joined on batch 1 (#2194, #2216, #2217, #2219, #2221, #2224, #2222; a cloud bake of the joined
+branch): the sectors it touched are recorded again as they bake together. All 120 sectors go 8580 -> 8578 nodes, 6703 ->
+6703 pieces, 290.3 -> 302.4 MB. The largest rises over batch 1: s_-2_1 4456291 -> 6576805 bytes (Aleje and Nowy Swiat's
+streets share it), s_-1_-2 4832284 -> 6082330, s_-1_0 6407982 -> 7475354, s_-1_1 4608099 -> 5650547.
+
 2026-12-27, house batch 1 joined on the squares' ground (#2180, #2187, #2190, #2192, #2195, #2205, #2212, #2215 on
 #2197; a cloud bake of the joined branch): each house PR had recorded its sectors without the ground and without its
 neighbours, so the twenty it touched are recorded again as they bake together. All 120 sectors go 8553 -> 8580 nodes,
@@ -77,9 +82,23 @@ s_0_-1 2905105 -> 5161563 (+78 %), s_0_-2 3733357 -> 4671978, s_1_-1 3363643 -> 
 balconies and roofs of their own in place of plain walls; nodes and pieces stay inside the slack. Load time on the
 phone is not measured.
 
+2026-12-27, Nowy Świat, Chmielna, Szpitalna, Krucza, Wspólna and Hoża (173 street-set houses and the Ministry of
+Agriculture): five sectors recorded in bytes only, a cloud bake: s_-1_-1 5273530 -> 5955989, s_-1_0 6115583 -> 7415542,
+s_-1_1 4483250 -> 5586295, s_-2_0 9391019 -> 10408608, s_-2_1 4247312 -> 5735723 (+11 to +35 %): roofs, windows and
+balconies of their own in place of plain LoD2 walls. Nodes and pieces stay within the record.
+
+2026-12-26, Arkadia and Dworzec Gdański: three sectors recorded in bytes only (a cloud bake): s_-4_-6 1207785 -> 1346030,
+s_-5_-5 2363780 -> 2659844, s_-5_-6 731464 -> 966118. The mall's real roof, the station, Słomińskiego's houses and the
+Inflancka estate stand there in place of plain walls. At most two pieces more each; --probe: 156 -> 162 draw calls by
+Gdański Business Center, 153 -> 157 by the station.
+
 2026-12-25, the first race's houses (street set nowogrodzka, #2087): s_-1_0 recorded in bytes only, 5278887 -> 6115583
 (+16 %, CI's bake): Bracka and the east half of Nowogrodzka with windows, balconies and roofs of their own in place
 of plain LoD2 walls. One node and one piece more (106 and 87), inside the slack; --probe shows no new draw calls.
+
+2026-12-26, the Marszałkowska squares (#2194): s_-4_0 recorded in bytes only, 4191498 -> 4654036 (+11 %, CI's
+bake): Złota west of Jana Pawła II with windows, balconies and roofs of its own in place of plain LoD2 walls.
+Nodes and pieces stay inside the slack.
 
 2026-12-24, Karowa and the riverbank joined: s_0_-3 recorded in bytes only, 1483196 -> 1637554 (+10 %, a cloud
 bake of the joined branch): the glass front of Elektrownia, the bank at Skwer Cubryny and the two Leszczyńska
@@ -115,6 +134,11 @@ landmark mesh, and the square's granite lawn edge adds 40 triangles to the masts
 2026-12-04, row 79: the fresh integrated bake measured s_-3_2 at 56 nodes, 40 pieces and
 2127009 bytes (up from 54, 39 and 2025208). The campus sector packs the Elektrotechniki,
 Fizyki and Nowa Kreślarnia replacement meshes, including their facade and night geometry.
+2026-12-27, Krakowskie Przedmieście by Copernicus and the University (a cloud bake): s_-1_-2 3810578 -> 5399689 bytes
+(+42 %), s_-2_-1 4006988 -> 4578373 (+14 %), s_-2_-2 3330387 -> 3688443 (+11 %), s_-2_-3 5037078 -> 5730017 (+14 %).
+The street's palaces, tenements and campus houses are whole models in the sectors' landmark meshes in place of LoD2
+walls with a window grid; one to five nodes and pieces more each, inside the slack.
+
 2026-12-04: recorded s_-3_3 at 40 nodes (up from 36; pieces and bytes within the record). The low
 walls (tools/object_types.py v7, PR #1302) class two of its lines S, a plaster wall at (-1274, 1728)
 and a tram railing at (-1296, 1621): a wall the game can break is built as its own breakable body,
@@ -262,6 +286,11 @@ CI's own bake). Galeria Wileńska's west end in its real tiers, the block at Cyr
 metro's glass entrances join the sector's existing landmark and prop meshes, so no new nodes or pieces;
 the view at the crossing went from 134 to 136 draw calls.
 
+2026-12-27, the houses behind Aleje Jerozolimskie, Centralna to Marszałkowska (PR #2219): s_-2_1 recorded in bytes
+only, 4247312 -> 5005584 (+18 %, CI's bake): sixty houses with windows, balconies and roofs of their own and six
+office blocks in place of plain LoD2 walls. No new nodes or pieces. Joined with map batch 3 it bakes to 5149520.
+The probe at four places counts at most one draw call more in each pass.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record
@@ -290,6 +319,11 @@ sector's one landmark mesh; the probe on the crossing counts 137 draw calls befo
 from a bake of the branch; main's own bake of the two is within 1 % of the old record, so all of it is the
 thirty dressed houses and the museum. The added pieces are the 128 m tiles their walls now fill. The probe
 beside the museum (-2150, -1700) counts 114 draw calls before and 116 after, 45 in the main pass both times.
+
+2026-12-27, the houses round Plac Teatralny (PR #2224), bytes only: s_-2_-3 5630656 (from 5037078, +12 %) and
+s_-3_-2 2930565 (from 2645609, +11 %). Most of it was in main already, unrecorded because it stayed under 10 %:
+main at fd2b3aae bakes to 5424528 and 2820344. The houses add 3.8 % and 3.9 % to that: windows, doors and roofs
+of their own in the sectors' landmark tiles (about 10k triangles more in s_-2_-3).
 """
 import json
 import os

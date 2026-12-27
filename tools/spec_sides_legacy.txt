@@ -12,7 +12,6 @@ anna.md
 architektura.md
 archiwum_agad.md
 arkada.md
-arkadia.md
 arte_praga.md
 artes_liberales.md
 astoria.md
@@ -62,7 +61,6 @@ brzeska_east_south.md
 brzeska_west_north.md
 brzeska_west_south.md
 brzozowski.md
-bulwary.md
 bulwary_basen.md
 burke.md
 bursa_6.md
@@ -82,9 +80,7 @@ concept_tower.md
 crown_point.md
 crown_square.md
 crown_tower.md
-cst.md
 cyfryzacja.md
-czapski.md
 czestochowska.md
 dekalog_estate.md
 deloitte_house.md
@@ -105,7 +101,6 @@ dominikanie.md
 dosir.md
 dsp.md
 duch.md
-dworzec_gdanski.md
 dworzec_wodny.md
 dzieciatka.md
 dziekanka.md
@@ -120,7 +115,6 @@ foksal.md
 forest.md
 fort_legionow.md
 franciszkanki_piwna.md
-gbc.md
 generation_park_xz.md
 gfk_polonia.md
 gis.md
@@ -128,7 +122,6 @@ gmach_chemii.md
 gmach_technologii_chemicznej.md
 graniczna_a.md
 graniczna_b.md
-grob.md
 grodzicki.md
 grzybowska_park.md
 harczyk.md
@@ -234,10 +227,8 @@ m17.md
 m18.md
 m19.md
 m2.md
-m20.md
 m21.md
 m23.md
-m24.md
 m25.md
 m26.md
 m28.md
@@ -267,7 +258,6 @@ mercure_centrum.md
 mercure_grand.md
 meridian.md
 metropoint.md
-mf.md
 mickiewicz.md
 mik.md
 miloserdzie.md
@@ -286,7 +276,6 @@ motel_one.md
 moxy_city.md
 mpw.md
 mpwik.md
-msn.md
 muzeum_etnograficzne.md
 muzeum_niepodleglosci.md
 muzeum_zoologii.md
@@ -315,13 +304,11 @@ ostrogski.md
 oxygen.md
 palac_blanka.md
 palac_bruhla.md
-palac_jablonowskich.md
 palac_lubomirskich.md
 palac_pod_blacha.md
 palac_prymasowski.md
 palac_sapiehow.md
 palac_saski.md
-palace.md
 pallotyni.md
 pallotyni_dom.md
 park_avenue.md
@@ -329,18 +316,15 @@ pasaz_muranow.md
 pasaz_saski.md
 patelnia.md
 pauza_ochota.md
-pavilions.md
 pawilony.md
 pereca.md
 petyskus.md
 pge_hq.md
 piotr_pawel.md
-pko_marszalkowska.md
 plac_centralny.md
 plac_north_1930.md
 plac_pilsudskiego.md
 plac_zamkowy_north.md
-plater49.md
 plaza_przystan.md
 plebania_augustyn.md
 plebania_florian.md
@@ -435,9 +419,6 @@ sienkiewicza3.md
 sienkiewicza4.md
 sienna_center.md
 siostry_milosierdzia_zytnia.md
-slabs.md
-slominskiego5.md
-slominskiego7.md
 sluzki_dom_generalny.md
 smolna38.md
 sobieski.md
@@ -452,7 +433,6 @@ stadion_pkp.md
 stalowa_north.md
 stalowa_south_east.md
 stalowa_south_west.md
-staszic.md
 stolowka_pw.md
 stratos.md
 strzelnica_legia.md
@@ -466,12 +446,10 @@ szkola_biznesu.md
 szpital_praski.md
 szpitalna5.md
 tapczan.md
-tarasy.md
 targowa33a.md
 targowa_east.md
 targowa_west_81.md
 targowa_west_83.md
-teatr.md
 teatr_polski.md
 teppera_duckerta.md
 tides.md
@@ -488,7 +466,6 @@ unique.md
 uokik.md
 urzad_marszalkowski.md
 urzad_miasta.md
-urzad_telekom.md
 usc_praga.md
 uw_kampus.md
 v_tower.md
@@ -499,7 +476,6 @@ warsaw_towers.md
 wcc.md
 wcf.md
 wedel.md
-wiecha.md
 wiecha_swieta.md
 wiejska_row.md
 wilenska_north_inzynierska.md
@@ -512,7 +488,6 @@ wilenska_south_west.md
 wise_point.md
 wiselka.md
 wizytki.md
-wizytki_klasztor.md
 wola_center.md
 wsa.md
 wschodnia.md

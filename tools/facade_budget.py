@@ -24,6 +24,7 @@ import sys
 COST = {
     "casement": (6, 0, ""),            # bare; +2 sill, +2 surround, +2..6 bars: use casement_dressed
     "casement_dressed": (12, 0, ""),   # frame, lip, pane, sill and a cross of bars
+    "hooded_pane": (4, 0, ""),        # +4 hood, +2 mullion
     "home_window": (4, 2, "sashes"),   # +2 sill
     "proud_window": (34, 2, "sashes"),  # +8 with a hood
     "proud_block": (6, 0, ""),         # +2 with a lid
@@ -36,6 +37,8 @@ COST = {
     "french_balcony_glass": (38, 0, ""),
     "loggia": (10, 0, ""),
     "deep_loggia": (10, 0, "the opening, floor and ceiling are the caller's"),
+    "panel_loggias": (4, 6, "stack returns, before glazing and the four triangles per shared floor band"),
+    "panel_loggia_stack": (8, 10, "one mixed-front loggia column, per storey"),
     "balcony_run": (20, 0, ""),
     "balcony_pickets": (6, 2, "pickets including returns"),
     "balcony_balusters": (12, 4, "balusters across the front and returns"),
@@ -45,20 +48,29 @@ COST = {
     "shade": (2, 0, ""),
     "shop_band": (2, 2, "bays"),
     "shopfront": (10, 0, ""),
+    "shop_awning": (2, 0, ""),
     "u_window": (22, 0, ""),
     "display_window": (8, 0, ""),    # shop glass split at the transom, with a door mullion
     "letters": (0, 2, "merged pixel rectangles"),
     "canopy": (14, 0, ""),
     "sloped_canopy": (12, 2, "coloured fascias"),
     "corbel_run": (0, 4, "brackets"),
+    "pleated_canopy": (4, 10, "folds"),
     "raked_lattice_canopy": (116, 0, ""),
+    "roof_service_well": (18, 2, "extra deck corners"),
+    "cooling_row": (10, 16, "units"),
+    "hedge_planter": (20, 0, ""),
+    "play_deck": (60, 0, ""),
     "bent_duct": (60, 0, ""),
     "gateway": (12, 0, ""),
+    "blind_arch": (28, 0, ""),
+    "figure_relief": (3, 0, ""),
     "open_portal": (58, 36, "trim sets"),
     "arcade": (4, 6, "openings"),
     "open_arcade": (14, 26, "openings"),
     "arcade_piers": (0, 0, ""),        # a query for the piers' footprints, draws nothing
     "oriel": (12, 8, "floors"),
+    "bowed_oriel": (8, 52, "floors"),
     "lesenes": (0, 2, "strips"),
     "fluted_lesenes": (0, 12, "pilasters"),  # with the default 3 flutes
     "metope_frieze": (4, 2, "metopes"),
@@ -70,12 +82,18 @@ COST = {
     "joints": (0, 2, "lines"),
     "stair_strip": (2, 2, "floors"),
     "ribbon": (4, 2, "bays"),
+    "ribbon_ring": (0, 2, "edge-ribbon pairs"),
     "curtain_grid": (2, 2, "panes"),
+    "fin_curtain": (0, 8, "fin bays"),  # 4–5 a fin, up to 4 per facet/storey and 2 a glass run
+    "panel_screen_ring": (0, 22, "facets"),
     "curtain": (2, 2, "panes and mullions"),
+    "hotel_curtain": (2, 2, "piers and twice the floor count"),
     "slotted_wall": (12, 10, "slots"),
     "ring_spandrels": (12, 22, "arc segments"),
     "raked_curtain": (2, 2, "panes"),   # +6 a fin
+    "flagstones": (0, 2, "cells"),
     "slab_cladding": (0, 2, "slabs"),
+    "faceted_ashlar": (0, 2, "squares"),
     "check_film": (0, 1, "cells"),
     "louvre_curtain": (42, 2, "panes and mullions"),
     "standing_seam": (2, 2, "strips"),
@@ -84,6 +102,9 @@ COST = {
     "solar_rack": (88, 12, "panels"),
     "chimney": (12, 0, ""),
     "depot_bays": (14, 22, "bays"),
+    "intake": (2, 2, "blades"),
+    "cafe_awning": (6, 0, ""),
+    "glass_vault": (24, 12, "ribs"),  # one third for a straight gable
     "shed_lantern": (22, 0, ""),
     "roof_parapet": (24, 0, ""),
     "panes": (2, 0, ""),               # kit_panes: one bare lit pane
@@ -92,7 +113,8 @@ COST = {
     "archivolt": (4, 2, "arch segments"),  # subtract the legs for a head alone
     "arch_jambs": (4, 0, ""),
     "arch_glass": (6, 0, ""),
-    "oculus": (12, 0, ""),
+    "oculus": (24, 0, ""),
+    "hex_oculus": (12, 0, ""),
     "bracket_lantern": (111, 0, ""),
     "arch_wall": (2, 24, "arches"),    # 4 segments, one face; +16 an arch with `back`
     "arch_lattice": (0, 2, "bars"),

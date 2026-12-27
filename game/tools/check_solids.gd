@@ -335,9 +335,30 @@ const TOTAL := 43589
 ## 346009e5, in (3, -1), (2, -1) and (1, -1): landmark +1214 (own walls, the podium's kerb, mast feet, car park gates) in
 ## place of lod2 -1154, building -80, small_building -80, pocket -198 and fence -8 (now soft): 42132 → 41826 (-306),
 ## `--record`; CI's fresh bake compares the paths.
+## 2026-12-26 the squares by the Palace and Marszałkowska (#2194), all in (-2, 0): the obelisks, the market and the slabs
+## behind Domy Centrum stand on their own rings in place of the map's boxes and LoD2 walls: lod2 -1209, small_building
+## -134, pocket -104, building -80, landmark +298: 42132 → 40903 (-1229), `--record`; CI's fresh bake compares the paths.
+## 2026-12-27 a landmark's wall goes in 4 m pieces where the ground dips under it (landmarks/common.gd `_collide`): a car
+## drove in below the straight foot. 42132 → 42250 (+118), landmark class only, in (-2, 0), (-2, 1) and (0, 0).
+## 2026-12-27 Nowy Świat, Chmielna, Szpitalna, Krucza, Wspólna and Hoża (eight street sets, 173 houses): they stand on
+## their own clean rings in place of the old LoD2 walls and blocks: 42132 → 39466 (-2666), `--record` on a fresh bake
+## of the branch, the runtime and the baked sectors the same.
+## 39466 → 39502 (+36): Żyletkowiec's row of piers is solid along its six street fronts (2026-12-27).
+## 39502 → 39623 (+121, class pocket only, in three of the six sectors): the houses of every street set hand their outline to
+## _bridge_pockets, so their notches and slits are closed for a sliding car (check_stuck_spots PT-7).
+## 2026-12-27 the houses behind Aleje, Centralna to Marszałkowska (street sets nowogrodzka_zachod and wspolna, landmarks/
+## aleje_*.gd), all in (-2, 1): clean rings in place of LoD2 runs: lod2 -3958, landmarks +1475, pocket -204, small
+## buildings -8: 42132 → 39437 (-2695), `--record` with and without them (TOTAL not measured again).
+## 2026-12-27 the left bank's boulevards (#2222), in (1, -1) and (2, -1): quay walls, rails, seat ends and the moored
+## barges by Kopernik and on Solec stop a car, their mapped wall lines go (city_barriers.gd SITE_WALLS):
+## 42132 → 42262 (+130), this check's own count on the branch; CI's fresh bake compares the paths.
 ## 2026-12-27 house batch 1 joined on the squares' ground: the three changes above add up exactly, -1471 -306 -550
 ## (#2215, #2212, #2192, #2205 and #2180 move no face in SECTORS): 49458 → 47131, `--record` on a fresh bake.
-const TOTAL_TYPED := 47131
+## 2026-12-27 house batch 2 joined on batch 1, by sector: (-2, 1) -3935 (Aleje and Nowy Świat's streets), (-2, 0) -2231
+## (the squares by the Palace), (3, -1) +272, (1, -1) +164 (the boulevards), (0, 0) +10, (2, -1) +2. The parts alone add up
+## to -6185; the join is 467 faces more, 272 of them pockets at Saska Kępa: #2217 gives every street set its pocket walls,
+## and batch 1's sets get them only here: 47131 → 41413 (-5718), `--record` on a fresh bake.
+const TOTAL_TYPED := 41413
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).
