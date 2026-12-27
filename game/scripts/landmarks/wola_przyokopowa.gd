@@ -12,7 +12,7 @@ const WP_SITES := [
 	["wp_3120", &"_build_wp_okopowa", [Vector2(-2991, -121)]],
 	["wp_4380_4381", &"_build_wp_tenement", [Vector2(-2951, 83), Vector2(-2929, 86)]],
 	["wp_3139_3140", &"_build_wp_low_range", [Vector2(-2917, 75), Vector2(-2922, 65)]],
-	["wp_3118", &"_build_wp_service_house", [Vector2(-2972, -36)]],
+	["wp_3118", &"_build_wp_showroom", [Vector2(-2972, -36)]],
 	["wp_12045", &"_build_wp_new_east", [Vector2(-2978, 46)]],
 	["wp_9679", &"_build_wp_new_west", [Vector2(-3006, 50)]],
 	["wp_4377", &"_build_wp_hall", [Vector2(-3102, 91)]],
@@ -30,11 +30,24 @@ const WP_OLD_ROOF_CENTRES := {
 const WP_CHALK := Color("#e0ded7")
 const WP_GRAVEL := Color("#8c8e90")
 const WP_PLANT := Color("#70797b")
-const WP_PITCH_WALL := Color("#d7d2c6")
+const WP_PITCH_WALL := Color("#e2dac5")
+const WP_COURT_PLASTER := Color("#c5beb1")
+const WP_PEACH := Color("#d2b49b")
+const WP_BRICK := Color("#805447")
 const WP_BLUE_ROOF := Color("#72879c")
-const WP_PITCH_RAIL := Color("#969394")
+const WP_PITCH_RAIL := Color("#a6afb0")
 const WP_FLAT_DARK := 0.33
-const WP_BUFF := Color("#c4ae8a")
+const WP_POINT_WALL := {
+	"wp_2747": Color("#dcd4ba"),
+	"wp_2749": Color("#cba674"),
+	"wp_2753": Color("#b6a78b"),
+}
+const WP_POINT_WHITE := Color("#e7e6e2")
+const WP_RUST := Color("#875948")
+const WP_GRID := Color("#efeee8")
+const WP_GRID_GREY := Color("#858784")
+const WP_TIMBER := Color("#a8713f")
+const WP_CLOSED_GLASS := M_PAVILION + 0.96875
 const WP_SLATE := Color("#50555a")
 const WP_DARK := Color("#515255")
 const WP_SLAB := Color("#5f6163")
@@ -129,9 +142,9 @@ func _build_wp_pitched(site: Dictionary) -> void:
 		long = kit_ccw(Geometry2D.merge_polygons(long, projection)[0])
 		ring = kit_ccw(Geometry2D.merge_polygons(ring, projection)[0])
 		gables.append(_w(u, -1.21))
-	_prism(long, _g - 0.8, eave, WP_PITCH_WALL, WP_BLUE_ROOF, M_STONE, M_STONE)
-	_prism(west, _g - 0.8, west_eave, WP_PITCH_WALL, WP_BLUE_ROOF, M_STONE, M_STONE)
-	_prism(end, _g - 0.8, end_eave, WP_PITCH_WALL, WP_BLUE_ROOF, M_STONE, M_STONE)
+	_prism(long, _g - 0.8, eave, WP_COURT_PLASTER, WP_BLUE_ROOF, M_STONE, M_STONE)
+	_prism(west, _g - 0.8, west_eave, WP_COURT_PLASTER, WP_BLUE_ROOF, M_STONE, M_STONE)
+	_prism(end, _g - 0.8, end_eave, WP_COURT_PLASTER, WP_BLUE_ROOF, M_STONE, M_STONE)
 	# The long east ridge, the larger west corner hip and the lower return.
 	_hip(11.9, 6.45, 21.3, 6.6, eave, 4.0, WP_BLUE_ROOF)
 	_hip(40.9, 12.56, 7.95, 12.75, eave, 5.6, WP_BLUE_ROOF.darkened(0.11))
@@ -149,44 +162,81 @@ func _build_wp_pitched(site: Dictionary) -> void:
 		kit_peak_dormer(_w(u, 1.9), -_b, eave + 1.13, 1.68, 1.22, 0.60, WP_BLUE_ROOF)
 	for u: float in [1.5, 9.0, 17.0, 25.0, 31.0]:
 		kit_chimney(u, 6.45, eave + 3.72, 1.3, WP_PITCH_WALL, 0.72)
-	var sills := _wp_sills(_g + 1.5, 2.95, 7)
-	_wp_pitched_sides(long, ring, sills, -inward)
-	_wp_pitched_sides(west, ring, sills, -inward)
-	_wp_pitched_sides(end, ring, sills.slice(0, 6), -inward)
+	_wp_pitched_sides(long, ring, eave, 7, -inward)
+	_wp_pitched_sides(west, ring, west_eave, 7, -inward)
+	_wp_pitched_sides(end, ring, end_eave, 5, -inward)
 	_collide(ring)
 
 
 ## Each front has its own flat ranks. The home part varies curtains and blinds within the lit flats.
-func _wp_home_bay(u: float, y: float, h: float, hw: float, frame: Color) -> void:
+func _wp_home_bay(u: float, y: float, h: float, hw: float, frame: Color, sashes := [1.0]) -> void:
 	var flat := unpack_pane(_lit_flat(u, y))
-	kit_home_window(u, y, h, hw, [1.0], frame, PAL_GLASS_DARK, flat.y)
+	kit_home_window(u, y, h, hw, sashes, frame, PAL_GLASS_DARK, flat.y)
 
 
-func _wp_pitched_sides(part: PackedVector2Array, whole: PackedVector2Array, rows: Array, street: Vector2) -> void:
+func _wp_pitched_sides(part: PackedVector2Array, whole: PackedVector2Array, eave: float,
+		floors: int, street: Vector2) -> void:
 	var joints := _wp_joints(part, whole)
+	var rows := _wp_sills(_g + 4.35, 2.86, floors)
 	for i in part.size():
 		var a := part[i]
 		var b := part[(i + 1) % part.size()]
 		var width := a.distance_to(b)
-		if width < 2.72 or (a + b) * 0.5 in joints:
+		if width < 0.10 or (a + b) * 0.5 in joints:
 			continue
 		var normal := _out(part, a, b)
 		kit_front_out(a, b, normal)
 		kit_flat(6.0, true, WP_FLAT_DARK) # Profile: flats_warm
-		var street_range := normal.dot(street) > 0.95 and width > 20.0
-		var axes := kit_rhythm(0.45, width - 0.45, [1, 1.5, 1, 1.25, 1.7, 1, 1.35, 1.7, 1.1, 1]
-				if street_range else _wp_equal_bays(width, 2.65))
+		var south := normal.dot(street) > 0.95
+		var center := south and width > 25.0
+		_kquad(0.0, width, _g - 0.77, _g + 3.35, 0.026, WP_BRICK)
+		if south or width < 1.6:
+			_kquad(0.0, width, _g + 3.35, eave, 0.026, WP_PEACH if center else WP_PITCH_WALL)
+		if width < 2.72:
+			continue
+		kit_face(0.027)
+		var axes := kit_rhythm(0.45, width - 0.45, _wp_equal_bays(width, 2.8))
+		if center:
+			# Four stacks between the gables, with a plain window between each pair.
+			axes = kit_rhythm(0.65, width - 0.65, [0.9, 2.45, 0.9, 1, 0.85, 2.45, 0.9, 1, 0.9])
+			kit_door(width * 0.09, _g, 2.75, 1.35, WP_BRICK.darkened(0.2), WP_PITCH_WALL)
+			kit_door(width * 0.19, _g, 2.75, 1.35, WP_BRICK.darkened(0.2), WP_PITCH_WALL)
+			kit_shop_band(width * 0.27, width - 0.40, _g + 0.28, _g + 2.92, 4.4, PAL_GLASS_DARK, 0.0)
 		for k in axes.size():
-			var u: float = axes[k]
-			var stack := k in [1, 4, 7] if street_range else axes.size() > 2 and k % 3 == 1
-			for i_row in rows.size():
-				var sill: float = rows[i_row]
-				var balcony := stack and i_row > 0
-				if balcony:
-					var half := 1.35 if street_range else 0.99
-					kit_balcony_run(u - half, u + half, sill - 0.74, Rail.SOLID, WP_PITCH_RAIL,
-							WP_PITCH_RAIL.darkened(0.12), 1.26 if street_range else 0.95)
-				_wp_home_bay(u, sill - 0.65 if balcony else sill, 2.10 if balcony else 1.45, 0.62, WP_JOINERY)
+			var u := axes[k]
+			if not center:
+				_wp_home_bay(u, _g + 1.03, 1.55, 0.57, WP_JOINERY)
+			for sill: float in rows:
+				if center and k in [1, 3, 5, 7]:
+					var wide := k in [1, 5]
+					_wp_pitched_stack(u, sill - 0.80, 3.0 if wide else 1.20)
+					_wp_home_bay(u, sill - 0.70, 2.06, 1.96 if wide else 0.67, WP_JOINERY,
+							[1, 1, 1, 1] if wide else [1, 1])
+				else:
+					_wp_home_bay(u, sill, 1.40, 0.66, WP_JOINERY)
+			if center and k in [1, 3, 5, 7]:
+				var half := 3.0 if k in [1, 5] else 1.20
+				_kbox(u - half, u + half, 0.02, 1.28, eave - 0.13, eave - 0.04,
+						Color("#aebfc6"), M_GLASS_ROOF)
+
+
+func _wp_pitched_stack(u: float, y: float, half: float) -> void:
+	var depth := 1.50 if half > 2.0 else 1.14
+	var cut := 0.56 if half > 2.0 else 0.72
+	var slab := _lpoly([[u - half, -0.02], [u + half, -0.02],
+		[u + half, 0.47], [u + half - cut, depth], [u - half + cut, depth], [u - half, 0.47]])
+	_prism(slab, y - 0.20, y, WP_PITCH_WALL, WP_PITCH_WALL, M_STONE, M_STONE)
+	_mode = M_STONE
+	for i in range(1, slab.size()):
+		var a := slab[i]
+		var b := slab[(i + 1) % slab.size()]
+		var out := _out(slab, a, b)
+		_wall(a, b, y, y + 0.67, out, WP_PITCH_WALL)
+		_wall(a, b, y + 0.95, y + 1.02, out, WP_PITCH_RAIL)
+		if i == 3:
+			_wall(a, b, y + 0.77, y + 0.83, out, WP_PITCH_RAIL)
+		var at := a.lerp(b, 0.16)
+		_wall(at, at + (b - a).normalized() * 0.056, y + 0.67, y + 0.95, out, WP_PITCH_RAIL)
 
 
 func _wp_equal_bays(width: float, pitch: float) -> Array:
@@ -217,14 +267,98 @@ func _build_wp_courtyard_north(site: Dictionary) -> void:
 		_lbox(u, 6.7, 1.4, 1.05, y_east, y_east + 0.94, WP_PLANT)
 	_lbox(-7.9, 14.63, 9.5, 0.38, y_west, y_west + 0.43, WP_PLANT.darkened(0.12))
 	_lbox(15.8, 8.15, 9.4, 0.37, y_east, y_east + 0.46, WP_PLANT.darkened(0.12))
-	# The long sides are dark bands of wide windows and shallow glass balconies; the two ends are bare
-	# white render in the 3D view, and stay so.
-	var look := {"h": 1.62, "hw": 0.98, "pitch": 2.75, "frame": WP_PLANT, "flat": 6.0, "lean": true, "every": 2,
-			"rail": Rail.GLASS, "rail_colour": PAL_GLASS_STEEL, "slab": WP_CHALK, "depth": 0.9, "first": 1}
-	var ends: Array = [Vector2(-3088.3, 1.0), Vector2(-3042.6, -20.7)]
-	kit_plain_sides(west, _wp_sills(_g + 1.15, 2.95, 8), look, ends + _wp_joints(west, ring))
-	kit_plain_sides(east, _wp_sills(_g + 1.15, 2.95, 9), look, ends + _wp_joints(east, ring))
+	var ends: Array = [(outline[0] + outline[1]) * 0.5, (outline[2] + outline[3]) * 0.5,
+		(outline[8] + outline[9]) * 0.5]
+	_wp_court_skin(west, ring, ends, 7, outline)
+	_wp_court_skin(east, ring, ends, 8, outline)
+	# The balcony plans return around each north-west corner, leaving the west end wall bare.
+	for edge: int in [3, 7]:
+		kit_front_out(outline[edge], outline[5 if edge == 3 else 8], Vector2.UP)
+		var corner := _front_w
+		var deck := _lpoly([[corner - 3.75, -0.06], [corner - 0.09, -0.06], [corner - 0.09, -1.38],
+			[corner + 0.94, -1.38], [corner + 0.94, 1.72], [corner - 3.75, 1.72]])
+		for y: float in _wp_sills(_g + 6.50, 2.95, 6):
+			_prism(deck, y - 0.21, y, WP_GRID, WP_GRID, M_STONE, M_STONE)
+			kit_terrace_rail(deck, y, 1.05, WP_GLASS_RAIL, PAL_ALUMINIUM, 0.075, [2, 3, 4, 5])
+	kit_front_out(outline[7], outline[8], Vector2.UP)
+	var terrace := _lrect(Rect2(2.3, -0.06, 13.7, 1.71))
+	var terrace_y := _g + 3.54
+	_prism(terrace, terrace_y - 0.27, terrace_y, WP_GRID, WP_GRID, M_STONE, M_STONE)
+	kit_terrace_rail(terrace, terrace_y, 1.05, WP_GLASS_RAIL, PAL_ALUMINIUM, 0.075, [1, 2, 3])
+	for u: float in [3.5, 7.7, 12.1, 15.2]:
+		_lbox(u, 0.91, 0.56, 0.39, terrace_y, terrace_y + 0.27, WP_GRID_GREY)
+		_lbox(u, 0.91, 0.47, 0.33, terrace_y + 0.27, terrace_y + 0.56, Color("#66734d"))
+	_kquad(1.15, 16.4, _g - 0.1, terrace_y - 0.27, 0.034, WP_GRID_GREY.darkened(0.20))
+	kit_face(0.034)
+	kit_door(9.75, _g - 0.04, 2.52, 2.63, WP_CHARCOAL, Color("#555852"))
+	kit_shop_band(1.42, 6.3, _g + 0.12, _g + 3.09, 2.45, PAL_GLASS_DARK, 0.0)
+	kit_shop_band(17.4, _front_w - 0.62, _g + 0.12, _g + 3.09, 3.35, PAL_GLASS_DARK, 0.0)
 	_collide(ring)
+
+
+func _wp_court_skin(part: PackedVector2Array, whole: PackedVector2Array, ends: Array,
+		floors: int, photo := PackedVector2Array()) -> void:
+	var blank := ends + _wp_joints(part, whole)
+	for i in part.size():
+		var a := part[i]
+		var b := part[(i + 1) % part.size()]
+		var width := a.distance_to(b)
+		if width < 2.65:
+			continue
+		var closed := false
+		for at: Vector2 in blank:
+			if Geometry2D.get_closest_point_to_segment(at, a, b).distance_to(at) < 0.75:
+				closed = true
+				break
+		if closed:
+			continue
+		var timber := false
+		var mid := (a + b) * 0.5
+		for edge: int in [4, 5, 6, 7]:
+			if not photo.is_empty() and Geometry2D.get_closest_point_to_segment(
+					mid, photo[edge], photo[edge + 1]).distance_to(mid) < 0.24:
+				timber = true
+				break
+		kit_front_out(a, b, _out(part, a, b))
+		kit_flat(6.0, true, WP_FLAT_DARK) # Profile: flats_warm
+		var end := _w(width, 0.0)
+		var west_corner := timber and _b.y < -0.8 and end.distance_to(photo[3]) < 0.42
+		var corner := west_corner or (timber and _b.y < -0.8 and end.distance_to(photo[7]) < 0.42)
+		# The simplified north wall includes the short, blank return at edge 3.
+		var span := minf(width, _local(photo[4]).x) if west_corner else width
+		var count := maxi(1, roundi(span / (3.2 if timber else 3.6)))
+		var cell := span / count
+		var sills := _wp_sills(_g + 3.50, 2.95, floors)
+		var piers: Array = []
+		for k in range(1, count):
+			piers.append(cell * k)
+		kit_pier_slots(piers, sills.front(), sills.back() + 2.55, 0.29, 0.119, WP_GRID, false)
+		for row in floors:
+			var y: float = sills[row]
+			kit_ledge(0.065, span - 0.065, y - 0.20, 0.30, WP_GRID, 0.15)
+			for col in count:
+				var left := cell * col + 0.145
+				var right := cell * (col + 1) - 0.145
+				var pattern := (col + row * 2 + floori(col / 3.0)) % 5
+				var flip := pattern in [1, 2]
+				var pane := left + 0.43 if flip else right - 0.43
+				_kquad(left, right, y + 0.10, y + 2.75, 0.029, WP_GRID_GREY)
+				if corner and col == count - 1 and row > 0 and row < 7:
+					kit_face(0.029)
+					_wp_home_bay((left + right) * 0.5, y + 0.14, 2.30, (right - left) * 0.39,
+							WP_MULLION, [1, 1, 1])
+					kit_face(0.0)
+					continue
+				if timber:
+					var wood := left + 0.99 if flip else right - 0.99
+					var panel_half := 0.20 + 0.055 * pattern
+					_kquad(wood - panel_half, wood + panel_half, y + 0.11, y + 2.74, 0.057, WP_TIMBER)
+				_kquad(pane - 0.31, pane + 0.31, y + 0.43 + 0.11 * pattern, y + 2.52, 0.084,
+						PAL_GLASS_DARK, _lit_flat(pane, y + 0.8))
+		kit_ledge(0.065, span - 0.065, sills.back() + 2.75, 0.26, WP_GRID, 0.15)
+		if not timber:
+			for u: float in kit_rhythm(0.27, width - 0.27, _wp_equal_bays(width, 3.6)):
+				_wp_home_bay(u, _g + 0.88, 1.62, 0.53, WP_JOINERY)
 
 
 func _build_wp_courtyard_south(site: Dictionary) -> void:
@@ -248,13 +382,11 @@ func _build_wp_courtyard_south(site: Dictionary) -> void:
 	for box: Vector4 in [Vector4(4, 43, 1.7, 2.1), Vector4(8, 51, 1.6, 2.0),
 			Vector4(18, 43, 3.1, 2.2), Vector4(13, 47, 1.15, 1.7)]:
 		_lbox(box.x, box.y, box.z, box.w, y_head, y_head + 1.18, WP_PLANT)
-	# As its twin to the north: dark bands along the yard, bare white ends.
-	var look := {"h": 1.62, "hw": 0.98, "pitch": 2.75, "frame": WP_PLANT, "flat": 6.0, "lean": true, "every": 2,
-			"rail": Rail.GLASS, "rail_colour": PAL_GLASS_STEEL, "slab": WP_CHALK, "depth": 0.9, "first": 1}
+	# Carry the north block's simpler grid around the yard and keep the documented south end.
 	var ends: Array = [Vector2(-3040.4, 11.8), Vector2(-3040.9, 18.9), Vector2(-3079.4, 28.5),
 			(outline[13] + outline[14]) * 0.5]
-	kit_plain_sides(leg, _wp_sills(_g + 1.15, 2.95, 9), look, ends + _wp_joints(leg, ring))
-	kit_plain_sides(head, _wp_sills(_g + 1.15, 2.95, 10), look, ends + _wp_joints(head, ring))
+	_wp_court_skin(leg, ring, ends, 8)
+	_wp_court_skin(head, ring, ends, 9)
 	# Grzybowska's oblique photo resolves the upper stack next to the south-west
 	# pier. The trees mask the base and the rest of that end.
 	kit_front_out(outline[13], outline[14], _out(outline, outline[13], outline[14]))
@@ -276,8 +408,9 @@ func _build_wp_point(site: Dictionary) -> void:
 	var ring: PackedVector2Array = kit_ccw(_simplify(site["zone"][0], 0.19))
 	_g = _ground_under(ring)
 	var top := _g + 33.4
-	_prism(ring, _g - 0.8, top, WP_BUFF, WP_SLATE, M_STONE, M_STONE)
-	_parapet(ring, top, 0.46, WP_BUFF.lightened(0.18))
+	var wall: Color = WP_POINT_WALL[site["key"]]
+	_prism(ring, _g - 0.8, top, wall, WP_SLATE, M_STONE, M_STONE)
+	_parapet(ring, top, 0.46, wall.lightened(0.18))
 	# The longest east edge has the same orientation on all three blocks.
 	var edge := 0
 	var length := 0.0
@@ -293,27 +426,50 @@ func _build_wp_point(site: Dictionary) -> void:
 	var tan := Color("#a1917e")
 	_lbox(length * 0.50, -8.8, 9.3, 1.75, top, top + 1.92, tan, M_STONE, WP_SLATE.lightened(0.12))
 	_lbox(length * 0.82, -8.8, 1.10, 1.75, top, top + 0.85, tan, M_STONE, WP_SLATE)
-	# Eleven low floors. The long sides carry rust-brown balconies, the ends a pale stack with white ones.
+	# Eleven low floors. The short faces read as horizontal panels with a taller centre light.
 	var sills := _wp_sills(_g + 2.35, 2.8, 11)
 	# This block's face origins deal fewer early-evening lit flats from the same profile.
 	var dark := 0.22 if site["key"] == "wp_2753" else WP_FLAT_DARK
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
-		var width := kit_front_out(a, b, _out(ring, a, b))
+		var normal := _out(ring, a, b)
+		var width := kit_front_out(a, b, normal)
 		kit_flat(5.5, true, dark) # Profile: panel_estate
-		var long_side := width > 20.0
-		var rail := Color("#7d5648") if long_side else WP_CHALK
-		var axes := kit_rhythm(0.7, width - 0.7, _wp_equal_bays(width, 3.0 if long_side else 2.6))
+		_kquad(0.0, width, _g - 0.77, _g + 0.60, 0.028, WP_BRICK.darkened(0.17))
+		if absf(normal.y) > 0.7 and width > 12.0:
+			_wp_point_end(width, sills, normal.y > 0.0 and site["key"] == "wp_2749")
+			continue
+		var rail := WP_RUST if site["key"] == "wp_2749" else wall.darkened(0.16)
+		var axes := kit_rhythm(0.7, width - 0.7, _wp_equal_bays(width, 3.0))
 		for k in axes.size():
 			var u: float = axes[k]
 			for row in sills.size():
 				var sill: float = sills[row]
 				var balcony := row > 0 and k % 3 == 1
 				if balcony:
-					kit_balcony_run(u - 1.03, u + 1.03, sill - 0.82, Rail.SOLID, rail, WP_BUFF.darkened(0.12))
+					kit_balcony_run(u - 1.03, u + 1.03, sill - 0.82, Rail.SOLID, rail, wall.darkened(0.12))
 				_wp_home_bay(u, sill - 0.72 if balcony else sill, 2.07 if balcony else 1.35, 0.78, WP_CHALK)
 	_collide(ring)
+
+
+func _wp_point_end(width: float, sills: Array, rust_loggia: bool) -> void:
+	# u runs from the viewer's left to right on an outward-facing facade.
+	for row in sills.size():
+		var sill: float = sills[row]
+		var has_loggia := rust_loggia and row > 0
+		_kquad(width * 0.16, width * 0.83, sill - 0.06, sill + 1.31, 0.031, WP_POINT_WHITE)
+		kit_face(0.07)
+		_wp_home_bay(width * 0.277, sill, 1.25, width * 0.106, WP_POINT_WHITE, [1, 1, 1])
+		_wp_home_bay(width * (0.683 if has_loggia else 0.729), sill, 1.25, width * 0.093, WP_POINT_WHITE, [1, 1])
+		_kquad(width * 0.457, width * 0.548, sill - 0.74, sill + 1.31, 0.057, Color("#8f9699"))
+		_wp_home_bay(width * 0.503, sill - 0.16, 1.43, width * 0.033, WP_POINT_WHITE, [1, 1])
+		if has_loggia:
+			var u := width * 0.83
+			_kquad(u - 0.76, u + 0.76, sill - 0.67, sill + 1.26, 0.061, WP_DARK)
+			_wp_home_bay(u, sill - 0.55, 1.75, 0.65, WP_RUST)
+			kit_balcony_run(u - 0.78, u + 0.78, sill - 0.71, Rail.SOLID, WP_RUST, WP_RUST.darkened(0.16), 0.46)
+		kit_face(0.0)
 
 
 func _build_wp_okopowa(site: Dictionary) -> void:
@@ -570,30 +726,96 @@ func _build_wp_low_range(site: Dictionary) -> void:
 	_collide(rear)
 
 
-func _build_wp_service_house(site: Dictionary) -> void:
+func _build_wp_showroom(site: Dictionary) -> void:
 	var outline: PackedVector2Array = site["zone"][0]
 	var ring := kit_ccw(_simplify(outline, 0.085))
 	_g = _ground_under(ring)
+	kit_front(outline[17], outline[18])
+	var split := _front_w
+	var west := _wp_slice(ring, Rect2(-12.0, -2.0, 12.0, 24.0))
+	var middle := _wp_slice(ring, Rect2(0.0, -2.0, split, 24.0))
+	var corner := _wp_slice(ring, Rect2(split, -2.0, 12.0, 24.0))
+	var render := Color("#d8dbd6")
+	var roof := Color("#555c65")
+	var steel := Color("#272a30")
+	_wp_showroom_roof(west, render, roof)
+	_prism(middle, _g - 0.8, _g + 7.7, render, roof, M_STONE, M_STONE)
+	_prism(corner, _g - 0.8, _g + 7.7, steel, roof, M_STONE, M_STONE)
+	# Keep the roof plant in its original frame.
 	kit_front(outline[18], outline[19])
+	_lbox(-6.9, 7.4, 1.25, 1.0, _g + 11.03, _g + 12.1, WP_PLANT)
 	kit_night("public_dark")
 	kit_flat(0.0) # Profile: public_dark
-	var cut := _lpoly([[-18.0, -2.0], [-2.7, -2.0], [0.4, 18.0], [-18.0, 18.0]])
-	var main: PackedVector2Array = Geometry2D.intersect_polygons(ring, cut)[0]
-	var low: PackedVector2Array = Geometry2D.clip_polygons(ring, cut)[0]
-	var roof := Color("#555c65")
-	_prism(kit_ccw(_simplify(main, 0.08)), _g - 0.8, _g + 11.5, Color("#d9dbd5"), roof, M_STONE, M_STONE)
-	_prism(kit_ccw(_simplify(low, 0.08)), _g - 0.8, _g + 7.7, Color("#868b88"), roof, M_STONE, M_STONE)
-	_lbox(-6.9, 7.4, 1.25, 1.0, _g + 11.5, _g + 12.1, WP_PLANT)
-	var look := {"h": 1.35, "hw": 0.7, "pitch": 2.7, "frame": WP_CHALK, "sill": true}
-	main = kit_ccw(_simplify(main, 0.08))
-	low = kit_ccw(_simplify(low, 0.08))
-	kit_plain_sides(main, _wp_sills(_g + 1.5, 3.3, 3), look, _wp_joints(main, ring))
-	kit_plain_sides(low, _wp_sills(_g + 1.5, 3.3, 2), look, _wp_joints(low, ring))
+	var look := {"h": 2.02, "hw": 1.0, "pitch": 3.7, "frame": steel, "lean": true, "lights": false}
+	kit_plain_sides(west, _wp_sills(_g + 0.80, 3.41, 3), look,
+			_wp_joints(west, ring) + [(outline[15] + outline[16]) * 0.5])
+	var floor_glow := pack_pane(PANE_RETAIL, 0.16, 0.74)
+	kit_front_out(outline[15], outline[16], Vector2.UP)
+	for y: float in _wp_sills(_g + 0.68, 3.41, 3):
+		kit_curtain_grid(_front_w * 0.285, _front_w * 0.715, [y, y + 2.20], 1, PAL_GLASS_DARK, steel,
+				[], floor_glow, 0.084, 0.11, y < _g + 2.0)
+	kit_front_out(outline[17], outline[18], Vector2.UP)
+	kit_curtain_grid(0.53, _front_w - 0.44, [_g + 0.30, _g + 3.40, _g + 6.71], 4,
+			PAL_GLASS_DARK, steel, [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)],
+			floor_glow, 0.09, 0.15)
+	for edge: int in [18, 19, 0]:
+		var a := outline[edge]
+		var b := outline[(edge + 1) % outline.size()]
+		var w := kit_front_out(a, b, _out(outline, a, b))
+		kit_curtain_grid(0.14, w - 0.14, [_g + 0.17, _g + 3.39], maxi(2, roundi(w / 1.85)),
+				PAL_GLASS_DARK, steel, [], floor_glow, 0.095, 0.10, true)
+		kit_curtain_grid(0.14, w - 0.14, [_g + 4.17, _g + 6.47], maxi(2, roundi(w / 1.75)),
+				PAL_GLASS_DARK, steel)
+		_kquad(0.07, w - 0.07, _g + 3.39, _g + 4.17, 0.076, steel.lightened(0.07))
+		_kquad(0.035, w - 0.035, _g + 6.55, _g + 7.69, 0.031, Color("#8a8c8d"))
+	# Two steel arms run from the building to the free-standing corner post.
+	var nose := outline[19] + Vector2(1.74, -1.80)
+	var beam_y := _g + 7.29
+	var near_north := outline[18].lerp(outline[19], 0.09)
+	var arms := PackedVector2Array([near_north, nose, outline[19].lerp(outline[0], 0.78)])
+	for strip: PackedVector2Array in Geometry2D.offset_polyline(arms, 0.26, Geometry2D.JOIN_MITER, Geometry2D.END_BUTT):
+		_prism(kit_ccw(strip), beam_y - 0.26, beam_y + 0.26, steel, steel, M_STONE, M_STONE)
+		_soffit(strip, beam_y - 0.26, steel)
+	for post: Vector2 in [nose, near_north.lerp(nose, 0.12)]:
+		_beam(Vector3(post.x, _g - 0.13, post.y), Vector3(post.x, beam_y - 0.25, post.y), 0.34, steel)
+	kit_front_out(outline[19], outline[0], Vector2.RIGHT)
+	for i in 3:
+		var u := 1.45 + i * 1.08
+		var v := 4.06 + i * 0.32
+		var y := _g + 8.43 - 0.21 * i
+		_kbox(u - 0.035, u + 0.035, v - 0.035, v + 0.035, _g - 0.38, y, PAL_ALUMINIUM)
+		for side: float in [-1.0, 1.0]:
+			_wall(_w(u, v), _w(u, v + 0.89), y - 2.74, y - 0.12, side * _a, Color("#393245"))
 	_collide(ring)
 
 
+func _wp_showroom_roof(west: PackedVector2Array, render: Color, roof: Color) -> void:
+	var top := _g + 11.5
+	var raised := PackedVector3Array()
+	_prism(west, _g - 0.8, top - 0.80, render, WP_NO_CAP, M_STONE)
+	for at: Vector2 in west:
+		raised.append(Vector3(at.x, top - clampf((at.y + 42.8) * 0.055, 0.0, 0.79), at.y))
+	_mode = M_STONE
+	for i in west.size():
+		var j := (i + 1) % west.size()
+		var a := raised[i]
+		var b := raised[j]
+		var out := _out(west, west[i], west[j])
+		_quad(Vector3(a.x, top - 0.80, a.z), Vector3(b.x, top - 0.80, b.z), b, a,
+				Vector3(out.x, 0.0, out.y), render)
+	var triangles := Geometry2D.triangulate_polygon(west)
+	for i in range(0, triangles.size(), 3):
+		var a := raised[triangles[i]]
+		var b := raised[triangles[i + 1]]
+		var c := raised[triangles[i + 2]]
+		var normal := (b - a).cross(c - a).normalized()
+		_tri(a, b, c, normal if normal.y > 0.0 else -normal, roof,
+				Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, -1.0)
+
+
 func _build_wp_new_east(site: Dictionary) -> void:
-	var ring: PackedVector2Array = kit_ccw(_simplify(site["zone"][0], 0.09))
+	var outline: PackedVector2Array = site["zone"][0]
+	var ring := kit_ccw(_simplify(outline, 0.09))
 	_g = _ground_under(ring)
 	kit_front(ring[0], ring[1])
 	kit_night("flats_warm")
@@ -603,52 +825,82 @@ func _build_wp_new_east(site: Dictionary) -> void:
 	_soffit(ring, _g + 3.3, WP_CHALK.darkened(0.28))
 	for part: PackedVector2Array in site["plinths"]:
 		var plinth := kit_ccw(_simplify(part, 0.055))
-		_prism(plinth, _g - 0.85, _g + 3.3, WP_CHARCOAL, WP_GRAVEL, M_STONE, M_STONE)
+		var south := _centre(part).y > 56.0
+		_prism(plinth, _g - 0.85, _g + 3.3, WP_GRID if south else WP_CHARCOAL, WP_GRAVEL, M_STONE, M_STONE)
+		if not south:
+			for edge: int in [7, 9]:
+				var a := part[edge]
+				var b := part[edge + 1]
+				var w := kit_front_out(a, b, _out(part, a, b))
+				kit_curtain_grid(0.11, w - 0.11, [_g + 0.07, _g + 2.43, _g + 3.26],
+						maxi(2, roundi(w / 1.58)), Color("#4e5d61"), WP_MULLION)
 		_collide_low(plinth, 3.3)
+	# A freestanding slatted gate spans the mapped gap between the two bases.
+	var gate := kit_front_out(Vector2(-2974.34, 58.88), Vector2(-2973.47, 52.62), Vector2.RIGHT)
+	kit_railing(0.0, gate, _g - 0.02, _g + 2.0, WP_CHARCOAL, 0.19, 0.074)
+	for u: float in [0.07, gate * 0.50, gate - 0.07]:
+		_kbox(u - 0.055, u + 0.055, -0.13, 0.11, _g - 0.16, _g + 2.06, WP_CHARCOAL)
+	_collide_span(_lrect(Rect2(0.0, -0.07, gate, 0.14)), _g - 0.16, _g + 2.06)
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
+		var normal := _out(ring, a, b)
 		if a.distance_to(b) > 2.6:
-			var width := kit_front_out(a, b, _out(ring, a, b))
+			var width := kit_front_out(a, b, normal)
+			if normal.y > 0.88:
+				for slot: Vector3 in [Vector3(0.22, 16.4, 6.2), Vector3(0.48, 5.9, 7.8), Vector3(0.76, 22.6, 7.55)]:
+					var u := width * slot.x
+					_kquad(u - 0.068, u + 0.068, _g + slot.y, _g + slot.y + slot.z, 0.031, WP_MULLION)
+				continue
 			kit_night("flats_warm")
 			kit_flat(6.4, true, WP_FLAT_DARK)
-			_wp_checker(width, _g + 3.3, 3.04, 9)
+			_wp_checker(width, _g + 3.3, 3.04, 9, 2)
 	kit_roof_parapet_ring(ring, _g + 30.72, _g + 31.35, WP_CHALK, WP_CHALK.lightened(0.05), 0.4)
 	_wp_new_plant(ring, _g + 30.72)
 	_collide_span(ring, _g + 3.3, _g + 6.0)
 
 
-## The new block's front (Street View, April 2026): a pale frame of slabs and piers, filled storey
-## by storey in turn with a charcoal panel and its French window or with a loggia behind a glass
-## rail. The two lowest storeys have the frame in charcoal too.
-func _wp_checker(width: float, y: float, step: float, floors: int) -> void:
+## The two blocks share a grid, with charcoal window cells and recessed glazed loggias.
+func _wp_checker(width: float, y: float, step: float, floors: int, dark_rows: int, wide_loggias := false) -> void:
 	var count := maxi(1, roundi(width / 3.25))
 	var cell := width / count
-	var axes: Array = []
-	for k in range(1, count):
-		axes.append(cell * k)
 	var front := 0.42
 	for row in floors:
 		var at := y + step * row
-		var frame := WP_CHARCOAL if row < 2 else WP_CHALK
+		var frame := WP_CHARCOAL if row < dark_rows else WP_GRID
 		var low := at + 0.16
 		var high := at + step - 0.14
-		kit_ledge(0.0, width, at - 0.14, 0.3, frame, front + 0.05)
-		for k in count:
+		kit_ledge(0.06, width - 0.06, at - 0.14, 0.3, frame, front + 0.05)
+		var k := 0
+		while k < count:
 			var left := cell * k + 0.16
-			var right := cell * (k + 1) - 0.16
+			var loggia := (k + row) % 2 == 0
+			var double := wide_loggias and loggia and k + 1 < count and (row + k * 2) % 5 == 2
+			var next := k + (2 if double else 1)
+			var right := cell * next - 0.16
 			var u := (left + right) * 0.5
-			if (k + row) % 2 == 0:
+			if loggia:
 				kit_deep_loggia(left, right, low, high, front, 0.05, WP_CHALK.darkened(0.12), WP_MULLION,
 						PAL_GLASS_DARK, _lit_flat(u, at + 1.0))
-				_kquad(left, right, low, low + 1.0, front - 0.04, WP_GLASS_RAIL)
-				continue
-			_kquad(left, right, low, high, front - 0.1, WP_CHARCOAL)
-			var pane := right - 0.12 - minf(1.25, (right - left) * 0.45)
-			_kquad(pane, right - 0.12, low + 0.1, high - 0.25, front - 0.07, PAL_GLASS_DARK, _lit_flat(u, at + 1.0))
-			_kquad(pane - 0.04, right - 0.08, low + 0.05, low + 0.95, front - 0.04, WP_GLASS_RAIL)
-	kit_pier_slots(axes, y, y + step * 2.0, 0.32, front, WP_CHARCOAL, false)
-	kit_pier_slots(axes, y + step * 2.0, y + step * floors, 0.32, front, WP_CHALK, false)
+				if double:
+					_kquad(u - 0.025, u + 0.025, low + 0.1, high - 0.05, 0.17, WP_MULLION)
+				_kquad(left, right, low, low + 1.0, front - 0.04, WP_GLASS_RAIL, WP_CLOSED_GLASS)
+				_kquad(left, right, low + 0.96, low + 1.02, front - 0.01, WP_MULLION)
+			else:
+				_kquad(left, right, low, high, front - 0.10, WP_CHARCOAL)
+				var pane := right - 0.12 - minf(1.25, (right - left) * 0.45)
+				_kquad(pane, right - 0.12, low + 0.1, high - 0.25, front - 0.07,
+						PAL_GLASS_DARK, _lit_flat(u, at + 1.0))
+				_kquad(pane - 0.04, right - 0.08, low + 0.05, low + 0.95, front - 0.04,
+						WP_GLASS_RAIL, WP_CLOSED_GLASS)
+			if next < count:
+				var pier := frame
+				if row < dark_rows and next % 4 in [1, 2]:
+					pier = WP_GRID
+				# The loggia cheeks already close the sides of the pier.
+				_kquad(right, right + 0.32, low, high, front, pier)
+			k = next
+	kit_ledge(0.06, width - 0.06, y + step * floors - 0.14, 0.25, WP_GRID, front + 0.05)
 
 
 ## Two short rows of plant and a stair head on a new block's deck.
@@ -669,12 +921,16 @@ func _build_wp_new_west(site: Dictionary) -> void:
 	kit_night("flats_warm")
 	kit_flat(6.0, true) # Profile: flats_warm
 	_prism(ring, _g - 0.85, _g + 27.4, WP_CHALK, WP_GRAVEL.darkened(0.07), M_STONE, M_STONE)
-	# Newer than the 3D view: narrower windows and dark balcony screens than next door, an assumption.
-	kit_ledge_ring(ring, _g + 3.35, 0.24, WP_SLATE, 0.12)
-	kit_plain_sides(ring, _wp_sills(_g + 4.5, 2.9, 8), {"h": 1.6, "hw": 0.7, "pitch": 2.5, "frame": WP_MULLION,
-			"flat": 6.0, "lean": true, "every": 3, "rail": Rail.SCREEN, "rail_colour": WP_SLATE,
-			"slab": WP_CHALK.darkened(0.1), "depth": 1.1, "balcony": 1.24})
-	kit_plain_sides(ring, [_g + 0.55], {"h": 2.3, "hw": 1.1, "pitch": 3.1, "frame": WP_MULLION, "lean": true})
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		kit_flat(6.0, true, WP_FLAT_DARK) # Profile: flats_warm
+		if width > 2.1:
+			_wp_checker(width, _g + 0.35, 2.99, 9, 0, true)
+		kit_face(-0.16)
+		kit_railing(0.13, width - 0.13, _g + 27.61, _g + 28.26, WP_CHARCOAL, 2.25, 0.055)
+	kit_roof_parapet_ring(ring, _g + 27.42, _g + 27.64, WP_CHARCOAL, WP_SLATE, 0.30)
 	_collide(ring)
 
 
@@ -686,12 +942,32 @@ func _build_wp_hall(site: Dictionary) -> void:
 	kit_night("industrial")
 	kit_flat(0.0) # Profile: industrial
 	var roof := Color("#777c80")
-	var wall := Color("#a5afaf")
+	var wall := Color("#a9cfe6")
 	var low_y := _g + 4.3
 	_prism(ring, _g - 0.65, low_y, wall, roof, M_STONE, M_STONE)
-	kit_barrel_roof(Rect2(-0.50, 0.1, 31.7, 11.8), low_y, 1.88, 0.90, wall, roof)
+	kit_barrel_roof(Rect2(-0.50, 0.1, 31.7, 11.8), low_y, 1.88, 0.90, Color("#c1d7df"), roof)
 	kit_barrel_roof(Rect2(-0.02, 11.93, 30.69, 9.88), low_y, 1.2, 0.0, wall, roof.darkened(0.09))
 	for u: float in [11.7, 14.1, 17.2]:
 		_lbox(u, 6.0, 0.57, 0.63, low_y + 2.70, low_y + 3.16, WP_PLANT)
-	kit_plain_sides(ring, [_g + 1.75], {"h": 1.35, "hw": 1.35, "pitch": 4.2, "frame": WP_CHALK, "lean": true})
+	var doors := Color("#39739e")
+	var done: Array = []
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		if maxf(out.x, out.y) < 0.73 or a.distance_to(b) < 5.0:
+			continue
+		done.append((a + b) * 0.5)
+		var width := kit_front_out(a, b, out)
+		var bays := kit_rhythm(0.30, width - 0.30, _wp_equal_bays(width, 4.6))
+		for k in bays.size():
+			var u := bays[k]
+			if k % 3 == 0:
+				kit_casement(u, _g + 1.69, 1.26, 1.22, WP_GRID, PAL_GLASS_DARK,
+						Bars.MULLION, false, WP_NO_CAP, false)
+			else:
+				kit_door(u, _g - 0.06, 2.75, 1.48, WP_GRID, doors)
+				_kquad(u - 1.44, u + 1.44, _g + 1.89, _g + 2.24, 0.078, doors.darkened(0.26))
+	kit_plain_sides(ring, [_g + 1.75], {"h": 1.35, "hw": 1.24, "pitch": 4.55,
+			"frame": WP_GRID, "lean": true, "lights": false}, done)
 	_collide_low(ring, 4.3)
