@@ -4148,6 +4148,7 @@ const BRISTOL_KRAK_SOUTH := Vector2(-562.4, -893.6)
 const BRISTOL_MEZZ := 6.85  # 4.6 m ground floor and 2.25 m mezzanine band
 const BRISTOL_BELT := 10.85  # main belt cornice separating rusticated base from giant order
 const BRISTOL_CORNICE := 25.2
+const BRISTOL_FOOT := 4.8  # the walls go this far under the ground floor: Karowa falls away along the side
 ## Roof heights over the foot (LoD2 roofs and the 3D view agree within 0.5 m, spec section 2).
 const BRISTOL_EAVE := 28.9  # top of the set-back zinc attic
 const BRISTOL_RIDGE := 30.0  # the seam where the street slopes meet the court slopes
@@ -4214,12 +4215,15 @@ const BRISTOL_BASE := Color("#d8d0bc")      # slightly darker rusticated ground 
 const BRISTOL_TRIM := Color("#f7f3e8")      # pale stone pilasters, cornices, surrounds, belvedere
 const BRISTOL_FRAME := Color("#3a2b22")     # dark brown wooden window frames (Up4M1ec_h300.jpg)
 const BRISTOL_DOOR := Color("#521f18")      # mahogany arched doors on Karowa (Up4M1ec_h345.jpg)
-const BRISTOL_AWNING := Color("#d6cab0")    # cream canvas cafe awnings on Krakowskie (bristol13_h060.png)
 const BRISTOL_SLATE := Color("#8e9aa6")     # light blue-grey zinc attic, pediment roofs (bristol22_h000.png)
 const BRISTOL_ZINC := Color("#b8c3cf")      # pale silver-blue zinc of the upper roofs (bo_top_frame.png)
 const BRISTOL_ATTIC := Color("#a3b1be")     # light blue-grey zinc of the set-back attic (bristol22_h315.png)
 const BRISTOL_ROOF_FLAT := Color("#9ea4a9") # mid-silver zinc of the roof steps and rims
 const BRISTOL_ANNEX_ROOF := Color("#495056") # dark membrane of the low machine roofs
+const BRISTOL_GLASS_SKY := Color("#6f8494") # the mezzanine's glass with the sky in it (Street View 2022-06)
+const BRISTOL_GLASS_SHOP := Color("#4b5a64") # the shop windows, a tone over their iron, so the bars read
+const BRISTOL_PLANTER := Color("#b4c6ae")  # sage green lattice boxes of the café garden (Street View 2022-06)
+const BRISTOL_HEDGE := Color("#4f6b3a")    # clipped hedge and trees at the entrance
 const BRISTOL_REAR := Color("#e9e6dc")      # plain white plaster of the lift block and low wing
 const BRISTOL_GLASS := Color("#2a3238")     # dark window glass
 
@@ -6068,16 +6072,25 @@ func _build_bristol(site: Dictionary) -> void:
 	_g = _ground_under(outline)
 	_mode = M_STONE
 	_holes = []  # the court is BRISTOL_COURT, measured on the 3D view: the mapped one is a third short
+	# `_g` is the lowest corner of the outline, down Karowa; Krakowskie is 3.6 m higher, and the ground
+	# floor stood under its pavement (2026-12-26). The fronts start at the street, the roof keeps LoD2's height.
+	var street: float = map.terrain_height(BRISTOL_KRAK_NORTH.x, BRISTOL_KRAK_NORTH.y)
+	street = maxf(street, map.terrain_height(BRISTOL_KRAK_SOUTH.x, BRISTOL_KRAK_SOUTH.y))
+	var squeeze := Vector2(_g + BRISTOL_CORNICE, (_g + BRISTOL_CORNICE - street) / BRISTOL_CORNICE)
+	_squeeze = squeeze
 	_bristol_mass(ring, streets)
 	_bristol_north()
+	_squeeze = Vector2.ZERO
 	_bristol_court()
 	_bristol_attic()
 	_bristol_roof()
 	_bristol_lift_block()
 	_bristol_low_wing()
+	_squeeze = squeeze
 	_bristol_krakowskie()
 	_bristol_karowa()
 	_bristol_corner(ring)
+	_squeeze = Vector2.ZERO
 	_bristol_belvedere()
 	_collide(outline)
 
@@ -6120,10 +6133,10 @@ func _bristol_mass(ring: PackedVector2Array, streets: int) -> void:
 			# The Palace side is washed with light like the streets; the party walls behind Karowa 20 are not.
 			var lit := _flood
 			_flood = lit and i < streets + 8
-			_wall(a, b, _g - 0.6, y_top, out, BRISTOL_WALL if i < streets + 8 else BRISTOL_REAR)
+			_wall(a, b, _g - BRISTOL_FOOT, y_top, out, BRISTOL_WALL if i < streets + 8 else BRISTOL_REAR)
 			_flood = lit
 			continue
-		_wall(a, b, _g - 0.6, y_belt, out, BRISTOL_BASE, street_run)
+		_wall(a, b, _g - BRISTOL_FOOT, y_belt, out, BRISTOL_BASE, street_run)
 		street_run += a.distance_to(b)
 		_mode = M_MONUMENT
 		_quad(Vector3(a.x, y_belt, a.y), Vector3(b.x, y_belt, b.y), Vector3(b.x, y_top, b.y), Vector3(a.x, y_top, a.y),
@@ -6554,17 +6567,18 @@ func _bristol_krakowskie() -> void:
 	kit_tenement_window(2.6, _g + 15.25, 2.25, 0.65, BRISTOL_FRAME, BRISTOL_TRIM, Head.GABLE, BRISTOL_GLASS, Bars.TEE)
 	kit_tenement_window(2.6, _g + 18.85, 1.75, 0.62, BRISTOL_FRAME, BRISTOL_TRIM, Head.ARCH, BRISTOL_GLASS, Bars.MULLION)
 	kit_casement(2.6, _g + 22.95, 1.0, 0.55, BRISTOL_FRAME, BRISTOL_GLASS, Bars.NONE, false)
-	# Ground floor & mezzanine shop/cafe glazing along both flanks, with sloped cream cafe awnings.
-	for u in all_flanks:
-		_bristol_shop_bay(u, 1.55, true)
-	_bristol_awning(5.3, 18.0, _g + 4.42, 1.55, 0.72)
-	_bristol_awning(27.2, 39.7, _g + 4.42, 1.55, 0.72)
+	# Ground floor and mezzanine: one wide glass front in dark iron on each side of the entrance.
+	_bristol_glazing(4.75, 17.95)
+	_bristol_glazing(27.25, 40.45)
+	_bristol_hedge(4.75, 17.2)
+	_bristol_hedge(28.0, 40.45)
 	# Rustication grooves on the stone piers of the ground and 1st upper floor (clear of ledges).
 	for px: float in [0.45, 5.0, 9.65, 13.95, 31.25, 35.55, 40.25]:
 		var hw := 0.34 if px > 1.0 and px < 40.0 else 0.38
-		kit_bands(px - hw, px + hw, _g + 0.75, _g + 4.45, 1.65, BRISTOL_BASE)
+		if px < 1.0:  # the other piers stand on the glass fronts
+			kit_bands(px - hw, px + hw, _g + 0.75, _g + 4.45, 0.62, BRISTOL_BASE)
 		kit_bands(px - hw, px + hw, _g + 7.15, _g + 10.20, 1.55, BRISTOL_BASE)
-	kit_bands(40.75, length - 0.35, _g + 0.75, _g + 4.45, 1.65, BRISTOL_BASE)
+	kit_bands(40.75, length - 0.35, _g + 0.75, _g + 6.45, 0.62, BRISTOL_BASE)
 	kit_bands(40.75, length - 0.35, _g + 7.15, _g + 10.20, 1.55, BRISTOL_BASE)
 	# Upper storeys on the six flank bays: paired dressed windows + iron balconies.
 	for i in all_flanks.size():
@@ -6602,15 +6616,11 @@ func _bristol_krak_risalit(mid: float, r0: float, r1: float) -> void:
 	_ubox(r0, r1, -0.05, proj, _g + BRISTOL_BELT, _g + BRISTOL_CORNICE - 0.08, BRISTOL_WALL)
 	kit_face(proj)
 	kit_night("hotel_grid")
-	kit_ledge(r0, r1, _g + BRISTOL_MEZZ - 0.22, 0.26, BRISTOL_TRIM, 0.22)
 	kit_ledge(r0, r1, _g + BRISTOL_BELT - 0.28, 0.34, BRISTOL_TRIM, 0.30)
 	kit_ledge(r0, r1, _g + 22.15, 0.22, BRISTOL_TRIM, 0.20)
 	_kbox(r0, r1, 0.75, proj + 0.76, _g + BRISTOL_CORNICE - 0.52, _g + BRISTOL_CORNICE + 0.04, BRISTOL_TRIM)
 	kit_shade(r0, r1, _g + BRISTOL_CORNICE - 0.52, 0.34, BRISTOL_WALL)
 	_bristol_entrance(mid)
-	# Flanking narrow ground-floor bays inside the risalit.
-	for sd: float in [-2.95, 2.95]:
-		_bristol_shop_bay(mid + sd, 0.82, true)
 	# First-floor stone balustrade balcony over the entrance canopy.
 	kit_balcony_run(mid - 2.4, mid + 2.4, _g + 7.28, Rail.SOLID, BRISTOL_TRIM, BRISTOL_TRIM, 0.92)
 	for offset: float in [-2.80, 0.0, 2.80]:
@@ -6633,23 +6643,114 @@ func _bristol_krak_risalit(mid: float, r0: float, r1: float) -> void:
 	kit_face(0.0)
 
 
-## Main Krakowskie entrance: arched doorway with warm-lit lobby glass, black iron-and-glass canopy
-## on two slim posts, dark signboard, and the gold neon BRISTOL letters (kept per spec).
+## The main entrance (Street View, June 2022): a tall round arch through both lower storeys in banded
+## stone, a fanlight over an iron-and-glass canopy on scroll brackets, a mahogany front between two stone
+## columns, lanterns, clipped trees, two flags on the balcony. The gold neon BRISTOL stands on the canopy.
 func _bristol_entrance(u: float) -> void:
 	var f := _face
-	kit_door(u, _g + 0.10, 4.15, 1.48, BRISTOL_TRIM, PAL_IRON, true)
-	_mode = M_PAVILION
-	_wall(_w(u - 1.32, f + 0.105), _w(u + 1.32, f + 0.105), _g + 0.18, _g + 3.65, _b, BRISTOL_GLASS)
-	_mode = M_STONE
-	# Black iron-and-glass entrance canopy on two posts.
-	_lbox(u, f + 1.35, 2.35, 1.35, _g + 4.16, _g + 4.40, PAL_IRON)
+	var spring := _g + 4.72
 	for side: float in [-1.0, 1.0]:
-		kit_column(u + side * 2.05, f + 2.48, _g - 0.15, _g + 4.16, PAL_IRON, 0.09)
-	# Small dark signboard with gold neon BRISTOL letters, raised cleanly above the entrance canopy.
-	_lbox(u, f + 0.10, 1.88, 0.08, _g + 5.05, _g + 5.72, Color("#241e1a"))
-	kit_face(f + 0.18)
-	kit_letters("BRISTOL", u, _g + 5.14, 0.48, Color("#ffd173"), M_LAMP)
+		var near := u + side * 2.25
+		var far := u + side * 4.25
+		kit_bands(minf(near, far), maxf(near, far), _g + 0.62, _g + 7.1, 0.62, BRISTOL_BASE)
+	# The arch: a stone surround, the dark opening with its fanlight, a keystone.
+	_arch_panel(_w(u, f), _a, _b, 2.15, _g + 0.05, spring, BRISTOL_TRIM, 0.05, M_STONE)
+	_arch_panel(_w(u, f), _a, _b, 1.62, _g + 0.05, spring, BRISTOL_DOOR, 0.08, M_STONE)
+	_arch_panel(_w(u, f), _a, _b, 1.44, _g + 4.62, spring, BRISTOL_GLASS_SKY, 0.105, M_STONE)
+	_arch_panel(_w(u, f), _a, _b, 0.62, _g + 4.62, spring, BRISTOL_DOOR, 0.125, M_STONE)
+	_arch_panel(_w(u, f), _a, _b, 0.50, _g + 4.62, spring, BRISTOL_GLASS_SKY, 0.145, M_STONE)
+	_kbox(u - 0.26, u + 0.26, f, f + 0.26, spring + 1.55, spring + 2.4, BRISTOL_TRIM)
+	# The doors: two leaves and two side lights in mahogany, glass over them.
+	for at: float in [-1.08, -0.36, 0.36, 1.08]:
+		_kquad(u + at - 0.29, u + at + 0.29, _g + 0.35, _g + 2.95, f + 0.105, BRISTOL_GLASS, M_PAVILION)
+		_kquad(u + at - 0.29, u + at + 0.29, _g + 3.12, _g + 3.95, f + 0.105, BRISTOL_GLASS, M_PAVILION)
+	for side: float in [-1.0, 1.0]:
+		kit_column(u + side * 1.92, f + 0.42, _g, _g + 4.42, BRISTOL_TRIM, 0.21)
+	_bristol_canopy(u - 3.3, u + 3.3, _g + 4.46, 2.35)
+	for side: float in [-1.0, 1.0]:
+		# Scroll brackets, a lantern under each, a clipped tree in a dark pot.
+		var at := u + side * 3.0
+		var wall := _w(at, f + 0.1)
+		var knee := _w(at, f + 0.55)
+		var tip := _w(at, f + 1.9)
+		_beam(Vector3(wall.x, _g + 2.2, wall.y), Vector3(knee.x, _g + 3.4, knee.y), 0.13, PAL_IRON)
+		_beam(Vector3(knee.x, _g + 3.4, knee.y), Vector3(tip.x, _g + 4.46, tip.y), 0.13, PAL_IRON)
+		_lbox(at, f + 1.35, 0.14, 0.14, _g + 3.5, _g + 3.86, Color("#ffd99a"), M_LAMP)
+		var pot := _w(u + side * 2.75, f + 1.05)
+		_frustum(_circle(pot, 0.27, 6), _g + 0.1, _circle(pot, 0.36, 6), _g + 0.85, Color("#2d3036"))
+		_prism(_circle(pot, 0.05, 5), _g + 0.85, _g + 1.35, Color("#5a4330"), Color(0, 0, 0, 0), M_STONE)
+		_frustum(_circle(pot, 0.22, 6), _g + 1.25, _circle(pot, 0.44, 6), _g + 1.55, BRISTOL_HEDGE.darkened(0.12))
+		_frustum(_circle(pot, 0.44, 6), _g + 1.55, _circle(pot, 0.16, 6), _g + 2.05, BRISTOL_HEDGE)
+		_cap(_circle(pot, 0.16, 6), _g + 2.05, BRISTOL_HEDGE.lightened(0.06))
+		# A flag on a slanted pole from the balcony over the entrance: Polish and the hotel's navy.
+		var foot := _w(u + side * 2.2, f + 0.85)
+		var head := _w(u + side * 2.75, f + 2.5)
+		_beam(Vector3(foot.x, _g + 8.3, foot.y), Vector3(head.x, _g + 10.0, head.y), 0.07, BRISTOL_DOOR)
+		var low := _w(u + side * 2.45, f + 1.6)
+		var cloth := [Color("#f4f2ec"), Color("#c8283a")] if side < 0.0 else [Color("#2a3452"), Color("#2a3452")]
+		for part in 2:
+			var h0 := Vector3(head.x, _g + 9.95 - 0.95 * part, head.y)
+			var l0 := Vector3(low.x, _g + 9.05 - 0.95 * part, low.y)
+			for face: float in [-1.0, 1.0]:
+				_quad(l0 + Vector3.DOWN * 0.95, h0 + Vector3.DOWN * 0.95, h0, l0, Vector3(_a.x, 0.0, _a.y) * face, cloth[part])
+	# The hotel's navy carpet.
+	_kbox(u - 1.35, u + 1.35, f + 0.5, f + 4.2, _g - 0.1, _g + 0.19, Color("#26304e"))
+	kit_face(f + 2.38)
+	kit_letters("BRISTOL", u, _g + 4.78, 0.62, Color("#ffd173"), M_LAMP)
 	kit_face(f)
+
+
+## An iron-and-glass canopy from u0 to u1, its foot at y (absolute), `depth` out of the face: a dark
+## frame with a pale glass top between ribs, and a lace fringe hanging from its edge.
+func _bristol_canopy(u0: float, u1: float, y: float, depth: float) -> void:
+	var f := _face
+	_kbox(u0, u1, f, f + depth, y, y + 0.16, PAL_IRON)
+	var panes := maxi(2, roundi((u1 - u0) / 0.95))
+	for k in panes:
+		var a := lerpf(u0, u1, (k + 0.07) / panes)
+		var b := lerpf(u0, u1, (k + 0.93) / panes)
+		_cap(kit_ccw(_lrect(Rect2(a, f + 0.1, b - a, depth - 0.24))), y + 0.175, BRISTOL_GLASS_SKY)
+	var teeth := maxi(3, roundi((u1 - u0) / 0.42))
+	for k in teeth:
+		var at := lerpf(u0, u1, (k + 0.5) / teeth)
+		_ktri(at - 0.18, y + 0.02, at + 0.18, y + 0.02, at, y - 0.24, f + depth + 0.01, PAL_IRON)
+
+
+## The glass front of the ground floor and the mezzanine from u0 to u1 (Street View, June 2022): in each
+## storey three wide panes with a narrow one between them, in dark iron with slim columns, a cream course
+## between the storeys. The mezzanine mirrors the sky.
+func _bristol_glazing(u0: float, u1: float) -> void:
+	var f := _face
+	var narrow := 0.95
+	var bar := 0.15
+	var wide := (u1 - u0 - 2.0 * narrow - 6.0 * bar) / 3.0
+	_kquad(u0, u1, _g + 0.55, _g + 4.36, f + 0.03, PAL_IRON)
+	_kquad(u0, u1, _g + 4.84, _g + 6.56, f + 0.03, PAL_IRON)
+	kit_ledge(u0 - 0.1, u1 + 0.1, _g + 4.36, 0.48, BRISTOL_TRIM, 0.16)
+	var at := u0 + bar
+	for k in 5:
+		var w := wide if k % 2 == 0 else narrow
+		_kquad(at, at + w, _g + 0.68, _g + 3.18, f + 0.06, BRISTOL_GLASS_SHOP, M_PAVILION)
+		_kquad(at, at + w, _g + 3.30, _g + 4.24, f + 0.06, BRISTOL_GLASS_SHOP, M_PAVILION)
+		_kquad(at, at + w, _g + 4.96, _g + 6.44, f + 0.06, BRISTOL_GLASS_SKY)
+		if k < 4:
+			_kbox(at + w, at + w + bar, f, f + 0.2, _g + 0.55, _g + 4.36, PAL_IRON)
+			_kbox(at + w - 0.05, at + w + bar + 0.05, f, f + 0.26, _g + 4.0, _g + 4.2, PAL_IRON)
+		if k % 2 == 0:  # the wide panes are parted in two on the ground floor
+			_kquad(at + w * 0.5 - 0.04, at + w * 0.5 + 0.04, _g + 0.68, _g + 3.18, f + 0.085, PAL_IRON)
+		at += w + bar
+
+
+## The café garden's edge: sage green lattice boxes with a clipped hedge, 2.6 m out from the glass.
+func _bristol_hedge(u0: float, u1: float) -> void:
+	var f := _face
+	var n := maxi(1, roundi((u1 - u0) / 3.2))
+	for k in n:
+		var a := lerpf(u0, u1, float(k) / n) + 0.05
+		var b := lerpf(u0, u1, float(k + 1) / n) - 0.05
+		_kbox(a, b, f + 2.6, f + 3.2, _g - 0.1, _g + 0.72, BRISTOL_PLANTER)
+		_kquad(a + 0.12, b - 0.12, _g + 0.26, _g + 0.6, f + 3.23, BRISTOL_PLANTER.darkened(0.16))
+		_kbox(a + 0.05, b - 0.05, f + 2.66, f + 3.14, _g + 0.66, _g + 1.35 + 0.08 * (k % 2), BRISTOL_HEDGE)
 
 
 ## Karowa hero front (south, 56.34 m; bristol13_h000.png, Up4M1ec_h300/345/030.jpg, PpLMSTs_h330.jpg):
@@ -6717,7 +6818,7 @@ func _bristol_karowa() -> void:
 ## pilasters, 2nd-floor balcony, and low triangular pediment over the main cornice.
 func _bristol_karowa_risalit(mid: float, r0: float, r1: float) -> void:
 	var proj := 0.36
-	_ubox(r0, r1, -0.05, proj, _g - 0.5, _g + BRISTOL_BELT, BRISTOL_BASE)
+	_ubox(r0, r1, -0.05, proj, _g - BRISTOL_FOOT, _g + BRISTOL_BELT, BRISTOL_BASE)
 	_ubox(r0, r1, -0.05, proj, _g + BRISTOL_BELT, _g + BRISTOL_CORNICE - 0.08, BRISTOL_WALL)
 	kit_face(proj)
 	kit_night("hotel_grid")
@@ -6748,7 +6849,7 @@ func _bristol_karowa_risalit(mid: float, r0: float, r1: float) -> void:
 
 
 ## Tall dark ground-floor shop/cafe opening with iron mullions and mezzanine strip above.
-func _bristol_shop_bay(u: float, hw: float, warm: bool) -> void:
+func _bristol_shop_bay(u: float, hw: float, warm: bool, upper := BRISTOL_GLASS) -> void:
 	var f := _face
 	_kquad(u - hw, u + hw, _g + 0.56, _g + 4.48, f + 0.03, PAL_IRON)
 	var glass_mode := M_PAVILION if warm else _lit(u, _g + 1.0)
@@ -6757,37 +6858,19 @@ func _bristol_shop_bay(u: float, hw: float, warm: bool) -> void:
 	_kquad(u - hw + 0.08, u + hw - 0.08, _g + 3.45, _g + 3.53, f + 0.085, PAL_IRON)
 	# Mezzanine window strip directly above the shopfront.
 	_kquad(u - hw, u + hw, _g + 4.82, _g + 6.32, f + 0.03, PAL_IRON)
-	_kquad(u - hw + 0.08, u + hw - 0.08, _g + 4.90, _g + 6.22, f + 0.06, BRISTOL_GLASS, _lit(u, _g + 5.0))
+	_kquad(u - hw + 0.08, u + hw - 0.08, _g + 4.90, _g + 6.22, f + 0.06, upper, _lit(u, _g + 5.0))
 	_kquad(u - 0.035, u + 0.035, _g + 4.90, _g + 6.22, f + 0.085, PAL_IRON)
-
-
-## Sloped cream canvas cafe awning along Krakowskie Przedmieście (bristol13_h060.png). Washed at
-## night (M_STONE_LIT; the floodlight's palace_flood lights walls only): the real canvas catches the
-## facade wash and the shop glow and reads cream (night Street View, 2023), not a dark band.
-func _bristol_awning(u0: float, u1: float, y_top: float, depth: float, drop: float) -> void:
-	var keep := _mode
-	var flood := _flood
-	_flood = false
-	_mode = M_STONE_LIT
-	var f := _face
-	var a := _w(u0, f + 0.06)
-	var b := _w(u1, f + 0.06)
-	var c := _w(u1, f + 0.06 + depth)
-	var d := _w(u0, f + 0.06 + depth)
-	var n := Vector3(_b.x * drop, depth, _b.y * drop).normalized()
-	_quad(Vector3(a.x, y_top, a.y), Vector3(b.x, y_top, b.y),
-			Vector3(c.x, y_top - drop, c.y), Vector3(d.x, y_top - drop, d.y), n, BRISTOL_AWNING)
-	_quad(Vector3(d.x, y_top - drop, d.y), Vector3(c.x, y_top - drop, c.y),
-			Vector3(c.x, y_top - drop - 0.24, c.y), Vector3(d.x, y_top - drop - 0.24, d.y),
-			Vector3(_b.x, 0.0, _b.y), BRISTOL_AWNING.darkened(0.12))
-	_flood = flood
-	_mode = keep
 
 
 ## Round-arched mahogany doorway on Karowa with optional bracketed black iron-and-glass canopy
 ## (Up4M1ec_h345.jpg, Up4M1ec_h030.jpg).
 func _bristol_arched_entry(u: float, canopy: bool) -> void:
-	kit_door(u, _g + 0.06, 4.15, 1.38, BRISTOL_TRIM, BRISTOL_DOOR, true)
+	# The doorway stands on Karowa's slope, under the ground floor's level.
+	var at := _w(u, _face + 1.0)
+	var foot := _g + 0.06
+	if _squeeze.y > 0.0:
+		foot = minf(foot, _squeeze.x - (_squeeze.x - map.terrain_height(at.x, at.y)) / _squeeze.y)
+	kit_door(u, foot, 4.15 + _g + 0.06 - foot, 1.38, BRISTOL_TRIM, BRISTOL_DOOR, true)
 	if canopy:
 		_kbox(u - 1.92, u + 1.92, _face + 0.02, _face + 1.38, _g + 4.58, _g + 4.78, PAL_IRON)
 		for sd: float in [-1.72, 1.72]:
@@ -6810,9 +6893,22 @@ func _bristol_corner(ring: PackedVector2Array) -> void:
 		var mid := length * 0.5
 		var hw := minf(1.18, mid - 0.28)
 		# Curved cafe ground floor + mezzanine glazing, dark canopy, and black mezzanine iron rail.
-		_bristol_shop_bay(mid, hw, true)
-		kit_balcony_run(0.14, length - 0.14, _g + 4.74, Rail.SCREEN, PAL_IRON, PAL_IRON, 0.60)
-		_kbox(0.14, length - 0.14, 0.04, 0.86, _g + 6.38, _g + 6.56, PAL_IRON)
+		_bristol_shop_bay(mid, hw, true, BRISTOL_GLASS_SKY)
+		if facet == 1:  # the café's way in and its name
+			_kquad(mid - 0.72, mid + 0.72, _g + 0.2, _g + 2.9, 0.14, BRISTOL_DOOR)
+			for sd: float in [-0.34, 0.34]:
+				_kquad(mid + sd - 0.24, mid + sd + 0.24, _g + 0.55, _g + 2.7, 0.165, BRISTOL_GLASS, M_PAVILION)
+			kit_face(0.12)
+			kit_letters("CAFE", mid, _g + 3.55, 0.5, Color("#ffd173"), M_LAMP)
+			kit_face(0.0)
+		for cu: float in ([0.12, length - 0.12] if facet == 2 else [0.12]):
+			kit_column(cu, 0.62, _g - 0.06, _g + 4.52, BRISTOL_TRIM.darkened(0.05), 0.24)
+		# The balcony of black iron with gilt medallions on a cream slab, the canopy with its lace.
+		kit_balcony_run(0.0, length, _g + 4.78, Rail.PICKETS, PAL_IRON, BRISTOL_TRIM, 1.05)
+		for k in 3:
+			var mu := length * (k + 0.5) / 3.0
+			_kquad(mu - 0.13, mu + 0.13, _g + 5.12, _g + 5.48, 1.12, Color("#c9a04a"))
+		_bristol_canopy(-0.3, length + 0.3, _g + 6.42 + 0.03 * (facet % 2), 1.35)  # the facets' canopies meet at the bends
 		# Rusticated 1st upper floor + curved stone balustrade balcony sitting atop the belt cornice.
 		kit_casement(mid, _g + 7.55, 2.25, minf(0.56, mid - 0.36), BRISTOL_FRAME, BRISTOL_GLASS, Bars.CROSS, true, BRISTOL_TRIM)
 		kit_balcony_run(0.14, length - 0.14, _g + BRISTOL_BELT + 0.28, Rail.SOLID, BRISTOL_TRIM, BRISTOL_TRIM, 0.90)
