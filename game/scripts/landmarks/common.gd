@@ -1101,24 +1101,40 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##   party: colour for non-open, undressed faces under a pitched roof
 ##   facades: [{at: [x,z], ...}] matches a mapped edge within 0.85 m of its anchor:
 ##       bays: [{at: fraction, width, from, to, depth, balcony}]: projecting flat window bays
-##       gable: {at, width, rise, run, windows, depth, color, rim}; arched and pediments index floors (-1 is top)
+##       gable: {at, width, rise, run, windows, depth, color, rim, shape}; shape can be "triangle"
+##       arched and pediments index floors (-1 is top); flat_windows uses two planes per casement
 ##       win2: [floor indexes, half width, height, sill]; pair: windows per bay; rhythm: bay widths
+##       rustication: [course spacing, height, groove color]; pilasters: {at: [fractions], width, base, top, depth, color}
 ##       stacks: [{at, width, from, to, depth, color, slab, every, phase}]: balcony runs by floor
 ##       loggias: like stacks, with share, slab thickness and parapet height; relief offsets the storey wall
-##       shops: {widths: [relative widths], color, awning, arches}: deep shop bays with projecting signs
+##       shops: {widths: [relative widths], color, awning, arches, signs, span}: deep shop bays with signs;
+##           signs gives fascia colours by bay, with null using the default band; span is
+##           [start fraction, end fraction] with regular ground windows outside it.
 ##       firewall: {color, stripes, above}: blind wall with pale flues rising above the eave
 ##       duct: shaft at a face fraction; band: [start fraction, end fraction, depth] for a window ribbon
 ##       course_depth: projecting storey band; wall: paint override; ground_window: one at centre
 ##       yard: [start fraction, end fraction] for upright windows; [] for a blank wall
+##       panels: [[centre fraction, width, sill, height, color, arch?]] for doors and other
+##           shallow face panels, measured from the building's foot; arch adds a rounded head.
 ##   yard: true makes unmatched faces blank. upper_glass: cladding height on styled faces.
 ##   outline_step: simplification in metres; corners: [[x, z, tangent length]]; corner_rail: [x, z, reach]
 ##   wrap: [drop, height, projection, color, repeat interval?]; setbacks: [[inset, height, glass or stone]]
 ##   setback_min: minimum part height for setbacks. A cut can supply a wall colour and a front a look override.
-##   attic: {rise, inset, step, width, height, color, rows, style, return, hip, all, sag, closed}.
+##   attic: {rise, inset, step, width, height, color, rows, style, return, hip, all, sag, closed, well}.
 ##       Face dormers override attic; belt puts them on the eave. closed makes a solid round or gabled dormer.
+##       flat_windows uses the dormer face as the window frame, with a single pane.
+##       well is a flat [x, z, ...] outline inside the ridge ring for a court recessed to eave height.
+##       deck paints a flat ridge deck separately from the sloping roof faces.
+##   roof_step: [[dx, dz], strip depth, strip rise, strip color]: a shallow lean-to on one
+##       side of a roof, below the main deck at the surveyed ridge or the roof's attic.rise.
 ##   rooflights: [{at: [x,z], groups: [count per group], width, length}]
-##   rooftop: [[kind, x, z, half length, half depth, height, color?]] parallel to the longest edge.
+##   volume_looks: [{at: [x, z], roof: color, floor: metres}] overrides either or both
+##       values on the mapped volume containing the point, after cuts.
+##   rooftop: [[kind, x, z, half length, half depth, height, color?, cap color?]] parallel to the longest edge.
 ##       Boxes, lifts and chimneys use 60% of their reserved length. chimneys: [count, color, height].
+##       For a "ring" roof exit, half length and half depth give the outer and inner radii.
+##       A "monitor" has four gables with dark vents; cap color paints its folded roof.
+## A part may supply its own `roof` colour for a separately roofed wing.
 ## Builds every part of a modern-flats site by `look`; `_g` is left at the site's ground.
 func _mf_site(site: Dictionary, look: Dictionary) -> void:
 	var parts: Array = site["parts"]
@@ -1138,8 +1154,12 @@ func _mf_site(site: Dictionary, look: Dictionary) -> void:
 		if look.get("roof_shape", "flat") == "pitched" and float(bld.get("eave", 0.0)) > 2.5 and rise >= 1.5 and rise <= 6.0:
 			h = float(bld["eave"])   # the walls stop at LoD2's eave; the roof rises to its ridge
 			roof = {"rise": rise, "open": bld.get("open", [])}
-		for vol: Array in _mf_volumes(poly, h, look):
-			_mf_part(vol[0], g, y0, g + float(vol[1]), look if vol.size() < 3 else look.merged({"wall": vol[2]}, true), roof)
+		var part_look := look
+		if bld.has("roof"):
+			part_look = look.merged({"roof": Color(bld["roof"])}, true)
+		for vol: Array in _mf_volumes(poly, h, part_look):
+			var volume_look := part_look if vol.size() < 3 else part_look.merged({"wall": vol[2]}, true)
+			_mf_part(vol[0], g, y0, g + float(vol[1]), volume_look, roof)
 		_collide(poly)
 	_mode = M_STONE
 

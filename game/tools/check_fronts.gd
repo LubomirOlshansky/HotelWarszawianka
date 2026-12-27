@@ -131,12 +131,28 @@ func _selftest(marks) -> void:
 		problems.append("selftest: an open roof on %s was not found (ROOF probe blind)" % first["key"])
 	# 3. A slab 3 m off the front (the photo-front overlay that stood off its wall).
 	_pos = rec.pos.duplicate()
-	var e := (polys[0][1] - polys[0][0]).normalized()
-	var off := Vector2(e.y, -e.x)
-	var mid := (polys[0][0] + polys[0][1]) * 0.5
-	if Geometry2D.is_point_in_polygon(mid + off * 0.2, polys[0]):
-		off = -off
-	var far := mid + off * 3.0
+	# Off a wall with free space before it: the first wall of an L-shaped house can face its own yard.
+	var far := Vector2.ZERO
+	var free := -1.0
+	for i in polys[0].size():
+		var p := polys[0][i]
+		var q := polys[0][(i + 1) % polys[0].size()]
+		var e := (q - p).normalized()
+		var off := Vector2(e.y, -e.x)
+		var mid := (p + q) * 0.5
+		if Geometry2D.is_point_in_polygon(mid + off * 0.2, polys[0]):
+			off = -off
+		var gap := INF
+		for poly in polys:
+			if Geometry2D.is_point_in_polygon(mid + off * 3.0, poly):
+				gap = -1.0
+				break
+			for j in poly.size():
+				var near := Geometry2D.get_closest_point_to_segment(mid + off * 3.0, poly[j], poly[(j + 1) % poly.size()])
+				gap = minf(gap, near.distance_to(mid + off * 3.0))
+		if gap > free + 0.01:
+			free = gap
+			far = mid + off * 3.0
 	for v: Vector3 in [Vector3(far.x, 4.0, far.y), Vector3(far.x + 0.5, 4.0, far.y), Vector3(far.x, 5.0, far.y)]:
 		_pos.append(v)
 	if _out(polys, top + OVER_TOP + 3.0).is_empty():

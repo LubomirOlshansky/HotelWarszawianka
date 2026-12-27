@@ -218,7 +218,7 @@ const BUDGET := {
 	"church_niepokalanego": 720,  # 2026-11-14: the whole Res Sacra Miser church from photos (measured 644)
 	"church_nozykow": 2900,  # 2026-11-14: the whole Nożyk Synagogue from photos (measured 2625)
 	"church_piotr_pawel": 1650,  # 2026-11-26: 3D Tiles rework: pitched transept and wings, drum balustrade, fuller dome (was 1300)
-	"church_reformowany": 1150,  # 2026-11-14: the whole neo-Gothic church and its spire from photos (measured 1020)
+	"church_reformowany": 8000,  # L3, crossed open spire and lantern over the street gable
 	"church_sw_marcin": 2400,  # 2026-11-14: the whole St Martin church and its tower from photos (measured 2043)
 	"church_trojca_praga": 1600,  # 2026-12-22: 520 to 1600, the parish house (Solec 61) joins the church: 469 church less ~35 stand-ins, ~1,050 house, a tenth margin (docs/landmarks/specs/solec.md)
 	"church_zielonoswiatkowy": 1000,  # 2026-11-14: the whole modernist Pentecostal hall from photos (measured 919)
@@ -719,7 +719,9 @@ const BUDGET := {
 	"ratusz": 7000,
 	"wojewodzki": 5000,
 	"gielda": 5500,
+	"mniszchow": 5600,
 	"bankowy_east": 4500,
+	"bank_marszalkowska": 3000,
 	"filharmonia": 6400,  # 2026-11-24: the Jasna front from the photos (arcade, doors, inscription, balustrade); was 1450
 	"teatr_polski": 760,
 	"teresy": 1100,  # 2026-12-22 basilica with aisles and the chapel, from the 3D view
@@ -857,7 +859,8 @@ const BUDGET := {
 	# Row 204
 	"ministerstwo_rozwoju": 3650, "urzad_miasta": 1900, "uokik": 2475,
 	# Row 205
-	"opera_kameralna": 1360, "central_point": 2500, "igrek": 2490,
+	# Opera east slab windows: 1120 tris in the new rows, replacing 248. Roof details fit the old slack.
+	"opera_kameralna": 2232, "central_point": 2500, "igrek": 2490,
 	"kam_brenkina": 1480, "kam_trachtenberga": 825,
 	"jp2_wschod": 7600,
 }

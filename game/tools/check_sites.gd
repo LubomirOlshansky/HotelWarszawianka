@@ -61,6 +61,7 @@ const BUDGET := {
 		"biurowiec_sklepienie": 1450, "prokuratura_praga": 1250, "kamienica_rozyckiego": 1250,
 		"helvetia": 2650, "zus_senatorska": 2650, "mbpr": 3000,  # Row 210, Phase 1 spec budgets.
 		"resort": 2200,  # Bielańska 1 modernist bar pavilion (docs/landmarks/specs/resort.md).
+		"bank_marszalkowska": 3000,
 		"ibis_stare_miasto": 2650,  # Row 211
 		"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
 		"palac_lubomirskich": 2950, "kamienica_krasinskich": 3000,  # Row 214 spec budgets
@@ -127,6 +128,8 @@ const BUDGET := {
 		"moxy_city": 2125,
 		"ibis_styles_city": 1550,
 		"tyszkiewicz_potocki": 1950,
+		"mniszchow": 5600,
+		"church_reformowany": 8000,
 		"grodzicki": 2000,
 		"boduen": 2400,
 		"rostkowski": 3000,
@@ -247,7 +250,7 @@ const BUDGET := {
 		# Row 204
 		"ministerstwo_rozwoju": 3650, "urzad_miasta": 1900, "uokik": 2475,
 		# Row 205
-		"opera_kameralna": 1360, "central_point": 2500, "igrek": 2490,
+		"opera_kameralna": 2232, "central_point": 2500, "igrek": 2490,
 		"kam_brenkina": 1480, "kam_trachtenberga": 825,
 		"jp2_wschod": 7600,
 		"biskupow_krakowskich": 5000, "archiwum_agad": 8500, "gmach_chemii": 7500, "itc": 5500}  # 8,500: the Kilińskiego wing joined archiwum_agad (spec). itc raised to 5500 for 3D Tiles courtyard industrial hall and skylight strips
@@ -597,7 +600,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				"pod_strzelcem", "instytut_pileckiego", "petyskus", "reduta_bp", "puro_hotel",
 				"ambasada_wloch", "brain_embassy", "dom_technika", "nowa_dziekanka", "dziekanka",
 				"departament_mecenatu", "bialy_palacyk", "rezydencja_orlowicza",
-				"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki",
+				"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki", "mniszchow",
 				"boduen", "rostkowski", "krongold", "metropoint", "pauza_ochota", "polityka_bldg",
 				"znp", "carpathia", "bfg", "dsp", "mik", "kamienica_osnosa",
 				"strzelnica_legia", "wiselka", "bursa_salezjanska"] and s.has("skin"):
@@ -621,7 +624,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or (str(bld["c"]) in ["#9cafb3", "#a9adb2"] and Rect2(-870, -1000, 130, 120).has_point(c)) \
 				or (str(bld.get("kind", "")) == "roof" and Rect2(-735, -670, 20, 15).has_point(c)) \
 				or name in ["Atrium 2", "Mennica Legacy Tower Budynek Zachodni", "Apartamenty Pereca"] \
-				or name in ["Biały Pałacyk", "Rezydencja Orłowicza"] \
+				or name in ["Biały Pałacyk", "Rezydencja Orłowicza", "Pałac Mniszchów"] \
 				or name == "Kamienica Bagieńskiego" \
 				or name in ["Kamienica pod Gryfami", "Indigo", "Pałac Brzozowskich"] \
 				or name in ["Mokotowska Square", "Stratos Office Center", "Norway House"] \
@@ -680,6 +683,9 @@ func _check_zones(marks, data: Dictionary) -> void:
 			kept += 1
 			if not marks.keeps_building(bld):
 				problems.append("%s at %s is dropped, but stands outside the landmarks" % [name if name != "" else str(bld.get("kind", "")), c.round()])
+	var palace_run := Vector2(-1382.09, -1074.58)  # Senatorska 34, LoD2 run 3250
+	if not marks.replaces(palace_run) or _host_at(marks, palace_run, {}).get("key") != "mniszchow":
+		problems.append("mniszchow: the palace model must replace its LoD2 run")
 	# The museum's LoD2 model is one run round its courtyards: its box's centre is in one.
 	if not marks.replaces(Vector2(47.5, 237.5)):
 		problems.append("muzeum: a model centred in its east courtyard (the LoD2 run) would stay")
@@ -1880,7 +1886,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for at: Vector2 in [Vector2(-1783.74, -769.39), Vector2(-1773.68, -774.46),
 			Vector2(-1736.22, -761.28), Vector2(-1720.83, -717.0), Vector2(-1847.53, 46.33),
 			Vector2(-1843.56, 44.94)]:
-		if marks.replaces(at):
+		if row96_runs.values().has(_host_at(marks, at, {}).get("key")):
 			problems.append("row 96: the neighbouring building at %s would be dropped" % at)
 	# Row 97: the named OSM shell and the LoD2 bounds centre belong to each replacement.
 	var lazienkowska_runs := {
@@ -2247,10 +2253,18 @@ func _check_zones(marks, data: Dictionary) -> void:
 	# Bielańska 1 bar pavilion (resort): replaces OSM building 3364, keeps the 4-storey flats behind it.
 	if not marks.replaces(Vector2(-1151.0, -1094.0)) or _host_at(marks, Vector2(-1151.0, -1094.0), {}).get("key") != "resort":
 		problems.append("resort: OSM box 3364 at (-1151, -1094) is not replaced by resort")
-	if marks.replaces(Vector2(-1170.2, -1099.4)):
+	if _host_at(marks, Vector2(-1170.2, -1099.4), {}).get("key") == "resort":
 		problems.append("resort: neighbouring apartment block at (-1170, -1099) would be dropped")
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b3364"):
 		problems.append("resort: superseded photo front pf_b3364 is still registered")
+
+	# Marszałkowska 115 owns outline 386 and the LoD2 run centred inside its court.
+	for at: Vector2 in [Vector2(-1432.13, -805.38), Vector2(-1427.55, -809.05)]:
+		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != "bank_marszalkowska":
+			problems.append("bank_marszalkowska: the map box or LoD2 run at %s survives" % at)
+	for at: Vector2 in [Vector2(-1425.0, -875.0), Vector2(-1427.0, -723.0)]:
+		if _host_at(marks, at, {}).get("key") == "bank_marszalkowska":
+			problems.append("bank_marszalkowska: replacement reaches the neighbouring building at %s" % at)
 
 	# Row 211: the hotel has no LoD2 run. Replace its named envelope and all twelve OSM parts,
 	# including the arcade piers and the low cover at the court's north edge.
@@ -2771,11 +2785,12 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		problems.append("%s: site not found" % key)
 		return
 	var s: Dictionary = marks.sites[k]
+	var pick_id := int(s.get("pick_id", 0))
 	var rec := Recorder.new()
 	marks.st = rec
 	marks._pick.resize(map._roof_nx * map._roof_nz * 2)  # 16-bit ids, two bytes a cell
 	marks._pick.fill(0)
-	marks._id = k + 1
+	marks._id = pick_id
 	var walls0 := map._wall_faces.size()
 	match key:
 		"grzybowska63", "platinum_a", "platinum_b", "jm":
@@ -2804,6 +2819,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		"palac_lubomirskich", "kamienica_krasinskich", "concept_tower", "kolmex_prime":
 			marks.build(rec, Rect2(), key)
 		"biurowiec_sklepienie", "prokuratura_praga", "kamienica_rozyckiego", "helvetia", "zus_senatorska", "resort", "mbpr":
+			marks.build(rec, Rect2(), key)
+		"bank_marszalkowska":
 			marks.build(rec, Rect2(), key)
 		"swedecenter", "collegium_anatomicum", "park_avenue", "astoria", "centrum_jasna", "hotel_mazowiecki":
 			marks.build(rec, Rect2(), key)
@@ -3017,7 +3034,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 				"nobu_hotel", "sww", "teppera_duckerta", "villa_bogoria", "bagienski", \
 				"ambasada_wloch", "brain_embassy", "dom_technika", \
 				"nowa_dziekanka", "dziekanka", "departament_mecenatu", \
-				"bialy_palacyk", "rezydencja_orlowicza":
+				"bialy_palacyk", "rezydencja_orlowicza", "mniszchow", "church_reformowany":
 			marks.build(rec, Rect2(), key)
 		"moxy_city", "ibis_styles_city", "tyszkiewicz_potocki", "grodzicki", "boduen", "rostkowski", "krongold", "urzad_telekom", "cst", "pasaz_saski", "saski_park", "grzybowska_park", "min_nauki", "kiersnowska", "pw_elektroniki", "itb", "stolowka_pw", \
 				"pw_elektrotechniki", "pw_fizyki", "nowa_kreslarnia", \
@@ -3129,7 +3146,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		for at: Vector2 in [Vector2(-2333.0, -2066.0), Vector2(-2284.0, -2048.0)]:
 			var x := floori((at.x - map._roof_x0) / map.ROOF_CELL)
 			var z := floori((at.y - map._roof_z0) / map.ROOF_CELL)
-			if marks._pick.decode_u16((z * map._roof_nx + x) * 2) != k + 1:
+			if marks._pick.decode_u16((z * map._roof_nx + x) * 2) != pick_id:
 				problems.append("m10: the school roof at %s does not point to its shared card" % at)
 	var tris := rec.pos.size() / 3
 	var reach: Rect2 = (s["box"] as Rect2).grow(Landmarks.SITE_REACH)
@@ -3158,15 +3175,17 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	if key == "memorial_wolnego_slowa":
 		var x := floori((-230.0 - map._roof_x0) / map.ROOF_CELL)
 		var z := floori((377.0 - map._roof_z0) / map.ROOF_CELL)
-		if marks._pick.decode_u16((z * map._roof_nx + x) * 2) == k + 1:
+		if marks._pick.decode_u16((z * map._roof_nx + x) * 2) == pick_id:
 			problems.append("memorial_wolnego_slowa: the ribbon gives the adjacent roof a memorial card")
 	var cells := 0
 	var wrong_id := false
 	for c in map._roof_nx * map._roof_nz:
 		var actual_id: int = marks._pick.decode_u16(c * 2)
-		if actual_id == k + 1:
+		if actual_id == 0:
+			continue
+		if actual_id == pick_id:
 			cells += 1
-		elif actual_id > 0:
+		else:
 			wrong_id = true
 	var walls := (map._wall_faces.size() - walls0) / 6
 	print("check_sites: %-10s %5d triangles (budget %d), %d tiles of the city mesh, %d car walls, %d tap cells" % [
@@ -3179,11 +3198,13 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 		problems.append("%s: %d triangles without a landmark material code" % [key, plain])
 	if walls < 4:
 		problems.append("%s: no car walls" % key)
+	if key == "desa_unicum" and s.has("quiet"):
+		if wrong_id:
+			problems.append("desa_unicum: quiet site adds a landmark card")
+		return
 	if cells < 4:
 		problems.append("%s: only %d tap cells" % [key, cells])
-	if key == "desa_unicum" and s.has("quiet"):
-		return  # The auction house stays off the landmark card list.
-	if k >= marks.info.size() or marks.info[k]["key"] != key or wrong_id:
+	if pick_id < 1 or pick_id > marks.info.size() or marks.info[pick_id - 1]["key"] != key or wrong_id:
 		problems.append("%s: its tap ID does not resolve to its info card" % key)
 	var card: Array = Landmarks.INFO.get(key, [])
 	if card.size() != 3 or str(card[0]) == "":

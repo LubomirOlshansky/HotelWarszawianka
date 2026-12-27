@@ -52,6 +52,14 @@ of plain LoD2 walls. One node and one piece more (106 and 87), inside the slack;
 bake of the joined branch): the glass front of Elektrownia, the bank at Skwer Cubryny and the two Leszczyńska
 houses. Nodes 73 and pieces 55, one more of each than before them.
 
+2026-12-27, the houses of Plac Bankowy, Senatorska, Elektoralna and Orla (a cloud bake of main, the squares' ground
+batch 3 and these houses), nodes/pieces/bytes: windows, balconies and roofs of their own in place of plain LoD2 walls,
+the Mniszech palace and the Reformed church. --probe: 0 to 4 more draw calls in three views, load memory unchanged.
+  s_-3_-2 92/73/2645609 -> 97/78/3104451 (96/77/2890280 of it without the houses)
+  s_-3_-3 94/74/3150574 -> 98/78/4014199 (98/78/3320775 without)
+  s_-4_-2 74/60/2825163 -> 85/71/4175054 (80/66/3054639 without)
+  s_-4_-3 81/63/2927005 -> 84/66/3341112 (84/66/2972247 without)
+
 2026-12-23, the boulevard by the Syrenka (site bulwar_syrenka): s_1_-2 recorded in bytes only,
 1488890 -> 2066109 (+39 %, a cloud bake of that sector on the merged branch); nodes 67 and pieces 51
 are under the record, so no new draw calls. The bytes are the plaza's 32 paving areas, the steps' and

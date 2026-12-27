@@ -1325,7 +1325,7 @@ enum Balcony { IRON, STONE, PARAPET, ROUND }
 ## What stands on a cornice (`kit_attic`): a plain parapet or a balustrade with piers.
 enum Attic { WALL, BALUSTRADE }
 ## Column orders of `kit_column`, `kit_colonnade`, `kit_portico`.
-enum Order { TUSCAN, CORINTHIAN, DORIC }
+enum Order { TUSCAN, CORINTHIAN, DORIC, FLUTED_CORINTHIAN }
 
 ## Where the current front's wall surface is in v (`kit_face`); every kit part stands on it.
 var _face := 0.0
@@ -1696,6 +1696,7 @@ func kit_rooflight(path: PackedVector2Array, y: float, half_width: float, rise: 
 ## flared capital under a square abacus; `DORIC` no base, an 8-sided fluted shaft tapering to 0.82 r
 ## (its faces alternate light and shade, so the flutes read from the camera), a flared echinus and a
 ## square abacus (the railway directorate's portico on Targowa, 2026-12-19).
+## FLUTED_CORINTHIAN has a square plinth, a shaded shaft and a pleated capital.
 func kit_column(u: float, v: float, y0: float, y1: float, col: Color, r := 0.4, order := Order.TUSCAN) -> void:
 	if order == Order.TUSCAN:
 		_column(u, v, r, y0, y1, col)
@@ -1710,6 +1711,22 @@ func kit_column(u: float, v: float, y0: float, y1: float, col: Color, r := 0.4, 
 	var cap := minf(0.9, h * 0.12)
 	var c := _w(u, v)
 	_prism(_rect(u, v, r * 1.35, r * 1.35), y0, y0 + base, col.darkened(0.04), col.darkened(0.08), M_STONE, M_STONE)
+	if order == Order.FLUTED_CORINTHIAN:
+		# Twelve alternating flutes continue up into the pleated bell under the abacus.
+		var shaft := _circle(c, r, 24)
+		var rim := _circle(c, r * 1.48, 24)
+		for i in shaft.size():
+			var a := shaft[i]
+			var b := shaft[(i + 1) % shaft.size()]
+			_wall(a, b, y0 + base, y1 - cap, _out(shaft, a, b), col if i % 2 == 0 else col.darkened(0.16))
+			if i % 2 == 1:
+				rim[i] = c.lerp(rim[i], 0.74)
+		_frustum(shaft, y1 - cap, rim, y1 - cap * 0.22, col)
+		var abacus := _rect(u, v, r * 1.55, r * 1.55)
+		_soffit(abacus, y1 - cap * 0.22, col.darkened(0.12))
+		_prism(abacus, y1 - cap * 0.22, y1, col, col.darkened(0.06))
+		_mode = keep
+		return
 	_prism(_circle(c, r, 6), y0 + base, y1 - cap, col, Color(0, 0, 0, 0), M_STONE)
 	_frustum(_circle(c, r, 6), y1 - cap, _circle(c, r * 1.5, 6), y1 - cap * 0.3, col.lightened(0.03))
 	_lbox(u, v, r * 1.55, r * 1.55, y1 - cap * 0.3, y1, col.lightened(0.05))
@@ -2046,8 +2063,10 @@ func kit_lantern(u: float, v: float, y: float, h: float, r: float, wall: Color, 
 ## front on the plan point `at` where the slope is `y` (absolute) high, 1.3 m wide and 1.5 m over the
 ## slope at the front, its base 0.8 m under it and 1.8 m deep up the slope, in `body`; a small hip cap
 ## over it; and a framed window 0.8 x 1.0 m in `trim` and `glass` (lit by chance at night). Cheeks are
-## the box's sides. Keeps the caller's frame.
-func kit_dormer(at: Vector2, out: Vector2, y: float, body: Color, trim: Color, glass := PAL_GLASS_DARK) -> void:
+## the box's sides. With segmental, a wider cross sash under a low metal hood.
+## Keeps the caller's frame.
+func kit_dormer(at: Vector2, out: Vector2, y: float, body: Color, trim: Color, glass := PAL_GLASS_DARK,
+		segmental := false) -> void:
 	var keep_o := _o
 	var keep_a := _a
 	var keep_b := _b
@@ -2058,11 +2077,20 @@ func kit_dormer(at: Vector2, out: Vector2, y: float, body: Color, trim: Color, g
 	_b = out.normalized()
 	_a = Vector2(-_b.y, _b.x)
 	_face = 0.0
-	var top := y + 1.5
-	_prism(_rect(0.0, -0.9, 0.65, 0.9), y - 0.8, top, body, Color(0, 0, 0, 0), M_STONE)
-	_frustum(_rect(0.0, -0.9, 0.78, 1.05), top, _rect(0.0, -0.9, 0.05, 0.55), top + 0.55, body.darkened(0.12),
-			body.darkened(0.16))
-	kit_window(0.0, y + 0.2, 1.0, Win.FRAMED, trim, glass, 0.4)
+	if segmental:
+		# A shallow three-facet metal hood over a white cross sash (Senatorska 34).
+		var spring := y + 1.72
+		_prism(_rect(0.0, -1.1, 0.84, 1.1), y - 0.45, spring, body, Color.TRANSPARENT)
+		var hood := _rect(0.0, -1.0, 1.0, 1.2)
+		_soffit(hood, spring, body.darkened(0.2))
+		_frustum(hood, spring, _rect(0.0, -1.0, 0.4, 1.2), spring + 0.25, body, body.lightened(0.08))
+		kit_casement(0.0, y + 0.17, 1.35, 0.5, trim, glass, Bars.CROSS, true, trim)
+	else:
+		var top := y + 1.5
+		_prism(_rect(0.0, -0.9, 0.65, 0.9), y - 0.8, top, body, Color(0, 0, 0, 0), M_STONE)
+		_frustum(_rect(0.0, -0.9, 0.78, 1.05), top, _rect(0.0, -0.9, 0.05, 0.55), top + 0.55, body.darkened(0.12),
+				body.darkened(0.16))
+		kit_window(0.0, y + 0.2, 1.0, Win.FRAMED, trim, glass, 0.4)
 	_o = keep_o
 	_a = keep_a
 	_b = keep_b
@@ -4556,7 +4584,8 @@ func kit_sampler() -> void:
 	kit_panes([1.5, 3.2, 4.8, 6.5], [g + 1.2, g + 5.1], 1.0, 1.6, glass)
 	# The east side: a Corinthian colonnade under a beam.
 	kit_front(Vector2(x0 + 48.0, z0), Vector2(x0 + 48.0, z0 - 8.0))
-	kit_colonnade(1.2, 6.8, 4, 1.4, g, g + 4.4, PAL_WHITE_STONE, 0.3, Order.CORINTHIAN)
+	kit_colonnade(1.2, 6.8, 2, 1.4, g, g + 4.4, PAL_WHITE_STONE, 0.3, Order.CORINTHIAN)
+	kit_column(4.0, 1.4, g, g + 4.4, PAL_WHITE_STONE, 0.3, Order.FLUTED_CORINTHIAN)
 	kit_ledge(0.4, 7.6, g + 4.4, 0.45, PAL_WHITE_STONE, 2.0)
 	# --- the lean parts: a modern apartment front, 24 m and five storeys, 8 m east of the pavilion ---
 	var mw := kit_front(Vector2(x0 + 56.0, z0), Vector2(x0 + 80.0, z0))
@@ -4670,6 +4699,7 @@ func kit_sampler() -> void:
 	kit_fluted_lesenes([1.0, 5.0, 9.0], g + 0.6, g + 7.8, 0.8, PAL_WHITE_STONE)
 	kit_metope_frieze(0.0, 10.0, g + 8.0, 1.1, 2.0, PAL_WHITE_STONE, PAL_GREY_STONE)
 	kit_column(5.0, 2.5, g, g + 7.0, PAL_WHITE_STONE, 0.4, Order.DORIC)
+	kit_dormer(_w(2.0, -1.0), _b, g + 10.0, PAL_ROOF_DARK, PAL_WHITE_STONE, glass, true)
 	kit_peak_dormer(Vector2(x0 + 147.0, z0 - 3.0), Vector2(0, 1), g + 10.0, 1.6, 2.0, 0.72, Color("#8a9a84"))
 	# Its back: proud piers, a frieze of shields, a cartouche, a railing and a stone ball before it.
 	kit_front(Vector2(x0 + 152.0, z0 - 6.0), Vector2(x0 + 142.0, z0 - 6.0))

@@ -6,6 +6,14 @@ func _build_profiled_front(site: Dictionary) -> void:
 
 
 func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: Dictionary, roof := {}) -> void:
+	for row: Dictionary in look.get("volume_looks", []):
+		var at: Array = row["at"]
+		if Geometry2D.is_point_in_polygon(Vector2(at[0], at[1]), poly):
+			look = look.merged({
+				"roof": Color(row["roof"]) if row.has("roof") else look["roof"],
+				"floor": float(row.get("floor", look["floor"])),
+			}, true)
+			break
 	var tiers := _mf_tiers(poly, top - g, look)
 	if tiers.is_empty():
 		super._mf_part(poly, g, y0, top, look, roof)
@@ -67,6 +75,7 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 		var yard: Array = profile.get("yard", [])
 		if not yard.is_empty():
 			_fp_yard(width * float(yard[0]), width * float(yard[1]), first, top, look)
+		_fp_panels(profile.get("panels", []), width, foot, top)
 		return true
 	var upper := g + float(look.get("upper_glass", INF))
 	if style not in ["", "blank"] and top > upper + 1.0:
@@ -84,19 +93,29 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 	var floors := maxi(0, floori((top - first - 0.2) / floor_h))
 	var base: Color = look.get("base", [wall])[0]
 	var gate: Array = look.get("gate", []) if not bridged and width > 6.0 else []
+	var rhythm: Array = profile.get("rhythm", _mf_units(width - 0.8, float(look["unit_w"]), look["unit"]))
+	var cols := kit_rhythm(0.4, width - 0.4, rhythm)
 	if profile.has("shops") and not bridged and ground > 2.0:
-		_fp_shops(width, bottom, g, first, base, profile["shops"], look)
+		var shops: Dictionary = profile["shops"]
+		var span: Array = shops.get("span", [0.0, 1.0])
+		var start := width * float(span[0])
+		var finish := width * float(span[1])
+		_fp_shops(start, finish, bottom, g, first, base, shops, look)
+		_wall(_o, _w(start, 0), bottom, first, _b, base)
+		_wall(_w(finish, 0), _w(width, 0), bottom, first, _b, base)
+		for u: float in cols:
+			var space := start - u if u < start else u - finish
+			if space > 0.25:
+				_fp_glaze_bay(u, g, ground, minf(space - 0.1, 0.85), 0, 1, look, {})
 	else:
 		_wall(_o, end, bottom, minf(first, top), _b, base)
-		if ground > 2.0 and width > 8.0:
+		if ground > 2.0 and width > 8.0 and not profile.has("panels"):
 			var mid := width * 0.5
 			if gate.is_empty():
 				kit_shop_band(0.38, width - 0.38, g + 0.6, first - 0.65, 4.25, PAL_GLASS_STEEL)
 			else:
 				kit_shop_band(0.38, mid - float(gate[0]) - 0.6, g + 0.6, first - 0.65, 4.25, PAL_GLASS_STEEL)
 				kit_shop_band(mid + float(gate[0]) + 0.6, width - 0.38, g + 0.6, first - 0.65, 4.25, PAL_GLASS_STEEL)
-	var rhythm: Array = profile.get("rhythm", _mf_units(width - 0.8, float(look["unit_w"]), look["unit"]))
-	var cols := kit_rhythm(0.4, width - 0.4, rhythm)
 	kit_flat(float(look["unit_w"]) * 0.67)
 	if profile.get("ground_window", false):
 		_fp_glaze_bay(width * 0.5, g, ground, width * 0.5 - 0.15, 0, 1, look, {})
@@ -106,11 +125,51 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 	_mf_trimmings(width, g, top, look, bridged)
 	if not gate.is_empty():
 		kit_gateway(width * 0.5, g, float(gate[1]), float(gate[0]), wall.darkened(0.12))
+	if profile.has("rustication"):
+		var courses: Array = profile["rustication"]
+		var step := float(courses[0])
+		var gate_top := g if gate.is_empty() else g + float(gate[1]) + float(gate[0]) + 0.3
+		for row in floori(float(courses[1]) / step):
+			var y := g + (row + 1) * step
+			var color := Color(courses[2])
+			if y < gate_top:
+				var middle := width * 0.5
+				var half := float(gate[0]) + 0.34
+				_kquad(0.04, middle - half, y, y + 0.045, 0.034, color)
+				_kquad(middle + half, width - 0.04, y, y + 0.045, 0.034, color)
+			else:
+				_kquad(0.04, width - 0.04, y, y + 0.045, 0.034, color)
+	if profile.has("pilasters"):
+		var piers: Dictionary = profile["pilasters"]
+		for at: float in piers["at"]:
+			kit_pilaster(width * at, g + float(piers["base"]) - 0.12, minf(top - 0.12, g + float(piers["top"]) + 0.08),
+					Color(piers["color"]), piers["width"], piers["depth"])
 	if profile.has("gable"):
 		_fp_gable(width, top, profile["gable"], look)
 	if profile.has("duct"):
 		_lbox(width * float(profile["duct"]), 0.21, 0.4, 0.37, first + 0.5, top + 0.94, Color("#aebac4"))
+	_fp_panels(profile.get("panels", []), width, foot, top)
 	return true
+
+
+func _fp_panels(panels: Array, width: float, foot: float, top: float) -> void:
+	for p: Array in panels:
+		var u := width * float(p[0])
+		var half := minf(float(p[1]) * 0.5, minf(u, width - u) - 0.06)
+		var sill := foot + float(p[2])
+		var head := minf(sill + float(p[3]), top - 0.05)
+		if half < 0.06 or head - sill < 0.08:
+			continue
+		var arch := minf(half, (head - sill) * 0.45) if p.size() > 5 and p[5] else 0.0
+		var spring := head - arch
+		var color := Color(p[4])
+		_kquad(u - half, u + half, sill, spring, 0.045, color)
+		if arch > 0.0:
+			for i in 4:
+				var a := PI * float(i) / 4.0
+				var b := PI * float(i + 1) / 4.0
+				_ktri(u, spring, u + cos(a) * half, spring + sin(a) * arch,
+						u + cos(b) * half, spring + sin(b) * arch, 0.045, color)
 
 
 func _fp_yard(start: float, end: float, first: float, top: float, look: Dictionary) -> void:
@@ -172,6 +231,8 @@ func _fp_storey(width: float, y: float, h: float, top: float, floor_i: int, floo
 			var span := _fp_span(width, bay)
 			if u > span.x + 0.3 and u < span.y - 0.3 and _fp_interval(bay, floor_i, floors):
 				face = v + float(bay["depth"])
+		if profile.has("rustication"):
+			face += 0.04
 		kit_face(face)
 		var space := minf(u, width - u) - 0.15
 		for neighbor in [i - 1, i + 1]:
@@ -220,7 +281,10 @@ func _fp_glaze_bay(u: float, y: float, h: float, space: float, k: int, floors: i
 			kit_tenement_window(x, y + sill, tall - half, half, look["frame"], trim, Head.ARCH_HOOD, PAL_GLASS_DARK, look["bars"])
 		else:
 			_kquad(x - half - 0.08, x + half + 0.08, y + sill - 0.07, y + sill + tall + 0.07, _face + 0.028, look["frame"])
-			kit_casement(x, y + sill, tall, half, look["frame"], PAL_GLASS_DARK, look["bars"], false)
+			if p.get("flat_windows", false):
+				_kquad(x - half, x + half, y + sill, y + sill + tall, _face + 0.065, PAL_GLASS_DARK, M_GLASS)
+			else:
+				kit_casement(x, y + sill, tall, half, look["frame"], PAL_GLASS_DARK, look["bars"], false)
 			if _fp_floor(p.get("pediments", []), k, floors):
 				var head := y + sill + tall + 0.15
 				_ktri(x - half - 0.09, head, x + half + 0.09, head, x, head + 0.24, _face + 0.15, look.get("heads", trim))
@@ -275,19 +339,21 @@ func _fp_recess(span: Vector2, y: float, h: float, v: float, row: Dictionary, lo
 		_kbox(u0 + 0.035, u1 - 0.035, v - 0.12, v + 0.03, low, low + float(row.get("parapet", 0.78)), front)
 
 
-func _fp_shops(width: float, bottom: float, g: float, top: float, base: Color, spec: Dictionary, look: Dictionary) -> void:
+func _fp_shops(start: float, end: float, bottom: float, g: float, top: float, base: Color, spec: Dictionary, look: Dictionary) -> void:
+	var width := end - start
 	var widths: Array = spec.get("widths", [1, 1.4, 0.85])
 	var units := _mf_units(width - 0.6, float(spec.get("repeat", 10.0)), widths)
 	var total: float = units.reduce(func(sum, w): return sum + float(w), 0.0)
-	var u := 0.3
+	var u := start + 0.3
 	var sill := g + 0.18
 	var head := top - 0.78
 	var arched: bool = spec.get("arches", false)
 	var reveal := -0.245
 	var dark := Color(spec.get("color", "#393637"))
-	_wall(_o, _w(width, 0), bottom, sill, _b, base)
-	_wall(_o, _w(width, 0), head, top, _b, base)
-	_wall(_o, _w(0.3, 0), sill, head, _b, base)
+	var signs: Array = spec.get("signs", [])
+	_wall(_w(start, 0), _w(end, 0), bottom, sill, _b, base)
+	_wall(_w(start, 0), _w(end, 0), head, top, _b, base)
+	_wall(_w(start, 0), _w(u, 0), sill, head, _b, base)
 	for k in units.size():
 		var next := u + (width - 0.6) * float(units[k]) / total
 		var half := (next - u) * 0.5
@@ -307,11 +373,14 @@ func _fp_shops(width: float, bottom: float, g: float, top: float, base: Color, s
 		if spec.has("awning") and k % 3 != 2:
 			_kbox(u + 0.14, next - 0.12, -0.04, 0.96, head - 0.05, head + 0.17, Color(spec["awning"]))
 		elif not arched:
-			_kbox(u + 0.21, next - 0.2, -0.04, 0.34, head + 0.12, head + 0.52, dark.lightened(0.25 + 0.07 * (k % 3)))
+			var fascia := dark.lightened(0.25 + 0.07 * (k % 3))
+			if k < signs.size() and signs[k] != null:
+				fascia = Color(signs[k])
+			_kbox(u + 0.21, next - 0.2, -0.04, 0.34, head + 0.12, head + 0.52, fascia)
 		u = next
-	_wall(_w(width - 0.3, 0), _w(width, 0), sill, head, _b, base)
-	_fp_deck(0.3, width - 0.3, reveal, 0.0, sill, base, Vector3.UP)
-	_fp_deck(0.3, width - 0.3, reveal, 0.0, head, base, Vector3.DOWN)
+	_wall(_w(end - 0.3, 0), _w(end, 0), sill, head, _b, base)
+	_fp_deck(start + 0.3, end - 0.3, reveal, 0.0, sill, base, Vector3.UP)
+	_fp_deck(start + 0.3, end - 0.3, reveal, 0.0, head, base, Vector3.DOWN)
 
 
 func _fp_bay(width: float, y: float, h: float, top: float, k: int, floors: int, row: Dictionary,
@@ -350,10 +419,14 @@ func _fp_gable(width: float, top: float, spec: Dictionary, look: Dictionary) -> 
 	var wall := Color(spec.get("color", look["wall"]))
 	var rim := Color(spec.get("rim", look["roof"]))
 	var face := float(spec.get("depth", 0.08))
+	var triangular: bool = spec.get("shape", "round") == "triangle"
 	var pts: Array[Vector2] = []
-	for i in 13:
-		var angle := PI * float(i) / 12.0
-		pts.append(Vector2(mid - half * cos(angle), top + rise * (0.13 + 0.87 * sin(angle))))
+	if triangular:
+		pts = [Vector2(span.x, top + 0.13), Vector2(mid, top + rise), Vector2(span.y, top + 0.13)]
+	else:
+		for i in 13:
+			var angle := PI * float(i) / 12.0
+			pts.append(Vector2(mid - half * cos(angle), top + rise * (0.13 + 0.87 * sin(angle))))
 	kit_face(face)
 	kit_silhouette(pts, top, float(spec.get("run", 3.0)) + face, wall, rim)
 	if spec.has("rim"):
@@ -361,7 +434,8 @@ func _fp_gable(width: float, top: float, spec: Dictionary, look: Dictionary) -> 
 			var a := pts[j]
 			var b := pts[j + 1]
 			_kdiag(a.x, a.y - 0.10, b.x, b.y - 0.10, 0.15, face + 0.08, rim)
-		kit_ledge(span.x, span.y, top - 0.32, 0.26, rim, 0.19)
+		if not triangular or not look.has("wrap"):
+			kit_ledge(span.x, span.y, top - 0.32, 0.26, rim, 0.19)
 	var windows := int(spec.get("windows", 0))
 	for k in windows:
 		var u := mid + (k - (windows - 1) * 0.5) * half * 1.52 / windows
@@ -397,8 +471,13 @@ func _fp_upper(width: float, low: float, high: float, look: Dictionary, glass: b
 
 func _mf_part_top(poly: PackedVector2Array, street: Array[bool], g: float, y0: float, top: float,
 		look: Dictionary, roof: Dictionary, bridged: bool) -> void:
-	var wall: Color = look["wall"]
 	var attic: Dictionary = look.get("attic", {})
+	var step_rise := float(roof.get("rise", attic.get("rise", 0.0)))
+	if step_rise > 0.12 and look.has("roof_step") and _fp_stepped_roof(poly, top, step_rise, look):
+		if bridged:
+			_soffit(poly, y0, (look["wall"] as Color).darkened(0.3))
+		return
+	var wall: Color = look["wall"]
 	var slope := street.duplicate()
 	var mansard: bool = look.get("roof_shape") == "mansard"
 	var rise := float(attic.get("rise", roof.get("rise", look.get("roof_rise", 3.0) if mansard else 0.0)))
@@ -427,10 +506,17 @@ func _mf_part_top(poly: PackedVector2Array, street: Array[bool], g: float, y0: f
 		else:
 			_parapet(poly, top, 0.52, wall)
 	else:
+		var well := kit_ccw(_pts(attic.get("well", [])))
+		var has_well := well.size() >= 3 and Array(well).all(func(p: Vector2): return Geometry2D.is_point_in_polygon(p, ring))
 		var sag := float(attic.get("sag", 0.0))
-		_mf_roof_faces(poly, ring, slope, top, top + rise, look, sag == 0.0)
-		if sag > 0.0:
+		var has_deck := attic.has("deck")
+		_mf_roof_faces(poly, ring, slope, top, top + rise, look, sag == 0.0 and not has_well and not has_deck)
+		if has_well:
+			_fp_roof_well(ring, well, top, top + rise, look)
+		elif sag > 0.0:
 			_fp_sag(ring, top + rise, sag, (look["roof"] as Color).darkened(0.06))
+		elif has_deck:
+			_cap(ring, top + rise, Color(attic["deck"]))
 	if look.has("wrap"):
 		var band: Array = look["wrap"]
 		var y := top - float(band[0])
@@ -444,6 +530,62 @@ func _mf_part_top(poly: PackedVector2Array, street: Array[bool], g: float, y0: f
 		_fp_corner_rail(poly, g, top, look)
 	_fp_roof_rows(poly, ring, street, top, rise, look, attic)
 	_fp_rooftop(poly, ring, top + (0.2 if ring == poly and look.has("eaves") else 0.0), rise, look)
+
+
+func _fp_roof_well(ring: PackedVector2Array, well: PackedVector2Array, low: float, high: float, look: Dictionary) -> void:
+	var roof: Color = look["roof"]
+	_cap_holes(ring, [well], high, roof.darkened(0.06))
+	_cap(well, low, roof.darkened(0.32))
+	for i in well.size():
+		var a := well[i]
+		var b := well[(i + 1) % well.size()]
+		var out := -_out(well, a, b)
+		var width := kit_front_out(a, b, out)
+		_wall(_o, _w(width, 0), low, high, out, (look["wall"] as Color).darkened(0.19))
+		if width > 5.0:
+			_fp_yard(0.38, width - 0.38, low + 0.15, high, look)
+
+
+func _fp_stepped_roof(poly: PackedVector2Array, top: float, rise: float, look: Dictionary) -> bool:
+	var step: Array = look["roof_step"]
+	var out := Vector2(step[0][0], step[0][1]).normalized()
+	var along := Vector2(-out.y, out.x)
+	var centre := _centre(poly)
+	var reach := 1.0
+	var eave := -INF
+	for p in poly:
+		reach = maxf(reach, centre.distance_to(p) + 1.0)
+		eave = maxf(eave, (p - centre).dot(out))
+	var depth := float(step[1])
+	var split := centre + out * (eave - depth)
+	var side_a := split - along * reach
+	var side_b := split + along * reach
+	var strip := PackedVector2Array([side_a, side_a + out * reach * 2.0, side_b + out * reach * 2.0, side_b])
+	var upper := Geometry2D.clip_polygons(poly, strip)
+	var lower := Geometry2D.intersect_polygons(poly, strip)
+	if upper.size() != 1 or lower.size() != 1 or _area(upper[0]) < 4.0 or _area(lower[0]) < 4.0:
+		return false
+	_prism(upper[0], top, top + rise, look["wall"], look["roof"])
+	var low: PackedVector2Array = lower[0]
+	var sheet := Color(step[3])
+	var pitch := clampf(float(step[2]), 0.0, rise - 0.12) / depth
+	var lifted := func(p: Vector2) -> Vector3:
+		return Vector3(p.x, top + 0.06 + pitch * clampf(eave - (p - centre).dot(out), 0.0, depth), p.y)
+	var normal := Vector3(out.x * pitch, 1.0, out.y * pitch).normalized()
+	var indices := Geometry2D.triangulate_polygon(low)
+	for i in range(0, indices.size(), 3):
+		_tri(lifted.call(low[indices[i]]), lifted.call(low[indices[i + 1]]), lifted.call(low[indices[i + 2]]),
+				normal, sheet, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+	for i in low.size():
+		var a := low[i]
+		var b := low[(i + 1) % low.size()]
+		if a.distance_to(b) < 0.05 or absf(((a + b) * 0.5 - split).dot(out)) < 0.015:
+			continue
+		var edge_out := _out(low, a, b)
+		_quad(Vector3(a.x, top, a.y), Vector3(b.x, top, b.y), lifted.call(b), lifted.call(a),
+				Vector3(edge_out.x, 0.0, edge_out.y), sheet)
+	_fp_rooftop(upper[0], upper[0], top + rise, 0.0, look)
+	return true
 
 
 func _fp_corner_rail(poly: PackedVector2Array, g: float, top: float, look: Dictionary) -> void:
@@ -562,7 +704,11 @@ func _fp_dormer(u: float, half: float, depth: float, y: float, h: float, style: 
 		for i in 7:
 			pts.append(Vector2(u - cos(PI * i / 6.0) * half, y + h + 0.06 + sin(PI * i / 6.0) * half * 0.5))
 	else:
-		kit_casement(u, y + 0.15, h * 0.66, half * 0.67, look["frame"], PAL_GLASS_DARK, Bars.MULLION, false)
+		if attic.get("flat_windows", false):
+			_kquad(u - half * 0.67, u + half * 0.67, y + 0.15, y + 0.15 + h * 0.66,
+					front + 0.045, PAL_GLASS_DARK, M_GLASS)
+		else:
+			kit_casement(u, y + 0.15, h * 0.66, half * 0.67, look["frame"], PAL_GLASS_DARK, Bars.MULLION, false)
 		if style == "gable":
 			pts = [Vector2(u - half, y + h + 0.048), Vector2(u, y + h + half * 0.61), Vector2(u + half, y + h + 0.048)]
 	if not pts.is_empty():
@@ -658,14 +804,31 @@ func _fp_plant(row: Array, poly: PackedVector2Array, ring: PackedVector2Array, t
 	var hd := float(row[4])
 	var h := float(row[5])
 	var color := Color(row[6] if row.size() > 6 else "#c3c5c3")
-	var rect := _rect(0.0, 0.0, hw + 0.09, hd + 0.09)
+	var cap := Color(row[7]) if row.size() > 7 else Color.TRANSPARENT
+	var rect := _rect(0.0, 0.0, hw + 0.09, (hw if kind == "ring" else hd) + 0.09)
 	var y := _fp_roof_y(_o, poly, ring, top, rise)
 	var base := y
 	for p in rect:
 		if not Geometry2D.is_point_in_polygon(p, poly):
 			return false
 		base = minf(base, _fp_roof_y(p, poly, ring, top, rise))
-	_lbox(0.0, 0.0, hw * (0.6 if kind in ["box", "lift", "chimney"] else 1.0), hd, base - 0.09 - sag, y + h, color)
+	if kind == "ring":
+		var outer := _circle(_o, hw, 8)
+		var inner := _circle(_o, hd, 8)
+		var rim := y + h
+		var well := y + h * 0.63
+		_frustum(outer, base - 0.09, outer, rim, color)
+		for i in inner.size():
+			var a := inner[i]
+			var b := inner[(i + 1) % inner.size()]
+			_wall(a, b, well, rim, -_out(inner, a, b), color.darkened(0.28))
+		_strip(inner, outer, rim, cap if cap.a > 0.0 else color.lightened(0.15))
+		_cap(inner, well, cap.darkened(0.28) if cap.a > 0.0 else color.darkened(0.76))
+		return true
+	if kind == "monitor":
+		_fp_monitor(hw, hd, base - 0.09, y, h, color, cap if cap.a > 0.0 else color)
+		return true
+	_lbox(0.0, 0.0, hw * (0.6 if kind in ["box", "lift", "chimney"] else 1.0), hd, base - 0.09 - sag, y + h, color, M_STONE, cap)
 	match kind:
 		"glass":
 			var room := _rect(0, 0, hw, hd)
@@ -697,3 +860,31 @@ func _fp_plant(row: Array, poly: PackedVector2Array, ring: PackedVector2Array, t
 			_frustum(bush, y + h - 0.035, _rect(0, 0, hw * 0.72, hd * 0.63), y + h + 0.44, green)
 			_cap(_rect(0, 0, hw * 0.72, hd * 0.63), y + h + 0.44, green.lightened(0.18))
 	return true
+
+
+func _fp_monitor(hw: float, hd: float, base: float, y: float, h: float, wall: Color, roof: Color) -> void:
+	var ring := _rect(0.0, 0.0, hw, hd)
+	var eave := y + h * 0.36
+	var peak := y + h
+	var centre := Vector3(_o.x, peak, _o.y)
+	var uv := Vector2(-1, -1)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var mid := (a + b) * 0.5
+		var out := _out(ring, a, b)
+		var normal := Vector3(out.x, 0.0, out.y)
+		var left := Vector3(a.x, eave, a.y)
+		var right := Vector3(b.x, eave, b.y)
+		var ridge := Vector3(mid.x, peak, mid.y)
+		_wall(a, b, base, eave, out, wall)
+		_tri(left, right, ridge, normal, wall, uv, uv, uv, -1.0, false)
+		var offset := normal * 0.045
+		var vent_sill := Vector3(mid.x, eave + h * 0.045, mid.y) + offset
+		var vent_half := (right - left) * 0.29
+		_tri(vent_sill - vent_half, vent_sill + vent_half, vent_sill + Vector3.UP * h * 0.43,
+				normal, PAL_GLASS_DARK, uv, uv, uv, -1.0, false)
+		for corner: Vector3 in [left, right]:
+			var roof_normal := (ridge - centre).cross(corner - centre).normalized()
+			_tri(centre, ridge, corner, roof_normal if roof_normal.y > 0.0 else -roof_normal,
+					roof, uv, uv, uv, -1.0)
