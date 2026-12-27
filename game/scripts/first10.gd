@@ -822,9 +822,9 @@ func setup(want_guide: bool, want_opening := false, want_first_win := false) -> 
 	if police != null and police.has_signal("chase_ended"):
 		police.chase_ended.connect(_on_police_end)
 	if garage != null and garage.has_signal("opened"):
-		# G2: MOJE AUTO opens the same card from the map; only a visit at Mirek's ticks the step.
+		# G2: MOJE AUTO opens the same card from the map, his invitation the roof screen in the street; only a visit at Mirek's ticks the step.
 		garage.opened.connect(func() -> void:
-			if str(garage.get("mode")) != "mine":
+			if not str(garage.get("mode")) in ["mine", "remote"]:
 				_garage_opened = true
 				# Astra bug hunt 2026-12-07 C14: opening the garage can pause the guide immediately.
 				_tick_step("garage", false))
