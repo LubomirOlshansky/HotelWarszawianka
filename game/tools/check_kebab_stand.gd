@@ -7,21 +7,23 @@ extends SceneTree
 ##     at the spill as the jacket; auto-pour (DOSTĘP) lands in the green; never a fail;
 ##   - an order to the end: the picks, the price (nothing for the camera's VIP kebab), the tip once;
 ##     a stand that does not ask "Dla kogo?" goes from the sauce to the build;
-##   - every line the stand and its view ask is in dialogue.json "kebab_stand" in both languages,
-##     drawable by the pixel font, and the buttons' words fit their buttons on the narrowest screen;
+##   - the prices painted on the board in the picture are the ones that are charged;
+##   - every line the stand and its view ask is in dialogue.json "kebab_stand" in both languages, and
+##     on a wide and on a small phone every line and button fits: the words stay in the bottom
+##     third, beside the buttons, and the shop's toys can be tapped above them;
 ##   - the view plays a whole order by itself (auto) to `finished`.
 ##   godot --headless --path game --script res://tools/check_kebab_stand.gd -- --nosave
 
 const Stand := preload("res://scripts/kebab_stand.gd")
 const StandUi := preload("res://scripts/kebab_stand_ui.gd")
-const Kit := preload("res://scripts/pixel_kit.gd")
-const PixelFont := preload("res://scripts/pixel_font.gd")
+const Scene := preload("res://scripts/kemal_scene.gd")
+const Lang := preload("res://scripts/lang.gd")
 
 ## Every tag the rules and the view ask (literal or built: "pour_" + the verdict, the dish's number).
 const TAGS := ["hello", "hello_note", "menu", "sauce", "who", "build", "hot", "vip", "pour", "pour_hint", "pour_auto",
 		"pour_good", "pour_dry", "pour_jacket", "pay", "pay_cam", "paid", "paid_cam", "tip", "flyer", "dish_0", "dish_1",
-		"dish_2", "dish_3", "dish_3_note", "sauce_0", "sauce_1", "sauce_2", "who_0", "who_1", "build_shave", "build_fill",
-		"build_roll", "btn_leave", "blip_paid", "blip_free", "card_1", "card_2", "enter", "price", "wallet", "flyer_name", "tip_jar",
+		"dish_2", "dish_3", "sauce_0", "sauce_1", "sauce_2", "who_0", "who_1",
+		"street", "btn_pour", "note", "flat", "btn_leave", "blip_paid", "blip_free", "price", "wallet",
 		"setting_auto_pour", "hello_back", "pay_tab", "paid_tab", "blip_tab", "ticket_head",
 		"hello_back_crew", "pay_tab_crew", "paid_tab_crew", "blip_tab_crew", "ticket_head_crew"]
 
@@ -54,6 +56,7 @@ func _initialize() -> void:
 	_view.finished.connect(func(r: Dictionary) -> void: _got.append(r))
 	_view.open("kemal", true)
 	await process_frame
+	_layout()
 	_pad_and_viewport()
 
 
@@ -70,8 +73,7 @@ func _process(_dt: float) -> bool:
 		_expect(int(r["price"]) == 24, "the auto order costs the bun's 24 zł: %s" % r)
 		_expect(_steps / 30.0 < 30.0, "the auto order takes under 30 s (%.1f s)" % (_steps / 30.0))
 	_expect(not _view.inside, "the view is closed after WYJDŹ")
-	_expect(_view._vp.render_target_update_mode == SubViewport.UPDATE_DISABLED,
-			"C25: the finished stand's viewport is still rendering")
+	_expect(not _view._layer.visible and not _view.is_processing(), "C25: the finished stand is still drawn")
 	for p in problems:
 		print("  PROBLEM " + p)
 	print("check_kebab_stand: %s" % ("OK (%d checks, the auto order in %.1f s)" % [checks, _steps / 30.0] if problems.is_empty() else "%d problems" % problems.size()))
@@ -79,7 +81,7 @@ func _process(_dt: float) -> bool:
 	return true
 
 
-## Use only pad events to order, pour and leave, then check the reused viewport's lifetime.
+## Use only pad events to order, pour and leave, then check that a stand can be used again.
 func _pad_and_viewport() -> void:
 	var view := StandUi.new()
 	root.add_child(view)
@@ -110,12 +112,10 @@ func _pad_and_viewport() -> void:
 		return true
 	view.stand.phase = Stand.Phase.DONE
 	for i in 3:
-		view._tap("tip", 0)
+		view._play("tip")
 	_expect(balance[0] == 10 and not view.stand.tipped, "AS01: the paid screen must never charge for a tip")
-	view._hits = [[Rect2(10, 10, 14, 18), -1, "tip"]]
-	view._press_t = 0.0
-	view._down(Vector2(15, 15))
-	_expect(view._press_t == 0.0, "AS01: a jar hit from the previous draw is already disabled")
+	view._show()
+	_expect(view.toy_at(view.scene.on_screen(Scene.TOYS["tip"]).get_center()) == "", "AS01: the jar can still be tapped after the payment")
 	var back := InputEventJoypadButton.new()
 	back.button_index = JOY_BUTTON_B
 	back.pressed = true
@@ -123,11 +123,11 @@ func _pad_and_viewport() -> void:
 	view._process(StandUi.WIPE_S + 0.01)
 	_expect(not view.inside, "C08: B did not leave after the order")
 	view.hide_now()
-	_expect(view._vp.render_target_update_mode == SubViewport.UPDATE_DISABLED, "C25: the hidden stand's viewport is still rendering")
+	_expect(not view._layer.visible and not view.is_processing(), "C25: the hidden stand is still drawn")
 	view.open("kemal", true)
-	_expect(view._vp.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "C25: the reused stand's viewport did not restart")
-	view._tap("tip", 0)
-	view._tap("tip", 0)
+	_expect(view._layer.visible and view.is_processing(), "C25: the reused stand did not come back")
+	view._play("tip")
+	view._play("tip")
 	_expect(balance[0] == 10 - Stand.TIP and view.stand.tipped, "AS01: an open order can still tip once")
 	view.free()
 
@@ -145,16 +145,17 @@ func _data() -> void:
 		var s: Dictionary = stands[id]
 		var dishes: Array = s.get("dishes", [])
 		var sauces: Array = s.get("sauces", [])
-		_expect(dishes.size() == 4, "%s: four dishes (the board's four panels), got %d" % [id, dishes.size()])
+		_expect(dishes.size() == 4, "%s: four dishes (the pictures'), got %d" % [id, dishes.size()])
 		for d: Dictionary in dishes:
 			_expect(int(d.get("price", 0)) > 0 and int(d.get("price", 0)) <= 60, "%s: %s has a price" % [id, d.get("id")])
 			var b := float(d.get("bonus", -1.0))
 			_expect(b >= 0.0 and b <= 0.5, "%s: %s's grade bonus is 0-0.5" % [id, d.get("id")])
-			_expect(str(d.get("id", "")) in ["bun", "wrap", "box", "xxl"], "%s: the view draws %s" % [id, d.get("id")])
+			_expect(int(Scene.BOARD.get(str(d.get("id", "")), -1)) == int(d.get("price", 0)), "%s: %s costs %s zł and the board in the picture says %s" % [id, d.get("id"), d.get("price"), Scene.BOARD.get(str(d.get("id", "")))])
+			_expect(Scene.SAUCE_LINE.has(str(d.get("id", ""))), "%s: the view draws %s" % [id, d.get("id")])
 		_expect(sauces.size() == 3, "%s: three sauces (the three bottles), got %d" % [id, sauces.size()])
 		for c: Dictionary in sauces:
 			_expect(float(c.get("speed", 0)) > 0.2 and float(c.get("speed", 0)) < 1.5, "%s: %s pours at a sane speed" % [id, c.get("id")])
-			_expect(str(c.get("colour", "")) in ["white", "pink", "red"], "%s: %s has a colour the view knows" % [id, c.get("id")])
+			_expect(str(c.get("colour", "")) in Scene.SAUCES, "%s: %s has a colour the view knows" % [id, c.get("id")])
 		var st := Stand.new(id)
 		var g := st.green()
 		_expect(g.x > 0.1 and g.x < g.y and g.y < st.spill(), "%s: the green %s sits inside the bottle (spill %.2f)" % [id, g, st.spill()])
@@ -173,7 +174,8 @@ func _pour() -> void:
 ## An order to the pour; returns the stand there.
 func _to_pour(who := true, cam := false, sauce := 0) -> Stand:
 	var s := Stand.new("kemal", who)
-	s.tick(Stand.HELLO_S + 0.01, false)
+	_expect(s.on_street(), "the first customer sees the street first")
+	s.tick(Stand.HELLO_S + Stand.STREET_S + 0.01, false)
 	_expect(s.phase == Stand.Phase.DISH, "the hello gives way to the board")
 	s.pick(3)
 	s.pick(sauce)
@@ -244,7 +246,7 @@ func _orders() -> void:
 	# The bar crawl's crew (bar_crawl.gd's kebab stop): their tab's words, Kemal's crew hello
 	s = Stand.new("kemal", false)
 	s.for_order(1, 2, "crew")
-	_expect(s.payer == "crew" and s.line == "hello_back_crew" and s.ticket() == ["TORTILLA · OSTRY", "WRAP · HOT"] and s.price() == 0, "the crew's order: %s, %s" % [s.line, str(s.ticket())])
+	_expect(s.payer == "crew" and s.line == "hello_back_crew" and s.ticket() == ["NA CIENKIM · OSTRY", "THIN PITA · HOT"] and s.price() == 0, "the crew's order: %s, %s" % [s.line, str(s.ticket())])
 	# picks out of range do nothing
 	s = Stand.new()
 	s.tap_hello()
@@ -256,33 +258,43 @@ func _words() -> void:
 	for t: String in TAGS:
 		_expect(Stand.has_words(t, st.words()), "dialogue.json \"%s\" has no line \"%s\"" % [Stand.GROUP, t])
 		var p: Array = Stand.say(t, st.words())
-		for s: String in [str(p[0]), str(p[1])]:
-			_expect(s != "", "\"%s\" in both languages" % t)
-			for ch in s.to_upper().replace("\"", "”").replace("{ZL}", "0"):
-				if ch != " " and ch != "\n" and PixelFont.char_width(ch) == 0:
-					problems.append("\"%s\": the pixel font has no '%s': %s" % [t, ch, s])
-					break
-	# the ticket (Kebabulo's longest wish) left of the board's chips, the BLIP card's tab words
-	for lang in 2:
-		var head := maxf(Kit.text_w(str(Stand.say("ticket_head")[lang])), Kit.text_w(str(Stand.say("ticket_head_crew")[lang])))
-		for d in 4:
-			for c in 3:
-				var t := "%s · %s" % [str(Stand.say("dish_%d" % d)[lang]), str(Stand.say("sauce_%d" % c)[lang])]
-				_expect(maxf(head, Kit.text_w(t)) + 10.0 <= StandUi.TICKET_MAX, "the ticket \"%s\" fits (%d px)" % [t, Kit.text_w(t)])
-		for bt in ["blip_tab", "blip_tab_crew"]:
-			_expect(Kit.text_w(str(Stand.say(bt)[lang])) <= 92, "the BLIP card's \"%s\" fits" % str(Stand.say(bt)[lang]))
-	# the buttons' words on the narrowest canvas (MIN_W, 6 px margins): four, three, two to a row
-	for lang in 2:
-		var n := 4
-		var bw := floorf((StandUi.MIN_W - 12.0 - 4.0 * (n - 1)) / n)
-		for i in 4:
-			var l := "%s %s" % [str(Stand.say("dish_%d" % i)[lang]), str(Stand.say("price")[lang]).format({"zl": int(st.dishes()[i]["price"])})]
-			_expect(Kit.text_w(l) <= bw - 4, "the dish button \"%s\" fits (%d of %d px)" % [l, Kit.text_w(l), bw])
-		bw = floorf((StandUi.MIN_W - 12.0 - 8.0) / 3)
-		for i in 3:
-			var l := str(Stand.say("sauce_%d" % i)[lang])
-			_expect(Kit.text_w(l) <= bw - 4, "the sauce button \"%s\" fits" % l)
-		bw = minf(floorf((StandUi.MIN_W - 12.0 - 4.0) / 2), 150.0)
-		for i in 2:
-			var l := str(Stand.say("who_%d" % i)[lang])
-			_expect(Kit.text_w(l) <= bw - 4, "the who button \"%s\" fits (%d of %d px)" % [l, Kit.text_w(l), bw])
+		_expect(str(p[0]) != "" and str(p[1]) != "", "\"%s\" in both languages" % t)
+
+
+## Every phase and every line of Kemal's on a wide and on a small phone, in both languages.
+func _layout() -> void:
+	var was := root.size
+	var view := StandUi.new()
+	root.add_child(view)
+	view.open("kemal", true)
+	view._wipe = 0.0
+	for screen: Vector2i in [Vector2i(2532, 1170), Vector2i(1334, 750)]:
+		root.size = screen
+		for code: String in ["pl", "en"]:
+			Lang.set_code(code)
+			for ph: int in Stand.Phase.values():
+				var lines: Array = {Stand.Phase.HELLO: ["hello", "hello_back", "hello_back_crew"], Stand.Phase.DISH: ["menu", "flat", "note", "flyer", "tip"],
+						Stand.Phase.SAUCE: ["sauce", "flat"], Stand.Phase.WHO: ["who", "flat"], Stand.Phase.BUILD: ["build", "hot", "vip"],
+						Stand.Phase.POUR: ["pour", "pour_good", "pour_dry", "pour_jacket"], Stand.Phase.PAY: ["pay", "pay_cam", "pay_tab", "pay_tab_crew"],
+						Stand.Phase.DONE: ["paid", "paid_cam", "paid_tab", "paid_tab_crew"]}[ph]
+				for tag: String in lines:
+					view.stand.phase = ph as Stand.Phase
+					view.stand.t = 2.0
+					view.stand.line = tag
+					view._show()
+					view.strip.lay_out()
+					var r := view.strip.rects()
+					var what := "%s, %s, %s \"%s\"" % [screen, code, Stand.Phase.keys()[ph], tag]
+					var words: Rect2 = r["strip"]
+					_expect(words.position.y >= screen.y * 0.66 and words.end.y <= screen.y, "%s: the words are in the bottom third (%s)" % [what, words])
+					_expect(bool(r["fits"]), "%s: the buttons' words fit" % what)
+					for b: Rect2 in r["buttons"]:
+						_expect(not b.intersects(words) and b.end.x <= screen.x and b.size.x >= 44.0 * view.strip.pt, "%s: the button %s beside the words %s" % [what, b, words])
+			view.stand.phase = Stand.Phase.DISH
+			view._show()
+			for toy: String in Scene.TOYS:
+				var at := view.scene.on_screen(Scene.TOYS[toy]).get_center()
+				_expect(view.toy_at(at) == toy and view.strip.button_at(at) < 0, "%s: a finger on the %s finds it" % [screen, toy])
+	Lang.set_code("pl")
+	root.size = was
+	view.free()

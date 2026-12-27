@@ -125,6 +125,7 @@ func install(ctx: GameCtx) -> bool:
 	call_cool = CALL_COOL
 	rescue_calls = RescueCalls.HOLD
 	flown = true
+	early_call = true
 	log_on = bool(ctx.flags.cow_log)
 	vehicle = ctx.vehicle
 	clock = ctx.hour
@@ -188,6 +189,10 @@ func ring() -> bool:
 	return open() and super()
 
 
+func can_call() -> bool:
+	return open()
+
+
 ## The words of tag `t` (dialogue.json group `cow_lift`), kept once read; `args` fill its {0}, {1}...
 func _w(t: String, args: Array = []) -> Array:
 	if not _wc.has(t):
@@ -203,6 +208,10 @@ func _mucka() -> String:
 
 func _call_card() -> Dictionary:
 	return {"who": PYZA, "about": _w("call")}
+
+
+func _reward() -> Array:
+	return up_to(PAY.max() + QUICK_PAY)
 
 
 func _offer_card() -> Dictionary:

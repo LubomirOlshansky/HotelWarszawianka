@@ -252,7 +252,7 @@ const BUDGET := {
 	"uw_skarpa": 7000,  # 2026-11-15: the escarpment's brick wall, piers, graffiti, railing
 	"uw_straz": 900,  # 2026-11-15: the guards' kiosk
 	"uw_kampus": 1500,  # 2026-11-15: bollards and chains, flagpoles
-	"bristol": 9600,  # 2026-12-22 v4: all four sides, the court, the lift block and the low machine wing modelled (L3 hero, spec docs/landmarks/specs/bristol.md section 8)
+	"bristol": 10500,  # 2026-12-26 v5: the Krakowskie ground floor, 900 triangles, could not be seen before; v4 of 2026-12-22 models all four sides, the court, the lift block and the low machine wing (L3 hero, spec docs/landmarks/specs/bristol.md section 8)
 	"polonia": 1700,
 	"ujazdowski": 7600,  # 2026-12-24: rebuilt from the 3D view: hooded windows on six fronts, 22 barrel dormers, bell caps
 	"ujazdowski_lab": 1500,

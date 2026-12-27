@@ -59,7 +59,7 @@ func _initialize() -> void:
 		quit(1)
 
 
-## Answering the ring leaves the call gap alone, and refusing the offer still teaches the phone.
+## Refusing Kebabulo's invite still teaches the phone, where he can be called back.
 func _offer_refusal() -> void:
 	var game := Main.new()
 	var hud := Hud.new()
@@ -79,11 +79,12 @@ func _offer_refusal() -> void:
 	root.add_child(t.dialogue_node)
 	t._beacon = Node3D.new()
 	t.add_child(t._beacon)
-	_expect(t.ring() and hud.press_card(0) and t.phase == Main.Activity.Phase.OFFER, "AS05: answering shows Kebabulo's offer")
-	_expect(hud.press_card(1) and t.declines == 1 and hud.messages.declines == 0,
-			"AS05: NOT NOW saves an explicit refusal without extending the call gap")
+	_expect(t.ring() and t.phase == Main.Activity.Phase.RING and not t.poster.is_empty(), "AS05: Kebabulo's invite is up")
+	hud._call_t = Hud.INVITE_GRACE  # no press counts in its first instant
+	_expect(hud.press_card((t.poster["go"] as Array).size()) and t.idle() and t.declines == 1 and hud.messages.declines == 1,
+			"AS05: the X on his invite saves an explicit refusal and spaces the next call")
 	game._hints_frame(Hints.GAP + 0.2)
-	_expect(game.hints.current == "phone", "AS05: the phone tutorial follows the refused offer in free driving")
+	_expect(game.hints.current == "phone", "AS05: the phone tutorial follows the refused invite in free driving")
 	t.dialogue_node.free()
 	t.free()
 	game.car.free()
