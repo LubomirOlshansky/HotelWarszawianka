@@ -40,6 +40,7 @@ var rows: Array[Dictionary] = []
 
 
 func _initialize() -> void:
+	Fakes.require_fixed_fps(self, "check_street_records")
 	_run.call_deferred()
 
 
