@@ -202,9 +202,8 @@ func bind_opening(call: Callable) -> void:
 	var opening := call.get_object() if call.is_valid() else null
 	if opening != null and "chapter_advanced" in opening:
 		opening.chapter_advanced = chapter_finished
-	# Chapter 1 earns the helicopter: its locked chip rings the opening, and the opening's card flies as the chip does.
-	if opening != null and "fly_now" in opening and hud != null and "heli_call" in hud:
-		hud.heli_call = callback.bind(StoryArc.TAJNY_KEY, "heli")
+	# The chapter's first clear offers the same free-flight control as the HELI chip.
+	if opening != null and "fly_now" in opening and hud != null:
 		opening.fly_now = hud.vehicle_pressed.emit
 
 

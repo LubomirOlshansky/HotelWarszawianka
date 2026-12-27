@@ -60,7 +60,6 @@ const TrendJob := preload("res://scripts/trend_job.gd")
 const StreetMeet := preload("res://scripts/street_meet.gd")
 const RaceSession := preload("res://scripts/race_session.gd")
 const FirstFlight := preload("res://scripts/first_flight.gd")
-const HeliVisitor := preload("res://scripts/heli_visitor.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
 const Ladder := preload("res://scripts/ladder.gd")
@@ -316,8 +315,6 @@ var free_spot: Callable
 var heli: Node3D
 var take_off: Callable
 var _flight := FirstFlight.new()
-## The one that lands ahead of the car on the first delivery (heli_visitor.gd), null when none is about.
-var _visitor: HeliVisitor
 var _fly_said := 0
 var _rank_t := 0.0
 var _sticker: MeshInstance3D
@@ -593,8 +590,6 @@ func _tick(dt: float) -> void:
 		_banner_t -= dt
 		if _banner_t <= 0.0:
 			hud.hide_banner()
-	if int(_played * 4.0) != int((_played - dt) * 4.0):
-		_visit()
 	if wallet != null and bool(wallet.keep.get(KEEP, false)) and _sticker == null and int(_played * 2.0) != int((_played - dt) * 2.0):
 		_place_sticker()
 
@@ -1069,23 +1064,6 @@ static func road_to(g: LaneGraph, hit: Array, edge: int, s: float) -> float:
 ## How the player came home in this session: "air", "race", or "" when the game was closed after it (the save
 ## holds who won, not how), so his line at the window never thanks a driver for a landing.
 var _came := ""
-
-## Kebabulo's helicopter comes down ahead of the car on the first delivery of a player who can earn it
-## (heli_visitor.gd), and goes when the car has left it behind. Four times a second.
-func _visit() -> void:
-	if _visitor == null:
-		if active and saved == Saved.NONE and map != null and jobs != null and jobs.first_on() and _earns_flight():
-			_visitor = HeliVisitor.new()
-			_visitor.name = "HeliVisitor"
-			_world.add_child(_visitor)
-			_visitor.prepare(map)
-		return
-	if car == null or _visitor.state == HeliVisitor.State.DONE:
-		return
-	var nose := -car.global_transform.basis.z
-	_visitor.tick(Vector2(car.global_position.x, car.global_position.z), Vector2(nose.x, nose.z),
-			clock_node.lights_on if clock_node != null and "lights_on" in clock_node else 0.0)
-
 
 ## Where along Kemal's kerb it may come down (m on from the door), the best first.
 const FLY_SPOTS := [0.0, 12.0, 24.0, -12.0, -24.0, 40.0]

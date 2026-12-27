@@ -142,6 +142,12 @@ func _welcome_hud() -> void:
 			_expect(not hud._phone_button.visible and hud._vehicle_locked, "GO keeps the phone for the first delivery")
 			g._on_first_dropped("x")
 			_expect(hud._phone_button.visible and hud._vehicle_locked and is_equal_approx(hud._vehicle_button.modulate.a, 0.45), "a let-go first order opens Phone alone")
+		hud.clear_all()
+		hud._vehicle_button.pressed.emit()
+		var hint := str(hud._toast_item.get("text_en" if pick else "text_pl", ""))
+		_expect(not hud.call_showing() and not hint.is_empty() and hud._toast.text == hint
+				and ("from the map" in hint if pick else "Odblokujesz go" in hint),
+				"locked HELI explains how to earn flight before and after the phone unlocks")
 		hud.set_flying(true)
 		_expect(not hud._vehicle_locked and not hud.refuse_locked(), "CAR stays available")
 		hud.set_flying(false)
