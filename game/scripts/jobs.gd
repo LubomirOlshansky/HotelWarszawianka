@@ -128,6 +128,11 @@ const FIRST_COME := 25.0
 const FIRST_AWAY_HELP := 100.0
 const FIRST_AWAY_COME := 200.0
 const FIRST_COMES := 2
+## A player who wants something else lets the order go (F's list, 2026-12-27): FIRST_AWAY_COME m or more farther off
+## for FIRST_LEFT s, and FIRST_MISSED turns of the way back driven past meanwhile. The turns tell them from a
+## player on a long loop back, who follows the arrow and drives past none.
+const FIRST_LEFT := 45.0
+const FIRST_MISSED := 2
 ## The new spot lies this far ahead of the car by road, and at least COME_GAIN m nearer than the old one.
 const COME_NEAR := 80.0
 const COME_FAR := 190.0
@@ -336,6 +341,9 @@ var _come_t := 0.0
 var _helped := false
 var _comes := 0
 var _help_n := 0
+## How long the player has been driving away from the guided first order, and the turns back driven past.
+var _left_t := 0.0
+var _missed := 0
 ## The guided first order went back to its stand quietly at least once (first10.gd: the free
 ## minute starts then, as after a delivery).
 var first_gone := false
@@ -1835,6 +1843,8 @@ func _go(source := "tap") -> void:
 	_helped = false
 	_comes = 0
 	_help_n = 0
+	_left_t = 0.0
+	_missed = 0
 	_beacon.waving = true
 	_beacon.recolour(KEBAB_COLOUR if job == Job.KEBAB else SLOIK_COLOUR)
 	_beacon.place(ring3, stop_reach() - 0.5)
@@ -1957,18 +1967,17 @@ func _progress(d: float, dt: float) -> bool:
 				_best_r = r
 				_best_d = d
 				_reroute_n = 0
+				_missed += 1
 		else:
 			_reroute_n = 0
 	if nearer:
 		_stuck = 0.0
-		if first_guided and first_on() and not heat_frozen and not flying:
-			_first_help(d, dt)
-		return false
+		return first_guided and first_on() and not heat_frozen and not flying and _first_help(d, dt)
 	if heat_frozen:
 		return false  # a police pull-over's card holds the order's clocks, this one too (Astra review v3 F08)
 	_stuck += dt
-	if first_guided and first_on() and not flying:
-		_first_help(d, dt)
+	if first_guided and first_on() and not flying and _first_help(d, dt):
+		return true
 	if job == Job.KEBAB and bool(_order.get("first", false)) and _stuck >= FIRST_STUCK:
 		drop_quiet("stuck")
 		return true
@@ -1985,14 +1994,23 @@ func _progress(d: float, dt: float) -> bool:
 
 ## A player who stands still or drives away on the guided first order: first the line that shows the way,
 ## then the customer comes to the road the car is on. No turn is needed there, so it can't be missed twice.
-func _first_help(d: float, dt: float) -> void:
+## Who still drives on is let go (true: the order is gone), and Kebabulo's call comes.
+func _first_help(d: float, dt: float) -> bool:
 	_first_near = minf(_first_near, d)
 	_come_t = maxf(0.0, _come_t - dt)
 	var away := d - _first_near
 	if _comes < FIRST_COMES and _come_t <= 0.0 and (_stuck >= FIRST_COME or away >= FIRST_AWAY_COME):
 		_come_t = ROAD_SAMPLE
 		if _come_closer():
-			return
+			return false
+	if away >= FIRST_AWAY_COME:
+		_left_t += dt
+		if _left_t >= FIRST_LEFT and _missed >= FIRST_MISSED:
+			drop_quiet("drove_off")
+			return true
+	elif away < FIRST_AWAY_HELP:
+		_left_t = 0.0
+		_missed = 0
 	if not _helped and (_stuck >= FIRST_HELP or away >= FIRST_AWAY_HELP):
 		_helped = true
 		var near := _flat(car.global_position, _order["ring"]) < COME_HERE
@@ -2000,6 +2018,7 @@ func _first_help(d: float, dt: float) -> void:
 		hud.toast(str(line[0]) % _order["customer"], str(line[1]) % _order["customer"], Messages.QUEST_LINE)
 		_help_n += 1
 		first_helped.emit("way")
+	return false
 
 
 ## Moves the guided order's door to `closer_spot`. False when there is none or it saves too little.
@@ -2030,6 +2049,8 @@ func _come_closer() -> bool:
 	_comes += 1
 	_helped = false
 	_first_near = INF
+	_left_t = 0.0
+	_missed = 0
 	_come_t = 0.0
 	_best_d = INF
 	_best_r = INF
