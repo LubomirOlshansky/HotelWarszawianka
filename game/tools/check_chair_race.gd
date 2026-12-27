@@ -2041,8 +2041,8 @@ func _kit() -> void:
 	world.add_child(a)
 	a.setup(world)
 	a.set_process(false)
-	if a.race_view.get_parent() != hud.get_parent():
-		_fail("K: the race view is not beside the HUD (the city's SubViewport stops drawing while it plays)")
+	if a.race_view != null or a.lobby != null:
+		_fail("K: the race or the lobby is made with the game: their code belongs to the first visit (TD-55)")
 	var main := Main.new()
 	main.hud = hud
 	main.car = car
@@ -2091,6 +2091,8 @@ func _kit() -> void:
 	a._idle_tick(0.1)
 	if not a.inside() or hud.visible or car.process_mode != Node.PROCESS_MODE_DISABLED or drawn[0]:
 		_fail("K: inside: the HUD, the car's process or the city's 3D still on")
+	if a.race_view.get_parent() != hud.get_parent():
+		_fail("K: the race view is not beside the HUD (the city's SubViewport stops drawing while it plays)")
 	var frames := 0
 	while a.phase == a.Phase.RUN and frames < 9000:
 		a.race_view._process(1.0 / 60.0)
