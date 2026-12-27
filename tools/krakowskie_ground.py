@@ -14,7 +14,8 @@ the whole square before Pałac Staszica was bare grey ground. This pass lays:
 - LANES: the brick yard east of the car park, towards Kopernika (the car park's own lane is a map road);
 - YARDS (F, 2026-12-26: the yards between the houses too): the Finance Ministry's front court, car court and east
   forecourt in their pale concrete, the brick yard behind Dom bez Kantów, the light setts of the university's oval court;
-  a yard's own drives take its tone;
+  a yard's own drives take its tone; the ministry's car court is asphalt, its lawns and the oval's stay green;
+  the university's square and the forecourt of the Visitationist church are one stone, lanes and walks included;
 - CARS: full bays by Copernicus and the kerbs of Królewska, Czackiego and Kopernika (a free bay here and there);
 - TREES: the crowns the laser scan missed in the ministry's gardens, the park behind Pałac Zamoyskich and south of the church.
 bake_osm.py and check_post_passes.py call `apply`. Standard library only, deterministic.
@@ -30,8 +31,9 @@ MAP = os.path.join(os.path.dirname(HERE), "game", "map", "centrum.json")
 STAMP = "krakowskie_ground"
 CARS_KEY = "krakowskie_cars"
 TAG = "kpg"
-VERSION = 2
+VERSION = 3
 TREES_KEY = "krakowskie_trees"
+MORE_KEY = "krakowskie_trees_3"   # version 3's, so that a map with version 2 gains them too
 
 GREY = "#c4c0b9"
 RED = "#a98b84"
@@ -64,11 +66,14 @@ RING_W = 0.4
 SEGMENTS = 40
 LANES = [((-345.6, -463.6), (-329.4, -470.6), 9.0)]
 COURT = "#cbc5bb"
-CAR_COURT = "#c3b9ac"
+CAR_COURT = "#55595f"    # asphalt, like the street's (3D view), its bays in white
 LATTICE = "#bcbbb5"
 PINK = "#b48e83"
 IVORY = "#d8d3c6"
-# A yard: its outline, its tone, and the box (x0, z0, x1, z1) whose drives take that tone.
+CAMPUS = "#bdbab4"
+CHURCH = "#cdc3b8"
+LAWN = "#8fbd58"
+# A yard: its outline, its tone, and the box (x0, z0, x1, z1) whose drives (and walks, WALKED) take that tone.
 YARDS = [
     ([(-588.0, -385.0), (-505.0, -412.0), (-480.0, -334.0), (-507.0, -325.0), (-541.0, -314.0), (-561.0, -307.0)], COURT,
      (-579.0, -393.0, -494.0, -311.0)),
@@ -81,6 +86,24 @@ YARDS = [
       (-627.0, -629.5), (-651.0, -629.5)], PINK, (-670.0, -700.0, -540.0, -625.0)),
     ([(-479.4, -752.0), (-459.6, -756.0), (-448.0, -724.7), (-434.3, -728.8), (-420.6, -706.9), (-437.0, -705.5),
       (-445.0, -721.0), (-472.6, -717.8), (-485.0, -728.8)], IVORY, None),
+    # the university's square at the end of the gate avenue, one grey with the lanes that meet on it
+    ([(-407.5, -675.5), (-402.5, -684.5), (-394.5, -698.5), (-391.5, -705.5), (-387.0, -702.5), (-376.5, -687.0),
+      (-371.0, -675.5), (-368.5, -665.5), (-361.5, -664.5), (-357.5, -659.5), (-376.0, -648.5), (-385.0, -655.8),
+      (-394.5, -657.5), (-401.5, -661.5)], CAMPUS, (-470.0, -790.0, -250.0, -572.0)),
+    # before the Visitationist church
+    ([(-520.5, -755.5), (-487.5, -749.8), (-471.5, -755.5), (-466.5, -771.5), (-480.5, -794.5), (-494.0, -803.5),
+      (-507.5, -795.0), (-515.0, -782.0)], CHURCH, (-532.0, -806.0, -466.0, -748.0)),
+]
+WALKED = (CAMPUS, CHURCH)   # tones whose mapped walks lie in the same stone, no pale ribbons
+# Lawns that a yard's paving would cover (OpenStreetMap's own outlines; the oval's edge is the orthophoto's).
+OVAL = ((-467.6, -731.2), 7.4, 9.9)
+LAWNS = [
+    [(-514.0, -365.5), (-496.0, -371.8), (-486.4, -345.0), (-504.0, -339.0)],
+    [(-549.0, -337.0), (-546.0, -325.0), (-567.0, -319.0), (-574.0, -347.0), (-554.0, -352.0)],
+    [(-569.0, -387.5), (-564.0, -383.0), (-559.0, -366.0), (-557.0, -360.5), (-576.0, -355.0)],
+    [(-520.0, -378.0), (-516.0, -373.4), (-498.0, -380.0), (-508.0, -407.0), (-525.0, -401.0)],
+    [(-567.0, -535.5), (-558.0, -537.5), (-550.0, -537.0), (-544.0, -532.0), (-542.0, -524.0), (-552.0, -521.0)],
+    [(-482.0, -725.0), (-480.0, -721.0), (-483.0, -719.8), (-478.6, -710.2), (-474.0, -712.0), (-480.0, -726.0)],
 ]
 # A row of bays: the first and the last car's middle, how many, the cars' own direction (x, z).
 BAYS = [
@@ -132,6 +155,14 @@ TREES = [
 ]
 # Places where the car park bake (bake_lots.py) finds no free bay: it would drop these cars again.
 NO_BAY = {(-333.92, -453.42), (-336.3, -452.5), (-311.72, -597.2)}
+MORE_TREES = [
+    # gaps in the two rows of the gate avenue, the grove behind Audytoryjny
+    (-454.2, -650.9, 9.5, 2.9), (-424.6, -664.8, 9.5, 2.9), (-413.6, -669.3, 9.5, 2.9), (-455.2, -639.3, 9.5, 2.9),
+    (-443.2, -644.8, 9.5, 2.9), (-413.4, -659.0, 9.5, 2.9), (-415.5, -786.5, 17, 5.0), (-404.5, -789.0, 15, 4.4),
+    (-391.0, -734.0, 18, 5.2), (-386.0, -725.5, 17, 5.0), (-386.5, -706.8, 15, 4.4), (-365.5, -707.5, 13, 3.8),
+]
+AVENUE = (-464.0, -675.0, -404.0, -634.0)   # its scanned limes were saplings; their crowns meet now (orthophoto)
+AVENUE_TREE = (9.5, 2.9, 3.0)
 TREE_ROOM = 4.2     # a scanned tree this near already is that tree
 # OSM draws the walks to the statue as ribbons across the orbits; there the plaza itself is the walk, so each
 # ends at the plaza's edge: a point of the old line -> the new line.
@@ -176,6 +207,9 @@ def surfaces():
     rows.append({"k": "granite", "p": _flat(_circle(PLAZA_R)), "tone": RED})
     rows += [{"k": "setts", "p": _flat(r), "tone": RING} for r in _rings()]
     rows += [{"k": "paving", "p": _flat(p), "tone": tone} for p, tone, _box in YARDS]
+    (x, z), rx, rz = OVAL
+    oval = [(x + rx * math.cos(i * math.pi / 12), z + rz * math.sin(i * math.pi / 12)) for i in range(24)]
+    rows += [{"k": "garden", "p": _flat(p), "tone": LAWN} for p in LAWNS + [oval]]
     rows += [{"k": "setts", "p": _flat(_lane(*x)), "tone": BRICK} for x in LANES]
     for r in rows:
         r[TAG] = 1
@@ -199,16 +233,30 @@ def _drives(out):
             if box and road["k"] == "service" and all(box[0] <= x <= box[2] and box[1] <= z <= box[3]
                                                       for x, z in zip(p[::2], p[1::2])):
                 road["tone"] = tone
+    for path in out["paths"]:
+        p = path["p"]
+        for _ring, tone, box in YARDS:
+            if tone in WALKED and path["k"] == "foot" and all(box[0] <= x <= box[2] and box[1] <= z <= box[3]
+                                                              for x, z in zip(p[::2], p[1::2])):
+                path["tone"] = tone
 
 
-def _plant(out):
+def _avenue(out):
+    """The gate avenue's limes at the size they have now."""
+    t = out["trees3d"]
+    for i in range(0, len(t) - 5, 6):
+        if AVENUE[0] < t[i] < AVENUE[2] and AVENUE[1] < t[i + 1] < AVENUE[3]:
+            t[i + 2:i + 5] = [max(a, b) for a, b in zip(t[i + 2:i + 5], AVENUE_TREE)]
+
+
+def _plant(out, key, trees):
     """The missing crowns, before the trees that other passes keep last (powstancow_square's, deska_ground's)."""
     t, crowns = out["trees3d"], out["trees3d_crown"]
     have = [(t[i], t[i + 1]) for i in range(0, len(t) - 5, 6) if _near(t[i], t[i + 1])]
     import object_audit
     import powstancow_square
     world = object_audit.World(out)
-    rows = [[x, z, h, r, round(h * 0.32, 1), 0] for x, z, h, r in TREES
+    rows = [[x, z, h, r, round(h * 0.32, 1), 0] for x, z, h, r in trees
             if all(math.dist((x, z), c) > TREE_ROOM for c in have) and not world.on_road((x, z))
             and not world.in_building((x, z), 2.5)]
     last = {(round(x, 2), round(z, 2)) for key in (powstancow_square.TREES_KEY, "deska_trees")
@@ -216,7 +264,7 @@ def _plant(out):
     at = next((i // 6 for i in range(0, len(t), 6) if (round(t[i], 2), round(t[i + 1], 2)) in last), len(crowns))
     t[at * 6:at * 6] = [v for row in rows for v in row]
     crowns[at:at] = [100] * len(rows)
-    out[TREES_KEY] = [[r[0], r[1]] for r in rows]
+    out[key] = [[r[0], r[1]] for r in rows]
 
 
 def _own(items, rows):
@@ -307,12 +355,14 @@ def apply(out):
     _own(out["surfaces"], surfaces())
     _walks(out)
     _drives(out)
-    if TREES_KEY not in out:   # like the cars: once in, they keep their place in the list
-        _plant(out)
+    for key, trees in ((TREES_KEY, TREES), (MORE_KEY, MORE_TREES)):
+        if key not in out:   # like the cars: once in, they keep their place in the list
+            _plant(out, key, trees)
+    _avenue(out)
     if CARS_KEY not in out:   # else they stay where they are: another pass may have appended after them
         _park(out)
     out[STAMP] = VERSION
-    return f"krakowskie_ground: {len(surfaces())} surfaces, {len(out[CARS_KEY])} parked cars, {len(out[TREES_KEY])} trees"
+    return f"krakowskie_ground: {len(surfaces())} surfaces, {len(out[CARS_KEY])} parked cars, {len(out[TREES_KEY]) + len(out[MORE_KEY])} trees"
 
 
 def check(out):
@@ -333,7 +383,7 @@ def check(out):
     if len(out.get("trees3d_crown", [])) * 6 != len(t):
         return "trees3d and trees3d_crown are out of step"
     have = {(round(t[i], 2), round(t[i + 1], 2)) for i in range(0, len(t) - 5, 6)}
-    if any((round(x, 2), round(z, 2)) not in have for x, z in out.get(TREES_KEY, [])):
+    if any((round(x, 2), round(z, 2)) not in have for x, z in out.get(TREES_KEY, []) + out.get(MORE_KEY, [])):
         return "a tree is missing"
     return None
 

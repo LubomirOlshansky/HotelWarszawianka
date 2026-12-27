@@ -5515,6 +5515,12 @@ construction fills with two paved yards and a lawn. It keeps 279 street cars and
 from version 1. The changes since version 1 are 145 parked cars, 9 trees, 38 surfaces and a net 184
 markings. `tools/check_map_data.py` records the counts. The lot and sector bakes follow the ground pass.
 
+**Map batch 4 (2026-12-27).** The last grounds of the squares, laid together. Krakowskie Przedmieście by
+Copernicus (`tools/krakowskie_ground.py` version 3): lawns, the University yard in one stone, 10 more trees.
+Behind Aleje (`tools/aleje_ground.py` version 4): the palace's paving edge, no car against its neighbour.
+The Vistula boulevards (`tools/bulwary_ground.py`): 4 slab and stone grounds, 54 strips and bands, 5 grey cycle
+paths, with 122 lamp pools in `lights.bin`. Counts: trees3d 339312, crowns 56552, parked 44088, surfaces 3532.
+
 **Lane changes redrawn (2026-12-24).** `tools/lane_lines.py` (post-pass, after lane_tapers and before
 road_layers; verify step `lanelines`) redraws the painted lines where a street's lane count changes
 between two OSM ways: 377 places. Lanes that go on are paired through the graph's links, their lines run
