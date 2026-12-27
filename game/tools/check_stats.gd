@@ -495,7 +495,7 @@ func _attempt_log() -> void:
 	s.state_path = ""
 	s.mode = PlayStats.Mode.LOG
 	s.watch({"wallet": w, "activities": d})
-	var directions := preload("res://scripts/mirek_call.gd").new()
+	var directions := Activity.new()
 	directions.hud = hud
 	directions.wallet = w
 	directions.setup(world)

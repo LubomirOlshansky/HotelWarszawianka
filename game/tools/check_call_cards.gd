@@ -127,14 +127,13 @@ func _check_invite_parts() -> void:
 		w.free()
 
 
-## The invite of `row` as its activity would show it; the secret customer's with both of its start buttons.
+## The invite of `row` as its activity would show it.
 func _invite(hud: CanvasLayer, row: Array) -> void:
 	var p := InviteCard.of(row[0])
 	p["reward"] = ["do 380 zł · 4 min", "up to 380 zł · 4 min"]
 	p["tag"] = []
 	p["life"] = 22.0
 	if row[0] == "tajny":
-		p["go"] = [InviteCard.words("tajny_fly"), InviteCard.words("tajny_drive")]
 		p["reward"] = ["śmigłowiec + 120 zł · 5 min", "helicopter + 120 zł · 5 min"]
 		p["tag"] = ["★ HISTORIA · 1/6", "★ STORY · 1/6"]
 	hud.show_invite(p)
@@ -182,7 +181,7 @@ func _check_invite_press() -> void:
 	await process_frame
 	var got: Array[int] = []
 	hud.card_pressed.connect(func(i: int) -> void: got.append(i))
-	for i in 3:
+	for i in 2:
 		_invite(hud, INVITES[2])
 		await process_frame
 		await process_frame

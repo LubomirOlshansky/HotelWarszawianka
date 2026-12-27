@@ -9,7 +9,7 @@ version and gamepads".
 
 ## Can it run on a Mac today?
 
-Yes, as a developer build: the game is Godot 4.7.2 with the Mobile renderer, which runs on
+Yes, as a developer build: the game is Godot 4.8 with the Mobile renderer, which runs on
 macOS (Metal); `godot --path game` on the Mac already plays it with the keyboard
 (W A S D / arrows, Space, Q / E, H, M, K, Esc and the rest in main.gd `_unhandled_key_input`),
 and since this lane with a gamepad too. What a store build still needs is below.
@@ -81,7 +81,7 @@ Left for the gamepad (BACKLOG):
 - [ ] **macOS export preset** in `game/export_presets.cfg`: bundle ID `com.olshanskysoft.aroundwarsaw`
       (the iOS one, so the purchase is universal), category Games, universal (arm64 + x86_64),
       the icon, and a `tools/export_macos.sh` like `export_ios.sh` (split the map, prebuild the
-      sectors, export). The Mac export templates are in the same 4.7.2 templates download.
+      sectors, export). The Mac export templates are in the same 4.8 templates download.
 - [ ] **Sandbox entitlements and signing**: App Sandbox on (the Mac App Store requires it), with
       only what the game uses (no network unless the beta form needs it; the save already goes to
       `user://`, inside the sandbox container); an "Apple Distribution" certificate for the app and
