@@ -932,7 +932,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 6730,  # Adds the bracket lantern and the arched glazing, jambs and oculus samples.
+	"kit_sampler": 6860,  # 6794 measured with batch 1 joined (2026-12-27). Adds the bracket lantern and the arched glazing, jambs and oculus samples.
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,
