@@ -109,8 +109,8 @@ var _line: Label
 var _gone := false
 var _t := 0.0
 ## The loading bar (F, 2026-11-05: the start screen looked frozen, then the city popped in): a
-## thin neon bar over the prompt while the city loads, its share in the prompt ("budujemy
-## miasto… 42 %"). main.gd sets `progress` (0..1) as the load goes (threaded loads, the build's
+## thin neon bar over the prompt while the city loads, its share in the prompt beside what
+## is loading (`stage_text`). main.gd sets `progress` (0..1) as the load goes (threaded loads, the build's
 ## steps, the start's sectors); the bar eases towards it and never goes back; set_ready fills it
 ## and fades it out.
 ##
@@ -463,10 +463,10 @@ func _set_prompt() -> void:
 		gold = true
 	elif queued:
 		_prompt.text = "✓ " + _word("queued")
-		_aside.text = "%d%%" % roundi(_shown * 100.0)
+		_aside.text = "%s · %d%%" % [stage_text(), roundi(_shown * 100.0)]
 	else:
-		_prompt.text = _word("building") % roundi(_shown * 100.0)
-		_aside.text = Lang.pick("dotknij, ruszysz od razu", "tap to go at once") if not touch_off else ""
+		_prompt.text = "%s… %d%%" % [stage_text(), roundi(_shown * 100.0)]
+		_aside.text = _word("wait") if not touch_off else ""
 	_go.visible = not (ready_to_drive and touch_off and not choosing and not auto_go)
 	_gold = gold
 	_place_bar_words(gold)
@@ -528,6 +528,13 @@ func _place_bar_words(gold: bool) -> void:
 ## One of the bar's words in the game's language ("" when tips.json lacks it).
 func _word(key: String) -> String:
 	var w: Array = _bar_words.get(key, ["", ""])
+	return Lang.pick(str(w[0]), str(w[1]))
+
+
+## What the load is doing now (F 2026-12-26: say what is being put together, not only how much):
+## tips.json `bar.stages`, a line for each of PHASES.
+func stage_text() -> String:
+	var w: Array = (_bar_words.get("stages", {}) as Dictionary).get(phase_name if phase_name != "" else PHASES[0], ["", ""])
 	return Lang.pick(str(w[0]), str(w[1]))
 
 
@@ -597,7 +604,11 @@ func phase(name: String) -> void:
 	if phase_name != "":
 		took[phase_name] = now - _ph_t0
 	if _plan.is_empty():
-		_plan = load_plan(plan_settings.get("load_bar") if plan_settings != null else {})
+		var kept: Dictionary = plan_settings.get("load_bar") if plan_settings != null else {}
+		_plan = load_plan(kept)
+		if plan_settings != null and kept.is_empty() and _bar_words.has("first"):
+			# No kept times: the first start on this phone, the slow one. The first tip says so.
+			tips = [_bar_words["first"]] + tips
 	var span: Array = bar_shares(_plan).get(name, [])
 	if span.is_empty():
 		push_warning("title: no load phase %s" % name)
@@ -609,6 +620,8 @@ func phase(name: String) -> void:
 	_ph_ms = maxf(float(_plan.get(name, 1)), 1.0)
 	_ph_t0 = now
 	progress = maxf(progress, _ph_from)
+	if _go != null:
+		_set_prompt()
 
 
 ## A report inside the phase: `f` (0..1) of it is done (the threaded files, the sectors in).

@@ -166,7 +166,7 @@ const EVENTS := {
 			"lane_assist": TYPE_BOOL, "calm": TYPE_BOOL},
 	## The level drawn changed during play (`from` → `to`), by Auto (`choice` auto: a resume after a
 	## struggling session, or the live steps) or by the player (`choice` the level picked). `why`
-	## (build 20 T5): live_down / live_up (quality_keep.gd's live steps), rise_down (it could not hold the level above its own), resume, player.
+	## (build 20 T5): live_down / live_up (quality_keep.gd's live steps), rise_down (it could not hold the level above its own), view_back (a race's own camera is gone), resume, player.
 	"quality_change": {"from": TYPE_STRING, "to": TYPE_STRING, "choice": TYPE_STRING, "t_play_s": TYPE_INT, "why": TYPE_STRING},
 	"guide_beat": {"beat": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT, "origin": TYPE_STRING},
 	## First 10 minutes plan row 10 (2026-12-10): the session is still being played at `minute` 2, 5

@@ -32,7 +32,7 @@ const MINUTES := {
 	"kebab": 1, "call": 2, "peacock": 2, "sloik": 2, "lezak": 3, "trend": 3, "mlask": 3, "drop": 3, "crawl": 3,
 	"chairs": 1, "closed_race": 2, "rally": 2, "rival": 1, "final": 3,
 	"tajny": 5, "tesla": 3, "padel": 3, "smola": 3, "rave": 4, "meet": 6, "boat": 3,
-	"bus_tour": 6, "dekalog": 7, "kino": 4, "kawa": 3, "bokiem": 2, "palety": 3, "cow": 4, "striker": 4, "wedding": 8,
+	"bus_tour": 6, "boar_rush": 2, "dekalog": 7, "kino": 4, "kawa": 3, "bokiem": 2, "palety": 3, "cow": 4, "speakers": 4, "striker": 4, "wedding": 8,
 	"vipkac_shop": 3, "vipkac_drop": 3,
 }
 ## Rows that are no mission to start from here: a shop, a tape to find, and the Łuber ride (its START
@@ -44,7 +44,7 @@ const SKIP_TABS := ["steps", "collection"]
 const PLACES := {
 	"tajny": "palm", "kebab": "palm", "padel": "stadium", "palety": "stadium", "striker": "stadium", "tesla": "centralna", "chairs": "centralna",
 	"sloik": "centralna", "bokiem": "centralna", "meet": "square", "closed_race": "square", "rally": "powisle", "rival": "square", "wedding": "square", "drop": "square",
-	"cow": "river", "call": "river", "peacock": "river", "boat": "river_day", "rave": "river_night", "smola": "river_night", "lezak": "river",
+	"cow": "river", "speakers": "river_night", "call": "river", "peacock": "river", "boat": "river_day", "rave": "river_night", "smola": "river_night", "lezak": "river",
 	"kawa": "powisle", "mlask": "powisle", "crawl": "powisle", "vipkac_drop": "square", "vipkac_shop": "square",
 }
 const PLACE_ANY := "palace"

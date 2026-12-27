@@ -273,7 +273,6 @@ const STATUS_TRACK := [Rect2(8, 51, 172, 3), Rect2(8, 63, 220, 3)]
 const WELCOME := [Vector2(320, 116), Vector2(352, 132)]
 const WELCOME_TITLE := [Rect2(12, 10, 296, 22), Rect2(12, 8, 328, 26)]
 const WELCOME_LINE := [Rect2(12, 34, 296, 18), Rect2(12, 34, 328, 40)]
-const SKIP_WIDTH := [120.0, 136.0]
 const BADGE_FILL := Color("#ff5a76")
 const BADGE_D := 18.0
 const BADGE_PAD := 6.0

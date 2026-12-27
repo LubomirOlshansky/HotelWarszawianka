@@ -93,8 +93,6 @@ const FIRST_STAND := Vector2(-965.2, 59.0)
 const FIRST_STAND_ID := "marszalkowska_start"
 const FIRST_DOOR_ID := "n1272611815"
 const FIRST_DOOR_NAME := "Pawilon Świętokrzyska"
-## The opposing carriageway runs close to the pavilion's westbound kerb.
-const FIRST_DOOR_REACH := 4.0
 ## The short-order preference for alternate stands.
 const FIRST_STREET := "Marszałkowska"
 const FIRST_ROAD := 300.0
@@ -142,7 +140,9 @@ const COME_STRAIGHT := 0.8
 ## Build 20 plan v3 T1 (B20-4, F 2026-12-08: "the first kebab stand right in front of the player"):
 ## the run starts ~40 m before the first stand (first10.gd START), so a new player still speeding up
 ## reaches it fast: its pull-in is wider and faster than an ordinary stand's (`pulls_in`).
-const FIRST_PULL_IN := 11.0
+## F 2026-12-26: "bigger circles, easier to hit": as wide as a door's ring, and drawn that wide (`_ring_size`);
+## it caught at 11 m but showed the ordinary 6 m circle.
+const FIRST_PULL_IN := StopAssist.RING
 const FIRST_PULL_IN_SPEED := 12.0
 ## Onboarding phase 2 (13 Dec): the first ticket asks (BIORĘ / NIE TERAZ, no silent start); left
 ## unanswered it closes to free driving after FIRST_ORDER_WAIT s, NIE TERAZ counting the last
@@ -269,7 +269,12 @@ const BOAT_COLOUR := Color("#1f4fa8")
 var _rng := RandomNumberGenerator.new()
 ## Loop 3h slice 4: the stand whose next order is the guided first order (first10.gd `pin_first`;
 ## -1: none). Cleared once that order is made.
-var pinned := -1
+var pinned := -1:
+	set(i):
+		var was := pinned
+		pinned = i
+		for k: int in [was, i]:
+			_ring_size(k)
 ## First10 sets ticketless handover for the opening order (`_first_handover`).
 var first_guided := false
 ## From GO to pickup, only the pinned stand takes the car.
@@ -806,7 +811,7 @@ func _add_first_customer(p: Dictionary) -> void:
 	var ring := graph.point_at(edge, s, kerb_lane + 0.75)
 	_first_customer = {"id": FIRST_DOOR_ID, "name": FIRST_DOOR_NAME, "door": at, "d": "", "office": false,
 			"ring": Vector3(ring.x, _road_y(ring, edge), ring.y), "edge": edge, "s": s, "reached": true,
-			"finish": graph.e_b[edge], "stop_reach": FIRST_DOOR_REACH}
+			"finish": graph.e_b[edge]}
 
 
 func _add_station(p: Dictionary, world: Node3D) -> void:
@@ -852,6 +857,16 @@ func _marker(tint: Color, radius: float) -> Node3D:
 	var circle := Beacon.Circle.new()
 	circle.draw(tint, radius, Beacon.Pattern.DASHED)
 	return circle
+
+
+## Stand `i`'s circle as wide as its pull-in: the guided first order's (`pinned`) is wider than the rest.
+func _ring_size(i: int) -> void:
+	if i < 0 or i >= _stands.size():
+		return
+	var circle := _stands[i].get("marker") as Beacon.Circle
+	var wide := (FIRST_PULL_IN if i == pinned else PULL_IN) - 1.0
+	if circle != null and circle.radius != wide:
+		circle.draw(KEBAB_COLOUR, wide, Beacon.Pattern.DASHED)
 
 
 ## The road surface at a point beside lane graph edge e: its own deck (loop 3a, R8: never
@@ -981,7 +996,7 @@ func stop_spot() -> Vector3:
 
 
 func stop_reach() -> float:
-	return float(_order.get("stop_reach", ARRIVE)) if stage == Stage.DELIVER else ARRIVE
+	return ARRIVE
 
 
 func target_colour() -> Color:
@@ -1994,7 +2009,6 @@ func _come_closer() -> bool:
 		if car.vel.length() >= ARRIVE_SPEED:
 			return false
 		_order["ring"] = car.global_position  # the car is in the ring now: the next look delivers
-		_order.erase("stop_reach")
 		_comes += 1
 		_help_n += 1
 		first_helped.emit("closer")
@@ -2013,7 +2027,6 @@ func _come_closer() -> bool:
 			"reached": true, "finish": graph.e_b[edge]}, true)
 	if street != "":
 		_order["name"] = street
-	_order.erase("stop_reach")  # any stop in the ordinary ring will do now
 	_comes += 1
 	_helped = false
 	_first_near = INF

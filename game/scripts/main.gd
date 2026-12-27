@@ -1124,7 +1124,7 @@ func _put_at_resume() -> void:
 ## Every REMEMBER_EVERY s (and on the way to the background): the car's spot into the save, when
 ## it is on the ground and the player's own (not a rally's, not flying, not in the water, not mid-air off a kerb).
 func _remember_frame(dt: float, now := false) -> void:
-	if not _remember_on or not _started or title != null or _phone_bench or car == null or map == null or car.rally != null:
+	if not _remember_on or not _started or title != null or _phone_bench or car == null or map == null or car.rally != null or venues.sound_mode() == "boat":
 		return
 	_remember_t += dt
 	if not now and _remember_t < REMEMBER_EVERY:
@@ -1615,7 +1615,7 @@ func _build_world() -> void:
 	money_pop = MoneyPop.new()
 	money_pop.anchor = func() -> Vector3: return _vehicle_position()
 	world.add_child(money_pop)
-	car.impact.connect(_on_car_impact)
+	car.collision_feedback.connect(_on_collision_feedback)
 	car.scraped.connect(func(at: Vector3, normal: Vector3, speed: float) -> void:
 		crash_fx.scrape(at, normal, car.vel, speed, car.global_position.y))
 
@@ -1916,11 +1916,12 @@ func _build_world() -> void:
 	await LoadYield.tick("shisha")
 	# Bartek's call and the stranded TESŁO cars (none with --no-traffic or --ev=0); it may start from the air.
 	ev_tow = _join(EvTow.new(), self, _ev_free) as EvTow
-	for flown: GDScript in [preload("res://scripts/striker_lift.gd"), preload("res://scripts/cow_lift.gd")]: _join(flown.new(), self, _ev_free)  # flown from the air too
+	for flown: GDScript in [preload("res://scripts/striker_lift.gd"), preload("res://scripts/cow_lift.gd"), preload("res://scripts/speaker_lift.gd")]: _join(flown.new(), self, _ev_free)  # flown from the air too
 	await LoadYield.tick("ev_tow")
 	drift = venues.join("stadium", _join(DriftEvent.new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
 	chairs = venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
-	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd"), preload("res://scripts/closed_race.gd"), preload("res://scripts/rally.gd"), preload("res://scripts/wedding.gd"), preload("res://scripts/bus_tour.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go); the sightseeing bus
+	venues.join("river", _join(load("res://scripts/river_race.gd").new(), world), "boat")  # DEV; loaded here, so the launch peak stays as it was
+	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd"), preload("res://scripts/closed_race.gd"), preload("res://scripts/rally.gd"), preload("res://scripts/wedding.gd"), preload("res://scripts/bus_tour.gd"), preload("res://scripts/boar_rush.gd"), preload("res://scripts/toilet_run.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go); the sightseeing bus
 	_build_stories(world)
 	_join(MirekCall.new(garage), world)  # A restored invitation needs the garage's story gate.
 	await LoadYield.tick("_build_stories")
@@ -2178,7 +2179,6 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 	sfx.square_box = FIRST_SCENE  # first scene item 7: the square's talk at the start
 	world.add_child(sfx)
 	sfx.setup(data)
-	car.impact.connect(sfx.impact)
 	# G13b: the nitro lights with a whoosh and a short strong buzz.
 	car.nitro_started.connect(func() -> void:
 		sfx.play_at("nitro_whoosh", car.global_position)
@@ -3129,7 +3129,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.start_block = func() -> String: return " / ".join(_teleport_refusal(true))
 	stories.bind_director(activities, settings, police)
 	stories.opening_available = First10.phone_available.bind(wallet)
-	if tajny != null: stories.bind_opening(tajny.call_now)
+	if tajny != null: stories.bind_opening(tajny.call_now); tajny.choose_on_map = PlayStart.first_choice.bind(self)
 	stories.ground = func(x: float, z: float) -> float: return map.ground_height(x, z)
 	stories.clock = func() -> Array:
 		var c: Dictionary = tod.local_clock()
@@ -3606,15 +3606,13 @@ func _build_ctx() -> GameCtx:
 	_ctx.graph = graph
 	_ctx.traffic = traffic
 	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.walkers = walkers; 
-	_ctx.lend_view = func(v: int) -> void: _view_lent = v >= 0; _set_view(v if v >= 0 else settings.camera_view, false, false)  # below 0: the player's own back
+	_ctx.lend_view = func(v: int) -> void: _view_lent = v >= 0; _set_view(v if v >= 0 else settings.camera_view, false, false); _keep.borrowed = _view_lent and fcam.eyed()  # below 0: the player's own back
 	_ctx.car_view = func() -> float: return fcam.start_from(base_size, true, false)  # a line of its own: a lambda takes the rest of its line
 	_ctx.jobs = jobs
 	_ctx.rides = rides
 	_ctx.police = police
 	_ctx.rivals = rivals
-	_ctx.weather = weather
-	_ctx.life = life
-	_ctx.crowds = crowds
+	_ctx.weather = weather; _ctx.life = life; _ctx.crowds = crowds
 	_ctx.notes = notes
 	_ctx.storefronts = storefronts
 	_ctx.car = car
@@ -3634,6 +3632,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.night_now = func() -> void: _story_skip_to(22.0)
 	_ctx.pause = _pause
 	_ctx.quality = func() -> int: return quality
+	_ctx.cut_view = _cut_camera; _ctx.venue_lens = func(c: Camera3D, xf: Transform3D, fov: float) -> void: eyes.venue_lens(c, sun, quality, xf, fov); cam_yaw = rad_to_deg(xf.basis.get_euler().y)
 	return _ctx
 
 
@@ -3853,7 +3852,7 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 	# The Tajny klient opening (tajny_klient.gd) wires itself; while it is on, its story has DŻEMINI.
 	tajny = _join(TajnyKlient.new(), world) as TajnyKlient
 	activities.opening_caller = tajny
-	if tajny != null: tajny.place_car = _place_car; tajny.free_spot = _free_car_spot  # the race back's grid by the Palm (as the meet's)
+	if tajny != null: tajny.place_car = _place_car; tajny.free_spot = _free_car_spot; tajny.tasting2 = func() -> bool: return settings.tasting2 or flags.tasting2  # the race back's grid by the Palm (as the meet's)
 	if tajny != null and tajny.on and trend_job != null: trend_job.dz_off = true
 	if flags.zajac_flag or flags.trend_job_flag > 0 or flags.armchair_flag or flags.dzemini_flag:
 		_life_start.call_deferred()
@@ -5136,7 +5135,7 @@ func _settings_state() -> Dictionary:
 			"fps": maxi(0, Settings.FPS.find(settings.fps)), "style": style_index,
 			"grade": Grades.SETTING.find(tod.grade) if tod.grade in Grades.SETTING else settings.grade,
 			"night_look": maxi(0, Grades.DEV_NIGHT.find(tod.grade)),
-			"angle": FollowCamera.camera_row(FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, -camera_pitch), "dev_pitch": FollowCamera.TEST_PITCHES.size() if top_down else FollowCamera.test_pitch_step(-camera_pitch), "ghost": maxi(0, FollowCamera.GHOST_SCALES.find(settings.ghost_scale)), "camera_view": FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, "street_cam": maxi(0, settings.camera_view - FollowCamera.VIEW_TOP_FOLLOW), "promo": int(promo != null and promo.on), "test_device": int(settings.test_device), "tajny": int(settings.tajny), "padel_3d": settings.padel_3d + 1,
+			"angle": FollowCamera.camera_row(FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, -camera_pitch), "dev_pitch": FollowCamera.TEST_PITCHES.size() if top_down else FollowCamera.test_pitch_step(-camera_pitch), "ghost": maxi(0, FollowCamera.GHOST_SCALES.find(settings.ghost_scale)), "camera_view": FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, "street_cam": maxi(0, settings.camera_view - FollowCamera.VIEW_TOP_FOLLOW), "promo": int(promo != null and promo.on), "test_device": int(settings.test_device), "tajny": int(settings.tajny), "tasting2": int(settings.tasting2), "padel_3d": settings.padel_3d + 1,
 			"weather": weather.mode, "season": weather.season, "time": tod.look_mode(), "zones": int(zone_cap_on), "handling": settings.handling, "chatter": settings.chatter, "rivals": settings.rivals,
 			"collide": maxi(0, Car.CollideRules.PRESETS.find(car.collide)) if car != null else settings.collide,
 			"soft_fences": int(not soft_things.no_soft) if soft_things != null else int(settings.soft_fences), "character": settings.character,
@@ -5263,6 +5262,10 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			settings.test_device = int(value) == 1
 			play_stats.set_test_device(settings.test_device)
 		"tajny": settings.tajny = int(value) == 1  # tajny_klient.gd: from the next launch on a fresh save
+		"tasting2": settings.tasting2 = int(value) == 1  # the test tasting (palm_tasting2_ui.gd)
+		"tasting2_play":
+			if tajny != null: tajny.try_tasting.call_deferred()
+			return
 		"padel_3d": settings.padel_3d = clampi(int(value) - 1, Settings.AUTO, 1)  # segments Auto, Off, On
 		"rivals": settings.rivals = clampi(int(value), 0, Settings.RIVALS_LEVELS - 1)  # read at each race's start (ladder.gd level_of)
 		"bench":
@@ -5277,7 +5280,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"unstuck":
 			_unstuck.call_deferred()
 			return
-		"drift", "chairs", "closed_race", "rally":
+		"drift", "chairs", "closed_race", "rally", "boar_rush", "toilets":
 			return  # DEV → BOKIEM / KRZESŁA / TOR: drift_stadium.gd's, chair_race.gd's and closed_race.gd's own (`_ask_in`), nothing to save
 		"chairs_3d", "race_spots":
 			settings.set(key, int(value) == 1)  # Circle Back's floor 38 (chair_race.gd makes its view when on); closed_race.gd's starts
@@ -5644,13 +5647,13 @@ func _water_frame(dt: float) -> void:
 		_last_dry_yaw = car.rotation.y
 
 
-## v1.0 juice: the car hit something (car.impact): sparks and dust at the contact; a car, a
-## tram or a guard rail is metal (more sparks, less dust).
-func _on_car_impact(collider: Object, speed: float) -> void:
-	var metal := collider is AnimatableBody3D or (sfx != null and sfx.near_rail(car.hit_point))
+## All cues share the tier of the contact episode's first hit (crash_fx.gd says what is metal).
+func _on_collision_feedback(collider: Object, tier: Car.CollideRules.Feedback, point: Vector3, normal: Vector3, incoming: Vector3) -> void:
 	crash_fx.dust_k = 0.4 if hud.race_view else 1.0
-	crash_fx.crash(car.hit_point, car.hit_normal, car.vel, speed, car.global_position.y, metal)
-	print("crash fx: %s hit at %d km/h, %d sparks so far, frame %d" % ["metal" if metal else "solid", roundi(speed * 3.6), crash_fx.sparks_thrown, frame])
+	crash_fx.crash(point, normal, incoming, tier, car.global_position.y, CrashFx.is_metal(collider, point, sfx))
+	if sfx != null: sfx.impact(Car.CollideRules.FEEDBACK[tier])
+	Haptics.knock(Car.CollideRules.FEEDBACK[tier].get("buzz", Vector2.ZERO))
+	crash_fx.start_impact(tier, normal)
 
 
 ## Loop 10a: the car rolled into the water (car.splashed): the splash, its sound and a buzz,
@@ -5888,7 +5891,7 @@ func _process(dt: float) -> void:
 	var touring := activities.busy() and not activities.current().is_job and activities.current() != missions  # (a rescue holds the jobs off by its own tests: M1)
 	if police != null:
 		# Astra bug hunt 2026-12-07 B-09: driving to the pontoon is still road traffic.
-		police.flying = flying or (boat_race != null and boat_race.boating())
+		police.flying = flying or (boat_race != null and boat_race.boating()) or venues.sound_mode() == "boat"
 		police.zone = zone  # loop 3g-2: the city guards' zone pill and whistle
 		police.zone_cap = zone_cap_on  # F's asks: the pill and the whistle only with the cap on
 	if jobs != null:
@@ -6152,7 +6155,7 @@ func _feed_life(pos: Vector3) -> void:
 	traffic.player_vel = car.vel if not flying else Vector3.ZERO
 	traffic.player_yaw = car.rotation.y
 	# Astra bug hunt 2026-12-07 B-20: the car proxy follows the boat under bridges.
-	var on_road := not flying and (boat_race == null or not boat_race.boating())
+	var on_road := not flying and (boat_race == null or not boat_race.boating()) and venues.sound_mode() != "boat"
 	traffic.player_on_road = on_road
 	traffic.player_hits = car.collision_mask != 0
 	trams.player_pos = ground
@@ -6549,10 +6552,10 @@ func _read_input(dt: float) -> void:
 	# G13: the nitro (bought at the garage): the disc, Shift on a keyboard, LB or RB on a pad (N1: the
 	# press is a tap that fires a bottle; car.gd). Not N: N switches the time of day.
 	car.nitro_hold = car.nitro_fitted() and (hud.nitro_held or Input.is_physical_key_pressed(KEY_SHIFT) or Gamepad.nitro())
-	if hud.nitro_pulse and car.nitro_owned and not car.nitro_on:
+	if hud.nitro_pulse and car.nitro_owned and not car.nitro_on and venues.sound_mode() != "boat":
 		car.nitro_charge = 1.0  # --pedal=nitro: one bottle after another, for shots of the flame
 		car.nitro_fire()
-	hud.set_nitro(car.nitro_fitted(), car.nitro_charge, car.nitro_bottles, car.nitro_on)
+	if venues.sound_mode() != "boat": hud.set_nitro(car.nitro_fitted(), car.nitro_charge, car.nitro_bottles, car.nitro_on)  # a boat venue owns the touch taps
 	# Loop 3g-1: a pull-over holds the car; the police's test drivers (--police-auto, --trap with
 	# --pedal=gas, the soak's roaming autopilot) drive it.
 	if police != null and police.control_car(car, dt):
@@ -7108,6 +7111,7 @@ func _update_camera(dt: float) -> void:
 		cam.global_transform = view_xf if tapczan == null else tapczan.sway(view_xf)
 		if boat_race != null:
 			boat_race.shake_cam(cam, vsize)
+		if crash_fx != null and not flying and (boat_race == null or not boat_race.boating()): crash_fx.shake_cam(cam, vsize)
 	var driving := not cinematic and not flying and not top_down and (boat_race == null or not boat_race.boating())
 	cam.far = _camera_far(maxf(CAMERA_DISTANCE, cam.size * 1.6), size, driving)
 	if driving and lens:
