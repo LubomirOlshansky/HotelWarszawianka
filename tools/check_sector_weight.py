@@ -8,7 +8,10 @@ only: the change that means it records the new numbers in the same pull request.
 tools/bake_city.gd (the prebuilt city) prints a line per sector and writes the same numbers to
 game/map/sectors/weights.json (derived, never committed): nodes in the scene, its own saved
 pieces (meshes, multimeshes, collider shapes in map/sectors/s_<i>_<j>/), and its bytes on disk
-(the scene plus the pieces' folder). This compares them with tools/sector_weight.json:
+(the scene plus the pieces' folder) as saved with 4 KiB blocks, before the final packing pass.
+The editor's zstd level 19 can make those files lighter than the existing level 3 record.
+Lighter sectors still only produce a note, so the record can stay in place. This compares
+them with tools/sector_weight.json:
 
   heavier   above max(recorded * 1.10, recorded + SLACK) in any number: FAIL
   lighter   below recorded * 0.90 in any number: a NOTE (record it, so the ratchet tightens)
@@ -348,7 +351,7 @@ def selftest() -> int:
         ("fattened bytes", {"s_0_0": {"nodes": 1000, "pieces": 100, "bytes": 4500000}, "s_0_1": rec["s_0_1"]}, 1, 0),
         ("tiny sector, slack", {"s_0_0": rec["s_0_0"], "s_0_1": {"nodes": 5, "pieces": 3, "bytes": 9000}}, 0, 0),
         ("new sector", dict(rec, s_9_9={"nodes": 1, "pieces": 0, "bytes": 10}), 1, 0),
-        ("lighter", {"s_0_0": {"nodes": 800, "pieces": 100, "bytes": 4000000}, "s_0_1": rec["s_0_1"]}, 0, 1),
+        ("lighter bytes", {"s_0_0": {"nodes": 1000, "pieces": 100, "bytes": 3500000}, "s_0_1": rec["s_0_1"]}, 0, 1),
         ("gone", {"s_0_0": rec["s_0_0"]}, 0, 1),
     ]
     bad = 0

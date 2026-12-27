@@ -65,6 +65,8 @@ chairs-run           runs      slow
 chatter              quick
 cityinputs           quick
 citynow              quick
+citypack             quick
+citytangents         smoke
 cityzfight           smoke     slow
 classic              local     slow
 closedrace quick

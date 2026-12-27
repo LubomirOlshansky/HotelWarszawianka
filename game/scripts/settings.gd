@@ -291,7 +291,7 @@ func load_file() -> void:
 		classic_follow = false
 	traffic = clampi(int(cfg.get_value("world", "traffic", traffic)), 0, TRAFFIC.size() - 1)
 	quality = clampi(int(cfg.get_value("world", "quality", quality)), AUTO, EXPERIMENTAL)
-	if quality == 0 and bool(cfg.get_value("world", "blocks", false)):
+	if Tiers.blocks_available() and quality == Tiers.LOW and bool(cfg.get_value("world", "blocks", false)):
 		quality = BLOCKS
 	quality_pending = bool(cfg.get_value("world", "quality_pending", false))
 	image_full = bool(cfg.get_value("display", "image_full", false))

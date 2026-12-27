@@ -2218,9 +2218,10 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 ## Auto keeps its trims, including a switch down to manual Low where the governor still runs.
 ## A held manual choice starts at its own budget.
 func _set_quality(choice: int, save_now := true) -> void:
+	choice = Tiers.clamp_choice(choice)
 	var continuing := _started and (choice == Tiers.LOW or (quality_choice == Tiers.AUTO and choice == Tiers.AUTO))
 	var picked := choice != quality_choice
-	quality_choice = clampi(choice, Tiers.AUTO, Tiers.BLOCKS)
+	quality_choice = choice
 	if _started and picked and BlockSwap.picked(self, save_now): return
 	if quality_choice == Tiers.AUTO and settings.quality != Tiers.AUTO and _started: _keep.rejoin(self)  # code review 13 Dec: back to Auto starts from the saved level
 	quality = Tiers.drawn(quality_choice, auto_quality)
