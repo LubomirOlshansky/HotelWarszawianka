@@ -25,14 +25,14 @@ OUT = os.path.join(ROOT, "game/art/mission_cards")
 FACES = ["barman_kuba", "bartek_padel", "claire", "darek", "halina", "janusz", "kamil", "klaudia",
          "kuba_padel", "magda", "michal", "mordor_mike", "mrozulo", "nikola", "ola", "pan_hubert",
          "pani_krysia", "seba", "sloik", "stas", "tadek", "taksiarz_zbyszek", "bulwar_bartek",
-         "wiktor", "zuzia", "fabian", "krzychu", "mlody_pyza"]
+         "wiktor", "zuzia", "fabian", "krzychu", "mlody_pyza", "pani_lucyna"]
 SCENES = ["mati", "szymek"]
 # Missions nobody gives: their QUESTS icon (game/art/quest_icons) cut out the same way.
-ICONS = ["bus", "chair", "scooter"]
+ICONS = ["chair", "scooter"]
 # What the flood leaves behind: points inside a closed-in patch of ground, and boxes to clear.
 MORE = {"nikola": [(183, 148), (200, 150)], "krzychu": [(172, 130)], "mrozulo": [(152, 150)]}
 # How far (0-255) from the ground's colour still counts as ground; less where a dark thing stands on a dark ground.
-REACH = {"bus": 7, "chair": 10, "scooter": 14, "barman_kuba": 16, "wiktor": 16}
+REACH = {"chair": 10, "scooter": 14, "barman_kuba": 16, "wiktor": 16}
 CLEAR = {"janusz": [(204, 0, 256, 92)], "mrozulo": [(170, 0, 256, 48)]}
 # name: (camera [x, z, yaw, pitch, size], crop in the 1024x640 frame, dark colour, light colour)
 PLACES = {
