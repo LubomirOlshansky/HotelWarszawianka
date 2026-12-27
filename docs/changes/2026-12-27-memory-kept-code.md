@@ -1,4 +1,4 @@
-- The game needs about 120 MB less memory on every phone.
+- The game needs about 110 MB less memory on every phone.
 
 ## Backlog
 - fixed: Godot kept the parse trees of 56 scripts for good (108 MB), because five groups of scripts held each other; `check_load_memory` now also fails on what the loaded scripts keep
