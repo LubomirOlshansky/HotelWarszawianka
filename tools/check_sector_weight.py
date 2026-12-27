@@ -43,6 +43,11 @@ trees, garden and yard surfaces of fifteen places, in batches cut by 256 m cells
   s_4_-1 33/24/505287 -> 35/26/643125
   s_4_0 40/29/619792 -> 45/33/722077
 
+2026-12-26, Zachęta and Plac Grzybowski (squares F6, E7; a cloud bake): s_-2_-1 at 91 nodes, 74 pieces, 4720782
+bytes (from 4006988) and s_-3_-1 at 99, 81, 4251100 (from 3522658): fifty houses with windows, balconies and roofs of
+their own in place of plain blocks, no more pieces. s_-2_-2 at 99, 82, 3593523 (from 91, 74, 3330387): main itself
+had grown to 97, 80 there before these houses. --probe shows no new draw calls.
+
 2026-12-23, ADR-0053: every sector re-recorded (6234 -> 8319 nodes, 4367 -> 6451 pieces, 242.1 ->
 241.3 MB). Heavy house and ground blocks are cut in 128 m tiles and heavy tree, lamp and parked-car
 batches in 256 m cells, so there are more and smaller pieces (the 95th centile 272 -> 156 KB); the

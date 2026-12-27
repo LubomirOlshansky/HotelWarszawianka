@@ -217,15 +217,20 @@ func _find_blocks(tower_uses: Dictionary) -> void:
 	var list = JSON.parse_string(FileAccess.get_file_as_string(BLOCKS_DIR + "/index.json"))
 	if not list is Array:
 		return
+	# Keep the blocks available to older sector indexes that lack the new sites' outline parts.
+	var replaced := {}
+	for site: Dictionary in sites:
+		if site.has("replaces_block"):
+			replaced[site["replaces_block"]] = true
 	for d: Dictionary in list:
 		var q := _pts(d["outline"])
 		if q.size() < 3:
 			continue
-		if str(d["id"]) in DE_BLOCKS or str(d["id"]) in LM_BLOCKS \
-				or str(d["id"]) in [CM_BLOCK, MP_BLOCK, UP_BLOCK, NIKIDW_BLOCK, MANSJONARIA_BLOCK] \
-				or str(d["id"]) in JZ_BLOCKS:
+		var id := str(d["id"])
+		if replaced.has(id) or id in DE_BLOCKS or id in LM_BLOCKS \
+				or id in [CM_BLOCK, MP_BLOCK, UP_BLOCK, NIKIDW_BLOCK, MANSJONARIA_BLOCK] or id in JZ_BLOCKS:
 			continue
-		var key := "blk_" + str(d["id"])
+		var key := "blk_" + id
 		var zone: Array = [_largest(Geometry2D.offset_polygon(q, 1.0, Geometry2D.JOIN_MITER))]
 		for e: Array in d.get("extra", []):
 			var c := Vector2(e[0], e[1])
@@ -234,7 +239,6 @@ func _find_blocks(tower_uses: Dictionary) -> void:
 		if not sites.is_empty() and sites[-1]["key"] == key:
 			sites[-1]["ring"] = q
 			sites[-1]["raw"] = q
-			var id := str(d["id"])
 			sites[-1]["block"] = id
 			sites[-1]["use"] = tower_uses.get(id, "office" if id in OFFICE_BLOCKS else "")
 			if d.get("lawn", false):
