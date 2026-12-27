@@ -239,6 +239,7 @@ func _exit_stadium() -> void:
 		_flood.visible = false
 		_beams.visible = false
 	if _ui_layer != null:
+		_ui.hide_result()  # a card or the chooser left open would lie over the next visit
 		_ui_layer.visible = false
 	_set_awake(false)
 	hud.visible = _hud_was

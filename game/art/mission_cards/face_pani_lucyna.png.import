@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dbhna0fpw0rly"
-path="res://.godot/imported/icon_bus.png-f7078a4e4a272afbec100145b09c0ecd.ctex"
+uid="uid://cebre2ulx5pr"
+path="res://.godot/imported/face_pani_lucyna.png-c7ac6441989e558e0e0a0776ad5fb912.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/mission_cards/icon_bus.png"
-dest_files=["res://.godot/imported/icon_bus.png-f7078a4e4a272afbec100145b09c0ecd.ctex"]
+source_file="res://art/mission_cards/face_pani_lucyna.png"
+dest_files=["res://.godot/imported/face_pani_lucyna.png-c7ac6441989e558e0e0a0776ad5fb912.ctex"]
 
 [params]
 

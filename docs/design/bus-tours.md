@@ -182,5 +182,5 @@ circle as every job. +2 draw calls on a tour, 0 idle away from the stops. Script
 
 ## Not in the first version
 
-A recorded voice, a portrait of pani Lucyna and an icon for QUESTS (until they are drawn: her initial, a simple hand-made bus), passengers walking in and out, a double-decker, a fourth tour, a timetable.
+A recorded voice, passengers walking in and out, a double-decker, a fourth tour, a timetable.
 
