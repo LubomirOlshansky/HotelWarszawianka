@@ -127,15 +127,13 @@ Layout rules in v2 (F 18 Dec, after the build 21 playtest):
 
 - A screen that is a menu of actions (the phone's home, Pause) is one page on every supported phone
   (iPhone 11 landscape, 393 pt safe height, and up): its main buttons are always in view, never
-  behind a scroll. When rows crowd it, the screen gives way in a fixed order it owns (the phone:
-  lower app tiles down to `HIT_MIN`, a shorter SMS, the home bar (a tap outside, the phone button
-  and Back replace it), another friend's missed call folding into a CALL BACK chip in the title's
-  place, a one-line SMS, and last the next suggestion; work under way never gives way). Under the
-  STORY ticket there is one row: work under way, or else the next suggestion (Kebabulo plan E);
-  the chapter's own missed call is a mark on the STORY kicker. Supported down to the 339 pt mini. Long reading (a call's words, How to Play) may scroll; actions may not.
-  A give-way step is taken only for want of room, and a continuous step (tile height) takes back
-  what a later whole-line step freed, so no room is left empty. `check_phone_hub` `_one_page`
-  asserts both.
+  behind a scroll. When the content crowds it, the screen gives way in a fixed order it owns (the
+  phone's `FITS`: smaller icons and clock, a shorter SMS, then no SMS and the card's two buttons in
+  one row). The phone's home shows ONE card (F 2026-12-26: work under way, or the friend who waits,
+  or else the next suggestion) and three apps; missed calls, unread lines and finished chapters wait
+  in PEOPLE, counted on its badge. Supported down to the 339 pt mini. Long reading (a call's words, How to Play) may scroll; actions may not.
+  A give-way step is taken only for want of room. `check_phone_hub` `_one_page` and `_work_fits`
+  assert both.
 - A layout decision that reads minimum sizes (fit, give way, clamp) calls `UiKit.layout_now(top)`
   first. Godot sorts containers on a deferred call and a wrapped Label reshapes only when asked, so
   measured right after building, wrapped text reports the height of a narrower box (the phone's SMS
