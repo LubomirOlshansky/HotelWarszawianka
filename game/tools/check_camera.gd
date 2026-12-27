@@ -19,6 +19,7 @@ const EyeView := preload("res://scripts/eye_view.gd")
 const GpuQuirks := preload("res://scripts/gpu_quirks.gd")
 const Car := preload("res://scripts/car.gd")
 const Models := preload("res://scripts/models.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 
 
 class LookGame extends Main:
@@ -30,12 +31,33 @@ class LookGame extends Main:
 class Decks extends Fakes.FlatMap:
 	var top: float
 	var tunnel_z := -INF  ## a tunnel under everything north of it
+	var building_material := ShaderMaterial.new()
+	var leaf_material: ShaderMaterial
+	var cut_materials: Array[ShaderMaterial] = []
+	var fade_materials: Array[ShaderMaterial] = []
+	var marks_material: ShaderMaterial
 	func _init(at: float) -> void:
 		top = at
 	func _decks_at(_x: float, _z: float, _feet = null, _skip_rail := false) -> PackedFloat32Array:
 		return PackedFloat32Array([top])
 	func in_tunnel(_x: float, z: float, _y: float) -> bool:
 		return z < tunnel_z
+	func ghost_extras() -> Array:
+		return []
+
+
+class MissionPicture extends "res://scripts/activity.gd":
+	var offset := Vector3.ZERO
+	var zoom := 1.0
+	var yaw := INF
+	var pitch := 0.0
+	func close_shot(focus: Vector3) -> Vector4:
+		var at := focus + offset
+		return Vector4(at.x, at.y, at.z, zoom)
+	func turn_view(heading: float, _from_above := false) -> float:
+		return yaw if yaw != INF else heading
+	func tilt() -> Vector3:
+		return Vector3(pitch, 1.0, 1.0) if pitch > 0.0 else Vector3.ZERO
 
 
 ## The map's paints, as far as the view from behind changes them.
@@ -163,15 +185,14 @@ func _init() -> void:
 	_expect(not cam.set_mode(FollowCamera.VIEW_TOP_FOLLOW), "the top that follows is not the north-up top")
 	_expect(is_equal_approx(cam.pitch_now(-30.0), -FollowCamera.TOP_FOLLOW_PITCH), "the top that follows looks at 72 degrees")
 
-	# Obraz's row: 0 Klasyczna (30°), 1 Wznosząca; DEV views and test angles light none.
-	_expect(is_equal_approx(FollowCamera.angle_of(false, 0), FollowCamera.DEFAULT_PITCH), "Klasyczna is the 30 degree view")
-	_expect(FollowCamera.view_of(FollowCamera.angle_of(false, 1)) == FollowCamera.VIEW_RISING, "Wznosząca is the rising chase")
-	_expect(FollowCamera.view_of(FollowCamera.angle_of(true, FollowCamera.TEST_PITCHES.size())) == FollowCamera.VIEW_TOP_DOWN,
-			"DEV's step past the last angle is still the top-down view")
-	_expect(FollowCamera.camera_row(FollowCamera.VIEW_NORMAL, 30.0) == 0, "Klasyczna lit at 30 degrees")
-	_expect(FollowCamera.camera_row(FollowCamera.VIEW_RISING, 30.0) == 1, "Wznosząca lit")
+	var choices := [FollowCamera.VIEW_NORMAL, FollowCamera.VIEW_RISING, FollowCamera.VIEW_HIGH, FollowCamera.VIEW_CABIN]
+	for i in choices.size():
+		_expect(FollowCamera.camera_choice(i) == choices[i] and FollowCamera.camera_row(choices[i], 30.0) == i,
+				"Camera choice %d maps both ways to view %d" % [i, choices[i]])
+	_expect(FollowCamera.test_angle(FollowCamera.TEST_PITCHES.size()) < 0.0, "DEV's step past the last angle is still top-down")
 	_expect(FollowCamera.camera_row(FollowCamera.VIEW_NORMAL, 45.0) == -1, "a DEV test angle lights none")
 	_expect(FollowCamera.camera_row(FollowCamera.VIEW_TOP_DOWN, 30.0) == -1, "the top-down lights none")
+	_expect(FollowCamera.camera_row(FollowCamera.VIEW_CHASE, 30.0) == -1, "the low chase stays in DEV")
 
 	_shadow_coverage()
 	_saves()
@@ -372,9 +393,98 @@ func _finish(size: float) -> void:
 	_shared_shot()
 	await _cancel_look()
 	await _street_views()
+	_camera_handoffs()
 	if _problems == 0:
 		print("check_camera: OK (30-50 degrees, %.0f m wide at 100 km/h, sight rule, rates, Obraz row, saves, street views)" % size)
 	quit(0 if _problems == 0 else 1)
+
+
+## Exercise the live camera owner with the same saved preference through temporary pictures.
+func _camera_handoffs() -> void:
+	var game := LookGame.new()
+	game.process_mode = Node.PROCESS_MODE_DISABLED
+	root.add_child(game)
+	game.sv = SubViewport.new()
+	game.sv.size = Vector2i(1266, 585)
+	game.add_child(game.sv)
+	var world := Node3D.new()
+	game.sv.add_child(world)
+	game.cam = Camera3D.new()
+	game.sun = DirectionalLight3D.new()
+	game.car = Car.new()
+	game.hud = Hud.new()
+	game.tod = Main.TimeOfDay.new()
+	for node: Node in [game.cam, game.sun, game.car, game.hud, game.tod]:
+		world.add_child(node)
+	var town := _decks(game.sv, 0.0)
+	game.map = town
+	town.flat_material = ShaderMaterial.new()
+	game.building_mat = town.building_material
+	game.post_mat = ShaderMaterial.new()
+	game.settings = Settings.new()
+	game.settings.persistent = false
+	game.settings.camera_view = FollowCamera.VIEW_CABIN
+	game.fcam.set_mode(game.settings.camera_view)
+	game._started = true
+	game._update_camera(0.016)
+	_expect(game._camera_for_stats() == ["cabin", "player", false], "the saved Inside choice drives the live camera")
+	game._camera_effects(game.car.global_position, 0.016)
+	_expect(game.fcam.ghost_suspended, "Inside suspends overhead ghost work")
+	var saved_zoom: float = game.settings.view
+	game._zoom_view(1)
+	game._on_pinch(2.0)
+	_expect(game.settings.view == saved_zoom and game._pinch_run == 1.0, "zoom buttons and pinch leave the overhead zoom alone in Inside")
+	for model: String in ["bike", "ogorek", "toilet_truck"]:
+		game.car.set_model(model)
+		game._update_camera(0.016)
+		_expect(not game.eyes.on and game._camera_for_stats() == ["classic", "vehicle", false], "Inside gives %s an overhead view" % model)
+	game.car.set_model("hatch")
+	var shot := MissionPicture.new()
+	game.add_child(shot)
+	game.activities.list.append(shot)
+	for edit: Dictionary in [{"zoom": 1.2}, {"offset": Vector3(4.0, 0.0, 0.0)}, {"yaw": 25.0}, {"pitch": 45.0}]:
+		var key: String = edit.keys()[0]
+		var original: Variant = shot.get(key)
+		shot.set(key, edit[key])
+		for i in 3:
+			game._update_camera(0.016)
+			_expect(not game.eyes.on and game._camera_for_stats() == ["classic", "mission", false], "the mission keeps a changed %s" % key)
+		shot.set(key, original)
+	game._view_lent = true
+	game.fcam.set_mode(FollowCamera.VIEW_HIGH)
+	game._update_camera(0.016)
+	_expect(game._camera_for_stats() == ["high", "race", false], "a race's Behind picture is separate from the choice")
+	game.fcam.set_mode(FollowCamera.VIEW_NORMAL)
+	game._update_camera(0.016)
+	_expect(game._camera_for_stats() == ["classic", "race", false], "the race's Above picture is borrowed too")
+	game._camera_effects(game.car.global_position, 0.016)
+	_expect(not game.fcam.ghost_suspended, "Above restores the overhead ghost after a lens")
+	game._view_lent = false
+	game.fcam.set_mode(game.settings.camera_view)
+	town.tunnel_z = 1.0
+	game.eyes.reset_tunnel()
+	game._update_camera(0.016)
+	_expect(not game.eyes.on and game._camera_for_stats() == ["classic", "vehicle", false], "Inside gives a covered tunnel the overhead cutaway camera")
+	town.tunnel_z = -INF
+	game._update_camera(EyeView.TUNNEL_EXIT_S)
+	_expect(game.eyes.on and game.car._body_mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY,
+			"Inside returns after the covered tunnel and the race")
+	game.fotka = Main.Fotka.new()
+	game.fotka.world = world
+	game.fotka.main_cam = game.cam
+	game.fotka.closed.connect(game._on_fotka_closed)
+	game.add_child(game.fotka)
+	game._open_fotka()
+	_expect(game.fotka.is_open() and game.sv.get_camera_3d() == game.fotka.cam and not game.eyes.on
+			and game.car._body_mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
+			"opening Fotka restores the exterior before it takes the picture")
+	game._update_camera(0.016)
+	_expect(game._camera_for_stats() == ["photo", "venue", false] and not game.eyes.on, "Fotka keeps ownership while open")
+	game.fotka.close()
+	game._update_camera(0.016)
+	_expect(game._camera_for_stats() == ["cabin", "player", false] and game.settings.camera_view == FollowCamera.VIEW_CABIN,
+			"the saved Inside choice returns after Fotka")
+	game.free()
 
 
 ## A held pedal prevents a new look, cancels a queued look, and skips only a playing look.
@@ -498,14 +608,26 @@ func _street_views() -> void:
 		over.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 5.0, _decks(world, top))
 		_expect(absf(cam.global_position.y - car.global_position.y - EyeView.HIGH_UP) < 0.1, "a deck %.1f m over the car leaves the high view up (%.1f m)" % [top, cam.global_position.y - car.global_position.y])
 		over.release(cam, sun)
-	# A tunnel's lid is the ground: the camera is down before the car is in, and stays down till it is out.
+	# A tunnel's lid is the ground: take the overhead cutaway before entering and keep it through the exit.
 	for lid: Array in [[-EyeView.HIGH_BACK + 1.0, true], [1.0, true], [-EyeView.HIGH_BACK - 1.0, false]]:
 		var under := EyeView.new()
 		var town := _decks(world, 0.3)
 		town.tunnel_z = lid[0]
-		under.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 5.0, town)
-		_expect((cam.global_position.y - car.global_position.y < EyeView.UP + 0.1) == lid[1], "a tunnel from z %.1f: the high view at %.1f m" % [lid[0], cam.global_position.y - car.global_position.y])
-		under.release(cam, sun)
+		_expect(under.tunnel_fallback(town, car.global_position, 0.0, 0.016) == lid[1], "tunnel cutaway on approach at z %.1f" % lid[0])
+		if lid[1]:
+			town.tunnel_z = -INF
+			_expect(under.tunnel_fallback(town, car.global_position, 0.0, 0.1), "cutaway holds through a short gap at the portal")
+			_expect(not under.tunnel_fallback(town, car.global_position, 0.0, EyeView.TUNNEL_EXIT_S), "the street lens returns after the portal clears")
+	for tier in range(Tiers.LOW, Tiers.EXPERIMENTAL + 1):
+		for mode: int in [FollowCamera.VIEW_HIGH, FollowCamera.VIEW_CABIN]:
+			eyes.place(cam, sun, car, mode, 0.0, tier, 1.0)
+			_expect(is_equal_approx(cam.far, float(Tiers.value(tier, "lens_sight"))), "view %d uses the tier %d sight" % [mode, tier])
+			eyes.release(cam, sun)
+	_expect(EyeView.supports(FollowCamera.VIEW_CABIN, "hatch") and EyeView.supports(FollowCamera.VIEW_HIGH, "rajdowka")
+			and not EyeView.supports(FollowCamera.VIEW_CABIN, "rajdowka"), "the rally car has a Behind view and player cars have cabins")
+	for model: String in ["bike", "ogorek", "toilet_truck"]:
+		_expect(not EyeView.supports(FollowCamera.VIEW_HIGH, model) and not EyeView.supports(FollowCamera.VIEW_CABIN, model),
+				"a borrowed %s uses the overhead camera" % model)
 	eyes.place(cam, sun, car, FollowCamera.VIEW_CHASE, 0.0, 2, 5.0)
 	var open := cam.global_position.distance_to(car.global_position)
 	var right := eyes.spot(cam, Vector3(40.0, 0.0, 60.0))
@@ -583,11 +705,14 @@ func _same_lamps(cam: Camera3D, sun: DirectionalLight3D, car: Car) -> void:
 ## the ghost, the deck ghost and the tunnel cut never open there, but every pixel paid for them), for today's GPUs and the
 ## old Adreno's copies; with the lens off they have their own shaders back, holes and all.
 func _street_shaders(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car: Car) -> void:
-	await eyes.prepare(Paints.new(), true)
+	var hidden := SubViewport.new()
+	root.add_child(hidden)
+	LoadYield.warm_view = hidden
 	for pair: Array in [[GpuQuirks.BUILDING, GpuQuirks.GROUND], [GpuQuirks.OLD_BUILDING, GpuQuirks.OLD_GROUND]]:
 		var town := Paints.new()
 		town.building_material.shader = load(pair[0])
 		town.flat_material.shader = load(pair[1])
+		await eyes.prepare(town, true)
 		eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 1.0)
 		eyes.clear_trees(town, Vector3.ZERO)
 		for m: ShaderMaterial in [town.building_material, town.flat_material]:
@@ -598,6 +723,8 @@ func _street_shaders(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car:
 		eyes.release(cam, sun)
 		eyes.clear_trees(town, Vector3.ZERO)
 		_expect(town.building_material.shader == load(pair[0]) and town.flat_material.shader == load(pair[1]), "from above %s have their holes back" % [pair])
+	LoadYield.warm_view = null
+	hidden.free()
 
 
 ## The middle of the see-through hole is clean (F, 2026-12-27): no shader the ghost cuts keeps a share of its pixels
@@ -643,6 +770,24 @@ func _no_stop(cam: Camera3D, sun: DirectionalLight3D, car: Car) -> void:
 		eyes.release(cam, sun)
 		eyes.clear_trees(town, Vector3.ZERO)
 		drawn.clear()
+	var old_blocks := Tiers.blocks
+	Tiers.blocks = true
+	var blocks := EyeView.new()
+	town.building_material.shader = GpuQuirks.building_shader()
+	town.flat_material.shader = GpuQuirks.ground_shader()
+	var wall := town.building_material.shader
+	town.leaf_material = ShaderMaterial.new()
+	town.leaf_material.shader = load("res://shaders/blocks/foliage.gdshader")
+	town.cut_materials.append(town.leaf_material)
+	await blocks.prepare(town, true)
+	blocks.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, Tiers.LOW, 1.0)
+	blocks.clear_trees(town, Vector3(0.0, 0.0, -12.0))
+	_expect(not blocks.lean_active() and town.building_material.shader == wall, "Blocks keeps its ready shaders in Behind")
+	_expect(is_equal_approx(float(town.leaf_material.get_shader_parameter("lens_fade")), 1.0), "Blocks foliage gets the tree clearance")
+	blocks.release(cam, sun)
+	blocks.clear_trees(town, Vector3.ZERO)
+	_expect(is_zero_approx(float(town.leaf_material.get_shader_parameter("lens_fade"))), "Blocks foliage clearance is off again from above")
+	Tiers.blocks = old_blocks
 	LoadYield.warm_view = null
 	hidden.free()
 
@@ -729,7 +874,6 @@ func _wiring() -> void:
 	_expect(main.contains("fcam.widest(base_size, top_down)"), "main.gd _camera_far knows the rising chase's widest view")
 	_expect(main.contains("fcam.fly_step(dt)"), "main.gd flies the rising chase's own angle")
 	_expect(main.contains("top_down = fcam.set_mode(FollowCamera.VIEW_NORMAL)"), "the phone bench measures the classic view")
-	_expect(main.contains("func _update_camera(dt: float) -> void:\n\teyes.release(cam, sun)") and main.contains("if driving and lens:")
-			and main.contains("var lens := fcam.eyed() and shot.w >= 1.0"),
-			"main.gd takes the street view's lens off before anything else places the camera, and puts it on only while driving, never over a quest's own picture")
+	_expect(main.contains("func _update_camera(dt: float) -> void:\n\teyes.release(cam, sun)"),
+			"main.gd releases the street lens before any other camera places its picture")
 	_expect(not main.contains("top_down = mode == FollowCamera.VIEW_TOP_DOWN"), "_set_view goes through fcam.set_mode")

@@ -135,7 +135,7 @@ var race_spots := false
 ## Kamera "Wznosząca"), 4 DEV's top that turns with the car. F 2026-12-22: a new install starts on
 ## Klasyczna again (the rising chase was the start in builds 20 and 21), and nothing but the player's
 ## own choice turns the rising chase on; a save keeps its view (one from before the views had a key is
-## classic). Every save writes the view, so one from build 20 or 21 can't tell a chosen Wznosząca from
+## classic). Build 26 also offers 7 Behind and 6 Inside. Every save writes the view, so one from build 20 or 21 can't tell a chosen Wznosząca from
 ## the old start: it stays.
 var camera_view := FollowCamera.VIEW_NORMAL
 ## F 2026-11-20: Promo Mode (promo_mode.gd), DEV → "Tryb promo · Promo mode", key "promo"; off by
@@ -350,7 +350,10 @@ func load_file() -> void:
 	ghost_scale = float(cfg.get_value("display", "ghost_scale", ghost_scale))
 	if not ghost_scale in FollowCamera.GHOST_SCALES:
 		ghost_scale = 1.0
-	camera_view = clampi(int(cfg.get_value("display", "camera_view", FollowCamera.VIEW_NORMAL)), 0, FollowCamera.VIEW_HIGH)
+	var saved_camera: Variant = cfg.get_value("display", "camera_view", FollowCamera.VIEW_NORMAL)
+	camera_view = FollowCamera.valid_view(saved_camera)
+	if not saved_camera is int or saved_camera != camera_view:
+		pitch = FollowCamera.DEFAULT_PITCH
 	promo = bool(cfg.get_value("debug", "promo", promo))
 	test_device = bool(cfg.get_value("debug", "test_device", test_device))
 	tajny = bool(cfg.get_value("debug", "tajny_on", tajny))

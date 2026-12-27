@@ -515,6 +515,7 @@ var _radio_art: TextureRect
 ## in the air they stay (F 2026-12-20).
 var _zoom_known := false
 var zoom_held := false
+var _street_zoom := false
 const PINCH_KNOWN := 3
 var _pinch_steps := 0
 ## Mirek's shop, "saving for": after the payment the money's place shows the goal for GOAL_TIME s, then
@@ -1211,6 +1212,13 @@ func hold_zoom(on: bool) -> void:
 		_mark()
 
 
+## Perspective lenses have a fixed zoom. Keep the sightseeing bus's hold independent.
+func set_street_zoom(on: bool) -> void:
+	if _street_zoom != on:
+		_street_zoom = on
+		_mark()
+
+
 ## A font size in pixels for a size in points.
 func _px(points: float) -> int:
 	return maxi(1, roundi(points * pt))
@@ -1400,7 +1408,7 @@ func _layout_fixed() -> void:
 		# F 2026-12-20 playtest: they stay up in flight too (were hidden: a pinch was the only zoom).
 		# Once the player pinches they leave the driving screen (`set_zoom_known`).
 		for zb: Button in [_zoom_in_button, _zoom_out_button]:
-			zb.visible = (flying or not _zoom_known) and not race_view and not zoom_held
+			zb.visible = (flying or not _zoom_known) and not race_view and not zoom_held and not _street_zoom
 			zb.size = zb.custom_minimum_size
 			zb.position = Vector2(zx, zy)
 			zy += zb.size.y + ceili(GAP * pt)

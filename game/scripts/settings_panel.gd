@@ -13,7 +13,7 @@ extends Control
 ##     "Kamera za autem · Camera follows the car" On / Off (the old CAM button, now with its
 ##     state in view; Point with the camera off is the Fixed camera scheme);
 ##   Świat · World: Time of day (the old TIME button), Weather (RAIN), Traffic;
-##   Obraz · Picture: the camera (Klasyczna or Wznosząca, 2026-12-05), Quality (loop G1: Auto, the default, then Low, Medium,
+##   Obraz · Picture: camera, Quality (loop G1: Auto, the default, then Low, Medium,
 ##     High, Ultra, Experimental; Auto's English line names the level it picked here), Frame
 ##     rate, the performance overlay and the TEST bench;
 ##   Dźwięk · Sound: volume, radio, effects (− and + in tenths, or drag along the bar).
@@ -141,11 +141,8 @@ const CAMERA_VIEW := [["Normalny", "Normal"], ["Z góry", "Top"], ["Z lotu", "Ae
 const STREET_CAM := [ON_OFF[0], ["Za autem", "Behind"], ["Z kabiny", "Inside"], ["Wysoko", "High"]]
 ## grades.gd SETTING, in its order.
 const GRADE := [["Natura", "Natural"], ["Neon", "Neon"], ["Klasyk", "Classic"], ["Taco", "Taco"]]
-## F (2026-11-07): the camera's angle over the ground (30° the default); 2026-11-24 a fourth choice,
-## straight down. Camera rework (F 2026-12-05): Klasyczna (the 30° view) or Wznosząca, the rising
-## chase (follow_camera.gd VIEW_RISING: steeper and wider as the car speeds up); the other angles
-## and the north-up top (0 of 7 players who tried it kept it) are DEV's.
-const ANGLE := [["Klasyczna", "Classic"], ["Wznosząca", "Rising"]]
+## Camera choices in FollowCamera.CAMERA_CHOICES order. The `angle` key keeps its saved stats meaning.
+const ANGLE := [["Klasyczna", "Classic"], ["Wznosząca", "Rising"], ["Za autem", "Behind"], ["Z kabiny", "Inside"]]
 ## Loop 2b: frames per second (settings.gd FPS: 60, 30) and the benchmark button.
 const FPS := [["60 płynnie", "60 smooth"], ["30 bateria", "30 battery"]]
 ## H1: the Realnie switch on the DEV page (settings.gd `handling`: 0 off, 1 the car with weight);
@@ -398,16 +395,16 @@ func _build() -> void:
 		_steps(world[1], row[2], row[3], 100.0)
 	# Obraz · Picture: the camera angle and colours; Quality; the photo mode. (Frame rate and
 	# Piksel/Pełny went to DEV in step 3.) 2026-11-01 (F): the Style picker is gone; 2026-11-22 (F):
-	# the Retro filter too. Camera: Klasyczna or Wznosząca (follow_camera.gd angle_of), key "angle".
+	# the Retro filter too. The Camera row uses FollowCamera.CAMERA_CHOICES, key "angle".
 	# Screens v3: one setting a row (a name, its pill on the right); two in a row overflowed a 667 pt phone.
 	# Each button stands by the row it belongs to and the three volumes share the last: a fifth row ran off
 	# the foot of a small phone.
-	var picture := _rows(body, [2, 1, 2, 3])
+	var picture := _rows(body, [1, 2, 2, 3])
 	_heading(picture[0], "Kamera", "Camera")
 	_segments(picture[0], "angle", ANGLE)
 	# F (2026-11-15): the colour look (grades.gd SETTING, key "grade"), under it.
-	_heading(picture[2], "Kolory", "Colours")
-	_segments(picture[2], "grade", GRADE)
+	_heading(picture[1], "Kolory", "Colours")
+	_segments(picture[1], "grade", GRADE)
 	# Two pickers in one row: narrower buttons (still over 44 pt) keep the card's width.
 	# Step 4: the preset (Auto, Battery, Best, or Custom) and WIĘCEJ for the level, the frame
 	# rate and Piksel/Pełny (the advanced page, built below).
@@ -432,7 +429,7 @@ func _build() -> void:
 	photo.pressed.connect(func():
 		close()
 		changed.emit("fotka", 1))
-	picture[1].add_child(photo)
+	picture[2].add_child(photo)
 	# The volumes: a bar each, tapped or dragged (the pad steps it), no − and + (three share the row).
 	for i in LEVELS.size():
 		var cell := picture[5 + i]

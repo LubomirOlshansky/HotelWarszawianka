@@ -2241,7 +2241,8 @@ func _stop_step() -> void:
 func _capture(n: int) -> void:
 	await RenderingServer.frame_post_draw
 	if m.flags.ghost_debug > 0:
-		print("ghost: frame %d centre %.1f %.1f radii %.1f %.1f (screen px)" % [n, m._ghost_px.x, m._ghost_px.y, m._ghost_px.z, m._ghost_px.w])
+		var px: Vector4 = m.fcam.ghost_px * float(m.view.stretch_shrink)
+		print("ghost: frame %d centre %.1f %.1f radii %.1f %.1f (screen px)" % [n, px.x, px.y, px.z, px.w])
 	var img := m.get_viewport().get_texture().get_image()
 	# A missing --out folder used to end the run with code 0 and no PNG: make it, and fail loudly.
 	var dir := ProjectSettings.globalize_path(m.flags.out_dir)
