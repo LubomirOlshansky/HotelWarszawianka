@@ -625,7 +625,7 @@ static func _stories(stories: Array, car: Vector2, tracked: String, jobs: Dictio
 ## and the hour, the result once done (gold or silver), "next" on the first one not done. A chapter
 ## takes its questline's face, words and buttons from QUESTLINES' item (`stories_items`); one with
 ## no questline here (the opening, before it is on) has none. `opening`: what chapter 1 is to its poster
-## (play_now.gd), {"loan": Kebabulo lends his helicopter now, "stage": how far a run left in the middle got}.
+## (play_now.gd), {"stage": how far a run left in the middle got}.
 static func _story(arc: Array, stories_items: Array, opening := {}) -> Array:
 	var by_id := {}
 	for it: Dictionary in stories_items:
