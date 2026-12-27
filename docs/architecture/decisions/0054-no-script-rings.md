@@ -1,8 +1,8 @@
 # ADR-0054: Scripts never hold each other's parse trees
 
-- Status: proposed
+- Status: proposed (lands with #2228)
 - Date: 2026-12-27
-- PRs: #PRNUM
+- PRs: #2228
 - Area: performance
 - Owner: game/tools/check_load_memory.gd (`KEPT_KB_A_LINE`)
 - Guards: check_load_memory (verify step `loadmemory`)
