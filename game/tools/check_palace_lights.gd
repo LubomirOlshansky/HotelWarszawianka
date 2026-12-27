@@ -37,7 +37,16 @@ func _init() -> void:
 	var late: Array = Lights.night_of({"year": 2026, "month": 11, "day": 12, "hour": 2, "minute": 30, "second": 0})
 	if late != [2026, 11, 11]:
 		bad.append("02:30 on 12 November belongs to %s, want 2026-11-11" % [late])
+	# The calendar is the real one: a game clock dated to Friday 25 December must not keep
+	# Christmas on the Palace on the 27th; --date= (shots) keeps the game's date.
+	var game := {"year": 2026, "month": 12, "day": 25, "hour": 21, "minute": 0, "second": 0}
+	var real := {"year": 2026, "month": 12, "day": 27, "hour": 21, "minute": 0, "second": 0}
+	if Lights.lights_night(game, real, 0) != [2026, 12, 27]:
+		bad.append("the Palace's lights follow the game clock's date, not the real one")
+	if Lights.lights_night(game, real, 20261225) != [2026, 12, 25]:
+		bad.append("--date= no longer sets the Palace's lights")
 	var src := FileAccess.get_file_as_string("res://shaders/building.gdshader")
+	bad.append_array(_events_keep_shape(src))
 	for u: String in ["flood_mode", "flood_a", "flood_b", "flood_cycle"]:
 		if not ("uniform" in src and src.contains(u)):
 			bad.append("building.gdshader has no %s" % u)
@@ -76,3 +85,15 @@ func _nightly_warm(src: String) -> Array[String]:
 	if body.contains("luma") or RegEx.create_from_string("vec3\\(\\s*[a-z_]+\\s*\\)").search(body) != null:
 		out.append("palace_night: mixes the stone towards grey (the tower reads white)")
 	return out
+
+
+## An event night is lit through the ordinary night's lamps and ribs (palace_night), so the
+## walls keep their shape: the colours once had a flat wash of their own, far over full strength.
+func _events_keep_shape(src: String) -> Array[String]:
+	var at := src.find("vec3 floodlight(")
+	var body := src.substr(at, src.find("\n}\n", at) - at) if at >= 0 else ""
+	var lamps := body.find("palace_night(")
+	var gel := body.find("event_gel(")
+	if lamps < 0 or gel < lamps or not body.contains("strength * EVENT_GAIN"):
+		return ["floodlight: event colours are not lit through palace_night (flat walls)"]
+	return []

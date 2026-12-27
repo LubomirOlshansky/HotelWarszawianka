@@ -71,6 +71,10 @@ uniform int flood_mode = 0;
 uniform vec3 flood_a : source_color = vec3(1.0, 0.7, 0.3);
 uniform vec3 flood_b : source_color = vec3(1.0, 0.7, 0.3);
 uniform float flood_cycle = 0.0;
+// How strong a coloured gel is beside the gold lamps (their luminance), and the colour's share on
+// stone the lamps barely reach. Both together stay under full strength at the brightest pool.
+const float EVENT_GAIN = 1.6;
+const float EVENT_FLOOR = 0.1;
 varying vec3 world_pos;
 varying vec2 style;
 // UV2.x unblended (2026-12-08, the castle's street-level shot): it is the same on a triangle's three
@@ -2258,13 +2262,36 @@ vec3 palace_night(vec3 col, float h, float lamp) {
 	return stone;
 }
 
+// The calendar's colour at height h: one gel, the two-colour split, or the drifting rainbow.
+vec3 event_gel(float h) {
+	if (flood_mode == 2) {
+		return mix(flood_a, flood_b, smoothstep(40.0, 52.0, h));
+	}
+	if (flood_mode != 3) {
+		return flood_a;
+	}
+	vec2 d = world_pos.xz - floodlit.xy;
+	float across = dot(d, vec2(0.9403, -0.3404)) + dot(d, vec2(0.3404, 0.9403)) * 0.35;
+	float hue = fract(across / 150.0 + 0.5 + TIME * flood_cycle / 60.0);
+	vec3 tint = clamp(abs(fract(hue + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+	return mix(tint, vec3(1.0), 0.22);
+}
+
 // Blender's vertex alpha stores 0.75 + terrace metres / 1024 (pkin.py).
 // Preserve the code model's fallback and the calendar's event colours.
 vec3 floodlight(vec3 col, float h, float top, float lamp_a) {
 	float lamp = (lamp_a - 0.75) * 1024.0;
 	// Allow for 8-bit vertex colour rounding at the ground and 188 m tags.
-	if (all(bvec3(flood_mode == 0, lamp_a > 0.74, lamp_a < 0.94))) {
-		return palace_night(col, h, lamp);
+	if (all(bvec2(lamp_a > 0.74, lamp_a < 0.94))) {
+		vec3 night = palace_night(col, h, lamp);
+		if (flood_mode == 0) {
+			return night;
+		}
+		// An event night is the same lamps, pools and ribs through a coloured gel: the light's
+		// strength is the gold night's, so the colour never fills its channel and the stone keeps
+		// its shape (F, 2026-12-27: a flat green and red Palace). The gilt spire stays gold.
+		float strength = dot(night, vec3(0.3, 0.59, 0.11));
+		return mix(event_gel(h) * (EVENT_FLOOR + strength * EVENT_GAIN), night, smoothstep(195.0, 204.0, h));
 	}
 	vec3 gold = vec3(1.0, 0.82, 0.56);
 	float pool = smoothstep(0.0, 34.0, top - h);
@@ -2277,19 +2304,9 @@ vec3 floodlight(vec3 col, float h, float top, float lamp_a) {
 	}
 	// Event colours (F's photos): LED washes read as the light's own colour on the pale stone,
 	// so the sandstone's warmth is mostly taken out before tinting.
-	vec3 tint = flood_a;
-	if (flood_mode == 2) {
-		tint = mix(flood_a, flood_b, smoothstep(40.0, 52.0, h));
-	} else if (flood_mode == 3) {
-		vec2 d = world_pos.xz - floodlit.xy;
-		float across = dot(d, vec2(0.9403, -0.3404)) + dot(d, vec2(0.3404, 0.9403)) * 0.35;
-		float hue = fract(across / 150.0 + 0.5 + TIME * flood_cycle / 60.0);
-		tint = clamp(abs(fract(hue + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
-		tint = mix(tint, vec3(1.0), 0.22);
-	}
 	float l = dot(col, vec3(0.3, 0.59, 0.11));
 	vec3 stone = mix(col, vec3(l), 0.75);
-	return stone * tint * (shape * 1.25 + edge) * 2.4;
+	return stone * event_gel(h) * (shape * 1.25 + edge);
 }
 
 // The roofs lane (docs/design/roofs.md, RF1): a thin line every `period` metres along x,
