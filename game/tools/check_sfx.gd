@@ -42,7 +42,7 @@ const LOOPS := ["engine_idle", "engine_mid", "engine_high", "tyre_roll", "tyre_w
 		"city_day", "city_night", "rain", "police_siren", "ambulance_siren", "fire_siren", "club_leak", "busker", "crowd_murmur", "fountain_water", "steps_guitar",
 		"queue_chatter", "amb_river", "amb_park", "amb_square", "amb_yard", "fan_chant", "gong_bowls", "techno_thump",
 		"jazz_trio", "bike_roll", "bike_freewheel", "lift_hum", "pub_room", "traffic_car", "traffic_bus", "traffic_tram",
-		"boat_nitro_loop"]
+		"boat_nitro_loop", "truck_idle", "truck_pull", "toilet_rattle", "toilet_feet"]
 
 
 func _initialize() -> void:

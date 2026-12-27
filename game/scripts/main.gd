@@ -499,7 +499,7 @@ var club: Club
 var boat_race: BoatRace
 ## The activity kit's director (activities.gd): which activity of the kit is on, who may start,
 ## where it sends the player. The tours below are the first to join it.
-var activities := Activities.new(func() -> bool: return tracking.order_on(quest_pin), _drop_food_pickup, _drop_food_pickup.bind(false, true))
+var activities := Activities.new(func() -> bool: return tracking.holds_offers(quest_pin), _drop_food_pickup, _drop_food_pickup.bind(false, true))
 ## What an activity of the kit may use from the game (game_ctx.gd): the world and the city's data
 ## once the map is built, the services filled again before each activity installs itself
 ## (`_build_ctx`).
@@ -1726,7 +1726,7 @@ func _build_world() -> void:
 	# M1: the rescue line counts through `_quest_running` (its target), not its two cards, as before it
 	# joined the director (the pacer, TD-3, is to settle whether its cards are a quest too).
 	hud.local_clock = func() -> Dictionary: return tod.local_clock()
-	hud.quest_on = func() -> bool: return activities.focus(_quest_running() or activities.automatic_offers_held(), missions)
+	hud.quest_on = func() -> bool: return activities.focus(_quest_running() or tracking.order_on(quest_pin) or activities.awaited() != null, missions)
 	hud.messages.decision_up = func() -> bool: return hud.cards_up() or hud.call_showing()
 	bubbles.project = func(p: Vector3) -> Vector2: return eyes.spot(cam, p) * float(view.stretch_shrink)
 	hud.add_speech(bubbles)  # above the target pointer, below the panels (PT-10)
@@ -6010,7 +6010,7 @@ func _process(dt: float) -> void:
 		_busy(flags._stress_n)
 
 ## The occlusion ghost (ghost.gdshaderinc, loop 1): what stands on the camera's side of
-## the vehicle and covers it and its surroundings on screen keeps only a thin dither
+## the vehicle and covers it and its surroundings on screen is cut away, with a dithered rim
 ## (building.gdshader); the ground lifts the buildings' baked shade there and gives a
 ## ghosted footprint the sunlight its building takes (ground.gdshader); the post pass
 ## leaves the ghost's pixels without outlines. The same values go to all three.
@@ -6127,16 +6127,16 @@ func _set_palace_clock() -> void:
 	_set_palace_lights(local)
 
 
-## The Palace's event lighting (palace_lights.gd): set when the night changes (a night is the
-## date it began, to 06:00), or the --palace-lights= row.
+## The Palace's event lighting (palace_lights.gd): set when the real night in Warsaw changes (a
+## night is the date it began, to 06:00), or the --palace-lights= row.
 func _set_palace_lights(local: Dictionary) -> void:
-	var night: Array = PalaceLights.night_of(local)
+	var night: Array = PalaceLights.lights_night(local, flags.live_date)
 	var key := int(night[0]) * 10000 + int(night[1]) * 100 + int(night[2])
 	if key == _palace_night:
 		return
 	_palace_night = key
-	var e := PalaceLights.for_date(int(night[0]), int(night[1]), int(night[2]))
-	if event_day != null and event_day.palace_lit:
+	var e := PalaceLights.tonight(int(night[0]), int(night[1]), int(night[2]))
+	if PalaceLights.CALENDAR_ON and event_day != null and event_day.palace_lit:
 		e = PalaceLights.by_id("independence")
 	if flags.palace_lights_id != "":
 		e = PalaceLights.by_id(flags.palace_lights_id)
@@ -6781,7 +6781,7 @@ func _on_tap(at: Vector2) -> void:
 
 # --- sweep 2: a tap sees through the ghost --------------------------------------------------
 ## A roof-grid cell counts as see-through for a tap where the ghost takes at least this share
-## of its pixels (building.gdshader keeps ghost_keep, 19 %, in the core).
+## of its pixels (building.gdshader keeps none in the core, ghost_keep).
 const GHOST_PICK := 0.5
 
 

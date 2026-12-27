@@ -69,6 +69,36 @@
 		"from": "ElevenLabs Sound Effects v2",
 		"prompt": "a rally crowd cheering as a car slides past (Karowa reel)"
 	},
+	"rig_horn": {
+		"added": "2026-12-26",
+		"from": "ElevenLabs Sound Effects v3",
+		"prompt": "American semi truck air horn, one long deep loud blast, two-tone chord, starts at once, outdoors"
+	},
+	"toilet_feet": {
+		"added": "2026-12-27",
+		"from": "ElevenLabs Sound Effects v3",
+		"prompt": "Comic frantic fast footsteps in rubber sneakers slapping on asphalt, very quick steady rhythm, close-mic, cartoon chase, no voices, no music"
+	},
+	"toilet_land": {
+		"added": "2026-12-26",
+		"from": "ElevenLabs Sound Effects v3",
+		"prompt": "Big hollow plastic box dropping onto a wooden truck bed, one deep boomy plastic thud with a short rattle, dry, close-mic"
+	},
+	"toilet_rattle": {
+		"added": "2026-12-26",
+		"from": "ElevenLabs Sound Effects v3",
+		"prompt": "Many hollow plastic portable toilet cabins rattling and knocking together on a flatbed trailer, loose plastic doors clapping, busy and constant, no engine, no voices"
+	},
+	"toilet_yell": {
+		"added": "2026-12-26",
+		"from": "ElevenLabs Sound Effects v3",
+		"prompt": "Group of people screaming whoooa together like on a roller coaster drop, muffled from inside small plastic boxes, comic, one second and a half, starts at once, no music, no words"
+	},
+	"toilet_yell_2": {
+		"added": "2026-12-26",
+		"from": "ElevenLabs Sound Effects v3",
+		"prompt": "Group of people screaming whoooa together like on a roller coaster drop, muffled from inside small plastic boxes, comic, one second and a half, starts at once, no music, no words"
+	},
 	"traffic_bus": {
 		"added": "2026-11-19",
 		"from": "ElevenLabs Sound Effects v2",
@@ -88,6 +118,21 @@
 		"added": "2026-11-21",
 		"from": "ElevenLabs Sound Effects v2",
 		"prompt": "Warsaw tram bell, mechanical dzyn dzyn rung a few times in a row (ring A, palm teaser, 2026-11-21)"
+	},
+	"truck_air": {
+		"added": "2026-12-26",
+		"from": "ElevenLabs Sound Effects v3",
+		"prompt": "Truck air brake release, one short sharp loud pneumatic hiss, close-mic, nothing else"
+	},
+	"truck_idle": {
+		"added": "2026-12-26",
+		"from": "ElevenLabs Sound Effects v3",
+		"prompt": "Big diesel semi truck engine idling, deep slow clattering chug, close-mic at the bonnet, constant rpm, no voices, no beeps"
+	},
+	"truck_pull": {
+		"added": "2026-12-26",
+		"from": "ElevenLabs Sound Effects v3",
+		"prompt": "Big V8 diesel semi truck engine pulling hard under full load at constant medium rpm, deep throaty roar with turbo whistle, close-mic exhaust stack, steady pitch, no gear change"
 	},
 	"tyre_squeal": {
 		"added": "2026-11-19",
