@@ -2802,7 +2802,7 @@ func _first_minute() -> void:
 	_win_free(r)
 	# Pure: the controls line per input, every one short.
 	for id: String in ["fm_ctl_gas", "fm_ctl_arrows", "fm_ctl_point", "fm_ctl_key", "fm_ctl_key_point", "fm_ctl_pad", "fm_ctl_pad_point",
-			"fm_title", "fm_tag", "fm_go", "fm_pickup", "fm_handover", "fm_door", "fm_door_cold", "fm_city", "fm_wait"]:
+			"fm_title", "fm_tag", "fm_go", "fm_pickup", "fm_handover", "fm_door", "fm_exhibit", "fm_door_cold", "fm_city", "fm_wait"]:
 		var words: Array = FirstSteps.words(id)
 		_expect(str(words[0]) != id and str(words[1]) != "", "dialogue.json has %s" % id)
 		for l: String in words:
