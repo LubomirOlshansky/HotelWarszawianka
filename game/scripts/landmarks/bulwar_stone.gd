@@ -131,7 +131,20 @@ func _stone_slab(key: String, r: PackedVector2Array) -> void:
 			level = ST_STREET
 		"b_fork":
 			level = -13.4
-		"a_ramp", "b_ramp":
+		"a_ramp":
+			# Level across the lane, so the foot's inland corner widens with the wall beside it.
+			var foot := (r[0] + r[4]) * 0.5
+			var axis := Vector2(r[0].y - r[4].y, r[4].x - r[0].x).normalized()
+			var run := absf((r[1] - foot).dot(axis))
+			var at: Array[Vector3] = []
+			for q in r:
+				at.append(_st_pt(q, lerpf(ST_TOP, ST_STREET, clampf(absf((q - foot).dot(axis)) / run, 0.0, 1.0)) + 0.03))
+			var up := (at[2] - at[0]).cross(at[1] - at[0]).normalized()
+			up = up if up.y > 0.0 else -up
+			_quad(at[0], at[1], at[2], at[3], up, ST_SLAB, LAMPLIT, LAMPLIT, LAMPLIT, LAMPLIT)
+			_tri(at[0], at[3], at[4], up, ST_SLAB, LAMPLIT, LAMPLIT, LAMPLIT, -1.0)
+			return
+		"b_ramp":
 			_st_strip(r[0], r[3], r[2], r[1], ST_TOP + 0.03, ST_STREET + 0.03, ST_SLAB)
 			return
 	_cap_piece(r, level + 0.03, col, LAMPLIT)
@@ -191,15 +204,11 @@ func _stone_west(r: Dictionary) -> void:
 	_st_face(_w(62, 29), _w(62, 34), ST_TOP, ST_STREET + 0.03, ST_STREET + 0.03, ST_FACE)
 	# The lane from the embankment comes down between two walls and ends at the promenade's level.
 	var ramp: PackedVector2Array = r.a_ramp
-	var side := _w(113.5, 34)
-	var at := ST_TOP + (ST_STREET - ST_TOP) * ramp[3].distance_to(side) / ramp[3].distance_to(ramp[2])
 	_st_face(ramp[0], ramp[1], ST_TOP - 0.1, ST_TOP + 0.03, ST_STREET + 0.03, ST_FACE)
 	_st_rail(ramp[0], ramp[1], ST_TOP, ST_STREET, StoneRail.CAST)
 	_st_stop(ramp[0], ramp[1], ST_TOP - 0.4, ST_TOP + 1, ST_STREET + 1)
-	_st_face(side, ramp[3], ST_TOP - 0.1, at + 0.03, ST_TOP + 0.03, ST_FACE)
-	_st_stop(side, ramp[3], ST_TOP - 0.4, at, ST_TOP)
-	_st_slabs(_w(99, 34), side)
-	_st_slabs(side, side.lerp(ramp[2], 0.85))
+	_st_slabs(_w(99, 34), ramp[3])
+	_st_slabs(ramp[3], ramp[3].lerp(ramp[2], 0.85))
 	_st_slabs(ramp[1], _w(144, 34.7))
 	_st_bank(_w(144, 34.7), _w(216, 35), 4.2)
 	_st_bank(_w(216, 35), _w(221.2, 36), 4.2)

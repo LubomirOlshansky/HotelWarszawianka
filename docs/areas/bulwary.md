@@ -48,4 +48,5 @@ the map's roads).
 ## State, 27 December 2026
 The code is one pull request; the ground pass (map batch folder `bulwary/`) follows in the first map batch after it. The boat race
 (`tools/river_course.py`) must know the moored ships: the red ship and the party barge at Kopernik, the barges and the pontoon on
-Solec. Not checked: speed on a phone.
+Solec. A lane or path of the map that runs along a sunken ring's inland edge is pulled down with it: its ring needs 1 m cells
+(`sub` 10) and room for them, see `stone_a_ramp` and `stone_a_side`. Not checked: speed on a phone.
