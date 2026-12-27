@@ -2136,7 +2136,7 @@ for s in $want; do
 		# 2026-11-17 (F's QUESTS screen): the tabs and items quest_book.gd builds from the facts, the
 		# words of every key, the icons and the beta card's tiles (pure, no map, ~1 s).
 		questbook) check questbook '^check_quest_book:' --script res://tools/check_quest_book.gd ;;
-		# 2026-11-26 (the phone with jobs): phone_rules.gd's apps and featured quests for made-up facts, the
+		# 2026-11-26 (the phone with jobs): phone_rules.gd's apps, jobs and one card for made-up facts, the
 		# words of every key, and phone_hub.gd's card (buttons of 44 pt, presses handed back; pure, ~1 s).
 		phonehub) check phonehub '^check_phone_hub:' --script res://tools/check_phone_hub.gd ;;
 		# Wątki (2026-11-07): the questlines' hours, starts, map badges, quest focus, the WĄTKI tab and
@@ -2286,6 +2286,14 @@ for s in $want; do
 		camera) check camera '^check_camera:' --script res://tools/check_camera.gd ;;
 		# Car balance (camera rework PR 4): launch, reach, knee, engine stages, pinned classes, sight at top and in nitro.
 		carbalance) check carbalance '^check_car_balance:' --script res://tools/check_car_balance.gd ;;
+		riverrace)
+			if python3 -I "$ROOT/tools/river_course.py" --check > "$logs/riverrace-course.log" 2>&1; then
+				check riverrace '^check_river_race:' --script res://tools/check_river_race.gd --quit-after 1200 -- --nosave
+			else
+				row FAIL riverrace 0 "course validation failed ($logs/riverrace-course.log)"
+			fi
+			;;
+
 		boatrace) check boatrace '^check_boat_race:' --script res://tools/check_boat_race.gd ;;
 		dekalog) check dekalog '^check_dekalog_tour:' --script res://tools/check_dekalog_tour.gd ;;
 		kinotour) check kinotour '^check_kino_tour:' --script res://tools/check_kino_tour.gd ;;
