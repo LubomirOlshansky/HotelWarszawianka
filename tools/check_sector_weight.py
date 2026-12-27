@@ -206,6 +206,11 @@ CI's own bake). Galeria Wileńska's west end in its real tiers, the block at Cyr
 metro's glass entrances join the sector's existing landmark and prop meshes, so no new nodes or pieces;
 the view at the crossing went from 134 to 136 draw calls.
 
+2026-12-27, the houses behind Aleje Jerozolimskie, Centralna to Marszałkowska (PR #2219): s_-2_1 recorded in bytes
+only, 4247312 -> 5005584 (+18 %, CI's bake): sixty houses with windows, balconies and roofs of their own and six
+office blocks in place of plain LoD2 walls. No new nodes or pieces. Joined with map batch 3 it bakes to 5149520.
+The probe at four places counts at most one draw call more in each pass.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record
