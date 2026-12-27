@@ -51,15 +51,15 @@ The houses rebuilt after the war round the castle square, seen from the south, a
 | krakowskie_45_55: Kozia 55 | painted block, even roof | eaves 23.0 m, highest 28.0 m, sheet | fixed: roof section and height |
 | krakowskie_45_55: Kozia 53 | painted block, even roof | eaves 23.9 m, highest 26.8 m, sheet | fixed: roof section and height |
 | krakowskie_45_55: Kozia 47-51 | painted block, even roof | eaves 24.5 m, highest 26.6 m, sheet | fixed: roof section and height |
-| krakowskie_45_55: Kozia 45 | painted block, even roof | eaves 22.5 m, highest 28.8 m, sheet | fixed: roof section and height |
 | krakowskie_45_55: Krakowskie 55 | painted block, even roof | eaves 24.7 m, highest 29.0 m, sheet | fixed: roof section and height |
 | krakowskie_45_55: Krakowskie 53 | painted block, even roof | eaves 24.2 m, highest 28.0 m, sheet | fixed: roof section and height |
 | krakowskie_45_55: Krakowskie 47-51 | painted block, even roof | eaves 23.0 m, highest 26.4 m, sheet | fixed: roof section and height |
-| krakowskie_45_55: Krakowskie 45 | painted block, even roof | eaves 23.6 m, highest 29.4 m, sheet | fixed: roof section and height |
 | krakowskie_45_55: link 55 | painted block, even roof | eaves 24.5 m, highest 27.2 m, sheet | fixed: roof section and height |
 | kozia_long: long house | map block, city-dress roof | eaves 19.4 m, highest 24.7 m, tiles, hipped at the street end | fixed: roof section and height |
 | muzeum_karykatury: hall | map block, city-dress roof | eaves 13.7 m, highest 15.3 m, sheet | fixed: roof section and height |
 | muzeum_karykatury: wing | map block, city-dress roof | eaves 13.7 m, highest 15.3 m, sheet | fixed: roof section and height |
+
+Kamienica Skalskiego, formerly the no. 45 end pair, is now part of the Heyna row. See [kp_heyna_row.md](kp_heyna_row.md).
 
 ## 3. Facade
 

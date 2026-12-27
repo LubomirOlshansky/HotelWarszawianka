@@ -46,7 +46,6 @@ ALLOWED = {
     "_g77_windows": "a ring of windows round a curved plan",
     "_g77_balcony": "a balcony round a curved plan",
     "_fl_windows": "windows round a ring, floor by floor",
-    "_teatr_pediment": "Teatr Wielki: a pediment with copper slopes through the whole block and its own relief",
     "_bank_colonnades": "the bank's colonnades with their entablature in one piece",
     "_zb_pediment": "Zbawiciela (merged the day the kit landed): its portal's pediment",
     "_elek_pane": "Elektrownia Powiśle: panes in its own two-axis frame",
@@ -68,6 +67,14 @@ ALLOWED = {
     "_sm_window": "Stacja Muzeum: one unlit quad on a face of constant v",
     "_sm_window_v": "Stacja Muzeum: a red-framed quad on a face of constant u",
     "_n31_pane": "panes of several kinds between two plan points",
+    "_mw_cornice": "Miodowa's palaces: picks kit_cornice or kit_ledge by the wall's length, no drawing of its own",
+    "_rh_window_head": "Old Town house rows: reads the row's data and returns a kit Head",
+    "_rh_window_surround": "Old Town house rows: a painted border from the row's data under a kit window",
+    "_rh_free_windows": "Old Town house rows: places kit windows storey by storey from the row's data",
+    "_rh_pattern_windows": "Old Town house rows: one ribbon for a whole storey, for walls only seen from far",
+    "_rh_roof_window": "Old Town house rows: a skylight strip or brow lying in a measured, uneven roof slope",
+    "_rh_survey_ground_window": "Old Town house rows: the flat ground window of walls only seen from far",
+    "_rh_survey_cornice": "Old Town house rows: kit_ledge along the exposed part of a wall, from the row's data",
     "_m99_balcony": "a balcony between plan points, not in a front's frame",
 }
 

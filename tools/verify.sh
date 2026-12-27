@@ -37,6 +37,8 @@
 # answer's table (collide_rules.gd: monotonic in the angle, never more speed out than in, the traffic
 # shares), and the real car into a wall at 12 cases with v1 (today's block gives exactly the v1
 # table) and mid (the car applies the table); no map, ~1 s.
+# `startcircle` runs game/tools/check_start_circle.gd (2026-12-26): a mission's circle in the street starts a chosen
+# mission and asks a passing car at any speed from 8 to 200 km/h, once, and never from the air.
 # `stopassist` runs game/tools/check_stop_assist.gd (2026-10-31): the car brakes itself into a
 # quest's ring from 30-90 km/h and holds for the quest's hold, never touches a car passing or driving
 # away, lets BRAKE reverse out; the quests share the ring and "stopped" (no map; CI too).
@@ -2133,6 +2135,7 @@ for s in $want; do
 		# The quest stop assist: the car brakes itself into a quest's ring and holds for the hold.
 		handling) check handling '^check_handling:' --fixed-fps 60 --script res://tools/check_handling.gd ;;
 		grounded) check grounded '^check_grounded:' --fixed-fps 60 --script res://tools/check_grounded.gd ;;
+		startcircle) check startcircle '^start_circle:' --script res://tools/check_start_circle.gd ;;
 		stopassist) check stopassist '^check_stop_assist:' --fixed-fps 60 --script res://tools/check_stop_assist.gd ;;
 		# G12: the car and heli quest lines (quest_lines.gd) and G10's START RIDE reach.
 		questlines) check questlines '^check_quest_lines:' --script res://tools/check_quest_lines.gd ;;
@@ -2384,6 +2387,9 @@ for s in $want; do
 		showers) check showers '^check_showers:' --script res://tools/check_showers.gd ;;
 		# Wawa-life step 1 (docs/design/wawa-life.md): KEBAB FM's "what is on in the city now": the facts, the lines, the host's memory.
 		citynow) check citynow '^check_city_now:' --script res://tools/check_city_now.gd ;;
+		# The packing of the baked city's files, and no vertex data its materials don't read (2026-12-27).
+		citypack) check citypack '^check_city_pack:' --quit-after 600 --script res://tools/check_city_pack.gd -- --nosave ;;
+		citytangents) skip_prebuilt citytangents || check citytangents '^check_streaming:' --script res://tools/check_streaming.gd -- --only=tangents ;;
 		# Wild boar families (dziki.gd, 2026-12-20): the rules, the owner on a fake park, the dog slots, the data.
 		dziki) check dziki '^check_dziki:' --script res://tools/check_dziki.gd ;;
 		# Collision plan PR 2: a collision-enabled junction drive (fixed tape, seed); prints car and body us/tick and the hit-frame p99.

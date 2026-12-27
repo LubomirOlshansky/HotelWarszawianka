@@ -10,6 +10,10 @@ extends RefCounted
 ## ctx. A field joins when the next activity that moves needs it.
 
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
+const StartCircle := preload("res://scripts/start_circle.gd")
+
+## The street's start circles, and which one the player's pin leads to.
+var starts := StartCircle.new()
 
 ## The 3D world the activities put their rings and beacons in.
 var world: Node3D
@@ -93,6 +97,8 @@ var life_hour: Callable
 var seen: Callable
 ## Takes the player up in the helicopter from where the car stands, at cruise height.
 var take_off: Callable
+## The flight is over without a landing: the player is in the car where it stands (a lent helicopter goes home).
+var step_down: Callable
 ## The camera's focus now (main.gd's `cam_focus`): the point the view follows, where an activity
 ## draws what is near the player.
 var focus: Callable

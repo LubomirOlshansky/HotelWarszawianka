@@ -470,6 +470,11 @@ def add_trees(site):
     return result
 
 
+# Hedge runs left out, (row, a point on the run). PT-47: a car that drifts off the median's bed south of the
+# Congress Hall caught this 5 m piece's end and had to be turned out (check_stuck_spots.gd, 2026-12-27).
+NO_HEDGE = [("01", (-1362.1, 322.8))]
+
+
 def add_hedges(site):
     result = []
     table = [("01", a, b, 1.22) for _, a, b, _ in MEDIAN] + SHRUBS
@@ -485,7 +490,7 @@ def add_hedges(site):
                 if clear:
                     run.append(p)
                 if i == n or not clear:
-                    if len(run) >= 4:
+                    if len(run) >= 4 and not any(r == row and seg_d(q, run[0], run[-1])[0] < 0.3 for r, q in NO_HEDGE):
                         points = [run[0], run[-1]]
                         result.append({"k": "hedge", "p": flat(points), "ty": "hedge_low",
                                        "tc": "context", "sc": "S", "hs": height, STAMP: row})

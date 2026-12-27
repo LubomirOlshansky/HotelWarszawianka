@@ -612,7 +612,7 @@ func _one_at_a_time() -> void:
 	stats.state_path = ""
 	stats.mode = stats.Mode.LOG
 	stats.watch({"activities": d, "wallet": wallet})
-	counter.starts = 0
+	counter.begun = 0
 	counter.ends = 0
 	var flow: Array[String] = []
 	var cooldowns: Array[float] = []
@@ -625,21 +625,21 @@ func _one_at_a_time() -> void:
 			cooldowns.append(a._next_call - a._session))
 	m.offer(m.number + 1)
 	hud.press(0)
-	_expect(counter.starts == 1 and counter.ends == 0, "Q 4 a rescue under way: one start (%d), no end (%d)" % [counter.starts, counter.ends])
+	_expect(counter.begun == 1 and counter.ends == 0, "Q 4 a rescue under way: one start (%d), no end (%d)" % [counter.begun, counter.ends])
 	for i in 6000:
 		if int(m.state) == Missions.State.RESULT:
 			break
 		m.tick(DT, PLAYER, 0.0, false)
 	_expect(int(m.state) == Missions.State.RESULT and hud.button_words.size() == 3, "Q 4 the clock ran out: the failure card: %d" % int(m.state))
 	hud.press(0)
-	_expect(int(m.state) == Missions.State.PICKUP and counter.starts == 2 and counter.ends == 1,
-			"Q 4 TRY AGAIN: the first run ended before the second started: %d starts, %d ends (2, 1)" % [counter.starts, counter.ends])
+	_expect(int(m.state) == Missions.State.PICKUP and counter.begun == 2 and counter.ends == 1,
+			"Q 4 TRY AGAIN: the first run ended before the second started: %d starts, %d ends (2, 1)" % [counter.begun, counter.ends])
 	_expect(flow == ["start", "timeout", "start"], "Q 4 timeout emitted once before retry: %s" % [flow])
 	_expect(m.has_target() and d.current() == m, "Q 4 TRY AGAIN: the same rescue on again, the line the one that is on")
 	hud.abort_pressed.emit()
 	hud.press(1)
-	_expect(int(m.state) == Missions.State.OFFER and counter.starts == 2 and counter.ends == 2,
-			"Q 4 NEXT CALL from the failure card: the run ended: %d starts, %d ends" % [counter.starts, counter.ends])
+	_expect(int(m.state) == Missions.State.OFFER and counter.begun == 2 and counter.ends == 2,
+			"Q 4 NEXT CALL from the failure card: the run ended: %d starts, %d ends" % [counter.begun, counter.ends])
 	_expect(flow == ["start", "timeout", "start", "quit"] and wallet.payments.is_empty(),
 			"Q 4 an abort ends once as quit before the next call, with no pay: %s" % [flow])
 	hud.press(0)
@@ -648,8 +648,8 @@ func _one_at_a_time() -> void:
 	_hold_at(m.target_position())
 	_expect(int(m.state) == Missions.State.RESULT and hud.card == "URATOWANI", "Q 4 a rescue done: %d %s" % [int(m.state), hud.card])
 	hud.press(1)
-	_expect(int(m.state) == Missions.State.CLOSED and counter.starts == 3 and counter.ends == 3,
-			"Q 4 FREE ROAM from the success card: as many ends as starts: %d, %d" % [counter.starts, counter.ends])
+	_expect(int(m.state) == Missions.State.CLOSED and counter.begun == 3 and counter.ends == 3,
+			"Q 4 FREE ROAM from the success card: as many ends as starts: %d, %d" % [counter.begun, counter.ends])
 	_expect(flow == ["start", "timeout", "start", "quit", "start", "done"] and wallet.kinds == ["rescue"]
 			and wallet.money > 0, "Q 4 paid rescue ends once as done: %s, %s" % [flow, wallet.payments])
 	var starts := stats.tracked.filter(func(e: Dictionary) -> bool: return e.event == "run_commit")
@@ -682,12 +682,12 @@ func _one_at_a_time() -> void:
 ## Section Q's third activity: counts the director's notices of the rescue line's runs.
 class Counter extends "res://scripts/activity.gd":
 	var line: Node
-	var starts := 0
+	var begun := 0
 	var ends := 0
 
 	func other_started(a: Node) -> void:
 		if a == line:
-			starts += 1
+			begun += 1
 
 	func other_ended(a: Node) -> void:
 		if a == line:

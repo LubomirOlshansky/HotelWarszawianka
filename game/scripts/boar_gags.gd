@@ -33,6 +33,17 @@ const CLEAR := 2.7
 const JUMP := 13.0
 const NOTICE := 0.5
 
+## On the lawn the people run and the boars run after them (F 2026-12-27), one behind the other, round the trailer: each chase's ring
+## (m), which way round, and the angle where its human stands before. They run for FLEE_S at FLEE (m/s), then all calm down.
+const CHASES: Array[Vector3] = [Vector3(8.5, 1, -1.3), Vector3(13.0, -1, -0.6), Vector3(8.5, 1, 0.8), Vector3(13.0, -1, -2.7),
+		Vector3(8.5, 1, 2.9), Vector3(13.0, -1, 1.5)]
+const FLEE := 5.6
+const FLEE_S := 5.6
+## The first boar behind its human, and the next behind it (m); how fast one catches up with its place (m/s).
+const HEELS := 2.7
+const NEXT := 1.9
+const CATCH := 11.0
+
 const SKIN := Color("#e8b48c")
 const HAIR := Color("#4a3426")
 const INK := Color("#23262c")
@@ -63,6 +74,11 @@ class Gag:
 
 
 var gags: Array[Gag] = []
+## Two groups of three who watch the lawn, none while nobody has landed there.
+var _lawn: Array[Gag] = []
+var _shot := 0.0
+var _flees := false
+var _ground: Callable
 
 var _boxes: MultiMesh
 var _n := 0
@@ -169,6 +185,15 @@ func tick(dt: float, clock: float, here: Array[bool], cars: Array[Vector3], vel 
 				_bullfighter(g)
 			"groom":
 				_wedding(g)
+	for i in _lawn.size():
+		_g = _lawn[i]
+		_g.clock += dt * float(_flees)
+		_watchers(_g, i * 3)
+	if _flees and not _lawn.is_empty():
+		_shot -= dt
+		if _shot <= 0.0:
+			_shot = 0.9
+			happened.emit("film", _lawn[0].at)
 	_boxes.visible_instance_count = _n
 	if _n > 0:
 		var box := AABB(_boxes.get_instance_transform(0).origin, Vector3.ZERO)
@@ -279,6 +304,65 @@ func _wedding(g: Gag) -> void:
 	var since := fposmod(g.clock + g.gone, FLASH_S)
 	if since < 0.12:
 		_box(p, Vector3(0, 1.75, -0.75), Vector3.ONE * 1.1, WHITE)
+
+
+## Where the human of chase `k` is `t` s after the landing, or who runs `back` m behind: x and z from the trailer, y the yaw.
+static func chase_at(k: int, back: float, t: float) -> Vector3:
+	var c := CHASES[k]
+	# First straight away from the trailer, then round it.
+	var r := c.x - 2.5 * (1.0 - smoothstep(0.0, 0.9, t))
+	var a := c.z + c.y * (FLEE * clampf(t - 0.35, 0.0, FLEE_S) - back) / c.x
+	return Vector3(cos(a) * r, atan2(sin(a), -cos(a)) + (PI if c.y < 0.0 else 0.0), sin(a) * r)
+
+
+## People on the lawn at `mid`, who look up at the helicopter until `flee`; INF: they go home.
+func watch(mid: Vector3, ground: Callable) -> void:
+	_lawn.clear()
+	_ground = ground
+	_flees = false
+	if mid == Vector3.INF:
+		return
+	_shot = FLEE_S + 1.6
+	for i in 2:
+		var g := Gag.new()
+		g.at = mid
+		_lawn.append(g)
+
+
+## The boars are out: run.
+func flee() -> void:
+	_flees = true
+
+
+## Run from the boars, both arms in the air, round and round (boar_herd.gd `chase_at`); then bent double for breath, then the
+## phones come out. One of them does yoga along.
+func _watchers(g: Gag, from: int) -> void:
+	for k in 3:
+		_who = k
+		var i := from + k
+		var t := g.clock
+		var place := chase_at(i, 0.0, t)
+		var at := Vector3(g.at.x + place.x, g.at.y, g.at.z + place.z)
+		at.y = _ground.call(at.x, at.z)
+		var runs := smoothstep(0.1, 0.4, t) * (1.0 - smoothstep(FLEE_S + 0.2, FLEE_S + 0.5, t))
+		var tired := smoothstep(FLEE_S + 0.3, FLEE_S + 0.6, t) * (1.0 - smoothstep(FLEE_S + 1.2, FLEE_S + 1.5, t))
+		var films := smoothstep(FLEE_S + 1.3, FLEE_S + 1.7, t)
+		var step := sin(t * 17.0 + i) * 0.85 * runs
+		var yaw := lerp_angle(atan2(place.x, place.z), place.y, runs)
+		var p := _stand(at, yaw, -0.6 * tired - 0.12 * runs, absf(sin(t * 17.0 + i)) * 0.18 * runs)
+		var look := {"top": [HOODIE, ROSE, NAVY, GOLD, WHITE, VEST][i], "legs": [JEANS, INK, GREY, JEANS, NAVY, INK][i], "hair": [HAIR, INK, GOLD, HAIR, INK, HAIR][i]}
+		var wave := sin(t * 21.0 + i) * 0.45 * runs
+		var up := 2.75 * runs + 0.8 * tired
+		if i == 2:
+			var sway := sin(t * 2.0) * 0.12
+			_person(p, look, Vector2(up + 3.05 * films, 0.2 * runs + sway + wave), Vector2(up + 3.05 * films, 0.2 * runs - sway - wave), step, -step + 0.9 * films)
+			continue
+		# The one with the hand over the eyes looks up at what is coming.
+		var looks := 2.3 * float(i % 2 == 0) * (1.0 - smoothstep(0.0, 0.3, t))
+		_person(p, look, Vector2(up + 1.75 * films + looks, 0.2 * runs + wave), Vector2(up + 1.6 * films, 0.2 * runs - wave), step, -step)
+		if films > 0.0:
+			_box(p, Vector3(-0.3, 1.62, -0.66), Vector3(0.3, 0.46, 0.07) * films, INK)
+			_box(p, Vector3(-0.3, 1.62, -0.7), Vector3(0.12, 0.12, 0.05) * films, WHITE)
 
 
 ## The boar is gone: up on their feet, both arms in the air, then they look after it.

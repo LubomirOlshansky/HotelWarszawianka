@@ -71,7 +71,7 @@ func _offer_refusal() -> void:
 	game.wallet.persistent = false
 	game.car = Main.Car.new()
 	game.missions = Main.Missions.new()
-	var t := Main.TajnyKlient.new()
+	var t: Node = load("res://scripts/tajny_klient.gd").new()
 	game.tajny = t
 	t.wallet = game.wallet
 	t.hud = hud

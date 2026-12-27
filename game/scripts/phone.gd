@@ -335,7 +335,7 @@ func _app(key: String) -> void:
 ## The three jobs as they are at this moment. What is shown is what a tap takes.
 func _show_work() -> void:
 	_drop_offers()
-	var f := {"can_ride": false, "flying": bool(m.get("flying")), "busy": busy(), "pin": current_pin()}
+	var f := {"can_ride": false, "flying": bool(m.get("flying")), "busy": busy(), "why": m.call("_teleport_refusal"), "pin": current_pin()}
 	var rides: Variant = m.get("rides")
 	f.can_ride = rides != null and rides.can_request() and not f.flying
 	var pos: Vector3 = m.call("_vehicle_position")
@@ -394,10 +394,10 @@ func _taken(key: String) -> void:
 				ok = _pin_food(offer["entry"], true)
 				_decide(row.owner, "accepted" if ok else "blocked")
 			"ogorek":
-				# Its stop is pinned, only directions (as ROUTE on the map): the player gets in there.
-				ok = not busy() and not current_pin().get("order", false)
+				# Its stop is pinned: the player gets in there. Taken work, so other offers wait on the way (`holds_offers`).
+				ok = not busy() and not Lines.taken(current_pin())
 				if ok:
-					m.set("quest_pin", (offer["entry"] as Dictionary).duplicate())
+					m.set("quest_pin", (offer["entry"] as Dictionary).merged({"tour": true}))
 				_decide(row.owner, "accepted" if ok else "blocked")
 	if not ok:
 		_stale()
@@ -415,7 +415,7 @@ func _bus_tours() -> Node:
 ## An app order holds offers. A suggestion is only directions, like ROUTE on the map.
 func _pin_food(entry: Dictionary, order: bool) -> bool:
 	var jobs := m.get("jobs") as Jobs
-	if jobs == null or busy() or current_pin().get("order", false) or not jobs.places_available():
+	if jobs == null or busy() or Lines.taken(current_pin()) or not jobs.places_available():
 		return false
 	var pos: Vector3 = m.call("_vehicle_position")
 	if not jobs.stand_available(entry, Vector2(pos.x, pos.z), bool(m.get("flying"))):
@@ -465,8 +465,12 @@ func _next(kind: String, id: String) -> void:
 	if valid and kind == "pickup":
 		ok = not busy() and pin.get("order", false) and pin.id == id and pin.at == shown.pin.at and _open_quests("", true)
 	elif valid and kind == "pin":
-		# Closing the phone reveals the existing route. Re-pinning would renew an order hold.
+		# The route is on: the tap ends it, as STOP TRACKING on the map does.
 		ok = not pin.get("order", false) and pin.get("id") == id and pin.get("at") == shown.pin.at
+		if ok:
+			m.call("_on_quest_picked", {})
+			var line := Rules.words("route_ended")
+			hud.toast(line[0], line[1])
 	elif valid and pin.is_empty() and not busy():
 		match kind:
 			"garage":

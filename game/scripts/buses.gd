@@ -776,7 +776,7 @@ func honk() -> bool:
 		get_tree().call_group(HORN_GROUP, "honk", car3)
 	var turned := 0
 	if walkers != null and not bool(v[2]):
-		turned = walkers.startle(car, STARTLE, car3.y)
+		turned = walkers.startle(car, STARTLE, 0.0, car3.y)
 	var st := _stop_at(car) if not bool(v[2]) and float(v[1]) < 1.0 else -1
 	if log_on:
 		print("buses: honk at %.0f, %.0f (%d walkers turn)%s" % [car.x, car.y, turned, ", at a stop" if st >= 0 else ""])

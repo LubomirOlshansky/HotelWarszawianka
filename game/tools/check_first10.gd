@@ -169,7 +169,7 @@ func _check_delivery_hud(hud: Hud) -> void:
 	jobs.pickup_status(20, true)
 	_expect(hud._status_title.text == Lang.pick("Wyląduj", "Land first"), "short airborne cue")
 	jobs.pickup_status(20, false)
-	_expect(hud._status_title.text == Lang.pick("Stań w kręgu", "Stop in the ring"), "short stand cue")
+	_expect(hud._status_title.text == Lang.pick("Wjedź w krąg", "Drive into it"), "short stand cue")
 	jobs.clear_pickup()
 	jobs.stage = Jobs.Stage.DELIVER
 	jobs._order = {"name": "Marszałkowska 136", "customer": "Krzysiek", "fair": 120.0, "ring": Vector3(100, 0, 20)}

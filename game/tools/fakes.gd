@@ -310,6 +310,11 @@ class Hud extends CanvasLayer:
 	var nitro_taps := 0
 	var nitro_display: Array = []
 
+	## A finger on the nitro's place, or on the horn that has it: the real one counts it only for an owner that asked.
+	func tap_nitro() -> void:
+		if capture_nitro_taps:
+			nitro_taps += 1
+
 	func consume_nitro_taps() -> int:
 		var taps := nitro_taps
 		nitro_taps = 0
@@ -959,6 +964,8 @@ class BuilderMap extends Node3D:
 	var _wall_faces := PackedVector3Array()
 	var data: Dictionary = {}
 	var _terrain := {"step": 10.0}
+	var flat := 0.0  # the height of the flat ground (export_sites.gd --ground=)
+	var hills := {}  # or the real ground, terrain.json as read (export_sites.gd --ground=map)
 	## How many triangles the builders laid on the roof grid (`_roof_triangle`).
 	var roof_tris := 0
 	## The sunken places (map_builder SUNKEN) on the flat ground: tops at 0, floors 3.4 m under it.
@@ -1013,8 +1020,13 @@ class BuilderMap extends Node3D:
 				return true
 		return false
 
-	func terrain_height(_x: float, _z: float) -> float:
-		return 0.0
+	func terrain_height(x: float, z: float) -> float:
+		if hills.is_empty():
+			return flat
+		var i := clampi(roundi((x - float(hills["x0"])) / float(hills["step"])), 0, int(hills["nx"]) - 1)
+		var j := maxi(roundi((z - float(hills["z0"])) / float(hills["step"])), 0)
+		var h: Array = hills["h"]
+		return float(h[mini(j * int(hills["nx"]) + i, h.size() - 1)])
 
 	func ground_height(_x: float, _z: float) -> float:
 		return 0.0
@@ -1203,6 +1215,9 @@ class Sfx extends Node3D:
 	## Every `play_at`'s [name, where], in order.
 	var played: Array = []
 	var softened := 0
+	## The rig's load (toilet_run.gd): the knocking cabins and the runners' feet.
+	var rattle := 0.0
+	var feet := 0.0
 
 	## THE TAPCZAN's room bed (sfx.gd `pub_bed`): on while the player is inside.
 	var pub_on := false
@@ -1280,7 +1295,7 @@ class Walkers extends Node3D:
 		return footway
 
 	## How many walkers it startled: none here.
-	func startle(_at: Vector2, _r: float, _level := INF) -> int:
+	func startle(_at: Vector2, _r: float, _run := 0.0, _level := INF) -> int:
 		startled += 1
 		return 0
 

@@ -4,7 +4,7 @@
 // main.gd sets the same values on all three materials every frame.
 //
 // The region: an ellipse round the vehicle on screen (wider than tall, lifted a little,
-// its upper half stretched up a little), a core where the ghost is thinnest and a dithered
+// its upper half stretched up a little), a clean core and a dithered
 // rim (narrower since the look loop). Only what stands on the camera's side of the vehicle
 // (more than a metre nearer, measured along the ground) is ghosted; the rest of the city
 // stays whole.
@@ -18,8 +18,7 @@ uniform float occlusion_radius = 0.0;
 uniform float occlusion_lift = 0.2;
 // How far the region reaches up above its middle, in ellipse heights (1: a plain ellipse):
 // a little taller than wide, so a tower right in front is ghosted a little way up and its
-// top fades out into the thin ghost instead of ending at a cut (it never floats over a
-// hole), while the skyline above stays whole.
+// top fades out over the dithered rim, while the skyline above stays whole.
 uniform float occlusion_up = 1.35;
 // The forward peek (F 2026-12-07; follow_camera.gd PEEK_*): the point ahead on the car's travel the
 // window reaches to, its view-space x, y and its map x, z. The region is the ellipse swept from the

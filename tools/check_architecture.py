@@ -29,6 +29,7 @@ Usage: python3 -I tools/check_architecture.py [--root=DIR | --selftest]
    not only landmarks.gd, the bases and the parts are held to it). And the start reaches none of the
    side scenes of OPENED_LATER: no chain of `preload`s and `extends` leads from main.gd or a landmark
    part to one (since 2026-12-27 the whole chain is followed, so a scene may preload its own pieces).
+   Neither is a race street's kit preloaded outside its own users (RACE_ONLY).
    game/tools/check_load_memory.gd measures the result.
 6. Android ids (2026-12-21, Play updates failing on the Nothing phone): the Android preset keeps the
    Play package id, and `tools/export_android.sh --apk` (debug key, for adb) builds under its own
@@ -99,6 +100,10 @@ OPENED_LATER = ("padel_match.gd", "dawn_match.gd", "palm_tasting_ui.gd", "kemal_
         "drift_venue.gd", "drift_dress.gd", "drift_paddock.gd", "drift_yard.gd", "drift_drive.gd", "drift_ui.gd",
         "drift_picker.gd", "drift_pad.gd", "drift_tandem.gd", "drift_points.gd", "drift_body.gd", "drift_pilot.gd",
         "tapczan_room.gd", "tapczan_ui.gd", "pong_match.gd", "pong_sim.gd")
+# The race streets' house kit (2,400 lines, 23 MB of the start's peak) loads with a race: only these may preload it.
+# A place took it for one tree crown (2026-12-27); what the city shares goes to props.gd or place_kit.gd.
+# The film streets take it too: promo_mode.gd loads them for a reel take only, and no store build has them.
+RACE_ONLY = {"street_parts.gd": {"street_level.gd", "film_street.gd", "film_street_parts.gd", "film_street_rondo.gd"}}
 # TD-31 (docs/design/heights.md 4.2): the height readers only read. Every store they use is made at
 # setup (`_freeze_heights`) and saved in the prebuilt index, so a read on the streamer's worker and one
 # on the main thread never race (the NaN car, #880) and the phone reads what the bake made (#824).
@@ -388,6 +393,10 @@ def chain_problems(scripts_dir: pathlib.Path, scripts: list[str]) -> list[str]:
             if re.search(r'\bpreload\s*\(\s*"res://scripts/' + re.escape(part) + '"', code):
                 problems.append(f"game/scripts/{rel} preloads the part {part}: landmarks.gd loads the parts one at a "
                         "time (part_scripts), and what two parts or the game share goes to landmarks/shared.gd (rule 5)")
+        for kit, users in RACE_ONLY.items():
+            if rel not in users and f'"res://scripts/{kit}"' in code:
+                problems.append(f"game/scripts/{rel} preloads {kit}, a race street's kit that loads with the race: "
+                        "what a place shares with it goes to props.gd or place_kit.gd (rule 5, RACE_ONLY)")
     came = {rel: "" for rel in ["main.gd", *parts] if rel in texts}  # each script the start compiles: who brought it
     todo = list(came)
     while todo:
@@ -656,6 +665,7 @@ def selftest() -> int:
             ("lang.gd", "\nconst _SELFTEST_LATE := preload(\"res://scripts/chair_match.gd\")\n",
                 "any:game/scripts/lang.gd preloads chair_match.gd, and the start loads it (main.gd -> "),
             ("chair_match.gd", "\nconst _SELFTEST_LATE := preload(\"res://scripts/pong_match.gd\")\n", ""),
+            ("main.gd", "\nconst _SELFTEST_RACE := preload(\"res://scripts/street_parts.gd\")\n", "any:game/scripts/main.gd preloads street_parts.gd"),
             ("landmarks/row_237.gd", "\n# preload(\"res://scripts/landmarks/centre.gd\") in a comment\n", ""),
         ]
         for rel, change, want in cases:

@@ -11,7 +11,7 @@ const Rivals := preload("res://scripts/rivals.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 
 ## How far from the start (m) a lane may be to stop the car on it: a ring job's order begins only in its ring
-## (jobs.gd PULL_IN 7, closed_race.gd SPOT_NEAR 7), a friend sees the car from farther (story_quests.gd GREET_R).
+## (jobs.gd PULL_IN 7, start_circle.gd R 8), a friend sees the car from farther (story_quests.gd GREET_R).
 const RING_REACH := 5.0
 const STORY_REACH := StoryQuests.GREET_R - 6.0
 const ANY_LANE := INF
