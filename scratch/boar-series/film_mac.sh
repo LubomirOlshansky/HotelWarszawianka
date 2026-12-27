@@ -13,6 +13,8 @@ step=${1:-}; shift 2>/dev/null || true
 all=(d01 d02b d04 d05 d09 d10 d11 d13 n05 d14 d15 d16); late=(n05 d14 d15 d16)  # late: these four at 11:00, the rest at 12:20
 names=($@); (( $#names )) || names=($all)
 mkdir -p $OUT $ROOT/build/clips
+free=$(df -Pk $ROOT | awk "NR==2 {print int(\$4/1048576)}")
+(( free >= ${NEED:-5} )) || { print "only $free GB free, stop"; exit 1; }
 if [[ $step == bake ]]; then
 	[[ -f game/map/lod2.bin && -f game/map/terrain.json ]] || python3 -I tools/map_pack.py fetch
 	$GODOT --headless --path game --import > $OUT/import.log 2>&1 || true
