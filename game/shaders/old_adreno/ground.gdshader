@@ -432,8 +432,9 @@ void fragment() {
 	float shade = 0.95 + 0.1 * (n1 * 0.6 + n2 * 0.4);
 	float ripple = 0.0;
 	int id = int(round(layer));
-	// map_builder.gd L_TRACK (24) and L_GUTTER (25) are plain road (6) here: no wheel tracks, no new branch.
-	id -= 18 * int(id == 24) + 19 * int(id == 25);
+	// map_builder.gd L_TRACK (24), L_GUTTER (25) and L_ROAD_SETTS (26) are plain road (6) here: no wheel tracks, no
+	// setts, no new branch.
+	id += (6 - id) * int(any(bvec3(id == 24, id == 25, id == 26)));
 	// The empty ground's 0.5 m slabs (id < 0 below): their derivatives taken here, in uniform
 	// control flow (some Mali and Adreno drivers leave fwidth undefined inside a branch).
 	vec2 pave_q = wp / 0.5;
