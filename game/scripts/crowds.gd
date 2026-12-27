@@ -68,8 +68,9 @@ const LoudCars := preload("res://scripts/loud_cars.gd")
 
 ## Seconds between two ticks of the logic.
 const TICK := 0.5
-## The sector size: one still crowd MultiMesh per cell.
-const CELL := 512.0
+## One still crowd MultiMesh per cell. As big as a tile of the city: with a cell a sector wide, the whole crowd of
+## Plac Defilad (some 360 figures) was sent for the twenty in the picture.
+const CELL := 128.0
 ## A crowd has figures only while the view's focus is this near its place (m).
 const ACTIVE_R := 350.0
 ## The walkers move this often (s), while the dawn crowd is near the view.

@@ -170,6 +170,8 @@ func _check_clock() -> void:
 # 2-3. -----------------------------------------------------------------------------------------
 
 func _check_rules() -> void:
+	# A crowd goes to the GPU by the cell, seen or not: Plac Defilad's few hundred figures were one draw.
+	_expect(Crowds.CELL <= 128.0, "a crowd's cell is no bigger than a tile of the city")
 	# [max, curve, hour, weekday (calendar), want]
 	var rows: Array = [
 		[24, "club", 1.0, 6, 24],    # Smoła, Friday's night at 01:00
