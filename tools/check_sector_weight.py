@@ -17,6 +17,20 @@ pieces (meshes, multimeshes, collider shapes in map/sectors/s_<i>_<j>/), and its
 
 SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, pieces 2, 64 KiB).
 
+2026-12-27, house batch 1 joined on the squares' ground (#2180, #2187, #2190, #2192, #2195, #2205, #2212, #2215 on
+#2197; a cloud bake of the joined branch): each house PR had recorded its sectors without the ground and without its
+neighbours, so the twenty it touched are recorded again as they bake together. All 120 sectors go 8553 -> 8580 nodes,
+6675 -> 6703 pieces, 272.2 -> 290.3 MB. Over the old records: s_3_-1 99/80/5232576 (Saska Kepa's and the stadium's
+houses each recorded it alone, 4598094 and 2959756 bytes), s_3_0 64/52/3140472, s_4_0 52/39/1462947.
+
+2026-12-26: recorded in bytes only s_-1_-3 at 3504361 (from 2597534), s_-2_-3 at 6205343 (from 5037078) and s_-2_-4 at
+7348431 (from 4987773): the Old Town's 208 houses, the Barbican and Miodowa's palaces join the sectors' landmark meshes
+in place of plain blocks. Nodes and pieces stay inside the record's slack.
+
+2026-12-26, Stadion Narodowy, Most Poniatowskiego and 49 houses behind its ramp: recorded in bytes only (a cloud bake),
+s_1_-1 3363643 -> 3723454, s_2_-1 2334820 -> 2615374, s_3_-1 2538673 -> 2959756. The new geometry sits in the sectors'
+shared building surfaces, so nodes and pieces stay inside the slack.
+
 2026-12-24: s_-1_3 recorded at 67 nodes, 50 pieces, 1698354 bytes (from 61, 44, 1651779) and s_-6_-4 at
 75, 60, 1970580 (from 69, 54). The wheel tracks and gutters are now cut to the asphalt, so they have more
 triangles; a ground block in each sector passes the 10000 limit and is cut in four (3 more draws while in view).
@@ -39,10 +53,26 @@ trees, garden and yard surfaces of fifteen places, in batches cut by 256 m cells
   s_4_-1 33/24/505287 -> 35/26/643125
   s_4_0 40/29/619792 -> 45/33/722077
 
+2026-12-26, Zachęta and Plac Grzybowski (squares F6, E7; a cloud bake): s_-2_-1 at 91 nodes, 74 pieces, 4720782
+bytes (from 4006988) and s_-3_-1 at 99, 81, 4251100 (from 3522658): fifty houses with windows, balconies and roofs of
+their own in place of plain blocks, no more pieces. s_-2_-2 at 99, 82, 3593523 (from 91, 74, 3330387): main itself
+had grown to 97, 80 there before these houses. --probe shows no new draw calls.
+
+2026-12-26, Francuska, Saska Kępa and Rondo Waszyngtona (347 houses in 11 street sets, #2187), a cloud bake of these
+sectors on the branch: s_3_-1 2538673 -> 4598094 bytes (+81 %), s_4_-1 505287 -> 1493873, s_3_0 1675797 -> 2947178,
+s_4_0 619792 -> 1373621. Windows, balconies and roofs of their own in place of plain LoD2 walls; 5 to 7 nodes and
+pieces more in each, because the heavy house blocks are cut in more 128 m tiles.
+
 2026-12-23, ADR-0053: every sector re-recorded (6234 -> 8319 nodes, 4367 -> 6451 pieces, 242.1 ->
 241.3 MB). Heavy house and ground blocks are cut in 128 m tiles and heavy tree, lamp and parked-car
 batches in 256 m cells, so there are more and smaller pieces (the 95th centile 272 -> 156 KB); the
 streamer loads two a frame. What a frame draws goes down: the numbers are in the record.
+
+2026-12-26, lower Powiśle's houses (street sets powisle_*, #2190) and the ground that goes with them: five sectors
+recorded in bytes only, from a cloud bake of the place with both: s_-1_-1 5273530 -> 6053280, s_-1_-2 3810578 -> 4810617,
+s_0_-1 2905105 -> 5161563 (+78 %), s_0_-2 3733357 -> 4671978, s_1_-1 3363643 -> 3920421. 236 houses have windows,
+balconies and roofs of their own in place of plain walls; nodes and pieces stay inside the slack. Load time on the
+phone is not measured.
 
 2026-12-25, the first race's houses (street set nowogrodzka, #2087): s_-1_0 recorded in bytes only, 5278887 -> 6115583
 (+16 %, CI's bake): Bracka and the east half of Nowogrodzka with windows, balconies and roofs of their own in place
@@ -51,6 +81,14 @@ of plain LoD2 walls. One node and one piece more (106 and 87), inside the slack;
 2026-12-24, Karowa and the riverbank joined: s_0_-3 recorded in bytes only, 1483196 -> 1637554 (+10 %, a cloud
 bake of the joined branch): the glass front of Elektrownia, the bank at Skwer Cubryny and the two Leszczyńska
 houses. Nodes 73 and pieces 55, one more of each than before them.
+
+2026-12-27, the houses of Plac Bankowy, Senatorska, Elektoralna and Orla (a cloud bake of main, the squares' ground
+batch 3 and these houses), nodes/pieces/bytes: windows, balconies and roofs of their own in place of plain LoD2 walls,
+the Mniszech palace and the Reformed church. --probe: 0 to 4 more draw calls in three views, load memory unchanged.
+  s_-3_-2 92/73/2645609 -> 97/78/3104451 (96/77/2890280 of it without the houses)
+  s_-3_-3 94/74/3150574 -> 98/78/4014199 (98/78/3320775 without)
+  s_-4_-2 74/60/2825163 -> 85/71/4175054 (80/66/3054639 without)
+  s_-4_-3 81/63/2927005 -> 84/66/3341112 (84/66/2972247 without)
 
 2026-12-23, the boulevard by the Syrenka (site bulwar_syrenka): s_1_-2 recorded in bytes only,
 1488890 -> 2066109 (+39 %, a cloud bake of that sector on the merged branch); nodes 67 and pieces 51

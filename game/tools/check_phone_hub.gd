@@ -852,7 +852,7 @@ func _co_teraz_facts() -> void:
 	var stories := TestStories.new()
 	stories.wallet = wallet
 	stories.start_block = func() -> String: return "" if stories.ok else "busy"
-	var opening := Main.TajnyKlient.new()
+	var opening: Node = load("res://scripts/tajny_klient.gd").new()
 	opening.active = true
 	stories.bind_opening(opening.call_now)
 	stories.add({"id": "tesla", "call": func() -> bool: return true})
