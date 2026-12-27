@@ -1431,6 +1431,9 @@ func _steps_saved_at_event() -> void:
 			"the first kebab and ride save their step rewards and third-step paint before the next poll")
 	garage.opened.emit()
 	_expect(not w.intro.has("fs_garage"), "opening My Car does not count as a garage visit")
+	garage.mode = "remote"
+	garage.opened.emit()
+	_expect(not w.intro.has("fs_garage"), "Mirek's roof screen in the street does not count as a garage visit")
 	garage.mode = "mirek"
 	garage.opened.emit()
 	loaded.free()
