@@ -1129,14 +1129,29 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       arched and pediments index floors (-1 is top); flat_windows uses two planes per casement
 ##       win2: [floor indexes, half width, height, sill]; pair: windows per bay; rhythm: bay widths
 ##       rustication: [course spacing, height, groove color]; pilasters: {at: [fractions], width, base, top, depth, color}
-##       stacks: [{at, width, from, to, depth, color, slab, every, phase}]: balcony runs by floor
+##       stacks: [{at, width, from, to, depth, color, slab, every, phase}]: balcony runs by floor;
+##       recess uses the lean kit loggia with a shaded back and solid rail
 ##       loggias: like stacks, with share, slab thickness and parapet height; relief offsets the storey wall
-##       shops: {widths: [relative widths], color, awning, arches, signs, span}: deep shop bays with signs;
-##           signs gives fascia colours by bay, with null using the default band; span is
-##           [start fraction, end fraction] with regular ground windows outside it.
-##       firewall: {color, stripes, above}: blind wall with pale flues rising above the eave
+##       panel_loggias: [{at, width, depth, color}] recessed columns through all the upper storeys
+##       stair: [face fraction, half width] for an independently lit stair window strip
+##       shops: {widths: [relative widths], color, awning, arches, signs, span, lettering}: deep shop bays with signs;
+##           signs goes by bay: text starting with "#" is a fascia colour, other text is a word from the sign
+##           atlas, null or "" keeps the default band; span is [start fraction, end fraction] with regular
+##           ground windows outside it.
+##       shops.shallow: continuous fascia with lit display windows and optional lit_letters by bay
+##       solid_base: skip the default retail ribbon where an attached pavilion fronts the wall
+##       shops mesh_signs: true uses luminous kit lettering in the building surface.
+##       firewall: {color, stripes, above, mural}: blind wall with flues or painted polygons (face fractions)
+##       lean: two-plane casements, with optional mullion; folds: [count, color, color] for metal panels
 ##       duct: shaft at a face fraction; band: [start fraction, end fraction, depth] for a window ribbon
+##       ribbon: [start fraction, end fraction, pane pitch] for a lean strip of glazing; give the
+##       adjacent punched bays separately in rhythm. stairs: [[face fraction, width]] for stair
+##       glazing in blind bays. night: a kit night profile for that face's upper glazing.
+##       shops.flush puts the lean kit shop band over a continuous plinth
+##       strip: [start fraction, end fraction, pane height, bay pitch]: window ribbon in place of the
+##       storey's bays; stair_strips: [[face fraction, half width]]: lit stair strips, bays make way
 ##       course_depth: projecting storey band; wall: paint override; ground_window: one at centre
+##       floor, ground: override storey and shop heights on the face; panes: single lit quads.
 ##       yard: [start fraction, end fraction] for upright windows; [] for a blank wall
 ##       panels: [[centre fraction, width, sill, height, color, arch?]] for doors and other
 ##           shallow face panels, measured from the building's foot; arch adds a rounded head.
@@ -1185,6 +1200,8 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       pavilion: {base, eaves, pane, color}; the mapped ring (including any corners) is glazed.
 ##       Villa floor 0 starts look.ground metres above grade, or 0.6 m up for flats at grade.
 ##       Floor ranges are inclusive; every and phase optionally stagger balcony rows.
+##       Solar rows append the panel count and use the kit's photovoltaic rack on a flat roof.
+##   night: the kit's room lighting profile for a street front.
 ## Builds every part of a modern-flats site by `look`; `_g` is left at the site's ground.
 func _mf_site(site: Dictionary, look: Dictionary, build_part := Callable()) -> void:
 	var parts: Array = site["parts"]

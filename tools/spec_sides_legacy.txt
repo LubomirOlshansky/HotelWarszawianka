@@ -286,7 +286,6 @@ motel_one.md
 moxy_city.md
 mpw.md
 mpwik.md
-msn.md
 muzeum_etnograficzne.md
 muzeum_niepodleglosci.md
 muzeum_zoologii.md
@@ -321,7 +320,6 @@ palac_pod_blacha.md
 palac_prymasowski.md
 palac_sapiehow.md
 palac_saski.md
-palace.md
 pallotyni.md
 pallotyni_dom.md
 park_avenue.md
@@ -329,7 +327,6 @@ pasaz_muranow.md
 pasaz_saski.md
 patelnia.md
 pauza_ochota.md
-pavilions.md
 pawilony.md
 pereca.md
 petyskus.md
@@ -340,7 +337,6 @@ plac_centralny.md
 plac_north_1930.md
 plac_pilsudskiego.md
 plac_zamkowy_north.md
-plater49.md
 plaza_przystan.md
 plebania_augustyn.md
 plebania_florian.md
@@ -435,7 +431,6 @@ sienkiewicza3.md
 sienkiewicza4.md
 sienna_center.md
 siostry_milosierdzia_zytnia.md
-slabs.md
 slominskiego5.md
 slominskiego7.md
 sluzki_dom_generalny.md
@@ -466,7 +461,6 @@ szkola_biznesu.md
 szpital_praski.md
 szpitalna5.md
 tapczan.md
-tarasy.md
 targowa33a.md
 targowa_east.md
 targowa_west_81.md
@@ -499,7 +493,6 @@ warsaw_towers.md
 wcc.md
 wcf.md
 wedel.md
-wiecha.md
 wiecha_swieta.md
 wiejska_row.md
 wilenska_north_inzynierska.md

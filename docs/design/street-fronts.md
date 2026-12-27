@@ -29,6 +29,8 @@ lines). Each house: `id` (`SET_<centrum building index>`), `rank` (front_needs.p
 `read`, `walls` (the street walls front_needs.py found, with the outward direction), `parts`
 (outline `p`, height `h`, foot `mh`, copied from the map so both city paths find them), `look`,
 `budget` (triangles), `note` (what the photos showed). Site key `sf_<id>`, quiet (no card).
+When a dated 3D view shows an open plot where the map still supplies a building, `open_plot: true`
+keeps the replacement outline quiet and emits no building mesh or collider. Name the evidence in `shape`.
 
 The look's keys are `_mf_site`'s, listed in its doc comment in common.gd. The street-front keys
 added on 2026-12-05: `win` (window size), `balc`/`balc_from`/`balc_to`/`balc_d` (balconies on
@@ -36,6 +38,13 @@ chosen bays of the unit), `roof_shape: "mansard"` with `roof_rise`/`roof_in` (th
 slope in, the other walls rise straight, one ring to the next, so the roof meets every wall).
 Without these keys a look builds exactly what it built before (pokorna2, slominskiego5/7 dumps
 byte-identical).
+
+Profiled fronts can specify `ribbon` ([start and end face fractions, pane height, bay pitch]) or
+`stairs` ([[face fraction, half width]]) for the kit's ribbon windows and lit stair strips. A
+`solar` rooftop row adds the photovoltaic panel count after its colour and sits on a flat roof.
+The optional `night` key selects a kit room-lighting profile. Shop glass uses the lit pavilion mode.
+Set `recess` on a balcony stack to use the lean loggia. A shop row with `flush` uses lean glazing
+over the plinth. With `mesh_signs`, the words are kit letters on the shared building surface.
 
 ## The steps
 
