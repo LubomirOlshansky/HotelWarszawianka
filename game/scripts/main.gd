@@ -4707,8 +4707,8 @@ func _open_full_map() -> void:
 	hud.full_map.quit_what = _quest_quit_name()  # F 2026-11-08: QUIT on the QUESTS screen's NOW line
 	hud.full_map.hints = hints  # 2026-11-16: the map's coach marks (hints.gd)
 	hud.full_map.next_step = step
+	_wire_full_map()  # before the list: filling it tells the statistics that PLAY NOW was shown
 	_fill_map_list(_quest_entries())  # 2026-11-17: the QUESTS screen's facts (quest_book.gd)
-	_wire_full_map()
 	if quest_tab_flag >= 0:
 		hud.full_map.show_tab(quest_tab_flag)
 		quest_tab_flag = -1
@@ -4735,7 +4735,7 @@ func _fill_map_list(entries: Array) -> void:
 	var f := {"car": here, "entries": entries, "jobs": wallet.jobs if wallet != null else {},
 			"now": entries[0] if not entries.is_empty() and str(entries[0]["action"]) == Lines.NOW else {},
 			"friends": first10 == null or first10.friends_open(), "steps": [], "stories": [],
-			"chairs": chairs.book_facts() if chairs != null else {}, "play_now": not First10.first_win_due(wallet) and _teleport_refusal().is_empty()}
+			"chairs": chairs.book_facts() if chairs != null else {}, "rally": QuestBook.rally_facts(wallet), "play_now": not First10.first_win_due(wallet) and _teleport_refusal().is_empty()}
 	var by_group := {}
 	for e: Dictionary in entries:
 		if str(e["action"]) != Lines.NOW:
@@ -4985,7 +4985,7 @@ func _quest_now(next_stand := false) -> Dictionary:
 func _quest_quit_name() -> Array:
 	if tracking.order_on(quest_pin) and not activities.focus(_quest_running(), missions):
 		return Jobs.PhoneRules.words("pickup_title")
-	if not _quest_running() and (tajny == null or tajny.phase != Activity.Phase.RUN):
+	if not activities.names_run() and not _quest_running() and (tajny == null or tajny.phase != Activity.Phase.RUN):
 		return []
 	if stories != null:
 		for d: Dictionary in stories.defs:

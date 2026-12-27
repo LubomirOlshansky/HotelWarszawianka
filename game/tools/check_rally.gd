@@ -15,6 +15,7 @@ extends SceneTree
 ## Prints "check_rally: OK (...)" or the problems (exit 1). `-- --grips=0.3,0.5,0.8`: only the stage driven by drivers who use so much
 ## of the tyres in the bends, a row each (how the medals' times were set).
 
+const Lang := preload("res://scripts/lang.gd")
 const RaceBench := preload("res://tools/race_bench.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Rally := preload("res://scripts/rally.gd")
@@ -368,6 +369,7 @@ func _exits(row: Dictionary) -> void:
 			_step(a, func() -> bool: return a.stage == Rally.Stage.COUNT)
 		if how in ["quit_race", "busted", "other_view", "freed"]:
 			_step(a, func() -> bool: return a.stage == Rally.Stage.RACE)
+			_expect(a.quest_name().size() == 2 and a.takes_abort(), "R5 %s %s: QUESTS has no row or no QUIT for the run" % [id, how])
 			_barrel_once(a, id)
 			_behind_rails(a, id)
 			_own_rails(a, id)
@@ -547,6 +549,12 @@ func _street(row: Dictionary) -> void:
 	for x: Node in [a, b, a, b]:
 		x._idle_tick(1.0)
 	_expect(_hud.pill == "rally_spot", "R6 %s: no button for a car that stands there (%s)" % [id, _hud.pill])
+	var was: String = Lang.code
+	for code: String in [Lang.EN, Lang.PL]:
+		Lang.set_code(code)
+		a._idle_tick(1.0)
+		_expect(str(_hud.markers.owned("rally")[0]["extra"]["name"]).begins_with("Rally" if code == Lang.EN else "Rajd"), "R6 %s: the flag keeps its name in the other language" % id)
+	Lang.set_code(was)
 	_expect(a.quest_entries().size() == 1 and _hud.markers.owned("rally").size() == 1 and _hud.markers.owned("closed_race").size() > 0, "R6 %s: no flag or no row beside the closed races'" % id)
 	_hud.context_pressed.emit("rally_spot")
 	_expect(a.phase == Rally.Phase.OFFER and b.idle() and _hud.card_is(a), "R6 %s: the button brings no card" % id)
