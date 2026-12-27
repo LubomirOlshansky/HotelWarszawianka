@@ -12033,7 +12033,9 @@ func _build_mniszchow(site: Dictionary) -> void:
 	kit_ledge_ring(ring, g + 4.75, 0.12, PAL_PALE_CONCRETE, 0.21)
 	_strip(ring, _ring_out(ring, 0.05), g + 10.45, PAL_GREY_STONE, true)
 	kit_moulded_cornice_ring(ring, g + 10.45, 0.75, 0.44, PAL_PALE_CONCRETE, MN_WHITE, PAL_ROOF_GREY)
+	_flood = false  # the lamps wash the walls; the tiles stay dark
 	_mn_hips()
+	_flood = true
 	var a := _a
 	var b := _b
 	# The middle five bays are in two steps. Only the inner three have rails.

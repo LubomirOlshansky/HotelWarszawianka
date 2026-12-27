@@ -86,6 +86,8 @@ Profile: public_dark (ground-floor offices fade after work, upper rooms stay qui
 | flood | Palace walls, columns and pediments | cream | all night | `kit_flood(FLOOD_CREAM)` |
 | lobby | Suspended porch lantern over the door axis | warm amber | all night | `M_LAMP` |
 
+The roof tiles stay dark at night: only the walls take the wash.
+
 By day and in rain: morning sun catches the white flutes and blue-grey panes facing the drive. Wet paving picks up the warm entrance light below the cornice wash.
 
 ## 8. Detail level and budget
