@@ -16,6 +16,7 @@ one arcade voice (the blip's square-and-sine, in C), short and dry so it reads o
   checkpoint.wav a ring or gate passed: two quick notes, E6 then A6
   win.wav        a race won, a job done: C5 E5 G5 rising into a held C6 and G5, a little echo
   fail.wav       a race lost, a run timed out: G4, E4, then C4 bending down, on a dull square
+  tap.wav        a kit button pressed: 30 ms of dull wood, no pitch to speak of, under everything else
   tick.wav       each of a clock's last ten seconds: a dry woodblock click
   step.wav       a quest's next step: G5 then D6, soft bell partials
   offer.wav      a job or quest offered on a card: D6 F#6 A6, quick and light
@@ -256,6 +257,20 @@ def tick():
     return out
 
 
+def tap():
+    # a fingertip on a wooden box: a 520 Hz knock that dies in 6 ms and a breath of soft noise
+    rnd = random.Random(48)
+    n = int(RATE * 0.03)
+    out = []
+    lp = 0.0
+    for i in range(n):
+        t = i / RATE
+        lp += (rnd.uniform(-1.0, 1.0) - lp) * 0.35
+        s = math.sin(math.tau * 520.0 * t) * math.exp(-t / 0.006) + 0.5 * lp * math.exp(-t / 0.003)
+        out.append(s * min(1.0, i / (RATE * 0.001)) * min(1.0, (n - i) / (RATE * 0.005)))
+    return out
+
+
 def step():
     return add_echo(lowpass(tone(783.99, 0.11, 0.15, 0.003, 0.05, bell=0.3) + tone(1174.66, 0.38, 0.15, 0.003, 0.3, bell=0.3), 0.45), 0.1, 0.22)
 
@@ -440,7 +455,7 @@ def voice_fan():
 
 SOUNDS = (("blip", blip), ("tune", tune), ("start", start), ("ring", ring),
           ("count", count), ("go", go), ("checkpoint", checkpoint), ("win", win), ("fail", fail),
-          ("tick", tick), ("step", step), ("offer", offer), ("ping", ping), ("ratchet", ratchet),
+          ("tick", tick), ("tap", tap), ("step", step), ("offer", offer), ("ping", ping), ("ratchet", ratchet),
           ("mlask", mlask), ("drumroll", drumroll), ("sting", sting),
           ("voice_kebabulo", voice_kebabulo), ("voice_kemal", voice_kemal), ("voice_zbyszek", voice_zbyszek), ("voice_fan", voice_fan))
 

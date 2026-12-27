@@ -49,6 +49,8 @@ COST = {
     "display_window": (8, 0, ""),    # shop glass split at the transom, with a door mullion
     "letters": (0, 2, "merged pixel rectangles"),
     "canopy": (14, 0, ""),
+    "sloped_canopy": (12, 2, "coloured fascias"),
+    "corbel_run": (0, 4, "brackets"),
     "raked_lattice_canopy": (116, 0, ""),
     "bent_duct": (60, 0, ""),
     "gateway": (12, 0, ""),
@@ -87,6 +89,11 @@ COST = {
     "panes": (2, 0, ""),               # kit_panes: one bare lit pane
     "slot_window": (6, 0, ""),
     "moulded_cornice_ring": (0, 6, "corners"),
+    "archivolt": (4, 2, "arch segments"),  # subtract the legs for a head alone
+    "arch_jambs": (4, 0, ""),
+    "arch_glass": (6, 0, ""),
+    "oculus": (12, 0, ""),
+    "bracket_lantern": (111, 0, ""),
     "arch_wall": (2, 24, "arches"),    # 4 segments, one face; +16 an arch with `back`
     "arch_lattice": (0, 2, "bars"),
     "night_pane": (6, 0, ""),          # 2 for a square one

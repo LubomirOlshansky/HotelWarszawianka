@@ -1780,39 +1780,23 @@ vec3 glass_wall(vec3 col, float u, float h, float top, vec4 module, vec2 bars,
 	return mix(c, c * 0.6 + srgb_to_linear(vec3(0.75, 0.77, 0.8)) * 0.25 * daylight, float(frame));
 }
 
-// Stadion Narodowy's skin: panels of mesh in staggered rows (3.2 x 1.6 m, each row shifted
-// by half a panel), thin dark joints between them. Each panel is red or light silver, silver
-// more often the higher it is (the Mac photo check, 2026-11-01: about 17 % at the foot, half
-// at 60 % of the height, 88 % at the top, never all of one colour), so the flag's colours
-// blend up the basket. `top` is the skin's top over the street.
-vec3 weave(float u, float h, float top, out vec3 glow) {
-	glow = vec3(0.0);
-	float pw = 3.2;
-	float ph = 1.6;
-	float row = floor(h / ph);
-	float x = u / pw + 0.5 * mod(row, 2.0);
-	float col_i = floor(x);
-	float fx = fract(x);
-	float fy = fract(h / ph);
-	vec3 red = srgb_to_linear(vec3(0.78, 0.12, 0.16));
-	vec3 silver = srgb_to_linear(vec3(0.81, 0.82, 0.816));
-	vec3 gap = srgb_to_linear(vec3(0.16, 0.15, 0.17));
-	float f = clamp(((row + 0.5) * ph / max(top, 1.0) - 0.15) / 0.85, 0.0, 1.0);
-	float p_silver = mix(0.17, 0.88, f);
-	// F's night photos (2026-11-21): the colours run in blocks of two panels side by side.
-	float n = hash12(vec2(floor(col_i * 0.5), row) + 0.37);
-	vec3 c = n < p_silver ? silver : red;
-	// The mesh catches the light unevenly: panel by panel, and darker at its lower edge.
-	c *= (0.88 + 0.16 * hash12(vec2(col_i, row) + 5.11)) * (0.9 + 0.1 * fy);
-	if (any(bvec2(fx < 0.04, fy < 0.07))) {
-		c = gap;
-	}
-	if (lights_on > 0.001) {
-		// Lit from inside at night: the red panels glow, the silver ones catch the light.
-		// F's night photos (2026-11-21): the white panels glow a cool bright white, the red ones a deep red.
-		glow = (c == gap ? vec3(0.0) : (c.r > c.g * 2.0 ? c * 1.7 : c * vec3(1.2, 1.3, 1.45))) * 0.8;
-	}
-	return c;
+// Stadion Narodowy. Work in panels, stagger alternate courses and wrap at 72 bays.
+// Count a silver panel each time the accumulator wraps. On courses 4–8 the
+// stride is 51–95 of 144, so every three panels contain both colours, even
+// across the last mast. The outer rows have a much stronger colour bias.
+vec3 weave(vec2 encoded, out vec3 glow) {
+	vec2 uv = encoded * vec2(0.3125, 0.625);
+	float row = min(floor(uv.y), 9.0);
+	float x = uv.x + fract(row * 0.5);
+	float panel = mod(floor(x), 144.0);
+	float stride = 11.0 * row + 18.0 - 15.0 * step(row, 2.0) + 22.0 * step(8.0, row);
+	float silver = step(144.0 - stride, mod(panel * stride + row * 37.0, 144.0));
+	float joint = mix(0.84, 1.0, step(0.023, fract(x)) * step(0.045, fract(uv.y)));
+	// Four levels of transmitted light, independent of the colour sequence.
+	float seed = panel + row * 17.0;
+	float level = floor(4.0 * fract(seed * seed * 0.01373));
+	glow = mix(vec3(0.58, 0.040, 0.034), vec3(0.64, 0.70, 0.74), silver) * ((0.55 + 0.15 * level) * joint);
+	return mix(vec3(0.52, 0.015, 0.024), vec3(0.65, 0.63, 0.57), silver) * joint;
 }
 
 // Glass roofs: param 0, a lattice of diamonds in plan over the glass, the sky in it by day, the
@@ -2020,7 +2004,7 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 		}
 		return col;
 	} else if (mode == M_WEAVE) {
-		return wall ? weave(uv.x, uv.y, top, glow) : col;
+		return wall ? weave(uv, glow) : col;
 	} else if (mode == M_GLASS_ROOF) {
 		return glass_roof(col, wp.xz, uv, param, glow);
 	} else if (any(bvec2(mode == M_GLASS, mode == M_PAVILION))) {
@@ -2195,6 +2179,13 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 		if (lights_on > 0.001) {
 			// param 0.5: a floodlit painted wall (the Novotel car park's mural), lit well up the facade.
 			glow = col * vec3(1.0, 0.95, 0.9) * mix(0.18, 0.7, float(param > 0.25));
+			// Only the stadium textile (0.125) sees the dark blue sky in the
+			// drone view. The normal membrane light made it the brightest thing in the frame.
+			float canopy = 1.0 - step(0.01, abs(param - 0.125));
+			// The floodlit bowl shines up through the cloth: warm by the opening, sky blue at the masts.
+			float inner = exp(-max(distance(wp.xz, vec2(1482.0, -609.0)) - 55.0, 0.0) * 0.045);
+			glow = mix(glow, col * (vec3(0.014, 0.024, 0.044) + vec3(0.50, 0.48, 0.41) * inner), canopy);
+			col *= mix(vec3(1.0), vec3(0.11, 0.15, 0.24), canopy * lights_on);
 			// Świętokrzyski stays, from the deck (UV.y = -1) to the shaft (-2).
 			float t = clamp(-uv.y - 1.0, 0.0, 1.0);
 			float gain = 0.105 + 0.105 * (1.0 - smoothstep(0.0, 0.95, t))
