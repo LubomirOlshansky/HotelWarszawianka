@@ -70,6 +70,7 @@ the spec.
 | `kit_pilaster(u, y0, y1, col, w := 0.6, proud := 0.12)` | a flat pilaster on the face: shaft, a base and a capital block each a little wider and prouder | 30 |
 | `kit_column(u, v, y0, y1, col, r := 0.4, order := Order.TUSCAN)` | a free column: `TUSCAN` square plinth, 8-sided shaft, square capital (`_column`); `CORINTHIAN` 6-sided shaft with a flared capital; `DORIC` no base, a round 16-sided shaft tapering to 0.82 r in alternating light and shade faces (eight flutes), a flared 8-sided echinus, a square abacus 1.3 diameters wide (Targowa 74, 2026-12-19) | 34 to 60 (`DORIC` 58) |
 | `kit_colonnade(u0, u1, n, v, y0, y1, col, r, order)` | n columns evenly from u0 to u1; returns their u | n columns |
+| `kit_order(u0, u1, n, y0, y1, col, r := 0.32, proud := 0.18, free := false)` | a giant order across a front: n flat pilasters 2 r wide, or with `free` round Corinthian columns, evenly from u0 to u1 under one stone band 0.35 m high (Nowy Świat, 2026-12-27) | n pilasters or columns, +10 |
 | `kit_pier_slots(axes, y0, y1, width, depth, stone, capped := true)` | square gallery piers standing in front of a backing wall, with room for recessed glass between them, under a roof or lintel | 6 per pier, +2 with a cap |
 
 ### Openings
@@ -78,6 +79,7 @@ the spec.
 | --- | --- | --- |
 | `kit_window(u, y, h, style, trim, glass := PAL_GLASS_DARK, hw := 0.7, sash := none)` | one window, sill at y, pane h tall and 2·hw wide. Styles below. The pane is `M_PANE`: lit whole, by chance, at night. An opaque `sash` adds the sash cross on the pane: a mullion 7 cm wide and a transom two thirds up, 6 cm out of the face (the castle's square front, 2026-11-26) | 10 to 60, +4 with a sash |
 | `kit_round_window(at, along, out, y0, spring, hw, trim, glass := PAL_GLASS_DARK, band := 0.22, mode := -1.0)` | a round-headed window on any wall by plan point and directions, not a front's frame: a surround `band` m wider from 0.2 m under the sill, the glass to the spring and round the half disc, lit by chance unless `mode` names a glass (St Anne's, 2026-11-26; Hala Mirowska, 2026-12-24) | 20 |
+| `kit_oculus(u, y, r, trim, proud := 0.06, glass := PAL_GLASS_DARK)` | a small round window in a rim 0.10 m wider, twelve sides, dark at night (the pediments of Nowy Świat, 2026-12-27) | 24 |
 | `kit_window_grid(u0, u1, bays, sills, h, style, trim, glass, hw, skip := [])` | a window in every bay (bay centres evenly between u0 and u1) on every sill height in `sills`; `h` a float or one per sill; `skip` holds `Vector2i(bay, floor)` to leave out. Returns the bay centres | bays × floors windows |
 | `kit_panes(cols, rows, w, h, glass, proud := 0.05, lights := true)` | flat panes with no surround, one quad each (`cols` u centres, `rows` sill heights). Set `lights` false for glazing that stays dark at night | 2 each |
 | `kit_shop_bay(u, y0, y1, hw, trim, glass)` | a ground-floor opening: dark glass from y0 to y1 and a lintel band over it | 20 |

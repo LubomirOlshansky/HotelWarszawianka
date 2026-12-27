@@ -151,9 +151,25 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 	for gable: Dictionary in profile.get("gables", []):
 		_fp_gable(width, top, gable, look)
 	if profile.has("columns"):
-		_fp_columns(width, first, top, profile["columns"], look)
+		var order: Dictionary = profile["columns"]
+		var reach: Array = order["span"]
+		kit_order(width * float(reach[0]), width * float(reach[1]), int(order["count"]), first + 0.16,
+				top - float(order.get("drop", 0.47)), Color(order.get("color", look.get("trim", look["wall"]))),
+				float(order.get("radius", 0.32)), float(order.get("depth", 0.18)), order.get("round", false))
 	if profile.has("pediment"):
-		_fp_pediment(width, top, profile["pediment"], look)
+		var crown: Dictionary = profile["pediment"]
+		var across := _fp_span(width, crown)
+		var mid := (across.x + across.y) * 0.5
+		var foot := top - 0.18
+		var rise := float(crown["rise"])
+		var run := float(crown["run"])
+		var face := float(crown.get("depth", 0.24))
+		var rim := Color(crown.get("rim", look.get("trim", look["wall"])))
+		kit_face(face - run)
+		kit_pediment(mid, (across.y - across.x) * 0.5, foot, rise, rim, look["roof"], run, look["wall"], 0.30)
+		kit_face(0.0)
+		kit_ledge(across.x - 0.1, across.y + 0.1, foot - 0.19, 0.19, rim, face + 0.07)
+		kit_oculus(mid, foot + rise * 0.49, float(crown.get("oculus", 0.29)), rim, face + 0.061)
 	if profile.has("duct"):
 		_lbox(width * float(profile["duct"]), 0.21, 0.4, 0.37, first + 0.5, top + 0.94, Color("#aebac4"))
 	return true
@@ -481,46 +497,6 @@ func _fp_bay(width: float, y: float, h: float, top: float, k: int, floors: int, 
 		kit_balcony_run(span.x + 0.06, span.y - 0.06, y + 0.15, look["rail"], look["accent"], wall.darkened(0.12), 0.54)
 		kit_face(0.0)
 
-
-func _fp_columns(width: float, first: float, top: float, spec: Dictionary, look: Dictionary) -> void:
-	var span: Array = spec["span"]
-	var lo := width * float(span[0])
-	var hi := width * float(span[1])
-	var n := int(spec["count"])
-	var radius := float(spec.get("radius", 0.32))
-	var depth := float(spec.get("depth", 0.18))
-	var stone := Color(spec.get("color", look.get("trim", look["wall"])))
-	var head := top - float(spec.get("drop", 0.47))
-	var foot := first + 0.16
-	var round_shaft: bool = spec.get("round", false)
-	var edge := radius * (1.55 if round_shaft else 1.2)
-	for i in n:
-		var u := lerpf(lo, hi, float(i) / maxi(1, n - 1))
-		if round_shaft:
-			kit_column(u, depth, foot, head, stone, radius, Order.CORINTHIAN)
-		else:
-			kit_pilaster(u, foot, head, stone, radius * 2.0, depth)
-	kit_ledge(lo - edge, hi + edge, head, 0.35, stone, depth + (edge if round_shaft else 0.16))
-
-func _fp_pediment(width: float, top: float, spec: Dictionary, look: Dictionary) -> void:
-	var span := _fp_span(width, spec)
-	var u := (span.x + span.y) * 0.5
-	var rise := float(spec["rise"])
-	var y := top - 0.18
-	var face := float(spec.get("depth", 0.24))
-	var run := float(spec["run"])
-	var rim := Color(spec.get("rim", look.get("trim", look["wall"])))
-	kit_face(face - run)
-	kit_pediment(u, (span.y - span.x) * 0.5, y, rise, rim, look["roof"], run, look["wall"], 0.30)
-	kit_face(0.0)
-	kit_ledge(span.x - 0.1, span.y + 0.1, y - 0.19, 0.19, rim, face + 0.07)
-	var center := y + rise * 0.49
-	var radius := float(spec.get("oculus", 0.29))
-	for layer: Vector3 in [Vector3(radius + 0.10, face + 0.061, 0), Vector3(radius, face + 0.091, 1)]:
-		for i in 12:
-			var a := Vector2.from_angle(TAU * i / 12.0) * layer.x
-			var b := Vector2.from_angle(TAU * (i + 1) / 12.0) * layer.x
-			_ktri(u, center, u + a.x, center + a.y, u + b.x, center + b.y, layer.y, PAL_GLASS_DARK if layer.z > 0.0 else rim)
 
 func _fp_gable(width: float, top: float, spec: Dictionary, look: Dictionary) -> void:
 	var span := _fp_span(width, spec)

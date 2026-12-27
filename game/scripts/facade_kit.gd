@@ -1759,6 +1759,30 @@ func kit_colonnade(u0: float, u1: float, n: int, v: float, y0: float, y1: float,
 	return out
 
 
+## A giant order across a front: n flat pilasters 2 * `r` wide, or with `free` round Corinthian
+## columns of radius `r`, evenly from u0 to u1 and `proud` out of the face, from y0 to y1, under one
+## stone band 0.35 m high that runs a little past the outer ones.
+func kit_order(u0: float, u1: float, n: int, y0: float, y1: float, col: Color, r := 0.32, proud := 0.18,
+		free := false) -> void:
+	var edge := r * (1.55 if free else 1.2)
+	if free:
+		kit_colonnade(u0, u1, n, _face + proud, y0, y1, col, r, Order.CORINTHIAN)
+	else:
+		for k in n:
+			kit_pilaster(lerpf(u0, u1, float(k) / maxi(1, n - 1)), y0, y1, col, r * 2.0, proud)
+	kit_ledge(u0 - edge, u1 + edge, y1, 0.35, col, proud + (edge if free else 0.16))
+
+
+## A small round window (an oculus) centred at (u, y): the glass of radius `r` in a rim 0.10 m wider, the
+## rim `proud` out of the face and the glass 3 cm in front of it; twelve sides, dark at night.
+func kit_oculus(u: float, y: float, r: float, trim: Color, proud := 0.06, glass := PAL_GLASS_DARK) -> void:
+	for layer: Array in [[r + 0.10, _face + proud, trim], [r, _face + proud + 0.03, glass]]:
+		for i in 12:
+			var a := Vector2.from_angle(TAU * i / 12.0) * float(layer[0])
+			var b := Vector2.from_angle(TAU * (i + 1) / 12.0) * float(layer[0])
+			_ktri(u, y, u + a.x, y + a.y, u + b.x, y + b.y, layer[1], layer[2])
+
+
 ## One window at u: sill at y (absolute), the pane `h` tall and 2 * `hw` wide in `glass` (lit by
 ## chance at night), `style` (`Win`) the surround in `trim`. Proportions are the kit's:
 ## pane 5 cm proud; sill hw + 0.28 half wide, 0.30 deep, 0.16 tall under the pane; head hw + 0.20

@@ -44,7 +44,7 @@ CELL = 32.0            # m, the outline index's cells
 YARD_STEP = 2.0        # m
 YARD_REACH = 14.0      # m, a wall this close in front of a street front makes it a yard front
 YARD_SHARE = 0.6       # of the front's height: a lower building in front (a shop, a kiosk) is fine
-YARD_REVIEW = {"b4594", "b413", "b3452", "b3453", "b6866", "b5425", "b5426", "b1853", "b799", "b4477",
+YARD_REVIEW = {"b4594", "b3452", "b3453", "b6866", "b5425", "b5426", "b1853", "b799", "b4477",
                "b760", "b850", "b1402", "b12073", "b372", "b374", "lod4811"}   # 2026-12-11
 
 
