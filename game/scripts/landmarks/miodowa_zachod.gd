@@ -178,6 +178,7 @@ func _mz_chodkiewicz(p: PackedVector2Array) -> void:
 			if mid:
 				kit_column(axis, 1.89, _g - 0.6, _g + 5.58, MZ_TRIM, 0.32)
 		if mid:
+			_collide(_lrect(Rect2(0.0, 0.0, width, 2.2)))  # the columns and the balcony over the door
 			var c := width * 0.5
 			kit_balcony(c, _g + 5.78, c + 0.06, Balcony.IRON, PAL_IRON, MZ_TRIM, 2.09)
 			_soffit(_lrect(Rect2(-0.06, 0.33, width + 0.12, 2.09)), _g + 5.52, MZ_BAND)
@@ -460,6 +461,7 @@ func _mz_klasztor(p: PackedVector2Array) -> void:
 	var link := PackedVector2Array([p[31], p[32], p[0], p[1]])
 	var e := _g + 3.16
 	_prism(north, _g - 0.6, e, cream, Color.TRANSPARENT)
+	_collide(north)
 	for i in [0, 2]:
 		var col := Color("#7d5a72") if i == 0 else Color("#d1af70")
 		var a := north[i]
@@ -485,6 +487,7 @@ func _mz_klasztor(p: PackedVector2Array) -> void:
 		var top: float = _g + row[1]
 		var levels := 2 if top < _g + 10.0 else 3
 		_prism(ring, _g - 0.6, top, cream, Color.TRANSPARENT)
+		_collide(ring)
 		_mz_roof(ring, top, _g + row[2], row[3], row[4], row[5], row[6])
 		for i: int in row[7]:
 			var w := _mz_edge(ring, i)
@@ -500,6 +503,7 @@ func _mz_klasztor(p: PackedVector2Array) -> void:
 
 func _mz_garden_wall(a: Vector2, b: Vector2) -> void:
 	var w := kit_front(a, b)
+	_collide(PackedVector2Array([a, b]), false)
 	for i in 32:
 		var u := w * i / 32.0
 		var v := w * (i + 1) / 32.0
@@ -523,7 +527,8 @@ func _mz_yard_frame(p: PackedVector2Array) -> void:
 
 func _mz_paca(p: PackedVector2Array) -> void:
 	# Keep the mapped outer collision except at the three gate openings
-	# and the service exit. The piers and reveals close the remaining gaps.
+	# and the service exit. The piers and reveals close the remaining gaps,
+	# and every part stops the car from the court's side as well.
 	_collide(p.slice(0, 4), false)
 	_collide(p.slice(10, 15), false)
 	_collide(p.slice(16) + PackedVector2Array([p[0]]), false)
@@ -564,6 +569,7 @@ func _mz_gate(p: PackedVector2Array) -> void:
 		var a := outline[i]
 		var b := outline[(i + 1) % outline.size()]
 		_wall(a, b, _g - 0.6, e, _out(outline, a, b), MZ_PAC)
+		_collide(PackedVector2Array([a, b]), false)
 		if i in [0, 6]:
 			_mz_street(_mz_edge(outline, i), e)
 		elif i in [7, 8, 9, 16, 20]:
@@ -592,6 +598,7 @@ func _mz_gate(p: PackedVector2Array) -> void:
 		var w := kit_front(a, b)
 		if i not in [6, 12]:
 			_wall(a, b, _g - 0.6, parapet, _b, MZ_PAC)
+			_collide(PackedVector2Array([a, b]), false)
 			kit_panes([w * 0.5], [_g + 3.05, _g + 10.12], 1.04, 2.47, MZ_GLASS)
 			for y: float in [2.85, 9.92]:
 				_kquad(0.33, w - 0.33, _g + y, _g + y + 0.16, 0.09, MZ_BAND)
@@ -686,6 +693,7 @@ func _mz_wings(p: PackedVector2Array) -> void:
 		var x := 6.2 if side == 0 else 56.15
 		var e := _g + (13.53 if side == 0 else 14.13)
 		_prism(ring, _g - 0.6, e, MZ_PAC, Color.TRANSPARENT)
+		_collide(ring)
 		_mz_roof(ring, e, _g + 16.16, _w(x, -56.48), _w(x, -28.4),
 				[0, 1, 2], MZ_MINT, 1.63)
 		for i: int in ([2, 4, 5] if side == 0 else [2, 5, 6]):
@@ -695,6 +703,7 @@ func _mz_wings(p: PackedVector2Array) -> void:
 			if side == 1 and yard:
 				_mz_vine(w)
 	_prism(link, _g - 0.6, _g + 13.0, MZ_PAC, Color.TRANSPARENT)
+	_collide(link)
 	_mz_roof(link, _g + 13, _g + 14.46, link[0].lerp(link[1], 0.5).lerp(link[2], 0.13),
 			link[2].lerp(link[3], 0.5).lerp(link[0], 0.13), [0, 1], MZ_SAGE)
 	for i in [1, 3]:
@@ -738,6 +747,7 @@ func _mz_house(p: PackedVector2Array) -> void:
 	var body := PackedVector2Array([_w(-0.21, -10.5), _w(17.4, -10.5), _w(17.4, -10), l, r,
 			_w(43.2, -10), _w(43.2, -10.62), _w(60.41, -10.62), p[22], p[23], p[24], p[25], p[37], p[38]])
 	_prism(body, _g - 0.6, e, MZ_PAC, MZ_MINT)
+	_collide(body)
 	var back := PackedVector2Array([_w(15.85, -5.05), _w(43.55, -5.05), p[25], p[26], p[36], p[37]])
 	var left_inner := _w(20.83, 13.64)
 	var right_inner := _w(38.4, 14.03)
@@ -799,6 +809,7 @@ func _mz_arcade(l: Vector2, r: Vector2, e: float) -> void:
 		kit_ledge(lo - 0.065, hi + 0.065, spring - 0.19, 0.19, MZ_BAND, 0.16)
 		if k == 0 or k == 5:
 			_kbox(lo, hi, -0.03, depth - 0.83, _g - 0.6, lintel, MZ_PAC)
+	_collide(_lrect(Rect2(0.0, 0.0, w, depth)))  # the car stops at the piers, not at the doors behind them
 	_kbox(0, w, 0, depth, lintel, e, MZ_PAC)
 	_mz_course(0, w, lintel, 0.33, MZ_BAND, 0.32)
 	_mz_course(0, w, e - 3.8, 0.2, MZ_BAND)

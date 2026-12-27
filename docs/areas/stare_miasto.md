@@ -15,7 +15,7 @@ Evidence (local only, never committed): refs/ot_* (the 3D view and dated street 
 
 ## Truth by layer
 **(c) Surfaces.** Worn setts in the lanes, slabs in Kanonia with its grid, brick walk on the wall, grass in the moat, cobbled yards.
-**(d) Structures.** 207 houses: docs/landmarks/specs/stare_miasto_houses.md. Barbican and walls: barbakan.md. Miodowa: miodowa.md.
+**(d) Structures.** 208 houses: docs/landmarks/specs/stare_miasto_houses.md. Barbican and walls: barbakan.md. Miodowa: miodowa.md.
 **(e) Furniture.** Kanonia's bell, garden walls on Brzozowa, kerbs, a planter and a stone rosette on Gnojna Góra, shrub rows by the walls.
 **(f) Life.** Painters in the Barbican all year; in summer umbrellas on Szeroki Dunaj and awnings on Zapiecek. Walkers go through the Barbican and over the footbridge.
 **(g) Night.** Rooms and street lamps; the fronts stay dark, as in the photos.

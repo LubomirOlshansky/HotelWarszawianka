@@ -2696,6 +2696,7 @@ func _barb_arm(side: float, end: float, outer: Vector2, inner: Vector2) -> void:
 	_barb_vault(b, l, d, r, normal, _g, -2.05, -0.36, 2.12, 2.28)
 	_wall(l, outer, _g, 2.12, normal, BARB_WALL)
 	_wall(r, inner, _g, 2.28, -normal, BARB_WALL)
+	_collide(PackedVector2Array([b, outer, inner, d]), false)
 	_barb_surface(_barb_v(b,2.12), _barb_v(outer,2.12), _barb_v(inner,2.28), _barb_v(d,2.28), Vector3.UP, BARB_ROOF)
 
 
@@ -2733,6 +2734,8 @@ func _barb_court() -> void:
 				break
 	_cap_piece(PackedVector2Array([_w(17.25,-BARB_HALF), reach[1], north, reach[3], south, reach[5]]),
 			BARB_STREET, BARB_PAVE)
+	# The slab's edge towards Nowomiejska is a metre over the street's ground: the car stops at it.
+	_collide_span(PackedVector2Array([north, reach[3], south]), _g, BARB_STREET + 0.1)
 	for v: float in [-2.88, -1.28, 0.42, 2.02]:
 		_barb_bollard(_w(19.35, v))
 	# Gate remnants flank the crossing. Leave the mapped footway clear.
@@ -8282,6 +8285,7 @@ func _pp_pavilion(m: Dictionary, side: float, g: float) -> void:
 	var none := Color(0, 0, 0, 0)
 	var ring := _pp_ccw(_urect(u0, u1, v0, v1))
 	_prism(ring, g - 0.5, g + PP_PAV_H, PP_RENDER, none, M_STONE)
+	_collide(ring)
 	_cap(ring, g + PP_PAV_H - 0.05, PP_TILE.darkened(0.24))
 	kit_ledge_ring(ring, g - 0.4, PP_PLINTH_H + 0.4, PP_PLINTH, 0.10)
 	kit_ledge_ring(ring, g + 4.55, 0.22, PP_TRIM, 0.08)
