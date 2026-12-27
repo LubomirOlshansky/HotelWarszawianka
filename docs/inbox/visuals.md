@@ -5,7 +5,7 @@ note's date, its pull request, the line). Sorted into lanes by keyword, so a lin
 lane: move it. A lane's thread takes from here: fix it (its change note says `fixed:`), move it to
 `docs/BACKLOG.md` as an item, or strike it as stale (`~~line~~ stale, date`). Rules: `docs/inbox/README.md`.
 
-## Open (418)
+## Open (489)
 
 - 2026-11-12 (#684): the town puts cars down in a racer's way: in the oncoming lane 60 to 110 m ahead of a rival that is out in it for a pass (most of the 37 head-ons of the 110 races, 38 before), and as near as 12 m and a car's length in front of a rival at speed (`traffic.gd` `_try_spawn` minds the player's view and the cars in the lane, not a racer coming) (step 4b: no car put down in a racer's way)
 - 2026-11-13 (#706): building pipeline review (docs/design/building-pipeline-review.md), ten changes ranked by payoff: a site turntable with a contact sheet, one review board for F's look checks, one photo store with an index, a facade kit and palette, the landmarks.gd split with a per-site hash proof, freeing the building shader, one owner for place scripts, rules for Blender, one source per fact, the skill's eval
@@ -425,3 +425,74 @@ lane: move it. A lane's thread takes from here: fix it (its change note says `fi
 - 2026-12-21 (#1804): the glass profile pilot origins come from mapped geometry; check each against side photos in its area batch (towers plan, batch 0)
 - 2026-12-21 (#1804): a LoD2 house with its centre outside its footprint can miss its house type if its first wall probe also misses
 - 2026-12-22 (#1848): the planters and blocks are placed from the photo and the old mapped wall lines, not measured; a Plac Trzech Krzyży survey would tighten them
+- 2026-12-21 (#2053): art review (L2 pass) leaves polish: a stone door panel in the round glazed base, lighter glass on shaded sides, paired shaft windows with pale floor lines, deeper voids behind the north portico piers
+- 2026-12-22 (#1885): the whole map has 2,062 places where the car drives into something drawn at bumper height and nothing stops it; 598 of them are clearly walls (6 m2 or more drawn over the bonnet too), 200 of those within 15 m of a street. The list is game/tools/drive_through_known.tsv: repair the tall ones near a street first, by site, and delete each line with its fix. Seen in the game: V Tower's glass base (-2112,751) and the glass store by the Wars passage (-905,153)
+- 2026-12-22 (#1877): with these houses that gain is 11 points (19 before, 8 needed). Players still see about as many new streets (79 %, 80 % before); the picks that ignore the visited map got luckier. If more modelled places bring it under 8, look at the weights in job_places.gd
+- 2026-12-22 (#1889): the lower west building across the passage (`mlt_west`) stands 36 m high in the game, 43 m in life, and its south tip has the same raised screen as the tower
+- 2026-12-22 (#1900): the 3D Tiles still show the lot SW of the ring building empty while Street View 2026 shows the long Lipowa wing built; the model follows OSM and Street View
+- 2026-12-22 (#1933): the church's own roof is grey (`SL_ROOF`) but the 3D view shows pale green copper (open question, not changed here)
+- 2026-12-22 (#1933): `solec_dom` is a grey skin (`SLD_ROOF`) but its roof is red tile in the 3D view, so the colour changes mid-ridge at v -21.5 (open question, not changed here)
+- 2026-12-22 (#1933): the porch's low sheet roof (top 5.0 m) rises above the sills (4.0 m) of the two first-floor windows over it, as the spec gives them
+- 2026-12-22 (#1933): house number Świętokrzyska 31/33A is the map's address point only; the blue plate in the 2021 Street View frame is too small to read (open question for the spec's owner)
+- 2026-12-22 (#1933): the east (yard) wall and the roof plant screen come from 3D Tiles only (no street photo), weaker evidence than the two glass fronts
+- 2026-12-22 (#1933): the map has chain points `frogs` (-962.4, -117.3) and `koszta` (-963.7, -141.5) on these two shops; check in a city shot that no second sign hangs beside the model's own FROGS and KOSZTA letters
+- 2026-12-22 (#1933): our Łucka tower is plain white where the real base is clad in beige stone (the garden photo shows it); a separate job
+- 2026-12-22 (#1933): the slot ledge on the annexe's east wall is drawn 0.08 proud (spec 0.04): at 0.04 it is coplanar with a joint line (z-fight check). The tower-door canopy stands on a face 3 cm out of the tower's wall for the same reason.
+- 2026-12-22 (#1933): the white block's real facade (windows, white walls) is a separate job: it shares one LoD2 run with the 1,838 m2 wing east of it, so a skin would repaint both
+- 2026-12-22 (#1933): the block's east and north sides and its roof are seen in no photo (built plain grey, no windows, flat roof with a pale parapet)
+- 2026-12-22 (#1933): the new roof ends about 3 m above the existing 24 m wing behind it (the wing is left alone)
+- 2026-12-22 (#1933): F accepted the Łucka S7 evidence (one roof-garden photo) on 2026-12-22
+- 2026-12-22 (#1930): the other petrol stations are still plain houses without a canopy; each needs a measured row in game/data/fuel_stations.json and its spec
+- 2026-12-22 (#1880): low buildings OpenStreetMap only calls "yes" still get shop windows outside Jazdów; nothing says which are shops
+- 2026-12-22 (#1928): Hotel Bristol has no tall rear block and a flat slab for a roof (seen from Karowa)
+- 2026-12-23 (#2033): the real Dworzec Wodny is an open deck barge with a red roof at one end; the model is a glazed pavilion on a barge
+- 2026-12-23 (#2118): the iPhone 11 has the same still frame on a first launch (14 s), but the game can't see on Metal whether the shaders are kept, so the iPhone stays as it was
+- 2026-12-23 (#2033): the car is hidden behind Elektrownia Powiśle's roofs from the lane and the food garden, with no see-through window
+- 2026-12-23 (#2033): the roof colours were set from the 3D view; no street photo can confirm them
+- 2026-12-23 (#1945): Koszykowa 30, 33 and 47, Aleja Wyzwolenia 14A and 16 near Plac Konstytucji are still plain houses
+- 2026-12-23 (#1945): Willa Struvego has no street photo, so its windows are a guess (docs/landmarks/willa_struvego.md)
+- 2026-12-23 (#1945): the corner of plac Zbawiciela (`mokotowska_19`) has a plain flat roof; the 3D view shows a blue-grey sheet mansard round a sunk deck with air handlers
+- 2026-12-23 (#1958): the diamond badge on the detailed Bolonez grille sits close to a real maker's logo; parody rule, needs a look by the car models' owner.
+- 2026-12-23 (#1985): old Adrenos don't get later ground and building shader work until their driver links it (test it with the shader probe on that phone, then drop shaders/old_adreno)
+- 2026-12-23 (#1936): a roadside scene counts as seen when it is inside the picture, even behind roofs; only the parcels ask whether the driver really sees them (follow_camera.gd `shows`)
+- 2026-12-23 (#1996): 257 of the 728 fronts in `game/data/photo_fronts.json` stand behind the farthest point of LoD2's own wall (over 0.28 m out), so windows of the old wall can show between theirs; the new `out` field of a front clears it, set here for 20, 43 and 45 only
+- 2026-12-23 (#1955): Karowa's second look (houses' roofs too dark, Sociology's windows too large, 14/16 too yellow, road lines and lamps of the wrong type) is listed for its owners in the reel's ledger
+- 2026-12-23 (#1955): `model-from-photos/reference.md` (~14,000 tokens) holds its steps twice (sections 1 to 7 and section 8); one copy could go
+- 2026-12-23 (#1995): `film_car.gdshader` (the filmed Bolonez) and `actor.gdshader` have no pull towards the game's own camera, so the road's depth bias draws over the lowest few centimetres of the tyres by day; a reel can move a posed car 0.45 m towards its orthographic camera, which changes nothing else in the picture
+- 2026-12-23 (#1944): OpenStreetMap carries no colour for most Praga houses, so the city paints cream streets bright red and orange away from the modelled places
+- 2026-12-23 (#1938): the metro lift houses (OSM `elevator_housing`) are hidden under the scanned roofs citywide; only the ones on this square are drawn, by the place script
+- 2026-12-24 (#2032): still festive in summer: the Christmas window among the Domy Towarowe screen's loops, the JARMARK board by the TR site, the bare winter oak on Plac Zamkowy
+- 2026-12-24 (#2053): Ilmet is being taken down (Architektura-Murator, 10 December 2026: work is still inside, the shell stands); a 188 m tower follows, no date
+- 2026-12-24 (#2053): Towarowa 25, the curved block at (-2858, 353) and Srebrna 10 are still plain map houses
+- 2026-12-24 (#2047): the low office wing behind Okrzei 1A (building 1712, ribbon windows) is still the plain city building
+- 2026-12-24 (#2067): colours of plain houses in the footbridge frame are off in the map data: the round office block at Karowa should be dark, the cream tower behind Okrzei 1A paler, the old houses behind Kłopotowskiego 2 have wrong walls and roofs
+- 2026-12-24 (#2064): no night photo of Piękna 49 was at hand, so its night look is the office default
+- 2026-12-24 (#2060): model files grew from 123 MB to 154.5 MB between 7 and 24 December, so the 220 MB ceiling will be reached again if modelling keeps this pace
+- 2026-12-24 (#1988): that phone's good frame rate on builds after 22 was measured on a city without houses; measure again with houses
+- 2026-12-24 (#2041): `zamek.md` still describes the clock tower's old helm; its spec needs the 3D check, sides and night sections before it can be edited
+- 2026-12-24 (#2041): the castle's corner turret and the end wall of Krakowskie 45-55 differ from the real ones
+- 2026-12-24 (#2041): the cathedral's bell tower is painted as brick, the real one is white
+- 2026-12-24 (#2037): the plain houses behind Rondo Daszyńskiego (Towarowa 25, the curved block at -2858, 353) and Srebrna 10 are still drawn from the map only
+- 2026-12-24 (#2015): in the pictures the view passes a house's roof as it swings back from the Column, and on Karowa the couple walk through the balustrade (phase 3 redoes both walks)
+- 2026-12-24 (#2040): the yard wings of Mokotowska 14 draw as an office with ribbon windows; the same tool gives them a tenement's
+- 2026-12-24 (#2081): `"cleared"`, a patch of roof where the snow has just been shovelled off, and a show car in another factory colour (`"show_maluch#5f8fb4"`)
+- 2026-12-25 (#2086): roofs of the ordinary houses behind the row are brown, the real ones are grey (map data)
+- 2026-12-25 (#2089): the stone house north of the Filharmonia is a grey slab in the game; the dark stone corners of Jasna and Sienkiewicza are pale houses in the game
+- 2026-12-25 (#2087): nine more such old houses in other street sets (dobra 1345, 2351, 9819; mirowska 3171, 7409, 7418; muranow_polin 1313; powstancow 3199, 5747): `front_set.py old --write`, then a look
+- 2026-12-25 (#2087): small yard sheds behind Nowy Świat 4 to 12 are still plain houses
+- 2026-12-25 (#2087): the bank block between Bracka and Aleje Jerozolimskie has a coarser window grid than the real one
+- 2026-12-25 (#2083): the windows of The Tides sit slightly elsewhere in a city baked on macOS than on Linux: `_td_hash` in `landmarks/fronts.gd` feeds its own result back through `sin() * 43758`, which magnifies the platforms' last-bit rounding
+- 2026-12-25 (#2092): the whole-map wall check never sees place scripts' drawings or bodies (disabled parent); switched on, it reports about 510 drawn-but-not-solid spots
+- 2026-12-25 (#2116): a new shader compiled while the game runs takes every worker thread, and each drawn frame waits for one of them (the engine's culling), so preparing shaders "in the background" still stops the picture
+- 2026-12-25 (#2108): on the Galaxy A56 (High, fresh install) the new shaders of the view from behind stopped the first switch for 7.7 s, once per install; with the old ones it doesn't stop. Fixed in 2026-12-25-view-behind-no-stop.md
+- 2026-12-25 (#2108): landmark walls with cut openings keep a `discard` in every house's shader from behind the car; a material of their own could give about 7 fps more on the A56
+- 2026-12-26 (#2181): "Boars to the zoo" is a whole mission (one minute, five groups that come back, a tower of up to 24 boars, pay and a record), still closed to players: `FOR_ALL` in boar_rush.gd goes to true after the Samsung A56 reading the audit asked for
+- 2026-12-26 (#2208): other landmarks on a slope can stand too deep the same way, because a model starts at its outline's lowest corner
+- 2026-12-26 (#2131): E3, the 3D padel players' shader still looks a table up in the fragment stage, which hides meshes on old Adreno phones (padel3d_athlete.gdshader)
+- 2026-12-26 (#2172): the block at Prosta near Rondo ONZ (building 2709) has violet walls and yellow strips in the game; the real one is a pale grid of loggias
+- 2026-12-26 (#2119): 4.8 fixes the Mobile renderer's shader-compile deadlock (godotengine/godot#123312), so the worker-thread art loads marked `WORKAROUND(arch)` in `threaded_art.gd` can go once the phones have run 4.8
+- 2026-12-26 (#2124): the side and yard houses of the same blocks that are not in the set still share one wide white-framed window
+- 2026-12-26 (#2196): in the view from above, the cars vanish behind the cut-away house at Koszyki's first corner
+- 2026-12-26 (#2185): a race started from the view from above still draws with the ordinary shaders, not the leaner ones of the view from behind
+- 2026-12-26 (#2129): a rally or race started from the view from above uses the ordinary shaders, not the leaner ones (hole_shaders.gd, after #2123)
+- 2026-12-26 (#2201): on Karowa the city's own houses and ground cost more than the rally's set (about 80 % of the picture's triangles at High), so the rally gains little from this
