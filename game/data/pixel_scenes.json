@@ -1,8 +1,8 @@
 {
-	"_note": "The words of the pixel-art scenes (pixel_scene.gd): per scene, [from this second on, who, the line's tag] in dialogue.json group `pixel_scenes` (\"\" as the tag: the words go). `hold`: how long the last picture stays. `side`: \"left\" puts the words in the left corner, off what lies in the middle. The pictures are art/scenes/<scene>.res.",
-	"cow_roof": {"hold": 1.0, "says": [[0.3, "vika", "roof_action"], [1.7, "pyza", "roof_where"], [3.6, "vika", "roof_beach"]]},
-	"cow_beach": {"hold": 1.0, "side": "left", "says": [[0.2, "mucka", "beach_off"], [3.0, "mucka", "beach_hey"]]},
-	"cow_clip": {"hold": 1.6, "says": [[0.1, "pyza", "clip_rap"], [2.0, "vika", "clip_move"], [4.6, "", ""]]},
+	"_note": "The words of the pixel-art scenes (pixel_scene.gd): per scene, [from this second on, who, the line's tag] in dialogue.json group `pixel_scenes` (\"\" as the tag: the words go). `hold`: how long the last picture stays. `side`: \"left\" or \"right\" puts the words in that corner, off what lies in the middle; a fourth value in a line does it for that line. `notes`: [from, to, who, tag], a card above the picture: without a `who` a time card at the top, with one a comment, stacked on the left. The pictures are art/scenes/<scene>.res.",
+	"cow_roof": {"hold": 0.0, "says": [[0.0, "vika", "roof_action", "right"], [1.3, "pyza", "clip_rap", "right"], [3.3, "", ""], [4.75, "pyza", "roof_boar", "left"], [6.58, "vika", "roof_standin", "left"], [9.5, "pyza", "roof_where", "right"], [10.8, "vika", "roof_beach", "right"]]},
+	"cow_beach": {"hold": 0.0, "says": [[0.3, "mucka", "beach_off", "right"], [2.4, "", ""], [4.5, "mucka", "beach_was", "left"]]},
+	"cow_clip": {"hold": 0.6, "says": [[0.0, "pyza", "clip_rap", "right"], [1.7, "vika", "clip_move", "right"], [4.5, "", ""], [5.83, "mucka", "clip_muu", "left"], [7.25, "", ""], [12.05, "pyza", "clip_guy", "left"], [13.75, "", ""], [14.2, "neighbour", "clip_changed", "right"], [16.25, "", ""], [16.4, "boar", "clip_boar", "right"]], "notes": [[7.25, 11.41, "", "clip_later"], [7.85, 11.41, "tram_fan", "clip_delivered"], [8.75, 11.41, "wola_fan", "clip_metre"], [9.65, 11.41, "kebab_fan", "clip_who"]]},
 	"oskar_pickup": {"hold": 0.4, "says": []},
 	"oskar_goal": {"hold": 1.0, "says": []},
 	"smola_door": {"hold": 0.1, "says": [[0.3, "mati", "smola_queue"], [2.3, "", ""], [2.9, "tourist", "smola_table"], [4.4, "", ""], [4.7, "bouncer", "smola_no"], [5.9, "", ""]]},
