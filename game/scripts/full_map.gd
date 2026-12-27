@@ -1198,6 +1198,8 @@ func _fit() -> void:
 		_note.size = Vector2(maxf(inner.x + side, bw + m), inner.y + 12.0 * pt + mb)
 		var ny := (_car_btn.position.y if _car_btn.visible else s.end.y) - m - _note.size.y
 		_note.position = Vector2(_play_left - m - _note.size.x, ny)
+		if _play.shown():  # the missions' faces stand over the line, not under it
+			_play.free.end.y = minf(_play.free.end.y, ny - m)
 	if _note_close != null and not sheet:
 		_note_close.visible = _note.visible
 		_note_close.size = _note_close.custom_minimum_size
@@ -1753,12 +1755,12 @@ func _play_push() -> float:
 	return (_view().x - left - _play.left_end()) * 0.5 / ppm
 
 
-## Where a target's and the main mission's marks stand: the view less a rim, over the bottom row, left of PLAY NOW's
+## Where a target's and the main mission's marks stand: the view less a rim, over the bottom row and its hint, left of PLAY NOW's
 ## posters or under its folded bar; one outside it waits at its edge.
 func edge_rect() -> Rect2:
 	var r := Rect2(Vector2.ZERO, _view())
 	if _chip_bar.visible:
-		r.end.y = _chip_bar.position.y
+		r.end.y = _hold_hint.position.y
 	if _play.open_up():
 		r.end.x = _play.left_end() - global_position.x
 	elif _play.shown():

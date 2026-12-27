@@ -29,7 +29,7 @@ const GAP := 8.0
 const WIDE := 300.0
 const WIDE_MAX := 0.46
 const TALL := 256.0
-const SMALL_H := 52.0
+const SMALL_H := 60.0
 ## The folded bar's height and its most of the safe area's width; the arrow stands this far (pt) into the corner,
 ## so that it is in one place in both.
 const BAR_H := 52.0
@@ -236,7 +236,7 @@ func fit(s: Rect2, top: float, end: float) -> float:
 		else:
 			c.position = Vector2(x, at.y + h + gap)
 			c.size = Vector2(sw, SMALL_H * pt)
-			_small(c, offers[i], 1)
+			_small(c, offers[i])
 			x += sw + gap
 		c.queue_redraw()
 	var bx := at + Vector2(PAD * pt, h - (PAD + UiKit.TOUCH) * pt)
@@ -314,7 +314,7 @@ static func _short(o: Dictionary) -> String:
 func _small(c: Button, o: Dictionary, most := 2) -> void:
 	var x := c.size.y - 4.0 * pt
 	var w := c.size.x - x - 6.0 * pt
-	var sub := _label(c, 1, _line(PlayNow.brief(o)), UiKit.T_FINE, UiKit.SECONDARY_INK, Vector2(x, c.size.y - 6.0 * pt), w, 1)
+	var sub := _label(c, 1, _line(PlayNow.brief(o)), UiKit.T_FINE, UiKit.SECONDARY_INK, Vector2(x, c.size.y - 4.0 * pt), w, 1)
 	_label(c, 0, _short(o), UiKit.T_SUB, UiKit.GOLD if bool(o["next"]) else UiKit.INK, Vector2(x, sub.position.y), w, most)
 	(c.get_child(2) as Label).visible = false
 
