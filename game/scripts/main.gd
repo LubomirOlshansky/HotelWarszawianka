@@ -3059,16 +3059,20 @@ func _build_buses(data: Dictionary, world: Node3D) -> void:
 
 ## The crash scenes (crash_scenes.gd) on the traffic's lane graph, with the police's cars and the
 ## pedestrians' scene figures. None with --no-traffic or --crash=0. (place_scenes.gd: not its flag.)
+## Whether the driver's camera shows `at` as seen from `from` (the street scenes keep their changes out of sight).
+func _driver_sees(at: Vector3, from: Vector3) -> bool:
+	return fcam.shows(map, cam.global_transform.basis, cam.size, from, at, settings.ghost_scale)
+
+
 func _build_crash_scenes() -> void:
-	var driver_sees := func(at: Vector3, from: Vector3) -> bool: return fcam.shows(map, cam.global_transform.basis, cam.size, from, at, settings.ghost_scale)
-	place_scenes = PlaceScenes.make(_build_ctx(), self, walkers, driver_sees) as PlaceScenes
+	place_scenes = PlaceScenes.make(_build_ctx(), self, walkers, _driver_sees) as PlaceScenes
 	if traffic == null or flags.crash_flag == "0":
 		return
 	crash_scenes = CrashScenes.new()
 	crash_scenes.install(_build_ctx())
 	crash_scenes.guide = target_route
 	crash_scenes.walkers = walkers
-	crash_scenes.pavement.join(walkers, soft_things, crowds, traffic, wet_streaks, driver_sees)
+	crash_scenes.pavement.join(walkers, soft_things, crowds, traffic, wet_streaks, _driver_sees)
 	# Road life stage 3, "Pan wolny?!": a taxi check's passenger asks Łuber for the ride.
 	crash_scenes.stranded = func(at: Vector2) -> bool: return rides != null and rides.offer_stranded(at)
 	crash_scenes.stranded_on = func() -> bool: return rides != null and rides.stranded_on()
