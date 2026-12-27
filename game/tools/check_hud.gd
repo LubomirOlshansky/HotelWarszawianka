@@ -2392,7 +2392,8 @@ func _check_history(hud: Hud, tag: String) -> int:
 	hud.messages.mark_all_seen()
 	hud.set_speed(0)
 	hud._frame(Messages.STOP_TIME)
-	hud.open_phone({})
+	hud.open_phone(PhoneRules.model({}))
+	hud.phone_hub.show_people()
 	if hud.phone_hub.find_child("unread", true, false) != null:
 		problems.append(tag + " an unread row with nothing missed")
 	hud.phone_hub.close()
@@ -2417,7 +2418,8 @@ func _check_history(hud: Hud, tag: String) -> int:
 		hud.set_speed(0)
 		hud._frame(Messages.STOP_TIME)
 		# No box of its own on the driving screen (F 2026-12-22): the phone counts them and opens them.
-		hud.open_phone({})
+		hud.open_phone(PhoneRules.model({}))
+		(hud.phone_hub.find_child("app_people", true, false) as Button).pressed.emit()
 		await process_frame
 		await process_frame
 		var unread := hud.phone_hub.find_child("unread", true, false) as Button
@@ -2792,6 +2794,14 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	facts["play_now"] = true
 	fm.centre = fm.car  # as the map opens
 	fm.set_book(facts.duplicate(true))
+	# The first receipt opens the map like this: posters that are up already move the map no second time.
+	var middle: Vector2 = fm.centre
+	var tips: Variant = fm.hints
+	fm.first_choice()
+	if not fm.centre.is_equal_approx(middle):
+		problems.append("%s: the first receipt pushes the map twice (%s to %s)" % [where, middle, fm.centre])
+	fm.hints = tips
+	fm._note_t = 0.0
 	await process_frame
 	_expect_play(fm, where, true)
 	var rs: Dictionary = fm.rects()

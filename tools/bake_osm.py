@@ -668,6 +668,19 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # their own trees and cars behind (varso_lot, deska_ground), and barrier_gates, which reads the fences.
     import radoslawa_ground
     print(radoslawa_ground.apply(out))
+    # Saska Kępa round Francuska (F 2026-12-26): a garden round every house, paved yards, the roundabout's
+    # beds and parked cars along the kerbs (tools/saska_ground.py); after parked_thin, whose test it uses.
+    import saska_ground
+    print(saska_ground.apply(out))
+    # Surveyed yards and streets around Plac Bankowy, before the Varso cars and DESKA trees.
+    import plac_bankowy_ground
+    print(plac_bankowy_ground.apply(out))
+    # Plater, Złota and the Eastern Wall: beds, street trees and parked rows.
+    import marszalkowska_ground
+    print(marszalkowska_ground.apply(out, map_dir))
+    # Nowy Świat, Foksal and Chmielna's surveyed yards, trees, parking and slabs.
+    import nowy_swiat_ground
+    print(nowy_swiat_ground.apply(out))
     # The car park south of Varso (F, 2026-12-03): the railway land there paving, its lots and the
     # nose-in strips by the WKD slot asphalt with the bake's bays painted (tools/varso_lot.py; the same
     # code runs on a baked map).
@@ -699,9 +712,15 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # (tools/florian_ground.py); before barrier_gates too, which reads the fence.
     import florian_ground
     print(florian_ground.apply(out))
+    # Zacheta and Plac Grzybowski (squares plan F6 and E7, 2026-12-26): parked rows, courts, sand walks, hedges.
+    import zacheta_ground
+    print(zacheta_ground.apply(out))
     # Hala Mirowska (F 2026-12-24, a reel frame): full car parks and young trees round Plac Mirowski.
     import hala_mirowska_ground
     print(hala_mirowska_ground.apply(out))
+    # Plac Teatralny and Moliera (squares plan F5, 2026-12-26): the full car park, nose-in cars, clipped hedges.
+    import teatralny_ground
+    print(teatralny_ground.apply(out))
     # Zamek Ujazdowski (F 2026-12-24, a reel frame): the terrace, forecourt and car park paved, the escarpment's trees, the footbridge.
     import ujazdowski_ground
     print(ujazdowski_ground.apply(out))
@@ -719,6 +738,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # Plac Zamkowy (F 2026-12-24, a reel frame): its four pavings and the brick lines of the old walls.
     import plac_zamkowy_ground
     print(plac_zamkowy_ground.apply(out))
+    # The Old Town's lanes and yards and Podwale (F 2026-12-26): setts, Kanonia's grid, gardens, trees, parked cars.
+    import stare_miasto_ground
+    print(stare_miasto_ground.apply(out))
     if corner_rules is not None:
         # The ordinary road fixes can extend zebras to the kerbs or copy them across a median.
         paths = []
@@ -758,6 +780,27 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # Round Stadion Leguminy and Torwar (F 2026-12-24): brick forecourts, a full car park, trees, terrace steps.
     import legia_ground
     print(legia_ground.apply(out))
+    # Krakowskie Przedmieście by Copernicus (F 2026-12-26): slabs to the kerbs, the orbit plaza, the full car park.
+    import krakowskie_ground
+    print(krakowskie_ground.apply(out))
+    # Aleje, Centralna to Marszałkowska (F 2026-12-26): rows of parked cars on the streets behind it, wider limes.
+    import aleje_ground
+    print(aleje_ground.apply(out))
+    # Round Stadion Narodowy and Most Poniatowskiego's towers (F 2026-12-26): kart track, lawns, asphalt promenade.
+    import narodowy_ground
+    print(narodowy_ground.apply(out))
+    # Lower Powiśle (F 2026-12-26): rows of parked cars, garden yards, the wooded slopes filled up.
+    import powisle_squares_ground
+    print(powisle_squares_ground.apply(out))
+    # Mariensztat and Bednarska (F 2026-12-26): the market's slabs, paved streets, lawns, the riverside wood, parked cars.
+    import mariensztat_ground
+    print(mariensztat_ground.apply(out))
+    # Arkadia and Dworzec Gdański (F 2026-12-26): the avenue's trees, the station's forecourt, allotments, parked cars.
+    import gdanska_ground
+    print(gdanska_ground.apply(out))
+    # Western Wola (F 2026-12-26): parked cars, lawns, the 19. Dzielnica estate's trees, bins and lamps.
+    import wola_west_ground
+    print(wola_west_ground.apply(out))
     # The river up to the quay wall at Bella Wiślana and the Patton steps (F 2026-12-11): OSM's bank
     # 3 m off the wall, a natural shore and a footway in between (map_builder SUNKEN `quay_water_*`).
     import quay_water

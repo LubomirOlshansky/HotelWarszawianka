@@ -629,6 +629,7 @@ func _check_howto() -> bool:
 				good = good and line.size() == 2 and str(line[0]) != "" and str(line[1]) != "" and str(line[1]).length() <= 90
 				all += str(line[1]) + " "
 		good = good and secs.size() == 4 and all.contains(str(c[5])) and all.contains("QUESTS") and all.contains("HELI")
+		good = good and not all.to_lower().contains("skip")  # the controls lesson can't be skipped
 	var vp := SubViewport.new()
 	vp.size = Vector2i(2532, 1170)
 	vp.disable_3d = true
