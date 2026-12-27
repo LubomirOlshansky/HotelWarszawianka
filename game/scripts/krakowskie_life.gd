@@ -145,7 +145,7 @@ func _pavement(st: SurfaceTool, summer: SurfaceTool, pots: Array, cafes: Array) 
 		var size: Vector2 = row[1]
 		var frame := _at(p, row[2])
 		var colour := STONE if i % 3 == 0 or p.x > -434.0 else Color("#73776c")
-		Props.add_planter(st, frame, Color.TRANSPARENT, size, colour)
+		Props.add_planter_bowl(st, frame, size, colour)
 		Props.add_planter_blooms(summer, frame, size, FLOWERS[i % FLOWERS.size()])
 	for row: Array in cafes:
 		Props.add_cafe_set(summer, _at(row[0], row[1]), row[2])

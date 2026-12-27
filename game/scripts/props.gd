@@ -1583,13 +1583,8 @@ static func add_kiosk(st: SurfaceTool, xf: Transform3D, graphite_counter := fals
 
 
 ## A round concrete planter (Warsaw's street bowls), 1.2 m across and 0.6 m tall, full of
-## flowers of one colour among green leaves. Measured bowls use the optional plan size:
-## a tapered oval with a visible rim and evergreen leaves. Add summer blooms with add_planter_blooms.
-static func add_planter(st: SurfaceTool, xf: Transform3D, flower: Color,
-		bowl_size := Vector2.ZERO, stone_colour := Color("#b9b5ac")) -> void:
-	if bowl_size != Vector2.ZERO:
-		_planter_bowl(st, xf, bowl_size * 0.5, stone_colour)
-		return
+## flowers of one colour among green leaves. ~110 tris.
+static func add_planter(st: SurfaceTool, xf: Transform3D, flower: Color) -> void:
 	var stone := Color("#b9b5ac")
 	var turn := Basis(Vector3.UP, PI / 4.0)
 	_xbox(st, xf, Vector3(0, 0.3, 0), Vector3(1.2, 0.6, 0.62), stone)
@@ -1600,8 +1595,10 @@ static func add_planter(st: SurfaceTool, xf: Transform3D, flower: Color,
 		_xbox(st, xf, p + Vector3(0, 0.82, 0), Vector3(0.2, 0.16, 0.2), flower)
 
 
-## A single shell keeps the oval readable from above without intersecting box lids.
-static func _planter_bowl(st: SurfaceTool, xf: Transform3D, half: Vector2, stone: Color) -> void:
+## A tapered oval bowl, `size` its measured plan, with a visible rim and evergreen leaves; add_planter_blooms adds the summer
+## flowers. A single shell keeps the oval readable from above without intersecting box lids.
+static func add_planter_bowl(st: SurfaceTool, xf: Transform3D, size: Vector2, stone: Color) -> void:
+	var half := size * 0.5
 	var leaves := Color("#435b38")
 	var inner := half - Vector2(0.08, 0.08)
 	var centre := xf * Vector3(0.0, 0.66, 0.0)
