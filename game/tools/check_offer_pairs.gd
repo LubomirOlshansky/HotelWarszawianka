@@ -127,6 +127,7 @@ func _run() -> void:
 		await _play_end_card()
 		await _play_seen()
 		await _play_past_prompt()
+		await _play_story_arrival()
 		await _rows()
 	if part != "runs":
 		await _moments()
@@ -660,6 +661,69 @@ func _pool() -> Array[Dictionary]:
 	return out
 
 
+func _play_story_arrival() -> void:
+	var def: Dictionary = g.stories.defs[g.stories.find("padel")]
+	var at: Vector2 = def["at"]
+	var away := at + Vector2(0, 50)
+	for replaying: bool in [false, true]:
+		cells += 1
+		_career("" if replaying else "padel")
+		_pacing_shut()
+		g.stories.step()  # settle the previous run's greeting state while the car is still away
+		var offer := {}
+		for o: Dictionary in _pool():
+			if o["id"] == "arc_padel":
+				offer = o
+		var where := "START replay on arrival" if replaying else "START after a decline"
+		if offer.is_empty() or (offer["place"] as Dictionary).is_empty():
+			_fail(where, "no Padel poster with a place")
+			continue
+		_put_at(at)
+		g.stories.step()
+		if replaying:
+			if g.stories.talking():
+				_fail(where, "the finished chapter greeted without START")
+			await _clear()
+			for cancel: bool in [true, false]:
+				g._open_full_map()
+				hud.full_map._play_start(offer)
+				g._open_full_map()
+				if cancel:
+					hud.full_map._untrack()
+				else:
+					hud.full_map._pin(offer["place"])
+				hud.full_map.close()
+				_put_at(at)
+				g.stories.step()
+				if g.stories.talking():
+					_fail(where, "the finished chapter greeted after its START pin was dropped or replaced")
+				await _clear()
+			_put_at(away)
+		else:
+			if not hud.card_is(g.stories):
+				_fail(where, "no first greeting to decline (%s)" % _why())
+				await _clear()
+				continue
+			hud.press_card(1)
+		g._open_full_map()
+		hud.full_map._play_start(offer)
+		if replaying:
+			_put_at(at)
+		g._show_target()
+		g.stories.step()
+		if not hud.card_is(g.stories) or g.stories.defs[g.stories.greeting]["id"] != "padel":
+			_fail(where, "Padel's friend did not greet (%s)" % _why())
+		elif replaying:
+			hud.press_card(0)
+			if acts.current() != g.trend_job or not g.trend_job.replay_run:
+				_fail(where, "accepting the greeting did not start a replay (%s)" % _why())
+			else:
+				print("offer_pairs: START on arrival starts the chosen replay")
+		else:
+			print("offer_pairs: START after a decline greets while the car is still there")
+		await _clear()
+
+
 func _play_start(id: String, next: String, from_air: bool, janusz := false) -> void:
 	cells += 1
 	_career(next)
@@ -691,6 +755,17 @@ func _play_start(id: String, next: String, from_air: bool, janusz := false) -> v
 			_fail(where, "START shows no way to it (the pin: %s, %s)" % [g.quest_pin.get("id", "none"), _why()])
 		elif g.rivals.first_waiting():
 			_fail(where, "Janusz still holds the road")
+		if id == "job_boar_rush" and not from_air:
+			await _frames(2)
+			var fm: Control = hud.full_map
+			var ppm: float = fm.ppm
+			fm.ppm = fm.pt  # zoom close enough to separate the pin from the road's endpoint
+			var road: PackedVector2Array = fm._route_to(fm.to_screen(o["at"]))
+			fm.ppm = ppm
+			if hud.markers.target() != o["at"] or g.target_route.road_m <= 0.0 or road.is_empty():
+				_fail(where, "the full map has no road route for the boar pin (%s)" % _why())
+			else:
+				print("offer_pairs: boar START publishes its mission pin and road route")
 		g.quest_pin = {}
 		await _clear()
 		return

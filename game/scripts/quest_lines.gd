@@ -172,9 +172,9 @@ static func _story_rows(entries: Array, from: Vector2, most: int) -> Array:
 
 ## True when the vehicle at `at` has reached the quest pin `pin` (an entry; {} never). A car place
 ## (a kebab stand, a garage) is reached only on the ground: flown over in the helicopter it stays
-## pinned. A taken food order waits for the stand's order card instead (main.gd `_show_target`).
+## pinned. A taken food order or a friend requested with START waits for its card instead.
 static func pin_reached(pin: Dictionary, at: Vector2, flying := false) -> bool:
-	if pin.is_empty() or bool(pin.get("order", false)) or pin.get("at", Vector2.INF) == Vector2.INF:
+	if pin.is_empty() or bool(pin.get("order", false)) or pin.has("start_story") or pin.get("at", Vector2.INF) == Vector2.INF:
 		return false
 	if flying and int(pin.get("line", Line.CAR)) == Line.CAR:
 		return false

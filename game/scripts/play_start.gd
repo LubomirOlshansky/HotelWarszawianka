@@ -43,6 +43,8 @@ static func go(m: Node, o: Dictionary) -> void:
 		if m.flying and str(o["kind"]) != "heli" and not put(m, Vector2(m.heli.global_position.x, m.heli.global_position.z)):
 			_no_room(m)
 			return
+		if m.quest_pin.has("start_story"):
+			m.quest_pin = {}
 		print("play now: %s asked for" % o["id"])
 		if str(o["ask"].get("action", "")) == "story":
 			story(m, str(o["ask"]["story"]), func(id: String) -> bool: return m.stories.play_now(id, int(o["stage"]) > 0))
@@ -53,6 +55,8 @@ static func go(m: Node, o: Dictionary) -> void:
 		return
 	var way := e.duplicate()
 	way["taken"] = true  # not only shown on the map: its line has a ✕, and other offers wait
+	if str(e["group"]) == "story" and str(e["id"]).begins_with("start_"):
+		way["start_story"] = str(e["id"]).trim_prefix("start_")
 	m._on_quest_picked(way)
 	print("play now: %s, the way to %s" % [o["id"], e["at"]])
 
@@ -64,7 +68,7 @@ static func story(m: Node, id: String, how: Callable) -> void:
 	var replaying: bool = m.stories.admitted(id, true)
 	if not bool(how.call(id)):
 		m.hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first", Messages.ALERT)
-	elif not replaying:
+	elif not replaying or m.quest_pin.has("start_story"):
 		m.quest_pin = {}
 
 

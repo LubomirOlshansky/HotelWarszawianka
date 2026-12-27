@@ -179,6 +179,7 @@ func _run() -> void:
 			"C15: the guide arrow slews after a tow instead of snapping to its new heading")
 	_missed_turn(map)
 	_bridge_goal(data)
+	_boar_start(data, car, hud.heading)
 	_interior_change(graph)
 	tr.free()
 	hud.queue_free()
@@ -334,6 +335,32 @@ func _bridge_goal(data: Dictionary) -> void:
 				"a target under the Warsaw bridge searches to the lower road at %s" % at)
 		tr.free()
 		hud.free()
+	map.free()
+
+
+func _boar_start(data: Dictionary, car: Vector2, heading: Vector2) -> void:
+	var map := MapBuilder.new()
+	map._setup(data, ShaderMaterial.new(), ShaderMaterial.new())
+	var graph := LaneGraph.new(data["graph"], map)
+	var place: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/boar_rush.json"))
+	var at := Vector2(place["start"][0], place["start"][1])
+	var level := map.terrain_height(at.x, at.y)
+	var hud := Fakes.Hud.new()
+	hud.car_at = car
+	hud.heading = heading
+	var tr := TargetRoute.new(hud, graph)
+	hud.markers.set_target(at, Color.ORANGE, "track:1", false, true, level, true)
+	tr.tick(0.05)
+	var route := tr.shown_route()
+	var hit := graph.snap(at, INF, Vector2.ZERO, true, false, true, false, level)
+	var lane := graph.point_at(hit[0], hit[2], graph.lane_offset(hit[0], hit[1])) if not hit.is_empty() else Vector2.INF
+	var end := route[-1] if not route.is_empty() else Vector2.INF
+	_expect(route.size() >= 2 and tr.road_m > 0.0 and end.is_equal_approx(lane) and end.distance_to(at) > TargetRoute.SNAP_M
+			and hud.markers.target() == at, "the boar START route ends on the nearest lane and keeps its pin (%d points, end %s)" % [route.size(), end])
+	if end.is_finite():
+		print("check_target_route: boar START %.0f m by road, nearest lane %.0f m from the pin" % [tr.road_m, end.distance_to(at)])
+	tr.free()
+	hud.free()
 	map.free()
 
 

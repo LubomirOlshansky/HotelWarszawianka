@@ -54,6 +54,7 @@ const Lang := preload("res://scripts/lang.gd")
 const MapArt := preload("res://scripts/map_art.gd")
 const MapIcons := preload("res://scripts/map_icons.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
+const TargetRoute := preload("res://scripts/target_route.gd")
 ## The route by road (nav rethink 2026-12-13): line and outline widths (pt), and how near (m) its
 ## first point must be to the car for the line to start at the car.
 const FULL_ROUTE_W := 4.0
@@ -2560,11 +2561,14 @@ func _say(lines: Array) -> void:
 	_fit()
 
 
-## The HUD's road route (the activity's own or target_route.gd's) on the screen, from the car to the
-## target at `tp` (empty: none, or it doesn't end near the target: the straight line then).
+## The HUD's road route on screen. A fixed pin may have a current route ending at its nearest lane.
 func _route_to(tp: Vector2) -> PackedVector2Array:
 	var pts: PackedVector2Array = hud.minimap_route() if hud != null and hud.has_method("minimap_route") else PackedVector2Array()
-	if pts.size() < 2 or to_screen(pts[pts.size() - 1]).distance_to(tp) > 40.0 * pt:
+	if pts.size() < 2:
+		return PackedVector2Array()
+	var fixed_pin: bool = markers.target_lane_fallback and hud.minimap_route_owner() == TargetRoute.OWNER \
+			and tp == to_screen(markers.destination)
+	if not fixed_pin and to_screen(pts[-1]).distance_to(tp) > 40.0 * pt:
 		return PackedVector2Array()
 	# Nav rethink 2026-12-13 (Codex finding): join the car only when the route starts at it; a
 	# straight link across a block to a route on another road is not a way to drive.

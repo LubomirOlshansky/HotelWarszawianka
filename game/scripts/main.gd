@@ -3117,6 +3117,8 @@ func _build_stories(world: Node3D) -> void:
 	stories.log_on = flags.stories_log
 	stories.auto_yes = flags.story_meet_flag or flags.autopilot
 	stories.vehicle = _ctx.vehicle
+	stories.start_wish = func() -> String: return str(quest_pin.get("start_story", ""))
+	stories.start_arrived.connect(func() -> void: quest_pin = {})
 	stories.free_now = func() -> bool: return _free_block(true, true) == ""  # Walk-ups allow a ringing rescue and the opening guide.
 	stories.why_blocked = _free_block.bind(true, true)
 	stories.skip_to = _story_skip_to
@@ -6257,11 +6259,11 @@ func _guide_on() -> bool:
 
 ## The active target's pin on both maps (the registry's TARGET mark, TD-13), or none when the
 ## main line's star stands for it (`main`, `_main_line_tick`).
-func _put_target(xz: Vector2, colour: Color, main: bool, source := "", moving := false, height: float = INF) -> void:
+func _put_target(xz: Vector2, colour: Color, main: bool, source := "", moving := false, height: float = INF, lane_fallback := false) -> void:
 	# F 2026-11-08: past the first job the main line is off (main_line.gd FIRST_JOB_ONLY): its
 	# targets are ordinary pins then, so nothing hides behind a star that isn't drawn.
 	main = main and MainLine.guide_live(_guide_on(), wallet.jobs_done() if wallet != null else 0)
-	hud.markers.set_target(xz, colour, source, moving, hud.markers.target_pin(xz, main, hud.quest_focus) != Vector2.INF, height)
+	hud.markers.set_target(xz, colour, source, moving, hud.markers.target_pin(xz, main, hud.quest_focus) != Vector2.INF, height, lane_fallback)
 	_main_target = xz if main else Vector2.INF
 
 
@@ -6388,7 +6390,7 @@ func _show_target() -> void:
 			var cq: Color = quest_pin["colour"]
 			var level: float = yq - 3.5 if cassette or rival_ring else map.terrain_height(qp.x, qp.y)
 			var source := "call-out:%d" % int(quest_pin["call_out"]) if rival_ring else "track:%d" % tracking.generation
-			_put_target(qp, cq, false, source, false, level)
+			_put_target(qp, cq, false, source, false, level, not rival_ring)
 			hud.set_target(on_q, "%d m" % mq, cq, mq > 12 or rival_ring, mq)
 			if rival_ring: rivals.out_status(mq, source)
 			elif jobs != null and quest_pin.get("order", false):
