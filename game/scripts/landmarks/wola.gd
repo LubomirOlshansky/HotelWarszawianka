@@ -1767,22 +1767,17 @@ const D19_O := Vector2(-3089.0, 552.0)
 const D19_A := Vector2(0.9856, -0.1705)
 const D19_B := Vector2(0.1705, 0.9856)
 ## The drug works' plot (OpenStreetMap's `construction` outline, simplified). The strip south of it is
-## built: the two stepped houses in wola_noho_strip.gd.
+## built separately: the three stepped houses in wola_noho_strip.gd.
 const NOHO_PLOT := [Vector2(-3089.0, 552.0), Vector2(-2904.0, 520.0), Vector2(-2878.0, 650.0), Vector2(-2924.0, 665.0),
 		Vector2(-2983.0, 684.0), Vector2(-3026.0, 719.0), Vector2(-3062.0, 726.0)]
-## Gates in the hoarding: [ring (0 plot), edge index, from, to] in metres along the edge.
-const NOHO_GATES := [[0, 0, 92.0, 104.0], [0, 1, 60.0, 70.0]]
-## Frames: [u0, u1, v0, v1, floors, glazed floors, cascade floors, slab overhang].
-const NOHO_FRAMES := [
-	# F's Kasprzaka photos (2026-10-26): both blocks topped out at 11 storeys, the cascade's stepped
-	# terraces on top, windows in, wrapped in scaffolding with red and white boards.
-	[150.0, 182.0, 22.0, 118.0, 11, 10, 3, 0.0, true],   # the long block on the east street
-	[70.0, 138.0, 9.0, 27.0, 11, 10, 3, 0.0, true],      # the block on Kasprzaka, its cores ahead
+## Gates in the hoarding, in metres along their plot edges.
+const NOHO_GATES := {0: Vector2(92.0, 104.0), 1: Vector2(60.0, 70.0)}
+## Cranes along the stepped houses: [u, v, mast height, jib angle, jib length, counter-jib, mast, jib].
+const NOHO_CRANES := [
+	[26.0, 157.0, 39.0, 82.0, 42.0, 11.0, "#9b9b93", "#d9d6cf"],
+	[119.0, 136.0, 45.0, 160.0, 45.0, 12.0, "#c8322e", "#e3e0d8"],
+	[174.0, 119.0, 50.0, 127.0, 42.0, 12.0, "#b33631", "#e1dcd2"],
 ]
-## The Kasprzaka block's two cores, rising past its floors: [u, v, half size, floors].
-const NOHO_CORES := [[86.0, 18.0, 3.2, 12], [122.0, 18.0, 3.2, 12]]
-## Cranes: [u, v, mast height, jib angle (deg, from +u), jib length, counter-jib length, colour].
-const NOHO_CRANES := [[143.0, 72.0, 46.0, 200.0, 46.0, 12.0, "#4f8a3c"], [104.0, 38.0, 42.0, 110.0, 40.0, 11.0, "#c8322e"]]
 ## The yard: pallet blocks [u, v, half u, half v, height, colour].
 const NOHO_STACKS := [
 	[66.0, 58.0, 3.0, 2.2, 1.9, "#eef0f1"], [74.0, 58.0, 3.0, 2.2, 2.3, "#eef0f1"], [82.0, 58.0, 3.0, 2.2, 1.6, "#e9a3ae"],
@@ -1795,18 +1790,12 @@ const NOHO_STACKS := [
 	[140.0, 108.0, 1.6, 1.6, 2.2, "#eef0f1"], [144.0, 103.0, 1.6, 1.6, 1.7, "#7cc0ea"],
 ]
 ## Sand and spoil heaps: [u, v, half u, half v, height].
-const NOHO_HEAPS := [[40.0, 128.0, 9.0, 6.0, 3.6], [62.0, 138.0, 6.0, 5.0, 2.6], [22.0, 104.0, 5.0, 4.0, 2.0]]
+const NOHO_HEAPS := [[37.0, 129.0, 10.0, 7.0, 3.6], [62.0, 125.0, 7.0, 5.0, 2.6], [31.0, 108.0, 6.0, 4.0, 2.0]]
 const NOHO_SAND := Color("#c9b083")
 const NOHO_CONCRETE := Color("#b8b5ae")
-const NOHO_SLAB_EDGE := Color("#a9a69f")
-const NOHO_GLASS := Color("#3e5560")
-const NOHO_RAIL := Color("#d8c23a")      # the yellow edge barriers and their tags
-const NOHO_HOARD := Color("#454c53")     # the navy boards with the name
+const NOHO_HOARD := Color("#242e45")     # May 2026 Kasprzaka hoarding
 const NOHO_FENCE := Color("#8e9497")     # galvanised mesh panels elsewhere
 const NOHO_CABIN := Color("#eceeef")
-const NOHO_CABIN_RED := Color("#c8322e")
-const NOHO_FLOOR := 3.2                  # storey height of the frames
-const NOHO_BAY := 8.0                    # column spacing round a frame's edge
 const NOHO_CAR_COLS := ["#e9ebed", "#2b2d31", "#8e9499", "#3b5f8f", "#a33a32", "#c9ccd0", "#4b4f55"]
 
 ## The estate's ground (spec dzielnica19.md): the zone in which the map's own buildings and LoD2 give
@@ -2230,27 +2219,17 @@ func _k43_east_and_north(g: float, y_shop: float, y_east_top: float) -> void:
 
 func _build_noho(_site: Dictionary) -> void:
 	_d19_frame_set()
-	var rings: Array[PackedVector2Array] = [PackedVector2Array(NOHO_PLOT)]
-	_g = _ground_under(rings[0])
-	var g := _g
+	var plot := PackedVector2Array(NOHO_PLOT)
+	_g = _ground_under(plot)
 	# The ground stays the map's (OpenStreetMap's `construction` earth); the pieces stand on it.
 	# The hoarding: navy boards along Kasprzaka (the first edge) and the east street, galvanised
 	# panels elsewhere; gates left open.
-	for ri in rings.size():
-		var r := rings[ri]
-		for i in r.size():
-			var a := r[i]
-			var b := r[(i + 1) % r.size()]
-			var cuts: Array = []
-			for gt: Array in NOHO_GATES:
-				if gt[0] == ri and gt[1] == i:
-					cuts.append(Vector2(gt[2], gt[3]))
-			var navy := ri == 0 and (i == 0 or i == 1)
-			_noho_fence(r, a, b, cuts, NOHO_HOARD if navy else NOHO_FENCE, g)
-		_collide(r)
+	for i in plot.size():
+		var a := plot[i]
+		var b := plot[(i + 1) % plot.size()]
+		_noho_fence(plot, a, b, NOHO_GATES.get(i, Vector2.ZERO), NOHO_HOARD if i < 2 else NOHO_FENCE)
 	# The name on the navy boards, every 45 m along Kasprzaka and once on the east street.
 	var k := 0.9 / (Neon.ROW_H * Neon.PIXEL)
-	var plot := rings[0]
 	for edge: Array in [[0, [30.0, 75.0, 140.0]], [1, [30.0, 95.0]]]:
 		var a := plot[edge[0]]
 		var b := plot[edge[0] + 1]
@@ -2260,12 +2239,8 @@ func _build_noho(_site: Dictionary) -> void:
 			var p := a + d * t + o * 0.25
 			var gs: float = map.terrain_height(p.x, p.y)
 			signs.append(["OHO ONE", Vector3(p.x, gs + 1.3, p.y), Vector3(o.x, 0.0, o.y), k, Color(0.95, 0.96, 1.0)])
-	# The frames, the cores, the foundation slab.
-	for f: Array in NOHO_FRAMES:
-		_noho_frame(f)
-	for c: Array in NOHO_CORES:
-		var gc := _gy_rect(c[0] - c[2], c[0] + c[2], c[1] - c[2], c[1] + c[2])
-		_lbox(c[0], c[1], c[2], c[2], gc - 0.3, gc + NOHO_FLOOR * c[3] + 1.2, NOHO_CONCRETE.darkened(0.06), M_STONE, NOHO_CONCRETE)
+	_noho_billboard()
+	_noho_tracks()
 	_noho_slab()
 	_noho_yard()
 	for c: Array in NOHO_CRANES:
@@ -2275,27 +2250,19 @@ func _build_noho(_site: Dictionary) -> void:
 
 
 ## One side of the hoarding, a→b of `ring`, 2.4 m boards 15 cm inside the edge, less the gates
-## (`cuts`, metres along the edge).
-func _noho_fence(ring: PackedVector2Array, a: Vector2, b: Vector2, cuts: Array, col: Color, _g0: float) -> void:
+## (metres along the edge).
+func _noho_fence(ring: PackedVector2Array, a: Vector2, b: Vector2, gate: Vector2, col: Color) -> void:
 	var length := a.distance_to(b)
 	var d := (b - a) / maxf(length, 0.01)
 	var o := _out(ring, a, b)
 	var runs: Array[Vector2] = [Vector2(0.0, length)]
-	for c: Vector2 in cuts:
-		var next: Array[Vector2] = []
-		for r in runs:
-			if c.y <= r.x or c.x >= r.y:
-				next.append(r)
-				continue
-			if c.x > r.x:
-				next.append(Vector2(r.x, c.x))
-			if c.y < r.y:
-				next.append(Vector2(c.y, r.y))
-		runs = next
+	if gate != Vector2.ZERO:
+		runs = [Vector2(0.0, gate.x), Vector2(gate.y, length)]
 	for r in runs:
 		if r.y - r.x < 0.5:
 			continue
-		# in pieces of up to 12 m, each on its own ground
+		_collide(PackedVector2Array([a + d * r.x - o * 0.15, a + d * r.y - o * 0.15]), false)
+		# In pieces of up to 12 m, each on its own ground.
 		var n := ceili((r.y - r.x) / 12.0)
 		for k in n:
 			var t0 := r.x + (r.y - r.x) * k / n
@@ -2309,159 +2276,118 @@ func _noho_fence(ring: PackedVector2Array, a: Vector2, b: Vector2, cuts: Array, 
 					col.darkened(0.15), M_STONE, M_STONE)
 
 
-## A frame under construction: bare slabs on columns round the edge, yellow edge barriers, the
-## lowest `glazed` floors closed in dark glass; the top `cascade` floors step back 3.5 m a floor
-## on the west (the cascade's terraces); `over` lets the long sides' slabs run out as balconies.
-func _noho_frame(f: Array) -> void:
-	_d19_frame_set()
-	var u0: float = f[0]
-	var u1: float = f[1]
-	var v0: float = f[2]
-	var v1: float = f[3]
-	var g := _gy_rect(u0, u1, v0, v1)
-	_g = g
-	var floors: int = f[4]
-	var glazed: int = f[5]
-	var cascade: int = f[6]
-	var over: float = f[7]
-	var none := Color(0, 0, 0, 0)
-	for n in floors + 1:
-		var y := g + n * NOHO_FLOOR
-		# the slab of floor n steps back with the cascade; what stands on it (columns, glass) steps
-		# back with the slab over it, so each step leaves a terrace
-		var back := _noho_back(n, floors, cascade)
-		var cu0 := u0 + back
-		var cu := (cu0 + u1) * 0.5
-		var cv := (v0 + v1) * 0.5
-		var hu := (u1 - cu0) * 0.5
-		var hv := (v1 - v0) * 0.5
-		# the slab (the ground floor's is the ground itself)
-		if n > 0:
-			_lbox(cu, cv, hu, hv + over, y - 0.3, y, NOHO_SLAB_EDGE, M_STONE, NOHO_CONCRETE)
-		if n == floors:
-			break
-		var top := y + NOHO_FLOOR - 0.3
-		var bottom := y if n > 0 else g - 0.2
-		var rail_u0 := cu0
-		cu0 = u0 + _noho_back(n + 1, floors, cascade)
-		cu = (cu0 + u1) * 0.5
-		hu = (u1 - cu0) * 0.5
-		if n < glazed:
-			# closed in: a dark glazed box set 0.6 m in from the slab's edge; nobody lives there yet, so
-			# its panes carry the last rank and stay dark all night
-			_lbox(cu, cv, hu - 0.6, hv - 0.6, bottom, top, NOHO_GLASS, pack_pane(1, 0.99, 0.75), none)
-		# columns round the edge, 0.5 m in (behind the glass and the scaffolding they don't show)
-		if n < glazed:
-			continue
-		var nu := maxi(1, roundi((hu * 2.0 - 1.0) / NOHO_BAY))
-		var nv := maxi(1, roundi((hv * 2.0 - 1.0) / NOHO_BAY))
-		for i in nu + 1:
-			var cu_i := cu0 + 0.5 + (hu * 2.0 - 1.0) * i / nu
-			for vv: float in [v0 + 0.5, v1 - 0.5]:
-				_lbox(cu_i, vv, 0.25, 0.25, bottom, top, NOHO_CONCRETE, M_STONE, none)
-		for j in range(1, nv):
-			var cv_j := v0 + 0.5 + (hv * 2.0 - 1.0) * j / nv
-			for uu: float in [cu0 + 0.5, u1 - 0.5]:
-				_lbox(uu, cv_j, 0.25, 0.25, bottom, top, NOHO_CONCRETE, M_STONE, none)
-		# the edge barriers on the floors still open: a 1 m mesh screen with a yellow top rail
-		if n >= glazed and n > 0:
-			var e := 0.15
-			var ru := (rail_u0 + u1) * 0.5
-			var rh := (u1 - rail_u0) * 0.5
-			for vv: float in [v0 - over + e, v1 + over - e]:
-				_lbox(ru, vv, rh - e, 0.04, y, y + 1.08, NOHO_RAIL.darkened(0.35), M_STONE, NOHO_RAIL)
-			for uu: float in [rail_u0 + e, u1 - e]:
-				_lbox(uu, cv, 0.04, hv + over - 2.0 * e, y, y + 1.08, NOHO_RAIL.darkened(0.35), M_STONE, NOHO_RAIL)
-	if f.size() > 8 and f[8]:
-		_noho_scaffold(u0, u1, v0, v1, g, floors + 1 - cascade)
-	_collide(_rect((u0 + u1) * 0.5, (v0 + v1) * 0.5, (u1 - u0) * 0.5, (v1 - v0) * 0.5))
+## Plain dark board on two posts, behind the Kasprzaka hoarding in the May street photo.
+func _noho_billboard() -> void:
+	var g := _gy_rect(52.0, 67.0, 4.2, 5.4)
+	for u: float in [54.0, 65.0]:
+		_lbox(u, 4.8, 0.15, 0.16, g - 0.15, g + 4.1, PAL_DARK_STEEL)
+	_lbox(59.5, 4.8, 7.5, 0.24, g + 3.55, g + 8.4, NOHO_HOARD)
+	_lbox(59.5, 4.47, 7.16, 0.055, g + 3.78, g + 8.14, NOHO_HOARD.darkened(0.18))
+	_collide(_rect(59.5, 4.8, 7.5, 0.3))
 
 
-## Scaffolding round a block up to `levels` floors: galvanised posts every 5 m, 0.9 m out, and a
-## board at each floor in red or white (the photos' scaffolding).
-func _noho_scaffold(u0: float, u1: float, v0: float, v1: float, g: float, levels: int) -> void:
-	var out := 0.9
-	var top := g + levels * NOHO_FLOOR + 1.0
-	var a0 := u0 - out
-	var a1 := u1 + out
-	var b0 := v0 - out
-	var b1 := v1 + out
-	var none := Color(0, 0, 0, 0)
-	for side in 4:
-		var p0: Vector2 = [Vector2(a0, b0), Vector2(a1, b0), Vector2(a1, b1), Vector2(a0, b1)][side]
-		var p1: Vector2 = [Vector2(a1, b0), Vector2(a1, b1), Vector2(a0, b1), Vector2(a0, b0)][side]
-		var ln := p0.distance_to(p1)
-		var n := maxi(1, roundi(ln / 5.0))
-		for i in n:
-			var q := p0.lerp(p1, float(i) / n)
-			var w := _w(q.x, q.y)
-			_beam(Vector3(w.x, g - 0.2, w.y), Vector3(w.x, top, w.y), 0.08, NOHO_FENCE.lightened(0.15))
-	for lv in range(1, levels + 1):
-		var y := g + lv * NOHO_FLOOR + 0.7
-		var col := Color("#b8473a") if lv % 2 == 1 else Color("#dcd8cf")
-		_lbox((a0 + a1) * 0.5, b0, (a1 - a0) * 0.5, 0.03, y, y + 0.3, col, M_STONE, none)
-		_lbox((a0 + a1) * 0.5, b1, (a1 - a0) * 0.5, 0.03, y, y + 0.3, col, M_STONE, none)
-		_lbox(a0, (b0 + b1) * 0.5, 0.03, (b1 - b0) * 0.5 - 0.04, y, y + 0.3, col, M_STONE, none)
-		_lbox(a1, (b0 + b1) * 0.5, 0.03, (b1 - b0) * 0.5 - 0.04, y, y + 0.3, col, M_STONE, none)
+## Two pairs of wheel ruts across the graded yard, following the ground between the gate and work pads.
+func _noho_tracks() -> void:
+	_mode = M_STONE
+	var routes := [
+		[Vector2(98, 3), Vector2(98, 20), Vector2(94, 35), Vector2(91, 50),
+			Vector2(96, 77), Vector2(97, 98), Vector2(87, 113), Vector2(70, 133), Vector2(56, 143)],
+		[Vector2(187, 64), Vector2(173, 64), Vector2(161, 70), Vector2(157, 87),
+			Vector2(154, 108), Vector2(146, 116), Vector2(128, 119)],
+		[Vector2(88, 31), Vector2(74, 23), Vector2(54, 24), Vector2(40, 34),
+			Vector2(38, 54), Vector2(43, 76), Vector2(55, 92), Vector2(76, 105)],
+	]
+	for route: Array in routes:
+		for side: float in [-1.18, 1.18]:
+			var last := PackedVector3Array()
+			for i in route.size():
+				var at: Vector2 = route[i]
+				var tangent: Vector2 = (route[mini(i + 1, route.size() - 1)] - route[maxi(0, i - 1)]).normalized()
+				var normal := Vector2(-tangent.y, tangent.x)
+				var edge := PackedVector3Array()
+				for offset: float in [side - 0.24, side + 0.24]:
+					var p := _wl(at + normal * offset)
+					edge.append(Vector3(p.x, map.terrain_height(p.x, p.y) + 0.045, p.y))
+				if not last.is_empty():
+					_tri(last[0], last[1], edge[1], Vector3.UP, NOHO_SAND.darkened(0.21), Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
+					_tri(last[0], edge[1], edge[0], Vector3.UP, NOHO_SAND.darkened(0.21), Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
+				last = edge
 
 
-## How far the slab of floor n (0 the ground, `floors` the roof) steps back with the cascade.
-func _noho_back(n: int, floors: int, cascade: int) -> float:
-	return maxf(0.0, float(n - (floors + 1 - cascade))) * 3.5
-
-
-## The foundation slab in the plot's south-west: a raft with starter columns and their bars.
+## A concrete work pad with an unfinished edge and groups of upright starter bars.
 func _noho_slab() -> void:
-	var g := _gy_rect(8.0, 40.0, 116.0, 156.0)
-	var none := Color(0, 0, 0, 0)
-	_lbox(24.0, 136.0, 16.0, 20.0, g - 0.2, g + 0.6, NOHO_CONCRETE.darkened(0.05), M_STONE, NOHO_CONCRETE)
-	for i in 5:
-		for j in 6:
-			var u := 10.0 + i * 7.0
-			var v := 119.0 + j * 6.8
-			_lbox(u, v, 0.25, 0.25, g + 0.6, g + 2.0, NOHO_CONCRETE, M_STONE, none)
-			_lbox(u, v, 0.08, 0.08, g + 2.0, g + 3.1, Color("#6d4b36"), M_STONE, none)  # the bars
+	var pad := _rect(138.0, 80.0, 11.5, 11.0)
+	var g := _gy_rect(126.5, 149.5, 69.0, 91.0)
+	var top := maxf(g + 0.62, _noho_work_level(Rect2(126.5, 69.0, 23.0, 22.0)))
+	_prism(pad, g - 0.3, top, NOHO_CONCRETE.darkened(0.12), NOHO_CONCRETE, M_STONE, M_STONE)
+	_collide(pad)
+	var rebar := Color("#6d4b36")
+	for u: float in [128.0, 134.5, 141.0, 147.5]:
+		for v: float in [71.0, 75.5, 80.0, 84.5, 89.0]:
+			_lbox(u, v, 0.32, 0.30, top, top + 0.22, NOHO_CONCRETE.darkened(0.10))
+			for bar: Vector2 in [Vector2(-0.17, -0.16), Vector2(0.17, 0.16)]:
+				_prism(_rect(u + bar.x, v + bar.y, 0.045, 0.045), top + 0.22, top + 1.65,
+						rebar, Color.TRANSPARENT, M_STONE)
+	for v: float in [71.0, 79.0, 88.0]:
+		_lbox(150.0, v, 0.24, 2.9, g - 0.15, top + 0.15, PAL_TIMBER)
 
 
-## The yard: pallets, cabins with the contractor's parody name, a container, a silo, cars, heaps,
-## a skip and a digger.
+## A level surface over the graded ground. Check the interior as well as the corners.
+func _noho_work_level(bounds: Rect2) -> float:
+	var top := -INF
+	for u in 9:
+		for v in 5:
+			var at := bounds.position + bounds.size * Vector2(u / 8.0, v / 4.0)
+			top = maxf(top, _gy(at.x, at.y))
+	return top + 0.14
+
+
+## Pallets, the stacked site cabins, and reusable formwork beside the slab.
 func _noho_yard() -> void:
-	var none := Color(0, 0, 0, 0)
 	var g := 0.0
 	for s: Array in NOHO_STACKS:
-		g = _gy_rect(s[0] - s[2], s[0] + s[2], s[1] - s[3], s[1] + s[3]) + 0.1
+		g = _gy_rect(s[0] - s[2], s[0] + s[2], s[1] - s[3], s[1] + s[3])
 		var c := Color(s[5])
-		_lbox(s[0], s[1], s[2], s[3], g, g + s[4], c, M_STONE, c.lightened(0.05))
-		_lbox(s[0], s[1], s[2] - 0.1, s[3] - 0.1, g - 0.05, g + 0.15, Color("#8a6a4c"), M_STONE, none)  # the pallets
-	# The site office: two storeys of cabins along the gate road, white with a red band.
-	g = _gy_rect(52.0, 80.0, 35.0, 41.0) + 0.1
+		_lbox(s[0], s[1], s[2], s[3], g + 0.16, g + s[4], c, M_STONE, c.lightened(0.05))
+		_lbox(s[0], s[1], s[2] - 0.1, s[3] - 0.1, g - 0.2, g + 0.16, PAL_TIMBER)
+		_collide(_rect(s[0], s[1], s[2], s[3]))
+	# The cabin row follows the south service lane, on the eastern side of the yard.
+	g = _gy_rect(98.0, 139.6, 124.0, 130.0)
+	var cabin_y := _noho_work_level(Rect2(98.0, 124.0, 41.6, 6.0))
+	_lbox(118.8, 127.0, 20.8, 3.0, g - 0.45, cabin_y, NOHO_CONCRETE)
 	for i in 10:
-		var u := 54.0 + i * 2.6
-		for lv in 2:
-			var y := g + lv * 2.8
-			_lbox(u, 38.0, 1.25, 3.0, y, y + 2.75, NOHO_CABIN, M_STONE, NOHO_CABIN.darkened(0.08))
-		_lbox(u, 38.0, 1.27, 3.02, g + 5.0, g + 5.5, NOHO_CABIN_RED, M_STONE, NOHO_CABIN_RED)
-	var face := _w(67.0, 34.9)
-	var k := 0.6 / (Neon.ROW_H * Neon.PIXEL)
-	signs.append(["ATLAS WIATR", Vector3(face.x, g + 4.4, face.y), Vector3(-_b.x, 0.0, -_b.y), k, Color(1.0, 0.25, 0.2)])
-	# A blue container, a silo on legs by the long frame, a skip.
-	g = _gy_rect(126.8, 129.2, 89.0, 95.0) + 0.1
-	_lbox(128.0, 92.0, 1.2, 3.0, g, g + 2.6, Color("#2f5e9e"), M_STONE)
-	var silo := _w(146.0, 122.0)
-	g = _gy_rect(144.0, 148.0, 120.0, 124.0) + 0.1
-	for q: Vector2 in [Vector2(-1.1, -1.1), Vector2(1.1, -1.1), Vector2(1.1, 1.1), Vector2(-1.1, 1.1)]:
-		_prism(_square(silo + q, 0.12), g, g + 3.2, Color("#9aa0a4"), none, M_STONE)
-	_prism(_circle(silo, 1.5, 8), g + 3.2, g + 11.0, Color("#e9ebe8"), Color("#d9dbd8"), M_STONE, M_STONE)
-	_mode = M_STONE
-	_pyramid(_circle(silo, 1.5, 8), g + 1.6, g + 3.2, Color("#d4d6d3"))
+		var u := 100.1 + i * 4.15
+		for level in 2:
+			var y := cabin_y + level * 2.72
+			_lbox(u, 127.0, 2.04, 2.94, y, y + 2.72, NOHO_CABIN, M_STONE, NOHO_CABIN.darkened(0.10))
+			_lbox(u - 0.67, 124.0, 0.58, 0.055, y + 1.14, y + 2.09, PAL_GLASS_NAVY)
+			_lbox(u + 0.88, 124.0, 0.43, 0.055, y + 0.055, y + 2.13, PAL_DARK_STEEL)
+		_lbox(u, 127.0, 2.02, 2.9, cabin_y + 5.44, cabin_y + 5.57, PAL_ALUMINIUM)
+	_collide(_rect(118.8, 127.0, 20.8, 3.0))
+	for at: Vector2 in [Vector2(158, 79), Vector2(158, 85), Vector2(157, 98), Vector2(143, 111)]:
+		g = _gy_rect(at.x - 2.8, at.x + 2.8, at.y - 1.4, at.y + 1.4)
+		_lbox(at.x, at.y, 2.7, 1.28, g - 0.19, g + 0.32, PAL_TIMBER.darkened(0.19))
+		for layer in 3:
+			var y := g + 0.32 + layer * 0.26
+			_lbox(at.x, at.y, 2.65, 1.23, y, y + 0.16, PAL_DARK_STEEL.lerp(PAL_TIMBER, 0.5))
+			for side: float in [-1.57, 1.57]:
+				_lbox(at.x + side, at.y, 0.19, 1.16, y + 0.16, y + 0.26, PAL_TIMBER)
+		_collide(_rect(at.x, at.y, 2.7, 1.28))
+	# A blue container and an open skip.
+	g = _gy_rect(171.8, 174.2, 89.0, 95.0)
+	_lbox(173.0, 92.0, 1.2, 3.0, g - 0.15, g + 2.6, Color("#2f5e9e"))
+	_collide(_rect(173.0, 92.0, 1.2, 3.0))
+	var none := Color.TRANSPARENT
 	g = _gy_rect(97.0, 103.0, 118.0, 122.0) + 0.1
 	_prism(_rect(100.0, 120.0, 2.8, 1.3), g, g + 1.6, Color("#d8692e"), none, M_STONE)
 	_lbox(100.0, 120.0, 2.6, 1.1, g, g + 1.2, NOHO_SAND.darkened(0.2), M_STONE, NOHO_SAND.darkened(0.2))
+	_collide(_rect(100.0, 120.0, 2.8, 1.3))
 	# Heaps of sand and spoil.
 	for h: Array in NOHO_HEAPS:
 		g = _gy_rect(h[0] - h[2], h[0] + h[2], h[1] - h[3], h[1] + h[3])
 		_mode = M_STONE
 		_frustum(_rect(h[0], h[1], h[2], h[3]), g, _rect(h[0], h[1], h[2] * 0.3, h[3] * 0.3), g + h[4], NOHO_SAND, NOHO_SAND.lightened(0.05))
+		_collide(_rect(h[0], h[1], h[2], h[3]))
 	# The workers' cars, nose to the fence in four rows (the yard photo).
 	for row in 4:
 		for i in 9:
@@ -2473,7 +2399,9 @@ func _noho_yard() -> void:
 			var c := Color(NOHO_CAR_COLS[(row * 5 + i * 3) % NOHO_CAR_COLS.size()])
 			_lbox(u, v, 0.88, 2.2, g, g + 0.85, c, M_STONE, c)
 			_lbox(u, v + 0.2, 0.78, 1.2, g + 0.85, g + 1.45, c.darkened(0.25), M_STONE, c)
-	_noho_digger(Vector2(52.0, 150.0), 210.0)
+			_collide(_rect(u, v, 0.88, 2.2))
+	_noho_digger(Vector2(49.0, 123.0), 210.0)
+	_noho_digger(Vector2(147.0, 106.0), 262.0)
 
 
 ## A small excavator by the heaps: tracks, the turning body, the cab and the boom.
@@ -2489,7 +2417,9 @@ func _noho_digger(at: Vector2, deg: float) -> void:
 	_lbox(-0.2, 0.0, 1.5, 1.2, g + 0.7, g + 1.75, yellow, M_STONE)
 	_lbox(0.6, 0.6, 0.6, 0.55, g + 1.75, g + 2.95, yellow.darkened(0.1), M_STONE, Color("#3a4046"))
 	_lbox(2.6, -0.4, 1.4, 0.2, g + 1.45, g + 2.05, yellow, M_STONE)
-	_lbox(4.0, -0.4, 0.2, 0.2, g, g + 2.05, Color("#4a4d52"), M_STONE)
+	_lbox(4.0, -0.4, 0.2, 0.2, g - 0.1, g + 1.92, Color("#4a4d52"), M_STONE)
+	_collide(_rect(0.0, 0.0, 1.9, 1.5))
+	_collide(_rect(4.0, -0.4, 0.2, 0.2))
 	_d19_frame_set()
 
 
@@ -2501,13 +2431,17 @@ func _noho_crane(c: Array) -> void:
 	var base := _w(c[0], c[1])
 	var h: float = c[2]
 	var col := Color(c[6])
-	var steel := col if col.v < 0.8 else Color("#c8322e")  # the white crane's jib in red
+	var steel := Color(c[7])
 	_o = base
 	_a = Vector2.from_angle(deg_to_rad(c[3]) + D19_A.angle())
 	_b = Vector2(-_a.y, _a.x)
 	var none := Color(0, 0, 0, 0)
 	_lbox(0.0, 0.0, 2.2, 2.2, g - 0.3, g + 1.2, NOHO_CONCRETE, M_STONE)
-	_prism(_rect(0.0, 0.0, 0.8, 0.8), g + 1.2, g + h, col, none, M_STONE)
+	_collide(_rect(0.0, 0.0, 2.2, 2.2))
+	for section in 7:
+		var low := g + lerpf(1.2, h, section / 7.0)
+		var high := g + lerpf(1.2, h, (section + 1.0) / 7.0)
+		_prism(_rect(0.0, 0.0, 0.8, 0.8), low, high, col if section % 2 == 0 else steel, none, M_STONE)
 	_lbox(0.0, 0.0, 1.3, 1.3, g + h, g + h + 1.0, col.darkened(0.15), M_STONE)
 	_lbox(1.6, -1.6, 0.9, 0.8, g + h - 1.2, g + h + 1.0, NOHO_CABIN, M_STONE)
 	var jl: float = c[4]

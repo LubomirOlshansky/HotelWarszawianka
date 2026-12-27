@@ -19,9 +19,12 @@ const WK_WARM_ENTRY := Color("#aa9576")
 const WK_PLASTER := Color("#c7b598")
 const WK_STONE := Color("#a88e6b")
 const WK_ZINC := Color("#79868a")
+const WK_7_PLASTER := Color("#dcd6c8")
+const WK_7_CORNICE := Color("#e8e3d8")
+const WK_7_ZINC := Color("#797c7e")
 const WK_BRICK := Color("#936449")
 const WK_BOARDS := Color("#705438")
-const WK_MINT := Color("#87b6a1")
+const WK_MINT := Color("#6fb799")
 const WK_OCHRE := Color("#b99358")
 
 const WK_85_BASE := 4.6
@@ -286,8 +289,8 @@ func _build_wk_hrubieszowska7(site: Dictionary) -> void:
 	var ring := kit_ccw(_simplify(site["zone"][0], 0.20))
 	_g = _ground_under(ring)
 	var eave := _g + 18.1
-	_prism(ring, _g - 0.65, eave, WK_PLASTER, WK_ZINC, M_STONE, M_STONE)
-	kit_ledge_ring(ring, eave - 0.39, 0.30, WK_STONE, 0.21)
+	_prism(ring, _g - 0.65, eave, WK_7_PLASTER, WK_7_ZINC, M_STONE, M_STONE)
+	kit_ledge_ring(ring, eave - 0.39, 0.30, WK_7_CORNICE, 0.21)
 	kit_night("flats_warm")
 	for i in ring.size():
 		var a := ring[i]
@@ -305,11 +308,11 @@ func _build_wk_hrubieszowska7(site: Dictionary) -> void:
 				_wk_tenement_court(width, [0.95, 1, 1, 0.95], 3)
 	# The west gable and ridge on the main street bar. The returns keep short separate pitches.
 	kit_front(Vector2(-3061.0, 449.3), Vector2(-3040.0, 444.5))
-	_gable(0.09, 21.4, 5.25, 5.28, eave, 2.80, WK_PLASTER, WK_ZINC)
-	_hip(2.4, 12.95, 2.36, 2.52, eave, 1.35, WK_ZINC)
-	_hip(18.3, 14.1, 3.0, 3.45, eave, 1.55, WK_ZINC)
-	kit_chimney(3.8, 5.25, eave + 2.6, 0.98, WK_PLASTER, 1.21, WK_ZINC)
-	kit_chimney(10.8, 5.25, eave + 2.6, 1.2, WK_PLASTER, 1.02, WK_ZINC)
+	_gable(0.09, 21.4, 5.25, 5.28, eave, 2.80, WK_7_PLASTER, WK_7_ZINC)
+	_hip(2.4, 12.95, 2.36, 2.52, eave, 1.35, WK_7_ZINC)
+	_hip(18.3, 14.1, 3.0, 3.45, eave, 1.55, WK_7_ZINC)
+	kit_chimney(3.8, 5.25, eave + 2.6, 0.98, WK_7_PLASTER, 1.21, WK_7_ZINC)
+	kit_chimney(10.8, 5.25, eave + 2.6, 1.2, WK_7_PLASTER, 1.02, WK_7_ZINC)
 	_collide(ring)
 
 

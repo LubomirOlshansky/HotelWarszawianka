@@ -38,8 +38,8 @@ along the main ridge.
 
 ## 5. Colour and material
 
-Warm plaster `#c7b598`, straw-beige cornice `#a88e6b`,
-pale frames and dark iron, zinc roof `#79868a`.
+Pale plaster `#dcd6c8`, lighter cornice `#e8e3d8`,
+pale frames and dark iron, zinc roof `#797c7e`.
 
 ## 6. Ground
 
@@ -62,7 +62,7 @@ By day and in rain: Late sun reaches the soft plaster on Prosta and the window l
 
 ## 8. Detail level and budget
 
-L2, triangle budget 1606 for both fronts, iron balconies and roof sections.
+L2, triangle budget 1606 for both fronts, iron balconies and roof sections (1338 measured).
 
 ## 9. Parts table
 

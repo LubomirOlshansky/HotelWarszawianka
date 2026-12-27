@@ -61,8 +61,8 @@ const BUDGET := {
 	"wk_grzybowska85a": 7656,
 	"wk_przyokopowa35": 3058,
 	"wk_przyokopowa10": 1280,
-	"wk_hrubieszowska6a": 458,
-	"wk_hrubieszowska7": 1605,
+	"wk_hrubieszowska6a": 459,
+	"wk_hrubieszowska7": 1606,
 	"wk_hrubieszowska9": 489,
 		# Frascati and Wiejska, from the pre-build site specs.
 		"frascati_3": 2300, "frascati_4": 1900, "frascati_6": 1350,
@@ -658,10 +658,10 @@ const BUDGET := {
 	"hotel_warszawa": 4000,  # 2026-12-23 light that fades up every rib: 3,710; 2026-12-22 stepped fins and sorted slabs on the stone sides, the glass court and the barrel roof behind: 3018 tris
 	"warecka_hotel": 700, "karowa_corner_pavilions": 2500, "klopotowskiego_2": 2600, "okrzei_1a": 2500, "powstancow_pergola": 1700, "powstancow_pavilion": 1500, "swietokrzyska14": 3600,
 	# wola_przyokopowa.gd: measured triangles plus 20%, rounded up.
-	"wp_2756": 5088, "wp_6161": 4468, "wp_6162": 6438,
-	"wp_2747": 3895, "wp_2749": 3895, "wp_2753": 3895, "wp_3120": 4764,
+	"wp_2756": 5396, "wp_6161": 4493, "wp_6162": 6580,
+	"wp_2747": 4740, "wp_2749": 4740, "wp_2753": 4740, "wp_3120": 4323,
 	"wp_4380_4381": 3552, "wp_3139_3140": 1020, "wp_3118": 570,
-	"wp_12045": 3620, "wp_9679": 2853, "wp_4377": 278,
+	"wp_12045": 3621, "wp_9679": 2854, "wp_4377": 278,
 	"cedet": 2300,
 	"polin": 2400,
 	# Krakowskie Przedmieście and Plac Piłsudskiego from photos (2026-11-02)
@@ -842,16 +842,15 @@ const BUDGET := {
 	"towarowa22": 46500,  # 2026-12-24 a whole quarter from the architects' pictures: 16 houses, the hall, the park (45.9k; 5.6k while it was plain boxes)
 	# The Warsaw HUB's round-ended hotel tower (the photo report, 2026-11-03).
 	"crowne": 2500,  # 2026-11-19 The Roof: rail, deck, lounge, pergola, festoons, sofas, trees
-	# Wola's 19. Dzielnica (F's photos, 2026-11-07): the drug works' building site (four concrete
-	# frames, cores, three cranes, the yard), the Kolejowa estate's 58 mapped parts, Asbud's towers.
-	"noho": 6600,
-	"noho_strip": 8200,
+	# Wola's 19. Dzielnica: open construction yard, three stepped houses, the Kolejowa estate and Asbud.
+	"noho": 4919,
+	"noho_strip": 8079,
 	"noho_office": 520,
-	"d19": 36700,
+	"d19": 37779,
 	# wola_d19_east
-	"d19_east": 17748,
+	"d19_east": 17892,
 	"kolejowa43": 2950,
-	"asbud": 24700,
+	"asbud": 24198,
 	# Stacja Muzeum (the Mac's Commons photos, 2026-11-07): the arched hall, its wings, 17 engines
 	# and coaches on the four sidings; Nocny Targ's two platform canopies (F's photos).
 	"stacja_muzeum": 9000,

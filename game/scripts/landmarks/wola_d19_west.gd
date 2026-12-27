@@ -14,7 +14,7 @@ const DW_BLACK := Color("#2c2f33")
 const DW_GLASS := Color("#51656e")
 # Wall, roof deck and the second colour of each house, from the street photos and the top view.
 const H05_WHITE := Color("#e6e5df")
-const H05_WOOD := Color("#a37e58")
+const H05_WOOD := Color("#a5623a")
 const H06_SLATE := Color("#83878b")
 const H06_WHITE := Color("#e3e2dc")
 const H07_SAND := Color("#c9c1b2")
@@ -23,9 +23,9 @@ const H10_STONE := Color("#dcd6ca")
 const H10_WOOD := Color("#b08a60")
 const H11_SAND := Color("#bdb6a8")
 const H11_RUST := Color("#6b3d36")
-const DW_DECK := Color("#8f887d")
-# The towers' quarter: brown gravel roofs with black vents, cream walls, wood in the reveals.
-const AQ_DECK := Color("#6d625b")
+const DW_DECK := Color("#77797a")
+# The towers' quarter: grey decks, cream walls and wood in the reveals.
+const AQ_DECK := Color("#686b6d")
 const AQ_CREAM := Color("#e4ded0")
 const AQ_WHITE := Color("#e9e7e1")
 const AQ_WOOD := Color("#a5845f")
@@ -55,10 +55,10 @@ func _build_d19_west(site: Dictionary) -> void:
 	for part: Array in site["parts"]:
 		houses.get_or_add(part[4], []).append(part)
 	_dw_house(houses.get("H05", []), H05_WHITE, DW_DECK, 0.0, _h05_face)
-	_dw_house(houses.get("H06", []), H06_SLATE, DW_DECK, 0.0, _h06_face)
-	_dw_house(houses.get("H07", []), H07_SAND, DW_DECK, 2.5, _h07_face)
-	_dw_house(houses.get("H10", []), H10_STONE, DW_DECK.lightened(0.12), 0.0, _h10_face, H10_BLANK)
-	_dw_house(houses.get("H11", []), H11_SAND, DW_DECK, 2.5, _h11_face)
+	_dw_house(houses.get("H06", []), H06_SLATE, DW_DECK.darkened(0.08), 0.0, _h06_face)
+	_dw_house(houses.get("H07", []), H07_SAND, DW_DECK.lightened(0.06), 2.5, _h07_face)
+	_dw_house(houses.get("H10", []), H10_STONE, DW_DECK.lightened(0.11), 0.0, _h10_face, H10_BLANK)
+	_dw_house(houses.get("H11", []), H11_SAND, DW_DECK.darkened(0.04), 2.5, _h11_face)
 
 
 ## One house: its podium with the shop glass and the garden deck, then every mapped upper part as a
@@ -179,9 +179,9 @@ func _dw_area(ring: PackedVector2Array) -> float:
 	return sum * 0.5
 
 
-## Air handlers, ducts and small boxes in rows over a roof, kept 1.5 m off its edge.
+## Long service rows on the exposed deck, with ducts joining adjacent modules.
 func _dw_plant(ring: PackedVector2Array, y: float) -> void:
-	var room := Geometry2D.offset_polygon(ring, -1.5, Geometry2D.JOIN_MITER)
+	var room := _largest(Geometry2D.offset_polygon(ring, -1.1, Geometry2D.JOIN_MITER))
 	if room.is_empty():
 		return
 	_o = ring[0]
@@ -193,25 +193,64 @@ func _dw_plant(ring: PackedVector2Array, y: float) -> void:
 		var l := _local(q)
 		lo = lo.min(l)
 		hi = hi.max(l)
-	for i in floori((hi.x - lo.x) / 4.6):
-		for j in floori((hi.y - lo.y) / 4.2):
-			var kind := (i * 7 + j * 5 + i * j) % 6
-			if kind == 5:
-				continue
-			var half: Vector2 = [Vector2(1.7, 0.9), Vector2(0.7, 1.4), Vector2(1.9, 0.4), Vector2(1.0, 1.0), Vector2(0.5, 0.5)][kind]
-			var c := lo + Vector2(4.6 * i + 2.6, 4.2 * j + 2.3)
+	if hi.y - lo.y > hi.x - lo.x:
+		var along := _b
+		_b = -_a
+		_a = along
+		var old_lo := lo
+		lo = Vector2(lo.y, -hi.x)
+		hi = Vector2(hi.y, -old_lo.x)
+	var rows := clampi(floori((hi.y - lo.y) / 4.7), 1, 3)
+	for row in rows:
+		var v := lerpf(lo.y, hi.y, (row + 0.5) / rows)
+		var start := INF
+		var cells := floori((hi.x - lo.x) / 5.6)
+		for i in range(cells + 1):
+			var u := lo.x + i * 5.6
 			var fits := true
-			for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-				fits = fits and Geometry2D.is_point_in_polygon(_wl(c + half * s), room[0])
+			for p in _rect(u + 2.8, v, 2.8, 1.43):
+				fits = fits and Geometry2D.is_point_in_polygon(p, room)
+			fits = fits and i < cells
 			if fits:
-				_lbox(c.x, c.y, half.x, half.y, y, y + [1.3, 0.9, 0.5, 0.75, 1.6][kind],
-						DW_PLANT.darkened(0.06 * (kind % 3)))
+				start = minf(start, u)
+				_lbox(u + 2.8, v + 0.44, 2.22, 0.92, y, y + (1.18 if (i + row) % 3 == 0 else 0.83), DW_PLANT)
+			elif is_finite(start):
+				_lbox((start + u) * 0.5, v - 0.81, (u - start) * 0.5 - 0.48, 0.48, y, y + 0.49,
+						DW_PLANT.darkened(0.19))
+				start = INF
 
 
-## H05, by Przyokopowa: white piers and slab edges in relief, loggias two and two between them, the
-## reveals in wood (photo 611989026860050).
+## H05, by Przyokopowa: staggered openings in wide white bands, with a timber box at one end.
 func _h05_face(u0: float, u1: float, y: float, floors: int, wall: Color) -> void:
-	_dw_lattice(u0, u1, y, floors, wall, H05_WOOD, 6.2, 0.45, 0.62, 2)
+	var span := u1 - u0
+	var count := maxi(1, roundi((span - 0.44) / 6.1))
+	var bay := (span - 0.44) / count
+	var half := minf(2.25, bay * 0.41)
+	var front := 0.76
+	for row in floors:
+		var at := y + DW_FLOOR * row
+		var low := at + 0.68
+		var high := at + DW_FLOOR - 0.32
+		kit_ledge(u0 + 0.12, u1 - 0.12, at + (0.035 if row == 0 else -0.32),
+				0.645 if row == 0 else 1.0, wall, front)
+		var cursor := u0 + 0.12
+		var shift := bay * 0.5 if row % 2 == 1 and count > 1 else 0.0
+		for k in count:
+			var u := u0 + 0.22 + bay * (k + 0.5) + shift
+			if u + half > u1 - 0.35 or 2.0 * half < 1.40:
+				continue
+			var left := u - half
+			var right := u + half
+			_kquad(cursor, left, low, high, front, wall)
+			kit_deep_loggia(left, right, low, high, front, 0.04, wall.darkened(0.38),
+					DW_BLACK, DW_GLASS, _lit_flat(u, at + 1.0))
+			_kquad(left + 0.04, left + 0.77, low + 0.04, high - 0.04, 0.31, H05_WOOD)
+			_wall(_w(left + 0.77, 0.31), _w(left + 0.77, 0.07), low + 0.04, high - 0.04,
+					_a, H05_WOOD.darkened(0.19))
+			_kquad(left + 0.04, right - 0.04, low + 0.04, low + 0.88, front - 0.055,
+					DW_GLASS.lerp(Color.WHITE, 0.37))
+			cursor = right
+		_kquad(cursor, u1 - 0.12, low, high, front, wall)
 
 
 ## H10, Kolejowa 43's family: a square lattice of pale stone, one deep loggia a cell
