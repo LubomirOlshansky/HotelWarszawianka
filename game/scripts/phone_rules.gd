@@ -113,18 +113,22 @@ static func card_of(home: Dictionary) -> String:
 
 ## Why a job of WORK cannot be asked for now ([] it can). Phone review 2026-12-20 (C09): the player is the
 ## driver, so ŁUBER says what is in the way, never "no drivers".
+## `why` is what is on, in the map's own words (main.gd `_teleport_refusal`); without it a plain "not now".
 static func job_off(key: String, facts: Dictionary) -> Array:
+	var now: Array = facts.get("why", [])
+	if now.is_empty():
+		now = words("busy")
 	if key == "luber":
 		if bool(facts.get("can_ride", false)):
 			return []
-		return words("no_ride") if bool(facts.get("flying", false)) else words("busy")
+		return words("no_ride") if bool(facts.get("flying", false)) else now
 	if bool(facts.get("pin", {}).get("order", false)):
 		return words("order_on")
 	if facts.get("pin", {}).has("call_out"):
 		return words("race_on")
 	if facts.get("pin", {}).get("taken", false):
 		return words("way_on")
-	return words("busy") if bool(facts.get("busy", false)) else []
+	return now if bool(facts.get("busy", false)) else []
 
 
 ## One card of WORK: {"key", "colour", "title", "sub", "pay" ([] none), "who" (the passenger's face, ""), "ready"}.

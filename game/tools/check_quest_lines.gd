@@ -307,14 +307,29 @@ func _taken_pin(e: Array) -> void:
 	_expect("the track holds a taken order", track.order_on(order))
 	track.pin(stand)
 	_expect("a plain pin after the order ends its hold", not track.order_on(stand))
+	# A tour taken on the phone (F 2026-12-27: three calls and rides cut in on one drive to the bus).
+	var tour := stand.merged({"tour": true, "reach": Lines.TOUR_REACH})
+	track.pin(tour)
+	_expect("the way to a taken tour holds offers without being a food order", track.holds_offers(tour) and not track.order_on(tour))
+	track._order_ms -= int((Lines.ORDER_HOLD + 1.0) * 1000.0)
+	_expect("a forgotten tour lets go after ORDER_HOLD", not track.holds_offers(tour))
+	track.pin({})
+	_expect("offers still wait while the player stops at the bus", track.holds_offers({}))
+	track._boarding_ms = Time.get_ticks_msec()
+	_expect("offers come back when the player doesn't board", not track.holds_offers({}))
+	track.pin(stand)
+	_expect("a plain pin holds no offers", not track.holds_offers(stand))
+	var by: Vector2 = tour["at"] + Vector2(Lines.TOUR_REACH + 1.0, 0)
+	_expect("a taken tour stays pinned until the car is at the bus", not Lines.pin_reached(tour, by) and Lines.pin_reached(tour, tour["at"]))
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	_expect("main.gd draws the quest pin by Lines.pin_shows, not by its line", src.contains("Lines.pin_shows(quest_pin, flying)") \
 			and not src.contains("Lines.shows(int(quest_pin[\"line\"]), flying)"))
 	_expect("main.gd tests the pin's reach with `flying`", src.contains("Lines.pin_reached(quest_pin, Vector2(at_q.x, at_q.z), flying)"))
 	# 2026-12-11 review: the hold moved from `_free_block` into the director's automatic-offer gate,
 	# so rivals and ŁUBER see it too (check_rivals.gd and check_ride_play.gd play it).
-	_expect("the director holds the offers while an order is on", src.contains("Activities.new(func() -> bool: return tracking.order_on(quest_pin), _drop_food_pickup,"))
-	_expect("main.gd `quest_on` counts an order as quest focus", src.contains("activities.focus(_quest_running() or activities.automatic_offers_held(), missions)"))
+	_expect("the director holds the offers while an order is on", src.contains("Activities.new(func() -> bool: return tracking.holds_offers(quest_pin), _drop_food_pickup,"))
+	# Not `automatic_offers_held`: a taken tour holds offers too, and with focus its own bus and circle would hide.
+	_expect("main.gd `quest_on` counts an order and a waiting race as quest focus", src.contains("activities.focus(_quest_running() or tracking.order_on(quest_pin) or activities.awaited() != null, missions)"))
 
 
 ## G12 part 2: the lists' rules (quest_lines.gd `rows`, `far_text`, `pin_reached`).
