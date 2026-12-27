@@ -802,7 +802,8 @@ func _moment(row: String, m: Dictionary) -> void:
 			_put_at(c["at"])
 		if c.has("owed"):
 			g.stories._queue_owed(c["next"])
-		var by_itself: bool = c.has("asks") or not c.has("at") and not c.has("pressed")
+		# A circle takes the car away from a friend who stands at another place: then it may ask.
+		var by_itself: bool = c.has("asks") and row != "a friend at the car" or not c.has("at") and not c.has("pressed")
 		for i in int(took[name]) + MARGIN:
 			_pacing_open()
 			_make_due(c)
@@ -810,8 +811,8 @@ func _moment(row: String, m: Dictionary) -> void:
 			await process_frame
 			var now := _on()
 			# A circle's button for a car that stands there is the player's to press.
-			var only_button: bool = c.has("asks") and before.is_empty() and now.size() == 1 and now[0] == "%s button" % c["is"]
-			if now.size() > 1 or (now != before and not only_button and by_itself and m.has("keeps") and _moment_on(m, before)):
+			var harmless: bool = c.has("asks") and before.is_empty() and now.size() == 1 and now[0] == "%s button" % c["is"]
+			if now.size() > 1 or (now != before and not harmless and by_itself and m.has("keeps") and _moment_on(m, before)):
 				_fail("%s, %s" % [row, name], "%s became %s" % [before, now])
 				await _clear()
 				break
