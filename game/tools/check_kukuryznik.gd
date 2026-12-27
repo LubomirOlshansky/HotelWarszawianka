@@ -36,7 +36,9 @@ const Notebook := preload("res://scripts/notebook.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
+const RiderGlide := preload("res://scripts/rider_glide.gd")
 
 ## The rider situations and the radio's tags, each with at least this many lines.
 const TAGS := ["overtake", "gleba", "mama", "mob", "gang", "near_miss", "bump"]
@@ -72,6 +74,7 @@ func _run() -> void:
 	_check_rules()
 	_check_mesh()
 	_check_words()
+	_check_glide_uploads()
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	var book: Notebook = Notebook.new()
 	root.add_child(book)
@@ -570,7 +573,32 @@ func _check_overtake(life: Node3D, dlg: Fakes.Dialogue, graph: LaneGraph) -> voi
 	_summary["overtake"] = "%.0f km/h past a car at 29" % (top * 3.6)
 
 
-## 8. Every rider as he is drawn (the glides' rows), frame by frame, no car about.
+## 8. A pose change uploads once, then only while a row is sliding, turning or leaning.
+func _check_glide_uploads() -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	InstanceBuffers.prepare(mm)
+	mm.instance_count = 1
+	var glide := RiderGlide.new(mm)
+	var row := PackedFloat32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0])
+	var step := CityLife.MOVE_TICK
+	glide.to(row, 1, step)
+	_expect(not glide.frame(step * 0.5), "a new rider's slot uploaded again between steps")
+	row[12] = 1.0
+	glide.to(row, 1, step)
+	_expect(glide.shown()[12] == 1.0 and not glide.frame(step * 0.5), "a stationary rider's data needs one upload")
+	row[3] = 1.0
+	glide.to(row, 1, step)
+	_expect(glide.frame(step * 0.5) and is_equal_approx(glide.shown()[3], 0.5), "a moving rider uploads its halfway pose")
+	_expect(glide.frame(step * 0.5) and glide.shown()[3] == 1.0, "a moving rider uploads its final pose")
+	_expect(not glide.frame(step * 0.5), "a completed glide uploaded again")
+	row[2] = 0.5
+	glide.to(row, 1, step)
+	_expect(glide.frame(step * 0.5) and is_equal_approx(glide.shown()[2], 0.25), "a turn in place still uploads")
+
+
+## Every rider as he is drawn (the glides' rows), frame by frame, no car about.
 func _check_ride(life: Node3D) -> void:
 	veh = [Vector3.INF, 0.0, false, 0.0, 0.0]
 	life.set("_enc_t", 10000.0)
