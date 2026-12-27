@@ -33,6 +33,8 @@ const RAYS := [Vector2(1.0, 0.0), Vector2(0.7071, 0.7071), Vector2(0.866, -0.5)]
 var problems: Array[String] = []
 var _pos := PackedVector3Array()
 var _grid := {}   ## Vector2i cell -> triangle indexes
+## The middle of every mapped building, by its number; worked out once, since every house is held against all.
+var _centres: Array[Vector2] = []
 
 
 func _initialize() -> void:
@@ -131,12 +133,28 @@ func _selftest(marks) -> void:
 		problems.append("selftest: an open roof on %s was not found (ROOF probe blind)" % first["key"])
 	# 3. A slab 3 m off the front (the photo-front overlay that stood off its wall).
 	_pos = rec.pos.duplicate()
-	var e := (polys[0][1] - polys[0][0]).normalized()
-	var off := Vector2(e.y, -e.x)
-	var mid := (polys[0][0] + polys[0][1]) * 0.5
-	if Geometry2D.is_point_in_polygon(mid + off * 0.2, polys[0]):
-		off = -off
-	var far := mid + off * 3.0
+	# Off a wall with free space before it: the first wall of an L-shaped house can face its own yard.
+	var far := Vector2.ZERO
+	var free := -1.0
+	for i in polys[0].size():
+		var p := polys[0][i]
+		var q := polys[0][(i + 1) % polys[0].size()]
+		var e := (q - p).normalized()
+		var off := Vector2(e.y, -e.x)
+		var mid := (p + q) * 0.5
+		if Geometry2D.is_point_in_polygon(mid + off * 0.2, polys[0]):
+			off = -off
+		var gap := INF
+		for poly in polys:
+			if Geometry2D.is_point_in_polygon(mid + off * 3.0, poly):
+				gap = -1.0
+				break
+			for j in poly.size():
+				var near := Geometry2D.get_closest_point_to_segment(mid + off * 3.0, poly[j], poly[(j + 1) % poly.size()])
+				gap = minf(gap, near.distance_to(mid + off * 3.0))
+		if gap > free + 0.01:
+			free = gap
+			far = mid + off * 3.0
 	for v: Vector3 in [Vector3(far.x, 4.0, far.y), Vector3(far.x + 0.5, 4.0, far.y), Vector3(far.x, 5.0, far.y)]:
 		_pos.append(v)
 	if _out(polys, top + OVER_TOP + 3.0).is_empty():
@@ -164,6 +182,12 @@ func _judge(marks, key: String, s: Dictionary, rec: MeshProbe.Recorder, f: Dicti
 	var look: Dictionary = s["look"]
 	var attic: Dictionary = look.get("attic", {})
 	var rise := float(attic.get("rise", look.get("roof_rise", 3.0) if look.get("roof_shape", "flat") == "mansard" else 0.0))
+	# A villa's own hip and a pitched roof (LoD2's ridge over its eave) are roof, not a plant room: OUT counts from their ridge.
+	rise = maxf(rise, float((look.get("villa", {}) as Dictionary).get("roof", {}).get("hip", 0.0)))
+	if look.get("roof_shape", "flat") == "pitched":
+		for part: Dictionary in s["parts"]:
+			if float(part.get("eave", 0.0)) > 2.5:
+				rise = maxf(rise, clampf(float(part.get("ridge", 0.0)) - float(part["eave"]), 0.0, 6.0))
 	var polys: Array[PackedVector2Array] = []
 	var tops: Array[float] = []
 	var stepped_polys: Array[PackedVector2Array] = []
@@ -262,12 +286,16 @@ func _cover(marks, key: String, s: Dictionary, buildings: Array) -> void:
 		if not marks.replaces(box.get_center()):
 			problems.append("%s: a LoD2 run boxed like part at %s is still drawn (box centre not covered)" % [key, box.get_center().round()])
 	var zone_box: Rect2 = s["box"]
-	for bld: Dictionary in buildings:
-		var p: Array = bld["p"]
-		if p.size() < 6 or own.has(str(p.slice(0, 4))):
+	if _centres.is_empty():
+		for bld: Dictionary in buildings:
+			_centres.append(marks._centre(_pts(bld["p"])) if (bld["p"] as Array).size() >= 6 else Vector2(INF, INF))
+	var reach := zone_box.grow(1.0)
+	for i in buildings.size():
+		var c := _centres[i]
+		if not reach.has_point(c):
 			continue
-		var c: Vector2 = marks._centre(_pts(p))
-		if not zone_box.grow(1.0).has_point(c):
+		var p: Array = buildings[i]["p"]
+		if own.has(str(p.slice(0, 4))):
 			continue
 		var in_house := false
 		for o in outlines:

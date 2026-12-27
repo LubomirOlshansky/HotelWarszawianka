@@ -224,8 +224,12 @@ func _s30_flats(g: float) -> void:
 		for k in bays:
 			var u := (k + 0.5) * bw
 			if f < S30_FLOORS - 1 and (k + f + f / 2) % 2 == 0:
-				kit_loggia(u, y, S30_FLOOR - 0.25, bw * 0.47, Rail.SOLID, S30_CREAM.darkened(0.06), S30_CREAM)
-				_kquad(u - bw * 0.48, u + bw * 0.48, y - 0.2, y + 0.24, 0.2, S30_BROWN)
+				# From above the cream balconies, laid like bricks, are what the slab is known by: each is
+				# one closed box over its brown slab, with the dark recess and the door's glass behind.
+				_kquad(u - bw * 0.47, u + bw * 0.47, y + 0.9, y + S30_FLOOR - 0.3, 0.035, S30_CREAM.darkened(0.5))
+				kit_panes([u], [y + 0.95], bw * 0.55, 1.4, PAL_GLASS_DARK, 0.07)
+				_kbox(u - bw * 0.48, u + bw * 0.48, -0.05, 0.7, y - 0.05, y + 1.0, S30_CREAM.lightened(0.2))
+				_kquad(u - bw * 0.48, u + bw * 0.48, y - 0.2, y + 0.1, 0.74, S30_BROWN)
 			else:
 				windows.append(u)
 		kit_panes(windows, [y + 0.85], 2.1, 1.4, PAL_GLASS_DARK)
