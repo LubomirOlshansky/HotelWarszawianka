@@ -55,12 +55,14 @@ static func night_of(local: Dictionary) -> Array:
 	return [int(d["year"]), int(d["month"]), int(d["day"])]
 
 
-## The night the lights follow: the real one in Warsaw (`real`, a datetime dict), not the game
-## clock's. A normal launch dates the game clock to this week's Friday (time_of_day.gd
-## start_clock), so from Sunday 27 December 2026 the Palace still showed Christmas. --date=
-## (`forced`, YYYYMMDD) keeps the game's own date (`game`), for shots and tests.
-static func lights_night(game: Dictionary, real: Dictionary, forced: int) -> Array:
-	return night_of(game if forced > 0 else real)
+## The night the lights follow: the real one in Warsaw (at `utc`), not the game clock's. A normal
+## launch dates the game clock to this week's Friday (time_of_day.gd start_clock), so from Sunday
+## 27 December 2026 the Palace still showed Christmas. --date= (`forced`, YYYYMMDD) keeps the
+## game's own date (`game`), for shots and tests.
+static func lights_night(game: Dictionary, forced: int, utc := Time.get_unix_time_from_system()) -> Array:
+	if forced > 0:
+		return night_of(game)
+	return night_of(Time.get_datetime_dict_from_unix_time(int(utc) + TimeOfDay.warsaw_offset(utc)))
 
 
 ## The shader's parameters for an event row ({} is the gold): mode, colour a, colour b, cycle.

@@ -40,10 +40,10 @@ func _init() -> void:
 	# The calendar is the real one: a game clock dated to Friday 25 December must not keep
 	# Christmas on the Palace on the 27th; --date= (shots) keeps the game's date.
 	var game := {"year": 2026, "month": 12, "day": 25, "hour": 21, "minute": 0, "second": 0}
-	var real := {"year": 2026, "month": 12, "day": 27, "hour": 21, "minute": 0, "second": 0}
-	if Lights.lights_night(game, real, 0) != [2026, 12, 27]:
+	var utc := Time.get_unix_time_from_datetime_string("2026-12-27T20:00:00")
+	if Lights.lights_night(game, 0, utc) != [2026, 12, 27]:
 		bad.append("the Palace's lights follow the game clock's date, not the real one")
-	if Lights.lights_night(game, real, 20261225) != [2026, 12, 25]:
+	if Lights.lights_night(game, 20261225, utc) != [2026, 12, 25]:
 		bad.append("--date= no longer sets the Palace's lights")
 	var src := FileAccess.get_file_as_string("res://shaders/building.gdshader")
 	bad.append_array(_events_keep_shape(src))
