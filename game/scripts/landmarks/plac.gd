@@ -1716,7 +1716,7 @@ const METRO_GLASS := Color("#4a6b76")
 const METRO_SKY_GLASS := Color("#93b4bb")
 const METRO_SLAB := Color("#3f4347")
 const METRO_SOFFIT := Color("#30353a")
-const METRO_SLOT := Color("#cfd9dc")
+const METRO_SLOT := Color("#b9c8ce")
 const METRO_STONE := Color("#cdc6b8")
 const METRO_SILVER := Color("#b9c0c3")
 const METRO_ROOF := Color("#5e6163")
@@ -1840,7 +1840,8 @@ func _metro_street(ring: PackedVector2Array, exits: PackedVector2Array) -> void:
 		kit_flat(0.0)  # Profile: office_rows
 		if gate:
 			kit_curtain_grid(0.0, w, [_g + METRO_GATE_H, _g + 11.25, _g + 16.05, _g + METRO_H],
-					maxi(1, roundi(w / 2.1)), METRO_SLOT, METRO_SILVER, [], M_GLASS, 0.055, 0.07, true)
+					maxi(1, roundi(w / 2.1)), METRO_SLOT, METRO_SILVER, [],
+					pack_pane(PANE_OFFICE_ROOM, 0.12, 0.75), 0.055, 0.07, true)
 			_collide_span(PackedVector2Array([a, b]), _g + METRO_GATE_H, _g + METRO_H, false)
 		else:
 			var glass := METRO_GLASS.lightened(0.055) if _b.y > 0.3 else METRO_GLASS

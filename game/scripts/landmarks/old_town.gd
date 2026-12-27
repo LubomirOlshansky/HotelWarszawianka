@@ -8677,7 +8677,7 @@ func _pj_atrium(u0: float, u1: float, v0: float, v1: float, g: float) -> void:
 	_prism(gable, g + PJ_WELL_H, g + 19.4, PJ_WALL, PJ_ROOF, M_STONE, M_STONE)
 	_lbox(cu, v1 + 0.6, hw * 0.5, 1.5, g + 19.4, g + 20.5, PJ_PLANT, M_STONE, PJ_PLANT.darkened(0.2))
 	var glass := kit_ccw(_lpoly([[cu - 3.1, v0], [cu + 3.1, v0], [cu + 3.1, face], [cu - 3.1, face]]))
-	_prism(glass, g + PJ_WELL_H, g + 13.4, PJ_GLASS.lightened(0.2), PJ_GLASS.lightened(0.32), M_STONE, M_STONE)
+	_prism(glass, g + PJ_WELL_H, g + 13.4, PJ_GLASS, PJ_GLASS.darkened(0.18), M_STONE, M_STONE)
 	for k in 5:
 		var v := lerpf(v0 + 0.6, face - 0.6, k / 4.0)
 		_lbox(cu, v, 3.1, 0.09, g + 13.38, g + 13.5, PJ_TRIM)

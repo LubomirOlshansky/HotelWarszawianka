@@ -533,13 +533,14 @@ func _opera_portico() -> void:
 		relief.append(Vector4(40.28 + u * 2.15, g + 7.55, 0.66, -1.0 if u % 3 else 1.0))
 	kit_figure_relief(relief, OPERA_RELIEF)
 	var stoop := _opera_rect(41.25, 57.38, -157.65, -145.51)
-	_prism(stoop, _opera_base(stoop), g + 0.38, OPERA_BASE, OPERA_WALL, M_STONE, M_STONE)
-	_collide_span(stoop, _opera_base(stoop), g + 0.38)
+	# The ground falls to the east: a higher step would stand at bumper height there, with no top to stop a car.
+	_prism(stoop, _opera_base(stoop), g + 0.28, OPERA_BASE, OPERA_WALL, M_STONE, M_STONE)
+	_collide_span(stoop, _opera_base(stoop), g + 0.28)
 	for p: Vector2 in OPERA_PORCH:
-		_opera_solid_post(96.4 - p.x, -p.y, 0.48, g + 0.34, g + 7.34, Order.ARCADE)
+		_opera_solid_post(96.4 - p.x, -p.y, 0.48, g + 0.24, g + 7.34, Order.ARCADE)
 	for u: float in [42.46, 56.28]:
 		var pier := _opera_rect(u - 0.64, u + 0.64, -156.54, -154.99)
-		_prism(pier, g + 0.34, g + 7.36, OPERA_WALL, Color.TRANSPARENT, M_STONE)
+		_prism(pier, g + 0.24, g + 7.36, OPERA_WALL, Color.TRANSPARENT, M_STONE)
 		_collide(pier)
 	for p: Vector2 in OPERA_NW_ORDER:
 		kit_column(96.4 - p.x, -p.y, g + 8.65, g + 20.25, OPERA_TRIM, 0.50,

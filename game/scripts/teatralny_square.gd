@@ -5,10 +5,10 @@ extends "res://scripts/place.gd"
 const Kit := preload("res://scripts/place_kit.gd")
 const Models := preload("res://scripts/models.gd")
 const Props := preload("res://scripts/props.gd")
-const Street := preload("res://scripts/street_parts.gd")
 
-const WEST_BUS := Vector2(-759.1, -1008.5)
-const WEST_NORTH := Vector2(-0.479, -0.878)
+const WEST_BUS := Vector2(-761.9, -1002.5)
+const WEST_NORTH := Vector2(-0.235, -0.972)
+const EAST_BUS := Vector2(-752, -1010)
 const EAST_NORTH := Vector2(-0.236, -0.972)
 const TERRACE_START := Vector2(-848, -991)
 const TERRACE_END := Vector2(-824, -1008)
@@ -36,8 +36,13 @@ const WALK := {"thigh_l": Vector3(22, 0, -3), "thigh_r": Vector3(-19, 0, 3),
 const CUP := {"upper_r": Vector3(22, 0, 0), "fore_r": Vector3(67, 0, 0)}
 const PHOTO := {"upper_r": Vector3(80, 0, -8), "fore_r": Vector3(15, 0, 0), "long_hair": true}
 
+## The race street kit, loaded only while this place is built: preloaded, its 2,400 lines would join
+## the launch's first compile and cost 24 MB there (check_load_memory.gd).
+var _street: GDScript
+
 
 func build() -> void:
+	_street = load("res://scripts/street_parts.gd")
 	_pour_area(_bus_loop, WEST_BUS, "FochaBusLoop")
 	_pour_area(_opera_terrace, TERRACE_START, "FochaTerrace")
 	_pour_area(_opera_front, PORCH, "OperaArrival")
@@ -98,21 +103,20 @@ func _figure(st: SurfaceTool, xf: Transform3D, coat: Color, trousers: Color, pos
 			st.add_vertex(xf * (person.pos[j] * scale))
 
 
+## One bus waits by the island and two in line along the garden, all behind the zebras.
 ## [Description, centre, heading], the same frames used by the bus models and the lane check.
 static func standing() -> Array:
 	return [
 		["west articulated bus", WEST_BUS, WEST_NORTH],
-		["west standard bus", WEST_BUS + WEST_NORTH * 16.8, WEST_NORTH],
-		["east articulated bus", Vector2(-752, -1010), EAST_NORTH],
+		["first east articulated bus", EAST_BUS, EAST_NORTH],
+		["second east articulated bus", EAST_BUS - EAST_NORTH * 19.6, EAST_NORTH],
 	]
 
 
 func _bus_loop(st: SurfaceTool) -> void:
-	var buses := standing()
-	for i in buses.size():
-		var bus: Array = buses[i]
+	for bus: Array in standing():
 		var xf := _face(bus[1], bus[2], 0.06)
-		var model := Models.bus_shape(Models.BUS_SOLO if i == 1 else Models.BUS_ARTIC, false, true)
+		var model := Models.bus_shape(Models.BUS_ARTIC, false, true)
 		for k in range(0, model.pos.size(), 3):
 			if model.pos[k] == model.pos[k + 1]:
 				continue
@@ -154,7 +158,7 @@ func _opera_terrace(st: SurfaceTool) -> void:
 	Props._xbox(st, waiter, Vector3(0, 0.9, -0.16), Vector3(0.4, 0.52, 0.06), INK)
 	Props.serving_tray(st, waiter * Vector3(0.29, 1.35, -0.37))
 	for p: Vector2 in [TERRACE_START - axis * 2.65, TERRACE_END + axis * 2.65]:
-		Street.stand(st, _along(p, axis, 0.07).scaled_local(Vector3(0.66, 0.66, 1.1)), "planters", 2.6, AUTUMN[0])
+		_street.stand(st, _along(p, axis, 0.07).scaled_local(Vector3(0.66, 0.66, 1.1)), "planters", 2.6, AUTUMN[0])
 
 
 func _warm_lamp(st: SurfaceTool, xf: Transform3D, foot: Vector3) -> void:
@@ -176,7 +180,8 @@ func _opera_front(st: SurfaceTool) -> void:
 	for s: float in [-1.0, 1.0]:
 		var edge := PORCH + cross * (1.49 * s)
 		var last := Vector3.ZERO
-		for i in 6:
+		# Four posts: a longer line over the pavement reads as a wall that a car drives through.
+		for i in 4:
 			var p := edge + PORCH_OUT * (1.15 + i * 2.35)
 			var post := _along(p, PORCH_OUT, 0.07)
 			Props._xbox(st, post, Vector3(0, 0.47, 0), Vector3(0.085, 0.88, 0.085), BRASS)
@@ -191,7 +196,7 @@ func _opera_front(st: SurfaceTool) -> void:
 					Kit.face(st, [sag, peg, peg + up, sag + up], normal, WINE)
 			last = peg
 		var poster := PORCH + cross * (5.8 * s) + PORCH_OUT * 3.2
-		Street.stand(st, _along(poster, cross, 0.07), "column", 1.3,
+		_street.stand(st, _along(poster, cross, 0.07), "column", 1.3,
 				Color("#a34c40") if s < 0.0 else Color("#547487"))
 		var banner := PORCH + cross * (8.3 * s) + PORCH_OUT * 1.6
 		_flag(st, _along(banner, cross * s, 0.06), 5.6, [WINE])
@@ -274,7 +279,7 @@ func _arcade_yard(st: SurfaceTool) -> void:
 	for i in 2:
 		_bin(st, shelter * Transform3D(Basis.IDENTITY, Vector3(i * 0.98 - 0.49, 0, -0.15)),
 				Color("#536c48") if i == 0 else Color("#485968"))
-	Street.stand(st, _along(Vector2(-801.3, -1094.8), Vector2.DOWN, 0.09), "scooters", 0.85, Color("#ceac48"))
+	_street.stand(st, _along(Vector2(-801.3, -1094.8), Vector2.DOWN, 0.09), "scooters", 0.85, Color("#ceac48"))
 	Props.add_long_bench(st, _along(Vector2(-801.7, -1067.0), Vector2.UP, 0.09), 1.8)
 	var frame := _along(Vector2(-792.5, -1085.5), Vector2.DOWN, 0.09)
 	for x: float in [-1.35, 1.35]:
@@ -358,7 +363,7 @@ func _garden_yard(st: SurfaceTool) -> void:
 		for u: float in [-15.8, -5.3, 5.3, 15.8]:
 			var bed := GARDEN + axis * u + cross * side * 2.7
 			_patch(st, bed, axis, Vector2(4.7, 1.95), Color("#718250"), 0.075)
-			Street.stand(st, _along(bed + cross * side * 1.58, axis).scaled_local(Vector3(1, 0.56, 0.82)),
+			_street.stand(st, _along(bed + cross * side * 1.58, axis).scaled_local(Vector3(1, 0.56, 0.82)),
 					"hedge", 8.9, AUTUMN[0])
 			for i in 3:
 				var p := bed + axis * ((i - 1) * 2.5) - cross * side * 0.5
@@ -440,7 +445,7 @@ func _flats(st: SurfaceTool) -> void:
 	for spec: Vector2 in [Vector2(2.5, 5.0), Vector2(53, 8.0), Vector2(63.5, 8.0), Vector2(74, 8.0)]:
 		var p := FLATS + axis * spec.x + cross * 4.7
 		_patch(st, p, axis, Vector2(spec.y * 0.5, 2.8), Color("#747b4f"), 0.06)
-		Street.stand(st, _along(p + cross * 2.6, axis).scaled_local(Vector3(1, 0.66, 0.76)),
+		_street.stand(st, _along(p + cross * 2.6, axis).scaled_local(Vector3(1, 0.66, 0.76)),
 				"hedge", spec.y, AUTUMN[0])
 		for i in 3:
 			var b := p + axis * ((i - 1) * spec.y * 0.28) + cross * 1.35
