@@ -2053,7 +2053,7 @@ func _kit() -> void:
 	director.finished = hud.messages.finished
 	director.add(a)
 	# PT-72: a real blocker can expire a DEV request, and a press from the air is refused.
-	main.moments.state = Main.CameraShots.OPEN
+	main.moments.state = Main.CameraShots.FLY
 	a._ask_in()
 	a._idle_tick(21.0)
 	main.moments.state = Main.CameraShots.IDLE
@@ -2082,7 +2082,7 @@ func _kit() -> void:
 			or hud._toast.text != Lang.pick(str(words[0]), str(words[1])):
 		_fail("PT-72: the blocked DEV press did not wait and show its queue toast when the HUD returned")
 	hud.hide_card()
-	main.moments.state = Main.CameraShots.OPEN
+	main.moments.state = Main.CameraShots.FLY
 	hud.messages.tick(19.0, Messages.FREE)
 	a._idle_tick(19.0)
 	if not a.idle() or a.start_blocker.call() != "loading, camera moment or chase" or hud.messages.spaced() or director.may_start(a):
@@ -2103,7 +2103,7 @@ func _kit() -> void:
 	if not a.inside():
 		_fail("PT-72: the DEV press waited for the finish cooldown")
 	a.finish()
-	main.moments.state = Main.CameraShots.OPEN
+	main.moments.state = Main.CameraShots.FLY
 	a._flag_start_pending = true  # the flag's timer has elapsed
 	a._idle_tick(0.1)
 	if not a.idle():

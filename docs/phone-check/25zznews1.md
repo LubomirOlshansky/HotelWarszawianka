@@ -1,0 +1,2 @@
+part: 1
+| 25zznews1 | On a weak phone (the Nothing Phone) install the build fresh and let the first loading run with the sound on, then do it again and tap SKIP | the host's voice never stutters or stops in a sentence, the pictures never go black, the four items fit in the loading, the first loading takes no longer than on the last build, and the camera's move to the car is smooth | docs/plans/2026-12-26-morning-news-opening.md |

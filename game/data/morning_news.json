@@ -1,0 +1,38 @@
+{
+	"_note": "The morning news of the first launch (scripts/morning_news.gd; docs/plans/2026-12-26-morning-news-opening.md). `items` in the order they are read: `id` names the picture (art/news/ID_bg.webp and a cut-out ID_N.webp for each of `layers`) and the voice (audio/news/ID_pl.ogg, ID_en.ogg); `place` and `words` [pl, en], the words as they are spoken; `side` where the words stand; `focus` the pixel of the picture kept in the middle. A layer: `at` its corner in the picture, `from` and `to` [x, y in pixels off that place, scale] over the item, `bob` [pixels, times a second], `pop` [second, seconds] comes up quickly and stays. `puffs` [how many, seconds] the layer again and again along its way (smoke), `flash` [times a second, share of a turn] shines and goes out (blue lights). `skip` the button. `landing`: the last line over the real street (opening_audio.gd) and the `place` in words there; `after` the item it answers, `alone` for whoever did not hear that one.",
+	"skip": ["POMIŃ", "SKIP"],
+	"items": [
+		{"id": "heli", "side": "right", "focus": [780, 360],
+			"place": ["Pałac Kultury", "Palace of Culture"],
+			"words": ["Dzień dobry, Warszawo!\nKoło Pałacu leci Tesło. Na linie.", "Good morning, Warsaw! A Tesło just\nflew past the Palace. On a rope."],
+			"layers": [
+				{"at": [100, 195], "from": [-80, -66, 1], "to": [100, -114, 1], "bob": [5, 0.35]}]},
+		{"id": "boars", "side": "left", "focus": [780, 410],
+			"place": ["Plac Zamkowy", "Castle Square"],
+			"words": ["Dziki wyszły na Starówkę.\nZwiedzają bez przewodnika.", "Wild boars in the Old Town.\nSightseeing, no guide."],
+			"layers": [
+				{"at": [569, 303], "from": [0, 0, 1], "to": [0, 0, 1], "bob": [2, 0.6]},
+				{"at": [502, 464], "from": [-110, -26, 1], "to": [70, 16, 1], "bob": [4, 2.4]}]},
+		{"id": "narodowy", "side": "right", "focus": [780, 470],
+			"place": ["Stadion Narodowy", "National Stadium"],
+			"words": ["Nad Narodowym dym.\nSpokojnie, to tylko opony.", "Smoke over the National Stadium.\nRelax, it's only tyres."],
+			"layers": [
+				{"at": [742, 488], "from": [-34, -10, 1], "to": [26, 8, 1], "bob": [1, 3]},
+				{"at": [674, 430], "from": [0, 0, 0.3], "to": [-120, -330, 1.7], "puffs": [6, 6.0]},
+				{"at": [674, 430], "from": [0, 0, 0.3], "to": [-60, -230, 1.2], "puffs": [5, 4.6]}]},
+		{"id": "police", "side": "left", "focus": [780, 410],
+			"place": ["Rondo de Gaulle'a", "De Gaulle Roundabout"],
+			"words": ["Pod Palmą policja goni małe czerwone\nauto. Podobno wiezie kebaba.", "Police are chasing a small red car round\nthe Palm. Witnesses mention a kebab."],
+			"layers": [
+				{"at": [639, 253], "from": [45, -6, 1], "to": [-70, 9, 1], "bob": [1.2, 5]},
+				{"at": [714.2438016528926, 234.08264462809916], "from": [45, -6, 1], "to": [-70, 9, 1], "bob": [1.2, 5], "flash": [2.2, 0.5]},
+				{"at": [727.3402777777778, 252.14930555555554], "from": [45, -6, 1], "to": [-70, 9, 1], "bob": [1.2, 5], "flash": [2.2, 1.0]},
+				{"at": [497, 344], "from": [90, -32, 1], "to": [-60, 21, 1], "bob": [1.2, 5]},
+				{"at": [559.5935251798561, 336.6151079136691], "from": [90, -32, 1], "to": [-60, 21, 1], "bob": [1.2, 5], "flash": [2.2, 0.25]},
+				{"at": [579.5487804878048, 350.3577235772358], "from": [90, -32, 1], "to": [-60, 21, 1], "bob": [1.2, 5], "flash": [2.2, 0.75]},
+				{"at": [357, 429], "from": [100, -60, 1], "to": [-60, 36, 1], "bob": [1.2, 5]}]}],
+	"landing": {"after": "police", "id": "landing", "alone": "landing_alone",
+		"place": ["Śródmieście · Marszałkowska", "Marszałkowska Street, the centre"],
+		"words": ["A to małe czerwone auto? Stoi na Marszałkowskiej. Miłego dnia!", "And that small red car? It's on Marszałkowska. Have a nice day!"],
+		"words_alone": ["Dzień dobry, Warszawo! Miłego dnia!", "Good morning, Warsaw! Have a nice day!"]}
+}

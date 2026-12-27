@@ -1,179 +1,118 @@
 extends SceneTree
-## The opening flyover (camera_shots.gd `open_view`, docs/design/opening-flyover.md), without the
-## map. Samples the flight at 60 frames a second for a car at the guide's start (First10.START,
-## facing START_HEADING, the follow camera at -30°, 80 m) and checks that:
-## - it is short: OPEN_TIME between 5 and 13 s (the morning, 2026-11-16: as long as the host's
-##   line), the caption inside it;
-## - it starts on the first key (the Palace, its size) and ends exactly on the follow view (the
-##   same transform and size: no cut at the hand-off);
-## - it is smooth: no frame moves the view's centre more than MAX_STEP m, turns it more than
-##   MAX_TURN degrees or zooms it more than MAX_ZOOM; the first and last frames barely move
-##   (eased at both ends);
-## - the zoom only goes in (the size never grows), and the view's centre never dips under the
-##   ground;
-## - a start facing the other way still turns the short way round (no spin);
-## - the morning (time_of_day.gd `morning`, F 2026-11-16), for every colour look: it starts on the
-##   Night look and ends exactly on the Day look; the lights only go down and the daylight only up;
-##   no frame changes the lights by more than MAX_LIGHT_STEP (a pop); the shadows are off while the
-##   view is wider than SHADOW_WIDE m (no costlier frame than the old day flight had) and fully on
-##   from the sunrise; the stages come in the host's order (night through her greeting, the lamps
-##   going down by the end of her weather line, the sunrise during the Marszałkowska line, the day
-##   by her last sentence).
+## The first launch's landing and every launch's fly-in (camera_shots.gd, docs/design/first-scene.md), without the map: a real
+## CameraShots with its Phantom Camera host flies to a car at the guide's start (First10.START, the follow camera at -30°,
+## 80 m) at 60 frames a second. It checks that:
+## - the move is light (F 2026-12-26: the 12 s flight over the Palace ate weak phones): 2 to 4 s, never a view wider than
+##   MAX_VIEW m, and the first view already shows the car;
+## - it ends exactly on the follow view (no cut at the hand-over), the way there is smooth and the zoom only goes one way;
+## - the landing's words come and go inside it; the plain fly-in has none;
+## - a tap brings the car within SKIP_TIME, and `ended` comes once either way, with the landing's name;
+## - the streamer is asked for the landing's first view only when the opening is due;
+## - the last line fits the news: it answers its item only for a player who heard that one, and both languages have the words.
 ##   godot --headless --path game --script res://tools/check_opening.gd
 
 const Shots := preload("res://scripts/camera_shots.gd")
 const First10 := preload("res://scripts/first10.gd")
+const OpeningAudio := preload("res://scripts/opening_audio.gd")
 const FPS := 60.0
-const MAX_STEP := 6.0
-const MAX_TURN := 1.5
+const FOLLOW := 80.0
+const MAX_VIEW := 110.0
+## A frame at the middle of the move: the view's centre (m) and its size (a share) change by no more.
+const MAX_STEP := 1.0
 const MAX_ZOOM := 0.03
-const TimeOfDay := preload("res://scripts/time_of_day.gd")
-const Grades := preload("res://scripts/grades.gd")
-const MAX_LIGHT_STEP := 0.02
-## The old flight ran the day's shadows at its widest view, 420 m: the morning's never come on wider.
-const SHADOW_WIDE := 420.0
-## The host's line (opening_audio.gd): her greeting ends at 1.6 s, the weather at 5.0, the
-## Marszałkowska line at 9.3.
-const GREETING_END := 1.6
-const WEATHER_END := 5.0
-const MARSZ_END := 9.3
 
 var _problems := 0
+var _ended: Array[String] = []
 
 
 func _init() -> void:
-	if Shots.OPEN_TIME < 5.0 or Shots.OPEN_TIME > 13.0:
-		_fail("OPEN_TIME %.1f s is outside 5-13 s" % Shots.OPEN_TIME)
-	if Shots.CAPTION_IN < 0.0 or Shots.CAPTION_OUT > Shots.OPEN_TIME - 1.0 or Shots.CAPTION_IN >= Shots.CAPTION_OUT:
-		_fail("the caption (%.1f-%.1f s) must sit inside the flight and go a second before it ends"
-				% [Shots.CAPTION_IN, Shots.CAPTION_OUT])
-	_fly(First10.START_HEADING, "the guide's start")
-	_fly(First10.START_HEADING + 180.0, "a start facing south")
-	_fly(First10.START_HEADING - 360.0, "the same heading a turn round")
-	for g in Grades.SETTING:
-		_morning(g)
-	if _problems == 0:
-		print("opening: OK (%.1f s, %d frames, %.0f m → 80 m)" % [Shots.OPEN_TIME,
-				int(Shots.OPEN_TIME * FPS), float(Shots.OPEN_KEYS[0]["size"])])
-		quit(0)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_expect(Shots.FLY_SIZE <= MAX_VIEW, "the fly-in starts from a %.0f m view, wider than %.0f" % [Shots.FLY_SIZE, MAX_VIEW])
+	for s: float in [Shots.OPEN_TIME, Shots.FLY_TIME]:
+		_expect(s >= 2.0 and s <= 4.0, "the move takes %.1f s, not 2 to 4" % s)
+	await _fly(true, false)
+	await _fly(false, false)
+	await _fly(true, true)
+	_line()
+	print("opening: OK (%.1f s from a %.0f m view)" % [Shots.OPEN_TIME, Shots.FLY_SIZE] if _problems == 0 else "opening: %d problem(s)" % _problems)
+	quit(0 if _problems == 0 else 1)
+
+
+func _fly(first_launch: bool, skipped: bool) -> void:
+	var label := ("the landing" if first_launch else "the fly-in") + (", skipped" if skipped else "")
+	var world := Node3D.new()
+	root.add_child(world)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	world.add_child(cam)
+	var shots := Shots.new()
+	world.add_child(shots)
+	shots.setup(cam, world)
+	_ended.clear()
+	shots.ended.connect(func(what: String) -> void: _ended.append(what))
+	await process_frame
+	await process_frame
+	var car := Vector3(First10.START.x, 2.0, First10.START.y)
+	var heading := deg_to_rad(First10.START_HEADING)
+	var ahead := -Basis(Vector3.UP, heading).z
+	var basis := Basis.from_euler(Vector3(deg_to_rad(-30.0), heading, 0.0))
+	var home := Transform3D(basis, car + basis.z * Shots._distance(FOLLOW))
+	if first_launch:
+		shots.opening(car, ahead, First10.START_HEADING, -30.0, FOLLOW, PackedStringArray(["Śródmieście", "the centre"]))
 	else:
-		print("opening: %d problem(s)" % _problems)
-		quit(1)
+		shots.fly_in(car, ahead, First10.START_HEADING, -30.0, FOLLOW)
+	var frames := 0
+	var seen := 0.0
+	var words := 0.0
+	var prev := {}
+	while _ended.is_empty() and frames < 600:
+		shots.frame(home, FOLLOW, 1.0 / FPS)
+		if shots._pending.is_valid():
+			continue  # the host finds its views first
+		frames += 1
+		seen = maxf(seen, cam.size)
+		if shots._caption_box != null:
+			words = maxf(words, shots._caption_box.modulate.a)
+		if prev.is_empty():
+			var side := (car - cam.global_position)
+			_expect(absf(side.dot(cam.global_basis.y)) < cam.size * 0.5, "%s: the car is not in the first view" % label)
+		elif not skipped:
+			_expect((cam.global_position - (prev["at"] as Vector3)).length() < MAX_STEP + absf(cam.size - float(prev["size"])) * 6.0,
+					"%s: frame %d jumps %.1f m" % [label, frames, (cam.global_position - (prev["at"] as Vector3)).length()])
+			_expect(absf(log(cam.size / float(prev["size"]))) < MAX_ZOOM and cam.size <= float(prev["size"]) + 0.001,
+					"%s: frame %d zooms from %.2f to %.2f m" % [label, frames, prev["size"], cam.size])
+		prev = {"at": cam.global_position, "size": cam.size}
+		if skipped and frames == int((Shots.SKIP_GRACE + 0.2) * FPS):
+			shots.skip()
+	var took := frames / FPS
+	var want := Shots.SKIP_GRACE + 0.2 + Shots.SKIP_TIME if skipped else (Shots.OPEN_TIME if first_launch else Shots.FLY_TIME)
+	_expect(absf(took - want) < 0.1, "%s: %.2f s, not %.2f" % [label, took, want])
+	_expect(_ended.size() == 1 and _ended[0] == ("opening" if first_launch else "fly-in"), "%s: ended said %s" % [label, _ended])
+	_expect(cam.global_position.distance_to(home.origin) < 0.05 and absf(cam.size - FOLLOW) < 0.05,
+			"%s: it ends %.2f m and %.2f m of view off the follow camera" % [label, cam.global_position.distance_to(home.origin), cam.size - FOLLOW])
+	_expect(seen <= MAX_VIEW, "%s: the view grows to %.0f m" % [label, seen])
+	_expect((words > 0.99) == (first_launch and not skipped) or skipped, "%s: the words reach %.2f" % [label, words])
+	_expect(shots._caption_box == null, "%s: the words stay after the landing" % label)
+	print("opening: %s: %.2f s, widest view %.0f m" % [label, took, seen])
+	world.free()
 
 
-func _fly(heading: float, label: String) -> void:
-	var ground := 2.0
-	var car := Vector3(First10.START.x, ground, First10.START.y)
-	var follow_size := 80.0
-	var basis := Basis.from_euler(Vector3(deg_to_rad(-30.0), deg_to_rad(heading), 0.0))
-	var follow_xf := Transform3D(basis, car + basis.z * Shots._distance(follow_size))
-	var frames := int(ceil(Shots.OPEN_TIME * FPS))
-	var first: Dictionary = Shots.open_view(0.0, ground, heading, follow_xf, follow_size)
-	var key: Dictionary = Shots.OPEN_KEYS[0]
-	var at: Vector2 = key["at"]
-	var f0: Vector3 = first["focus"]
-	if Vector2(f0.x, f0.z).distance_to(at) > 0.01 or absf(float(first["size"]) - float(key["size"])) > 0.01:
-		_fail("%s: the first frame is not on the first key (%s, %.1f m)" % [label, f0, first["size"]])
-	var last: Dictionary = Shots.open_view(1.0, ground, heading, follow_xf, follow_size)
-	var lxf: Transform3D = last["xf"]
-	if lxf.origin.distance_to(follow_xf.origin) > 0.01 or absf(float(last["size"]) - follow_size) > 0.01 \
-			or not _same_basis(lxf.basis, follow_xf.basis):
-		_fail("%s: the last frame is not the follow view (a cut at the hand-off)" % label)
-	var prev := first
-	var worst_step := 0.0
-	var worst_turn := 0.0
-	var worst_zoom := 0.0
-	for i in range(1, frames + 1):
-		var v: Dictionary = Shots.open_view(float(i) / frames, ground, heading, follow_xf, follow_size)
-		var pf: Vector3 = prev["focus"]
-		var vf: Vector3 = v["focus"]
-		var step := pf.distance_to(vf)
-		var pxf: Transform3D = prev["xf"]
-		var vxf: Transform3D = v["xf"]
-		var turn := rad_to_deg((-pxf.basis.z).angle_to(-vxf.basis.z))
-		var zoom := absf(log(float(v["size"]) / float(prev["size"])))
-		worst_step = maxf(worst_step, step)
-		worst_turn = maxf(worst_turn, turn)
-		worst_zoom = maxf(worst_zoom, zoom)
-		if float(v["size"]) > float(prev["size"]) + 0.001:
-			_fail("%s: frame %d zooms out (%.1f → %.1f m)" % [label, i, prev["size"], v["size"]])
-		if vf.y < ground - 0.5:
-			_fail("%s: frame %d's centre is under the ground (%.1f)" % [label, i, vf.y])
-		if (i == 1 or i == frames) and step > 0.5:
-			_fail("%s: frame %d moves %.2f m (not eased at the ends)" % [label, i, step])
-		prev = v
-	if worst_step > MAX_STEP:
-		_fail("%s: a frame moves the view %.1f m (at most %.1f)" % [label, worst_step, MAX_STEP])
-	if worst_turn > MAX_TURN:
-		_fail("%s: a frame turns the view %.2f° (at most %.1f)" % [label, worst_turn, MAX_TURN])
-	if worst_zoom > MAX_ZOOM:
-		_fail("%s: a frame zooms %.1f%% (at most %.0f%%)" % [label, worst_zoom * 100.0, MAX_ZOOM * 100.0])
-	print("opening: %s: at most %.2f m, %.2f°, %.1f%% a frame" % [label, worst_step, worst_turn, worst_zoom * 100.0])
+func _line() -> void:
+	var row := OpeningAudio.landing()
+	_expect(row.has("after") and row["id"] != row["alone"], "the data file has no last line")
+	for key: String in ["words", "words_alone"]:
+		_expect((row.get(key, []) as Array).size() == 2, "the last line's %s are not in two languages" % key)
+	var id: String = str(row.get("after", ""))
+	_expect(not OpeningAudio.heard([]), "a new game without news is told about the small red car")
+	_expect(not OpeningAudio.heard([{"id": "other", "how": "watched", "ms": 9000}, {"id": id, "how": "skipped", "ms": 400}]), "a skipped item counts as heard")
+	_expect(OpeningAudio.heard([{"id": id, "how": "watched", "ms": 6000}]) and OpeningAudio.heard([{"id": id, "how": "start", "ms": 4000}]), "a heard item does not count")
+	_expect(OpeningAudio.line_file(true, "pl") != OpeningAudio.line_file(false, "pl"), "both last lines are the same recording")
 
 
-func _morning(grade: String) -> void:
-	var looks := TimeOfDay.build_looks(grade, -50.0)
-	var day: Dictionary = looks[TimeOfDay.DAY]
-	var night: Dictionary = looks[TimeOfDay.NIGHT]
-	var frames := int(ceil(Shots.OPEN_TIME * FPS))
-	var first := TimeOfDay.morning(looks, 0.0)
-	var last := TimeOfDay.morning(looks, 1.0)
-	for key in day:
-		if not _same_value(last[key], day[key]):
-			_fail("%s: the morning's last frame is not the Day look (%s: %s, not %s)" % [grade, key, last[key], day[key]])
-		if not _same_value(first[key], night[key]):
-			_fail("%s: the morning's first frame is not the Night look (%s)" % [grade, key])
-	var ground := 2.0
-	var car := Vector3(First10.START.x, ground, First10.START.y)
-	var basis := Basis.from_euler(Vector3(deg_to_rad(-30.0), deg_to_rad(First10.START_HEADING), 0.0))
-	var follow_xf := Transform3D(basis, car + basis.z * Shots._distance(80.0))
-	var prev := first
-	var worst := 0.0
-	for i in range(1, frames + 1):
-		var e := float(i) / frames
-		var t := e * Shots.OPEN_TIME
-		var v := TimeOfDay.morning(looks, e)
-		var dl := float(v["lights_on"]) - float(prev["lights_on"])
-		worst = maxf(worst, absf(dl))
-		if dl > 0.0001:
-			_fail("%s: at %.2f s the lights come back on (%.3f → %.3f)" % [grade, t, prev["lights_on"], v["lights_on"]])
-		if float(v["daylight"]) < float(prev["daylight"]) - 0.0001:
-			_fail("%s: at %.2f s the daylight goes down" % [grade, t])
-		var size := float(Shots.open_view(e, ground, First10.START_HEADING, follow_xf, 80.0)["size"])
-		if float(v["shadows"]) > 0.02 and size > SHADOW_WIDE + 0.5:
-			_fail("%s: at %.2f s the shadows are on (%.2f) at a %.0f m view (wider than %.0f)" % [grade, t, v["shadows"], size, SHADOW_WIDE])
-		if t <= GREETING_END and float(v["lights_on"]) < float(night["lights_on"]) - 0.001:
-			_fail("%s: the night is gone at %.2f s, during the host's greeting" % [grade, t])
-		prev = v
-	if worst > MAX_LIGHT_STEP:
-		_fail("%s: a frame changes the lights by %.3f (at most %.2f)" % [grade, worst, MAX_LIGHT_STEP])
-	var weather := TimeOfDay.morning(looks, WEATHER_END / Shots.OPEN_TIME)
-	if float(weather["lights_on"]) > 0.85:
-		_fail("%s: the lamps are still on (%.2f) when the weather line ends" % [grade, weather["lights_on"]])
-	var sunrise := TimeOfDay.morning(looks, (WEATHER_END + MARSZ_END) * 0.5 / Shots.OPEN_TIME)
-	if float(sunrise["shadows"]) < 0.5:
-		_fail("%s: no sunrise shadows during the Marszałkowska line (%.2f)" % [grade, sunrise["shadows"]])
-	var landing := TimeOfDay.morning(looks, (Shots.OPEN_TIME - 0.5) / Shots.OPEN_TIME)
-	if float(landing["lights_on"]) > 0.001 or float(landing["daylight"]) < 0.999:
-		_fail("%s: half a second before the landing it is not day yet" % grade)
-	print("opening: morning (%s): lights at most %.3f a frame, lamps %.2f after the weather line, shadows %.2f at the sunrise" % [
-			grade, worst, weather["lights_on"], sunrise["shadows"]])
-
-
-func _same_value(a: Variant, b: Variant) -> bool:
-	if a is float:
-		return absf(float(a) - float(b)) < 0.0001
-	if a is Color:
-		return (a as Color).is_equal_approx(b)
-	if a is Vector3:
-		return (a as Vector3).is_equal_approx(b)
-	return a == b
-
-
-func _same_basis(a: Basis, b: Basis) -> bool:
-	return a.x.distance_to(b.x) < 0.001 and a.y.distance_to(b.y) < 0.001 and a.z.distance_to(b.z) < 0.001
-
-
-func _fail(why: String) -> void:
-	_problems += 1
-	print("opening: " + why)
+func _expect(ok: bool, why: String) -> void:
+	if not ok:
+		_problems += 1
+		print("opening: " + why)
