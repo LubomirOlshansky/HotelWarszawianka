@@ -687,6 +687,37 @@ def tracks(out):
     return found
 
 
+def tone_wear(out):
+    """Keep wear strips in the colour of a road with a surveyed asphalt tone."""
+    from object_audit import seg_d
+
+    toned = []
+    for road in out["roads"]:
+        if not road.get("wear_tone"):
+            continue
+        points = rs.pts_of(road["p"])
+        width = max(road.get("wv", [road["w"]])) * 0.5 + 0.6
+        xs, zs = zip(*points)
+        box = min(xs) - width, min(zs) - width, max(xs) + width, max(zs) + width
+        toned.append((box, list(zip(points, points[1:])), width, road["tone"]))
+    if not toned:
+        return
+    for mark in out["markings"]:
+        if mark["k"] not in ("track", "gutter") or not ground(mark):
+            continue
+        points = rs.pts_of(mark["p"])
+        if len(points) < 2:
+            continue
+        i = (len(points) - 1) // 2
+        a, b = points[i:i + 2]
+        x, z = (a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5
+        nearby = [(seg_d((x, z), a, b)[0], width, tone) for box, segs, width, tone in toned
+                  if box[0] <= x <= box[2] and box[1] <= z <= box[3] for a, b in segs]
+        gap, width, tone = min(nearby, default=(math.inf, 0, None))
+        if gap < width:
+            mark["tone"] = tone
+
+
 # --- the pass ----------------------------------------------------------------------------------
 
 def measure(out, asphalt=None, kerbs=True):
@@ -721,6 +752,7 @@ def apply(out):
         total = [a + b for a, b in zip(total, done)]
     lanes = tracks(out)
     out["markings"] = [m for m in out["markings"] if m["k"] != "track"] + lanes
+    tone_wear(out)
     return (f"{total[0]} bed cross-sections off the asphalt, {total[1] / 1000:.1f} km of white line "
             f"along kerbs now a dark gutter, {total[2]} lane lines ended before a jog, {total[3]} kerb tails cut, "
             f"{kerbs} kerbs moved to the edge of their road, "

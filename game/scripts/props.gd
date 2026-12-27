@@ -1542,8 +1542,12 @@ static func add_kiosk(st: SurfaceTool, xf: Transform3D) -> void:
 
 ## A round concrete planter (Warsaw's street bowls), 1.2 m across and 0.6 m tall, full of
 ## flowers of one colour among green leaves. ~110 tris.
-static func add_planter(st: SurfaceTool, xf: Transform3D, flower: Color) -> void:
+static func add_planter(st: SurfaceTool, xf: Transform3D, flower: Color, oblong := false) -> void:
 	var stone := Color("#b9b5ac")
+	if oblong:
+		_xbox(st, xf, Vector3(0, 0.25, 0), Vector3(1.55, 0.5, 0.73), stone)
+		_xbox(st, xf, Vector3(0, 0.57, 0), Vector3(1.38, 0.2, 0.57), flower)
+		return
 	var turn := Basis(Vector3.UP, PI / 4.0)
 	_xbox(st, xf, Vector3(0, 0.3, 0), Vector3(1.2, 0.6, 0.62), stone)
 	_xbox(st, xf, Vector3(0, 0.3, 0), Vector3(0.62, 0.6, 1.2), stone)
@@ -1555,7 +1559,7 @@ static func add_planter(st: SurfaceTool, xf: Transform3D, flower: Color) -> void
 
 ## A café table for two under a square parasol, 2.6 m across: a round-ish table, two chairs,
 ## the pole and a two-tier canopy in `canopy` with a cream valance. ~150 tris.
-static func add_cafe_set(st: SurfaceTool, xf: Transform3D, canopy: Color) -> void:
+static func add_cafe_set(st: SurfaceTool, xf: Transform3D, canopy: Color, shade := true) -> void:
 	var metal := Color("#3a3b3f")
 	var top := Color("#e9e4d8")
 	_xbox(st, xf, Vector3(0, 0.37, 0), Vector3(0.08, 0.74, 0.08), metal)
@@ -1563,12 +1567,63 @@ static func add_cafe_set(st: SurfaceTool, xf: Transform3D, canopy: Color) -> voi
 	for z: float in [-0.6, 0.6]:
 		_xbox(st, xf, Vector3(0, 0.23, z), Vector3(0.42, 0.46, 0.4), Color("#8a5a34"))
 		_xbox(st, xf, Vector3(0, 0.62, z + signf(z) * 0.18), Vector3(0.42, 0.42, 0.05), Color("#8a5a34"))
+	if not shade:
+		return
 	_xbox(st, xf, Vector3(0, 1.3, 0), Vector3(0.06, 2.6, 0.06), metal)
 	_xbox(st, xf, Vector3(0, 2.35, 0), Vector3(2.6, 0.08, 2.6), canopy)
 	_xbox(st, xf, Vector3(0, 2.47, 0), Vector3(1.5, 0.16, 1.5), canopy.lightened(0.08))
 	for k in 4:
 		var side := Basis(Vector3.UP, k * PI / 2.0)
 		obox(st, xf * (side * Vector3(0, 2.24, 1.29)), (xf.basis * side).orthonormalized(), Vector3(2.6, 0.16, 0.03), Color("#f4efe2"))
+
+
+## A square canvas parasol over a pedestal table and two chairs, with one pitched roof.
+static func add_square_cafe(st: SurfaceTool, xf: Transform3D, canvas: Color) -> void:
+	var metal := Color("#454544")
+	var wood := Color("#8a705a")
+	_xbox(st, xf, Vector3(0, 0.06, 0), Vector3(0.34, 0.12, 0.34), metal)
+	_xbox(st, xf, Vector3(0, 1.34, 0), Vector3(0.065, 2.54, 0.065), metal)
+	_xbox(st, xf, Vector3(0, 0.75, 0), Vector3(0.72, 0.065, 0.72), wood.lightened(0.24))
+	for side: float in [-1.0, 1.0]:
+		_xbox(st, xf, Vector3(0, 0.45, side * 0.63), Vector3(0.42, 0.08, 0.38), wood)
+		_xbox(st, xf, Vector3(0, 0.72, side * 0.79), Vector3(0.39, 0.18, 0.05), wood)
+		for x: float in [-0.156, 0.156]:
+			_xbox(st, xf, Vector3(x, 0.21, side * 0.54), Vector3(0.045, 0.42, 0.045), metal)
+			_xbox(st, xf, Vector3(x, 0.33, side * 0.765), Vector3(0.045, 0.75, 0.05), metal)
+	var corners := [Vector3(-1.27, 2.30, -1.27), Vector3(1.27, 2.30, -1.27),
+		Vector3(1.27, 2.30, 1.27), Vector3(-1.27, 2.30, 1.27)]
+	var peak := xf * Vector3(0, 2.60, 0)
+	for i in corners.size():
+		var a: Vector3 = xf * corners[i]
+		var b: Vector3 = xf * corners[(i + 1) % corners.size()]
+		var normal := (peak - a).cross(b - a).normalized()
+		tri(st, a, b, peak, normal, canvas.lightened(0.025 * float(i % 2)))
+		var outward := Vector3.UP.cross(b - a).normalized()
+		var hem := canvas.darkened(0.10)
+		tri(st, a, b, b - Vector3.UP * 0.12, outward, hem)
+		tri(st, a, b - Vector3.UP * 0.12, a - Vector3.UP * 0.12, outward, hem)
+
+
+## An unlettered, octagonal poster column with a metal skirt and cap.
+static func add_plain_ad_column(st: SurfaceTool, xf: Transform3D) -> void:
+	var green := Color("#355146")
+	var rings := [Vector2(0.0, 0.69), Vector2(0.27, 0.69), Vector2(0.38, 0.56),
+		Vector2(2.48, 0.56), Vector2(2.58, 0.70), Vector2(2.73, 0.70), Vector2(3.02, 0.12),
+		Vector2(3.12, 0.03)]
+	for i in rings.size() - 1:
+		var lo: Vector2 = rings[i]
+		var hi: Vector2 = rings[i + 1]
+		for side in 8:
+			var u := Vector2.from_angle(TAU * side / 8.0)
+			var v := Vector2.from_angle(TAU * (side + 1) / 8.0)
+			var a := xf * Vector3(u.x * lo.y, lo.x, u.y * lo.y)
+			var b := xf * Vector3(v.x * lo.y, lo.x, v.y * lo.y)
+			var c := xf * Vector3(v.x * hi.y, hi.x, v.y * hi.y)
+			var d := xf * Vector3(u.x * hi.y, hi.x, u.y * hi.y)
+			var normal := (d - a).cross(b - a).normalized()
+			var col := Color("#a49d8c").lightened(0.04 * float(side % 3)) if i == 2 else green
+			tri(st, a, b, c, normal, col)
+			tri(st, a, c, d, normal, col)
 
 
 ## A patio heater (a café garden's gas "mushroom", Nowy Świat pass 2): a round base, a 2.1 m steel
@@ -1665,12 +1720,20 @@ static func add_bollards(st: SurfaceTool, xf: Transform3D, n := 4) -> void:
 
 
 ## One black cast-iron bollard with a shoulder and ball finial.
-static func add_ball_top_bollard(st: SurfaceTool, xf: Transform3D) -> void:
+static func add_ball_top_bollard(st: SurfaceTool, xf: Transform3D, variant := "") -> void:
 	# Height and radius of the foot, shaft, collar and finial.
 	var profile := [Vector2(0.0, 0.095), Vector2(0.14, 0.095), Vector2(0.17, 0.06),
 		Vector2(0.71, 0.048), Vector2(0.75, 0.066), Vector2(0.79, 0.034), Vector2(0.84, 0.061),
 		Vector2(0.88, 0.042), Vector2(0.9, 0.0)]
 	var iron := Color("#24282a")
+	if variant == "granite":
+		profile = [Vector2(0.0, 0.34), Vector2(0.11, 0.34), Vector2(0.57, 0.15),
+			Vector2(0.63, 0.10), Vector2(0.65, 0.0)]
+		iron = Color("#bcb6a9")
+	elif variant == "hemisphere":
+		profile = [Vector2(0.0, 0.34), Vector2(0.16, 0.30), Vector2(0.27, 0.22),
+			Vector2(0.32, 0.11), Vector2(0.34, 0.0)]
+		iron = Color("#bcb6a9")
 	for side in 6:
 		var left := Vector3(cos(TAU * side / 6.0), 0.0, sin(TAU * side / 6.0))
 		var right := Vector3(cos(TAU * (side + 1) / 6.0), 0.0, sin(TAU * (side + 1) / 6.0))
