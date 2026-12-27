@@ -2484,7 +2484,6 @@ func _scenes(world: Node3D, hud: Node, car: Node3D) -> void:
 	v.set_process(false)
 	v._scene_up = ctx.scene_up
 	hud.visible = true
-	var lobby: Node = v.get("lobby")
 	# Each answer in turn, then -1: she is left without one. A save without a race each time.
 	for answer: int in [0, 1, 2, PixelTalk.LEFT]:
 		wallet.keep.erase("chair_races")
@@ -2507,9 +2506,9 @@ func _scenes(world: Node3D, hud: Node, car: Node3D) -> void:
 		if v.talk != null or v.pixel_scenes != null or paused or not v.race_view.inside or hud.visible:
 			_fail("KP: after answer %d the race did not start (paused %s, HUD %s)" % [answer, paused, hud.visible])
 		v.race_view.leave()
-		if lobby.screen == lobby.Screen.BYE or not _film(v, "chairs_back"):
+		if v.lobby.screen == v.lobby.Screen.BYE or not _film(v, "chairs_back"):
 			_fail("KP: after the race Kasia's invitation did not come before the goodbye")
-		if lobby.screen != lobby.Screen.BYE or paused:
+		if v.lobby.screen != v.lobby.Screen.BYE or paused:
 			_fail("KP: after the invitation Zenek did not say goodbye")
 		_down(v)
 	# Raced before; the floor by night; the chapter played again.
@@ -2522,8 +2521,8 @@ func _scenes(world: Node3D, hud: Node, car: Node3D) -> void:
 	hour[0] = 12.0
 	v.enter()
 	v.replay_run = true
-	lobby.press_race()
-	lobby._process(1.3)
+	v.lobby.press_race()
+	v.lobby._process(1.3)
 	_bare(v, "a replay")
 	print("chair_race: KP the scenes: the meeting, Kasia's question with three answers and none, the invitation, never twice, by night or in a replay")
 	v.free()
