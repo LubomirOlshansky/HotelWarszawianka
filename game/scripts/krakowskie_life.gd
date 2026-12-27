@@ -6,7 +6,6 @@ extends "res://scripts/place.gd"
 
 const Props := preload("res://scripts/props.gd")
 const Kit := preload("res://scripts/place_kit.gd")
-const StreetParts := preload("res://scripts/street_parts.gd")
 
 const STONE := Color("#bcb5a5")
 const IRON := Color("#2b3030")
@@ -238,7 +237,7 @@ func _ministry(st: SurfaceTool) -> void:
 		Props._xbox(st, xf, Vector3(0.0, trunk_top * 0.5, 0.0), Vector3(0.28, trunk_top, 0.28), BARK)
 		xf.origin.y += tree.z - crown_height * 0.5
 		var cross_radius := tree.w if not narrow else (1.75 if i == 9 else 1.43)
-		StreetParts._crown(st, xf, Vector3(cross_radius, crown_height * 0.5, tree.w * 0.98), LEAVES[i % LEAVES.size()])
+		Props.leaf_crown(st, xf, Vector3(cross_radius, crown_height * 0.5, tree.w * 0.98), LEAVES[i % LEAVES.size()])
 		if i < 9:
 			for j in 2:
 				var d := Vector2.from_angle(i * 2.3 + j * 1.8) * (0.95 + 0.45 * j)

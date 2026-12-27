@@ -583,6 +583,39 @@ static func tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3,
 		st.add_vertex(v)
 
 
+## A slim crown in three bands of seven flat faces, wide low down. It lives here, not in street_parts.gd: that
+## file is a race street's, and a place that preloads it adds 23 MB to the start (check_load_memory.gd).
+static func leaf_crown(st: SurfaceTool, xf: Transform3D, r: Vector3, colour: Color) -> void:
+	var rings: Array[Vector2] = [Vector2(0.3, -1.0), Vector2(0.92, -0.55), Vector2(1.0, 0.1), Vector2(0.62, 0.72), Vector2(0.0, 1.0)]
+	# Each ring is turned a little on the one under it; both sides of a joint use the same corners, so no light shows.
+	var at := func(k: int, i: int) -> Vector3:
+		var a := TAU * (i % 7 + 0.25 * k) / 7.0
+		return Vector3(cos(a) * r.x * rings[k].x, r.y * rings[k].y, sin(a) * r.z * rings[k].x)
+	var foot: Array = []
+	for i in 7:
+		foot.append(at.call(0, i))
+	_flat_fan(st, xf, foot, Vector3.DOWN, colour.darkened(0.3))
+	for k in rings.size() - 1:
+		for i in 7:
+			var a := TAU * (i + 0.5 + 0.25 * k) / 7.0
+			var n := Vector3(cos(a), 0.9 * (k - 1.2), sin(a)).normalized()
+			# Patches of yellow and of deep olive, as on the city's own trees.
+			var tint := colour.darkened(0.14 - 0.07 * k).lightened(0.05 * (i % 3))
+			var pick := (i * 5 + k * 3) % 8
+			if pick == 1 or pick == 6:
+				tint = tint.lerp(Color("#c9a22c"), 0.34)
+			elif pick == 3:
+				tint = tint.lerp(Color("#4e5420"), 0.38)
+			var pts: Array = [at.call(k, i), at.call(k, i + 1), at.call(k + 1, i + 1), at.call(k + 1, i)]
+			_flat_fan(st, xf, pts if k < 3 else pts.slice(0, 3), n, tint)
+
+
+## A flat fan of corners with its normal given.
+static func _flat_fan(st: SurfaceTool, xf: Transform3D, pts: Array, n: Vector3, colour: Color) -> void:
+	for i in range(1, pts.size() - 1):
+		tri(st, xf * (pts[0] as Vector3), xf * (pts[i] as Vector3), xf * (pts[i + 1] as Vector3), (xf.basis * n).normalized(), colour)
+
+
 ## A Frogs shop front (parodies.md 2.1), on a wall: x along the wall (to the reader's right), y
 ## up, z out of the wall (the wall's plane z = 0, the pavement y = 0). The frog-green fascia
 ## 5.0 × 0.9 m, 0.25 m deep at 3.2-4.1 m with FROGS in cream at a 0.12 m letter pixel (3.48 ×
