@@ -19,7 +19,7 @@ uniform float clouds = 0.18;
 // The see-through hole round the car (building.gdshader's `fade_radius`; 0: off).
 uniform float fade_radius = 7.5;
 // The share of the ghost's pixels that stay (building.gdshader's `ghost_keep`).
-uniform float ghost_keep = 0.19;
+uniform float ghost_keep = 0.0;
 varying vec3 world_pos;
 
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);

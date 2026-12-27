@@ -1124,7 +1124,7 @@ func _check_minor(map: Node3D, digest: PackedStringArray) -> void:
 
 
 func _check_minor_pass(traffic: Traffic, wrecks: Array, digest: PackedStringArray) -> void:
-	var hint := traffic.scene_hint
+	var hint: Manners.SceneHint = traffic.scene_hint
 	traffic.player_on_road = true
 	traffic.player_pos = Vector3(hint.span.x, 0.0, -12.0)
 	var d := traffic.add_car(hint.edge, hint.lane, hint.span.x - 38.0, 0, Color.WHITE)
@@ -1165,7 +1165,7 @@ func _check_minor_pass(traffic: Traffic, wrecks: Array, digest: PackedStringArra
 ## squeezes only the ladder grants, changes lane and drives out past the wrecks within RACER_PAST_MOST s.
 func _check_racer_squeeze(traffic: Traffic) -> void:
 	const RACER_PAST_MOST := 45.0
-	var hint := traffic.scene_hint
+	var hint: Manners.SceneHint = traffic.scene_hint
 	var g := traffic.graph
 	traffic.player_pos = Vector3(hint.span.x, 0.0, -12.0)
 	traffic.player_on_road = true

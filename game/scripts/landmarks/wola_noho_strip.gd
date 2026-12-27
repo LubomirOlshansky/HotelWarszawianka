@@ -137,7 +137,8 @@ func _ns_house(house: Array) -> void:
 	var crown := kit_ccw(_ns_ring(house, NS_FLOORS - NS_FULL))
 	_mode = M_STONE
 	_cap(crown, top, deck)
-	kit_roof_parapet_ring(crown, top, top + 0.8, NS_RIM, NS_RIM.lightened(0.2), 0.3)
+	kit_roof_parapet_ring(kit_ccw(crown), _ring_out(kit_ccw(crown), -0.3), top, top, top + 0.8,
+			NS_RIM, NS_RIM.lightened(0.2), true)
 	_ns_plant(crown, top)
 
 

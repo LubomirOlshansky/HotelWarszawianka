@@ -9,6 +9,7 @@ extends RefCounted
 const Main := preload("res://scripts/main.gd")
 const Heli := preload("res://scripts/heli.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Lorries := preload("res://scripts/lorries.gd")
 const Trams := preload("res://scripts/trams.gd")
 const Rivals := preload("res://scripts/rivals.gd")
 const StreetMeet := preload("res://scripts/street_meet.gd")
@@ -60,7 +61,7 @@ const STREET_HEADLESS_SIZE := Vector2i(960, 540)
 ## A0 directed approach seeds and independent frontage references. Elevation is above local terrain.
 ## The driving reference is retained for audit. The frontage still needs phone verification.
 const PLACE_MANIFEST := {
-	"01": [3851, 21.0, Vector2(-1203, -93), Vector2(-1201.5, -91.3), 0.0, "centrum.json jobs.gd FIRST_DOOR_ID", "Q"],  # Pawilon Świętokrzyska
+	"01": [3851, 21.0, Vector2(-1203, -93), Vector2(-1201.5, -91.3), 0.0, "centrum.json jobs.gd FIRST_DOOR_ID", "Q"],  # Pawilon Muzeum
 	"02": [4919, 24.0, Vector2(-1049, -85), Vector2(-1058.9, -81.4), 0.0, "centrum.json subway entrance ref 5", "F"],  # Metro Świętokrzyska, exit 5
 	"03": [1789, 27.0, Vector2(-199, 231), Vector2(-213.9, 238.5), 0.0, "centrum.json palm", "F"],  # Palma
 	"04": [2856, 26.0, Vector2(-71, 624), Vector2(-89, 604), 0.0, "A0 square frontage", "Q"],  # Trzech Krzyży
@@ -485,8 +486,8 @@ func _put_lorry(traffic: Traffic, at: Vector2) -> void:
 	var g: LaneGraph = m.graph
 	if _lorry_spots.is_empty():
 		for e in g.e_a.size():
-			var s: float = g.e_s0[e] + Traffic.Lorries.LENGTH * 0.5
-			while traffic.lorries.roads[e] != 0 and s < g.e_s1[e] - Traffic.Lorries.LENGTH * 0.5:
+			var s: float = g.e_s0[e] + Lorries.LENGTH * 0.5
+			while traffic.lorries.roads[e] != 0 and s < g.e_s1[e] - Lorries.LENGTH * 0.5:
 				for lane in g.e_lanes[e]:
 					var away := g.point_at(e, s, g.lane_offset(e, lane)).distance_to(at)
 					if away > LORRY_NEAR.x and away < LORRY_NEAR.y and g.lane_available_for(e, lane, 0):
@@ -500,7 +501,7 @@ func _put_lorry(traffic: Traffic, at: Vector2) -> void:
 	var spot: Array = _lorry_spots[0]
 	var p := g.point_at(spot[1], spot[3], g.lane_offset(spot[1], spot[2]))
 	for d in traffic.drivers():
-		if not d.persistent and Vector2(d.pos.x, d.pos.z).distance_to(p) < Traffic.Lorries.LENGTH:
+		if not d.persistent and Vector2(d.pos.x, d.pos.z).distance_to(p) < Lorries.LENGTH:
 			traffic._release(d)
 	traffic.add_lorry(spot[1], spot[2], spot[3], _lorry_count % 7, 11 + 29 * _lorry_count)
 	_lorry_count += 1
@@ -678,12 +679,13 @@ func _opening_road_frame(dt: float) -> void:
 		_opening_fail("the map tip came before Kebabulo's call")
 		return
 	if m.tajny.phase == Activity.Phase.RING and m.hud.card_is(m.tajny) and m.hud.call_visible() \
-			and StoryArc.presented(m.wallet.intro, StoryArc.TAJNY_KEY) and not m.wallet.keep.has(Tajny.WIN_CALL_KEY):
+			and StoryArc.presented(m.wallet.intro, StoryArc.TAJNY_KEY) and not m.wallet.keep.has(Tajny.WIN_CALL_KEY) \
+			and m.hud._call_t > m.hud.INVITE_GRACE:  # a press in the first instant counts for nothing
 		if m.hud._kmh < 50:
 			_opening_fail("ring presented below a HUD speed of 50 km/h")
 			return
 		m.hud.press_card(0)
-		if m.tajny.phase != Activity.Phase.OFFER:
+		if m.tajny.phase != Activity.Phase.RUN:
 			_opening_fail("the visible Kebabulo ring could not be answered")
 			return
 		_opening_leg = OpeningLeg.DONE
@@ -1906,7 +1908,7 @@ func _bench_frame() -> void:
 ## places them its own way; the result line says how many measured frames really had them.
 func _hud_load_frame() -> void:
 	var now := Time.get_ticks_msec()
-	m.hud.show_status("Pawilon Świętokrzyska", "%d%%" % (99 - now / 1000 % 60), "%d m" % (900 - now / 100 % 600),
+	m.hud.show_status("Pawilon Muzeum", "%d%%" % (99 - now / 1000 % 60), "%d m" % (900 - now / 100 % 600),
 			"", 0.5, Color.GOLD)
 	if not m.hud.toast_is(_hud_load_text) and now >= _hud_load_toast_at:
 		_hud_load_toast_at = now + 500

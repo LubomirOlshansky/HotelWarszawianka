@@ -150,13 +150,15 @@ func _dw_volume(uppers: Array, index: int, wall: Color, deck: Color, rim: float,
 			bottom = next
 	_mode = M_STONE
 	_cap(ring, top - 0.45, deck)
-	kit_roof_parapet_ring(ring, top - 0.45, top + 0.02, wall, wall.lightened(0.2), 0.3)
+	kit_roof_parapet_ring(kit_ccw(ring), _ring_out(kit_ccw(ring), -0.3), top - 0.45, top - 0.45, top + 0.02,
+			wall, wall.lightened(0.2), true)
 	var inner := ring
 	if rim > 0.0:
 		var inset := Geometry2D.offset_polygon(ring, -rim, Geometry2D.JOIN_MITER)
 		if not inset.is_empty():
 			inner = kit_ccw(inset[0])
-			kit_roof_parapet_ring(inner, top - 0.45, top + 0.55, wall.lightened(0.25), wall.lightened(0.35), 0.25)
+			kit_roof_parapet_ring(kit_ccw(inner), _ring_out(kit_ccw(inner), -0.25), top - 0.45, top - 0.45, top + 0.55,
+					wall.lightened(0.25), wall.lightened(0.35), true)
 	_dw_plant(inner, top - 0.45)
 
 

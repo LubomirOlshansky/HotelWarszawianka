@@ -4,9 +4,10 @@ extends Control
 ## character who gives the mission in front of a real place in two colours (game/art/mission_cards, made by
 ## tools/mission_art.py), with its tag, title, how it is played, minutes and metres, START and DRIVE THERE; a tap
 ## on a small one makes it the big one. The same faces stand on the map at the missions' places
-## (`paint_faces`, `face_at`). The arrow folds it all to thin strips at the right edge, a face and a title each (F,
-## 2026-12-26: folded, they seemed gone); the same arrow, gold and turned round, opens it again, a strip or a face on
-## the map opens it on that mission. The map's own bottom row comes back meanwhile.
+## (`paint_faces`, `face_at`). The arrow in its top right corner rolls it up to one low bar there: the big one's face
+## and title and the other faces (F, 2026-12-26: folded, they seemed gone). The same arrow, in the same place and
+## turned round, rolls it down again; a face in the bar or on the map opens it on that mission. Nothing else moves
+## with it: not the map, not the map's other buttons (F, 2026-12-27: "why does folding change the whole layout").
 ## It waits on the map and never comes up by itself. full_map.gd places it (`fit`) and does what its buttons say.
 
 signal started(offer: Dictionary)
@@ -28,10 +29,12 @@ const GAP := 8.0
 const WIDE := 300.0
 const WIDE_MAX := 0.46
 const TALL := 256.0
-const SMALL_H := 64.0
-## A folded strip's height and its most width (pt).
-const STRIP_H := 46.0
-const STRIP_WIDE := 200.0
+const SMALL_H := 60.0
+## The folded bar's height and its most of the safe area's width; the arrow stands this far (pt) into the corner,
+## so that it is in one place in both.
+const BAR_H := 52.0
+const BAR_WIDE_MAX := 0.5
+const ARROW_IN := (BAR_H - UiKit.TOUCH) * 0.5
 ## The faces on the map: the big card's and the others' radius (pt).
 const FACE_R := 23.0
 const FACE_R_SMALL := 18.0
@@ -43,7 +46,7 @@ const SHADE := 0.86
 const CAR_R := 20.0
 
 var pt := 1.0
-## Folded to the strips; kept from one opening of the map to the next.
+## Folded to the bar; kept from one opening of the map to the next.
 var folded := false
 var offers: Array[Dictionary] = []
 var pick := 0
@@ -56,7 +59,6 @@ var free := Rect2()
 ## The posters' own ground: it takes the touches between them.
 var _sheet: Control
 var _fold: Button
-var _open: Button
 var _start: Button
 var _drive: Button
 var _cards: Array[Button] = []
@@ -92,24 +94,22 @@ func _ready() -> void:
 	_start.pressed.connect(func() -> void: started.emit(offers[pick]))
 	_drive = _button("play_drive", UiKit.Kind.SECONDARY, "play_drive")
 	_drive.pressed.connect(func() -> void: driven.emit(offers[pick]))
-	_fold = _arrow("play_fold", UiKit.NIGHT_CARD, UiKit.INK, 1.0)
-	_fold.pressed.connect(fold.bind(true))
-	_open = _arrow("play_open", UiKit.GOLD, UiKit.ON_GOLD, -1.0)
-	_open.pressed.connect(fold.bind(false))
+	_fold = _arrow("play_fold")
+	_fold.pressed.connect(func() -> void: fold(not folded))
 
 
-## The round button left of the posters or the strips: its arrow points to the right where they go (`way` 1), to
-## the left where they come from (-1).
-func _arrow(name_: String, fill: Color, ink: Color, way: float) -> Button:
+## The round button in the top right corner: its arrow points up, where the posters go, or down, where they come from.
+func _arrow(name_: String) -> Button:
 	var b := Button.new()
 	b.name = name_
 	b.focus_mode = FOCUS_NONE
 	b.size = Vector2.ONE * UiKit.TOUCH * pt
 	for st in ["normal", "hover", "pressed", "hover_pressed"]:
-		b.add_theme_stylebox_override(st, UiKit.box(fill, UiKit.LINE2, pt, UiKit.R_PILL, 1.0))
+		b.add_theme_stylebox_override(st, UiKit.box(UiKit.NIGHT_CARD, UiKit.LINE2, pt, UiKit.R_PILL, 1.0))
 	b.draw.connect(func() -> void:
 		var c := b.size * 0.5
-		b.draw_polyline(PackedVector2Array([c + Vector2(-3.5 * way, -7) * pt, c + Vector2(3.5 * way, 0) * pt, c + Vector2(-3.5 * way, 7) * pt]), ink, 2.5 * pt, true))
+		var way := 1.0 if folded else -1.0
+		b.draw_polyline(PackedVector2Array([c + Vector2(-7, -3.5 * way) * pt, c + Vector2(0, 3.5 * way) * pt, c + Vector2(7, -3.5 * way) * pt]), UiKit.INK, 2.5 * pt, true))
 	add_child(b)
 	return b
 
@@ -142,7 +142,7 @@ func open_up() -> bool:
 	return visible and not folded and not offers.is_empty()
 
 
-## Whether the missions are on the map at all, as posters or as strips.
+## Whether the missions are on the map at all, as posters or as the bar.
 func shown() -> bool:
 	return visible and not offers.is_empty()
 
@@ -165,7 +165,7 @@ func tap(i: int) -> void:
 	choose(i)
 
 
-## Only a real change is told: the map makes room for the posters each time it hears one (full_map.gd).
+## Only a real change is told (full_map.gd lays the panel out again; the map stays where it is).
 func fold(on: bool) -> void:
 	if on == folded:
 		return
@@ -178,20 +178,18 @@ func rects() -> Dictionary:
 	var out := {}
 	if not visible:
 		return out
-	for c: Control in [_sheet, _open, _fold, _start, _drive] + _cards:
+	for c: Control in [_sheet, _fold, _start, _drive] + _cards:
 		if c.visible:
-			out["play_sheet" if c == _sheet else str(c.name)] = c.get_global_rect()
+			out[("play_bar" if folded else "play_sheet") if c == _sheet else str(c.name)] = c.get_global_rect()
 	return out
 
 
-## What the posters, or the folded strips, cover of the map (px); empty when neither is up.
+## What the posters, or the folded bar, cover of the map (px); empty when neither is up.
 func ground() -> Rect2:
-	if open_up():
-		return _sheet.get_global_rect()
-	return _cards[0].get_global_rect().merge(_cards[offers.size() - 1].get_global_rect()) if _open.visible else Rect2()
+	return _sheet.get_global_rect() if shown() else Rect2()
 
 
-## The posters' left end (px), also while they are folded.
+## The panel's left end (px).
 func left_end() -> float:
 	return _sheet.global_position.x
 
@@ -200,31 +198,33 @@ func owns(at: Vector2) -> bool:
 	return rects().values().any(func(r: Rect2) -> bool: return r.has_point(at))
 
 
-## Lays it out in the safe area `s` (px), its posters from `top` down the right side, or folded, the
-## strips with their bottom right corner at `fold_end`. Returns the left end of what they take.
-func fit(s: Rect2, top: float, fold_end: Vector2) -> float:
+## Lays it out in the safe area `s` (px): its posters from `top` down the right side to `end` at most, or folded, the
+## bar at `top`. Returns where the open posters' left end is, folded too: what keeps clear of them then stays put.
+func fit(s: Rect2, top: float, end: float) -> float:
 	var up := open_up()
-	for c: Control in [_sheet, _fold, _start]:
-		c.visible = up
-	_open.visible = shown() and folded
+	_sheet.visible = shown()
+	_fold.visible = shown()
+	_start.visible = up
 	for i in _cards.size():
 		_cards[i].visible = shown() and i < offers.size()
 	_drive.visible = up and not (chosen_offer()["place"] as Dictionary).is_empty()
-	if _open.visible:
-		return _fit_folded(s, fold_end)
-	if not up:
+	if not shown():
 		return s.end.x
 	var gap := GAP * pt
-	var others := offers.size() - 1
 	var w := floorf(minf(WIDE * pt, s.size.x * WIDE_MAX))
-	var end := s.end.y - 6.0 * pt
+	_fold.size = Vector2.ONE * UiKit.TOUCH * pt
+	_fold.position = (Vector2(s.end.x, top) + Vector2(-ARROW_IN - UiKit.TOUCH, ARROW_IN) * pt).floor()
+	_fold.queue_redraw()
+	var left := floorf(s.end.x - w)
+	if not up:
+		_fit_folded(s, top)
+		return left
+	var others := offers.size() - 1
 	var low := (SMALL_H * pt + gap) if others > 0 else 0.0
 	var h := floorf(minf(TALL * pt, end - top - low))
 	_sheet.size = Vector2(w, h + low)
-	_sheet.position = Vector2(s.end.x - w, end - h - low).floor()
+	_sheet.position = Vector2(left, floorf(top))
 	var at := _sheet.position
-	_fold.size = Vector2.ONE * UiKit.TOUCH * pt
-	_fold.position = at - Vector2(_fold.size.x + gap, 0.0)
 	var sw := floorf((w - gap * (others - 1)) / maxf(others, 1))
 	var x := at.x
 	for i in offers.size():
@@ -249,29 +249,34 @@ func fit(s: Rect2, top: float, fold_end: Vector2) -> float:
 	_drive.text = Lang.pick(str(dw[0]), str(dw[1]))
 	_drive.position = bx + Vector2(_start.size.x + gap, 0.0)
 	_drive.size = _start.size
-	for b: Button in [_start, _drive]:
+	for b: Button in [_start, _drive, _fold]:
 		move_child(b, -1)
-	return at.x
+	return left
 
 
-## Folded: the strips one over the other, as wide as the longest title, the arrow left of the first.
-func _fit_folded(s: Rect2, end: Vector2) -> float:
-	var gap := GAP * 0.75 * pt
-	var h := STRIP_H * pt
-	var font := UiKit.font_for(600)
-	var w := 0.0
-	for o in offers:
-		w = maxf(w, font.get_string_size(_short(o), HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(UiKit.T_SUB, pt)).x)
-	w = floorf(minf(w + h + 12.0 * pt, minf(STRIP_WIDE * pt, s.size.x * WIDE_MAX * 0.7)))
-	var at := Vector2(end.x - w, end.y - offers.size() * (h + gap) + gap).floor()
+## Folded: one bar, from the right the arrow, the other missions' faces and the big one's face and words.
+func _fit_folded(s: Rect2, top: float) -> void:
+	var gap := GAP * 0.5 * pt
+	var h := BAR_H * pt
+	var rest := (offers.size() - 1) * (h + gap) + h
+	var words := UiKit.font_for(600).get_string_size(_short(chosen_offer()), HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(UiKit.T_SUB, pt)).x
+	var first := floorf(minf(h + words + 6.0 * pt, s.size.x * BAR_WIDE_MAX - rest))
+	_sheet.size = Vector2(first + rest, h).floor()
+	_sheet.position = Vector2(s.end.x - _sheet.size.x, top).floor()
+	var x := _sheet.position.x + first + gap
 	for i in offers.size():
-		_cards[i].position = at + Vector2(0.0, i * (h + gap))
-		_cards[i].size = Vector2(w, h)
-		_small(_cards[i], offers[i], 1)
-		_cards[i].queue_redraw()
-	_open.size = Vector2.ONE * UiKit.TOUCH * pt
-	_open.position = at - Vector2(_open.size.x + gap, 0.0)
-	return at.x
+		var c := _cards[i]
+		c.position = _sheet.position
+		c.size = Vector2(first, h)
+		if i != pick:
+			c.position.x = x
+			c.size.x = h
+			x += h + gap
+		_small(c, offers[i], 1)
+		for l: Label in c.get_children():
+			l.visible = l.visible and i == pick
+		c.queue_redraw()
+	move_child(_fold, -1)
 
 
 ## The big poster's words: the tag top left; the title (two lines when it is long) and the small line over the buttons.
@@ -300,7 +305,7 @@ static func _line(parts: Array) -> String:
 	return s.left(1).to_upper() + s.substr(1)
 
 
-## A small card's or a strip's title: "Beer pong" of "Beer pong · THE TAPCZAN".
+## A small card's or the bar's title: "Beer pong" of "Beer pong · THE TAPCZAN".
 static func _short(o: Dictionary) -> String:
 	return Lang.pick(str(o["title"][0]), str(o["title"][1])).get_slice(" · ", 0)
 
@@ -309,7 +314,7 @@ static func _short(o: Dictionary) -> String:
 func _small(c: Button, o: Dictionary, most := 2) -> void:
 	var x := c.size.y - 4.0 * pt
 	var w := c.size.x - x - 6.0 * pt
-	var sub := _label(c, 1, _line(PlayNow.brief(o)), UiKit.T_FINE, UiKit.SECONDARY_INK, Vector2(x, c.size.y - 6.0 * pt), w, 1)
+	var sub := _label(c, 1, _line(PlayNow.brief(o)), UiKit.T_FINE, UiKit.SECONDARY_INK, Vector2(x, c.size.y - 4.0 * pt), w, 1)
 	_label(c, 0, _short(o), UiKit.T_SUB, UiKit.GOLD if bool(o["next"]) else UiKit.INK, Vector2(x, sub.position.y), w, most)
 	(c.get_child(2) as Label).visible = false
 
@@ -368,8 +373,10 @@ func _paint(i: int) -> void:
 			tex = QuestBook.icon(str(o["icon"]))
 		fh = r.size.y * (0.62 if big else 0.9)
 	if tex != null:
-		_fill(c, shape, Rect2((r.size.x - fh) * 0.95 if big else r.size.y - 4.0 * pt - fh, 4.0 * pt if big else 0.0, fh, fh), tex)
-	if big:
+		_fill(c, shape, Rect2((r.size.x - fh) * 0.72 if big else r.size.y - 4.0 * pt - fh, 4.0 * pt if big else 0.0, fh, fh), tex)
+	if folded and i != pick:
+		pass  # a face alone, no words to stand on
+	elif big:
 		_shade(c, shape, Vector2(0.0, title_y - 30.0 * pt), Vector2(0.0, title_y + 12.0 * pt), r)
 	else:
 		_shade(c, shape, Vector2(r.size.y - 22.0 * pt, 0.0), Vector2(r.size.y - 2.0 * pt, 0.0), r)

@@ -859,7 +859,8 @@ func _build_wp_new_east(site: Dictionary) -> void:
 			kit_night("flats_warm")
 			kit_flat(6.4, true, WP_FLAT_DARK)
 			_wp_checker(width, _g + 3.3, 3.04, 9, 2)
-	kit_roof_parapet_ring(ring, _g + 30.72, _g + 31.35, WP_CHALK, WP_CHALK.lightened(0.05), 0.4)
+	kit_roof_parapet_ring(kit_ccw(ring), _ring_out(kit_ccw(ring), -0.4), _g + 30.72, _g + 30.72, _g + 31.35,
+			WP_CHALK, WP_CHALK.lightened(0.05), true)
 	_wp_new_plant(ring, _g + 30.72)
 	_collide_span(ring, _g + 3.3, _g + 6.0)
 
@@ -934,7 +935,8 @@ func _build_wp_new_west(site: Dictionary) -> void:
 			_wp_checker(width, _g + 0.35, 2.99, 9, 0, true)
 		kit_face(-0.16)
 		kit_railing(0.13, width - 0.13, _g + 27.61, _g + 28.26, WP_CHARCOAL, 2.25, 0.055)
-	kit_roof_parapet_ring(ring, _g + 27.42, _g + 27.64, WP_CHARCOAL, WP_SLATE, 0.30)
+	kit_roof_parapet_ring(kit_ccw(ring), _ring_out(kit_ccw(ring), -0.30), _g + 27.42, _g + 27.42, _g + 27.64,
+			WP_CHARCOAL, WP_SLATE, true)
 	_collide(ring)
 
 

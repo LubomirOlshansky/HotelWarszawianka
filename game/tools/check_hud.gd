@@ -24,6 +24,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_hud.gd [-- --verbose]
 
 const Lines := preload("res://scripts/quest_lines.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
 const Access := preload("res://scripts/access.gd")
 const DriveControls := preload("res://scripts/drive_controls.gd")
 const First10 := preload("res://scripts/first10.gd")
@@ -2392,7 +2393,8 @@ func _check_history(hud: Hud, tag: String) -> int:
 	hud.messages.mark_all_seen()
 	hud.set_speed(0)
 	hud._frame(Messages.STOP_TIME)
-	hud.open_phone({})
+	hud.open_phone(PhoneRules.model({}))
+	hud.phone_hub.show_people()
 	if hud.phone_hub.find_child("unread", true, false) != null:
 		problems.append(tag + " an unread row with nothing missed")
 	hud.phone_hub.close()
@@ -2417,7 +2419,8 @@ func _check_history(hud: Hud, tag: String) -> int:
 		hud.set_speed(0)
 		hud._frame(Messages.STOP_TIME)
 		# No box of its own on the driving screen (F 2026-12-22): the phone counts them and opens them.
-		hud.open_phone({})
+		hud.open_phone(PhoneRules.model({}))
+		(hud.phone_hub.find_child("app_people", true, false) as Button).pressed.emit()
 		await process_frame
 		await process_frame
 		var unread := hud.phone_hub.find_child("unread", true, false) as Button
@@ -2744,15 +2747,15 @@ func _check_map_zoom(fm: Control, where: String, pt: float, safe: Rect2) -> void
 	fm._place()
 
 
-## What a poster promises is read whole: every kind of mission, the loan and a job left half done, on the big
+## What a poster promises is read whole: every kind of mission, the helicopter and a job left half done, on the big
 ## one in two lines at most and on a small one in one, and CONTINUE beside DRIVE THERE.
 func _check_poster_lines(fm: Control, where: String, pt: float) -> void:
 	var play: Control = fm._play
 	var was: Dictionary = play.offers[1].duplicate()
 	var forms: Array = []
 	for k: String in play.PlayNow.KINDS:
-		forms.append({"kind": k, "loan": false, "stage": 0})
-	forms += [{"loan": true, "stage": 0}, {"loan": false, "stage": 1}, {"loan": false, "stage": 2}]
+		forms.append({"kind": k, "stage": 0})
+	forms += [{"stage": 1}, {"stage": 2}]
 	for form: Dictionary in forms:
 		play.offers[1].merge(form.merged({"min": 5}), true)
 		for i in [0, 1]:
@@ -2775,11 +2778,32 @@ func _check_poster_lines(fm: Control, where: String, pt: float) -> void:
 	fm._fit()
 
 
+## Nothing of the roof screen leaves the safe area, lies on another part or is too small for a finger; no word is cut.
+func _check_roof_screen(g: Node, where: String, pt: float, safe: Rect2) -> void:
+	var rs: Dictionary = g.card.ui_rects()
+	for k: String in rs:
+		if not safe.grow(0.5).encloses(rs[k]):
+			problems.append("%s: %s is outside the safe area (%s of %s)" % [where, k, _pts(rs[k], pt), _pts(safe, pt)])
+		if not k in ["card", "mirek", "purse"]:
+			_check_touch("%s %s" % [where, k], rs[k], pt, safe)
+		for other: String in rs:
+			if other > k and not "card" in [k, other] and (rs[k] as Rect2).intersection(rs[other]).get_area() > pt * pt:
+				problems.append("%s: %s overlaps %s" % [where, k, other])
+	if (rs["mirek"] as Rect2).intersects(rs["card"]):
+		problems.append("%s: Mirek's words lie on the tray" % where)
+	_check_fonts(g.card._roof, where, pt)
+	for l: Label in g.card._roof.find_children("*", "Label", true, false):
+		if l.is_visible_in_tree() and l.autowrap_mode == TextServer.AUTOWRAP_OFF:
+			var wide := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+			if wide > l.size.x + 1.0:
+				problems.append("%s: \"%s\" is cut (%.0f of %.0f px)" % [where, l.text, wide, l.size.x])
+
+
 ## One questline's facts as main.gd `_fill_map_list` gives them (quest_book.gd `tabs`).
 ## PLAY NOW (play_now_panel.gd, F 2026-12-25): up with the longest names, its sheet, cards and buttons are in the
 ## safe area, a finger wide and clear of the map's own controls, which stand aside; nothing of it shows
 ## before the first job (`play_now`), under QUESTS or while something runs; a small card tapped becomes the
-## big one and the map shows its place left of the posters, a tap on a face on the map does the same; the arrow folds it to strips with a gold arrow, and either brings it back; START
+## big one and the map shows its place left of the posters, a tap on a face on the map does the same; the arrow folds it to a low bar and nothing else moves (`_check_fold_still`); START
 ## closes the map with the offer, a refusal keeps it open and says why; DRIVE THERE pins the start.
 func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, safe: Rect2) -> void:
 	where += " PLAY NOW"
@@ -2798,35 +2822,45 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	fm.first_choice()
 	if not fm.centre.is_equal_approx(middle):
 		problems.append("%s: the first receipt pushes the map twice (%s to %s)" % [where, middle, fm.centre])
+	# Its line, the line's ✕ and the faces over it are in place at once, not only after the next tap (seen 2026-12-27).
+	var line_was := [fm._note.position, fm._note_close.position, fm._play.free.end]
+	await process_frame
+	await process_frame
+	fm._fit()
+	var line_now := [fm._note.position, fm._note_close.position, fm._play.free.end]
+	for i in 3:
+		if (line_was[i] as Vector2).distance_to(line_now[i]) > 0.5:
+			problems.append("%s: the first receipt's line settles only later (%s, then %s)" % [where, line_was, line_now])
+			break
 	fm.hints = tips
 	fm._note_t = 0.0
-	await process_frame
 	_expect_play(fm, where, true)
 	var rs: Dictionary = fm.rects()
 	for k in ["chips", "my_car", "next"]:
-		if rs.has(k):
-			problems.append("%s: %s still shows under it" % [where, k])
+		if not rs.has(k):
+			problems.append("%s: the map's own %s is away beside it" % [where, k])
 	var mine := ["play_card_0", "play_card_1", "play_card_2", "play_start", "play_drive", "play_fold"]
 	for k: String in mine:
 		if not rs.has(k):
 			problems.append("%s: no %s" % [where, k])
 			continue
 		_check_touch(where + " " + k, rs[k], pt, safe)
-		if k != "play_fold" and not (rs["play_sheet"] as Rect2).grow(0.5).encloses(rs[k]):
+		if not (rs["play_sheet"] as Rect2).grow(0.5).encloses(rs[k]):
 			problems.append("%s: %s is out of its sheet" % [where, k])
 	if not safe.grow(0.5).encloses(rs["play_sheet"]):
 		problems.append("%s: the sheet %s is outside the safe area" % [where, _pts(rs["play_sheet"], pt)])
 	for k: String in rs:
 		if not k.begins_with("play_") and (rs[k] as Rect2).intersects(rs["play_sheet"]):
 			problems.append("%s: the sheet and %s overlap" % [where, k])
-		if not k.begins_with("play_") and (rs[k] as Rect2).intersects(rs["play_fold"]):
-			problems.append("%s: the fold arrow and %s overlap" % [where, k])
-	for pair: Array in [["play_card_0", "play_card_1"], ["play_card_1", "play_card_2"], ["play_start", "play_drive"], ["play_sheet", "play_fold"]]:
+	for pair: Array in [["play_card_0", "play_card_1"], ["play_card_1", "play_card_2"], ["play_start", "play_drive"], ["play_start", "play_fold"]]:
 		if (rs[pair[0]] as Rect2).intersects(rs[pair[1]]):
 			problems.append("%s: %s and %s overlap" % [where, pair[0], pair[1]])
 	for k: String in ["play_card_1", "play_sheet"]:
 		if not bool(fm.call("_over_ui", (rs[k] as Rect2).get_center())):
 			problems.append("%s: a press on %s reaches the map" % [where, k])
+	for l: Label in fm._play._cards[fm._play.pick].get_children():
+		if l.visible and l.get_global_rect().intersects(rs["play_fold"]):
+			problems.append("%s: the arrow stands on the poster's words \"%s\"" % [where, l.text])
 	if not fm.edge_rect().has_area() or fm.edge_rect().end.x > (rs["play_sheet"] as Rect2).position.x:
 		problems.append("%s: the main mission's mark waits under the sheet" % where)
 	_check_fonts(fm, where, pt)
@@ -2839,6 +2873,22 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	var car_x: float = fm.to_screen(fm.car).x
 	if car_x > (rs["play_sheet"] as Rect2).position.x - 12.0 * pt:
 		problems.append("%s: the car is under the sheet" % where)
+	# While Mirek's gift waits (garage.gd), MY CAR says so from the map's first look on, under the posters.
+	var lang_was := Lang.code
+	for code: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(code)
+		fm.my_car_gift = func() -> Array: return ["coś na dach, gratis", "something for your roof, free"]
+		var gs: Dictionary = fm.rects()
+		if not gs.has("my_car") or not str(fm._car_btn.text).contains(" · "):
+			problems.append("%s: MY CAR does not say that the gift waits (%s)" % [where, code])
+			continue
+		_check_touch("%s MY CAR with the gift (%s)" % [where, code], gs["my_car"], pt, safe)
+		for k: String in gs:
+			if k != "my_car" and (gs[k] as Rect2).intersects(gs["my_car"]):
+				problems.append("%s: MY CAR with the gift and %s overlap (%s)" % [where, k, code])
+	Lang.set_code(lang_was)
+	fm.my_car_gift = Callable()
+	fm._fit()
 	# Another card.
 	var at := -1
 	for i in fm._play.offers.size():
@@ -2856,51 +2906,56 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	if fm._play.face_at(face, fm.to_screen) != at or fm._play.face_at(face + Vector2(0.0, -90.0 * pt), fm.to_screen) == at:
 		problems.append("%s: the face on the map does not take its tap" % where)
 	# Fold and back.
+	_check_fold_still(fm, where)
 	fm._play._fold.pressed.emit()
 	rs = fm.rects()
-	if rs.has("play_sheet") or not rs.has("play_open") or not rs.has("chips") or not rs.has("my_car"):
-		problems.append("%s: folded, the map's own row is not back (%s)" % [where, rs.keys()])
+	if rs.has("play_sheet") or not rs.has("play_bar"):
+		problems.append("%s: the arrow did not fold it (%s)" % [where, rs.keys()])
 	else:
 		# F, 2026-12-26: folded, the missions stay in sight at the edge, and each opens on itself.
-		for own: String in ["play_open", "play_card_0", "play_card_1", "play_card_2"]:
+		for own: String in ["play_fold", "play_card_0", "play_card_1", "play_card_2"]:
 			if not rs.has(own):
 				problems.append("%s: folded, no %s" % [where, own])
 				continue
 			_check_touch(where + " folded " + own, rs[own], pt, safe)
+			if not (rs["play_bar"] as Rect2).grow(1.0).encloses(rs[own]):
+				problems.append("%s: folded, %s is out of its bar" % [where, own])
 			for k: String in rs:
-				if k != own and (rs[k] as Rect2).intersects(rs[own]):
+				if k != own and k != "play_bar" and (rs[k] as Rect2).intersects(rs[own]):
 					problems.append("%s: folded, %s and %s overlap" % [where, own, k])
-		if fm.edge_rect().end.x > fm._play.ground().position.x:
-			problems.append("%s: folded, the main mission's mark waits under the strips" % where)
+		if (rs["play_bar"] as Rect2).size.y > 60.0 * pt:
+			problems.append("%s: folded, it still covers %s of the map" % [where, _pts(rs["play_bar"], pt)])
+		if fm.edge_rect().intersects(rs["play_bar"]) or fm.edge_rect().intersects(rs["chips"]):
+			problems.append("%s: folded, the main mission's mark waits under the bar or the chips" % where)
 		_check_fonts(fm, where + " folded", pt)
 		var on_map: Vector2 = (fm._play._face_box(at, fm.to_screen) as Rect2).get_center()
 		if fm._play.face_at(on_map, fm.to_screen) != at:
 			problems.append("%s: folded, the mission's face left the map" % where)
 		fm._play._cards[0].pressed.emit()
 		if not fm._play.open_up() or fm._play.pick != 0:
-			problems.append("%s: a folded strip did not open its mission" % where)
-		_check_poster_lines(fm, where + " unfolded by a strip", pt)
+			problems.append("%s: a face in the folded bar did not open its mission" % where)
+		_check_poster_lines(fm, where + " unfolded by a face", pt)
 		fm._play._cards[at].pressed.emit()
 		fm._play._fold.pressed.emit()
-	fm._play._open.pressed.emit()
-	_expect_play(fm, where + " unfolded", true)
-	var again: Vector2 = fm.to_screen(fm._play.offers[at]["at"])
-	if again.distance_to(spot) > 2.0:
-		problems.append("%s: folded and back, the map moved from %s to %s" % [where, spot, again])
-	# Folded, the map opens with the car in the middle; unfolded then, the car stands left of the posters.
 	fm._play._fold.pressed.emit()
-	fm.centre = fm.car
-	fm._place()
-	fm._play._open.pressed.emit()
+	_expect_play(fm, where + " unfolded", true)
+	# The first receipt opens the posters on the car also when the last visit left them folded.
+	fm._play._fold.pressed.emit()
+	tips = fm.hints
+	fm.first_choice()
 	if fm.to_screen(fm.car).x > (fm.rects()["play_sheet"] as Rect2).position.x - 12.0 * pt:
-		problems.append("%s: unfolded, the car is under the posters" % where)
+		problems.append("%s: the first receipt, folded before: the car is under the posters" % where)
+	fm.hints = tips
+	fm._note_t = 0.0
+	fm._note.visible = false
+	fm._fit()
 	# No face stands on the car or under the posters, wherever its mission is.
 	for near_m: float in [0.0, 30.0, 80.0, 9000.0]:
 		var o: Dictionary = fm._play.offers[at]
 		var was: Vector2 = o["at"]
 		o["at"] = fm.car + Vector2(near_m, 0.0)
 		var fb: Rect2 = fm._play._face_box(at, fm.to_screen)
-		if fb.get_center().distance_to(fm.to_screen(fm.car)) < fb.size.x * 0.5 + 10.0 * pt or fb.end.x > (fm.rects()["play_fold"] as Rect2).position.x:
+		if fb.get_center().distance_to(fm.to_screen(fm.car)) < fb.size.x * 0.5 + 10.0 * pt or fb.end.x > (fm.rects()["play_sheet"] as Rect2).position.x:
 			problems.append("%s: the face of a mission %.0f m away stands on the car or the posters (%s)" % [where, near_m, _pts(fb, pt)])
 		o["at"] = was
 	fm.open_screen()
@@ -2939,6 +2994,58 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	_expect_play(fm, where + " while something runs", false)
 	fm.set_book(old)
 	await process_frame
+
+
+## F, 2026-12-27 ("why does folding change the whole layout"): the arrow changes the missions' panel alone. After any
+## pan or zoom, at the city's edges too, with a coach mark or a line up or none, quick taps on it leave the map, the
+## arrow itself and each of the map's own controls exactly where they were.
+func _check_fold_still(fm: Control, where: String) -> void:
+	var others := func() -> Dictionary:
+		var out: Dictionary = (fm.rects() as Dictionary).duplicate()
+		for k: String in out.keys():
+			if k.begins_with("play_") and k != "play_fold":
+				out.erase(k)
+		if fm._hold_hint.visible:
+			out["hold_hint"] = fm._hold_hint.get_global_rect()
+		return out
+	var was := [fm.centre, fm.ppm, fm.hints]
+	var spots: Array[Vector2] = [fm.car, fm.car + Vector2(130.0, -70.0), fm.bounds.position, fm.bounds.end]
+	for up: String in ["", "coach", "note"]:
+		fm.hints = Hints.new() if up == "coach" else null
+		if up == "coach":
+			fm.hints.coach = "map_hold"
+		if up == "note":
+			fm._say(QuestBook.words("play_first"))
+		for spot in spots:
+			for zoom: float in [fm._ppm_min(), was[1], fm._ppm_max()]:
+				fm.ppm = zoom
+				fm.centre = spot
+				fm._fit()
+				var c: Vector2 = fm.centre
+				var before: Dictionary = others.call()
+				for tap in 5:  # an odd number: it ends folded
+					_history_tap(fm.get_viewport(), fm.rects()["play_fold"])
+					var now: Dictionary = others.call()
+					if not fm.centre.is_equal_approx(c) or not is_equal_approx(fm.ppm, zoom):
+						problems.append("%s: tap %d on the arrow moved the map from %s to %s" % [where, tap + 1, c, fm.centre])
+					var moved := PackedStringArray()
+					for k: String in before.merged(now):
+						var a: Rect2 = before.get(k, Rect2())
+						var b: Rect2 = now.get(k, Rect2())
+						if a.position.distance_to(b.position) > 0.5 or a.size.distance_to(b.size) > 0.5:
+							moved.append("%s %s, now %s" % [k, a, b])
+					if not moved.is_empty():
+						problems.append("%s: tap %d on the arrow, with \"%s\" up, changed the map's own controls: %s" % [where, tap + 1, up, ", ".join(moved)])
+						return
+				if fm._play.open_up():
+					problems.append("%s: five quick taps on the arrow did not fold the missions" % where)
+				fm._play.fold(false)
+	fm._note.visible = false
+	fm._note_t = 0.0
+	fm.centre = was[0]
+	fm.ppm = was[1]
+	fm.hints = was[2]
+	fm._fit()
 
 
 func _expect_play(fm: Control, where: String, up: bool) -> void:
@@ -3749,6 +3856,28 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 		problems.append("%s MOJE AUTO: a buy is not held for the workshop (%s)" % [tag, act.disabled])
 	if not g.card.stage.visible or g.card.stage.mode != "mine":
 		problems.append("%s MOJE AUTO: the stage is not up in its own mode" % tag)
+	g.close_card()
+	# Mirek's roof screen (garage_roof.gd) in both languages: from the street with his gift, with no money
+	# and after, and at the workshop with its way on to the shop.
+	for code: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(code)
+		g.card.queue_free()
+		g.card = null
+		w.tune = {}
+		w.keep.erase(g.GIFT)
+		w.keep.erase(g.INVITE)
+		w.zl = 130
+		g.earn_gift()
+		for how: String in ["remote", "garage"]:
+			g.open_card(g.GarageCard.ROOF, how)
+			for id: String in ["roof_taxi", "roof_tree", "roof_kebab", "roof_sofa"]:
+				g.card._roof.picked.emit(id)
+				await process_frame
+				await process_frame
+				_check_roof_screen(g, "%s roof screen %s %s (%s)" % [tag, how, id, code], pt, safe)
+				states += 1
+			g.close_card()
+	Lang.set_code(lang_was)
 	g.close_card()
 	g.card.queue_free()
 	g.queue_free()
@@ -5241,6 +5370,19 @@ func _check_map_coach(fm: Control, where: String, pt: float, safe: Rect2) -> voi
 		_history_tap(fm.get_viewport(), fm._looks[int(night)].get_global_rect())
 		if not fm.sheet_on() or fm.night_look != night or place != [fm._story_sel, fm.centre, fm.ppm, fm.filter, fm.quest_pick]:
 			problems.append("%s: changing look lost the selected place or moved the map" % where)
+	# A long place name gets smaller before it ends in "…", and the lines under it stay put.
+	var title: Label = fm._sheet_title
+	var short_size := title.size
+	var full: int = title.get_rendered_font_size()
+	var kept := title.text
+	title.text = "Dworzec Śródmieście"
+	fm.call("_fit")
+	var words_w: float = title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_rendered_font_size()).x
+	if title.get_rendered_font_size() >= full or words_w > title.size.x or title.size.y != short_size.y:
+		problems.append("%s: a long name on the place sheet is %d px of %d, %.0f of %.0f px wide, %.0f px high (was %.0f)"
+				% [where, title.get_rendered_font_size(), full, words_w, title.size.x, title.size.y, short_size.y])
+	title.text = kept
+	fm.call("_fit")
 	clear_of.call("hold", ["quests", "my_car", "clock", "next", "close", "note", "offer", "details", "zoom_in", "zoom_out"])
 	var sheet: Dictionary = fm.rects()
 	if sheet.has("note"):

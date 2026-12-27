@@ -1,6 +1,6 @@
 extends "res://scripts/landmarks/shared.gd"
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, the skyline's towers (TOWERS,
-## Varso, Varso Place, the Rondo Daszyńskiego towers, Centrum LIM), Wola's office blocks, Arkadia
+## Varso, Varso Place, the Rondo Daszyńskiego towers, Centrum LIM), Wola's office blocks
 ## and the north. Moved as it was from the one big file. landmarks.gd is the class the game makes;
 ## every file of game/scripts/landmarks/ is one link of its base chain (facade_kit.gd, common.gd,
 ## then the areas in the order of landmarks.gd's `extends` chain), so code here may use this file,
@@ -1894,30 +1894,25 @@ func _mn_signs(word: String, col: Color) -> void:
 
 # --- InterContinental and the Warsaw Financial Centre (F's photos, 2026-11-08) ---------------
 
-## The hotel tower on Emilii Plater 49 (2003), rebuilt from F's four photos (front from the
-## Palace at dusk, the north view up Emilii Plater, the aerial over Osiedle Emilia, the night
-## view with the Palace; spec docs/landmarks/specs/plater49.md). The parts are OpenStreetMap's:
-## a square shaft turned like the street grid on a four-storey glass podium; from the podium to
-## the 20th floor the shaft's north-east half is missing, so the hotel stands over a 53 m high
-## gap open to the Palace, its back wall stone, its ceiling warm, the whole hole floodlit white
-## at night; a one-bay glass column runs down the north corner. The roof is cut on a slope, high
-## over the south-west face (164 m) and 10 m lower over the north-east one. Two dark bands: the
-## storey over the gap and the top two storeys, under the hotel's name (the parody INTERKONTI).
-const IC_SHAFT := [Vector2(-1455.3, 157.9), Vector2(-1445.6, 187.6), Vector2(-1474.6, 198.4), Vector2(-1485.5, 169.0)]
-## The shaft under the gap: its south-west half, cut on the diagonal from the north-west face to
-## the east corner.
-const IC_LOWER := [Vector2(-1471.2, 163.7), Vector2(-1445.6, 187.6), Vector2(-1474.6, 198.4), Vector2(-1485.5, 169.0)]
-## The glass column at the north corner, one bay (5 m) along each face.
-const IC_COLUMN := [Vector2(-1455.3, 157.9), Vector2(-1453.6, 162.6), Vector2(-1460.0, 159.6)]
-const IC_PODIUM := 16.5    ## the podium's roof, where the shaft and the gap start (OSM)
-const IC_GAP_TOP := 69.3   ## the gap's ceiling (OSM)
-const IC_ROOF := 164.0
-const IC_DROP := 10.0      ## the roof's slope, from the south-west face to the north-east one
-const IC_GLASS := Color("#7f98ab")      ## silver-blue glass in a white grid (photos 1, 3)
-const IC_STONE := Color("#d2cbbb")      ## the gap's back wall: pale grey stone (photo 3, sunlit)
-const IC_CEILING := Color("#e6cf9e")    ## the gap's ceiling, lit warm (photos 1, 4)
-const IC_BAND := Color("#2a3440")       ## the dark storeys
-const IC_PODIUM_GLASS := Color("#9db3bd")
+## Emilii Plater 49. The mapped diagonal void opens off the Plater and north faces;
+## above the flat crown a screen wall stands along the east edge.
+const IC_SHAFT := [Vector2(-1455.3, 157.9), Vector2(-1444.6, 186.8),
+		Vector2(-1474.6, 198.4), Vector2(-1485.5, 169.0)]
+const IC_CUT_NORTH := Vector2(-1471.2, 163.7)
+const IC_VOID_FLOOR := 16.5
+const IC_VOID_CEILING := 69.3
+const IC_DECK := 153.2
+const IC_RIM := 154.0
+const IC_TOP := 164.0
+const IC_GLASS := Color("#5d7f7c")     ## vision glass, Commons 1 and Palace-side 3D views
+const IC_PANEL := Color("#abc0ba")     ## pale mint opaque cladding between paired windows
+const IC_FRAME := Color("#d6dbd6")     ## silver cladding and transoms
+const IC_STONE := Color("#c3b9a6")     ## beige podium stone and terrace upstands
+const IC_BACK := Color("#c4c3b8")      ## pale stone inside the notch
+const IC_SOFFIT := Color("#626963")   ## deep shade under the cantilever
+const IC_RECESS := Color("#465451")   ## shadow behind the crown and in the transfer grille
+const IC_DECK_COL := Color("#a6a49a") ## weathered roof membrane, ortho and LoD2
+const IC_LOBBY_GLASS := Color("#527d75")
 
 
 func _ic_ring(pts: Array) -> PackedVector2Array:
@@ -1929,59 +1924,268 @@ func _ic_ring(pts: Array) -> PackedVector2Array:
 
 func _build_interkonti(zone: PackedVector2Array, spec: Dictionary) -> void:
 	_g = _ground_under(zone)
-	var g := _g
-	var none := Color(0, 0, 0, 0)
 	var shaft := _ic_ring(IC_SHAFT)
-	var lower := _ic_ring(IC_LOWER)
-	var column := _ic_ring(IC_COLUMN)
-	var grid := kit_glass_mode(GlassProfiles.PLATER49)
-	var dark := skin_use(S_DARK, Use.SERVICE)
-	# The podium: four storeys of glass in light bands over the whole plot, its roof pale.
-	_prism(zone, g - 0.4, g + IC_PODIUM, IC_PODIUM_GLASS, Color("#b9bec0"), skin_use(S_BANDS, Use.HOTEL), M_STONE)
+	var cut_south := shaft[1].move_toward(shaft[2], 2.0)
+	var cut_north := Geometry2D.get_closest_point_to_segment(IC_CUT_NORTH, shaft[3], shaft[0])
+	var column_east := shaft[0].move_toward(shaft[1], 5.2)
+	var column_north := shaft[0].move_toward(shaft[3], 4.8)
+	_ic_podium(kit_ccw(zone), shaft)
+	_ic_shaft(shaft, cut_north, cut_south, column_east, column_north)
+	_ic_roof(shaft, str(spec["sign"]))
+	_ic_gap(shaft, cut_north, cut_south, column_east, column_north)
+
+
+## Continuous register on the four faces. The lower cuts inherit the bay origin from
+## the full face above so the panels stay aligned across the transfer level.
+func _ic_shaft(shaft: PackedVector2Array, cut_north: Vector2, cut_south: Vector2,
+		column_east: Vector2, column_north: Vector2) -> void:
+	var g := _g
+	for i in shaft.size():
+		var a := shaft[i]
+		var b := shaft[(i + 1) % shaft.size()]
+		var w := kit_front_out(a, b, _out(shaft, a, b))
+		var lo := 0.0
+		var hi := w
+		match i:
+			0:
+				_ic_clad_strip(_local(column_east).x, w, IC_VOID_FLOOR, IC_VOID_CEILING, IC_PANEL)
+				hi = 0.0
+			1:
+				hi = _local(cut_south).x
+			3:
+				lo = _local(cut_north).x
+				_ic_clad_strip(0.0, _local(column_north).x, IC_VOID_FLOOR, IC_VOID_CEILING, IC_PANEL)
+		if i == 2:
+			_ic_rear_shaft(w, IC_VOID_FLOOR, IC_VOID_CEILING)
+			_ic_rear_shaft(w, 74.1, 142.5)
+		else:
+			if hi > lo:
+				kit_hotel_curtain(lo, hi, g + IC_VOID_FLOOR, g + IC_VOID_CEILING, 8, IC_GLASS, IC_PANEL, IC_FRAME)
+			var glazed := w * 0.77 if i == 0 else w
+			kit_hotel_curtain(0.0, glazed, g + 74.1, g + 142.5, 8, IC_GLASS, IC_PANEL, IC_FRAME)
+			if i == 0:
+				_ic_clad_strip(glazed, w, 74.1, 142.5, IC_PANEL)
+		# Pale transfer storey with a narrow mechanical slot. Its pale fascia over
+		# the opening continues around the occupied faces.
+		_kquad(0.0, w, g + IC_VOID_CEILING, g + 74.1, 0.0, IC_FRAME)
+		_kquad(0.65, w - 0.65, g + 72.25, g + 73.55, 0.06, IC_RECESS, skin_use(S_DARK, Use.SERVICE))
+		if i in [0, 3]:
+			kit_face(-0.08)
+			kit_edge_line(Vector2(0.25, g + 69.68), Vector2(w - 0.25, g + 69.68),
+					Color("#d4b58c"), 0.25, M_NIGHT_LAMP)
+
+
+## The west service wall has shallow continuous sill lines and only three
+## stacks of windows, with the narrow stair stack at the centre.
+func _ic_rear_shaft(w: float, low: float, high: float) -> void:
+	var y0 := _g + low
+	var y1 := _g + high
+	_kquad(0.0, w, y0, y1, 0.0, IC_PANEL.darkened(0.16))
+	var sills: Array[float] = []
+	for floor_index in range(ceili((low - IC_VOID_FLOOR - 0.7) / 3.8), ceili((high - IC_VOID_FLOOR - 1.95) / 3.8)):
+		var sill := _g + IC_VOID_FLOOR + 3.8 * floor_index + 0.7
+		sills.append(sill)
+		_kquad(0.15, w - 0.15, sill - 0.3, sill - 0.05, 0.06, IC_FRAME.darkened(0.1))
+	kit_panes([w * 0.095, w * 0.905], sills, 2.25, 1.25, IC_GLASS.darkened(0.32), 0.06)
+	kit_panes([w * 0.5], sills, 1.05, 1.25, IC_GLASS.darkened(0.42), 0.06)
+
+
+## Solid cladding on the three sides of the pier and the blind vertical
+## strip above it on the Plater elevation.
+func _ic_clad_strip(u0: float, u1: float, low: float, high: float, colour: Color) -> void:
+	_kquad(u0, u1, _g + low, _g + high, 0.0, colour)
+	var rows := ceili((high - low - 0.95) / 3.8)
+	for row in rows:
+		var sill := _g + low + 3.8 * row
+		_kquad(u0, u1, sill + 0.7, sill + 0.95, 0.06, IC_FRAME)
+
+
+## The base tiers are all within the hotel plot. Keep the lower deck under the
+## void and put the higher terraces around the occupied part of the shaft.
+func _ic_podium(zone: PackedVector2Array, shaft: PackedVector2Array) -> void:
+	var g := _g
+	_prism(zone, g - 0.55, g + IC_VOID_FLOOR, IC_STONE, IC_DECK_COL.darkened(0.15), M_STONE, M_STONE)
 	_collide(zone)
-	# Under the gap: the shaft's south-west half and the north corner's column, in the grid; the
-	# half's diagonal face (the gap's back wall) in stone, lit white at night (M_LAMP glows).
-	var cut_a: Vector2 = IC_LOWER[0]
-	var cut_b: Vector2 = IC_LOWER[1]
-	var back_out := _out(lower, cut_a, cut_b)
-	_mode = M_LAMP
-	_wall(cut_a, cut_b, g + IC_PODIUM, g + IC_GAP_TOP, back_out, IC_STONE)
-	_mode = grid
-	# The lower glass starts at the upper shaft's second edge. Keep the same
-	# perimeter origin above and below the gap's ceiling.
-	var run := shaft[0].distance_to(shaft[1])
-	for i in lower.size():
-		var a := lower[i]
-		var b := lower[(i + 1) % lower.size()]
-		if i == 0:
-			continue  # the back wall, done above
-		_wall(a, b, g + IC_PODIUM, g + IC_GAP_TOP, _out(lower, a, b), IC_GLASS, run)
-		run += a.distance_to(b)
-	# The column's long diagonal faces into the gap. Its two outside faces follow the shaft.
-	_wall(column[0], column[1], g + IC_PODIUM, g + IC_GAP_TOP, _out(column, column[0], column[1]), IC_GLASS)
-	_wall(column[1], column[2], g + IC_PODIUM, g + IC_GAP_TOP, _out(column, column[1], column[2]), IC_GLASS,
-			column[0].distance_to(column[1]))
-	run = shaft[0].distance_to(shaft[1]) + shaft[1].distance_to(shaft[2]) + shaft[2].distance_to(shaft[3])
-	run += shaft[3].distance_to(column[2])
-	_wall(column[2], column[0], g + IC_PODIUM, g + IC_GAP_TOP, _out(column, column[2], column[0]), IC_GLASS, run)
-	# The gap's ceiling: the underside of the shaft over the missing half, lit warm.
-	var gap := PackedVector2Array([shaft[0], shaft[1], cut_a])
-	_mode = M_LAMP
-	_soffit(gap, g + IC_GAP_TOP, IC_CEILING)
-	# Over the gap: the whole shaft to the cut roof; the dark storey right over the gap and the
-	# dark top storeys as rings 0.1 m proud of the glass.
-	var cut_spec := {"slope_to": Vector2(-0.94, 0.35), "cut_drop": IC_DROP}
-	_tower_cut(shaft, g + IC_GAP_TOP, g + IC_ROOF, cut_spec, IC_GLASS, Color("#c3c7c9"), grid)
-	var proud := Geometry2D.offset_polygon(shaft, 0.1, Geometry2D.JOIN_MITER)
-	if proud.size() == 1:
-		_prism(proud[0], g + IC_GAP_TOP, g + IC_GAP_TOP + 3.8, IC_BAND, none, dark)
-		_prism(proud[0], g + IC_ROOF - IC_DROP - 7.6, g + IC_ROOF - IC_DROP - 0.4, IC_BAND, none, dark)
-	_mode = M_STONE
-	# The name on the top's dark band, on the faces seen from the Palace and Emilii Plater.
-	_crown_signs(shaft, g + IC_ROOF - IC_DROP, str(spec["sign"]), DUSK_WARM, 3.0, 0.7)
-	var roof_y := func(q: Vector2) -> float:
-		return g + IC_ROOF - IC_DROP * (1.0 - clampf(inverse_lerp(-14.0, 14.0, (q - _centre(shaft)).dot(Vector2(-0.94, 0.35))), 0.0, 1.0))
-	_aviation(shaft, roof_y)
+	kit_front(shaft[1], shaft[0])
+	var west := _lrect(Rect2(-7.4, -40.0, 39.6, 7.6))
+	var south := _lrect(Rect2(-7.4, -31.8, 7.2, 23.4))
+	_prism(west, g + IC_VOID_FLOOR, g + 19.6, IC_STONE, IC_DECK_COL)
+	_prism(south, g + IC_VOID_FLOOR, g + 23.5, IC_STONE, PAL_ROOF_GRAVEL)
+	kit_terrace_rail(west, g + 19.6, 1.0, IC_PANEL, IC_FRAME, 0.28)
+	kit_terrace_rail(south, g + 23.5, 1.0, IC_PANEL, IC_FRAME, 0.28)
+	_lbox(20.5, -35.9, 9.0, 2.2, g + 19.6, g + 21.25, PAL_ROOF_GREY)
+	for u: float in [14.0, 18.0, 22.0, 26.0]:
+		_lbox(u, -35.9, 1.15, 1.42, g + 21.25, g + 21.75, PAL_ALUMINIUM)
+	_lbox(-4.8, -23.0, 1.0, 4.3, g + 23.5, g + 24.65, IC_DECK_COL)
+	# A glazed upper corner volume wraps the lower terrace at the Plater jog.
+	var corner := _lrect(Rect2(-7.0, -8.0, 7.7, 7.5))
+	_prism(corner, g + IC_VOID_FLOOR, g + 20.0, IC_PANEL, PAL_ROOF_PALE)
+	for i in [0, 1, 2]:
+		var a := corner[i]
+		var b := corner[i + 1]
+		var w := kit_front_out(a, b, _out(corner, a, b))
+		kit_curtain_grid(0.25, w - 0.25, [g + 16.75, g + 19.65], 4, IC_LOBBY_GLASS,
+				IC_FRAME, [], M_PAVILION, 0.25, 0.25)
+	kit_front(shaft[1], shaft[0])
+	_lbox(-5.45, -2.92, 1.2, 1.3, g + 20.0, g + 22.1, IC_PANEL, M_GLASS, PAL_ROOF_PALE)
+	for i in zone.size():
+		var a := zone[i]
+		var b := zone[(i + 1) % zone.size()]
+		var out := _out(zone, a, b)
+		var w := kit_front_out(a, b, out)
+		_ic_street_face(w, out)
+
+
+func _ic_street_face(w: float, out: Vector2) -> void:
+	var g := _g
+	var north := out.y < -0.65 and w >= 10.0
+	var south := out.y > 0.65 and w >= 10.0
+	if not north and not south:
+		_kquad(0.05, w - 0.05, g - 0.5, g + 1.0, 0.125, PAL_DARK_GRANITE)
+	if w < 10.0:
+		kit_curtain_grid(0.35, w - 0.35, [g + 0.8, g + 4.65, g + 8.45, g + 12.25, g + 16.15],
+				3, IC_LOBBY_GLASS, IC_FRAME, [], M_PAVILION, 0.25, 0.25)
+		return
+	# Glass between the stone piers at the pavement, with a different ground
+	# floor on each street elevation.
+	if out.x > 0.65:
+		kit_curtain_grid(3.25, w - 3.0, [g + 0.85, g + 4.8, g + 8.7, g + 12.7, g + 15.85],
+				12, IC_LOBBY_GLASS, IC_PANEL, [Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0),
+					Vector2i(9, 1), Vector2i(10, 1)], M_PAVILION, 0.25, 0.26)
+		kit_pleated_canopy(3.25, w - 3.0, g + 15.1, 5, 2.2, 1.55, IC_PANEL, IC_FRAME)
+		kit_face(-0.12)
+		kit_canopy(w * 0.43, g + 4.4, 2.85, 2.7, IC_PANEL, IC_STONE)
+		return
+	if north:
+		var entry := w * 0.45
+		_kquad(0.05, entry - 4.7, g - 0.5, g + 1.0, 0.125, PAL_DARK_GRANITE)
+		_kquad(entry + 4.7, w - 0.05, g - 0.5, g + 1.0, 0.125, PAL_DARK_GRANITE)
+		kit_canopy(entry, g + 4.4, 5.5, 3.2, IC_FRAME, IC_STONE)
+		kit_face(0.06)
+		kit_curtain_grid(entry - 4.7, entry + 4.7, [g + 0.12, g + 3.0, g + 6.05], 5,
+				IC_LOBBY_GLASS, IC_FRAME, [], M_PAVILION, 0.25, 0.25, true)
+		kit_face(0.0)
+		kit_curtain_grid(entry + 6.3, w - 1.2, [g + 0.75, g + 4.8], 5,
+				IC_LOBBY_GLASS, IC_FRAME, [], M_PAVILION, 0.25)
+		kit_curtain_grid(1.25, w - 1.25, [g + 7.25, g + 11.25, g + 15.0],
+				12, IC_LOBBY_GLASS, IC_FRAME, [], M_PAVILION, 0.25, 0.26)
+		return
+	if out.x < -0.65:
+		kit_slab_cladding(0.6, 11.0, g + 5.0, g + 15.6, 2.8, 4.0, [IC_STONE, PAL_WARM_GRANITE])
+		kit_curtain_grid(12.0, w - 1.25, [g + 0.8, g + 4.7, g + 8.5, g + 12.4, g + 15.9],
+				5, IC_LOBBY_GLASS, IC_FRAME, [], M_PAVILION, 0.28, 0.32)
+		kit_shop_pane(6.1, g + 0.6, g + 3.8, 2.5, PAL_GREY_GRANITE, IC_LOBBY_GLASS)
+		return
+	# The south elevation carries service shutters below the tall louvred
+	# panel. Clear glass is confined to the end beside Plater.
+	var loading := w * 0.51
+	_kquad(0.05, loading - 4.3, g - 0.5, g + 1.0, 0.125, PAL_DARK_GRANITE)
+	_kquad(loading + 4.3, w - 0.05, g - 0.5, g + 1.0, 0.125, PAL_DARK_GRANITE)
+	kit_door(loading, g, 5.0, 4.3, PAL_GREY_GRANITE, PAL_DARK_DOOR)
+	_kquad(w * 0.29, w - 0.8, g + 6.5, g + 13.4, 0.06, IC_RECESS, skin_use(S_DARK, Use.SERVICE))
+	for sill: float in [7.3, 8.55, 9.8, 11.05, 12.3]:
+		_kquad(w * 0.30, w - 0.9, g + sill, g + sill + 0.27, 0.12, IC_PANEL)
+	kit_curtain_grid(0.7, w * 0.26, [g + 0.8, g + 4.95, g + 9.0, g + 13.05, g + 16.2],
+			4, IC_LOBBY_GLASS, IC_FRAME, [], M_PAVILION, 0.25, 0.28)
+
+
+## A point on the crown: `s` from the west edge to the east one, `t` from the south edge to the north one.
+func _ic_deck_at(shaft: PackedVector2Array, s: float, t: float) -> Vector2:
+	return shaft[2].lerp(shaft[1], s).lerp(shaft[3].lerp(shaft[0], s), t)
+
+
+func _ic_deck_box(shaft: PackedVector2Array, s0: float, s1: float, t0: float, t1: float) -> PackedVector2Array:
+	return kit_ccw(PackedVector2Array([_ic_deck_at(shaft, s0, t0), _ic_deck_at(shaft, s1, t0),
+			_ic_deck_at(shaft, s1, t1), _ic_deck_at(shaft, s0, t1)]))
+
+
+## The crown (3D Tiles, camera looking 30 and 71 degrees): the mint cladding runs on to a level rim,
+## closed but for one tall glazed corner and a louvre. On the roof a long plant room and two banks of
+## fans, and along the east edge the ten-metre screen wall that is the tower's mark in the skyline.
+func _ic_roof(shaft: PackedVector2Array, word: String) -> void:
+	var g := _g
+	for i in shaft.size():
+		var a := shaft[i]
+		var b := shaft[(i + 1) % shaft.size()]
+		var w := kit_front_out(a, b, _out(shaft, a, b))
+		# Every layer stands at least 2 cm in front of the one behind it, or it flickers or disappears.
+		_kquad(0.0, w, g + 141.3, g + IC_DECK, 0.15, IC_PANEL)
+		for y: float in [142.5, 146.7, 150.0]:
+			_kquad(0.0, w, g + y, g + y + 0.35, 0.235, IC_FRAME)
+		if i % 2 == 0:
+			# West and east: the clad band alone, seams between the panels.
+			for k in range(1, 8):
+				_kquad(w * k / 8.0 - 0.13, w * k / 8.0 + 0.13, g + 142.85, g + IC_DECK, 0.175, IC_PANEL.darkened(0.10))
+			continue
+		kit_face(0.15)
+		kit_curtain_grid(w * 0.72, w - 0.9, [g + 147.3, g + 149.9, g + 152.7], 5,
+				IC_LOBBY_GLASS, IC_FRAME, [], M_PAVILION, 0.22, 0.25)
+		for k in 4:
+			_kquad(w * 0.42, w * 0.66, g + 147.4 + k * 0.6, g + 147.75 + k * 0.6, 0.175, IC_RECESS)
+		kit_letters(word, w * 0.5, g + 143.4, 2.6, Color("#e3c492"), M_LAMP)
+	_cap(shaft, g + IC_DECK, IC_DECK_COL)
+	_prism(shaft, g + IC_DECK, g + IC_RIM, IC_FRAME, Color.TRANSPARENT)
+	var inboard := _ring_out(shaft, -0.6)
+	_strip(inboard, shaft, g + IC_RIM, IC_FRAME)
+	for i in inboard.size():
+		var a := inboard[i]
+		var b := inboard[(i + 1) % inboard.size()]
+		_wall(a, b, g + IC_DECK, g + IC_RIM, -_out(inboard, a, b), IC_PANEL)
+	_prism(_ic_deck_box(shaft, 0.10, 0.78, 0.37, 0.84), g + IC_DECK, g + 158.4, PAL_ROOF_GREY, PAL_ROOF_PALE, M_STONE, M_STONE)
+	_prism(_ic_deck_box(shaft, 0.62, 0.86, 0.30, 0.48), g + IC_DECK, g + 157.2, PAL_ROOF_GREY.darkened(0.12), PAL_ROOF_GREY, M_STONE, M_STONE)
+	_prism(_ic_deck_box(shaft, 0.20, 0.44, 0.52, 0.66), g + 158.4, g + 159.2, PAL_ALUMINIUM, PAL_ROOF_GREY, M_STONE, M_STONE)
+	for s0: float in [0.07, 0.36]:
+		_prism(_ic_deck_box(shaft, s0, s0 + 0.26, 0.08, 0.27), g + IC_DECK, g + 156.0, PAL_ALUMINIUM.darkened(0.12), PAL_ALUMINIUM, M_STONE, M_STONE)
+		for k in 8:
+			var at := _ic_deck_at(shaft, s0 + 0.035 + 0.063 * (k % 4), 0.125 if k < 4 else 0.225)
+			_cap_piece(_circle(at, 0.82, 6), g + 156.06, IC_RECESS)
+	# The screen wall: flush with the east front from the south corner, open sky over the last quarter.
+	var screen := kit_ccw(PackedVector2Array([shaft[1], shaft[1].lerp(shaft[0], 0.74),
+			_ic_deck_at(shaft, 0.983, 0.74), _ic_deck_at(shaft, 0.983, 0.0)]))
+	_prism(screen, g + IC_RIM, g + IC_TOP, IC_PANEL, IC_FRAME, M_STONE, M_STONE)
+	kit_aviation([_v3(_centre(screen), g + IC_TOP + 0.25), _v3(shaft[3].lerp(_centre(shaft), 0.035), g + IC_RIM + 0.25),
+			_v3(shaft[2].lerp(_centre(shaft), 0.035), g + IC_RIM + 0.25)], 0.5)
+
+
+## The real negative space: a stone shear wall across the diagonal, a separate
+## clad corner support and a coffered underside. Nothing spans the open sides.
+func _ic_gap(shaft: PackedVector2Array, cut_north: Vector2, cut_south: Vector2,
+		column_east: Vector2, column_north: Vector2) -> void:
+	var g := _g
+	var y := g + IC_VOID_CEILING
+	var backing := (shaft[0] - cut_north).normalized()
+	var w := kit_front_out(cut_north, cut_south, backing)
+	# A soft wash on the stone, kept below the letters and the warm fixtures.
+	kit_flood(FLOOD_SOFT)
+	kit_flood_wall(IC_VOID_CEILING)
+	_kquad(0.0, w, g + IC_VOID_FLOOR, y, 0.0, IC_BACK)
+	kit_slab_cladding(0.08, w - 0.08, g + IC_VOID_FLOOR + 0.2, y - 0.12, 5.7, 8.5,
+			[IC_BACK, IC_BACK.darkened(0.08), IC_BACK.lightened(0.08)])
+	_flood = false
+	kit_flood_wall(0.0)
+	var slots: Array[float] = []
+	for row in 13:
+		slots.append(g + IC_VOID_FLOOR + 3.0 + row * 3.8)
+	kit_panes([1.65, w - 1.65], slots, 1.1, 1.55, IC_RECESS, 0.09, false)
+	var col_out := _centre(shaft) - (column_east + column_north) * 0.5
+	var cw := kit_front_out(column_east, column_north, col_out)
+	_ic_clad_strip(0.0, cw, IC_VOID_FLOOR, IC_VOID_CEILING, IC_PANEL.darkened(0.16))
+	var gap := PackedVector2Array([column_north, column_east, shaft[1], cut_south, cut_north])
+	_soffit(gap, y, IC_SOFFIT)
+	for t: float in [0.28, 0.45, 0.62, 0.79, 0.94]:
+		var a := shaft[0].lerp(shaft[1], t)
+		var b := cut_north.lerp(cut_south, t)
+		_beam(_v3(a.move_toward(b, 0.3), y - 0.12), _v3(b.move_toward(a, 0.3), y - 0.12),
+				0.32, IC_SOFFIT.darkened(0.23), false)
+		kit_front(a, b)
+		var fixture := _rect(a.distance_to(b) * 0.36, 0.48, 1.18, 0.18)
+		_mode = M_NIGHT_LAMP
+		_soffit(fixture, y - 0.05, Color("#bca482"))
+		_mode = M_STONE
+	for t: float in [0.24, 0.48, 0.72]:
+		var a := shaft[0].lerp(cut_north, t).move_toward(shaft[1], 3.9)
+		var b := shaft[1].lerp(cut_south, t).move_toward(a, 0.35)
+		_beam(_v3(a, y - 0.20), _v3(b, y - 0.20), 0.25, IC_SOFFIT.darkened(0.1), false)
 
 
 ## Warsaw Financial Centre (Emilii Plater 53, 1998, 144 m), rebuilt from F's five photos (the
@@ -6187,557 +6391,6 @@ func _sloped(poly: PackedVector2Array, y0: float, hi: float, lo: float, wall: Co
 	_mode = keep
 
 
-# --- Map north: Arkadia, the Forest tower, Rondo Radosława's flag (the landmarks loop) -----------
-
-## Arkadia (2004), the city's biggest mall, by Rondo Radosława, rebuilt from F's ten photos
-## (2026-11-03, spec docs/landmarks/specs/arkadia.md): the round fountain plaza in front of the
-## south-west entrance; the square sign tower with ZACHODNIE POLE on its crown, the shops' logo
-## panels and a big screen; the glass entrance between four stone piers with canopies and the fan
-## of glass gables behind it; the dark glass office wing on the left; the brick and render wing
-## with the rotunda corner and its yellow café awnings on the right; the roof car park; the big
-## letter sign by the lawns. All names are parodies (ZACHODNIE POLE is "Westfield" in Polish).
-const ARKADIA_TOWER := Vector2(-2779.0, -2466.0)
-const ARKADIA_R := 29.5                                # the entrance arc round the plaza (OSM)
-const ARKADIA_ARC := Vector2(-104.0, 4.0)             # its ends, degrees round the fountain
-const ARKADIA_FOUNTAIN := Vector2(-2761.0, -2443.0)   # OSM's fountain, the plaza's middle
-const ARKADIA_ROTUNDA := Vector2(-2705.0, -2413.0)
-const ARKADIA_SIGN := Vector2(-2797.0, -2361.0)       # the big letters on the lawns' flowerbed, towards the rondo
-const ARKADIA_TOP := 21.0
-const ARKADIA_SHOP := 5.6
-const ARKADIA_PANEL := Color("#dcdbd5")
-const ARKADIA_STONE := Color("#cbb38e")
-const ARKADIA_BRICK := Color("#a9583c")
-const ARKADIA_RENDER := Color("#dcc9a6")
-const ARKADIA_DARK := Color("#2d3a44")
-const ARKADIA_YELLOW := Color("#f2c230")
-const ARKADIA_STRIP_GAP := 70.0
-const ARKADIA_DECK_REACH := 200.0
-const ARKADIA_CARS_MAX := 1500
-const ARKADIA_ROOF := Color("#77797a")
-const ARKADIA_RED := Color(1.0, 0.18, 0.22)
-const ARKADIA_WHITE := Color(0.97, 0.97, 1.0)
-func _find_arkadia() -> void:
-	var outline := _landmark("Westfield Arkadia")
-	if outline.size() >= 3:
-		_add_site("arkadia", [outline])
-		# The letter sign stands on the lawns 40 m off the outline: the box reaches it, so the
-		# sector that holds the sign builds the site.
-		var box: Rect2 = sites[-1]["box"]
-		sites[-1]["box"] = box.expand(ARKADIA_SIGN + Vector2(8.0, 8.0)).expand(ARKADIA_SIGN - Vector2(8.0, 8.0))
-
-
-func _build_arkadia(site: Dictionary) -> void:
-	var raw: PackedVector2Array = site["zone"][0]
-	# The plaza: the mapped outline wraps round it; nothing of the mall stands inside its circle.
-	var court := _circle(ARKADIA_FOUNTAIN, ARKADIA_R, 48)
-	var poly := _arkadia_cut(_simplify(raw, 1.5), court)
-	_g = _ground_under(poly)
-	var g := _g
-	var none := Color(0, 0, 0, 0)
-	# Three masses: the office wing (west, along Jana Pawła II), the brick wing with the rotunda
-	# (the south-east face), and the main block behind them.
-	var office_box := _box_poly(Rect2(-2860.0, -2600.0, 64.0, 160.0))
-	var sd := (Vector2(-2545.0, -2517.0) - Vector2(-2700.0, -2404.0)).normalized()
-	var r0 := Vector2(-2700.0, -2404.0)
-	var sn := Vector2(-sd.y, sd.x)
-	if sn.dot(Vector2(-2690.0, -2570.0) - r0) < 0.0:
-		sn = -sn  # into the mall
-	# (Deeper at its west end: the low stair block between the rotunda and the entrance.)
-	var wing_strip := PackedVector2Array([r0 - sd * 45.0 - sn * 12.0, r0 + sd * 210.0 - sn * 12.0,
-			r0 + sd * 210.0 + sn * 26.0, r0 + sd * 12.0 + sn * 26.0, r0 - sd * 45.0 + sn * 52.0])
-	var office: Array = Geometry2D.intersect_polygons(poly, office_box)
-	var wing: Array = Geometry2D.intersect_polygons(poly, wing_strip)
-	var main: Array = [poly]
-	for cut: PackedVector2Array in [office_box, wing_strip]:
-		var next: Array = []
-		for p: PackedVector2Array in main:
-			next.append_array(Geometry2D.clip_polygons(p, cut))
-		main = next
-	var deck := poly
-	var deck_area := -1.0
-	# The main block: lit shop glass, pale panels with a row of windows, a grey cornice, the deck.
-	for p: PackedVector2Array in main:
-		if Geometry2D.is_polygon_clockwise(p) != Geometry2D.is_polygon_clockwise(poly):
-			continue  # a hole piece
-		_prism(p, g - 0.5, g + ARKADIA_SHOP, Color("#a9c6d2"), none, M_PAVILION)
-		_prism(p, g + ARKADIA_SHOP, g + ARKADIA_TOP - 1.0, ARKADIA_PANEL, none, M_SKIN + S_PUNCHED / 16.0)
-		_prism(p, g + ARKADIA_TOP - 1.0, g + ARKADIA_TOP, Color("#b9bab6"), ARKADIA_ROOF, M_STONE, M_STONE)
-		_arkadia_parapet(p, g)
-		if absf(_area(p)) > deck_area:
-			deck_area = absf(_area(p))
-			deck = p
-	# The roof car park keeps off the entrance hall's glass gables.
-	deck = _arkadia_cut(deck, _arkadia_sector(0.0, 66.0, ARKADIA_ARC.x - 8.0, ARKADIA_ARC.y + 8.0))
-	for p: PackedVector2Array in office:
-		_arkadia_office(p, g)
-	for p: PackedVector2Array in wing:
-		_arkadia_wing(p, g, r0, sd, sn)
-	var c := _centre(poly)
-	var sxx := 0.0
-	var szz := 0.0
-	var sxz := 0.0
-	for q in poly:
-		sxx += (q.x - c.x) * (q.x - c.x)
-		szz += (q.y - c.y) * (q.y - c.y)
-		sxz += (q.x - c.x) * (q.y - c.y)
-	var axis := Vector2.from_angle(0.5 * atan2(2.0 * sxz, sxx - szz))
-	var across := Vector2(-axis.y, axis.x)
-	# The malls' glass roofs: three long skylights over the deck, each a row of glass pyramids.
-	for k: int in [-1, 0, 1]:
-		var m := c + across * (k * ARKADIA_STRIP_GAP)
-		var strip := PackedVector2Array([m - axis * 200.0 - across * 5.0, m + axis * 200.0 - across * 5.0,
-				m + axis * 200.0 + across * 5.0, m - axis * 200.0 + across * 5.0])
-		for piece: PackedVector2Array in Geometry2D.intersect_polygons(strip, deck):
-			var inner := PackedVector2Array()
-			var pc := _centre(piece)
-			for q in piece:
-				inner.append(q + (pc - q).normalized() * 6.0)  # off the deck's edge
-			_prism(inner, g + ARKADIA_TOP, g + ARKADIA_TOP + 0.8, Color("#9fc0cf"), Color("#8fb3c4"), M_PAVILION, M_GLASS_ROOF)
-			var ic := _centre(inner)
-			var n_pyr := maxi(int(_span(inner, axis) / 18.0), 1)
-			for i in n_pyr:
-				var t := (i + 0.5) / n_pyr - 0.5
-				var pm := ic + axis * (t * _span(inner, axis))
-				if Geometry2D.is_point_in_polygon(pm, inner):
-					var ring := PackedVector2Array([pm - axis * 7.0 - across * 3.6, pm + axis * 7.0 - across * 3.6,
-							pm + axis * 7.0 + across * 3.6, pm - axis * 7.0 + across * 3.6])
-					_mode = M_GLASS_ROOF
-					_pyramid(ring, g + ARKADIA_TOP + 0.8, g + ARKADIA_TOP + 4.6, Color("#a7c8d6"))
-	# The roof car park (the deck holds the city's biggest car park): cars in back-to-back rows.
-	_mode = M_STONE
-	_arkadia_cars(deck, g, c, axis, across)
-	# Four stair and lift cores at the deck's corners and a mast of floodlights every 45 m.
-	_arkadia_cores(deck, g, c)
-	_arkadia_hall_roof(g, main)
-	_arkadia_entrance(g)
-	_arkadia_tower(g)
-	_arkadia_rotunda(g)
-	_arkadia_plaza(g)
-	# The car stops at the mapped outline less the forecourt, the tower and the rotunda.
-	_collide(_arkadia_cut(raw, court))
-	_collide(_circle(ARKADIA_ROTUNDA, 13.0, 12))
-
-
-## `poly` less `cut`, the biggest piece (the outline stays one ring).
-func _arkadia_cut(poly: PackedVector2Array, cut: PackedVector2Array) -> PackedVector2Array:
-	var best := poly
-	var area := -1.0
-	for p: PackedVector2Array in Geometry2D.clip_polygons(poly, cut):
-		if Geometry2D.is_polygon_clockwise(p) != Geometry2D.is_polygon_clockwise(poly):
-			continue
-		var a := absf(_area(p))
-		if a > area:
-			area = a
-			best = p
-	return best
-
-
-## The office wing (photos 3, 9): four storeys of dark glass to 18 m along Jana Pawła II, pale
-## floor slabs showing at each storey, a dark cornice; its south face lined with cypresses (OSM).
-func _arkadia_office(p: PackedVector2Array, g: float) -> void:
-	var none := Color(0, 0, 0, 0)
-	_prism(p, g - 0.5, g + 18.0, ARKADIA_DARK, none, M_SKIN + S_DARK / 16.0)
-	var out := Geometry2D.offset_polygon(p, 0.35, Geometry2D.JOIN_MITER)
-	if out.size() == 1:
-		for y: float in [4.6, 9.0, 13.4]:
-			_prism(out[0], g + y, g + y + 0.35, Color("#c9ccce"), none, M_STONE)
-		_prism(out[0], g + 18.0, g + 18.9, Color("#22292f"), Color("#5f6468"), M_STONE, M_STONE)
-
-
-## The brick and render wing on the south-east face (photos 4, 8): shop glass, terracotta brick
-## boxes between pale render pilasters every 22 m, a pale cornice at 13 m, under the main deck.
-func _arkadia_wing(p: PackedVector2Array, g: float, r0: Vector2, sd: Vector2, sn: Vector2) -> void:
-	var none := Color(0, 0, 0, 0)
-	_prism(p, g - 0.5, g + 4.8, Color("#b7cbd2"), none, M_PAVILION)
-	_prism(p, g + 4.8, g + 12.6, ARKADIA_BRICK, none, M_STONE)
-	_prism(p, g + 12.6, g + 13.6, ARKADIA_RENDER, Color("#8d8f8e"), M_STONE, M_STONE)
-	_arkadia_parapet_at(p, g + 13.6, 0.9)
-	# On the street face's long edges: render pilasters every 22 m between the brick boxes, and
-	# yellow awnings over the shop fronts nearest the rotunda.
-	for i in p.size():
-		var a := p[i]
-		var b := p[(i + 1) % p.size()]
-		var on := _out(p, a, b)
-		var elen := a.distance_to(b)
-		if on.dot(-sn) < 0.9 or elen < 12.0:
-			continue
-		var e := (b - a) / elen
-		var s := 8.0
-		while s < elen - 4.0:
-			var at := a + e * s + on * 0.35
-			_prism(PackedVector2Array([at - e * 2.2, at + e * 2.2, at + e * 2.2 - on * 1.2, at - e * 2.2 - on * 1.2]),
-					g, g + 13.9, ARKADIA_RENDER, ARKADIA_RENDER, M_STONE, M_STONE)
-			var mid := a + e * (s + 11.0)
-			var dr := mid.distance_to(ARKADIA_ROTUNDA)
-			if dr > 15.0 and dr < 60.0 and s + 15.0 < elen:
-				_arkadia_awning(mid + on * 0.2, e, on, 7.6, g + 4.2)
-			s += 22.0
-
-
-## A sloped café awning: `w` wide along `along`, 3 m out along `out` from `at`, dropping 0.9 m.
-func _arkadia_awning(at: Vector2, along: Vector2, out: Vector2, w: float, y: float) -> void:
-	var a := at - along * (w * 0.5)
-	var b := at + along * (w * 0.5)
-	var c := b + out * 3.0
-	var d := a + out * 3.0
-	var up := Vector3(out.x * 0.3, 1.0, out.y * 0.3).normalized()
-	_mode = M_STONE
-	_quad(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(c.x, y - 0.9, c.y), Vector3(d.x, y - 0.9, d.y), up, ARKADIA_YELLOW)
-	_quad(Vector3(a.x, y - 0.05, a.y), Vector3(b.x, y - 0.05, b.y), Vector3(c.x, y - 0.95, c.y), Vector3(d.x, y - 0.95, d.y), -up, ARKADIA_YELLOW.darkened(0.25))
-	_quad(Vector3(d.x, y - 0.9, d.y), Vector3(c.x, y - 0.9, c.y), Vector3(c.x, y - 1.3, c.y), Vector3(d.x, y - 1.3, d.y),
-			Vector3(out.x, 0.0, out.y), ARKADIA_YELLOW.darkened(0.08))
-
-
-## A ring sector round the fountain: radii r0..r1, angles d0..d1 (degrees, plan).
-func _arkadia_sector(r0: float, r1: float, d0: float, d1: float) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	var n := maxi(int((d1 - d0) / 6.0), 2)
-	for i in n + 1:
-		out.append(ARKADIA_FOUNTAIN + Vector2.from_angle(deg_to_rad(lerpf(d0, d1, float(i) / n))) * r1)
-	if r0 <= 0.01:
-		out.append(ARKADIA_FOUNTAIN)
-		return out
-	for i in n + 1:
-		out.append(ARKADIA_FOUNTAIN + Vector2.from_angle(deg_to_rad(lerpf(d1, d0, float(i) / n))) * r0)
-	return out
-
-
-## The main entrance (photos 4, 6, 10): a curved glass wall round the plaza between four stone
-## piers, three bays, each with a low canopy (planted on top) at 5 m and a deep pale cornice at
-## 19 m; the name over the middle bay; behind it six glass gables fanning back over the mall.
-func _arkadia_entrance(g: float) -> void:
-	var r := ARKADIA_R
-	var d0 := ARKADIA_ARC.x
-	var d1 := ARKADIA_ARC.y
-	_prism(_arkadia_sector(r - 0.4, r + 2.0, d0, d1), g - 0.5, g + 20.0, Color("#a3c2cf"), Color("#8d9090"), M_PAVILION, M_STONE)
-	var bay := (d1 - d0) / 3.0
-	for k in 4:
-		var dk := d0 + k * bay
-		var w := rad_to_deg(1.5 / r)
-		_prism(_arkadia_sector(r - 1.2, r + 2.4, dk - w, dk + w), g - 0.5, g + 21.6, ARKADIA_STONE, ARKADIA_STONE.darkened(0.1), M_STONE, M_STONE)
-	for k in 3:
-		var a0 := d0 + k * bay + 3.5
-		var a1 := d0 + (k + 1) * bay - 3.5
-		_prism(_arkadia_sector(r - 4.6, r, a0, a1), g + 5.0, g + 5.6, Color("#3a3f44"), Color("#6f9a4a"), M_STONE, M_STONE)
-		_prism(_arkadia_sector(r - 5.0, r, a0, a1), g + 18.4, g + 19.6, Color("#ece9e1"), Color("#c9c7c0"), M_STONE, M_STONE)
-	var mid := Vector2.from_angle(deg_to_rad((d0 + d1) * 0.5))
-	var at := ARKADIA_FOUNTAIN + mid * (r - 0.15)
-	# (Two words: the neon atlas holds about eleven letters a word.)
-	signs.append(["ZACHODNIE", Vector3(at.x, g + 14.0, at.y), Vector3(-mid.x, 0.0, -mid.y), 0.62, ARKADIA_RED])
-	signs.append(["POLE", Vector3(at.x, g + 12.4, at.y), Vector3(-mid.x, 0.0, -mid.y), 0.62, ARKADIA_RED])
-	signs.append(["ARKADKA", Vector3(at.x, g + 11.0, at.y), Vector3(-mid.x, 0.0, -mid.y), 0.42, ARKADIA_WHITE])
-	# The glass gables over the entrance hall, radial like a fan.
-	for k in 6:
-		var d := Vector2.from_angle(deg_to_rad(d0 + 10.0 + k * (d1 - d0 - 20.0) / 5.0))
-		_arkadia_gable(ARKADIA_FOUNTAIN + d * (r + 5.0), ARKADIA_FOUNTAIN + d * (r + 45.0), Vector2(-d.y, d.x), 2.3, g + ARKADIA_TOP + 0.1, 2.4)
-
-
-## The entrance hall's roof (3D Tiles, 2026-12-23): a pale ribbed fan under the glass gables, and
-## behind the sign tower a round glass dome with the plant that stands about it.
-func _arkadia_hall_roof(g: float, main: Array) -> void:
-	var y := g + ARKADIA_TOP
-	var pale := Color("#b4b2aa")
-	for p: PackedVector2Array in main:
-		for piece: PackedVector2Array in Geometry2D.intersect_polygons(p, _arkadia_sector(ARKADIA_R + 2.2, 78.0, ARKADIA_ARC.x, ARKADIA_ARC.y)):
-			_mode = M_STONE
-			_cap(piece, y + 0.05, pale)
-	for k in 17:
-		var d := Vector2.from_angle(deg_to_rad(lerpf(ARKADIA_ARC.x + 2.0, ARKADIA_ARC.y - 2.0, k / 16.0)))
-		var a := ARKADIA_FOUNTAIN + d * 33.0
-		var b := ARKADIA_FOUNTAIN + d * 77.0
-		_beam(Vector3(a.x, y + 0.12, a.y), Vector3(b.x, y + 0.12, b.y), 0.22, pale.darkened(0.16))
-	var dome := Vector2(-2770.0, -2514.0)
-	_prism(_circle(dome, 12.2, 20), y, y + 3.4, Color("#c9ccc9"), Color("#c9ccc9"), M_STONE, M_STONE)
-	_frustum(_circle(dome, 11.4, 20), y + 3.4, _circle(dome, 7.4, 20), y + 5.8, Color("#3d6886"))
-	_mode = M_STONE
-	_cap(_circle(dome, 7.4, 20), y + 5.8, Color("#c4c5c0"))
-	_prism(_circle(dome, 1.2, 10), y + 5.8, y + 7.0, Color("#8d9297"), Color("#9ba0a4"), M_STONE, M_STONE)
-	for i in 90:
-		_o = dome  # `_hash01` adds the current front's corner: without this, the house built before moves the plant
-		var at := Vector2(-2808.0 + 130.0 * _hash01(i, 1.7), -2570.0 + 82.0 * _hash01(i, 5.3))
-		var far := at.distance_to(ARKADIA_FOUNTAIN)
-		if at.distance_to(dome) < 15.5 or at.distance_to(ARKADIA_TOWER) < 11.0 or far < 80.0 and at.x > -2774.0 or far < 36.0:
-			continue
-		if not main.any(func(q: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(at, q)):
-			continue
-		_o = at
-		_a = Vector2.RIGHT
-		_b = Vector2.DOWN
-		_lbox(0.0, 0.0, 1.1 + 2.2 * _hash01(i, 2.1), 0.9 + 1.2 * _hash01(i, 3.9), y, y + 1.2 + 1.6 * _hash01(i, 8.2),
-				Color("#c2c5c4").darkened(0.15 * _hash01(i, 6.6)), M_STONE)
-
-
-## A pitched glass roof: ridge from p0 to p1 at y + h, eaves `hw` out each side along `side`.
-func _arkadia_gable(p0: Vector2, p1: Vector2, side: Vector2, hw: float, y: float, h: float) -> void:
-	var l0 := p0 - side * hw
-	var r0 := p0 + side * hw
-	var l1 := p1 - side * hw
-	var r1 := p1 + side * hw
-	# Dark blue panes, painted: M_GLASS_ROOF ignores the colour and reads as pale lattice from above.
-	var glass := Color("#35607f")
-	_mode = M_STONE
-	var nl := Vector3(-side.x, 1.4, -side.y).normalized()
-	var nr := Vector3(side.x, 1.4, side.y).normalized()
-	_quad(Vector3(l0.x, y, l0.y), Vector3(l1.x, y, l1.y), Vector3(p1.x, y + h, p1.y), Vector3(p0.x, y + h, p0.y), nl, glass)
-	_quad(Vector3(r0.x, y, r0.y), Vector3(p0.x, y + h, p0.y), Vector3(p1.x, y + h, p1.y), Vector3(r1.x, y, r1.y), nr, glass.darkened(0.08))
-	for k in range(1, 12):
-		var m := p0.lerp(p1, k / 12.0)
-		for s: float in [-1.0, 1.0]:
-			var e := m + side * hw * s
-			_beam(Vector3(e.x, y + 0.05, e.y), Vector3(m.x, y + h + 0.05, m.y), 0.14, Color("#8fa6b3"))
-	_mode = M_STONE
-	var f := (p0 - p1).normalized()
-	_tri(Vector3(l0.x, y, l0.y), Vector3(r0.x, y, r0.y), Vector3(p0.x, y + h, p0.y), Vector3(f.x, 0.0, f.y), Color("#ece9e1"),
-			Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
-	_tri(Vector3(l1.x, y, l1.y), Vector3(r1.x, y, r1.y), Vector3(p1.x, y + h, p1.y), Vector3(-f.x, 0.0, -f.y), Color("#ece9e1"),
-			Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
-
-
-## The sign tower (photos 2, 4, 10): a pale rendered base with the big screen, a shaft of grey
-## corner piers round dark louvres carrying the shops' logo panels, and the sign box on top with
-## ZACHODNIE POLE over ARKADKA on all four faces, 49 m up. Square to the office wing.
-func _arkadia_tower(g: float) -> void:
-	var none := Color(0, 0, 0, 0)
-	var t := ARKADIA_TOWER
-	_o = t
-	_a = Vector2.RIGHT
-	_b = Vector2.DOWN
-	_lbox(0.0, 0.0, 6.0, 6.0, g - 0.5, g + 14.0, Color("#c8c9c6"), M_STONE, Color("#a9aba8"))
-	_lbox(0.0, 0.0, 5.3, 5.3, g + 14.0, g + 41.0, Color("#30353a"), M_SKIN + S_FINS / 16.0, Color("#555a5e"))
-	for cu: float in [-5.3, 5.3]:
-		for cv: float in [-5.3, 5.3]:
-			_lbox(cu, cv, 0.75, 0.75, g + 14.0, g + 41.0, Color("#9a9da0"), M_STONE, Color("#8a8d90"))
-	for cu: float in [-5.0, 5.0]:
-		for cv: float in [-5.0, 5.0]:
-			_lbox(cu, cv, 0.25, 0.25, g + 41.0, g + 42.6, Color("#6d7174"), M_STONE)
-	_lbox(0.0, 0.0, 7.6, 7.6, g + 42.6, g + 49.4, Color("#d7d8d6"), M_STONE, Color("#bfc1c0"))
-	for d: Vector2 in [Vector2(0.0, 1.0), Vector2(1.0, 0.0), Vector2(0.0, -1.0), Vector2(-1.0, 0.0)]:
-		var at := t + d * 7.7
-		var n3 := Vector3(d.x, 0.0, d.y)
-		signs.append(["ZACHODNIE", Vector3(at.x, g + 46.3, at.y), n3, 0.72, ARKADIA_RED])
-		signs.append(["POLE", Vector3(at.x, g + 44.6, at.y), n3, 0.72, ARKADIA_RED])
-		signs.append(["ARKADKA", Vector3(at.x, g + 43.2, at.y), n3, 0.5, ARKADIA_WHITE])
-	# Logo panels on the plaza (south) and entrance (east) faces: KARFUREK (the hypermarket's
-	# parody), then where the real tower has the DIY store's green roof and the cinema's name (F's
-	# night photos, 2026-11-21), the GeoBent mark over its name and the NOSE AGENCY's blue word.
-	for d: Vector2 in [Vector2(0.0, 1.0), Vector2(1.0, 0.0)]:
-		var n3 := Vector3(d.x, 0.0, d.y)
-		var side := Vector2(-d.y, d.x)
-		var at := t + d * 5.6
-		var pan := PackedVector2Array([at - side * 4.4, at + side * 4.4, at + side * 4.4 + d * 0.3, at - side * 4.4 + d * 0.3])
-		_prism(pan, g + 33.0, g + 37.6, Color("#f4f4f2"), Color("#f4f4f2"), M_STONE, M_STONE)
-		var lo := at + d * 0.32
-		signs.append(["KARFUREK", Vector3(lo.x, g + 34.6, lo.y), n3, 0.55, Color(0.15, 0.35, 1.0)])
-		_arkadia_geobent(at + d * 0.35, side, n3, g + 29.2)
-		signs.append(["GEOBENT", Vector3(lo.x, g + 25.4, lo.y), n3, 0.5, SpireMotion.GEO_BLUE])
-		signs.append(["NOSE AGENCY", Vector3(lo.x, g + 20.4, lo.y), n3, 0.5, Color(0.3, 0.55, 1.0)])
-	# The big screen on the base's plaza face: a dark box the screen hangs on; the screen itself,
-	# the game's AROUND WARSAW promo, is arkadia_screen.gd (its own shader, built at runtime).
-	# On the plaza's own ground (the mall's `g` is the lowest point under its whole outline, metres
-	# below the plaza), the ground arkadia_screen.gd stands the screen on.
-	var sc := t + Vector2(1.2, 6.2)
-	var gs: float = map.ground_height(sc.x, sc.y + 0.65)
-	_prism(PackedVector2Array([sc + Vector2(-6.7, 0.0), sc + Vector2(6.7, 0.0), sc + Vector2(6.7, 0.6), sc + Vector2(-6.7, 0.6)]),
-			gs + 4.4, gs + 12.9, Color("#1c1d24"), Color("#333333"), M_STONE, M_STONE)
-	_collide(_rect(0.0, 0.0, 6.0, 6.0))
-
-
-## The GeoBent mark in lit panels (spire_motion.gd's LOGO, F's screenshot of geobent.pl): a flat
-## open diamond, orange on its upper left and navy on its right, over an orange chevron and a navy
-## one, the three layers of a stack; `at` its middle, `side` along the face, 6 m across.
-func _arkadia_geobent(at: Vector2, side: Vector2, n3: Vector3, y: float) -> void:
-	var orange := SpireMotion.GEO_ORANGE
-	var navy := SpireMotion.GEO_BLUE
-	var none := Vector2(-1, -1)
-	_mode = M_LAMP
-	var pt := func(u: float, v: float) -> Vector3:
-		var q := at + side * u
-		return Vector3(q.x, y + v, q.y)
-	# The diamond: a top half (orange left, navy right) and the front half in navy.
-	_tri(pt.call(-3.0, 0.0), pt.call(0.0, 0.0), pt.call(0.0, 1.6), n3, orange, none, none, none, -1.0, false)
-	_tri(pt.call(0.0, 0.0), pt.call(3.0, 0.0), pt.call(0.0, 1.6), n3, navy, none, none, none, -1.0, false)
-	_tri(pt.call(-3.0, 0.0), pt.call(0.0, -1.2), pt.call(0.0, 0.0), n3, navy, none, none, none, -1.0, false)
-	_tri(pt.call(0.0, -1.2), pt.call(3.0, 0.0), pt.call(0.0, 0.0), n3, navy.darkened(0.2), none, none, none, -1.0, false)
-	# The two chevrons under it, each a band 0.4 m thick.
-	for k in 2:
-		var v0 := -1.7 - k * 0.75
-		var col := orange if k == 0 else navy
-		_tri(pt.call(-3.0, v0 + 1.2), pt.call(0.0, v0), pt.call(-3.0, v0 + 0.8), n3, col, none, none, none, -1.0, false)
-		_tri(pt.call(-3.0, v0 + 0.8), pt.call(0.0, v0), pt.call(0.0, v0 - 0.4), n3, col, none, none, none, -1.0, false)
-		_tri(pt.call(0.0, v0), pt.call(3.0, v0 + 1.2), pt.call(3.0, v0 + 0.8), n3, col, none, none, none, -1.0, false)
-		_tri(pt.call(0.0, v0), pt.call(3.0, v0 + 0.8), pt.call(0.0, v0 - 0.4), n3, col, none, none, none, -1.0, false)
-
-
-## The rotunda on the brick wing's corner (photos 4, 8): a glass ground floor under yellow café
-## awnings, a rendered drum with windows, a pale cornice ring and a parapet round its roof plant.
-func _arkadia_rotunda(g: float) -> void:
-	var none := Color(0, 0, 0, 0)
-	var r := ARKADIA_ROTUNDA
-	_prism(_circle(r, 13.0, 20), g - 0.5, g + 4.6, Color("#b7cbd2"), none, M_PAVILION)
-	_prism(_circle(r, 13.0, 20), g + 4.6, g + 12.4, ARKADIA_RENDER, none, M_SKIN + S_PUNCHED / 16.0)
-	_prism(_circle(r, 13.7, 20), g + 12.4, g + 13.4, Color("#ece6d8"), Color("#9a9c9b"), M_STONE, M_STONE)
-	_arkadia_parapet_at(_circle(r, 13.6, 20), g + 13.4, 1.0)
-	_prism(_circle(r, 6.0, 12), g + 13.4, g + 15.6, Color("#c9cbc9"), Color("#b0b2b1"), M_STONE, M_STONE)
-	# Awnings on the faces towards the plaza and the street (west round to south-east).
-	for k in 6:
-		var ang := deg_to_rad(40.0 + k * 30.0)
-		var d := Vector2(cos(ang), sin(ang))
-		_arkadia_awning(r + d * 13.05, Vector2(-d.y, d.x), d, 6.4, g + 4.3)
-
-
-## The plaza (photos 4, 5): jets in the paved fountain and the big letter sign on its plinth by
-## the lawns (ZACHODNIE POLE in red over ARKADKA in white).
-func _arkadia_plaza(g: float) -> void:
-	# Fountain jets: a ring of eight and one in the middle.
-	var f := ARKADIA_FOUNTAIN
-	var fg: float = map.terrain_height(f.x, f.y)
-	for k in 9:
-		var p := f if k == 8 else f + Vector2.from_angle(TAU * k / 8.0) * 6.5
-		_prism(_circle(p, 0.3, 6), fg, fg + (3.2 if k == 8 else 1.8), Color("#e6f3fa"), Color("#f4fbff"), M_STONE, M_STONE)
-	# The letter sign: a grey plinth square to the way to the rondo.
-	var s := ARKADIA_SIGN
-	var sg: float = map.terrain_height(s.x, s.y)
-	var face := (Vector2(-2850.0, -2295.0) - s).normalized()
-	var side := Vector2(-face.y, face.x)
-	var plinth := PackedVector2Array([s - side * 5.2 - face * 1.0, s + side * 5.2 - face * 1.0,
-			s + side * 5.2 + face * 1.0, s - side * 5.2 + face * 1.0])
-	_prism(plinth, sg - 0.3, sg + 1.9, Color("#5b5f63"), Color("#6a6e72"), M_STONE, M_STONE)
-	var right := Vector2(face.y, -face.x)  # neon_signs.gd place(): the word's left-to-right
-	var w1 := s + right * -1.6 + face * 0.2
-	var w2 := s + right * 3.05 + face * 0.2
-	signs.append(["ZACHODNIE", Vector3(w1.x, sg + 1.9, w1.y), Vector3(face.x, 0.0, face.y), 0.48, ARKADIA_RED])
-	signs.append(["POLE", Vector3(w2.x, sg + 1.9, w2.y), Vector3(face.x, 0.0, face.y), 0.48, ARKADIA_RED])
-	var low := s + face * 1.05
-	signs.append(["ARKADKA", Vector3(low.x, sg + 0.35, low.y), Vector3(face.x, 0.0, face.y), 0.34, ARKADIA_WHITE])
-	_collide(plinth)
-
-
-## Arkadia's width of a plan polygon along `dir`.
-func _span(poly: PackedVector2Array, dir: Vector2) -> float:
-	var lo := INF
-	var hi := -INF
-	for q in poly:
-		var d := q.dot(dir)
-		lo = minf(lo, d)
-		hi = maxf(hi, d)
-	return hi - lo
-
-
-## The roof deck's parapet: a 1.1 m wall round it, seen from the street and from above.
-func _arkadia_parapet(poly: PackedVector2Array, g: float) -> void:
-	var inset := Geometry2D.offset_polygon(poly, -0.4)
-	if inset.size() != 1:
-		return
-	var inner: PackedVector2Array = inset[0]
-	var rev := PackedVector2Array(inner)
-	rev.reverse()
-	_arkadia_ring(poly, inner, rev, g + ARKADIA_TOP, 1.1)
-
-
-## A parapet `h` high round `poly` standing on height `y` (the lower wings' roofs).
-func _arkadia_parapet_at(poly: PackedVector2Array, y: float, h: float) -> void:
-	var inset := Geometry2D.offset_polygon(poly, -0.4)
-	if inset.size() != 1:
-		return
-	var inner: PackedVector2Array = inset[0]
-	var rev := PackedVector2Array(inner)
-	rev.reverse()
-	_arkadia_ring(poly, inner, rev, y, h)
-
-
-func _arkadia_ring(poly: PackedVector2Array, inner: PackedVector2Array, rev: PackedVector2Array, y: float, h: float) -> void:
-	_prism(poly, y, y + h, Color("#e9e4d8"), Color(0, 0, 0, 0), M_STONE)
-	_prism(rev, y, y + h, Color("#d6d1c4"), Color(0, 0, 0, 0), M_STONE)
-	_cap_holes(poly, [inner], y + h, Color("#f2eee4"))
-
-
-## Parked cars on the deck: back-to-back rows of bays 2.7 m wide, 4.6 m long, a 5.9 m drive aisle
-## between each pair, a seeded half of the bays filled in muted colours. Straight into the mesh
-## (not the roof grid): `_prism` would test every car against all walls.
-func _arkadia_cars(poly: PackedVector2Array, g: float, c: Vector2, axis: Vector2, across: Vector2) -> void:
-	var inset := Geometry2D.offset_polygon(poly, -5.0)
-	if inset.is_empty():
-		return
-	var deck: PackedVector2Array = inset[0]
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 2004
-	var paints: Array[Color] = [Color("#c9ccd0"), Color("#2f3438"), Color("#e6e6e2"), Color("#6c7a8a"), Color("#8f2f2f"),
-			Color("#394a63"), Color("#a9a49a"), Color("#4d5a4a")]
-	_no_roof = true
-	var y := g + ARKADIA_TOP
-	var made := 0
-	var s := -ARKADIA_DECK_REACH
-	while s < ARKADIA_DECK_REACH and made < ARKADIA_CARS_MAX:
-		var blk := -ARKADIA_DECK_REACH
-		while blk < ARKADIA_DECK_REACH:
-			for row in 2:
-				var v := blk + 2.4 + row * 4.8
-				var near_strip := false
-				for k: int in [-1, 0, 1]:
-					if absf(v - k * ARKADIA_STRIP_GAP) < 9.0:
-						near_strip = true
-				var p := c + axis * s + across * v
-				if not near_strip and rng.randf() < 0.55 and Geometry2D.is_point_in_polygon(p, deck) \
-						and p.distance_to(ARKADIA_TOWER) > 16.0 and p.distance_to(ARKADIA_FOUNTAIN) > 128.0 and made < ARKADIA_CARS_MAX:
-					_car(p, axis, across, y, paints[rng.randi() % paints.size()])
-					made += 1
-			blk += 15.5
-		s += 2.7
-	_no_roof = false
-
-
-## A parked car: a 1.8 x 4.2 m box, 1.45 m high, its long side along `across`, cabin a darker lid.
-func _car(p: Vector2, axis: Vector2, across: Vector2, y: float, col: Color) -> void:
-	var hw := axis * 0.9
-	var hl := across * 2.1
-	var q := [p - hw - hl, p + hw - hl, p + hw + hl, p - hw + hl]
-	for i in 4:
-		var a: Vector2 = q[i]
-		var b: Vector2 = q[(i + 1) % 4]
-		var mid := (a + b) * 0.5
-		var n2 := (mid - p).normalized()
-		_quad(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(b.x, y + 1.45, b.y), Vector3(a.x, y + 1.45, a.y),
-				Vector3(n2.x, 0.0, n2.y), col)
-	_quad(Vector3(q[0].x, y + 1.45, q[0].y), Vector3(q[1].x, y + 1.45, q[1].y), Vector3(q[2].x, y + 1.45, q[2].y),
-			Vector3(q[3].x, y + 1.45, q[3].y), Vector3.UP, col.darkened(0.25))
-
-
-## Four cores (stair and lift boxes, 8 x 8 m, 3.6 m over the deck) pulled in from the deck's extreme
-## corners, and floodlight masts (6.5 m, a lit head) on a 45 m grid along the deck.
-func _arkadia_cores(poly: PackedVector2Array, g: float, c: Vector2) -> void:
-	var inset := Geometry2D.offset_polygon(poly, -14.0)
-	if inset.is_empty():
-		return
-	var deck: PackedVector2Array = inset[0]
-	var y := g + ARKADIA_TOP
-	var picks: Array[Vector2] = []
-	for dir: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-		var best := deck[0]
-		for q in deck:
-			if q.dot(dir) > best.dot(dir):
-				best = q
-		picks.append(best)
-	for p in picks:
-		if p.distance_to(ARKADIA_TOWER) > 24.0:
-			_prism(PackedVector2Array([p + Vector2(-4, -4), p + Vector2(4, -4), p + Vector2(4, 4), p + Vector2(-4, 4)]),
-					y, y + 3.6, Color("#e2ddd0"), Color("#9b9d9e"), M_STONE, M_STONE)
-	var gx := floorf(_span(deck, Vector2.RIGHT) / 45.0)
-	var lo := Vector2(INF, INF)
-	for q in deck:
-		lo = lo.min(q)
-	_no_roof = true
-	var n := 0
-	for ix in int(gx) + 1:
-		for iz in int(floorf(_span(deck, Vector2.DOWN) / 45.0)) + 1:
-			var p := lo + Vector2(ix * 45.0, iz * 45.0)
-			if Geometry2D.is_point_in_polygon(p, deck) and p.distance_to(ARKADIA_TOWER) > 20.0 and n < 40:
-				_prism(_circle(p, 0.14, 4), y, y + 6.5, Color("#8d9296"), Color("#8d9296"), M_STONE, M_STONE)
-				_prism(PackedVector2Array([p + Vector2(-0.7, -0.25), p + Vector2(0.7, -0.25), p + Vector2(0.7, 0.25), p + Vector2(-0.7, 0.25)]),
-						y + 6.5, y + 6.8, Color("#fff4d6"), Color("#fff4d6"), M_LAMP, M_LAMP)
-				n += 1
-	_no_roof = false
-
-
 # --- Prosta 32, Prosta 28 and Łucka City (F's photos, 2026-11-06) ---------------------------
 
 ## Prosta 32 (2012; spec docs/landmarks/specs/prosta32.md), from F's photos: a 74 m office tower
@@ -7930,182 +7583,6 @@ func _forest_courtyard() -> void:
 	_no_roof = false
 
 
-## Gdański Business Center (Inflancka, by Dworzec Gdański; spec docs/landmarks/specs/gbc.md).
-## Version 3, 2026-11-28: every volume read from the 3D view (refs/gbc, the spec's volumes table),
-## not from the four mapped outlines, which merge volumes and carry OpenStreetMap height tags only
-## (no LoD2 here). What the view shows and this builds:
-## - the tower: two glass volumes with flat roofs, a 74 m L and a 54 m west wing with a
-##   terracotta roof terrace (no slanted crown: version 2 invented it);
-## - the stone house south of it (two volumes of pale sandstone, tall dark windows two floors
-##   high between piers, a set-back upper stage, a dark plant box): not a glass block;
-## - the four glass bars west and south, all 38 m: pale slab bands and uprights round dark teal
-##   glass, a dark top stage set back 2 m, and a lower link with a roof terrace between two bars.
-## The volumes are constants in map metres, cut from the mapped corners along the lines the top
-## view shows; the mapped parts still give the zone and the car collision.
-const GBC_BOX := Rect2(-2175.0, -2520.0, 230.0, 185.0)
-const GBC_BLOCK := Color("#3f5f63")    # the bars' glass
-const GBC_FRAME := Color("#d5d8d4")    # the bars' pale slab bands and uprights
-const GBC_STONE := Color("#d8c3a0")    # the stone house
-const GBC_WINDOW := Color("#3a4046")   # its tall dark windows
-const GBC_TERRACE := Color("#9a6a58")  # terracotta roof terraces
-const GBC_FLOOR := 3.7
-const GBC_BAY := 6.0
-const GBC_DARK := Color("#3a3d44")
-const GBC_ROOF := Color("#9ba1a5")
-const GBC_TOWER_TALL: Array[Vector2] = [Vector2(-2026.9, -2478.2), Vector2(-2039.1, -2499.5), Vector2(-2020.4, -2510.0),
-	Vector2(-2012.8, -2514.2), Vector2(-2010.3, -2512.4), Vector2(-1992.1, -2498.8), Vector2(-1978.2, -2474.6),
-	Vector2(-1999.6, -2462.5), Vector2(-2012.9, -2486.1), Vector2(-2016.9, -2483.9)]
-const GBC_TOWER_LOW: Array[Vector2] = [Vector2(-2032.3, -2475.2), Vector2(-2028.5, -2468.5), Vector2(-2043.0, -2460.2),
-	Vector2(-2059.1, -2488.3), Vector2(-2039.1, -2499.5), Vector2(-2026.9, -2478.2)]
-const GBC_STONE_W: Array[Vector2] = [Vector2(-2010.4, -2453.5), Vector2(-2032.6, -2440.9), Vector2(-2007.8, -2397.2),
-	Vector2(-1985.5, -2409.7)]
-const GBC_STONE_E: Array[Vector2] = [Vector2(-1965.0, -2452.5), Vector2(-1952.3, -2430.1), Vector2(-1975.0, -2417.4),
-	Vector2(-1987.7, -2439.8)]
-## The lower joint between the stone house's two volumes, under a terracotta roof.
-const GBC_STONE_LINK: Array[Vector2] = [Vector2(-1987.7, -2439.8), Vector2(-1975.0, -2417.4), Vector2(-1986.3, -2411.1),
-	Vector2(-1999.0, -2433.2), Vector2(-1996.2, -2434.8)]
-const GBC_STONE_LINK_H := 30.0
-## The four stone pylons on the plaza by the stone house's west face.
-const GBC_PYLONS := Vector2(-2029.0, -2409.5)
-const GBC_PYLON_STEP := Vector2(2.4, 1.1)
-const GBC_BARS: Array = [
-	[Vector2(-2076.7, -2477.7), Vector2(-2064.1, -2455.7), Vector2(-2115.2, -2426.7), Vector2(-2127.9, -2448.7)],
-	[Vector2(-2116.9, -2388.8), Vector2(-2139.1, -2376.2), Vector2(-2167.3, -2425.9), Vector2(-2145.1, -2438.3)],
-	[Vector2(-2054.8, -2422.9), Vector2(-2042.4, -2400.6), Vector2(-2071.2, -2384.3), Vector2(-2067.8, -2378.2),
-		Vector2(-2061.5, -2367.0), Vector2(-2109.3, -2340.2), Vector2(-2121.9, -2362.2), Vector2(-2086.9, -2382.1),
-		Vector2(-2088.0, -2384.1), Vector2(-2090.4, -2382.6), Vector2(-2101.3, -2402.0), Vector2(-2079.2, -2414.5),
-		Vector2(-2076.9, -2410.6), Vector2(-2072.1, -2413.1)],
-]
-const GBC_LINK: Array[Vector2] = [Vector2(-2133.5, -2417.9), Vector2(-2117.0, -2427.3), Vector2(-2096.0, -2437.6),
-	Vector2(-2089.8, -2433.2), Vector2(-2079.2, -2414.5), Vector2(-2101.3, -2402.0), Vector2(-2103.3, -2405.7),
-	Vector2(-2120.7, -2395.9)]
-const GBC_TOWER_H := 74.0
-const GBC_WING_H := 54.0
-const GBC_BAR_H := 38.0      # 31 m of glass floors and a 7 m dark top stage
-const GBC_LINK_H := 27.0
-const GBC_STONE_H := 36.0    # the stone body; the upper stage ends at 42.5, the plant box at 46.5
-func _find_gbc() -> void:
-	var zone: Array = []
-	var parts: Array = []
-	for bld in data["buildings"]:
-		var q := _pts(bld["p"])
-		if q.size() >= 3 and GBC_BOX.has_point(_centre(q)) and float(bld["h"]) >= 25.0:
-			zone.append(q)
-			parts.append(bld)
-	_add_site("gbc", zone)
-	if not sites.is_empty() and sites[-1]["key"] == "gbc":
-		sites[-1]["parts"] = parts
-
-
-func _build_gbc(site: Dictionary) -> void:
-	kit_use(Use.OFFICE)
-	var parts: Array = site["parts"]
-	_g = INF
-	for bld in parts:
-		_g = minf(_g, _ground_under(_pts(bld["p"])))
-		_collide(_pts(bld["p"]))
-	var g := _g
-	var none := Color(0, 0, 0, 0)
-	var tall := PackedVector2Array(GBC_TOWER_TALL)
-	var low := PackedVector2Array(GBC_TOWER_LOW)
-	# The tower: two glass volumes in a fine grid, flat roofs, a plant box on the tall one and
-	# the terracotta terrace on the west wing.
-	for vol: Array in [[tall, GBC_TOWER_H, GBC_ROOF], [low, GBC_WING_H, GBC_TERRACE]]:
-		var ring: PackedVector2Array = vol[0]
-		var top: float = g + float(vol[1])
-		_prism(ring, g - 0.4, g + 5.0, GBC_GLASS.lightened(0.15), none, M_PAVILION)
-		_prism(ring, g + 5.0, top - 1.2, GBC_GLASS, none, skin_use(S_GRID, Use.OFFICE))
-		_prism(ring, top - 1.2, top, GBC_DARK, vol[2], M_STONE, M_STONE)
-	for piece: PackedVector2Array in Geometry2D.offset_polygon(tall, -5.0):
-		if _area(piece) > 80.0:
-			_prism(_simplify(piece, 1.0), g + GBC_TOWER_H, g + GBC_TOWER_H + 3.0, GBC_DARK.lightened(0.2), GBC_ROOF.darkened(0.15), M_STONE, M_STONE)
-	_crown_signs(tall, g + GBC_TOWER_H, "AWIWA", Color(0.96, 0.97, 1.0), 3.2, 0.45)
-	# The stone house: sandstone, dark windows two floors tall between piers in an uneven
-	# rhythm, a terracotta ledge where the upper stage steps back, a dark plant box.
-	var stone_w := PackedVector2Array(GBC_STONE_W)
-	var stone_e := PackedVector2Array(GBC_STONE_E)
-	var stone_link := PackedVector2Array(GBC_STONE_LINK)
-	_prism(stone_link, g - 0.4, g + GBC_STONE_LINK_H, GBC_STONE, GBC_TERRACE, M_STONE, M_STONE)
-	var link_rows: Array = []
-	for k in 4:
-		link_rows.append(g + 0.9 + GBC_STONE_H / 5.0 * k)
-	_gbc_stone_faces(stone_link, [stone_w, stone_e], link_rows, GBC_STONE_H / 5.0 - 1.1)
-	for k in 4:
-		_prism(_square(GBC_PYLONS + GBC_PYLON_STEP * k, 0.55), g - 0.4, g + 14.0, GBC_STONE.lightened(0.08), GBC_STONE, M_STONE, M_STONE)
-	for ring: PackedVector2Array in [stone_w, stone_e]:
-		var other: Array = [stone_link]
-		var body := g + GBC_STONE_H
-		_prism(ring, g - 0.4, body, GBC_STONE, GBC_TERRACE, M_STONE, M_STONE)
-		var rows: Array = []
-		for k in 5:
-			rows.append(g + 0.9 + GBC_STONE_H / 5.0 * k)
-		_gbc_stone_faces(ring, other, rows, GBC_STONE_H / 5.0 - 1.1)
-		for piece: PackedVector2Array in Geometry2D.offset_polygon(ring, -2.0):
-			_prism(piece, body, body + 6.5, GBC_STONE, GBC_ROOF, M_STONE, M_STONE)
-			_gbc_stone_faces(piece, [], [body + 0.7], 5.2)
-		for piece: PackedVector2Array in Geometry2D.offset_polygon(ring, -4.5):
-			_prism(piece, body + 6.5, body + 10.5, GBC_DARK, GBC_ROOF.darkened(0.1), M_STONE, M_STONE)
-	# The glass bars and their lower link.
-	var link := PackedVector2Array(GBC_LINK)
-	var vols: Array = [[link, GBC_LINK_H, false]]
-	for bar: Array in GBC_BARS:
-		vols.append([PackedVector2Array(bar), GBC_BAR_H, true])
-	for vol: Array in vols:
-		var ring: PackedVector2Array = kit_ccw(vol[0])
-		var crowned: bool = vol[2]
-		var glass_top := g + float(vol[1]) - (7.0 if crowned else 0.0)
-		_prism(ring, g - 0.4, g + 5.0, GBC_BLOCK.lightened(0.2), none, M_PAVILION)
-		_prism(ring, g + 5.0, glass_top, GBC_FRAME, GBC_ROOF if crowned else GBC_TERRACE, M_STONE, M_STONE)
-		var even: Array = []
-		var odd: Array = []
-		for k in floori((glass_top - g - 5.2) / GBC_FLOOR):
-			(even if k % 2 == 0 else odd).append(g + 5.5 + GBC_FLOOR * k)
-		for i in ring.size():
-			var a := ring[i]
-			var b := ring[(i + 1) % ring.size()]
-			var out := _out(ring, a, b)
-			var probe := (a + b) * 0.5 + out * 1.0
-			var hidden := false
-			for other: Array in vols:
-				if other[0] != vol[0] and Geometry2D.is_point_in_polygon(probe, other[0]):
-					hidden = true
-			if hidden:
-				continue
-			var width := kit_front_out(a, b, out)
-			# The uprights do not line up floor to floor: 6 m bays on even floors, 4 m on odd.
-			for pair: Array in [[even, GBC_BAY], [odd, 4.0]]:
-				var bays := floori((width - 0.6) / float(pair[1]))
-				if bays < 1:
-					continue
-				var step := (width - 0.6) / bays
-				var cols: Array = []
-				for k in bays:
-					cols.append(0.3 + step * (k + 0.5))
-				kit_panes(cols, pair[0], step - 0.4, GBC_FLOOR - 0.75, GBC_BLOCK)
-		_mode = M_STONE
-		if crowned:
-			for piece: PackedVector2Array in Geometry2D.offset_polygon(ring, -2.0):
-				_prism(piece, glass_top, g + float(vol[1]), GBC_DARK, GBC_ROOF, M_STONE, M_STONE)
-	_crown_signs(PackedVector2Array(GBC_BARS[2]), g + GBC_BAR_H, "NIELZEN", Color(0.9, 0.96, 1.0), 3.5, 0.3)
-
-
-## The stone house's windows on every outward face of `ring` (a face against one of `others`
-## is inside the building): `kit_pier_windows` at each of `rows`, `h` tall.
-func _gbc_stone_faces(ring: PackedVector2Array, others: Array, rows: Array, h: float) -> void:
-	var ccw := kit_ccw(ring)
-	for i in ccw.size():
-		var a := ccw[i]
-		var b := ccw[(i + 1) % ccw.size()]
-		var out := _out(ccw, a, b)
-		var hidden := false
-		for other: PackedVector2Array in others:
-			if Geometry2D.is_point_in_polygon((a + b) * 0.5 + out, other):
-				hidden = true
-		if not hidden:
-			kit_pier_windows(kit_front_out(a, b, out), rows, h, GBC_WINDOW)
-	_mode = M_STONE
-
-
 ## Rondo Radosława's flag (not in OpenStreetMap; the surface model's 57.8 m column in the
 ## island's west part): a braced white mast and a white-and-red flag in a light wind.
 const FLAG_MAST := Vector2(-2850.0, -2295.0)
@@ -8524,23 +8001,21 @@ func _poly_union_box(a: PackedVector2Array, b: PackedVector2Array) -> PackedVect
 	return u[0] if u.size() >= 1 else a
 
 
-## Widok Towers (Al. Jerozolimskie 44, 2021, 95 m), rebuilt from F's photos and night refs
-## (2026-11-22, refs/widok): not one box but two slabs of dark reflective glass in a white
-## aluminium grid, turned a little to each other, the north-west one to 95 m and the south-east
-## one lower (~84 m), with the circulation core between them as a recessed silver slot a storey
-## over the lower slab. The upper floors overhang a dark glass ground floor lit warm at night;
-## both roofs carry a white parapet and grey plant, red aviation lights on the high one; the
-## low podium wings keep their mapped shapes with a green roof on the Jerozolimskie corner.
+## Widok Towers, Al. Jerozolimskie 44. The finished west elevation shows a nearly continuous
+## roofline over the two angled slabs, with one taller glazing row and a recessed central slot.
+## The plant sits low behind thin silver copings. See docs/landmarks/specs/widok.md.
 const WIDOK_HIGH := 95.0
-const WIDOK_LOW := 84.0
-const WIDOK_CORE := 87.0
-const WIDOK_LIFT := 7.0                    ## the overhang's underside
-const WIDOK_GLASS := Color("#4f6878")      ## dark reflective glass (the article: black panes)
-const WIDOK_CORE_GLASS := Color("#93a1aa") ## the core's slot, silver
-const WIDOK_ROOF := Color("#c9ccce")
-const WIDOK_BASE := Color("#2e3a42")
+const WIDOK_LOW := 94.5
+const WIDOK_CORE := 94.0
+const WIDOK_LIFT := 7.0
+const WIDOK_COPING := 0.55
+const WIDOK_GLASS := Color("#365461")
+const WIDOK_CORE_GLASS := Color("#617883")
+const WIDOK_ROOF := Color("#bbb8b0")
+const WIDOK_BASE := Color("#596d72")
 const WIDOK_PODIUM := Color("#56656e")
 const WIDOK_GREEN := Color("#5d7247")
+const WIDOK_TERRACE := Color("#81785a")
 ## The slot's two edges on the map (the outline's notches, east and west).
 const WIDOK_SLOT_N := [Vector2(-750.2, 372.4), Vector2(-768.9, 378.5)]
 const WIDOK_SLOT_S := [Vector2(-749.4, 378.5), Vector2(-767.0, 383.3)]
@@ -8550,11 +8025,11 @@ func _build_widok(zone: PackedVector2Array) -> void:
 	kit_use(Use.OFFICE)
 	_g = _ground_under(zone)
 	var g := _g
-	var none := Color(0, 0, 0, 0)
-	var grid := skin_use(S_GRID, Use.OFFICE)
 	var parts := _parts_in(zone, func(b: Dictionary) -> bool: return float(b["h"]) > float(b["mh"]) + 0.5)
 	var body := PackedVector2Array()
 	var base := PackedVector2Array()
+	var east_bay := PackedVector2Array()
+	var east_top := 0.0
 	for b in parts:
 		var poly := _pts(b["p"])
 		var h := float(b["h"])
@@ -8564,7 +8039,9 @@ func _build_widok(zone: PackedVector2Array) -> void:
 			body = poly if body.is_empty() else _widok_merge(body, poly)
 			continue
 		if h > 20.0:
-			continue  # a sliver of the core, built whole below
+			east_bay = poly
+			east_top = h
+			continue
 		if _box_of([poly]).size.length() < 3.0:
 			# the canopy's slim posts along the front
 			_prism(_circle(_centre(poly), 0.25, 8), g - 0.4, g + h, WIDOK_ROOF, WIDOK_ROOF, M_STONE, M_STONE)
@@ -8576,33 +8053,95 @@ func _build_widok(zone: PackedVector2Array) -> void:
 	if body.size() < 3:
 		push_warning("landmarks: Widok Towers' mapped tower is missing")
 		return
-	# The ground floor under the overhang: dark glass a metre in, lit warm at night.
+	# The lit, framed shopfront runs are a metre back under the overhang.
 	if base.size() >= 3:
 		var lobby := Geometry2D.offset_polygon(base, -1.0)
-		_prism(lobby[0] if lobby.size() == 1 else base, g - 0.4, g + WIDOK_LIFT, WIDOK_BASE, none, M_PAVILION, M_STONE)
+		var ring := lobby[0] if lobby.size() == 1 else base
+		_prism(ring, g - 0.4, g + WIDOK_LIFT, WIDOK_BASE, Color.TRANSPARENT, M_PAVILION)
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			if a.distance_to(b) < 4.0:
+				continue
+			var width := kit_front_out(a, b, _out(ring, a, b))
+			kit_face(0.03)
+			kit_curtain_grid(0.0, width, [g + 0.1, g + 3.7, g + WIDOK_LIFT], roundi(width / 2.8),
+					WIDOK_BASE, PAL_ALUMINIUM, [], M_PAVILION, 0.28, 0.3, true, M_PAVILION, 0.03)
 		_collide(base)
 	var n_side := _widok_half(WIDOK_SLOT_N[0], WIDOK_SLOT_N[1], true)
 	var s_side := _widok_half(WIDOK_SLOT_S[0], WIDOK_SLOT_S[1], false)
-	var high := _widok_cut(body, n_side)
-	var low := _widok_cut(body, s_side)
+	var high := _simplify(_widok_cut(body, n_side), 0.25)
+	var low := _simplify(_widok_cut(body, s_side), 0.25)
 	var core := _widok_cut(_widok_cut(body, _widok_half(WIDOK_SLOT_N[0], WIDOK_SLOT_N[1], false)),
 			_widok_half(WIDOK_SLOT_S[0], WIDOK_SLOT_S[1], true))
-	_soffit(body, g + WIDOK_LIFT, WIDOK_ROOF.darkened(0.3))
-	for slab: Array in [[high, WIDOK_HIGH, Vector2(16.0, 9.0)], [low, WIDOK_LOW, Vector2(11.0, 7.0)]]:
-		var poly: PackedVector2Array = slab[0]
-		if poly.size() < 3:
-			continue
-		var top := g + float(slab[1])
-		_prism(poly, g + WIDOK_LIFT, top, WIDOK_GLASS, WIDOK_ROOF, grid, M_STONE)
-		_tower_roof(poly, top, WIDOK_ROOF, slab[2])
+	_soffit(body, g + WIDOK_LIFT, PAL_ALUMINIUM.darkened(0.28))
+	_widok_shaft(high, WIDOK_HIGH, true)
+	_widok_shaft(low, WIDOK_LOW, false)
 	if core.size() >= 3:
-		var inset := Geometry2D.offset_polygon(core, -1.2, Geometry2D.JOIN_MITER)
-		var c: PackedVector2Array = inset[0] if inset.size() == 1 else core
+		# Inset the two exposed ends of the slot and keep it joined to both slabs.
+		var inset := Geometry2D.offset_polygon(body, -1.2, Geometry2D.JOIN_MITER)
+		var c := _widok_cut(core, inset[0]) if inset.size() == 1 else core
 		_prism(c, g + WIDOK_LIFT, g + WIDOK_CORE, WIDOK_CORE_GLASS, WIDOK_ROOF, skin_use(S_BANDS, Use.OFFICE), M_STONE)
+	if east_bay.size() >= 3:
+		_prism(east_bay, g + 14.5, g + east_top - 0.4, WIDOK_GLASS, Color.TRANSPARENT, skin_use(S_GRID, Use.OFFICE))
+		_prism(east_bay, g + east_top - 0.4, g + east_top, PAL_ALUMINIUM, WIDOK_ROOF, M_STONE, M_STONE)
 	_collide(body)
 	if high.size() >= 3:
-		var roof_y := func(_q: Vector2) -> float: return g + WIDOK_HIGH + 1.5
+		var roof_y := func(_q: Vector2) -> float: return g + WIDOK_HIGH - WIDOK_COPING
 		_aviation(high, roof_y)
+
+
+## The measured broad fronts have separate bay counts. The short stepped returns each carry
+## one or two panes, and the internal faces of the slot continue the taller crown course.
+func _widok_shaft(poly: PackedVector2Array, height: float, north: bool) -> void:
+	if poly.size() < 3:
+		return
+	var deck := _g + height - WIDOK_COPING
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var out := _out(poly, a, b)
+		var width := kit_front_out(a, b, out)
+		var bays := 1 if width < 2.8 else 2
+		if width > 10.0:
+			if absf(out.x) > 0.72:
+				bays = (12 if north else 14) if out.x < 0.0 else (13 if north else 14)
+			else:
+				bays = (16 if north else 13) if (out.y < 0.0) == north else 12
+		kit_grid_skin(0.0, width, _g + WIDOK_LIFT, deck, bays, 24, 5.4, WIDOK_GLASS, 95.0)
+		if width > 10.0 and absf(out.x) <= 0.72 and (out.y < 0.0) == north:
+			var bay := width / bays
+			var middle := floorf(bays * 0.5)
+			var y := _g + WIDOK_LIFT + (deck - _g - WIDOK_LIFT - 5.4) * (16.0 / 24.0)
+			kit_shade(bay * (middle - 1.0), bay * (middle + 1.0), y, 4.6, PAL_DARK_STEEL, 0.06)
+	_cap(poly, deck, WIDOK_ROOF)
+	var inner := _largest(Geometry2D.offset_polygon(poly, -0.3, Geometry2D.JOIN_MITER))
+	if inner.size() >= 3:
+		kit_roof_parapet_ring(poly, inner, deck, deck, _g + height,
+				PAL_ALUMINIUM, PAL_ALUMINIUM.lightened(0.12))
+	_widok_plant(north, deck)
+
+
+## Low gravel-topped housings, rectangular duct runs and dark fan rows in the orthophoto.
+func _widok_plant(north: bool, deck: float) -> void:
+	var centre := Vector2(-764.2, 363.5) if north else Vector2(-756.8, 390.7)
+	var axis := Vector2(0.37, 0.93) if north else Vector2(0.24, 0.97)
+	kit_front(centre, centre + axis)
+	if north:
+		_lbox(-0.6, -2.1, 4.5, 2.6, deck, deck + 1.55, PAL_ALUMINIUM, M_STONE, WIDOK_ROOF.lightened(0.08))
+		_lbox(0.2, 3.6, 5.5, 1.3, deck, deck + 0.95, PAL_ROOF_PALE)
+		_lbox(-1.1, -5.4, 3.4, 0.85, deck, deck + 1.0, Color("#477884"))
+		for u: float in [-6.7, 5.4]:
+			_lbox(u, -1.8, 0.85, 3.5, deck, deck + 0.65, PAL_ROOF_PALE)
+			for v: float in [-4.2, -2.6, -1.0, 0.6]:
+				_cap(_circle(_w(u, v), 0.57, 8), deck + 0.71, PAL_DARK_STEEL)
+	else:
+		_lbox(-0.8, 0.0, 3.7, 3.3, deck, deck + 1.5, PAL_ALUMINIUM, M_STONE, WIDOK_ROOF.lightened(0.10))
+		_lbox(-5.3, 0.3, 0.6, 3.7, deck, deck + 0.8, PAL_ROOF_PALE)
+		_lbox(0.1, 4.2, 4.0, 0.6, deck, deck + 0.8, PAL_ROOF_PALE)
+		_cap(_rect(5.5, 0.0, 2.0, 5.8), deck + 0.06, WIDOK_TERRACE)
+		for u: float in [-2.6, -1.0, 0.6, 2.2]:
+			_cap(_circle(_w(u, -4.2), 0.60, 8), deck + 0.06, PAL_DARK_STEEL)
 
 
 ## The two outlines joined (the tower's mapped part and its overhanging strips).

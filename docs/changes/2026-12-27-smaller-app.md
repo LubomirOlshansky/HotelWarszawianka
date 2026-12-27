@@ -1,0 +1,1 @@
+- The app takes about 80 MB less space.

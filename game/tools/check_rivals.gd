@@ -2073,6 +2073,25 @@ func _o_six() -> void:
 	var first_generation := _rv.call_out_generation
 	_ok(_rv.call_out_live(first_generation), "the current call-out owns its ring pin")
 	_ok(_rv._drivers[ZBYSZEK].held and _rv._beacon.visible, "held, in the race beacon's ring")
+	# F 2026-12-27: a race taken is something taken, though its start is still ahead.
+	_ok(_dir.awaited() == _rv and _dir.automatic_offers_held() and not _dir.may_start(_probe), "nobody else starts on the way to the ring")
+	_ok(_dir.may_start(_rv), "his own race may")
+	_rv.out_status(180, "call-out:%d" % first_generation, _rv.call_out_position())
+	_ok(_hud.status_title.contains("ZBYSZEK") or _hud.status_title.contains("Zbyszek"), "the status line says who waits (%s)" % _hud.status_title)
+	_flying = true
+	_rv.flying = true
+	_run_frames(1)
+	_ok(not _dir.automatic_offers_held() and _hud.status_title == "", "in the air he waits without holding the city")
+	_flying = false
+	_rv.flying = false
+	_ok(_dir.abort() and _rv.called_out == -1 and not _rv._beacon.visible and not _dir.automatic_offers_held(), "the ✕ calls the race off")
+	_rv.call_out(ZBYSZEK)
+	_probe.hud = _hud
+	_probe.start()
+	_ok(_rv.called_out == -1, "another run begun by the player lets him go")
+	_probe.finish()
+	_rv.call_out(ZBYSZEK)
+	first_generation = _rv.call_out_generation
 	_ok(_rv.call_out(MIKE) != Vector2.INF, "Mike called out instead")
 	_eq(_rv.called_out, MIKE, "a second call-out replaces the first")
 	_ok(not _rv.call_out_live(first_generation) and _rv.call_out_live(_rv.call_out_generation),

@@ -40,6 +40,7 @@ const Lang := preload("res://scripts/lang.gd")  # one language at a time
 const KebabStand := preload("res://scripts/kebab_stand.gd")  # the auto-pour heading's words
 const FollowCamera := preload("res://scripts/follow_camera.gd")  # DEV's test sliders' steps
 const FeelTune := preload("res://scripts/feel_tune.gd")  # DEV's „Strojenie jazdy" steps
+const Tiers := preload("res://scripts/tiers.gd")
 const ACCENT := UiKit.GOLD
 const INK := UiKit.INK
 const SUB := UiKit.SECONDARY_INK
@@ -988,13 +989,20 @@ func _dev_page(body: Control) -> Control:
 		close()
 		changed.emit("boar_rush", 1))
 	perf_row.add_child(boars)
-	# The portable toilets on Karowa (toilet_run.gd), part 1: F drives it before the whole mission is built (2026-12-26).
+	# The portable toilets on Wisłostrada (toilet_run.gd), the test: F drives it before the whole mission is built (2026-12-26).
 	var toilets := _word_button("KIBELKI", "TOILETS")
 	toilets.name = "toilets"
 	toilets.pressed.connect(func():
 		close()
 		changed.emit("toilets", 1))
 	perf_row.add_child(toilets)
+	# Latarnik's rainy night drive (tour.gd, data/night_tour.json), part 1: F drives it before the ending is built (2026-12-26).
+	var night := _word_button("NOCNA TRASA", "NIGHT TOUR")
+	night.name = "night_tour"
+	night.pressed.connect(func():
+		close()
+		changed.emit("night_tour", 1))
+	perf_row.add_child(night)
 	_heading(tests[1], "Gadatliwość miasta", "City chattiness")
 	_segments(tests[1], "chatter", CHATTER)
 	# Circle Back (chair_race.gd, scripts/chair3d/): the Spire's lift offers floor 38, the 3D race, beside 45.
@@ -1055,6 +1063,8 @@ func _advanced_page(body: Control) -> void:
 	page.name = "advanced_page"
 	_heading(adv[0], "Poziom grafiki", "Graphics level")
 	var quality := QUALITY.duplicate(true)
+	if not Tiers.blocks_available():
+		quality.pop_back()
 	quality[0] = _auto_words()
 	_segments(adv[0], "quality", quality)
 	_heading(adv[1], "Klatki na sekundę", "Frame rate")

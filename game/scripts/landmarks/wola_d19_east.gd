@@ -81,8 +81,8 @@ func _build_h03(podium: PackedVector2Array) -> void:
 	var west_roof := _lpoly([[0.0, 0.0], [16.5, 0.0], [16.5, 21.9],
 		[31.6, 21.9], [31.6, 38.4], [0.0, 38.4]])
 	var west_top := _g + D19E_BASE + 6.0 * D19E_FLOOR
-	kit_roof_parapet_ring(west_roof, west_top - 0.46, west_top, H03_STONE.lightened(0.08),
-		H03_STONE.lightened(0.19), 0.29)
+	kit_roof_parapet_ring(kit_ccw(west_roof), _ring_out(kit_ccw(west_roof), -0.29), west_top - 0.46, west_top - 0.46, west_top,
+			H03_STONE.lightened(0.08), H03_STONE.lightened(0.19), true)
 
 
 func _build_h04(podium: PackedVector2Array) -> void:

@@ -169,7 +169,7 @@ func _check_delivery_hud(hud: Hud) -> void:
 	jobs.pickup_status(20, true)
 	_expect(hud._status_title.text == Lang.pick("Wyląduj", "Land first"), "short airborne cue")
 	jobs.pickup_status(20, false)
-	_expect(hud._status_title.text == Lang.pick("Stań w kręgu", "Stop in the ring"), "short stand cue")
+	_expect(hud._status_title.text == Lang.pick("Wjedź w krąg", "Drive into it"), "short stand cue")
 	jobs.clear_pickup()
 	jobs.stage = Jobs.Stage.DELIVER
 	jobs._order = {"name": "Marszałkowska 136", "customer": "Krzysiek", "fair": 120.0, "ring": Vector3(100, 0, 20)}
@@ -1431,6 +1431,9 @@ func _steps_saved_at_event() -> void:
 			"the first kebab and ride save their step rewards and third-step paint before the next poll")
 	garage.opened.emit()
 	_expect(not w.intro.has("fs_garage"), "opening My Car does not count as a garage visit")
+	garage.mode = "remote"
+	garage.opened.emit()
+	_expect(not w.intro.has("fs_garage"), "Mirek's roof screen in the street does not count as a garage visit")
 	garage.mode = "mirek"
 	garage.opened.emit()
 	loaded.free()
@@ -2802,7 +2805,7 @@ func _first_minute() -> void:
 	_win_free(r)
 	# Pure: the controls line per input, every one short.
 	for id: String in ["fm_ctl_gas", "fm_ctl_arrows", "fm_ctl_point", "fm_ctl_key", "fm_ctl_key_point", "fm_ctl_pad", "fm_ctl_pad_point",
-			"fm_title", "fm_tag", "fm_go", "fm_pickup", "fm_handover", "fm_door", "fm_door_cold", "fm_city", "fm_wait"]:
+			"fm_title", "fm_tag", "fm_go", "fm_pickup", "fm_handover", "fm_door", "fm_exhibit", "fm_door_cold", "fm_city", "fm_wait"]:
 		var words: Array = FirstSteps.words(id)
 		_expect(str(words[0]) != id and str(words[1]) != "", "dialogue.json has %s" % id)
 		for l: String in words:

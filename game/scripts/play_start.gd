@@ -11,7 +11,7 @@ const Rivals := preload("res://scripts/rivals.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 
 ## How far from the start (m) a lane may be to stop the car on it: a ring job's order begins only in its ring
-## (jobs.gd PULL_IN 7, closed_race.gd SPOT_NEAR 7), a friend sees the car from farther (story_quests.gd GREET_R).
+## (jobs.gd PULL_IN 7, start_circle.gd R 8), a friend sees the car from farther (story_quests.gd GREET_R).
 const RING_REACH := 5.0
 const STORY_REACH := StoryQuests.GREET_R - 6.0
 const ANY_LANE := INF
@@ -23,6 +23,8 @@ static func wire(m: Node) -> void:
 	m.hud.full_map.play_started.connect(func(o: Dictionary) -> void: go(m, o))
 	if m.play_stats != null:
 		m.hud.full_map.play_noted.connect(m.play_stats.play_now)
+	if m.garage != null:
+		m.hud.full_map.my_car_gift = m.garage.my_car_gift  # beside the posters too
 
 
 ## The first receipt's choice (tajny_klient.gd `receipt_answer`; F 2026-12-26, "the map opens with three missions"): the
@@ -44,6 +46,8 @@ static func first_choice(m: Node) -> bool:
 static func go(m: Node, o: Dictionary) -> void:
 	if m.first10 != null:
 		m.first10.yield_road()
+	if m.rivals != null:
+		m.rivals.drop_prompt()
 	var e: Dictionary = o["place"]
 	if e.is_empty():
 		if m.flying and str(o["kind"]) != "heli" and not put(m, Vector2(m.heli.global_position.x, m.heli.global_position.z), ANY_LANE):
@@ -89,9 +93,10 @@ static func story(m: Node, id: String, how: Callable) -> void:
 
 ## The race with the rival on `rung` begins at once, from the lane by the car: START was the yes, as for every other
 ## mission. (The rival used to wait in a ring some 400 m of road away, and on the way there a ride's card and
-## Kebabulo's call came up over the race the player had picked.) With no lane here the rival waits in the ring.
+## Kebabulo's call came up over the race the player had picked.) With no lane here, or an officer at the window, the rival waits in the ring.
 static func race(m: Node, rung: int) -> void:
 	if m.rivals != null and rung >= 0 and rung < Ladder.RUNGS.size() and m._teleport_refusal().is_empty() \
+			and (m.police == null or m.police.can_stage_drag()) \
 			and put(m, Vector2(m.car.global_position.x, m.car.global_position.z), ANY_LANE) \
 			and m.rivals.start_called(Rivals.index_of(str(Ladder.RUNGS[rung]["rival"]))):
 		m.quest_pin = {}

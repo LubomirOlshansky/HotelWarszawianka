@@ -1,9 +1,8 @@
-extends "res://scripts/river/river_model_parts.gd"
+extends "res://scripts/river/river_life.gd"
 ## Wall fittings share a local frame, +X downstream and +Z out over the river.
 const STONE := [Color("#999792"), Color("#aba79d"), Color("#929393"), Color("#b3ab9f"), Color("#a8a6a0")]
 const IRON := Color("#37414a")
 const MOSS := Color("#515e59")
-const SIDES := [-1.0, 1.0]
 
 
 func courses(a: Vector3, end: Vector3, id: int) -> void:

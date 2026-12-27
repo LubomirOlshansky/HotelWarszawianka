@@ -31,6 +31,8 @@ var drawn_mask := 0
 var soft_mask := 0
 ## Stair flights, [from, to (Vector2), half width]: the car rides up steps by decision (answer R).
 var rides: Array = []
+## The outlines of the map's sunken stairs and seat rows (Array[PackedVector2Array]): the same decision.
+var ride_rings: Array[PackedVector2Array] = []
 ## Places reached, for the check's summary.
 var reached := 0
 ## Road points of the last search inside the map: with some, a car that reached nothing is a fault.
@@ -138,6 +140,12 @@ func _rides(at: Vector2) -> bool:
 	for r: Array in rides:
 		if Geometry2D.get_closest_point_to_segment(at, r[0], r[1]).distance_to(at) < float(r[2]) + HALF_CAR:
 			return true
+	for ring in ride_rings:
+		if Geometry2D.is_point_in_polygon(at, ring):
+			return true
+		for i in ring.size():
+			if Geometry2D.get_closest_point_to_segment(at, ring[i], ring[(i + 1) % ring.size()]).distance_to(at) < HALF_CAR:
+				return true
 	return false
 
 

@@ -65,6 +65,8 @@ chairs-run           runs      slow
 chatter              quick
 cityinputs           quick
 citynow              quick
+citypack             quick
+citytangents         smoke
 cityzfight           smoke     slow
 classic              local     slow
 closedrace quick
@@ -119,6 +121,7 @@ facadekit            quick
 fakes                quick
 fans                 quick
 feedback             quick
+filmstreet quick
 finite               smokelong
 first10              quick
 first10-run          local     slow
@@ -203,6 +206,7 @@ monuments            quick
 napkin               quick
 nightkit             quick
 nightsync            quick
+nighttour quick
 objects              quick
 objecttypes          quick
 offerpairs-moments   smoke     slow
@@ -329,6 +333,7 @@ spec                 quick
 spiremotion          quick
 splash               local     slow
 stairs               quick
+startcircle          quick
 stats                quick
 steering             quick
 stopassist           smoke
