@@ -6772,10 +6772,10 @@ func _on_tap(at: Vector2) -> void:
 		return
 	var p := at / float(view.stretch_shrink)
 	var k: int = _pick_unghosted(cam.project_ray_origin(p), cam.project_ray_normal(p))  # sweep 2
-	if k < 0 or k >= map.landmark_info.size():
-		return
-	print("landmark tapped: ", map.landmark_info[k]["name"])
-	var card: Dictionary = map.landmark_info[k]
+	var card: Dictionary = map.landmark_info[k] if k >= 0 and k < map.landmark_info.size() else {}
+	if activities.tapped(cam.project_ray_origin(p), cam.project_ray_normal(p), card) or card.is_empty():
+		return  # a tour's guide answers it herself
+	print("landmark tapped: ", card["name"])
 	hud.show_info(card["name"], card["pl"], card["en"])
 
 
@@ -6835,6 +6835,8 @@ func _zoom_view(steps: int) -> void:
 	if flying:
 		fcam.heli_view = FollowCamera.heli_step(fcam.heli_view, steps)  # the helicopter's own, this session
 		return
+	if hud.zoom_held:
+		return  # the tour's view isn't the player's to zoom: nothing changes, nothing is saved
 	base_size = fcam.ask_zoom(base_size, steps)
 	settings.view = base_size
 	settings.save()
@@ -6843,14 +6845,11 @@ func _zoom_view(steps: int) -> void:
 ## The follow-camera loop: a pinch (`ratio`: the fingers' span now / before) steps the zoom each
 ## time the span has changed by PINCH_STEP since the last step.
 func _on_pinch(ratio: float) -> void:
-	_pinch_run *= ratio
-	if _pinch_run >= FollowCamera.PINCH_STEP:
+	_pinch_run = 1.0 if hud.zoom_held else _pinch_run * ratio
+	var closer := _pinch_run >= FollowCamera.PINCH_STEP
+	if closer or _pinch_run <= 1.0 / FollowCamera.PINCH_STEP:
 		_pinch_run = 1.0
-		_zoom_view(-1)
-		hud.count_pinch(wallet)
-	elif _pinch_run <= 1.0 / FollowCamera.PINCH_STEP:
-		_pinch_run = 1.0
-		_zoom_view(1)
+		_zoom_view(-1 if closer else 1)
 		hud.count_pinch(wallet)
 
 
