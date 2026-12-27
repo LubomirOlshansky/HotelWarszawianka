@@ -5,7 +5,10 @@ extends RefCounted
 ## Statics over main.gd (`m`), which owns the car, the helicopter and the jump (`_lane_spot`, `_free_car_spot`).
 
 const StoryQuests := preload("res://scripts/story_quests.gd")
+const Messages := preload("res://scripts/messages.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
+const Rivals := preload("res://scripts/rivals.gd")
+const Ladder := preload("res://scripts/ladder.gd")
 
 ## How far from the start (m) a lane may be to stop the car on it: a ring job's order begins only in its ring
 ## (jobs.gd PULL_IN 7, closed_race.gd SPOT_NEAR 7), a friend sees the car from farther (story_quests.gd GREET_R).
@@ -20,20 +23,41 @@ static func wire(m: Node) -> void:
 	m.hud.full_map.play_started.connect(func(o: Dictionary) -> void: go(m, o))
 	if m.play_stats != null:
 		m.hud.full_map.play_noted.connect(m.play_stats.play_now)
+	if m.garage != null:
+		m.hud.full_map.my_car_gift = m.garage.my_car_gift  # beside the posters too
 
 
-## Offer `o` starts: a request by its own call or card (a car mission asked for from the air gets the car back
+## The first receipt's choice (tajny_klient.gd `receipt_answer`; F 2026-12-26, "the map opens with three missions"): the
+## full map with the posters and one line that says what to do. False when the map can't open now.
+static func first_choice(m: Node) -> bool:
+	m._open_full_map()
+	if not m.hud.full_map_open():
+		return false
+	var map: Control = m.hud.full_map
+	map.closed.connect(func() -> void: m.tajny.map_closed.call_deferred(), CONNECT_ONE_SHOT)  # after START has begun its mission
+	map.first_choice()
+	return true
+
+
+## Offer `o` starts: a friend's by their offer card, with no phone to answer first (START was the yes), another request
+## by its own (a car mission asked for from the air gets the car back
 ## first), one with a place at that place. The pin is set either way, so when the mission can't begin at once its
 ## place still shows; it goes by itself once the car is there (quest_lines.gd PIN_REACH).
 static func go(m: Node, o: Dictionary) -> void:
+	if m.first10 != null:
+		m.first10.yield_road()
+	if m.rivals != null:
+		m.rivals.drop_prompt()
 	var e: Dictionary = o["place"]
 	if e.is_empty():
 		if m.flying and str(o["kind"]) != "heli" and not put(m, Vector2(m.heli.global_position.x, m.heli.global_position.z), ANY_LANE):
 			_no_room(m)
 			return
 		print("play now: %s asked for" % o["id"])
-		if str(o["key"]) == "race":
-			m._call_rival_out(int(o["ask"].get("rung", -1)))
+		if str(o["ask"].get("action", "")) == "story":
+			story(m, str(o["ask"]["story"]), func(id: String) -> bool: return m.stories.play_now(id, int(o["stage"]) > 0))
+		elif str(o["key"]) == "race":
+			race(m, int(o["ask"].get("rung", -1)))
 		else:
 			m._on_quest_picked(o["ask"])
 		return
@@ -45,12 +69,39 @@ static func go(m: Node, o: Dictionary) -> void:
 		return
 	var ok := true
 	if group == "story":
+		m.missions.put_off()  # a rescue call still ringing would take the friend's card down with its own
 		ok = m.stories.greet_now(QuestBook.line_id(str(o["id"])))
 	elif group in ["trend", "mlask", "drop"]:
 		ok = m.trend_job.offer_at(group, at)
+	elif group == "crawl" and m.tapczan != null:
+		ok = m.tapczan.go_in()
 	elif m.jobs != null:
 		m.jobs.warm(at)
 	print("play now: %s at %.0f, %.0f%s" % [o["id"], at.x, at.y, "" if ok else " (waits)"])
+
+
+## Questline `id` begins by `how` (stories.start: QUESTS' CALL; stories.play_now: START), or a toast says why not.
+static func story(m: Node, id: String, how: Callable) -> void:
+	if m.first10 != null:
+		m.first10.yield_road()
+	var replaying: bool = m.stories.admitted(id, true)
+	if not bool(how.call(id)):
+		m.hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first", Messages.ALERT)
+	elif not replaying:
+		m.quest_pin = {}
+
+
+## The race with the rival on `rung` begins at once, from the lane by the car: START was the yes, as for every other
+## mission. (The rival used to wait in a ring some 400 m of road away, and on the way there a ride's card and
+## Kebabulo's call came up over the race the player had picked.) With no lane here, or an officer at the window, the rival waits in the ring.
+static func race(m: Node, rung: int) -> void:
+	if m.rivals != null and rung >= 0 and rung < Ladder.RUNGS.size() and m._teleport_refusal().is_empty() \
+			and (m.police == null or m.police.can_stage_drag()) \
+			and put(m, Vector2(m.car.global_position.x, m.car.global_position.z), ANY_LANE) \
+			and m.rivals.start_called(Rivals.index_of(str(Ladder.RUNGS[rung]["rival"]))):
+		m.quest_pin = {}
+		return
+	m._call_rival_out(rung)
 
 
 static func _no_room(m: Node) -> void:

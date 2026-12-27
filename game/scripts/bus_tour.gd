@@ -203,6 +203,10 @@ func setup(world: Node3D) -> void:
 			_aim()
 		elif who == PILL and phase == Phase.IDLE and not _spot.is_empty():
 			hud.hide_pill()
+			# The button is up to SPOT_POLL old: a helicopter that took off since then can't board.
+			var v: Array = vehicle.call()
+			if bool(v[2]) or Vector2(v[0].x, v[0].z).distance_to(_spot["at"]) > SPOT_NEAR:
+				return
 			intent = "meet"
 			_offer())
 	car.bumped.connect(_on_bump)
@@ -305,10 +309,8 @@ func phone_offer(from: Vector2) -> Dictionary:
 		var new_b: bool = best(b["id"])[1] == 0
 		return new_a if new_a != new_b else from.distance_squared_to(a["at"]) < from.distance_squared_to(b["at"]))
 	var t: Dictionary = sorted[0]
-	var body := []
-	for lang in 2:
-		body.append("%s · %s\n%s" % [t["name"][lang], QuestLines.far_text(from, t["at"], lang == 0), t["about"][lang]])
-	return {"entry": _entry(t), "who": "", "colour": colour, "title": _w("offer"), "body": body}
+	return {"entry": _entry(t), "name": t["name"], "far": [QuestLines.far_text(from, t["at"], true), QuestLines.far_text(from, t["at"], false)],
+			"pay": int(_words["pay"]["first" if best(t["id"])[1] == 0 else "again"])}
 
 
 func _idle_tick(dt: float) -> void:
@@ -428,6 +430,7 @@ func _begin() -> void:
 	_clean_m = 0.0
 	_smooth_said = false
 	stars = STARS
+	_hit_t = 0.0
 	flashes = 0
 	right = 0
 	asked = 0
@@ -857,6 +860,11 @@ func target_arrow() -> bool:
 	return _off or _m > float(_stops()[_stop]["m"]) + RING
 
 
+## QUESTS and the full map name the tour under way.
+func quest_name() -> Array:
+	return _tour["name"] if phase == Phase.RUN else []
+
+
 func grounded() -> Array:
 	return _w("no_heli") if phase == Phase.RUN else []
 
@@ -867,6 +875,7 @@ func recover_player() -> bool:
 		return false
 	if stage == Stage.DRIVE:
 		_put_on_way()
+		_aim()
 		stars = maxi(stars - 1, 1)
 		var w := _w("towed")
 		hud.toast(str(w[0]), str(w[1]))

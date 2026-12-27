@@ -9,7 +9,9 @@ extends "res://scripts/place.gd"
 ## x and z) and its ride (UV2.y; its fraction a horse's phase), so shaders/jarmark_rides.gdshader
 ## turns each part about its own axis from TIME.
 
-const Kit := preload("res://scripts/landmarks/jarmark.gd")
+## Loaded as the rides are built and never preloaded: a landmark part named by the game's own scripts is
+## parsed with the whole start (tools/check_architecture.py rule 5).
+const KIT := "res://scripts/landmarks/jarmark.gd"
 const SHADER := "res://shaders/jarmark_rides.gdshader"
 ## The rides, as the shader numbers them.
 const TOWER := 0
@@ -22,7 +24,8 @@ var mesh_instance: MeshInstance3D
 
 
 func build() -> void:
-	var kit := Kit.new()
+	var Kit := load(KIT) as GDScript
+	var kit: RefCounted = Kit.new()
 	kit.map = map
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
@@ -43,7 +46,7 @@ func build() -> void:
 		kit.st = st
 		(b[2] as Callable).call()
 		var arr := st.commit_to_arrays()
-		var axis := Kit._jm_world((b[1] as Vector2).x, (b[1] as Vector2).y)
+		var axis: Vector2 = Kit._jm_world((b[1] as Vector2).x, (b[1] as Vector2).y)
 		var ride := float(b[0])
 		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var u2: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]

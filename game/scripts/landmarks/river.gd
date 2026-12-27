@@ -59,14 +59,12 @@ const POWISLE_IRON := Color("#24272a")
 const POWISLE_BRONZE := Color("#55806f")
 const POWISLE_BRONZE_LO := Color("#3b5f53")
 const POWISLE_BRONZE_HI := Color("#7fae9a")
-## The basin (u from the square to the wall over the plaza, v half width), the wall's base in front of it, and where
-## the figure stands (a touch north-west of the middle: the 3D view and a street photo from the river side; the aerial leans).
+## The basin (u from the square to the wall over the plaza, v half width), the wall's base in front of it.
+## Where the figure stands: shared.gd POWISLE_FIGURE_U, _V.
 const POWISLE_BASIN_U0 := -2.75
 const POWISLE_BASIN_U1 := 1.9
 const POWISLE_BASE_U := 2.45
 const POWISLE_HALF_V := 5.0
-const POWISLE_FIGURE_U := -0.5
-const POWISLE_FIGURE_V := -0.3
 ## The sett slopes: the north one runs along the edge to POWISLE_SLOPE_V, the corner by the metro to POWISLE_CORNER_V
 ## and down to POWISLE_SLOPE_U (map_builder.gd SUNKEN `sy_*` holds the same lines).
 const POWISLE_SLOPE_TOP := -1.3

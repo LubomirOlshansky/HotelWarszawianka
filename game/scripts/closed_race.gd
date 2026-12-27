@@ -33,11 +33,13 @@ const DialogueTable := preload("res://scripts/dialogue.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Settings := preload("res://scripts/settings.gd")
+const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
 const RaceCast := preload("res://scripts/race_cast.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RaceSignals := preload("res://scripts/race_signals.gd")
+const RaceBody := preload("res://scripts/race_body.gd")
 const ClosedCourse := preload("res://scripts/closed_course.gd")
 const Session := preload("res://scripts/closed_race_session.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
@@ -97,6 +99,11 @@ const COUNT_FROM := 3
 const COUNT_STEP := 0.9
 const GO_SHOWN := 0.8
 const TICK := 0.1
+## Nearer than this (s) two cars are side by side, not one ahead of the other.
+const LEVEL_S := 0.15
+## ... and until they are so far apart again. The hint line keeps one rival at least HINT_HOLD s, or three names flash by at the start.
+const LEVEL_OUT := 0.35
+const HINT_HOLD := 1.2
 ## RESET: offered after STUCK s under STUCK_V m/s; made by itself after LOST_T s further than LOST_M m
 ## off the course. The car comes back where it was last on it, standing.
 const STUCK := 2.5
@@ -167,7 +174,11 @@ var _stage_t := 0.0
 var _tick_t := 0.0
 var _count := -1
 var _place := 1
+## What the hint line says of whom, and since when.
+var _told := ["", null]
+var _told_at := -INF
 var _lamps: Array[Node3D] = []
+var _bodies: Array[RaceBody] = []
 var _ghost: Traffic.Driver
 var _ghost_racer: Session.Racer
 var _closed := false
@@ -188,12 +199,13 @@ var _last_home_t := INF
 ## The courses that start in the street: [{id, name, laps, view, at: Vector2}].
 var _spots: Array[Dictionary] = []
 var _spots_shown := false
+var _marks_lang := ""  # the language the marks' names are in
 ## The spot whose circle and board stand now ({}: none), and the board.
 var _spot := {}
 var _board: Node3D
 var _spot_poll := 0.0
-## Whether the race's own camera is lent now.
-var _lent := false
+## The view lent for the race now (`_race_view`), -1 none.
+var _lent := -1
 
 
 func install(ctx: GameCtx) -> bool:
@@ -330,7 +342,7 @@ func _idle_tick(dt: float) -> void:
 		return
 	_spot_poll = SPOT_POLL
 	var open := _spots_on()
-	if open != _spots_shown:
+	if open != _spots_shown or open and Lang.code != _marks_lang:  # opened, or the language changed
 		_show_marks(open)
 	var v: Array = vehicle.call()
 	var p := Vector2((v[0] as Vector3).x, (v[0] as Vector3).z)
@@ -363,6 +375,7 @@ func _spots_on() -> bool:
 ## The flags on both maps, while the starts are in the game.
 func _show_marks(on: bool) -> void:
 	_spots_shown = on
+	_marks_lang = Lang.code
 	if hud.get("markers") == null:
 		return
 	var marks: Array = []
@@ -371,6 +384,14 @@ func _show_marks(on: bool) -> void:
 		marks.append({"key": s["id"], "layer": MapMarkers.Layer.SERVICE, "at": s["at"], "colour": GOLD, "shape": MapIcons.POI_FLAG,
 				"group": tag, "extra": {"name": Lang.pick(str(word[0]) % str(s["name"][0]), str(word[1]) % str(s["name"][1]))}})
 	hud.markers.put_all(tag, marks)
+
+
+## QUESTS' NOW row and its QUIT while the race is on.
+func quest_name() -> Array:
+	if phase != Phase.RUN or course == null:
+		return []
+	var word := _say("map_name")
+	return [str(word[0]) % str(course.name[0]), str(word[1]) % str(course.name[1])]
 
 
 ## The row of QUESTS (main.gd `_quest_entries`; quest_book.gd puts it under RACES).
@@ -550,7 +571,7 @@ func _tick(dt: float) -> void:
 			_veil.visible = false
 	if phase == Phase.OFFER and _left_spot():
 		withdraw()
-	if _lent and course != null and _fcam != null:
+	if _lent >= 0 and not _from_above and course != null and _fcam != null:
 		_fcam.look_to = _look()
 	if log_on and stage == Stage.RACE:
 		_measure(dt)
@@ -756,9 +777,10 @@ func _set_grid() -> bool:
 		_cuts = RaceCuts.new()
 	_drop_field()
 	_close_town()
-	_lend(_own_view())
+	_scene.seen_from(_from_above or course.view < 0)
+	_lend(_race_view())
 	session = Session.new()
-	session.lay(course, traffic, _planner, _cuts)
+	session.lay(course, traffic, _planner, _cuts, Ladder.level_of(settings))
 	resets = 0
 	race_t = 0.0
 	_last_home_t = INF
@@ -777,10 +799,11 @@ func _set_grid() -> bool:
 		d.held = true
 		session.enter_racer(d, str(int(RaceCast.table()[who[k]]["club"])), RaceCast.skill(who[k], level), Ladder.CLUB_PACE,
 				{"top": Ladder.class_top(0, pc), "dice": hash("closed/%s/%d" % [who[k], randi()]), "from": at[0], "craft": RaceCast.craft(who[k])})
-		var lamps := RaceSignals.build(d.size)
+		var lamps := RaceSignals.build(d.size, RaceBody.lamps(d.size), RaceBody.LAMP_SCALE, false)
 		lamps.visible = false
-		node.add_child(lamps)
+		node.get_node("body").add_child(lamps)
 		_lamps.append(lamps)
+		_bodies.append(RaceBody.new())
 	me = session.enter("")
 	var pose := course.pose(mine)
 	_put_car(pose)
@@ -798,20 +821,28 @@ func _set_grid() -> bool:
 	return true
 
 
-## Whether the course brings its own camera (closed_courses.json `view`).
-func _own_view() -> bool:
-	return course.view >= 0 and not _from_above
+## The view the race is driven in: the course's own camera (closed_courses.json `view`) or, from above, the player's. A
+## street-level view kept in the settings is none from above: the fixed one then, for its best times are kept apart. -1: the
+## course has no camera of its own, so the player's stays.
+func _race_view() -> int:
+	if course.view < 0:
+		return -1
+	if not _from_above:
+		return course.view
+	var mine := int(settings.camera_view)
+	return mine if mine < FollowCamera.VIEW_CHASE else FollowCamera.VIEW_NORMAL
 
 
-## The race's own camera, or the player's own back.
-func _lend(on: bool) -> void:
-	if on == _lent or not _lend_view.is_valid():
+## `view` for the race, or the player's own back (-1).
+func _lend(view: int) -> void:
+	if view == _lent or not _lend_view.is_valid():
 		return
-	_lent = on
-	_lend_view.call(course.view if on else -1)
+	_lent = view
+	_lend_view.call(view)
+	var own := view >= 0 and not _from_above
 	if "race_view" in hud:
-		hud.race_view = on
-	if not on and _fcam != null:
+		hud.race_view = own
+	if not own and _fcam != null:
 		_fcam.look_to = INF
 
 
@@ -865,6 +896,8 @@ func _close_town() -> void:
 	if not course.town:
 		_was["patrols"] = traffic.police_target
 		traffic.police_target = 0
+		if police != null and "off_duty" in police:
+			police.off_duty = true
 	if police != null and "gentle" in police:
 		_was["gentle"] = police.gentle
 		police.gentle = true
@@ -872,6 +905,7 @@ func _close_town() -> void:
 	_send_off(true)
 	traffic.turned_back.connect(_on_turned_back)
 	traffic.hop_refused.connect(_on_hop_refused)
+	traffic.bumped_driver.connect(_on_bumped)
 
 
 ## The street racers who cruise the town are nobody's to clear (`persistent`): one on a shut street would drive round the
@@ -900,7 +934,7 @@ func _open_town() -> void:
 	_closed = false
 	remove_from_group(&"town_closed")
 	_scene.show_course(false)
-	_lend(false)
+	_lend(-1)
 	if _was.has("walkers"):
 		_walkers.visible = _was["walkers"][0]
 		_walkers.process_mode = _was["walkers"][1]
@@ -919,6 +953,8 @@ func _open_town() -> void:
 	traffic.density_most = _was["most"]
 	if _was.has("patrols"):
 		traffic.police_target = _was["patrols"]
+		if police != null and "off_duty" in police:
+			police.off_duty = false
 		_was.erase("patrols")
 	traffic.density = _was["density"]
 	traffic.crazy_target = _was["crazy"]
@@ -928,6 +964,7 @@ func _open_town() -> void:
 	traffic.refill()
 	traffic.turned_back.disconnect(_on_turned_back)
 	traffic.hop_refused.disconnect(_on_hop_refused)
+	traffic.bumped_driver.disconnect(_on_bumped)
 
 
 func _on_turned_back(d) -> void:
@@ -938,6 +975,15 @@ func _on_turned_back(d) -> void:
 func _on_hop_refused(d) -> void:
 	if session != null:
 		session.hop_refused(d)
+
+
+## The player ran into rival `d`: it says so (its horn is traffic_manners.gd's).
+func _on_bumped(d) -> void:
+	if session == null:
+		return
+	for r in session.racers:
+		if r.d == d and not r.home:
+			r.sig.struck()
 
 
 ## The field off the road: the cars back to the pool.
@@ -953,6 +999,7 @@ func _drop_field() -> void:
 			r.d.node.queue_free()
 			r.d.node = null
 	_lamps.clear()
+	_bodies.clear()
 	if _ghost != null:
 		car.collision_mask = _was.get("mask", car.collision_mask)
 	_ghost = null
@@ -1025,7 +1072,7 @@ func _race_frame(dt: float) -> void:
 		_lamps[k].visible = lit
 		if lit:
 			RaceSignals.show(_lamps[k], r.sig)
-			(r.d.node.get_node("body") as Node3D).rotation.y = r.sig.yaw  # a mistake's wobble
+			(r.d.node.get_node("body") as Node3D).transform = _bodies[k].pose(r.d, r.d.size.x * 0.5, r.sig.yaw, dt)
 	_care(dt)
 	_tick_t -= dt
 	if _tick_t > 0.0:
@@ -1126,17 +1173,42 @@ func _show_status() -> void:
 	var list := session.order()
 	var i := list.find(me)
 	var v := maxf(float(car.forward_speed) if "forward_speed" in car else 0.0, 12.0)
-	var hint := _say("alone")
 	var gap := ""
+	var now := ["alone", null]
 	if i > 0:
-		hint = _gap_words("ahead", list[i - 1], session.gap(me, list[i - 1], v))
+		now = ["ahead", list[i - 1]]
 		gap = _gap_box(session.gap(me, list[i - 1], v), "+")
 	elif list.size() > 1:
-		hint = _gap_words("behind", list[1], -session.gap(me, list[1], v))
+		now = ["behind", list[1]]
 		gap = _gap_box(session.gap(me, list[1], v), "−")
+	# Door to door nobody is ahead or behind, and 0.1 s says nothing.
+	for o: int in [i - 1, i + 1]:
+		if o >= 0 and o < list.size() and absf(session.gap(me, list[o], v)) < (LEVEL_OUT if _told == ["level", list[o]] else LEVEL_S):
+			now = ["level", list[o]]
+			break
+	var hint := _hint_line(now, i, list, v)
 	status("%s · %d/%d" % [Lang.pick(str(course.name[0]), str(course.name[1])).to_upper(), mini(me.laps.size() + 1, course.laps), course.laps],
 			clock_words(race_t), gap,
 			hint, 0.0, GOLD, Lang.place_badge(_place, list.size()), {}, true)
+
+
+## The words for `now` ([word, rival]), or still those for the last one while they are true and not yet read.
+func _hint_line(now: Array, i: int, list: Array, v: float) -> Array:
+	var o: Session.Entrant = _told[1]
+	var at := list.find(o)
+	var true_yet: bool = at >= 0 and (at < i if _told[0] == "ahead" else at > i if _told[0] == "behind" else absf(session.gap(me, o, v)) < 1.0)
+	if now != _told and (not true_yet or race_t - _told_at > HINT_HOLD or race_t < _told_at):
+		_told = now
+		_told_at = race_t
+		o = now[1]
+	match str(_told[0]):
+		"alone":
+			return _say("alone")
+		"level":
+			var w := _say("level")
+			var who := racer_name(o)
+			return [str(w[0]) % who[0], str(w[1]) % who[1]]
+	return _gap_words(str(_told[0]), o, session.gap(me, o, v))
 
 
 ## The gap for the status box, which stays when the hint line has gone: "+1.3 s" to the car ahead, "−0.8 s" for the
@@ -1263,6 +1335,11 @@ func grounded() -> Array:
 ## No look at each new gate from above, as for the other races (main.gd `_new_target`).
 func target_source() -> String:
 	return "race"
+
+
+## The gate ahead is driven through and the line crossed at speed: no help with braking there (StopAssist).
+func stop_spot() -> Vector3:
+	return Vector3.INF
 
 
 ## The pause menu's tow truck: back on the course, not onto the nearest lane.

@@ -299,6 +299,9 @@ var flying := false
 ## Loop MW-6: Spacer (spacer.gd, vision.md 4.3): the speed traps give the warning only, nothing
 ## chases (the gentle joke stays: the megaphone line).
 var gentle := false
+## No patrol cars in town: a street race has shut its streets (closed_race.gd). Read at every look round, so that the traffic
+## level's own number doesn't bring them back.
+var off_duty := false
 ## () -> bool: the player drives with somebody the police wave through (the wedding quest's convoy, wedding.gd):
 ## speeding, a red light and a one-way street are nothing, the guards neither talk nor clamp. A ram still counts.
 var lenient := Callable()
@@ -870,7 +873,7 @@ func _perceive() -> void:
 	var in_car := not flying
 	var reach := sight_reach()
 	if level_now.is_valid():
-		traffic.police_target = PATROLS[clampi(level_now.call(), 0, 3)]
+		traffic.police_target = 0 if off_duty else PATROLS[clampi(level_now.call(), 0, 3)]
 	_track_player()
 	for u in _units:
 		u.line_wait -= TICK
@@ -1085,8 +1088,9 @@ func _ram_in_chase() -> void:
 		_rise_wait = RAM_GAP
 
 
-func _on_bumped(d, speed: float) -> void:
-	if flying or speed < BUMP:
+func _on_bumped(d, _closing: float) -> void:
+	var own: float = traffic.last_bump_own
+	if flying or own < BUMP:
 		return
 	var u = _unit_of.get(d)
 	if u != null and u.role() in ["ambulance", "pursuit"]:
@@ -1095,7 +1099,7 @@ func _on_bumped(d, speed: float) -> void:
 		# The crash scenes: the scene's car stays put; the offence is anyone's (a ram's chase
 		# goes to the nearest other unit).
 		u = null
-	_offence("ram" if speed > RAM else "bump", u)
+	_offence("ram" if own > RAM else "bump", u)
 
 
 ## Start only with a unit that can actually pursue, so a scene car cannot award an escape.

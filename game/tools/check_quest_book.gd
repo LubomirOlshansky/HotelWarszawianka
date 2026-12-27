@@ -52,7 +52,7 @@ const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "qu
 		"col_tapes", "col_tapes_about", "col_places", "col_places_about",
 		"story_head", "story_head_done", "rail_of", "v_arc_next", "v_arc_later", "v_arc_gold", "v_arc_silver", "f_arc_hour",
 		"f_arc_result", "arc_again", "arc_prerequisite", "napkin_added", "arc_napkin", "f_league", "f_races", "f_records", "f_medals", "f_skins",
-		"play_now", "play_drive", "play_fly", "play_story", "play_pub", "play_best", "play_again", "play_untried", "play_pad", "play_no_room", "v_races", "v_records", "f_unlock", "unlock_bokiem", "unlock_meet", "unlock_boat"]
+		"play_drive", "play_fly", "play_story", "play_pub", "play_best", "play_again", "play_untried", "play_pad", "play_no_room", "v_races", "v_records", "f_unlock", "unlock_bokiem", "unlock_meet", "unlock_boat"]
 
 var _problems := 0
 
@@ -484,6 +484,10 @@ func _rivals(f: Dictionary) -> void:
 				and it["about"] == QuestBook.fmt("unlock_bokiem", [QuestBook.StoryArc.number("meet")])
 				and str(it["about"][1]).contains("night meet"),
 				"locked: no button, says how it opens: %s" % [it["about"]])
+	# Each locked chapter names its own number in the story (the boat said 6 after the chairs made it 7).
+	for id: String in ["meet", "boat"]:
+		var gated := QuestBook._race_lines([{"id": id, "pl": id, "en": id, "locked": true}], Vector2.ZERO, "", {})
+		_expect(str(gated[0]["about"][1]).contains("chapter %d." % QuestBook.StoryArc.number(id)), "locked %s: %s" % [id, gated[0]["about"]])
 
 
 ## F 2026-12-23: the missions flown with a load have a group of their own, once one is open.
@@ -535,6 +539,13 @@ func _play_now(f: Dictionary) -> void:
 	_expect(got[1]["kind"] != got[2]["kind"] and got[1]["kind"] != got[0]["kind"], "PLAY NOW: among equals another kind: %s" % [got.map(func(o: Dictionary) -> String: return o["kind"])])
 	for i in range(1, got.size()):
 		_expect(PlayNow.worth(got[i]) <= PlayNow.worth(got[i - 1]), "PLAY NOW: %s before a fuller one" % got[i - 1]["id"])
+	# The rally keeps no count of jobs, only its best times: never driven it goes before a finished mission.
+	var r0 := f.duplicate(true)
+	r0["entries"].append((f["entries"][0] as Dictionary).merged({"id": "rally_karowa", "group": "rally"}, true))
+	for driven: bool in [false, true]:
+		r0["rally"] = {"driven": driven}
+		var row: Array = PlayNow._pool(QuestBook.tabs(r0), Vector2.ZERO).filter(func(o: Dictionary) -> bool: return o["id"] == "job_rally")
+		_expect(row.size() == 1 and float(row[0]["played"]) == float(driven), "PLAY NOW: a rally %s counts as %s" % ["driven" if driven else "never driven", row])
 	# Finished ones step back, and with nothing else on offer the plain jobs still come.
 	var h0 := f.duplicate(true)
 	h0["jobs"]["rave"] = 1
@@ -561,6 +572,19 @@ func _play_now(f: Dictionary) -> void:
 		var next := (h["arc"] as Array).filter(func(r: Dictionary) -> bool: return bool(r["next"])).map(func(r: Dictionary) -> String: return "arc_" + str(r["id"]))
 		var three: Array = ids.call(PlayNow.offers(QuestBook.tabs(h), Vector2.ZERO))
 		_expect(next.size() == 1 and next[0] == three[0], "PLAY NOW: the next chapter %s is not the poster of %s" % [next, three])
+	# Kebabulo's poster promises what START gives: CONTINUE on a job left half done.
+	var said := func(parts: Array) -> String: return " · ".join(parts.map(func(p: Array) -> String: return str(p[1])))
+	for c: Array in [[{}, "Kebabulo · car · 5 min", "Car · 5 min", "START"],
+			[{"stage": 1}, "Kemal's is waiting for your order", "Unfinished", "CONTINUE"],
+			[{"stage": 2}, "Kebabulo is waiting for you", "Unfinished", "CONTINUE"]]:
+		var h := f.duplicate(true)
+		h["arc"] = QuestBook.StoryArc.rows({}, {})
+		h["opening"] = c[0]
+		var list := PlayNow.offers(QuestBook.tabs(h), Vector2.ZERO)
+		var o: Dictionary = list[0]
+		var is_said := [said.call(PlayNow.parts(o, Vector2.ZERO)), said.call(PlayNow.brief(o)), PlayNow.start_word(o)[1]]
+		_expect(is_said == c.slice(1), "PLAY NOW: Kebabulo's poster with %s says %s" % [c[0], is_said])
+		_expect(PlayNow.start_word(list[1])[1] == "START", "PLAY NOW: another mission took his words")
 	# The chair race has two rows, its chapter's and its own under RACES: one card.
 	var c := f.duplicate(true)
 	c["stories"].append((c["stories"][0] as Dictionary).merged({"id": "chairs", "at": Vector2(500, 0)}, true))
@@ -583,7 +607,8 @@ func _play_now(f: Dictionary) -> void:
 	for id: String in PlayNow.JOB_FACES:
 		_expect(id in QuestBook.JOB_KINDS and ResourceLoader.exists("res://art/mission_cards/face_%s.png" % PlayNow.JOB_FACES[id]), "PLAY NOW: no cut-out for %s" % id)
 	for k: String in PlayNow.KINDS:
-		_expect(str(QuestBook.words("play_" + k)[0]) != "play_" + k, "PLAY NOW: no word for %s" % k)
+		for key: String in ["play_" + k, "play_short_" + k]:
+			_expect(str(QuestBook.words(key)[0]) != key, "PLAY NOW: no word for %s" % key)
 
 
 func _icons(f: Dictionary) -> void:

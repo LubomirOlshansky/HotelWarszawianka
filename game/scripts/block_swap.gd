@@ -39,6 +39,21 @@ static func launch(m: Node) -> void:
 	m.quality = Tiers.drawn(m.quality_choice, m.auto_quality)
 
 
+## What the load would drop: a run, the first delivery, an order on its way to the stand, a chase.
+static func _busy(m: Node) -> bool:
+	return m.flying or m.activities.focus(m._quest_running(), m.missions) or First10.first_win_due(m.wallet) \
+			or m.activities.automatic_offers_held() or (m.jobs != null and m.jobs.short_on()) \
+			or (m.police != null and m.police.chasing())
+
+
+## The load reads the career back from the file: one that can't be written (a full phone) would lose what was earned.
+static func _career_kept(m: Node) -> bool:
+	if m.wallet == null or m._phone_bench:
+		return true
+	m.wallet.flush()
+	return m.wallet.save_error == OK
+
+
 ## The player picked `m.quality_choice` in place of `was`. When it has to wait it is saved, and `m` goes back
 ## to `was`: the city on the screen is still that level's, so its governor and materials stay too.
 static func picked(m: Node, save_now: bool, was: int) -> int:
@@ -46,8 +61,7 @@ static func picked(m: Node, save_now: bool, was: int) -> int:
 	if _wanted(m) == Tiers.blocks:
 		return SAME
 	m.settings.quality = m.quality_choice
-	if m.flying or m.activities.focus(m._quest_running(), m.missions) or First10.first_win_due(m.wallet) \
-			or (m.police != null and m.police.chasing()):
+	if _busy(m) or not _career_kept(m):
 		m.hud.toast("Nowe miasto po ponownym starcie", "New city after a restart")
 		waiting = m.quality_choice
 		m.quality_choice = was

@@ -34,6 +34,7 @@ barriertiers         smoke
 beach                local     slow
 bikeriders           quick
 blockeaves           quick
+boarrush quick
 boatrace             quick
 boot                 quick
 boot-run             smoke
@@ -72,6 +73,7 @@ coffee               local     slow
 coffeerun            quick
 colliders            smoke     slow
 colliderules         quick
+collisionbench       quick
 cornerrules          quick
 cost                 smoke
 couriers             quick
@@ -98,8 +100,11 @@ districts            quick
 drape                ground
 drift                quick
 drift-event          quick
+drift-free           quick
+drift-free-run       smoke     slow
 drift-quest          smokelong slow
-drift-run            runs      slow
+drift-tracks-a       quick
+drift-tracks-b       quick
 drive                roads
 drive-prebuilt       smoke     slow
 drivelog             smoke     slow
@@ -216,7 +221,8 @@ packs                quick
 padel                quick
 padel3dathletes      quick
 padel3dbalance       quick
-padel3dbalancefull   local     slow
+padel3dbalance-quickfull   local     slow
+padel3dbalance-storyfull   local     slow
 padel3dbudget        quick
 padel3dcamera        quick
 padel3dcontrols      quick
@@ -288,6 +294,7 @@ ride-police          local     slow
 rideplay             quick
 rides                quick
 rivals               quick
+riverrace            smoke
 roadarrow            quick
 roadlayers           quick
 roadlife             quick
@@ -317,6 +324,7 @@ smooth               quick
 softthings           smoke
 solids               smoke
 sounds               quick
+speakerlift          quick
 spec                 quick
 spiremotion          quick
 splash               local     slow
@@ -358,6 +366,7 @@ through-2            through   slow
 through-3            through   slow
 through-4            through   slow
 tiers                quick
+toiletrun quick
 tour-run             local     slow
 tracker              quick
 trafficbodies        quick

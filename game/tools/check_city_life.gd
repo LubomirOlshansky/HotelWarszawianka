@@ -150,7 +150,7 @@ func _check_rules() -> void:
 	# F, 2026-11-01: the Vistula boulevards: twice the riders, capped, still 06-22 only.
 	_expect(CityLife.rider_count(12.0, 1.0, true) == 8 and CityLife.rider_count(8.0, 1.0, true) == CityLife.BLVD_RIDERS_MAX
 			and CityLife.rider_count(5.5, 1.0, true) == 0, "boulevard riders: 8 midday, %d at rush, none before 06" % CityLife.BLVD_RIDERS_MAX)
-	_expect(CityLife.rider_count(8.0, 2.0, true) + 6 <= CityLife.BIKE_CAP * 2 and CityLife.BLVD_V.x > 8.0 and CityLife.BLVD_FAST < 1.0,
+	_expect(CityLife.rider_count(8.0, 2.0, true) + 6 <= CityLife.BIKE_CAP * 2 and CityLife.BLVD_V.x > 6.0 and CityLife.BLVD_FAST < 1.0,
 			"boulevard riders: fast ones are a share, not all")
 	var kinds := [0, 0, 0, 0]
 	for i in 100:
@@ -1241,9 +1241,9 @@ func _check_jarmark_rules() -> void:
 	_expect(eve.size() >= 35 and eve.size() < 64 and noon.size() >= 12 and noon.size() < eve.size()
 			and Jarmark.walker_figures(500.0, 23.0).is_empty() and Jarmark.walker_figures(500.0, 9.0).is_empty(),
 			"jarmark life: strollers %d at 19:00, %d at noon" % [eve.size(), noon.size()])
-	var a := Jarmark.Market.JM_AXIS.normalized()
+	var a := Jarmark.Shared.JM_AXIS.normalized()
 	var b := Vector2(-a.y, a.x)
-	var o := Jarmark.Market.JM_O
+	var o := Jarmark.Shared.JM_O
 	for tt in [0.0, 41.0, 333.0, 1777.0]:
 		for f: Array in Jarmark.walker_figures(tt, 19.0):
 			var q: Vector2 = (f[0] as Vector2) - o

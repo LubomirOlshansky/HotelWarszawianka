@@ -498,7 +498,7 @@ func _pose_pigeons(t: float) -> void:
 ## Guard (F 2026-12-11, a festoon post stood in the cycle lane): the terrace's posts and lamp
 ## keep the same margin from cycle and crossing strips as the seated guests.
 func _check_posts(terrace: Terrace) -> void:
-	var rail_site := preload("res://scripts/landmarks/railway.gd")
+	var rail_site := load("res://scripts/landmarks/railway.gd") as GDScript
 	var feet: Array[Vector2] = [Terrace.LAMP]
 	for deg: float in rail_site.POW_POSTS:
 		feet.append(rail_site.POW_LOW_C + Vector2.from_angle(deg_to_rad(deg)) * rail_site.POW_POST_R)

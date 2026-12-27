@@ -1,0 +1,1 @@
+- When Kebabulo's chapter ends, the card now says the helicopter is yours for free flight, and your first flight of your own tells you that letting go of the stick makes it hover.

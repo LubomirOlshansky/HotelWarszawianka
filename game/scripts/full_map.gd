@@ -139,6 +139,11 @@ var can_teleport := Callable()
 ## Why MY CAR is not available now ([pl, en]), or []: the map stays open and says it (code review 13 Dec: the
 ## toast was hushed behind the closed map during a drag).
 var my_car_block := Callable()
+## What waits for the player behind MOJE AUTO, on its button: [pl, en], [] when nothing (Mirek's gift).
+var my_car_gift: Callable:
+	set(value):
+		my_car_gift = value
+		_fit()  # main.gd wires it once the map is up
 var pt := 1.0
 var safe := Rect2()
 
@@ -608,6 +613,7 @@ func _build() -> void:
 			_look_at(to))
 	_play.folded_changed.connect(func() -> void:
 		_play_folded = _play.folded
+		_note_shown.call_deferred()  # after the tapped poster became the big one
 		if _play.folded:
 			centre.x -= _play_push()
 		_fit()
@@ -1035,6 +1041,14 @@ func show_span(metres: float) -> void:
 	_place()
 
 
+## Opened by the first receipt: the posters alone teach here, under one line that stays (no coach mark).
+func first_choice() -> void:
+	hints = null
+	_play.fold(false)
+	_say(QuestBook.words("play_first"))
+	_note_t = INF
+
+
 func close() -> void:
 	if not visible:
 		return
@@ -1080,6 +1094,9 @@ func _fit() -> void:
 	_zoom_in.size = _zoom_in.custom_minimum_size
 	_zoom_out.size = _zoom_out.custom_minimum_size
 	var sheet := sheet_on()
+	var gift: Array = my_car_gift.call() if my_car_gift.is_valid() else []
+	_car_btn.text = Lang.pick("MOJE AUTO", "MY CAR") + ("" if gift.is_empty() else " · " + Lang.pick(str(gift[0]), str(gift[1])))
+	_car_btn.add_theme_color_override("font_color", UiKit.NEON_CYAN if gift.is_empty() else UiKit.GOLD)
 	_car_btn.size = Vector2(_car_btn.get_combined_minimum_size().x, 44.0 * pt)
 	_car_btn.position = s.end - Vector2(0.0, 6.0 * pt) - _car_btn.size
 	_play.visible = on_map and not sheet and not _picker.visible
@@ -1090,7 +1107,10 @@ func _fit() -> void:
 	_zoom_in.position = Vector2(s.position.x + m, zoom_y - _zoom_in.size.y - m * 0.5)
 	_zoom_out.position = Vector2(_zoom_in.position.x, zoom_y + m * 0.5)
 	_play.free = Rect2(_zoom_in.position.x + _zoom_in.size.x + m, _close.position.y + _close.size.y + m, 0.0, 0.0)
-	_play.free.end = Vector2(play_left - 2.0 * m - UiKit.TOUCH * pt, s.end.y - m)  # nor under the fold arrow
+	_play.free.end = Vector2(play_left - 2.0 * m - UiKit.TOUCH * pt, (s.end.y if play else _car_btn.position.y - 6.0 * pt - _hold_hint.get_combined_minimum_size().y) - m)  # nor under the arrow, the bottom row or the hint over it
+	if play and not gift.is_empty():  # beside the posters, where the chips are without them
+		_car_btn.position.x = s.position.x
+		_play.free.end.y = _car_btn.position.y - m
 	_zoom_in.visible = on_map
 	_zoom_out.visible = on_map
 	_clock_label.text = _clock_words()
@@ -1118,7 +1138,7 @@ func _fit() -> void:
 		_picker.size = _picker.get_combined_minimum_size()
 		_picker.position = Vector2(s.end.x - m - _picker.size.x, _close.position.y + _close.size.y + m)
 	# The time card owns the corner while it is open; the place sheet hides MY CAR and the pill.
-	_car_btn.visible = not _picker.visible and not sheet and on_map and not play
+	_car_btn.visible = not _picker.visible and not sheet and on_map and (not play or not gift.is_empty())
 	_chip_bar.visible = on_map and not play
 	_badge.size = _badge.custom_minimum_size
 	# Inside ZADANIA's own box (review 12), v3: inline after its word, centred (mock 1-mapa).
@@ -1551,9 +1571,8 @@ func _rebuild() -> void:
 		_screen.show_book(tabs)
 	_fit()
 	if _play.open_up() and not _play_shown:
-		_play_shown = true
 		_look_at(centre)  # the car over the panel, not under it
-		play_noted.emit("shown", _play.chosen_offer())
+		_note_shown()
 		if Gamepad.in_use():
 			var pw: Array = QuestBook.words("play_pad")
 			_say([Gamepad.fmt(str(pw[0])), Gamepad.fmt(str(pw[1]))])
@@ -1562,6 +1581,13 @@ func _rebuild() -> void:
 
 ## The one next step (phone.gd `next_step`), the same as Pause and the driving screen show. Set before `set_book`.
 var next_step: Dictionary = {}
+
+
+## The statistics hear once an opening that PLAY NOW was seen: with the map, or when its strips are opened.
+func _note_shown() -> void:
+	if _play.open_up() and not _play_shown:
+		_play_shown = true
+		play_noted.emit("shown", _play.chosen_offer())
 
 
 ## A phone-only chapter still has a destination in STORY.
@@ -1729,12 +1755,12 @@ func _play_push() -> float:
 	return (_view().x - left - _play.left_end()) * 0.5 / ppm
 
 
-## Where a target's and the main mission's marks stand: the view less a rim, left of PLAY NOW's posters; one
+## Where a target's and the main mission's marks stand: the view less a rim, left of PLAY NOW, open or folded; one
 ## outside it waits at its edge.
 func edge_rect() -> Rect2:
 	var r := Rect2(Vector2.ZERO, _view())
-	if _play.open_up():
-		r.size.x = float((_play.rects()["play_sheet"] as Rect2).position.x) - global_position.x
+	if _play.ground().has_area():
+		r.size.x = _play.ground().position.x - global_position.x
 	return r.grow(-24.0 * pt)
 
 
@@ -1925,13 +1951,13 @@ func _unselect() -> void:
 		_details.visible = false
 
 
-## A short tap on a PLAY NOW face: its card becomes the big one.
+## A short tap on a PLAY NOW face: its card becomes the big one, and folded posters open on it.
 func _tap_face(at: Vector2) -> bool:
 	var i := _play.face_at(at, to_screen)
 	if i < 0:
 		return false
 	_cancel_hold()
-	_play.choose(i)
+	_play.tap(i)
 	return true
 
 
@@ -2219,8 +2245,8 @@ func _paint() -> void:
 	var taken: Array[Rect2] = [Rect2(_hold_hint.position, Vector2(_chips_right() - _hold_hint.position.x, s_end_y() - _hold_hint.position.y)).grow(4.0 * pt)]  # no name under the chips
 	if sheet_on():
 		taken.append(Rect2(_note.position, _note.size).grow(4.0 * pt))  # nor half a name under the sheet
-	if _play.open_up():
-		taken.append(_play.rects()["play_sheet"])
+	if _play.shown():
+		taken.append(_play.ground())
 		taken.append_array(_play.face_rects(to_screen))
 	for i in districts.size():
 		var dd := districts[i]
@@ -2454,7 +2480,7 @@ func _place_coach() -> void:
 	# on the chip bar), so the two never stack.
 	_hold_hint.visible = id != "map_hold" and _hint_room()
 	if id == "map_hold":
-		at.y = (s.end.y if _play.open_up() else _chip_bar.position.y) - m - _coach.size.y
+		at.y = (_chip_bar.position.y if not _play.open_up() else _car_btn.position.y if _car_btn.visible else s.end.y) - m - _coach.size.y
 	if _play.open_up():  # centred on what the posters leave of the map
 		at.x = s.position.x + maxf(0.0, (float((_play.rects()["play_fold"] as Rect2).position.x) - s.position.x - _coach.size.x) * 0.5) if id != "map_quests" else at.x
 	if sheet_on() and id == "map_hold":

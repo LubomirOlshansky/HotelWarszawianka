@@ -35,7 +35,7 @@ extends Node3D
 
 const MapBuilderStatic := preload("res://scripts/map_builder.gd")
 const Lang := preload("res://scripts/lang.gd")
-const Centre := preload("res://scripts/landmarks/centre.gd")
+const Shared := preload("res://scripts/landmarks/shared.gd")
 const Models := preload("res://scripts/models.gd")
 const Props := preload("res://scripts/props.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
@@ -1233,14 +1233,15 @@ func _physics_process(_dt: float) -> void:
 func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(from, to)
 	var ex: Array[RID] = []
-	for k in 5:
+	for k in 8:
 		q.exclude = ex
 		var hit := space.intersect_ray(q)
 		if hit.is_empty():
 			return {}
 		var col: Object = hit["collider"]
 		var par := (col as Node).get_parent() if col is Node else null
-		if col is StaticBody3D and par != null and (str(par.name).begins_with("s_") or par == map):
+		var car := col is Node and str((col as Node).name).begins_with("Solid_parked")
+		if col is StaticBody3D and not car and par != null and (str(par.name).begins_with("s_") or par == map):
 			var n: Vector3 = hit["normal"]
 			n.y = 0.0
 			if n.length() < 0.5:
@@ -1790,10 +1791,10 @@ const WILENSKI_FLIGHTS := {
 }
 
 
-## Whether (x, z) lies in Rondo ONZ's well site box (landmarks/centre.gd METRO_WELLS_BOXES `mw_onz`),
+## Whether (x, z) lies in Rondo ONZ's well site box (landmarks/shared.gd METRO_WELLS_BOXES `mw_onz`),
 ## grown 3 m for the bake's entrance points on its boxes' edges.
 static func in_onz_wells_box(x: float, z: float) -> bool:
-	var b: Array = Centre.METRO_WELLS_BOXES["mw_onz"]
+	var b: Array = Shared.METRO_WELLS_BOXES["mw_onz"]
 	var r := Rect2(b[0], b[1] - b[0]).grow(3.0)
 	return r.has_point(Vector2(x, z))
 

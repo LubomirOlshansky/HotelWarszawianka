@@ -60,7 +60,7 @@ const STREET_HEADLESS_SIZE := Vector2i(960, 540)
 ## A0 directed approach seeds and independent frontage references. Elevation is above local terrain.
 ## The driving reference is retained for audit. The frontage still needs phone verification.
 const PLACE_MANIFEST := {
-	"01": [3851, 21.0, Vector2(-1203, -93), Vector2(-1201.5, -91.3), 0.0, "centrum.json jobs.gd FIRST_DOOR_ID", "Q"],  # Pawilon Świętokrzyska
+	"01": [3851, 21.0, Vector2(-1203, -93), Vector2(-1201.5, -91.3), 0.0, "centrum.json jobs.gd FIRST_DOOR_ID", "Q"],  # Pawilon Muzeum
 	"02": [4919, 24.0, Vector2(-1049, -85), Vector2(-1058.9, -81.4), 0.0, "centrum.json subway entrance ref 5", "F"],  # Metro Świętokrzyska, exit 5
 	"03": [1789, 27.0, Vector2(-199, 231), Vector2(-213.9, 238.5), 0.0, "centrum.json palm", "F"],  # Palma
 	"04": [2856, 26.0, Vector2(-71, 624), Vector2(-89, 604), 0.0, "A0 square frontage", "Q"],  # Trzech Krzyży
@@ -678,12 +678,13 @@ func _opening_road_frame(dt: float) -> void:
 		_opening_fail("the map tip came before Kebabulo's call")
 		return
 	if m.tajny.phase == Activity.Phase.RING and m.hud.card_is(m.tajny) and m.hud.call_visible() \
-			and StoryArc.presented(m.wallet.intro, StoryArc.TAJNY_KEY) and not m.wallet.keep.has(Tajny.WIN_CALL_KEY):
+			and StoryArc.presented(m.wallet.intro, StoryArc.TAJNY_KEY) and not m.wallet.keep.has(Tajny.WIN_CALL_KEY) \
+			and m.hud._call_t > m.hud.INVITE_GRACE:  # a press in the first instant counts for nothing
 		if m.hud._kmh < 50:
 			_opening_fail("ring presented below a HUD speed of 50 km/h")
 			return
 		m.hud.press_card(0)
-		if m.tajny.phase != Activity.Phase.OFFER:
+		if m.tajny.phase != Activity.Phase.RUN:
 			_opening_fail("the visible Kebabulo ring could not be answered")
 			return
 		_opening_leg = OpeningLeg.DONE
@@ -1906,7 +1907,7 @@ func _bench_frame() -> void:
 ## places them its own way; the result line says how many measured frames really had them.
 func _hud_load_frame() -> void:
 	var now := Time.get_ticks_msec()
-	m.hud.show_status("Pawilon Świętokrzyska", "%d%%" % (99 - now / 1000 % 60), "%d m" % (900 - now / 100 % 600),
+	m.hud.show_status("Pawilon Muzeum", "%d%%" % (99 - now / 1000 % 60), "%d m" % (900 - now / 100 % 600),
 			"", 0.5, Color.GOLD)
 	if not m.hud.toast_is(_hud_load_text) and now >= _hud_load_toast_at:
 		_hud_load_toast_at = now + 500

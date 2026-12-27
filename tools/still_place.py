@@ -6,7 +6,7 @@ Usage:
     python3 -I tools/still_place.py film STATE.md                                 # may this checkout be filmed? exit 1 = no
     python3 -I tools/still_place.py bake STATE.md                                 # only the sectors the game loads for this frame
     python3 -I tools/still_place.py shot STATE.md OUT_DIR [--season=summer|winter|both] [--quality=high] [--frames=90]
-    python3 -I tools/still_place.py take STATE.md CAST OUT_DIR [--season=summer|winter] [--open=1.5] [--seconds=8] [--rough]
+    python3 -I tools/still_place.py take STATE.md CAST OUT_DIR [--season=summer|winter] [--date=20260915] [--open=1.5] [--seconds=8] [--rough]
     python3 -I tools/still_place.py --selftest
 
 Skill `still-reel` leads. STATE.md is /mnt/project-files/place-reels/SLUG/state.md: the camera, one row a stage, one
@@ -264,7 +264,7 @@ def shot(state, out, season, quality, frames):
     return bad
 
 
-def take(state, cast, out, season, first, seconds, rough):
+def take(state, cast, out, season, first, seconds, rough, date=""):
     """The film of one cast: pictures from the Movie Maker, checked, then one lossless master and one encode."""
     spec_path = os.path.join(ROOT, "game", "data", "still_reels", cast + ".json")
     if not os.path.exists(spec_path):
@@ -301,7 +301,7 @@ def take(state, cast, out, season, first, seconds, rough):
         with open(override, "w") as f:
             f.write("[display]\nwindow/size/viewport_width=%d\nwindow/size/viewport_height=%d\nwindow/size/window_width_override=540\n"
                     "window/size/window_height_override=960\nwindow/size/always_on_top=true\nwindow/stretch/mode=\"viewport\"\n" % (w, h))
-        godot(args + view.split() + SEASONS[season].split(), log)
+        godot(args + view.split() + (re.sub(r"--date=\S+", "--date=" + date, SEASONS[season]) if date else SEASONS[season]).split(), log)
     finally:
         os.remove(override)
     with open(log, errors="replace") as f:
@@ -460,7 +460,7 @@ def main(argv):
         bad = [] if rough else film_problems(state, merged_numbers(), os.path.dirname(os.path.abspath(args[1])))
         if bad:
             sys.exit("still_place: do NOT film:\n  " + "\n  ".join(bad))
-        take(state, args[2], args[3], season, float(opts.get("open", "1.5")), float(opts.get("seconds", "8")), rough)
+        take(state, args[2], args[3], season, float(opts.get("open", "1.5")), float(opts.get("seconds", "8")), rough, opts.get("date", ""))
     else:
         season = opts.get("season", "both")
         if season not in ("summer", "winter", "both"):

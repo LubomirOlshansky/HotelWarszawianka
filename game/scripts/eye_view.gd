@@ -73,6 +73,7 @@ var _far_shadow := 900.0
 var _cabin: Cabin
 var _inside: Node3D
 var _car: Node3D
+var _lit: Node3D  ## the car whose light on the road is laid higher for this view
 var _before := FollowCamera.VIEW_NORMAL
 var _ray := PhysicsRayQueryParameters3D.new()
 
@@ -120,12 +121,10 @@ func release(cam: Camera3D, sun: DirectionalLight3D) -> void:
 ## The lens for this frame. `yaw`: the follow camera's (degrees). `quality`: the tier's index.
 ## `map`: map_builder.gd, for the decks overhead (null: none).
 func place(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, mode: int, yaw: float, quality: int, dt: float, map: Object = null) -> void:
-	on = true
-	_far_shadow = sun.directional_shadow_max_distance
-	sun.directional_shadow_max_distance = float(Tiers.value(quality, "lens_shadow"))
-	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	_lens(cam, sun, quality)
 	var high := mode == FollowCamera.VIEW_HIGH
-	cam.far = float(Tiers.value(quality, "lens_sight")) if high else SIGHT[clampi(quality, 0, SIGHT.size() - 1)]
+	if not high:
+		cam.far = SIGHT[clampi(quality, 0, SIGHT.size() - 1)]
 	if high and map != null:
 		if _asked % DECK_EVERY == 0:
 			_low = _low_deck(map, car.global_position, yaw)
@@ -139,10 +138,30 @@ func place(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, mode: int, yaw: 
 		_place_behind(cam, car, yaw, fast, high, dt)
 
 
+## A venue places its own pose on the same lens the city uses. Its car is a proxy, with no cabin.
+func venue_lens(cam: Camera3D, sun: DirectionalLight3D, quality: int, pose: Transform3D, fov: float) -> void:
+	_mode = FollowCamera.VIEW_CHASE
+	_light(null)
+	_lens(cam, sun, quality)
+	cam.near = 0.3
+	cam.fov = fov
+	cam.global_transform = pose
+
+
+func _lens(cam: Camera3D, sun: DirectionalLight3D, quality: int) -> void:
+	on = true
+	_far_shadow = sun.directional_shadow_max_distance
+	sun.directional_shadow_max_distance = float(Tiers.value(quality, "lens_shadow"))
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	cam.far = float(Tiers.value(quality, "lens_sight"))
+
+
 ## The trees and street lamps between the camera behind the car and the car go whole (foliage.gdshader and
 ## fixture.gdshader `lens_fade`): `map`'s crowns, trunks and lamps, `car_view` the car in the camera's own space. Every frame; back as they were once
 ## the lens is off.
 func clear_trees(map: Object, car_view: Vector3) -> void:
+	if not on or _mode == FollowCamera.VIEW_CABIN:
+		_light(null)
 	var clear := on and _mode != FollowCamera.VIEW_CABIN
 	if not clear and not _cleared:
 		return
@@ -174,7 +193,20 @@ func _low_deck(map: Object, at: Vector3, yaw: float) -> bool:
 	return false
 
 
+## The light on the road lies higher for `car` alone (null: for none). Each change builds the car's light mesh anew, so
+## `release`, which every frame starts with, leaves it: the end of the frame (`clear_trees`) knows whether the lens stayed on.
+func _light(car: Node3D) -> void:
+	if car == _lit:
+		return
+	if _lit != null and is_instance_valid(_lit):
+		_lit.lift_beams(false)
+	_lit = car if car != null and car.has_method("lift_beams") else null
+	if _lit != null:
+		_lit.lift_beams(true)
+
+
 func _place_behind(cam: Camera3D, car: Node3D, yaw: float, fast: float, high: bool, dt: float) -> void:
+	_light(car)
 	var at := car.get_global_transform_interpolated().origin
 	_y = at.y if absf(at.y - _y) > 3.0 else lerpf(_y, at.y, 1.0 - exp(-HEIGHT_RATE * dt))
 	at.y = _y

@@ -365,6 +365,7 @@ func _go() -> void:
 	_s_n_book()
 	_s_o_ends()
 	_s_o_guided()
+	_s_o_films()
 	_production_first_drops()
 	_first_helps()
 	_short_order()
@@ -4762,6 +4763,50 @@ func _guided_handover_caption() -> void:
 	w.free()
 
 
+## F 2026-12-26: the two pixel scenes round the guided first order. The drive waits for the first, the receipt and
+## the pay for the second, each comes once, and only for the pavilion they are about.
+func _s_o_films() -> void:
+	_rig()
+	var q: Jobs = r.q
+	var up: Array[bool] = []
+	q.set("_scene_up", func(on: bool) -> void: up.append(on))
+	q.first_guided = true
+	var fs: int = q.first_stand()
+	q.pin_first(fs)
+	var ring: Vector3 = _stand(fs)["ring"]
+	_at(Vector2(ring.x, ring.z), 3.0)
+	_f()
+	_ok(q.pixel_scenes != null and q.pixel_scenes.id == "first_order" and _stage() == 1, "G: the pull-in plays the museum's order before the drive (stage %d)" % _stage())
+	_skip_film(q)
+	_ok(_stage() == 2 and r.hud.toasts[-1].contains(Jobs.FIRST_DOOR_CUSTOMER), "G: the curator's order drives off after the scene (%s)" % r.hud.toasts[-1])
+	_o_park(300.0, 46.0)
+	_at(FAR)
+	_f()
+	q.first_guided = true
+	q.pin_first(fs)
+	_at(Vector2(ring.x, ring.z), 3.0)
+	_f()
+	_ok(q.pixel_scenes == null and _stage() == 2, "G: the order taken again doesn't tell the story twice (stage %d)" % _stage())
+	var owed: Array[int] = []  # payments made when Kebabulo's owed call is written
+	q.opening_offer = func(_jobs: Jobs) -> Dictionary:
+		owed.append(r.wallet.payments.size())
+		return {}
+	_deliver()
+	_ok(q.pixel_scenes != null and q.pixel_scenes.id == "first_eaten" and r.hud.card == "", "G: at the door the second scene comes before the receipt")
+	_ok(r.wallet.payments.size() == 1 and owed == [1], "G: an app closed during the scene keeps the pay and the owed call (%d payments, %s)" % [r.wallet.payments.size(), owed])
+	_skip_film(q)
+	_ok(_stage() == 3 and r.wallet.payments.size() == 1 and owed == [1] and r.hud.card != "", "G: then the receipt, with nothing paid twice")
+	_ok(r.hud.body_en.begins_with("KEBAB, 2026. Delivery: 0:"), "G: the receipt is the exhibit's label with the player's time (%s)" % r.hud.body_en)
+	_ok(up == [true, false, true, false], "G: the game is held and let go once for each scene: %s" % [up])
+	_ok(not bool(q._make_kebab_order(fs, 1).get("filmed", false)), "G: an ordinary order has no scene")
+
+
+func _skip_film(q: Jobs) -> void:
+	if q.pixel_scenes != null:
+		q.pixel_scenes._age = 1.0  # past the moment in which a tap doesn't count
+		q.pixel_scenes.skip()
+
+
 ## The legacy first order hands over without an offer card and can be tried again after a stall.
 func _s_o_guided() -> void:
 	var reasons: Array = []
@@ -4781,9 +4826,11 @@ func _s_o_guided() -> void:
 	_f()
 	q.first_hold = false
 	var t0: int = r.hud.toasts.size()
+	_ok(is_equal_approx(_stand(fs)["marker"].radius, Jobs.FIRST_PULL_IN - 1.0), "G: the first stand's circle shows the ground that catches")
 	_at(Vector2(ring.x, ring.z), 3.0)
 	_f()
 	_ok(_stage() == 2 and bool(q._order.get("first", false)) and int(q.pinned) == -1, "G: the pull-in hands the guided order over: the drive is on (stage %d)" % _stage())
+	_ok(is_equal_approx(_stand(fs)["marker"].radius, Jobs.PULL_IN - 1.0), "G: after it the stand's circle is an ordinary one")
 	_ok(q._order.get("id") == "n1272611815", "G: the ticketless handover sends the player to the Świętokrzyska pavilion")
 	_ok(r.hud.card == "", "G: no ticket to answer (%s)" % r.hud.card)
 	var said := r.hud.toasts.slice(t0)
@@ -4821,17 +4868,9 @@ func _s_o_guided() -> void:
 		loop_stub.left = 900.0 - 8.0 * k  # the road left shrinks along the loop
 		_f(60)
 	_ok(_stage() == 2 and bool(q._order.get("first", false)), "G: review 15 Dec: a long loop after a missed turn keeps the guided first order (stage %d)" % _stage())
-	var edge := int(q._order["edge"])
-	var heading := _graph.direction(edge, float(q._order["s"]))
-	var opposite := _graph.snap(Vector2(gdoor.x, gdoor.z), Jobs.ARRIVE, -heading, true, true, true)
-	_ok(not opposite.is_empty(), "G: the pavilion payment check has an opposite lane")
-	if not opposite.is_empty():
-		var other_edge := int(opposite[0])
-		var wrong := _graph.point_at(other_edge, float(opposite[2]), _graph.lane_offset(other_edge, int(opposite[1])))
-		var money: int = r.wallet.money
-		_at(wrong)
-		_f()
-		_ok(_stage() == 2 and r.wallet.money == money, "G: stopping in the opposite lane cannot pay the pavilion order")
+	# F 2026-12-26 ("bigger circles, easier to hit"): the first door had a 4 m ring of its own, every other door 13 m.
+	_ok(q.stop_reach() == Jobs.ARRIVE and is_equal_approx(float(q._beacon._ring_radius), Jobs.ARRIVE - 0.5),
+			"G: the first door's circle is as wide as any door's (%.1f m drawn)" % float(q._beacon._ring_radius))
 	q.wallet.intro[Jobs.StoryArc.OPENING_RULES] = 1
 	var receipt: Array[bool] = []
 	q.first_receipt_changed.connect(func(open: bool) -> void: receipt.append(open))
@@ -5083,6 +5122,34 @@ func _first_helps() -> void:
 			var drops := _rows(stats, "first_drop")
 			_ok(drops.size() == 1 and drops[0].reason == "stuck" and int(drops[0].door_m) > 0 and int(drops[0].helps) == said.size(),
 					"H: the statistics say how far the player was and how often they were helped (%s)" % [drops])
+	# Far off for good: who drives past every turn back is let go, who follows the long way round keeps the kebab.
+	for ignores: bool in [true, false]:
+		_rig()
+		var j: Jobs = r.q
+		var rows := _result_stats()
+		j.first_guided = true
+		j.pin_first(j.first_stand())
+		var at := j.stand_ring(j.first_stand())
+		_at(Vector2(at.x, at.z), 3.0)
+		_f()
+		var road := RoadStub.new(j.graph)
+		var kept := j._route
+		j._route = road
+		road.aim(j._order["ring"])
+		j._comes = Jobs.FIRST_COMES  # the customer has come as close as he will
+		var away_from := Vector3(j._order["ring"])
+		for k in roundi(Jobs.FIRST_LEFT) + 40:
+			if not j.first_on():
+				break
+			_by(away_from, 60.0 + minf(12.0 * k, 600.0), 9.0)
+			road.left = 1500.0 - 10.0 * k + (150.0 * floorf(k / 12.0) if ignores else 0.0)
+			_f(60)
+		var ends := _rows(rows, "first_drop")
+		if ignores:
+			_ok(j.idle() and ends.size() == 1 and ends[0].reason == "drove_off", "H: a player who drives away for good is let go (%s)" % [ends])
+		else:
+			_ok(j.first_on() and ends.is_empty(), "H: the long way round, arrow followed, keeps the kebab (%s)" % [ends])
+		j._route = kept
 	# Stopped just short of the ring: other words, then the customer walks up to the car.
 	_rig()
 	var q: Jobs = r.q
@@ -5125,6 +5192,13 @@ func _short_order() -> void:
 	_ok(q.take_short(offer) and q.pointing(), "S: it shows the way to the stand")
 	_ok(q.short_on(), "S: and says it is on its way there")
 	var i := q.next_stand
+	r.hud.show_call("Kebabulo", "...", Color.WHITE, "...")
+	_ok(r.hud.cards_up(), "S: a friend's ring is a card")
+	_f(3)
+	_ok(q.short_on() and q.next_stand == i, "S: a ring on the way there took the order and its route away")
+	r.hud.hide_card()
+	_f()
+	_ok(q.short_on(), "S: and it stays once the ring is over")
 	var o := q._make_kebab_order(i, 1)
 	_ok(float(o["road"]) <= Jobs.SHORT_MAX and (o["door"] as Vector2).distance_to(Vector2(home.x, home.z)) <= Jobs.SHORT_HOME + 5.0,
 			"S: a short trip that ends near home (%d m)" % roundi(float(o["road"])))

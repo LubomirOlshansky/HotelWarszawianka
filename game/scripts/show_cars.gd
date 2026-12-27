@@ -22,6 +22,8 @@ const DIR := "res://data/show_cars/"
 const LIFT := 0.005
 
 static var _meshes := {}
+## Their arrays, kept for `put`: read back from the mesh they make the phone wait for every frame it is still drawing.
+static var _arrays := {}
 
 
 static func ids() -> PackedStringArray:
@@ -45,6 +47,25 @@ static func mesh(id: String, paint := "") -> ArrayMesh:
 			spec["inks"]["paint"] = paint
 		_meshes[key] = _build(spec)
 	return _meshes[key]
+
+
+## Car `id` in `paint` into the caller's mesh, stood at `xf`. (Not SurfaceTool.append_from: it turns the tool to an indexed mesh,
+## and what was in it without indices is lost.)
+static func put(st: SurfaceTool, id: String, paint: String, xf: Transform3D) -> void:
+	var key := id + paint
+	if not _arrays.has(key):
+		_arrays[key] = mesh(id, paint).surface_get_arrays(0)
+	var arrays: Array = _arrays[key]
+	var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var order: Variant = arrays[Mesh.ARRAY_INDEX]
+	for i: int in (order if order != null else range(at.size())):
+		st.set_color(colours[i])
+		st.set_normal(xf.basis * normals[i])
+		st.set_uv(uvs[i])
+		st.add_vertex(xf * at[i])
 
 
 static func _build(spec: Dictionary) -> ArrayMesh:

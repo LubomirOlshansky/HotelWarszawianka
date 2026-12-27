@@ -16,7 +16,7 @@ extends Node
 ## IP after the country is read (PostHog's "Discard client IP data", set 2026-11-15).
 ##
 ## **When it sends** (`mode_for`): only a release build (TestFlight, App Store, Play) with the
-## setting on (Settings → Dźwięk, "Anonimowa statystyka", key "stats", on by default) and a saving
+## setting on (Settings → OGÓLNE, "Anonimowa statystyka", key "stats", on by default) and a saving
 ## session, and only when the project's token is in the build (`res://data/stats_key.json`, a
 ## gitignored file on the Mac that exports the builds: a cloud or CI build has none). A debug run, a
 ## test run (every flag), the editor and `--nosave` send nothing. `--stats=log` prints each event as
@@ -53,8 +53,6 @@ const FPS_AT := [30.0, 120.0, 300.0, 600.0, 1200.0]
 const FPS_WINDOW := 10
 ## A jump of the car longer than this in one tick is a teleport or a respawn, not driving (metres).
 const JUMP := 80.0
-## Turning the setting off: seconds the queued events (stats_off last) get to leave before opt_out.
-const OFF_GRACE := 5.0
 ## A frame this long is a hitch (ms): three refreshes missed at 60 fps, a stall a player feels.
 const HITCH_MS := 100.0
 
@@ -168,7 +166,7 @@ const EVENTS := {
 			"lane_assist": TYPE_BOOL, "calm": TYPE_BOOL},
 	## The level drawn changed during play (`from` → `to`), by Auto (`choice` auto: a resume after a
 	## struggling session, or the live steps) or by the player (`choice` the level picked). `why`
-	## (build 20 T5): live_down / live_up (quality_keep.gd's live steps), rise_down (it could not hold the level above its own), resume, player.
+	## (build 20 T5): live_down / live_up (quality_keep.gd's live steps), rise_down (it could not hold the level above its own), view_back (a race's own camera is gone), resume, player.
 	"quality_change": {"from": TYPE_STRING, "to": TYPE_STRING, "choice": TYPE_STRING, "t_play_s": TYPE_INT, "why": TYPE_STRING},
 	"guide_beat": {"beat": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT, "origin": TYPE_STRING},
 	## First 10 minutes plan row 10 (2026-12-10): the session is still being played at `minute` 2, 5
@@ -203,6 +201,8 @@ const EVENTS := {
 	"chapter_skipped": {"id": TYPE_STRING, "successor": TYPE_STRING, "cleared": TYPE_INT},
 	"discover": {"kind": TYPE_STRING, "id": TYPE_STRING, "t_play_s": TYPE_INT},
 	"garage": {"mode": TYPE_STRING, "action": TYPE_STRING, "id": TYPE_STRING, "price": TYPE_INT},
+	## The player set off the trick of the load on the roof (roof_tricks.gd): `id` the load.
+	"roof_trick": {"id": TYPE_STRING, "t_play_s": TYPE_INT},
 	## Build 20 T5 (A4): the heli's outings. `heli_takeoff` where it went up (`district`, the
 	## `activity` running, "" for free flight); `heli_landed` where it came down (`district`, `spot`
 	## roof or ground) and the flight's `seconds`; `heli_end` a flight that ended any other way
@@ -214,7 +214,6 @@ const EVENTS := {
 	"radio": {"station": TYPE_STRING},
 	"setting": {"key": TYPE_STRING, "value": TYPE_STRING},
 	"save_problem": {"kind": TYPE_STRING},
-	"stats_off": {},
 }
 ## The settings whose changes are counted (`setting`): the choices, never a slider's every step.
 const SETTING_KEYS := ["controls", "pads", "quality", "traffic", "lang", "fps", "collide", "soft_fences",
@@ -746,6 +745,9 @@ func watch(ctx: Dictionary) -> void:
 			track("garage", {"mode": place, "action": "visit" if place == "garage" else "open", "price": 0}))
 		garage.shop_action.connect(func(action: String, id: String, price: int) -> void:
 			track("garage", {"mode": garage.mode, "action": action, "id": id, "price": price}))
+	var roof_tricks: Object = ctx.get("roof_tricks")
+	if roof_tricks != null:
+		roof_tricks.tricked.connect(func(id: String) -> void: track("roof_trick", {"id": id, "t_play_s": _play}))
 	var heli: Object = ctx.get("heli")
 	if heli != null:
 		_heli = heli as Node3D
@@ -1058,17 +1060,16 @@ func flush() -> void:
 		_sdk.flush()
 
 
-## Settings → Dźwięk, "Anonimowa statystyka": off says so once, sends what is queued, then stops and
-## forgets the queue; on starts again (a new session). If Settings could not save OFF, persist
-## the SDK's own opt-out at once so a quit during the flush grace period cannot re-enable it.
-func set_enabled(on: bool, saved := true) -> void:
+## Settings → OGÓLNE, "Anonimowa statystyka": off stops at once and drops what is queued, not even saying
+## so (docs/privacy.md: "from then on nothing is sent"); on starts again (a new session). The SDK keeps its
+## own opt-out, so a Settings file that could not be saved cannot turn it on again.
+func set_enabled(on: bool) -> void:
 	if on == _setting_on:
 		return
 	_setting_on = on
 	if not on:
 		if mode == Mode.OFF:
 			return
-		track("stats_off", {})
 		_attempts.clear()
 		_handoff.clear()
 		_rival = null
@@ -1080,15 +1081,7 @@ func set_enabled(on: bool, saved := true) -> void:
 		mode = Mode.OFF
 		set_process(false)
 		if _sdk != null:
-			if not saved:
-				_sdk.opt_out()
-				return
-			# Not awaited: offline, the send would wait for the network's timeout. What is queued
-			# (stats_off last) gets OFF_GRACE seconds, then opt_out drops the rest.
-			_sdk.flush()
-			get_tree().create_timer(OFF_GRACE).timeout.connect(func() -> void:
-				if _sdk != null and not _setting_on:
-					_sdk.opt_out())
+			_sdk.opt_out()
 		return
 	if _key.is_empty() or OS.is_debug_build():
 		return
@@ -1282,7 +1275,7 @@ func _attempt(step: String, facts: Dictionary, a: Object) -> void:
 		return
 	var row: Dictionary = _attempts.get(a, {})
 	var source := str(facts.get("source", ""))
-	var deliberate := source in ["tap", "phone", "quests", "inbox", "meet", "retry", "handoff", "replay", "craft", "courier", "heli"]
+	var deliberate := source in ["tap", "phone", "quests", "play_now", "inbox", "meet", "retry", "handoff", "replay", "craft", "courier", "heli"]
 	match step:
 		"offer":
 			var decision: String = facts.decision

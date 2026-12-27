@@ -116,7 +116,7 @@ func _check_callers(dir: String) -> void:
 	var calls := RegEx.create_from_string(
 		"(?:(\\w+)\\.mesh\\s*=\\s*)?\\b\\w+\\.headlight_pools\\s*\\((?<args>(?:[^()]++|\\((?&args)\\))*)\\)")
 	var twin := RegEx.create_from_string(",\\s*true\\s*,[^,]+,\\s*null\\s*,\\s*true\\s*$")
-	var player := RegEx.create_from_string(",\\s*true\\s*,[^,]+,\\s*(?!null\\b)\\w+\\s*$")
+	var player := RegEx.create_from_string(",\\s*true\\s*,[^,]+,\\s*(?!null\\b)\\w+\\s*(,\\s*false\\s*,[^,]+)?$")  # the last: one fan for a lens behind the car
 	for file: String in DirAccess.get_files_at(dir):
 		if not file.ends_with(".gd") or file == "trams.gd":
 			continue
