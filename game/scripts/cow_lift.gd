@@ -125,6 +125,7 @@ func install(ctx: GameCtx) -> bool:
 	call_cool = CALL_COOL
 	rescue_calls = RescueCalls.HOLD
 	flown = true
+	early_call = true
 	log_on = bool(ctx.flags.cow_log)
 	vehicle = ctx.vehicle
 	clock = ctx.hour
@@ -186,6 +187,10 @@ func open() -> bool:
 
 func ring() -> bool:
 	return open() and super()
+
+
+func can_call() -> bool:
+	return open()
 
 
 ## The words of tag `t` (dialogue.json group `cow_lift`), kept once read; `args` fill its {0}, {1}...

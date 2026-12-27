@@ -42,6 +42,7 @@ func _initialize() -> void:
 	_check_stick()
 	_check_cancel()
 	_check_keys_and_pad()
+	_check_lost_finger()
 	_check_mouse()
 	if problems == 0:
 		print("padel3d controls: OK")
@@ -432,6 +433,27 @@ func _check_keys_and_pad() -> void:
 		if c.command(0.0).shot != row[1] or int(c.command(0.0).seq) != n:
 			_bad("pad button for %s gave %s seq %d" % [row[1], c.command(0.0).shot, int(c.command(0.0).seq)])
 		n += 1
+
+
+## A finger the phone takes away (a call, a system swipe) ends the hold without a shot.
+func _check_lost_finger() -> void:
+	var c: RefCounted = _fresh()
+	var at := Vector2(520.0, 150.0)
+	_touch(c, 5, at, true)
+	c.command(0.4)
+	var before := int(c.command(0.0).seq)
+	var lost := InputEventScreenTouch.new()
+	lost.index = 5
+	lost.position = at
+	lost.canceled = true
+	c.feed(lost, layout)
+	if int(c.command(0.0).seq) != before or c._hold_button != &"":
+		_bad("a finger the phone took away played a shot or kept the hold")
+	_touch(c, 5, at, true)
+	c.command(0.4)
+	_touch(c, 5, at, false)
+	if int(c.command(0.0).seq) == before:
+		_bad("a finger lifted after a lost one played no shot, so the check proves nothing")
 
 
 func _check_mouse() -> void:
