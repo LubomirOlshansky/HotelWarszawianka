@@ -667,6 +667,33 @@ func _towing() -> void:
 		tops["%.2f %.3f %s" % [real.top_speed(), real._pull(5.0, real.top_speed(), 1.0, DT), real.nitro_fitted()]] = true
 		real.free()
 	_ok(tops.size() == 1 and str(tops.keys()[0]).ends_with("false"), "R9 with the trailer on the garage still counts: %s" % [tops.keys()])
+	# Tyres, turning and the car's own character too (the falling boars go by the sideways pull), in both handlings,
+	# whichever comes first, the garage or the trailer; without the trailer the car is its own again.
+	for h: int in [RealCar.Handling.CRUISE, RealCar.Handling.GROUNDED]:
+		var plain := RealCar.new()
+		plain.set_handling(h)
+		plain.tow_top = BoarRush.TOW_TOP
+		for late: bool in [false, true]:
+			var fast := RealCar.new()
+			fast.set_handling(h)
+			if late:
+				fast.tow_top = BoarRush.TOW_TOP
+			fast.set_feel({"turn": 1.2, "steer": 0.7, "slide": 1.4, "onset": 1.3, "fade": 0.4, "high": 0.95})
+			fast.set_tuning(1.3, 1.4, 1.5, 1.2, 1.2)
+			var own := _corners(fast)
+			fast.tow_top = BoarRush.TOW_TOP
+			_ok(_corners(fast) == _corners(plain), "R9 with the trailer on a tuned car corners its own way: %s, plain %s" % [_corners(fast), _corners(plain)])
+			fast.tow_top = 0.0
+			_ok(_corners(fast) != _corners(plain) and (late or _corners(fast) == own), "R9 the car stays levelled without the trailer")
+			fast.free()
+		plain.free()
+
+
+## All that decides how `c` takes a bend and leaves it.
+func _corners(c: RealCar) -> String:
+	var left := c._grounded_grip(Vector3(6, 0, 0), 0.0, DT).x
+	var all := [c.grip, c.drift_grip, c.turn_cap, c.turn_pull, c.pivot, c.steer_time, c.onset, c._fade, c._snow_tail, left]
+	return " ".join(all.map(func(v: float) -> String: return "%.4f" % v))
 
 
 ## A lamp post half a metre off the car's way: the trailer goes round it, the car drives on.

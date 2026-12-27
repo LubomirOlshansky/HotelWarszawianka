@@ -219,9 +219,14 @@ const BOAR_TRUCK_HALF := Vector2(1.0, 2.6)
 const BORROWED := {"bike": [BIKE_TOP, BIKE_PULL], "ogorek": [BUS_TOP, BUS_PULL], "rajdowka": [27.0, 1.0], "toilet_truck": [18.0, 1.0]}
 ## A rally stage's handling (rally_drive.gd; rally.gd lends it with the car "rajdowka" and takes it back), null: the car's own.
 var rally: RefCounted
-## A trailer for a job (boar_rush.gd): the most any car drives with it (m/s), 0 none. The player's own car then pulls and
-## tops out like every other, without nitro, so no garage buys a record.
-var tow_top := 0.0
+## A trailer for a job (boar_rush.gd): the most any car drives with it (m/s), 0 none. The player's own car then pulls,
+## tops out, grips and turns like the plain hatch, without nitro, so no garage buys a record.
+var tow_top := 0.0:
+	set(v):
+		var was := tow_top > 0.0
+		tow_top = v
+		if was != (v > 0.0):
+			_apply_handling()
 ## Half the collision box, across and along (m): the car's, and the bus's while it is driven. `refitted` says it changed.
 const HALF := Vector2(0.9, 2.0)
 var half := HALF
@@ -1613,7 +1618,7 @@ func _grounded_grip(lateral: Vector3, a_long: float, dt: float) -> Vector3:
 		return lateral
 	var g := grip * wet_k * (1.0 - LOAD_REAR * maxf(nose_load, 0.0))
 	var circle := sqrt(maxf(1.0 - pow(a_long / (GR_BRAKE * 1.15), 2.0), 0.4))
-	var most := turn_pull * 1.08 * grip_mult * circle * wet_k * dt
+	var most := turn_pull * 1.08 * _tyres() * circle * wet_k * dt
 	var keep := maxf(side * exp(-g * dt), side - most)
 	return lateral * (keep / side)
 
@@ -1873,23 +1878,25 @@ func _apply_handling() -> void:
 				set(k, false)
 			else:
 				set(k, lerpf(float(cr[k]), float(sp[k]), b.y if k == "grip" or k == "drift_grip" else b.x))
-	grip *= grip_mult
-	drift_grip *= grip_mult
+	grip *= _tyres()
+	drift_grip *= _tyres()
 	# The car's own feel (C1a): the turn and the steering's lag always; the tail's grip only as far
 	# as the slider lets it slide at all (b.y), so the calm half stays planted in every car.
-	var tf := float(feel.get("turn", 1.0))
+	# With a job's trailer on it is the plain hatch's instead (`tow_top`); the engine keeps its own sound.
+	var own: Dictionary = FEEL_PLAIN if tow_top > 0.0 else feel
+	var tf := float(own.get("turn", 1.0))
 	turn_cap *= tf
-	turn_pull *= tf * turn_mult
+	turn_pull *= tf * (1.0 if tow_top > 0.0 else turn_mult)
 	pivot *= tf
-	steer_time *= float(feel.get("steer", 1.0))
-	onset = clampf(onset * float(feel.get("onset", 1.0)), 0.05, 1.0)
-	var tail := lerpf(1.0, 1.0 / maxf(float(feel.get("slide", 1.0)), 0.1), b.y)
+	steer_time *= float(own.get("steer", 1.0))
+	onset = clampf(onset * float(own.get("onset", 1.0)), 0.05, 1.0)
+	var tail := lerpf(1.0, 1.0 / maxf(float(own.get("slide", 1.0)), 0.1), b.y)
 	grip *= tail
 	drift_grip *= tail
-	_fade = float(feel.get("fade", 0.6))
-	high_mult = float(feel.get("high", FEEL_PLAIN["high"])) * _high_tune
+	_fade = float(own.get("fade", 0.6))
+	high_mult = float(own.get("high", FEEL_PLAIN["high"])) * _high_tune
 	_tune_note()
-	_snow_tail = minf(clampf(float(feel.get("slide", 1.0)), SNOW_TAIL_MIN, SNOW_TAIL_MAX) * float(tune.get("snow", 1.0)), SNOW_HOLD_TOP / SNOW_HOLD)
+	_snow_tail = minf(clampf(float(own.get("slide", 1.0)), SNOW_TAIL_MIN, SNOW_TAIL_MAX) * float(tune.get("snow", 1.0)), SNOW_HOLD_TOP / SNOW_HOLD)
 	_clear_snow_motion()
 
 
@@ -2136,6 +2143,11 @@ func set_tuning(top: float, pull: float, grip_x: float, high := 1.0, turn_x := 1
 	grip_mult = grip_x
 	turn_mult = turn_x
 	_apply_handling()
+
+
+## The tyres' share of the grip: the garage's, or the plain hatch's with a job's trailer on.
+func _tyres() -> float:
+	return 1.0 if tow_top > 0.0 else grip_mult
 
 
 ## How much harder than the plain hatch this car corners (its own `feel.turn` and the tyres). The jobs that
