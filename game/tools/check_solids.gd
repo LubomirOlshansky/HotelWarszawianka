@@ -326,7 +326,9 @@ const TOTAL := 43589
 ## their own clean rings in place of the old LoD2 walls and blocks: 42132 → 39466 (-2666), `--record` on a fresh bake
 ## of the branch, the runtime and the baked sectors the same.
 ## 39466 → 39502 (+36): Żyletkowiec's row of piers is solid along its six street fronts (2026-12-27).
-const TOTAL_TYPED := 39502
+## 39502 → 39623 (+121, class pocket only, in three of the six sectors): the houses of every street set hand their outline to
+## _bridge_pockets, so their notches and slits are closed for a sliding car (check_stuck_spots PT-7).
+const TOTAL_TYPED := 39623
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).

@@ -1150,6 +1150,8 @@ func _mf_site(site: Dictionary, look: Dictionary) -> void:
 		for vol: Array in _mf_volumes(poly, h, look):
 			_mf_part(vol[0], g, y0, g + float(vol[1]), look if vol.size() < 3 else look.merged({"wall": vol[2]}, true), roof)
 		_collide(poly)
+		if foot < 0.5:
+			pocket_rings.append(poly)  # its notches and the slits to its neighbours are closed for a sliding car (PT-7)
 	_mode = M_STONE
 
 

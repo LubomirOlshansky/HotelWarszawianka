@@ -3,6 +3,7 @@
 
 ## Backlog
 - fixed: a car could drive into the grey piers of the Żyletkowiec on Marszałkowska once its house was rebuilt; the row of piers is solid now
+- fixed: a car sliding along a house of a street set could get stuck in a notch or in the slit to the next house (Chmielna by Zgoda); the small gaps of these houses are closed for the car like everywhere else, in the whole city
 - fixed: a wall 31 m high stood by Krucza 23/31 with no house behind it
 - found: the block at Marszałkowska and Hoża (building 414) is a dark blue tower in the game and orange stone in the 3D view; check with a dated photo which one stands today
 - found: the courtyard walls of two Nowogrodzka houses (12728, 423) are dark brown in the game and pale plaster in the 3D view
