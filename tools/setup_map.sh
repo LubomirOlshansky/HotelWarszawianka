@@ -75,7 +75,7 @@ if (( full )); then
 	grep -E '^(terrain|LoD2)' $ROOT/build/setup_gugik.log
 fi
 if ! command -v $GODOT > /dev/null; then
-	print -r -- "setup_map: '$GODOT' not found (Godot 4.7.2; set GODOT=/path/to/godot)"; exit 1
+	print -r -- "setup_map: '$GODOT' not found (Godot 4.8; set GODOT=/path/to/godot)"; exit 1
 fi
 cd $ROOT/game
 if [[ ! -d .godot/imported ]]; then

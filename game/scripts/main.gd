@@ -197,7 +197,7 @@ const CrazyDrivers := preload("res://scripts/crazy_drivers.gd")
 const Wellness := preload("res://scripts/wellness.gd")
 ## The garage loop: Warsztat u Mirka and its paint jobs (garage.gd, its card garage_card.gd).
 const Garage := preload("res://scripts/garage.gd")
-## Mirek's one call after the first earnings, to the garage's forecourt (mirek_call.gd, an activity of the kit).
+## Mirek's one invitation after the first mission: a free roof load (mirek_call.gd, an activity of the kit).
 const MirekCall := preload("res://scripts/mirek_call.gd")
 ## Loop 3h slice 4: the guided first 10 minutes and the end card.
 const First10 := preload("res://scripts/first10.gd")
@@ -502,7 +502,7 @@ var club: Club
 var boat_race: BoatRace
 ## The activity kit's director (activities.gd): which activity of the kit is on, who may start,
 ## where it sends the player. The tours below are the first to join it.
-var activities := Activities.new(func() -> bool: return tracking.order_on(quest_pin), _drop_food_pickup)
+var activities := Activities.new(func() -> bool: return tracking.order_on(quest_pin), _drop_food_pickup, _drop_food_pickup.bind(false, true))
 ## What an activity of the kit may use from the game (game_ctx.gd): the world and the city's data
 ## once the map is built, the services filled again before each activity installs itself
 ## (`_build_ctx`).
@@ -4850,7 +4850,7 @@ func _wire_full_map() -> void:
 func _open_my_car() -> void:
 	if Garage.car_races(car, meet):
 		return  # the map already said why (`my_car_block`)
-	garage.open_card("parts", "mine")
+	garage.open_my_car()
 
 
 ## Available places and calls for ZADANIA. A run under way takes over with its Teraz row.
@@ -5969,7 +5969,7 @@ func _process(dt: float) -> void:
 	var leaf_hole := hole_size * fcam.crown_shown()
 	if flags.no_ghost or top_down or eyes.on:
 		hole = 0.0; leaf_hole = 0.0  # --no-ghost: the see-through hole is off too
-	eyes.clear_trees(map, car_view)
+	eyes.clear_trees(map, car_view); tod.see_from_behind(eyes.on)
 	building_mat.set_shader_parameter("fade_radius", hole)
 	for m: ShaderMaterial in _wall_marks_material():  # W9: the words on walls go with their wall
 		m.set_shader_parameter("fade_radius", hole)
@@ -6316,8 +6316,8 @@ func _main_line_tick(dt: float) -> void:
 
 
 ## A pickup holds offers without occupying the activity slot needed at the counter.
-func _drop_food_pickup(expired := false) -> bool:
-	if not quest_pin.get("order", false) or (not expired and activities.focus(_quest_running(), missions)):
+func _drop_food_pickup(expired := false, run := false) -> bool:  # `run`: a run took the road (activities.gd)
+	if not quest_pin.get("order", false) or (not expired and not run and activities.focus(_quest_running(), missions)):
 		return false
 	if jobs != null and not flying:
 		jobs.leave_pickup(quest_pin)

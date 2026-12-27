@@ -1314,11 +1314,6 @@ func close_card() -> void:
 		_hide_own_card()
 
 
-## Start button `index` of the invite was pressed, just before the start (an invite with two ways to go).
-func _poster_taken(_index: int) -> void:
-	pass
-
-
 ## A button on a card this activity showed (the HUD calls this on the card's owner only).
 func card_pressed(index: int) -> void:
 	if phase == Phase.RING and not poster.is_empty():
@@ -1327,7 +1322,6 @@ func card_pressed(index: int) -> void:
 		if taken:
 			if intent == "":
 				intent = choice_source()
-			_poster_taken(index)
 			_start_ringing()
 			return
 		_hide_own_card()
@@ -1762,6 +1756,12 @@ func _ended() -> void:
 ## rescue line puts off its ringing call for a run that restarts the calls (`a.rescue_calls`).
 func other_started(_a: Node) -> void:
 	pass
+
+
+## True when this run is what a taken GŁODNO order leads to (jobs.gd: the counter's own run), so the
+## order is not cancelled as it starts (activities.gd `_started`).
+func keeps_pickup() -> bool:
+	return false
 
 
 ## Another activity's run has just ended (`a`, after its `_ended`).
