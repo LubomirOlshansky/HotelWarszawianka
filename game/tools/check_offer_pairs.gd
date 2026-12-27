@@ -40,6 +40,7 @@ const Tapczan := preload("res://scripts/tapczan.gd")
 const TajnyKlient := preload("res://scripts/tajny_klient.gd")
 const ClosedRace := preload("res://scripts/closed_race.gd")
 const BusTour := preload("res://scripts/bus_tour.gd")
+const BoarRush := preload("res://scripts/boar_rush.gd")
 const Napkin := preload("res://scripts/napkin.gd")
 const PlayNow := preload("res://scripts/play_now.gd")
 
@@ -210,7 +211,7 @@ func _pacing_shut() -> void:
 
 ## The buttons of the starts that stand in the street, whose press opens the offer.
 func _start_buttons() -> Array:
-	var out := [ChairRace.PILL, Tapczan.PILL, BusTour.PILL]
+	var out := [ChairRace.PILL, Tapczan.PILL, BusTour.PILL, BoarRush.PILL]
 	for a: Activity in acts.list:
 		if a is ClosedRace:
 			out.append(a.spot_pill)
@@ -364,6 +365,9 @@ func _places() -> Dictionary:
 	for a: Activity in g.activities.list:
 		if a is ClosedRace:  # the street race and what extends it: the rally stage (rally.gd)
 			out["street start of " + a.tag] = {"is": a.spot_pill, "at": a._spots[0]["at"]}
+	if BoarRush.FOR_ALL:
+		var boars: Activity = g.activities.list.filter(func(a: Activity) -> bool: return a is BoarRush)[0]
+		out["zoo truck's circle"] = {"is": BoarRush.PILL, "at": boars._start_at()}
 	out["tour bus stop"] = {"is": BusTour.PILL, "at": g.activities.list.filter(func(a: Activity) -> bool: return a is BusTour)[0].tours[0]["at"]}
 	out["shisha spot"] = {"is": "shisha", "at": _flat(g.shisha.spot), "due": func() -> void: g.shisha._spot_armed = true}
 	out["rival ahead"] = {"is": "rival prompt", "due": _rival_near}

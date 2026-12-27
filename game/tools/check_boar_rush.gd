@@ -11,7 +11,7 @@ extends SceneTree
 ##  R6 a group caught whole comes back only while the truck is away; the tower takes every seat once, layer by layer, and
 ##     only a full one ends the try early; the stall flies once;
 ##  R7 the result pays by the boar, the first try and a better one get more, a worse one never lowers the record;
-##  R8 for players: closed until FOR_ALL; open, the circle, the truck, the mark and the QUESTS row stand together, the
+##  R8 for players: closed until chapter 1 is over (and FOR_ALL); open, the circle, the truck, the mark and the QUESTS row stand together, the
 ##     button asks, nothing of them during a run or over another quest.
 ##   godot --headless --path game --script res://tools/check_boar_rush.gd -- --nosave
 const RealCar := preload("res://scripts/car.gd")
@@ -361,7 +361,12 @@ func _tower() -> void:
 	_tick(Herd.BACK_S + 3.0)
 	_ok(herd.boars.size() == all and herd.aboard() == 4, "R6 the rave comes back under the player's eyes")
 	_car.global_position = FAR
+	# A new instance count wipes the whole MultiMesh, so it may only change where the frame is drawn (27 Dec: the tower
+	# blinked each time a group came back).
+	var drawn := herd._mm.instance_count
+	_ok(herd.refill(DT, FAR) == 4 and herd._mm.instance_count == drawn, "R6 every boar is gone for a frame when a group comes back")
 	_tick(0.5)
+	_ok(herd._mm.instance_count == herd.boars.size(), "R6 %d boars drawn of %d" % [herd._mm.instance_count, herd.boars.size()])
 	_ok(herd.boars.size() == all + 4 and _group("rave").size() == 8, "R6 a rave caught whole does not come back")
 	_tick(Herd.BACK_S + 1.0)
 	_ok(herd.boars.size() == all + 4, "R6 a group that dances comes again")
@@ -438,9 +443,14 @@ func _street() -> void:
 	var at := _q._start_at()
 	_car.global_position = Vector3(at.x, 0, at.y)
 	_tick(0.5)
+	_q.opening_settled = func() -> bool: return false
+	_tick(0.5)
+	_ok(_q.quest_entries().is_empty() and _q._parked == null and _hud.pill == "", "R8 the round-up stands in the street before chapter 1 is over")
+	_q.opening_settled = func() -> bool: return true
 	if not BoarRush.FOR_ALL:
+		_tick(0.5)
 		_ok(_q.quest_entries().is_empty() and _q._parked == null and _hud.pill == "", "R8 the round-up stands in the street for players")
-	_q._flag = "spot"
+		_q._flag = "spot"
 	_tick(0.5)
 	_ok(_q.quest_entries().size() == 1 and _q._parked != null and _hud.pill == BoarRush.PILL, "R8 at its circle: no row, no truck or no button")
 	var was := Lang.code
