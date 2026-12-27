@@ -54,7 +54,9 @@ const REFUSED := ["Nie teraz: najpierw skończ to, co trwa", "Not now: finish wh
 const COUNTDOWNS := ["_next_call", "call_in", "_call_in", "_offer_in", "tease_in"]
 ## The activities with no call of their own: they start from a place in the street, by the owed call
 ## or by a rival's approach, all columns of their own.
-const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour", "boar_rush", "toilets", "night", "river"]
+const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour", "boar_rush", "toilets", "night", "river", "way"]
+## The way to a place taken with START on the map (taken_way.gd) holds the others back and never runs: check_quest_lines.gd has it.
+const NEVER_RUNS := ["way"]
 ## Frames a caller or a place is given in the first row; the other rows wait as long as it took there.
 const PATIENCE := 240
 const MARGIN := 10
@@ -130,6 +132,7 @@ func _run() -> void:
 		await _play_end_card()
 		await _play_seen()
 		await _play_past_prompt()
+		await _taken_ways()
 		await _rows()
 	if part != "runs":
 		await _moments()
@@ -595,6 +598,48 @@ func _play_now() -> void:
 				await _play_start(id, next, true)
 
 
+## START on a mission with a start circle: other offers wait on the way (taken_way.gd), and at the circle it begins. The
+## maps' focus that comes with the wait hid the circle itself (2026-12-27).
+func _taken_ways() -> void:
+	var places := {}
+	for next: String in ["", "padel"]:
+		_career(next)
+		var entries := _pool().map(func(o: Dictionary) -> Dictionary: return o["place"])
+		for a: Activity in acts.list:
+			entries.append_array(a.quest_entries() if a.has_method("quest_entries") else [])
+		for e: Dictionary in entries:
+			# A friend waits at the next chapter's start only.
+			if str(e.get("group", "")) in QuestLines.STARTS and not places.has(e["group"]) and (e["group"] != "story" or str(e["id"]) == "start_" + next):
+				places[e["group"]] = [e, next]
+	for group: String in places:
+		if only != "" and not group.contains(only):
+			continue
+		cells += 1
+		var e: Dictionary = places[group][0]
+		_career(places[group][1])
+		_pacing_open()
+		var at: Vector2 = e["at"]
+		_put_at(at + Vector2(StartCircle.GONE + 40.0, 0.0))
+		g.quest_pin = e.merged({"taken": true})
+		await _frames(MARGIN)
+		if not acts.automatic_offers_held() or not hud.quest_on.call():
+			_fail("the way to %s" % group, "other offers don't wait (%s)" % _why())
+		_put_at(at + Vector2(StartCircle.R + 6.0, 0.0))
+		await _frames(SETTLE)
+		_put_at(at)
+		var n := 0
+		while _on().is_empty() and n < PATIENCE:
+			await process_frame
+			n += 1
+		if _on().is_empty():
+			_fail("the way to %s" % group, "at its circle nothing begins (%s)" % _why())
+		elif not g.quest_pin.is_empty():
+			_fail("the way to %s" % group, "it began and the pin stays (%s, %s)" % [", ".join(_on()), g.quest_pin])
+		else:
+			print("the way to %s: %s" % [group, ", ".join(_on())])
+		await _clear()
+
+
 ## A given-up order's end card is still up: PLAY NOW waits for its OK, or its START would be refused.
 func _play_end_card() -> void:
 	cells += 1
@@ -783,7 +828,7 @@ func _rows() -> void:
 		if g._free_block(true, true) != "" or not _on().is_empty() or not hud.visible:
 			_fail(name, "over, and something still holds the next start: %s" % _why())
 	for a: Activity in acts.list:
-		if only == "" and not ran.has(a):
+		if only == "" and not ran.has(a) and not NEVER_RUNS.has(a.tag):
 			_fail(a.tag, "no column starts it, so its run was never tried")
 
 

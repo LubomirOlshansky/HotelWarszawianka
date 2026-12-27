@@ -197,9 +197,11 @@ static func pin_shows(pin: Dictionary, _flying: bool) -> bool:
 const ORDER_HOLD := 300.0
 
 
-## The pin leads to something the player took (a food order, a rival in the ring), not only to a place.
+## The pin leads to something the player took (a food order, a rival in the ring, a mission by START), not only to a place.
+## Not a tour taken on the phone (its pin has "tour"): "taken" takes the maps' focus (taken_way.gd), and with it the tour's
+## own bus and circle would hide.
 static func taken(pin: Dictionary) -> bool:
-	return bool(pin.get("order", false)) or pin.has("call_out")
+	return bool(pin.get("order", false)) or pin.has("call_out") or bool(pin.get("taken", false))
 
 
 ## True while the pin `pin`, an order taken `age` seconds ago, still holds the other offers.

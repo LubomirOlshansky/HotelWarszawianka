@@ -2076,7 +2076,7 @@ func _o_six() -> void:
 	# F 2026-12-27: a race taken is something taken, though its start is still ahead.
 	_ok(_dir.awaited() == _rv and _dir.automatic_offers_held() and not _dir.may_start(_probe), "nobody else starts on the way to the ring")
 	_ok(_dir.may_start(_rv), "his own race may")
-	_rv.out_status(180, "call-out:%d" % first_generation)
+	_rv.out_status(180, "call-out:%d" % first_generation, _rv.call_out_position())
 	_ok(_hud.status_title.contains("ZBYSZEK") or _hud.status_title.contains("Zbyszek"), "the status line says who waits (%s)" % _hud.status_title)
 	_flying = true
 	_rv.flying = true

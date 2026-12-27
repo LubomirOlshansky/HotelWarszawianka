@@ -397,7 +397,7 @@ func _taken(key: String) -> void:
 				# Its stop is pinned: the player gets in there. Taken work, so other offers wait on the way (`holds_offers`).
 				ok = not busy() and not Lines.taken(current_pin())
 				if ok:
-					m.set("quest_pin", (offer["entry"] as Dictionary).merged({"taken": true}))
+					m.set("quest_pin", (offer["entry"] as Dictionary).merged({"tour": true}))
 				_decide(row.owner, "accepted" if ok else "blocked")
 	if not ok:
 		_stale()

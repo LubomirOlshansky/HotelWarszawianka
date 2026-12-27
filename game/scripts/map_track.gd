@@ -77,11 +77,11 @@ func load_from(intro: Dictionary) -> void:
 
 
 ## When the pin became a taken order (the phone's GŁODNO TAKE: an entry with "order") or a taken tour
-## (OGÓREK's: "taken"), in ms of Time.get_ticks_msec(); -1 when the pin is neither (`order_on`, `holds_offers`).
+## (OGÓREK's: "tour"), in ms of Time.get_ticks_msec(); -1 when the pin is neither (`order_on`, `holds_offers`).
 var _order_ms := -1
 const BOARDING_MS := 20000
 var _boarding_ms := 0
-var _was_taken := false
+var _was_tour := false
 
 
 ## A food order the player took on the phone is on its way (F's playtest 2026-12-10: a race offer
@@ -92,11 +92,11 @@ func order_on(p: Dictionary) -> bool:
 	return _order_ms >= 0 and Lines.order_holds(p, (Time.get_ticks_msec() - _order_ms) / 1000.0)
 
 
-## The player is on the way to work taken on the phone: a food order, or a bus tour ("taken"), which has no
+## The player is on the way to work taken on the phone: a food order, or a bus tour ("tour"), which has no
 ## pickup card and gives the maps no focus. Other offers and calls wait, as long as for an order. At the bus
 ## the pin goes, and they wait BOARDING_MS more: a call due by then would take the button's place.
 func holds_offers(p: Dictionary) -> bool:
-	return order_on(p) or Time.get_ticks_msec() < _boarding_ms or (_order_ms >= 0 and bool(p.get("taken", false)) and Time.get_ticks_msec() - _order_ms < Lines.ORDER_HOLD * 1000.0)
+	return order_on(p) or Time.get_ticks_msec() < _boarding_ms or (_order_ms >= 0 and bool(p.get("tour", false)) and Time.get_ticks_msec() - _order_ms < Lines.ORDER_HOLD * 1000.0)
 
 
 ## The pin changed (main.gd's `quest_pin` setter): a place that can be kept is tracked, anything
@@ -107,9 +107,9 @@ var generation := 0
 
 func pin(p: Dictionary) -> bool:
 	generation += 1
-	_boarding_ms = Time.get_ticks_msec() + BOARDING_MS if _was_taken and p.is_empty() else 0
-	_was_taken = bool(p.get("taken", false))
-	_order_ms = Time.get_ticks_msec() if bool(p.get("order", false)) or bool(p.get("taken", false)) else -1
+	_boarding_ms = Time.get_ticks_msec() + BOARDING_MS if _was_tour and p.is_empty() else 0
+	_was_tour = bool(p.get("tour", false))
+	_order_ms = Time.get_ticks_msec() if bool(p.get("order", false)) or bool(p.get("tour", false)) else -1
 	pending = ""
 	var now := clean(str(p.get("id", ""))) if keepable(p) else ""
 	if now == tracked:

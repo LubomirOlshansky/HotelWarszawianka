@@ -20,12 +20,14 @@ const Rides := preload("res://scripts/rides.gd")
 const StopAssist := preload("res://scripts/stop_assist.gd")
 const Main := preload("res://scripts/main.gd")
 const Jobs := preload("res://scripts/jobs.gd")
+const TakenWay := preload("res://scripts/taken_way.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 const CourierRace := preload("res://scripts/courier_race.gd")
 
 
 class OrderHud extends Fakes.Hud:
+	var messages := Main.Messages.new()
 	var quest_focus := false
 
 	var arrow := false
@@ -181,7 +183,7 @@ func _order_arrival() -> void:
 	second.ring = Vector3(100, 0, 0)
 	second.at = second.ring
 	jobs._stands.append(second)
-	jobs._shown_for = -1  # shown before this one was built
+	jobs._shown_for = {}  # shown before this one was built
 	car.position = second.ring
 	jobs._look_for_work()
 	_expect("with an order taken another counter is dark and starts nothing", jobs.idle() and not hud.card_showing()
@@ -196,6 +198,52 @@ func _order_arrival() -> void:
 	_expect("on the way to a rival's ring the counters are dark and start nothing", jobs.idle() and not hud.card_showing()
 			and not marker.visible and not second.marker.visible)
 	_expect("the ✕ lets the waiting one go", main.activities.abort() and not rival.waits)
+	# START on the map: the way to a taken place, named with its metres and ✕ (F 2026-12-27: they want to drive there).
+	var way := TakenWay.new()
+	rig.add_child(way)
+	way.hud = hud
+	way.vehicle = func() -> Array: return [car.global_position, 0.0, main.flying, 0.0]
+	main.activities.add(way)
+	var pub := Lines.entry("pub", "crawl", Lines.Line.CAR, "Beer pong", "Beer pong", Vector2(400, 0), Color.GREEN)
+	main.quest_pin = pub
+	_expect("a place only shown on the map holds nothing", not main.activities.automatic_offers_held() and main._quest_quit_name().is_empty())
+	pub["taken"] = true
+	main.quest_pin = pub
+	jobs._look_for_work()
+	main._show_target()
+	_expect("on the way to a taken place the counters are dark and start nothing", jobs.idle() and not hud.card_showing()
+			and not marker.visible and not second.marker.visible and main.activities.automatic_offers_held())
+	_expect("its line has the name and the metres (%s, %s)" % [hud.status_title, hud.distance], hud.status_title.contains("Beer pong")
+			and hud.distance == "300 m" and main._quest_quit_name() == ["Beer pong", "Beer pong"])
+	main.flying = true
+	_expect("in the air it waits without holding anything", not main.activities.automatic_offers_held())
+	main.flying = false
+	main._quit_quest()
+	_expect("its ✕ takes the pin and the line away", main.quest_pin.is_empty() and hud.status_title == ""
+			and not main.activities.automatic_offers_held())
+	main.quest_pin = pub
+	car.position = Vector3(390, 0, 0)
+	main._show_target()
+	way._tick(0.1)
+	_expect("at a start circle the pin stays for it, and the hold ends so that the circle shows", main.quest_pin == pub
+			and not main.activities.automatic_offers_held() and hud.messages.quiet())
+	car.position = Vector3(300, 0, 0)
+	_expect("driving off again, the way is still taken", main.activities.automatic_offers_held())
+	car.position = Vector3(390, 0, 0)
+	pub["group"] = "trend"  # a place with no start circle: the pin goes near it
+	main.quest_pin = pub
+	main._show_target()
+	_expect("arriving ends the hold, so the place can start", main.quest_pin.is_empty() and not main.activities.automatic_offers_held())
+	_expect("no call comes up over the place just reached", hud.messages.quiet())
+	car.position = second.ring
+	var counter := Lines.entry("k", "kebab", Lines.Line.CAR, "Kebab", "Kebab", Vector2(second.ring.x, second.ring.z), Color.ORANGE)
+	counter["taken"] = true
+	second.cool = true
+	main.quest_pin = counter
+	jobs._look_for_work()
+	_expect("a taken counter alone is lit on the way", second.marker.visible and not marker.visible)
+	main.quest_pin = {}
+	second.cool = false
 	jobs._look_for_work()
 	_expect("in free drive the counter works again", hud.card_is(jobs) and jobs.stage == Jobs.Stage.ORDER)
 	jobs._abandon("test")
@@ -284,7 +332,7 @@ func _taken_pin(e: Array) -> void:
 	track.pin(stand)
 	_expect("a plain pin after the order ends its hold", not track.order_on(stand))
 	# A tour taken on the phone (F 2026-12-27: three calls and rides cut in on one drive to the bus).
-	var tour := stand.merged({"taken": true})
+	var tour := stand.merged({"tour": true})
 	track.pin(tour)
 	_expect("the way to a taken tour holds offers without being a food order", track.holds_offers(tour) and not track.order_on(tour))
 	track._order_ms -= int((Lines.ORDER_HOLD + 1.0) * 1000.0)

@@ -51,6 +51,12 @@ func chosen(at: Vector2) -> bool:
 	return _aim.is_finite() and _aim.distance_to(at) < SAME
 
 
+## The car at `p` arrives at the start the player asked for, and that is not `at`: nobody else walks up now (a friend by the
+## station took the car from the jars it came for, 2026-12-27).
+func elsewhere(at: Vector2, p: Vector2) -> bool:
+	return _aim.is_finite() and not chosen(at) and p.distance_to(_aim) <= GONE
+
+
 ## The start at `at` was not offered to a passing car lately.
 func fresh(at: Vector2) -> bool:
 	return not _places.has(at) or float(clock.call()) >= float(_places[at]["until"])

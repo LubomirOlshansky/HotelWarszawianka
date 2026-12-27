@@ -86,6 +86,8 @@ func _chosen() -> void:
 	var other := _circles()
 	other.aim(AT + Vector2(30.0, 0.0))
 	_ok("S1 another place chosen: this one only asks", _drive(other, 50.0) == [Enter.ASK])
+	_ok("S1 a friend beside the chosen place waits, the chosen one does not", other.elsewhere(AT, AT) and not other.elsewhere(AT + Vector2(30.0, 0.0), AT))
+	_ok("S1 ... only near it, and only while a place is chosen", not other.elsewhere(AT, AT + Vector2(30.0 + StartCircle.GONE + 5.0, 0.0)) and not _circles().elsewhere(AT, AT))
 
 
 ## `s` after its rest.

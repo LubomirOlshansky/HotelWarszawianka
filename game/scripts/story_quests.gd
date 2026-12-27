@@ -744,7 +744,7 @@ func step(elapsed := TICK) -> void:
 			_beacon.place(Vector3(s.x, y, s.y), CIRCLE_R)
 		else:
 			_beacon.visible = false
-	if greeting >= 0 or near < 0:
+	if greeting >= 0 or near < 0 or (starts != null and starts.elsewhere(defs[near]["at"], at)):
 		return
 	if _greeted.has(str(defs[near]["id"])):
 		_note_wait(str(defs[near]["id"]), "greeted already, drive %.0f m away to re-arm" % float(_greeted[str(defs[near]["id"])]), at, defs[near]["at"])
