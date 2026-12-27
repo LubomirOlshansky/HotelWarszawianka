@@ -23,6 +23,7 @@ const WaySketch := preload("res://scripts/way_sketch.gd")
 const Chatter := preload("res://scripts/chatter.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Lang := preload("res://scripts/lang.gd")
+const First10 := preload("res://scripts/first10.gd")
 
 const TOURS := "res://data/bus_tours.json"
 const ROUTES := "res://data/bus_routes.json"
@@ -303,13 +304,9 @@ func _pick(pair: Array) -> String:
 
 # --- the stops in the street, the maps and the phone -----------------------------------------------
 
+## Open for good with the phone, right after the first kebab (F 2026-12-27: a tour can always be had).
 func _open() -> bool:
-	return _flag != "" or bool(opening_settled.call())
-
-
-## False until Kebabulo's chapter is done or skipped: the phone then says so (phone_rules.gd `job_off`).
-func tours_open() -> bool:
-	return _open()
+	return _flag != "" or First10.phone_available(wallet)
 
 
 ## [stars, times] of a tour so far.
@@ -340,7 +337,7 @@ func quest_entries() -> Array:
 
 ## The phone's OGÓREK: the nearest tour not driven yet, else the nearest. {} when there is none now.
 func phone_offer(from: Vector2) -> Dictionary:
-	# Not `_shown`: it waits for the next tick, and none comes while the phone is open (a chapter skipped there).
+	# Not `_shown`: it waits for the next tick, and none comes while the phone is open.
 	if not _open() or phase != Phase.IDLE:
 		return {}
 	var sorted := tours.duplicate()

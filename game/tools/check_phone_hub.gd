@@ -54,8 +54,9 @@ func _initialize() -> void:
 	_expect(Rules.job_off("luber", {"busy": true}) == Rules.words("busy"), "no ride on the ground: says something is on, never 'no drivers' (C09)")
 	_expect(Rules.job_off("glodno", {"busy": true}) == Rules.words("busy") and Rules.job_off("ogorek", {"pin": {"order": true}}) == Rules.words("order_on"),
 			"busy or an order waiting: the food and the bus say so")
-	_expect(Rules.job_off("ogorek", {"tours_shut": true, "busy": true, "pin": {"order": true}}) == Rules.words("ogorek_first") and Rules.job_off("glodno", {"tours_shut": true}).is_empty(),
-			"before Kebabulo's chapter the bus says what to do first, whatever else is on")
+	var chased := ["Nie teraz: policja siedzi ci na ogonie", "Not now: the police are on your tail"]
+	for key: String in ["luber", "glodno", "ogorek"]:
+		_expect(Rules.job_off(key, {"busy": true, "why": chased}) == chased, key + ": what is on is named, not only 'not now'")
 	var routed := Rules.model({"story": {"id": "tesla", "n": 2, "of": 6, "friend": ["Bartek", "Bartek"], "title": ["T", "T"], "action": "route"},
 			"busy": true, "pin": {"at": Vector2(10, 10), "pl": "Garaż", "en": "Garage", "far": ["1 km", "1 km"]}})
 	_expect((routed["next"] as Dictionary).is_empty() and routed.card == Rules.CARD_STORY, "a chapter on its route: no optional pin card that only closes the phone (PH-02)")
@@ -237,7 +238,7 @@ func _work_fits() -> void:
 	var prior_scale := Access.text_scale
 	var jobs := [Rules.job_card("luber", {"name": "Krzysiek", "away": 1310.0, "road": 12100.0, "night": true, "rain": true}),
 			Rules.job_card("glodno", {"far": ["420 m płn.-zach.", "420 m NW"], "pay": [64, 127]}),
-			Rules.job_card("ogorek", {}, Rules.words("ogorek_first"))]
+			Rules.job_card("ogorek", {}, ["Nie teraz: policja siedzi ci na ogonie", "Not now: the police are on your tail"])]
 	for safe_size: Vector2 in [Vector2(667, 339), Vector2(750, 369), Vector2(844, 390), Vector2(844, 419)]:
 		for code: String in [Lang.PL, Lang.EN]:
 			Lang.set_code(code)
@@ -616,8 +617,8 @@ func _ride_preview() -> void:
 	game.police.phase = Main.Police.Phase.CHASE
 	game.phone.open_app("luber")
 	var card := hub.find_child("take_luber", true, false) as Button
-	_expect(card != null and card.disabled and (card.find_child("detail", true, false) as Label).text == Lang.pick(Rules.words("busy")[0], Rules.words("busy")[1]),
-			"chase: ŁUBER's card explains why it cannot be had")
+	_expect(card != null and card.disabled and (card.find_child("detail", true, false) as Label).text == Lang.pick(game._teleport_refusal()[0], game._teleport_refusal()[1]),
+			"chase: ŁUBER's card names the chase")
 	_expect(rides.peek().is_empty() and rides.peeked.is_empty(), "chase: peek returns no fare")
 	hub.close()
 	game.police.phase = Main.Police.Phase.CALM

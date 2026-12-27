@@ -178,7 +178,7 @@ static func pin_reached(pin: Dictionary, at: Vector2, flying := false) -> bool:
 		return false
 	if flying and int(pin.get("line", Line.CAR)) == Line.CAR:
 		return false
-	return at.distance_to(pin["at"]) <= PIN_REACH
+	return at.distance_to(pin["at"]) <= (TAKEN_REACH if bool(pin.get("taken", false)) else PIN_REACH)
 
 
 ## True when the quest pin `pin` shows its arrow and map target for a player who is `flying`: a place
@@ -192,6 +192,9 @@ static func pin_shows(pin: Dictionary, _flying: bool) -> bool:
 ## A taken order (the phone's GŁODNO TAKE: an entry with "order") holds the offers and calls for at
 ## most this many seconds (map_track.gd `order_on`); then the order's route goes too.
 const ORDER_HOLD := 300.0
+## A tour taken on the phone keeps its pin up to the bus itself (bus_tour.gd SPOT_NEAR): driving by loses
+## neither the arrow nor the hold.
+const TAKEN_REACH := 9.0
 
 
 ## True while the pin `pin`, an order taken `age` seconds ago, still holds the other offers.

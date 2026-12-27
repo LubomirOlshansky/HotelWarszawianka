@@ -335,11 +335,9 @@ func _app(key: String) -> void:
 ## The three jobs as they are at this moment. What is shown is what a tap takes.
 func _show_work() -> void:
 	_drop_offers()
-	var f := {"can_ride": false, "flying": bool(m.get("flying")), "busy": busy(), "pin": current_pin()}
+	var f := {"can_ride": false, "flying": bool(m.get("flying")), "busy": busy(), "why": m.call("_teleport_refusal"), "pin": current_pin()}
 	var rides: Variant = m.get("rides")
 	f.can_ride = rides != null and rides.can_request() and not f.flying
-	var tours := _bus_tours()
-	f["tours_shut"] = tours != null and not tours.tours_open()
 	var pos: Vector3 = m.call("_vehicle_position")
 	var at := Vector2(pos.x, pos.z)
 	var cards: Array = []
@@ -364,7 +362,7 @@ func _show_work() -> void:
 						if not offer.is_empty():
 							offer["pay"] = jobs.hot_pay_range(int(offer.entry.stand))
 				"ogorek":
-					owner = tours
+					owner = _bus_tours()
 					if owner != null:
 						offer = owner.phone_offer(at)
 		if not offer.is_empty():
@@ -396,10 +394,10 @@ func _taken(key: String) -> void:
 				ok = _pin_food(offer["entry"], true)
 				_decide(row.owner, "accepted" if ok else "blocked")
 			"ogorek":
-				# Its stop is pinned, only directions (as ROUTE on the map): the player gets in there.
+				# Its stop is pinned: the player gets in there. Taken work, so other offers wait on the way (`holds_offers`).
 				ok = not busy() and not current_pin().get("order", false)
 				if ok:
-					m.set("quest_pin", (offer["entry"] as Dictionary).duplicate())
+					m.set("quest_pin", (offer["entry"] as Dictionary).merged({"taken": true}))
 				_decide(row.owner, "accepted" if ok else "blocked")
 	if not ok:
 		_stale()
