@@ -499,7 +499,7 @@ var club: Club
 var boat_race: BoatRace
 ## The activity kit's director (activities.gd): which activity of the kit is on, who may start,
 ## where it sends the player. The tours below are the first to join it.
-var activities := Activities.new(func() -> bool: return tracking.order_on(quest_pin), _drop_food_pickup, _drop_food_pickup.bind(false, true))
+var activities := Activities.new(func() -> bool: return tracking.holds_offers(quest_pin), _drop_food_pickup, _drop_food_pickup.bind(false, true))
 ## What an activity of the kit may use from the game (game_ctx.gd): the world and the city's data
 ## once the map is built, the services filled again before each activity installs itself
 ## (`_build_ctx`).
@@ -1726,7 +1726,7 @@ func _build_world() -> void:
 	# M1: the rescue line counts through `_quest_running` (its target), not its two cards, as before it
 	# joined the director (the pacer, TD-3, is to settle whether its cards are a quest too).
 	hud.local_clock = func() -> Dictionary: return tod.local_clock()
-	hud.quest_on = func() -> bool: return activities.focus(_quest_running() or activities.automatic_offers_held(), missions)
+	hud.quest_on = func() -> bool: return activities.focus(_quest_running() or tracking.order_on(quest_pin) or activities.awaited() != null, missions)
 	hud.messages.decision_up = func() -> bool: return hud.cards_up() or hud.call_showing()
 	bubbles.project = func(p: Vector3) -> Vector2: return eyes.spot(cam, p) * float(view.stretch_shrink)
 	hud.add_speech(bubbles)  # above the target pointer, below the panels (PT-10)
