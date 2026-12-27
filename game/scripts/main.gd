@@ -6127,16 +6127,16 @@ func _set_palace_clock() -> void:
 	_set_palace_lights(local)
 
 
-## The Palace's event lighting (palace_lights.gd): set when the night changes (a night is the
-## date it began, to 06:00), or the --palace-lights= row.
+## The Palace's event lighting (palace_lights.gd): set when the real night in Warsaw changes (a
+## night is the date it began, to 06:00), or the --palace-lights= row.
 func _set_palace_lights(local: Dictionary) -> void:
-	var night: Array = PalaceLights.night_of(local)
+	var night: Array = PalaceLights.lights_night(local, flags.live_date)
 	var key := int(night[0]) * 10000 + int(night[1]) * 100 + int(night[2])
 	if key == _palace_night:
 		return
 	_palace_night = key
-	var e := PalaceLights.for_date(int(night[0]), int(night[1]), int(night[2]))
-	if event_day != null and event_day.palace_lit:
+	var e := PalaceLights.tonight(int(night[0]), int(night[1]), int(night[2]))
+	if PalaceLights.CALENDAR_ON and event_day != null and event_day.palace_lit:
 		e = PalaceLights.by_id("independence")
 	if flags.palace_lights_id != "":
 		e = PalaceLights.by_id(flags.palace_lights_id)
