@@ -309,6 +309,11 @@ class Hud extends CanvasLayer:
 	var nitro_taps := 0
 	var nitro_display: Array = []
 
+	## A finger on the nitro's place, or on the horn that has it: the real one counts it only for an owner that asked.
+	func tap_nitro() -> void:
+		if capture_nitro_taps:
+			nitro_taps += 1
+
 	func consume_nitro_taps() -> int:
 		var taps := nitro_taps
 		nitro_taps = 0
@@ -1202,6 +1207,9 @@ class Sfx extends Node3D:
 	## Every `play_at`'s [name, where], in order.
 	var played: Array = []
 	var softened := 0
+	## The rig's load (toilet_run.gd): the knocking cabins and the runners' feet.
+	var rattle := 0.0
+	var feet := 0.0
 
 	## THE TAPCZAN's room bed (sfx.gd `pub_bed`): on while the player is inside.
 	var pub_on := false
