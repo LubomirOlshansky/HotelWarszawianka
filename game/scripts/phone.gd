@@ -395,7 +395,7 @@ func _taken(key: String) -> void:
 				_decide(row.owner, "accepted" if ok else "blocked")
 			"ogorek":
 				# Its stop is pinned, only directions (as ROUTE on the map): the player gets in there.
-				ok = not busy() and not current_pin().get("order", false)
+				ok = not busy() and not Lines.taken(current_pin())
 				if ok:
 					m.set("quest_pin", (offer["entry"] as Dictionary).duplicate())
 				_decide(row.owner, "accepted" if ok else "blocked")
@@ -415,7 +415,7 @@ func _bus_tours() -> Node:
 ## An app order holds offers. A suggestion is only directions, like ROUTE on the map.
 func _pin_food(entry: Dictionary, order: bool) -> bool:
 	var jobs := m.get("jobs") as Jobs
-	if jobs == null or busy() or current_pin().get("order", false) or not jobs.places_available():
+	if jobs == null or busy() or Lines.taken(current_pin()) or not jobs.places_available():
 		return false
 	var pos: Vector3 = m.call("_vehicle_position")
 	if not jobs.stand_available(entry, Vector2(pos.x, pos.z), bool(m.get("flying"))):
