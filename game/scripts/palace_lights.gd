@@ -8,6 +8,7 @@ extends RefCounted
 ## flood_b, flood_cycle) when the Palace's clock ticks and the night changes; --palace-lights=ID
 ## forces a row (shots). The clock dials and the gilt spire keep their own gold (not stone).
 
+const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const FILE := "res://data/palace_lights.json"
 ## The shader's floodlight modes.
 const MODES := {"gold": 0, "solid": 1, "split_height": 2, "rainbow": 3}
