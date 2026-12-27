@@ -24,6 +24,12 @@ triangles; a ground block in each sector passes the 10000 limit and is cut in fo
 2026-12-25: s_0_3 recorded in bytes only, 1636714 -> 1816204: the wheel tracks and gutters cut to the
 asphalt (24 Dec review) have more triangles there.
 
+2026-12-27, western Wola by the Uprising Museum (squares A7 to A9): five sectors recorded in bytes only (a cloud
+bake of the branch): s_-6_1 2778148 -> 4152086 (+49 %: 19. Dzielnica, the NOHO strip and the Towarowa Towers),
+s_-6_0 3112141 -> 3882880 (+25 %), s_-6_-1 2706405 -> 3209797 (+19 %), s_-7_-1 289011 -> 410360 and s_-7_0
+266748 -> 381981. Plain blocks became houses with windows, balconies and roofs of their own. Nodes and pieces
+grow by 6 at most and stay within the record's 10 %.
+
 2026-12-23, ADR-0053: every sector re-recorded (6234 -> 8319 nodes, 4367 -> 6451 pieces, 242.1 ->
 241.3 MB). Heavy house and ground blocks are cut in 128 m tiles and heavy tree, lamp and parked-car
 batches in 256 m cells, so there are more and smaller pieces (the 95th centile 272 -> 156 KB); the
