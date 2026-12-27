@@ -1730,6 +1730,56 @@ func _opening_admission() -> void:
 	w.free()
 
 
+## F 2026-12-26 ("why offer some rescue when we have missions with cows"): 112's turn goes to a friend's
+## fuller mission not played yet (`better_first`), which rings in the air too when it is flown.
+func _better_first(d: Activities, a: Activity, r: Activity) -> void:
+	var was := [a.invites, a.flown, a.early_call, a.first_call, a._next_call, a._session, a._waited, a.story_closed, _fly]
+	a.invites = {"cow": ["Krowa", "The cow"]}
+	a.flown = true
+	a.early_call = true
+	a.first_call = 500.0
+	a._next_call = 500.0
+	a._session = 60.0
+	a._waited = -INF
+	a.story_closed = func(_id: String) -> bool: return true
+	_expect(not r.better_first.call() and a._next_call == 500.0, "better first: a mission already played leaves 112 its turn")
+	a.story_closed = func(_id: String) -> bool: return false
+	_hour = 3.0
+	a.hours = Vector2(8.0, 18.0)
+	_expect(not r.better_first.call(), "better first: one closed at this hour leaves 112 its turn")
+	_hour = 12.0
+	a.hours = Vector2(0.0, 24.0)
+	a.invites = {"kebab": ["Kebab", "Kebab"]}
+	_expect(not r.better_first.call(), "better first: a plainer mission leaves 112 its turn")
+	a.invites = {"cow": ["Krowa", "The cow"]}
+	var free := a.free_now
+	a.free_now = func() -> bool: return false
+	_expect(not r.better_first.call() and not a.came_forward, "better first: a busy moment leaves 112 its turn")
+	a.free_now = func() -> bool: return a.came_forward and bool(free.call())  # main.gd `_ev_free` under the guide
+	_expect(r.better_first.call() and not r.better_first.call(), "better first: the cow takes 112's turn, once, also while the guide spaces new friends")
+	_fly = true
+	a.flown = false
+	_run(a, 1.1)
+	_expect(a.idle(), "in the air a driver's call waits for the ground")
+	a.flown = true
+	_run(a, 1.1)
+	_expect(a.phase == Activity.Phase.RING and not a.came_forward, "in the air a flown mission's friend rings")
+	a.free_now = free
+	_fly = false
+	a.hud.press(1)
+	_expect(a.idle() and not r.better_first.call(), "better first: turned down, she waits her own time and 112 may ring")
+	a.invites = was[0]
+	a.flown = was[1]
+	a.early_call = was[2]
+	a.first_call = was[3]
+	a._next_call = was[4]
+	a._session = was[5]
+	a._waited = was[6]
+	a.story_closed = was[7]
+	_fly = was[8]
+	d._last = null
+
+
 func _offer_slot() -> void:
 	var hud := _hud()
 	var d := Activities.new()
@@ -1787,6 +1837,7 @@ func _offer_slot() -> void:
 	c.kind = ""
 	d._last = null
 	_expect(not d.outranked(b), "slot: nothing waits, nothing outranks the road")
+	_better_first(d, a, r)
 	# One offer in the slot: a call ringing holds every other activity, its own world test or not.
 	_expect(d.may_start(b), "slot: nothing up, the job may start")
 	a.ring()
@@ -1893,9 +1944,10 @@ func _offer_slot() -> void:
 	# offer buttons; Kebabulo's opening card is the guide's (tajny_klient.gd, the first-minutes thread's).
 	# Every script whose base chain reaches the kit counts (drift_event.gd extends another activity;
 	# Codex review of PR 6), and no offer names buttons at all (the kit's `_offer` gives the one answer).
+	# Mirek's invitation (mirek_call.gd) is no job to take: SHOW ME opens a screen, LATER leaves it.
 	var kit_n := 0
 	for f: String in DirAccess.get_files_at("res://scripts"):
-		if not f.ends_with(".gd") or f == "tajny_klient.gd":
+		if not f.ends_with(".gd") or f in ["tajny_klient.gd", "mirek_call.gd"]:
 			continue
 		var scr: Script = load("res://scripts/" + f)
 		var base := scr

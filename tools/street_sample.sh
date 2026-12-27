@@ -65,7 +65,7 @@ if [[ $seconds != <1-300> ]]; then
 	exit 2
 fi
 if ! command -v "$GODOT" >/dev/null; then
-	print -u2 -r -- "street sample: Godot 4.7.2 is required (set GODOT=/path/to/godot)"
+	print -u2 -r -- "street sample: Godot 4.8 is required (set GODOT=/path/to/godot)"
 	exit 1
 fi
 if [[ $city == prebuilt && ( ! -f $GAME/map/index.res || ! -f $GAME/map/proxies.scn || ! -d $GAME/map/sectors ) ]]; then

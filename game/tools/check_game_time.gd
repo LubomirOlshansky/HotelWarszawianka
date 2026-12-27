@@ -259,6 +259,7 @@ func _solar_motion() -> void:
 		_expect(rad_to_deg(t.hold_angle()) <= TimeOfDay.SUN_HOLD_MAX_DEG + 0.0001,
 				"the sun's hold on a %d map lets a shadow edge hop more than the ceiling" % size)
 	t.shadow_map_size = map_size
+	_behind_map(t)
 	var frame_motion := start.distance_to(end) / frames
 	var moved := 0
 	var biggest_step := 0.0
@@ -433,3 +434,21 @@ func _run() -> void:
 	else:
 		print("check_game_time: %d problems" % _problems)
 		quit(1)
+
+
+## The view from behind the car has its own shadow map at High, a level picked in that view keeps it, and
+## the view from above gets its own back.
+func _behind_map(t: TimeOfDay) -> void:
+	var was := t.shadow_map_size
+	for quality in Main.Tiers.QUALITY.size():
+		var above := int(Main.Tiers.value(quality, "shadow_size"))
+		var behind := int(Main.Tiers.value(quality, "lens_shadow_size", above))
+		t.apply_level(quality)
+		_expect(t.shadow_map_size == above, "level %d from above: a %d shadow map" % [quality, t.shadow_map_size])
+		t.see_from_behind(true)
+		_expect(t.shadow_map_size == behind and behind <= above, "level %d from behind: a %d shadow map" % [quality, t.shadow_map_size])
+		t.apply_level(quality)
+		_expect(t.shadow_map_size == behind, "level %d picked behind the car lost that view's shadow map" % quality)
+		t.see_from_behind(false)
+		_expect(t.shadow_map_size == above, "level %d kept the small shadow map from above" % quality)
+	t.shadow_map_size = was

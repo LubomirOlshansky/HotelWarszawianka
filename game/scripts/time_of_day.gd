@@ -144,6 +144,8 @@ var _sunset := 16.0
 ## Quality (main.gd): shadows and the night glow may be switched off.
 var shadows_allowed := true
 var glow_allowed := true
+var _level := 0
+var _behind := false
 var shadow_map_size := int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size"))
 ## Live: a fixed Warsaw clock to start from (--clock / --date, as Unix seconds UTC),
 ## else the device's clock; the sun's elevation and azimuth now (degrees).
@@ -319,8 +321,24 @@ func start(flags: RefCounted) -> void:
 func apply_level(quality: int) -> void:
 	shadows_allowed = bool(Tiers.value(quality, "shadows"))
 	glow_allowed = bool(Tiers.value(quality, "glow"))
-	shadow_map_size = int(Tiers.value(quality, "shadow_size"))
-	RenderingServer.directional_shadow_atlas_set_size(shadow_map_size, true)
+	_level = quality
+	_fit_map()
+
+
+## Whether the view is from behind the car (every frame, main.gd). Its shadows reach only `lens_shadow`
+## metres, so High draws them on a smaller map there: 1.4 ms less a frame by day on the Galaxy A56.
+func see_from_behind(behind: bool) -> void:
+	if behind != _behind:
+		_behind = behind
+		_fit_map()
+
+
+func _fit_map() -> void:
+	var size := int(Tiers.value(_level, "shadow_size"))
+	if _behind:
+		size = int(Tiers.value(_level, "lens_shadow_size", size))
+	shadow_map_size = size
+	RenderingServer.directional_shadow_atlas_set_size(size, true)
 
 
 ## The light the city will have, on before the build adds it (main.gd, under the title). The warm-up

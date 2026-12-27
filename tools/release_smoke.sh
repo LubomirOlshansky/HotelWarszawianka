@@ -5,7 +5,7 @@
 # the editor binary, a debug engine that reports those and carries on.
 #
 # Usage (Linux, from the repository root, after tools/setup_map.sh: it needs the prebuilt city):
-#   GODOT=/path/to/godot-4.7.2 tools/release_smoke.sh [--seconds=60] [--out=DIR] [--plant] [--only=launch,drive]
+#   GODOT=/path/to/godot-4.8 tools/release_smoke.sh [--seconds=60] [--out=DIR] [--plant] [--only=launch,drive]
 #
 # Steps:
 #   1. tools/release_template.py: the Linux release template only (about 28 MB of the 1.3 GB

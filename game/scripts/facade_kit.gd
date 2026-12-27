@@ -122,6 +122,12 @@ var _a := Vector2.RIGHT
 var _b := Vector2.DOWN
 
 
+## A front that stands on higher ground than its site's lowest corner: (top, scale). Every height under
+## `top` (absolute) is drawn `scale` of its distance below it, so the storeys start at the street and the
+## measured roof stays where it is (Hotel Bristol, 3.6 m of slope down Karowa). Zero: off.
+var _squeeze := Vector2.ZERO
+
+
 # --- emitting ---
 
 ## The mode a triangle is written with: on a floodlit site, plain stone and monument walls become
@@ -140,6 +146,10 @@ func _flooded(mode: float) -> float:
 ## wall top above the ground (UV2.y), uv the shader's wall coordinates (x < 0 on tops).
 func _tri(a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color, ua: Vector2, ub: Vector2, uc: Vector2,
 		top: float, roof := true) -> void:
+	if _squeeze.y > 0.0:
+		a.y = _squeezed(a.y)
+		b.y = _squeezed(b.y)
+		c.y = _squeezed(c.y)
 	if ((b - a).cross(c - a).dot(n) > 0.0) == CLOCKWISE_FRONT:
 		var t := b
 		b = c
@@ -163,6 +173,10 @@ func _tri(a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color, ua: Vector
 		map._roof_triangle(a, b, c, absf(n.y) >= 0.3)
 	if _id > 0:
 		_mark_pick(a, b, c)
+
+
+func _squeezed(y: float) -> float:
+	return y if y >= _squeeze.x else _squeeze.x - (_squeeze.x - y) * _squeeze.y
 
 
 func _mark_pick(a: Vector3, b: Vector3, c: Vector3) -> void:
