@@ -35,7 +35,7 @@ static func pack_files(paths: Array[String]) -> Error:
 	results.resize(paths.size())
 	if not paths.is_empty():
 		var pack := func(i: int) -> void: results[i] = _pack_file(paths[i])
-		var group := WorkerThreadPool.add_group_task(pack, paths.size())
+		var group := WorkerThreadPool.add_group_task(pack, paths.size(), -1, true)  # high priority: low gets a third of the threads
 		WorkerThreadPool.wait_for_group_task_completion(group)
 	var count := 0
 	var before := 0
