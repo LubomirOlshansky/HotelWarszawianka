@@ -2822,9 +2822,18 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	fm.first_choice()
 	if not fm.centre.is_equal_approx(middle):
 		problems.append("%s: the first receipt pushes the map twice (%s to %s)" % [where, middle, fm.centre])
+	# Its line, the line's ✕ and the faces over it are in place at once, not only after the next tap (seen 2026-12-27).
+	var line_was := [fm._note.position, fm._note_close.position, fm._play.free.end]
+	await process_frame
+	await process_frame
+	fm._fit()
+	var line_now := [fm._note.position, fm._note_close.position, fm._play.free.end]
+	for i in 3:
+		if (line_was[i] as Vector2).distance_to(line_now[i]) > 0.5:
+			problems.append("%s: the first receipt's line settles only later (%s, then %s)" % [where, line_was, line_now])
+			break
 	fm.hints = tips
 	fm._note_t = 0.0
-	await process_frame
 	_expect_play(fm, where, true)
 	var rs: Dictionary = fm.rects()
 	for k in ["chips", "my_car", "next"]:

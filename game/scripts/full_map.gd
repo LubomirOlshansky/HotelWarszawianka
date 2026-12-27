@@ -1174,12 +1174,17 @@ func _fit() -> void:
 		var room_w := minf(360.0 * pt, _play_left - s.position.x - 2.0 * m - (left - s.position.x) - m)
 		var nl := (_note.get_child(0) as VBoxContainer).get_child(0) as Label
 		nl.autowrap_mode = TextServer.AUTOWRAP_OFF
-		nl.custom_minimum_size.x = 0.0
+		nl.custom_minimum_size = Vector2.ZERO
 		var nbox := _note.get_theme_stylebox("panel")
 		var sides := (nbox.content_margin_left + nbox.content_margin_right) if nbox != null else 28.0 * pt
 		if nl.get_minimum_size().x > room_w - sides:
 			nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			nl.custom_minimum_size.x = room_w - sides
+			# Its lines' height from the font: the label knows it only next frame, so the box, its ✕ and the faces moved on the next tap.
+			var nf := nl.get_theme_font("font")
+			var npx := nl.get_theme_font_size("font_size")
+			var lines_h := nf.get_multiline_string_size(nl.text, HORIZONTAL_ALIGNMENT_LEFT, nl.custom_minimum_size.x, npx).y
+			nl.custom_minimum_size.y = ceilf(lines_h) + (roundf(lines_h / nf.get_height(npx)) - 1.0) * nl.get_theme_constant("line_spacing")
 		var foot := 0.0
 		var bw := 0.0
 		for b: Button in [_offer, _details]:
@@ -1232,7 +1237,7 @@ func _fit_sheet(s: Rect2, _m: float) -> void:
 	# be clamped up to it (the first render had the sheet 40 pt past the safe edge).
 	var l0 := (_note.get_child(0) as VBoxContainer).get_child(0) as Label
 	l0.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l0.custom_minimum_size.x = floorf(w - 2.0 * pad) - 4.0  # a few px under: rounding never widens the sheet
+	l0.custom_minimum_size = Vector2(floorf(w - 2.0 * pad) - 4.0, 0.0)  # a few px under: rounding never widens the sheet
 	var box := _note.get_theme_stylebox("panel")
 	var foot := 14.0 * pt + UiKit.BUTTON_H * pt + 10.0 * pt
 	if box != null:
