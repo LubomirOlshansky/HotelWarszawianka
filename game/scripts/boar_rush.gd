@@ -1,14 +1,18 @@
 extends "res://scripts/activity.gd"
-## The timed boar round-up north of the Palace, part 1, "Is it fun?" (F 2026-12-26, "how many boars you pick up
-## against the clock"; docs/plans/2026-12-26-boar-roundup.md). For our own tests alone: DEV's DZIKI and --boar-rush=.
+## "Boars to the zoo": the timed round-up north of the Palace (F 2026-12-26, "how many boars you pick up against the
+## clock", then "add it as a mission"; docs/plans/2026-12-26-boar-roundup.md).
 ##
-## An activity of the kit with no call and no pay: the zoo lends its open truck (boar_truck.gd), eight boars do Warsaw
-## things on the square (boar_herd.gd, data/boar_rush.json), and the clock (the data's `seconds`) runs from the player's first touch of the
-## gas, the wheel or the horn. A boar nearer than CATCH leaps into the back by itself; the horn, which stands where the nitro
-## does and only in this truck, calls those who hear it. Then the result with AGAIN, as often as the player likes.
+## An activity of the kit that starts from its circle in the street, where the zoo's truck stands (nobody phones), from
+## the maps and QUESTS; DEV's DZIKI and --boar-rush= start it too. The zoo lends its open truck (boar_truck.gd), boars do
+## Warsaw things on and around the square (boar_herd.gd, data/boar_rush.json), and the clock (the data's `seconds`) runs
+## from the player's first touch of the gas, the wheel or the horn. A boar nearer than CATCH leaps in by itself; the horn,
+## which stands where the nitro does and only in this truck, calls those who hear it. Groups caught come back once the
+## truck is away, and past the back's eight places the boars stand on one another: the pile is the score. Then the result
+## with AGAIN, as often as the player likes.
 ##
-## It owns the rules: the clock, what is caught, when the horn may sound. The truck is never saved, and however it ends
-## the player's own car stands where the truck was handed over.
+## It owns the rules: the clock, what is caught, when the horn may sound, the pay and the record, `wallet.keep.boar_rush`:
+## {"n": the most in one try, "s": the quickest full truck or 0, "runs"}. The truck is never saved, and however it ends the
+## player's own car stands where the truck was handed over.
 
 const DialogueTable := preload("res://scripts/dialogue.gd")
 const Models := preload("res://scripts/models.gd")
@@ -17,11 +21,26 @@ const Herd := preload("res://scripts/boar_herd.gd")
 const BoarModels := preload("res://scripts/boar_models.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
 const Lang := preload("res://scripts/lang.gd")
+const MapIcons := preload("res://scripts/map_icons.gd")
+const MapMarkers := preload("res://scripts/map_markers.gd")
+const QuestLines := preload("res://scripts/quest_lines.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 
 const PLACE := "res://data/boar_rush.json"
 const WORDS := "boar_rush"
 ## On while a run has the only boars in town: dziki.gd's families stay away.
 const GROUP := &"boar_rush"
+## Its circle, its map mark and its QUESTS row are for every player (true), or for our own tests with the flag alone. The
+## audit wants it measured on the Samsung A56 first (PR #2162).
+const FOR_ALL := false
+const KEEP := "boar_rush"
+const PILL := "boar_rush"
+## The circle's radius, how near and slow the button comes (m, km/h), how far the parked truck is drawn, how often it looks (s).
+const SPOT_R := 5.0
+const SPOT_NEAR := 9.0
+const SPOT_KMH := 25.0
+const SPOT_SEEN := 150.0
+const SPOT_POLL := 0.25
 const GOLD := Color("#ffd23f")
 const BOAR := Color("#c9a26b")
 const DARK := Color("#2b1d12")
@@ -53,12 +72,8 @@ enum Stage { NONE, READY, GO, LAST, RESULT }
 
 var stage := Stage.NONE
 var herd: Herd
-var seconds := 25.0
+var seconds := 60.0
 var left := 0.0
-## The most caught in one try since the game was opened.
-var best := 0
-## ... and the quickest full truck (s).
-var best_s := INF
 ## (from, to) -> bool: nothing solid between.
 var clear: Callable = _clear
 ## --boar-rush=bot: the test's driver holds the wheel and the horn.
@@ -78,6 +93,14 @@ var _banner_t := 0.0
 var _last_t := 0.0
 var _beat := 0
 var _bot_way := 0
+var _shown := false
+## The view the player drove with, where it turns over the load (degrees), how far it has (0 to 1).
+var _yaw := 0.0
+var _side := 0.0
+var _turned := 0.0
+var _mark_name := ""
+var _parked: Node3D
+var _spot_poll := 0.0
 
 
 func install(ctx: GameCtx) -> bool:
@@ -115,11 +138,22 @@ func setup(world: Node3D) -> void:
 		(panel as Control).connect("changed", func(key: String, _v: Variant) -> void:
 			if key == tag:
 				ask_in.call_deferred())
+	hud.context_pressed.connect(func(who: String) -> void:
+		if who == PILL and phase == Phase.IDLE and _parked != null:
+			hud.hide_pill()
+			# The button is up to SPOT_POLL old: a helicopter that took off since then can't board.
+			var v: Array = vehicle.call()
+			if not bool(v[2]) and Vector2(v[0].x, v[0].z).distance_to(_start_at()) < SPOT_NEAR:
+				intent = "meet"
+				_offer())
 
 
 func joined(_ctx: GameCtx) -> void:
+	_show_mark(_open())
 	if _flag in ["go", "bot"]:
 		get_tree().create_timer(1.5).timeout.connect(ask_in)
+	elif _flag == "spot":
+		get_tree().create_timer(1.5).timeout.connect(_put_car)
 
 
 ## DEV's button and the flag: it starts unless the player is busy.
@@ -140,9 +174,90 @@ func ask_in() -> void:
 	start()
 
 
-## No call: it starts from the DEV page and the flag.
-func _idle_tick(_dt: float) -> void:
-	pass
+# --- the circle in the street, the maps and QUESTS ---------------------------------------------------
+
+func _start_at() -> Vector2:
+	return Vector2(_place["start"][0], _place["start"][1])
+
+
+func _open() -> bool:
+	return _flag != "" or FOR_ALL and bool(opening_settled.call())
+
+
+func _show_mark(on: bool) -> void:
+	_shown = on
+	_mark_name = _pick("name")
+	if hud.get("markers") != null:
+		hud.markers.put_all(tag, [{"key": tag, "layer": MapMarkers.Layer.SERVICE, "at": _start_at(), "colour": BOAR,
+				"shape": MapIcons.POI_SNOUT, "group": tag, "extra": {"name": _mark_name}}] if on else [])
+
+
+func quest_entries() -> Array:
+	var w := _say("name")
+	return [QuestLines.entry(tag, tag, QuestLines.Line.CAR, str(w[0]), str(w[1]), _start_at(), BOAR)] if _shown else []
+
+
+func _idle_tick(dt: float) -> void:
+	_spot_poll -= dt
+	if _spot_poll > 0.0 or not vehicle.is_valid():
+		return
+	_spot_poll = SPOT_POLL
+	if _open() != _shown or _pick("name") != _mark_name:  # opened, or the language changed
+		_show_mark(_open())
+	var v: Array = vehicle.call()
+	var far := Vector2(v[0].x, v[0].z).distance_to(_start_at())
+	# While the player is on something else its target stands alone in the street, unless this circle is that target.
+	var focus: Variant = hud.get("quest_on")
+	var busy: bool = focus is Callable and (focus as Callable).is_valid() and bool((focus as Callable).call())
+	_show_spot(_shown and not bool(v[2]) and far < SPOT_SEEN and not busy)
+	var stands := _parked != null and far < SPOT_NEAR and float(v[1]) < SPOT_KMH
+	if stands and str(start_blocker.call()) == "" and (hud.pill_shown(PILL) or hud.pill_free_for(PILL)):
+		if not hud.pill_shown(PILL):
+			var w := _say("pill")
+			hud.show_pill(str(w[0]), str(w[1]), PILL)
+	elif hud.pill_shown(PILL):
+		hud.hide_pill()
+
+
+## The zoo's truck waiting beside the circle.
+func _show_spot(on: bool) -> void:
+	if on == (_parked != null):
+		return
+	if not on:
+		_parked.queue_free()
+		_parked = null
+		_mark.visible = false
+		return
+	var at := _start_at()
+	var d := (Vector2(_place["toward"][0], _place["toward"][1]) - at).normalized()
+	set_mark(Vector3(at.x, _ground(at), at.y), SPOT_R, BOAR)
+	_parked = Node3D.new()
+	var meshes := Truck.meshes()
+	for i in meshes.size():
+		var mi := MeshInstance3D.new()
+		mi.mesh = meshes[i]
+		if i == 0:
+			mi.material_override = Models.material()
+		_parked.add_child(mi)
+	_beacon.get_parent().add_child(_parked)
+	var stand := at + Vector2(-d.y, d.x) * 4.6 - d * 2.0
+	_parked.global_transform = Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y)), Vector3(stand.x, _ground(stand), stand.y))
+
+
+func _offer_card() -> Dictionary:
+	var w := _say("name")
+	var body := _say("offer").duplicate()
+	var most := int(record()["n"])
+	for i in 2:
+		body[i] = str(body[i]) % int(seconds) + ("\n" + str(_say("best")[i]) % most if most > 0 else "")
+	return {"title": [str(w[0]).to_upper(), str(w[1]).to_upper()], "body": body}
+
+
+## The player's record: {"n", "s", "runs"}, zeros before the first try.
+func record() -> Dictionary:
+	var kept: Variant = wallet.keep.get(KEEP) if wallet != null else null
+	var row: Dictionary = kept if kept is Dictionary else {}
+	return {"n": int(row.get("n", 0)), "s": float(row.get("s", 0.0)), "runs": int(row.get("runs", 0))}
 
 
 func _say(key: String) -> Array:
@@ -169,12 +284,20 @@ static func boars_words(n: int) -> Array:
 # --- the run -----------------------------------------------------------------------------------
 
 func _begin() -> void:
+	_show_spot(false)
+	_spot_poll = 0.0
+	if hud.pill_shown(PILL):
+		hud.hide_pill()
 	if herd == null:
 		herd = Herd.new()
 		herd.name = "BoarHerd"
 		_beacon.get_parent().add_child(herd)
-		herd.setup(_place["groups"], Truck.SEATS, map.ground_height, map.drive_height)
+		herd.setup(_place["groups"], Truck.seats(), map.ground_height, map.drive_height)
 		herd.landed.connect(_on_landed)
+		herd.smashed.connect(func(at: Vector3) -> void:
+			Access.buzz(60, 0.7)
+			if _sfx != null:
+				_sfx.play_at("smash_fence_wood", at, 2.0))
 	add_to_group(GROUP)
 	_own = car.model
 	car.set_model(Truck.MODEL)
@@ -208,7 +331,7 @@ func _set_up() -> void:
 
 
 func _put_car() -> void:
-	var at := Vector2(_place["start"][0], _place["start"][1])
+	var at := _start_at()
 	var d := Vector2(_place["toward"][0], _place["toward"][1]) - at
 	_place_car.call(Vector3(at.x, _ground(at), at.y), atan2(-d.x, -d.y))
 	car.reset_motion()
@@ -249,15 +372,18 @@ func _run_tick(dt: float) -> void:
 			left -= dt
 			hud.tick_clock(left)
 			_catch()
+			herd.crash(car.global_position, car.vel)
+			herd.refill(dt, car.global_position)
 			_aim()
 			_show_status()
-			if herd.aboard() == herd.boars.size():
+			if herd.aboard() == herd.seats.size():
 				_stop()
 			elif left <= 0.0:
 				left = 0.0
 				_stop()
 		Stage.LAST:
 			# Whoever is in the air still counts.
+			_turned = minf(_turned + dt / LAST_S, 1.0)
 			_last_t = 0.0 if herd.leaping() else _last_t + dt
 			if _last_t >= LAST_S:
 				_result()
@@ -378,12 +504,15 @@ func _aim() -> void:
 
 func _show_status() -> void:
 	var key := "hint_go" if stage == Stage.READY else ("hint_horn" if _horn <= 0.0 and herd.hearing(car.global_position, HORN_M) > 0 else "hint_near")
-	status("%s %d/%d" % [_pick("title"), herd.aboard(), herd.boars.size()], "0:%02d" % ceili(left), "", _say(key), left / seconds,
+	var most := int(record()["n"])
+	status("%s %d%s" % [_pick("title"), herd.aboard(), " · ★ %d" % most if most > 0 else ""], "%d:%02d" % [ceili(left) / 60, ceili(left) % 60], "", _say(key), left / seconds,
 			Color(0, 0, 0, 0) if left > 10.0 else Color("#ff5a4a"), "", {}, true)
 
 
 func _stop() -> void:
 	stage = Stage.LAST
+	_side = _free_side()
+	_turned = 0.0
 	hide_status()
 	clear_target()
 	hud.set_quest_dots(PackedVector2Array(), PackedColorArray())
@@ -402,27 +531,32 @@ func _result() -> void:
 	hud.hide_banner()
 	_banner_t = 0.0
 	var n := herd.aboard()
-	var all := n == herd.boars.size()
-	var had := best
-	var had_s := best_s
+	var all := n == herd.seats.size()
+	var had := record()
 	var took := seconds - left
-	best = maxi(best, n)
-	best_s = minf(best_s, took) if all else best_s
+	var first: bool = had["runs"] == 0
+	var better: bool = n > had["n"] or all and (had["s"] == 0.0 or took < had["s"])
 	var title := boars_words(n)
-	var body := _say("all" if all else ("none" if n == 0 else ("some" if n < 5 else "many"))).duplicate()
+	# One line each for the head and the words: a taller card would stand over the tower, not beside it.
+	var body := _say("all" if all else ("none" if n == 0 else ("some" if n < 12 else "many"))).duplicate()
+	var head := _say("new_best" if better and not first else "name").duplicate()
 	for i in 2:
 		if all:
-			body[i] = "%s\n%s" % [str(_say("took")[i]) % _tenths(took, i), body[i]]
-		# Against the tries before this one: the count, and between full trucks the time.
-		if n > had and had > 0 or all and took < had_s and had_s < INF:
-			body[i] += "\n" + str(_say("new_best")[i])
-		elif had_s < INF:
-			body[i] += "\n" + str(_say("best_time")[i]) % _tenths(best_s, i)
-		elif had > 0:
-			body[i] += "\n" + str(_say("best")[i]) % best
+			body[i] = str(body[i]) % _tenths(took, i)
+		if not first and not better:
+			head[i] = str(_say("best_time")[i]) % _tenths(had["s"], i) if had["s"] > 0.0 else str(_say("best")[i]) % had["n"]
+	var pay: Dictionary = _place["pay"]
+	var zl := 0 if n == 0 else int(pay["boar"]) * n + (int(pay["first"]) if first else (int(pay["best"]) if better else 0))
+	# The record and the money in one save.
+	wallet.hold_save()
+	wallet.keep_set(KEEP, {"n": maxi(n, had["n"]), "s": (minf(took, had["s"]) if had["s"] > 0.0 else took) if all else had["s"], "runs": int(had["runs"]) + 1})
+	if zl > 0:
+		pay_and_bank(zl, int(pay["respect"]), tag)
+	wallet.release_save()
+	card_ticket = {"big": Lang.pick(title[0], title[1]), "lines": [[_say("pay"), "+" + Wallet.money(zl)]] if zl > 0 else [], "body": true}
 	hud.cue("win" if n > 0 else "fail")
-	show_side_card(title, body, PackedStringArray(["%s|%s" % _say("again"), "OK"]))
-	_log("result: %d of %d, %.1f s left" % [n, herd.boars.size(), left])
+	show_side_card(head, body, PackedStringArray(["%s|%s" % _say("again"), "OK"]))
+	_log("result: %d of %d, %.1f s left, %d zl" % [n, herd.seats.size(), left, zl])
 
 
 ## 15,2 in Polish (`i` 0), 15.2 in English.
@@ -487,6 +621,24 @@ func close_shot(focus: Vector3) -> Vector4:
 	if phase != Phase.RUN:
 		return super(focus)
 	return Vector4(focus.x, focus.y, focus.z, VIEW_READY if stage == Stage.READY else (VIEW_RESULT if stage in [Stage.LAST, Stage.RESULT] else VIEW_GO))
+
+
+## Over the load the view turns to the tower's side, where it is tallest; seen from above it stays.
+func turn_view(yaw: float, from_above := false) -> float:
+	if phase != Phase.RUN or not stage in [Stage.LAST, Stage.RESULT] or from_above:
+		_yaw = yaw
+		return yaw
+	return rad_to_deg(lerp_angle(deg_to_rad(_yaw), _side, smoothstep(0.0, 1.0, _turned)))
+
+
+## The side of the truck from which no house stands before it, the nearer turn first; the player's own view if none.
+func _free_side() -> float:
+	var at: Vector3 = car.global_position + Vector3.UP * 3.0
+	for turn: float in [PI * 0.5, -PI * 0.5, PI * 0.3, -PI * 0.3, PI * 0.7, -PI * 0.7]:
+		var a: float = car.global_rotation.y + turn
+		if bool(clear.call(at, at + Vector3(sin(a), 0.9, cos(a)) * 80.0)):
+			return a
+	return deg_to_rad(_yaw)
 
 
 ## Near a group the arrow would lie over it.

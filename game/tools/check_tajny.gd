@@ -811,7 +811,7 @@ func _first_call() -> void:
 	_expect(t.phase == Tajny.Phase.RING, "declining again makes Kebabulo re-ring a second time")
 	hud.press(0)
 	_expect(t.phase == Tajny.Phase.OFFER and not director.grounded().is_empty(), "answering the retry presents the grounded offer")
-	t._process(t.card_life + 0.1)
+	t._process(t.life_now() + 0.1)
 	_tick_story(story, 180.0)
 	var outcomes: Array = []
 	var calls: Array = []
@@ -1108,7 +1108,10 @@ func _loan() -> void:
 	t = _loan_probe(0, hud, dlg)
 	t.ring()
 	hud.press(0)
-	for k in roundi((t.card_life + 2.0) / 0.5):
+	for k in roundi((t.card_life * 2.0) / 0.5):
+		t._process(0.5)
+	_expect(t.phase == Tajny.Phase.OFFER, "loan: the opened job outlives the ring's time, so it can be read (phase %d)" % t.phase)
+	for k in roundi((t.life_now() - t.card_life * 2.0 + 2.0) / 0.5):
 		t._process(0.5)
 	_expect(t.phase != Tajny.Phase.RUN and t.phase != Tajny.Phase.OFFER and t.legs.is_empty() and t.wallet.zl == 0,
 			"loan: silence takes nothing (phase %d)" % t.phase)
@@ -1216,7 +1219,7 @@ func _receipt_job() -> void:
 				_expect(t.phase == Tajny.Phase.OFFER and hud.button_words_en == PackedStringArray(["FLY", "DRIVE"]) and not w.keep.has(Tajny.WIN_CALL_KEY)
 						and not "tk_receipt:later" in beats and w.zl == paid, at + "opens his offer at once (phase %d, %s)" % [t.phase, beats])
 				if how == "unanswered":
-					for k in roundi((t.card_life + 1.0) / 0.5):
+					for k in roundi((t.life_now() + 1.0) / 0.5):
 						t._process(0.5)
 					_expect(t.idle() and w.keep.get(RETRY_KEY, {}) == {"left": 90.0, "n": 0}, at + "an offer nobody answers keeps his call back")
 				else:
@@ -1301,7 +1304,7 @@ func _poster_start(hud: CanvasLayer, dlg: Node) -> void:
 			_expect(not story.play_now(StoryArc.TAJNY_KEY) and t.phase == Tajny.Phase.OFFER, at + "a second START changes nothing")
 		match how:
 			"unanswered":
-				for k in roundi((t.card_life + 1.0) / 0.5):
+				for k in roundi((t.life_now() + 1.0) / 0.5):
 					t._process(0.5)
 				_expect(t.idle() and w.keep.get(RETRY_KEY, {}) == {"left": 90.0, "n": 0}, at + "nobody answers: his call back is kept: %s" % [w.keep])
 				_tick_story(story, 90.0)
@@ -1407,7 +1410,7 @@ func _retry_restart() -> void:
 			"offer", "expired":
 				hud.press(0)
 				if state == "expired":
-					t._process(t.card_life + 0.1)
+					t._process(t.life_now() + 0.1)
 			"refused":
 				hud.press(1)
 				_tick_story(story, 35.0)
@@ -1415,7 +1418,7 @@ func _retry_restart() -> void:
 			"displaced":
 				t.set_aside()
 			"missed":
-				t._process(t.card_life + 0.1)
+				t._process(t.life_now() + 0.1)
 		var back := _opening_reload(w)
 		hud.hide_card()
 		story.free()
@@ -1444,11 +1447,11 @@ func _retry_restart() -> void:
 						"restarting during the first re-ring preserves its spent attempt")
 				_expect(t.w("ring_last")[1] in hud.body_en, "the second re-ring has its own words: %s" % hud.body_en)
 			if state == "missed":
-				t._process(t.card_life + 0.1)
+				t._process(t.life_now() + 0.1)
 				_expect(director.inbox().size() == 1, "a missed re-ring replaces the restored badge")
 				_tick_story(story, 90.0)
 				_expect(t.phase == Tajny.Phase.RING, "a missed re-ring allows the second re-ring")
-				t._process(t.card_life + 0.1)
+				t._process(t.life_now() + 0.1)
 				_tick_story(story, 180.0)
 				_expect(t.idle() and director.inbox().size() == 1 and not back.keep.has(RETRY_KEY),
 						"three misses leave one badge and SMS only")
@@ -1493,7 +1496,7 @@ func _invitation_restart() -> void:
 	director.wall_now = func() -> float: return 1000.0
 	director.add(t)
 	t.call_now()
-	t._process(t.card_life + 0.1)
+	t._process(t.life_now() + 0.1)
 	_expect(director.inbox().size() == 1 and t.declines == 0, "only a genuine unanswered ring creates a miss")
 	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, true]
 	_expect(not director.take_from_inbox(t.tag, StoryArc.TAJNY_KEY) and t.idle() and director.inbox().size() == 1,

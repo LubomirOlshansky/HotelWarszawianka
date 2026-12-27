@@ -2234,9 +2234,7 @@ func _home_tick(dt: float) -> void:
 ## race beacon's ring. Its map point, or INF when it can't now (a race or a prompt on, flying, Janusz
 ## rolling up, Seba waiting for the final, a rival locked on the old ladder, no lane found).
 func call_out(i: int) -> Vector2:
-	if i < 0 or i >= _drivers.size() or flying or state != State.CRUISE or _caller >= 0:
-		return Vector2.INF
-	if (i == _seba and _seba_waiting) or not rung_open(i):
+	if not _may_call(i):
 		return Vector2.INF
 	end_call_out()
 	var at := car.global_position
@@ -2256,6 +2254,28 @@ func call_out(i: int) -> Vector2:
 	_beacon.place(_out_pos, CALL_RADIUS - 2.0)
 	print("rivals: %s called out, waits %.0f m away" % [RIVALS[i]["name"], Vector2(q.x - at.x, q.y - at.z).length()])
 	return q
+
+
+## PLAY NOW's START on a race (play_start.gd `go`): the race with rival `i` begins here and now, the rival lined up
+## beside the car, as when the car has driven into the ring of `call_out`. False (and nothing changes) when the
+## rival can't be called now, or the car stands on no lane its way to line up on.
+func start_called(i: int) -> bool:
+	if not _may_call(i) or graph.snap(Vector2(car.global_position.x, car.global_position.z), FIRST_SNAP, _car_heading(), true).is_empty():
+		return false
+	end_call_out()
+	called_out = i
+	call_out_generation += 1
+	print("rivals: %s called out, the race starts here" % RIVALS[i]["name"])
+	hud.hide_challenge()
+	start_race(i)
+	return true
+
+
+## Rival `i` can be called out now (`call_out`, `start_called`).
+func _may_call(i: int) -> bool:
+	if i < 0 or i >= _drivers.size() or flying or state != State.CRUISE or _caller >= 0:
+		return false
+	return not (i == _seba and _seba_waiting) and rung_open(i)
 
 
 ## A pin lasts for this call-out, including the ground-level ring's full arrival check.
