@@ -160,16 +160,16 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 		var crown: Dictionary = profile["pediment"]
 		var across := _fp_span(width, crown)
 		var mid := (across.x + across.y) * 0.5
-		var foot := top - 0.18
+		var sill := top - 0.18
 		var rise := float(crown["rise"])
 		var run := float(crown["run"])
 		var face := float(crown.get("depth", 0.24))
 		var rim := Color(crown.get("rim", look.get("trim", look["wall"])))
 		kit_face(face - run)
-		kit_pediment(mid, (across.y - across.x) * 0.5, foot, rise, rim, look["roof"], run, look["wall"], 0.30)
+		kit_pediment(mid, (across.y - across.x) * 0.5, sill, rise, rim, look["roof"], run, look["wall"], 0.30)
 		kit_face(0.0)
-		kit_ledge(across.x - 0.1, across.y + 0.1, foot - 0.19, 0.19, rim, face + 0.07)
-		kit_oculus(mid, foot + rise * 0.49, float(crown.get("oculus", 0.29)), rim, face + 0.061)
+		kit_ledge(across.x - 0.1, across.y + 0.1, sill - 0.19, 0.19, rim, face + 0.07)
+		kit_oculus(mid, sill + rise * 0.49, float(crown.get("oculus", 0.29)), rim, face + 0.061)
 	if profile.has("duct"):
 		_lbox(width * float(profile["duct"]), 0.21, 0.4, 0.37, first + 0.5, top + 0.94, Color("#aebac4"))
 	return true

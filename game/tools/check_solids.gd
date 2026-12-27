@@ -325,7 +325,8 @@ const TOTAL := 43589
 ## 2026-12-27 Nowy Świat, Chmielna, Szpitalna, Krucza, Wspólna and Hoża (eight street sets, 173 houses): they stand on
 ## their own clean rings in place of the old LoD2 walls and blocks: 42132 → 39466 (-2666), `--record` on a fresh bake
 ## of the branch, the runtime and the baked sectors the same.
-const TOTAL_TYPED := 39466
+## 39466 → 39502 (+36): Żyletkowiec's row of piers is solid along its six street fronts (2026-12-27).
+const TOTAL_TYPED := 39502
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).
