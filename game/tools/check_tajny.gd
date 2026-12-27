@@ -73,11 +73,11 @@ const READ_BEFORE := {"pl": 400, "en": 497}
 const READ_PATH := [
 	["tajny_klient", "offer_title"], ["tajny_klient", "offer_body_heli"], ["tajny_klient", "btn_in"], ["tajny_klient", "advance"],
 	["tajny_klient", "st_shop"], ["tajny_klient", "way_quiet"], ["tajny_klient", "way_sauce"],
-	["kebab_stand", "kemal_hello"], ["kebab_stand", "hello_note"], ["kebab_stand", "kemal_menu"], ["kebab_stand", "dish_0"],
-	["kebab_stand", "dish_1"], ["kebab_stand", "dish_2"], ["kebab_stand", "dish_3"], ["kebab_stand", "dish_3_note"],
+	["kebab_stand", "street"], ["kebab_stand", "kemal_hello"], ["kebab_stand", "hello_note"], ["kebab_stand", "kemal_menu"], ["kebab_stand", "dish_0"],
+	["kebab_stand", "dish_1"], ["kebab_stand", "dish_2"], ["kebab_stand", "dish_3"],
 	["kebab_stand", "kemal_sauce"], ["kebab_stand", "sauce_0"], ["kebab_stand", "sauce_1"], ["kebab_stand", "sauce_2"],
 	["kebab_stand", "kemal_who"], ["kebab_stand", "who_0"], ["kebab_stand", "who_1"], ["kebab_stand", "kemal_build"],
-	["kebab_stand", "build_shave"], ["kebab_stand", "build_fill"], ["kebab_stand", "build_roll"], ["kebab_stand", "kemal_pour"],
+	["kebab_stand", "kemal_pour"], ["kebab_stand", "btn_pour"],
 	["kebab_stand", "pour_hint"], ["kebab_stand", "kemal_pour_good"], ["kebab_stand", "kemal_pay"], ["kebab_stand", "kemal_paid"],
 	["kebab_stand", "btn_leave"],
 	["tajny_klient", "to_palm"], ["tajny_klient", "st_palm"], ["tajny_klient", "bribe_title"], ["tajny_klient", "bribe_body"],
@@ -809,8 +809,7 @@ func _first_call() -> void:
 	hud.press(1)
 	_tick_story(story, 90.0)
 	_expect(t.phase == Tajny.Phase.RING, "declining again makes Kebabulo re-ring a second time")
-	hud.press(0)
-	_expect(t.phase == Tajny.Phase.OFFER and not director.grounded().is_empty(), "answering the retry presents the grounded offer")
+	_expect(t.open_offer_now() and t.phase == Tajny.Phase.OFFER and not director.grounded().is_empty(), "the retry's offer (START on the map) is a grounded one")
 	t._process(t.life_now() + 0.1)
 	_tick_story(story, 180.0)
 	var outcomes: Array = []
@@ -1007,6 +1006,9 @@ func _first_call_with_unfinished_lesson() -> void:
 			_expect(t.phase == Tajny.Phase.RING and hud.call_showing(), "Kebabulo rings through the real HUD after " + exit)
 		if paid:
 			hud._press_card(1)
+			_expect(t.phase == Tajny.Phase.RING, "a tap in the instant the invite comes up takes nothing")
+			hud._frame(Hud.INVITE_GRACE + 0.05)
+			hud._press_card(1)
 			hud.set_speed(0)
 			hud._relayout()
 			_expect(hud._toast_box.is_visible_in_tree(), "LATER says where Kebabulo stays")
@@ -1097,7 +1099,7 @@ func _way_home() -> void:
 	root.add_child(dlg)
 	var t := _heli_probe(0, hud, dlg)
 	t.ring()
-	hud.press(0)
+	t.open_offer_now()
 	for k in roundi((t.card_life * 2.0) / 0.5):
 		t._process(0.5)
 	_expect(t.phase == Tajny.Phase.OFFER, "way home: the opened job outlives the ring's time, so it can be read (phase %d)" % t.phase)
@@ -1108,9 +1110,8 @@ func _way_home() -> void:
 	_heli_done(t)
 	t = _heli_probe(0, hud, dlg)
 	t.ring()
-	hud.press(0)
-	_expect(t.phase == Tajny.Phase.OFFER and hud.button_words_en[0] == "I'M IN" and not "FLY" in hud.button_words_en,
-			"way home: the offer has one yes: %s" % [hud.button_words_en])
+	_expect(hud.button_words_en == PackedStringArray(["I'M IN!", "×"]), "way home: his invite has one yes: %s" % [hud.button_words_en])
+	_expect(hud.body_en.contains("helicopter + "), "way home: the invite says what it pays: %s" % hud.body_en)
 	hud.press(0)
 	_expect(t.phase == Tajny.Phase.RUN and t.legs == ["shop"] and t.wallet.zl == Tajny.ADVANCE, "way home: to Kemal's by car, the advance paid once: %s" % [t.legs])
 	_expect(t._earns_flight(), "way home: the helicopter is still to be earned")
@@ -1354,9 +1355,8 @@ func _checkpoint_callback() -> void:
 	var chapter := "%d/%d" % [StoryArc.number(StoryArc.TAJNY_KEY), StoryArc.ids().size()]
 	_expect(chapter in hud.body and chapter in hud.body_en, "the call shows the chapter count in both languages")
 	hud.press(0)
-	hud.press(0)
 	_expect(t.phase == Tajny.Phase.RUN and t.saved == Tajny.Saved.TAKEN and w.zl == Tajny.ADVANCE,
-			"accepting the chapter saves its checkpoint and pays the advance")
+			"one press starts the chapter, saves its checkpoint and pays the advance")
 	_expect(director.abort(), "the player can quit at the checkpoint")
 	t.vehicle = func() -> Array: return [Vector3.ZERO, 30.0, false]
 	_tick_tajny(t, 600.0)
@@ -1414,10 +1414,10 @@ func _retry_restart() -> void:
 				_tick_story(story, 90.0)
 				_expect(t.phase == Tajny.Phase.RING and w.keep.get(RETRY_KEY, {}).get("n") == 1,
 						"the first visible re-ring is recorded before an answer")
-				_expect(t.w("ring_again")[1] in hud.body_en and t.w("ring_heli")[1] in hud.body_en,
+				_expect(t.w("ring_again")[1] in hud.body_en and "helicopter" in hud.body_en,
 						"the re-ring has new words and still promises the helicopter: %s" % hud.body_en)
 			"offer", "expired":
-				hud.press(0)
+				t.open_offer_now()
 				if state == "expired":
 					t._process(t.life_now() + 0.1)
 			"refused":
@@ -1623,9 +1623,6 @@ func _helicopter_promise() -> void:
 	_expect(locked_tap.call() and t.phase == Tajny.Phase.RING, "locked HELI after the first delivery rings Kebabulo")
 	_expect(not locked_tap.call() and t.phase == Tajny.Phase.RING, "a second tap leaves the ringing call alone")
 	_expect(hud.body_en.contains("helicopter") and hud.body.contains("śmigłowiec"), "the call promises the helicopter: %s" % hud.body_en)
-	hud.press(0)
-	_expect(t.phase == Tajny.Phase.OFFER and hud.body_en.contains("helicopter") and hud.body.contains("śmigłowiec"),
-			"the offer promises the helicopter: %s" % hud.body_en)
 	hud.press(0)
 	_expect(t.phase == Tajny.Phase.RUN and not locked_tap.call(), "locked HELI in the chapter keeps to the toast")
 	w.intro[Wallet.LEGACY_FLIGHT] = 1

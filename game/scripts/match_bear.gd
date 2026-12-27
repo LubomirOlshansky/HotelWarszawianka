@@ -32,6 +32,8 @@ const ROPE := 13.0
 const FROM := Vector2(-41.0, 57.0)
 const FLY := 5.6
 const HELI := 2.2
+## Seconds it takes to turn away once the rope is gone.
+const TURN_AWAY := 0.9
 const BURST := 110
 const STRAWS := 160
 
@@ -90,6 +92,8 @@ func pose(t: float) -> void:
 	_pose_straws(since)
 	_pose_helpers(since, t)
 	_pose_snowballs(t)
+	if _boar == null:
+		return
 	# The boar has picked one of the toys.
 	var boar := _boar.get_instance_transform(0)
 	_toys.set_instance_transform(0, boar * Transform3D(Basis(Vector3.UP, 1.5).scaled(Vector3.ONE * 0.5), Vector3(0.0, 0.35, -1.2)))
@@ -285,8 +289,9 @@ func _pose_bear(since: float, t: float) -> void:
 	var swing := 0.24 * sin(since * 2.4)
 	var away := maxf(since - 0.15, 0.0)
 	var fly := Vector3(over.x - 9.0 * away * away, hang + tall + ROPE + 7.0 * away * minf(away, 1.5), over.y - 5.0 * away * away)
-	var ahead := -FROM if away <= 0.0 else Vector2(-9.0, -5.0)
-	var nose := Basis.looking_at(Vector3(ahead.x, 0.0, ahead.y).normalized()) * Basis(Vector3.RIGHT, -0.14 * (1.0 - u) - 0.25 * minf(away, 1.0))
+	var ahead := (-FROM).angle()
+	ahead = lerp_angle(ahead, Vector2(-9.0, -5.0).angle(), smoothstep(0.0, TURN_AWAY, away))
+	var nose := Basis.looking_at(Vector3(cos(ahead), 0.0, sin(ahead))) * Basis(Vector3.RIGHT, -0.14 * (1.0 - u) - 0.25 * minf(away, 1.0))
 	_heli_body.transform = Transform3D(nose.scaled(Vector3.ONE * HELI), fly)
 	_rotor.transform = Transform3D((nose * Basis(Vector3.UP, t * 37.0)).scaled(Vector3.ONE * HELI), fly + nose * Vector3(0.0, 3.4 * HELI, 0.0))
 	# The bear looks into the camera; it lands a little askew and rocks.
@@ -317,7 +322,10 @@ func _pose_bear(since: float, t: float) -> void:
 		hung = roll * hung
 	_straw_bear.transform = Transform3D(hung * Basis.from_scale(Vector3(BEAR * (2.0 - squash), BEAR * squash, BEAR * (2.0 - squash))), foot)
 	# The rope: taut to the bear's head, then a loose end under the helicopter.
-	var low := _straw_bear.transform * Vector3(0.0, 9.3, 0.0) if since <= 0.0 else fly - Vector3(sin(t * 9.0) * 1.2, ROPE * 0.6, 0.0)
+	var low := _straw_bear.transform * Vector3(0.0, 9.3, 0.0)
+	if since > 0.0:
+		var whip := smoothstep(0.0, 0.35, since)  # it springs up from where it parted
+		low = fly - Vector3(sin(since * 9.0) * 1.6 * whip, lerpf(ROPE + 0.7 * BEAR, ROPE * 0.6, whip), 0.0)
 	var pull := fly - low
 	_rope.transform = Transform3D(Basis(Vector3(0.45, 0.0, 0.0), pull, Vector3(0.0, 0.0, 0.45)), low)
 

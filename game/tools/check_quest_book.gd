@@ -535,6 +535,13 @@ func _play_now(f: Dictionary) -> void:
 	_expect(got[1]["kind"] != got[2]["kind"] and got[1]["kind"] != got[0]["kind"], "PLAY NOW: among equals another kind: %s" % [got.map(func(o: Dictionary) -> String: return o["kind"])])
 	for i in range(1, got.size()):
 		_expect(PlayNow.worth(got[i]) <= PlayNow.worth(got[i - 1]), "PLAY NOW: %s before a fuller one" % got[i - 1]["id"])
+	# The rally keeps no count of jobs, only its best times: never driven it goes before a finished mission.
+	var r0 := f.duplicate(true)
+	r0["entries"].append((f["entries"][0] as Dictionary).merged({"id": "rally_karowa", "group": "rally"}, true))
+	for driven: bool in [false, true]:
+		r0["rally"] = {"driven": driven}
+		var row: Array = PlayNow._pool(QuestBook.tabs(r0), Vector2.ZERO).filter(func(o: Dictionary) -> bool: return o["id"] == "job_rally")
+		_expect(row.size() == 1 and float(row[0]["played"]) == float(driven), "PLAY NOW: a rally %s counts as %s" % ["driven" if driven else "never driven", row])
 	# Finished ones step back, and with nothing else on offer the plain jobs still come.
 	var h0 := f.duplicate(true)
 	h0["jobs"]["rave"] = 1
