@@ -584,7 +584,7 @@ def selftest_rules() -> list:
         for item, now in ((used, with_parents([str(used.path)])), (rebuilt, opened), (swapped, opened)):
             expect(f"stays, judged again: {item.path.name}",
                    remove(places, item, OpenNow(lambda now=now: now))[0] == "stays" and item.path.exists())
-            item.path.unlink()
+            item.path.unlink(missing_ok=True)
 
         # A clean-up folder that was moved to another disk and linked back.
         moved = base / "disk2"
