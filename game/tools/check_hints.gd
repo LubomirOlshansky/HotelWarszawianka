@@ -59,7 +59,7 @@ func _initialize() -> void:
 		quit(1)
 
 
-## Answering the ring leaves the call gap alone, and refusing the offer still teaches the phone.
+## Refusing Kebabulo's invite still teaches the phone, where he can be called back.
 func _offer_refusal() -> void:
 	var game := Main.new()
 	var hud := Hud.new()
@@ -79,11 +79,12 @@ func _offer_refusal() -> void:
 	root.add_child(t.dialogue_node)
 	t._beacon = Node3D.new()
 	t.add_child(t._beacon)
-	_expect(t.ring() and hud.press_card(0) and t.phase == Main.Activity.Phase.OFFER, "AS05: answering shows Kebabulo's offer")
-	_expect(hud.press_card(1) and t.declines == 1 and hud.messages.declines == 0,
-			"AS05: NOT NOW saves an explicit refusal without extending the call gap")
+	_expect(t.ring() and t.phase == Main.Activity.Phase.RING and not t.poster.is_empty(), "AS05: Kebabulo's invite is up")
+	hud._call_t = Hud.INVITE_GRACE  # no press counts in its first instant
+	_expect(hud.press_card((t.poster["go"] as Array).size()) and t.idle() and t.declines == 1 and hud.messages.declines == 1,
+			"AS05: the X on his invite saves an explicit refusal and spaces the next call")
 	game._hints_frame(Hints.GAP + 0.2)
-	_expect(game.hints.current == "phone", "AS05: the phone tutorial follows the refused offer in free driving")
+	_expect(game.hints.current == "phone", "AS05: the phone tutorial follows the refused invite in free driving")
 	t.dialogue_node.free()
 	t.free()
 	game.car.free()
@@ -129,7 +130,7 @@ func _words() -> void:
 
 ## Free driving, nothing going on.
 func _free(more := {}) -> Dictionary:
-	var f := {"context": Messages.FREE, "card": false, "flying": false, "speed": 10.0, "stalled": 0.0, "in_ring": false,
+	var f := {"context": Messages.FREE, "card": false, "flying": false, "flew": false, "speed": 10.0, "stalled": 0.0, "in_ring": false,
 			"heli_call": false, "heli_shown": true, "climbed": false, "land_near": false, "earned": false, "map_open": false}
 	f.merge(more, true)
 	return f
@@ -138,10 +139,14 @@ func _free(more := {}) -> Dictionary:
 ## A HUD that shows its coach only when `shown` is set (the messages director may drop a request).
 class StubHud extends RefCounted:
 	var shown := false
-	func spotlight(_t: String, _w: String, _life := 7.0) -> void:
-		pass
+	var asked := ""
+	var other := ""  # another cue's words in the one slot
+	func spotlight(_t: String, w: String, _life := 7.0) -> void:
+		asked = w
 	func spotlight_target() -> String:
-		return "car" if shown else ""
+		return "car" if shown or other != "" else ""
+	func spotlight_words() -> String:
+		return other if other != "" else (asked if shown else "")
 	func spotlight_off() -> void:
 		shown = false
 
@@ -164,6 +169,13 @@ func _dropped_coach() -> void:
 	hud2.shown = true
 	h2.tick(0.2, f, hud2)
 	_expect(id2 != "" and int(h2.seen.get(id2, 0)) == 1, "a coach that shows is counted once")
+	var h3 := Hints.new()
+	var hud3 := StubHud.new()
+	h3.tick(0.2, _free({"context": Messages.QUEST}), hud3)
+	var id3 := h3.tick(0.2, f, hud3)
+	hud3.other = "Request a helicopter rescue in QUESTS."
+	h3.tick(0.2, f, hud3)
+	_expect(id3 != "" and int(h3.seen.get(id3, 0)) == 0, "another cue on screen does not count as the hint")
 
 
 func _decide() -> void:
@@ -259,7 +271,7 @@ func _decide() -> void:
 	h = Hints.new()
 	_expect(h.tick(0.2, _free({"heli_call": true, "heli_shown": false}), null) == "", "no HELI hint while the chip is hidden")
 	_expect(h.tick(0.2, _free({"heli_call": true}), null) == "heli", "HELI on a roof call by car")
-	h.tick(0.2, _free({"heli_call": true, "flying": true, "climbed": true}), null)
+	h.tick(0.2, _free({"heli_call": true, "flying": true, "flew": true, "climbed": true}), null)
 	_expect(h.current == "", "the HELI hint goes at the take-off")
 	_expect(h.did.has("flown"), "the flight is noted")
 	# Bartek's TESŁO (story chapter 3): HELI before his call to a player who never flew, once;
@@ -271,7 +283,7 @@ func _decide() -> void:
 	_expect(Hints.TARGETS.get("tesla", "") == "heli", "the TESŁO hint rings the HELI chip")
 	h.tick(0.2, _free({"tesla_next": true, "flying": true}), null)
 	_expect(h.current != "tesla", "the TESŁO hint goes at the take-off (the climb pad may follow)")
-	h.tick(0.2, _free({"tesla_next": true, "flying": true, "climbed": true}), null)
+	h.tick(0.2, _free({"tesla_next": true, "flying": true, "flew": true, "climbed": true}), null)
 	_expect(h.tick(0.2, _free({"tow_call": true}), null) == "", "the TESŁO hint shows once")
 	h = Hints.new()
 	h.did["flown"] = 1
@@ -286,11 +298,15 @@ func _decide() -> void:
 	_expect(EvTow.story_next(arc, {}) and not EvTow.story_next({}, {}), "his chapter is next once the two before it are done")
 	# The first flight: the climb pad until it is used; then "land" near the person.
 	h = Hints.new()
-	_expect(h.tick(0.2, _free({"flying": true}), null) == "climb", "the climb pad on the first flight")
-	h.tick(0.2, _free({"flying": true, "climbed": true}), null)
+	_expect(h.tick(0.2, _free({"flying": true}), null) == "fly", "hanging still on the first flight: how to fly on")
+	# The borrowed flight flew on with the stick let go; the player's own hovers, and the hint says it.
+	var fly_words := h.words("fly").to_lower()
+	_expect(fly_words.contains("hover") or fly_words.contains("zawis"), "the first flight says letting go hovers: %s" % fly_words)
+	_expect(h.tick(0.2, _free({"flying": true, "flew": true}), null) == "climb", "then the climb pad, once it moves")
+	h.tick(0.2, _free({"flying": true, "flew": true, "climbed": true}), null)
 	_expect(h.current == "", "the climb hint goes once the pad is used")
 	_expect(h.tick(0.2, _free({"flying": true}), null) == "", "the climb hint shows once")
-	_expect(h.tick(0.2, _free({"flying": true, "land_near": true}), null) == "land", "land by the person, near")
+	_expect(h.tick(0.2, _free({"flying": true, "flew": true, "land_near": true}), null) == "land", "land by the person, near")
 	h.tick(0.2, _free({"flying": true, "land_near": false}), null)
 	_expect(h.current == "", "the land hint goes at the pick-up")
 	# Build 20 (Astra B-10): a roof pick-up is a low hover, not a landing (a roof refuses CAR), so the
@@ -305,6 +321,7 @@ func _decide() -> void:
 	h = Hints.new()
 	_expect(h.tick(0.2, _free(), null) == "", "no minimap hint before any pay")
 	_expect(h.tick(0.2, _free({"earned": true, "context": Messages.QUEST}), null) == "", "no minimap hint during a job")
+	_expect(h.tick(0.2, _free({"earned": true, "invited": true}), null) == "", "no minimap hint while Kebabulo's job is offered")
 	_expect(h.tick(0.2, _free({"earned": true}), null) == "minimap", "the minimap after the first pay")
 	h.tick(0.2, _free({"earned": true, "map_open": true}), null)
 	_expect(h.current == "" and h.did.has("map"), "the minimap hint goes when the map opens")
@@ -466,6 +483,18 @@ func _title() -> void:
 		var view := Rect2(Vector2.ZERO, Vector2(screen))
 		_expect(view.encloses(card) and view.encloses(bar) and not card.intersects(bar), "%s: card %s and bar %s apart, on screen" % [tag, card, bar])
 		_expect(bar.size.y >= UiKit.HIT_MIN * pt - 0.5, "%s: the bar is %.0f pt tall" % [tag, bar.size.y / pt])
+		# F 2026-12-26: the bar says what is loading. Every phase has its words, and they fit beside the aside.
+		for ph: String in t.PHASES:
+			t.phase_name = ph
+			for waits: bool in [false, true]:
+				t.queued = waits
+				t._shown = 0.995
+				t._set_prompt()
+				_expect(t.stage_text() != "" and t._prompt.autowrap_mode == TextServer.AUTOWRAP_OFF
+						and t._prompt.get_rect().end.x <= t._aside.position.x, "%s: phase %s: '%s' and '%s' fit the bar" % [tag, ph, t._prompt.text, t._aside.text])
+		t.phase_name = ""
+		t.queued = false
+		t._set_prompt()
 		var before: String = t.tip_text()
 		t._input(_tap(card.get_center()))
 		_expect(t.tip_text() != before and not t.queued, "%s: a tap on the card shows the next tip and keeps no start" % tag)
@@ -634,7 +663,11 @@ class TipsHud extends Object:
 	var tips_off := false
 	var tips_replay := false
 	var _on := ""
-	func spotlight(t: String, _w: String, _l := 7.0) -> void:
+	var _words := ""
+	func spotlight_words() -> String:
+		return _words if _on != "" else ""
+	func spotlight(t: String, w: String, _l := 7.0) -> void:
+		_words = w
 		_on = t  # shown at once (hints.gd counts a hint once it is on screen, hunt 14 Dec)
 	func spotlight_off() -> void:
 		_on = ""

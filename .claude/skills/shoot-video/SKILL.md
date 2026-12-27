@@ -6,6 +6,40 @@ argument-hint: "[reel|trailer|site] [shot names]"
 
 # Shooting video of the game
 
+**Quality, first of all (F, 2026-12-21 and 22; wins over any older line or example below):** every take F gets is `--quality=max` on the Mac, never Experimental,
+Ultra or High, never a cloud render. Drawn at full size: viewport 1080x1920 (the window may be half), `--lines=1920`, `AW_SS=2` (double drawing; so far only the still-reel rig and the night reel's rig read it),
+`--rendering-method forward_plus`. A take is good only if its log says `×1` and the full image size: 37 clips were once filmed at half size unseen.
+Keep a lossless master (libx264rgb -qp 0) and encode **once** at the end: CRF 14 or lower, veryslow, maxrate 23M. Still-shot reels are
+filmed by `python3 -I tools/still_place.py take` (skill `still-reel` step 5), from main only: it refuses a checkout whose place isn't merged whole.
+Lock the weather, freeze the clock, and see that the sun is out. Picture and sound start in the first second.
+
+## Which reel is it, and its page (before any shot)
+
+| Type | What it is | Length | The first second | Leads |
+| --- | --- | --- | --- | --- |
+| place | one fixed camera, the city lives in it | about 8 s | the hero already moving | `still-reel`, `reel-life` |
+| event | New Year, a rave, a rally: short shots from different sides | 10 s, at most 12 | the best shot of all | this skill |
+| night, music | a drive or lights to a song | the piece of the song | a place everyone knows, the car in it | this skill |
+| gameplay | one mission told as a joke | 12 to 14 s | the odd thing itself, not the way to it | this skill |
+| before-after | the same camera, old and new | 5 to 14 s | the newest picture for a moment, then the oldest | this skill |
+
+One page in the ledger folder before the first take, because these are what F sent back most (`docs/research/2026-12-26-reel-rounds.md`):
+
+1. **The idea in one sentence** that a friend gets without help. An event passes the test in `../still-reel/ideas.md`: it really happens there.
+2. **The first second**: which shot, what moves, what is heard, by what is Warsaw known. The best shot goes first, not last.
+3. **Shot list with seconds** that add up to the length. Neighbours differ: near and far, street and above, light and dark.
+4. **F's words**, each one a line to tick, and a list **"F liked"**. What is on it stays as it is in every later version; a change nobody asked for is a fault.
+5. **Close to the lens**: every car, person, sign or front taller than a tenth of the picture in any shot. A still of each beside a photo of the real
+   thing, **before filming**. A stack of boxes is remodelled or the camera goes back. Cars, people and props may be film models behind a flag
+   (`--film-car`); houses and streets never are (place-first rule below).
+
+**Draft first, film second.** The draft is cheap and says "draft". The Mac films at Max only after F's yes to the draft: finals filmed before it were
+filmed again. All fixes go into one new version, not one version per note. Every draft and film passes skill **`reel-check`** first.
+
+**A rig never takes a car away in the picture.** Clear the road before the used part starts; after that a car in the way that is on screen
+(`traffic.on_screen`) stays, and the rig prints it so that the take counts as spoilt. Or film with `--no-traffic` and pose the cars. The night
+reel's rig cleared 120 m of road in every picture, and a van was gone at 0:21 in two finals.
+
 The picture always comes from the game itself, rendered offline with Godot's Movie Maker
 (`--write-movie`), so the game's own frame rate never shows in the clip. It does NOT prove the picture moved: Experimental takes stall at random on the start camera and Movie Maker repeats that frame (about one take in two at 1080x1920 on 2026-11-22); clip.sh fails such a take and retries it by itself. Art that
 is not the game (the logo, the end card, the background) is drawn in code: `tools/reel/card.html`,
@@ -47,7 +81,7 @@ READY places only. In short:
 
 ```zsh
 tools/clip.sh NAME WxH SECONDS [--fps=30] [--skip=4] [--preview] [--grade=d] [--retries=2] -- GAME FLAGS
-tools/clip.sh bridge 1080x1920 3 -- --at=560,-770 --heading=52 --demo --time=dusk --pitch=-28 --size=60 --nohud --no-touch --quality=experimental --lines=1920
+tools/clip.sh bridge 1080x1920 3 -- --at=560,-770 --heading=52 --demo --time=dusk --pitch=-28 --size=60 --nohud --no-touch --quality=max --lines=1920
 ```
 
 Out: `build/clips/NAME.mp4` (CRF 14 master, no audio), `NAME-sheet.png` (8 frames), `NAME.log`.
@@ -66,6 +100,9 @@ shot needs something it can't do, add it to clip.sh instead of writing a render 
   "governor: view back in (65 m)" and the take showed a dark sky instead of the stadium.
 - **Judge the written PNG or MP4, never the live window.** The first seconds on screen are the skip
   (loading), and actors placed at launch (the promo heli, trams) may not be in frame yet.
+- **Rain in a shot**: add `--film-rain` to `--weather=rain --wet-hold=0.45,1` (Max only). The game's
+  own rain is flat streaks on the picture, the same from every angle; the filming rain has real drops.
+  Add `--film-splash` too: spray and wet tracks from the wheels, stronger where a puddle lies.
 - **Look at a middle frame before encoding** (clip.sh's sheet does this): rain keeps every frame
   different, so a wrong view passes the md5 freeze guard.
 - **Re-bake before a `--prebuilt` shot after any map change** (bake_sectors.py, then bake_city.gd),
@@ -73,7 +110,7 @@ shot needs something it can't do, add it to clip.sh instead of writing a render 
 - **One Godot on the Mac at a time**, including stills; tell the next thread when the Mac is free.
 SECONDS and --skip are whole seconds. **Always pass `--lines=` equal to the video height** (`--lines=1920` for
 Reels): the style draws a fixed line count (Sharp 480), so a tall frame without it is blown-up blocks.
-Also pass `--governor=off`: otherwise the frame governor drops Experimental to Ultra mid-render.
+Also pass `--governor=off`: otherwise the frame governor drops the quality mid-render.
 Use a flag ARRAY in zsh (`Q=(--nohud ...)`), never a string, or the flags are silently dropped. `--preview` renders at half size and High for framing rounds.
 **Reels are 30 fps** (F, 2026-11-21: "for Instagram we need 30 only"): leave `--fps` at 30; 60 only for a trailer
 that F asked for in 60. **One Godot on the Mac at a time** (ask the coordinator who holds the Mac); run each
@@ -86,7 +123,7 @@ Flags that make shots (full table: `grep '^| \`--' docs/archive/DEVELOPMENT-full
 `--heli --heli-alt=M --heli-stick=X,Z` the helicopter flying one way; `--cam=X,Y,Z --yaw --pitch
 --size` a fixed camera (car hidden unless `--cam-car`); `--size=M` the view height in metres
 (portrait shows 9/16 of that across); `--time=day|dusk|night|dawn|live --clock=HH:MM
---date=YYYYMMDD --weather=rain`; `--nohud --no-touch --no-ghost`; `--quality=experimental`;
+--date=YYYYMMDD --weather=rain`; `--nohud --no-touch --no-ghost`; `--quality=max`;
 `--sectors=all` for wide views (about 5 GB a process); `--palace-lights=gold`.
 
 Known spots: Marszałkowska to the Palace `--at=-1113,-263 --heading=160`; the Palace from above
@@ -99,7 +136,7 @@ heading about 52°; Wola towers `--at=-2610,395 --heading=270 --yaw=90 --pitch=-
 Shots F accepted (copy these, don't rediscover them):
 - **Teaser 5, Stadion Narodowy at night with the helicopter** (v2, 2026-11-22):
   `--cam=1145.4,-22.9,-296.0 --yaw=139.2 --pitch=-16.4 --size=485.5 --at=1480,-790 --game-clock
-  --clock=20:49 --date=20261120 --promo-heli=684,33,1226,-133,24,1.0,3 --quality=experimental`, skip 8 s,
+  --clock=20:49 --date=20261120 --promo-heli=684,33,1226,-133,24,1.0,3` (shot at Experimental then, Max now), skip 8 s,
   7 s, `--grade=d`. `--at` keeps the car off the river (it spawns under the camera otherwise).
 - **Teaser 4, the palm at Rondo de Gaulle'a**: `--cam=-178.5,260.8 --yaw=237.2 --pitch=-27.6 --size=117.3
   --date=20261120 --clock=15:20 --season=summer --promo-at --scoot-gang`. A Promo Mode VIEW is the whole
@@ -113,7 +150,7 @@ Shots F accepted (copy these, don't rediscover them):
 
 | Use | Size | Encode |
 | --- | --- | --- |
-| Instagram Reels, Shorts, TikTok | 1080x1920 (9:16), 30 fps | H.264 High, yuv420p, CRF 17-18, maxrate 14M, AAC 48 kHz 192k stereo, `+faststart`, max 90 s for Reels |
+| Instagram Reels, Shorts, TikTok | 1080x1920 (9:16), 30 fps | H.264 High, yuv420p, CRF 14 or lower, maxrate 23M, AAC 48 kHz 192k stereo, `+faststart`, max 90 s for Reels |
 | Feed post | 1080x1350 (4:5) | same |
 | Trailer, YouTube | 1920x1080, 30 or 60 fps | same, CRF 16 |
 | Site loop | 1920x1080 and 720x900 phone crop | H.264 CRF ~26 no audio + VP9 webm (the website thread's recipe) |
@@ -123,10 +160,13 @@ Shots F accepted (copy these, don't rediscover them):
 x 60-960, y 250-1500. The grid crop of the profile shows the centre 1080x1440 (3:4): keep the
 logo there too, and pick the end card as the cover.
 
-**What works in a Reel:** motion in the very first frame (no logo, no fade from black), a cut on
-every beat or two (0.5-1 s shots), sound on (music with a hit at the reveal), the payoff in the
-last 1.5-2 s, and an ending that loops back into the first frame. A teaser shows places and mood,
-not systems: no HUD, no missions or characters, no menus.
+**What works in a Reel:** motion and sound in the very first frame (no logo, no fade from black), cuts on the beat, a payoff in the
+last 1.5-2 s, no fade-out, and an end that runs into the first frame. A cut is smooth when the camera goes through it at full speed in the
+same direction; a camera that brakes at the end of every shot looks torn (New Year, version 6). A teaser shows places and mood: no HUD, no menus.
+
+**Words and sound, the house way:** Pixelify Sans, white with a dark edge, on the right, first line at y 1125 (Karowa summer); subtitles 46 px; long enough to
+read twice; the place is named. Its 5, B, C and Z are misread: look at each. If F adds the song's words in Instagram, leave them out. Offer two
+pieces of music, engines quiet or off, and a shout or joke louder than the music.
 
 ## Logo and end card
 
@@ -144,12 +184,6 @@ badge rules do not cover TestFlight or open testing). Real platform names only a
 
 ## Check before showing F
 
-1. Look at every clip's sheet: horizon level, the car visible, no streaming holes, no grey proxy
-   blocks, no ghosting, light right for the time.
-2. Contact sheet of the cut (`ffmpeg -i OUT.mp4 -vf "fps=6,scale=180:-2,tile=10x3" -frames:v 1 sheet.png`) and
-   `ffprobe` the streams: 1080x1920, 30 fps, h264 + aac 48 kHz.
-   **Frozen-frame check on every take** (a 30 s palm take came out static after 6 s and the sheet hid it):
-   `ffmpeg -i TAKE.mp4 -vf "mpdecimate=hi=256:lo=64:frac=0.1,showinfo" -f null - 2>&1 | grep -c "Parsed_showinfo.*pts_time"`
-   must be close to the frame count (30 s at 30 fps = 900); far below means re-shoot, never deliver.
-3. Show F the draft (attach the MP4) before calling it final; name what only his phone shows
-   (how Instagram's UI covers it, the sound).
+Each take: its sheet (horizon, car visible, no holes, no grey proxy blocks, light right for the time). clip.sh fails a frozen take by itself; for a take made
+another way run `tools/reel_check.py` on it. The cut, draft or final: skill `reel-check`, all of it. Then attach the MP4 and name what only his phone
+shows (Instagram's buttons over it, the sound).

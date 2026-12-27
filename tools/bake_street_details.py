@@ -22,6 +22,7 @@ import hashlib
 import json
 import math
 import os
+from pathlib import Path
 import sys
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
@@ -76,10 +77,12 @@ RONDO_SHELTER_OFF = 5.0  # along the island from the bench
 LANDMARK_CLEAR = 6.0
 # Props: footprint radius (m), own-kind spacing (m), poster/awning colours.
 RADIUS = {"kiosk": 2.2, "stall": 1.9, "cafe": 1.7, "planter": 0.9, "column": 1.2, "bollards": 1.0, "ball_bollard": 0.12,
-          "cart": 1.4, "post": 0.5, "ticket": 0.7, "bench": 1.0, "heater": 0.45, "shelter": 2.2}
+          "cart": 1.4, "post": 0.5, "ticket": 0.7, "bench": 1.0, "heater": 0.45, "shelter": 2.2,
+          "parking_sign": 0.12, "meter": 0.25}
 SPACING = {"kiosk": 250.0, "stall": 250.0, "column": 150.0, "cart": 400.0}
 SOLID = ("kiosk", "stall", "cart")
-KINDS = ["kiosk", "stall", "cafe", "planter", "column", "bollards", "ball_bollard", "cart", "post", "ticket", "bench", "heater", "shelter"]
+KINDS = ["kiosk", "stall", "cafe", "planter", "column", "bollards", "ball_bollard", "cart", "post", "ticket", "bench", "heater", "shelter",
+         "parking_sign", "meter"]
 # A stop kit on a tram island (a platform with no mapped shelter) carries this colour: the prop
 # stands on the slab (street_details.gd: map_builder.platform_top). Marszałkowska pass, 2026-11-02.
 ON_PLATFORM = "platform"
@@ -95,6 +98,7 @@ POSTERS = ["#e07a5f", "#9db4d8", "#e8d36a", "#81b29a", "#e8a6b8"]
 AWNINGS = ["#e63946", "#2a9d8f", "#ffd23f"]
 MAX_ITEMS = 900
 MAX_SECTOR = 85  # the placer stops here; the stop kits may add a few more, up to the loader's 100
+MAX_SECTOR_WITH_KITS = 100
 SECTOR = 512.0
 PROBE_FROM, PROBE_TO, PROBE_STEP = 1.5, 8.0, 0.5
 STOP_REACH = 40.0
@@ -116,7 +120,7 @@ def src_hash(data):
     h = hashlib.sha1()
     for k in SRC_KEYS:
         h.update(json.dumps(data.get(k), separators=(",", ":"), sort_keys=True).encode("utf-8"))
-    bollards = [at for area in point_fixes(data).values() for at in area.get("bollards", [])]
+    bollards = [at for area in point_fixes(data).values() for at in area.get("bollards", []) + area.get("furniture", [])]
     h.update(json.dumps(bollards, separators=(",", ":")).encode("utf-8"))
     return h.hexdigest()
 
@@ -175,13 +179,13 @@ class Placer:
                     return False
         return True
 
-    def clear(self, kind, x, z, skip=()):
+    def clear(self, kind, x, z, skip=(), sector_limit=MAX_SECTOR):
         if self.excluded(x, z):
             return False
         if len(self.items) >= MAX_ITEMS:
             return False
         key = (int(x // SECTOR), int(z // SECTOR))
-        if self.sector.get(key, 0) >= MAX_SECTOR:
+        if self.sector.get(key, 0) >= sector_limit:
             return False
         if self.solids.blocked(x, z, RADIUS[kind] + 0.15, skip=skip) is not None:
             return False
@@ -571,13 +575,26 @@ def zielona_planters(pl):
     return n
 
 
+def beside_of(area):
+    """`bollards_beside`: solids an area's posts stand right next to on purpose (behind a kerb, off a
+    parked bumper); that area's own check keeps them out of the lanes and the cars."""
+    return tuple(filter(None, area.get("bollards_beside", "").split(", ")))
+
+
 def bake(data):
+    import marszalkowska_ground
+
     pl = Placer(data)
     for area in point_fixes(data).values():
+        beside = beside_of(area)
         for x, z in area.get("bollards", []):
-            if not pl.clear("ball_bollard", x, z):
+            if not pl.clear("ball_bollard", x, z, skip=beside):
                 raise ValueError(f"authored bollard at {x},{z} does not fit on the pavement")
             pl.add("ball_bollard", x, z, (0.0, 1.0))
+        for x, z, kind, fx, fz in area.get("furniture", []):   # (fx, fz): the way its front looks
+            if not pl.clear(kind, x, z, skip=beside):
+                raise ValueError(f"authored {kind} at {x},{z} does not fit on the pavement")
+            pl.add(kind, x, z, (-fx, -fz))
     rondo_items(pl)
     roads = corridor_roads(data)
     for ch, r in roads:
@@ -608,6 +625,7 @@ def bake(data):
     stops = stop_kits(pl, roads) + platform_kits(pl, roads) + tram_island_kits(pl)
     square_terraces(pl)
     zielona_planters(pl)
+    marszalkowska_ground.add_street_details(pl, MAX_SECTOR_WITH_KITS)
     items = sorted(pl.items, key=lambda i: (i[1], i[2], i[0]))
     return items, stops
 
@@ -632,6 +650,12 @@ def main(argv):
     with open(out, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
         f.write("\n")
+    if os.path.abspath(out) == OUT:
+        import bake_furniture
+        previous = {key: data.get(key) for key in bake_furniture.FIELDS}
+        bake_furniture.apply(data, Path(path).parent)
+        if any(data[key] != previous[key] for key in bake_furniture.FIELDS):
+            bake_furniture.write_map(Path(path), data)
     print("street details: %d items (%s), %d stop kit pieces -> %s" % (len(items), ", ".join("%s %d" % kv for kv in sorted(counts.items())), stops, out))
 
 

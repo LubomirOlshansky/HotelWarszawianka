@@ -1,16 +1,5 @@
 {
  "source": "Circle Back 41370c6 art/CircleBack-Audio.json (the owner's cue sheet): spoken lines and speakers; Polish captions from src/i18n.js",
- "voices": {
-  "hr": "Elaine Park",
-  "ma": "Nina Ford",
-  "risk": "Omar Shah",
-  "intern": "June Bell",
-  "md": "Martin Hale",
-  "legal": "Bea Costa",
-  "it": "Elijah Brooks",
-  "trading": "Priya Lane",
-  "ops": "Leo Vega"
- },
  "dialogue": [
   {
    "id": "vo_01",

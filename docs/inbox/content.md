@@ -5,7 +5,7 @@ note's date, its pull request, the line). Sorted into lanes by keyword, so a lin
 lane: move it. A lane's thread takes from here: fix it (its change note says `fixed:`), move it to
 `docs/BACKLOG.md` as an item, or strike it as stale (`~~line~~ stale, date`). Rules: `docs/inbox/README.md`.
 
-## Open (190)
+## Open (640)
 
 - 2026-11-12 (#687): with the PRZYSTAŃ pill on, a call from Szymek taken inside the pill's 45 m leaves the pill up through the call, the offer and the way (a press does nothing then) until the grid; left as it was, the old script did the same
 - 2026-11-12 (#679): a debug run on the phone cannot say why a launch stalls (the log has no clock, and nothing is printed when the app loses the focus or is paused); the device run used a test-only patch of `boot.gd` for it (a clock line every 2 s from its own thread, frame gaps over half a second, focus and pause notices), kept at `/mnt/project-files/architecture/boot-diag.patch`, to be made a debug-only flag if a hang is reported
@@ -197,3 +197,453 @@ lane: move it. A lane's thread takes from here: fix it (its change note says `fi
 - 2026-11-29 (#1212): nothing new
 - 2026-11-30 (#1231): Dom Poselski is an office block; washed with floodlight it read as a cream outline round lit panes, so it stays unlit (the plan listed it)
 - 2026-11-30 (#1237): phone check owed: 15zznbal (the 03:00 look on the iPhone 16 Pro Max, the Samsung A56 and the Nothing)
+- 2026-11-23: the log now says `stuck offer held back` with the button's owner when the offer is due and the button is taken
+- 2026-11-25 (#1071): the "radio off at start" cause was not reproduced by reading; the safeguard retunes the day default while the player has not picked a station (needs the phone: PHONE-CHECK radio at first launch)
+- 2026-11-30 (#1242): PHONE-CHECK uses four row ids twice (3e, 3f, 3g, 15zy); 15zzcrown was renamed to 15zzcrownsign for the UNIT and Skyliner row
+- 2026-11-30 (#1253): the office-chair race's kick feel makes a bend cost by the slide, never the wall, so a player who never lifts is as fast as a careful one; tune on the phone (PHONE-CHECK 15zzchairs)
+- 2026-11-30 (#1243): a hang during the quit join after the session ended in order is only in the log (the checkpoint is gone by then); a `stall` still goes out if the wait ends
+- 2026-11-30 (#1255): switching a fixed look by hand (N in a test run without the game clock) changes the night clock's phase at once while the look blends over 2 s (Dusk to Night drops the offices at the blend's start); test runs only (docs/architecture/night.md section 4)
+- 2026-11-30 (#1246): making `gate` a required check on main is still F's repository setting (TD-43's second half)
+- 2026-11-30 (#1250): the phone's stream soak with TD-26 is not measured yet (device run, `--prebuilt --stream-soak=6 --stream-log`)
+- 2026-12-01: PT-67 (S3, tools, suspect) on the title path the editor's remote debugger drops the game ("Packet too large")
+- 2026-12-01: PT-68 (S2, content, suspect) after a long Tajny opening Szymek and the kino friend ring before Kuba; held calls jump the chapter order
+- 2026-12-01: PT-72 (S3, content) the first DEV → CHAIRS press is refused silently (refuse_busy)
+- 2026-12-01: PT-73 (S3, content, suspect) stale QUESTS / HUD step texts in the Tajny race back and the drag
+- 2026-12-01: the Novotel's east-face entrance and the new rondo-front canopy both carry NOWOTEL; check against photos which is the main door
+- 2026-12-01: `dtc` is 14271 triangles now (budget was 2250); check the phone's frame there
+- 2026-12-01 (#1262): 53 scenic pins have no in-map route under the current 60 m snap rule, including Skwer Karoliny Lanckorońskiej, Park Skaryszewski and three unnamed beach pins
+- 2026-12-01 (#1262): activity routes can fall back to a straight [car, ring] line that the full map draws as dots
+- 2026-12-03: the map's rail platform and street-mark layers sit 4 to 10 mm apart in places (not seen to flicker with the ortho camera; MeshProbe counts them)
+- 2026-12-03: PT-64 parked as a question for F (QUESTIONS.md); PT-65 still needs a Mac run; the stadium and boat access lanes (PT-63) need their own map thread
+- 2026-12-03 (#1274): at the default 30° camera, streets behind tall buildings (Aleje Jerozolimskie by the Centrum and Centralna tram stops) show the car only inside the see-through circle; at 50° the whole avenue shows (docs/design: comfortable-city plan, step 1)
+- 2026-12-03: Astra + Opus consilium on F's aerial: our asphalt and pavement were ~215 brightness levels apart, the real ones ~35; the city's cream `paving` (#ddd6c8) and near-black lots in shade are a city-wide question for the empty-ground plan
+- 2026-12-03: the forecourt's planter boxes, bollards and taxis are not drawn yet (area pass PR A, Centralna ring)
+- 2026-12-03 (#1287): the office-chair race's card still shows the gap at the runner-up's instant speed and AGAIN arms under a tapping thumb (critique-2 items 13 and 14, for the card's PR)
+- 2026-12-03 (#1322): the office-chair race has no QUESTS row, icon or COTAM invite yet (chair-race.md 13.3; left for PR 3b with the ghost, the medal laps and the skins)
+- 2026-12-03 (#1306): in the office-chair race an espresso is a passing aid, so the faster hand stuck behind wins more in STAŻ and gentle (decent +15 points before the bots were moved); real hands from the phone should say whether that is fun or a crutch (PHONE-CHECK 15zzchairs2b)
+- 2026-12-03 (#1306): Brajan's blocking and Marek's phone call (chair-race.md 13.2 D, the bots' own rules) are not built; they wait for F's session on 2b
+- 2026-12-03 (#1315): the office-chair race's crowd and coworker sprites are drawn in code at about 10 x 16 px; on the phone they may want a PixelLab pass (PHONE-CHECK 15zzchairs2c)
+- 2026-12-03 (#1312): the new types (bars instead of mesh, the 65 photo types) show only in the typed and panels looks; the classic look draws every untagged fence the same, so testers see no change from them until the typed look ships.
+- 2026-12-03 (#1312): the chain_link and fence_plain guesses are mixed too (of 32 seen: 10 steel bars, 9 site hoardings, 5 street railings, 4 wire netting, 4 other); no single rule fits, so they need the street sweeps, not a citywide retype.
+- 2026-12-03 (#1312): the palette has no green-painted bar fence (10 of the 65 photos); they are drawn as the dark bars for now.
+- 2026-12-03 (#1318): Several Filtry service elevations and the ordinary-night lighting are screened in the available reference photos.
+- 2026-12-03 (#1278): the shortcut driver gives up on cutting across the Centralna area from Rondo ONZ after 60 s, 183 m from its middle (onz_kemal; the box belongs to the Centralna thread)
+- 2026-12-03 (#1367): The Arkada letters and tenant panel need independently timed lighting for their real closing hours.
+- 2026-12-03 (#1405): the green entrance strip at Grzybowska 81 needs a timed LED material to switch off after 01:00
+- 2026-12-03 (#1405): the riverside billboard and shop letters need shared timed lighting for the 01:00 and shop closing cutoffs
+- 2026-12-03 (#1308): Godot's iOS driver has no pressesCancelled handler, so a key cancelled by the system (not a focus loss) could stay held; watch for it on the Mac
+- 2026-12-03 (#1360): the institute’s available night photograph shows event lighting. Its ordinary evening lighting is still unverified.
+- 2026-12-03 (#1317): 46 queue and list rows are only partly built (one building of a group, or photo street fronts only), listed as "Partly done" in the tracker
+- 2026-12-03 (#1317): the queue rows' `now:` lines are stale for most rows 1-58 (built but still "generic"); the tracker reads the sites instead
+- 2026-12-03 (#1311): the map's north-east corner (Nowe Miasto north, Park Fontann, Wileński, Ząbkowska, Koneser) is still outside the map; plan in docs/design/ne-corner.md
+- 2026-12-03 (#1316): the open PRs that still add rows to PHONE-CHECK.md or QUESTIONS.md must move them to the new folders (the coordinator hands that out); the PHONE-CHECK "Mac gate" header and F's answers still edit the big files by hand
+- 2026-12-03 (#1398): the eastern edge crosses Willa Feliksa Świętochowskiego and the northern edge crosses the northwest Brechta wing. Both are parked.
+- 2026-12-03: PT-78, the car can drive down Rondo Dmowskiego's open metro stairwells (fix in its own pull request)
+- 2026-12-03 (#1280): other questlines still resume by a "Dokończymy?" call, not by themselves; auto-resume for every chapter run is a design call for F
+- 2026-12-03 (#1302): no "wrong way" / "other side" hint yet (guidance edge cases 2 and 12); roundabout exits only for edges named "Rondo …"
+- 2026-12-03 (#1302): the turn hint and the quiet arrow are unchecked on the phone (night, rain, iPhone 11 size, beside the cards)
+- 2026-12-03 (#1302): 42 hard lines OpenStreetMap maps at 1.2 m or lower (`h`, not `hs`) keep their class; a masonry smash sound and "wall" smash lines are still missing (the metal fence's sound plays).
+- 2026-12-03 (#1393): Bliska Residence needs separate aerial views, and the Powązki gallery extends past the current west edge of the playable map
+- 2026-12-03 (#1294): the mapped southeast lawn and the north and south walk polygons need to meet the measured field perimeter (map override, docs/areas/plac_pilsudskiego.md)
+- 2026-12-03 (#1294): the dig's excavator, heaps and rebar read weakly from the driving camera; a second pass from the June 2026 photos
+- 2026-12-03 (#1303): a small dark stall west of the kiosk on the steps is left out until a photo shows it is permanent
+- 2026-12-03 (#1370): Coarse Ujazdowskie tiles leave some sculpture surfaces dependent on daylight photography. The Solidarity capture also predates or obscures the current monument.
+- 2026-12-03 (#1284): a day chapter's call at night (padel after 22:00) starts the chapter at the hour it is; no clock jump for day friends yet (the night friends' yes already jumps)
+- 2026-12-03 (#1290): the crates sit 7 m off the bank, up to 130 m from the course's centre line: a real detour; tune on the phone
+- 2026-12-03 (#1370): The hotel’s Bonifraterska return crosses the playable-map edge.
+- 2026-12-03 (#1270): `docs/PHONE-CHECK.md` holds 367 lines and still names build 11 (2026-11-15)
+- 2026-12-03 (#1270): the graphics and performance plan of 2026-11-19 has most of its 15 items not started
+- 2026-12-03: the tram median along Aleje Jerozolimskie by Varso is drawn on ballast with sleepers, while today's track there is a concrete slab (Street View, April 2026)
+- 2026-12-03 (#1291): main.gd now adds every activity's `story_def` in one loop (drift and Vipkac), so a new questline needs no `stories.add` block of its own in main.gd
+- 2026-12-03 (#1291): Vipkac's names, parody labels, clocks and pay are the 2026-11-11 guesses (QUESTIONS); no portraits for Klaudia and Fabian yet; an Autopilot row for each questline is owed (Mac)
+- 2026-12-03: current square-on photos would resolve the remaining bay counts, and a dimmable sign material would allow the editorial sign to switch off at 01:00.
+- 2026-12-03: the ZAKWAS I ROŻEN queue now stands on the row's pavement; check on the phone that it does not block the parking bays
+- 2026-12-04 (#1323): Astra critique 2026-12-04 (doc https://claude.ai/artifact/H7AdeDCCosaoSjKgyoZZth), item 1 (S1, XS): phone ŁUBER/GŁODNO TAKE does nothing; phone.gd _taken closes the hub, whose closed signal clears rides.peeked and _food before they are used (phone.gd:188, 95-101)
+- 2026-12-04 (#1323): Astra critique item 2 (S1, S): Kebabulo's opening is lost when the wallet has any zł before the first answer (First Steps tick, mermaids); tajny_klient.gd is_due needs zl == 0 (:333)
+- 2026-12-04 (#1323): Astra critique item 3 (S1, S): closing on Tajny's CO DALEJ card pays chapter 1 twice; pay before Saved.DONE (tajny_klient.gd:1249-1271)
+- 2026-12-04 (#1323): Astra critique item 5 (S1, M): #1288's auto-resume never runs for padel, TESŁO, night meet and Smoła; their _idle_tick overrides skip Activity._idle_tick (trend_job.gd:523, ev_tow.gd:558, street_meet.gd:1294, rave.gd:732)
+- 2026-12-04 (#1323): Astra critique item 6 (S1, S): a roadside CZWARTY padel fare completes Kuba's padel chapter (trend_job.gd _invite maps every czwarty to padel, :777)
+- 2026-12-04 (#1323): Astra critique item 7 (S1, S): leaving a padel match counts as a lost match, pays and completes the chapter (padel_match.gd:247, trend_job.gd:1634)
+- 2026-12-04 (#1323): Astra critique item 8 (S2, S): QUESTS story row can start a second mission over a running one; stories.start rings without the director's start_blocker (main.gd:5021, story_quests.gd:407)
+- 2026-12-04 (#1323): Astra critique item 10 (S2, S): old saves: STORY's old_job done vs the call gate's qdone only, friends call about done chapters (main.gd:3234)
+- 2026-12-04 (#1323): Astra critique item 11 (S2, M): next chapter's friend is first only when both calls already wait; Kuba's 20 min cooldown starts before the 250 m check (activities.gd:207, trend_job.gd:569)
+- 2026-12-04 (#1323): Astra critique item 12 (S2, S): chapter 1 has no QUESTS start or replay though its silver text says "call whenever you like"
+- 2026-12-04 (#1323): Astra critique item 13 (S2, XS): DŻEMINI bribe money saved, choice not; can be paid again after a restart (tajny_klient.gd:788-793)
+- 2026-12-04 (#1323): Astra critique item 15 (S2, S): Kebabulo's "I'll ring in a minute" waits 5-10 min (decline_gap through the call gate)
+- 2026-12-04 (#1323): Astra critique item 17 (S2, S): a replay cut short never resumes (quest_book.gd cut_short needs no qdone)
+- 2026-12-04 (#1323): Astra critique items 18-21 (S2): CO DALEJ has no DALEJ to the next chapter or story hour; napkin unlocks only at chapter 1's end, not at the kebab purchase; status ✕ drops a mission on one tap; post-chapter quiet 45 s vs GDD 90 s
+- 2026-12-04: the saved quality presets are still written key by key (to the analytics PR, 3 of 8)
+- 2026-12-04: the PLAYTEST rows of PT-44, 45, 48-50, 53, 66, 70-73 and 76 said "suspect" or "confirmed" though their fixes were merged; now they name the fix and its check
+- 2026-12-04: owed on the Mac editor: PT-67, the remote debugger dropping the game on the title path (run with `--verbose`, find the message before the `//sc` desync)
+- 2026-12-04: owed phone checks 15zzfocus1 (PT-79, 80, 81) and 15zzrondowells1 (PT-78), already in PHONE-CHECK.md
+- 2026-12-04: waiting on F: PT-64 (in QUESTIONS), PT-69 and PT-74 (parked 2026-12-04)
+- 2026-12-04 (#1358): the arcades' site is at 2,380 of 2,400 triangles (99%): any more there needs a spec change first
+- 2026-12-04 (#1362): night lighting of the three new sites follows the family defaults: no night photo was available (Commons/Flickr blocked from the cloud)
+- 2026-12-04 (#1362): plac_zamkowy_north is at 4,800 of 5,000 triangles (96%): any more there needs a spec change first
+- 2026-12-04 (#1328): test runs' `--time=` takes a look name (day, dusk, night), not a clock; `--time=22:30` silently gave day (use `--time=night` or `--clock=`)
+- 2026-12-04 (#1328): chair race tour: the sign sits under the HUD band on about 10 % of ticks on a phone, 14 % on an iPad (pass 2 had 3 %); a lower panel would clear it
+- 2026-12-04 (#1328): chair race: the empty item card's dim box sits over the desk chicane's exit on the window straight
+- 2026-12-04: the kebab's pay is a default F can retune: 15 zł their dish, 10 zł their sauce, pour +5 good / −5 dry / −10 jacket (never under 0), +10 respect for the exact one well poured; OSTRY on 70% of nights
+- 2026-12-04: the kebab stand's BUILD step (5 s) is long for the third use in a row; a shorter build for repeat customers could help
+- 2026-12-04 (#1338): Za deckami: behind the receipt the lower half of the room is plain black (could show the dimmed crowd)
+- 2026-12-04 (#1343): lawns need tracing per block from the orthophoto; only one block (x 44, z 585) is done
+- 2026-12-04 (#1346): LoD2 puts No. 91's lower rear range in the same run as the main building. The detached shed has its own run.
+- 2026-12-04: the 2D kebab stand is landscape only (the game is sensor-landscape), so the plan's portrait layout check was dropped
+- 2026-12-04: the Tapczan crawl's kebab leg can reuse the same stand and ticket (a later PR)
+- 2026-12-04 (#1319): the new area's fences still want a census (object_types v5 types most of them: fence default 8.7 %, under the 9.1 % ratchet)
+- 2026-12-04 (#1319): bake_street_pois places scooters greedily over the whole map, so new ground moves a few far ones; the graft keeps main's away from the corner
+- 2026-12-04 (#1335): chapter 1 still cannot be replayed from QUESTS once it is done (#12, second half)
+- 2026-12-04 (#1380): the map's own shore stone shows as a thin second ring inside the park's mosaic rim
+- 2026-12-04 (#1380): Park Fontann next: a sign that tells the player about the show, a burst one-shot for the honk, the "Fountain beat" job
+- 2026-12-04 (#1326): the 1930 square still shows today's stepped granite field instead of setts
+- 2026-12-04: Auto can't change the level during play, and its step-down waits for a cold launch (plan: https://claude.ai/artifact/KccsD3cgxQTxHWFoU3DmTb, PR 5 of 8)
+- 2026-12-05 (#1387): the square has no season clock, so the cafe gardens are gone all year until the season question (docs/questions/2026-12-05-choinka-season.md) is answered
+- 2026-12-05 (#1391): the bare oak is built for the whole year until the season question (docs/questions/2026-12-05-choinka-season.md) is answered
+- 2026-12-05 (#1374): the game has no season or date system (only the `tree_season` leaf colour global), and the Jarmark and Wiecha Christmas lights are always on, so the tree and the basilisk are always shown; the question is parked (docs/questions/2026-12-05-choinka-season.md).
+- 2026-12-05 (#1371): positioning line "Cozy, not crime" and the GTA 2 comparison rules are now in the GDD (section 1); social thread can use the hook list
+- 2026-12-05 (#1385): Koneser's new glass blocks are plain massing; a later pass can give them their fronts
+- 2026-12-05 (#1385): Targowa 83's extra passages and Targowa 81's shop split follow thin photo evidence; check them on the next street pass
+- 2026-12-05 (#1372): showers are the same all year (no seasonal rate, no snow); parked as a question
+- 2026-12-05 (#1377): DEV → Widok kamery → Top+ (a 72° view that turns with the car, to compare with the north-up top); `--camview=N` for shots and checks
+- 2026-12-05 (#1377): `settings_now` carries `camera` (classic, rising, top, aerial, top_follow); the `setting` event's `angle` values are now 0 Klasyczna, 1 Wznosząca
+- 2026-12-05 (#1394): `_mf_site` and its helpers moved from muranow.gd to common.gd so every area can use them (pokorna2, slominskiego5/7 unchanged, dumps byte-identical)
+- 2026-12-05 (#1381): 25 of 105 swept lines on the centre streets have no street photo and 77 more cannot be told in the photos that exist; they need the orthophoto on the Mac or a walk
+- 2026-12-05 (#1381): the glass-infill tram platform railing at Dworzec Centralny has no palette row (kept as bars_black)
+- 2026-12-05 (#1379): step 1, city_now.gd asks packs.gd, fans.gd, rave.gd, crowds.gd, city_life.gd and event_day.gd what is on; dialogue.gd's host names one fact with a chance of 0.45 per KEBAB FM or MORDOR FM line, never one of the last four; 14 lines in `radio_city`, café streets in `radio_city_where`; check `check_city_now` (verify step `citynow`). main.gd wiring rides on three existing lines (no new lines).
+- 2026-12-05 (#1379): map marks for what the radio names (step 1b in the design page) wait; the full map has no "on now" layer yet.
+- 2026-12-05 (#1378): the green-glass chandeliers on Krakowskie Przedmieście's lamp posts were already built (map_builder `_kp_lamp_mesh`); they match this year's photo in shape (gold bead cone, two green drums).
+- 2026-12-06 (#1411): main.tscn still compiles its whole preload set at once (582 MB on the desktop): the next big preload hub (map_builder.gd, main.gd and their preloads) is where the load peak can be cut further.
+- 2026-12-06 (#1404): the three as known red for build 19 (F chose "Ship now, fix in parallel", 2026-12-06); each line goes with its fix
+- 2026-12-06 (#1415): decisions before 2026-11-16 are still short rows in decisions.md without consequences or guards (audit C1-C5, activity kit, map by post-passes); turn them into records when one is next changed
+- 2026-12-06: on the phone, a shots run with `--spots=NAME:X,Z,H;...` does not move the car (every spot prints `spot: 0.0, 330.0`)
+- 2026-12-06 (#1421): railway: neighbouring tracks' floors can differ by 0.2 m, so a sample flips between them (0.15-0.2 m steps by Główna's west throat, rail check cells STEP_V -61,22 and -52,18 got worse); one profile per network segment (step 1) ends it
+- 2026-12-06 (#1420): railway: 7 % of train car-end samples sit over 15 cm off the rails (worst 4.4 m under the Ochota hall, where `_landing_blend` switches the cutting off and the track climbs to the DEM's 14.4 m)
+- 2026-12-07 (#1428): S2-3 kebab night bonus and the Leżak round-up never fire: `tod.mode == 2` is never true under the game clock (jobs.gd:1756, roundup_job.gd:208; use `is_night()`)
+- 2026-12-07 (#1428): S2-4 a drag false start or off-strip run then KONIEC pays the full pot and finishes chapter 4 silver (street_meet.gd:2753, 2879-2888)
+- 2026-12-07 (#1428): S2-5 arriving late to Kuba's DESKA call finishes padel silver with no match (trend_job.gd:1718-1744)
+- 2026-12-07 (#1428): S2-9 a fresh install shows CONTINUE on its first title (`tajny_owed` counts as progress; wallet.gd:562)
+- 2026-12-07 (#1428): S2-10 Zając egg E29 can't be earned: Kolka moves by game hours at 30x (city_life.gd:865)
+- 2026-12-07 (#1428): S3-1..S3-38 and the S4 group in the doc above (Continue under a flyover lands on the deck, ✕ right after a pong or DJ win, no controller path in the phone, counter and padel, Auto quality judges once per process, streamer timing arrays grow forever, and the rest)
+- 2026-12-07 (#1435): S3-18 (settings feedback card after a language switch) is not a bug on Godot 4.7.2 (a freed reference compares equal to null)
+- 2026-12-07 (#1424): five more real screenshots still to take (iOS 2-3, Android 1-3; list in docs/design/beta-guide-shots.md)
+- 2026-12-07 (#1425): verified before the beta build: the opening flyover plays on a fresh first start and after NEW GAME
+- 2026-12-07 (#1434): the opening flyover is 12 s with a night-to-day change; plan row 1 asks for a ~6 s daytime one ending at the stand (next PR)
+- 2026-12-07 (#1432): a second finger that misses the ▲ ▼ pads can turn into a pinch and drop the stick (Astra critique); worth a phone look
+- 2026-12-07 (#1439): on the phone, check the river beside Most Świętokrzyski in the rain at night (phone check 20zzwetdeck1)
+- 2026-12-10 (#1455): F's own save keeps Klasyczna at 65 m; pick Obraz → Kamera → Wznosząca and zoom in to try the new default.
+- 2026-12-10 (#1508): phone_rules.gd `next_of`, `missed_of`; phone.gd story/garage/missed facts, `_next`, `_call_back`; phone_hub.gd rows and `next_pressed`, `missed_pressed`; garage.gd `best_buy`; activities.gd `inbox_changed`; hud.gd `set_phone_badge`
+- 2026-12-10 (#1508): the inbox lives for the session only (5 real minutes an entry), as planned; the button keeps its phone icon (a 44 pt round button has no room for the words: the phone's own title says CO TERAZ?)
+- 2026-12-10 (#1494): the corner pilot (one recognisable corner, Targowa 24 has Biedronix, two Frogs, a bakery, a pharmacy, a Fee-o-Mat and a Skrytkomat within 80 m)
+- 2026-12-10 (#1478): a bumped rider's shout comes as he gets up, so above 40 km/h the chatter budget often mutes it (same family as B20-31)
+- 2026-12-10 (#1506): the full map keeps the star, dimmed, on purpose (a look at the whole plan)
+- 2026-12-10 (#1484): "bought" counts wallet cars, tune (parts and looks: a spoiler or underglow is a tune key) and nitro, not paints (First steps gifts paints). A drag win's Bawarka is a car in the save, so it also ticks the garage step quietly without a visit to Mirek's; accepted (audit 2026-12-10)
+- 2026-12-10 (#1501): mirek_call.gd, an activity of the kit: one call per save through the one offer slot (wallet keep `mirek_called`), ODBIERZ starts the drive (no second card), the run ends at the forecourt; it replaces the first-earnings toast
+- 2026-12-10 (#1490): a taken order is not kept across a restart as an order (it comes back as a plain tracked place)
+- 2026-12-10 (#1471): Janusz's portrait is a one-take ElevenLabs image cropped to 256 px, not PixelLab; F may want a PixelLab redo on the Mac
+- 2026-12-10 (#1477): legs are measured from an activity's end (or the session start) to the next start; a leg with the app backgrounded is logged `left` at 10 s or more
+- 2026-12-10 (#1487): the WKD south strip and the Plac Zawiszy west mouth corner (-2437,968) still need the covered-way treatment (Trains.COVERED + MOUTHS); next PR.
+- 2026-12-10 (#1499): dedicated night photograph of Pałac Błękitny's Senatorska and courtyard elevations is still needed (only a dusk Mapillary dashcam frame of the Marszałkowska Library wing was available locally)
+- 2026-12-10 (#1485): the round-up's panel said 68 m while the arrow said 1066 m (likely the arrow was another job's target, since the arrow is the first activity with a target)
+- 2026-12-10 (#1485): the round-up code is parked (`RoundupJob.parked`, `--roundup` still runs it); fix and re-enable it later
+- 2026-12-10 (#1453): some kept rows name old baselines (row 16 "the last build's" numbers, build 11 at the top); refresh them when the next build is cut
+- 2026-12-10 (#1473): railway: east of Powiśle's platforms (357,-26) two tracks draw their rails with no ballast or sleepers under them for ~25 m (same on main); next to look at in the rail-bed builder
+- 2026-12-10 (#1464): railway: Ochota's white jagged bank along Al. Jerozolimskie (build 20 M2 item 3) is next, separately
+- 2026-12-10 (#1498): rival challenges and the trend job still decide their own moment outside the slot's order (PR 3); the missed calls have no screen yet (PR 5)
+- 2026-12-10 (#1457): A03 (cash and chapter result are still two wallet writes), A14 (a cold resume restarts a padel match at 0:0), A19 for the list call (Bartek's ring with no road spot still spends his owed call), A20 (a walk-up rave's password never aired)
+- 2026-12-10 (#1505): the director's `outranked` (activity.gd field, activities.gd), rivals.gd `offer_kind` RIVAL, trend_job.gd `_deski_due` and its STORY kind while the padel chapter's call is due
+- 2026-12-10 (#1482): chapter 1 still goes back and forth on Aleje Jerozolimskie (Kemal's place stays, F 2026-12-10); layouts measured in /mnt/project-files/opening-layout/
+- 2026-12-10 (#1454): quest book still shows three empty always-on tabs (parked, docs/questions/2026-12-10-menu-simplicity.md)
+- 2026-12-10 (#1502): the visited map is not shown to the player anywhere yet (a "seen" tint on the full map could come later)
+- 2026-12-10 (#1470): the ground floor of the street blocks is a shop floor in the real place (dark glazing), built as a dark ribbon, no shop signs
+- 2026-12-11 (#1516): the lounge still looks like the old night inside (fans, Tima's laptop table, the BITOK PO 200 lightbox and the balcony ring light come in the lounge PR)
+- 2026-12-11 (#1496): the chair race's own result card can't carry the story handoff, so it shows after Zenek's goodbye, back in the city
+- 2026-12-11 (#1510): the 11 Dec batched Codex review of the 10-11 Dec merges (one offer, discover-jobs, heli order, story order, rain, railway, Resort): 30 findings, fixed in their own pull requests
+- 2026-12-11 (#1532): no like-for-like test yet of Claude against Gemini on the same brief and pack (the one case is confounded: Gemini's brief already held F's two rounds of corrections)
+- 2026-12-11 (#1509): tajny_klient's scripted opening keeps its own words (another thread owns the first minutes)
+- 2026-12-11 (#1526): the library's pier ivy ran to the eave on the river front elsewhere too (fixed within 12 m of the rotunda only)
+- 2026-12-11 (#1526): barka_nowa_falka looked like a duplicate barge with no barge in the 3D view; removed with barka_marina
+- 2026-12-11 (#1503): the plaza's "sunken box" is really a raised landing between the terrace and the lower plaza; modelled that way
+- 2026-12-11 (#1503): the plaza's sitters share the steps' 180-seat pool (STEPS_MAX) with Schodki nad Wisłą; at Kopernik there may be fewer people when both are near
+- 2026-12-11 (#1503): the LED dots and sail lamps only glow (M_LAMP); no light falls on the paving at night
+- 2026-12-11 (#1535): the corner's dome rises only 3.5 m (the lookout deck fixes its floor), flatter than the real hemisphere.
+- 2026-12-11 (#1527): other strip-over-core parts exist (a group near x -1960, z -430 and another near x -1655, z 90) and were left alone: they need their own look first
+- 2026-12-11 (#1520): Warsaw's zebras here are red and white (Street View); the game paints them all white
+- 2026-12-11 (#1531): the open findings of that review outside this place (padel saves, Łuber offer slot, quality Auto verdict, release SHA, SKiM lamps, wet mask on the new paving, sleeper phase at start-to-start joins) are logged for their owners.
+- 2026-12-11 (#1530): the earlier note "(357, -26) is the mapped ballast surface 207 over the beds" was only half of it: the grass ground covered the beds too; the surface was never the lever
+- 2026-12-11 (#1512): old saves with unmarked visited squares carry no record of which career visited them
+- 2026-12-11 (#1512): old saves with only Mirek's called flag carry no record of whether the call was missed
+- 2026-12-11 (#1523): 17 older photo-front rows meet the same rule and are listed in its `YARD_REVIEW` for review (the list may only shrink): Marszałkowska 56, 78/80, Al. Jerozolimskie 93, 121/123, 125/127, Krakowskie Przedmieście 37, 59, 61, Senatorska 2, Długa 19, Al. Jana Pawła II 18, Twarda 6, Oboźna 6, Zielna 49, Dom Dysydentów, Opera Kameralna, Świętej Barbary
+- 2026-12-11 (#1514): Kamienica Domańskich (b6873) and Mokotowska 15 (b409) already have dressed street faces in `zbawiciela_plac`; the other plain shells on the Marszałkowska stretch (8762, 411, 1650, 410, 8905, 1573) are the next PR
+- 2026-12-12 (#1541): the Bitok replay still starts with --shisha-call instead of at the Browary stop (platform #5, second half)
+- 2026-12-12 (#1550): Astra 6.3 bug hunt 12 Dec: 14 S2, 65 S3, 29 S4 verified rows wait for F's read (/mnt/project-files/astra-bughunt-2026-12-12/bughunt-2026-12-12.md)
+- 2026-12-12 (#1554): Exits before analytics setup still need a comparison with observed cold starts on the phone.
+- 2026-12-12 (#1554): A held driving key or gamepad stick can move the car during the opening flight while the touch controls are hidden.
+- 2026-12-12 (#1558): city_life `_shown_bits()` reads `_arm_on` before the tick updates it, so the armchair man's visibility lags one 0.5 s tick across 20:00 (S4).
+- 2026-12-12 (#1558): the S2a route sample at 11:00 lost two provoked walker dives on Marszałkowska after this change (people in view rose on every route); the city-life and pedestrian seeds are fixed per run, so one extra spawn reshuffles the sample. Vary owner seeds before reading small encounter deltas.
+- 2026-12-12 (#1558): `time_of_day.look_hour(DAY)` without the game clock now reads the fixed Day look's Friday 14:00 from `look_clock` (was a stale 11:00). Only `check_game_time` calls that branch: `start_clock` sets `game_clock` before it calls `look_hour`, and fixed-look shots go through `set_mode`'s non-clock path, which never reads it, so Day-look shot baselines and dev runs keep Friday 14:00 and no shot set depended on 11:00.
+- 2026-12-12 (#1556): old saves keep their `tajny_no` count and follow the new rule (1: Janusz was already offered; 2 or more: no more automatic Kebabulo calls, QUESTS still starts him). `janusz_retry` is absent in old saves and reads as 0.
+- 2026-12-12 (#1556): Bartek's tow waits for a first success only while the Tajny opening is running; a save with the opening finished (or ended this session) gets his call as before.
+- 2026-12-12 (#1559): store privacy answers do not change: still anonymous app-activity analytics with the same random install ID; the privacy page (EN+PL) names offer and result counts and deploys with this merge
+- 2026-12-12 (#1559): `keep.run_origin` is not cleared when a run is dropped (✕): harmless, the entry is keyed by the chapter checkpoint and is overwritten at the next start of that checkpoint or cleared at its settlement; it only labels stats
+- 2026-12-12 (#1585): the acceptance-to-receipt time (target at most about 240 s with reading) can only be timed on the phone or in PostHog's tk_* beats (tk_accepted to tk_paragon)
+- 2026-12-12 (#1548): F (2026-12-12, trailer feedback) wants Stas's car talk less about Bitcoin and more about being a broke crypto bro; the hidden quest's trailer title is «Димний покур»
+- 2026-12-12 (#1549): F (2026-12-12, trailer feedback): the lounge's smoke talk needed more crypto/arbitrage jokes; the old "hasn't been a minute" and "fan to pump" lines are replaced
+- 2026-12-12 (#1557): The six prebuilt headless routes on scenario day 2026-12-11 had a median of 0.5 exposures per moving minute. Eleven of 30 placed encounters were readable, including three independent exposures.
+- 2026-12-12 (#1538): a test-only Ukrainian (`--lang=uk`, data/lang_uk.json) covers Bitok po 200 and its HUD for the Ukrainian trailer (F 2026-12-12); everything else falls back to English, `--lang-missing` lists what is left
+- 2026-12-12 (#1562): Horns and scooters can startle walkers on a different street level.
+- 2026-12-13 (#1582): still open (S2, next build): Bartek tow handoff to DESKA refused while flying (needs one airborne start rule: main _free_block, padel_ring, the manual-call test), first drag rematch lost on restart, heli landing can put the car in a tram, parallel car 2.42 m off stops a tram (2.6 band), nitro keeps pushing after a map jump; S3: wallet load of a non-integer jobs value, inner rink rail collider, Bokiem Low pools, distant tram sweep gate, skipped look keeps sectors
+- 2026-12-13 (#1700): dark paving and asphalt can look alike in deep shade. Check these surfaces on the ground before expanding the pilot
+- 2026-12-13 (#1575): the pause's first tab and head row are full on a 375 pt phone, so HOW TO PLAY sits on the General tab; the UI v2 pause redesign should give it a first-screen place (onboarding plan P3)
+- 2026-12-13 (#1575): P3's isolated "Practice" mode (try the controls on a still car) is not built yet
+- 2026-12-13 (#1577): on a 667 pt phone a big offer at speed only fits as title + buttons; short moving offers (part 4) should make that rare
+- 2026-12-13 (#1577): 29 radio lines still run long once a long street name (Tokarzewskiego-Karaszewicza) or the three speed traps are filled in; listed in pacing.json lengths.known_over
+- 2026-12-13 (#1577): the opening greeting caption can be dropped by the new-player quiet (its audio still plays)
+- 2026-12-13 (#1569): the night map look is a colour remap in the map's own shaders (map_art.gd NIGHT_REMAP + the WIDEN shader's `night`), no new meshes or draw calls (HUD 34, full map open 64, as before); saved as settings.gd `map_night` + `map_look_chosen` (display); until the player first uses the switch the full map is light and the minimap keeps its old rule (night with the lamps, hud.gd `set_clock_night`, audit 13 Dec); hud.gd `set_map_night` repaints both; place names flip to light ink on a dark rim (built with Codex Sol; its building footprints on both maps were left out: new triangles and a NavigationServer2D call on the worker thread, not for tonight)
+- 2026-12-13 (#1566): switching the radio off shows an English caption in Polish
+- 2026-12-13 (#1566): the portrait dialogue panel can clear a floating bubble without ending its tracked reading time
+- 2026-12-13 (#1566): English Settings shrinks below 44 pt touch targets on a 667 × 375 pt screen
+- 2026-12-13 (#1590): 185 parked cars (5 %) have no free bay within 8 m and are dropped
+- 2026-12-13 (#1572): with today's catch-up a skilled bot loses the Trzy mosty final by about 23 s but wins it by about 12 s without; the street meet pack beats it by about 11 s either way
+- 2026-12-13 (#1569): the title's "resume line" is money and respect, not where the story stands; a "rozdz. 2 · Palma czeka" line needs a real chapter/next-friend source (quest_book)
+- 2026-12-13 (#1569): Astra round 2 (13 Dec): the mock-ups use 9.5-13 pt text and 28-40 pt controls against the plan's 14 pt / 44-52 pt; HUD, map and offer work waits on small-phone (667x339 pt) layouts and an interaction table (who owns the screen, what replaces a destination, offer timeout, Back/Close)
+- 2026-12-13 (#1569): the ordinary kebab offer still auto-accepts after 9 s or on drive-away; the v2 offer card must show that or drop it (jobs.gd)
+- 2026-12-13 (#1569): 55 `ThemeDB.fallback_font` measurements in game scripts; each screen's v2 PR moves them to `UiKit.measure_text`
+- 2026-12-13 (#1575): plan P4's Continue button naming the next step, the warm resume after 72 h in the background and restoring an accepted first order are not built yet
+- 2026-12-14 (#1594): no after-dark photo of the Aleje 2 painted colour band; its glow stays a display choice
+- 2026-12-14 (#1618): Krakowskie from above, still to remodel: the NIKiDW range south of St Anne's (one tan block, both courtyards missing), the Academy of Fine Arts wings by Pałac Czapskich (grey stepped offices instead of white classical wings)
+- 2026-12-14 (#1617): round 2 R05 (manual chapter before the first job resumes at spawn), R07 (a chase still runs the guided order's clocks), R11 (missed-call retry state not saved), R21 (unavailable counters' rings stay visible) left for build 22
+- 2026-12-14 (#1617): Astra review v3 F13 (finger once per save), F19 (manual chapter during the lesson), F21, F24 left for build 22
+- 2026-12-14 (#1606): the Świętokrzyska stand stays an ordinary stand; the radio's intro_kebab line now names Marszałkowska.
+- 2026-12-14 (#1597): the rest of the hunt (S3/S4, 90+ rows) is logged in /mnt/project-files/code-review/log.md and its out-*.md; Kemal counter GAS and Tajny stop assist follow in their own PR.
+- 2026-12-14 (#1602): "find your street" district links with their own preview picture (idea for more shares)
+- 2026-12-14 (#1602): a short silent gameplay loop for the hero (no video files exist yet)
+- 2026-12-14 (#1625): PT-88: the edge arrow shows the road metres along the route (1241 m) while the job card shows its own distance (626 m); one of them should change so the two agree
+- 2026-12-14 (#1610): the yellow "where is my car" marker over the car shows whenever the view is wider than 55 m, so the speed zoom lights it while driving fast (F asked what it is)
+- 2026-12-14 (#1620): the settings scrim has no blur (left out for the phone's frame); a blurred city behind the pause and the settings is open if the frame allows it
+- 2026-12-14 (#1620): the pause screen has no MENU GŁÓWNE row yet (the game has no flow back to the title, and no save time to show)
+- 2026-12-14 (#1605): summer-only things (café gardens, beach bars, leżaki, the fountain show) and the Christmas sites do not follow the season yet (seasons plan phases 2 and 4)
+- 2026-12-14 (#1616): the Praga slabs near Białostocka and Kawęczyńska still look like plain brick
+- 2026-12-15 (#1639): The Pawilon cue needs a confirmed approach and legal left turn before it can be heard on the guided route.
+- 2026-12-15 (#1629): the remaining ~45 S3/S4 rows of the 15 Dec range review, and S2 A21-01 (manual Kebabulo call over the controls card), stay open for build 22 in the review log.
+- 2026-12-15 (#1640): other chapters have no automatic failure or stall hook for the skip offer yet (build 22)
+- 2026-12-15 (#1640): story_miss (the SMS window after a declined story call) follows the wall clock, not the game clock, so it runs while the game is paused or closed (audit note on #1639)
+- 2026-12-16 (#1643): Parked cars +35 (43 authored bays), markings +117, symbols +11.
+- 2026-12-17 (#1663): 3D padel: a whole match mode beside the pixel one at WTS DESKA and PALETY PADEL; DEV → Testy → Padel 3D is Auto (on from Ultra graphics up, `padel_door.gd` AUTO_3D_FROM), Off or On. Auto was on from High until the iPhone 11 (High) drew the court black: Metal on the A13 fails 19 of the court's pipelines on its first frame, not the padel shaders themselves (all swapped for plain ones, the failures stay). Auto goes back to High once that is fixed and phone row 22zzpadelfont1 passes
+- 2026-12-17 (#1663): 3D padel: the far rows in the hall are angular, the Vistula and the far lawn are plain, the partner's "Switch!" call is recorded but unused
+- 2026-12-17 (#1663): 3D padel: a first-time lesson on the practice court (move, hit on time, swipe to aim, a faster swipe for power, lob, drop shot) with a moving finger and Skip; the original has none and teaches with hints only. Menus and match buttons now use the game's own kit (gold, IBM Plex, capital button words)
+- 2026-12-17 (#1663): 3D padel: with a person on court rallies are about a quarter shorter than in the original (7.9/11.8/14.5 shots against 10.9/16.4/18.6) and fewer balls are taken off the glass (18 to 21 % against 26)
+- 2026-12-17 (#1663): 3D padel's download weight: about 3.3 MB in the game (players halved to 12-16 thousand points with no visible change, their textures 512 px, the court signs in the game's own IBM Plex instead of a second font), down from about 10 MB
+- 2026-12-17 (#1662): stair treads of the sunken well mw_ra_1 (Andersa) still shimmer against the ground at some angles
+- 2026-12-17 (#1667): the deck's dark and bright bands across the carriageways come from the lamp pools (ADR-0029 and 0036); judge them on the phone once the stays stop dominating (phone check 20zzswieto1)
+- 2026-12-18 (#1674): Continue can undo a completed walk-up drive-away (story_quests.gd step, `_greeted` rebuilt from the presentation flag); an owed story call is cleared before the HUD shows it (story_quests.gd `_dispatch`), both open for the story thread
+- 2026-12-18: the finish gallery's crowd and the floor's rider reflections stand still on floor 38
+- 2026-12-18 (#1699): Circle Back still misses the office crowd reactions (their own pull request) and the replay's 9:16 clip export
+- 2026-12-18 (#1693): the full review sheet (Exhibit A photo, margin, signature), Standings and Replay are still missing (audit items 3, 8, 9)
+- 2026-12-18 (#1692): Circle Back still misses the full review sheet, replay and incident view, settings, office crowd reactions, the intro with Skip (next pull request)
+- 2026-12-18 (#1692): the Polish office aliases in Form 38A are the web game's English words for now
+- 2026-12-18 (#1685): governed careers no longer get the first-order wait toast on a skip; ordinary careers keep it.
+- 2026-12-18 (#1685): player rings now run main's `rang` hook (first10 `friend_rang`, missions `put_off`) like automatic ones.
+- 2026-12-18 (#1689): the corner pub "U Szwejka" stands on the south-west corner of the square, not the south-east one; the NE block's square front has a full arcade
+- 2026-12-18 (#1689): F's night photo was not on the Mac, so the night colours beyond the written ones are unchecked
+- 2026-12-18 (#1686): the whole run grew from 471 s (Nov) to about 11 min as sites were added (jamnik 60 s alone, jarmark 140 s, dtc, arkadia, rondo about 20 s each); jarmark's 192k triangles and the pairwise z-fight probe are the next thing to speed up
+- 2026-12-18 (#1684): Nowy Świat 15/17 wing and the Pawilony bars still have no night crowd or lit fronts of their own
+- 2026-12-18 (#1677): the secret rave is parked (`Rave.secret_parked`, dev flag `--secret-rave`; `--rave-call`, `--rave-spot=` and `--rave=on|day` imply it); un-park it after a phone test of the whole night
+- 2026-12-18 (#1677): one Mati activity (rave.gd) still runs both Smoła and the secret rave; they are separate questlines, a split is a later clean-up
+- 2026-12-18 (#1680): the game clock's look colours still change once a second, a faint 1 Hz pulse at low sun (on main too)
+- 2026-12-19 (#1694): in portrait the race HUD (standing card, plan, speed, pads) is only scaled, not laid out for a tall screen; Circle Back's players' builds stay landscape, so this matters for reels for now
+- 2026-12-19 (#1697): the 3D padel match's venue (venue_deska.gd) still has blue turf and a competition dress; match it to the real charcoal court and garden if F wants
+- 2026-12-19 (#1701): the kit's call buttons now come from one constant (`Activity.CALL_BUTTONS`); the rescue check's fake HUD had a different default (ODRZUĆ) from the real one (NIE TERAZ).
+- 2026-12-19 (#1717): agy on the Mac keeps its login in the macOS keychain (service gemini), not in a token file, so the cloud login tar recipe has nothing to pack
+- 2026-12-19 (#1715): no night photo of the complex exists; the Night check rests on F's 2026-11-07 photo and a dusk Mapillary frame
+- 2026-12-19 (#1711): the guided first order cools like any other, so a learner's first win often shows ★★☆ or ★☆☆ (question to F, 19 Dec)
+- 2026-12-19 (#1711): after Kebabulo is turned down, ŁUBER ride offers come by themselves (~3 and ~5 min) and his re-ring replaces the offer card being read
+- 2026-12-20 (#1752): the old photo front b3469 overlapped the new site and was retired (game/data/site_retired.json)
+- 2026-12-20 (#1745): 3 BIEDRONIX fronts (n11747750326, n1550534775, n4574038921) could not be confirmed in the review shots; look in the game
+- 2026-12-20 (#1745): Mapillary photo choice repeats near-identical frames (Astra's card run); pick distinct sequences, one straight-on, one oblique
+- 2026-12-20 (#1745): 87 of 175 FROGS stores have no usable street photo yet
+- 2026-12-20 (#1781): CI queue 20 Dec evening: 20 jobs run at once (runner limit), 100+ jobs queued up to 2.5 h, 7 runs on old heads of live PRs and 1 run from 7 Dec still sitting in the queue
+- 2026-12-20: fence plan v2 (Astra, 20 Dec) F01, F03, F04, F07-F10 queued as PRs 2-10
+- 2026-12-20: 47 smashable lines (2,799 m) stand by a hazard and should be hard; 23 guard rails and parapets are drawn taller than real (F08); both wait for the opt-in tier rules (--fence-v2)
+- 2026-12-20: the A/B was measured on the cloud's software renderer; phone GPU time owed with the next phone pass
+- 2026-12-20 (#1728): the replay no longer reaches the garage intro at all (under 300 zł for ten minutes, and a story chapter always waits, so `can_buy` stays false); only the unit toys cover it. Whether Mirek should appear inside the first ten minutes is a design question for the first-minutes owner.
+- 2026-12-20 (#1724): Kino Muranów's south link door on al. Solidarności stays under the 12-14 m mound of the grid south-east of the south pavilion (not this change's floor)
+- 2026-12-20 (#1783): the Mac's input routes, map zoom and title fit (MAC-2..6), PRs to follow from the Mac review
+- 2026-12-20 (#1800): OpenStreetMap maps this slab twice; other 1970s slabs may have the same inner ring (worth a citywide search for a ring fully inside a larger ring)
+- 2026-12-20 (#1791): entrance refs 7, 8 and 11 sit exactly on well ring edges (float tie in `in_sunken`)
+- 2026-12-20 (#1739): padel AI misreads, partner coverage and glass play (Astra PA2-PA7, round 2); padel grain texture rebuilt 2-3 times per visit and leaves without mipmaps (PL05, PL08, round 3). Plans in /mnt/project-files/codex/2026-12-20-minigames3d/.
+- 2026-12-20 (#1782): The Krasińskich playground and carousel need photo confirmation before their placements can be corrected.
+- 2026-12-20: the ladder's quick-nerve branches (`short_waits`) have no user now that Kebabulo is off it. Remove them, or give him the ladder back once it can clear a nose-to-nose standoff.
+- 2026-12-20 (#1727): first10-run red since 18 Dec, "garage never triggered" (fix thread cmsg_01Wpeh8EWgTuMb2pLZqwgbx29WAPKT7oDfgX693cgefbwR)
+- 2026-12-20 (#1749): SF-02 a stop post inside a shelter's footprint and a second D-15 beside the shelter's own (street furniture plan PR 7)
+- 2026-12-20 (#1749): SF-04 ordinary lamps face a coordinate hash and gap-filled lamps skip historic styles (plan PR 3)
+- 2026-12-20 (#1749): SF-05 Tamka's corner name plates differ between the full map and the phone index (Dynasy × Zajęcza) (plan PR 8)
+- 2026-12-20 (#1749): SF-06 tram support clearance searches one 8 m cell; tram masts and lamps are placed independently (plan PR 6)
+- 2026-12-20 (#1786): the v2 slice needs F's phone run (22zzszprotka2) before phase B
+- 2026-12-20 (#1792): the rounded corner toward Wierzbowa and its balconies are not modelled (faces are flat)
+- 2026-12-20: overtaking passes its fixtures but completes 0 passes on Busy Marszałkowska and Aleje Jerozolimskie (6 of 9 traced vetoes were the player car); F chose (20 Dec) to tune for visible overtakes in a follow-up PR with every safety counter kept at zero.
+- 2026-12-20 (#1788): no "stop and film" pose for walkers yet (people thread builds it next to startle/leap)
+- 2026-12-21 (#1813): the terrace is drawn flat grey-beige like the other granite; the real paving is darker grey and a night photo of the forecourt would help (none found)
+- 2026-12-21 (#1802): On the Mac full-city census both club kinds show up in only 25 % of five-minute drives (target 40 %).
+- 2026-12-21 (#1841): `Place.pour` and `pour_summer` now take a SurfaceTool, not a mesh: a branch that calls `pour(st.commit(), ...)` must drop the `.commit()` after merging main (grep `pour(` and `pour_summer(`; on 21 Dec only #1815 did). A place built alone in a check now honours `pour_summer`'s `shadows` as the game's merge already did. `LoadYield.mark` is gone; main.gd's steps use `LoadYield.step`
+- 2026-12-21 (#1841): if a phone's first launch gets worse, take back the pacing alone: in load_yield.gd GAP_MS 12, WORK_SHARE 1 and WARM_EVERY_MS 0; the rest stands by itself
+- 2026-12-21 (#1828): players who never touched the switch move to Realnie once; the switch keeps their choice afterwards
+- 2026-12-22 (#1848): the first forecourt rebuild (a flat terrace with rails) did not match F's Street View photo of 20 Dec; the real forecourt is a raised level with broad steps between two parapet blocks; the first version (blocks alone, then a flat terrace) was wrong
+- 2026-12-22 (#1859): /privacy/ needs its deploy before the first Android build with the backup reaches players
+- 2026-12-22 (#1844): ROSOMAK n3690255690 stands behind a colonnade; from the driving camera only its cube sign shows, the sign box is hidden by the colonnade's slab.
+- 2026-12-22 (#1870): staged street moments reach 0.8 per moving minute on the avenues by day and none on Hoża; the plan aims for 1.5 and about 1 (14 bot drives, 22 Dec)
+- 2026-12-22 (#1851): `Geometry2D.is_point_in_polygon` can be wrong for a point far from the shape, so a caller should test the shape's box first; about 100 calls in game/scripts have not been looked at for this
+- 2026-12-22 (#1879): the parked cars' paints have no red, though about one real car in ten here is
+- 2026-12-22 (#1849): route timing with the real car, stock hatch, average driver, Low / Busy: 142 / 208 s (the stadium course 180 / 251 s, a Miodowa loop 188 / 263 s)
+- 2026-12-22 (#1849): the shortest way from Plac Teatralny to Aleje crosses Plac Piłsudskiego past the Tomb; the gate on Plac Bankowy keeps every car off it
+- 2026-12-22 (#1890): the editor parses far more often than a phone (39 MB read for 12 MB of scripts, lang.gd 70 times); the release engine does not, so script loading is measured on a release build only
+- 2026-12-22 (#1845): F reported VERTICAL dead on the iPhone (2026-12-22); it fires in every desktop run, so the phone's session log now names each tap on the panel
+- 2026-12-20 (#1891): the speaking rider's bubble stays where he stood up while he runs to his bike (at most 4 m)
+- 2026-12-20 (#1891): a Pędzik always steps off to his right, also when the car passes on that side (the family has no free slot for a mirrored pose)
+- 2026-12-20 (#1750): timed side jobs still keep the snowy road (docs/questions/2026-12-20-snow-on-jobs.md, unchanged)
+- 2026-12-20 (#1787): the parked patrol at Zbawiciela gets no custom data, so no silver paint and no light-bar mode (LC-B5)
+- 2026-12-20 (#1787): the car on a loaded tow truck shows working lamps (LC-B6)
+- 2026-12-20 (#1787): wet tail streaks of the solo bus, fire engine and tow truck start up to 4.8 m off the body (LC-B2)
+- 2026-12-21 (#2053): Ilmet is announced for demolition (Skanska, works began 2021) but the 2026 street photos still show it standing; check before the next release
+- 2026-12-21 (#2053): spec sides table yaws were wrong in the first draft (east is 90, west 270); corrected in the spec
+- 2026-12-22 (#1912): no wipers worked in the rain; the film car's sweep front and rear and clear the drops
+- 2026-12-22 (#1912): the tail lamps' streaks on wet asphalt are hard red darts close up; the film car draws soft ones instead
+- 2026-12-22 (#1912): the wet street's mirror speckles a car's tyres and arches close up (TD-54)
+- 2026-12-22 (#1929): phone check 21zzfeel1 says "Fresh install (or Wznosząca at 40 m)"; a fresh install is now Klasyczna, so pick Wznosząca by hand for it
+- 2026-12-22 (#1921): /privacy/ needs its deploy before the first build with `launch_lost` reaches players
+- 2026-12-22 (#1874): at night one tall flat face of InterContinental glows plain white (seen from Emilii Plater, --at=-1462,106 --time=night)
+- 2026-12-22 (#1933): the market's north canopy now starts at u 80 instead of 62 (the shed fills u 29 to 78.4; shortened, not moved, as the default)
+- 2026-12-22 (#1933): Street View began refusing requests during the spec work (images from the east were already refused with HTTP 403)
+- 2026-12-22 (#1881): what is left off screen in Centrum: the Christmas market's 115,000 triangles in one tile, and a crowd batch of 31,000 with 3 % in view
+- 2026-12-22 (#1923): `guard_godot.py` and `guard_delete.py` run only in Mac sessions, not in project cloud threads
+- 2026-12-22 (#1930): no night photo of the Solidarności station was found, so its night light follows the other shops
+- 2026-12-22 (#1903): build 22, the tasting's score card (English): YOUR SCORE is drawn over the number
+- 2026-12-22 (#1915): the Hotel Bristol's mansard reads almost black in the game; the real one is light blue-grey zinc
+- 2026-12-22: the scooters and planters outside Smolna 10's shop are not modelled
+- 2026-12-22 (#1864): the critique's "introduce one new activity after each delivery, on the receipt" is not built
+- 2026-12-23 (#1997): a boar family sent out by `--boars=show` can start on top of a walker, who stands in the sow until it moves on (the walkers only step aside for a trotting family); it was so before
+- 2026-12-23 (#2033): the garden by the plaza lacks its brick bands and blue kiosk, and the street's park side its painted containers
+- 2026-12-23 (#1982): a save from builds 20 or 21 still has the Rising camera, their default, which widens by up to 60 % at speed; moving those players to Classic waits for F
+- 2026-12-23 (#1982): once the build with this has been out about a week, read who stays at 20 m; F then decides on new steps or a second permanent view
+- 2026-12-23 (#1979): ev_tow.gd keeps its own copy of the rope until it moves onto sling.gd (the next pull request; it waits for two open changes in that file)
+- 2026-12-23 (#2000): go over Mirek's garage screen, how it works and how it looks (F, 2026-12-23: later, it stays as it is for now); the garage of the mobile game #DRIVE is the inspiration, not a design to copy. Ideas so far: a lit room with the car big in the middle and Mirek standing beside it; the things in the room are the menu (roller door = AUTA, tool board = TUNING, paint shelf = LAKIER, rack = STYL) and WYJAZD is the one gold button; a shelf opens as a row of picture tiles at the bottom, so the panel no longer covers half the screen and the car wears what you tap; the props follow the season.
+- 2026-12-23 (#2033): the glass front of Elektrownia Powiśle is newer than Google's 3D view, so its shape rests on street photos
+- 2026-12-23 (#1939): the bank's hall is shown finished; the real one is being rebuilt until 2027, so its new front should be compared again then
+- 2026-12-23 (#1990): from above a street's fronts are seen edge-on or not at all, so street level work does nothing for the normal view
+- 2026-12-23 (#1983): QUESTS, CALL for a driving chapter while flying is refused with "finish what's on first" (main.gd, the "story" action); the phone says "Land to call" for the same thing.
+- 2026-12-23 (#1976): the same rig pattern (position and `vel` set by hand with the car's physics on) is in city_life.gd's `_zajac_rig_frame` (--zajac); no check counts overlaps there.
+- 2026-12-23 (#1980): `run: boot` also counts 24 leftover engine objects now and then on main itself (limit 23, tech-debt TD-22), so it can go red by chance
+- 2026-12-23 (#1958): the detailed striped hatch with the GT wing is at 9,888 of its 10,000 triangles, so nothing more can go on its body itself.
+- 2026-12-23 (#1958): in Mirek's CARS tab the Bawarka tile's "win the drag" spills out of its tile, in English on a wide phone (seen in the real game).
+- 2026-12-23 (#1950): a three-digit respect touches the right edge of the wallet's plate.
+- 2026-12-23 (#1950): "win the drag" on the Bawarka's tile runs over its edge in English on a 667 pt phone.
+- 2026-12-23 (#1950): "BUY … · LEVEL" on dear tuning parts and cars still pushes Mirek's panel a little wider on phones up to 844 pt wide.
+- 2026-12-23 (#2068): the 3D view of plac Krasińskich is older than the relaid square, so its ground can't be used
+- 2026-12-23 (#2068): the 3D view of plac Trzech Krzyży is older than the 2023-25 rebuild, so its ground can't be used
+- 2026-12-23 (#2004): the other places of docs/design/place-scenes.md wait for F's look at Karowa; Rynek's and Norblin's scenes are not seen from any driving street (docs/design/place-scenes-sight-test.md)
+- 2026-12-23 (#1996): Aleje Ujazdowskie 49's photo front sits on a rear edge and its avenue side is generic; 51's three fronts still need `out`
+- 2026-12-23 (#1996): Aleje Ujazdowskie has plain street lamps where the real ones are black cast-iron crook lanterns
+- 2026-12-23 (#1954): side streets such as Hoża have no parked cars in the map data, so the clamped car is one the scene brings itself
+- 2026-12-23 (#2068): Arkadia's playground draws as a large red and blue patchwork; its real floor needs a photo
+- 2026-12-23 (#2068): the specs of arkadia, babka and dekalog_estate still wait for their sides, massing and night tables
+- 2026-12-23 (#1947): the Rynek's summer cafés (eight white octagon parasols on the Barss side, white tents opposite) wait for the seasons plan, because the Christmas market stands all year
+- 2026-12-23 (#1947): on the Rynek's low west side a car sinks into the paving, which is one level slab over sloping ground (known before, in drive_through_known.tsv)
+- 2026-12-23 (#1965): on the avenues new street scenes replace old ones instead of adding to them, because the spacing between moments is already the limit there
+- 2026-12-23 (#1998): the pixel scenes have no sound yet, the stands' roar at the goal included
+- 2026-12-23 (#2033): past the north slope a car can go down the narrow stair at about (537, -704)
+- 2026-12-23 (#1938): a camera pitch given with `--pitch` is overridden by the default driving view unless `--camview=0` is passed too
+- 2026-12-24 (#2066): when Kebabulo's offer card runs out unanswered it leaves without a word, while LATER says he is in the phone
+- 2026-12-24 (#1999): the play tester cannot close the game and start it again (every run is --nosave)
+- 2026-12-24 (#2032): the Rynek is bare in summer: the eight white octagon parasols and the white tents are not built (docs/areas/rynek.md)
+- 2026-12-24 (#1989): the pixel scenes have no sound yet
+- 2026-12-24 (#2053): Street View's image API answers 403 from the cloud (metadata works), so side photos came from Mapillary only
+- 2026-12-24 (#2061): `--spots=NAME:X,Z,H` is read by a second parser in dev_flags.gd and puts the car at (0, 95); the form without names works
+- 2026-12-24 (#2057): before Kebabulo is called the gold star still measures to Kemal's own side, so the distance drops by about 600 m when the player accepts
+- 2026-12-24 (#2056): in winter the river stays bright turquoise near the banks
+- 2026-12-24 (#2047): the map draws a chain-link fence where the real plot has a white pillar fence (Karowa and Wybrzeże Kościuszkowskie)
+- 2026-12-24 (#2067): Okrzei's south side by the river has a brown strip and a yellow hall that is too tall
+- 2026-12-24 (#2064): the car's nose goes into the rail when pushed in a bend (near x -768, z 1207)
+- 2026-12-24 (#2064): walking a course (race_walk.gd) assumes the view from behind the car; a course without it is not covered
+- 2026-12-24 (#2035): a skirt still lets the thigh through in the widest stances (padel3d/athlete.gd)
+- 2026-12-24 (#2050): Magda's card can open while driving past the ring at about 20 km/h
+- 2026-12-24 (#2041): the block at Senatorska's corner seen from Plac Zamkowy is grey in the game and cream in life
+- 2026-12-24 (#2041): the square's paving is one grey floor, the four real pavings come with a map pass of their own
+- 2026-12-24 (#2039): rain falls inside the club room (club.gd) when it rains outside; with `--dawn` on a new player the room's buttons do nothing, because the first-drive lesson still takes the taps
+- 2026-12-24 (#2028): "Mati łapie nocny autobus" does not show after the ✕ in the real game, though the kit asks for the toast (`activity.gd` `drop`)
+- 2026-12-24 (#2014): on main the upper parking bay of the Karowa cast (-402.8, -967.7) is not freed yet: that car park and the woods come with the park job (`claude/project-thread-uxql0s`); film from a map that has it, the film script refuses a take without both bays
+- 2026-12-24 (#2022): `still_place.py take` has not yet filmed at full quality on the Mac; the first place to film should compare its take with a Movie Maker one
+- 2026-12-24 (#2017): on some avenue drives the longest quiet stretch is still up to 87 s, because no free stretch comes up 6-12 s ahead; a slow real delivery had two of about two minutes on the clock
+- 2026-12-24 (#2012): a Kebabulo call logged "Can't make active a Viewport that is already active" twice in one play-test run (no visible effect, cause not looked into)
+- 2026-12-24 (#2027): the enter buttons of the pub and of the chair race's door wait for `free_now`, the phone's pause between calls, so they can stay away for up to 45 s after a run
+- 2026-12-24 (#2037): the glass profiles T22_AFI and T22_PODIUM (glass_profiles.gd 17, 18) have no user
+- 2026-12-24 (#2021): softer bumps, hits on parked cars, guard rails and dogs still have one recording each
+- 2026-12-24 (#2051): Google has no sharp 3D south of Chmielna by Varso, so that area is modelled from photos
+- 2026-12-24 (#2018): a passer-by can stand waist-deep in the steps of the Column
+- 2026-12-24 (#2015): a toast at the bottom of the screen can cover the direction arrow for its few seconds (seen leaving the Rynek)
+- 2026-12-24 (#2026): a side quest's pay marks story chapter 1 as done for a player who has not played it (`story_arc.gd` `opening_inferred` takes any paid job for an old save's; seen with `--wedding-quest=most`, STORY then says 1 of 7 and offers Bartek); look at it before the wedding quest goes on for players
+- 2026-12-24 (#2026): the wedding quest's toast "The couple are waiting under Zygmunt's Column" never shows after Take (only the hint "Pick up the couple")
+- 2026-12-24 (#2029): in the game itself a leafless crown is still a closed ball of twig colour, which looks like a grey stone when seen big (Max, snow)
+- 2026-12-24 (#2040): the tram tracks on Plac Zbawiciela lie on open sleepers; the real ones are paved
+- 2026-12-25 (#2114): long-haul lorries don't come at the Blocks level: their twelve pairs of cab and trailer share one mesh, which cubes can't take apart
+- 2026-12-25 (#2114): the view census (`--probe`) now lists triangles by kind, for the next pass of this sort
+- 2026-12-25 (#2110): once the story is finished, UP NEXT in Pause and on the phone still suggests the nearest kebab stand, never a fuller mission (phone_rules.gd `next_of`)
+- 2026-12-25 (#2110): the plainest missions by their marks (quest_appeal.json): the trend courier, the limited drop, the scooter round-up; each would need a scene or a twist
+- 2026-12-25 (#2086): Centralna's taxi and car park rows have far fewer parked cars than the orthophoto (map data, joined map change)
+- 2026-12-25 (#2086): the tram stop Dworzec Centralny has two shelters in the game, four on the street (map data)
+- 2026-12-25 (#2086): the blue block just west of the station should be pale grey stone (street photo of May 2026)
+- 2026-12-25 (#2085): the bank by the Palm was behind renovation scaffolding in May 2026; the game shows it finished
+- 2026-12-25 (#2095): Rajd Barbórka's evening stage on Karowa as a still-shot Story (`game/data/still_reels/karowa_rally.json`, filmed by `tools/reel/karowa_rally.sh` in two shots), with its street card and props (`still_reel_rally.gd`)
+- 2026-12-25 (#2095): a rally hatch among the show cars (`rajdowka`)
+- 2026-12-25 (#2091): nine more lines of `drive_through_known.tsv` are closed on main and can go (by the Palace and south of Koszykowa: -1118,-392, -1107,-421, -1101,-345, -1084,-300, -1111,1006, -1345,1046, -1337,1071, -1324,1061, -1319,1084)
+- 2026-12-25 (#2103): DRIVE THERE (and SHOW ON MAP) lets its pin go about 25 m before the Craft Crawl's ring, so the arrow turns to the main story just before GO IN shows
+- 2026-12-25 (#2103): the time-of-day card on the map: its last line "Drag the hand to wait." is cut by the screen's edge
+- 2026-12-25 (#2103): a mission's minutes are typed in `play_now.gd` `MINUTES` from the play stats of 25 December; look at them again when a mission changes length
+- 2026-12-25 (#2103): bus tours, the chair race and the scooter round-up have no character on their PLAY NOW card, only an object; a portrait each could come from Codex
+- 2026-12-25 (#2103): with the PLAY NOW cards folded, the main quest's gold spot can stand under the ALL filter at the map's foot
+- 2026-12-25 (#2087): the two long blocks by Marszałkowska at Nowogrodzka have no balconies on their yard sides
+- 2026-12-25 (#2087): the block at Krucza 38/42 with the green glass corner is drawn in dark blue glass
+- 2026-12-25 (#2099): a save still on the old 40 m start moves to the new 28 m once; a player who had picked 40 m on purpose can't be told apart and zooms out one or two steps
+- 2026-12-25 (#2079): a swimmer's way that ends inside the film starts again in sight; the layout check does not see it when the line says "behind"
+- 2026-12-25 (#2102): a question to players about the two views (a minute behind the car after the first delivery, then a pick) is built and tested at e7d3603a in #2102, taken out before the merge: F wants the view in DEV only for now
+- 2026-12-25 (#2098): no night photo of Złota 44's north side was found; its red bands there are a guess
+- 2026-12-25 (#2098): the real corner of Złota 44's low block at Złota and Emilii Plater is cut open over a glass hall on white lit struts; ours is a plain banded corner
+- 2026-12-26 (#2181): its start by driving through the circle, and its trailer card, follow the shared start and invite once those are in
+- 2026-12-26 (#2162): the timed boar round-up north of the Palace as a DEV test (Settings, DEV, TESTY, DZIKI): the zoo's truck, a coffee rave, yoga, 25 seconds; parts 2 and 3 of docs/plans/2026-12-26-boar-roundup.md wait for F's word on whether it is fun
+- 2026-12-26 (#2154): the coffee raves (`packs.gd`) and the running clubs could get a boar among the people in the ordinary city too (docs/plans/2026-12-26-boar-roundup.md)
+- 2026-12-26 (#2131): START on a friend's offer while that same friend rings under the open map says "finish what's on first" instead of showing the call (play_start.gd)
+- 2026-12-26 (#2131): the flight to Kemal's can't be quit from QUESTS and the reason never shows
+- 2026-12-26 (#2131): D03, a result closed by the phone is paid by the new trip's distance (trend_job.gd)
+- 2026-12-26 (#2131): D07, D08, D09, 3D padel brings an abandoned match back; its instant replay is dead before the first point; a second finger stops the pixel court's stick
+- 2026-12-26 (#2166): runners and dog walkers still turn on the spot at a path's end
+- 2026-12-26: the cloud hit-frame p99 target of 300 µs is noise on today's containers (Medium alone reads 293 to 394 µs); compare Mid2 with Medium in pinned pairs instead, and take the A56 number before the default switch
+- 2026-12-26 (#2165): nobody has driven the tracks with two thumbs yet; the goals are set by test drivers (a clean one, a late one)
+- 2026-12-26 (#2160): Lena's warm-up can still end before the player has learned the swing under pressure (Astra's third finding); wait for players' first runs
+- 2026-12-26 (#2172): at night the metro stairs at both roundabouts are black from above too; a lit band inside the wells would show to players
+- 2026-12-26 (#2172): the hotel at Rondo Daszyńskiego (building 6943) is a pale slab with dots in the game; the real one is curved dark blue glass, and players see it from above
+- 2026-12-26 (#2182): the pixel scenes have no sound of their own
+- 2026-12-26 (#2127): the footballer's pickup (`striker_lift.gd`) and a stranger's stranded TESŁO still give only the general hint; the first can use `sling.gd` `coach` the same way, the second has no status line yet
+- 2026-12-26 (#2170): a 112 call's time comes from straight-line distances, so a call "350 m north" with 3.9 km of streets gives 3:35; two test drives ran out of time
+- 2026-12-26 (#2125): after LATER, Janusz rolled up 45 m behind the parked car and never counted as stopped, so the two-things card did not come and "NEXT · Kebabulo: Unavailable to call right now" stood for about 30 s (one play-test, Pawilon Świętokrzyska; the same steps follow LATER on the call)
+- 2026-12-26 (#2136): rally_scene.gd has its own copy of show_cars.gd `put`
+- 2026-12-26 (#2142): the start still compiles every other activity's code (TD-55)
+- 2026-12-26 (#2206): the game in winter still shows that green land past the edge of the map (map_edge.gd)
+- 2026-12-26 (#2117): in the view from behind the car (DEV) lorries stop being drawn at 120 m
+- 2026-12-26 (#2153): today, 18 of 19 players with 300 zł never reached Mirek; plan docs/plans/2026-12-26-mirek-garage-invitation-and-room.md, waits for F
+- 2026-12-26 (#2168): after LATER nothing says where the gift waits until the map is opened; a short line could
+- 2026-12-26 (#2168): during the close-up after the gift, the chosen load could say what it does
+- 2026-12-26 (#2175): while a delivery's receipt is still up, the phone says "Finish this job first" and every job is off, also on the very first receipt that says PHONE UNLOCKED (`jobs.gd` Stage.RESULT counts as a job; before this change too)
+- 2026-12-26 (#2197): the parking bays by the Palace's corner fountains are tan slabs; the real ones are dusky brick
+- 2026-12-26 (#2174): the other missions still ring as a plain call; their pictures are drawn (one for each mission), their short films and words are not in the game yet
+- 2026-12-26 (#2174): the small one-off jobs (a kebab order, a ride) have no card of this kind
+- 2026-12-26 (#2185): between #2136 and #2137 the light mesh of the player's car was built twice a frame from behind, with a read-back from the graphics chip each time; a build of c9e63e694 has it (fixed in 946402557)
+- 2026-12-26 (#2122): black tyre marks on grass (skids.gd draws the same mark on every ground)
+- 2026-12-26 (#2122): the pause card says "finish what's on first" during a rally's countdown and right after its finish
+- 2026-12-26 (#2164): a line over a moving car is dropped without a word when it is longer than eight words (`messages.gd` BURST, `pacing.json` `reading.burst`), and any street line over 15 km/h unless its key is in `chatter.gd` LOUD_KEYS
+- 2026-12-26 (#2157): the parked secret rave (rave.gd, `secret_parked`) can go now that Mati's flight replaces it; Smoła's night uses the same script and stays
+- 2026-12-26 (#2157): with a result card up, the pause menu's NOW line reads "Not now: finish what's on first" for every mission, which sounds like an error
+- 2026-12-26 (#2143): the ✕ inside the stadium leaves on one tap, also in the middle of the final, and there is no pause in there
+- 2026-12-26: the test tasting has no sound of its own yet (it uses the game's UI sounds)
+- 2026-12-26 (#2193): portable toilets driven to a concert, part 1, a DEV test on Karowa (Settings, DEV, TESTY, KIBELKI): six toilets lean in the bends, one that falls off runs after the truck; part 2 of docs/plans/2026-12-26-toilet-truck.md waits for F's word on whether it is fun
+- 2026-12-26 (#2193): the road works' "TOJ TOJ" toilet (`edge_roadworks.gd`) sounds like the real company; rename it to the mission's TUP TUP (docs/plans/2026-12-26-toilet-truck.md)
+- 2026-12-27 (#2218): in Polish at 900x416 "Dotknij ✕ jeszcze raz, żeby przerwać" wraps onto the lines under it in the activity status card (hud.gd, every activity)
+- 2026-12-27 (#2225): an unanswered ŁUBER request makes START on Kebabulo's poster say "Not now" (stories.play_now, hud.cards_up)
+- 2026-12-27 (#2225): the borrowed toilet truck's place can be saved as the player's own car's (main.gd _remember_frame)

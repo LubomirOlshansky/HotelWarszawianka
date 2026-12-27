@@ -11,6 +11,8 @@ const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Messages := preload("res://scripts/messages.gd")
+const GameCtx := preload("res://scripts/game_ctx.gd")
+const LaneGraph := preload("res://scripts/lane_graph.gd")
 const STREET_KEY := "street_pb_v1"
 const RADAR_KEY := "radar_pb_v1"
 const RECENT_KEY := "street_last_v1"
@@ -22,24 +24,23 @@ const CAMERA_REARM := 36.0
 const REACTION_WAIT := 0.15
 const CAMERA_SHIFT_STEP := 4.0
 const CAMERA_SHIFT_STEPS := 24
-const APPROACH_DISTANCES := [10.0, 14.0, 19.0, 25.0]
+const APPROACH_DISTANCES := [8.0, 12.0, 16.0, 20.0]
 const APPROACH_SPEED := 40.0 / 3.6
 const STOCK_TOP_SPEED := 30.0
 
 static var unsafe_s := Pacer.num("street_records", "unsafe")
 static var receipt_life := Pacer.num("street_records", "receipt_life")
-static var result_gap := Pacer.num("street_records", "result_gap")
 
 signal exposure(stage: String, row: Dictionary)
 
-var graph
-var map
-var zones
-var hud
-var wallet
-var car
-var director
-var guide
+var graph: LaneGraph
+var map: Node3D
+var zones: RefCounted
+var hud: CanvasLayer
+var wallet: Node
+var car: CharacterBody3D
+var director: RefCounted
+var guide: Node
 var control: Callable
 var vehicle: Callable
 var eligible_edges := {}
@@ -60,22 +61,25 @@ var _approaches := {}
 var _serial := 0
 var _receipt := {}
 var _shown := {}
-var _last_result := -INF
-var _last_photo := -INF
 var _target := {}
 var _focused := true
 var _admitted := false
 var _hint_edge := -1
 
 
-static func make(ctx, director, guide, zones, control: Callable, people: Array) -> Node:
-	if not ctx.flags.street_records or ctx.graph == null:
+static func make(game: Node) -> Node:
+	if not game.flags.street_records or game.graph == null:
 		return null
+	var ctx: GameCtx = game._build_ctx()
 	var roads := new()
-	roads.install(ctx, director, guide, zones)
-	var driving_run: bool = not ctx.flags.bench and not ctx.flags.probe
-	roads.control = control if driving_run else func() -> bool: return false
-	for owner in people:
+	roads.install(ctx, game.activities, game.first10, game.ped_zones)
+	if not ctx.flags.bench and not ctx.flags.probe:
+		roads.control = func() -> bool:
+			return game._started and not game._opening_on and game.car.visible \
+					and not (game.fotka != null and game.fotka.is_open()) \
+					and not (game.promo != null and game.promo.holds_car()) \
+					and not (game.moments != null and game.moments.playing())
+	for owner: Node in [game.walkers, game.life, game.fans]:
 		if owner != null:
 			owner.person_disturbed.connect(roads._unsafe)
 	ctx.world.add_child(roads)
@@ -83,7 +87,7 @@ static func make(ctx, director, guide, zones, control: Callable, people: Array) 
 	return roads
 
 
-func install(ctx, activity_director, opening_guide, ped_zones) -> void:
+func install(ctx: GameCtx, activity_director: RefCounted, opening_guide: Node, ped_zones: RefCounted) -> void:
 	name = "StreetRecords"
 	# Main, the moving people and activity offers update before crossings can be committed.
 	process_priority = 10
@@ -108,8 +112,8 @@ func install(ctx, activity_director, opening_guide, ped_zones) -> void:
 			_settings.bands_kmh = bands
 	_index_edges()
 	car.relocated.connect(_interrupt)
-	car.impact.connect(func(_other, _speed): _interrupt())
-	car.splashed.connect(func(_speed): _interrupt())
+	car.impact.connect(func(_other: Object, _speed: float) -> void: _interrupt())
+	car.splashed.connect(func(_speed: float) -> void: _interrupt())
 	hud.messages.caption_displayed.connect(_caption_displayed)
 	hud.messages.caption_discarded.connect(_caption_discarded)
 	hud.messages.ended.connect(_caption_ended)
@@ -253,14 +257,11 @@ func _approach_views(e: int, s: float) -> Array[Transform3D]:
 	var yaw := rad_to_deg(atan2(-direction.x, -direction.y))
 	var size := FollowCamera.START_VIEW
 	var last := first
-	# Run the default Classic camera through the lane towards the sign. Also test
-	# a settled view at each station, as when the car is placed there for a shot.
+	# Run the default Classic camera through the lane towards the sign.
 	var distances := APPROACH_DISTANCES.duplicate()
 	distances.reverse()
 	for gap: float in distances:
 		var along := s - gap
-		var p := _approach_car(e, along, offset)
-		views.append(FollowCamera.driving_view(p, graph.direction(e, along)))
 		var steps := maxi(1, ceili((along - last) / APPROACH_SPEED * 30.0))
 		var dt := (along - last) / (APPROACH_SPEED * steps)
 		for i in range(1, steps + 1):
@@ -273,7 +274,9 @@ func _approach_views(e: int, s: float) -> Array[Transform3D]:
 			var forward := Vector3(-basis.z.x, 0, -basis.z.z).normalized()
 			var zoom := follow.speed_zoom(FollowCamera.START_VIEW, APPROACH_SPEED, STOCK_TOP_SPEED, false, dt)
 			size = follow.zoom_step(size, FollowCamera.START_VIEW, zoom, dt)
-			var lead := follow.lead_step(Vector3(direction.x, 0, direction.y) * APPROACH_SPEED, STOCK_TOP_SPEED, size, dt, forward)
+			follow.lead_rate = FollowCamera.lead_pace(FollowCamera.LEAD_RATE, size)
+			var lead := follow.lead_step(Vector3(direction.x, 0, direction.y) * APPROACH_SPEED, STOCK_TOP_SPEED,
+					size, dt, forward, FollowCamera.lead_share(size))
 			focus = follow.focus_step(focus, _approach_car(e, sample, offset) + lead, basis, size, FollowCamera.FOCUS_RATE, dt)
 		views.append(FollowCamera.free_view(focus, yaw, follow.pitch_now(-FollowCamera.DEFAULT_PITCH), size, FollowCamera.CAMERA_DISTANCE))
 		last = along
@@ -319,7 +322,7 @@ func _sign_clear(pose: Transform3D, data: Dictionary, shelters: Array) -> bool:
 	for local: Vector2 in [Vector2.ZERO, Vector2(half_width, -half_depth), Vector2(-half_width, -half_depth),
 			Vector2(half_width, half_depth), Vector2(-half_width, half_depth)]:
 		var q := pose * Vector3(local.x, 0, local.y)
-		if map.roof_height(q.x, q.z) > y + 0.5 or map.crown_top(q.x, q.z) > y:
+		if map.roof_height(q.x, q.z) > y + 0.5 or map.crown_over(q.x, q.z):
 			return false
 	var shelter_box := MapBuilder.SHELTER_FOOTPRINT.grow(Vector2(half_width, half_depth).length())
 	for i in range(0, shelters.size() - 2, 3):
@@ -386,7 +389,7 @@ func _notification(what: int) -> void:
 
 
 func _world_admitted() -> bool:
-	return _focused and control.call() and hud.street_control() and director.passive_admitted() \
+	return _focused and control.is_valid() and control.call() and hud.street_control() and director.passive_admitted() \
 			and (guide == null or (not guide.guide_on() and not guide.guided())) and not hud.messages.new_player_quiet()
 
 
@@ -631,8 +634,6 @@ func _commit() -> void:
 				radar_changed = true
 			band = Rules.speed_band(row.kmh, _settings.bands_kmh)
 			pair = words("photo_" + band).map(func(line: String) -> String: return line % row.kmh)
-			if hud.street_flash():
-				_show_once(row.token)
 		else:
 			if _receipt.get("token") == row.token and _receipt.entry:
 				_withdraw_receipt(false)
@@ -662,28 +663,20 @@ func _commit() -> void:
 			receipt = offered
 		_shown.erase(row.token)
 	if street_changed or radar_changed:
-		wallet.settle(func():
+		wallet.settle(func() -> void:
 			if street_changed:
 				wallet.keep_set(STREET_KEY, streets)
 				wallet.keep_set(RECENT_KEY, recent)
 			if radar_changed:
 				wallet.keep_set(RADAR_KEY, radar))
-	if receipt.is_empty():
-		return
-	var previous := _last_photo if receipt.photo else _last_result
-	if _clock - previous >= result_gap:
-		_last_result = _clock
-		if receipt.photo:
-			_last_photo = _clock
-		_submit_receipt(receipt.token, receipt.pair, false, receipt.shown)
-	elif not receipt.shown:
-		exposure.emit("suppressed", {})
+	if not receipt.is_empty():
+		_submit_receipt(receipt.token, receipt.pair, false, receipt.shown, receipt.photo)
 
 
-func _submit_receipt(token: int, pair: Array, entry: bool, already_shown := false) -> void:
+func _submit_receipt(token: int, pair: Array, entry: bool, already_shown := false, photo := false) -> void:
 	var shown: bool = _shown.has(token) or (_receipt.get("token") == token and _receipt.get("shown", false))
 	_withdraw_receipt()
-	_receipt = {"token": token, "entry": entry, "shown": shown or already_shown}
+	_receipt = {"token": token, "entry": entry, "shown": shown or already_shown, "photo": photo}
 	if hud.street_receipt(RECEIPT_ID, pair, receipt_life, _can_show) == Messages.DROP:
 		_withdraw_receipt()
 
@@ -698,6 +691,8 @@ func _caption_displayed(item: Dictionary) -> void:
 	if item.id != RECEIPT_ID or _receipt.is_empty() or _receipt.shown:
 		return
 	_receipt.shown = true
+	if _receipt.photo:
+		hud.street_flash()
 	if _receipt.entry:
 		_show_once(_receipt.token)
 	else:

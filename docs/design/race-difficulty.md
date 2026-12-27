@@ -13,6 +13,9 @@ this page is the cut after the critique.)
   per race lost in a row, at most 15 %, `Ladder.eased(stats, ease)` (share and lat, floor SHARE_MIN
   0.58). It changes between races, never during one. No rubber band (F); only `effort_of` by the gap
   and the capped catch-up.
+- The same kindness, by its own count, holds for the night race (`wallet.count_meet_race`: a place off
+  the podium adds one, a win clears it) and the Bokiem final (`drift_bot.gd` `hrabia_needle`: his needle
+  2.5° shallower per final lost in a row, 33° at least).
 
 ## 2. The setting
 

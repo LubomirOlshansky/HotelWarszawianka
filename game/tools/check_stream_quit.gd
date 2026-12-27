@@ -132,6 +132,8 @@ func _prebuilt_jump() -> void:
 		streamer.prebuilt = true
 		streamer.gate_pieces = false
 		streamer.scene_path = path
+		streamer.map = MapBuilder.new()  # a sector handed over asks it what is shown (`show_xmas_in`)
+		streamer.add_child(streamer.map)
 		streamer._sectors = Node3D.new()
 		streamer.add_child(streamer._sectors)
 		root.add_child(streamer)

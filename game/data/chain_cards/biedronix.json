@@ -1,0 +1,72 @@
+{
+ "_about": "What street photos (Mapillary, refs/shops/biedronix, never committed) show of each BIEDRONIX store, by OSM node id, and the fit overrides that follow (tools/front_chain_cards.py; skill chain-fronts). Looked at 12-13 Dec 2026.",
+ "stores": {
+  "1806708737": {
+   "real": "built-in, older style: logo + lettering on a red-yellow panel over the entrance, glass shopfront in a 1970s block"
+  },
+  "2548265062": {
+   "real": "built-in, older style: big logo over a yellow band, posters in the glass; the data said standalone, the photo shows it built into the block",
+   "fit": {
+    "pavilion": false,
+    "face": [
+     0.307,
+     0.952
+    ]
+   }
+  },
+  "3561370585": {
+   "real": "built-in in a curved office block: small logo sign over the door, the whole glass covered in green fruit-and-veg foil",
+   "fit": {
+    "foil": true
+   }
+  },
+  "9922747957": {
+   "real": "built-in, new style: white lettering on a dark band over a black-framed glass front",
+   "fit": {
+    "face": [
+     0.214,
+     0.977
+    ]
+   }
+  },
+  "8422188661": {
+   "real": "built-in at the foot of a tower block: small sign over the door"
+  },
+  "8608090108": {
+   "real": "built-in on a corner of a tenement block (Pereca)"
+  },
+  "11230942670": {
+   "real": "built-in in a new block, glass ground floor with planters in front"
+  },
+  "4036101689": {
+   "real": "built-in (Solec 24), a small sign on the block ground floor"
+  },
+  "302722319": {
+   "real": "an office block with an arcade on Al. Jerozolimskie: the store is inside the arcade, the sign goes on the arcade's outer face",
+   "fit": {
+    "pavilion": false,
+    "face": [
+     0.327,
+     0.945
+    ]
+   }
+  },
+  "1282482320": {
+   "real": "the white two-storey podium of a tower block: a flat white canopy on thin steel posts over the pavement, red round columns along green-framed glass on both storeys, fruit-and-veg foil, a brown tiled end wall; the real sign is small",
+   "fit": {
+    "model": "podium_canopy",
+    "podium": [
+     8.0,
+     3.0,
+     6
+    ]
+   }
+  },
+  "6486479573": {
+   "real": "Mapillary shows the Krucza corner but not the store; looks built into its block: generic standalone kept until a clear photo"
+  },
+  "2127505528": {
+   "real": "two far photos: a long low white building with a covered walkway along a parking street; generic standalone"
+  }
+ }
+}

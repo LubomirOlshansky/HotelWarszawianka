@@ -30,7 +30,6 @@ extends SceneTree
 const Boot := preload("res://scripts/boot.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Settings := preload("res://scripts/settings.gd")
-const ErrorTrap := preload("res://scripts/error_trap.gd")
 const STUB := "user://check_boot_stub.tscn"
 const SETTINGS := "user://check_boot_settings.cfg"
 const SESSION := "user://check_boot_session.log"
@@ -41,7 +40,7 @@ const PLAN := "user://check_boot_load_bar_settings.cfg"
 ## Every script loaded before the first frame (22 ms together in a release build, 2026-11-12).
 ## Adding one here is a decision: it and everything it preloads delay the title. ui_kit.gd (2026-11-20,
 ## UI kit step 4): the title's buttons are kit buttons; it preloads nothing, only constants and builders.
-const BOOT_SCRIPTS: Array[String] = ["boot.gd", "error_trap.gd", "follow_camera.gd", "lang.gd",
+const BOOT_SCRIPTS: Array[String] = ["boot.gd", "error_trap.gd", "follow_camera.gd", "lang.gd", "launch_mark.gd",
 		"release.gd", "safe_file.gd", "settings.gd", "tiers.gd", "title.gd", "ui_kit.gd"]
 
 var _problems := 0
@@ -56,6 +55,7 @@ func _initialize() -> void:
 	_first_frame_scripts()
 	_waits()
 	_loading_bar()
+	await _title_header()
 	await _player_launch()
 	_prompt(true)
 	_prompt(false)
@@ -75,6 +75,32 @@ func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		_problems += 1
 		print("  WRONG: %s" % what)
+
+
+func _title_header() -> void:
+	var vp := SubViewport.new()
+	vp.disable_3d = true
+	root.add_child(vp)
+	var title := Title.new()
+	vp.add_child(title)
+	for size: Vector2i in [Vector2i(2048, 1536), Vector2i(1512, 982), Vector2i(1500, 1000),
+			Vector2i(1920, 1080), Vector2i(2535, 1170), Vector2i(2520, 1080)]:
+		vp.size = size
+		await process_frame
+		var logo := title._logo.get_rect()
+		var tagline := title._tag_pl.get_rect()
+		var gap := 8.0 * title._pt
+		var language := title._lang_btns[0].get_rect().merge(title._lang_btns[1].get_rect())
+		_expect(not logo.grow(gap - 0.01).intersects(language), "%s title logo %s is too close to languages %s" % [size, logo, language])
+		_expect(not tagline.intersects(language), "%s title tagline overlaps the languages" % size)
+		_expect(title._safe.encloses(logo) and title._safe.encloses(language) and tagline.end.y <= title._card.position.y,
+				"%s title header fits above the tip and inside the safe area" % size)
+		if size == Vector2i(2535, 1170):
+			_expect(logo == Rect2(Vector2(874.5, 18.0), Vector2(786.0, 786.0 / 2.285))
+					and language == Rect2(size.x - 648.0 - Title.SIDE_MARGIN * title._pt, 30.0, 648.0, 132.0), "19.5:9 keeps the iPhone header geometry")
+		_expect(language.end.x <= size.x - Title.SIDE_MARGIN * title._pt + 0.5, "%s the languages touch the side of the screen" % size)
+	_expect(Title.SIDE_MARGIN == load("res://scripts/screen_points.gd").MENU_MARGIN, "the title's side margin is the menus' (MENU_MARGIN)")
+	vp.free()
 
 
 func _clean() -> void:
@@ -336,6 +362,17 @@ func _loading_bar() -> void:
 	t1.took = {"scripts": 3000}
 	t1._keep_plan()
 	_expect(int(st.load_bar["scripts"]) == 2000 and int(st.load_bar["files"]) == 2000, "the next launch's are kept half and half (%s)" % [st.load_bar])
+	# The first launch (no kept times) opens with the tip that says why it is slow; a later one doesn't.
+	for later: bool in [false, true]:
+		var t3 := Title.new()
+		var st3 := Settings.new()
+		st3.load_bar = {"scripts": 1000} if later else {}
+		t3.plan_settings = st3
+		t3.phase("scripts")  # as boot.gd does: before the title is in the tree
+		var slow: Variant = t3._bar_words.get("first")
+		_expect(slow is Dictionary and (t3.tips[0] == slow) != later and t3.tips.count(slow) == (0 if later else 1),
+				"the slow-start tip opens the first launch only (later %s: %s)" % [later, t3.tips[0]])
+		t3.free()
 	t1.phase("files")
 	var span_files: Array = Title.bar_shares(Title.load_plan(st.load_bar))["files"]
 	_expect(t1.phase_name == "files" and is_equal_approx(t1.progress, float(span_files[0])), "a phase starts the bar at its share")

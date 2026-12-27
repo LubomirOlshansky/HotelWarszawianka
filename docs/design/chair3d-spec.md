@@ -61,7 +61,23 @@ Trait effects are listed where they act (§4).
 
 ## 3. Race setup
 
-Options: player driver id, chair, kit, seed (uint32), trial, cupHandling, appeal, duel.
+Options: player driver id, chair, kit, seed (uint32), trial, cupHandling, appeal, duel, Cup rules and level.
+
+| Contract | Revision |
+|---|---|
+| Physics and course | 1 |
+| Cup field | 1 for `reference`, 2 for explicit `v2` |
+| Solo rules | 1 |
+| Ghost codec | 1 |
+| Appeal protocol | CB1 |
+| Incident snapshot | 2 |
+
+The Cup freezes its effective seed, driver, chair, kit, level, duel setting and revisions at setup.
+Restart and View incident construct their races from that configuration. Race Again uses
+`1 + ((seed - 1 + 104729) mod 1000000)`. The default Cup uses the reference rules and Specialist
+level. Intern, Specialist and Director currently share the same controller. The explicit v2 rules
+use that controller with independent streams after the reference roster and delay draws.
+
 - equalized = trial and not cupHandling.
 - The private generator is an LCG on uint32: state = state·1664525 + 1013904223 (mod 2³²); a draw
   returns state/2³². Seed = the option's seed.
@@ -73,6 +89,9 @@ Options: player driver id, chair, kit, seed (uint32), trial, cupHandling, appeal
 - Document trays (not in a trial): at s in 24, 62, 81, 108, 129, 179, 213, 265, 312, 341 and lanes
   -3, 0, 3 (s outer, lane inner, index n from 0): item = 5, 0, 3 for n = 0,1,2; else 5 if n mod 6 = 4;
   else (n + seed) mod 9.
+- V2 advances each stream four times from `(seed + 2654435761 × index) mod 2³²` before the first
+  draw. Indices 1–7 are bot decisions by slot, 8–37 are tray respawns in layout order, and 38–45
+  are pickup waits by slot starting with the player.
 - Duel (Two challengers): contenders = slots 1 + seed mod 7 and 1 + (seed+3) mod 7.
 - Appeal: trial, one lap, the inspection active on lap one, seed 5071, standing setup (driver 0,
   chair 0, kit 0), sector lines at 132, 270, 316 m.

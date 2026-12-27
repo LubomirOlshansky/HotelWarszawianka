@@ -32,6 +32,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_crowds.gd [-- --verbose]
 
 const Landmarks := preload("res://scripts/landmarks.gd")
+const Exposure := preload("res://scripts/street_exposure.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const EggBook := preload("res://scripts/egg_book.gd")
@@ -90,6 +91,7 @@ func _run() -> void:
 	var bare := {"landmarks": (data as Dictionary).get("landmarks", [])}
 	_expect(not Crowds.Landmarks.loretka_plan(bare).is_empty(), "LORETKA's terrace has no plan without the building parts (the prebuilt index)")
 	_check_bars(c, data)
+	_check_norblin(c)
 	_check_kladka(c, data)
 	_check_door(c, dlg)
 	var weather := Weather.new()
@@ -477,6 +479,20 @@ func _check_sites(c: Crowds) -> void:
 		_expect(ln.size() > 2 and ((ln[ln.size() - 1] - ln[0]).normalized().dot(-Landmarks.WK_LODY_ALONG) > 0.99), "SYRENKA: the line runs along the front")
 	for id in ["lusterko", "smola", "jasna_0", "lombard", "milosc_hipoteczna", "schodki_kopernik", "plan_c", "level_26", Crowds.ROOF_DOOR_ID]:
 		_expect(c.by_id.has(id), "no crowd at %s" % id)
+	# The footways by place (2026-12-22): what the plain walk over the whole city's finds within a
+	# group's reach of a site, `_foot_near` has too.
+	var near_all := 0
+	for k in range(0, c.sites.size(), 8):
+		var at: Vector2 = c.sites[k]["at"]
+		var near := c._foot_near(at, 36.0)
+		for i in c._foot.size():
+			var pts: PackedVector2Array = c._foot[i]["pts"]
+			for j in pts.size() - 1:
+				if Geometry2D.get_closest_point_to_segment(at, pts[j], pts[j + 1]).distance_to(at) < 36.0:
+					near_all += 1
+					_expect(near.has(i), "%s: footway %d in reach is not found by place" % [c.sites[k]["id"], i])
+					break
+	_expect(near_all > 100, "only %d footways near the sites" % near_all)
 	for s in c.sites:
 		if s["kind"] != "queue":
 			continue
@@ -501,6 +517,26 @@ func _check_sites(c: Crowds) -> void:
 # 5. -------------------------------------------------------------------------------------------
 
 # 11. -------------------------------------------------------------------------------------------
+
+## Fabryka Norblina's gardens (norblin_life.gd, F 2026-12-22): every one has guests on the plan's own
+## seats, staff who stand, and nobody shares a place with another.
+func _check_norblin(c: Crowds) -> void:
+	var total := 0
+	for id: String in Crowds.NorblinLife.VENUES:
+		_expect(c.by_id.has(id), "norblin: no site %s" % id)
+		if not c.by_id.has(id):
+			continue
+		var s: Dictionary = c.sites[c.by_id[id]]
+		var slots: Array = s["slots"]
+		_expect(int(s["max"]) >= 8 and int(s["max"]) <= slots.size(), "norblin %s: max %d of %d places" % [id, s["max"], slots.size()])
+		_expect(int(s["staff_n"]) >= 1 and int(s["staff_n"]) <= 2, "norblin %s: staff %d" % [id, s["staff_n"]])
+		for i in slots.size():
+			for j in i:
+				var gap := (slots[i]["p"] as Vector2).distance_to(slots[j]["p"])
+				_expect(gap > 0.4, "norblin %s: two guests %.2f m apart" % [id, gap])
+		total += int(s["max"])
+	_expect(total <= 200, "norblin: %d guests at the peak (want at most 200)" % total)
+
 
 ## Phase D (2026-11-19, F: "the terraces and barges are empty"): the boulevard bars' guests, kind `bar`
 ## (river.gd `bulwar_bar_plans`): twelve sites with plans on the full map and on the prebuilt index's data, the
@@ -1040,11 +1076,16 @@ func _check_campus(c: Crowds, dlg: Fakes.Dialogue) -> void:
 
 func _show_walk_umbrellas(c: Crowds, mode: String) -> void:
 	c._move_walkers()
+	var people := Exposure.exposure_points(c._walk_mmi, c._walk_buf, eye)
+	_expect(people.size() == c._walk_mm.visible_instance_count,
+			"census counts each of the rainy %s walkers once" % mode)
 	_expect(c._walk_umb.visible and c._walk_umb.multimesh.visible_instance_count > 0,
 			"S3-62 umbrellas are visible during the rainy %s walk" % mode)
 
 
 func _check_walk_hidden(c: Crowds, mode: String) -> void:
+	_expect(Exposure.exposure_points(c._walk_mmi, c._walk_buf, eye).is_empty(),
+			"census excludes the hidden %s walker batch" % mode)
 	_expect(not c._walk_mmi.visible and not c._walk_umb.visible and c._walk_umb.multimesh.visible_instance_count == 0,
 			"S3-62 no visible people or umbrellas after the rainy %s walk" % mode)
 
@@ -1067,6 +1108,11 @@ func _check_pedestrian_umbrellas() -> void:
 	_expect(twin.buffer == initial and not people._umb.visible, "S4-25 dry pedestrians leave their hidden twin buffer untouched")
 	weather.state = Weather.RAIN
 	people._process(1.0 / 60.0)
+	var ordinary := Exposure.exposure_points(people._mmi, people._buf, Vector3.ZERO, 0, Pedestrians.MAX)
+	var fixed := Exposure.exposure_points(people._mmi, people._buf, Vector3.ZERO, Pedestrians.MAX,
+			Pedestrians.MAX + Pedestrians.FIXED)
+	_expect(ordinary.is_empty() and fixed == PackedVector3Array([Vector3(1, 0, 0)]),
+			"census keeps fixed people separate from ordinary walkers when the rain twin is active")
 	_expect(twin.buffer == people._mm.buffer and twin.buffer != initial and people._umb.visible,
 			"S4-25 the first rainy frame uploads and shows the current umbrella transforms")
 	people.set_fixed(0, Vector3(2.0, 0.0, 0.0), 0.0, Color.RED, 0.5)

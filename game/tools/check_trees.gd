@@ -154,7 +154,7 @@ func _check_props(prebuilt: bool, problems: Array[String]) -> void:
 	streamer._sectors = Node3D.new()
 	map.add_child(streamer._sectors)
 	map.open_maps(streamer.keys, 1)
-	map.set_city_experiments(PackedStringArray(["localminimap"]))
+	map.set_city_experiments(PackedStringArray(["wholeminimap"]))
 	map.update_fine(80.0, 1)
 	var batches := _load_prop_batches(streamer)
 	for i in PROP_MESHES.size():

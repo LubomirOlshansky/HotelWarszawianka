@@ -4,17 +4,39 @@ extends SceneTree
 ## octahedral normals), vertex colours used as albedo (the reference colours every instance by vertex),
 ## each file zstd-compressed. Only these .scn files are committed and shipped.
 ##   godot --headless --path game --script res://tools/pack_chair3d_art.gd -- --nosave --from=DIR [--only=a,b]
+## --repack-props applies the same pack step to the shipped props scene without the source GLB.
 ## A rider file keeps only its employee (the seat's occupant joints and the distant stand-in): the chair
 ## comes from chair_M.scn at load (rider_rig.gd `compose`), so the stock chair is not stored ten times.
 ## Prints `pack_chair3d_art: OK` and exits 0, or the files it could not pack and exits 1.
 
+const SharedArt := preload("res://scripts/chair3d/shared_art.gd")
 const RiderRig := preload("res://scripts/chair3d/rider_rig.gd")
 
 
 func _init() -> void:
+	var args := OS.get_cmdline_user_args()
+	for arg in args:
+		if arg != "--repack-props" and not arg.begins_with("--repack-props="):
+			continue
+		var path := SharedArt.ART + "props.scn"
+		var input := path if arg == "--repack-props" else arg.trim_prefix("--repack-props=")
+		var scene := load(input) as PackedScene
+		if scene == null:
+			quit(1)
+			return
+		var root := scene.instantiate()
+		_pack_props(root)
+		var packed := PackedScene.new()
+		var error := packed.pack(root)
+		if error == OK:
+			error = ResourceSaver.save(packed, path, ResourceSaver.FLAG_COMPRESS)
+		root.free()
+		print("pack_chair3d_art: repack props returned ", error)
+		quit(0 if error == OK else 1)
+		return
 	var from := ""
 	var only := PackedStringArray()
-	for a in OS.get_cmdline_user_args():
+	for a in args:
 		if a.begins_with("--from="):
 			from = a.trim_prefix("--from=")
 		elif a.begins_with("--only="):
@@ -37,20 +59,25 @@ func _init() -> void:
 		root.name = f.get_basename()
 		if f.begins_with("rider_"):
 			root = _occupant_only(root)
-		var tris := 0
-		for n in root.find_children("*", "MeshInstance3D", true, false):
-			var mi := n as MeshInstance3D
-			mi.mesh = _compressed(mi.mesh as ArrayMesh)
-			for i in mi.mesh.get_surface_count():
-				tris += (mi.mesh as ArrayMesh).surface_get_array_index_len(i) / 3
+		for n: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+			n.mesh = _compressed(n.mesh as ArrayMesh)
 		var inst := from.path_join(f.get_basename() + "_inst.json")
 		if FileAccess.file_exists(inst):
 			_keep_placements(root, inst)
 		_webp_textures(root)
+		if f.get_basename() == "props":
+			_pack_props(root)
 		if f.get_basename() == "city":
 			fogless(root)
 		for n in root.find_children("*", "", true, false):
 			n.owner = root
+		var tris := 0
+		for n: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+			if n.mesh == null:
+				continue
+			for i in n.mesh.get_surface_count():
+				var indices := (n.mesh as ArrayMesh).surface_get_array_index_len(i)
+				tris += (indices if indices > 0 else (n.mesh as ArrayMesh).surface_get_array_len(i)) / 3
 		var packed := PackedScene.new()
 		packed.pack(root)
 		var out := "res://art/chair3d/%s.scn" % f.get_basename()
@@ -61,6 +88,98 @@ func _init() -> void:
 			bad += 1
 	print("pack_chair3d_art: OK" if bad == 0 else "pack_chair3d_art: FAIL %d" % bad)
 	quit(0 if bad == 0 else 1)
+
+
+## Repack the existing owned scene or a new export. Each body keeps its own frame and material groups.
+## Contact prints, display decals and tinted glass share the unshaded alpha overlay atlas.
+static func _pack_props(root: Node) -> void:
+	if root.has_meta("merged_props"):
+		return
+	var images: Array = root.get_meta("webp", [])
+	var rects: Array[Rect2i] = [Rect2i(1, 1, 2, 2)]  # White sample for untextured tinted glass.
+	var decoded: Array[Image] = []
+	var atlas_size := Vector2i(4, 4)
+	for bytes: PackedByteArray in images:
+		var image := Image.new()
+		if image.load_webp_from_buffer(bytes) != OK:
+			push_error("pack_chair3d_art: invalid prop overlay texture")
+			return
+		image.convert(Image.FORMAT_RGBA8)
+		decoded.append(image)
+		rects.append(Rect2i(Vector2i(1, atlas_size.y + 1), image.get_size()))
+		atlas_size.x = maxi(atlas_size.x, image.get_width() + 2)
+		atlas_size.y += image.get_height() + 2
+	var atlas := Image.create(atlas_size.x, atlas_size.y, false, Image.FORMAT_RGBA8)
+	atlas.fill_rect(Rect2i(0, 0, 4, 4), Color.WHITE)
+	for i in decoded.size():
+		var image := decoded[i]
+		var dest := rects[i + 1].position
+		var size := image.get_size()
+		atlas.blit_rect(image, Rect2i(Vector2i.ZERO, size), dest)
+		# Pad the outer texels so bilinear sampling at UV 0 or 1 stays inside its image.
+		for y in [-1, size.y]:
+			atlas.blit_rect(image, Rect2i(0, clampi(y, 0, size.y - 1), size.x, 1), dest + Vector2i(0, y))
+		for x in [-1, size.x]:
+			atlas.blit_rect(atlas, Rect2i(dest.x + clampi(x, 0, size.x - 1), dest.y - 1, 1, size.y + 2), dest + Vector2i(x, -1))
+	var overlay := StandardMaterial3D.new()
+	overlay.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	overlay.cull_mode = BaseMaterial3D.CULL_DISABLED
+	overlay.vertex_color_use_as_albedo = true
+	overlay.set_meta("webp", images.size())
+	for i in 24:
+		var body := root.find_child("prop_%d" % i, true, false) as Node3D
+		if body != null:
+			_pack_body(body, overlay, rects, Vector2(atlas_size))
+	images.append(atlas.save_webp_to_buffer(false))
+	root.set_meta("webp", images)
+	root.set_meta("merged_props", true)
+
+
+static func _pack_body(body: Node3D, overlay: Material, rects: Array[Rect2i], size: Vector2) -> void:
+	var groups := {}
+	for child: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		var pose := child.transform
+		var parent := child.get_parent() as Node3D
+		while parent != body:
+			pose = parent.transform * pose
+			parent = parent.get_parent() as Node3D
+		for i in child.mesh.get_surface_count():
+			var mat := child.get_active_material(i) as BaseMaterial3D
+			var arrays := child.mesh.surface_get_arrays(i)
+			var uses_overlay := mat != null and (mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED
+				or mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED)
+			var key: Material = overlay if uses_overlay else mat
+			if uses_overlay:
+				var rect := rects[int(mat.get_meta("webp", -1)) + 1]
+				var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+				var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV] if arrays[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+				uv.resize(colors.size())
+				for j in colors.size():
+					uv[j] = (Vector2(rect.position) + uv[j] * Vector2(rect.size)) / size
+					colors[j] *= mat.albedo_color
+				arrays[Mesh.ARRAY_TEX_UV] = uv
+				arrays[Mesh.ARRAY_COLOR] = colors
+			if not groups.has(key):
+				groups[key] = SharedArt.Merge.new()
+			groups[key].add(arrays, pose)
+	# Meshes live under the body's rigid pivot. Keep any intervening authored nodes and their transforms.
+	for child in body.find_children("*", "MeshInstance3D", true, false):
+		child.mesh = null
+		if child.get_child_count() == 0:
+			child.free()
+	var merged := ArrayMesh.new()
+	for mat: Material in groups:
+		var arrays: Array = groups[mat].arrays()
+		if mat != overlay and (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() > 9000:
+			SharedArt.simplify_indices(arrays, .03, true)
+		merged.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
+		merged.surface_set_material(merged.get_surface_count() - 1, mat)
+	var instance := MeshInstance3D.new()
+	instance.name = "Surfaces"
+	instance.mesh = merged
+	body.add_child(instance)
+	instance.owner = body.owner
 
 
 ## The skyline's materials with fog off, packed so (the reference's city ignores the office fog): switched

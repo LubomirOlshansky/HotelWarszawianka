@@ -1,5 +1,17 @@
 {
  "_about": "The parody chain catalogue (living-city phase 2, 2026-12-10; ADR-0030's chain styles moved here from storefronts.gd). One row per invented chain the city's shops, cafés, banks, filling stations and parcel lockers wear: `name` the sign (Polish, uppercase, pixel font), `en` its English gloss, `kinds` the commerce poi kinds it may stand for (bake_street_pois.py COMMERCE_KINDS and convenience), `fascia` the sign board's colour, `interior` the shop window's look (0 cool, 1 warm, 2 warm with mannequins), `tube` the neon letters' colour, `about` what the joke is about (never a real name). The real brands that map to these ids live bake-side only, in tools/chain_aliases.json; baked pois carry the id as `c`. Every name passes brand_denylist.json and warsaw-tone (check_chain_fronts.gd). chain_fronts.json places hand-picked fronts by chain id (overrides).",
+ "couriers": {
+  "golab": {"name": "GOŁĄB", "en": "Pigeon", "about": "drives vans but has no locker or shop (fleet_looks.gd LIVERIES): the parcel arrives when the pigeon does"}
+ },
+ "hauliers": {
+  "januszpol": {"name": "JANUSZPOL", "en": "Janusz & Co.", "about": "one lorry, one boss, one brother-in-law"},
+  "bokiem": {"name": "BOKIEM", "en": "Sideways", "about": "gets there, a little like a crab"},
+  "juz_jade": {"name": "JUŻ JADĘ", "en": "On My Way", "about": "what every driver says before leaving"},
+  "spioch": {"name": "ŚPIOCH", "en": "Sleepyhead", "about": "the mandatory rest is the best part of the job"},
+  "pieropol": {"name": "PIEROPOL", "en": "Frozen pierogi", "about": "grandma's recipe at minus eighteen"},
+  "bursztyn": {"name": "BURSZTYN", "en": "Amber", "about": "containers from the Baltic, sand included"},
+  "kompot": {"name": "KOMPOT", "en": "Compote", "about": "24 000 litres, still warm"}
+ },
  "chains": {
   "rosomak": {
    "name": "ROSOMAK",
@@ -10,7 +22,8 @@
    "fascia": "#cd223d",
    "interior": 0,
    "tube": "#fffaf5",
-   "about": "the drugstore on every high street"
+   "about": "the drugstore on every high street",
+   "mark": "paw"
   },
   "hej_bejbe": {
    "name": "HEJ BEJBE",
@@ -21,7 +34,8 @@
    "fascia": "#db3286",
    "interior": 1,
    "tube": "#fff5e8",
-   "about": "the pink beauty drugstore"
+   "about": "the pink beauty drugstore",
+   "mark": "heart"
   },
   "po_groszu": {
    "name": "PO GROSZU",
@@ -54,7 +68,8 @@
    "fascia": "#4fae3b",
    "interior": 1,
    "tube": "#fbf7ee",
-   "about": "the frog-green 24h corner shop (parodies.md 2)"
+   "about": "the frog-green 24h corner shop (parodies.md 2)",
+   "mark": "lily_pad_24"
   },
   "krzyzowka": {
    "name": "KRZYŻÓWKA",
@@ -144,10 +159,11 @@
    "kinds": [
     "shop"
    ],
-   "fascia": "#7a2bb8",
+   "fascia": "#ffd21f",
    "interior": 0,
-   "tube": "#ffe14d",
-   "about": "the ladybird discount supermarket (F, 2026-12-10)"
+   "tube": "#d21f26",
+   "about": "the discount supermarket (name F 2026-12-10); its mark is a butterfly, never a ladybird, and yellow box with a red word (F 2026-12-13)",
+   "mark": "butterfly"
   },
   "midl": {
    "name": "MIDL",
@@ -158,7 +174,8 @@
    "fascia": "#2f8f4e",
    "interior": 0,
    "tube": "#ffffff",
-   "about": "the German discounter with the weekly middle aisle"
+   "about": "the German discounter with the weekly middle aisle",
+   "mark": "basket"
   },
   "aldzia": {
    "name": "ALDZIA",
@@ -721,6 +738,17 @@
    "interior": 0,
    "tube": "#c8102e",
    "about": "the yellow courier's 24/7 box"
+  },
+  "kebab": {
+   "name": "KEBAB",
+   "en": "Kebab",
+   "kinds": [
+    "food"
+   ],
+   "fascia": "#b3202a",
+   "interior": 1,
+   "tube": "#ffe9b8",
+   "about": "not a chain: the kebab stands of the delivery job, each with its own name and look (chain_cards/kebab.json, front_kit.gd KEBAB_LOOKS)"
   }
  }
 }

@@ -1,83 +1,98 @@
-# Kościół św. Teresy od Dzieciątka Jezus (Powiśle parish church, Tamka): spec
+# Kościół św. Teresy od Dzieciątka Jezus (Powiśle parish church, Tamka 4A): spec
 
-Site key `teresy` in `game/scripts/landmarks.gd` (`_find_teresy`, `_build_teresy`). First written
-2026-11-01 from the OpenStreetMap outline with no photo (a brick guess); REBUILT 2026-11-13 from
-F's photos (a corner view from Tamka, a visualisation of Flisac with the church beside it). The
-outline "Parafia Świętej Teresy od Dzieciątka Jezus" in `centrum.json` still gives the footprint.
-Photos are reference only, never in the repo. Still open *(photo check)*: the exact window count,
-the side door's place and whether the copper spire stands on the street corner or behind it.
+Site key `teresy` in `game/scripts/landmarks/churches.gd` (`_find_teresy`, `_build_teresy`). First written
+2026-11-01 with no photo, rebuilt 2026-11-13 from F's photos (a corner view from Tamka, a
+visualisation of Flisac with the church beside it), **remeasured 2026-12-22** on the 3D view and the
+GUGiK 2018 roofs for the still reel (F's frame 9818): it is a basilica with lower aisles, 6 m higher
+than built, its roofs pale green copper, and it has an octagonal chapel but no tall spire. The
+outline "Parafia Świętej Teresy od Dzieciątka Jezus" in `centrum.json` gives the footprint. Photos
+are reference only, never in the repo. Still open *(photo check)*: the side door's place.
 
 ## 1. Identity
 
-A light cream plastered parish church of Powiśle, 20th century, plain and tall. Defining: the long
-nave with tall round-headed lattice windows over plain panels, the front gable with a round window
-over a big arched porch, a green copper gutter line under the eaves, a slim copper-capped spire
-beside the front, a lower chapel and the parish house behind. Not brick.
+1. **A tall cream basilica**: a plain high nave between two lower aisles, all under pale green copper.
+2. **An octagonal chapel** at the river end, a band of windows under its copper cap.
+3. Tall round-headed windows along the aisles; a round window over a big arched porch on Tamka.
 
 ## 2. Massing
 
+3D check: refs/bank/3dtiles/bank_top.png 2026-12-22
+
 Frame: origin (369.93, -579.04) (the outline's centre), u along the nave (axis (0.643, 0.766)), +v
-to the right. Nave u -10..21.8, v -7.8..14.3 (31.8 x 22.1 m), plinth 1 m, walls to the eaves at
-12.6 m, a gable roof rising 7 m to a 19.9 m ridge. Front gable at u +21.8 (towards Tamka). The lower
-annex u -13.4..-10 (6.5 m), the polygonal chapel on the -v side (7.5 m, cap to 9 m), the parish
-house behind (8.5 m, hipped roof to 12.1 m). The stair tower: 3.4 x 3 m, u 15.9, v 14.65 (a
-little proud of the +v wall), to 21 m, copper pyramid to 30 m, a gilt cross to 32.2 m.
+to the right, away from the river. Heights over the lowest ground under the building.
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| Nave | one outline, h 14.0 | 14 m wide, eave 21 to 23 m, ridge 25 m (GUGiK) | fixed: 13.7 m wide, eave 21.4, ridge 25.2 m |
+| Aisles | in the outline | lean-to roofs to 19 m (GUGiK) | fixed: eave 15.0, top 18.2 m |
+| Chapel | an octagonal bump | an octagon, capped, with a finial | fixed: r 4.4 m, eave 12.8, cap 17.6, finial 20 m |
+| Parish house | in the outline | a flat-roofed block, 17 m (GUGiK) | fixed: 16.0 m |
+| Stair tower and spire | none | none | fixed: removed (the 2026-11-13 model's guess) |
 
 ## 3. Facade, base to top
 
-Plinth in a darker trim, cream plaster above. Each side wall: five round-headed windows (1.9 m
-wide, 7.3 m tall from 4 m up) in a pale frame, dark lattice glass (two bars, three transoms), a
-plain recessed panel under each sill; corner piers in trim. Front: a stepped plinth, the arched porch
-(6.8 m wide, round head, a dark recess with a smaller arch and a brown door, three steps), a round
-window (r 1.65 m in a trim ring) under the gable, corner piers up to the cornice, a gilt cross at
-the apex. A small brown side door with a hood and steps by the front corner.
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| Tamka front | south-east | 315 | refs/flis/street/map_184504610662065.jpg | yes | the gable over the arched porch, cream plaster |
+| River side | north-east | 225 | refs/wk43/street/map_2157158424813984.jpg | yes | the aisle's tall round-headed windows |
+| Choir | north-west | 135 | refs/flis/street/map_2157158424813984.jpg | no | seen only at an angle; its three tall arched windows are from the 3D view |
+| Parish side | south-west | 45 | refs/flis/street/map_184504610662065.jpg | no | seen only at an angle; the aisle's windows beside the parish house are from the 3D view |
+
+Plinth in a darker trim, cream plaster above. Aisle windows 1.9 x 8 m from 4.4 m up, in a pale frame,
+dark lattice glass, a plain panel under each sill. Front: the porch (6.8 m wide, round head, a dark
+recess with a brown door, three steps), a round window (r 1.65 m in a trim ring) at 17.4 m, corner
+piers, a gilt cross on the gable. A small brown side door with a hood by the front corner.
 
 ## 4. Roof
 
-Grey-green gable roof `#5f6c66`, a copper-green gutter band `#6f9d88` over a trim cornice; the
-tower's pyramid in the same copper; chapel and house in the same grey-green.
+Pale green copper `#8fb08c` on the nave, the aisles and the chapel, gutters `#7fa487`; the parish
+house flat and grey.
 
 ## 5. Colour and material
 
 | Part | Colour | Material code |
 | --- | --- | --- |
-| Plaster | #e4dbb8, lower blocks #d9d0ac | M_STONE, M_MONUMENT (house) |
+| Plaster | #e4dbb8, lower blocks #dfd5b6 | M_STONE, M_MONUMENT (house) |
 | Trim, frames, piers, steps | #efe8cf | M_STONE |
-| Roof | #5f6c66 | M_STONE |
-| Gutter band, spire | #6f9d88 | M_STONE |
+| Roof | #8fb08c | M_STONE |
+| Gutters, finial | #7fa487 | M_STONE |
 | Window glass, porch recess, round window | #343a40 | M_PANE (lit by chance at night) |
 | Door | #5b3626 | M_STONE |
 | Crosses | #c9a24a | M_STONE |
 
 No new material or draw call.
 
-## 6. Ground and night
+## 6. Ground
 
-Car stopped by the nave, the parish house and the chapel (three rings). Card: "Kościół św.
-Teresy od Dzieciątka Jezus", PL "Jasny kościół parafialny przy Tamce, z wysokimi łukowymi oknami,
-okrągłym oknem i wielkim portalem.", EN "A light parish church on Tamka, with tall arched windows, a
-round window and a big arched porch.". Night: the window
-panes are M_PANE, lit one by one by chance.
+Car stopped by the church, the parish house and the chapel (three rings).
 
-## 7. Detail level and budget
+## 7. Night and hours
 
-L3, triangle budget 900 (`check_mesh_quality.gd`, `teresy`). Shots: `--at=370,-579 --solo=teresy
---size=40 --yaw=20` (front and tower) and `--yaw=120` (the side wall).
+Night check: no night photo (none found with an open licence), family default
 
-## 8. Parts table
+Family: floodlit stone
+
+Profile: public_dark
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| none | no light of its own is known | none | none | none: no night photo, the panes are lit by chance |
+
+By day and in rain: the copper is the brightest roof in the block; the cream walls darken in rain.
+
+## 8. Detail level and budget
+
+L2, triangle budget 1100 (measured 810)
+
+## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| plinth | box | 31.8 x 22.1 m, 1.6 m high | u 5.9, v 3.25 | M_STONE | 3 facade |
-| nave walls | box | 31.6 x 21.9 m to the eaves | 1..12.1 m | M_STONE | 3 facade |
-| gutter and cornice | two boxes | 0.4 m each | 12.1..12.9 m | M_STONE | 4 roof |
-| roof | gable | 22.8 m span, rise 7 m | 12.9..19.9 m | M_STONE | 4 roof |
-| side windows | 10 arched panes with frame, bars and panel | 1.9 x 7.3 m | u -5.6..16, both sides | M_PANE | 3 facade |
-| corner piers | 4 boxes | 1.4 x 0.9 m | the nave's corners | M_STONE | 3 facade |
-| porch | trim arch, dark recess, door, 3 steps | 6.8 x 7 m | u 22, v 3.25 | M_PANE, M_STONE | 3 facade |
-| round window | two discs | r 2.1 and 1.65 m | 15 m up | M_PANE | 3 facade |
-| annex | box | 3.4 x 17 m, 7.1 m high | u -11.7, v 5.8 | M_STONE | 2 massing |
-| chapel | 6-sided prism and cap | 8.6 x 4.3 m, 9 m high | v -7.9..-11.9 | M_STONE | 2 massing |
-| parish house | box and hip | 15.1 x 14.8 m, 12.1 m high | u -3.25, v 21.6 | M_MONUMENT | 2 massing |
-| stair tower | shaft, louvres, pyramid | 3.4 x 3 m, 30 m with the cap | u 15.9, v 14.65 | M_STONE | 4 roof |
-| crosses | 4 boxes | 2.6 and 2.2 m | gable apex, tower | M_STONE | 4 roof |
+| aisles | box, plinth, gutter | 31.6 x 21.9 x 15 m | u 5.9, v 3.25 | M_STONE | 1 |
+| aisle roofs | two seamed pitches | 3.2 m rise | either side of the nave | M_STONE | 1 |
+| nave | box and gable | 31.7 x 13.7 m, 25.2 m | v 3.05 | M_STONE | 1 |
+| chapel | octagon, cap, finial | r 4.4 m, 20 m | u -9.3, v -9 | M_STONE, M_PANE | 2 |
+| aisle windows | 7 arched panes with frame and bars | 1.9 x 8 m | both aisles | M_PANE | 3 |
+| choir windows | 3 arched panes | 1.7 x 10 m | u -9.95 | M_PANE | 3 |
+| porch, round window, door | arches, discs, steps | 6.8 m wide | u 22, v 3.05 | M_PANE, M_STONE | 3 |
+| parish house | box | 15.1 x 14.8 x 16 m | u -3.25, v 21.6 | M_MONUMENT | 1 |

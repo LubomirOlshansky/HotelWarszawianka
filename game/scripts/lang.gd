@@ -179,9 +179,3 @@ static func title(s: String) -> String:
 ## English word; every race now names its place here (tools/check_ui_kit.py bans the ordinals).
 static func place_badge(place: int, field: int) -> String:
 	return "%d/%d" % [place, maxi(field, place)]
-
-
-## The place a `place_badge` names, or 0 for any other badge.
-static func badge_place(badge: String) -> int:
-	var head := badge.get_slice("/", 0)
-	return head.to_int() if badge.contains("/") and head.is_valid_int() else 0

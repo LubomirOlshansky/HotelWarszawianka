@@ -27,6 +27,9 @@ const NEAR := 17.0
 ## The cloth is re-swept only for riders this close; farther ones keep the last sweep.
 const CLOTH_NEAR := 9.0
 
+var detail_m := CLOTH_NEAR
+var proxy_m := NEAR
+
 ## The `off:cloth` dev flag (floor.gd `off`): the sleeves keep their first shape and never update.
 static var cloth_off := false
 var id := 0
@@ -95,17 +98,17 @@ var _frame := 0
 ## Employee `rider_id` seated on chair `chair`: the owner's art has each employee on the stock chair
 ## (rider_N, stored without the chair by pack_chair3d_art.gd) and each chair empty (chair_M); the employee's
 ## joints move onto the chair's seat, so ten employees and six chairs need sixteen small files, not sixty.
-static func compose(rider_id: int, chair: int) -> Node3D:
+static func compose(rider_id: int, chair: int, visit: Dictionary = {}) -> Node3D:
 	var person := SharedArt.scene("rider_%d" % rider_id)
 	if person == null:
 		return Node3D.new()
 	var node: Node3D = person.instantiate()
-	SharedArt.textures(node)
+	SharedArt.textures(node, visit)
 	var seat_scene := SharedArt.scene("chair_%d" % chair)
 	if seat_scene == null:
 		return node
 	var host: Node3D = seat_scene.instantiate()
-	SharedArt.textures(host)
+	SharedArt.textures(host, visit)
 	var to := host.find_child("seat", true, false)
 	var from := node.find_child("seat", true, false)
 	var proxy_to := host.find_child("proxy", true, false)
@@ -219,8 +222,7 @@ static func _b(v: Variant) -> float:
 func update(r: RefCounted, time: float, dt: float, distance: float) -> void:
 	if body == null or seat == null or torso == null or head == null:
 		return
-	var limit := NEAR
-	var distant := distance > limit + (-.33 if proxy != null and proxy.visible else .33)
+	var distant := distance >= proxy_m - (.33 if proxy != null and proxy.visible else 0.0)
 	if proxy == null:
 		distant = false
 	body.visible = not distant
@@ -314,7 +316,7 @@ func update(r: RefCounted, time: float, dt: float, distance: float) -> void:
 	_last_pose = time
 	if not _cloth_on:
 		return
-	var sweep := distance < CLOTH_NEAR or dt == 0.0
+	var sweep := distance < detail_m or dt == 0.0
 	for leg: Array in legs:
 		var thigh: Node3D = leg[0]
 		var shin: Node3D = leg[1]

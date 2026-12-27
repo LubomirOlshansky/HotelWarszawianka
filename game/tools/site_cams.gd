@@ -3,7 +3,8 @@ extends SceneTree
 ## check does (the shared Fakes.BuilderMap and mesh_probe.gd's Recorder, flat ground), takes the
 ## bounding box of its triangles and prints the `--cams` value that looks at it from all round, plus
 ## the `--lift` to go with it.
-##   godot --headless --path game --script res://tools/site_cams.gd -- --site=rotunda [--tile=480x360] [--era=1930]
+##   godot --headless --path game --script res://tools/site_cams.gd --quit-after 3600 -- --nosave --site=rotunda [--tile=480x360] [--era=1930]
+## `--furniture=KIND` measures a specimen and adds an underside camera for the night sheet.
 ## Output: `site_cams: KEY centre X,Z size W x D x H m, N tris`, `cams: ...`, `lift: M`.
 ## A kept skin (SKINS, a recoloured LoD2 building) is framed by its LoD2 buildings' box.
 ## Unknown key, or a site that builds nothing: a message and exit 1.
@@ -12,6 +13,7 @@ extends SceneTree
 const MeshQuality := preload("res://tools/mesh_probe.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const FurnitureSpecimen := preload("res://tools/furniture_specimen.gd")
 ## The free margin round the model in every tile (the brief: about 15 %).
 const MARGIN := 1.15
 ## The eight compass yaws of the turntable, degrees, and the two ring pitches and the top's.
@@ -19,6 +21,7 @@ const YAWS: Array[int] = [0, 45, 90, 135, 180, 225, 270, 315]
 const PITCH_LO := -25.0
 const PITCH_HI := -50.0
 const PITCH_TOP := -89.0
+const PITCH_UNDER := 35.0
 
 
 ## The box of a site's triangles: {"min": Vector3, "max": Vector3, "tris": int}, or {} when the
@@ -109,7 +112,7 @@ static func view_size(diag: float, h: float, pitch: float, aspect: float) -> flo
 
 ## The cameras for a box: {"cams": the --cams text, "lift": metres, "names": Array[String]}.
 ## Aimed at the box's centre (X and Z; Y is left to the ground plus `lift`, the box's mid height).
-static func cams_for(box: Dictionary, aspect: float) -> Dictionary:
+static func cams_for(box: Dictionary, aspect: float, furniture := false) -> Dictionary:
 	var lo: Vector3 = box["min"]
 	var hi: Vector3 = box["max"]
 	var size := hi - lo
@@ -127,30 +130,41 @@ static func cams_for(box: Dictionary, aspect: float) -> Dictionary:
 			parts.append("%s:%.2f,,%.2f,%d,%d,%.1f" % [nm, cx, cz, yaw, int(ring[1]), sz])
 	names.append("top")
 	parts.append("top:%.2f,,%.2f,0,%d,%.1f" % [cx, cz, int(PITCH_TOP), view_size(diag, size.y, PITCH_TOP, aspect)])
+	if furniture:
+		names.append("under")
+		parts.append("under:%.2f,,%.2f,0,%d,%.1f" % [cx, cz, int(PITCH_UNDER), view_size(diag, size.y, PITCH_UNDER, aspect)])
 	return {"cams": "+".join(parts), "lift": (lo.y + hi.y) * 0.5, "names": names}
 
 
 func _initialize() -> void:
 	var key := ""
+	var furniture := ""
 	var aspect := 480.0 / 360.0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--site="):
 			key = a.trim_prefix("--site=")
+		elif a.begins_with("--furniture="):
+			furniture = a.trim_prefix("--furniture=")
 		elif a in ["--era=1930", "--era=2026", "--era=2030"]:
 			Landmarks.era = int(a.trim_prefix("--era="))
 		elif a.begins_with("--tile="):
 			var wh := a.trim_prefix("--tile=").split("x")
 			if wh.size() == 2 and float(wh[1]) > 0.0:
 				aspect = float(wh[0]) / float(wh[1])
-	var box := box_for(key)
+	var box := FurnitureSpecimen.box_for(furniture) if furniture != "" else box_for(key)
 	if box.is_empty():
-		print("site_cams: '%s' is not a landmark site that builds triangles or a kept skin (see game/scripts/landmarks.gd)" % key)
+		if furniture != "":
+			print("site_cams: unknown furniture '%s' (see game/data/street_furniture.json)" % furniture)
+		else:
+			print("site_cams: '%s' is not a landmark site that builds triangles or a kept skin (see game/scripts/landmarks.gd)" % key)
 		quit(1)
 		return
 	var lo: Vector3 = box["min"]
 	var hi: Vector3 = box["max"]
 	var s := hi - lo
-	var out := cams_for(box, aspect)
+	var out := cams_for(box, aspect, furniture != "")
+	if furniture != "":
+		key = furniture
 	print("site_cams: %s centre %.1f,%.1f size %.1f x %.1f x %.1f m, %d tris" % [key, (lo.x + hi.x) * 0.5, (lo.z + hi.z) * 0.5, s.x, s.z, s.y, box["tris"]])
 	print("cams: " + out["cams"])
 	print("lift: %.2f" % out["lift"])

@@ -47,6 +47,11 @@ const DESKTOP_POINTS_TALL := 390.0
 const DESKTOP_POINTS_WIDE := 667.0
 
 
+## --hud-safe=TOP,BOTTOM (videos): the shares of the height Instagram's own buttons cover, kept free
+## of the HUD on top of the phone's insets. Zero in the game.
+static var film_safe := Vector2.ZERO
+
+
 ## {"pt": pixels per point, "safe": Rect2 in pixels, "insets": Vector4 (left, right, top,
 ## bottom) in pixels, "phone": a known iPhone size (or the device)}.
 static func measure(size: Vector2) -> Dictionary:
@@ -75,8 +80,33 @@ static func measure(size: Vector2) -> Dictionary:
 		# taken as at most MAC_POINTS_TALL points tall (982 pt on a 14" MacBook drew the HUD half
 		# the size it is on the phone), never under the window's own scale.
 		pt = maxf(pt, size.y / MacMode.MAC_POINTS_TALL)
+	insets.z += film_safe.x * size.y
+	insets.w += film_safe.y * size.y
 	var safe := Rect2(Vector2(insets.x, insets.z), size - Vector2(insets.x + insets.y, insets.z + insets.w))
 	return {"pt": pt, "safe": safe, "insets": insets, "phone": phone}
+
+
+## The least margin (points) a full-screen menu keeps from the screen's sides.
+const MENU_MARGIN := 16.0
+
+
+## The area a full-screen menu lays itself out in: the safe area, but never closer than MENU_MARGIN
+## to the left and right edges. A phone without a notch (the SE, some Androids) reports no insets, and
+## Pause, QUESTS and the map stood flush against the glass there (UI critique 2026-12-21).
+static func menu_area(safe: Rect2, screen: Vector2, pt: float) -> Rect2:
+	var left := maxf(safe.position.x, MENU_MARGIN * pt)
+	var right := minf(safe.end.x, screen.x - MENU_MARGIN * pt)
+	return Rect2(left, safe.position.y, maxf(0.0, right - left), safe.size.y)
+
+
+## The least margin (points) a panel that runs down to the screen's foot keeps from it.
+const MENU_FOOT := 10.0
+
+
+## `area` ending at least MENU_FOOT above the glass: a phone with a home bar already does; without one
+## the QUESTS list and card ran off the bottom edge (F 2026-12-22, "work on the insets as well").
+static func above_foot(area: Rect2, screen: Vector2, pt: float) -> Rect2:
+	return Rect2(area.position, Vector2(area.size.x, maxf(0.0, minf(area.end.y, screen.y - MENU_FOOT * pt) - area.position.y)))
 
 
 ## Perf thread (F 2026-11-20, "why are the controls smaller on Android"): Godot's Android screen

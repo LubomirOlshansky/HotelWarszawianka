@@ -34,7 +34,22 @@ The pedestrian underpass under Aleje Jerozolimskie at Emilii Plater, which leads
 | Canopy | over each pavement ring | posts every ~2.6 m, beams at the street + 2.8 m |
 | Mouth | where the walk leaves the ring | 2.2 m wide, floor - 0.3 to floor + 2.3 m, lintel to + 2.55 m |
 
+3D check: refs/jer/3dtiles/jer_top.png and n3.png 2026-12-25 (the west end is a blur; the flights at no. 61 are sharp)
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| South pavement canopies | `steps` lines only | a solid dark-green sheet roof over each flight | fixed: roofed over the deep part, open over the top steps |
+| North pavement canopy | `steps` line | in the blur | match: unchanged since 2026-11-06 |
+| Wells and parapets | mapped walls | in the blur | match: unchanged since 2026-11-06 |
+
 ## 3. Facade, base to top
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| north | Aleje Jerozolimskie | 180 | refs/jer/street/S_0630.jpg | yes | green canopy with posters |
+| south | the houses at nos 61 and 63 | 0 | none (a narrow pavement in front of the houses; seen in the 3D view only) | no | the same canopy from behind |
+| east | the open top steps | 90 | refs/jer/street/S_0630.jpg | no | stairs going down |
+| west | the open top steps | 270 | refs/jer/street/S_0630.jpg | no | stairs going down |
 
 - **Parapet**: granite, one quad per piece on the well side from just under the floor; a coping
   0.3 m wide on top; a short face down to the band on the street side. No railing.
@@ -46,8 +61,9 @@ The pedestrian underpass under Aleje Jerozolimskie at Emilii Plater, which leads
 
 ## 4. Roof
 
-The canopies' roofs are left open between their beams: glass there would hide the stair and its
-people from the game's camera, and the frame alone reads as the canopy. The site stays out of the
+The green canopies have a sheet roof over the deep 60 % of the flight (2026-12-25), as in the street
+photos and the 3D view. The top steps stay open on purpose: a whole roof would hide the stair and its
+people from the game's camera. The dark north canopy keeps its open frame. The site stays out of the
 roof grid (`_no_roof`).
 
 ## 5. Colour and material
@@ -78,9 +94,23 @@ Walkers: each `walk` is a footway that joins the mapped footway at its street en
 reaching the hidden end goes in: 70 % leave there, and the rest turn back. 12 % of spawns come up
 out of a mouth that is in view. Heights come from the sunken floors, carried on past the mouth.
 
+## Night and hours
+
+Night check: no night photo (nothing here has a light of its own in the game), family default
+
+Family: edge and crown, screens and shop glass
+
+Profile: public_dark
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| none | nothing of its own, the street lamps reach the canopies | warm white | dusk to dawn | none (the passage below is not drawn) |
+
+By day and in rain: the dark-green roofs mark the way down on the pale pavement.
+
 ## 7. Detail level and budget
 
-L2, triangle budget 3000 (2550 measured 2026-11-06 on the flat stub, `check_mesh_quality.gd`
+L2, triangle budget 3000 (2570 measured 2026-12-25 on the flat stub, `check_mesh_quality.gd`
 BUDGET): five entrances, ~120 m of walled edge, six flights of treads, two canopy frames with
 posters and one without. The site adds no material. The walkers are the pedestrians' MultiMesh,
 so +0 draw calls.
@@ -96,4 +126,5 @@ so +0 draw calls.
 | mouth | dark quad and lintel band | 2.2 x 2.6 m | where the walk leaves the ring | M_STONE #24272b | 4 people |
 | posts | square beams | 0.1 m, to 2.8 m | both long sides, every ~2.6 m | M_STONE #2e5a45 / #2b3035 | 3 canopies |
 | beams | square beams | 0.14 m along, 0.08 m across | at the street + 2.8 m | M_STONE #2e5a45 / #2b3035 | 3 canopies |
+| roof | flat prism | the deep 60 % of the flight, 0.25 m thick | at the street + 2.9 m (green) | M_STONE #2e5a45 | 3 canopies |
 | posters | two-sided quads | a bay less 0.5 m x 1.7 m | two middle bays each side (green) | M_STONE posters / #8fa9a6 | 3 canopies |

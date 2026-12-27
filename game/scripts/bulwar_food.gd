@@ -40,7 +40,7 @@ func build() -> void:
 	_basis = Basis(Vector3(Blvd.A.x, 0, Blvd.A.y), Vector3.UP, Vector3(-Blvd.N.x, 0, -Blvd.N.y))
 	_cart(CART_AT)
 	_truck(TRUCK_AT)
-	pour(_st.commit(), true, "BulwarFood")
+	pour(_st, true, "BulwarFood")
 
 
 ## Sets the local frame at the frame's (u, v) on the ground.
@@ -88,7 +88,7 @@ func _text(text: String, cx: float, ytop: float, z: float, px: float, colour: Co
 
 ## A person standing at local `c` facing -z, in their own colours (Props.person).
 func _person(c: Vector3, shirt: Color, trousers: Color) -> void:
-	_st.append_from(Props.person(shirt, trousers), 0, Transform3D(_basis, _o + _basis * c))
+	Props.add_person(_st, Transform3D(_basis, _o + _basis * c), shirt, trousers)
 	count += 1
 
 

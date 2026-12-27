@@ -84,6 +84,7 @@ const WORD_KEYS := {
 	"mark_bumped": [],
 	"quit": [],
 	"no_fly": [],
+	"busy": [],
 }
 const WORDS_NEEDED := ["status_shot", "status_got", "got", "bump", "end", "quit", "no_fly"]
 
@@ -258,6 +259,7 @@ func _go() -> void:
 	_opening_admission()
 	_displaced_offer()
 	_direct_offer_slot()
+	_phone_review_gates()
 	_story_miss_dedupe()
 	_real_hud()
 	_tour_data()
@@ -717,6 +719,26 @@ func _resume() -> void:
 	_expect(hud.body.begins_with(str(QuestBook.words("resume_call")[0])), "the call back says Dokończymy?: '%s'" % hud.body)
 	hud.press(1)
 	_expect(not QuestBook.cut_short(intro, "padel"), "a declined call back clears the mark: it rings once (%s)" % [intro])
+	# Phone review 2026-12-20 (B03): a chapter whose invitation was already presented never gets its
+	# automatic call again, so the resume must not give up to that call: it keeps waiting.
+	QuestBook.mark_run(intro, "padel", true)
+	var pw := Wallet.new()
+	pw.persistent = false
+	root.add_child(pw)
+	pw.intro[StoryArc.PRESENTED_KEY + "padel"] = 1
+	var g := _probe(hud, "presented")
+	g._next_call = 600.0
+	g.invites["padel"] = ["Padel", "Padel"]
+	g.story_mark = a.story_mark
+	g.story_cut = a.story_cut
+	g.wallet = pw
+	_fly = true
+	_run(g, Activity.RESUME_GIVE_UP + 1.0)
+	_expect(g.resume_due, "a presented chapter's resume keeps waiting past %.0f s: its call can't come back (B03)" % Activity.RESUME_GIVE_UP)
+	_fly = false
+	QuestBook.mark_run(intro, "padel", false)
+	g.free()
+	pw.free()
 	intro[QuestBook.DONE_KEY + "padel"] = 1
 	_expect(not QuestBook.cut_short(intro, "padel"), "a chapter done with no run mark is not cut short")
 	# Astra #17: a replay of a done chapter, chosen from QUESTS and cut short by a closed app, resumes
@@ -1708,6 +1730,56 @@ func _opening_admission() -> void:
 	w.free()
 
 
+## F 2026-12-26 ("why offer some rescue when we have missions with cows"): 112's turn goes to a friend's
+## fuller mission not played yet (`better_first`), which rings in the air too when it is flown.
+func _better_first(d: Activities, a: Activity, r: Activity) -> void:
+	var was := [a.invites, a.flown, a.early_call, a.first_call, a._next_call, a._session, a._waited, a.story_closed, _fly]
+	a.invites = {"cow": ["Krowa", "The cow"]}
+	a.flown = true
+	a.early_call = true
+	a.first_call = 500.0
+	a._next_call = 500.0
+	a._session = 60.0
+	a._waited = -INF
+	a.story_closed = func(_id: String) -> bool: return true
+	_expect(not r.better_first.call() and a._next_call == 500.0, "better first: a mission already played leaves 112 its turn")
+	a.story_closed = func(_id: String) -> bool: return false
+	_hour = 3.0
+	a.hours = Vector2(8.0, 18.0)
+	_expect(not r.better_first.call(), "better first: one closed at this hour leaves 112 its turn")
+	_hour = 12.0
+	a.hours = Vector2(0.0, 24.0)
+	a.invites = {"kebab": ["Kebab", "Kebab"]}
+	_expect(not r.better_first.call(), "better first: a plainer mission leaves 112 its turn")
+	a.invites = {"cow": ["Krowa", "The cow"]}
+	var free := a.free_now
+	a.free_now = func() -> bool: return false
+	_expect(not r.better_first.call() and not a.came_forward, "better first: a busy moment leaves 112 its turn")
+	a.free_now = func() -> bool: return a.came_forward and bool(free.call())  # main.gd `_ev_free` under the guide
+	_expect(r.better_first.call() and not r.better_first.call(), "better first: the cow takes 112's turn, once, also while the guide spaces new friends")
+	_fly = true
+	a.flown = false
+	_run(a, 1.1)
+	_expect(a.idle(), "in the air a driver's call waits for the ground")
+	a.flown = true
+	_run(a, 1.1)
+	_expect(a.phase == Activity.Phase.RING and not a.came_forward, "in the air a flown mission's friend rings")
+	a.free_now = free
+	_fly = false
+	a.hud.press(1)
+	_expect(a.idle() and not r.better_first.call(), "better first: turned down, she waits her own time and 112 may ring")
+	a.invites = was[0]
+	a.flown = was[1]
+	a.early_call = was[2]
+	a.first_call = was[3]
+	a._next_call = was[4]
+	a._session = was[5]
+	a._waited = was[6]
+	a.story_closed = was[7]
+	_fly = was[8]
+	d._last = null
+
+
 func _offer_slot() -> void:
 	var hud := _hud()
 	var d := Activities.new()
@@ -1765,6 +1837,7 @@ func _offer_slot() -> void:
 	c.kind = ""
 	d._last = null
 	_expect(not d.outranked(b), "slot: nothing waits, nothing outranks the road")
+	_better_first(d, a, r)
 	# One offer in the slot: a call ringing holds every other activity, its own world test or not.
 	_expect(d.may_start(b) and d.passive_admitted(), "slot: nothing up, the job and passive scoring may start")
 	b.offer_busy = false
@@ -1796,7 +1869,8 @@ func _offer_slot() -> void:
 	_run(a, a.card_life + 1.0)
 	_expect(d.inbox().size() == 1, "inbox: rang out again, back in it once")
 	clock[0] += OfferSlot.INBOX_LIFE + 1.0
-	_expect(d.inbox().is_empty() and not d.take_from_inbox("friend"), "inbox: gone after INBOX_LIFE")
+	_expect(d.callback_from_inbox("friend") == Activities.Callback.EXPIRED and d.inbox().is_empty(),
+			"inbox: the expired callback is distinct from a temporarily blocked one")
 	_expect(counts.back() == 0, "inbox: the badge hears it go when it expires: %s" % [counts])
 	_expect(FileAccess.get_file_as_string("res://scripts/main.gd").contains("activities.inbox()  # an expired missed call"),
 			"inbox: main.gd no longer reads the inbox on its 4 Hz tick (an expired call's badge stays up)")
@@ -1839,6 +1913,28 @@ func _offer_slot() -> void:
 	_expect(d.take_from_inbox("story") and c.phase == Activity.Phase.RING and c.kind == "padel" and d.inbox().is_empty(),
 			"inbox: called back for the chapter it rang for (kind %s)" % c.kind)
 	hud.press(1)
+	# The activity clears its selection on timeout. A callback uses the missed invitation.
+	var crawl := preload("res://scripts/bar_crawl.gd").new()
+	crawl.hud = hud
+	crawl.groups = [{"id": "ola", "name": ["Ola", "Ola"]}, {"id": "michal", "name": ["Michał", "Michał"]}]
+	crawl.routes = [{"id": "west"}, {"id": "east"}]
+	d.add(crawl)
+	crawl.force_group = "ola"
+	crawl.force_route = "west"
+	crawl.ring()
+	_run(crawl, crawl.card_life + 1.0)
+	crawl.force_group = "michal"
+	crawl.force_route = "east"
+	free_world[0] = false
+	d.world_free = func() -> bool: return free_world[0]
+	_expect(d.callback_from_inbox("crawl") == Activities.Callback.BLOCKED and d.inbox().size() == 1,
+			"PH-08: a blocked callback keeps its live inbox entry")
+	free_world[0] = true
+	_expect(crawl.idle() and d.take_from_inbox("crawl"), "B04: a missed crawl can be called back")
+	_expect(crawl.group == 0 and crawl.route == 0 and crawl._call_card().who == "Ola|Ola",
+			"B04: callback keeps the original group and route when the next call would pick differently")
+	hud.press(1)
+
 	# Łuber joins before the story caller. Its roadside offer can give way to a quest call.
 	var buttons := PackedStringArray(Activity.OFFER_BUTTONS)
 	hud.show_side_card("ŁUBER", "Ride request", buttons, Color.WHITE)
@@ -1853,9 +1949,10 @@ func _offer_slot() -> void:
 	# offer buttons; Kebabulo's opening card is the guide's (tajny_klient.gd, the first-minutes thread's).
 	# Every script whose base chain reaches the kit counts (drift_event.gd extends another activity;
 	# Codex review of PR 6), and no offer names buttons at all (the kit's `_offer` gives the one answer).
+	# Mirek's invitation (mirek_call.gd) is no job to take: SHOW ME opens a screen, LATER leaves it.
 	var kit_n := 0
 	for f: String in DirAccess.get_files_at("res://scripts"):
-		if not f.ends_with(".gd") or f == "tajny_klient.gd":
+		if not f.ends_with(".gd") or f in ["tajny_klient.gd", "mirek_call.gd"]:
 			continue
 		var scr: Script = load("res://scripts/" + f)
 		var base := scr
@@ -1873,7 +1970,7 @@ func _offer_slot() -> void:
 	_expect(d.targeted() == b, "arrow: the run that is on leads, not the first activity with a target")
 	b.finish()
 	a.clear_target()
-	for n: Node in [a, b, c, r, ride]:
+	for n: Node in [a, b, c, r, ride, crawl]:
 		n.free()
 
 
@@ -1895,12 +1992,18 @@ func _tap(hud: CanvasLayer, index: int) -> bool:
 	return true
 
 
+## Kebabulo's chapter in a fixture without streets: the drive to Kemal's needs no kerb there.
+class TajnyNoCity extends "res://scripts/tajny_klient.gd":
+	func _to_shop() -> void:
+		stage = Stage.TO_SHOP
+
+
 ## A competing ring closes Kebabulo's offer and leaves his chapter available in STORY.
 func _displaced_offer() -> void:
 	var hud := _hud()
 	var d := Activities.new()
 	var other := _probe(hud, "other")
-	var tajny := Tajny.new()
+	var tajny := TajnyNoCity.new()
 	tajny.hud = hud
 	tajny.dialogue_node = Dialogue.new()
 	root.add_child(tajny.dialogue_node)
@@ -1918,7 +2021,7 @@ func _displaced_offer() -> void:
 	d.add(tajny)
 	d.add(other)
 	tajny.ring()
-	hud.press(0)
+	tajny.open_offer_now()
 	_expect(tajny.phase == Activity.Phase.OFFER and hud.card_is(tajny), "slot: Kebabulo's offer is up")
 	other.ring()
 	_expect(tajny.idle() and hud.card_is(other), "slot: the new ring takes over Kebabulo's offer")
@@ -1937,7 +2040,7 @@ func _displaced_offer() -> void:
 	_expect(ringing, "slot: calling from STORY shows Kebabulo's ring card")
 	if ringing:
 		hud.press(0)
-	_expect(ringing and tajny.phase == Activity.Phase.OFFER, "slot: ANSWER opens Kebabulo's offer")
+	_expect(ringing and tajny.phase == Activity.Phase.RUN and tajny.wallet.zl == Tajny.ADVANCE and not hud.card_is(tajny), "slot: one press on his invite takes the chapter, no second card")
 	stories.free()
 	tajny.dialogue_node.free()
 	tajny.free()
@@ -1973,6 +2076,104 @@ func _story_miss_dedupe() -> void:
 	tajny.free()
 	a.free()
 	w.free()
+
+
+class ChapterProbe extends Probe:
+	func _invite_id() -> String:
+		return "tesla"
+
+
+## Review 2026-12-21, OP21-C1: a shown ring is a chapter's only automatic call, so a chase that cuts
+## the next chapter's ring leaves a missed call to ring back. An answered call, or one the player
+## placed, is no miss (review 2026-12-22).
+func _chase_keeps_chapter_call() -> void:
+	for how: String in ["ring", "answered", "placed"]:
+		var answered := how == "answered"
+		var hud := _hud()
+		var w := Wallet.new()
+		w.persistent = false
+		root.add_child(w)
+		w.intro[StoryArc.OPENING_RULES] = 1
+		w.intro["qdone_tajny"] = 1
+		var d := Activities.new()
+		d.wallet = w
+		var a := ChapterProbe.new()
+		a.tag = "chapter"
+		a.hud = hud
+		a.map = _map
+		a.wallet = w
+		a.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false, 0.0]
+		a.clock = func() -> float: return 12.0
+		root.add_child(a)
+		a.setup(_world)
+		a.set_process(false)
+		d.add(a)
+		if how == "placed":
+			a.call_origin = Activity.CallOrigin.PLAYER
+		a.ring()
+		if answered:
+			hud.press(0)
+		_expect(a.phase == (Activity.Phase.OFFER if answered else Activity.Phase.RING), "chase: the chapter's friend is on")
+		d.chase_started()
+		var missed := d.inbox().map(func(entry: Dictionary) -> String: return str(entry.story))
+		_expect(a.idle() and missed == (["tesla"] if how == "ring" else []),
+				"chase: only the next chapter's unanswered automatic ring stays as a missed call (%s: %s)" % [how, missed])
+		a.free()
+		w.free()
+		hud.free()
+
+
+## Phone review 2026-12-20: what the phone offers, the director lets start. A taken order withdraws
+## a free-leaving roadside request (PH-01); a chase start clears a ring and an offer without a missed
+## call (B02, R21-1629-1), except the next chapter's (`_chase_keeps_chapter_call`); an inbox callback from the air works for a flown caller only (PH-03).
+func _phone_review_gates() -> void:
+	var hud := _hud()
+	var order_on := [false]
+	var d := Activities.new(func() -> bool: return order_on[0])
+	var req := _probe(hud, "request")
+	req.offer_busy = false
+	d.add(req)
+	req.ring()
+	hud.press(0)
+	_expect(req.phase == Activity.Phase.OFFER and hud.card_is(req), "gates: the roadside request is up")
+	order_on[0] = true
+	_run(req, STEP * 2.0)
+	_expect(req.idle() and not hud.card_is(req), "gates: a taken food order withdraws a roadside request (PH-01)")
+	req.ring()
+	hud.press(0)
+	_run(req, STEP * 2.0)
+	_expect(req.phase == Activity.Phase.OFFER and hud.card_is(req),
+			"gates: a card the player asked for over an order they already have stays up")
+	req.card_pressed(1)
+	order_on[0] = false
+	var caller := _probe(hud, "caller")
+	d.add(caller)
+	caller.ring()
+	_expect(caller.phase == Activity.Phase.RING, "gates: a call rings")
+	d.chase_started()
+	_expect(caller.idle() and not hud.card_is(caller) and d.inbox().is_empty(), "gates: a chase sets the ring aside, no missed call (B02)")
+	caller._next_call = 0.0
+	caller.ring()
+	hud.press(0)
+	_expect(caller.phase == Activity.Phase.OFFER, "gates: an answered call's offer is up")
+	d.chase_started()
+	_expect(caller.idle() and not hud.card_is(caller), "gates: a chase withdraws an offer card, nothing starts under it (B02)")
+	_chase_keeps_chapter_call()
+	var air := _probe(hud, "flown")
+	air.flown = true
+	d.add(air)
+	d.player_world_block = func(_closing: Activity, air_ok: bool) -> String: return "" if air_ok else "in the air"
+	d._answered(air, "rang_out")
+	d._answered(caller, "rang_out")
+	_expect(d.air_callback("flown") and not d.air_callback("caller"), "gates: the inbox knows which caller flies")
+	_expect(not d.take_from_inbox("caller"), "gates: a ground caller is not called back from the air (PH-03)")
+	_expect(d.take_from_inbox("flown") and air.phase == Activity.Phase.RING, "gates: a flown caller is called back from the air (PH-03)")
+	if air.phase == Activity.Phase.RING:
+		hud.press(1)
+	air.free()
+	caller.free()
+	req.free()
+	hud.free()
 
 
 ## Zuzia's direct offer clears the slot without recording a missed call for dispatch.
@@ -2134,13 +2335,26 @@ func _tour_shape(id: String, d: Dictionary, lines: Dictionary) -> void:
 	_expect(stops.size() >= 2, w + "a tour needs two stops or more")
 	var seen := {}
 	var bare_leg := false
+	var own_lines: Array[String] = []
 	for s: Dictionary in stops:
 		var sid := str(s.get("id", ""))
 		_expect(sid != "" and not seen.has(sid), w + "stop `%s`: the id is missing or used twice" % sid)
 		seen[sid] = true
 		_expect(s.get("at") is Array and s["at"].size() == 2 and str(s.get("name", "")) != "", w + "stop %s needs at [x, z] and a name" % sid)
-		_expect(_pair(s.get("title")) and _pair(s.get("body")), w + "stop %s needs a title and a body in two languages" % sid)
-		var shot := str(s.get("shot", ""))
+		var task := str(s.get("task", ""))
+		_expect(task != "" or (_pair(s.get("title")) and _pair(s.get("body"))), w + "stop %s needs a title and a body in two languages" % sid)
+		var shot := str(s.get("shot", task))
+		if task != "":
+			_expect(shots.has(task) and str(shots[task]["kind"]) in Tour.AT_PLACE and s != stops[-1], w + "stop %s: `task` is a shot done at the place, never the last stop's" % sid)
+			_expect(_pair(shots.get(task, {}).get("do")), w + "shot %s needs `do`, the few words of the panel" % task)
+			for k: String in {"slow": ["out"], "laps": ["round", "ring"]}.get(str(shots.get(task, {}).get("kind", "")), []):
+				_expect(s.has(k), w + "stop %s: its task needs `%s`" % [sid, k])
+			own_lines.append(str(s.get("near", "hello")))
+		for l: Dictionary in s.get("says", []):
+			own_lines.append(str(l["tag"]))
+		for l: Array in s.get("talk", []):
+			if str(l[1]) != "":
+				own_lines.append(str(l[1]))
 		_expect(shot == "" or shots.has(shot), w + "stop %s: unknown shot `%s`" % [sid, shot])
 		bare_leg = bare_leg or shot == ""
 	# The question at the last stop.
@@ -2182,6 +2396,12 @@ func _tour_shape(id: String, d: Dictionary, lines: Dictionary) -> void:
 			general += 1
 	_expect(general >= 1, w + "no general lines in dialogue.json `%s` (the banter)" % group)
 	var want: Array[String] = ["hello", "bump"]
+	want.append_array(own_lines)
+	for t: String in d.get("again", []):
+		want.append(t + "_again")
+	_expect(not d.has("again") or int(pay.get("again", 0)) > 0, w + "`again` needs `pay.again`")
+	if words.has("missed_tag"):
+		want.append(str(words["missed_tag"]))
 	if words.has("bump_last_tag"):
 		want.append(str(words["bump_last_tag"]))
 	for sid: String in shots:
@@ -2248,7 +2468,7 @@ func _tour_plays(id: String, d: Dictionary) -> void:
 		wal.free()
 		return
 	# The call, the offer, a card at each stop, and the end card after a question.
-	var want_cards := 2 + stops.size() + (1 if d.has("answers") else 0)
+	var want_cards := 2 + stops.filter(func(s: Dictionary) -> bool: return not s.has("task")).size() + (1 if d.has("answers") else 0)
 	_expect(cards == want_cards, w + "%d cards on the way (want %d)" % [cards, want_cards])
 	_expect(wal.jobs == {str(d["pay_kind"]): 1} and wal.write_count() == 1,
 			w + "paid and banked together as `%s` (%s)" % [d["pay_kind"], wal.jobs])

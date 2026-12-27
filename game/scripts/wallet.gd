@@ -51,6 +51,10 @@ const PATH := "user://save.cfg"
 const MEET_POT_KEY := "meet_pending_pot"
 ## An accepted drag rematch's stake and whether a completed loss earned it.
 const MEET_REMATCH_KEY := "meet_rematch"
+## The night races lost in a row (ladder.gd LOST_KEY's family), for the easier rematch.
+const MEET_LOST_KEY := "race_lost_meet"
+## The accepted night's tier and, after the pack race, its finishing place and stake.
+const MEET_NIGHT_KEY := "meet_night"
 ## Legacy chapter number of the friend who should call first after a story result.
 const OWED_CHAPTER_KEY := "qowed"
 ## Stable chapter ID of the friend who should call first after a story result.
@@ -211,6 +215,7 @@ var _saved_frame := -1
 
 
 func _ready() -> void:
+	_finish_restore()
 	load_save()
 	keep_copy()
 
@@ -233,6 +238,7 @@ func load_save() -> void:
 		cfg = _recover(why)
 		if cfg == null:
 			return
+	_heal(cfg)
 	loaded_version = _num(cfg.get_value("save", "version", 1), 1)
 	newer = loaded_version > VERSION
 	if newer:
@@ -259,7 +265,13 @@ func load_save() -> void:
 	for key in (cfg.get_section_keys("jobs") if cfg.has_section("jobs") else PackedStringArray()):
 		jobs[key] = _num(cfg.get_value("jobs", key, 0), 0)
 	for key in (cfg.get_section_keys("best") if cfg.has_section("best") else PackedStringArray()):
-		best[key] = _num(cfg.get_value("best", key, 0.0), 0.0)
+		var value: Variant = cfg.get_value("best", key, 0.0)
+		if key.begins_with("chair_gp_floor38_f2_") or key.begins_with("chair_gp_lap_floor38_f2_"):
+			var limit := 3600.0 if key.begins_with("chair_gp_lap_") else 10800.0
+			if (value is int or value is float) and value >= 1.0 and value <= limit:
+				best[key] = snappedf(float(value), 0.001)
+		else:
+			best[key] = _num(value, 0.0)
 	for key in (cfg.get_section_keys("eggs") if cfg.has_section("eggs") else PackedStringArray()):
 		var v: Variant = cfg.get_value("eggs", key, false)
 		if v is int and int(v) > 0:
@@ -317,6 +329,7 @@ func load_save() -> void:
 			var raw: Variant = cfg.get_value("intro", key, 1)
 			if typeof(raw) in [TYPE_INT, TYPE_FLOAT, TYPE_BOOL]:
 				intro[key] = int(raw)
+	LessonSteps.migrate(intro)
 	for key in (cfg.get_section_keys("cassettes") if cfg.has_section("cassettes") else PackedStringArray()):
 		cassettes[key] = _num(cfg.get_value("cassettes", key, 1), 1)
 	for key in (cfg.get_section_keys("napkin") if cfg.has_section("napkin") else PackedStringArray()):
@@ -355,6 +368,8 @@ func load_save() -> void:
 		zl += maxi(0, _num(keep[MEET_POT_KEY], 0))
 		clear_pending_meet_pot()
 		save()
+	elif load_note == "repaired":
+		save()  # the healed record is on the disk before anything else can go wrong
 
 
 ## TD-8: reads the file `p` into `cfg`. "" when it is whole, else what is wrong with it. The
@@ -379,7 +394,7 @@ static func read_whole(p: String, cfg: ConfigFile) -> String:
 ## parser's OK is not enough: a file with nothing in it, a file that has `[save]` but never got to
 ## `[wallet]` (every build writes both, in that order), and a sealed file without its `[end]`
 ## were cut short. A sealed file also needs both integer wallet values to be a good copy.
-## Job counters in any version must be nonnegative integers before loading or keeping a backup.
+## One bad job count or meet checkpoint is no damage: `heal` mends it and the rest of the record stays.
 static func damage(cfg: ConfigFile) -> String:
 	if cfg.get_sections().is_empty():
 		return "empty"
@@ -390,17 +405,57 @@ static func damage(cfg: ConfigFile) -> String:
 			return "cut short"
 		if not (cfg.get_value("wallet", "zl", false) is int and cfg.get_value("wallet", "respect", false) is int):
 			return "invalid wallet"
-	for section: String in ["jobs", "district_jobs"]:
-		if not cfg.has_section(section):
-			continue
-		for key: String in cfg.get_section_keys(section):
-			var count: Variant = cfg.get_value(section, key)
-			if not (count is int and count >= 0):
-				return "invalid " + section
-	if cfg.has_section("keep") and cfg.has_section_key("keep", MEET_REMATCH_KEY) \
-			and not _valid_meet_rematch(cfg.get_value("keep", MEET_REMATCH_KEY)):
-		return "invalid " + MEET_REMATCH_KEY
 	return ""
+
+
+## Android safety (2026-12-22): mends in `cfg` the single values that used to reject the whole file
+## (a job count that is no whole number from 0 up, a malformed night-meet checkpoint), and returns
+## their names. With the file rejected the player lost everything since the last launch, or, when a
+## newer build made a rule stricter and the copy failed it too, the whole career. A bad count takes
+## `spare`'s (the last launch's copy) when that is good, else it goes; a bad checkpoint goes (an old one could pay twice).
+static func heal(cfg: ConfigFile, spare: ConfigFile = null) -> PackedStringArray:
+	var mended := PackedStringArray()
+	for section: String in ["jobs", "district_jobs"]:
+		for key: String in (cfg.get_section_keys(section) if cfg.has_section(section) else PackedStringArray()):
+			if _valid_count(cfg.get_value(section, key)):
+				continue
+			mended.append(section + "/" + key)
+			var good: Variant = spare.get_value(section, key, null) if spare != null else null
+			if _valid_count(good):
+				cfg.set_value(section, key, good)
+			else:
+				cfg.erase_section_key(section, key)
+	for key: String in [MEET_REMATCH_KEY, MEET_NIGHT_KEY]:
+		if not cfg.has_section_key("keep", key):
+			continue
+		var saved: Variant = cfg.get_value("keep", key)
+		if not (_valid_meet_rematch(saved) if key == MEET_REMATCH_KEY else _valid_meet_night(saved)):
+			mended.append("keep/" + key)
+			cfg.erase_section_key("keep", key)
+	return mended
+
+
+static func _valid_count(v: Variant) -> bool:
+	return v is int and v >= 0
+
+
+## Mends the loaded record (`heal`); the file as it was is kept aside, as a damaged one is. The note
+## "repaired" is for the stats only: the player lost nothing worth a message.
+func _heal(cfg: ConfigFile) -> void:
+	var spare := ConfigFile.new()
+	if not FileAccess.file_exists(copy_path()) or read_whole(copy_path(), spare) != "":
+		spare = null
+	var mended := heal(cfg, spare)
+	if mended.is_empty():
+		return
+	if load_note == "":
+		load_note = "repaired"
+		bad_why = "invalid " + ", ".join(mended)
+		var aside := _bad_name()
+		if SafeFile.copy(path, aside) == OK:
+			bad_path = aside
+			_trim_bad()
+	print("wallet: %s had bad values, mended: %s" % [path, ", ".join(mended)])
 
 
 static func _yes(v: Variant) -> bool:
@@ -836,6 +891,61 @@ func previous_path() -> String:
 	return path.get_basename() + ".prev.cfg"
 
 
+## Android safety (2026-12-22): Settings → BRING BACK THE PREVIOUS GAME. True when `start_over` kept a whole
+## save this build can read. Read from the disk once a scene (the panel asks on every sync).
+func previous_ready() -> bool:
+	if not persistent or newer or blocked:
+		return false
+	if _previous < 0:
+		var cfg := ConfigFile.new()
+		_previous = int(FileAccess.file_exists(previous_path()) and read_whole(previous_path(), cfg) == ""
+				and int(_num(cfg.get_value("save", "version", 1), 1)) <= VERSION)
+	return _previous == 1
+
+
+var _previous := -1
+
+
+## Where the running career waits while the two files change places.
+func _parked_path() -> String:
+	return path.get_basename() + ".swap.cfg"
+
+
+## Android safety: the previous game becomes the save, and this one (when it has any progress) the
+## previous, so the step can be taken back. Nothing is written after it (`blocked`): main.gd loads
+## the scene, and with it the save, again. False with both files as they were.
+func restore_previous() -> bool:
+	if not previous_ready():
+		return false
+	flush()
+	if save_error != OK:
+		return false
+	if not has_progress():
+		if SafeFile.move(previous_path(), path) != OK:
+			return false
+	else:
+		if SafeFile.copy(path, _parked_path()) != OK:
+			return false
+		if SafeFile.copy(previous_path(), path) != OK:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(_parked_path()))
+			return false
+		_finish_restore()
+	blocked = true
+	print("wallet: the previous game is back%s" % (", this one kept as %s" % previous_path() if has_progress() else ""))
+	return true
+
+
+## The swap's last step, and at launch the end of one a crash cut in half: the parked career becomes
+## the previous game once that one is the save; before that, it is only a spare copy of the save.
+func _finish_restore() -> void:
+	if not persistent or not FileAccess.file_exists(_parked_path()):
+		return
+	if FileAccess.get_file_as_bytes(path) == FileAccess.get_file_as_bytes(previous_path()):
+		SafeFile.move(_parked_path(), previous_path())
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_parked_path()))
+
+
 ## Save and resume: anything worth resuming (money, respect, a job, a find, a beaten rival, a
 ## guide beat, or a spot of the last session). A fresh save offers only "tap to drive".
 func has_progress() -> bool:
@@ -853,7 +963,8 @@ func has_progress() -> bool:
 func start_over() -> bool:
 	if newer or blocked:
 		return false
-	if persistent and FileAccess.file_exists(path):
+	# A second NEW GAME on an untouched career must not replace the real one kept before it.
+	if persistent and FileAccess.file_exists(path) and (has_progress() or not FileAccess.file_exists(previous_path())):
 		var copied := SafeFile.copy(path, previous_path())
 		if copied != OK:
 			print("wallet: could not copy %s to %s (%s); no new game, the record is as it was" % [path, previous_path(), error_string(copied)])
@@ -868,6 +979,7 @@ func start_over() -> bool:
 		if save_error != OK:
 			return false
 	reset(false)
+	_previous = -1
 	print("wallet: a new game%s" % (" (the old save kept as %s)" % previous_path() if persistent else " (not saved)"))
 	return true
 
@@ -1057,6 +1169,44 @@ func clear_meet_rematch() -> void:
 	keep.erase(MEET_REMATCH_KEY)
 
 
+## The night race's place `p` for the easier rematch: the last places add one to the streak lost in a
+## row (ladder.gd `ease_of`), a win clears it, a podium leaves it. The caller saves.
+func count_meet_race(p: int) -> void:
+	if p == 1:
+		keep.erase(MEET_LOST_KEY)
+	elif p > 3:
+		keep[MEET_LOST_KEY] = meet_races_lost() + 1
+
+
+func meet_races_lost() -> int:
+	return int(keep.get(MEET_LOST_KEY, 0))
+
+
+## The race payment saves its place and stake. The stadium verdict advances the same checkpoint.
+func set_meet_night(tier: int, place := 0, stake := 0, raid_resolved := false) -> void:
+	keep[MEET_NIGHT_KEY] = {"tier": tier, "place": place, "stake": stake}
+	if raid_resolved:
+		keep[MEET_NIGHT_KEY]["raid_resolved"] = true
+
+
+## The resumable night's checkpoint. Older saves can have a run mark with no checkpoint.
+func meet_night() -> Dictionary:
+	var saved: Variant = keep.get(MEET_NIGHT_KEY)
+	return saved if _valid_meet_night(saved) else {}
+
+
+static func _valid_meet_night(saved: Variant) -> bool:
+	return saved is Dictionary and saved.get("tier") is int and saved.tier >= 1 and saved.tier <= 4 \
+			and saved.get("place") is int and saved.place >= 0 \
+			and saved.get("stake") is int and saved.stake >= 0 \
+			and saved.get("raid_resolved", false) is bool and (not saved.get("raid_resolved", false) or saved.place > 0)
+
+
+## Clear with the run mark at the end of the night.
+func clear_meet_night() -> void:
+	keep.erase(MEET_NIGHT_KEY)
+
+
 ## Loop 3h slice 4: the jobs finished, of every paid kind but NOT_JOBS (a kebab, słoiki, a rescue,
 ## a Łuber ride, the round-up, "Na czasie"...). Old saves count from the totals they kept by kind.
 func jobs_done() -> int:
@@ -1171,6 +1321,24 @@ func keep_progress(key: String, value: Variant) -> void:
 ## held with `hold_save`, trend_job.gd's padel games, Astra hunt A14).
 func keep_unset(key: String) -> void:
 	keep.erase(key)
+
+
+## Owns the look or roof load `id` for nothing, with the values in `kept` that go with it (null erases one), all
+## in one write (garage.gd `take_gift`). False, and nothing changed, when it could not be written.
+func take_free(id: String, kept: Dictionary) -> bool:
+	var old_tune := tune.duplicate()
+	var old_keep := keep.duplicate(true)
+	tune[id] = 1
+	keep.merge(kept, true)
+	for key: String in kept:
+		if kept[key] == null:
+			keep.erase(key)
+	save()
+	if not persistent or save_error == OK:
+		return true
+	tune.assign(old_tune)
+	keep.assign(old_keep)
+	return false
 
 
 ## Marks an easter egg found (loop MW-6: on day `date`, yyyymmdd); true the first time.

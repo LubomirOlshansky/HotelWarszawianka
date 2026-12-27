@@ -1,2 +1,2 @@
 part: 4
-| 22zzstreetrec1 | Free drive past the FOTORADAR on Tamka and Marszałkowska (iPhone 11 + A56, day and night), then drive a whole stretch twice | the camera box reads from the driving view, the speed plate pulse and the photo/record receipt are legible on the small iPhone and never cover a quest line; bench frame unchanged vs main | #1798 |
+| 22zzstreetrec1 | After the opening, free-drive past FOTORADAR on Tamka and Marszałkowska at the default zoom, then drive a whole block twice. Try day and night on iPhone 11 and A56. | The cabinet and sign are readable on approach. The photo and time use the bottom-centre message line, and quest lines take priority. The speed plate highlights when the photo appears. The best time and speed are in Collection. | #1798 |

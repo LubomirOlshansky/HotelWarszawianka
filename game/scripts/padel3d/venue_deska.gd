@@ -5,9 +5,8 @@ extends "res://scripts/padel3d/venue.gd"
 ## paved walk, hedge, lawn with deckchairs, a row of tall poplars (their shadows fall over the
 ## court) and Warsaw's skyline over the dark escarpment. Near end (+z): lawn, flood embankment,
 ## the river and the far bank with the stadium and the bridge.
-## Cost: about 7 draw calls (ground, water, solid mesh, far mesh, glass, sign, deckchair cloth). Everything
-## repeated (people, trees, chairs) is merged into the two meshes with vertex colours instead of
-## MultiMesh, because per-part colours (skin, shirt, trousers) do not fit a per-instance colour.
+## Buildings and furniture share painted meshes. Foliage and spectators have separate batches
+## so the distant leaves and spectators can use cheaper shadow and geometry settings.
 
 const SKIN: Array[Color] = [Color("#f1c9a5"), Color("#e2ac86"), Color("#c98a62"), Color("#9a6040"), Color("#6b4128"), Color("#f6d7bc")]
 const TOPS: Array[Color] = [Color("#b8b09c"), Color("#9a8f7a"), Color("#2f6f8f"), Color("#d4573b"), Color("#e4b43c"), Color("#36363e"), Color("#7aa66a"), Color("#c46d9a"), Color("#3c4f8a"), Color("#8a2f3a"), Color("#4a8f86"), Color("#8fa0b0")]
@@ -21,96 +20,9 @@ const WOOD_DARK := Color("#4a3426")
 const WOOD_TOP := Color("#9a7550")
 const LEAF: Array[Color] = [Color("#3e5a22"), Color("#4c6a26"), Color("#5f7a2a"), Color("#7f8c2e"), Color("#36501f")]
 
-const GROUND_CODE := """
-shader_type spatial;
-render_mode diffuse_lambert, specular_disabled;
-uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
-varying vec3 wp;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float sdbox(vec2 p, vec2 c, vec2 h) { vec2 d = abs(p - c) - h; return max(d.x, d.y); }
-float band(float d, float w) { return 1.0 - smoothstep(w, w + 0.025, abs(d)); }
-float tennis(vec2 q) {
-	vec2 a = abs(q);
-	float m = band(a.y - 11.885, 0.035) * step(a.x, 5.52);
-	m = max(m, band(a.x - 5.485, 0.035) * step(a.y, 11.92));
-	m = max(m, band(a.x - 4.115, 0.035) * step(a.y, 11.92));
-	m = max(m, band(a.y - 6.4, 0.035) * step(a.x, 4.15));
-	m = max(m, band(a.x, 0.035) * step(a.y, 6.43));
-	return m;
-}
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment() {
-	if (wp.z > 33.5) discard;
-	vec2 p = wp.xz;
-	float dist = length(wp - CAMERA_POSITION_WORLD);
-	vec3 n1 = texture(noise, p * 0.04).rgb;
-	vec3 n2 = texture(noise, p * 0.37).rgb;
-	vec3 n3 = texture(noise, p * 1.9).rgb;
-	vec3 col = mix(vec3(0.04, 0.07, 0.012), vec3(0.09, 0.14, 0.025), n1.g) * (0.7 + 0.6 * n3.r) * (0.86 + 0.14 * sin(p.y * 2.2) * sin(p.x * 0.35 + 1.0));
-	col = mix(col, vec3(0.15, 0.12, 0.035), smoothstep(0.62, 0.9, n1.r) * 0.2);
-	float path = (1.0 - smoothstep(0.5, 0.6, abs(p.y + 20.4))) * (1.0 - smoothstep(30.0, 32.0, abs(p.x)));
-	col = mix(col, vec3(0.36, 0.28, 0.19) * (0.85 + 0.3 * n3.g), path);
-	float paved = 1.0 - smoothstep(-0.05, 0.05, sdbox(p, vec2(1.0, 0.0), vec2(25.0, 13.6)));
-	vec2 slab = vec2(2.4, 1.6);
-	vec2 q = p / slab;
-	float row = floor(q.y);
-	q.x += 0.5 * mod(row, 2.0);
-	vec2 id = vec2(floor(q.x), row);
-	vec2 f = fract(q) * slab;
-	float e = min(min(f.x, slab.x - f.x), min(f.y, slab.y - f.y));
-	float joint = 1.0 - smoothstep(0.007, 0.011 + 1.4 * fwidth(e), e);
-	joint *= 1.0 - 0.6 * smoothstep(25.0, 60.0, dist);
-	float h = hash(id);
-	vec3 pave = mix(vec3(0.55, 0.47, 0.37), vec3(0.65, 0.56, 0.44), h);
-	pave *= 0.84 + 0.28 * n1.g + 0.14 * (n2.r - 0.5);
-	pave *= 1.0 - 0.2 * smoothstep(0.55, 0.8, n2.g);
-	pave *= 1.0 - 0.1 * (1.0 - smoothstep(0.0, 0.14, e));
-	pave *= 0.95 + 0.1 * n3.b;
-	pave = mix(pave, vec3(0.13, 0.12, 0.11), joint);
-	col = mix(col, pave, paved);
-	float aa = 0.02;
-	float in2 = 1.0 - smoothstep(-0.02, 0.02, sdbox(p, vec2(19.0, 0.0), vec2(5.0, 10.0)));
-	vec2 c2 = p - vec2(19.0, 0.0);
-	vec3 blue = vec3(0.012, 0.075, 0.2) * (0.88 + 0.24 * n3.r);
-	float l2 = band(sdbox(p, vec2(19.0, 0.0), vec2(4.97, 9.97)), 0.03);
-	l2 = max(l2, band(abs(c2.y) - 6.95, 0.03) * step(abs(c2.x), 5.0));
-	l2 = max(l2, band(c2.x, 0.03) * step(abs(c2.y), 6.95));
-	blue = mix(blue, vec3(0.8), l2);
-	col = mix(col, blue, in2);
-	float clay = 1.0 - smoothstep(-0.05, 0.05, sdbox(p, vec2(39.5, 0.0), vec2(14.0, 15.5)));
-	vec3 cl = vec3(0.34, 0.11, 0.05) * (0.82 + 0.3 * n1.g + 0.18 * n3.g) ;
-	cl *= 1.0 + 0.1 * sin(p.x * 3.0 + n2.r * 4.0);
-	float tl = max(tennis(p - vec2(32.5, 0.0)), tennis(p - vec2(46.5, 0.0)));
-	cl = mix(cl, vec3(0.75, 0.73, 0.68), tl);
-	col = mix(col, cl, clay);
-	col = mix(col, vec3(0.5, 0.26, 0.11), smoothstep(40.0, 260.0, dist) * 0.3);
-	ALBEDO = col;
-	ROUGHNESS = 0.95;
-}
-"""
+const GROUND := preload("res://shaders/padel3d_ground.gdshader")
 
-const WATER_CODE := """
-shader_type spatial;
-render_mode unshaded;
-uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
-uniform vec3 horizon : source_color = vec3(0.93, 0.74, 0.46);
-uniform vec3 deep : source_color = vec3(0.05, 0.15, 0.27);
-varying vec3 wp;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment() {
-	// Seen this low the river is mostly sky: pale gold far off, slate blue nearer, with long thin
-	// ripples that shrink with distance so they never read as slabs.
-	float away = clamp((wp.z - 33.5) / 285.0, 0.0, 1.0);
-	float fade = 1.0 - smoothstep(0.1, 0.7, away);
-	float w1 = texture(noise, vec2(wp.x * 0.012 + TIME * 0.003, wp.z * 0.09)).g;
-	float w2 = texture(noise, vec2(wp.x * 0.05 - TIME * 0.006, wp.z * 0.5)).r;
-	float rip = mix(0.5, w1 * 0.55 + w2 * 0.45, 0.3 + 0.7 * fade);
-	vec3 c = mix(vec3(0.2, 0.22, 0.27), horizon * 0.8, smoothstep(0.0, 0.55, away) * 0.8 + 0.12 + (rip - 0.5) * 0.7);
-	c = mix(c, vec3(0.1, 0.12, 0.08), smoothstep(0.86, 1.0, away) * 0.75);
-	c += vec3(1.0, 0.8, 0.5) * smoothstep(0.62, 0.8, rip) * 0.5 * fade;
-	ALBEDO = c;
-}
-"""
+const WATER := preload("res://shaders/padel3d_water.gdshader")
 
 var _r := RandomNumberGenerator.new()
 var _solid: MeshKit
@@ -124,10 +36,11 @@ var _cloth: Array[Transform3D] = []
 
 
 func style() -> Dictionary:
-	return {"turf": Color("#1f6088"), "sign_text": "WTS DESKA"}
+	return {"turf": Color("#1f6088")}
 
 
 func dress() -> void:
+	var step := Time.get_ticks_usec()
 	_r.seed = 8731
 	_solid = MeshKit.new()
 	_far = MeshKit.new()
@@ -136,24 +49,39 @@ func dress() -> void:
 	_fol = Foliage.new(_r)
 	_fol_far = Foliage.new(_r)
 	_crowd = Crowd.new()
+	_crowd.name = "Spectators"
 	_crowd.tops = [Color("#2f5f7f"), Color("#a8432f"), Color("#c0912f"), Color("#5e7f55"), Color("#93506f"), Color("#34467a"), Color("#742831"), Color("#3d726b"), Color("#7f8b98"), Color("#8a7a5a"), Color("#b0653a"), Color("#4a4a58")]
 	add_child(_crowd)
 	_ground()
+	if metrics != null:
+		step = metrics.mark("venue_ground", step)
 	_building()
+	if metrics != null:
+		step = metrics.mark("venue_building", step)
 	_bleachers(-1.0)
 	_bleachers(1.0)
+	if metrics != null:
+		step = metrics.mark("venue_bleachers", step)
 	_right_side()
+	if metrics != null:
+		step = metrics.mark("venue_right_side", step)
 	_far_end()
+	if metrics != null:
+		step = metrics.mark("venue_far_end", step)
 	_near_end()
+	if metrics != null:
+		step = metrics.mark("venue_near_end", step)
 	_floodlights()
 	_string_lights()
 	_horizon()
+	if metrics != null:
+		step = metrics.mark("venue_horizon", step)
 	_crowd.finish()
-	add_child(_solid.done(true, 0.85))
-	add_child(_fol.done(true))
-	add_child(_fol_far.done(false))
-	add_child(_far.done(false, 1.0))
-	var g := _glass.done(false)
+	add_child(_solid.done(true, 0.85, "ClubAndFurniture"))
+	add_child(_fol.done(true, "NearFoliage"))
+	add_child(_fol_far.done(false, "FarFoliage"))
+	add_child(_far.done(false, 1.0, "Horizon"))
+	var g := _glass.done(false, 0.8, "ClubGlass")
 	var gm := StandardMaterial3D.new()
 	gm.albedo_color = Color(0.7, 0.9, 0.95, 0.2)
 	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -161,13 +89,15 @@ func dress() -> void:
 	gm.roughness = 0.1
 	g.material_override = gm
 	add_child(g)
-	var g2 := _glass2.done(false)
+	var g2 := _glass2.done(false, 0.8, "TintedGlass")
 	var gm2 := gm.duplicate() as StandardMaterial3D
 	gm2.albedo_color = Color(0.75, 0.92, 0.95, 0.06)
 	g2.material_override = gm2
 	add_child(g2)
 	_cloth_multimesh()
-	print("deska triangles: solid ", _solid.triangles(), " far ", _far.triangles(), " glass ", _glass.triangles(), " foliage ", _fol.triangles(), "+", _fol_far.triangles(), " people ", _crowd.count())
+	if metrics != null:
+		metrics.mark("venue_meshes_and_cloth", step)
+		print("deska triangles: solid ", _solid.triangles(), " far ", _far.triangles(), " glass ", _glass.triangles(), " foliage ", _fol.triangles(), "+", _fol_far.triangles(), " people ", _crowd.count(), " pose batches ", _crowd.batches)
 
 
 # ---------------------------------------------------------------- helpers
@@ -252,24 +182,24 @@ func _planter(k: MeshKit, at: Vector3, size: Vector2, kind: int) -> void:
 func _ground() -> void:
 	var noise := Court.grain()
 	var gm := ShaderMaterial.new()
-	gm.shader = Shader.new()
-	gm.shader.code = GROUND_CODE
+	gm.shader = GROUND
 	gm.set_shader_parameter("noise", noise)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(900.0, 900.0)
 	var n := MeshInstance3D.new()
+	n.name = "Ground"
 	n.mesh = plane
 	n.position = Vector3(0, -0.02, 0)
 	n.material_override = gm
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
 	var wm := ShaderMaterial.new()
-	wm.shader = Shader.new()
-	wm.shader.code = WATER_CODE
+	wm.shader = WATER
 	wm.set_shader_parameter("noise", noise)
 	var wp := PlaneMesh.new()
 	wp.size = Vector2(900.0, 285.0)
 	var w := MeshInstance3D.new()
+	w.name = "River"
 	w.mesh = wp
 	w.position = Vector3(0, -0.5, 33.5 + 142.5)
 	w.material_override = wm
@@ -383,7 +313,7 @@ func _building() -> void:
 		_crowd.seat(Vector3(-12.2, 0.28 + 0.46, -7.2), Vector3(0, 1, -7.0), _r)
 		_crowd.seat(Vector3(-12.2, 0.28 + 0.46, -8.8), Vector3(0, 1, -8.0), _r)
 		_crowd.seat(Vector3(-12.2, 0.28 + 0.46, 3.4), Vector3(0, 1, 3.0), _r)
-	var sign := sign_board("DESKA", Vector2(7.4, 1.95), Color("#2b1f18"), Color("#f2e3bd"), 800, "KLUB NAD WISŁĄ")
+	var sign := sign_board("ClubSign", preload("res://art/padel3d/signs/deska_club.png"), Vector2(7.4, 1.95))
 	var sm := sign.material_override as StandardMaterial3D
 	sm.emission_enabled = true
 	sm.emission_texture = sm.albedo_texture
@@ -539,11 +469,13 @@ func _hall(c: Vector3, width: float, length: float) -> void:
 # ---------------------------------------------------------------- trees
 
 ## A tall slim poplar: a pale trunk, columnar canopy of leaf clumps with gaps for the light.
-func _poplar(k: MeshKit, x: float, z: float, h: float, w: float, seed_i: int) -> void:
+func _poplar(k: MeshKit, x: float, z: float, h: float, w: float) -> void:
 	var far := z < -32.0 or absf(x) > 35.0
 	var f := _fol_far if far else _fol
 	var col := Color("#55642c").lerp(Color("#b4783c"), clampf((-z - 28.0) / 220.0, 0.0, 0.5)) if far else Color("#55642c")
-	f.poplar(Vector3(x, 0, z), h, col, 190 if quality > 0 else 90)
+	var full_cards := 190 if quality > 0 else 90
+	var cards: int = [64, 80, 110][quality] if far else full_cards
+	f.poplar(Vector3(x, 0, z), h, col, cards, sqrt(float(full_cards) / cards))
 	Foliage.trunk(k, Vector3(x, 0, z), h * 0.55, 0.2 * w)
 
 
@@ -580,9 +512,8 @@ func _far_end() -> void:
 		[-30.0, -23.0, 19.0, 1.6], [27.0, -23.5, 14.5, 1.3], [-14.0, -33.0, 20.0, 1.7], [4.0, -36.0, 19.0, 1.6],
 		[17.0, -34.0, 18.0, 1.5], [-34.0, -31.0, 17.0, 1.5], [32.0, -32.0, 16.5, 1.5],
 		[-46.0, -24.0, 17.0, 1.5], [-52.0, -28.0, 15.5, 1.4], [46.0, -24.0, 17.0, 1.5], [52.0, -28.0, 16.0, 1.4]]
-	for i in poplars.size():
-		var p: Array = poplars[i]
-		_poplar(k, p[0], p[1], p[2], p[3], 100 + i)
+	for p: Array in poplars:
+		_poplar(k, p[0], p[1], p[2], p[3])
 	_maple(k, Vector3(-16.0, 0, -15.5), 9.0)
 	# a belt of trimmed shrubs and flowering beds along the lawn, then a darker mid-distance tree line
 	var bx := -13.0
@@ -602,7 +533,7 @@ func _far_end() -> void:
 			var tx := -170.0 + t * (340.0 / (int(line[2]) * 2)) + _r.randf_range(-4.0, 4.0)
 			var th := _r.randf_range(5.0, 8.0)
 			_far.tube(Vector3(tx, 0, lz), Vector3(tx, th * 0.6, lz), 0.4, 0.25, 5, _hz("#4a3f34", 0.15), false)
-			_fol_far.crown(Vector3(tx, th * 0.8, lz), Vector3(4.2, 2.6, 4.2), 40, Color(line[1]).lerp(Color("#b4783c"), _r.randf_range(0.0, 0.15)), 2.4)
+			_fol_far.crown(Vector3(tx, th * 0.8, lz), Vector3(4.2, 2.6, 4.2), 24, Color(line[1]).lerp(Color("#b4783c"), _r.randf_range(0.0, 0.15)), 3.05)
 
 
 ## A beige sling deckchair facing +z (rotated by yaw); the cloth with DESKA is added as a quad later.
@@ -668,6 +599,14 @@ func _near_end() -> void:
 	_quado(k, Vector3(-120, 1.02, 27.6), Vector3(120, 1.02, 27.6), Vector3(120, 1.02, 29.0), Vector3(-120, 1.02, 29.0), Vector3.UP, Color("#cfc9ba"))
 	_copse(-17.0, 23.0, 3)
 	_copse(15.0, 25.0, 4)
+	# Reeds sit just above the waterline. Keep their small stems out of the shadow pass.
+	for patch in 7:
+		var x := (patch - 3.0) * 7.0 + _r.randf_range(-1.2, 1.2)
+		for i in (4 if quality > 0 else 2):
+			var z := _r.randf_range(33.3, 34.2)
+			var y := lerpf(-0.3, -0.5, (z - 33.0) / 1.5)
+			var tone := Color("#7c7642").lerp(Color("#465c36"), _r.randf())
+			_grass_tuft(_far, Vector3(x + _r.randf_range(-1.6, 1.6), y, z), _r.randf_range(0.38, 0.9), tone)
 
 
 ## An uneven clump of small trees with low branches and an undergrowth skirt.
@@ -741,7 +680,7 @@ func _horizon() -> void:
 		var x := -330.0
 		while x < 330.0:
 			var hh: float = float(layer[1]) * _r.randf_range(0.6, 1.2)
-			_fol_far.crown(Vector3(x, hh * 0.3, float(layer[0]) + _r.randf_range(-6, 6)), Vector3(_r.randf_range(9, 13), hh * 0.55, 8.0), 26, Color(layer[2]).lerp(Color("#c07a3c"), _r.randf_range(0.0, 0.12)), 6.0)
+			_fol_far.crown(Vector3(x, hh * 0.3, float(layer[0]) + _r.randf_range(-6, 6)), Vector3(_r.randf_range(9, 13), hh * 0.55, 8.0), 22, Color(layer[2]).lerp(Color("#c07a3c"), _r.randf_range(0.0, 0.12)), 6.5)
 			x += _r.randf_range(10.0, 14.0)
 	# Warsaw's skyline, small and hazy near the horizon (scaled and nudged so it sits in the frame)
 	var s := 0.2
@@ -762,7 +701,7 @@ func _horizon() -> void:
 	while x < 300.0:
 		var h := _r.randf_range(7.0, 16.0)
 		var tone := [Color("#6a7048"), Color("#7a7a4a"), Color("#58663c"), Color("#868050")][_r.randi() % 4] as Color
-		_fol_far.crown(Vector3(x, h * 0.5 + 0.6, 332.0 + _r.randf_range(-4, 8)), Vector3(_r.randf_range(6, 11), h * 0.5, 6.0), 26, tone, 5.0)
+		_fol_far.crown(Vector3(x, h * 0.5 + 0.6, 332.0 + _r.randf_range(-4, 8)), Vector3(_r.randf_range(6, 11), h * 0.5, 6.0), 22, tone, 5.4)
 		x += _r.randf_range(7.0, 11.0)
 	_stadium(Vector3(62.0, 0.6, 356.0))
 	_bridge(Vector3(0, 0, 236.0))
@@ -865,7 +804,7 @@ func _bridge(c: Vector3) -> void:
 func _cloth_multimesh() -> void:
 	if _cloth.is_empty():
 		return
-	var board := sign_board("DESKA", Vector2(0.54, 0.68), Color("#d8c49a"), Color("#5a3d28"), 800)
+	var board := sign_board("ClothSigns", preload("res://art/padel3d/signs/deska_cloth.png"), Vector2(0.54, 0.68))
 	var m := board.material_override as StandardMaterial3D
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.roughness = 0.95
@@ -876,6 +815,7 @@ func _cloth_multimesh() -> void:
 	for i in _cloth.size():
 		mm.set_instance_transform(i, _cloth[i])
 	var inst := MultiMeshInstance3D.new()
+	inst.name = board.name
 	inst.multimesh = mm
 	inst.material_override = m
 	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

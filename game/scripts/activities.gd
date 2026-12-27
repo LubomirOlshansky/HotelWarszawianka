@@ -48,7 +48,11 @@ const OfferSlot := preload("res://scripts/offer_slot.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Pacer := preload("res://scripts/pacer.gd")
+const Appeal := preload("res://scripts/quest_appeal.gd")
+
+enum Callback { EXPIRED, BLOCKED, RINGING }
 
 const FOREGROUND_KEY := "opening_foreground_s"
 static var RESCUE_FOREGROUND: float = Pacer.num("rescue", "opening_foreground")
@@ -63,13 +67,14 @@ signal attempt(step: String, facts: Dictionary, a: Activity)
 signal run_ended(a: Activity, how: String, seconds: float)
 ## A ringing call was answered: `choice` "taken", "declined" or "rang_out" (play_stats.gd `call`).
 signal call_answered(a: Activity, choice: String)
-## The phone's inbox of missed calls grew or shrank (its count: CO TERAZ?'s badge, phone.gd).
+## The phone's inbox count changed (CO TERAZ?'s badge, phone.gd).
 signal inbox_changed(count: int)
 
 ## main.gd's test for everything outside the kit; true when nothing there holds the player.
 var world_free: Callable = func() -> bool: return true
 ## A hold shared by automatic offers, including activities with their own world tests.
 var _automatic_hold: Callable
+var _road_taken: Callable
 ## A reservation can own the status only when no activity owns the run.
 var abort_fallback: Callable
 ## (closing: Activity, air_ok: bool) -> String. Skips automatic-offer pacing for a player request.
@@ -116,9 +121,11 @@ var _last: Activity = null
 var _holds := {}
 
 
-func _init(automatic_hold := Callable(), fallback := Callable()) -> void:
+## `road_taken`: told as any run but the order's own starts (main.gd drops the GŁODNO pickup).
+func _init(automatic_hold := Callable(), fallback := Callable(), road_taken := Callable()) -> void:
 	_automatic_hold = automatic_hold
 	abort_fallback = fallback
+	_road_taken = road_taken
 
 
 ## A taken food order holds offers until its tracked route is reached or expires.
@@ -136,10 +143,12 @@ func add(a: Activity, world := Callable()) -> void:
 	a.free_now = may_start.bind(a)
 	a.start_blocker = start_blocker.bind(a)
 	a.request_up = offering.bind(a)
+	a.order_holds_offers = automatic_offers_held
 	a.calls_held = holds_calls.bind(a)
 	a.call_waiting = call_on_pill.bind(a)
 	a.rescue_busy = rescue_busy.bind(a)
 	a.my_turn = my_turn.bind(a)
+	a.better_first = better_first.bind(a)
 	a.auto_admitted = automatic_admitted.bind(a)
 	a.opening_settled = opening_settled
 	a.outranked = _outranked_as.bind(a)
@@ -189,12 +198,25 @@ func _napkin_line(a: Activity) -> void:
 		a.hud.show_note(Lang.pick(head[0], head[1]), "%d. %s" % [StoryArc.number(id), Lang.pick(line[0], line[1])], NAPKIN_PAPER)
 
 
+## A race, or a story scene (a card that holds the player), is on: the street stages nothing (main.gd
+## `_build_crash_scenes`, road_rules.gd).
+func hush_street() -> bool:
+	var on := current()
+	return on != null and (on.target_source() == "race" or on.scene_on())
+
+
 ## The activity that is on, or null.
 func current() -> Activity:
 	for a in list:
 		if a.busy():
 			return a
 	return null
+
+
+## The activity that is on names its own run in QUESTS (a closed race, the boar round-up), so it has a QUIT there.
+func names_run() -> bool:
+	var on := current()
+	return on != null and not on.quest_name().is_empty()
 
 
 func busy() -> bool:
@@ -330,6 +352,21 @@ func my_turn(a: Activity, retry_id := "") -> bool:
 	return true
 
 
+## The rescue line `a` is due: a friend's mission where more happens (quest_appeal.gd), not played yet and
+## open now, rings in its place (F 2026-12-26). The kinds' order alone could not do it: 112's clock is a
+## minute, the cow's seven to eleven, so the cow was never due when 112 was, and no player ever heard her call.
+func better_first(a: Activity) -> bool:
+	var due: Array[Activity] = []
+	for o in list:
+		if o != a and o.early_call and Appeal.stars(o.invite_id()) > Appeal.stars("call") and automatic_admitted(o):
+			due.append(o)
+	due.sort_custom(func(x: Activity, y: Activity) -> bool: return Appeal.stars(x.invite_id()) > Appeal.stars(y.invite_id()))
+	for o in due:
+		if o.come_forward():
+			return true
+	return false
+
+
 ## Another activity's call of a kind before `a`'s (offer_slot.gd's order) is due and waits: a roadside
 ## offer of `a` (a rival's challenge, a trend fare) gives way to it (Codex review 2026-12-10: those
 ## offers came by their own moment, outside the slot's order).
@@ -387,6 +424,15 @@ func opening_settled() -> bool:
 
 
 ## This applies to timed calls, owed-story dispatch and unsolicited roadside invitations.
+## A story chapter's first run is under way (the main mission itself, not a replay or a side job):
+## the main line's gold spot then rides on its target (main_line.gd `story`, main.gd `_main_line_tick`).
+func chapter_run() -> bool:
+	for a: Activity in list:
+		if a.phase == Activity.Phase.RUN and a._first_story_run and a.run_story != "":
+			return true
+	return false
+
+
 func automatic_admitted(a: Activity) -> bool:
 	if not _opening_career() or (a != null and a == opening_caller):
 		return true
@@ -427,13 +473,43 @@ func targeted(flying := false) -> Activity:
 
 
 ## The follow camera's close shot now (activity.gd `close_shot`): the first activity that asks for
-## one, else the car's own `focus` at the usual view.
+## one (another height, or another point), else the vehicle's own `focus` at the usual view.
 func close_shot(focus: Vector3) -> Vector4:
 	for a in list:
 		var shot := a.close_shot(focus)
-		if shot.w != 1.0:
+		if shot != Vector4(focus.x, focus.y, focus.z, 1.0):
 			return shot
 	return Vector4(focus.x, focus.y, focus.z, 1.0)
+
+
+## The follow camera's `yaw` (degrees) with what an activity asks for (activity.gd `turn_view`).
+func turned(yaw: float, from_above := false) -> float:
+	for a in list:
+		yaw = a.turn_view(yaw, from_above)
+	return yaw
+
+
+## Whether an activity takes this tap on the city for its own (activity.gd `tapped`).
+func tapped(origin: Vector3, dir: Vector3, info: Dictionary) -> bool:
+	return list.any(func(a: Node) -> bool: return a.tapped(origin, dir, info))
+
+
+## What the see-through window opens on: the vehicle at `pos`, or what an activity shows (activity.gd `shows`).
+func shown(pos: Vector3) -> Vector3:
+	for a in list:
+		pos = a.shows(pos)
+	return pos
+
+
+## The camera's `pitch` (main.gd's sign: minus degrees over the ground) with what a mission asks for (activity.gd
+## `tilt`: a stadium is looked down into, a picture has its own angle).
+func tilted(pitch: float) -> float:
+	for a in list:
+		var down := a.tilt()
+		if down.y > 0.0:
+			var to := lerpf(pitch, -down.x, down.y)
+			return to if down.z > 0.0 else minf(pitch, to)
+	return pitch
 
 
 ## Why the helicopter is refused now: [Polish, English] from the activity that is on or ringing.
@@ -449,6 +525,32 @@ func grounded() -> Array:
 			if not words.is_empty():
 				return words
 	return []
+
+
+## The pause menu's tow truck: true when the run that is on has put the player back its own way.
+func recover_player() -> bool:
+	var a := current()
+	return a != null and a.recover_player()
+
+
+## Why the helicopter may not land: [Polish, English] from the run whose load hangs under it, [] with none.
+func load_words() -> Array:
+	var a := current()
+	return a.load_words() if a != null else []
+
+
+## A load hangs under the helicopter: says so on `hud` and keeps it in the air.
+func load_held(hud: CanvasLayer) -> bool:
+	var words := load_words()
+	if not words.is_empty():
+		hud.toast(str(words[0]), str(words[1]), Messages.ALERT)
+	return not words.is_empty()
+
+
+## The run on now waits for the player to take the helicopter.
+func needs_heli() -> bool:
+	var a := current()
+	return a != null and a.needs_heli()
 
 
 ## One of the side jobs is on (an activity with `is_job`: from its order or request taken to the
@@ -583,6 +685,30 @@ func _rang(a: Activity) -> void:
 		rang.call(a)
 
 
+## The inbox's entry of `tag` can be called back from the air: its activity is flown (the rescue
+## line, the tow). The phone hides the others' rows while flying (phone review 2026-12-20, PH-03).
+func air_callback(tag: String) -> bool:
+	for a in list:
+		if a.tag == tag:
+			return a.flown
+	return false
+
+
+## A police chase has started (police.gd `chase_started`): a ringing call is set aside (no missed
+## call) and an offer card is withdrawn, so nothing accepted mid-chase starts a run under it
+## (phone review 2026-12-20 B02, with R21-1629-1). The next story chapter's friend is the exception:
+## a shown ring is that chapter's only automatic call (story_arc.gd `may_invite`), so it stays in the
+## phone as a missed call to ring back, as one that rang out does (review 2026-12-21, OP21-C1). An
+## answered call or one the player placed is no miss: its STORY row keeps CALL BACK.
+func chase_started() -> void:
+	for o in list:
+		var story := o.invitation_id()
+		if o.phase == Activity.Phase.RING and o.call_origin != Activity.CallOrigin.PLAYER and wallet != null \
+				and StoryArc.number(story) > 0 and StoryArc.next_id(wallet.intro, wallet.jobs) == story:
+			_answered(o, "rang_out")
+	_take_offer_slot(null)
+
+
 ## A ring or direct offer interrupts any invitation in the slot.
 ## A ring is already in Phase.RING when it calls this, so keep that one.
 func _take_offer_slot(keep: Activity) -> void:
@@ -600,6 +726,10 @@ func _take_offer_slot(keep: Activity) -> void:
 ## them off.
 func _started(a: Activity) -> void:
 	_take_offer_slot(a)
+	# A GŁODNO pickup's card only borrows the idle status line, so a run that took the road made it
+	# vanish without a word (build 22 play-test): let the order go out loud instead.
+	if _road_taken.is_valid() and not a.keeps_pickup():
+		_road_taken.call()
 	run_started.emit(a)
 	clear_miss(a)
 	for o in list:
@@ -635,7 +765,7 @@ func _answered(a: Activity, choice: String, missed_age := 0.0) -> void:
 	if choice == "rang_out":
 		var c := a._call_card()
 		_inbox = OfferSlot.inbox_add(_inbox, {"tag": a.tag, "who": str(c.get("who", "")), "about": c.get("about", ["", ""]),
-				"kind": int(a.offer_kind()), "story": story}, float(now.call()), missed_age)
+				"kind": int(a.offer_kind()), "story": story}.merged(a.inbox_details()), float(now.call()), missed_age)
 		if wallet != null and StoryArc.next_id(wallet.intro, wallet.jobs) == story and story != "":
 			wallet.keep_set(StoryArc.MISSED_KEY, {"id": story, "at": float(wall_now.call()) - missed_age})
 	elif choice == "taken" or choice == "declined":
@@ -697,30 +827,48 @@ func inbox() -> Array:
 	return _inbox.duplicate()
 
 
-## The inbox's offer of `tag` was taken: its activity's phone rings at once, asked for (no wait for its
-## turn), and the entry goes. False when it is gone, or the activity can't ring now: the player's start
-## gate (`start_blocker`, the same as QUESTS' CALL) or it no longer rings for that chapter
-## (`rings_for`, which drops stale entries). A caller that can rebuild the stored invitation uses
-## `ring_again`, even if a different chapter is due from that caller now.
+## The inbox's offer rang again and its entry went away.
 func take_from_inbox(tag: String, chapter := "?") -> bool:
+	return callback_from_inbox(tag, chapter) == Callback.RINGING
+
+
+## `a`'s missed call can be called back now; a flown caller's from the air too.
+func callback_open(a: Activity) -> bool:
+	return start_blocker(a, null, false, a.flown) == ""
+
+
+## The tags whose missed call cannot be called back now: the phone hides their rows (`missed_off`).
+## One shown while a passenger's request card was up only answered "busy".
+func callbacks_off() -> Array:
+	var out := []
+	for a in list:
+		if not callback_open(a):
+			out.append(a.tag)
+	return out
+
+
+## A live entry can still be blocked by the player's start gate or a changed chapter.
+func callback_from_inbox(tag: String, chapter := "?") -> Callback:
+	var result := Callback.EXPIRED
 	for e: Dictionary in inbox():
 		if str(e.get("tag", "")) != tag or (chapter != "?" and str(e.get("story", "")) != chapter):
 			continue
+		result = Callback.BLOCKED
 		for a in list:
 			if a.tag != tag:
 				continue
 			var story := str(e.get("story", ""))
 			if not a.rings_for(story):
 				_inbox = OfferSlot.inbox_drop(_inbox, tag, story)
-				return false
-			if start_blocker(a) == "":
+				return Callback.BLOCKED
+			if callback_open(a):
 				a.intent = "inbox"
 				if StoryArc.number(story) > 0:
 					a.call_origin = Activity.CallOrigin.PLAYER  # a callback from the inbox is placed by the player
-				if a.ring_again(story):
+				if a.ring_from_inbox(e):
 					_inbox = OfferSlot.inbox_drop(_inbox, tag, story)
-					return true
+					return Callback.RINGING
 				a.intent = ""
 				a.call_origin = Activity.CallOrigin.AUTO
 			a.offer_step("inbox", "blocked", "inbox")
-	return false
+	return result

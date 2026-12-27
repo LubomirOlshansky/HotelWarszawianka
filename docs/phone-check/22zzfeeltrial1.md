@@ -1,2 +1,0 @@
-part: 1
-| 22zzfeeltrial1 | iPhone + A56, free roam, stock hatch, Classic slider, 40 m Rising, lane assist off: DEV "Driving feel" Game vs each step: ten S-turns without lifting (Centre), ten 90° corners at 20-50 km/h (Release), Marszałkowska lane taps + double lane change on the arrows layout (Arrows), launch at a hidden turn at 70-90 km/h (Ahead), then a full loop on Together; repeat the clearest pair at 30 fps | the step needs fewer corrections, no missed emergency turn, exit seen earlier, no new dizziness; say which steps to keep | #1578 |

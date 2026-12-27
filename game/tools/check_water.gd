@@ -15,6 +15,8 @@ extends SceneTree
 ##     2026-12-05 (F: drive in at a beach, sink, come back): its gaps are counted as "beach", not
 ##     failed, and fewer than NATURAL_OPEN of the natural bank's probed metres open fails (a
 ##     wall back on the sand, the invisible one that stood there before).
+##     The Palace's five fountains (palace_basins.gd) also stop the car at their drawn stone: from
+##     sixteen sides the wall stands within RIM_NEAR of the rim's outer edge.
 ##  2. Bridge decks over the water: every 2 m along each deck piece, the box steps sideways off
 ##     the piece (and past its ends) at deck height; where nothing stops it and drive_height
 ##     then drops it onto the water, it fell off the bridge: a deck gap.
@@ -43,13 +45,15 @@ const MapBuilder := preload("res://scripts/map_builder.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Car := preload("res://scripts/car.gd")
+const PalaceBasins := preload("res://scripts/palace_basins.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
-const MAP_PATH := "res://map/centrum.json"
 
 ## The car's collision box (car.gd) and how far it is lifted off the ground.
 const BOX := Vector3(1.8, 1.2, 4.0)
 const BOX_LIFT := 0.8
 const STEP := 0.5
+## How far a Palace fountain's wall may stand from the rim's outer edge (m).
+const RIM_NEAR := 0.1
 ## Water bodies under this area are ponds (tools/bake_water.py's RIVER_AREA).
 const RIVER_AREA := 20000.0
 ## 91 km/h: the user's screenshot.
@@ -124,6 +128,7 @@ func _physics_process(_delta: float) -> bool:
 		space = map.get_world_3d().direct_space_state
 		var t := Time.get_ticks_msec()
 		_check_edges()
+		_check_basin_rims()
 		_check_decks()
 		_check_walkers()
 		_check_tunnel_lanes()
@@ -239,6 +244,25 @@ func _check_edges() -> void:
 	for pl in places:
 		print("   %-12s %5.0f m at %6.0f, %6.0f" % [pl[0], pl[1], pl[2].x, pl[2].y])
 	_failures += places.size()
+
+
+## The Palace's fountains: a ray at bumper height from a metre outside each rim meets the wall at the stone.
+func _check_basin_rims() -> void:
+	var worst := 0.0
+	for basin in PalaceBasins.ALL:
+		var c: Vector2 = basin["c"]
+		var r: float = basin["r"]
+		for i in 16:
+			var out := Vector2.from_angle(TAU * i / 16.0)
+			var from := c + out * (r + 1.0)
+			var y: float = map.terrain_height(from.x, from.y) + BOX_LIFT
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(from.x, y, from.y), Vector3(c.x, y, c.y), 1))
+			var at := INF if hit.is_empty() else Vector2(hit["position"].x, hit["position"].z).distance_to(c)
+			worst = maxf(worst, absf(at - r))
+			if absf(at - r) > RIM_NEAR:
+				print("   FAIL: fountain %s, side %d: the wall is %.2f m from its middle, the stone at %.2f" % [basin["key"], i, at, r])
+				_failures += 1
+	print("   the Palace's fountains: walls within %.2f m of the stone (limit %.2f)" % [worst, RIM_NEAR])
 
 
 ## The car's box driven at `p` from the land, straight on and 40° either side, starting 2.5 to
@@ -448,6 +472,7 @@ func _check_walkers() -> void:
 	# out), checked again every quarter metre.
 	var people := Pedestrians.new()
 	people.setup(map, null, null, map.data)
+	_check_dry_ways(people)
 	var walk := 0
 	var wet_ways := 0
 	var cut_ways := 0
@@ -476,6 +501,57 @@ func _check_walkers() -> void:
 		for i in walk_where:
 			print("   footway %d at %s" % [i, walk_where[i]])
 	_failures += lanes + trams + walk_where.size()
+
+
+## Every mapped footway whose middle is on dry ground is in the people's list, and none whose middle
+## is in the water: counted here by the plain crossing rule (2026-12-22: the engine's own test put a
+## path 2.5 km away inside a pond, and nobody walked it).
+func _check_dry_ways(people: Pedestrians) -> void:
+	var listed := {}
+	for i in people._first.size():
+		listed[people._pts[people._first[i] + people._count[i] / 2]] = true
+	var rings: Array[PackedVector2Array] = []
+	var boxes: Array[Rect2] = []
+	for a in map.data.get("areas", []):
+		if a["k"] == "water":
+			rings.append(_pts(a["p"]))
+			boxes.append(MapBuilder._poly_box(rings[-1]).grow(0.01))
+	var wrong := 0
+	for p in map.data.get("paths", []):
+		var line := _pts(p["p"])
+		if p["k"] != "foot" or line.size() < 2 or int(p.get("dk", -1)) >= 0:
+			continue
+		var mid := line[line.size() / 2]
+		var wet := false
+		var edge := false  # on the water's very edge either answer is right
+		for k in rings.size():
+			if boxes[k].has_point(mid):
+				wet = wet or _inside(mid, rings[k])
+				edge = edge or _on_edge(mid, rings[k])
+		if wet == listed.has(mid) and not edge:
+			wrong += 1
+			print("   footway with its middle at %s is %s but %s" % [mid.round(), "in the water" if wet else "dry",
+					"people walk it" if wet else "nobody walks it"])
+	_failures += wrong
+
+
+func _on_edge(p: Vector2, ring: PackedVector2Array) -> bool:
+	var a := ring[ring.size() - 1]
+	for b in ring:
+		if Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) < 0.05:
+			return true
+		a = b
+	return false
+
+
+func _inside(p: Vector2, ring: PackedVector2Array) -> bool:
+	var odd := false
+	var a := ring[ring.size() - 1]
+	for b in ring:
+		if (a.y > p.y) != (b.y > p.y) and p.x < a.x + (b.x - a.x) * (p.y - a.y) / (b.y - a.y):
+			odd = not odd
+		a = b
+	return odd
 
 
 ## A tunnel's own lanes run under the ground, and where the tunnel passes under the river's edge
@@ -640,6 +716,8 @@ func _check_game() -> int:
 				for o in [0.0, 3.0, -3.0]:
 					var q: Vector2 = p + n * o
 					var at: Vector3 = game._free_car_spot(Vector3(q.x, map.terrain_height(q.x, q.y), q.y), 0.0)
+					if at == Vector3.INF:
+						continue
 					spots += 1
 					if map.in_water(at.x, at.z, at.y):
 						wet_spots += 1
@@ -670,8 +748,13 @@ func _check_game() -> int:
 				continue
 			for from in [Vector3.INF, _bank(Vector2(x, z))]:
 				var spot: Array = game._water_tow_spot(Vector3(x, g, z), from, 0.0)
-				var at: Vector3 = spot[0]
 				tows += 1
+				if spot.is_empty():
+					bad_tows += 1
+					if bad_tows <= 10:
+						print("   water tow at %s: no clear spot" % Vector2(x, z))
+					continue
+				var at: Vector3 = spot[0]
 				# On a lane, or beside one when the lane point itself was taken (a parked car, a wall:
 				# the free spot moves it up to a few metres), on the car's level.
 				var off := _lane_distance(game, at)

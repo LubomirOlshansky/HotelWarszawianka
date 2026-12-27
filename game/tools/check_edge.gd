@@ -9,6 +9,7 @@ extends SceneTree
 ##      along it; a point inside the part (a teleport) goes out by the nearest inner side.
 ##   E2 the rescue spots (rescue_places.gd: streets, parks, the river, the hospitals) are all
 ##      `in_map(p, -EDGE_PAD)` (the jobs' TARGET_PAD, 80 m); the count the old rectangle would have let into the corner is printed.
+##      Every hospital's ring reaches a lane a car can drive to (the hand-over of a 112 call).
 ##   E3 the minimap's mesh (hud.gd `_minimap_mesh`, the full map draws the same): no park, street or
 ##      tunnel triangle in a part left outside; the off-map ground covers each part whole; the
 ##      edge line has a vertex at the inner corner.
@@ -30,6 +31,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const EvTow := preload("res://scripts/ev_tow.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
+const StopAssist := preload("res://scripts/stop_assist.gd")
 
 ## The map's shape without a city: map_builder.gd's `in_map` and `map_outline` on the committed
 ## bounds and outside parts, a flat world with no roofs.
@@ -293,6 +295,15 @@ func _missions(map: Node3D, data: Dictionary) -> String:
 			bad += 1
 			if bad <= 3:
 				problems.append("E2 a rescue spot at %s is off the map's outline (%d m in)" % [q.round(), roundi(RescuePlaces.EDGE_PAD)])
+	# The hand-over by car (2026-12-26): a ring in a closed hospital yard can't be driven into, and the
+	# arrow ends on the street behind the building.
+	var g := LaneGraph.new(data["graph"], map)
+	for h: Dictionary in m.hospitals:
+		var q := Vector2(h["pos"].x, h["pos"].z)
+		if g.snap(q, StopAssist.RING * 0.5, Vector2.ZERO, true, true).is_empty():
+			problems.append("E2 the ring of %s at %s touches no lane a car can drive to" % [h["name"], q.round()])
+	if m.hospitals.is_empty():
+		problems.append("E2 no hospitals found")
 	# What the bounding rectangle let in (the outline's corner, EDGE_PAD in): as a control.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
@@ -434,5 +445,26 @@ func _minimap(map: Node3D, data: Dictionary) -> String:
 			problems.append("E3 the off-map ground covers %.0f m² of the outside part's %.0f m²" % [area, o.get_area()])
 	if not corner_vertex and not map.outside.is_empty():
 		problems.append("E3 the minimap's edge line has no vertex at the inner corner %s" % corner)
+	# The cut drawn round the car keeps a byte for each triangle's colour: the same triangles, the same paint.
+	hud.call("_wait_minimap")
+	(hud.get("_mini_cells") as Dictionary).clear()
+	hud.set("_mini_colours", PackedByteArray())
+	hud.set("_mini_palette", PackedColorArray())
+	hud.call("_index_minimap", verts, cols)
+	var painted := {}
+	for t in range(0, verts.size() - 2, 3):
+		painted[[verts[t], verts[t + 1], verts[t + 2], cols[t]]] = true
+	var cut_drawn := 0
+	for at: Vector2 in [Vector2.ZERO, map.bounds.get_center(), map.bounds.position, Vector2(1500.0, 0.0)]:
+		var cut: Array = hud.call("_cut_minimap", at)
+		if cut.is_empty():
+			continue
+		for t in range(0, cut[0].size(), 3):
+			cut_drawn += 1
+			if not painted.has([cut[0][t], cut[0][t + 1], cut[0][t + 2], cut[1][t]]):
+				problems.append("E3 the minimap's cut round %s paints a triangle the whole map doesn't have" % at)
+				break
+	if cut_drawn < 1000:
+		problems.append("E3 the minimap's cuts hold only %d triangles" % cut_drawn)
 	vp.free()
 	return "%d triangles, 0 drawn in the corner left outside, the off-map ground over it whole" % (verts.size() / 3)

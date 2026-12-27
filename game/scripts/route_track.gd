@@ -33,6 +33,8 @@ var turns: Array[Dictionary] = []
 var seg := 0
 var along := 0.0
 var off_d := INF
+## Changes when the path changes. Trimming geometry already behind the car preserves it.
+var revision := 0
 
 
 func _init(lane_graph: LaneGraph) -> void:
@@ -40,10 +42,12 @@ func _init(lane_graph: LaneGraph) -> void:
 
 
 ## Takes a polyline (and its edges); works it out again only when it changed.
-func set_route(route: PackedVector2Array, edges: PackedInt32Array) -> void:
+func set_route(route: PackedVector2Array, edges: PackedInt32Array, sliding_start := false) -> void:
 	var route_ids := edges if edges.size() == route.size() else PackedInt32Array()
 	if (is_same(route, pts) or route == pts) and (is_same(route_ids, ids) or route_ids == ids):
 		return
+	if not sliding_start or not _same_forward_path(route, route_ids):
+		revision += 1
 	var previous := next_turn()
 	var ring: Dictionary = turns[previous] if previous >= 0 and int(turns[previous]["exit"]) > 0 else {}
 	pts = route.duplicate()
@@ -67,6 +71,23 @@ func set_route(route: PackedVector2Array, edges: PackedInt32Array) -> void:
 		turns[0]["exit"] = ring["exit"]
 		turns[0]["junction"] = ring["junction"]
 		turns[0]["side"] = ring["side"]
+
+
+## Provisional walks may start at a new point on the same road every refresh. Preserve identity
+## when the new start lies on the old path and the entire remaining polyline and IDs agree.
+func _same_forward_path(route: PackedVector2Array, edges: PackedInt32Array) -> bool:
+	var start := pts.size() - route.size()
+	if start < 0 or route.size() < 2 or edges.is_empty() != ids.is_empty():
+		return false
+	if route[0].distance_squared_to(Geometry2D.get_closest_point_to_segment(route[0], pts[start], pts[start + 1])) > 0.0004:
+		return false
+	for i in range(1, route.size()):
+		if route[i] != pts[start + i]:
+			return false
+	for i in edges.size():
+		if edges[i] != ids[start + i]:
+			return false
+	return true
 
 
 func total() -> float:
@@ -113,6 +134,13 @@ func point_along(d: float) -> Vector2:
 	return pts[k - 1].lerp(pts[k], 0.0 if s < 0.001 else (d - cum[k - 1]) / s)
 
 
+## Copy only the nearby travel path. Encounter queries cannot mutate the display track.
+func ahead_snapshot(distance: float) -> Dictionary:
+	var end := mini(pts.size(), cum.bsearch(along + distance) + 1)
+	return {"points": pts.slice(seg, end), "edges": ids.slice(seg, end) if not ids.is_empty() else ids,
+			"distances": cum.slice(seg, end), "along": along, "off_route": off_d}
+
+
 ## The first turn not yet passed (8 m past its end), -1 none.
 func next_turn() -> int:
 	for i in turns.size():
@@ -132,7 +160,9 @@ func trim() -> void:
 	var turn: Dictionary = turns[next].duplicate() if next >= 0 and float(turns[next]["at"]) - offset < TURN_ARM else {}
 	if not turn.is_empty() and offset > float(turn["at"]):
 		entrance_of(turn)
+	var previous_revision := revision
 	set_route(pts.slice(start), ids.slice(start))
+	revision = previous_revision
 	if turn.is_empty():
 		return
 	turn["at"] = float(turn["at"]) - offset

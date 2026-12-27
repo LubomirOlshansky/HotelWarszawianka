@@ -92,7 +92,7 @@ func _check_phone_pickup(code: String) -> void:
 	await process_frame
 	var content := _joined(hub)
 	var heading := "ODBIÓR" if code == Lang.PL else "PICKUP"
-	var action := "ZOBACZ ODBIÓR" if code == Lang.PL else "VIEW PICKUP"
+	var action := "POKAŻ" if code == Lang.PL else "VIEW"  # phone review 2026-12-20 C04: a short verb that fits the one-row ticket
 	if not _texts(hub).has(heading) or not _texts(hub).has(action) or content.contains("k_pickup"):
 		_fail("[%s] Phone pickup should show %s and %s (%s)" % [code, heading, action, content])
 	hub.free()
@@ -478,6 +478,10 @@ func _check_title(code: String) -> void:
 			"TAP TO DRIVE" if code == Lang.PL else "DOTKNIJ, BY JECHAĆ", code)
 	if not text.contains("POLSKI") or not text.contains("ENGLISH"):
 		_fail("[%s] the title has no POLSKI / ENGLISH buttons" % code)
+	title.choose_language(code)
+	if picked != [code] or Lang.code != code:
+		_fail("[%s] a tap on the language already shown is a pick too, and must be told so it is saved (%s)" % [code, picked])
+	picked.clear()
 	var other: String = Lang.EN if code == Lang.PL else Lang.PL
 	title.choose_language(other)
 	await process_frame

@@ -29,7 +29,9 @@ extends "res://scripts/activity.gd"
 ## police and the first minutes' guide still ask it by name (tech-debt TD-1).
 
 const PhoneRules := preload("res://scripts/phone_rules.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
+const Upgrades := preload("res://scripts/upgrades.gd")  # Mirek's soft seat
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
 const GpsMoments := preload("res://scripts/gps_moments.gd")
@@ -197,6 +199,10 @@ var _offer_in := -1.0
 var _rides := 0
 var _offers := 0
 var _base := 0
+## The longest ride a request may be, by road (m). Only the --first10 replay sets it (first10.gd): its beats have
+## windows, and one passenger across the city made the later ones late by chance.
+var road_max := INF
+const ROAD_TRIES := 30
 var _hold := 0.0
 var _said_pickup := false
 var _said_quirk := false
@@ -554,13 +560,35 @@ func _step(dt: float) -> void:
 		_lat_s = lerpf(_lat_s, minf(lat, 60.0), k)
 	if _rules.drive_event("brake", _brake_s):
 		_drive_note("braking %.0f m/s²" % _brake_s, ["hamowanie", "hamowania", "harsh braking", "harsh braking"])
-	elif _rules.drive_event("corner", _lat_s):
+	elif _rules.drive_event("corner", _lat_s / _corner_share()):
 		_drive_note("corner %.0f m/s²" % _lat_s, ["zakręt", "zakręty", "fast corner", "fast corners"])
+	_seat_note()
+
+
+## A car that turns tighter (car.gd `corner_share`) is as smooth in the same bend taken its own way.
+func _corner_share() -> float:
+	return car.corner_share() if car.has_method("corner_share") else 1.0
+
+
+## The soft seat took this ride's first mistake: said once, so the player sees what they bought.
+var _seat_told := false
+
+
+func _seat_note() -> void:
+	if _seat_told or not _rules.cushioned:
+		return
+	_seat_told = true
+	_log("the soft seat took a mistake")
+	var l: Array = dialogue.line("garage", "seat_saved", true) if dialogue != null else []
+	if l.size() >= 2:
+		# The passenger's crash line speaks at the same moment; as an INFO toast this one waited and expired unread.
+		hud.toast(str(l[0]), str(l[1]), Messages.QUEST_LINE)
 
 
 func _on_bump(_collider: Object, speed: float) -> void:
 	if stage == Stage.RIDE and _rules.drive_event("bump", speed):
 		_drive_note("bump %.1f m/s" % speed, ["stłuczka", "stłuczki", "bump", "bumps"])
+	_seat_note()
 	smashed(speed)
 
 
@@ -633,9 +661,13 @@ func _on_context(owner: String) -> void:
 ## "ask for a ride" opens that app): in the car, nothing else on. First 10 minutes plan row 5 (F's
 ## go 2026-12-10): a ride the player asks for comes at once; FIRST_OFFER s only hold the requests
 ## that come by themselves (`_process`).
+func can_request() -> bool:
+	return idle() and _free() and str(start_blocker.call()) == ""
+
+
 ## QUESTS may list the ride under the map itself. The phone checks again after the map closes.
-func can_request(directory := false) -> bool:
-	return idle() and _free(directory)
+func can_list_request() -> bool:
+	return idle() and _free(true)
 
 
 ## F 2026-11-27 (the phone, ŁUBER app): the next passenger looked at without a card on the road.
@@ -707,7 +739,7 @@ func take_peeked(offer: Dictionary = {}) -> bool:
 
 func _take_ride(r: Dictionary, source: String) -> bool:
 	var preview := source == "handoff"
-	if r.is_empty() or not can_request() or r["n"] != _base + _offers + int(preview) \
+	if r.is_empty() or not (idle() and _free() if preview else can_request()) or r["n"] != _base + _offers + int(preview) \
 			or (preview and chosen_pin.is_valid() and not chosen_pin.call().is_empty()) or not _reachable(r, _car_lane(true)):
 		offer_step("phone", "blocked", source)
 		return false
@@ -764,8 +796,12 @@ func _offer_here() -> void:
 	if hit.is_empty():
 		return
 	# Each request a new passenger (a skipped one isn't offered again).
-	_offers += 1
-	var r := _make_ride(_base + _offers, hit[0], hit[2], p, PICKUP_MIN, PICKUP_MAX)
+	var r := {}
+	for i in (ROAD_TRIES if is_finite(road_max) else 1):
+		_offers += 1
+		r = _make_ride(_base + _offers, hit[0], hit[2], p, PICKUP_MIN, PICKUP_MAX)
+		if not r.is_empty() and float(r["road"]) <= road_max:
+			break
 	if r.is_empty():
 		return
 	_show_offer(r)
@@ -1149,6 +1185,8 @@ func _board() -> void:
 	_ride["picked_after"] = _t
 	_rider.visible = false
 	bubbles.hush(_rider)
+	_rules.cushion = Upgrades.has_gear(wallet, "seat")
+	_seat_told = false
 	_rules.begin(_ride["eta"], start_stars if start_stars > 0.0 else Rules.START)
 	_said_quirk = false
 	_quirk_done = ""
@@ -1173,9 +1211,8 @@ func _board() -> void:
 	_beacon.place(_ride["ring"], ARRIVE - 0.5, true, false)
 	_plan()
 	publish_route(_route, COLOUR, "ride", _route_ids, target_position(), str(_ride.get("quirk", "")) not in ["river", "zone"])
-	var km := roundi(_flat(car.global_position, _ride["ring"]))
-	hud.toast("%s wsiada · cel: %s (%d m, strzałka)" % [_ride["name"], _ride["dest"], km],
-			"%s gets in · off to %s (%d m, follow the arrow)" % [_ride["name"], _ride["dest"], km])
+	hud.toast("%s wsiada · cel: %s" % [_ride["name"], _ride["dest"]],
+			"%s gets in · off to %s" % [_ride["name"], _ride["dest"]])
 	_log("pickup: %s got in at %d,%d after %.1f s%s" % [_ride["name"], roundi(car.global_position.x), roundi(car.global_position.z),
 			_t_pickup(), (" (the pin was %d m off)" % roundi(_ride["off_m"])) if _ride["offset"] else " (at the pin)"])
 
@@ -2171,7 +2208,7 @@ func _night() -> bool:
 
 
 func _rain() -> bool:
-	return weather != null and weather.state == 1
+	return weather != null and weather.raining()
 
 
 ## The job's log (--parody-log): `ride: ...`, in place of the kit's `tag: ...`.

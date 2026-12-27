@@ -47,3 +47,9 @@ static func fascia(id: String) -> Color:
 ## The neon letters' colour.
 static func tube(id: String) -> Color:
 	return Color(str(rows().get(id, {}).get("tube", "#ffffff")))
+
+
+## The chain's own mark on its store fronts (front_kit.gd `_chain_mark`): "butterfly" (BIEDRONIX),
+## "lily_pad_24" (FROGS), "" for none.
+static func mark(id: String) -> String:
+	return str(rows().get(id, {}).get("mark", ""))

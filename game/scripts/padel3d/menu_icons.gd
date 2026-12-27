@@ -84,20 +84,20 @@ static func draw(ci: CanvasItem, name: StringName, c: Vector2, s: float, col: Co
 			var perp := Vector2(-dir.y, dir.x)
 			ci.draw_polyline(PackedVector2Array([tip - dir * 0.2 * s + perp * 0.2 * s, tip + dir * 0.06 * s,
 					tip - dir * 0.2 * s - perp * 0.2 * s]), col, w, true)
-			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.08, -0.15) * s, c + Vector2(0.17, 0.0) * s,
-					c + Vector2(-0.08, 0.15) * s]), col)
+			_triangle(ci, c + Vector2(-0.08, -0.15) * s, c + Vector2(0.17, 0.0) * s,
+					c + Vector2(-0.08, 0.15) * s, col)
 		&"pause":
-			ci.draw_rect(Rect2(c + Vector2(-0.24, -0.3) * s, Vector2(0.14, 0.6) * s), col)
-			ci.draw_rect(Rect2(c + Vector2(0.1, -0.3) * s, Vector2(0.14, 0.6) * s), col)
+			ci.draw_line(c + Vector2(-0.17, -0.3) * s, c + Vector2(-0.17, 0.3) * s, col, 0.14 * s, true)
+			ci.draw_line(c + Vector2(0.17, -0.3) * s, c + Vector2(0.17, 0.3) * s, col, 0.14 * s, true)
 		&"play":
-			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.2, -0.32) * s, c + Vector2(0.3, 0.0) * s,
-					c + Vector2(-0.2, 0.32) * s]), col)
+			_triangle(ci, c + Vector2(-0.2, -0.32) * s, c + Vector2(0.3, 0.0) * s,
+					c + Vector2(-0.2, 0.32) * s, col)
 		&"racket":
 			var hc: Vector2 = c + Vector2(0.06, -0.1) * s
 			ci.draw_arc(hc, 0.3 * s, 0.0, TAU, 28, col, w, true)
 			ci.draw_line(c + Vector2(-0.14, 0.12) * s, c + Vector2(-0.44, 0.44) * s, col, w * 1.6, true)
 			for p: Vector2 in [Vector2(0.0, -0.2), Vector2(0.12, -0.2), Vector2(0.06, -0.08), Vector2(-0.02, -0.06)]:
-				ci.draw_circle(c + p * s, 0.025 * s + 0.4, col, true)
+				ci.draw_circle(c + p * s, 0.025 * s + 0.4, col, true, -1.0, true)
 		&"trophy":
 			ci.draw_polyline(PackedVector2Array([c + Vector2(-0.26, -0.4) * s, c + Vector2(0.26, -0.4) * s,
 					c + Vector2(0.24, -0.1) * s, c + Vector2(0.1, 0.08) * s, c + Vector2(-0.1, 0.08) * s,
@@ -109,6 +109,12 @@ static func draw(ci: CanvasItem, name: StringName, c: Vector2, s: float, col: Co
 			ci.draw_line(c + Vector2(-0.12, 0.3) * s, c + Vector2(0.12, 0.3) * s, col, w, true)
 		_:
 			pass
+
+
+## Filled icon triangle with an antialiased edge.
+static func _triangle(ci: CanvasItem, a: Vector2, b: Vector2, c: Vector2, col: Color) -> void:
+	ci.draw_colored_polygon(PackedVector2Array([a, b, c]), col)
+	ci.draw_polyline(PackedVector2Array([a, b, c, a]), col, 0.5, true)
 
 
 static func _speaker(ci: CanvasItem, c: Vector2, s: float, col: Color, w: float) -> void:
@@ -150,8 +156,8 @@ static func venue_art(ci: CanvasItem, r: Rect2, venue: StringName) -> void:
 		# Two rows of lamps.
 		for i: int in 7:
 			var lx: float = x0 + w * (0.12 + 0.76 * float(i) / 6.0)
-			ci.draw_circle(Vector2(lx, y0 + h * 0.3), 1.5, Color("ffe7b0"), true)
-			ci.draw_circle(Vector2(lx, y0 + h * 0.46), 1.2, Color(1.0, 0.9, 0.7, 0.8), true)
+			ci.draw_circle(Vector2(lx, y0 + h * 0.3), 1.5, Color("ffe7b0"), true, -1.0, true)
+			ci.draw_circle(Vector2(lx, y0 + h * 0.46), 1.2, Color(1.0, 0.9, 0.7, 0.8), true, -1.0, true)
 		ci.draw_rect(Rect2(x0, y0 + h * 0.6, w, h * 0.4), Color("1f3b5c"))
 		_court(ci, Rect2(x0 + w * 0.08, y0 + h * 0.62, w * 0.84, h * 0.36), Color(1, 1, 1, 0.55))
 	else:

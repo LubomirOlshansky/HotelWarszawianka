@@ -1,6 +1,6 @@
 extends RefCounted
 ## Circle Back's incident replay (the web game's replay.js `Recorder` and main.js `replay`): during a cup the
-## floor keeps 30 snapshots a second of what the view draws (each rider's pose fields and the furniture),
+## floor keeps 30 snapshots a second of what the view draws (riders, furniture, trays, hazards and door),
 ## scores the player's own events by the original's annotation table, and after the race plays back the
 ## best one from 5.8 s before it to 5.1 s after, slowed through the moment itself. The snapshots are poses,
 ## not a re-run of the race: the sim (0.3 ms a tick on a Mac) is far too slow to fast-forward on a phone.
@@ -30,9 +30,11 @@ const SCORE := {"flip": [94, "inc_flip"], "perfect": [76, "inc_perfect"], "snag"
 		"circle": [91, "inc_circle"], "fired": [121, "inc_fired"]}
 ## The events a replay plays again through the floor's sound (main.js `replayEvent`).
 const HEARD := ["bump", "hit", "flip", "shove", "pass", "perfect", "boost", "spin", "circle", "kick", "jump", "land",
-		"near", "save", "caught", "busy", "paper", "snag", "pickup", "use", "finish"]
+		"near", "save", "caught", "busy", "paper", "snag", "pickup", "use", "finish", "block", "warning"]
 
-## Each snapshot: [time, rider fields..., prop fields...].
+## After the rider and prop fields: time until badge expiry, signed tray item IDs (+1 to keep them nonzero),
+## then visible hazards as [s, x, signed life]. Positive means active tray or flying mail.
+const HAZARD_FIELDS := 3
 var frames: Array[PackedFloat32Array] = []
 ## [time, event] for the events HEARD, every rider's.
 var events: Array = []
@@ -46,8 +48,12 @@ var _lost := {}
 func capture(race: RefCounted) -> void:
 	if race.tick % EVERY != 0:
 		return
+	var hazard_count := 0
+	for p: Race.Hazard in race.hazards:
+		hazard_count += int(p.life > 0.0)
 	var f := PackedFloat32Array()
-	f.resize(1 + race.riders.size() * RIDER.size() + race.props.size() * PROP.size())
+	f.resize(2 + race.riders.size() * RIDER.size() + race.props.size() * PROP.size()
+			+ race.trays.size() + HAZARD_FIELDS * hazard_count)
 	f[0] = race.time
 	var i := 1
 	if _rider_types.is_empty():
@@ -61,6 +67,17 @@ func capture(race: RefCounted) -> void:
 		for name: String in PROP:
 			f[i] = float(b.get(name))
 			i += 1
+	f[i] = race.badge_until - race.time
+	i += 1
+	for p: Race.Tray in race.trays:
+		f[i] = (p.item + 1) * (1 if p.active else -1)
+		i += 1
+	for p: Race.Hazard in race.hazards:
+		if p.life > 0.0:
+			f[i] = p.s
+			f[i + 1] = p.x
+			f[i + 2] = p.life if p.mail else -p.life
+			i += HAZARD_FIELDS
 	frames.append(f)
 	if frames.size() % PRUNE == 0 or frames.size() > MAX_FRAMES:
 		_prune(race.time)
@@ -85,13 +102,13 @@ func _prune(now: float) -> void:
 			heard.append(e)
 	events = heard
 
-## An event from the race (floor.gd `_advance`): kept for the replay's sound, and scored if it is the player's.
+## Consume the event on its own tick, while the rider state needed to score it is still available.
 func note(e: Dictionary, race: RefCounted) -> void:
 	var type := str(e.get("type", ""))
-	var t: float = race.time
-	if type in HEARD:
-		events.append([t, e.duplicate()])
+	var t := int(e["tick"]) * Race.TICK
 	var slot := int(e.get("slot", -1))
+	if type in HEARD and (slot == 0 or type not in ["warning", "block"]):
+		events.append([t, e.duplicate()])
 	if slot != 0:
 		if type == "pass" and int(e.get("seat", -1)) == 0 and slot >= 0 and slot < race.riders.size():
 			_lost = {"id": int(race.riders[slot].id), "t": t}  # replay.js `lost`: a rival took the player's place
@@ -164,10 +181,10 @@ func index_at(t: float) -> int:
 	return lo
 
 
-## Puts snapshot `i` on `race` (a race built with the same options: the same riders and furniture).
-func apply(i: int, race: RefCounted) -> void:
-	var f := frames[clampi(i, 0, frames.size() - 1)]
-	race.time = f[0]
+## Puts snapshot `i` on a race built with the same options. The second pose of a blend changes only
+## riders, keeping doors, trays, hazards and props on the snapshot the replay clock has reached.
+func apply(i: int, race: RefCounted, riders_only := false) -> void:
+	var f: PackedFloat32Array = frames[clampi(i, 0, frames.size() - 1)]
 	var k := 1
 	for r: RefCounted in race.riders:
 		for j in RIDER.size():
@@ -180,7 +197,28 @@ func apply(i: int, race: RefCounted) -> void:
 				_:
 					r.set(RIDER[j], v)
 			k += 1
+	if riders_only:
+		return
+	race.time = f[0]
 	for b: RefCounted in race.props:
 		for name: String in PROP:
 			b.set(name, f[k] > .5 if name == "flip" else f[k])
 			k += 1
+	race.badge_until = race.time + f[k]
+	k += 1
+	for p: Race.Tray in race.trays:
+		var item := int(f[k])
+		p.active = item > 0
+		p.item = absi(item) - 1
+		k += 1
+	var hazards: Array = race.hazards
+	var count := (f.size() - k) / HAZARD_FIELDS
+	while hazards.size() < count:
+		hazards.append(Race.Hazard.new())
+	hazards.resize(count)
+	for p: Race.Hazard in hazards:
+		p.s = f[k]
+		p.x = f[k + 1]
+		p.mail = f[k + 2] > 0.0
+		p.life = absf(f[k + 2])
+		k += HAZARD_FIELDS

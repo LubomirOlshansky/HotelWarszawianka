@@ -390,6 +390,9 @@ def main(argv):
     for line in listing or []:
         print(line)
     if "--dry" not in argv:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import signal_bindings
+        signal_bindings.apply(out)
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
     return 0

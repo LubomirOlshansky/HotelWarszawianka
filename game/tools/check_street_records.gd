@@ -137,6 +137,15 @@ func _run() -> void:
 	roads._clock += 1.0
 	roads._commit()
 	expect(wallet.batches == 1 and rows.back().repeat and not rows.back().pb, "equal pace repeats without a save")
+	hud.mute = false
+	roads._stage({"kind":"radar", "id":"test", "kmh":53, "token":4})
+	roads._clock += 1.0
+	roads._commit()
+	expect(hud.flashes == 0, "a photo without a visible receipt cannot highlight the speed plate")
+	roads._receipt = {"token":4, "entry":false, "photo":true, "shown":false}
+	roads._caption_displayed({"id":Roads.RECEIPT_ID})
+	roads._caption_displayed({"id":Roads.RECEIPT_ID})
+	expect(hud.flashes == 1, "the placed photo highlights the plate once")
 	_clear()
 	var cleaned := Rules.clean_saved({" Tamka ": {"ms":15000, "cm":15000}, "Bad": {"ms":2}, "Other": {"ms":INF, "cm":5}}, {"Tamka":true, "Other":true}, 192)
 	expect(cleaned.size() == 1 and Rules.time_to_beat(cleaned.get("Tamka", {}), 20000) == 20000, "cleaned distance scales the target")

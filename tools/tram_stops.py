@@ -47,6 +47,8 @@ import math
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VERSION = 2
 OSM_STOPS = os.path.join(ROOT, "game", "data", "tram_stops_osm.json")
@@ -334,6 +336,8 @@ def main(argv):
             len(found), sum(len(t) for _, t, _ in found), sum(len(r) for _, _, r in found), len(halts(out, found))))
         return
     print("tram_stops: " + apply(out))
+    import bake_furniture
+    bake_furniture.apply(out, os.path.dirname(path))
     with open(path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
 

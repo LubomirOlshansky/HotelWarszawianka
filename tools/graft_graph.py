@@ -18,8 +18,9 @@ BASE whole and takes from FRESH only what the change adds:
   to BASE's nodes at the same place (0.05 m) or appended;
 - FRESH's other edges that match nothing in BASE (the drift) are left out and listed;
 - `scc` is worked out again (bake_osm's rule: the biggest strongly connected part, portals count);
-  `ctrl`, `poles` and `portals` stay BASE's; then tools/lane_links.py's post-pass writes `lk`/`tl`
+  `ctrl` and `portals` stay BASE's; then tools/lane_links.py's post-pass writes `lk`/`tl`
   and tools/bus_stops.py lays the stops' paint again (`markings`: a split kerb edge moves a line).
+  Signal poles are reconciled against the final graph.
 
 Every other key of BASE is kept byte for byte. Prints what it did; deterministic.
 
@@ -38,6 +39,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bus_stops  # noqa: E402  (the stops' paint, laid along the graph's kerb lanes)
 import lane_links  # noqa: E402  (the lane links post-pass, RT-2)
+import signal_bindings  # noqa: E402
 
 NEAR = 0.05
 
@@ -265,6 +267,9 @@ def main(fresh_path, base_path, out_path):
     base["graph"], report = splice(old, fresh["graph"])
     print("graft_graph: lane_links " + lane_links.apply(base))
     bus_stops.apply(base)  # a split kerb edge moves its stop's yellow kerb line (check_stops K6)
+    signal_bindings.apply(base)
+    import bake_furniture
+    bake_furniture.apply(base, os.path.dirname(base_path))
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(base, f, ensure_ascii=False, separators=(",", ":"))
     new = base["graph"]

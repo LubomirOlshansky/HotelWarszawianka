@@ -53,6 +53,10 @@ func _run() -> void:
 
 func _check_rows(fronts: Array, deny: Array[String]) -> void:
 	var ids := {}
+	var table: Variant = _json(Storefronts.CHAIN_STORES_PATH)
+	var table_chains: Array = table.get("chains", []) if table is Dictionary else []
+	if table_chains.is_empty():
+		problems.append("the store table names no chains")
 	for i in fronts.size():
 		var row: Variant = fronts[i]
 		if not row is Dictionary or not row.has_all(REQUIRED):
@@ -73,8 +77,12 @@ func _check_rows(fronts: Array, deny: Array[String]) -> void:
 			problems.append("%s has no building direction" % id)
 		if row.has("relief") and (not _number(row["relief"]) or row["relief"] < 0.0):
 			problems.append("%s has invalid facade relief" % id)
-		if row.has("landmark") and (id != "rosomak_rondo_1" or not row["real"] or row["landmark"] != "Rondo 1"):
+		if row.has("landmark"):
 			problems.append("%s has an unexpected host landmark" % id)
+		# one owner per chain: a chain the store table builds (every real store from its OSM row) is
+		# never hand-placed here too, or a store would stand twice (ROSOMAK Rondo 1, HEJ BEJBE Jer 11, 21 Dec)
+		if table_chains.has(str(row["chain"])):
+			problems.append("%s hand-places %s, a chain the store table (chain_stores.json) already builds" % [id, row["chain"]])
 
 
 ## Every catalogue chain: all keys, a known kind, a denylist-clean sign and gloss that fit the

@@ -1,184 +1,215 @@
 extends Control
-## Circle Back's menu over the lift lobby (the reference's main menu, ref 41370c6, cut to what floor 38
-## offers in Around Warsaw): the HR file with the title, RACE and LIFT DOWN, the fastest lap kept on this
-## phone, and the employee tag whose arrows pick who rides. Drawn in `_draw` at the touch HUD's scale
-## (390 px tall reference) in the reference's cream paper, bottle green and gold. Presses go to `view`
-## (floor.gd): "race", "leave", "prev", "next".
+## Circle Back's lift lobby. The HR file starts a mode, with separate cards for the record
+## and the employee. Drawing and input use the same layout rectangles.
 
 const Words := preload("res://scripts/chair3d/words.gd")
-const INK := Color("#07392f")
-const DEEP := Color("#062c25")
-const MUTED := Color("#48665b")
-const PAPER := Color("#fff9e8")
-const GOLD := Color("#ffd07e")
-const MINT := Color("#bfe9dc")
-const REF_H := 390.0
-## The reference's people[] names (roles and chair names: data/chair3d_ui.json via words.gd).
-const NAMES := ["June Bell", "Nina Ford", "Omar Shah", "Martin Hale", "Bea Costa", "Elijah Brooks", "Priya Lane", "Leo Vega", "Denis Litvinov", "Arjun Mehta"]
+const UiKit := preload("res://scripts/ui_kit.gd")
+const Motion := preload("res://scripts/chair3d/motion.gd")
+const Layout := preload("res://scripts/chair3d/layout.gd")
 
 var view: Node
+var layout := Layout.new()
 var rider_id := 8
-var chair := 0
-## The fastest floor 38 lap on this phone (seconds), or INF before the first.
-var best_lap := INF
-## The Promotion List on this phone (main.js `appeal.laps`): [{name, lap (ms), chair}], fastest first;
-## the board shows the top HOME_LIMIT (104a070) and opens the whole list.
-var laps: Array = []
-const HOME_LIMIT := 5
-## The Time Trial's best (three laps, seconds; INF none) for its button.
 var trial_best := INF
-## After hours (21:00 on): the floor is empty and RACE is the Time Trial against the ghost (chair_race.gd).
 var after_hours := false
-## How much of the art is in while floor.gd loads it (0..1), or -1 once the lobby stands: RACE waits.
+## Art loaded so far, or -1 once the lobby is ready.
 var loading := -1.0
-## Pressed rectangles by action, rebuilt each draw.
-var _hits := {}
-var _k := 1.0
-var _serif: SystemFont
-var _sans: Font
-var _bold: Font
+## The art failed to load (Retry/Leave), or the stage is still being prepared.
+var art_failed := false
+var preparing := false
+var motion := Motion.new()
+var focused := ""
+var _hits: Dictionary[String, Rect2] = {}
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_serif = SystemFont.new()
-	_serif.font_names = PackedStringArray(["Georgia", "Noto Serif", "Times New Roman", "serif"])
-	_serif.font_weight = 700
-	_sans = load("res://fonts/ui/IBMPlexSans-Medium.ttf")
-	_bold = load("res://fonts/ui/IBMPlexSans-SemiBold.ttf")
+	UiKit.warm_fonts(self, [500, 600], Words.w("wordmark_circle") + Words.w("wordmark_back"))
 	resized.connect(queue_redraw)
-
-
-func pl(p: String, e: String) -> String:
-	return view.pl(p, e) if view != null else e
+	visibility_changed.connect(func() -> void:
+		if visible:
+			motion.enter()
+		else:
+			motion.clear()
+			focused = ""
+		queue_redraw())
 
 
 func _draw() -> void:
-	_k = size.y / REF_H
+	layout.update(size)
+	var g := layout.menu(after_hours)
+	var covered: Rect2 = view.menu_sheet_rect() if view != null else Rect2()
 	_hits.clear()
-	var k := _k
-	# The HR file.
-	var file := Rect2(20 * k, 16 * k, 248 * k, 352 * k)
-	draw_rect(Rect2(file.position + Vector2(4, 5) * k, file.size), Color(0, 0, 0, .18))
-	draw_rect(file, PAPER)
-	draw_rect(Rect2(file.position, Vector2(file.size.x, 4 * k)), DEEP)
-	var x := file.position.x + 16 * k
-	var right := file.end.x - 16 * k
-	var y := file.position.y + 30 * k
-	_crest(Vector2(x + 7 * k, y - 5 * k), 7 * k)
-	draw_string(_serif, Vector2(x + 20 * k, y), "Goldmen Snacks", HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * k), INK)
-	_right(pl("PT · 16:58", "FRI · 16:58"), Vector2(right, y - 1 * k), 9, INK, _bold)
-	draw_line(Vector2(x, y + 9 * k), Vector2(right, y + 9 * k), Color(INK, .25), maxf(1.0, k * .6))
-	draw_string(_serif, Vector2(x - 2 * k, y + 62 * k), "CIRCLE", HORIZONTAL_ALIGNMENT_LEFT, -1, int(52 * k), INK)
-	draw_string(_serif, Vector2(x - 2 * k, y + 108 * k), "BACK", HORIZONTAL_ALIGNMENT_LEFT, -1, int(52 * k), INK)
-	draw_string(_bold, Vector2(x, y + 128 * k), Words.w("one_promotion_eight_applicants"),
-		HORIZONTAL_ALIGNMENT_LEFT, right - x, int(8.5 * k), INK)
-	var race := Rect2(x, y + 146 * k, right - x, 46 * k)
-	if loading >= 0.0:
-		draw_rect(race, Color(DEEP, .35))
-		draw_rect(Rect2(race.position, Vector2(race.size.x * clampf(loading, 0.0, 1.0), race.size.y)), DEEP)
-		draw_string(_bold, race.position + Vector2(0, race.size.y * .5 + 6 * k), pl("WCHODZIMY NA PIĘTRO… %d %%", "STEPPING IN… %d %%") % roundi(loading * 100.0),
-			HORIZONTAL_ALIGNMENT_CENTER, race.size.x, int(13 * k), PAPER)
-	elif after_hours:
-		_button(race, Words.w("time_trial") + "  ›", DEEP, PAPER, "trial", 20)
+	if art_failed or preparing:
+		_art_notice()
+		return
+	if not g["card"].intersects(covered):
+		_draw_file(g)
+	if not g["picker"].intersects(covered):
+		_draw_picker(g)
+
+
+func _process(dt: float) -> void:
+	if not is_visible_in_tree():
+		return
+	var animating := motion.card_t < Motion.ENTRY or not motion.button.is_empty()
+	var action := motion.step(dt, view.motion_reduced())
+	if not action.is_empty() and not view.sheet_open():
+		view.press(action)
+	if motion.card_t < Motion.ENTRY or not motion.button.is_empty() or not motion.pending.is_empty() or animating:
+		queue_redraw()
+
+
+func activate(action: String) -> void:
+	if action in ["prev", "next"] or action in Words.CupRules.LEVELS or art_failed or preparing or view.motion_reduced():
+		view.press(action)
 	else:
-		_button(race, Words.w("race") + "  ›", DEEP, PAPER, "race", 20)
-	# The web game's menu rows, multiplayer left out (broadcast.js `menu`): Time Trial with its best,
-	# Appeal, Procurement (the garage) and the Promotion List.
-	var gw := (right - x - 6 * k) * .5
-	var tt := Words.w("time_trial") + ("" if is_inf(trial_best) else "  " + _clock(trial_best))
-	var rows := [["trial", tt], ["appeal", Words.w("appeal")], ["garage", Words.w("procurement")], ["board", Words.w("promotion_list")]]
-	for i in rows.size():
-		var cell := Rect2(x + (i % 2) * (gw + 6 * k), y + 198 * k + (i / 2) * 32 * k, gw, 27 * k)
-		if loading >= 0.0:
-			draw_rect(cell, Color(INK, .08))
-			draw_string(_bold, Vector2(cell.position.x + 9 * k, cell.get_center().y + 4 * k), str(rows[i][1]), HORIZONTAL_ALIGNMENT_LEFT, cell.size.x - 14 * k, int(10 * k), Color(INK, .35))
-		else:
-			_small(cell, str(rows[i][1]), str(rows[i][0]))
-	var lift := Rect2(x, y + 266 * k, right - x, 30 * k)
-	draw_line(Vector2(x, lift.position.y - 4 * k), Vector2(right, lift.position.y - 4 * k), Color(INK, .18), maxf(1.0, k * .6))
-	_button(lift, Words.w("lift_down"), PAPER, INK, "leave", 13, true)
-	draw_string(_sans, Vector2(x, file.end.y - 12 * k), Words.w("floor_38_the_ucka_entrance"),
-		HORIZONTAL_ALIGNMENT_LEFT, right - x, int(9 * k), MUTED)
-	# The fastest laps on this phone (104a070: the top five, a tap opens the Promotion List).
-	var shown := mini(laps.size(), HOME_LIMIT)
-	var board := Rect2(size.x - 190 * k, 16 * k, 172 * k, 58 * k + maxf(0.0, shown - 1) * 13 * k)
-	draw_rect(board, PAPER)
-	draw_rect(Rect2(board.position, Vector2(board.size.x, 3 * k)), DEEP)
-	draw_string(_serif, board.position + Vector2(12, 22) * k, pl("Tablica", "Leaderboard"), HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * k), INK)
-	draw_string(_bold, board.position + Vector2(12, 34) * k, Words.w("fastest_lap_on_this_phone"),
-		HORIZONTAL_ALIGNMENT_LEFT, board.size.x - 20 * k, int(6.5 * k), INK)
-	if shown == 0:
-		var lap_text := Words.w("set_the_first_lap_record") if is_inf(best_lap) else _clock(best_lap)
-		draw_string(_sans, board.position + Vector2(12, 50) * k, lap_text, HORIZONTAL_ALIGNMENT_LEFT, board.size.x - 20 * k, int(9 * k), INK)
-	for i in shown:
-		var row: Dictionary = laps[i]
-		var ly := board.position.y + (50 + 13 * i) * k
-		draw_string(_bold, Vector2(board.position.x + 12 * k, ly), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, int(8 * k), MUTED)
-		draw_string(_sans, Vector2(board.position.x + 24 * k, ly), str(row.get("name", "")), HORIZONTAL_ALIGNMENT_LEFT, 90 * k, int(8.5 * k), INK)
-		draw_string(_bold, Vector2(board.end.x - 60 * k, ly), _clock(float(row.get("lap", 0)) / 1000.0), HORIZONTAL_ALIGNMENT_LEFT, -1, int(8.5 * k), INK)
-	if loading < 0.0:
-		_hits["board"] = board
-	# Who rides.
-	var tag := Rect2(size.x * .62 - 92 * k, size.y - 54 * k, 184 * k, 40 * k)
-	draw_rect(tag, DEEP)
-	var role: String = Words.list("roles")[clampi(rider_id, 0, 9)] + "  ·  " + Words.list("chairs")[clampi(chair, 0, 5)]
-	draw_string(_serif, Vector2(tag.position.x, tag.position.y + 18 * k), str(NAMES[clampi(rider_id, 0, 9)]), HORIZONTAL_ALIGNMENT_CENTER, tag.size.x, int(13 * k), PAPER)
-	draw_string(_sans, Vector2(tag.position.x + 24 * k, tag.position.y + 32 * k), role, HORIZONTAL_ALIGNMENT_CENTER, tag.size.x - 48 * k, int(7.5 * k), GOLD)
-	var prev := Rect2(tag.position, Vector2(26 * k, tag.size.y))
-	var next := Rect2(Vector2(tag.end.x - 26 * k, tag.position.y), Vector2(26 * k, tag.size.y))
-	draw_string(_bold, prev.position + Vector2(0, 26 * k), "‹", HORIZONTAL_ALIGNMENT_CENTER, prev.size.x, int(18 * k), PAPER)
-	draw_string(_bold, next.position + Vector2(0, 26 * k), "›", HORIZONTAL_ALIGNMENT_CENTER, next.size.x, int(18 * k), PAPER)
-	_hits["prev"] = prev.grow(6 * k)
-	_hits["next"] = next.grow(6 * k)
+		motion.exit(action)
+	queue_redraw()
 
 
-func _button(r: Rect2, label: String, bg: Color, fg: Color, action: String, px: int, line := false) -> void:
-	draw_rect(r, bg)
-	if line:
-		draw_rect(r, Color(INK, .35), false, maxf(1.0, _k * .8))
-	draw_string(_serif, Vector2(r.position.x + 12 * _k, r.get_center().y + px * .36 * _k), label, HORIZONTAL_ALIGNMENT_LEFT,
-		r.size.x - 20 * _k, int(px * _k), fg)
-	_hits[action] = r
+func _draw_file(g: Dictionary[String, Rect2]) -> void:
+	var card := g["card"]
+	var pt := layout.pt
+	var x := card.position.x + Layout.PAD * pt
+	var y := card.position.y
+	var w := card.size.x - 2 * Layout.PAD * pt
+	var pose := motion.card_pose(view.motion_reduced())
+	var bg := Layout.snap(Rect2(card.position + Vector2(0, pose.x * pt), card.size))
+	if pose.y > 0.0:
+		layout.panel(self, bg, Color(UiKit.CARD, UiKit.CARD.a * pose.y), UiKit.R_SHEET, Color(UiKit.EDGE, pose.y), pose.y == 1.0)
+	layout.label(self, Rect2(x, y + 6 * pt, w, 16 * pt),
+		Words.w("lobby_memo"), UiKit.T_FINE, Color(UiKit.SUB, pose.y))
+	var title := Words.w("wordmark_circle") + " " + Words.w("wordmark_back")
+	var role := UiKit.T_WORDMARK
+	while role > UiKit.T_FINE:
+		var measured := layout.text(title, role, w, 1, 700, true)
+		var ink: Vector2 = measured["actual"]
+		if not measured["shortened"] and ink.y - ink.x <= 30 * pt:
+			break
+		role -= 1.0
+	layout.label(self, Rect2(x, y + 22 * pt, w, 31 * pt), title, role,
+		Color(UiKit.INK, pose.y), HORIZONTAL_ALIGNMENT_LEFT, 1, 700, true, 0, true)
+	var enabled := loading < 0.0
+	if enabled:
+		_button(g, "race", Words.w("time_trial" if after_hours else "race"), true, true,
+			_clock(trial_best) if after_hours and is_finite(trial_best) else "", pose.y)
+	else:
+		layout.panel(self, g["race"], UiKit.RAISED)
+		var bar := Rect2(g["race"].position + Vector2(8, 42) * pt,
+			Vector2((g["race"].size.x - 16 * pt) * clampf(loading, 0.0, 1.0), 3 * pt))
+		draw_rect(Layout.snap(bar), UiKit.OFFICE)
+		layout.label(self, layout.inset(g["race"]), Words.w("loading_floor") % roundi(loading * 100),
+			UiKit.T_BODY, UiKit.SUB, HORIZONTAL_ALIGNMENT_CENTER)
+	if not after_hours:
+		_draw_difficulty(g, enabled, pose.y)
+		_button(g, "trial", Words.w("time_trial"), false, enabled,
+			_clock(trial_best) if is_finite(trial_best) else "", pose.y)
+	_button(g, "appeal", Words.w("appeal"), false, enabled, "", pose.y)
+	_button(g, "garage", Words.w("procurement"), false, enabled, "", pose.y)
+	var board_key: String = view.cup_board_key(view.cup_level, view.duel)
+	var boards: Dictionary = view.prefs.get("chair3d_laps_v2", {})
+	var rows: Array = boards.get(board_key, [])
+	var lap := float(view.cup_bests.get(board_key, [INF, INF])[0]) if rows.is_empty() else float(rows[0].lap) / 1000.0
+	_button(g, "board", Words.w("leaderboard" if after_hours else "promotion_list"), false, enabled,
+		_clock(lap) if is_finite(lap) else "", pose.y)
+	_button(g, "leave", Words.w("floor_exit"), false, true, "", pose.y, true)
 
 
-func _small(r: Rect2, label: String, action: String) -> void:
-	draw_rect(r, Color(INK, .08))
-	draw_rect(Rect2(r.position, Vector2(3 * _k, r.size.y)), DEEP)
-	draw_string(_bold, Vector2(r.position.x + 9 * _k, r.get_center().y + 4 * _k), label, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 14 * _k, int(10 * _k), INK)
-	_hits[action] = r
+func _draw_difficulty(g: Dictionary[String, Rect2], enabled: bool, alpha: float) -> void:
+	layout.panel(self, g["difficulty"], Color(UiKit.WELL, alpha), 24.0, Color(UiKit.EDGE, alpha))
+	var level: String = view.cup_level
+	var choices := Words.CupRules.LEVELS
+	var role := UiKit.T_META
+	var label_w := layout.inset(g[choices[0]], 2).size.x
+	for choice: String in choices:
+		while role > UiKit.T_FINE and layout.text(Words.cup_level(choice), role, label_w, 1)["shortened"]:
+			role -= 1.0
+	for choice: String in choices:
+		var r := g[choice]
+		var selected := level == choice
+		var focused_here := enabled and focused == choice
+		if selected or focused_here:
+			var fill := UiKit.GOLD_TINT if selected else UiKit.WELL
+			var edge := UiKit.GOLD if focused_here else fill
+			var inset := 3.0 + motion.inset(choice, view.motion_reduced())
+			layout.panel(self, layout.inset(r, inset), Color(fill, fill.a * alpha), 22.0, Color(edge, edge.a * alpha))
+		var ink := (UiKit.GOLD if selected else UiKit.INK) if enabled else UiKit.FAINT
+		layout.label(self, layout.inset(r, 2), Words.cup_level(choice), role,
+			Color(ink, alpha), HORIZONTAL_ALIGNMENT_CENTER, 1, 600, false, 0, true)
+		if enabled:
+			_hits[choice] = r
+	layout.label(self, g["description"], Words.w("cup_description_" + level), UiKit.T_META,
+		Color(UiKit.SUB, alpha), HORIZONTAL_ALIGNMENT_CENTER, 1, 500, false, 0, true)
 
 
-func _right(t: String, at: Vector2, px: int, c: Color, f: Font) -> void:
-	var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(px * _k)).x
-	draw_string(f, at - Vector2(w, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(px * _k), c)
+func _button(g: Dictionary[String, Rect2], action: String, label: String, primary: bool,
+		enabled: bool, caption: String, alpha: float, quiet := false) -> void:
+	var r := g[action]
+	var selected := focused == action
+	var active := selected or motion.button == action
+	var icon := "▶" if primary else ""
+	var caption_w := r.size.x - (8.0 if icon.is_empty() else 30.0) * layout.pt
+	var role := UiKit.T_BODY
+	if not caption.is_empty() and layout.text(label, role, caption_w, 1)["shortened"]:
+		role = UiKit.T_META
+	var fits_caption: bool = not layout.text(label, role, caption_w, 1)["shortened"]
+	var show_caption := fits_caption and (r.size.x >= 146.0 * layout.pt or active or primary)
+	layout.button(self, r, label, primary, enabled, selected, motion.inset(action, view.motion_reduced()),
+		icon, caption if show_caption else "", alpha, quiet, role if show_caption else UiKit.T_BODY)
+	if enabled:
+		_hits[action] = r
 
 
-## The five-spoke caster crest of the HR file.
-func _crest(c: Vector2, r: float) -> void:
-	draw_arc(c, r, 0.0, TAU, 32, INK, maxf(1.0, r * .12), true)
-	for i in 5:
-		var a := -PI / 2.0 + i * TAU / 5.0
-		draw_line(c, c + Vector2(cos(a), sin(a)) * r * .72, INK, maxf(1.0, r * .14), true)
-	draw_circle(c, r * .2, INK)
+func _draw_picker(g: Dictionary[String, Rect2]) -> void:
+	var pt := layout.pt
+	layout.panel(self, g["picker"])
+	var employee := Words.employee(rider_id)
+	var tag := Rect2(g["prev"].end.x + 4 * pt, g["prev"].position.y,
+		g["next"].position.x - g["prev"].end.x - 8 * pt, 24 * pt)
+	layout.label(self, tag, str(employee["name"]), UiKit.T_META, UiKit.INK,
+		HORIZONTAL_ALIGNMENT_CENTER, 1, 600, false, 0, true)
+	draw_rect(Layout.snap(Rect2(tag.get_center().x - 10 * pt, tag.end.y, 20 * pt, 3 * pt)), Color(employee["colour"]))
+	var role := Words.list("roles")[clampi(rider_id, 0, 9)]
+	layout.label(self, Rect2(tag.position.x, tag.end.y + 3 * pt, tag.size.x, 20 * pt), role,
+		UiKit.T_FINE, UiKit.SUB, HORIZONTAL_ALIGNMENT_CENTER, 1, 600, false, 0, true)
+	for key: String in ["prev", "next"]:
+		layout.button(self, g[key], "", false, true, focused == key,
+			motion.inset(key, view.motion_reduced()), "‹" if key == "prev" else "›")
+		_hits[key] = g[key]
 
 
 static func _clock(t: float) -> String:
-	var ms := int(round(t * 1000.0))
-	return "%d:%02d.%03d" % [ms / 60000, (ms / 1000) % 60, ms % 1000]
+	return Words.clock(t)
 
 
-func _gui_input(ev: InputEvent) -> void:
-	var at := Vector2.INF
-	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-		at = ev.position
-	elif ev is InputEventScreenTouch and ev.pressed and not ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch", true):
-		at = ev.position
-	if at == Vector2.INF:
+func _input(ev: InputEvent) -> void:
+	if not is_visible_in_tree() or view == null or not view.inside or view.sheet_open():
 		return
-	for action: String in _hits:
-		if (_hits[action] as Rect2).has_point(at):
-			accept_event()
-			if view != null:
-				view.press(action)
-			return
+	if not (ev is InputEventMouseButton or ev is InputEventScreenTouch):
+		return
+	var was: String = motion.source
+	var action := motion.pointer(make_input_local(ev), _hits)
+	if not action.is_empty():
+		activate(action)
+	if not was.is_empty() or not motion.source.is_empty():
+		get_viewport().set_input_as_handled()
+		queue_redraw()
+
+
+## Missing art or a stage still being prepared: one card with Retry (after a failure) and Leave.
+func _art_notice() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), UiKit.SCRIM)
+	var pt := layout.pt
+	var card := Layout.snap(Rect2(size * .5 - Vector2(172, 76) * pt, Vector2(344, 152) * pt))
+	layout.panel(self, card, UiKit.CARD, UiKit.R_SHEET, UiKit.EDGE, true)
+	var status := "art_load_failed" if art_failed else "art_preparing"
+	layout.label(self, Rect2(card.position + Vector2(16, 16) * pt, Vector2(card.size.x - 32 * pt, 48 * pt)),
+		Words.w(status), UiKit.T_META, UiKit.INK, HORIZONTAL_ALIGNMENT_LEFT, 2)
+	var leave := Layout.snap(Rect2(card.position + Vector2(176, 88) * pt, Vector2(152, 48) * pt))
+	if art_failed:
+		var retry := Layout.snap(Rect2(card.position + Vector2(16, 88) * pt, Vector2(152, 48) * pt))
+		layout.button(self, retry, Words.w("art_retry"), true, true, focused == "retry", motion.inset("retry", view.motion_reduced()))
+		_hits["retry"] = retry
+	layout.button(self, leave, Words.w("art_leave"), false, true, focused == "leave", motion.inset("leave", view.motion_reduced()))
+	_hits["leave"] = leave

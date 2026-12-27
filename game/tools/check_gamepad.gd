@@ -3,7 +3,7 @@ extends SceneTree
 ## synthetic joypad events (no controller and no map needed; CI too).
 ##   P1 install() adds the stick, gas and brake actions once (a second call adds nothing);
 ##   P2 the left stick: a push reads in screen space (y down), a rest inside the dead zone is zero;
-##   P3 RT is gas, LT or B is brake, the helicopter's climb is RT - LT;
+##   P3 RT is gas, LT or B is brake, the helicopter's climb is RT - LT (B never sinks it);
 ##   P4 the pad drives through drive_controls.gd: POINT points up the screen with full gas,
 ##      CLASSIC steers right and RT gives gas, LT brakes;
 ##   P5 every button in gamepad.gd BUTTONS has a job in main.gd `_pad_command`, a release or an
@@ -34,6 +34,9 @@ extends SceneTree
 ##       a finger takes the "A" off again; main.gd answers a card before the context button.
 ##   P16 (2026-11-03) with the pad in use and the nitro bought its disc stays as the tank's gauge
 ##       (one pedal rect, at the disc), none without the nitro, the pedals again after a touch.
+##   P17 (Godot 4.8) a finger held half a second sends a second press of the same finger (`long_press`):
+##       the steering thumb stays on the stick alone, never in a pinch as well, and a finger the
+##       phone takes away (`canceled`) is no tap.
 ##   godot --headless --path game --script res://tools/check_gamepad.gd
 
 const Gamepad := preload("res://scripts/gamepad.gd")
@@ -127,6 +130,8 @@ func _initialize() -> void:
 	_button(JOY_BUTTON_B, true)
 	if not Gamepad.brake():
 		fails.append("P3 B is not brake")
+	if Gamepad.climb() != 0.0:
+		fails.append("P3 B moves the helicopter's height (climb %.2f; only LT sinks)" % Gamepad.climb())
 	_button(JOY_BUTTON_B, false)
 	if Gamepad.brake():
 		fails.append("P3 brake held after B was let go")
@@ -268,7 +273,7 @@ func _ui() -> void:
 	await process_frame
 	if panel.get("_tab") != wrapi(tab0 + 1, 0, panel.TABS.size()) or root.gui_get_focus_owner() != tabs[panel.get("_tab")]:
 		fails.append("P9 RB: tab %d -> %d, focus %s" % [tab0, panel.get("_tab"), root.gui_get_focus_owner()])
-	panel.set_page("sound")  # DŹWIĘK, the volumes
+	panel.set_page("picture")  # OBRAZ · DŹWIĘK, the volumes
 	await process_frame
 	var bar: Control = (panel.get("_bars") as Dictionary)["music"]
 	var got := []
@@ -434,6 +439,13 @@ func _ui() -> void:
 	var jumped := []
 	fm.teleport.connect(func(p: Vector2) -> void: jumped.append(p))
 	fm._input(_press(JOY_BUTTON_A, true))
+	fm.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	fm._process(fm.HOLD_S + 0.1)
+	if not jumped.is_empty() or not fm.visible:
+		fails.append("MAC-5: a controller hold teleported after window focus loss")
+		hud.open_full_map(Vector2(10.0, 20.0), 0.0, PackedVector2Array())
+	jumped.clear()
+	fm._input(_press(JOY_BUTTON_A, true))
 	fm._input(_press(JOY_BUTTON_Y, true))
 	fm._input(_press(JOY_BUTTON_A, false))
 	fm._input(_press(JOY_BUTTON_B, true))
@@ -457,8 +469,36 @@ func _ui() -> void:
 	fm._input(_press(JOY_BUTTON_A, false))
 	fm.visible = false
 
+	# PLAY NOW on the map (F 2026-12-25): the cross picks a card and folds the panel, X starts, RB drives there.
+	hud.open_full_map(Vector2(10.0, 20.0), 0.0, PackedVector2Array())
+	var story := func(id: String, x: float) -> Dictionary: return {"id": id, "pl": id, "en": id, "who": ["Mati", "Mati"], "at": Vector2(x, 0.0)}
+	var facts := {"car": Vector2(10.0, 20.0), "play_now": true, "stories": [story.call("kawa", 60.0), story.call("boat", 90.0)]}
+	fm.set_book(facts)
+	said = (note.get_child(0).get_child(0) as Label).text
+	if not note.visible or not said.contains("START") or said.contains("{"):
+		fails.append("PLAY NOW: the note doesn't name the pad's START (%s)" % said)
+	var begun := []
+	fm.play_started.connect(func(o: Dictionary) -> void: begun.append(o["id"]))
+	fm._input(_press(JOY_BUTTON_DPAD_RIGHT, true))
+	fm._input(_press(JOY_BUTTON_DPAD_DOWN, true))
+	if fm._play.pick != 1 or fm._play.open_up():
+		fails.append("PLAY NOW: the cross picked card %d, folded %s" % [fm._play.pick, not fm._play.open_up()])
+	fm._input(_press(JOY_BUTTON_DPAD_UP, true))
+	fm._input(_press(JOY_BUTTON_X, true))
+	if begun != [fm._play.offers[1]["id"]] or fm.visible:
+		fails.append("PLAY NOW: X started %s, the map open %s" % [begun, fm.visible])
+	hud.open_full_map(Vector2(10.0, 20.0), 0.0, PackedVector2Array())
+	fm.set_book(facts)
+	var pinned := []
+	fm.quest_picked.connect(func(e: Dictionary) -> void: pinned.append(e.get("id", "")))
+	fm._input(_press(JOY_BUTTON_RIGHT_SHOULDER, true))
+	if pinned.size() != 1 or fm.visible:
+		fails.append("PLAY NOW: RB pinned %s, the map open %s" % [pinned, fm.visible])
+	fm.visible = false
+
 	# P15
 	_context(hud)
+	await _fingers(hud)
 
 	# Keep the closed card from a previous visit, without needing a virtual keyboard in headless mode.
 	hud.open_settings(state)
@@ -702,7 +742,39 @@ func _context(hud: CanvasLayer) -> void:
 	var click := InputEventMouseButton.new()
 	click.pressed = true
 	click.button_index = MOUSE_BUTTON_LEFT
-	click.position = Vector2(5, 5)
+	for control: Control in [hud._gear, hud._phone_button, hud._vehicle_button, hud._minimap]:
+		var was_visible := control.visible
+		control.show()
+		click.position = control.get_global_rect().get_center()
+		hud.set_keys_mode(true, false)
+		hud._input(click)
+		if not hud.keys_mode or not hud.touch_off:
+			fails.append("MAC: a click on %s brought the touch pads back" % control.name)
+		control.visible = was_visible
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = true
+	touch.position = hud._gear.get_global_rect().get_center()
+	hud.set_keys_mode(true, false)
+	hud._input(touch)
+	if not hud.keys_mode:
+		fails.append("MAC: a tap on Settings brought the touch pads back")
+	touch.pressed = false
+	hud._input(touch)
+	var container := Control.new()
+	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(container)
+	var extra := Button.new()
+	extra.position = hud._safe.get_center()
+	extra.size = Vector2(24.0, 24.0)
+	container.add_child(extra)
+	click.position = extra.get_global_rect().get_center()
+	hud.set_keys_mode(true, false)
+	hud._input(click)
+	if not hud.keys_mode:
+		fails.append("MAC: a click on a nested HUD button brought the touch pads back")
+	container.free()
+	hud.set_keys_mode(true, false)
+	click.position = hud._safe.get_center()
 	hud._input(click)
 	if hud.keys_mode or hud.touch_off or top.text.begins_with("M · "):
 		fails.append("P17 a click did not bring the pads back: keys %s, touch_off %s, pill \"%s\"" % [hud.keys_mode, hud.touch_off, top.text])
@@ -722,6 +794,50 @@ func _context(hud: CanvasLayer) -> void:
 	var pill_at := body.find("hud.press_pill()")
 	if cards < 0 or pill_at < cards:
 		fails.append("P15 main.gd _primary doesn't press the context button after the cards")
+
+
+## One finger at `at`, through Input: down or up, the engine's second press of a held one, or taken away.
+func _touch(at: Vector2, down: bool, long: bool = false, lost: bool = false) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = 3
+	e.position = at
+	e.pressed = down
+	e.long_press = long
+	e.canceled = lost
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+## P17: what a held and a lost finger do, sent the way the phones send them.
+func _fingers(hud: CanvasLayer) -> void:
+	hud.show()
+	await process_frame
+	var at: Vector2 = hud._screen * Vector2(0.2, 0.62)
+	_touch(at, true)
+	if hud._stick_index != 3:
+		fails.append("P17 a finger at %s did not take the stick, so the check proves nothing" % at)
+	root.add_child(Node.new())  # whatever joins the root later must not get ahead of the gate
+	for _i in 2:
+		await process_frame
+	if root.get_child(-1).name != "TouchGate":
+		fails.append("P17 the root's last child is %s, so it sees a touch before the gate" % root.get_child(-1).name)
+	_touch(at, true, true)
+	if hud._pinch_wait != -1 or not hud._free_touches.is_empty() or hud._stick_index != 3:
+		fails.append("P17 the second press of a held thumb joined a pinch (wait %d, free %s, stick %d)"
+				% [hud._pinch_wait, hud._free_touches, hud._stick_index])
+	_touch(at, false)
+	var taps: Array[Vector2] = []
+	var count := func(p: Vector2) -> void: taps.append(p)
+	hud.tapped.connect(count)
+	_touch(at, true)
+	_touch(at, false, false, true)
+	if not taps.is_empty():
+		fails.append("P17 a finger the phone took away counted as a tap")
+	_touch(at, true)
+	_touch(at, false)
+	if taps.size() != 1:
+		fails.append("P17 a plain tap gave %d taps, not 1" % taps.size())
+	hud.tapped.disconnect(count)
 
 
 ## P14: the button faces per pad family.

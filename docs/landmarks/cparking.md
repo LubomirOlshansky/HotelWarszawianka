@@ -25,3 +25,7 @@ Site key `cparking` (card "Cyfrowy Parking Novotel"), built by `landmarks.gd` `_
 ## 2026-11-08: brighter at night (F's ask)
 
 - The spandrels, roses and the corrugated wall use `M_MEMBRANE + 0.5`, a floodlit-paint branch in `building.gdshader` (glow 0.7 of the colour at night, one extra ternary), so the mural reads up the whole facade; the lit core is lighter (#6d7573).
+
+## 2026-12-25: the KOLORKI wall stands on the car park
+
+- The corrugated white wall was drawn on the neighbour's face (Nowogrodzka 25, a dark tenement). Street photos of July 2020 and the 3D view show it on the car park's own Nowogrodzka face, so `CP_WALL_A`, `CP_WALL_B` and `CP_WALL_H` moved there (18 m further west, to the car park's roof line).

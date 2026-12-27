@@ -16,7 +16,7 @@ extends RefCounted
 ## short gap between buzzes, and warm() (start without waiting) at load, on resume and every
 ## KEEP_WARM seconds while the car is driving (main.gd calls tick()).
 ##
-## Static, no node. Game code calls Access.buzz(ms, strength); car.gd calls knock().
+## Static, no node. Game code calls Access.buzz(ms, strength) or passes a collision tier's pulse to knock().
 ##
 ## Rumble (2026-11-02): while the gamepad is the input in use (gamepad.gd `in_use`), the same buzz
 ## goes to the pad instead (Input.start_joy_vibration: the weak motor at the amplitude, the strong
@@ -76,13 +76,12 @@ static func buzz(duration_ms: int, amplitude: float = 0.6) -> void:
 	Input.vibrate_handheld(ms, amp)
 
 
-## A knock of the car at `speed` m/s lost or closing (car.gd): a tap for a bump, a thud for a
-## crash. Below 4 m/s nothing (scraping along a wall).
-static func knock(speed: float) -> void:
-	if speed < 4.0:
-		return
-	var s := clampf((speed - 4.0) / 14.0, 0.0, 1.0)
-	buzz(int(lerpf(50.0, 160.0, s)), lerpf(0.6, 1.0, s))
+## One pulse for a qualifying collision episode, through the regular phone/pad routing: its
+## tier's `buzz` (ms, amplitude) from collide_rules.gd FEEDBACK, passed in by main.gd, since this
+## script is a city input and must not reach collide_rules.gd (check_map_data `cityinputs`).
+static func knock(pulse: Vector2) -> void:
+	if pulse.x > 0.0:
+		buzz(int(pulse.x), pulse.y)
 
 
 ## Starts the iOS haptic engine without waiting (the template's bound start_haptic_engine,

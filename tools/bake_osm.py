@@ -20,6 +20,7 @@ import bake_roads  # noqa: E402  (v0.75: carriageways, decks, markings, kerbs)
 from map_shape import Shape  # noqa: E402  (map north: the box with its north extension)
 import stairs  # noqa: E402  (stairs across the city: OSM stair tags)
 import barrier_tags  # noqa: E402  (walls, fences, hedges: heights, materials; the city walls)
+import signal_bindings  # noqa: E402
 
 # Loop 3d-1: the demo box (docs/DEMO.md 2.1, the user's decision 2026-10-29): Rondo Daszyńskiego
 # to past the stadium and Most Łazienkowski, MDM to just past the Barbakan, 5,318 × 3,782 m =
@@ -245,7 +246,8 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
         layer = num(t.get("layer")) or (1 if bridge else 0)
         # Loop 3a (R4): a drivable tunnel is kept as a tunnel road (not drawn on the surface;
         # loop 3b builds it), a way below ground that is no tunnel (layer < 0: a cutting) is an
-        # ordinary road. Building passages and service tunnels (garage interiors, R9) stay out.
+        # ordinary road. Building passages and service tunnels (garage interiors, R9) stay out;
+        # tools/open_passages.py joins the few whose building is modelled open.
         tunnel = t.get("tunnel") == "yes" and hw in DRIVABLE and hw != "service" and t.get("area") != "yes"
         if tunnel and is_passage(coords(ids)):
             continue  # loop 3b: a short "tunnel" under a building is a gate (a building passage)
@@ -423,7 +425,7 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
             levels.setdefault(r["_id"], ("dk", r["dk"]))
     for r in tunnel_roads:
         levels.setdefault(r["_id"], ("tn", r["tn"]))
-    graph = bake_graph(els, nodes, ways, rect, extras_src, extras.get("signals", []), bed, levels)
+    graph = bake_graph(els, nodes, ways, rect, extras_src, extras.get("signal_sources", []), bed, levels)
     # Loop 3b: a tunnel edge's ends that are portals (`po`: 1 its start, 2 its end): traffic
     # deeper inside than 15 m from a portal is hidden (traffic.gd).
     portals = bed.tunnel_json(tunnel_roads)["portals"]
@@ -590,6 +592,16 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # runs on a baked map). After lane_tapers: the corridors take the roads' final widths.
     import road_profiles
     print("road_profiles: " + road_profiles.apply(out, map_dir))
+    # Karowa's bridge and both its roads at their surveyed widths, with the kerbs, paint, forecourt and
+    # pit (F, 2026-12-22, tools/karowa_road.py; the same code runs on a baked map). Before lane_links.
+    import karowa_road
+    print("karowa_road: " + karowa_road.apply(out, map_dir))
+    # Its bend, deck and footways at their surveyed heights (F, 2026-12-25, tools/karowa_heights.py), stamped.
+    import karowa_heights
+    print("karowa_heights: " + karowa_heights.apply(out, map_dir))
+    # Karowa's park, trees and upper street (2026-12-22, tools/karowa_park.py), stamped.
+    import karowa_park
+    print("karowa_park: " + karowa_park.apply(out))
     # Where streets cross the Ochota cutting (F, 2026-11-16): Plac Zawiszy's narrow decks made one slab
     # over the line, Żelazna's deck over the tunnel's roof made a ground street again
     # (tools/rail_covers.py; the same code runs on a baked map).
@@ -599,6 +611,11 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # it reads these arrows as the approaches' turn:lanes (the three Plac Bankowy edges' `tl`).
     import bankowy_ground
     print("bankowy_ground: " + bankowy_ground.apply(out))
+    # Streets that run through a building in the open (2026-12-23): the ways `tunnel=building_passage`
+    # leaves out above, joined again where the building's model is open (tools/open_passages.py; the
+    # same code runs on a baked map). Before lane_links: it reads the joined graph.
+    import open_passages
+    print("open_passages: " + open_passages.apply(out))
     # Lane links (RT-2, F 2026-11-15 "td-23 you can go"): each lane's landing lane across every
     # junction and its turn codes, from the turn:lanes arrows as they stand, the arrows seated on
     # their lanes (tools/lane_links.py; the same code runs on a baked map). After road_fixes, which
@@ -646,21 +663,84 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # as they finally stand, as on main's map (tools/parked_thin.py; the same code runs on a baked map).
     import parked_thin
     print("parked_thin: " + parked_thin.apply(out, map_dir))
+    # Rondo Radosława and Arkadia: trees the scan lacks, parked cars, the garage drive
+    # (tools/radoslawa_ground.py); before the passes that append
+    # their own trees and cars behind (varso_lot, deska_ground), and barrier_gates, which reads the fences.
+    import radoslawa_ground
+    print(radoslawa_ground.apply(out))
+    # Saska Kępa round Francuska (F 2026-12-26): a garden round every house, paved yards, the roundabout's
+    # beds and parked cars along the kerbs (tools/saska_ground.py); after parked_thin, whose test it uses.
+    import saska_ground
+    print(saska_ground.apply(out))
+    # Surveyed yards and streets around Plac Bankowy, before the Varso cars and DESKA trees.
+    import plac_bankowy_ground
+    print(plac_bankowy_ground.apply(out))
+    # Plater, Złota and the Eastern Wall: beds, street trees and parked rows.
+    import marszalkowska_ground
+    print(marszalkowska_ground.apply(out, map_dir))
+    # Nowy Świat, Foksal and Chmielna's surveyed yards, trees, parking and slabs.
+    import nowy_swiat_ground
+    print(nowy_swiat_ground.apply(out))
     # The car park south of Varso (F, 2026-12-03): the railway land there paving, its lots and the
     # nose-in strips by the WKD slot asphalt with the bake's bays painted (tools/varso_lot.py; the same
     # code runs on a baked map).
     import varso_lot
     print("varso_lot: " + varso_lot.apply(out))
+    # The Praga bank at Most Świętokrzyski (reel frame, 2026-12-22): its beach and closed woods, which
+    # neither OSM nor the tree scan has (tools/praga_beach.py).
+    import praga_beach
+    print(praga_beach.apply(out))
+    # The Praga bank at the footbridge (reel frame, 2026-12-24): its closed wood, green groyne and the
+    # lawns at the foot of Okrzei (tools/kladka_ground.py); after kladka, whose line it keeps off.
+    import kladka_ground
+    print(kladka_ground.apply(out))
     # WTS DESKA's garden (F 2026-12-18): the striped lawn, walk, hedges, the pale car park, thujas and
     # its parked cars (tools/deska_ground.py); before barrier_gates, which reads the hedges.
     import deska_ground
     print(deska_ground.apply(out))
-    # Walls look W8 (2026-11-20): gates and gaps. Where a path or a service drive crosses a fence, wall
-    # or hedge, a gap (`g`) on the line; where the bake already cut one (clear_carriageways, object_fixes
-    # L4), gate posts and a drive's open leaves at the line ends facing it (`ge`); last, on the lines'
-    # final classes, as on main's map (tools/barrier_gates.py; drawn only under typed and panels).
-    import barrier_gates
-    print("barrier_gates: " + barrier_gates.apply(out, map_dir))
+    # The Plac Konstytucji (MDM) car park (F 2026-12-14): the island's asphalt, angled bays and lot
+    # kerbs (tools/mdm_ground.py; its cars are road_objects.json point fixes, placed below).
+    import mdm_ground
+    print("mdm_ground: " + mdm_ground.apply(out))
+    # The square round it (F 2026-12-22): young trees, pale slabs, the paved tram bed.
+    import mdm_square_ground
+    print(mdm_square_ground.apply(out))
+    # Plac Zbawiciela (F 2026-12-24, a reel frame): dark beds, paved tram tracks, pavements to the kerb, hedges, trees.
+    import zbawiciela_ground
+    print(zbawiciela_ground.apply(out))
+    # St Florian's Cathedral (F 2026-12-22): the park, trees, bays, fence type and house colours round it
+    # (tools/florian_ground.py); before barrier_gates too, which reads the fence.
+    import florian_ground
+    print(florian_ground.apply(out))
+    # Zacheta and Plac Grzybowski (squares plan F6 and E7, 2026-12-26): parked rows, courts, sand walks, hedges.
+    import zacheta_ground
+    print(zacheta_ground.apply(out))
+    # Hala Mirowska (F 2026-12-24, a reel frame): full car parks and young trees round Plac Mirowski.
+    import hala_mirowska_ground
+    print(hala_mirowska_ground.apply(out))
+    # Plac Teatralny and Moliera (squares plan F5, 2026-12-26): the full car park, nose-in cars, clipped hedges.
+    import teatralny_ground
+    print(teatralny_ground.apply(out))
+    # Zamek Ujazdowski (F 2026-12-24, a reel frame): the terrace, forecourt and car park paved, the escarpment's trees, the footbridge.
+    import ujazdowski_ground
+    print(ujazdowski_ground.apply(out))
+    # Plac Trzech Krzyży after its rebuild: limes, knee rails, slabs, the grey cycle path
+    # (tools/krzyzy_ground.py); before barrier_gates, which reads the rails.
+    import krzyzy_ground
+    print(krzyzy_ground.apply(out))
+    # The POLIN museum's square (2026-12-24): pale setts, mulch beds, wider crowns, rows of parked cars
+    # (tools/polin_ground.py).
+    import polin_ground
+    print(polin_ground.apply(out))
+    # Round the Palace of Culture (F 2026-12-25, the first route): Sienkiewicza and Plac Mlynarskiego finished, cars, trees.
+    import pkin_ground
+    print(pkin_ground.apply(out))
+    # Plac Zamkowy (F 2026-12-24, a reel frame): its four pavings and the brick lines of the old walls.
+    import plac_zamkowy_ground
+    print(plac_zamkowy_ground.apply(out))
+    # The Old Town's lanes and yards and Podwale (F 2026-12-26): setts, Kanonia's grid, gardens, trees, parked cars.
+    import stare_miasto_ground
+    print(stare_miasto_ground.apply(out))
     if corner_rules is not None:
         # The ordinary road fixes can extend zebras to the kerbs or copy them across a median.
         paths = []
@@ -680,15 +760,77 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # Powiśle station's ground (F 2026-12-11): the paving under the viaduct, the grey cycle path.
     import powisle_ground
     print("powisle_ground: " + powisle_ground.apply(out))
+    # Aleje Ujazdowskie before Pod Gigantami (F 2026-12-23): grey cycle path, dry strips, the gate's setts.
+    import ujazdowskie_ground
+    print("ujazdowskie_ground: " + ujazdowskie_ground.apply(out))
+    # The helicopter reel's bank and garden lane (F 2026-12-23): the splash floor, the beach, the red strip.
+    import heli_reel_ground
+    print("heli_reel_ground: " + heli_reel_ground.apply(out))
+    # The car park beside Młotek (F 2026-12-22): its blocks, setts, dashes and slabs; the cars, lamps and
+    # bollards are its road_objects.json `mlotek_carpark` rows, placed just below.
+    import mlotek_carpark
+    print("mlotek_carpark: " + mlotek_carpark.apply(out))
+    # Plac Powstańców Warszawy as finished in 2026: the maze's gravel and walks, its young trees.
+    import powstancow_square
+    print(powstancow_square.apply(out))
+    # Plac Krasińskich (2026-12-23): grey setts, slabs, trees, no cycle strips; its cars, lamps and posts are
+    # its road_objects.json rows. Before barrier_gates, which reads the lines.
+    import krasinskich_ground
+    print("krasinskich_ground: " + krasinskich_ground.apply(out))
+    # Round Stadion Leguminy and Torwar (F 2026-12-24): brick forecourts, a full car park, trees, terrace steps.
+    import legia_ground
+    print(legia_ground.apply(out))
+    # Krakowskie Przedmieście by Copernicus (F 2026-12-26): slabs to the kerbs, the orbit plaza, the full car park.
+    import krakowskie_ground
+    print(krakowskie_ground.apply(out))
+    # Aleje, Centralna to Marszałkowska (F 2026-12-26): rows of parked cars on the streets behind it, wider limes.
+    import aleje_ground
+    print(aleje_ground.apply(out))
+    # Round Stadion Narodowy and Most Poniatowskiego's towers (F 2026-12-26): kart track, lawns, asphalt promenade.
+    import narodowy_ground
+    print(narodowy_ground.apply(out))
+    # Lower Powiśle (F 2026-12-26): rows of parked cars, garden yards, the wooded slopes filled up.
+    import powisle_squares_ground
+    print(powisle_squares_ground.apply(out))
+    # Mariensztat and Bednarska (F 2026-12-26): the market's slabs, paved streets, lawns, the riverside wood, parked cars.
+    import mariensztat_ground
+    print(mariensztat_ground.apply(out))
+    # Arkadia and Dworzec Gdański (F 2026-12-26): the avenue's trees, the station's forecourt, allotments, parked cars.
+    import gdanska_ground
+    print(gdanska_ground.apply(out))
+    # Western Wola (F 2026-12-26): parked cars, lawns, the 19. Dzielnica estate's trees, bins and lamps.
+    import wola_west_ground
+    print(wola_west_ground.apply(out))
     # The river up to the quay wall at Bella Wiślana and the Patton steps (F 2026-12-11): OSM's bank
     # 3 m off the wall, a natural shore and a footway in between (map_builder SUNKEN `quay_water_*`).
     import quay_water
     print("quay_water: " + quay_water.apply(out))
+    # Lane lines and the cars' lanes led through every lane change (F 2026-12-23), before road_layers,
+    # which makes the wheel tracks from these lines.
+    import lane_lines
+    print("lane_lines: " + lane_lines.apply(out))
+    # The road's layers made to agree, last of the road passes (F 2026-12-23): tram beds and grass off
+    # the asphalt, the white line along kerbs a dark gutter, lane lines ended before a jog, wheel tracks.
+    import road_layers
+    print("road_layers: " + road_layers.apply(out))
+    # The boulevard from Most Świętokrzyski to the railway bridge (F 2026-12-23): the river's real edge, the
+    # striped plaza, the lawn and the green bank (map_builder SUNKEN `bs_*`).
+    import bulwar_syrenka_ground
+    print(bulwar_syrenka_ground.apply(out))
     # Exact bays from the street survey replace generated parking after the generic thinning pass.
     # The object and lane checks still audit the final positions.
     authored = object_fixes.apply_point_fixes(out)
     if authored:
         print("object_fixes: " + authored)
+    # Audit the finished lines, terrain and shore. Candidate answers stay under fv2.
+    import barrier_tiers
+    print("barrier_tiers: " + barrier_tiers.apply(out, map_dir))
+    # Plan shipping gaps and posts after the final path and line edits, as on main's map.
+    import barrier_gates
+    print("barrier_gates: " + barrier_gates.apply(out, map_dir))
+    signal_bindings.apply(out)
+    import bake_furniture
+    bake_furniture.apply(out, map_dir)
     with open(dst, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print(f"tunnels: {len(tunnel_roads)} tunnel roads, {len(out['tunnels']['pieces'])} pieces, "
@@ -1995,6 +2137,7 @@ def final_poles(out):
     for key, stride in (("lamps", 2), ("signals", 3)):
         v = out.get(key, [])
         keep = []
+        old_signals = []
         for k in range(0, len(v) - stride + 1, stride):
             x, z = v[k], v[k + 1]
             if bad(x, z):
@@ -2012,10 +2155,16 @@ def final_poles(out):
                     dropped += 1
                     continue
                 if spot is not None:
-                    v[k], v[k + 1] = spot
                     moved += 1
-            keep.extend(v[k:k + stride])
-        out[key] = keep
+            else:
+                spot = None
+            if key == "signals":
+                old_signals.append(v[k:k + stride])
+            keep.extend(v[k:k + stride] if spot is None else (*spot, *v[k + 2:k + stride]))
+        if key == "signals":
+            signal_bindings.replace_signals(out, keep, old_signals)
+        else:
+            out[key] = keep
     print(f"poles (loop 3d-1): {moved} more moved off the asphalt as check_streets sees it, {dropped} lamps left out")
 
 
@@ -2049,7 +2198,7 @@ def bake_ped_zones(ways, nodes, rect):
     return out
 
 
-def bake_graph(els, nodes, ways, rect, signal_src, poles, bed=None, levels=None):
+def bake_graph(els, nodes, ways, rect, signal_src, source_rows, bed=None, levels=None):
     """The lane graph the AI traffic and the rivals drive on.
 
     Drivable ways (no service roads but GRAPH_SERVICE's, tunnels or private roads) are split wherever
@@ -2062,8 +2211,8 @@ def bake_graph(els, nodes, ways, rect, signal_src, poles, bed=None, levels=None)
     Traffic lights come from highway=traffic_signals nodes on the roads (Warsaw maps
     them on the stop lines, with traffic_signals:direction). Signal nodes close
     together form one junction controller with two groups of approaches (the two
-    crossing axes); each edge gets the stop lines it passes. The signal poles drawn by
-    the game get the controller and group whose colour they show.
+    crossing axes); each edge gets the stop lines it passes. Remember their OSM
+    source associations for the final signal binding pass.
     """
     levels = levels or {}
     service = graph_service_ids(ways, nodes)
@@ -2431,7 +2580,7 @@ def bake_graph(els, nodes, ways, rect, signal_src, poles, bed=None, levels=None)
         clusters.setdefault(key, []).append((ei, s, i))
 
     rank = ["motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street"]
-    controllers, sig_ctrl, stops = [], {}, {}
+    controllers, stops, stop_sources = [], {}, {}
     for key, members in clusters.items():
         if key[0] == "j":
             group_nodes = [n for n in junctions if find(n) == key[1]]
@@ -2456,45 +2605,33 @@ def bake_graph(els, nodes, ways, rect, signal_src, poles, bed=None, levels=None)
                 g = 1 if ei in ring else 0
             groups.add(g)
             if ei not in best or s < best[ei][0]:
-                best[ei] = (s, g)
-            sig_ctrl[i] = ci
-        for ei, (s, g) in best.items():
+                best[ei] = (s, g, i)
+        for ei, (s, g, i) in best.items():
             stops.setdefault(ei, []).append([round(min(s, edges[ei]["s1"]), 2), ci, g])
+            stop_sources[(ei, ci, g)] = sig_ids[i]
         controllers.append([round(cx, 1), round(cz, 1), len(groups), round(axis, 3)])
-
-    pole_out = []
-    for k in range(0, len(poles) - 2, 3):
-        px, pz, yaw = poles[k], poles[k + 1], poles[k + 2]
-        best = None
-        for i, (sx, sz) in enumerate(sig_xz):
-            d = math.hypot(sx - px, sz - pz)
-            if i in sig_ctrl and d < 16.0 and (best is None or d < best[0]):
-                best = (d, sig_ctrl[i])
-        if best is None:
-            pole_out += [-1, 0]
-            continue
-        c = controllers[best[1]]
-        ang = math.atan2(-math.cos(yaw), -math.sin(yaw))
-        d = abs((ang - c[3] + math.pi / 2) % math.pi - math.pi / 2)
-        pole_out += [best[1], 0 if d < math.pi / 4 or c[2] == 1 else 1]
 
     for i, e in enumerate(edges):
         if i in stops:
             e["st"] = sorted(stops[i])
+        mask = sum(1 << lane for lane in e["_bus"] if 0 <= lane < min(e["n"], 32))
+        if mask:
+            e["bm"] = mask
         del e["_len"]
     print(f"graph: {len(node_xz)} nodes ({len(biggest)} connected), {len(edges)} directed edges, "
           f"{len(portals)} off-map links, {len(controllers)} signal controllers "
           f"({sum(1 for c in controllers if c[2] == 1)} single-axis; {joined} lone stop lines joined a junction), "
-          f"{sum(len(v) for v in stops.values())} stop lines, "
-          f"{sum(1 for k in range(0, len(pole_out), 2) if pole_out[k] >= 0)} of {len(pole_out) // 2} poles lit")
-    return {
+          f"{sum(len(v) for v in stops.values())} stop lines")
+    graph = {
         "nodes": [round(v, 1) for p in node_xz for v in p],
         "scc": [1 if n in biggest else 0 for n in range(len(node_xz))],
         "edges": edges,
         "ctrl": controllers,
-        "poles": pole_out,
+        "poles": [],
         "portals": portals,
     }
+    signal_bindings.record_source_approaches(source_rows, graph, stop_sources)
+    return graph
 
 
 CAR_COLOURS = 10  # the game's parked-car palette size
@@ -2511,10 +2648,10 @@ def bake_extras(src, roads, rect):
     for r in roads:
         p = list(zip(r["p"][0::2], r["p"][1::2]))
         for a, b in zip(p, p[1:]):
-            segs.append((a, b, r["w"], r["k"], r.get("c", 0.0)))
+            segs.append((a, b, r["w"], r["k"], r.get("c", 0.0), signal_bindings.edge_level(r)))
     cell = 25.0
     grid = {}
-    for k, (a, b, _, _, _) in enumerate(segs):
+    for k, (a, b, _, _, _, _) in enumerate(segs):
         for gi in range(int(min(a[0], b[0]) // cell) - 1, int(max(a[0], b[0]) // cell) + 2):
             for gj in range(int(min(a[1], b[1]) // cell) - 1, int(max(a[1], b[1]) // cell) + 2):
                 grid.setdefault((gi, gj), []).append(k)
@@ -2522,7 +2659,7 @@ def bake_extras(src, roads, rect):
     def nearest_seg(x, z, kinds=None):
         best = None
         for k in grid.get((int(x // cell), int(z // cell)), []):
-            a, b, w, kind, c = segs[k]
+            a, b, w, kind, c, level = segs[k]
             if kinds and kind not in kinds:
                 continue
             dx, dz = b[0] - a[0], b[1] - a[1]
@@ -2532,10 +2669,10 @@ def bake_extras(src, roads, rect):
             u = max(0.0, min(1.0, ((x - a[0]) * dx + (z - a[1]) * dz) / ln))
             d = math.hypot(a[0] + u * dx - x, a[1] + u * dz - z)
             if best is None or d < best[0]:
-                best = (d, a, b, w, c)
+                best = (d, a, b, w, c, level)
         return best
 
-    lamps, signals = [], []
+    lamps, signals, sources = [], [], []
     for e in els:
         t = e.get("tags", {})
         if e["type"] != "node" or not in_bbox(e["lat"], e["lon"]):
@@ -2547,7 +2684,7 @@ def bake_extras(src, roads, rect):
             hit = nearest_seg(x, z, set(DRIVABLE) - {"service"})
             if not hit or hit[0] > 12:
                 continue
-            _, a, b, w, c = hit
+            _, a, b, w, c, level = hit
             ln = math.hypot(b[0] - a[0], b[1] - a[1])
             dx, dz = (b[0] - a[0]) / ln, (b[1] - a[1]) / ln
             yaw = math.atan2(-dx, -dz)
@@ -2556,7 +2693,10 @@ def bake_extras(src, roads, rect):
                 px = x + -dz * (c + side * (w / 2 + 0.9))
                 pz = z + dx * (c + side * (w / 2 + 0.9))
                 if all(math.hypot(px - signals[i], pz - signals[i + 1]) > 3 for i in range(0, len(signals), 3)):
-                    signals += [round(px, 1), round(pz, 1), round(yaw, 2)]
+                    pole = [round(px, 1), round(pz, 1), round(yaw, 2)]
+                    signals += pole
+                    sources.append({"x": pole[0], "z": pole[1], "yaw": pole[2], "osm_signal": e["id"],
+                                    "side": side, "road_level": list(level)})
 
     cars = []
     lots = []
@@ -2601,7 +2741,7 @@ def bake_extras(src, roads, rect):
             row += 1
             v += 5.0 if row % 2 else 11.0
     print(f"extras: lamps {len(lamps) // 2} signal poles {len(signals) // 3} parked cars {len(cars) // 4} in {len(lots)} lots")
-    return {"lamps": lamps, "signals": signals, "parked": cars}
+    return {"lamps": lamps, "signals": signals, "signal_sources": sources, "parked": cars}
 
 
 def corner_rectangle(value):

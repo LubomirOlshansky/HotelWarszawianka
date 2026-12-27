@@ -150,13 +150,17 @@ static func is_done(id: String, intro: Dictionary, jobs: Dictionary) -> bool:
 	if intro.has(DONE_KEY + id):
 		return true
 	if id == TAJNY_KEY:
-		var stage := int(intro.get(TAJNY_KEY, 0))
-		if stage >= TAJNY_DONE:
-			return true
-		if stage > 0 or is_skipped(id, intro) or intro.has(OPENING_RULES) or intro.has(TAJNY_OWED) or intro.has(TAJNY_NO):
-			return false
-		return intro.has("done") or _jobs_total(jobs) > 0
+		return int(intro.get(TAJNY_KEY, 0)) >= TAJNY_DONE or opening_inferred(intro, jobs)
 	return false
+
+
+## The opening counts as done only because a save that never saw it has a job paid (or the old guide
+## finished): nobody played it, so nothing was just finished (`recorded_count`).
+static func opening_inferred(intro: Dictionary, jobs: Dictionary) -> bool:
+	if intro.has(DONE_KEY + TAJNY_KEY) or int(intro.get(TAJNY_KEY, 0)) > 0 or is_skipped(TAJNY_KEY, intro) \
+			or intro.has(OPENING_RULES) or intro.has(TAJNY_OWED) or intro.has(TAJNY_NO):
+		return false
+	return intro.has("done") or _jobs_total(jobs) > 0
 
 
 static func is_skipped(id: String, intro: Dictionary) -> bool:
@@ -219,6 +223,12 @@ static func cleared_count(intro: Dictionary, jobs: Dictionary) -> int:
 		if is_cleared(id, intro, jobs):
 			n += 1
 	return n
+
+
+## Chapters played or skipped, without an opening that is only inferred. The next friend's owed call
+## (story_quests.gd `owed_tick`) follows this count: an ordinary paid job is not a finished chapter.
+static func recorded_count(intro: Dictionary, jobs: Dictionary) -> int:
+	return cleared_count(intro, jobs) - int(opening_inferred(intro, jobs))
 
 
 ## The earliest uncleared chapter ("" when all are cleared).

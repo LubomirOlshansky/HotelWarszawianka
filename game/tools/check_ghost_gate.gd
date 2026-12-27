@@ -109,7 +109,9 @@ func _init() -> void:
 
 	# The wiring: the ghost's radius and the see-through hole both go through the gate.
 	var main := FileAccess.get_file_as_string("res://scripts/main.gd")
-	_expect(main.contains("* fcam.ghost_gate(map, cam.global_transform.basis, pos, flying,"), "main.gd's see-through hole goes through the gate, on the map's roof grid")
+	_expect(main.contains("* fcam.ghost_gate(map, cam.global_transform.basis, seen, flying,"), "main.gd's see-through hole goes through the gate, on the map's roof grid")
+	# `seen` is the car, or the people of a quest's picture: hole, gate and ghost must all take the same point.
+	_expect(main.contains("var seen := activities.shown(pos)") and main.contains("affine_inverse() * (seen + ") and main.contains("_update_ghost(seen, car_view, peek)"), "main.gd opens the gate, the hole and the ghost at one point")
 	_expect(main.contains("settings.ghost_scale * fcam.gate_shown()"), "main.gd's ghost radius goes through the gate")
 	# The per-frame gate on a camera at 30 degrees: shut over an open street, open behind a block.
 	var fc := FollowCamera.new()
@@ -156,6 +158,25 @@ func _init() -> void:
 	var inc := FileAccess.get_file_as_string("res://shaders/ghost.gdshaderinc")
 	_expect(inc.contains("mix(car_view.xy, peek_view.xy, ghost_along(view_xy))") and inc.contains("mix(occluder.xy, peek_view.zw, ghost_along(view_xy))"), "ghost.gdshaderinc sweeps the window and its near-side test to the peek")
 	_expect(main.contains("m.set_shader_parameter(\"peek_view\", peek_view)"), "main.gd sets the peek on the ghosted materials")
+
+	# `shows` (the pavement scenes wait for it): a street point behind a block is seen only inside the
+	# window round the car, in the open everywhere, and never under a crown.
+	var fs := FollowCamera.new()
+	roofs.blocks = [[Rect2(-200.0, 8.0, 400.0, 34.0), 18.0]]
+	_expect(fs.shows(roofs, basis, 40.0, car, car + Vector3(9.0, 0.0, 0.0), 1.0), "shows: 9 m along the street, in the window")
+	_expect(not fs.shows(roofs, basis, 40.0, car, car + Vector3(24.0, 0.0, 0.0), 1.0), "shows: not 24 m along it, behind the roofs")
+	_expect(not fs.shows(roofs, basis, 40.0, car, car + Vector3(9.0, 0.0, 0.0), 0.0), "shows: not with the window switched off")
+	fs.peek_off = Vector3(12.0, 0.0, 0.0)
+	_expect(fs.shows(roofs, basis, 40.0, car, car + Vector3(24.0, 0.0, 0.0), 1.0), "shows: the forward peek reaches it")
+	fs.peek_off = Vector3.ZERO
+	roofs.blocks = []
+	_expect(fs.shows(roofs, basis, 40.0, car, car + Vector3(24.0, 0.0, 0.0), 1.0), "shows: an open street is seen all along")
+	roofs.crowns = [[Vector2(car.x + 24.0, car.z + 2.0), 7.0, 4.0, 16.0]]
+	_expect(not fs.shows(roofs, basis, 40.0, car, car + Vector3(24.0, 0.0, 0.0), 1.0), "shows: not under a crown")
+	roofs.crowns = []
+	for number: Array in [["0.74, 0.84", (0.74 + 0.84) * 0.5, FollowCamera.WINDOW_RIM], ["occlusion_lift = 0.2", 0.2, FollowCamera.WINDOW_LIFT],
+			["occlusion_up = 1.35", 1.35, FollowCamera.WINDOW_UP]]:
+		_expect(inc.contains(number[0]) and is_equal_approx(number[1], number[2]), "shows and the shader agree on the window (%s)" % number[0])
 
 	# F 2026-12-19 (a build 20 tester: "driving through the Powiśle park the big crowns hide the car;
 	# make them see-through like the buildings"): a crown between the camera and the car opens the
