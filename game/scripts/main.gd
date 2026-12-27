@@ -561,7 +561,7 @@ var quest_pin: Dictionary = {}:
 		if not v.is_empty() and jobs != null:
 			jobs.clear_next_stand()
 		var left := quest_pin
-		quest_pin = v; _ctx.starts.aim(v.get("at", Vector2.INF))
+		quest_pin = v; _ctx.starts.aim(v.get("at", Vector2.INF), str(v.get("group", "")))
 		activities.pin_changed(left, v)
 		if tracking.pin(v) and wallet != null:  # the full map's track (map_track.gd): kept in the save
 			tracking.save_to(wallet.intro)
@@ -3108,6 +3108,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.log_on = flags.stories_log
 	stories.auto_yes = flags.story_meet_flag or flags.autopilot
 	stories.vehicle = _ctx.vehicle; stories.starts = _ctx.starts
+	PlayStart.wire_stories(self)
 	stories.free_now = func() -> bool: return _free_block(true, true) == ""  # Walk-ups allow a ringing rescue and the opening guide.
 	stories.why_blocked = _free_block.bind(true, true)
 	stories.skip_to = _story_skip_to
@@ -3618,7 +3619,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.hour = func() -> float: return float(tod.local_clock()["hour"])
 	_ctx.life_hour = func() -> float: return life.hour_now() if life != null else 12.0
 	_ctx.seen = func(p: Vector3) -> bool: return cam.is_position_in_frustum(p)
-	_ctx.take_off = func() -> void: _take_off(Heli.CRUISE)
+	_ctx.step_down = _set_flying.bind(false); _ctx.take_off = func() -> void: _take_off(Heli.CRUISE)
 	_ctx.focus = func() -> Vector3: return cam_focus
 	_ctx.focus_at = func(p: Vector3) -> void: cam_focus = p
 	_ctx.night_now = func() -> void: _story_skip_to(22.0)
@@ -5394,7 +5395,7 @@ func _hints_frame(dt: float) -> void:
 	var f := {"context": hud.messages.context, "card": hud.card_showing(), "flying": flying,
 			"speed": absf(car.forward_speed), "driving": absf(car.forward_speed) > 1.0, "stalled": car.stalled, "map_open": hud.full_map_open(),
 			"in_ring": at != Vector3.INF and Vector2(at.x - car.global_position.x, at.z - car.global_position.z).length() < car.assist_reach,
-			"heli_call": missions.call_needs_heli(), "heli_shown": First10.heli_available(wallet, hud.vehicle_shown) and hud.spotlight_target_rect("heli").has_area(),
+			"roof_call": missions.call_needs_heli(), "heli_shown": First10.heli_available(wallet, hud.vehicle_shown) and hud.spotlight_target_rect("heli").has_area(),
 			"tow_call": activities.needs_heli(), "tesla_next": activities.opening_settled() and ev_tow != null and ev_tow.story_next(wallet.intro, wallet.jobs),
 			"declined": tajny != null and tajny.declines > 0, "invited": first10 != null and first10.invites(), "flew": flying and heli.speed() > 3.0, "climbed": flying and absf(heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
 			"land_near": person != Vector3.INF and Vector2(person.x - heli.global_position.x, person.z - heli.global_position.z).length() < Hints.LAND_NEAR}
@@ -6248,11 +6249,11 @@ func _guide_on() -> bool:
 
 ## The active target's pin on both maps (the registry's TARGET mark, TD-13), or none when the
 ## main line's star stands for it (`main`, `_main_line_tick`).
-func _put_target(xz: Vector2, colour: Color, main: bool, source := "", moving := false, height: float = INF) -> void:
+func _put_target(xz: Vector2, colour: Color, main: bool, source := "", moving := false, height: float = INF, lane_fallback := false) -> void:
 	# F 2026-11-08: past the first job the main line is off (main_line.gd FIRST_JOB_ONLY): its
 	# targets are ordinary pins then, so nothing hides behind a star that isn't drawn.
 	main = main and MainLine.guide_live(_guide_on(), wallet.jobs_done() if wallet != null else 0)
-	hud.markers.set_target(xz, colour, source, moving, hud.markers.target_pin(xz, main, hud.quest_focus) != Vector2.INF, height)
+	hud.markers.set_target(xz, colour, source, moving, hud.markers.target_pin(xz, main, hud.quest_focus) != Vector2.INF, height, lane_fallback)
 	_main_target = xz if main else Vector2.INF
 
 
@@ -6379,7 +6380,7 @@ func _show_target() -> void:
 			var cq: Color = quest_pin["colour"]
 			var level: float = yq - 3.5 if cassette or rival_ring else map.terrain_height(qp.x, qp.y)
 			var source := "call-out:%d" % int(quest_pin["call_out"]) if rival_ring else "track:%d" % tracking.generation
-			_put_target(qp, cq, false, source, false, level)
+			_put_target(qp, cq, false, source, false, level, not rival_ring)
 			hud.set_target(on_q, "%d m" % mq, cq, mq > 12 or rival_ring, mq)
 			if activities.awaited() != null: activities.awaited().out_status(mq, source, Vector3(qp.x, level, qp.y))
 			elif jobs != null and quest_pin.get("order", false):
@@ -7057,7 +7058,7 @@ func _update_camera(dt: float) -> void:
 		# Aim between the helicopter and its shadow so both stay in view near the usual height;
 		# higher up aim nearer the helicopter (the shadow leaves the view), so it stays in the
 		# middle of the screen, and widen the view a little, up to HELI_WIDEN_MAX.
-		focus.y -= heli.above_ground * heli_aim_share(heli.above_ground)
+		focus.y -= heli.above_ground * FollowCamera.heli_aim_share(heli.above_ground)
 		fcam.fly_step(dt)  # the rising chase's flight angle
 		var heli_view := (fcam.heli_view + heli_widen(heli.above_ground)) * shot.w  # its own zoom, not the car's
 		var heli_zoom := fcam.heli_view * FollowCamera.HELI_SPEED_ZOOM * clampf(speed / Heli.MAX_SPEED, 0.0, 1.0)
@@ -7169,26 +7170,11 @@ func _snap_to_pixels(p: Vector3, basis: Basis, size: float) -> Vector3:
 ## hysteresis, and the far plane moves as needed to keep the fit as the view widens.
 const FAR_MARGIN := 130.0
 
-## The helicopter's framing (GAMEPLAY_PLAN 3.1, 2026-11-03). The camera aims this share of the
-## height down from the helicopter: half way to the shadow up to AIM_LOW_TOP, AIM_HIGH from
-## AIM_HIGH_FROM up. At the 30° pitch the helicopter and its shadow are h·cos 30° apart on screen,
-## so the old fixed half put it at the top edge from ~250 m (12 % from the top at 330 m).
-## Build 20: 40 m (was 50): the helicopter's own 116 m start view, narrower than the 143 m this
-## was set at, put it 30 % from the top at 65-70 m up.
-## F 2026-12-20: 10 and 120 (were 40 and 140) with the closer 90 m start, which put the helicopter
-## 25 % from the top at 60-80 m up (check_heli_view.gd keeps it in 30-50 % at every zoom step).
-const AIM_LOW_TOP := 10.0
-const AIM_HIGH_FROM := 120.0
-const AIM_HIGH := 0.1
 ## The view widens HELI_WIDEN_RATE m a metre over cruise height, never more than this (m): wider showed
 ## the map's edge and the sky past it from mid-map. F 2026-12-20 playtest: 0.8 m a metre up to 140 m
 ## flew a ~220 m view at 130 m up with a tiny helicopter; now 0.4 up to 70 m (~150 m there).
 const HELI_WIDEN_RATE := 0.4
 const HELI_WIDEN_MAX := 70.0
-
-
-static func heli_aim_share(above_ground: float) -> float:
-	return lerpf(0.5, AIM_HIGH, smoothstep(AIM_LOW_TOP, AIM_HIGH_FROM, above_ground))
 
 
 static func heli_widen(above_ground: float) -> float:

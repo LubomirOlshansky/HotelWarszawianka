@@ -46,6 +46,12 @@ triangles; a ground block in each sector passes the 10000 limit and is cut in fo
 2026-12-25: s_0_3 recorded in bytes only, 1636714 -> 1816204: the wheel tracks and gutters cut to the
 asphalt (24 Dec review) have more triangles there.
 
+2026-12-27, western Wola by the Uprising Museum (squares A7 to A9): five sectors recorded in bytes only (a cloud
+bake of the branch): s_-6_1 2778148 -> 4152086 (+49 %: 19. Dzielnica, the NOHO strip and the Towarowa Towers),
+s_-6_0 3112141 -> 3882880 (+25 %), s_-6_-1 2706405 -> 3209797 (+19 %), s_-7_-1 289011 -> 410360 and s_-7_0
+266748 -> 381981. Plain blocks became houses with windows, balconies and roofs of their own. Nodes and pieces
+grow by 6 at most and stay within the record's 10 %.
+
 2026-12-27, the squares' ground, batch 3 (a cloud bake of the joined branch), nodes/pieces/bytes: parked cars,
 trees, garden and yard surfaces of fifteen places, in batches cut by 256 m cells. All 120 sectors together go
 8356 -> 8557 nodes and 6494 -> 6677 pieces, 249.7 -> 259.3 MB. Over 10 %:
@@ -251,6 +257,11 @@ of the sector with and without them), no draw calls.
 draw calls). The Rynek rink, canopy net, stalls and tree (rynek_swieta, 53k triangles) and the
 Plac Zamkowy maze and legends (zamkowy_swieta, 11k) join the sector's landmark meshes, each
 inside its check_mesh_quality budget.
+
+2026-12-19, houses pilot (PR #1642): the wall-role pilot adds no pieces or nodes to any sector (the
+flat-roof coping and chimneys and the courtyard windows join the building tiles' meshes). Its district
+balcony relief was one MeshInstance3D per part (s_-2_1 measured 56 pieces, record 50) and cost +2 draw
+calls even merged, so F dropped it (19 Dec) and the record stays at 50.
 
 2026-12-13, empty ground lots and lawns (PR #1343): 18 sectors recorded in bytes only, +3.0 MB
 in all (+11 to +18 % each; s_-3_-2 2115334 -> 2477749 and s_-3_3 780169 -> 918369 the largest),

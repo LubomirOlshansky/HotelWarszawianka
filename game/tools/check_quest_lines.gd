@@ -230,7 +230,7 @@ func _order_arrival() -> void:
 	car.position = Vector3(300, 0, 0)
 	_expect("driving off again, the way is still taken", main.activities.automatic_offers_held())
 	car.position = Vector3(390, 0, 0)
-	pub["group"] = "trend"  # a place with no start circle: the pin goes near it
+	pub["group"] = "garage"  # a place with no arrival action: the pin goes near it
 	main.quest_pin = pub
 	main._show_target()
 	_expect("arriving ends the hold, so the place can start", main.quest_pin.is_empty() and not main.activities.automatic_offers_held())

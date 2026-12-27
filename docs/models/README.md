@@ -49,7 +49,10 @@ cd build/models && python3 -m http.server 8000                   # then open htt
 ```
 
 It runs Godot (`GODOT`, default `godot`) to build every site alone on flat ground
-(`game/tools/export_sites.gd --dump`, about a minute), turns each into a GLB (welded, quantized
+(`game/tools/export_sites.gd --dump`, about two minutes) with the LoD2 buildings the city shows for it
+(a kept skin's buildings recoloured by the city's own `_skin_run`, the buildings a site keeps in its zone,
+the measured roofs a block keeps; each on the flat ground at its lowest point, so `game/map/lod2.bin`
+must be there: `tools/setup_map.sh`), turns each into a GLB (welded, quantized
 positions, vertex colours with the glass flag in alpha, the game's wall UV in `TEXCOORD_0` and UV2, the
 material code or style seed and the wall's top, in `TEXCOORD_1`) and packs them into
 files of about 1 MB (`glb/pN-HASH.bin`, named by content so a cached pack never mixes with a newer list; an artifact holds at most 511 files). Street blocks get GLBs only

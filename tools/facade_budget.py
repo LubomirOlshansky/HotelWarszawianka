@@ -24,6 +24,7 @@ import sys
 COST = {
     "casement": (6, 0, ""),            # bare; +2 sill, +2 surround, +2..6 bars: use casement_dressed
     "casement_dressed": (12, 0, ""),   # frame, lip, pane, sill and a cross of bars
+    "plain_sides": (0, 8, "windows; a balcony door adds a balcony_run"),
     "hooded_pane": (4, 0, ""),        # +4 hood, +2 mullion
     "home_window": (4, 2, "sashes"),   # +2 sill
     "proud_window": (34, 2, "sashes"),  # +8 with a hood
@@ -37,6 +38,8 @@ COST = {
     "french_balcony_glass": (38, 0, ""),
     "loggia": (10, 0, ""),
     "deep_loggia": (10, 0, "the opening, floor and ceiling are the caller's"),
+    "framed_loggia": (12, 2, "mullions"),
+    "lattice_loggia": (12, 2, "mullions"),
     "panel_loggias": (4, 6, "stack returns, before glazing and the four triangles per shared floor band"),
     "panel_loggia_stack": (8, 10, "one mixed-front loggia column, per storey"),
     "balcony_run": (20, 0, ""),
@@ -109,6 +112,7 @@ COST = {
     "roof_parapet": (24, 0, ""),
     "panes": (2, 0, ""),               # kit_panes: one bare lit pane
     "slot_window": (6, 0, ""),
+    "segmental_panel": (12, 2, "mullions"),
     "moulded_cornice_ring": (0, 6, "corners"),
     "archivolt": (4, 2, "arch segments"),  # subtract the legs for a head alone
     "arch_jambs": (4, 0, ""),

@@ -13,8 +13,11 @@ extends "res://scripts/activity.gd"
 ## Between the groups stand jokes with people in them (boar_gags.gd). Too hard a turn throws a few boars off (`_tumble_out`);
 ## they run after the trailer and are caught again once it is slow, so nobody has to drive back for them.
 ##
+## The way home (boar_lift.gd, F 2026-12-27): the first load of FLY_LEAST or more flies to Ogród Saski by itself, later the
+## card at the gong offers it beside AGAIN. The round-up is paid and recorded at the gong, the flight has its own bonus.
+##
 ## It owns the rules: the clock, what is caught, when the horn may sound, the pay and the record, `wallet.keep.boar_rush`:
-## {"n": the most in one try, "s": the quickest full trailer or 0, "runs"}. With the trailer on every car
+## {"n": the most in one try, "s": the quickest full trailer or 0, "runs", "flown"}. With the trailer on every car
 ## drives alike (TOW_TOP), so no garage buys a record. However it ends, the car stands without it where it was hooked on.
 
 const DialogueTable := preload("res://scripts/dialogue.gd")
@@ -22,6 +25,7 @@ const Models := preload("res://scripts/models.gd")
 const Gags := preload("res://scripts/boar_gags.gd")
 const Trailer := preload("res://scripts/boar_trailer.gd")
 const Herd := preload("res://scripts/boar_herd.gd")
+const Lift := preload("res://scripts/boar_lift.gd")
 const BoarModels := preload("res://scripts/boar_models.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
 const Lang := preload("res://scripts/lang.gd")
@@ -29,6 +33,7 @@ const MapIcons := preload("res://scripts/map_icons.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const QuestLines := preload("res://scripts/quest_lines.gd")
 const Wallet := preload("res://scripts/wallet.gd")
+const FollowCamera := preload("res://scripts/follow_camera.gd")
 
 const PLACE := "res://data/boar_rush.json"
 const WORDS := "boar_rush"
@@ -86,8 +91,29 @@ const MUSIC_M := 60.0
 const VIEW_READY := 0.62
 const VIEW_GO := 0.76
 const VIEW_RESULT := 0.62
+## In the air, a share of the helicopter's own: as it comes for them, on the way, and on the lawn, which is watched so long (s).
+const VIEW_HOOK := 0.42
+const VIEW_FLY := 0.42
+const VIEW_DOWN := 0.4
+const VIEW_LAWN := 0.24
+## So far from the ring the people on the lawn are put there (m), out of the picture yet.
+const WATCH_FROM := 170.0
+## How far the lawn moves aside for the card (m).
+const CARD_M := 13.0
+## Nobody strolls so near the ring (m): that lawn is for those who run from the boars.
+const LAWN_FREE := 17.0
+const LAWN_S := 8.6
+const BAIL_S := 2.2
+## No flight for fewer than this.
+const FLY_LEAST := 3
+## Near the ring the camera looks further down (degrees), from TILT_FAR to TILT_NEAR (m): seen flat, the load on its long
+## rope stands over a ring that is still 60 m ahead. On the lawn it comes back up in TILT_BACK (s).
+const TILT := 60.0
+const TILT_FAR := 170.0
+const TILT_NEAR := 80.0
+const TILT_BACK := 1.4
 
-enum Stage { NONE, READY, GO, LAST, RESULT }
+enum Stage { NONE, READY, GO, LAST, FLY, LAWN, RESULT }
 
 var stage := Stage.NONE
 var herd: Herd
@@ -105,6 +131,19 @@ var _traffic: Node3D
 var _police: Node
 var _place_car: Callable
 var _trailer: Trailer
+var _heli: Node3D
+var _take_off: Callable
+var _step_down: Callable
+var _walkers: Node3D
+var _lift: Lift
+var _caught := 0
+## The card at the gong, kept for after the flight ({"head", "body", "zl"}), empty once it has been shown.
+var _told := {}
+## FLY THEM is on the card.
+var _asks := false
+var _lawn_t := 0.0
+## The people on the lawn are there.
+var _watched := false
 var _gags: Gags
 ## Seconds until OLÉ! may stand on the screen again.
 var _ole := 0.0
@@ -119,6 +158,7 @@ var _vel_was := Vector3.ZERO
 var _horn := 0.0
 var _landed: Array[float] = []
 var _banner_t := 0.0
+var _bail_t := 0.0
 var _last_t := 0.0
 var _beat := 0
 var _bot_way := 0
@@ -152,6 +192,10 @@ func install(ctx: GameCtx) -> bool:
 	_traffic = ctx.traffic
 	_police = ctx.police
 	_place_car = ctx.place_car
+	_heli = ctx.heli
+	_take_off = ctx.take_off
+	_step_down = ctx.step_down
+	_walkers = ctx.walkers
 	log_on = _flag != ""
 	bot = _flag == "bot"
 	_place = JSON.parse_string(FileAccess.get_file_as_string(PLACE))
@@ -177,7 +221,7 @@ func setup(world: Node3D) -> void:
 
 func joined(_ctx: GameCtx) -> void:
 	_show_mark(_open())
-	if _flag in ["go", "bot"]:
+	if _flag in ["go", "bot", "lift"]:
 		get_tree().create_timer(1.5).timeout.connect(ask_in)
 	elif _flag == "spot":
 		get_tree().create_timer(1.5).timeout.connect(_put_car)
@@ -267,11 +311,11 @@ func _offer_card() -> Dictionary:
 	return {"title": [str(w[0]).to_upper(), str(w[1]).to_upper()], "body": body}
 
 
-## The player's record: {"n", "s", "runs"}, zeros before the first try.
+## The player's record: {"n", "s", "runs", "flown"}, zeros before the first try.
 func record() -> Dictionary:
 	var kept: Variant = wallet.keep.get(KEEP) if wallet != null else null
 	var row: Dictionary = kept if kept is Dictionary else {}
-	return {"n": int(row.get("n", 0)), "s": float(row.get("s", 0.0)), "runs": int(row.get("runs", 0))}
+	return {"n": int(row.get("n", 0)), "s": float(row.get("s", 0.0)), "runs": int(row.get("runs", 0)), "flown": bool(row.get("flown", false))}
 
 
 func _say(key: String) -> Array:
@@ -339,7 +383,12 @@ func _begin() -> void:
 
 ## A try from its beginning: the trailer empty at the start, everybody at their thing, the clock full and waiting.
 func _set_up() -> void:
+	_back_to_car()
+	_gags.watch(Vector3.INF, map.ground_height)
+	_watched = false
 	stage = Stage.READY
+	_caught = 0
+	_told = {}
 	left = seconds
 	_horn = 0.0
 	_landed.clear()
@@ -359,6 +408,11 @@ func _set_up() -> void:
 	herd.reset()
 	_aim()
 	_show_status()
+	if _flag == "lift":
+		for i in herd.boars.size():
+			herd.take(i)
+		stage = Stage.GO
+		left = 1.5
 
 
 func _put_car() -> void:
@@ -383,8 +437,12 @@ func _on_joined() -> void:
 func _tick(dt: float) -> void:
 	if stage == Stage.NONE:
 		return
-	_trailer.tick(dt, car, car.vel, map.drive_height)
-	herd.tick(dt, _trailer.global_transform, car.vel)
+	var aloft := _lift != null and _lift.leg != Lift.Leg.OFF
+	if aloft:
+		_lift.tick(dt)
+	else:
+		_trailer.tick(dt, car, car.vel, map.drive_height)
+	herd.tick(dt, _trailer.global_transform, _lift.sling.v if aloft else car.vel)
 	_ole -= dt
 	_gags.tick(dt, herd.clock(), herd.performing(), [car.global_position, _trailer.global_position], car.vel)
 	_music(dt)
@@ -427,7 +485,108 @@ func _run_tick(dt: float) -> void:
 			_turned = minf(_turned + dt / LAST_S, 1.0)
 			_last_t = 0.0 if herd.leaping() else _last_t + dt
 			if _last_t >= LAST_S:
-				_result()
+				_caught = herd.aboard()
+				_bank()
+				if _can_fly() and not bool(record()["flown"]):
+					_fly()
+				else:
+					_result()
+		Stage.FLY:
+			_fly_status(dt)
+		Stage.LAWN:
+			_lawn_t += dt
+			if _lawn_t >= LAWN_S:
+				_home()
+
+
+func _can_fly() -> bool:
+	return _caught >= FLY_LEAST and _take_off.is_valid()
+
+
+## The zoo's helicopter comes for the trailer; the player has it as soon as it hangs.
+func _fly() -> void:
+	stage = Stage.FLY
+	_lawn_t = 0.0
+	_bail_t = 0.0
+	hud.hide_banner()
+	if _lift == null:
+		_lift = Lift.new()
+		_beacon.get_parent().add_child(_lift)
+		_lift.hooked.connect(func() -> void:
+			_shout(_pick("fly"))
+			_banner_t = 1.8
+			if _sfx != null:
+				_sfx.play("boar_squeal")
+			var to := _lift.ring
+			set_target(Vector2(to.x, to.z), false, to, Lift.RING_R))
+		_lift.left.connect(func(_at: Vector3) -> void:
+			_bail_t = BAIL_S
+			if _sfx != null:
+				_sfx.play("boar_squeal"))
+		_lift.down.connect(_on_lawn)
+	var p := Vector2(_place["park"][0], _place["park"][1])
+	if _walkers != null and _walkers.has_method("reserve"):
+		_walkers.reserve(KEEP, p, LAWN_FREE)
+	_take_off.call()
+	_lift.start(_heli, _trailer, herd, map, Vector3(p.x, _ground(p), p.y))
+	_log("the helicopter comes for %d" % _caught)
+
+
+## The one who leaves speaks in the hint line: the big word would stand right over the umbrella.
+func _fly_status(dt: float) -> void:
+	var far := _lift.metres()
+	_bail_t = maxf(0.0, _bail_t - dt)
+	if far < WATCH_FROM and _watched == false:
+		_watched = true
+		_gags.watch(_lift.ring, map.ground_height)
+	var key := "bail" if _bail_t > 0.0 else "hint_wild" if _lift.shaking() else ("hint_lower" if _lift.too_high() else ("hint_ring" if far < 90.0 else "hint_fly"))
+	status("%s %d" % [_pick("title"), herd.aboard()], "", "%d m" % roundi(far), _say(key), -1.0, BOAR)
+
+
+## On the grass: whoever strolls there makes room.
+func _on_lawn() -> void:
+	stage = Stage.LAWN
+	_lawn_t = 0.0
+	clear_target()
+	hide_status()
+	_shout(_pick("garden"))
+	_banner_t = 2.6
+	Access.buzz(60, 0.6)
+	if _sfx != null:
+		_sfx.play_at("thump_soft", _trailer.global_position, 3.0)
+	if _walkers != null and _walkers.has_method("startle"):
+		_walkers.startle(Vector2(_lift.ring.x, _lift.ring.z), 60.0, 5.0)
+	if not _watched:
+		_gags.watch(_lift.ring, map.ground_height)
+	_gags.flee()
+	_log("on the lawn: %d of %d, churn %.1f, %.0f s" % [herd.boars.filter(func(b: Herd.Boar) -> bool: return b.state == Herd.State.OUT).size(), _caught, _lift.sling.churn, _lift.sling.secs])
+
+
+## The helicopter goes home, the player is in the car again.
+func _back_to_car() -> void:
+	if _lift != null and _lift.leg != Lift.Leg.OFF:
+		_know_flight()
+		if _walkers != null and _walkers.has_method("release"):
+			_walkers.release(KEEP)
+		_lift.stop()
+		_step_down.call()
+
+
+## From now on the card asks first, also when they left it in the air.
+func _know_flight() -> void:
+	var kept := record()
+	if not bool(kept["flown"]):
+		kept["flown"] = true
+		wallet.keep_set(KEEP, kept)
+
+
+## In the air the arrow and the ring lead to the garden.
+func flies_to_target() -> bool:
+	return stage == Stage.FLY
+
+
+func load_words() -> Array:
+	return _say("no_landing") if phase == Phase.RUN and stage in [Stage.FLY, Stage.LAWN, Stage.RESULT] and _lift != null and _lift.leg != Lift.Leg.OFF else []
 
 
 ## The player's first gas, brake or wheel (or horn).
@@ -494,6 +653,9 @@ func _music(_dt: float) -> void:
 	if beat == _beat or _sfx == null:
 		return
 	_beat = beat
+	if stage in [Stage.LAWN, Stage.RESULT] and _lift != null and _lift.leg == Lift.Leg.DOWN:
+		_sfx.play_at("thump_soft", _trailer.global_position + Vector3.UP, 2.0)
+		return
 	for b in herd.boars:
 		if b.trick == "dj" and b.state == Herd.State.ACT and b.at.distance_to(car.global_position) < MUSIC_M:
 			_sfx.play_at("thump_soft", b.at + Vector3.UP, 2.0)
@@ -556,10 +718,10 @@ func _on_landed(count: int, kind: int) -> void:
 ## A joke between the groups comes to its point: heard near by, and the bull's is on the screen now and then.
 func _on_gag(what: String, at: Vector3) -> void:
 	var off := at.distance_to(car.global_position)
-	if off > GAG_M or not stage in [Stage.READY, Stage.GO]:
+	if what != "film" and (off > GAG_M or not stage in [Stage.READY, Stage.GO]):
 		return
 	if _sfx != null:
-		_sfx.play_at({"ole": "crowd_cheer", "flash": "phone_shutter", "flip": "boar_squeal"}[what], at)
+		_sfx.play_at({"ole": "crowd_cheer", "flash": "phone_shutter", "flip": "boar_squeal", "film": "phone_shutter"}[what], at)
 	if what == "ole" and off < OLE_M and _ole <= 0.0 and _banner_t <= 0.0:
 		_ole = OLE_REST
 		_shout(_pick("ole"))
@@ -614,22 +776,19 @@ func _stop() -> void:
 		_shout(_pick("time"))
 
 
-func _result() -> void:
-	stage = Stage.RESULT
-	hud.hide_banner()
-	_banner_t = 0.0
-	var n := herd.aboard()
+## The try counts from here: its pay and its record are in the wallet before anybody flies.
+func _bank() -> void:
+	var n := _caught
 	var all := n == herd.seats.size()
 	var had := record()
 	var took := seconds - left
-	var first: bool = had["runs"] == 0
+	var first: bool = had["n"] == 0
 	var better: bool = n > had["n"] or all and (had["s"] == 0.0 or took < had["s"])
-	var title := boars_words(n)
 	# One line each for the head and the words: a taller card would stand over the tower, not beside it.
 	var body := _say("all" if all else ("none" if n == 0 else ("some" if n < 12 else "many"))).duplicate()
 	var head := _say("new_best" if better and not first else "name").duplicate()
 	for i in 2:
-		if all:
+		if all and "%s" in str(body[i]):
 			body[i] = str(body[i]) % _tenths(took, i)
 		if not first and not better:
 			head[i] = str(_say("best_time")[i]) % _tenths(had["s"], i) if had["s"] > 0.0 else str(_say("best")[i]) % had["n"]
@@ -637,14 +796,52 @@ func _result() -> void:
 	var zl := 0 if n == 0 else int(pay["boar"]) * n + (int(pay["first"]) if first else (int(pay["best"]) if better else 0))
 	# The record and the money in one save.
 	wallet.hold_save()
-	wallet.keep_set(KEEP, {"n": maxi(n, had["n"]), "s": (minf(took, had["s"]) if had["s"] > 0.0 else took) if all else had["s"], "runs": int(had["runs"]) + 1})
+	wallet.keep_set(KEEP, {"n": maxi(n, had["n"]), "s": (minf(took, had["s"]) if had["s"] > 0.0 else took) if all else had["s"], "runs": int(had["runs"]) + 1, "flown": had["flown"]})
 	if zl > 0:
 		pay_and_bank(zl, int(pay["respect"]), tag)
 	wallet.release_save()
-	card_ticket = {"big": Lang.pick(title[0], title[1]), "lines": [[_say("pay"), "+" + Wallet.money(zl)]] if zl > 0 else [], "body": true}
-	hud.cue("win" if n > 0 else "fail")
-	show_side_card(head, body, PackedStringArray(["%s|%s" % _say("again"), "OK"]))
+	_told = {"head": head, "body": body, "zl": zl}
 	_log("result: %d of %d, %.1f s left, %d zl" % [n, herd.seats.size(), left, zl])
+
+
+## The card at the gong. With a load worth it the zoo's helicopter waits for a word.
+func _result() -> void:
+	var zl: int = _told["zl"]
+	_card(_told["head"], _told["body"], [[_say("pay"), "+" + Wallet.money(zl)]] if zl > 0 else [], _can_fly())
+
+
+## The card on the lawn: who came along, and a bonus for each (half for those with an umbrella). After the first flight, which
+## asked nobody, the round-up's own pay stands on it too.
+func _home() -> void:
+	var pay: Dictionary = _place["pay"]
+	var gone := _lift.gone
+	var zl := int(pay["flight"]) * (_caught - gone) + int(pay["umbrella"]) * gone
+	wallet.hold_save()
+	_know_flight()
+	pay_and_bank(zl, int(pay["respect"]), tag, true, false)
+	wallet.release_save()
+	var lines := []
+	if not _told.is_empty() and int(_told["zl"]) > 0:
+		lines.append([_say("pay"), "+" + Wallet.money(int(_told["zl"]))])
+	lines.append([_say("flight_pay"), "+" + Wallet.money(zl)])
+	_log("home: %d by helicopter, %d by umbrella, %d zl" % [_caught - gone, gone, zl])
+	_card(_told.get("head", _say("home_head")), _say("home_some" if gone > 0 else "home"), lines, false)
+
+
+## `lines`: what was paid. `fly`: FLY THEM stands between AGAIN and OK.
+func _card(head: Array, body: Array, lines: Array, fly: bool) -> void:
+	stage = Stage.RESULT
+	_told = {}
+	_asks = fly
+	hud.hide_banner()
+	_banner_t = 0.0
+	var title := boars_words(_caught)
+	card_ticket = {"big": Lang.pick(title[0], title[1]), "lines": lines, "body": true}
+	hud.cue("win" if _caught > 0 else "fail")
+	var buttons := PackedStringArray(["%s|%s" % _say("again"), "OK"])
+	if fly:
+		buttons.insert(1, "%s|%s" % _say("fly_them"))
+	show_side_card(head, body, buttons)
 
 
 ## 15,2 in Polish (`i` 0), 15.2 in English.
@@ -655,19 +852,22 @@ static func _tenths(t: float, i: int) -> String:
 func _card_pressed(index: int) -> void:
 	if index == 0:
 		_set_up()
+	elif _asks and index == 1:
+		_fly()
 	else:
 		finish("done")
 
 
 ## A test run leaves by OK.
 func _auto_button() -> int:
-	return 1
+	return 2 if _asks else 1
 
 
 ## However it ends: the player's car without the trailer, where it was hooked on, no horn, no dots, the city as it was.
 func _ended() -> void:
 	if stage == Stage.NONE:
 		return
+	_back_to_car()
 	stage = Stage.NONE
 	remove_from_group(GROUP)
 	herd.visible = false
@@ -693,7 +893,7 @@ func _ended() -> void:
 func hold_car(c: Node) -> void:
 	if c == null or phase != Phase.RUN:
 		return
-	if stage in [Stage.LAST, Stage.RESULT]:
+	if stage in [Stage.LAST, Stage.FLY, Stage.LAWN, Stage.RESULT]:
 		c.target_dir = Vector3.ZERO
 		c.steer = 0.0
 		c.throttle = 0.0
@@ -708,14 +908,42 @@ func hold_car(c: Node) -> void:
 func close_shot(focus: Vector3) -> Vector4:
 	if phase != Phase.RUN:
 		return super(focus)
+	if _lift != null and _lift.leg != Lift.Leg.OFF:
+		return _air_shot(focus)
 	if stage in [Stage.LAST, Stage.RESULT]:
 		focus = focus.lerp(_trailer.global_position, smoothstep(0.0, 1.0, _turned))
 	return Vector4(focus.x, focus.y, focus.z, VIEW_READY if stage == Stage.READY else (VIEW_RESULT if stage in [Stage.LAST, Stage.RESULT] else VIEW_GO))
 
 
+## In the air: on the tower while the rope comes, then on it and the helicopter, then on the lawn. main.gd aims
+## lower than what it is given, by the helicopter's height, so that comes back on.
+func _air_shot(focus: Vector3) -> Vector4:
+	var up: float = _heli.above_ground * FollowCamera.heli_aim_share(_heli.above_ground)
+	var at := _trailer.global_position
+	match _lift.leg:
+		Lift.Leg.COME:
+			return Vector4(at.x, at.y + 7.0 + up, at.z, VIEW_HOOK)
+		Lift.Leg.DOWN:
+			if stage == Stage.RESULT:
+				# The card stands in the middle: the lawn goes left of it.
+				at += Vector3(cos(_heli.rotation.y), 0, -sin(_heli.rotation.y)) * CARD_M
+			return Vector4(at.x, at.y + (3.0 if stage == Stage.FLY else -1.5) + up, at.z, VIEW_DOWN if stage == Stage.FLY else VIEW_LAWN)
+	var low := smoothstep(0.0, 1.0, 1.0 - clampf(_lift.metres() / 60.0, 0.0, 1.0))
+	return Vector4(focus.x, lerpf(focus.y - 9.0, at.y - 5.0, low) + up, focus.z, lerpf(VIEW_FLY, 0.46, low))
+
+
+func tilt() -> Vector3:
+	if phase != Phase.RUN or _lift == null or not _lift.leg in [Lift.Leg.FLY, Lift.Leg.DOWN]:
+		return Vector3.ZERO
+	var share := smoothstep(TILT_FAR, TILT_NEAR, _lift.metres())
+	return Vector3(TILT, share * (1.0 - smoothstep(0.0, TILT_BACK, _lawn_t)) if _lift.leg == Lift.Leg.DOWN else share, 0.0)
+
+
 ## Over the load the view turns to the tower's side, where it is tallest; seen from above it stays.
 func turn_view(yaw: float, from_above := false) -> float:
-	if phase != Phase.RUN or not stage in [Stage.LAST, Stage.RESULT] or from_above:
+	if _lift != null and _lift.leg == Lift.Leg.COME and not from_above:
+		return rad_to_deg(_side)  # the camera's own ease takes it from there behind the helicopter
+	if phase != Phase.RUN or not stage in [Stage.LAST, Stage.RESULT] or from_above or _lift != null and _lift.leg != Lift.Leg.OFF:
 		_yaw = yaw
 		return yaw
 	return rad_to_deg(lerp_angle(deg_to_rad(_yaw), _side, smoothstep(0.0, 1.0, _turned)))

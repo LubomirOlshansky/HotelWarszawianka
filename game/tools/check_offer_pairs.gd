@@ -132,6 +132,8 @@ func _run() -> void:
 		await _play_end_card()
 		await _play_seen()
 		await _play_past_prompt()
+		await _play_story_arrival()
+		await _play_chairs_arrival()
 		await _taken_ways()
 		await _rows()
 	if part != "runs":
@@ -633,6 +635,8 @@ func _taken_ways() -> void:
 			n += 1
 		if _on().is_empty():
 			_fail("the way to %s" % group, "at its circle nothing begins (%s)" % _why())
+		elif group in QuestLines.FARE_STARTS and not hud.card_is(g.trend_job):
+			_fail("the way to %s" % group, "the chosen roadside request did not open (%s)" % _why())
 		elif not g.quest_pin.is_empty():
 			_fail("the way to %s" % group, "it began and the pin stays (%s, %s)" % [", ".join(_on()), g.quest_pin])
 		else:
@@ -649,6 +653,7 @@ func _play_end_card() -> void:
 		if str(x["id"]) == "job_kebab":
 			g._open_full_map()
 			fm._play_start(x)
+			_put_at(x["at"])  # and the player has driven there
 	var n := 0
 	while not acts.job_on() and n < PATIENCE:
 		await process_frame
@@ -668,7 +673,7 @@ func _play_end_card() -> void:
 	fm.close()
 
 
-## The statistics hear "shown" once an opening, on the map's very first list and when folded strips are opened, and
+## The statistics hear "shown" once an opening, on the map's very first list and when the folded bar is opened, and
 ## before any START.
 func _play_seen() -> void:
 	cells += 1
@@ -694,7 +699,7 @@ func _play_seen() -> void:
 	for i in 2:
 		fm._play.fold(false)
 		await process_frame
-		_expect_seen(shown.call(), 1, "its strips opened, time %d" % (i + 1))
+		_expect_seen(shown.call(), 1, "its bar opened, time %d" % (i + 1))
 		fm._play.fold(true)
 	fm._play.fold(false)
 	fm.close()
@@ -707,7 +712,7 @@ func _expect_seen(got: int, want: int, how: String) -> void:
 		_fail("PLAY NOW in the statistics", "%s: shown %d times, want %d" % [how, got, want])
 
 
-## A street rival's challenge that nobody answered is up: START on another race begins that race.
+## A street rival's challenge that nobody answered is up: START on another race still calls its rival into the ring.
 func _play_past_prompt() -> void:
 	cells += 1
 	_career("")
@@ -722,13 +727,16 @@ func _play_past_prompt() -> void:
 	g.rivals.rival = 0
 	g.rivals.state = Rivals.State.PROMPT
 	hud.full_map._play_start(race)
-	var n := 0
-	while not g.rivals.racing() and n < PATIENCE:
-		await process_frame
-		n += 1
-	if not g.rivals.racing():
-		_fail("PLAY NOW over a street rival's prompt", "START does not begin the race (%s)" % _why())
+	if not _rival_waits():
+		_fail("PLAY NOW over a street rival's prompt", "START does not show the way to the race (%s)" % _why())
+	g.quest_pin = {}
+	g.rivals.end_call_out()
 	await _clear()
+
+
+## The rival called out stands in the ring and the pin leads there.
+func _rival_waits() -> bool:
+	return g.rivals.called_out >= 0 and not g.rivals.racing() and str(g.quest_pin.get("id", "")) == "rival"
 
 
 func _pool() -> Array[Dictionary]:
@@ -737,6 +745,92 @@ func _pool() -> Array[Dictionary]:
 	var out := PlayNow._pool(fm.tabs, fm.car)
 	fm.close()
 	return out
+
+
+func _play_story_arrival() -> void:
+	var def: Dictionary = g.stories.defs[g.stories.find("padel")]
+	var at: Vector2 = def["at"]
+	var away := at + Vector2(0, 50)
+	for replaying: bool in [false, true]:
+		cells += 1
+		_career("" if replaying else "padel")
+		_pacing_shut()
+		g.stories.step()  # settle the previous run's greeting state while the car is still away
+		var offer := {}
+		for o: Dictionary in _pool():
+			if o["id"] == "arc_padel":
+				offer = o
+		var where := "START replay on arrival" if replaying else "START after a decline"
+		if offer.is_empty() or (offer["place"] as Dictionary).is_empty():
+			_fail(where, "no Padel poster with a place")
+			continue
+		_put_at(at)
+		g.stories.step()
+		if replaying:
+			if g.stories.talking():
+				_fail(where, "the finished chapter greeted without START")
+			await _clear()
+			for cancel: bool in [true, false]:
+				g._open_full_map()
+				hud.full_map._play_start(offer)
+				g._open_full_map()
+				if cancel:
+					hud.full_map._untrack()
+				else:
+					hud.full_map._pin(offer["place"])
+				hud.full_map.close()
+				_put_at(at)
+				g.stories.step()
+				if g.stories.talking():
+					_fail(where, "the finished chapter greeted after its START pin was dropped or replaced")
+				await _clear()
+			_put_at(away)
+		else:
+			if not hud.card_is(g.stories):
+				_fail(where, "no first greeting to decline (%s)" % _why())
+				await _clear()
+				continue
+			hud.press_card(1)
+		g._open_full_map()
+		hud.full_map._play_start(offer)
+		if replaying:
+			_put_at(at)
+		g._show_target()
+		g.stories.step()
+		if not hud.card_is(g.stories) or g.stories.defs[g.stories.greeting]["id"] != "padel":
+			_fail(where, "Padel's friend did not greet (%s)" % _why())
+		elif replaying:
+			hud.press_card(0)
+			if acts.current() != g.trend_job or not g.trend_job.replay_run:
+				_fail(where, "accepting the greeting did not start a replay (%s)" % _why())
+			else:
+				print("offer_pairs: START on arrival starts the chosen replay")
+		else:
+			print("offer_pairs: START after a decline greets while the car is still there")
+		await _clear()
+
+
+## Aga and the staff-door circle share the same point. The chapter's poster gives the greeting even if the door looks first.
+func _play_chairs_arrival() -> void:
+	_career("chairs")
+	var offer := {}
+	for o: Dictionary in _pool():
+		if o["id"] == "arc_chairs":
+			offer = o
+	var at: Vector2 = offer.get("at", Vector2.INF)
+	cells += 1
+	if at == Vector2.INF:
+		_fail("START on the chair chapter", "no chapter poster with a place")
+		return
+	_put_at(at + Vector2(0.0, 55.0))
+	g._open_full_map()
+	hud.full_map._play_start(offer)
+	_put_at(at)
+	g.chairs._door_tick(1.0)
+	g.stories.step()
+	if _on() != PackedStringArray(["chairs walks up"]) or not g.quest_pin.is_empty():
+		_fail("START on the chair chapter", "its friend did not use the pin alone (%s)" % _why())
+	await _clear()
 
 
 func _play_start(id: String, next: String, from_air: bool, janusz := false) -> void:
@@ -756,10 +850,45 @@ func _play_start(id: String, next: String, from_air: bool, janusz := false) -> v
 		_fail(where, "it is not on offer any more (%s)" % _why())
 		return
 	g._open_full_map()
+	var stood: Vector3 = g.car.global_position
 	hud.full_map._play_start(o)
 	if hud.full_map_open():
 		_fail(where, "the map stayed open (%s)" % _why())
 		hud.full_map.close()
+	# One with a place: the way there, and the car stays where it is (START once set it down among the pub's terrace
+	# tables; F 2026-12-27). What begins at the place is the other columns' matter.
+	if not (o["place"] as Dictionary).is_empty():
+		if _flat(g.car.global_position).distance_to(_flat(stood)) > 1.0 or g.flying != from_air:
+			_fail(where, "START moved the player instead of showing the way (%s to %s)" % [stood, g.car.global_position])
+		elif str(g.quest_pin.get("id", "")) != str(o["place"]["id"]):
+			_fail(where, "START shows no way to it (the pin: %s, %s)" % [g.quest_pin.get("id", "none"), _why()])
+		elif g.rivals.first_waiting():
+			_fail(where, "Janusz still holds the road")
+		if id == "job_boar_rush" and not from_air:
+			await _frames(2)
+			var fm: Control = hud.full_map
+			var ppm: float = fm.ppm
+			fm.ppm = fm.pt  # zoom close enough to separate the pin from the road's endpoint
+			var road: PackedVector2Array = fm._route_to(fm.to_screen(o["at"]))
+			fm.ppm = ppm
+			if hud.markers.target() != o["at"] or g.target_route.road_m <= 0.0 or road.is_empty():
+				_fail(where, "the full map has no road route for the boar pin (%s)" % _why())
+			else:
+				print("offer_pairs: boar START publishes its mission pin and road route")
+		g.quest_pin = {}
+		await _clear()
+		return
+	if id.begins_with("rival_"):  # the way to the ring too: the race begins there, not under the car
+		if not _rival_waits():
+			_fail(where, "START shows no way to the race (%s)" % _why())
+		elif not from_air and _flat(g.car.global_position).distance_to(_flat(stood)) > 1.0:
+			_fail(where, "START moved the car instead of showing the way to the race")
+		elif g.flying or g.rivals.first_waiting():
+			_fail(where, "still in the air, or Janusz still holds the road")
+		g.quest_pin = {}
+		g.rivals.end_call_out()
+		await _clear()
+		return
 	var n := 0
 	while _on().is_empty() and n < PATIENCE:
 		await process_frame
@@ -771,8 +900,6 @@ func _play_start(id: String, next: String, from_air: bool, janusz := false) -> v
 		_fail(where, "START made the phone ring instead of opening the offer")
 	elif from_air and g.flying:
 		_fail(where, "still in the air")
-	elif id.begins_with("rival_") and not g.rivals.racing():  # the other races begin at their own place
-		_fail(where, "START sent the player to look for the rival instead of starting the race (%s)" % [now])
 	elif g.rivals.first_waiting():
 		_fail(where, "Janusz still holds the road")
 	elif log_on:

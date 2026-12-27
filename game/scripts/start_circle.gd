@@ -36,14 +36,16 @@ var clock: Callable = func() -> float: return Time.get_ticks_msec() * 0.001
 var used: Callable = func() -> void: pass
 
 var _aim := Vector2.INF
+var _aim_group := ""
 ## place -> {"armed", "until", "last": where the car was, "in": a chosen start entered and not begun yet}
 var _places := {}
 
 
 ## The player's pin stands at `at` now (Vector2.INF: none). The choice lives exactly as long as the pin: it stays on
 ## the map up to the start (quest_lines.gd STARTS), so whoever changes their mind can take it off.
-func aim(at: Vector2) -> void:
+func aim(at: Vector2, group := "") -> void:
 	_aim = at
+	_aim_group = group
 
 
 ## The player asked for the start at `at`.
@@ -52,9 +54,10 @@ func chosen(at: Vector2) -> bool:
 
 
 ## The car at `p` arrives at the start the player asked for, and that is not `at`: nobody else walks up now (a friend by the
-## station took the car from the jars it came for, 2026-12-27).
-func elsewhere(at: Vector2, p: Vector2) -> bool:
-	return _aim.is_finite() and not chosen(at) and p.distance_to(_aim) <= GONE
+## station took the car from the jars it came for, 2026-12-27). A friend's start can also share a circle's point.
+func elsewhere(at: Vector2, p: Vector2, group := "") -> bool:
+	return _aim.is_finite() and p.distance_to(_aim) <= GONE \
+			and (not chosen(at) or (_aim_group != "" and group != "" and _aim_group != group))
 
 
 ## The start at `at` was not offered to a passing car lately.

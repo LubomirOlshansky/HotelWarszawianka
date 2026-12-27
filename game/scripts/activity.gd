@@ -1147,12 +1147,14 @@ var _asked_at := Vector2.INF
 
 ## An idle look at the start circle at `at` (Vector2.INF: none near): starts, asks (`_enter_circle`), or shows the
 ## small button `pill` with `words` to a car that stands in it.
-func circle_tick(at: Vector2, pill: String, words: Array, may_ask := true) -> void:
+func circle_tick(at: Vector2, pill: String, words: Array, may_ask := true, group := "") -> void:
 	var how := StartCircle.Enter.NO
 	if at.is_finite() and vehicle.is_valid():
 		var v: Array = vehicle.call()
-		how = starts.enter(at, Vector2(v[0].x, v[0].z), absf(float(v[1])), bool(v[2]), str(start_blocker.call()) == "",
-				may_ask and not bool(order_holds_offers.call()))  # nobody asked for the card: an order on its way holds it
+		var p := Vector2(v[0].x, v[0].z)
+		if not starts.elsewhere(at, p, tag if group == "" else group):
+			how = starts.enter(at, p, absf(float(v[1])), bool(v[2]), str(start_blocker.call()) == "",
+					may_ask and not bool(order_holds_offers.call()))  # nobody asked for the card: an order on its way holds it
 	if how == StartCircle.Enter.BUTTON and (hud.pill_shown(pill) or hud.pill_free_for(pill)):
 		if not hud.pill_shown(pill):
 			hud.show_pill(str(words[0]), str(words[1]), pill)

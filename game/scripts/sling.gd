@@ -267,6 +267,15 @@ func hook(at: Vector3, height: float) -> void:
 	visible = true
 
 
+## The rope on its way down to a load that is not on it yet: from the hook at `anchor` to `to`.
+func reach(anchor: Vector3, to: Vector3) -> void:
+	p = to
+	if mesh == null:
+		_paint()
+	visible = true
+	_draw(anchor)
+
+
 func release() -> void:
 	attached = false
 	lowering = false
@@ -338,6 +347,11 @@ func _count(dt: float, speed: float, excused: bool) -> void:
 	if _grace > 0.0 or lowering or length > ROPE:
 		return
 	churn += dt if resting and Vector2(v.x, v.z).length() > MOVES else shake(angle, dt)
+
+
+## The swing now is the pilot's own: not the first yank, nor what the helicopter did by itself.
+func counts() -> bool:
+	return attached and _grace <= 0.0 and not lowering and length <= ROPE
 
 
 ## Pays the rope out over the ring, winds it in anywhere else.

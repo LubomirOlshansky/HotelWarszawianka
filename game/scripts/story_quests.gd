@@ -97,6 +97,8 @@ var vehicle: Callable
 var starts: StartCircle
 ## () -> bool: nothing else on and no card up (wired in main.gd).
 var free_now: Callable = func() -> bool: return true
+## () -> String: the friend requested by the current START pin ("" none).
+var start_wish: Callable
 ## Why the friend may not walk up now ("" when free): logged with --stories-log, once per reason.
 var why_blocked: Callable
 ## () -> String: why the player may not start a questline from the list now ("" when free). main.gd
@@ -132,6 +134,7 @@ var defs: Array[Dictionary] = []
 ## The def whose friend is talking now (in person), -1 none; the card's age.
 var greeting := -1
 var _greet_t := 0.0
+var _greeting_replay := false
 ## Per def id: the distance (m) the car must get from the start before the friend greets again
 ## (REARM_R after an answer, LAPSED_R after a card nobody answered).
 var _greeted := {}
@@ -141,7 +144,7 @@ var _restore_greeting := true
 ## chapter that ends at its own start (padel at the DESKA gate, the boat race at CAR_SPOT, the coffee
 ## run's dock) left the car parked inside GREET_R at 0 km/h, and a tick later the friend walked up with
 ## the pre-chapter invitation, so one tap replayed the chapter. A replay stays the player's choice
-## (MISSIONS RULE): drive REARM_R away and back, or the WĄTKI list.
+## (MISSIONS RULE): choose START to meet the friend again, or use the WĄTKI list.
 var _was_busy := {}
 var _tick := 0.0
 var _beacon: Node3D
@@ -207,9 +210,8 @@ func bind_opening(call: Callable) -> void:
 	var opening := call.get_object() if call.is_valid() else null
 	if opening != null and "chapter_advanced" in opening:
 		opening.chapter_advanced = chapter_finished
-	# Chapter 1 earns the helicopter: its locked chip rings the opening, and the opening's card flies as the chip does.
-	if opening != null and "fly_now" in opening and hud != null and "heli_call" in hud:
-		hud.heli_call = callback.bind(StoryArc.TAJNY_KEY, "heli")
+	# The chapter's first clear offers the same free-flight control as the HELI chip.
+	if opening != null and "fly_now" in opening and hud != null:
 		opening.fly_now = hud.vehicle_pressed.emit
 
 
@@ -744,9 +746,17 @@ func step(elapsed := TICK) -> void:
 			_beacon.place(Vector3(s.x, y, s.y), CIRCLE_R)
 		else:
 			_beacon.visible = false
-	if greeting >= 0 or near < 0 or (starts != null and starts.elsewhere(defs[near]["at"], at)):
+	if greeting >= 0 or any_busy or flying:
 		return
-	if _greeted.has(str(defs[near]["id"])):
+	var wish := str(start_wish.call()) if start_wish.is_valid() else ""
+	var requested := wish != ""
+	if requested:
+		near = find(wish)
+		if near < 0 or not shown(defs[near]) or not (admitted(wish) or admitted(wish, true)):
+			return
+	if near < 0 or (starts != null and starts.elsewhere(defs[near]["at"], at, "story")):
+		return
+	if not requested and _greeted.has(str(defs[near]["id"])):
 		_note_wait(str(defs[near]["id"]), "greeted already, drive %.0f m away to re-arm" % float(_greeted[str(defs[near]["id"])]), at, defs[near]["at"])
 		return
 	if not greet_ready(at, defs[near]["at"], float(v[1]), flying, _quick(defs[near]["at"])):
@@ -764,25 +774,7 @@ func step(elapsed := TICK) -> void:
 	if idle.is_valid() and not bool(idle.call()):
 		_note_wait(str(defs[near]["id"]), "the questline's own state is not idle", at, defs[near]["at"])
 		return
-	_greet(near)
-
-
-## PLAY NOW's START put the car by questline `id`'s start (play_start.gd): its friend walks up at once. The
-## player asked for it, so no pacing holds it; a chapter played before starts by its own replay. True when
-## a card is up.
-func greet_now(id: String) -> bool:
-	var i := find(id)
-	if i < 0:
-		return false
-	_withdraw("another start was picked")
-	if not admitted(id):
-		return start(id)
-	_greeted.erase(id)
-	var idle: Callable = defs[i].get("idle", Callable())
-	if focus or (idle.is_valid() and not bool(idle.call())) or str(start_block.call()) != "":
-		return false  # `step` greets once it can
-	_greet(i)
-	return true
+	_greet(near, requested and admitted(wish, true))
 
 
 ## The questline's activity ended its last run done (not dropped, failed or timed out); true when
@@ -815,13 +807,14 @@ func _meet_owner(d: Dictionary) -> Activity:
 
 
 ## The friend walks up and talks (no phone): the questline's offer, or when to come back.
-func _greet(i: int) -> void:
+func _greet(i: int, replaying := false) -> void:
 	var d := defs[i]
 	_greeted[str(d["id"])] = REARM_R
 	if starts != null:
 		starts.rest(d["at"])
 	greeting = i
 	_greet_t = 0.0
+	_greeting_replay = replaying
 	var c := _now()
 	var who: Array = d["who"]
 	var title_pl := "👋 %s" % str(who[0]).to_upper()
@@ -924,7 +917,7 @@ func _on_card(index: int) -> void:
 			_withdraw("took off" if bool(now[2]) else "the car left the ring")
 			return
 	var d := defs[greeting]
-	if not admitted(str(d.id)):
+	if not admitted(str(d.id), _greeting_replay):
 		_withdraw("chapter changed")
 		return
 	var c := _now()
@@ -938,7 +931,7 @@ func _on_card(index: int) -> void:
 	var act := _meet_owner(d)
 	if act != null:
 		if open and index == 0:
-			act.intent = "auto" if auto_yes else "meet"
+			act.intent = "replay" if _greeting_replay else ("auto" if auto_yes else "meet")
 		else:
 			act.close_offer("refused" if index != 0 else "blocked", "tap")
 	if open and index == 0:

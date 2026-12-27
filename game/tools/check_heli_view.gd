@@ -5,7 +5,7 @@ extends SceneTree
 ##
 ##  1. Framing: at every height from the ground to Heli.MAX_HEIGHT the helicopter sits in the
 ##     upper-middle of the view (between FRAME_TOP and FRAME_BOTTOM of the height, from the top):
-##     the camera aims `main.gd heli_aim_share` of the height down from it, the view is
+##     the camera aims `follow_camera.gd heli_aim_share` of the height down from it, the view is
 ##     its own zoom (follow_camera.gd HELI_START) + `heli_widen`, and at the camera's 30° pitch a height h shows as
 ##     h · cos 30° on screen.
 ##  2. The view's widening never passes main.gd HELI_WIDEN_MAX, and the aim's share only falls
@@ -43,7 +43,7 @@ func _init() -> void:
 	for view: float in FollowCamera.HELI_VIEWS:
 		var hv := 0.0
 		while hv <= Heli.MAX_HEIGHT:
-			var ft := 0.5 - Main.heli_aim_share(hv) * hv * cos(deg_to_rad(PITCH)) / (view + Main.heli_widen(hv))
+			var ft := 0.5 - FollowCamera.heli_aim_share(hv) * hv * cos(deg_to_rad(PITCH)) / (view + Main.heli_widen(hv))
 			if ft < FRAME_TOP or ft > FRAME_BOTTOM:
 				problems.append("at %.0f m in the %.0f m view the helicopter sits %.0f %% from the top" % [hv, view, ft * 100.0])
 			hv += 5.0
@@ -51,7 +51,7 @@ func _init() -> void:
 	if hud_src.contains("zb.visible = not flying"):
 		problems.append("hud.gd hides the zoom buttons in flight (F 2026-12-20: a pinch alone was the only zoom)")
 	while h <= Heli.MAX_HEIGHT:
-		var share: float = Main.heli_aim_share(h)
+		var share: float = FollowCamera.heli_aim_share(h)
 		var widen: float = Main.heli_widen(h)
 		if share > last_share + 1e-6:
 			problems.append("aim share rises at %.0f m (%.3f after %.3f)" % [h, share, last_share])

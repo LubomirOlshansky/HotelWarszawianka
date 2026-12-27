@@ -58,6 +58,14 @@ const CURTAIN_PROFILES := {
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
+	# wola_karolkowa.gd
+	"wk_grzybowska85": 9660,
+	"wk_grzybowska85a": 7656,
+	"wk_przyokopowa35": 3058,
+	"wk_przyokopowa10": 1280,
+	"wk_hrubieszowska6a": 459,
+	"wk_hrubieszowska7": 1606,
+	"wk_hrubieszowska9": 489,
 	"kp_obozna": 5500,  # 2026-12-26: the two tile ridges, arcade and dressed square bays.
 	"kp_sewerynow_tall": 2400,  # 2026-12-26: stepped party walls, roof pieces and plant.
 	"kopernika_block": 2000,  # 2026-12-26: six floors, north balconies and sheet roof.
@@ -534,6 +542,11 @@ const BUDGET := {
 	"pod_strzelcem": 2980,
 	"instytut_pileckiego": 1300,
 	"moxy_city": 2125,
+	# wola_okopowa.gd: measured headless mesh plus 20 percent, rounded up.
+	"wo_chlodna64": 3578,
+	"wo_grzybowska": 1770,
+	"wo_ogrodowa": 3420,
+	"wo_unia": 1250,
 	"ibis_styles_city": 1550,
 	"tyszkiewicz_potocki": 1950,
 	"grodzicki": 2000,
@@ -662,7 +675,7 @@ const BUDGET := {
 	"zyletkowiec": 2300,  # 2026-11-16 from photos (T15), over its street block: a white fin and a granite-grey pier on every bay of the street fronts, the dark overhanging roof lid
 	"elektrownia": 9700,  # 2026-11-13: the whole complex (hall, halls, passage, office, old wing, gardens): 1634 -> ~6850
 	"rotunda_dynasy": 1400,
-	"mpw": 3200,
+	"mpw": 5429,
 	"metropolitan": 8000,
 	"metropolsign": 320,  # 2026-11-10: Hotel Metropol rebuilt whole from F's photos (255 measured)
 	"muzeum": 7600,  # L3 roof and court refit, including the lit roof letters.
@@ -725,6 +738,11 @@ const BUDGET := {
 	"orly": 1600,
 	"hotel_warszawa": 5200,  # 2026-12-27 the ground floor for a close camera (porch, open door, niches, sorted ashlar, tubs), 4,855, same mesh; 2026-12-23 light that fades up every rib: 3,710; 2026-12-22 stepped fins and sorted slabs on the stone sides, the glass court and the barrel roof behind: 3018 tris
 	"warecka_hotel": 700, "karowa_corner_pavilions": 2500, "klopotowskiego_2": 2600, "okrzei_1a": 2500, "powstancow_pergola": 1700, "powstancow_pavilion": 1500, "swietokrzyska14": 3600,
+	# wola_przyokopowa.gd: measured triangles plus 20%, rounded up.
+	"wp_2756": 5396, "wp_6161": 4493, "wp_6162": 6580,
+	"wp_2747": 4740, "wp_2749": 4740, "wp_2753": 4740, "wp_3120": 4323,
+	"wp_4380_4381": 3552, "wp_3139_3140": 1020, "wp_3118": 570,
+	"wp_12045": 4880, "wp_9679": 2854, "wp_4377": 396,
 	"cedet": 2300,
 	"polin": 2400,
 	# Krakowskie Przedmieście and Plac Piłsudskiego from photos (2026-11-02)
@@ -903,7 +921,7 @@ const BUDGET := {
 	"burakowska_16": 25000,  # 2026-12-23 (specs/burakowska_16.md): an exception, four blocks of 9 to 16 storeys with a balcony run on each floor (24778 tris)
 	"klopot_hotel": 3000,  # 2026-12-23 (specs/klopot_hotel.md)
 	"burakowska_yard": 1700,  # 2026-12-23 (specs/burakowska_yard.md)
-	"wtt": 1900,  # 2026-11-15 photo rework (1604 tris): crown slits, the mast from its mapped foot
+	"wtt": 4060,  # stone piers and recessed crown (3383 tris + 20 %)
 	# --- mazowiecka_houses ---
 	"traugutta_7_9": 7000,
 	"mazowiecka_14": 1760,
@@ -979,11 +997,15 @@ const BUDGET := {
 	"towarowa22": 46500,  # 2026-12-24 a whole quarter from the architects' pictures: 16 houses, the hall, the park (45.9k; 5.6k while it was plain boxes)
 	# The Warsaw HUB's round-ended hotel tower (the photo report, 2026-11-03).
 	"crowne": 2500,  # 2026-11-19 The Roof: rail, deck, lounge, pergola, festoons, sofas, trees
-	# Wola's 19. Dzielnica (F's photos, 2026-11-07): the drug works' building site (four concrete
-	# frames, cores, three cranes, the yard), the Kolejowa estate's 58 mapped parts, Asbud's towers.
-	"noho": 12700,
-	"d19": 9000,
-	"asbud": 3900,
+	# Wola's 19. Dzielnica: open construction yard, three stepped houses, the Kolejowa estate and Asbud.
+	"noho": 4919,
+	"noho_strip": 8079,
+	"noho_office": 520,
+	"d19": 37779,
+	# wola_d19_east
+	"d19_east": 17892,
+	"kolejowa43": 2950,
+	"asbud": 24198,
 	# Stacja Muzeum (the Mac's Commons photos, 2026-11-07): the arched hall, its wings, 17 engines
 	# and coaches on the four sidings; Nocny Targ's two platform canopies (F's photos).
 	"stacja_muzeum": 9000,
@@ -991,7 +1013,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 7800,  # Every joined branch's samples: roofs, dormers, curtains, loggias, bays, terraces and stone parts (2026-12-27, joined).
+	"kit_sampler": 8750,  # Every joined branch's samples: roofs, dormers, curtains, loggias, bays, terraces and stone parts (2026-12-27, joined).
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,

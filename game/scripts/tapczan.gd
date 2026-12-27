@@ -186,14 +186,6 @@ func quest_entry() -> Dictionary:
 	return QuestLines.entry("crawl_tapczan", "crawl", QuestLines.Line.CAR, str(t[0]), str(t[1]), ring_point(), AMBER)
 
 
-## START on the map (play_start.gd): straight in, the pill is for a player who drove here. False when a run is on.
-func go_in() -> bool:
-	if phase != Phase.IDLE:
-		return false
-	start()
-	return true
-
-
 # --- idle: the ring and the pill -----------------------------------------------------------------
 
 func _idle_tick(dt: float) -> void:
@@ -213,7 +205,7 @@ func _idle_tick(dt: float) -> void:
 			set_mark(Vector3(ring.x, _ground(ring), ring.y), StartCircle.R, AMBER)
 		elif _mark != null:
 			_mark.visible = false
-	circle_tick(ring if want_mark else Vector2.INF, PILL, Words.pair("enter"), bool(opening_settled.call()))
+	circle_tick(ring if want_mark else Vector2.INF, PILL, Words.pair("enter"), bool(opening_settled.call()), "crawl")
 
 
 ## The card for a car that only drives into the ring.
