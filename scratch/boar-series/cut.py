@@ -1,4 +1,4 @@
-"""Cut a boar episode: python3 -I cut.py FRAMES_DIR OUT.mp4 [places|krakA|krakB|krakDay|oldDay|oldDay3|nowords]. Shots, their beats, sounds and words are below (120 BPM, a beat = 15 pictures)."""
+"""Cut a boar episode: python3 -I cut.py FRAMES_DIR OUT.mp4 [places|krakA|krakB|krakDay|krakDay2|oldDay|oldDay3|nowords]. Shots, their beats, sounds and words are below (120 BPM, a beat = 15 pictures)."""
 import subprocess, sys, os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -26,6 +26,12 @@ if "krakDay" in sys.argv:  # Krakowskie by day, an ordinary bus, the skates only
     at = lambda n: sum(b for q, b in CUT[:[q for q, _ in CUT].index(n)])
     FROM = {"d02": 4, "d09": 3, "d11": 13}
     WORDS = [("Warsaw locals", "part 2: Krakowskie", 0, 4), ("Two stops to the rink.", "", at("d10") + .5, at("d12"))]
+    FX = [("oink1", 1.0, 2.0, 0.0, -7, 0), ("oink3", 2.9, 4.2, at("d04"), -8, 0), ("oink2", 2.9, 4.4, at("d10") + .2, -8, .3), ("ice1", 2.6, 5.0, at("d15") + .4, -5, 0), ("oink0", 4.4, 6.0, at("d16") + .3, -5, 0)]
+if "krakDay2" in sys.argv:  # F, 27 Dec: the palace for St Anne's, the river view for the second hotel pass, the place's name as the only words
+    CUT = [("d01", 2), ("d02b", 2), ("d04", 1), ("d05", 2), ("d09", 1), ("n05", 2), ("d10", 2), ("d11", 2), ("d12", 2), ("d13", 2), ("d14", 1), ("d15", 3), ("d16", 2)]
+    at = lambda n: sum(b for q, b in CUT[:[q for q, _ in CUT].index(n)])
+    FROM = {"d02b": 4, "d09": 3, "n05": 10, "d11": 13}
+    WORDS = [("Old City, Warsaw", "", 0, 4)]
     FX = [("oink1", 1.0, 2.0, 0.0, -7, 0), ("oink3", 2.9, 4.2, at("d04"), -8, 0), ("oink2", 2.9, 4.4, at("d10") + .2, -8, .3), ("ice1", 2.6, 5.0, at("d15") + .4, -5, 0), ("oink0", 4.4, 6.0, at("d16") + .3, -5, 0)]
 if "oldDay" in sys.argv:  # the Old Town by day, no bus: here and there, then the rink
     CUT = [("f01", 3), ("f02", 2), ("f03", 2), ("f05", 1), ("f04", 2), ("f06", 2), ("f08", 2), ("f07", 2), ("d15", 3), ("d16", 2)]
