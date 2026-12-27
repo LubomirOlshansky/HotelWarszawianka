@@ -20,7 +20,7 @@ at least 1 s slower over the run, never the winning way); a rival near (65 % / 7
 | Rope of floats | Inflatable rollers (red and white, chevrons in bends, now and then sausages and gherkins) that throw the boat back |
 | Nothing to catch | 139 golden sprats, flamingos that bounce, families of boars crossing, a giant sprat to drive through the mouth of |
 | A crowd that changed its pose twice a second | About 1,700 people who dance, wave towels and jump, each in their own time, and wildest beside the boats; 14 scenes on the quay and eight afloat, each with its cry; fans on silly inflatables an arm's length from the lane |
-| Rivals on a string 23 m ahead | Szymek blocks and looks back, Kamil jumps and shows off, Pan Zdzisiek shoves and drops rubber ducks. A rival left behind gains at most 7 %, one far ahead waits at most 13 %, and neither in the last 200 m |
+| Rivals on a string 23 m ahead | Szymek blocks and looks back, Kamil jumps and shows off, Pan Zdzisiek shoves and drops rubber ducks. A rival left behind gains at most 13 %, one far ahead waits at most 13 %, and neither in the last 200 m |
 | Drivers like statues | They lean, bounce on the seat, stand up in the air, shake a fist, lift a mug |
 | Camera that rode along with every jump | Low, 8.4 m back; it follows less than half of the hull's height, so a jump is seen; a kick on landing |
 | The city's round map, all water | The lane ahead with its bends, jumps, and the rivals |

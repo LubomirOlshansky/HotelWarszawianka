@@ -258,7 +258,7 @@ func _recovery() -> void:
 	var rival := heat.boats[1]
 	hull.s = 900.0
 	rival.s = 700.0
-	_ok(heat._rival_pace(rival) > Sim.PACE[1] and heat._rival_pace(rival) <= Sim.PACE[1] * 1.08, "a rival left behind catches up a little")
+	_ok(heat._rival_pace(rival) > Sim.PACE[1] and heat._rival_pace(rival) <= Sim.PACE[1] * (1.001 + Sim.CATCH_UP), "a rival left behind catches up a little")
 	hull.s = heat.finish - 50.0
 	_ok(is_equal_approx(heat._rival_pace(rival), Sim.PACE[1]), "no help for a rival in the home stretch")
 

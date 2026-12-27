@@ -37,7 +37,7 @@ const LANDING_SLIP := 0.24
 const KINDS := ["player", "szymek", "kamil", "zdzisiek"]
 const PACE := [1.0, 1.0, 1.004, 0.985]
 ## How much a rival's pace may bend towards the race: trailing the player, and leading.
-const CATCH_UP := 0.07
+const CATCH_UP := 0.13
 const WAIT := 0.13
 const HOME := 200.0
 const BOTTLE := 100.0
@@ -363,7 +363,7 @@ func _rival_pace(hull: Hull) -> float:
 	var player := boats[0]
 	var fair := smoothstep(HOME, HOME + 150.0, finish - maxf(player.s, hull.s))
 	var gap := hull.s - player.s
-	var bend := CATCH_UP * smoothstep(12.0, 60.0, -gap) - WAIT * smoothstep(12.0, 60.0, gap)
+	var bend := CATCH_UP * smoothstep(4.0, 40.0, -gap) - WAIT * smoothstep(12.0, 60.0, gap)
 	return base * (1.0 + bend * fair)
 
 
