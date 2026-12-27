@@ -356,6 +356,12 @@ func _population_drop(main: TestGame) -> void:
 			"trimmed Medium to Low decreases both actual populations")
 	main._set_quality(Tiers.LOW, false)
 	_expect(main.governor.cpu == 0, "switching to manual Low keeps the active governor trims")
+	var platform := Tiers.blocks_platform_override
+	Tiers.blocks_platform_override = "iOS"
+	main._set_quality(Tiers.BLOCKS, false)
+	Tiers.blocks_platform_override = platform
+	_expect(main.quality_choice == Tiers.LOW and main.quality == Tiers.LOW,
+			"an in-session Blocks choice on iOS applies and keeps Low")
 	main._set_quality(Tiers.HIGH, false)
 	_expect(main.governor.cpu == Main.Governor.TOP and main.governor.gpu == Main.Governor.TOP,
 			"a manual High choice restores its own extras")

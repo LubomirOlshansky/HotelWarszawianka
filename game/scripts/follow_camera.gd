@@ -21,8 +21,8 @@ extends RefCounted
 ##   car does).
 ## - Dead zone: the centre follows a window DEAD_ZONE of the view wide (on screen), so wiggles
 ##   inside it don't move the view (FOCUS_RATE then smooths it, as in loop 2a).
-## - Speed zoom: the rising chase widens by the sight rule (the fixed view keeps its size, `widens`;
-##   the boats and the benches widen by SPEED_ZOOM at top speed), out at ZOOM_OUT_RATE and back in
+## - Speed zoom: the rising chase widens by the sight rule, the fixed view a little and only when fast
+##   (`pull_back`; the boats and the benches widen by SPEED_ZOOM at top speed, `widens`), out at ZOOM_OUT_RATE and back in
 ##   more slowly (ZOOM_IN_RATE), so braking doesn't snap the view in; the zoom's own changes (−,
 ##   +, a pinch) follow at ZOOM_OUT_RATE both ways. The shadow's sphere doesn't change with the
 ##   speed zoom (main.gd _camera_far).
@@ -138,10 +138,21 @@ const CROWN_CEIL := 88.0
 const PINCH_STEP := 1.2
 ## The view widens by this share at top speed, only where `widens` is on.
 const SPEED_ZOOM := 0.25
-## Whether the fixed view widens with speed. Off since F 2026-12-23 ("turn the camera's pulling away off
-## by default"): the car keeps its size on screen, and only Wznosząca pulls back. main.gd turns it on for
-## the boats (their race is framed with it) and the benches (their numbers stay comparable).
+## Whether the fixed view widens by SPEED_ZOOM, in step with the speed from a standstill. Off for the car
+## since F 2026-12-23 ("turn the camera's pulling away off by default"). main.gd turns it on for the boats
+## (their race is framed with it) and the benches (their numbers stay comparable).
 var widens := false
+## The fixed view's own, small pull-back (F 2026-12-27, after a day without any: "at high speed the camera
+## should still move away a little, by default"): nothing up to PULL_FROM km/h, so town driving keeps the
+## car's size, then easing to PULL_SHARE of the player's zoom at PULL_TO, just under the stock car's 108;
+## faster cars and the nitro get no more. The camera's angle never changes. It counts from the felt speed,
+## so a dab of the brake hardly moves it. The 28 m start goes to 33 m flat out.
+const PULL_SHARE := 0.18
+const PULL_FROM := 60.0
+const PULL_TO := 105.0
+## Whether the pull-back is on this frame (`start_from`): the plain drive, not a bike, a boat, a picture an
+## activity frames, or a bench.
+var pulls := false
 ## The top-down camera (F 2026-11-17, main.gd `top_down`): the view widens by this share at top
 ## speed instead, the classic overhead feel of the city pulling away as the car speeds up. Straight
 ## down the view shows `size` m of ground front to back (the 30° view shows twice that), so even
@@ -305,9 +316,11 @@ func pitch_now(classic: float) -> float:
 
 
 ## The size (m) this frame's car view counts from: the player's zoom `size`, at least SHARED_LEAST when it is
-## `shared` with the bike, a boat or a close shot; `wide` says whether the fixed view widens with speed.
+## `shared` with the bike, a boat or a close shot; `wide` says whether the fixed view widens by SPEED_ZOOM.
+## A plain drive (neither) has the small pull-back instead.
 func start_from(size: float, shared: bool, wide: bool) -> float:
 	widens = wide
+	pulls = not shared and not wide
 	return maxf(size, SHARED_LEAST) if shared else size
 
 
@@ -337,7 +350,7 @@ static func sight_size(kmh: float, pitch: float) -> float:
 
 ## The speed zoom (metres more than `view`, the player's zoom) for a car going `speed` m/s with a
 ## top speed of `top`; steps the rising chase's angle too. The top-down view widens by its share of the
-## top speed (TOP_DOWN_ZOOM), the fixed view only where `widens` is on (SPEED_ZOOM).
+## top speed (TOP_DOWN_ZOOM), the fixed view by its small pull-back or, where `widens` is on, SPEED_ZOOM.
 func speed_zoom(view: float, speed: float, top: float, top_down: bool, dt: float) -> float:
 	var kmh := absf(speed) * 3.6
 	felt = lerpf(felt, kmh, 1.0 - exp(-dt / (SPEED_TAU_UP if kmh > felt else SPEED_TAU_DOWN)))
@@ -346,12 +359,24 @@ func speed_zoom(view: float, speed: float, top: float, top_down: bool, dt: float
 	if sighted() and not top_down:
 		var pitch := rise if mode == VIEW_RISING else TOP_FOLLOW_PITCH
 		return clampf(sight_size(kmh, pitch) - view, 0.0, sight_cap(view, kmh))
-	return view * (TOP_DOWN_ZOOM if top_down else _share()) * clampf(speed / top, 0.0, 1.0)
+	if not top_down and not widens:
+		return view * pull_back(felt) if _pulling() else 0.0
+	return view * (TOP_DOWN_ZOOM if top_down else SPEED_ZOOM) * clampf(speed / top, 0.0, 1.0)
 
 
-## The fixed view's share of the speed zoom now.
+## The share of the player's zoom the fixed view pulls back by at a felt speed (km/h).
+static func pull_back(kmh: float) -> float:
+	return PULL_SHARE * smoothstep(PULL_FROM, PULL_TO, kmh)
+
+
+## Only the game's own view pulls back: the aerial one is wide already, the street-level ones have a lens.
+func _pulling() -> bool:
+	return pulls and mode == VIEW_NORMAL
+
+
+## The most the fixed view's speed zoom adds, a share of the player's zoom.
 func _share() -> float:
-	return SPEED_ZOOM if widens else 0.0
+	return SPEED_ZOOM if widens else PULL_SHARE if _pulling() else 0.0
 
 
 ## The most the sight rule's speed zoom adds to a `view` m tall at `kmh` (SIGHT_CAP of it, growing to
@@ -392,13 +417,13 @@ func shadow_depth(height: float, widest_height: float, aspect: float, pitch: flo
 	var cross_section := aspect * aspect + 1.0
 	var height_sq := height * height * cross_section
 	var span_sq := maxf(reach * reach + widest_height * widest_height * cross_section, need * need + height_sq)
-	if driving:
-		var span := sqrt(span_sq)
-		if span > _shadow_span or span <= _shadow_span - 2.0 * SHADOW_SPAN_STEP:
-			_shadow_span = ceilf(span / SHADOW_SPAN_STEP) * SHADOW_SPAN_STEP
-		span_sq = _shadow_span * _shadow_span
-	else:
-		_shadow_span = 0.0
+	# Flight too (F 2026-12-20, the helicopter's shadows crawled: the span changed with every metre of
+	# height or zoom, so the shadow map's texels changed size under a held sun). Only the pitch
+	# envelope above is the chase's own.
+	var span := sqrt(span_sq)
+	if span > _shadow_span or span <= _shadow_span - 2.0 * SHADOW_SPAN_STEP:
+		_shadow_span = ceilf(span / SHADOW_SPAN_STEP) * SHADOW_SPAN_STEP
+	span_sq = _shadow_span * _shadow_span
 	return sqrt(maxf(span_sq - height_sq, need * need))
 
 

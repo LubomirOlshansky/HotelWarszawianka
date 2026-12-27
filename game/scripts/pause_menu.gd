@@ -156,7 +156,7 @@ static func _current_task(m: Node, hud: CanvasLayer, current: Activity, pin: Dic
 	if not busy and pin.get("order", false):
 		var at: Vector2 = pin.at
 		var metres := _direct_metres(m, at)
-		var cue := "pickup_air" if air else ("pickup_stop" if metres <= 40.0 else "pickup_drive")
+		var cue := "pickup_air" if air else ("pickup_enter" if metres <= 40.0 else "pickup_drive")
 		return {"kicker": _pick(QuestBook.words("pause_kebab")), "title": _pick(QuestBook.words("pause_pickup")),
 				"sub": _pick([pin.pl, pin.en]), "distance": _distance(m, at, metres), "at": at,
 				"condition": _pick(PhoneRules.words(cue))}

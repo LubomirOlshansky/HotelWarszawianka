@@ -10,6 +10,10 @@ extends RefCounted
 ## ctx. A field joins when the next activity that moves needs it.
 
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
+const StartCircle := preload("res://scripts/start_circle.gd")
+
+## The street's start circles, and which one the player's pin leads to.
+var starts := StartCircle.new()
 
 ## The 3D world the activities put their rings and beacons in.
 var world: Node3D

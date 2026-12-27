@@ -499,7 +499,7 @@ var club: Club
 var boat_race: BoatRace
 ## The activity kit's director (activities.gd): which activity of the kit is on, who may start,
 ## where it sends the player. The tours below are the first to join it.
-var activities := Activities.new(func() -> bool: return tracking.order_on(quest_pin), _drop_food_pickup, _drop_food_pickup.bind(false, true))
+var activities := Activities.new(func() -> bool: return tracking.holds_offers(quest_pin), _drop_food_pickup, _drop_food_pickup.bind(false, true), func() -> void: quest_pin = {})
 ## What an activity of the kit may use from the game (game_ctx.gd): the world and the city's data
 ## once the map is built, the services filled again before each activity installs itself
 ## (`_build_ctx`).
@@ -571,8 +571,8 @@ var quest_pin: Dictionary = {}:
 		if not v.is_empty() and jobs != null:
 			jobs.clear_next_stand()
 		var left := quest_pin
-		quest_pin = v
-		if rivals != null: rivals.pin_changed(left, v)
+		quest_pin = v; _ctx.starts.aim(v.get("at", Vector2.INF))
+		activities.pin_changed(left, v)
 		if tracking.pin(v) and wallet != null:  # the full map's track (map_track.gd): kept in the save
 			tracking.save_to(wallet.intro)
 			wallet.save()
@@ -1726,7 +1726,7 @@ func _build_world() -> void:
 	# M1: the rescue line counts through `_quest_running` (its target), not its two cards, as before it
 	# joined the director (the pacer, TD-3, is to settle whether its cards are a quest too).
 	hud.local_clock = func() -> Dictionary: return tod.local_clock()
-	hud.quest_on = func() -> bool: return activities.focus(_quest_running() or activities.automatic_offers_held(), missions)
+	hud.quest_on = func() -> bool: return activities.focus(_quest_running() or tracking.order_on(quest_pin) or activities.awaited() != null, missions)
 	hud.messages.decision_up = func() -> bool: return hud.cards_up() or hud.call_showing()
 	bubbles.project = func(p: Vector3) -> Vector2: return eyes.spot(cam, p) * float(view.stretch_shrink)
 	hud.add_speech(bubbles)  # above the target pointer, below the panels (PT-10)
@@ -1924,7 +1924,7 @@ func _build_world() -> void:
 	drift = venues.join("stadium", _join(DriftEvent.new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
 	chairs = venues.join("chairs", _join(load("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
 	venues.join("river", _join(load("res://scripts/river_race.gd").new(), world), "boat")  # DEV; loaded here, so the launch peak stays as it was
-	for v: Script in [load("res://scripts/vipkac_shop.gd"), load("res://scripts/vipkac_drop.gd"), load("res://scripts/closed_race.gd"), load("res://scripts/rally.gd"), load("res://scripts/wedding.gd"), load("res://scripts/bus_tour.gd"), load("res://scripts/boar_rush.gd"), load("res://scripts/toilet_run.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go); the sightseeing bus
+	for v: Script in [load("res://scripts/vipkac_shop.gd"), load("res://scripts/vipkac_drop.gd"), load("res://scripts/closed_race.gd"), load("res://scripts/rally.gd"), load("res://scripts/wedding.gd"), load("res://scripts/bus_tour.gd"), load("res://scripts/boar_rush.gd"), load("res://scripts/toilet_run.gd"), load("res://scripts/taken_way.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go); the sightseeing bus
 	_build_stories(world)
 	_join(MirekCall.new(garage), world)  # A restored invitation needs the garage's story gate.
 	await LoadYield.tick("_build_stories")
@@ -2094,7 +2094,7 @@ func _build_life(data: Dictionary, world: Node3D) -> void:
 	# director keeps one activity of the kit at a time; the race's own tests for the air, the rescue
 	# and the cards stay in rivals.gd (`world_free` would refuse the guide's first race).
 	rivals = _join(Rivals.new(), self, func() -> bool: return true) as Rivals
-	if rivals != null: rivals.waiting.connect(func() -> void: _drop_food_pickup(false, true); quest_pin = rivals.out_pin())
+	if rivals != null: rivals.waiting.connect(func() -> void: _drop_food_pickup(false, true); quest_pin = rivals.ring_pin())
 	rivals.chase_on = func() -> bool: return police != null and not police.calm()
 	await LoadYield.tick("rivals.setup")
 	print("living city: %d lanes, %d trams in %d ms" % [graph.lane_count, trams.trams.size(), Time.get_ticks_msec() - t0])
@@ -2218,9 +2218,10 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 ## Auto keeps its trims, including a switch down to manual Low where the governor still runs.
 ## A held manual choice starts at its own budget.
 func _set_quality(choice: int, save_now := true) -> void:
+	choice = Tiers.clamp_choice(choice)
 	var continuing := _started and (choice == Tiers.LOW or (quality_choice == Tiers.AUTO and choice == Tiers.AUTO))
 	var picked := choice != quality_choice
-	quality_choice = clampi(choice, Tiers.AUTO, Tiers.BLOCKS)
+	quality_choice = choice
 	if _started and picked and BlockSwap.picked(self, save_now): return
 	if quality_choice == Tiers.AUTO and settings.quality != Tiers.AUTO and _started: _keep.rejoin(self)  # code review 13 Dec: back to Auto starts from the saved level
 	quality = Tiers.drawn(quality_choice, auto_quality)
@@ -3116,7 +3117,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.hud = hud
 	stories.log_on = flags.stories_log
 	stories.auto_yes = flags.story_meet_flag or flags.autopilot
-	stories.vehicle = _ctx.vehicle
+	stories.vehicle = _ctx.vehicle; stories.starts = _ctx.starts
 	stories.free_now = func() -> bool: return _free_block(true, true) == ""  # Walk-ups allow a ringing rescue and the opening guide.
 	stories.why_blocked = _free_block.bind(true, true)
 	stories.skip_to = _story_skip_to
@@ -3354,9 +3355,9 @@ func _world_free() -> bool:
 
 ## Register the world's automatic and player-start gates before activities join the director.
 func _wire_activity_start_gates() -> void:
+	_ctx.starts.used = func() -> void: if not quest_pin.get("order", false): quest_pin = {}  # an order's reservation is the stand's
 	activities.world_free = _world_free
-	activities.player_world_block = func(closing: Activity, air_ok: bool) -> String:
-		return _free_block(false, true, true, closing, air_ok)
+	activities.player_world_block = func(closing: Activity, air_ok: bool) -> String: return _free_block(false, true, true, closing, air_ok)
 
 
 ## The player takes the boat: the car waits on the bank, out of the world (no process, no
@@ -4927,8 +4928,8 @@ func _quest_entries() -> Array:
 func _quest_now(next_stand := false) -> Dictionary:
 	if tracking.order_on(quest_pin) and not activities.focus(_quest_running(), missions):
 		return Jobs.PhoneRules.pickup_entry(quest_pin, flying)
-	if rivals != null and rivals.awaits_player() and not activities.busy():
-		return rivals.out_pin(true)
+	if activities.awaited() != null and not activities.busy():
+		return activities.awaited().out_pin()
 	var what: Array = []
 	var at := Vector3.INF
 	var colour := Color.WHITE
@@ -6010,7 +6011,7 @@ func _process(dt: float) -> void:
 		_busy(flags._stress_n)
 
 ## The occlusion ghost (ghost.gdshaderinc, loop 1): what stands on the camera's side of
-## the vehicle and covers it and its surroundings on screen keeps only a thin dither
+## the vehicle and covers it and its surroundings on screen is cut away, with a dithered rim
 ## (building.gdshader); the ground lifts the buildings' baked shade there and gives a
 ## ghosted footprint the sunlight its building takes (ground.gdshader); the post pass
 ## leaves the ghost's pixels without outlines. The same values go to all three.
@@ -6127,16 +6128,16 @@ func _set_palace_clock() -> void:
 	_set_palace_lights(local)
 
 
-## The Palace's event lighting (palace_lights.gd): set when the night changes (a night is the
-## date it began, to 06:00), or the --palace-lights= row.
+## The Palace's event lighting (palace_lights.gd): set when the real night in Warsaw changes (a
+## night is the date it began, to 06:00), or the --palace-lights= row.
 func _set_palace_lights(local: Dictionary) -> void:
-	var night: Array = PalaceLights.night_of(local)
+	var night: Array = PalaceLights.lights_night(local, flags.live_date)
 	var key := int(night[0]) * 10000 + int(night[1]) * 100 + int(night[2])
 	if key == _palace_night:
 		return
 	_palace_night = key
-	var e := PalaceLights.for_date(int(night[0]), int(night[1]), int(night[2]))
-	if event_day != null and event_day.palace_lit:
+	var e := PalaceLights.tonight(int(night[0]), int(night[1]), int(night[2]))
+	if PalaceLights.CALENDAR_ON and event_day != null and event_day.palace_lit:
 		e = PalaceLights.by_id("independence")
 	if flags.palace_lights_id != "":
 		e = PalaceLights.by_id(flags.palace_lights_id)
@@ -6390,7 +6391,7 @@ func _show_target() -> void:
 			var source := "call-out:%d" % int(quest_pin["call_out"]) if rival_ring else "track:%d" % tracking.generation
 			_put_target(qp, cq, false, source, false, level)
 			hud.set_target(on_q, "%d m" % mq, cq, mq > 12 or rival_ring, mq)
-			if rival_ring: rivals.out_status(mq, source)
+			if activities.awaited() != null: activities.awaited().out_status(mq, source, Vector3(qp.x, level, qp.y))
 			elif jobs != null and quest_pin.get("order", false):
 				jobs.pickup_status(mq, flying, Vector3(qp.x, level, qp.y), source)
 			return
@@ -6781,7 +6782,7 @@ func _on_tap(at: Vector2) -> void:
 
 # --- sweep 2: a tap sees through the ghost --------------------------------------------------
 ## A roof-grid cell counts as see-through for a tap where the ghost takes at least this share
-## of its pixels (building.gdshader keeps ghost_keep, 19 %, in the core).
+## of its pixels (building.gdshader keeps none in the core, ghost_keep).
 const GHOST_PICK := 0.5
 
 
