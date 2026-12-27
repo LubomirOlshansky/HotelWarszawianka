@@ -7,7 +7,8 @@ extends Node3D
 ##
 ## Nothing here is solid or hurt: cones and boards fly off (loose_boxes.gd), boars jump aside, and the truck bucks (`jolt`),
 ## which is what costs a toilet. The town's cars keep out of the works and the crossing until the truck is there (`keeps_out`).
-## Six draws while the run is on: cones, boards, what stands still, the boars, the people, their bubbles.
+## Rolls of paper lead over the road (`picked`), steel plates throw the whole load into the air (`bumped`).
+## Seven draws while the run is on: cones, boards, what stands still, the boars, the people, their bubbles, the rolls.
 
 const Models := preload("res://scripts/models.gd")
 const Props := preload("res://scripts/props.gd")
@@ -23,6 +24,11 @@ signal jolt(push: Vector3)
 signal said(key: String)
 signal hopped_on()
 signal thump(at: Vector3, sound: String)
+## The trailer went over a steel plate; a roll of paper was picked up, so many until now.
+signal bumped()
+signal picked(count: int)
+## All the rolls of a group are in the truck.
+signal grouped(count: int)
 
 const CONE := Vector3(0.6, 0.75, 0.6)
 const BOARD := Vector3(2.1, 1.5, 0.5)
@@ -31,40 +37,47 @@ const TAPER := 15.0
 const HOLD := 9.0
 const EVERY := 1.7
 const GAP := 4.7
-const BOARD_JOLT := 11.0
+const BOARD_JOLT := 11.5
 ## The free lane leads from one gate to the next over so many metres; the line on the road follows it (`lane`).
-const RAMP := 20.0
-## The town's cars are away from this much before a gag to this much after it (m), while the truck is further off than NEAR.
-const BEFORE := 45.0
-const AFTER := 25.0
-const NEAR := 85.0
+const RAMP := 26.0
+## The town's cars keep off the way for so many metres before the truck, looked up in straight pieces so long (m) and so wide
+## to each side.
+const FREE_M := 420.0
+const STRETCH := 30.0
 const WIDE := 9.0
 
 ## The boars: the truck this near (m) sends them over the road, one after the other (s), at a walk (m/s).
-const BOARS := 7
-const CROSS_AT := 82.0
-const CROSS_EACH := 0.75
-const WALK := 2.3
+const BOARS := 6
+const CROSS_AT := 115.0
+## The words about them come when they are in the picture (m).
+const SAID_AT := 48.0
+## The last piglet of a pack that has one (`late`) trots out so long after the first (s): at full gas it is in the lane.
+const STRAY_S := 2.3
+const CROSS_EACH := 0.42
+const WALK := 3.4
 const BOLT := 7.5
 const SCARE := Vector2(2.4, 6.5)
-## At 45 km/h; less when slower. Several boars are one bump: none again for JOLT_S.
-const BOAR_JOLT := 12.6
+## At AT_SPEED (65 km/h); less when slower. Several boars are one bump: none again for JOLT_S.
+const BOAR_JOLT := 13.2
 const JOLT_S := 1.6
-const AT_SPEED := 12.5
+const AT_SPEED := 18.0
 const SCALE: Array[float] = [1.7, 2.2]
 ## The last piglet stops in the middle of the road and looks at the truck for so long (s).
 const STARE_S := 1.6
 
 ## The jogger: he sets off when the truck is this near (m), sees the toilets, and sprints beside the road.
-const JOG_AT := 70.0
+const JOG_AT := 120.0
 const JOG := 3.2
-const SEES := 9.0
-const LOOK_S := 0.8
-const SPRINT := 10.0
-const GIVES_UP_S := 16.0
+const SEES := 24.0
+const LOOK_S := 0.4
+const SPRINT := 21.0
+const GIVES_UP_S := 9.0
+const BEHIND := 60.0
+## He keeps to the verge, and stops out of breath so far from where he stood (m): before the next side street.
+const VERGE_M := 62.0
 ## He leaps when the trailer's tail is so near along the road and across it (m), and the truck no faster than this (m/s).
-const REACH := Vector2(5.0, 6.4)
-const SLOW := 11.0
+const REACH := Vector2(5.0, 5.2)
+const SLOW := 20.5
 const LEAP_S := 0.6
 ## Seen from above he has to stand out from the walkers: taller, and with what he needs in a bubble over his head.
 const TALL := 1.35
@@ -74,6 +87,20 @@ const BUBBLE_UP := 3.3
 const QUEUE := 12
 const QUEUE_M := 0.95
 const RUSH := 7.0
+## Who gives up waiting runs so far off the road (m).
+const BUSHES := 16.0
+
+## The steel plates over a trench: how long and high (m), how fast the truck has to be to fly (m/s). The load flies once the
+## trailer's middle is over it.
+const PLATE := Vector2(4.6, 0.42)
+const FLIES_AT := 8.0
+const TO_AXLE := 6.0
+## The rolls of toilet paper that lead over the road: one every ROLL_M, picked up within PICK (across, along; m), then ROLL_S
+## in the air on its way to the trailer.
+const ROLL_M := 7.0
+const PICK := Vector2(2.0, 3.6)
+const ROLL_S := 0.3
+const ROLL_UP := 1.15
 
 enum Boar { WAITS, WALKS, STARES, BOLTS, GONE }
 enum Jog { WAITS, JOGS, LOOKS, SPRINTS, LEAPS, IN, OUT_OF_BREATH }
@@ -91,6 +118,7 @@ class Animal:
 	var kind := 0
 	var hop := 0.0
 	var stared := false
+	var stray := false
 
 
 class Jogger:
@@ -113,8 +141,22 @@ var boards: LooseBoxes
 ## metre -> [place, way ahead]; (x, z, near) -> y; the metres at both ends of each stretch the town's cars leave alone.
 var spot: Callable
 var ground: Callable
-var _zones: Array[Vector2] = []
+## The two ends of each of them on the map.
+var _ends: Array[PackedVector2Array] = []
+## The plates' metres and whether the truck is over them; the rolls: [metre, metres to the right], and how long each has been
+## picked up (s), below 0: still there.
+var _plates := PackedVector2Array()
+var _over := 0
+## The packs that have been announced, by row.
+var _warned := {}
+var _rolls := PackedVector2Array()
+var _roll_at := PackedVector3Array()
+var _roll_t := PackedFloat32Array()
+var _roll_mm: MultiMesh
+var _clock := 0.0
+var paper := 0
 var _stands: Dictionary = {}
+var _star := Transform3D.IDENTITY
 var _signs := MeshInstance3D.new()
 var _boar_mm: MultiMesh
 var _jog_mm: MultiMesh
@@ -125,7 +167,12 @@ var _calm := 0.0
 var _wait_at: Array[Transform3D] = []
 var _wait_pos := PackedVector3Array()
 var _wait_to := PackedVector3Array()
+var _left := 0
 var _bubbles: MultiMesh
+## Which rolls belong together: the group of each, and how many of a group are still on the road.
+var _group := PackedInt32Array()
+var _missing := PackedInt32Array()
+var _groups := PackedInt32Array()
 ## [metre, metres to the right] of the free lane through the works, in order.
 var _lane := PackedVector2Array()
 
@@ -148,7 +195,6 @@ func setup(data: Array, spot_at: Callable, height: Callable) -> void:
 				for gate: Array in row["gates"]:
 					_gate(m + float(gate[0]), float(gate[1]), half, cone_at, board_at)
 					last = m + float(gate[0]) + TAPER + HOLD
-				_zones.append(Vector2(m - BEFORE, last + AFTER))
 				signs.append_from(Props.work_sign("ROBOTY" if not Lang.is_en() else "WORKS"), 0, _at(m - 14.0, half + 1.3))
 				RallyProps.marshal(signs, _at(m - 5.0, half + 1.0).rotated_local(Vector3.UP, PI))
 				for gate: Array in row["gates"]:
@@ -161,12 +207,15 @@ func setup(data: Array, spot_at: Callable, height: Callable) -> void:
 					_lane.append(Vector2(m + float(gate[0]) + TAPER + HOLD - 3.0, free))
 				_lane.append(Vector2(last + RAMP, 0.0))
 			"boars":
-				_zones.append(Vector2(m - BEFORE, m + AFTER))
 				for k in BOARS:
 					var a := Animal.new()
 					a.row = i
+					a.stray = k == BOARS - 1 and bool(row.get("late", false))
 					a.kind = BoarModels.SOW if k in [0, 3] else BoarModels.PIGLET
 					boars.append(a)
+			"plate":
+				_plates.append(Vector2(m, float(row.get("side", 0.0))))
+				_plate(signs, m, float(row["half"]), float(row.get("side", 0.0)))
 			"jogger":
 				var j := Jogger.new()
 				j.from = m
@@ -175,6 +224,13 @@ func setup(data: Array, spot_at: Callable, height: Callable) -> void:
 				joggers.append(j)
 			"concert":
 				_concert(signs, m, float(row["half"]))
+	for row: Dictionary in rows:
+		if str(row["what"]) == "paper":
+			_lay_paper(float(row["m"]), float(row["to"]), float(row.get("sway", 0.0)), float(row.get("waves", 1.0)), float(row.get("off", 0.0)))
+	for i in ceili(float(rows[-1]["m"]) / STRETCH):
+		var a: Vector3 = spot.call(i * STRETCH)[0]
+		var b: Vector3 = spot.call((i + 1) * STRETCH)[0]
+		_ends.append(PackedVector2Array([Vector2(a.x, a.z), Vector2(b.x, b.z)]))
 	cones = _pile(cone_at, CONE, LooseBoxes.unit(Props.cone(), CONE), 0.0)
 	boards = _pile(board_at, BOARD, LooseBoxes.unit(Props.barrier(), BOARD), BOARD_JOLT)
 	_signs.mesh = signs.commit()
@@ -183,7 +239,48 @@ func setup(data: Array, spot_at: Callable, height: Callable) -> void:
 	_boar_mm = _multi(BoarModels.mesh(), BoarModels.material(), boars.size())
 	_jog_mm = _multi(RiderModels.runner_mesh(), RiderModels.material(), joggers.size() + _wait_at.size())
 	_bubbles = _multi(_bubble(), Models.material(), joggers.size())
+	_roll_mm = _multi(_roll(), Models.material(), _rolls.size())
 	reset()
+
+
+## Two steel plates over a trench, striped where they rise: the lorry flies over them. `side`: over the right half of the road
+## (1), the left one (-1) or all of it (0).
+func _plate(st: SurfaceTool, m: float, half: float, side: float) -> void:
+	var middle := side * half * 0.5
+	half = half * 0.5 + 0.4 if side != 0.0 else half
+	for k in 2:
+		var up := _at(m + (k - 0.5) * PLATE.x * 0.5, middle)
+		var tilt := up.basis * Basis(Vector3.RIGHT, (0.5 - k) * 2.0 * atan2(PLATE.y, PLATE.x * 0.5))
+		var mid := up.origin + Vector3.UP * (PLATE.y * 0.5 + 0.12)
+		Props.obox(st, mid, tilt, Vector3(half * 2.0 - 1.0, 0.05, PLATE.x * 0.52), Color("#59616b"))
+		var n := 12 if side == 0.0 else 6
+		for i in n:
+			var x := (i - (n - 1) * 0.5) * (half * 2.0 - 1.0) / n
+			Props.obox(st, mid + tilt * Vector3(x, 0.04, 0.0), tilt, Vector3((half * 2.0 - 1.0) / n, 0.04, 1.3), Color("#ffc21f") if i % 2 == 0 else Color("#1d1d20"))
+
+
+## Rolls from metre `from` to metre `to`: down the free lane, swaying `sway` metres to both sides `waves` times.
+func _lay_paper(from: float, to: float, sway: float, waves: float, off: float) -> void:
+	var n := roundi((to - from) / ROLL_M)
+	_groups.append(n + 1)
+	for k in n + 1:
+		var m := lerpf(from, to, float(k) / n)
+		_rolls.append(Vector2(m, lane(m) + off + sway * sin(TAU * waves * k / n)))
+		_group.append(_groups.size() - 1)
+
+
+## A roll of toilet paper on its end, its first sheet hanging out.
+static func _roll() -> ArrayMesh:
+	var s := Models.Shape.new()
+	var white := Models.fin(Color("#fff8e6"), Models.LIT_SIGN)
+	var card := Models.fin(Color("#c98f4a"))
+	var rose := Models.fin(Color("#ff7fb0"), Models.LIT_SIGN)
+	s.wheel(Vector3(0.4, 0.0, 0.0), 0.95, 0.8, 12, 1.0, white, card, 0, false, 0.4)
+	s.wheel(Vector3(-0.4, 0.0, 0.0), 0.95, 0.8, 12, -1.0, white, card, 0, false, 0.4)
+	s.box(Vector3(0.0, 0.93, 0.35), Vector3(1.56, 0.05, 1.7), white, true)
+	for k in 3:
+		s.box(Vector3(-0.5 + k * 0.5, 0.965, 0.35), Vector3(0.16, 0.03, 1.5), rose)
+	return s.mesh()
 
 
 ## Cones from the kerb of `side` (1: the right one) into the road, then along it, and boards across what they close.
@@ -205,12 +302,18 @@ func _gate(m: float, side: float, half: float, cone_at: Array, board_at: Array) 
 func _concert(st: SurfaceTool, m: float, half: float) -> void:
 	var word := "KONCERT" if not Lang.is_en() else "CONCERT"
 	RallyProps.arch(st, _at(m - 20.0, 0.0), half + 1.6, 6.5, word, word)
-	var xf := _at(m + 17.0, half + 6.0).rotated_local(Vector3.UP, PI * 0.5)  # its front (-Z) to the road
+	var xf := _at(m, half + 6.0).translated_local(Vector3.FORWARD * 17.0).rotated_local(Vector3.UP, PI * 0.5)  # its front (-Z) to the road
 	var black := Color("#22242a")
 	var steel := Color("#8d949c")
 	st.append_from(_stage(black, steel, word), 0, xf)
+	_star = xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.1, -1.55))
 	for i in QUEUE:
 		_wait_at.append(_at(m - 9.0 - i * QUEUE_M, half + 3.4 + 0.35 * sin(i * 2.3)))
+
+
+## Where the star's cabin lands: the front of the stage, its door to the people.
+func star_place() -> Transform3D:
+	return _star
 
 
 ## The stage in its own frame, its front to -Z: boards, a purple cloth with the word, speakers, a row of lamps, the band.
@@ -220,7 +323,9 @@ static func _stage(black: Color, steel: Color, word: String) -> ArrayMesh:
 	Props.box(st, Vector3(0, 0.55, 0.4), Vector3(11.0, 1.1, 5.4), black)
 	Props.box(st, Vector3(0, 3.4, 2.9), Vector3(11.0, 4.8, 0.3), Color("#5a2d82"))
 	var px := 0.2
-	Models.PixelFont.add_quads(st, word, Vector3(Models.PixelFont.width(word) * px * 0.5, 4.9, 2.7), Vector3.LEFT, Vector3.DOWN, px, Color("#ffd23f"), Models.LIT_SIGN)
+	# Over the lamps, so that nothing stands before it.
+	Props.box(st, Vector3(0, 8.0, -1.9), Vector3(10.9, 2.2, 0.3), Color("#5a2d82"))
+	Models.PixelFont.add_quads(st, word, Vector3(Models.PixelFont.width(word) * px * 0.5, 8.7, -2.07), Vector3.LEFT, Vector3.DOWN, px, Color("#ffd23f"), Models.LIT_SIGN)
 	for g: float in [-1.0, 1.0]:
 		Props.box(st, Vector3(g * 5.3, 3.4, -2.0), Vector3(0.25, 6.8, 0.25), steel)
 		Props.box(st, Vector3(g * 5.3, 3.4, 2.9), Vector3(0.25, 6.8, 0.25), steel)
@@ -313,6 +418,16 @@ func reset() -> void:
 	_shake = 0.0
 	_calm = 0.0
 	_truck_m = 0.0
+	_over = 0
+	_warned.clear()
+	_left = 0
+	paper = 0
+	_missing = _groups.duplicate()
+	_roll_at.resize(_rolls.size())
+	_roll_t.resize(_rolls.size())
+	_roll_t.fill(-1.0)
+	for i in _rolls.size():
+		_roll_at[i] = _at(_rolls[i].x, _rolls[i].y).origin + Vector3.UP * ROLL_UP
 	_wait_pos.resize(_wait_at.size())
 	_wait_to.resize(_wait_at.size())
 	for i in _wait_at.size():
@@ -333,6 +448,9 @@ func reset() -> void:
 		a.to = -signf(float(row["from"]))
 		a.at = Vector2(float(row["m"]) + sin(place * 2.1) * 1.3, float(row["from"]) - a.to * place * 1.5)
 		a.t = -CROSS_EACH * place
+		if a.stray:
+			a.at.y = float(row["from"]) - a.to * 1.5
+			a.t = -STRAY_S
 		a.phase = fposmod(place * 0.37, 1.0)
 		a.hop = 0.0
 		a.stared = place != BOARS - 1
@@ -363,10 +481,66 @@ func rush(at: Vector3) -> void:
 
 ## The end, while the rows unload: only the queue moves.
 func step_end(dt: float) -> void:
+	_move_queue(dt)
+	_draw()
+
+
+func _move_queue(dt: float) -> void:
 	for i in _wait_pos.size():
 		if _wait_to[i].is_finite():
 			_wait_pos[i] = _wait_pos[i].move_toward(_wait_to[i], RUSH * dt)
-	_draw()
+
+
+func _step_rolls(dt: float, m: float, off: float, trailer: Transform3D) -> void:
+	for i in _rolls.size():
+		if _roll_t[i] < 0.0:
+			if absf(_rolls[i].x - m) < PICK.y and absf(_rolls[i].y - off) < PICK.x:
+				_roll_t[i] = 0.0
+				paper += 1
+				picked.emit(paper)
+				_missing[_group[i]] -= 1
+				if _missing[_group[i]] == 0:
+					grouped.emit(_groups[_group[i]])
+		elif _roll_t[i] < ROLL_S:
+			_roll_t[i] += dt
+			_roll_at[i] = _roll_at[i].lerp(trailer * Vector3(0.0, 3.5, 2.0), 1.0 - exp(-12.0 * dt))
+
+
+## The next in the queue can't wait any longer and runs for the bushes; how many still stand there.
+func give_up() -> void:
+	for i in range(_wait_to.size() - 1, -1, -1):
+		if not _wait_to[i].is_finite():
+			_wait_to[i] = _wait_at[i].origin + _wait_at[i].basis.x.normalized() * BUSHES
+			_left += 1
+			return
+
+
+func waiting() -> int:
+	return _wait_at.size() - _left
+
+
+func rolls() -> int:
+	return _rolls.size()
+
+
+## The horn: every boar on the road within `reach` m of the truck's nose runs; the last piglet stops and stares. How many heard it.
+func scare(reach: float) -> int:
+	var n := 0
+	for a in boars:
+		if a.state in [Boar.WALKS, Boar.STARES] and absf(a.at.x - _truck_m) < reach:
+			a.state = Boar.STARES if a.stray else Boar.BOLTS
+			a.t = 0.0
+			a.stared = true
+			a.hop = 0.0 if a.stray else 1.0
+			n += 1
+			if n == 1:
+				thump.emit(a.pos, "boar_squeal")
+	return n
+
+
+## Somebody is on the road before the truck who would run from the horn.
+func hears(reach: float) -> bool:
+	return boars.any(func(a: Animal) -> bool: return a.state == Boar.WALKS and a.at.x > _truck_m and a.at.x - _truck_m < reach)
 
 
 ## How many got on.
@@ -374,21 +548,22 @@ func riders() -> int:
 	return joggers.filter(func(j: Jogger) -> bool: return j.state in [Jog.LEAPS, Jog.IN]).size()
 
 
+## Somebody ahead will want to get on, or is running beside the truck.
+func asks() -> bool:
+	return joggers.any(func(j: Jogger) -> bool: return j.state in [Jog.JOGS, Jog.LOOKS, Jog.SPRINTS])
+
+
 ## Somebody runs beside the truck and wants to get on.
 func begging() -> bool:
 	return joggers.any(func(j: Jogger) -> bool: return j.state == Jog.SPRINTS)
 
 
-## Whether the town's cars stay away from `p` now: the works and the crossing are empty when the truck gets there.
+## Whether the town's cars stay away from `p` now: the carriageway before the truck is empty, or a rig of 14 m at 84 km/h
+## stands behind the first car at the next lights. Those that come out of the side streets stay, and the other direction.
 func keeps_out(p: Vector2) -> bool:
-	for z in _zones:
-		if _truck_m > z.x - NEAR + BEFORE or _truck_m < z.x - 400.0:
-			continue
-		var a: Array = spot.call(z.x)
-		var b: Array = spot.call(z.y)
-		var from := Vector2(a[0].x, a[0].z)
-		var to := Vector2(b[0].x, b[0].z)
-		if Geometry2D.get_closest_point_to_segment(p, from, to).distance_to(p) < WIDE:
+	for i in _ends.size():
+		if (i + 1) * STRETCH > _truck_m and i * STRETCH < _truck_m + FREE_M \
+				and Geometry2D.get_closest_point_to_segment(p, _ends[i][0], _ends[i][1]).distance_to(p) < WIDE:
 			return true
 	return false
 
@@ -404,6 +579,14 @@ func step(dt: float, car: Node3D, half: Vector2, trailer: Transform3D, tail: flo
 		var v := Vector2(car.vel.x, car.vel.z)
 		for z: float in [tail * 0.35, tail * 0.75]:
 			pile.hit_by(trailer * Vector3(0, 0, z), v, 1.5)
+	_clock += dt
+	while _over < _plates.size() and m > _plates[_over].x + TO_AXLE:
+		_over += 1
+		var on := _plates[_over - 1]
+		if speed > FLIES_AT and m < on.x + TO_AXLE + 12.0 and (on.y == 0.0 or off * on.y > -1.0):
+			bumped.emit()
+	_step_rolls(dt, m, off, trailer)
+	_move_queue(dt)
 	for a in boars:
 		_step_boar(a, dt, m + half.y, off, speed)
 	for j in joggers:
@@ -427,14 +610,15 @@ func _step_boar(a: Animal, dt: float, nose: float, off: float, speed: float) -> 
 	match a.state:
 		Boar.WAITS:
 			if gap < CROSS_AT and gap > 0.0:
-				if a.t == 0.0:
-					said.emit("boars")
 				a.t += dt
 				if a.t > 0.0:
 					a.state = Boar.WALKS
 					a.t = 0.0
 		Boar.WALKS:
 			pace = WALK
+			if not _warned.has(a.row) and gap < SAID_AT and gap > 0.0:
+				_warned[a.row] = true
+				said.emit("boars")
 			if gap < -14.0:  # the rig is past: quick, before the next car
 				a.state = Boar.BOLTS
 			if not a.stared and absf(a.at.y) < 0.4:
@@ -496,12 +680,12 @@ func _step_jogger(j: Jogger, dt: float, m: float, off: float, speed: float, trai
 				j.state = Jog.SPRINTS
 				j.t = 0.0
 		Jog.SPRINTS:
-			j.m += clampf((end + 1.5 - j.m) * 2.0, 0.0, minf(SPRINT, 4.0 + j.t * 8.0)) * dt
+			j.m = minf(j.m + clampf((end + 1.5 - j.m) * 2.0, 0.0, minf(SPRINT, 7.0 + j.t * 12.0)) * dt, j.from + VERGE_M)
 			if absf(j.m - end) < REACH.x and absf(j.off - off) < REACH.y and speed < SLOW:
 				j.start = _pose(j)
 				j.state = Jog.LEAPS
 				j.t = 0.0
-			elif j.t > GIVES_UP_S or end - j.m > 45.0:
+			elif j.t > GIVES_UP_S or end - j.m > BEHIND or j.m >= j.from + VERGE_M and end > j.m + REACH.x:
 				j.state = Jog.OUT_OF_BREATH
 				said.emit("jogger_no")
 		Jog.LEAPS:
@@ -510,7 +694,7 @@ func _step_jogger(j: Jogger, dt: float, m: float, off: float, speed: float, trai
 				hopped_on.emit()
 	if j.state == Jog.LEAPS:
 		var q := clampf(j.t / LEAP_S, 0.0, 1.0)
-		j.pos = j.start.origin.lerp(trailer * Vector3(0.0, 1.0, tail - 0.8), q) + Vector3.UP * sin(q * PI) * 1.6
+		j.pos = j.start.origin.lerp(trailer * Vector3(0.0, 1.0, tail - 0.8), q) + Vector3.UP * sin(q * PI) * 2.6
 	elif j.state != Jog.IN:
 		_put_jogger(j)
 
@@ -548,6 +732,10 @@ func _draw() -> void:
 		var shows := j.state in [Jog.LOOKS, Jog.SPRINTS, Jog.LEAPS]
 		_bubbles.set_instance_transform(i, Transform3D(Basis.IDENTITY if shows else AWAY.basis, j.pos + Vector3.UP * (BUBBLE_UP + 0.25 * absf(sin(j.t * 9.0)))))
 		_jog_mm.set_instance_custom_data(i, Color(tint.r, tint.g, tint.b, RiderModels.alpha(RiderModels.runner_look(j.key), still)))
+	for i in _rolls.size():
+		var gone := _roll_t[i] >= ROLL_S
+		var turn := Basis(Vector3.UP, _clock * 2.4 + _rolls[i].x * 0.05)
+		_roll_mm.set_instance_transform(i, Transform3D(AWAY.basis if gone else turn, _roll_at[i] + Vector3.UP * 0.18 * sin(_clock * 4.0 + _rolls[i].x * 0.2)))
 	for i in _wait_pos.size():
 		var runs := _wait_to[i].is_finite()
 		var there := runs and _wait_pos[i].distance_to(_wait_to[i]) < 0.3

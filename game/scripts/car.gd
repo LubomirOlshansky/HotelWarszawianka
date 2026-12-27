@@ -217,7 +217,7 @@ const BUS_TURN := 0.8
 const BOAR_TRUCK_HALF := Vector2(1.0, 2.6)
 const TOILET_RIG_HALF := Vector2(1.2, 3.4)
 ## What the player drives for a job and doesn't own: no nitro, no underglow, none of the car's own tuning.
-const BORROWED := {"bike": [BIKE_TOP, BIKE_PULL], "ogorek": [BUS_TOP, BUS_PULL], "rajdowka": [27.0, 1.0], "boar_truck": [18.0, 1.0], "toilet_truck": [17.0, 1.0]}
+const BORROWED := {"bike": [BIKE_TOP, BIKE_PULL], "ogorek": [BUS_TOP, BUS_PULL], "rajdowka": [27.0, 1.0], "boar_truck": [18.0, 1.0], "toilet_truck": [25.0, 0.7]}
 ## A rally stage's handling (rally_drive.gd; rally.gd lends it with the car "rajdowka" and takes it back), null: the car's own.
 var rally: RefCounted
 ## Half the collision box, across and along (m): the car's, and the bus's while it is driven. `refitted` says it changed.
