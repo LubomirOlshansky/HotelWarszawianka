@@ -418,6 +418,7 @@
 # `closedrace` runs game/tools/check_closed_race.gd (2026-12-22): the closed courses on the lane graph
 # (the lap's length, no street that leads in or out left open, a barrier on each, the graph as it was
 # afterwards), the ruler of laps and gates, and races of 3 and 7 rivals in Low traffic, all home.
+# `filmstreet` runs game/tools/check_film_street.gd (2026-12-26): every street-level place for reel takes builds.
 # `bustours` runs game/tools/check_bus_tours.gd (2026-12-25): the sightseeing bus's words, ways and three whole
 # tours, a careless one, a lost one and one given up at every stage; `busroutes` runs tools/bake_bus_routes.py
 # --check (data/bus_routes.json is what the map and data/bus_tours.json give).
@@ -2459,6 +2460,7 @@ for s in $want; do
 		boarrush) check boarrush '^check_boar_rush:' --script res://tools/check_boar_rush.gd ;;
 		toiletrun) check toiletrun '^check_toilet_run:' --script res://tools/check_toilet_run.gd ;;
 		closedrace) check closedrace '^check_closed_race:' --script res://tools/check_closed_race.gd ;;
+		filmstreet) check filmstreet '^check_film_street:' --script res://tools/check_film_street.gd ;;
 		raceplanner) check raceplanner '^check_race_planner:' --script res://tools/check_race_planner.gd ;;
 		# The street races on the activity kit (2026-11-14): the real rivals.gd played headless on the real lane graph.
 		rivals) check rivals '^check_rivals:' --quit-after 200000 --script res://tools/check_rivals.gd -- --nosave ;;
