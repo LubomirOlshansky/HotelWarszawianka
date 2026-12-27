@@ -15,6 +15,7 @@ extends RefCounted
 ## rival costs one draw call more, an indicating one another every other half second.
 
 const RaceLine := preload("res://scripts/race_line.gd")
+const Access := preload("res://scripts/access.gd")
 
 ## Brake lights: on from this pull (m/s²: lifting off is not braking) and for BRAKE_HOLD s after,
 ## and while it stands (under STAND m/s).
@@ -198,7 +199,7 @@ static func tick(st: State, d, graph, traits: Dictionary, dt: float) -> void:
 		st._blink_t += dt
 	st._hazard = hazard
 	st._side = side
-	var lit := fmod(st._blink_t, BLINK) < BLINK * BLINK_ON
+	var lit := Access.calm or fmod(st._blink_t, BLINK) < BLINK * BLINK_ON  # (Calm: steady)
 	st.left = lit and (hazard or side < 0)
 	st.right = lit and (hazard or side > 0)
 	# The headlight flash.
@@ -208,7 +209,7 @@ static func tick(st: State, d, graph, traits: Dictionary, dt: float) -> void:
 		st._flash_t = 0.0
 		st.flashes += 1
 	if st._flash_t >= 0.0:
-		st.flash = st._flash_t < FLASH_ON or st._flash_t >= FLASH_ON + FLASH_OFF
+		st.flash = not Access.calm and (st._flash_t < FLASH_ON or st._flash_t >= FLASH_ON + FLASH_OFF)
 		st._flash_t += dt
 		if st._flash_t >= FLASH_ON * 2.0 + FLASH_OFF:
 			st._flash_t = -1.0

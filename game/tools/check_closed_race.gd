@@ -151,7 +151,8 @@ func _run() -> void:
 	if not bench and stands == "":  # `-- --exits`: C6 alone, 10 s
 		await _exits()
 		_caches()
-		_cast()
+		_held_pace()
+	_cast()
 	_bench.close()
 	if _problems == 0:
 		print("check_closed_race: OK (%s)" % " · ".join(_notes))
@@ -859,6 +860,36 @@ func _blocked(c: ClosedCourse) -> void:
 		_expect(r["deep"] < INTO or not how[3], "C5c %s: a rival drove %.1f m2 into the player's car at %s" % [c.id, r["deep"], spot])
 		_expect(r["piled"] < PILE, "C5c %s: two rivals stood in each other for %.1f s, the player's car at %s" % [c.id, r["piled"], spot])
 	_notes.append("6 rivals got by the player's car parked, across and askew in the road")
+
+
+## C5g: the field's pace stands from HOLD of the race on, for good: a player who turns back past it doesn't move it.
+func _held_pace() -> void:
+	const LONG := 1000.0
+	var ring := PackedVector2Array()
+	var metres := PackedFloat32Array()
+	for k in 100:
+		ring.append(Vector2.from_angle(TAU * k / 100.0) * LONG / TAU)
+		metres.append(LONG * k / 100.0)
+	var kept: float = Session.RaceGrade.last
+	var grade := Session.RaceGrade.new()
+	for lap in 2:  # (the second race moves again)
+		Session.RaceGrade.last = Session.RaceGrade.START
+		grade.lay(ring, metres, LONG, 1)
+		var clock := 0.0
+		var at := 0.0
+		while at < LONG * (Session.RaceGrade.HOLD + 0.02):
+			at += 24.0 * DT
+			clock += DT
+			grade.tick(clock, DT, LONG - at, 24.0)
+		var stands: float = grade.now
+		_expect(stands != Session.RaceGrade.START, "C5g: the pace never moved in race %d" % (lap + 1))
+		for step: float in [-20.0, 5.0]:
+			for k in roundi(15.0 / DT):
+				at += step * DT
+				clock += DT
+				grade.tick(clock, DT, LONG - at, absf(step))
+		_expect(at < LONG * Session.RaceGrade.HOLD and grade.now == stands, "C5g: the pace moved from %.3f to %.3f after the player turned back" % [stands, grade.now])
+	Session.RaceGrade.last = kept
 
 
 func _cast() -> void:

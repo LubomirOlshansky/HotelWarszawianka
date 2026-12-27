@@ -15,3 +15,4 @@
 - found: in the view from above, the cars vanish behind the cut-away house at Koszyki's first corner
 - found: from above, the turn sign's pill sits right on the car ahead in a closed race
 - found: when the player stops dead at the Poznańska crossing in front of the field, the rivals queue for about 4 s before they go round
+- found: idea from the code review: a split time against the player's last clean lap when Halina is out of sight in the first race downtown

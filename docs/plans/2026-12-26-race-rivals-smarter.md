@@ -52,7 +52,7 @@ down to walking pace with it: found by the tester); headlights and all indicator
 **G. Into a standing town car** it creeps on out of it: each waited for the other for good.
 
 **H. Lamps seen.** Brake lights, indicators and the flash draw after the post pass (they never showed); a struck rival blinks all
-round. Smaller, on the body and without the road glow in a closed race.
+round. Smaller, on the body and without the road glow in a closed race. With Calm on they burn steady and nothing flashes.
 
 Cut in the review: a grudge after a hit (nobody has measured that players miss it).
 

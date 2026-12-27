@@ -294,6 +294,15 @@ func _flashes() -> void:
 	d.held_up = 30.0
 	_run(st, d, {"indicate": 3.0, "flash": 0.0}, 5.0)
 	_expect(st.flashes == 0 and not st.flash, "a rival that never flashes its headlights did")
+	# With Calm on nothing blinks: a struck rival's indicators burn steady, its headlights stay as they are.
+	var was: bool = RaceSignals.Access.calm
+	RaceSignals.Access.calm = true
+	st = RaceSignals.State.new()
+	st.struck()
+	for k in roundi((RaceSignals.STRUCK_S - 0.1) / DT):
+		RaceSignals.tick(st, d, _graph, traits, DT)
+		_expect(st.left and st.right and not st.flash, "a struck rival blinks with Calm on")
+	RaceSignals.Access.calm = was
 
 
 func _body() -> void:

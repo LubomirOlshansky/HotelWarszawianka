@@ -71,6 +71,7 @@ var _gained := 0.0
 var _was := -1.0
 var _pause := 0.0
 var _sample := 0.0
+var _held := false  # past HOLD once: for good, also when the player turns back
 
 
 ## The rival on the clock's seconds to each metre of a lap, from the road's middle `at` with `m` metres to each point.
@@ -85,6 +86,7 @@ func lay(at: PackedVector2Array, m: PackedFloat32Array, length: float, laps: int
 	_was = -1.0
 	_pause = 0.0
 	_sample = 0.0
+	_held = false
 	var n := at.size()
 	var v := PackedFloat32Array()
 	v.resize(n)
@@ -125,6 +127,7 @@ func tick(clock: float, dt: float, left: float, v: float) -> void:
 	var at := _total - left
 	var was := _was
 	_was = at
+	_held = _held or at > _total * HOLD
 	if clock < FROM or was < 0.0 or not is_finite(left):
 		return
 	_pause -= dt
@@ -140,7 +143,7 @@ func tick(clock: float, dt: float, left: float, v: float) -> void:
 		_marks.append(Vector2(_counted, _gained))
 		while _marks.size() > 2 and _counted - _marks[1].x > WINDOW:
 			_marks.pop_front()
-	if at > _total * HOLD or _counted < 4.0:
+	if _held or _counted < 4.0:
 		return
 	var whole := _gained / _counted
 	var from := _marks[0]
