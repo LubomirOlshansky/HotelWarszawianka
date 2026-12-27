@@ -165,8 +165,7 @@ func _build() -> void:
 	_car_name = hud._label(20.0, UiKit.INK)
 	_car_name.name = "car_name"
 	_car_name.add_theme_font_override("font", UiKit.font_for(700))
-	_car_name.clip_text = true
-	_car_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiKit.shrinks(_car_name, UiKit.T_BODY, pt)
 	names.add_child(_car_name)
 	_title_en = hud._label(UiKit.T_FINE, hud.SUB)
 	_title_en.text = garage.STREET
