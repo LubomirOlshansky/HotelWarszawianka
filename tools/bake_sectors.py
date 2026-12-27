@@ -197,6 +197,10 @@ SITE_AREAS = [
     (-781.0, 719.0, -770.0, 735.0),  # marszalkowska_87 footprint has no OSM building
     (-746.0, 821.0, -742.0, 825.0),  # marszalkowska_85, unnamed outline 1567
     (-798.0, 833.0, -795.0, 836.0),  # wspolna_47, unnamed outline 416
+    (126, -1112, 244, -1003), (254, -1043, 385, -918),  # bulwar_kopernik
+    (253, -1067, 333, -990),  # statki_powisle, including the suppressed boat outline
+    (781.0, -448.0, 884.0, -289.0), (869.0, -309.0, 972.0, -172.0),  # bulwar_solec
+    (846.0, -378.0, 949.0, -228.0),  # barki_solec
     (-1563.0, 762.0, -1555.0, 770.0), (-1554.0, 792.0, -1546.0, 800.0),  # jerozolimskie_83
     (-1080.1, 582.5, -1078.1, 584.5),  # jerozolimskie_53 (landmarks/jerozolimskie.gd)
     (-1067.0, 585.5, -1065.0, 587.5),  # jerozolimskie_53 (landmarks/jerozolimskie.gd)

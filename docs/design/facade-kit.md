@@ -88,6 +88,7 @@ the spec.
 | `kit_window_grid(u0, u1, bays, sills, h, style, trim, glass, hw, skip := [])` | a window in every bay (bay centres evenly between u0 and u1) on every sill height in `sills`; `h` a float or one per sill; `skip` holds `Vector2i(bay, floor)` to leave out. Returns the bay centres | bays × floors windows |
 | `kit_panes(cols, rows, w, h, glass, proud := 0.05, lights := true)` | flat panes with no surround, one quad each (`cols` u centres, `rows` sill heights). Set `lights` false for glazing that stays dark at night | 2 each |
 | `kit_paired_panes(cols, rows, w, h, glass)` | two bare panes in each courtyard bay, with the same night rank for both leaves and grouping by `kit_flat` | 4 per bay and row |
+| `kit_raked_pane(a, b, c, d, y0, y1, out, col)` | one leaning panel (`a`, `b` at the foot, `c`, `d` at the top) with the facade UVs, so raked pavilion glass and chamfered glass corners light up at night | 2 |
 | `kit_shop_bay(u, y0, y1, hw, trim, glass)` | a ground-floor opening: dark glass from y0 to y1 and a lintel band over it | 20 |
 | `kit_shop_awning(u, y, hw, cloth)` | the sloping blind from `kit_shopfront`, also available for standalone recessed or lit panes | 2 |
 | `kit_shop_pane(u, y0, y1, hw, joinery, glass, room := none, transom := false)` | one shop window or glass door: flat joinery and one pane, dark inside at night; an opaque `room` glows behind it from dusk to dawn (a bar's amber, a club's violet). An optional transom sits across the upper third. | 4, +2 room, +2 transom |

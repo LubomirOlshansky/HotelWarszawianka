@@ -47,6 +47,7 @@ barka_rzeczna
 barka_wieczor
 barka_wirek
 barka_zanurzenie
+barki_solec
 batalion_kilinski
 bazar
 bazar_polna
@@ -394,7 +395,11 @@ brzeska_west_south
 brzozowa_ogrody
 brzozowa_skarpa
 brzozowski
+bulwar_kopernik
 bulwar_plac
+bulwar_solec
+bulwar_stone_a
+bulwar_stone_b
 bulwar_syrenka
 bulwar_syrenka_bary
 bulwary_bary
@@ -2036,6 +2041,7 @@ stara_buw
 stary_dom_poselski
 starzynski
 staszic
+statki_powisle
 stolowka_pw
 stratos
 strzelnica_legia

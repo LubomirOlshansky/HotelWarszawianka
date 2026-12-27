@@ -711,6 +711,9 @@ func _check_through(key: Vector2i) -> void:
 			drive.rides.append([Vector2(p[i], p[i + 1]), Vector2(p[i + 2], p[i + 3]), clampf(float(f.get("w", 2.4)), 1.0, 30.0) * 0.5])
 	for flight: Array in SITE_FLIGHTS:
 		drive.rides.append(flight)
+	for sk: Dictionary in runtime._sunk:
+		if sk.get("style") in ["stair", "seats"]:
+			drive.ride_rings.append(sk["ring"])
 	for g: Dictionary in drive.find(key, file.get("roads", [])):
 		var at: Vector2 = g["at"]
 		var box: Rect2 = g["box"]

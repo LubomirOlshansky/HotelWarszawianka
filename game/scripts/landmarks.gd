@@ -308,6 +308,24 @@ const INFO := {
 	"motel_one": ["Motel One Warsaw-Chopin",
 			"Hotel przy Tamce naprzeciwko muzeum Chopina.",
 			"A hotel on Tamka opposite the Chopin Museum."],
+	"bulwar_kopernik": ["Bulwar przy Koperniku",
+			"Kamienny stok przy muzeum i dwa zejścia nad Wisłę.",
+			"A stone bank by the museum and two levels of riverside steps."],
+	"statki_powisle": ["Statki na Powiślu",
+			"Za czerwonym statkiem nocą błękitna linia okala pokład barki.",
+			"Beyond the red ship, a blue line circles the barge at night."],
+	"bulwar_stone_a": ["Nabrzeże pod mostem",
+			"Pod mostem schodzą ku rzece dwa poziomy kamiennych nabrzeży.",
+			"Two stone quays step down to the river under the bridge."],
+	"bulwar_stone_b": ["Bulwary przy kładce",
+			"Zielone schody i kamienny łuk nad przejściem pod jezdnią.",
+			"Planted steps and a stone arch over the passage under the road."],
+	"bulwar_solec": ["Schodki na Solcu",
+			"Sześć rzędów kamiennych siedzeń między mostem kolejowym a mostem Poniatowskiego.",
+			"Six rows of stone seats between the railway bridge and Poniatowski Bridge."],
+	"barki_solec": ["Barki na Solcu",
+			"Dwie barki i czerwony holownik. Wieczorem nad pokładem zapalają się żarówki.",
+			"Two barges and a red tug. At dusk a string of bulbs lights up over the deck."],
 	"bulwar_plac": ["Wodny plac zabaw na bulwarach",
 			"Kamienny sum i fontanny z chodnika. Ławica obok pływa w piasku.",
 			"A stone catfish and pavement jets. The shoal next door swims in sand."],
@@ -2495,7 +2513,10 @@ var info: Array[Dictionary] = []
 ## another part, landmarks.gd or the game reads in shared.gd (tools/check_architecture.py checks
 ## all three).
 const PARTS: Array[String] = [
+	"bulwar_stone",
+	"bulwar_kopernik",
 	"bulwar_plac",
+	"bulwar_solec",
 	"centre",
 	"churches",
 	"fronts",
@@ -3151,6 +3172,7 @@ func _find_sites() -> void:
 	# The boulevard from Most Świętokrzyski to the railway bridge (2026-12-23, spec bulwar_syrenka.md): the long
 	# steps, the river wall, the plaza's masts, the barges and the bars.
 	_run(&"_find_bulwar_syrenka", [])
+	_run(&"_find_bulwar_solec", [])
 	# Pawilon 512 (2026-12-18, spec docs/landmarks/specs/pawilon_512.md): the rammed-earth riverside pavilion.
 	_run(&"_find_pawilon_512", [])
 	# The boulevards, phase C (2026-11-19): the dance pavilion with Palomka, the bar barges.
@@ -3313,6 +3335,8 @@ func _find_sites() -> void:
 	_add_site("motel_one", [_landmark("Motel One Warsaw-Chopin")])
 	# Wybrzeże Kościuszkowskie's blocks across Skwer Cubryny (2026-12-10, the Pawilon reel).
 	_run(&"_find_wk_blocks", [])
+	_run(&"_find_bulwar_stone", [])
+	_run(&"_find_bulwar_kopernik", [])
 	_run(&"_find_bulwar_plac", [])
 	_run(&"_find_wk_back", [])
 	_run(&"_find_foksal_palace_and_library", [])
@@ -5011,6 +5035,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"punkt_widokowy":
 				_id = 0  # a ground-level plaza: no card, not on the picking grid
 				_run(&"_build_punkt_widokowy", [s])
+			"bulwar_solec":
+				_run(&"_build_bulwar_solec", [s])
+			"barki_solec":
+				_run(&"_build_barki_solec", [s])
 			"bulwar_syrenka":
 				_id = 0  # ground-level steps and walls: no card, not on the picking grid
 				_run(&"_build_bulwar_syrenka", [s])
@@ -5042,6 +5070,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_ostrogski", [s])
 			"motel_one":
 				_run(&"_build_motel_one", [s])
+			"bulwar_stone_a", "bulwar_stone_b":
+				_run(&"_build_bulwar_stone", [s])
+			"bulwar_kopernik":
+				_run(&"_build_bulwar_kopernik", [s])
+			"statki_powisle":
+				_run(&"_build_statki_powisle", [s])
 			"bulwar_plac":
 				_run(&"_build_bulwar_plac", [s])
 			"wk_blocks_a":

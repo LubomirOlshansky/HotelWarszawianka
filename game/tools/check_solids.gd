@@ -349,6 +349,9 @@ const TOTAL := 43589
 ## 2026-12-27 the houses behind Aleje, Centralna to Marszałkowska (street sets nowogrodzka_zachod and wspolna, landmarks/
 ## aleje_*.gd), all in (-2, 1): clean rings in place of LoD2 runs: lod2 -3958, landmarks +1475, pocket -204, small
 ## buildings -8: 42132 → 39437 (-2695), `--record` with and without them (TOTAL not measured again).
+## 2026-12-27 the left bank's boulevards (#2222), in (1, -1) and (2, -1): quay walls, rails, seat ends and the moored
+## barges by Kopernik and on Solec stop a car, their mapped wall lines go (city_barriers.gd SITE_WALLS):
+## 42132 → 42262 (+130), this check's own count on the branch; CI's fresh bake compares the paths.
 const TOTAL_TYPED := 49458
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken

@@ -118,6 +118,14 @@ RIDE_BELOW, SMASH_BELOW = 0.6, 1.2
 # --- the hand lists the wall builder keeps today (game/scripts/city_barriers.gd), by a line's first
 # point. They stay there until the builder reads `ty`; --selftest checks these copies against it.
 SITE_WALLS = [
+    # the Vistula boulevards' quay walls, handrails and stone stairs: their sites (bulwar_kopernik, bulwar_stone)
+    ((263.6, -1024.0), ""), ((237.3, -1010.9), ""), ((-366.9, -1641.8), ""), ((-315.2, -1542.0), ""),
+    ((-63.9, -1275.9), ""), ((-126.13, -1339.79), ""), ((-253.9, -1475.6), ""), ((-100.0, -1350.3), ""),
+    ((-152.6, -1409.5), ""), ((-232.0, -1494.4), ""), ((-253.4, -1524.3), ""), ((-298.4, -1534.0), ""),
+    ((-250.3, -1511.4), ""), ((-293.74, -1570.84), ""), ((-358.4, -1659.3), ""), ((-307.1, -1580.05), ""),
+    ((-296.45, -1565.77), ""), ((-19.4, -1244.2), ""), ((-5.7, -1232.3), ""), ((-305.81, -1580.95), ""),
+    ((-295.33, -1566.56), ""), ((-232.18, -1455.62), ""), ((-231.3, -1494.3), ""), ((-301.9, -1582.2), ""),
+    ((-291.94, -1568.92), ""), ((-222.3, -1484.2), ""), ((-291.44, -1572.44), ""),
     ((-210.5, -650.9), ""),  # the UW escarpment: OSM's grey 2 m wall, left out under the brick wall (uw_skarpa)
     ((-1639.7, -1217.3), ""),
     ((552.3, -686.7), ""),  # the Syrenka's basin wall on Powiśle, built by its site (syrenka_powisle)
@@ -1595,7 +1603,7 @@ def selftest():
     check("sweep second run", fix_types(d2, None, types=want_types).startswith("v2 fixes: already applied"), True)
     # v7 (2026-12-03): the low hard lines break, unless a hazard, a hazard's type, a site's look or
     # another thread's box or id keeps them; OSM's own `h` is not read; a second run changes nothing
-    zx, zz = SITE_WALLS[3][0]   # a styled site wall (Plac Zamkowy's balustrade_white)
+    zx, zz = next(pt for pt, style in SITE_WALLS if style)   # a styled site wall (Plac Zamkowy's balustrade_white)
     d5 = {KEY: {"v": VERSION - 1}, "lines": [
         typed("wall", [0, 0, 20, 0], "wall_plaster", "context", "H", hs=1.2),           # a yard wall at 1.2 m: S
         typed("fence", [0, 10, 20, 10], "rail_tram", "tag", "H", hs=1.15),             # a tram bed's railing: S
