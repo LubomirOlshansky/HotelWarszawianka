@@ -511,6 +511,8 @@ func _check_fields(lines: Dictionary) -> void:
 
 
 func _check_words(lines: Dictionary) -> void:
+	var sign: Array = preload("res://scripts/dialogue.gd").words("street_records", "sign")
+	_expect(sign == ["FOTORADAR", "SPEED CAMERA"], "the lens sign uses a generic bilingual parody label")
 	var deny := _denylist()
 	var world: Array[String] = ["FROGS", "24", "M", "HOT DOG GRATIS! · FREE HOT DOG!"]
 	for id: String in Storefronts.VENUES:

@@ -349,6 +349,7 @@ streamrace           smoke
 streetdetails        quick
 streetmesh           roads
 streetpass           quick
+streetrecords        quick
 streets              roads
 strikerlift          quick
 stuckoffer           quick

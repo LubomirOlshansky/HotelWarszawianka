@@ -550,6 +550,11 @@ var crash_note_flag := false
 ## --free: free roam (loop 2e: no call card at the start anyway; the first call then comes in
 ## 90 s into play instead of 60).
 var free_roam := false
+## --street-records=off disables timing and FOTORADAR. The log mode prints camera positions.
+var street_records := true
+var street_records_log := false
+## --record-drive=tamka|marsz|swiet|aleje drives the block and prints the outcomes.
+var record_drive := ""
 ## Loop 2e: the first rescue call comes in after this many seconds of play (--call-in=S;
 ## missions.gd FIRST_CALL by default); --style= wins over the saved settings.
 var call_in := -1.0
@@ -756,7 +761,7 @@ static func _is_wednesday(ymd: int) -> bool:
 ## as a release build always does (its list is empty, release.gd). `check_dev_flags` checks this
 ## list against every harness call's tests in main.gd.
 func wants_harness() -> bool:
-	return opening_drive or street_report or place_pass != "" or traffic_census or lorry_here or bench or probe or cam_log or lineup or traffic_lamps != "" or teleport_test or quest_quit_flag >= 0.0 \
+	return opening_drive or record_drive != "" or street_report or place_pass != "" or traffic_census or lorry_here or bench or probe or cam_log or lineup or traffic_lamps != "" or teleport_test or quest_quit_flag >= 0.0 \
 			or contacts_to != "" or tram_watch >= 0 or _water_test_at != Vector2.INF \
 			or not clicks.is_empty() or not drags.is_empty() or not stops.is_empty() or not _spots.is_empty() \
 			or _pass_kind != "" or m._soak_minutes > 0.0 or not m.shots.is_empty() or m.cam_test != "" \
@@ -773,7 +778,15 @@ func parse_with(args: PackedStringArray) -> void:
 		expanded.append("--street-report")
 	expanded.append_array(args)
 	for arg in expanded:
-		if arg == "--traffic-census":
+		if arg == "--street-records=off":
+			street_records = false
+		elif arg == "--street-records=log":
+			street_records_log = true
+		elif arg.begins_with("--record-drive="):
+			var route := arg.trim_prefix("--record-drive=")
+			if route in ["tamka", "marsz", "swiet", "aleje"]:
+				record_drive = route
+		elif arg == "--traffic-census":
 			traffic_census = true
 		elif arg == "--street-geometry-only":
 			street_geometry_only = true

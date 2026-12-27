@@ -42,6 +42,8 @@ func _go() -> void:
 	_street_moments(d.get("street_moments", {}))
 	_asks()
 	_tours()
+	_expect(Pacer.num("street_records", "unsafe") == 5.0 and Pacer.num("street_records", "receipt_life") >= 8.0,
+			"road reaction and receipt timing")
 	_unused(d)
 	for e: String in Pacer.errors:
 		_fails.append("pacer: " + e)

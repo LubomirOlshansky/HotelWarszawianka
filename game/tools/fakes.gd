@@ -1294,7 +1294,7 @@ class Walkers extends Node3D:
 		return footway
 
 	## How many walkers it startled: none here.
-	func startle(_at: Vector2, _r: float, _run := 0.0) -> int:
+	func startle(_at: Vector2, _r: float, _run := 0.0, _level := INF) -> int:
 		startled += 1
 		return 0
 
@@ -1302,7 +1302,7 @@ class Walkers extends Node3D:
 	var leaps := 0
 	var leap_answer := 0
 
-	func leap(_at: Vector2, _dir: Vector2, _r: float) -> int:
+	func leap(_at: Vector2, _dir: Vector2, _r: float, _related := false, _level := INF) -> int:
 		leaps += 1
 		return leap_answer
 

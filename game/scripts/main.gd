@@ -220,7 +220,6 @@ const DEV_HARNESS := "res://scripts/dev_harness.gd"
 var camera_pitch := -FollowCamera.DEFAULT_PITCH
 ## A --furniture= specimen run keeps each turntable camera's own pitch (set by dev_harness.gd).
 var specimen_pitch := false
-const CAMERA_DISTANCE := 500.0
 ## Height of the view in metres (orthographic size): wide enough to read the city.
 ## Also written by a command-line flag (dev_flags.gd).
 var base_size := FollowCamera.DEFAULT_SIZE
@@ -401,6 +400,7 @@ var _stuck_offer: StuckOffer
 var _hints_t := 0.0
 ## The beta's anonymous play stats (play_stats.gd, docs/STATS.md): it listens to the systems' signals.
 var play_stats: PlayStats
+var street_records: Node
 static var _stats_launch := PlayStats.Launch.new()  # New Game reloads this scene in the same process.
 var _keep := QualityKeep.new()  # perf thread: manual levels kept, Experimental saved (quality_keep.gd)
 var tape: Tape
@@ -1946,6 +1946,7 @@ func _build_world() -> void:
 	await LoadYield.tick("_build_wellness")
 	_build_first10()
 	_build_crash_scenes()
+	street_records = preload("res://scripts/street_records.gd").make(self)
 	await LoadYield.tick("_build_crash_scenes")
 	_build_play_stats()
 	await _load_mark(0.99)
@@ -2926,7 +2927,7 @@ func _build_play_stats() -> void:
 			{"platform": OS.get_name(), "lang": Lang.code, "quality_tier": Tiers.name_of(quality),
 			"controls": controls.scheme, "test_device": settings.test_device})
 	play_stats.watch({"wallet": wallet, "car": car, "is_flying": func() -> bool: return flying, "activities": activities, "stories": stories,
-			"boot_ms": Boot.title_ms, "title": title, "hud": hud, "hints": hints, "pinned": func() -> bool: return not quest_pin.is_empty(),
+			"street_records": street_records, "boot_ms": Boot.title_ms, "title": title, "hud": hud, "hints": hints, "pinned": func() -> bool: return not quest_pin.is_empty(),
 			"police": police, "first10": first10, "tajny": tajny, "districts": districts, "egg_book": egg_book, "napkin": napkin, "garage": garage, "roof_tricks": roof_tricks,
 			"heli": heli, "radio": radio, "boat_race": boat_race, "venues": venues, "streamer": streamer, "panel": hud.settings_panel, "settings": settings, "fcam": fcam, "governor": governor, "save_note": wallet.load_note, "look": func() -> Array: return [Tiers.name_of(quality), view.stretch_shrink, _cap]})
 
@@ -3058,16 +3059,20 @@ func _build_buses(data: Dictionary, world: Node3D) -> void:
 
 ## The crash scenes (crash_scenes.gd) on the traffic's lane graph, with the police's cars and the
 ## pedestrians' scene figures. None with --no-traffic or --crash=0. (place_scenes.gd: not its flag.)
+## Whether the driver's camera shows `at` as seen from `from` (the street scenes keep their changes out of sight).
+func _driver_sees(at: Vector3, from: Vector3) -> bool:
+	return fcam.shows(map, cam.global_transform.basis, cam.size, from, at, settings.ghost_scale)
+
+
 func _build_crash_scenes() -> void:
-	var driver_sees := func(at: Vector3, from: Vector3) -> bool: return fcam.shows(map, cam.global_transform.basis, cam.size, from, at, settings.ghost_scale)
-	place_scenes = PlaceScenes.make(_build_ctx(), self, walkers, driver_sees) as PlaceScenes
+	place_scenes = PlaceScenes.make(_build_ctx(), self, walkers, _driver_sees) as PlaceScenes
 	if traffic == null or flags.crash_flag == "0":
 		return
 	crash_scenes = CrashScenes.new()
 	crash_scenes.install(_build_ctx())
 	crash_scenes.guide = target_route
 	crash_scenes.walkers = walkers
-	crash_scenes.pavement.join(walkers, soft_things, crowds, traffic, wet_streaks, driver_sees)
+	crash_scenes.pavement.join(walkers, soft_things, crowds, traffic, wet_streaks, _driver_sees)
 	# Road life stage 3, "Pan wolny?!": a taxi check's passenger asks Łuber for the ride.
 	crash_scenes.stranded = func(at: Vector2) -> bool: return rides != null and rides.offer_stranded(at)
 	crash_scenes.stranded_on = func() -> bool: return rides != null and rides.stranded_on()
@@ -4729,7 +4734,7 @@ func _fill_map_list(entries: Array) -> void:
 	var f := {"car": here, "entries": entries, "jobs": wallet.jobs if wallet != null else {},
 			"now": entries[0] if not entries.is_empty() and str(entries[0]["action"]) == Lines.NOW else {},
 			"friends": first10 == null or first10.friends_open(), "steps": [], "stories": [],
-			"chairs": chairs.book_facts() if chairs != null else {}, "rally": QuestBook.rally_facts(wallet), "play_now": not First10.first_win_due(wallet) and _teleport_refusal().is_empty()}
+			"chairs": chairs.book_facts() if chairs != null else {}, "street_records": street_records.book_facts() if street_records != null else {}, "rally": QuestBook.rally_facts(wallet), "play_now": not First10.first_win_due(wallet) and _teleport_refusal().is_empty()}
 	var by_group := {}
 	for e: Dictionary in entries:
 		if str(e["action"]) != Lines.NOW:
@@ -5399,7 +5404,7 @@ func _hints_frame(dt: float) -> void:
 			"tow_call": activities.needs_heli(), "tesla_next": activities.opening_settled() and ev_tow != null and ev_tow.story_next(wallet.intro, wallet.jobs),
 			"declined": tajny != null and tajny.declines > 0, "invited": first10 != null and first10.invites(), "flew": flying and heli.speed() > 3.0, "climbed": flying and absf(heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
 			"land_near": person != Vector3.INF and Vector2(person.x - heli.global_position.x, person.z - heli.global_position.z).length() < Hints.LAND_NEAR}
-	hints.tick(_hints_t, f, hud)
+	hints.tick(_hints_t, f, hud, street_records)
 	_hints_t = 0.0
 	if hints.dirty:
 		hints.save_to(wallet.intro)
@@ -7089,7 +7094,7 @@ func _update_camera(dt: float) -> void:
 
 	var vsize := _view_size * (boat_race.view_k(dt) if boat_race != null and not flying else 1.0)  # the nitro's wider view
 	cam_focus = boat_race.frame_focus(cam_focus, focus, basis, vsize) if boat_view else cam_focus
-	var distance := maxf(CAMERA_DISTANCE, vsize * 1.6)
+	var distance := maxf(FollowCamera.CAMERA_DISTANCE, vsize * 1.6)
 	var view_xf := Transform3D(basis, _snap_to_pixels(cam_focus, basis, vsize) + basis.z * distance)
 	var cinematic := moments != null and moments.frame(view_xf, _view_size, dt)
 	if cinematic:
@@ -7103,7 +7108,7 @@ func _update_camera(dt: float) -> void:
 			boat_race.shake_cam(cam, vsize)
 		if crash_fx != null and not flying and (boat_race == null or not boat_race.boating()): crash_fx.shake_cam(cam, vsize)
 	var driving := not cinematic and not flying and not top_down and (boat_race == null or not boat_race.boating())
-	cam.far = _camera_far(maxf(CAMERA_DISTANCE, cam.size * 1.6), size, driving)
+	cam.far = _camera_far(maxf(FollowCamera.CAMERA_DISTANCE, cam.size * 1.6), size, driving)
 	if driving and lens:
 		eyes.place(cam, sun, car, fcam.mode, cam_yaw, quality, dt, map)
 
@@ -7143,7 +7148,7 @@ func _update_free_camera() -> void:
 		pitch = minf(camera_pitch, 35.0)  # Use the specimen camera's requested angle, including upward views.
 	var sp := sin(deg_to_rad(maxf(absf(pitch), 5.0)))
 	var cp := cos(deg_to_rad(pitch))
-	var dist := maxf(CAMERA_DISTANCE, (0.5 * _view_size * cp + FREE_CAM_CLEAR) / sp)
+	var dist := maxf(FollowCamera.CAMERA_DISTANCE, (0.5 * _view_size * cp + FREE_CAM_CLEAR) / sp)
 	var xf := FollowCamera.free_view(focus, cam_yaw, pitch, _view_size, dist)
 	cam.size = _view_size
 	cam.global_transform = Transform3D(xf.basis, _snap_to_pixels(xf.origin, xf.basis, _view_size))
@@ -7201,7 +7206,7 @@ func _camera_far(distance: float, size: float, driving := false) -> float:
 	var low := FAR_MARGIN + above / sin(deg_to_rad(maxf(absf(pitch), 5.0)))
 	# The widest this zoom gets: the car's view at top speed, the helicopter's as it is.
 	var widest := maxf(cam.size, size if flying else fcam.widest(base_size, top_down))
-	return cam.near + fcam.shadow_depth(cam.size, widest, aspect, pitch, distance, CAMERA_DISTANCE, low, driving)
+	return cam.near + fcam.shadow_depth(cam.size, widest, aspect, pitch, distance, FollowCamera.CAMERA_DISTANCE, low, driving)
 
 
 const STOP_DRAWS := 24

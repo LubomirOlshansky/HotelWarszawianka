@@ -761,7 +761,10 @@ var _wait_spots := {}
 var _taken := {}
 ## Loop couriers: the car's velocity on the ground and its speed (km/h), read once a step.
 var _car_v := Vector2.ZERO
+signal person_disturbed
+
 var _car_kmh := 0.0
+var _car_level := INF
 var _runners: Array[Mover] = []
 var _docks: Array[Dictionary] = []
 var _zones: Array[Vector2] = []
@@ -3148,6 +3151,7 @@ func _move(dt: float) -> void:
 		ahead = Vector2(v.x, v.z) * MOVE_TICK * 2.0
 		_car_v = Vector2(v.x, v.z)
 	_car_kmh = float(veh[1]) if veh.size() > 1 else 0.0
+	_car_level = (veh[0] as Vector3).y
 	_car_long = Vector2.ZERO
 	if _car_half.y > CAR_HALF.y and veh.size() > 3:
 		var car_yaw := float(veh[3])
@@ -3383,6 +3387,7 @@ func _dodge_step(m: Mover, car2: Vector2) -> void:
 		return
 	var d := dodge(gap, _room(m))
 	m.dodge = d
+	_note_person(m)
 	var sc := m.kd == SCOOT_K
 	if sc:
 		scoot_dodges += 1
@@ -3440,6 +3445,7 @@ func _near_miss(m: Mover) -> void:
 func _clear_mover(m: Mover, kd: int, car2: Vector2, ahead: Vector2, count := true) -> void:
 	var p := m.p2
 	var pd2 := p.distance_squared_to(car2)
+	var displaced := false
 	if pd2 < _reach2 or (kd == DOG_K and m.d2.distance_squared_to(car2) < _reach2):
 		# The walker's shove moves the dog too: twice round settles both.
 		for k in 3:
@@ -3447,6 +3453,7 @@ func _clear_mover(m: Mover, kd: int, car2: Vector2, ahead: Vector2, count := tru
 			var cleared := clear_of_car(q, car2, ahead, _car_long)
 			var moved := cleared != q
 			if moved:
+				displaced = true
 				var dq := cleared - q
 				m.shove += dq
 				m.p2 = cleared
@@ -3465,6 +3472,8 @@ func _clear_mover(m: Mover, kd: int, car2: Vector2, ahead: Vector2, count := tru
 					moved = true
 			if not moved:
 				break
+	if displaced:
+		_note_person(m)
 	if count and not m.near and pd2 < 100.0:
 		m.near = true
 		if kd == DOG_K:
@@ -4633,7 +4642,10 @@ func _scoot_tick(eye: Vector2, veh: Array, step: float) -> void:
 			var dir := m.udir * m.dir
 			if walkers != null and m.vis:
 				var r := LEAP_R if m.pset == "foot" else LEAP_R_EDGE
-				var n := int(walkers.leap(m.p2 + dir * LEAP_AHEAD, dir, r))
+				var related := ground and m.p2.distance_squared_to(car2) < 64.0 \
+						and absf(m.p3.y - vp.y) <= Pedestrians.DIVE_LEVEL \
+						and (m.dodge != DODGE_NONE or m.bump > 0.0 or m.boost > 0.0)
+				var n := int(walkers.leap(m.p2 + dir * LEAP_AHEAD, dir, r, related, m.p3.y))
 				if n > 0:
 					scoot_leaps += n
 					var encounter := ""
@@ -4965,6 +4977,11 @@ static func bump_down(e: float) -> bool:
 
 ## Fun drives lane C: rider m bumped by the car at `car2`: he stops where he is (out of a dodge, a
 ## hop, a wheelie or an overtake) and tips away from the car's side.
+func _note_person(m: Mover) -> void:
+	if absf(m.p3.y - _car_level) <= Pedestrians.DIVE_LEVEL:
+		person_disturbed.emit()
+
+
 func _bump(m: Mover, car2: Vector2) -> void:
 	m.bump_all = DUO_T if m.kd == SCOOT_K and m.shape == SC_DUO else BUMP_T
 	m.bump = m.bump_all
@@ -4978,6 +4995,7 @@ func _bump(m: Mover, car2: Vector2) -> void:
 		m.v = m.boost
 		m.boost = 0.0
 	bumps += 1
+	_note_person(m)
 	if m.kd == SCOOT_K:
 		_seen_sc = true
 		_scoot_exposure(m, &"scooter_bump", m.bump_all, true)

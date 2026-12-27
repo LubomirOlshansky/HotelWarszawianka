@@ -15323,23 +15323,26 @@ func _mark_crowns() -> void:
 				_crown[at + 1] = maxi(_crown[at + 1], hi)
 
 
-## Whether a tree crown hangs over the ground point (x, z), so its trunk may stand there: the prebuilt city
-## keeps no list of the trees, only this grid (pavement_scenes.gd keeps its stage off it).
-func crown_over(x: float, z: float) -> bool:
+func _crown_cell(x: float, z: float) -> int:
 	var i := floori((x - _roof_x0) / ROOF_CELL)
 	var j := floori((z - _roof_z0) / ROOF_CELL)
-	return i >= 0 and j >= 0 and i < _roof_nx and j < _roof_nz and not _crown.is_empty() \
-			and _crown[(j * _roof_nx + i) * 2] != 0
+	if i < 0 or j < 0 or i >= _roof_nx or j >= _roof_nz or _crown.is_empty():
+		return -1
+	return (j * _roof_nx + i) * 2
+
+
+## Whether a tree crown hangs over this ground point, so its trunk may stand there.
+func crown_over(x: float, z: float) -> bool:
+	var at := _crown_cell(x, z)
+	return at >= 0 and _crown[at] != 0
 
 
 ## Whether a tree crown fills the point (x, y, z) (the crown grid, `_mark_crowns`): its cell lies under
 ## a crown whose band (base to top) holds y. follow_camera.gd `covered` asks it along the view ray.
 func crown_covers(x: float, y: float, z: float) -> bool:
-	var i := floori((x - _roof_x0) / ROOF_CELL)
-	var j := floori((z - _roof_z0) / ROOF_CELL)
-	if i < 0 or j < 0 or i >= _roof_nx or j >= _roof_nz or _crown.is_empty():
+	var at := _crown_cell(x, z)
+	if at < 0:
 		return false
-	var at := (j * _roof_nx + i) * 2
 	var lo := _crown[at]
 	return lo != 0 and y >= CROWN_Y0 + lo * CROWN_STEP and y <= CROWN_Y0 + _crown[at + 1] * CROWN_STEP
 
@@ -16478,7 +16481,8 @@ func _build_street_furniture() -> void:
 				1.0 if own else 0.0, float(cell.x), float(cell.y), float(slot)])
 
 
-## Street-lamp heads, and the light they give off at night (linear; alpha = halo brightness).
+## Street shelter roof in the prop's local X/Z plane.
+const SHELTER_FOOTPRINT := Rect2(-2.15, -0.90, 4.3, 1.95)
 ## The landmarks loop: the shelter's poster box faces (an orange poster over a cream band),
 ## lit at night in SHELTER_GLOW through the street lamps' fixture.gdshader.
 const SHELTER_POSTER := [Color("#e8603f"), Color("#f1e7cf")]

@@ -53,6 +53,8 @@ const OLD_START_VIEW := 40.0
 ## more than the car (the boat race's rings) counts from this at the closest: the steps under it are
 ## for driving.
 const SHARED_LEAST := 35.0
+## Minimum distance to the orthographic follow camera, in metres.
+const CAMERA_DISTANCE := 500.0
 ## The helicopter's own zoom (build 20 plan, F's B20-13 with Astra's warning): it was the car's zoom
 ## × 1.79, so a 40 m start would have flown a 71 m view and shown even less city from the air. Now
 ## it starts at HELI_START (65 m × 1.79: what a new player flew before build 20) and the zoom
