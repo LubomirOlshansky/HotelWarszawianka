@@ -14,6 +14,7 @@ const KNOCK := 2.25  ## and takes it with her
 const TAKEOFF := 2.45  ## while the camera is still tipping over
 const UP_THERE := 7.0  ## the panorama is reached
 const EYE_H := 0.62  ## the lens above the deck: a boar's own height
+const LAST := 9.0  ## the show is over; `take` in the reel's file ends before it
 const PIGLETS := 5
 
 var spec: Dictionary = {}
@@ -33,8 +34,9 @@ func setup(d: Dictionary, map: Node) -> void:
 	process_priority = 100  # after the game's own camera
 
 
+## The seconds a film draws before its first picture stand still at the start, so the bridge is loaded by then.
 func pose(t: float) -> void:
-	_t = t
+	_t = t if t < LAST else 0.0
 
 
 func _ground(x: float, z: float) -> float:
@@ -132,7 +134,7 @@ func _move_herd(origin: Vector3, h: Vector3) -> void:
 	for i in 1 + PIGLETS:
 		var kind: int = BoarModels.SOW if i == 0 else BoarModels.PIGLET
 		var scale := 0.95 if i == 0 else 0.72
-		var off: float = 0.0 if i == 0 else [-0.62, 0.72, 0.5, 1.15, -0.4][i - 1]
+		var off: float = 0.0 if i == 0 else [-0.5, 0.72, 0.5, 1.15, -0.4][i - 1]
 		var d := _ahead(i, _t)
 		var speed := maxf((_ahead(i, _t - 0.03) - _ahead(i, _t + 0.03)) / 0.06, 0.0)
 		var at := origin + h * d + across * (off + sin(_t * 5.0 + i * 1.7) * 0.05 * minf(speed, 1.0))
