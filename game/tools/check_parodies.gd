@@ -478,7 +478,8 @@ func _check_glow() -> void:
 				var q := p + Vector2i(d % 5 - 2, d / 5 - 2)
 				if q.x >= 0 and q.x < Neon.ATLAS_W and q.y >= Neon.ROW_H and q.y < Neon.ROW_H * 2:
 					var g := 1.0 - (absi(q.x - p.x) + absi(q.y - p.y)) / 4.0
-					img.set_pixelv(q, Color(0, maxf(img.get_pixelv(q).g, g), 0, 1))
+					# Neon.light cuts a half byte off; since Godot 4.8 set_pixel rounds it.
+					img.set_pixelv(q, Color(0, maxf(img.get_pixelv(q).g, floorf(g * 255.0) / 255.0), 0, 1))
 		for p: Vector2i in tube:
 			img.set_pixelv(p, Color(1, 1, 0, 1))
 		_expect(not tube.is_empty() and px == img.get_data(), "a sign line's %s differs from the plain drawing" % ("glow" if glow else "sharp letters"))
