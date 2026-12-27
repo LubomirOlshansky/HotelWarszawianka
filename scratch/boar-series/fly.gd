@@ -391,6 +391,7 @@ func late() -> void:
 func _process(_dt: float) -> bool:
 	if not ready or int(main.get("frame")) < int(OS.get_environment("AW_AT") if OS.has_environment("AW_AT") else "60"): return false
 	wait += 1
+	if OS.has_environment("AW_SS"): (main.get("sv") as SubViewport).scaling_3d_scale = clampf(float(OS.get_environment("AW_SS")), 1.0, 2.0)  # drawn twice as fine for a final, as in still_reel.gd
 	var warm := int(OS.get_environment("AW_WARM") if OS.has_environment("AW_WARM") else "45")
 	var s: Dictionary = shots[i]
 	if k == 0 and wait == 20 and OS.has_environment("AW_DEBUG"):
@@ -400,6 +401,6 @@ func _process(_dt: float) -> bool:
 	root.get_texture().get_image().save_png("%s/%s_%04d.png" % [OS.get_environment("AW_OUT"), s["name"], k])
 	k += 1
 	if OS.has_environment("AW_STILL") or k >= int(s.get("n", roundi(float(s["secs"]) * 30.0))):
-		print("fly: %s %d" % [s["name"], k])
+		print("fly: %s %d, drawn at %.1f" % [s["name"], k, (main.get("sv") as SubViewport).scaling_3d_scale])
 		k = 0; i += 1; wait = 0
 	return i >= shots.size()
