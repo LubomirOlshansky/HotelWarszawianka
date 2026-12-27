@@ -1189,8 +1189,6 @@ func _mission_gate_test() -> int:
 ## --contacts=FILE (step 3): the log starts once the car and the lane graph are there; it watches
 ## the car once a physics frame, before the car's step, as check_lane_drive does.
 func _start_contact_log(data: Dictionary) -> void:
-	if m.flags.contacts_to == "":
-		return
 	var log_script := load(Main.CONTACT_LOG) as GDScript
 	m._contacts = log_script.new()
 	_contact_names = log_script.street_names(data["graph"]) if data.has("graph") else PackedStringArray()
