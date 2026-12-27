@@ -2745,7 +2745,7 @@ func _check_map_zoom(fm: Control, where: String, pt: float, safe: Rect2) -> void
 
 
 ## What a poster promises is read whole: every kind of mission, the loan and a job left half done, on the big
-## one in two lines at most and on a small one in one, and CONTINUE beside DRIVE THERE.
+## one in two lines at most and on a small one in one.
 func _check_poster_lines(fm: Control, where: String, pt: float) -> void:
 	var play: Control = fm._play
 	var was: Dictionary = play.offers[1].duplicate()
@@ -2780,7 +2780,7 @@ func _check_poster_lines(fm: Control, where: String, pt: float) -> void:
 ## safe area, a finger wide and clear of the map's own controls, which stand aside; nothing of it shows
 ## before the first job (`play_now`), under QUESTS or while something runs; a small card tapped becomes the
 ## big one and the map shows its place left of the posters, a tap on a face on the map does the same; the arrow folds it to strips with a gold arrow, and either brings it back; START
-## closes the map with the offer, a refusal keeps it open and says why; DRIVE THERE pins the start.
+## closes the map with the offer, a refusal keeps it open and says why.
 func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, safe: Rect2) -> void:
 	where += " PLAY NOW"
 	var old: Dictionary = fm.book
@@ -2806,7 +2806,7 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	for k in ["chips", "my_car", "next"]:
 		if rs.has(k):
 			problems.append("%s: %s still shows under it" % [where, k])
-	var mine := ["play_card_0", "play_card_1", "play_card_2", "play_start", "play_drive", "play_fold"]
+	var mine := ["play_card_0", "play_card_1", "play_card_2", "play_start", "play_fold"]
 	for k: String in mine:
 		if not rs.has(k):
 			problems.append("%s: no %s" % [where, k])
@@ -2821,7 +2821,7 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 			problems.append("%s: the sheet and %s overlap" % [where, k])
 		if not k.begins_with("play_") and (rs[k] as Rect2).intersects(rs["play_fold"]):
 			problems.append("%s: the fold arrow and %s overlap" % [where, k])
-	for pair: Array in [["play_card_0", "play_card_1"], ["play_card_1", "play_card_2"], ["play_start", "play_drive"], ["play_sheet", "play_fold"]]:
+	for pair: Array in [["play_card_0", "play_card_1"], ["play_card_1", "play_card_2"], ["play_sheet", "play_fold"]]:
 		if (rs[pair[0]] as Rect2).intersects(rs[pair[1]]):
 			problems.append("%s: %s and %s overlap" % [where, pair[0], pair[1]])
 	for k: String in ["play_card_1", "play_sheet"]:
@@ -2830,8 +2830,8 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	if not fm.edge_rect().has_area() or fm.edge_rect().end.x > (rs["play_sheet"] as Rect2).position.x:
 		problems.append("%s: the main mission's mark waits under the sheet" % where)
 	_check_fonts(fm, where, pt)
-	# START's and DRIVE THERE's words fit their buttons.
-	for b: Button in [fm._play._start, fm._play._drive]:
+	# START's word fits its button.
+	for b: Button in [fm._play._start]:
 		var words := b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
 		if words + 8.0 * pt > b.size.x:
 			problems.append("%s: %s is cut (%.0f of %.0f px)" % [where, b.text, words, b.size.x])
@@ -2922,16 +2922,6 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	if got != [fm._play.offers[at]["id"]] or fm.visible:
 		problems.append("%s: START gave %s, the map open: %s" % [where, got, fm.visible])
 	fm.play_started.disconnect(on_start)
-	# DRIVE THERE pins the start and closes.
-	hud.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array())
-	fm.set_book(facts.duplicate(true))
-	var pinned: Array = []
-	var on_pin := func(e: Dictionary) -> void: pinned.append(e.get("id", ""))
-	fm.quest_picked.connect(on_pin)
-	fm._play._drive.pressed.emit()
-	if pinned != [fm._play.offers[0]["place"]["id"]] or fm.visible:
-		problems.append("%s: DRIVE THERE pinned %s, the map open: %s" % [where, pinned, fm.visible])
-	fm.quest_picked.disconnect(on_pin)
 	# Something runs: nothing on offer.
 	hud.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array())
 	facts["now"] = Lines.entry("now", "now", Lines.Line.CAR, "Teraz", "Now", near, Color.WHITE, Lines.NOW)

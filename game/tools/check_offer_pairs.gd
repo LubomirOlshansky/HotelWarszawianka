@@ -559,6 +559,7 @@ func _play_end_card() -> void:
 		if str(x["id"]) == "job_kebab":
 			g._open_full_map()
 			fm._play_start(x)
+			_put_at(x["at"])  # and the player has driven there
 	var n := 0
 	while not acts.job_on() and n < PATIENCE:
 		await process_frame
@@ -666,10 +667,23 @@ func _play_start(id: String, next: String, from_air: bool, janusz := false) -> v
 		_fail(where, "it is not on offer any more (%s)" % _why())
 		return
 	g._open_full_map()
+	var stood: Vector3 = g.car.global_position
 	hud.full_map._play_start(o)
 	if hud.full_map_open():
 		_fail(where, "the map stayed open (%s)" % _why())
 		hud.full_map.close()
+	# One with a place: the way there, and the car stays where it is (START once set it down among the pub's terrace
+	# tables; F 2026-12-27). What begins at the place is the other columns' matter.
+	if not (o["place"] as Dictionary).is_empty():
+		if _flat(g.car.global_position).distance_to(_flat(stood)) > 1.0 or g.flying != from_air:
+			_fail(where, "START moved the player instead of showing the way (%s to %s)" % [stood, g.car.global_position])
+		elif str(g.quest_pin.get("id", "")) != str(o["place"]["id"]):
+			_fail(where, "START shows no way to it (the pin: %s, %s)" % [g.quest_pin.get("id", "none"), _why()])
+		elif g.rivals.first_waiting():
+			_fail(where, "Janusz still holds the road")
+		g.quest_pin = {}
+		await _clear()
+		return
 	var n := 0
 	while _on().is_empty() and n < PATIENCE:
 		await process_frame

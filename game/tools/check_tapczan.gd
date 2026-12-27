@@ -850,7 +850,8 @@ func _room_and_door() -> void:
 	if not t.tipsy._overlay.visible:
 		_fail("back at High the screen pass should return mid-spell")
 	var e := t.quest_entry()
-	if str(e["group"]) != "crawl" or (e["at"] as Vector2).distance_to(Tapczan.door()) > 0.1:
+	if str(e["group"]) != "crawl" or (e["at"] as Vector2).distance_to(Tapczan.ring_point()) > 0.1 \
+			or not Tapczan.QuestLines.pin_reached(e, e["at"]) or Tapczan.QuestLines.pin_reached(e, e["at"] + Vector2(Tapczan.PILL_R + 1.0, 0.0)):
 		_fail("the QUESTS entry: %s" % e)
 	if not hud.markers.has("tapczan:door"):
 		_fail("the maps' mark at the door")
