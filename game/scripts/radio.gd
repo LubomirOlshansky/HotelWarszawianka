@@ -89,6 +89,9 @@ var clock: Callable
 ## Loop MW-5: the player chose a station this session (R, RADIO, --radio=, --station=): the
 ## radio stops following the clock.
 var picked := false
+## The player's station while a mission plays its own (`borrow`); NOT_LENT: no loan.
+const NOT_LENT := -2
+var _lent_from := NOT_LENT
 ## Loop MW-5: --radio-log.
 var log_on := false
 ## Loop MW-5: --unlock=all: every track plays (this run only, nothing saved).
@@ -488,6 +491,7 @@ func _track_caption(manual: bool, tuned := false) -> void:
 ## to the lineup's first).
 func next() -> void:
 	picked = true
+	_lent_from = NOT_LENT
 	var k := lineup.find(station)
 	if station < 0:
 		tune(lineup[0] if not lineup.is_empty() else -1)
@@ -495,6 +499,23 @@ func next() -> void:
 		tune(lineup[0])
 	else:
 		tune(lineup[k + 1] if k + 1 < lineup.size() else -1)
+
+
+## A mission's station (mood.gd), quietly and only when the radio is on; the player's own comes back with
+## `give_back`, unless they turned the dial meanwhile.
+func borrow(index: int) -> void:
+	if station < 0 or index < 0 or index == station or _lent_from != NOT_LENT:
+		return
+	_lent_from = station
+	tune(index, true)
+
+
+func give_back() -> void:
+	var own := _lent_from
+	_lent_from = NOT_LENT
+	if own != NOT_LENT:
+		tune(own, true)
+		check_air()
 
 
 ## Beta radio: the tuned station has more than one track to skip to (the HUD's DALEJ button).
@@ -587,7 +608,7 @@ func check_air(force := false) -> void:
 		if log_on:
 			_log("PÓŁNOC FM %s" % ("on air" if a else "reruns (powtórki, 70 %, no host)"))
 		air_changed.emit(a)
-	if not picked:
+	if not picked and _lent_from == NOT_LENT:
 		var want := polnoc_index() if a else station_index(DAY_DEFAULT)
 		if not lineup.has(want):
 			want = station_index(DAY_DEFAULT)  # beta radio: PÓŁNOC FM out of the lineup
