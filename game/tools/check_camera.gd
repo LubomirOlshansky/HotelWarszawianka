@@ -4,7 +4,7 @@ extends SceneTree
 ## car points (0 of 7 players who tried it kept it). The rising chase sits at 30° at a crawl and
 ## rises to 50° with speed, the view widening by the sight rule so ~2.8 s of road shows ahead.
 ## Cases: the angle's curve, the sight rule at speed, the rate limits (no snap), a dab of the brake
-## not dropping the view, the cap, classic's old speed zoom unchanged, the Obraz row's mapping, only
+## not dropping the view, the cap, classic's small pull-back at high speed (F 2026-12-27, `_pull_back`), the Obraz row's mapping, only
 ## the player's own choice turning the rising chase on (F 2026-12-22), and main.gd's wiring.
 ##   godot --headless --path game --script res://tools/check_camera.gd
 
@@ -90,12 +90,9 @@ func _init() -> void:
 	cam.set_mode(FollowCamera.VIEW_NORMAL)
 	_expect(is_equal_approx(cam.pitch_now(-40.0), -40.0), "classic keeps the player's angle")
 
-	# Classic never pulls away from the car (F 2026-12-23), at any zoom, speed or nitro; the boats and the
-	# benches (`widens`) keep the old zoom: a quarter of the view at top speed, the share of it below.
+	# The boats and the benches (`widens`) keep the old zoom: a quarter of the view at top speed, the
+	# share of it below. The plain drive's own small one is `_pull_back`.
 	cam.set_mode(FollowCamera.VIEW_NORMAL)
-	for kmh: float in [0.0, 54.0, 108.0, 200.0]:
-		_expect(_drive(cam, kmh, 1.0) == 0.0, "classic keeps its size at %.0f km/h" % kmh)
-	_expect(is_equal_approx(cam.widest(65.0, false), 65.0), "classic's shadow needs no spare for a wider view")
 	cam.widens = true
 	_expect(is_equal_approx(_drive(cam, 108.0, 0.1), 65.0 * FollowCamera.SPEED_ZOOM), "classic: +25 % at top speed")
 	_expect(is_equal_approx(_drive(cam, 54.0, 0.1), 65.0 * FollowCamera.SPEED_ZOOM * 0.5), "classic: +12.5 % at half speed")
@@ -181,6 +178,7 @@ func _init() -> void:
 	_wiring()
 	_lead_trial()
 	_classic_sight()
+	_pull_back()
 	_finish.call_deferred(size)
 
 
@@ -286,6 +284,58 @@ func _classic_sight() -> void:
 	_expect(is_equal_approx(FollowCamera.lead_share(40.0), FollowCamera.LEAD_MAX) and is_equal_approx(FollowCamera.lead_share(80.0), FollowCamera.LEAD_MAX), "from 40 m up the look-ahead is as it was")
 	_expect(FollowCamera.road_ahead(FollowCamera.START_VIEW) / top >= 1.25, "the start zoom shows %.2f s of road at 108 km/h" % (FollowCamera.road_ahead(FollowCamera.START_VIEW) / top))
 	_expect(FollowCamera.road_ahead(FollowCamera.VIEWS[0]) / top >= 0.7, "the closest zoom shows %.2f s of road at 108 km/h" % (FollowCamera.road_ahead(FollowCamera.VIEWS[0]) / top))
+
+
+## The fixed view as main.gd steps it for a plain drive: `kmh` for `secs` from the player's zoom `view`; the
+## picture's height each frame.
+func _plain(cam: FollowCamera, view: float, kmh: float, secs: float, size: float) -> PackedFloat32Array:
+	var sizes := PackedFloat32Array()
+	for i in roundi(secs * 60.0):
+		var base := cam.start_from(view, false, false)
+		size = cam.zoom_step(size, base, cam.speed_zoom(base, kmh / 3.6, 30.0, false, 1.0 / 60.0), 1.0 / 60.0)
+		sizes.append(size)
+	return sizes
+
+
+## The fixed view's small pull-back (F 2026-12-27, "at high speed the camera should still move away a little,
+## by default"; on the 23rd the strong one had been asked off): on without any setting, nothing in town, never
+## more than PULL_SHARE, no jump, back home after a stop, the angle untouched.
+func _pull_back() -> void:
+	for k in range(0, 260, 5):
+		var share := FollowCamera.pull_back(float(k))
+		_expect(share >= FollowCamera.pull_back(maxf(k - 5.0, 0.0)), "the pull-back never shrinks as the speed grows (%d km/h)" % k)
+		_expect(share == 0.0 if k <= 60 else share <= 0.2, "a little, and only when fast (%d km/h: %.0f %%)" % [k, share * 100.0])
+	for view: float in FollowCamera.VIEWS:
+		var cam := FollowCamera.new()
+		var town := _plain(cam, view, 55.0, 4.0, view)
+		_expect(is_equal_approx(town[-1], view), "the car keeps its size in town at the %.0f m zoom" % view)
+		var fast := _plain(cam, view, 108.0, 8.0, view)
+		_expect(fast[-1] > view * 1.1, "the %.0f m zoom pulls back flat out (%.1f m)" % [view, fast[-1]])
+		_expect(fast[-1] <= cam.widest(view, false) + 0.001, "the shadow knows the %.0f m zoom's widest" % view)
+		_expect(is_equal_approx(cam.pitch_now(-30.0), -30.0), "the pull-back leaves the angle alone")
+		_expect(FollowCamera.road_ahead(fast[-1]) > FollowCamera.road_ahead(view), "pulled back it shows more road")
+		var nitro := _plain(cam, view, 200.0, 4.0, fast[-1])
+		_expect(nitro[-1] <= view * (1.0 + FollowCamera.PULL_SHARE) + 0.001, "nitro pulls back no further (%.1f m)" % nitro[-1])
+		var dab := _plain(cam, view, 70.0, 0.5, nitro[-1])
+		_expect(dab[-1] > view * (1.0 + 0.7 * FollowCamera.PULL_SHARE), "a dab of the brake hardly moves the view (%.1f m)" % dab[-1])
+		# A dead stop from full speed, the hardest case: no frame changes the picture by more than 0.5 %.
+		var stop := _plain(cam, view, 0.0, 10.0, dab[-1])
+		_expect(absf(stop[-1] - view) < 0.01 * view, "a stop brings the player's zoom back (%.1f m)" % stop[-1])
+		var all := town.duplicate()
+		for part: PackedFloat32Array in [fast, nitro, dab, stop]:
+			all.append_array(part)
+		var jump := 0.0
+		for k in range(1, all.size()):
+			jump = maxf(jump, absf(all[k] - all[k - 1]) / view)
+		_expect(jump <= 0.005, "the picture never jumps at the %.0f m zoom (%.2f %% in a frame)" % [view, jump * 100.0])
+	# Not for a picture an activity frames, the aerial view or the street-level lenses.
+	var other := FollowCamera.new()
+	other.start_from(28.0, true, false)
+	_expect(_drive(other, 108.0, 4.0) == 0.0 and is_equal_approx(other.widest(65.0, false), 65.0), "a framed picture keeps its size")
+	for mode: int in [FollowCamera.VIEW_AERIAL, FollowCamera.VIEW_CHASE, FollowCamera.VIEW_CABIN, FollowCamera.VIEW_HIGH]:
+		other.set_mode(mode)
+		other.start_from(28.0, false, false)
+		_expect(_drive(other, 108.0, 4.0) == 0.0 and is_equal_approx(other.widest(65.0, false), 65.0), "view %d has no pull-back" % mode)
 
 
 ## The sightseeing bus frames a sight wider than the player's zoom: worked out and drawn from one size, so the view is
