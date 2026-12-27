@@ -281,7 +281,6 @@ try:
     out["districts"] = house_wall_roles.bake(
         json.loads((GAME / "map/centrum.json").read_text()),
         json.loads((GAME / "data/courts.json").read_text()),
-        json.loads((GAME / "data/photo_fronts.json").read_text()),
     )
 except ValueError as error:
     sys.exit(f"house_zones: FAIL: {error}")

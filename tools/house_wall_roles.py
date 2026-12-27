@@ -119,23 +119,22 @@ def bake_district(data, court_rings, polygon, streets):
     return {"p": polygon, "walls": houses, "courts": [[v for pt in ring for v in pt] for ring in courts]}
 
 
-def check_photo_fronts(district, photos):
-    """The Marszałkowska 83 photos show both the setback frontage and its return onto Hoża."""
-    photo = next((photo for photo in photos if photo["id"] == "b5508"), None)
-    if photo is None or not photo["fronts"]:
-        raise ValueError("missing photo-front evidence for Marszałkowska 83")
-    ring = pairs(photo["outline"])
+def check_photo_fronts(district):
+    """The Marszałkowska 83 photos show both the setback frontage and its return onto Hoża.
+
+    The evidence is recorded here: the house has its own model now, so photo_fronts.json dropped it."""
+    ring = pairs([-723.6, 887.0, -712.8, 883.0, -711.6, 883.0, -689.4, 943.5, -702.1, 948.0, -709.2, 928.5,
+                  -707.5, 927.9, -710.3, 919.8, -711.9, 920.4, -714.7, 913.5, -714.8, 913.3, -718.9, 901.1])
     roles, _ = district["walls"].get(footprint_key(ring), ("", 0))
     roles_by_edge = {frozenset(edge): int(role) for edge, role in zip(edges(ring), roles)}
-    for front in photo["fronts"]:
-        a, b = tuple(front["a"]), tuple(front["b"])
+    for a, b in (((-689.4, 943.5), (-711.6, 883.0)), ((-712.8, 883.0), (-723.6, 887.0))):
         if roles_by_edge.get(frozenset((a, b))) not in (FRONT, CORNER):
-            raise ValueError(f"{photo['name']}: photo frontage {a} to {b} has no street role")
+            raise ValueError(f"Marszałkowska 83: photo frontage {a} to {b} has no street role")
 
 
-def bake(data, courts, photos):
+def bake(data, courts):
     rings = [pairs(c) for c in courts["courts"]]
     districts = {key: bake_district(data, rings, polygon, streets)
                  for key, (polygon, streets) in DISTRICTS.items()}
-    check_photo_fronts(districts["hoza_poznanska"], photos)
+    check_photo_fronts(districts["hoza_poznanska"])
     return districts
