@@ -113,7 +113,8 @@ const LEAP_AHEAD := 3.0
 const SHOUT_GAP := 18.0
 ## The overtake: a kerb rider within OVERTAKE_R m behind the car going its way at OVERTAKE_KMH or
 ## more speeds up to the car's speed + OVERTAKE_PLUS m/s, passes, says his line; past OVERTAKE_DROP m
-## (or the car slow) he is back to his own speed. A car too fast to pass at SCOOT_TOP he leaves alone.
+## (or the car slow) he is back to his own speed. A car too fast to pass at SCOOT_TOP he leaves alone,
+## also one that speeds up while he is still behind: under half of OVERTAKE_PLUS left, he gives up.
 const OVERTAKE_R := 16.0
 const OVERTAKE_KMH := 20.0
 const OVERTAKE_PLUS := 3.0
@@ -4707,14 +4708,16 @@ func _shout(m: Mover, encounter: String) -> void:
 
 
 ## The overtake (the viral clip of a scooter passing a car at 100): a kerb rider behind the car
-## going its way speeds past it and says his line; well past it, or the car slow, his own speed.
+## going its way speeds past it and says his line; well past it, the car slow, or the car getting
+## away from him before he is past, his own speed.
 func _overtake(m: Mover, car2: Vector2, cv: Vector2, kmh: float) -> void:
 	var rel := m.p2 - car2
 	var d := rel.length()
 	var dir := m.udir * m.dir
 	var speed := cv.length()
 	if m.boost > 0.0:
-		if d > OVERTAKE_DROP or kmh < OVERTAKE_KMH * 0.6:
+		var outrun := rel.dot(dir) < 0.0 and speed + OVERTAKE_PLUS * 0.5 > SCOOT_TOP
+		if d > OVERTAKE_DROP or kmh < OVERTAKE_KMH * 0.6 or outrun:
 			m.v = m.boost
 			m.boost = 0.0
 			return

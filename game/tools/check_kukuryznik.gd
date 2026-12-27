@@ -557,6 +557,14 @@ func _check_overtake(life: Node3D, dlg: Fakes.Dialogue, graph: LaneGraph) -> voi
 	_expect(bool(m.said) and dlg.count("kukuryznik", "overtake") >= 1, "no overtake line")
 	life.call("_overtake", m, m.p2 - Vector2(3, 0), Vector2.ZERO, 0.0)
 	_expect(absf(float(m.v) - own) < 0.01 and float(m.boost) == 0.0, "back to %.1f m/s after the car stopped (want %.1f)" % [m.v, own])
+	# The car speeds up before he is past it: he gives up instead of riding behind it at full boost.
+	var way: Vector2 = m.udir * m.dir
+	life.call("_overtake", m, m.p2 + way * 8.0, way * 8.0, 28.8)
+	_expect(float(m.boost) > 0.0, "no second overtake to give up")
+	life.call("_overtake", m, m.p2 + way * 8.0, way * 11.0, 39.6)
+	_expect(float(m.boost) > 0.0, "gave up on a car he can still pass")
+	life.call("_overtake", m, m.p2 + way * 8.0, way * 14.0, 50.4)
+	_expect(absf(float(m.v) - own) < 0.01 and float(m.boost) == 0.0, "still at %.1f m/s behind a car at 50 (want %.1f)" % [m.v, own])
 	(life.get("_scoots") as Array).erase(m)
 	veh = [Vector3.INF, 0.0, false, 0.0, 0.0]
 	_summary["overtake"] = "%.0f km/h past a car at 29" % (top * 3.6)

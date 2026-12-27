@@ -1,7 +1,7 @@
 - Cyclists, couriers and e-scooter riders ride calmly now: scooters are about half as fast, everyone slows down for corners, turns round in a curve instead of on the spot, and moves smoothly.
 
 ## Backlog
-- fixed: riders at a path's end flipped round at full speed; riders were drawn 15 times a second beside a car drawn every frame; the bus pushed riders clear of its middle only
+- fixed: riders at a path's end flipped round at full speed; riders were drawn 15 times a second beside a car drawn every frame; the bus pushed riders clear of its middle only; a scooter that began to pass kept its top speed behind a car that had sped up
 - found: runners and dog walkers still turn on the spot at a path's end
 
 ## Evidence
