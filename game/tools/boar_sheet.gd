@@ -3,10 +3,11 @@ extends SceneTree
 const Boar := preload("res://scripts/boar.gd")
 ## The boar alone from six sides on a neutral floor, one PNG each, for a model check (F's flying-boar
 ## Reel, 2026-11-26). Needs a renderer (xvfb), not --headless:
-##   godot --path game --resolution 640x640 --script res://tools/boar_sheet.gd -- --out=DIR [--wings=feathers|none] [--fly]
+##   godot --path game --resolution 640x640 --script res://tools/boar_sheet.gd -- --out=DIR [--wings=feathers|none] [--fly] [--hat]
 
 var out := "user://boar_sheet"
 var wings: int = Boar.Wings.FEATHERS
+var hat := false
 var fly := false
 var rig: Dictionary
 var cam: Camera3D
@@ -19,6 +20,8 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.trim_prefix("--out=")
+		elif a == "--hat":
+			hat = true
 		elif a == "--wings=none":
 			wings = Boar.Wings.NONE
 		elif a == "--wings=feathers":
@@ -52,7 +55,7 @@ func _initialize() -> void:
 	fm.albedo_color = Color("#8d8a82")
 	floor.material_override = fm
 	world.add_child(floor)
-	rig = Boar.build(wings)
+	rig = Boar.build(wings, false, hat)
 	world.add_child(rig["root"])
 	if fly:
 		(rig["root"] as Node3D).position.y = 0.6

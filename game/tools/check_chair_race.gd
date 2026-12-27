@@ -44,11 +44,15 @@ extends SceneTree
 ##       day, the first slot's złoty twice whatever its place, a quit or off the podium 0, a spent day 0, a
 ##       league's first win +150 zł once), a perfect day at most 240 zł; the save's ladder (STAŻ open, the
 ##       gentle profile until the first win); the record keys carry chair_race.json's `rev` (critique-2 item 17);
+##   KP     the pixel scenes round a person's first visit (`_scenes`);
 ##   K's visit (PR 3a): the pill at the staff door's ring (none 20 m away), the map mark, GO IN to the lobby with
 ##       the HUD, the car and the city aside, a locked chip that does nothing, RACE taking the coffee fund once,
 ##       the lift, four races (three paid slots, the fourth at 0 zł with the spent budget on its slip, REMATCH
 ##       free), the records under the rev's keys (another rev's never read), a new day's ✕ that uses its slot and
 ##       pays nothing, Zenek's goodbye and everything back, a broke visit on the firm, LEAVE before a race;
+##   KS  the story's chapter (F 2026-12-10, chapter 4 of 7): the questline def, Aga's call and offer, the
+##       drive to the staff door with the HUD and the ✕, the visit at the ring, a finished race banking the
+##       chapter (gold for a win), the goodbye's handoff to Smoła with the city back, a DEV race never the chapter;
 ##   AH  after hours (PR 3b, chair-race.md 13.12, critique-2 item 17): chair_ghost.gd's pose stream round trip
 ##       (1/256 m, a 256th of a turn), its cap (over 450 samples nothing is kept), every script's best lap's
 ##       ghost under GHOST_BYTES and its base64 under GHOST_TEXT; the ghost replays the lap it recorded within
@@ -93,13 +97,17 @@ extends SceneTree
 
 const Sim := preload("res://scripts/chair_sim.gd")
 const Match := preload("res://scripts/chair_match.gd")
+const Floor38 := preload("res://scripts/chair3d/floor.gd")
+const Race38 := preload("res://scripts/chair3d/race.gd")
 const ChairRace := preload("res://scripts/chair_race.gd")
+const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const GameCtx := preload("res://scripts/game_ctx.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Main := preload("res://scripts/main.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 const Messages := preload("res://scripts/messages.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
@@ -263,6 +271,23 @@ func _touch_suspend() -> void:
 	match_view._press(2, steer.get_center())
 	if match_view._steer_finger != 2 or match_view._fingers.has(1):
 		_fail("D11 the old finger still owned chair steering after resume without a release")
+	match_view.start(1)
+	for key: Key in [KEY_A, KEY_SPACE, KEY_E]:
+		var down := InputEventKey.new()
+		down.keycode = key
+		down.pressed = true
+		match_view._input(down)
+	match_view._feed()
+	if match_view.sim.in_steer[0] == 0.0 or not match_view.sim.in_kick[0] or not match_view.sim.in_item[0]:
+		_fail("S4-6 fixture: the keys did not take steering, kick and item")
+	match_view.leave()
+	if match_view._key_l or match_view._key_kick or match_view._key_item:
+		_fail("S4-6: closing a race kept keyboard controls held")
+	match_view.start(1)
+	match_view._feed()
+	if match_view.sim.in_steer[0] != 0.0 or match_view.sim.in_kick[0] or match_view.sim.in_item[0]:
+		_fail("S4-6: a new race inherited held controls")
+	match_view.leave()
 	viewport.free()
 
 
@@ -1830,6 +1855,7 @@ func _c11() -> void:
 ## same race run to its end gives, in 95 % of ETAT races (the decent script). Printed: the largest miss and
 ## how many winners' runners-up were not in after the run-on.
 func _gp() -> void:
+	_run_on_result()
 	var n := 0
 	var good := 0
 	var worst := 0.0
@@ -1861,6 +1887,36 @@ func _gp() -> void:
 	print("chair_race: GP the card's gap within 0.2 s of the race run to its end in %.0f %% of %d (95 wanted); largest miss %.2f s; %d winners' runners-up not in after %.1f s" % [share, n, worst, late, most])
 	if n == 0 or share < 95.0:
 		_fail("GP: the card's gap is within 0.2 s in %.0f %% of %d races, want 95" % [share, n])
+
+
+## Silent run-on still delivers the terminal result when the last chair finishes or grace expires.
+func _run_on_result() -> void:
+	for grace in [false, true]:
+		var view := Match.new()
+		var results: Array[Dictionary] = []
+		view.finished.connect(func(r: Dictionary) -> void: results.append(r))
+		var s := Sim.new(1, {"chairs": 3, "items": false, "hazards": false, "to_end": true})
+		view.sim = s
+		s.phase = Sim.RACE
+		s.race_t = 30.0
+		s.finished_n = 2
+		s.finish_t[1] = 29.0
+		s.place[1] = 1
+		s.finish_t[0] = s.race_t
+		s.place[0] = 2
+		s.end_at = s.race_t + (Sim.DT if grace else s.finish_grace)
+		if not grace:
+			s.idx[2] = 0
+			s.pos[2] = s.cx[0]
+			s.dist[2] = s.length * s.laps - s.ds * 0.5
+			s.laps_done[2] = s.laps - 1
+		Match.run_on(s, 3.0)
+		view._drain()
+		if s.phase != Sim.DONE or (s.finish_t[2] < 0.0) != grace:
+			_fail("S2-6 fixture: the race did not end by %s" % ("grace expiry" if grace else "the final chair"))
+		if results.size() != 1 or not bool(results[0].get("finished", false)) or int(results[0].get("place", 0)) != 2:
+			_fail("S2-6: run-on missed the player's finish or delivered it twice (grace %s)" % grace)
+		view.free()
 
 
 ## One GP race: [the true gap, the card's gap, whether the card's was measured]; [] when there is no truth
@@ -1985,16 +2041,15 @@ func _kit() -> void:
 	world.add_child(a)
 	a.setup(world)
 	a.set_process(false)
-	if a.race_view.get_parent() != hud.get_parent():
-		_fail("K: the race view is not beside the HUD (the city's SubViewport stops drawing while it plays)")
+	if a.race_view != null or a.lobby != null:
+		_fail("K: the race or the lobby is made with the game: their code belongs to the first visit (TD-55)")
 	var main := Main.new()
 	main.hud = hud
 	main.car = car
 	main._started = true
 	main.moments = Main.CameraShots.new()
 	var director: Activities = main.activities
-	director.world_free = main._world_free
-	director.player_world_block = main._free_block.bind(false, true, true)
+	main._wire_activity_start_gates()
 	director.finished = hud.messages.finished
 	director.add(a)
 	# PT-72: a real blocker can expire a DEV request, and a press from the air is refused.
@@ -2006,8 +2061,12 @@ func _kit() -> void:
 	if not a.idle():
 		_fail("PT-72: a stale request started after 20 seconds")
 	in_air[0] = true
+	main.flying = true
+	if a.start_blocker.call() != "in the air or in water":
+		_fail("PT-72: the shared player-start gate must refuse an airborne chair-race request")
 	a._ask_in()
 	in_air[0] = false
+	main.flying = false
 	a._idle_tick(0.1)
 	if not a.idle():
 		_fail("PT-72: an airborne request started after landing")
@@ -2032,6 +2091,8 @@ func _kit() -> void:
 	a._idle_tick(0.1)
 	if not a.inside() or hud.visible or car.process_mode != Node.PROCESS_MODE_DISABLED or drawn[0]:
 		_fail("K: inside: the HUD, the car's process or the city's 3D still on")
+	if a.race_view.get_parent() != hud.get_parent():
+		_fail("K: the race view is not beside the HUD (the city's SubViewport stops drawing while it plays)")
 	var frames := 0
 	while a.phase == a.Phase.RUN and frames < 9000:
 		a.race_view._process(1.0 / 60.0)
@@ -2065,10 +2126,130 @@ func _kit() -> void:
 	print("chair_race: K the activity: in, a race of %d frames to its card, out" % frames)
 	a.free()  # its pill listener would answer the visit's GO IN too
 	_visit(world, hud, car)
+	_fund38(world, hud, car)
 	vp.queue_free()
 
 
 # ---- C12 and K's visit: the staff door (PR 3a, chair-race.md 13.9) ----
+
+## Floor 38's coffee fund (review R19-G3): the lift to 38 takes nothing; a Time Trial, an Appeal or a test
+## drive starts unpaid; the visit's first Cup pays the fund once, a second Cup nothing more.
+func _fund38(world: Node3D, hud: Node, car: Node3D) -> void:
+	var wallet := SettlementWallet.new()
+	wallet.zl = 100
+	var ctx := GameCtx.new()
+	ctx.flags = {"chairs_flag": "lobby:seed:11", "chairs_log": false, "solo_site": "", "autopilot": false}
+	ctx.hud = hud
+	ctx.wallet = wallet
+	ctx.world = world
+	ctx.dialogue = Dialogue.new()
+	world.add_child(ctx.dialogue)
+	ctx.city_drawn = func(_on: bool) -> void: pass
+	ctx.vehicle = func() -> Array: return [Vector3(ChairRace.RING.x + 3.0, 0.0, ChairRace.RING.y), 0.0, false]
+	ctx.hour = func() -> float: return 12.0
+	var v := ChairRace.new()
+	if not v.install(ctx):
+		_fail("R19-G3: install refused --chairs=lobby")
+		return
+	v._car_body = car
+	world.add_child(v)
+	v.setup(world)
+	v.set_process(false)
+	v._door_tick(1.0)
+	hud.context_pressed.emit(ChairRace.PILL)
+	# The floor itself, unbuilt and out of the tree (its art never warms: the fund is the host's alone).
+	v.floor3d = Floor38.new()
+	v._three_d = true
+	v._on_floor_pressed(38, "staz")
+	for mode: String in ["trial", "appeal", "test"]:
+		v.floor3d.mode = mode
+		v._on_started(false)
+	if wallet.zl != 100 or ChairRace.slots_used(wallet, ChairRace.today()) != 0:
+		_fail("Floor 38 charged for the lift or a solo mode")
+	_cup_settlement(v, wallet)
+	v.floor3d.free()
+	v.free()
+	wallet.free()
+	ctx.dialogue.queue_free()
+
+
+func _cup_settlement(visit: ChairRace, wallet: SettlementWallet) -> void:
+	var floor: Floor38 = visit.floor3d
+	floor.mode = "cup"
+	var archive := [{"name": "Colleague", "lap": 19000, "chair": 1}]
+	wallet.keep["chair3d_laps"] = archive
+	wallet.best["chair_gp_lap_floor38_r2"] = 19.0
+	wallet.best["chair_gp_floor38_r2"] = 59.0
+	floor.prefs = Floor38.clean_prefs(wallet.keep)
+	floor.finished.connect(visit._on_finished)
+	visit.run_story = ChairRace.STORY_ID
+	var chapter := "qdone_" + ChairRace.STORY_ID
+	visit.story_finished = func(id: String) -> void:
+		wallet.intro["qdone_" + id] = 1
+		wallet.save()
+	var levels := ["specialist", "intern", "director", "intern", "specialist", "director", "specialist", "specialist"]
+	var paid := [250, 60, 60, 0, 0, 0, 0, 0]
+	for i in levels.size():
+		var level: String = levels[i]
+		var duel := i in [3, 4, 5]
+		var board_key := Floor38.cup_board_key(level, duel)
+		var keys := Floor38.cup_record_keys(board_key)
+		var before := wallet.zl
+		var respect := wallet.respect
+		visit._on_started(i > 0)
+		wallet.writes.clear()
+		var race := Race38.new({"rules": "v2", "level": level, "duel": duel,
+			"chair": 1 if i == 6 else 2, "kit": 1})
+		floor.race = race
+		floor.phase = Floor38.Phase.RACE
+		var me := race.player()
+		me.rank = 1
+		me.laps.assign([20.000 if i != 7 else 19.999, 21.0, 22.0])
+		me.finish = me.laps[0] + 43.0
+		me.stats["bonus"] = 15
+		floor._finished()
+		visit._on_finished(floor.result)  # a duplicate must not book another settlement or write
+		var slip := floor.slip
+		var keep := wallet.keep
+		var rows: Array = keep.get("chair3d_laps_v2", {}).get(board_key, [])
+		if wallet.writes.size() != 1 or wallet.zl - before != paid[i] or slip.get("total") != paid[i] \
+				or wallet.respect - respect != (50 if i == 0 else (10 if i < 3 else 0)) \
+				or slip.get("spent") != (i >= 3) or int(keep.get("chair3d_balance", 0)) != (i + 1) * 15 \
+				or floor.prefs.get("chair3d_balance") != keep.get("chair3d_balance") \
+				or ChairRace.slots_used(wallet, ChairRace.today()) != mini(i + 1, 3):
+			_fail("Cup %d %s: settlement diverged between wallet, booked slot and slip %s" % [i, board_key, slip])
+		if rows.size() != 1 or rows[0].chair != 2 or rows[0].lap != roundi(me.laps[0] * 1000.0) \
+				or roundi(wallet.best_time(keys[0]) * 1000.0) != roundi(me.laps[0] * 1000.0) \
+				or roundi(wallet.best_time(keys[1]) * 1000.0) != roundi(me.finish * 1000.0) \
+				or floor.result.get("try_director") != (i == 0):
+			_fail("Cup %s: wrong board row, record, or first Specialist hint" % board_key)
+		if wallet.writes.size() == 1:
+			var snap := wallet.writes[0]
+			if snap.get_value("keep", "chair3d_laps_v2", {}) != keep.get("chair3d_laps_v2") \
+					or snap.get_value("keep", "chair3d_wins_v2", {}) != keep.get("chair3d_wins_v2") \
+					or snap.get_value("keep", "chair3d_balance", 0) != (i + 1) * 15 \
+					or snap.get_value("intro", chapter, 0) != 1 \
+					or snap.get_value("wallet", "zl", 0) != wallet.zl \
+					or snap.get_value("wallet", "respect", 0) != wallet.respect \
+					or snap.get_value("best", keys[0], 0.0) != wallet.best_time(keys[0]):
+				_fail("Cup %s: one snapshot must contain the pay, chapter, board and records" % board_key)
+		if i == 6 and slip.get("record", "") != "":
+			_fail("equal Cup times produced a record")
+		if i == 7 and not str(slip.get("record", "")).replace(",", ".").contains("0.001"):
+			_fail("the slip omitted the 1 ms Cup improvement")
+	if wallet.keep.get("chair3d_wins_v2") != {"intern": 2, "specialist": 4, "director": 2} \
+			or wallet.keep.get("chair3d_laps") != archive or wallet.best_time("chair_gp_lap_floor38_r2") != 19.0 \
+			or wallet.best_time("chair_gp_floor38_r2") != 59.0:
+		_fail("Cup settlement changed the archive or counted the wrong wins")
+	var before := wallet.zl
+	visit._floor_no = 45
+	visit._on_started(false)
+	visit._on_finished({"finished": true, "place": 1, "time": 60.0, "best_lap": 19.0, "track": "tour"})
+	if wallet.zl != before or not visit.race_view.slip.get("spent", false) \
+			or wallet.best_time(ChairRace.record_keys("tour")[0]) != 19.0:
+		_fail("a 2D race after the 3D visit did not share the spent day and keep its own records")
+	print("chair_race: Floor 38 settled all six Cup boards, then Floor 45 shared the spent day")
+
 
 ## C12, the pay table (critique-2 item 18): the day's three paid slots, the first slot's double whatever
 ## its place, a quit or a finish off the podium 0, a spent day 0, a league's first win once.
@@ -2167,6 +2348,8 @@ func _visit(world: Node3D, hud: Node, car: Node3D) -> void:
 	var lobby: Node = v.get("lobby")
 	if not v.phase == v.Phase.RUN or lobby.screen != lobby.Screen.LOBBY or hud.visible or drawn[0] or car.process_mode != Node.PROCESS_MODE_DISABLED:
 		_fail("K visit: GO IN did not open the lobby with the HUD, the car and the city aside")
+	if not v.inside() or v.race_view.inside:
+		_fail("S3-42: the lobby did not count as inside before the race")
 	var guard := str(lobby.state.get("line", ""))
 	if guard == "" or not str(lobby.state.get("race", "")).contains("20"):
 		_fail("K visit: the lobby's guard line '%s' or RACE · 20 zł '%s'" % [guard, lobby.state.get("race", "")])
@@ -2250,6 +2433,8 @@ func _visit(world: Node3D, hud: Node, car: Node3D) -> void:
 	if not str(lobby.state.get("race", "")).contains(Lang.pick(str(Sim.ui("race_free")[0]), str(Sim.ui("race_free")[1]))):
 		_fail("K visit: broke, RACE reads '%s'" % lobby.state.get("race", ""))
 	lobby.press_race()
+	if not v.inside():
+		_fail("S3-42: the lift did not count as inside")
 	if wallet.money != 5:
 		_fail("K visit: broke, the fund took %d zł" % (5 - wallet.money))
 	lobby._process(1.3)
@@ -2267,6 +2452,236 @@ func _visit(world: Node3D, hud: Node, car: Node3D) -> void:
 	ctx.dialogue.queue_free()
 	_after_visit(world, hud, car)
 	_invite(world, hud)
+	_story(world, hud, car)
+	_scenes(world, hud, car)
+
+
+## KP, the pixel scenes (F 2026-12-24): a person's first visit by day opens with the meeting from the lift, Kasia asks,
+## every answer and the way out lead to the race, the invitation comes after it and before Zenek's goodbye; the next
+## visit, after hours and a replay show none of it.
+func _scenes(world: Node3D, hud: Node, car: Node3D) -> void:
+	var wallet := Fakes.Wallet.new()
+	world.add_child(wallet)
+	wallet.money = 1000
+	var hour := [12.0]
+	var ctx := GameCtx.new()
+	ctx.flags = {"chairs_flag": "", "chairs_log": false, "solo_site": "", "autopilot": false}
+	ctx.hud = hud
+	ctx.wallet = wallet
+	ctx.world = world
+	ctx.dialogue = Dialogue.new()
+	world.add_child(ctx.dialogue)
+	ctx.pause = PauseReasons.new(self)
+	ctx.vehicle = func() -> Array: return [Vector3(ChairRace.RING.x, 0.0, ChairRace.RING.y), 0.0, false]
+	ctx.hour = func() -> float: return hour[0]
+	var v := ChairRace.new()
+	if not v.install(ctx):
+		_fail("KP: install refused")
+		return
+	v._car_body = car
+	world.add_child(v)
+	v.setup(world)
+	v.set_process(false)
+	v._scene_up = ctx.scene_up
+	hud.visible = true
+	# Each answer in turn, then -1: she is left without one. A save without a race each time.
+	for answer: int in [0, 1, 2, PixelTalk.LEFT]:
+		wallet.keep.erase("chair_races")
+		_up(v)
+		if not _film(v, "chairs_out") or v.race_view.inside:
+			_fail("KP: the lift did not open on the meeting before the race")
+		if v.talk == null or v.pixel_scenes != v.talk or v.talk.buttons.size() != 3 or not paused:
+			_fail("KP: after the meeting Kasia does not ask with three answers")
+			return
+		v.talk._age = 1.0
+		if answer == PixelTalk.LEFT:
+			v.talk.skip()
+		else:
+			var asked: Array = v.talk.question
+			_answer(v, answer)
+			if v.talk == null or v.talk.question == asked or v.talk.buttons.size() != 1:
+				_fail("KP: answer %d got no reply with one button" % answer)
+				return
+			_answer(v, 0)
+		if v.talk != null or v.pixel_scenes != null or paused or not v.race_view.inside or hud.visible:
+			_fail("KP: after answer %d the race did not start (paused %s, HUD %s)" % [answer, paused, hud.visible])
+		v.race_view.leave()
+		if v.lobby.screen == v.lobby.Screen.BYE or not _film(v, "chairs_back"):
+			_fail("KP: after the race Kasia's invitation did not come before the goodbye")
+		if v.lobby.screen != v.lobby.Screen.BYE or paused:
+			_fail("KP: after the invitation Zenek did not say goodbye")
+		_down(v)
+	# Raced before; the floor by night; the chapter played again.
+	_up(v)
+	_bare(v, "a second visit")
+	hour[0] = 23.0
+	wallet.keep.erase("chair_races")
+	_up(v)
+	_bare(v, "after hours")
+	hour[0] = 12.0
+	v.enter()
+	v.replay_run = true
+	v.lobby.press_race()
+	v.lobby._process(1.3)
+	_bare(v, "a replay")
+	print("chair_race: KP the scenes: the meeting, Kasia's question with three answers and none, the invitation, never twice, by night or in a replay")
+	v.free()
+	wallet.queue_free()
+	ctx.dialogue.queue_free()
+
+
+## Up to the floor: GO IN, RACE, the lift.
+func _up(v: ChairRace) -> void:
+	v.enter()
+	v.lobby.press_race()
+	v.lobby._process(1.3)
+
+
+## The goodbye tapped away.
+func _down(v: ChairRace) -> void:
+	v.lobby._t = 1.0
+	v.lobby.tap(Vector2.ZERO)
+	if v.phase != v.Phase.IDLE:
+		_fail("KP: the visit did not end at the car (phase %d)" % v.phase)
+
+
+## The film on the screen is `id`; tapped away.
+func _film(v: ChairRace, id: String) -> bool:
+	var s: PixelScene = v.pixel_scenes
+	if s == null or s.id != id or not paused:
+		return false
+	s._age = 1.0
+	s.skip()
+	return true
+
+
+## An answer to Kasia, her reaction watched to its end.
+func _answer(v: ChairRace, i: int) -> void:
+	var t := v.talk
+	t._age = 1.0
+	t.pick(i)
+	for k in 60:
+		if t._over or t._taken == PixelTalk.LEFT:
+			break
+		t._process(0.1)
+
+
+## A visit without the scenes: the race at once, the goodbye at once.
+func _bare(v: ChairRace, what: String) -> void:
+	if v.pixel_scenes != null or not v.race_view.inside:
+		_fail("KP: %s: a scene, or no race" % what)
+		return
+	v.race_view.leave()
+	if v.pixel_scenes != null or v.lobby.screen != v.lobby.Screen.BYE:
+		_fail("KP: %s: no goodbye right after the race" % what)
+	_down(v)
+
+
+## KS, the story's chapter (F 2026-12-10: the chair race after padel, chapter 4 of 7): its questline def,
+## Aga from IT's call and offer, the drive to the staff door (the HUD up, the kit's target, the ✕ takes
+## it), the visit at the ring as the chapter's run, a finished race banking the chapter (gold for a win)
+## with its pay, Zenek's goodbye bringing the city back with the handoff to Smoła (GRAJ 5/7), GRAJ
+## asking for Smoła now; a DEV race is never the chapter.
+func _story(world: Node3D, hud: Node, car: Node3D) -> void:
+	var wallet := Fakes.Wallet.new()
+	world.add_child(wallet)
+	wallet.money = 100
+	wallet.intro["tajny"] = 3
+	wallet.intro["qdone_tesla"] = 1
+	wallet.intro["qdone_padel"] = 1
+	var drawn := [true]
+	var at := [Vector3(ChairRace.RING.x + 500.0, 0.0, ChairRace.RING.y)]
+	var kmh := [40.0]
+	var ctx := GameCtx.new()
+	ctx.flags = {"chairs_flag": "lobby:bot:seed:11", "chairs_log": false, "solo_site": "", "autopilot": false}
+	ctx.hud = hud
+	ctx.wallet = wallet
+	ctx.world = world
+	ctx.dialogue = Dialogue.new()
+	world.add_child(ctx.dialogue)
+	ctx.city_drawn = func(on: bool) -> void: drawn[0] = on
+	ctx.vehicle = func() -> Array: return [at[0], kmh[0], false]
+	ctx.hour = func() -> float: return 18.0
+	var v := ChairRace.new()
+	if not v.install(ctx):
+		_fail("KS: install refused")
+		return
+	v._car_body = car
+	world.add_child(v)
+	v.setup(world)
+	v.set_process(false)
+	hud.visible = true
+	var finished: Array = []
+	var gold: Array = []
+	var asked: Array = []
+	v.invites[ChairRace.STORY_ID] = ["Wyścig krzeseł", "The chair race"]
+	v.story_finished = func(id: String) -> void:
+		finished.append(id)
+		wallet.intro["qdone_" + id] = 1
+	v.story_gold = func(id: String) -> void: gold.append(id)
+	v.handoff_to = func(id: String, now: bool) -> void: asked.append([id, now])
+	v.handoff_sync = true
+	v.start_blocker = func() -> String: return ""
+	var d := v.story_def()
+	if d.get("id") != ChairRace.STORY_ID or d.get("at") != ChairRace.RING or str((d.get("who", ["", ""]) as Array)[0]) == "" \
+			or str((d.get("hello", ["", ""]) as Array)[0]) == "" or str((d.get("blurb", ["", ""]) as Array)[0]) == "":
+		_fail("KS: the questline def %s" % [d])
+	if QuestBook.StoryArc.number(ChairRace.STORY_ID) != 4:
+		_fail("KS: the chair race is chapter %d of the story, want 4" % QuestBook.StoryArc.number(ChairRace.STORY_ID))
+	# The invite, the drive.
+	if not v.ring() or v.phase != v.Phase.RING:
+		_fail("KS: Aga's call did not ring")
+	v.card_pressed(0)
+	if v.phase != v.Phase.RUN or not v._drive or v.run_story != ChairRace.STORY_ID or not hud.visible or not drawn[0] \
+			or not v.has_target() or not v.takes_abort():
+		_fail("KS: the offer taken: phase %d, drive %s, story '%s', HUD %s, target %s, ✕ %s" % [v.phase, v._drive, v.run_story,
+				hud.visible, v.has_target(), v.takes_abort()])
+	if not ChairRace.invited(wallet):
+		_fail("KS: the story's call did not mark the save invited (the door's mark)")
+	v._run_tick(0.1)
+	at[0] = Vector3(ChairRace.RING.x + 3.0, 0.0, ChairRace.RING.y)
+	v._run_tick(0.1)
+	if not v._drive:
+		_fail("KS: the visit began at the door at %.0f km/h" % kmh[0])
+	kmh[0] = 0.0
+	v._run_tick(0.1)
+	var lobby: Node = v.get("lobby")
+	if v._drive or lobby.screen != lobby.Screen.LOBBY or hud.visible or drawn[0] or v.has_target():
+		_fail("KS: stopped at the door, no lobby (drive %s, screen %d, HUD %s)" % [v._drive, lobby.screen, hud.visible])
+	# A race to its card: the chapter banked with the pay, gold for a win.
+	lobby.tap(lobby.race_at())
+	lobby._process(1.3)
+	_to_card(v)
+	var m: Match = v.race_view
+	var place := int(m._result.get("place", 0))
+	if finished != [ChairRace.STORY_ID] or (place == 1) != (gold == [ChairRace.STORY_ID]):
+		_fail("KS: a finished race at P%d: finished %s, gold %s" % [place, finished, gold])
+	# The goodbye: the city back and the handoff to Smoła.
+	m.leave()
+	lobby._t = 1.0
+	lobby.tap(Vector2.ZERO)
+	var card: Array = v._card_args
+	if v.phase != v.Phase.RUN or v._handoff != "smola" or not hud.visible or not drawn[0] or car.process_mode != Node.PROCESS_MODE_INHERIT \
+			or card.size() < 3 or (card[2] as PackedStringArray) != ChairRace.handoff_buttons("smola") or not str(card[1][0]).contains("5/7"):
+		_fail("KS: after the goodbye: phase %d, handoff '%s', HUD %s, the city %s, card %s" % [v.phase, v._handoff, hud.visible, drawn[0], card])
+	v.card_pressed(0)
+	if v.phase != v.Phase.IDLE or asked != [["smola", true]] or v.ended_story != ChairRace.STORY_ID:
+		_fail("KS: GRAJ: phase %d, asked %s, ended '%s'" % [v.phase, asked, v.ended_story])
+	# A DEV race is never the chapter.
+	wallet.intro.erase("qdone_chairs")
+	finished.clear()
+	v._ask_in()
+	if v.phase != v.Phase.RUN or v.run_story != "" or v._drive:
+		_fail("KS: a DEV race: phase %d, story '%s', drive %s" % [v.phase, v.run_story, v._drive])
+	_to_card(v)
+	v.race_view.leave()
+	if not finished.is_empty() or v.phase != v.Phase.IDLE:
+		_fail("KS: a DEV race finished the chapter (%s) or did not end (phase %d)" % [finished, v.phase])
+	print("chair_race: KS story: Aga's call, the drive, the door, P%d banked (%s), the goodbye's handoff to Smoła 5/7, DEV race apart" % [
+			place, "gold" if not gold.is_empty() else "silver"])
+	v.free()
+	wallet.queue_free()
+	ctx.dialogue.queue_free()
 
 
 # ---- AH, SK and K's after hours and invite (PR 3b, chair-race.md 13.12) ----
@@ -2490,9 +2905,55 @@ func _after_visit(world: Node3D, hud: Node, car: Node3D) -> void:
 	lobby.tap(Vector2.ZERO)
 	print("chair_race: K after hours: lap %.2f s, medal %d in STAŻ paid %d zł, the ghost %d bytes kept, loaded again, the chair %s" % [
 			lap, medal, paid, ChairRace.ghost_of(wallet, "tour").size(), m.skin])
+	_after_settlement(v)
 	v.free()
 	wallet.queue_free()
 	ctx.dialogue.queue_free()
+
+
+class SettlementWallet extends Wallet:
+	var writes: Array[ConfigFile] = []
+
+	func _write_config(cfg: ConfigFile) -> void:
+		writes.append(cfg)
+
+
+## A quick lap on quit can earn a medal, but only a finish completes the chapter.
+## Each new medal and its payout appear together at the wallet's write boundary.
+func _after_settlement(visit: ChairRace) -> void:
+	var wallet := SettlementWallet.new()
+	visit.wallet = wallet
+	visit._picked = "staz"
+	visit.run_story = ChairRace.STORY_ID
+	var chapter_key := "qdone_" + ChairRace.STORY_ID
+	visit.story_finished = func(id: String) -> void:
+		wallet.intro["qdone_" + id] = 1
+		wallet.save()
+	var times := ChairRace.medal_times(visit._picked)
+	var medal_key := "chair_medal_" + visit._picked
+	var pays: Array = Sim.table()["after_hours"]["medal_pay"]
+	for finished: bool in [false, true]:
+		wallet.writes.clear()
+		var lap := float(times[2 if finished else 0])
+		var medal := ChairRace.medal_of(visit._picked, lap)
+		var zl := wallet.zl
+		var respect := wallet.respect
+		for i in range(int(wallet.keep.get(medal_key, 0)), medal):
+			zl += int(pays[i][0])
+			respect += int(pays[i][1])
+		visit._after_finished({"finished": finished, "best_lap": lap})
+		if wallet.intro.has(chapter_key) != finished:
+			_fail("S2-7: the chapter's completion did not follow the race's finish flag")
+		if wallet.writes.size() != 1:
+			_fail("S3-3: settling a new medal took %d wallet writes" % wallet.writes.size())
+			continue
+		var written := wallet.writes[0]
+		if int(written.get_value("keep", medal_key, 0)) != medal \
+				or int(written.get_value("wallet", "zl", 0)) != zl \
+				or int(written.get_value("wallet", "respect", 0)) != respect \
+				or written.has_section_key("intro", chapter_key) != finished:
+			_fail("S3-3: the write must include the new medal, payout and any chapter credit")
+	wallet.free()
 
 
 ## K's invite: the mark hidden before it, the office's pong game starts it, a hidden HUD holds it, the COTAM
@@ -2549,7 +3010,7 @@ func _invite(world: Node3D, hud: Node) -> void:
 		_fail("K invite: QUESTS row %s, facts %s" % [v.quest_entries(), facts])
 	var tabs := QuestBook.tabs({"entries": v.quest_entries(), "chairs": facts})
 	var at := QuestBook.find(tabs, "job_chairs")
-	if str(at[0]) != "jobs" or QuestBook.new_count({"chairs": facts}) != 1:
+	if str(at[0]) != "rivals" or QuestBook.new_count({"chairs": facts}) != 1:
 		_fail("K invite: the row in QUESTS %s, NEW %d" % [at, QuestBook.new_count({"chairs": facts})])
 	print("chair_race: K invite: the COTAM note after %.1f s of free driving, the mark and the NEW row" % wait)
 	v.free()

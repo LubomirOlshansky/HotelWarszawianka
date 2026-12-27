@@ -1,0 +1,11 @@
+{
+ "checked": "2026-12-24",
+ "source": "OpenStreetMap, 2026-12-24 (bus and tram route relations, one-way, weight and access tags)",
+ "streets": {
+  "Prosta": {"bus": ["106", "178"], "night": ["N45", "N91", "N95"], "note": "Trams 10 and 11 on the grass track."},
+  "Żelazna": {"bus": ["106", "157"]},
+  "Łucka": {"bus": [], "contraflow": ["bike", "scooter"]},
+  "Pańska": {"bus": [], "contraflow": ["bike", "scooter"]},
+  "Stanisława Wernera": {"bus": [], "only": ["van", "bike"], "note": "Private lane of the factory: its own deliveries only."}
+ }
+}

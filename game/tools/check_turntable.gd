@@ -4,16 +4,22 @@ extends SceneTree
 ## inside the view with margin), an unknown key gives nothing, and shot_sheet.gd pastes two small
 ## generated images into a sheet of the right size with the gap. The game runs themselves are
 ## tools/turntable.sh's (a renderer); this is the part that needs none.
-##   godot --headless --path game --script res://tools/check_turntable.gd
+##   godot --headless --path game --script res://tools/check_turntable.gd --quit-after 3600 -- --nosave
 
 const SiteCams := preload("res://tools/site_cams.gd")
 const ShotSheet := preload("res://tools/shot_sheet.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
+const Fakes := preload("res://tools/fakes.gd")
+const Main := preload("res://scripts/main.gd")
 
 var _problems := 0
 
 
-func _init() -> void:
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
 	var box := SiteCams.box_for("rotunda")
 	_expect(not box.is_empty(), "rotunda builds triangles")
 	if not box.is_empty():
@@ -58,16 +64,65 @@ func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	a.save_png(dir + "/tt_a.png")
 	b.save_png(dir + "/tt_b.png")
+	var args := ShotSheet.parse_args(PackedStringArray(["--nosave", "--out=" + dir + "/tt.png",
+		"--cols=2", dir + "/tt_a.png", dir + "/tt_b.png", dir + "/tt_none.png"]))
 	var missing := PackedStringArray()
-	var sheet := ShotSheet.compose(PackedStringArray([dir + "/tt_a.png", dir + "/tt_b.png", dir + "/tt_none.png"]), 2, missing)
+	var sheet := ShotSheet.compose(args["files"], args["cols"], missing, args["size"])
 	_expect(sheet != null and sheet.get_width() == 2 * 16 + 3 * 4 and sheet.get_height() == 2 * 12 + 3 * 4, "the sheet is 2 x 2 tiles with 4 px gaps")
-	_expect(missing.size() == 1, "the missing file is named")
+	_expect(missing == PackedStringArray([dir + "/tt_none.png"]), "only the missing image is named")
 	if sheet != null:
 		_expect(sheet.get_pixel(4 + 2, 4 + 2).is_equal_approx(Color.RED) and sheet.get_pixel(4 + 16 + 4 + 2, 4 + 2).is_equal_approx(Color.GREEN), "tiles land in their cells")
 		_expect(sheet.get_pixel(2, 2) != Color.RED, "the gap is dark")
 	_expect(ShotSheet.compose(PackedStringArray([dir + "/tt_none.png"]), 2, PackedStringArray()) == null, "no file loads: null")
+	_check_specimen_cameras()
 	print("check_turntable: %s" % ("OK" if _problems == 0 else "FAIL (%d)" % _problems))
 	quit(0 if _problems == 0 else 1)
+
+
+func _check_specimen_cameras() -> void:
+	var game := Main.new()
+	game.map = Fakes.BuilderMap.new()
+	game.car = CharacterBody3D.new()
+	game.sv = SubViewport.new()
+	game.sv.size = Vector2i(480, 360)
+	game.cam = Camera3D.new()
+	root.add_child(game.sv)
+	game.sv.add_child(game.cam)
+	game.fcam.set_mode(FollowCamera.VIEW_RISING)
+	game.flags.m = game
+	for kind in ["lamp.led.single", "lamp.led.double"]:
+		var box := SiteCams.FurnitureSpecimen.box_for(kind)
+		var out := SiteCams.cams_for(box, 4.0 / 3.0, true)
+		# The flags come in as a turntable run's command line does (dev_flags.gd owns their values).
+		game.flags.parse_with(PackedStringArray(["--furniture=" + kind, "--pitch=-30",
+				"--lift=%s" % out["lift"], "--cams=" + out["cams"] + "+close:0,,0,0,-14,21.3"]))
+		game.specimen_pitch = game.flags.has_furniture_pitch()  # as dev_harness sets it for the specimen
+		_expect(game.flags._cams.size() == 19, "%s has turntable, underside and closeup cameras" % kind)
+		var lo: Vector3 = box["min"]
+		var hi: Vector3 = box["max"]
+		var bounds := AABB(lo, hi - lo)
+		for i in game.flags._cams.size():
+			game._apply_cam(i)
+			game._update_free_camera()
+			var camera_to_world := game.cam.global_transform
+			var pitch := rad_to_deg(asin(-camera_to_world.basis.z.y))
+			var label := "%s %s" % [kind, game.flags._cams[i]["name"]]
+			_expect(absf(pitch - game.camera_pitch) < 0.01, "%s uses the requested pitch" % label)
+			var world_to_camera := camera_to_world.affine_inverse()
+			for corner in 8:
+				var projected := world_to_camera * bounds.get_endpoint(corner)
+				_expect(absf(projected.y) <= game.cam.size * 0.5 and absf(projected.x) <= game.cam.size * 2.0 / 3.0,
+						"%s fits the specimen in frame" % label)
+	game.flags.parse_with(PackedStringArray(["--solo=rotunda"]))
+	game.specimen_pitch = game.flags.has_furniture_pitch()
+	game._update_free_camera()
+	var site_pitch := rad_to_deg(asin(-game.cam.global_basis.z.y))
+	_expect(absf(site_pitch - game._view_pitch()) < 0.01, "site turntables retain the normal camera pitch")
+	game.sv.free()
+	game.map.free()
+	game.car.free()
+	game.wet_streaks.free()
+	game.free()
 
 
 func _expect(ok: bool, what: String) -> void:

@@ -2,9 +2,9 @@ extends Control
 ## Speech bubbles and name tags over things in the world, drawn in the HUD layer
 ## (full resolution, above the pixel-art view, so they need no 3D transparency).
 ##
-## Anyone can talk: pass a Node3D (the bubble follows it) or a Callable that returns
-## a world position. A line is Polish with an optional English subtitle; it types
-## itself out, stays a few seconds and fades. One bubble per speaker: a new line
+## Anyone can talk: pass a Node3D (the bubble follows it), a Callable that returns
+## a world position, or a fixed Vector3. A line appears whole while the player drives. At a stop
+## it types itself out before the reading time starts. One bubble per speaker: a new line
 ## replaces the old one. Off-screen speakers are pinned to the screen edge with the
 ## tail pointing their way.
 ##
@@ -25,6 +25,7 @@ const UiKit := preload("res://scripts/ui_kit.gd")  # the one look (docs/design/u
 const Lang := preload("res://scripts/lang.gd")
 const Access := preload("res://scripts/access.gd")
 const Chatter := preload("res://scripts/chatter.gd")
+const Messages := preload("res://scripts/messages.gd")
 
 ## Loop 2b: time spent in this script's per-frame work since the bench last read it (µs).
 var spent_usec := 0
@@ -33,9 +34,13 @@ var spent_usec := 0
 var project: Callable
 ## Loop 2e: pixels per point (the HUD's).
 var pt := 1.0
+## Shared with the HUD. Standalone previews use the same director in parked mode.
+var messages: Messages
+var _standalone := false
+var sync_messages: Callable
 
 const TYPE_RATE := 42.0      # characters per second
-const FADE := 0.35
+const FADE := Messages.SPEECH_OUT
 ## Loop 2e: sizes in points.
 const LINE_SIZE := 15.0
 const SUB_SIZE := 13.0
@@ -49,10 +54,10 @@ const FACE_GAP := 6.0
 const WIDTH := 220.0
 ## A bubble that finds no room at WIDTH tries again this narrow (more lines, less wide), then
 ## this wide (fewer lines, to fit a low gap); with no room at all it waits (its clock stopped)
-## up to MAX_WAIT seconds, then the line is dropped.
+## up to the bubble expiry, then the line is dropped.
 const NARROW := 150.0
 const WIDE := 320.0
-const MAX_WAIT := 6.0
+
 const PAD := 8.0
 const TAIL := 10.0
 ## PT-9: the longest tail, in points: a bubble that had to move away from its speaker still points at it.
@@ -63,6 +68,7 @@ const INK := UiKit.INK
 const SUB := UiKit.SUB
 
 var _bubbles: Array[Dictionary] = []
+var _exposure_lines: Array[Array] = []
 var _tags: Array[Dictionary] = []
 var _panel: StyleBoxFlat
 var _tag_box: StyleBoxFlat
@@ -72,6 +78,12 @@ var overlaps := 0
 
 
 func _ready() -> void:
+	if messages == null:
+		messages = Messages.new()
+		_standalone = true
+		messages.tick(Messages.STOP_TIME, Messages.FREE)
+	messages.started.connect(_render_speech)
+	messages.ended.connect(_end_speech)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel = StyleBoxFlat.new()
@@ -89,38 +101,88 @@ func _px(points: float) -> int:
 	return maxi(1, roundi(points * pt))
 
 
-## Shows `line` (and an English `subtitle`) over `anchor` for `seconds` after it has
-## typed out. `height` lifts the tail above a Node3D anchor's origin. `kind` is the line's class in
+## Submit both languages together. Parked speech keeps the authored duration. `height` lifts the tail above a Node3D anchor's origin. `kind` is the line's class in
 ## the chatter budget (chatter.gd: QUEST by default, POLICE, REACTION, AMBIENT) and `key` narrows a
-## reaction ("bump", "near_miss"). Returns whether it shows.
+## reaction ("bump", "near_miss"). An accepted character line may wait for the panel.
 func say(anchor: Variant, speaker: String, line: String, subtitle := "", seconds := 4.0,
-		accent := UiKit.GOLD, height := 2.6, kind := Chatter.QUEST, key := "", small := false) -> bool:
+		accent := UiKit.GOLD, height := 2.6, kind := Chatter.QUEST, key := "", small := false, objective_id := "", short := []) -> bool:
 	if quiet_all:
 		return false
+	if typeof(anchor) == TYPE_OBJECT and not is_instance_valid(anchor):
+		return false
+	if anchor is Callable and not (anchor as Callable).is_valid():
+		return false
+	if sync_messages.is_valid():
+		sync_messages.call()
 	var replacing := is_talking(anchor)
 	_sense()
-	if not chatter.take(kind, count() - (1 if replacing else 0), key):
+	var other := count() - (1 if replacing else 0)
+	if not chatter.allows(kind, other, key):
+		chatter.dropped[kind] += 1
 		return false
-	accent = Access.tint(accent)  # colour-safe (access.gd)
-	line = Lang.pick(line, subtitle)  # one language (lang.gd)
-	subtitle = ""
-	if kind in [Chatter.QUEST, Chatter.POLICE] and Portraits.has_face(speaker):
-		return _queue_line(speaker, line, seconds, accent, kind)  # a person: the fixed panel
-	if panel_busy():
-		return false  # one voice at a time: a thing or ambient line is dropped while a person talks
-	hush(anchor)
-	_make_room()
-	var typing := line.length() / TYPE_RATE
-	var b := {"anchor": anchor, "speaker": speaker, "line": line, "sub": subtitle, "age": 0.0,
-			"life": typing + maxf(seconds, Chatter.read_time(line + subtitle)), "typing": typing, "accent": accent, "height": height, "kind": kind,
-			"face": kind in [Chatter.QUEST, Chatter.POLICE] and Portraits.has_face(speaker), "small": small}
-	if b["face"]:
+	# At speed a speaker without a face (the navigation) talks on the message line too, with an initial: a bubble
+	# over the road would be a second place to look (F 2026-12-22).
+	var person := kind in [Chatter.QUEST, Chatter.POLICE] \
+			and (Portraits.has_face(speaker) or (speaker != "" and chatter.kmh > Chatter.STREET_KMH))
+	var rank := Messages.QUEST_LINE if kind == Chatter.QUEST else Messages.AMBIENT
+	if kind == Chatter.POLICE:
+		rank = Messages.ALERT
+	var verdict := messages.request({"channel": "panel" if person else "bubble", "priority": rank,
+			"text_pl": line, "text_en": subtitle, "speaker": speaker, "anchor": anchor, "seconds": seconds,
+			"accent": accent, "height": height, "kind": kind, "key": key, "small": small,
+			"objective_id": objective_id, "full_pl": line, "full_en": subtitle, "short": short})
+	if verdict == Messages.DROP:
+		chatter.dropped[kind] += 1
+	return verdict != Messages.DROP
+
+
+## Only admitted lines reach the display. A released line can have lost its speaker meanwhile.
+func _render_speech(item: Dictionary) -> void:
+	if item.channel not in Messages.SPEECH:
+		return
+	var anchor: Variant = item.get("anchor", Vector3.ZERO)
+	if quiet_all or (typeof(anchor) == TYPE_OBJECT and not is_instance_valid(anchor)) \
+			or (anchor is Callable and not (anchor as Callable).is_valid()):
+		messages.complete(item)
+		return
+	var line := Lang.pick(item.text_pl, item.text_en)
+	var speaker: String = item.get("speaker", "")
+	var kind: int = item.get("kind", Chatter.QUEST)
+	var typing := 0.0 if item.moving else line.length() / TYPE_RATE
+	var parked := maxf(item.get("seconds", 0.0), Chatter.read_time(line))
+	var b := {"item": item, "anchor": anchor, "speaker": speaker, "line": line, "sub": "", "age": 0.0,
+			"life": typing + Messages.hold(item, parked, FADE + Messages.SPEECH_IN), "typing": typing,
+			"accent": Access.tint(item.get("accent", UiKit.GOLD)), "height": item.get("height", 0.0), "kind": kind,
+			"chase_reaction": chatter.context == Messages.CHASE and kind == Chatter.REACTION, "small": item.get("small", false),
+			"loud": item.get("key", "") in Chatter.LOUD_KEYS}
+	if item.channel == "panel":
+		b["face"] = true
 		b["tex"] = Portraits.face(speaker)
 		b["letter"] = Portraits.initial(speaker)
-	b["wide"] = _measure(b, WIDTH)
-	_bubbles.append(b)
+		_cur = b
+		_panel_changed()
+	else:
+		hush(anchor)
+		_make_room()
+		b["wide"] = _measure(b, WIDTH)
+		_bubbles.append(b)
+	chatter.admitted(kind, item.get("key", ""))
 	queue_redraw()
-	return true
+
+
+## A stage withdrawal also closes the exposure of exactly the bubble that was on screen.
+func _end_speech(item: Dictionary) -> void:
+	if item.channel == "panel":
+		_cur = Messages.NOTHING_READY
+		_panel_changed()
+	elif item.channel == "bubble":
+		for i in _bubbles.size():
+			if is_same(_bubbles[i].item, item):
+				_erase_bubble(i)
+				break
+	else:
+		return
+	queue_redraw()
 
 
 ## Phase 0.2: a quest or police line jumps the rate cap but not the two on screen: with two up, the
@@ -133,13 +195,13 @@ func _make_room() -> void:
 			if int(_bubbles[i].get("kind", Chatter.QUEST)) >= Chatter.REACTION:
 				drop = i
 				break
-		_bubbles.remove_at(drop)
+		_drop_bubble(drop)
 
 
 ## Ambient chatter (crowds, dog walkers, bus stops...) keeps quiet while the player drives
-## faster than AMBIENT_MUTE_KMH; quest, police and rival lines use `say` and always show.
-## Phase 0.2: the whole budget is chatter.gd's (its MUTE_KMH is this).
-const AMBIENT_MUTE_KMH := Chatter.MUTE_KMH
+## faster than AMBIENT_MUTE_KMH (walking pace since 2026-12-22); quest, police and rival lines use `say` and always show.
+## Phase 0.2: the whole budget is chatter.gd's (its STREET_KMH is this).
+const AMBIENT_MUTE_KMH := Chatter.STREET_KMH
 
 ## Gives the player's speed in km/h (main.gd); unset means never muted.
 var kmh: Callable
@@ -212,11 +274,11 @@ func _measure(b: Dictionary, width: float) -> Dictionary:
 func hush(anchor: Variant) -> void:
 	for i in range(_bubbles.size() - 1, -1, -1):
 		if _same(_bubbles[i]["anchor"], anchor):
-			_bubbles.remove_at(i)
+			_drop_bubble(i)
 	queue_redraw()
 
 
-## Anchors can be nodes or callables; == between the two kinds is an error.
+## Compare anchors of the same type so a fixed point can share the HUD with moving speakers.
 static func _same(a: Variant, b: Variant) -> bool:
 	return typeof(a) == typeof(b) and a == b
 
@@ -224,27 +286,90 @@ static func _same(a: Variant, b: Variant) -> bool:
 ## Drops every line of `speaker` from the portrait panel (the one up and the queued ones) and their
 ## floating bubbles: a run that ends takes its friend's unsaid lines with it (rave.gd `drop`, B20-31).
 func forget(speaker: String) -> void:
-	for i in range(_queue.size() - 1, -1, -1):
-		if str(_queue[i]["speaker"]) == speaker:
-			_queue.remove_at(i)
-	if str(_cur.get("speaker", "")) == speaker:
-		_next_line()
-	for i in range(_bubbles.size() - 1, -1, -1):
-		if str(_bubbles[i].get("speaker", "")) == speaker:
-			_bubbles.remove_at(i)
-	queue_redraw()
+	messages.discard_channel("panel", true, speaker)
+	messages.discard_channel("bubble", true, speaker)
 
 
 func clear() -> void:
-	_bubbles.clear()
-	_queue.clear()
-	_cur = {}
+	if messages != null:
+		messages.discard_channel("bubble", true)
+		messages.discard_channel("panel", true)
 	queue_redraw()
 
 
-## How many bubbles are up.
+## Bind to the particular accepted bubble before another line can replace it at this anchor.
+func exposure_line(anchor: Variant, clock: Callable) -> Dictionary:
+	for b in _bubbles:
+		if _same(b["anchor"], anchor):
+			var state := {"since": -1.0, "spans": [], "ended": false, "end": INF}
+			if not visibility_changed.is_connected(_exposure_visibility_changed):
+				visibility_changed.connect(_exposure_visibility_changed)
+			_exposure_lines.append([b, clock, state])
+			return state
+	return {}
+
+
+func _exposure_visibility_changed() -> void:
+	if not _exposure_lines.is_empty() and not is_visible_in_tree():
+		_observe_exposure_layout([], Rect2())
+
+
+## Headless has no draw pass. Run the same layout for the tracked bubbles.
+func exposure_layout() -> void:
+	if not _exposure_lines.is_empty():
+		layout()
+
+
+func _drop_bubble(i: int) -> void:
+	messages.complete(_bubbles[i].item)
+
+
+func _erase_bubble(i: int) -> void:
+	if not _exposure_lines.is_empty():
+		for k in range(_exposure_lines.size() - 1, -1, -1):
+			if is_same(_exposure_lines[k][0], _bubbles[i]):
+				_end_exposure_line(k)
+	_bubbles.remove_at(i)
+
+
+func _end_exposure_line(i: int) -> void:
+	var tracked := _exposure_lines[i]
+	var clock: Callable = tracked[1]
+	var state: Dictionary = tracked[2]
+	var now: float = clock.call()
+	_readable_line(state, now, false)
+	state["ended"] = true
+	state["end"] = now
+	_exposure_lines.remove_at(i)
+
+
+func _observe_exposure_layout(rows: Array, area: Rect2) -> void:
+	for tracked in _exposure_lines:
+		var b: Dictionary = tracked[0]
+		var clock: Callable = tracked[1]
+		var now: float = clock.call()
+		var readable := false
+		if is_visible_in_tree() and float(b["age"]) >= maxf(float(b["typing"]), Messages.SPEECH_IN) \
+				and float(b["age"]) <= float(b["life"]) - FADE:
+			for row: Array in rows:
+				if is_same(row[0], b) and area.encloses(row[2]):
+					readable = true
+					break
+		_readable_line(tracked[2], now, readable)
+
+
+static func _readable_line(state: Dictionary, now: float, readable: bool) -> void:
+	var since: float = state["since"]
+	if readable and since < 0.0:
+		state["since"] = now
+	elif not readable and since >= 0.0:
+		state["spans"].append(Vector2(since, now))
+		state["since"] = -1.0
+
+
+## Active speakers plus accepted portrait lines, as expected by chatter.
 func count() -> int:
-	return _bubbles.size() + (0 if _cur.is_empty() else 1) + _queue.size()
+	return _bubbles.size() + (0 if _cur.is_empty() else 1) + messages.queued("panel")
 
 
 func is_talking(anchor: Variant) -> bool:
@@ -278,29 +403,44 @@ func _process(dt: float) -> void:
 
 
 func _frame(dt: float) -> void:
+	if not is_visible_in_tree() or get_tree().paused:
+		return
+	if _standalone:
+		messages.tick(dt, Messages.FREE)
+		if messages.queued() > 0:
+			messages.next_ready()
 	chatter.clock += dt
 	_sense()
 	_panel_step(dt)
 	if _bubbles.is_empty() and _tags.is_empty():
 		return
-	if chatter.context >= 2:
+	if chatter.context >= Messages.CHASE:
 		# A chase began (messages.gd): the city's chatter already up goes, one voice stays.
 		for i in range(_bubbles.size() - 1, -1, -1):
-			if int(_bubbles[i].get("kind", Chatter.QUEST)) >= Chatter.REACTION or _bubbles.size() > chatter.max_on_screen():
-				_bubbles.remove_at(i)
+			var keep_hit := chatter.context == Messages.CHASE and bool(_bubbles[i]["chase_reaction"])
+			if (not keep_hit and int(_bubbles[i]["kind"]) >= Chatter.REACTION) or _bubbles.size() > chatter.max_on_screen():
+				_drop_bubble(i)
 	for i in range(_bubbles.size() - 1, -1, -1):
 		var b := _bubbles[i]
+		if messages.attention != Messages.STOPPED:
+			b.typing = 0.0
+		if chatter.kmh > Chatter.STREET_KMH and int(b["kind"]) >= Chatter.REACTION and not b["loud"]:
+			b["life"] = minf(b["life"], float(b["age"]) + FADE)  # the street's words stay behind
 		if b.get("waiting", false):
 			b["waited"] = float(b.get("waited", 0.0)) + dt
 		else:
 			b["age"] = float(b["age"]) + dt
-		if b["age"] >= b["life"] or float(b.get("waited", 0.0)) > MAX_WAIT \
+		if b["age"] >= b["life"] or float(b.get("waited", 0.0)) > Messages.EXPIRY.bubble \
 				or (b["anchor"] is Object and not is_instance_valid(b["anchor"])):
-			_bubbles.remove_at(i)
+			_drop_bubble(i)
 	queue_redraw()
 
 
+## Resolve the tail's world position. Fixed points already include the speaker's height.
 func _where(anchor: Variant, height: float) -> Vector3:
+	if anchor is Vector3:
+		var point: Vector3 = anchor
+		return point if point.is_finite() else Vector3.INF
 	if anchor is Callable:
 		return (anchor as Callable).call()
 	if anchor is Node3D and is_instance_valid(anchor):
@@ -335,6 +475,16 @@ func _hud_keep_clear() -> Array[Rect2]:
 	return out
 
 
+## What no bubble covers, a quest line included: the navigation and a moving car (hud.gd
+## `hard_clear_rects`, HUD messages PR 2).
+func _hud_hard_clear() -> Array[Rect2]:
+	var hud := get_parent()
+	var out: Array[Rect2] = []
+	if hud != null and hud.has_method("hard_clear_rects"):
+		out.assign(hud.hard_clear_rects())
+	return out
+
+
 ## Where bubbles may go: inside the safe area under the HUD's top row.
 func _area() -> Rect2:
 	var hud := get_parent()
@@ -351,21 +501,31 @@ func layout() -> Array:
 	rects.clear()
 	overlaps = 0
 	if not project.is_valid():
+		if not _exposure_lines.is_empty():
+			_observe_exposure_layout(out, Rect2())
 		return out
 	var area := _area()
 	var placed := _hud_rects()
 	var ahead := _hud_keep_clear()
+	var hard := _hud_hard_clear()
 	for b in _bubbles:
 		var with_road: Array[Rect2] = placed.duplicate()
 		with_road.append_array(ahead)
-		var tries: Array = [with_road, placed] if not ahead.is_empty() else [placed]
+		# HUD messages PR 2 (critique S2 "navigation loses to speech"): the city's chatter never
+		# stands on the road ahead, the car or the turn cue; it waits (the bubble expiry) and goes. Only a
+		# quest or police line, with nowhere else, may cover the road, and never the car or the cue.
+		var tries: Array = [with_road]
+		if not ahead.is_empty() and int(b.get("kind", Chatter.QUEST)) < Chatter.REACTION:
+			var with_hard: Array[Rect2] = placed.duplicate()
+			with_hard.append_array(hard)
+			tries.append(with_hard)
 		var p := _where(b["anchor"], b["height"])
 		if p == Vector3.INF:
 			continue
 		var at: Vector2 = project.call(p)
 		var m: Dictionary = b["wide"]
-		# The road ahead first (`ahead`), then without it: a bubble may cover the road only when
-		# the HUD leaves it nowhere else.
+		# The road ahead first (`ahead`), then (a quest line only) without it: such a bubble may
+		# cover the road only when the HUD leaves it nowhere else.
 		var found := [Rect2(), false]
 		for k in tries.size():
 			var avoid: Array[Rect2] = tries[k]
@@ -392,6 +552,8 @@ func layout() -> Array:
 		placed.append(rect)
 		rects.append(rect)
 		out.append([b, at, rect, m])
+	if not _exposure_lines.is_empty():
+		_observe_exposure_layout(out, area)
 	return out
 
 
@@ -417,6 +579,8 @@ func _paint() -> void:
 		draw_style_box(_tag_box, box)
 		draw_string(font, box.position + Vector2(4.0 * pt, 2.0 * pt + font.get_ascent(fs)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, t["colour"])
 	for item in layout():
+		if item[0].age > 0.0:
+			messages.displayed(item[0].item)
 		_draw_bubble(item[0], font, item[1], item[2], item[3])
 
 
@@ -504,7 +668,7 @@ func tail_gap(at: Vector2, rect: Rect2) -> float:
 
 func _draw_bubble(b: Dictionary, font: Font, at: Vector2, rect: Rect2, m: Dictionary) -> void:
 	var age: float = b["age"]
-	var alpha := clampf((float(b["life"]) - age) / FADE, 0.0, 1.0) * clampf(age / 0.12, 0.0, 1.0)
+	var alpha := clampf((float(b["life"]) - age) / FADE, 0.0, 1.0) * clampf(age / Messages.SPEECH_IN, 0.0, 1.0)
 	var size: Vector2 = m["size"]
 	var geo := tail_geometry(at, rect)
 	var foot: Vector2 = geo[0]
@@ -568,14 +732,12 @@ func _draw_typing(font: Font, top: Vector2, line: String, n: int, width: float, 
 ## floating captions with a name only, and are dropped while the panel is up.
 const PANEL_W := 400.0
 const PANEL_SHARE := 0.46     # of the screen width at most (the slider and the pedals stay free)
-const PANEL_MAX_QUEUE := 4
-var _queue: Array[Dictionary] = []
 var _cur := {}
 
 
-## True while a panel line is up or waiting.
+## True while the panel owns its rectangle.
 func panel_busy() -> bool:
-	return not _cur.is_empty() or not _queue.is_empty()
+	return not _cur.is_empty()
 
 
 ## The line now in the panel ("" when none), for tools/check_hud.gd.
@@ -583,34 +745,7 @@ func panel_line() -> String:
 	return String(_cur.get("line", ""))
 
 
-func _queue_line(speaker: String, line: String, seconds: float, accent: Color, kind: int) -> bool:
-	for q in _queue:
-		if q["speaker"] == speaker and q["line"] == line:
-			return false
-	if _cur.get("line", "") == line and _cur.get("speaker", "") == speaker:
-		return false
-	if chatter.max_on_screen() <= 1:
-		# A chase (chatter.gd): one voice, the newest line takes the place of the one before.
-		_queue.clear()
-		_cur = {}
-	while _queue.size() >= PANEL_MAX_QUEUE:
-		_queue.remove_at(0)
-	var typing := line.length() / TYPE_RATE
-	_queue.append({"speaker": speaker, "line": line, "sub": "", "age": 0.0, "typing": typing,
-			"life": typing + maxf(seconds, Chatter.read_time(line)), "accent": accent, "kind": kind,
-			"face": true, "tex": Portraits.face(speaker), "letter": Portraits.initial(speaker)})
-	if _cur.is_empty():
-		_next_line()
-	queue_redraw()
-	return true
-
-
-func _next_line() -> void:
-	if _queue.is_empty():
-		_cur = {}
-	else:
-		_cur = _queue.pop_front()
-		_bubbles.clear()  # a floating caption does not talk over a person
+func _panel_changed() -> void:
 	var hud := get_parent()
 	if hud != null and hud.has_method("_mark"):
 		hud._mark()  # the toasts and cards give way to the panel, or take its room back
@@ -619,9 +754,11 @@ func _next_line() -> void:
 func _panel_step(dt: float) -> void:
 	if _cur.is_empty():
 		return
+	if messages.attention != Messages.STOPPED:
+		_cur.typing = 0.0
 	_cur["age"] = float(_cur["age"]) + dt
 	if float(_cur["age"]) >= float(_cur["life"]):
-		_next_line()
+		messages.complete(_cur.item)
 	queue_redraw()
 
 
@@ -629,10 +766,17 @@ func _panel_step(dt: float) -> void:
 func _panel_geometry() -> Array:
 	var area := _area()
 	var w := minf(PANEL_W, area.size.x / pt * PANEL_SHARE)
+	var hud := get_parent()
+	var slot := Rect2()
+	if hud != null and hud.has_method("line_slot"):
+		slot = hud.line_slot()
+		w = slot.size.x / pt
 	var m := _measure(_cur, w - PAD * 2.0 - FACE - FACE_GAP)
 	m["size"].x = w * pt
 	var size: Vector2 = m["size"]
 	var rect := Rect2(Vector2(area.position.x + (area.size.x - size.x) * 0.48, area.end.y - size.y - 4.0 * pt), size)
+	if slot.size.x > 0.0:
+		rect.position = Vector2(slot.position.x, slot.position.y - size.y)
 	return [rect, m]
 
 
@@ -651,7 +795,9 @@ func _draw_panel() -> void:
 	var rect: Rect2 = geo[0]
 	var m: Dictionary = geo[1]
 	var age: float = _cur["age"]
-	var alpha := clampf((float(_cur["life"]) - age) / FADE, 0.0, 1.0) * clampf(age / 0.12, 0.0, 1.0)
+	if age > 0.0:
+		messages.displayed(_cur.item)
+	var alpha := clampf((float(_cur["life"]) - age) / FADE, 0.0, 1.0) * clampf(age / Messages.SPEECH_IN, 0.0, 1.0)
 	_panel.bg_color.a = CARD_BG.a * alpha
 	_panel.border_color.a = 0.3 * alpha
 	draw_style_box(_panel, rect)

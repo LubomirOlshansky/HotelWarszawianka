@@ -10,9 +10,11 @@ extends RefCounted
 ## | reverse | "Hold BRAKE to reverse" round the brake | trying to drive in one spot for STALL_HINT s (car.gd `stalled`), before the tow offer at Car.STALL_TIME | the car moves |
 ## | minimap | "Tap the map: all of Warsaw" round the minimap | free driving after the first pay or MINIMAP_DRIVE_S s of it, the full map never opened; twice at most | the map opens |
 ## | heli | "Roof? Take the helicopter" round HELI | a rescue only the helicopter reaches, by car | the take-off |
-## | tesla | "TESŁO from the sky: here's HELI" round HELI | story chapter 3 (Bartek's TESŁO) is next and the player has never flown, or his run waits for the helicopter on the ground | the take-off |
+## | tesla | "TESŁO from the sky: here's HELI" round HELI | story chapter 2 (Bartek's TESŁO, since 2026-12-10) is next and the player has never flown, or his run waits for the helicopter on the ground | the take-off |
+## | fly | "Push up to fly, sideways to turn" over the helicopter | the first flight, hanging still | the first flight's first metres |
 ## | climb | "Hold: up and down" round the up pad | the first flight, until the up or down pad (or key) is used | climbing or sinking |
 ## | land | "Land by the person" over the helicopter | flying within LAND_NEAR m of a roof rescue's person | the pick-up |
+## | phone | "Tap the phone for ideas" round the phone | a call turned down or rung out, or an explicit NO to Kebabulo, the phone on screen, never opened, free driving | the phone opens |
 ##
 ## The full map's coach marks (map_quests, map_pin, map_hold; `decide_map`, `map_tick`) are the same
 ## rules inside the map: one at a time, once, each gone when the player does the thing (opens
@@ -27,10 +29,10 @@ extends RefCounted
 const Lang := preload("res://scripts/lang.gd")
 const Messages := preload("res://scripts/messages.gd")
 const FILE := "res://data/tips.json"
-const IDS := ["stop", "reverse", "minimap", "heli", "tesla", "climb", "land"]
+const IDS := ["stop", "reverse", "minimap", "heli", "tesla", "fly", "climb", "land", "phone"]
 ## Things done that a hint or a loading tip asks about, kept beside the hints: the full map opened
 ## once, a flight once (`tick` notes them from `map_open` and `flying`).
-const DID := ["map", "flown"]
+const DID := ["map", "flown", "phoned"]
 ## The full map's coach marks, in the order they show (save keys "hint_map_quests" and so on).
 const MAP_IDS := ["map_quests", "map_pin", "map_hold"]
 ## Driving this long (s) in free driving also brings the minimap hint, pay or not (a player who
@@ -39,17 +41,22 @@ const MINIMAP_DRIVE_S := 60.0
 ## A map coach mark gives way to the next after this long (s) if the thing was not done.
 const COACH_LIFE := 9.0
 ## Where each hint's ring goes (hud.gd `spotlight`).
-const TARGETS := {"stop": "car", "reverse": "brake", "minimap": "minimap", "heli": "heli", "tesla": "heli", "climb": "climb", "land": "car"}
+const TARGETS := {"stop": "car", "reverse": "brake", "minimap": "minimap", "heli": "heli", "tesla": "heli", "fly": "car", "climb": "climb", "land": "climb", "phone": "phone"}
 ## How many times each shows at most.
 const TIMES := {"stop": 2, "minimap": 2}
 ## Faster than this (m/s, ~16 km/h) in a job's ring: "stop in the ring".
 const STOP_FAST := 4.5
 ## Trying to drive in one spot this long (s): "hold BRAKE to reverse" (the tow offer comes at 8).
 const STALL_HINT := 3.0
-## A roof rescue's person this near (m, flat) while flying: "land by the person".
+## A roof rescue's person this near (m, flat) while flying: "hover low over them" with the ▲ ▼ pad lit
+## (build 20 plan, Astra B-10: it said "land" and lit CAR, which a roof refuses; missions.gd takes a
+## hover within 4 m).
 const LAND_NEAR := 120.0
 ## At least this long (s) between two hints that are not urgent (the minimap's).
 const GAP := 20.0
+## Build 21 first-minutes stats (play_stats `hint`): a hint went up (`how` "shown") or came down
+## ("done", "timeout", "cut": `_end_how`).
+signal changed(id: String, how: String)
 ## How long a hint stays up at most (s).
 const LIFE := 7.0
 const KEY := "hint_"
@@ -63,20 +70,30 @@ var dirty := false
 ## The hint up now ("" none) and how long it has been up.
 var current := ""
 var up_for := 0.0
+## False from the request until the coach is really on screen: a request the messages director
+## drops (a moving gap) is not a viewing and must not use up the hint's TIMES (hunt 14 Dec C15/D05).
+var _counted := true
 ## Every hint shown this run, in order (the log, check_hints).
 var shown_log: Array[String] = []
 ## Off for this run (the bench, the probe, the demo, --no-hints), and a hint to put up at once
 ## (--hint=ID, for a shot of the spotlight): `use_flags`.
 var off := false
 var force := ""
+## Seconds a requested coach may stay unshown before it is taken back.
+const UNSHOWN_S := 4.0
 var _since := GAP
+var _phone_free := 0.0
 ## Seconds of free driving so far this run (`tick` adds the dt of a tick with the fact "driving").
 var _drive := 0.0
 ## The map coach mark up now ("" none), how long it has been up, and the ones a replay (the map's
 ## "?") has shown so far.
 var coach := ""
+## SKIP TIPS (onboarding phase 2, 13 Dec; save [intro] "tips_off", first10.gd): no hint or map coach mark.
+var skipped := false
 var coach_for := 0.0
 var _replayed := {}
+## Counters a replay cleared, written as 0 at the next `save_to` (id -> 0).
+var _cleared := {}
 var _was_fast := false
 static var _words := _load_words()
 
@@ -87,11 +104,16 @@ static func _load_words() -> Dictionary:
 	return (d as Dictionary).get("hints", {}) if d is Dictionary else {}
 
 
+## --hint=steer_left / steer_right holds the first delivery's STEER cue up, on the probe too: its cost
+## is measured standing still, on against off (first10.gd `hold_steer_cue`; the side, as in `lesson_coach`).
+const STEER_CUES := {"steer_left": -1, "steer_right": 1}
+
+
 ## The run's flags (dev_flags.gd): off on the bench, the probe and the demo and with --no-hints;
 ## --hint=ID; --map-coach (the map's coach marks as if never seen).
 func use_flags(flags: Object) -> void:
-	off = bool(flags.bench) or bool(flags.probe) or bool(flags.demo) or bool(flags.no_hints)
 	force = str(flags.hint_flag)
+	off = bool(flags.bench) or bool(flags.probe) or bool(flags.demo) or bool(flags.no_hints) or STEER_CUES.has(force)
 	if bool(flags.map_coach):
 		for id: String in MAP_IDS:
 			seen.erase(id)
@@ -106,20 +128,25 @@ func words(id: String) -> String:
 func load_from(intro: Dictionary) -> void:
 	seen.clear()
 	did.clear()
+	skipped = int(intro.get("tips_off", 0)) == 1  # 0 once turned back on in Pause
 	for id: String in IDS + MAP_IDS:
 		if intro.has(KEY + id):
 			seen[id] = int(intro[KEY + id])
 	for id: String in DID:
-		if intro.has(KEY + id):
+		if int(intro.get(KEY + id, 0)) == 1:  # 0: cleared by a replay
 			did[id] = 1
 
 
 ## Writes it back (wallet.gd saves the section).
 func save_to(intro: Dictionary) -> void:
+	var out := _cleared.duplicate()  # a replay's counters go back to 0 in the save too
 	for id: String in seen:
-		intro[KEY + id] = int(seen[id])
+		out[id] = int(seen[id])
 	for id: String in did:
-		intro[KEY + id] = 1
+		out[id] = 1
+	for id: String in out:
+		intro[KEY + id] = int(out[id])
+	_cleared.clear()
 	dirty = false
 
 
@@ -151,23 +178,40 @@ func decide(f: Dictionary) -> String:
 		return "heli"
 	if not flying and bool(f.get("heli_shown", false)) and _wants_tesla(f, ctx) and _left("tesla"):
 		return "tesla"
+	# Hands off, the helicopter hangs still and nothing said how to go anywhere (review 2026-12-22). Who has
+	# had the height hint has flown before.
+	if flying and not bool(f.get("flew", false)) and _left("fly") and _left("climb"):
+		return "fly"
 	if flying and not bool(f.get("climbed", false)) and _left("climb"):
 		return "climb"
 	if flying and bool(f.get("land_near", false)) and _left("land"):
 		return "land"
+	# A missed call or a refusal can point at the unopened phone after enough free time.
+	if ctx == Messages.FREE and _since >= GAP and _phone_free >= GAP and bool(f.get("phone_shown", false)) \
+			and not did.has("phoned") and _left("phone"):
+		return "phone"
 	var asked := bool(f.get("earned", false)) or float(f.get("drive_s", 0.0)) >= MINIMAP_DRIVE_S
-	if ctx == Messages.FREE and _since >= GAP and asked and not did.has("map") and _left("minimap"):
+	if ctx == Messages.FREE and _since >= GAP and asked and not bool(f.get("invited", false)) and not did.has("map") and _left("minimap"):
 		return "minimap"
 	return ""
 
 
-## Story chapter 3 is the first one the helicopter must fly, and the HELI chip was hidden through
+## Story chapter 2 (TESŁO) is the first one the helicopter must fly, and the HELI chip was hidden through
 ## chapter 1 (fix-plan critique items 14 and 41): its chip is pointed at while Bartek's run waits
 ## for the helicopter on the ground (`tow_call`), or, in free driving, while his chapter is the
 ## story's next (`tesla_next`) and the player has never flown.
 func _wants_tesla(f: Dictionary, ctx: int) -> bool:
 	return bool(f.get("tow_call", false)) \
 			or (ctx == Messages.FREE and bool(f.get("tesla_next", false)) and not did.has("flown"))
+
+
+## How the hint up now ended, for the `hint` stat: "timeout" (up LIFE s), "cut" (a chase or a
+## focus took over) or "done" (the player did the thing, or its reason went).
+func _end_how(f: Dictionary) -> String:
+	if up_for >= LIFE:
+		return "timeout"
+	var ctx := int(f.get("context", Messages.FREE))
+	return "cut" if ctx == Messages.CHASE or ctx == Messages.FOCUS else "done"
 
 
 ## The hint up now is done with (the player did the thing, or a chase began).
@@ -183,10 +227,14 @@ func done_now(f: Dictionary) -> bool:
 			return float(f.get("stalled", 0.0)) < 0.5 or flying
 		"minimap":
 			return did.has("map")
+		"phone":
+			return did.has("phoned")
 		"heli":
 			return flying or not bool(f.get("heli_call", false))
 		"tesla":
 			return flying or not _wants_tesla(f, int(f.get("context", Messages.FREE)))
+		"fly":
+			return bool(f.get("flew", false)) or not flying
 		"climb":
 			return bool(f.get("climbed", false)) or not flying
 		"land":
@@ -198,37 +246,83 @@ func done_now(f: Dictionary) -> bool:
 ## `f`: context (messages.gd), card (a card is up), flying, speed (m/s), in_ring (in a job's ring),
 ## stalled (car.gd), heli_call (a rescue only the helicopter reaches), heli_shown (the HELI chip),
 ## tow_call and tesla_next (Bartek's TESŁO: ev_tow.gd `needs_heli`, `story_next`),
-## climbed (this flight), land_near, earned (any pay so far), map_open (the full map is open),
-## driving (the car is moving in free driving: `tick` sums it into drive_s, which a check may give).
+## flew (moving along now), climbed (this flight), land_near, earned (any pay so far), map_open (the full map is open),
+## invited (Kebabulo's job is still being offered: the minimap hint waits), declined (Kebabulo's saved explicit NO), driving (the car is moving in free driving:
+## `tick` sums it into drive_s, which a check may give).
 ## Returns the id it put up ("" none); `hud` may be null (a check).
 func tick(dt: float, f: Dictionary, hud: Object) -> String:
 	_since += dt
+	if hud != null and "tips_off" in hud:
+		skipped = bool(hud.tips_off)  # SKIP TIPS or Pause → JAK GRAĆ? (both ways)
+		if bool(hud.tips_replay):
+			hud.tips_replay = false
+			for id: String in seen:
+				_cleared[id] = 0
+			_cleared["map"] = 0
+			seen.clear()  # POWTÓRZ WSKAZÓWKI: every hint once more, at its own moment
+			did.erase("map")
+			dirty = true
+	if hud != null and hud.get("guided") == true:  # the borrowed flight flies and lands by itself
+		f["flying"] = false
+		f["stalled"] = 0.0
+	if skipped:
+		f["context"] = Messages.FOCUS  # SKIP TIPS (13 Dec): what is up goes, nothing new comes
+	if hud != null and hud.has_method("lesson_step") and hud.coach_up() == "drive_lesson":
+		return ""  # The first-drive coach owns the spotlight until it yields or finishes.
 	if bool(f.get("driving", false)) and int(f.get("context", Messages.FREE)) == Messages.FREE and not bool(f.get("flying", false)):
 		_drive += dt
 	if not f.has("drive_s"):
 		f["drive_s"] = _drive
-	for pair: Array in [["map", "map_open"], ["flown", "flying"]]:
+	if hud != null and hud.has_method("phone_open") and not f.has("phone_shown"):
+		# The HUD supplies the phone's visibility, use and incoming-call history.
+		f["phone_shown"] = hud.spotlight_target_rect("phone").has_area()
+		f["phone_open"] = hud.phone_open() or (hud.has_method("phone_was_opened") and bool(hud.phone_was_opened()))
+		f["declined"] = bool(f.get("declined", false)) or int(hud.messages.declines) > 0
+	if _phone_free < GAP and bool(f.get("declined", false)) and bool(f.get("phone_shown", false)) \
+			and int(f.get("context", Messages.FREE)) == Messages.FREE and not bool(f.get("card", false)) \
+			and not bool(f.get("flying", false)) and current == "":
+		_phone_free += dt
+	for pair: Array in [["map", "map_open"], ["flown", "flying"], ["phoned", "phone_open"]]:
 		if bool(f.get(pair[1], false)) and not did.has(pair[0]):
 			did[pair[0]] = 1
 			dirty = true
 	if current != "":
 		up_for += dt
-		if done_now(f):
+		if not _counted and hud != null:
+			# Its own words, not any cue: another one up (first10.gd's flight tip) once counted the
+			# first flight's hint as read, and it never showed (PR 2134 play-test).
+			if hud.spotlight_words() == words(current):
+				_counted = true
+				seen[current] = int(seen.get(current, 0)) + 1
+				dirty = true
+			elif up_for > UNSHOWN_S:  # dropped before it was ever shown: take it back, ask again later
+				changed.emit(current, "dropped")
+				current = ""
+				if not (hud.has_method("coach_up") and str(hud.coach_up()) != ""):
+					hud.spotlight_off()  # another's cue shares the slot: not ours to take down
+				_since = 0.0
+		if current != "" and done_now(f):
+			changed.emit(current, _end_how(f))
 			current = ""
 			if hud != null:
 				hud.spotlight_off()
+	if hud != null and hud.has_method("coach_up") and str(hud.coach_up()) != "":
+		return ""  # a first-minute cue on a real control (first10.gd) keeps its spotlight
 	var id := decide(f)
 	if id == "":
 		return ""
 	current = id
+	changed.emit(id, "shown")
 	up_for = 0.0
 	_since = 0.0
-	seen[id] = int(seen.get(id, 0)) + 1
-	dirty = true
 	shown_log.append(id)
+	_counted = hud == null  # a check without a HUD counts at once
+	if _counted:
+		seen[id] = int(seen.get(id, 0)) + 1
+		dirty = true
 	if hud != null:
 		hud.spotlight(TARGETS[id], words(id), LIFE)
-	print("hints: %s (%d)" % [id, int(seen[id])])
+	print("hints: %s (%d)" % [id, int(seen.get(id, 0))])
 	return id
 
 
@@ -237,6 +331,8 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 ## up: no coach mark then), replay (every mark again, once each, whether seen or not).
 ## Pure but for `_replayed`. One at a time, in MAP_IDS' order.
 func decide_map(f: Dictionary) -> String:
+	if skipped:
+		return ""  # SKIP TIPS (13 Dec) retires the map's coach marks too
 	if coach != "" or bool(f.get("screen", false)):
 		return ""
 	var replay := bool(f.get("replay", false))
@@ -307,8 +403,8 @@ static func done_tags(wallet: Object) -> PackedStringArray:
 	var ladder: Variant = wallet.get("ladder")
 	if ladder is Dictionary and not (ladder as Dictionary).is_empty():
 		out.append("raced")
-	if intro.has(KEY + "map"):
+	if int(intro.get(KEY + "map", 0)) == 1:
 		out.append("map")
-	if intro.has(KEY + "flown"):
+	if int(intro.get(KEY + "flown", 0)) == 1:
 		out.append("flown")
 	return out

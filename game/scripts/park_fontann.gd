@@ -180,7 +180,7 @@ func build() -> void:
 	_tail_benches()
 	_tower()
 	_lindley()
-	pour(_st.commit(), true, "ParkFontann")
+	pour(_st, true, "ParkFontann")
 	_jets_mesh()
 	_screen()
 

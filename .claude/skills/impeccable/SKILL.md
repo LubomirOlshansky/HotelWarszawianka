@@ -1,6 +1,6 @@
 ---
 name: impeccable
-description: "Use when the user wants to design, redesign, shape, critique, audit, polish, simplify, harden, animate, or otherwise improve a frontend interface: websites, landing pages, dashboards, product UI, components, forms, settings, onboarding, empty states, and native iOS or Android screens. Handles UX review, hierarchy, layout, typography, color, motion, UX copy, accessibility, responsive behavior, edge cases, and capturing or documenting design systems (DESIGN.md, tokens). Also for making bland UI bolder, loud UI quieter, or ambitious visual effects. Not for backend-only or non-UI tasks."
+description: "Use only for Around Warsaw's own interfaces: the game HUD, menus, settings and cards, and the aroundwarsaw.app site. Design, redesign, critique, audit, polish, harden, animate, UX copy, hierarchy, layout, typography, color, motion, accessibility and responsive behavior, and documenting the design system (DESIGN.md, tokens). Not for unrelated web, dashboard or product-UI work, and not for backend-only or non-UI tasks."
 version: 4.8.0
 user-invocable: true
 argument-hint: "[shape · audit|critique · animate|bolder|colorize|delight|layout|overdrive|quieter|typeset · adapt|clarify|distill · harden|onboard|optimize|polish · init|document|extract|live|generate] [target]"

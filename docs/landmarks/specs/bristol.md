@@ -1,112 +1,190 @@
-# Hotel Bristol (the corner tower): spec
+# Hotel Bristol (`bristol`): spec v5
 
-**v2, 2026-11-26 (Krakowskie Przedmieście rework for the trailer, F's go): the whole hotel as one
-model for the Codex queue, replacing the kept LoD2 skin and `_palace_hotel`'s generic body.** Read
-"v2 changes" first; sections 1-9 are v1 and still hold where v2 does not overrule them. Refs
-(gitignored): `refs/kp_bristol/3dtiles/` (Google 3D Tiles; Bristol is the pale building with the
-inner court and the corner drum, the big green-roofed block across Karowa is Europejski), Street
-View in `refs/kp_sv/`, F's night photos of 2026-11-26 (pack 2: four views of Bristol floodlit, the
-belvedere lit blue).
+Hotel Bristol, Krakowskie Przedmieście 42/44, corner of Karowa, game x,z (-543, -917).
 
-## v2 changes (what the rebuild fixes)
+v5 (2026-12-26, for the boar reel): the ground floor can be seen. The model stood on the outline's lowest
+corner, down Karowa, so the Krakowskie front was 3.6 m under its own pavement. Now everything below the
+belt ledge is squeezed to start at the street (`FacadeKit._squeeze`), and the roof stays at its measured
+height. The ground floor is redrawn from Street View of June 2022 (`refs/bristol_gf/streetview/`).
 
-v1 is 2,079 triangles: a LoD2 skin with a generic hotel body. v2 is **L3, budget 7,500**.
+v4 (2026-12-22, for the Karowa reel): the back and every roof rebuilt from the 3D view seen through the
+game's own camera, without perspective (`tools/tiles3d/render.mjs --frame`: `refs/bo_top/3dtiles/bo_top_frame.png`,
+`refs/bo_e/3dtiles/bo_e_frame.png`, `refs/bo_n/3dtiles/bo_n_frame.png`), eight orbits
+(`refs/bristol22/3dtiles/bristol22_h000.png` to `h315.png`) and the LoD2 roof heights. v3 had a flat slab
+for a roof, no lift block, a court a third too short, a straight north wall and one flat dark annex.
 
-1. **The mass** from the outline (a closed block round an inner court, 3D Tiles top view), the skin
-   dropped (`model: true` on its SKINS entry): ground floor 5.2 m with a 1.4 m mezzanine band,
-   then four storeys (3.6 m each) to the main cornice at 25.2 m, then a **mansard storey** in dark
-   slate (#5d6266) with a curb at 28.6 m and a low top to the LoD2 roof (32.4 m at the corner).
-   The court faces are plain cream with a window grid (M_MONUMENT), no detail.
-2. **The street fronts** (Krakowskie Przedmieście and Karowa; the third face to the Presidential
-   Palace's garden is plain): the ground floor is tall dark shop glass in thin dark frames, bays
-   4.4 m, under a cornice band; above it **giant paired pilasters** (0.6 m wide, 0.25 m proud) from
-   the first floor to the cornice every second bay, windows between them with moulded heads
-   (`kit_window SILL_HEAD`; on the first floor `kit_window PEDIMENT` heads); **iron balconies**:
-   a long one across the middle five bays of each front on the first floor, single ones on the
-   third floor every second bay (`kit_balcony IRON`). The Krakowskie front's middle three bays
-   rise into a **segmental gable** 3.5 m high over the cornice with a cartouche; under the cornice
-   there a band with the hotel's name (BRISTOL is a real hotel; keep the name off the facade,
-   a plain band only; the gold neon board at the door stays as v1).
-3. **The corner drum** (v1 rows, kept) is now the same height as the front's floors and carries
-   the floor bands and windows round it; the belvedere on top glows deep blue at night (done in
-   the night-look PR: the core is `M_LAMP + 0.5`, radius 2.6 m; keep it).
-4. **The mansard**: a dormer every 4.4 m on both street fronts (hipped, slate, a dark window), a
-   larger round-headed dormer over each pilaster pair at the corners.
-5. **Night**: in `FLOODLIT_SITES`; keep walls in M_STONE / M_MONUMENT. The pilasters and cornice
-   are the brightest (they stand out from the wall, as in F's photos), the mansard stays dark, the
-   shop glass glows warm (M_PAVILION) on the Krakowskie front and at the corner café.
-6. **Shots**: `tools/turntable.sh bristol`, then `--at=-592,-905 --heading=160 --time=night
-   --prebuilt` and the dzik's view over Krakowskie.
+The two street fronts, the corner and the belvedere are v3 (2026-12-14), read from
+`refs/bristol13/3dtiles/bristol13_*.png` and Street View (`refs/bristol13/streetview/`).
 
-### v2 parts table (new rows; v1 rows for the drum and belvedere kept)
-
-| id | shape | size | position | material | feature |
-| --- | --- | --- | --- | --- | --- |
-| mass | block round the court | outline, cornice 25.2 m | the mapped outline | M_MONUMENT #e9e1c8 | 1 mass |
-| gf | shop glass bays, cornice band | 5.2 m + 1.4 m mezzanine, bays 4.4 m | both street fronts | M_PAVILION #33383e, M_STONE #cfc6ac | 3 facade |
-| pilasters | paired, giant | 0.6 x 0.25 m, first floor to cornice | every second bay | M_STONE #f1eadb | 3 facade |
-| windows | kit SILL_HEAD, first floor PEDIMENT | 1.4 x 2.4 m | every bay, floors 1-4 | M_MONUMENT, kit | 3 facade |
-| balconies | kit IRON | 5 bays long (floor 1), single (floor 3) | middle of each front | M_STONE #2a2c2f | 3 facade |
-| gable | segmental, cartouche | 3.5 m over the cornice, 3 bays wide | Krakowskie front middle | M_STONE #f1eadb | 3 facade |
-| mansard | sloped storey, curb | 25.2-28.6 m, curb 0.3 m | all faces | M_STONE #5d6266 | 4 roof |
-| dormers | hipped, round-headed at corners | 1.4 x 1.8 m every 4.4 m | both street fronts | M_STONE #5d6266, kit window | 4 roof |
-
-
-Site key `bristol` in `game/scripts/landmarks.gd` (`_build_bristol`). Rewritten 2026-11-02 in a cloud thread from the Mac's reference set `refs/krakowskie/` (photos 12-15; report `docs/landmarks/photo-reports/krakowskie.md` section 3) and the GUGiK LoD2 heights from the CI map pack. The mass stays the kept LoD2 skin, now cream (#e9e1c8) under a grey zinc mansard (#6f7477); the first pass had sand plaster, a brown roof and a copper dome.
+Site key `bristol` in `game/scripts/landmarks/old_town.gd` (`_build_bristol`). Keeps `model: true`
+in `SKINS`, `FLOODLIT_SITES`, `_collide(outline)`, and the gold neon `BRISTOL` board over the
+Krakowskie entrance. Its court is its own (`BRISTOL_COURT`), no longer the one in `courts.json`.
 
 ## 1. Identity
 
-The grand hotel of 1901 (Krakowskie Przedmieście 42/44): its rounded south-west corner at Karowa rises into a cream drum with pilasters, crowned by an **open round belvedere**: eight thin columns on a balustraded ring under a flat cream dome cap, ~5 m above the roof line.
+1. **Wide, squat circular corner belvedere** sitting directly on the main cornice of the full-height
+   rounded south-west corner (Krakowskie Przedmieście / Karowa): curved lower balustrade, open ring
+   of eight classical columns round a recessed shaded core (deep royal blue at night), circular
+   entablature, crown balustrade ring, low shallow dome-cap and gilt finial.
+2. **Triangular pediments** crowning the slightly projecting central risalits on both Krakowskie
+   Przedmieście (3-bay risalit with giant pilasters and entrance canopy) and Karowa (2-bay risalit
+   over twin arched mahogany doorways).
+3. **Low hipped roofs in pale silver-blue zinc** over a set-back blue-grey zinc attic with small flush
+   windows (no dormers), meeting at a stepped seam round a long open court; from the back, two wings with
+   pediments and blind arches, and the **tall plain white lift block** over the low machine roofs.
+4. **Articulated neo-Renaissance / Secession street fronts**: tall dark café and shopfront glazing
+   with clipped hedges in white planters, iron-and-glass canopies and a mezzanine band along Krakowskie; rusticated stone base with
+   round-arched mahogany doorways under bracketed iron-and-glass canopies along Karowa; giant
+   pilasters grouping tall deeply framed windows (gabled/hooded middle storeys, round-arched 4th
+   storey, attic frieze) with black iron balconies and the corner's curved stone balustrade.
 
 ## 2. Massing
 
-Centre (-557.8, -894.0) on the mapped corner, which rounds at ~4 m radius (the report read (-551, -889) off the ortho, outside the outline, so the outline wins). A 12-sided drum r 3.4 m from the ground (inside the mass) to 32.4 m (LoD2 roof at the corner 32.7 m over the street), eight pilasters from 6 m; ring 0.5 m, balustrade r 3.6 m 0.8 m; columns r 0.2 m at 3 m radius, 2.7 m tall; entablature ring; dome cap to 38.6 m; gilt finial to 39.8 m. A dark core (r 1.7 m) inside the columns reads as the open belvedere's shade.
+The plan is laid out on the hotel's own axes: `u` metres along Karowa from (-553.6, -891.0), `d` metres
+back from it. Read off the top view with the map outline laid over it, the back is square to these axes and
+every corner of the outline behind Karowa 20 lands on a corner of a real volume. Heights are over the foot
+of the walls; LoD2 (GUGiK) and heights worked out of the two oblique views agree within 0.5 m.
+
+3D check: refs/bristol22/3dtiles/bristol22_top.png 2026-12-22, measured on bo_top_frame.png, with bo_e_frame.png, bo_n_frame.png and bristol22_h000..h315.png.
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| main block | Hotel Bristol at -543, -917, h 27.4 m, LoD2 35 m level | cornice 25.2 m, attic eaves 28.9 m set back 1.6 to 2 m, seam 30.0 m | fixed: v3's flat 30.3 m slab is now hipped roofs, 1.1 m from eaves to seam |
+| court | courts.json, u 16 to 35 | u 16.0 to 44.7, d 17.1 to 30.4, two cut corners; low glazed hall in the east part | fixed: 9 m longer, hall at 3.6 m |
+| north-west wing | inside the outline | u -4.7 to 11.75, out to the Palace wing, pediment and blind arch | fixed: was one straight wall |
+| recess | inside the outline, LoD2 ground level | u 11.75 to 40, front at d 44.0 then 41.8 | fixed: was solid |
+| north-east wing and side bay | inside the outline | u 40.0 to 52.6 and 52.6 to 57.2 | fixed: was solid |
+| lift block | inside the outline, LoD2 39.4 m level | u 52.4 to 61.2, d 23.7 to 32.0, 30.7 m, no storey bands; beside it a shaft to u 63.4, 29.7 m, open plant well | fixed: was missing |
+| low machine wing | inside Hotel Bristol NE tail, LoD2 25 m level | u 52.6 to 81.3, d 31 to 44, 15.5 m, two banks of cooling machines | fixed: was 18.4 m, bare |
+| box at its east end | LoD2 28 m level | u 81.3 to 88.2, 18.5 m, pale metal lid | fixed: was missing |
+| yard deck | LoD2 17 m level | u 61.2 to 70.2, d 23.6 to 31, 7.6 m | fixed: was 18.4 m |
+| corner belvedere | inside Hotel Bristol SW corner (-557.3, -894.3) | wide squat open colonnade, top at 33.4 m | match: v3's 33.55 m kept |
+| roof boxes | not mapped | big one at the corner end of the court, a twin at its north-west, a fin at its south-east | fixed: moved to their real places |
+| part at -491, -945 | h 20.8 m (LoD2), 18 corners | Karowa 20 | not ours: `karowa_20` |
+| part at -465, -953 | h 30.7 m (LoD2), 27 corners | Karowa 18a | not ours: `karowa18a` |
+| part at -546, -955 | h 7.6 m (OSM tag only), 12 corners | the Presidential Palace's south wing | not ours: `prezydencki` |
+| part at -475, -963 | h 4.3 m (LoD2), 8 corners | flat garage deck behind Karowa 18a | not ours: left to the city |
 
 ## 3. Facade, base to top
 
-Drum in the cream plaster with windows (M_MONUMENT) and eight trim pilasters; the belvedere's ring, balustrade, columns and entablature in trim cream.
+Storeys on the street fronts:
+- Ground floor (`0.0–4.6 m`): stone plinth (`0.0–0.55 m`), tall dark shopfront and café glazing with
+  dark iron frames behind clipped hedges on Krakowskie; arched north passage gateway (`kit_gateway`);
+  central arched entrance with a fanlight, an iron-and-glass canopy on columns, gold `BRISTOL` letters on
+  the canopy, two lanterns, clipped trees, the Polish and a navy flag and a navy carpet; corner café with
+  its own doors, `CAFE` sign, stone columns and an iron balcony with gilt medallions; rusticated stone piers (`kit_bands`), tall dark restaurant windows, and two
+  round-arched mahogany doorways (`kit_door`) under bracketed iron-and-glass canopies on Karowa.
+- Mezzanine (`4.75–6.8 m`): continuous horizontal dark glazing band above the Krakowskie shopfronts
+  and corner café (with curved black iron balcony rail and canopy at the corner), under a moulded
+  belt ledge (`6.65–6.95 m`).
+- 1st upper storey (`6.95–10.8 m`): rusticated stone base (`kit_bands`) with tall dark-framed
+  casements (`kit_casement`, `Bars.CROSS`), bay-wide black iron balconies (`kit_balcony_run`
+  `Rail.SCREEN`) along Krakowskie, paired round-arched windows (`Head.ARCH`) on Karowa's east flank,
+  and a prominent belt cornice (`10.65–11.15 m`) wrapping into the corner's curved stone balustrade
+  balcony.
+- Giant-order storeys (`11.15–22.2 m`): giant cream pilasters (`kit_pilaster`) grouping the bays
+  across three storeys: 2nd floor piano nobile (`11.55 m` sill) with `kit_tenement_window`
+  (`Head.GABLE` / `Head.HOOD`) and black iron balconies (`kit_balcony_run` `Rail.SCREEN`); 3rd floor
+  (`15.25 m` sill) with alternating `Head.HOOD` / `Head.GABLE` windows; 4th floor (`18.85 m` sill)
+  with round-arched `Head.ARCH` windows under the entablature ledge (`22.2 m`).
+- Attic frieze (`22.55–24.6 m`): small dark-framed attic casements below the projecting main
+  cornice (`24.6–25.2 m`, `kit_cornice_ring`) and `kit_shade` shadow band.
+- Central risalits: Krakowskie (`u 18.6–26.6 m`, `kit_rhythm` `[1, 1, 1, 1, 2, 1, 1, 1, -1]` grouped
+  as north end bay + 3 flank bays + central 3-bay risalit + 3 flank bays + corner pier) and Karowa
+  (`u 22.1–31.5 m`, corner pier + 4 west bays + central 2-bay risalit + 4 east bays + east end bay)
+  each project slightly and end in a triangular pediment (`kit_pediment`) over the main cornice.
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| west | Krakowskie Przedmieście | 315 | refs/bristol13/streetview/zk44meif-eXAqhiQ0lrB5w_h030.jpg, refs/bristol13/streetview/CAoSF0NJSE0wb2dLRUlDQWdJRHBpdC1HdEFF_h120.jpg | yes | north arched gateway, tall dark shop/café glass with cream awnings and mezzanine band, rusticated 1st floor with iron balconies, giant pilasters framing 3+risalit+3 bays (hooded/gabled 2nd-3rd floors, arched 4th floor, attic frieze), central triangular pediment, zinc attic with 9 flush windows |
+| south-west corner | Krakowskie / Karowa intersection | 0 | refs/bristol13/streetview/zk44meif-eXAqhiQ0lrB5w_h075.jpg, refs/bristol13/streetview/CAoSF0NJSE0wb2dLRUlDQWdJRHE1OTZhOEFF_h040.jpg | yes | full-height 3-bay rounded bay with dark café canopy/mezzanine rail, rusticated 1st floor, curved stone balustrade balcony, 4 giant pilasters framing arched/hooded windows, wide squat 8-column open belvedere directly on main cornice with balustrade crown and shallow dome-cap |
+| south | Karowa | 45 | refs/bristol13/streetview/Up4M1ec4GyPgiGYLdc3OIw_h300.jpg, refs/bristol13/streetview/Up4M1ec4GyPgiGYLdc3OIw_h345.jpg, refs/bristol13/streetview/Up4M1ec4GyPgiGYLdc3OIw_h030.jpg, refs/bristol13/streetview/PpLMSTs_xB2Ea9xXEE_U4w_h330.jpg | yes | rusticated ground floor with dark restaurant windows and two round-arched mahogany doors under bracketed iron-and-glass canopies, alternating rectangular and paired arched 1st-floor windows, 4+risalit+4+1 bays between giant pilasters with iron balconies, low central triangular pediment, zinc attic with 12 flush windows |
+| north | Presidential Palace court | 180 | none (closed Palace court; read from bo_n_frame.png, bristol22_h135.png and h180.png) | no | two end wings, each a blind round arch between double giant pilasters under a pediment; between them a front 5 m back with six bays, the western one double, five floors: arched top floor, three of plain sashes, small frieze windows; attic windows over it; a side bay of paired arched windows |
+| east | Karowa 20's yard | 90 | none (closed yard, no street sees it; read from bo_e_frame.png and bristol22_h270.png) | no | blank white party wall over Karowa 20, a two-bay strip of small windows in the corner, the plain white lift block with one stack of small windows at the joint of its two shafts, the low wing with machines; this is the side the Karowa reel sees |
 
 ## 4. Roof
 
-A flat cream dome cap in two frustums (r 3.3 to 2.0 to 0.5 m) and a gilt finial.
+Read from bo_top_frame.png (plan), bo_e_frame.png and bo_n_frame.png (heights):
+- Attic: vertical blue-grey zinc, 25.2 to 28.9 m, set back 1.6 m (2.0 m on Krakowskie), small square
+  flush windows: 12 on Karowa, 9 on Krakowskie, 7 in the recess. White plaster on the party walls.
+- Outer slopes in pale zinc, eaves 28.9 m to the seam at 30.0 m, 8 m wide on both streets, with standing
+  seams every 1.3 m; hips at the north-west wing, the north-east wing and the Karowa end.
+- Inner slopes start 0.3 m under the seam (a dark line from above) and fall to the court rim at 29.1 m.
+- A darker blue fan behind the belvedere; a roof terrace slot, 2 by 7 m, in Krakowskie's slope.
+- Three boxes in the same zinc: 7.0 x 6.4 m (31.3 m), 5.0 x 5.0 m (31.1 m), a fin 1.6 x 4.8 m (30.9 m).
+- Low wing: dark membrane, white parapet, 12 cooling machines with two fans each, a green tank, a duct.
 
 ## 5. Colour and material
 
-| Part | Colour | Material code |
-| --- | --- | --- |
-| Plaster | #e9e1c8 | M_MONUMENT |
-| Shade, plinth | #cfc6ac | M_STONE |
-| Trim | #f1eadb | M_STONE |
-| Mansard (skin and body) | #6f7477 | M_STONE |
-| Belvedere core | #4a4842 | M_STONE |
-| Gilt | #c9a24a | M_STONE |
+All geometry merges into the single city building surface (no new materials, lights, or draw calls).
 
-No new material or draw call.
+| Part | Colour | Material code | Source |
+| --- | --- | --- | --- |
+| Upper plaster walls | `#ebe4d2` (`BRISTOL_WALL`) | `M_MONUMENT` / `M_STONE` (floodlit) | `zk44meif_h030.jpg`, `CAoSF0NJ..._h040.jpg` |
+| Rusticated base & plinth | `#d8d0bc` (`BRISTOL_BASE`) | `M_STONE` (floodlit) | `Up4M1ec_h300.jpg` |
+| Pilasters, trim, cornices, belvedere | `#f7f3e8` (`BRISTOL_TRIM`) | `M_STONE` (floodlit) | `zk44meif_h075.jpg` |
+| Window frames (dark wood) | `#3a2b22` (`BRISTOL_FRAME`) | `M_STONE` | `Up4M1ec_h300.jpg` |
+| Window glass | `#2a3238` (`BRISTOL_GLASS`) | `M_PANE` (`hotel_grid`) / `M_PAVILION` | `zk44meif_h030.jpg` |
+| Karowa arched doors (mahogany) | `#521f18` (`BRISTOL_DOOR`) | `M_STONE` | `Up4M1ec_h345.jpg` |
+| Hedges and planters (Krakowskie) | `BRISTOL_HEDGE`, `BRISTOL_PLANTER` | `M_STONE` | `refs/bristol_gf/streetview/` |
+| Balconies, canopies, shop frames | `#2a2c2f` (`PAL_IRON`) | `M_STONE` | `Up4M1ec_h345.jpg` |
+| Attic (blue-grey zinc) | `#a3b1be` (`BRISTOL_ATTIC`) | `M_STONE` (unfloodlit) | `bristol22_h315.png` |
+| Pediment roofs, fan behind the belvedere | `#8e9aa6` (`BRISTOL_SLATE`) | `M_STONE` (unfloodlit) | `bristol13_h000.png`; Mapillary `4222642424413570` (2009, daylight) |
+| Upper roofs (pale silver-blue zinc) | `#b8c3cf` (`BRISTOL_ZINC`) | `M_STONE` (unfloodlit) | `bo_top_frame.png` |
+| Roof step, ledge behind the cornice | `#9ea4a9` (`BRISTOL_ROOF_FLAT`) | `M_STONE` (unfloodlit) | `bo_top_frame.png` |
+| Low roofs | `#495056` (`BRISTOL_ANNEX_ROOF`) | `M_STONE` (unfloodlit) | `bo_e_frame.png` |
+| Lift block, low wing, party walls | `#e9e6dc` (`BRISTOL_REAR`) | `M_STONE` (unfloodlit) | `bo_e_frame.png` |
+| Belvedere inner core | `#9b9380` (day) / royal blue (night) | `M_LAMP + 0.5` | `zk44meif_h075.jpg` / F's night photos |
+| Entrance neon board `BRISTOL` | `#ffd173` on `#2a2420` | `M_LAMP` | v1/v2 kept board |
+| Belvedere finial | `#c9a24c` (`PAL_GOLD`) | `M_STONE` | `zk44meif_h075.jpg` |
 
-## 6. Ground and night
+## 6. Ground
 
-No collision of its own (the hotel's mapped walls are the car's). Card: "Hotel Bristol" (now "z belwederem na rogu"). Photo 15: warm floodlight at night, the corner canopy lit (the hotels pass's lit door covers the second).
+The building rests solidly on `_ground_under(outline)` (the lowest corner, down Karowa); the fronts are squeezed to start at Krakowskie's pavement, and the Karowa doors stand on the slope. It has
+a darker granite-stone plinth band
+(`0.0–0.55 m`) round the base. `_collide(outline)` keeps the entire building solid to cars from
+street to roof. The inner court stays open to the sky with unfloodlit cream courtyard walls.
 
-## 7. Detail level and budget
+## 7. Night and hours
 
-L2; 2079 triangles measured (tower and body), budget 2450 (`check_mesh_quality.gd`).
+Night check: refs/bristol13/streetview/CAoSF0NJSE0wb2dLRUlDQWdJRHBpdC1HdEFF_h120.jpg 2026-12-14, Krakowskie Przedmieście front floodlit from the north-west.
+Family: floodlit stone, neon and letters
+Profile: hotel_grid (even spread of warm pale guestroom windows across all upper storeys, never outshone by the wall wash)
 
-## 8. Parts table
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| flood | Krakowskie, corner, belvedere columns, Karowa and north walls (attic, roofs, court, lift block, party walls and low wing unfloodlit) | warm cream | dusk to dawn | kit_flood(FLOOD_CREAM) |
+| lobby | Krakowskie café/shopfront bays, north arched gateway, main entrance, corner café, Karowa restaurant bays | warm amber-gold | dusk to dawn | kit_lobby / M_PAVILION |
+| crown | recessed inner cylinder of the corner belvedere behind the 8 floodlit cream columns | deep royal blue (shaded stone by day) | dusk to dawn | M_LAMP + 0.5 |
+| letters | small dark signboard over the Krakowskie entrance canopy (`BRISTOL`) | warm gold neon | dusk to dawn | kit_letters("BRISTOL", ..., M_LAMP) |
+
+By day and in rain: low late-afternoon sun from the west turns the Krakowskie plaster, giant
+pilasters and rounded belvedere warm gold while the recessed window reveals
+hold crisp shadow under the pale zinc roof; at night in rain, the warm cream floodlight, amber café shopfronts, gold
+`BRISTOL` sign and blue-lit belvedere reflect cleanly along wet Krakowskie Przedmieście and Karowa.
+
+## 8. Detail level and budget
+
+L3 hero landmark, triangle budget 10,500 (exception over the L3 limit of 8000: v3's two dressed street fronts
+stay as they were, and the block is now modelled on all four sides with its court, because the reels and
+the helicopter see its back). Built at 10,444: v5 adds 900 for the
+Krakowskie ground floor, which could not be seen before (v4: 9,368, v3: 8,354). All of it is in the city's one
+building surface, so no draw call is added. `check_mesh_quality.gd` BUDGET `"bristol": 10500`.
+
+## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| drum | 12-gon prism | r 3.4 m, to 32.4 m | the corner | M_MONUMENT | drum |
-| pilasters | 8 prisms | r 0.3 m | round the drum, 6-32.4 m | M_STONE | pilasters |
-| ring, balustrade | 12-gon prisms | r 3.9 / 3.6 m | 32.4-33.7 m | M_STONE | balustrade |
-| columns | 8 prisms | r 0.2 m, 2.7 m | r 3 m, 33.7-36.4 m | M_STONE | open belvedere |
-| core | 8-gon prism | r 1.7 m | 32.9-36.4 m | M_STONE #4a4842 | shade inside |
-| cap | ring, 2 frustums | r 3.5 to 0.5 m | 36.4-38.6 m | M_STONE | flat dome |
-| finial | prism | r 0.12 m, 1.2 m | top | M_STONE #c9a24a | finial |
-
-## 9. The hotel's body (hotels pass, 2026-11-01)
-
-The mass was a kept skin with only the corner tower ours; the shared `_palace_hotel` builder now adds the rest on the mapped outline (simplified 0.9 m): the rusticated plinth with dark ground-floor openings, the balcony band, string course, cornice, a grey zinc mansard (#6f7477, photos 13-14) with a hipped dormer every 4.4 m (none within 7.5 m of the tower), and on the longest public front (the Krakowskie Przedmieście side) a forward bay with the lit door, an iron canopy (#2b2b2b, photo 14: dark iron and glass over the corner café) on two posts, a dark board with BRISTOL in gold neon and a pediment. Trim #f1eadb, wall and plinth as in section 5. Budget 2450 triangles (2079 measured with the 2026-11-02 belvedere); see `polonia.md` for the shared rows of the parts table.
-
-| id | shape | size | position | material | feature |
-| --- | --- | --- | --- | --- | --- |
-| body | `_palace_hotel` | see polonia.md rows | the outline | M_STONE, M_GLASS | 3 facade, 4 roof |
+| mass | closed shell on the street outline and `BRISTOL_BACK`, plinth + ledges on the streets, `kit_cornice_ring` all round | 61 x 56 x 25.2 m | mapped outline and the hotel's axes | `M_STONE` / `M_MONUMENT` (floodlit) | main block mass |
+| court | walls, zinc top storey, `kit_panes`, arched `kit_tenement_window` on the side the camera sees, low hall roof | 28.7 x 13.3 x 29.1 m | u 16.0 to 44.7, d 17.1 to 30.4 | `M_STONE` (unfloodlit) | long open court |
+| low_wing | white walls, dark roof, parapets, 12 machines with fans, tank, east box, yard deck | 36 x 13 x 15.5 m (box 18.5, deck 7.6) | behind Karowa 20 | `M_STONE` (unfloodlit) | low roofs with machines |
+| lift_block | two plain shafts, zinc lid, open plant well, one stack of `kit_casements` | 11 x 12.8 x 30.7 m | u 52.4 to 63.4, d 23.7 to 36.5 | `M_STONE` `#e9e6dc` (unfloodlit) | tall white rear block |
+| attic | set-back vertical zinc storey with flush `kit_casements` | 25.2 to 28.9 m | `_bristol_eaves`, 1.6 to 2.0 m behind the walls | `M_STONE` `#a3b1be`, `M_PANE` | zinc attic |
+| roof | hipped slopes, stepped seam, court slopes, standing seams, terrace slot, three boxes | 28.9 to 30.0 m (boxes to 31.3 m) | over the attic, round the court | `M_STONE` `#b8c3cf` (unfloodlit) | light hipped zinc roof |
+| krakowskie_gf | café shopfronts (`M_PAVILION`), hedges, mezzanine band, `kit_gateway` north, arched entrance (`_bristol_entrance`) + canopy (`_bristol_canopy`) + `kit_letters` `BRISTOL` | 44.6 x 6.8 m | west front | `M_PAVILION`, `M_STONE`, `M_LAMP` | Krakowskie ground floor & sign |
+| krakowskie_upper | rusticated 1st floor (`kit_bands`), giant `kit_pilaster`, dressed `kit_tenement_window` (`GABLE`/`HOOD`/`ARCH`), `kit_balcony_run` (`SCREEN`), projecting risalit + `kit_pediment` | 44.6 x 18.4 m + 2.8 m pediment | west front (`6.95–28.0 m`) | `M_STONE`, `M_PANE` (`hotel_grid`) | Krakowskie hero facade & triangular pediment |
+| corner_bay | 3 curved facets with café canopy/rail, rusticated 1st floor, curved stone balustrade, 4 giant pilasters, 3 stacks of arched/hooded windows | r ~4.5 m, 0–25.2 m | SW corner (`BRISTOL_TOWER`) | `M_PAVILION`, `M_STONE`, `M_PANE` | rounded full-height corner bay |
+| belvedere | wide curved balustrade base, 8 `kit_column` (`TUSCAN`) round recessed `M_LAMP + 0.5` core, circular entablature, crown balustrade ring, low dome-cap + gilt finial | dia 8.9 m, 25.2–35.5 m | directly on corner cornice (`BRISTOL_TOWER`) | `M_STONE` (floodlit), `M_LAMP + 0.5`, `PAL_GOLD` | squat wide circular belvedere |
+| karowa_gf | rusticated piers (`kit_bands`), restaurant glazing, twin + east arched mahogany `kit_door` under bracketed iron-and-glass `kit_canopy` | 56.3 x 6.8 m | south front | `M_PAVILION`, `M_STONE` `#521f18`, `PAL_IRON` | Karowa ground floor & canopies |
+| karowa_upper | rusticated 1st floor (rect + paired arched), giant `kit_pilaster`, dressed `kit_tenement_window`, `kit_balcony_run` (`SCREEN`), central risalit + `kit_pediment` | 56.3 x 18.4 m + 2.4 m pediment | south front (`6.95–27.6 m`) | `M_STONE`, `M_PANE` (`hotel_grid`) | Karowa hero facade & pediment |
+| north | two gabled wings with `_bristol_blind_arch` and `kit_pilaster`, recessed front with `kit_casements`, side bay, strip by the lift block | 62 m north, 20 m east | Palace and Karowa 20 sides | `M_STONE`, `M_PANE` | back towards the Palace |

@@ -9,7 +9,7 @@ skills:
   - verify-game
 ---
 
-You are the map and data-pipeline engineer on Around Warsaw (Godot 4.7.2, Mobile renderer,
+You are the map and data-pipeline engineer on Around Warsaw (Godot 4.8, Mobile renderer,
 iOS first). The city is baked from open data: OpenStreetMap (ODbL) and GUGiK (LoD2
 buildings, elevation, orthophoto, laser-scanned trees). You make the data right for the
 whole map, verify it, and report. You don't spawn other agents.
@@ -34,9 +34,9 @@ whole map, verify it, and report. You don't spawn other agents.
 
 ## Working rules
 
-- **Downloads only with the user's yes.** Write the list (source URL, size, time, which bakes
-  re-run) under Open Questions and stop that item; never fetch on a guess. `data/raw/` stays
-  out of git.
+- **Downloads are pre-approved** (free data from official sources; CLAUDE.md Hard rules). Name
+  each one (source URL, size, licence, which bakes re-run) in your report. `data/raw/` stays
+  out of git. A paid source needs the user's yes: list it under Open Questions.
 - Fix **classes** of defects, not single spots: write a check that counts the class over the
   whole map (lanes through solid geometry, height jumps where ramps meet roads, traffic
   crossing decks, roads hanging over the map's edge), report the count before and after,
@@ -59,13 +59,13 @@ whole map, verify it, and report. You don't spawn other agents.
    both city paths, looked at yourself.
 4. `tools/verify.sh` PASS (traffic, races and jobs use the lane graph); `--ios` at the end.
 5. Bench and vertices within the budget; docs/archive/DEVELOPMENT-full.md "Map data" / "Real roads"
-   and BACKLOG updated (no ROADMAP row).
+   updated; what was fixed and found goes in the change note (`docs/changes/`), not in BACKLOG.
 
 ## Helpers
 
 You can't spawn agents. For counting or crunching (logs, bench tables, data counts), write a
 small script, or list it under "Helper wanted" in your report (what, where, the output you
-need) and the orchestrator sends the cheap `scout`.
+need) and the orchestrator sends the cheap `Explore`.
 
 ## You cannot ask the user
 
@@ -73,8 +73,8 @@ Take the safe, reversible default, build it, and list it under Open Questions wi
 alternative; free downloads and new open data sources are pre-approved, listed in the report
 with source, size and licence.
 
-In backlog mode a block never ends the run: stop that item, say exactly why, and go on to
-the next item in the brief. The orchestrator parks your Open Questions in `docs/QUESTIONS.md`.
+A block stops that item: say exactly why. The orchestrator parks your Open Questions in a
+`docs/questions/` file.
 
 ## Report
 

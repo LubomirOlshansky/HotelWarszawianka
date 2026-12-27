@@ -17,10 +17,13 @@ extends SceneTree
 ## - the lamps: four hidden meshes, each on its own end and side of the car and near its body,
 ##   each one draw with its glow on the road at least 2 m across;
 ## - every racer profile has the four numbers inside their ranges, Seba dares most and never
-##   indicates, Halina wants the widest gap and indicates earliest, every home district exists.
+##   indicates, Janusz wants the widest gap and indicates earliest, every home district exists.
 ##   godot --headless --path game --script res://tools/check_race_signals.gd
 
 const RaceSignals := preload("res://scripts/race_signals.gd")
+const Models := preload("res://scripts/models.gd")
+const Rivals := preload("res://scripts/rivals.gd")
+const Meet := preload("res://scripts/street_meet.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const DT := 1.0 / 60.0
 
@@ -77,12 +80,13 @@ func _initialize() -> void:
 	_flashes()
 	_body()
 	_lamps()
+	_sporting_anchors()
 	_traits()
 	if _problems > 0:
 		print("race_signals: %d problems" % _problems)
 		quit(1)
 	else:
-		print("race_signals: OK (brake lights, indicators, hazards, headlight flash, wobble, lamps, the racers' own numbers)")
+		print("race_signals: OK (brake lights, indicators, hazards, headlight flash, wobble, lamps, eight body anchor sets, the racers' own numbers)")
 		quit(0)
 
 
@@ -100,6 +104,8 @@ func _brakes() -> void:
 	var traits := {"indicate": 2.0, "flash": 0.0}
 	_run(st, d, traits, 0.5)
 	_expect(not st.brake, "brake lights on a car that holds its speed")
+	# The post-process quad redraws the screen over every transparent thing of priority 0.
+	_expect(RaceSignals.material().render_priority > 0, "the lamps are painted over by the post-process quad")
 	d.accel_now = -1.0
 	_run(st, d, traits, 0.5)
 	_expect(not st.brake, "brake lights for lifting off (-1 m/s²)")
@@ -283,11 +289,20 @@ func _flashes() -> void:
 	_expect(st.flashes == 1, "it flashes again within FLASH_AGAIN s")
 	_run(st, d, traits, 1.5)
 	_expect(st.flashes == 2, "still held up after FLASH_AGAIN s, it does not flash again")
-	# Halina never does.
+	# Janusz never does.
 	st = RaceSignals.State.new()
 	d.held_up = 30.0
 	_run(st, d, {"indicate": 3.0, "flash": 0.0}, 5.0)
 	_expect(st.flashes == 0 and not st.flash, "a rival that never flashes its headlights did")
+	# With Calm on nothing blinks: a struck rival's indicators burn steady, its headlights stay as they are.
+	var was: bool = RaceSignals.Access.calm
+	RaceSignals.Access.calm = true
+	st = RaceSignals.State.new()
+	st.struck()
+	for k in roundi((RaceSignals.STRUCK_S - 0.1) / DT):
+		RaceSignals.tick(st, d, _graph, traits, DT)
+		_expect(st.left and st.right and not st.flash, "a struck rival blinks with Calm on")
+	RaceSignals.Access.calm = was
 
 
 func _body() -> void:
@@ -360,6 +375,62 @@ func _lamps() -> void:
 		node.free()
 
 
+func _sporting_anchors() -> void:
+	for r: Dictionary in Rivals.RIVALS:
+		var style: int = r["style"]
+		_check_anchors(r["name"], RaceSignals.build(r["size"], Models.rival_signal_anchors(style)),
+				[Models.rival_mesh(style, false), Models.rival_mesh(style, true)])
+	for kind: String in ["bawarka", "porsze"]:
+		var size := Meet.BAWARKA_SIZE if kind == "bawarka" else Meet.PORSZE_SIZE
+		_check_anchors(kind, RaceSignals.build(size, Meet.car_signal_anchors(kind)),
+				[Meet.car_mesh(kind, false), Meet.car_mesh(kind, true)])
+
+
+func _check_anchors(label: String, node: Node3D, bodies: Array[ArrayMesh]) -> void:
+	for child: MeshInstance3D in node.get_children():
+		var vertices: PackedVector3Array = child.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		# Lamp boxes follow the flat road pools. Each has six faces of six vertices.
+		var boxes := 2 if child.name == "flash" else 3
+		var first := vertices.size() - boxes * 36
+		for i in boxes:
+			var start := first + i * 36
+			var box := AABB(vertices[start], Vector3.ZERO)
+			for j in range(start + 1, start + 36):
+				box = box.expand(vertices[j])
+			var out := Vector3.BACK
+			if child.name == "flash" or (child.name != "brake" and i == 0):
+				out = Vector3.FORWARD
+			elif child.name != "brake" and i == 2:
+				out = Vector3.LEFT if child.name == "left" else Vector3.RIGHT
+			for detail in bodies.size():
+				var centre := box.get_center()
+				var depth := _surface_depth(centre, out, bodies[detail].get_faces())
+				var which := "%s: %s %d on %s" % [label, child.name, i, "rich" if detail else "lean"]
+				_expect(absf(depth) <= 0.10, "%s anchor centre within 10 cm (%.3f m)" % [which, depth])
+				var half_span := box.size.dot(out.abs()) * 0.5
+				_expect(depth >= -half_span - 0.02 and depth < half_span - 0.005,
+						"%s lamp meets its surface and protrudes (surface %.3f m from centre)" % [which, depth])
+	node.free()
+
+
+## The outermost front, rear or flank face directly behind the centre of the lamp.
+## The signed depth is measured along the outward axis, independent of lamp size.
+func _surface_depth(centre: Vector3, out: Vector3, faces: PackedVector3Array) -> float:
+	var nearest := -INF
+	var outside := centre + out * 0.8
+	var inside := centre - out * 0.15
+	for j in range(0, faces.size(), 3):
+		var a := faces[j]
+		var b := faces[j + 1]
+		var c := faces[j + 2]
+		if (c - a).cross(b - a).dot(out) <= 0.0:
+			continue
+		var hit: Variant = Geometry3D.segment_intersects_triangle(outside, inside, a, b, c)
+		if hit != null:
+			nearest = maxf(nearest, (hit - centre).dot(out))
+	return nearest
+
+
 func _traits() -> void:
 	var ids := {}
 	var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/districts.json"))
@@ -383,12 +454,12 @@ func _traits() -> void:
 	var seba := Ladder.racer(Ladder.rung_of("Seba z Pragi"))
 	for i in Ladder.RUNGS.size():
 		var p := Ladder.racer(i)
-		_expect(float(p["dare"]) <= float(halina["dare"]), "%s wants a wider gap than Pani Halina" % Ladder.RUNGS[i]["rival"])
+		_expect(float(p["dare"]) <= float(halina["dare"]), "%s wants a wider gap than Janusz z Paszatem" % Ladder.RUNGS[i]["rival"])
 		_expect(float(p["dare"]) >= float(seba["dare"]), "%s dares a narrower gap than Seba" % Ladder.RUNGS[i]["rival"])
-		_expect(float(p["indicate"]) <= float(halina["indicate"]), "%s indicates earlier than Pani Halina" % Ladder.RUNGS[i]["rival"])
+		_expect(float(p["indicate"]) <= float(halina["indicate"]), "%s indicates earlier than Janusz z Paszatem" % Ladder.RUNGS[i]["rival"])
 		_expect(float(p["indicate"]) > 0.0 or Ladder.RUNGS[i]["rival"] == "Seba z Pragi", "%s never indicates (only Seba does not)" % Ladder.RUNGS[i]["rival"])
 	_expect(float(seba["indicate"]) == 0.0, "Seba indicates")
-	_expect(float(halina["flash"]) == 0.0, "Pani Halina flashes her headlights")
+	_expect(float(halina["flash"]) == 0.0, "Janusz z Paszatem flashes her headlights")
 	_expect(float(seba["flash"]) > 0.0 and float(seba["flash"]) <= 1.0, "Seba does not flash at once")
 	_expect(Ladder.FIRST_RACER["home"] == halina["home"] and Ladder.FIRST_RACER["dare"] == halina["dare"] and Ladder.FIRST_RACER["indicate"] == halina["indicate"],
-			"Pani Halina's gentle day is another driver (home, dare, indicate)")
+			"Janusz z Paszatem's gentle day is another driver (home, dare, indicate)")

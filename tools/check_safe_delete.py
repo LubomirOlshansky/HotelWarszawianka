@@ -10,7 +10,8 @@ the Mac's whole Developer folder. This check keeps the guard in place:
   2. .claude/settings.json runs tools/hooks/guard_delete.py on every Bash call.
   3. safe_rmtree's refusals, on a throwaway tree (a fake $HOME holding Developer/repo with a
      worktree): `../`, `..` paths, $HOME, the repo's parent, the repo root, the allowed root
-     itself, `/`, an empty path, a path outside the root, a bad root; a link is unlinked, never
+     itself, `/`, an empty path, a path outside the root, a bad root; another project of the
+     Developer folder as the root, or paths that together empty a project; a link is unlinked, never
      followed; a folder inside the root does go. Each refusal leaves the tree whole. The real
      $HOME is only asked about (refusal()), never handed to a delete.
   4. The hook's verdicts on the same tree (block, allow, warn), and the CLI's exit code.
@@ -181,6 +182,50 @@ def selftest() -> list[str]:
                           str(build / "x")], capture_output=True, text=True)
     expect("CLI --mkdir clears and makes the folder", cli.returncode == 0 and (build / "x").is_dir())
 
+    # 2026-12-26: an old copy in Developer was named as its own root and emptied child by child.
+    old = dev / "old-copy"
+    for d in (old / "game" / "map", old / "docs", old / "build" / "clips", old / ".git", repo / "tools", repo / "game"):
+        d.mkdir(parents=True)
+    (old / "a.txt").write_text("keep")
+    (repo / "tools" / "safe_rm.py").write_text((TOOLS / "safe_rm.py").read_text(encoding="utf-8"), encoding="utf-8")
+
+    def tool(root: Path, *paths: Path, flags: tuple = ()) -> subprocess.CompletedProcess:
+        """The copy of safe_rm.py in the fake checkout, as a Mac session runs it."""
+        return subprocess.run([sys.executable, "-I", str(repo / "tools" / "safe_rm.py"), "--root", str(root), *flags,
+                               *map(str, paths)], cwd=repo, capture_output=True, text=True, env={**os.environ, "HOME": str(home)})
+
+    def tree() -> list[str]:
+        return sorted(str(p) for p in dev.rglob("*"))
+
+    before = tree()
+    for name, root, paths in [
+        ("another project as the root, its children one by one", old, [old / "game"]),
+        ("another project as the root, all its children", old, sorted(old.iterdir())),
+        ("a folder of another project as the root", old / "game", [old / "game" / "map"]),
+        ("another project through `..`", repo / ".." / "old-copy", [old / "docs"]),
+        ("all of this checkout", repo, sorted(repo.iterdir())),
+        ("all but the hidden part of this checkout (`*`)", repo, sorted(p for p in repo.iterdir() if p.name[0] != ".")),
+        ("a good path before a bad one", build, [build / "x", repo / "game"]),
+    ]:
+        done = tool(root, *paths)
+        expect(f"{name}: refused with exit 3, nothing deleted ({done.stdout}{done.stderr})",
+               done.returncode == 3 and tree() == before)
+    said = tool(repo, *sorted(repo.iterdir()), flags=("--why",))
+    expect("--why tells of the emptied project", "would empty the project" in said.stdout and tree() == before)
+    lone = dev / "lone"
+    (lone / "only").mkdir(parents=True)
+    expect("a project's last folder is refused", bool(refusal(lone / "only", str(lone), home=str(home), repo=str(lone))))
+    # What the tools do every day still goes: an --out in another checkout, a worktree's and the main
+    # checkout's build from each other, Xcode's cache (Library/Developer is no project folder).
+    xcode = home / "Library" / "Developer" / "Xcode" / "DerivedData"
+    (xcode / "App-1").mkdir(parents=True)
+    expect("another checkout's build/ is cleared", tool(old / "build", old / "build" / "clips").returncode == 0
+           and not (old / "build" / "clips").exists() and (old / "a.txt").exists())
+    expect("the main checkout's build from its worktree", not refusal(build / "x", str(build), home=str(home), repo=str(wt), cwd=str(wt)))
+    expect("a worktree from the main checkout", not refusal(wt, str(wt.parent), home=str(home), repo=str(repo), cwd=str(repo)))
+    expect("Xcode's cache is cleared", tool(xcode, xcode / "App-1").returncode == 0 and not any(xcode.iterdir()))
+    expect("a folder of this checkout is cleared", tool(repo, repo / "game").returncode == 0 and not (repo / "game").exists())
+
     # The hook, on the same tree.
     import guard_delete
     env = {"HOME": str(home), "TMP": str(base)}
@@ -220,8 +265,39 @@ def selftest() -> list[str]:
     return fails
 
 
+def sector_cleanup() -> list[str]:
+    """5. bake_sectors.clear_old_sectors: only `<i>_<j>.json` of its own folder goes; a linked folder is refused."""
+    import bake_sectors  # noqa: E402
+
+    bad: list[str] = []
+    with tempfile.TemporaryDirectory() as tmp:
+        base = Path(tmp)
+        other = base / "other"
+        other.mkdir()
+        (other / "keep.json").write_text("{}")
+        (other / "3_4.json").write_text("{}")
+        real = base / "sectors"
+        real.mkdir()
+        for n in ("0_0.json", "-1_2.json", "index.json", "split.stamp"):
+            (real / n).write_text("{}")
+        bake_sectors.clear_old_sectors(str(real))
+        left = sorted(p.name for p in real.iterdir())
+        if left != ["index.json", "split.stamp"]:
+            bad.append(f"bake_sectors cleanup left {left}, wanted only the non-sector files")
+        link = base / "linked"
+        link.symlink_to(other, target_is_directory=True)
+        try:
+            bake_sectors.clear_old_sectors(str(link))
+            bad.append("bake_sectors cleanup followed a linked sectors folder")
+        except SystemExit:
+            pass
+        if sorted(p.name for p in other.iterdir()) != ["3_4.json", "keep.json"]:
+            bad.append("bake_sectors cleanup deleted files outside its folder through a link")
+    return bad
+
+
 def main() -> int:
-    problems = scan() + hook_wired() + selftest()
+    problems = scan() + hook_wired() + selftest() + sector_cleanup()
     for p in problems:
         print(f"check_safe_delete: {p}")
     if problems:

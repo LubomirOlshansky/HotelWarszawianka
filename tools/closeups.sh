@@ -4,7 +4,8 @@
 # the roof, too small to judge windows, balconies and colours. This sheet is the look gate for the
 # facade (docs/design/facade-kit.md section 9): put it beside the Street View of the same side.
 #
-#   tools/closeups.sh KEY [--span=46] [--out=DIR] [--at=X,Z] [--rows=day,dusk,night] [--rain] [-- game flags]
+#   tools/closeups.sh KEY|--furniture=KIND [--span=46] [--out=DIR] [--at=X,Z] [--rows=day,dusk,night] [--rain] [-- game flags]
+# KIND is a street furniture catalogue ID, such as lamp.led.single.
 #
 # KEY is a landmark site key. Each tile is 1266x585 (a phone's shape) and shows `span` metres of
 # the side across (46 m: the driving camera's zoom), aimed at the middle of that side, 10 m up or
@@ -29,10 +30,11 @@ GAME=$ROOT/game
 GODOT=${GODOT:-godot}
 FRAME=30
 
-key=""; out=""; span=46; at=""; extra=(); rows=(day dusk night dead); rain=0
+key=""; furniture=""; out=""; span=46; at=""; extra=(); rows=(day dusk night dead); rain=0
 jobs_max=${CLOSEUPS_JOBS:-3}
 while (( $# )); do
 	case $1 in
+		--furniture=*) furniture=${1#--furniture=} ;;
 		--span=*) span=${1#--span=} ;;
 		--out=*) out=${1#--out=} ;;
 		--at=*) at=${1#--at=} ;;
@@ -45,8 +47,16 @@ while (( $# )); do
 	esac
 	shift
 done
-[[ -n $key ]] || { print -r -- "usage: tools/closeups.sh KEY [--span=46] [--out=DIR] [--at=X,Z]"; exit 2; }
-[[ $key =~ ^[a-z0-9_]+$ ]] || { print -r -- "KEY '$key' is not a site key"; exit 2; }
+if [[ -n $furniture ]]; then
+	[[ -z $key && $furniture =~ '^[a-z0-9_]+(\.[a-z0-9_]+)+$' ]] || { print -r -- "use one furniture catalogue ID"; exit 2; }
+	key=$furniture
+	measure=("--furniture=$furniture")
+	subject=("--furniture=$furniture")
+else
+	[[ $key =~ ^[a-z0-9_]+$ ]] || { print -r -- "usage: tools/closeups.sh KEY|--furniture=KIND [--span=46] [--out=DIR] [--at=X,Z]"; exit 2; }
+	measure=("--site=$key")
+	subject=("--solo=$key")
+fi
 (( rain )) && (( ! ${rows[(I)rain]} )) && rows+=(rain)
 for r in $rows; do
 	[[ $r == (day|dusk|night|dead|rain) ]] || { print -r -- "unknown row '$r' (day, dusk, night, dead, rain)"; exit 2; }
@@ -64,7 +74,8 @@ guard() { local secs=$1; shift; perl -e 'alarm shift; exec @ARGV or die "cannot 
 
 t0=$EPOCHREALTIME
 # 1. where the site is and how tall (the turntable's own measure)
-guard 120 $GODOT --headless --path $GAME --script res://tools/site_cams.gd -- --site=$key > $out/site_cams.log 2>&1
+guard 120 $GODOT --headless --path $GAME --script res://tools/site_cams.gd --quit-after 3600 \
+	-- --nosave "${measure[@]}" > $out/site_cams.log 2>&1
 line=$(grep -m1 '^site_cams: .* centre ' $out/site_cams.log)
 [[ -n $line ]] || { grep -m1 '^site_cams:' $out/site_cams.log || tail -3 $out/site_cams.log; exit 1; }
 print -r -- $line
@@ -110,7 +121,7 @@ for tod in $rows; do
 	( cd $GAME && $wrap perl -e 'alarm shift; exec @ARGV or die "cannot run $ARGV[0]: $!\n"' 600 \
 		$GODOT --path . --resolution 1266x585 --fixed-fps 60 --quit-after $(( FRAME + 3000 )) \
 		-- --nosave --nohud --no-traffic --quality=low ${=$(row_flags $tod)} --shots=$FRAME --out=$out/.tmp_$tod \
-		--solo=$key --solo-look=lit --lift=$lift "--cams=$cams" $extra ) > $out/.tmp_$tod/log.txt 2>&1 &
+		"${subject[@]}" --solo-look=lit --lift=$lift "--cams=$cams" $extra ) > $out/.tmp_$tod/log.txt 2>&1 &
 	running=$(( running + 1 ))
 	(( running >= jobs_max )) && { wait; running=0 }
 done
@@ -134,6 +145,7 @@ for tod in $rows; do
 	fi
 done
 sheet=$out/${key}_closeups.png
-guard 120 $GODOT --headless --path $GAME --script res://tools/shot_sheet.gd -- --out=$sheet --cols=4 $files > $out/shot_sheet.log 2>&1
+guard 120 $GODOT --headless --path $GAME --script res://tools/shot_sheet.gd --quit-after 3600 \
+	-- --nosave --out=$sheet --cols=4 $files > $out/shot_sheet.log 2>&1
 [[ -f $sheet ]] || { print -r -- "no sheet: $(tail -2 $out/shot_sheet.log)"; exit 1; }
 printf '%s  (%.0f s)  rows: %s; columns: yaw 0 90 180 270; %s m across\n' $sheet $(( EPOCHREALTIME - t0 )) "${(j:, :)rows}" $span

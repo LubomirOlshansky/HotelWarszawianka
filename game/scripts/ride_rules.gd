@@ -62,6 +62,10 @@ var detoured := false
 ## A story passenger's question answered the way they liked (taxi_stories.json `star`): +0.5 once.
 var chatted := false
 var early := false
+## The soft seat (upgrades.gd GEAR): the ride's first driving mistake costs nothing. `cushioned` is true
+## from the moment it was used.
+var cushion := false
+var cushioned := false
 var _drive_at := -INF
 
 
@@ -79,6 +83,7 @@ func begin(eta_seconds: float, from := START) -> void:
 	detoured = false
 	chatted = false
 	early = false
+	cushioned = false
 	_drive_at = -INF
 
 
@@ -98,6 +103,10 @@ func tick(dt: float) -> bool:
 func drive_event(kind: String, amount: float) -> bool:
 	var limit: float = {"bump": BUMP_FREE, "brake": BRAKE_FREE, "corner": CORNER_FREE}.get(kind, INF)
 	if amount <= limit or clock - _drive_at < DRIVE_GAP or drive >= DRIVE_CAP:
+		return false
+	if cushion and not cushioned:
+		cushioned = true
+		_drive_at = clock
 		return false
 	drive = minf(DRIVE_CAP, drive + DRIVE_STEP)
 	_drive_at = clock
@@ -199,11 +208,16 @@ static func next_streak(streak: int, stars_final: float, cancelled := false) -> 
 	return streak + 1 if stars_final >= 5.0 else streak
 
 
+## The fare alone, known before the ride (the phone's Work screen shows it); the tip comes on top.
+static func fare_of(road_m: float, night: bool, rain: bool) -> int:
+	return roundi((BASE + PER_KM * road_m / 1000.0) * multiplier(night, rain))
+
+
 ## What a finished ride pays: {fare, mult, tip, streak (the bonus), total, respect, streak_after}.
 ## `streak` is the 5-star rides in a row before this one (the first pays no streak bonus).
 static func pay(road_m: float, stars_final: float, night: bool, rain: bool, hurry: bool, streak: int, story_tip := 0) -> Dictionary:
 	var mult := multiplier(night, rain)
-	var fare := roundi((BASE + PER_KM * road_m / 1000.0) * mult)
+	var fare := fare_of(road_m, night, rain)
 	var tip := roundi(fare * tip_share(stars_final) * (HURRY_TIP if hurry else 1.0))
 	var bonus_zl := mini(STREAK_STEP * streak, STREAK_CAP) if stars_final >= 5.0 else 0
 	# A story passenger's extra (taxi_stories.json `tip`; the startup's "investment" is below zero):

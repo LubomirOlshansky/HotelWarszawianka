@@ -10,7 +10,7 @@ extends Node
 ## he stands by his bike through the offer, and on ŚCIGAJ gets on it (`take_waiting`) and goes from his
 ## spot. His pace is the order's: his time is the road's at V_ROAD (`pace`, 6.5-11 m/s), so a decent
 ## player (DECENT: 30-50 km/h door to door) wins about two in three. The race
-## UI is the kebab's status with the rivals' 1ST / 2ND badge and the gap. Win: the kebab pays as usual
+## UI is the kebab's status with the rivals' place badge (1/2) and the gap. Win: the kebab pays as usual
 ## plus +30 zł +30 respect and the rider's `lose` line; lose: the kebab pays as usual, the rider's
 ## `win` line. No fine, nothing taken; the heat rules are the kebab's (jobs.gd owns the job: this
 ## node is its child and only adds the rider, the badge and the bonus).
@@ -22,6 +22,7 @@ extends Node
 ## at 5 Hz (a lane snap and a lookup). Nothing runs when no race is on.
 
 const Access := preload("res://scripts/access.gd")
+const Lang := preload("res://scripts/lang.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
@@ -281,13 +282,13 @@ func racing() -> bool:
 	return state == State.RACE
 
 
-## The status badge while racing: 1ST / 2ND (rivals' look), "" otherwise.
+## The status badge while racing: 1/2 or 2/2 (Lang.place_badge), "" otherwise.
 func badge() -> String:
 	if state != State.RACE:
 		return ""
 	if rider_first:
-		return "2ND"
-	return "1ST" if _player_left <= _rider_left else "2ND"
+		return Lang.place_badge(2, 2)
+	return Lang.place_badge(1 if _player_left <= _rider_left else 2, 2)
 
 
 ## The status hint while racing [Polish, English], or [] when no race runs.

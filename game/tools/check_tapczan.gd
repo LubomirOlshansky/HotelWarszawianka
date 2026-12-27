@@ -746,7 +746,8 @@ func _room_and_door() -> void:
 	if not ui.press((row.position + row.size * 0.5) * ui.u) or t.room.pints != 1 or ui.taps_open:
 		_fail("a tap on the board's row should pour it (pints %d)" % t.room.pints)
 	t.room.leave()
-	hud.context_pressed.emit(Tapczan.PILL)
+	if not t.go_in() or not t.inside() or t.go_in():
+		_fail("START on the map should go straight in, once (inside %s)" % t.inside())
 	wallet.money = cash
 	if not t.room.order("zero"):
 		_fail("E19 setup: could not order the alcohol-free beer")
@@ -874,6 +875,7 @@ func _room_and_door() -> void:
 func _view() -> void:
 	var v := PongMatch.new()
 	root.add_child(v)
+	_check_pong_words(v)
 	var got: Array = []
 	var shut := [false]
 	v.finished.connect(func(result: int, st: int, dr: int) -> void: got.append([result, st, dr]))
@@ -926,3 +928,42 @@ func _view() -> void:
 		_fail("E14: pad B did not leave Pong")
 		v.leave()
 	v.queue_free()
+
+
+## The board shows complete localised names, and a rival's words keep clear of the penalty callout.
+func _check_pong_words(v: PongMatch) -> void:
+	const Lang := preload("res://scripts/lang.gd")
+	const Kit := preload("res://scripts/pixel_kit.gd")
+	var old := Lang.code
+	for lang: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(lang)
+		for t: Dictionary in Room.taps().slice(0, 4):
+			var name_ := PongMatch.tap_name(t)
+			var price := str(t["price"])
+			if name_ != str(t["name"][0 if lang == Lang.PL else 1]) \
+					or Kit.text_w(name_) + Kit.text_w(price) + 14.0 > PongMatch.TAP_BOARD_W:
+				_fail("PT-106: '%s' (%s) is truncated or runs into its price" % [name_, lang])
+	Lang.set_code(Lang.EN)
+	v._call = "PENALTY! THE RIVAL DRINKS"
+	v._call_scale = 2
+	v._call_t = 1.0
+	v._bub_x = v.W * 0.5 + 40.0
+	var bubble := v._bubble_rect(PackedStringArray(["That's one for me.", "Your turn."]))
+	var with_name := Rect2(bubble.position - Vector2(0.0, 7.0), bubble.size + Vector2(0.0, 10.0))
+	if with_name.intersects(v._callout_rect()) or not Rect2(0, 0, v.W, PongMatch.H).encloses(with_name):
+		_fail("PT-107: the rival's bubble overlaps the penalty or leaves the screen")
+	for lang: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(lang)
+		var bw := v.result_button_w()
+		for key: String in ["rematch", "done"]:
+			if Kit.text_w(v._w(key)) + 6.0 > bw:
+				_fail("the pub: '%s' (%s) runs out of its button on the result card" % [v._w(key), lang])
+		if bw * 2.0 + 12.0 > PongMatch.CARD_SIZE.x:
+			_fail("the pub: the result card's buttons are wider than the card (%s)" % lang)
+	v._call = v._w("lost")
+	v._call_scale = 3
+	# A letter starts 2 rows under its cell's top and is 7 rows high (pixel_kit.gd `text`), each 3 px here.
+	var top := v._callout_rect().position.y + 2.0 * 3.0
+	if top < 16.0 or top + 7.0 * 3.0 > PongMatch.CARD_Y:
+		_fail("the pub: the big result word runs into the chips or under the result card (%.0f to %.0f)" % [top, top + 21.0])
+	Lang.set_code(old)

@@ -7,7 +7,7 @@ extends SceneTree
 ##      orange or the police's blue;
 ##   2. the meet at Browary: every car clear of every building outline (1 m), of every road's
 ##      carriageway (0.5 m) and of the trees' trunks (0.6 m), no two cars overlapping, none of
-##      the crowd's spots inside a car or a building;
+##      the crowd's spots inside a car or a building; Stas's spot (shisha.gd) clear of all three;
 ##   3. the lines: car_meet (8+ untagged, 3+ "rev"), loud_driver (5+), radio_host "loud" (3+, one
 ##      saying "liczą obroty"), Polish and English, bubbles under 70 characters, no real brand;
 ##      the sound file and its level in sfx.gd;
@@ -18,12 +18,16 @@ extends SceneTree
 ## Prints "check_loud_cars: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_loud_cars.gd [-- --verbose]
 
+const Shisha := preload("res://scripts/shisha.gd")
 const LoudCars := preload("res://scripts/loud_cars.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Eggs := preload("res://scripts/eggs.gd")
+const Powisle := preload("res://scripts/promo_powisle.gd")
+const Pawilon := preload("res://scripts/promo_reel_pawilon.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const BUBBLE := 70
 
@@ -46,6 +50,7 @@ func _run() -> void:
 	_check_lines(digest)
 	var map := Fakes.FlatMap.new()
 	root.add_child(map)
+	_check_taxi_consumers(map, digest)
 	var g := LaneGraph.new(data["graph"], map)
 	await _check_traffic(g, map, digest)
 	for c in root.get_children():
@@ -62,7 +67,7 @@ func _run() -> void:
 
 
 func _check_mesh(digest: PackedStringArray) -> void:
-	var m := Models.traffic_mesh(1)
+	var m := Models.traffic_mesh(1, false)
 	if m.get_surface_count() != 1:
 		problems.append("taxi family: %d surfaces (want 1)" % m.get_surface_count())
 	if m.surface_get_format(0) & Mesh.ARRAY_FORMAT_CUSTOM1 == 0:
@@ -78,6 +83,54 @@ func _check_mesh(digest: PackedStringArray) -> void:
 			problems.append("supercar paint %s is a reserved colour (red, orange, police blue)" % hex)
 	var n := (m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	digest.append("taxi family 4 shapes, 1 surface, %d vertices" % n)
+
+
+func _check_taxi_consumers(map: Node3D, digest: PackedStringArray) -> void:
+	var old_widen := Models.InstanceBuffers.widen
+	var old_detail := Models.rich_road
+	Models.InstanceBuffers.widen = true
+	Models.rich_road = true
+	var lean := Models.traffic_mesh(1, false)
+	var rich := Models.traffic_mesh(1, true)
+	var browary := LoudCars.new()
+	root.add_child(browary)
+	browary.setup()
+	var meet := browary._meet.multimesh
+	var beams := (browary.get_node("CarMeetLights") as MultiMeshInstance3D).multimesh
+	var eggs := Eggs.new()
+	eggs.map = map
+	root.add_child(eggs)
+	eggs._build_gaulle_lawn()
+	var party := eggs._inner_mm
+	var powisle := Powisle.new()
+	root.add_child(powisle)
+	powisle._build_cast()
+	var city := (powisle._taxi.get_child(0) as MultiMeshInstance3D).multimesh
+	var pawilon := Pawilon.make(PackedStringArray(), map, map, null)
+	var wedge: MultiMesh = pawilon._super
+	if meet.mesh != lean or meet.instance_count != 7 or party.mesh != lean or party.instance_count != Eggs.INNER_TAXIS:
+		problems.append("Browary and Party House should stay lean when launched at rich detail")
+	if city.mesh != rich or wedge.mesh != rich or city.instance_count != 1 or wedge.instance_count != 1:
+		problems.append("Powiśle and Pawilon should each build one current-detail taxi-family slot")
+	var consumers := {"Browary cars": meet, "Browary beams": beams, "Party House": party,
+			"Powiśle": city, "Pawilon": wedge}
+	var can_read_colours := DisplayServer.get_name() != "headless"
+	for label: String in consumers:
+		var mm: MultiMesh = consumers[label]
+		if not mm.use_custom_data or not mm.use_colors:
+			problems.append("%s: Compatibility requires custom data and instance colours" % label)
+			continue
+		if can_read_colours:
+			for i in mm.instance_count:
+				if mm.get_instance_color(i) != Color.WHITE:
+					problems.append("%s: Compatibility slot %d must be white" % [label, i])
+	if not can_read_colours:
+		print("Compatibility instance-colour readback needs a renderer (headless MultiMesh storage is a stub)")
+	Models.InstanceBuffers.widen = old_widen
+	Models.rich_road = old_detail
+	for node: Node in [browary, eggs, powisle, pawilon]:
+		node.free()
+	digest.append("lean Browary and Party House; Powiśle and Pawilon taxi consumers")
 
 
 func _pts(flat: Array) -> PackedVector2Array:
@@ -158,7 +211,25 @@ func _check_meet(data: Dictionary, digest: PackedStringArray) -> void:
 		for poly in polys:
 			if Geometry2D.is_point_in_polygon(p, poly):
 				problems.append("meet spot %d inside a building" % k)
-	digest.append("meet %d cars, %d spots, clear" % [cars.size(), slots.size()])
+	# Stas's spot (shisha.gd SPOT_ST, the hidden hookah night): a person on the paving, clear of the
+	# meet's cars (0.5 m), of every building (1 m) and off every carriageway.
+	var st := LoudCars.at(Shisha.SPOT_ST.x, Shisha.SPOT_ST.y)
+	for i in cars.size():
+		if Geometry2D.is_point_in_polygon(st, _corners(cars[i], size, 0.5)):
+			problems.append("Stas's spot %s within 0.5 m of meet car %d" % [st, i])
+	for poly in polys:
+		if Geometry2D.is_point_in_polygon(st, poly):
+			problems.append("Stas's spot %s inside a building" % st)
+		for k in poly.size():
+			if st.distance_to(Geometry2D.get_closest_point_to_segment(st, poly[k], poly[(k + 1) % poly.size()])) < 1.0:
+				problems.append("Stas's spot %s within 1 m of a building" % st)
+				break
+	for r: Array in roads:
+		var q: PackedVector2Array = r[0]
+		for k in q.size() - 1:
+			if st.distance_to(Geometry2D.get_closest_point_to_segment(st, q[k], q[k + 1])) < float(r[1]):
+				problems.append("Stas's spot %s on %s's carriageway" % [st, r[2]])
+	digest.append("meet %d cars, %d spots, Stas's spot, clear" % [cars.size(), slots.size()])
 
 
 func _check_lines(digest: PackedStringArray) -> void:

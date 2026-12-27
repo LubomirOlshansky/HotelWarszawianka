@@ -48,6 +48,7 @@ func _run() -> void:
 	_check_service(digest)
 	_check_horn(digest)
 	_check_eggs(digest)
+	await _check_stuck(data, digest)
 	_map_jump(g)
 	if problems.is_empty():
 		print("check_buses: OK (%s)" % " · ".join(digest))
@@ -64,15 +65,174 @@ func _check_sign(digest: PackedStringArray) -> void:
 	for h: float in want:
 		if Buses.sign_on(h) != want[h]:
 			problems.append("N sign at %.2f: %s, want %s" % [h, Buses.sign_on(h), want[h]])
-	var day: ArrayMesh = Models.bus_mesh()
-	var night: ArrayMesh = Traffic.night_bus_mesh()
+	var mask := ["#..#", "##.#", "#.##", "#..#", "#..#"]
+	for y in mask.size():
+		for x in 4:
+			var pixel := Vector2i(x, y)
+			var on := Traffic.N_GLYPH.any(func(rect: Rect2i) -> bool: return rect.has_point(pixel))
+			if on != (mask[y][x] == "#"):
+				problems.append("N sign changed its pixel mask at %s" % pixel)
+	for rich in [false, true]:
+		var day := Models.bus_mesh(rich)
+		var night := Traffic.night_bus_mesh(rich)
+		var added := (night.surface_get_array_index_len(0) - day.surface_get_array_index_len(0)) / 3
+		if night.get_surface_count() != 1 or added != 40:
+			problems.append("night bus: %d surfaces, %d added triangles (want 1 and 40)" % [night.get_surface_count(), added])
+		if Traffic.night_bus_mesh(rich) != night or Models.bus_mesh(rich) != day:
+			problems.append("BUS day and night must be cached at each detail")
+		_check_sign_emission(day, night, rich)
+		for which in 3:
+			_check_shell(which, rich)
+			_check_sign_faces(which, rich)
+	digest.append("N sign 22:30-05:00, four 10-triangle signs")
+
+
+func _check_shell(which: int, rich: bool) -> void:
+	var body := Models.bus_shape(which, rich)
+	var span: Vector3 = Models.TRAFFIC[Traffic.Kind.BUS][which]["size"]
+	var fire := which == Models.BUS_FIRE
+	var artic := which == Models.BUS_ARTIC
+	var axles := [-2.9, 2.0, 3.25] if fire else [-6.9, 0.4, 7.4] if artic else [-3.3, 2.6]
+	var doors := 0
+	var ribs := 0
+	var bellows_min := Vector3.INF
+	var bellows_max := -Vector3.INF
+	var rungs := 0
+	var tyres := {}
+	var front := INF
+	var rear := -INF
+	for i in range(0, body.pos.size(), 3):
+		if body.pos[i] == body.pos[i + 1]:
+			continue
+		var colour := body.col[i]
+		for j in range(i, i + 3):
+			var v := body.pos[j]
+			front = minf(front, v.z)
+			rear = maxf(rear, v.z)
+			if colour == Models.TYRE:
+				for axle: float in axles:
+					if absf(v.z - axle) < 0.6:
+						var key := Vector2(axle, signf(v.x))
+						tyres[key] = minf(float(tyres.get(key, INF)), v.y)
+			if colour == Color("#1c1d20"):
+				bellows_min = bellows_min.min(v)
+				bellows_max = bellows_max.max(v)
+		if colour == Color("#2d3640") and body.pos[i].x > 1.25:
+			doors += 1
+		if colour == Color("#34363b") and body.pos[i].z > 3.0 and body.pos[i].z < 3.7:
+			ribs += 1
+		if colour == Color("#c9ccd1") and absf(body.pos[i].x) == absf(body.pos[i + 1].x) 				and absf(body.pos[i].x) > 0.44 and absf(body.pos[i].x) < 0.46:
+			rungs += 1
+	if absf(front + span.z * 0.5) > 0.18 or absf(rear - span.z * 0.5) > 0.18:
+		problems.append("BUS shape %d: length %.2f (want %.2f plus bumper trim)" % [which, rear - front, span.z])
+	if doors != (0 if fire else 6) or ribs != (8 if artic else 0) or rungs != (18 if fire else 0):
+		problems.append("BUS shape %d: %d right-side door, %d bellows rib and %d rung triangles" % [which, doors, ribs, rungs])
+	if artic:
+		if not bellows_min.is_equal_approx(Vector3(-1.15, 0.9, 2.95)) \
+				or not bellows_max.is_equal_approx(Vector3(1.15, 3.0, 3.75)):
+			problems.append("articulated bus: bellows envelope is %s to %s" % [bellows_min, bellows_max])
+	elif bellows_min != Vector3.INF:
+		problems.append("BUS shape %d: bellows shell is visible" % which)
+	for axle: float in axles:
+		for side: float in [-1.0, 1.0]:
+			var bottom: float = tyres.get(Vector2(axle, side), INF)
+			if absf(bottom) > 0.001:
+				problems.append("BUS shape %d: axle z=%.2f side %+.0f tyre bottom is %s" % [which, axle, side, bottom])
+
+
+func _check_sign_faces(which: int, rich: bool) -> void:
+	var body := Models.bus_shape(which, rich)
+	var night := Traffic._night_bus_shape(which, rich)
+	var first := body.pos.size()
+	var last := night.pos.size()
+	if last - first != 120:
+		problems.append("BUS shape %d: wrong N sign allocation" % which)
+		return
+	for sign in 4:
+		var i := first + sign * 30
+		if which == Models.BUS_FIRE:
+			for j in range(i, i + 30):
+				if night.pos[j] != night.pos[i]:
+					problems.append("fire engine: N sign is visible")
+					return
+			continue
+		var out: Vector3 = [Vector3.LEFT, Vector3.RIGHT, Vector3.BACK, Vector3.FORWARD][sign]
+		var plate := night.pos[i]
+		var across := Vector3.BACK if sign < 2 else Vector3.RIGHT
+		var footprint := Rect2(Vector2(plate.dot(across), plate.y), Vector2.ZERO)
+		for j in range(i, i + 6):
+			var v := night.pos[j]
+			footprint = footprint.expand(Vector2(v.dot(across), v.y))
+			if night.nrm[j].dot(out) < 0.99 or night.uv[j].x != Models.FIXED \
+					or absf((v - plate).dot(out)) > 0.0001:
+				problems.append("BUS shape %d: invalid N plate %d" % [which, sign])
+				break
+		var clearance := _plate_clearance(body, footprint, plate.dot(out), across, out)
+		if clearance == INF or clearance < 0.001:
+			problems.append("BUS shape %d: N plate %d has %s m exterior clearance" % [which, sign, clearance])
+		for j in range(i + 6, i + 30):
+			if night.uv[j].x != Models.LIT_SIGN or not is_equal_approx((night.pos[j] - plate).dot(out), 0.006):
+				problems.append("BUS shape %d: N pixels missing or behind plate %d" % [which, sign])
+				break
+
+
+## Project shell triangles into the sign plane. The closest point of each
+## overlap gives clearance, including glazing that covers only part of the plate.
+func _plate_clearance(body: Models.Shape, plate: Rect2, depth: float, across: Vector3, out: Vector3) -> float:
+	var corners := PackedVector2Array([plate.position, Vector2(plate.end.x, plate.position.y),
+			plate.end, Vector2(plate.position.x, plate.end.y)])
+	var clearance := INF
+	for i in range(0, body.pos.size(), 3):
+		var a := body.pos[i]
+		var b := body.pos[i + 1]
+		var c := body.pos[i + 2]
+		var normal := (b - a).cross(c - a)
+		var normal_depth := normal.dot(out)
+		if absf(normal_depth) < 0.000001:
+			continue
+		var triangle := PackedVector2Array([Vector2(a.dot(across), a.y), Vector2(b.dot(across), b.y),
+				Vector2(c.dot(across), c.y)])
+		for overlap: PackedVector2Array in Geometry2D.intersect_polygons(corners, triangle):
+			for point in overlap:
+				var offset := across * point.x + Vector3.UP * point.y
+				var surface_depth := normal.dot(a - offset) / normal_depth
+				clearance = minf(clearance, depth - surface_depth)
+	return clearance
+
+
+func _check_sign_emission(day: ArrayMesh, night: ArrayMesh, rich: bool) -> void:
 	var dv := (day.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	var nv := (night.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	if night.get_surface_count() != 1 or nv <= dv:
 		problems.append("night bus: %d surfaces, %d vertices (the day bus %d)" % [night.get_surface_count(), nv, dv])
-	if Traffic.night_bus_mesh() != night:
+	if Traffic.night_bus_mesh(rich) != night:
 		problems.append("night bus: made again (not cached)")
-	digest.append("N sign 22:30-05:00, bus +%d vertices" % (nv - dv))
+	var base_indices: PackedInt32Array = day.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+	var arrays := night.surface_get_arrays(0)
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	for shape in [Models.BUS_ARTIC, Models.BUS_SOLO, Models.BUS_FIRE]:
+		var signs := 0
+		for t in range(base_indices.size(), indices.size(), 3):
+			var i := indices[t]
+			if uv[i].x != Models.MORPH + Models.LIT_SIGN:
+				continue
+			var a := _bus_vertex(vertices, arrays, shape, i)
+			var b := _bus_vertex(vertices, arrays, shape, indices[t + 1])
+			var c := _bus_vertex(vertices, arrays, shape, indices[t + 2])
+			if (b - a).cross(c - a).length_squared() > 1e-10:
+				signs += 1
+		if (signs > 0) != (shape != Models.BUS_FIRE):
+			problems.append("night sign: shape %d has %d visible sign triangles" % [shape, signs])
+
+
+func _bus_vertex(vertices: PackedVector3Array, arrays: Array, shape: int, index: int) -> Vector3:
+	if shape == Models.BUS_ARTIC:
+		return vertices[index]
+	var data: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0 + shape - 1]
+	var offset := index * 4
+	return Vector3(data[offset], data[offset + 1], data[offset + 2])
 
 
 func _check_hub_clock(digest: PackedStringArray) -> void:
@@ -272,6 +432,80 @@ func _check_service(digest: PackedStringArray) -> void:
 	digest.append("service: stands %.1f-%.1f s, %d-%d step off, ≤ %d board" % [lo, hi, Buses.ALIGHT.x, Buses.ALIGHT.y, Buses.BOARD_MAX])
 
 
+## F 2026-12-17 (buses "stuck in the middle of the road"), on the real lane graph with a stalled car:
+##   1. a bus (any town car) that has stood KNOT_STILL s behind a car that never moves, with no red
+##      ahead and in view, drives through it (`knots_broken`), and not before: a queue is a queue;
+##   2. a bus sent to a stop that cannot get into the street's kerb lane does not stand in an inner
+##      lane: it gives the stop up (traffic.gd BUS_LANE_LAST).
+func _check_stuck(data: Dictionary, digest: PackedStringArray) -> void:
+	var map := Fakes.FlatMap.new()
+	root.add_child(map)
+	var g := LaneGraph.new(data["graph"], map)
+	var e := -1
+	for k in g.e_a.size():
+		if g.e_class[k] == 0 and g.e_lanes[k] >= 2 and g.e_len[k] > 160.0 and g.e_stops[k].is_empty() and not g.e_access[k]:
+			e = k
+			break
+	if e < 0:
+		problems.append("stuck bus: no long street with two lanes and no light")
+		return
+	var at := g.point_at(e, g.e_s0[e] + 70.0, 0.0)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 80.0
+	root.add_child(cam)
+	var basis := Basis(Vector3.UP, deg_to_rad(45.0)) * Basis(Vector3.RIGHT, deg_to_rad(-45.0))
+	cam.global_transform = Transform3D(basis, Vector3(at.x, 0.0, at.y) + basis.z * 80.0)
+	var t := Traffic.new()
+	root.add_child(t)
+	await t.setup(g, map, cam, {})
+	t.set_process(false)
+	t.set_physics_process(false)
+	t.spawning = false
+	t.player_on_road = false
+	t.player_pos = Vector3(at.x + 9000.0, 0.0, at.y)
+	var lane := g.e_lanes[e] - 1
+	var wall := t.add_car(e, lane, g.e_s0[e] + 70.0, 0, Color.WHITE)
+	wall.held = true
+	var bus := t.add_bus(e, lane, g.e_s0[e] + 40.0)
+	if wall == null or bus == null:
+		problems.append("stuck bus: no car or bus from the pools")
+		return
+	var early := false
+	var through := -1.0
+	var clock := 0.0
+	while clock < 100.0:
+		t._process(1.0 / 30.0)
+		clock += 1.0 / 30.0
+		if clock < Traffic.KNOT_STILL and bus.s > wall.s:
+			early = true
+		if through < 0.0 and bus.s > wall.s + 6.0 and bus.edge == e:
+			through = clock
+	if early:
+		problems.append("stuck bus: went through the car in front before %.0f s" % Traffic.KNOT_STILL)
+	if through < 0.0 or t.knots_broken < 1:
+		problems.append("stuck bus: still behind a stalled car after 100 s (knots broken %d)" % t.knots_broken)
+	# 2. a stop the bus cannot reach the kerb lane for.
+	for k in 6:
+		var side := t.add_car(e, lane, g.e_s0[e] + 108.0 + 9.0 * k, 0, Color.WHITE)
+		side.held = true
+	var inner := t.add_bus(e, 0, g.e_s0[e] + 95.0)
+	var line := g.e_s0[e] + 140.0
+	var seen_halting := false
+	t.send_to_stop(inner, e, line, g.distances_to(g.e_b[e], 400.0), 10.0, 0.9)
+	clock = 0.0
+	while clock < 40.0 and inner.edge == e:
+		t._process(1.0 / 30.0)
+		clock += 1.0 / 30.0
+		if inner.halting and inner.lane < g.e_lanes[e] - 1:
+			seen_halting = true
+	if seen_halting:
+		problems.append("stuck bus: stood at a stop in lane %d of %d" % [inner.lane, g.e_lanes[e]])
+	digest.append("a stalled car in view is driven through after %.0f s (%.0f s here), no stop stood in an inner lane" % [Traffic.KNOT_STILL, through])
+	for n: Node in [t, cam, map]:
+		n.free()
+
+
 ## Move the car to the Palm during a real bus race, with a water tow still pending.
 func _map_jump(graph: LaneGraph) -> void:
 	var game := JumpGame.new()
@@ -298,12 +532,12 @@ func _map_jump(graph: LaneGraph) -> void:
 	bus.in_conn = true
 	b._start_race(bus)
 	game.car.in_water = true
-	game._tow_wait = Main.TOW_DELAY
+	game.car.water_tow_wait = Main.TOW_DELAY
 	game._teleport_from_map(b._palm)
 	b._race_tick(Vector2(game.car.global_position.x, game.car.global_position.z), false)
 	if wallets.respect != 0 or bus.persistent or not b.race.is_empty():
 		problems.append("B-15 jumping to the Palm awards the night-bus race (+%d respect)" % wallets.respect)
-	if game.car.in_water or game._tow_wait >= 0.0:
+	if game.car.in_water or game.car.water_tow_wait >= 0.0:
 		problems.append("B-16 a successful map jump leaves the car sunk or the water tow armed")
 	for node: Node in [b.traffic, b, book, wallets, game.car, game.map, game]:
 		node.free()
@@ -314,7 +548,7 @@ class JumpGame extends Main:
 	func _lane_spot(at: Vector3, yaw: float) -> Array:
 		return [at, yaw]
 
-	func _free_car_spot(at: Vector3, _yaw: float, _require_free := false) -> Vector3:
+	func _free_car_spot(at: Vector3, _yaw: float) -> Vector3:
 		return at
 
 

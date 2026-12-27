@@ -23,15 +23,17 @@ extends Node
 ## dialogue.json `story_seen` (tag: the chapter) in a bubble by the slow car, once a session each;
 ## and once a session, rarely, a passer-by at a napkin place knows you ("To ten od kebsa!", tag `fan`).
 ## The dawn dedication (story PR 6 part 2): once every story chapter is done, the first free moment
-## brings one card, KEBAB FM's dedication from the six friends (napkin.json cards `dawn_*`), +150
+## brings one card, KEBAB FM's dedication from the story's friends (dialogue.json `quest_book`), +150
 ## respect, saved as [intro] `qdawn` so it comes once; the host reads it on the ticker too.
 
 signal ticked(id: String)
 
 const EggBook := preload("res://scripts/egg_book.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Access := preload("res://scripts/access.gd")
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
@@ -161,9 +163,9 @@ static func points(line: Dictionary, places: Dictionary, origin: Array) -> Array
 	return out
 
 
-## Kebabulo has handed the napkin over: story chapter 1 is done.
+## Chapter 1 opens the experience list. Friend inscriptions still require a finish.
 func is_open() -> bool:
-	return wallet != null and StoryArc.is_done("tajny", wallet.intro, wallet.jobs)
+	return wallet != null and StoryArc.is_cleared("tajny", wallet.intro, wallet.jobs)
 
 
 static func is_live(line: Dictionary) -> bool:
@@ -342,12 +344,17 @@ func _show_dawn() -> void:
 	print("napkin: the dawn dedication, +%d respect" % DAWN_RESPECT)
 	var on_air := _radio()
 	if on_air != null and int(on_air.get("station")) >= 0:
-		var r := word("dawn_radio")
+		var r := QuestBook.words("dawn_radio")
 		on_air.announce(str(r[0]), str(r[1]))
 	if hud == null:
 		return
-	var head := word("dawn_head")
-	var body := word("dawn_body", [DAWN_RESPECT])
+	var head := StoryArc.header(wallet.intro, wallet.jobs)
+	var friends_pl := PackedStringArray()
+	var friends_en := PackedStringArray()
+	for chapter: Dictionary in StoryArc.chapters():
+		friends_pl.append(str(chapter["friend"][0]))
+		friends_en.append(str(chapter["friend"][1]))
+	var body := QuestBook.fmt("dawn_body", [[", ".join(friends_pl), ", ".join(friends_en)], DAWN_RESPECT])
 	var ok := word("dawn_ok")
 	hud.show_card(str(head[0]), str(body[0]), PackedStringArray(["%s|%s" % ok]), COLOUR, false, str(head[1]), str(body[1]))
 	hud.own_card(self)
@@ -510,7 +517,8 @@ func record(id: String, date := 0, extra := []) -> bool:
 	if hud != null:
 		hud.show_note(Lang.pick("LISTA %d/%d", "THE LIST %d/%d") % [done_count(), lines.size()],
 				"%s\n%s · %s" % [Lang.pick(title[0], title[1]), Lang.pick(note[0], note[1]),
-				Lang.pick("+%d szacunku", "+%d respect") % respect], COLOUR)
+				Lang.pick("+%d szacunku", "+%d respect") % respect], COLOUR, Messages.INFO,
+				Lang.pick("LISTA", "THE LIST"), Lang.pick(title[0], title[1]))
 	if blip.is_valid():
 		blip.call()
 	Access.buzz(30, 0.4)

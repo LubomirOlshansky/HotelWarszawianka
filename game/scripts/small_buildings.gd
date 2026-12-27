@@ -21,6 +21,9 @@ const LOOK := {
 	"metro_vent_tower": [Color(0.50, 0.36, 0.26), Color(0.30, 0.26, 0.24), 5.5],
 	"metro_entrance_roof": [Color(0.70, 0.72, 0.74), Color(0.36, 0.38, 0.42), 3.2],
 	"kiosk": [Color(0.86, 0.84, 0.78), Color(0.32, 0.34, 0.38), 2.8],
+	## A shut RUCH-era newspaper kiosk: dark steel, roll shutters down, the green band, one lit
+	## poster box (Rondo de Gaulle'a, Street View 2021/2026 + a 2019 night photo).
+	"kiosk_ruch": [Color(0.30, 0.33, 0.37), Color(0.22, 0.23, 0.25), 2.9],
 	"pavilion": [Color(0.80, 0.80, 0.78), Color(0.34, 0.35, 0.38), 3.6],
 	"bin_shelter": [Color(0.33, 0.40, 0.33), Color(0.28, 0.30, 0.30), 2.0],
 	"substation": [Color(0.78, 0.74, 0.64), Color(0.42, 0.40, 0.38), 2.7],
@@ -35,7 +38,9 @@ const LOOK := {
 	"boathouse": [Color(0.55, 0.42, 0.30), Color(0.32, 0.30, 0.30), 4.2],
 	"chapel_shrine": [Color(0.88, 0.86, 0.80), Color(0.45, 0.30, 0.25), 3.5],
 	"monument_structure": [Color(0.70, 0.68, 0.64), Color(0.60, 0.58, 0.55), 3.0],
-	"staircase_or_lift_head": [Color(0.66, 0.66, 0.64), Color(0.34, 0.35, 0.38), 3.2],
+	## The low flat-roofed boxes on lawns: a glazed park pavilion with a yellow roof band
+	## (`_pavilion`), not a metro lift. The one by Park Odkrywców (441,-729) is the reel's kiosk.
+	"staircase_or_lift_head": [Color(0.90, 0.88, 0.82), Color(0.30, 0.31, 0.34), 3.2],
 	"historic": [Color(0.80, 0.74, 0.62), Color(0.45, 0.32, 0.26), 4.0],
 	"annex": [Color(0.66, 0.63, 0.58), Color(0.36, 0.36, 0.38), 4.0],
 	"unknown": [Color(0.62, 0.60, 0.56), Color(0.36, 0.36, 0.38), 2.8],
@@ -66,7 +71,9 @@ static func build(mb, st, use: String, poly: PackedVector2Array, ground: float, 
 		h = float(look[2])
 	var saved: Vector2 = mb._uv2
 	match use:
-		"lift", "guard_booth", "ticket_booth", "staircase_or_lift_head":
+		"staircase_or_lift_head":
+			_pavilion(mb, st, poly, ground, h, wall, roof)
+		"lift", "guard_booth", "ticket_booth":
 			# A glazed box on a thin plinth under an overhanging slab (the metro lifts' glass shafts).
 			_prism(mb, st, poly, ground - 0.4, ground + 0.3, Color(0.42, 0.43, 0.45), M_STONE, h)
 			_prism(mb, st, poly, ground + 0.3, ground + h - 0.35, wall, M_GLASS, h)
@@ -80,6 +87,15 @@ static func build(mb, st, use: String, poly: PackedVector2Array, ground: float, 
 			var tone := Color.from_hsv(fposmod(hsh * 0.137, 1.0), 0.55, 0.75)
 			_prism(mb, st, poly, ground + h - sign, ground + h, tone, M_STONE, h)
 			_slab(mb, st, poly, 0.3, ground + h, ground + h + 0.12, roof)
+		"kiosk_ruch":
+			# Roll shutters all round (no lit window: it is shut), the green band, a thin lid, and
+			# the one thing lit at night: a poster light box on the side facing the steps (west).
+			var top := ground + h
+			_prism(mb, st, poly, ground - 0.4, ground + 0.25, Color(0.19, 0.20, 0.22), M_STONE, h)
+			_bands(mb, st, poly, ground + 0.25, top - 0.55, wall, wall.darkened(0.18), 0.14, h)
+			_prism(mb, st, poly, top - 0.55, top - 0.15, Color(0.10, 0.40, 0.25), M_STONE, h)
+			_slab(mb, st, poly, 0.12, top - 0.15, top, roof)
+			_poster_box(mb, st, poly, ground + 0.55, ground + 2.25, h)
 		"metro_vent":
 			# Line 2's vent boxes: stone-clad walls with a dark grille band under a thin cap.
 			_prism(mb, st, poly, ground - 0.4, ground + h - 1.3, wall, M_STONE, h)
@@ -134,6 +150,76 @@ static func _prism(mb, st, poly: PackedVector2Array, y0: float, y1: float, col: 
 		mb._tri(st, Vector3(a.x, y0, a.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y), n, col,
 				Vector2(run, y0), Vector2(run + length, y1), Vector2(run, y1))
 		run += length
+
+
+## A lit poster light box (0.9 m wide, 0.12 m deep) standing 0.06 m proud of the outline's
+## most westward wall, centred on it; its face is lit shop glass (M_PAVILION 0.90: warm white
+## after dusk), its frame plain dark steel.
+static func _poster_box(mb, st, poly: PackedVector2Array, y0: float, y1: float, top: float) -> void:
+	var c := Vector2.ZERO
+	for p in poly:
+		c += p
+	c /= poly.size()
+	var best := -1
+	var best_x := INF
+	for i in poly.size():
+		var m := (poly[i] + poly[(i + 1) % poly.size()]) * 0.5
+		if m.x < best_x:
+			best_x = m.x
+			best = i
+	var a := poly[best]
+	var b := poly[(best + 1) % poly.size()]
+	var along := (b - a).normalized()
+	var mid := (a + b) * 0.5
+	var out := (mid - c).normalized()
+	out = (out - along * out.dot(along)).normalized()
+	var base := mid + out * 0.06
+	var hw := along * 0.45
+	var box := PackedVector2Array([base - hw, base + hw, base + hw + out * 0.12, base - hw + out * 0.12])
+	if Geometry2D.is_polygon_clockwise(box) != Geometry2D.is_polygon_clockwise(poly):
+		box.reverse()
+	_prism(mb, st, box, y0, y1, Color(0.95, 0.86, 0.30), M_PAVILION + 0.90, top)
+	_slab(mb, st, box, 0.03, y1, y1 + 0.05, Color(0.18, 0.19, 0.21))
+
+
+## A low park pavilion: a dark plinth, cream piers between dark glazed bays (lit shop glass after
+## dusk), a yellow fascia band proud of the wall and a dark roof slab with an overhang. Long
+## walls get a bay every ~2.6 m, short ones a single bay. Everything is the building surface's
+## own material (no new draw call, no light); the glass is the M_PAVILION lit mode.
+static func _pavilion(mb, st, poly: PackedVector2Array, ground: float, h: float, wall: Color, roof: Color) -> void:
+	var top := ground + h
+	var sill := ground + 0.35
+	var head := top - 0.75
+	_prism(mb, st, poly, ground - 0.4, sill, Color(0.36, 0.37, 0.39), M_STONE, h)
+	_prism(mb, st, poly, sill, head, wall, M_STONE, h)
+	var fascia := _inset(poly, -0.08)
+	_prism(mb, st, fascia, head, top - 0.2, Color(1.0, 0.74, 0.06), M_STONE, h)
+	_slab(mb, st, poly, 0.35, top - 0.2, top, roof)
+	var glass := Color(0.20, 0.27, 0.31)
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var e := b - a
+		var length := e.length()
+		if length < 1.2:
+			continue
+		var bays := maxi(1, roundi(length / 2.6))
+		var n2 := Vector2(e.y, -e.x).normalized()
+		var n := Vector3(n2.x, 0.0, n2.y)
+		var step := length / bays
+		var pier := 0.32
+		mb._uv2 = Vector2(M_PAVILION + 0.90, h)
+		for k in bays:
+			var t0 := (k * step + pier * 0.5) / length
+			var t1 := ((k + 1) * step - pier * 0.5) / length
+			var p0 := a + e * t0 + n2 * 0.05
+			var p1 := a + e * t1 + n2 * 0.05
+			var w := (t1 - t0) * length
+			mb._tri(st, Vector3(p0.x, sill + 0.2, p0.y), Vector3(p1.x, sill + 0.2, p1.y), Vector3(p1.x, head - 0.12, p1.y), n, glass,
+					Vector2(0, sill), Vector2(w, sill), Vector2(w, head))
+			mb._tri(st, Vector3(p0.x, sill + 0.2, p0.y), Vector3(p1.x, head - 0.12, p1.y), Vector3(p0.x, head - 0.12, p0.y), n, glass,
+					Vector2(0, sill), Vector2(w, head), Vector2(0, head))
+	mb._uv2 = Vector2(M_STONE, h)
 
 
 ## Horizontal bands of two colours from y0 to y1, `step` metres each (slats, louvres, grilles).

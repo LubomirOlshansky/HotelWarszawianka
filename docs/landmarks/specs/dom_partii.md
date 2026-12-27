@@ -28,7 +28,26 @@ Heights over the plaza before the front's middle.
 
 The wings' ends read from the avenue as the two corner towers a storey over the front body.
 
+3D check: refs/aleje_west/3dtiles/aleje_west_top.png and refs/aleje_rondo/3dtiles/aleje_rondo_top.png, 2026-12-13. The area top views clip the building beyond its forecourt. The roof volumes below were read from `aleje_west_h135.png`, `aleje_west_h225.png` and `aleje_rondo_h090.png`, with the LoD2 height grid for the mapped wing levels. The dedicated Dom Partii render stopped before writing its tiles.
+
+| Volume | Map | 3D view | Verdict |
+| --- | --- | --- | --- |
+| West wing roof | Part at (−136, 334), OSM 24.1 m, LoD2 band at 29 m | Flat slate-grey run between the two end shoulders, with a long duct on its court half | fixed: 29.38 m deck, 29.87 m end shoulders, 30 m coping and the Nowy Świat service run |
+| East wing roof | Part at (−88, 320), OSM 24.1 m, LoD2 band at 29 m | Long dark deck with equipment bunching near the ends and a quiet middle | fixed: 29.38 m deck, 29.87 m end shoulders, 30 m coping and separate end groups |
+| Avenue body roof | Part at (−123, 293), OSM 24.1 m, no useful LoD2 roof level | Recessed between both signed tower ends, with the densest row of plant behind the street edge | fixed: 25.53 m deck behind 26 m coping, five principal housings and three low vents |
+| Rear body roof | Part at (−103, 362), OSM 24.1 m, no useful LoD2 roof level | Grey bar above the far side of the court with low plant concentrated at its joins | fixed: 25.53 m deck behind 26 m coping, two small groups at the wing junctions |
+| Lift housings, ducts and vents | Included in their parent roofs | Pale tops over dark side faces, in compact clusters and a long west-side run | fixed: lift houses and plant in the visible groups, with small adjacent items combined into boxes |
+| Court void | Opening in the roof ring, about 47 × 58 m in the model | Courtyard is visible between all four decks | match |
+| Rear neighbour | Part at (−99, 386), OSM 17.5 m | Separate building beyond the south edge of the ring | not ours: outside the landmark roof |
+
 ## 3. Facade
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| north | Al. Jerozolimskie and the forecourt | 180 | refs/dom_partii/streetview/gupXkf8hLA3pZKiPE9jtnQ_h202.jpg | yes | The tall white corner tower a storey over the front body, ledges at every storey, five rows of paired windows, the attic row of small squares and the roof flag and lettering; the pale stone forecourt in front |
+| west | Nowy Świat | 270 | refs/dom_partii/streetview/MQf99FwGkZ-VqmgxPp4rkQ_h072.jpg | yes | The long white wing: twenty bays of paired windows in five rows between the tower ends, a ledge per storey, dark shop and door bays on the ground floor, a low attic band under the cornice |
+| south | The back body over the rear court | 0 | none (no public street sees it; the 3D Tiles orbit aleje_west_h135 shows the plain back body) | no | Plain punched rows of paired windows on the back body between the two wing ends |
+| east | Service side toward Smolna's backs | 90 | none (hidden behind the neighbours from every street; the 3D Tiles orbit aleje_rondo_h090 shows it) | no | The east wing's long plain face, the same storey ledges and window pairs as the west wing |
 
 - **Wings**: a ledge at every storey (6.6, then every 3.8 m), five window rows, an attic of small
   square windows under the cornice; on the towers' fronts three windows a storey and a door; on the
@@ -49,21 +68,28 @@ on the slabs at night, five jets lit at night; four planters with clipped shrubs
 
 ## 5. Roof and signs
 
-Lift houses on the wings. ROBUR (the oak in Latin, for the real oak-named tenant) over the
-north-west tower; PEPEO ŻUBR in red on a white board on the north-east tower; WISTULA in blue
-letters on the front body.
+The area orbit `aleje_west_h135.png` shows matte grey decks, pale cap edges and pale equipment
+lids. A solid 0.55 m coping frames each recessed deck. Both wings have raised shoulders at their
+ends. The coping, shoulders and housings all have upward faces for the reel’s winter cover.
+The boards retain their 30 m datum: red ŻUBR on both faces of the Nowy Świat corner and navy ROBUR
+facing the plaza on the east tower. A shallow curb supports ROBUR above the roof shoulder. Blue
+WISTULA stands on a low steel rail at 26 m in front of the avenue body’s plant groups.
 
 ## 6. Colour and material
 
-White stone #ebe8df, ledges and cornices #f4f1ea, plinth and shadows #cfcbc1, roof #8e9091; window
-glass #36414b (each pane lit on its own at night), the lobbies' glass #4a5a63 lit warm at night,
-doors #2c2b2a, the railing #55595e; courtyard slabs #cfcbc2 with a #8c8983 key border and a #bfbab0
-field; fountain granite #c9c6bf, water #3f6670, the warm strip #f6dc9a and its glow #d8cdb0.
+White stone #ebe8df, ledges and cornices #f4f1ea, plinth and shadows #cfcbc1. The decks use darker
+versions of roof grey #8e9091 under pale concrete coping. Upper office glass #36414b lights by
+row. The lobbies' glass #4a5a63 lights warm at night beside doors #2c2b2a and the railing #55595e.
+Courtyard slabs #cfcbc2 frame a #8c8983 key border and #bfbab0 field. The fountain uses granite
+#c9c6bf, water #3f6670, a warm strip #f6dc9a and its glow #d8cdb0.
 
 ## 7. Detail level and budget
 
-L3, budget 8000 triangles (measured 7225 since 2026-11-19, 5202 before), an exception to L3's 8000 not needed. One surface with
-the city's buildings: no new draw call.
+L3, building and arcade budget 8000 triangles. The roof added 414 triangles to the 7225 baseline,
+bringing it to 7639 by the original count. The later café guests and courtyard event dressing give
+the complete site an existing exception to L3's 8000-triangle cap. The full site rose from 13,593
+to 14,007, under the existing 14,300 cap in `check_mesh_quality.gd`. All parts share the city
+building surface.
 
 ## 8. Parts table
 
@@ -77,12 +103,30 @@ the city's buildings: no new draw call.
 | lobbies | glass boxes | 7.5 × 11.2 × 6.6 m | u 25..32.5 and 43..50.5 | lit glass | glass lobbies |
 | panes | quads | 0.7..2.4 m wide | every face | glass, lit by chance | windows, frieze, shops, doors |
 | fountain | wavy pool, rim, strip, jets | 7.2 × 20 m, rim 0.6 m | courtyard middle (37.7, 45.2) | granite, water, lamp | the lit fountain |
-| boards | box and tube letters | 12 × 0.5 × 3.4 m | NE tower roof; NW tower; front body roof | white board, neon | PEPEO ŻUBR, ROBUR, WISTULA |
+| boards | box and tube letters | up to 12 × 0.5 × 3.4 m | NW tower roof, NE tower roof and front body roof | white board, neon | ŻUBR, ROBUR, WISTULA |
+| roof_coping | `kit_roof_parapet` | 0.55 m wide, 0.47–0.62 m over deck | four roof edges | `PAL_PALE_CONCRETE` over white stone | visible inside face and winter ledge |
+| roof_shoulders | four raised flat platforms | 12.5 × 12.5 m, 0.49 m above wing decks | both ends of each wing | `PAL_ROOF_DARK`, `PAL_ROOF_PALE` | a step under the tower plant and boards |
+| roof_plant | housings, duct and vent boxes | up to 6.6 × 4.4 m and roughly 2 m tall, plus the low 46 m duct | wing ends, west run, behind WISTULA and the rear joins | pale concrete and grey steel | grouped relief visible from above |
 
 ## 9. Driving
 
-The wings, piers, lobbies and the fountain's rim collide; the colonnade's open bays let the car
-drive into the courtyard. 5,202 triangles, one surface with the city (no new draw call).
+The wings, piers, lobbies and the fountain's rim collide. The rear colonnade gives cars access to
+the courtyard. The terrace steps serve the avenue arcade.
+
+## 10. Night and hours
+
+Night check: refs/dom_partii/night/dom_partii_night_1.jpg 2019-02-20. Warm arcade glass with a string of small lights, rows of lit offices, and white roof light boxes at the ends.
+
+Family: office tower, neon and letters
+
+Profile: office_rows, above the arcade and plinth
+
+| Element | Where | Colour | Hours | Kit call |
+| --- | --- | --- | --- | --- |
+| letters | both tower ends and the avenue bar | existing red, navy and blue | dusk to dawn | existing neon signs |
+| lobby | arcade glass, soffits and pier lanterns | warm glass and amber | dusk to dawn | existing `M_PAVILION` glass and `M_LAMP` strips |
+
+By day and in rain: Low sun reads across the pale coping and into the roof recesses. The arcade and letters sit above the wet forecourt, with no stone wash projected across the road.
 
 ## Open
 

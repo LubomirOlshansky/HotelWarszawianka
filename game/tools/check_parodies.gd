@@ -53,9 +53,37 @@ var verbose := false
 var veh: Array = [Vector3.INF, 0.0, false]
 
 
+## Whether the metro entrance `m` stands on the middle of a flight of `steps`, along it.
+func _over_flight(steps: Array, m: Dictionary) -> bool:
+	var at := Vector2(m["at"].x, m["at"].z)
+	var down := Vector2(sin(m["yaw"]), cos(m["yaw"]))
+	for s: Dictionary in steps:
+		var f: Array = s["p"]
+		var a := Vector2(float(f[0]), float(f[1]))
+		var b := Vector2(float(f[-2]), float(f[-1]))
+		if at.distance_to((a + b) * 0.5) < 0.5 and absf((b - a).normalized().dot(down)) > 0.98:
+			return true
+	return false
+
+
+## How far `at` is from the nearest carriageway's edge, in metres.
+func _to_road(roads: Array, at: Vector2) -> float:
+	var best := INF
+	for r: Dictionary in roads:
+		var p: Array = r["p"]
+		for i in range(0, p.size() - 2, 2):
+			var on := Geometry2D.get_closest_point_to_segment(at, Vector2(p[i], p[i + 1]), Vector2(p[i + 2], p[i + 3]))
+			best = minf(best, at.distance_to(on) - float(r["w"]) * 0.5)
+	return best
+
+
 func _initialize() -> void:
 	verbose = "--verbose" in OS.get_cmdline_user_args()
 	_run()
+
+
+## OP21-F2: how far a venue's wall ray must stay from a chain store's front (m): a venue sign is ~3 m wide.
+const VENUE_CLEAR := 1.5
 
 
 func _expect(ok: bool, what: String) -> void:
@@ -109,6 +137,8 @@ func _run() -> void:
 	var setup_ms := (Time.get_ticks_usec() - t0) / 1000.0
 	_check_picks(sf, data, book, graph)
 	_check_words(lines)
+	_check_fields(lines)
+	_check_glow()
 	var wall := await _check_wall(sf)
 	var tick_us := _check_hooks(sf, dlg, hud, wallet, eggs)
 	var tris := _check_meshes()
@@ -131,17 +161,24 @@ var _triple_n := 0
 
 func _check_rules() -> void:
 	# The card: a shop once a day, ten stamps a day, the 10th stamp the free hot dog.
-	var r := Storefronts.stamp_rule(3, [], 0)
+	var r := Storefronts.stamp_rule("n301", [], 0)
 	_expect(r["stamp"] and not r["free"], "stamp_rule: a first stamp %s" % r)
-	r = Storefronts.stamp_rule(3, [3], 1)
+	r = Storefronts.stamp_rule("n301", ["n301"], 1)
 	_expect(not r["stamp"], "stamp_rule: the same shop twice a day stamps (%s)" % r)
-	r = Storefronts.stamp_rule(4, [3], 9)
+	r = Storefronts.stamp_rule("n402", ["n301"], 9)
 	_expect(r["stamp"] and r["free"], "stamp_rule: the 10th stamp isn't the free one (%s)" % r)
 	var ten: Array = []
 	for k in Storefronts.STAMPS_DAY:
-		ten.append(100 + k)
-	r = Storefronts.stamp_rule(5, ten, 2)
+		ten.append("n%d" % (100 + k))
+	r = Storefronts.stamp_rule("n5", ten, 2)
 	_expect(not r["stamp"], "stamp_rule: an 11th stamp in a day (%s)" % r)
+	# A save from before the ids (today's list held list positions): the old entries match no id
+	# but still count toward the day's ten until midnight.
+	r = Storefronts.stamp_rule("n3", [3, 7], 2)
+	_expect(r["stamp"], "stamp_rule: an old position entry blocks a shop by id (%s)" % r)
+	var old_nine: Array = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+	r = Storefronts.stamp_rule("n3", old_nine, 2)
+	_expect(not r["stamp"], "stamp_rule: ten old position entries do not fill the day (%s)" % r)
 	# The detour passenger: half a star once.
 	var rr := RideRules.new()
 	var b0 := rr.bonus
@@ -174,18 +211,18 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 				_triple_n += 1
 			continue
 		plain.append(r)
-		_expect(s.get("real", false), "Frogs at %.0f, %.0f is not a real convenience shop" % [r.x, r.y])
-		_expect(not Storefronts.on_landmark(lm, s["bld"]), "Frogs at %.0f, %.0f on a landmark" % [r.x, r.y])
-	for i in plain.size():
-		for k in range(i + 1, plain.size()):
-			_expect(plain[i].distance_to(plain[k]) >= Storefronts.SPACING - 0.01, "Frogs %.0f m apart at %.0f, %.0f" % [plain[i].distance_to(plain[k]), plain[i].x, plain[i].y])
-	# Every plain Frogs is a `fr` convenience poi of the data.
-	var fr_pois := 0
-	for p: Dictionary in data.get("pois", []):
-		fr_pois += int(str(p.get("k", "")) == "convenience" and int(p.get("fr", 0)) == 1)
-	# 80 % rounded down: the 70 m spacing alone decides the last one or two (map review C, 2026-11-02:
-	# with Złota car-free a corner shop's door moved round to Zgoda and the pick came to 130 of 163).
-	_expect(plain.size() >= floori(fr_pois * 0.8) and plain.size() <= fr_pois, "Frogs: %d plain of %d convenience pois with fr" % [plain.size(), fr_pois])
+		# chain-shops plan v2 PR 2: every plain Frogs is a placed FROGS of the store table (its id,
+		# its door), so the stamp stop stands at the front the city builder drew
+		_expect(s.get("real", false) and s.get("table", false), "Frogs at %.0f, %.0f is not a store of the chain table" % [r.x, r.y])
+		_expect(str(s.get("id", "")).length() > 1 and str(s["id"]).substr(1).is_valid_int(), "Frogs at %.0f, %.0f: id %s is no OSM id" % [r.x, r.y, s.get("id", "")])
+	# Every placed FROGS of the table stands (no 70 m thinning of real stores, plan v2's default) and
+	# every Frogs has its own id (the stamps are kept by id).
+	var placed_frogs := Storefronts.table_frogs(Storefronts.CHAIN_STORES_PATH).size()
+	_expect(plain.size() == placed_frogs, "Frogs: %d plain of %d placed FROGS in the store table" % [plain.size(), placed_frogs])
+	var ids := {}
+	for s in sf.shops:
+		_expect(not ids.has(s["id"]), "Frogs: id %s twice" % s["id"])
+		ids[s["id"]] = true
 	for id: String in Storefronts.TRIPLES:
 		_expect(int(per_triple.get(id, 0)) == 3, "triple corner %s: %d Frogs (want 3)" % [id, per_triple.get(id, 0)])
 		var angs: Array[float] = []
@@ -195,13 +232,34 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 		for a in angs.size():
 			for b in range(a + 1, angs.size()):
 				_expect(absf(angle_difference(angs[a], angs[b])) >= deg_to_rad(59.0), "triple corner %s: two Frogs within 60°" % id)
-	# A building's wall within reach of each (2D): the game's rays (_wall) find it on the colliders.
+	# No Frogs on a landmark's wall: every triple-corner site's rays (its own and the swings round
+	# the junction, like _place_shop) that meet a landmark outline first are refused by wall_ok
+	# (the Frogs on Plac Zbawiciela's church, F 2026-12-10).
 	var grid := _building_grid(data.get("buildings", []))
+	var lm_hits := 0
+	for s in sf.shops:
+		if s["triple"] == "":
+			continue
+		var j: Vector2 = s["j"]
+		var far := Storefronts.CORNER_FAR if s.has("corner") else Storefronts.RAY_FAR
+		for turn: float in [0.0, 0.35, -0.35, 0.7, -0.7]:
+			var road := j + ((s["road"] as Vector2) - j).rotated(turn)
+			var bld := j + ((s["bld"] as Vector2) - j).rotated(turn)
+			var hit := _first_landmark_wall(lm, grid, data["buildings"], road, bld, far)
+			if hit.is_empty():
+				continue
+			lm_hits += 1
+			_expect(not Storefronts.wall_ok(lm, hit["p"], hit["n"]), "triple corner %s: a Frogs may hang on a landmark wall at %.0f, %.0f" % [
+					s["triple"], (hit["p"] as Vector2).x, (hit["p"] as Vector2).y])
+	_expect(lm_hits > 0, "triple corners: no site's ray meets a landmark (the church guard is not exercised)")
+	# The wall the game's ray found on the church's front (3 m proud of its outline), 2026-12-10.
+	_expect(not Storefronts.wall_ok(lm, Vector2(-418.8, 1609.1), Vector2(0.0, -1.0)), "Frogs: the Plac Zbawiciela church front is not refused")
+	# A building's wall within reach of each (2D): the game's rays (_wall) find it on the colliders.
 	var walled := 0
 	var n := 0
 	for s in sf.shops:
-		if s.has("corner"):
-			continue
+		if s.has("corner") or s.get("table", false):
+			continue   # a table store's wall is fitted and checked by tools/chain_stores.py
 		n += 1
 		if _hit_building(grid, data["buildings"], s["road"], s["bld"], Storefronts.RAY_FAR, Storefronts.SHOP_ROOF):
 			walled += 1
@@ -227,6 +285,19 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 				ok = true
 				break
 		_expect(ok, "venue %s: no building's wall within reach of %.0f, %.0f" % [v["id"], road.x, road.y])
+	# OP21-F2: no chain store's front stands on a venue's wall stretch (the FROGS built over U WUJKA
+	# ERDALA's neon and door): a venue's wall ray within a sign's reach of a placed table front.
+	var table: Variant = JSON.parse_string(FileAccess.get_file_as_string(Storefronts.CHAIN_STORES_PATH))
+	for r: Dictionary in (table.get("stores", []) if table is Dictionary else []):
+		if str(r.get("state", "")) != "placed":
+			continue
+		var fa := Vector2(r["a"][0], r["a"][1])
+		var fb := Vector2(r["b"][0], r["b"][1])
+		for v in sf.venues:
+			# the venue's wall ray runs from its pavement point to its aim inside the building
+			var pts := Geometry2D.get_closest_points_between_segments(v["road"], v["bld"], fa, fb)
+			var near := (pts[0] as Vector2).distance_to(pts[1])
+			_expect(near > VENUE_CLEAR, "chain store %s's front stands %.1f m from venue %s's wall (the venue's sign and door are there; skip or move the store in its card)" % [r["id"], near, v["id"]])
 	# The coffee run's café front (F 2026-11-08): small, and every one of its cafés has a sign to hang under.
 	var cafe_tris := Props.cafe_front().get_faces().size() / 3
 	_expect(cafe_tris <= 400, "the café front has %d triangles (≤ 400)" % cafe_tris)
@@ -254,7 +325,7 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 		var k := str(p.get("k", ""))
 		nz += int(k == "scooter_zone")
 		nl += int(k == "scooter")
-		nm += int(k == "subway_entrance" and int(p.get("u", 0)) != 1)
+		nm += int(Storefronts.has_street_entrance(p))
 	_expect(sf.scooters.size() == nl and sf.zones.size() == nz, "Leżaks: %d in %d zones (the data has %d and %d)" % [sf.scooters.size(), sf.zones.size(), nl, nz])
 	_expect(sf.metros.size() == nm and nm >= 60, "metro entrances: %d (the data has %d street ones)" % [sf.metros.size(), nm])
 	var nd := 0
@@ -275,6 +346,19 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 	_expect(roofs == 13, "Leżaks: %d on a shelter roof (want 13)" % roofs)
 	for m in sf.metros:
 		_expect(str(m["station"]) != "", "a metro entrance without a station")
+		# Dworzec Wileński's glass stands over a mapped stair (centrum.json `steps`), its deep end at the
+		# entrance point's end of the flight; "canopy" or "steps" is the fallback of a ref without a row.
+		if str(m["station"]) == Storefronts.WILENSKI:
+			_expect(str(m["form"]).begins_with("shard") and _over_flight(data["steps"], m),
+				"Dworzec Wileński ref %s: %s not over its stair" % [m["ref"], m["form"]])
+			var room := _to_road(data["roads"], Vector2(m["at"].x, m["at"].z)) - Props.shard_half_width(m["form"]) - 0.18
+			_expect(room > -0.15, "Dworzec Wileński ref %s: %s stands %.1f m into the road" % [m["ref"], m["form"], -room])
+		# Rondo ONZ's entrances are the mw_onz site's wells and OSM lift boxes: no generic tent, wall or
+		# lift prop of Storefronts stands in the station's box (F 2026-12-20, "unclear blocks").
+		if str(m["station"]) == "Rondo ONZ":
+			var mp: Vector3 = m["at"]
+			_expect(not Storefronts.in_onz_wells_box(mp.x, mp.z) or m["form"] == "none",
+				"Rondo ONZ metro prop (%s) at %.0f,%.0f over the mw_onz wells" % [m["form"], mp.x, mp.z])
 	for id: String in Storefronts.NAMED_STANDS:
 		_expect(at.has(id), "named kebab stand %s: no place" % id)
 	for id: String in Storefronts.STAND_TAGS:
@@ -299,6 +383,47 @@ func _building_grid(blds: Array) -> Dictionary:
 					grid[c] = []
 				(grid[c] as Array).append(i)
 	return grid
+
+
+## Where the segment from `road` towards `bld` (up to `far` m) meets a landmark outline before any
+## building outline: {"p": the hit, "n": the wall's normal towards the road}; {} otherwise.
+func _first_landmark_wall(lm: Dictionary, grid: Dictionary, blds: Array, road: Vector2, bld: Vector2, far: float) -> Dictionary:
+	var to := road + (bld - road).normalized() * minf(far, road.distance_to(bld) + 25.0)
+	var best := INF
+	var out := {}
+	var polys: Array = lm["polys"]
+	for poly: PackedVector2Array in polys:
+		var m := poly.size()
+		for e in m:
+			var a := poly[e]
+			var b := poly[(e + 1) % m]
+			var x: Variant = Geometry2D.segment_intersects_segment(road, to, a, b)
+			if x != null and road.distance_to(x) < best:
+				best = road.distance_to(x)
+				var n := (b - a).orthogonal().normalized()
+				if n.dot(road - (x as Vector2)) < 0.0:
+					n = -n
+				out = {"p": x, "n": n}
+	if out.is_empty():
+		return {}
+	var seen := {}
+	var steps := ceili(road.distance_to(to) / 32.0) + 1
+	for k in steps + 1:
+		var q := road.lerp(to, float(k) / steps)
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				for i: int in grid.get(Vector2i(floori(q.x / 64.0) + dx, floori(q.y / 64.0) + dz), []):
+					if seen.has(i):
+						continue
+					seen[i] = true
+					var p: Array = blds[i]["p"]
+					var mm := p.size() / 2
+					for e in mm:
+						var x: Variant = Geometry2D.segment_intersects_segment(road, to,
+								Vector2(p[e * 2], p[e * 2 + 1]), Vector2(p[(e + 1) % mm * 2], p[(e + 1) % mm * 2 + 1]))
+						if x != null and road.distance_to(x) < best - 0.5:
+							return {}
+	return out
 
 
 ## The first building outline the segment from `road` towards `bld` (up to `far` m) crosses is
@@ -334,6 +459,50 @@ func _hit_building(grid: Dictionary, blds: Array, road: Vector2, bld: Vector2, f
 
 
 # 3. ------------------------------------------------------------------------------------------
+
+## A line's tubes and their glow in the atlas: the bytes `_draw_line` writes are what the plain
+## picture gives (each pixel takes the brightest of the tubes near it), and it keeps to its row.
+func _check_glow() -> void:
+	var h := Neon.ROW_H * 3
+	for glow: bool in [true, false]:
+		var img := Image.create_empty(Neon.ATLAS_W, h, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0, 0, 0, 1))
+		var px := img.get_data()
+		Storefronts._draw_line(px, "ŻÓŁĆ 24 · gjpq", Neon.ROW_H, glow)
+		var tube := {}
+		PixelFont.each_pixel("ŻÓŁĆ 24 · gjpq", Neon.PAD, func(x: int, row: int) -> void:
+			if x < Neon.ATLAS_W:
+				tube[Vector2i(x, Neon.ROW_H + row)] = true)
+		for p: Vector2i in tube:
+			for d in (25 if glow else 0):
+				var q := p + Vector2i(d % 5 - 2, d / 5 - 2)
+				if q.x >= 0 and q.x < Neon.ATLAS_W and q.y >= Neon.ROW_H and q.y < Neon.ROW_H * 2:
+					var g := 1.0 - (absi(q.x - p.x) + absi(q.y - p.y)) / 4.0
+					# Neon.light cuts a half byte off; since Godot 4.8 set_pixel rounds it.
+					img.set_pixelv(q, Color(0, maxf(img.get_pixelv(q).g, floorf(g * 255.0) / 255.0), 0, 1))
+		for p: Vector2i in tube:
+			img.set_pixelv(p, Color(1, 1, 0, 1))
+		_expect(not tube.is_empty() and px == img.get_data(), "a sign line's %s differs from the plain drawing" % ("glow" if glow else "sharp letters"))
+
+
+## In every group of the file, a line's Polish and English take the same number of values (%s, %d), and so do all
+## lines with the same {"only": key}. A wedding shout filed among the closed race's words broke its "AHEAD %s %s s".
+func _check_fields(lines: Dictionary) -> void:
+	var field := RegEx.create_from_string("%[+\\-0-9.]*[sdf]")
+	for g: String in lines:
+		if not lines[g] is Array:
+			continue
+		var by_key := {}
+		for l: Variant in lines[g]:
+			if not l is Array or (l as Array).size() < 2 or not l[0] is String or not l[1] is String:
+				continue
+			var n := field.search_all(str(l[0]).replace("%%", "")).size()
+			_expect(field.search_all(str(l[1]).replace("%%", "")).size() == n, "%s: PL and EN take different values: %s" % [g, l])
+			if (l as Array).size() < 3 or not l[2] is Dictionary or not (l[2] as Dictionary).has("only"):
+				continue
+			var key := str(l[2]["only"])
+			_expect(int(by_key.get_or_add(key, n)) == n, "%s: a line for \"%s\" takes other values than its first: %s" % [g, key, l[0]])
+
 
 func _check_words(lines: Dictionary) -> void:
 	var deny := _denylist()

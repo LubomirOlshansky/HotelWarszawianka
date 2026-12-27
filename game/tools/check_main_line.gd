@@ -55,34 +55,47 @@ func _check_gate(here: Vector2) -> void:
 	if MainLine.FIRST_JOB_ONLY:
 		st = MainLine.now({"guide": true, "jobs": 1, "target": here, "target_main": true})
 		_expect(st["id"] == "done" and st["at"] == Vector2.INF and st["pl"] == "", "gate: after the first job: %s" % [st])
-		st = MainLine.now({"next": 1, "open": true, "rival": "Pani Halina", "rival_at": here, "jobs": 3})
+		st = MainLine.now({"next": 1, "open": true, "rival": "Janusz z Paszatem", "rival_at": here, "jobs": 3})
 		_expect(st["id"] == "done" and st["at"] == Vector2.INF, "gate: the ladder's rival is off: %s" % [st])
 		st = MainLine.now({"guide": false, "jobs": 0})
 		_expect(st["id"] == "done", "gate: no guide, no main line: %s" % [st])
 		_check_story(here)
 
 
-## The story's star (main_line.gd `story`): past the guide it stands on the next chapter's start,
-## hidden while anything runs; a chapter with no place is words only; the opening and the end of
-## the day show nothing; never a nudge (no toast, no arrow).
+## The story's gold spot (main_line.gd `story`): past the guide it stands on the next chapter's start,
+## and on the chapter's target while it runs. The opening has words only and never a nudge.
 func _check_story(here: Vector2) -> void:
 	var line := ["Rozdział 2: Padel na Desce · Kuba", "Chapter 2: Padel at the Deck · Kuba"]
 	var f := {"guide": false, "jobs": 3, "story_next": "padel", "story_n": 2, "story_line": line, "story_at": here, "busy": false}
 	var st := MainLine.now(f)
 	_expect(st["id"] == "story_padel" and st["at"] == here and st["pl"] == line[0] and st["chapter"] == 2, "story: the star on Kuba's deck: %s" % [st])
+	# F 2026-12-21: the main mission is always on the map. A side job running keeps the spot on the
+	# next chapter's start (the maps draw it quieter); the chapter's own run carries it on its target.
 	f["busy"] = true
 	st = MainLine.now(f)
-	_expect(st["id"] == "story_padel" and st["at"] == Vector2.INF, "story: hidden while anything runs: %s" % [st])
-	_expect(MainLine.map_marks(st["at"]).is_empty(), "story: no star mark while busy")
+	_expect(st["id"] == "story_padel" and st["at"] == here and MainLine.map_marks(st["at"]).size() == 1,
+			"story: still on the map while a side job runs: %s" % [st])
+	var run_at := here + Vector2(300, -120)
+	f["story_running"] = true
+	f["story_run_at"] = run_at
+	st = MainLine.now(f)
+	_expect(st["id"] == "story_padel" and st["at"] == run_at, "story: on the chapter's own target while it runs: %s" % [st])
+	f["story_run_at"] = Vector2.INF
+	_expect(MainLine.now(f)["at"] == Vector2.INF, "story: a run with no target yet has no spot")
+	f["story_running"] = false
 	f["busy"] = false
 	f["story_next"] = "tesla"
 	f["story_at"] = Vector2.INF
 	st = MainLine.now(f)
 	_expect(st["id"] == "story_tesla" and st["at"] == Vector2.INF and st["pl"] != "", "story: the TESŁO has no place, words only: %s" % [st])
+	f["guide"] = true
+	f["jobs"] = 1
+	f["story_line"] = preload("res://scripts/story_arc.gd").chapter("tajny").title
 	for id: String in ["tajny", ""]:
 		f["story_next"] = id
 		st = MainLine.now(f)
-		_expect(st["id"] == "done" and st["at"] == Vector2.INF, "story: nothing for '%s': %s" % [id, st])
+		_expect(st.en == ("" if id == "" else f.story_line[1]), "first receipt immediately shows chapter one")
+		_expect(st["id"] == ("done" if id == "" else "story_tajny") and st["at"] == Vector2.INF, "story: words only for '%s': %s" % [id, st])
 	# Never a nudge: the story's steps are not in main_nudge.gd's toast or arrow lists.
 	var nudge := MainNudge.new()
 	f["story_next"] = "padel"

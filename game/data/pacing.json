@@ -1,5 +1,35 @@
 {
 	"_about": "When the game offers the next thing: every number that says when a call may ring or an offer may come, in seconds of play unless it says hours. [a, b] seconds means a random time between a and b; hours [from, to] may run past midnight (17 to 2). Each source keeps its own countdown and reads its numbers here (pacer.gd). How long a card stays up, distances, and the offers that come from driving past a place (deliveries, the round-up, rivals' challenges, friends met in person) have no clock and are not here. check_pacing.gd checks this file.",
+	"story": {
+		"_note": "An exposed invitation re-rings after this many eligible seconds, up to the limit, for the listed chapters.",
+		"rering": 90,
+		"rering_max": 2,
+		"rering_chapters": ["tajny"]
+	},
+	"story_skip": {
+		"_note": "Szprotka skip eligibility from eliminated rounds or controllable seconds without a checkpoint.",
+		"boat_failures": 3,
+		"boat_stall": 180
+	},
+	"reading": {
+		"_note": "Optional words in the last minute, by attention state. Fast and quiet allow none. Burst is the most words in a moving caption.",
+		"stopped": 90,
+		"free": 32,
+		"quest": 16,
+		"fast": 0,
+		"quiet": 0,
+		"burst": 8
+	},
+	"expiry": {
+		"_note": "Seconds a caption may wait for a visible slot. An objective instruction lasts until replaced or withdrawn. Reactions never wait.",
+		"ticker": 10,
+		"toast": 12,
+		"note": 240,
+		"bubble": 6,
+		"panel": 20,
+		"coach": 7,
+		"call": 10
+	},
 	"calls": {
 		"_note": "Every friend's call: at least gap s after the last call of anyone ended (answered), decline_gap s after one the player turned down or let ring out, decline_max s after two or more no's in a row (an answer resets it), settle s into a calm spell (after a result, a chase or a quest), and quiet s after a run of any activity ended. Every card that comes by itself (a call, a ride request, a drive-past order, the guide's cards) also waits spacing s after the last card closed, and quiet s after a run ended. Whoever rang last lets a call that is due and waiting go first (variety). A call the player asked for does not wait. F 2026-11-19: a few calls in 10 s, one minute between calls too fast.",
 		"gap": 150,
@@ -18,14 +48,48 @@
 		"hold_speed": 1
 	},
 	"rescue": {
-		"_note": "The rescue line (WEZWANIE): the first call this long after the start, the next this long after a rescue ends or is skipped.",
+		"_note": "Dispatch 112 (WEZWANIE): opening_foreground is the minimum foreground time for unsolicited calls after chapter one. first_call and next_call are the ordinary countdowns.",
+		"opening_foreground": 600,
 		"first_call": 60,
 		"next_call": 90
+	},
+	"street_moments": {
+		"_note": "The street's beat (road_rules.gd; docs/design/eventful-drives.md). Moving seconds since the last moment the player saw: major_gap between two big ones (police scenes, the ambulance, the wedding), small_gap between two small ones (a van, a bump, a club, a scooter's wipeout), apart between a big and a small one. kind_gap: a kind that was seen rests this long. A placed moment is met lookahead driving seconds later, so what the player meets is that much further apart than the gap. site_gap and site_metres: not again at the same place.",
+		"major_gap": [70, 92],
+		"small_gap": [24, 34],
+		"apart": 12,
+		"kind_gap": 300,
+		"site_gap": 180,
+		"site_metres": 350,
+		"lookahead": [6, 12]
+	},
+	"place_scenes": {
+		"_note": "The scenes that belong to a place (place_scenes.gd). talk_gap: seconds between two lines of a scene the player is near. again: seconds before the same surprise may come again, a game day. The street_moments beat above decides the rest.",
+		"talk_gap": [5, 9],
+		"again": 2880
+	},
+	"crash_scenes": {
+		"_note": "Moving seconds to the first small scene (a van or a bump) and to the first big one, then from one that was seen to the next try of the same size. The beat above can hold a try longer. A long driving leg starts a separate hazards van countdown. Placement waits while scenes are hushed.",
+		"first_small": [15, 30],
+		"small_wait": [22, 33],
+		"first_major": [35, 65],
+		"major_wait": [70, 95],
+		"van_delay": 8
 	},
 	"activity": {
 		"_note": "The default for an activity of the kit that sets nothing of its own: the first call after first_call s, then every call_cool s.",
 		"first_call": 600,
 		"call_cool": 1800
+	},
+	"mirek": {
+		"_note": "Mirek's one invitation (mirek_call.gd): at the first free moment after the first mission (first_call s into the session at the soonest); one that ran out unread comes once more, call_cool s later.",
+		"first_call": 1,
+		"call_cool": 180
+	},
+	"offers": {
+		"_note": "The one offer slot (offer_slot.gd, F 2026-12-10): a call nobody answered (it rang out) stays in the phone's inbox inbox_life real seconds, where the player can still take it; the inbox keeps at most inbox_max offers, one per activity.",
+		"inbox_life": 300,
+		"inbox_max": 5
 	},
 	"boat": {
 		"_note": "Szymek's boat race: between these hours, the first call after first_call s, then every call_cool s.",
@@ -39,6 +103,12 @@
 		"first_call": 480,
 		"call_cool": 1800
 	},
+	"night": {
+		"_note": "The rainy night drive: at any hour (a yes moves the clock), the first call after first_call s, then every call_cool s. DEV only for now, so it never phones.",
+		"hours": [0, 24],
+		"first_call": 900,
+		"call_cool": 2400
+	},
 	"dekalog": {
 		"_note": "The Dekalog tour: between these hours, the first call after first_call s, then every call_cool s.",
 		"hours": [16, 23.5],
@@ -46,7 +116,7 @@
 		"call_cool": 1800
 	},
 	"shisha": {
-		"_note": "Ivan's shisha night: between these hours; the first call, then the next after a night or a no; a call that could not ring tries again after retry s.",
+		"_note": "Stas's shisha night (Bitok po 200): his spot at Browary shows between these hours; the first call, then the next after a night or a no; a call that could not ring tries again after retry s.",
 		"hours": [17, 2],
 		"first_call": [240, 420],
 		"next_call": [1500, 2400],
@@ -96,10 +166,9 @@
 		"hold_gap": 30
 	},
 	"first_steps": {
-		"_note": "The first hour's guide (first10.gd, first hour step 3): the beta card (the activities, SEE QUESTS) beta_after s after the first delivery (or the kebab let go), beta_latest s at the latest; the one choice card choice_after_beta s of free driving after it and choice_after s after the first delivery (or the first kebab let go), choice_latest s at the latest; the next First steps intro after next_gap s of free driving and next_gap s after the last one. Friends' calls wait for friends_steps ticked steps (a count, not seconds) or friends_after s of play, then at most one new friend every new_friend_gap s while the guide runs; once open they stay open in later sessions. F 2026-11-22: a player who skips the First steps and just drives must get calls too, so friends_after is 3 minutes (was 12); each friend's own first_call and the calls gap keep it calm.",
-		"beta_after": 4,
-		"beta_latest": 120,
-		"choice_after_beta": 8,
+		"_note": "The first hour's guide (first10.gd, first hour step 3): after LATER to Kebabulo's call the card with two things to do close by waits later_delay s, then for Janusz to stop behind the car (F 2026-12-14: 3 s came on the call's heels). Janusz's second try on the next launch waits retry_delay s. The guide shows its one choice card choice_after s after the first delivery (or the first kebab let go), choice_latest s at the latest; the next First steps intro after next_gap s of free driving and next_gap s after the last one. Friends' calls wait for friends_steps ticked steps (a count, not seconds) or friends_after s of play, then at most one new friend every new_friend_gap s while the guide runs; once open they stay open in later sessions. F 2026-11-22: a player who skips the First steps and just drives must get calls too, so friends_after is 3 minutes (was 12); each friend's own first_call and the calls gap keep it calm.",
+		"later_delay": 7,
+		"retry_delay": 25,
 		"choice_after": 20,
 		"choice_latest": 150,
 		"next_gap": 40,
@@ -128,12 +197,11 @@
 		"invite_after": [20, 40]
 	},
 	"tajny": {
-		"_note": "The Tajny klient opening (tajny_klient.gd): Kebabulo rings call_at s into the first drive, again retry s after a NOT NOW (one is an answer: the other friends may call, build 20 plan v3) and retry_missed s after a call left to ring out; after_win s of play after the first win ends, moving or parked (first10.gd, F 2026-12-07: the first kebab comes before his call; F's call 1, 10 Dec: ~10 s after the first payout, not held by the quiet after the delivery; call_at counts only when there was no first win to wait for); his call card lives ring_life s; the kebab is warm for warm s from Kemal's counter; DŻEMINI's bribe comes bribe_at s into that drive and waits bribe_life s; the banners stay banner s.",
+		"_note": "The Tajny klient opening (tajny_klient.gd): Kebabulo rings call_at s into the first drive, or after_win s of play after the first win ends, moving or parked (first10.gd, F 2026-12-07: the first kebab comes before his call; F's call 1, 10 Dec: ~10 s after the first payout, not held by the quiet after the delivery; call_at counts only when there was no first win to wait for); his call card lives ring_life s, the opened job opened_life s; the kebab is warm for warm s from Kemal's counter; DŻEMINI's bribe comes bribe_at s into that drive and waits bribe_life s; the banners stay banner s.",
 		"call_at": [25, 35],
-		"retry": 180,
-		"retry_missed": 60,
 		"after_win": 10,
 		"ring_life": 20,
+		"opened_life": 45,
 		"warm": 180,
 		"bribe_at": 35,
 		"bribe_life": 14,
@@ -145,6 +213,30 @@
 		"first_call": [540, 720],
 		"call_cool": 1800
 	},
+	"wedding": {
+		"_note": "Krzychu's wedding (wedding.gd): between these hours (a yes jumps to noon, so not at night); the first call after first_call s of play, then every call_cool s.",
+		"hours": [9, 19],
+		"first_call": [900, 1320],
+		"call_cool": 1800
+	},
+	"cow_lift": {
+		"_note": "Młody Pyza's flying cow (cow_lift.gd): between these hours (daylight for the beach and the video); the first call after first_call s of play once the helicopter is open, then every call_cool s.",
+		"hours": [8, 18],
+		"first_call": [420, 660],
+		"call_cool": 1800
+	},
+	"speaker_lift": {
+		"_note": "Mati's loudspeakers for the rave (speaker_lift.gd): between these hours (a yes before nine waits for 22:00); the first call after first_call s of play once the helicopter is open, then every call_cool s.",
+		"hours": [17, 24],
+		"first_call": [300, 480],
+		"call_cool": 1800
+	},
+	"striker_lift": {
+		"_note": "Halina's late striker (striker_lift.gd): between these hours (THE WJU's sofas from noon, no match after ten); the first call after first_call s of play once the helicopter is open, then every call_cool s.",
+		"hours": [12, 22],
+		"first_call": [360, 540],
+		"call_cool": 1800
+	},
 	"vipkac_drop": {
 		"_note": "Fabian's drop queue at Vipkac (vipkac_drop.gd): between these hours; the first call after first_call s (after Klaudia's, as the 2026-11-11 build), then every call_cool s.",
 		"hours": [9, 20],
@@ -154,5 +246,55 @@
 	"fountain_show": {
 		"_note": "Park Fontann's evening show (park_fontann.gd, F 2026-12-04): after a show ends, the next one may start once the car has stood at the viewing arc again and cooldown real seconds have passed (the 30x clock makes an evening only about 10-15 real minutes, so the wait is in real seconds, not game hours).",
 		"cooldown": 120
+	},
+	"lengths": {
+		"_note": "Maximum characters, words and wrapped lines. Radio has no station head while moving (the ticker wears the station colour). check_radio measures PL and EN at 18 pt on a 667 pt phone. known_over keys are group and one-based line number, with the current [characters, words, lines] ceilings for each affected language.",
+		"turn_cue": {"chars": 24, "words": 4, "lines": 2},
+		"track_title": {"chars": 28, "words": 4, "lines": 1},
+		"caption": {"chars": 42, "words": 8, "lines": 2},
+		"ambient_reaction": {"chars": 28, "words": 5, "lines": 1},
+		"reward_toast": {"chars": 24, "words": 4, "lines": 1},
+		"status_objective": {"chars": 36, "words": 6, "lines": 2},
+		"police_warning": {"chars": 24, "words": 4, "lines": 1},
+		"banner": {"chars": 16, "words": 3, "lines": 1},
+		"teaching_hint": {"chars": 42, "words": 8, "lines": 2},
+		"moving_offer": {"chars": 36, "words": 6, "lines": 2},
+		"stopped_note": {"chars": 100, "words": 17, "lines": 4},
+		"stopped_decision_card": {"chars": 160, "words": 26, "lines": 6},
+		"driving_groups": ["radio_host", "radio_city", "radio_city_where", "radio_polnoc", "rave_lekti", "rave_rumour", "traffic", "loud_driver", "podwozka_passenger", "podwozka_gps"],
+		"enforced_groups": ["radio_host", "radio_city", "radio_city_where", "radio_polnoc", "rave_lekti", "rave_rumour", "traffic", "loud_driver", "podwozka_passenger", "podwozka_gps"],
+		"known_over": {
+			"radio_host:10": {"reason": "Full map street name in the incident report.", "en": [79, 11, 3], "pl": [79, 9, 3]},
+			"radio_host:11": {"reason": "Full map street name in the incident report.", "en": [79, 10, 3], "pl": [76, 9, 3]},
+			"radio_host:12": {"reason": "Full map street name in the incident report.", "en": [79, 10, 3], "pl": [76, 9, 3]},
+			"radio_host:13": {"reason": "Full map street name in the incident report.", "en": [79, 10, 3], "pl": [76, 9, 3]},
+			"radio_host:14": {"reason": "Full map street name in the incident report.", "en": [78, 9, 3], "pl": [79, 10, 3]},
+			"radio_host:15": {"reason": "Full map street name in the incident report.", "en": [78, 10, 3], "pl": [79, 10, 3]},
+			"radio_host:16": {"reason": "Full map street name in the incident report.", "en": [74, 11, 3], "pl": [76, 11, 3]},
+			"radio_host:17": {"reason": "Full map street name in the incident report.", "en": [77, 10, 3], "pl": [78, 10, 3]},
+			"radio_host:18": {"reason": "Full map street name in the incident report.", "en": [76, 10, 3], "pl": [73, 9, 3]},
+			"radio_host:19": {"reason": "Full map street name in the incident report.", "en": [78, 11, 3], "pl": [74, 10, 3]},
+			"radio_host:20": {"reason": "Full map street name in the incident report.", "en": [76, 10, 3], "pl": [78, 9, 3]},
+			"radio_host:21": {"reason": "Full map street name in the incident report.", "en": [76, 9, 3], "pl": [70, 9, 3]},
+			"radio_host:22": {"reason": "Full map street name in the incident report.", "en": [79, 9, 3], "pl": [77, 10, 3]},
+			"radio_host:23": {"reason": "Full map street name in the incident report.", "en": [76, 10, 3], "pl": [76, 10, 3]},
+			"radio_host:24": {"reason": "Full map street name in the incident report.", "en": [76, 10, 3], "pl": [78, 9, 3]},
+			"radio_host:25": {"reason": "Full map street name in the incident report.", "en": [78, 10, 3], "pl": [77, 10, 3]},
+			"radio_host:26": {"reason": "Full map street name in the incident report.", "en": [77, 11, 3], "pl": [78, 11, 3]},
+			"radio_host:49": {"reason": "Report names all three speed traps.", "en": [102, 15, 4], "pl": [101, 13, 4]},
+			"radio_host:74": {"reason": "Full map street name in the incident report.", "en": [76, 11, 3], "pl": [78, 9, 3]},
+			"radio_host:75": {"reason": "Full map street name in the incident report.", "en": [78, 10, 3], "pl": [78, 9, 3]},
+			"radio_host:76": {"reason": "Full map street name in the incident report.", "en": [77, 10, 3], "pl": [76, 10, 3]},
+			"radio_host:100": {"reason": "Full map street name in the incident report.", "en": [79, 10, 3], "pl": [79, 10, 3]},
+			"radio_host:101": {"reason": "Full map street name in the incident report.", "en": [78, 10, 3], "pl": [79, 10, 3]},
+			"radio_host:102": {"reason": "Full map street name in the incident report.", "en": [76, 10, 3], "pl": [76, 10, 3]},
+			"radio_host:122": {"reason": "Full map street name in the incident report.", "en": [57, 7, 2], "pl": [57, 7, 2]},
+			"radio_host:123": {"reason": "Full map street name in the incident report.", "en": [60, 8, 2], "pl": [60, 8, 2]},
+			"radio_city:1": {"reason": "Full café location on Plac Trzech Krzyży.", "en": [53, 9, 2], "pl": [52, 8, 2]},
+			"radio_city:2": {"reason": "Full café location on Plac Trzech Krzyży.", "en": [53, 9, 2], "pl": [52, 9, 2]},
+			"radio_city:3": {"reason": "Full KILOMETRY I KRUASANY club name.", "en": [52, 8, 2], "pl": [52, 7, 2]},
+			"rave_lekti:1": {"reason": "The complete password can be TRAMWAJ ZERO.", "en": [53, 8, 2], "pl": [46, 8, 2]},
+			"rave_lekti:4": {"reason": "The complete password can be TRAMWAJ ZERO.", "en": [52, 8, 2], "pl": [43, 7, 2]}
+		}
 	}
 }

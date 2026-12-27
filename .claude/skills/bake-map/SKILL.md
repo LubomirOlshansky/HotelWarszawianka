@@ -1,6 +1,6 @@
 ---
 name: bake-map
-description: Runs or changes Around Warsaw's map-data bake chain (OpenStreetMap and GUGiK raw data in data/raw, the Python bakes in tools/ into game/map/centrum.json, ao.bin, lights.bin, water.bin, then the prebuilt city.scn) and checks its invariants. Use before editing any tools/bake_*.py, map_builder.gd, lane_graph.gd or anything under game/map/; for roads, bridge decks, ramps, the lane graph, trees, POIs; and before any download of map data.
+description: Runs or changes Around Warsaw's map-data bake chain (OpenStreetMap and GUGiK raw data in data/raw, the Python bakes in tools/ into game/map/centrum.json, ao.bin, lights.bin, water.bin, then the prebuilt sectors) and checks its invariants. Use before editing any tools/bake_*.py, map_builder.gd, lane_graph.gd or anything under game/map/; for roads, bridge decks, ramps, the lane graph, trees, POIs; and before any download of map data.
 ---
 
 # The map-data bake chain
@@ -30,6 +30,9 @@ If they disagree, DEVELOPMENT.md wins: fix this file.
   under ODbL), GUGiK trees are CC BY 4.0. A new source needs a line in CREDITS.md and the
   in-game credit; ask the user before adding one.
 
+**Several places' changes at once** (each place's `tools/SLUG_ground.py`, or several open map branches): follow [batch.md](batch.md): one branch, one bake,
+one CI run, one audit read. A single map PR beside an open batch makes everyone bake again.
+
 ## Order (re-run everything below the step you changed)
 
 Loop 3d-1 (the demo box, docs/archive/DEVELOPMENT-full.md "Map data"): `tools/bake_all.sh` runs the whole chain (~10 min).
@@ -37,7 +40,8 @@ It starts with `python3 tools/prepare_demo.py` (the raw downloads cut to `bake_o
 `data/work/demo/`; `data/raw` is read-only) and `python3 -I tools/bake_terrain.py` (the terrain,
 first: bake_osm reads it), runs bake_osm.py before and again after bake_gugik.py (the structures
 read the box's LoD2), and the inputs below are `data/work/demo/*` (trees, OSM, ortho, sheets).
-`tools/bake_traps.py` places police traps the graph gains. The steps below keep their order.
+`tools/bake_traps.py` places police traps the graph gains;
+`tools/bake_turn_gaps.py` (last, on the finished centrum.json) writes where police chasers turn round. The steps below keep their order.
 
 1. Trees (optional): `tools/bake_trees_gugik.py` → `data/raw/gugik/trees_area.json`.
 2. OpenStreetMap: `tools/bake_osm.py` (imports `tools/bake_roads.py`: carriageways, kerbs,
@@ -72,8 +76,7 @@ read the box's LoD2), and the inputs below are `data/work/demo/*` (trees, OSM, o
    each sector's pieces `sectors/s_<i>_<j>/<n>.res`, loaded one a frame, and its slices of the
    AO, lamp-light and surface maps inside its scene)
    (also needed after any change to `map_builder.gd`, `chunked_surface.gd`, `landmarks.gd`,
-   `neon_signs.gd`, `sector_proxies.gd`; `tools/export_ios.sh` runs 7 and 8). `city.scn` is
-   gone (loop 3c).
+   `neon_signs.gd`, `sector_proxies.gd`; `tools/export_ios.sh` runs 7 and 8).
 9. `tools/verify.sh --only=streaming` (a window opens): the sectors built from their files are
    the whole city (`--monolithic`) vertex for vertex, and the streamed city's pixels match it at
    10 spots.
@@ -81,7 +84,7 @@ read the box's LoD2), and the inputs below are `data/work/demo/*` (trees, OSM, o
 ## Invariants after a re-bake
 
 ```zsh
-python3 -I tools/check_map_data.py      # trees3d 255468 values, trees3d_crown 42578, pois 3548, graph ≥ 95 % connected, palm (in centrum.json and over the sectors), sector files and prebuilt sectors fresh
+python3 -I tools/check_map_data.py      # counts (trees, crowns, pois) are EXPECTED in the script; graph ≥ 95 % connected, palm (in centrum.json and over the sectors), sector files and prebuilt sectors fresh
 godot --path game --resolution 320x180 --script res://tools/count_vertices.gd   # vertex budget
 ```
 

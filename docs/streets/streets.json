@@ -976,6 +976,25 @@
    "r": 251,
    "sweep": "W10b, 2026-11-21, applied on 2026-12-05's map (object_types v8); barrier lines within 40 m of the street's axis (each typed line's photo is in road_objects.json `types`)",
    "decisions": {}
+  },
+  {
+   "slug": "wybrzeze-kosciuszkowskie-buw",
+   "title": "Wybrzeże Kościuszkowskie by BUW and the Pawilon Tańca",
+   "at": [
+    140,
+    -975
+   ],
+   "r": 60,
+   "sweep": "Pawilon reel, 2026-12-11",
+   "decisions": {
+    "barrier:fence:138:-976": [
+     "REMOVE",
+     "",
+     "F: remove the chain-link fence along Wybrzeże Kościuszkowskie by the skwer (2026-12-11: it is there, but it can go; it cuts across the reel's frame)",
+     "F's pin on pawilon-reel/still_f_frame_july_2010_boat.png",
+     "2026-12-11"
+    ]
+   }
   }
  ]
 }

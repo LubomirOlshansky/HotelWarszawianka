@@ -15,7 +15,7 @@ extends SceneTree
 ##      (DOOR_STRICT off, F 2026-11-10: any answer gets you in); the lights' pose has no NaN, the strobe dark with
 ##      `calm`; the club's lights stay inside the room, the dance's beat check is on the beat;
 ##   5. the real lane graph: every spot and Smoła found with a door on a ground road within 160 m,
-##      Mati's pickup found from 30 seeded places, a meeting point 260-820 m from each night spot;
+##      Mati's pickup found by Smolna from 30 seeded places all over the map (F 2026-12-21), a meeting point 260-820 m from each night spot;
 ##      both starts on a ground road, 300 m apart, and past the start beacon's reach from the spawn;
 ##   6. main.gd's arrow: every quest branch of `_show_target` ends in a return, so the next branch's
 ##      "nothing on" can't hide the arrow and re-fire the camera's look every frame (F 2026-11-10);
@@ -31,28 +31,41 @@ extends SceneTree
 ##      a ✕; the ✕ in PICKUP, MEET and DRIVE (and not at the door); meeting in person, for both
 ##      nights; `busy`, `busy_kind`, `idle`, `under_way`; the script's dice, draw for draw through
 ##      one night; the director refusing a second activity.
+##   8. Smoła's door in pixels (F 2026-12-24), with a screen: the film, the bouncer's face, three right answers lead
+##      through the film into the club with no card between and the pay banked first; a wrong one sends for a kebab to
+##      an open stand, with and without garlic, and still gets in; who turns round can come back; leaving the club
+##      shows the last film, then one result card, and nothing leads in twice.
 ## Prints "check_rave: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_rave.gd [-- --verbose]
 
 const GameTime := preload("res://scripts/game_time.gd")
 const Rave := preload("res://scripts/rave.gd")
+const Hud := preload("res://scripts/hud.gd")
+const Radio := preload("res://scripts/radio.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Club := preload("res://scripts/club.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const GameCtx := preload("res://scripts/game_ctx.gd")
+const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const Story := preload("res://scripts/story_quests.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
 const BUBBLE := 90
 const DT := 1.0 / 60.0
 
 
-## dialogue.gd's `line` over the real data: the first line of a group.
+## dialogue.gd's `line` over the real data: the first line of a group, or of its tag.
 class Talk extends Fakes.Dialogue:
 	var lines := {}
-	func line(group: String, _tag := "", _prefer := false) -> Array:
+	func line(group: String, wanted := "", _prefer := false) -> Array:
 		var rows: Array = lines.get(group, [])
+		for row: Array in rows:
+			if wanted != "" and row.size() > 2 and str((row[2] as Dictionary).get("only", "")) == wanted:
+				return row
 		return rows[0] if not rows.is_empty() else []
 
 
@@ -106,9 +119,60 @@ func _run() -> void:
 		quit(0)
 	else:
 		for p in problems:
-			print("  PROBLEM " + p)
+			print("FAIL: " + p)
 		print("check_rave: %d problems" % problems.size())
 		quit(1)
+
+
+## A lost teaser still needs a boarding caption. Drive the real radio and HUD through placement.
+func _check_muted_password() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(2532, 1170)
+	root.add_child(vp)
+	var screen := Hud.new()
+	var station := Radio.new()
+	vp.add_child(screen)
+	vp.add_child(station)
+	station.connect_hud(screen)
+	_rv.radio = station
+	_rv._mordor = station.station_index("mordor_fm")
+	station.tune(_rv._mordor, true)
+	var muted := AudioServer.is_bus_mute(0)
+	AudioServer.set_bus_mute(0, true)
+	screen.set_hush(true)
+	_ok(_rv.tease() and not _rv.heard, "a suppressed teaser was counted as heard")
+	station.tune(-1, true)  # boarding has to switch stations as well
+	screen.set_hush(false)
+	screen.show_status("MATI", "", "100 m", "", 0.0, Rave.COLOUR)
+	_ok(screen.context_now() == Messages.QUEST and _rv.meet_in_person("rave"), "muted boarding in a quest")
+	_ok(not _rv.heard, "password marked heard before its first visible frame")
+	screen._layout()
+	paused = true
+	screen._frame(DT)
+	_ok(not _rv.heard, "a covered password counted as heard")
+	paused = false
+	screen._frame(0.5)
+	_ok(screen._ticker_label.is_visible_in_tree() and screen._ticker.modulate.a > 0.0
+			and _rv.password.to_lower() in screen._ticker_label.text.to_lower() and _rv.heard,
+			"muted boarding did not display and confirm this night's password")
+	var item := screen._ticker_item
+	_ok(item.moving and item.text_pl == item.short[0] and item.text_en == item.short[1]
+			and not item.text_pl.begins_with("108,8") and item.full_pl.begins_with("108,8 MORDOR FM")
+			and _rv.password in item.full_pl and _rv.password in item.full_en
+			and _rv.password in item.text_en and not "{pw}" in str(item.short),
+			"boarding lost LEKTI's short, the full invite or the password")
+	_hud.abort_pressed.emit()
+	screen.set_hush(true)
+	_ok(_rv.meet_in_person("rave") and not _rv.heard, "a blocked boarding line marked a fresh word heard")
+	_rv._door()
+	for question: Array in _rv.quiz:
+		_ok(not "Password?" in question[0], "the door asked for a word never shown")
+	_answer_all(true)
+	_hud.press(1)
+	AudioServer.set_bus_mute(0, muted)
+	_rv.radio = _radio
+	_rv._mordor = _radio.station_index("mordor_fm")
+	vp.free()
 
 
 func _check_meshes(digest: PackedStringArray) -> void:
@@ -175,7 +239,7 @@ func _check_lines(digest: PackedStringArray) -> void:
 		if not String(l[0]).contains("MORDOR") and not String(l[0]).contains("Mordor"):
 			problems.append("rave_rumour doesn't send you to MORDOR FM: %s" % l[0])
 	var by_tag := _tags(all, "rave_ziomek", banned)
-	for tag: String in ["board", "board_smola", "ride", "meet", "go", "go_smola", "door_ok", "door_out", "abort"]:
+	for tag: String in ["board", "board_smola", "ride", "meet", "go", "go_smola", "lap", "back", "door_ok", "door_out", "abort"]:
 		var want := 10 if tag == "ride" else 1
 		if int(by_tag.get(tag, 0)) < want:
 			problems.append("rave_ziomek: %d lines tagged %s (want %d+)" % [int(by_tag.get(tag, 0)), tag, want])
@@ -201,6 +265,10 @@ func _check_lines(digest: PackedStringArray) -> void:
 	for q: Dictionary in Rave.QUESTIONS:
 		for row: Array in [q["q"], q["right"], q["wrong"][0], q["wrong"][1]]:
 			_line_ok("door", row, banned, 42)
+	var door := _tags(all, Rave.DOOR_WORDS, banned)
+	for tag: String in ["refused", "refused_ok", "slip", "slip_ok", "passed_just", "passed_just_ok", "passed", "passed_ok", "come_back", "status", "lap", "back", "paid", "ticket"]:
+		if int(door.get(tag, 0)) != 1:
+			problems.append("%s: %d lines tagged %s (want 1)" % [Rave.DOOR_WORDS, int(door.get(tag, 0)), tag])
 	for p: String in Rave.PASSWORDS:
 		_line_ok("password", [p, p], banned, 14)
 	for k in by_tag:
@@ -347,6 +415,34 @@ func _check_door(digest: PackedStringArray) -> void:
 	digest.append("door 80 quizzes, room and patio lights inside")
 
 
+## F 2026-12-18: the secret rave is parked in the real game. A second Rave built without the dev flag
+## finds no secret spots, so no entry point (LEKTI's teaser, Mati's call, meeting him at his block,
+## the rig and its crowd sound) can start it, while Smoła (the main line) is still found and rings.
+func _check_parked(live: Rave, g: LaneGraph, origin: Array) -> void:
+	_ok(Rave.secret_parked(false) and not Rave.secret_parked(true), "the secret rave is parked unless --secret-rave")
+	var p := Rave.new()
+	for field: String in ["hud", "dialogue", "wallet", "invites", "map", "graph", "radio", "origin"]:
+		p.set(field, live.get(field))
+	p.vehicle = live.vehicle
+	p.focus = live.focus
+	p.calendar = live.calendar
+	var pw := Node3D.new()
+	root.add_child(pw)
+	pw.add_child(p)
+	p.city_sounds = Fakes.CitySounds.new()
+	pw.add_child(p.city_sounds)  # in the tree, so pw.free() frees it (no leaked instance)
+	p.setup(pw, 7)
+	p.set_process(false)
+	_ok(p.spots.is_empty() and not p.smola.is_empty(), "parked: no secret spots, Smoła still found")
+	_ok(p.city_sounds.crowds.is_empty(), "parked: no secret rave crowd sound")
+	_ok(not p.tease() and not p.waiting, "parked: LEKTI never teases (no MORDOR FM invite, no rumour)")
+	_ok(not p.ring() and not p.ring_again(""), "parked: Mati's secret-rave call never rings (nor a missed one called back)")
+	_ok(not p.meet_in_person("rave"), "parked: Mati at his block starts nothing")
+	_ok(p.active < 0 and p.next_kind != "", "parked: no rig")
+	_ok(p._free() == (p.free_now.is_valid() and bool(p.free_now.call())), "parked: Smoła keeps the director's free test")
+	pw.free()
+
+
 func _check_map(g: LaneGraph, map: Node3D, origin: Array, digest: PackedStringArray, spawn: Vector2) -> void:
 	var spots := Rave.find_spots(g, map, origin)
 	if spots.size() != Rave.SPOTS.size():
@@ -389,12 +485,23 @@ func _check_map(g: LaneGraph, map: Node3D, origin: Array, digest: PackedStringAr
 				problems.append("%s: meeting point %.0f m away" % [s["id"], md])
 		if verbose:
 			print("  %s at %d,%d, door %.0f m on %s" % [s["id"], roundi(at.x), roundi(at.z), dd, s["door"]["street"]])
+	# Mati's pickup after his call (F 2026-12-21: it was at the very edge of the map; "closer to
+	# Smolna"): from anywhere on the map, a kerb by Smolna, never further than PICK_TO (and its 25 %
+	# slack) from Smoła, whichever side the player comes from.
 	var found := 0
+	var anchor := Notebook.project(origin, float(Rave.PICK_LL[0]), float(Rave.PICK_LL[1]))
+	if not club.is_empty() and Vector2(club["at"].x, club["at"].z).distance_to(anchor) > 60.0:
+		problems.append("Mati's pickup anchor is %.0f m from Smoła" % Vector2(club["at"].x, club["at"].z).distance_to(anchor))
 	for k in 30:
-		var from := Vector2(rng.randf_range(-1800.0, 1200.0), rng.randf_range(-1200.0, 1500.0))
-		if not Rave.kerb_ring(g, from, Rave.PICK_FROM, Rave.PICK_TO, Vector2.ZERO, rng).is_empty():
-			found += 1
-	if found < 27:
+		var from := Vector2(rng.randf_range(-3000.0, 2100.0), rng.randf_range(-2700.0, 1700.0))
+		var kerb := Rave.pickup_kerb(g, anchor, from, rng)
+		if kerb.is_empty():
+			continue
+		found += 1
+		var d := Vector2(kerb["at"].x, kerb["at"].z).distance_to(anchor)
+		if d > Rave.PICK_TO * 1.25:
+			problems.append("Mati's pickup %.0f m from Smolna (from %d,%d)" % [d, roundi(from.x), roundi(from.y)])
+	if found < 30:
 		problems.append("Mati's pickup found from %d of 30 places" % found)
 	digest.append("%d spots + Smoła, doors within %.0f m, pickups %d/30" % [spots.size(), far, found])
 
@@ -457,6 +564,7 @@ func _make(g: LaneGraph, origin: Array) -> void:
 	_rv.hud = _hud
 	_rv.dialogue = _talk
 	_rv.wallet = _wallet
+	_rv.invites = {"smola": ["Smoła", "Smoła"], "rave": ["Sekretny rave", "Secret rave"]}
 	_rv.map = map
 	_rv.graph = g
 	_rv.radio = _radio
@@ -467,9 +575,11 @@ func _make(g: LaneGraph, origin: Array) -> void:
 	_rv.calendar = func() -> Dictionary: return {"hour": _hour, "weekday": _weekday}
 	_rv.enter_club = func(pl: String, en: String) -> void: _entered.append([pl, en])
 	world.add_child(_rv)
+	_rv.secret_on = true  # the secret rave is parked in the game (`Rave.secret_parked`); this check plays it
 	_rv.setup(world, 7)
 	_rv.set_process(false)
 	_director = Activities.new()
+	_director.wallet = _wallet
 	_director.world_free = func() -> bool: return _world_free
 	_director.add(_rv)
 	_other = Activity.new()
@@ -530,6 +640,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	var c := _rv
 	var b: Node3D = c._beacon
 	var passwords := PackedStringArray(Rave.PASSWORDS)
+	_check_parked(c, g, origin)
 
 	# At rest: the real map gives the places; nothing is on.
 	_ok(c.spots.size() == Rave.SPOTS.size() and not c.smola.is_empty() and not c.home.is_empty(), "the real graph gives the spots, Smoła and Mati's block")
@@ -568,18 +679,28 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(c.tease_in < t0 - 1.5 and c.tease_in > t0 - 2.5, "on a rave night with the world free the timer counts (%.2f of %.2f)" % [c.tease_in, t0])
 	GameTime.BY_DAY = 1.0  # pacing.json's (check_game_time)
 
-	# Mati's nights take turns: Smoła first, he rings straight away.
+	# Once its turn arrives in the story, Mati rings about Smoła ahead of the optional night.
+	_ok(not c.automatic_story("smola"), "Smoła cannot ring during earlier chapters")
+	for id: String in StoryArc.ids():
+		if id == "smola":
+			break
+		_wallet.intro[StoryArc.DONE_KEY + id] = 1
 	c.tease_in = 0.3
 	_frames(0.6)
-	_ok(c.phase == Activity.Phase.RING and c.kind == "smola" and c.next_kind == "rave" and "MATI" in _hud.card and _hud.card_is(c), "the first night is Smoła's: Mati rings at once (%s)" % _hud.card)
+	_ok(c.phase == Activity.Phase.RING and c.kind == "smola" and c.next_kind == "rave" and "nie wpuszczają" in _hud.card and _hud.card_is(c), "the first night is Smoła's: Mati rings at once (%s)" % _hud.card)
 	_ok(not c.busy() and not _director.busy() and not c.idle(), "a ringing phone is not busy, and not idle either")
 	_ok(not c.ring() and not c.tease() and not c.meet_in_person("smola"), "no second call, tease or meeting while it rings")
 	_frames(Rave.RING_LIFE + 0.5)
-	_ok(c.phase == Activity.Phase.IDLE and _hud.card == "" and _toast("Nieodebrane połączenie: Mati"), "a call nobody answers goes, with the missed call's words")
+	var missed := _director.inbox()
+	_ok(c.idle() and _hud.card == "" and missed.size() == 1 and missed[0].story == "smola",
+			"an unanswered Smoła call creates a chapter miss")
+	_ok(StoryArc.presented(_wallet.intro, "smola") and not c.automatic_story("smola") and not _toast("Nieodebrane: Mati"),
+			"Smoła keeps the SMS and does not use the optional rave toast or ring again")
 	_ok(c.tease_in >= Rave.NEXT_TEASE.x and c.tease_in <= Rave.NEXT_TEASE.y and c.kind == "" and c.password == "" and c.quest_spot == -1, "and LEKTI is 15 to 25 minutes away again, the night forgotten (%.0f s)" % c.tease_in)
 
-	# Then a secret rave: LEKTI on MORDOR FM.
+	# A deferred Smoła leaves the secret rave free to call. The timer can still select Smoła first.
 	_radio.station = 3
+	c.next_kind = "smola"
 	c.tease_in = 0.3
 	_frames(0.6)
 	var pw: String = c.password
@@ -626,16 +747,30 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(not _calls._held() and not _director.may_start(_other), "the rescue calls are not held yet; the director refuses a second activity")
 	_hud.toasts.clear()
 	_hud.press(1)
-	_ok(c.idle() and _toast("nie płacz") and not _toast("Odrzucono") and _hud.card == "" and c.pickup.is_empty(), "the offer declined: idle, with his words")
+	_ok(c.idle() and _toast("w poniedziałek") and not _toast("Odrzucono") and _hud.card == "" and c.pickup.is_empty(), "the offer declined: idle, with his words")
 	c.ring()
 	_hud.press(0)
 	_hud.toasts.clear()
 	_frames(Rave.RING_LIFE + 0.5)
-	_ok(c.idle() and _hud.card == "" and _toast("Nieodebrane połączenie"), "an offer nobody answers goes too")
-	_pos = Vector3(1.0e6, 0.0, 1.0e6)
+	_ok(c.idle() and _hud.card == "" and _hud.toasts.is_empty() and _director.inbox() == missed,
+			"an expired rave offer closes quietly and keeps only the unrelated Smoła miss")
+	c.ring()
+	_frames(Rave.RING_LIFE + 0.5)
+	var both := _director.inbox()
+	_ok(_toast("Nieodebrane: Mati") and both.size() == 2 and both[0].story == "smola" and both[1].story == "rave",
+			"an unanswered rave ring has its own miss alongside Smoła")
+	_ok(_director.take_from_inbox(c.tag, "smola") and c.kind == "smola", "calling back Smoła selects its invitation")
+	_hud.press(1)
+	var remaining := _director.inbox()
+	_ok(remaining.size() == 1 and remaining[0].story == "rave", "a Smoła callback leaves the optional rave miss intact")
+	# Mati's kerb is drawn round Smolna (PICK_LL), not round the player: an origin that puts Smolna
+	# off the map leaves no kerb to meet at.
+	var real_origin: Array = c.origin
+	c.origin = [0.0, 0.0]
 	c.ring()
 	_hud.press(0)
 	_ok(c.idle() and _hud.card == "" and c.pickup.is_empty() and not c.busy(), "no kerb to meet at: the call ends where the offer would be")
+	c.origin = real_origin
 	_pos = Vector3.ZERO
 
 	# JADĘ!: Mati at his block.
@@ -648,6 +783,11 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(b.visible and b.position == c.pickup["side"] and b.pattern == Beacon.Pattern.DASHED and is_equal_approx(b._ring_radius, Rave.PICK_R) and b._person.visible
 			and b._colour == Rave.PICK_COLOUR, "the dashed amber ring on the pavement beside the kerb, Mati in it")
 	_ok(not c._hood.visible, "no hooded man yet")
+	# F 2026-12-21: no helicopter on Mati's night (the teleport was refused, the take-off was not);
+	# a call taken in the air shows Mati's ring from above, to land by him.
+	_ok(not _director.grounded().is_empty() and _director.grounded() == c.grounded() and "helikopter" in str(c.grounded()[0]),
+			"on the way to Mati: the director refuses the helicopter")
+	_ok(c.flies_to_target() and _director.targeted(true) == c, "on the way to Mati: his ring shows from the air, to land by him")
 	var t: Vector3 = c.target_position()
 	_pos = Vector3(t.x - 200.0, t.y, t.z + 80.0)
 	_kmh = 40.0
@@ -662,6 +802,12 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_frames(1.6)
 	_ok(_is(Rave.Stage.PICKUP), "stopped a metre outside the ring is not at Mati's")
 	_park()
+	_frames(Rave.TICK)
+	_ok(c._hold_t > 0.0, "stopping in the ring starts the hold before take-off")
+	c.vehicle = func() -> Array: return [_pos + Vector3(0.0, 4.0, 0.0), 0.0, true]
+	_frames(Rave.HOLD * 2.0)
+	_ok(_is(Rave.Stage.PICKUP) and is_zero_approx(c._hold_t), "hovering over Mati resets the stop hold and leaves him at the kerb")
+	c.vehicle = func() -> Array: return [_pos, _kmh, false]
 	_frames(1.2)
 	_ok(_is(Rave.Stage.MEET) and _radio.station == 3 and _calls._held(), "stopped in the ring: Mati is in, the radio on MORDOR FM, the calls still held")
 
@@ -670,7 +816,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(not m.is_empty() and c.target_position() == m["at"] and c.target_label(50) == "???", "the arrow leads to the meeting point and says ???")
 	_ok(b.visible and b.position == m["side"] and b.pattern == Beacon.Pattern.SOLID and not b._person.visible and b._colour == Rave.COLOUR and is_equal_approx(b._ring_radius, Rave.MEET_R),
 			"the kit's ring at the meeting point, in the night's violet, nobody in it")
-	_ok(c._hood.visible and c._hood._person.visible and not c._hood._ring.visible and not c._hood._column.visible and c._hood.position == m["side"], "the hooded man stands beside it, no ring, no column")
+	_ok(c._hood.visible and c._hood._person.visible and not c._hood._ring.visible and c._hood.position == m["side"], "the hooded man stands beside it, no circle")
 	_far_status()
 	_ok(_hud.status_title == "??? · punkt zborny" and _hud.tint == Rave.COLOUR, "the status says ??? too (%s)" % _hud.status_title)
 	_bubbles.said.clear()
@@ -797,6 +943,8 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 		_radio.station = 0
 		_reach(int(row[0]))
 		_ok(_is(int(row[0])) and _calls._held(), "the ✕ night at stage %d is on" % int(row[0]))
+		_ok(not _director.grounded().is_empty() and (int(row[0]) == Rave.Stage.PICKUP or (not c.flies_to_target() and "dowieź" in str(c.grounded()[0]))),
+				"stage %d: no take-off, and with Mati aboard no arrow in the air" % int(row[0]))
 		var kept: int = c.night_spot
 		var boarded: bool = c._station_before != -2
 		money = _wallet.money
@@ -805,6 +953,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 		_bubbles.forgotten.clear()
 		_hud.abort_pressed.emit()
 		_ok(c.idle() and _hud.status == "" and not b.visible and not c._hood.visible and not c.has_target() and not _director.busy(), "the ✕ at stage %d ends the night: idle, nothing up" % int(row[0]))
+		_ok(_director.grounded().is_empty() and c.grounded().is_empty(), "the ✕ at stage %d: the helicopter is free again" % int(row[0]))
 		# B20-31/32 (F 2026-12-08): Mati's "abort" line queued with no run and played later in free roam.
 		_ok(_toast("Mati łapie nocny autobus") and not "rave_ziomek:abort" in _talk.said and _bubbles.forgotten == ["Mati"] and _wallet.money == money,
 				"the night-bus toast only: no Mati line queued, his unsaid lines dropped (%s, %s), nothing paid" % [_talk.said, _bubbles.forgotten])
@@ -850,11 +999,12 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(c.idle() and _entered == [["SMOŁA", "SMOŁA"]] and c.night_spot == kept_spot, "paid, in; Smoła's night does not move the rave")
 	_entered.clear()
 
+	_play_pixels()
+
 	# A call for Smoła by the story's button: pickup in amber, the gate's red once aboard.
 	_pos = Vector3.ZERO
 	_ok(c.ring("smola") and c.kind == "smola", "ring(smola) rings for Smoła")
-	_hud.press(0)
-	_ok(c.phase == Activity.Phase.OFFER and "Smołę" in _hud.body, "the offer is about Smoła")
+	_ok("bramce" in _hud.body and _hud.buttons == 2, "the invite is about Smoła's door: %s" % _hud.body)
 	_hud.press(0)
 	_nights += 1
 	_ok(_is(Rave.Stage.PICKUP) and c.target_colour() == Rave.PICK_COLOUR and b._colour == Rave.PICK_COLOUR, "JADĘ!: Mati waits in amber")
@@ -864,6 +1014,11 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 			"aboard: straight to the door, the gate's red, the radio on MORDOR FM")
 	_hud.abort_pressed.emit()
 	_ok(c.idle() and not _director.busy(), "the ✕ ends it")
+	# Called back from the phone's inbox after the ring ended and cleared `kind` (Codex review of the one
+	# offer PR 5): Mati rings for Smoła again, not for the rave.
+	_ok(c.kind == "" and c.ring_again("smola") and c.kind == "smola", "a missed Smoła call called back rings for Smoła")
+	_hud.press(1)
+	_ok(c.idle(), "turned down again: back to free play")
 
 	# The script's dice, draw for draw through one night (the kerbs and the door's questions come
 	# from the same dice, so a draw added, dropped or moved would change every night after it).
@@ -878,7 +1033,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(c.password == word and c.call_in == due and c._rng.state == dice.state, "the dice: LEKTI draws the password, then Mati's call")
 	c.ring()
 	_hud.press(0)
-	var kerb: Dictionary = Rave.kerb_ring(g, Vector2.ZERO, Rave.PICK_FROM, Rave.PICK_TO, Vector2.ZERO, dice)
+	var kerb: Dictionary = Rave.pickup_kerb(g, Notebook.project(origin, float(Rave.PICK_LL[0]), float(Rave.PICK_LL[1])), Vector2.ZERO, dice)
 	_ok(not kerb.is_empty() and c.pickup.get("at") == kerb.get("at") and c._rng.state == dice.state, "the dice: the offer draws Mati's kerb")
 	_hud.press(0)
 	_nights += 1
@@ -906,8 +1061,162 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_reach(Rave.Stage.PICKUP)
 	_ok(not _director.may_start(_other) and not _other.free_now.call(), "under way: no other activity may start")
 	_hud.abort_pressed.emit()
+	_check_muted_password()
 	_other.free()
 	digest.append("the play: %d nights, %d checks" % [_nights, _plays])
+
+
+## Smoła's night up to its door.
+func _to_smola() -> void:
+	_hud.toasts.clear()
+	_ok(_rv.meet_in_person("smola"), "met at the Smoła start")
+	_nights += 1
+	_park()
+	_frames(1.2)
+
+
+## The films on the screen, tapped away; how many there were.
+func _skip_films() -> int:
+	var n := 0
+	while _rv.pixel_scenes != null and not _rv.pixel_scenes is PixelTalk and n < 9:
+		n += 1
+		_rv.pixel_scenes._age = 1.0
+		_rv.pixel_scenes.skip()
+	return n
+
+
+## An answer to the bouncer, his reaction watched to its end.
+func _tell(i: int) -> void:
+	var t := _rv.talk
+	t._age = 1.0
+	t.pick(i)
+	for k in 60:
+		if t._taken == PixelTalk.LEFT:
+			break
+		t._process(0.1)
+
+
+## A wrong answer to the question on the screen.
+func _wrong() -> void:
+	_tell((int(_rv.quiz[_rv.quiz_i][2]) + 1) % 3)
+
+
+func _play_pixels() -> void:
+	var c := _rv
+	var pause := PauseReasons.new(self)
+	var ctx := GameCtx.new()
+	ctx.pause = pause
+	c.set("_scene_up", ctx.scene_up)
+	var door: Vector3 = c.smola["door"]["at"]
+	c.palm = {"at": door + Vector3(300, 0, 0)}
+	_entered.clear()
+
+	# All right: the film, three questions, in.
+	_to_smola()
+	_ok(c.pixel_scenes != null and c.pixel_scenes.id == "smola_door" and paused and _hud.card == "", "the pixel door opens with its film, not with a card")
+	_ok(_skip_films() == 1 and c.talk != null and c.talk.buttons.size() == 3 and paused, "then the bouncer asks, three answers on the screen")
+	c.talk.pick(0)
+	_ok(c.quiz_i == 0 and c.talk._taken == PixelTalk.LEFT, "a finger still down from the film answers nothing")
+	var had: int = _wallet.zl
+	for k in 3:
+		_ok(c.talk.question == c.quiz[k][0], "question %d is the quiz's own" % (k + 1))
+		_tell(int(c.quiz[k][2]))
+	_ok(c.talk.buttons.size() == 1 and c.quiz_right == 3, "three right: one last word")
+	_tell(0)
+	_ok(c.pixel_scenes != null and c.pixel_scenes.id == "smola_in" and c.result == Activity.Result.GOLD and _wallet.zl == had + Rave.PAY, "paid before the film, gold")
+	_ok(_entered.is_empty() and _skip_films() == 1 and _entered == [["SMOŁA", "SMOŁA"]] and _hud.card == "" and not paused, "the film ends in the club, no card between")
+	_ok(_wallet.zl == had + Rave.PAY - Rave.ENTRY and c.busy(), "the ticket is paid; the night goes on while the player is inside")
+	_frames(2.0)
+	_ok(_hud.card == "" and _is(Rave.Stage.RESULT), "nothing happens outside meanwhile")
+	c.club_left()
+	_ok(c.pixel_scenes != null and c.pixel_scenes.id == "smola_out" and _skip_films() == 1, "outside again: the photo")
+	_ok(_hud.card == "SMOŁA" and _hud.buttons == 1, "one result card with one button")
+	c.club_left()
+	_ok(c.pixel_scenes == null, "the club's end counts once")
+	_hud.press(0)
+	_ok(c.idle() and _entered.size() == 1 and not paused, "OK ends the night and never leads in again")
+
+	# Wrong: "Nie dzisiaj.", once round the Palm, and he doesn't know you.
+	_entered.clear()
+	_to_smola()
+	_skip_films()
+	_wrong()
+	_ok(c.talk.question == c._words("slip"), "one wrong answer: he didn't hear it")
+	_tell(0)
+	_ok(c.talk.question == c.quiz[1][0] and c.quiz_right == 0, "and the next question comes")
+	_wrong()
+	_ok(c.talk.question == c._words("refused") and c.quiz_wrong == 2, "the second one: not tonight")
+	_tell(0)
+	_ok(_is(Rave.Stage.LAP) and c.target_position().is_equal_approx(c.palm["at"]) and c.has_target() and not paused and _hud.visible, "the arrow leads to the Palm")
+	_ok(not c.grounded().is_empty() and c.takes_abort(), "no flying on the way, the ✕ works")
+	_pos = door + Vector3(150, 0, 0)
+	_kmh = 50.0
+	_frames(1.0)
+	_ok(_is(Rave.Stage.LAP), "half way is not round it")
+	_pos = door + Vector3(280, 0, 0)
+	_frames(0.6)
+	_ok(_is(Rave.Stage.BACK) and c.target_position() == door, "round it at speed: back to the door")
+	_park()
+	_frames(1.2)
+	_ok(c.pixel_scenes != null and c.pixel_scenes.id == "smola_again", "he asks whether it is your first time")
+	_ok(_skip_films() == 1 and _entered.is_empty() and c.talk != null and c.quiz_i == 0 and c.quiz_wrong == 0, "and the door starts again, nobody is in yet")
+	_wrong()
+	_tell(0)
+	_wrong()
+	_tell(0)
+	_ok(_is(Rave.Stage.LAP) and _entered.is_empty(), "it can be failed again, and the night goes on")
+	_pos = c.palm["at"]
+	_frames(0.6)
+	_park()
+	_frames(1.2)
+	_skip_films()
+	for k in 2:
+		_tell(int(c.quiz[k][2]))
+	_wrong()
+	_ok(c.talk.question == c._words("passed_just"), "a mistake on the last question is forgiven too")
+	_tell(0)
+	_ok(_skip_films() == 1 and _entered.size() == 1 and c.result == Activity.Result.SILVER, "two out of three: in, silver")
+	c.club_left()
+	_skip_films()
+	_hud.press(0)
+	_ok(c.idle(), "and the night ends")
+
+	# Turned round at the door: it asks again only after the car has left and come back, without the film.
+	_to_smola()
+	_skip_films()
+	c.talk._age = 1.0
+	c.talk.skip()
+	_ok(_is(Rave.Stage.DRIVE) and c.pixel_scenes == null and not paused and _hud.visible, "walked away: outside, the drive goes on")
+	_frames(3.0)
+	_ok(c.pixel_scenes == null, "standing still in the ring opens nothing by itself")
+	_ok(_hud.status == c._words("come_back")[0], "and the status says to drive off and come back")
+	_pos = door + Vector3(60, 0, 0)
+	_frames(0.6)
+	_park()
+	_frames(1.2)
+	_ok(c.talk != null and c.pixel_scenes == c.talk, "back at the door: the bouncer at once, his film was seen")
+	# A map without the roundabout: drive off and come back.
+	c.palm = {}
+	_entered.clear()
+	_wrong()
+	_tell(0)
+	_wrong()
+	_tell(0)
+	_ok(_is(Rave.Stage.DRIVE) and _hud.visible and not paused, "no Palm on the map: refused, back in the car")
+	_pos = door + Vector3(60, 0, 0)
+	_frames(0.6)
+	_park()
+	_frames(1.2)
+	for k in 3:
+		_tell(int(c.quiz[k][2]))
+	_tell(0)
+	_ok(_skip_films() == 1 and _entered.size() == 1, "and in at the next try")
+	c.club_left()
+	_skip_films()
+	_hud.press(0)
+	_ok(c.idle() and not paused, "the last pixel night ends")
+	_entered.clear()
+	c.set("_scene_up", Callable())
 
 
 ## Parks the car far from the target and lets one status line be written.

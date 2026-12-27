@@ -29,10 +29,15 @@ signal discovered(id: String, card: bool)
 signal entered(id: String)
 
 const Lang := preload("res://scripts/lang.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Access := preload("res://scripts/access.gd")
 const DATA_PATH := "res://data/districts.json"
 const PLACES_PATH := "res://data/places.json"
 const EGGS_PATH := "res://data/eggs.json"
+const JobPlaces := preload("res://scripts/job_places.gd")
+## Discover jobs PR 3: the heli marks the visited map (wallet.gd `mark_seen`) only below this many
+## metres over the ground (notebook.gd's HELI_ALT: low enough to see the street).
+const SEEN_HELI_ALT := 60.0
 ## Seconds between two district checks (3 Hz).
 const CHECK_EVERY := 0.33
 ## "?" marks per discovered district.
@@ -179,7 +184,20 @@ func setup(points: Dictionary) -> bool:
 				if wallet.eggs.has(e):
 					wallet.districts[id] = int(wallet.eggs[e])
 					break
+		# Discover jobs PR 3: a save from before the visited map has been where its places were found
+		# (only that save: one that keeps the map already has those squares).
+		for id: String in (place_at if wallet.seen_count() == 0 else {}):
+			if wallet.notes.has(id) and place_at[id] != Vector2.INF:
+				wallet.mark_seen(JobPlaces.seen_cell(place_at[id]))
 	return true
+
+
+## Discover jobs PR 3: the visited map's square at `p` is marked, by the car, or by the heli
+## `flying` below SEEN_HELI_ALT m over the ground (`alt`); nothing on the title screen (`away`).
+func mark_seen(p: Vector2, flying: bool, alt: float, away := false) -> void:
+	if away or wallet == null or (flying and alt > SEEN_HELI_ALT):
+		return
+	wallet.mark_seen(JobPlaces.seen_cell(p))
 
 
 ## Lists a Syrenka (the later slice's collectible) under district `district`; it then counts
@@ -213,7 +231,9 @@ func _process(dt: float) -> void:
 	_t = 0.0
 	var t0 := Time.get_ticks_usec()
 	var s: Array = probe.call()
-	tick(Vector2((s[0] as Vector3).x, (s[0] as Vector3).z), bool(s[4]))
+	var p := Vector2((s[0] as Vector3).x, (s[0] as Vector3).z)
+	tick(p, bool(s[4]))
+	mark_seen(p, bool(s[2]), float(s[3]), bool(s[4]))
 	spent_usec += Time.get_ticks_usec() - t0
 
 
@@ -269,7 +289,9 @@ func show_card(id: String) -> void:
 	if log_on:
 		print("districts: card \"%s\" (%d%%)" % [t[0], percent(id)])
 	if hud != null:
-		hud.show_note(t[0], t[1], CARD_COLOUR)
+		var district: Dictionary = districts[by_id[id]]
+		hud.show_note(t[0], t[1], CARD_COLOUR, Messages.INFO, Lang.pick("Odkryte dzielnice", "Districts discovered"),
+				Lang.pick(district["name_pl"], district["name_en"]))
 	if blip.is_valid():
 		blip.call()
 	Access.buzz(40, 0.4)

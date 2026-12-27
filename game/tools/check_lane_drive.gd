@@ -2,7 +2,7 @@ extends SceneTree
 ## Driving-first P14 and P16 (docs/PLAYTEST.md §5, GAMEPLAY_PLAN 1.6) without the Autopilot bill:
 ## the real car (car.gd) steered along real lane-graph routes in the whole city (the sectors built
 ## from their files, or the prebuilt sector scenes with --prebuilt), no traffic. A simple driver
-## points the stick (car.target_dir, the point-to-steer input) at a spot LOOK m ahead on the route
+## points the Point-mode stick at a spot ahead on the route (lane_driver.gd)
 ## and holds a speed that the next bends allow, as a careful player would. A route fails on a stall
 ## (under STALL m/s for over STALL_TIME s), an unstick, the car leaving the route (OFF_ROUTE m) or
 ## sinking under `drive_height`, or not reaching the end in time.
@@ -64,6 +64,7 @@ extends SceneTree
 ## limits it; --write=FILE writes every test as a TSV. It reports and exits 0 (a survey, not a gate).
 ## --dry lists the routes and their length and drives nothing. --spent prints the car script's time
 ## a physics frame (the collision preset's cost).
+## --fence-recovery drives the 300 ms soft/hard fixtures and reports sweep times without loading a map.
 ## The city objects plan, step 6: --collide=v1|soft|mid|firm drives the car with that collision answer
 ## (collide_rules.gd; v1, today's, by default: the output and the contact log do not move with it).
 ##
@@ -72,6 +73,7 @@ extends SceneTree
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const Car := preload("res://scripts/car.gd")
+const LaneDriver := preload("res://tools/lane_driver.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Solidity := preload("res://scripts/solidity.gd")
 const IndexPack := preload("res://scripts/index_pack.gd")
@@ -96,19 +98,17 @@ const LINK_TOUCH := 3
 ## end of its named edges to the other, both ways.
 const STREETS := ["Frascati", "Hoża", "Ordynacka", "Sienna", "Aleja 3 Maja"]
 ## Route points every STEP m; the stick aims LOOK m ahead (more at speed).
-const STEP := 3.0
-const LOOK := 5.0
+const STEP := LaneDriver.STEP
+const LOOK := LaneDriver.LOOK
 const STALL := 2.0
 const STALL_TIME := 1.5
 const OFF_ROUTE := 12.0
-## Speeds (m/s) for the sharpest turn within the next BEND_AHEAD m.
-const BEND_AHEAD := 35.0
 const CRUISE_NARROW := 14.0
 const CRUISE_FAST := 30.0
 
 ## Route set A (item 1's baseline, about 60 km): the census's top 25 named streets (tools/road_objects.py:
 ## the most solid metres within 3 m of a lane's edge, main 2026-11-14), the streets of the first ten
-## minutes (docs/DEMO.md 6.2: the start, the first order and stand, Halina's race to the Palm, the
+## minutes (docs/DEMO.md 6.2: the start, the first order and stand, Janusz's race to the Palm, the
 ## boulevards) not among them, the P14 streets (STREETS) and the three Trzy mosty legs. Each street
 ## from one end to the other, both ways.
 const SET_A_CENSUS := ["Aleja Armii Ludowej", "Aleje Jerozolimskie", "Aleja Jana Pawła II", "Tunel Wisłostrady",
@@ -175,11 +175,12 @@ var box := Rect2()
 var extra := ""
 var map: Node3D
 var graph: LaneGraph
-var car: CharacterBody3D
+var car: Car
 var routes: Array[Dictionary] = []
 var _r := -1
 var _path := PackedVector3Array()
 var _idx := 0
+var _driver: LaneDriver
 var _t := 0.0
 var _stalled := 0.0
 var _worst := 0.0
@@ -248,11 +249,42 @@ var _w_counts := {}
 var _w_seen := {}
 var _w_t0 := 0
 
+## --fence-recovery uses live car physics on a straight line from both sides and an open corner.
+const RECOVERY_LIMIT := 0.30
+const RECOVERY_MOVE := 0.15
+
+class RecoverySoft extends SoftThings:
+	var samples := PackedInt64Array()
+
+	func _sweep(from: Transform3D, to: Transform3D, v: Vector2, dt: float, speed: float, tiered_motion: bool) -> void:
+		var start := Time.get_ticks_usec()
+		super._sweep(from, to, v, dt, speed, tiered_motion)
+		samples.append(Time.get_ticks_usec() - start)
+
+var _recovery := false
+var _recovery_case := 0
+var _recovery_root: Node3D
+var _recovery_soft: RecoverySoft
+var _recovery_lines := PackedVector2Array()
+var _recovery_samples := PackedInt64Array()
+var _recovery_age := 0.0
+var _recovery_contact := -1
+var _recovery_damage := -1
+var _recovery_contact_age := 0.0
+var _recovery_contact_pos := Vector3.ZERO
+var _recovery_prev := Transform3D.IDENTITY
+var _recovery_hold := 0.0
+var _recovery_worst := 0.0
+var _recovery_release := INF
+var _recovery_crossed := false
+
 
 func _initialize() -> void:
 	preload("res://tools/fakes.gd").require_fixed_fps(self, "check_lane_drive")
 	# W2 of the walls look: --barriers=classic|typed builds the city in that look (the palette's by default).
 	Solidity.barrier_look_from(OS.get_cmdline_user_args())
+	CityBarriers.fence_v2 = "--fence-v2" in OS.get_cmdline_user_args()
+	_recovery = "--fence-recovery" in OS.get_cmdline_user_args()
 	for a in OS.get_cmdline_user_args():
 		if a == "--prebuilt":
 			prebuilt = true
@@ -297,6 +329,14 @@ func _initialize() -> void:
 		elif a.begins_with("--box="):
 			var b := a.trim_prefix("--box=").split_floats(",")
 			box = Rect2(minf(b[0], b[2]), minf(b[1], b[3]), absf(b[2] - b[0]), absf(b[3] - b[1]))
+	if _recovery:
+		return
+	if prebuilt:
+		var issue := CityBarriers.prebuilt_rules_issue()
+		if issue != "":
+			print("check_lane_drive: " + issue)
+			quit(1)
+			return
 	var t0 := Time.get_ticks_msec()
 	if wander and not no_soft:
 		soft_on = true  # --wander tests the breakable lines: --soft is implied
@@ -523,52 +563,14 @@ func _wanted(name: String) -> bool:
 func _add_route(name: String, stops: PackedInt32Array, cruise: float) -> void:
 	if not _wanted(name):
 		return
-	var pts := PackedVector3Array()
-	var edges := PackedInt32Array()
-	var prev := -1
-	var lane := 0
-	for i in stops.size() - 1:
-		var dist := graph.distances_to(stops[i + 1])
-		var n := stops[i]
-		var guard := 0
-		while n != stops[i + 1]:
-			guard += 1
-			var best := -1
-			var best_c := INF
-			for e in graph.node_out[n]:
-				var c: float = graph.e_len[e] + dist[graph.e_b[e]]
-				if c < best_c:
-					best_c = c
-					best = e
-			if best < 0 or best_c == INF or guard > 5000:
-				if set_a:
-					# Route set A takes each street both ways where it can: a street whose far ends
-					# are one-way (a dual carriageway's, the map's edge) is driven the one way.
-					print("skip %s: no lane path from node %d to %d" % [name, n, stops[i + 1]])
-				else:
-					_fail_build("%s: no lane path from node %d to %d" % [name, n, stops[i + 1]])
-				return
-			# Across the junction as traffic drives it: the lane traffic would take and the curve.
-			if prev >= 0:
-				var j := graph.next_lane(prev, lane, best)
-				var c := graph.connector(prev, lane, best, j)
-				var hy := graph.height(prev, graph.e_s1[prev])
-				var hy2 := graph.height(best, graph.e_s0[best])
-				var cn := maxi(2, int(LaneGraph.bezier_length(c) / STEP))
-				for k in range(1, cn):
-					var q := LaneGraph.bezier(c, float(k) / cn)
-					pts.append(Vector3(q.x, lerpf(hy, hy2, float(k) / cn), q.y))
-					edges.append(best)
-				lane = j
-			prev = best
-			var off := graph.lane_offset(best, lane)
-			var s := graph.e_s0[best]
-			while s < graph.e_s1[best]:
-				var q := graph.point_at(best, s, off)
-				pts.append(Vector3(q.x, graph.height(best, s), q.y))
-				edges.append(best)
-				s += STEP
-			n = graph.e_b[best]
+	var route := LaneDriver.through_nodes(graph, stops)
+	if route.error != "":
+		if set_a:
+			print("skip %s: %s" % [name, route.error])
+		else:
+			_fail_build("%s: %s" % [name, route.error])
+		return
+	var pts := route.points
 	if pts.size() < 4:
 		_fail_build("%s: route under %d points" % [name, pts.size()])
 		return
@@ -578,7 +580,7 @@ func _add_route(name: String, stops: PackedInt32Array, cruise: float) -> void:
 	if verbose:
 		for i in range(0, pts.size(), 5):
 			print("   route %s point %d: %.1f, %.1f, %.1f" % [name, i, pts[i].x, pts[i].z, pts[i].y])
-	routes.append({"name": name, "pts": pts, "cruise": cruise, "len": length, "edges": edges})
+	routes.append({"name": name, "pts": pts, "cruise": cruise, "len": length, "edges": route.edges})
 
 
 func _next() -> bool:
@@ -590,6 +592,7 @@ func _next() -> bool:
 		return false
 	var r: Dictionary = routes[_r]
 	_path = r["pts"]
+	_driver = LaneDriver.new(_path)
 	_edges = r["edges"]
 	_cruise = float(r["cruise"])
 	car = Car.new()
@@ -623,25 +626,12 @@ func _next() -> bool:
 	return true
 
 
-## The sharpest heading change (radians) over the route's next `ahead` metres from point i.
-func _bend(i: int, ahead: float) -> float:
-	var worst := 0.0
-	var steps := int(ahead / STEP)
-	var j0 := mini(i + 1, _path.size() - 1)
-	var d0 := Vector2(_path[j0].x - _path[i].x, _path[j0].z - _path[i].z)
-	for k in range(2, steps):
-		var j := i + k
-		if j + 1 >= _path.size():
-			break
-		var d := Vector2(_path[j + 1].x - _path[j].x, _path[j + 1].z - _path[j].z)
-		if d.length() > 0.01 and d0.length() > 0.01:
-			worst = maxf(worst, absf(d0.angle_to(d)))
-	return worst
-
-
 func _physics_process(dt: float) -> bool:
 	_frames += 1
 	if _frames < 3 or _over:
+		return false
+	if _recovery:
+		_recovery_step(dt)
 		return false
 	if wander:
 		_wander_step(dt)
@@ -652,15 +642,10 @@ func _physics_process(dt: float) -> bool:
 		return false
 	_t += dt
 	var p := car.global_position
-	# Progress: the nearest route point a little way on from the last one.
-	var best := _idx
-	var best_d := INF
-	for j in range(_idx, mini(_idx + 20, _path.size())):
-		var dd := Vector2(_path[j].x - p.x, _path[j].z - p.z).length()
-		if dd < best_d:
-			best_d = dd
-			best = j
-	_idx = best
+	_driver.index = _idx
+	_driver.track(p)
+	_idx = _driver.index
+	var best_d := _driver.offset
 	var v := Vector2(car.vel.x, car.vel.z).length()
 	if clog != null:
 		# Before the car's step: the collisions and the velocity its last step left (contact_log.gd).
@@ -668,22 +653,7 @@ func _physics_process(dt: float) -> bool:
 	if sloppy:
 		_drive_sloppy(dt, p, v, best_d)
 		return false
-	var look := LOOK + v * 0.3
-	var ahead := mini(_idx + int(ceil(look / STEP)), _path.size() - 1)
-	var aim := _path[ahead] - p
-	aim.y = 0.0
-	# Grounded brakes at ~1.1 g, not 3 g: a careful driver looks a stopping distance further on.
-	var bend := _bend(_idx, BEND_AHEAD + v + (v * v / 18.0 if car.weighty else 0.0))
-	var want := _bend_speed(bend, _cruise)
-	if car.weighty:
-		# Grounded turns with ~1.2 g at most: no faster than 80 % of that grip allows on the bend's radius.
-		var reach := BEND_AHEAD + v
-		var curve := _bend(_idx, reach)
-		if curve > 0.02:
-			want = minf(want, maxf(6.0, sqrt(0.8 * car.turn_pull * reach / curve)))
-	car.target_dir = aim.normalized() if aim.length() > 0.5 else Vector3.ZERO
-	car.throttle = clampf(want / car.top_speed(), 0.0, 1.0)
-	car.braking = v > want + 4.0
+	var want := _driver.drive(car, v, _cruise, 0.0, dt)
 	# Findings.
 	_stalled = _stalled + dt if v < STALL and _t > 2.0 else 0.0
 	if _stalled > _worst:
@@ -691,7 +661,7 @@ func _physics_process(dt: float) -> bool:
 		_worst_at = p
 	if links:
 		# Off the curve itself, not off its nearest point (they lie STEP m apart).
-		for j in [best - 1, best]:
+		for j in [_idx - 1, _idx]:
 			if j >= 0 and j + 1 < _path.size():
 				var a2 := Vector2(_path[j].x, _path[j].z)
 				var b2 := Vector2(_path[j + 1].x, _path[j + 1].z)
@@ -750,19 +720,146 @@ func _physics_process(dt: float) -> bool:
 	return false
 
 
-## The careful driver's speed for the sharpest bend ahead (rad), at most `cruise`.
-func _bend_speed(bend: float, cruise: float) -> float:
-	if bend > deg_to_rad(70.0):
-		return 6.0
-	if bend > deg_to_rad(40.0):
-		return 9.0
-	if bend > deg_to_rad(20.0):
-		return minf(cruise, 14.0)
-	return cruise
-
-
 ## The contact log's street: the route's own edge at the car's progress (its name and limit), so the
 ## km and the contacts of a street count the same metres.
+func _recovery_start(hard: bool, side: float, corner: bool) -> void:
+	_recovery_root = Node3D.new()
+	root.add_child(_recovery_root)
+	var end := 1.0 if corner else 20.0
+	_recovery_lines = PackedVector2Array([Vector2(-20, 0), Vector2(end, 0)])
+	if corner:
+		_recovery_lines.append_array(PackedVector2Array([Vector2(end, 0), Vector2(end, -6)]))
+	var segments := PackedFloat64Array()
+	var ids := PackedStringArray()
+	var kinds := PackedStringArray()
+	var mats := PackedStringArray()
+	var panels := PackedInt32Array()
+	var tiers := PackedByteArray()
+	for i in range(0, _recovery_lines.size(), 2):
+		var a: Vector2 = _recovery_lines[i]
+		var b: Vector2 = _recovery_lines[i + 1]
+		var length := a.distance_to(b)
+		if hard:
+			var wall := StaticBody3D.new()
+			wall.set_meta(&"solid", &"wall")
+			var shape := CollisionShape3D.new()
+			var box_shape := BoxShape3D.new()
+			box_shape.size = Vector3(length, 1.6, 0.10)
+			shape.shape = box_shape
+			wall.add_child(shape)
+			var mid := (a + b) * 0.5
+			wall.position = Vector3(mid.x, 0.8, mid.y)
+			wall.rotation.y = -(b - a).angle()
+			_recovery_root.add_child(wall)
+		else:
+			segments.append_array(PackedFloat64Array([ids.size(), a.x, a.y, b.x, b.y, 0, 0, 0.05, 1.6, 0, 1]))
+			ids.append("recovery-%d" % i)
+			kinds.append("fence")
+			mats.append("metal")
+			panels.append(ceili(length / CityBarriers.PANEL))
+			tiers.append(CityBarriers.BarrierRules.Tier.LIGHT)
+	_recovery_soft = RecoverySoft.new()
+	_recovery_root.add_child(_recovery_soft)
+	if not hard:
+		_recovery_root.set_meta(&"soft", {"ids": ids, "kinds": kinds, "mats": mats, "panels": panels,
+				"segs": segments, "tiers": tiers})
+		_recovery_soft.add_sector(_recovery_root)
+		_recovery_soft.broke.connect(func(_id: String, _panel: int, _kind: StringName, _at: Vector3, _dir: Vector3, _speed: float) -> void:
+			if _recovery_damage < 0:
+				_recovery_damage = _frames)
+	car = Car.new()
+	car.collide = collide
+	if handling >= 0:
+		car.set_handling(handling)
+	var dir := Vector3(0.8, 0, -0.6 * side)
+	car.position = Vector3(-6.0 if corner else 0.0, 0.0, 3.5 * side)
+	car.rotation.y = atan2(-dir.x, -dir.z)
+	car.vel = dir * 9.0
+	car.target_dir = dir
+	car.throttle = 0.5
+	_recovery_root.add_child(car)
+	_recovery_soft.car = car
+	_recovery_prev = car.global_transform
+	_recovery_age = 0.0
+	_recovery_contact = -1
+	_recovery_damage = -1
+	_recovery_hold = 0.0
+	_recovery_worst = 0.0
+	_recovery_release = INF
+	_recovery_crossed = false
+
+
+func _recovery_step(dt: float) -> void:
+	var hard := _recovery_case % 2 == 1
+	var side := -1.0 if _recovery_case in [2, 3] else 1.0
+	var corner := _recovery_case >= 4
+	if car == null:
+		_recovery_start(hard, side, corner)
+		return
+	# SceneTree observes the car and the priority-100 soft sweep from the preceding physics tick.
+	_recovery_age += dt
+	var p := car.global_position
+	var previous := _recovery_prev.origin
+	if _recovery_contact < 0:
+		var contact := hard and car.get_slide_collision_count() > 0
+		if not hard:
+			var hull := SoftThings.swept_hull(_recovery_prev, car.global_transform, SoftThings.HALF)
+			for i in range(0, _recovery_lines.size(), 2):
+				if SoftThings.clip(_recovery_lines[i], _recovery_lines[i + 1], hull).x >= 0.0:
+					contact = true
+					break
+		if contact:
+			_recovery_contact = _frames - 1
+			_recovery_contact_age = _recovery_age
+			_recovery_contact_pos = p
+			if hard:
+				car.target_dir = Vector3(1, 0, 0.18 * side).normalized()
+	_recovery_prev = car.global_transform
+	if _recovery_contact >= 0:
+		var elapsed := _recovery_age - _recovery_contact_age
+		var moved := Vector2(p.x - previous.x, p.z - previous.z).length()
+		_recovery_hold = _recovery_hold + dt if moved < 0.001 else 0.0
+		_recovery_worst = maxf(_recovery_worst, _recovery_hold)
+		if hard:
+			if absf(p.x - _recovery_contact_pos.x) >= RECOVERY_MOVE or (p.z - _recovery_contact_pos.z) * side >= RECOVERY_MOVE:
+				_recovery_release = minf(_recovery_release, elapsed)
+	var end: Vector2 = _recovery_lines[1]
+	var on_line := p.x >= -20.0 and p.x <= end.x
+	if on_line and p.z * side < -0.05:
+		_recovery_crossed = true
+	if hard and corner and (previous.x - 1.0) * (p.x - 1.0) < 0.0:
+		var cross_z := lerpf(previous.z, p.z, (1.0 - previous.x) / (p.x - previous.x))
+		if cross_z > -6.0 and cross_z < 0.0:
+			_recovery_crossed = true
+	if _recovery_age < 1.6:
+		return
+	var delay := _recovery_damage - _recovery_contact
+	var ok := _recovery_contact >= 0
+	if hard:
+		ok = ok and not _recovery_crossed and _recovery_release <= RECOVERY_LIMIT + 0.000001 and _recovery_damage < 0
+	else:
+		ok = ok and _recovery_crossed and delay >= 0 and delay <= 1 and _recovery_worst <= RECOVERY_LIMIT + 0.000001
+	var name := "corner" if corner else "straight side %+d" % int(side)
+	print("fence recovery %s %s: %s, contact %d, crossed %s, damage delay %s, worst hold %.1f ms, hard recovery %.1f ms"
+			% [name, "hard" if hard else "soft", "OK" if ok else "FAIL", _recovery_contact,
+			str(_recovery_crossed), str(delay) if _recovery_damage >= 0 else "none", _recovery_worst * 1000.0,
+			_recovery_release * 1000.0])
+	if not ok:
+		_failures += 1
+	_recovery_samples.append_array(_recovery_soft.samples)
+	_recovery_root.queue_free()
+	car = null
+	_recovery_case += 1
+	if _recovery_case == 6:
+		_recovery_samples.sort()
+		var n := _recovery_samples.size()
+		if n > 0:
+			print("fence recovery: %d sweeps, median %d us, p95 %d us" % [n,
+					_recovery_samples[ceili(n * 0.50) - 1], _recovery_samples[ceili(n * 0.95) - 1]])
+		_over = true
+		quit(0 if _failures == 0 else 1)
+
+
 func _street_at(_x: float, _z: float) -> Array:
 	if _edges.is_empty():
 		return ["", 0.0]
@@ -817,7 +914,7 @@ func _drive_sloppy(dt: float, p: Vector3, v: float, off_now: float) -> void:
 	aim = aim.rotated(deg_to_rad(SLOPPY_HEAD) * _noise(_rng_head, SLOPPY_HEAD_KNOT, d))
 	var e := _edges[clampi(_idx, 0, _edges.size() - 1)]
 	var limit := graph.e_speed[e] if graph.e_speed[e] > 1.0 else 13.9
-	var want := _bend_speed(_bend(_idx, SLOPPY_LATE), SLOPPY_PACE * limit)
+	var want := LaneDriver.bend_speed(_driver.bend(_idx, SLOPPY_LATE), SLOPPY_PACE * limit)
 	_react -= dt
 	if _react <= 0.0:
 		_react = SLOPPY_REACT

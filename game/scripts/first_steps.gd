@@ -84,9 +84,12 @@ static func from_facts(f: Dictionary) -> Array[String]:
 
 
 ## The steps an existing save already shows (its jobs by kind, the ladder), for the quiet ticks at
-## the start: `jobs` and `ladder` as wallet.gd keeps them.
-static func from_wallet(jobs: Dictionary, ladder: Dictionary) -> Array[String]:
+## the start: `jobs` and `ladder` as wallet.gd keeps them; `bought` (a car, a part, a look or the
+## nitro bought, which only Mirek's garage sells) ticks the garage: a save from before the step, or
+## one whose visit was lost, kept it "left" and drew the "what next?" arrow there for good.
+static func from_wallet(jobs: Dictionary, ladder: Dictionary, bought := false) -> Array[String]:
 	return from_facts({
+		"garage": bought,
 		"kebab": int(jobs.get("kebab", 0)) > 0,
 		"ride": int(jobs.get("podwozka", 0)) > 0,
 		"race": int(jobs.get("race", 0)) > 0 or not ladder.is_empty(),

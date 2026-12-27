@@ -55,8 +55,11 @@ extends Node3D
 ## more than ACTIVE_R m from the view's focus have no figures at all. The logic ticks at 2 Hz.
 ## The rules are static functions (check_crowds.gd runs them on synthetic clocks).
 
+const Exposure := preload("res://scripts/street_exposure.gd")
+const NorblinLife := preload("res://scripts/norblin_life.gd")
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
+const WalkerIndex := preload("res://scripts/walker_index.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
 const Zaglebie := preload("res://scripts/zaglebie.gd")
@@ -90,7 +93,10 @@ const POLICE_GAP := 45.0
 const FOOT_REACH := 40.0
 ## The steps' crowd at its peak (F, 2026-11-19: the whole 195 m band, was 80 on a shore-distance fan).
 const STEPS_MAX := 180
-const STEPS_KEYS := ["schodki_wisla", "schodki_wisla_w"]
+## Punkt widokowy's seat flights and the Patton quay steps (2026-12-11, F: people sitting on the stairs)
+## share the band's sitters.
+const STEPS_KEYS := ["schodki_wisla", "schodki_wisla_w", "pw_steps", "pw_steps_se", "pw_steps_k", "pw_quay_steps", "pw_quay_low",
+		"bs_w_rows", "bs_m_rows", "bs_s_rows"]
 ## Kładka Abakanowicz (F, 2026-11-20: "people sit there like on the steps"): the footbridge's seated
 ## bays and its railing (Landmarks.kladka_plan), kind `kladka`, two sites (the Powiśle half and the Praga
 ## half: the bridge is 450 m long, so each half comes up within ACTIVE_R of its own middle). The most each half shows at its peak, on
@@ -117,9 +123,9 @@ const KLADKA_SPLIT := 250.0
 const KLADKA_MAX := {"kladka_w": 90, "kladka_e": 50}
 ## Phase D (2026-11-19, F: "the terraces and barges are empty"): the boulevard bars' guests, kind `bar`
 ## (landmarks river.gd `bulwar_bar_plans`: the seats the Phase C builders lay). The most each site
-## shows at its peak, staff included (the plan's seats are more; the rest stay empty): in all 218.
+## shows at its peak, staff included (the plan's seats are more; the rest stay empty): in all 258.
 ## `barge` ones are busier on a Friday and Saturday night. The sums go to check_crowds.gd.
-const BAR_MAX := {"palomka": 28, "zachodni_brzezek": 36, "barka_nowa_falka": 50, "barka_zanurzenie": 14, "barka_wirek": 14,
+const BAR_MAX := {"palomka": 28, "boskajola": 30, "zachodni_brzezek": 36, "bella_italia": 40, "barka_nowa_falka": 50, "barka_zanurzenie": 14, "barka_wirek": 14,
 		"barka_kalmar": 26, "barka_barkas": 22, "plyta_0": 12, "plyta_1": 8, "plyta_2": 8}
 const BAR_BARGES := ["barka_nowa_falka", "barka_zanurzenie", "barka_wirek", "barka_kalmar", "barka_barkas"]
 ## The staff's shirts (a black apron and a white shirt) and what they carry nothing of.
@@ -160,7 +166,7 @@ const DECKS := {
 	# The University Library's lookout (F, 2026-11-20): people at the railing of the steel drum on
 	# the round corner at Lipowa, landmarks.gd `_buw_rotunda` (18.3 m: the 15 m deck and the floor's
 	# 3.3 m over it); the roof garden's hours, 8-20 (*guess*).
-	"buw_lookout": {"at": Vector2(156.73, -945.31), "max": 8, "open": 8.0, "close": 20.0,
+	"buw_lookout": {"at": Vector2(156.73, -945.31), "max": 12, "open": 8.0, "close": 20.0,
 			"half": 1.9, "axis": Vector2(0.207, -0.978), "up": 18.35, "gap": 0.95},
 }
 const ROOF_MAX := 16
@@ -327,7 +333,7 @@ const PLAN_C_ID := "plan_c"
 ## yard), most people, radius to look for footways (m)]. A spot that finds no footway puts its
 ## people in a loose spiral round the point.
 const CHILL := {
-	"chill_norblin": [Vector2(-2236.0, 204.0), 30, 34.0],  # the court's mouth on the glass street (photo report)
+	"chill_norblin": [Vector2(-2214.9, 211.2), 14, 9.0],  # the machine square, open ground (norblin_life.gd's gardens hold the rest)
 	"chill_browary": [Vector2(-2503.0, -100.0), 36, 36.0],
 	"chill_koszyki": [Vector2(-884.0, 1266.0), 30, 30.0],
 	"chill_elektrownia": [Vector2(241.0, -704.0), 34, 32.0],  # 2026-11-13: the setts plaza by Dobra (the model's rebuild)
@@ -391,6 +397,16 @@ const NOWY_SWIAT := {
 	"chill_nowy_2": [Vector2(-380.0, -331.0), 12, 20.0],
 	"chill_nowy_3": [Vector2(-386.0, -231.0), 10, 20.0],
 	"chill_nowy_4": [Vector2(-356.0, -72.0), 12, 22.0],
+}
+## Nowy Świat at night (F, 2026-12-18, the late-night rainy reel): people with a glass and a cigarette
+## on the pavement outside the Pijalnia bar front at no. 19 (Pałac Kossakowskich) and the bars either
+## side of it, on the `pub` curve (fullest 22-01). Muted clothes (`MUTED`): the Warsaw way, greys,
+## navy, olive and black, no party colours. id -> [spot (the pavement 3 m out of the palace's street
+## face, game coordinates), most people, radius]. The same machinery as NOWOGRODZKA.
+const NOWY_SWIAT_NIGHT := {
+	"pub_nowy_pijalnia": [Vector2(-274.6, 186.5), 12, 9.0],
+	"pub_nowy_gate": [Vector2(-266.0, 122.0), 8, 10.0],
+	"pub_nowy_north": [Vector2(-279.0, 160.0), 6, 8.0],
 }
 ## Nowogrodzka's bar strip (street-by-street, 2026-11-03): people with a glass and a cigarette on
 ## the pavement in front of the bars between Marszałkowska and Bracka, on the `pub` curve (a few
@@ -461,11 +477,10 @@ const MAZOWIECKA := {
 	"club_maz_bank": [Vector2(-751.0, -460.0), 12, 12.0],
 	"club_maz_lombard": [Vector2(-760.0, -497.0), 10, 10.0],
 }
-## SOWA CLUB and CITY 25 (F's photos, 2026-11-06; landmarks.gd `_build_sowa`): night owls on the
-## pavement in front of the neon pavilion's terrace on Al. Jerozolimskie, on the `club` curve like
-## MAZOWIECKA, with their own lines (`sowa_club`, `talk`). id -> [spot, most people, radius].
+## Night owls on the lawn-side pavement at SOWA CLUB's west door, on the `club` curve
+## like MAZOWIECKA, with their own lines (`sowa_club`, `talk`). id -> [spot, most people, radius].
 const SOWA := {
-	"club_sowa": [Vector2(56.6, 134.2), 10, 4.5],
+	"club_sowa": [Vector2(-83.7, 160.4), 10, 4.5],
 }
 ## The pub crowd's weekday factor *guess*, Monday first, by the night's day (01:00 Saturday is
 ## Friday's night): milder than the clubs', the strip is never empty after work.
@@ -528,6 +543,13 @@ const COATS := ["#1f1f22", "#1c2230", "#2b2c2f", "#3a3b3f", "#c9a23a", "#e8e4d8"
 const ZAKWAS_TAG := "zag_rozen"
 const ZAKWAS_ID := "trend_zakwas"
 const ZAKWAS_MAX := 18
+## SYRENKA, the ice-cream café in the Wybrzeże block (F, 2026-12-11, v4 pin 4; leszczynska.gd
+## `_wk_a_lodziarnia`): a trend-style queue along the block's front from its hatch (shared.gd
+## WK_LODY_GATE), under the awning (WK_LODY_OUT_M out from the wall). Open 11:00-22:00; a summer evening
+## is its busiest (WK_LODY_MAX at 17-21), a winter one 2 and nobody in the rain.
+const WK_LODY_ID := "wk_syrenka"
+const WK_LODY_MAX := 10
+const WK_LODY_OUT_M := 1.0
 ## KRINGULA PIZZA (F's list of ideas #6, 2026-11-02; a parody of the Neapolitan pizzeria Warsaw
 ## queues for): the hype shop, open 12:00-23:00, never under 24 in the line, 40 at the Friday and
 ## Saturday dinner hours and on a Sunday afternoon; tag "kringula" (ecstatic fans, placeholder copy,
@@ -598,6 +620,8 @@ const STEPS_HOURS := [[10.0, 0.1], [14.0, 0.3], [18.0, 0.6], [23.0, 0.7], [25.0,
 ## The queue's and the dawn crowd's blacks; the steps' and the square's colours (pedestrians').
 const DARK := ["#1f1f22", "#2b2c2f", "#33302e", "#25272d", "#3a3b3f", "#1c2230", "#2a2433"]
 const BRIGHT := ["#d8432f", "#2f6fb5", "#e0b23a", "#3b8f5a", "#f2efe8", "#7a4fa8", "#e57aa0", "#c96b2c", "#5aa9c9", "#e8e4d8"]
+## Night clothes of the muted crowds (`"muted": true` sites): what Warsaw wears after dark, not the party colours.
+const MUTED := ["#2b2c2f", "#3a3b3f", "#1c2230", "#4a4f57", "#5a5d5a", "#6b6a5a", "#7a6a55", "#5b3b3f", "#8a8579", "#d9d5c9", "#2f3d3a"]
 const OFFICER_SHIRT := Color("#e8f23a")
 const OFFICER_TROUSERS := 0.1
 const BOUNCER_SHIRT := Color("#141416")
@@ -649,6 +673,9 @@ var paint: Callable
 var egg: Callable
 ## --crowd=: 0 none (this node isn't built), 1 normal, 2 double; the Low tier halves it.
 var amount := 1.0
+## The Powiśle take fills the stage, terrace and café tables regardless of time or weather.
+var _powisle_reel: bool
+const PowisleTerrace := preload("res://scripts/promo_powisle_terrace.gd")
 ## The weather (main.gd's Weather): in the rain every figure carries an umbrella (Models.umbrella_twin).
 var weather: Node
 ## City-life satire #1: the car meet's crowd (main.gd: off with --loud=0).
@@ -667,6 +694,13 @@ var by_id := {}
 ## The dawn crowd: its routes (after the worker thread) and walkers.
 var routes: Array[Dictionary] = []
 var walkers: Array[Dictionary] = []
+var _walker_index: WalkerIndex
+var _cut_corridor: Callable
+var _site_index_dirty := false
+var _sites_wanted := true
+## The sites holding a slot for a committed racer ({site id: true}); the tick re-places only them.
+var _held_sites := {}
+var _walkers_restarted := false
 var dawn_on := false
 ## The office crowd (2026-11-02): its routes, whether it is out, and which crowd the walkers are
 ## ("", "dawn" or "office"; `routes` stay the dawn's).
@@ -707,6 +741,9 @@ var _props_buf := PackedFloat32Array()
 var props_shown := 0
 ## The footways near the crowds: {pts: PackedVector2Array, dk: int, w: float, k: String}.
 var _foot: Array[Dictionary] = []
+## The same by place: a cell of FOOT_CELL m -> the indices of the footways whose box touches it.
+var _foot_cells := {}
+const FOOT_CELL := 64.0
 var _route_task := -1
 var _route_out: Array = []
 var _route_in := {}
@@ -940,7 +977,7 @@ static func deck_level(hour: float, weekday: int, month: int, rain: bool, open: 
 static func deck_count(max_n: int, hour: float, weekday: int, month: int, rain: bool, open: float, close: float, k := 1.0) -> int:
 	return roundi(max_n * k * deck_level(hour, weekday, month, rain, open, close))
 ## The office crowd's level 0..1: working days only, three waves (the morning rush 7-10, lunch
-## 11:30-14, the evening rush 16-19, all *guesses*); weekends are empty; rain thins it to 0.7
+## 11-14 starting with coffee breaks, the evening rush 16-19, all *guesses*); rain thins it to 0.7
 ## (umbrellas, taxis).
 static func office_level(hour: float, weekday: int, rain: bool) -> float:
 	if weekday > 5:
@@ -949,6 +986,8 @@ static func office_level(hour: float, weekday: int, rain: bool) -> float:
 	var v := 0.0
 	if h >= 7.0 and h < 10.0:
 		v = 1.0 if h >= 8.0 and h < 9.5 else 0.6
+	elif h >= 11.0 and h < 11.5:
+		v = 0.25
 	elif h >= 11.5 and h < 14.0:
 		v = 0.8 if h >= 12.0 and h < 13.5 else 0.4
 	elif h >= 16.0 and h < 19.0:
@@ -972,11 +1011,14 @@ static func office_tag(hour: float, rain: bool) -> String:
 	return "evening"
 
 
-## Marszałkowska's tram platforms: the commute curve, a weekend (Sat 0.6, Sun 0.4) and rain
-## (people wait, so the platforms fill: x1.2, capped at 1).
-static func stop_level(hour: float, weekday: int, rain: bool) -> float:
+## Tram platforms: the commute curve, a weekend (Sat 0.6, Sun 0.4) and rain (people wait, so the
+## platforms fill: x1.2, capped at 1). `marsz`: Marszałkowska's own platforms also keep a busier
+## weekday 11:00 hour (S3, the game's opening hour); every other platform keeps the plain curve.
+static func stop_level(hour: float, weekday: int, rain: bool, marsz := false) -> float:
 	var w := 1.0 if weekday <= 5 else (0.6 if weekday == 6 else 0.4)
-	return minf(curve_at("commute", hour) * w * (1.2 if rain else 1.0), 1.0)
+	var late := marsz and weekday <= 5 and floori(fposmod(hour, 24.0)) == 11
+	var level := 0.5 if late else curve_at("commute", hour)
+	return minf(level * w * (1.2 if rain else 1.0), 1.0)
 
 
 ## A polygon's area (m², flat x, z pairs).
@@ -1045,6 +1087,18 @@ static func milk_queue(hour: float, weekday: int) -> Array:
 	if hour >= 12.0 and hour < 15.0:
 		return [MILK_MAX if weekday < 6 else MILK_MAX * 2 / 3, "kolejka"]
 	return [10, "kolejka"]
+
+
+## SYRENKA's line now: [people, "lody"]. 11:00-22:00; summer (May-Sep) afternoons 6, 17:00-21:00 the full
+## WK_LODY_MAX, a weekend afternoon too; October-April 2; nobody in the rain.
+static func lody_queue(hour: float, weekday: int, month: int, rain: bool) -> Array:
+	if rain or hour < 11.0 or hour >= 22.0:
+		return [0, ""]
+	if month < 5 or month > 9:
+		return [2, "lody"]
+	if (hour >= 17.0 and hour < 21.0) or (weekday >= 6 and hour >= 13.0):
+		return [WK_LODY_MAX, "lody"]
+	return [6, "lody"]
 
 
 ## ZAKWAS I ROŻEN's line now: [people, "zakwas"]. 12:00-24:00; see ZAKWAS_MAX.
@@ -1251,10 +1305,21 @@ static func door_egg(site: String, paint_id: String) -> String:
 
 # --- setup ---------------------------------------------------------------------------------
 
+## Only the Powiśle reel asks the club's two sites to fill up for the whole take.
+func _init(powisle_reel := false) -> void:
+	_powisle_reel = powisle_reel
+
+
 ## The sites at the notebook's resolved places (notebook.gd `places`, each with `at`), the
 ## footways near them from the map data (`paths`), the dawn crowd's destinations (`pois` kebab,
 ## `platforms`). Builds no figures: they come with the first tick near each crowd.
 func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
+	var traffic := on_screen.get_object()
+	if traffic != null and "walker_index" in traffic:
+		_walker_index = traffic.get("walker_index") as WalkerIndex
+		_walker_index.add_publisher(_publish_now)
+		if traffic.has_method("cut_corridor_occupied"):
+			_cut_corridor = Callable(traffic, "cut_corridor_occupied")
 	_rng.seed = seed_value
 	var at := {}
 	for p: Dictionary in places:
@@ -1297,6 +1362,9 @@ func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
 				"at": Notebook.project(data.get("origin", [52.234, 21.024]), float(ll[0]), float(ll[1]))})
 	# The drop's queue at Vipkac's front (vipkac_drop.gd holds it while its run is on).
 	_add_site({"id": Vipkac.QUEUE_ID, "kind": "trend", "max": Vipkac.QUEUE_N, "tag": "", "at": Vipkac.queue_at()})
+	_add_site({"id": WK_LODY_ID, "kind": "trend", "max": WK_LODY_MAX, "tag": "", "at": Landmarks.WK_LODY_GATE,
+			"gate": Landmarks.WK_LODY_GATE, "along": -Landmarks.WK_LODY_ALONG, "out": Landmarks.WK_LODY_OUT,
+			"out_m": WK_LODY_OUT_M, "start": 1.6})
 	var zak: Dictionary = Zaglebie.shop(ZAKWAS_TAG)
 	if not zak.is_empty():
 		var zl: Array = zak["ll"]
@@ -1317,8 +1385,34 @@ func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
 		_add_site({"id": VIEW_DJ_ID, "kind": "view_dj", "at": view["centre"], "max": 1 + (vl["dancers"] as Array).size(),
 				"plan": view})
 	var jazz := Landmarks.powisle_jazz_plan()
+	var extra := 0
+	if _powisle_reel:
+		var terrace := PowisleTerrace.new(data)
+		var seating := terrace.seats()
+		jazz["seats"] = []  # The reel draws the seated guests in its furniture mesh.
+		jazz["chairs"] = []
+		jazz["standing"] = []
+		var chairs := terrace.deckchairs(powisle_dance_point(jazz))
+		var audience := terrace.audience(jazz, chairs, seating["tables"])
+		var standing: Array = []
+		var ground := 0
+		var barrier := 0
+		var reclining := 0
+		for guest: Array in audience:
+			if guest.size() > 4:
+				barrier += 1
+			elif bool(guest[3]):
+				ground += 1
+			else:
+				standing.append(guest)
+		jazz["reel_audience"] = standing
+		extra = standing.size()
+		for i in chairs.size():
+			reclining += int(PowisleTerrace.chair_occupied(i))
+		print("powisle terrace: %d standing, %d ground, %d barrier, %d table, %d reclining (%d chairs), %d band" %
+				[extra, ground, barrier, (seating["seats"] as Array).size(), reclining, chairs.size(), JAZZ_BAND])
 	_add_site({"id": JAZZ_ID, "kind": "jazz", "at": jazz["centre"], "max": JAZZ_BAND + (jazz["chairs"] as Array).size()
-			+ (jazz["standing"] as Array).size(), "plan": jazz})
+			+ (jazz["standing"] as Array).size() + extra, "plan": jazz})
 	_add_site({"id": JAZZ_CAFE_ID, "kind": "jazz_cafe", "at": Landmarks.POW_LOW_C, "max": (jazz["seats"] as Array).size(), "plan": jazz})
 	var l26 := Landmarks.level26_plan(data)
 	if not l26.is_empty():
@@ -1352,13 +1446,19 @@ func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
 	yards.merge(NOWY_SWIAT)
 	for cid: String in yards:
 		var cs: Array = yards[cid]
-		_add_site({"id": cid, "kind": "chill", "at": cs[0], "max": int(cs[1]), "radius": float(cs[2])})
+		var yard := {"id": cid, "kind": "chill", "at": cs[0], "max": int(cs[1]), "radius": float(cs[2])}
+		if cid == "chill_norblin":
+			yard["talk"] = "norblin"
+		_add_site(yard)
 	for qid: String in PORT_PRASKI:
 		var qs: Array = PORT_PRASKI[qid]
 		_add_site({"id": qid, "kind": "chill", "at": qs[0], "max": int(qs[1]), "radius": float(qs[2]), "talk": "port_praski"})
 	for pid: String in NOWOGRODZKA:
 		var ps: Array = NOWOGRODZKA[pid]
 		_add_site({"id": pid, "kind": "chill", "pub": true, "sit": false, "at": ps[0], "max": int(ps[1]), "radius": float(ps[2])})
+	for pid: String in NOWY_SWIAT_NIGHT:
+		var ns: Array = NOWY_SWIAT_NIGHT[pid]
+		_add_site({"id": pid, "kind": "chill", "pub": true, "sit": false, "muted": true, "at": ns[0], "max": int(ns[1]), "radius": float(ns[2])})
 	for pid: String in WIECHA_NIGHT:
 		var ws: Array = WIECHA_NIGHT[pid]
 		_add_site({"id": pid, "kind": "chill", "pub": true, "sit": false, "at": ws[0], "max": int(ws[1]), "radius": float(ws[2])})
@@ -1401,6 +1501,10 @@ func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
 		var total := (bp["seats"] as Array).size() + (bp["standing"] as Array).size() + (bp["staff"] as Array).size()
 		_add_site({"id": bid, "kind": "bar", "at": bp["centre"], "max": mini(total, int(BAR_MAX[bid])), "plan": bp,
 				"barge": bid in BAR_BARGES})
+	# Fabryka Norblina's gardens (F, 2026-12-22): norblin_lane.gd's tables, the same plan.
+	var works := NorblinLife.plans(ground)
+	for nid: String in works:
+		_add_site({"id": nid, "kind": "bar", "at": works[nid]["centre"], "max": int(works[nid]["max"]), "plan": works[nid], "barge": false})
 	for uid: String in CAMPUS:
 		var us: Array = CAMPUS[uid]
 		_add_site({"id": uid, "kind": "chill", "campus": true, "at": us[0], "max": int(us[1]), "radius": float(us[2]),
@@ -1842,13 +1946,41 @@ func _scan_paths(data: Dictionary, from: Array, ends: Array) -> void:
 		for i in n:
 			pts.append(Vector2(float(flat[i * 2]), float(flat[i * 2 + 1])))
 		_foot.append({"pts": pts, "dk": int(p.get("dk", -1)), "w": float(p.get("w", 2.0)), "k": k})
+		var box := MapBuilderData._poly_box(pts)
+		for x in range(floori(box.position.x / FOOT_CELL), floori(box.end.x / FOOT_CELL) + 1):
+			for z in range(floori(box.position.y / FOOT_CELL), floori(box.end.y / FOOT_CELL) + 1):
+				var c := Vector2i(x, z)
+				if not _foot_cells.has(c):
+					_foot_cells[c] = []
+				(_foot_cells[c] as Array).append(_foot.size() - 1)
+
+
+## The footways with a part maybe within `reach` of `p` (every one that has one), in `_foot`'s order.
+func _foot_near(p: Vector2, reach: float) -> Array:
+	var found := {}
+	for x in range(floori((p.x - reach) / FOOT_CELL), floori((p.x + reach) / FOOT_CELL) + 1):
+		for z in range(floori((p.y - reach) / FOOT_CELL), floori((p.y + reach) / FOOT_CELL) + 1):
+			for i: int in _foot_cells.get(Vector2i(x, z), []):
+				found[i] = true
+	var out := found.keys()
+	out.sort()
+	return out
+
+
+## Somebody of a site (a queue, a café, a stop) stands within `reach` m of `at`, drawn now or not.
+func standing_near(at: Vector3, reach: float) -> bool:
+	for s in sites:
+		for f: Array in s["inst"]:
+			if (f[0] as Vector3).distance_squared_to(at) < reach * reach:
+				return true
+	return false
 
 
 ## The footway point nearest `p` within `reach`: [path index, segment, the point], or [].
 func nearest_foot(p: Vector2, reach: float) -> Array:
 	var best: Array = []
 	var best_d := reach
-	for i in _foot.size():
+	for i: int in _foot_near(p, reach):
 		var f: Dictionary = _foot[i]
 		if f["k"] != "foot" or int(f["dk"]) >= 0:
 			continue
@@ -1930,9 +2062,11 @@ func _place_gate(s: Dictionary) -> void:
 	var out := Vector2(-along.y, along.x)
 	if out.dot(Vector2(0.327, 0.945)) < 0.0 and str(s["id"]) == "smola":
 		out = -out
+	if s.has("out"):
+		out = s["out"]  # a gate that says which way is the street (SYRENKA: the along runs the other way)
 	var line := PackedVector2Array()
 	for k in int(s["max"]) * 2 + 2:
-		line.append(gate + out * SMOLA_OUT + along * (2.2 + k * QUEUE_GAP))
+		line.append(gate + out * float(s.get("out_m", SMOLA_OUT)) + along * (float(s.get("start", 2.2)) + k * QUEUE_GAP))
 	s["door"] = gate + out * 0.6
 	s["out"] = out
 	s["line"] = line
@@ -1998,7 +2132,9 @@ func _place_steps(s: Dictionary) -> void:
 			var slot := {"p": st[0], "pose": SIT, "yaw": float(st[1]), "shirt": BRIGHT[rng.randi() % BRIGHT.size()]}
 			if not stair.is_empty():
 				slot["y"] = lerpf(float(stair["ha"]), float(stair["hb"]), float(st[2]) / float(n))
-			var gid := int(st[3]) + (0 if first else 100000)
+			# Each band its own id range: two bands' groups shared ids (the props and the mandat's target took
+			# them as one group) once more than two bands sat people.
+			var gid := int(st[3]) + 100000 * STEPS_KEYS.find(key)
 			slot["gid"] = gid
 			slot["row"] = int(st[2])
 			if not by_group.has(gid):
@@ -2126,7 +2262,11 @@ func _place_square(s: Dictionary) -> void:
 	var office := str(s["kind"]) == "office"
 	# First scene item 6: the street's standers at the kiosk and on the paving don't sit.
 	var chill := str(s["kind"]) == "chill" and bool(s.get("sit", true))
-	for f in _foot:
+	var muted := bool(s.get("muted", false))
+	# Only the footways in reach: every group walked the whole city's in 2.5 m steps, 2.4 s of the
+	# launch (2026-12-22).
+	for i: int in _foot_near(at, radius):
+		var f := _foot[i]
 		if f["k"] != "foot":
 			continue
 		var pts: PackedVector2Array = f["pts"]
@@ -2151,12 +2291,14 @@ func _place_square(s: Dictionary) -> void:
 			# Chilling: a third of a group sits (on a step, a kerb, the ground), the rest lean and talk.
 			var pose := SIT if chill and rng.randf() < 0.35 else STAND
 			var shirt: String = OFFICE_SHIRTS[rng.randi() % OFFICE_SHIRTS.size()] if office else BRIGHT[rng.randi() % BRIGHT.size()]
+			if muted:
+				shirt = MUTED[rng.randi() % MUTED.size()]
 			slots.append({"p": p, "pose": pose, "yaw": atan2(-(mid - p).x, -(mid - p).y), "shirt": shirt})
 	if slots.is_empty():
 		for i in cap:
 			var p := at + Vector2.from_angle(i * 2.4) * (2.0 + i * 0.3)
 			slots.append({"p": p, "pose": SIT if chill and i % 3 == 0 else STAND, "yaw": i * 1.3,
-					"shirt": OFFICE_SHIRTS[i % OFFICE_SHIRTS.size()] if office else BRIGHT[i % BRIGHT.size()]})
+					"shirt": OFFICE_SHIRTS[i % OFFICE_SHIRTS.size()] if office else (MUTED[i % MUTED.size()] if muted else BRIGHT[i % BRIGHT.size()])})
 	if office and slots.size() < cap:
 		# Few footway points in reach (a median, a kerb): the rest stand in a ring on the spot.
 		for i in cap - slots.size():
@@ -2279,6 +2421,11 @@ func _place_view(s: Dictionary) -> void:
 	s["slots"] = slots
 
 
+## The reel's couple dances in the gap between the stage and the standing audience.
+static func powisle_dance_point(plan: Dictionary) -> Vector2:
+	return (plan["centre"] as Vector2) + (plan["out"] as Vector2) * 2.5
+
+
 ## The jazz evenings (landmarks.gd powisle_jazz_plan): the band first (on the stage, the pianist
 ## and the drummer sitting), then the deck chairs' sitters and the standing audience mixed in a
 ## seeded order (so a thin evening is spread out, not only the front row); the café's sitters at
@@ -2317,6 +2464,8 @@ func _place_jazz(s: Dictionary) -> void:
 		rest.append({"p": (ch[0] as Vector2) - to * 0.1, "pose": SIT, "yaw": atan2(-to.x, -to.y), "shirt": BRIGHT[rng.randi() % BRIGHT.size()]})
 	for st: Array in plan["standing"]:
 		rest.append({"p": st[0], "pose": STAND, "yaw": float(st[1]), "shirt": BRIGHT[rng.randi() % BRIGHT.size()] if rng.randf() < 0.6 else DARK[rng.randi() % DARK.size()]})
+	for guest: Array in plan.get("reel_audience", []):
+		rest.append({"p": guest[0], "pose": STAND, "yaw": guest[1], "shirt": guest[2]})
 	var order := range(rest.size())
 	_shuffle(order, rng)
 	for j: int in order:
@@ -2546,11 +2695,6 @@ static func _ring_len(ring: Array) -> float:
 	return l
 
 
-## F's asks: whether the band is shown now (for check_crowds and the log).
-func ring_on() -> bool:
-	return _ring != null and _ring.visible
-
-
 # --- drawing -------------------------------------------------------------------------------
 
 func _build_drawing() -> void:
@@ -2719,13 +2863,51 @@ func _figures(s: Dictionary) -> Array:
 	return out
 
 
+## Keep the slot open while a racer is committed to it. Retry it at the next site tick.
+func _place_site_figures(s: Dictionary, near: bool) -> void:
+	var figures := _figures(s) if near else []
+	s["cut_held"] = false
+	_held_sites.erase(s["id"])
+	if not (_cut_corridor.is_valid() and _walker_index != null and _walker_index.wanted):
+		# No racer out (Mac bench #1573): main's plain path, no corridor test, no array compare.
+		s["inst"] = figures
+		_site_index_dirty = true
+		(_cells[s["cell"]] as Dictionary)["dirty"] = true
+		return
+	for i in range(figures.size() - 1, -1, -1):
+		if _cut_corridor.call(figures[i][0]):
+			figures.remove_at(i)
+			s["cut_held"] = true
+			_held_sites[s["id"]] = true
+	if figures != s["inst"]:
+		s["inst"] = figures
+		_site_index_dirty = true
+		(_cells[s["cell"]] as Dictionary)["dirty"] = true
+
+
+func _publish_sites() -> void:
+	if _walker_index != null and _walker_index.wanted != _sites_wanted:
+		_sites_wanted = _walker_index.wanted
+		_site_index_dirty = true  # a racer came out (or all went): publish (or clear) now
+	if not _site_index_dirty:
+		return
+	_site_index_dirty = false
+	if _walker_index != null:
+		_walker_index.clear(WalkerIndex.Layer.CROWD_SITES)
+		if not _walker_index.wanted:
+			return
+		for s in sites:
+			for f: Array in s["inst"]:
+				_walker_index.add(WalkerIndex.Layer.CROWD_SITES, f[0])
+
+
 func _ground(p: Vector2) -> Vector3:
 	return Vector3(p.x, map.deck_height(-1, p.x, p.y) if map != null else 0.0, p.y)
 
 
 ## True while it rains enough for umbrellas (the same line as the pedestrians').
 func _raining() -> bool:
-	return weather != null and int(weather.get("state")) == 1
+	return weather != null and bool(weather.raining())
 
 
 ## Phase D: writes the steps' props whose anchor sitter is there (`n` of the slots) into the one MultiMesh,
@@ -2863,6 +3045,8 @@ func tick(step: float) -> void:
 	police_on = police_time(hour, weekday)
 	var steps_lvl := 0.0
 	var plan_lvl := 0.0
+	var any_held := not _held_sites.is_empty()
+	var xmas: bool = map == null or map.get(&"xmas_shown") != false  # the markets' shoppers go with them
 	for s in sites:
 		var kind := str(s["kind"])
 		var want := 0
@@ -2883,9 +3067,9 @@ func tick(step: float) -> void:
 			"kladka":
 				want = roundi(int(s["max"]) * k * steps_level(hour, month, rain, sunset))
 			"jarmark":
-				want = roundi(int(s["max"]) * k * jarmark_level(hour, rain))
+				want = roundi(int(s["max"]) * k * jarmark_level(hour, rain)) if xmas else 0
 			"wiecha":
-				want = roundi(int(s["max"]) * k * wiecha_level(hour, rain))
+				want = roundi(int(s["max"]) * k * wiecha_level(hour, rain)) if xmas else 0
 			"fontann":
 				want = roundi(int(s["max"]) * k * fontann_level(hour, month, rain))
 			"plan_c":
@@ -2906,17 +3090,19 @@ func tick(step: float) -> void:
 					lvl = campus_level(hour, weekday, month if live else 0, rain)
 				want = roundi(int(s["max"]) * k * lvl)
 			"stop":
-				want = roundi(int(s["max"]) * k * maxf(stop_level(hour, weekday, rain), float(s.get("floor", 0.0))))
+				want = roundi(int(s["max"]) * k * maxf(stop_level(hour, weekday, rain, String(s["id"]).begins_with("stop_marsz")), float(s.get("floor", 0.0))))
 			"office":
 				want = office_count(int(s["max"]), hour, weekday, rain, k)
 			"meet":
 				want = roundi(int(s["max"]) * k * meet_level(hour, weekday, rain))
 			"jazz":
-				want = 0
-				if jazz_on(hour):
+				if _powisle_reel:
+					want = int(s["max"])
+				elif jazz_on(hour):
 					want = mini(JAZZ_BAND + roundi((int(s["max"]) - JAZZ_BAND) * k * jazz_level(hour, weekday, month, rain)), int(s["max"]))
 			"jazz_cafe":
-				want = mini(roundi(int(s["max"]) * k * jazz_cafe_level(hour, month, rain)), int(s["max"]))
+				want = int(s["max"]) if _powisle_reel and s["id"] == JAZZ_CAFE_ID else \
+						mini(roundi(int(s["max"]) * k * jazz_cafe_level(hour, month, rain)), int(s["max"]))
 			"bar":
 				want = bar_count(int(s["max"]), int(s.get("staff_n", 0)), bar_level(hour, weekday, month, rain, bool(s["barge"])), k)
 			"view":
@@ -2945,6 +3131,8 @@ func tick(step: float) -> void:
 					q = coffee_queue(hour, weekday)
 				elif s["id"] == PIURE_ID:
 					q = piure_queue(hour, weekday)
+				elif s["id"] == WK_LODY_ID:
+					q = lody_queue(hour, weekday, month, rain)
 				elif s["id"] == ZAKWAS_ID:
 					q = zakwas_queue(hour, weekday)
 				elif s["id"] == DZEMINI_ID:
@@ -2977,10 +3165,9 @@ func tick(step: float) -> void:
 			s["active"] = near
 			s["dirty"] = true
 		_police_site(s, eye2)
-		if bool(s["dirty"]):
+		if bool(s["dirty"]) or (any_held and _held_sites.has(s["id"])):
 			s["dirty"] = false
-			s["inst"] = _figures(s) if near else []
-			(_cells[s["cell"]] as Dictionary)["dirty"] = true
+			_place_site_figures(s, near)
 			if kind == "steps":
 				_redraw_props(s, near)
 		if kind == "roof" and _ring != null:
@@ -3002,10 +3189,17 @@ func tick(step: float) -> void:
 			_meet_talk(s, step)
 		elif near and kind == "chill" and s.has("talk"):
 			_site_talk(s, step)
+	_publish_sites()
 	_redraw()
+	var previous_count := walkers.size()
+	var previous_mode := walk_mode
 	_dawn(hour, weekday, live, look, step, eye2)
 	_office(hour, weekday, rain, step, eye2)
 	_campus(hour, weekday, month if live else 0, rain, step, eye2)
+	if _walker_index != null and _walker_index.wanted and (walkers.size() != previous_count or walk_mode != previous_mode or _walkers_restarted):
+		_move_walkers()
+		_walk_t = 0.0
+	_walkers_restarted = false
 	levels = {"dawn": 1.0 if dawn_on and not walkers.is_empty() else 0.0,
 			"office": 1.0 if office_on and not walkers.is_empty() else 0.0, "police_club": 1.0 if police_on else 0.0,
 			"campus": 1.0 if campus_on and not walkers.is_empty() else 0.0,
@@ -3079,8 +3273,8 @@ func reject(s: Dictionary) -> void:
 	var gone := _rng.randf() < 0.5
 	if gone and int(s["n"]) > 0:
 		s["n"] = int(s["n"]) - 1
-		s["inst"] = _figures(s) if bool(s["active"]) else []
-		(_cells[s["cell"]] as Dictionary)["dirty"] = true
+		_place_site_figures(s, bool(s["active"]))
+		_publish_sites()
 	_say(_anchor(s, 0), "Bramka", "club_door", "reject", BUBBLE)
 	if log_on:
 		print("night: rejection at %s (%s; queue %d)" % [s["id"], "goes for a kebab" if gone else "back to the end", int(s["n"])])
@@ -3179,6 +3373,25 @@ func _office_talk(s: Dictionary, step: float, hour: float, rain: bool) -> void:
 	_say(_anchor(s, _rng.randi() % maxi(int(s["n"]), 1)), "", "office", office_tag(hour, rain), BUBBLE)
 
 
+## Where the standing person nearest to `p` within `reach` m speaks from, on screen and on its level (the
+## crowds on roofs and decks are over it); an empty Callable when there is none (roof_tricks.gd's sofa).
+func standing_by(p: Vector3, reach: float) -> Callable:
+	var best := reach
+	var who := Vector3.INF
+	for s in sites:
+		for f: Array in s["inst"]:
+			var at: Vector3 = f[0]
+			if int(f[2]) == SIT or absf(at.y - p.y) > 3.0:
+				continue
+			var d := Vector2(at.x - p.x, at.z - p.z).length()
+			if d < best:
+				best = d
+				who = at
+	if who == Vector3.INF or (on_screen.is_valid() and not on_screen.call(who, 2.0)):
+		return Callable()
+	return func() -> Vector3: return who + Vector3(0, 2.0, 0)
+
+
 ## A bubble anchor on figure `i` of site `s` (0: the bouncer at a queue).
 func _anchor(s: Dictionary, i: int) -> Callable:
 	return func() -> Vector3:
@@ -3193,6 +3406,9 @@ func _say(anchor: Callable, speaker: String, group: String, tag: String, accent:
 	if dialogue == null:
 		return
 	var l: Array = dialogue.say_ambient(anchor, speaker, group, tag, 4.0, accent, 2.2, prefer or tag != "")
+	if Exposure.active != null and not l.is_empty():
+		if (group == "club_door" and tag in ["reject", "car", "car_black"]) or (group == "schodki" and tag == "guitar"):
+			Exposure.active.record_line(&"crowds", StringName(group), tag, dialogue, anchor, false, tag)
 	if log_on and not l.is_empty():
 		print("night: line %s/%s: %s" % [group, tag, l[0]])
 
@@ -3245,23 +3461,30 @@ func _police_site(s: Dictionary, eye2: Vector2) -> void:
 
 # --- the dawn crowd ------------------------------------------------------------------------
 
+## Release the shared walk figures and their umbrellas when a walk ends or hands over.
+func _end_walk() -> void:
+	walk_mode = ""
+	walkers.clear()
+	# The 10 Hz walk tick stops with no walkers, and it owns this layer's clear (review R20 S3).
+	if _walker_index != null:
+		_walker_index.clear(WalkerIndex.Layer.CROWD_WALKERS)
+	_walk_mm.visible_instance_count = 0
+	_walk_mmi.visible = false
+	Models.rain_sync(_walk_umb, _walk_mmi, false)
+
+
 func _dawn(hour: float, weekday: int, live: bool, look: String, step: float, eye2: Vector2) -> void:
 	var on: bool = dawn_time(hour, weekday, live, look) and not (_route_in.get("to", []) as Array).is_empty()
 	if on != dawn_on:
 		dawn_on = on
+		if on or walk_mode == "dawn":
+			_end_walk()
 		if on:
-			walkers.clear()  # the office crowd or the students, if they were out
 			walk_mode = "dawn"
 			office_on = false
 			campus_on = false
-		elif walk_mode == "dawn":
-			walk_mode = ""
 		if log_on:
 			print("night: the dawn crowd %s" % ("comes out" if on else "goes home"))
-		if not on:
-			walkers.clear()
-			_walk_mm.visible_instance_count = 0
-			_walk_mmi.visible = false
 	if not on:
 		return
 	if routes.is_empty():
@@ -3304,14 +3527,10 @@ func _office(hour: float, weekday: int, rain: bool, step: float, eye2: Vector2) 
 	var on := has_ends and not dawn_on and count > 0 and _office_box.grow(OFFICE_NEAR).has_point(eye2)
 	if on != office_on:
 		office_on = on
+		if on or walk_mode == "office":
+			_end_walk()
 		if on:
-			walkers.clear()
 			walk_mode = "office"
-		elif walk_mode == "office":
-			walk_mode = ""
-			walkers.clear()
-			_walk_mm.visible_instance_count = 0
-			_walk_mmi.visible = false
 		if log_on:
 			print("night: the office crowd %s" % ("comes out" if on else "goes home"))
 	if not on:
@@ -3351,14 +3570,10 @@ func _campus(hour: float, weekday: int, month: int, rain: bool, step: float, eye
 	var on := has_ends and not dawn_on and not office_on and count > 0 and _campus_box.grow(CAMPUS_NEAR).has_point(eye2)
 	if on != campus_on:
 		campus_on = on
+		if on or walk_mode == "campus":
+			_end_walk()
 		if on:
-			walkers.clear()
 			walk_mode = "campus"
-		elif walk_mode == "campus":
-			walk_mode = ""
-			walkers.clear()
-			_walk_mm.visible_instance_count = 0
-			_walk_mmi.visible = false
 		if log_on:
 			print("night: the students %s" % ("come out" if on else "go in"))
 	if not on:
@@ -3556,6 +3771,7 @@ func _walker_shirt() -> Color:
 
 
 func _restart(w: Dictionary) -> void:
+	_walkers_restarted = true
 	w["r"] = _rng.randi() % _walk_routes().size()
 	w["s"] = -_rng.randf_range(0.0, 3.0)
 	w["t"] = t
@@ -3581,8 +3797,20 @@ func walker_pos(i: int) -> Vector3:
 	return Vector3(q.x, lerpf(h[k], h[k + 1], f), q.y)
 
 
+## The people index's flip to wanted (walker_index.gd set_wanted): the standing figures and the
+## walking crowd as they are now, instead of at the next site tick (up to TICK) or walk tick.
+func _publish_now() -> void:
+	_publish_sites()
+	if walkers.is_empty() or _walk_mm == null:
+		_walker_index.clear(WalkerIndex.Layer.CROWD_WALKERS)
+	else:
+		_move_walkers()
+
+
 ## The walkers' figures, 10 times a second while the view is near their box.
 func _move_walkers() -> void:
+	if _walker_index != null:
+		_walker_index.clear(WalkerIndex.Layer.CROWD_WALKERS)
 	var eye: Vector3 = focus.call() if focus.is_valid() else Vector3.ZERO
 	var box_now := _office_box if walk_mode == "office" else (_campus_box if walk_mode == "campus" else _walk_box)
 	if not box_now.grow(ACTIVE_R).has_point(Vector2(eye.x, eye.z)):
@@ -3598,6 +3826,9 @@ func _move_walkers() -> void:
 		var r: Dictionary = _walk_routes()[int(w["r"])]
 		var k := int(w["k"])
 		var dir: Vector2 = (r["pts"][k + 1] - r["pts"][k]).normalized()
+		if _walker_index != null and _walker_index.wanted:
+			var velocity := Vector3(dir.x, 0.0, dir.y) * float(w["v"])
+			_walker_index.add(WalkerIndex.Layer.CROWD_WALKERS, p, velocity)
 		put(_walk_buf, i, p, atan2(-dir.x, -dir.y), STAND, w["shirt"], float(w["tr"]))
 		box = AABB(p, Vector3.ZERO) if i == 0 else box.expand(p)
 	_walk_mm.visible_instance_count = n
@@ -3808,6 +4039,9 @@ static func _pop(hf: PackedFloat32Array, hn: PackedInt32Array) -> int:
 
 
 func _exit_tree() -> void:
+	if _walker_index != null:
+		_walker_index.clear(WalkerIndex.Layer.CROWD_WALKERS)
+		_walker_index.clear(WalkerIndex.Layer.CROWD_SITES)
 	if _route_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_route_task)
 		_route_task = -1

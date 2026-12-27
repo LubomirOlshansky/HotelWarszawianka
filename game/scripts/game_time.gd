@@ -4,7 +4,7 @@ extends RefCounted
 ## and the three answers everything else asks: is it open now (`open_now`, `open_ids`), may its
 ## friend call now (`may_call`), and the clock's jump to its hour (`jump`, `jump_into`).
 ##
-## Game time (time_of_day.gd `local_clock`): a new game starts at 14:00 on this week's Friday and
+## Game time (time_of_day.gd `local_clock`): a new game starts at 11:00 on this week's Friday and
 ## the game clock runs at 30x (time.speed: a game day in 48 real minutes, the sun by the date). At
 ## real speed, before it, the night friends (the shisha night, the bar crawl, the racing club,
 ## Mati's raves) never called in a normal session. With `time.by_day` on, they call at any hour, and the run they offer jumps the

@@ -685,7 +685,7 @@ const ANNA_IRON := Color("#2a2b2c")
 const TERESY_BRICK := Color("#e4dbb8")      # the plaster (the name is from the first model)
 
 
-const FL_BRICK := Color("#a4472e")
+const FL_BRICK := Color("#7a493d")
 
 # --- from landmarks/fronts.gd -----------------------------------------------------------------------
 
@@ -696,6 +696,60 @@ const FL_BRICK := Color("#a4472e")
 ## in the order of landmarks.gd's `extends` chain), so code here may use this file, common.gd and
 ## the facade kit, never another area: a helper two areas need goes to common.gd.
 # --- the low-rise landmarks (the landmarks loop) -----------------------------------------------
+## Plain LoD2 houses that need a paint of their own, not a landmark's skin (a skin covers a whole LoD2
+## run, these are single houses inside one): `ring` the house's plan, `roof` the colour of its roof
+## faces (red tile, or silver zinc), `wall` (optional) the colour of its walls. F's Krakowskie above
+## check, 2026-12-13, against 3D Tiles. map_builder.gd `_paint_zones`.
+const PAINT_ZONES := [
+	# the courtyard block behind the Res Sacra Miser church: cream walls, red tile
+	{"roof": "#b5553c", "wall": "#e4d6aa", "ring": [Vector2(-635.7, -1240.6), Vector2(-638.4, -1248.9), Vector2(-632.7, -1250.6),
+		Vector2(-596.7, -1262.7), Vector2(-593.3, -1254.0), Vector2(-586.5, -1248.0), Vector2(-583.9, -1240.6),
+		Vector2(-581.0, -1233.1), Vector2(-577.9, -1231.2), Vector2(-576.8, -1229.4), Vector2(-582.6, -1226.1),
+		Vector2(-581.9, -1224.2), Vector2(-588.4, -1222.3), Vector2(-584.2, -1211.0), Vector2(-588.7, -1208.0),
+		Vector2(-585.8, -1200.1), Vector2(-606.8, -1193.6), Vector2(-624.5, -1192.8), Vector2(-623.4, -1188.9),
+		Vector2(-630.3, -1186.9), Vector2(-631.9, -1185.9), Vector2(-640.9, -1209.2), Vector2(-645.7, -1219.7),
+		Vector2(-652.1, -1235.3), Vector2(-641.0, -1238.9)]},
+	# the courtyard block behind Pałac Wesslów: it was dark navy; cream walls, silver pitched roofs
+	{"roof": "#a9b3bf", "wall": "#e6dcc2", "ring": [Vector2(-787.8, -1048.7), Vector2(-785.4, -1050.1), Vector2(-772.8, -1053.9),
+		Vector2(-775.1, -1056.3), Vector2(-782.1, -1078.2), Vector2(-769.7, -1081.7), Vector2(-762.8, -1059.8),
+		Vector2(-760.0, -1058.2), Vector2(-742.8, -1063.5), Vector2(-741.3, -1066.5), Vector2(-748.3, -1089.3),
+		Vector2(-736.0, -1093.4), Vector2(-729.2, -1070.6), Vector2(-729.2, -1068.0), Vector2(-714.4, -1072.5),
+		Vector2(-709.6, -1057.1), Vector2(-737.7, -1048.9), Vector2(-755.2, -1042.7), Vector2(-778.0, -1036.3),
+		Vector2(-783.0, -1033.9), Vector2(-784.6, -1037.8)]},
+	# the long ranges south of it: red tile, cream-ochre walls
+	{"roof": "#b5553c", "wall": "#e2d3a8", "ring": [Vector2(-725.5, -1185.2), Vector2(-714.1, -1147.2), Vector2(-707.7, -1121.7),
+		Vector2(-701.6, -1106.0), Vector2(-736.0, -1093.4), Vector2(-769.0, -1081.1), Vector2(-774.1, -1086.1),
+		Vector2(-718.1, -1105.4), Vector2(-720.4, -1111.6), Vector2(-776.0, -1092.9), Vector2(-780.0, -1105.0),
+		Vector2(-717.7, -1126.6), Vector2(-726.3, -1167.7), Vector2(-735.4, -1178.0)]},
+	{"roof": "#b5553c", "wall": "#e0d2ac", "ring": [Vector2(-731.9, -1156.3), Vector2(-780.7, -1127.4), Vector2(-787.1, -1137.8),
+		Vector2(-738.0, -1167.0)]},
+	# The tenements of ul. Sienna by Rondo ONZ: cream plaster under silver and green tin (3D Tiles, 2026-12-24)
+	{"roof": "#a7adb3", "wall": "#e2dac6", "ring": [Vector2(-1630.6, 275.4), Vector2(-1599.6, 263.7), Vector2(-1582.8, 257.8),
+		Vector2(-1578.6, 271.4), Vector2(-1574.6, 298.0), Vector2(-1574.6, 308.8), Vector2(-1583.7, 312.3), Vector2(-1591.2, 309.4), Vector2(-1615.4, 317.8)]},
+	{"roof": "#8aa48c", "wall": "#e2d6ba", "ring": [Vector2(-1583.0, 257.8), Vector2(-1542.0, 242.7), Vector2(-1524.6, 292.6),
+		Vector2(-1532.7, 295.7), Vector2(-1548.2, 301.2), Vector2(-1555.4, 303.0), Vector2(-1575.0, 292.0), Vector2(-1578.4, 271.4)]},
+	# the school on ul. Grzybowska behind Atrium: cream, not orange
+	{"roof": "#8d8a85", "wall": "#d6cab0", "ring": [Vector2(-1994.2, -122.2), Vector2(-1964.4, -144.6), Vector2(-1960.8, -142.7),
+		Vector2(-1944.7, -119.4), Vector2(-1940.2, -101.8), Vector2(-1958.7, -96.8), Vector2(-1966.7, -84.9), Vector2(-1982.6, -80.4)]},
+	# the white block with green roofs west of the POLIN museum's lawn, by Mila 6 (its reel's frame, 2026-12-24)
+	{"roof": "#7c8d86", "wall": "#ecebe8", "ring": [Vector2(-2512.0, -1772.0), Vector2(-2475.0, -1790.0),
+		Vector2(-2465.0, -1787.0), Vector2(-2459.0, -1776.0), Vector2(-2453.8, -1766.2), Vector2(-2456.8, -1755.8),
+		Vector2(-2479.0, -1744.0), Vector2(-2490.8, -1737.8), Vector2(-2506.8, -1743.8), Vector2(-2515.6, -1761.2)]},
+	# Mila 6 itself: white walls, set-back terraces and dark felt roofs
+	{"roof": "#66666a", "wall": "#ecebe8", "ring": [Vector2(-2429.7, -1772.4), Vector2(-2440.0, -1791.5),
+		Vector2(-2404.2, -1810.8), Vector2(-2394.1, -1792.0), Vector2(-2420.4, -1777.5)]},
+	# Plac Zamkowy's frame (2026-12-24, 3D view): the house beside St Anne's nave, the one north of Kozia's
+	# tiled row, the white block at the frame's left edge
+	{"roof": "#8f9ca6", "wall": "#ecd9c6", "ring": [Vector2(-672.0, -1396.0), Vector2(-636.0, -1396.0), Vector2(-636.0, -1324.0), Vector2(-672.0, -1324.0)]},
+	{"roof": "#c1573c", "wall": "#eed2ae", "ring": [Vector2(-784.0, -1338.0), Vector2(-755.8, -1338.0), Vector2(-755.8, -1316.2), Vector2(-784.0, -1312.0)]},
+	{"roof": "#d9d6cc", "wall": "#eeeae0", "ring": [Vector2(-806.0, -1170.0), Vector2(-779.6, -1170.0), Vector2(-779.6, -1140.0), Vector2(-806.0, -1140.0)]},
+]
+
+
+func paint_zones() -> Array:
+	return PAINT_ZONES
+
+
 const SKINS := [
 	{"key": "teatr", "osm": "Teatr Wielki", "mode": M_MONUMENT, "wall": "#ddd2b6", "roof": "#7fa894"},
 	# F's look check (2026-11-03): LoD2's steep roof slopes in the roof's tile (`steep`), and its
@@ -718,41 +772,44 @@ const SKINS := [
 	# The cathedral's roof is green copper (2026-11-14, photo and orthophoto); LoD2 draws it steeper than
 	# the default 0.7, so `steep` 0.3 keeps its slopes in the roof colour, not the brick.
 	# Floodlit at night like the real one (F, 2026-11-26; M_GOTHIC_LIT).
-	{"key": "archikatedra", "osm": "Archikatedra pw. Świętego Jana Chrzciciela", "mode": M_GOTHIC_LIT, "wall": "#9a4b38", "roof": "#829a8f",
+	{"key": "archikatedra", "osm": "Archikatedra pw. Świętego Jana Chrzciciela", "mode": M_GOTHIC_LIT, "wall": "#bf7259", "roof": "#86a391",
 			"steep": 0.3},
 	# The Jesuit church (F's Old Town trailer pass, 2026-11-08): LoD2 draws the church with its tower
 	# over 55 m, so the bake gave it the office towers' blue glass. Salmon plaster with white
 	# pilasters on Świętojańska and the brick tower above the roofs (Mapillary photos, refs/oldtown_jezuici2).
-	{"key": "jezuici", "osm": "Sanktuarium Matki Bożej Łaskawej", "model": true, "mode": M_MONUMENT, "wall": "#dd8f82", "roof": "#6a4d44"},
+	{"key": "jezuici", "osm": "Sanktuarium Matki Bożej Łaskawej", "model": true, "mode": M_MONUMENT, "wall": "#dd8f82", "roof": "#a85a4a"},
 	# St Anne's is a model now, whole (F, 2026-11-26): the church and, by `runs`, the bell tower's two
 	# OSM blocks (the square and the octagon on it, both centred there).
 	{"key": "sw_anna", "osm": "Kościół pw. Świętej Anny", "model": true, "runs": [[-689.2, -1379.6]], "mode": M_MONUMENT,
 			"wall": "#e6dcc4", "roof": "#6f9f8a"},
-	{"key": "sw_krzyz", "osm": "Kościół pw. Świętego Krzyża", "mode": M_MONUMENT, "wall": "#e3d9c0", "roof": "#5d6e64"},
+	{"key": "sw_krzyz", "osm": "Kościół pw. Świętego Krzyża", "model": true, "mode": M_MONUMENT, "wall": "#ebe4d2", "roof": "#6fa892"},
 	{"key": "staszic", "osm": "Pałac Staszica", "mode": M_MONUMENT, "wall": "#e6dcc4", "roof": "#6a8f80"},
 	{"key": "wszystkich", "osm": "Kościół Wszystkich Świętych", "model": true, "mode": M_MONUMENT, "wall": "#c6b186", "roof": "#96b8a4"},
 	{"key": "wizytki", "osm": "Kościół Wizytek", "model": true, "mode": M_MONUMENT, "wall": "#ecdfc0", "roof": "#6d8f7f"},
-	{"key": "karmelici", "osm": "Kościół Wniebowzięcia Najświętszej Maryi Panny i świętego Józefa Oblubieńca", "mode": M_MONUMENT, "wall": "#d9cba6", "roof": "#5e8f80"},
+	{"key": "karmelici", "osm": "Kościół Wniebowzięcia Najświętszej Maryi Panny i świętego Józefa Oblubieńca", "model": true, "mode": M_MONUMENT, "wall": "#d9cba6", "roof": "#6b9e8a"},
 	{"key": "zamoyski", "osm": "Pałac Zamoyskich", "mode": M_MONUMENT, "wall": "#e7dcba", "roof": "#6a6762"},
 	{"key": "mikulski55", "osm": "Kamienica Mikulskiego przy Nowym Świecie 55", "mode": M_MONUMENT, "wall": "#e3c9a2", "roof": "#6d625a"},
 	{"key": "mikulski53", "osm": "Kamienica Mikulskiego przy Nowym Świecie 53", "mode": M_MONUMENT, "wall": "#d8cfb6", "roof": "#6d625a"},
 	{"key": "burger", "osm": "Kamienica Bürgera", "mode": M_MONUMENT, "wall": "#e8d7a8", "roof": "#6f655d"},
 	{"key": "jasinski", "osm": "Kamienica Jasińskiego", "mode": M_MONUMENT, "wall": "#e5b9a0", "roof": "#6b6059"},
-	{"key": "kossakowski", "osm": "Pałac Kossakowskich", "mode": M_MONUMENT, "wall": "#efe3c4", "roof": "#6e6a64"},
 	# The LoD2 run for the whole U is centred in the open court, outside the mapped walls. A map-space
 	# point: re-check it after a LoD2 re-bake (the court must show grass, no LoD2 mass, in a city shot).
 	{"key": "potocki", "osm": "Pałac Potockich", "model": true, "run": [-669.55, -944.90],
 			"mode": M_MONUMENT, "wall": "#ede8dc", "roof": "#d0643a"},
 	{"key": "bristol", "osm": "Hotel Bristol", "mode": M_MONUMENT, "wall": "#e9e1c8", "roof": "#a9adb0", "model": true},
-	# Plac Bankowy (2026-11-02): the palaces round the square in their real colours.
-	# The Mac photo report (ratusz.md, 2026-11-02): pale ochre-cream walls under green copper;
-	# the colonnades, the portico and the rotunda are models (_build_ratusz, _build_gielda).
-	{"key": "ratusz", "osm": "Urząd Miasta Stołecznego Warszawy", "mode": M_MONUMENT, "wall": "#e6d6ae", "roof": "#7da894"},
-	{"key": "wojewodzki", "osm": "Mazowiecki Urząd Wojewódzki", "mode": M_MONUMENT, "wall": "#e6d6ae", "roof": "#7da894"},
-	{"key": "gielda", "osm": "Gmach Giełdy i Banku Polskiego", "mode": M_MONUMENT, "wall": "#e6d6ae", "roof": "#7da894"},
+	# Plac Bankowy (2026-12-15): Corazzi's west palace ensemble rebuilt as full L3 models
+	# (docs/landmarks/specs/bankowy.md): ratusz + wojewodzki replace merged LoD2[3100] (run),
+	# gielda replaces LoD2[3646]. Wojewodzki has a dark grey sheet roof, ratusz and gielda green copper.
+	{"key": "ratusz", "osm": "Urząd Miasta Stołecznego Warszawy", "model": true, "run": [-1556.2, -987.8],
+			"mode": M_MONUMENT, "wall": "#e6d8b8", "roof": "#74a08d"},
+	{"key": "wojewodzki", "osm": "Mazowiecki Urząd Wojewódzki", "model": true,
+			"mode": M_MONUMENT, "wall": "#e6d8b8", "roof": "#565c62"},
+	{"key": "gielda", "osm": "Gmach Giełdy i Banku Polskiego", "model": true, "run": [-1494.35, -892.80],
+			"mode": M_MONUMENT, "wall": "#e6d8b8", "roof": "#74a08d"},
 	{"key": "arsenal", "osm": "Arsenał", "mode": M_MONUMENT, "wall": "#e8dfc6", "roof": "#8b5a44"},
 	{"key": "mniszchow", "osm": "Pałac Mniszchów", "mode": M_MONUMENT, "wall": "#e2cdb6", "roof": "#7a6a62"},
-	{"key": "landau", "osm": "Dom Bankowy Landaua", "mode": M_MONUMENT, "wall": "#d9b99e", "roof": "#6e6660"},
+	# "Dom Bankowy Landaua" (key landau) had no building of its own: its outline holds the unnamed east block,
+	# which is now the bankowy_east site (old_town.gd, 2026-12-16), so that row is gone.
 	{"key": "kazimierzowski", "osm": "Pałac Kazimierzowski", "mode": M_MONUMENT, "wall": "#e2c77a", "roof": "#b5503a"},
 	# The University's campus (F's photos, 2026-11-15, docs/landmarks/specs/uw_kampus.md): the
 	# buildings in their real plaster under their real roofs; the Old Library's and Pałac Uruskich's
@@ -761,9 +818,17 @@ const SKINS := [
 	# outline (`run`): the three take the cream (the Tyszkiewicz palace is pale stone, close enough)
 	# and the green copper roof F's photos 8047 and 8049 show behind Uruski's sculpture group.
 	{"key": "uruski", "osm": "Wydział Geografii i Studiów Regionalnych UW", "mode": M_MONUMENT, "wall": "#ebdcb6", "roof": "#86a894",
-			"run": [-469.4, -712.7]},
+			"run": [-469.4, -712.7],
+			# the Oficyna Pałacu Potockich (Archiwum UW) inside the same LoD2 run: red tile, not copper
+			"roof_zones": [{"ring": [Vector2(-484.5, -757.5), Vector2(-465.7, -767.0), Vector2(-448.9, -775.5),
+				Vector2(-446.1, -769.5), Vector2(-444.7, -766.5), Vector2(-451.8, -763.0), Vector2(-469.9, -753.9),
+				Vector2(-480.4, -748.8), Vector2(-484.3, -746.8), Vector2(-488.2, -755.8), Vector2(-486.5, -756.6)],
+				"roof": "#b5553c"}]},
 	{"key": "stara_buw", "osm": "Stary BUW", "mode": M_MONUMENT, "wall": "#ede4c9", "roof": "#7aa08e"},
-	{"key": "uw_roch", "osm": "Instytut Kultury Polskiej UW", "mode": M_MONUMENT, "wall": "#eeebe2", "roof": "#8e908d"},
+	{"key": "uw_roch", "osm": "Instytut Kultury Polskiej UW", "mode": M_MONUMENT, "wall": "#eeebe2", "roof": "#b5553c", "steep": 0.3,
+			# red tile on the north, east and south ranges; the west range stays blue-grey zinc (3D Tiles 2026-12-13)
+			"roof_zones": [{"ring": [Vector2(-462.0, -641.0), Vector2(-438.0, -641.0), Vector2(-438.0, -592.0), Vector2(-462.0, -592.0)],
+				"roof": "#8b929a"}]},
 	{"key": "uw_jezyki", "osm": "Centrum Nauczania Języków Obcych UW", "mode": M_MONUMENT, "wall": "#e9e9e3", "roof": "#9a9c9a"},
 	{"key": "uw_pomuzealny", "osm": "Wydział Historii UW", "mode": M_MONUMENT, "wall": "#e8e0c9", "roof": "#8a8d8a"},
 	{"key": "uw_szkola_glowna", "osm": "Wydział Archeologii UW", "mode": M_MONUMENT, "wall": "#e2c77e", "roof": "#b5553c"},
@@ -801,10 +866,16 @@ const SKINS := [
 	{"key": "saski", "osm": "Saski Crescent", "hull": true, "mode": M_GLASS, "wall": "#5f948f", "roof": "#7d8589"},
 	{"key": "senator", "osm": "Senator", "mode": M_SKIN + float(S_PUNCHED) / 16.0, "wall": "#dbd0bc", "roof": "#a3a7a8"},
 	# The office pass from F's photos (2026-11-07, docs/landmarks/specs/offices.md): Brama Zachodnia's apricot
-	# cladding, Proximo I's glass with ochre mullions, Proximo II's dark glass.
+	# cladding.
 	{"key": "brama_zach", "osm": "Brama Zachodnia", "hull": true, "mode": M_SKIN + float(S_PUNCHED) / 16.0, "wall": "#d9a27c", "roof": "#878d8f"},
-	{"key": "proximo1", "osm": "Proximo I", "hull": true, "mode": M_GLASS, "wall": "#667f93", "roof": "#6d7377"},
-	{"key": "proximo2", "osm": "Proximo II", "hull": true, "mode": M_SKIN + float(S_DARK) / 16.0, "wall": "#35495b", "roof": "#596168"},
+	# Both Proximos and Wronia 31 are whole models since 2026-12-24 (landmarks/daszynski.gd).
+	{"key": "proximo1", "osm": "Proximo I", "hull": true, "model": true, "photo_front": "b5886", "mode": M_GLASS, "wall": "#454b50", "roof": "#6d7377"},
+	{"key": "proximo2", "osm": "Proximo II", "hull": true, "model": true, "mode": M_GLASS, "wall": "#454b50", "roof": "#596168"},
+	{"key": "wronia31", "at": [Vector2(-2627.0, 193.0)], "model": true, "mode": M_GLASS, "wall": "#46535e", "roof": "#7a7b62"},
+	# The white homes with balconies behind it (3D Tiles 2026-12-24): off-white plaster, sandy roofs.
+	# Kaskada by Rondo ONZ: the whole model takes its street block's place.
+	{"key": "kaskada_biuro", "osm": "Kaskada", "model": true, "mode": M_GLASS, "wall": "#b57f71", "roof": "#8f8c86"},
+	{"key": "wronia_homes", "at": [Vector2(-2544.0, 153.0)], "hull": true, "mode": M_SKIN + float(S_PUNCHED) / 16.0, "wall": "#e6e5e0", "roof": "#9c9388"},
 	# NBP's regional branch on Plac Powstańców from F's photos (2026-11-16, docs/landmarks/specs/nbp.md):
 	# the whole building is the site's own model (_build_nbp), dark folded panels over a glass ground floor.
 	{"key": "nbp", "osm": "NBP Oddział Okręgowy w Warszawie", "model": true, "mode": M_STONE, "wall": "#4d4446", "roof": "#6f7173"},
@@ -860,6 +931,7 @@ const SKINS := [
 	{"key": "nowolipie17b", "model": true, "mode": M_STONE, "wall": "#d8ccb2", "roof": "#6a727c",
 			"at": [Vector2(-2076.95, -994.71)]},
 	{"key": "hotel_saski", "osm": "Hotel Saski", "model": true, "mode": M_STONE, "wall": "#f0f0ec", "roof": "#a9b3bf", "photo_front": "b12827"},
+	{"key": "palac_blekitny", "osm": "Pałac Błękitny", "model": true, "mode": M_STONE, "wall": "#e2d8c4", "roof": "#88b0a1"},
 	{"key": "muzeum_niepodleglosci", "osm": "Muzeum Niepodległości", "model": true, "mode": M_STONE, "wall": "#f3f2ee", "roof": "#c2d1c3"},
 	{"key": "muzeum_etnograficzne", "model": true, "mode": M_STONE,
 			"at": [Vector2(-830, -446), Vector2(-770, -459), Vector2(-803, -440), Vector2(-787, -443)],
@@ -980,7 +1052,7 @@ const U47_OUTLINE := [-63.4, 769.7, -60.0, 788.5, -78.1, 793.4, -91.9, 797.1, -9
 		-93.4, 787.1, -89.8, 787.5, -87.5, 788.5, -73.8, 784.7, -75.4, 774.6, -75.8, 774.3, -76.2, 771.6, -75.9, 771.6]
 
 
-const U47_WALL := Color("#6c6f70")
+const U47_WALL := Color("#85887f")
 
 
 # --- The Tides (F's photos, 2026-11-06): spec docs/landmarks/specs/tides.md ---------------------
@@ -1077,7 +1149,7 @@ const JM_HUT_LIST := [
 ]
 
 
-## The rides and the big pieces (from JM_PLAN, nudged where the map's 1-5 m error put them on huts).
+## The rides and the big pieces (from the official map, nudged where the map's 1-5 m error put them on huts).
 const JM_TREE := Vector2(197.0, 9.5)
 
 
@@ -1318,6 +1390,10 @@ const KL_ROW := 0.42
 const KL_BACK := Vector2(0.75, 0.35)
 
 
+## The share of a bay's width that the seat rows take; the rest is the tall slope of boards behind them.
+const KL_TREADS := 0.5
+
+
 ## Seats are built where the bay is at least this much wider than the deck.
 const KL_SEAT_MIN := 1.2
 
@@ -1419,7 +1495,7 @@ static func kladka_plan(st: Dictionary) -> Dictionary:
 				var y := c.y
 				if rows > 0:
 					var e2 := _kl_extra(bays, taper, s + i * 0.62, side)
-					var t := lerpf(half + 0.3, half + e2 - KL_BACK.y, (k + 0.6) / rows)
+					var t := lerpf(half + 0.3, half + e2 - KL_BACK.y, KL_TREADS * (k + 0.6) / rows)
 					p = Vector2(c.x, c.z) + r * t
 					face = -r
 					y += KL_ROW * (k + 1)
@@ -1494,6 +1570,8 @@ const RPO_AT := Vector2(-1269.5, -1481.6)
 ## stepped granite base, the pedestal, the 12 m shaft, the capital and the king in bronze with
 ## his cross raised and his sabre. A circle zone round it; the same on both city paths.
 const ZYGMUNT := Vector2(-724.2, -1465.4)
+## The oak in its round bench by the castle's west wing (old_town.gd `_zamkowy_oak`, leaves in zamkowy_summer.gd).
+const ZAMKOWY_OAK := Vector2(-682.4, -1552.2)
 
 
 ## The plaza: radius to the first tread, the arc's two ends (degrees, 0 east, 90 south), the tread
@@ -1564,8 +1642,8 @@ static func zamkowy_floor(m: Object, p: Vector2, high: float) -> float:
 ## The city's Christmas tree (F, 2026-12-05: "put the tree by Plac Zamkowy", 27 m; refs, never shipped:
 ## /mnt/project-files/refs/choinka-zamkowy-2026/, the opening-night reel and F's photo): a spruce on a
 ## low blue-lit stage in front of the Clock Tower, dense strings of blue and cool white lights, rows
-## of big white drop baubles, a gold star. It stands for the whole game: the game has no season clock
-## (the Jarmark and Wiecha's lights are always on too), so see docs/questions/2026-12-05-choinka-season.md.
+## of big white drop baubles, a gold star. It stands at Christmas only, with the rest of the set
+## (common.gd `_xmas_begin`; weather.gd `xmas_on` says when).
 ## Cost: +0 draw calls (the city surface); the lights and baubles are M_LAMP, so they glow at night
 ## and show their colour by day. Cars stop at the stage's edge.
 const ZAMKOWY_TREE := Vector2(-692.0, -1522.0)
@@ -1610,7 +1688,7 @@ const KRAS_AXIS := Vector2(0.5592, 0.8290)
 
 # --- from landmarks/plac.gd -------------------------------------------------------------------------
 
-const MUZEUM_STONE := Color("#cdbfa1")  # photos 1-4: warm sandstone, a little yellower than before
+const MUZEUM_STONE := Color("#dbd0b2")  # F's day photo (2026-12-14): pale cream sandstone
 
 
 ## The reel's era (1930, 2026 or 2030), set by dev_flags.gd's --era=YEAR on the runtime
@@ -1645,10 +1723,10 @@ const METRO_COURT := Vector2(-800.3, -932.0)   # the courtyard's centre (the blo
 
 # --- from landmarks/powisle.gd ----------------------------------------------------------------------
 
-const EON_STONE := Color("#b3a78f")
+const EON_STONE := Color("#c4b9a5")
 
 
-const ASP_PLASTER := Color("#e2cbae")
+const ASP_PLASTER := Color("#ecd3b0")
 
 
 const FLISAC_STONE := Color("#e9e6df")
@@ -1737,45 +1815,48 @@ var embankment: Array[PackedVector2Array] = []
 
 # --- from landmarks/railway.gd ----------------------------------------------------------------------
 
-const POW_LOW_C := Vector2(400.8, -6.3)   # the round pavilion's centre (its OSM roof outline)
+const POW_CUT_LIGHT := Color("#ddeeff")   # the stair soffit and platform lip at the upper pavilion
+const POW_LOW_C := Vector2(401.3, -8.8)   # the round pavilion's true circle centre (OSM fit r=8.56 m, RMSE 0.08 m, confirmed on 3D Tiles top)
+
+## Selects the filmed terrace layout before the runtime landmark meshes are built.
+static var powisle_reel_terrace := false
+
+const POW_DRUM_R := 5.2        # the glass drum's radius (overhang ~3.4 m under the r 8.6 m saucer; street photos & OSM)
 
 
-const POW_DRUM_R := 7.8        # the glass drum's radius
+const POW_STAGE_DEG := 8.0     # the stage's direction from the saucer's middle (degrees from +x to +z): east, keeping
+                               # the stage at (410.0, -7.6) under the canopy's east rim with the dance floor clear of chairs
 
 
-const POW_STAGE_DEG := -5.0    # the stage's direction from the saucer's middle (degrees from +x to +z): east, the open
-                               # paving towards Kruczkowskiego the game's camera sees past the saucer (south of it the viaduct hides the ground)
+const POW_STAGE_R := 8.8       # its middle from the saucer's (back tucked under the r 8.6 m rim, front open to the terrace)
 
 
-const POW_STAGE_R := 13.0      # its middle from the saucer's (under the canopy's edge: the camera sees the band)
+const POW_STAGE_HU := 1.45     # half its depth (out) and width (across)
 
 
-const POW_STAGE_HU := 1.5      # half its depth (out) and width (across)
+const POW_STAGE_HV := 3.4
 
 
-const POW_STAGE_HV := 3.6
+const POW_STAGE_H := 0.55
 
 
-const POW_STAGE_H := 0.6
+const POW_CROWD_R := 14.0      # the standing audience: out to here, in a fan this wide (degrees)
 
 
-const POW_CROWD_R := 18.2      # the standing audience: out to here, in a fan this wide (degrees)
-
-
-const POW_CROWD_SPAN := 46.0
+const POW_CROWD_SPAN := 48.0
 
 
 const POW_CROWD_MAX := 48
 
 
-const POW_CHAIR_R := 19.4      # the deck chairs' first arc behind the standing audience, between these directions
+const POW_CHAIR_R := 14.8      # the deck chairs' first arc behind the standing audience, between these directions
 
 
-const POW_CHAIR_DEG := Vector2(-20.0, 14.0)
+const POW_CHAIR_DEG := Vector2(-24.0, 22.0)
 
 
 ## The café tables: direction (degrees), distance from the saucer's middle, chairs round it.
-const POW_TABLES := [[-36.0, 18.0, 4], [-48.0, 17.2, 3], [-60.0, 18.6, 4], [-42.0, 21.4, 2], [-54.0, 21.0, 3], [-68.0, 21.6, 2]]
+const POW_TABLES := [[-40.0, 12.8, 4], [-52.0, 12.2, 3], [-64.0, 13.6, 4], [-46.0, 15.8, 2], [-58.0, 15.6, 3], [68.0, 11.4, 3]]
 
 
 ## The round pavilion's floor: the lowest ground under its drum (the landmark and the crowds
@@ -1852,16 +1933,16 @@ static func powisle_jazz_plan() -> Dictionary:
 
 # --- The Powiśle boulevards: the riverside Syrenka, Dworzec Wodny, Kaskada (2026-11-01) -----------
 
-## The Powiśle Syrenka (spec docs/landmarks/specs/syrenka_powisle.md; rebuilt 2026-11-20 from F's
-## photos, the GUGiK orthophoto and the monument's record): she stands at the edge of the upper
+## The Powiśle Syrenka (spec docs/landmarks/specs/syrenka_powisle.md; rebuilt 2026-12-23 from
+## street photos, the GUGiK orthophoto and the monument's record): she stands at the edge of the upper
 ## boulevard by Centrum Nauki Kopernik, over Tunel Wisłostrady, where the ground drops to the
 ## lower boulevard by the river, 17 m north-west of the metro's stair. Ludwika Nitschowa's 2.75 m
-## bronze on a pedestal of three sandstone blocks in a sandstone fountain basin (6 m in all); the
-## basin's front is a sandstone wall down the slope with three bronze spouts in arched niches
-## that pour into a dark water strip at its foot, cobbled slopes either side. Measured on the
+## bronze kneels on a low pedestal in a sandstone fountain basin (5.1 m in all); the basin's
+## front is a rough sandstone wall down to the plaza with three arches of falling water and a
+## water strip at its foot, cobbled slopes either side. Measured on the
 ## orthophoto (52.24027 N, 21.03209 E) and OSM's basin (the mapped `water` ring and its stone
 ## wall, 10.2 x 4.8 m: the frame below is that ring's centre and axes, so the basin covers the map's
-## pond); she faces down the slope, to the river and the bridge. Until 2026-11-20 she stood 48 m
+## pond); she looks along the bank to Most Świętokrzyski (street photos, 2026-12-23). Until 2026-11-20 she stood 48 m
 ## east on the lower promenade, where the bake's guessed point (OSM maps no artwork there) had
 ## put her egg.
 const POWISLE_SYRENKA := Vector2(550.8, -692.0)
@@ -1872,6 +1953,28 @@ const POWISLE_SYRENKA_FWD := Vector2(0.755, -0.656)
 
 
 const POWISLE_SYRENKA_YAW := -0.855  # atan2(-fwd.x, -fwd.y), as eggs.gd turns her node
+
+
+## Where the figure stands in her basin (a touch north-west of the middle: the 3D view and a street photo from
+## the river side; the aerial leans). Here and not in river.gd, as eggs.gd reads it.
+const POWISLE_FIGURE_U := -0.5
+const POWISLE_FIGURE_V := -0.3
+
+
+## The stations whose open wells are SUNKEN entries of their own site (Metro Centrum's north exits
+## on Marszałkowska, Rondo ONZ, Rondo Daszyńskiego, Ratusz Arsenał, Nowy Świat-Uniwersytet,
+## Politechnika, Centrum Nauki Kopernik): each site's box round its wells. Here and
+## not in centre.gd, as storefronts.gd reads it.
+const METRO_WELLS_BOXES := {
+	"mw_cen": [Vector2(-968.3, 165.2), Vector2(-909.2, 219.1)],
+	"mw_onz": [Vector2(-1829.3, 25.4), Vector2(-1681.3, 177.7)],
+	"mw_dasz": [Vector2(-2894.8, 409.1), Vector2(-2737.0, 489.7)],
+	"mw_ratusz": [Vector2(-1597.8, -1258.1), Vector2(-1499.8, -1115.0)],
+	"mw_nsu": [Vector2(-551.9, -310.7), Vector2(-498.8, -274.4)],
+	"mw_poli": [Vector2(-601.1, 1576.3), Vector2(-550.9, 1629.8)],
+	"mw_cnk": [Vector2(427.7, -649.6), Vector2(486.0, -614.0)],
+	"mw_varso": [Vector2(-1601.0, 585.0), Vector2(-1545.0, 694.0)],
+}
 
 
 const BARGE_FREEBOARD := 1.0   # the deck over the water
@@ -1907,6 +2010,28 @@ static func _barge_frame(poly: PackedVector2Array) -> Array:
 
 ## Roughly towards the river on the left bank's run past Powiśle (plan).
 const BULWAR_RIVER := Vector2(0.747, -0.665)
+## Roughly north-west along the boulevard (towards the Wisłostrada tunnel's mouth by BUW).
+const PT_NORTH_WEST := Vector2(-0.665, -0.747)
+
+
+## Pawilon Tańca's frame (the outline's box, v towards the river) with -u at the NORTH-WEST end:
+## Palomka's terrace, its sails, the café glazing and the MUZEUM letters stand at the tunnel end
+## (Cesium 3D Tiles orbits and face views, 2026-12-10; F's photo looks south-east past them to Most
+## Świętokrzyski). The builders draw them at -u, so `a` is turned to the south-east, which mirrors
+## the frame (left-handed): every face sets its own normal and `_tri` winds by it, so only the
+## lettering has to read the other way (`_build_pawilon_tanca`). Used by the site, its builder and
+## the crowd's `palomka_plan`, so the guests sit where the chairs are.
+static func pawilon_frame(poly: PackedVector2Array) -> Array:
+	var f := _barge_frame(poly)
+	if f.is_empty():
+		return f
+	var a: Vector2 = f[1]
+	var b: Vector2 = f[2]
+	if b.dot(BULWAR_RIVER) < 0.0:
+		b = -b
+	if a.dot(PT_NORTH_WEST) > 0.0:
+		a = -a
+	return [f[0], a, b, f[3], f[4]]
 
 
 ## The OSM walking flights inside the band (centrum.json `steps`, the two ends of each, measured 2026-11-19),
@@ -1918,6 +2043,17 @@ const SCHODKI_FLIGHTS := [
 	[Vector2(463.0, -854.6), Vector2(456.5, -842.7)], [Vector2(452.7, -865.0), Vector2(441.4, -858.1)],
 	[Vector2(512.6, -803.6), Vector2(499.4, -798.0)], [Vector2(488.3, -819.9), Vector2(483.3, -815.1)],
 	[Vector2(499.4, -808.4), Vector2(495.3, -802.4)], [Vector2(521.2, -794.3), Vector2(510.4, -786.3)],
+	# Punkt widokowy (2026-12-11): the walking stairs through its seat flight (OSM's 253.0,-1006.5 to
+	# 249.1,-1004.4, squared to the flight) and through its landing's rows.
+	[Vector2(252.5, -1007.0), Vector2(249.6, -1003.9)], [Vector2(265.1, -989.9), Vector2(260.9, -987.8)],
+	# The Patton quay steps (2026-12-11, SUNKEN `pw_quay_steps`, `pw_quay_low`): the full-height stair along the
+	# plaza's north-west wall (F's oblique; frame u -32.7, v 14.6 to 21.7, its 3 m ends reaching the top edge and
+	# the quay), and OSM's flight 677 by the barge (u -71.15) from the walkway down the lower rows to the quay.
+	[Vector2(255.6, -1032.8), Vector2(260.3, -1038.0)], [Vector2(232.7, -1064.8), Vector2(233.4, -1065.5)],
+	# The boulevard by the Syrenka (2026-12-23, SUNKEN `bs_*`): OSM's flights 681 at the west rows' end, 665 + 2008
+	# and 666 by the white barge, 667 by Kaskada, squared to the rows.
+	[Vector2(602.4, -694.6), Vector2(606.2, -697.9)], [Vector2(671.9, -592.4), Vector2(679.6, -598.0)],
+	[Vector2(680.4, -581.0), Vector2(688.1, -586.6)], [Vector2(738.0, -501.9), Vector2(745.7, -507.5)],
 ]
 
 
@@ -2059,6 +2195,11 @@ const BBC_SAND := Color("#d9c493")
 ## glass), umbrellas, tables, seats, the neon word and tube, the round logo, and flags: sand (a
 ## floating beach), canopy, stages, pallets (pallet sofas), lez (leżaki), lamps (industrial lamps),
 ## plants (potted palms).
+## Bar barges taken off the river, kept here to bring back: NOWA FALKA was built 2026-11-19 from F's
+## aerial of the Pawilon ("a long dark hall, a sand deck full of white umbrellas"), which was the Bella
+## Wiślana pavilion and its sand deck on the quay; F's 2026 aerial (refs/bella) and the 3D Tiles show no barge
+## off the Patton steps (F 2026-12-11: the dark hull in front of the steps). No site, no plan, no guests.
+const BBC_GONE := ["barka_nowa_falka"]
 const BBC_BARGES := {
 	# F's aerial photo of the Pawilon: a long dark hall under a flat roof, a sand-coloured deck
 	# full of white umbrellas and tables (Nowa Fala and Marina's neighbour, here the parody).
@@ -2226,6 +2367,46 @@ static func _bar_plan(f: Array, seats: Array, standing: Array, staff: Array) -> 
 	return {"seats": seats, "standing": standing, "staff": staff, "centre": f[0]}
 
 
+## The leżaki on the lawn past Palomka's end deck (local u, v in `pawilon_frame`, f = [origin, a, b]):
+## scattered loosely over the lawn (a fixed hash jitter, so the build and the crowd plan agree), never on a
+## mapped path (2 m clear of its centreline) or closer than 1.6 m to another (F, 2026-12-10). Shared by the
+## build and the crowd plan.
+static func palomka_lezaki(data: Dictionary, f: Array, hu: float) -> Array[Vector2]:
+	var o: Vector2 = f[0]
+	var a: Vector2 = f[1]
+	var b: Vector2 = f[2]
+	var segs: Array = []
+	for pth: Dictionary in data.get("paths", []):
+		var flat: Array = pth.get("p", [])
+		var clear: float = float(pth.get("w", 2.0)) * 0.5 + 1.0
+		for i in range(0, flat.size() - 3, 2):
+			var p0 := Vector2(flat[i], flat[i + 1])
+			var p1 := Vector2(flat[i + 2], flat[i + 3])
+			if p0.distance_to(o) < 120.0 or p1.distance_to(o) < 120.0:
+				segs.append([p0, p1, clear])
+	var out: Array[Vector2] = []
+	for k in 60:
+		var h1 := fposmod(sin(float(k) * 12.9898) * 43758.5453, 1.0)
+		var h2 := fposmod(sin(float(k) * 78.233 + 1.7) * 24634.6345, 1.0)
+		var c := Vector2(-hu - 9.5 - h1 * 12.0, -8.0 + h2 * 15.0)
+		var w := o + a * c.x + b * c.y
+		var ok := true
+		for sg: Array in segs:
+			if w.distance_to(Geometry2D.get_closest_point_to_segment(w, sg[0], sg[1])) < float(sg[2]):
+				ok = false
+				break
+		if ok:
+			for q: Vector2 in out:
+				if q.distance_to(c) < 1.6:
+					ok = false
+					break
+		if ok:
+			out.append(c)
+		if out.size() >= 16:
+			break
+	return out
+
+
 ## Palomka's plan (`_bbc_palomka`): the 13 café sets (a chair each side of the table), guests at the
 ## counter, one barman behind it. Frame: the pavilion's box, v towards the river.
 static func palomka_plan(data: Dictionary, ground: Callable) -> Dictionary:
@@ -2238,14 +2419,11 @@ static func palomka_plan(data: Dictionary, ground: Callable) -> Dictionary:
 			break
 	if q.size() < 3:
 		return {}
-	var bf := _barge_frame(q)
+	var bf := pawilon_frame(q)
 	if bf.is_empty():
 		return {}
 	var a: Vector2 = bf[1]
 	var b: Vector2 = bf[2]
-	if b.dot(BULWAR_RIVER) < 0.0:
-		a = -a
-		b = -b
 	var f: Array = [bf[0], a, b]
 	var hu: float = bf[3]
 	var hv: float = bf[4]
@@ -2267,13 +2445,86 @@ static func palomka_plan(data: Dictionary, ground: Callable) -> Dictionary:
 	for st: Vector2 in sets:
 		seats.append(_bar_seat(f, st.x, st.y - 0.75, y + BAR_CHAIR_H, 0.0, 1.0))
 		seats.append(_bar_seat(f, st.x, st.y + 0.75, y + BAR_CHAIR_H, 0.0, -1.0))
-	var standing: Array = [_bar_seat(f, -hu - 6.4, hv + 3.7, y, 0.0, 1.0), _bar_seat(f, -hu - 4.6, hv + 3.7, y, 0.0, 1.0)]
-	var staff: Array = [_bar_seat(f, -hu - 5.5, hv + 4.8, y, 0.0, -1.0)]
+	# The bar stands against the end wall (counter u -hu-0.75 to -hu-1.35, v 1.9 to 4.7): guests at its
+	# front, the barman between it and the slatted screen.
+	var n := 0
+	for c: Vector2 in palomka_lezaki(data, f, hu):
+		n += 1
+		if n % 4 == 0:
+			continue
+		var gp: Vector2 = (f[0] as Vector2) + a * c.x + b * c.y
+		seats.append(_bar_seat(f, c.x, c.y, float(ground.call(gp.x, gp.y)) + BAR_LEZAK_H, 0.0, 1.0))
+	var standing: Array = [_bar_seat(f, -hu - 1.75, 2.5, y, 1.0, 0.0), _bar_seat(f, -hu - 1.75, 3.6, y, 1.0, 0.0)]
+	var staff: Array = [_bar_seat(f, -hu - 0.48, 3.3, y, -1.0, 0.0)]
 	return _bar_plan(f, seats, standing, staff)
 
 
 ## Zachodni Brzeżek's plan (`_build_zachodni_brzezek`): the deck's tables with their benches, the four
 ## tables of the roof terrace, a waiter on the deck. Frame: the club's river face.
+## Boskajola's terrace at BUW's Lipowa corner (powisle.gd `_buw_cafe`; F, 2026-11-20 and 2026-12-10 "enlarge it"):
+## BUW_ROUND_* the outline's corner arc, BUW_CAFE_* the Lipowa strip's frame (moved here so the crowd plan reads them).
+const BUW_ROUND_C := Vector2(158.2, -945.0)
+const BUW_ROUND_R := 4.5
+const BUW_ROUND_IN := Vector2(-0.978, -0.207)   # into the building along the corner's bisector
+## The stone portal's way out (F, 2026-12-11; powisle.gd `_buw_portal`): the middle of the corner's arc, 33 degrees.
+const BUW_PORTAL_DIR := Vector2(0.835, 0.55)
+## SYRENKA, the ice-cream café in the ground floor of the north-west white block on Wybrzeże Kościuszkowskie
+## (F, 2026-12-11, v4 pin 4; leszczynska.gd `_wk_a_lodziarnia`, crowds.gd WK_LODY_ID): its serving hatch at
+## u WK_LODY_U along the block's street front (WK_A_FROM to WK_A_TO there), the hatch's world point, the
+## front's direction (u growing north-west) and the way out to the street. The queue runs along -u.
+const WK_LODY_U := 112.6
+const WK_LODY_GATE := Vector2(186.53, -911.75)
+const WK_LODY_ALONG := Vector2(-0.6107, -0.7919)
+const WK_LODY_OUT := Vector2(0.7919, -0.6107)
+const BUW_CAFE_ALONG := Vector2(-0.892, 0.451)   # along Lipowa, away from the corner
+const BUW_CAFE_OUT := Vector2(0.451, 0.892)      # out of the Lipowa front
+const BUW_CAFE_FROM := Vector2(157.9, -940.2)    # the arc's end on Lipowa
+const BOSK_LIPOWA_LEN := 24.0
+## The Wybrzeże side of the corner: along that front away from the corner, and out of it.
+const BOSK_WYB_ALONG := Vector2(-0.451, -0.892)
+const BOSK_WYB_OUT := Vector2(0.892, -0.451)
+
+
+## Boskajola's tables: [centre (x, z), along, out, on its own ground]: six under umbrellas on the Lipowa strip,
+## three on the Wybrzeże side and one each side of the stone portal, each on its own ground sample (Lipowa slopes).
+static func boskajola_tables() -> Array:
+	var out: Array = []
+	for k in 6:
+		out.append([BUW_CAFE_FROM + BUW_CAFE_ALONG * (3.0 + 3.7 * float(k)) + BUW_CAFE_OUT * 2.9, BUW_CAFE_ALONG, BUW_CAFE_OUT, true])
+	var w0 := BUW_ROUND_C + BOSK_WYB_OUT * BUW_ROUND_R
+	for k in 3:
+		out.append([w0 + BOSK_WYB_ALONG * (3.2 + 3.7 * float(k)) + BOSK_WYB_OUT * 2.6, BOSK_WYB_ALONG, BOSK_WYB_OUT, true])
+	# one on each side of the stone portal (F, 2026-12-11: tables and umbrellas both sides of it), 8 m out
+	out.append([BUW_ROUND_C + BUW_PORTAL_DIR.rotated(0.66) * 8.2, BUW_CAFE_ALONG, BUW_CAFE_OUT, true])
+	out.append([BUW_ROUND_C + BUW_PORTAL_DIR.rotated(-0.58) * 8.4, BOSK_WYB_ALONG, BOSK_WYB_OUT, true])
+	return out
+
+
+## Boskajola's guests: two of the three chairs at each table taken (the third, at the table's end, every other
+## table), a waiter on the Lipowa strip. A plan in `bulwar_bar_plans`' shape (crowds.gd kind `bar`).
+static func boskajola_plan(ground: Callable) -> Dictionary:
+	var seats: Array = []
+	var cen := Vector2.ZERO
+	var n := 0
+	for t: Array in boskajola_tables():
+		var p: Vector2 = t[0]
+		var e: Vector2 = t[1]
+		var o: Vector2 = t[2]
+		var f: Array = [p + e * 0.6, e, o]
+		var y := float(ground.call(p.x, p.y)) + 0.1 + BAR_CHAIR_H
+		seats.append(_bar_seat(f, 0.0, 0.75, y, 0.0, -1.0))
+		seats.append(_bar_seat(f, 0.0, -0.75, y, 0.0, 1.0))
+		if n % 2 == 0:
+			seats.append(_bar_seat(f, 0.75, 0.0, y, -1.0, 0.0))
+		cen += p
+		n += 1
+	var mid: Vector2 = BUW_CAFE_FROM + BUW_CAFE_ALONG * 12.0 + BUW_CAFE_OUT * 4.3
+	var fw: Array = [mid, BUW_CAFE_ALONG, BUW_CAFE_OUT]
+	var staff: Array = [_bar_seat(fw, 0.0, 0.0, float(ground.call(mid.x, mid.y)) + 0.1, 0.0, -1.0)]
+	var plan := _bar_plan([cen / float(maxi(n, 1)), BUW_CAFE_ALONG, BUW_CAFE_OUT], seats, [], staff)
+	return plan
+
+
 static func zachodni_plan(data: Dictionary, ground: Callable) -> Dictionary:
 	var q := PackedVector2Array()
 	for l in data.get("landmarks", []):
@@ -2434,6 +2685,104 @@ static func plyta_plans(ring: PackedVector2Array, ground: Callable) -> Array:
 	return out
 
 
+## Bella Wiślana (OSM `Bella Italia`, spec docs/landmarks/specs/bella_italia.md): the restaurant pavilion on
+## the lower boulevard and its sand umbrella deck. Local frame as `_bulwar_set` leaves it: u along the
+## pavilion towards the north-west (the pergola is at -u), v towards the river. Used by the builder and by
+## `bella_plan`, so the guests sit where the chairs are.
+const BELLA_NAME := "Bella Italia"
+const BELLA_PERGOLA_D := 7.9           ## the pergola's depth along u, from the south-east end
+## The sand deck's run along u and out from the pavilion's axis, v: OSM's sand area (`sand` 262) on the quay
+## (2026-12-11; the 3D Tiles top view had it 2 m inboard, u -34.5..26, v 11.5..22.5, but OSM's waterfront
+## railing and the water, which the quay's wall must meet, are OSM's too).
+const BELLA_DECK_U := Vector2(-35.1, 29.8)
+const BELLA_DECK_V := Vector2(13.6, 24.8)
+## The sand's top over the quay's floor (SUNKEN `bella_quay_top`, the ground there): OSM's sand area lies
+## map_builder Y_AREA + 7 mm over it.
+const BELLA_SAND_UP := 0.03
+## The white parasols' (u, v): one row, measured on the 3D Tiles top view (18.3 px/m), moved 2 m riverwards
+## with the deck onto OSM's sand (2026-12-11).
+const BELLA_BRELLAS := [Vector2(16.1, 17.6), Vector2(11.7, 17.8), Vector2(4.9, 18.0), Vector2(-2.4, 18.2),
+		Vector2(-8.8, 18.4), Vector2(-15.5, 18.7), Vector2(-23.0, 19.1), Vector2(-30.1, 19.4)]
+## Lounge sofas between the parasols, inboard of the row, facing the river: (u, v).
+const BELLA_SOFAS := [Vector2(14.0, 14.9), Vector2(8.3, 15.0), Vector2(1.3, 15.2), Vector2(-5.6, 15.3),
+		Vector2(-12.2, 15.5), Vector2(-19.3, 15.8), Vector2(-26.6, 16.0)]
+
+
+## The deck's middle (u, v): the quay's flat floor there is the deck's (the builder and `bella_plan` read it).
+static func bella_deck_mid() -> Vector2:
+	return Vector2((BELLA_DECK_U.x + BELLA_DECK_U.y) * 0.5, (BELLA_DECK_V.x + BELLA_DECK_V.y) * 0.5)
+
+
+static func bella_frame(poly: PackedVector2Array) -> Array:
+	var f := _barge_frame(poly)
+	if f.is_empty():
+		return f
+	var a: Vector2 = f[1]
+	var b: Vector2 = f[2]
+	if b.dot(BULWAR_RIVER) < 0.0:
+		a = -a
+		b = -b
+	return [f[0], a, b, f[3], f[4]]
+
+
+## The café sets on the paving before the glazed river face and under the pergola: local (u, v) of each
+## table, a chair each side along v.
+static func bella_terrace(hu: float) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for k in 6:
+		out.append(Vector2(-hu + BELLA_PERGOLA_D + 3.0 + 5.2 * float(k), 5.6))
+	return out
+
+
+static func bella_pergola(hu: float) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for cu: float in [-hu + 2.2, -hu + 5.6]:
+		for cv: float in [-1.9, 1.9]:
+			out.append(Vector2(cu, cv))
+	return out
+
+
+## The four chairs round a parasol's table: (du, dv, away) from the table's (u, v).
+const BELLA_CHAIRS := [Vector3(-0.45, -0.95, -1.0), Vector3(0.45, -0.95, -1.0), Vector3(-0.45, 0.95, 1.0), Vector3(0.45, 0.95, 1.0)]
+
+
+static func bella_plan(data: Dictionary, ground: Callable) -> Dictionary:
+	var q := PackedVector2Array()
+	for l in data.get("landmarks", []):
+		if l["name"] == BELLA_NAME:
+			var flat: Array = l["p"]
+			for i in range(0, flat.size() - 1, 2):
+				q.append(Vector2(flat[i], flat[i + 1]))
+			break
+	if q.size() < 3:
+		return {}
+	var bf := bella_frame(q)
+	if bf.is_empty():
+		return {}
+	var f: Array = [bf[0], bf[1], bf[2]]
+	var hu: float = bf[3]
+	var hv: float = bf[4]
+	var dc: Vector2 = (f[0] as Vector2) + (f[1] as Vector2) * bella_deck_mid().x + (f[2] as Vector2) * bella_deck_mid().y
+	var deck := float(ground.call(dc.x, dc.y)) + BELLA_SAND_UP
+	var seats: Array = []
+	for t: Vector2 in BELLA_BRELLAS:
+		for c: Vector3 in BELLA_CHAIRS:
+			seats.append(_bar_seat(f, t.x + c.x, t.y + c.y, deck + BAR_CHAIR_H, 0.0, -c.z))
+	for s: Vector2 in BELLA_SOFAS:
+		for du: float in [-0.45, 0.45]:
+			seats.append(_bar_seat(f, s.x + du, s.y, deck + BAR_SOFA_H, 0.0, 1.0))
+	var sets: Array[Vector2] = bella_terrace(hu)
+	sets.append_array(bella_pergola(hu))
+	for st: Vector2 in sets:
+		var p: Vector2 = (f[0] as Vector2) + (f[1] as Vector2) * st.x + (f[2] as Vector2) * st.y
+		var y := float(ground.call(p.x, p.y))
+		seats.append(_bar_seat(f, st.x, st.y - 0.75, y + BAR_CHAIR_H, 0.0, 1.0))
+		seats.append(_bar_seat(f, st.x, st.y + 0.75, y + BAR_CHAIR_H, 0.0, -1.0))
+	var sp: Vector2 = (f[0] as Vector2) + (f[1] as Vector2) * 2.0 + (f[2] as Vector2) * (hv + 2.6)
+	var staff: Array = [_bar_seat(f, 2.0, hv + 2.6, float(ground.call(sp.x, sp.y)), 0.0, -1.0)]
+	return _bar_plan(f, seats, [], staff)
+
+
 ## Every terrace, deck and barge plan of the boulevards, by site id: {"palomka", "zachodni_brzezek",
 ## "barka_*", "plyta_0..2"} -> {"seats", "standing", "staff", "centre"}. `shore` may be an invalid Callable.
 static func bulwar_bar_plans(data: Dictionary, ground: Callable, shore: Callable) -> Dictionary:
@@ -2444,9 +2793,15 @@ static func bulwar_bar_plans(data: Dictionary, ground: Callable, shore: Callable
 	var z := zachodni_plan(data, ground)
 	if not z.is_empty():
 		out["zachodni_brzezek"] = z
+	out["boskajola"] = boskajola_plan(ground)
+	var bp0 := bella_plan(data, ground)
+	if not bp0.is_empty():
+		out["bella_italia"] = bp0
 	var ring := bbc_river_of(data)
 	if ring.size() >= 8:
 		for key: String in BBC_BARGES:
+			if key in BBC_GONE:
+				continue
 			var bp := bbc_barge_plan(key, ring, ground, shore)
 			if not bp.is_empty():
 				out[key] = bp
@@ -2943,7 +3298,7 @@ const KZ_WALL := Color("#b8b1a0")
 const S38_CREAM := Color("#d6c6a6")
 
 
-const KR_TAN := Color("#c4a07e")
+const KR_TAN := Color("#d3b19b")
 
 
 const CP_RED := Color("#b64a3e")
@@ -3146,3 +3501,203 @@ static func elektrownia_garden_plan() -> Dictionary:
 	for c: Vector2 in ELEK_LEZAK:
 		seats.append([at.call(c.x, c.y), atan2(-b.x, -b.y)])
 	return {"seats": seats, "centre": at.call(40.0, -10.0)}
+
+
+## A flat top over `poly` draped on the terrain `lift` m over it: cut into DRAPE_CELL m cells,
+## each piece triangulated with its corners at the ground's height there (a square or a long
+## island falls 0.5-1 m across, so one flat cap would sink at one end and float at the other).
+const DRAPE_CELL := 3.0
+func _drape_cap(poly: PackedVector2Array, lift: float, col: Color) -> void:
+	var box := _box_of([poly])
+	var x := floorf(box.position.x / DRAPE_CELL) * DRAPE_CELL
+	while x < box.end.x:
+		var z := floorf(box.position.y / DRAPE_CELL) * DRAPE_CELL
+		while z < box.end.y:
+			var cell := PackedVector2Array([Vector2(x, z), Vector2(x + DRAPE_CELL, z), Vector2(x + DRAPE_CELL, z + DRAPE_CELL), Vector2(x, z + DRAPE_CELL)])
+			for piece in Geometry2D.intersect_polygons(poly, cell):
+				if piece.size() < 3 or Geometry2D.is_polygon_clockwise(piece):
+					continue
+				var idx := Geometry2D.triangulate_polygon(piece)
+				for i in range(0, idx.size(), 3):
+					var a := piece[idx[i]]
+					var b := piece[idx[i + 1]]
+					var c := piece[idx[i + 2]]
+					if absf((b - a).cross(c - a)) < 0.001:
+						continue
+					_tri(_dv(a, lift), _dv(b, lift), _dv(c, lift), Vector3.UP, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+			z += DRAPE_CELL
+		x += DRAPE_CELL
+
+
+## A point on the terrain `lift` m up.
+func _dv(p: Vector2, lift: float) -> Vector3:
+	return Vector3(p.x, map.terrain_height(p.x, p.y) + lift, p.y)
+
+
+## Oriented rectangle centred at `c` with half-widths `hu` along `u` and `hv` along `v`.
+func _oriented_box(c: Vector2, u: Vector2, v: Vector2, hu: float, hv: float) -> PackedVector2Array:
+	return PackedVector2Array([
+		c - u * hu - v * hv,
+		c + u * hu - v * hv,
+		c + u * hu + v * hv,
+		c - u * hu + v * hv,
+	])
+
+
+## Pale louvre strips round `poly`: one `high` m tall every `step` m from y0 to y1, just proud of the wall.
+func _louvres(poly: PackedVector2Array, y0: float, y1: float, step: float, high: float, col: Color) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var o := _out(poly, a, b)
+		for k in int((y1 - y0) / step):
+			_wall(a + o * 0.08, b + o * 0.08, y0 + step * k, y0 + step * k + high, o, col)
+	_mode = keep
+
+
+const PLANT_STEEL := Color("#b3b8ba")
+const PLANT_PALE := Color("#d2d4d2")
+const PLANT_DARK := Color("#3c4145")
+const PLANT_LOUVRE := Color("#70767a")
+
+## What stands on an office tower's roof (3D Tiles of every tower round Rondo Daszyńskiego and Rondo
+## ONZ, 2026-12-24): chillers with their round fans, ducts, louvred plant houses, crates of small
+## units, all in greys. From the game's camera the roof is the side of a tower one sees most, and a
+## bare lid reads as a toy block. `poly` the roof, `y` its height at a point (Callable: a cut roof
+## slopes), `seed` fixes the layout, `edge` the bare walk kept along the rim (m),
+## `every` 2 or more fills only one cell in that many (a very wide roof). Boxes only: no new
+## material, no light, about 30 triangles for every 37 m2 of roof.
+func _roof_plant(poly: PackedVector2Array, y: Callable, seed: int, edge := 2.5, every := 1) -> void:
+	const CELL := Vector2(7.2, 5.2)
+	var inner := Geometry2D.offset_polygon(poly, -edge)
+	if inner.is_empty():
+		return
+	var ring: PackedVector2Array = inner[0]
+	var e := Vector2.RIGHT
+	var longest := 0.0
+	for i in poly.size():
+		var d := poly[(i + 1) % poly.size()] - poly[i]
+		if d.length() > longest:
+			longest = d.length()
+			e = d.normalized()
+	var n := Vector2(-e.y, e.x)
+	var c := _centre(poly)
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for q in ring:
+		var p := Vector2((q - c).dot(e), (q - c).dot(n))
+		lo = lo.min(p)
+		hi = hi.max(p)
+	var fits := func(u: float, v: float, hu: float, hv: float) -> bool:
+		for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			if not Geometry2D.is_point_in_polygon(c + e * (u + s.x * hu) + n * (v + s.y * hv), ring):
+				return false
+		return true
+	var box := func(u: float, v: float, hu: float, hv: float, y0: float, high: float, col: Color, top: Color) -> void:
+		if not fits.call(u, v, hu, hv):
+			return
+		var foot: float = y.call(c + e * u + n * v)
+		_prism(_oriented_box(c + e * u + n * v, e, n, hu, hv), foot + y0 - (0.8 if y0 == 0.0 else 0.0), foot + y0 + high, col, top, M_STONE, M_STONE)
+	var rows := maxi(1, int((hi.y - lo.y) / CELL.y))
+	var cols := maxi(1, int((hi.x - lo.x) / CELL.x))
+	var size := Vector2((hi.x - lo.x) / cols, (hi.y - lo.y) / rows)
+	for r in rows:
+		for k in cols:
+			var u := lo.x + size.x * (k + 0.5)
+			var v := lo.y + size.y * (r + 0.5)
+			if every > 1 and absi(hash(Vector3i(r, k, seed + 5))) % every != 0:
+				continue
+			match absi(hash(Vector3i(k, r, seed))) % 8:
+				0, 1:  # a chiller, two dark fans on top
+					box.call(u, v, 2.9, 1.4, 0.0, 2.0, PLANT_STEEL, PLANT_PALE)
+					if not fits.call(u, v, 2.9, 1.4):
+						continue
+					for s: float in [-1.4, 1.4]:
+						box.call(u + s, v, 0.95, 0.95, 2.0, 0.25, PLANT_DARK, PLANT_DARK)
+				2:  # a plant house behind louvres
+					box.call(u, v, 2.6, 2.0, 0.0, 2.9, PLANT_LOUVRE, PLANT_STEEL)
+				3, 4, 5:  # a duct along the row and one off it
+					box.call(u, v - 1.1, 3.6, 0.5, 0.0, 1.0, PLANT_PALE, PLANT_PALE)
+					box.call(u + 1.6, v + 0.7, 0.5, 1.3, 0.0, 0.8, PLANT_STEEL, PLANT_PALE)
+				6:  # a row of small units
+					for s: float in [-2.2, 0.0, 2.2]:
+						box.call(u + s, v, 0.75, 1.0, 0.0, 1.1, PLANT_PALE, PLANT_DARK)
+				_:
+					pass
+
+
+## Hand-placed roof furniture, for a roof the player sees so often that it follows its own aerial
+## (the first route's stores and bank, 3D Tiles 2026-12-24) instead of `_roof_plant`'s pattern. The frame:
+## `o` a corner, `along` and `across` plan units; `y` the deck's height at a point (Callable). Rows are
+## [kind, u, v, half length along, half width across, height]:
+##   "box" a grey housing; "pale" a white one; "well" a white frame round a dark well;
+##   "fans" a long unit with a row of dark fans on it; "sky" a glazed roof light;
+##   "patch" a darker field of felt, "seam" a pale welt (both flat; the height is how far they stand off).
+## A row that does not fit inside `poly` is left out. Greys only, no new material.
+func _roof_rows(poly: PackedVector2Array, o: Vector2, along: Vector2, across: Vector2, y: Callable, rows: Array) -> void:
+	for r: Array in rows:
+		var c := o + along * float(r[1]) + across * float(r[2])
+		var hu := float(r[3])
+		var hv := float(r[4])
+		var high := float(r[5])
+		var ring := _oriented_box(c, along, across, hu, hv)
+		var inside := true
+		for q in ring:
+			inside = inside and Geometry2D.is_point_in_polygon(q, poly)
+		if not inside:
+			continue
+		if Geometry2D.is_polygon_clockwise(ring):
+			ring.reverse()
+		var foot: float = y.call(c)
+		match str(r[0]):
+			"box":
+				_prism(ring, foot, foot + high, PLANT_STEEL, PLANT_LOUVRE, M_STONE, M_STONE)
+			"pale":
+				_prism(ring, foot, foot + high, PLANT_PALE, PLANT_PALE.lightened(0.3), M_STONE, M_STONE)
+			"well":
+				_prism(ring, foot, foot + high, PLANT_PALE, PLANT_PALE.lightened(0.3), M_STONE, M_STONE)
+				_roof_flat(_oriented_box(c, along, across, hu - 0.5, hv - 0.5), foot + high + 0.06, PLANT_DARK)
+			"fans":
+				_prism(ring, foot, foot + high, PLANT_STEEL, PLANT_PALE, M_STONE, M_STONE)
+				var n := maxi(1, int(maxf(hu, hv) / minf(hu, hv)))
+				var run := along * (hu - minf(hu, hv)) if hu >= hv else across * (hv - minf(hu, hv))
+				for k in n:
+					var at := c + run * (2.0 * k / maxf(n - 1, 1.0) - 1.0) if n > 1 else c
+					_roof_flat(_circle(at, minf(hu, hv) * 0.72, 6), foot + high + 0.06, PLANT_DARK)
+			"sky":
+				_prism(ring, foot, foot + high, PLANT_PALE, Color("#cfd8dc"), M_STONE, M_GLASS_ROOF)
+			"patch":
+				_roof_flat(ring, foot + high, PLANT_DARK.lightened(0.08))
+			"seam":
+				_roof_flat(ring, foot + high, PLANT_LOUVRE)
+
+
+## A flat patch lying on a roof, out of the roof grid (nothing lands on paint).
+func _roof_flat(ring: PackedVector2Array, y: float, col: Color) -> void:
+	var keep := _mode
+	var keep_roof := _no_roof
+	_mode = M_STONE
+	_no_roof = true
+	_cap(kit_ccw(ring), y, col)
+	_no_roof = keep_roof
+	_mode = keep
+
+
+## A hanging volume: `poly`'s walls and top, and its underside, which the street sees.
+func _hang(poly: PackedVector2Array, y0: float, y1: float, wall: Color, top: Color, under: Color) -> void:
+	_prism(poly, y0, y1, wall, top, M_STONE, M_STONE)
+	_mode = M_STONE
+	_soffit(poly, y0, under)
+
+
+## A flat roof from above: `poly` in a pale rim, the deck 40 cm inside it and 5 cm over it.
+func _rimmed(poly: PackedVector2Array, y: float, rim: Color, deck: Color) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	_cap(poly, y, rim)
+	var inner := _largest(Geometry2D.offset_polygon(poly, -0.4, Geometry2D.JOIN_MITER))
+	if inner.size() >= 3:
+		_prism(inner, y, y + 0.05, deck, deck, M_STONE, M_STONE)
+	_mode = keep

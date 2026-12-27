@@ -59,7 +59,12 @@ import json
 import math
 import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from collections import defaultdict
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import signal_bindings  # noqa: E402
 
 VERSION = 2
 # --check (2026-11-05, the demo box after the first pass): 727 edge steps -> 15 (joins without room
@@ -67,9 +72,9 @@ VERSION = 2
 CHECK_STEPS = 10
 # North-east area first version (4 Dec 2026, PR #1319): jogs 23 -> 28, lines under zebras 1 -> 4 (the
 # corner's node zebras), edge lines across kerbs 400 -> 413; on purpose, ratchet down in its street pass.
-CHECK_JOGS = 28
-CHECK_ZLINES = 4        # lane or centre lines still under a zebra (Unslop L4; 215 before the final cut; ratchet down)
-CHECK_EDGEX = 413       # edge-line segments across a kerb (Unslop L3; 540 before seating; many are real corner mouths; ratchet down)
+CHECK_JOGS = 22
+CHECK_ZLINES = 0        # lane or centre lines still under a zebra (Unslop L4; 215 before the final cut; ratchet down)
+CHECK_EDGEX = 91       # edge-line segments across a kerb (Unslop L3; 540 before seating, 413 before road_layers.py; 89 -> 91 when its kerbs moved to the asphalt: two at slip-road tips; many are real corner mouths; ratchet down)
 MINOR = {"service", "living_street"}
 CHAIN_COS = 0.85        # ways carry on: their directions at the join within ~32 degrees
 STEP_MIN = 0.3          # m: a smaller edge step is invisible
@@ -1100,8 +1105,9 @@ def jogs(marks):
     ends = []
     for i, m in enumerate(marks):
         # A car park's bay separators (tools/varso_lot.py, tagged `lot`) end back to back across a
-        # double row by design: not a lane line broken by a node.
-        if _kind(m) not in LINE_KINDS or len(m["p"]) < 4 or m.get("lot"):
+        # double row by design: not a lane line broken by a node. Nor are a hatched wedge's bars, side by
+        # side (tools/karowa_road.py, tagged `hatch`).
+        if _kind(m) not in LINE_KINDS or len(m["p"]) < 4 or m.get("lot") or m.get("hatch"):
             continue
         for last in (False, True):
             p, d = _line_end(m, last)
@@ -1416,6 +1422,7 @@ XING_MAX = 30.0   # m: a longer run on a bed runs along it, not across
 XING_PAD = 0.4    # m the crossing's paving reaches past the bed's edge
 XING_MIN = 3.0    # m: a shorter run only grazes the bed's edge
 XING_COS = 0.82   # a run within ~35 degrees of the tracks runs along them
+XING_NEAR = 8.0   # m: a crossing's middle lies this close to a ground track (tram_crossings' reach)
 ZEBRA_LINK = 16.0  # m: the farthest a zebra's end is joined to the next across a tram bed
 WALK_W = 4.0      # m: a footway's crossing of a tram bed (as wide as a zebra)
 
@@ -1456,6 +1463,8 @@ def tram_crossings(out, on_bed):
     it go. Returns (crossings, line points dropped)."""
     tsegs = {}
     for t in out.get("trams", []):
+        if int(t.get("dk", -1)) >= 0:
+            continue   # tracks on a bridge deck: the ground road under it crosses nothing
         tp = pts_of(t["p"])
         for a, b in zip(tp, tp[1:]):
             key = (int(math.floor((a[0] + b[0]) / 100)), int(math.floor((a[1] + b[1]) / 100)))
@@ -1878,9 +1887,8 @@ def crossing_kit(out, asphalt):
     with no mapped signal near is a signal-controlled crossing in central Warsaw: it gets a stop
     line KIT_STOP_GAP m before it and any cycle crossing beside it on each approach, straight-on
     arrows in its lanes KIT_ARROW m before that, the lane lines solid for KIT_SOLID m before
-    that, and a signal pole at the kerb by each stop line (appended to `signals` after the mapped
-    ones, so the traffic's lamp groups, which pair with the mapped poles by index, are untouched:
-    these are poles without a controller). Returns (crossings, stop lines, poles)."""
+    that, and a decorative signal pole at the kerb by each stop line.
+    Returns (crossings, stop lines, poles)."""
     sig = out.get("signals", [])
     mapped = [(sig[i], sig[i + 1]) for i in range(0, len(sig) - 2, 3)]
     sgrid = defaultdict(list)
@@ -2066,12 +2074,15 @@ def crossing_kit(out, asphalt):
                     arrows.append({"k": "arrow", "t": t, "x": round(ax_ + nx * lo, 2), "z": round(az_ + nz * lo, 2),
                                    "d": [round(ux * sgn, 3), round(uz * sgn, 3)]})
                 # the pole on the kerb past the stop line's right end (as the driver sees it)
-                for out_by in (1.0, 1.6, 2.2):
+                for out_by in signal_bindings.KIT_OFFSETS:
                     kerb = o1 + out_by if sgn > 0 else o0 - out_by
                     px, pz = bxp + nx * kerb, bzp + nz * kerb
                     if not asphalt(px, pz):
                         yaw = math.atan2(-ux * sgn, -uz * sgn)
-                        poles += [round(px, 2), round(pz, 2), round(yaw, 3)]
+                        pole_x, pole_z, yaw = round(px, 2), round(pz, 2), round(yaw, 3)
+                        poles += [pole_x, pole_z, yaw]
+                        out.setdefault("signal_sources", []).append(
+                            {"x": pole_x, "z": pole_z, "yaw": yaw, "decorative": True})
                         break
                 solid_cuts.append((bxp, bzp, ux * sgn, uz * sgn, abs(o1 - o0) / 2 + 0.5, (o0 + o1) / 2, nx, nz))
             done_here = True
@@ -2346,7 +2357,8 @@ def clear_poles(out, asphalt):
             segs[(int(a[0] // 20), int(a[1] // 20))].append((a, b))
     moved = 0
     for key, stride in (("lamps", 2), ("signals", 3)):
-        v = out.get(key, [])
+        old = out.get(key, [])
+        v = list(old)
         drop = set()
         for k in range(0, len(v) - stride + 1, stride):
             x, z = v[k], v[k + 1]
@@ -2387,10 +2399,14 @@ def clear_poles(out, asphalt):
                 v[k], v[k + 1] = nx_, nz_
                 moved += 1
             elif key == "lamps":
-                drop.add(k)   # a lamp left in the road goes (a signal keeps its index: its lamps)
+                drop.add(k)   # a lamp left in the road goes
         if drop:
             out[key] = [q for i in range(0, len(v) - stride + 1, stride) if i not in drop for q in v[i:i + stride]]
             moved += len(drop)
+        elif key == "signals":
+            signal_bindings.replace_signals(out, v, zip(*[iter(old)] * 3))
+        else:
+            out[key] = v
     return moved
 
 
@@ -2478,6 +2494,79 @@ NOSE_STEP = 0.25      # m between the samples across a bed
 NOSE_SIDE = 2.5      # m the opening's paving runs past the bed's measured edges (its gravel verge, a bent track's sleepers)
 SCRAP_LEN = 4.0       # m: a line this short by an opening is a scrap
 NOSE_ARC = 10         # points on a median nose's half circle
+
+
+def _tram_near(out, deck):
+    """A test: whether a point lies within XING_NEAR m of a tram track on a bridge deck (`dk` >= 0,
+    deck True) or on the ground (deck False)."""
+    grid = defaultdict(list)
+    for t in out.get("trams", []):
+        if (int(t.get("dk", -1)) >= 0) != deck:
+            continue
+        tp = pts_of(t["p"])
+        for a, b in zip(tp, tp[1:]):
+            for cx in range(int(math.floor(min(a[0], b[0]) / 50)), int(math.floor(max(a[0], b[0]) / 50)) + 1):
+                for cz in range(int(math.floor(min(a[1], b[1]) / 50)), int(math.floor(max(a[1], b[1]) / 50)) + 1):
+                    grid[(cx, cz)].append((a, b))
+
+    def near(x, z):
+        for (ax, az), (bx, bz) in grid.get((int(math.floor(x / 50)), int(math.floor(z / 50))), ()):
+            dx, dz = bx - ax, bz - az
+            l2 = dx * dx + dz * dz or 1e-9
+            t = min(max(((x - ax) * dx + (z - az) * dz) / l2, 0.0), 1.0)
+            if math.hypot(x - ax - dx * t, z - az - dz * t) < XING_NEAR:
+                return True
+        return False
+    return near
+
+
+def _deck_only(out):
+    """A test: whether a crossing's middle lies by tracks on a deck and by none on the ground."""
+    ground, deck = _tram_near(out, False), _tram_near(out, True)
+    return lambda x: deck(*_xing_mid(x)) and not ground(*_xing_mid(x))
+
+
+def _xing_mid(x):
+    p = pts_of(x["p"])
+    return ((p[0][0] + p[-1][0]) / 2, (p[0][1] + p[-1][1]) / 2)
+
+
+def drop_deck_crossings(out):
+    """F's pin on the Powiśle reel rig (2026-12-10, "what is that"): a flat beige half disc on
+    Kruczkowskiego under Most Poniatowskiego's arcade. tram_crossings took the tracks on the
+    bridge's deck (`dk`) for a tram bed on the ground, so the street under the viaduct got a
+    paved crossing (`tram_xings`) and shape_openings two rounded median noses (`tram_noses`) with
+    their kerbs, 13 crossings map-wide under the Poniatowski and Gdański viaducts. tram_crossings
+    now reads only ground tracks; this drops what an older bake left on an already baked map: each
+    crossing by deck tracks with no ground track within XING_NEAR m, the noses inside its footprint and those
+    noses' kerbs. (The straight kerbs and edge lines the footprint cut stay lost until the next
+    full bake.) Idempotent; returns the crossings dropped."""
+    on_deck = _deck_only(out)
+    bad = [x for x in out.get("tram_xings", []) if on_deck(x)]
+    if not bad:
+        return 0
+    feet = [pts_of(x["foot"]) for x in bad if "foot" in x]
+    ids = {id(x) for x in bad}
+    out["tram_xings"] = [x for x in out["tram_xings"] if id(x) not in ids]
+    gone_rings = set()
+    keep = []
+    for n in out.get("tram_noses", []):
+        p = pts_of(n["p"])
+        c = (sum(q[0] for q in p) / len(p), sum(q[1] for q in p) / len(p))
+        if any(_poly_hit(f, *c) for f in feet):
+            gone_rings.add(tuple(n["p"][:4]))
+        else:
+            keep.append(n)
+    out["tram_noses"] = keep
+    out["kerbs"] = [k for k in out.get("kerbs", []) if tuple(k["p"][:4]) not in gone_rings
+                    and tuple(k["p"][-2:] + k["p"][-4:-2]) not in gone_rings]   # (an arc may run either way)
+    return len(bad)
+
+
+def deck_crossings(out):
+    """The count of paved tram crossings with no ground track by them (--check: must be 0)."""
+    on_deck = _deck_only(out)
+    return sum(1 for x in out.get("tram_xings", []) if on_deck(x))
 
 
 def shape_openings(out, on_bed):
@@ -2735,7 +2824,7 @@ def seat_edges(out, dry=False):
 def apply(out):
     """Smooths the finished map data in place; returns a one-line summary."""
     if int(out.get("road_smooth", 0)) >= VERSION:
-        return "already smoothed"
+        return f"already smoothed; {drop_deck_crossings(out)} crossings of tracks on a bridge deck dropped"
     if out.get("road_smooth"):
         raise SystemExit("road_smooth: the map was smoothed by an older version; take the unsmoothed "
                          "map (the other side's centrum.json, or a re-bake) and run this again")
@@ -2774,6 +2863,7 @@ def apply(out):
     zebra_m = extend_zebras(out, *_street_tests(out))
     xings, xing_cut = tram_crossings(out, on_bed)
     noses = shape_openings(out, on_bed)
+    drop_deck_crossings(out)
     stairs = metro_steps(out)
     pockets = fill_pockets(out)
     painted = paint_islands(out, _asphalt_sampler(out)[0])
@@ -2799,11 +2889,13 @@ def main():
         d = json.load(fh)
     if "--check" in sys.argv:
         m = measure(d)
-        ok = bool(d.get("road_smooth")) and m["steps"] <= CHECK_STEPS and m["jogs"] <= CHECK_JOGS and m["zlines"] <= CHECK_ZLINES and m["edgex"] <= CHECK_EDGEX
+        deck = deck_crossings(d)
+        ok = deck == 0 and bool(d.get("road_smooth")) and m["steps"] <= CHECK_STEPS and m["jogs"] <= CHECK_JOGS and m["zlines"] <= CHECK_ZLINES and m["edgex"] <= CHECK_EDGEX
         why = "" if d.get("road_smooth") else " (the map was never smoothed: run tools/road_smooth.py)"
         print(f"road_smooth: {'OK' if ok else 'FAIL'}: edge steps {m['steps']} (max {CHECK_STEPS}), "
               f"line jogs {m['jogs']} (max {CHECK_JOGS}), lines under zebras {m['zlines']} (max {CHECK_ZLINES}), "
-              f"edge lines across kerbs {m['edgex']} (max {CHECK_EDGEX}){why}")
+              f"edge lines across kerbs {m['edgex']} (max {CHECK_EDGEX}), "
+              f"paved crossings of tracks on a bridge deck {deck} (max 0){why}")
         return 0 if ok else 1
     if "--report" in sys.argv or "--dry" in sys.argv:
         m = measure(d)
@@ -2813,6 +2905,9 @@ def main():
             return 0
     if "--dry" not in sys.argv:
         print("road_smooth: " + apply(d))
+        signal_bindings.apply(d)
+        import bake_furniture
+        bake_furniture.apply(d, os.path.dirname(path))
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(d, fh, ensure_ascii=False, separators=(",", ":"))
     return 0

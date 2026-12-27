@@ -272,6 +272,13 @@ func _apply_level(level: int) -> void:
 	_phone_mm.visible_instance_count = n
 
 
+## Videos (promo_play.gd): the evening after the lighting, so nobody stands round the tree any more.
+func send_home() -> void:
+	_fan = 0
+	_placed = 0
+	_level = -1
+
+
 ## Draws this many people at `level` (the check reads it).
 func shown_at(level: int) -> int:
 	return mini(_placed, _fan + int(SCATTER_SHOWN[clampi(level, 0, SCATTER_SHOWN.size() - 1)]))

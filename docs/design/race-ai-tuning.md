@@ -78,7 +78,10 @@ than the one below).
 **The club's pack has its own table, `ladder.gd` `CLUB`** (eight profiles: six ring cars, Darek,
 Lena), with the same keys as `RUNGS`; `CLUB_PACE` is the pace the pack is held to. To make the
 club easier or harder, move `share` and `lat` together here too and keep the order of the eight
-(ring 0 the slowest, Lena the quickest: 161.6 s to 140.6 s alone on the club course). No club car
+(ring 0 the slowest, Lena the quickest: 152.8 s to 134.9 s alone on the club course since the
+shared finish on Wybrzeże Szczecińskie, 2026-12-21; 161.6 s to 140.6 s to the old Sokola door).
+Busy traffic (`race_bench --full --only=club/heavy`, 16 rows): 16/16 home, median 325.7 s, worst
+362.6 s (the old door: 16/16, 336.2 s, 393.1 s; four single times rose, club2 the most, +54.8 s). No club car
 may be over the player's car (Honest car). The Pack order mark holds the order: on clear roads
 the club comes home in the order of its racers' own pace, neighbours less than 1.5 % apart may
 swap. Race-ai.md 6.2 has the table.

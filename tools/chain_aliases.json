@@ -1,0 +1,501 @@
+{
+ "_about": "Bake-side only (never shipped, never on screen): the real brands, operators and names in OpenStreetMap that tools/bake_street_pois.py maps to a parody chain id of game/data/chains.json. `match` is lower case and compared with an element's brand (exactly), then its operator and name (exactly or as the first words); `kinds` limits a row to those commerce kinds. First row that matches wins.",
+ "chains": [
+  {
+   "chain": "frogs",
+   "match": [
+    "żabka"
+   ]
+  },
+  {
+   "chain": "krzyzowka",
+   "match": [
+    "carrefour express",
+    "carrefour market",
+    "carrefour"
+   ]
+  },
+  {
+   "chain": "kooperatywa",
+   "match": [
+    "społem"
+   ]
+  },
+  {
+   "chain": "wieloryb",
+   "match": [
+    "lewiatan"
+   ]
+  },
+  {
+   "chain": "szczyt",
+   "match": [
+    "top market"
+   ]
+  },
+  {
+   "chain": "peryferie",
+   "match": [
+    "delikatesy centrum"
+   ]
+  },
+  {
+   "chain": "margaretka",
+   "match": [
+    "stokrotka express",
+    "stokrotka"
+   ]
+  },
+  {
+   "chain": "fasolka",
+   "match": [
+    "groszek"
+   ]
+  },
+  {
+   "chain": "biedronix",
+   "match": [
+    "biedronka"
+   ]
+  },
+  {
+   "chain": "midl",
+   "match": [
+    "lidl"
+   ]
+  },
+  {
+   "chain": "aldzia",
+   "match": [
+    "aldi"
+   ]
+  },
+  {
+   "chain": "kupland",
+   "match": [
+    "kaufland"
+   ]
+  },
+  {
+   "chain": "auc",
+   "match": [
+    "auchan"
+   ]
+  },
+  {
+   "chain": "dynia",
+   "match": [
+    "dino"
+   ]
+  },
+  {
+   "chain": "brutto",
+   "match": [
+    "netto"
+   ]
+  },
+  {
+   "chain": "sparing",
+   "match": [
+    "eurospar",
+    "spar",
+    "interspar"
+   ]
+  },
+  {
+   "chain": "po_groszu",
+   "match": [
+    "pepco"
+   ]
+  },
+  {
+   "chain": "reakcja",
+   "match": [
+    "action"
+   ]
+  },
+  {
+   "chain": "kiks",
+   "match": [
+    "kik"
+   ]
+  },
+  {
+   "chain": "latajacy_kot",
+   "match": [
+    "flying tiger copenhagen",
+    "flying tiger"
+   ]
+  },
+  {
+   "chain": "szafisko",
+   "match": [
+    "sinsay"
+   ]
+  },
+  {
+   "chain": "rosomak",
+   "match": [
+    "rossmann"
+   ]
+  },
+  {
+   "chain": "hej_bejbe",
+   "match": [
+    "hebe"
+   ]
+  },
+  {
+   "chain": "hiperfarma",
+   "match": [
+    "super-pharm",
+    "superpharm"
+   ]
+  },
+  {
+   "chain": "zygzak",
+   "match": [
+    "ziko apteka",
+    "ziko"
+   ]
+  },
+  {
+   "chain": "zdrowko",
+   "match": [
+    "dbam o zdrowie"
+   ]
+  },
+  {
+   "chain": "dr_min",
+   "match": [
+    "dr. max",
+    "dr.max",
+    "dr max"
+   ]
+  },
+  {
+   "chain": "blizniak",
+   "match": [
+    "gemini",
+    "apteka gemini"
+   ]
+  },
+  {
+   "chain": "ksiezycowa",
+   "match": [
+    "słoneczna",
+    "apteka słoneczna"
+   ]
+  },
+  {
+   "chain": "cieplo_polecam",
+   "match": [
+    "gorąco polecam"
+   ]
+  },
+  {
+   "chain": "muzeum_wypiekow",
+   "match": [
+    "galeria wypieków lubaszka",
+    "lubaszka"
+   ]
+  },
+  {
+   "chain": "kromka",
+   "match": [
+    "putka"
+   ]
+  },
+  {
+   "chain": "pieczarki",
+   "match": [
+    "grzybki"
+   ]
+  },
+  {
+   "chain": "wincenty",
+   "match": [
+    "vincent"
+   ]
+  },
+  {
+   "chain": "nerwo",
+   "match": [
+    "green caffè nero",
+    "caffè nero",
+    "green caffe nero",
+    "caffe nero"
+   ]
+  },
+  {
+   "chain": "koszta",
+   "match": [
+    "costa",
+    "costa coffee"
+   ]
+  },
+  {
+   "chain": "gwiazdka",
+   "match": [
+    "starbucks"
+   ]
+  },
+  {
+   "chain": "waczek",
+   "match": [
+    "mcdonald's",
+    "mcdonalds"
+   ]
+  },
+  {
+   "chain": "skrzydlak",
+   "match": [
+    "kfc"
+   ]
+  },
+  {
+   "chain": "burger_krolik",
+   "match": [
+    "burger king"
+   ]
+  },
+  {
+   "chain": "tunel",
+   "match": [
+    "subway"
+   ]
+  },
+  {
+   "chain": "pizza_buda",
+   "match": [
+    "pizza hut"
+   ]
+  },
+  {
+   "chain": "dominowka",
+   "match": [
+    "domino's",
+    "domino's pizza",
+    "dominos"
+   ]
+  },
+  {
+   "chain": "min_burger",
+   "match": [
+    "max",
+    "max premium burgers"
+   ]
+  },
+  {
+   "chain": "zubr",
+   "match": [
+    "bank pekao",
+    "pekao"
+   ],
+   "kinds": [
+    "money"
+   ]
+  },
+  {
+   "chain": "membank",
+   "match": [
+    "mbank"
+   ],
+   "kinds": [
+    "money"
+   ]
+  },
+  {
+   "chain": "skarbonka",
+   "match": [
+    "pko bp",
+    "pko bank polski"
+   ],
+   "kinds": [
+    "money"
+   ]
+  },
+  {
+   "chain": "stulecie",
+   "match": [
+    "millennium bank",
+    "bank millennium",
+    "millenium bank",
+    "bank millennium s.a."
+   ],
+   "kinds": [
+    "money"
+   ]
+  },
+  {
+   "chain": "lwiatko",
+   "match": [
+    "ing",
+    "ing bank śląski"
+   ],
+   "kinds": [
+    "money"
+   ]
+  },
+  {
+   "chain": "tandem",
+   "match": [
+    "santander",
+    "santander bank polska"
+   ],
+   "kinds": [
+    "money"
+   ]
+  },
+  {
+   "chain": "alibi",
+   "match": [
+    "alior bank",
+    "alior"
+   ],
+   "kinds": [
+    "money"
+   ]
+  },
+  {
+   "chain": "zweite",
+   "match": [
+    "erste",
+    "erste bank"
+   ],
+   "kinds": [
+    "money"
+   ]
+  },
+  {
+   "chain": "paryzanka",
+   "match": [
+    "bnp paribas",
+    "bnp paribas bank polska"
+   ],
+   "kinds": [
+    "money"
+   ]
+  },
+  {
+   "chain": "bank_rolnika",
+   "match": [
+    "crédit agricole",
+    "credit agricole"
+   ],
+   "kinds": [
+    "money"
+   ]
+  },
+  {
+   "chain": "rowerobank",
+   "match": [
+    "velobank",
+    "velo bank"
+   ],
+   "kinds": [
+    "money"
+   ]
+  },
+  {
+   "chain": "prowizjomat",
+   "match": [
+    "euronet"
+   ],
+   "kinds": [
+    "money"
+   ]
+  },
+  {
+   "chain": "kosmos_kasa",
+   "match": [
+    "planet cash"
+   ],
+   "kinds": [
+    "money"
+   ]
+  },
+  {
+   "chain": "orlatko",
+   "match": [
+    "orlen",
+    "orlen paczka"
+   ],
+   "kinds": [
+    "fuel",
+    "locker"
+   ]
+  },
+  {
+   "chain": "bez_paliwa",
+   "match": [
+    "bp"
+   ],
+   "kinds": [
+    "fuel"
+   ]
+  },
+  {
+   "chain": "muszla",
+   "match": [
+    "shell"
+   ],
+   "kinds": [
+    "fuel"
+   ]
+  },
+  {
+   "chain": "koleczko",
+   "match": [
+    "circle k"
+   ],
+   "kinds": [
+    "fuel"
+   ]
+  },
+  {
+   "chain": "skrytkomat",
+   "match": [
+    "paczkomat inpost",
+    "appkomat inpost",
+    "inpost",
+    "paczkomat"
+   ],
+   "kinds": [
+    "locker"
+   ]
+  },
+  {
+   "chain": "adagio_box",
+   "match": [
+    "allegro one box",
+    "allegro"
+   ],
+   "kinds": [
+    "locker"
+   ]
+  },
+  {
+   "chain": "depesza",
+   "match": [
+    "dpd pickup station",
+    "dpd",
+    "dpd pickup"
+   ],
+   "kinds": [
+    "locker"
+   ]
+  },
+  {
+   "chain": "zolty_box",
+   "match": [
+    "dhl box 24/7",
+    "dhl",
+    "dhl box"
+   ],
+   "kinds": [
+    "locker"
+   ]
+  }
+ ]
+}

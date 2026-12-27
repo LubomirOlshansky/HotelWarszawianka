@@ -3,7 +3,7 @@ extends SceneTree
 ## synthetic joypad events (no controller and no map needed; CI too).
 ##   P1 install() adds the stick, gas and brake actions once (a second call adds nothing);
 ##   P2 the left stick: a push reads in screen space (y down), a rest inside the dead zone is zero;
-##   P3 RT is gas, LT or B is brake, the helicopter's climb is RT - LT;
+##   P3 RT is gas, LT or B is brake, the helicopter's climb is RT - LT (B never sinks it);
 ##   P4 the pad drives through drive_controls.gd: POINT points up the screen with full gas,
 ##      CLASSIC steers right and RT gives gas, LT brakes;
 ##   P5 every button in gamepad.gd BUTTONS has a job in main.gd `_pad_command`, a release or an
@@ -34,6 +34,9 @@ extends SceneTree
 ##       a finger takes the "A" off again; main.gd answers a card before the context button.
 ##   P16 (2026-11-03) with the pad in use and the nitro bought its disc stays as the tank's gauge
 ##       (one pedal rect, at the disc), none without the nitro, the pedals again after a touch.
+##   P17 (Godot 4.8) a finger held half a second sends a second press of the same finger (`long_press`):
+##       the steering thumb stays on the stick alone, never in a pinch as well, and a finger the
+##       phone takes away (`canceled`) is no tap.
 ##   godot --headless --path game --script res://tools/check_gamepad.gd
 
 const Gamepad := preload("res://scripts/gamepad.gd")
@@ -45,6 +48,33 @@ const Garage := preload("res://scripts/garage.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Main := preload("res://scripts/main.gd")
+const Activity := preload("res://scripts/activity.gd")
+const ChairLobby := preload("res://scripts/chair_lobby.gd")
+const ChairMatch := preload("res://scripts/chair_match.gd")
+const Lounge := preload("res://scripts/lounge.gd")
+const Rave := preload("res://scripts/rave.gd")
+const Fakes := preload("res://tools/fakes.gd")
+
+
+class PadGame extends Main:
+	var drive_commands: Array[String] = []
+
+	func _ready() -> void:
+		set_process(false)
+
+	func _pad_command(what: String) -> void:
+		if what in ["zoom_in", "zoom_out", "flash", "radio"]:
+			drive_commands.append(what)
+		else:
+			super(what)
+
+
+class ResultActivity extends Activity:
+	var picked := -1
+
+	func _card_pressed(index: int) -> void:
+		picked = index
 
 var fails: Array[String] = []
 
@@ -100,6 +130,8 @@ func _initialize() -> void:
 	_button(JOY_BUTTON_B, true)
 	if not Gamepad.brake():
 		fails.append("P3 B is not brake")
+	if Gamepad.climb() != 0.0:
+		fails.append("P3 B moves the helicopter's height (climb %.2f; only LT sinks)" % Gamepad.climb())
 	_button(JOY_BUTTON_B, false)
 	if Gamepad.brake():
 		fails.append("P3 brake held after B was let go")
@@ -241,7 +273,7 @@ func _ui() -> void:
 	await process_frame
 	if panel.get("_tab") != wrapi(tab0 + 1, 0, panel.TABS.size()) or root.gui_get_focus_owner() != tabs[panel.get("_tab")]:
 		fails.append("P9 RB: tab %d -> %d, focus %s" % [tab0, panel.get("_tab"), root.gui_get_focus_owner()])
-	panel.set_page("sound")  # DŹWIĘK, the volumes
+	panel.set_page("picture")  # OBRAZ · DŹWIĘK, the volumes
 	await process_frame
 	var bar: Control = (panel.get("_bars") as Dictionary)["music"]
 	var got := []
@@ -407,6 +439,13 @@ func _ui() -> void:
 	var jumped := []
 	fm.teleport.connect(func(p: Vector2) -> void: jumped.append(p))
 	fm._input(_press(JOY_BUTTON_A, true))
+	fm.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	fm._process(fm.HOLD_S + 0.1)
+	if not jumped.is_empty() or not fm.visible:
+		fails.append("MAC-5: a controller hold teleported after window focus loss")
+		hud.open_full_map(Vector2(10.0, 20.0), 0.0, PackedVector2Array())
+	jumped.clear()
+	fm._input(_press(JOY_BUTTON_A, true))
 	fm._input(_press(JOY_BUTTON_Y, true))
 	fm._input(_press(JOY_BUTTON_A, false))
 	fm._input(_press(JOY_BUTTON_B, true))
@@ -430,8 +469,36 @@ func _ui() -> void:
 	fm._input(_press(JOY_BUTTON_A, false))
 	fm.visible = false
 
+	# PLAY NOW on the map (F 2026-12-25): the cross picks a card and folds the panel, X starts, RB drives there.
+	hud.open_full_map(Vector2(10.0, 20.0), 0.0, PackedVector2Array())
+	var story := func(id: String, x: float) -> Dictionary: return {"id": id, "pl": id, "en": id, "who": ["Mati", "Mati"], "at": Vector2(x, 0.0)}
+	var facts := {"car": Vector2(10.0, 20.0), "play_now": true, "stories": [story.call("kawa", 60.0), story.call("boat", 90.0)]}
+	fm.set_book(facts)
+	said = (note.get_child(0).get_child(0) as Label).text
+	if not note.visible or not said.contains("START") or said.contains("{"):
+		fails.append("PLAY NOW: the note doesn't name the pad's START (%s)" % said)
+	var begun := []
+	fm.play_started.connect(func(o: Dictionary) -> void: begun.append(o["id"]))
+	fm._input(_press(JOY_BUTTON_DPAD_RIGHT, true))
+	fm._input(_press(JOY_BUTTON_DPAD_DOWN, true))
+	if fm._play.pick != 1 or fm._play.open_up():
+		fails.append("PLAY NOW: the cross picked card %d, folded %s" % [fm._play.pick, not fm._play.open_up()])
+	fm._input(_press(JOY_BUTTON_DPAD_UP, true))
+	fm._input(_press(JOY_BUTTON_X, true))
+	if begun != [fm._play.offers[1]["id"]] or fm.visible:
+		fails.append("PLAY NOW: X started %s, the map open %s" % [begun, fm.visible])
+	hud.open_full_map(Vector2(10.0, 20.0), 0.0, PackedVector2Array())
+	fm.set_book(facts)
+	var pinned := []
+	fm.quest_picked.connect(func(e: Dictionary) -> void: pinned.append(e.get("id", "")))
+	fm._input(_press(JOY_BUTTON_RIGHT_SHOULDER, true))
+	if pinned.size() != 1 or fm.visible:
+		fails.append("PLAY NOW: RB pinned %s, the map open %s" % [pinned, fm.visible])
+	fm.visible = false
+
 	# P15
 	_context(hud)
+	await _fingers(hud)
 
 	# Keep the closed card from a previous visit, without needing a virtual keyboard in headless mode.
 	hud.open_settings(state)
@@ -446,7 +513,175 @@ func _ui() -> void:
 	else:
 		print("C-x1: the old feedback card was freed and compares equal to null")
 	panel.close()
+	await _venue_cards(hud)
+	_chairs()
+	await _lounge(hud)
 	_finish()
+
+
+## Gamepad events through Main to the showing card, and from there to its real owner.
+func _venue_cards(hud: CanvasLayer) -> void:
+	var game := PadGame.new()
+	game._started = true
+	game.hud = hud
+	root.add_child(game)
+	var activity := ResultActivity.new()
+	game.add_child(activity)
+	activity.hud = hud
+	activity.phase = Activity.Phase.RUN
+	game.activities.list.append(activity)
+	activity.show_card(["META", "FINISH"], ["", ""], PackedStringArray(["REMATCH", "QUIT"]))
+	await process_frame
+	_button(JOY_BUTTON_X, true)
+	_button(JOY_BUTTON_X, false)
+	if activity.picked != 1 or hud.card_showing():
+		fails.append("S2-8 X must choose QUIT on a visible two-button result card")
+	activity.picked = -1
+	activity.show_card(["OK", "OK"], ["", ""], PackedStringArray(["OK"]))
+	await process_frame
+	_button(JOY_BUTTON_X, true)
+	_button(JOY_BUTTON_X, false)
+	if activity.picked >= 0 or not hud.card_is(activity):
+		fails.append("S2-8 X must leave a single-button card alone")
+	activity.close_card()
+	var rave := Rave.new()
+	game.add_child(rave)
+	rave.set_process(false)
+	rave.hud = hud
+	rave.phase = Activity.Phase.RUN
+	rave.stage = Rave.Stage.DOOR
+	var question := [["Kto gra?", "Who is playing?"], [["Jeden", "One"], ["Dwa", "Two"], ["Trzy", "Three"]], 2]
+	rave.quiz = [question, question]
+	rave._ask()
+	await process_frame
+	_button(JOY_BUTTON_DPAD_DOWN, true)
+	_button(JOY_BUTTON_DPAD_DOWN, false)
+	_button(JOY_BUTTON_DPAD_DOWN, true)
+	_button(JOY_BUTTON_DPAD_DOWN, false)
+	if hud._card_pad_index != 2 or not game.drive_commands.is_empty():
+		fails.append("S3-48 the bouncer's modal must use two D-pad presses to select the third choice")
+	_button(JOY_BUTTON_A, true)
+	_button(JOY_BUTTON_A, false)
+	if rave.quiz_right != 1 or rave.quiz_i != 1 or hud._card_pad_index != -1:
+		fails.append("S3-48 A must answer the highlighted choice and the new question must reset selection")
+	hud._card_pad_input(_press(JOY_BUTTON_DPAD_DOWN, true))
+	hud.show_call("Check", "", Color.WHITE, "", "", PackedStringArray(["ANSWER"]))
+	hud.own_card(activity)
+	await process_frame
+	if hud.press_card_selection() or hud._card_pad_input(_press(JOY_BUTTON_DPAD_DOWN, true)) or hud.press_card_secondary():
+		fails.append("S3-48 a call replacing the bouncer card must take input only for its own button")
+	hud.hide_card()
+	rave.close_card()
+	var rescue := Main.Missions.new()
+	game.add_child(rescue)
+	rescue.set_process(false)
+	rescue.hud = hud
+	rescue.calls_held = func() -> bool: return false
+	rescue.map = Fakes.FlatMap.new()
+	rescue.add_child(rescue.map)
+	rescue._beacon = Node3D.new()
+	rescue.add_child(rescue._beacon)
+	rescue._pickup = Main.Missions.Beacon.new()
+	rescue._dropoff = Main.Missions.Beacon.new()
+	for beacon: Node3D in [rescue._pickup, rescue._dropoff]:
+		rescue.add_child(beacon)
+		beacon.setup(Color.WHITE, Color.BLACK)
+	rescue._mission = {"short": "Check", "pos": Vector3.ZERO, "heli": false,
+			"hospital": {"name": "Hospital", "pos": Vector3.RIGHT}}
+	game.activities.list.append(rescue)
+	rescue._finish("done")
+	await process_frame
+	_button(JOY_BUTTON_X, true)
+	_button(JOY_BUTTON_X, false)
+	if rescue.state != Main.Missions.State.CLOSED or hud.card_showing():
+		fails.append("S3-49 X on rescue success must return to FREE ROAM")
+	rescue.accept()
+	rescue._time_left = 0.01
+	rescue.tick(0.02, Vector3.ZERO, 30.0, false)
+	await process_frame
+	if rescue.state != Main.Missions.State.RESULT or not hud.card_is(rescue):
+		fails.append("S3-48 the moving rescue must time out with its result card up")
+	for button: JoyButton in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+		_button(button, true)
+		_button(button, false)
+	if game.drive_commands != ["zoom_in", "zoom_out", "flash", "radio"] or hud._card_pad_index != -1:
+		fails.append("S3-48 the rescue result must leave D-pad driving commands available")
+	_axis(JOY_AXIS_LEFT_X, -1.0)
+	_button(JOY_BUTTON_A, true)
+	_button(JOY_BUTTON_A, false)
+	_axis(JOY_AXIS_LEFT_X, 0.0)
+	if rescue.state != Main.Missions.State.PICKUP or hud.card_showing():
+		fails.append("S3-48 a steering flick while moving must leave A on TRY AGAIN")
+	game.free()
+
+
+## A starts the chair race, the stick steers, X kicks and B leaves.
+func _chairs() -> void:
+	var lobby := ChairLobby.new()
+	var race := ChairMatch.new()
+	root.add_child(lobby)
+	root.add_child(race)
+	lobby.race_pressed.connect(func(league: String) -> void:
+		lobby.hide_all()
+		race.league = league
+		race.start(1))
+	lobby.show_lobby({"league": "staz", "open": PackedStringArray(["staz", "etat"])})
+	_button(JOY_BUTTON_DPAD_RIGHT, true)
+	_button(JOY_BUTTON_DPAD_RIGHT, false)
+	_button(JOY_BUTTON_A, true)
+	_button(JOY_BUTTON_A, false)
+	if not race.inside or race.league != "etat":
+		fails.append("S2-9 the pad must select an open league and start its race")
+	else:
+		_axis(JOY_AXIS_LEFT_X, 0.8)
+		_button(JOY_BUTTON_X, true)
+		race._feed()
+		if race.sim.in_steer[0] <= 0.0 or not race.sim.in_kick[0]:
+			fails.append("S2-9 the chair must read the stick and X during the race")
+		_button(JOY_BUTTON_X, false)
+		race._feed()
+		if race.sim.in_kick[0]:
+			fails.append("S2-9 releasing X must release the kick")
+		_axis(JOY_AXIS_LEFT_X, 0.0)
+		_button(JOY_BUTTON_B, true)
+		_button(JOY_BUTTON_B, false)
+		if race.inside:
+			fails.append("S2-9 B must leave the chair race")
+	lobby.free()
+	race.free()
+
+
+## The lounge uses the same buttons for pad focus, timing the coal and holding a draw.
+func _lounge(hud: CanvasLayer) -> void:
+	var lounge := Lounge.new()
+	lounge.hud = hud
+	root.add_child(lounge)
+	lounge.enter(lounge, {})
+	lounge.set_process(false)
+	lounge._ask_door(0)
+	await process_frame
+	_button(JOY_BUTTON_A, true)
+	_button(JOY_BUTTON_A, false)
+	if lounge.door_q != 1:
+		fails.append("S3-50 A must answer the lounge's door question")
+	lounge._set_step(Lounge.Step.COAL)
+	await process_frame
+	_button(JOY_BUTTON_A, true)
+	_button(JOY_BUTTON_A, false)
+	if lounge.step_now != Lounge.Step.DRAW:
+		fails.append("S3-50 A must tap the lounge's coal button")
+	_button(JOY_BUTTON_A, true)
+	if not lounge._holding:
+		fails.append("S3-50 holding A must start drawing smoke")
+	_button(JOY_BUTTON_A, false)
+	if lounge._holding or lounge.step_now != Lounge.Step.RESULT:
+		fails.append("S3-50 releasing A must finish the draw and show the result")
+	await process_frame
+	_button(JOY_BUTTON_B, true)
+	_button(JOY_BUTTON_B, false)
+	if lounge.inside:
+		fails.append("S3-50 B must leave the lounge")
+	lounge.free()
 
 
 ## P15: the pad's A presses the context button (hud.gd `press_pill`, main.gd `_primary`).
@@ -507,7 +742,39 @@ func _context(hud: CanvasLayer) -> void:
 	var click := InputEventMouseButton.new()
 	click.pressed = true
 	click.button_index = MOUSE_BUTTON_LEFT
-	click.position = Vector2(5, 5)
+	for control: Control in [hud._gear, hud._phone_button, hud._vehicle_button, hud._minimap]:
+		var was_visible := control.visible
+		control.show()
+		click.position = control.get_global_rect().get_center()
+		hud.set_keys_mode(true, false)
+		hud._input(click)
+		if not hud.keys_mode or not hud.touch_off:
+			fails.append("MAC: a click on %s brought the touch pads back" % control.name)
+		control.visible = was_visible
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = true
+	touch.position = hud._gear.get_global_rect().get_center()
+	hud.set_keys_mode(true, false)
+	hud._input(touch)
+	if not hud.keys_mode:
+		fails.append("MAC: a tap on Settings brought the touch pads back")
+	touch.pressed = false
+	hud._input(touch)
+	var container := Control.new()
+	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(container)
+	var extra := Button.new()
+	extra.position = hud._safe.get_center()
+	extra.size = Vector2(24.0, 24.0)
+	container.add_child(extra)
+	click.position = extra.get_global_rect().get_center()
+	hud.set_keys_mode(true, false)
+	hud._input(click)
+	if not hud.keys_mode:
+		fails.append("MAC: a click on a nested HUD button brought the touch pads back")
+	container.free()
+	hud.set_keys_mode(true, false)
+	click.position = hud._safe.get_center()
 	hud._input(click)
 	if hud.keys_mode or hud.touch_off or top.text.begins_with("M · "):
 		fails.append("P17 a click did not bring the pads back: keys %s, touch_off %s, pill \"%s\"" % [hud.keys_mode, hud.touch_off, top.text])
@@ -527,6 +794,50 @@ func _context(hud: CanvasLayer) -> void:
 	var pill_at := body.find("hud.press_pill()")
 	if cards < 0 or pill_at < cards:
 		fails.append("P15 main.gd _primary doesn't press the context button after the cards")
+
+
+## One finger at `at`, through Input: down or up, the engine's second press of a held one, or taken away.
+func _touch(at: Vector2, down: bool, long: bool = false, lost: bool = false) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = 3
+	e.position = at
+	e.pressed = down
+	e.long_press = long
+	e.canceled = lost
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+## P17: what a held and a lost finger do, sent the way the phones send them.
+func _fingers(hud: CanvasLayer) -> void:
+	hud.show()
+	await process_frame
+	var at: Vector2 = hud._screen * Vector2(0.2, 0.62)
+	_touch(at, true)
+	if hud._stick_index != 3:
+		fails.append("P17 a finger at %s did not take the stick, so the check proves nothing" % at)
+	root.add_child(Node.new())  # whatever joins the root later must not get ahead of the gate
+	for _i in 2:
+		await process_frame
+	if root.get_child(-1).name != "TouchGate":
+		fails.append("P17 the root's last child is %s, so it sees a touch before the gate" % root.get_child(-1).name)
+	_touch(at, true, true)
+	if hud._pinch_wait != -1 or not hud._free_touches.is_empty() or hud._stick_index != 3:
+		fails.append("P17 the second press of a held thumb joined a pinch (wait %d, free %s, stick %d)"
+				% [hud._pinch_wait, hud._free_touches, hud._stick_index])
+	_touch(at, false)
+	var taps: Array[Vector2] = []
+	var count := func(p: Vector2) -> void: taps.append(p)
+	hud.tapped.connect(count)
+	_touch(at, true)
+	_touch(at, false, false, true)
+	if not taps.is_empty():
+		fails.append("P17 a finger the phone took away counted as a tap")
+	_touch(at, true)
+	_touch(at, false)
+	if taps.size() != 1:
+		fails.append("P17 a plain tap gave %d taps, not 1" % taps.size())
+	hud.tapped.disconnect(count)
 
 
 ## P14: the button faces per pad family.

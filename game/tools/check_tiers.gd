@@ -18,11 +18,21 @@ extends SceneTree
 ## macOS; there Auto is Ultra (High on a base M1 / M2), every level below Experimental draws x2
 ## (Low / Medium x3) inside 2 MP, High and up with MSAA 4x; an override still wins; the keys
 ## that hide the touch pads and the presses that bring them back.
+## Launch time PR 1 (2026-12-20): the extras' owner (tiers.gd apply_render_extras) makes no
+## pipeline-clearing call when a level is applied again or its filter is the engine's, and one on a
+## real change; it is the only caller of those engine setters, and main.gd applies it before the
+## build's warm-up draws.
+## Launch time (2026-12-21): the warm-up starts in the launch's own light, and the loading bar's
+## frames leave the build most of the time (load_yield.gd gap_after).
+## Launch time (2026-12-22): the built pipelines are saved in small steps, not at a clean exit only.
 ## Prints `check_tiers: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_tiers.gd
 
 const Tiers := preload("res://scripts/tiers.gd")
 const MacMode := preload("res://scripts/mac_mode.gd")
+const Main := preload("res://scripts/main.gd")
+const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
+const BlockCity := preload("res://scripts/block_city.gd")
 
 ## Model id -> the level Auto picks.
 const MODELS := {
@@ -133,11 +143,20 @@ func _initialize() -> void:
 		if Tiers.parse(t[0]) != t[1]:
 			problems.append("--quality=%s parsed as %d, wanted %d" % [t[0], Tiers.parse(t[0]), t[1]])
 
+	_check_floor38()
 	_check_auto_budget()
 	_check_experimental()
 	_check_overrides()
+	_check_fine_people()
+	_check_shadow_trial()
 	_check_android()
 	_check_mac()
+	_check_road_detail()
+	_check_glass_mode()
+	_check_boars()
+	_check_blocks()
+	_check_block_houses()
+	_check_render_extras()
 
 	if problems.is_empty():
 		print("check_tiers: OK (%d model ids, %d screens, %d comparisons with loop 2b, %d phones for Auto's budget)" % [
@@ -148,6 +167,78 @@ func _initialize() -> void:
 			print("  PROBLEM " + p)
 		print("check_tiers: %d problems" % problems.size())
 		quit(1)
+
+
+func _check_road_detail() -> void:
+	var main := Main.new()
+	main.flags.m = main
+	for level in [Tiers.LOW, Tiers.MEDIUM, Tiers.HIGH, Tiers.ULTRA, Tiers.EXPERIMENTAL]:
+		Main.Models.rich_road = level < Tiers.HIGH
+		main.flags.parse_with(PackedStringArray(["--nosave", "--quality=" + Tiers.NAMES[level]]))
+		main._load_settings()
+		if main.quality != level or Main.Models.rich_road != (level >= Tiers.HIGH):
+			problems.append("cold %s: road detail was not resolved before world setup" % Tiers.NAMES[level])
+	main.wet_streaks.free()
+	main.free()
+
+	# Read a fresh settings file through Main with no --quality flag. The synthetic desktop
+	# model uses High as its Auto base, and the saved drop takes it through the detail threshold.
+	const PATH := "user://check_tiers_road_detail.cfg"
+	for c in [[Tiers.AUTO, 1, Tiers.MEDIUM], [Tiers.HIGH, 1, Tiers.HIGH]]:
+		var cfg := ConfigFile.new()
+		cfg.set_value("world", "quality", c[0])
+		cfg.set_value("world", "tiers", 1)
+		cfg.set_value("world", "auto_drop", c[1])
+		cfg.set_value("world", "auto_base", Tiers.HIGH)  # measured on this level (quality_keep.gd _forget_old)
+		if cfg.save(PATH) != OK:
+			problems.append("cold road detail: could not write the settings fixture")
+			return
+		main = Main.new()
+		main.settings.path = PATH
+		main.flags.m = main
+		main.flags.parse_with(PackedStringArray(["--model=desktop-fixture"]))
+		Main.Models.rich_road = c[2] < Tiers.HIGH
+		main._load_settings()
+		if main.auto_quality != Tiers.MEDIUM or main.quality_choice != c[0] or main.quality != c[2] \
+				or Main.Models.rich_road != (c[2] >= Tiers.HIGH):
+			problems.append("cold saved %s: expected %s road detail with Auto at Medium" % [
+					Tiers.NAMES[c[0]] if c[0] != Tiers.AUTO else "Auto", Tiers.NAMES[c[2]]])
+		var rich: bool = c[2] >= Tiers.HIGH
+		var van := Main.Models.traffic_mesh(Main.Traffic.Kind.VAN)
+		var day := Main.Models.bus_mesh()
+		var night := Main.Traffic.night_bus_mesh()
+		if van != Main.Models.traffic_mesh(Main.Traffic.Kind.VAN, rich) or day != Main.Models.bus_mesh(rich) \
+				or night != Main.Traffic.night_bus_mesh(rich) or night == Main.Traffic.night_bus_mesh(not rich):
+			problems.append("cold saved %s: VAN and both BUS signs must resolve to the saved detail" % Tiers.NAMES[c[2]])
+		main.wet_streaks.free()
+		main.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+func _check_floor38() -> void:
+	var rows := [
+		[.75, .85, 0, 0.0, 0, 0, 6.0, 12.0, 1],
+		[.85, 1.20, 0, 12.0, 0, 1, 8.0, 15.0, 2],
+		[1.0, 99.0, 1, 22.0, 1, 3, 9.0, 17.0, 4],
+		[1.0, 99.0, 1, 22.0, 1, 3, 9.0, 17.0, 5],
+	]
+	var keys := ["scale", "mp", "msaa", "shadow_m", "shadow_mode", "omnis", "detail_m", "proxy_m", "staff"]
+	for i in rows.size():
+		var profile := Tiers.floor38(i)
+		for j in keys.size():
+			if profile.get(keys[j]) != rows[i][j]:
+				problems.append("floor 38 %s has the wrong %s" % [Tiers.NAMES[i], keys[j]])
+		if not is_equal_approx(Tiers.floor38_scale(profile, Vector2i(800, 600)), rows[i][0]):
+			problems.append("floor 38 %s does not cap 3D scale" % Tiers.NAMES[i])
+		for size in [Vector2i(2560, 1440), Vector2i(1440, 2560)]:
+			if not is_equal_approx(Tiers.floor38_scale(profile, size), minf(rows[i][0], sqrt(rows[i][1] / 3.6864))):
+				problems.append("floor 38 %s does not cap internal MP" % Tiers.NAMES[i])
+	# ADR-0046: High and Ultra keep the shipped floor (full 3D scale on the largest iPhone) until benches say otherwise.
+	for level in [Tiers.HIGH, Tiers.ULTRA]:
+		if Tiers.floor38_scale(Tiers.floor38(level), Vector2i(2868, 1320)) < 1.0:
+			problems.append("floor 38 %s caps 3D scale on a phone screen" % Tiers.NAMES[level])
+	if Tiers.floor38(Tiers.EXPERIMENTAL) != Tiers.floor38(Tiers.ULTRA):
+		problems.append("floor 38 Max does not use Ultra")
 
 
 ## iPhone 11 slowdown (2026-12-06): Auto draws the level's own image on every phone, inside its budget.
@@ -227,6 +318,11 @@ func _check_experimental() -> void:
 	for q in Tiers.QUALITY.size():
 		var top := q >= Tiers.ULTRA
 		var mx := q == Tiers.EXPERIMENTAL
+		if bool(Tiers.value(q, "simple_snow", false)) != (q <= Tiers.MEDIUM):
+			problems.append("%s: only Low and Medium simplify winter" % Tiers.NAMES[q])
+		if bool(Tiers.value(q, "tree_limbs", true)) != (q != Tiers.LOW) \
+				or int(Tiers.value(q, "street_props", 3)) != (2 if q == Tiers.LOW else 3):
+			problems.append("%s: only Low omits broadleaf limbs and bins by default" % Tiers.NAMES[q])
 		if (int(Tiers.extra(q, "msaa")) != Viewport.MSAA_DISABLED) != top \
 				or (int(Tiers.extra(q, "soft")) != RenderingServer.SHADOW_QUALITY_HARD) != top \
 				or (float(Tiers.extra(q, "lod")) < 1.0) != mx or bool(Tiers.value(q, "fine_trees", false)) != mx:
@@ -242,9 +338,44 @@ func _check_experimental() -> void:
 			SCREENS.size() + MODELS.size(), IMAGES.size(), LINES.size()])
 
 
+func _check_shadow_trial() -> void:
+	var hard := RenderingServer.SHADOW_QUALITY_HARD
+	var soft := RenderingServer.SHADOW_QUALITY_SOFT_LOW
+	var defaults := [hard, hard, hard, soft, RenderingServer.SHADOW_QUALITY_SOFT_HIGH]
+	var sizes := [1024, 1024, 2048, 4096, 8192]
+	for flag: String in ["", "pcf=off", "pcf=on", ""]:
+		Tiers.overrides = Tiers.parse_overrides(flag)
+		for q in Tiers.QUALITY.size():
+			var trial := flag == "pcf=on" and q in [Tiers.MEDIUM, Tiers.HIGH]
+			var expected: int = soft if trial else defaults[q]
+			if int(Tiers.extra(q, "soft")) != expected or int(Tiers.value(q, "shadow_size")) != sizes[q] \
+					or bool(Tiers.value(q, "shadows")) != (q != Tiers.LOW):
+				problems.append("%s changed the wrong shadow setting on %s" % [flag, Tiers.NAMES[q]])
+	Tiers.overrides = Tiers.parse_overrides("pcf=on,soft=0")
+	if int(Tiers.extra(Tiers.HIGH, "soft")) != hard:
+		problems.append("direct soft override lost precedence")
+	Tiers.overrides = {}
+
+
 ## Perf thread (2026-11-19): --gfx= overrides win over the level's row at every level, parse
 ## their values, set the image's scale exactly, and leave the tables alone when cleared; Auto on an
 ## Adreno 5xx/6xx is Low.
+## The low-poly people on High: only where a phone held its frame rate with them; the test flag wins.
+func _check_fine_people() -> void:
+	var kept := Tiers.overrides
+	Tiers.overrides = {}
+	for c: Array in [["iPhone12,1", true], ["iPhone18,1", true], ["iPhone11,8", false], ["iPhone10,3", false],
+			["iPad8,6", false], ["SM-A566B", false], ["", false], ["iPhone", false]]:
+		if Tiers.draws_fine_people(Tiers.HIGH, c[0]) != c[1]:
+			problems.append("the low-poly people on High on '%s': wanted %s" % c)
+		if Tiers.draws_fine_people(Tiers.MEDIUM, c[0]) or not Tiers.draws_fine_people(Tiers.ULTRA, c[0]):
+			problems.append("'%s' has the low-poly people on Medium or not on Ultra" % c[0])
+	Tiers.overrides = {"fine_people": false}
+	if Tiers.draws_fine_people(Tiers.HIGH, "iPhone12,1"):
+		problems.append("--gfx=fine_people=off leaves the low-poly people on High")
+	Tiers.overrides = kept
+
+
 func _check_overrides() -> void:
 	var o := Tiers.parse_overrides("scale=2,msaa=4,shadow_size=2048,small_shadows=off,soft=0,rain=0.5,aniso=16,bad")
 	var want := {"scale": 2, "msaa": Viewport.MSAA_4X, "shadow_size": 2048, "small_shadows": false, "soft": 0,
@@ -286,18 +417,23 @@ func _check_android() -> void:
 		["SM-A165F", "Mali-G57 MC2", 0.0, Tiers.LOW], ["23117RA68G", "Mali-G57", 0.0, Tiers.LOW],
 		["X", "mali-g52", 0.0, Tiers.LOW], ["X", "Mali G31 MP2", 0.0, Tiers.LOW], ["X", "Mali-T830 MP1", 0.0, Tiers.LOW],
 		["A063", "Adreno (TM) 642L", 0.0, Tiers.LOW], ["A063", "adreno (tm) 642l", 0.0, Tiers.LOW],
-		["X", "Adreno (TM) 530", 0.0, Tiers.LOW], ["X", "Adreno 610", 0.0, Tiers.LOW],
-		["X", "Mali-G68 MC4", 0.0, Tiers.LOW], ["X", "PowerVR Rogue GE8320", 0.0, Tiers.LOW],
+		["X", "Adreno (TM) 530", 0.0, Tiers.LOW], ["X", "Adreno 610", 0.0, Tiers.LOW], ["SM-M556E", "Adreno (TM) 644", 0.0, Tiers.LOW],
+		["X", "Mali-G68 MC4", 0.0, Tiers.LOW], ["SM-A546B", "Mali-G68", 0.0, Tiers.LOW], ["SM-A166B", "Mali-G68", 0.0, Tiers.LOW],
+		["motorola edge 40 neo", "Mali-G610 MC3", 0.0, Tiers.LOW], ["RMX5056", "Mali-G615 MC2", 0.0, Tiers.LOW], ["X", "PowerVR Rogue GE8320", 0.0, Tiers.LOW],
+		# 2026-12-25: the fast 6xx (S20, S21 FE) Medium; the Nothing Phone 1 did 30 fps there and stays Low.
+		["SM-G981B", "Adreno (TM) 650", 0.0, Tiers.MEDIUM], ["SM-G990B2", "Adreno (TM) 660", 0.0, Tiers.MEDIUM],
 		# Medium: the mid GPUs (27-44 fps at High) and the other Malis and PowerVRs.
-		["motorola edge 40", "Mali-G77 MC9", 0.0, Tiers.MEDIUM], ["X", "Mali-G615 MC2", 0.0, Tiers.MEDIUM],
+		["motorola edge 40", "Mali-G77 MC9", 0.0, Tiers.MEDIUM], ["motorola edge 60 pro", "Mali-G615 MC6", 0.0, Tiers.MEDIUM],
 		["Pixel 9", "Mali-G715", 0.0, Tiers.MEDIUM], ["X", "Mali-G610 MC6", 0.0, Tiers.MEDIUM],
 		["RMX5051", "Adreno (TM) 810", 0.0, Tiers.MEDIUM], ["CPH2415", "Adreno (TM) 730", 0.0, Tiers.MEDIUM],
 		["Pixel 10 Pro", "PowerVR D-Series DXT-48-1536", 0.0, Tiers.MEDIUM], ["moto g73 5G", "PowerVR B-Series BXM-8-256", 0.0, Tiers.MEDIUM],
 		["X", "IMG BXM-8-256", 0.0, Tiers.MEDIUM], ["X", "Maleoon 910", 0.0, Tiers.MEDIUM], ["X", "Samsung Xclipse 530", 0.0, Tiers.MEDIUM],
 		# Fix 3c (2026-12-10): the Xclipse 9xx (S22 Ultra's 920: 32 fps at High) Medium, 540 stays High.
 		["SM-S908B", "Samsung Xclipse 920", 0.0, Tiers.MEDIUM], ["SM-S901B", "Xclipse 920", 0.0, Tiers.MEDIUM],
-		["X", "Samsung Xclipse 930", 0.0, Tiers.MEDIUM], ["SM-S921B", "Samsung Xclipse 940", 0.0, Tiers.MEDIUM],
-		["SM-S942B", "Samsung Xclipse 960", 0.0, Tiers.MEDIUM],
+		["X", "Samsung Xclipse 930", 0.0, Tiers.MEDIUM],
+		# 2026-12-24: 48-56 fps at High on build 20 (S24, S24+, S26, S26+), so High again.
+		["SM-S921B", "Samsung Xclipse 940", 0.0, Tiers.HIGH], ["SM-S942B", "Samsung Xclipse 960", 0.0, Tiers.HIGH],
+		["2602EPTC0G", "Mali-G1-Ultra MC12", 0.0, Tiers.HIGH], ["X", "Mali-G925 MC12", 0.0, Tiers.HIGH], ["X", "Mali-G1 MC6", 0.0, Tiers.MEDIUM],
 		# High: the flagship GPUs (54-60 fps at High) and the Galaxy A56.
 		["SM-S911B", "Adreno (TM) 740", 0.0, Tiers.HIGH], ["CPH2645", "Adreno (TM) 750", 0.0, Tiers.HIGH],
 		["SM-S936B", "Adreno (TM) 830", 0.0, Tiers.HIGH], ["2512BPNDAG", "Adreno (TM) 840", 0.0, Tiers.HIGH],
@@ -315,6 +451,13 @@ func _check_android() -> void:
 		var id := Tiers.gpu_id(row[0])
 		if id["model"] != row[1] or int(id["cores"]) != row[2]:
 			problems.append("gpu_id \"%s\": %s, wanted model %s cores %d" % [row[0], id, row[1], row[2]])
+	# Android safety 2026-12-22: the memory through android.system.Os, and nothing made up without it.
+	for row: Array in [[1907348, 4096, 1907348 * 4096], [-1, 4096, 0], [null, null, 0]]:
+		var got := Tiers.sysconf_bytes(FakeOs.new(row[0], row[1]))
+		if got != row[2]:
+			problems.append("sysconf %s pages of %s: %d bytes, wanted %d" % [row[0], row[1], got, row[2]])
+	if Tiers.sysconf_bytes(null) != 0 or Tiers.ram_gib() <= 0.0:
+		problems.append("ram_gib: no class must be 0, and this machine's own memory must be known")
 	# Off Android (a desktop run, the checks, --model=) the old rules stand, and iOS by its model id.
 	if Tiers.for_device("iPhone17,2", "Apple A18 Pro GPU", "iOS") != Tiers.ULTRA or Tiers.for_device("iPhone12,1", "Apple A13 GPU", "iOS") != Tiers.HIGH:
 		problems.append("iOS Auto changed with the Android rules")
@@ -326,12 +469,19 @@ func _check_mac() -> void:
 	for row: Array in [
 			["iOS", "arm64", "Apple M4 Pro", true], ["iOS", "MacBookPro18,3", "", true], ["iOS", "x86_64", "", true],
 			["iOS", "iPhone17,2", "Apple A18 Pro GPU", false], ["iOS", "iPad16,3", "Apple M4", false],
+			# Mac review 2026-12-20: what F's M4 Pro really sent (iPad8,6) with Godot's Metal name, an
+			# A12X iPad Pro with that same id, M-chip iPads (iPad13,4 the first) with the suffix.
+			["iOS", "iPad8,6", "Apple M4 Pro (Apple9)", true], ["iOS", "iPad8,6", "Apple A12X GPU (Apple5)", false],
+			["iOS", "iPad13,4", "Apple M1 (Apple7)", false], ["iOS", "iPad14,5", "Apple M2 (Apple8)", false],
+			["iOS", "iPhone14,7", "Apple M1 (Apple7)", true], ["iOS", "iPad99,1", "", true],
+			["iOS", "iPhone17,2", "Apple A18 Pro GPU (Apple9)", false],
 			["macOS", "MacBookPro18,3", "Apple M4 Pro", false], ["Android", "A063", "Adreno (TM) 642L", false]]:
 		if MacMode.detect(row[0], row[1], row[2]) != row[3]:
 			problems.append("mac detect %s / %s / %s: wanted %s" % row)
 	Tiers.mac = true
 	for pair: Array in [["Apple M4 Pro", Tiers.ULTRA], ["Apple M2", Tiers.HIGH], ["Apple M1", Tiers.HIGH],
-			["Apple M3", Tiers.ULTRA], ["Apple M2 Max", Tiers.ULTRA]]:
+			["Apple M3", Tiers.ULTRA], ["Apple M2 Max", Tiers.ULTRA], ["Apple M1 (Apple7)", Tiers.HIGH],
+			["Apple M2 (Apple8)", Tiers.HIGH], ["Apple M2 Pro (Apple8)", Tiers.ULTRA], ["Apple M4 Pro (Apple9)", Tiers.ULTRA]]:
 		if Tiers.for_device("arm64", pair[0]) != pair[1]:
 			problems.append("mac Auto on %s: %s, wanted %s" % [pair[0], Tiers.NAMES[Tiers.for_device("arm64", pair[0])], Tiers.NAMES[pair[1]]])
 	# A 14" MacBook full screen, a 16", a 4K screen, a phone-sized window.
@@ -378,3 +528,378 @@ func _check_mac() -> void:
 	if not MacMode.is_touch(touch) or not MacMode.is_touch(click) or MacMode.is_touch(wheel):
 		problems.append("mac: a touch or click brings the pads back, the wheel doesn't")
 	print("mac: detection, Auto, x2 inside %.0f MP with MSAA 4x, overrides, keys and touches checked" % Tiers.MAC_BUDGET)
+
+
+func _check_glass_mode() -> void:
+	var setting: Dictionary = ProjectSettings.get_setting("shader_globals/glass_mode", {})
+	if setting.get("type") != "int" or setting.get("value") != 0:
+		problems.append("glass_mode must default to integer zero")
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var set_quality := main_src.get_slice("func _set_quality(", 1).get_slice("\nfunc ", 0)
+	if not set_quality.contains('global_shader_parameter_set("glass_mode", Tiers.glass_mode(quality))'):
+		problems.append("main.gd must write glass_mode from the resolved tier")
+	var forced := GpuQuirks.forced
+	var old_overrides := Tiers.overrides
+	Tiers.overrides = {}
+	GpuQuirks.forced = false
+	var expected := [0, 1, 2, 2, 2]
+	for quality in expected.size():
+		var want: int = 0 if GpuQuirks.lite() else expected[quality]
+		if Tiers.glass_mode(quality) != want:
+			problems.append("wrong glass_mode at %s" % Tiers.NAMES[quality])
+	Tiers.overrides = {"glass_mode": 2}
+	if Tiers.glass_mode(Tiers.LOW) != 0:
+		problems.append("an override enabled profile glass at Low")
+	if not GpuQuirks.lite():
+		for quality in [Tiers.HIGH, Tiers.MEDIUM, Tiers.LOW, Tiers.MEDIUM, Tiers.HIGH]:
+			var want := 0 if quality == Tiers.LOW else 2
+			if Tiers.glass_mode(quality) != want:
+				problems.append("glass_mode did not follow a change to %s with an override" % Tiers.NAMES[quality])
+	GpuQuirks.forced = true
+	for quality in expected.size():
+		if Tiers.glass_mode(quality) != 0:
+			problems.append("lite enabled profile glass at %s" % Tiers.NAMES[quality])
+	GpuQuirks.forced = forced
+	Tiers.overrides = old_overrides
+## Stands in for android.system.Os.
+class FakeOs extends RefCounted:
+	var pages: Variant
+	var page: Variant
+
+	func _init(n: Variant, size: Variant) -> void:
+		pages = n
+		page = size
+
+	func sysconf(name: int) -> Variant:
+		return pages if name == Tiers.SC_PHYS_PAGES else page
+
+
+## The RenderingServer setters that, in Godot 4.7.2, throw away every scene shader's pipelines on
+## each call, the same value or not (renderer_scene_render_rd.cpp: they end in
+## `_update_shader_quality_settings`; decals, projectors and bicubic lightmaps skip equal values, the
+## rest don't). Only tiers.gd may call them, through a setter that skips an unchanged value.
+const CLEARING_SETTERS := ["directional_soft_shadow_filter_set_quality", "positional_soft_shadow_filter_set_quality",
+		"material_set_use_debanding", "decals_set_filter", "light_projectors_set_filter", "lightmaps_set_bicubic_filter"]
+
+
+## Launch time PR 1 (2026-12-20, docs/changes/2026-12-20-keep-warmed-pipelines.md): applying a
+## level again, at any level, Mac or phone, with or without --gfx= overrides, never makes a
+## pipeline-clearing call; a level change makes one only when the sun's filter really changes; the
+## project's own filter is never set again; the 3D view gets the level's MSAA.
+func _check_render_extras() -> void:
+	# The built pipelines reach the disk while the game runs: a phone's app is killed, it never quits
+	# (load_yield.gd `kept_bytes`; the engine's own 3 MB kept none on the A56).
+	var chunk := float(ProjectSettings.get_setting_with_override("rendering/rendering_device/pipeline_cache/save_chunk_size_mb"))
+	if not bool(ProjectSettings.get_setting_with_override("rendering/rendering_device/pipeline_cache/enable")) or chunk > 0.5:
+		problems.append("pipelines: saved every %.2f MB (want 0.5 or less, and the cache on): each launch builds them again" % chunk)
+	var view := SubViewport.new()
+	var own := view.anisotropic_filtering_level
+	var applied := 0
+	Tiers._soft_now = -1
+	var start := int(ProjectSettings.get_setting_with_override(Tiers.SOFT_SETTING))
+	if Tiers.set_soft_filter(start):
+		problems.append("render extras: the project's own sun filter %d was set again at start-up" % start)
+	for mac: bool in [false, true]:
+		Tiers.mac = mac
+		for flag: String in ["", "pcf=on", "soft=2", "msaa=2,aniso=16"]:
+			Tiers.overrides = Tiers.parse_overrides(flag)
+			for q: int in Tiers.QUALITY.size():
+				Tiers.apply_render_extras(view, q, own)
+				if Tiers.apply_render_extras(view, q, own):
+					problems.append("render extras: %s again (mac %s, --gfx=%s) cleared the pipelines" % [Tiers.NAMES[q], mac, flag])
+				if int(view.msaa_3d) != int(Tiers.extra(q, "msaa")):
+					problems.append("render extras: %s (mac %s, --gfx=%s) left MSAA %d, wanted %d" % [Tiers.NAMES[q], mac,
+							flag, view.msaa_3d, int(Tiers.extra(q, "msaa"))])
+				for to: int in Tiers.QUALITY.size():
+					Tiers.apply_render_extras(view, q, own)
+					var cleared: bool = Tiers.apply_render_extras(view, to, own)
+					var change := int(Tiers.extra(q, "soft")) != int(Tiers.extra(to, "soft"))
+					applied += int(cleared)
+					if cleared != change:
+						problems.append("render extras: %s to %s (mac %s, --gfx=%s) %s the pipelines" % [Tiers.NAMES[q],
+								Tiers.NAMES[to], mac, flag, "cleared" if cleared else "did not reset the filter for"])
+	Tiers.overrides = {}
+	Tiers.mac = false
+	view.free()
+	if applied == 0:
+		problems.append("render extras: no level change ever set the sun's filter (Ultra and Max are soft)")
+	# One owner: no script calls those setters apart from tiers.gd, and main.gd leaves the 3D view's
+	# MSAA to it.
+	var scripts: Array[String] = []
+	_gd_files("res://scripts", scripts)
+	for path: String in scripts:
+		if path.get_file() == "tiers.gd":
+			continue
+		for line: String in FileAccess.get_file_as_string(path).split("\n"):
+			var code := line.strip_edges()
+			if code.begins_with("#"):
+				continue
+			for setter: String in CLEARING_SETTERS:
+				if code.contains(setter + "("):
+					problems.append("render extras: %s calls %s apart from tiers.gd (it clears every pipeline)" % [path, setter])
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	if main_src.contains("sv.msaa_3d ="):
+		problems.append("render extras: main.gd sets the 3D view's MSAA apart from Tiers.apply_render_extras")
+	# main.gd's build applies the level's extras before the warm-up starts drawing.
+	var build := main_src.get_slice("\nfunc _build_world()", 1).get_slice("\nfunc ", 0)
+	var at := build.find("Tiers.apply_render_extras(sv, quality")
+	var warm := build.find("_warm_under_title(")
+	if scripts.size() < 10 or at < 0 or warm < 0 or at > warm:
+		problems.append("render extras: main.gd _build_world does not apply the level's extras before the warm-up (%d scripts read)" % scripts.size())
+	# The warm-up starts in the light the city will have (ADR-0028, 2026-12-21): the level and the hour are
+	# on, and the camera placed, before the view is handed over; and its frames take a bounded share.
+	var light := build.find("tod.warm(quality, flags)")
+	var hand := build.find("LoadYield.warm_start(sv)")
+	if light < 0 or hand < light or hand > build.find("_load_mark(0.26)"):
+		problems.append("render extras: main.gd _build_world does not set the launch's light before it hands the view to the warm-up")
+	_check_first_launch()
+	if not main_src.contains('LoadYield.step("build%d" % (i + 1))') or LoadYield.LOOK_AFTER != "build%d" % (Main.LOAD_MARKS.size() - 1):
+		problems.append("loading bar: the city is not drawn for real from the build's last but one step on (%s)" % LoadYield.LOOK_AFTER)
+	for ms: int in [0, 5, 17, 40, 200, 5000]:
+		var gap := LoadYield.gap_after(ms)
+		if gap < LoadYield.GAP_MS or gap > LoadYield.GAP_MAX_MS or (ms * LoadYield.WORK_SHARE < LoadYield.GAP_MAX_MS and gap < ms * LoadYield.WORK_SHARE):
+			problems.append("loading bar: %d ms of work after a frame of %d ms" % [gap, ms])
+	print("render extras: no pipeline-clearing call on a level applied twice (%d levels x 4 override sets, phone and Mac), %d genuine filter changes, one owner in %d scripts, applied before the warm-up" % [
+			Tiers.QUALITY.size(), applied, scripts.size()])
+
+
+## The empty warm-up view (load_yield.gd `_away`, 2026-12-23) is for a launch with no saved pipelines
+## only: with them kept it cost the Samsung A56 5.5 s a launch. It is gone once the city is looked at.
+func _check_first_launch() -> void:
+	if not LoadYield.first_launch("vulkan", false) or LoadYield.first_launch("vulkan", true) or LoadYield.first_launch("metal", false):
+		problems.append("loading bar: the empty warm-up view is not for a launch without saved Vulkan pipelines alone")
+	for first: bool in [true, false]:
+		var hidden := SubViewport.new()
+		LoadYield._first = first
+		LoadYield.warm_start(hidden)
+		if hidden.get_child_count() != (1 if first else 0) or LoadYield.warm_view != hidden:
+			problems.append("loading bar: %s launch's warm-up has %d empty cameras" % ["the first" if first else "a later", hidden.get_child_count()])
+		LoadYield.warm_look()
+		if LoadYield._away != null:
+			problems.append("loading bar: the warm-up still looks at nothing after warm_look")
+		LoadYield.warm_view = null
+		hidden.free()
+	LoadYield._first = false
+	# A saved pipelines file with bytes its header doesn't count is no file to the engine: it counts as none.
+	# Mending puts the last whole save back; without one it cuts the file, or drops it when most is missing
+	# (the A56, 2026-12-25). A whole, a half-written and a strange file stay. The note for the next start is
+	# there exactly while the file is one the engine takes.
+	var dir := "user://check_tiers_pipes"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var path := dir.path_join("pipelines.cache")
+	var good := path + LoadYield.GOOD_COPY
+	# [mark, length told, bytes more or less than told, driver, whole save kept before (0 none), counted before, after]
+	for row: Array in [[869, 100, 0, 1, 0, 148, 148], [869, 100, 37, 1, 0, 0, 148], [869, 100, 900, 1, 0, 0, 0],
+			[869, 100, 900, 1, 700, 0, 748], [869, 100, 37, 1, 50, 0, 148], [869, 100, 900, 2, 700, 0, 0],
+			[869, 100, -60, 1, 0, 0, 0], [7, 100, 37, 1, 0, 185, 185]]:
+		DirAccess.remove_absolute(good)
+		if row[4] > 0:
+			_save_pipes(path, 869, row[4], 0, 1)
+			LoadYield.look_over(dir)
+			if FileAccess.get_size(good) != LoadYield.PIPES_HEADER + int(row[4]):
+				problems.append("loading bar: a whole save of the pipelines is not copied")
+		_save_pipes(path, row[0], row[1], row[2], row[3])
+		var before := LoadYield.kept_bytes(dir)
+		LoadYield.look_over(dir)
+		var after := LoadYield.kept_bytes(dir)
+		if before != row[5] or after != row[6]:
+			problems.append("loading bar: a saved pipelines file %s counts %d bytes, %d once mended" % [row, before, after])
+		if LoadYield.noted(dir) != (after > 0):
+			problems.append("loading bar: a saved pipelines file %s leaves %s for the next start" % [row, "a note" if LoadYield.noted(dir) else "no note"])
+	# A save cut short by a kill: too short for its header long after, so the whole one comes back. The copy
+	# of a file that is not whole is refused, and leaves the good one as it was.
+	_save_pipes(path, 869, 700, 0, 1)
+	LoadYield.look_over(dir)
+	_save_pipes(path, 869, 700, -300, 1)
+	if LoadYield._copy(path, good) == OK or FileAccess.get_size(good) != LoadYield.PIPES_HEADER + 700:
+		problems.append("loading bar: half a pipelines file replaces the whole copy")
+	OS.delay_msec((LoadYield.SETTLED_S + 1) * 1000)
+	LoadYield.look_over(dir)
+	if LoadYield.kept_bytes(dir) != LoadYield.PIPES_HEADER + 700:
+		problems.append("loading bar: a pipelines file never finished is not put right")
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(good)
+	LoadYield.look_over(dir)
+	if LoadYield.noted(dir):
+		problems.append("loading bar: the note outlives the saved pipelines")
+	for f: String in DirAccess.get_files_at(dir):
+		problems.append("loading bar: the look at the saved pipelines leaves %s behind" % f)
+	DirAccess.remove_absolute(dir)
+	if not LoadYield.turned_away(49, 900) or not LoadYield.turned_away(49, -60) or LoadYield.turned_away(49, 0) or LoadYield.turned_away(-3, 900):
+		problems.append("loading bar: a pipelines file the engine turned away at this start is not told from one written since")
+	if not LoadYield._save_owed:
+		problems.append("loading bar: a short save of the pipelines owes no whole one")
+	LoadYield._save_owed = false
+	if not LoadYield.save_now(true, LoadYield.QUIET_LOOKS, 0) or LoadYield.save_now(false, 99, 0) \
+			or LoadYield.save_now(true, LoadYield.QUIET_LOOKS - 1, 0) or LoadYield.save_now(true, 99, LoadYield.SAVES_MAX):
+		problems.append("loading bar: the engine is asked to save its pipelines at the wrong time")
+	if not ProjectSettings.has_setting(LoadYield.SAVE_SIZE):
+		problems.append("loading bar: no project setting %s" % LoadYield.SAVE_SIZE)
+	var src := FileAccess.get_file_as_string("res://scripts/load_yield.gd")
+	if src.contains("READ_WRITE") or src.count("_keep_looking()") != 2 or not src.contains("not _looking:"):
+		problems.append("loading bar: the engine's file is changed in place, or a second build starts a second chain of looks")
+	if src.contains("rd.free_rid(") or not src.contains("call_on_render_thread(rd.free_rid"):
+		problems.append("loading bar: the save's shader is freed off the render thread, which the engine refuses")
+	if src.count("get_setting(SAVE_SIZE)") != 1 or src.find("get_setting(SAVE_SIZE)") < src.find("static func begin()"):
+		problems.append("loading bar: the size the engine saves its pipelines at is read during a save, so two at once can leave it at nothing")
+	if src.find("if save_now(") > src.find("elif _changed(PIPES_DIR)") or not src.contains("add_child.call_deferred(Watch.new())"):
+		problems.append("loading bar: a player who leaves soon after the first launch loses its last shaders")
+	if not src.contains("first_launch(driver, noted() and not away)"):
+		problems.append("loading bar: a first launch is not told by the note and the turned-away file")
+
+
+func _save_pipes(path: String, mark: int, told: int, more: int, driver: int) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_32(mark)
+	file.store_32(told)
+	file.store_64(0)
+	file.store_32(driver)
+	file.store_buffer(_zeros(LoadYield.PIPES_HEADER - 20 + told + more))
+	file.close()
+
+
+func _zeros(n: int) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(n)
+	return out
+
+
+## The Blocks level (F 2026-12-25): who gets it, that it is Low underneath and lighter than Low on every number
+## it changes, and that a crowd's empty slots are not drawn (instance_buffers.gd `living`).
+func _check_blocks() -> void:
+	var weak := ["Adreno (TM) 505", "Adreno (TM) 610", "Adreno (TM) 619", "Mali-T830", "Mali-G52 MC2", "PowerVR Rogue GE8320"]
+	var strong := ["Adreno (TM) 620", "Adreno (TM) 642L", "Adreno (TM) 740", "Mali-G57 MC2", "Mali-G68", "Apple A13 GPU", "", "GenericDevice"]
+	for gpu: String in weak + strong:
+		if Tiers.wants_blocks(Tiers.AUTO, Tiers.LOW, gpu, false) != (gpu in weak):
+			problems.append("blocks: Auto at Low on '%s' should%s draw blocks" % [gpu, "" if gpu in weak else " not"])
+		if Tiers.wants_blocks(Tiers.LOW, Tiers.LOW, gpu, true):
+			problems.append("blocks: Low picked by hand on '%s' draws blocks" % gpu)
+		if not Tiers.wants_blocks(Tiers.BLOCKS, Tiers.HIGH, gpu, false):
+			problems.append("blocks: picked by hand on '%s', not drawn" % gpu)
+	if not Tiers.wants_blocks(Tiers.AUTO, Tiers.LOW, strong[1], true) or Tiers.wants_blocks(Tiers.AUTO, Tiers.MEDIUM, strong[1], true):
+		problems.append("blocks: a phone that struggled at Low gets them at Low only")
+	if Tiers.parse("blocks") != Tiers.BLOCKS or Tiers.parse("5") == Tiers.BLOCKS:
+		problems.append("blocks: --quality= takes them by name only")
+	var low := {}
+	for k: String in Tiers.BLOCKS_ROW:
+		low[k] = Tiers.value(Tiers.LOW, k)
+	var people := Tiers.people(Tiers.LOW)
+	Tiers.blocks = true
+	for k: String in low:
+		if low[k] != null and float(Tiers.value(Tiers.LOW, k)) > float(low[k]):
+			problems.append("blocks: %s is %s, Low has %s" % [k, Tiers.value(Tiers.LOW, k), low[k]])
+	if Tiers.drawn(Tiers.BLOCKS, Tiers.HIGH) != Tiers.LOW or Tiers.people(Tiers.LOW) >= people or Tiers.name_of(Tiers.LOW) != "Blocks":
+		problems.append("blocks: not Low with less on it")
+	Tiers.blocks = false
+	var buf := PackedFloat32Array()
+	buf.resize(16 * 8)
+	var order := PackedInt32Array()
+	for alive: Array in [[1, 4, 6], [1, 6], [1, 6, 7], [0, 1, 6, 7], [1], []]:
+		for row in 8:
+			for i in 16:
+				buf[row * 16 + i] = row * 100.0 + i + 1.0 if row in alive else 0.0
+		var before := order.duplicate()
+		var sent := InstanceBuffers.living(buf, order)
+		if sent.size() != buf.size() or order.size() - order.count(-1) != alive.size() or (not order.is_empty() and order[-1] < 0):
+			problems.append("living rows: %d drawn of %d" % [order.size(), alive.size()])
+		for at in order.size():
+			var row := order[at]
+			if row < 0:
+				if sent.slice(at * 16, at * 16 + 16).count(0.0) != 16:
+					problems.append("living rows: the hole at %d draws something" % at)
+			elif row not in alive or sent.slice(at * 16, at * 16 + 16) != buf.slice(row * 16, row * 16 + 16):
+				problems.append("living rows: place %d holds the wrong row" % at)
+			if at < before.size() and before[at] in alive and before[at] != order[at]:
+				problems.append("living rows: row %d lost its place while it lived" % before[at])
+		if alive == [1, 6, 7] and order != PackedInt32Array([1, 7, 6]):
+			problems.append("living rows: a new row did not fill the hole (%s)" % order)
+	print("blocks: %d chips, Low underneath, only living rows drawn" % (weak.size() + strong.size()))
+
+
+## What makes a house of blocks look built (F's critique, 2026-12-25): a house along the centre's streets keeps flat walls,
+## one colour a wall kind though its mesh has several shades, and no windows on the steps of a pitched
+## roof; the shaders' grid is the converter's; the saved form gives the same mesh.
+func _check_block_houses() -> void:
+	var inc := FileAccess.get_file_as_string("res://shaders/blocks/blocks.gdshaderinc")
+	var at := inc.find("const vec2 GRID = vec2(")
+	var pair := inc.substr(at + 23, inc.find(")", at) - at - 23).split(",")
+	if at < 0 or pair.size() != 2 or not Vector2(float(pair[0]), float(pair[1])).is_equal_approx(Vector2(cos(BlockCity.TURN), sin(BlockCity.TURN))):
+		problems.append("blocks: blocks.gdshaderinc GRID is not block_city.gd TURN")
+	# 24 x 12 m, eaves at 10 m, ridge at 16 m, set along the grid, its walls in four near shades
+	var c: Array[Vector3] = [Vector3(0, 0, 0), Vector3(24, 0, 0), Vector3(24, 0, 12), Vector3(0, 0, 12)]
+	var tris: Array[Array] = []
+	for i in 4:
+		var a := c[i]
+		var b := c[(i + 1) % 4]
+		var shade := Color(0.60 + 0.02 * i, 0.50, 0.40)
+		tris.append([a, b, b + Vector3(0, 10, 0), shade])
+		tris.append([a, b + Vector3(0, 10, 0), a + Vector3(0, 10, 0), shade])
+	var ridge: Array[Vector3] = [Vector3(0, 16, 6), Vector3(24, 16, 6)]
+	var up := Vector3(0, 10, 0)
+	for t: Array in [[c[0] + up, c[1] + up, ridge[1]], [c[0] + up, ridge[1], ridge[0]], [c[3] + up, c[2] + up, ridge[1]], [c[3] + up, ridge[1], ridge[0]]]:
+		tris.append(t + [Color(0.7, 0.2, 0.1)])
+	var pos := PackedVector3Array()
+	var col := PackedColorArray()
+	var uv := PackedVector2Array()
+	for t in tris:
+		for e in 3:
+			pos.append(BlockCity.grid().inverse() * (t[e] as Vector3))
+			col.append(t[3])
+			uv.append(Vector2.ZERO)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pos
+	arrays[Mesh.ARRAY_COLOR] = col
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var built := BlockCity.build(mesh)
+	if built == null:
+		problems.append("blocks: a plain house makes none")
+		return
+	var out := built.surface_get_arrays(0)
+	var o_pos: PackedVector3Array = Transform3D(BlockCity.grid(), Vector3.ZERO) * (out[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	var o_nrm: PackedVector3Array = out[Mesh.ARRAY_NORMAL]
+	var o_uv: PackedVector2Array = out[Mesh.ARRAY_TEX_UV]
+	var o_col: PackedColorArray = out[Mesh.ARRAY_COLOR]
+	var colours := {}
+	var fronts := {}
+	for i in o_pos.size():
+		if absf(o_nrm[i].y) > 0.5:
+			continue
+		var kind := roundi(BlockCity.TAG - o_uv[i].x)
+		if kind == BlockCity.KIND_BLANK:
+			continue
+		if o_uv[i].y > 9.0:
+			problems.append("blocks: windows on a step of the roof, %.0f m up" % o_uv[i].y)
+			break
+		colours[Color(o_col[i], 1.0).to_html()] = true
+		var n := BlockCity.grid() * o_nrm[i]
+		if absf(n.z) > 0.5:
+			fronts[snappedf(o_pos[i].z, 0.1)] = true
+	if colours.size() != 1:
+		problems.append("blocks: one house's walls in %d colours" % colours.size())
+	if fronts.size() != 2:
+		problems.append("blocks: a house along the grid has its two long walls on %d lines" % fronts.size())
+	if BlockCity.unpack(BlockCity.pack(mesh)).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] != out[Mesh.ARRAY_VERTEX]:
+		problems.append("blocks: the saved form is another mesh")
+	print("blocks: a pitched house on the grid, %d vertices, walls flat and of one colour" % o_pos.size())
+
+
+func _gd_files(dir: String, out: Array[String]) -> void:
+	for f: String in DirAccess.get_files_at(dir):
+		if f.ends_with(".gd"):
+			out.append(dir.path_join(f))
+	for d: String in DirAccess.get_directories_at(dir):
+		_gd_files(dir.path_join(d), out)
+
+
+## Wild boars (dziki.gd, 2026-12-20): the family's cap by level (Low 3, Medium 4, High the
+## owner's default 5, Ultra and Max 7), all inside dziki.gd's DRAW_MAX of 8.
+func _check_boars() -> void:
+	var want := {Tiers.LOW: 3, Tiers.MEDIUM: 4, Tiers.HIGH: 5, Tiers.ULTRA: 7, Tiers.EXPERIMENTAL: 7}
+	for q: int in want:
+		var got := int(Tiers.value(q, "boars", 5))
+		if got != want[q] or got > 8:
+			problems.append("%s: boars %d, wanted %d (at most 8, dziki.gd DRAW_MAX)" % [Tiers.NAMES[q], got, want[q]])
+	print("boars: family caps by level checked")

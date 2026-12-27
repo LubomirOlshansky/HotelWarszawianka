@@ -14,14 +14,14 @@ and the raw OpenStreetMap export (for C7 only; skipped when it isn't there).
 | C1  grade      | a drivable road's own surface rises > 12 % over any 6 m (service roads 20 %) |
 | C2  joints     | roads sharing a vertex differ by > 0.15 m in surface height there; or (map review A) a kerb or edge line runs across the road at a deck's joint with the ground (3 m or more within 4 m of the end) |
 | C3  clearance  | a ground road, tram or rail under a deck with 0.3 m < clearance < 4.7 m (footways < 2.5 m) |
-| C4  piers      | a pier footprint (the bake's `decks.piers`, loop 3b) within 1 m of a road (half-width), tram or rail under it |
+| C4  piers      | a pier footprint (the bake's `decks.piers`, loop 3b) within 1 m of a road (half-width), tram, rail or ground cycle path under it |
 | C5  solids     | a road or lane runs >= 4 m inside a building / landmark footprint around its height |
 | C6  deck ends  | a deck piece ends > 1 m above the terrain with nothing continuing (the map's rim allowed) |
 | C7  dropped    | the raw OSM has a drivable tunnel or cutting the map file doesn't |
 | C8  lanes      | a lane's height steps > 0.5 m within 4 m, or edges meeting at a node differ by > 0.2 m |
 | C9  thru decks | a building's top is above a deck's slab bottom inside the deck's corridor; or (map review A) a scanned tree's crown reaches into a deck between its slab's bottom and the head room over it |
 | C10 landmarks  | a landmark collider within 0.5 m of a lane corridor (lane offset +- 1.2 m) |
-| C11 under      | (map round 2) a road's, carriageway's, tram's or rail's surface on the ground lies more than 0.1 m under the drawn ground (map_builder `_build_ground`'s mesh) |
+| C11 under      | (map round 2) a road's, carriageway's, tram's or rail's surface on the ground lies more than 0.1 m under the drawn ground (map_builder `_build_ground`'s mesh); in a tunnel, the ground lies in the way: 0.1 to 3 m over its road for more than 8 m |
 
 Each finding prints with map coordinates and a ready `--at=` view. Findings listed in
 tools/check_roads_allow.json (each entry: rule, at, r, reason, source; optional name) are
@@ -66,6 +66,7 @@ SLAB = 1.3 + 0.08         # C9: the slab under every deck (map_builder _build_br
 TREE_HEAD = {"road": 3.5, "rail": 3.5, "tram": 3.5, "path": 2.5}   # C9 (map review A): bake_structures CROWN_HEAD
 LANDMARK_PAD = 0.5        # C10
 UNDER_MAX = 0.10          # C11 (map round 2): a surface this far under the drawn ground is hidden (the rail beds' 0.2 m depth bias holds 0.1 m at the 30 degree view; roads 0.3 m hold 0.15 m)
+TONGUE_TOP, TONGUE_RUN = 3.0, 8.0   # C11 in a tunnel: ground this low over its road, for this long, is no roof and no portal's slope but a bank the cars drive through (Karowa's passages, 2026-12-26)
 LANE_HALF = 1.2
 TRAM_HALF, RAIL_HALF = 1.5, 2.0
 HEIGHT_STEP = 8.0         # lane_graph.gd
@@ -930,6 +931,11 @@ class Check:
             put(t, TRAM_HALF, "tram")
         for t in m.d.get("rails", []):
             put(t, RAIL_HALF, "rail")
+        # F 2026-12-11: a ground cycle path is under the deck too (a pier stood in the lane under
+        # Most Poniatowskiego at Kruczkowskiego; bake_structures.Under now keeps clear of it).
+        for c in m.d.get("paths", []):
+            if c.get("k") == "cycle" and c.get("dk") is None:
+                put(c, float(c.get("w", 2.0)) * 0.5, "cycle path")
         # Loop 3b (R5): the piers, portal legs and cap beams the bake placed (`decks.piers`,
         # tools/bake_structures.py), as the game builds and collides them; each footprint
         # against what runs under it (anything not on the pier's own deck and lower than
@@ -1288,6 +1294,30 @@ class Check:
                 for o in (-half, 0.0, half):
                     if probe(x + nx * o, z + nz * o, f"road {self.name(r)}", self.name(r)):
                         break
+        # A tunnel's road lies on the tunnel's floor, and the ground over it is its roof. A portal's slope climbs
+        # there within a few metres; ground that stays low over the road was never dug out.
+        for r in m.d.get("tunnels", {}).get("roads", []):
+            half = max(r["w"] * 0.5 - 0.3, 0.0)
+            ps, run = sample(pairs(r["p"]), 1.0), []
+            for k in range(len(ps) + 1):
+                worst = 0.0
+                if k < len(ps):
+                    (x, z), a, b = ps[k], ps[max(k - 1, 0)], ps[min(k + 1, len(ps) - 1)]
+                    ln = math.dist(a, b) or 1.0
+                    nx, nz = -(b[1] - a[1]) / ln, (b[0] - a[0]) / ln
+                    for o in (-half, -half * 0.5, 0.0, half * 0.5, half):
+                        samples += 1
+                        qx, qz = x + nx * o, z + nz * o
+                        d = m.drawn(qx, qz) - m.tunnel_height(r["tn"], qx, qz)
+                        if UNDER_MAX < d < TONGUE_TOP:
+                            worst = max(worst, d)
+                if worst > 0.0:
+                    run.append((worst, x, z))
+                    continue
+                if run and math.dist(run[0][1:], run[-1][1:]) > TONGUE_RUN:
+                    d, x, z = max(run)
+                    self.add("C11", x, z, f"tunnel road {self.name(r)} {d:.2f} m under the drawn ground for {len(run)} m", self.name(r), d)
+                run = []
         for c in m.d.get("carriage", []):
             if c.get("dk") is not None:
                 continue

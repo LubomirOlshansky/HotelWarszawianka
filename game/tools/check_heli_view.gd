@@ -6,7 +6,7 @@ extends SceneTree
 ##  1. Framing: at every height from the ground to Heli.MAX_HEIGHT the helicopter sits in the
 ##     upper-middle of the view (between FRAME_TOP and FRAME_BOTTOM of the height, from the top):
 ##     the camera aims `main.gd heli_aim_share` of the height down from it, the view is
-##     base * HELI_VIEW + `heli_widen`, and at the camera's 30° pitch a height h shows as
+##     its own zoom (follow_camera.gd HELI_START) + `heli_widen`, and at the camera's 30° pitch a height h shows as
 ##     h · cos 30° on screen.
 ##  2. The view's widening never passes main.gd HELI_WIDEN_MAX, and the aim's share only falls
 ##     with height (no jump).
@@ -26,9 +26,30 @@ const FRAME_BOTTOM := 0.5
 
 func _init() -> void:
 	var problems: Array[String] = []
-	var base: float = FollowCamera.DEFAULT_SIZE * Main.HELI_VIEW
+	var base: float = FollowCamera.HELI_START
+	# Build 20 (B20-13 with Astra's warning): the helicopter's view is its own, not the car's zoom ×
+	# 1.79, so the 40 m car start doesn't fly a 71 m view; its zoom steps are its own too.
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	if not main_src.contains("fcam.heli_view + heli_widen") or main_src.contains("base_size * HELI"):
+		problems.append("main.gd's helicopter view still follows the car's zoom")
+	if not FollowCamera.HELI_VIEWS.has(FollowCamera.HELI_START):
+		problems.append("HELI_START is not one of HELI_VIEWS")
+	for v: float in FollowCamera.HELI_VIEWS:
+		if v < 1.3 * FollowCamera.DEFAULT_SIZE * 0.85:
+			problems.append("a %.0f m helicopter view shows less city than the old closest" % v)
 	var last_share := 1.0
 	var h := 0.0
+	# Every zoom step (F 2026-12-20: the − / + buttons fly too), not only the start.
+	for view: float in FollowCamera.HELI_VIEWS:
+		var hv := 0.0
+		while hv <= Heli.MAX_HEIGHT:
+			var ft := 0.5 - Main.heli_aim_share(hv) * hv * cos(deg_to_rad(PITCH)) / (view + Main.heli_widen(hv))
+			if ft < FRAME_TOP or ft > FRAME_BOTTOM:
+				problems.append("at %.0f m in the %.0f m view the helicopter sits %.0f %% from the top" % [hv, view, ft * 100.0])
+			hv += 5.0
+	var hud_src := FileAccess.get_file_as_string("res://scripts/hud.gd")
+	if hud_src.contains("zb.visible = not flying"):
+		problems.append("hud.gd hides the zoom buttons in flight (F 2026-12-20: a pinch alone was the only zoom)")
 	while h <= Heli.MAX_HEIGHT:
 		var share: float = Main.heli_aim_share(h)
 		var widen: float = Main.heli_widen(h)

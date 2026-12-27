@@ -1,0 +1,11 @@
+{
+ "checked": "2026-12-24",
+ "source": "OpenStreetMap, 2026-12-24 (bus and tram route relations, one-way, weight and access tags)",
+ "streets": {
+  "Targowa": {"bus": ["120", "135", "162", "166", "169", "170", "338", "509", "512"], "night": ["N02", "N03", "N14", "N16", "N21", "N64", "N71"], "note": "One lane each way is a bus lane."},
+  "Aleja „Solidarności”": {"bus": ["120", "135", "160", "190", "509", "512"], "night": ["N02", "N03", "N11", "N16", "N21", "N61", "N64", "N71"], "note": "Trams 3, 4, 6, 13, 20, 23, 25, 26, 28. 160 and 190 use the lane beside the tracks."},
+  "Świętych Cyryla i Metodego": {"bus": ["509"], "night": ["N14", "N64"], "contraflow": ["bike", "scooter"]},
+  "Jagiellońska": {"bus": ["509"], "night": ["N64"]},
+  "Białostocka": {"bus": []}
+ }
+}

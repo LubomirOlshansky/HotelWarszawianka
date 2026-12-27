@@ -52,6 +52,10 @@ Ground). A spec passes when:
      what the photo shows on that side (orders, column groups, bays, openings). Specs written
      before the rule are listed in tools/spec_sides_legacy.txt, which only shrinks; `--changed=REF`
      fails for a listed spec that differs from REF.
+An invented building (INVENTED below: one with no real counterpart anywhere, on an empty plot) has no
+photo to read. For those names only, S5 is off, and S6 and S7 take "no night photo (WHY)" at L3 and
+`none (WHY)` on a hero side; the Night section and the sides table are still written in full. A name joins
+INVENTED only by F's ask for an invented place, never for a real building whose photos are hard to find.
 Exit 0 and `check_spec: OK` when all pass, else 1 with one line per finding.
 Standard library only.
 """
@@ -81,6 +85,10 @@ COLUMNS = [
 	("material", r"material|mat"),
 	("feature", r"feature|serves|identity"),
 ]
+# Buildings with no real counterpart (see the docstring).
+INVENTED = {
+	"warsztat_mirka.md",  # F, 2026-11-24: Mirek's tuning workshop on an empty plot on Grzybowska
+}
 LEGACY = ROOT / "tools" / "spec_massing_legacy.txt"
 VOLUME_COLUMNS = [
 	("volume", r"volume"),
@@ -102,7 +110,7 @@ PHOTO = re.compile(r"refs/[^\s|]+\.(?:jpe?g|png|webp)\b", re.I)
 FAMILIES = ["office tower", "edge and crown", "floodlit stone", "residential grid",
 	"neon and letters", "screens and shop glass", "bridge and river"]
 PROFILES = ["flats_warm", "panel_estate", "office_rows", "hotel_grid", "public_dark",
-	"retail_podium", "glass_lantern", "industrial", "skin", "palace_warm"]
+	"retail_podium", "glass_lantern", "industrial", "skin", "palace_warm", "office_late"]
 ELEMENTS = ["crown", "edges", "flood", "letters", "lobby", "aviation", "screen", "stairwells"]
 LIGHT_COLUMNS = [
 	("element", r"element"),
@@ -238,7 +246,7 @@ def line_after(body, label):
 	return m.group(1).strip() if m else None
 
 
-def check_night(body, level):
+def check_night(body, level, invented=False):
 	"""S6: the Night and hours section."""
 	errs = []
 	for m in re.finditer(r"^#{2,4}\s+(.+)$", body, re.M):
@@ -251,7 +259,7 @@ def check_night(body, level):
 		why = re.search(r"\(([^)]{8,})\)", nc)
 		if not why:
 			errs.append("S6 `Night check: no night photo` needs its reason in brackets")
-		if level == "3":
+		if level == "3" and not invented:
 			errs.append("S6 an L3 site needs a real night photo, not \"no night photo\"")
 	else:
 		if not re.search(r"20\d\d-\d\d-\d\d", nc):
@@ -302,7 +310,7 @@ def check_night(body, level):
 	return errs
 
 
-def check_sides(body):
+def check_sides(body, invented=False):
 	"""S7: the sides table of the Facade section."""
 	errs = []
 	rows = find_table(body, SIDE_COLUMNS)
@@ -326,7 +334,7 @@ def check_sides(body):
 		heroes += hero == "yes"
 		photo = cell["photo"]
 		if re.match(r"none\b", photo, re.I):
-			if hero == "yes":
+			if hero == "yes" and not invented:
 				errs.append(f"S7 hero side '{name}' needs a street-level photo, not none")
 			elif not re.search(r"\(.{4,}\)", photo):
 				errs.append(f"S7 side '{name}' `none` needs its reason in brackets")
@@ -349,16 +357,16 @@ def legacy(path=LEGACY):
 	return {ln.strip() for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.startswith("#")}
 
 
-def check(text, massing=True, night=True, sides=True):
+def check(text, massing=True, night=True, sides=True, invented=False):
 	errs = []
 	secs = split_sections(text)
 	if sides and "facade" in secs:
-		errs += check_sides(secs["facade"])
-	if massing and "massing" in secs:
+		errs += check_sides(secs["facade"], invented)
+	if massing and not invented and "massing" in secs:
 		errs += check_massing(secs["massing"])
 	lvl_m = re.search(r"\bL([123])\b", secs.get("detail", ""))
 	if night and "night" in secs:
-		errs += check_night(secs["night"], lvl_m.group(1) if lvl_m else "")
+		errs += check_night(secs["night"], lvl_m.group(1) if lvl_m else "", invented)
 	for key, _ in SECTIONS:
 		if key == "night" and not night:
 			continue
@@ -531,6 +539,21 @@ def selftest():
 	nosides = re.sub(r"\n\| side \|.*?(?=## 4\.)", "\n", GOOD, flags=re.S)
 	assert check(nosides, sides=False) == [], check(nosides, sides=False)
 	assert any("S7" in e for e in check(nosides))
+	# an invented building: no 3D check and no photo, but the reasons, the sides and the lights are written
+	made_up = re.sub(r"\n3D check:.*?(?=## 3\.)", "\n", GOOD, flags=re.S).replace(
+		"refs/palace/night/palace_night_1.jpg 2026-11-29, from the east at about 21:00.", "no night photo (invented building)").replace(
+		"refs/palace/photos/south_1.jpg", "none (invented building)")
+	assert check(made_up, invented=True) == [], check(made_up, invented=True)
+	assert len(check(made_up)) >= 3, check(made_up)
+	for want, txt in {
+		"needs its reason in brackets": made_up.replace("no night photo (invented building)", "no night photo"),
+		"`none` needs its reason": made_up.replace("none (invented building)", "none"),
+		"S7 facade has no sides table": made_up.replace("| side | faces |", "| part | faces |"),
+		"S6 night section has no light elements": made_up.replace("| element |", "| thing |"),
+	}.items():
+		assert any(want in e for e in check(txt, invented=True)), want
+	missing = sorted(n for n in INVENTED if not (SPEC_DIR / n).is_file())
+	assert not missing, f"INVENTED names no spec: {missing}"
 	print("check_spec selftest: OK")
 
 
@@ -550,7 +573,7 @@ def main(argv):
 			bad += 1
 	for f in files:
 		for e in check(f.read_text(encoding="utf-8"), massing=f.name not in old, night=f.name not in old_night,
-				sides=f.name not in old_sides):
+				sides=f.name not in old_sides, invented=f.name in INVENTED):
 			print(f"check_spec: {f.name}: {e}")
 			bad += 1
 	ref = next((a.split("=", 1)[1] for a in argv if a.startswith("--changed=")), "")

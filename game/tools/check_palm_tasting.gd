@@ -25,6 +25,8 @@ extends SceneTree
 ##     widths: inside the screen, below the chips, never over the speaker's head or legs, at most
 ##     three lines, clear of the grade's board; every line the tasting speaks (dialogue.json
 ##     "tajny_klient" and "palm_tasting") fits three lines on the narrowest screen;
+##   - P08 (2026-12-12): Tajny's race call on the RECENZJA card (`go`, `go_btn` from "tajny_klient"
+##     `race_card`, `btn_race`) wraps to two lines at most and its button label fits, both languages;
 ##   - the scene plays itself (auto) to the end in under 30 s, and the view to `finished`, passing
 ##     every beat (FAN, SELFIE and CARD among them) and drawing each (a dry frame: no errors, the
 ##     rects within RECTS_MAX).
@@ -32,6 +34,7 @@ extends SceneTree
 
 const Tasting := preload("res://scripts/palm_tasting.gd")
 const TastingUi := preload("res://scripts/palm_tasting_ui.gd")
+const Tasting2 := preload("res://scripts/palm_tasting2_ui.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Kit := preload("res://scripts/pixel_kit.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
@@ -59,6 +62,7 @@ var _steps := 0
 var _seen: Dictionary = {}
 var _most := 0
 var _bubbles := 0
+var _tested := false
 
 
 func _initialize() -> void:
@@ -78,9 +82,12 @@ func _initialize() -> void:
 	_view.open(_spec(8.6))
 	await process_frame
 	_pad()
+	await _test_version()
 
 
 func _process(_dt: float) -> bool:
+	if not _tested:
+		return false
 	if _got.is_empty() and _steps < 3000:
 		_view._process(1.0 / 30.0)
 		_steps += 1
@@ -104,6 +111,54 @@ func _process(_dt: float) -> bool:
 	print("check_palm_tasting: %s" % ("OK (%d checks, the auto livestream in %.1f s, at most %d rects a frame)" % [checks, _steps / 30.0, _most] if problems.is_empty() else "%d problems" % problems.size()))
 	quit(0 if problems.is_empty() else 1)
 	return true
+
+
+## The test version (palm_tasting2_ui.gd, DEV → "Degustacja 2.0"): it stands where the game's view
+## stands, so it must open, run through on its own, take a tap on its buttons and a held skip, end with
+## `finished` once, and have every line in both languages.
+func _test_version() -> void:
+	var tags: Array = []
+	for l: Variant in Tasting2._lines():
+		tags.append(str((l[2] as Dictionary)["only"]))
+		_expect(str(l[0]) != "" and str(l[1]) != "", "tasting2 line '%s' has both languages" % tags.back())
+	var src := FileAccess.get_file_as_string("res://scripts/palm_tasting2_ui.gd")
+	for m in RegEx.create_from_string("_words\\(\"([a-z_0-9]+)\"\\)").search_all(src):
+		_expect(m.get_string(1) in tags, "tasting2 asks for '%s', which dialogue.json has" % m.get_string(1))
+	var spec := {"grade": 8.6, "grade_label": "8,6 / 10", "roast": ["a", "b"], "dish": "wrap", "go": ["a", "b"],
+			"go_btn": ["c", "d"], "bumps": 2, "cool": 0.1, "pour": "good", "cam": true, "keys": true}
+	var view := Tasting2.new()
+	root.add_child(view)
+	var got: Array = []
+	view.finished.connect(func(r: Dictionary) -> void: got.append(r))
+	view.auto_play = true
+	view.open(spec)
+	var beats := {}
+	for i in 3000:
+		if not view.inside:
+			break
+		view._process(1.0 / 30.0)
+		beats[view.beat] = true
+	for b in range(Tasting2.Beat.DONE):
+		_expect(beats.has(b), "tasting2 passes the beat %s" % Tasting2.Beat.keys()[b])
+	_expect(got.size() == 1 and not bool(got[0]["skipped"]), "tasting2 runs through and ends once: %s" % [got])
+	view.auto_play = false
+	got.clear()
+	view.open(spec)
+	view._go(Tasting2.Beat.CHOOSE)
+	await process_frame
+	view._process(0.5)
+	var tap := InputEventScreenTouch.new()
+	tap.pressed = true
+	tap.position = view._buttons[1].get_global_rect().get_center()
+	view._input(tap)
+	_expect(view.beat == Tasting2.Beat.SHOWN and not view._show_portion, "tasting2: the second button shows the delivery")
+	tap.position = view._skip.get_global_rect().get_center()
+	view._input(tap)
+	for i in 30:
+		view._process(1.0 / 30.0)
+	_expect(got.size() == 1 and bool(got[0]["skipped"]) and not view.inside, "tasting2: a held skip ends it, marked skipped: %s" % [got])
+	view.free()
+	_tested = true
 
 
 ## A advances the scene and acknowledges its receipt, while holding B takes the existing skip path.
@@ -151,7 +206,18 @@ func _spec(g: float) -> Dictionary:
 		"grade_label": "11 / 10" if g >= 11.0 else "%.1f / 10" % g,
 		"order": ["XXL · CZOSNKOWY", "XXL · GARLIC"],
 		"badge": ["ZŁOTY MLASK", "GOLDEN SMACK"],
+		"go": _tajny_line("race_card"),
+		"go_btn": _tajny_line("btn_race"),
 	}
+
+
+## A line of dialogue.json "tajny_klient" ([pl, en]; ["", ""] when missing).
+func _tajny_line(tag: String) -> Array:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
+	for l: Variant in d.get("tajny_klient", []):
+		if l is Array and (l as Array).size() >= 3 and l[2] is Dictionary and str((l[2] as Dictionary).get("only", "")) == tag:
+			return [str(l[0]), str(l[1])]
+	return ["", ""]
 
 
 func _run(s: Tasting, secs: float) -> void:
@@ -283,6 +349,14 @@ func _fits() -> void:
 		for lang in 2:
 			var w := Kit.text_w(TastingUi.shown(str(Tasting.say(tag)[lang]))) * (2 if tag == "card_title" else 1)
 			_expect(w <= 184 - 12, "the card's \"%s\" fits (%d of 172)" % [Tasting.say(tag)[lang], w])
+	var go := _tajny_line("race_card")
+	var go_btn := _tajny_line("btn_race")
+	for lang in 2:
+		var text := TastingUi.shown(str(go[lang]))
+		var gl: Array = TastingUi.go_lines(text, 184.0)
+		_expect(text != "" and gl.size() <= 2 and " ".join(gl).length() >= text.strip_edges().length() - 1,
+				"the race call \"%s\" fits the card in two lines (%d)" % [text, gl.size()])
+		_expect(Kit.text_w(str(go_btn[lang])) <= 96 - 8, "the race button \"%s\" fits" % go_btn[lang])
 	var skip_w := 0
 	for lang in 2:
 		skip_w = maxi(skip_w, Kit.text_w(str(Tasting.say("skip")[lang])))
@@ -459,4 +533,10 @@ func _bubble_ok(v: TastingUi, where: String) -> void:
 	_expect(tip.y > r.end.y and tip.x >= 0.0 and tip.x <= v.W, "%s: the tail points down from the bubble" % where)
 	_expect((b["lines"] as PackedStringArray).size() <= TastingUi.BUBBLE_LINES, "%s: at most %d lines" % [where, TastingUi.BUBBLE_LINES])
 	if v.tasting.phase == Tasting.Phase.GRADE:
-		_expect(not v.scoreboard_rect(b, 6.0).intersects(r), "%s: the board and the bubble do not meet" % where)
+		var board := v.scoreboard_rect(b, 6.0)
+		_expect(not board.intersects(r), "%s: the board and the bubble do not meet" % where)
+		var parts := v.board_parts(board)
+		var label: Rect2 = parts["label"]
+		var digits: Rect2 = parts["digits"]
+		_expect(board.encloses(label) and board.encloses(digits) and not label.intersects(digits),
+				"%s: the board's label %s and digits %s sit apart on it %s" % [where, label, digits, board])

@@ -35,6 +35,7 @@ extends Node3D
 
 const MapBuilderStatic := preload("res://scripts/map_builder.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Shared := preload("res://scripts/landmarks/shared.gd")
 const Models := preload("res://scripts/models.gd")
 const Props := preload("res://scripts/props.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
@@ -48,13 +49,12 @@ const CoffeeRun := preload("res://scripts/coffee_run.gd")
 ## per sector like the Frogs: +1 draw call where they stand): the coffee run's four cafés.
 const CAFE_FRONT_IDS := ["kawa_kropka", "glon_dobra", "kawa_storczyk", "kawa_mantra"]
 const CHAIN_FRONTS_PATH := "res://data/chain_fronts.json"
-## Fascia RGB, interior in alpha (0 cool, 1 warm, 2 warm with mannequins), and neon tube colour.
-const CHAIN_STYLES := {
-	"ROSOMAK": [Color("#cd223d00"), Color(1.0, 0.98, 0.96)],
-	"HEJ BEJBE": [Color("#db3286"), Color(1.0, 0.96, 0.91)],
-	"PO GROSZU": [Color("#2457bd"), Color(1.0, 0.79, 0.29)],
-	"SZAFISKO": [Color(Color("#25252b"), 2.0), Color(1.0, 0.98, 0.95)],
-}
+## The chain store table (tools/chain_stores.py): the real FROGS, built into their walls by the city
+## builder (map_builder._build_chain_fronts); their doors are the stamp stops here.
+const CHAIN_STORES_PATH := "res://data/chain_stores.json"
+## The chains' signs, fascias and tubes: chain_catalogue.gd (game/data/chains.json; the
+## styles that were here, 2026-12-10). chain_fronts.json places fronts by chain id.
+const ChainCatalogue := preload("res://scripts/chain_catalogue.gd")
 
 ## The sector size (the city's 512 m tiles: map_builder.gd SECTOR).
 const TILE := 512.0
@@ -70,6 +70,8 @@ const RAY_UP := 1.2
 const RAY_FAR := 45.0
 ## How far a triple corner's own sites look from its junction (Marszałkowska's corners are wide).
 const CORNER_FAR := 80.0
+## How far behind a Frogs wall wall_ok looks for a landmark (m).
+const WALL_PROBES: Array[float] = [2.0, 5.0, 8.0]
 const SHOP_SIDE := 2.6
 const PLANE_TOL := 0.35
 const SHOP_ROOF := 5.0
@@ -561,10 +563,11 @@ const STAND_TAG_REACH := 220.0
 ## The four new billboards (6.2): the line's first word -> the place they stand by, the colours,
 ## and optionally the board's own spot (Centralna's two stand on the plaza at the forecourt's west
 ## corner; searched from the station's point they landed across the car park's bays, F 2026-12-03).
+## Hala Mirowska's two stand at its corners: the searched spots covered the hall's glass front.
 const BILLBOARDS := {"FROGS": ["swietokrzyska_metro", "#4fae3b", "#fbf7ee"], "ŁUBER": ["dworzec_centralny", "#1f1f22", "#e8f4ff", Vector2(-1477.0, 647.0)],
-		"PĘDZIK": ["hala_mirowska", "#c23a7e", "#fbf7ee"], "LEŻAK": ["nowy_swiat_uniwersytet", "#8e44d9", "#fbf7ee"],
+		"PĘDZIK": ["hala_mirowska", "#c23a7e", "#fbf7ee", Vector2(-1896.0, -572.0)], "LEŻAK": ["nowy_swiat_uniwersytet", "#8e44d9", "#fbf7ee"],
 		"WIRALEK": ["wiralek_chmielna", "#1c1f26", "#ff7ac8"],
-		"KLATKA": ["hala_mirowska", "#1d3b5c", "#fbf7ee"], "METRAŻ": ["swietokrzyska_metro", "#f4f1ea", "#1d3b5c"],
+		"KLATKA": ["hala_mirowska", "#1d3b5c", "#fbf7ee", Vector2(-1866.0, -452.0)], "METRAŻ": ["swietokrzyska_metro", "#f4f1ea", "#1d3b5c"],
 		"KREDYT": ["dworzec_centralny", "#c8282a", "#fbf7ee", Vector2(-1485.0, 638.0)]}
 
 var map: Node3D
@@ -614,6 +617,8 @@ var _by_key := {}
 var _roots := {}
 ## Frogs standing at each triple corner so far (three, then the spares stand down: state 3).
 var _triple_placed := {}
+## The landmarks' outlines (landmark_index): a Frogs wall inside one is refused (wall_ok).
+var _landmarks := {}
 var _pending: Array[Vector2i] = []
 var _shop_mesh: ArrayMesh
 var _cafe_mesh: ArrayMesh
@@ -673,7 +678,8 @@ func setup(data: Dictionary, places: Array) -> void:
 	for v in venues:
 		avoid.append(v["road"])
 	var polys := landmark_index(data.get("landmarks", []))
-	shops = pick_shops(addrs, convenience_list(data.get("pois", [])), jpos, triple_at, polys, avoid)
+	_landmarks = polys
+	shops = pick_shops(addrs, table_frogs(CHAIN_STORES_PATH), jpos, triple_at, polys, avoid)
 	await LoadYield.tick("storefronts shops")
 	var nt := 0
 	for s in shops:
@@ -747,9 +753,13 @@ func _load_chains() -> void:
 	for entry: Dictionary in data["fronts"]:
 		var road := Vector2(entry["road"][0], entry["road"][1])
 		var bld := Vector2(entry["bld"][0], entry["bld"][1])
+		var cid := str(entry["chain"])
+		if not ChainCatalogue.has(cid):
+			push_warning("storefronts: chain front %s names no catalogue chain %s" % [entry["id"], cid])
+			continue
 		var key := key_of(road)
 		_add_to_key("chains", key, chains.size())
-		chains.append({"id": entry["id"], "name": entry["name"], "width": float(entry["width"]),
+		chains.append({"id": entry["id"], "chain": cid, "name": ChainCatalogue.sign(cid), "width": float(entry["width"]),
 				"road": road, "bld": bld, "key": key, "relief": float(entry.get("relief", 0.0))})
 
 
@@ -781,17 +791,26 @@ static func address_list(pois: Array) -> Array[Dictionary]:
 	return out
 
 
-## The `convenience` pois of the Frogs' chain (`fr`): [{name "", road (the road point at the door),
-## bld (the shop), h (its shuffle key), triple "", spare false, real true}].
-static func convenience_list(pois: Array) -> Array[Dictionary]:
+## The real FROGS of the chain store table (chain-shops plan v2 PR 2): every placed `frogs` row, its
+## OSM id, its door on the pavement before the front and its wall frame (the city builder draws the
+## front; the shop here is only the stamp stop, the GPS turn and the ride detour). `table` true.
+static func table_frogs(path: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for p: Dictionary in pois:
-		if str(p.get("k", "")) != "convenience" or int(p.get("fr", 0)) != 1 or not p.has("door"):
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not data is Dictionary:
+		push_warning("storefronts: could not read %s" % path)
+		return out
+	for row: Dictionary in data.get("stores", []):
+		if str(row.get("chain", "")) != "frogs" or str(row.get("state", "")) != "placed":
 			continue
-		var d: Array = p["door"]
-		var r := Vector2(float(d[0]), float(d[1]))
-		out.append({"name": "", "road": r, "bld": Vector2(float(p["x"]), float(p["z"])), "j": r, "triple": "", "h": _hash(r),
-				"spare": false, "real": true})
+		var a := Vector2(float(row["a"][0]), float(row["a"][1]))
+		var b := Vector2(float(row["b"][0]), float(row["b"][1]))
+		var n := Vector2(float(row["n"][0]), float(row["n"][1]))
+		var mid := (a + b) * 0.5
+		var door := Vector2(float(row["door"][0]), float(row["door"][1]))
+		out.append({"id": str(row["id"]), "name": "", "road": door, "bld": mid - n * 4.0, "j": door, "triple": "",
+				"h": _hash(door), "spare": false, "real": true, "table": true, "door": door, "n": n,
+				"face": mid + n * float(row.get("proud", 0.0))})
 	return out
 
 
@@ -854,6 +873,21 @@ static func on_landmark(index: Dictionary, p: Vector2) -> bool:
 		if Geometry2D.is_point_in_polygon(p, index["polys"][i]):
 			return true
 	return false
+
+
+## A Frogs front may hang on the wall the ray found at `p` (outward normal `n`, map x, z) only if
+## the building behind it is not a landmark. Only the aim point was tested before, and the triple
+## corners' made-up diagonal sites not at all, so Plac Zbawiciela's ray put a Frogs on the church
+## of the Saviour (F, 2026-12-10). The wall itself is what must not be a landmark; a landmark's
+## model can stand a few metres proud of its outline (the church's front sits 3 m out), so the
+## building is probed WALL_PROBES m behind the wall.
+static func wall_ok(index: Dictionary, p: Vector2, n: Vector2) -> bool:
+	if index.is_empty():
+		return true
+	for d: float in WALL_PROBES:
+		if on_landmark(index, p - n * d):
+			return false
+	return true
 
 
 ## The Frogs (parodies.md 2.2): the triple corners first (three addresses on different corners
@@ -947,14 +981,17 @@ static func pick_shops(addrs: Array[Dictionary], real: Array[Dictionary], jpos: 
 	for ok: Array in order:
 		var cd: Dictionary = real[ok[1]]
 		var r: Vector2 = cd["road"]
-		if on_landmark(lm, cd["bld"]):
+		# A store of the table is a real FROGS, already fitted to its wall: every one stands (plan
+		# v2's defaults: every reachable real FROGS stamps, real ones may stand closer than SPACING).
+		var table := bool(cd.get("table", false))
+		if not table and on_landmark(lm, cd["bld"]):
 			continue
 		var near_avoid := false
 		for v in avoid:
 			if v.distance_to(r) < 20.0:
 				near_avoid = true
 				break
-		if near_avoid:
+		if near_avoid and not table:
 			continue
 		var c := Vector2i(floori(r.x / SPACING), floori(r.y / SPACING))
 		var close := false
@@ -963,7 +1000,7 @@ static func pick_shops(addrs: Array[Dictionary], real: Array[Dictionary], jpos: 
 				for q: Vector2 in sgrid.get(c + Vector2i(dx, dz), []):
 					if q.distance_to(r) < SPACING:
 						close = true
-		if close:
+		if close and not table:
 			continue
 		var s := cd.duplicate()
 		# For the GPS's turn: the nearest junction within 80 m (else the shop's own point).
@@ -971,9 +1008,15 @@ static func pick_shops(addrs: Array[Dictionary], real: Array[Dictionary], jpos: 
 		s["j"] = bj if bj != Vector2.INF else r
 		out.append(s)
 		_stand(sgrid, r)
+	var per := {}
 	for s in out:
 		s["key"] = key_of(s["road"])
 		s["state"] = 0
+		if not s.has("id"):
+			# a joke shop of a triple corner: its corner and its turn there, stable across loads
+			var k := int(per.get(s["triple"], 0))
+			per[s["triple"]] = k + 1
+			s["id"] = "%s_%d" % [s["triple"] if s["triple"] != "" else "frogs", k]
 	return out
 
 
@@ -1067,8 +1110,10 @@ func _build_atlas() -> void:  # a coroutine: a frame between two lines' glows un
 		for l: String in v["lines"]:
 			if not lines.has(l):
 				lines.append(l)
+	var chain_words := {}
 	for chain in chains:
 		var word: String = chain["name"]
+		chain_words[word] = true
 		if not lines.has(word):
 			lines.append(word)
 	var base := Neon.atlas().get_image()
@@ -1077,28 +1122,26 @@ func _build_atlas() -> void:  # a coroutine: a frame between two lines' glows un
 	var img := Image.create_empty(Neon.ATLAS_W, Neon.ROW_H * _rows, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 1))
 	img.blit_rect(base, Rect2i(0, 0, base.get_width(), base.get_height()), Vector2i.ZERO)
+	# The glow is written into the picture's bytes: a colour read and written per pixel through the
+	# Image was 0.4 s of the launch (2026-12-22).
+	var px := img.get_data()
 	for k in lines.size():
 		await LoadYield.tick("storefronts atlas")
 		var r := n0 + k
 		_row_of[lines[k]] = r
-		var tube := {}
-		PixelFont.each_pixel(lines[k], Neon.PAD, func(x: int, row: int) -> void:
-			if x < Neon.ATLAS_W:
-				tube[Vector2i(x, r * Neon.ROW_H + row)] = true)
-		# Solid backlit letters stay sharp on the coloured chain fascias.
-		if not CHAIN_STYLES.has(lines[k]):
-			for p: Vector2i in tube:
-				for dy in range(-2, 3):
-					for dx in range(-2, 3):
-						var q := Vector2i(p.x + dx, p.y + dy)
-						if q.x < 0 or q.y < r * Neon.ROW_H or q.x >= Neon.ATLAS_W or q.y >= (r + 1) * Neon.ROW_H:
-							continue
-						var g := 1.0 - (absi(dx) + absi(dy)) / 4.0
-						var c := img.get_pixelv(q)
-						img.set_pixelv(q, Color(c.r, maxf(c.g, g), 0, 1))
-		for p: Vector2i in tube:
-			img.set_pixelv(p, Color(1, 1, 0, 1))
+		_draw_line(px, lines[k], r * Neon.ROW_H, not chain_words.has(lines[k]))
+	img.set_data(Neon.ATLAS_W, Neon.ROW_H * _rows, false, Image.FORMAT_RGBA8, px)
 	_atlas = ImageTexture.create_from_image(img)
+
+
+## A word's tubes in the atlas's bytes `px`, its row starting at pixel row `top`. Solid backlit letters
+## (chain fascias) have no `glow` and stay sharp.
+static func _draw_line(px: PackedByteArray, word: String, top: int, glow: bool) -> void:
+	var tube: Array[Vector2i] = []
+	PixelFont.each_pixel(word, Neon.PAD, func(x: int, row: int) -> void:
+		if x < Neon.ATLAS_W:
+			tube.append(Vector2i(x, top + row)))
+	Neon.light(px, tube, top, glow)
 
 
 ## A neon material (a sector's, the landmarks') reads the bigger atlas from now on.
@@ -1117,7 +1160,7 @@ func _upgrade(m: ShaderMaterial) -> void:
 ## main.gd's _on_sector_ready, first: the neon materials take the atlas; when the sector is in
 ## (visible), its Leżaks and street props now, its walls' rays at the next physics frame.
 func on_sector_ready(root: Node3D) -> void:
-	for holder in ["Neon", "LandmarkSigns"]:
+	for holder in ["Neon", "LandmarkSigns", "LandmarkSignsXmas"]:
 		var h := root.get_node_or_null(holder)
 		if h != null:
 			for c in h.get_children():
@@ -1190,14 +1233,15 @@ func _physics_process(_dt: float) -> void:
 func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(from, to)
 	var ex: Array[RID] = []
-	for k in 5:
+	for k in 8:
 		q.exclude = ex
 		var hit := space.intersect_ray(q)
 		if hit.is_empty():
 			return {}
 		var col: Object = hit["collider"]
 		var par := (col as Node).get_parent() if col is Node else null
-		if col is StaticBody3D and par != null and (str(par.name).begins_with("s_") or par == map):
+		var car := col is Node and str((col as Node).name).begins_with("Solid_parked")
+		if col is StaticBody3D and not car and par != null and (str(par.name).begins_with("s_") or par == map):
 			var n: Vector3 = hit["normal"]
 			n.y = 0.0
 			if n.length() < 0.5:
@@ -1255,19 +1299,36 @@ func _wall(space: PhysicsDirectSpaceState3D, road: Vector2, bld: Vector2, side: 
 	return {}
 
 
+## The wall `_wall` found is not a landmark's (wall_ok on the map plane).
+func _wall_free(w: Dictionary) -> bool:
+	var p: Vector3 = w["p"]
+	var n: Vector3 = w["n"]
+	return wall_ok(_landmarks, Vector2(p.x, p.z), Vector2(n.x, n.z).normalized())
+
+
 func _place_shop(i: int, space: PhysicsDirectSpaceState3D) -> void:
 	var s := shops[i]
+	if s.get("table", false):
+		# fitted by tools/chain_stores.py, drawn by the city builder: only its door to stop at
+		s["state"] = 1
+		if log_on:
+			print("storefronts: Frogs %d (%s) from the store table, door at %.1f, %.1f" % [i, s["id"], s["door"].x, s["door"].y])
+		return
 	if s["triple"] != "" and int(_triple_placed.get(s["triple"], 0)) >= 3:
 		s["state"] = 3
 		return
 	var far := CORNER_FAR if s.has("corner") else RAY_FAR
 	var w := _wall(space, s["road"], s["bld"], SHOP_SIDE, SHOP_ROOF, far)
+	if not w.is_empty() and not _wall_free(w):
+		w = {}
 	# A triple-corner shop that misses its wall swings round its junction a little (the egg needs three).
 	if w.is_empty() and s["triple"] != "":
 		var j: Vector2 = s["j"]
 		for turn: float in [0.35, -0.35, 0.7, -0.7]:
 			var road := j + ((s["road"] as Vector2) - j).rotated(turn)
 			w = _wall(space, road, j + ((s["bld"] as Vector2) - j).rotated(turn), SHOP_SIDE, SHOP_ROOF, far)
+			if not w.is_empty() and not _wall_free(w):
+				w = {}
 			if not w.is_empty():
 				s["road"] = road
 				break
@@ -1405,7 +1466,7 @@ func _build_chain_fronts(key: Vector2i, root: Node3D) -> void:
 		var chain := chains[i]
 		if chain.has("front"):
 			placed.append(chain["front"])
-			styles.append(CHAIN_STYLES[chain["name"]][0])
+			styles.append(ChainCatalogue.fascia(chain["chain"]))
 	if placed.is_empty():
 		return
 	if _chain_mesh == null:
@@ -1426,7 +1487,7 @@ func _build_chain_fronts(key: Vector2i, root: Node3D) -> void:
 func _build_shops(key: Vector2i, root: Node3D) -> void:
 	var placed: Array[Transform3D] = []
 	for i: int in _by_key[key]["shops"]:
-		if int(shops[i]["state"]) == 1:
+		if int(shops[i]["state"]) == 1 and not shops[i].get("table", false):
 			placed.append(shops[i]["xf"])
 	if placed.is_empty() or root.get_node_or_null("Frogs") != null:
 		return
@@ -1474,7 +1535,7 @@ func _venue_neon(key: Vector2i, root: Node3D) -> void:
 		if chain.has("sign"):
 			var word: String = chain["name"]
 			var c := Color(float(_row_of[word]), float(line_px(word)) / Neon.ATLAS_W, 0.0, 0.0)
-			adds.append([chain["sign"], CHAIN_STYLES[word][1], c])
+			adds.append([chain["sign"], ChainCatalogue.tube(chain["chain"]), c])
 	if adds.is_empty():
 		return
 	var holder := root.get_node_or_null("Neon") as Node3D
@@ -1630,15 +1691,31 @@ func _load_metros(pois: Array) -> void:
 	if map == null:
 		return
 	for p: Dictionary in pois:
-		if str(p.get("k", "")) != "subway_entrance" or int(p.get("u", 0)) == 1:
+		if not has_street_entrance(p):
 			continue
 		var x := float(p["x"])
 		var z := float(p["z"])
+		if str(p.get("st", "")) == WILENSKI:
+			# Its glass stands over the mapped flight, not over the point at the flight's lower end.
+			var over: Array = WILENSKI_FLIGHTS.get(str(p.get("ref", "")), [])
+			if not over.is_empty():
+				var c: Vector2 = over[0]
+				metros.append({"at": Vector3(c.x, map.ground_height(c.x, c.y), c.y), "yaw": float(over[1]),
+						"station": WILENSKI, "ref": str(p.get("ref", "")), "key": key_of(c),
+						"form": wilenski_form(str(p.get("ref", "0"))), "lift": false})
+				continue
 		var form := metro_form(str(p.get("st", "")), str(p.get("f", "canopy")))
 		# On a sunken square (the Patelnia, map_builder SUNKEN) the landmark site's glass barrels are
 		# the entrances: no canopy of our own.
 		var sunk := MapBuilderStatic.in_sunken(x, z)
 		if sunk:
+			form = "none"
+		# Rondo ONZ (F, 2026-12-20, "unclear blocks among the entrances"): its eleven stairs are the
+		# landmark site `mw_onz`' wells and its seven lift housings are OSM boxes, so a prop of our
+		# own anywhere in the station's box (the 8 unnumbered points on those boxes made four 4.6 m
+		# tents, four retaining walls and two lifts; refs 7, 8 and 11 sit on ring edges) is a second
+		# object on top of the first. Plan: /mnt/project-files/rondo-onz/ (Astra + Opus review).
+		if str(p.get("st", "")) == "Rondo ONZ" and in_onz_wells_box(x, z):
 			form = "none"
 		# Metro Centrum's refs 4 and 10 by the Palace's park are the landmark site `metro_tubes`' barrels
 		# (OSM outlines 3401 and 3224), not a prop on top of a box.
@@ -1671,6 +1748,55 @@ func _load_metros(pois: Array) -> void:
 		metros.append({"at": Vector3(x, map.ground_height(x, z), z), "yaw": float(p["yaw"]), "station": str(p.get("st", "")),
 				"ref": str(p.get("ref", "")), "key": key_of(Vector2(x, z)), "form": form,
 				"lift": not open_stairs and (int(absf(x * 7.0 + z * 13.0)) % 5) < 3})
+
+
+## The Dworzec Wileński station (OSM's name on its entrances).
+const WILENSKI := "Dworzec Wileński"
+const WILENSKI_SLIM := "12"
+
+
+## Whether the entrance poi `p` gets a street-level prop. The ones the bake marks `u` open off an
+## underground passage and have none, except Dworzec Wileński's: every one of its stairs comes up
+## under a folded blue glass roof (3D Tiles view and Mapillary photos, 2026-12-22).
+static func has_street_entrance(p: Dictionary) -> bool:
+	return str(p.get("k", "")) == "subway_entrance" \
+			and (int(p.get("u", 0)) == 0 or str(p.get("st", "")) == WILENSKI)
+
+
+## The glass over the stair with this ref: odd and even ones lean opposite ways, and the one on
+## Targowa's narrow south pavement is slim, or its side would stand in the lane.
+static func wilenski_form(ref: String) -> String:
+	if ref == WILENSKI_SLIM:
+		return "shard_slim"
+	return "shard" if int(ref) % 2 == 1 else "shard_b"
+
+
+## The mapped stairs under Dworzec Wileński's glass by the entrance's ref: the flight's middle and the
+## way down (radians, towards the entrance point at its lower end). Written out because the prebuilt
+## city's data has no `steps`; check_parodies.gd holds each row to centrum.json's flight.
+const WILENSKI_FLIGHTS := {
+	"1": [Vector2(744.4, -2232.7), -2.54],
+	"2": [Vector2(708.2, -2247.1), 2.13],
+	"3": [Vector2(694.6, -2276.2), 2.16],
+	"4": [Vector2(685.8, -2303.7), 1.23],
+	"5": [Vector2(724.2, -2328.6), 0.58],
+	"6": [Vector2(745.9, -2334.6), 0.61],
+	"7": [Vector2(847.6, -2340.4), -0.97],
+	"8": [Vector2(798.5, -2303.6), -0.99],
+	"9": [Vector2(791.8, -2266.4), -2.53],
+	"10": [Vector2(755.1, -2245.9), -2.46],
+	"11": [Vector2(834.7, -2172.7), -2.55],
+	"12": [Vector2(803.24, -2143.83), -2.51],  # moved 0.45 m off the kerb, and slim (props.gd)
+	"13": [Vector2(795.4, -2184.1), 0.55],
+}
+
+
+## Whether (x, z) lies in Rondo ONZ's well site box (landmarks/shared.gd METRO_WELLS_BOXES `mw_onz`),
+## grown 3 m for the bake's entrance points on its boxes' edges.
+static func in_onz_wells_box(x: float, z: float) -> bool:
+	var b: Array = Shared.METRO_WELLS_BOXES["mw_onz"]
+	var r := Rect2(b[0], b[1] - b[0]).grow(3.0)
+	return r.has_point(Vector2(x, z))
 
 
 ## Does a map stair flight (centrum.json `steps`, built as a railed flight) end within 1.5 m of `at`?
@@ -1845,7 +1971,9 @@ func _kebab_boards(at: Dictionary) -> void:
 	for id: String in NAMED_STANDS:
 		if not at.has(id):
 			continue
-		var i := _nearest_index(pts, at[id]["at"], 300.0)
+		var i: int = jobs.stand_named(NAMED_STANDS[id][0]) if jobs.has_method("stand_named") else -1
+		if i < 0:
+			i = _nearest_index(pts, at[id]["at"], 300.0)
 		if i >= 0:
 			jobs.name_stand(i, NAMED_STANDS[id][0], NAMED_STANDS[id][1])
 			if log_on:
@@ -1936,9 +2064,11 @@ func _load_stamps() -> void:
 
 
 ## The stamp rule (static: check_parodies.gd runs it): {stamp: bool, free: bool} for a stop at
-## shop `i` given today's stamped shops and the card's count.
-static func stamp_rule(i: int, today: Array, card: int) -> Dictionary:
-	if today.has(i) or today.size() >= STAMPS_DAY:
+## the shop with id `sid` given today's stamped shops and the card's count. Today's list holds shop
+## ids (chain-shops plan v2): a save from before holds list positions (ints), which never match an
+## id and only count toward the day's STAMPS_DAY until midnight.
+static func stamp_rule(sid: Variant, today: Array, card: int) -> Dictionary:
+	if today.has(sid) or today.size() >= STAMPS_DAY:
 		return {"stamp": false, "free": false}
 	return {"stamp": true, "free": card + 1 >= STAMPS_CARD}
 
@@ -1988,7 +2118,8 @@ func _stop_at(i: int) -> void:
 	if wallet != null and int(wallet.keep.get("frogs_day", 0)) != EggBook.today():
 		_load_stamps()
 	var today: Array = wallet.keep.get("frogs_today", []) if wallet != null else []
-	var r := stamp_rule(i, today, stamps)
+	var sid := str(shops[i]["id"])
+	var r := stamp_rule(sid, today, stamps)
 	if sfx != null:
 		sfx.play_at("frog_chime", at3)
 	if not r["stamp"]:
@@ -1996,7 +2127,7 @@ func _stop_at(i: int) -> void:
 			_line_t = _clock
 			dialogue.say_ambient(func() -> Vector3: return at3, "Frogs", "rechotka", "", 4.0, FROGS_COLOUR, 2.6)
 		return
-	today.append(i)
+	today.append(sid)
 	stamps += 1
 	stamped_today = today.size()
 	if r["free"]:
@@ -2009,7 +2140,7 @@ func _stop_at(i: int) -> void:
 		if dialogue != null:
 			dialogue.say_ambient(func() -> Vector3: return at3, "Frogs", "rechotka", "free", 4.5, FROGS_COLOUR, 2.6, true)
 	else:
-		print("rechotka: stamp %d (shop %d, %d today)" % [stamps, i, today.size()])
+		print("rechotka: stamp %d (shop %s, %d today)" % [stamps, sid, today.size()])
 		if hud != null:
 			hud.toast("FROGS · PIECZĄTKA %d/%d" % [stamps, STAMPS_CARD], "Frogs · stamp %d of %d" % [stamps, STAMPS_CARD])
 		if dialogue != null:

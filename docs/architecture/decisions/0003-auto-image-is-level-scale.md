@@ -1,6 +1,6 @@
 # ADR-0003: Auto draws its level's own image scale; no sharp ×1 start
 
-- Status: proposed (lands with #1413)
+- Status: accepted
 - Date: 2026-12-06
 - PRs: #1413 (removes loop G1b's "sharp start")
 - Area: performance
@@ -28,3 +28,4 @@ fit the budget.
 
 ## History
 - 2026-12-06: written (backfilled from #1413).
+- 2026-12-10: accepted (#1413 merged).

@@ -179,6 +179,12 @@ func _check_play(tape: Tape, wallet: Wallet, hud: TapeHud) -> void:
 	tape.tick(p, 3.0, false, false)
 	if not hud.pill_shown("tape"):
 		problems.append("no KASETA button 10 m from %s, slow" % tape.spots[i]["id"])
+	tape.tick(p, 3.0, false, true)
+	if hud.pill_shown("tape"):
+		problems.append("the KASETA button while away (a job on, the title, the bench)")
+	# The one offer model (F 2026-12-10): no walk-up button during a job; main.gd's probe says away then.
+	if not FileAccess.get_file_as_string("res://scripts/main.gd").contains("bool(hud.quest_on.call())]  # no KASETA during a job"):
+		problems.append("main.gd's tape probe no longer counts a job on (hud.quest_on) as away")
 	tape.tick(Vector3(at.x + 60.0, 0.0, at.y), 3.0, false, false)
 	if hud.pill_shown("tape"):
 		problems.append("the KASETA button 60 m away")

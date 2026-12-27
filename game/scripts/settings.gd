@@ -14,6 +14,9 @@ extends RefCounted
 ## version 1 and loads as before (loop G1's High → Auto rule is that migration); the next save
 ## writes version 2. A file from a newer version is read and never overwritten.
 
+## Both maps follow this choice even while the game clock is paused.
+signal map_night_changed(on: bool)
+
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const SafeFile := preload("res://scripts/safe_file.gd")
@@ -36,7 +39,7 @@ const TRAFFIC_NAMES := ["Almost empty", "Low", "Normal", "Busy"]
 const TRAFFIC_KEYS := ["empty", "low", "normal", "busy"]
 ## The default for a fresh save: Low (F, 2026-11-01: the default was too heavy). Saves keep their choice.
 const DEFAULT_TRAFFIC := 1
-## How many collision presets the `collide` row has (collide_rules.gd PRESETS: v1, soft, mid, firm;
+## How many collision presets can be saved (collide_rules.gd PRESETS: v1, soft, mid, firm;
 ## not preloaded here: settings.gd is loaded before the title shows, check_boot.gd).
 const COLLIDE_PRESETS := 4
 
@@ -63,6 +66,7 @@ const AUTO := -1
 const HIGH := 2
 const ULTRA := 3
 const EXPERIMENTAL := 4
+const BLOCKS := 5            ## tiers.gd BLOCKS
 var quality := AUTO
 ## Perf thread (2026-11-19): Experimental is saved like any level. quality_keep.gd sets this before a
 ## launch at Experimental and clears it after 10 s of frames; a launch that finds it still set (the
@@ -75,10 +79,26 @@ var image_full := false
 ## Perf thread (2026-11-23): Auto's level steps down by this many after sessions that struggled, and
 ## back up one after DROP_CALM calm sessions (quality_keep.gd); `auto_calm` counts those.
 var auto_drop := 0
+## Auto and the Blocks level (quality_keep.gd `_auto_verdict`): 1 after a session that struggled at Low (Auto draws
+## blocks, tiers.gd `wants_blocks`), -1 once calm sessions on blocks earned Low another try, 2 when that struggled
+## too: blocks until the next build.
+var auto_blocks := 0
 ## Build 20 T5: the loading bar's phase times (title.gd PHASES -> ms), kept half and half from the
 ## launches before, so the bar's shares match this phone (title.gd `phase`, `_keep_plan`).
 var load_bar: Dictionary = {}
+## The phone these values were kept on (load_file; a check gives another).
+var device := OS.get_model_name()
 var auto_calm := 0
+## Graphics settings review (2026-12-24), quality_keep.gd: Auto one level above the device's (`auto_rise` 0 or 1)
+## after `auto_smooth` smooth sessions in a row; `auto_rise_no` when it could not hold it (this build),
+## `auto_rise_pending` while a session at it is in the foreground. `auto_base` and `auto_build` are the
+## device's level and the build all of these were measured on (-1 and "": a save from before).
+var auto_rise := 0
+var auto_smooth := 0
+var auto_rise_no := false
+var auto_rise_pending := false
+var auto_base := -1
+var auto_build := ""
 ## 0..1 each: everything, the radio (Music bus), the effects (SFX and Ambience buses).
 var master := 1.0
 var music := 1.0
@@ -89,9 +109,11 @@ var perf := false
 const FPS := [60, 30]
 var fps := 60
 ## The follow-camera loop (2026-10-30): the driving view's height in metres, the player's zoom
-## (follow_camera.gd VIEWS). The start view is 65 m (F, 2026-11-20: "start with a little bit closer
-## look, not so far"), one step in from the 80 m DEFAULT_SIZE the bench and the helicopter keep.
-var view := 65.0
+## (follow_camera.gd VIEWS). The start view is START_VIEW, 28 m (F 2026-12-25; was 40 m from build 20,
+## 65 m before). A save keeps the zoom it has, but one still on the old start moves to the new one once.
+var view := FollowCamera.START_VIEW
+## The `view_default` the save writes: 1 the 28 m start.
+const VIEW_DEFAULT := 1
 ## F, 2026-11-07: the camera's angle over the ground in degrees (follow_camera.gd PITCHES; 30, the
 ## game's look, is the default). Since the camera rework (2026-12-05) Obraz offers Klasyczna (30°)
 ## and Wznosząca (`camera_view` VIEW_RISING), key "angle"; the other angles are DEV's test slider.
@@ -99,12 +121,22 @@ var pitch := FollowCamera.DEFAULT_PITCH
 ## F 2026-12-03: DEV → "Okno przez budynki (test)", the see-through window's size as a share of the
 ## game's (follow_camera.gd GHOST_SCALES; 1 the default). Key "ghost_scale".
 var ghost_scale := 1.0
+## Circle Back, the chair race's 3D floor (chair_race.gd, scripts/chair3d/): DEV → "Krzesła 3D · Chairs 3D",
+## key "chairs_3d". On (F 2026-12-18: in the Saturday build), the Spire's lift offers floor 38 beside
+## floor 45 on phones at High and up (chair_race.gd `offers_3d`); Low and Medium, or off, keep the pixel
+## race alone and load no 3D asset.
+var chairs_3d := true
+## The closed street races' starts on the map and in the street (not the rally's, which is every player's, rally.gd FOR_ALL; closed_race.gd `_spots_on`): DEV → "Wyścigi na mapie ·
+## Races on the map", key "race_spots". Off: only we test them, no player meets one (F, 2026-12-24).
+var race_spots := false
 ## F, 2026-11-17: the camera view (follow_camera.gd VIEW_*): 0 the game's (the default), 1 top-down
 ## (main.gd `top_down`: straight down, north up), 2 aerial (the website's high view). DEV →
 ## "Widok kamery · Camera view", key "camera_view". 2026-12-05: 3 the rising chase (Obraz →
-## Kamera "Wznosząca"), 4 DEV's top that turns with the car. A save without `[display]
-## camera_default` that kept Obraz's old 40° or 50° (players who wanted to see more ahead) starts on
-## the rising chase once, then keeps the choice.
+## Kamera "Wznosząca"), 4 DEV's top that turns with the car. F 2026-12-22: a new install starts on
+## Klasyczna again (the rising chase was the start in builds 20 and 21), and nothing but the player's
+## own choice turns the rising chase on; a save keeps its view (one from before the views had a key is
+## classic). Every save writes the view, so one from build 20 or 21 can't tell a chosen Wznosząca from
+## the old start: it stays.
 var camera_view := FollowCamera.VIEW_NORMAL
 ## F 2026-11-20: Promo Mode (promo_mode.gd), DEV → "Tryb promo · Promo mode", key "promo"; off by
 ## default. `promo_shots`: its saved frames, "x,y,z,yaw,pitch,size,hour,date" each.
@@ -117,6 +149,13 @@ var test_device := false
 ## story PR 2 (F: "Tajny klient ON for everyone"), saved under "tajny_on" so an older file's "tajny"
 ## off (the old default) does not keep it off.
 var tajny := true
+## F 2026-12-26: DEV → "Degustacja 2.0": the tasting at the Palm in its test version
+## (palm_tasting2_ui.gd) instead of palm_tasting_ui.gd. Off by default, key "tasting2".
+var tasting2 := false
+## The 3D padel court beside the pixel one (padel_door.gd offers_3d), DEV → "Padel 3D": AUTO (-1, on
+## where the graphics run at High or better, the pixel match alone on weaker phones), 0 off, 1 on.
+## Saved as "padel_3d_mode" so the old on/off key (off by default) does not hold it off.
+var padel_3d := AUTO
 var promo_shots := PackedStringArray()
 ## Loop 2e: main.gd STYLES (Sharp, Fine, Clean, Chunky). The Retro filter setting (key display/vhs) was removed
 ## 2026-11-22 (F: it did not work on phones); an old file that still has the key is simply not read.
@@ -124,14 +163,32 @@ var style := 0
 ## The colour look (grades.gd SETTING: 0 "warsaw", shown as Natural, the default; 1 Neon; 2 Classic, the picture
 ## before 2026-11-15). Settings → Obraz → Kolory, key "grade".
 var grade := 0
+## The map switch sets this and calls save(). Loading a file also updates any open maps.
+var map_night := false:
+	set(on):
+		if map_night != on:
+			map_night = on
+			map_night_changed.emit(on)
+## Whether the player ever used the map's sun / moon switch; until then the minimap follows the
+## lamps (night at night) and the full map is light (audit 13 Dec).
+var map_look_chosen := false:
+	set(on):
+		if map_look_chosen != on:
+			map_look_chosen = on
+			# The applied look depends on both fields: re-apply when either changes (review 28).
+			map_night_changed.emit(map_night)
 ## F's asks (2026-10-30): the pedestrian zones' 20 km/h cap (ped_zones.gd, loop 3d-1) and its
 ## pill, off by default (driving made easier); Settings → JAZDA turns it on. The guards stand in
 ## the zones either way, and the footway clamp is not part of it.
 var zone_cap := false
 ## H1 (F 2026-11-22): the Realnie switch, the car with weight (car.gd GROUNDED, F 2026-11-04 "too
-## arcade"): 0 off (the default), 1 on. DEV page, key "handling" (before H1 it held 0 Cruise,
-## 1 Sport, 2 Grounded; `load` moves those saves over).
-var handling := 0
+## arcade"): 0 off, 1 on (the default since F 2026-12-21: "the realistic one drifts better, make it
+## the default"; a save from before, `handling_default` under 1, starts on once, then keeps the
+## player's choice). DEV page, key "handling" (before H1 it held 0 Cruise, 1 Sport, 2 Grounded;
+## `load` moves those saves over).
+var handling := 1
+## The `handling_default` the save writes: 1 the Realnie default (2026-12-21).
+const HANDLING_DEFAULT := 1
 ## H1: „Charakter jazdy" 0..1, Spokojnie to Sportowo (car.gd set_character, CRUISE_AT), one slider
 ## for what Cruise/Sport and the sensitivity did. Settings → Jazda, key "character".
 ## About two thirds of the way to Sport's steering, with Cruise's grip (car.gd CRUISE_AT).
@@ -181,9 +238,15 @@ var auto_pour := false
 ## 1 Prosto (straight at the target, the arrow before), 2 Wył. (no edge arrow). Settings → DOSTĘP,
 ## key "arrow".
 var arrow := 0
+## Turn cue look (access.gd Hints): Cicho, Zwykle (default), Wyraźnie.
+const NAV_HINTS_BALANCED := 1
+var nav_hints := NAV_HINTS_BALANCED
 ## The weather (weather.gd modes, F 2026-12-05): 0 Zmienna · Showers (random short showers, the
 ## default), 1 Sucho · Dry, 2 Deszcz · Rain. Settings → GRA, key "weather".
 var weather := 0
+## The season (weather.gd set_season, F 2026-12-14, for testing): 0 Lato · Summer (the default),
+## 1 Zima · Winter (snow on the city and the road). Settings → GRA, key "season".
+var season := 0
 ## The language (lang.gd): "" until the player picks one (then the phone decides), "pl" or "en".
 var lang := ""
 ## False with --nosave: nothing is read or written.
@@ -200,11 +263,11 @@ var newer := false
 ## (settings_panel.gd rows) for the player's own settings as a fresh file has them; call it on
 ## `Settings.new()`. The language, the stats choice and the DEV switches are left alone.
 func player_defaults() -> Dictionary:
-	return {"pads": pads, "character": character, "lane_assist": int(lane_assist), "rivals": rivals, "weather": 0, "traffic": traffic,
+	return {"pads": pads, "character": character, "lane_assist": int(lane_assist), "rivals": rivals, "weather": 0, "season": 0, "traffic": traffic,
 			"angle": maxi(0, FollowCamera.camera_row(camera_view, pitch)), "grade": grade, "quality": quality + 1,
 			"fps": maxi(0, FPS.find(fps)), "image": int(image_full), "master": master, "music": music, "effects": effects,
 			"text_large": int(text_large), "calm": int(calm), "color_safe": int(color_safe), "vibration": int(vibration),
-			"stop_assist": int(stop_assist), "left_handed": int(left_handed), "auto_pour": int(auto_pour), "arrow": arrow}
+			"stop_assist": int(stop_assist), "left_handed": int(left_handed), "auto_pour": int(auto_pour), "arrow": arrow, "nav_hints": nav_hints}
 
 
 func load_file() -> void:
@@ -228,10 +291,19 @@ func load_file() -> void:
 		classic_follow = false
 	traffic = clampi(int(cfg.get_value("world", "traffic", traffic)), 0, TRAFFIC.size() - 1)
 	quality = clampi(int(cfg.get_value("world", "quality", quality)), AUTO, EXPERIMENTAL)
+	if quality == 0 and bool(cfg.get_value("world", "blocks", false)):
+		quality = BLOCKS
 	quality_pending = bool(cfg.get_value("world", "quality_pending", false))
 	image_full = bool(cfg.get_value("display", "image_full", false))
 	auto_drop = clampi(int(cfg.get_value("world", "auto_drop", 0)), 0, 3)
+	auto_blocks = clampi(int(cfg.get_value("world", "auto_blocks", 0)), -1, 2)
 	auto_calm = maxi(int(cfg.get_value("world", "auto_calm", 0)), 0)
+	auto_rise = clampi(int(cfg.get_value("world", "auto_rise", 0)), 0, 1)
+	auto_smooth = maxi(int(cfg.get_value("world", "auto_smooth", 0)), 0)
+	auto_rise_no = bool(cfg.get_value("world", "auto_rise_no", false))
+	auto_rise_pending = bool(cfg.get_value("world", "auto_rise_pending", false))
+	auto_base = clampi(int(cfg.get_value("world", "auto_base", -1)), -1, ULTRA)
+	auto_build = str(cfg.get_value("world", "auto_build", ""))
 	load_bar = {}
 	if cfg.has_section("load_bar"):
 		for k: String in cfg.get_section_keys("load_bar"):
@@ -242,29 +314,48 @@ func load_file() -> void:
 		quality_guarded = true
 	if quality == HIGH and not cfg.has_section_key("world", "tiers"):
 		quality = AUTO
+	# Android safety (2026-12-22): a phone's backup brings this file to another phone. What was
+	# measured on, or picked for, the old one's graphics chip starts again there.
+	var was := str(cfg.get_value("device", "model", device))
+	if was != device:
+		print("settings: from another phone (%s, this is %s): quality back to Auto" % [was, device])
+		quality = AUTO
+		quality_guarded = false
+		quality_pending = false
+		image_full = false
+		auto_drop = 0
+		auto_blocks = 0
+		auto_calm = 0
+		auto_base = -1  # quality_keep.gd then forgets the rest too
+		load_bar = {}
 	master = clampf(float(cfg.get_value("sound", "master", master)), 0.0, 1.0)
 	music = clampf(float(cfg.get_value("sound", "music", music)), 0.0, 1.0)
 	effects = clampf(float(cfg.get_value("sound", "effects", effects)), 0.0, 1.0)
 	perf = bool(cfg.get_value("debug", "perf", perf))
+	chairs_3d = bool(cfg.get_value("debug", "chairs_3d", chairs_3d))
+	race_spots = bool(cfg.get_value("debug", "race_spots", race_spots))
 	fps = int(cfg.get_value("display", "fps", fps))
 	if not fps in FPS:
 		fps = FPS[0]
 	style = clampi(int(cfg.get_value("display", "style", style)), 0, 3)
 	grade = clampi(int(cfg.get_value("display", "grade", grade)), 0, Grades.SETTING.size() - 1)
+	map_look_chosen = bool(cfg.get_value("display", "map_look_chosen", false))
+	map_night = bool(cfg.get_value("display", "map_night", false))
 	view = clampf(float(cfg.get_value("display", "view", view)), FollowCamera.VIEWS[0], FollowCamera.VIEWS[-1])
+	if int(cfg.get_value("display", "view_default", 0)) < VIEW_DEFAULT and is_equal_approx(view, FollowCamera.OLD_START_VIEW):
+		view = FollowCamera.START_VIEW
 	pitch = float(cfg.get_value("display", "pitch", pitch))
 	if not pitch in FollowCamera.PITCHES and not pitch in FollowCamera.TEST_PITCHES:
 		pitch = FollowCamera.DEFAULT_PITCH
 	ghost_scale = float(cfg.get_value("display", "ghost_scale", ghost_scale))
 	if not ghost_scale in FollowCamera.GHOST_SCALES:
 		ghost_scale = 1.0
-	camera_view = clampi(int(cfg.get_value("display", "camera_view", camera_view)), 0, FollowCamera.VIEW_TOP_FOLLOW)
-	if not cfg.has_section_key("display", "camera_default") and camera_view == FollowCamera.VIEW_NORMAL and pitch in [40.0, 50.0]:
-		camera_view = FollowCamera.VIEW_RISING
-		pitch = FollowCamera.DEFAULT_PITCH
+	camera_view = clampi(int(cfg.get_value("display", "camera_view", FollowCamera.VIEW_NORMAL)), 0, FollowCamera.VIEW_HIGH)
 	promo = bool(cfg.get_value("debug", "promo", promo))
 	test_device = bool(cfg.get_value("debug", "test_device", test_device))
 	tajny = bool(cfg.get_value("debug", "tajny_on", tajny))
+	tasting2 = bool(cfg.get_value("debug", "tasting2", tasting2))
+	padel_3d = clampi(int(cfg.get_value("debug", "padel_3d_mode", 1 if bool(cfg.get_value("debug", "padel_3d", false)) else AUTO)), AUTO, 1)
 	promo_shots = PackedStringArray(cfg.get_value("debug", "promo_shots", promo_shots))
 	zone_cap = bool(cfg.get_value("game", "zone_cap", zone_cap))
 	if cfg.has_section_key("game", "character"):
@@ -274,6 +365,8 @@ func load_file() -> void:
 		character = migrate_character(int(cfg.get_value("game", "handling", 0)),
 				float(cfg.get_value("game", "sensitivity", 0.5)))
 		handling = 1 if int(cfg.get_value("game", "handling", 0)) == 2 else 0
+	if int(cfg.get_value("game", "handling_default", 0)) < HANDLING_DEFAULT:
+		handling = 1
 	lane_assist = bool(cfg.get_value("game", "lane_assist", lane_assist))
 	if int(cfg.get_value("game", "lane_assist_default", 0)) < LANE_ASSIST_DEFAULT:
 		lane_assist = false
@@ -295,7 +388,9 @@ func load_file() -> void:
 	left_handed = bool(cfg.get_value("access", "left_handed", left_handed))
 	auto_pour = bool(cfg.get_value("access", "auto_pour", auto_pour))
 	arrow = clampi(int(cfg.get_value("access", "arrow", arrow)), 0, 2)
+	nav_hints = clampi(int(cfg.get_value("access", "nav_hints", NAV_HINTS_BALANCED)), 0, 2)
 	weather = clampi(int(cfg.get_value("game", "weather", weather)), 0, 2)
+	season = clampi(int(cfg.get_value("game", "season", season)), 0, 1)
 	lang = str(cfg.get_value("game", "lang", lang))
 	if lang != "" and not lang in ["pl", "en"]:
 		lang = ""
@@ -318,32 +413,49 @@ func save() -> void:
 	cfg.set_value("controls", "pads_default", 1)
 	cfg.set_value("controls", "classic_default", 1)
 	cfg.set_value("world", "traffic", traffic)
-	cfg.set_value("world", "quality", quality)
+	# Blocks is kept as Low and a key of its own: a build without it would take 5 for Max, on the weakest phones.
+	cfg.set_value("world", "quality", 0 if quality == BLOCKS else quality)
+	cfg.set_value("world", "blocks", quality == BLOCKS)
+	cfg.set_value("world", "auto_blocks", auto_blocks)
 	cfg.set_value("world", "quality_pending", quality_pending)
 	cfg.set_value("display", "image_full", image_full)
 	cfg.set_value("world", "auto_drop", auto_drop)
 	cfg.set_value("world", "auto_calm", auto_calm)
+	cfg.set_value("world", "auto_rise", auto_rise)
+	cfg.set_value("world", "auto_smooth", auto_smooth)
+	cfg.set_value("world", "auto_rise_no", auto_rise_no)
+	cfg.set_value("world", "auto_rise_pending", auto_rise_pending)
+	cfg.set_value("world", "auto_base", auto_base)
+	cfg.set_value("world", "auto_build", auto_build)
 	for k: String in load_bar:
 		cfg.set_value("load_bar", k, int(load_bar[k]))
 	cfg.set_value("world", "tiers", 1)
+	cfg.set_value("device", "model", device)
 	cfg.set_value("sound", "master", snappedf(master, 0.01))
 	cfg.set_value("sound", "music", snappedf(music, 0.01))
 	cfg.set_value("sound", "effects", snappedf(effects, 0.01))
 	cfg.set_value("debug", "perf", perf)
+	cfg.set_value("debug", "chairs_3d", chairs_3d)
+	cfg.set_value("debug", "race_spots", race_spots)
 	cfg.set_value("display", "fps", fps)
 	cfg.set_value("display", "style", style)
 	cfg.set_value("display", "grade", grade)
+	cfg.set_value("display", "map_night", map_night)
+	cfg.set_value("display", "map_look_chosen", map_look_chosen)
 	cfg.set_value("display", "view", view)
+	cfg.set_value("display", "view_default", VIEW_DEFAULT)
 	cfg.set_value("display", "pitch", pitch)
 	cfg.set_value("display", "ghost_scale", ghost_scale)
 	cfg.set_value("display", "camera_view", camera_view)
-	cfg.set_value("display", "camera_default", 1)
 	cfg.set_value("debug", "promo", promo)
 	cfg.set_value("debug", "test_device", test_device)
 	cfg.set_value("debug", "tajny_on", tajny)
+	cfg.set_value("debug", "tasting2", tasting2)
+	cfg.set_value("debug", "padel_3d_mode", padel_3d)
 	cfg.set_value("debug", "promo_shots", promo_shots)
 	cfg.set_value("game", "zone_cap", zone_cap)
 	cfg.set_value("game", "handling", handling)
+	cfg.set_value("game", "handling_default", HANDLING_DEFAULT)
 	cfg.set_value("game", "character", snappedf(character, 0.05))
 	cfg.set_value("game", "lane_assist", lane_assist)
 	cfg.set_value("game", "lane_assist_default", LANE_ASSIST_DEFAULT)
@@ -361,7 +473,9 @@ func save() -> void:
 	cfg.set_value("access", "left_handed", left_handed)
 	cfg.set_value("access", "auto_pour", auto_pour)
 	cfg.set_value("access", "arrow", arrow)
+	cfg.set_value("access", "nav_hints", nav_hints)
 	cfg.set_value("game", "weather", weather)
+	cfg.set_value("game", "season", season)
 	if lang != "":
 		cfg.set_value("game", "lang", lang)
 	last_save_ok = SafeFile.write(cfg, path) == OK  # TD-8: a temp file, then one rename, never half a file

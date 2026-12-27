@@ -7,7 +7,8 @@ extends "res://scripts/activity.gd"
 ## says a line when picked up, the crew another at the hospital (dialogue.gd), and
 ## a rescue pays złoty and respect (wallet.gd). Loop 2e: no card at the start: a call comes in
 ## during play (FIRST_CALL seconds in, then NEXT_CALL after each one ends or is put off) and
-## waits as the HUD's context button, WEZWANIE, until the player opens it.
+## rings in the call card like any friend's call (since the one offer slot, F 2026-12-10; before, it
+## waited on the HUD's context button, WEZWANIE, until the player opened it).
 ##
 ## M1 (TD-1's last activity): an activity of the kit (activity.gd). Its stages (`State`, which
 ## police.gd reads by number) ride on the kit's phases: IDLE and CLOSED are IDLE (the countdown,
@@ -24,6 +25,7 @@ extends "res://scripts/activity.gd"
 signal accepted
 
 const Gamepad := preload("res://scripts/gamepad.gd")  # the pad's A in the call toast (2026-11-03)
+const Messages := preload("res://scripts/messages.gd")
 const Haptics := preload("res://scripts/haptics.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 ## Where the people wait and the hospitals (the second half of this script until TD-1's step M0).
@@ -40,6 +42,8 @@ const DROPOFF_COLOUR := Color("#56d68a")
 ## green against amber.
 const DROPOFF_SAFE := Color("#4aa3ff")
 const FAIL_COLOUR := Color("#e2574c")
+## The ring in the call card (one offer slot, PR 2): who calls and what about, before the call's own card.
+const CALLER := "Dyspozytor 112|Dispatch 112"
 
 ## Mission n is of kind ORDER[(n - 1) % 4] (rescue_places.gd `Kind`), so --mission=2 is always a roof.
 const ORDER := [Places.Kind.STREET, Places.Kind.ROOF, Places.Kind.RIVER, Places.Kind.PARK]
@@ -54,6 +58,8 @@ const PHASE_OF := {State.IDLE: Phase.IDLE, State.CLOSED: Phase.IDLE, State.RINGI
 ## docs/DEMO.md 6.2 puts the first rescue at 4:00 in the scripted first ten minutes).
 static var FIRST_CALL: float = Pacer.num("rescue", "first_call")
 static var NEXT_CALL: float = Pacer.num("rescue", "next_call")
+## The dispatcher tries again this long (s) after a friend's better mission took the turn (`better_first`).
+const BETTER_WAIT := 5.0
 
 var state := State.IDLE:
 	set(s):
@@ -74,7 +80,6 @@ var places := Places.new()
 ## This session has rescued the peacock (rescue_places.gd `peacock`, once per session).
 var _peacock_done := false
 var _mission: Dictionary = {}
-var _success := false
 var _time_left := 0.0
 var _limit := 0.0
 var _hold := 0.0
@@ -87,6 +92,9 @@ var calls_off := false
 ## Loop 3h slice 4: the guided first 10 minutes (first10.gd) hold the first call until its beat
 ## (about 4:00, after the first race): the countdown stands still while this is on.
 var held := false
+## Code review 13 Dec (S1): the ZADANIA list's rescue rows are helicopter-only calls, so they wait for the
+## Flight eligibility for the helicopter-only calls in QUESTS.
+var heli_open: Callable = func() -> bool: return true
 ## G12: the calls that come in by themselves follow the vehicle (flying: heli-only places;
 ## driving: places the car reaches). Off for --mission and the checks, which ask for a kind.
 var line_split := false
@@ -131,8 +139,7 @@ func setup(map_node: Node3D, data := {}, world: Node3D = null, hud_layer: Canvas
 	hud = hud_layer
 	tag = "rescue"
 	colour = PICKUP_COLOUR
-	_offer_life = card_life  # the call card's, the kit's own (`offer`)
-	card_life = INF  # the pill waits until pressed (`_show_ring`)
+	_offer_life = card_life  # the call card's, the kit's own (`offer`, `_show_ring`)
 	pill_call = true
 	flown = true  # either vehicle: the arrow shows in the air too, and main.gd's autopilot has its own drive
 	set_process(false)
@@ -192,10 +199,12 @@ func offer(n: int) -> void:
 	var where := _where(_mission["pos"])
 	hud.show_card("WEZWANIE %d · %s" % [n, TITLES_PL[_mission["kind"]]],
 			"%s\nOd ciebie: %s · Szpital: %s · czas %s" % [_mission["text_pl"], where[0], _mission["hospital"]["name"], _clock(limit)],
-			PackedStringArray(["ACCEPT", "SKIP", "LATER"]), PICKUP_COLOUR, false,
+			PackedStringArray(OFFER_BUTTONS), PICKUP_COLOUR, false,
 			"Call %d · %s" % [n, TITLES[_mission["kind"]].to_lower()],
 			"%s About %s of you. Get them to the hospital in %s." % [_mission["gloss"], where[1], _clock(limit)])
 	hud.own_card(self)
+	if intent != "auto":
+		offer_step("offer", "shown", intent if intent != "" else "world")
 
 
 const COMPASS_PL := ["na północ", "na północny wschód", "na wschód", "na południowy wschód", "na południe", "na południowy zachód", "na zachód", "na północny zachód"]
@@ -217,6 +226,7 @@ func start(n := -1) -> void:
 	if n < 0:
 		super.start()
 		return
+	intent = "auto"
 	offer(n)
 	print("rescue call %d: %s" % [n, _mission.get("short", "?")])
 	accept()
@@ -225,7 +235,11 @@ func start(n := -1) -> void:
 func accept() -> void:
 	if _mission.is_empty():
 		return
+	var retry := state == State.RESULT
 	_end_run()  # TRY AGAIN: the failed run ends before the same call starts again
+	if retry:
+		intent = "retry"
+		offer_step("retry", "accepted", choice_source())
 	start()
 
 
@@ -261,6 +275,8 @@ func board() -> void:
 ## Hides the card; the next call comes in NEXT_CALL seconds later (loop 2e: it was a RESCUE
 ## CALLS button waiting on screen).
 func close() -> void:
+	close_offer("displaced", "world")
+	intent = ""
 	_end_run()
 	state = State.CLOSED
 	_call_in = NEXT_CALL
@@ -292,8 +308,20 @@ func ring_in(seconds: float) -> bool:
 ## or counting down past the guide's hold, calls not switched off, and no other activity of the kit on
 ## (the director's `free_now`, 2026-11-15: the list offered the call during a tour).
 func can_request() -> bool:
+	if not bool(opening_settled.call()):
+		return false
+	if hud != null and hud.has_method("vehicle_available") and not bool(hud.vehicle_available(true)):
+		return false
+	if _chase_on():
+		return false
 	return (state == State.CLOSED or state == State.RINGING) and not calls_off and not held and not _held() \
-			and not places.hospitals.is_empty() and bool(free_now.call())
+			and not places.hospitals.is_empty() and bool(free_now.call()) and bool(heli_open.call())
+
+
+## A chase takes every offer card down (activities.gd `chase_started`) and holds no kit slot, so
+## neither the dispatch key nor QUESTS may put a rescue card up in one.
+func _chase_on() -> bool:
+	return hud != null and hud.has_method("context_now") and int(hud.context_now()) >= Messages.CHASE
 
 
 ## G12 part 2: the ZADANIA list's rescue row: a call only the helicopter reaches (a roof or a sandbar,
@@ -302,6 +330,7 @@ func request_call(heli := true) -> void:
 	if not can_request():
 		return
 	_want_heli = heli
+	intent = "quests"
 	offer(number + 1)
 	_want_heli = false
 
@@ -317,6 +346,7 @@ func request_peacock() -> void:
 	if not can_request() or not peacock_open():
 		return
 	_want_peacock = true
+	intent = "quests"
 	offer(number + 1)
 	_want_peacock = false
 
@@ -353,26 +383,32 @@ static func warm_haptics() -> bool:
 # --- end sweep 2 ---------------------------------------------------------------------------
 
 
-## Loop 2e: a call came in: the context button (WEZWANIE · rescue call) waits until pressed.
+## Loop 2e: a call came in. Since the one offer slot (F 2026-12-10, PR 2): it rings in the call card
+## like every friend's call, ODBIERZ / ODRZUĆ, for the kit's `card_life`; a call nobody answers goes to
+## the phone's inbox (activities.gd) and the next comes in half the wait. It no longer waits on the
+## context button: F landed the helicopter and found WEZWANIE there with no idea what it was.
 func _ring() -> void:
 	if places.hospitals.is_empty():
 		return
 	ring()
 
 
-## The kit's ring, as the rescue line's: the pill, a toast, a lighter buzz (not the phone's card).
+## The dispatcher's call (the kit's call card words; the phone's inbox keeps them for a call nobody answered).
+func _call_card() -> Dictionary:
+	return {"who": CALLER, "about": QuestBook.words("rescue_call")}  # dialogue.json quest_book
+
+
+## The kit's ring, as the rescue line's: the dispatcher's call card (its buttons come here: `own_card`),
+## the news ticker out, a buzz.
 func _show_ring() -> void:
 	state = State.RINGING
-	card_life = INF  # the pill waits until pressed
-	if hud.get("messages") != null:
-		hud.messages.call_rang(false)  # the pill waits until pressed: its gap counts from the ring
-	hud.show_pill("WEZWANIE", "rescue call")
-	if hud.pad_mode:
-		hud.toast(Gamepad.fmt("Wezwanie ratunkowe! {a}: odbierz."), Gamepad.fmt("A rescue call came in: {a} to answer."))
-	elif hud.get("keys_mode"):
-		hud.toast("Wezwanie ratunkowe! M: odbierz.", "A rescue call came in: M to answer.")
-	else:
-		hud.toast("Wezwanie ratunkowe!", "A rescue call came in: tap the button at the top.")
+	card_life = _offer_life
+	var c := _call_card()
+	# The dispatcher's line (CallOrigin.LINE): its unanswered calls never count as a friend refused.
+	hud.show_call(str(c["who"]), str(c["about"][0]), PICKUP_COLOUR, str(c["about"][1]), "",
+			PackedStringArray(CALL_BUTTONS), CallOrigin.LINE)
+	_own_card()
+	hud.ticker_out()
 	# Sweep 2: the buzz is timed so the phone's log shows the call's hitch is gone (it was
 	# the haptic engine starting inside this frame: warm_haptics()).
 	var t0 := Time.get_ticks_usec()
@@ -383,10 +419,10 @@ func _show_ring() -> void:
 ## Keyboard: M answers the card's first button (the director asks, activities.gd `primary`). True
 ## while its card is up, held or not (the key goes no further, as before the kit).
 func primary() -> bool:
-	if state != State.OFFER and state != State.RESULT:
+	if not hud.card_is(self) or (state != State.OFFER and state != State.RESULT and state != State.RINGING):
 		return false
 	if not _held():
-		_on_card(0)
+		hud.press_card(0)
 	return true
 
 
@@ -394,16 +430,16 @@ func primary() -> bool:
 ## the card now, a ringing one too; not while another activity of the kit is on (the director's
 ## `free_now`, as every other activity's call obeys; 2026-11-15: M offered a call during a tour).
 func call_now() -> void:
-	if not _held() and (state == State.CLOSED or state == State.RINGING) and bool(free_now.call()):
+	if bool(opening_settled.call()) and not _held() and not _chase_on() and (state == State.CLOSED or state == State.RINGING) and bool(free_now.call()):
 		offer(number + 1)
 
 
-## Keyboard: K skips a call, or moves on to the next call from a result (activities.gd `secondary`).
+## K / X skips a call or presses the result card's second button (FREE ROAM on success).
 func secondary() -> bool:
-	if state != State.OFFER and state != State.RESULT:
+	if not hud.card_is(self) or (state != State.OFFER and state != State.RESULT and state != State.RINGING):
 		return false
 	if not _held():
-		_on_card(1 if state == State.OFFER else (0 if _success else 1))
+		hud.press_card(1)
 	return true
 
 
@@ -415,7 +451,7 @@ func card_pressed(index: int) -> void:
 ## The ✕ on the status line: the rescue is called off (the failure card).
 func abort() -> void:
 	if takes_abort():
-		_finish(false, ["Akcja odwołana.", "You called the rescue off."])
+		_finish("quit", ["Akcja odwołana.", "You called the rescue off."])
 
 
 ## The ✕ calls the rescue off while it sends the player somewhere (the director asks, activities.gd `abort`).
@@ -423,16 +459,26 @@ func takes_abort() -> bool:
 	return has_target()
 
 
-## Card buttons: an offer is ACCEPT / SKIP / LATER, a success NEXT CALL / FREE ROAM,
-## a failure TRY AGAIN / NEXT CALL / FREE ROAM.
+## Card buttons: an offer is the one answer BIORĘ / NIE TERAZ (ADR-0037: NIE TERAZ closes it, the next
+## call comes on its own clock), a success NEXT CALL / FREE ROAM, a failure TRY AGAIN / NEXT CALL / FREE ROAM.
 func _on_card(index: int) -> void:
-	if state == State.RESULT and _success:
+	if state == State.RINGING or (state == State.OFFER and index != 0):
+		close_offer("accepted" if index == 0 else "refused", choice_source())
+	if state == State.RINGING:
+		# The dispatcher's ring: ODBIERZ opens the call's own card, ODRZUĆ puts it off (a no).
+		_hide_own_card()
+		if index == 0:
+			_call_said("taken")
+			offer(number + 1)
+		else:
+			_call_said("declined")
+			close()
+		return
+	if state == State.RESULT and end_how == "done":
 		index += 1  # no TRY AGAIN button
 	if state == State.OFFER:
 		if index == 0:
 			accept()
-		elif index == 1:
-			offer(number + 1)
 		else:
 			close()
 	elif state == State.RESULT:
@@ -505,6 +551,8 @@ func tick(dt: float, pos: Vector3, speed: float, flying: bool) -> void:
 func _idle_tick(dt: float) -> void:
 	if state != State.CLOSED or _held() or _call_in < 0.0 or calls_off or held:
 		return
+	if not bool(auto_admitted.call()):
+		return
 	# Sweep 2: start the haptic engine a moment before the call (it stops itself when idle).
 	if _call_in >= HAPTICS_LEAD and _call_in - dt < HAPTICS_LEAD:
 		warm_haptics()
@@ -514,9 +562,14 @@ func _idle_tick(dt: float) -> void:
 		# HUD's call gate says so (free roam, settled, spaced from any other call, past the quiet
 		# time after a finish), and not straight again while another's call waits (TD-3's variety:
 		# `_ring_turn`); till then it waits at zero (`call_waits`).
-		if not _call_gate():
+		# Codex review 2026-12-10 (finding 1): the call card is the one offer slot, so the
+		# dispatcher waits while any card is up (a friend's greeting at a quest marker included),
+		# as every other caller does through `free_now`; another's ringing call holds it in `my_turn`.
+		if not _call_gate() or (hud.has_method("cards_up") and bool(hud.cards_up())):
 			_call_in = 0.0
 			_waited = _session
+		elif bool(better_first.call()):
+			_call_in = BETTER_WAIT
 		elif not _ring_turn():
 			_call_in = 0.0
 		else:
@@ -534,7 +587,7 @@ func _run_tick(dt: float) -> void:
 		_time_left -= dt
 		hud.tick_clock(_time_left)
 	if _time_left <= 0.0:
-		_finish(false, ["Czas minął. Przejęła inna załoga.", "Out of time. Another crew took over."])
+		_finish("timeout", ["Czas minął. Przejęła inna załoga.", "Out of time. Another crew took over."])
 		return
 	var target := target_position()
 	var d := Vector2(pos.x - target.x, pos.z - target.z).length()
@@ -543,14 +596,13 @@ func _run_tick(dt: float) -> void:
 	var ok := false
 	var hint := ["", ""]
 	if picking and _mission["heli"] and not flying:
-		hint = ["Tam dotrze tylko helikopter: HELI (H)", "Only the helicopter gets there: press HELI (H)"]
+		hint = ["Wybierz HELI", "Select HELI"]
 	elif d > 40.0:
-		hint = ["Jedź do żółtego światła", "Head for the yellow beacon"] if picking \
-				else ["Pacjent na pokładzie: do zielonego światła", "Patient on board: head for the green beacon"]
+		hint = QuestBook.words("rescue_to_pickup" if picking else "rescue_to_hospital")
 	elif flying:
 		ok = d <= HELI_REACH and dy < HELI_LOW and dy > -1.0
 		if dy >= HELI_LOW:
-			hint = ["Niżej: do 4 m nad nimi (▼ / F)", "Go down: within 4 m of them (▼ / F)"]
+			hint = ["▼ Zejdź poniżej 4 m", "▼ Descend below 4 m"]
 		elif d > HELI_REACH:
 			hint = ["Leć nad krąg", "Move over the ring"]
 	else:
@@ -569,11 +621,13 @@ func _run_tick(dt: float) -> void:
 		if picking:
 			_picked_up()
 		else:
-			_finish(true, [])
+			_finish("done")
 		return
 	var where: String = _mission["short_pl"] if picking else _mission["hospital"]["name"]
 	hud.show_status(("ODBIÓR · " if picking else "DO SZPITALA · ") + where, _clock(_time_left), "%d m" % roundi(d),
-			hint[0], _hold / HOLD_TIME, target_colour(), "", {}, hint[1])
+			hint[0], _hold / HOLD_TIME, target_colour(), "", {}, hint[1], false,
+			{"owner": get_instance_id(), "goal": Vector2(target.x, target.z), "action": hint, "nav_goal": target, "nav_source": nav_source(),
+			"urgent": d <= 40.0 or (picking and _mission["heli"] and not flying)})
 
 
 func _picked_up() -> void:
@@ -600,12 +654,12 @@ func _tag() -> String:
 
 
 ## `why`: [Polish, English] (a failure's reason).
-func _finish(success: bool, why: Array) -> void:
-	_success = success
+func _finish(how: String, why: Array = []) -> void:
+	end_how = how
 	state = State.RESULT
-	print("rescue %s: %s, %s left" % ["done" if success else "failed", _mission["short"], _clock(_time_left)])
+	print("rescue %s: %s, %s left" % ["done" if how == "done" else "failed", _mission["short"], _clock(_time_left)])
 	hud.hide_status()
-	if success:
+	if how == "done":
 		var route := _flat(_mission["pos"], _mission["hospital"]["pos"])
 		if _mission.get("peacock", false):
 			_peacock_done = true
@@ -613,7 +667,7 @@ func _finish(success: bool, why: Array) -> void:
 		total_score += score
 		var pay := roundi(score * 0.08)
 		if wallet != null:
-			wallet.pay(pay, 40, "rescue")
+			pay_result(pay, 40, "rescue")
 		# The patient stands with the hospital crew; the light goes out.
 		var at: Vector3 = _mission["hospital"]["pos"]
 		_dropoff.place(at, CAR_REACH + 2.0, false, true)
@@ -633,8 +687,10 @@ func _finish(success: bool, why: Array) -> void:
 	else:
 		_pickup.visible = false
 		_dropoff.visible = false
-		hud.show_card("ZA PÓŹNO", "%s Punkty razem: %d." % [why[0], total_score],
-				PackedStringArray(["TRY AGAIN", "NEXT CALL", "FREE ROAM"]), FAIL_COLOUR, false, "Too late",
+		# PT-96: the player's own ✕ is not "too late": only the clock running out is.
+		var title: Array = ["AKCJA ODWOŁANA", "Called off"] if how == "quit" else ["ZA PÓŹNO", "Too late"]
+		hud.show_card(title[0], "%s Punkty razem: %d." % [why[0], total_score],
+				PackedStringArray(["TRY AGAIN", "NEXT CALL", "FREE ROAM"]), FAIL_COLOUR, false, title[1],
 				"%s Score total %d." % [why[1], total_score])
 		hud.own_card(self)
 		hud.cue("fail")
@@ -698,7 +754,7 @@ func _end_run() -> void:
 ## The call card went unanswered for the kit's `card_life` (activity.gd `_process`; the card is down):
 ## put off as LATER does, the next call in half the wait, as the kit's other calls nobody answered.
 func _refused(timed_out: bool) -> void:
-	if timed_out and state == State.OFFER:
+	if timed_out and (state == State.OFFER or state == State.RINGING):
 		close()
 		_call_in = NEXT_CALL * 0.5
 
@@ -706,7 +762,12 @@ func _refused(timed_out: bool) -> void:
 ## director (the phone bench's minute, a boat ride: `hold_calls`). While held the countdown stands still
 ## and nothing opens a call.
 func _held() -> bool:
-	return bool(calls_held.call())
+	return lesson_hold or bool(calls_held.call())
+
+
+## The guided first minute runs (first10.gd `_to_phase`, Autopilot 14 Dec C06: "Dispatch 112" rang at
+## 600 s into a parked lesson, when Kebabulo's opening hold ran out): the countdown stands still.
+var lesson_hold := false
 
 
 ## A job's or a race's run starts or ends, or a boat ride (the director: their `rescue_calls` RESTART):
@@ -718,8 +779,23 @@ func calls_put_off() -> void:
 
 ## The questline friend walked up (main.gd): a call still ringing is put off.
 func put_off() -> void:
-	if state == State.RINGING:
+	set_aside()
+
+
+## A competing action puts dispatch back on its usual call clock.
+func set_aside() -> void:
+	if state != State.RINGING:
+		return
+	_interrupt_ring()
+	_call_said("displaced")
+	close()
+
+
+## The dispatcher's offer keeps its state and call clock in sync when displaced.
+func withdraw() -> void:
+	if state == State.OFFER:
 		close()
+		_call_in = NEXT_CALL * 0.5
 
 
 ## The guide's questions (first10.gd): the pill is up; the result card is up.
@@ -733,6 +809,8 @@ func result_up() -> bool:
 
 ## The guide's replay takes the ringing call: the next call's card, accepted at once.
 func answer() -> void:
+	close_offer("accepted", "auto")
+	intent = "auto"
 	offer(number + 1)
 	accept()
 

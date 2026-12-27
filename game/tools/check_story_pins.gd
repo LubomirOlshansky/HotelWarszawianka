@@ -17,6 +17,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const Rave := preload("res://scripts/rave.gd")
 const Shisha := preload("res://scripts/shisha.gd")
+const LoudCars := preload("res://scripts/loud_cars.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
 const StreetMeet := preload("res://scripts/street_meet.gd")
 const Tajny := preload("res://scripts/tajny_klient.gd")
@@ -37,7 +38,7 @@ const KNOWN_OFF_GRAPH: Array[String] = [
 	"hospital / Szpital Praski at 346.9,-1880.5", # 72.4 m
 	"kebab anchor / -702.5,214.8 at -702.5,214.8", # 72.8 m
 	"kebab anchor / -355.5,1667.2 at -355.5,1667.2", # 86.5 m
-	"kebab ring / Kebab · Kebab 24h at -369.4,1672.3 at -369.4,1672.3", # 84.5 m
+	"kebab ring / Kebab · Na Cienkim at -369.4,1672.3", # 84.5 m
 ]
 ## Both tours must generate every stop used by their authored itinerary.
 const TOUR_STOPS := {
@@ -205,15 +206,15 @@ func _story_pins(graph: LaneGraph, map: Node3D, origin: Array, places: Dictionar
 		var label := String(row["id"])
 		var meet: Dictionary = meets.get(label, {})
 		_kerb(label + " access road", meet.get("door", {}))
-		if label == "narodowy":
-			_pin("Chapter 4 / meet2 race finish", _xz(meet.get("at", Vector3.INF)))
+		if meet.has("finish"):
+			var finish: Dictionary = meet.get("finish", {})
+			_pin("Chapter 4 / meet2 race finish", _xz(finish.get("at", Vector3.INF)), false, true)
 			_pin("meet2 start / exit", _xz(meet.get("gap", Vector3.INF)), false, true)
 		else:
 			_pin(label + " ring gap", _xz(meet.get("gap", Vector3.INF)))
 	var strip := StreetMeet.find_strip(graph, map, origin)
 	var strip_ok := bool(strip.get("ok", false))
-	_pin("Zieleniecka drag watch", _xz(strip.get("watch", Vector3.INF)) if strip_ok else Vector2.INF)
-	_pin("Zieleniecka drag line", strip.get("start", Vector2.INF) if strip_ok else Vector2.INF)
+	_pin("Chałubińskiego drag line", strip.get("start", Vector2.INF) if strip_ok else Vector2.INF)
 	_pin("Kuba / Deska gate", TrendJob.DESKI_GATE)
 	_pin("Zuzia / coffee dock", CoffeeRun.DOCK)
 	for i in CoffeeRun.STOPS.size():
@@ -233,8 +234,8 @@ func _story_pins(graph: LaneGraph, map: Node3D, origin: Array, places: Dictionar
 		var stops := _by_key(routes.get(row["id"], {}).get("stops", []), "name")
 		for stop: Dictionary in row["stops"]:
 			_kerb("Bar crawl / " + str(stop["name"]), stops.get(stop["name"], {}).get("at", {}))
-	var shisha := Shisha.find_kerbs(graph, origin)
-	for id: String in ["home", "court", "door"]:
+	var shisha := Shisha.find_kerbs(graph, origin, LoudCars.at(Shisha.SPOT_ST.x, Shisha.SPOT_ST.y))
+	for id: String in ["home", "door"]:
 		_kerb("Shisha / " + id, shisha.get(id, {}))
 	_pin("Mirek's garage", Garage.SPOT)
 	_pin("Tapczan", Tapczan.door())

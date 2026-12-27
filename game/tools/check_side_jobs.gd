@@ -29,10 +29,13 @@ extends SceneTree
 ## Prints "check_side_jobs: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_side_jobs.gd [-- --verbose]
 
+const Car := preload("res://scripts/car.gd")
 const CourierRace := preload("res://scripts/courier_race.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const TOD := preload("res://scripts/time_of_day.gd")
 const RoundupJob := preload("res://scripts/roundup_job.gd")
+const GameCtx := preload("res://scripts/game_ctx.gd")
+const DevFlags := preload("res://scripts/dev_flags.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const EggBook := preload("res://scripts/egg_book.gd")
@@ -65,7 +68,7 @@ class FakeJobs extends Node:
 	func own_busy() -> bool:
 		return false
 	func _marker(_c: Color, _r: float) -> Node3D:
-		return Node3D.new()
+		return RoundupJob.Beacon.Circle.new()
 	func depots_shown(_on: bool) -> void:
 		pass
 	func places_dirty() -> void:
@@ -114,6 +117,7 @@ func _run() -> void:
 	_check_race_rules()
 	await _check_route_timeout()
 	await _check_race()
+	await _check_jars_nudge()
 	_check_roundup_rules()
 	_play()
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
@@ -190,6 +194,43 @@ func _check_route_timeout() -> void:
 				"E24 the jobs tick did not reap the finished route while the courier was idle")
 	cr.free()
 	jobs.free()
+
+
+## Drive into a moving lead car with the jars listener attached to the production signal.
+func _check_jars_nudge() -> void:
+	var world := Node3D.new()
+	root.add_child(world)
+	var car := Car.new()
+	world.add_child(car)
+	car.set_physics_process(false)
+	var other := AnimatableBody3D.new()
+	other.sync_to_physics = false
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.0, 1.5, 4.0)
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	other.add_child(shape)
+	other.set_meta(Car.CollideRules.CONTACT_VELOCITY, func() -> Vector3: return Vector3(0.0, 0.0, -19.0))
+	other.position = Vector3(0.0, 0.75, -4.02)
+	world.add_child(other)
+	var jobs := Jobs.new()
+	jobs.job = Jobs.Job.SLOIK
+	jobs.stage = Jobs.Stage.DELIVER
+	world.add_child(jobs)
+	jobs.set_process(false)
+	jobs.set_physics_process(false)
+	car.bumped.connect(jobs._on_bump)
+	var clinks: Array[int] = []
+	jobs.jars.connect(func(kind: int) -> void: clinks.append(kind))
+	await physics_frame
+	await physics_frame
+	car.vel = Vector3(0.0, 0.0, -20.0)
+	car._step(DT)
+	var touched := car.get_slide_collision_count() > 0
+	_expect(touched and clinks.is_empty() and jobs._stress == 0.0 and jobs._jars == Jobs.JARS,
+			"C01: nudging a moving car with the jars should make contact without a crash")
+	print("  C01 jars moving nudge: contact %s, clinks %d, jars %d/%d" % [touched, clinks.size(), jobs._jars, Jobs.JARS])
+	world.free()
 
 
 func _check_race_rules() -> void:
@@ -296,7 +337,7 @@ func _check_race() -> void:
 	var want_s := 310.0 / CourierRace.pace(310.0, 320.0)
 	_expect(absf(cr.speed - CourierRace.pace(310.0, 320.0)) < 0.01, "the rider's speed %.2f m/s (want the pace %.2f)" % [cr.speed, CourierRace.pace(310.0, 320.0)])
 	_expect(cr.rider_first and absf(secs - want_s) < 1.0, "the rider took %.1f s for 310 m (want %.1f)" % [secs, want_s])
-	_expect(cr.badge() == "2ND" and dlg.count("pedzik", "win") == 1, "the rider first: badge %s, %d win lines" % [cr.badge(), dlg.count("pedzik", "win")])
+	_expect(cr.badge() == "2/2" and dlg.count("pedzik", "win") == 1, "the rider first: badge %s, %d win lines" % [cr.badge(), dlg.count("pedzik", "win")])
 	var zl := wallet.zl
 	var rs := wallet.respect
 	var res := cr.finish()
@@ -311,7 +352,7 @@ func _check_race() -> void:
 	car.global_position = Vector3(300, 0, 0)
 	for k in 12:
 		cr.step(DT)
-	_expect(cr.badge() == "1ST", "the car at the door, the rider 10 s in: badge %s" % cr.badge())
+	_expect(cr.badge() == "1/2", "the car at the door, the rider 10 s in: badge %s" % cr.badge())
 	res = cr.finish()
 	_expect(bool(res.get("won", false)) and wallet.zl - zl == 30 and wallet.respect - rs == 30, "a won race paid %d zł, %d respect (want 30, 30)" % [
 			wallet.zl - zl, wallet.respect - rs])
@@ -389,6 +430,15 @@ func _until(cr: Node, cond: Callable) -> void:
 # 3. ------------------------------------------------------------------------------------------
 
 func _check_roundup_rules() -> void:
+	# F 2026-12-10: parked. The game never installs it (no depots, offers, pins, QUESTS row); only --roundup does.
+	var pctx := GameCtx.new()
+	pctx.jobs = Node.new()
+	pctx.flags = DevFlags.new()
+	var pr: RoundupJob = RoundupJob.new()
+	_expect(RoundupJob.parked(false) and not RoundupJob.parked(true), "the round-up is parked unless --roundup")
+	_expect(not pr.install(pctx), "the round-up is not installed in the real game (parked)")
+	pr.free()
+	pctx.jobs.free()
 	var a := RoundupJob.pay(10, 10, 300.0)
 	var b := RoundupJob.pay(10, 10, 400.0)
 	var c := RoundupJob.pay(6, 10, 100.0)
@@ -629,7 +679,7 @@ class PlayJobs extends Node:
 
 	func _marker(c: Color, r: float) -> Node3D:
 		markers.append([c, r])
-		return Node3D.new()
+		return RoundupJob.Beacon.Circle.new()
 
 	func depots_shown(on: bool) -> void:
 		shown.append(on)
@@ -995,7 +1045,7 @@ func _p_offer() -> void:
 	_ok(_hud.body == "Bagażnik mieści 5. 8 zł za sztukę, +40 zł za komplet w 6 min.", "offer body")
 	_ok(_hud.body_en == "The boot holds 5. 8 zł each, +40 zł for all of them within 6 min.", "offer body, English")
 	_ok(_hud.buttons == 2 and _hud.accent == RoundupJob.COLOUR and _hud.low and _hud.card_is(_ru), "two buttons, colour, low, its own")
-	_ok(_hud.button_words == PackedStringArray(["GO!", "NOT NOW"]), "the offer's buttons in order: %s" % [_hud.button_words])
+	_ok(_hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS), "the offer's buttons in order: %s" % [_hud.button_words])
 	_ok(not _pj.shown.back(), "the rings hide at the offer")
 	_ok(_calls._held() and _calls.closed == 1, "rescue calls paused and closed once")
 	_ok(_hud.pills_hidden == pills + 1 and _hud.challenges_hidden == challenges + 1, "pill and challenge taken down once")
@@ -1160,7 +1210,7 @@ func _p_round() -> void:
 	_ok(_ps.collected.size() == n_col and _ru.boot == 5, "a full boot picks nothing")
 	_ok(_ru.target_position() == A and _ru.target_colour() == RoundupJob.COLOUR and _ru.stop_spot() == A, "full boot: the depot is the target and the stop")
 	var b: Node3D = _ru._beacon
-	_ok(b.visible and b.global_position == A and b._ring_radius == RoundupJob.DEPOT_R - 0.5 and b._column.visible and not b._person.visible,
+	_ok(b.visible and b.global_position == A and b._ring_radius == RoundupJob.DEPOT_R - 0.5 and b._ring.visible and not b._person.visible,
 			"full boot: the ring stands at the depot")
 	_ok(_hud.status == "Bagażnik pełny: wracaj do strefy" and _hud.hint_en == "The boot is full: back to the zone", "full boot hint")
 	_ok(_hud.distance == "%d m" % roundi(_dist(_lez(2), A)), "full boot distance %s" % _hud.distance)

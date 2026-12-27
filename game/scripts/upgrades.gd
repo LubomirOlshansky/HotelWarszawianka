@@ -15,6 +15,10 @@ extends RefCounted
 ##  - **Looks** (LOOKS, F 2026-11-24: "you can buy, for example, add a spoiler"): the GT wing and the
 ##    underglow, bought once and kept for any car; they change nothing in the numbers (Mirek says so).
 ##    Owned looks are in `tune` as level 1 (save and rules as the parts'), so no new save section.
+##  - **Job gear** (GEAR, Mirek's shop part 1, 2026-12-22): the warm bag and the soft seat, bought once and
+##    kept for any car (in `tune` as level 1, like the looks): they make work pay better, not the car faster.
+##  - **Roof loads** (ROOFS, Mirek's shop part 1 step 4, 2026-12-23): four things for the roof, bought once (in
+##    `tune` as level 1) and worn one at a time (wallet `keep` ROOF_ON), drawn by roof_loads.gd. No numbers.
 ## Prices follow the jobs' pay (a kebab run about 35 zł, a First step 50 zł). Beta prices (F
 ## 2026-11-17: "a lot less, it's a beta"): the first part (100 zł) is two runs away, the nitro
 ## (350) about ten minutes of jobs, the coupe (1,500) the long-term goal.
@@ -27,7 +31,7 @@ const CARS: Array[Dictionary] = [
 			"price": 0, "top": 1.0, "pull": 1.0, "grip": 1.0},
 	{"id": "tt", "name": ["Ołdi TT", "Owdy TT"],
 			"blurb": ["Niski, szybki, trochę za drogi. Cztery kółka, żadne się nie zazębia.", "Low, fast, a bit overpriced. Four wheels, none interlocking."],
-			"price": 1500, "top": 1.2, "pull": 1.2, "grip": 1.1, "feel": {"high": 0.64}},
+			"price": 1500, "top": 1.2, "pull": 1.2, "grip": 1.1, "feel": {"high": 0.64}, "retired": true},
 	# C1a (F 2026-11-27: "a few different cars at Mirek's, meme cars, each drives its own way";
 	# parodies, no badges; F's pick of 2026-11-27). Classes (ladder.gd car_class): Bolonez D, Paszat,
 	# Mjata and Kadilak C, GieR 86 B, the TT, the Porsza, the Bawarka and the Mruczelago A (the top of
@@ -60,11 +64,11 @@ const CARS: Array[Dictionary] = [
 			"feel": {"turn": 0.8, "steer": 1.6, "slide": 1.3, "onset": 0.7, "fade": 0.9, "note": 0.6, "high": 0.65}},
 	{"id": "gr86", "name": ["Tojota GieR 86", "Toyoda GeeR 86"], "short": ["GieR 86", "GeeR 86"],
 			"blurb": ["Lekki, tylny napęd, zero wymówek. Bokiem do celu.", "Light, rear-drive, no excuses. Sideways to the goal."],
-			"price": 1200, "top": 1.15, "pull": 1.08, "grip": 1.08,
+			"price": 1200, "top": 1.15, "pull": 1.08, "grip": 1.08, "retired": true,
 			"feel": {"turn": 1.1, "steer": 0.85, "slide": 1.4, "onset": 1.05, "note": 1.1, "high": 0.68}},
 	{"id": "porsza", "name": ["Porsza 911 Kaczy Ogon", "Porshuh 911 Duck Tail"], "short": ["Porsza", "Porshuh"],
 			"blurb": ["Silnik z tyłu, rozum z przodu. Tył ma własne plany.", "Engine in the back, brain in the front. The rear has plans."],
-			"price": 2000, "top": 1.24, "pull": 1.2, "grip": 1.12, "respect": 340,
+			"price": 2000, "top": 1.24, "pull": 1.2, "grip": 1.12, "respect": 340, "retired": true,
 			"feel": {"turn": 1.1, "steer": 0.8, "slide": 1.45, "onset": 1.15, "note": 1.05, "high": 0.6}},
 	# The night meet's prize (story fix-plan-v2, F 2026-11-27): gold in the drag gives it free,
 	# a lost drag opens it here (`open`: street_meet.gd sets wallet.keep "car_open_bawarka").
@@ -81,6 +85,12 @@ const CARS: Array[Dictionary] = [
 const OPEN_KEY := "car_open_"
 ## The night meet's prize car.
 const MEET_CAR := "bawarka"
+## The driving feel rethink (F 2026-12-10: "maybe 5 to 6 cars now ... Porsza goes, Bolonez stays",
+## "GieR 86 goes as well"): seven cars for sale (the hatch, Bolonez, Paszat, Mjata, Kadilak, Bawarka,
+## Mruczelago). A row with `retired` is off sale: its tile shows only to a save that owns it (rule
+## RETIRED otherwise), and the owner keeps driving and switching to it with its parts. Kebabulo's
+## Porsza (models.gd body, tajny_klient.gd) is his story car and never reads this list.
+const RETIRED := "retired"
 const DEFAULT_CAR := "hatch"
 const NITRO := {"id": "nitro", "name": ["Nitro „Kebab Boost”", "Nitro: Kebab Boost"], "short": ["Nitro", "Nitro"],
 		"blurb": ["Dwie butle. Stuknij: 2,5 s mocy. Pusta butla ładuje się 12 s.", "Two bottles. Tap: 2.5 s of power. An empty bottle refills in 12 s."],
@@ -88,8 +98,8 @@ const NITRO := {"id": "nitro", "name": ["Nitro „Kebab Boost”", "Nitro: Kebab
 ## The part's id, name, what a level adds, and the price of each level.
 const PARTS: Array[Dictionary] = [
 	{"id": "tyres", "name": ["Opony „Przyczep”", "Grip tyres"], "short": ["Opony", "Tyres"],
-			"blurb": ["Przyczepność +8 % za poziom: trzyma zakręt.", "Grip +8 % a level: it holds the corner."],
-			"prices": [100, 180, 280], "grip": 0.08},
+			"blurb": ["Skręca ciaśniej. Najwięcej daje 1. komplet.", "Turns tighter. The first set does the most."],
+			"prices": [100, 180, 280], "grip": 0.08, "turn": [0.1, 0.15, 0.2]},
 	{"id": "engine", "name": ["Silnik „Mirek Stage”", "Mirek Stage engine"], "short": ["Silnik", "Engine"],
 			"blurb": ["Prędkość +4 %, start +8 %, ciąg w górze +10 % za poziom.", "Top speed +4 %, launch +8 %, top-end pull +10 % a level."],
 			"prices": [120, 220, 320], "top": 0.04, "pull": 0.08, "high": 0.1},
@@ -98,13 +108,31 @@ const PARTS: Array[Dictionary] = [
 ## and `wing_buy`, `neon_buy`).
 const LOOKS: Array[Dictionary] = [
 	{"id": "wing", "name": ["Spojler GT", "GT wing"], "price": 250},
-	{"id": "neon", "name": ["Neon pod autem", "Underglow"], "price": 300},
+	{"id": "neon", "name": ["Neon pod autem", "Underglow"], "short": ["Neon", "Underglow"], "price": 300},
 ]
+## The job gear: what it changes is its owner's (jobs.gd `cool_rate`, ride_rules.gd `cushion`).
+## Mirek's words on them are dialogue.json "garage" tags `bag`, `seat` and `bag_buy`, `seat_buy`.
+const GEAR: Array[Dictionary] = [
+	{"id": "bag", "name": ["Torba termiczna", "Warm bag"], "short": ["Torba", "Warm bag"], "price": 80},
+	{"id": "seat", "name": ["Fotel z autokaru", "Soft seat"], "short": ["Fotel", "Soft seat"], "price": 150},
+]
+## The roof loads: the tile's short name, the price. Mirek's words on them are dialogue.json "garage" tags
+## `<id>` and `<id>_buy`; the models are roof_loads.gd's.
+const ROOFS: Array[Dictionary] = [
+	{"id": "roof_taxi", "name": ["Kogut taxi", "Taxi sign"], "short": ["Kogut", "Taxi sign"], "price": 40},
+	{"id": "roof_tree", "name": ["Choinka", "Christmas tree"], "short": ["Choinka", "Xmas tree"], "price": 80},
+	{"id": "roof_kebab", "name": ["Kebab gigant", "Giant kebab"], "short": ["Kebab", "Big kebab"], "price": 120},
+	{"id": "roof_sofa", "name": ["Kanapa", "Sofa"], "price": 150},
+]
+## The two loads Mirek's gift is one of (garage.gd `take_gift`).
+const STARTERS := ["roof_tree", "roof_taxi"]
+## The load on the roof now: its id in wallet.gd `keep` (none: a bare roof).
+const ROOF_ON := "roof_on"
 const MAX_LEVEL := 3
 ## Order of the rows on the card (every shop id; the card's tabs, `TABS`, group them).
-const ORDER := ["hatch", "bolonez", "paszat", "mjata", "kadilak", "gr86", "tt", "porsza", "bawarka", "mruczelago", "engine", "tyres", "nitro", "wing", "neon"]
+const ORDER := ["hatch", "bolonez", "paszat", "mjata", "kadilak", "gr86", "tt", "porsza", "bawarka", "mruczelago", "engine", "tyres", "nitro", "bag", "seat", "wing", "neon", "roof_taxi", "roof_tree", "roof_kebab", "roof_sofa"]
 ## The card's tabs (F 2026-11-24: AUTA, TUNING, STYL; the paints are on STYL too).
-const TABS := {"cars": ["hatch", "bolonez", "paszat", "mjata", "kadilak", "gr86", "tt", "porsza", "bawarka", "mruczelago"], "tune": ["engine", "tyres", "nitro"], "style": ["wing", "neon"]}
+const TABS := {"cars": ["hatch", "bolonez", "paszat", "mjata", "kadilak", "gr86", "tt", "porsza", "bawarka", "mruczelago"], "tune": ["engine", "tyres", "nitro", "bag", "seat"], "style": ["wing", "neon", "roof_taxi", "roof_tree", "roof_kebab", "roof_sofa"]}
 
 
 ## The car row `id`, or {}.
@@ -122,6 +150,26 @@ static func look(id: String) -> Dictionary:
 	return {}
 
 
+static func gear(id: String) -> Dictionary:
+	for g in GEAR:
+		if str(g["id"]) == id:
+			return g
+	return {}
+
+
+static func roof(id: String) -> Dictionary:
+	for r in ROOFS:
+		if str(r["id"]) == id:
+			return r
+	return {}
+
+
+## The load on the roof, or "": the one `keep` names, if it is still a load of this build and owned.
+static func roof_worn(keep: Dictionary, tune: Dictionary) -> String:
+	var id := str(keep.get(ROOF_ON, ""))
+	return id if not roof(id).is_empty() and has_look(tune, id) else ""
+
+
 static func part(id: String) -> Dictionary:
 	for p in PARTS:
 		if str(p["id"]) == id:
@@ -137,10 +185,14 @@ static func find(id: String) -> Dictionary:
 	if not c.is_empty():
 		return c
 	var l := look(id)
+	if l.is_empty():
+		l = gear(id)
+	if l.is_empty():
+		l = roof(id)
 	return l if not l.is_empty() else part(id)
 
 
-## "car", "nitro", "part", "look" or "".
+## "car", "nitro", "part", "look", "gear", "roof" or "".
 static func kind(id: String) -> String:
 	if id == "nitro":
 		return "nitro"
@@ -148,12 +200,21 @@ static func kind(id: String) -> String:
 		return "car"
 	if not look(id).is_empty():
 		return "look"
+	if not gear(id).is_empty():
+		return "gear"
+	if not roof(id).is_empty():
+		return "roof"
 	return "part" if not part(id).is_empty() else ""
 
 
-## A look owned (bought once, then on the car).
+## A look or a piece of gear owned (bought once).
 static func has_look(tune: Dictionary, id: String) -> bool:
 	return int(tune.get(id, 0)) >= 1
+
+
+## Is the job gear `id` bought? `wallet` may be null, or a check's stand-in without a `tune`.
+static func has_gear(wallet: Object, id: String) -> bool:
+	return wallet != null and "tune" in wallet and has_look(wallet.tune, id)
 
 
 ## The level of part `id` in `tune` (id -> level), 0 to MAX_LEVEL.
@@ -193,11 +254,14 @@ static func feel(car_id: String) -> Dictionary:
 
 
 ## What a tap on `id` would do. `st` is {car, cars (id -> day), nitro (bool), tune (id -> level),
-## open (ids of cars with `open` that are for sale now), respect (wallet.respect)}:
-## cars: "on" (on the road now), "switch" (owned: free), "locked" (an `open` car not opened yet, or
+## open (ids of cars with `open` that are for sale now), respect (wallet.respect), roof (`roof_worn`)}:
+## cars: "on" (on the road now), "switch" (owned: free), RETIRED (off sale and not owned: no tile),
+## "locked" (an `open` car not opened yet, or
 ## a `respect` car with too little respect),
-## "buy", "short"; nitro and looks: "owned",
-## "buy", "short"; parts: "max", "buy" (the next level), "short"; "" for an unknown id.
+## "buy", "short"; nitro, looks and gear: "owned",
+## "buy", "short"; roof loads: "worn" (on the roof: a tap takes it off), "switch" (owned: put it on),
+## "gift" (a starter while Mirek's gift waits, `gift` in the state), "buy", "short"; parts: "max", "buy"
+## (the next level), "short"; "" for an unknown id.
 static func rule(id: String, zl: int, st: Dictionary) -> String:
 	match kind(id):
 		"car":
@@ -205,6 +269,8 @@ static func rule(id: String, zl: int, st: Dictionary) -> String:
 				return "on"
 			if id == DEFAULT_CAR or (st.get("cars", {}) as Dictionary).has(id):
 				return "switch"
+			if bool(car(id).get("retired", false)):
+				return RETIRED
 			if car(id).has("open") and not (st.get("open", []) as Array).has(id):
 				return "locked"
 			if int(st.get("respect", 0)) < int(car(id).get("respect", 0)):
@@ -212,9 +278,14 @@ static func rule(id: String, zl: int, st: Dictionary) -> String:
 		"nitro":
 			if bool(st.get("nitro", false)):
 				return "owned"
-		"look":
+		"look", "gear":
 			if has_look(st.get("tune", {}), id):
 				return "owned"
+		"roof":
+			if has_look(st.get("tune", {}), id):
+				return "worn" if id == str(st.get("roof", "")) else "switch"
+			if bool(st.get("gift", false)) and id in STARTERS:
+				return "gift"
 		"part":
 			if level(st.get("tune", {}), id) >= MAX_LEVEL:
 				return "max"
@@ -224,7 +295,7 @@ static func rule(id: String, zl: int, st: Dictionary) -> String:
 
 
 ## The numbers the car drives with: {top (m/s, from the model's 30 m/s base), top_kmh, pull
-## (multiplier), grip (multiplier), nitro (bool)}. `car_id` and `tune` as in `rule`'s state.
+## (multiplier), grip and turn (multipliers), nitro (bool)}. `car_id` and `tune` as in `rule`'s state.
 static func stats(car_id: String, tune: Dictionary, nitro := false) -> Dictionary:
 	var c := car(car_id)
 	if c.is_empty():
@@ -235,7 +306,8 @@ static func stats(car_id: String, tune: Dictionary, nitro := false) -> Dictionar
 	var pull_m: float = float(c["pull"]) * (1.0 + float(part("engine")["pull"]) * eng)
 	var grip_m: float = float(c["grip"]) * (1.0 + float(part("tyres")["grip"]) * tyr)
 	var high_m: float = 1.0 + float(part("engine").get("high", 0.0)) * eng
-	return {"top_mult": top_m, "top_kmh": roundi(30.0 * top_m * 3.6), "pull": pull_m, "grip": grip_m, "nitro": nitro, "high": high_m}
+	var turn_m: float = 1.0 if tyr < 1.0 else 1.0 + float((part("tyres")["turn"] as Array)[int(tyr) - 1])
+	return {"top_mult": top_m, "top_kmh": roundi(30.0 * top_m * 3.6), "pull": pull_m, "grip": grip_m, "turn": turn_m, "nitro": nitro, "high": high_m}
 
 
 ## The stats the car would have after buying `id` (for the card's before / after), as `stats`.

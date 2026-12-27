@@ -1,0 +1,34 @@
+{
+  "_about": "What street photos (Mapillary, refs/shops/hej_bejbe, never committed) show of each HEJ BEJBE store, by OSM id, read by Opus on 21 Dec 2026 from contact sheets (small: signs rarely legible); conf: verified / partial / unavailable / conflicting. The fit overrides follow (tools/chain_stores.py; skill chain-fronts).",
+  "stores": {
+    "3662130424": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "built-in in the ground floor of a pre-war hotel corner block on Aleje Jerozolimskie; shop fronts under a plain band"
+    },
+    "4026201190": {
+      "conf": "conflicting",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "photos show a historic gate pavilion and a construction fence; store not visible"
+    },
+    "4251571490": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "built-in at the ground floor of a stone-clad office block on a corner (a bank sign next door)"
+    },
+    "8518790605": {
+      "conf": "unavailable",
+      "real": "photos show a mural gable and a car park; store not visible"
+    },
+    "917606729": {
+      "conf": "unavailable",
+      "real": "photos taken from the viaduct cycle path, store not visible"
+    }
+  }
+}

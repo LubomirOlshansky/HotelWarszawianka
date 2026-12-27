@@ -1,5 +1,8 @@
 # Dym u Senatorka: the full script and the lineup (F 2026-11-08)
 
+> **Superseded 2026-12-11** by [bitok-po-200.md](bitok-po-200.md): Ivan and Bogdan are gone, Stas at
+> Browary is the night now. The lounge's room, lift, mini-game and terrace below still hold.
+
 Companion to `shisha-lounge.md` (design). Every line in Polish with English (the one-language
 switch will drop one of them later). Cast: **IVAN** (caller, first friend), **BOGDAN** (second
 friend, tennis), **MISTRZ** (the shisha master, "Pan Dymek"), **KELNER** (waiter), **WINDA**

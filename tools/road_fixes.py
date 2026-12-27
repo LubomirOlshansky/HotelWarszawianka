@@ -2032,6 +2032,8 @@ def main():
         print("road_fixes (dry): " + json.dumps(measure(d)))
         return
     print("road_fixes: " + apply(d))
+    import bake_furniture
+    bake_furniture.apply(d, os.path.dirname(path))
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(d, fh, separators=(",", ":"), ensure_ascii=False)
 

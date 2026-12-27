@@ -244,6 +244,9 @@ def measure(d, sd):
         if (la and lb and abs(la - lb) >= 1) or dw > 1.5:
             add("L1", key, f"{la} -> {lb} lanes, {a['w']:.1f} -> {b['w']:.1f} m wide where two ways meet")
 
+    ends = (d.get("lane_lines") or {}).get("ends", [])      # tools/lane_lines.py: where a lane drawn out over its taper opens or closes
+    lane_joins += [q for q in zip(ends[0::2], ends[1::2]) if near(q, 30)]
+
     # K1 + K2 (smooth roads, 2026-11-05): edge steps at the street's joins, line jogs on it.
     named = [r for r in d["roads"] if r.get("name") in names]
     for node, step in RS.edge_steps(named, near=here, every=d["roads"]):
@@ -266,6 +269,9 @@ def measure(d, sd):
         pts = pairs(m["p"])
         endpoints.append((pts[0], i))
         endpoints.append((pts[-1], i))
+    # A dashed line that turns into a bus-lane line or a solid one goes on; it does not end there.
+    goes_on = [(a, b) for m in d["markings"] if m.get("k") in ("bus", "solid") for a, b in zip(pairs(m["p"]), pairs(m["p"])[1:])
+               if near(a, 30) or near(b, 30)]
     for m_i, m in enumerate(lines):
         if m["k"] != "lane":
             continue
@@ -280,6 +286,8 @@ def measure(d, sd):
             if any(seg_dist(e, a, b)[0] < ZEBRA_REACH for a, b in zsegs):
                 continue
             if any(j != m_i and math.hypot(e[0] - q[0], e[1] - q[1]) < LOOSE_REACH for q, j in endpoints):
+                continue
+            if any(seg_dist(e, a, b)[0] < LOOSE_REACH for a, b in goes_on):
                 continue
             # Smooth roads (2026-11-05): where a lane opens or closes the line between it and its
             # neighbour starts or ends at the join (road_smooth stitches the others across it).
@@ -889,8 +897,9 @@ def main():
                 print(f"street_pass: {slug} {bid}: the sweep's {ty} replaces the hand-kept {types[bid][0]}")
             types[bid] = [ty, f"{SWEEP_PREFIX}{slug}: {why} ({photo}, {date})"]
         with open(out, "w", encoding="utf-8") as fh:
-            json.dump({"_about": ABOUT_OBJECTS, "items": dict(sorted(items.items())), "hard_lines": dict(sorted(hard.items())),
-                       "types": dict(sorted(types.items())), "point_fixes": old.get("point_fixes", {})},
+            json.dump({**old, "_about": ABOUT_OBJECTS, "items": dict(sorted(items.items())),
+                       "hard_lines": dict(sorted(hard.items())), "types": dict(sorted(types.items())),
+                       "point_fixes": old.get("point_fixes", {})},
                       fh, ensure_ascii=False, indent=1)
             fh.write("\n")
         if unreviewed:

@@ -1080,6 +1080,8 @@ def main():
               f"lane-sized joins {len({r[0] for r in rows})}{why}")
         return 0 if (ok or "--check" not in sys.argv) else 1
     print("lane_tapers: " + apply(d))
+    import bake_furniture
+    bake_furniture.apply(d, os.path.dirname(path))
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(d, fh, ensure_ascii=False, separators=(",", ":"))
     return 0

@@ -13,6 +13,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_trains.gd
 
 const Trains := preload("res://scripts/trains.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
 
 ## The stations whose platforms must see a stop (their OSM building's centre).
 const STATIONS := {"Główna": Vector2(-2680.0, 990.0), "Ochota": Vector2(-2313.0, 929.0), "Powiśle": Vector2(290.0, 25.0), "Stadion": Vector2(1391.0, -1328.0)}
@@ -31,8 +32,15 @@ func _initialize() -> void:
 	t.setup(null, data)
 	_check_graph(t, digest)
 	_check_look(digest)
+	# Cutting back the Powiśle slabs must leave the trains' mapped stopping points in place.
+	var builder := MapBuilder.new()
+	builder.trim_powisle_platforms(data["platforms"])
+	builder.free()
 	var ordinary := Trains.new()
 	ordinary.setup(null, data)
+	for i in data["platforms"].size():
+		if not ordinary._platforms[i].is_equal_approx(t._platforms[i]):
+			problems.append("slab trim moved a train stop from %s to %s" % [t._platforms[i], ordinary._platforms[i]])
 	for n in int(MINUTES * 60.0 / DT):
 		ordinary.step(DT)
 	if not ordinary.stop_log.is_empty():

@@ -29,6 +29,14 @@ extends SceneTree
 
 const Rules := preload("res://scripts/ride_rules.gd")
 const Stories := preload("res://scripts/taxi_stories.gd")
+const Rides := preload("res://scripts/rides.gd")
+const Fakes := preload("res://tools/fakes.gd")
+
+
+## The request's input path without a passenger or a route to set up.
+class KeyRide extends Rides:
+	func _begin() -> void:
+		pass
 
 ## The groups and tags the ride code asks dialogue.gd for ("" = an untagged line).
 const NEEDED := {
@@ -53,12 +61,30 @@ func _initialize() -> void:
 	_cancel_and_rating()
 	_words()
 	_stories()
+	_request_key()
 	if _problems == 0:
 		print("check_rides: OK (%d checks: stars, pay, streak, cancel, rating, words, stories)" % _checks)
 		quit(0)
 	else:
 		print("check_rides: %d problems in %d checks" % [_problems, _checks])
 		quit(1)
+
+
+## A request can only take pad A while its own card is the one showing.
+func _request_key() -> void:
+	var hud := Fakes.Hud.new()
+	var ride := KeyRide.new()
+	ride.hud = hud
+	ride.phase = Rides.Phase.OFFER
+	hud.show_card("Story call", "", PackedStringArray(["Answer"]), Color.WHITE)
+	_expect("a hidden request leaves pad A for the displayed card", ride.primary(), false)
+	_expect("a hidden request never starts a ride", ride.phase, Rides.Phase.OFFER)
+	hud.show_side_card("ŁUBER", "", PackedStringArray(Rides.OFFER_BUTTONS), Color.WHITE)
+	hud.own_card(ride)
+	_expect("a displayed request takes pad A", ride.primary(), true)
+	_expect("pad A starts the ride on its request", ride.phase, Rides.Phase.RUN)
+	ride.free()
+	hud.free()
 
 
 func _expect(what: String, got, want) -> void:
@@ -121,6 +147,15 @@ func _star_table() -> void:
 	_expect("a believer's leg earns half a star", bumped.follow(), true)
 	_expect("once", bumped.follow(), false)
 	_expect("bump then the app's leg", bumped.stars(), 5.0)
+
+	# Mirek's soft seat: the first mistake of a ride is free, the next one costs, and the next ride has it again.
+	var soft := Rules.new()
+	soft.cushion = true
+	for n in 2:
+		soft.begin(100.0)
+		_expect("the seat takes the first bump", [soft.drive_event("bump", 9.0), soft.cushioned, soft.stars()], [false, true, 5.0])
+		soft.tick(5.05)
+		_expect("the second mistake costs", [soft.drive_event("brake", 30.0), soft.stars()], [true, 4.5])
 
 	var low := Rules.new()
 	low.begin(100.0, 4.3)

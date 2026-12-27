@@ -34,6 +34,12 @@ extends Node
 ##   build that allows portrait (tools/export_ios.sh --portrait, the `promo_portrait` feature):
 ##   iOS stops an app that turns to an orientation its Info.plist does not list, and the players'
 ##   builds stay landscape only. On a Mac the window turns.
+## - THE STAMP (F 2026-12-11: "I want to send a screenshot so it is clear 1:1"): a guide that leaves
+##   a band above or below it (9:16 on a tall screen) gets a thin black and white code in the band
+##   (promo_stamp.gd): the camera, the frame's view height (the VIEW of the guide's frame, not of the
+##   whole screen: a 9:16 frame on a 1320x2868 phone is 0.82 of VIEW), the clock, date and weather.
+##   A screenshot of the framed shot is then the whole shot: tools/promo_shot.py reads it and prints
+##   the flags and the render size; no COPY step. COPY's `--size` is the frame's height too.
 ## The camera is orthographic (docs/architecture/decisions.md): there is no field of view; the
 ## view's height in metres is its zoom (the readout's VIEW, the copied --size).
 
@@ -46,6 +52,7 @@ const DevFlags := preload("res://scripts/dev_flags.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Trams := preload("res://scripts/trams.gd")
+const PromoStamp := preload("res://scripts/promo_stamp.gd")
 
 enum Cam { CAR, FREE }
 enum HudShow { SHOW, GHOST, HIDE }
@@ -78,7 +85,11 @@ const SPIN_STEP := 2.0
 const EASE := 1.2
 ## The corner that brings CLEAN back: three taps within TAP_GAP s.
 const CORNER := 90.0
+## How far off a panel button (pt) a finger still presses it.
+const TOUCH_SLOP := 4.0
 const TAP_GAP := 0.6
+## FREE: a finger silent this long (ms) when another comes down is one whose release was lost.
+const FINGER_STALE := 1000
 
 ## main.gd (the camera, the car, the helicopter, the map, the clock, the HUD, the settings).
 var game: Node
@@ -117,6 +128,14 @@ var _panel_open := false
 var _buttons := {}
 var _held := {}
 var _touches := {}
+## FREE's fingers: touch index -> when it last came down or moved (ms), and the ones set aside as lost.
+var _touch_ms := {}
+var _touch_lost := {}
+## What the fingers did since the first came down, for the session log: [metres flown, most fingers].
+var _flight := [0.0, 0]
+## The fingers that came down on the panel: touch index -> its Button, the readout, or the card.
+var _ours := {}
+var _mouse_ours := false
 var _mouse_button := 0
 var _ghost: CanvasModulate
 var _readout_t := 0.0
@@ -131,6 +150,8 @@ func set_on(value: bool) -> void:
 	if value == on:
 		return
 	on = value
+	if game.hud != null:
+		game.hud.promo_up = on  # the first-drive lesson must not swallow the promo buttons' taps
 	# The night clock pins Evening while Promo Mode is open (night build plan section 1).
 	if game.tod != null:
 		game.tod.pin_evening = on
@@ -152,8 +173,7 @@ func set_on(value: bool) -> void:
 		set_portrait(false)
 		if _layer != null:
 			_layer.visible = false
-		_held.clear()
-		_touches.clear()
+		_let_go()
 		move = Vector3.ZERO
 		_move_now = Vector3.ZERO
 		cam_mode = Cam.CAR
@@ -371,6 +391,41 @@ func _apply_hud_off() -> void:
 
 # --- shots -------------------------------------------------------------------------------------
 
+## The guide's frame in the screen (the whole screen for FULL): the reel's picture is this.
+func frame_rect(screen: Vector2) -> Rect2:
+	var ratio: float = GUIDES[guide][1]
+	if ratio <= 0.0:
+		return Rect2(Vector2.ZERO, screen)
+	var w := minf(screen.x, screen.y * ratio)
+	var h := w / ratio
+	return Rect2((screen - Vector2(w, h)) * 0.5, Vector2(w, h))
+
+
+## The view's height in metres of the guide's frame: `size` is the whole screen's, so a 9:16
+## frame on a taller phone is smaller. A render of the frame (1080x1920, `--size=` this) shows
+## what the guide showed.
+func frame_size() -> float:
+	var screen := get_viewport().get_visible_rect().size
+	return size * frame_rect(screen).size.y / maxf(screen.y, 1.0)
+
+
+## The frame's width over its height (the guide's, or the screen's for FULL).
+func frame_ratio() -> float:
+	var f := frame_rect(get_viewport().get_visible_rect().size)
+	return f.size.x / maxf(f.size.y, 1.0)
+
+
+## The shot as the stamp carries it (promo_stamp.gd `pack`).
+func stamp_bytes() -> PackedByteArray:
+	var hour := -1.0
+	if game.tod != null:
+		hour = float(game.tod.local_clock()["hour"])
+	return PromoStamp.pack({"x": focus.x, "y": focus.y, "z": focus.z, "yaw": yaw, "tilt": pitch,
+			"frame": frame_size(), "screen": size, "ratio": frame_ratio(), "hour": hour, "date": _date(),
+			"weather": 1 if game.weather != null and game.weather.state != 0 else 0,
+			"game_clock": game.tod != null and game.tod.game_clock})
+
+
 ## The game flags that render this frame (dev_flags.gd: --cam, --yaw, --pitch, --size, --clock,
 ## --date, --weather).
 func shot_flags() -> String:
@@ -378,7 +433,7 @@ func shot_flags() -> String:
 	parts.append("--cam=%.1f,%.1f,%.1f" % [focus.x, focus.y, focus.z])
 	parts.append("--yaw=%.1f" % fposmod(yaw, 360.0))
 	parts.append("--pitch=%.1f" % -pitch)
-	parts.append("--size=%.1f" % size)
+	parts.append("--size=%.2f" % frame_size())
 	if game.tod != null:
 		var h := float(game.tod.local_clock()["hour"])
 		parts.append("--game-clock")
@@ -481,7 +536,9 @@ func _build() -> void:
 	_capture.name = "promo_capture"
 	_capture.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_capture.mouse_filter = Control.MOUSE_FILTER_STOP
-	_capture.gui_input.connect(_gesture)
+	_capture.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouse:
+			_gesture(e))  # the touches came through `_free_input`
 	_layer.add_child(_capture)
 
 	_readout_box = PanelContainer.new()
@@ -489,13 +546,9 @@ func _build() -> void:
 	_readout_box.add_theme_stylebox_override("panel", UiKit.card(_pt, 6.0, UiKit.R_SMALL))
 	_readout_box.position = safe.position + Vector2(8.0, 8.0) * _pt  # `_place_panel` centres it
 	_readout_box.mouse_filter = Control.MOUSE_FILTER_STOP
-	_readout_box.gui_input.connect(func(e: InputEvent) -> void:
-		# A touch arrives as a touch and as its mouse copy: take the mouse one only (once).
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			_copy())
 	_layer.add_child(_readout_box)
 	_readout = Label.new()
-	UiKit.style_label(_readout, "body", _pt, UiKit.T_LABEL)
+	UiKit.style_label(_readout, "body", _pt, UiKit.T_FINE)
 	_readout.add_theme_font_override("font", _mono())
 	_readout_box.add_child(_readout)
 
@@ -531,8 +584,8 @@ func _build() -> void:
 		yaw_lock = not yaw_lock
 		_refresh())
 	r = _row(a, "YAW")
-	_hold(r, "yaw_l", "◀", func(k: float) -> void: _turn(-k))
-	_hold(r, "yaw_r", "▶", func(k: float) -> void: _turn(k))
+	_hold(r, "yaw_l", "LEFT", func(k: float) -> void: _turn(-k))
+	_hold(r, "yaw_r", "RIGHT", func(k: float) -> void: _turn(k))
 	_button(r, "yaw_0", "0°", func() -> void:
 		if cam_mode == Cam.CAR and not yaw_lock:
 			yaw_offset = 0.0
@@ -554,8 +607,8 @@ func _build() -> void:
 	r = _row(a, "GLIDE")
 	_button(r, "glide_f", "▲", func() -> void: _glide_step(Vector3(GLIDE_STEP, 0.0, 0.0)))
 	_button(r, "glide_b", "▼", func() -> void: _glide_step(Vector3(-GLIDE_STEP, 0.0, 0.0)))
-	_button(r, "glide_l", "◀", func() -> void: _glide_step(Vector3(0.0, -GLIDE_STEP, 0.0)))
-	_button(r, "glide_r", "▶", func() -> void: _glide_step(Vector3(0.0, GLIDE_STEP, 0.0)))
+	_button(r, "glide_l", "L", func() -> void: _glide_step(Vector3(0.0, -GLIDE_STEP, 0.0)))
+	_button(r, "glide_r", "R", func() -> void: _glide_step(Vector3(0.0, GLIDE_STEP, 0.0)))
 	r = _row(a, "SPIN")
 	_button(r, "spin_l", "LEFT", func() -> void: _glide_step(Vector3(0.0, 0.0, SPIN_STEP)))
 	_button(r, "spin_r", "RIGHT", func() -> void: _glide_step(Vector3(0.0, 0.0, -SPIN_STEP)))
@@ -654,7 +707,7 @@ func _button(parent: Control, key: String, text: String, pressed: Callable, kind
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(36.0 * _pt, 32.0 * _pt)
-	UiKit.style_button(b, kind, _pt, UiKit.T_LABEL)
+	UiKit.style_button(b, kind, _pt, UiKit.T_FINE)
 	b.pressed.connect(pressed)
 	b.set_meta("kind", kind)
 	parent.add_child(b)
@@ -706,8 +759,11 @@ func _glide_step(d: Vector3) -> void:
 
 func _set_cam(m: Cam) -> void:
 	cam_mode = m
+	_drop_fingers()
 	_glide = Vector2.ZERO
 	if m == Cam.FREE:
+		if portrait:
+			_panel_open = false  # upright it covers the lower half, where the thumb flies (F 2026-12-22)
 		lift = 0.0
 		move.x = 0.0
 		move.y = 0.0
@@ -739,7 +795,8 @@ func _refresh() -> void:
 	lines.append("%s  %s  %s  %s" % [_clock_text(), _date_text(), sun,
 			"rain" if game.weather != null and game.weather.state != 0 else "dry"])
 	var cam_word := ("VERT " if portrait else "") + ("FREE" if cam_mode == Cam.FREE else ("CAR LOCK" if yaw_lock else "CAR %+.0f°" % yaw_offset))
-	lines.append("%s  clock %s  %s  %dx%d" % [cam_word, _speed_word(), GUIDES[guide][0], int(screen.x), int(screen.y)])
+	var guide_word := str(GUIDES[guide][0]) if guide == 0 else "%s %.1f m" % [GUIDES[guide][0], frame_size()]
+	lines.append("%s  clock %s  %s  %dx%d" % [cam_word, _speed_word(), guide_word, int(screen.x), int(screen.y)])
 	if move != Vector3.ZERO:
 		lines.append("GLIDE %+.3f %+.3f  SPIN %+.1f°/s" % [move.x, move.y, move.z])
 	var shots: PackedStringArray = game.settings.promo_shots
@@ -771,7 +828,7 @@ func _mark(key: String, chosen: bool) -> void:
 		return
 	var kind: int = UiKit.Kind.SELECTED if chosen else int(b.get_meta("kind", UiKit.Kind.SECONDARY))
 	var text := b.text
-	UiKit.style_button(b, kind, _pt, UiKit.T_LABEL)
+	UiKit.style_button(b, kind, _pt, UiKit.T_FINE)
 	b.text = text
 
 
@@ -790,21 +847,35 @@ static func _compass(y: float) -> String:
 	return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][int(round(heading / 45.0)) % 8]
 
 
+## The stamp in the band outside the frame: the lower band if it holds the code, else the upper.
+## The panel (drawn over this layer) hides it while it is open: close it for the screenshot.
+func _draw_stamp(screen: Vector2, frame: Rect2) -> void:
+	var cell := screen.x / float(PromoStamp.CELLS)
+	var high := cell * PromoStamp.HEIGHT_CELLS
+	var below := screen.y - frame.end.y
+	var above := frame.position.y
+	var top := -1.0
+	if below >= high:
+		top = frame.end.y + (below - high) * 0.5
+	elif above >= high:
+		top = (above - high) * 0.5
+	if top >= 0.0:
+		PromoStamp.draw(_overlay, stamp_bytes(), top, screen.x)
+
+
 ## The frame guide (outside it dimmed) and the thirds.
 func _draw_guides() -> void:
 	var screen := _overlay.size
-	var frame := Rect2(Vector2.ZERO, screen)
+	var frame := frame_rect(screen)
 	var ratio: float = GUIDES[guide][1]
 	if ratio > 0.0:
-		var w := minf(screen.x, screen.y * ratio)
-		var h := w / ratio
-		frame = Rect2((screen - Vector2(w, h)) * 0.5, Vector2(w, h))
 		var dim := Color(UiKit.CARD_SOLID, 0.72)
 		_overlay.draw_rect(Rect2(0.0, 0.0, frame.position.x, screen.y), dim)
 		_overlay.draw_rect(Rect2(frame.end.x, 0.0, screen.x - frame.end.x, screen.y), dim)
 		_overlay.draw_rect(Rect2(frame.position.x, 0.0, frame.size.x, frame.position.y), dim)
 		_overlay.draw_rect(Rect2(frame.position.x, frame.end.y, frame.size.x, screen.y - frame.end.y), dim)
 		_overlay.draw_rect(frame, Color(UiKit.GOLD, 0.8), false, maxf(1.0, _pt))
+		_draw_stamp(screen, frame)
 	if grid:
 		var line := Color(UiKit.INK, 0.45)
 		for k in [1.0 / 3.0, 2.0 / 3.0]:
@@ -826,10 +897,9 @@ func _gesture(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		var t := e as InputEventScreenTouch
 		if t.pressed:
-			_touches[t.index] = t.position
-			_glide = Vector2.ZERO
+			_finger_down(t)
 		else:
-			_touches.erase(t.index)
+			_finger_up(t.index)
 		return
 	if e is InputEventScreenDrag:
 		var d := e as InputEventScreenDrag
@@ -848,27 +918,22 @@ func _gesture(e: InputEvent) -> void:
 			_pan(d.relative)
 			_glide = _ground_move(d.velocity) * 0.8
 		_touches[d.index] = d.position
+		_touch_ms[d.index] = Time.get_ticks_msec()
 		return
-	if DisplayServer.is_touchscreen_available():
-		return  # the touches came above; the mouse events are their copies
 	if e is InputEventMouseButton:
 		var mb := e as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
 			size = clampf(size / 1.1, SIZE.x, SIZE.y)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
 			size = clampf(size * 1.1, SIZE.x, SIZE.y)
-		elif mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		elif mb.button_index == MOUSE_BUTTON_RIGHT:  # the left one is its touch copy's
 			_mouse_button = mb.button_index if mb.pressed else 0
 			if mb.pressed:
 				_glide = Vector2.ZERO
 	elif e is InputEventMouseMotion and _mouse_button != 0:
 		var mm := e as InputEventMouseMotion
-		if _mouse_button == MOUSE_BUTTON_LEFT:
-			_pan(mm.relative)
-			_glide = _ground_move(mm.velocity) * 0.8
-		else:
-			yaw -= mm.relative.x * 0.3
-			pitch = clampf(pitch + mm.relative.y * 0.2, PITCH.x, PITCH.y)
+		yaw -= mm.relative.x * 0.3
+		pitch = clampf(pitch + mm.relative.y * 0.2, PITCH.x, PITCH.y)
 
 
 ## Screen pixels moved by the finger as ground metres (x right, y forward): the ground under the
@@ -881,11 +946,139 @@ func _ground_move(px: Vector2) -> Vector2:
 func _pan(px: Vector2) -> void:
 	var m := _ground_move(px)
 	focus += _right() * m.x + _forward() * m.y
+	_flight[0] += m.length()
 
 
-## CLEAN: three quick taps in the top-left corner bring the panel back (the touch goes on to the
-## game as ever).
+## A finger of FREE's comes down. One whose release never came (a pause or iOS took it) would make
+## every later drag a pinch: the view zoomed and turned and the camera never left the car (F
+## 2026-12-22). So a finger silent for FINGER_STALE is set aside; it counts again if it moves.
+func _finger_down(t: InputEventScreenTouch) -> void:
+	var now := Time.get_ticks_msec()
+	for i: int in _touches.keys():
+		if i != t.index and now - int(_touch_ms.get(i, 0)) > FINGER_STALE:
+			_touches.erase(i)
+			_touch_lost[i] = true
+			_log("promo: finger %d set aside" % i)
+	if _touches.is_empty():
+		_flight = [0.0, 0]
+	_touch_lost.erase(t.index)
+	_touches[t.index] = t.position
+	_touch_ms[t.index] = now
+	_flight[1] = maxi(int(_flight[1]), _touches.size())
+	_glide = Vector2.ZERO
+
+
+func _finger_up(index: int) -> void:
+	_touches.erase(index)
+	_touch_ms.erase(index)
+	_touch_lost.erase(index)
+	if _touches.is_empty():
+		_log("promo: free %.0f m, %d finger(s), view %.0f m" % [_flight[0], _flight[1], size])
+
+
+func _drop_fingers() -> void:
+	_touches.clear()
+	_touch_ms.clear()
+	_touch_lost.clear()
+
+
+## The panel's own touches, taken before the HUD's `_input` (this node comes after it in the tree).
+## The panel lies over the minimap, whose tap is read in `_input` and not by the GUI: a tap on -15,
+## +15 or the readout opened the full map, and its pause dropped the button's press (F 2026-12-22).
+## The touch is the one event acted on (a real mouse has its touch copy, project.godot); the mouse
+## one only stops here, so no press counts twice.
+func _panel_input(e: InputEvent) -> bool:
+	if e is InputEventMouseButton:
+		var m := e as InputEventMouseButton
+		if m.button_index != MOUSE_BUTTON_LEFT:
+			return false
+		var mine := control_at(m.position) != null if m.pressed else _mouse_ours
+		_mouse_ours = mine and m.pressed
+		return mine
+	if e is InputEventScreenDrag:
+		return _ours.has((e as InputEventScreenDrag).index)
+	if not e is InputEventScreenTouch:
+		return false
+	var t := e as InputEventScreenTouch
+	if t.pressed:
+		var c := control_at(t.position)
+		if c == null:
+			return false
+		_ours[t.index] = c
+		if c is Button:
+			(c as Button).button_down.emit()
+		return true
+	if not _ours.has(t.index):
+		return false
+	var held: Control = _ours[t.index]
+	_ours.erase(t.index)
+	var tap := not t.canceled and control_at(t.position) == held
+	_log("promo: %s %s" % ["tap" if tap else "slipped off", held.name])  # the session log tells a dead tap from a missed one
+	if held is Button:
+		(held as Button).button_up.emit()
+		if tap:
+			(held as Button).pressed.emit()
+	elif held == _readout_box and tap:
+		_copy()
+	return true
+
+
+## The panel's control under a finger: a button, else one within TOUCH_SLOP of it, else the readout
+## or a card (which only keeps the touch from the game under it). Null off the panel.
+func control_at(at: Vector2) -> Control:
+	if _layer == null or not _layer.visible:
+		return null
+	for slop: float in [0.0, TOUCH_SLOP * _pt]:
+		for b: Button in _buttons.values():
+			if b.is_visible_in_tree() and b.get_global_rect().grow(slop).has_point(at):
+				return b
+		for c: Control in [_readout_box, _panel]:
+			if slop == 0.0 and c.is_visible_in_tree() and c.get_global_rect().has_point(at):
+				return c
+	return null
+
+
+## Every finger off the panel: it closed, or a pause (the map, the settings) took the releases.
+func _let_go() -> void:
+	_ours.clear()
+	_drop_fingers()
+	_held.clear()
+	_mouse_ours = false
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_PAUSED, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		_let_go()
+
+
+## FREE's fingers, wherever they come down off the panel: the camera flies, and nothing under them
+## (the stick, the pedals, the minimap's tap) hears of it. A finger down since before FREE is the HUD's.
+func _free_input(e: InputEvent) -> bool:
+	if _capture == null or not _capture.is_visible_in_tree():
+		return false
+	if e is InputEventScreenTouch:
+		var t := e as InputEventScreenTouch
+		if not t.pressed and not _touches.has(t.index) and not _touch_lost.has(t.index):
+			return false
+	elif e is InputEventScreenDrag:
+		var d := e as InputEventScreenDrag
+		if _touch_lost.erase(d.index):
+			_touches[d.index] = d.position - d.relative
+		if not _touches.has(d.index):
+			return false
+	else:
+		return false
+	_gesture(e)
+	return true
+
+
+## The panel's touches, then FREE's; and CLEAN: three quick taps in the top-left corner bring the panel back
+## (the touch goes on to the game as ever).
 func _input(e: InputEvent) -> void:
+	var view := get_viewport()
+	if _panel_input(e) or _free_input(e):
+		view.set_input_as_handled()
+		return
 	if not clean:
 		return
 	var at := Vector2.INF
@@ -909,16 +1102,54 @@ func _log(line: String) -> void:
 		print(line)
 
 
-
-
 ## The video rigs a test run asks for, built once with the world (main.gd's one call): the
 ## --promo-heli helicopter, returned (null without the flag) for main.gd to switch its lights, and
-## the Pałac Saski reel's posed car and camera (--reel=saski, promo_reel.gd), which runs itself.
-static func make_video_rigs(flags: Object, map: Node3D, world: Node3D, m: Node) -> Node3D:
+## the self-running Saski, Powiśle and Pawilon Tańca casts selected by --reel (promo_reel.gd,
+## promo_powisle.gd, promo_reel_pawilon.gd), and a still-shot reel's cast (still_reel.gd).
+static func make_video_rigs(flags: Object, map: Node3D, world: Node3D, m: Node,
+		graph: LaneGraph = null, data: Dictionary = {}) -> Node3D:
+	if "film_rain" in flags and str(flags.get("film_rain")) != "-":
+		# load, not preload: a player's start never reads the script or its shaders.
+		(load("res://scripts/film_rain.gd") as GDScript).call("make", m, world, str(flags.get("film_rain")))
+	if "film_splash" in flags and str(flags.get("film_splash")) != "-":
+		(load("res://scripts/film_splash.gd") as GDScript).call("make", m, world, str(flags.get("film_splash")))
+	if "film_street" in flags and str(flags.get("film_street")) != "" and ResourceLoader.exists("res://scripts/film_street.gd"):
+		# An exported game leaves it and its data out (export_presets.cfg).
+		(load("res://scripts/film_street.gd") as GDScript).call("make", m, map, world, str(flags.get("film_street")))
+	if "film_riders" in flags and flags.get("film_riders") and ResourceLoader.exists("res://scripts/film_riders.gd"):
+		# An exported game leaves it and its models out (export_presets.cfg).
+		(load("res://scripts/film_riders.gd") as GDScript).call("make", m, world)
+	if "film_cast" in flags and flags.get("film_cast") and ResourceLoader.exists("res://scripts/film_cast.gd"):
+		(load("res://scripts/film_cast.gd") as GDScript).call("make", m, map, world)
+	if "mist" in flags and not (flags.get("mist") as PackedStringArray).is_empty() and ResourceLoader.exists("res://scripts/promo_mist.gd"):
+		# load, not preload: an exported game leaves the light reel's scripts out (export_presets.cfg).
+		(load("res://scripts/promo_mist.gd") as GDScript).call("make", flags.get("mist"), map, world)
 	var reel: PackedStringArray = flags.reel
 	if reel.size() >= 1 and reel[0] == "saski":
 		preload("res://scripts/promo_reel.gd").make(reel, map, world, m)
+	elif reel.size() >= 1 and reel[0] == "pawilon":
+		preload("res://scripts/promo_reel_pawilon.gd").make(reel, map, world, m)
+	elif reel.size() >= 1 and reel[0] == "mlotek" and ResourceLoader.exists("res://scripts/promo_reel_mlotek.gd"):
+		(load("res://scripts/promo_reel_mlotek.gd") as GDScript).call("make", reel, map, world, m)
+	elif reel.size() >= 1 and reel[0] == "still":
+		# load, not preload: the script and its places stay out of the store builds.
+		(load("res://scripts/still_reel.gd") as GDScript).call("make", reel, map, world, m)
+	elif reel.size() >= 1 and reel[0] == "play":
+		# load, not preload: a player's start never reads the script.
+		(load("res://scripts/promo_play.gd") as GDScript).call("make", reel, m)
+	elif graph != null and flags.has_method("is_powisle_reel") and flags.is_powisle_reel():
+		var rig: Node3D = (load("res://scripts/promo_powisle.gd") as GDScript).new()
+		rig.name = "PromoPowisle"
+		rig.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		world.add_child(rig)
+		rig.setup(reel, map, graph, data, m)
 	return make_heli(flags.promo_heli, map, world)
+
+
+## The Powiśle take keeps the tram tracks and runs its own deck traffic.
+static func setup_trams(flags: DevFlags, trams: Trams, graph: LaneGraph, map: Node3D, data: Dictionary) -> void:
+	if not flags.is_powisle_reel():
+		await trams.setup(graph, map, data)
 
 
 ## --promo-heli=X0,Z0,X1,Z1,UP[,SHARE[,SCALE]] (teaser 5, F 2026-11-21): a second helicopter that

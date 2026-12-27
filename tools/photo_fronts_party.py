@@ -22,6 +22,14 @@ garage, a kiosk built against a house) leaves the front: the house's street fron
 A building mapped twice (the same outline, a building part) is on both sides of the edge, never
 only outside, so its fronts stay. The house keeps its LoD2 mass in its plaster there (the site's
 skin), as every edge without a front does. Standard library only; reads only committed files.
+
+--check also fails a front that faces a yard (F, 2026-12-11, "what is this wall in the middle of the
+houses?" behind Wilcza 31): row b9071 put a 27.8 m street front on the yard side of a 9 m yard
+building, so a lone slab stood in the court. Walking out of the front in YARD_STEP m steps up to
+YARD_REACH m, it must reach a road (centrum.json `roads`, within its half width + 1 m) before it
+meets another building at least YARD_SHARE of the front's height; one that does faces a yard wall,
+not a street. The rows already like that when this came in are in YARD_REVIEW, to be looked at one
+by one (a row that no longer fails has to leave the list, so it only shrinks).
 """
 import json
 import sys
@@ -33,6 +41,11 @@ MAP = ROOT / "game" / "map" / "centrum.json"
 PROBE = 1.0            # m out of the front's edge
 MIN_NEIGHBOUR_H = 8.0  # m, a neighbour this tall makes the edge a party wall
 CELL = 32.0            # m, the outline index's cells
+YARD_STEP = 2.0        # m
+YARD_REACH = 14.0      # m, a wall this close in front of a street front makes it a yard front
+YARD_SHARE = 0.6       # of the front's height: a lower building in front (a shop, a kiosk) is fine
+YARD_REVIEW = {"b4594", "b413", "b3452", "b3453", "b6866", "b5425", "b5426", "b1853", "b799", "b4477",
+               "b760", "b850", "b1402", "b12073", "b372", "b374", "lod4811"}   # 2026-12-11
 
 
 def point_in_poly(x, z, p):
@@ -76,11 +89,74 @@ def party_wall(front, buildings, cells):
     return None
 
 
+def index_roads(roads):
+    cells = {}
+    for r in roads:
+        p = r["p"]
+        half = float(r.get("w", 6.0)) * 0.5 + 1.0
+        for i in range(0, len(p) - 2, 2):
+            seg = (p[i], p[i + 1], p[i + 2], p[i + 3], half)
+            for gx in range(int(min(p[i], p[i + 2]) // CELL), int(max(p[i], p[i + 2]) // CELL) + 1):
+                for gz in range(int(min(p[i + 1], p[i + 3]) // CELL), int(max(p[i + 1], p[i + 3]) // CELL) + 1):
+                    cells.setdefault((gx, gz), []).append(seg)
+    return cells
+
+
+def on_road(x, z, road_cells):
+    for ax, az, bx, bz, half in road_cells.get((int(x // CELL), int(z // CELL)), ()):
+        dx, dz = bx - ax, bz - az
+        ll = dx * dx + dz * dz
+        t = 0.0 if ll == 0.0 else max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / ll))
+        if ((x - ax - t * dx) ** 2 + (z - az - t * dz) ** 2) ** 0.5 <= half:
+            return True
+    return False
+
+
+def yard_wall(front, outline, buildings, cells, road_cells):
+    """[building index, metres out] of the wall the front faces before any road, or None."""
+    (ax, az), (bx, bz) = front["a"], front["b"]
+    dx, dz = bx - ax, bz - az
+    length = (dx * dx + dz * dz) ** 0.5
+    if length < 0.01:
+        return None
+    ox, oz = -dz / length, dx / length
+    mx, mz = (ax + bx) * 0.5, (az + bz) * 0.5
+    t = YARD_STEP
+    while t <= YARD_REACH + 0.01:
+        x, z = mx + ox * t, mz + oz * t
+        if on_road(x, z, road_cells):
+            return None
+        if t > 3.0 and not point_in_poly(x, z, outline):
+            for k in cells.get((int(x // CELL), int(z // CELL)), ()):
+                b = buildings[k]
+                if b["p"] != outline and float(b["h"]) >= YARD_SHARE * float(front["h"]) and point_in_poly(x, z, b["p"]):
+                    return [k, t]
+        t += YARD_STEP
+    return None
+
+
+def yard_fronts(houses, data, cells):
+    """[(row id, name, front, [building, metres])] of fronts facing a yard wall, and the reviewed rows seen."""
+    road_cells = index_roads(data.get("roads", []))
+    out, seen = [], set()
+    for d in houses:
+        for f in d["fronts"]:
+            hit = yard_wall(f, d["outline"], data["buildings"], cells, road_cells)
+            if hit is None:
+                continue
+            if d["id"] in YARD_REVIEW:
+                seen.add(d["id"])
+            else:
+                out.append((d["id"], d["name"], f, hit))
+    return out, seen
+
+
 def main(argv):
     check = "--check" in argv
     text = FRONTS.read_text(encoding="utf-8")
     houses = json.loads(text)
-    buildings = json.loads(MAP.read_text(encoding="utf-8"))["buildings"]
+    data = json.loads(MAP.read_text(encoding="utf-8"))
+    buildings = data["buildings"]
     cells = index_buildings(buildings)
     found = []
     for d in houses:
@@ -97,9 +173,22 @@ def main(argv):
     if check:
         for h, name, f, k in found[:20]:
             print(f"  {h} {name}: front {f['a']} -> {f['b']} ({f['h']} m) faces into building {k}")
-        state = "OK" if not found else f"{len(found)} fronts on party walls in {houses_hit} houses"
-        print(f"photo_fronts_party: {state} ({total} fronts in {len(houses)} houses)")
-        return 0 if not found else 1
+        yards, seen = yard_fronts(houses, data, cells)
+        for h, name, f, (k, t) in yards:
+            print(f"  {h} {name}: front {f['a']} -> {f['b']} ({f['h']} m) faces building {k}'s wall {t:.0f} m out, no road between")
+        gone = sorted(YARD_REVIEW - seen)
+        if gone:
+            print("  YARD_REVIEW rows that no longer face a yard (take them off the list): " + ", ".join(gone))
+        bad = []
+        if found:
+            bad.append(f"{len(found)} fronts on party walls in {houses_hit} houses")
+        if yards:
+            bad.append(f"{len(yards)} fronts facing a yard wall")
+        if gone:
+            bad.append(f"{len(gone)} stale YARD_REVIEW rows")
+        state = "OK" if not bad else "; ".join(bad)
+        print(f"photo_fronts_party: {state} ({total} fronts in {len(houses)} houses, {len(seen)} yard fronts under review)")
+        return 0 if not bad else 1
     out = json.dumps(houses, separators=(",", ":"), ensure_ascii=False)
     if out != text:
         FRONTS.write_text(out, encoding="utf-8")

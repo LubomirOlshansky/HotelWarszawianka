@@ -13,7 +13,7 @@ Code: `game/scripts/story_arc.gd` (chapters, pure), `game/scripts/napkin.gd` (th
 
 | Layer | What | Rule |
 | --- | --- | --- |
-| **Story** | six chapters, one game day, one friend and one vehicle each | one friend rings at a time; the gold star points at the next chapter |
+| **Story** | seven chapters, one game day, one friend and one vehicle each | one friend rings at a time; the gold star points at the next chapter |
 | **Side questlines** | Kawowy rajd, the cinema tour, Dekalog na kółkach, the secret rave, the shisha night (hidden) | "!" badges; calls only after chapter 2 or 15 min of play |
 | **Hubs** | Mirek's garage, THE TAPCZAN, the Smoła room, the lounge | always open, never a chapter |
 | **Jobs** | deliveries, słoiki, rides, rescues, round-ups, trend orders | the grind; request cards after chapter 2 or 15 min |
@@ -22,28 +22,53 @@ Code: `game/scripts/story_arc.gd` (chapters, pure), `game/scripts/napkin.gd` (th
 | **Collections** | notebook places, eggs, then cards, Kadr spots, Syrenki, cassettes | unchanged, pages after the napkin |
 | **Bonusy** | First Steps | kept; its list stops showing after chapter 1 |
 
-## The six chapters (data/story_arc.json)
+Kebabulo's first invitation waits for ten eligible seconds after the first receipt closes or the
+lesson is skipped. The first 20 playable seconds, driving decisions and live turn cues can hold the
+ring. It can come at road speed. The [opening contract](../architecture/first-ten-minutes.md) gives
+the full admission rules.
+
+The first visible automatic ring leaves Kebabulo’s SMS at the top of STORY. If the player declines,
+misses or leaves an invitation unresolved, Kebabulo re-rings after 90 eligible seconds, up to twice.
+Then the SMS and CALL BACK remain available. A visible automatic re-ring uses the chapter’s STORY
+priority and waits for the slot, grounded free play and the opening holds.
+
+QUESTS CALL and STORY CALL BACK both show the ringing phone. The player can answer or decline after
+the ringtone stops at six seconds. ANSWER opens the offer and accepting it applies the chapter’s
+authored time. Chapter 1 keeps the current time. PLAY and handoffs can start a chapter directly
+through their existing gates.
+
+## The seven chapters (data/story_arc.json)
 
 F 2026-11-26 named five; on 2026-11-27 F added Smoła ("a strong quest"), so it leaves the side questlines and comes between the night meet and dawn.
 
 | # | Chapter | Friend | Story hour | Vehicle |
 | --- | --- | --- | --- | --- |
 | 1 | Tajny klient | Kebabulo | 12:00 | car |
-| 2 | Padel na Desce | Kuba | 16:00 | on foot |
-| 3 | Stanęło TESŁO | Bartek | 19:30 | helicopter |
-| 4 | Nocny spot | Darek | 22:00 | race |
-| 5 | Smoła | Mati | 23:30 | the club (Za deckami inside) |
-| 6 | Wiślana Szprotka | Szymek | 06:30 | boat |
+| 2 | Stanęło TESŁO | Bartek | 14:00 | helicopter (F 2026-12-10: car on Plac Konstytucji by MDM, charger by Stadion Leguminy next to DESKA) |
+| 3 | Padel na Desce | Kuba | 16:00 | on foot |
+| 4 | Wyścig krzeseł | Aga z IT | 18:00 | office chair (F 2026-12-10: the chair race joins the story; Aga phones, the Spire's staff door off Łucka, a finished race completes it, a win is gold; THE TAPCZAN stays a side quest) |
+| 5 | Smoła | Mati | 22:00 | the club (Do świtu inside) |
+| 6 | Nocny spot | Darek | 23:30 | race |
+| 7 | Wiślana Szprotka | Szymek | 06:30 | boat |
 
-- **Gates are calls, never doors.** Every chapter can be played at any time from QUESTS or its
-  spot, in any order. The order only says which friend rings next.
-- **No skip button.** Losing still finishes a chapter (silver); winning makes it gold. A chapter
-  is never replayed by a call (F's missions rule, 2026-11-25), only by the player's choice.
+- **First clears follow chapter order.** QUESTS, STORY, calls, and greetings offer the next eligible
+  chapter. Cleared chapters can be replayed by choice.
+- **Chapter clearance.** An earned finish awards silver or gold. An eligible confirmed skip
+  advances the story and leaves that chapter’s medal available through replay.
 - **Done** comes from the save: `qdone_<id>` (activity.gd `finish`). An old save counts the night
   meet and the boat by their job counts, never TESŁO (strangers' tows count there too) or padel
   (paid as "trend") or Smoła (paid as "rave" with the secret rave). Chapter 1 is done at the Tajny klient's stage 3, or, on a save that never saw
   it, at the old guide's end or any job. `qseen_<id>` makes an old save's chapters count once,
   quietly, with no rewards.
+
+## The first stand
+
+GO shows the stand objective and minimap route right away. The short delivery is optional.
+Leaving the stand area before pickup, timing out while driving with the controls lesson
+inactive, or cancelling or stalling the order retires it for this career. The
+controls lesson on the way has no skip (F 2026-12-26).
+The stand then takes regular orders, and Kebabulo remains the first story invitation. The
+opening rules and thresholds are in [The first ten minutes](../architecture/first-ten-minutes.md).
 
 ## The clock
 
@@ -77,6 +102,6 @@ off-hours card, which offers the jump to the line's hour.
    off-hours cards, the QUESTS story section, the phone slot.
 3. **The flow:** the CO DALEJ card, the call queue (one friend per 5 min, 90 s quiet after a
    chapter), the near-closing rule, the gold star.
-4. **The city answers:** radio and passer-by lines after chapter 1, the 6/6 end card "EKIPA W
+4. **The city answers:** radio and passer-by lines after chapter 1, the 7/7 end card "EKIPA W
    KOMPLECIE", the napkin's 14/14 ("No. Jesteś stąd" and a paint), the napkin hand-over at the
    kebab buy (a hook asked of the Tajny klient thread).

@@ -4514,6 +4514,16 @@
    "src": "Google 3D Tiles top + Street View 2024-08 + whitemad.pl 2026 (F's screenshot 2026-12-03)",
    "why": "OSM building=construction with no height (a round outline on the square by Zgoda 13, south of Filharmonia's west street): the bake stood it up as a 14 m round block; there is an open paved square there (the Garden of Music works of 2026, no building)",
    "osm": null
+  },
+  {
+   "x": -175.5,
+   "z": 203.0,
+   "u": "kiosk_ruch",
+   "h": 2.9,
+   "conf": "high",
+   "src": "Street View 2021-08 (two sides) + 2019-11 night photo; the 2026-08 view is blocked by a bus",
+   "why": "shut RUCH newspaper kiosk at Nowy \u015awiat / Aleje Jerozolimskie by the steps: dark steel, shutters down, green band, graffiti, one lit poster box on the west side",
+   "osm": null
   }
  ]
 }

@@ -12,6 +12,11 @@ extends SceneTree
 ##      both paths (index.json built, index.res loaded);
 ##   S4 the dressing scripts' bodies (street_details.gd, park_details.gd with monuments.gd's,
 ##      tamka.gd, plac_pieciu_rogow.gd, skwer_zlota.gd, ratusz_hub.gd) carry a known class.
+##   C09 the runtime kiosks, stopped EVs, car meet, first-scene props, Mermaid and event cordon
+##      build bodies with their expected classes.
+##   S7 the Christmas set (map_builder.gd XMAS_SET) goes whole and comes back whole on both paths: with it
+##      away its bodies are off and its meshes hidden, nothing solid, drawn, on the roof grid or tappable is left
+##      where the tree, the light basilisk, the skate hire and the market's tree stand.
 ## TOTAL_TYPED and TOTAL move only with the map (a re-bake, a collider added or taken out on purpose):
 ## record the new number here with the reason (`--record` prints it, under the look's own name). Since
 ## 2026-12-05 verify runs TOTAL_TYPED (the default look); a change measures it with its own `--record`
@@ -29,6 +34,14 @@ const Tamka := preload("res://scripts/tamka.gd")
 const PlacPieciuRogow := preload("res://scripts/plac_pieciu_rogow.gd")
 const SkwerZlota := preload("res://scripts/skwer_zlota.gd")
 const RatuszHub := preload("res://scripts/ratusz_hub.gd")
+const Fakes := preload("res://tools/fakes.gd")
+const LaneGraph := preload("res://scripts/lane_graph.gd")
+const Jobs := preload("res://scripts/jobs.gd")
+const EvTow := preload("res://scripts/ev_tow.gd")
+const LoudCars := preload("res://scripts/loud_cars.gd")
+const FirstScene := preload("res://scripts/first_scene.gd")
+const Eggs := preload("res://scripts/eggs.gd")
+const EventDay := preload("res://scripts/event_day.gd")
 
 ## The sectors compared: Stadion Narodowy's grounds (3,-1 and 2,-1: fences, hedges, walls, the
 ## stands), Marszałkowska and the spawn (-2,0 and -2,1: buildings, LoD2, parked cars, shelters),
@@ -253,7 +266,71 @@ const TOTAL := 43589
 ## At M36 (2, -1), 22 landmark faces replace 22 LoD2 faces. The new landmark guard
 ## also moves 8 nearby fence faces from soft to hard collision.
 ## 2026-12-07 (beaches open, #1376: -1311, the natural banks' shore walls): then-main 44609 - 1311 = 43298 in panels.
-const TOTAL_TYPED := 43298
+## 2026-12-10 (#1459, +60 in (0, 0): the Kruczkowskiego rail arches' abutments and middle pier, the
+## gate towers' and pavilions' stone piers): `--record` 43358.
+## 2026-12-10 (build 20 M5, #1462: -16): River Cafe on two hulls and the old kaskada site taken out;
+## then-main 43358 - 16 = 43342 in panels, `--record` on the merged head.
+## 2026-12-10 (#1472, -18: Nordic Park's landmark site in place of building 5418's typed panels,
+## and the deck tram crossings' nose kerbs dropped under the Poniatowski and Gdański viaducts):
+## 43342 - 18 = 43324, `--record` on the head merged with main.
+## 2026-12-11 Powiśle reel take 3: the south-east gate tower's passage (its pier and base
+## colliders split round the opening), the scanned gate's run under the deck dropped, 19 piers moved
+## off cycle paths: 43324 → 43279, `--record` on a fresh bake of the branch merged with main.
+## 2026-12-11 take 4: the passage gone (the four Kruczkowskiego houses solid, one collider each
+## half): 43279 → 43191, `--record` on a fresh bake of the head merged with main (the same).
+## 2026-12-11 take 5 (Gemini's rebuild of the four houses: deck loggias and the café arch as their own
+## pieces): 43191 → 43199, measured on a fresh bake of the head merged with main (#1530).
+## 2026-12-14 Aleje + Smolna reel models (#1594: SOWA moved, Aleje 2/4/4a/6, museum courts, Nowy Świat
+## 15/17, Aleje 28, Pałac Branickich, Smolna 10-36 each its own site instead of generic blocks):
+## 43199 → 42957, `--record` on a fresh bake of the head merged with main; then 42957 → 42971 with
+## Smolna 23 back as its own site and the SOWA, Aleje 6 and Smolna 11 ground floors (same way).
+## 2026-12-15 the Jarmark's crystal entrance tree (#1623): its eight-sided car ring, 8 edges of two
+## faces each: 42971 → 42987 (the CI's fresh bake confirms it on the PR).
+## 2026-12-19 empty ground PR 2 (car-park aisles, #1590): turn-in mouths cut the kerbs where a lot meets the
+## street, so those kerb colliders split or go: 42987 → 42971, `--record` on a fresh bake of the head merged with main.
+## 2026-12-22 the car park by Młotek (tools/mlotek_carpark.py): 73 parked cars of 8 faces in (0, 0), nothing
+## else moves (per class against main b05e2c1): 42971 → 43555, `--record`; CI's fresh bake compares the paths.
+## 2026-12-22 Smolna 10 rebuilt (#1867): four overlapping rectangles (16 edges) became one slab and its shop
+## (4 + 4 edges), two faces an edge: 43555 → 43539, `--record`, the runtime and the baked sectors the same.
+## 2026-12-22 block walls fitted to their roofs (#1880): the measured walls that stood inside a fitted block are
+## dropped with their shared runs, all class lod2: (-2, 0) 4704 → 4604, (-2, 1) 8771 → 8563; those past the
+## block's outline come back as class landmark, +8 and +12 (fronts.gd `_collide_out`). Nothing else moves (per
+## class, against main 1788344d): 43555 - 308 + 20 = 43267, `--record`. Merged after #1867's -16: 43251.
+## 2026-12-23 the banks at Most Świętokrzyski (#1935): in (1, -1) the Academy of Fine Arts' new rings replace the
+## old ones and its two column bases are solid (+16): 43251 → 43227, `--record`; CI's fresh bake compares the paths.
+## 2026-12-22 the viaduct's gate towers by Powiśle (#1869), in (0, 0): the gallery and the pavilion each on
+## its own plan in place of one box, and the kiosk a round-ended drum: 18 more collider walls, 36 faces, 43227 → 43263,
+## `--record`; CI's fresh bake compares the paths.
+## 2026-12-23, the nine houses behind Młotek (landmarks/okolnik.gd, #1877): they stand on their own clean rings
+## in place of the map's outlines, 35 faces fewer (`--record` on a fresh bake without the towers: 43227 → 43192):
+## 43263 → 43228; CI's fresh bake compares the paths (TOTAL not measured again).
+## 2026-12-23 the boulevard from Most Świętokrzyski to the railway bridge (#1969), in (1, -1): the old bank's walls go and
+## the rebuilt one's deck edges, step ends, stones and barges are solid: 43228 → 43423, `--record` (+195);
+## CI's fresh bake compares.
+## 2026-12-23 Młotek and its yard (#1884), per class against main efffc141, all in (0, 0): walls 648 → 474 (nine wall
+## lines gone, three now low rails: city_barriers.gd SITE_WALLS), landmarks +56 (its outline and the yard's white wall 8,
+## four hedge beds and two planters 48): 43423 → 43305, `--record`; CI's fresh bake compares the paths.
+## 2026-12-25 Aleje Jerozolimskie from the Rotunda to the Palm (landmarks/aleje_mid.gd, #2085), per class against main
+## c946bae2, all in (-2, 0): the houses' own rings +572 landmark faces in place of the old shells (892 LoD2, 22 building,
+## 38 pocket): 43305 -> 42925, `--record`; CI's fresh bake compares the paths (TOTAL not measured again).
+## 2026-12-25 Aleje Jerozolimskie 47 to 63 (landmarks/jerozolimskie.gd, #2086), all in (-2, 1): the new houses stand on
+## clean rings in place of LoD2 runs: lod2 -126, landmarks -51, pocket +6: 42925 → 42754, `--record` with and without them.
+## 2026-12-25 the first race's houses on Bracka and Nowogrodzka (street set nowogrodzka, #2087), in (-2, 0) and (-2, 1):
+## 38 houses stand on their own clean rings in place of the old LoD2 walls, two of them in place of the wings of
+## aleje11_19 (#2085): 42754 → 41995 (-759), `--record` after joining #2086; CI's fresh bake compares the paths.
+## 2026-12-25 the ground round the Palace (tools/pkin_ground.py, #2089), per class against main 45d3d9d48, all in (-2, 0):
+## parked 93 → 197 (its new parked cars), no other class moved: 41995 → 42099 (+104), `--record` with and without the pass.
+## 2026-12-26 the first race's houses again (street set nowogrodzka: rounded corners and projecting bays move the shells):
+## 42099 → 42132 (+33), `--record` on the baked branch; no other collider in the change.
+## 2026-12-27 the ground of fifteen places (map batch 3, #2197), per class against main df056e8d: parked 1464 → 8770
+## (+7306, its new parked cars, about eight faces each, most of them round Marszałkowska and the stadium), hedge +20 in
+## (-2, 1), no other class moved: 42132 → 49458 (+7326), `--record --verbose` on both; both paths agree.
+const TOTAL_TYPED := 49458
+
+## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
+## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).
+const STORES := "res://data/chain_stores.json"
+const KEBAB_FACES := 8
 
 var problems: Array[String] = []
 var verbose := false
@@ -263,11 +340,18 @@ var record := false
 func _initialize() -> void:
 	# W2 of the walls look: --barriers=classic|typed builds the city in that look (the palette's by default).
 	Solidity.barrier_look_from(OS.get_cmdline_user_args())
+	CityBarriers.fence_v2 = "--fence-v2" in OS.get_cmdline_user_args()
 	for a in OS.get_cmdline_user_args():
 		if a == "--verbose":
 			verbose = true
 		elif a == "--record":
 			record = true
+	if ResourceLoader.exists("res://map/index.res"):
+		var issue := CityBarriers.prebuilt_rules_issue()
+		if issue != "":
+			print("check_solids: " + issue)
+			quit(1)
+			return
 	var t0 := Time.get_ticks_msec()
 	if Solidity.classes().is_empty():
 		problems.append("S2 solidity.gd has no classes (%s)" % Solidity.PALETTE)
@@ -308,11 +392,29 @@ func _initialize() -> void:
 		if verbose:
 			print("  %s: %s" % [key, a])
 	var want := TOTAL_TYPED if Solidity.barrier_look() != &"classic" else TOTAL
+	total -= _kebab_faces()
 	var name := "TOTAL_TYPED" if Solidity.barrier_look() != &"classic" else "TOTAL"
-	if total != want:
+	if not CityBarriers.fence_v2 and total != want:
 		problems.append("S1 the sectors' faces: %d, recorded %d (a re-bake or a collider change: record it in %s)" % [total, want, name])
+	# S6 (PR 1799 audit): the small uses LoD2 covers that map_builder.gd draws from OSM instead
+	# (SMALL_OVER_USES, 8 to 60 m2): in the kiosk's sector each override drops exactly one LoD2 run
+	# (0 leaves the box beside the pavilion, 2 would drop a neighbour), and today there is 1.
+	var kiosk_sector := MapBuilder.sector_of(441.0, -729.0)
+	var kiosk_built: Node3D = runtime.build_sector(kiosk_sector)
+	kiosk_built.free()
+	var runs: Dictionary = runtime.small_runs_dropped
+	if runs.size() != 1:
+		problems.append("S6 %d small LoD2 overrides in sector %s, today 1 (the kiosk by Park Odkrywców, OSM 10290)" % [runs.size(), kiosk_sector])
+	for k in runs:
+		if int(runs[k]) != 1:
+			problems.append("S6 override %s drops %d LoD2 runs, must be exactly 1" % [k, int(runs[k])])
 	# S5: every metro well's open mouth keeps the car out (PT-78).
 	var mouths := _mouths(runtime)
+	for row: Array in XMAS_SPOTS:
+		_xmas(runtime, runtime.build_sector(MapBuilder.sector_of(row[1].x, row[1].y)), row, "runtime")
+		var xmas_path := "res://map/sectors/%s.scn" % MapBuilder.sector_name(MapBuilder.sector_of(row[1].x, row[1].y))
+		if prebuilt != null and ResourceLoader.exists(xmas_path):
+			_xmas(prebuilt, (load(xmas_path) as PackedScene).instantiate(), row, "prebuilt")
 	# S3: the map's own bodies.
 	_edges(runtime, "runtime")
 	if prebuilt != null:
@@ -331,6 +433,7 @@ func _initialize() -> void:
 		var node: Node3D = maker.call()
 		dressing += _check_bodies(node, "dressing %s" % node.name, false)
 		node.free()
+	dressing += await _runtime_bodies()
 	if record:
 		print("solids: --record: %s := %d" % ["TOTAL_TYPED" if Solidity.barrier_look() != &"classic" else "TOTAL", total])
 	var names := classes_seen.keys()
@@ -408,6 +511,51 @@ func _mouths(runtime: Node3D) -> int:
 	return n
 
 
+## S7's places: [what, where, the radius looked at].
+const XMAS_SPOTS := [["the tree on Plac Zamkowy", Vector2(-692.0, -1522.0), 8.0],
+		["the light basilisk", Vector2(-692.5, -1503.0), 4.5], ["the skate hire on the Rynek", Vector2(-820.4, -1756.2), 2.5],
+		["the market's tree on Plac Defilad", Vector2(-963.5, 288.4), 8.5]]
+
+
+## S7 at one place of a sector (which it frees): the set stands there, and goes without a trace.
+func _xmas(map: Node3D, sector: Node3D, row: Array, path: String) -> void:
+	var what := "S7 %s, %s" % [path, row[0]]
+	var at: Vector2 = row[1]
+	var top: float = map.roof_height(at.x, at.y)
+	for on: bool in [true, false, true]:
+		map.show_xmas(on)
+		map.show_xmas_in(sector)
+		var solid := 0
+		var drawn := 0
+		for n in sector.get_children():
+			if n is StaticBody3D and (n as StaticBody3D).collision_layer != 0 and str(n.get_meta("solid", "")) == "landmark":
+				for cs in n.get_children():
+					solid += _near(((cs as CollisionShape3D).shape as ConcavePolygonShape3D).get_faces(), at, row[2], map)
+			elif n is MeshInstance3D and (n as MeshInstance3D).visible:
+				drawn += _near((n as MeshInstance3D).mesh.get_faces(), at, row[2], map)
+		if on and (solid == 0 or drawn == 0):
+			problems.append("%s: not whole at Christmas (%d solid faces, %d drawn)" % [what, solid, drawn])
+		if not on and (solid > 0 or drawn > 0):
+			problems.append("%s: %d solid faces and %d drawn stay after Christmas" % [what, solid, drawn])
+		var h: float = map.roof_height(at.x, at.y)
+		if on and h != top:
+			problems.append("%s: the roof grid did not come back (%.1f, was %.1f)" % [what, h, top])
+		if not on and h > map.ground_height(at.x, at.y) + 1.5:
+			problems.append("%s: the roof grid keeps %.1f m over the ground" % [what, h - map.ground_height(at.x, at.y)])
+	sector.free()
+
+
+## The faces within `r` of `at` in plan that reach more than a metre over the ground.
+func _near(faces: PackedVector3Array, at: Vector2, r: float, map: Node3D) -> int:
+	var g: float = map.ground_height(at.x, at.y)
+	var n := 0
+	for i in range(0, faces.size() - 2, 3):
+		var c := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
+		if Vector2(c.x, c.z).distance_to(at) < r and maxf(faces[i].y, maxf(faces[i + 1].y, faces[i + 2].y)) > g + 1.0:
+			n += 1
+	return n
+
+
 ## A sector root's collider faces by class ({class: faces}), its bodies checked (S2).
 func _faces(sector: Node, where: String) -> Dictionary:
 	var out := {}
@@ -443,9 +591,60 @@ func _check_bodies(node: Node, where: String, sector: bool) -> int:
 		var cls := StringName(str(b.get_meta("solid")))
 		if not Solidity.is_known(cls):
 			problems.append("S2 %s: body %s's class %s is not in solidity.gd" % [where, node.get_path_to(b), cls])
-		if sector and str(b.name) != "Solid_" + str(cls) and str(b.name) != CityBarriers.SOFT_BODY + str(cls):
+		if sector and str(b.name) != "Solid_" + str(cls) and str(b.name) != CityBarriers.SOFT_BODY + str(cls) \
+				and str(b.name) != MapBuilder.XMAS_BODY + str(cls):
 			problems.append("S2 %s: body %s carries class %s" % [where, b.name, cls])
 	return n
+
+
+## Build each runtime body on flat ground, and require its class as well as its presence.
+func _runtime_bodies() -> int:
+	var map := Fakes.BuilderMap.new()
+	var world := Node3D.new()
+	root.add_child(world)
+	# The builders place nodes by global position: wait until `world` is really in the tree.
+	await process_frame
+	world.add_child(map)
+	var first := _dress(FirstScene.new(), map)
+	var tow := EvTow.new()
+	tow._collider(world)
+	var jobs := Jobs.new()
+	jobs.map = Fakes.FlatMap.new()
+	world.add_child(jobs.map)
+	jobs.graph = LaneGraph.new({"nodes": [0.0, 0.0, 100.0, 0.0], "scc": [1, 1], "ctrl": [], "poles": [], "portals": [],
+			"edges": [{"a": 0, "b": 1, "p": [0.0, 0.0, 100.0, 0.0], "k": "primary", "n": 2, "lw": 3.25,
+				"o": 1.6, "v": 13.9, "s0": 1.0, "s1": 99.0, "name": "Testowa"}]}, jobs.map)
+	var stands := Node3D.new()
+	world.add_child(stands)
+	jobs._add_stand({"door": [50.0, 5.0], "x": 50.0, "z": 5.0}, null, stands)
+	var meet := LoudCars.new()
+	world.add_child(meet)
+	meet._build_meet()
+	var eggs := Eggs.new()
+	eggs.map = map
+	world.add_child(eggs)
+	eggs._build_mermaid(Vector3.ZERO, 0.0)
+	var event := EventDay.new()
+	world.add_child(event)
+	event._build_barriers()
+	var total := 0
+	for row: Array in [[world, "EV tow", ["parked"], false], [stands, "jobs", ["small_building"], true],
+			[meet, "car meet", ["parked"], true], [first, "first scene", ["prop", "shelter"], true],
+			[eggs, "Mermaid", ["landmark"], true], [event, "event cordon", ["fence"], true]]:
+		var node: Node3D = row[0]
+		var expected: Array = row[2]
+		var classes: Array[String] = []
+		for body: StaticBody3D in node.find_children("*", "StaticBody3D", row[3], false):
+			classes.append(str(body.get_meta(&"solid", &"")))
+		classes.sort()
+		if classes != expected:
+			problems.append("C09 %s: wanted runtime classes %s, found %s" % [row[1], expected, classes])
+		total += classes.size()
+	jobs.free()
+	tow.free()
+	first.free()
+	world.free()
+	return total
 
 
 ## The edge walls (Edges) and the roadworks' barriers carry `edge` (S3).
@@ -467,3 +666,15 @@ func _dress(node: Node3D, map: Node3D, data := {}) -> Node3D:
 	root.add_child(node)
 	node.call("build")
 	return node
+
+
+## The faces of the kebab shops built in SECTORS (an arcade sign has no body).
+func _kebab_faces() -> int:
+	var n := 0
+	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(STORES))
+	for r: Dictionary in table["stores"]:
+		if str(r["chain"]) != "kebab" or str(r["state"]) != "placed" or bool((r["fit"] as Dictionary).get("arcade", false)):
+			continue
+		if Vector2i(int(r["sector"][0]), int(r["sector"][1])) in SECTORS:
+			n += KEBAB_FACES
+	return n

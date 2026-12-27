@@ -10,7 +10,7 @@ extends RefCounted
 ## the buildings, the trees, the vehicles and the post pass all read the maps by world position
 ## as before, through global shader uniforms (project.godot [shader_globals]): nothing per
 ## material. The texels are the whole map's, at the same places, so two sectors meet without a
-## seam; where no sector is loaded the maps read as empty (no shade, no lamp light, no water).
+## seam; where no sector is loaded the maps read as empty (no shade, ground mix, lamps or water).
 ##
 ## The arrays have SLOTS layers (the streamer never holds more sectors in full than that); the
 ## whole city at once (--monolithic, --sectors=all) gets one layer per sector.
@@ -110,7 +110,7 @@ func setup(keys: Array[Vector2i], fine_grid: Vector4, surface_grid: Vector4, cou
 	var size := hi - lo + Vector2i.ONE
 	_table = Image.create_empty(size.x, size.y, false, Image.FORMAT_R8)
 	_table_tex = ImageTexture.create_from_image(_table)
-	_ao = _blank_array(int(fine.w), Image.FORMAT_RG8, Color(1, 1, 0))
+	_ao = _blank_array(int(fine.w), Image.FORMAT_RGBA8, Color(1, 1, 0, 0))
 	_light = _blank_array(int(fine.w), Image.FORMAT_RG8, Color(0, 0, 0))
 	_surface = _blank_array(int(surface.w), Image.FORMAT_RGBA8, Color(0, 0, 0, 0))
 	_free.clear()

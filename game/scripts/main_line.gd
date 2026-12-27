@@ -22,9 +22,7 @@ const Ladder := preload("res://scripts/ladder.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 
 ## F (2026-11-08): "for now the main line is only the first task, the kebab". After the first job
-## (or with no guide on this save) the star, the goal card and the nudge stay off, so they never
-## point away from a quest the player took. The chapters below stay written (`step`); `now` gates
-## them. Back on: false here, and `now` returns `step` again.
+## (or with no guide on this save), the story replaces the old ladder and its driving nudge.
 const FIRST_JOB_ONLY := true
 
 
@@ -74,8 +72,6 @@ static func step(f: Dictionary) -> Dictionary:
 			"%d more %s to the demo's end" % [left, "job" if left == 1 else "jobs"], Vector2.INF)
 
 
-## The main line as the game shows it: `step` while FIRST_JOB_ONLY lets it through (the guide is
-## on and no job is done yet: f.jobs), else "done" (no star, no goal line, no nudge).
 ## The star as the map marker registry's MAIN mark (map_markers.gd `put_all`, owner "main", id
 ## MapMarkers.MAIN_STAR; TD-13): none while the step has no place (`at` INF).
 static func map_marks(at: Vector2) -> Array[Dictionary]:
@@ -84,29 +80,41 @@ static func map_marks(at: Vector2) -> Array[Dictionary]:
 	return [{"layer": MapMarkers.Layer.MAIN, "at": at, "colour": COLOUR, "group": "main", "key": "star"}]
 
 
+## Both the driving target and the map switch from the guide at the same payment.
+static func guide_live(guide: bool, jobs: int) -> bool:
+	return not FIRST_JOB_ONLY or (guide and jobs < 1)
+
+
 ## Past the guide (FIRST_JOB_ONLY): the story's star (`story`), or "done".
 static func now(f: Dictionary) -> Dictionary:
-	if FIRST_JOB_ONLY and (not bool(f.get("guide", false)) or int(f.get("jobs", 0)) >= 1):
+	if not guide_live(bool(f.get("guide", false)), int(f.get("jobs", 0))):
 		return story(f)
 	return step(f)
 
 
-## The story's gold star (story plan v3 G, fix-plan v2 "story star"; F 2026-11-26): one star, on
-## the next chapter's start (story_quests.gd's `at`: Kuba's deck, Darek's kerb, Szymek's pontoon),
-## hidden while anything runs (F 2026-11-08 switched the old star off because it pointed away from
-## a quest he had taken). No toast and no edge arrow (main_nudge.gd knows no "story_" step), so it
-## never nags; the full map's goal line names the chapter. A chapter with no place (the TESŁO:
-## Bartek calls) is words only. The opening and the end of the day show nothing.
-## Facts (story_quests.gd `star_facts`): story_next (id, "" when all done), story_n, story_line
-## ([pl, en]: "Rozdział 2: Padel na Desce · Kuba"), story_at (Vector2, INF: no place), busy (bool).
+## The story's gold spot (story plan v3 G, fix-plan v2 "story star"; F 2026-11-26): one mark, on
+## the next chapter's start (story_quests.gd's `at`: Kuba's deck, Darek's kerb, Szymek's pontoon).
+## F 2026-12-21 ("the main mission on the map must always be bold, a gold spot; the others
+## different, smaller"): it stays up while a side job runs (the maps draw it quieter in quest
+## focus), and while the chapter itself runs it rides on that run's target (`story_running`,
+## `story_run_at`: the registry's active target), so the main mission is the gold spot at any
+## moment. (F 2026-11-08 had switched the old star off because it pointed away from a quest he had
+## taken; the run's own target is where it points now.) No toast and no edge arrow (main_nudge.gd
+## knows no "story_" step), so it never nags; the full map's goal line names the chapter. A chapter
+## that starts with a call (the opening, the TESŁO) has its friend's place (story_quests.gd `_gold_at`).
+## Facts (story_quests.gd `star_facts`, main.gd): story_next (id, "" when all done), story_n,
+## story_line ([pl, en], title and friend), story_at (Vector2, INF: no place), story_running
+## (bool: the next chapter's first run is under way), story_run_at (Vector2, INF: no target yet).
 static func story(f: Dictionary) -> Dictionary:
 	var id := str(f.get("story_next", ""))
-	if id == "" or id == "tajny":
+	if id == "":
 		return _out("done", 1, "", "", Vector2.INF)
 	var line: Array = f.get("story_line", ["", ""])
 	var at: Vector2 = f.get("story_at", Vector2.INF)
+	if bool(f.get("story_running", false)):
+		at = f.get("story_run_at", Vector2.INF)
 	var n := int(f.get("story_n", 0))
-	return _out("story_" + id, n, str(line[0]), str(line[1]), Vector2.INF if bool(f.get("busy", false)) else at)
+	return _out("story_" + id, n, str(line[0]), str(line[1]), at)
 
 
 ## Polish "zlecenie" for `n`: 1 zlecenie, 2-4 zlecenia (not 12-14), else zleceń.

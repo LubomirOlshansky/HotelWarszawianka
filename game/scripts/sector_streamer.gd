@@ -49,6 +49,8 @@ const EdgeRoadworks := preload("res://scripts/edge_roadworks.gd")
 const Proxies := preload("res://scripts/sector_proxies.gd")
 const IndexPack := preload("res://scripts/index_pack.gd")
 const CityMaps := preload("res://scripts/city_maps.gd")
+const BlockCity := preload("res://scripts/block_city.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const INDEX_SCENE := "res://map/index.res"
 const INDEX_JSON := "res://map/index.json"
 const PROXY_SCENE := "res://map/proxies.scn"
@@ -83,8 +85,11 @@ const JUMP := 60.0
 const AHEAD_EVERY := 4
 
 ## A sector's root got its nodes (before they go into the tree, and again once all are in):
-## main.gd gives them the time of day, the quality's shadows, the fine detail and --exp.
+## Main gives them the time of day and shadows. The map applies detail and experiments at finish.
 signal sector_ready(root: Node3D)
+## A sector must finish synchronously, so both Auto windows break continuity.
+signal blocking_load
+var city_experiments: PackedStringArray = []
 ## The hang crumb (architecture audit C2, 2026-11-30): the main thread has waited STUCK_MS for the
 ## worker (`done` false, once per wait; a GDScript thread cannot be stopped, so the wait goes on),
 ## and, when such a wait ends at last, how long it took (`done` true). play_stats.gd hears it and
@@ -141,10 +146,12 @@ var _focus := Vector3.INF
 var _quitting := false
 ## The main thread waits for the worker (a sector needed at once): no more gates.
 var _rush := false
-## Pieces the worker loads before it waits at the gate: 1, or URGENT_PIECES while a sector in the
+## Pieces the worker loads before it waits at the gate: CALM_PIECES (two since ADR-0053 cut the big
+## meshes in smaller ones: about as many bytes a frame as one was), or URGENT_PIECES while a sector in the
 ## view isn't in yet (its proxy shows: better a busier frame than a longer gap).
-var _pieces_per_frame := 1
-const URGENT_PIECES := 4
+const CALM_PIECES := 2
+const URGENT_PIECES := 6
+var _pieces_per_frame := CALM_PIECES
 ## The loading fix: under the title screen nothing on screen can hitch, so a sector's pieces load
 ## this many a frame (main.gd sets `hurry` while the title shows).
 const HURRY_PIECES := 64
@@ -196,6 +203,11 @@ var _last_tick := 0
 ## Frames where the car's sector or a sector the view needs wasn't in yet, and the forced loads.
 var missing_frames := 0
 var forced := 0
+## The same sector loaded at once this many times, each within AGAIN_FRAMES of the last: it is loaded and dropped in a
+## circle, a whole load a frame (the stadium's test run, 2026-12-27: 20 frames a second on the Samsung A56). An error.
+const AGAIN_FRAMES := 30
+const AGAIN_MOST := 5
+var _again := {}
 var loads := 0
 var unloads := 0
 ## Loop 3d-2b: the most sectors in full detail (or being added) at once, and the loads that waited
@@ -239,7 +251,8 @@ var _kinds := {}
 
 ## Opens the city: the index, the proxies and the sectors round `at` (in full, before the first
 ## frame; the spawn when `at` is INF). Returns the game's data (index.json's).
-func open(world: Node3D, use_prebuilt: bool, building_mat: ShaderMaterial, flat_mat: ShaderMaterial, at: Vector3) -> Dictionary:
+func open(world: Node3D, use_prebuilt: bool, building_mat: ShaderMaterial, flat_mat: ShaderMaterial,
+		at: Vector3, start_position := Callable(), street_geometry_only := false) -> Dictionary:
 	var t0 := Time.get_ticks_msec()
 	prebuilt = use_prebuilt and ResourceLoader.exists(INDEX_SCENE)
 	if prebuilt:
@@ -255,6 +268,14 @@ func open(world: Node3D, use_prebuilt: bool, building_mat: ShaderMaterial, flat_
 	world.add_child(map)
 	if prebuilt:
 		ready_prebuilt(map)
+	map.set_city_experiments(city_experiments)
+	if street_geometry_only and not prebuilt:
+		# The street route rig runs with collision disabled. Its diagnostics read the
+		# same baked index, roadworks and ground/deck heights as the runtime city.
+		load_all = true
+		map.open_maps(keys, CityMaps.SLOTS)
+		IndexPack.pack(map.index_data)
+		return map.index_data
 	for k: Array in map.index_data["sectors"]["keys"]:
 		keys.append(Vector2i(int(k[0]), int(k[1])))
 	# Loop 3d-2b: the baked maps' slots, one per sector in full detail (all of them with --sectors=all).
@@ -307,6 +328,9 @@ func open(world: Node3D, use_prebuilt: bool, building_mat: ShaderMaterial, flat_
 		_proxy[_key_of(c.name)] = c
 	for key in keys:
 		_state[key] = {"s": QUEUED}
+	# The DEV route can choose its exact start once the bake's graph and heights are available.
+	if start_position.is_valid():
+		at = start_position.call(map, map.index_data)
 	if at == Vector3.INF:
 		var spawn: Dictionary = map.index_data.get("spawn", {})
 		at = Vector3(float(spawn.get("x", 0.0)), 0.0, float(spawn.get("z", 0.0)))
@@ -428,6 +452,7 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 		if _state[key]["s"] != IN and (key == car_key or _in_reach(key, car, CAR_REACH)):
 			missing = true
 			forced += 1
+			_count_again(key)
 			_load_now(key)
 			_jump_left = JUMP_FRAMES
 	_clock += get_process_delta_time()
@@ -449,7 +474,8 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 			in_full += 1
 		# Loop 3d-2b: the cheap square tests first, the view's only where they don't decide (the
 		# view tests were most of the streamer's frame once the look-ahead doubled them).
-		var near := _in_reach(key, focus, LOAD_REACH)
+		# The car's own too (loaded above): it can be far from the focus (a car put somewhere while a venue off the map has the view).
+		var near: bool = _in_reach(key, focus, LOAD_REACH) or st["s"] == IN and _in_reach(key, car, CAR_REACH)
 		var want := near
 		var keep := near or _in_reach(key, focus, KEEP_REACH)
 		var seen := false
@@ -520,7 +546,7 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 	_jump_left = maxi(_jump_left - 1, 0)
 	var urgent := missing or first_waits or (_thread != null and _state.has(_task_key) \
 			and float(_state[_task_key].get("prio", FIRST_REST)) < FIRST_REST)
-	_pieces_per_frame = HURRY_PIECES if hurry else (URGENT_PIECES if urgent else 1)
+	_pieces_per_frame = HURRY_PIECES if hurry else (URGENT_PIECES if urgent else CALM_PIECES)
 	_check_abort(first_waits)
 	max_loaded = maxi(max_loaded, in_full)
 	var t1 := Time.get_ticks_usec()
@@ -536,6 +562,15 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 	if log and t2 - t0 > BUDGET_USEC:
 		print("stream: frame %d took %.2f ms (the tests %.2f, loading and adding %.2f)" % [frame, (t2 - t0) / 1000.0,
 				(t1 - t0) / 1000.0, (t2 - t1) / 1000.0])
+
+
+## The car's sector had to be loaded at once: again and again is a circle, said once.
+func _count_again(key: Vector2i) -> void:
+	var last: Array = _again.get(key, [-AGAIN_FRAMES - 1, 0])
+	var n: int = int(last[1]) + 1 if frame - int(last[0]) <= AGAIN_FRAMES else 0
+	_again[key] = [frame, n]
+	if n == AGAIN_MOST:
+		push_error("sectors: %s is loaded and dropped in a circle (the car stands in it, the view's focus is elsewhere)" % MapBuilder.sector_name(key))
 
 
 ## Loop 3d-2b: lets the worker load its next piece (once a frame, when it waits for it).
@@ -805,6 +840,8 @@ func _make(key: Vector2i) -> void:
 		# Loop 3d-2b: on the worker, the sector's pieces first, one a frame (held here until the
 		# scene, which refers to them by path, has them from the cache).
 		var held: Array[Resource] = []
+		if Tiers.blocks:
+			_take_blocks(key, held)
 		if gate_pieces and OS.get_thread_caller_id() != OS.get_main_thread_id():
 			for n in int(map.sector_pieces.get(key, 0)):
 				if _quitting or _abort:
@@ -822,6 +859,26 @@ func _make(key: Vector2i) -> void:
 		_task_t[2] = Time.get_ticks_usec()
 	else:
 		_task_root = map.build_sector(key, false, false)
+	if Tiers.blocks and _task_root != null:
+		BlockCity.convert(_task_root, map.building_material)
+
+
+## The Blocks level (tiers.gd): the houses' baked blocks (block_city.gd `piece_path`) under the paths of the meshes
+## they stand for, so the sector's scene picks them up and the detailed ones are never read.
+func _take_blocks(key: Vector2i, held: Array[Resource]) -> void:
+	for n in int(map.sector_pieces.get(key, 0)):
+		if _quitting or _abort:
+			return
+		var path := BlockCity.piece_path(_piece_path(key, n))
+		if not ResourceLoader.exists(path):
+			continue
+		var baked := ResourceLoader.load(path)
+		if baked != null:
+			var blocks := BlockCity.unpack(baked)
+			blocks.take_over_path(_piece_path(key, n))
+			held.append(blocks)
+		if gate_pieces and OS.get_thread_caller_id() != OS.get_main_thread_id():
+			_wait_gate()
 
 
 ## --stream-log: the worker's load and instantiate times, and the slowest frame (update to update)
@@ -962,6 +1019,7 @@ func _start_adding(key: Vector2i, root: Node3D) -> void:
 	var t := Time.get_ticks_usec()
 	_worked = true
 	root.visible = false
+	map.show_xmas_in(root)
 	sector_ready.emit(root)
 	# Loop 3d-2b: its slices of the baked maps go into a map slot first, one map a step.
 	var slices: Array = root.get_meta("map_slices", [])
@@ -971,6 +1029,11 @@ func _start_adding(key: Vector2i, root: Node3D) -> void:
 	for c in root.get_children():
 		root.remove_child(c)
 		_drop_owner(c)
+		# A saved automatic name ("@MultiMeshInstance3D@2988") can be given again to a node added here in
+		# play. The engine does not look, and the sector forgets the first one: a row of parked cars
+		# stayed in the city after its sector had gone (check_offer_pairs.gd found it).
+		if str(c.name).begins_with("@"):
+			c.name = "part_%d" % queue.size()
 		queue.append(c)
 	# Colliders first: the car may be about to need them.
 	queue.sort_custom(func(a: Node, b: Node) -> bool: return a is StaticBody3D and not b is StaticBody3D)
@@ -1071,7 +1134,9 @@ func _finish(key: Vector2i) -> void:
 	if _window_max > 0:
 		load_frame_ms.append(_window_max / 1000.0)
 	_window_max = 0
+	map.show_xmas_in(root)  # again: a switch misses the pieces that wait in the queue
 	sector_ready.emit(root)
+	map.apply_sector_detail(root)
 	if log:
 		print("stream: frame %d in %s, %.2f ms on the main thread (slowest node %.2f: %s), %.0f ms after it was wanted" % [
 				frame, root.name, float(st["ms"]), float(st.get("worst", 0.0)), st.get("worst_node", "-"),
@@ -1096,6 +1161,7 @@ func _load_now(key: Vector2i) -> void:
 	var st: Dictionary = _state[key]
 	if st["s"] == IN:
 		return
+	blocking_load.emit()
 	var t := Time.get_ticks_usec()
 	_worked = true
 	if st["s"] != ADDING:
@@ -1218,13 +1284,6 @@ func _view_box(cam: Camera3D) -> void:
 	if lo.x <= hi.x:
 		_view_rect = Rect2(lo, hi - lo)
 		_view_ok = true
-
-
-## The loading fix: whether the sector's square, grown by `grow`, meets `rect`.
-func _square_meets(key: Vector2i, grow: float, rect: Rect2) -> bool:
-	var x0 := key.x * SECTOR - grow
-	var z0 := key.y * SECTOR - grow
-	return x0 < rect.end.x and x0 + SECTOR + 2.0 * grow > rect.position.x and z0 < rect.end.y and z0 + SECTOR + 2.0 * grow > rect.position.y
 
 
 ## The west-sectors fix (2026-11-01): the views a look at a new target will show (camera_shots.gd:

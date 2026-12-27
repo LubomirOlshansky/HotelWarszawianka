@@ -4,7 +4,8 @@ all read the same data.
 
 Usage: imported by tools/bake_osm.py (`add_structures(out, map_dir)` on the finished map file,
 before it is written). Standalone, on a baked map: python3 -I tools/bake_structures.py [MAP_DIR]
-prints what it would place (nothing is written).
+prints what it would place (nothing is written); `--clear-cycle-piers [MAP_DIR]` re-seats only
+the piers standing on a ground cycle path (written; a second run changes nothing).
 
 What it adds to the map file:
 - `decks.piers` (R5): the boxes under the decks. A pier candidate stands every PIER_STEP metres
@@ -48,6 +49,7 @@ PIER_WIDE_KINDS = ("motorway", "trunk", "primary", "secondary", "tertiary")
 PIER_PROPS = (("lamps", 2, 0.5), ("signals", 3, 0.5), ("benches", 3, 1.2), ("bins", 3, 0.7), ("bikes", 3, 1.2),
               ("columns", 3, 1.3), ("shelters", 3, 2.6), ("parked", 4, 2.8), ("trees3d", 6, 0.7))
 PIER_ALONG = 1.6       # a pier's thickness along the deck
+CYCLE_LABEL = "cycle path"
 PIER_SHARE = 0.6       # its width across: this share of the deck's corridor
 LEG_W = 1.2            # a portal leg: this wide across the deck...
 LEG_REACH = 3.2        # ...standing at most this far past the deck's edge
@@ -97,6 +99,11 @@ class Under:
             put(t, RAIL_HALF, "rail")
         for k in d.get("kerbs", []):
             put(k, 0.0, "kerb")
+        # F 2026-12-11 (Powiśle reel): a pier stood on the cycle path under Most Poniatowskiego
+        # at Kruczkowskiego, 15 map-wide. Ground cycle paths are under the decks too.
+        for c in d.get("paths", []):
+            if c.get("k") == "cycle" and c.get("dk") is None:
+                put(c, float(c.get("w", 2.0)) * 0.5, CYCLE_LABEL)
         for c in d.get("carriage", []):
             q = cr.pairs(c["p"])
             xs, zs = [p[0] for p in q], [p[1] for p in q]
@@ -1306,6 +1313,13 @@ def narrow_decks(m):
     return n
 
 
+def _tube_near_surface(m, x, z):
+    """Whether a tunnel's floor under (x, z) is within MOUTH of the ground (a portal's end), or
+    unknown there: only then do a building's walls over the tube reach its lanes (open_lod2)."""
+    floors = [h for h, _, _ in m.tunnels.at(x, z)]
+    return not floors or m.terrain(x, z) - min(floors) < MOUTH
+
+
 def open_lod2(m):
     """Loop 3b (check_drive.gd): where a LoD2 building's wall stands in a lane's car corridor
     (lane +- 1.1 m: OpenStreetMap's road and GUGiK's outline a metre apart, a pavilion's corner
@@ -1346,8 +1360,13 @@ def open_lod2(m):
                 x, z = a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n
                 # Loop 3e: and where a building over a tunnel (the Copernicus Science Centre over the
                 # Wisłostrada's tubes, a block over W-Z's west end) reaches down into a tube's lanes.
+                # Only where the tube is near the surface (MOUTH, as check_roads C5): a wall's solid
+                # starts 1 m under the ground, so a car in a tube 5+ m down never meets it, while
+                # opening it lets the car ON the ground drive through the house (F, 2026-12-20,
+                # the houses by Plac Zamkowy over the W-Z tunnel: three houses, no walls at all).
                 if any(cr.seg_dist2(x, z, la, lb) < 1.1 ** 2 for la, lb in lanes.at(x, z)) or \
-                        any(cr.seg_dist2(x, z, la, lb) < (DRIVE_HALF + 0.3) ** 2 for la, lb in tube.at(x, z)):
+                        (any(cr.seg_dist2(x, z, la, lb) < (DRIVE_HALF + 0.3) ** 2 for la, lb in tube.at(x, z))
+                         and _tube_near_surface(m, x, z)):
                     if not any(math.hypot(x - c[0], z - c[1]) < 1.5 for c in out):
                         out.append([round(x, 2), round(z, 2), 2.5])
     return out
@@ -1723,8 +1742,64 @@ def add_structures(out, map_dir, terrain):
           f"blocked: " + ", ".join(f"{k} {v}" for k, v in sorted(bst["blocked"].items())))
 
 
+def _pier_rect(p):
+    x, z = p["c"]
+    ux, uz = p["d"]
+    across, along = p["s"][0] * 0.5, p["s"][1] * 0.5
+    return [(x + ux * u - uz * v, z + uz * u + ux * v) for u, v in
+            ((-along, -across), (along, -across), (along, across), (-along, across))]
+
+
+def _on_cycle(p, under):
+    """A pier's footprint within PIER_PAD of a ground cycle path."""
+    rect = _pier_rect(p)
+    for cell in {(math.floor(px / 16.0), math.floor(pz / 16.0)) for px, pz in rect}:
+        for a, b, half, label, _it in under.segs.cells.get(cell, ()):
+            if label == CYCLE_LABEL and _seg_rect_dist(rect, a, b) < half + PIER_PAD:
+                return True
+    return False
+
+
+def clear_cycle_piers(d, map_dir, terrain):
+    """On a baked map (no OpenStreetMap download in the cloud): every pier standing on a ground
+    cycle path is replaced by the nearest pier place_piers now finds clear along the same deck
+    (within PIER_SLIDE + 2 m), or left out. Other piers stay as baked. Returns (moved, dropped)."""
+    import check_roads as cr
+    m = cr.Map.from_data(map_dir, d, terrain)
+    under = Under(m)
+    piers = d["decks"]["piers"]
+    bad = [p for p in piers if p["k"] == "pier" and _on_cycle(p, under)]
+    if not bad:
+        return 0, 0
+    fresh, _ = place_piers(m, under)
+    fresh = [p for p in fresh if p["k"] == "pier" and not _on_cycle(p, under)]
+    moved = dropped = 0
+    for p in bad:
+        near = [q for q in fresh if abs(q["d"][0] * p["d"][0] + q["d"][1] * p["d"][1]) > 0.98
+                and math.dist(q["c"], p["c"]) <= PIER_SLIDE + 2.0 and q not in piers]
+        i = piers.index(p)
+        if near:
+            piers[i] = min(near, key=lambda q: math.dist(q["c"], p["c"]))
+            moved += 1
+        else:
+            piers.pop(i)
+            dropped += 1
+    return moved, dropped
+
+
 def main(argv):
     import json
+    if argv and argv[0] == "--clear-cycle-piers":
+        map_dir = argv[1] if len(argv) > 1 else os.path.join(os.path.dirname(TOOLS), "game", "map")
+        path = os.path.join(map_dir, "centrum.json")
+        d = json.load(open(path, encoding="utf-8"))
+        t = json.load(open(os.path.join(map_dir, "terrain.json")))
+        moved, dropped = clear_cycle_piers(d, map_dir, t)
+        print(f"piers on cycle paths: {moved} moved along their deck, {dropped} left out")
+        if moved or dropped:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(d, f, ensure_ascii=False, separators=(",", ":"))
+        return 0
     map_dir = argv[0] if argv else os.path.join(os.path.dirname(TOOLS), "game", "map")
     d = json.load(open(os.path.join(map_dir, "centrum.json"), encoding="utf-8"))
     t = json.load(open(os.path.join(map_dir, "terrain.json")))

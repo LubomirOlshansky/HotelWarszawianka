@@ -75,12 +75,28 @@ const NOW := "now"
 const MOVING := ["rival"]
 
 
+## The NOW row of `run`, an activity that names itself (activity.gd `quest_name`).
+static func run_entry(run: Node, flying: bool) -> Dictionary:
+	var name: Array = run.quest_name()
+	var at: Vector3 = run.target_position()
+	return entry("now", "now", Line.HELI if flying else Line.CAR, "Teraz · %s" % name[0], "Now · %s" % name[1],
+			Vector2(at.x, at.z) if at != Vector3.INF else Vector2.INF, run.target_colour(), NOW)
+
+
 ## A quest for the list: `id` unique, `group` (kebab, sloik, cassette...), its line, its name
 ## [pl, en], its place (map x, z; Vector2.INF for a request) and colour, and `action` for a request
 ## ("ride", "call", "peacock"; NOW for the quest under way; "" for a place to drive or fly to).
 static func entry(id: String, group: String, line: int, pl: String, en: String, at: Vector2, colour: Color,
 		action := "") -> Dictionary:
 	return {"id": id, "group": group, "line": line, "pl": pl, "en": en, "at": at, "colour": colour, "action": action}
+
+
+## The same job-place entry for QUESTS and the phone, so each stand keeps its map identity.
+static func place_entry(place: Dictionary) -> Dictionary:
+	var group := str(place["group"])
+	var at: Vector2 = place["at"]
+	var names: Array = place["name"]
+	return entry("%s_%.0f_%.0f" % [group, at.x, at.y], group, Line.CAR, str(names[0]), str(names[1]), at, place["colour"])
 
 
 ## The compass point (0 north .. 7 north-west) of `to` seen from `from` (map +x east, -z north).
@@ -154,11 +170,33 @@ static func _story_rows(entries: Array, from: Vector2, most: int) -> Array:
 	return out.slice(0, maxi(most, STORY_ROWS) if most == MAX_ROWS else most)
 
 
-## True when the vehicle at `at` has reached the quest pin `pin` (an entry; {} never).
-static func pin_reached(pin: Dictionary, at: Vector2) -> bool:
-	if pin.is_empty() or pin.get("at", Vector2.INF) == Vector2.INF:
+## True when the vehicle at `at` has reached the quest pin `pin` (an entry; {} never). A car place
+## (a kebab stand, a garage) is reached only on the ground: flown over in the helicopter it stays
+## pinned. A taken food order waits for the stand's order card instead (main.gd `_show_target`).
+static func pin_reached(pin: Dictionary, at: Vector2, flying := false) -> bool:
+	if pin.is_empty() or bool(pin.get("order", false)) or pin.get("at", Vector2.INF) == Vector2.INF:
+		return false
+	if flying and int(pin.get("line", Line.CAR)) == Line.CAR:
 		return false
 	return at.distance_to(pin["at"]) <= PIN_REACH
+
+
+## True when the quest pin `pin` shows its arrow and map target for a player who is `flying`: a place
+## the player picked shows in both vehicles, whatever its line (`shows` is for what is on offer, not
+## for what was taken). F's playtest 2026-12-10: a GŁODNO order taken in the helicopter lit no arrow
+## and no route, because the pin was a car quest and car quests hid in the air.
+static func pin_shows(pin: Dictionary, _flying: bool) -> bool:
+	return not pin.is_empty() and pin.get("at", Vector2.INF) != Vector2.INF
+
+
+## A taken order (the phone's GŁODNO TAKE: an entry with "order") holds the offers and calls for at
+## most this many seconds (map_track.gd `order_on`); then the order's route goes too.
+const ORDER_HOLD := 300.0
+
+
+## True while the pin `pin`, an order taken `age` seconds ago, still holds the other offers.
+static func order_holds(pin: Dictionary, age: float) -> bool:
+	return bool(pin.get("order", false)) and pin.get("at", Vector2.INF) != Vector2.INF and age >= 0.0 and age < ORDER_HOLD
 
 
 ## G12b: the pad's pick after a D-pad step `dir` (+1 down, -1 up) from row `sel` (-1: none yet) on
@@ -180,16 +218,6 @@ static func pad_move(sel: int, count: int, dir: int) -> int:
 ## step, Collection after the first find. While something runs only Now shows (as the tab did).
 ## full_map.gd draws `sections`; the rivals' chips and the collection's line come with it.
 
-## The sections, in the order the list shows them.
-const SECTIONS := ["now", "steps", "town", "rivals", "friends", "collection"]
-const SECTION_TITLES := {
-	"now": ["TERAZ", "NOW"],
-	"steps": ["PIERWSZE KROKI", "FIRST STEPS"],
-	"rivals": ["RYWALE", "RIVALS"],
-	"town": ["W MIEŚCIE", "AROUND TOWN"],
-	"friends": ["ZNAJOMI", "FRIENDS"],
-	"collection": ["KOLEKCJA", "COLLECTION"],
-}
 ## The First steps left that the list shows (the critique: two or three, not seven).
 const STEPS_SHOWN := 3
 ## Around town's rows at most: one per kind of job, nearest first.

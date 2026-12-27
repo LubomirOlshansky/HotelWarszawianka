@@ -5,7 +5,8 @@ extends SceneTree
 ## big round screen-door of half-drawn roofs, because the ghost opened whenever a roof on the
 ## camera's side was near the car on screen. Cases on a fake roof grid (4 m cells, as
 ## map_builder.gd's), the camera at the game's 30 degrees: an open street, a block in front, a block
-## behind, a block beside the street, the opening's timing, and main.gd's wiring.
+## behind, a block beside the street, the opening's timing, and main.gd's wiring. Since 19 Dec also tree
+## crowns (`crowned`, `crown_shown`): a crown over the car opens the leaves' hole and not the ghost.
 ##   godot --headless --path game --script res://tools/check_ghost_gate.gd
 
 const FollowCamera := preload("res://scripts/follow_camera.gd")
@@ -26,6 +27,16 @@ class Roofs extends Fakes.FlatMap:
 			if Rect2(i * 4.0, j * 4.0, 4.0, 4.0).intersects(r):
 				top = maxf(top, float(b[1]))
 		return top
+
+	## Tree crowns (map_builder.gd `crown_covers`): [centre on x, z, radius, base, top].
+	var crowns: Array = []
+
+	func crown_covers(x: float, y: float, z: float) -> bool:
+		var cell := Vector2(floorf(x / 4.0) * 4.0 + 2.0, floorf(z / 4.0) * 4.0 + 2.0)
+		for c: Array in crowns:
+			if cell.distance_to(c[0]) <= float(c[1]) and y >= float(c[2]) and y <= float(c[3]):
+				return true
+		return false
 
 
 var _problems := 0
@@ -98,7 +109,9 @@ func _init() -> void:
 
 	# The wiring: the ghost's radius and the see-through hole both go through the gate.
 	var main := FileAccess.get_file_as_string("res://scripts/main.gd")
-	_expect(main.contains("* fcam.ghost_gate(map, cam.global_transform.basis, pos, flying,"), "main.gd's see-through hole goes through the gate, on the map's roof grid")
+	_expect(main.contains("* fcam.ghost_gate(map, cam.global_transform.basis, seen, flying,"), "main.gd's see-through hole goes through the gate, on the map's roof grid")
+	# `seen` is the car, or the people of a quest's picture: hole, gate and ghost must all take the same point.
+	_expect(main.contains("var seen := activities.shown(pos)") and main.contains("affine_inverse() * (seen + ") and main.contains("_update_ghost(seen, car_view, peek)"), "main.gd opens the gate, the hole and the ghost at one point")
 	_expect(main.contains("settings.ghost_scale * fcam.gate_shown()"), "main.gd's ghost radius goes through the gate")
 	# The per-frame gate on a camera at 30 degrees: shut over an open street, open behind a block.
 	var fc := FollowCamera.new()
@@ -145,6 +158,68 @@ func _init() -> void:
 	var inc := FileAccess.get_file_as_string("res://shaders/ghost.gdshaderinc")
 	_expect(inc.contains("mix(car_view.xy, peek_view.xy, ghost_along(view_xy))") and inc.contains("mix(occluder.xy, peek_view.zw, ghost_along(view_xy))"), "ghost.gdshaderinc sweeps the window and its near-side test to the peek")
 	_expect(main.contains("m.set_shader_parameter(\"peek_view\", peek_view)"), "main.gd sets the peek on the ghosted materials")
+
+	# `shows` (the pavement scenes wait for it): a street point behind a block is seen only inside the
+	# window round the car, in the open everywhere, and never under a crown.
+	var fs := FollowCamera.new()
+	roofs.blocks = [[Rect2(-200.0, 8.0, 400.0, 34.0), 18.0]]
+	_expect(fs.shows(roofs, basis, 40.0, car, car + Vector3(9.0, 0.0, 0.0), 1.0), "shows: 9 m along the street, in the window")
+	_expect(not fs.shows(roofs, basis, 40.0, car, car + Vector3(24.0, 0.0, 0.0), 1.0), "shows: not 24 m along it, behind the roofs")
+	_expect(not fs.shows(roofs, basis, 40.0, car, car + Vector3(9.0, 0.0, 0.0), 0.0), "shows: not with the window switched off")
+	fs.peek_off = Vector3(12.0, 0.0, 0.0)
+	_expect(fs.shows(roofs, basis, 40.0, car, car + Vector3(24.0, 0.0, 0.0), 1.0), "shows: the forward peek reaches it")
+	fs.peek_off = Vector3.ZERO
+	roofs.blocks = []
+	_expect(fs.shows(roofs, basis, 40.0, car, car + Vector3(24.0, 0.0, 0.0), 1.0), "shows: an open street is seen all along")
+	roofs.crowns = [[Vector2(car.x + 24.0, car.z + 2.0), 7.0, 4.0, 16.0]]
+	_expect(not fs.shows(roofs, basis, 40.0, car, car + Vector3(24.0, 0.0, 0.0), 1.0), "shows: not under a crown")
+	roofs.crowns = []
+	for number: Array in [["0.74, 0.84", (0.74 + 0.84) * 0.5, FollowCamera.WINDOW_RIM], ["occlusion_lift = 0.2", 0.2, FollowCamera.WINDOW_LIFT],
+			["occlusion_up = 1.35", 1.35, FollowCamera.WINDOW_UP]]:
+		_expect(inc.contains(number[0]) and is_equal_approx(number[1], number[2]), "shows and the shader agree on the window (%s)" % number[0])
+
+	# F 2026-12-19 (a build 20 tester: "driving through the Powiśle park the big crowns hide the car;
+	# make them see-through like the buildings"): a crown between the camera and the car opens the
+	# leaves' hole (`crown_shown`) and never the buildings' window (`ghost_gate`'s share).
+	var park := Roofs.new()
+	park.crowns = [[Vector2(2.0, 4.0), 7.0, 4.0, 16.0]]
+	_expect(FollowCamera.crowned(park, points, back), "a big crown over the car hides it")
+	_expect(not FollowCamera.covered(park, points, back), "a crown is no roof: the buildings' window stays shut")
+	park.crowns = [[Vector2(2.0, -18.0), 7.0, 4.0, 16.0]]
+	_expect(not FollowCamera.crowned(park, points, back), "a crown behind the car doesn't hide it")
+	park.crowns = [[Vector2(22.0, 2.0), 6.0, 4.0, 16.0]]
+	_expect(not FollowCamera.crowned(park, points, back), "a crown beside the road doesn't hide a car on it")
+	park.crowns = [[Vector2(2.0, 4.0), 7.0, 30.0, 40.0]]
+	_expect(not FollowCamera.crowned(park, points, back), "a crown high over the line of sight doesn't hide the car")
+	var bare := Fakes.FlatMap.new()
+	_expect(not FollowCamera.crowned(bare, points, back), "a map without a crown grid has no crowns")
+	bare.free()
+	park.crowns = [[Vector2(2.0, 4.0), 7.0, 4.0, 16.0]]
+	var ft := FollowCamera.new()
+	for i in 60:
+		shown = ft.ghost_gate(park, basis, car, false, false, dt)
+	_expect(shown == 0.0 and ft.crown_shown() == 1.0, "under a crown: the leaves open (%.2f), the buildings don't (%.2f)" % [ft.crown_shown(), shown])
+	park.crowns = []
+	var t_shut := 0.0
+	while ft.crown_shown() > 0.0 and t_shut < 3.0:
+		ft.ghost_gate(park, basis, car, false, false, dt)
+		t_shut += dt
+	_expect(ft.crown_shown() == 0.0 and t_shut >= FollowCamera.GATE_HOLD, "out from under it the leaves close again after the hold (%.2f s)" % t_shut)
+	# Behind a block the leaves open with the buildings (a car behind a block and its trees).
+	var fb := FollowCamera.new()
+	park.blocks = [[Rect2(-20.0, 8.0, 50.0, 34.0), 18.0]]
+	for i in 60:
+		fb.ghost_gate(park, basis, car, false, false, dt)
+	_expect(fb.crown_shown() == 1.0, "the buildings' window opens the leaves too")
+	# The wiring: the leaves take the crowns' hole, the parked cars and panels keep the buildings';
+	# the map marks its crowns on both city paths (the runtime's roofs-only pass, the prebuilt bake).
+	_expect(main.contains("var leaf_hole := hole_size * fcam.crown_shown()") and main.contains("(leaf_hole if m == map.leaf_material else hole) * 0.8"), "main.gd gives the leaves the crowns' hole")
+	var builder := FileAccess.get_file_as_string("res://scripts/map_builder.gd")
+	_expect(builder.contains("\tif not _in_sector or _merge:\n\t\t_mark_crowns()\n\tif roofs_only:\n\t\treturn"), "map_builder.gd marks the crowns before a roofs-only build returns")
+	_expect(builder.contains("@export_storage var _crown := PackedByteArray()"), "the crown grid is saved in the prebuilt index")
+	var bake := FileAccess.get_file_as_string("res://tools/bake_city.gd")
+	_expect(bake.contains("&\"_crown\""), "bake_city.gd checks the prebuilt index holds the crown grid")
+	park.free()
 	none.free()
 	roofs.free()
 

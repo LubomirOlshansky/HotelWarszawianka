@@ -7,6 +7,7 @@ Usage:
           [--bins=DIR] [--blocks] [--prs] [--only=a,b] [--text-packs] [--map=CENTRUM.json]
           (--map draws another map under the dots, such as one still in a pull request)
     python3 -I tools/model_tracker.py --guard[=DIR]    # exit 1 when the built site holds refs/, keys or home paths
+    python3 -I tools/model_tracker.py --shader         # compile the viewer's port of building.gdshader (glslang)
     any of them takes --sites=PATH (a list export_sites.gd --list wrote) instead of running Godot for it
 
 F (2026-12-03): "a centralized place: what we modelled, what we planned, the priority, to see the
@@ -57,9 +58,11 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 OUT_MD = os.path.join(ROOT, 'build', 'models', 'TRACKER.md')
 PACK_BYTES = 1 << 20
 # The whole site's GLB packs (audit, 7 Dec: 123 MB once the walls carried the game's UVs): a ceiling the
-# build fails over, so a later change cannot double the site's size unnoticed.
-MAX_GLB_BYTES = 140_000_000
-REPO_URL = 'https://github.com/LubomirOlshansky/AroundWarsaw/blob/main/'
+# build fails over, so a later change cannot double the site's size unnoticed. Raised from 140 MB on 24 Dec
+# on purpose: new models had reached 154.5 MB and the site stopped updating. A page loads only the ~1 MB
+# pack of the model it shows.
+MAX_GLB_BYTES = 220_000_000
+REPO_URL = 'https://github.com/LubomirOlshansky/HotelWarszawianka/blob/main/'
 
 STATUS = [  # key, label, colour (the map dots and chips)
     ('done', 'Done', '#2e9e5b'),
@@ -913,8 +916,12 @@ def game_shader():
             out.append('const %s %s = %s;' % (typ, name, val))
             continue
         out.append(ln)
-    glsl = ('#define TIME uTime\n#define PI 3.14159265359\n#define TAU 6.28318530718\n' + NIGHT_UNIFORMS
-            + '\n'.join(vin) + '\nvec3 nW;\nvec3 ALBEDO;\nvec3 EMISSION;\nfloat ROUGHNESS;\nfloat SPECULAR;\nfloat METALLIC;\n'
+    # The viewer uses the legacy glass path, like its previous glass_mode default of zero.
+    glsl = ('#define BUILDING_LITE\n#define TIME uTime\n#define PI 3.14159265359\n#define TAU 6.28318530718\n' + NIGHT_UNIFORMS
+            + '\n'.join(vin) + '\nvec3 nW;\n'
+            # The game's world-normal varying is the viewer's nW everywhere, helper functions too (palace_night
+            # reads it outside fragment(), #1622: the viewer shader stopped compiling on 16 Dec).
+            + '#define world_n nW\nvec3 ALBEDO;\nvec3 EMISSION;\nfloat ROUGHNESS;\nfloat SPECULAR;\nfloat METALLIC;\n'
             + 'vec2 city_light_at(vec2 xz) { return vec2(0.0); }\n'
             + '\n'.join(out) + '\nvoid game_surface() {\n\tEMISSION = vec3(0.0);' + frag_body + '\n}\n')
     # Names Godot's shader language allows but GLSL ES reserves.
@@ -922,6 +929,16 @@ def game_shader():
                   r'double|class|union|enum|this|interface|external|template|cast|namespace|using|goto|typedef|sizeof|asm|'
                   r'inline|noinline|volatile|public|static|extern|superp|unsigned|subroutine)\b', r'\1_', glsl)
     return {'frag': re.sub(r'\n\s*\n', '\n', glsl), 'vout': '\n'.join(vout), 'vset': ' '.join(vset)}
+
+
+def viewer_html():
+    """tools/model_viewer.html with the ported building shader filled in (no Godot needed)."""
+    with open(os.path.join(ROOT, 'tools', 'model_viewer.html'), encoding='utf-8') as f:
+        html = f.read()
+    gs = game_shader()
+    for mark, text in (('/*GAME_SHADER*/', gs['frag']), ('/*GAME_VARYINGS*/', gs['vout']), ('/*GAME_VARYINGS_SET*/', gs['vset'])):
+        html = html.replace(mark, text.replace('\\', '\\\\').replace('`', ''))
+    return html
 
 
 def check_viewer_shader(html):
@@ -1070,11 +1087,7 @@ def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False, map_path=''):
         r['area'] = round(sum(sites[k]['w'] * sites[k]['d'] for k in r['keys'] if k in sites))
     with open(os.path.join(out_dir, 'data.json'), 'w', encoding='utf-8') as f:
         json.dump(payload, f, ensure_ascii=False, separators=(',', ':'))
-    with open(os.path.join(ROOT, 'tools', 'model_viewer.html'), encoding='utf-8') as f:
-        html = f.read()
-    gs = game_shader()
-    for mark, text in (('/*GAME_SHADER*/', gs['frag']), ('/*GAME_VARYINGS*/', gs['vout']), ('/*GAME_VARYINGS_SET*/', gs['vset'])):
-        html = html.replace(mark, text.replace('\\', '\\\\').replace('`', ''))
+    html = viewer_html()
     bad = check_viewer_shader(html)
     if bad:
         raise SystemExit('model_tracker: the viewer\'s port of building.gdshader does not compile as WebGL2:\n' + bad)
@@ -1102,6 +1115,15 @@ def main(argv):
             print('  ' + x)
         print('model_tracker guard: %s' % ('%d leak(s)' % len(leaks) if leaks else 'OK'))
         return 1 if leaks else 0
+    if 'shader' in opts:
+        # The viewer's shader port alone (no Godot, ~1 s): a building.gdshader edit the port cannot carry
+        # fails the pull request's quick job, not the nightly deploy days later (week review, 20 Dec).
+        bad = check_viewer_shader(viewer_html())
+        if bad is None:
+            print('viewer shader: SKIP (glslangValidator missing: apt-get install glslang-tools)')
+            return 1 if os.environ.get('CI') else 0
+        print('viewer shader: ' + ('FAIL\n' + bad if bad else 'OK (building.gdshader port compiles as WebGL2)'))
+        return 1 if bad else 0
     t = build(opts.get('sites'))
     text = write_md(t)
     probs = coverage(t)

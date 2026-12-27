@@ -519,12 +519,12 @@ def append_missing_lines(src, dst):
 
 ## Google imagery stays in the working copy that fetched it (model-from-photos skill: Google's terms
 ## limit storing it; it is deleted when the model is accepted), so `push` never copies these folders
-## or the reference-versus-model sheets that hold it.
+## or the reference-versus-model sheets that hold it (`*_vs_refs.png`, `*_sides.png`).
 LOCAL_ONLY = ("streetview", "3dtiles")
 
 
 def local_only(name):
-    return name in LOCAL_ONLY or name.endswith("_vs_refs.png")
+    return name in LOCAL_ONLY or name.endswith(("_vs_refs.png", "_sides.png"))
 
 
 def sync_tree(src, dst, force, st, label, push=False):
@@ -751,11 +751,13 @@ def selftest():
         touch(os.path.join(repo, "alpha", "streetview", "p_h000.jpg"))
         touch(os.path.join(repo, "alpha", "3dtiles", "alpha_top.png"))
         touch(os.path.join(repo, "alpha", "alpha_vs_refs.png"))
+        touch(os.path.join(repo, "alpha", "alpha_sides.png"))
         run("push", "alpha", *common)
         check(not os.path.exists(os.path.join(store, "alpha", "streetview"))
               and not os.path.exists(os.path.join(store, "alpha", "3dtiles"))
-              and not os.path.exists(os.path.join(store, "alpha", "alpha_vs_refs.png")),
-              "push leaves streetview/, 3dtiles/ and the compare sheet local")
+              and not os.path.exists(os.path.join(store, "alpha", "alpha_vs_refs.png"))
+              and not os.path.exists(os.path.join(store, "alpha", "alpha_sides.png")),
+              "push leaves streetview/, 3dtiles/ and the compare and sides sheets local")
         # SOURCES.md append, both ways, never deleting
         touch(os.path.join(repo, "alpha", "SOURCES.md"), text="line two\nmac line\n")
         code, out, _ = run("push", "alpha", *common)

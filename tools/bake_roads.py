@@ -27,6 +27,8 @@ import json
 import math
 import os
 
+import signal_bindings
+
 LANE_WIDTH = {"motorway": 3.5, "trunk": 3.5, "primary": 3.25, "secondary": 3.25, "tertiary": 3.0,
               "unclassified": 3.0, "residential": 3.0, "living_street": 2.75, "service": 2.75}
 BIKE_LANE = 1.5
@@ -3160,8 +3162,7 @@ class Roadbed:
         middle of a junction (32 poles stood in a lane, 37 more on the asphalt). Each pole on
         the ground's asphalt (not on an island or a median) moves to the nearest spot within
         POLE_REACH that is off the asphalt by POLE_CLEAR (the pavement, an island, a median),
-        clear of tram tracks; else it stays. Signals keep their order (the lane graph's `poles`
-        refer to them by index)."""
+        clear of tram tracks; else it stays. Signal source records follow these moves."""
         lv = -1
         meds = Polys([q for m in self.medians if m["dk"] == lv
                       for s4 in [m["s"]] for i in range(0, len(s4) - 7, 4)
@@ -3199,11 +3200,12 @@ class Roadbed:
         for key, stride in (("lamps", 2), ("signals", 3)):
             v = extras.get(key, [])
             keep = []
+            old_signals = []
             for k in range(0, len(v) - stride + 1, stride):
                 p = place(v[k], v[k + 1])
                 if p is not None and p == (v[k], v[k + 1]):
                     # Loop 3d-1: nothing free within POLE_REACH (a lamp mapped in the middle of a
-                    # wide junction): a signal (the graph's `poles` refer to it by index) looks
+                    # wide junction): a signal looks
                     # POLE_FAR out; a lamp is left out (in the demo box 9 poles had no spot).
                     p = place(v[k], v[k + 1], POLE_FAR) if key == "signals" else None
                     if key == "lamps":
@@ -3213,10 +3215,14 @@ class Roadbed:
                         stuck += 1
                         p = None
                 if p is not None:
-                    v[k], v[k + 1] = p
                     moved += 1
-                keep.extend(v[k:k + stride])
-            extras[key] = keep
+                if key == "signals":
+                    old_signals.append(v[k:k + stride])
+                keep.extend(v[k:k + stride] if p is None else (*p, *v[k + 2:k + stride]))
+            if key == "signals":
+                signal_bindings.replace_signals(extras, keep, old_signals)
+            else:
+                extras[key] = keep
         print(f"roadbed: {moved} lamps and signal poles moved off the asphalt, {dropped} lamps with no spot off it "
               f"left out, {stuck} signal poles left (map review B, loop 3d-1)")
 

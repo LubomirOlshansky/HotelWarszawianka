@@ -411,6 +411,32 @@ func ring() -> bool:
 	for i in routes.size():
 		if String(routes[i]["id"]) == force_route:
 			route = i
+	return _ring_group()
+
+
+func inbox_details() -> Dictionary:
+	if group < 0 or route < 0:
+		return {}
+	return {"group": _group().get("id", ""), "route": routes[route]["id"]}
+
+
+func ring_from_inbox(entry: Dictionary) -> bool:
+	if phase != Phase.IDLE:
+		return false
+	var group_id := str(entry.get("group", ""))
+	var route_id := str(entry.get("route", ""))
+	if group_id == "" or route_id == "":
+		return false
+	var saved_group := groups.find_custom(func(g: Dictionary) -> bool: return g.get("id") == group_id)
+	var saved_route := routes.find_custom(func(r: Dictionary) -> bool: return r.get("id") == route_id)
+	if saved_group < 0 or saved_route < 0:
+		return false
+	group = saved_group
+	route = saved_route
+	return _ring_group()
+
+
+func _ring_group() -> bool:
 	_log("call: %s, route %s" % [_group().get("id", ""), routes[route]["id"]])
 	return super.ring()
 
@@ -441,8 +467,7 @@ func _offer_card() -> Dictionary:
 		body_en += " Then a kebab at Kemal's!"
 	var n := _group_name()
 	_log("offer: pickup at %d,%d, clock %s" % [roundi(pickup["at"].x), roundi(pickup["at"].z), t])
-	return {"title": [String(n[0]), String(n[1])], "body": [body_pl, body_en], "face": String(n[1]),
-			"buttons": ["JEDZIEMY!|LET'S GO", "NIE DZIŚ|NOT TONIGHT"]}
+	return {"title": [String(n[0]), String(n[1])], "body": [body_pl, body_en], "face": String(n[1])}
 
 
 ## A kerb for the group to wait at, PICK_FROM..PICK_TO m from the player (wider if none).
@@ -457,11 +482,11 @@ func _find_pickup() -> bool:
 
 func _refused(timed_out: bool) -> void:
 	if timed_out:
-		hud.toast("Nieodebrane połączenie: %s" % _group_name()[0], "Missed call: %s" % _group_name()[1])
+		hud.toast("Nieodebrane: %s" % _group_name()[0], "Missed call: %s" % _group_name()[1])
 	elif phase == Phase.RING:
 		hud.toast("Odrzucono. Pojadą tramwajem. Głośno.", "Declined. They'll take the tram. Loudly.")
 	else:
-		hud.toast("„Trudno! Zamówimy kogoś z aplikacji. On na pewno nie zna barów.”", "\"Fine! We'll get someone off the app. He won't know the bars.\"")
+		hud.toast("„Trudno! Weźmiemy kogoś z aplikacji.”", "\"Fine! We'll get someone off the app.\"")
 
 
 # --- the crawl ----------------------------------------------------------------------------------
@@ -627,7 +652,7 @@ func _result(made: bool, kebab := "", kp: Array = [0, 0]) -> void:
 	last_pay = {"zl": p[0], "respect": p[1], "done": done, "total": total, "mood": roundi(mood), "on_time": made,
 			"kebab_zl": int(kp[0])}
 	if wallet != null and p[0] > 0:
-		wallet.pay(p[0], p[1], "crawl")
+		pay_result(p[0], p[1], "crawl")
 	clear_target()
 	hide_status()
 	stage = Stage.RESULT

@@ -15,9 +15,10 @@ extends SceneTree
 ##   pill     the real HUD's context button (PT-23): POMOC DROGOWA takes it from the ride app's
 ##            ŁUBER (up whenever a ride could be taken) and from KASETA, never from a rescue
 ##            call; ŁUBER can't take it back while the offer is up, and can once it goes
-##   call     PT-60, stuck_offer.gd on the real HUD: a stalled car's POMOC DROGOWA takes the button
-##            from a ringing call (the ranks above stay), WEZWANIE comes back when the offer goes
-##            and when it is pressed; with no call ringing the button is left free
+##   call     PT-60, stuck_offer.gd on the real HUD: a stalled car gets POMOC DROGOWA with a rescue
+##            call ringing, and the button is left free when the offer goes or is pressed; since the
+##            one offer slot (F 2026-12-10) no offer is ever put on the button: missions.gd never
+##            calls show_pill, and stuck_offer.gd never puts WEZWANIE back
 ## Exits 1 on a problem.
 ##
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/check_stuck_offer.gd
@@ -35,6 +36,7 @@ var _car: CharacterBody3D
 var _problems := 0
 var _due_at := -1.0
 var _due_in_pause := false
+var _mid_pen: Array = []
 ## The backoff run: how far apart the car's positions got (m), so the run shows it really backed off.
 var _span := 0.0
 var _min_z := 0.0
@@ -46,6 +48,7 @@ func _initialize() -> void:
 	_tests = [
 		["pen", 10.0, "pen", func(_t: float) -> Array: return [1.0, false, false]],
 		["pen_mid", 10.0, "pen", func(_t: float) -> Array: return [1.0, false, false]],
+		["pen_mid2", 10.0, "pen", func(_t: float) -> Array: return [1.0, false, false]],
 		["open", 14.0, "", func(_t: float) -> Array: return [0.6, false, false]],
 		["idle", 14.5, "pen", func(t: float) -> Array: return [1.0 if t < 5.0 or t >= 10.0 else 0.0, false, false]],
 		["parked", 10.0, "pen", func(_t: float) -> Array: return [0.0, true, true]],
@@ -114,6 +117,8 @@ func _start() -> void:
 	_car = Car.new()
 	if String(_tests[_i][0]).ends_with("_mid"):
 		_car.collide = &"mid"
+	elif String(_tests[_i][0]).ends_with("_mid2"):
+		_car.collide = &"mid2"
 	_world.add_child(_car)
 	_car.global_position = Vector3.ZERO
 
@@ -123,9 +128,15 @@ func _finish() -> void:
 	var ok := true
 	var note := ""
 	match name:
-		"pen", "pen_mid":
+		"pen", "pen_mid", "pen_mid2":
 			ok = _due_at >= 0.0 and _due_at <= Car.STALL_TIME + 1.0
 			note = "due at %.1f s" % _due_at if _due_at >= 0.0 else "never due"
+			var result := [_due_at, _span, _car.stalled, _car.global_transform, _car.vel]
+			if name == "pen_mid":
+				_mid_pen = result
+			elif name == "pen_mid2":
+				ok = ok and result == _mid_pen
+				note += ", matches Mid" if ok else ", differs from Mid"
 		"open":
 			ok = _due_at < 0.0
 			note = "drove %.0f m, stalled %.1f s at the end" % [_car.global_position.length(), _car.stalled]
@@ -179,7 +190,7 @@ func _pill_ranks() -> void:
 	fails.append_array(_every_owner_ranked(hud.PILL_RANK))
 	if not (hud.pill_outranks("drag", "call") and hud.pill_outranks("drag_shift", "call")):
 		fails.append("a rescue call can take START DRAG / ⬆ BIEG away in the middle of a race")
-	for low: String in ["boat", "tapczan", "chairs"]:
+	for low: String in ["boat", "tapczan", "chairs", "race_spot"]:
 		if not hud.pill_outranks("unstuck", low) or not hud.pill_outranks("call", low):
 			fails.append("the tow or a rescue call can't take the button from %s" % low)
 	hud.queue_free()
@@ -188,11 +199,32 @@ func _pill_ranks() -> void:
 	print("  %-7s %s  %s" % ["pill", "ok  " if fails.is_empty() else "FAIL", "; ".join(fails) if not fails.is_empty() else "ranks hold"])
 
 
+## The owners that a show_pill's third argument can stand for: a word in quotes; a constant of the file; or a variable
+## that starts as a constant and that scripts which extend the file set to their own word (closed_race.gd, rally.gd).
+func _owners(arg: String, src: String, file: String) -> Array[String]:
+	if arg.begins_with("\""):
+		return [arg.trim_prefix("\"").trim_suffix("\"")]
+	var out: Array[String] = []
+	var starts := RegEx.create_from_string("(?m)^var %s := (\\w+)$" % arg).search(src)
+	var c := RegEx.create_from_string("const %s := \"([^\"]+)\"" % (starts.get_string(1) if starts != null else arg)).search(src)
+	out.append(c.get_string(1) if c != null else "?" + arg)
+	if starts != null:
+		var sets := RegEx.create_from_string("(?m)^\\t+%s = \"([^\"]+)\"" % arg)
+		for f: String in DirAccess.get_files_at("res://scripts"):
+			if not f.ends_with(".gd"):
+				continue
+			var heir := FileAccess.get_file_as_string("res://scripts/" + f)
+			if heir.contains("extends \"res://scripts/%s\"" % file):
+				for m: RegExMatch in sets.search_all(heir):
+					out.append(m.get_string(1))
+	return out
+
+
 ## F 2026-12-03 review: every owner that puts up the context button has a rank (an unranked one
 ## ranked as a call by accident, so the tow and calls could not take the pub door's or the marina's
 ## button, and START DRAG could be taken by a call). The sources are read: each show_pill's owner (a
-## two-argument call is "call"; a constant name is looked up in that file). Also Ivan's secret "+ hold"
-## call must wait for a free line (shisha.gd `ring`).
+## two-argument call is "call"; a name is looked up by `_owners`). Also Stas's call (the shisha
+## night's reel ring) must wait for a free line (shisha.gd `ring`).
 func _every_owner_ranked(rank: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var call := RegEx.create_from_string("show_pill\\(([^\\n]*)\\)")
@@ -204,24 +236,18 @@ func _every_owner_ranked(rank: Dictionary) -> Array[String]:
 		var src := FileAccess.get_file_as_string("res://scripts/" + f)
 		for m: RegExMatch in call.search_all(src):
 			var args := _split_args(m.get_string(1))
-			var owner := "call"
-			if args.size() >= 3:
-				owner = args[2].strip_edges()
-				if owner.begins_with("\""):
-					owner = owner.trim_prefix("\"").trim_suffix("\"")
-				else:
-					var c := RegEx.create_from_string("const %s := \"([^\"]+)\"" % owner).search(src)
-					owner = c.get_string(1) if c != null else "?" + owner
 			seen += 1
-			if not rank.has(owner):
+			for owner: String in _owners(args[2].strip_edges(), src, f) if args.size() >= 3 else (["call"] as Array[String]):
+				if rank.has(owner):
+					continue
 				out.append("%s puts up the context button as '%s', which has no PILL_RANK" % [f, owner])
-	if seen < 9:
+	if seen < 7:
 		out.append("only %d show_pill calls found: the scan is broken" % seen)
 	var sh_src := FileAccess.get_file_as_string("res://scripts/shisha.gd")
 	var at := sh_src.find("\nfunc ring(")
 	var body := sh_src.substr(at, sh_src.find("\nfunc ", at + 10) - at) if at >= 0 else ""
 	if not (body.contains("hud.call_showing()") and body.contains("hud.pill_shown(\"call\")")):
-		out.append("Ivan's secret + hold rings over another call (shisha.gd ring)")
+		out.append("Stas's shisha call rings over another call (shisha.gd ring)")
 	return out
 
 
@@ -255,27 +281,34 @@ func _call_part() -> void:
 	root.add_child(car)
 	var offer := StuckOffer.new(hud)
 	var fails: Array[String] = []
-	hud.show_pill("WEZWANIE", "rescue call")
+	# A real rescue call ringing in the call card (missions.gd `_show_ring`'s show_call), not a flag.
+	hud.show_call("Dyspozytor 112|Dispatch 112", "Wezwanie ratunkowe.", Color.RED, "A rescue call.")
+	if not hud.call_showing():
+		fails.append("the test call card did not show")
 	car.stalled = Car.STALL_TIME + 0.5
-	offer.frame(true, car, true, 1)
+	offer.frame(true, car, 1)
 	if not hud.pill_shown("unstuck"):
-		fails.append("a stalled car got no POMOC DROGOWA over a ringing call")
+		fails.append("a stalled car got no POMOC DROGOWA with a call ringing")
 	car.stalled = 0.0
-	offer.frame(false, car, true, 2)
-	if not hud.pill_shown("call"):
-		fails.append("WEZWANIE did not come back when the offer went")
-	car.stalled = Car.STALL_TIME + 0.5
-	offer.frame(true, car, true, 3)
-	offer.pressed(true)
-	if not hud.pill_shown("call"):
-		fails.append("WEZWANIE did not come back after the tow was pressed")
-	hud.hide_pill()
-	offer.frame(true, car, false, 4)
-	offer.pressed(false)
+	offer.frame(false, car, 2)
 	if not hud.pill_free():
-		fails.append("the button was not left free after a tow with no call")
+		fails.append("the button was not left free when the offer went (a call ringing)")
+	car.stalled = Car.STALL_TIME + 0.5
+	offer.frame(true, car, 3)
+	if not hud.press_pill():
+		fails.append("POMOC DROGOWA could not be pressed with a call ringing")
+	offer.pressed()
+	if not hud.pill_free():
+		fails.append("the button was not left free after the tow was pressed (a call ringing)")
+	if not hud.call_showing():
+		fails.append("pressing the tow took the ringing call card down")
+	# One offer slot (F 2026-12-10): no offer on the context button, only actions.
+	for f: String in ["missions.gd", "stuck_offer.gd"]:
+		var src := FileAccess.get_file_as_string("res://scripts/" + f)
+		if src.contains("show_pill(\"WEZWANIE\"") or (f == "missions.gd" and src.contains("show_pill(")):
+			fails.append("%s puts the rescue call on the context button again (it rings in the call card)" % f)
 	car.queue_free()
 	hud.queue_free()
 	if not fails.is_empty():
 		_problems += 1
-	print("  %-7s %s  %s" % ["call", "ok  " if fails.is_empty() else "FAIL", "; ".join(fails) if not fails.is_empty() else "the tow takes a ringing call's button and gives it back"])
+	print("  %-7s %s  %s" % ["call", "ok  " if fails.is_empty() else "FAIL", "; ".join(fails) if not fails.is_empty() else "the tow with a call ringing; no offer on the button"])

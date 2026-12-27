@@ -62,6 +62,14 @@ The drawn ground is deliberately not the asked ground (`_drawn_corner_raw`): it 
 terrain)` (raised approaches are drawn by their own sides, `_build_fill_sides`), 0.1 m lower under a
 lowering profile (`SET_SINK`), and a sunken ring grown by a sub-cell diagonal; sub-cells are 0.5 m
 (59 `SUNKEN` entries), 1 m or 2 m (the cut), propagated across shared edges against cracks.
+Since 2026-12-11 a `SUNKEN` entry may be `raise` (the Bella Wiślana quay, `bella_quay_top`): its floor wins
+over the grid where it is higher too (`_fill_base`, `sunk_raised`), the drawn ground stays the grid's
+under it (no sub-cells; its site's slab hides it), and a ground fill lies on the raised floor only where a
+whole triangle is on it (`_emit_draped`). Guard: `game/tools/check_quay_walls.gd`. A `water` entry
+(`quay_water_*`, v7 of the Pawilon reel) is the river's floor at a quay wall's foot: flat at the river's
+level from the wall out to where the grid reaches it, so the water laid on the drawn ground lies flat to
+the wall (the 10 m grid's bank stood up to 5.4 m out of it); `in_quay_water` tells the sites nothing stands
+there. The Bella Wiślana wall has no lower quay under it (F, 2026-12-11).
 
 ## 3. What the critique changed (Fable, 2026-12-03)
 

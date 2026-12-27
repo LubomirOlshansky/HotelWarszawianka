@@ -10,7 +10,10 @@ lie under DECK_JOIN (6 m, map_builder.gd) apart. Two places came out wrong:
             a way, 6-6.5 m apart, so the open pit with its tracks showed between them. Each piece gets
             a wider join reach (`j`, map_builder.gd `_deck_gaps`): the pieces' slabs meet half way
             across the gaps and the whole stretch is one deck from mouth to mouth, and the guard rails mapped
-            along each carriageway go (kerbs stay). No ground, rails or lane graph change.
+            along each carriageway go (kerbs stay). No ground, rails or lane graph change. v9 (build 20):
+            a slab end gets its apron only where a ground way meets it (a mapped footway's stub on the
+            slab's edge held the ground 10 m out over the tracks); the aprons are rebuilt on every apply.
+            The tracks under it are a covered way (trains.gd COVERED).
   "dedeck"  Żelazna: the way is tagged bridge, but it runs over the cross-city tunnel's roof just east
             of its west mouth, on solid ground (the grid stands within 0.2 m of the deck). The deck
             floated there with wing walls, parapets and a slab's dark side. The deck, its piers and
@@ -45,9 +48,14 @@ import math
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 TOOLS = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, TOOLS)
+import signal_bindings  # noqa: E402
+
 KEY = "rail_covers"
-VERSION = 8
+VERSION = 9
 
 # One entry a place. "at" is a map point on the deck: the place's deck group (`decks.pieces[].g`, `dk` on
 # the things on it) is the one with a piece within AT_NEAR of it. Not the group's number: a bake with more
@@ -64,6 +72,7 @@ AT_NEAR = 40.0
 APRON_NEAR = 10.0    # an apron this near a removed deck's end goes with it
 APRON = 10.0         # a slab end's apron reaches this far onto the street (bake_structures.APRON)...
 APRON_IN = 4.0       # ...from this far inside the end (bake_structures.APRON_IN)
+MEETS = 0.5          # a slab end meets the street when a ground way's point lies this near it
 KEYS_ON_DECK = ("roads", "paths", "trams", "kerbs", "medians", "guards", "symbols", "markings", "surfaces",
                 "carriage", "lines", "fills")
 
@@ -125,6 +134,32 @@ def _slab(out, c, pieces):
     keep = [q for q in lines if not (q.get("hz") == "deck" and all(
         x0 <= x <= x1 and z0 <= z <= z1 for x, z in _pairs(q["p"])))]
     out["lines"] = keep
+    n_aprons = _slab_aprons(out, c, pieces, (x0, z0, x1, z1))
+    # Street objects the widened slab now covers (object_audit P6 "under a deck"): object_fixes
+    # removes them on a fresh bake, after this pass; on a baked map it is stamped, so they go here.
+    sys.path.insert(0, TOOLS)
+    import object_audit as oa
+    gone = {}
+    for rule, key, idx, kind, x, z, note in oa.audit(out, []):
+        if rule == "P6" and x0 <= x <= x1 and z0 <= z <= z1 and key in oa.STRIDE:
+            gone.setdefault(key, set()).add(idx)
+    for key, ids in gone.items():
+        st, lst = oa.STRIDE[key], out.get(key, [])
+        kept = [lst[i:i + st] for i in range(0, len(lst) - st + 1, st) if i // st not in ids]
+        flat = [v for row in kept for v in row]
+        if key == "signals":
+            signal_bindings.replace_signals(out, flat, kept)
+        else:
+            out[key] = flat
+    return {"pieces": len(pieces), "widened": [list(w) for w in widen], "guards": n_guards,
+            "railings": len(lines) - len(keep), "aprons": n_aprons,
+            "under": sum(len(v) for v in gone.values())}
+
+
+def _slab_aprons(out, c, pieces, box):
+    """The slab's aprons (rebuilt on every apply: a slab already widened keeps its pieces but takes
+    this rule's changes). Returns how many."""
+    x0, z0, x1, z1 = box
     # The slab's ends meet the street on the ground; the widened bands reach past the approaches'
     # corridors, where the cutting's bank dug a notch under the slab's edge and a car beside the
     # carriageway dropped under it (check_drive "under"). An apron per free end, as wide as the
@@ -132,6 +167,8 @@ def _slab(out, c, pieces):
     # and keeps the bank out (map_builder.gd `_near_apron`).
     aprons = [a for a in out.get("aprons", []) if a.get("rc") != c["id"]]
     n_aprons = 0
+    ground = [(x, z) for key in ("roads", "paths", "trams") for w in out.get(key, [])
+              if w.get("dk") is None and _near(w, [(x0, z0, x1, z1)], APRON) for x, z in _pairs(w["p"])]
     for p in pieces:
         pp = _pairs(p["p"])
         if len(pp) < 2:
@@ -143,6 +180,11 @@ def _slab(out, c, pieces):
             ux, uz = (ex - nx) / L, (ez - nz) / L          # outward
             if _held((ex + ux * 1.0, ez + uz * 1.0), pieces, p):
                 continue                                    # a joint with the next piece
+            if not _meets_ground(ground, ex, ez):
+                # Build 20 (F, M4): a mapped footway's stub that ends on the slab's edge over the
+                # cutting meets nothing; its apron held the ground at the street's height 10 m out
+                # over the tracks, the ragged lip at the east mouth.
+                continue
             l, r = (p["r"], p["l"]) if end == 0 else (p["l"], p["r"])
             aprons.append({"p": [round(ex - ux * APRON_IN, 2), round(ez - uz * APRON_IN, 2),
                                  round(ex + ux * APRON, 2), round(ez + uz * APRON, 2)],
@@ -150,20 +192,7 @@ def _slab(out, c, pieces):
                            "i": APRON_IN, "rc": c["id"]})
             n_aprons += 1
     out["aprons"] = aprons
-    # Street objects the widened slab now covers (object_audit P6 "under a deck"): object_fixes
-    # removes them on a fresh bake, after this pass; on a baked map it is stamped, so they go here.
-    sys.path.insert(0, TOOLS)
-    import object_audit as oa
-    gone = {}
-    for rule, key, idx, kind, x, z, note in oa.audit(out, []):
-        if rule == "P6" and x0 <= x <= x1 and z0 <= z <= z1 and key in oa.STRIDE:
-            gone.setdefault(key, set()).add(idx)
-    for key, ids in gone.items():
-        st, lst = oa.STRIDE[key], out.get(key, [])
-        out[key] = [v for i in range(0, len(lst) - st + 1, st) if i // st not in ids for v in lst[i:i + st]]
-    return {"pieces": len(pieces), "widened": [list(w) for w in widen], "guards": n_guards,
-            "railings": len(lines) - len(keep), "aprons": n_aprons,
-            "under": sum(len(v) for v in gone.values())}
+    return n_aprons
 
 
 def _level(out, c, pieces):
@@ -300,8 +329,12 @@ def apply(out, map_dir=None, force=False):
         prev = old.get("covers", {}).get(c["id"])
         if c["kind"] == "slab" and prev and all(p.get("st") == 1 for p in pieces):
             # Already one slab: widening again would widen it again (a new cover bumps the stamp).
-            rec["covers"][c["id"]] = prev
-            msgs.append("%s: kept (already one slab)" % c["id"])
+            pts = [q for p in pieces for q in _pairs(p["p"])]
+            pad = max(max(p.get("l", 0), p.get("r", 0)) for p in pieces)
+            box = (min(q[0] for q in pts) - pad, min(q[1] for q in pts) - pad,
+                   max(q[0] for q in pts) + pad, max(q[1] for q in pts) + pad)
+            rec["covers"][c["id"]] = dict(prev, aprons=_slab_aprons(out, c, pieces, box))
+            msgs.append("%s: kept (already one slab), %d aprons" % (c["id"], rec["covers"][c["id"]]["aprons"]))
             continue
         if c["kind"] == "slab":
             info = _slab(out, c, pieces)
@@ -336,6 +369,12 @@ def check(out, map_dir=None):
             if low is None or low - c["floor"] < c["min_air"]:
                 bad.append("%s: the deck at %s sags to %s over a floor at %s" % (c["id"], c["at"], low, c["floor"]))
     return bad
+
+
+def _meets_ground(ground, x, z):
+    """Whether a ground way (not on a deck) has a point within MEETS of (x, z): the slab's end meets
+    the street there."""
+    return any(math.hypot(gx - x, gz - z) <= MEETS for gx, gz in ground)
 
 
 def _held(q, ps, skip):
@@ -456,6 +495,9 @@ def main(argv):
         return 0
     msg = apply(out, map_dir, "--force" in argv)
     print("rail_covers: " + msg)
+    signal_bindings.apply(out)
+    import bake_furniture
+    bake_furniture.apply(out, map_dir)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     return 0

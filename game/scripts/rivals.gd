@@ -16,7 +16,7 @@ extends "res://scripts/activity.gd"
 ## director (activities.gd) says whether another activity is on (`free_now`) or a job's request card
 ## is up (`request_up`).
 ##
-## Loop 3h slice 3: the rival ladder (ladder.gd: the order Halina 60 -> Mike 300 zł, each rung opened
+## Loop 3h slice 3: the rival ladder (ladder.gd: the order Janusz 60 -> Mike 300 zł, each rung opened
 ## by the one before and by respect) and the final race "Trzy mosty" (trzy_mosty.gd: the route).
 ## A locked rival still shows the prompt behind it, labelled with what is missing, and flashing
 ## gets a refusal bubble. Each rung's rival races at its own pace. Once the final is open, at
@@ -49,6 +49,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Models := preload("res://scripts/models.gd")
 const Ladder := preload("res://scripts/ladder.gd")
+const PullCurve := preload("res://scripts/pull_curve.gd")
 const TrzyMosty := preload("res://scripts/trzy_mosty.gd")
 const Districts := preload("res://scripts/districts.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
@@ -104,7 +105,7 @@ const FINAL_LINES := {
 }
 
 ## Loop 3h slice 4 (docs/DEMO.md 6.2, 1:30): the guided first race. After the first delivery Pani
-## Halina (the ladder's first rung) rolls up behind the player and flashes (`call_first`); flash
+## Janusz (the ladder's first rung) rolls up behind the player and flashes (`call_first`); flash
 ## back and she races to the Palm (FIRST_FINISH, ~800 m from the Rotunda's side of the centre).
 ## The racer AI rebuild, step 2 (docs/design/race-ai.md 6, 2026-11-10; F three times, last on
 ## 2026-11-09: "she was still going very slow, and like the mob"): she used to pace off the
@@ -135,15 +136,18 @@ const HUMAN_QUIET := 6.0
 const HUMAN_LINES := {
 	"cut": [["Skrótem, kierowniku!", "Shortcut, boss!"], ["Kto zna miasto, ten nie jeździ ulicami!", "Know the city, skip the streets!"]],
 	"cut_zbyszek": [["Ten skrót znam od osiemdziesiątego siódmego!", "Known this shortcut since '87!"], ["Przez plac, szefie, jak za dawnych lat!", "Across the square, chief, like the old days!"]],
-	"cut_halina": [["Babcia zna drogę na bazar na skróty!", "Granny knows the shortcut to the bazaar!"], ["Przepraszam, gołąbki! Babcia się spieszy!", "Sorry, pigeons! Granny's in a hurry!"]],
+	"cut_halina": [["Skrót przez podwórko to nie oszustwo, to wiedza!", "A shortcut through the yard isn't cheating, it's knowledge!"], ["Panie, ja tu jeżdżę od trzydziestu lat!", "Mate, I've been driving here for thirty years!"]],
 	"wrong": [["Nawigacja mówi: zawróć. Mama mówi: jedź prosto!", "Satnav says turn back. Mum says go straight!"], ["To nie ta ulica? Wszystkie tu takie same!", "Wrong street? They all look the same here!"]],
 	"mistake": [["Ups, za szybko!", "Whoops, too fast!"], ["Ten zakręt wczoraj był łagodniejszy!", "That corner was gentler yesterday!"]],
-	"mistake_halina": [["Jezus Maria, ten zakręt!", "Good Lord, that corner!"], ["Za moich czasów zakręty były prostsze!", "In my day the corners were straighter!"]],
+	"mistake_halina": [["Ten zakręt to wina urzędu miasta!", "That corner is the city hall's fault!"], ["Paszat ma zawieszenie z Niemiec, zakręty to nie jego fach!", "The Paszat's suspension is German, corners aren't its job!"]],
 	"block": [["Nie tędy, mordo!", "Not this way, buddy!"], ["Zajęte, mordo, szukaj innej drogi!", "Taken, buddy, find another way!"]],
 	"phone": [["Halo? Nie teraz, jestem na wyścigu… znaczy na callu!", "Hello? Not now, I'm in a race... I mean a call!"]],
 }
 ## The Palm is the finish when it is at most this far by road from her; else an ordinary one.
 const FIRST_FAR := 1600.0
+## The race offered after LATER to Kebabulo's call: this long by road, to the finish nearest the start.
+const NEAR_MIN := 600.0
+const NEAR_MAX := 1400.0
 ## She rolls up from about FIRST_BACK m behind; the prompt waits FIRST_WAIT s for the flash, or
 ## until the player is FIRST_AWAY m from her; she gives up rolling up after FIRST_ROLL s.
 const FIRST_BACK := 45.0
@@ -207,16 +211,16 @@ const RIVALS := [
 			["Wyślę ci podsumowanie mailem. Szef w kopii.", "I'll email you a summary. My boss in CC."]],
 		"lose": [["Na Domaniewskiej nauczyłem się stać w korku, nie jeździć.", "Domaniewska taught me to sit in traffic, not to drive."],
 			["Okej, wrzucam to na retro. Lesson learned.", "Okay, that goes in the retro. Lesson learned."]]},
-	{"name": "Pani Halina", "colour": Color("#86d3b0"), "style": 2, "size": Vector3(1.6, 1.9, 3.4), "stake": 60,
-		"about": "a pensioner who drives far too fast, late for the bazaar",
-		"refuse": ["Dziecko, najpierw obiad, potem wyścigi.", "Kiddo, dinner first, then racing."],
-		"approach": ["Dziecko, nie siedź mi tak na ogonie, babcia się spieszy!", "Kiddo, don't tailgate me, Granny's in a hurry!"],
-		"challenge": [["Spieszę się {pl}. Dogonisz babcię?", "I'm in a hurry {en}. Can you catch Granny?"],
-			["Promocja na ogórki się kończy! Jedziemy {pl}!", "The pickle sale is ending! We're going {en}!"]],
-		"win": [["W moich czasach to się jeździło, a nie wlokło!", "In my day we drove, we didn't crawl!"],
-			["Zjedz coś, dziecko, bo blade jesteś i wolne.", "Eat something, kiddo, you're pale and slow."]],
-		"lose": [["Ech, to przez te nowe progi zwalniające.", "Oh, it's those new speed bumps."],
-			["Dobre dziecko. Masz tu pierogi na drogę.", "Good kid. Here, have some pierogi for the road."]]},
+	{"name": "Janusz z Paszatem", "colour": Color("#9ad84a"), "style": 2, "size": Vector3(1.6, 1.9, 3.4), "stake": 60,
+		"about": "a mullet-and-moustache Janusz in a Paszat TDI imported from Germany, 400,000 km and 'it's running great'",
+		"refuse": ["Nie teraz, sąsiad, silnik się rozgrzewa.", "Not now, neighbour, the engine's warming up."],
+		"approach": ["Panie, mrugnij pan, to się ścigamy do bazaru!", "Mate, flash me and we race to the bazaar!"],
+		"challenge": [["Mój Paszat nie kopci, on się rozgrzewa. Jedziemy {pl}!", "My Paszat doesn't smoke, it warms up. We go {en}!"],
+			["Z Niemiec, od jednego pana, nieklepany. Jedziemy {pl}!", "From Germany, one careful owner, never dented. We go {en}!"]],
+		"win": [["Diesel to jest silnik na wieki, panie!", "A diesel is an engine for the ages, mate!"],
+			["Mówiłem, że jedzie jak nowy. Te 400 tysięcy to literówka.", "Told you it drives like new. The 400,000 is a typo."]],
+		"lose": [["Normalnie, pierwszy raz mi tak szarpnęło. Turbo musi być.", "That's the first time it's jerked like that. Must be the turbo."],
+			["Szacun. Masz tu choinkę zapachową na drogę.", "Respect. Here, have an air freshener for the road."]]},
 	{"name": "Słoik z Radomia", "colour": Color("#ffb05a"), "style": 3, "size": Vector3(2.0, 3.0, 5.2), "stake": 90,
 		"about": "a newcomer from Radom with his mum's jars in the van",
 		"refuse": ["Mama mówi, żebym się nie ścigał z byle kim. Sorry.", "Mum says not to race just anyone. Sorry."],
@@ -288,7 +292,7 @@ var chase_on: Callable = func() -> bool: return false
 ## shows behind one; flashing the lights still starts the race).
 var quiet := false
 ## First10's hold (first10.gd `_hold_offers`): no RACE prompt comes by itself while the first win runs
-## or Kebabulo's first call is not answered (B20-8, F 2026-12-08: Pani Halina's prompt popped up right
+## or Kebabulo's first call is not answered (B20-8, F 2026-12-08: Janusz z Paszatem's prompt popped up right
 ## after the first delivery, before his call). Her guided roll-ups (`call_first`) and a call-out are
 ## asked for, so they do not wait.
 var guide_hold := false
@@ -310,6 +314,7 @@ var final_on := false
 ## spot; whether rivals go back to their home areas (a check turns it off); the night switch the
 ## sixth win's card offers (main.gd: the clock to 22:00, the way CZEKAM DO 21:00 does it).
 var called_out := -1
+var call_out_generation := 0
 var _out_t := 0.0
 var _out_pos := Vector3.INF
 var homing := true
@@ -433,6 +438,9 @@ var _nudged := false
 ## `call_first(name, false)`: she stops behind the car held, says her line and waits with no prompt on
 ## screen for the choice card's pick (first10.gd): `first_start` or `first_decline`.
 var _quiet_call := false
+## The race on offer is the short one (`call_first` near), and the finish it was offered with.
+var _first_near := false
+var _near_goal: Dictionary = {}
 ## The result card's NEXT button: the rival it calls out (RIVALS' index, -1: none).
 var _next_rival := -1
 var first_race := false
@@ -466,6 +474,7 @@ func install(ctx: GameCtx) -> bool:
 	tod = ctx.tod  # loop 3h slice 3: the final waits for the night
 	night_now = ctx.night_now  # first hour step 5: the sixth win's NOC
 	graph = ctx.graph as LaneGraph
+	graph.streets_changed.connect(func() -> void: _dist_to.clear())
 	traffic = ctx.traffic as Traffic
 	bubbles = ctx.bubbles
 	car = ctx.car
@@ -527,7 +536,8 @@ func setup(world: Node3D, data := {}) -> void:
 		body.name = "body"
 		node.add_child(body)
 		var mi := MeshInstance3D.new()
-		mi.mesh = Models.rival_mesh(r["style"])
+		var style: int = r["style"]
+		traffic.bind_body_detail(mi, func(rich: bool) -> ArrayMesh: return Models.rival_mesh(style, rich))
 		mi.material_override = Models.material()
 		body.add_child(mi)
 		if r["style"] == 0:
@@ -553,14 +563,15 @@ func setup(world: Node3D, data := {}) -> void:
 			body.add_child(spill)
 		# Headlights and tail lights on the road at night.
 		var beams := MeshInstance3D.new()
-		beams.mesh = Models.headlight_pools((r["size"] as Vector3).z * 0.5)
+		beams.mesh = Models.headlight_pools((r["size"] as Vector3).z * 0.5, 0.6, 13.0, true, 0.42, null, true)
 		beams.material_override = Models.glow_material()
+		beams.set_instance_shader_parameter(&"soft_fan", true)
 		beams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		beams.visible = false
 		beams.add_to_group("night_lights")
 		body.add_child(beams)
 		# Step 6a: its brake lights, indicators and headlight flash (hidden until one is lit).
-		var lamps := RaceSignals.build(r["size"])
+		var lamps := RaceSignals.build(r["size"], Models.rival_signal_anchors(r["style"]))
 		body.add_child(lamps)
 		_bodies.append(body)
 		_signals.append(lamps)
@@ -781,8 +792,7 @@ func final_target() -> Vector3:
 func flash() -> void:
 	if state != State.PROMPT:
 		return
-	# The chip can stay up a moment after the player got busy (a friend walking up, a rescue):
-	# no race on top of another activity.
+	# The slot can be taken before the next prompt tick.
 	if not bool(free_now.call()):
 		return
 	car.flash_lights()
@@ -818,7 +828,7 @@ func start_race(i: int, finish := {}) -> void:
 	_beacon.recolour(RACE_COLOUR)
 	rival = i
 	# Loop 3h slice 4: the rival who rolled up for the guided first race races to the Palm.
-	first_race = i == _caller
+	first_race = finish.is_empty() and i == _caller
 	_caller = -1
 	var d = _drivers[i]
 	if first_race or from_out:
@@ -828,8 +838,8 @@ func start_race(i: int, finish := {}) -> void:
 	_next_rival = -1
 	_rematch = {"i": i, "spot": [d.edge, d.lane, d.s], "car": car.global_transform, "finish": {}}
 	_start_node = graph.e_a[d.edge]
-	_finish = _first_finish() if first_race else finish
-	if not _finish.is_empty() and graph.remaining(_distances(_finish["node"]), d.edge, d.s) > FIRST_FAR:
+	_finish = _first_finish(d) if first_race else finish
+	if first_race and not _finish.is_empty() and graph.remaining(_distances(_finish["node"]), d.edge, d.s) > FIRST_FAR:
 		_finish = {}  # the player is far from the Palm (another stand's order): a nearer finish, the same tuning
 	if _finish.is_empty():
 		_finish = _pick_finish(d)
@@ -844,6 +854,7 @@ func start_race(i: int, finish := {}) -> void:
 	escape_bonus = false
 	state = State.CHALLENGE
 	_stage_t = 0.0
+	race_committed.emit()
 	start()
 	hud.hide_challenge()
 	hud.hide_pill()
@@ -875,6 +886,20 @@ func _pick_finish(d) -> Dictionary:
 	return fits[(_races * 7 + rival * 3) % fits.size()]
 
 
+## The finish nearest `d` in a straight line whose road there is NEAR_MIN to NEAR_MAX m ({}: none).
+func near_finish(d) -> Dictionary:
+	var from := Vector2(d.pos.x, d.pos.z)
+	var best := {}
+	var best_far := INF
+	for f in _finishes:
+		var road := graph.remaining(_distances(f["node"]), d.edge, d.s)
+		var far := Vector2(f["pos"].x, f["pos"].z).distance_to(from)
+		if road >= NEAR_MIN and road <= NEAR_MAX and far < best_far:
+			best = f
+			best_far = far
+	return best
+
+
 ## The roads' own distances to `node` (cached; the race sessions share the cache).
 func _distances(node: int) -> PackedFloat32Array:
 	if not _dist_to.has(node):
@@ -882,7 +907,7 @@ func _distances(node: int) -> PackedFloat32Array:
 	return _dist_to[node]
 
 
-## This race's rung (Ladder.FINAL in the final), whether its rival drives Halina's gentle day
+## This race's rung (Ladder.FINAL in the final), whether its rival drives Janusz's gentle day
 ## (ladder.gd FIRST_RACER: the guided first race, and every race against her until the player has
 ## beaten her once), and how much slower an easier rematch makes it (Ladder.ease_of: the races
 ## the player has lost to this rival in a row, with the player's EASIER on top: Ladder.race_ease), and
@@ -897,7 +922,7 @@ func _tuning() -> Array:
 
 ## A new race session (race_session.gd) on the junctions `legs`, the last the finish with its
 ## circle of RaceSession.FINISH_RADIUS m round `_finish_at()`, and rival `rival` its one racer:
-## this race's rung (`_tuning`: Halina's gentle day drives ladder.gd FIRST_RACER, an easier rematch
+## this race's rung (`_tuning`: Janusz's gentle day drives ladder.gd FIRST_RACER, an easier rematch
 ## is eased), the race class's top speed (R1: ladder.gd class_top; one class up against a faster car),
 ## the shortcuts its rung knows.
 func _new_session(legs: PackedInt32Array) -> void:
@@ -980,8 +1005,8 @@ func _route_tick(dt: float) -> void:
 			_route.to_node(int(_finish["node"]), _finish_at(),
 					graph.distances_to(_finish["node"], INF, false, _planner.links(_finish["node"], _ends)), _ends)
 	var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
-	if _route.update(Vector2(car.global_position.x, car.global_position.z), heading, dt):
-		hud.set_minimap_route(_route.points, FINAL_COLOUR if final_on else RACE_COLOUR, "race")
+	if _route.update(Vector2(car.global_position.x, car.global_position.z), heading, dt, car.global_position.y):
+		publish_route(_route.points, target_colour(), "race", _route.ids, target_position())
 
 
 func _route_off() -> void:
@@ -998,7 +1023,7 @@ static func time_gap(gap_m: float, trailing_speed: float) -> float:
 	return absf(gap_m) / maxf(trailing_speed, GAP_FLOOR)
 
 
-## The status line's gap [pl, en]: "Pani Halina 2,4 s za tobą", or level under LEVEL_M m.
+## The status line's gap [pl, en]: "Janusz z Paszatem 2,4 s za tobą", or level under LEVEL_M m.
 static func gap_words(who: String, gap_m: float, seconds: float, first: bool) -> Array:
 	if absf(gap_m) < LEVEL_M:
 		return ["%s: łeb w łeb!" % who, "%s: neck and neck!" % who]
@@ -1046,7 +1071,11 @@ func _speeds(d) -> void:
 ## that loops round a dual carriageway made an 11 m gap read "by 47.1 s"). A player's win reads
 ## the rival's own plan (its seconds to the finish from where it is) when it has one.
 func _finish_margin(won: bool) -> float:
+	if won and _racer.home and RaceSession.recovery_failed(_racer):
+		return 0.0
 	if final_on:
+		if won and _racer.leg == final_route.legs.size() - 1 and _race_session.arrived(_racer):
+			return 0.0  # Seba also arrived on the player's finish frame.
 		return time_gap(_rival_left if won else _player_left, _v_rival if won else _v_player)
 	var goal := Vector2(_finish["pos"].x, _finish["pos"].z)
 	if won:
@@ -1090,7 +1119,7 @@ func _idle_tick(dt: float) -> void:
 	if graph == null:
 		return
 	if _caller >= 0 and (state == State.CRUISE or state == State.PROMPT):
-		_first_call_tick(dt)  # loop 3h slice 4: Halina rolling up for the first race
+		_first_call_tick(dt)  # loop 3h slice 4: Janusz rolling up for the first race
 		return
 	match state:
 		State.CRUISE:
@@ -1103,11 +1132,11 @@ func _idle_tick(dt: float) -> void:
 		State.PROMPT:
 			if not _can_challenge(rival):
 				_lost_sight += dt
-				if _lost_sight > 1.2:
-					state = State.CRUISE
-					hud.hide_challenge()
 			else:
 				_lost_sight = 0.0
+			if _prompt_blocked() or _lost_sight > 1.2:
+				state = State.CRUISE
+				hud.hide_challenge()
 			_out_tick(dt)
 			if state == State.PROMPT:
 				_look_for_start(dt)
@@ -1147,16 +1176,18 @@ func _run_tick(dt: float) -> void:
 			_track(dt)
 			if state == State.RACE:
 				_route_tick(dt)
-				if final_on:
-					_plan_tick()
+				_plan_tick()
+
+
+## The ordinary challenge yields as soon as a higher offer waits or takes the slot.
+func _prompt_blocked() -> bool:
+	return not bool(free_now.call()) or bool(chase_on.call()) or bool(request_up.call()) or bool(outranked.call(-1)) \
+			or (hud != null and hud.cards_up())
 
 
 func _look_for_challenge() -> void:
-	# PT-15: not while another activity of the kit is on, nor over a ride request's card either.
-	if flying or guide_hold or not bool(free_now.call()) or bool(request_up.call()):
+	if flying or guide_hold or _prompt_blocked():
 		return
-	if hud != null and hud.cards_up():
-		return  # no prompt over a result or win card (2026-11-08)
 	if _rest_t > 0.0:
 		return  # The Six: a moment after a race's card
 	for i in _drivers.size():
@@ -1182,7 +1213,7 @@ func _look_for_challenge() -> void:
 ## The Six: within RACE_REACH m in any direction, at the car's height. The old ladder: close
 ## behind the rival (within 15 m, roughly in its lane), both moving.
 func _can_challenge(i: int) -> bool:
-	if flying or not bool(free_now.call()):
+	if flying:
 		return false
 	var d = _drivers[i]
 	var rel := Vector2(d.pos.x - car.global_position.x, d.pos.z - car.global_position.z)
@@ -1231,7 +1262,7 @@ func _go() -> void:
 	_nudge_banner_t = 0.0
 	# F 2026-11-16 (build 11): she no longer waits at the line; she drives off at START! (the
 	# nudge below still tells an idle player to go, `_first_hold` is only that window).
-	# Its rung, Pani Halina's gentle day and an easier rematch (`_tuning`).
+	# Its rung, Janusz z Paszatem's gentle day and an easier rematch (`_tuning`).
 	var tuning := _tuning()
 	var rung: int = tuning[0]
 	var gentle: bool = tuning[1]
@@ -1335,7 +1366,7 @@ func _track(dt: float) -> void:
 		_finish_race(true, "")
 		return
 	_race_session.advance(_race_time)
-	if _racer.home:
+	if _race_session.beat_player(_racer):
 		_finish_race(false, "")
 		return
 	_rank_timer -= dt
@@ -1377,12 +1408,12 @@ func _show_status() -> void:
 	var goal_en: String = _finish["en"]
 	var hint := ["Jedź %s! Różowa strzałka pokaże drogę." % goal_pl, "Drive %s! The pink arrow shows the way." % goal_en]
 	if state == State.RACE:
-		# Beta values (R5): the gap in seconds ("Pani Halina 2,4 s za tobą"); it was metres.
+		# Beta values (R5): the gap in seconds ("Janusz z Paszatem 2,4 s za tobą"); it was metres.
 		var g := gap_words(r["name"], gap, _gap_seconds(first), first)
 		# gap_words can end in "!" ("łeb w łeb!"): no second full stop after it.
 		hint = ["Jedź %s! %s" % [goal_pl, _end_stop(g[0])], "Drive %s! %s" % [goal_en, _end_stop(g[1])]]
 	status("WYŚCIG · " + Lang.pick(goal_pl, goal_en).to_upper(), _clock(_race_time), "%d m" % metres,
-			hint, 0.0, RACE_COLOUR, ("1ST" if first else "2ND") if state == State.RACE else "", {}, state == State.RACE)
+			hint, 0.0, RACE_COLOUR, Lang.place_badge(1 if first else 2, 2) if state == State.RACE else "", {}, state == State.RACE)
 
 
 ## `s` ended with a full stop unless it already ends in "!", "?" or ".".
@@ -1426,8 +1457,9 @@ func _finish_race(won: bool, why: String) -> void:
 	var who: String = r["name"]
 	print("race %s: %s to %s in %.1f s" % ["won" if won else "lost", who, _finish["name"], _race_time])
 	# An easier rematch (ladder.gd `ease_of`): a race driven to its end counts, one given up does not.
-	if ladder != null and why == "":
-		ladder.note_result(Ladder.rung_of(who), won)
+	var rung := Ladder.rung_of(who)
+	if not won and ladder != null and why == "":
+		ladder.note_result(rung, false)
 	if first_race:
 		# Loop 3h slice 4: the guided first race is over (first10.gd's race beat).
 		first_race = false
@@ -1439,7 +1471,7 @@ func _finish_race(won: bool, why: String) -> void:
 		var bonus_pl := ""
 		var bonus_en := ""
 		# R1: a car above the race's class is paid less (a third a class, ladder.gd over_pay).
-		var share := over_pay(Ladder.rung_of(who))
+		var share := over_pay(rung)
 		if share < 1.0:
 			stake = roundi(stake * share)
 			var cut := roundi((1.0 - share) * 100.0)
@@ -1451,26 +1483,15 @@ func _finish_race(won: bool, why: String) -> void:
 			bonus_pl += " · +20 % ZA UCIECZKĘ"
 			bonus_en += " · +20 % FOR THE ESCAPE"
 			print("race: +20 %% for the escape: %d → %d zł" % [base, stake])
-		var record := ""
+		# An old destination record has no known start (Astra B-24).
+		var key := "race:%d:%s" % [_start_node, _finish["name"]]
 		var legacy := -1.0
-		var gain := Ladder.WIN_GAIN
-		if wallet != null:
-			# Astra bug hunt 2026-12-07 B-24: an old destination record has no known start.
-			var key := "race:%d:%s" % [_start_node, _finish["name"]]
-			var best: float = wallet.best_time(key)
-			if best <= 0.0:
-				legacy = wallet.best_time("race:%s" % _finish["name"])
-			if wallet.record(key, _race_time):
-				record = " · new best!" if best > 0.0 else ""
-			else:
-				record = " · best %s" % _clock(best)
-		# Loop 3h slice 3: the ladder's rung beaten (the first time, when it was open). The designer
-		# pass: only that first win gives the full respect; a rematch gives Ladder.REMATCH_GAIN.
-		var rung := Ladder.rung_of(who)
-		var first_win := ladder != null and wallet != null and ladder.win(rung, Districts.today())
-		gain = Ladder.race_gain(rung, first_win or ladder == null)
-		if wallet != null:
-			wallet.pay(stake, gain, "race")
+		if wallet != null and wallet.best_time(key) <= 0.0:
+			legacy = wallet.best_time("race:%s" % _finish["name"])
+		var settlement := _settle_win(rung, stake, key, why == "")
+		var first_win: bool = settlement.first
+		var gain: int = settlement.gain
+		var record: String = settlement.record
 		var prog_pl := ""
 		var prog_en := ""
 		var buttons := PackedStringArray(["OK"])
@@ -1489,7 +1510,7 @@ func _finish_race(won: bool, why: String) -> void:
 						buttons = PackedStringArray(["NIGHT", "OK"])
 						_card_offer = "night"
 				elif rung == 0:
-					# Halina's win: the next rival one tap away (the ladder's data: name, stake).
+					# Janusz's win: the next rival one tap away (the ladder's data: name, stake).
 					var nx := ladder.next_rung()
 					_next_rival = index_of(str(Ladder.RUNGS[nx]["rival"])) if nx < Ladder.RUNGS.size() else -1
 					if _next_rival >= 0:
@@ -1550,6 +1571,27 @@ func _card_pressed(index: int) -> void:
 		night_now.call()
 
 
+## Bank the record, ladder win and its pay together. A rematch pays the smaller respect gain.
+func _settle_win(rung: int, stake: int, key: String, finished: bool) -> Dictionary:
+	if wallet == null:
+		return {"first": false, "gain": Ladder.race_gain(rung, ladder == null), "record": ""}
+	return wallet.settle(func() -> Dictionary:
+		if ladder != null and finished:
+			ladder.note_result(rung, true)
+		var best: float = wallet.best_time(key)
+		var record := ""
+		if wallet.record(key, _race_time):
+			if best > 0.0:
+				record = " · new best!"
+		else:
+			record = " · best %s" % _clock(best)
+		var first := ladder != null and ladder.win(rung, Districts.today())
+		var gain := Ladder.race_gain(rung, first or ladder == null)
+		wallet.pay(stake, gain, "race")
+		return {"first": first, "gain": gain, "record": record}
+	)
+
+
 ## The Six: the last race again: the rival back on its start, the car where it started, the same
 ## finish. False when there is nothing to race again or something else is on.
 func rematch() -> bool:
@@ -1564,9 +1606,7 @@ func rematch() -> bool:
 	if int(spot[0]) < 0:
 		return false
 	traffic.teleport(_drivers[i], int(spot[0]), int(spot[1]), float(spot[2]))
-	car.global_transform = _rematch["car"]
-	car.vel = Vector3.ZERO
-	car.reset_physics_interpolation()
+	car.relocate(_rematch["car"])
 	print("race: a rematch against %s, from the same start" % RIVALS[i]["name"])
 	start_race(i, _rematch["finish"])
 	return true
@@ -1574,12 +1614,16 @@ func rematch() -> bool:
 
 ## The kit's end of a run (its card is already down): cruising again, the rescue calls free.
 func _ended() -> void:
+	if _race_session != null:
+		traffic.use_race_traffic(_race_session, false)
 	state = State.CRUISE
 	_rest_t = PROMPT_REST
 
 
 ## Bumped mid-race (or just bumped): the rival complains.
 func _on_bumped(d) -> void:
+	if traffic.last_bump_own <= Traffic.CollideRules.BUMP_SPEED:
+		return
 	var i := _drivers.find(d)
 	if i < 0 or bubbles.is_talking(_nodes[i]):
 		return
@@ -1639,7 +1683,11 @@ func _update_tags() -> void:
 # --- loop 3h slice 4: the guided first race ------------------------------------------------
 
 ## The Palm's finish (FIRST_FINISH), or {} if the map has none.
-func _first_finish() -> Dictionary:
+func _first_finish(d) -> Dictionary:
+	if _first_near:
+		if _near_goal.is_empty():  # kept, so the race ends where the card said
+			_near_goal = near_finish(d)
+		return _near_goal
 	for f in _finishes:
 		if f["name"] == FIRST_FINISH:
 			return f
@@ -1663,7 +1711,7 @@ func over_pay(rung: int) -> float:
 func player_top() -> float:
 	if car == null or not ("top_mult" in car and "max_speed" in car):
 		return 30.0
-	return float(car.max_speed) * float(car.top_mult)
+	return float(car.cruise_top()) if car.has_method("cruise_top") else float(car.max_speed) * float(car.top_mult)
 
 
 ## 5 times a second in a race, after the session's `rank` set the rival's effort from the time gap
@@ -1794,6 +1842,7 @@ func _cruise(d) -> void:
 	d.accel_factor = 1.3
 	d.race_top = 0.0
 	d.race_accel = 0.0
+	d.race_p = 0.0
 	d.race_brake = 0.0
 	d.race_share = 1.0
 	d.race_effort = 1.0
@@ -1805,13 +1854,14 @@ func _cruise(d) -> void:
 	d.race_rng = null
 
 
-## Loop 3h slice 4: Halina (rival `name`) rolls up behind the player for the guided first race:
+## Loop 3h slice 4: Janusz (rival `name`) rolls up behind the player for the guided first race:
 ## put about FIRST_BACK m back on the player's road (out of sight if it can be), she drives up and
 ## stops behind, flashes and the prompt asks for a flash back. False if a race or a prompt is on,
 ## the rival is unknown or no lane is near the car. `prompt` false (the choice card, first hour
 ## step 3): she stops behind the car held and says her line, with no prompt and no flash back; the
 ## card's START RACE is `first_start`, anything else `first_decline`; `first_stopped` says she is there.
-func call_first(name := "Pani Halina", prompt := true) -> bool:
+## `near`: a short race whose finish stays close (`near_finish`), not the Palm.
+func call_first(name := "Janusz z Paszatem", prompt := true, near := false) -> bool:
 	if state != State.CRUISE or _caller >= 0 or flying:
 		return false
 	var i := -1
@@ -1835,6 +1885,8 @@ func call_first(name := "Pani Halina", prompt := true) -> bool:
 	_call_up = false
 	_nudged = false
 	_quiet_call = not prompt
+	_first_near = near
+	_near_goal = {}
 	rival = i
 	print("first race: %s rolls up %.0f m behind (edge %d)" % [name, FIRST_BACK, spot[0]])
 	return true
@@ -1921,7 +1973,7 @@ static func lane_behind(graph: LaneGraph, e: int, lane: int, s: float, back: flo
 	return [best, mini(lane, graph.e_lanes[best] - 1), maxf(graph.e_s1[best] - left, graph.e_s0[best] + 2.0)]
 
 
-## Every frame while Halina rolls up and waits (a distance and a timer, no scan): she stops behind
+## Every frame while Janusz rolls up and waits (a distance and a timer, no scan): she stops behind
 ## the car, flashes, the prompt waits for the flash back (or she gives up: a job or a rescue
 ## started, the player drove off, the wait ran out).
 func _first_call_tick(dt: float) -> void:
@@ -1952,7 +2004,8 @@ func _first_call_tick(dt: float) -> void:
 				state = State.PROMPT
 				hud.show_challenge("WYŚCIG · %s" % String(r["name"]).to_upper(), r["colour"], "RACE · %s" % String(r["name"]).to_upper(),
 						"Mruga do ciebie! Dotknij albo L", "Flashing you! Tap or L to race")
-			_say(_caller, FIRST_LINES["call"][0], FIRST_LINES["call"][1], 4.0)
+			if not _quiet_call:
+				_say(_caller, FIRST_LINES["call"][0], FIRST_LINES["call"][1], 4.0)
 			print("first race: %s flashed, %s" % [r["name"], "held behind the car for the choice card" if _quiet_call else "waiting for the flash back"])
 		return
 	if _quiet_call and _call_up:
@@ -1993,7 +2046,7 @@ func _first_give_up(say: bool, cool := true) -> void:
 	hud.hide_challenge()
 
 
-## PT-15 (2026-11-03): a prompt is up (a rival's FLASH LIGHTS, or Halina's flash back) or Halina
+## PT-15 (2026-11-03): a prompt is up (a rival's FLASH LIGHTS, or Janusz's flash back) or Janusz
 ## is rolling up for it: rides.gd offers no ride over it.
 func calling() -> bool:
 	return state == State.PROMPT or _caller >= 0
@@ -2004,10 +2057,15 @@ func first_waiting() -> bool:
 	return _caller >= 0
 
 
-## The kit's question (activity.gd `holds_road`): Pani Halina rolls up for the first race, or waits
+## The kit's question (activity.gd `holds_road`): Janusz z Paszatem rolls up for the first race, or waits
 ## behind the car for its flash back or the choice card; no other activity phones over her.
 func holds_road() -> bool:
 	return _caller >= 0
+
+
+## A rival's challenge is the slot's last kind (offer_slot.gd RIVAL): every waiting call goes first.
+func offer_kind() -> OfferSlot.Kind:
+	return OfferSlot.Kind.RIVAL
 
 
 ## The result card shows a NEXT button (the next rival's call-out) now.
@@ -2034,28 +2092,28 @@ func first_start() -> bool:
 	var i := _caller
 	traffic.stop_racing(_drivers[i])
 	_quiet_call = false
-	start_race(i, _first_finish())
+	start_race(i)
 	return true
 
 
-## The choice card's other answers (✕, RIDES, FLY, no answer): she says her parting line and drives
-## off. No 25 s cooldown (`_first_give_up`'s `cool`): the later race intro (`call_first` again) works.
-func first_decline() -> void:
+## Release the staged rival. The side ticket closes quietly when ignored or displaced. `cool`: she leaves the
+## player alone for a while, or her RACE prompt comes up seconds after they chose something else.
+func first_decline(quiet := false, cool := false) -> void:
 	if _caller >= 0:
-		_first_give_up(true, false)
+		_first_give_up(not quiet, cool)
 
 
-## The road distance in metres from the first race's rival (the one rolling up, or Pani Halina where
+## The road distance in metres from the first race's rival (the one rolling up, or Janusz z Paszatem where
 ## she is) to the finish `start_race` will give her: the Palm, or the nearer finish when the player is
 ## far from it. By the lanes (`graph.remaining`), never a straight line; -1 when the map has no graph.
 func first_route_m() -> float:
 	if graph == null or _drivers.is_empty():
 		return -1.0
-	var i := _caller if _caller >= 0 else index_of("Pani Halina")
+	var i := _caller if _caller >= 0 else index_of("Janusz z Paszatem")
 	if i < 0 or i >= _drivers.size():
 		return -1.0
 	var d = _drivers[i]
-	var f := _first_finish()
+	var f := _first_finish(d)
 	var m := INF
 	if not f.is_empty():
 		m = graph.remaining(_distances(f["node"]), d.edge, d.s)
@@ -2173,12 +2231,10 @@ func _home_tick(dt: float) -> void:
 
 
 ## The Six: rival `i` called out from the full map's list waits held on a lane near the car, in the
-## race beacon's ring. Its map point, or INF when it can't now (a race or a prompt on, flying, Halina
+## race beacon's ring. Its map point, or INF when it can't now (a race or a prompt on, flying, Janusz
 ## rolling up, Seba waiting for the final, a rival locked on the old ladder, no lane found).
 func call_out(i: int) -> Vector2:
-	if i < 0 or i >= _drivers.size() or flying or state != State.CRUISE or _caller >= 0:
-		return Vector2.INF
-	if (i == _seba and _seba_waiting) or not rung_open(i):
+	if not _may_call(i):
 		return Vector2.INF
 	end_call_out()
 	var at := car.global_position
@@ -2189,6 +2245,7 @@ func call_out(i: int) -> Vector2:
 	traffic.teleport(d, spot[0], spot[1], spot[2])
 	d.held = true
 	called_out = i
+	call_out_generation += 1
 	_out_t = 0.0
 	var q := graph.point_at(spot[0], spot[2], graph.lane_offset(spot[0], spot[1]))
 	_out_pos = Vector3(q.x, graph.height(spot[0], spot[2]), q.y)
@@ -2197,6 +2254,44 @@ func call_out(i: int) -> Vector2:
 	_beacon.place(_out_pos, CALL_RADIUS - 2.0)
 	print("rivals: %s called out, waits %.0f m away" % [RIVALS[i]["name"], Vector2(q.x - at.x, q.y - at.z).length()])
 	return q
+
+
+## PLAY NOW's START on a race (play_start.gd `go`): the race with rival `i` begins here and now, the rival lined up
+## beside the car, as when the car has driven into the ring of `call_out`. False (and nothing changes) when the
+## rival can't be called now, or the car stands on no lane its way to line up on.
+func start_called(i: int) -> bool:
+	if not _may_call(i) or graph.snap(Vector2(car.global_position.x, car.global_position.z), FIRST_SNAP, _car_heading(), true).is_empty():
+		return false
+	end_call_out()
+	called_out = i
+	call_out_generation += 1
+	print("rivals: %s called out, the race starts here" % RIVALS[i]["name"])
+	hud.hide_challenge()
+	start_race(i)
+	return true
+
+
+## A street rival's challenge that nobody answered goes: the player pressed START on something (play_start.gd).
+func drop_prompt() -> void:
+	if state == State.PROMPT:
+		state = State.CRUISE
+		hud.hide_challenge()
+
+
+## Rival `i` can be called out now (`call_out`, `start_called`).
+func _may_call(i: int) -> bool:
+	if i < 0 or i >= _drivers.size() or flying or state != State.CRUISE or _caller >= 0:
+		return false
+	return not (i == _seba and _seba_waiting) and rung_open(i)
+
+
+## A pin lasts for this call-out, including the ground-level ring's full arrival check.
+func call_out_live(generation: int) -> bool:
+	return called_out >= 0 and generation == call_out_generation
+
+
+func call_out_position() -> Vector3:
+	return _out_pos
 
 
 ## The rival called out goes back to cruising (its ring comes down).
@@ -2330,6 +2425,7 @@ func _marker(on: bool) -> void:
 	_marker_on = on
 	if on:
 		_beacon.recolour(FINAL_COLOUR)
+		_beacon.tall = true  # the main line's own
 		_beacon.place(final_route.start_pos, START_RADIUS - 2.0)
 		# Its mark in the registry's rivals' layer (map_markers.gd, TD-13), as before not drawn: the
 		# main line's star stands at the start.
@@ -2337,6 +2433,7 @@ func _marker(on: bool) -> void:
 				FINAL_COLOUR, 0, "final")
 	else:
 		_beacon.visible = false
+		_beacon.tall = false
 		hud.markers.remove("rivals:final")
 
 
@@ -2360,12 +2457,14 @@ func start_final() -> void:
 	_cp = _start_leg >> 1
 	_ghost_leg = _start_leg
 	_beacon.recolour(FINAL_COLOUR)
+	_beacon.tall = true
 	var d = _drivers[_seba]
 	d.held = true
 	_races += 1
 	escape_bonus = false
 	state = State.CHALLENGE
 	_stage_t = 0.0
+	race_committed.emit()
 	start()
 	hud.hide_challenge()
 	hud.hide_pill()
@@ -2408,24 +2507,11 @@ func _legs_log() -> void:
 
 func _track_final(dt: float) -> void:
 	var d = _drivers[_seba]
-	# Seba (the session) and the ghost move on to their next leg on reaching each target.
-	var was := _racer.leg
-	_race_session.advance(_race_time)
-	if _racer.home:
-		_finish_race(false, "")
-		return
-	if _racer.leg != was and _racer.leg % 2 == 0:
-		print("trzy mosty: %s over %s at %.1f s" % [RIVALS[_seba]["name"], final_route.checkpoints[_racer.leg / 2 - 1]["pl"], _race_time])
-	if _ghost != null and _ghost.arrived and _ghost_leg < final_route.legs.size() - 1:
-		_ghost_leg += 1
-		traffic.race_to(_ghost, final_route.legs[_ghost_leg], _distances(final_route.legs[_ghost_leg]))
-	_rank_timer -= dt
-	if _rank_timer <= 0.0:
-		# 5 Hz: the checkpoint, the finish and who is in front.
-		_rank_timer = 0.2
-		var at := car.global_position
+	# Check the player first every frame, as in a street race. A tie goes to the player.
+	var at := car.global_position
+	if not flying:
 		if _cp < final_route.checkpoints.size():
-			if not flying and final_route.passed(_cp, at):
+			if final_route.passed(_cp, at):
 				print("trzy mosty: checkpoint %d/%d %s at %.1f s" % [_cp + 1, final_route.checkpoints.size(), final_route.checkpoints[_cp]["pl"], _race_time])
 				_cp += 1
 				Access.buzz(40, 0.5)
@@ -2435,10 +2521,24 @@ func _track_final(dt: float) -> void:
 					_beacon.place(final_target(), TrzyMosty.CHECK_RADIUS - 6.0)
 				else:
 					_beacon.place(final_target(), RaceSession.FINISH_RADIUS - 4.0)
-		else:
-			if not flying and RaceSession.home_at(graph, at, final_route.finish["pos"], _ends):
-				_finish_race(true, "")
-				return
+		elif RaceSession.home_at(graph, at, final_route.finish["pos"], _ends):
+			_finish_race(true, "")
+			return
+	# Seba (the session) and the ghost move on to their next leg on reaching each target.
+	var was := _racer.leg
+	_race_session.advance(_race_time)
+	if _race_session.beat_player(_racer):
+		_finish_race(false, "")
+		return
+	if _racer.leg != was and _racer.leg % 2 == 0:
+		print("trzy mosty: %s over %s at %.1f s" % [RIVALS[_seba]["name"], final_route.checkpoints[_racer.leg / 2 - 1]["pl"], _race_time])
+	if _ghost != null and _ghost.arrived and _ghost_leg < final_route.legs.size() - 1:
+		_ghost_leg += 1
+		traffic.race_to(_ghost, final_route.legs[_ghost_leg], _distances(final_route.legs[_ghost_leg]))
+	_rank_timer -= dt
+	if _rank_timer <= 0.0:
+		# 5 Hz: who is in front.
+		_rank_timer = 0.2
 		var j := mini(2 * _cp + 1, final_route.legs.size() - 1)
 		var goal: Vector3 = final_target()
 		_player_left = _remaining_by(_race_session.distances(_racer, j), goal, _final_ends(j)) + _racer.after[j]
@@ -2465,7 +2565,7 @@ func _show_final_status() -> void:
 	if state == State.RACE:
 		hint = gap_words(r["name"], gap, _gap_seconds(first), first)
 	status("%s · TRZY MOSTY" % leg_pl, _clock(_race_time), "%d m" % metres,
-			hint, 0.0, FINAL_COLOUR, ("1ST" if first else "2ND") if state == State.RACE else "", {}, state == State.RACE)
+			hint, 0.0, FINAL_COLOUR, Lang.place_badge(1 if first else 2, 2) if state == State.RACE else "", {}, state == State.RACE)
 
 
 func _finish_final(won: bool, why: String) -> void:
@@ -2480,6 +2580,7 @@ func _finish_final(won: bool, why: String) -> void:
 	hide_status()
 	_beacon.visible = false
 	_beacon.recolour(RACE_COLOUR)
+	_beacon.tall = false
 	var d = _drivers[_seba]
 	_race_log(d, won)
 	var told: Array = _report_told(d, _seba, won, margin) if why == "" else ["", ""]
@@ -2494,24 +2595,17 @@ func _finish_final(won: bool, why: String) -> void:
 	var line: Array = FINAL_LINES["lose" if won else "win"]
 	_say(_seba, line[0], line[1], 5.0)
 	print("trzy mosty %s: %s in %.1f s, %d/3 bridges" % ["won" if won else "lost", who, _race_time, _cp])
-	if ladder != null and why == "":
-		ladder.note_result(Ladder.FINAL, won)
+	if not won and ladder != null and why == "":
+		ladder.note_result(Ladder.FINAL, false)
 	if won:
-		var first := ladder != null and wallet != null and not ladder.final_won()
 		var stake := roundi(Ladder.FINAL_ZL * over_pay(Ladder.FINAL))
-		var gain := Ladder.race_gain(Ladder.FINAL, first or ladder == null)
 		if escape_bonus:
 			stake = roundi(stake * ESCAPE_BONUS)
-		var record := ""
-		if wallet != null:
-			var best: float = wallet.best_time("race:Trzy mosty")
-			if wallet.record("race:Trzy mosty", _race_time):
-				record = " · new best!" if best > 0.0 else ""
-			else:
-				record = " · best %s" % _clock(best)
-			wallet.pay(stake, gain, "race")
-			ladder.win(Ladder.FINAL, Districts.today())
-			_check_ladder()
+		var settlement := _settle_win(Ladder.FINAL, stake, "race:Trzy mosty", why == "")
+		var first: bool = settlement.first
+		var gain: int = settlement.gain
+		var record: String = settlement.record
+		_check_ladder()
 		var total := (" · wallet %s · respect %d" % [_money(wallet.zl), wallet.respect]) if wallet != null else ""
 		var total_pl := (" · w portfelu %s · szacunek %d" % [_money(wallet.zl), wallet.respect]) if wallet != null else ""
 		var record_pl := record.replace("new best!", "nowy rekord!").replace("best", "rekord")
@@ -2565,13 +2659,9 @@ func start_final_now(bridge := 0) -> bool:
 		_ghost_spot = [e, 0, s]
 		var q := graph.point_at(e, s, graph.lane_offset(e, 0))
 		var dir := graph.direction(e, s)
-		car.global_position = Vector3(q.x, graph.height(e, s), q.y)
-		car.rotation.y = atan2(-dir.x, -dir.y)
+		car.relocate(Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.y)), Vector3(q.x, graph.height(e, s), q.y)))
 	else:
-		car.global_position = final_route.start_pos
-		car.rotation.y = final_route.start_yaw
-	car.vel = Vector3.ZERO
-	car.reset_physics_interpolation()
+		car.relocate(Transform3D(Basis(Vector3.UP, final_route.start_yaw), final_route.start_pos))
 	start_final()
 	if e >= 0:
 		traffic.teleport(_drivers[_seba], e, mini(1, graph.e_lanes[e] - 1), s - 12.0)
@@ -2597,10 +2687,7 @@ func put_ahead(i: int, gap := 14.0) -> bool:
 	traffic.teleport(_drivers[i], e, lane, s + gap)
 	var q := graph.point_at(e, s, graph.lane_offset(e, lane))
 	var dir := graph.direction(e, s)
-	car.global_position = Vector3(q.x, graph.height(e, s), q.y)
-	car.rotation.y = atan2(-dir.x, -dir.y)
-	car.vel = Vector3.ZERO
-	car.reset_physics_interpolation()
+	car.relocate(Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.y)), Vector3(q.x, graph.height(e, s), q.y)))
 	return true
 
 
@@ -2636,7 +2723,8 @@ func _start_ghost() -> void:
 		# --ghost-pace=racer: a skilled player, racer mode at the car's own top on the roads.
 		_ghost.speed_factor = 1.8
 		_ghost.race_top = player_top()
-		_ghost.race_accel = 12.0
+		_ghost.race_accel = PullCurve.racer_a0(12.0, 1.0, _ghost.race_top)
+		_ghost.race_p = PullCurve.P
 		_ghost.race_lat = 8.5
 	if final_on:
 		_prepare_final()

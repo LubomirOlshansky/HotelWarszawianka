@@ -20,7 +20,10 @@ extends SceneTree
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
+const RouteLine := preload("res://scripts/route_line.gd")
+const RouteTrack := preload("res://scripts/route_track.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Jobs := preload("res://scripts/jobs.gd")
 
 const DT := 1.0 / 20.0
 const SPEED := 12.0
@@ -38,12 +41,33 @@ const KEMAL := Vector2(-1642, 765)
 const PALM := Vector2(-214, 238)
 const DESKA := Vector2(1474, 985)
 
+## A shallow slope lets the entrance check distinguish lane height from a flat marker.
+class RoadMap extends Fakes.FlatMap:
+	func terrain_height(x: float, _z: float) -> float:
+		return 4.0 + x * 0.001
+
+
+class GuideHud extends Fakes.Hud:
+	var turn_m := -1.0
+	var trip_m := -1.0
+	var exit_hint := 0
+	var junction := Vector2.INF
+	var lane_near := false
+
+	func set_guide(ok: bool, _dir: Vector2, _on_route: bool, road_m: float, _side: int, _then: int, _street: String, exit: int, _dt: float, _jump := false, distance: float = -1.0, _car_screen := Vector2.INF, near_lane := false, turn_at := Vector2.INF, _generation := -1) -> void:
+		turn_m = distance if ok else -1.0
+		trip_m = road_m if ok else -1.0
+		exit_hint = exit if ok else 0
+		junction = turn_at
+		lane_near = near_lane
+
 var problems: Array[String] = []
 var graph: LaneGraph
 ## The buildings' footprints and a grid of them (cell key -> indices).
 var shapes: Array[PackedVector2Array] = []
 var cells := {}
 var rng := RandomNumberGenerator.new()
+var _entrance_sides := {}
 
 
 func _initialize() -> void:
@@ -51,22 +75,36 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_reverse_heading()
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	if not data is Dictionary:
 		print("check_road_arrow: FAIL (no map/centrum.json)")
 		quit(1)
 		return
-	var map := Fakes.FlatMap.new()
+	var map := RoadMap.new()
 	map.roof_level = -INF
 	root.add_child(map)
 	graph = LaneGraph.new(data["graph"], map)
 	_footprints(data["buildings"])
+	_hint_timing(6.0)
+	_hint_timing(20.0)
+	_hint_timing(40.0)
+	_roundabout_exit()
+	_first_delivery_turn(data["pois"], map)
+	_offroad_connector()
+	_blocked_tail()
 	rng.seed = 20261203
 	var runs := [["onz-kemal", ONZ, KEMAL, "follower"], ["onz-kemal", ONZ, KEMAL, "shortcut"], ["onz-kemal", ONZ, KEMAL, "stubborn"],
 			["palm-kemal", PALM, KEMAL, "follower"], ["palm-deska", PALM, DESKA, "follower"], ["palm-kemal", PALM, KEMAL, "shortcut"]]
+	# Guard (13 Dec): the arrow's off-route slew over the flip window must stay under the flip
+	# threshold with its margin, or a calm wanted turn counts as a flip by float rounding (CI only).
+	var slew_deg := rad_to_deg(TargetRoute.SLEW_OFF * TargetRoute.FLIP_S)
+	_expect(slew_deg <= TargetRoute.FLIP_DEG + TargetRoute.FLIP_MARGIN_DEG * 0.5,
+			"the off-route slew (%.1f° in %.1f s) stays clear of the flip threshold" % [slew_deg, TargetRoute.FLIP_S])
 	var lines: Array[String] = []
 	for r: Array in runs:
 		lines.append(_drive(r[0], r[1], r[2], r[3]))
+	_expect(_entrance_sides.has(-1) and _entrance_sides.has(1), "onz-kemal supplies both a road-backed left and right turn")
 	for l in lines:
 		print("check_road_arrow: " + l)
 	map.queue_free()
@@ -76,8 +114,240 @@ func _run() -> void:
 	else:
 		for p in problems:
 			print("check_road_arrow: PROBLEM %s" % p)
-		print("check_road_arrow: FAIL (%d problems)" % problems.size())
+		print("check_road_arrow: FAIL (%d problems; first: %s)" % [problems.size(), problems[0]])
 		quit(1)
+
+
+func _expect(ok: bool, what: String) -> void:
+	if not ok:
+		problems.append(what)
+
+
+## A smoothed travel heading must converge when the car reverses along the same axis.
+func _reverse_heading() -> void:
+	var hud := Fakes.Hud.new()
+	var tr := TargetRoute.new(hud)
+	hud.heading = Vector2.RIGHT
+	tr._car_tick(0.1)
+	for i in 8:
+		hud.car_at += Vector2.RIGHT
+		tr._car_tick(0.1)
+	for i in 8:
+		hud.car_at += Vector2.LEFT
+		tr._car_tick(0.1)
+	_expect(tr._heading().dot(Vector2.LEFT) > 0.9, "reversing on the same axis changes the travel heading")
+	hud.car_at += Vector2.DOWN * 300.0
+	tr._car_tick(0.1)
+	hud.car_at += Vector2.DOWN
+	tr._car_tick(0.1)
+	_expect(tr._heading().dot(Vector2.DOWN) > 0.9, "a tow clears the old travel direction")
+	tr.free()
+	hud.free()
+
+
+## The hint starts within one simulation step of its speed-scaled range, then reaches zero and
+## expires 8 m beyond the corner. The trip still has 200 m to go at that corner.
+func _hint_timing(speed: float) -> void:
+	var hud := GuideHud.new()
+	var tr := TargetRoute.new(hud, graph, Callable(), _screen)
+	var bend := Vector2(120, -30)
+	var corner := Vector2(200, 0)
+	var goal := Vector2(200, 200)
+	var approach := bend.length() + bend.distance_to(corner)
+	hud.heading = bend.normalized()
+	hud.markers.set_target(goal, Color.ORANGE)
+	hud.set_minimap_route(PackedVector2Array([Vector2.ZERO, bend, corner, goal]), Color.RED, "jobs")
+	var first := -1.0
+	var first_straight := 0.0
+	var previous := INF
+	var decreasing := true
+	var s := 0.0
+	while s < approach:
+		hud.car_at = bend.normalized() * s if s < bend.length() else bend.move_toward(corner, s - bend.length())
+		tr.tick(DT)
+		if hud.turn_m >= 0.0:
+			if first < 0.0:
+				first = hud.turn_m
+				first_straight = hud.car_at.distance_to(corner)
+			decreasing = decreasing and hud.turn_m < previous
+			previous = hud.turn_m
+		s += speed * DT
+	var want := clampf(speed * TargetRoute.HINT_S, TargetRoute.HINT_MIN, TargetRoute.HINT_MAX)
+	_expect(absf(first - want) <= speed * DT + 1.0 and decreasing,
+			"at %.0f m/s the hint counts down from %.1f m (want %.0f m)" % [speed, first, want])
+	if speed >= TargetRoute.HINT_MAX / TargetRoute.HINT_S:
+		_expect(first > first_straight + 1.0, "the hint measures the bend in the approach as road distance")
+	hud.car_at = corner
+	tr.tick(DT)
+	_expect(absf(hud.turn_m) < 0.01 and is_equal_approx(hud.trip_m, 200.0) and tr.next_turn().get("at") == corner,
+			"the junction's turn metres reach zero while the trip still has road left")
+	hud.heading = Vector2.DOWN
+	for metres: float in [7.0, 9.0]:
+		hud.car_at = corner + Vector2(0, metres)
+		tr.tick(1.0)
+		_expect(hud.turn_m == (0.0 if metres == 7.0 else -1.0), "the hint expires 8 m beyond the junction (at %.0f m)" % metres)
+		_expect(hud.junction == (corner if metres == 7.0 else Vector2.INF),
+				"the HUD gets the turn's junction until the car clears 8 m past it")
+	tr.free()
+	hud.free()
+
+
+## An activity redraws its route from each new ring position. Once on the ring, each suffix
+## must keep the number of the exit announced at entry, even after passing earlier exits.
+func _roundabout_exit() -> void:
+	var from := graph.snap(ONZ, 80.0, Vector2.ZERO, true)
+	var hud := GuideHud.new()
+	var tr := TargetRoute.new(hud, graph, Callable(), _screen)
+	hud.car_at = graph.point_at(int(from[0]), float(from[2]))
+	hud.heading = graph.direction(int(from[0]), float(from[2]))
+	hud.markers.set_target(KEMAL, Color.ORANGE)
+	tr.line_clear = _clear
+	tr.tick(DT)
+	var route := tr.shown_route()
+	var ids := tr.shown_ids()
+	var track := RouteTrack.new(graph)
+	track.set_route(route, ids)
+	var first := track.next_turn()
+	_expect(first >= 0 and tr.next_turn().get("exit", 0) > 1, "Rondo ONZ has an original exit number greater than one")
+	if first >= 0:
+		var ring: Dictionary = track.turns[first]
+		var number := int(ring["exit"])
+		var entry: Vector2 = ring["junction"]
+		var entrance: Vector3 = tr.next_turn().get("entrance", Vector3.INF)
+		_check_entrance(track, ring, entrance, "onz-kemal roundabout exit")
+		hud.set_minimap_route(route, Color.RED, "jobs", ids)
+		tr.tick(DT)
+		var stable := hud.exit_hint == number
+		for k in range(int(ring["first"]) + 1, int(ring["i"])):
+			if route[k].distance_to(route[k + 1]) < 0.01:
+				continue
+			hud.car_at = route[k]
+			hud.heading = (route[k + 1] - route[k]).normalized()
+			hud.set_minimap_route(route.slice(k), Color.RED, "jobs", ids.slice(k))
+			tr.tick(0.0)
+			var manoeuvre := tr.next_turn()
+			stable = stable and hud.exit_hint == number and manoeuvre.get("at") == entry and manoeuvre.get("dist_m") == 0.0
+			stable = stable and hud.junction == entry and manoeuvre.get("entrance") == entrance
+		_expect(stable, "Rondo ONZ keeps the original entry and exit through the whole ring as the activity redraws its line")
+	tr.free()
+	hud.free()
+
+
+## The world point is on the turn's next lane edge, at that edge's road height, and 4–6 m
+## down the route from the junction where the car enters the selected street.
+func _check_entrance(track: RouteTrack, turn: Dictionary, at: Vector3, label: String) -> void:
+	_expect(at.is_finite(), label + " has a cached entrance")
+	if not at.is_finite():
+		return
+	var k := int(turn["i"])
+	var edge := int(turn.get("exit_edge", track.ids[k + 1]))
+	var p := Vector2(at.x, at.z)
+	var s := graph.project(edge, p)
+	_expect(p.distance_to(graph.point_at(edge, s)) < 0.02 and is_equal_approx(at.y, graph.height(edge, s)),
+			label + " is on the outgoing lane edge at road height")
+	var junction := track.pts[k] if int(turn["exit"]) > 0 else turn["junction"] as Vector2
+	var past := s - graph.project(edge, junction)
+	_expect(past >= 4.0 and past <= 6.0, label + " is 4–6 m inside the outgoing road (%.2f m)" % past)
+
+
+func _first_delivery_turn(pois: Array, map: RoadMap) -> void:
+	var jobs := Jobs.new()
+	jobs.graph = graph
+	jobs.map = map
+	for poi: Dictionary in pois:
+		if poi.get("id") == "n1272611815":
+			jobs._add_first_customer(poi)
+			break
+	var door: Dictionary = jobs._first_customer
+	jobs.free()
+	_expect(not door.is_empty(), "the pavilion has a delivery destination")
+	if door.is_empty():
+		return
+	var ring: Vector3 = door["ring"]
+	var goal := Vector2(ring.x, ring.z)
+	var line := RouteLine.new(graph)
+	line.to_lane(door["edge"], door["s"], goal)
+	var approach := 4965
+	var hud := GuideHud.new()
+	var tr := TargetRoute.new(hud, graph, Callable(), _screen)
+	hud.markers.set_target(goal, Color.ORANGE)
+	for metres: float in [18.0, 14.0, 8.0]:
+		var s: float = graph.e_len[approach] - metres
+		hud.car_at = graph.point_at(approach, s, graph.lane_offset(approach, 0))
+		hud.heading = graph.direction(approach, s)
+		var route := line.candidate(hud.car_at, hud.heading)
+		hud.set_minimap_route(route, Color.RED, "jobs", line.ids)
+		tr.tick(DT)
+		var turn := tr.next_turn()
+		var label := "pavilion at %.0f m" % metres
+		_expect(turn.get("side") == -1 and hud.junction.is_finite(), label + " keeps the left cue and junction dot")
+		if turn.get("side") == -1:
+			_check_entrance(tr._shown, tr._shown.turns[tr._next], turn["entrance"], label)
+			_expect(turn.get("street") == "Świętokrzyska", label + " names Świętokrzyska")
+	var west := 3085
+	hud.car_at = graph.point_at(west, 25.0, graph.lane_offset(west, 0))
+	hud.heading = graph.direction(west, 25.0)
+	var passed := line.candidate(hud.car_at, hud.heading)
+	hud.set_minimap_route(passed, Color.RED, "jobs", line.ids)
+	tr.tick(DT)
+	_expect(tr.next_turn().is_empty() and not hud.junction.is_finite(), "the pavilion crossing cue clears once past it")
+	var straight := 260
+	hud.car_at = graph.point_at(approach, graph.e_len[approach] - 8.0, graph.lane_offset(approach, 0))
+	hud.heading = graph.direction(approach, graph.e_s1[approach])
+	line.to_lane(straight, graph.e_s0[straight] + 20.0)
+	var bypass := line.candidate(hud.car_at, hud.heading)
+	hud.markers.set_target(bypass[-1], Color.ORANGE)
+	hud.set_minimap_route(bypass, Color.RED, "jobs", line.ids)
+	tr.tick(DT)
+	_expect(tr.next_turn().is_empty(), "a route that continues on Marszałkowska clears the pavilion turn")
+	tr.free()
+	hud.free()
+
+
+## A route can contain an open-ground link. Being on that line does not put the car on a lane.
+func _offroad_connector() -> void:
+	var hud := GuideHud.new()
+	var tr := TargetRoute.new(hud, graph, Callable(), _screen)
+	var car := Vector2(-4200.0, -4200.0)
+	var goal := car + Vector2(100.0, 0.0)
+	hud.car_at = car
+	hud.heading = Vector2.RIGHT
+	hud.markers.set_target(goal, Color.WHITE)
+	hud.set_minimap_route(PackedVector2Array([car, goal]), Color.WHITE, "jobs", PackedInt32Array([-1, -1]))
+	tr.tick(DT)
+	_expect(tr.on_route and not hud.lane_near, "an open-ground route segment keeps the edge arrow")
+	tr.free()
+	hud.free()
+
+
+## Force a walk to end at the next node, with a real building between it and the selected tail.
+func _blocked_tail() -> void:
+	var hit := graph.snap(KEMAL, 40.0, Vector2.ZERO, true)
+	var e := int(hit[0])
+	var end := graph.point_at(e, graph.e_len[e])
+	var goal := Vector2.INF
+	for k in 36:
+		var p := end + Vector2.from_angle(TAU * float(k) / 36.0) * 35.0
+		if not _clear(end, p):
+			goal = p
+			break
+	_expect(goal.is_finite(), "the failed road walk fixture has a building blocking its final link")
+	var distances := PackedFloat32Array()
+	distances.resize(graph.node_pos.size())
+	distances.fill(INF)
+	var line := RouteLine.new(graph)
+	line.to_node((graph.e_b[e] + 1) % graph.node_pos.size(), goal, distances)
+	for clear: Callable in [Callable(), _clear]:
+		var route := line.from_lane(e, float(hit[2]), PackedVector2Array(), TargetRoute.UTURN_M, clear)
+		_expect(route[-1] == end and line.ids[-1] == e, "a failed walk stops at the last lane point when its tail is unchecked or blocked")
+	var checked := line.from_lane(e, float(hit[2]), PackedVector2Array(), 0.0,
+			func(_a: Vector2, _b: Vector2) -> bool: return true)
+	_expect(goal.is_finite() and checked[-1] == goal and line.ids[-1] == -1,
+			"a failed walk can append a tail after a clear-ray result")
+
+
+func _screen(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z)
 
 
 ## One leg with one driver; its summary line (problems go to `problems`).
@@ -136,6 +406,11 @@ func _drive(leg: String, from: Vector2, goal: Vector2, mode: String) -> String:
 		if tr.hint_side != 0 or tr.hint_exit != 0:
 			if not tr.on_route:
 				hint_off_route += 1
+			if leg == "onz-kemal" and tr.hint_exit == 0 and not tr.hint_street.is_empty() and not _entrance_sides.has(tr.hint_side):
+				var track: RouteTrack = tr._shown
+				var label := "onz-kemal left turn" if tr.hint_side < 0 else "onz-kemal right turn"
+				_check_entrance(track, track.turns[tr._next], tr.next_turn().get("entrance", Vector3.INF), label)
+				_entrance_sides[tr.hint_side] = true
 			var key := "%s %s" % ["→" if tr.hint_side > 0 else ("←" if tr.hint_side < 0 else "o%d" % tr.hint_exit), tr.hint_street]
 			if not hints.has(key):
 				hints[key] = roundi(car.distance_to(graph.point_at(e, s)))
@@ -220,7 +495,7 @@ func _drive(leg: String, from: Vector2, goal: Vector2, mode: String) -> String:
 	if not arrived:
 		problems.append("%s: did not arrive in %.0f s (%.0f m left)" % [tag, MAX_S, car.distance_to(goal)])
 	if tr.arrow_flips > MAX_FLIPS:
-		problems.append("%s: %d arrow flips (at most %d)" % [tag, tr.arrow_flips, MAX_FLIPS])
+		problems.append("%s: %d arrow flips (at most %d): %s" % [tag, tr.arrow_flips, MAX_FLIPS, "; ".join(_newest_first(tr.flip_log))])
 	if worst_gap > STALL_S:
 		problems.append("%s: no guide for %.1f s" % [tag, worst_gap])
 	if looped:
@@ -342,3 +617,10 @@ func _clear(a: Vector2, b: Vector2) -> bool:
 			if Geometry2D.is_point_in_polygon(b, poly):
 				return false
 	return true
+
+
+## The flips newest first, so a cut message still shows the one that crossed the limit.
+func _newest_first(log: PackedStringArray) -> PackedStringArray:
+	var out := log.duplicate()
+	out.reverse()
+	return out

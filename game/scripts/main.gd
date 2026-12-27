@@ -41,12 +41,12 @@ extends Node
 ## --model=ID picks as if on that device (iPhone12,1), --governor=on|off, --stress=cpu:N|wait:N
 ## with --stress-from=S --stress-to=S (load that makes the governor step down and back up).
 
+const MapBuilder := preload("res://scripts/map_builder.gd")  # first: it compiles with the least in memory beside it, 7 MB off the launch's peak (check_load_memory.gd)
 const Lang := preload("res://scripts/lang.gd")  # one language at a time (2026-11-02)
 const EdgeRoadworks := preload("res://scripts/edge_roadworks.gd")  # rebuilt on a language change
 const Release := preload("res://scripts/release.gd")  # DEMO 3j: no flags in a release build
 const DevFlags := preload("res://scripts/dev_flags.gd")
 const Access := preload("res://scripts/access.gd")
-const MapBuilder := preload("res://scripts/map_builder.gd")
 const Car := preload("res://scripts/car.gd")
 const TunnelXray := preload("res://scripts/tunnel_xray.gd")
 const PedZones := preload("res://scripts/ped_zones.gd")
@@ -57,14 +57,18 @@ const Hud := preload("res://scripts/hud.gd")
 const Missions := preload("res://scripts/missions.gd")
 const Skids := preload("res://scripts/skids.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const TargetRoute := preload("res://scripts/target_route.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const TrafficManners := preload("res://scripts/traffic_manners.gd")
 const Trams := preload("res://scripts/trams.gd")
 const Trains := preload("res://scripts/trains.gd")
+const Exposure := preload("res://scripts/street_exposure.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const Rivals := preload("res://scripts/rivals.gd")
 const Bubbles := preload("res://scripts/bubbles.gd")
 const Chatter := preload("res://scripts/chatter.gd")
 const Models := preload("res://scripts/models.gd")
+const Props := preload("res://scripts/props.gd")  # unused here: held while the scripts load, or its 38 users parse it 38 times (places.gd TABLE)
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const GameTime := preload("res://scripts/game_time.gd")
 const Radio := preload("res://scripts/radio.gd")
@@ -107,6 +111,7 @@ const CitySounds := preload("res://scripts/city_sounds.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 ## Loop MW-4: everyday life and trends, and the "Na czasie" job.
 const CityLife := preload("res://scripts/city_life.gd")
+const Dziki := preload("res://scripts/dziki.gd")
 ## Loop MW-2: storefronts and parodies (Frogs, the venues' neon, Leżak, the metro entrances).
 const Storefronts := preload("res://scripts/storefronts.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
@@ -123,6 +128,7 @@ const BenchStats := preload("res://scripts/bench.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
 const Splash := preload("res://scripts/splash.gd")
 const CrashFx := preload("res://scripts/crash_fx.gd")
+const CarSpot := preload("res://scripts/car_spot.gd")
 const MoneyPop := preload("res://scripts/money_pop.gd")
 const Haptics := preload("res://scripts/haptics.gd")
 const Tiers := preload("res://scripts/tiers.gd")
@@ -134,7 +140,9 @@ const Buses := preload("res://scripts/buses.gd")
 const OldTram := preload("res://scripts/old_tram.gd")
 const CampusCart := preload("res://scripts/campus_cart.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
+const PlaceScenes := preload("res://scripts/place_scenes.gd")
 const RoadLife := preload("res://scripts/road_life.gd")
+const Rules := preload("res://scripts/road_rules.gd")
 ## Sekretny rave (rave.gd, F's ask 2026-11-06): LEKTI on MORDOR FM, Mati's call, the raves' rigs.
 const Rave := preload("res://scripts/rave.gd")
 ## Nocny spot (street_meet.gd, F's ask 2026-11-06): the WARSAW NIGHT RACING CLUB's meets, raids and drag.
@@ -156,13 +164,13 @@ const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Phone := preload("res://scripts/phone.gd")
 const Tour := preload("res://scripts/tour.gd")
 
-## "Dym u Senatorka", Ivan's shisha night (shisha.gd, F's ask 2026-11-08), and the lounge upstairs
-## at Emilii Plater 53 (lounge.gd).
+## "Bitok po 200", Stas's hidden shisha night (shisha.gd, F 2026-11-08, redone 2026-12-11), and the
+## lounge upstairs at Emilii Plater 53 (lounge.gd).
 const Shisha := preload("res://scripts/shisha.gd")
-const Lounge := preload("res://scripts/lounge.gd")
+const LOUNGE := "res://scripts/lounge.gd"  ## loaded as it first opens, not with the game: check_load_memory.gd
 ## "Padel na Desce", the arcade padel match at WTS DESKA's court (padel_match.gd, padel_sim.gd),
 ## played when the friend's "Czwarty" call (trend_job.gd) arrives on time.
-const PadelMatch := preload("res://scripts/padel_match.gd")
+const PadelDoor := preload("res://scripts/padel_door.gd")
 ## Wątki (story_quests.gd, F's ask 2026-11-07): the questlines' starts on the map, the friend in
 ## person at the start, the beta list; quest focus (the map goes quiet while a quest runs).
 const StoryQuests := preload("res://scripts/story_quests.gd")
@@ -173,7 +181,7 @@ const EvTow := preload("res://scripts/ev_tow.gd")
 const BarCrawl := preload("res://scripts/bar_crawl.gd")
 ## THE TAPCZAN's door, room, beer pong and the tipsy drive after (tapczan.gd, F 2026-11-24).
 const Tapczan := preload("res://scripts/tapczan.gd")
-## Bokiem na Narodowym's grey box (drift_stadium.gd, critique-drift.md 4) and the venue owner (venues.gd).
+## Bokiem na Narodowym's stadium (drift_stadium.gd) and the venue owner (venues.gd).
 const DriftStadium := preload("res://scripts/drift_stadium.gd")
 const DriftEvent := preload("res://scripts/drift_event.gd")  # PR 3: the side quest on the stadium (one activity)
 const Venues := preload("res://scripts/venues.gd")
@@ -189,13 +197,17 @@ const CrazyDrivers := preload("res://scripts/crazy_drivers.gd")
 const Wellness := preload("res://scripts/wellness.gd")
 ## The garage loop: Warsztat u Mirka and its paint jobs (garage.gd, its card garage_card.gd).
 const Garage := preload("res://scripts/garage.gd")
+## Mirek's one invitation after the first mission: a free roof load (mirek_call.gd, an activity of the kit).
+const MirekCall := preload("res://scripts/mirek_call.gd")
 ## Loop 3h slice 4: the guided first 10 minutes and the end card.
 const First10 := preload("res://scripts/first10.gd")
+const BlockSwap := preload("res://scripts/block_swap.gd")
 const Hints := preload("res://scripts/hints.gd")
 const StuckOffer := preload("res://scripts/stuck_offer.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const MapTrack := preload("res://scripts/map_track.gd")
 const PlayStats := preload("res://scripts/play_stats.gd")
+const PlayStart := preload("res://scripts/play_start.gd")
 const QualityKeep := preload("res://scripts/quality_keep.gd")
 const StopAssist := preload("res://scripts/stop_assist.gd")
 const MainLine := preload("res://scripts/main_line.gd")
@@ -219,13 +231,13 @@ const DEV_HARNESS := "res://scripts/dev_harness.gd"
 ## (settings.gd pitch, follow_camera.gd PITCHES) or --pitch=.
 ## Also written by a command-line flag (dev_flags.gd).
 var camera_pitch := -FollowCamera.DEFAULT_PITCH
+## A --furniture= specimen run keeps each turntable camera's own pitch (set by dev_harness.gd).
+var specimen_pitch := false
 const CAMERA_DISTANCE := 500.0
 ## Height of the view in metres (orthographic size): wide enough to read the city.
 ## Also written by a command-line flag (dev_flags.gd).
 var base_size := FollowCamera.DEFAULT_SIZE
 var _pinch_run := 1.0
-## The helicopter's view is this much wider than the car's (as before loop 2a: 1.3 × 110 m).
-const HELI_VIEW := 1.3 * 110.0 / FollowCamera.DEFAULT_SIZE
 
 var view: SubViewportContainer
 var sv: SubViewport
@@ -282,7 +294,6 @@ var _cap := 60
 ## Loop 2b: the BENCH button's run (the overlay or Settings): about a minute on the bench route
 ## at the current settings, then the result card. What it changes is put back afterwards.
 const PHONE_SETTLE := 5.0
-const PHONE_SECONDS := 55.0
 var _phone_bench := false
 var _phone_saved := {}
 var _phone_next_toast := 0
@@ -313,6 +324,7 @@ var cam_yaw_target := 45.0
 ## goes and a look at a new rescue or delivery target, on in a normal launch, off in test runs
 ## (show_title false: --notitle and every testing flag), forced on by --cinematic[=flyin|look].
 var fcam := FollowCamera.new()
+var eyes := preload("res://scripts/eye_view.gd").new()  ## the street-level lenses (DEV)
 var _view_size := FollowCamera.DEFAULT_SIZE
 var moments: CameraShots
 var _last_target_source := ""
@@ -352,6 +364,7 @@ const GHOST_SUN_HIGH := 40.0
 const GHOST_SUN_SCALE := 1.9
 var _ghost_px := Vector4.ZERO
 var _started := false
+var _models: Models = Models.production_clock()
 ## Time of day (N / TIME / --time=), the radio (R / RADIO / --radio=), the VHS
 ## tape overlay (KASETA pulses it, no setting) and the title screen (skipped by the testing flags).
 var tod: TimeOfDay
@@ -392,7 +405,7 @@ var syrenki: Syrenki
 var cassettes: Cassettes
 ## Loop 3h slice 4 (first10.gd): the guide on a fresh save in a normal launch; --first10 runs it in
 ## a test run too and scripts its triggers (with --autopilot: the headless replay); --end-card
-## shows the end card at once (screenshots); --first-race has Halina roll up for the first race a
+## shows the end card at once (screenshots); --first-race has Janusz roll up for the first race a
 ## second in.
 var first10: First10
 ## First hour step 6: the hints in play (hints.gd), ticked five times a second by `_hints_frame`.
@@ -401,6 +414,7 @@ var _stuck_offer: StuckOffer
 var _hints_t := 0.0
 ## The beta's anonymous play stats (play_stats.gd, docs/STATS.md): it listens to the systems' signals.
 var play_stats: PlayStats
+static var _stats_launch := PlayStats.Launch.new()  # New Game reloads this scene in the same process.
 var _keep := QualityKeep.new()  # perf thread: manual levels kept, Experimental saved (quality_keep.gd)
 var tape: Tape
 var fotka: Fotka
@@ -433,6 +447,8 @@ var _sunsets := {}
 ## the club), --trend-day=N (the trend cycle's day number), --trend-job[=slot, 5 padel court, 6 van, 7 the DeSki call, 8 Kebabulo's Dżemini call, 9 Zuzia's coffee run with the car by its ROWERILO dock] (the request at a
 ## Wiralek slot, 1-3).
 var life: CityLife
+## Wild boar families in the parks (dziki.gd, 2026-12-20), drawn in city life's dog MultiMesh.
+var dziki: Dziki
 var trend_job: TrendJob
 ## F 2026-11-26: the Tajny klient opening (tajny_klient.gd), behind DEV → Tajny klient or --tajny.
 var tajny: TajnyKlient
@@ -440,6 +456,7 @@ var tajny: TajnyKlient
 ## the player's horn (B, L3), E23-E25; flags --night-hub (a gathering now, parked at once), --bus-log,
 ## --honk=F1,F2 (the horn at those frames).
 var buses: Buses
+var roof_tricks: Node  # what the load on the roof does in the city (roof_tricks.gd)
 ## The vintage-tram loop (old_tram.gd): the old two-car set on summer weekends, E39; flags
 ## --old-tram (the set now near the car; =follow: and the car kept behind it), --tram-log.
 var old_tram: OldTram
@@ -450,6 +467,8 @@ var campus_cart: CampusCart
 ## scene 45-80 m ahead at the start, for shots), --crash=X,Z (one on the fitting road nearest that
 ## point), --crash=on (the timer in a test run too), --crash=0 (none), --crash-log.
 var crash_scenes: CrashScenes
+var place_scenes: PlaceScenes  ## The scenes that belong to a place. Null when off.
+var target_route: TargetRoute
 ## Road life (road_life.gd, F 2026-11-23): the ambulance on a call, the honk at a green.
 var road_life: RoadLife
 ## Dead electric cars (ev_tow.gd, F's ask 2026-11-06): Bartek's call to carry his TESŁO to a charger
@@ -462,7 +481,7 @@ var ev_tow: EvTow
 var crawl: BarCrawl
 var tapczan: Tapczan
 var chairs: Node  # the office-chair race (chair_race.gd): its QUESTS row and facts (PR 3b)
-## The drift stadium (--drift=osemka, the DEV page's BOKIEM) and the scenes off the map that joined venues.gd.
+## The drift stadium (--drift=free, the DEV page's BOKIEM) and the scenes off the map that joined venues.gd.
 var drift: DriftStadium
 var venues := Venues.new()
 ## Sekretny rave (rave.gd): flags --rave-call (LEKTI and Mati's call now), --rave-smola (Mati's
@@ -472,8 +491,8 @@ var rave: Rave
 ## Nocny spot (street_meet.gd): flags --meet-call (Darek rings now), --meet=on (night rules at any
 ## hour), --meet=0, --meet-at=meet|raid|race|meet2|drag|stage (jump to that beat), --meet-log.
 var meet: StreetMeet
+var _view_lent := false  # closed_race.gd drives with a camera of its own
 ## The ground's material (the skids' and the meet's tyre marks).
-var _ground_mat: Material
 var club: Club
 ## The boat race (boat_race.gd): --boat-race=call (Szymek phones now), =race (the car at the
 ## pontoon, straight onto the grid), =auto (that, with the player's boat driven by the rivals'
@@ -483,7 +502,7 @@ var club: Club
 var boat_race: BoatRace
 ## The activity kit's director (activities.gd): which activity of the kit is on, who may start,
 ## where it sends the player. The tours below are the first to join it.
-var activities := Activities.new()
+var activities := Activities.new(func() -> bool: return tracking.order_on(quest_pin), _drop_food_pickup, _drop_food_pickup.bind(false, true))
 ## What an activity of the kit may use from the game (game_ctx.gd): the world and the city's data
 ## once the map is built, the services filled again before each activity installs itself
 ## (`_build_ctx`).
@@ -507,18 +526,21 @@ var _boat_mask := Vector2i.ZERO
 ## The cinema tour (tour.gd with data/kino_tour.json): --kino-tour=call (Wiktor phones now), =go (the tour starts with
 ## the car at the pickup), =auto (that, the cards answered by themselves), =0 (none); --kino-log.
 var kino_tour: Tour
-## The shisha night (shisha.gd): --shisha-call (Ivan rings now), --shisha-meet (Ivan gets in now),
-## --shisha-door (both in, 25 m from the lounge's entrance), --shisha-arrive (stopped at it, the
-## lounge playing itself from the door), --shisha-lounge (straight into the lounge, the mini-game playing itself), --shisha=0 (none),
+## The shisha night "Bitok po 200" (shisha.gd): --shisha-call (Stas rings now), --shisha-meet (Stas
+## gets in now), --shisha-spot (parked at his hidden spot at Browary), --shisha-door (25 m from the
+## lounge's entrance), --shisha-arrive (stopped at it, the lounge playing itself from the door),
+## --shisha-lounge (straight into the lounge, the mini-game playing itself), --shisha=0 (none),
 ## --shisha-log.
 var shisha: Shisha
-var lounge: Lounge
+var lounge: Node  ## lounge.gd
 ## The arcade padel match (padel_match.gd): --padel-match[=HOUR] (straight onto the court, it plays
-## itself, then the game quits), --padel-log.
-var padel: PadelMatch
+## itself, then the game quits), --padel-hall (the covered Błonia hall), --padel-log, --padel-3d (the
+## choice of pixel or 3D at every court; with --padel-match straight onto the 3D one).
+var padel: PadelDoor
 var _padel_heli_mode := Node.PROCESS_MODE_INHERIT
 ## The city SubViewport's update mode before set_city_drawn(false) turned it off.
-var _padel_sv_mode := SubViewport.UPDATE_ALWAYS
+var _city_sv_mode := SubViewport.UPDATE_ALWAYS
+var _city_was_visible := true
 ## Packs (packs.gd): running clubs, cycling packs, coffee raves; flags --packs=0 (none), --packs-now
 ## (every club and rave on whatever the clock, the packs near the car timed to pass it), --packs-log.
 var packs: Packs
@@ -538,16 +560,19 @@ var fans: Fans
 var event_day: EventDay
 ## Wellness circles (wellness.gd); flags --wellness=0 (none), --wellness-now (every spot on at any hour), --wellness-log.
 var wellness: Wellness
-## The garage loop (garage.gd): Warsztat u Mirka on Grzybowska; flags --paint=<id> (the car starts in
+## The garage loop (garage.gd): Warsztat u Mirka on Emilii Plater; flags --paint=<id> (the car starts in
 ## that paint, owned for the run), --garage (the car on the garage's forecourt, the card open; the
 ## garage shown whatever the wallet), --garage-log (`garage:` lines).
 var garage: Garage
 # --- loop 2d-1: Łuber (rides.gd) and its testing flags ---
 var rides: Rides
-## G12 part 2: the quest pin, a place picked on the full map's ZADANIA card (quest_lines.gd entry;
-## {} none): the arrow and minimap dot point at it while nothing else is on, until it is reached.
+## A new map or phone destination supersedes the transient delivery pointer.
 var quest_pin: Dictionary = {}:
 	set(v):
+		if jobs != null and quest_pin.get("order", false):
+			jobs.clear_pickup()
+		if not v.is_empty() and jobs != null:
+			jobs.clear_next_stand()
 		quest_pin = v
 		if tracking.pin(v) and wallet != null:  # the full map's track (map_track.gd): kept in the save
 			tracking.save_to(wallet.intro)
@@ -624,17 +649,14 @@ var _contacts: RefCounted
 ## makes every one hard again (exactly the colliders before step 7, on both city paths).
 const SoftThings := preload("res://scripts/soft_things.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
+const FeelTune := preload("res://scripts/feel_tune.gd")
 var soft_things: SoftThings
 ## W6 of the walls look: the broken panels shown (panel_states.gd; soft_things' events, `_on_sector_ready`).
 var panel_states := preload("res://scripts/panel_states.gd").new()
-## Step 7's feedback: the last smash sound, buzz and bubble (game seconds), so a fence taken
-## lengthwise is one noise, not twenty.
-var _smash_sound_t := -10.0
-var _smash_said_t := -100.0
-const SMASH_SOUND_GAP := 0.12
-const SMASH_SAY_GAP := 25.0
-const SMASH_SAY_CHANCE := 0.3
-const SMASH_BUBBLE := Color("#9fd36a")
+const BarrierCull := preload("res://scripts/barrier_cull.gd")
+var barrier_cull: BarrierCull
+## Step 7's feedback: the smash sound, buzz and bubble.
+var smash_feedback := preload("res://scripts/smash_feedback.gd").new()
 ## Step 8a: a pushed parked car's knock (a car's thump, pitched), at most this often (s); a bubble from
 ## its owner now and then (dialogue.json "parked_push", inside the chatter budget).
 var _push_sound_t := -10.0
@@ -669,12 +691,8 @@ const TELEPORT_TESTS := [
 	[-387.0, -187.0, "Nowy Świat"],
 	[-700.0, 900.0, "PT-19: the hold that twice left the car in place"],
 ]
-## The helicopter's stick or keys are held (the follow camera waits, like Point).
+## The helicopter's stick or keys are steering (for target looks and camera logs).
 var _heli_held := false
-var _heli_release := 99.0
-## The held stick's screen direction and the camera's yaw when it was set (as drive_controls.gd's).
-var _heli_set_aim := Vector2.ZERO
-var _heli_set_yaw := 0.0
 var _perf_wait := 0.0
 var _clock_minute := -1
 ## Loop 10a: the river is off-limits. The car that still gets into the water (a glitch, a gap
@@ -687,8 +705,7 @@ var splash: Splash
 var crash_fx: CrashFx
 ## v1.0 juice: the "+54 zł" that floats up over the vehicle on a payment (money_pop.gd).
 var money_pop: MoneyPop
-## Seconds left until the tow (< 0: no tow waiting); when the car went in (the clock, s).
-var _tow_wait := -1.0
+## When the car went into the water (the clock, s).
 var _splash_at := 0.0
 var _clock := 0.0
 ## Where the car last was on dry land or a deck (the tow goes back to that level), INF: never.
@@ -731,8 +748,10 @@ var cam_test := ""
 
 func _ready() -> void:
 	_pause = PauseReasons.new(get_tree())
+	_pause.city_drawn_changed.connect(_draw_city)
 	flags.m = self
 	flags.parse()
+	barrier_cull = CityBarriers.from_flags(flags) as BarrierCull
 	_trap_start()  # the error trap (TD-14): before anything else can fail
 	Gamepad.install()  # the gamepad loop: the pad's stick and trigger actions
 	flags.parse_stream()  # loop 3c (the sectors block at the end of this file)
@@ -788,6 +807,8 @@ func _ready() -> void:
 	add_child(wallet)
 	if flags.reset_save:
 		wallet.reset()
+	if (flags.show_title or flags.opening_drive) and flags.tajny_flag == "":
+		First10.prepare_career(wallet)
 	if flags.save_note_flag != "":
 		wallet.load_note = flags.save_note_flag
 	hints = Hints.new()
@@ -840,10 +861,12 @@ func _ready() -> void:
 		title.phase("build1")
 		LoadYield.begin()  # the long setups let a frame through now and then (load_yield.gd)
 	await _build_world()
+	Traffic.BikeRiders.wire(self)  # F 2026-12-20: the mopeds' share, their hits' answer and lines
+	await eyes.prepare(map, fcam.eyed())
 	LoadYield.finish()
 	if title != null:
+		LoadYield.warm_end()  # launch time PR 1: the pipeline counters the warm-up left
 		_pause.release(PauseReasons.LOAD)
-	if title != null:
 		_warm_under_title(false)
 		LoadYield.launch_mark = Time.get_ticks_msec()
 	view.visible = true
@@ -859,16 +882,15 @@ func _ready() -> void:
 		title.new_game.connect(_on_new_game)
 		title.can_resume = (wallet.has_progress() and wallet.persistent and not wallet.newer) or flags.title_choice in ["ask", "new"] or not flags.resume_flag.is_empty()
 		title.resume_line = _resume_line()
-		title.auto_go = _new_game_pending
+		title.auto_go = _new_game_pending or BlockSwap.auto_go()
 		_new_game_pending = false
 		# The loading fix: "tap to drive" once the sectors round the start are in (_title_frame).
 		_title_wait_t = Time.get_ticks_msec()
 		_title_pending = CameraShots.preload_opening(streamer, _opening_due(), get_viewport().get_visible_rect().size, car.global_position.y, cam_yaw, cam.global_transform, _view_size)
 	else:
 		radio.now_playing()
-		if first10 != null and not _opening_on:
-			first10.begin()  # loop 3h slice 4: no title: the guide's clock starts now
-		play_stats.begin()
+		if first10 != null and not _opening_on: first10.begin()
+		play_stats.begin(false, _opening_on)
 	_started = true
 
 
@@ -975,25 +997,22 @@ func _load_step(share: float) -> void:
 		return
 	var i := LOAD_MARKS.find(share)
 	title.phase("sectors" if i < 0 or i + 1 >= LOAD_MARKS.size() else "build%d" % (i + 2))
-	await get_tree().process_frame
-	LoadYield.mark()
+	await LoadYield.step("build%d" % (i + 1))
 
 
-## The first-launch freeze (2026-12-07): the view was hidden under the title until the build was
-## done, so nothing of the city reached the GPU before it, and the first frame that drew it built
-## every shader pipeline at once (111 on a cold cache). On a fresh install of the iPhone 11 that was
-## one frame of 18.9 s, which TITLE_WAIT_MS can't cut short: no frame runs to check it. The second
-## launch took 2.4 s, from the pipeline cache the first one wrote. Now the hidden view draws every
-## frame the build yields, at WARM_SCALE of its size, so the engine compiles each part's pipelines
-## as the part is added, on its worker threads while the build goes on (ADR-0028). It costs a small
-## draw per yielded frame; a test run (no title) builds in one go and draws nothing early, as before.
+## The first-launch freeze (2026-12-07, ADR-0028): the view was hidden under the title until the build
+## was done, so its first frame built every shader pipeline at once (18.9 s on a fresh iPhone 11). Now
+## the hidden view draws twice a second during the build (LoadYield asks for each draw), at WARM_SCALE
+## of its size, and the engine's workers compile each part's pipelines as the part is added. A test run
+## (no title) builds in one go and draws nothing early.
 const WARM_SCALE := 0.25
 
 
 func _warm_under_title(on: bool) -> void:
-	if not on and sv.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
+	if not on and LoadYield.warm_view == null:
 		return  # a test run: the view's defaults stay
-	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_WHEN_VISIBLE
+	LoadYield.warm_view = null  # _build_world hands it over once the camera and the light are right
+	sv.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_WHEN_VISIBLE
 	sv.scaling_3d_scale = WARM_SCALE if on else 1.0
 
 
@@ -1011,13 +1030,14 @@ func _title_frame() -> void:
 		_title_pending = maxi(_title_pending, left)
 		if _title_pending > 0:
 			title.within(1.0 - float(left) / float(_title_pending))
-	if streamer == null or streamer.idle() or Time.get_ticks_msec() - _title_wait_t > TITLE_WAIT_MS:
+	var waiting := streamer != null and not streamer.idle()
+	if not waiting or Time.get_ticks_msec() - _title_wait_t > TITLE_WAIT_MS:
 		if play_stats != null and play_stats.load_ms == 0: play_stats.load_ms = Time.get_ticks_msec()  # perf thread: the launch's load time
 		print("title: the start's sectors in after %d ms%s" % [Time.get_ticks_msec() - _title_wait_t,
-				"" if streamer == null or streamer.idle() else " (not all: the wait's limit)"])
+				" (not all: the wait's limit)" if waiting else ""])
 		_title_wait_t = -1
 		_pause.hold(PauseReasons.TITLE)  # the world waits for the tap: no NPC, race offer or dialogue before it
-		title.set_ready()
+		title.set_ready(waiting)
 		if title != null and flags.title_choice != "":
 			# Save and resume: --title-choice= picks for the player (continue, new, or ask: the question up).
 			print("title: --title-choice=%s" % flags.title_choice)
@@ -1051,7 +1071,7 @@ func _resume_start() -> void:
 	_remember_on = flags.show_title and wallet.persistent and not wallet.newer
 	if not flags.resume_flag.is_empty():
 		wallet.session = {"x": flags.resume_flag[0].x, "z": flags.resume_flag[0].z, "yaw": flags.resume_flag[1], "tunnel": 0, "at": 0}
-	if not flags.show_title or start_at != Vector3.INF:
+	if BlockSwap.resume(self) or not flags.show_title or start_at != Vector3.INF:
 		return
 	var spot := wallet.resume_spot()
 	if spot.is_empty():
@@ -1061,7 +1081,7 @@ func _resume_start() -> void:
 	# at a spot a first session left behind. `--resume` (the tests) still places it.
 	# 2026-11-22: the guide's first launch only (First10.first_launch); a later session of an
 	# unfinished guide starts where it left off.
-	if flags.resume_flag.is_empty() and First10.first_launch(wallet):
+	if flags.resume_flag.is_empty() and (First10.first_launch(wallet) or First10.first_win_due(wallet)):  # first minute v3: an unfinished one restarts at START
 		print("resume: a fresh save, the opening starts at the Palace")
 		return
 	start_at = spot[0]
@@ -1096,20 +1116,16 @@ func _put_at_resume() -> void:
 		lane = _node_spot(car.global_position)
 		print("resume: no lane near the kept spot, %s" % ("the nearest junction's lane" if not lane.is_empty() else "back to the start"))
 	if lane.is_empty():
-		car.global_transform = _spawn
+		car.relocate(_spawn)
 	else:
-		car.global_position = lane[0]
-		car.rotation.y = lane[1]
-	car.vel = Vector3.ZERO
-	car.forward_speed = 0.0
-	car.reset_physics_interpolation()
+		car.relocate(Transform3D(Basis(Vector3.UP, lane[1]), lane[0]))
 	cam_focus = car.global_position
 
 
 ## Every REMEMBER_EVERY s (and on the way to the background): the car's spot into the save, when
-## it is on the ground (not flying, not in the water, not mid-air off a kerb).
+## it is on the ground and the player's own (not a rally's, not flying, not in the water, not mid-air off a kerb).
 func _remember_frame(dt: float, now := false) -> void:
-	if not _remember_on or not _started or title != null or _phone_bench or car == null or map == null:
+	if not _remember_on or not _started or title != null or _phone_bench or car == null or map == null or car.rally != null or venues.sound_mode() == "boat":
 		return
 	_remember_t += dt
 	if not now and _remember_t < REMEMBER_EVERY:
@@ -1124,6 +1140,9 @@ func _remember_frame(dt: float, now := false) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(wet_streaks) and wet_streaks.get_parent() == null:
 		wet_streaks.free()  # a check's main.gd that never built the world (no tree owns it)
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		if is_instance_valid(hud):
+			hud.release_all()
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST]:
 		_remember_frame(0.0, true)
 		# Whatever waited for the next save (a smashed fence, a pushed car...): iOS may close a
@@ -1142,12 +1161,16 @@ func _notification(what: int) -> void:
 			play_stats.pause()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		# Android's back button (project.godot `quit_on_go_back` off: before, it closed the game at
-		# once, from anywhere, without the save's flush). On a paused screen (the full map closes
-		# itself, full_map.gd; settings and the garage card have their ✕) it does nothing here; in
-		# play it opens the settings card, as Escape does, where the game is paused.
-		if _started and title == null and not get_tree().paused:
-			_open_settings()
+		# once, without the save's flush). In play: the pause screen (screens v3); on it: resume.
+		if _started and title == null and hud != null:
+			if hud.phone_open():
+				hud.phone_hub.back()
+			elif hud.pause_open():
+				hud.pause_menu.resumed.emit()
+			elif not get_tree().paused:
+				_open_settings(true)
 	elif what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]:
+		governor.interrupted = true
 		Haptics.warm()  # iOS stops the haptic engine in the background: start it again now, not in a crash's frame.
 		if what == NOTIFICATION_APPLICATION_RESUMED: _keep.resumed(self)  # quality audit: the step down the session earned
 		if play_stats != null and what == NOTIFICATION_APPLICATION_RESUMED:
@@ -1298,15 +1321,18 @@ func _crash_note() -> void:
 	print("trap: the player was told the last session closed by itself")
 
 
-func _on_new_game() -> void:
-	if not wallet.start_over():
-		if title != null:
-			title.new_game_failed()
+## `back`: Settings' BRING BACK THE PREVIOUS GAME instead (wallet.gd): the scene loads again on that save, its title offering CONTINUE.
+func _on_new_game(back := false) -> void:
+	var zl_before_reset := wallet.zl
+	if not (wallet.restore_previous() if back else wallet.start_over()):
+		if title != null: title.new_game_failed()
 		elif hud != null:
-			hud.settings_panel.new_game_failed()
+			hud.settings_panel.new_game_failed(back)
 		return
 	_remember_on = false
-	_new_game_pending = true
+	if play_stats != null: play_stats.pause(zl_before_reset)
+	_keep.paused(self)
+	_new_game_pending = not back
 	_pause.release_all()  # the scene reloads: nothing of this one keeps the next paused
 	get_tree().call_deferred("reload_current_scene")
 
@@ -1326,9 +1352,8 @@ func _on_title_dismissed() -> void:
 	_crash_note()
 	if flags.cinematic_flyin:
 		_fly_in()
-	if first10 != null and not _opening_on:
-		first10.begin()  # loop 3h slice 4: the guide's clock starts with the first tap
-	play_stats.begin()
+	if first10 != null and not _opening_on: first10.begin()
+	play_stats.begin(false, _opening_on)
 
 
 ## The opening flyover (docs/design/opening-flyover.md): the first launch's camera flight over
@@ -1402,8 +1427,8 @@ func _on_opening_ended(_what: String) -> void:
 	if _opening_audio != null:
 		_opening_audio.flight_ended()
 	hud.visible = not flags.hide_hud
-	if first10 != null:
-		first10.begin()
+	if first10 != null: first10.begin()
+	play_stats.opening_ended()
 
 
 ## Camera loop: the car was put somewhere else (a tow): the view goes there at once, and a
@@ -1430,6 +1455,7 @@ func _input(event: InputEvent) -> void:
 		go = event.is_pressed() and not event.is_echo()
 	if go:
 		moments.skip()
+		get_viewport().set_input_as_handled()  # the skipping tap or key is not also a press (A / M reached call_now, hunt 14 Dec C03)
 
 
 func _scene_stats() -> String:
@@ -1482,9 +1508,11 @@ func _build_world() -> void:
 	view.visible = title == null
 	add_child(view)
 	sv = SubViewport.new()
-	sv.msaa_3d = Viewport.MSAA_DISABLED
 	# Experimental's extras restore this on the other levels (_apply_experimental).
 	_sv_aniso = sv.anisotropic_filtering_level
+	# Launch time PR 1 (2026-12-20): the level's final MSAA and sun filter before the warm-up draws,
+	# so the pipelines it compiles are the ones the city uses (tiers.gd apply_render_extras).
+	Tiers.apply_render_extras(sv, quality, _sv_aniso)
 	sv.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	sv.physics_object_picking = false
 	# The sound's listener (sfx.gd) lives in this viewport's 3D world.
@@ -1497,14 +1525,13 @@ func _build_world() -> void:
 	_add_environment(world)
 
 	building_mat = ShaderMaterial.new()
-	building_mat.shader = GpuQuirks.building_shader()  # Adreno 6xx: its lite copy (gpu_quirks.gd)
+	GpuQuirks.give_building(building_mat)  # Adreno 6xx: its lite copy (gpu_quirks.gd)
 	if flags.solo_site != "" and flags.solo_look != "lit":
 		building_mat.shader = load("res://shaders/solo.gdshader")
 		building_mat.set_shader_parameter("look", 1 if flags.solo_look == "sil" else 0)
 	var flat_mat := ShaderMaterial.new()
-	flat_mat.shader = load("res://shaders/ground.gdshader")
+	flat_mat.shader = GpuQuirks.ground_shader()
 	flat_mat.set_shader_parameter("debug_ao", flags.debug_ao)
-	_ground_mat = flat_mat
 	flat_mat.set_shader_parameter("ao_strength", 0.0 if flags.no_ao else 1.0)
 
 	var data: Dictionary
@@ -1534,6 +1561,8 @@ func _build_world() -> void:
 		data = map.build(MAP_PATH, building_mat, flat_mat)
 		map.open_maps_whole()  # loop 3d-2b: every sector's map slices on the GPU at once
 		_add_sector_lists(map)  # the whole city's soft lines, panels and lamp heads
+		if harness != null: harness._place_start(map, data)  # a no-op outside a place pass (dev_harness guards)
+	if harness != null: harness._build_furniture_specimen(world)  # --furniture= only (dev_harness.gd)
 	await _load_mark(0.1)
 	_ctx.world = world
 	_ctx.data = data
@@ -1587,7 +1616,7 @@ func _build_world() -> void:
 	money_pop = MoneyPop.new()
 	money_pop.anchor = func() -> Vector3: return _vehicle_position()
 	world.add_child(money_pop)
-	car.impact.connect(_on_car_impact)
+	car.collision_feedback.connect(_on_collision_feedback)
 	car.scraped.connect(func(at: Vector3, normal: Vector3, speed: float) -> void:
 		crash_fx.scrape(at, normal, car.vel, speed, car.global_position.y))
 
@@ -1598,7 +1627,6 @@ func _build_world() -> void:
 	heli.set_map(map)  # map north: the L-shaped outline, not the bounding box
 	world.add_child(heli)
 	heli.landed.connect(_on_heli_landed)
-	promo_heli = PromoMode.make_video_rigs(flags, map, world, self)  # --promo-heli, --reel= (videos); the heli or null
 
 	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -1621,6 +1649,10 @@ func _build_world() -> void:
 		tod.clock_start = TimeOfDay.warsaw_to_utc(flags.live_clock, flags.live_date)
 	tod.grade = flags.grade if flags.grade != "" else Grades.SETTING[settings.grade]
 	tod.setup(env, sun, post_mat, flags.sun_pitch)
+	if title != null:  # the warm-up may start: the camera, the level's light and the launch's hour are right (ADR-0028)
+		tod.warm(quality, flags)
+		_update_camera(1.0)
+		LoadYield.warm_start(sv)
 	await LoadYield.tick("time of day")
 	tod.lights_switched.connect(_show_night_nodes)
 	weather = Weather.new()
@@ -1637,10 +1669,11 @@ func _build_world() -> void:
 	hud.set_arrows_layout((flags._flag_pads if flags._flag_pads >= 0 else settings.pads) == Settings.PADS_ARROWS)  # F 2026-11-13
 	hud.set_left_handed(Access.left_handed)  # accessibility (2026-11-01)
 	hud.set_touch_off(flags.no_touch)  # desktop: --no-touch
-	hud.settings_pressed.connect(_open_settings)
+	hud.settings_pressed.connect(_open_settings.bind(true))  # screens v3: the pause screen first
 	hud.context_pressed.connect(_on_context_pressed)  # the stuck offer's tow (2026-11-03)
 	_stuck_offer = StuckOffer.new(hud)  # PT-60: the offer and its button (stuck_offer.gd)
 	hud.settings_panel.changed.connect(_on_setting)
+	hud.steer_picked.connect(_on_setting)  # the lesson's ARROWS / SLIDER pictures
 	hud.settings_panel.closed.connect(_close_settings)
 	hud.map_pressed.connect(_open_full_map)  # F's asks: a tap on the minimap
 	phone = Phone.new(self)  # F 2026-11-26: the phone with jobs (phone.gd wires the TELEFON chip)
@@ -1656,14 +1689,15 @@ func _build_world() -> void:
 	radio.track_changed.connect(func(_i: Dictionary, _t: Dictionary, _n: bool): hud.set_radio_skip(radio.can_skip()))
 	radio.track_unlocked.connect(func(_n: int, _t: Dictionary, _w: String): hud.set_radio_skip(radio.can_skip()))
 	_on_station_changed(radio.station, radio.stations[radio.station] if radio.station >= 0 else {})
-	radio.ticker.connect(hud.ticker); radio.city_ticker.connect(hud.ticker_city)
+	radio.connect_hud(hud)
 	hud.set_radio_name(radio.label())
 	hud.visible = not flags.hide_hud and title == null  # the loading bar: not over the title between the build's steps
 	hud.rotate_pressed.connect(func(d: int):
 		if not follow:
 			_rotate_camera(d))
 	hud.pinched.connect(_on_pinch)
-	await hud.setup_minimap(data, map.map_outline(), map.outside)  # map north: the L, not the box
+	await hud.setup_minimap(data, map.map_outline(), map.outside, not "wholeminimap" in flags._exp)
+	hud.bind_map_settings(settings)
 	await LoadYield.tick("minimap")
 	hud.map_landmarks = map.landmark_info  # the full map's landmark icons (map_icons.gd)
 	hud.vehicle_pressed.connect(_toggle_vehicle)
@@ -1693,18 +1727,21 @@ func _build_world() -> void:
 	# M1: the rescue line counts through `_quest_running` (its target), not its two cards, as before it
 	# joined the director (the pacer, TD-3, is to settle whether its cards are a quest too).
 	hud.local_clock = func() -> Dictionary: return tod.local_clock()
-	hud.quest_on = func() -> bool: return activities.focus(_quest_running(), missions)
-	bubbles.project = func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink)
+	hud.quest_on = func() -> bool: return activities.focus(_quest_running() or tracking.order_on(quest_pin), missions)
+	hud.messages.decision_up = func() -> bool: return hud.cards_up() or hud.call_showing()
+	bubbles.project = func(p: Vector3) -> Vector2: return eyes.spot(cam, p) * float(view.stretch_shrink)
 	hud.add_speech(bubbles)  # above the target pointer, below the panels (PT-10)
 	bubbles.process_mode = Node.PROCESS_MODE_PAUSABLE
 	dialogue = Dialogue.new()
+	smash_feedback.dialogue = dialogue
 	dialogue.host_first = flags.host_in
 	dialogue.bubbles = bubbles
-	dialogue.city_clock = tod.local_clock; dialogue.radio = radio; dialogue.host_context = func() -> int: return Messages.CHASE if hud.messages.new_player_quiet() else hud.context_now(); dialogue.story_heard = func() -> bool: return napkin != null and napkin.is_open()  # KEBAB FM's MLASK lines
+	dialogue.city_clock = tod.local_clock; dialogue.radio = radio; dialogue.host_context = func() -> int: return Messages.CHASE if hud.messages.new_player_quiet() or hud.host_wait() else hud.context_now(); dialogue.story_heard = func() -> bool: return QuestBook.StoryArc.is_done("tajny", wallet.intro, wallet.jobs)  # KEBAB FM's MLASK lines
 	add_child(dialogue)
 	radio.station_changed.connect(dialogue.on_station_changed)
-	missions.dialogue = dialogue  # the rescue line's lines: dialogue.gd is made after its install
-	hud.set_wallet(wallet.zl, wallet.respect)
+	missions.dialogue = dialogue
+	missions.heli_open = func() -> bool: return First10.heli_available(wallet, hud.vehicle_shown)
+	hud.open_wallet(wallet)
 	wallet.changed.connect(hud.set_wallet)
 	wallet.changed.connect(func(_zl: int, _respect: int, gained: int) -> void:
 		if gained > 0:
@@ -1715,9 +1752,15 @@ func _build_world() -> void:
 		get_tree().create_timer(2.0).timeout.connect(func() -> void: wallet.pay(flags.pop_flag))
 	await _load_mark(0.26)
 	if data.has("graph"):
-		graph = LaneGraph.new(data["graph"], map)
+		if graph == null: graph = LaneGraph.new(data["graph"], map, data)
+		var kerb := graph.kerb_spot(Vector2(start_at.x, start_at.z), 12.0, Vector2(-sin(car.rotation.y), -cos(car.rotation.y))) if _guided_start else []
+		if not kerb.is_empty():  # at spawn: before the traffic, the flyover and the first frame shown
+			car.global_position = Vector3(kerb[0].x, map.drive_height(kerb[0].x, kerb[0].y, car.global_position.y), kerb[0].y)
+			cam_focus = car.global_position
+	promo_heli = PromoMode.make_video_rigs(flags, map, world, self, graph, data)
 	if flags.contacts_to != "":
 		if harness != null: harness._start_contact_log(data)
+	LaneGraph.let_go(data)
 	_start_soft_things()
 	if flags.collider_view:
 		world.add_child((load(COLLIDER_VIEW) as GDScript).new())
@@ -1806,22 +1849,21 @@ func _build_world() -> void:
 	await _build_crowds(data, world)
 	await LoadYield.tick("_build_crowds")
 	await _build_city_life(data, world)
-	await LoadYield.tick("_build_city_life")
+	dziki = await Dziki.build(self, data, world)
 	await _load_mark(0.85)
 	_build_buses(data, world)
+	roof_tricks = preload("res://scripts/roof_tricks.gd").new(); world.add_child(roof_tricks); roof_tricks.setup(_build_ctx(), eggs, buses)
 	await LoadYield.tick("_build_buses")
 	_build_old_tram(world)
 	await LoadYield.tick("_build_old_tram")
 	_build_campus_cart(world)
-	_build_crash_scenes()
-	await LoadYield.tick("_build_crash_scenes")
 	# The activity kit's director: everything that is not in the kit yet answers through this test
 	# (no job, ride, card or call; on the ground), and the director adds: no other activity of the
 	# kit. Set before the first activity joins, so none asks an empty test while the rest loads
 	# (the boat race's pill by the pontoon asks every frame). A run's end starts the message
 	# director's quiet time (TD-3).
-	activities.world_free = _world_free; activities.wallet = wallet  # wallet: the chapters' run marks
-	activities.player_world_block = _free_block.bind(false, true, true)  # PT-72: a player's own start
+	_wire_activity_start_gates()
+	activities.wallet = wallet  # the chapters' run marks
 	activities.finished = hud.messages.finished
 	# First hour, step 3: a friend's phone rang (first10.gd: one new friend at a time in the guide).
 	activities.rang = func(a: Activity) -> void:
@@ -1842,11 +1884,8 @@ func _build_world() -> void:
 					club.go_patio())
 	await LoadYield.tick("rave")
 	# Darek's calls, the meets, the raids and the drag (street_meet.gd wires itself); none with
-	# --no-traffic or --meet=0. START DRAG and the test jumps put the car with main.gd's own hook
-	# (`_place_car` also cuts the camera), set after the join.
+	# --no-traffic or --meet=0.
 	meet = _join(StreetMeet.new(), world) as StreetMeet
-	if meet != null:
-		meet.place_car = _place_car
 	await LoadYield.tick("meet")
 	# Szymek's call, the start pontoon and the race down the river (boat_race.gd wires itself); none
 	# with --boat-race=0. A stop at the pontoon hands the race the controls and leaving hands them back:
@@ -1854,15 +1893,15 @@ func _build_world() -> void:
 	boat_race = _join(BoatRace.new(), world) as BoatRace
 	if boat_race != null:
 		boat_race.boarded.connect(_on_boat_boarded)
-		boat_race.left_boat.connect(_on_boat_left)
+		boat_race.left_boat.connect(_on_boat_left); boat_race.v2_camera_reset.connect(boat_camera_reset)  # TD-53
 	await LoadYield.tick("boat_race")
-	# The two guided tours, one script (tour.gd: each wires itself from its data file and its flags):
-	# Claire's drive round the Dekalog's places and Wiktor's round the cinemas. None with
-	# --dekalog=0 / --kino-tour=0.
+	# The guided tours, one script (tour.gd: each wires itself from its data file and its flags): Claire's round the
+	# Dekalog's places, Wiktor's round the cinemas, Latarnik's rainy night. None with --dekalog=0 / --kino-tour=0.
 	dekalog_tour = _join(Tour.new("dekalog"), world) as Tour
 	kino_tour = _join(Tour.new("kino"), world) as Tour
+	_join(Tour.new("night"), world)
 	await LoadYield.tick("tours")
-	# Ivan's call, the two pickups and the entrance (shisha.gd wires itself); none with --no-traffic
+	# Stas's spot at Browary, his call, the pickup and the entrance (shisha.gd wires itself); none with --no-traffic
 	# or --shisha=0. Its way into the lounge's room (`_enter_lounge`) is main.gd's hook, set after the
 	# join, and so are the --shisha-lounge / --shisha-terrace test starts: the room is main.gd's. The
 	# lounge plays itself in a test run that arrives at it by itself.
@@ -1874,18 +1913,19 @@ func _build_world() -> void:
 			get_tree().create_timer(1.0).timeout.connect(func() -> void:
 				shisha.meet()
 				shisha.skip_inside()
-				_enter_lounge({"flavour": "master", "strength": 5, "name": ["Forhend", "Forehand"]}, true)
+				_enter_lounge({"flavour": "master", "strength": 5, "name": ["Hodl", "Hodl"]}, true)
 				lounge.auto_how = "terrace" if flags.shisha_flag == "terrace" else "smoke")
 	await LoadYield.tick("shisha")
-	# Bartek's call and the stranded TESŁO cars (ev_tow.gd wires itself), under main.gd; none with
-	# --no-traffic or --ev=0. The director says when Bartek may ring, with the tow's own test for
-	# everything outside the kit: it may start from the air (`world_free` refuses the helicopter).
+	# Bartek's call and the stranded TESŁO cars (none with --no-traffic or --ev=0); it may start from the air.
 	ev_tow = _join(EvTow.new(), self, _ev_free) as EvTow
+	for flown: GDScript in [preload("res://scripts/striker_lift.gd"), preload("res://scripts/cow_lift.gd"), preload("res://scripts/speaker_lift.gd")]: (func(a: Activity) -> void: _join(a, self, _ev_free.bind(a))).call(flown.new())  # flown from the air too
 	await LoadYield.tick("ev_tow")
 	drift = venues.join("stadium", _join(DriftEvent.new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
 	chairs = venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
-	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka
+	venues.join("river", _join(load("res://scripts/river_race.gd").new(), world), "boat")  # DEV; loaded here, so the launch peak stays as it was
+	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd"), preload("res://scripts/closed_race.gd"), preload("res://scripts/rally.gd"), preload("res://scripts/wedding.gd"), preload("res://scripts/bus_tour.gd"), preload("res://scripts/boar_rush.gd"), preload("res://scripts/toilet_run.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go); the sightseeing bus
 	_build_stories(world)
+	_join(MirekCall.new(garage), world)  # A restored invitation needs the garage's story gate.
 	await LoadYield.tick("_build_stories")
 	# The night groups' calls and their crawls (bar_crawl.gd wires itself); none with --no-traffic or --crawl=0.
 	crawl = _join(BarCrawl.new(), world) as BarCrawl
@@ -1914,29 +1954,26 @@ func _build_world() -> void:
 	_build_wellness(world)
 	await LoadYield.tick("_build_wellness")
 	_build_first10()
-	await LoadYield.tick("_build_first10")
+	_build_crash_scenes()
+	await LoadYield.tick("_build_crash_scenes")
 	_build_play_stats()
 	await _load_mark(0.99)
 	_set_quality(quality_choice)
 	get_tree().root.size_changed.connect(_apply_style)
 	_apply_style()
 	_show_night_nodes(false)
-	tod.set_mode(flags.start_time, true)
+	tod.start(flags)
 	if flags.solo_site != "" and flags.solo_look != "lit":
 		tod.plain_background = Color("#f0f0f0") if flags.solo_look == "sil" else Color("#8a8f96")
 		tod.refresh()
-	# Loop MW-3: --clock=HH:MM with a fixed look (--time=night --clock=01:00) starts its clock there.
-	if flags.live_clock != "" and flags.start_time != TimeOfDay.LIVE:
-		var hm := flags.live_clock.split(":")
-		tod.fixed_start = clampf(float(hm[0]) + (float(hm[1]) / 60.0 if hm.size() > 1 else 0.0), 0.0, 23.99)
-	if flags.game_clock:  # F 2026-11-19: one game clock at 30x, the sun by the date (time_of_day.gd)
-		tod.start_clock(flags.live_date, flags.start_time, tod.fixed_start)
 	# Loop MW-5: PÓŁNOC FM reads the game clock; the radio follows it until the player picks.
 	radio.clock = func() -> Array:
 		var c := tod.local_clock()
 		return [TimeOfDay.NAMES[tod.mode], c["hour"]]
 	radio.check_air(true)
+	weather.xmas_changed.connect(map.show_xmas)  # the Christmas set stands or is gone, colliders and all
 	weather.setup(flags, settings, activities.busy)  # the saved mode, random showers (weather.gd)
+	if harness != null: harness._place_environment()  # the same
 	_set_perf(show_perf)
 	# Camera loop: a following camera starts behind the vehicle (it used to start on the 45°
 	# diagonal and, in Classic, swung ~155° round at up to 182°/s as soon as the car moved).
@@ -1949,6 +1986,7 @@ func _build_world() -> void:
 		cam_yaw_target = start_yaw
 	fcam.reset_lead()
 	_update_camera(1.0)
+	if harness != null: harness._build_traffic_lamps()  # tests --traffic-lamps itself
 	if flags.cinematic_flyin and title == null and cam_test == "":
 		_fly_in()
 	# Loop 2a: the frame count and screenshots go on while the game is paused (settings).
@@ -2003,22 +2041,26 @@ func _build_life(data: Dictionary, world: Node3D) -> void:
 	var t0 := Time.get_ticks_msec()
 	traffic = Traffic.new()
 	traffic.race_debug = flags.race_debug
+	traffic.town_manners = Traffic.TOWN_MANNERS or flags.town_manners
 	traffic.collide = _collide_preset()
 	traffic.count_overlaps = flags._traffic_overlaps
+	traffic.spawning = flags.traffic_lamps == ""
 	world.add_child(traffic)
 	await traffic.setup(graph, map, cam, data)
+	if harness != null: harness.seed_street_traffic(traffic)
 	await LoadYield.tick("traffic.setup")
 	traffic.player_pos = car.global_position
-	car.bumped.connect(traffic.on_player_bump)
+	traffic.bind_player_contacts(car)
 	trams = Trams.new()
 	world.add_child(trams)
-	await trams.setup(graph, map, data)
+	await PromoMode.setup_trams(flags, trams, graph, map, data)
 	await LoadYield.tick("trams.setup")
 	trams.traffic = traffic
 	traffic.trams = trams
 	_first_scene_trams()
 	PromoMode.traffic_on_cue(flags, get_tree(), trams, traffic, graph)  # --promo-at (videos)
 	trains = Trains.new()
+	trains.heavy = _collide_preset() == Car.CollideRules.MID2
 	world.add_child(trains)
 	trains.setup(map, data)
 	await LoadYield.tick("trains.setup")
@@ -2029,7 +2071,7 @@ func _build_life(data: Dictionary, world: Node3D) -> void:
 	walkers = Pedestrians.new()
 	walkers.weather = weather
 	world.add_child(walkers)
-	await walkers.setup(map, cam, traffic, data)
+	await walkers.setup(map, cam, traffic, data, Exposure.place_owner_seed(1611, 11))
 	await LoadYield.tick("walkers.setup")
 	if flags.solo_site != "":
 		walkers.visible = false  # a landmark alone (--solo): no people either
@@ -2074,12 +2116,11 @@ func _build_places(data: Dictionary, world: Node3D) -> void:
 			return [heli.global_position, heli.speed() * 3.6, true]
 		return [car.global_position, car.vel.length() * 3.6, false]
 	var ctx := {
-		"data": data,
-		"dialogue": dialogue,
+		"data": data, "dialogue": dialogue,
 		"clock": tod.local_clock,
 		"focus": func() -> Vector3: return cam_focus,
 		"vehicle": vehicle_now, "parked": soft_things.add_parked,
-		"logs": {"tamka": flags.tamka_log},
+		"logs": {"tamka": flags.tamka_log, "front_study": flags.front_study}, "weather": weather, "life": flags.life_flag > 0, "film_cast": flags.film_cast,
 	}
 	await places.build(map, ctx, flags.solo_site)
 
@@ -2131,6 +2172,7 @@ func _first_scene_trams(lead := 0.0) -> void:
 ## horns, the pigeons and the jars.
 func _build_sound(data: Dictionary, world: Node3D) -> void:
 	sfx = Sfx.new()
+	smash_feedback.sfx = sfx
 	sfx.car = car
 	sfx.heli = heli
 	sfx.tod = tod
@@ -2139,7 +2181,6 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 	sfx.square_box = FIRST_SCENE  # first scene item 7: the square's talk at the start
 	world.add_child(sfx)
 	sfx.setup(data)
-	car.impact.connect(sfx.impact)
 	# G13b: the nitro lights with a whoosh and a short strong buzz.
 	car.nitro_started.connect(func() -> void:
 		sfx.play_at("nitro_whoosh", car.global_position)
@@ -2147,8 +2188,7 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 	if trams != null:
 		trams.bell.connect(sfx.tram_bell)
 	if traffic != null:
-		traffic.blocked_by_player.connect(func(d): sfx.horn(d.pos))
-		traffic.bumped_driver.connect(func(d): sfx.horn(d.pos))
+		TrafficManners.wire_sound(traffic, sfx)
 	if eggs != null:
 		eggs.flushed.connect(sfx.pigeons)
 	if zamkowy_life != null:
@@ -2173,20 +2213,25 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 		sfx.sound_check()
 
 
-## Quality (U, Settings, --quality=): loop G1: Auto (Tiers.AUTO: the level Auto picked for this
-## device) or Low, Medium, High, Ultra, Experimental. The governor starts again from the top.
-## Experimental is never saved (the saved choice stays what it was): a phone that can't hold it,
-## or crashes on its 8192 shadow map, starts the next launch at the player's last real level.
+## Auto keeps its trims, including a switch down to manual Low where the governor still runs.
+## A held manual choice starts at its own budget.
 func _set_quality(choice: int, save_now := true) -> void:
-	quality_choice = clampi(choice, Tiers.AUTO, Tiers.EXPERIMENTAL)
-	quality = auto_quality if quality_choice == Tiers.AUTO else quality_choice
-	Tiers.level = quality  # the drift stadium reads its tiers on each run (tiers.gd DRIFT)
+	var continuing := _started and (choice == Tiers.LOW or (quality_choice == Tiers.AUTO and choice == Tiers.AUTO))
+	var picked := choice != quality_choice
+	quality_choice = clampi(choice, Tiers.AUTO, Tiers.BLOCKS)
+	if _started and picked and BlockSwap.picked(self, save_now): return
+	if quality_choice == Tiers.AUTO and settings.quality != Tiers.AUTO and _started: _keep.rejoin(self)  # code review 13 Dec: back to Auto starts from the saved level
+	quality = Tiers.drawn(quality_choice, auto_quality)
+	Tiers.level = quality
+	Models._set_road_detail(quality >= Tiers.HIGH, traffic, car)  # bodies swap only at a stop (ADR-0042)
+	RenderingServer.global_shader_parameter_set("glass_mode", Tiers.glass_mode(quality))
 	if settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)
-	tod.shadows_allowed = bool(Tiers.value(quality, "shadows"))
-	tod.glow_allowed = bool(Tiers.value(quality, "glow"))
-	if map != null and map.leaf_material != null:
-		map.leaf_material.set_shader_parameter("limbs", 1.0 if Tiers.value(quality, "tree_limbs", true) else 0.0)
-	if map != null: map.set_tree_detail(bool(Tiers.value(quality, "fine_trees", false)))  # perf thread: simple crowns below Experimental
+	tod.apply_level(quality)
+	if map != null:
+		map.set_tree_detail(bool(Tiers.value(quality, "fine_trees", false)), bool(Tiers.value(quality, "tree_limbs", true)))
+		governor.props_present = map.has_street_props
+		governor.props_loaded = map.has_loaded_street_props
+		governor.water_visible = map.water_in_view.bind(cam)
 	if building_mat != null: building_mat.set_shader_parameter("clutter", 1.0 if Tiers.value(quality, "house_clutter", true) else 0.0)  # house types 2b
 	if map != null and map.panel_material != null: map.panel_material.set_shader_parameter("holes", 1.0 if Tiers.value(quality, "panel_holes", true) else 0.0)
 	if crowds != null:
@@ -2201,16 +2246,14 @@ func _set_quality(choice: int, save_now := true) -> void:
 	if wellness != null:
 		wellness.amount = _crowd_scale()
 	if life != null:
-		life.amount = float(flags.life_flag) * (0.5 if quality == Tiers.LOW else 1.0)
+		life.amount = float(flags.life_flag) * Tiers.people(quality)
 	if tapczan != null and tapczan.tipsy != null:
 		tapczan.tipsy.set_level(quality)  # the tipsy drive's screen pass is off at Low (tiers.gd screen_fx)
-	RenderingServer.directional_shadow_atlas_set_size(int(Tiers.value(quality, "shadow_size")), true)
 	_apply_experimental()
-	_keep.applied()
+	_keep.applied(quality)
 	tod.refresh()
-	weather.density = float(Tiers.value(quality, "rain"))
-	weather.refresh()
-	governor.restart(_clock_s())
+	weather.apply_level(quality)
+	governor.apply_level(quality, _clock_s(), continuing)
 	_apply_fps()  # the level's own cap (Low: 30) on every path: the panel, U, Auto (quality audit 2026-12-04)
 	_apply_extras()
 	if hud != null:
@@ -2222,21 +2265,17 @@ func _set_quality(choice: int, save_now := true) -> void:
 ## full resolution is tiers.gd own_scale's (_apply_style).
 func _apply_experimental() -> void:
 	var on := quality == Tiers.EXPERIMENTAL
-	sv.msaa_3d = Tiers.extra(quality, "msaa")
-	sv.anisotropic_filtering_level = Tiers.extra(quality, "aniso") if on or Tiers.overrides.has("aniso") else _sv_aniso
-	sv.mesh_lod_threshold = Tiers.extra(quality, "lod")
-	RenderingServer.directional_soft_shadow_filter_set_quality(Tiers.extra(quality, "soft"))
+	# Launch time PR 1: one owner, which skips the pipeline-clearing filter call when the value is unchanged.
+	Tiers.apply_render_extras(sv, quality, _sv_aniso)
 	if on:
 		print("quality: Max's extras on · %d sun shadow map with soft edges, MSAA 4x, 16x anisotropic, every mesh at full detail, the detailed trees" % int(QUALITY[quality]["shadow_size"]))
 
 
-## Loop G1: the quality's extras as they are now: the level's own, less what the governor took
-## (governor.gd: GPU, mirror-reflection steps and then the small things' sun shadows; CPU,
-## traffic and pedestrians), and in a wide view or flying no small things' shadows (the fixed
-## view rule, WIDE_VIEW). Never the pixel size, the shadow map, glow, landmarks, the ghost, the
-## river or the night lights.
+## Apply only the extras the level, governor and view still allow.
 func _apply_extras() -> void:
-	post_mat.set_shader_parameter("reflect_steps", ceili(int(Tiers.value(quality, "reflect")) * float(Governor.REFLECT[governor.gpu])))
+	if map != null: map.update_fine(cam.size, governor.street_props(governor.gpu))
+	post_mat.set_shader_parameter("reflect_steps", governor.reflection_steps(governor.gpu))
+	post_mat.set_shader_parameter("reflect_refine", clampi(int(Tiers.value(quality, "reflect_refine")), 0, 3))
 	wet_streaks.set_cap(int(Tiers.value(quality, "streaks", 256)))  # ADR-0036
 	var cast: bool = bool(Tiers.value(quality, "small_shadows")) and Governor.SMALL_SHADOWS[governor.gpu] and not _wide
 	if int(cast) != _small_cast:
@@ -2250,15 +2289,15 @@ func _apply_extras() -> void:
 ## pedestrians follow the level more gently (settings.gd PEOPLE). Loop G1: × what the governor's
 ## CPU level keeps.
 func _apply_traffic() -> void:
+	governor.cars_active = traffic != null and not flags.traffic_none
+	governor.walker_share = float(Settings.PEOPLE[traffic_level]) if walkers != null and flags.people <= 0 else 0.0
 	if traffic != null:
-		var density := 0.0 if flags.traffic_none else float(Settings.TRAFFIC[traffic_level]) * float(Tiers.value(quality, "traffic")) * float(Governor.TRAFFIC[governor.cpu])
+		var density := 0.0 if flags.traffic_none else minf(traffic.density_most, float(Settings.TRAFFIC[traffic_level]) * float(Tiers.value(quality, "traffic")) * float(Governor.TRAFFIC[governor.cpu]))
 		if not is_equal_approx(traffic.density, density):
 			traffic.density = density
 	if walkers != null:
-		walkers.limit = maxi(4, roundi(float(Tiers.value(quality, "people")) * float(Settings.PEOPLE[traffic_level]) * float(Governor.PEOPLE[governor.cpu])))
 		var want_people := flags.people  # --people=N (videos)
-		if want_people > 0:
-			walkers.limit = mini(want_people, Pedestrians.MAX)
+		walkers.limit = mini(want_people, Pedestrians.MAX) if want_people > 0 else governor.walker_limit(governor.cpu)
 
 
 ## Loop G1: the governor's clock, seconds since the game started.
@@ -2269,20 +2308,21 @@ func _clock_s() -> float:
 ## Loop G1: once a frame (in the game loop's own time): the fixed view rule and the governor (fed
 ## the last frame's time and CPU work from bench.gd), held where it should be.
 func _govern() -> void:
-	var wide := flying or cam.size > (WIDE_VIEW * 0.9 if _wide else WIDE_VIEW)
-	if wide != _wide:
-		_wide = wide
-		print("governor: view %s (%.0f m%s) · small things' sun shadows %s" % ["wide" if wide else "back in",
-				cam.size, ", flying" if flying else "", "off" if wide else "as the quality sets them"])
-		_apply_extras()
-	governor.held = not flags._governor_on or title != null or _phone_bench or ((flags.bench or flags.probe) or QualityKeep.holds_governor(quality_choice, quality)) and flags._flag_governor != 1
-	_keep.frame(self, get_process_delta_time())  # perf thread: a manual level is kept, with a note (quality_keep.gd)
-	governor.frame(_stats.last_ms, _stats.last_cpu)
+	if sv.render_target_update_mode == SubViewport.UPDATE_DISABLED: return  # the city is covered
+	var was_wide := _wide
+	_wide = flying or cam.size > (WIDE_VIEW * 0.9 if _wide else WIDE_VIEW)
+	governor.held = not flags._governor_on or title != null or _opening_on or _phone_bench or ((flags.bench or flags.probe) or QualityKeep.holds_governor(quality_choice, quality)) and flags._flag_governor != 1
 	var now := _clock_s()
-	var line := governor.tick(now, _wide)
+	governor.wetness = weather.shader_wetness if weather != null else 0.0
+	governor.frame(_stats.take_frame_ms(), _stats.last_cpu)
+	var line := governor.tick(now, _wide, sun != null and sun.visible and sun.shadow_enabled)
+	if was_wide != _wide:
+		print("governor: view %s (%.0f m) · %s" % ["wide" if _wide else "back in", cam.size, governor.state()])
 	if line != "":
 		print("%s · at %.1f s" % [line, now - _stress_t0 / 1000.0])
+	if was_wide != _wide or line != "":
 		_apply_extras()
+	_keep.frame(self, governor.sample_ms * 0.001)
 	# With --governor=log the tally's minutes (counted at Auto only, governor.track).
 	if governor.minute_line != "":
 		if flags._governor_log:
@@ -2293,8 +2333,6 @@ func _govern() -> void:
 		print("governor status: %s · %.1f%% of refreshes missed in the last %.0f s · at %.1f s%s%s%s" % [governor.state(),
 				governor.late_share * 100.0, Governor.WINDOW, now - _stress_t0 / 1000.0, " · held" if governor.held else "",
 				" · stress on" if _stressing() else "", " · " + governor.tally() if governor.track else ""])
-
-
 
 
 ## Loop G1, --stress: inside the load's time window (seconds after the city is up).
@@ -2466,10 +2504,7 @@ func _start_phone_bench() -> void:
 	base_size = FollowCamera.DEFAULT_SIZE
 	camera_pitch = -FollowCamera.DEFAULT_PITCH  # the bench's numbers at the game's look, whatever the player chose
 	top_down = fcam.set_mode(FollowCamera.VIEW_NORMAL)  # and no rising chase: the bench measures the classic view
-	car.global_transform = _spawn
-	car.vel = Vector3.ZERO
-	car.forward_speed = 0.0
-	car.reset_physics_interpolation()
+	car.relocate(_spawn)
 	cam_focus = car.global_position
 	_bench_ghost = traffic.add_ghost(hit[0], hit[1], hit[2])
 	_phone_bench = true
@@ -2503,11 +2538,8 @@ func _end_phone_bench(done: bool) -> void:
 	if _bench_ghost != null:
 		traffic.remove(_bench_ghost)
 		_bench_ghost = null
-	car.global_transform = _phone_saved["at"]
+	car.relocate(_phone_saved["at"])
 	car.collision_mask = _phone_saved["mask"]
-	car.vel = Vector3.ZERO
-	car.forward_speed = 0.0
-	car.reset_physics_interpolation()
 	cam_focus = car.global_position
 	base_size = _phone_saved["size"]
 	camera_pitch = _phone_saved["pitch"]
@@ -2540,13 +2572,14 @@ func _end_phone_bench(done: bool) -> void:
 
 ## The side jobs (kebab stands, the słoiki run) and the easter eggs.
 func _build_side_jobs(data: Dictionary, world: Node3D) -> void:
-	# The deliveries and Łuber (jobs.gd, rides.gd: each wires itself) set up in one order (the
-	# deliveries first: Łuber picks its addresses from theirs) and join the director in the other
-	# (Łuber first). Each one's own `_free` holds every rule for what is outside the kit, so the
-	# test the director gets here is "yes".
+	# Install deliveries first for the addresses. Join rides first for the director's input order.
 	jobs = _install(Jobs.new(), self) as Jobs
-	add_child(preload("res://scripts/target_route.gd").new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink)))  # the road route and arrow (TD-13)
+	target_route = TargetRoute.new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return eyes.spot(cam, p) * float(view.stretch_shrink), cam)
+	add_child(target_route)
 	rides = _install(Rides.new(), self) as Rides
+	jobs.pickup_failed.connect(_on_quest_picked.bind({}))
+	jobs.chosen_pin = phone.current_pin
+	rides.chosen_pin = phone.current_pin
 	_add(rides, func() -> bool: return true)
 	_add(jobs, func() -> bool: return true)
 	var nodes := {"hud": hud, "bubbles": bubbles, "dialogue": dialogue, "wallet": wallet, "missions": missions,
@@ -2589,7 +2622,7 @@ func _build_notebook(data: Dictionary) -> void:
 	notes.probe = func() -> Array:
 		# Not on the title screen or during TEST · BENCH (its wallet is put back after); --bench's
 		# route does find places, so its scripts' time includes the checks.
-		var away := title != null or _phone_bench
+		var away := title != null or _phone_bench or venues.inside_name() != ""
 		if flying:
 			# Astra bug hunt 2026-12-07 A26: the notebook's flight limit is measured from the ground.
 			return [heli.global_position, heli.speed() * 3.6, true, heli.above_ground, away]
@@ -2624,7 +2657,7 @@ func _build_storefronts(data: Dictionary, world: Node3D) -> void:
 			return [heli.global_position, heli.speed() * 3.6, true]
 		return [car.global_position, car.vel.length() * 3.6, false]
 	storefronts.lit = func() -> bool: return tod != null and tod.lit()
-	storefronts.fine_shown = func() -> bool: return _fine_shown
+	storefronts.fine_shown = func() -> bool: return not (map is MapBuilder) or (map as MapBuilder).is_fine_shown()
 	world.add_child(storefronts)
 	await storefronts.setup(data, notes.places)
 	if flags.stamps_flag >= 0:
@@ -2648,9 +2681,9 @@ func _build_storefronts(data: Dictionary, world: Node3D) -> void:
 ## and the city's sounds (the crowds' murmur and the guitar). None with --crowd=0 or without the
 ## notebook's places.
 func _build_crowds(data: Dictionary, world: Node3D) -> void:
-	if flags.crowd_flag == 0 or notes == null or not notes.ready_ok:
+	if (flags.crowd_flag == 0 and not flags.is_powisle_reel()) or notes == null or not notes.ready_ok:
 		return
-	crowds = Crowds.new()
+	crowds = Crowds.new(flags.is_powisle_reel())
 	crowds.name = "Crowds"
 	crowds.map = map
 	crowds.dialogue = dialogue
@@ -2673,7 +2706,7 @@ func _build_crowds(data: Dictionary, world: Node3D) -> void:
 	crowds.paint = func() -> String: return str(wallet.paint)
 	crowds.egg = func(id: String) -> bool: return egg_book != null and egg_book.fire(id, _egg_state())
 	world.add_child(crowds)
-	await crowds.setup(notes.places, data)
+	await crowds.setup(notes.places, data, Exposure.place_owner_seed(1703, 23))
 	await LoadYield.tick("crowds.setup")
 	tod.changed.connect(func(_m: int) -> void: crowds.refresh())
 	# The crowds' sounds: each queue's and the steps' murmur, the guitarist.
@@ -2722,12 +2755,19 @@ func _build_crowds(data: Dictionary, world: Node3D) -> void:
 ## save, with no other start asked for) starts at First10.START, facing north up Marszałkowska to
 ## the first stand. Set before the city is built, so the sectors round it come in first.
 func _guide_start() -> void:
-	if start_at != Vector3.INF or start_heading != INF or not (flags.first10_flag or flags.show_title):
+	if start_at != Vector3.INF or start_heading != INF or not (flags.first10_flag or flags.show_title or flags.opening_drive):
 		return
-	if not First10.first_launch(wallet):
+	if not (First10.first_launch(wallet) or First10.first_win_due(wallet)):
 		return
 	start_at = Vector3(First10.START.x, 0.0, First10.START.y)
 	start_heading = First10.START_HEADING
+	_guided_start = true
+
+
+## A clear start (F 2026-12-14, build 21): the guided start goes onto the kerb lane of its road
+## (lane_graph.gd kerb_spot) as soon as the lane graph is built in _build_world, before the traffic,
+## the flyover and the first frame shown; never between two lanes where the cars behind can't go round.
+var _guided_start := false
 
 
 ## Loop 3h slice 4: the director of the first 10 minutes and the end card (first10.gd). The guide
@@ -2745,18 +2785,17 @@ func _build_packs(data: Dictionary, world: Node3D) -> void:
 	packs.log_on = flags.packs_log
 	packs.amount = _crowd_scale()
 	packs.force = flags.packs_now
-	if flags.packs_now:
-		packs.force_near = Vector2(car.global_position.x, car.global_position.z)
 	packs.clock = tod.local_clock
 	packs.focus = func() -> Vector3: return cam_focus
 	packs.vehicle = func() -> Array:
 		if flying:
 			return [heli.global_position, heli.speed() * 3.6, true]
 		return [car.global_position, car.vel.length() * 3.6, false]
+	packs.follow(car, graph, cam, target_route)
 	if traffic != null:
 		packs.on_screen = traffic.on_screen
 	world.add_child(packs)
-	packs.setup(data, storefronts.venues if storefronts != null else [])
+	packs.setup(data, storefronts.venues if storefronts != null else [], Exposure.place_owner_seed(2611, 53))
 
 
 ## The fans by Stadion Leguminy (fans.gd), after the police (the patrol car by the gate) and the
@@ -2812,13 +2851,9 @@ func _build_event_day(data: Dictionary, world: Node3D) -> void:
 		return [car.global_position, car.vel.length() * 3.6, false]
 	event_day.kick = func(at: Vector3, yaw: float) -> void:
 		var spot := _free_car_spot(at, yaw)
-		car.global_position = spot
-		car.rotation.y = yaw
-		car.vel = Vector3.ZERO
-		car.forward_speed = 0.0
-		car.reset_physics_interpolation()
-		car.reset_stall()
-		hud.toast("Święto: tędy dziś nie przejedziesz. Spróbuj helikopterem!", "A holiday: closed to cars today. Try the helicopter!")
+		if spot == Vector3.INF: return
+		car.relocate(Transform3D(Basis(Vector3.UP, yaw), spot))  # (relocate resets the stall too)
+		hud.toast("Święto: zamknięte dla aut. Leć helikopterem!", "Holiday: closed to cars. Try the helicopter!")
 		_cut_camera()
 	event_day.traffic = traffic
 	event_day.trams = trams
@@ -2830,9 +2865,7 @@ func _build_event_day(data: Dictionary, world: Node3D) -> void:
 ## cars in traffic (none with --no-traffic). None at all with --loud=0.
 func _build_loud_cars(world: Node3D) -> void:
 	if traffic != null:
-		traffic.loud_target = flags.loud_flag
-		# Road life (2026-11-26): the driving schools' Elkas, in a normal launch (or --elka=X).
-		traffic.elka_share = flags.elka_flag if flags.elka_flag >= 0.0 else (Traffic.ELKA_CHANCE if flags._crash_auto else 0.0)
+		traffic.set_specials(flags)
 	if flags.loud_flag == 0:
 		return
 	loud_cars = LoudCars.new()
@@ -2892,67 +2925,45 @@ func _build_wellness(world: Node3D) -> void:
 	wellness.setup()
 
 
-## The play stats (play_stats.gd): sends only from a release build with the setting on and a
-## save (never under --nosave), unless --stats= says otherwise; it hears the systems built above.
+## The play stats (play_stats.gd) hear the systems built above.
 func _build_play_stats() -> void:
-	play_stats = PlayStats.new()
-	play_stats.name = "PlayStats"
+	play_stats = PlayStats.new(_stats_launch)
 	add_child(play_stats)
 	settings.stats = play_stats.setup(OS.is_debug_build(), wallet.persistent and settings.persistent, settings.stats, flags.stats_flag,
-			{"platform": OS.get_name(), "lang": Lang.code, "quality_tier": Tiers.NAMES[auto_quality] if quality_choice == Tiers.AUTO else Tiers.NAMES[quality_choice],
+			{"platform": OS.get_name(), "lang": Lang.code, "quality_tier": Tiers.name_of(quality),
 			"controls": controls.scheme, "test_device": settings.test_device})
-	play_stats.watch({"wallet": wallet, "car": car, "is_flying": func() -> bool: return flying, "activities": activities,
-			"police": police, "first10": first10, "tajny": tajny, "districts": districts, "egg_book": egg_book, "napkin": napkin, "garage": garage,
-			"heli": heli, "radio": radio, "boat_race": boat_race, "venues": venues, "streamer": streamer, "panel": hud.settings_panel, "settings": settings, "governor": governor, "save_note": wallet.load_note, "look": func() -> Array: return [Tiers.NAMES[quality], view.stretch_shrink, _cap]})
+	play_stats.watch({"wallet": wallet, "car": car, "is_flying": func() -> bool: return flying, "activities": activities, "stories": stories,
+			"boot_ms": Boot.title_ms, "title": title, "hud": hud, "hints": hints, "pinned": func() -> bool: return not quest_pin.is_empty(),
+			"police": police, "first10": first10, "tajny": tajny, "districts": districts, "egg_book": egg_book, "napkin": napkin, "garage": garage, "roof_tricks": roof_tricks,
+			"heli": heli, "radio": radio, "boat_race": boat_race, "venues": venues, "streamer": streamer, "panel": hud.settings_panel, "settings": settings, "fcam": fcam, "governor": governor, "save_note": wallet.load_note, "look": func() -> Array: return [Tiers.name_of(quality), view.stretch_shrink, _cap]})
 
 
 func _build_first10() -> void:
 	first10 = First10.new()
 	first10.name = "First10"
-	first10.wallet = wallet
-	first10.hud = hud
-	first10.map = map
-	first10.car = car
-	first10.jobs = jobs
-	first10.job_on = activities.job_on
-	first10.rivals = rivals
-	first10.missions = missions
-	first10.police = police
 	first10.tape = tape
-	first10.radio = radio
 	first10.districts = districts
 	first10.garage = garage
 	first10.cassettes = cassettes
 	first10.flying = func() -> bool: return flying
-	first10.side_busy = func() -> bool: return (boat_race != null and boat_race.boating()) or activities.busy()  # any run (review: Halina's card over a chapter)
+	first10.side_busy = func() -> bool: return (boat_race != null and boat_race.boating()) or activities.busy()  # any run (review: Janusz's card over a chapter)
 	first10.open_quests = func() -> void:  # the beta card's SEE QUESTS (2026-11-17)
 		(func() -> void:
 			quests_flag = true
 			_open_full_map()
 			quests_flag = false).call_deferred()
-	first10.scripted = flags.first10_flag and flags.autopilot
 	add_child(first10)
-	# The Tajny klient opening takes the guide's place on its save (tajny_klient.gd).
-	var tk_on := tajny != null and tajny.active
-	first10.setup((flags.first10_flag or flags.show_title) and not tk_on, flags.show_title, tk_on and tajny.saved == 0 and (flags.show_title or flags.first10_flag))
-	if tajny != null: first10.link_tajny(tajny, func() -> Node: return stories)
-	if flags.end_card_flag:
-		first10.end_at = 1.0
-	if flags.first_race_flag:
-		first10.race_at = 1.0
+	first10.install(_build_ctx(), activities, tajny)
 
 
-## Warsztat u Mirka (garage.gd): its forecourt on Grzybowska, the car's saved paint (or --paint), the card
+## Warsztat u Mirka (garage.gd): its drive-in bay on Emilii Plater, the car's saved paint (or --paint), the card
 ## that pauses the game like the settings card.
 func _build_garage(world: Node3D) -> void:
 	garage = Garage.new()
 	garage.name = "Garage"
-	garage.wallet = wallet
-	garage.hud = hud
-	garage.dialogue = dialogue
-	garage.car = car
-	garage.map = map
-	garage.graph = graph
+	garage.wallet = wallet; garage.hud = hud
+	garage.dialogue = dialogue; garage.car = car
+	garage.map = map; garage.graph = graph
 	garage.log_on = flags.garage_log
 	if egg_book != null:
 		garage.eggs_found = egg_book.found_total
@@ -2963,8 +2974,7 @@ func _build_garage(world: Node3D) -> void:
 						Color("#7ad36a"), 2.2, true))
 	garage.busy = func() -> bool:
 		return flying or title != null or _phone_bench or hud.settings_open() or hud.full_map_open() \
-				or hud.call_showing() or (fotka != null and fotka.is_open()) or missions.has_target() \
-				or (jobs != null and activities.job_on()) or (rivals != null and rivals.busy()) \
+				or hud.call_showing() or (fotka != null and fotka.is_open()) or activities.busy() \
 				or (police != null and not police.calm())
 	world.add_child(garage)
 	if flags.paint_flag != "":
@@ -2977,8 +2987,8 @@ func _build_garage(world: Node3D) -> void:
 		garage.preset_upgrades(flags.upgrades_flag)
 	garage.upgraded.connect(func(id: String) -> void:
 		if id == "nitro":
-			hud.toast(Gamepad.fmt("Nitro gotowe: stuknij błyskawicę albo przesuń kciuk z gazu w górę. Dwie butle (Shift, {lb} / {rb} na padzie)."),
-					Gamepad.fmt("Nitro fitted: tap the bolt or slide your thumb up from the gas. Two bottles (Shift, {lb} / {rb} on a pad).")))
+			var words := Garage.nitro_words()
+			hud.toast(words[0], words[1]))
 	if flags.garage_flag:
 		_put_at_garage()
 	garage.opened.connect(func() -> void:
@@ -2987,12 +2997,13 @@ func _build_garage(world: Node3D) -> void:
 		_pause.hold(PauseReasons.GARAGE)
 		_blip_sound())
 	garage.closed.connect(func() -> void:
+		if garage.mode == "garage": _cut_camera()  # the platform has turned the car (garage.gd turn_out)
 		_pause.release(PauseReasons.GARAGE)
 		_blip_sound())
 
 
 ## --garage: the car on the forecourt facing the door, still (the card opens at the garage's next
-## look); --garage=ring: 16 m back from it, towards Grzybowska, facing the door.
+## look); --garage=ring: 16 m back from it, towards Emilii Plater, facing the bay.
 func _put_at_garage() -> void:
 	if garage == null or garage.at == Vector3.INF:
 		return
@@ -3001,11 +3012,7 @@ func _put_at_garage() -> void:
 	if flags.garage_ring_only:
 		var back := Vector3(sin(yaw), 0.0, cos(yaw)) * 16.0  # the car's front is -Z
 		spot = Vector3(spot.x + back.x, map.ground_height(spot.x + back.x, spot.z + back.z), spot.z + back.z)
-	car.global_position = spot
-	car.rotation.y = yaw
-	car.vel = Vector3.ZERO
-	car.forward_speed = 0.0
-	car.reset_physics_interpolation()
+	car.relocate(Transform3D(Basis(Vector3.UP, yaw), spot))
 	cam_focus = car.global_position
 	_cut_camera()
 	print("garage: --garage: the car at %.0f, %.0f heading %.0f, %.1f m from the ring's centre" % [spot.x, spot.z,
@@ -3022,13 +3029,9 @@ func _honk() -> void:
 		return
 	if buses != null and not buses.honk():
 		return  # too soon after the last honk
-	if fans != null:
-		fans.honk(car.global_position)
-	# Road life (2026-11-26): the courier answers, an Elka's instructor sighs, a wedding honks back.
-	if crash_scenes != null:
-		crash_scenes.honk(car.global_position)
-	if road_life != null:
-		road_life.honk(car.global_position)
+	for owner: Node in [fans, crash_scenes, road_life, place_scenes, activities.current()]:  # the courier answers, a wedding honks back, a quest's brama opens
+		if owner != null:
+			owner.honk(car.global_position)
 
 
 ## The buses (buses.gd) on the traffic's lane graph, after everyday life (the dogs hear the horn).
@@ -3050,10 +3053,7 @@ func _build_buses(data: Dictionary, world: Node3D) -> void:
 	buses.log_on = flags.bus_log
 	buses.clock = tod.local_clock
 	buses.focus = func() -> Vector3: return cam_focus
-	buses.vehicle = func() -> Array:
-		if flying:
-			return [heli.global_position, heli.speed() * 3.6, true]
-		return [car.global_position, car.vel.length() * 3.6, false]
+	buses.vehicle = _build_ctx().vehicle
 	buses.probe = _egg_state
 	world.add_child(buses)
 	buses.setup(data)
@@ -3064,26 +3064,28 @@ func _build_buses(data: Dictionary, world: Node3D) -> void:
 # --- the crash scenes -------------------------------------------------------------------------
 
 ## The crash scenes (crash_scenes.gd) on the traffic's lane graph, with the police's cars and the
-## pedestrians' scene figures. None with --no-traffic or --crash=0.
+## pedestrians' scene figures. None with --no-traffic or --crash=0. (place_scenes.gd: not its flag.)
 func _build_crash_scenes() -> void:
+	var driver_sees := func(at: Vector3, from: Vector3) -> bool: return fcam.shows(map, cam.global_transform.basis, cam.size, from, at, settings.ghost_scale)
+	place_scenes = PlaceScenes.make(_build_ctx(), self, walkers, driver_sees) as PlaceScenes
 	if traffic == null or flags.crash_flag == "0":
 		return
 	crash_scenes = CrashScenes.new()
-	crash_scenes.name = "CrashScenes"
 	crash_scenes.install(_build_ctx())
+	crash_scenes.guide = target_route
 	crash_scenes.walkers = walkers
+	crash_scenes.pavement.join(walkers, soft_things, crowds, traffic, wet_streaks, driver_sees)
 	# Road life stage 3, "Pan wolny?!": a taxi check's passenger asks Łuber for the ride.
 	crash_scenes.stranded = func(at: Vector2) -> bool: return rides != null and rides.offer_stranded(at)
 	crash_scenes.stranded_on = func() -> bool: return rides != null and rides.stranded_on()
 	# Road life (2026-11-26): the sobriety check reads the pub's beer.
 	crash_scenes.tipsy = func() -> float: return tapczan.tipsy.amount if tapczan != null and tapczan.tipsy != null else 0.0
-	add_child(crash_scenes)
-	crash_scenes.setup()
-	var f := -car.global_transform.basis.z
-	crash_scenes.test_flag(flags.crash_flag, Vector2(car.global_position.x, car.global_position.z), Vector2(f.x, f.z).normalized())
-	crash_scenes.hushed = func() -> bool: return (police != null and police.phase != 0) or (first10 != null \
-			and first10.guide) or (activities.current() != null and activities.current().target_source() == "race")
-	road_life = RoadLife.make(_build_ctx(), self, crash_scenes.hushed) as RoadLife  # the ambulance, Zielone!: quiet alike
+	crash_scenes.entrance_near = func(at: Vector2, reach: float) -> bool: return hud != null and hud.markers.entrance_near(at, reach)
+	crash_scenes.hushed = func() -> bool: return (police != null and police.phase != 0) or _guide_on() or (first10 != null and first10.guided()) \
+			or (moments != null and moments.playing()) or activities.hush_street()
+	crash_scenes.start(self, car, flags.crash_flag if first10 == null or not first10.guide else "")
+	road_life = RoadLife.make(_build_ctx(), self, crash_scenes.hushed, crash_scenes.pavement.sees, crash_scenes.caught_paint) as RoadLife  # the ambulance, Zielone!, the police chase going past (it may end as a crash scene): quiet alike
+	Rules.introduce([crash_scenes, road_life, packs, life, place_scenes], crash_scenes.hushed)
 
 
 # --- the boat race ---------------------------------------------------------------------------
@@ -3095,12 +3097,12 @@ func _build_crash_scenes() -> void:
 ## busy / idle); nothing else changes.
 const STORY_BLURBS := {
 	"boat": ["Wyścig łodzi po Wiśle, trzy kółka.", "A boat race down the Vistula, three laps."],
-	"rave": ["Sekretny rave: Mati zna drogę.", "A secret rave: Mati knows the way."],
+	"rave": ["Mati zna drogę na rave Lektiego.", "Mati knows the way to Lekti's rave."],
 	"smola": ["Smoła na Smolnej: selekcja jak w Berlinie.", "Smoła on Smolna: a Berlin-strict door."],
 	"dekalog": ["Warszawa Kieślowskiego z Claire.", "Kieślowski's Warsaw, with Claire."],
 	"kawa": ["Kawowy rajd po mieście.", "A coffee run across the city."],
 	"padel": ["Czwarty do padla w WTS Deska.", "A fourth for padel at WTS Deska."],
-	"meet": ["Nocny spot na Defiladzie.", "A night car meet on Plac Defilad."],
+	"meet": ["Nocny spot na placu Teatralnym.", "A night car meet on Plac Teatralny."],
 	"kino": ["Kopia filmu, cztery kina.", "One film print, four cinemas."],
 	"tesla": ["Bartek, śmigłowiec i martwe TESŁO.", "Bartek, a helicopter and a dead TESŁO."],
 }
@@ -3112,15 +3114,21 @@ func _build_stories(world: Node3D) -> void:
 	stories.hud = hud
 	stories.log_on = flags.stories_log
 	stories.auto_yes = flags.story_meet_flag or flags.autopilot
-	stories.vehicle = func() -> Array:
-		if flying:
-			return [heli.global_position, heli.speed() * 3.6, true]
-		return [car.global_position, car.vel.length() * 3.6, false]
-	stories.free_now = _story_free
-	stories.why_blocked = func() -> String:
-		return _free_block(true, true)
+	stories.vehicle = _ctx.vehicle
+	stories.free_now = func() -> bool: return _free_block(true, true) == ""  # Walk-ups allow a ringing rescue and the opening guide.
+	stories.why_blocked = _free_block.bind(true, true)
 	stories.skip_to = _story_skip_to
-	stories.wallet = wallet; activities.story_owed = stories.owes; stories.start_block = func() -> String: return " / ".join(_teleport_refusal())  # next friend phones first (F 2026-12-03); Astra #8
+	stories.open_quests = func(id: String) -> void: (func() -> void: phone._open_quests(id)).call_deferred()
+	stories.wallet = wallet
+	if jobs != null: jobs.story_line = stories.receipt_line.bind(jobs)
+	if rides != null: rides.story_line = stories.receipt_line.bind(rides)
+	if garage != null: garage.story_pending = stories.has_guidance; garage.story_owed = stories.owes
+	activities.story_owed = stories.owes
+	stories.automatic_call = activities.automatic_admitted
+	stories.start_block = func() -> String: return " / ".join(_teleport_refusal(true))
+	stories.bind_director(activities, settings, police)
+	stories.opening_available = First10.phone_available.bind(wallet)
+	if tajny != null: stories.bind_opening(tajny.call_now); tajny.choose_on_map = PlayStart.first_choice.bind(self)
 	stories.ground = func(x: float, z: float) -> float: return map.ground_height(x, z)
 	stories.clock = func() -> Array:
 		var c: Dictionary = tod.local_clock()
@@ -3128,7 +3136,7 @@ func _build_stories(world: Node3D) -> void:
 	add_child(stories)
 	stories.setup(world)
 	if jobs != null:
-		jobs.others_busy = _quest_running  # one activity at a time: no kebab rings during a questline
+		jobs.others_busy = _jobs_blocked  # one activity at a time: no kebab rings during a questline
 	if boat_race != null:
 		boat_race.walk_up_pill = false  # Szymek walks up instead (the pill was the old walk-up)
 		stories.add({"id": "boat", "pl": BoatRace.NAME, "en": BoatRace.NAME, "who": ["Szymek", "Szymek"],
@@ -3141,6 +3149,7 @@ func _build_stories(world: Node3D) -> void:
 	# Za Żelazną Bramą, Smoła from Jerozolimskie by Rondo Dmowskiego (out of the first view, F 2026-11-11). A start the map has no road for stays in the list.
 	# Both are open at any hour (F 2026-11-09): taking one turns the clock to the rave night
 	# (`_rave_night`), as the night meet does.
+	# F 2026-12-18: parked for build 21 (rave.gd `secret_parked`): no spots, so no QUESTS row, map pin or call.
 	if rave != null and not rave.spots.is_empty():
 		var h: Vector3 = rave.home["at"] if not rave.home.is_empty() else Vector3.INF
 		stories.add({"id": "rave", "pl": "Sekretny rave", "en": "Secret rave", "who": ["Mati", "Mati"],
@@ -3157,7 +3166,7 @@ func _build_stories(world: Node3D) -> void:
 				"hello": ["„Siema! Jedziemy na Smołę? Selekcja jak w Berlinie, ale ja mam patent: mów mało, patrz w dal. Wsiadam?”",
 						"\"Hey! Shall we hit Smoła? The door's Berlin-strict, but I've got a system: say little, stare into the distance. Can I get in?\""],
 				"at": Vector2(sh.x, sh.z) if sh != Vector3.INF else Vector2.INF, "colour": Rave.SMOLA_COLOUR, "hours": Vector2(-1.0, -1.0), "days": [],
-				"call": func() -> bool: return rave.ring("smola"), "meet": func() -> bool: return rave.meet_in_person("smola"),
+				"call": rave.ring.bind("smola"), "meet": func() -> bool: return rave.meet_in_person("smola"),
 				"busy": func() -> bool: return rave.busy_kind("smola"), "idle": rave.idle})
 	if dekalog_tour != null:
 		stories.add({"id": "dekalog", "pl": "Dekalog na kółkach", "en": "Dekalog on wheels", "who": ["Claire", "Claire"],
@@ -3175,10 +3184,11 @@ func _build_stories(world: Node3D) -> void:
 		# Padel at WTS DESKA (docs/design/padel.md): the friend short of a fourth, at the club's gate.
 		stories.add({"id": "padel", "pl": TrendJob.PADEL_NAME[0], "en": TrendJob.PADEL_NAME[1], "who": ["Kuba", "Kuba"],
 				"hello": TrendJob.PADEL_HELLO, "closed": TrendJob.PADEL_CLOSED,
-				"at": TrendJob.DESKI_GATE, "colour": TrendJob.PADEL_COLOUR, "hours": Vector2(TrendJob.DESKI_HOURS[0], TrendJob.DESKI_HOURS[1]), "days": [],
-				"call": trend_job.padel_ring, "meet": trend_job.padel_meet, "busy": trend_job.padel_busy, "idle": trend_job.padel_idle})
+				"at": TrendJob.DESKI_GATE, "colour": TrendJob.PADEL_COLOUR, "hours": Vector2(TrendJob.DESKI_HOURS[0], TrendJob.DESKI_HOURS[1]),
+				"call": trend_job.padel_ring, "play": trend_job.padel_play, "meet": trend_job.padel_meet, "busy": trend_job.padel_busy, "idle": trend_job.padel_idle})
+		stories.add(trend_job.palety_story())  # PALETY PADEL, the covered Błonia courts (its owner builds the def)
 	# The night racing club (street_meet.gd): Darek at Plac Defilad, 21:00-4:00; null with --no-traffic or --meet=0.
-	if meet != null and meet.meets.size() > 0:
+	if meet != null and meet.meets.size() >= 2 and bool(meet.strip.get("ok", false)):
 		# The start is Darek on the kerb of Parkingowa by Rondo Dmowskiego (StreetMeet.START, F
 		# 2026-11-11: out of the first view, a short drive from the spawn); the meet stays on Plac
 		# Defilad. Without that road, the plaza's kerb (the meet's door; F 2026-11-09: not the
@@ -3186,7 +3196,7 @@ func _build_stories(world: Node3D) -> void:
 		var spot: Dictionary = meet.start_kerb if not meet.start_kerb.is_empty() else meet.meets[0]["door"]
 		var g: Vector3 = spot["at"]
 		stories.add({"id": "meet", "pl": "Nocny spot", "en": "Night meet", "who": [StreetMeet.FRIEND, StreetMeet.FRIEND],
-				"hello": ["„Siema! Dziś spot na Defiladzie. Wbijasz?”", "\"Hey! Meet's on Plac Defilad tonight. You in?\""],
+				"hello": ["„Siema! Dziś spot pod Teatrem Wielkim. Wbijasz?”", "\"Hey! Meet's by the Grand Theatre tonight. You in?\""],
 				"closed": ["„Za dnia tu tylko turyści. Wpadnij po 21.”", "\"By day it's all tourists here. Come after nine.\""],
 				"at": Vector2(g.x, g.z), "colour": StreetMeet.COLOUR, "hours": StreetMeet.NIGHT_HOURS, "days": [],
 				"call": meet.ring, "meet": meet.meet_in_person, "busy": meet.busy, "idle": meet.idle})
@@ -3199,17 +3209,18 @@ func _build_stories(world: Node3D) -> void:
 						"\"The cinemas are asleep. So are the distributors. Come by after two in the afternoon, we'll start with Amondo\""],
 				"at": kino_tour.pickup_at(), "colour": kino_tour.colour, "hours": kino_tour.hours,
 				"call": kino_tour.ring, "meet": kino_tour.meet, "busy": kino_tour.busy, "idle": kino_tour.idle})
-	# The shisha night is a hidden quest (F 2026-11-08): no story, no pin, no phone call. Press and
-	# hold "+" for Shisha.SECRET_HOLD_S seconds anywhere (`_shisha_secret`, F 2026-11-10) and he rings.
+	# The shisha night is a hidden quest (F 2026-11-08, 2026-12-11): no story, no pin, no phone call.
+	# Stop by Stas at Browary Warszawskie and he leans in (shisha.gd `_spot_tick`).
 	if shisha != null:
 		shisha.auto = false
 	# Bartek's dead TESŁO (ev_tow.gd, F 2026-11-08): a helicopter story with no fixed start, so it
 	# is in the STORIES tab only (a tap there rings Bartek), no pin on the map.
 	if ev_tow != null and not ev_tow.chargers.is_empty():
+		ev_tow.heli_available = func() -> bool: return First10.heli_available(wallet, hud.vehicle_shown)
 		stories.add({"id": "tesla", "pl": "Stanęło TESŁO", "en": "The dead TESŁO", "who": ["Bartek", "Bartek"],
 				"hello": ["", ""], "closed": ["", ""], "at": Vector2.INF, "colour": EvTow.COLOUR,
 				"hours": Vector2(-1.0, -1.0), "days": [],
-				"call": ev_tow.ring, "meet": func() -> bool: return false, "busy": ev_tow.busy,
+				"call": ev_tow.story_ring, "ready": ev_tow.story_ready, "meet": func() -> bool: return false, "busy": ev_tow.busy,
 				"idle": ev_tow.idle})
 	# One line per questline for the full map's pin (a tap shows it): [pl, en]. A start in person
 	# first puts off a rescue call still ringing (its pill), which no longer stops the friend.
@@ -3219,11 +3230,9 @@ func _build_stories(world: Node3D) -> void:
 		if act != null:
 			act.invites[str(d["id"])] = [str(d["pl"]), str(d["en"])]
 			if QuestBook.resumable(str(d["id"])): act.resume_rings[str(d["id"])] = d["call"]  # Astra #5: resumes by its own call; check_activity reads this line verbatim
-			act.story_closed = func(id: String) -> bool: return wallet != null and QuestBook.is_done(wallet.intro, id)  # done: never phones again (F 2026-11-25)
-			act.story_finished = _story_mark.bind(false)
-			act.story_gold = _story_mark.bind(true)
 			act.declined = func(id: String) -> void:  # turned down or rung out: NEW in QUESTS, and a toast
-				var w := QuestBook.mark_invite(wallet.intro, stories.defs, id) if wallet != null else []
+				var show := wallet != null and QuestBook.StoryArc.number(id) == 0
+				var w := QuestBook.mark_invite(wallet.intro, stories.defs, id) if show else []
 				if not w.is_empty():
 					hud.toast(str(w[0]), str(w[1]))
 					wallet.save()
@@ -3232,10 +3241,8 @@ func _build_stories(world: Node3D) -> void:
 			d["meet"] = func() -> bool:
 				missions.put_off()
 				return bool(own.call())
+	activities.restore_story_miss()
 	stories.owed_tick(0.0, true, false)  # restore call priority before the first caller can ask
-	wallet.job_paid.connect(func(kind: String) -> void:
-		if kind == "tajny":
-			stories.chapter_finished())  # the opening saves its result as part of the payout
 	if flags.story_flag != "":
 		get_tree().create_timer(1.5).timeout.connect(func() -> void: stories.start(flags.story_flag))
 	if flags.quest_quit_flag >= 0.0:
@@ -3244,31 +3251,13 @@ func _build_stories(world: Node3D) -> void:
 			return "%s %s" % [d["id"], "%.0f,%.0f" % [d["at"].x, d["at"].y] if d["at"] != Vector2.INF else "no start"]))])
 
 
-## Save the result and any new call priority together, even before the next story tick.
-func _story_mark(id: String, gold: bool) -> void:
-	if wallet == null:
-		return
-	var first := not gold and QuestBook.StoryArc.number(id) > 0 and not QuestBook.StoryArc.is_done(id, wallet.intro, wallet.jobs)
-	if QuestBook.mark_result(wallet.intro, id, gold):
-		if first:
-			stories.chapter_finished()
-		wallet.save()
-
-
-## The shisha night's hidden start (F 2026-11-08, 2026-11-10: anywhere in the city, only this, no
-## pin or marker): "+" (the zoom-in button, or + / = on a keyboard) held `Shisha.SECRET_HOLD_S`
-## seconds (read a few times a second, `_story_tick`) on the ground, with no other quest, not inside
-## a club or the lounge, the quest idle, and Ivan rings.
-func _shisha_secret(busy: bool) -> void:
-	if busy or shisha == null or shisha.home.is_empty() or flying or car == null or not shisha.idle():
-		return
-	if (club != null and club.inside) or (lounge != null and lounge.inside) or hud.zoom_in_held_s() < Shisha.SECRET_HOLD_S:
-		return
-	if shisha.ring():
-		print("shisha: + held: Ivan rings")
-
-
 ## Something runs: a race, a job, a ride, a rescue, a questline, a tow (quest focus: the map goes quiet).
+## R17-G3: what keeps a roadside kebab from starting: a questline, and Tajny klient (its run is not in
+## `stories.defs`, it is bound as the opening), or a pull-in mid-chapter ran both at once.
+func _jobs_blocked() -> bool:
+	return _quest_running() or (tajny != null and tajny.busy())
+
+
 func _quest_running() -> bool:
 	if (rivals != null and rivals.busy()) or (jobs != null and activities.job_on()) or (missions != null and missions.has_target()):
 		return true
@@ -3293,7 +3282,6 @@ func _story_tick() -> void:
 	stories.focus = focus
 	if tod != null:  # real time inside a questline (game_time.gd `held_for`), never under Promo mode's speeds
 		tod.held = GameTime.held_for(stories.defs, tajny != null and tajny.busy()) and not (promo != null and promo.on)
-	_shisha_secret(focus)
 	_meet_night()
 	_rave_night()
 	# The starts are the marker registry's STORY marks (TD-13); its rule table hides them in focus
@@ -3307,16 +3295,6 @@ func _story_tick() -> void:
 	hud.set_quest_focus(focus)
 	if flags.stories_log:
 		print("stories: focus %s, %d starts on the map" % ["on" if focus else "off", 0 if focus or flying else m.size()])
-
-
-## The questline friend may walk up (story_quests.gd): as `_world_free`, but a rescue call that only
-## rings (the WEZWANIE pill, waiting until pressed) does not stop it (F, 2026-11-08: stopped in the
-## night meet's ring, nothing came).
-## The first-ten-minutes guide doesn't stop it either (F, 2026-11-10: "I still can't start some
-## quests": a fresh save stopped in a questline's ring and nobody came, because the guide ran).
-## Driving into a badge and stopping is the player's own choice, so the friend comes.
-func _story_free() -> bool:
-	return _free_block(true, true) == ""
 
 
 ## True once the night meet's night was set for the run under way (cleared when the meet ends).
@@ -3372,6 +3350,13 @@ func _world_free() -> bool:
 	return _free_block() == ""
 
 
+## Register the world's automatic and player-start gates before activities join the director.
+func _wire_activity_start_gates() -> void:
+	activities.world_free = _world_free
+	activities.player_world_block = func(closing: Activity, air_ok: bool) -> String:
+		return _free_block(false, true, true, closing, air_ok)
+
+
 ## The player takes the boat: the car waits on the bank, out of the world (no process, no
 ## collisions, hidden); every frame the car's spot follows the boat (`_boat_frame`) so the camera,
 ## the streamer, the minimap and the speed read it as they read the car.
@@ -3398,14 +3383,12 @@ func _on_boat_boarded() -> void:
 func _on_boat_left() -> void:
 	controls.release()
 	var at: Vector3 = boat_race._car_spot
-	car.global_position = Vector3(at.x, map.ground_height(at.x, at.z), at.z)
-	car.rotation.y = boat_race._car_yaw
+	car.relocate(Transform3D(Basis(Vector3.UP, boat_race._car_yaw), Vector3(at.x, map.ground_height(at.x, at.z), at.z)))
 	car.collision_layer = _boat_mask.x
 	car.collision_mask = _boat_mask.y
 	car.process_mode = Node.PROCESS_MODE_INHERIT
 	car.visible = true
 	car.reset_motion()
-	car.reset_physics_interpolation()
 	activities.release_calls("boat")
 	_cut_camera()
 
@@ -3462,6 +3445,7 @@ func _on_club_left() -> void:
 	hud.visible = not flags.hide_hud
 	car.process_mode = Node.PROCESS_MODE_INHERIT
 	_cut_camera()
+	if rave != null: rave.club_left()  # Mati's night at Smoła ends outside, after the game in the club
 
 
 # --- the shisha night ---------------------------------------------------------------------------
@@ -3470,7 +3454,7 @@ func _on_club_left() -> void:
 ## waiting at the kerb, the camera on the room.
 func _enter_lounge(votes: Dictionary, auto_play := false) -> void:
 	if lounge == null:
-		lounge = Lounge.new()
+		lounge = (load(LOUNGE) as GDScript).new()
 		lounge.name = "Lounge"
 		lounge.hud = hud
 		lounge.sfx = sfx
@@ -3494,37 +3478,47 @@ func _on_lounge_done(how: String, score: int) -> void:
 		shisha.lounge_done(how, score)
 
 
-## The city's 3D drawn or not: off while a full-screen pixel game covers it (padel_match.gd,
-## the pub's pong_match.gd through GameCtx.city_drawn). Its SubViewport, not the root, draws the
-## 3D; the update mode it had is put back.
+## GameCtx's full-screen pixel games share the city's viewport with the opaque map hub.
 func set_city_drawn(on: bool) -> void:
-	if sv == null:
-		return
-	if not on and sv.render_target_update_mode != SubViewport.UPDATE_DISABLED:
-		_padel_sv_mode = sv.render_target_update_mode
-		sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_pause.set_pixel_cover(not on)
+
+
+## Restore the saved mode after showing the container, which can itself change the mode.
+func _draw_city(on: bool) -> void:
+	if sv == null: return
+	if not on:
+		_city_sv_mode = sv.render_target_update_mode
+		_city_was_visible = view.visible
 		view.visible = false
-	elif on and not view.visible:
-		sv.render_target_update_mode = _padel_sv_mode
-		view.visible = true
+		sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		governor.held = true
+		governor.interrupted = true
+	else:
+		view.visible = _city_was_visible
+		sv.render_target_update_mode = _city_sv_mode
+		governor.reset(_clock_s())
 
 
-## Onto the court at WTS DESKA (padel_match.gd): the HUD aside, the vehicle waiting, the city's 3D
-## off while the pixel match covers the screen.
+## Onto a padel court (padel_door.gd: the pixel match or the 3D one): the HUD aside, the vehicle
+## waiting, the city's 3D off while the court covers the screen.
 func _enter_padel(info: Dictionary, auto_play := false) -> void:
 	if padel == null:
-		padel = PadelMatch.new()
-		padel.name = "PadelMatch"
+		padel = PadelDoor.new()
+		padel.name = "PadelDoor"
 		padel.hud = hud
 		padel.radio = radio
+		padel.wallet = wallet
 		add_child(padel)
+		padel.covered.connect(func(on: bool) -> void: set_city_drawn(not on))
 		padel.done.connect(_on_padel_done)
 	padel.log_on = flags.padel_log or flags.trend_log
 	padel.auto_play = auto_play or flags.autopilot
+	padel.offer_3d = flags.padel_3d or PadelDoor.offers_3d(settings.padel_3d, quality)
+	padel.straight_3d = flags.padel_3d and flags.padel_flag >= 0.0
+	padel.flags = flags
+	padel.quality = quality
+	hud.release_all(); hud.visible = false  # let go first: a brake held here would reverse the empty car afterwards
 	padel.enter(info)
-	hud.visible = false
-	# The city stops rendering under the court (its SubViewport, not the root, draws the 3D).
-	set_city_drawn(false)
 	car.vel = Vector3.ZERO
 	car.forward_speed = 0.0
 	car.process_mode = Node.PROCESS_MODE_DISABLED
@@ -3535,7 +3529,6 @@ func _enter_padel(info: Dictionary, auto_play := false) -> void:
 
 func _on_padel_done(g_us: int, g_them: int, stats: Dictionary) -> void:
 	hud.visible = not flags.hide_hud
-	set_city_drawn(true)
 	car.process_mode = Node.PROCESS_MODE_INHERIT
 	if heli != null:
 		heli.process_mode = _padel_heli_mode
@@ -3549,10 +3542,10 @@ func _on_padel_done(g_us: int, g_them: int, stats: Dictionary) -> void:
 
 
 ## Why nothing may start now ("" when free): the first gate that holds, for --stories-log.
-## Nothing else on: no title, bench, guide, card, call, ride, job, race; on the ground.
+## Nothing else on: no title, bench, guide, card, call, ride, job, race; on the ground by default.
 ## `ringing_ok`: a rescue call still ringing (not answered) does not count (the questline friend);
 ## `player`: a player's own start (PT-72) waits for loading and the camera, not the offer cooldowns.
-func _free_block(ringing_ok := false, guide_ok := false, player := false) -> String:
+func _free_block(ringing_ok := false, guide_ok := false, player := false, closing: Activity = null, air_ok := false) -> String:
 	if player and (not _started or (moments != null and moments.playing()) or (police != null and police.chasing())): return "loading, camera moment or chase"
 	if club != null and club.inside:
 		return "club inside"
@@ -3571,13 +3564,15 @@ func _free_block(ringing_ok := false, guide_ok := false, player := false) -> Str
 		return "HUD offer pacing (settle, spacing, quiet or quest/chase)"
 	# Any card on screen, and the rescue line's call just come to the context button (the director's
 	# `call_fresh`) unless `ringing_ok`; its card or run is the director's (`activities.busy` below).
-	if hud.cards_up() or (activities.call_fresh() and not ringing_ok):
+	if (hud.cards_up() and (closing == null or not hud.card_is(closing))) or (activities.call_fresh() and not ringing_ok):
 		return "a card or a rescue call is up"
-	if (rides != null and rides.busy()) or (jobs != null and activities.job_on()) or (trend_job != null and trend_job.busy()):
+	if closing == null and ((rides != null and rides.busy()) or (jobs != null and activities.job_on()) or (trend_job != null and trend_job.busy())):
 		return "ride/job/trend job busy"
-	if activities.busy():
+	if closing == null and activities.busy():
 		return activities.busy_tag() + " busy"
-	if flying or car.in_water:
+	if not player and activities.automatic_offers_held():
+		return "a taken order is on its way"
+	if (flying and not air_ok) or car.in_water:
 		return "in the air or in water"
 	return ""
 
@@ -3586,13 +3581,9 @@ func _free_block(ringing_ok := false, guide_ok := false, player := false) -> Str
 
 ## Puts the car at `at` heading `yaw` at once (the meet's START DRAG), the camera cut with it.
 func _place_car(at: Vector3, yaw: float) -> void:
-	car.global_position = at + Vector3(0, 0.05, 0)
-	car.rotation.y = yaw
-	car.vel = Vector3.ZERO
-	car.forward_speed = 0.0
-	car.reset_physics_interpolation()
+	car.relocate(Transform3D(Basis(Vector3.UP, yaw), at + Vector3(0, 0.05, 0)))
 	_cut_camera()
-	print("teleport: the car to %.0f, %.0f for the meet" % [at.x, at.z])
+	print("teleport: the car to %.0f, %.0f" % [at.x, at.z])
 
 
 # --- the activities' wiring (TD-4 b, docs/design/wiring-out-of-main.md) ------------------------
@@ -3606,26 +3597,27 @@ func _build_ctx() -> GameCtx:
 	_ctx.dialogue = dialogue
 	_ctx.bubbles = bubbles
 	_ctx.wallet = wallet
-	_ctx.map = map
+	_ctx.map = map; _ctx.soft_things = soft_things
 	_ctx.radio = radio
 	_ctx.city_sounds = city_sounds
 	_ctx.sfx = sfx
 	_ctx.missions = missions
 	_ctx.graph = graph
 	_ctx.traffic = traffic
+	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.walkers = walkers; 
+	_ctx.lend_view = func(v: int) -> void: _view_lent = v >= 0; _set_view(v if v >= 0 else settings.camera_view, false, false); _keep.borrowed = _view_lent and fcam.eyed()  # below 0: the player's own back
+	_ctx.car_view = func() -> float: return fcam.start_from(base_size, true, false)  # a line of its own: a lambda takes the rest of its line
 	_ctx.jobs = jobs
 	_ctx.rides = rides
 	_ctx.police = police
 	_ctx.rivals = rivals
-	_ctx.weather = weather
-	_ctx.life = life
-	_ctx.crowds = crowds
+	_ctx.weather = weather; _ctx.life = life; _ctx.crowds = crowds
 	_ctx.notes = notes
 	_ctx.storefronts = storefronts
 	_ctx.car = car
 	_ctx.heli = heli
 	_ctx.tod = tod
-	_ctx.ground_mat = _ground_mat
+	_ctx.ground_mat = map.flat_material  # the city's own: a prebuilt one brings another than the first
 	_ctx.vehicle = func() -> Array:
 		if flying:
 			return [heli.global_position, heli.speed() * 3.6, true, 0.0]
@@ -3637,7 +3629,9 @@ func _build_ctx() -> GameCtx:
 	_ctx.focus = func() -> Vector3: return cam_focus
 	_ctx.focus_at = func(p: Vector3) -> void: cam_focus = p
 	_ctx.night_now = func() -> void: _story_skip_to(22.0)
-	_ctx.city_drawn = set_city_drawn
+	_ctx.pause = _pause
+	_ctx.quality = func() -> int: return quality
+	_ctx.cut_view = _cut_camera; _ctx.venue_lens = func(c: Camera3D, xf: Transform3D, fov: float) -> void: eyes.venue_lens(c, sun, quality, xf, fov); cam_yaw = rad_to_deg(xf.basis.get_euler().y)
 	return _ctx
 
 
@@ -3678,13 +3672,13 @@ func _join(a: Activity, parent: Node, world_test := Callable()) -> Activity:
 ## main.gd's own state, so it stays here until TD-1's end): nothing outside the kit is on: no
 ## title, bench, guide, card, rescue call, ride, job or race, and not the quiet time after a
 ## finish (TD-3; the director adds: no other activity of the kit, the rescue line's card and run
-## among them). The air is fine.
-func _ev_free() -> bool:
+## among them). The air is fine. The guide's spacing of friends doesn't hold `a` in 112's turn (`came_forward`).
+func _ev_free(a: Activity = null) -> bool:
 	if club != null and club.inside:
 		return false
 	if title != null or _phone_bench or _bench_ghost != null:
 		return false
-	if first10 != null and first10.friends_wait():
+	if first10 != null and first10.friends_wait() and not (a != null and a.came_forward):
 		return false
 	if hud.cards_up() or activities.call_fresh() or hud.offers_quiet():
 		return false
@@ -3780,7 +3774,7 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 	life.wallet = wallet
 	life.hud = hud
 	life.car = car
-	life.amount = float(flags.life_flag) * (0.5 if quality == Tiers.LOW else 1.0)
+	life.amount = float(flags.life_flag) * Tiers.people(quality)
 	life.dogs_log = flags.dogs_log
 	life.trend_log = flags.trend_log
 	life.life_log = flags.life_log
@@ -3809,7 +3803,7 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 	if traffic != null:
 		life.on_screen = traffic.on_screen
 		life.view = traffic  # loop MW-4's cost cut: its view rectangle for who is on screen
-		# The player has no horn yet (BACKLOG): the AI cars' horns at the player make the dogs bark.
+		# Traffic reactions to the player also reach nearby dogs.
 		traffic.blocked_by_player.connect(func(d): life.horn(d.pos))
 		traffic.bumped_driver.connect(func(d): life.horn(d.pos))
 	# Sessions played: the trend cycle's day without Live (saved like the rest of the keep).
@@ -3817,7 +3811,7 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 	wallet.keep["life_sessions"] = life.session + 1
 	wallet.save()
 	world.add_child(life)
-	await life.setup(notes.places, data)
+	await life.setup(notes.places, data, Exposure.place_owner_seed(4404, 37))
 	await LoadYield.tick("life.setup")
 	# The Wiralek slots' doors: the trend queues' (crowds.gd), else the places themselves.
 	var at := {}
@@ -3852,11 +3846,12 @@ func _build_city_life(data: Dictionary, world: Node3D) -> void:
 		trend_job.enter_padel = _enter_padel
 		if flags.padel_flag >= 0.0:
 			get_tree().create_timer(1.0).timeout.connect(func() -> void:
-				_enter_padel({"partner": "Kuba", "rivals": TrendJob.ARCADE_RIVALS, "hour": flags.padel_flag, "seed": 3}, true))
+				_enter_padel({"partner": "Kuba", "rivals": TrendJob.ARCADE_RIVALS, "hour": flags.padel_flag, "seed": flags.padel_seed, "indoor": flags.padel_hall}, not flags.padel_hand))
 		trend_job.egg = func(id: String) -> bool: return egg_book != null and egg_book.fire(id, _egg_state())
 	# The Tajny klient opening (tajny_klient.gd) wires itself; while it is on, its story has DŻEMINI.
 	tajny = _join(TajnyKlient.new(), world) as TajnyKlient
-	if tajny != null: tajny.place_car = _place_car  # the race back's grid by the Palm (as the meet's)
+	activities.opening_caller = tajny
+	if tajny != null: tajny.place_car = _place_car; tajny.free_spot = _free_car_spot; tajny.tasting2 = func() -> bool: return settings.tasting2 or flags.tasting2  # the race back's grid by the Palm (as the meet's)
 	if tajny != null and tajny.on and trend_job != null: trend_job.dz_off = true
 	if flags.zajac_flag or flags.trend_job_flag > 0 or flags.armchair_flag or flags.dzemini_flag:
 		_life_start.call_deferred()
@@ -3959,15 +3954,9 @@ func _life_start() -> void:
 			print("trend job: --trend-job=%d: no request (the slot is on day %d)" % [flags.trend_job_flag, int(life.slots_now[i]["day"])])
 
 
-## --zajac: is yyyymmdd a Wednesday (Kolka's day)?
-static func _is_wednesday(ymd: int) -> bool:
-	var t := Time.get_unix_time_from_datetime_dict({"year": ymd / 10000, "month": (ymd / 100) % 100, "day": ymd % 100, "hour": 12})
-	return int(Time.get_datetime_dict_from_unix_time(int(t))["weekday"]) == 3
-
-
-## --crowd= × the Low tier's half.
+## --crowd= × the level's share.
 func _crowd_scale() -> float:
-	return float(flags.crowd_flag) * (0.5 if quality == Tiers.LOW else 1.0)
+	return float(flags.crowd_flag) * Tiers.people(quality)
 
 
 ## The crowds' calendar: Live or not, the month and date, the look, rain, and the sunset's hour
@@ -4040,11 +4029,7 @@ func _put_at_club(id: String) -> void:
 	if not lane.is_empty() and Vector2((lane[0] as Vector3).x, (lane[0] as Vector3).z).distance_to(door) < 60.0:
 		spot = lane[0]
 		yaw = lane[1]
-	car.global_position = spot
-	car.rotation.y = yaw
-	car.vel = Vector3.ZERO
-	car.forward_speed = 0.0
-	car.reset_physics_interpolation()
+	car.relocate(Transform3D(Basis(Vector3.UP, yaw), spot))
 	cam_focus = car.global_position
 	print("night: --club=%s: the car at %.0f, %.0f, %.0f m from the door" % [id, spot.x, spot.z, Vector2(spot.x, spot.z).distance_to(door)])
 
@@ -4076,11 +4061,7 @@ func _put_at_place(id: String) -> void:
 	if not lane.is_empty() and Vector2((lane[0] as Vector3).x, (lane[0] as Vector3).z).distance_to(at) < float(place["radius"]) * 0.8:
 		spot = lane[0]
 		yaw = lane[1]
-	car.global_position = spot
-	car.rotation.y = yaw
-	car.vel = Vector3.ZERO
-	car.forward_speed = 0.0
-	car.reset_physics_interpolation()
+	car.relocate(Transform3D(Basis(Vector3.UP, yaw), spot))
 	cam_focus = car.global_position
 	print("notes: --place=%s: the car at %.0f, %.0f, %.0f m from the place" % [id, spot.x, spot.z, Vector2(spot.x, spot.z).distance_to(at)])
 
@@ -4135,7 +4116,7 @@ func _build_moments(data: Dictionary, world: Node3D) -> void:
 		egg_book.tape = tape
 		tape.probe = func() -> Array:
 			return [_vehicle_position(), (heli.speed() if flying else car.vel.length()) * 3.6, flying,
-					title != null or _phone_bench or (fotka != null and fotka.is_open())]
+					title != null or _phone_bench or (fotka != null and fotka.is_open()) or bool(hud.quest_on.call())]  # no KASETA during a job
 		hud.context_pressed.connect(tape.on_context)
 	fotka = Fotka.new()
 	fotka.name = "Fotka"
@@ -4212,7 +4193,7 @@ func _build_cassettes(world: Node3D) -> void:
 	cassettes.wallet = wallet
 	cassettes.hud = hud
 	cassettes.radio = radio
-	cassettes.world = world
+	cassettes.world = null if flags.hide_hud else world  # not drawn in a picture or a film of the city
 	cassettes.blip = _blip_sound
 	add_child(cassettes)
 	if not cassettes.load_data():
@@ -4225,7 +4206,7 @@ func _build_cassettes(world: Node3D) -> void:
 ## Loop 3h slice 2: the 20 Syrenki (syrenki.gd) on the notebook's places and the lane graph; the
 ## find is checked at 5 Hz through the notebook's probe.
 func _build_syrenki(world: Node3D) -> void:
-	syrenki = Syrenki.new()
+	syrenki = Syrenki.new("s05_kasa" if flags.is_powisle_reel() else "")
 	syrenki.name = "Syrenki"
 	syrenki.wallet = wallet
 	syrenki.hud = hud
@@ -4254,11 +4235,7 @@ func _build_syrenki(world: Node3D) -> void:
 		if spot.is_empty():
 			push_warning("--syrenka=%s: no such Syrenka or no street" % flags.syrenka_flag)
 		else:
-			car.global_position = spot[0]
-			car.rotation.y = spot[1]
-			car.vel = Vector3.ZERO
-			car.forward_speed = 0.0
-			car.reset_physics_interpolation()
+			car.relocate(Transform3D(Basis(Vector3.UP, spot[1]), spot[0]))
 			cam_focus = car.global_position
 			print("syrenki: --syrenka=%s: the car at %.1f, %.1f facing it" % [flags.syrenka_flag, car.global_position.x, car.global_position.z])
 
@@ -4279,15 +4256,14 @@ func _syrenka_start() -> void:
 
 ## Beta radio: the RADIO chip follows the station: its name, its colour, the next key.
 func _on_station_changed(_index: int, info: Dictionary) -> void:
-	hud.set_radio_name(radio.label())
+	hud.set_radio_name(radio.label(), str(info.get("freq", "")))
 	hud.set_radio_skip(radio.can_skip())
 	hud.set_radio_colour(info.get("colour", Color.WHITE) if not info.is_empty() else Color("#c9c4d8"))
 
 
 ## Beta radio (2026-11-02): when the title goes, the host says good morning (or evening) to
 ## Warsaw with the weather and the temperature for the game's hour and month, 4 s after the
-## station's caption: as ticker text on a first start or a new game (with the opening line), and
-## on every later launch as her three voice clips plus the same text (greeting_clips.gd).
+## station's caption; the text keeps the host's driving quiet (dialogue.greet), later launches' clips play anyway.
 func _radio_greeting() -> void:
 	# F (2026-11-02): only on the first start and after a new game (the same launches as the
 	# opening flyover: the first-10 guide is due), never on every launch.
@@ -4296,6 +4272,8 @@ func _radio_greeting() -> void:
 	var later := first10 == null or not first10.opening
 	await get_tree().create_timer(4.0).timeout
 	if not is_inside_tree() or radio == null or dialogue == null:
+		return
+	if hud.messages.opening_broadcast_quiet():
 		return
 	var st := _egg_state()
 	var day: int = int(st["date"]) % 100 if int(st["date"]) > 0 else int(Time.get_date_dict_from_system()["day"])
@@ -4334,9 +4312,9 @@ func _egg_state() -> Dictionary:
 	return {"pos": pos, "kmh": (heli.speed() if flying else car.vel.length()) * 3.6, "flying": flying,
 			"alt": heli.global_position.y - map.ground_height(pos.x, pos.z) if flying else 0.0,
 			"skids": heli.height_above if flying else 0.0, "roof": roof,
-			"away": title != null or _phone_bench or (fotka != null and fotka.is_open()),
+			"away": title != null or _phone_bench or venues.inside_name() != "" or (fotka != null and fotka.is_open()),
 			"look": TimeOfDay.NAMES[tod.mode], "hour": float(c["hour"]), "weekday": int(c["weekday"]), "month": month,
-			"live": live, "sun": tod.sun_elevation, "rain": weather.state != 0, "station": station, "date": ymd,
+			"live": live, "sun": tod.sun_elevation, "rain": weather.raining(), "station": station, "date": ymd,
 			"roadworks": eggs.barrier_street if eggs != null else "", "crowds": _crowd_levels(), "paint": str(wallet.paint)}
 
 
@@ -4427,23 +4405,20 @@ func _open_fotka() -> void:
 	car.forward_speed = 0.0
 	fotka.safe = hud.safe_rect()
 	fotka.pt = hud.pt
-	_fotka_car = car.global_transform
+	_fotka_car = car.global_transform if not flying and not car.in_water else Transform3D.IDENTITY
+	if barrier_cull != null:
+		barrier_cull.show_all()
 	fotka.open(_vehicle_position(), cam_yaw, camera_pitch, cam.size)
 
 
 ## Fotka closed (2026-11-01, F stuck in a building after a photo on the iPhone): the car back
-## where it stood when Fotka opened, stopped, then the camera cut to it. The hold parks the car
+## where it stood on dry land when Fotka opened, stopped, then the camera cut to it. The hold parks the car
 ## now (_read_input), so it no longer reverses while the camera is away; this is the backstop.
 func _on_fotka_closed() -> void:
 	if _fotka_car != Transform3D.IDENTITY and not flying:
-		var moved := car.global_position.distance_to(_fotka_car.origin)
-		car.global_transform = _fotka_car
-		car.vel = Vector3.ZERO
-		car.velocity = Vector3.ZERO
-		car.forward_speed = 0.0
-		car.reset_physics_interpolation()
 		if flags.photo_log:
-			print("fotka: car put back (it had moved %.2f m)" % moved)
+			print("fotka: car put back (it had moved %.2f m)" % car.global_position.distance_to(_fotka_car.origin))
+		car.relocate(_fotka_car)
 	_fotka_car = Transform3D.IDENTITY
 	_cut_camera()
 
@@ -4460,11 +4435,7 @@ func _put_car_near(at: Vector2, reach: float) -> void:
 		yaw = lane[1]
 	if flying:
 		_set_flying(false)
-	car.global_position = spot
-	car.rotation.y = yaw
-	car.vel = Vector3.ZERO
-	car.forward_speed = 0.0
-	car.reset_physics_interpolation()
+	car.relocate(Transform3D(Basis(Vector3.UP, yaw), spot))
 	cam_focus = car.global_position
 	_cut_camera()
 	if streamer != null:
@@ -4483,11 +4454,14 @@ func _build_police(data: Dictionary, world: Node3D) -> void:
 	var nodes := {"map": map, "graph": graph, "traffic": traffic, "car": car, "cam": cam, "hud": hud,
 			"bubbles": bubbles, "dialogue": dialogue, "wallet": wallet, "walkers": walkers, "radio": radio, "sfx": sfx,
 			"jobs": jobs, "missions": missions, "tod": tod, "opts": police_opts, "pedal": flags.hold_pedal, "autopilot": flags.autopilot,
-			"rivals": rivals, "ped_zones": ped_zones,
+			"rivals": rivals, "ped_zones": ped_zones, "soft_things": soft_things,
 			"garage_at": func() -> Vector3: return garage.at if garage != null and garage.is_shown() else Vector3.INF,
 			"level_now": func() -> int: return traffic_level,
-			"project": func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink)}
+			"project": func(p: Vector3) -> Vector2: return eyes.spot(cam, p) * float(view.stretch_shrink)}
 	add_child(police)
+	police.chase_started.connect(func() -> void:
+		if activities != null:
+			activities.chase_started(); stories.withdraw_friend("a police chase"))
 	police.setup(nodes, data, world)
 	await LoadYield.tick("police.setup")
 
@@ -4506,8 +4480,8 @@ static func game_args() -> PackedStringArray:
 func _load_settings() -> void:
 	settings.persistent = not flags.no_save
 	settings.load_file()
-	if flags._flag_lang in Lang.CODES:
-		Lang.set_code(flags._flag_lang)
+	if flags._flag_lang in Lang.CODES or preload("res://scripts/lang_uk.gd").from_flag(flags._flag_lang, game_args()):
+		Lang.set_code(flags._flag_lang)  # uk: the flag-only Ukrainian (lang_uk.gd), never saved
 	elif Boot.title == null:
 		Lang.set_code(Lang.resolve(settings.lang, Lang.launch_locale(game_args())))
 	# else: the boot scene's title is up; it read the same settings, and the player may have
@@ -4517,6 +4491,7 @@ func _load_settings() -> void:
 		Access.left_handed = true
 	if flags._flag_color_safe:
 		Access.color_safe = true
+		Access.push_lights()
 	if not flags._flag_size:
 		base_size = FollowCamera.AERIAL_VIEW if settings.camera_view == FollowCamera.VIEW_AERIAL else settings.view
 	if not flags._flag_pitch:
@@ -4528,7 +4503,8 @@ func _load_settings() -> void:
 	print(MacMode.describe())
 	auto_quality = _keep.auto_level(self, Tiers.for_device(model_name, RenderingServer.get_video_adapter_name() if flags._flag_model == "" else "", OS.get_name(), Tiers.ram_gib()))
 	quality_choice = flags._flag_quality if flags._flag_quality != -2 else settings.quality
-	quality = auto_quality if quality_choice == Tiers.AUTO else quality_choice
+	BlockSwap.launch(self)
+	Models._set_road_detail(quality >= Tiers.HIGH)
 	_keep.launch(self)
 	Tiers.full_image = settings.image_full
 	print("quality: %s · Auto picks %s for %s" % [Tiers.describe(quality_choice, quality, model_name),
@@ -4625,10 +4601,12 @@ func _rotate_camera(direction: int) -> void:
 ## C (and Settings → Kamera za autem): the camera follows the car or stays put. Loop 2e: a toast
 ## says which, so it never switches off unnoticed (it did with the old CAM button).
 ## F 2026-11-17: DEV's camera view (FollowCamera.VIEW_*; T toggles top-down), saved; Normal takes the saved zoom, not --size.
-func _set_view(mode: int, save_now := true) -> void:
-	top_down = fcam.set_mode(mode)  # follow_camera.gd keeps the rising chase
-	base_size = FollowCamera.AERIAL_VIEW if mode == FollowCamera.VIEW_AERIAL else settings.view
-	settings.camera_view = mode
+## While a race has the camera (`_view_lent`) the player's choice waits for its end.
+func _set_view(mode: int, save_now := true, keep := true) -> void:
+	if not (keep and _view_lent):
+		top_down = fcam.set_mode(mode)  # follow_camera.gd keeps the rising chase
+		base_size = FollowCamera.AERIAL_VIEW if mode == FollowCamera.VIEW_AERIAL else settings.view
+	settings.camera_view = mode if keep else settings.camera_view
 	if save_now:
 		settings.save()
 	hud.settings_panel.sync(_settings_state())
@@ -4662,9 +4640,9 @@ func _set_scheme(scheme: int, set_camera := true) -> void:
 		_set_follow(scheme == Controls.POINT or (scheme == Controls.CLASSIC and settings.classic_follow))
 
 
-## Loop 2a: the settings panel (the gear, Esc, --settings). The game pauses under it.
-func _open_settings() -> void:
-	if not _started or title != null or hud.settings_open():
+## Loop 2a: the settings panel, paused; with `menu` (screens v3) the pause screen (pause_menu.gd).
+func _open_settings(menu := false) -> void:
+	if not _started or title != null or hud.settings_open() or hud.pause_open():
 		return
 	if not hud.visible:
 		# The card lives on the HUD. A screen that hides it (Kemal's counter, padel, the chair race,
@@ -4674,8 +4652,13 @@ func _open_settings() -> void:
 		return
 	if _phone_bench:
 		_end_phone_bench(false)
-	print("settings panel: open (paused)")
 	_blip_sound()
+	if menu:
+		hud.pause_menu.bind(self, func() -> void: _pause.release(PauseReasons.MENU))
+		_pause.hold(PauseReasons.MENU)
+		hud.open_pause(preload("res://scripts/pause_menu.gd").model_of(self))
+		return
+	print("settings panel: open (paused)")
 	_pause.hold(PauseReasons.SETTINGS)
 	hud.open_settings(_settings_state())
 
@@ -4683,8 +4666,8 @@ func _open_settings() -> void:
 ## F's asks (2026-10-30): the full-screen map (hud.gd, full_map.gd) on the car or the helicopter,
 ## the notebook's places found on it. The game pauses under it, like the settings card.
 func _open_full_map() -> void:
-	if not _started or title != null or hud.settings_open() or hud.full_map_open():
-		return
+	if not _started or title != null or hud.settings_open() or hud.full_map_open() or not hud.visible:
+		return  # a hidden HUD (club, lounge, padel): an invisible map would pause the game (Astra 6.3 hunt S1-1)
 	if _phone_bench:
 		_end_phone_bench(false)
 	var pos := _vehicle_position()
@@ -4695,20 +4678,25 @@ func _open_full_map() -> void:
 		for place: Dictionary in notes.places:
 			if notes.is_found(str(place["id"])):
 				found.append(place["at"])
-	hud.set_night(tod.lights_on)  # its palette (the minimap's), even before the first frame
 	_main_t = 0.0
 	_main_line_tick(0.0)  # the main line's step as it is now (the map can open before the first look)
 	_story_key = ""
 	_story_tick()  # the questlines' starts and quest focus as they are now (the same)
 	print("full map: open (paused), %d places found on it" % found.size())
 	_blip_sound()
-	_pause.hold(PauseReasons.MAP)
+	# The next step as it is on the road: asked with the map up, every call would read "unavailable" (a card is up).
+	var step := phone.next_step() if phone != null else {}
 	hud.open_full_map(Vector2(pos.x, pos.z), yaw, found)
+	if not hud.full_map_open():
+		push_warning("main.gd: map did not open, keeping the city active")
+		return
+	_pause.hold(PauseReasons.MAP)
 	# Astra bug hunt 2026-12-07 C23: the hint tick pauses under the map, so record the open here.
 	if hints != null and not hints.did.has("map"):
 		hints.did["map"] = 1
 		hints.dirty = true
 	hud.full_map.hospitals = missions != null and missions.has_target()  # only a rescue needs them
+	hud.full_map.apply_season(weather != null and weather.season == weather.SEASON_WINTER)  # the snowflake follows the Settings row
 	hud.full_map.tod = tod  # the map's clock, its watch and its looks (F 2026-11-19, game_time.gd)
 	if fullmap_span > 0.0:
 		hud.full_map.show_span(fullmap_span)
@@ -4718,8 +4706,9 @@ func _open_full_map() -> void:
 				syrenki.entries.size() if syrenki != null else 0)  # loop 3h slice 1 (+ slice 2: the Syrenki line)
 	hud.full_map.quit_what = _quest_quit_name()  # F 2026-11-08: QUIT on the QUESTS screen's NOW line
 	hud.full_map.hints = hints  # 2026-11-16: the map's coach marks (hints.gd)
+	hud.full_map.next_step = step
+	_wire_full_map()  # before the list: filling it tells the statistics that PLAY NOW was shown
 	_fill_map_list(_quest_entries())  # 2026-11-17: the QUESTS screen's facts (quest_book.gd)
-	_wire_full_map()
 	if quest_tab_flag >= 0:
 		hud.full_map.show_tab(quest_tab_flag)
 		quest_tab_flag = -1
@@ -4746,7 +4735,7 @@ func _fill_map_list(entries: Array) -> void:
 	var f := {"car": here, "entries": entries, "jobs": wallet.jobs if wallet != null else {},
 			"now": entries[0] if not entries.is_empty() and str(entries[0]["action"]) == Lines.NOW else {},
 			"friends": first10 == null or first10.friends_open(), "steps": [], "stories": [],
-			"chairs": chairs.book_facts() if chairs != null else {}}
+			"chairs": chairs.book_facts() if chairs != null else {}, "rally": QuestBook.rally_facts(wallet), "play_now": not First10.first_win_due(wallet) and _teleport_refusal().is_empty()}
 	var by_group := {}
 	for e: Dictionary in entries:
 		if str(e["action"]) != Lines.NOW:
@@ -4755,13 +4744,16 @@ func _fill_map_list(entries: Array) -> void:
 	if wallet != null and not left.is_empty():
 		for id: String in FirstSteps.IDS:
 			var name: Array = FirstSteps.name_of(id)
-			f["steps"].append({"id": id, "pl": name[0], "en": name[1], "done": not id in left, "entry": _step_entry(id, by_group, here)})
+			f["steps"].append({"id": id, "pl": name[0], "en": name[1], "done": not id in left,
+					"locked": id == "garage" and (garage == null or garage.recommendation().is_empty()),
+					"entry": _step_entry(id, by_group, here)})
 	if wallet != null:
 		f["taxi"] = Rides.Rules.account(wallet.keep, int(wallet.jobs.get("podwozka", 0)))  # the taxi app's account (F 2026-11-20)
 	if stories != null:
-		f["stories"] = QuestBook.story_facts(stories.defs, stories.clock.call(), intro)
+		f["stories"] = QuestBook.story_facts(stories.defs, stories.clock.call(), intro, f["jobs"])
 	if wallet != null:
 		f["arc"] = QuestBook.StoryArc.rows(intro, wallet.jobs)  # the STORY tab: Doba w Warszawie's chapters
+		f["opening"] = tajny.poster_facts() if tajny != null else {}
 	if rivals != null and rivals.ladder != null and wallet != null:
 		var rows: Array = rivals.ladder_rows()
 		f["rivals"] = rivals.ladder.chips()
@@ -4770,17 +4762,15 @@ func _fill_map_list(entries: Array) -> void:
 	if districts != null and districts.ready_ok:
 		f["districts"] = districts.view()
 		f["total"] = districts.percent_total()
-	if syrenki != null:
-		f["syrenki"] = [syrenki.found_count(), syrenki.entries.size()]
-	if cassettes != null and cassettes.ready_ok:
-		f["tapes"] = [cassettes.entries.filter(func(x: Dictionary) -> bool: return cassettes.is_taken(str(x["id"]))).size(), cassettes.entries.size()]
-	if notes != null:
-		f["places"] = [notes.places.filter(func(x: Dictionary) -> bool: return notes.is_found(str(x["id"]))).size(), notes.places.size()]
+	QuestBook.finds(f, syrenki, cassettes, notes)
 	# The "?" of the First steps not done whose place nothing else shows (map_track.gd).
 	hud.markers.put_all(MapTrack.OWNER, MapTrack.unknown_marks(intro, _unknown_places(),
 			{"garage": hud.markers.has("garage:workshop")}) if wallet != null else [])
-	hud.full_map.set_next([str(main_next.get("pl", "")), str(main_next.get("en", ""))], main_next.get("at", Vector2.INF))
-	hud.full_map.set_book(f, quest_pin)
+	var step_id := str(main_step.get("id", ""))
+	hud.full_map.set_next([main_step.get("pl", ""), main_step.get("en", "")], main_step.get("at", Vector2.INF),
+			step_id.trim_prefix("story_") if step_id.begins_with("story_") else "")
+	var route := jobs.stand_entry(jobs.next_stand) if quest_pin.is_empty() and jobs != null and jobs.pointing() else quest_pin
+	hud.full_map.set_book(f, route)
 
 
 ## Where the First steps with a fixed place are (map_track.gd PLACED): Mirek's garage, the guide's cassette on the BUW roof.
@@ -4800,7 +4790,8 @@ func _restore_track() -> void:
 	var places := _unknown_places()
 	for id: String in places:
 		qs.append(MapTrack.entry_of(id, places[id]))
-	var e := tracking.resolve([_quest_entries(), qs])
+	var story_places := StoryQuests.place_entries(stories.defs) if stories != null else []
+	var e := tracking.resolve([_quest_entries(), story_places, qs])
 	if not e.is_empty():
 		quest_pin = e
 		print("quest list: track %s kept from the save" % e["id"])
@@ -4808,7 +4799,7 @@ func _restore_track() -> void:
 
 ## The place or request that does First step `id` ({} for none), from the list's entries by group:
 ## the nearest of a group with places, a request as it is; the race calls out the easiest rival
-## still to beat (Pani Halina first).
+## still to beat (Janusz z Paszatem first).
 func _step_entry(id: String, by_group: Dictionary, here: Vector2) -> Dictionary:
 	var group := {"kebab": "kebab", "ride": "ride", "rescue": "call", "garage": "garage"}.get(id, "") as String
 	if group != "":
@@ -4834,6 +4825,9 @@ func _wire_full_map() -> void:
 		return
 	hud.full_map.closed.connect(_close_full_map)
 	hud.full_map.teleport.connect(_teleport_from_map)
+	hud.full_map.season_toggled.connect(func(winter: bool) -> void:  # F 2026-12-17: Lato / Zima from the map
+		weather.set_season(weather.SEASON_WINTER if winter else weather.SEASON_SUMMER)
+		settings.save())
 	# Astra bug hunt 2026-12-07 C16: rebuild QUESTS from the clock after a watch or look change.
 	hud.full_map.time_changed.connect(func() -> void: _fill_map_list(_quest_entries()))
 	hud.full_map.quest_picked.connect(_on_quest_picked)
@@ -4842,21 +4836,25 @@ func _wire_full_map() -> void:
 	hud.full_map.notebook.connect(func(target: String) -> void:  # settings redesign step 2: from QUESTS
 		hud.settings_panel.show_notebook(target)
 		_open_settings.call_deferred())
-	hud.full_map.my_car.connect(func() -> void: garage.open_card("parts", "mine"))  # G2: MOJE AUTO
+	hud.full_map.my_car.connect(_open_my_car)  # G2: MOJE AUTO
+	hud.full_map.my_car_block = func() -> Array: return ["Najpierw dokończ jazdę", "Finish this drive first"] if Garage.car_races(car, meet) else []
 	hud.full_map.seen.connect(func(id: String) -> void:
-		if wallet != null and wallet.intro.erase(QuestBook.NEW_KEY + id.trim_prefix("story_")):
+		if wallet != null and wallet.intro.erase(QuestBook.NEW_KEY + QuestBook.line_id(id)):
 			wallet.save())  # a questline that invited the player was looked at in QUESTS
 	hud.full_map.can_teleport = _teleport_refusal
+	PlayStart.wire(self)  # PLAY NOW on the map (F 2026-12-25)
 
 
-## G12 part 2: what the ZADANIA card lists now (quest_lines.gd entries). AUTO: the kebab stands,
-## the słoiki stations and the Leżak depots (jobs.gd `offer_places`), Warsztat u Mirka, and "ask for
-## a ride" (Łuber's rule). HELI: the cassettes on the roofs not taken, and "a rescue call" (one
-## only the helicopter reaches). Nothing while a race, a job or a rescue is on.
-## G12c: AUTO also lists the open "Na czasie" slots, Kebabulo's van (Mlask) and the Friday drop
-## (trend_job.gd `offer_places`), and the ladder's next rival where they cruise now (or Seba's start
-## for "Trzy mosty" at night); HELI the peacock's roof call while Pan Paw is still up there. While a
-## race, a job, a ride or a rescue is on, its one row ("Teraz · ...") leads the vehicle's tab.
+## MOJE AUTO from the map. Code review 13 Dec: not while a drag holds the car's tuning (a switch of car would be
+## overwritten by the first car's saved multipliers when the drag ends).
+func _open_my_car() -> void:
+	if Garage.car_races(car, meet):
+		return  # the map already said why (`my_car_block`)
+	garage.open_my_car()
+
+
+## Available places and calls for ZADANIA. A run under way takes over with its Teraz row.
+## F 2026-11-08: a quest in progress gets its Teraz row at the active target.
 func _quest_entries() -> Array:
 	var out: Array = []
 	var now := _quest_now()
@@ -4864,17 +4862,24 @@ func _quest_entries() -> Array:
 		return [now]
 	if (rivals != null and rivals.busy()) or (missions != null and missions.has_target()):
 		return out
+	var next: Vector3 = jobs.target_position() if jobs != null and jobs.pointing() else Vector3.INF
+	var stand := Vector2(next.x, next.z)
 	var places: Array = jobs.offer_places() if jobs != null else []
 	if trend_job != null and (jobs == null or not activities.job_on()) and (rides == null or not rides.busy()):
 		places.append_array(trend_job.offer_places())
+	var next_listed := false
 	for p: Dictionary in places:
-		out.append(Lines.entry("%s_%.0f_%.0f" % [p["group"], p["at"].x, p["at"].y], str(p["group"]), Lines.Line.CAR,
-				str(p["name"][0]), str(p["name"][1]), p["at"], p["colour"]))
+		# QUESTS shows one place per job kind. Use NASTĘPNE's stand for the kebab row.
+		if next == Vector3.INF or p["group"] != "kebab" or p["at"] == stand:
+			out.append(Lines.place_entry(p))
+			next_listed = next_listed or (p["group"] == "kebab" and p["at"] == stand)
+	if next != Vector3.INF and not next_listed:
+		out.push_front(_quest_now(true))
 	if jobs != null and activities.job_on():
 		return out
 	if rivals != null and rivals.ladder != null and wallet != null:
 		var nxt: int = rivals.ladder.next_rung()
-		# Pani Halina (rung 0) comes to the player in the guided first race, so she is listed only
+		# Janusz z Paszatem (rung 0) comes to the player in the guided first race, so she is listed only
 		# once that race is behind them.
 		if nxt < Ladder.FINAL and rivals.ladder.is_open(nxt) and (nxt > 0 or str(rivals.first_result) != ""):
 			var who := str(Ladder.RUNGS[nxt]["rival"])
@@ -4887,15 +4892,14 @@ func _quest_entries() -> Array:
 		elif nxt == Ladder.FINAL and rivals.start_marker() != Vector2.INF:
 			out.append(Lines.entry("final", "final", Lines.Line.CAR, "Trzy mosty · Seba czeka", "Three bridges · Seba waits",
 					rivals.start_marker(), Rivals.FINAL_COLOUR))
-	if rides != null and rides.can_request():
+	if rides != null and rides.can_list_request() and hud.vehicle_shown:  # the phone is locked until the first success (phone.gd): no row that does nothing
 		out.append(Lines.entry("ride", "ride", Lines.Line.CAR, "Łuber · poproś o kurs", "Łuber · ask for a ride",
 				Vector2.INF, Rides.COLOUR, "ride"))
 	if tapczan != null:
 		out.append(tapczan.quest_entry())  # the pub and the Kraftowa crawl's door (SIDE JOBS)
-	out.append_array(chairs.quest_entries() if chairs != null else [])  # the Spire's staff door, once invited
-	if garage != null and garage.at != Vector3.INF:
-		out.append(Lines.entry("garage", "garage", Lines.Line.CAR, "Warsztat u Mirka", "Mirek's garage",
-				Vector2(garage.at.x, garage.at.z), Garage.GARAGE_COLOUR))
+	for a: Activity in activities.list: out.append_array(a.quest_entries() if a.has_method("quest_entries") else [])  # the Spire's staff door, once invited; the street races
+	if garage != null and not garage.quest_entry().is_empty():
+		out.append(garage.quest_entry())
 	if missions != null and missions.can_request():
 		out.append(Lines.entry("call", "call", Lines.Line.HELI, "Wezwanie · ratunek z helikoptera",
 				"Rescue call · by helicopter", Vector2.INF, Lines.HELI_COLOUR, "call"))
@@ -4905,7 +4909,7 @@ func _quest_entries() -> Array:
 	if stories != null:
 		var c: Array = stories.clock.call()
 		out.append_array(StoryQuests.entries(stories.defs, float(c[0]), int(c[1])))  # the WĄTKI tab
-	if cassettes != null and cassettes.ready_ok:
+	if cassettes != null and cassettes.ready_ok and First10.heli_available(wallet, hud.vehicle_shown):
 		for c: Dictionary in cassettes.entries:
 			var at: Vector3 = c.get("pos", Vector3.INF)
 			if at == Vector3.INF or cassettes.is_taken(str(c["id"])):
@@ -4918,7 +4922,9 @@ func _quest_entries() -> Array:
 
 ## G12c: the row for what is under way ({} when nothing is): a race, a job (Na czasie, Mlask,
 ## Limitka, Czwarty...), a ride, a side job or a rescue, on the vehicle's own tab, with its target.
-func _quest_now() -> Dictionary:
+func _quest_now(next_stand := false) -> Dictionary:
+	if tracking.order_on(quest_pin) and not activities.focus(_quest_running(), missions):
+		return Jobs.PhoneRules.pickup_entry(quest_pin, flying)
 	var what: Array = []
 	var at := Vector3.INF
 	var colour := Color.WHITE
@@ -4944,7 +4950,7 @@ func _quest_now() -> Dictionary:
 		what = ["Teraz · zlecenie", "Now · job"]
 		at = jobs.roundup.target_position()
 		colour = jobs.roundup.target_colour()
-	elif jobs != null and (jobs.has_target() or jobs.pointing()):
+	elif jobs != null and (jobs.has_target() or next_stand):
 		what = ["Teraz · zlecenie", "Now · job"]
 		at = jobs.target_position()
 		colour = jobs.target_colour()
@@ -4952,6 +4958,8 @@ func _quest_now() -> Dictionary:
 		what = ["Teraz · akcja ratunkowa", "Now · rescue"]
 		at = missions.target_position()
 		colour = missions.target_colour()
+	elif activities.current() != null and not activities.current().quest_name().is_empty():
+		return Lines.run_entry(activities.current(), flying)
 	elif stories != null:
 		# F 2026-11-08: a questline taken has its "Teraz" row too, at the target shown now.
 		for d: Dictionary in stories.defs:
@@ -4975,7 +4983,9 @@ func _quest_now() -> Dictionary:
 ## F (2026-11-08): the name of the quest under way, [pl, en], for the full map's quit button
 ## (empty: nothing is on that the player took). A questline by its own name, else the "Teraz" row's.
 func _quest_quit_name() -> Array:
-	if not _quest_running():
+	if tracking.order_on(quest_pin) and not activities.focus(_quest_running(), missions):
+		return Jobs.PhoneRules.words("pickup_title")
+	if not activities.names_run() and not _quest_running() and (tajny == null or tajny.phase != Activity.Phase.RUN):
 		return []
 	if stories != null:
 		for d: Dictionary in stories.defs:
@@ -4988,26 +4998,25 @@ func _quest_quit_name() -> Array:
 	return ["zadanie", "quest"]
 
 
-## F (2026-11-08): the full map's quit button, tapped twice: whatever runs gives up the way its
-## own ✕ on the status card does (hud.abort_pressed: the director passes it to the one that is on), the
-## quest pin goes too. If something still runs (a quest with no ✕ in this beat), a toast says so.
+## Pickups and activities clear their own targets. A dropped job stays busy through its result.
 func _quit_quest() -> void:
-	quest_pin = {}
-	hud.abort_pressed.emit()
-	var still := _quest_running()
-	print("quest list: quit quest%s" % (" (still running)" if still else ""))
-	if still:
-		hud.toast("Tego teraz nie przerwiesz", "You can't quit this one right now")
+	if _drop_food_pickup():
+		return
+	var accepted := activities.abort()
+	if not accepted:  # a rescue (missions.gd) hears the ✕ on its own, not through the director
+		hud.abort_pressed.emit(); accepted = _quest_quit_name().is_empty()
+	print("quest list: quit quest%s" % ("" if accepted else " (blocked)"))
+	if not accepted:
+		var line := QuestBook.words("quit_blocked")
+		hud.toast(line[0], line[1])
 
 
 ## G12 part 2: a row of the ZADANIA card: a request starts now (the map has closed: a ride's
 ## request, or a heli rescue call's card), a place becomes the quest pin ({}: the pin goes).
+## F 2026-12-03: one way to ask for a ride, through the phone's ŁUBER app.
 func _on_quest_picked(e: Dictionary) -> void:
 	match str(e.get("action", "")):
 		"ride":
-			# F 2026-12-03: one way to ask for a ride, the phone's ŁUBER app (look, TAKE or SKIP);
-			# opened once the map has closed (full_map.gd emits before it closes).
-			quest_pin = {}
 			(func() -> void: phone.open_app("luber")).call_deferred()
 		"call":
 			missions.request_call(true)
@@ -5022,19 +5031,13 @@ func _on_quest_picked(e: Dictionary) -> void:
 			if rivals != null and rivals.night_now.is_valid():
 				rivals.night_now.call()
 		"story":
-			# The beta list: the questline's friend phones now, any hour (story_quests.gd `start`).
-			# Chapter 1 rings Kebabulo (Astra #2) behind the same "something is on" gate as the others
-			# (`start_block`; Astra bug hunt 2026-12-07 S2-6: it used to start over a running mission).
-			var sid := str(e.get("story", ""))
-			var started := (_teleport_refusal().is_empty() and tajny.call_now()) if sid == "tajny" and tajny != null else stories.start(sid)
-			# Astra bug hunt 2026-12-07 C04: a refused CALL leaves the tracked place in the save.
-			if started:
-				quest_pin = {}
-			else:
-				hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first")
+			# A refused CALL leaves the tracked place in the save.
+			PlayStart.story(self, str(e.get("story", "")), stories.start)
 		Lines.NOW:
 			return  # G12c: the quest under way keeps its own arrow
 		_:
+			if e.is_empty() and jobs != null:
+				jobs.clear_next_stand()  # STOP TRACKING also owns the transient receipt route.
 			quest_pin = e
 	print("quest list: %s" % (str(e["id"]) if not e.is_empty() else "pin off"))
 
@@ -5047,26 +5050,28 @@ func _call_rival_out(rung: int) -> void:
 	var who := str(Ladder.RUNGS[rung]["rival"])
 	var at: Vector2 = rivals.call_out(Rivals.index_of(who)) if not flying else Vector2.INF
 	if at == Vector2.INF:
-		hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first")
+		hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first", Messages.ALERT)
 		return
 	var e := Lines.entry("rival", "rival", Lines.Line.CAR, "Rywal · %s" % who, "Rival · %s" % who, at, Rivals.RACE_COLOUR)
 	e["who"] = who
+	e["call_out"] = rivals.call_out_generation
 	quest_pin = e
 	hud.toast("%s czeka w kole" % who, "%s waits in the ring" % who)
 
 
 ## F's ask (2026-10-31): why a hold on the full map (or a QUESTS start: Astra #8) can't go now
 ## ([pl, en]), or [] when it can: a race, a job, a rescue, a chase, any run (`player_block`, #16).
-func _teleport_refusal() -> Array:
+func _teleport_refusal(quest_call := false) -> Array:
 	if rivals != null and rivals.racing():
 		return ["Nie teraz: trwa wyścig", "Not now: you're racing"]
-	if (jobs != null and activities.job_on()) or (jobs != null and jobs.courier != null and jobs.courier.racing()):
-		return ["Nie teraz: masz zlecenie", "Not now: you're on a job"]
+	if (jobs != null and activities != null and activities.job_on()) or (jobs != null and jobs.courier != null and jobs.courier.racing()):
+		return ["Najpierw skończ zlecenie", "Finish this job first"]
 	if missions != null and missions.has_target():
 		return ["Nie teraz: trwa akcja ratunkowa", "Not now: a rescue is on"]
 	if police != null and police.chasing():
 		return ["Nie teraz: policja siedzi ci na ogonie", "Not now: the police are on your tail"]
-	return activities.player_block(_quest_running(), missions)
+	var slot_taken := quest_call and activities != null and activities.slot_blocker(null, true) != null
+	return [] if activities == null else activities.player_block(slot_taken or _quest_running(), missions)
 
 
 ## F's ask (2026-10-31): the full map's hold, held: the car onto the lane nearest that spot (in its
@@ -5101,23 +5106,20 @@ func _teleport_from_map(p: Vector2) -> void:
 	# GAMEPLAY_PLAN 0.1: the lane point, or the nearest spot to it where the car's box is free
 	# (a parked car, a shelter, a tunnel portal's wall), as the tow does.
 	var to := _free_car_spot(spot[0], spot[1])
+	if to == Vector3.INF:
+		print("teleport: no clear spot near %.0f, %.0f" % [p.x, p.y])
+		return
 	if buses != null:
 		buses.cancel_race()  # Astra bug hunt 2026-12-07 B-15
-	# Astra bug hunt 2026-12-07 B-16: the jump replaces the pending tow out of the water.
-	if car.in_water:
-		car.leave_water()
-	_tow_wait = -1.0
-	car.global_position = Vector3(to.x, to.y + 0.05, to.z)
-	car.rotation.y = spot[1]
-	car.vel = Vector3.ZERO
-	car.forward_speed = 0.0
-	car.reset_physics_interpolation()
+	car.relocate(Transform3D(Basis(Vector3.UP, spot[1]), to + Vector3(0, 0.05, 0)))
 	_cut_camera()
 	print("teleport: the car to %.0f, %.0f (asked %.0f, %.0f), heading %.0f" % [to.x, to.z, p.x, p.y, _compass_yaw(spot[1])])
 
 
 func _close_full_map() -> void:
 	_pause.release(PauseReasons.MAP)
+	if weather != null:
+		weather.ice_note(hud, flying)
 	print("full map: closed%s" % _pause.still())
 	_blip_sound()
 
@@ -5125,22 +5127,25 @@ func _close_full_map() -> void:
 ## What the settings panel shows (loop 2e: also the camera, time of day, weather, style, VHS).
 func _settings_state() -> Dictionary:
 	# Loop G1: the panel's quality row is Auto, then Low..Ultra, Experimental (the choice + 1).
-	var auto_name: String = Tiers.NAMES[auto_quality]
+	var auto_name: String = Tiers.name_of(auto_quality)
 	return {"controls": controls.scheme, "follow": follow, "traffic": traffic_level, "quality": quality_choice + 1, "image": int(settings.image_full),
 			"auto": auto_name,
 			"master": settings.master, "music": settings.music, "effects": settings.effects, "perf": int(show_perf),
 			"fps": maxi(0, Settings.FPS.find(settings.fps)), "style": style_index,
-			"grade": maxi(0, Grades.SETTING.find(tod.grade)),
-			"angle": FollowCamera.camera_row(FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, -camera_pitch), "dev_pitch": FollowCamera.TEST_PITCHES.size() if top_down else FollowCamera.test_pitch_step(-camera_pitch), "ghost": maxi(0, FollowCamera.GHOST_SCALES.find(settings.ghost_scale)), "camera_view": FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, "promo": int(promo != null and promo.on), "test_device": int(settings.test_device), "tajny": int(settings.tajny),
-			"weather": weather.mode, "time": tod.look_mode(), "zones": int(zone_cap_on), "handling": settings.handling, "chatter": settings.chatter, "rivals": settings.rivals,
+			"grade": Grades.SETTING.find(tod.grade) if tod.grade in Grades.SETTING else settings.grade,
+			"night_look": maxi(0, Grades.DEV_NIGHT.find(tod.grade)),
+			"angle": FollowCamera.camera_row(FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, -camera_pitch), "dev_pitch": FollowCamera.TEST_PITCHES.size() if top_down else FollowCamera.test_pitch_step(-camera_pitch), "ghost": maxi(0, FollowCamera.GHOST_SCALES.find(settings.ghost_scale)), "camera_view": FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, "street_cam": maxi(0, settings.camera_view - FollowCamera.VIEW_TOP_FOLLOW), "promo": int(promo != null and promo.on), "test_device": int(settings.test_device), "tajny": int(settings.tajny), "tasting2": int(settings.tasting2), "padel_3d": settings.padel_3d + 1,
+			"weather": weather.mode, "season": weather.season, "time": tod.look_mode(), "zones": int(zone_cap_on), "handling": settings.handling, "chatter": settings.chatter, "rivals": settings.rivals,
 			"collide": maxi(0, Car.CollideRules.PRESETS.find(car.collide)) if car != null else settings.collide,
 			"soft_fences": int(not soft_things.no_soft) if soft_things != null else int(settings.soft_fences), "character": settings.character,
 			"text_large": int(settings.text_large), "calm": int(settings.calm), "color_safe": int(settings.color_safe),
 			"vibration": int(settings.vibration), "stop_assist": int(settings.stop_assist),
 			"lane_assist": int(car.lane_assist if car != null else settings.lane_assist),
 			"pads": settings.pads if hud == null else (0 if hud.arrows_layout else 1),
-			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "arrow": settings.arrow, "lang": maxi(0, Lang.CODES.find(Lang.code)), "stats": int(settings.stats),
-			"where": _feedback_where()}
+			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "arrow": settings.arrow, "nav_hints": settings.nav_hints, "lang": Lang.CODES.find(Lang.code), "stats": int(settings.stats),
+			"where": _feedback_where(), "snow_road": 1 if weather.snow > 0.0 else 0,
+			"chairs_3d": int(settings.chairs_3d), "race_spots": int(settings.race_spots), "previous": wallet != null and wallet.previous_ready(),
+			"feel_locked": activities != null and activities.busy()}.merged(FeelTune.state(car))
 
 
 ## Where the player is, for the feedback card (feedback.gd): "Śródmieście · car at -120, 340 · 14:05".
@@ -5181,6 +5186,8 @@ func _set_language(code: String) -> void:
 
 func _close_settings() -> void:
 	_pause.release(PauseReasons.SETTINGS)
+	if weather != null:
+		weather.ice_note(hud, flying)
 	print("settings panel: closed%s" % _pause.still())
 	_blip_sound()
 
@@ -5203,9 +5210,12 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			hud.settings_panel.sync(_settings_state())
 		"grade":
 			settings.grade = clampi(int(value), 0, Grades.SETTING.size() - 1)
-			tod.set_grade(Grades.SETTING[settings.grade])
+			if not batch or not Grades.NIGHT_LOOKS.has(tod.grade):
+				tod.set_grade(Grades.SETTING[settings.grade])
 		"weather":
 			weather.set_mode(int(value))  # Changeable, Clear, Rain (kept in settings.weather)
+		"season":
+			weather.set_season(int(value))  # Lato, Zima (kept in settings.season)
 		"time":
 			tod.set_mode(int(value))
 		"traffic":
@@ -5224,6 +5234,13 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"fps":
 			settings.fps = Settings.FPS[clampi(int(value), 0, Settings.FPS.size() - 1)]
 			_apply_fps()
+		"night_look":  # DEV → Wygląd „Wygląd nocy (test)" (F 2026-12-12, grades.gd NIGHT_LOOKS), session only
+			var night: String = Grades.DEV_NIGHT[clampi(int(value), 0, Grades.DEV_NIGHT.size() - 1)]
+			tod.set_grade(night if night != "" else Grades.SETTING[settings.grade])
+		"snow_road": weather.snow = 1.0 if int(value) == 1 else 0.0  # DEV „Śnieg na drodze" (F 2026-12-11), session only
+		"feel_speed", "feel_turn", "feel_nitro", "feel_trial", "feel_snow":  # DEV „Strojenie jazdy" (the driving feel rethink PR 1), „Czucie jazdy" (13 Dec) and „Zima: poślizg" (22 Dec), session only
+			if not FeelTune.pick(car, key, int(value), activities):
+				hud.settings_panel.sync(_settings_state())
 		"angle", "dev_pitch":  # F 2026-11-07 (Obraz) and 2026-12-03 (DEV's test slider): the angle; past the last step, top-down
 			var angle := FollowCamera.angle_of(key == "dev_pitch", int(value))
 			if angle < 0.0:
@@ -5236,6 +5253,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"ghost": settings.ghost_scale = FollowCamera.GHOST_SCALES[clampi(int(value), 0, FollowCamera.GHOST_SCALES.size() - 1)]  # F 2026-12-03: DEV's see-through window (`_update_ghost`)
 		"camera_view":
 			_set_view(int(value))
+		"street_cam": _set_view(eyes.pick(int(value), settings.camera_view))
 		"promo":
 			settings.promo = int(value) == 1
 			promo.set_on(settings.promo)
@@ -5243,6 +5261,11 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			settings.test_device = int(value) == 1
 			play_stats.set_test_device(settings.test_device)
 		"tajny": settings.tajny = int(value) == 1  # tajny_klient.gd: from the next launch on a fresh save
+		"tasting2": settings.tasting2 = int(value) == 1  # the test tasting (palm_tasting2_ui.gd)
+		"tasting2_play":
+			if tajny != null: tajny.try_tasting.call_deferred()
+			return
+		"padel_3d": settings.padel_3d = clampi(int(value) - 1, Settings.AUTO, 1)  # segments Auto, Off, On
 		"rivals": settings.rivals = clampi(int(value), 0, Settings.RIVALS_LEVELS - 1)  # read at each race's start (ladder.gd level_of)
 		"bench":
 			_start_phone_bench.call_deferred()
@@ -5256,10 +5279,12 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"unstuck":
 			_unstuck.call_deferred()
 			return
-		"drift", "chairs":
-			return  # DEV → BOKIEM / KRZESŁA: drift_stadium.gd's and chair_race.gd's own (`_ask_in`), nothing to save
-		"new_game":
-			_on_new_game.call_deferred()  # G14: NOWA GRA in the settings (confirmed by two taps)
+		"drift", "chairs", "closed_race", "rally", "boar_rush", "toilets", "night_tour":
+			return  # DEV → BOKIEM / KRZESŁA / TOR: drift_stadium.gd's, chair_race.gd's and closed_race.gd's own (`_ask_in`), nothing to save
+		"chairs_3d", "race_spots":
+			settings.set(key, int(value) == 1)  # Circle Back's floor 38 (chair_race.gd makes its view when on); closed_race.gd's starts
+		"new_game", "previous_game":
+			_on_new_game.call_deferred(key == "previous_game")  # G14: NOWA GRA in the settings (confirmed by two taps)
 			return
 		"character":
 			settings.character = clampf(float(value), 0.0, 1.0)
@@ -5268,17 +5293,16 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			settings.handling = clampi(int(value), 0, 1)
 			car.set_character(settings.character, settings.handling == 1)
 		"collide":
-			# Settings rows (F 2026-11-14): the collision answer, live (the car reads it each contact).
-			settings.collide = clampi(int(value), 0, Settings.COLLIDE_PRESETS - 1)
-			_apply_collide(Car.CollideRules.PRESETS[settings.collide])
+			var trial := int(value) == Settings.COLLIDE_PRESETS  # the DEV-only Mid2 trial row, never saved
+			settings.collide = settings.collide if trial else clampi(int(value), 0, Settings.COLLIDE_PRESETS - 1)
+			_apply_collide(Car.CollideRules.MID2 if trial else Car.CollideRules.PRESETS[settings.collide])
 		"soft_fences":
 			settings.soft_fences = int(value) == 1
 			_apply_soft_fences(settings.soft_fences)
 		"stats":
 			settings.stats = int(value) == 1
-			# Astra bug hunt 2026-12-07 A17: the SDK needs to know whether OFF made it to disk.
 			settings.save()
-			play_stats.set_enabled(settings.stats, settings.last_save_ok)
+			play_stats.set_enabled(settings.stats)
 			if settings.persistent:
 				hud.settings_panel.stats_save_notice(settings.last_save_ok)
 			_blip_sound()
@@ -5298,9 +5322,9 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"zones":
 			settings.zone_cap = int(value) == 1
 			zone_cap_on = settings.zone_cap
-		"text_large", "calm", "color_safe", "vibration", "stop_assist", "left_handed", "auto_pour", "arrow":
-			# Accessibility (access.gd): all of it shows at once, text size included (the arrow: 0-2).
-			settings.set(key, clampi(int(value), 0, 2) if key == "arrow" else int(value) == 1)
+		"text_large", "calm", "color_safe", "vibration", "stop_assist", "left_handed", "auto_pour", "arrow", "nav_hints":
+			# Accessibility (access.gd): all of it shows at once, text size included.
+			settings.set(key, clampi(int(value), 0, 2) if key in ["arrow", "nav_hints"] else int(value) == 1)
 			Access.apply(settings)
 			hud.set_left_handed(Access.left_handed)
 			hud.apply_text_scale()
@@ -5351,10 +5375,9 @@ func _unstuck() -> void:
 	if flying or title != null or not _started:
 		return
 	if boat_race != null and boat_race.recover_player():
-		_boat_frame()
-		car.reset_physics_interpolation()
-		_cut_camera()
+		if boat_race.boating(): _boat_frame(); car.reset_physics_interpolation(); _cut_camera()  # v2 off the boat: v2_camera_reset
 		return
+	if activities.recover_player(): return  # a run with its own way back
 	if car.in_water:
 		_tow_out_of_water()
 		return
@@ -5369,6 +5392,9 @@ func _hints_frame(dt: float) -> void:
 	_hints_t += dt
 	if hints == null or hints.off or _hints_t < 0.2 or title != null or _bench_ghost != null or hud.settings_open():
 		return
+	if first10 != null and first10.guided():
+		_hints_t = 0.0; hints.skipped = hud.get("tips_off") == true  # lesson time is not hint time (F16); SKIP TIPS holds at once (R19)
+		return
 	if hints.force != "":
 		hud.spotlight(Hints.TARGETS.get(hints.force, "car"), hints.words(hints.force), 600.0)
 		hints.force = ""
@@ -5378,8 +5404,9 @@ func _hints_frame(dt: float) -> void:
 	var f := {"context": hud.messages.context, "card": hud.card_showing(), "flying": flying,
 			"speed": absf(car.forward_speed), "driving": absf(car.forward_speed) > 1.0, "stalled": car.stalled, "map_open": hud.full_map_open(),
 			"in_ring": at != Vector3.INF and Vector2(at.x - car.global_position.x, at.z - car.global_position.z).length() < car.assist_reach,
-			"heli_call": missions.call_needs_heli(), "heli_shown": hud.spotlight_target_rect("heli").has_area(), "tow_call": ev_tow != null and ev_tow.needs_heli(), "tesla_next": ev_tow != null and ev_tow.story_next(wallet.intro, wallet.jobs),
-			"climbed": flying and absf(heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
+			"heli_call": missions.call_needs_heli(), "heli_shown": First10.heli_available(wallet, hud.vehicle_shown) and hud.spotlight_target_rect("heli").has_area(),
+			"tow_call": activities.needs_heli(), "tesla_next": activities.opening_settled() and ev_tow != null and ev_tow.story_next(wallet.intro, wallet.jobs),
+			"declined": tajny != null and tajny.declines > 0, "invited": first10 != null and first10.invites(), "flew": flying and heli.speed() > 3.0, "climbed": flying and absf(heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
 			"land_near": person != Vector3.INF and Vector2(person.x - heli.global_position.x, person.z - heli.global_position.z).length() < Hints.LAND_NEAR}
 	hints.tick(_hints_t, f, hud)
 	_hints_t = 0.0
@@ -5393,13 +5420,13 @@ func _stuck_offer_frame() -> void:
 	var want: bool = not flying and not flags.autopilot and _bench_ghost == null and title == null \
 			and not car.in_water and car.stalled >= Car.STALL_TIME \
 			and not (fotka != null and fotka.is_open())
-	_stuck_offer.frame(want, car, missions.ringing(), frame)
+	_stuck_offer.frame(want, car, frame)
 
 
 ## The context button's press (hud.context_pressed): the stuck offer's tow is the game's own.
 func _on_context_pressed(owner: String) -> void:
 	if owner == "unstuck":
-		_stuck_offer.pressed(missions.ringing())
+		_stuck_offer.pressed()
 		_unstuck()
 
 
@@ -5410,6 +5437,8 @@ func _build_soft_things(world: Node3D) -> void:
 	soft_things.no_soft = not _soft_on()
 	world.add_child(soft_things)
 	soft_things.broke.connect(_on_soft_broke)
+	smash_feedback.clock = _clock_s
+	soft_things.impact.connect(smash_feedback.impact)
 	soft_things.pushed.connect(_on_car_pushed)
 	panel_states.attach(soft_things)
 	print("soft things: fences, hedges and parked cars %s (%s)" % ["breakable" if _soft_on() else "hard",
@@ -5434,7 +5463,7 @@ func _collide_preset() -> StringName:
 		return flags._flag_collide
 	if not settings.persistent:
 		return Car.CollideRules.V1
-	return Car.CollideRules.PRESETS[clampi(settings.collide, 0, Car.CollideRules.PRESETS.size() - 1)]
+	return Car.CollideRules.PRESETS[clampi(settings.collide, 0, Settings.COLLIDE_PRESETS - 1)]
 
 
 ## Settings rows, applied live: the collision answer to the car and traffic.
@@ -5443,6 +5472,8 @@ func _apply_collide(preset: StringName) -> void:
 		car.collide = preset
 	if traffic != null:
 		traffic.collide = preset
+	if trains != null:
+		trains.heavy = preset == Car.CollideRules.MID2
 	print("collide: %s" % preset)
 
 
@@ -5492,28 +5523,14 @@ func _on_car_pushed(_id: String, at: Vector3, _dir: Vector3, speed: float) -> vo
 			_push_said_t = now
 
 
-## Step 7: a panel broke: its sound (a voice limit of 2 in Sfx), a light buzz, the wallet's counter,
-## and now and then a bubble from someone who saw it (dialogue.json "smash", inside the chatter
-## budget). The debris is soft_things' own.
+## Every panel counts for the wallet and rides. Tiered feedback comes through smash_feedback.gd.
 func _on_soft_broke(id: String, _panel: int, kind: StringName, at: Vector3, _dir: Vector3, speed: float) -> void:
 	if wallet != null:
 		wallet.count_smash(String(kind))
 	if rides != null:
 		rides.smashed(speed)  # the taxi passenger's quip (F 2026-11-20)
-	var now := _clock_s()
-	if now - _smash_sound_t < SMASH_SOUND_GAP:
-		return
-	_smash_sound_t = now
-	var mat := soft_things.material_of(id)  # W6: the looks row's debris (metal, wood, sheet, leaf)
-	if sfx != null:
-		sfx.play_at("smash_hedge" if mat == "leaf" else ("smash_fence_wood" if mat == "wood" else "smash_fence_metal"), at,
-				clampf((speed - 12.0) * 0.25, -4.0, 2.0))
-	Access.buzz(25, 0.25)
-	if dialogue != null and now - _smash_said_t > SMASH_SAY_GAP and randf() < SMASH_SAY_CHANCE:
-		var said := dialogue.say_reaction(func() -> Vector3: return at, "", "smash", "hedge" if kind == &"hedge" else "fence",
-				3.5, SMASH_BUBBLE, 2.2, false, "smash")
-		if not said.is_empty():
-			_smash_said_t = now
+	if not soft_things.has_tier(id):
+		smash_feedback.broke(soft_things.material_of(id), kind, at, speed)
 
 
 ## The car onto the nearest lane facing its way (else just the nearest free spot), stopped.
@@ -5523,29 +5540,26 @@ func _tow_to_lane(why: String) -> void:
 	var at := car.global_position
 	var lane := _lane_spot(at, car.rotation.y)
 	var yaw: float = car.rotation.y if lane.is_empty() else lane[1]
-	var spot := _free_car_spot(at if lane.is_empty() else lane[0], yaw, true)
+	var spot := _free_car_spot(at if lane.is_empty() else lane[0], yaw)
 	# Astra bug hunt 2026-12-07 B-22: a blocked lane is not a successful tow.
 	if spot == Vector3.INF:
 		var junction := _node_spot(at)
 		if not junction.is_empty():
 			yaw = junction[1]
-			spot = _free_car_spot(junction[0], yaw, true)
+			spot = _free_car_spot(junction[0], yaw)
 	if spot == Vector3.INF and _last_dry != Vector3.INF:
 		yaw = _last_dry_yaw
-		spot = _free_car_spot(_last_dry, yaw, true)
+		spot = _free_car_spot(_last_dry, yaw)
 	if spot == Vector3.INF:
 		car.reset_stall()
 		hud.toast("Pomoc drogowa: brak wolnego miejsca", "Roadside assistance: no clear spot")
 		return
-	car.global_position = spot
-	car.rotation.y = yaw
-	car.vel = Vector3.ZERO
-	car.forward_speed = 0.0
-	car.reset_physics_interpolation()
+	car.relocate(Transform3D(Basis(Vector3.UP, yaw), spot))
 	car.reset_stall()
 	if hud.pill_shown("unstuck"):
 		hud.hide_pill()
 	hud.toast("Pomoc drogowa: wyciągnięci!", "Towed free")
+	car.towed.emit()
 	_cut_camera()
 	print("%s: moved to %.1f, %.1f" % [why, spot.x, spot.z])
 
@@ -5623,21 +5637,22 @@ func _same_level(at: Vector3, q: Vector2, h: float) -> bool:
 func _water_frame(dt: float) -> void:
 	_clock += dt
 	if car.in_water:
-		if _tow_wait > 0.0:
-			_tow_wait -= dt
-			if _tow_wait <= 0.0:
+		if car.water_tow_wait > 0.0:
+			car.water_tow_wait -= dt
+			if car.water_tow_wait <= 0.0:
 				_tow_out_of_water()
 	elif not flying and car.collision_mask != 0:
 		_last_dry = car.global_position
 		_last_dry_yaw = car.rotation.y
 
 
-## v1.0 juice: the car hit something (car.impact): sparks and dust at the contact; a car, a
-## tram or a guard rail is metal (more sparks, less dust).
-func _on_car_impact(collider: Object, speed: float) -> void:
-	var metal := collider is AnimatableBody3D or (sfx != null and sfx.near_rail(car.hit_point))
-	crash_fx.crash(car.hit_point, car.hit_normal, car.vel, speed, car.global_position.y, metal)
-	print("crash fx: %s hit at %d km/h, %d sparks so far, frame %d" % ["metal" if metal else "solid", roundi(speed * 3.6), crash_fx.sparks_thrown, frame])
+## All cues share the tier of the contact episode's first hit (crash_fx.gd says what is metal).
+func _on_collision_feedback(collider: Object, tier: Car.CollideRules.Feedback, point: Vector3, normal: Vector3, incoming: Vector3) -> void:
+	crash_fx.dust_k = 0.4 if hud.race_view else 1.0
+	crash_fx.crash(point, normal, incoming, tier, car.global_position.y, CrashFx.is_metal(collider, point, sfx))
+	if sfx != null: sfx.impact(Car.CollideRules.FEEDBACK[tier])
+	Haptics.knock(Car.CollideRules.FEEDBACK[tier].get("buzz", Vector2.ZERO))
+	crash_fx.start_impact(tier, normal)
 
 
 ## Loop 10a: the car rolled into the water (car.splashed): the splash, its sound and a buzz,
@@ -5648,7 +5663,7 @@ func _on_car_splashed(speed: float) -> void:
 	if sfx != null:
 		sfx.splash(speed)
 	Access.buzz(80, clampf(speed / 15.0, 0.4, 1.0))
-	_tow_wait = TOW_DELAY
+	car.water_tow_wait = TOW_DELAY
 	_splash_at = _clock
 	if water_test == 2:
 		water_test = 3
@@ -5659,17 +5674,17 @@ func _on_car_splashed(speed: float) -> void:
 ## on the level it came from), with a line from the tow crew. Nothing else changes: no money,
 ## no fail; a rescue, a delivery or a race carries on.
 func _tow_out_of_water() -> void:
-	_tow_wait = -1.0
-	if _contacts != null:
-		_contacts.mark("tow")
 	var at := car.global_position
 	var under: float = car.drowned()
 	var spot := _water_tow_spot(at, _last_dry, _last_dry_yaw)
+	if spot.is_empty():
+		car.water_tow_wait = TOW_DELAY
+		return
+	if _contacts != null:
+		_contacts.mark("tow")
 	var where: Vector3 = spot[0]
-	car.global_position = where
-	car.rotation.y = spot[1]
-	car.leave_water()
-	car.reset_physics_interpolation()
+	car.relocate(Transform3D(Basis(Vector3.UP, spot[1]), where))
+	car.towed.emit()
 	cam_focus = where
 	_cut_camera()
 	var l: Array = dialogue.line("water_tow", _water_kind(at)) if dialogue != null else []
@@ -5692,7 +5707,7 @@ func _tow_out_of_water() -> void:
 ## Loop 10a: where the tow puts a car that is in the water at `at`: the nearest lane to where it
 ## last was on dry land or a deck (`from`, on that level) or to the nearest dry land, else (a wide
 ## beach, 2026-12-05) back on the bank it went in from (map.beach_spot), else the nearest junction;
-## then the free spot there (never in the water). [position, yaw].
+## then the free spot there (never in the water). [position, yaw], or [] to retry later.
 func _water_tow_spot(at: Vector3, from: Vector3, yaw: float) -> Array:
 	var ref := from
 	if ref == Vector3.INF or Vector2(ref.x, ref.z).distance_to(Vector2(at.x, at.z)) > 150.0:
@@ -5702,7 +5717,14 @@ func _water_tow_spot(at: Vector3, from: Vector3, yaw: float) -> Array:
 	if spot.is_empty(): spot = map.beach_spot(from, at)
 	if spot.is_empty(): spot = _node_spot(ref)
 	if spot.is_empty(): spot = [ref, yaw]
-	return [_free_car_spot(spot[0], spot[1]), spot[1]]
+	var where := _free_car_spot(spot[0], spot[1])
+	if where != Vector3.INF:
+		return [where, spot[1]]
+	if ref != spot[0]:
+		where = _free_car_spot(ref, yaw)
+		if where != Vector3.INF:
+			return [where, yaw]
+	return []
 
 
 ## Loop 10a: "river" or "pond" (which tow lines fit).
@@ -5763,8 +5785,15 @@ static func _compass_yaw(yaw: float) -> float:
 ## While the game is paused (settings) main.gd doesn't process: the frame count and the
 ## screenshots carry on here.
 func _paused_frame() -> void:
-	if not get_tree().paused or not _started:
+	if not is_inside_tree() or not get_tree().paused or not _started:  # a reload (NEW GAME) takes the scene out while the tree still signals it
 		return
+	if _models.refresh_beacon_access():  # the light settings changed while paused
+		if police != null: police._halos_frame()
+		if flags.lineup:
+			if harness != null: harness._fleet_frame(0.0)
+	if barrier_cull != null:
+		barrier_cull.update(cam)
+	governor.interrupted = true
 	frame += 1
 	if harness != null: harness._inject_clicks()
 	if frame in shots:
@@ -5798,9 +5827,12 @@ func _process(dt: float) -> void:
 	if not _started:
 		return
 	var t_main := Time.get_ticks_usec()
+	_models.advance_beacon(dt)  # Before the police child submits its halos.
 	if flags.bench or flags.probe:
 		if harness != null: harness._bench_frame()
 	_read_input(dt)
+	if flags.opening_drive:
+		if harness != null: harness._opening_drive_frame(dt)
 	_moment_frame(dt)  # loop MW-6: --egg, --tape, --fotka and the VHS of a tape
 	_water_frame(dt)
 	_stuck_offer_frame()  # G14's "later": POMOC DROGOWA on the context button when stuck
@@ -5813,6 +5845,8 @@ func _process(dt: float) -> void:
 	_boat_frame()
 	_update_camera(dt)
 	_stream_frame(dt)  # loop 3c: the sectors round the camera
+	if barrier_cull != null:
+		barrier_cull.update(cam)
 	_title_frame()  # the loading fix: the title's prompt once the start is in
 	_remember_frame(dt)  # save and resume: the car's spot for the next launch
 	_trap_frame(dt)  # the error trap (TD-14): what the game is doing, for the next error
@@ -5830,7 +5864,7 @@ func _process(dt: float) -> void:
 	# F (2026-11-08): in a tunnel the ground over it opens round the car (the tunnel cutaway), so
 	# the silhouette is only for --no-ghost, the top-down view and Fotka's photo.
 	var cut := _update_tunnel_cut(pos)
-	_xray.show_through(not flying and not cut and (map.in_tunnel(pos.x, pos.z, pos.y) or (_deck_hid and flags.no_ghost)))
+	_xray.show_through(not flying and not cut and not eyes.on and (map.in_tunnel(pos.x, pos.z, pos.y) or (_deck_hid and flags.no_ghost)))
 	# Loop 3d-1: the pedestrian zones cap the player's car (police.md 5.6); the log says when.
 	# F's asks (2026-10-30): only with the Settings switch on (off by default).
 	var zone: String = ped_zones.at(car.global_position.x, car.global_position.z) if ped_zones != null and not flying else ""
@@ -5856,7 +5890,7 @@ func _process(dt: float) -> void:
 	var touring := activities.busy() and not activities.current().is_job and activities.current() != missions  # (a rescue holds the jobs off by its own tests: M1)
 	if police != null:
 		# Astra bug hunt 2026-12-07 B-09: driving to the pontoon is still road traffic.
-		police.flying = flying or (boat_race != null and boat_race.boating())
+		police.flying = flying or (boat_race != null and boat_race.boating()) or venues.sound_mode() == "boat"
 		police.zone = zone  # loop 3g-2: the city guards' zone pill and whistle
 		police.zone_cap = zone_cap_on  # F's asks: the pill and the whistle only with the cap on
 	if jobs != null:
@@ -5885,7 +5919,8 @@ func _process(dt: float) -> void:
 	if promo_heli != null:
 		promo_heli.lights = tod.lights_on
 	car.wet = weather.wet
-	wet_streaks.update(cam, cam_focus, weather.wet, tod.lights_on)
+	weather.feed_snow([car, traffic, crash_scenes], activities.busy() and not activities.job_on())
+	wet_streaks.update(cam, cam_focus, weather.shader_wetness, tod.lights_on)
 	if sfx != null:
 		sfx.flying = flying
 		sfx.mode = _sound_mode()
@@ -5893,26 +5928,25 @@ func _process(dt: float) -> void:
 		sfx.yaw = cam_yaw
 	if weather.amount > 0.0:
 		# The rain streaks drift with the view a little (parallax), in image pixels.
-		var px := float(maxi(sv.size.y, 1)) / cam.size
+		var px := 0.0 if eyes.on else float(maxi(sv.size.y, 1)) / cam.size
 		var b := cam.global_transform.basis
 		post_mat.set_shader_parameter("rain_shift", Vector2(cam_focus.dot(b.x), -cam_focus.dot(b.y)) * px)
 	var minute := int(tod.now_utc() / 60.0)
 	if minute != _clock_minute:
 		_clock_minute = minute
 		_set_palace_clock()
-	# Loop 2e: the minimap's night palette follows the lamps (dusk is half way).
-	hud.set_night(tod.lights_on)
+	hud.set_clock_night(tod.lights_on)  # Loop 2e: the minimap's night with the lamps, until a look is chosen
 	if _phone_bench:
 		_phone_bench_frame()
 	if show_perf:
 		_update_perf(dt)
 	# Loop 2e: the speed beside the gear (the "prototype" label is gone).
+	var speed: float = heli.speed() if flying else car.vel.length()
 	if flying:
-		hud.set_speed(roundi(heli.speed() * 3.6), roundi(heli.height_above))
-		missions.tick(dt, pos, heli.speed(), true)
+		hud.set_speed(roundi(speed * 3.6), roundi(heli.height_above))
 	else:
 		hud.set_speed(roundi(absf(car.forward_speed) * 3.6), -1, car.forward_speed < -0.3)  # backing up: HAMULEC reads WSTECZ
-		missions.tick(dt, pos, car.vel.length(), false)
+	missions.tick(dt, pos, speed, flying)
 	_show_target()
 	_stop_assist()
 	_main_line_tick(dt)
@@ -5921,37 +5955,42 @@ func _process(dt: float) -> void:
 		_story_t = StoryQuests.TICK
 		_story_tick()
 	var heading: float = heli.rotation.y if flying else car.rotation.y
-	hud.update_minimap(Vector2(pos.x, pos.z), heading, deg_to_rad(cam_yaw))
+	hud.update_minimap(Vector2(pos.x, pos.z), heading, deg_to_rad(cam_yaw), speed)
 	# The see-through hole: aimed at the cabin and smaller for the helicopter, which is
 	# rarely hidden; a full-size one cuts into the roof edge it has landed on.
-	var car_view := cam.global_transform.affine_inverse() * (pos + Vector3(0, 3.5 if flying else 1.0, 0))
+	var seen := activities.shown(pos)  # a quest's picture opens it at its people
+	var car_view := cam.global_transform.affine_inverse() * (seen + Vector3(0, 3.5 if flying else 1.0, 0))
 	# F 2026-12-07: the window opens under a deck too, and reaches ahead to the street the car drives
 	# into (follow_camera.gd PEEK_*: the forward peek).
-	var peek := fcam.peek_point(pos, Vector3.ZERO if flying else car.vel, flying, dt)
-	var hole := clampf(cam.size * 0.11, 7.0, 20.0) * (0.55 if flying else 1.0) * fcam.ghost_gate(map, cam.global_transform.basis, pos, flying, flags.ghost_debug > 0, dt, _deck_hid, peek)
-	if flags.no_ghost or top_down:
-		hole = 0.0  # --no-ghost: the see-through hole is off too
+	var peek := fcam.peek_point(seen, Vector3.ZERO if flying else car.vel, flying, dt)
+	var hole_size := clampf(cam.size * 0.11, minf(7.0, cam.size * 0.2), 20.0) * (0.55 if flying else 1.0)
+	var hole := hole_size * fcam.ghost_gate(map, cam.global_transform.basis, seen, flying, flags.ghost_debug > 0, dt, _deck_hid, peek)
+	# F 2026-12-19: a tree crown over the car opens the leaves' hole alone (follow_camera.gd `crowned`).
+	var leaf_hole := hole_size * fcam.crown_shown()
+	if flags.no_ghost or top_down or eyes.on:
+		hole = 0.0; leaf_hole = 0.0  # --no-ghost: the see-through hole is off too
+	eyes.clear_trees(map, car_view); tod.see_from_behind(eyes.on)
 	building_mat.set_shader_parameter("fade_radius", hole)
 	for m: ShaderMaterial in _wall_marks_material():  # W9: the words on walls go with their wall
 		m.set_shader_parameter("fade_radius", hole)
-	_update_ghost(pos, car_view, peek)
+	_update_ghost(seen, car_view, peek)
 	for m in map.fade_materials:
 		m.set_shader_parameter("car_view", car_view)
-		m.set_shader_parameter("fade_radius", hole * 0.8)
+		m.set_shader_parameter("fade_radius", (leaf_hole if m == map.leaf_material else hole) * 0.8)
 	# Loop MW-6: Fotka's photo shows the city whole (no see-through hole, no ghost).
 	if fotka != null and fotka.is_open():
 		building_mat.set_shader_parameter("fade_radius", 0.0)
 		for m: ShaderMaterial in _wall_marks_material():
 			m.set_shader_parameter("fade_radius", 0.0)
-		for m: ShaderMaterial in [building_mat, map.flat_material, post_mat] + _neon_materials() + _wall_marks_material():
+		for m: ShaderMaterial in [building_mat, map.flat_material, post_mat] + _neon_materials() + _wall_marks_material() + map.ghost_extras():
 			m.set_shader_parameter("occlusion_radius", 0.0)
 		for m in map.fade_materials:
 			m.set_shader_parameter("fade_radius", 0.0)
 	_rotor_wash()
-	_fine_detail()
+	if map != null: map.update_fine(cam.size)
 	# A small marker over the vehicle once the view is wide enough to lose it.
-	var marker := cam.unproject_position(pos + Vector3(0, 4.5 if flying else 2.0, 0)) * float(view.stretch_shrink)
-	hud.set_car_marker(marker, cam.size > 55.0)
+	var marker := eyes.spot(cam, pos + Vector3(0, 4.5 if flying else 2.0, 0)) * float(view.stretch_shrink)
+	hud.set_car_marker(marker, cam.size > 55.0 and not eyes.on)
 
 	frame += 1
 	if harness != null: harness._stop_step()
@@ -5965,11 +6004,11 @@ func _process(dt: float) -> void:
 	if frame in shots:
 		if harness != null: harness._capture(frame)
 	_govern()
+	if harness != null: harness._frame(dt)
 	_main_usec = Time.get_ticks_usec() - t_main
 	# Loop G1, --stress=cpu: after the game loop's own time is taken (the load isn't the game's).
 	if flags._stress_kind == "cpu" and _stressing():
 		_busy(flags._stress_n)
-
 
 ## The occlusion ghost (ghost.gdshaderinc, loop 1): what stands on the camera's side of
 ## the vehicle and covers it and its surroundings on screen keeps only a thin dither
@@ -5983,10 +6022,10 @@ func _update_ghost(pos: Vector3, car_view: Vector3, peek: Vector3) -> void:
 	var occ := Vector4(pos.x, pos.z, ahead_xz.x, ahead_xz.y)
 	var pv := cam.global_transform.affine_inverse() * (peek + Vector3(0, 3.5 if flying else 1.0, 0))
 	var peek_view := Vector4(pv.x, pv.y, peek.x, peek.z)
-	var ghost_r := clampf(cam.size * 0.22, 14.0, 50.0) * (0.6 if flying else 1.0) * settings.ghost_scale * fcam.gate_shown()
-	if flags.no_ghost or top_down:
+	var ghost_r := FollowCamera.window(cam.size) * (0.6 if flying else 1.0) * settings.ghost_scale * fcam.gate_shown()
+	if flags.no_ghost or top_down or eyes.on:
 		ghost_r = 0.0
-	for m: ShaderMaterial in [building_mat, map.flat_material, post_mat] + _neon_materials() + _wall_marks_material():  # sweep 2: + neon; W9: + the words on walls
+	for m: ShaderMaterial in [building_mat, map.flat_material, post_mat] + _neon_materials() + _wall_marks_material() + map.ghost_extras():  # sweep 2: + neon; W9: + the words on walls
 		m.set_shader_parameter("car_view", car_view)
 		m.set_shader_parameter("occluder", occ)
 		m.set_shader_parameter("peek_view", peek_view)
@@ -6007,7 +6046,7 @@ func _update_ghost(pos: Vector3, car_view: Vector3, peek: Vector3) -> void:
 	if flags.ghost_debug > 0:
 		building_mat.set_shader_parameter("ghost_debug", flags.ghost_debug)
 		var ppm := float(sv.size.y) / cam.size * float(view.stretch_shrink)
-		var c := cam.unproject_position(pos + Vector3(0, 3.5 if flying else 1.0, 0)) * float(view.stretch_shrink)
+		var c := eyes.spot(cam, pos + Vector3(0, 3.5 if flying else 1.0, 0)) * float(view.stretch_shrink)
 		_ghost_px = Vector4(c.x, c.y - 0.2 * ghost_r * ppm, ghost_r / 0.78 * ppm, ghost_r * ppm)
 
 
@@ -6029,18 +6068,18 @@ var _tunnel_cut_on := false
 
 func _update_tunnel_cut(pos: Vector3) -> bool:
 	var chords: Array = []
-	if not flying and not flags.no_ghost and (fotka == null or not fotka.is_open()):
+	if not flying and not flags.no_ghost and not eyes.on and (fotka == null or not fotka.is_open()):
 		var reach := clampf(cam.size * TUNNEL_CUT_SIZE, TUNNEL_CUT_MIN, TUNNEL_CUT_MAX)
 		chords = map.tunnel_cut_chords(pos.x, pos.z, pos.y, reach + TUNNEL_CUT_PAST, TUNNEL_CUT_CHORDS)
 		if not chords.is_empty():
-			for m: ShaderMaterial in [map.flat_material, building_mat] + map.cut_materials:
+			for m: ShaderMaterial in [map.flat_material, building_mat, wet_streaks.material_override] + map.cut_materials:
 				m.set_shader_parameter("tunnel_cut", Vector4(pos.x, pos.z, reach, float(chords[2])))
 				m.set_shader_parameter("tunnel_view", -cam.global_transform.basis.z)
 				m.set_shader_parameter("tunnel_seg", chords[0])
 				m.set_shader_parameter("tunnel_reach", chords[1])
 	var on := not chords.is_empty()
 	if not on and _tunnel_cut_on:
-		for m: ShaderMaterial in [map.flat_material, building_mat] + map.cut_materials:
+		for m: ShaderMaterial in [map.flat_material, building_mat, wet_streaks.material_override] + map.cut_materials:
 			m.set_shader_parameter("tunnel_cut", Vector4(0.0, 0.0, 0.0, -10000.0))
 	_tunnel_cut_on = on
 	return on
@@ -6109,13 +6148,17 @@ func _set_palace_lights(local: Dictionary) -> void:
 func _feed_life(pos: Vector3) -> void:
 	if traffic == null:
 		return
+	traffic.refresh_body_detail(absf(car.forward_speed) < Car.DETAIL_SWAP_SPEED)  # a queued rich upgrade lands at a stop
 	var ground: Vector3 = car.global_position if not flying else Vector3(pos.x, map.ground_height(pos.x, pos.z), pos.z)
 	traffic.player_pos = ground
 	traffic.player_vel = car.vel if not flying else Vector3.ZERO
+	traffic.player_yaw = car.rotation.y
 	# Astra bug hunt 2026-12-07 B-20: the car proxy follows the boat under bridges.
-	var on_road := not flying and (boat_race == null or not boat_race.boating())
+	var on_road := not flying and (boat_race == null or not boat_race.boating()) and venues.sound_mode() != "boat"
 	traffic.player_on_road = on_road
+	traffic.player_hits = car.collision_mask != 0
 	trams.player_pos = ground
+	trams.player_yaw = car.rotation.y; trams.player_size = car.half * 2.0  # the sightseeing bus is longer
 	trams.player_on_road = on_road
 	if trains != null:
 		trains.player_pos = ground
@@ -6156,6 +6199,7 @@ var _sky_usec: int:
 
 ## Loop 2b, --exp=a,b: switch one cost off to see what it costs (ranking the frame).
 func _apply_experiments() -> void:
+	map.apply_city_experiments(flags._exp)
 	for e in flags._exp:
 		match e:
 			"nohud":
@@ -6168,28 +6212,14 @@ func _apply_experiments() -> void:
 				tod.shadows_allowed = false
 				tod.refresh()
 			"nopost":
+				governor.post_active = false
 				cam.get_child(0).visible = false
-			"notrees", "noprops", "nosmallcasters":
-				for c in map.get_children():
-					var mmi := c as MultiMeshInstance3D
-					if mmi == null:
-						continue
-					var leaf: bool = mmi.material_override == map.leaf_material
-					if e == "notrees" and leaf:
-						mmi.visible = false
-					elif e == "noprops" and not leaf:
-						mmi.visible = false
-					elif e == "nosmallcasters":
-						mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			"nocasters":
-				for c in map.get_children():
-					if c is GeometryInstance3D:
-						(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_:
 				if e.begins_with("shadowdist="):
 					sun.directional_shadow_max_distance = float(e.trim_prefix("shadowdist="))
 				elif e.begins_with("shadowsize="):
-					RenderingServer.directional_shadow_atlas_set_size(int(e.trim_prefix("shadowsize=")), true)
+					tod.shadow_map_size = int(e.trim_prefix("shadowsize="))
+					RenderingServer.directional_shadow_atlas_set_size(tod.shadow_map_size, true)
 		print("experiment: ", e)
 
 
@@ -6200,15 +6230,14 @@ func _vehicle_position() -> Vector3:
 ## The quest stop assist (stop_assist.gd): hands the car the ring of the errand on now, in the
 ## arrow's order (a race has none), so it brakes itself into it.
 func _stop_assist() -> void:
-	var at := Vector3.INF
-	if flying:
-		pass
-	elif activities.targeted() != null:
-		at = activities.targeted().stop_spot()
-	elif jobs != null and jobs.pointing():
-		at = jobs.stop_spot()
+	var target := activities.targeted() if not flying else null
+	if target == null and not flying and jobs != null and jobs.pointing():
+		target = jobs
+	var at := target.stop_spot() if target != null else Vector3.INF
+	if target == null and not flying and first10 != null:
+		at = first10.assist_at()  # first minute v3: the first stand, while its arrow shows
 	car.assist_at = at
-	car.assist_reach = StopAssist.RING
+	car.assist_reach = target.stop_reach() if target != null else StopAssist.RING
 
 
 ## The main line (main_line.gd): the active target is the main line's (_put_target), and its step
@@ -6216,20 +6245,11 @@ func _stop_assist() -> void:
 var _main_target := Vector2.INF
 var _main_t := 0.0
 var main_step: Dictionary = {}
-## The main line's step as `step` gives it, even past the first job (the full map's NEXT card, 2026-11-16).
-var main_next: Dictionary = {}
 ## The main line on the driving screen (main_nudge.gd): its goal line and gold edge arrow, shown
 ## when nothing else is on (`_free_now`, from `_show_target`).
 var _nudge := MainNudge.new()
 var _nudge_arrow := false
 var _free_now := false
-
-
-## The main line still shows (main_line.gd `now`): the guide is on and no job is done yet.
-func _main_live() -> bool:
-	if MainLine.FIRST_JOB_ONLY and (not _guide_on() or (wallet != null and wallet.jobs_done() >= 1)):
-		return false
-	return true
 
 
 func _guide_on() -> bool:
@@ -6238,11 +6258,11 @@ func _guide_on() -> bool:
 
 ## The active target's pin on both maps (the registry's TARGET mark, TD-13), or none when the
 ## main line's star stands for it (`main`, `_main_line_tick`).
-func _put_target(xz: Vector2, colour: Color, main: bool) -> void:
+func _put_target(xz: Vector2, colour: Color, main: bool, source := "", moving := false, height: float = INF) -> void:
 	# F 2026-11-08: past the first job the main line is off (main_line.gd FIRST_JOB_ONLY): its
 	# targets are ordinary pins then, so nothing hides behind a star that isn't drawn.
-	main = main and _main_live()
-	hud.markers.set_target(Vector2.INF if main else xz, colour)
+	main = main and MainLine.guide_live(_guide_on(), wallet.jobs_done() if wallet != null else 0)
+	hud.markers.set_target(xz, colour, source, moving, hud.markers.target_pin(xz, main, hud.quest_focus) != Vector2.INF, height)
 	_main_target = xz if main else Vector2.INF
 
 
@@ -6252,6 +6272,7 @@ func _main_line_tick(dt: float) -> void:
 	if _main_t > 0.0 or hud == null:
 		return
 	_main_t = MainLine.STEP_EVERY
+	if activities != null: activities.inbox()  # an expired missed call leaves the inbox and the phone's badge (Codex review of PR 5)
 	var f := {"guide": _guide_on(), "target": _main_target, "target_main": _main_target != Vector2.INF}
 	if first10 != null and first10.hint_shown():
 		f["guide_at"] = Vector2(first10.hint_at.x, first10.hint_at.z)
@@ -6274,13 +6295,17 @@ func _main_line_tick(dt: float) -> void:
 		f["end_seen"] = true
 	if wallet != null:
 		f["jobs"] = wallet.jobs_done()
-		if stories != null: f.merge(stories.star_facts(wallet.intro, wallet.jobs, _quest_running() or activities.busy()))
+		if stories != null and not (first10 != null and first10.first_win_waits()):  # R01: no story before the first kebab
+			var busy := _quest_running() or activities.busy() or not quest_pin.is_empty() or (jobs != null and jobs.pointing())
+			f.merge(stories.star_facts(busy, first10 != null and first10.friends_wait()))
+			f["story_running"] = activities.chapter_run()
+			f["story_run_at"] = hud.markers.target() if f["story_running"] else Vector2.INF
 	main_step = MainLine.now(f)
-	main_next = MainLine.step(f)
 	# The star is the marker registry's MAIN mark (TD-13), written only when it moves.
 	if main_step["at"] != hud.markers.where("main:star"):
 		hud.markers.put_all("main", MainLine.map_marks(main_step["at"]))
 	hud.set_main_goal(str(main_step["pl"]), str(main_step["en"]))
+	if phone != null: hud.set_next_line(phone.next_line(_free_now and title == null))
 	# Nothing comes by itself on the title or in a camera moment.
 	var quiet := title != null or (moments != null and moments.playing())
 	var n := _nudge.tick(MainLine.STEP_EVERY, main_step, _free_now, quiet)
@@ -6290,9 +6315,27 @@ func _main_line_tick(dt: float) -> void:
 		print("main line: goal line %s" % main_step["id"])
 
 
+## A pickup holds offers without occupying the activity slot needed at the counter.
+func _drop_food_pickup(expired := false, run := false) -> bool:  # `run`: a run took the road (activities.gd)
+	if not quest_pin.get("order", false) or (not expired and not run and activities.focus(_quest_running(), missions)):
+		return false
+	if jobs != null and not flying:
+		jobs.leave_pickup(quest_pin)
+	var line := Jobs.PhoneRules.words("pickup_expire" if expired or not tracking.order_on(quest_pin) else "pickup_cancel")
+	quest_pin = {}
+	if hud != null:
+		hud.toast(line[0], line[1], Messages.QUEST_LINE)
+	return true
+
+
 ## The arrow and minimap dot for the mission target.
 func _show_target() -> void:
 	_free_now = false
+	if quest_pin.get("order", false):
+		if jobs != null and jobs.order_stand(int(quest_pin.get("stand", -1))) == quest_pin.at:
+			quest_pin = {}
+		elif not tracking.order_on(quest_pin):
+			_drop_food_pickup(true)
 	# The activity kit (tech-debt TD-2): whichever activity sends the player somewhere now (in the
 	# air one that is flown; the rescue line is, and comes last).
 	var act := activities.targeted(flying)
@@ -6300,13 +6343,18 @@ func _show_target() -> void:
 		var ap: Vector3 = act.target_position()
 		var at_a := _vehicle_position()
 		var ma := roundi(Vector2(ap.x - at_a.x, ap.z - at_a.z).length())
-		var on_a := cam.unproject_position(ap + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
-		hud.set_target(on_a, act.target_label(ma), act.target_colour(), ma > 12 and act.target_arrow())
+		var on_a := eyes.spot(cam, ap + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
 		# A job's target is the main line's while the guide runs (the first job is its goal); a race's
 		# is too, and for the ladder's next rung (`main_target`), and a race's gets no camera look
 		# (`target_source`).
-		_put_target(Vector2(ap.x, ap.z), act.target_colour(), act.main_target(_guide_on()))
+		_put_target(Vector2(ap.x, ap.z), act.target_colour(), act.main_target(_guide_on()), act.nav_source(), false, ap.y)
+		hud.set_target(on_a, act.target_label(ma), act.target_colour(), ma > 12 and act.target_arrow(), ma)
 		_new_target(act.target_source(), ap)
+		return
+	if activities.focus(_quest_running(), missions):
+		_put_target(Vector2.INF, Color.WHITE, false)
+		hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
+		_last_target_source = ""
 		return
 	# The pointer to the next kebab stand (the delivered card's NASTĘPNE): no activity is on then.
 	# (A delivery's door is the kit's target, above.)
@@ -6314,44 +6362,47 @@ func _show_target() -> void:
 		var j: Vector3 = jobs.target_position()
 		var at_j := _vehicle_position()
 		var mj := roundi(Vector2(j.x - at_j.x, j.z - at_j.z).length())
-		var on_j := cam.unproject_position(j + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
-		hud.set_target(on_j, "%d m" % mj, jobs.target_colour(), mj > 12)
-		_put_target(Vector2(j.x, j.z), jobs.target_colour(), _guide_on())
+		var on_j := eyes.spot(cam, j + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
+		_put_target(Vector2(j.x, j.z), jobs.target_colour(), _guide_on(), jobs.nav_source(), false, j.y)
+		hud.set_target(on_j, "%d m" % mj, jobs.target_colour(), mj > 12, mj)
 		_new_target("job", j)
 		return
 	# G12 part 2: the quest pin picked on the full map, while nothing else is on; reached, it goes.
-	if not quest_pin.is_empty():
+	# The first minute's stand wins over a map pin while its lesson runs (Astra review v3 F09: one target
+	# for the arrow, the route and the stand's assist).
+	if not quest_pin.is_empty() and not (first10 != null and first10.guided() and first10.hint_shown()):
 		var qp: Vector2 = quest_pin["at"]
 		var at_q := _vehicle_position()
 		var cassette := str(quest_pin["group"]) == "cassette"
 		var cid := str(quest_pin["id"]).trim_prefix("cassette_")
-		if str(quest_pin["group"]) in Lines.MOVING and rivals != null:
-			# G12c: the rival's pin follows them through traffic.
-			var moved: Vector2 = rivals.rival_at(str(quest_pin.get("who", "")))
-			if moved != Vector2.INF:
-				quest_pin["at"] = moved
-				qp = moved
-		if (cassettes.is_taken(cid) if cassette else Lines.pin_reached(quest_pin, Vector2(at_q.x, at_q.z))):
+		var rival_ring := quest_pin.has("call_out")
+		var call_ended := rival_ring and (rivals == null or not rivals.call_out_live(int(quest_pin["call_out"])))
+		if call_ended or (not rival_ring and (cassettes.is_taken(cid) if cassette else Lines.pin_reached(quest_pin, Vector2(at_q.x, at_q.z), flying))):
 			print("quest list: pin %s reached" % quest_pin["id"])
 			quest_pin = {}
-		elif Lines.shows(int(quest_pin["line"]), flying):
+		elif Lines.pin_shows(quest_pin, flying):
 			var mq := roundi(Vector2(qp.x - at_q.x, qp.y - at_q.z).length())
 			var yq: float = map.ground_height(qp.x, qp.y) + 3.5
-			if cassette:
-				yq = cassettes.at(cassettes.index_of(cid)).y + 3.5
-			var on_q := cam.unproject_position(Vector3(qp.x, yq, qp.y)) * float(view.stretch_shrink)
+			if cassette or rival_ring:
+				yq = (cassettes.at(cassettes.index_of(cid)).y if cassette else rivals.call_out_position().y) + 3.5
+			var on_q := eyes.spot(cam, Vector3(qp.x, yq, qp.y)) * float(view.stretch_shrink)
 			var cq: Color = quest_pin["colour"]
-			hud.set_target(on_q, "%d m" % mq, cq, mq > 12)
-			_put_target(qp, cq, false)
+			var level: float = yq - 3.5 if cassette or rival_ring else map.terrain_height(qp.x, qp.y)
+			var source := "call-out:%d" % int(quest_pin["call_out"]) if rival_ring else "track:%d" % tracking.generation
+			_put_target(qp, cq, false, source, false, level)
+			hud.set_target(on_q, "%d m" % mq, cq, mq > 12 or rival_ring, mq)
+			if jobs != null and quest_pin.get("order", false):
+				jobs.pickup_status(mq, flying, Vector3(qp.x, level, qp.y), source)
 			return
-	# Loop 3h slice 4: the guide's arrow (the first stand, the boulevard tape, Powiśle, the garage).
-	if first10 != null and first10.hint_shown():
+	# The guide's car targets wait while airborne.
+	if first10 != null and not flying and first10.hint_shown():
 		var fp: Vector3 = first10.hint_at
 		var at_f := _vehicle_position()
 		var mf := roundi(Vector2(fp.x - at_f.x, fp.z - at_f.z).length())
-		var on_f := cam.unproject_position(fp + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
-		hud.set_target(on_f, "%s %d m" % [first10.hint_word, mf], First10.HINT_COLOUR, mf > 12)
-		_put_target(Vector2(fp.x, fp.z), First10.HINT_COLOUR, true)
+		var on_f := eyes.spot(cam, fp + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
+		_put_target(Vector2(fp.x, fp.z), First10.HINT_COLOUR, true, "guide:" + first10.hint_word, first10.hint_word == "JANUSZ", fp.y)
+		hud.set_target(on_f, "%s %d m" % [first10.hint_word, mf], First10.HINT_COLOUR, mf > 12, mf)
+		if mf > 12: first10.hint_presented()
 		return
 	# The main line's nudge (main_nudge.gd): now and then, while nothing else is on, the gold edge
 	# arrow to the next rival or the final's start; the minimap keeps its star (no side pin).
@@ -6359,15 +6410,15 @@ func _show_target() -> void:
 	if _nudge_arrow and ma != Vector2.INF and Lines.shows(Lines.Line.CAR, flying):
 		var at_m := _vehicle_position()
 		var mm := roundi(Vector2(ma.x - at_m.x, ma.y - at_m.z).length())
-		var on_m := cam.unproject_position(Vector3(ma.x, map.ground_height(ma.x, ma.y) + 3.5, ma.y)) * float(view.stretch_shrink)
-		hud.set_target(on_m, "★ %d m" % mm, MainLine.COLOUR, mm > 12)
+		var on_m := eyes.spot(cam, Vector3(ma.x, map.ground_height(ma.x, ma.y) + 3.5, ma.y)) * float(view.stretch_shrink)
 		_put_target(Vector2.INF, Color.WHITE, false)
-		_free_now = not _quest_running()
+		hud.set_target(on_m, "★ %d m" % mm, MainLine.COLOUR, mm > 12, mm)
+		_free_now = true
 		return
-	hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
 	_put_target(Vector2.INF, Color.WHITE, false)
+	hud.set_target(Vector2.ZERO, "", Color.WHITE, false)
 	_last_target_source = ""
-	_free_now = not _quest_running()  # quest focus: no main-line toast over a countdown or a door
+	_free_now = true
 
 
 ## Camera loop: a new rescue or delivery target (not a race's: they come one after another) gets a
@@ -6384,28 +6435,15 @@ func _new_target(source: String, t: Vector3) -> void:
 	_last_target = t
 	if not fresh or not flags.cinematic_look or source == "race" or moments == null or moments.playing():
 		return
-	if title != null or _phone_bench or cam_test != "":
+	if title != null or _phone_bench or cam_test != "" or fcam.eyed():
 		return
 	var p := _vehicle_position()
 	var speed: float = heli.speed() if flying else absf(car.forward_speed)
-	var busy: bool = hud.stick_active() or hud.arrows() != 0 or controls.held or hud.gas or hud.brake or _heli_held
+	var busy: bool = hud.driver_input() or controls.held or _heli_held
 	if speed > LOOK_SPEED or busy or Vector2(t.x - p.x, t.z - p.z).length() < CameraShots.NEAR:
 		return
 	var ground := Vector3(p.x, map.ground_height(p.x, p.z), p.z) if flying else p
 	_queue_look(ground, t)
-
-
-## Loop 2b: benches, bins and bike racks (map_builder.gd FINE_GROUP) hide in a view wider than
-## FINE_VIEW metres (a bin is under two pixels there), back below 0.9 of it.
-const FINE_VIEW := 170.0
-var _fine_shown := true
-
-
-func _fine_detail() -> void:
-	var show := cam.size < (FINE_VIEW if _fine_shown else FINE_VIEW * 0.9)
-	if show != _fine_shown:
-		_fine_shown = show
-		get_tree().call_group(MapBuilder.FINE_GROUP, "set_visible", show)
 
 
 ## Tree crowns near a low helicopter shake in the downwash.
@@ -6433,13 +6471,14 @@ func _read_input(dt: float) -> void:
 	# just braking: a held brake at a standstill reverses (car.gd), and the car backed into the
 	# buildings behind it for as long as Fotka was open (F, 2026-11-01).
 	var taking_photo := fotka != null and fotka.is_open()
-	if taking_photo or (promo != null and promo.holds_car()):
+	if taking_photo or (promo != null and promo.holds_car()) or (first10 != null and first10.holds_car()):  # first minute v3: under the controls card
 		car.target_dir = Vector3.ZERO
 		car.steer = 0.0
 		car.throttle = 0.0
 		car.braking = true
 		car.parked = true
 		controls.release()
+		_heli_held = false
 		heli.input_dir = Vector3.ZERO
 		heli.climb = 0.0
 		# Astra bug hunt 2026-12-07 B-10: the race can coast while Fotka is open.
@@ -6486,7 +6525,7 @@ func _read_input(dt: float) -> void:
 		car.throttle = 0.0
 		car.braking = true
 		controls.release()
-		_read_heli_input(left, right, gas, down, dt)
+		_read_heli_input(left, right, gas, down)
 		return
 
 	if cam_test != "":
@@ -6505,18 +6544,17 @@ func _read_input(dt: float) -> void:
 		stick_on = true
 	controls.arrows = hud.arrows()  # F 2026-11-13: the fixed arrow buttons (ramped in drive_controls.gd)
 	controls.drive(car, stick, stick_on, keys, hud.gas or Gamepad.gas(), hud.brake or Gamepad.brake(), cam_yaw, dt)
-	# The drag (street_meet.gd) holds the strip, any gas full gas; a race's start (rivals.gd) the line.
-	if meet != null: meet.hold_car(car)
-	if rivals != null: rivals.hold_car(car)
-	if tajny != null: tajny.hold_car(car)  # the race back's countdown by the Palm
+	# The drag (street_meet.gd) holds the strip, any gas full gas; a race's start (rivals.gd) the line; a wedding its picture.
+	for a in activities.list:
+		a.hold_car(car)
 	_lane_tick(dt)
 	# G13: the nitro (bought at the garage): the disc, Shift on a keyboard, LB or RB on a pad (N1: the
 	# press is a tap that fires a bottle; car.gd). Not N: N switches the time of day.
-	car.nitro_hold = car.nitro_owned and (hud.nitro_held or Input.is_physical_key_pressed(KEY_SHIFT) or Gamepad.nitro())
-	if hud.nitro_pulse and car.nitro_owned and not car.nitro_on:
+	car.nitro_hold = car.nitro_fitted() and (hud.nitro_held or Input.is_physical_key_pressed(KEY_SHIFT) or Gamepad.nitro())
+	if hud.nitro_pulse and car.nitro_owned and not car.nitro_on and venues.sound_mode() != "boat":
 		car.nitro_charge = 1.0  # --pedal=nitro: one bottle after another, for shots of the flame
 		car.nitro_fire()
-	hud.set_nitro(car.nitro_owned, car.nitro_charge, car.nitro_bottles, car.nitro_on)
+	if venues.sound_mode() != "boat": hud.set_nitro(car.nitro_fitted(), car.nitro_charge, car.nitro_bottles, car.nitro_on)  # a boat venue owns the touch taps
 	# Loop 3g-1: a pull-over holds the car; the police's test drivers (--police-auto, --trap with
 	# --pedal=gas, the soak's roaming autopilot) drive it.
 	if police != null and police.control_car(car, dt):
@@ -6538,32 +6576,19 @@ func _read_input(dt: float) -> void:
 		_old_tram_follow_frame()  # the vintage-tram loop
 
 
-## The stick and W A S D both point in screen space (W is up the screen); Space /
-## Shift (or F) or the ▲ ▼ pads climb and sink.
-func _read_heli_input(left: bool, right: bool, up: bool, down: bool, dt: float) -> void:
+## The stick and WASD turn and fly by heading. Space, Shift (or F) and the ▲ ▼ pads set height.
+## ADR-0026 used a held screen-relative direction until heading steering replaced it.
+func _read_heli_input(left: bool, right: bool, up: bool, down: bool) -> void:
 	var stick: Vector2 = hud.stick
 	var pad_stick := Gamepad.stick()  # the gamepad loop
 	if not hud.stick_active() and pad_stick != Vector2.ZERO:
 		stick = pad_stick
-	var aim := Vector2(float(right) - float(left), float(down) - float(up))
-	_heli_held = hud.stick_active() or pad_stick != Vector2.ZERO or aim != Vector2.ZERO
-	_heli_release = 0.0 if _heli_held else _heli_release + dt
-	if stick.length() > 0.2:
-		aim = stick.normalized() * clampf((stick.length() - 0.2) / 0.8, 0.0, 1.0)
-	elif aim != Vector2.ZERO:
-		aim = aim.normalized()
-	# The camera follows the helicopter while the stick is held (as the car's Point does), so a
-	# held direction keeps the world direction it meant when it was set; pointing REAIM° or more
-	# away means the screen as it is now.
-	var yaw := cam_yaw
-	if aim == Vector2.ZERO:
-		_heli_set_aim = Vector2.ZERO
-	else:
-		if _heli_set_aim == Vector2.ZERO or absf(rad_to_deg(aim.angle_to(_heli_set_aim))) >= Controls.REAIM:
-			_heli_set_aim = aim
-			_heli_set_yaw = cam_yaw
-		yaw = _heli_set_yaw
-	heli.input_dir = Controls.screen_to_world(aim, yaw) if aim != Vector2.ZERO else Vector3.ZERO
+	var flight_stick := Vector2(float(right) - float(left), float(down) - float(up))
+	var length := stick.length()
+	if length > 0.2:
+		flight_stick = stick / length * clampf((length - 0.2) / 0.8, 0.0, 1.0)
+	_heli_held = flight_stick != Vector2.ZERO
+	heli.steer(flight_stick)
 	var climb := float(Input.is_physical_key_pressed(KEY_SPACE)) \
 			- float(Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_F))
 	heli.climb = clampf(climb + hud.climb + Gamepad.climb(), -1.0, 1.0)  # the pad: RT up, LT down
@@ -6644,55 +6669,53 @@ func _follow(d) -> void:
 func _toggle_vehicle() -> void:
 	if _phone_bench:
 		return
-	# Inside the club, the lounge or the padel hall the HUD is hidden, but H and the pad's vehicle
-	# button still came here: the helicopter rose over the parked car and the player left the room
-	# in the air.
+	# Keyboard and pad input can still reach here when a venue hides the HUD.
 	if (club != null and club.inside) or (lounge != null and lounge.inside) or (padel != null and padel.inside) or (tapczan != null and tapczan.inside()) or venues.inside_name() != "":
 		return
-	if flying and ev_tow != null and ev_tow.carrying():
-		hud.toast("Najpierw odstaw %s pod ładowarkę (albo ✕)" % EvTow.NAME, "Set the %s down at the charger first (or ✕)" % EvTow.NAME)
-		return
-	var grounded := activities.grounded()  # the activity that is on keeps the player on the ground
-	if not grounded.is_empty():
-		hud.toast(str(grounded[0]), str(grounded[1]))
-		return
-	# The DESKA padel call says "drive or fly" (trend_job.gd's arrival from the air, its FLY_RESPECT):
-	# the one job the helicopter may take.
-	var fly_job := trend_job != null and trend_job.padel_busy()
-	if jobs != null and activities.job_on() and not flying and not fly_job:
-		hud.toast("Najpierw dokończ kurs: zamówienie jedzie autem", "Finish the job first: it rides in the car")
-		return
-	if not flying and car.in_water:
-		return  # loop 10a: the tow is on its way
-	if not flying and first10 != null and first10.heli_locked():
-		first10.heli_refused()  # loop 3h slice 4: the helicopter comes with the first rescue
-		return
+	if flying and activities.load_held(hud): return  # a cow, Oskar or a TESŁO hangs under it
 	if not flying:
+		var grounded := activities.grounded()
+		if not grounded.is_empty():
+			hud.toast(str(grounded[0]), str(grounded[1]), Messages.ALERT)
+			return
+		# DESKA is the one job that can be done from the air.
+		if jobs != null and activities.job_on() and (trend_job == null or not trend_job.padel_busy()):
+			hud.toast("Najpierw dokończ kurs autem", "Finish the job by car first", Messages.ALERT)
+			return
+		if car.in_water:
+			return  # the tow is on its way
+		if not First10.heli_available(wallet):
+			hud.explain_locked()
+			return
+		if hud.refuse_locked():
+			return  # 13 Dec: the H key and the pad obey a locked HELI chip too (one toast, hud.gd)
 		_take_off(Heli.CRUISE)
+		if phone != null:
+			phone.first_flight()
 		if Gamepad.in_use():
-			hud.toast(Gamepad.fmt("Helikopter: lewa gałka kieruje, {rt} / {lt} to wysokość"), Gamepad.fmt("Helicopter: steer with the left stick, {rt} / {lt} for height"))
+			hud.toast(Gamepad.fmt("Lewa gałka kieruje, {rt} / {lt} to wysokość"), Gamepad.fmt("Left stick steers, {rt} / {lt} for height"))
 		else:
-			hud.toast("Helikopter: kieruj palcem, ▲ ▼ to wysokość", "Helicopter: steer with the stick, ▲ ▼ (Space / Shift) for height")
+			hud.toast("Kieruj palcem, ▲ ▼ to wysokość", "Steer with your finger, ▲ ▼ for height")
 		return
 	if heli.landing:
 		heli.landing = false
-		hud.toast("Lądowanie odwołane", "Landing cancelled")
+		hud.toast("Lądowanie odwołane", "Landing cancelled", Messages.ALERT)
 		return
 	var why := _landing_problem(heli.global_position)
 	if not why.is_empty():
-		hud.toast(why[0], why[1])
+		hud.toast(why[0], why[1], Messages.ALERT)
 		return
 	heli.landing = true
-	hud.toast("Lądujemy…", "Landing…")
+	hud.toast("Lądujemy…", "Landing…", Messages.ALERT)
 
 
 ## Why the helicopter can't come down at `p` to give the car back: [] if it can, else the toast
-## [text, gloss, "roof" | "water"]. Over a roof (v0.5), or, loop 10a, over the water (the car would come back in
+## [text, gloss, "roof" | "water" | "occupied"]. Over a roof (v0.5), or, loop 10a, over the water (the car would come back in
 ## the river; a bridge deck over it is fine, and so is the shallow first metres by the bank:
 ## the car is put on dry ground next to it).
-func _landing_problem(p: Vector3) -> Array:
-	if map.top_height(p.x, p.z, Heli.RADIUS) > map.ground_height(p.x, p.z) + 1.0:
-		return ["Wyląduj na otwartym terenie, żeby wziąć auto.", "Land on open ground to take the car.", "roof"]
+func _landing_problem(p: Vector3, clear_spot := true) -> Array:
+	if not clear_spot or map.top_height(p.x, p.z, Heli.RADIUS) > map.ground_height(p.x, p.z) + 1.0:
+		return ["Wyląduj na otwartym terenie, żeby wziąć auto.", "Land on open ground to take the car.", "roof" if clear_spot else "occupied"]
 	if map.in_water(p.x, p.z, map.ground_height(p.x, p.z)):
 		return ["Tu nie wylądujesz: to woda. Szukaj brzegu.", "No landing on the water: find the bank.", "water"]
 	return []
@@ -6707,73 +6730,52 @@ func _take_off(height: float) -> void:
 	_set_flying(true)
 
 
-## Touched down: the car comes back on a free spot next to the helicopter.
+## Recheck the place after the descent's drift before bringing the car back.
 func _on_heli_landed() -> void:
 	var p: Vector3 = heli.global_position
-	var spot := _free_car_spot(p, heli.rotation.y)
-	car.global_position = spot
-	car.rotation.y = heli.rotation.y
-	car.vel = Vector3.ZERO
-	car.forward_speed = 0.0
-	car.reset_physics_interpolation()
+	var why := _landing_problem(p)
+	var spot := Vector3.INF
+	if why.is_empty():
+		spot = _free_car_spot(p, heli.rotation.y)
+		if spot == Vector3.INF:
+			why = _landing_problem(p, false)
+	if not why.is_empty():
+		heli.place(p, heli.rotation.y, maxf(Heli.CRUISE, p.y - map.ground_height(p.x, p.z) + Heli.LIFT_CLEAR))
+		hud.toast(why[0], why[1])
+		return
+	car.relocate(Transform3D(Basis(Vector3.UP, heli.rotation.y), spot))
 	_set_flying(false)
+	if phone != null: phone.close_flight_hook()
 
 
 func _set_flying(on: bool) -> void:
-	flying = on
+	flying = on; if rivals != null: rivals.flying = on  # PLAY NOW asks for a rival in this same frame
+	_fotka_car = Transform3D.IDENTITY
 	heli.visible = on
 	heli.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+	_heli_held = false
 	heli.input_dir = Vector3.ZERO
 	heli.climb = 0.0
 	hud.set_flying(on)
 
 
-## The nearest spot to `p` where the car's box touches no wall, parked car or
-## prop: rings of candidates 4 m apart, checked with one shape query each. Loop 10a: on the
-## level of `p` (it was the top deck over each candidate: a tow under a bridge put the car up
-## on it), and never in the water. A tow can ask for INF when none of the candidates is free.
-func _free_car_spot(p: Vector3, yaw: float, require_free := false) -> Vector3:
-	var space := car.get_world_3d().direct_space_state
-	var query := PhysicsShapeQueryParameters3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(2.2, 1.0, 4.4)
-	query.shape = box
-	query.exclude = [car.get_rid()]
-	var r := 0.0
-	while r <= 24.0:
-		var steps := 1 if r == 0.0 else 12
-		for k in steps:
-			var a := TAU * k / steps
-			var x := p.x + cos(a) * r
-			var z := p.z + sin(a) * r
-			var y: float = map.drive_height(x, z, p.y + 0.5)
-			if map.in_water(x, z, y) or (map.shore_distance(x, z) > 0.0 and y < map.terrain_height(x, z) + 0.5):  # nor the shallows (a beach tow)
-				continue
-			query.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y + 0.9, z))
-			# Astra bug hunt 2026-12-07 B-08: traffic can be here with its physics bodies off.
-			if space.intersect_shape(query, 1).is_empty() \
-					and (traffic == null or not traffic.overlaps_car_box(query.transform, box.size)):
-				return Vector3(x, y, z)
-		r += 4.0
-	# Nothing free and dry within 24 m (out in the water): once more round the nearest dry ground.
-	var dry: Vector2 = map.nearest_dry(p.x, p.z)
-	if dry != Vector2(p.x, p.z):
-		return _free_car_spot(Vector3(dry.x, map.terrain_height(dry.x, dry.y), dry.y), yaw, require_free)
-	return Vector3.INF if require_free else Vector3(p.x, map.drive_height(p.x, p.z, p.y + 0.5), p.z)
+## The nearest free spot for the car near `p`, or INF (car_spot.gd).
+func _free_car_spot(p: Vector3, yaw: float) -> Vector3:
+	return CarSpot.find(car, map, [traffic, soft_things, trams], p, yaw)
 
 
 ## v0.8: a tap (or click) on a landmark shows its info card. The ray from the tapped
 ## pixel walks the roof grid (map_builder.pick_landmark) until it meets something
 ## standing; only a landmark answers.
 func _on_tap(at: Vector2) -> void:
-	if not _started or title != null:
+	if not _started or title != null or hud.race_view:
 		return
 	var p := at / float(view.stretch_shrink)
 	var k: int = _pick_unghosted(cam.project_ray_origin(p), cam.project_ray_normal(p))  # sweep 2
-	if k < 0 or k >= map.landmark_info.size():
-		return
-	print("landmark tapped: ", map.landmark_info[k]["name"])
-	var card: Dictionary = map.landmark_info[k]
+	var card: Dictionary = map.landmark_info[k] if k >= 0 and k < map.landmark_info.size() else {}
+	if activities.tapped(cam.project_ray_origin(p), cam.project_ray_normal(p), card) or card.is_empty():
+		return  # a tour's guide answers it herself
+	print("landmark tapped: ", card["name"])
 	hud.show_info(card["name"], card["pl"], card["en"])
 
 
@@ -6830,7 +6832,12 @@ static func _shader_value(m: ShaderMaterial, key: String, fallback: Variant) -> 
 
 ## The follow-camera loop: the player's zoom, one VIEWS step wider (+1) or closer (-1), saved.
 func _zoom_view(steps: int) -> void:
-	base_size = FollowCamera.view_step(base_size, steps)
+	if flying:
+		fcam.heli_view = FollowCamera.heli_step(fcam.heli_view, steps)  # the helicopter's own, this session
+		return
+	if hud.zoom_held:
+		return  # the tour's view isn't the player's to zoom: nothing changes, nothing is saved
+	base_size = fcam.ask_zoom(base_size, steps)
 	settings.view = base_size
 	settings.save()
 
@@ -6838,17 +6845,28 @@ func _zoom_view(steps: int) -> void:
 ## The follow-camera loop: a pinch (`ratio`: the fingers' span now / before) steps the zoom each
 ## time the span has changed by PINCH_STEP since the last step.
 func _on_pinch(ratio: float) -> void:
-	_pinch_run *= ratio
-	if _pinch_run >= FollowCamera.PINCH_STEP:
+	_pinch_run = 1.0 if hud.zoom_held else _pinch_run * ratio
+	var closer := _pinch_run >= FollowCamera.PINCH_STEP
+	if closer or _pinch_run <= 1.0 / FollowCamera.PINCH_STEP:
 		_pinch_run = 1.0
-		_zoom_view(-1)
-	elif _pinch_run <= 1.0 / FollowCamera.PINCH_STEP:
-		_pinch_run = 1.0
-		_zoom_view(1)
+		_zoom_view(-1 if closer else 1)
+		hud.count_pinch(wallet)
+
+
+## Foreground screens get their own input. The venue owner includes the floor 38 visit.
+func _city_commands_available() -> bool:
+	if not _started or title != null or hud == null or not hud.visible or get_tree().paused or hud.modal_open():
+		return false
+	if (padel != null and padel.inside) or (club != null and club.inside) or venues.inside_name() != "":
+		return false
+	if fotka != null and fotka.is_open():
+		return false
+	var focus := get_viewport().gui_get_focus_owner()
+	return not (focus is LineEdit or focus is TextEdit)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _started or title != null:
+	if not _city_commands_available():
 		return
 	var pad := Gamepad.command(event)
 	if pad != "":
@@ -6869,11 +6887,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not _started or title != null:
+	if not _city_commands_available():
 		return
 	var key := event as InputEventKey
-	if key and not key.echo and key.physical_keycode in [KEY_EQUAL, KEY_KP_ADD]:
-		hud.zoom_in_key(key.pressed)  # "+" held on a keyboard counts like the on-screen "+" (the shisha secret)
 	if key and key.pressed and not key.echo:
 		match key.physical_keycode:
 			KEY_Q:
@@ -6911,8 +6927,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				settings.perf = show_perf
 				settings.save()
 			KEY_ESCAPE:
-				if phone == null or not phone.close_if_open():
-					_open_settings()
+				_open_settings(true)
+				if hud.pause_open():
+					get_viewport().set_input_as_handled()  # the newly opened menu must not resume on this press
 			KEY_U:
 				# Loop G1: Auto → Low → Medium → High → Ultra → Experimental → Auto.
 				_blip_sound()
@@ -6925,22 +6942,19 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_zoom_view(-1)
 
 
-## M / the pad's A: the mission card's first button (loop 2d-1: a Łuber request or result first).
-## The context button comes after the cards (a card on screen is what A answers first) and before
-## the rescue line's own A (which offers the next call): the pad had no way to press KASETA, START
-## KURS or POMOC DROGOWA (2026-11-03). The director asks each activity in turn (a ride, a
-## delivery, the round-up, a trend job).
+## M / A answers the card, then the context button, then asks the dispatcher for a call.
+## One offer at a time (F 2026-12-10), then A can reach KASETA, START KURS and POMOC DROGOWA.
 func _primary() -> void:
-	if activities.primary():
-		return  # a card's first button (the rescue line's cards too: it joined the director last)
+	if (hud.has_method("press_card_selection") and hud.press_card_selection()) or activities.primary() or hud.press_card(0):
+		return
 	if not hud.press_pill():
 		missions.call_now()
 
 
 ## K / the pad's X: the mission card's second button.
 func _secondary() -> void:
-	if police == null or not police.secondary():
-		activities.secondary()
+	if (police == null or not police.secondary()) and not activities.secondary() and hud.has_method("press_card_secondary"):
+		hud.press_card_secondary()
 
 
 ## L / the D-pad's left: flash the lights (loop jobs-2: the courier's challenge first, only while
@@ -6975,7 +6989,7 @@ func _pad_command(what: String) -> void:
 		"map":
 			_open_full_map()
 		"settings":
-			_open_settings()
+			_open_settings(true)
 
 
 ## The gamepad loop (and Mac step 1's keyboard): the pad used last hides the touch pedals and pads (and the HUD speaks of the
@@ -6991,15 +7005,8 @@ func _note_pad(event: InputEvent) -> void:
 		hud.set_keys_mode(true, flags.no_touch)
 
 
-func _screen_to_world(s: Vector2) -> Vector3:
-	var right := cam.global_transform.basis.x
-	right.y = 0.0
-	var ahead := -cam.global_transform.basis.z
-	ahead.y = 0.0
-	return right.normalized() * s.x + ahead.normalized() * -s.y
-
-
 func _update_camera(dt: float) -> void:
+	eyes.release(cam, sun)
 	if venues.view(cam, camera_pitch, dt):
 		return  # a venue off the map placed it (venues.gd: the drift stadium)
 	if tapczan != null and tapczan.room_view(cam, camera_pitch):
@@ -7026,34 +7033,33 @@ func _update_camera(dt: float) -> void:
 	if flags.solo_site != "" and not flags._free_cam_car:
 		car.visible = false  # a landmark alone (--solo): no car, nothing but the model
 	var vehicle: Node3D = heli if flying else car
-	var speed: float = heli.speed() if flying else absf(car.forward_speed)
+	var boat_view := boat_race != null and boat_race.v2_camera(flying)
+	var speed: float = boat_race.player.speed() if boat_view else (heli.speed() if flying else absf(car.forward_speed))
 	if top_down:
 		fcam.stop_turning()
 		cam_yaw = 0.0
 		cam_yaw_target = 0.0
-	elif follow:
-		# Camera loop (follow_camera.gd): the helicopter waits while the stick is held and 0.6 s
-		# after, then eases round; Classic turns with the car; never faster than 64°/s. The
-		# follow-camera loop: Point turns with the car too, finger down or not, more gently
-		# (drive_controls.gd FOLLOW_HELD keeps a held direction from turning with it).
-		var heading := rad_to_deg(vehicle.rotation.y)
-		if flying:
-			cam_yaw = fcam.heli_yaw(cam_yaw, heading, _heli_held, _heli_release, dt)
-		else:
-			var classic := controls.scheme == Controls.CLASSIC
-			cam_yaw = fcam.follow_yaw(cam_yaw, heading, speed, controls.camera_waits(), controls.held,
-					controls.since_release, FollowCamera.FULL_SPEED if classic else FollowCamera.FULL_SPEED_POINT, dt,
-					FollowCamera.TURN_GAIN if classic else FollowCamera.RETURN_GAIN)
+	elif flying and follow:
+		cam_yaw = fcam.follow_heli(cam_yaw, rad_to_deg(heli.rotation.y), rad_to_deg(heli.yaw_rate), dt)
+		cam_yaw_target = cam_yaw
+	elif follow or fcam.eyed():
+		var classic := controls.scheme == Controls.CLASSIC
+		cam_yaw = fcam.follow_yaw(cam_yaw, rad_to_deg(car.rotation.y), speed, controls.camera_waits() and not fcam.eyed(), controls.held,
+				controls.since_release, 0.0 if fcam.eyed() else FollowCamera.FULL_SPEED if classic else FollowCamera.FULL_SPEED_POINT, dt,
+				FollowCamera.TURN_GAIN if classic else FollowCamera.RETURN_GAIN)
+		cam_yaw = eyes.yaw_now(fcam.mode, cam_yaw, rad_to_deg(car.rotation.y))
 		cam_yaw_target = cam_yaw
 	else:
 		fcam.stop_turning()
 		cam_yaw = lerpf(cam_yaw, cam_yaw_target, 1.0 - exp(-8.0 * dt))
 	_boat_look = boat_race.look(dt) if boat_race != null and not flying else Vector2.ZERO  # the Szprotka look
-	var basis := Basis.from_euler(Vector3(deg_to_rad(_view_pitch()), deg_to_rad(cam_yaw), deg_to_rad(_boat_look.y)))
 	var focus := vehicle.get_global_transform_interpolated().origin
 	focus.y += flags.cam_lift
 	var shot := activities.close_shot(focus)  # a quest's close shot (activity.gd: the race back's grid)
 	focus = Vector3(shot.x, shot.y, shot.z)
+	var lens := fcam.eyed() and shot.w >= 1.0  # a quest's own picture is taken from above in every view
+	cam_yaw = cam_yaw if lens else activities.turned(cam_yaw, top_down)
+	var basis := Basis.from_euler(Vector3(deg_to_rad(_view_pitch()), deg_to_rad(cam_yaw), deg_to_rad(_boat_look.y)))
 	var size: float
 	var focus_rate := FollowCamera.FOCUS_RATE
 	if flying:
@@ -7061,8 +7067,9 @@ func _update_camera(dt: float) -> void:
 		# higher up aim nearer the helicopter (the shadow leaves the view), so it stays in the
 		# middle of the screen, and widen the view a little, up to HELI_WIDEN_MAX.
 		focus.y -= heli.above_ground * heli_aim_share(heli.above_ground)
-		var heli_view := base_size * HELI_VIEW + heli_widen(heli.above_ground)
-		var heli_zoom := base_size * HELI_VIEW * 0.2 * clampf(speed / Heli.MAX_SPEED, 0.0, 1.0)
+		fcam.fly_step(dt)  # the rising chase's flight angle
+		var heli_view := (fcam.heli_view + heli_widen(heli.above_ground)) * shot.w  # its own zoom, not the car's
+		var heli_zoom := fcam.heli_view * FollowCamera.HELI_SPEED_ZOOM * clampf(speed / Heli.MAX_SPEED, 0.0, 1.0)
 		size = heli_view + heli_zoom
 		_view_size = fcam.zoom_step(_view_size, heli_view, heli_zoom, dt)
 		focus_rate = 3.5
@@ -7071,9 +7078,10 @@ func _update_camera(dt: float) -> void:
 		# it could not be told from a car): the view closes in to BIKE_VIEW of the player's, eased
 		# by zoom_step like the speed zoom, and back out when the car returns.
 		var bike: bool = car.model == "bike"
-		var view := base_size * (CoffeeRun.BIKE_VIEW if bike else 1.0) * shot.w
-		var zoom := fcam.speed_zoom(view, speed, car.top_speed() if bike else car.max_speed * car.top_mult, top_down, dt)  # and the rising chase's angle
-		if boat_race != null and boat_race.boating():
+		var boating: bool = boat_race != null and boat_race.boating()
+		var view := fcam.start_from(base_size, FollowCamera.is_shared(bike or boating, shot.w), boating or _phone_bench or flags.bench or flags.probe) * (CoffeeRun.BIKE_VIEW if bike else 1.0) * shot.w
+		var zoom := fcam.speed_zoom(view, speed, car.top_speed() if bike else car.max_speed * car.top_mult, top_down, dt) if not boat_view else boat_race.v2_zoom(fcam, view, speed, top_down, dt)
+		if boating:
 			var share := boat_race.view_share(speed)  # boat_race.gd: the rings stay readable, flat out it opens up
 			view *= share.x
 			zoom *= share.y
@@ -7082,14 +7090,17 @@ func _update_camera(dt: float) -> void:
 	# The look-ahead along the way it goes, and the dead zone's window (follow_camera.gd).
 	var forward := Vector3(-basis.z.x, 0.0, -basis.z.z).normalized() \
 			if follow and not flying and not top_down and controls.scheme == Controls.CLASSIC else Vector3.ZERO
-	var lead := fcam.lead_step(heli.vel if flying else car.vel, Heli.MAX_SPEED if flying else car.max_speed * car.top_mult,
-			_view_size, dt, forward)
+	fcam.lead_rate = FollowCamera.lead_pace(FollowCamera.TRIAL_LEAD_RATE if FeelTune.trial.has("ahead") else FollowCamera.LEAD_RATE, _view_size) if forward != Vector3.ZERO else FollowCamera.LEAD_RATE
+	var lead := boat_race.camera_lead(fcam, _view_size, dt) if boat_view else fcam.lead_step(heli.vel if flying else car.vel, Heli.MAX_SPEED if flying else car.max_speed * car.top_mult,
+			_view_size, dt, forward, FollowCamera.HELI_LEAD if flying else FollowCamera.lead_share(_view_size) if forward != Vector3.ZERO else FollowCamera.LEAD_MAX)
 	cam_focus = fcam.focus_step(cam_focus, focus + lead, basis, _view_size, focus_rate, dt)
 
 	var vsize := _view_size * (boat_race.view_k(dt) if boat_race != null and not flying else 1.0)  # the nitro's wider view
+	cam_focus = boat_race.frame_focus(cam_focus, focus, basis, vsize) if boat_view else cam_focus
 	var distance := maxf(CAMERA_DISTANCE, vsize * 1.6)
 	var view_xf := Transform3D(basis, _snap_to_pixels(cam_focus, basis, vsize) + basis.z * distance)
-	if moments != null and moments.frame(view_xf, _view_size, dt):
+	var cinematic := moments != null and moments.frame(view_xf, _view_size, dt)
+	if cinematic:
 		# A cinematic moment (camera_shots.gd) placed the camera: snap where it put it.
 		var b := cam.global_transform.basis
 		cam.global_transform = Transform3D(b, _snap_to_pixels(cam.global_transform.origin, b, cam.size))
@@ -7098,7 +7109,11 @@ func _update_camera(dt: float) -> void:
 		cam.global_transform = view_xf if tapczan == null else tapczan.sway(view_xf)
 		if boat_race != null:
 			boat_race.shake_cam(cam, vsize)
-	cam.far = _camera_far(maxf(CAMERA_DISTANCE, cam.size * 1.6), size)
+		if crash_fx != null and not flying and (boat_race == null or not boat_race.boating()): crash_fx.shake_cam(cam, vsize)
+	var driving := not cinematic and not flying and not top_down and (boat_race == null or not boat_race.boating())
+	cam.far = _camera_far(maxf(CAMERA_DISTANCE, cam.size * 1.6), size, driving)
+	if driving and lens:
+		eyes.place(cam, sun, car, fcam.mode, cam_yaw, quality, dt, map)
 
 
 ## --cams: camera `i` of the list becomes the free camera (what it leaves out stays the run's).
@@ -7131,10 +7146,13 @@ func _update_free_camera() -> void:
 	# edge started below the ground, so the ground nearest the screen's foot lay behind the near
 	# plane and the sky's colour showed. Back far enough that the bottom edge stays FREE_CAM_CLEAR m
 	# over the focus (an orthographic view looks the same from any distance).
-	var sp := sin(deg_to_rad(maxf(absf(_view_pitch()), 5.0)))
-	var cp := cos(deg_to_rad(_view_pitch()))
+	var pitch := _view_pitch()
+	if specimen_pitch:
+		pitch = minf(camera_pitch, 35.0)  # Use the specimen camera's requested angle, including upward views.
+	var sp := sin(deg_to_rad(maxf(absf(pitch), 5.0)))
+	var cp := cos(deg_to_rad(pitch))
 	var dist := maxf(CAMERA_DISTANCE, (0.5 * _view_size * cp + FREE_CAM_CLEAR) / sp)
-	var xf := FollowCamera.free_view(focus, cam_yaw, _view_pitch(), _view_size, dist)
+	var xf := FollowCamera.free_view(focus, cam_yaw, pitch, _view_size, dist)
 	cam.size = _view_size
 	cam.global_transform = Transform3D(xf.basis, _snap_to_pixels(xf.origin, xf.basis, _view_size))
 	cam.far = _camera_far(maxf(dist, cam.size * 1.6), _view_size)
@@ -7156,19 +7174,26 @@ func _snap_to_pixels(p: Vector3, basis: Basis, size: float) -> Vector3:
 ## drawing every caster in it (the shadow pass had twice the main pass's draw calls) at
 ## ~0.5 m a texel. The depth is also chosen so the shadow's bounding sphere (Godot fits the
 ## near-far box's diagonal) keeps one size while the view widens with speed: texels that
-## change size make the shadows' pixel edges crawl. It changes only when the player zooms.
+## change size make the shadows' pixel edges crawl. Driving keeps that diagonal in steps with
+## hysteresis, and the far plane moves as needed to keep the fit as the view widens.
 const FAR_MARGIN := 130.0
 
 ## The helicopter's framing (GAMEPLAY_PLAN 3.1, 2026-11-03). The camera aims this share of the
 ## height down from the helicopter: half way to the shadow up to AIM_LOW_TOP, AIM_HIGH from
 ## AIM_HIGH_FROM up. At the 30° pitch the helicopter and its shadow are h·cos 30° apart on screen,
 ## so the old fixed half put it at the top edge from ~250 m (12 % from the top at 330 m).
-const AIM_LOW_TOP := 50.0
-const AIM_HIGH_FROM := 140.0
+## Build 20: 40 m (was 50): the helicopter's own 116 m start view, narrower than the 143 m this
+## was set at, put it 30 % from the top at 65-70 m up.
+## F 2026-12-20: 10 and 120 (were 40 and 140) with the closer 90 m start, which put the helicopter
+## 25 % from the top at 60-80 m up (check_heli_view.gd keeps it in 30-50 % at every zoom step).
+const AIM_LOW_TOP := 10.0
+const AIM_HIGH_FROM := 120.0
 const AIM_HIGH := 0.1
-## The view widens 0.8 m a metre over cruise height, never more than this (m): wider showed the
-## map's edge and the sky past it from mid-map.
-const HELI_WIDEN_MAX := 140.0
+## The view widens HELI_WIDEN_RATE m a metre over cruise height, never more than this (m): wider showed
+## the map's edge and the sky past it from mid-map. F 2026-12-20 playtest: 0.8 m a metre up to 140 m
+## flew a ~220 m view at 130 m up with a tiny helicopter; now 0.4 up to 70 m (~150 m there).
+const HELI_WIDEN_RATE := 0.4
+const HELI_WIDEN_MAX := 70.0
 
 
 static func heli_aim_share(above_ground: float) -> float:
@@ -7176,17 +7201,18 @@ static func heli_aim_share(above_ground: float) -> float:
 
 
 static func heli_widen(above_ground: float) -> float:
-	return minf(maxf(above_ground - Heli.CRUISE, 0.0) * 0.8, HELI_WIDEN_MAX)
+	return minf(maxf(above_ground - Heli.CRUISE, 0.0) * HELI_WIDEN_RATE, HELI_WIDEN_MAX)
 
 
 var _boat_look := Vector2.ZERO  ## boat_race.gd `look` this frame: (degrees lower, degrees of roll)
+var boat_camera_reset := func() -> void: fcam.reset_boat_frame(); _boat_look = Vector2.ZERO; _view_size = base_size; cam_focus = car.global_position if is_instance_valid(car) and car.is_inside_tree() else cam_focus  # WORKAROUND(arch): TD-53, every v2 exit hands the view back to the car
 ## The camera's pitch this frame: the road view's straight down, or the player's setting.
 func _view_pitch() -> float:
-	return TOP_DOWN_PITCH if top_down else minf(fcam.pitch_now(camera_pitch) + _boat_look.x, -10.0)
+	return activities.tilted(TOP_DOWN_PITCH if top_down else minf(fcam.pitch_now(camera_pitch) + _boat_look.x, -10.0))
 
 
-func _camera_far(distance: float, size: float) -> float:
-	var t := 1.0 / tan(deg_to_rad(maxf(absf(_view_pitch()), 5.0)))
+func _camera_far(distance: float, size: float, driving := false) -> float:
+	var pitch := _view_pitch()
 	var aspect := float(sv.size.x) / float(maxi(sv.size.y, 1))
 	# The view's centre ray meets the ground this far past the focus: the focus's height over the
 	# ground under it along the ray (1 / sin pitch), the camera's own aim over the helicopter's
@@ -7195,14 +7221,10 @@ func _camera_far(distance: float, size: float) -> float:
 	var above := 0.0
 	if flying:
 		above = maxf(cam_focus.y - minf(map.ground_height(cam_focus.x, cam_focus.z), heli.global_position.y - heli.above_ground), 0.0)
-	var low: float = FAR_MARGIN + above / sin(deg_to_rad(maxf(absf(_view_pitch()), 5.0)))
+	var low := FAR_MARGIN + above / sin(deg_to_rad(maxf(absf(pitch), 5.0)))
 	# The widest this zoom gets: the car's view at top speed, the helicopter's as it is.
-	var widest := maxf(cam.size, size if flying else base_size * (1.0 + fcam.zoom_share(top_down)))
-	var reach: float = maxf(CAMERA_DISTANCE, widest * 1.6) + 0.5 * widest * t + low
-	var diagonal := reach * reach + widest * widest * (aspect * aspect + 1.0)
-	var need: float = distance + 0.5 * cam.size * t + low
-	var depth := sqrt(maxf(diagonal - cam.size * cam.size * (aspect * aspect + 1.0), need * need))
-	return cam.near + depth
+	var widest := maxf(cam.size, size if flying else fcam.widest(base_size, top_down))
+	return cam.near + fcam.shadow_depth(cam.size, widest, aspect, pitch, distance, CAMERA_DISTANCE, low, driving)
 
 
 const STOP_DRAWS := 24
@@ -7247,7 +7269,9 @@ func _missing_map() -> String:
 	var use_prebuilt := (flags.prebuilt or not OS.has_feature("editor")) and flags.solo_site == ""
 	if use_prebuilt and not ResourceLoader.exists("res://map/index.res"):
 		return "map: the prebuilt sectors are missing (map/index.res, sectors/*.scn): run tools/setup_map.sh once (docs/DEVELOPMENT.md \"Map data\")"
-	if not use_prebuilt and not FileAccess.file_exists("res://map/index.json"):
+	if use_prebuilt:
+		return CityBarriers.prebuilt_rules_issue()
+	if not FileAccess.file_exists("res://map/index.json"):
 		return "map: the sector split is missing (map/index.json, sectors/*.json): run tools/setup_map.sh once (docs/DEVELOPMENT.md \"Map data\")"
 	return ""
 
@@ -7262,15 +7286,19 @@ func _open_streamed_city(world: Node3D, flat_mat: ShaderMaterial) -> Dictionary:
 	streamer.look_ahead = flags._stream_ahead
 	streamer.slow_ms = flags._stream_slow
 	streamer.gate_pieces = flags._stream_gate
+	streamer.city_experiments = flags._exp
 	add_child(streamer)
 	streamer.sector_ready.connect(_on_sector_ready)
 	var use_prebuilt := (flags.prebuilt or not OS.has_feature("editor")) and flags.solo_site == ""
 	flags.note_barrier_look(use_prebuilt)  # W2: the prebuilt city's barriers are the look it was baked in
-	var data := streamer.open(world, use_prebuilt, building_mat, flat_mat, start_at)
+	var start_position := Callable()
+	var street_geometry := false
+	if harness != null: start_position = harness._place_start_callback()
+	if harness != null: street_geometry = harness.street_geometry_only()
+	var data := streamer.open(world, use_prebuilt, building_mat, flat_mat, start_at, start_position, street_geometry)
 	map = streamer.map
 	building_mat = map.building_material
-	if GpuQuirks.lite() and building_mat.shader != null and building_mat.shader.resource_path == GpuQuirks.BUILDING:
-		building_mat.shader = GpuQuirks.building_shader()  # the prebuilt city's shared material too
+	GpuQuirks.apply_prebuilt_shaders(building_mat, map.flat_material)
 	# The ground's AO flags (--debug-ao, --no-ao) on either path's material.
 	map.flat_material.set_shader_parameter("debug_ao", flags.debug_ao)
 	map.flat_material.set_shader_parameter("ao_strength", 0.0 if flags.no_ao else 1.0)
@@ -7297,9 +7325,11 @@ func _city_nodes() -> Array[Node]:
 
 ## A sector (or, --monolithic, the whole city's map) joins the per-sector lists: its soft lines
 ## (step 7; with --no-soft, their colliders back), its panels (W6, the broken ones shown again) and
-## its lamp heads for the wet streaks (ADR-0036).
+## its lamp heads for the wet streaks (ADR-0036). Its Panels and Slogans also join the visibility trial.
 func _add_sector_lists(root: Node3D) -> void:
 	wet_streaks.add_sector(root)
+	if barrier_cull != null:
+		barrier_cull.add_sector(root)
 	if soft_things != null:
 		soft_things.add_sector(root)
 		panel_states.add_sector(root)
@@ -7307,7 +7337,7 @@ func _add_sector_lists(root: Node3D) -> void:
 
 ## A sector's nodes take what the rest of the city has: the night-only ones shown with the
 ## lights, small casters' shadows as _apply_extras last set them (the quality, the governor's
-## GPU level, the wide view; loop G1), fine detail by the view's width, --exp.
+## GPU level, the wide view; loop G1).
 func _on_sector_ready(root: Node3D) -> void:
 	_add_sector_lists(root)
 	# Loop MW-2: the storefronts first (the neon atlas, a Neon holder of their own goes in below).
@@ -7332,31 +7362,13 @@ func _on_sector_ready(root: Node3D) -> void:
 			(n as Node3D).visible = lit
 		if n.is_in_group(MapBuilder.SMALL_CASTERS):
 			(n as GeometryInstance3D).cast_shadow = cast
-		if n.is_in_group(MapBuilder.FINE_GROUP):
-			(n as Node3D).visible = _fine_shown
-		var g := n as GeometryInstance3D
-		if g == null:
-			continue
-		for e in flags._exp:
-			var mmi := n as MultiMeshInstance3D
-			var leaf: bool = mmi != null and mmi.material_override == map.leaf_material
-			if (e == "notrees" and leaf) or (e == "noprops" and mmi != null and not leaf):
-				g.visible = false
-			elif (e == "nosmallcasters" and mmi != null) or e == "nocasters":
-				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _stream_frame(dt: float) -> void:
 	if streamer != null:
 		if _soak_minutes > 0.0:
 			if harness != null: harness._soak_frame(dt)
-		var forced := streamer.forced
 		streamer.update(cam_focus, _vehicle_position(), cam)
-		# A sector loaded at once (a jump: a tow, a race start) stalls this frame: the governor
-		# (loop G1) counts afresh rather than read it as the frames running late. Streamed loads
-		# stay inside the frame's budget and count as any other work.
-		if streamer.forced > forced:
-			governor.reset(_clock_s())
 	if flags._spots.is_empty() or shots.is_empty():
 		return
 	var sorted := shots.duplicate()
@@ -7409,13 +7421,14 @@ func _queue_look(from: Vector3, to: Vector3) -> void:
 	_look_queued = [from, to, Time.get_ticks_msec()]
 
 
-## Each frame: a queued look starts once its sectors are in (or the wait is over); a finger on the
-## stick or the pedals meanwhile cancels it, as it would have kept the camera on the car.
+## Driving cancels the queued look or skips a look at a target already in progress.
 func _look_frame() -> void:
 	if _look_queued.is_empty():
+		if flags._pass_kind == "" and moments != null and moments.moment == "look" and hud.driver_input():
+			moments.skip()
 		return
 	var waited := Time.get_ticks_msec() - int(_look_queued[2])
-	if flags._pass_kind == "" and (hud.stick_active() or controls.held or hud.gas or hud.brake or _heli_held):
+	if flags._pass_kind == "" and hud.driver_input():
 		# Astra bug hunt 2026-12-07 D12: release the cancelled look's streaming priorities.
 		streamer.drop_expected(_look_requests)
 		_look_requests.clear()

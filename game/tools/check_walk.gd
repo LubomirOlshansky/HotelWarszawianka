@@ -10,6 +10,8 @@ extends SceneTree
 ## SAG: traffic's interpolated height differs from its own surface by over 0.10 m.
 ## CROSS: a dip over 1.2 m across a corridor recovers before the far edge.
 ## PROBE: FALL, HIDDEN and CROSS along eight headings, keyed by site and finding kind.
+## SEAM: along a grass median, over the joint of two of its cross-sections, the car's height steps or a kerb
+## is felt (map_builder.gd `kerb_feel`); or over the median's side none is.
 ## PATHS: paired height reads differ by over 0.01 m or disagree on a non-finite value.
 ## NAN: a sampled height is NaN or infinite.
 ## The W-Z probe also holds the drawn ground profile to 0.02 m on each path.
@@ -46,7 +48,7 @@ const CELL := 20.0
 const GAP_WIDTH := 2.0
 ## Near the west end of the long Łazienkowski road piece, in a cell clear of existing lane falls.
 const GAP_FRACTION := 0.9
-const KINDS := ["FALL", "HIDDEN", "GRADE", "HOLE", "LEVEL", "SAG", "CROSS", "PROBE", "PATHS", "NAN"]
+const KINDS := ["FALL", "HIDDEN", "GRADE", "HOLE", "LEVEL", "SAG", "CROSS", "PROBE", "SEAM", "PATHS", "NAN"]
 const PROBE_STEP := 0.25
 const PROBE_REACH := 6.0
 const PROBE_KINDS := ["FALL", "HIDDEN", "CROSS"]
@@ -93,6 +95,7 @@ var _baseline_drawn: Dictionary = {}
 var _runtime_samples := PackedVector4Array()
 var _runtime_heights := PackedVector4Array()
 var _comparing := false
+var _medians: Array = []
 var _path_mismatch := false
 
 
@@ -234,6 +237,7 @@ func _walk_path(prebuilt: bool) -> bool:
 			_walk_corridor(map, piece, "fill")
 	_walk_probes(map)
 	_walk_lid_footways(map)
+	_walk_medians(map)
 	var path_name := "prebuilt" if prebuilt else "runtime"
 	if not _portal_trace.is_empty():
 		_portal_drawn[path_name] = _portal_trace
@@ -484,6 +488,49 @@ func _walk_lid_footways(map: MapBuilder) -> void:
 	people.free()
 	if on_square == 0 and (not _boxed or _box.encloses(Rect2(centre - Vector2.ONE * PROBE_REACH, Vector2.ONE * 2.0 * PROBE_REACH))):
 		_add("LEVEL", centre, PORTAL_PROBE, 99.0)
+
+
+## Every grass median on the ground, over each of its inner cross-sections and off its sides: one lawn with a
+## kerb round it (each strip quad's four sides were kerbs, and the car jolted along Królewska's lawn).
+func _walk_medians(map: MapBuilder) -> void:
+	var walked := 0
+	var sides := 0
+	if _medians.is_empty():  # the saved index has them packed: both paths walk the split's own list
+		_medians = (JSON.parse_string(FileAccess.get_file_as_string(INDEX_JSON)) as Dictionary).get("medians", [])
+	for m: Dictionary in _medians:
+		if m["k"] != "grass" or int(m.get("dk", -1)) >= 0:
+			continue
+		var s4: Array = m["s"]
+		var rows := s4.size() / 4
+		for i in range(1, rows - 1):
+			var left := Vector2(s4[i * 4], s4[i * 4 + 1])
+			var right := Vector2(s4[i * 4 + 2], s4[i * 4 + 3])
+			var mid := (left + right) * 0.5
+			if left.distance_to(right) < 0.6 or (_boxed and not _box.has_point(mid)):
+				continue
+			var before := (Vector2(s4[i * 4 - 4], s4[i * 4 - 3]) + Vector2(s4[i * 4 - 2], s4[i * 4 - 1])) * 0.5
+			var after := (Vector2(s4[i * 4 + 4], s4[i * 4 + 5]) + Vector2(s4[i * 4 + 6], s4[i * 4 + 7])) * 0.5
+			if (i == 1 and mid.distance_to(before) < 0.5) or (i == rows - 2 and mid.distance_to(after) < 0.5):
+				continue  # the lawn's own end, a few centimetres on, is a kerb
+			var a := mid.move_toward(before, 0.25)
+			var b := mid.move_toward(after, 0.25)
+			var up := map.raise_at(a.x, a.y)
+			var lawn := up > 0.0
+			for t in 11:  # a bent strip's corner may cut the line: only lawn all the way is one surface
+				var p := a.lerp(b, t / 10.0)
+				lawn = lawn and map.raise_at(p.x, p.y) > 0.0
+			if lawn:
+				walked += 1
+				var feel := map.kerb_feel(a, b, map.terrain_height(b.x, b.y) + map.raise_at(b.x, b.y))
+				if feel != Vector2(up, 0.0):
+					_add("SEAM", mid, "median", maxf(feel.y, absf(feel.x - up)))
+			var off := right.move_toward(mid, -0.25)
+			if map.raise_at(off.x, off.y) == 0.0:
+				var on := right.move_toward(mid, 0.25)
+				sides += 1
+				if map.kerb_feel(on, off, map.terrain_height(off.x, off.y)).y == 0.0:
+					_add("SEAM", right, "median side without its kerb", 1.0)
+	print("check_walk: %d median cross-sections walked, %d of their sides crossed" % [walked, sides])
 
 
 func _compare_paths(p: Vector2, name: String, drive: float, raw: float,

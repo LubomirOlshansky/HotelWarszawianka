@@ -2,7 +2,7 @@ extends RefCounted
 ## Open Space Grand Prix, the office-chair race on floor 45 of the Spire (docs/design/chair-race.md as
 ## changed by the critiques of 2026-11-30 and 2026-12-03; PR 1, the grey box, and PR 2a, the race): the
 ## pure rules. A deterministic 60 Hz sim, seeded, no nodes, no engine time; chair_match.gd draws it and
-## feeds the thumbs in (the sim/view split of pong_sim.gd and decks_sim.gd).
+## feeds the thumbs in (the sim/view split of pong_sim.gd and dawn_sim.gd).
 ##
 ## Units: metres and seconds on the track's floor plate (u drawn left to right, v top to bottom). A
 ## track of chair_race.json "tracks" is a path of straights and arcs, sampled every ~0.25 m (`cx`, the
@@ -68,9 +68,9 @@ extends RefCounted
 ## the events. The plans are built once a session per track, use and corner (a few ms).
 
 const HZ := 60
+const Table := preload("res://scripts/chair_table.gd")
 const Ghost := preload("res://scripts/chair_ghost.gd")
 const DT := 1.0 / 60.0
-const DATA := "res://data/chair_race.json"
 ## Resample step of the centre line (m).
 const STEP := 0.25
 ## The bots read the tightest radius this far ahead (m), and a bend under BEND_R this close starts one.
@@ -88,9 +88,9 @@ const BAND_SOR := 1.7
 const PLAN_CHORD_M := 0.75
 ## A brain's planned line keeps this far off the wall beyond its circle (m).
 const PLAN_MARGIN := 0.1
-const FEELS := ["kick", "roll"]
-const TRACKS := ["tour", "oval"]
-const LEAGUES := ["gentle", "staz", "etat", "zarzad"]
+const FEELS := Table.FEELS
+const TRACKS := Table.TRACKS
+const LEAGUES := Table.LEAGUES
 const START_NONE := "none"
 ## The brains' steering delay line (ticks): the longest `lag` is (LAG_N - 1) / 60 s.
 const LAG_N := 24
@@ -146,7 +146,6 @@ const TUNABLES := ["radius", "wall_keep", "wall_bounce", "hit_v", "hit_lock", "s
 		"accel_roll", "accel_kick", "coast", "turn", "coffee_drain", "coffee_refill", "coffee_lock"]
 
 ## chair_race.json and the built tracks, once a run; the brains' plans by track, use and corner.
-static var _table: Dictionary = {}
 static var _tracks: Dictionary = {}
 static var _plans: Dictionary = {}
 ## The check runs races on worker threads: the caches fill under this lock.
@@ -393,27 +392,14 @@ var _gh := PackedVector3Array()
 var _gh_n := 0
 
 
-## chair_race.json, read once.
+## chair_race.json (chair_table.gd reads it).
 static func table() -> Dictionary:
-	if _table.is_empty():
-		var f := FileAccess.open(DATA, FileAccess.READ)
-		if f == null:
-			push_error("chair_sim.gd: %s missing" % DATA)
-			return {}
-		var d: Variant = JSON.parse_string(f.get_as_text())
-		if d is Dictionary:
-			_table = d
-		else:
-			push_error("chair_sim.gd: %s does not parse" % DATA)
-	return _table
+	return Table.table()
 
 
-## A [pl, en] label of "ui" with {bank} filled in (["", ""] when missing).
+## A [pl, en] label of "ui" (chair_table.gd).
 static func ui(key: String) -> Array:
-	var u: Dictionary = table().get("ui", {})
-	var p: Array = u.get(key, ["", ""])
-	var bank: Array = table().get("bank", ["", ""])
-	return [str(p[0]).replace("{bank}", str(bank[0])), str(p[1]).replace("{bank}", str(bank[1]))]
+	return Table.ui(key)
 
 
 ## A bot's row of "bots" by id ({} when none).

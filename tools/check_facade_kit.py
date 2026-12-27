@@ -57,14 +57,13 @@ ALLOWED = {
     "_hw_cornice": "Hotel Warszawa: a three-step cornice with a shadow line (kit_cornice_ring has two steps)",
     "_hw_back_panes": "Hotel Warszawa: the back's panes, as _hw_panes",
     "_kras_pediment": "Pałac Krasińskich: a pediment with a relief field and three statues",
-    "_sn_column": "Sąd Najwyższy: a column that is a whole green pier from a mapped outline",
+    "_sad_column": "Sąd Najwyższy: a square pier of ribbed copper from a mapped outline, with a maxim and a relief capital",
     "_fk_window": "Foksal: a window with a red frame between stone and glass, glass in M_GLASS",
     "_fk_balcony": "Foksal: kit_balcony STONE with a rail height argument",
     "_sm_pediment": "Smolna 38: a window pediment 2.2 m wide on its own cornice (kit PEDIMENT is stepped blocks)",
     "_lw_window": "Kamienica Ławrynowicza: two trim colours (red arch, stone sill), a sill 10 cm narrower than the kit's",
     "_lw_balcony": "Kamienica Ławrynowicza: three colours (stone slab, brick wall, red coping)",
     "_u47_window": "Ujazdowskie 47: frame bands over and under the pane (four boxes; SILL_HEAD has three)",
-    "_u47_balcony": "Ujazdowskie 47: rail 13 cm lower than the kit's and no side rails",
     "_td_windows": "a whole wall of windows from one width",
     "_sm_window": "Stacja Muzeum: one unlit quad on a face of constant v",
     "_sm_window_v": "Stacja Muzeum: a red-framed quad on a face of constant u",
@@ -78,8 +77,8 @@ ALLOWED = {
 # The copies that exist are named here; the list only shrinks.
 FRAME_HELPER = re.compile(r"^(?:static )?func (_[a-z0-9]+_(?:front_edge|ccw))\(", re.M)
 FRAME_ALLOWED = {
-    "_cp_front_edge", "_dp_front_edge",
-    "_gpxz_front_edge", "_km_front_edge",
+    "_dp_front_edge",
+    "_gpxz_front_edge",
     "_pp_ccw", "_pp_front_edge", "_pr_front_edge",
     "_tg_front_edge", "_ur1_front_edge", "_ur2_front_edge",
 }

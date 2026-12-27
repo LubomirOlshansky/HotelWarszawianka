@@ -40,6 +40,11 @@ static func copy(from: String, to: String) -> Error:
 	return err
 
 
+## The file `from` takes `to`'s place in one step (`from` is gone after it). OK, or the error.
+static func move(from: String, to: String) -> Error:
+	return _swap(from, to)
+
+
 ## `tmp` takes `path`'s place: one rename, which replaces the old file in a single step.
 static func _swap(tmp: String, path: String) -> Error:
 	return DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path))

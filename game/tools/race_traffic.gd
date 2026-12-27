@@ -33,7 +33,7 @@ var _courses: Array = [
 	["dmowski-krzyzy", "Rondo Dmowskiego", "Plac Trzech Krzyży", []],
 	["kopernik-onz", "Centrum Nauki Kopernik", "Rondo ONZ", []],
 ]
-const RIVALS := ["Pani Halina", "Bulwar Bartek", "Mordor Mike"]
+const RIVALS := ["Janusz z Paszatem", "Bulwar Bartek", "Mordor Mike"]
 ## The traffic levels driven (Settings.TRAFFIC: Low, Normal, Busy).
 const LEVELS := [1, 2, 3]
 const HEADER := "course,rival,level,density,seed,k,edge,cls,lanes,twoway,len,lights,v,clear_s,traffic_s,finished"

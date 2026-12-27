@@ -11,14 +11,14 @@ extends RefCounted
 ## - QUEST and POLICE always show; they still count as "a new bubble" for the rate cap and take
 ##   the room of an ambient or reaction bubble when two are up (bubbles.gd).
 ## - REACTION and AMBIENT: at most MAX_ON_SCREEN up, at least gap() s after the last new bubble,
-##   none above MUTE_KMH (G16), none while the car struggles (pinned, pressing into something,
+##   none above STREET_KMH (F 2026-12-22, one place for messages; it was MUTE_KMH, G16), none while the car struggles (pinned, pressing into something,
 ##   stalled, the stuck offer up) and for QUIET_AFTER s after.
 ## - REACTION: one in REACTION_WINDOW s; a reaction to a bump only for a hit of BUMP_MIN_KMH or
 ##   more; a near miss at most once in NEAR_MISS_GAP s.
 ## - AMBIENT also waits while a card (a job's, a ride's, the full map) is up.
 ## - Toasts (hud.gd ambient_toast): flavour toasts are dropped while quiet.
 ## - The context (messages.gd, set by hud.gd each frame, docs/design/hud-messages.md): while a quest
-##   runs no AMBIENT line; in a chase or a scripted moment no REACTION either, and one bubble at a
+##   runs no AMBIENT line; in a chase only a loud reaction, in a scripted moment none, and one bubble at a
 ##   time (`max_on_screen`): the quest's newest line takes the place of the one before.
 ##
 ## The setting (Settings → ŚWIAT → Gadatliwość miasta, settings.gd `chatter`): Mało / Średnio
@@ -35,6 +35,9 @@ const LEVEL_NAMES := ["few", "some", "lots"]
 const DEFAULT_LEVEL := 1
 const MAX_ON_SCREEN := 2
 const MUTE_KMH := 40.0
+## Optional street talk (REACTION, AMBIENT) only below this: a bubble over a passer-by is one more place
+## to look, and at more than a crawl the road needs the eyes.
+const STREET_KMH := 15.0
 const QUIET_AFTER := 5.0
 const REACTION_WINDOW := 20.0
 const BUMP_MIN_KMH := 15.0
@@ -43,9 +46,10 @@ const HIT_MEMORY := 0.6
 const NEAR_MISS_GAP := 60.0
 ## A hit's own reaction ("bump": a driver's shout; "crazy": a taxi that cut in) is the reply to
 ## something that just happened, so it speaks at any speed and in a race or a chase (F 2026-12-08:
-## "bump lines never show"; build 20 plan v3: the budget muted them above MUTE_KMH, in races and for
+## "bump lines never show"; build 20 plan v3: the budget muted them when fast, in races and for
 ## REACTION_WINDOW after any reaction). Not while the car struggles, and one per LOUD_GAP s.
-const LOUD_KEYS := ["bump", "crazy"]
+## "roof": the load on the player's roof (roof_tricks.gd), whose tree speaks while the car reverses, soon over STREET_KMH.
+const LOUD_KEYS := ["bump", "crazy", "bike", "roof"]
 const LOUD_GAP := 10.0
 
 ## Reading time (F 2026-11-05: "messages disappear too fast, I don't have time to read"): how long
@@ -125,14 +129,14 @@ func hit(speed_kmh: float) -> void:
 
 ## Whether a line of `kind` may show now, with `on_screen` bubbles already up (not counting one
 ## it replaces). `key` narrows a reaction: "bump" (needs a hard enough hit just now) or
-## "near_miss" (once a minute). Nothing is recorded: call take() when the line really shows.
+## "near_miss" (once a minute). Nothing is recorded until the display accepts the line.
 func allows(kind: int, on_screen := 0, key := "") -> bool:
 	if kind == QUEST or kind == POLICE:
 		return true
 	# Fast or in a race the usual rules would mute it: a hit's reaction has its own, looser ones.
 	if new_player:
 		return false
-	var loud := kind == REACTION and key in LOUD_KEYS and (kmh > MUTE_KMH or context == 2)
+	var loud := kind == REACTION and key in LOUD_KEYS and (kmh > STREET_KMH or context == 2)
 	if loud:
 		if context >= 3 or quiet() or clock - _loud_at < LOUD_GAP or on_screen >= MAX_ON_SCREEN \
 				or clock - _last_new < gap():
@@ -142,7 +146,7 @@ func allows(kind: int, on_screen := 0, key := "") -> bool:
 		return true
 	if (context >= 1 and kind == AMBIENT) or (context >= 2 and kind == REACTION):
 		return false
-	if quiet() or kmh > MUTE_KMH or on_screen >= max_on_screen():
+	if quiet() or kmh > STREET_KMH or on_screen >= max_on_screen():
 		return false
 	if clock - _last_new < gap():
 		return false
@@ -163,6 +167,12 @@ func take(kind: int, on_screen := 0, key := "") -> bool:
 	if not allows(kind, on_screen, key):
 		dropped[kind] += 1
 		return false
+	admitted(kind, key)
+	return true
+
+
+## Charge the gap and the counters only once the bubble or portrait panel has taken the line.
+func admitted(kind: int, key: String) -> void:
 	shown[kind] += 1
 	_last_new = clock
 	if kind == REACTION:
@@ -171,7 +181,6 @@ func take(kind: int, on_screen := 0, key := "") -> bool:
 			_loud_at = clock
 		if key == "near_miss":
 			_near_miss_at = clock
-	return true
 
 
 ## A flavour toast (hud.gd ambient_toast) may show: not while quiet.

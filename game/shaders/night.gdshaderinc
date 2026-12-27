@@ -1,6 +1,6 @@
 // The time of day, shared by the city shaders. time_of_day.gd alone sets these globals
-// (project.godot [shader_globals]; docs/architecture/night.md); in the day they are lights_on 0
-// and daylight 1, which leaves every shader's daytime output untouched. The night's numbers
+// (project.godot [shader_globals]; docs/architecture/night.md). By day lights_on is 0
+// and daylight is 1. The night's numbers
 // behind them live in game/scripts/night_look.gd (NightLook): read a global, never copy a number.
 
 // How far the city's lights are on: 0 day, ~0.8 dusk, 1 night.
@@ -9,6 +9,9 @@ global uniform float lights_on;
 global uniform float daylight;
 // The sky the glass reflects (sRGB): pale blue by day, pink at dusk, navy at night.
 global uniform vec3 sky_colour;
+// The graded sky gradient reflected by A2 glass (linear light, horizon to zenith).
+global uniform vec3 glass_sky_top;
+global uniform vec3 glass_sky_bottom;
 // The night clock (time_of_day.gd night_share_at): the share of each class of window lit now,
 // (homes, work, shops, spare), from NightLook.PHASES: highest in the Evening, a sleeping city's
 // floor in the dead of night, the work column lower at the weekend.
@@ -61,9 +64,9 @@ const float POOL_CAP = 0.3;
 // `frag` is FRAGCOORD.xy. `soft` 0..1 (the road's wetness, F's night reel 2026-12-08: "the lamps
 // light the road in circles, one after another"): on wet asphalt the bands blend into one smooth
 // falloff that runs into the next lamp's, and the lamps' streaks (wet_streaks.gdshader,
-// ADR-0036) lead; dry nights keep the bands. Also for a light that is not in the lamp-light
+// ADR-0036) lead; since F 2026-12-10 the ground passes 1 on every night (no bands). Also for a light that is not in the lamp-light
 // map (the lamps under a viaduct, read from the surface map's G byte under a deck: ground.gdshader).
-vec4 pool_bands(vec2 lm, vec2 frag, float soft) {
+vec4 pool_bands(vec2 lm, vec2 frag, float soft, float wet) {
 	float s = lm.r + lm.g;
 	// How much s changes across one pixel: the width of the dithered seam.
 	float e = fwidth(s);
@@ -71,13 +74,18 @@ vec4 pool_bands(vec2 lm, vec2 frag, float soft) {
 	vec4 above = step(POOL_STEPS, vec4(s)) + checker * step(POOL_STEPS - e, vec4(s)) * step(vec4(s), POOL_STEPS);
 	float band = min(dot(above, vec4(1.0)), 4.0);
 	float level = band < 0.5 ? 0.0 : (band < 1.5 ? POOL_LEVELS.x : (band < 2.5 ? POOL_LEVELS.y : (band < 3.5 ? POOL_LEVELS.z : POOL_LEVELS.w)));
-	float smooth_level = POOL_LEVELS.w * smoothstep(0.03, 1.0, s) * 0.8;
+	// Dry (wet 0) the smooth pool is fuller and brighter, as bright as the bands' middle, so a
+	// dry street keeps its circles of light; wet (1) the centre stays restrained (the reel's look,
+	// ADR-0029/0033) but the edge keeps half the dry curve's reach: a plain `fall` edge left the road
+	// between two lamps near-black in rain (lighting review 2026-12-13: ~8% of the dry pool).
+	float fall = smoothstep(0.03, 1.0, s);
+	float smooth_level = POOL_LEVELS.w * mix(sqrt(fall), mix(fall, sqrt(fall), 0.5) * 0.85, wet);
 	return vec4((lm.r * STREET_WARM_POOL + lm.g * LED) / max(s, 1e-4), mix(level, smooth_level, soft));
 }
 
 // The street lamps' light at a point in bands (pool_bands of the lamp-light map).
-vec4 lamp_pool(vec2 xz, vec2 frag, float soft) {
-	return pool_bands(city_light_at(xz) * (255.0 / 160.0), frag, soft);
+vec4 lamp_pool(vec2 xz, vec2 frag, float soft, float wet) {
+	return pool_bands(city_light_at(xz) * (255.0 / 160.0), frag, soft, wet);
 }
 
 // What a lamp pool adds to a surface of colour `surf` (linear) at the pool's band:

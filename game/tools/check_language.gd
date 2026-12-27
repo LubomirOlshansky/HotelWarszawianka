@@ -10,7 +10,10 @@ extends SceneTree
 ##     the chosen language's text and never the other's; the settings panel shows every option's
 ##     name in the chosen language only, on every tab; the title screen too, and its POLSKI /
 ##     ENGLISH buttons switch it;
-##   - the credits and the loop's stock words come out in one language.
+##   - the credits and the loop's stock words come out in one language;
+##   - the flag-only Ukrainian (--lang=uk, F 2026-12-12): never saved or resolved, data/lang_uk.json
+##     well formed (no empty value, a %d/%s key's value with the same fills), every line of Bitok
+##     po 200 (data/shisha.json) in Ukrainian, a formatted text matched, anything else English.
 ## Drawn text (the notebook page, the pedals' words) is checked by hand on the phone: parked in
 ## docs/QUESTIONS.md. Prints `check_language: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_language.gd
@@ -19,11 +22,14 @@ const Hud := preload("res://scripts/hud.gd")
 const Bubbles := preload("res://scripts/bubbles.gd")
 const PoliceBalloon := preload("res://scripts/police/police_balloon.gd")
 const Lang := preload("res://scripts/lang.gd")
+const LangUk := preload("res://scripts/lang_uk.gd")
 const Settings := preload("res://scripts/settings.gd")
 const SettingsPanel := preload("res://scripts/settings_panel.gd")
 const Title := preload("res://scripts/title.gd")
 const Credits := preload("res://scripts/credits.gd")
 const Ladder := preload("res://scripts/ladder.gd")
+const PhoneRules := preload("res://scripts/phone_rules.gd")
+const PhoneHub := preload("res://scripts/phone_hub.gd")
 const SCRATCH := "user://language_check.cfg"
 
 ## A sample for each surface: the Polish text, the English text. Unique words, so a leak is found
@@ -53,12 +59,15 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	_check_resolve()
+	_check_uk()
+	_check_uk_switch()
 	_check_settings()
 	for code in Lang.CODES:
 		Lang.set_code(code)
 		await _check_hud(code)
 		await _check_panel(code)
 		await _check_title(code)
+		await _check_phone_pickup(code)
 		_check_stock(code)
 	await _check_open_card()
 	Lang.set_code(Lang.PL)
@@ -73,6 +82,22 @@ func _run() -> void:
 
 
 ## A story decision stays owned and actionable when its words change under Settings.
+## The accepted pickup carries a localized heading and its View pickup action.
+func _check_phone_pickup(code: String) -> void:
+	var hub := PhoneHub.new()
+	hub.safe = Rect2(0, 0, 956, 419)
+	root.add_child(hub)
+	var pin := {"id": "stand", "pl": "Budka", "en": "Stand", "colour": Color.RED, "order": true}
+	hub.open(PhoneRules.model({"pin": pin}))
+	await process_frame
+	var content := _joined(hub)
+	var heading := "ODBIÓR" if code == Lang.PL else "PICKUP"
+	var action := "POKAŻ" if code == Lang.PL else "VIEW"  # phone review 2026-12-20 C04: a short verb that fits the one-row ticket
+	if not _texts(hub).has(heading) or not _texts(hub).has(action) or content.contains("k_pickup"):
+		_fail("[%s] Phone pickup should show %s and %s (%s)" % [code, heading, action, content])
+	hub.free()
+
+
 func _check_open_card() -> void:
 	Lang.set_code(Lang.PL)
 	var hud := Hud.new()
@@ -136,6 +161,62 @@ func _check_resolve() -> void:
 	if Lang.title("WYŚCIG · A → B") != "RACE · A → B":
 		_fail("title: stock Polish words in English (%s)" % Lang.title("WYŚCIG · A → B"))
 	Lang.set_code(Lang.PL)
+
+
+## The trailer's Ukrainian: a flag-only language with English under it.
+func _check_uk() -> void:
+	if Lang.UK in Lang.CODES or Lang.resolve(Lang.UK, "uk") == Lang.UK:
+		_fail("uk must stay flag-only: never a saved choice, never the phone's default")
+	var table: Dictionary = LangUk.table()
+	if table.is_empty():
+		_fail("%s must be a JSON object" % LangUk.DATA)
+		return
+	LangUk.install()
+	for k: String in table:
+		var v := String(table[k])
+		if v.strip_edges() == "":
+			_fail("lang_uk.json: '%s' has no Ukrainian" % k)
+		if not k.begins_with("_") and k.count("%d") + k.count("%s") != v.count("%d") + v.count("%s"):
+			_fail("lang_uk.json: '%s' and its Ukrainian take different fills" % k)
+	Lang.set_code(Lang.UK)
+	if Lang.code != Lang.UK or not Lang.is_en():
+		_fail("set_code(uk) must hold, and number formats follow English")
+	var scenes: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/shisha.json")) as Dictionary)["scenes"]
+	for id: String in scenes:
+		for row: Array in scenes[id]:
+			if Lang.pick(String(row[1]), String(row[2])) == String(row[2]):
+				_fail("Bitok po 200 '%s' has no Ukrainian: %s" % [id, row[2]])
+	if Lang.pick("Wynik", "SCORE · 7/9") != "РЕЗУЛЬТАТ · 7/9":
+		_fail("a %%d key must match a formatted text (%s)" % Lang.pick("Wynik", "SCORE · 7/9"))
+	if Lang.pick("Tak", "Yes, a line nobody wrote") != "Yes, a line nobody wrote" or Lang.pick("Ulica", "") != "Ulica":
+		_fail("uk must fall back to English, then to the Polish name")
+	if Lang.split("TAK · TAKE") != "БЕРУ":
+		_fail("split: the English half in Ukrainian (%s)" % Lang.split("TAK · TAKE"))
+	Lang.set_code(Lang.PL)
+
+
+## The flag-only language has no button. The first tap on either saved choice must switch.
+func _check_uk_switch() -> void:
+	var game := preload("res://scripts/main.gd").new()
+	game.settings.persistent = false
+	game.weather = game.Weather.new()
+	game.tod = game.TimeOfDay.new()
+	var panel := SettingsPanel.new()
+	root.add_child(panel)
+	panel.changed.connect(game._on_setting)
+	for i in Lang.CODES.size():
+		Lang.set_code(Lang.UK)
+		panel.open(game._settings_state())
+		var b: Button = panel._groups["lang"][i]
+		b.set_pressed_no_signal(not b.button_pressed)
+		b.pressed.emit()
+		if Lang.code != Lang.CODES[i] or game.settings.lang != Lang.CODES[i]:
+			_fail("first tap from Ukrainian did not switch to %s" % Lang.CODES[i])
+		panel.close()
+	panel.free()
+	game.weather.free()
+	game.tod.free()
+	game.free()
 
 
 ## settings.gd keeps the choice; --nosave does not.
@@ -320,7 +401,8 @@ func _check_panel(code: String) -> void:
 			"fps": 0, "weather": 0, "time": 0, "lang": Lang.CODES.find(code)})
 	var pairs: Array = []
 	for group in [SettingsPanel.CAMERA, SettingsPanel.TIME, SettingsPanel.WEATHER, SettingsPanel.TRAFFIC,
-			SettingsPanel.ON_OFF, SettingsPanel.FPS, SettingsPanel.CONTROLS_SAY, SettingsPanel.TABS]:
+			SettingsPanel.ON_OFF, SettingsPanel.FPS, SettingsPanel.TABS,
+			[panel._say_words("drive_slider"), panel._say_words("drive_arrows"), panel._say_words("drive_point"), panel._say_words("feedback_action")]]:
 		pairs.append_array(group)
 	for t: Array in SettingsPanel.TABS:
 		var tab := str(t[1])
@@ -388,6 +470,10 @@ func _check_title(code: String) -> void:
 			"TAP TO DRIVE" if code == Lang.PL else "DOTKNIJ, BY JECHAĆ", code)
 	if not text.contains("POLSKI") or not text.contains("ENGLISH"):
 		_fail("[%s] the title has no POLSKI / ENGLISH buttons" % code)
+	title.choose_language(code)
+	if picked != [code] or Lang.code != code:
+		_fail("[%s] a tap on the language already shown is a pick too, and must be told so it is saved (%s)" % [code, picked])
+	picked.clear()
 	var other: String = Lang.EN if code == Lang.PL else Lang.PL
 	title.choose_language(other)
 	await process_frame

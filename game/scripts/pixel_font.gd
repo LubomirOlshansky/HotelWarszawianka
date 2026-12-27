@@ -1,10 +1,12 @@
 extends RefCounted
 ## A tiny 5×7 pixel font with the Polish letters, for signs in the world: the
 ## KEBAB board on the stands, the REMONT sign at the roadworks, the joke billboards.
-## Capitals, digits and a few marks (· → ← — : , . ! ? - / ' „ ” ( ) + %). A glyph cell
+## Capitals, digits and a few marks (· → ← — : , . ! ? - / ' „ ” ( ) + = %). A glyph cell
 ## is 10 rows: two for accents, seven for the letter, one for an ogonek. Text can be
 ## drawn into an Image (billboard posters) or added to a mesh as one quad per lit
 ## pixel (box-built models, actor.gdshader).
+
+const FineParts := preload("res://scripts/fine_parts.gd")
 
 const ROWS := 10
 const BODY := 2          # first row of the letter itself
@@ -65,9 +67,11 @@ const GLYPHS := {
 	"'": ["#", "#", ".", ".", ".", ".", "."],
 	"„": ["...", "...", "...", "...", "...", "#.#", "#.#"],
 	"”": ["#.#", "#.#", "...", "...", "...", "...", "..."],
+	"\"": ["#.#", "#.#", "...", "...", "...", "...", "..."],  # straight quotes in English lines (PT-100 guard found hall_hello)
 	"(": [".#", "#.", "#.", "#.", "#.", "#.", ".#"],
 	")": ["#.", ".#", ".#", ".#", ".#", ".#", "#."],
 	"+": [".....", "..#..", "..#..", "#####", "..#..", "..#..", "....."],
+	"=": [".....", ".....", "#####", ".....", "#####", ".....", "....."],  # PT-100: the padel quit line
 	"×": [".....", "#...#", ".#.#.", "..#..", ".#.#.", "#...#", "....."],
 	"#": [".#.#.", ".#.#.", "#####", ".#.#.", "#####", ".#.#.", ".#.#."],
 	";": ["..", ".#", "..", "..", ".#", ".#", "#."],
@@ -101,6 +105,19 @@ static func pixels(ch: String) -> Array[Vector2i]:
 			out.append(Vector2i(2, 0))
 		"ogonek":
 			out.append(Vector2i(3, BODY + 7))
+	return out
+
+
+## The characters of `text` this font has no glyph for (each once, in order): they would be
+## dropped without a trace (PT-100: "X = PODDAJESZ" drew as "X  PODDAJESZ"). For checks.
+static func missing(text: String) -> String:
+	var out := ""
+	for ch in text:
+		if ch == " " or ch == "\n" or out.contains(ch):
+			continue
+		var base: String = MARKED[ch][0] if MARKED.has(ch) else ch
+		if not GLYPHS.has(base):
+			out += ch
 	return out
 
 
@@ -175,6 +192,8 @@ static func draw(img: Image, text: String, x: int, y: int, colour: Color) -> voi
 static func add_quads(st: SurfaceTool, text: String, origin: Vector3, right: Vector3, down: Vector3,
 		px: float, colour: Color, part: float) -> void:
 	var n := down.cross(right).normalized()
+	if px < FineParts.THIN and FineParts.splits(st):
+		st = FineParts.cell(origin)
 	each_pixel(text, 0, func(x: int, row: int) -> void:
 		var a := origin + right * (x * px) + down * (row * px)
 		var q := [a, a + right * px, a + right * px + down * px, a + down * px]

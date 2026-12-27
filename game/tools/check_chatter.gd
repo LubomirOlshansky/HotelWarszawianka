@@ -8,20 +8,24 @@ extends SceneTree
 ## - free driving at walking pace with the same spam: never more than 2 bubbles on screen, at least
 ##   gap() s between two new ones, one reaction in REACTION_WINDOW s, a near miss once a minute, a
 ##   driver's shout at a bump only for a hit of BUMP_MIN_KMH or more;
-## - above MUTE_KMH: no bubble but quest and police; a quest line jumps the cap and makes room by
+## - above STREET_KMH: no bubble but quest and police; a quest line jumps the cap and makes room by
 ##   dropping an ambient bubble, never going over 2 on screen;
 ## - a card up: ambient waits, quest shows;
+## - a reaction at a fixed world point is laid out at that point alongside a moving speaker;
 ## - the setting: Mało, Średnio, Dużo give 8, 4 and 2.5 s between bubbles;
 ## - the ride's star toasts: ten bumps a quarter-second apart give one "−… ★ · stłuczki" toast, 3 s
 ##   after the last, and none when the ride ends first.
 ##   godot --headless --path game --script res://tools/check_chatter.gd
 
 const Chatter := preload("res://scripts/chatter.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Bubbles := preload("res://scripts/bubbles.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Rides := preload("res://scripts/rides.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const DT := 0.1
+## Under Chatter.STREET_KMH: slow enough for the street to talk.
+const SLOW_KMH := 10.0
 
 var _problems := 0
 
@@ -38,6 +42,7 @@ class FakeDriver extends RefCounted:
 	var ghost := false
 	var active := true
 	var slot := 3
+	var lorry := false
 	var kind := 0
 	var pos := Vector3(4, 0, 0)
 	var size := Vector3(1.8, 1.5, 4.2)
@@ -59,7 +64,11 @@ func _initialize() -> void:
 	bubbles.struggle = func() -> bool: return stuck
 	bubbles.kmh = func() -> float: return speed
 	bubbles.cards_up = func() -> bool: return card
-	root.add_child(bubbles)
+	# Give layout a fixed screen size even when the headless window is tiny.
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1280, 720)
+	root.add_child(viewport)
+	viewport.add_child(bubbles)
 	dialogue = Dialogue.new()
 	dialogue.bubbles = bubbles
 	root.add_child(dialogue)
@@ -74,6 +83,7 @@ func _initialize() -> void:
 	_new_player()
 	_levels()
 	_ride_toasts()
+	_fixed_reaction()
 	_reading_time()
 	print(bubbles.chatter.summary())
 	print("check_chatter: %s" % ("OK" if _problems == 0 else "%d problems" % _problems))
@@ -90,6 +100,24 @@ func _reset(level := Chatter.DEFAULT_LEVEL) -> void:
 	peak = 0
 	news.clear()
 	_seen = 0
+
+
+## A street shout supplies its own height. Check the drawable layout and mixed anchor lookup.
+func _fixed_reaction() -> void:
+	_reset()
+	var at := Vector3(320.0, 4.0, 0.0)
+	var moving := func() -> Vector3: return Vector3(120.0, 4.0, 0.0)
+	bubbles.project = func(p: Vector3) -> Vector2: return Vector2(p.x, 300.0 - 10.0 * p.y)
+	dialogue.say_reaction(at, "", "walker_dive", "", 3.5, Color.WHITE, 2.0)
+	bubbles.say(moving, "", "Halo!", "Hey!")
+	var layout: Array = bubbles.layout()
+	_expect(bubbles.is_talking(at) and bubbles.is_talking(moving) and not bubbles.is_talking(Vector3.ZERO),
+			"fixed and moving speakers are looked up by their own anchors")
+	_expect(layout.size() == 2 and layout[0][1] == Vector2(320.0, 260.0) and (layout[0][2] as Rect2).has_area(),
+			"walker reaction lays out at the fixed point without adding height")
+	bubbles.hush(at)
+	_expect(not bubbles.is_talking(at) and bubbles.is_talking(moving), "hush removes only the fixed speaker")
+	bubbles.project = Callable()
 
 
 ## Everything that wants to talk round a player who keeps hitting things: a shout at each bump,
@@ -168,7 +196,7 @@ func _pinned() -> void:
 
 func _free_slow() -> void:
 	_reset()
-	speed = 20.0
+	speed = SLOW_KMH
 	_run(120.0, 0.5)
 	var c: Chatter = bubbles.chatter
 	_expect(peak <= Chatter.MAX_ON_SCREEN, "slow, free: %d bubbles at once" % peak)
@@ -179,7 +207,7 @@ func _free_slow() -> void:
 	_expect(reactions <= ceili(120.0 / Chatter.REACTION_WINDOW), "slow, free: %d reactions in 120 s (one in %.0f s)" % [reactions, Chatter.REACTION_WINDOW])
 	_expect(reactions >= 3, "slow, free: only %d reactions in 120 s" % reactions)
 	_expect(c.shown[Chatter.AMBIENT] > 0, "slow, free: no ambient line at all")
-	print("free at 20 km/h, 120 s: %d bubbles (%d reactions), peak %d on screen" % [news.size(), reactions, peak])
+	print("free at %d km/h, 120 s: %d bubbles (%d reactions), peak %d on screen" % [SLOW_KMH, news.size(), reactions, peak])
 	# The keys: near misses once a minute; a soft hit draws no shout.
 	_reset()
 	var c2: Chatter = bubbles.chatter
@@ -204,23 +232,42 @@ func _fast() -> void:
 	_run(30.0, 0.5)
 	var c: Chatter = bubbles.chatter
 	# Build 20 plan v3: a bump's shout is the answer to a hit, so it speaks at speed (never muted
-	# above MUTE_KMH), at most one per LOUD_GAP s; every other city line is still muted.
+	# above STREET_KMH), at most one per LOUD_GAP s; every other city line is still muted.
 	_expect(c.shown[Chatter.AMBIENT] == 0, "60 km/h: %d ambient lines" % c.shown[Chatter.AMBIENT])
 	_expect(c.shown[Chatter.REACTION] >= 1, "60 km/h: a hard bump drew no shout (it was muted)")
 	_expect(c.shown[Chatter.REACTION] <= int(30.0 / Chatter.LOUD_GAP) + 1, "60 km/h: %d shouts in 30 s (max one per %d s)" % [c.shown[Chatter.REACTION], int(Chatter.LOUD_GAP)])
 	_expect(not bubbles.allows(Chatter.REACTION, "near_miss"), "60 km/h: a near miss spoke")
+	# A quest speaker without a face (the navigation): over the road only at walking pace, on the message line at speed.
+	for slow: bool in [true, false]:
+		_reset()
+		speed = SLOW_KMH if slow else 60.0
+		_expect(bubbles.say(Vector3(300.0, 300.0, 0.0), "Nawigacja", "Skręć w rzekę.", "Turn into the river."), "a quest line was refused")
+		_expect(bubbles.panel_busy() != slow, "a faceless quest speaker at %d km/h stood in the wrong place" % int(speed))
 	# In a chase or a race the same bump still gets its shout, a near miss does not.
 	_reset()
 	speed = 90.0
-	bubbles.chatter.context = 2
+	bubbles.chatter.context = Messages.CHASE
 	bubbles.chatter.clock = 100.0
 	bubbles.chatter.hit(50.0)
 	_expect(bubbles.allows(Chatter.REACTION, "bump"), "a race: a 50 km/h bump drew no shout")
 	_expect(not bubbles.allows(Chatter.REACTION, "near_miss"), "a race: a near miss spoke")
 	_expect(not bubbles.allows(Chatter.AMBIENT), "a race: an ambient line spoke")
-	_expect(bubbles.chatter.take(Chatter.REACTION, 0, "bump"), "a race: the shout was not taken")
+	var at := Vector3(320.0, 300.0, 0.0)
+	bubbles.project = func(p: Vector3) -> Vector2: return Vector2(p.x, p.y)
+	var line := "Hej!"
+	_expect(bubbles.say_reaction(at, "", line, "", 0.0, Color.WHITE, 2.0, "bump"), "a race: the shout was not taken")
+	var exposure: Dictionary = bubbles.exposure_line(at, func() -> float: return bubbles.chatter.clock)
 	bubbles.chatter.hit(50.0)
 	_expect(not bubbles.allows(Chatter.REACTION, "bump"), "two shouts inside LOUD_GAP")
+	for i in floori(Chatter.read_time(line) / DT):
+		bubbles._frame(DT)
+		if not bubbles.is_talking(at) or bubbles.layout().is_empty():
+			_expect(false, "a race: the accepted shout disappeared after %.1f s" % ((i + 1) * DT))
+			break
+	bubbles._frame(line.length() / Bubbles.TYPE_RATE + DT)
+	_expect(not bubbles.is_talking(at), "a race: the shout never expired")
+	_expect(exposure.get("ended", false) and not exposure["spans"].is_empty(), "a race: the shout had no readable exposure")
+	bubbles.project = Callable()
 	bubbles.chatter.clock += Chatter.LOUD_GAP + 1.0
 	bubbles.chatter.hit(50.0)
 	_expect(bubbles.allows(Chatter.REACTION, "bump"), "no shout after LOUD_GAP")
@@ -230,11 +277,11 @@ func _fast() -> void:
 	_reset()
 	speed = 60.0
 	# A quest line and a police line show at speed; a third makes room, never 3 on screen.
-	speed = 20.0
+	speed = SLOW_KMH
 	for s in roundi(10.0 / DT):
 		bubbles._frame(DT)
 	var amb := func() -> Vector3: return Vector3(9, 2, 0)
-	_expect(bubbles.say_ambient(amb, "", "Hej", "Hey"), "20 km/h: an ambient line was dropped")
+	_expect(bubbles.say_ambient(amb, "", "Hej", "Hey"), "crawling: an ambient line was dropped")
 	speed = 60.0
 	var q1 := func() -> Vector3: return Vector3(1, 2, 0)
 	var q2 := func() -> Vector3: return Vector3(2, 2, 0)
@@ -269,13 +316,22 @@ func _cards() -> void:
 	var a := func() -> Vector3: return Vector3.ZERO
 	_expect(not bubbles.say_ambient(a, "", "Hej", "Hey"), "a card up: an ambient line showed")
 	_expect(bubbles.say(a, "Klient", "Jedziemy?", "Shall we?"), "a card up: a quest line was dropped")
+	var c: Chatter = bubbles.chatter
+	var before: Array = c.shown.duplicate()
+	c.tick(c.gap())
+	_expect(bubbles.panel_busy() and not bubbles.say(a, "Klient", "Jedziemy?", "Shall we?"),
+			"the portrait panel admitted a duplicate")
+	_expect(not bubbles.say_reaction(a, "", "Ej!") and c.shown == before,
+			"a duplicate or a shout rejected by the portrait panel counted as shown")
+	bubbles.clear()
+	_expect(bubbles.say_reaction(a, "", "Ej!"), "a rejected line spent the reaction budget")
 
 
 func _levels() -> void:
 	var want := [8.0, 4.0, 2.5]
 	for level in 3:
 		_reset(level)
-		speed = 20.0
+		speed = SLOW_KMH
 		_run(60.0, 0.25)
 		var shortest := INF
 		for i in range(1, news.size()):

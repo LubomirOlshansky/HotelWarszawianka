@@ -26,16 +26,22 @@ extends SceneTree
 ##      tower (every ray on the facade or at most a cell outside it, one height).
 ##  11. Kładka Abakanowicz (2026-11-20): its two crowd sites from the map's stamp, every sitter on a seat
 ##      row over the walk and every stander on it, inside the deck's widest strip.
+##  12. Rain: all three walking crowds hide their umbrellas when they end, and pedestrian
+##      umbrellas receive the current people buffer only while it rains.
 ## Prints "check_crowds: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_crowds.gd [-- --verbose]
 
 const Landmarks := preload("res://scripts/landmarks.gd")
+const Exposure := preload("res://scripts/street_exposure.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const EggBook := preload("res://scripts/egg_book.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Pedestrians := preload("res://scripts/pedestrians.gd")
+const Traffic := preload("res://scripts/traffic.gd")
+const Weather := preload("res://scripts/weather.gd")
 
 
 var problems: Array[String] = []
@@ -85,11 +91,18 @@ func _run() -> void:
 	var bare := {"landmarks": (data as Dictionary).get("landmarks", [])}
 	_expect(not Crowds.Landmarks.loretka_plan(bare).is_empty(), "LORETKA's terrace has no plan without the building parts (the prebuilt index)")
 	_check_bars(c, data)
+	_check_norblin(c)
 	_check_kladka(c, data)
 	_check_door(c, dlg)
+	var weather := Weather.new()
+	weather.state = Weather.RAIN
+	c.weather = weather
 	var cost := _check_dawn(c, data)
 	_check_office(c, data, dlg)
 	_check_campus(c, dlg)
+	c.weather = null
+	weather.free()
+	await _check_pedestrian_umbrellas()
 	_check_grid_routes()
 	_check_eggs(c, book)
 	var n_sites := c.sites.size()
@@ -98,7 +111,7 @@ func _run() -> void:
 	dlg.queue_free()
 	await process_frame
 	if problems.is_empty():
-		print("check_crowds: OK (clock and Dawn, queues on synthetic clocks, steps, Plan C, police, dawn window; %d sites; door %d rejections in 300 s; dawn routes %d; office routes %d; walkers 30; eggs E03 E04 E10 E14 E15; tick %.1f µs)" % [
+		print("check_crowds: OK (clock and Dawn, queues on synthetic clocks, steps, Plan C, police, dawn window; %d sites; door %d rejections in 300 s; dawn routes %d; office routes %d; walkers 30; umbrellas; eggs E03 E04 E10 E14 E15; tick %.1f µs)" % [
 				n_sites, _rejections, _routes, _office_routes, cost])
 		quit(0)
 	else:
@@ -343,6 +356,13 @@ func _check_sites(c: Crowds) -> void:
 			and Crowds.pub_level(10.0, 5, 7, false) == 0.0 and Crowds.pub_level(23.5, 2, 7, false) < 0.5
 			and Crowds.pub_level(23.5, 5, 1, false) >= 0.6 and Crowds.pub_level(23.5, 5, 7, true) <= Crowds.RAIN_OUT,
 			"Nowogrodzka: the pub crowd by hour, night, month and rain")
+	# Nowy Świat at night (F, 2026-12-18): the pavement crowds outside the Pijalnia front are sites, kept in
+	# muted clothes (the Warsaw way), none of the party palette's colours.
+	_expect(Crowds.NOWY_SWIAT_NIGHT.size() >= 3 and Crowds.NOWY_SWIAT_NIGHT.keys().all(func(id: String) -> bool:
+			return c.by_id.has(id) and bool(c.sites[c.by_id[id]].get("muted", false)) and bool(c.sites[c.by_id[id]].get("pub", false))),
+			"Nowy Świat night: %d pub spots are muted sites" % Crowds.NOWY_SWIAT_NIGHT.size())
+	_expect(Crowds.MUTED.size() >= 8 and Crowds.MUTED.all(func(col: String) -> bool: return not Crowds.BRIGHT.has(col)),
+			"Nowy Świat night: the muted palette shares nothing with the bright one")
 	_expect(Crowds.WILCZA.size() >= 5 and Crowds.WILCZA.keys().all(func(id: String) -> bool: return c.by_id.has(id)),
 			"Wilcza: %d pub spots are sites" % Crowds.WILCZA.size())
 	_expect(Crowds.PRAGA.size() >= 5 and Crowds.PRAGA.keys().all(func(id: String) -> bool: return c.by_id.has(id)),
@@ -368,8 +388,15 @@ func _check_sites(c: Crowds) -> void:
 	_expect(Crowds.BULWARY.size() >= 8 and Crowds.BULWARY.values().all(func(v: Array) -> bool: return int(v[1]) > 0 and float(v[2]) > 0.0),
 			"Bulwary: %d chill spots with people and a radius" % Crowds.BULWARY.size())
 	_expect(Crowds.stop_level(8.0, 2, false) == 1.0 and Crowds.stop_level(8.0, 7, false) < 0.5
-			and Crowds.stop_level(3.0, 2, false) == 0.0 and Crowds.stop_level(11.0, 2, true) > Crowds.stop_level(11.0, 2, false),
-			"Marszałkowska platforms: rush hour full, Sunday thin, night empty, rain fuller")
+			and Crowds.stop_level(3.0, 2, false) == 0.0, "Marszałkowska platforms: rush hour full, Sunday thin, night empty")
+	_expect(Crowds.stop_level(10.99, 5, false, true) == 0.4 and Crowds.stop_level(11.0, 5, false, true) == 0.5
+			and Crowds.stop_level(11.99, 5, false, true) == 0.5 and Crowds.stop_level(12.0, 5, false, true) == 0.4
+			and Crowds.stop_level(11.0, 5, false) == Crowds.curve_at("commute", 11.0),
+			"Marszałkowska platforms: half full on weekdays from 11:00 to noon")
+	_expect(is_equal_approx(Crowds.stop_level(11.0, 5, true, true), 0.5 * 1.2)
+			and is_equal_approx(Crowds.stop_level(11.0, 6, false, true), 0.35 * 0.6)
+			and is_equal_approx(Crowds.stop_level(11.0, 7, false, true), 0.35 * 0.4),
+			"Marszałkowska platforms at 11:00: rain fills the platform and weekend levels stay low")
 	var stops := 0
 	for ss: Dictionary in c.sites:
 		if ss["kind"] == "stop":
@@ -438,8 +465,34 @@ func _check_sites(c: Crowds) -> void:
 		_expect(not c.nearest_foot(ps["at"], Crowds.FOOT_REACH).is_empty(), "PISTACJA: no footway within %.0f m" % Crowds.FOOT_REACH)
 		_expect(ps.has("door") and ps.has("line") and (ps["line"] as PackedVector2Array).size() >= Crowds.PISTACJA_MAX + 1,
 				"PISTACJA: a line of %d spots for %d" % [(ps["line"] as PackedVector2Array).size() if ps.has("line") else 0, Crowds.PISTACJA_MAX])
+	# SYRENKA, the ice-cream café in the Wybrzeże block (v4 pin 4): a gated line along its front, full on a
+	# summer evening, thin in winter, empty at night and in the rain.
+	_expect(c.by_id.has(Crowds.WK_LODY_ID), "no crowd at SYRENKA")
+	_expect(Crowds.lody_queue(19.0, 5, 7, false)[0] == Crowds.WK_LODY_MAX and Crowds.lody_queue(19.0, 5, 1, false)[0] == 2
+			and Crowds.lody_queue(19.0, 5, 7, true)[0] == 0 and Crowds.lody_queue(3.0, 5, 7, false)[0] == 0
+			and Crowds.WK_LODY_MAX >= 8 and Crowds.WK_LODY_MAX <= 10, "SYRENKA: its line by hour")
+	if c.by_id.has(Crowds.WK_LODY_ID):
+		var ls: Dictionary = c.sites[c.by_id[Crowds.WK_LODY_ID]]
+		var ln: PackedVector2Array = ls["line"] if ls.has("line") else PackedVector2Array()
+		_expect(ln.size() >= Crowds.WK_LODY_MAX + 1, "SYRENKA: a line of %d spots for %d" % [ln.size(), Crowds.WK_LODY_MAX])
+		# the line runs along the block's front, 1 m off it, not into the street
+		_expect(ln.size() > 2 and ((ln[ln.size() - 1] - ln[0]).normalized().dot(-Landmarks.WK_LODY_ALONG) > 0.99), "SYRENKA: the line runs along the front")
 	for id in ["lusterko", "smola", "jasna_0", "lombard", "milosc_hipoteczna", "schodki_kopernik", "plan_c", "level_26", Crowds.ROOF_DOOR_ID]:
 		_expect(c.by_id.has(id), "no crowd at %s" % id)
+	# The footways by place (2026-12-22): what the plain walk over the whole city's finds within a
+	# group's reach of a site, `_foot_near` has too.
+	var near_all := 0
+	for k in range(0, c.sites.size(), 8):
+		var at: Vector2 = c.sites[k]["at"]
+		var near := c._foot_near(at, 36.0)
+		for i in c._foot.size():
+			var pts: PackedVector2Array = c._foot[i]["pts"]
+			for j in pts.size() - 1:
+				if Geometry2D.get_closest_point_to_segment(at, pts[j], pts[j + 1]).distance_to(at) < 36.0:
+					near_all += 1
+					_expect(near.has(i), "%s: footway %d in reach is not found by place" % [c.sites[k]["id"], i])
+					break
+	_expect(near_all > 100, "only %d footways near the sites" % near_all)
 	for s in c.sites:
 		if s["kind"] != "queue":
 			continue
@@ -465,14 +518,37 @@ func _check_sites(c: Crowds) -> void:
 
 # 11. -------------------------------------------------------------------------------------------
 
+## Fabryka Norblina's gardens (norblin_life.gd, F 2026-12-22): every one has guests on the plan's own
+## seats, staff who stand, and nobody shares a place with another.
+func _check_norblin(c: Crowds) -> void:
+	var total := 0
+	for id: String in Crowds.NorblinLife.VENUES:
+		_expect(c.by_id.has(id), "norblin: no site %s" % id)
+		if not c.by_id.has(id):
+			continue
+		var s: Dictionary = c.sites[c.by_id[id]]
+		var slots: Array = s["slots"]
+		_expect(int(s["max"]) >= 8 and int(s["max"]) <= slots.size(), "norblin %s: max %d of %d places" % [id, s["max"], slots.size()])
+		_expect(int(s["staff_n"]) >= 1 and int(s["staff_n"]) <= 2, "norblin %s: staff %d" % [id, s["staff_n"]])
+		for i in slots.size():
+			for j in i:
+				var gap := (slots[i]["p"] as Vector2).distance_to(slots[j]["p"])
+				_expect(gap > 0.4, "norblin %s: two guests %.2f m apart" % [id, gap])
+		total += int(s["max"])
+	_expect(total <= 200, "norblin: %d guests at the peak (want at most 200)" % total)
+
+
 ## Phase D (2026-11-19, F: "the terraces and barges are empty"): the boulevard bars' guests, kind `bar`
-## (river.gd `bulwar_bar_plans`): ten sites with plans on the full map and on the prebuilt index's data, the
-## peak sums to at most 220 figures (+0 draw calls: they share their cell's MultiMesh), staff first, the
+## (river.gd `bulwar_bar_plans`): twelve sites with plans on the full map and on the prebuilt index's data, the
+## peak sums to at most 290 figures (Boskajola's 24 joined 2026-12-11, the Pawilon reel) (+0 draw calls: they share their cell's MultiMesh), staff first, the
 ## summer-evening curve, the barges busier on a Friday and Saturday, thin in rain, empty in the morning;
 ## and the steps' props (one MultiMesh of at most PROPS_MAX boxes) that go with their sitters.
 func _check_bars(c: Crowds, data: Dictionary) -> void:
 	var total := 0
 	for id: String in Crowds.BAR_MAX:
+		if id in Crowds.Landmarks.BBC_GONE:
+			_expect(not c.by_id.has(id), "bar site %s is gone (BBC_GONE) but has guests" % id)
+			continue
 		_expect(c.by_id.has(id), "bar site %s missing (no plan from the map data)" % id)
 		if not c.by_id.has(id):
 			continue
@@ -486,7 +562,7 @@ func _check_bars(c: Crowds, data: Dictionary) -> void:
 		for sl: Dictionary in slots:
 			_expect(sl.has("y") and not is_nan(float(sl["y"])), "%s: a slot without a height" % id)
 		total += int(s["max"])
-	_expect(total <= 220, "the bars' peak figures %d (want at most 220)" % total)
+	_expect(total <= 290, "the bars' peak figures %d (want at most 290)" % total)
 	var live := Crowds.bar_level
 	_expect(live.call(20.0, 5, 7, false, true) == 1.0 and live.call(20.0, 5, 7, false, false) == 1.0, "a Friday evening in July is the peak")
 	_expect(live.call(20.0, 3, 7, false, true) < live.call(20.0, 5, 7, false, true) and live.call(20.0, 3, 7, false, false) == 1.0,
@@ -496,12 +572,12 @@ func _check_bars(c: Crowds, data: Dictionary) -> void:
 	_expect(live.call(20.0, 5, 7, true, true) <= 0.2 and live.call(20.0, 5, 1, false, true) < 0.3, "thin in rain and in January")
 	_expect(live.call(0.5, 6, 7, false, true) > 0.8, "the small hours after a Friday are still full")
 	_expect(Crowds.bar_count(50, 2, 0.0) == 0 and Crowds.bar_count(50, 2, 0.01) == 2 and Crowds.bar_count(50, 2, 1.0) == 50, "bar_count: staff first, the cap last")
-	# The prebuilt index's data has the same ten plans (the prebuilt city has no builder at run time).
+	# The prebuilt index's data has the same eleven plans (the prebuilt city has no builder at run time).
 	var idx: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/index.json")) if FileAccess.file_exists("res://map/index.json") else null
 	if idx is Dictionary:
 		var plans: Dictionary = Crowds.Landmarks.bulwar_bar_plans(idx, func(_x: float, _z: float) -> float: return 0.0, Callable())
 		for id: String in Crowds.BAR_MAX:
-			_expect(plans.has(id), "bar plan %s missing on the prebuilt index's data" % id)
+			_expect(plans.has(id) != (id in Crowds.Landmarks.BBC_GONE), "bar plan %s missing (or gone and back) on the prebuilt index's data" % id)
 	# The steps' props: all anchored to a slot, under the cap, boxes of sane size; fewer when the crowd drops.
 	var steps: Dictionary = c.sites[c.by_id["schodki_kopernik"]]
 	var props: Array = steps["props"]
@@ -792,9 +868,11 @@ func _check_dawn(c: Crowds, _data: Dictionary) -> float:
 	for i in mini(before.size(), c.walkers.size()):
 		moved += int((before[i] as Vector3).distance_to(c.walker_pos(i)) > 3.0)
 	_expect(moved >= 20, "the dawn crowd walks: %d of %d moved 3+ m in 10 s" % [moved, c.walkers.size()])
+	_show_walk_umbrellas(c, "dawn")
 	now = {"hour": 9.0, "weekday": 6}
 	_run_ticks(c, 1.0)
 	_expect(not c.dawn_on and c.walkers.is_empty(), "the dawn crowd at 09:00: %d" % c.walkers.size())
+	_check_walk_hidden(c, "dawn")
 	cal = {"live": true, "month": 7, "date": 20270630, "look": "Live", "rain": false, "sunset": 21.0}
 	now = {"hour": 6.0, "weekday": 3}
 	_run_ticks(c, 1.0)
@@ -810,8 +888,15 @@ func _check_dawn(c: Crowds, _data: Dictionary) -> float:
 ## zebra crossings among them), its walkers on a Wednesday morning (the dawn crowd's MultiMesh,
 ## none at night, on a Sunday, or far from the rondo), and its lines.
 func _check_office(c: Crowds, data: Dictionary, dlg: Fakes.Dialogue) -> void:
-	_expect(Crowds.office_level(8.5, 3, false) == 1.0 and Crowds.office_level(12.5, 3, false) > 0.5
+	_expect(Crowds.office_level(8.5, 3, false) == 1.0 and Crowds.office_level(12.5, 3, false) == 0.8
 			and Crowds.office_level(17.0, 5, false) == 1.0, "office level at rush hours on a working day")
+	for row: Array in [[10.99, 0.0], [11.0, 0.25], [11.25, 0.25], [11.49, 0.25], [11.5, 0.4],
+			[11.99, 0.4], [12.0, 0.8], [13.49, 0.8], [13.5, 0.4], [13.99, 0.4], [14.0, 0.0]]:
+		_expect(Crowds.office_level(row[0], 5, false) == float(row[1]), "Friday office crowd at %.2f: want %.2f" % row)
+	_expect(Crowds.office_level(11.25, 6, false) == 0.0 and Crowds.office_level(11.25, 7, false) == 0.0,
+			"the office coffee break is weekdays only")
+	_expect(is_equal_approx(Crowds.office_level(11.25, 5, true), Crowds.office_level(11.25, 5, false) * 0.7),
+			"rain keeps 70%% of the office coffee break crowd")
 	_expect(Crowds.office_level(8.5, 6, false) == 0.0 and Crowds.office_level(8.5, 7, false) == 0.0, "no office crowd on a weekend")
 	_expect(Crowds.office_level(3.0, 3, false) == 0.0 and Crowds.office_level(22.0, 3, false) == 0.0, "no office crowd at night")
 	_expect(Crowds.office_level(8.5, 3, true) < Crowds.office_level(8.5, 3, false), "rain thins the office crowd")
@@ -903,9 +988,11 @@ func _check_office(c: Crowds, data: Dictionary, dlg: Fakes.Dialogue) -> void:
 		if near > 1.5:
 			problems.append("office walker %d is %.1f m off its route" % [i, near])
 	# None far away, on a Sunday, at night, or when the dawn crowd is out.
+	_show_walk_umbrellas(c, "office")
 	eye = Vector3(0.0, 0.0, 0.0)
 	_run_ticks(c, 1.0)
 	_expect(not c.office_on and c.walkers.is_empty(), "no office walkers away from the rondo: %d" % c.walkers.size())
+	_check_walk_hidden(c, "office")
 	eye = Vector3(Crowds.OFFICE_AT.x, 0.0, Crowds.OFFICE_AT.y)
 	now = {"hour": 8.5, "weekday": 7}
 	_run_ticks(c, 1.0)
@@ -976,13 +1063,71 @@ func _check_campus(c: Crowds, dlg: Fakes.Dialogue) -> void:
 	for i in dlg.said.size():
 		said += int(dlg.groups[i] == "students")
 	_expect(said >= 2, "students' lines in 90 s: %d (want 2 or more)" % said)
+	_show_walk_umbrellas(c, "campus")
 	now = {"hour": 2.0, "weekday": 7}
 	_run_ticks(c, 1.0)
 	_expect(not c.campus_on and c.walkers.is_empty(), "no students walking at 02:00 on a Sunday: %d" % c.walkers.size())
+	_check_walk_hidden(c, "campus")
 	eye = Vector3.ZERO
 	now = {"hour": 11.0, "weekday": 3}
 	_run_ticks(c, 1.0)
 	_expect(not c.campus_on, "no students walking with the view far from the campus")
+
+
+func _show_walk_umbrellas(c: Crowds, mode: String) -> void:
+	c._move_walkers()
+	var people := Exposure.exposure_points(c._walk_mmi, c._walk_buf, eye)
+	_expect(people.size() == c._walk_mm.visible_instance_count,
+			"census counts each of the rainy %s walkers once" % mode)
+	_expect(c._walk_umb.visible and c._walk_umb.multimesh.visible_instance_count > 0,
+			"S3-62 umbrellas are visible during the rainy %s walk" % mode)
+
+
+func _check_walk_hidden(c: Crowds, mode: String) -> void:
+	_expect(Exposure.exposure_points(c._walk_mmi, c._walk_buf, eye).is_empty(),
+			"census excludes the hidden %s walker batch" % mode)
+	_expect(not c._walk_mmi.visible and not c._walk_umb.visible and c._walk_umb.multimesh.visible_instance_count == 0,
+			"S3-62 no visible people or umbrellas after the rainy %s walk" % mode)
+
+
+## Follow a fixed pedestrian as rain starts and stops. The dry twin buffer stays untouched.
+func _check_pedestrian_umbrellas() -> void:
+	var people := Pedestrians.new()
+	var cam := Camera3D.new()
+	var traffic := Traffic.new()
+	var weather := Weather.new()
+	root.add_child(people)
+	people.set_process(false)
+	people.limit = 0
+	people.weather = weather
+	await people.setup(null, cam, traffic, {"paths": [{"k": "foot", "p": [0, 0, 10, 0], "w": 2.0}]})
+	var twin: MultiMesh = people._umb.multimesh
+	var initial := twin.buffer
+	people.set_fixed(0, Vector3(1.0, 0.0, 0.0), 0.0, Color.RED, 0.5)
+	people._process(1.0 / 60.0)
+	_expect(twin.buffer == initial and not people._umb.visible, "S4-25 dry pedestrians leave their hidden twin buffer untouched")
+	weather.state = Weather.RAIN
+	people._process(1.0 / 60.0)
+	var ordinary := Exposure.exposure_points(people._mmi, people._buf, Vector3.ZERO, 0, Pedestrians.MAX)
+	var fixed := Exposure.exposure_points(people._mmi, people._buf, Vector3.ZERO, Pedestrians.MAX,
+			Pedestrians.MAX + Pedestrians.FIXED)
+	_expect(ordinary.is_empty() and fixed == PackedVector3Array([Vector3(1, 0, 0)]),
+			"census keeps fixed people separate from ordinary walkers when the rain twin is active")
+	_expect(twin.buffer == people._mm.buffer and twin.buffer != initial and people._umb.visible,
+			"S4-25 the first rainy frame uploads and shows the current umbrella transforms")
+	people.set_fixed(0, Vector3(2.0, 0.0, 0.0), 0.0, Color.RED, 0.5)
+	people._process(1.0 / 60.0)
+	var last_wet := twin.buffer
+	_expect(last_wet == people._mm.buffer, "S4-25 umbrellas follow the pedestrians during rain")
+	weather.state = Weather.CLEAR
+	people.set_fixed(0, Vector3(3.0, 0.0, 0.0), 0.0, Color.RED, 0.5)
+	people._process(1.0 / 60.0)
+	_expect(twin.buffer == last_wet and twin.buffer != people._mm.buffer and not people._umb.visible,
+			"S4-25 rain ending hides the umbrellas without uploading the dry frame")
+	people.free()
+	cam.free()
+	traffic.free()
+	weather.free()
 
 
 func _check_grid_routes() -> void:
