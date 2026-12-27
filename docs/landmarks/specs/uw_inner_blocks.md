@@ -23,6 +23,8 @@ Since 2026-12-26 walls and roof of every block but the Pawilon Mineralogiczny ar
 | Pawilon Mineralogiczny (`uw_mineralogiczny`) | OSM "Wydział Polonistyki UW", wall 16.6 m | cream block, red roof (uw_east h270) | match; front rebuilt |
 | Szkoła Języków Obcych (`uw_jezyki`) | OSM "Centrum Nauczania Języków Obcych UW", wall 19 m | rose house of four storeys, blue sheet hip to 25.6 m | fixed: own windows on all sides |
 | Two houses of the archive yard (`uw_oficyny`) | plain blocks | white lean-to house at 18.7 to 20 m, flat glass-fronted pavilion at 14.1 m | fixed |
+| Old Library (`stara_buw`, front in [uw_kampus.md](uw_kampus.md) section 4) | OSM block 24881931, 46 x 25 m | flat dark felt inside a verdigris rim, 23.9 to 25.2 m, three raised skylights, rows of white vents | fixed: was a green copper LoD2 roof; the flanks and the east side are modelled all the way now |
+| Pałac Uruskich (`uruski`, front in uw_kampus.md) | LoD2 mass kept | laser: the front 14 m, the end pavilions 17 m over the street; the north court wing under dark felt | fixed: the front stood 2.5 to 3.5 m too high |
 | Szpital św. Rocha (`uw_roch`) | now rebuilt whole from rows | see [kp_row.md](kp_row.md) | fixed: moved to its own row table 2026-12-26 |
 
 ## 3. Facade
@@ -56,7 +58,7 @@ Profile: public_dark (institutional blocks lit by chance, `_lit`)
 By day and in rain: the pale plaster takes the low winter sun on the lawn faces; in rain at night the wet lanes reflect a few lit lecture rooms.
 
 ## 8. Detail level and budget
-L2. Budgets (`check_mesh_quality.gd`, measured + 10 %): uw_poseminaryjny 12500, uw_szkola_glowna 9500, uw_porektorski 10500, uw_pomuzealny 9600, uw_audytoryjny 9500, uw_mineralogiczny 6000, uw_jezyki 1700, uw_oficyny 1600. Exception over L2: 50 to 67 m blocks with a grammar window in every bay on all four sides. No draw calls added.
+L2. Budgets (`check_mesh_quality.gd`, measured + 10 %): uw_poseminaryjny 12500, uw_szkola_glowna 9500, uw_porektorski 10500, uw_pomuzealny 9600, uw_audytoryjny 9500, uw_mineralogiczny 6000, uw_jezyki 1700, uw_oficyny 1600, stara_buw 7200 (fronts all round; replaces the 5000 in uw_kampus.md). Exception over L2: 50 to 67 m blocks with a grammar window in every bay on all four sides. No draw calls added.
 
 ## 9. Parts table
 
@@ -68,3 +70,5 @@ L2. Budgets (`check_mesh_quality.gd`, measured + 10 %): uw_poseminaryjny 12500, 
 | balconies | kit_balcony Balcony.STONE | one per bay | first floor | stone | the balustrades under the tall windows |
 | pilasters | kit_pilaster | between bays | first floor to the cornice | stone | the giant order |
 | cornice | kit_ledge, kit_cornice | whole face | the eave | stone | the deep top |
+| library_roof | flat felt, rim, skylights, vents | 46 x 25 m | over the Old Library | dark felt, verdigris, glass | seen from above |
+| library_flanks | pilasters, arched windows, busts | bays of about 4.6 m | the Old Library's three other sides | pale stone | the busts between the windows |
