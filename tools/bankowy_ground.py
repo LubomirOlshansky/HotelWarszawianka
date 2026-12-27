@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lay Plac Bankowy's car park bay paint, hatched borders, edge lines and junction arrows on the baked map.
+"""Lay Plac Bankowy's car park bay paint, junction hatching and arrows on the baked map.
 
     python3 -I tools/bankowy_ground.py [MAP_DIR] [--check]
 
@@ -21,7 +21,7 @@ TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 
 STAMP = "bankowy_ground"
-VERSION = 1
+VERSION = 2
 TAG = "bankowy_carpark"
 
 # Local frame aligned with Plac Bankowy's car park aisles (road[7665] west aisle, road[7663] east aisle):
@@ -50,23 +50,6 @@ def bay_row(s0, s1, t_back, t_front, step=2.55):
     for i in range(n + 1):
         s = s0 + i * ds
         lines.append({"k": "parking_bay", "p": flat([pt(s, t_back), pt(s, t_front)]), "src": TAG})
-    return lines
-
-
-def hatch_strip(p0, p1, p2, p3, step=1.8):
-    """Hatched border strip between edge (p0->p1) and edge (p2->p3): outline edge + diagonal stripes."""
-    lines = [
-        {"k": "edge", "p": flat([p0, p1]), "src": TAG},
-        {"k": "edge", "p": flat([p2, p3]), "src": TAG},
-    ]
-    length = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
-    n = max(2, int(length / step))
-    for i in range(1, n):
-        u0 = i / n
-        u1 = min(1.0, (i + 0.7) / n)
-        a = (round(p0[0] + (p1[0] - p0[0]) * u0, 2), round(p0[1] + (p1[1] - p0[1]) * u0, 2))
-        b = (round(p2[0] + (p3[0] - p2[0]) * u1, 2), round(p2[1] + (p3[1] - p2[1]) * u1, 2))
-        lines.append({"k": "stripe", "p": flat([a, b]), "src": TAG})
     return lines
 
 
@@ -104,20 +87,13 @@ def build_features():
     for k in range(6):
         tk = -3.5 + k * 2.5
         marks.append({"k": "parking_bay", "p": flat([pt(-16.5, tk), pt(-12.0, tk)]), "src": TAG})
-    # 5. White edge lines & hatched zebra border separating the car park from Plac Bankowy carriageway
-    marks += hatch_strip(pt(-4.0, 21.8), pt(39.0, 21.8), pt(-4.0, 23.3), pt(39.0, 23.4), 1.9)
-    #    Curved white perimeter edge line around south loop of the car park toward Elektoralna
-    marks.append({"k": "edge", "p": flat([
-        pt(39.0, 21.8), pt(46.0, 20.4), pt(50.5, 16.0), pt(51.8, 9.5), pt(49.5, 3.0)
-    ]), "src": TAG})
-    #    North hatched gore separating car park entry from Plac Bankowy southbound lane
-    marks += hatch_triangle(pt(-18.0, 14.5), pt(-4.0, 21.8), pt(-4.0, 17.6), 1.7)
-    # 6. Hatched triangular islands at the junctions with Senatorska and Elektoralna (bankowy_area_top.png)
-    marks += hatch_triangle((-1432.5, -909.2), (-1424.0, -914.0), (-1427.8, -918.2), 1.5)
+    # The hatched border, the gore at the north entry and the curved edge line of the old car park are gone:
+    # since the rebuild of 2023 to 2026 there is lawn behind a kerb (street photos of 30 Aug 2026).
+    # 5. Hatched triangular islands at the junction with Senatorska (bankowy_area_top.png)
     marks += hatch_triangle((-1414.5, -935.5), (-1403.5, -927.0), (-1408.5, -923.5), 1.5)
     marks += hatch_triangle((-1406.0, -915.0), (-1398.5, -907.5), (-1403.5, -904.5), 1.5)
 
-    # 7. Turn arrows on Plac Bankowy southbound, northbound and Elektoralna approaches
+    # 6. Turn arrows on Plac Bankowy southbound, northbound and Elektoralna approaches
     sb = [0.64, 0.77]   # southbound Plac Bankowy direction (towards Marszałkowska)
     nb = [-0.64, -0.77] # northbound Plac Bankowy direction (towards Solidarności)
     el = [0.87, -0.50]  # eastbound Elektoralna approaching Plac Bankowy

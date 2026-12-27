@@ -259,6 +259,7 @@ func _solar_motion() -> void:
 		_expect(rad_to_deg(t.hold_angle()) <= TimeOfDay.SUN_HOLD_MAX_DEG + 0.0001,
 				"the sun's hold on a %d map lets a shadow edge hop more than the ceiling" % size)
 	t.shadow_map_size = map_size
+	_behind_map(t)
 	var frame_motion := start.distance_to(end) / frames
 	var moved := 0
 	var biggest_step := 0.0
@@ -408,6 +409,12 @@ func _run() -> void:
 	tod.fixed_start = -1.0
 	tod.hour = 14.0
 	_expect(not a._night_line().is_empty(), "a night run offered at 14:00 doesn't say when it starts")
+	_expect("Tonight" in str(a._night_line()[1]), "a night run offered at 14:00 isn't tonight's")
+	a.run_hours = Vector2(12, 15)
+	tod.hour = 17.0
+	_expect("12:00" in str(a._night_line()[1]) and not "Tonight" in str(a._night_line()[1]), "a run at noon is offered for tonight")
+	a.run_hours = Vector2(21, 4)
+	tod.hour = 14.0
 	a.start()
 	_expect(GameTime.in_hours(float(tod.local_clock()["hour"]), a.run_hours), "a night run taken at 14:00 didn't jump the clock")
 	_expect(a._night_line().is_empty(), "a night run at night still says when it starts")
@@ -427,3 +434,21 @@ func _run() -> void:
 	else:
 		print("check_game_time: %d problems" % _problems)
 		quit(1)
+
+
+## The view from behind the car has its own shadow map at High, a level picked in that view keeps it, and
+## the view from above gets its own back.
+func _behind_map(t: TimeOfDay) -> void:
+	var was := t.shadow_map_size
+	for quality in Main.Tiers.QUALITY.size():
+		var above := int(Main.Tiers.value(quality, "shadow_size"))
+		var behind := int(Main.Tiers.value(quality, "lens_shadow_size", above))
+		t.apply_level(quality)
+		_expect(t.shadow_map_size == above, "level %d from above: a %d shadow map" % [quality, t.shadow_map_size])
+		t.see_from_behind(true)
+		_expect(t.shadow_map_size == behind and behind <= above, "level %d from behind: a %d shadow map" % [quality, t.shadow_map_size])
+		t.apply_level(quality)
+		_expect(t.shadow_map_size == behind, "level %d picked behind the car lost that view's shadow map" % quality)
+		t.see_from_behind(false)
+		_expect(t.shadow_map_size == above, "level %d kept the small shadow map from above" % quality)
+	t.shadow_map_size = was

@@ -1,6 +1,7 @@
 extends RefCounted
-## The street-level cameras (DEV → "Widok z ulicy (test)", F 2026-12-22, an experiment): a low chase
-## camera behind the car (follow_camera.gd VIEW_CHASE) and the driver's own eyes (VIEW_CABIN), both
+## The street-level cameras (DEV → "Widok z ulicy (test)", F 2026-12-22, an experiment; the high one is also the closed races'): a low chase
+## camera behind the car (follow_camera.gd VIEW_CHASE), the driver's own eyes (VIEW_CABIN) and a high
+## camera behind the car that looks down the road (VIEW_HIGH, F 2026-12-23, after the game #DRIVE), all
 ## through a perspective lens on the game's one camera.
 ##
 ## main.gd's `_update_camera` runs the follow camera as ever (its yaw, focus and view size feed the
@@ -22,14 +23,32 @@ const BACK := 7.2
 const UP := 3.1
 const DOWN := 12.0
 const CHASE_FOV := Vector2(50.0, 62.0)
+## The high camera, measured on a #DRIVE frame: the car 1/6 of the picture's height wide, two thirds of
+## the way down, the horizon near the top. Its lens never widens: nothing pulls away from the car.
+const HIGH_BACK := 11.5
+const HIGH_UP := 6.5
+const HIGH_DOWN := 17.0
+const HIGH_FOV := 50.0
+## Under a deck too low for it (its slab DECK_SLAB m thick, DECK_ROOM m clear over the camera) it comes
+## down to the low camera's place, at DUCK_RATE (1/s): the decks are not solid, so the walls' ray can't
+## tell it. A deck under DECK_LEAST m over the car is the road it drives on. Asked every DECK_EVERY frames.
+const DUCK_RATE := 5.0
+const DECK_SLAB := 1.6
+const DECK_ROOM := 0.8
+const DECK_LEAST := 2.5
+const DECK_EVERY := 4
+## What stands nearer to the high camera than this (m) is not drawn: a lamp's arm or a tram's cross beam hangs
+## at its height. Never within HIGH_CLEAR m of the car, when a wall or a ceiling brings the camera in.
+const HIGH_NEAR := 2.5
+const HIGH_CLEAR := 3.5
+## The shaders with a `lens_fade`.
+const FADING := ["foliage.gdshader", "fixture.gdshader"]
 ## The driver's lens and how far it looks down.
 const CABIN_FOV := Vector2(56.0, 64.0)
 const CABIN_DOWN := 4.0
 ## How far the lens sees (m), by quality (tiers.gd LOW .. EXPERIMENTAL). post.gdshader fades the last
 ## half of it into the sky, so nothing is seen cut off.
 const SIGHT: Array[float] = [260.0, 340.0, 480.0, 600.0, 680.0]
-## The sun's shadow map covers this far from the lens (the follow camera's covers its whole depth).
-const SHADOW_FAR := 110.0
 ## The solid classes (solidity.gd) that push the chase camera in: what the eye can't stand inside. A
 ## fence, a lamp or a parked car in between only passes by.
 const WALLS: Array[StringName] = [&"building", &"lod2", &"small_building", &"landmark", &"tunnel", &"portal", &"pier", &"struct_wall", &"pocket", &"garage_door"]
@@ -43,22 +62,31 @@ const HEIGHT_RATE := 9.0
 ## Whether the lens is on the camera now.
 var on := false
 var _mode := -1
-var _back := BACK
+var _back := 1.0  ## the share of the way back to its place the camera stands at
+var _low := false  ## a deck too low for the high camera stands over it or the car
+var _asked := 0
+var _cleared := false
+var _dressed := false
+var _own := {}  ## material -> its shader for the view from above
+var _lean := false  ## this view's own shaders are compiled (`prepare`)
+var _fading: Array[ShaderMaterial] = []  ## the city's crowns, trunks, lamps and benches
+var _duck := 0.0  ## 0 the high camera at its height, 1 down at the low one's place
 var _y := INF
 var _far_shadow := 900.0
 var _cabin: Cabin
 var _inside: Node3D
 var _car: Node3D
+var _lit: Node3D  ## the car whose light on the road is laid higher for this view
 var _before := FollowCamera.VIEW_NORMAL
 var _ray := PhysicsRayQueryParameters3D.new()
 
 
-## The camera view for the DEV row's `choice` (0 off, 1 chase, 2 cabin); off goes back to the view
+## The camera view for the DEV row's `choice` (0 off, 1 chase, 2 cabin, 3 high); off goes back to the view
 ## the player had (`now`: the one set).
 func pick(choice: int, now: int) -> int:
 	if now < FollowCamera.VIEW_CHASE:
 		_before = now
-	return _before if choice <= 0 else mini(FollowCamera.VIEW_CHASE + choice - 1, FollowCamera.VIEW_CABIN)
+	return _before if choice <= 0 else mini(FollowCamera.VIEW_CHASE + choice - 1, FollowCamera.VIEW_HIGH)
 
 
 ## The follow camera's yaw this frame (degrees): the driver looks where the car points, and a view just
@@ -66,7 +94,7 @@ func pick(choice: int, now: int) -> int:
 func yaw_now(mode: int, yaw: float, heading: float) -> float:
 	var fresh := mode != _mode
 	_mode = mode
-	return heading if mode == FollowCamera.VIEW_CABIN or (fresh and mode == FollowCamera.VIEW_CHASE) else yaw
+	return heading if mode == FollowCamera.VIEW_CABIN or (fresh and mode >= FollowCamera.VIEW_CHASE) else yaw
 
 
 ## A point's place in the camera's picture. A lens mirrors what lies behind it into the picture: that
@@ -94,41 +122,161 @@ func release(cam: Camera3D, sun: DirectionalLight3D) -> void:
 
 
 ## The lens for this frame. `yaw`: the follow camera's (degrees). `quality`: the tier's index.
-func place(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, mode: int, yaw: float, quality: int, dt: float) -> void:
-	on = true
-	_far_shadow = sun.directional_shadow_max_distance
-	sun.directional_shadow_max_distance = SHADOW_FAR
-	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
-	cam.far = SIGHT[clampi(quality, 0, SIGHT.size() - 1)]
+## `map`: map_builder.gd, for the decks overhead (null: none).
+func place(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, mode: int, yaw: float, quality: int, dt: float, map: Object = null) -> void:
+	_lens(cam, sun, quality)
+	var high := mode == FollowCamera.VIEW_HIGH
+	if not high:
+		cam.far = SIGHT[clampi(quality, 0, SIGHT.size() - 1)]
+	if high and map != null:
+		if _asked % DECK_EVERY == 0:
+			_low = _low_deck(map, car.global_position, yaw)
+		_asked += 1
+	_duck = lerpf(_duck, float(_low), 1.0 - exp(-DUCK_RATE * dt)) if high else 1.0
 	var fast := clampf(absf(car.forward_speed) / maxf(car.max_speed * car.top_mult, 1.0), 0.0, 1.0)
 	# The ROWERILO bike has no cabin: the rider is seen from behind.
 	if mode == FollowCamera.VIEW_CABIN and car.model != "bike":
 		_place_inside(cam, car, fast)
 	else:
-		_place_behind(cam, car, yaw, fast, dt)
+		_place_behind(cam, car, yaw, fast, high, dt)
 
 
-func _place_behind(cam: Camera3D, car: Node3D, yaw: float, fast: float, dt: float) -> void:
+## A venue places its own pose on the same lens the city uses. Its car is a proxy, with no cabin.
+func venue_lens(cam: Camera3D, sun: DirectionalLight3D, quality: int, pose: Transform3D, fov: float) -> void:
+	_mode = FollowCamera.VIEW_CHASE
+	_light(null)
+	_lens(cam, sun, quality)
+	cam.near = 0.3
+	cam.fov = fov
+	cam.global_transform = pose
+
+
+func _lens(cam: Camera3D, sun: DirectionalLight3D, quality: int) -> void:
+	on = true
+	_far_shadow = sun.directional_shadow_max_distance
+	sun.directional_shadow_max_distance = float(Tiers.value(quality, "lens_shadow"))
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	cam.far = float(Tiers.value(quality, "lens_sight"))
+
+
+## The trees and street lamps between the camera behind the car and the car go whole (foliage.gdshader and
+## fixture.gdshader `lens_fade`): `map`'s crowns, trunks and lamps, `car_view` the car in the camera's own space. Every frame; back as they were once
+## the lens is off.
+func clear_trees(map: Object, car_view: Vector3) -> void:
+	_dress(map)
+	if not on or _mode == FollowCamera.VIEW_CABIN:
+		_light(null)
+	var clear := on and _mode != FollowCamera.VIEW_CABIN
+	if not clear and not _cleared:
+		return
+	_cleared = clear
+	if _fading.is_empty():
+		for m: ShaderMaterial in map.cut_materials:
+			var paint: bool = m in map.fade_materials and m != map.leaf_material  # the parked cars'
+			if not paint and m.shader.resource_path.get_file() in FADING:
+				_fading.append(m)
+	for m in _fading:
+		m.set_shader_parameter("lens_fade", float(clear))
+		if m != map.leaf_material:  # main.gd aims the leaves itself
+			m.set_shader_parameter("car_view", car_view if clear else Vector3(0.0, 0.0, -100000.0))
+
+
+## This view's shaders for the ground and the houses, compiled behind the loading bar: main.gd at the end of
+## the city's build. Compiled at the switch they stopped the Galaxy A56 for 7.7 s, once per install, and in the
+## background they still hold every worker thread, which the engine's culling waits for in each frame. They cost
+## that phone 5.6 s of loading on a later launch too, so only a launch that starts in a street-level view
+## (`starts_low`: the saved one) waits for them; a switch in any other session, a race's too, draws with the
+## shaders from above, which are ready. A frame for each of the two, so the bar moves between them. A run with
+## no title draws nothing here: they compile when the view first shows.
+func prepare(map: Object, starts_low: bool) -> void:
+	if _plain() == 0 or not (starts_low or Tiers.overrides.has("lens_plain")):
+		return
+	if LoadYield.warm_view != null:
+		var t0 := Time.get_ticks_msec()
+		for m: ShaderMaterial in _paints(map):
+			var own := m.shader
+			m.shader = _street(own)
+			await LoadYield.step("the view from behind")
+			m.shader = own
+		print("view from behind: shaders ready in %d ms" % (Time.get_ticks_msec() - t0))
+	_lean = true
+
+
+## The ground and the houses take their shaders for this view once those are ready, and give them back with the lens.
+func _dress(map: Object) -> void:
+	if on == _dressed:
+		return
+	_dressed = on
+	for m in _paints(map):
+		if on:
+			_own[m] = m.shader
+		m.shader = _street(_own[m]) if on and _lean and _plain() > 0 else _own[m]
+
+
+func _paints(map: Object) -> Array[ShaderMaterial]:
+	return [map.building_material, map.flat_material]
+
+
+## `--gfx=lens_plain=`: 0 the shaders from above, 1 this view's own, 2 (a test) with no openings in landmarks either.
+func _plain() -> int:
+	return int(Tiers.value(Tiers.level, "lens_plain", 1))
+
+
+func _street(own: Shader) -> Shader:
+	return GpuQuirks.street_shader(own, _plain() > 1)
+
+
+## Whether a deck over the car, over the high camera or between them is too low for the camera, or the car is
+## in a tunnel or about to enter one (its lid is the ground itself, which is no deck).
+func _low_deck(map: Object, at: Vector3, yaw: float) -> bool:
+	var away := Vector3(sin(deg_to_rad(yaw)), 0.0, cos(deg_to_rad(yaw))) * HIGH_BACK
+	for k: float in [0.0, 0.5, 1.0, -0.5, -1.0]:
+		var p := at + away * k
+		if map.in_tunnel(p.x, p.z, at.y):
+			return true
+		if k < 0.0:
+			continue
+		for top: float in map._decks_at(p.x, p.z):
+			if top > at.y + DECK_LEAST and top - DECK_SLAB < at.y + HIGH_UP + DECK_ROOM:
+				return true
+	return false
+
+
+## The light on the road lies higher for `car` alone (null: for none). Each change builds the car's light mesh anew, so
+## `release`, which every frame starts with, leaves it: the end of the frame (`clear_trees`) knows whether the lens stayed on.
+func _light(car: Node3D) -> void:
+	if car == _lit:
+		return
+	if _lit != null and is_instance_valid(_lit):
+		_lit.lift_beams(false)
+	_lit = car if car != null and car.has_method("lift_beams") else null
+	if _lit != null:
+		_lit.lift_beams(true)
+
+
+func _place_behind(cam: Camera3D, car: Node3D, yaw: float, fast: float, high: bool, dt: float) -> void:
+	_light(car)
 	var at := car.get_global_transform_interpolated().origin
 	_y = at.y if absf(at.y - _y) > 3.0 else lerpf(_y, at.y, 1.0 - exp(-HEIGHT_RATE * dt))
 	at.y = _y
-	var basis := Basis.from_euler(Vector3(deg_to_rad(-DOWN), deg_to_rad(yaw), 0.0))
+	var basis := Basis.from_euler(Vector3(deg_to_rad(-lerpf(HIGH_DOWN, DOWN, _duck)), deg_to_rad(yaw), 0.0))
 	var away := Vector3(basis.z.x, 0.0, basis.z.z).normalized()
 	var from := at + Vector3.UP * 1.3
-	var reach := away * BACK + Vector3.UP * (UP - 1.3)
-	var room := _room(cam, car, from, reach)
-	_back = minf(room, move_toward(_back, room, BACK_OFF * dt))
-	cam.near = 0.3
-	cam.fov = lerpf(CHASE_FOV.x, CHASE_FOV.y, fast)
-	cam.global_transform = Transform3D(basis, from + reach * (_back / BACK))
+	var back := lerpf(HIGH_BACK, BACK, _duck)
+	var reach := away * back + Vector3.UP * (lerpf(HIGH_UP, UP, _duck) - 1.3)
+	var room := _room(cam, car, from, reach, back)
+	_back = minf(room, move_toward(_back, room, BACK_OFF / back * dt))
+	cam.near = clampf(reach.length() * _back - HIGH_CLEAR, 0.3, HIGH_NEAR) if high else 0.3
+	cam.fov = HIGH_FOV if high else lerpf(CHASE_FOV.x, CHASE_FOV.y, fast)
+	cam.global_transform = Transform3D(basis, from + reach * _back)
 
 
-## How far back (m, of BACK) the camera can stand before a wall.
-func _room(cam: Camera3D, car: Node3D, from: Vector3, reach: Vector3) -> float:
+## The share of `reach` (`back` m along the ground) the camera can stand at before a wall.
+func _room(cam: Camera3D, car: Node3D, from: Vector3, reach: Vector3, back: float) -> float:
 	var space := cam.get_world_3d().direct_space_state
 	var skip: Array[RID] = [(car as CollisionObject3D).get_rid()]
 	_ray.from = from
-	_ray.to = from + reach * ((BACK + WALL_GAP) / BACK)
+	_ray.to = from + reach * ((back + WALL_GAP) / back)
 	for i in 6:
 		_ray.exclude = skip
 		var hit := space.intersect_ray(_ray)
@@ -136,9 +284,9 @@ func _room(cam: Camera3D, car: Node3D, from: Vector3, reach: Vector3) -> float:
 			break
 		if StringName(str((hit["collider"] as Object).get_meta("solid", ""))) in WALLS:
 			var share := from.distance_to(hit["position"]) / reach.length()
-			return clampf(share * BACK - WALL_GAP, LEAST_BACK, BACK)
+			return clampf(share - WALL_GAP / back, LEAST_BACK / back, 1.0)
 		skip.append(hit["rid"])
-	return BACK
+	return 1.0
 
 
 func _place_inside(cam: Camera3D, car: Node3D, fast: float) -> void:

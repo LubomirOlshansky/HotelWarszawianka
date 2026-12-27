@@ -80,6 +80,8 @@ func _run() -> void:
 	_clock()
 	_promo()
 	_video_rigs()
+	_still_reels()
+	_light_dances()
 	_riders_back()
 	await _touches_reach_the_panel()
 	if _fails.is_empty():
@@ -127,6 +129,145 @@ func _video_rigs() -> void:
 	world.free()
 	map.free()
 	m.free()
+
+
+## Flat ground with one fence along z = 0.
+class FencedCity extends Fakes.FlatMap:
+	var data := {"lines": [{"p": [-20.0, 0.0, 20.0, 0.0]}], "walls": [], "buildings": []}
+
+
+## Every still-shot reel (data/still_reels/*.json): the loop closes (one with a hard cut has none), every figure has a place, and no store
+## build carries it. What touches or pops up needs the real map (heights, a way over a bridge
+## and one under it): a take prints it; here a made-up car and dog show that the look-outs work.
+func _still_reels() -> void:
+	var dir := "res://data/still_reels/"
+	var files := DirAccess.get_files_at(dir)
+	_expect(not files.is_empty(), "no still reels found in %s" % dir)
+	_still_mesh_names()
+	for file in files:
+		var rig: Node3D = (load("res://scripts/still_reel.gd") as GDScript).new()
+		root.add_child(rig)
+		rig.call("setup", JSON.parse_string(FileAccess.get_file_as_string(dir + file)), null)
+		_expect((rig.call("jumps") as PackedStringArray).is_empty(), "%s: %s" % [file, "; ".join(rig.call("jumps"))])
+		_expect((rig.get("view") as PackedFloat32Array).size() == 6, "%s: no view, so nothing looks for things that appear in plain sight" % file)
+		for t: float in [0.0, 5.0, 11.0]:
+			for f: Array in rig.call("figures", t):
+				_expect((f[3] as Transform3D).is_finite(), "%s: %s has no place at %.0f s" % [file, f[0], t])
+		rig.free()
+	# A car that drives in, parks and drives off as a second way: seen whole, and caught when it leaves a gap.
+	for stay: float in [6.0, 5.0]:
+		var rig: Node3D = (load("res://scripts/still_reel.gd") as GDScript).new()
+		root.add_child(rig)
+		rig.call("setup", {"frames": 300, "fps": 30, "view": [0, 0, 0, 0, -30, 100], "cast": [],
+				"roads": {"in": {"pts": [-60, 0, 0, 0, 0, 0]}, "out": {"pts": [0, 0, 0, 60, 0, 0]}},
+				"movers": [{"id": "in", "mesh": "car", "road": "in", "start": 0, "speed": [[0, 15]], "stay": stay},
+						{"id": "out", "mesh": "car", "road": "out", "start": 6, "speed": [[0, 15]]}]}, null)
+		var pops: PackedStringArray = rig.call("pops")
+		_expect(pops.is_empty() == (stay == 6.0), "a parked car that stays until %.0f s and drives off at 6 s: %s" % [stay, pops])
+		rig.free()
+	# A sledge tied to somebody the cast has lost glides by itself: said, and only then.
+	for puller: String in ["boar", "nobody"]:
+		var rig: Node3D = (load("res://scripts/still_reel.gd") as GDScript).new()
+		root.add_child(rig)
+		rig.call("setup", {"frames": 300, "fps": 30, "take": [0, 3], "view": [0, 0, 0, 0, -30, 100], "cast": [],
+				"roads": {"way": {"pts": [-60, 0, 0, 60, 0, 0]}},
+				"movers": [{"id": "boar", "mesh": "boar", "road": "way", "at": 50, "start": 0, "speed": [[0, 4]]},
+						{"id": "sledge", "mesh": "tow_sledge", "road": "way", "at": 40, "start": 0, "speed": [[0, 4]], "on": puller}]}, null)
+		var alone: PackedStringArray = rig.call("faults")
+		_expect(alone.is_empty() == (puller == "boar"), "a sledge tied to %s: %s" % [puller, alone])
+		rig.free()
+	# A tram is one mover in the file and all its cars on the track, each behind the one before it.
+	var tram: Node3D = (load("res://scripts/still_reel.gd") as GDScript).new()
+	root.add_child(tram)
+	tram.call("setup", {"frames": 300, "fps": 30, "view": [0, 0, 0, 0, -30, 100], "cast": [],
+			"roads": {"track": {"pts": [-200, 0, 0, 200, 0, 0]}},
+			"movers": [{"id": "tram", "mesh": "tram_smile", "road": "track", "start": 0, "speed": [[0, 6]]}]}, null)
+	var at := {}
+	for f: Array in tram.call("figures", 5.0):
+		if not at.has(f[0]):  # the first of its copies
+			at[f[0]] = (f[3] as Transform3D).origin.x
+	var x := at.values()
+	_expect(x.size() >= 3 and x[0] - x[1] > 5.0 and x[1] - x[2] > 5.0, "a tram's cars do not follow each other: %s" % at)
+	tram.free()
+	# A show car in another factory colour really is that colour, and its own coat stays on the plain one.
+	var other := Color("#5f8fb4")
+	for id: String in ["show_maluch", "show_maluch#5f8fb4"]:
+		var body: ArrayMesh = (load("res://scripts/still_reel.gd") as GDScript).call("_mesh", id)
+		var painted := false
+		for c: Color in body.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
+			painted = painted or (absf(c.r - other.r) + absf(c.g - other.g) + absf(c.b - other.b) < 0.02)
+		_expect(painted == ("#" in id), "%s: painted #5f8fb4 is %s" % [id, painted])
+	# A dog that runs through a fence is caught, one that stays on its side is not.
+	for z: float in [0.0, 8.0]:
+		var rig: Node3D = (load("res://scripts/still_reel.gd") as GDScript).new()
+		var city := FencedCity.new()
+		root.add_child(rig)
+		rig.call("setup", {"frames": 300, "fps": 30, "view": [0, 0, 0, 0, -30, 100], "cast": [],
+				"roads": {"run": {"pts": [0, z - 5.0, 0, 0, z + 5.0, 0]}},
+				"movers": [{"id": "dog", "mesh": "dog", "road": "run", "start": 0, "speed": [[0, 4]]}]}, city)
+		var through: PackedStringArray = rig.call("crossings")
+		_expect(through.is_empty() == (z == 8.0), "a dog's run round z %.0f past a fence at z 0: %s" % [z, through])
+		rig.free()
+		city.free()
+	var presets := FileAccess.get_file_as_string("res://export_presets.cfg")
+	for line in presets.split("\n"):
+		if line.begins_with("exclude_filter="):
+			_expect("scripts/still_reel.gd" in line and "data/still_reels/*" in line, "an export preset carries the still reels")
+
+
+## Every light choreography of the Młotek reel (data/promo/mlotek_*.json): it reads, each cue finds a light
+## of a kind the rig has and starts inside the loop, no light jumps at the loop's seam, and no store build
+## carries the files.
+func _light_dances() -> void:
+	var dance_script := load("res://scripts/promo_dance.gd") as GDScript
+	var kinds := ["tower", "smolna", "offices", "head", "gates", "shop", "sign", "station", "belfry_s", "belfry_n",
+			"city", "awake", "cars_front", "cars_back"]
+	var found := 0
+	for file in DirAccess.get_files_at("res://data/promo/"):
+		if not file.begins_with("mlotek_"):
+			continue
+		found += 1
+		var dance: Dictionary = dance_script.call("read", file.trim_prefix("mlotek_").trim_suffix(".json"))
+		_expect(not dance.is_empty() and float(dance.get("length", 0.0)) > 0.0, "%s: not a dance" % file)
+		if dance.is_empty():
+			continue
+		var length: float = dance["length"]
+		var items: Array[Dictionary] = []
+		for who: String in kinds:
+			items.append({"who": who, "x": 0.5, "y": 0.5, "u": 0.5, "rand": 0.5, "floor": 5})
+		for cue: Dictionary in dance["cues"]:
+			var who: Variant = cue["who"]
+			for name: String in (who if who is Array else [who]):
+				_expect(name == "all" or name in kinds, "%s: a cue for %s, which is no light of the rig" % [file, name])
+			_expect(float(cue["t"]) >= 0.0 and float(cue["t"]) < length, "%s: a cue at %s, outside its %.2f s" % [file, cue["t"], length])
+			cue.erase("pick")   # single windows and floors need the built city
+		var plan: Array = dance_script.call("compile", dance, items)
+		for i in items.size():
+			var before: float = dance_script.call("level", plan[i], length - 0.0005, length)
+			var after: float = dance_script.call("level", plan[i], 0.0, length)
+			_expect(absf(before - after) < 0.1, "%s: %s jumps from %.2f to %.2f at the loop's seam" % [file, items[i]["who"], before, after])
+	_expect(found > 0, "no light dances found")
+	for line in FileAccess.get_file_as_string("res://export_presets.cfg").split("\n"):
+		if line.begins_with("exclude_filter="):
+			_expect("scripts/promo_reel_mlotek.gd" in line and "data/promo/mlotek_*" in line, "an export preset carries the light reel")
+
+
+## Each prop's name belongs to one file of the rig: `_mesh` asks the place files (their IDS) before its own list, so a
+## name used twice draws the other place's prop without a word (2026-12-24: POLIN's exercise mats came out as Plac Zamkowy's crash mats).
+func _still_mesh_names() -> void:
+	var owner := {}
+	for file in DirAccess.get_files_at("res://scripts/"):
+		if file.begins_with("still_reel_") and file.ends_with(".gd"):
+			for id: String in (load("res://scripts/" + file) as GDScript).get_script_constant_map().get("IDS", []):
+				_expect(not owner.has(id), "the reel prop \"%s\" is in %s and in %s" % [id, owner.get(id, ""), file])
+				owner[id] = file
+	var code := FileAccess.get_file_as_string("res://scripts/still_reel.gd").get_slice("static func _mesh(", 1).get_slice("\nstatic func ", 0)
+	var names := RegEx.create_from_string("(?m)^\\t\\t\"(\\w+)\":").search_all(code)
+	_expect(names.size() > 20, "the reel's own props are not found in still_reel.gd _mesh (%d)" % names.size())
+	for m in names:
+		var id := m.get_string(1)
+		_expect(not owner.has(id), "the reel prop \"%s\" is in %s and in still_reel.gd" % [id, owner.get(id, "")])
+		owner[id] = "still_reel.gd"
 
 
 ## The guide's frame, COPY's --size and the stamp a screenshot carries, read back by promo_shot.py.

@@ -23,7 +23,8 @@ extends Node
 ##   (1.5 s under 1 m/s within 15 m) or by the officer opens the pull-over (Dialogue Manager,
 ##   game/dialogue/police.dialogue; police/police_balloon.gd), which ends in a caution.
 ## - The HUD (hud.gd): the koguty, the pill with the gap bar (UCIEKAJ: the gap opened against the
-##   160 m they see, or the time out of sight; SZUKAJĄ CIĘ: the search emptying), the edge breath, an
+##   160 m they see, or the time out of sight; ŁAPIĄ CIĘ: a red bar that fills while the car stands by a
+##   chaser; SZUKAJĄ CIĘ: the search emptying, its circle on both maps), the edge breath, an
 ##   edge rooster for an off-screen chaser, the lizak, chasers and known traps on the minimap.
 ##   The light bars flash in actor.gdshader (SIREN); at night their halos and the koguty-3
 ##   searchlight are one glow MultiMesh.
@@ -130,6 +131,13 @@ const PULL_DIST := 15.0
 const PULL_SPEED := 1.0
 const PULL_HOLD := 1.5
 const PULL_LEVEL_GAP := 3.0
+## The being-caught bar (F 2026-12-22, "smarter police" item 4): it stands empty as soon as the car is
+## under CATCH_SPEED m/s with a chaser within PULL_DIST, so the player knows before the PULL_HOLD s run. It
+## stays until the car is over CATCH_OFF m/s or away, and CATCH_KEEP s more: a bump that only slows the car
+## must not blink it. It fills only while the PULL_HOLD s really run.
+const CATCH_SPEED := 2.5
+const CATCH_OFF := 6.0
+const CATCH_KEEP := 0.6
 const ESCAPE_RESPECT := 15
 ## Hiding spots on the minimap during a chase (first-hour step 2): the road edges in a tunnel or
 ## under a deck (the `_hidden` test at an edge's middle), found HIDE_SCAN edges a frame while a
@@ -146,6 +154,8 @@ const SPEED_OVER := 25.0 / 3.6
 const SPEED_REACH := 40.0
 const RED_REACH := 60.0
 const WRONG_WAY := 3.0
+## What a player with leave (`lenient`) may do: not a hit.
+const WAVED := ["speed", "red", "oneway"]
 const BUMP := 2.0
 const RAM := 6.0
 ## Sight: eye heights (m) and the farthest a unit sees.
@@ -190,7 +200,6 @@ const MAX_COST := ChaseRoute.MAX_COST
 const THERE := 30.0
 const RUSH := 10.0
 const LOOK_COST := 500.0
-const REPLAN := ChaseRoute.REPLAN
 ## No patrol car appears within this of the player during the cooldown.
 const COOLDOWN_SPAWN := 200.0
 ## The pull-over: a line's time, the reply's auto-pick, the longest it may take.
@@ -290,6 +299,12 @@ var flying := false
 ## Loop MW-6: Spacer (spacer.gd, vision.md 4.3): the speed traps give the warning only, nothing
 ## chases (the gentle joke stays: the megaphone line).
 var gentle := false
+## No patrol cars in town: a street race has shut its streets (closed_race.gd). Read at every look round, so that the traffic
+## level's own number doesn't bring them back.
+var off_duty := false
+## () -> bool: the player drives with somebody the police wave through (the wedding quest's convoy, wedding.gd):
+## speeding, a red light and a one-way street are nothing, the guards neither talk nor clamp. A ram still counts.
+var lenient := Callable()
 ## StreetMeet owns the pedals from staging until its drag ends.
 var drag_active := false
 ## Flags (main.gd parses them; README's flags table).
@@ -311,6 +326,8 @@ var phase := Phase.CALM:
 	set(next):
 		if phase != next:
 			_still = 0.0
+			catch_share = -1.0
+			_catch_keep = 0.0
 			# Searching and reacquiring continue the same escape objective.
 			if next != Phase.SEARCH and (next != Phase.CHASE or phase != Phase.SEARCH):
 				_auto_edge_failed = false
@@ -380,6 +397,10 @@ var _hide_next := 0
 var _hide_shown := PackedVector2Array()
 var _on_map := []  # the last _map_marks()
 var _still := 0.0
+## The being-caught bar: the share of PULL_HOLD stood (0..1), -1 while nobody is about to catch the car.
+var catch_share := -1.0
+var _catch_keep := 0.0
+var _catch_words: Array = []
 ## What the police know of the car: where they last saw it, on which street (-1: off the roads) and
 ## how far along, how fast (`chase_route.live`: that is where it is now: seen, or not KNOW s ago).
 var _last_seen := Vector3.ZERO
@@ -852,7 +873,7 @@ func _perceive() -> void:
 	var in_car := not flying
 	var reach := sight_reach()
 	if level_now.is_valid():
-		traffic.police_target = PATROLS[clampi(level_now.call(), 0, 3)]
+		traffic.police_target = 0 if off_duty else PATROLS[clampi(level_now.call(), 0, 3)]
 	_track_player()
 	for u in _units:
 		u.line_wait -= TICK
@@ -933,6 +954,11 @@ func _may_offend() -> bool:
 
 
 ## Loop 3g-2 (police.md 8.1): a rescue in PICKUP or DROPOFF: the police see nothing, start nothing.
+## The quest's leave (`lenient`) is on now.
+func waved_through() -> bool:
+	return lenient.is_valid() and bool(lenient.call())
+
+
 func _rescue_on() -> bool:
 	return missions != null and missions.has_target()
 
@@ -1013,6 +1039,9 @@ func _offence(kind: String, u) -> void:
 		return
 	if phase != Phase.CALM:
 		return
+	if kind in WAVED and waved_through():
+		_log("%s seen, with a wedding (nothing)" % kind)
+		return
 	var why := ""
 	if kind == "ram":
 		# A ram starts koguty 1 even in the cooldown; only the session's first minutes are spared.
@@ -1059,17 +1088,18 @@ func _ram_in_chase() -> void:
 		_rise_wait = RAM_GAP
 
 
-func _on_bumped(d, speed: float) -> void:
-	if flying or speed < BUMP:
+func _on_bumped(d, _closing: float) -> void:
+	var own: float = traffic.last_bump_own
+	if flying or own < BUMP:
 		return
 	var u = _unit_of.get(d)
-	if u != null and u.role() == "ambulance":
-		return  # road life (road_life.gd): the ambulance's own rules, never a police offence
+	if u != null and u.role() in ["ambulance", "pursuit"]:
+		return  # road life (road_life.gd): the ambulance's own rules, a pursuit's none; never a police offence
 	if u != null and u.role() == "crash":
 		# The crash scenes: the scene's car stays put; the offence is anyone's (a ram's chase
 		# goes to the nearest other unit).
 		u = null
-	_offence("ram" if speed > RAM else "bump", u)
+	_offence("ram" if own > RAM else "bump", u)
 
 
 ## Start only with a unit that can actually pursue, so a scene car cannot award an escape.
@@ -1252,7 +1282,8 @@ func _chase_frame(dt: float) -> void:
 		# (--police-auto=still, for the probes: the car stands and the chase goes on.)
 		if _raid_found != Vector3.INF and Vector2(p.x - _raid_found.x, p.z - _raid_found.z).length() > RAID_LEFT:
 			_raid_found = Vector3.INF
-		if not drag_active and _raid_pullover and _raid_found == Vector3.INF and nearest != null and speed < PULL_SPEED and gap < PULL_DIST and auto != "still":
+		var can_stop: bool = not drag_active and _raid_pullover and _raid_found == Vector3.INF and nearest != null and gap < PULL_DIST and auto != "still"
+		if can_stop and speed < PULL_SPEED:
 			if _still <= 0.0:
 				_log("stopping by unit %d (%.1f m between the bumpers; pulled over after %.1f s still)" % [nearest.number, gap, PULL_HOLD])
 			_still += dt
@@ -1264,6 +1295,8 @@ func _chase_frame(dt: float) -> void:
 			if _still > 0.0:
 				_log("drove off after %.1f s still: the chase goes on" % _still)
 			_still = 0.0
+		_catch_keep = CATCH_KEEP if can_stop and speed < (CATCH_OFF if _catch_keep > 0.0 else CATCH_SPEED) else maxf(0.0, _catch_keep - dt)
+		catch_share = _still / PULL_HOLD if _catch_keep > 0.0 else -1.0
 		if _chase_line <= 0.0 and nearest != null:
 			_chase_line = randf_range(CHASE_LINES.x, CHASE_LINES.y)
 			_say(nearest, "police_chase", "", false)
@@ -1582,6 +1615,35 @@ func ambulance_car(e: int, lane: int, s: float):
 		return null
 	traffic.set_lights(d, true)
 	return d
+
+
+## The units a pursuit of someone else leaves free: a chase of the player that starts beside it still
+## gets its chaser and the roadblock's two cars.
+const PURSUIT_SPARE := 3
+
+
+## Road life (street_pursuit.gd): a patrol after someone else, on lane (e, lane) at s, standing, its
+## lights on. A unit of role "pursuit": it sees nothing, starts and joins nothing, has no mark on the
+## minimap, and a bump into it is no offence. road_life.gd's pursuit drives it and gives it back with
+## `pursuit_leave`. Null unless PURSUIT_SPARE units stay free.
+func pursuit_car(e: int, lane: int, s: float):
+	if _free.size() <= PURSUIT_SPARE:
+		return null
+	var d = traffic.add_police(e, lane, s)
+	if d == null:
+		return null
+	if _bind(d, "pursuit") == null:
+		traffic.remove(d)
+		return null
+	traffic.set_lights(d, true)
+	return d
+
+
+## The pursuit's patrol goes: out of sight at once, in view it is an ordinary patrol again.
+func pursuit_leave(d) -> void:
+	var u = _unit_of.get(d)
+	if u != null and u.role() == "pursuit":
+		dismiss(u)
 
 
 ## A scene car turns chaser (street_meet.gd's raid, critique-night-quest 3.3: two of the cordon's four cars
@@ -2006,8 +2068,8 @@ func _traps_frame() -> void:
 		trap_flashes += 1
 		if phase != Phase.CALM:
 			continue
-		if _rescue_on():
-			_log("trap %d: %d km/h, on a rescue (nothing)" % [t["id"], roundi(speed * 3.6)])
+		if _rescue_on() or waved_through():
+			_log("trap %d: %d km/h, on a rescue or with a wedding (nothing)" % [t["id"], roundi(speed * 3.6)])
 			continue
 		if not _may_chase():
 			_log("trap %d: %d km/h in %d, %.1f m before the officer (%s)" % [t["id"], roundi(speed * 3.6),
@@ -2397,8 +2459,8 @@ func _talk_done() -> void:
 	if _caution_n > 0:
 		hud.toast("POUCZENIE · W ZESZYCIE: %d DZIŚ" % _caution_n, "CAUTION · IN THE NOTEBOOK: %d TODAY" % _caution_n)
 	elif _routine:
-		hud.toast("KOGUTY = POLICJA. UCIEKNIJ ALBO STAŃ: NIC NIE TRACISZ",
-				"ROOSTERS = POLICE. ESCAPE OR STOP: YOU LOSE NOTHING.")
+		hud.toast("POLICJA! Uciekaj albo stań: nic nie tracisz",
+				"POLICE! Escape or stop: you lose nothing")
 	_freeze_heat(false)
 	# Loop 3g-2: a guard's talk: back to the post, no star, no cooldown.
 	if _guard != null:
@@ -2504,11 +2566,18 @@ func _hud_frame() -> void:
 		_on_map = _map_marks()
 		_road_sign(_on_map[0], _on_map[1])
 	hud.set_police_marks(marks, known, _hide_shown, _on_map[0], _on_map[1], _on_map[2])
+	hud.set_search_area(search_circle())
 	var lizak := Vector2.INF
 	match phase:
 		Phase.CHASE:
 			hud.set_koguty(level, 1)
-			hud.police_pill("UCIEKAJ", "GET AWAY", gap_share, 1)
+			if catch_share >= 0.0:
+				if _catch_words.is_empty() and dialogue != null:
+					_catch_words = dialogue.line("police_pill", "caught")
+				if not _catch_words.is_empty():
+					hud.police_pill(_catch_words[0], _catch_words[1], catch_share, 3)
+			else:
+				hud.police_pill("UCIEKAJ", "GET AWAY", gap_share, 1)
 		Phase.SEARCH:
 			hud.set_koguty(level, 2)
 			hud.police_pill("SZUKAJĄ CIĘ", "SEARCHING", gap_share, 2)

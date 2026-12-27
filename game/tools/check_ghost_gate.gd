@@ -109,7 +109,9 @@ func _init() -> void:
 
 	# The wiring: the ghost's radius and the see-through hole both go through the gate.
 	var main := FileAccess.get_file_as_string("res://scripts/main.gd")
-	_expect(main.contains("* fcam.ghost_gate(map, cam.global_transform.basis, pos, flying,"), "main.gd's see-through hole goes through the gate, on the map's roof grid")
+	_expect(main.contains("* fcam.ghost_gate(map, cam.global_transform.basis, seen, flying,"), "main.gd's see-through hole goes through the gate, on the map's roof grid")
+	# `seen` is the car, or the people of a quest's picture: hole, gate and ghost must all take the same point.
+	_expect(main.contains("var seen := activities.shown(pos)") and main.contains("affine_inverse() * (seen + ") and main.contains("_update_ghost(seen, car_view, peek)"), "main.gd opens the gate, the hole and the ghost at one point")
 	_expect(main.contains("settings.ghost_scale * fcam.gate_shown()"), "main.gd's ghost radius goes through the gate")
 	# The per-frame gate on a camera at 30 degrees: shut over an open street, open behind a block.
 	var fc := FollowCamera.new()

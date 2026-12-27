@@ -160,6 +160,10 @@ func drive(car: Node, stick: Vector2, stick_on: bool, keys: Dictionary, gas: boo
 		car.target_dir = screen_to_world(aim, yaw) if aim != Vector2.ZERO else Vector3.ZERO
 		car.throttle = amount
 		car.steer = 0.0
+		if car.get("rally") != null:
+			# A slide is steered, not aimed: how far to the side the stick leans is the wheel, how far at all the gas.
+			car.target_dir = Vector3.ZERO
+			car.steer = -aim.x * amount
 		if "quick_release" in car:
 			car.quick_release = false
 		car.braking = brake or brake_key

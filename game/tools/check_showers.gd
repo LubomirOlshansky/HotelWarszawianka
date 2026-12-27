@@ -63,6 +63,7 @@ func _initialize() -> void:
 	await process_frame  # the splash needs its _ready
 	_film_splash()
 	await _season()
+	_xmas()
 	if problems.is_empty():
 		print("check_showers: OK (%s)" % digest)
 		quit(0)
@@ -344,6 +345,28 @@ func _film_splash() -> void:
 			problems.append("film splash: %s throws water" % still[2])
 
 
+## The Christmas set's one rule (weather.gd `xmas_on`): always in Zima; in Lato on the city's own days
+## (1 December to 14 February), never with --season=summer; and a switch of the season tells the map.
+func _xmas() -> void:
+	for row: Array in [[0, false, 20261224, true], [0, false, 20270214, true], [0, false, 20270215, false],
+			[0, false, 20261130, false], [0, false, 20270701, false], [0, true, 20261224, false],
+			[1, false, 20270701, true], [1, true, 20270701, true]]:
+		if Weather.xmas_on(row[0], row[1], row[2]) != row[3]:
+			problems.append("Christmas in season %d (summer pinned: %s) on %d: should be %s" % row)
+	var f := FakeFlags.new()
+	f.season = "summer"
+	var w := _make(f, FakeSettings.new())
+	var said := []
+	w.xmas_changed.connect(func(on: bool) -> void: said.append(on))
+	if w.xmas:
+		problems.append("--season=summer keeps the Christmas set")
+	w.set_season(Weather.SEASON_WINTER)
+	w.set_season(Weather.SEASON_SUMMER)
+	if said != [true, false]:
+		problems.append("the season's switch told the map %s, not Christmas on and off" % [said])
+	w.free()
+
+
 func _season() -> void:
 	var post := ShaderMaterial.new()
 	post.shader = load("res://shaders/post.gdshader")
@@ -466,7 +489,24 @@ func _season() -> void:
 		var code := FileAccess.get_file_as_string(shader_path)
 		if not code.contains("smoothstep(0.0, 0.3, snow_cover)"):
 			problems.append("%s lost the winter dulling of bare lawn / hedge / roof / poured shrub (thin snow would show summer colours)" % shader_path)
+	_city_tree_stays_green()
 	_every_surface_has_a_winter()
+
+
+## The big Christmas tree on Plac Zamkowy is built from one lamp tag, and the building shader knows the tree by
+## it: without the exception the hedge rule and the snow turned the whole tree grey (2026-12-24).
+func _city_tree_stays_green() -> void:
+	var tree := FileAccess.get_file_as_string("res://scripts/landmarks/old_town.gd")
+	var from := tree.find("func _zamkowy_choinka()")
+	var tag := RegEx.create_from_string("_mode = M_LAMP \\+ ([0-9.]+)").search(tree, maxi(from, 0))
+	var code := FileAccess.get_file_as_string("res://shaders/building.gdshader")
+	var rule := RegEx.create_from_string("float s_tree = .*mode == M_LAMP.*style_x\\) - ([0-9.]+)\\) <").search(code)
+	if from < 0 or tag == null or rule == null:
+		problems.append("the city tree's foliage tag (old_town.gd) or building.gdshader's s_tree was not found")
+	elif absf(tag.get_string(1).to_float() - rule.get_string(1).to_float()) > 0.001:
+		problems.append("building.gdshader keeps lamp tag %s green in the snow, the city tree wears %s" % [rule.get_string(1), tag.get_string(1)])
+	elif code.count("* s_tree") < 2:
+		problems.append("building.gdshader no longer spares the city tree from the hedge dulling and the snow")
 
 
 ## Every ground surface the map lays (map_builder.gd `L_*`) is named in the ground shader's winter block,
@@ -486,6 +526,11 @@ func _every_surface_has_a_winter() -> void:
 		ids[int(hit.get_string(1))] = true
 	if block.contains("id <= 0"):
 		ids[0] = true
+	# A layer the shader turns into another before the winter block (wheel tracks and gutters into road)
+	# wears that one's snow.
+	for hit in RegEx.create_from_string("if \\(id == (\\d+)\\) \\{[^}]*\\bid = (\\d+);").search_all(code.substr(0, from)):
+		if ids.has(int(hit.get_string(2))):
+			ids[int(hit.get_string(1))] = true
 	var layers := 0
 	var consts: Dictionary = load("res://scripts/map_builder.gd").get_script_constant_map()
 	for layer: String in consts:

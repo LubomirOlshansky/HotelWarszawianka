@@ -660,7 +660,6 @@ const FLISAC_TAMKA := Vector2(415.0, -588.3)    # the Tamka front's middle
 const FLISAC_WYBRZEZE := Vector2(409.6, -640.4) # the river front's middle
 const FLISAC_STONE_UP := Color("#dcd8d0")
 const FLISAC_GOLD := Color("#94703f")    # the courtyard side's bronze fin screen
-const FLISAC_PIER := Color("#c9c1b1")
 const FLISAC_FRAME := Color("#33363a")
 const FLISAC_GLASS := Color("#43505b")
 const FLISAC_SHOP := Color("#2f3a42")
@@ -1118,7 +1117,6 @@ const BUW_MOUND_RED := Color("#932f3e")
 ## the portal and its tables: a 16 m plane tree and two 16 m conifers in the lawn north-east of the corner.
 const BUW_TREES_FREE: Array[Vector2] = [Vector2(169.9, -977.3), Vector2(170.6, -999.9), Vector2(169.7, -1007.1)]
 const BUW_UMBRELLA := Color("#f1eee6")
-const BUW_STONE := Color("#ddd3bd")
 const BUW_LOWER_DOME := Vector2(20.3, -1004.0)
 const BUW_GARDEN_ORIGIN := Vector2(7.4, -1029.2)
 const BUW_GARDEN_PATHS := [0.0, 9.6, 23.7, 43.4]
@@ -3729,7 +3727,6 @@ const CHOPIN_GLASS := Color("#7fb3b0")
 const CHOPIN_STONE := Color("#d8d4ca")
 const CHOPIN_TOP := 26.0
 const OSTROG_DARK := Color("#3a3f42")
-const OSTROG_GOLD := Color("#c9a24a")
 const OSTROG_EAVE := 10.0
 
 

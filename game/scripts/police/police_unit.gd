@@ -19,6 +19,8 @@ extends Node
 ##   ├ SequenceReactive  Trap     : IsRole(trap) → stay_parked
 ##   ├ SequenceReactive  Club     : IsRole(club) → stay_parked (loop MW-3: parked by a club)
 ##   ├ SequenceReactive  Crash    : IsRole(crash) → attend (a crash scene's car: parked, lights on)
+##   ├ SequenceReactive  Ambulance: IsRole(ambulance) → rush (road_life.gd drives it, lights on)
+##   ├ SequenceReactive  Pursuit  : IsRole(pursuit) → rush (street_pursuit.gd drives it, lights on)
 ##   ├ SequenceReactive  GuardFollow: IsRole(guard_follow) → guard_follow (loop 3g-2: the guards'
 ##   │                              car after the player at 25 km/h, amber beacon; guards.gd routes)
 ##   ├ SequenceReactive  Guard    : IsRole(guard) → drive_as_guard (the guards' car round the zone)
@@ -121,6 +123,8 @@ func build() -> void:
 	top.add_child(_branch("Crash", [_role("crash")], "attend"))
 	# Road life: an ambulance on a call (police.gd ambulance_car) rushes on, lights on.
 	top.add_child(_branch("Ambulance", [_role("ambulance")], "rush"))
+	# Road life: a patrol after someone else (police.gd pursuit_car) drives as road life says, too.
+	top.add_child(_branch("Pursuit", [_role("pursuit")], "rush"))
 	top.add_child(_branch("GuardFollow", [_role("guard_follow")], "guard_follow"))
 	top.add_child(_branch("Guard", [_role("guard")], "drive_as_guard"))
 	top.add_child(_action("drive_as_traffic"))
@@ -290,7 +294,7 @@ func attend() -> int:
 	return BeehaveNode.RUNNING
 
 
-## Road life (road_life.gd): an ambulance on a call. Its driving is road_life.gd's (racer stats and
+## Road life (road_life.gd): an ambulance on a call, or a patrol after someone else. Its driving is road_life.gd's (racer stats and
 ## a route to a hospital, set before the unit first ticks); the unit only keeps its lights on and
 ## never holds it.
 func rush() -> int:

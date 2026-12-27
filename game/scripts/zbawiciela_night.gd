@@ -16,9 +16,9 @@ const RANK_HEAD := Vector2(-356.0, 1562.6)
 const RANK_YAW := PI / 2.0
 const RANK_LEN := 3
 const TAXI_SPACING := 5.1
-## The patrol car on the paving in front of the north-east arcade (PLAN C), nose to the square.
-const PATROL_AT := Vector2(-381.5, 1541.0)
-const PATROL_YAW := deg_to_rad(-120.0)
+## The patrol car on the paving at the kerb, before the café garden's hedge (PLAN C), nose to the square.
+const PATROL_AT := Vector2(-384.9, 1541.3)
+const PATROL_YAW := deg_to_rad(-146.0)
 const TROUSERS := Color("#282c35")
 const POLICE_BLUE := Color("#1d2a44")
 
@@ -39,6 +39,8 @@ func build() -> void:
 				[silver] as Array[Color])
 	count = RANK_LEN + 1
 
+	if ctx.get("film_cast", false):
+		return  # a reel puts its own people here (film_cast.gd)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Two drivers at the head car's kerb side, one smoking; two officers by the patrol car's door.

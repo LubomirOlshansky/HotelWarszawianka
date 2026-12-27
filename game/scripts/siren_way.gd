@@ -18,6 +18,7 @@ extends RefCounted
 ## chaser sat behind it at that speed (measured on Hoża, 22 Dec 2026).
 
 const Traffic := preload("res://scripts/traffic.gd")
+const LaneMove := preload("res://scripts/lane_move.gd")
 
 ## How often a siren asks (every PERIOD-th tick of the traffic, each siren on its own).
 const PERIOD := 6
@@ -110,7 +111,7 @@ static func aside(traffic: Traffic, d: Traffic.Driver) -> float:
 
 ## A frame of town car d pulling over, or going back once the siren is past (`aside`).
 static func pull_over(traffic: Traffic, d: Traffic.Driver, dt: float) -> void:
-	var to := aside(traffic, d) if d.yield_t > 0.0 and d.move_state == Traffic.Manners.Move.FOLLOW else 0.0
+	var to := aside(traffic, d) if d.yield_t > 0.0 and d.move_state == LaneMove.Move.FOLLOW else 0.0
 	d.aside = move_toward(d.aside, to, clampf(d.v * ASIDE_SLOPE, ASIDE_CREEP, Traffic.TOWN_LANE_SPEED) * dt)
 
 
@@ -130,10 +131,10 @@ static func steer(traffic: Traffic, d: Traffic.Driver, lat: float) -> void:
 	for k in graph.e_lanes[e]:
 		for o: Traffic.Driver in traffic._lane_cars[graph.e_lane0[e] + k]:
 			var ahead := o.ls - d.ls
-			if o == d or ahead <= -(o.length + d.length) * 0.5 - 1.0 or ahead > look + (o.length + d.length) * 0.5 or o.v > d.v + 4.0:
+			if o == d or o.flees or ahead <= -(o.length + d.length) * 0.5 - 1.0 or ahead > look + (o.length + d.length) * 0.5 or o.v > d.v + 4.0:
 				continue
 			var at := traffic._lat_of(o, e)
-			if o.yield_t > 0.0 and o.v > 1.0 and not o.in_conn and o.move_state == Traffic.Manners.Move.FOLLOW and ahead > 0.0:
+			if o.yield_t > 0.0 and o.v > 1.0 and not o.in_conn and o.move_state == LaneMove.Move.FOLLOW and ahead > 0.0:
 				at = graph.lane_offset(e, o.lane) + aside(traffic, o)
 			var wide := half + o.size.x * 0.5 + (CLEAR_SIREN if o.lights else CLEAR)
 			# (Its racing line may lead past the car here and into it further on: its lane counts too.)

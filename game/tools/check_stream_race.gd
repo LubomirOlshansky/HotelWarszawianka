@@ -4,6 +4,8 @@ extends SceneTree
 ## while the main thread destroys the previous sector's nodes at the end of the frame.
 ## Then the 3D modes' art (threaded_art.gd) loads under the same fire: on a worker it gave two
 ## meshes one RID, and checks that only entered the padel hall failed now and then (2026-12-23).
+## Between the two, the Christmas set (map_builder.gd `show_xmas`) on the phone's city: switched while its
+## sectors are far away and while they load, it must be wholly there or wholly gone.
 
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const ThreadedArt := preload("res://scripts/threaded_art.gd")
@@ -13,6 +15,10 @@ const ErrorTrap := preload("res://scripts/error_trap.gd")
 const GATE := Vector3(1326, 0, -787)
 const CITY := Vector3(-768, 0, -768)
 const FRAMES := 480
+## Christmas pieces that stop a car [name, spot, half the length of the ray through it].
+const XMAS := [["the tree on Plac Zamkowy", Vector2(-692.0, -1522.0), 7.0], ["the skate hire on the Rynek", Vector2(-820.4, -1756.2), 2.5]]
+## The market's tree on Plac Defilad, 16 m on the roof grid (the two above are not on it).
+const XMAS_ROOF := Vector2(-963.5, 288.4)
 
 var problem := ""
 
@@ -57,6 +63,8 @@ func _run() -> void:
 		for node in sector.get_children():
 			if str(node.name).begins_with("@"):
 				problem = "%s/%s keeps a saved automatic name: a node added in play can take it" % [sector.name, node.name]
+	if problem == "":
+		await _christmas(streamer, camera)
 	var unloads := streamer.unloads
 	var forced := streamer.forced
 	root.remove_child(streamer)
@@ -70,11 +78,61 @@ func _run() -> void:
 	if problem == "" and (unloads == 0 or forced == 0):
 		problem = "the jumps did not force a load and unload"
 	if problem == "":
-		print("check_stream_race: OK (%d forced loads, %d unloads)" % [forced, unloads])
+		print("check_stream_race: OK (%d forced loads, %d unloads; Christmas gone and back, twice switched as it loaded)" % [forced, unloads])
 		quit(0)
 	else:
 		print("check_stream_race: FAIL (%s)" % problem)
 		quit(1)
+
+
+## Leaves for GATE, switches the set there, comes back, and switches it again as the sectors load.
+func _christmas(streamer: SectorStreamer, camera: Camera3D) -> void:
+	for turn: Array in [[false, 0], [true, 0], [false, 3], [true, 3], [false, 1]]:  # [the set at the end, switches on the way in]
+		var on: bool = turn[0]
+		await _go(streamer, camera, GATE, 0, on)
+		for row: Array in XMAS:
+			var st: Dictionary = streamer._state.get(SectorStreamer.MapBuilder.sector_of(row[1].x, row[1].y), {})
+			if st.get("s", SectorStreamer.QUEUED) != SectorStreamer.QUEUED:
+				problem = "Christmas: %s never left the city" % row[0]
+		streamer.map.show_xmas(on)
+		await _go(streamer, camera, Vector3(-755.0, 0.0, -1640.0), int(turn[1]), on)
+		await physics_frame
+		await physics_frame
+		for row: Array in XMAS:
+			_xmas_spot(streamer.map, row, on)
+		if problem != "":
+			return
+
+
+## Moves the view and the car to `to` and waits until every sector round it is in. `flips` switches on the way end at `on`.
+func _go(streamer: SectorStreamer, camera: Camera3D, to: Vector3, flips: int, on: bool) -> void:
+	camera.position = to + Vector3.UP * 50.0
+	for frame in 400:
+		# The view first, so the sectors come in piece by piece; then the car, which loads what is left at once.
+		streamer.update(to, to if frame > 200 else GATE, camera)
+		if frame < flips * 2:
+			streamer.map.show_xmas(on == (frame % 2 == 1))
+		await process_frame
+		if frame > 200 and streamer._thread == null and streamer._state.values().all(func(s: Dictionary) -> bool: return s["s"] in [SectorStreamer.QUEUED, SectorStreamer.IN]):
+			return
+
+
+func _xmas_spot(map: Node3D, row: Array, on: bool) -> void:
+	var at: Vector2 = row[1]
+	var ground: float = map.ground_height(at.x, at.y)
+	var half := Vector3(float(row[2]), 0.0, 0.0)
+	var mid := Vector3(at.x, ground + 1.2, at.y)
+	var hit := root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(mid - half, mid + half))
+	if hit.is_empty() == on:
+		problem = "Christmas %s, %s: %s" % ["on" if on else "off", row[0],
+				"nothing stops a car" if hit.is_empty() else "%s stops a car" % hit["collider"].name]
+	if (map.roof_height(XMAS_ROOF.x, XMAS_ROOF.y) > map.ground_height(XMAS_ROOF.x, XMAS_ROOF.y) + 1.5) != on:
+		problem = "Christmas %s: the roof grid at the market's tree is %.1f m" % ["on" if on else "off", map.roof_height(XMAS_ROOF.x, XMAS_ROOF.y)]
+	for n in get_nodes_in_group(&"xmas_set"):
+		var shown: bool = (n as CollisionObject3D).collision_layer != 0 if n is CollisionObject3D else (n as Node3D).visible
+		if shown != on:
+			problem = "Christmas %s: %s is %s" % ["on" if on else "off", n.get_path(), "still there" if shown else "missing"]
+			return
 
 
 ## Makes and frees meshes on the main thread, so a load on another one meets it in the allocator.

@@ -1,0 +1,14 @@
+{
+ "checked": "2026-12-24",
+ "source": "OpenStreetMap, 2026-12-24 (bus and tram route relations, one-way, weight and access tags)",
+ "streets": {
+  "Marszałkowska": {"bus": ["118", "151", "411", "502", "514", "520", "525"], "night": ["N25", "N31", "N37", "N81"], "note": "Day lines only north of Plac Konstytucji's south end; the piece to Plac Zbawiciela has trams 4, 15, 16, 18 and the night line N37."},
+  "Plac Konstytucji": {"bus": ["118", "151", "159", "411", "502", "514", "520", "525"], "night": ["N25", "N31", "N37", "N81"]},
+  "Plac Zbawiciela": {"bus": [], "night": ["N37"], "oneway": true, "note": "A roundabout: one-way anticlockwise (the map's road list lacks the mark, its lanes are right)."},
+  "Koszykowa": {"bus": ["159"], "contraflow": ["bike", "scooter"], "note": "The line runs on the wide two-way part, not on the one-way lane through the gate."},
+  "Piękna": {"bus": ["118", "159"]},
+  "Mokotowska": {"bus": []},
+  "Natolińska": {"bus": [], "contraflow": ["bike", "scooter"]},
+  "Aleja Wyzwolenia": {"bus": []}
+ }
+}

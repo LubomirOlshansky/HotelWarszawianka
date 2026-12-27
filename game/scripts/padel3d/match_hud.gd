@@ -9,6 +9,8 @@ signal pause_pressed
 signal camera_pressed
 ## The lesson card's Skip was tapped.
 signal lesson_skip
+## The flame was tapped: the next hard hit is to be a PETARDA (or not after all).
+signal power_pressed
 
 const READING_SIZE := 14.0
 const LESSON_SIZE := 15.0
@@ -31,7 +33,7 @@ const BUTTON_BG: Color = Color(UiKit.CARD, 0.80)
 const SWING_BG: Color = Color(UiKit.GOLD, 0.92)
 const SWING_INK: Color = UiKit.ON_GOLD
 const DEFAULT_WORDS: Dictionary = {"hit": "Hit", "serve": "Serve", "smash": "Smash", "lob": "Lob",
-	"slice": "Slice", "bandeja": "Bandeja"}
+	"slice": "Slice", "bandeja": "Bandeja", "petarda": "PETARDA"}
 ## Seconds a call-out and the point card stay up (the last 0.25 s fade).
 const CALL_TIME: float = 0.9
 const CARD_TIME: float = 1.9
@@ -44,6 +46,13 @@ const NO_SETS := Vector2i(-1, -1)
 const STICK_PAD: float = 24.0
 const COUNT_WIDTH: float = 48.0
 const SCORE_NAME_SIZE: int = 14
+const Power := preload("res://scripts/padel_power.gd")
+const HOT: Color = Color("#ff7a2e")
+const POWER_FLASH: float = 0.7
+## A flame with a notch on its left, on a unit box.
+const FLAME: PackedVector2Array = [Vector2(0.08, -1.0), Vector2(0.24, -0.5), Vector2(0.62, -0.12), Vector2(0.7, 0.36),
+	Vector2(0.42, 0.82), Vector2(0.0, 0.96), Vector2(-0.42, 0.82), Vector2(-0.7, 0.38), Vector2(-0.6, -0.08),
+	Vector2(-0.36, -0.36), Vector2(-0.24, 0.02), Vector2(-0.06, -0.4)]
 const SCORE_NAME_WIDTH: float = 112.0
 const SCORE_SET_WIDTH: float = 28.0
 
@@ -102,6 +111,13 @@ var _stick_on: bool = false
 var _stick_origin: Vector2 = Vector2.ZERO
 var _stick_offset: Vector2 = Vector2.ZERO
 var _held: Dictionary = {}
+## The power bar (padel_power.gd): shown at all, how full ours and theirs are, and whether the next
+## hit is asked to be a PETARDA. A bar that has just filled flashes once.
+var _power_on: bool = false
+var _power: float = 0.0
+var _power_them: float = 0.0
+var _armed: bool = false
+var _power_flash: float = 0.0
 var _tool_down: StringName = &""
 var _tool_index: int = -2
 ## The lesson card: its words, step (from 1) of total, the finger's gesture (lesson.gd), the Skip word.
@@ -265,6 +281,24 @@ func set_stick(active: bool, origin: Vector2, offset: Vector2) -> void:
 	queue_redraw()
 
 
+## The two pairs' power bars, 0..1, and whether our PETARDA is armed. `shown` false hides them all.
+func set_power(shown: bool, ours: float, theirs: float, armed: bool) -> void:
+	if shown == _power_on and armed == _armed and is_equal_approx(ours, _power) and is_equal_approx(theirs, _power_them):
+		return
+	if Power.ready(ours) and not Power.ready(_power):
+		_power_flash = POWER_FLASH
+		set_process(true)
+	var layout_changed: bool = shown != _power_on
+	_power_on = shown
+	_power = ours
+	_power_them = theirs
+	_armed = armed
+	if layout_changed:
+		relayout()
+	else:
+		queue_redraw()
+
+
 ## Which on-screen buttons are held (controls.pressed), for the pressed look.
 func set_pressed(buttons: Dictionary) -> void:
 	if buttons.size() == _held.size():
@@ -330,6 +364,15 @@ func handle_event(event: InputEvent) -> bool:
 		if (_layout.get("lesson_skip_hit", Rect2()) as Rect2).has_point(pos):
 			lesson_skip.emit()
 		return true
+	if down and (_layout.get("power_hit", Rect2()) as Rect2).has_point(pos):
+		# It acts on the way down: the ball is already in the air. An empty flame still takes the touch,
+		# so a finger that lands on it never swings by accident.
+		_tool_down = &"power"
+		_tool_index = index
+		queue_redraw()
+		if Power.ready(_power):
+			power_pressed.emit()
+		return true
 	if down:
 		for name: StringName in [&"camera", &"pause"]:
 			var hit: Rect2 = _layout.get(String(name) + "_hit", Rect2())
@@ -348,7 +391,7 @@ func handle_event(event: InputEvent) -> bool:
 		if hit2.has_point(pos):
 			if name == &"camera":
 				camera_pressed.emit()
-			else:
+			elif name == &"pause":
 				pause_pressed.emit()
 		return true
 	return false
@@ -381,11 +424,13 @@ func _process(delta: float) -> void:
 	_shot_left = maxf(0.0, _shot_left - delta)
 	_trail_left = maxf(0.0, _trail_left - delta)
 	_lesson_flash = maxf(0.0, _lesson_flash - delta)
+	_power_flash = maxf(0.0, _power_flash - delta)
 	if not _lesson_text.is_empty():
 		_ghost_t += delta
 		queue_redraw()
 		return
-	if _call_left <= 0.0 and _card_left <= 0.0 and _shot_left <= 0.0 and _trail_left <= 0.0:
+	if _call_left <= 0.0 and _card_left <= 0.0 and _shot_left <= 0.0 and _trail_left <= 0.0 \
+			and _power_flash <= 0.0:
 		set_process(false)
 	queue_redraw()
 
@@ -431,7 +476,8 @@ func relayout() -> void:
 	_rects.swing = Rect2(box.position + Vector2(21.6, 21.6), Vector2(76.4, 76.4))
 	_rects.lob = Rect2(box.position + Vector2(43.2, -42.1), Vector2(52.9, 52.9))
 	_rects.special = Rect2(box.position + Vector2(-40.1, 13.7), Vector2(52.9, 52.9))
-	_rects.hint_bottom = _view.y - 0.06 * _view.y
+	# The flame sits on the arc between Lob and Slice. Without touch buttons it stands alone in the corner.
+	_rects.power = Rect2(box.position + (Vector2(-11.2, -33.8) if touch_ui else Vector2(50.0, 50.0)), Vector2(48.0, 48.0))
 	_rects.call_top = maxf(s.position.y + 66.3, timing.end.y + 13.3)
 	# The lesson card sits low between the stick and the shot buttons, clear of the timing bar.
 	var left: float = _rects.stick.end.x + 12.0
@@ -460,6 +506,8 @@ func relayout() -> void:
 		_layout[key] = Rect2(r.position * _scale, r.size * _scale)
 	var sk: Rect2 = _rects.lesson_skip
 	_layout["lesson_skip_hit"] = Rect2(sk.position * _scale, sk.size * _scale) if not _lesson_text.is_empty() else Rect2()
+	var flame: Rect2 = _rects.power
+	_layout["power_hit"] = Rect2(flame.position * _scale, flame.size * _scale) if _power_on else Rect2()
 	for key: String in ["camera", "pause"]:
 		var c: Vector2 = (_rects[key] as Rect2).get_center() * _scale
 		var half: float = 44.0 * _scale * 0.5
@@ -530,6 +578,8 @@ func _draw() -> void:
 		_draw_stick()
 		_draw_shot_buttons()
 		_draw_trail()
+	if _power_on:
+		_draw_power()
 	_draw_hint()
 	_draw_call()
 	_draw_card()
@@ -542,8 +592,10 @@ func _score_name(team: String) -> String:
 		return team
 	var names: PackedStringArray = team.split(" / ", false, 1)
 	var label: String = "%s / %s." % [names[0], names[1].left(1)] if names.size() == 2 else team
-	if _text_w(label, SCORE_NAME_SIZE, 600) <= SCORE_NAME_WIDTH:
-		return label
+	for n in range(names[1].length() - 1 if names.size() == 2 else 0, 0, -1):
+		var longer: String = "%s / %s." % [names[0], names[1].left(n)]
+		if _text_w(longer, SCORE_NAME_SIZE, 600) <= SCORE_NAME_WIDTH:
+			return longer
 	while not label.is_empty() and _text_w(label + "…", SCORE_NAME_SIZE, 600) > SCORE_NAME_WIDTH:
 		label = label.left(-1)
 	return label + "…"
@@ -586,6 +638,12 @@ func _draw_score() -> void:
 	_text(str(_games_us), Vector2(games_x, y1), 14.0, 600, WHITE, 20.0)
 	_text(str(_games_them), Vector2(games_x, y2), 14.0, 600, WHITE, 20.0)
 	_text(_pts_us, Vector2(points_x + 16.0, y1), 16.0, 800, INK, 28.0)
+	if _power_on:
+		# Both flames as a thin line under each pair: a full one across the net is a warning.
+		for i: int in 2:
+			var full: float = _power if i == 0 else _power_them
+			var line := Rect2(r.position.x + 3.0, (middle if i == 0 else r.end.y - 1.0) - 3.0, points_x - r.position.x - 3.0, 3.0)
+			draw_rect(Rect2(line.position, Vector2(line.size.x * full, 3.0)), HOT if Power.ready(full) else Color(AMBER, 0.75))
 	_text(_pts_them, Vector2(points_x + 16.0, y2), 16.0, 800, WHITE, 28.0)
 
 
@@ -681,7 +739,7 @@ func _small_button(r: Rect2, name: StringName, label: String, icon: int) -> void
 		_lob_icon(c)
 	else:
 		_spin_icon(c + Vector2(0.0, -8.8))
-	_text(label, c + Vector2(0.0, 12.0), READING_SIZE, 700, WHITE, r.size.x + 4.0)
+	_text(label, c + Vector2(0.0, 12.0), READING_SIZE, 700, WHITE, r.size.x - 4.0)
 
 
 ## The swipe under the finger: a tail that widens towards it, and round the fingertip the power ring
@@ -699,6 +757,28 @@ func _draw_trail() -> void:
 	draw_arc(at, TRAIL_RING, -PI * 0.5, -PI * 0.5 + TAU * clampf(_trail_power, 0.0, 1.0), 40, Color(col, a), 4.0, true)
 
 
+## The flame: its ring fills with clean hits; full it burns, armed it glows and the Hit button with it.
+func _draw_power() -> void:
+	var r: Rect2 = _rects.power
+	var c: Vector2 = r.get_center()
+	var full: bool = Power.ready(_power)
+	var rad: float = r.size.x * 0.5 * (0.93 if _tool_down == &"power" else 1.0)
+	draw_circle(c, rad, HOT if _armed else Color(BUTTON_BG, 0.88), true, -1.0, true)
+	draw_arc(c, rad - 2.0, 0.0, TAU, 40, Color(1, 1, 1, 0.2), 3.0, true)
+	if _power > 0.0:
+		draw_arc(c, rad - 2.0, -PI * 0.5, -PI * 0.5 + TAU * _power, 40, LIME if full else AMBER, 3.0, true)
+	if _power_flash > 0.0:
+		var k: float = _power_flash / POWER_FLASH
+		draw_arc(c, rad + 14.0 * (1.0 - k), 0.0, TAU, 40, Color(LIME, k), 3.0, true)
+	var ink: Color = SWING_INK if _armed else (LIME if full else Color(WHITE, 0.45))
+	var flame := PackedVector2Array()
+	for p: Vector2 in FLAME:
+		flame.append(c + p * 11.0)
+	draw_colored_polygon(flame, ink)
+	flame.append(flame[0])
+	draw_polyline(flame, ink, 1.0, true)
+
+
 func _draw_shot_buttons() -> void:
 	_small_button(_rects.lob, &"lob", words.get("lob", "Lob"), 0)
 	_small_button(_rects.special, &"special", words.get("bandeja", "Bandeja") if _high else words.get("slice", "Slice"), 1)
@@ -706,7 +786,9 @@ func _draw_shot_buttons() -> void:
 	var c: Vector2 = r.get_center()
 	var down: bool = _held.has(&"swing")
 	var rad: float = r.size.x * 0.5 * (0.94 if down else 1.0)
-	draw_circle(c, rad, Color(SWING_BG.r, SWING_BG.g, SWING_BG.b, 1.0 if down else SWING_BG.a), true, -1.0, true)
+	var hot: bool = _armed and not _serve_mode
+	var face: Color = HOT if hot else SWING_BG
+	draw_circle(c, rad, Color(face, 1.0 if down else SWING_BG.a), true, -1.0, true)
 	if _charge > 0.0:
 		var col: Color = AMBER if _charge > 0.9 else WHITE
 		draw_arc(c, rad + 4.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(_charge, 0.0, 1.0), 48, col, 3.5, true)
@@ -722,7 +804,7 @@ func _draw_shot_buttons() -> void:
 	for dp: Vector2 in [Vector2(-3.6, -2.2), Vector2(0.4, -4.4), Vector2(4.2, -2.6), Vector2(0.4, -0.2), Vector2(-3.4, 2.2), Vector2(4.0, 2.0), Vector2(0.2, 4.0)]:
 		draw_circle(hc + dp, 0.85, SWING_INK, true, -1.0, true)
 	draw_line(hc + down_left * 12.2, hc + down_left * 20.0, SWING_INK, 2.2, true)
-	var key: String = "serve" if _serve_mode else ("smash" if _high else "hit")
+	var key: String = "serve" if _serve_mode else ("petarda" if hot else ("smash" if _high else "hit"))
 	_text(words.get(key, key.capitalize()), c + Vector2(0.0, 15.5), 15.0, 700, SWING_INK, r.size.x - 6.0)
 
 
@@ -735,7 +817,7 @@ func _draw_hint() -> void:
 		tw = maxf(tw, _text_w(line, READING_SIZE, 700))
 	var w := tw + 26.0
 	var height := 29.0 + (lines.size() - 1) * 17.0
-	var r := Rect2(_rects.centre_x - w * 0.5, _rects.hint_bottom - height, w, height)
+	var r := Rect2(_rects.centre_x - w * 0.5, _rects.call_top + (33.0 if _call_left > 0.0 else 0.0), w, height)
 	_rr(r, Color(PANEL_DARK, 0.9), 8.0)
 	_outline(r, Color(1, 1, 1, 0.1), 8.0, 1.0)
 	for i in lines.size():
@@ -766,7 +848,7 @@ func _draw_card() -> void:
 		tw = minf(maxf(tw, _text_w(_card_tip, READING_SIZE, 600)), _view.x * 0.6)
 	var w: float = maxf(tw + 44.0, 150.0)
 	var tips := _wrap(_card_tip, READING_SIZE, 600, w - 20.0)
-	var r := Rect2(_rects.centre_x - w * 0.5, _rects.call_top + 16.0, w, 58.0 + tips.size() * 19.0)
+	var r := Rect2(_rects.centre_x - w * 0.5, _rects.timing.position.y, w, 58.0 + tips.size() * 19.0)
 	# The pair's colour shows as a lip on the left, the same colours as on the scoreboard.
 	_rr(Rect2(r.position - Vector2(3.0, 0.0), r.size + Vector2(3.0, 0.0)), Color(GOOD if _card_ours else CORAL, a), 12.0)
 	_rr(r, Color(PANEL_DARK, a), 11.0)

@@ -1,5 +1,5 @@
 extends RefCounted
-## The pavement stage (docs/design/eventful-drives.md, pack 1 steps 2 and 3): small scenes that need no lane, so a
+## The pavement stage (docs/design/eventful-drives.md, pack 1 steps 2 to 4 and 6): small scenes that need no lane, so a
 ## street with one lane can have them too. crash_scenes.gd owns the timing, the beat, the exposure, the talk
 ## and the clearing, as for its roadside kinds; this finds the room beside the kerb and plays the scene.
 ##
@@ -14,7 +14,17 @@ extends RefCounted
 ## Blokada ("clamp"): a car left on the pavement, a city guard in front of it with the clamp in his hands. As the
 ## player comes up it goes on the wheel with a clank, and the owner runs round the car and pleads. The car is a
 ## hatch of the traffic's pool that stands in no lane (traffic.gd `park`), so the street drives past it.
-## The scooter, the lizak and the clamp are stage_props.gd's.
+##
+## Pies ("dog"): a courier looks at his phone, his bag of kebab on the pavement behind him. As the player comes
+## up a big dog dashes in, takes the bag and runs rings with it, the courier after him.
+##
+## Druga kasa ("tills"): a queue at a stall of doughnuts. As the player comes up the second stall opens its
+## umbrella and the queue splits; a lady in pink runs round everybody to be first, and then again.
+##
+## Roboty drogowe ("dig"): a hole in the pavement, a small digger, cones along the kerb, four people and nobody
+## at work. As the player comes up they take him for the boss: the digger starts, one digs and three direct,
+## each another way. The digger is solid; the cones fly (loose_boxes.gd).
+## The scooter, the lizak, the clamp, the dog, the bag, the stalls and the digger are stage_props.gd's.
 ##
 ## The room: a strip STRIP m deep along the kerb and ALONG m to either side, off every mapped footway (their
 ## walkers pass behind it), with GAP m more of free pavement for them, no wall, post or fence, no tree or lamp, no parked car
@@ -25,8 +35,9 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const LooseBoxes := preload("res://scripts/loose_boxes.gd")
 const StageProps := preload("res://scripts/stage_props.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
+const Props := preload("res://scripts/props.gd")
 
-const KINDS := ["parcels", "scooter_stop", "clamp"]
+const KINDS := ["parcels", "scooter_stop", "clamp", "dog", "tills", "dig"]
 ## Per kind: the hours it is on, the figures [their tag, shirt, trousers 0..1] (the first is the one the driver
 ## has to see), its lines (dialogue.json), and who talks: [figure, tag] in turn, before the turn and after it.
 const CAST := {
@@ -38,6 +49,17 @@ const CAST := {
 	"clamp": {"hours": Vector2(7.0, 22.0), "people": [["guard", "#e0b23a", 0.1], ["owner", "#d98fb0", 0.6]],
 			"lines": "clamp_scene", "before": [[0, "waiting"]],
 			"after": [[1, "owner"], [0, "guard"], [1, "owner"], [1, "owner"], [0, "guard"]]},
+	"dog": {"hours": Vector2(8.0, 23.0), "people": [["courier", "#f28c28", 0.1]], "lines": "dog_scene",
+			"before": [[0, "waiting"]], "after": [[0, "chase"]]},
+	"tills": {"hours": Vector2(9.0, 19.0), "people": [["lady", "#ff4fa3", 0.6], ["first", "#7d8a99", 0.1],
+			["second", "#4f6b8a", 0.4], ["third", "#8a7f6c", 0.1], ["fourth", "#5c7a66", 0.4],
+			["seller", "#f4efe2", 0.1], ["seller", "#f4efe2", 0.1]],
+			"lines": "tills_scene", "before": [[3, "queue"], [4, "queue"]],
+			"after": [[6, "seller"], [4, "cheated"], [0, "lady"], [3, "cheated"], [5, "seller"], [0, "lady"]]},
+	"dig": {"hours": Vector2(7.0, 20.0), "people": [["operator", "#ff7a1a", 0.1], ["boss", "#f4f1ea", 0.4],
+			["adviser", "#ff7a1a", 0.1], ["adviser", "#e8f23a", 0.1]],
+			"lines": "dig_scene", "before": [[2, "break"], [1, "break"], [3, "break"]],
+			"after": [[1, "boss"], [2, "adviser"], [0, "operator"], [3, "adviser"], [2, "adviser"]]},
 }
 ## Who talks at a stop when it is the rider, who is a prop and no figure.
 const RIDER := 2
@@ -126,6 +148,68 @@ const PLEAD := 0.5
 const PLEAD_HOPS := 4
 const PLEAD_REST := 1.6
 
+## The dog, along the way and from the kerb (m): the courier, his bag, the dog before; then rings of RING m
+## round RING_AT at RING_PACE rad/s from RING_FROM, the courier RING_LAG rad behind, now nearer, now farther.
+## The courier's and the bag's places are the rings' own, so nobody jumps when the chase starts.
+const RING := Vector2(2.3, 0.5)
+const RING_AT := Vector2(0.0, 0.98)
+const RING_PACE := 1.7
+const RING_FROM := 1.2
+const RING_LAG := 2.2
+const DOG_FROM := Vector2(-2.0, 0.8)
+const DOG_DASH := 0.5
+const DOG_COAT := Color("#c98a3c")
+## The bag in the dog's mouth: ahead of his middle and over the ground (m).
+const DOG_MOUTH := Vector2(0.82, 0.62)
+## They run CHASE s, then both stand for a breath: the courier begs, the dog looks at him.
+const CHASE := 7.0
+const CHASE_REST := 1.6
+
+## The stalls' middles from the stage's (m) and from the kerb, the sellers behind them, the queue's line and
+## the lane the lady runs in, the queue's first place at a stall and the step between two people.
+const STALL := Vector2(2.4, 0.6)
+const SELLER := 1.4
+const QUEUE := 0.62
+const QUEUE_LANE := 1.32
+const QUEUE_FIRST := 1.55
+const QUEUE_STEP := 0.6
+const QUEUE_WALK := 1.6
+const LADY_RUN := 3.6
+const OPEN_TIME := 0.45
+const STALL_PAINTS: Array[Color] = [Color("#ffc93c"), Color("#ff4b3e")]
+## Each figure's place [stall (-1 the first, 1 the second), number in its line]: before, with the lady first at
+## the second stall, and with her back at the first one for seconds. The two states take turns, LADY_TURNS s each.
+const LINE_BEFORE := [[-1, 1], [-1, 0], [-1, 2], [-1, 3], [-1, 4]]
+const LINE_FIRST := [[1, 0], [-1, 0], [-1, 1], [1, 2], [1, 1]]
+const LINE_BACK := [[-1, 2], [-1, 0], [-1, 1], [1, 1], [1, 0]]
+const LADY_TURNS := Vector2(5.0, 4.0)
+## The people she passed hop for so long after she arrives (s).
+const PROTEST := 1.6
+
+## The dig, along the way and from the kerb (m): the digger's middle, the man in it and how high he stands
+## (his legs are in the machine), the three along the far edge, the hole's middle, the cones.
+const DIGGER_AT := Vector2(-2.15, 1.12)
+const DRIVER_AT := Vector2(-2.1, 1.12)
+const DRIVER_UP := 0.42
+const WATCHERS: Array[Vector2] = [Vector2(0.0, 1.68), Vector2(0.95, 1.68), Vector2(1.9, 1.68)]
+const HOLE_AT := Vector2(0.15, 1.05)
+const CONES: Array[Vector2] = [Vector2(-2.85, 0.32), Vector2(-1.4, 0.32), Vector2(-0.1, 0.32), Vector2(1.2, 0.32),
+		Vector2(2.4, 0.32)]
+const CONE := Vector3(0.6, 0.75, 0.6)
+## The solid part of the digger (its size, its middle over the ground).
+const DIGGER_BOX := Vector3(1.1, 1.5, 1.8)
+## The boom's hinge from the digger's middle: ahead and over the ground (m).
+const HINGE := Vector2(0.62, 0.9)
+## The bucket's round: [share of the round, where it is by then along the way and over the ground, 1.0 with earth
+## in it]. It rests at the first place. A round takes ROUND_TIME s, the start START_TIME s.
+const BUCKET := [[0.0, Vector2(-0.35, 0.3), 0.0], [0.14, Vector2(-0.1, 0.22), 0.0], [0.26, Vector2(-0.3, 0.5), 1.0],
+		[0.46, Vector2(0.55, 1.75), 1.0], [0.62, Vector2(1.45, 1.35), 1.0], [0.72, Vector2(1.5, 1.2), 0.0],
+		[0.9, Vector2(0.3, 1.5), 0.0], [1.0, Vector2(-0.35, 0.3), 0.0]]
+const ROUND_TIME := 4.4
+const START_TIME := 0.5
+## The three take turns to direct: a leap with the arms up every DIRECT s.
+const DIRECT := 0.62
+
 ## Before the player is near, the turn itself, and after it.
 enum Beat { WAIT, ACT, AFTER }
 
@@ -144,7 +228,7 @@ var sees := Callable()
 
 ## (name, at): a sound of the scene (sfx.gd `play_at`); empty: silent.
 var cue := Callable()
-## The scooter, the lizak and the clamp.
+## What the scenes hold and stand by.
 var props: StageProps
 
 var kind := ""
@@ -155,7 +239,9 @@ var _t := 0.0
 var _watched := 0.0
 var _at := Vector3.ZERO
 ## Where each figure stands, and the rider.
-var _where: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+var _where: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+## The queue at the stalls: where its people are, along the way and from the kerb.
+var _line: Array[Vector2] = []
 ## The kind's own way along the kerb, so that its right is the wall's side on either kerb.
 var _way := Vector2.RIGHT
 var _paint := Color.WHITE
@@ -163,6 +249,15 @@ var _paint := Color.WHITE
 var _clamp_side := -1.0
 ## The lizak's disc is turned to the camera: edge on it is a line.
 var _viewer_yaw := 0.0
+## The digger's body for the player's car, its box off while there is no dig; the cones' mesh.
+var _solid: StaticBody3D
+var _solid_box: CollisionShape3D
+var _cone: Mesh
+## The dig is long and stiff, so it lies along the street's slope (rise per metre of the way; 0 for the others).
+var _slope := 0.0
+var _slope_from := 0.0
+## Whether the dig was drawn on the last tick.
+var _draws := false
 ## The pavement's height under the courier: he moves a step or two, and the lookup is too dear for every frame.
 var _ground := 0.0
 var _yaw := 0.0
@@ -188,6 +283,17 @@ func join(people: Node3D, soft_things: Node, crowds: Node, cars: Node3D, street_
 	if usable() and props == null:
 		props = StageProps.new()  # here, in the load: its mesh is too much for a driving frame
 		map.add_child(props)
+		_cone = LooseBoxes.unit(Props.cone(), CONE)
+		_solid = StaticBody3D.new()
+		_solid.name = "Digger"
+		_solid.set_meta(&"solid", &"prop")
+		_solid_box = CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = DIGGER_BOX
+		_solid_box.shape = box
+		_solid_box.disabled = true
+		_solid.add_child(_solid_box)
+		props.add_child(_solid)
 
 
 func usable() -> bool:
@@ -208,7 +314,8 @@ func find(e: int, s: float, of := "parcels") -> Dictionary:
 
 
 ## {mid, along, out (unit: the street's way, from the kerb to the wall), way (along or against it, the wall on
-## its right), people, cars, spots}. The places have y 0 until `find` and `place`. Static: the check reads it.
+## its right), people, cars, spots (where loose things come to rest), stands (where they stand from the start)}.
+## The places have y 0 until `find` and `place`. Static: the check reads it.
 static func layout(g: LaneGraph, e: int, s: float, left := false, of := "parcels") -> Dictionary:
 	var half := g.e_lw[e] * 0.5
 	var kerb := g.lane_offset(e, 0) - half if left else g.lane_offset(e, g.e_lanes[e] - 1) + half
@@ -219,6 +326,7 @@ static func layout(g: LaneGraph, e: int, s: float, left := false, of := "parcels
 	var spots: Array[Vector3] = []
 	var people: Array = []
 	var cars: Array = []
+	var stands: Array[Vector3] = []
 	var stand := func(p: Vector2, face: Vector2) -> void:
 		var q := origin + way * p.x + out * p.y
 		people.append([Vector3(q.x, 0.0, q.y), _face(face)])
@@ -231,6 +339,20 @@ static func layout(g: LaneGraph, e: int, s: float, left := false, of := "parcels
 			stand.call(OWNER_FROM, -way)
 			var c := origin + way * CAR_AT.x + out * CAR_AT.y
 			cars.append(["clamped", Vector3(c.x, 0.0, c.y), _face(way)])
+		"dog":
+			stand.call(_ring(RING_FROM - RING_LAG), way)
+		"tills":
+			for row: Array in LINE_BEFORE:
+				stand.call(_line_spot(row), -way)
+			stand.call(Vector2(-STALL.x, SELLER), way)
+			stand.call(Vector2(STALL.x, SELLER), -way)
+		"dig":
+			stand.call(DRIVER_AT, way)
+			for p: Vector2 in WATCHERS:
+				stand.call(p, -out)
+			for p: Vector2 in CONES:
+				var q := origin + way * p.x + out * p.y
+				stands.append(Vector3(q.x, 0.0, q.y))
 		_:
 			stand.call(COURIER_AT, along)
 			for p: Vector2 in SPOTS:
@@ -238,7 +360,7 @@ static func layout(g: LaneGraph, e: int, s: float, left := false, of := "parcels
 				spots.append(Vector3(q.x, 0.0, q.y))
 	var first: Vector3 = people[0][0]
 	return {"e": e, "s": s, "kerb": origin, "along": along, "out": out, "way": way, "mid": Vector2(first.x, first.z),
-			"cars": cars, "spots": spots, "people": people, "kind": of}
+			"cars": cars, "spots": spots, "stands": stands, "people": people, "kind": of}
 
 
 ## All of the stage is free now, and a gap for the walkers behind it. The cheap tests come first: most
@@ -304,6 +426,13 @@ func place(lay: Dictionary, seed_value: int, viewer := Vector2.ZERO) -> void:
 		lay["spots"][i] = p
 	var stand: Vector2 = lay["mid"]
 	_ground = map.ground_height(stand.x, stand.y)
+	if kind == "tills":
+		_line.clear()
+		for row: Array in LINE_BEFORE:
+			_line.append(_line_spot(row))
+	_slope = 0.0
+	if kind == "dig":
+		_set_up_dig(seed_value)
 	if kind == "parcels":
 		soft.boxes.pile(SIZES, PAINTS, lay["along"], seed_value)
 	animate(0.0, Vector3.INF, 0.0, false)
@@ -314,6 +443,8 @@ func clear() -> void:
 		soft.boxes.clear()
 	if props != null and is_instance_valid(props):
 		props.clear()
+	if _solid_box != null and is_instance_valid(_solid_box):
+		_solid_box.disabled = true
 	_lay = {}
 
 
@@ -328,6 +459,12 @@ func animate(dt: float, player: Vector3, speed: float, watched: bool) -> void:
 			_play_stop()
 		"clamp":
 			_play_clamp()
+		"dog":
+			_play_dog()
+		"tills":
+			_play_tills(dt)
+		"dig":
+			_play_dig()
 		_:
 			_play_parcels(dt)
 	if beat == Beat.WAIT and watched:
@@ -337,8 +474,15 @@ func animate(dt: float, player: Vector3, speed: float, watched: bool) -> void:
 			beat = Beat.ACT
 			_from_yaw = _yaw
 			_t = 0.0
-			if kind == "scooter_stop":
-				_sound("whistle")
+			match kind:
+				"scooter_stop":
+					_sound("whistle")
+				"dog":
+					_sound("bark_big")
+				"tills":
+					_sound("bike_bell")
+				"dig":
+					_sound("whistle")
 
 
 func _play_parcels(dt: float) -> void:
@@ -466,6 +610,202 @@ func _play_clamp() -> void:
 	props.send()
 
 
+## A place of the dog's rings, `a` rad round them.
+static func _ring(a: float) -> Vector2:
+	return RING_AT + RING * Vector2(cos(a), sin(a))
+
+
+func _play_dog() -> void:
+	var man := RING_FROM - RING_LAG
+	var man_at := _ring(man)
+	var man_yaw := _face(_way) + 0.25 * sin(_t * 0.9)  # at his phone, his back to the bag
+	var pose := Pedestrians.POSE_STILL
+	var hop := 0.0
+	var dog_at := DOG_FROM
+	var dog_way := _ring(RING_FROM) - DOG_FROM
+	var bob := 0.0
+	var carried := false
+	match beat:
+		Beat.WAIT:
+			dog_at.x += 0.35 * maxf(0.0, sin(_t * 1.3))  # a step nearer, and back
+		Beat.ACT:
+			var u := minf(_t / DOG_DASH, 1.0)
+			# His nose stops at the bag.
+			dog_at = DOG_FROM.lerp(_ring(RING_FROM) - dog_way.normalized() * DOG_MOUTH.x, u)
+			bob = 0.15 * absf(sin(PI * 2.0 * u))
+			if u >= 1.0:
+				_done()
+		Beat.AFTER:
+			carried = true
+			var turn := fposmod(_t, CHASE + CHASE_REST)
+			var ran := floorf(_t / (CHASE + CHASE_REST)) * CHASE + minf(turn, CHASE)
+			var a := RING_FROM + RING_PACE * ran
+			man = a - RING_LAG - 0.25 * sin(ran * 1.1)
+			dog_at = _ring(a)
+			man_at = _ring(man)
+			if ran < 0.4:  # from the bag's side onto the ring
+				dog_at = (_ring(RING_FROM) - (_ring(RING_FROM) - DOG_FROM).normalized() * DOG_MOUTH.x).lerp(dog_at, ran / 0.4)
+			if turn < CHASE:
+				dog_way = RING * Vector2(-sin(a), cos(a))
+				man_yaw = _face_way(RING * Vector2(-sin(man), cos(man)))
+				bob = 0.12 * absf(sin(ran * 9.0))
+				pose = -1
+			else:
+				dog_way = man_at - dog_at
+				man_yaw = _face_way(dog_at - man_at)
+				hop = 0.3 * absf(sin(PI * (turn - CHASE) / PLEAD))
+				pose = Pedestrians.POSE_LEAP
+	var dog := _spot(dog_at)
+	var yaw := _face_way(dog_way)
+	props.put(0, StageProps.DOG, dog + Vector3.UP * bob, yaw, DOG_COAT)
+	var bag := _spot(_ring(RING_FROM))
+	if carried:
+		bag = dog + Vector3(-sin(yaw), 0.0, -cos(yaw)) * DOG_MOUTH.x + Vector3.UP * (DOG_MOUTH.y + bob)
+	props.put(1, StageProps.BAG, bag, yaw)
+	_figure(0, _spot(man_at), man_yaw, hop, pose)
+	props.send()
+
+
+## The place of `row` [stall, number in its line], along the way and from the kerb.
+static func _line_spot(row: Array) -> Vector2:
+	return Vector2(float(row[0]) * (QUEUE_FIRST - QUEUE_STEP * float(row[1])), QUEUE)
+
+
+func _play_tills(dt: float) -> void:
+	var turn := fposmod(_t, LADY_TURNS.x + LADY_TURNS.y)
+	var goal: Array = LINE_BEFORE if beat != Beat.AFTER else LINE_FIRST if turn < LADY_TURNS.x else LINE_BACK
+	var opening := 1.0 if beat == Beat.AFTER else minf(_t / OPEN_TIME, 1.0) if beat == Beat.ACT else 0.0
+	for i in _line.size():
+		var to := _line_spot(goal[i])
+		var at := _line[i]
+		var left := absf(to.x - at.x)
+		var pose := Pedestrians.POSE_STILL
+		var hop := 0.0
+		var face := Vector2(float(goal[i][0]), 0.0)
+		if at.distance_to(to) > 0.02:
+			# The lady goes round everybody: out to her lane, along it, in at the end.
+			var aim := Vector2(at.x, QUEUE_LANE) if i == 0 and left > 0.7 and at.y < QUEUE_LANE - 0.3 \
+					else Vector2(to.x, QUEUE_LANE) if i == 0 and left > 0.3 else to
+			face = aim - at
+			_line[i] = at.move_toward(aim, dt * (LADY_RUN if i == 0 else QUEUE_WALK))
+			pose = -1
+		elif beat == Beat.AFTER and i >= 3 and turn > 1.0 and turn < 1.0 + PROTEST:
+			hop = 0.3 * absf(sin(PI * turn / PLEAD + i))
+			pose = Pedestrians.POSE_LEAP
+		_figure(i, _spot(_line[i]), _face_way(face), hop, pose)
+	for k in 2:
+		var side := -1.0 if k == 0 else 1.0
+		# The one whose stall is free next calls: the second as it opens, the first when she is back.
+		var calls := (k == 1 and (beat == Beat.ACT or (beat == Beat.AFTER and turn < 1.5))) \
+				or (k == 0 and beat == Beat.AFTER and turn > LADY_TURNS.x and turn < LADY_TURNS.x + 1.5)
+		var hop := 0.25 * absf(sin(PI * _t / PLEAD)) if calls else 0.0
+		_figure(5 + k, _spot(Vector2(side * STALL.x, SELLER)), _face_way(Vector2(-side, -0.6)), hop,
+				Pedestrians.POSE_LEAP if calls else Pedestrians.POSE_STILL)
+		var open := k == 0 or opening > 0.0
+		var grown := 1.0 if k == 0 or beat == Beat.AFTER else 0.55 + 0.45 * opening + 0.2 * sin(PI * opening)
+		props.tilt(k, StageProps.STALL_OPEN if open else StageProps.STALL_SHUT, _spot(Vector2(side * STALL.x, STALL.y)),
+				Basis(Vector3.UP, _face(-_out())).scaled_local(Vector3(grown, 1.0, grown)), STALL_PAINTS[k])
+	props.send()
+	if beat == Beat.ACT and opening >= 1.0:
+		_done()
+
+
+## The cones on their places, the digger's box and the street's slope.
+func _set_up_dig(seed_value: int) -> void:
+	var ends: Array[float] = []
+	for x: float in [-ALONG, ALONG]:
+		var q: Vector2 = (_lay["kerb"] as Vector2) + _way * x + _out() * HOLE_AT.y
+		ends.append(map.ground_height(q.x, q.y))
+	_slope = (ends[1] - ends[0]) / (ALONG * 2.0)
+	_slope_from = DRIVER_AT.x
+	var sizes: Array[Vector3] = []
+	for p in CONES:
+		sizes.append(CONE)
+	soft.boxes.pile(sizes, [Color.WHITE] as Array[Color], _lay["along"], seed_value, _cone)
+	for i in CONES.size():
+		var foot: Vector3 = _lay["stands"][i]
+		foot.y = map.ground_height(foot.x, foot.z)
+		soft.boxes.stand(i, foot, _face(_way) + 0.3 * sin(i * 2.1))
+	_solid.global_transform = Transform3D(Basis(Vector3.UP, _face(_way)), _spot(DIGGER_AT) + Vector3.UP * DIGGER_BOX.y * 0.5)
+	_solid_box.disabled = false
+	_draws = false
+
+
+## The engine's start is drawn each tick, the break and the digging every other one (30 a second).
+func _play_dig() -> void:
+	_draws = beat == Beat.ACT or not _draws
+	if not _draws:
+		return
+	var share := 0.0
+	var works := beat == Beat.AFTER
+	if works:
+		share = fposmod(_t / ROUND_TIME, 1.0)
+	var bucket := bucket_at(share)
+	var shake := 0.0
+	if beat == Beat.ACT:
+		# The engine starts: the arm jerks up and back down.
+		var u := minf(_t / START_TIME, 1.0)
+		bucket[0] += Vector2(0.0, 0.7 * sin(PI * u))
+		shake = 0.03 * sin(_t * 50.0)
+		if u >= 1.0:
+			_done()
+			_sound("clank")
+	var flat := Basis(Vector3.UP, _face(_way)) * Basis(Vector3.RIGHT, atan(_slope))
+	props.tilt(0, StageProps.DIGGER, _spot(DIGGER_AT) + Vector3.UP * shake, flat)
+	var links := arm(bucket[0])
+	var hinge := Vector2(DIGGER_AT.x + HINGE.x, HINGE.y)
+	var elbow := hinge + Vector2.from_angle(links.x) * StageProps.BOOM
+	props.tilt(1, StageProps.BOOM_ARM, _over(hinge), flat * Basis(Vector3.RIGHT, links.x))
+	props.tilt(2, StageProps.STICK_ARM, _over(elbow), flat * Basis(Vector3.RIGHT, links.y),
+			StageProps.BUCKET_FULL if bucket[1] else StageProps.BUCKET_EMPTY)
+	props.tilt(3, StageProps.HOLE, _spot(HOLE_AT), flat)
+	_figure(0, _spot(DRIVER_AT) + Vector3.UP * (DRIVER_UP + shake), _face(_way), 0.0, Pedestrians.POSE_STILL)
+	for i in WATCHERS.size():
+		var at := _spot(WATCHERS[i])
+		if not works:
+			# A break: they talk to each other, their backs half to the hole.
+			_figure(i + 1, at, _face_way(Vector2(1.0 - i, -0.5)) + 0.2 * sin(_t * 0.8 + i * 2.0), 0.0, Pedestrians.POSE_STILL)
+			continue
+		var u := _t / DIRECT
+		var mine := posmod(floori(u), WATCHERS.size() + 1) == i
+		# Each points another way: at the bucket, at the heap, at the street.
+		_figure(i + 1, at, _face_way(Vector2((i - 1) * 0.8, -1.0)), 0.28 * absf(sin(PI * u)) if mine else 0.0,
+				Pedestrians.POSE_LEAP if mine else Pedestrians.POSE_STILL)
+	props.send()
+
+
+## Where the digger's bucket is at `share` of its round (along the way, over the ground), and whether it is full.
+static func bucket_at(share: float) -> Array:
+	for i in range(1, BUCKET.size()):
+		var to: Array = BUCKET[i]
+		if share <= float(to[0]):
+			var from: Array = BUCKET[i - 1]
+			var u := smoothstep(0.0, 1.0, (share - float(from[0])) / (float(to[0]) - float(from[0])))
+			return [(from[1] as Vector2).lerp(to[1], u), float(from[2] if u < 0.5 else to[2]) > 0.5]
+	return [BUCKET[0][1], false]
+
+
+## The boom's and the stick's rise over the ground (rad) with the bucket at `at`, the elbow up.
+static func arm(at: Vector2) -> Vector2:
+	var hinge := Vector2(DIGGER_AT.x + HINGE.x, HINGE.y)
+	var a := StageProps.BOOM
+	var b := StageProps.STICK
+	var way := at - hinge
+	var c := clampf(way.length(), absf(a - b) + 0.01, a + b - 0.01)
+	var boom := way.angle() + acos((a * a + c * c - b * b) / (2.0 * a * c))
+	return Vector2(boom, (hinge + way.normalized() * c - hinge - Vector2.from_angle(boom) * a).angle())
+
+
+## A point of the digger's own plane: along the way and over the ground.
+func _over(p: Vector2) -> Vector3:
+	return _spot(Vector2(p.x, DIGGER_AT.y)) + Vector3.UP * p.y
+
+
+## The yaw towards `p`, given along the way and from the kerb.
+func _face_way(p: Vector2) -> float:
+	return _face(_way * p.x + _out() * p.y)
+
+
 func _done() -> void:
 	beat = Beat.AFTER
 	_t = 0.0
@@ -503,7 +843,7 @@ func _sound(n: String) -> void:
 ## A place of the stage: along the scene's way and from the kerb.
 func _spot(p: Vector2) -> Vector3:
 	var q: Vector2 = (_lay["kerb"] as Vector2) + _way * p.x + _out() * p.y
-	return Vector3(q.x, _ground, q.y)
+	return Vector3(q.x, _ground + _slope * (p.x - _slope_from), q.y)
 
 
 func _out() -> Vector2:

@@ -40,9 +40,10 @@ extends SceneTree
 ## Prints a line per case, then `check_police: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_police.gd [-- --verbose]
 
+const Car := preload("res://scripts/car.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 const Police := preload("res://scripts/police.gd")
 const Models := preload("res://scripts/models.gd")
-const Traffic := preload("res://scripts/traffic.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Access := preload("res://scripts/access.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
@@ -72,6 +73,7 @@ const FRESH_SEED := 1955
 
 ## Every [group, tag, prefer] police.gd and the conversation ask for (police.md section 6).
 const USED := [
+	["police_pill", "caught", true],
 	["police_warn", "speed", true], ["police_warn", "red", true], ["police_warn", "bump", true],
 	["police_chase", "start", true], ["police_chase", "backup", true], ["police_chase", "roadblock", true],
 	["police_chase", "", false],
@@ -164,6 +166,7 @@ class FakeTraffic extends Node3D:
 	signal police_spawned(d)
 	signal police_released(d)
 	signal bumped_police(d, speed: float)
+	var last_bump_own := 0.0
 	# Racer AI step 6b part 2: the race session's (police/chase_route.gd).
 	signal turned_back(d)
 	signal hop_refused(d)
@@ -318,6 +321,9 @@ class FakeHud extends CanvasLayer:
 		patrols = patrol
 		radars = radar
 		blocks = block
+	var search := Vector3.INF
+	func set_search_area(area: Vector3) -> void:
+		search = area
 	func set_road_limit(kmh: int, over := false) -> void:
 		limit = [kmh, over]
 	func set_pedals_hidden(_on: bool) -> void:
@@ -879,6 +885,19 @@ func _machine() -> void:
 	u.warn_wait = 0.0
 	p._offence("speed", u)
 	_case("two strikes", p.phase == Police.Phase.CHASE and p.level == 1, "two within 45 s: %s L%d" % [Police.PHASES[p.phase], p.level])
+	# The wedding quest's leave (`lenient`): speed, a red light and a one-way street are nothing; a ram still is.
+	_fresh()
+	u = _patrol(560.0)
+	p.clock = 200.0
+	p.lenient = func() -> bool: return true
+	for kind: String in ["speed", "red", "oneway", "speed"]:
+		u.warn_wait = 0.0
+		p._offence(kind, u)
+	_case("with a wedding", p.strikes == 0 and p.phase == Police.Phase.CALM, "%s, strikes %d" % [Police.PHASES[p.phase], p.strikes])
+	u.warn_wait = 0.0
+	p._offence("ram", u)
+	_case("a ram with a wedding", p.strikes > 0 or p.phase != Police.Phase.CALM, "nothing for a ram")
+	p.lenient = Callable()
 	# First-hour step 2: the chaser stays 30 m behind, in sight, the car moving: the pill reads
 	# UCIEKAJ with no clock and its bar at the gap (30 of the 160 m they see); the chasers tire at 30 s; the
 	# hidden backstop ends the chase at 120 s, at any level.
@@ -1629,6 +1648,15 @@ func _roadblock() -> void:
 ## from the chasers' dots, and the limit sign is up and red only when the police near would act.
 func _police_map() -> void:
 	_fresh()
+	# A street race sends the patrols home: the traffic level read at every look round must not call them back.
+	p.level_now = func() -> int: return 3
+	p.off_duty = true
+	p._perceive()
+	var home: bool = traffic.police_target == 0
+	p.off_duty = false
+	p._perceive()
+	_case("patrols off duty", home and traffic.police_target == Police.PATROLS[3], "home %s, then %d cars" % [home, traffic.police_target])
+	p.level_now = Callable()
 	var u: Unit = _patrol(600.0)
 	p._perceive()
 	p._hud_frame()
@@ -1665,7 +1693,7 @@ func _police_map() -> void:
 	p._hud_frame()
 	_case("map on a rescue and in the air", rescue and hud.limit[0] == 0 and hud.patrols.is_empty(), "no sign on a rescue %s, none of it flying" % rescue)
 	p.flying = false
-	for role: String in ["club", "crash", "escort", "ambulance", "trap"]:
+	for role: String in ["club", "crash", "escort", "ambulance", "pursuit", "trap"]:
 		u.set_role(role)
 		p._hud_frame()
 		_case("map no shield for " + role, hud.patrols.is_empty() and hud.blocks.is_empty(), "%s" % [hud.patrols])
@@ -1754,18 +1782,20 @@ func _chase_eligibility() -> void:
 	p.log_sink = logs
 	var d: FakeDriver = p.scene_car(0, 0, 505.0, car.global_position + Vector3(5.0, 0.0, 0.0), 0.0, 0)
 	var scene: Unit = p._unit_of[d]
+	traffic.last_bump_own = Police.RAM + 1.0
 	traffic.bumped_police.emit(d, Police.RAM + 1.0)
 	await _steps(Police.SEARCH + Police.UNSEEN + 1.0)
 	_case("CH-03 crash ram without patrol", p.phase == Police.Phase.CALM and p.chases_started == 0
 			and wallet.respect == 0 and wallet.escapes_total == 0
 			and logs.any(func(line: String) -> bool: return "no chase: no eligible unit (ram)" in line),
 			"a crash-scene ram logs the missing pursuer without starting or rewarding a chase")
-	for role: String in ["guard", "club", "crash"]:
+	for role: String in ["guard", "club", "pursuit", "crash"]:
 		scene.set_role(role)
 		p._start_chase(1, scene, "check")
 		_case("CH-12 direct %s" % role, p.phase == Police.Phase.CALM and scene.role() == role,
 				"a direct start cannot turn this car into a pursuer")
 	var patrol: Unit = _patrol(300.0)
+	traffic.last_bump_own = Police.RAM + 1.0
 	traffic.bumped_police.emit(d, Police.RAM + 1.0)
 	await _steps(Police.SEARCH + Police.UNSEEN + 1.0)
 	_case("R09 distant fallback", p.phase == Police.Phase.CALM and p.chases_started == 0
@@ -1780,6 +1810,37 @@ func _chase_eligibility() -> void:
 	await _steps(Police.SEARCH + Police.UNSEEN + 1.0)
 	_case("CH-03 lost pursuer", p.phase == Police.Phase.CALM and wallet.respect == 0 and wallet.escapes_total == 0,
 			"losing the last pursuer ends the chase without escape credit")
+
+
+## The police after someone else (road_life.gd's pursuit): one unit of the shared pool, only with
+## PURSUIT_SPARE left, that sees no offence, takes no part in a chase of the player and is hit for free.
+func _pursuit_unit() -> void:
+	_fresh(true)
+	var d: FakeDriver = p.pursuit_car(0, 0, 505.0)
+	var u: Unit = p._unit_of.get(d)
+	_case("pursuit takes one unit", u != null and u.role() == "pursuit" and d.lights and p._free.size() == Police.POOL - 1,
+			"%d units left" % p._free.size())
+	if u == null:
+		return
+	d.pos = car.global_position + Vector3(-12.0, 0.0, 0.0)
+	d.yaw = -PI * 0.5
+	car.vel = Vector3(p._limit + Police.SPEED_OVER + 8.0, 0.0, 0.0)
+	traffic.bumped_police.emit(d, Police.RAM + 1.0)
+	await _steps(3.0)
+	_case("pursuit ignores the player", p.phase == Police.Phase.CALM and p.strikes == 0 and u.role() == "pursuit" and d.lights,
+			"a ram and speeding beside it: phase %d, strikes %d" % [p.phase, p.strikes])
+	var patrol: Unit = _patrol(470.0)
+	p._start_chase(1, patrol, "check")
+	await _steps(Police.LEVEL_HOLD + 2.0)
+	_case("pursuit never joins a chase", p.phase == Police.Phase.CHASE and not u in p._engaged and u.role() == "pursuit",
+			"beside a chase of the player")
+	p.pursuit_leave(d)
+	_case("pursuit gives the unit back", d == null or not d.active or u.role() == "patrol", "gone, or a patrol in view")
+	_fresh(true)
+	for i in Police.POOL - Police.PURSUIT_SPARE:
+		p.scene_car(0, 0, 600.0 + i * 10.0, Vector3(600.0 + i * 10.0, 0.0, 12.0), 0.0, 0)
+	_case("pursuit leaves units for a chase", p.pursuit_car(0, 0, 505.0) == null and p._free.size() == Police.PURSUIT_SPARE,
+			"%d units free" % p._free.size())
 
 
 ## Both kinds of chase report the distance that actually triggered the search.
@@ -1816,6 +1877,33 @@ func _searched(at: float) -> Unit:
 	u.sees = false
 	p._chase_frame(Police.UNSEEN)
 	return u
+
+
+## The being-caught bar tells the truth about the stop: none at speed or with the chaser far, empty
+## while the car rolls slowly by one (a bump that leaves it faster than that shows none), the share of PULL_HOLD once it stands, gone as it drives off.
+func _caught_bar() -> void:
+	var bars := {}
+	var u := _chased(12.0)
+	var bar := func(key: String, v: float, dt: float) -> void:
+		car.vel = Vector3(v, 0.0, 0.0)
+		p._chase_frame(dt)
+		p._hud_frame()
+		bars[key] = [int(hud.pill[3]), snappedf(hud.pill[2], 0.01)]
+	bar.call("fast", 12.0, DT)
+	bar.call("bumped", Police.CATCH_SPEED + 0.5, DT)
+	bar.call("slow", Police.CATCH_SPEED - 1.0, DT)
+	bar.call("picks up", Police.CATCH_OFF - 0.5, Police.CATCH_KEEP + DT)
+	bar.call("half", 0.0, Police.PULL_HOLD * 0.5)
+	bar.call("rolls on", Police.CATCH_SPEED - 1.0, DT)
+	bar.call("stands again", 0.0, Police.PULL_HOLD * 0.8)
+	bar.call("off", 12.0, Police.CATCH_KEEP + DT)
+	var held: bool = p.phase == Police.Phase.CHASE
+	u.driver.pos = car.global_position - Vector3(60.0, 0.0, 0.0)
+	p._perceive()
+	bar.call("far", 0.0, 1.0)
+	_case("the being-caught bar", held and bars["fast"][0] == 1 and bars["bumped"][0] == 1 and bars["slow"] == [3, 0.0] and bars["picks up"] == [3, 0.0] and bars["half"] == [3, 0.5]
+			and bars["rolls on"] == [3, 0.0] and bars["stands again"] == [3, 0.8] and bars["off"][0] == 1 and bars["far"][0] == 1,
+			"[mode, share]: %s" % [bars])
 
 
 ## No escape while they still see the car, however far behind they are.
@@ -1855,7 +1943,12 @@ func _last_seen_only() -> void:
 			and p.search_area.place == Vector2(there.x, there.z) and p.chase_route.goal == 0,  # (the junction nearest that place; the car is by the other)
 			"%s, last seen %s (was %s), the car at %s, live %s, goal %d" % [Police.PHASES[p.phase], p._last_seen, there, car.global_position, p.chase_route.live, p.chase_route.goal])
 	var circle: Vector3 = p.search_circle()
-	_case("the search circle", Vector2(circle.x, circle.y) == Vector2(there.x, there.z) and circle.z >= 40.0, "%s" % circle)
+	p._hud_frame()
+	_case("the search circle", Vector2(circle.x, circle.y) == Vector2(there.x, there.z) and circle.z >= 40.0 and hud.search == circle,
+			"%s, on the map %s" % [circle, hud.search])
+	p._resume_chase()
+	p._hud_frame()
+	_case("no circle once they see it", hud.search == Vector3.INF, "%s" % hud.search)
 	map.wall_x = INF
 
 
@@ -1970,6 +2063,8 @@ func _scripted_ram() -> void:
 ## Play the short chase cases together so they can share the synthetic world and its stand-ins.
 func _chase_regressions() -> void:
 	await _held_light_bump()
+	await _moving_patrol_hits()
+	await _moving_patrol_hits(true)
 	_patrol_hold()
 	_roadblock()
 	_police_map()
@@ -1986,9 +2081,11 @@ func _chase_regressions() -> void:
 	_raid_during_search()
 	_raid_during_chase()
 	await _chase_eligibility()
+	await _pursuit_unit()
 	_scripted_ram()
 	_search_distance_log()
 	_autopilot_objective()
+	_caught_bar()
 	_no_escape_in_sight()
 	_last_seen_only()
 	_glimpses()
@@ -2002,7 +2099,7 @@ func _held_light_bump() -> void:
 	_fresh()
 	p.grace_over = true
 	var unit = _patrol(520.0)
-	var probe := preload("res://scripts/car.gd").new()
+	var probe := Car.new()
 	probe.collide = probe.CollideRules.MID
 	_world.add_child(probe)
 	probe.set_physics_process(false)
@@ -2021,6 +2118,7 @@ func _held_light_bump() -> void:
 			pressure.append(speed))
 	probe.bumped.connect(func(body: Object, speed: float) -> void:
 		if body == patrol_body:
+			traffic.last_bump_own = probe.last_hit_own
 			traffic.bumped_police.emit(unit.driver, speed))
 	await physics_frame
 	await physics_frame
@@ -2087,6 +2185,85 @@ func _chase_target_reversal() -> void:
 	_case("two chase samples allow the U-turn", plan.choose(0, 12.0, 8.0) == 1, "two agreed samples did not open the reversal")
 	roads.free()
 	map.free()
+
+
+## Actual slide contacts forwarded by the traffic owner's production wiring.
+func _moving_patrol_hits(trial := false) -> void:
+	_fresh()
+	p.grace_over = true
+	var unit: Unit = _patrol(520.0)
+	var probe := Car.new()
+	var label := "Mid2" if trial else "legacy"
+	if trial:
+		probe.collide = Car.CollideRules.MID2
+	_world.add_child(probe)
+	probe.set_physics_process(false)
+	var body := Traffic.PooledBody.new()
+	body.sync_to_physics = false
+	var shape := CollisionShape3D.new()
+	body.box.size = Vector3(2.0, 1.5, 4.0)
+	shape.shape = body.box
+	body.add_child(shape)
+	_world.add_child(body)
+	var live := Traffic.new()
+	live.collide = probe.collide
+	_world.add_child(live)
+	live.set_process(false)
+	live.set_physics_process(false)
+	var d := Traffic.Driver.new()
+	d.kind = Traffic.Kind.POLICE
+	d.in_conn = true
+	d.v = 19.0
+	live._ready_done = true
+	live._bodies.append(body)
+	live._body_driver.append(d)
+	body.contact_velocity = Vector3.FORWARD * d.v
+	live.bind_player_contacts(probe)
+	var bumps: Array[Vector2] = []
+	live.bumped_police.connect(func(_driver: Traffic.Driver, closing: float) -> void:
+		bumps.append(Vector2(closing, live.last_bump_own))
+		traffic.last_bump_own = live.last_bump_own
+		traffic.bumped_police.emit(unit.driver, closing))
+	body.position = Vector3(0.0, 0.75, -4.02)
+	await physics_frame
+	await physics_frame
+	live.player_vel = Vector3.FORWARD * 20.0
+	probe.vel = Vector3(0.0, 0.0, -20.0)
+	probe._step(DT)
+	var touched := probe.get_slide_collision_count() > 0
+	var reaction := d.v > 19.0 and d.daze == Traffic.DAZE_POLICE
+	if trial:
+		reaction = d.v > 19.0 and d.v < 19.5 and d.hit_flash == 0.0 and probe.vel.length() > 19.5
+	_case("C01 moving patrol nudge (%s)" % label, touched and bumps.is_empty() and p.strikes == 0
+			and p.phase == Police.Phase.CALM and reaction,
+			"touch at about 1 m/s closing, %d bumps, %d strikes, player %.2f m/s, patrol %.2f m/s and %.2f s daze"
+			% [bumps.size(), p.strikes, probe.vel.length(), d.v, maxf(d.daze, d.hit_flash)])
+
+	probe.relocate(Transform3D.IDENTITY)
+	d.v = 12.0
+	body.contact_velocity = Vector3.FORWARD * d.v
+	body.position = Vector3(0.0, 0.75, 4.08)
+	await physics_frame
+	body.position.z -= d.v * DT
+	await physics_frame
+	probe._step(DT)
+	_case("C01 patrol rear-ends stopped player (%s)" % label,
+			bumps.size() == 1 and bumps[0].is_equal_approx(Vector2(12.0, 0.0))
+			and p.strikes == 0 and p.phase == Police.Phase.CALM,
+			"closing/own %s, %d strikes" % [bumps, p.strikes])
+
+	probe.relocate(Transform3D.IDENTITY)
+	live._clear_hit(d)
+	d.v = 0.0
+	body.contact_velocity = Vector3.ZERO
+	live.player_vel = Vector3.BACK * 20.0
+	body.position = Vector3(0.0, 0.75, -4.02)
+	await physics_frame
+	probe.vel = Vector3.FORWARD * 10.0
+	probe._step(DT)
+	_case("C01 ram is independent of the traffic shove sample (%s)" % label,
+			(d.v > 0.0 if trial else d.v == 0.0) and p.phase == Police.Phase.CHASE,
+			"shove %.2f m/s with the render sample pointing the other way; player approach starts a chase" % d.v)
 
 
 ## A failed test ghost stays stopped for this chase, then the next objective can use a new one.

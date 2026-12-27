@@ -24,7 +24,6 @@ const K_WAIST := 0.72
 const H_WAIST := 45.0
 const FLARE := 1.8         # the flare's exponent: over 1 makes the sides concave
 const K_TOP := 1.0
-const H_WIDE := 180.0
 const ROOF := 180.0
 ## The tower's rings (metres over its ground): the shaft is lofted straight from one to the next
 ## (landmarks.gd `_spire`), so whatever lies on the glass between two of them (`on_glass`) follows

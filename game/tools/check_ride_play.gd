@@ -1540,10 +1540,9 @@ func _e_ride() -> void:
 	var tickers0 := hud.tickers
 	_take()
 	_board(r)
-	var km := roundi(_flat(_car, ring))
 	_ok(_in_stage(Rides.Stage.RIDE) and q.busy() and q.has_target(), "boarded: the ride is on")
-	_ok(_last_toast() == "%s wsiada · cel: %s (%d m, strzałka)" % [nm, r["dest"], km]
-			and _last_toast_en() == "%s gets in · off to %s (%d m, follow the arrow)" % [nm, r["dest"], km], "boarded: the toast reads %s" % _last_toast())
+	_ok(_last_toast() == "%s wsiada · cel: %s" % [nm, r["dest"]]
+			and _last_toast_en() == "%s gets in · off to %s" % [nm, r["dest"]], "boarded: the toast reads %s" % _last_toast())
 	_ok(not q._rider.visible and bubbles.hushed.back() == q._rider and hud.pill == "", "boarded: the passenger is in, hushed, the button down")
 	var look := _ring_look(q._beacon)
 	_ok(look[0] and (look[1] as Vector3).is_equal_approx(ring) and look[2] == 12.5 and not look[4], "boarded: the ring at the door, 12.5 m, not waving: %s" % [look])

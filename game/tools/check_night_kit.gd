@@ -19,8 +19,8 @@ const SHADER := "res://shaders/building.gdshader"
 const ALL_NIGHT := ["0.85 * lights_on"]
 ## Position, normal, colour, UV and material stream at 5c100c1.
 const KEEP_MESH := {
-	"palace": "cf93d9b88cc70379a32f64df467147b72c7e551309999b31fd775992eaec465e",
-	"zlota44": "9dabe07841aebe53e54e207d2fbcbd42c9f1339d4e93d7550fe3e7ab17d5b698",
+	"palace": "20aeb74884b653bbb12ad7f64d2c9ec1595ae4992234e59dc70d8bace3cb74c5",  # 2026-12-25: the south porches
+	"zlota44": "94817ffd1ed87ae83b2f9da060cc57a2e208c5fc21ad8f958b54b6e05ce96089",  # 2026-12-25: the outline measured from the 3D view
 	"warsaw_towers": "dd645540f0c544f1099468685089fd0767c8c5c9aed0e6a7ccdd97597efdb851",
 	"asbud": "ae2b989080b5be5acfa6f1661694ab3ea4fb24230c3ce9661bb17ce60c73bde6",
 }
@@ -317,7 +317,7 @@ func _check_crowns() -> void:
 	var ribbon := KIT.skin_use(KIT.S_RIBBON, KIT.Use.OFFICE)
 	var walls := {
 		"q22": {Color("#40464b"): stone},
-		"rondo1": {Color("#3b4147"): stone},
+		"rondo1": {Color("#6c6561"): stone},
 		"skyliner": {Color("#1e2226"): stone},
 		"unit": {Color("#1b1e22"): stone, Color("#20252c"): stone},
 		"wtt": {Color("#c5c6c5"): tile},

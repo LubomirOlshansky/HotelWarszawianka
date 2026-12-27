@@ -25,6 +25,7 @@ signal seen(id: String)
 
 const UiKit := preload("res://scripts/ui_kit.gd")  # the one look (docs/design/ui-kit.md)
 const QuestBook := preload("res://scripts/quest_book.gd")
+const MapIcons := preload("res://scripts/map_icons.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Portraits := preload("res://scripts/portraits.gd")
 const Access := preload("res://scripts/access.gd")
@@ -1103,16 +1104,21 @@ func _row(it: Dictionary, on: bool) -> Button:
 	return b
 
 
+## The mode mark on an icon tile: its radius as a part of the tile's side.
+const MODE_MARK := 0.27
+
+
 ## An item's icon `size` pt square: its picture (quest_book.gd `icon`) in a rounded frame of its
 ## colour, or, without one, a disc of its colour with the name's first letter.
 func _icon(it: Dictionary, size: float) -> Control:
-	return icon_tile(str(it.get("icon", "")), it["colour"], Lang.pick(str(it["title"][0]), str(it["title"][1])), size * pt)
+	return icon_tile(str(it.get("icon", "")), it["colour"], Lang.pick(str(it["title"][0]), str(it["title"][1])), size * pt,
+			str(it.get("mode", "")))
 
 
 ## An item's icon as the screen draws it, `px` pixels square: a rounded light frame in `colour`
 ## with the picture (QuestBook `icon`), or the colour's disc with `name`'s first letter when the
 ## picture is missing. Static: the beta card's tiles use the same look (first10.gd).
-static func icon_tile(key: String, colour: Color, name: String, px: float) -> Control:
+static func icon_tile(key: String, colour: Color, name: String, px: float, mode := "") -> Control:
 	var c := Control.new()
 	c.name = "icon"
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1133,5 +1139,7 @@ static func icon_tile(key: String, colour: Color, name: String, px: float) -> Co
 			var inset := c.size.x * 0.08
 			c.draw_texture_rect(tex, r.grow(-inset), false)
 		else:
-			Portraits.paint(c, c.size * 0.5, c.size.x * 0.34, null, letter, col, 1.0))
+			Portraits.paint(c, c.size * 0.5, c.size.x * 0.34, null, letter, col, 1.0)
+		var br := c.size.x * MODE_MARK
+		MapIcons.paint_mode(MapIcons.CanvasTris.new(c), mode, c.size - Vector2.ONE * br * 0.92, br))
 	return c

@@ -1,0 +1,28 @@
+{"length": 7.083333, "train": 1.35,
+  "cues": [
+    {"t": 3.116, "who": "station", "do": "set", "to": 1, "in": 0.08},
+    {"t": 3.116, "who": "station", "do": "hit", "to": 1.7, "in": 0.04, "hold": 0.1, "out": 0.25},
+{"t": 0.0, "who": ["smolna", "shop", "sign"], "do": "hit", "to": 1.6, "in": 0.001, "hold": 0.10, "out": 0.17},
+{"t": 0.445, "who": "tower", "do": "hit", "to": 1.6, "in": 0.03, "hold": 0.12, "out": 0.20},
+{"t": 1.345, "who": "head", "do": "hit", "to": 1.7, "in": 0.03, "hold": 0.15, "out": 0.30},
+
+{"t": 1.771, "who": "tower", "do": "hit", "to": 1.5, "in": 0.03, "hold": 0.45, "out": 0.12, "pick": {"windows": [[5, 3]]}},
+{"t": 2.216, "who": "smolna", "do": "hit", "to": 1.6, "in": 0.03, "hold": 0.45, "out": 0.12, "pick": {"rand": [0.0, 0.05]}},
+{"t": 2.571, "who": "tower", "do": "hit", "to": 1.5, "in": 0.05, "hold": 0.35, "out": 0.12, "pick": {"windows": [[13, 4]]}},
+{"t": 3.116, "who": "head", "do": "hit", "to": 1.5, "in": 0.03, "hold": 0.12, "out": 0.25, "pick": {"u": [0.5, 1]}},
+{"t": 3.25, "who": ["belfry_s", "belfry_n"], "do": "hit", "to": 1.6, "in": 0.03, "hold": 0.05, "out": 0.25},
+
+{"t": 3.542, "who": "smolna", "do": "set", "to": 1, "in": 0.07, "order": {"by": "right", "span": 0.38}},
+{"t": 3.542, "who": ["shop", "sign"], "do": "set", "to": 1, "in": 0.05},
+{"t": 3.987, "who": "tower", "do": "set", "to": 1, "in": 0.08, "pick": {"x": [0, 0.66]}, "order": {"by": "right", "span": 0.30}},
+{"t": 4.342, "who": "tower", "do": "set", "to": 1, "in": 0.08, "pick": {"x": [0.66, 1]}, "order": {"by": "right", "span": 0.25}},
+{"t": 4.887, "who": "head", "do": "set", "to": 1.1, "in": 0.04, "order": {"by": "right", "span": 0.12}},
+{"t": 4.95, "who": ["smolna", "shop", "sign", "tower", "head"], "do": "dip", "to": 0.9, "in": 0.28, "hold": 0.05, "out": 0.04},
+
+{"t": 5.313, "who": ["smolna", "shop", "sign", "tower", "head", "offices"], "do": "hit", "to": 1.85, "in": 0.03, "hold": 0.06, "out": 0.35},
+{"t": 5.313, "who": ["offices", "gates", "belfry_s", "belfry_n", "cars_front", "cars_back"], "do": "set", "to": 1, "in": 0.05},
+{"t": 5.313, "who": "city", "do": "set", "to": 1, "in": 0.07},
+{"t": 6.20, "who": "city", "do": "set", "to": 0, "in": 0.35},
+{"t": 6.20, "who": "all", "do": "set", "to": 0, "in": 0.10, "order": {"by": "in", "from": [0.57, 0.36], "span": 0.36}},
+{"t": 6.658, "who": "head", "do": "hit", "to": 1.4, "in": 0.03, "hold": 0.05, "out": 0.12, "order": {"by": "left", "span": 0.1}}
+]}

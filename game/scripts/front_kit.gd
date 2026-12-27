@@ -41,8 +41,7 @@ const CUBE_ROOM := 1.2
 const GLASS_TOP := 3.0
 const FASCIA_Y := 3.08
 const FASCIA_H := 0.72
-## How far each element may stand out of the wall (m): the flush parts, the awning, the blade.
-const FLUSH := 0.16
+## How far each element may stand out of the wall (m): the awning, the blade.
 const AWNING_OUT := 1.3
 const BLADE_OUT := 0.9
 

@@ -225,7 +225,7 @@ func _street_sample() -> void:
 		_fails.append("street sample does not start in daylight at 11:00 on 2026-12-11")
 	if f._flag_traffic != 1 or f._flag_quality != f.Tiers.HIGH:
 		_fails.append("street sample should use Low traffic and High quality")
-	if f.crash_flag != "on" or f.ambulance_flag != "on" or f.wedding_flag != "on" or not is_equal_approx(f.elka_flag, 0.025):
+	if f.crash_flag != "on" or f.ambulance_flag != "on" or f.wedding_flag != "on" or f.pursuit_flag != "on" or not is_equal_approx(f.elka_flag, 0.025):
 		_fails.append("street sample does not restore the street timers and Elka share")
 	if f.barrier_day != 20261211:
 		_fails.append("street sample does not pin the speed trap and roadworks day")

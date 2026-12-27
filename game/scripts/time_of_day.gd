@@ -119,6 +119,8 @@ const LOOKS := [
 var mode := DAY
 ## The colour look (grades.gd: Settings → Kolory, or --grade=NAME).
 var grade := "warsaw"
+## A mission's colours (`borrow_grade`), drawn in place of `grade`, which stays the player's own; "" none.
+var lent_grade := ""
 var _day_pitch := -50.0
 var env: Environment
 var sun: DirectionalLight3D
@@ -142,6 +144,8 @@ var _sunset := 16.0
 ## Quality (main.gd): shadows and the night glow may be switched off.
 var shadows_allowed := true
 var glow_allowed := true
+var _level := 0
+var _behind := false
 var shadow_map_size := int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size"))
 ## Live: a fixed Warsaw clock to start from (--clock / --date, as Unix seconds UTC),
 ## else the device's clock; the sun's elevation and azimuth now (degrees).
@@ -213,8 +217,26 @@ func setup(environment: Environment, light: DirectionalLight3D, post_material: S
 
 
 ## The colour look (grades.gd), applied at once; the mode and its clock stay as they are.
+## A colour the player picks ends a mission's loan.
 func set_grade(name: String) -> void:
 	grade = name
+	lent_grade = ""
+	_regrade()
+
+
+## A mission's colours (mood.gd) over the player's, never saved, until `give_back_grade` or the player's own pick.
+func borrow_grade(name: String) -> void:
+	lent_grade = name
+	_regrade()
+
+
+func give_back_grade() -> void:
+	if lent_grade != "":
+		lent_grade = ""
+		_regrade()
+
+
+func _regrade() -> void:
 	_build_looks()
 	_to = _live_look() if mode == LIVE else _looks[mode]
 	_from = _to
@@ -227,7 +249,7 @@ func set_grade(name: String) -> void:
 ## Also writes the `night_sky` global (night audit PR 2): this grade's Night sky made linear, for
 ## the walls' sky lift in building.gdshader at every hour; it changes only with the grade.
 func _build_looks() -> void:
-	_looks = build_looks(grade, _day_pitch)
+	_looks = build_looks(lent_grade if lent_grade != "" else grade, _day_pitch)
 	var sky: Vector3 = _looks[NIGHT]["sky_colour"]
 	RenderingServer.global_shader_parameter_set("night_sky", _linear3(Color(sky.x, sky.y, sky.z)))
 
@@ -299,8 +321,24 @@ func start(flags: RefCounted) -> void:
 func apply_level(quality: int) -> void:
 	shadows_allowed = bool(Tiers.value(quality, "shadows"))
 	glow_allowed = bool(Tiers.value(quality, "glow"))
-	shadow_map_size = int(Tiers.value(quality, "shadow_size"))
-	RenderingServer.directional_shadow_atlas_set_size(shadow_map_size, true)
+	_level = quality
+	_fit_map()
+
+
+## Whether the view is from behind the car (every frame, main.gd). Its shadows reach only `lens_shadow`
+## metres, so High draws them on a smaller map there: 1.4 ms less a frame by day on the Galaxy A56.
+func see_from_behind(behind: bool) -> void:
+	if behind != _behind:
+		_behind = behind
+		_fit_map()
+
+
+func _fit_map() -> void:
+	var size := int(Tiers.value(_level, "shadow_size"))
+	if _behind:
+		size = int(Tiers.value(_level, "lens_shadow_size", size))
+	shadow_map_size = size
+	RenderingServer.directional_shadow_atlas_set_size(size, true)
 
 
 ## The light the city will have, on before the build adds it (main.gd, under the title). The warm-up
@@ -690,6 +728,7 @@ func _turn_sun() -> void:
 	var step := hold_angle()
 	if delta.length_squared() >= step * step:
 		sun.rotation = Vector3(pitch, yaw, 0.0)
+		RenderingServer.global_shader_parameter_set("block_sun_dir", sun.basis.z.normalized())
 
 
 ## The angle (radians) the sun may lag its interpolated direction before `_turn_sun` turns it.
@@ -771,13 +810,6 @@ static func look_clock(look: String, elapsed_h: float, from := -1.0) -> Dictiona
 	return {"hour": fmod(abs_h, 24.0), "weekday": (4 + int(floor(abs_h / 24.0))) % 7 + 1}
 
 
-## "Live 13:05": Warsaw time for the TIME button.
-func live_label() -> String:
-	var t := now_utc()
-	var local := Time.get_datetime_dict_from_unix_time(int(t) + warsaw_offset(t))
-	return "Live %02d:%02d" % [local["hour"], local["minute"]]
-
-
 ## Warsaw's offset from UTC in seconds: CET, or CEST from the last Sunday of March to
 ## the last Sunday of October (both at 01:00 UTC).
 static func warsaw_offset(unix_utc: float) -> int:
@@ -847,6 +879,10 @@ func _apply(look: Dictionary, turn_sun := true) -> void:
 	var shade := clampf(float(look["shadows"]), 0.0, 1.0)
 	sun.shadow_enabled = shade > 0.02 and shadows_allowed
 	sun.shadow_opacity = shade * (1.0 - 0.5 * r)
+	# The Blocks level's materials are unlit (shaders/blocks/): the same sun and sky as globals.
+	RenderingServer.global_shader_parameter_set("block_sun", _linear3(sun.light_color) * sun.light_energy)
+	RenderingServer.global_shader_parameter_set("block_sun_dir", sun.basis.z.normalized())
+	RenderingServer.global_shader_parameter_set("block_ambient", _linear3(env.ambient_light_color) * env.ambient_light_energy)
 	lights_on = look["lights_on"]
 	daylight = look["daylight"]
 	RenderingServer.global_shader_parameter_set("lights_on", lights_on)
@@ -887,6 +923,18 @@ func _apply(look: Dictionary, turn_sun := true) -> void:
 	if on != _lit:
 		_lit = on
 		lights_switched.emit(on)
+
+
+## A film rig's own city lights for this frame, over the clock's (promo_reel_mlotek.gd, which runs after
+## `_process`): the globals keep one writer. Nothing in the game calls it.
+static func film_lights(level: float) -> void:
+	RenderingServer.global_shader_parameter_set("lights_on", level)
+
+
+## A film rig's own night sky, over the look's. Nothing in the game calls it.
+static func film_sky(sky: Color) -> void:
+	RenderingServer.global_shader_parameter_set("sky_colour", Vector3(sky.r, sky.g, sky.b))
+	RenderingServer.global_shader_parameter_set("night_sky", _linear3(sky))
 
 
 ## The city's lights are on at all (lights_on above NightLook.LIT): what night-only nodes, signs and

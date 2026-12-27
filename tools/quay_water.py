@@ -178,6 +178,8 @@ def _shores(out):
     kept = []
     for s in out.get("shore", []):
         if s.get("q"):
+            if set(s) - {"p", "q"}:  # another pass's quay run (bulwar_syrenka_ground's, tagged): not this one's
+                kept.append(s)
             continue
         pts = _pairs(s["p"])
         if not any(in_strip(q) for q in pts) and not any(

@@ -52,6 +52,7 @@ const GLASS_SKY := ["glass_sky_top", "glass_sky_bottom"]
 const GLOBALS := ["lights_on", "daylight", "sky_colour", "night_share", "night_hours", "night_sky",
 		"glass_sky_top", "glass_sky_bottom"]
 const BUILDING := "res://shaders/building.gdshader"
+const OLD_ADRENO := "res://shaders/old_adreno/"
 const NIGHT_INC := "res://shaders/night.gdshaderinc"
 const BUILDER := "res://scripts/map_builder.gd"
 const TOD_PATH := "res://scripts/time_of_day.gd"
@@ -90,13 +91,15 @@ func _init() -> void:
 	var project_hours: Variant = _project_global("night_hours", TYPE_VECTOR4)
 	var shaders := {}
 	for f in _files("res://shaders", ".gdshader"):
-		shaders[f.get_file()] = FileAccess.get_file_as_string(f)
+		if f.begins_with(OLD_ADRENO):
+			continue  # frozen copies of the same file names (gpu_quirks.gd): not today's night look
+		shaders[f.trim_prefix("res://shaders/")] = FileAccess.get_file_as_string(f)  # blocks/building.gdshader is another shader than building.gdshader
 	var incs := {}
 	for f in _files("res://shaders", ".gdshaderinc"):
 		incs[f] = FileAccess.get_file_as_string(f)
 	var all_shaders := shaders.duplicate()
 	for f: String in incs:
-		all_shaders[f.get_file()] = incs[f]
+		all_shaders[f.trim_prefix("res://shaders/")] = incs[f]
 	_fails.append_array(evening_problems(phases[NightLook.EVENING], all_shaders, project_share,
 			project_hours, FileAccess.get_file_as_string(TOD_PATH)))
 	# c

@@ -49,6 +49,8 @@ const EdgeRoadworks := preload("res://scripts/edge_roadworks.gd")
 const Proxies := preload("res://scripts/sector_proxies.gd")
 const IndexPack := preload("res://scripts/index_pack.gd")
 const CityMaps := preload("res://scripts/city_maps.gd")
+const BlockCity := preload("res://scripts/block_city.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const INDEX_SCENE := "res://map/index.res"
 const INDEX_JSON := "res://map/index.json"
 const PROXY_SCENE := "res://map/proxies.scn"
@@ -201,6 +203,11 @@ var _last_tick := 0
 ## Frames where the car's sector or a sector the view needs wasn't in yet, and the forced loads.
 var missing_frames := 0
 var forced := 0
+## The same sector loaded at once this many times, each within AGAIN_FRAMES of the last: it is loaded and dropped in a
+## circle, a whole load a frame (the stadium's test run, 2026-12-27: 20 frames a second on the Samsung A56). An error.
+const AGAIN_FRAMES := 30
+const AGAIN_MOST := 5
+var _again := {}
 var loads := 0
 var unloads := 0
 ## Loop 3d-2b: the most sectors in full detail (or being added) at once, and the loads that waited
@@ -445,6 +452,7 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 		if _state[key]["s"] != IN and (key == car_key or _in_reach(key, car, CAR_REACH)):
 			missing = true
 			forced += 1
+			_count_again(key)
 			_load_now(key)
 			_jump_left = JUMP_FRAMES
 	_clock += get_process_delta_time()
@@ -466,7 +474,8 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 			in_full += 1
 		# Loop 3d-2b: the cheap square tests first, the view's only where they don't decide (the
 		# view tests were most of the streamer's frame once the look-ahead doubled them).
-		var near := _in_reach(key, focus, LOAD_REACH)
+		# The car's own too (loaded above): it can be far from the focus (a car put somewhere while a venue off the map has the view).
+		var near: bool = _in_reach(key, focus, LOAD_REACH) or st["s"] == IN and _in_reach(key, car, CAR_REACH)
 		var want := near
 		var keep := near or _in_reach(key, focus, KEEP_REACH)
 		var seen := false
@@ -553,6 +562,15 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 	if log and t2 - t0 > BUDGET_USEC:
 		print("stream: frame %d took %.2f ms (the tests %.2f, loading and adding %.2f)" % [frame, (t2 - t0) / 1000.0,
 				(t1 - t0) / 1000.0, (t2 - t1) / 1000.0])
+
+
+## The car's sector had to be loaded at once: again and again is a circle, said once.
+func _count_again(key: Vector2i) -> void:
+	var last: Array = _again.get(key, [-AGAIN_FRAMES - 1, 0])
+	var n: int = int(last[1]) + 1 if frame - int(last[0]) <= AGAIN_FRAMES else 0
+	_again[key] = [frame, n]
+	if n == AGAIN_MOST:
+		push_error("sectors: %s is loaded and dropped in a circle (the car stands in it, the view's focus is elsewhere)" % MapBuilder.sector_name(key))
 
 
 ## Loop 3d-2b: lets the worker load its next piece (once a frame, when it waits for it).
@@ -822,6 +840,8 @@ func _make(key: Vector2i) -> void:
 		# Loop 3d-2b: on the worker, the sector's pieces first, one a frame (held here until the
 		# scene, which refers to them by path, has them from the cache).
 		var held: Array[Resource] = []
+		if Tiers.blocks:
+			_take_blocks(key, held)
 		if gate_pieces and OS.get_thread_caller_id() != OS.get_main_thread_id():
 			for n in int(map.sector_pieces.get(key, 0)):
 				if _quitting or _abort:
@@ -839,6 +859,26 @@ func _make(key: Vector2i) -> void:
 		_task_t[2] = Time.get_ticks_usec()
 	else:
 		_task_root = map.build_sector(key, false, false)
+	if Tiers.blocks and _task_root != null:
+		BlockCity.convert(_task_root, map.building_material)
+
+
+## The Blocks level (tiers.gd): the houses' baked blocks (block_city.gd `piece_path`) under the paths of the meshes
+## they stand for, so the sector's scene picks them up and the detailed ones are never read.
+func _take_blocks(key: Vector2i, held: Array[Resource]) -> void:
+	for n in int(map.sector_pieces.get(key, 0)):
+		if _quitting or _abort:
+			return
+		var path := BlockCity.piece_path(_piece_path(key, n))
+		if not ResourceLoader.exists(path):
+			continue
+		var baked := ResourceLoader.load(path)
+		if baked != null:
+			var blocks := BlockCity.unpack(baked)
+			blocks.take_over_path(_piece_path(key, n))
+			held.append(blocks)
+		if gate_pieces and OS.get_thread_caller_id() != OS.get_main_thread_id():
+			_wait_gate()
 
 
 ## --stream-log: the worker's load and instantiate times, and the slowest frame (update to update)
@@ -979,6 +1019,7 @@ func _start_adding(key: Vector2i, root: Node3D) -> void:
 	var t := Time.get_ticks_usec()
 	_worked = true
 	root.visible = false
+	map.show_xmas_in(root)
 	sector_ready.emit(root)
 	# Loop 3d-2b: its slices of the baked maps go into a map slot first, one map a step.
 	var slices: Array = root.get_meta("map_slices", [])
@@ -1093,6 +1134,7 @@ func _finish(key: Vector2i) -> void:
 	if _window_max > 0:
 		load_frame_ms.append(_window_max / 1000.0)
 	_window_max = 0
+	map.show_xmas_in(root)  # again: a switch misses the pieces that wait in the queue
 	sector_ready.emit(root)
 	map.apply_sector_detail(root)
 	if log:
@@ -1242,13 +1284,6 @@ func _view_box(cam: Camera3D) -> void:
 	if lo.x <= hi.x:
 		_view_rect = Rect2(lo, hi - lo)
 		_view_ok = true
-
-
-## The loading fix: whether the sector's square, grown by `grow`, meets `rect`.
-func _square_meets(key: Vector2i, grow: float, rect: Rect2) -> bool:
-	var x0 := key.x * SECTOR - grow
-	var z0 := key.y * SECTOR - grow
-	return x0 < rect.end.x and x0 + SECTOR + 2.0 * grow > rect.position.x and z0 < rect.end.y and z0 + SECTOR + 2.0 * grow > rect.position.y
 
 
 ## The west-sectors fix (2026-11-01): the views a look at a new target will show (camera_shots.gd:

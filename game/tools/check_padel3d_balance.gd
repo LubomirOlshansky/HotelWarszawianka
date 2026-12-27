@@ -1,5 +1,6 @@
 ## Competitive simulator benchmark. Fast mode plays one scored point per seed.
-## --extended finishes every started match and gates the full balance ranges.
+## --extended finishes every started match and gates the full balance ranges; --mode=quick or --mode=story
+## plays only that mode's cells, so the nightly runs the two as separate steps. No range compares across modes.
 extends SceneTree
 
 const Match := preload("res://scripts/padel3d/match_sim.gd")
@@ -8,15 +9,21 @@ const Stats := preload("res://tools/padel3d_balance_stats.gd")
 const Profile := preload("res://scripts/padel3d/ai_profile.gd")
 const MODES := [&"quick", &"story"]
 const POLICIES := ["bots", "steady", "timed", "casual", "aggressive"]
+## Whoever lobs every ball deep into one corner: with nobody to smash them it won 93 % of the points on Tour
+## (measured 2026-12-24). Three cells after the matrix, one a level, and the most points it may win.
+const LOBBER := "lobber"
+const LOBBER_WINS := [0.74, 0.60, 0.50]
 const LEVELS := ["Club", "Tour", "Elite"]
 const TICK_CAP: int = 400000
 const CELL_ARG := "--balance-cell="
+const MODE_ARG := "--mode="
 const CELL_RESULT := "balance cell "
 const COMFORTABLE_AI_MISS_LIMIT: float = 0.01
 # Re-measured 2026-12-22 with the faster ball and the missed serves: 9.9, 12.9 and 15.8 hits a rally.
 const STEADY_HITS := [Vector2(8.4, 11.4), Vector2(11.0, 14.8), Vector2(13.4, 18.2)]
 const STEADY_MEDIAN := [Vector2(5, 9), Vector2(7, 12), Vector2(9, 15)]
-const STEADY_P90 := [Vector2(18, 27), Vector2(23, 34), Vector2(27, 41)]
+## Club from 16 since 2026-12-24: the PETARDA ends the longest easy rallies (17 and 18 measured).
+const STEADY_P90 := [Vector2(16, 27), Vector2(23, 34), Vector2(27, 41)]
 const STEADY_WINS := [Vector2(0.66, 0.82), Vector2(0.57, 0.73), Vector2(0.53, 0.70)]
 const WIDE_SERVES := [Vector2(0.46, 0.66), Vector2(0.75, 0.95), Vector2(0.86, 1.0)]
 const ALL_SERVES := [Vector2(0.73, 0.84), Vector2(0.89, 0.99), Vector2(0.94, 1.0)]
@@ -27,6 +34,9 @@ const OPPONENT_ERRORS: float = 0.014
 const PARTNER_ERRORS: float = 0.012
 ## Points the missed serves of 2026-12-22 give away, over the baseline from before them.
 const FREE_SERVES: float = 0.03
+## And what the flame of 2026-12-24 adds to a casual hand, over a baseline without one: up to 1 point in 100
+## was measured beyond the serves, 1.6 is the standard error of a cell.
+const FLAME: float = 0.03
 const COSTA_BOTS := [4.661, 7.299, 9.735]
 const COSTA_HUMAN_SHARE := [0.635, 0.570, 0.548]
 const SEED_VERSION: int = 1
@@ -59,6 +69,8 @@ const RESERVE_SEEDS: Array[int] = [
 
 var failed: bool = false
 var _result_lock := Mutex.new()
+## The modes this run plays and judges: both, or the one --mode= names.
+var _modes: Array = MODES
 
 
 func _initialize() -> void:
@@ -68,6 +80,13 @@ func _initialize() -> void:
 		if arg.begins_with(CELL_ARG):
 			_run_worker(arg.trim_prefix(CELL_ARG))
 			return
+		if arg.begins_with(MODE_ARG):
+			var only := StringName(arg.trim_prefix(MODE_ARG))
+			if only not in MODES:
+				_fail("Unknown mode " + only)
+				quit(1)
+				return
+			_modes = [only]
 	var extended: bool = "--extended" in args or "--gate-comfortable" in args
 	var serves: Array = _serve_grid(extended)
 	_check_profiles()
@@ -77,13 +96,17 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var matrix: Array[Dictionary] = []
-	matrix.resize(MODES.size() * LEVELS.size() * POLICIES.size())
+	matrix.resize(_cells() if extended else _cells() - LEVELS.size())
 	if extended:
 		# Separate engine processes avoid shared GDScript runtime contention between simulations.
-		var group: int = WorkerThreadPool.add_group_task(_run_subprocess.bind(matrix), matrix.size(), 4, true)
+		var cells: Array = range(matrix.size()).filter(func(index: int) -> bool: return _mode_of(index) in _modes)
+		var group: int = WorkerThreadPool.add_group_task(
+			func(at: int) -> void: _run_subprocess(cells[at], matrix), cells.size(), 4, true)
 		WorkerThreadPool.wait_for_group_task_completion(group)
 	else:
 		for index: int in range(matrix.size()):
+			if _mode_of(index) not in _modes:
+				continue
 			matrix[index] = _matrix_cell(index, false)
 			if failed:
 				break
@@ -92,13 +115,18 @@ func _initialize() -> void:
 		return
 	if extended:
 		for row: Dictionary in matrix:
-			_check_comfortable(row)
+			if not row.is_empty():
+				_check_comfortable(row)
+		for level: int in range(LEVELS.size()):
+			var lobber: Dictionary = matrix.pop_at(_cells() - LEVELS.size())
+			if not lobber.is_empty():
+				_range(_near_win_rate(lobber), Vector2(0.0, LOBBER_WINS[level]), LEVELS[level] + " points won by lobbing everything")
 		_check_balance_ranges(matrix)
 	else:
 		var total: Dictionary = {"mode": "quick+story", "level": "all", "policy": "human",
 			"comfortable_ai_no_swing": 0, "comfortable_ai_flights": 0}
 		for row: Dictionary in matrix:
-			if row.policy != "bots":
+			if not row.is_empty() and row.policy != "bots":
 				total.comfortable_ai_no_swing += row.comfortable_ai_no_swing
 				total.comfortable_ai_flights += row.comfortable_ai_flights
 		_check_comfortable(total)
@@ -137,19 +165,34 @@ func _check_profiles() -> void:
 
 
 func _new_match(mode: StringName, seed_value: int, level: int, policy: String) -> Match:
-	return Match.new(mode, seed_value, level, [policy != "bots", false, false, false])
+	var sim := Match.new(mode, seed_value, level, [policy != "bots", false, false, false])
+	sim.power_on = policy != "bots"  # as every match a player meets
+	return sim
+
+
+## Every cell of the matrix, then the lobber's three.
+func _cells() -> int:
+	return MODES.size() * LEVELS.size() * POLICIES.size() + LEVELS.size()
+
+
+## The lobber's cells after the matrix are quick matches.
+func _mode_of(index: int) -> StringName:
+	var mode: int = index / (POLICIES.size() * LEVELS.size())
+	return MODES[mode] if mode < MODES.size() else &"quick"
 
 
 func _matrix_cell(index: int, extended: bool) -> Dictionary:
+	var past: int = index - (_cells() - LEVELS.size())
+	if past >= 0:
+		return _cell(&"quick", past, LOBBER, 1.0, extended)
 	var policy: String = POLICIES[index % POLICIES.size()]
 	var level: int = (index / POLICIES.size()) % LEVELS.size()
-	var mode: StringName = MODES[index / (POLICIES.size() * LEVELS.size())]
-	return _cell(mode, level, policy, 1.0, extended)
+	return _cell(_mode_of(index), level, policy, 1.0, extended)
 
 
 func _run_worker(index_arg: String) -> void:
 	var index: int = index_arg.to_int()
-	if not index_arg.is_valid_int() or index < 0 or index >= MODES.size() * LEVELS.size() * POLICIES.size():
+	if not index_arg.is_valid_int() or index < 0 or index >= _cells():
 		_fail("Invalid matrix cell " + index_arg)
 	else:
 		print(CELL_RESULT, JSON.stringify(_matrix_cell(index, true)))
@@ -329,7 +372,7 @@ func _same_state(a: Match, b: Match) -> bool:
 			or a._intent != b._intent or a._human_window_owner != b._human_window_owner \
 			or a._receiver_since != b._receiver_since or a._support_lane != b._support_lane \
 			or a._missed_swing != b._missed_swing or a._serve_placement != b._serve_placement \
-			or a._glass_at != b._glass_at or a._wall_contacts != b._wall_contacts \
+			or a.bars != b.bars or a.petarda != b.petarda or a._glass_at != b._glass_at or a._wall_contacts != b._wall_contacts \
 			or a.ball.position != b.ball.position or a.ball.velocity != b.ball.velocity or a.ball.spin != b.ball.spin:
 		return false
 	for index: int in range(4):
@@ -376,6 +419,8 @@ func _check_balance_ranges(matrix: Array[Dictionary]) -> void:
 		_fail("Missing extended balance baseline")
 		return
 	for mode: int in range(MODES.size()):
+		if MODES[mode] not in _modes:
+			continue
 		var prior_hits: float = 0.0
 		var prior_wins: float = 1.0
 		for level: int in range(LEVELS.size()):
@@ -415,7 +460,7 @@ func _check_balance_ranges(matrix: Array[Dictionary]) -> void:
 					who + " partner unforced errors per contact")
 				var casual: Dictionary = matrix[first + 3]
 				var old_casual: Dictionary = baseline.matrix[first + 3]
-				_range(_near_win_rate(casual), Vector2(0.0, _near_win_rate(old_casual) + FREE_SERVES),
+				_range(_near_win_rate(casual), Vector2(0.0, _near_win_rate(old_casual) + FREE_SERVES + FLAME),
 					who + " casual point wins vs baseline")
 		for policy_index: int in [1, 2, 3]:
 			var club: int = mode * LEVELS.size() * POLICIES.size() + policy_index

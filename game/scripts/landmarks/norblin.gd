@@ -21,7 +21,6 @@ const NB_OUTLINES := [Vector2(20.0, -40.0), Vector2(100.0, -40.0), Vector2(57.0,
 const NB_WHITE := Color("#f3f2ee")
 const NB_PLINTH := Color("#c9c7c1")
 const NB_ZINC := Color("#8d9397")      # the old works' light standing-seam roofs
-const NB_ZINC_WARM := Color("#8f8a86")
 const NB_COPPER := Color("#7f4530")
 const NB_BRICK := Color("#8f5a48")
 const NB_METAL := Color("#77706a")     # the offices' grey-bronze frame

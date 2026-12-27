@@ -36,7 +36,6 @@ extends SceneTree
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
-const MAP_PATH := "res://map/centrum.json"
 
 const CAR := Vector3(2.0, 1.6, 4.4)
 const BUS := Vector3(2.6, 3.2, 12.0)

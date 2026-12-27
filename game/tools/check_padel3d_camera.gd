@@ -1,6 +1,8 @@
 extends SceneTree
-## The 3D padel camera against Costa's recorded matrices: drives follow_camera.gd with the recorded
-## player and ball and compares where the court's anchors land on a 1440x810 screen (spec: 5 px).
+## The 3D padel camera. The view behind the player is our own: wherever they stand, their feet, both
+## rivals' places and a ball on its way must be on a phone's screen, clear of the edges, and the rivals
+## big enough to read. The two higher views are held to recorded matrices: follow_camera.gd is driven
+## with the recorded player and ball, and the court's anchors must land within 5 px on 1440x810.
 ## The recordings are packed into tools/fixtures/padel3d_camera.json (tools/padel3d_fixtures.py
 ## makes it from the browser measurements); a missing fixture or recording fails the check.
 ##   godot --headless --path game --script res://tools/check_padel3d_camera.gd
@@ -10,6 +12,10 @@ const Show := preload("res://scripts/padel3d/show_camera.gd")
 const Follow := preload("res://scripts/padel3d/follow_camera.gd")
 const SCREEN := Vector2(1440.0, 810.0)
 const MAX_PX := 5.0
+## A phone, its safe edge, and how tall a rival by the back line must be on it.
+const PHONE := Vector2(844.0, 390.0)
+const EDGE := Vector2(8.0, 6.0)
+const RIVAL_PX := 32.0
 const FIXTURE := "res://tools/fixtures/padel3d_camera.json"
 const ANCHORS: Array[Vector3] = [Vector3(-5, 0, -10), Vector3(5, 0, -10), Vector3(-5, 0, 6.95), Vector3(5, 0, 6.95),
 		Vector3(0, 0, 6.95), Vector3(-5, 0, -6.95), Vector3(5, 0, -6.95), Vector3(-5, 0.92, 0), Vector3(5, 0.92, 0)]
@@ -24,8 +30,8 @@ func _init() -> void:
 func _run() -> void:
 	_rates()
 	_outside_replay()
-	for file: Array in [["Follow-844", Follow.View.FOLLOW], ["Follow-1440", Follow.View.FOLLOW],
-			["Broadcast-844", Follow.View.BROADCAST], ["Competitive-844", Follow.View.COMPETITIVE]]:
+	_follow()
+	for file: Array in [["Broadcast-844", Follow.View.BROADCAST], ["Competitive-844", Follow.View.COMPETITIVE]]:
 		_replay(file[0], file[1])
 	for b in _bad:
 		print("padel3d camera: FAIL ", b)
@@ -89,10 +95,36 @@ func _rates() -> void:
 		_bad.append("the eye depends on the frame rate: %s" % [ends])
 
 
-func _px(view: Transform3D, fov: float, p: Vector3) -> Vector2:
+## Everything a player has to see, from every place they can stand, at both ends.
+func _follow() -> void:
+	var smallest := INF
+	for end: float in [1.0, -1.0]:
+		for x: float in [-4.4, -2.0, 0.0, 2.0, 4.4]:
+			for z: float in [1.0, 3.0, 6.0, 8.0, 9.6]:
+				var cam := Follow.new()
+				cam.end = end
+				var me := Vector3(x, 0.0, z * end)
+				for ball: Vector3 in [Vector3(-3.0, 1.0, -6.0 * end), Vector3(3.0, 5.5, 0.0), Vector3(x, 0.8, z * end)]:
+					cam.cut()
+					cam.step(0.0, me, ball)
+					var view := cam.transform()
+					var seen := {"your feet": me, "your head": me + Vector3.UP * 1.8, "the ball": ball,
+						"the far left corner": Vector3(-5.0, 0.0, -9.5 * end), "the far right corner": Vector3(5.0, 0.0, -9.5 * end)}
+					for what: String in seen:
+						var at := _px(view, cam.fov(), seen[what], PHONE)
+						if at.x < EDGE.x or at.x > PHONE.x - EDGE.x or at.y < EDGE.y or at.y > PHONE.y - EDGE.y:
+							_bad.append("from (%.1f, %.1f) with the ball at %s, %s is at %s of %s" % [me.x, me.z, ball, what, at, PHONE])
+					var rival := Vector3(0.0, 0.0, -6.0 * end)
+					smallest = minf(smallest, _px(view, cam.fov(), rival, PHONE).y - _px(view, cam.fov(), rival + Vector3.UP * 1.8, PHONE).y)
+	print("padel3d camera: a rival at the back is at least %.1f of %.0f px tall" % [smallest, PHONE.y])
+	if smallest < RIVAL_PX:
+		_bad.append("the rivals are too small (%.1f px, at least %.0f)" % [smallest, RIVAL_PX])
+
+
+func _px(view: Transform3D, fov: float, p: Vector3, screen := SCREEN) -> Vector2:
 	var v := view.affine_inverse() * p
-	var f := SCREEN.y * 0.5 / tan(deg_to_rad(fov) * 0.5)
-	return SCREEN * 0.5 + Vector2(v.x, -v.y) * f / -v.z
+	var f := screen.y * 0.5 / tan(deg_to_rad(fov) * 0.5)
+	return screen * 0.5 + Vector2(v.x, -v.y) * f / -v.z
 
 
 func _replay(file: String, view: Follow.View) -> void:

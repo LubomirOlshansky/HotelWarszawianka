@@ -1,0 +1,66 @@
+{
+	"_about": "Foto Wesele (wedding.gd, wedding_convoy.gd; docs/design/wedding-quest.md): the quest's stops, who stands in the pictures, the pay and the convoy's two legs. `stops`: `by` how the player gets there (road, lanes along `way`, or a leg), `end` what closes it (photo, rope), `car` and `yaw` (degrees) where the car stands (none: the leg's grid, or behind the parked leader), `couple` where they pose, `look` the camera's yaw there, `view` its height (m), `raise` its middle over the ground, `pitch` its angle over the ground, `feet` a step's height, `waiting` they wait for the car. `party`: `from` whose car they get out of, `at` [right, towards the camera] of the couple's place, `turn` 0 faces the camera, 90 right; a stop's `spots` say it anew for a narrow place, its `extras` are more of them (`hidden`: only when `play` shows them). `play`: what everybody does in the picture's round of 6 s, keys of [second, right, towards the camera, turn, pose, up, lean]: the kiss at 2.2-3.9, the mishap at 4.2-5.6 (wedding_shoot.gd); `sound` is heard in it, [sfx.gd name, second]. `pay`: `framed` for every picture of the kiss. Points are map metres [x, z], never edge or node ids, which move with a re-bake. `from`: where the player's car stands at the start; `to`: the junction the leg's roads lead to; `stop`: where Krzychu parks; `streets`: the named streets of the way, in order, which check_wedding.gd holds the way to; `length`: road metres from `from` to `stop`.",
+	"stops": [
+		{"id": "zamkowy", "by": "road", "end": "photo", "car": [-726, -1449.5], "yaw": 56, "couple": [-722, -1456.5], "look": 10, "pitch": 22, "view": 13, "raise": 4.4, "feet": 0.6, "waiting": true,
+			"away": ["best_man", "guest1", "guest2", "guest3"],
+			"play": {
+				"bride": [[0, -0.42, 0, 0], [1.7, -0.42, 0, 0], [2.2, -0.3, 0, 90, "", 0, -6], [3.8, -0.3, 0, 90, "", 0, -6], [4.2, -0.42, 0, 20], [5.5, -0.42, 0, 20]],
+				"groom": [[0, 0.45, 0, 0, "stand"], [1.7, 0.45, 0, 0, "stand"], [2.2, 0.36, 0, -90, "stand", 0, -10], [3.8, 0.36, 0, -90, "stand", 0, -10], [4.2, 0.45, 0, -30, "up"], [5.5, 0.45, 0, 0, "stand"]],
+				"bozenka": [[0, -2.6, -0.8, 60, "stand"], [3.5, -2.6, -0.8, 90, "walk"], [4.2, 0.6, 1.1, 0, "up"], [4.6, 0.6, 1.1, 0, "up", 0.25], [5.0, 0.6, 1.1, 0, "up"], [5.5, 0.4, 1.1, -90, "walk"]]}},
+		{"id": "rynek", "sound": ["ice_skid", 3.7], "by": "lanes", "end": "photo", "car": [-777.5, -1736.3], "yaw": 20, "couple": [-784.3, -1744.3], "look": 76, "pitch": 25, "view": 19, "raise": 7.9, "waiting": false,
+			"away": ["best_man", "guest1", "guest2", "guest3"],
+			"spots": {"bozenka": {"at": [1.5, -1.1], "turn": -30}},
+			"extras": [{"who": "veil", "thing": "veil", "size": 0.7, "hidden": true, "from": "place", "at": [-0.6, 0], "turn": 90},
+				{"who": "skater", "hidden": true, "from": "place", "paint": "#2f6b4f", "trousers": 0.2, "at": [-1.4, -4.5], "turn": 0}],
+			"play": {
+				"bride": [[0, -0.42, 0, 0], [1.7, -0.42, 0, 0], [2.2, -0.3, 0, 90, "", 0, -6], [3.8, -0.3, 0, 90, "", 0, -6], [4.2, -0.42, 0, 20], [5.5, -0.42, 0, 20]],
+				"groom": [[0, 0.45, 0, 0, "stand"], [1.7, 0.45, 0, 0, "stand"], [2.2, 0.36, 0, -90, "stand", 0, -10], [3.8, 0.36, 0, -90, "stand", 0, -10], [4.1, 0.45, 0, 150, "up"], [4.4, 1.7, 0.3, 80, "down"], [5.2, 1.7, 0.3, 80, "down"], [5.5, 1.3, 0, -90, "walk"]],
+				"veil": [[0, -0.42, 0, 90, "gone"], [1.95, -0.42, 0, 90, "", 0, 0], [2.2, -0.75, 0, 90, "", 0.55, -24], [2.6, -0.85, 0, 98, "", 0.6, -36], [3.0, -0.75, 0, 84, "", 0.55, -24], [3.4, -0.85, 0, 98, "", 0.6, -36], [3.8, -0.75, 0, 90, "", 0.55, -26], [4.0, -0.42, 0, 90, "gone"]],
+				"skater": [[0, -1.4, -4.5, 0, "gone"], [3.6, -1.4, -4.5, 10, "leap", 0.9], [4.1, 0.3, -1.0, 25, "up"], [4.5, 0.6, 1.2, 20, "up", 0, 25], [5.2, 0.8, 1.8, 30, "up", 0, 25], [5.6, 1.6, 4.2, 40, "gone"]]},
+			"way": [[-732.8, -1449.2], [-739.2, -1455.8], [-739.2, -1463.2], [-733.8, -1468.8], [-729.2, -1475.8], [-729.2, -1514.2], [-727, -1521], [-721.8, -1524.5], [-714, -1532], [-701.2, -1547.8], [-696.2, -1553.2], [-696.2, -1562.2], [-708.8, -1576.2], [-727.2, -1599.2], [-729.8, -1608.2], [-742.5, -1621.7], [-766.8, -1644.8], [-788.2, -1670.2], [-798.8, -1680.8], [-800.2, -1687.8], [-799.2, -1709.8], [-791.8, -1717.8], [-788.2, -1718.8], [-781.8, -1725.2], [-777.5, -1732.2], [-777.5, -1736.3]]},
+		{"id": "brama", "by": "lanes", "end": "rope",
+			"way": [[-777.5, -1732.2], [-781.8, -1725.2], [-788.2, -1718.8], [-791.8, -1717.8], [-798.5, -1710.5], [-800.2, -1695.2], [-799.2, -1677.8], [-823.2, -1654.8], [-831.2, -1654.8], [-853.8, -1676.5], [-870.8, -1692.2], [-897.8, -1721.8], [-902.2, -1721.8], [-907.8, -1717], [-911.2, -1716.8], [-915.2, -1712.8], [-916.2, -1709.8], [-933.2, -1693.8], [-957.5, -1674.8], [-962.8, -1670.2], [-971.2, -1667.8], [-979.2, -1665.8], [-991, -1666.3]]},
+		{"id": "karowa", "sound": ["pigeons", 3.7], "by": "convoy1", "end": "photo", "couple": [-323, -919.5], "look": 216, "pitch": 20, "view": 12, "raise": 4.6, "waiting": false,
+			"extras": [{"who": "pigeon1", "thing": "pigeon", "size": 1.5, "hidden": true, "from": "place", "at": [4, -3], "turn": -60},
+				{"who": "pigeon2", "thing": "pigeon", "size": 1.5, "hidden": true, "from": "place", "at": [-4, -4], "turn": 60}],
+			"play": {
+				"bride": [[0, -0.42, 0, 0], [1.7, -0.42, 0, 0], [2.2, 0.85, 0.35, 90, "", 1.95, 80], [3.8, 0.85, 0.35, 90, "", 1.95, 80], [4.2, -0.5, 0, 0], [5.5, -0.42, 0, 20, "", 0, 10]],
+				"groom": [[0, 0.45, 0, 0, "stand"], [1.5, 0.45, 0, -90, "stand"], [2.1, 0, -0.05, 0, "up"], [3.8, 0, -0.05, 0, "up"], [4.2, 0.6, 0, 0, "up"], [5.5, 0.45, 0, 0, "stand"]],
+				"pigeon1": [[0, 4, -3, -60, "gone"], [3.6, 4, -3, -60, "", 4.5, 0], [4.25, 0.6, 0, -20, "", 1.78, 0], [5.4, 0.6, 0, 20, "", 1.78, 0], [5.95, 4, -4, 140, "gone", 4.5, 0]],
+				"pigeon2": [[0, -4, -4, 60, "gone"], [3.7, -4, -4, 60, "", 5, 0], [4.35, -0.5, 0, 20, "", 1.78, 0], [5.3, -0.5, 0, -20, "", 1.78, 0], [5.95, -4, -4, -140, "gone", 5, 0]]}},
+		{"id": "most", "sound": ["wind_gust", 3.8], "by": "convoy2", "end": "photo", "couple": [693.4, -866.4], "look": 215.3, "pitch": 19, "view": 13, "raise": 3.8, "waiting": false,
+			"spots": {"bozenka": {"at": [-1.9, -0.2], "turn": 20}, "best_man": {"at": [1.5, -0.4], "turn": -20}, "guest1": {"at": [2.15, 0.1], "turn": -25},
+				"guest2": {"at": [-2.8, 0.2], "turn": 25}, "guest3": {"at": [-3.5, 0], "turn": 30}},
+			"play": {
+				"bride": [[0, -0.42, 0, 0], [1.7, -0.42, 0, 0], [2.2, -0.3, 0, 90, "", 0, -6], [3.8, -0.3, 0, 90, "", 0, -6], [4.2, -0.42, 0, 20], [5.5, -0.42, 0, 20]],
+				"groom": [[0, 0.45, 0, 0, "stand"], [1.7, 0.45, 0, 0, "stand"], [2.2, 0.36, 0, -90, "stand", 0, -10], [3.8, 0.36, 0, -90, "stand", 0, -10], [4.2, 0.45, 0, -30, "up"], [5.5, 0.45, 0, 0, "stand"]],
+				"bozenka": [[0, -1.9, -0.2, 20, "stand"], [3.7, -1.9, -0.2, 20, "up"], [4.3, -1.5, 0.6, 90, "up"], [5.2, -1.5, 0.6, 90, "up"], [5.5, -1.2, 0.4, -120, "walk"]],
+				"hat": [[0, -1.9, -0.2, 20], [3.7, -1.9, -0.2, 20], [4.2, 0.45, -1.45, 0, "", 1.1, -75], [5.2, 0.45, -1.45, 0, "", 1.1, -75], [5.55, 3.5, -2, 180, "gone", 3, -75]]}}
+	],
+	"party": [
+		{"who": "bride", "thing": "bride", "from": "car", "at": [-0.42, 0], "turn": 0},
+		{"who": "groom", "from": "car", "paint": "#1d1e21", "trousers": 0.4, "at": [0.45, 0], "turn": 0},
+		{"who": "bozenka", "from": "place", "paint": "#ff2f92", "trousers": 0.6, "size": 1.08, "at": [-2.6, -0.8], "turn": 60},
+		{"who": "best_man", "from": "lead", "paint": "#2f6fb5", "trousers": 0.1, "at": [2.0, -0.9], "turn": -20},
+		{"who": "guest1", "from": "lead", "paint": "#c8503c", "trousers": 0.3, "at": [-1.9, -1.1], "turn": 20},
+		{"who": "guest2", "from": "lead", "paint": "#e0b040", "trousers": 0.1, "at": [3.0, -0.3], "turn": -35},
+		{"who": "guest3", "from": "lead", "paint": "#6a8f5a", "trousers": 0.4, "at": [1.2, -1.7], "turn": 0}
+	],
+	"pay": {"base": 200, "ribbon": 40, "framed": 20, "respect": 40},
+	"legs": {
+		"convoy1": {
+			"from": [-991, -1666],
+			"to": [-298.5, -928.1],
+			"stop": [-333, -932],
+			"streets": ["Podwale", "Długa", "Miodowa", "Aleja „Solidarności”", "Nowy Zjazd", "Dobra", "Karowa"],
+			"length": 2347
+		},
+		"convoy2": {
+			"from": [-326, -913],
+			"to": [875.1, -990.5],
+			"stop": [700, -867],
+			"streets": ["Karowa", "Dobra", "Lipowa", "Wybrzeże Kościuszkowskie", "Most Świętokrzyski"],
+			"length": 1652
+		}
+	}
+}

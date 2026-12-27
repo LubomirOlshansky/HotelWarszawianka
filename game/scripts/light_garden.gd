@@ -34,11 +34,6 @@ const Models := preload("res://scripts/models.gd")
 const LIT := Models.LIT_SIGN
 const FIXED := Models.FIXED
 
-## The alley from the kiosk (its deck faces this walk) to the fountain's link path (OSM walk).
-const ALLEY := [Vector2(-1407.9, 29.0), Vector2(-1404.9, 23.8), Vector2(-1398.7, 17.6), Vector2(-1394.0, 13.9),
-		Vector2(-1388.9, 10.8), Vector2(-1383.4, 8.3), Vector2(-1377.9, 6.3), Vector2(-1372.1, 5.0),
-		Vector2(-1364.5, 3.9), Vector2(-1346.6, 2.7), Vector2(-1339.3, 1.6), Vector2(-1332.0, -0.2),
-		Vector2(-1326.2, -2.2), Vector2(-1320.5, -4.6), Vector2(-1310.5, -8.5)]
 ## The arches' feet either side of the walk (F's red line on the aerial, 2026-11-16: from the kiosk the
 ## walk first passes the dandelions, and from the fountain's longitude on the bell-flower arches stand
 ## over it, to the east end by the sundial; placed clear of tree trunks, lamps, benches and side paths).

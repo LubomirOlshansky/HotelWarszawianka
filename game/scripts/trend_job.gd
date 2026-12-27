@@ -712,6 +712,22 @@ func offer_places() -> Array:
 	return out
 
 
+## PLAY NOW's START at one of `offer_places` (play_start.gd): its request at once, without waiting for `_look`.
+func offer_at(group: String, at: Vector2) -> bool:
+	match group:
+		"mlask":
+			_cool[-3] = _played + ML_COOL
+			return offer_mlask()
+		"drop":
+			_cool[-1] = _played + SLOT_COOL
+			return offer_drop()
+	var i: int = life.slot_doors.find(at) if life != null else -1
+	if i < 0:
+		return false
+	_cool[i] = _played + SLOT_COOL
+	return offer(i)
+
+
 ## The request at slot `i` (--trend-job too). False if no door fits. As every `offer_…` here: never
 ## during a run; one called while a call or a request of this job is still up takes its place, as
 ## before the kit (a test flag asks 1.5 s into the game, when the job may have asked by itself).
@@ -1647,7 +1663,7 @@ func _begin() -> void:
 	elif _is_ml():
 		hud.toast("Mlask: na wynos dla Kebabula", "Smack: a takeaway for Kebabulo")
 	elif _is_dz():
-		hud.toast("Dżemini: kebab dla Kebabula, Świętokrzyska", "Dżemini: a kebab for Kebabulo, on Świętokrzyska")
+		hud.toast("Kebab dla Kebabula, Świętokrzyska", "A kebab for Kebabulo, Świętokrzyska")
 	elif _is_drop():
 		hud.toast("Limitka: stań w kolejce po pudełko", "Limited drop: join the queue for a box")
 	elif _is_cz():
@@ -1691,15 +1707,15 @@ func _pickup_tick(dt: float) -> void:
 			_beacon.waving = true
 			_beacon.place(order["door_ring"], ARRIVE - 0.5)
 			if _is_ml():
-				hud.toast("Kolejka przepuszcza: to dla Kebabula! Wieź, póki ciepłe", "The queue lets you through: it's for Kebabulo! Bring it warm")
+				hud.toast("Dla Kebabula! Wieź, póki ciepłe", "For Kebabulo! Bring it warm")
 			elif _is_dz():
-				hud.toast("Agent: „Na pewno kebab? Mogę też napisać o nim wiersz.”", "The agent: \"Sure about the kebab? I can also write a poem about it.\"")
+				hud.toast("Agent: „Kebab? Mogę napisać o nim wiersz.”", "Agent: \"A kebab? I can write it a poem.\"")
 			elif _is_cz():
-				hud.toast("Jest! Na kort, grają bez ciebie", "Got them! To the court, they're starting without you")
+				hud.toast("Jest! Na kort, grają bez ciebie", "Got them! To the court, they've started")
 			elif is_drop:
 				hud.toast("Ostatnie pudełko! Zanim się roztopi", "The last box! Before it melts")
 			else:
-				hud.toast("Odbiór na aplikację: kolejka przepuszcza kuriera", "App pickup: the queue lets the courier through")
+				hud.toast("Kolejka przepuszcza kuriera", "The queue lets the courier through")
 			if log_on:
 				print("trend job: picked up at slot %d, %.0f m by road to go" % [int(order["slot"]) + 1, order["road"]])
 			return
@@ -1878,8 +1894,7 @@ func _start_match() -> void:
 				"seed": int(order.get("seed", done)), "hour": float(hour_now.call()) if hour_now.is_valid() else 12.0,
 				"on_game": _padel_game, "indoor": _at_palety(), "story": not _at_palety() and _padel_story()}
 		# The result screen says what the match is worth, by the same sum `_end_match` banks.
-		var flew := bool(order.get("flew", false))
-		info["reward"] = func(us: int, them: int) -> Dictionary: return match_pay(arcade_tier(us, them), flew)
+		info["reward"] = func(us: int, them: int) -> Dictionary: return visit_pay(arcade_tier(us, them))
 		var nid := handoff_id() if run_story == "padel" else ""
 		if nid != "":
 			info["next"] = QuestBook.StoryArc.chapter(nid).get("friend", ["", ""])
@@ -1963,7 +1978,8 @@ func arcade_done(g_us: int, g_them: int, stats: Dictionary) -> void:
 		# result, the chapter stays open for a manual callback.
 		if log_on:
 			print("trend job: DESKA arcade match left at games %d:%d, nothing paid" % [g_us, g_them])
-		_fail(PADEL_LEFT, "quit")
+		# Only Kuba's chapter waits in STORY; any other match is simply there next time.
+		_fail(PADEL_LEFT if run_story == "padel" or dialogue == null else _padel_words("back"), "quit")
 		return
 	var tier := arcade_tier(g_us, g_them)
 	order["won"] = tier
@@ -2021,19 +2037,29 @@ func _match_answer(index: int) -> void:
 	_end_match()
 
 
-## The match's end: the call's pay (on time) and the match's, the score on a card.
+## What the whole visit pays for a match of this tier: the call's pay (on time) and the match's. The court's own
+## result card shows this sum, the same one that is banked.
+func visit_pay(won: int) -> Dictionary:
+	var r := cz_pay(float(order["road"]), true)
+	if bool(order.get("late", false)):
+		r["zl"] = int(r["zl"]) - int(r["tip"])  # late: the friends waited, the tip is gone
+		r["tip"] = 0
+	var m := match_pay(won, bool(order["flew"]))
+	r["points"] = int(m["zl"])
+	r["zl"] = int(r["zl"]) + int(m["zl"])
+	r["respect"] = int(r["respect"]) + int(m["respect"])
+	return r
+
+
+## The match's end: the visit's pay, the score on a card.
 func _end_match() -> void:
 	order["stage"] = "done"
 	var won: int = order["won"]
 	var flew := bool(order["flew"])
 	result = Result.GOLD if won >= 2 else Result.SILVER  # Kuba's chapter: a won match is gold, a lost one silver
-	var r := cz_pay(float(order["road"]), true)
-	if bool(order.get("late", false)):
-		r["zl"] = int(r["zl"]) - int(r["tip"])  # late: the friends waited, the tip is gone
-		r["tip"] = 0
-	var m := match_pay(won, flew)
-	var zl := int(r["zl"]) + int(m["zl"])
-	var respect := int(r["respect"]) + int(m["respect"])
+	var r := visit_pay(won)
+	var zl := int(r["zl"])
+	var respect := int(r["respect"])
 	pay_and_bank(zl, respect, "trend")  # paid: the chapter's result now, one write (S1-1, A03)
 	done += 1
 	var score: Array = order.get("score", MATCH_SCORES[won])
@@ -2042,8 +2068,8 @@ func _end_match() -> void:
 			["Wygrane w tie-breaku! %s stuka gipsem w ławkę." % order["hurt"], "Won in the tie-break! %s bangs the cast on the bench." % order["hurt"]],
 			["Wygrane! Bluza klubowa twoja. Od poniedziałku grasz z nami na stałe.", "We won! The club hoodie is yours. From Monday you're our regular fourth."]][won]
 	_t = 0.0
-	var body := ["%s\n„%s” · %s\n+%d zł (napiwek %d zł, punkty %d zł), +%d szacunku" % [order["said"], line[0], order["customer"], zl, int(r["tip"]), int(m["zl"]), respect],
-			"%s\n\"%s\"\n+%d zł (tip %d zł, points %d zł), +%d respect" % [order["said_en"], line[1], zl, int(r["tip"]), int(m["zl"]), respect]]
+	var body := ["%s\n„%s” · %s\n+%d zł (napiwek %d zł, punkty %d zł), +%d szacunku" % [order["said"], line[0], order["customer"], zl, int(r["tip"]), int(r["points"]), respect],
+			"%s\n\"%s\"\n+%d zł (tip %d zł, points %d zł), +%d respect" % [order["said_en"], line[1], zl, int(r["tip"]), int(r["points"]), respect]]
 	# The story's handoff (build 20 plan T2, F's B20-37): won or lost, the chapter counts, and the card
 	# says what comes next with one GRAJ that starts it (since 2026-12-10 Aga's chair race at 18:00).
 	var nid := handoff_id() if run_story == "padel" else ""
@@ -2058,7 +2084,7 @@ func _end_match() -> void:
 	show_card(["PADEL · %s · +%d zł" % [score[0], zl], "Padel · %s · +%d zł" % [score[1], zl]], body, buttons,
 			HANDOFF_LIFE if nid != "" else RESULT_LIFE)
 	print("trend job: DESKA match %d/%d (%s), %s: +%d zł (base %d, tip %d, points %d), +%d respect" % [won, DESKI_POINTS, score[1],
-			"landed by helicopter" if flew else "by car", zl, int(r["base"]), int(r["tip"]), int(m["zl"]), respect])
+			"landed by helicopter" if flew else "by car", zl, int(r["base"]), int(r["tip"]), int(r["points"]), respect])
 
 
 func _arrive_drop() -> void:
@@ -2303,7 +2329,7 @@ func _accept_kawa() -> void:
 	_beacon.recolour(CoffeeRun.COLOUR)
 	_beacon.waving = true
 	_beacon.place(order["door_ring"], ARRIVE - 0.5)
-	hud.toast("Kawowy rajd: jedź do stacji ROWERILO przy Elektrowni", "Coffee run: drive to the ROWERILO dock by Elektrownia")
+	hud.toast("Po rower: ROWERILO, Elektrownia", "Get a bike: ROWERILO, Elektrownia")
 	if log_on:
 		print("trend job: coffee run accepted")
 
@@ -2380,7 +2406,7 @@ func _kawa_take_bike() -> void:
 	_clock = 0.0
 	_line_t = 0.0
 	_kawa_joke_t = 0.0
-	hud.toast("Rower z ROWERILO! Zuzia czeka w KROPCE.", "A ROWERILO bike! Zuzia's waiting at KROPKA.")
+	hud.toast("Rower z ROWERILO! Zuzia czeka w KROPCE.", "Got a bike! Zuzia's waiting at KROPKA.")
 	if log_on:
 		print("trend job: coffee run: on the bike at the dock")
 
@@ -2402,13 +2428,12 @@ func _kawa_stamp() -> void:
 	var own: bool = wallet.spend(price)
 	if own:
 		order["paid"] = int(order["paid"]) + price
-	var drink: Array = st["drink"]
 	var line: Array = st["line"]
 	# The stamp and the bill in the toast; the café's joke on the status line after it, for
 	# CoffeeRun.JOKE_HOLD s, where it stays put while the player rides on (F 2026-11-08).
-	hud.toast("Pieczątka %s! %s, %s: %s" % [CoffeeRun.stamps(i + 1), st["name"], drink[0],
+	hud.toast("%d/%d %s · %s" % [i + 1, CoffeeRun.STOPS.size(), st["name"],
 			("-%d zł" % price) if own else "na koszt Zuzi"],
-			"Stamp %s! %s, %s: %s" % [CoffeeRun.stamps(i + 1), st["name"], drink[1],
+			"%d/%d %s · %s" % [i + 1, CoffeeRun.STOPS.size(), st["name"],
 			("-%d zł" % price) if own else "Zuzia's treat"])
 	_kawa_joke = line
 	_kawa_joke_t = CoffeeRun.JOKE_HOLD

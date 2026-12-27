@@ -59,6 +59,22 @@ const TYRE_FULL := 28.0
 const TYRE_CAP := 0.45
 const TYRE_WET_CAP := 0.7
 const TYRE_PITCH_TOP := 1.0
+## Snow (car.gd `snow`; the winter plan v2, part B, Astra 6.3): no new loop, the wet one played lower
+## (SNOW_PITCH) is the tyres on snow. A soft texture whenever the car rolls (SNOW_ROLL, full by
+## SNOW_ROLL_V m/s; the plan's 0.06 was under 0.2 dB of the whole mix, not heard) takes the place of the
+## asphalt's roar, which loses SNOW_MUFFLE of its level, so snow is a different sound and not a louder one;
+## a scrub comes as the tail steps out (SNOW_SCRUB, between SNOW_SLIP.x and .y m/s of sideways slide); both
+## stay under TYRE_WET_CAP with the rain's. The slide's squeal loses SNOW_HUSH of its level (rubber doesn't
+## sing on snow; the hard brake's floor stays), and wheels spinning at a launch (car.gd `spin`) rev the
+## engine by up to SNOW_REV.
+const SNOW_PITCH := 0.75
+const SNOW_ROLL := 0.2
+const SNOW_ROLL_V := 14.0
+const SNOW_MUFFLE := 0.5
+const SNOW_SCRUB := 0.2
+const SNOW_SLIP := Vector2(1.8, 4.2)
+const SNOW_HUSH := 0.35
+const SNOW_REV := 0.08
 ## Bus levels (dB). The radio player sits at -9 dB on Music (radio.gd).
 ## Voice sits where the spoken clips sat when they were on SFX, so they sound as before.
 ## Scene (fix 4, 2026-12-10) carries a scene's own sounds while the world is held (`scene_hold`: the
@@ -79,8 +95,13 @@ const DUCKS := {
 	# Smolna's own loops (club.gd) and the padel court's music (padel_match.gd): the radio is off.
 	"club": ["radio", -60.0, 0.0, 0.0],
 	"padel": ["radio", -60.0, 0.0, 0.0],
+	# Mati's loudspeakers under the helicopter (speaker_lift.gd): his track instead of the radio.
+	"speakers": ["radio", -60.0, 0.15, 1.5],
 	# Park Fontann's evening show (park_fontann.gd): its own track plays from the screen, the radio off.
 	"fountain_show": ["radio", -60.0, 0.5, 1.5],
+	# The night tour's five seconds of silence (tour.gd "hush"): no music and hardly an engine, so the rain is heard.
+	"hush": ["radio", -60.0, 0.8, 2.0],
+	"hush_sfx": ["SFX", -30.0, 0.8, 1.5],
 	# The host's greeting on a launch (greeting_clips.gd) and the opening line over the flyover
 	# (opening_audio.gd): the radio is a quiet bed under the voice, then swells back.
 	"greeting": ["radio", -16.0, 0.5, 2.5],
@@ -174,6 +195,8 @@ const SHOTS := {
 	"frog_chime": -15.0, "scooter_clatter": -12.0,
 	# The night-buses loop (buses.gd, tools/make_sfx.py): the player's own horn.
 	"horn_player": -12.0,
+	# The zoo's horn (boar_rush.gd, tools/make_sfx.py): its two-tone horn.
+	"truck_horn": -9.0,
 	# v1.0 juice: the ting of a payment (money_pop.gd).
 	"coin": -11.0,
 	# Senatorek's arrival (lounge.gd): the revolving door and the lift's ding.
@@ -200,12 +223,20 @@ const SHOTS := {
 	# WYPIJ PIWKO, the ball's tock on the table, into a cup, round a rim (the win and the loss are the
 	# feedback set's, hud.gd `cue`).
 	"beer_pour": -9.0, "glass_clink": -13.0, "pong_bounce": -14.0, "pong_cup": -10.0, "pong_rim": -14.0,
-	# Za deckami (decks_match.gd, tools/add_sfx.py from ElevenLabs takes, 2026-11-26): Smoła's crowd
-	# cheering a clean hand-over and a hot phrase, its short "eee" at a gallop, and the record's
-	# spin-back when the DJ takes the decks back (over the two decks' music, so a little louder).
-	"crowd_cheer": -8.0, "crowd_eee": -9.0, "vinyl_spinback": -8.0,
+	# Smoła's crowd cheering and its short "eee" (tools/add_sfx.py from ElevenLabs takes, 2026-11-26): the
+	# drops of Do świtu, the night meet, the wedding, the stadium.
+	"crowd_cheer": -8.0, "crowd_eee": -9.0,
+	# Do świtu (dawn_match.gd, tools/make_sfx.py): the blade through a vampire, through nothing and off a
+	# big one, a bite, a turn of the sun's crank and the light coming in, all over the track.
+	"blade_slash": -7.0, "blade_whiff": -13.0, "blade_clang": -10.0, "vamp_bite": -6.0, "sun_crank": -10.0, "sun_blast": -4.0,
 	# The arcade pass (boat_race.gd, tools/make_sfx.py): a slap of spray off the hull, a duck's quack.
 	"boat_spray": -10.0, "quack": -12.0,
+	# The wedding quest (wedding.gd, tools/add_sfx.py from ElevenLabs takes, 2026-12-24): the guests' "Gorzko!", their
+	# cheer at a kiss and laugh at an outtake, the neighbours' accordion at the brama and at the album; a skater who
+	# can't stop on the Rynek, the gust that takes Aunt Bożenka's hat.
+	"wedding_gorzko": -9.0, "wedding_cheer": -9.0, "wedding_laugh": -11.0, "wedding_accordion": -11.0, "ice_skid": -7.0, "wind_gust": -7.0,
+	# The people behind the fences of the rally stage when a car goes by sideways (rally.gd; from the Karowa reel).
+	"rally_cheer": -7.0,
 	"boat_gate_tick": -13.0, "boat_charge_ready": -11.0, "boat_pass_whoosh": -10.0,
 }
 ## Loop 3g-2: the siren loop (one positional voice) and its level there.
@@ -236,7 +267,7 @@ const SHOT_RULES := {
 	"jar_break": [HIGH, 1, 0.05], "jar_clink": [LOW, 1, 0.08], "scooter_clatter": [NORMAL, 1, 0.06],
 	"police_whoop": [HIGH, 1, 0.0], "megaphone": [HIGH, 1, 0.0], "whistle": [NORMAL, 1, 0.03], "stamp": [NORMAL, 1, 0.0],
 	"scribble": [LOW, 1, 0.0], "clank": [NORMAL, 1, 0.04],
-	"coin": [NORMAL, 2, 0.0], "horn_player": [NORMAL, 1, 0.0], "nitro_whoosh": [NORMAL, 1, 0.04],
+	"coin": [NORMAL, 2, 0.0], "horn_player": [NORMAL, 1, 0.0], "truck_horn": [NORMAL, 1, 0.0], "nitro_whoosh": [NORMAL, 1, 0.04],
 	"door_swish": [NORMAL, 1, 0.0], "lift_ding": [NORMAL, 1, 0.0],
 	"birds_a": [LOW, 1, 0.06], "birds_b": [LOW, 1, 0.06], "siren_far": [LOW, 1, 0.0], "dog_far": [LOW, 1, 0.08],
 	"horn": [NORMAL, 2, 0.05], "horn_double": [NORMAL, 2, 0.05], "pigeons": [NORMAL, 1, 0.06],
@@ -251,13 +282,21 @@ const SHOT_RULES := {
 	"smash_car": [NORMAL, 2, 0.06],
 	"beer_pour": [NORMAL, 1, 0.03], "glass_clink": [NORMAL, 1, 0.05], "pong_bounce": [NORMAL, 2, 0.08],
 	"pong_cup": [HIGH, 1, 0.05], "pong_rim": [NORMAL, 1, 0.04],
-	"crowd_cheer": [NORMAL, 1, 0.04], "crowd_eee": [NORMAL, 1, 0.05], "vinyl_spinback": [HIGH, 1, 0.0],
+	"crowd_cheer": [NORMAL, 1, 0.04], "crowd_eee": [NORMAL, 1, 0.05],
+	"blade_slash": [HIGH, 2, 0.08], "blade_whiff": [NORMAL, 1, 0.1], "blade_clang": [HIGH, 1, 0.06], "vamp_bite": [HIGH, 1, 0.04],
+	"sun_crank": [NORMAL, 2, 0.06], "sun_blast": [HIGH, 1, 0.0],
 	"boat_spray": [LOW, 1, 0.08], "quack": [NORMAL, 1, 0.06],
+	"wedding_gorzko": [NORMAL, 1, 0.03], "wedding_cheer": [NORMAL, 1, 0.05], "wedding_laugh": [NORMAL, 1, 0.05],
+	"wedding_accordion": [NORMAL, 1, 0.0], "ice_skid": [NORMAL, 1, 0.05], "wind_gust": [NORMAL, 1, 0.05], "rally_cheer": [NORMAL, 1, 0.05],
 	"boat_gate_tick": [NORMAL, 1, 0.04], "boat_charge_ready": [NORMAL, 1, 0.12], "boat_pass_whoosh": [NORMAL, 1, 0.12],
 }
 ## A sound may have more than one take: `name.wav`, then `name_2.wav` up to `name_4.wav` beside
 ## it. A take is picked at random, never the same one twice running.
 const MAX_TAKES := 4
+## The hits heard many times in a row (F, 2026-12-24, the "machine gun effect"): each has MAX_TAKES
+## takes (tools/make_sfx.py TAKES) and plays this many dB louder or quieter each time.
+const LEVEL_SPREAD := {"smash_fence_metal": 1.5, "smash_fence_wood": 1.5, "smash_hedge": 1.5,
+	"smash_stone": 1.5, "crash": 1.5}
 ## The interface's sounds (Sfx.ui): name -> [file, dB on the SFX bus]. They play under the pause
 ## and before the city is built (the title), so they have their own players, one per sound.
 const UI := {
@@ -275,6 +314,9 @@ const UI := {
 	"win": ["res://audio/ui/win.wav", -5.5],
 	"fail": ["res://audio/ui/fail.wav", -10.5],
 	"tick": ["res://audio/ui/tick.wav", -9.0],
+	# The rave's police scene (rave_scene.gd, 2026-12-26) plays while the city's own sounds stand still.
+	"police_lamp": ["res://audio/rave/police_lamp.wav", -5.0],
+	"scene_cheer": ["res://audio/sfx/rally_cheer_2.wav", -6.0],
 	"step": ["res://audio/ui/step.wav", -10.5],
 	"offer": ["res://audio/ui/offer.wav", -11.5],
 	"ping": ["res://audio/ui/ping.wav", -12.0],
@@ -288,6 +330,11 @@ const UI := {
 	"voice_kemal": ["res://audio/ui/voice_kemal.wav", -15.0],
 	"voice_zbyszek": ["res://audio/ui/voice_zbyszek.wav", -15.0],
 	"voice_fan": ["res://audio/ui/voice_fan.wav", -16.0],
+	# Mirek's shutter and his ratchet (garage_roof.gd).
+	"ratchet": ["res://audio/ui/ratchet.wav", -10.0],
+	# Kemal's shop (kemal_scene.gd), where the city's own sounds stand still too: his knife, a boar.
+	"carve": ["res://audio/sfx/blade_whiff.wav", -17.0],
+	"boar": ["res://audio/sfx/boar_grunt.wav", -7.0],
 }
 ## Positional sounds: full level within UNIT metres of the listener, gone past REACH.
 const UNIT := 14.0
@@ -327,19 +374,21 @@ var _rpm := RPM_IDLE
 var _dip := 0.0
 var _last_v := 0.0
 var _load := 0.0
+## The engine's pitch for the wheels spinning on snow now (eased towards `snow_rev`).
+var _rev := 1.0
 ## The smoothed acceleration (m/s²) and how long the speed has been steady (s): the cruise's ease-off.
 var _acc := 0.0
 var _steady := 0.0
 var _rotor := 0.0
 var _lift_on := false
 var _pub_on := false
-var _hit_wait := 0.0
 var _horn_ready_at := 0.0
 var _last_npc_horn := -INF
 var _previous_npc_horn := -INF
 const TRAFFIC_BRAKE_GAP := 3.0
 var _traffic_brake_ready := 0.0
 ## Optional debug observer of each request and its admission/playback results.
+var _impact_voice := -1
 var census_horn: Callable
 ## Seconds until a tram bell may ring again anywhere (trams.gd already spaces each tram by 8 s).
 var _tram_bell_wait := 0.0
@@ -741,7 +790,6 @@ func _process(dt: float) -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	_t += dt
-	_hit_wait -= dt
 	_tram_bell_wait -= dt
 	_jar_wait -= dt
 	_soft_t = maxf(0.0, _soft_t - dt)
@@ -829,13 +877,26 @@ func _engine(dt: float, wet: float) -> void:
 	var note_v: Variant = car.get(&"engine_note")
 	var note: float = float(note_v) if note_v != null else 1.0
 	var lift := motor_pitch if mode == "boat" else 1.0
+	# The road's snow and the wheels' spin, in the car alone (a stand-in car may have neither).
+	var snow := 0.0
+	var spin := 0.0
+	if on:
+		var snow_v: Variant = car.get(&"snow")
+		snow = float(snow_v) if snow_v != null else 0.0
+		var spin_v: Variant = car.get(&"spin")
+		spin = float(spin_v) if spin_v != null else 0.0
+	_rev = lerpf(_rev, snow_rev(spin), 1.0 - exp(-10.0 * dt))
 	for k in 3:
-		_drive(names[k], level * sqrt(weights[k]), clampf(_rpm / ENGINE_RPM[k] * note, 0.5, 2.2) * lift, dt, 14.0)
+		_drive(names[k], level * sqrt(weights[k]), clampf(_rpm / ENGINE_RPM[k] * note * _rev, 0.5, 2.2) * lift, dt, 14.0)
 	var fast := clampf(v / TYRE_FULL, 0.0, 1.0)
 	var roll := tyre_levels(v, wet)
-	_drive("tyre_roll", roll.x * float(on), lerpf(0.75, TYRE_PITCH_TOP, fast), dt, 6.0)
-	_drive("tyre_wet", roll.y * float(on), lerpf(0.85, TYRE_PITCH_TOP, fast), dt, 6.0)
-	var slide := clampf((car.slip - 2.5) / 5.0, 0.0, 1.0)
+	_drive("tyre_roll", roll.x * (1.0 - SNOW_MUFFLE * snow) * float(on), lerpf(0.75, TYRE_PITCH_TOP, fast), dt, 6.0)
+	var wet_pitch := lerpf(0.85, TYRE_PITCH_TOP, fast)
+	var crunch := snow_level(v, snow, car.slip)
+	if crunch > 0.0:
+		wet_pitch = lerpf(wet_pitch, SNOW_PITCH, crunch / (crunch + roll.y))
+	_drive("tyre_wet", minf(roll.y + crunch, TYRE_WET_CAP) * float(on), wet_pitch, dt, 6.0)
+	var slide := clampf((car.slip - 2.5) / 5.0, 0.0, 1.0) * (1.0 - SNOW_HUSH * snow)
 	if car.brakes_on and car.forward_speed > 9.0:
 		slide = maxf(slide, 0.55 * clampf((v - 9.0) / 10.0, 0.0, 1.0))
 	slide *= (1.0 - 0.6 * wet) * float(on)
@@ -869,6 +930,19 @@ static func cruise_share(steady: float) -> float:
 static func tyre_levels(v: float, wet: float) -> Vector2:
 	var fast := clampf(v / TYRE_FULL, 0.0, 1.0)
 	return Vector2(pow(fast, 0.8) * (1.0 - 0.6 * wet) * TYRE_CAP, pow(fast, 0.9) * wet * TYRE_WET_CAP)
+
+
+## The tyres' level on snow (0..1, for the wet loop) at `v` m/s with `slip` m/s of sideways slide: the
+## rolling texture and the slide's scrub (see SNOW_PITCH); 0 on a road without snow or standing still.
+static func snow_level(v: float, snow: float, slip: float) -> float:
+	if snow <= 0.0:
+		return 0.0
+	return snow * (SNOW_ROLL * smoothstep(0.5, SNOW_ROLL_V, v) + SNOW_SCRUB * smoothstep(SNOW_SLIP.x, SNOW_SLIP.y, slip) * smoothstep(2.0, 5.0, v))
+
+
+## The engine's pitch for `spin` (car.gd, 0..1): 1, up to 1 + SNOW_REV at Realnie's full launch loss.
+static func snow_rev(spin: float) -> float:
+	return 1.0 + SNOW_REV * clampf(spin, 0.0, 1.0)
 
 
 ## The rpm a car whose top is `top` m/s turns at a steady `v` m/s in its gear (no launch, no dip).
@@ -951,10 +1025,6 @@ func pub_bed(on: bool) -> void:
 		release("pub")
 
 
-func pub_inside() -> bool:
-	return _pub_on
-
-
 ## Birds now and then by day (not in the rain); at night, rarely, a far siren or a dog.
 func _events(dt: float, daylight: float, raining: float) -> void:
 	_event_wait -= dt
@@ -979,31 +1049,19 @@ func engine_softened() -> bool:
 	return _soft_t > 0.0
 
 
-## The player's car hit something at `speed` m/s (car.gd, where the haptics are).
-func impact(collider: Object, speed: float) -> void:
-	if _hit_wait > 0.0:
+## Play the tick's chosen impact in the shared pool: `row` is its tier's collide_rules.gd FEEDBACK row
+## (passed by main.gd; title.gd loads this script before the first frame, so it must not reach
+## collide_rules.gd: check_boot). A fresh episode replaces the previous impact tail.
+func impact(row: Dictionary) -> void:
+	if row.get("sound", "") == "":
 		return
-	_hit_wait = 0.3
-	var gain := linear_to_db(clampf(speed / 12.0, 0.35, 1.0))
-	if not collider is AnimatableBody3D and _near_rail(car.global_position):
-		play("clang", gain)
-		if speed > 6.0:
-			play("thump_soft", gain - 4.0)
-		return
-	if speed < 5.0:
-		play("thump_soft", gain)
-	elif speed < 10.5:
-		play("thump_hard", gain)
-	else:
-		play("crash", gain)
+	if _impact_voice >= 0:
+		_pool2[_impact_voice].stop()
+	_impact_voice = play(row["sound"], row["db"], row["pitch"])
 
 
-## v1.0 juice: true near a guard rail (crash_fx.gd's sparks: metal throws more of them).
+## Identify guard rails for collision bodies without surface metadata.
 func near_rail(p: Vector3) -> bool:
-	return _near_rail(p)
-
-
-func _near_rail(p: Vector3) -> bool:
 	var c := Vector2i(floori(p.x / 4.0), floori(p.z / 4.0))
 	for dz in range(-1, 2):
 		for dx in range(-1, 2):
@@ -1173,25 +1231,42 @@ func _spread(n: String, pitch: float) -> float:
 	return pitch * (1.0 + _rng.randf_range(-w, w)) if w > 0.0 else pitch
 
 
+## A little louder or quieter each time (LEVEL_SPREAD), in dB; 0 for every other sound.
+func _loudness(n: String) -> float:
+	var w: float = LEVEL_SPREAD.get(n, 0.0)
+	return _rng.randf_range(-w, w) if w > 0.0 else 0.0
+
+
 ## A one-shot with no place (the player's own car, a cue): SHOTS name, dB on top of its level,
-## pitch, bus. The door every such sound goes through (pick_voice).
-func play(n: String, gain_db := 0.0, pitch := 1.0, bus := &"SFX") -> void:
+## pitch, bus. Returns the selected pool slot, or -1 when skipped.
+func play(n: String, gain_db := 0.0, pitch := 1.0, bus := &"SFX") -> int:
 	if not _known(n) or _silent:
-		return
+		return -1
 	for i in _pool2.size():
 		if not _pool2[i].playing:
 			_voice2[i] = ""
 	var i := pick_voice(_voice2, _started2, n)
 	if i < 0:
-		return
+		return -1
+	if i == _impact_voice:
+		_impact_voice = -1
 	var p := _pool2[i]
 	p.stream = _take(n)
 	p.bus = bus
-	p.volume_db = float(SHOTS[n]) + gain_db
+	p.volume_db = float(SHOTS[n]) + gain_db + _loudness(n)
 	p.pitch_scale = _spread(n, pitch)
-	p.play()
+	_start(p)
 	_voice2[i] = n
 	_started2[i] = _t
+	return i
+
+
+## Starts a one-shot's voice so that it sounds now, under the pause too (the coin of a payment while a card
+## is open). From Godot 4.8 on a pausable player that starts under the pause waits and sounds when the game
+## runs again, long after its moment; it also says it isn't playing, so its voice looks free.
+static func _start(voice: Node) -> void:
+	voice.process_mode = Node.PROCESS_MODE_ALWAYS if voice.get_tree().paused else Node.PROCESS_MODE_INHERIT
+	voice.play()
 
 
 ## A positional one-shot: skipped out of reach; a free voice, or the farthest busy
@@ -1206,11 +1281,11 @@ func _play3(n: String, at: Vector3, gain_db: float) -> bool:
 	var pick: AudioStreamPlayer3D = null
 	# Tiered stone cracks can overlap at the fence feedback cadence. Reuse a stone voice at its limit.
 	if n == "smash_stone":
-		var stream: AudioStream = _streams.get(n)
+		var takes: Array = _takes.get(n, [])  # any take counts, or four takes would mean eight voices
 		var limit: int = rule_of(n)[1]
 		var playing := 0
 		for p in _pool3:
-			if p.playing and p.stream == stream:
+			if p.playing and p.stream in takes:
 				playing += 1
 				if pick == null or p.get_playback_position() > pick.get_playback_position():
 					pick = p  # the oldest one
@@ -1234,9 +1309,9 @@ func _play3(n: String, at: Vector3, gain_db: float) -> bool:
 	pick.stop()
 	pick.stream = stream
 	pick.global_position = at
-	pick.volume_db = float(SHOTS[n]) + gain_db
+	pick.volume_db = float(SHOTS[n]) + gain_db + _loudness(n)
 	pick.pitch_scale = _spread(n, 1.0)
-	pick.play()
+	_start(pick)
 	return true
 
 
@@ -1373,24 +1448,27 @@ func scene_siren(at: Vector3) -> void:
 
 
 ## Road life (road_life.gd): the ambulance's siren at `at` (`fire`: the fire engine's wail
-## instead), a voice of its own (never the chase's or the crash scene's); Vector3.INF stops it.
+## instead; `patrol`: the police's two tones, for a chase of someone else), a voice of its own (never
+## the player's chase's or the crash scene's); Vector3.INF stops it.
 var _amb_voice: AudioStreamPlayer3D
 
 
-func ambulance_siren(at: Vector3, fire := false) -> void:
+func ambulance_siren(at: Vector3, fire := false, patrol := false) -> void:
 	if _silent or _pool3.is_empty():
 		return
-	var mine := [_streams.get(AMB_SIREN), _streams.get(FIRE_SIREN)]
+	# (Any one-shot may take a voice, and so may the other two police sirens with this same stream.)
+	var held := _amb_voice != null and _amb_voice != _siren_voice and _amb_voice != _scene_voice \
+			and _amb_voice.stream in [_streams.get(AMB_SIREN), _streams.get(FIRE_SIREN), _streams.get(SIREN)]
 	if at == Vector3.INF:
-		if _amb_voice != null and _amb_voice.stream in mine:
+		if held:
 			_amb_voice.stop()
 		_amb_voice = null
 		return
-	var want: AudioStream = mine[1] if fire else mine[0]
-	if _amb_voice == null or _amb_voice.stream != want:
+	var want: AudioStream = _streams.get(SIREN if patrol else FIRE_SIREN if fire else AMB_SIREN)
+	if not held or _amb_voice.stream != want:
 		var ear := focus + Vector3.UP * LISTENER_UP
 		var far := -1.0
-		if _amb_voice != null and _amb_voice.stream in mine:
+		if held:
 			_amb_voice.stop()
 		_amb_voice = null
 		for p in _pool3:

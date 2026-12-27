@@ -711,7 +711,6 @@ const EURO_R := 6.5        # the bow-fronts' radius (front photo: ~13 m pavilion
 const EURO_SEGS := 5       # facets per bow (a column on every joint)
 const EURO_PAV := 13.0     # each corner pavilion's reach along a front, from the corner
 const EURO_BAY := 3.6      # the window bays between the pavilions (11 on Krakowskie)
-const EURO_WING := 14.0    # the wings' depth round the courtyard
 const EURO_GF := 7.2       # the rusticated ground floor's top (LoD2: eaves ~20 m, roof storey ~25 m)
 const EURO_T1 := 12.4      # the first floor's top: the lower column tier's entablature
 const EURO_T2 := 13.4      # the second balcony, the upper tier's foot
@@ -726,13 +725,10 @@ const EUROPEJSKI_TRIM := Color("#f6f3ea")
 const EUROPEJSKI_SHADE := Color("#cfc8b8")
 const EUROPEJSKI_ROOF := Color("#4a8776")   # the roof storey: weathered teal-green copper (3D Tiles 2026-12-13; it was near-black)
 const EUROPEJSKI_LEAD := Color("#8d918e")
-const EUROPEJSKI_ZINC := Color("#66746f")  # the roof storey's top (F's aerial: green-grey)
-const EUROPEJSKI_COURT := Color("#a39d92")  # the courtyard (F's aerial: pale, paved and glazed)
 const EUROPEJSKI_GLASS := Color("#3a3f47")
 const EUROPEJSKI_SHOP := Color("#4a4036")
 const EUROPEJSKI_GOLD := Color(1.0, 0.8, 0.45)
 const EUROPEJSKI_WORD := "HOTEL EUROPEJSKI"
-const EUROPEJSKI_H := EURO_TOP  # the far skyline and the checks
 ## Courtyard bounds in the orthogonal frame rooted at NW corner (EURO_CORNERS[3]), +u east along
 ## the north front, +v south perpendicular to it (3D Tiles europejski_top.png 2026-12-11).
 const EURO_COURT_U0 := 16.0   # west inner wall (16 m inside Plac Piłsudskiego front)
@@ -2450,7 +2446,6 @@ const PREZ_AXIS := Vector2(-0.9089, 0.4170)
 ## Stone, roof and forecourt colours from the v2 parts table.
 const PREZ_WALL := Color("#efe9da")
 const PREZ_BASE := Color("#ddd6c4")
-const PREZ_ROOF := Color("#7d8a87")
 const PREZ_SLATE := Color("#7a7f84")  # mid grey, as the 3D Tiles views read it (Codex had #4a4e52, near black on the sheet)
 const PREZ_PAVILION_ROOF := Color("#6b7275")
 const PREZ_ARCH := Color("#4d4a42")

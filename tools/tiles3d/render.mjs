@@ -136,9 +136,12 @@ const launch = { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"
 if (process.env.CHROME) launch.executablePath = process.env.CHROME;
 const browser = await chromium.launch(launch);
 let failed = false;
+const bad = {};   // refused or failed requests, by status and host: they leave parts of a view coarse
 try {
 	const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
 	page.on("pageerror", (e) => console.error(`tiles3d_render: page: ${String(e.message).replaceAll(key, "KEY")}`));
+	page.on("response", (r) => { if (r.status() >= 400) { const u = new URL(r.url()); const k = `${r.status()} ${u.hostname}`; bad[k] = (bad[k] || 0) + 1; } });
+	page.on("requestfailed", (r) => { const k = `${r.failure()?.errorText} ${new URL(r.url()).hostname}`; bad[k] = (bad[k] || 0) + 1; });
 	// The key rides in the fragment, which browsers never send to the server.
 	await page.goto(`http://127.0.0.1:${port}/#${ion ? "ion" : "key"}=${encodeURIComponent(key)}`);
 	await page.waitForFunction(() => window.status_ && (window.status_.ready || window.status_.error), null, { timeout: 60000 });
@@ -213,6 +216,7 @@ try {
 		if (!res.settled) failed = true;
 	}
 } finally {
+	if (Object.keys(bad).length) console.warn(`tiles3d_render: failed requests: ${JSON.stringify(bad)}`);
 	await browser.close();
 	server.close();
 }

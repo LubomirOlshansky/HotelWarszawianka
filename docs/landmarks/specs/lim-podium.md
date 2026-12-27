@@ -26,7 +26,25 @@ The low block of Centrum LIM (1989) under the hotel tower, the long front on Ale
 | Upper floors (`outer`) | unnamed, 5-15 m, 5-9 m wider than the ground floor all round | 4.6-15 |
 | Plant screen (`louvre`) | unnamed, 15-18 m, west half, black | 15-18 |
 
-## 3. Facade, base to top (every face)
+3D check: /mnt/project-files/refs/centralna/ortho.jpg 2026-12-25 (no 3D view: Google's tiles are a blur round Centralna; the orthophoto shows the roofs from straight above)
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| Ground floor and upper floors | the map's parts | same outline, flat roof | match: unchanged |
+| Plant screen | west half, 15-18 m | black box on the west half | match: unchanged |
+| Roof plant | none | low rows of units, ducts and hatches over the whole roof | fixed: units in rows, one cell in three |
+
+## 3. Facade, base to top
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| north | Aleje Jerozolimskie | 180 | refs/jer/street/S_0567.jpg | yes | bands, gallery, arcade and signs |
+| east | Emilii Plater | 90 | refs/jer/street/S_0608.jpg | no | the same bands, the hotel's name |
+| west | aleja Jana Pawła II | 270 | none (the tiles are a blur, no street photo taken) | no | the same bands without tenants |
+| south | Nowogrodzka | 0 | none (service side) | no | the same bands without tenants |
+
+Every face, base to top:
+
 
 - 0-4.6 m: shop glass on the ground floor's outline (M_PAVILION, lit warm); round columns 0.9 m
   across about every 7.5 m, 1.1 m in from the bands' face, up to 10.6 m.
@@ -37,7 +55,8 @@ The low block of Centrum LIM (1989) under the hotel tower, the long front on Ale
 
 ## 4. Roof
 
-Flat at 15 m (#9a9c9c). On the west half the black louvred plant screen (15-18 m, the map's part)
+Flat at 15 m (#9a9c9c), with rows of low plant units, ducts and hatches on one cell in three
+(`_roof_plant`, 2026-12-25): from above the blank roof was the biggest plain thing by Centralna. On the west half the black louvred plant screen (15-18 m, the map's part)
 with a flat top (#5c5f62); two LED screens on legs (section 7).
 
 ## 5. Colour and material
@@ -45,9 +64,9 @@ with a flat top (#5c5f62); two LED screens on legs (section 7).
 | Part | Colour | Material code |
 | --- | --- | --- |
 | Panel bands | #d9d8d1 | M_STONE |
-| Shop glass, gallery glass | #8fa2a6, #7f989a | M_PAVILION (lit warm) |
+| Shop glass, gallery glass (teal by day, S_0567) | #8fa2a6, #4f8f8a | M_PAVILION (lit warm) |
 | Gallery tints | #8a5a72 pink, #5f7c74 green | M_LAMP, M_STONE |
-| Ribbon window | #1f262b | M_SKIN S_DARK |
+| Ribbon window | #2c6a67 | M_SKIN S_DARK |
 | Columns | #e4e2dc | M_STONE |
 | Plant screen | #1b1d20 | M_SKIN S_FINS |
 | Signs' marks, screens | their colours | M_LAMP |
@@ -82,10 +101,27 @@ and screens glow. The arcade, the pavement and the Dworzec Centralny tram platfo
 (main.gd `LIM_BUSY_*`, pedestrians.gd `add_busy`), and the two platforms get waiting crowds that
 never drop under 40 % even at night (crowds.gd `STOP_CENTRALNY`).
 
+## Night and hours
+
+Night check: /mnt/project-files/presidential-podium/refs/763d0cc9-IMG_7398.jpeg, F's night photos of 2026-11-06, family default
+
+Family: edge and crown, screens and shop glass
+
+Profile: public_dark
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| lobby | gallery and shop glass, the set-back floor and the arcade | warm, a pink stretch by the tower | dusk to dawn | M_PAVILION, M_LAMP |
+| letters | the signs and LED screens on the top band, roof, north face | their own colours | all night | M_LAMP |
+
+By day and in rain: teal glass between pale bands over the wet avenue, and rows of grey units on the roof.
+
 ## 9. Detail level and budget
 
-L2 for the bands and gallery, L3 for the signs' marks: triangle budget 1700 (1421 measured, in
-`check_mesh_quality.gd`). Shots: from Aleje Jerozolimskie with `--yaw=180`, by night and day.
+L2 for the bands and gallery, L3 for the signs' marks: triangle budget 5700 for the whole site `lim`, tower
+and podium (5493 measured, in `check_mesh_quality.gd`). An exception to the usual size: about 3000 of
+them are the roof plant on a 4,000 m² roof that the borrowed helicopter flies over, in one mesh,
+so +0 draw calls. Shots: from Aleje Jerozolimskie with `--yaw=180`, by night and day.
 
 ## 10. Parts table
 

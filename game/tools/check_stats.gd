@@ -9,7 +9,7 @@ extends SceneTree
 ##   key       the token file: none, a broken one or one without a "phc_" token is no token
 ##   log       a LOG run: `begin` says session_start, a setting change on the list is counted (one
 ##             off the list, a slider's step, is not), `pause` says session_end once, off says
-##             stats_off and then nothing more is tracked
+##             nothing more: the queue is dropped at once
 ##   signals   the director passes each run's start and end on (activities.gd run_started,
 ##             run_ended) and an activity keeps how its run ended (activity.gd end_how); the
 ##             story funnel: `call` answers, `chapter_start`, `chapter_done` with silver or gold
@@ -59,6 +59,7 @@ func _initialize() -> void:
 	_launch_state()
 	_log()
 	_driving()
+	_zoom()
 	_device()
 	_signals()
 	_garage_actions()
@@ -194,13 +195,13 @@ func _consent() -> void:
 		s._sdk.opt_in()
 		s._setting_on = true
 		s.mode = PlayStats.Mode.SEND
-		s.set_enabled(false, settings.last_save_ok)
+		s.set_enabled(false)
 		var stale := Settings.new()
 		stale.path = settings.path
 		stale.load_file()
 		var persisted: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(state))
 		_expect(stale.stats and s.mode == PlayStats.Mode.OFF and persisted["data"]["opted_out"],
-				"a failed settings write persists the SDK opt-out before the flush grace period")
+				"a failed settings write persists the SDK opt-out at once")
 		DirAccess.remove_absolute(tmp)
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(settings.path))
 	s.free()
@@ -289,6 +290,7 @@ func _log() -> void:
 				and int(p0["scale"]) == 2 and int(p0["frame_cap"]) == 60 and p0["choice"] == "auto", "fps_sample's props: %s" % p0)
 		_expect(is_equal_approx(float(p0.get("cpu_ms", -1.0)), 7.2) and p0.get("governor") == "g1_c%d_held" % gov.cpu
 				and p0.has("tris"), "fps_sample's cpu_ms, governor and tris: %s" % p0)
+		_expect(p0.get("vehicle") == "car", "fps_sample's place: %s" % p0)
 		_expect(p0.has("worst_ms") and p0.has("hitches") and int(p0.get("heat", 99)) == -1, "fps_sample's worst_ms, hitches and heat (-1 off Android): %s" % p0)
 	# Plan row 10 (2026-12-10): still_playing at 2, 5 and 10 minutes of play, once each.
 	var playing := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "still_playing").map(
@@ -345,9 +347,8 @@ func _log() -> void:
 	changes = s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "quality_change")
 	_expect(changes.size() == 4 and changes[3]["props"]["from"] == "low" and changes[3]["props"]["to"] == "medium",
 			"a level taken on the resume is a quality_change (%s)" % [changes.back() if not changes.is_empty() else {}])
-	s.set_enabled(false)
-	_expect(_names(s).back() == "stats_off", "turning off did not say stats_off")
 	var n := s.tracked.size()
+	s.set_enabled(false)
 	s.track("radio", {"station": "nocna_fm"})
 	s.pause()
 	_expect(s.tracked.size() == n and s.mode == PlayStats.Mode.OFF, "events tracked after the setting went off")
@@ -494,7 +495,7 @@ func _attempt_log() -> void:
 	s.state_path = ""
 	s.mode = PlayStats.Mode.LOG
 	s.watch({"wallet": w, "activities": d})
-	var directions := preload("res://scripts/mirek_call.gd").new()
+	var directions := Activity.new()
 	directions.hud = hud
 	directions.wallet = w
 	directions.setup(world)
@@ -649,6 +650,9 @@ func _first_minutes() -> void:
 	hints.tick(0.0, f, null)
 	var rows := s.tracked.filter(func(e: Dictionary) -> bool: return e.event == "hint").map(
 			func(e: Dictionary) -> String: return "%s:%s" % [e.props.id, e.props.how])
+	s.play_now("start", {"id": "story_kino", "slot": "near", "place": {}})
+	_expect(s.tracked.back().event == "play_now" and s.tracked.back().props.id == "story_kino" and s.tracked.back().props.slot == "near"
+			and s.tracked.back().props.how == "start", "play_now row %s" % [s.tracked.back()])
 	_expect(rows.slice(0, 2) == ["reverse:shown", "reverse:timeout"], "hint rows %s" % [rows])
 	_expect(PlayStats.clean("ui_tap", {"what": "map", "locked": true, "t_play_s": 3, "x": 1}).get("props")
 			== {"what": "map", "locked": true, "t_play_s": 3}, "ui_tap schema")
@@ -897,6 +901,58 @@ func _driving() -> void:
 	s.free()
 	t.free()
 	car.free()
+
+
+## The zoom players really drive at, on session_end (F 2026-12-23): only seconds the car moves, by the step in
+## use; a wish for closer at the closest step is told from the end of a pinch; a new stretch counts afresh.
+func _zoom() -> void:
+	var fields: Array = PlayStats.EVENTS["session_end"].keys().filter(func(k: String) -> bool: return k.begins_with("zoom_") and k.ends_with("_s"))
+	_expect(fields == PlayStats.FollowCamera.VIEWS.map(func(v: float) -> String: return "zoom_%d_s" % int(v)),
+			"session_end's zoom fields are not the camera's steps: %s" % [fields])
+	var s := PlayStats.new()
+	s.state_path = ""
+	s.setup(true, false, true, "log", {})
+	var car := FakeCar.new()
+	root.add_child(car)
+	var fcam := PlayStats.FollowCamera.new()
+	var choice := FakeZoom.new()
+	s.watch({"car": car, "fcam": fcam, "settings": choice})
+	s.begin()
+	var drive := func(seconds: int, metres: float) -> void:
+		for i in seconds:
+			s._play += 1.0
+			car.position.z -= metres
+			s._second()
+	drive.call(5, 8.0)  # the first sample has no distance yet
+	drive.call(3, 0.0)  # standing still
+	while choice.view > PlayStats.FollowCamera.VIEWS[0]:
+		choice.view = fcam.ask_zoom(choice.view, -1)
+	fcam.ask_zoom(choice.view, -1)  # the same pinch runs on
+	s._play += 5.0
+	fcam.ask_zoom(choice.view, -1)
+	drive.call(7, 8.0)
+	choice.camera_view = PlayStats.FollowCamera.VIEW_HIGH
+	drive.call(2, 8.0)
+	s.pause()
+	var p: Dictionary = _events(s, "session_end").front()
+	p = p.get("props", p)
+	var steps := PlayStats.FollowCamera.VIEWS.find(PlayStats.FollowCamera.START_VIEW)
+	_expect(p.get("zoom_28_s") == 4 and p.get("zoom_15_s") == 7 and p.get("zoom_20_s") == 0, "the seconds by zoom: %s" % p)
+	_expect(p.get("zoom_moves") == steps and p.get("zoom_wants") == 1, "the changes and the wishes for closer: %s" % p)
+	s.resume()
+	s.pause()
+	var again: Dictionary = _events(s, "session_end").back()
+	again = again.get("props", again)
+	_expect(again.get("zoom_15_s") == 0 and again.get("zoom_moves") == 0 and again.get("zoom_wants") == 0,
+			"a new stretch kept the last one's zoom: %s" % again)
+	s.free()
+	car.free()
+
+
+## The settings the zoom is counted from.
+class FakeZoom extends "res://scripts/settings.gd":
+	func save() -> void:
+		pass
 
 
 ## Run the real toggle in a debug check with a release eligibility check and an offline SDK stand-in.

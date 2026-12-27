@@ -1,6 +1,6 @@
 # Around Warsaw: privacy policy
 
-Last updated: 22 December 2026
+Last updated: 25 December 2026
 
 Around Warsaw is a game. It collects no personal data unless you choose to send it
 yourself (the beta signup on the website or the feedback card in the game, below). During the
@@ -11,7 +11,7 @@ beta it sends anonymous play statistics, which you can turn off in Settings.
   The only exceptions are the two things you send yourself, next.
 - **Beta signup and feedback (only if you send them).** On the website, the beta signup form
   takes your email and the phone you play on (iPhone or Android). In the game, Settings →
-  Dźwięk (Sound) → "OPINIA · Feedback" opens a card where you write a message, and optionally
+  Jazda (Controls) → "OPINIA · Feedback" opens a card where you write a message, and optionally
   an email if you want an answer. A message sent from the game also carries the game's version,
   your phone's model and system version, its graphics chip, the quality level and frame rate the
   game was running at, the language, and where in the city you were (a district, a position and
@@ -28,12 +28,12 @@ beta it sends anonymous play statistics, which you can turn off in Settings.
   was active. We record offers shown, choices, runs started or resumed, results and in-game
   rewards. At the first stand we count approaches, speed and distance ranges, whether the
   guide appeared and why an order was dropped. In the first minutes we also count which on-screen buttons you press (map, phone, menu, helicopter), whether you first drive by touch, keyboard or controller, and which tips appeared and whether you followed them. Other events include session starts and ends (with minutes played, kilometres
-  driven, the number of crashes and tows, the steering control used and when you made your first turn), job and race starts and finishes, time between jobs, districts and secrets found,
-  settings changes, the frame rate and its longest stalls, whether the phone reports being hot (Android only, a level from none to severe), a helicopter flight starting and ending (the district only), how long the game took to load, the graphics level in use, and whether the last session, or an earlier start that never got past loading, ended unexpectedly: how far it got, and on Android the reason the system gives (a crash, a full memory, or closed by you). Each copy
+  driven, the number of crashes and tows, the steering control used, how close you keep the camera and when you made your first turn), job and race starts and finishes, time between jobs, districts and secrets found,
+  settings changes, the frame rate and its longest stalls (with the district and rough part of the game map, and what you were doing in the game), whether the phone reports being hot (Android only, a level from none to severe), a helicopter flight starting and ending (the district only), how long the game took to load, the graphics level in use, and whether the last session, or an earlier start that never got past loading, ended unexpectedly: how far it got, and on Android the reason the system gives (a crash, a full memory, or closed by you). Each copy
   of the game has a random ID made on your phone, not linked to you or to your device's own
   identifiers. Your IP address is discarded on arrival and the phone's model and system version (for example "iPhone 16 Pro", "iOS 27"), its graphics chip and its memory size are sent so we know which phones the game must run on, and so a Mac running the iPhone app is told apart from a phone, but no language list. The events go to PostHog (EU Cloud, servers in Frankfurt), are used only to improve the
   game, are never sold or used for advertising, and are kept for at most one year.
-- **Turn it off.** Settings → Dźwięk (Sound) → "Anonimowa statystyka · Anonymous stats" → Off.
+- **Turn it off.** Settings → Ogólne (General) → "Anonimowa statystyka · Anonymous stats" → Off.
   From then on nothing is sent, and the events waiting on the phone are dropped.
 - **Your save is yours.** Your settings and progress (złoty, respect, finished jobs)
   are kept in the game's own storage on your phone. We never receive them. If backup is on in
@@ -69,7 +69,7 @@ można wyłączyć w Ustawieniach.
   aplikacjami i stronami. Nigdy nie pyta o imię, e-mail, lokalizację ani kontakty. Wyjątki to
   dwie rzeczy, które wysyłasz sam, niżej.
 - **Zapis do bety i opinie (tylko jeśli je wyślesz).** Na stronie formularz bety prosi o e-mail
-  i rodzaj telefonu (iPhone albo Android). W grze Ustawienia → Dźwięk → „OPINIA · Feedback”
+  i rodzaj telefonu (iPhone albo Android). W grze Ustawienia → Jazda → „OPINIA · Feedback”
   otwiera kartę, w której piszesz wiadomość i, jeśli chcesz odpowiedzi, podajesz e-mail.
   Wiadomość z gry zawiera też wersję gry, model i system telefonu, jego układ graficzny, poziom
   jakości i liczbę klatek, z jaką działała gra, język oraz miejsce w mieście
@@ -91,7 +91,7 @@ można wyłączyć w Ustawieniach.
   Adres IP jest odrzucany po dotarciu, wysyłamy model telefonu i wersję systemu (np. „iPhone 16 Pro”, „iOS 27”), jego układ graficzny i ilość pamięci, także po to, by odróżnić Maca z aplikacją iPhone od telefonu, żeby wiedzieć, na jakich telefonach gra ma działać, ale nie listę języków. Zdarzenia
   trafiają do PostHog (EU Cloud, serwery we Frankfurcie), służą tylko do ulepszania gry, nigdy nie
   są sprzedawane ani używane do reklam i są przechowywane najwyżej rok.
-- **Wyłączanie.** Ustawienia → Dźwięk → „Anonimowa statystyka · Anonymous stats” → Wył. Od tej
+- **Wyłączanie.** Ustawienia → Ogólne → „Anonimowa statystyka · Anonymous stats” → Wył. Od tej
   chwili nic nie jest wysyłane, a zdarzenia czekające w telefonie są usuwane.
 - **Twój zapis należy do Ciebie.** Ustawienia i postęp (złotówki, respekt, wykonane zlecenia)
   są zapisane w pamięci gry na Twoim telefonie. My ich nie dostajemy. Jeśli w ustawieniach
