@@ -29,6 +29,7 @@ extends SceneTree
 ## Run, one part at a time (each about four minutes, so CI runs them side by side):
 ##   godot --headless --path game --fixed-fps 30 --script res://tools/check_offer_pairs.gd
 ##       -- --nosave --notitle --prebuilt --pairs-part=runs|moments [--pairs-row=NAME] [--pairs-log]
+## Use `--pairs-part=starts` to exercise only the reserved bus, counter and rival arrivals.
 
 const Activity := preload("res://scripts/activity.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
@@ -45,6 +46,7 @@ const StartCircle := preload("res://scripts/start_circle.gd")
 const QuestLines := preload("res://scripts/quest_lines.gd")
 const Napkin := preload("res://scripts/napkin.gd")
 const PlayNow := preload("res://scripts/play_now.gd")
+const PlayStart := preload("res://scripts/play_start.gd")
 
 const START_FRAMES := 9000
 ## A clock set this far (s) does not come due during the check.
@@ -71,7 +73,7 @@ var fails := 0
 var cells := 0
 var log_on := false
 var only := ""
-## "runs", "moments" or both when empty.
+## "runs", "moments", "starts" for the focused regressions, or both matrices when empty.
 var part := ""
 var home := Transform3D.IDENTITY
 var columns := {}
@@ -120,6 +122,21 @@ func _run() -> void:
 	g.wallet.zl = 100000
 	await _clear()
 	await _frames(30)
+	if part != "moments":
+		await _reserved_starts()
+	if part != "starts":
+		await _matrix()
+	print("offer_pairs: %d cells" % cells)
+	print("offer_pairs: OK" if fails == 0 else "offer_pairs: %d FAILED" % fails)
+	# The last scene still plays (a chase's sounds and cards): let it go before the engine does.
+	columns.clear()
+	buttons.clear()
+	g.queue_free()
+	await _frames(SETTLE)
+	quit(0 if fails == 0 else 1)
+
+
+func _matrix() -> void:
 	await _control()
 	buttons = _buttons()
 	if part != "moments":
@@ -138,14 +155,91 @@ func _run() -> void:
 		await _rows()
 	if part != "runs":
 		await _moments()
-	print("offer_pairs: %d cells" % cells)
-	print("offer_pairs: OK" if fails == 0 else "offer_pairs: %d FAILED" % fails)
-	# The last scene still plays (a chase's sounds and cards): let it go before the engine does.
-	columns.clear()
-	buttons.clear()
-	g.queue_free()
-	await _frames(SETTLE)
-	quit(0 if fails == 0 else 1)
+
+
+func _reserved_starts() -> void:
+	_career("")
+	var index := -1
+	for i in g.jobs._stands.size():
+		if g.jobs.stand_open(i) and i != g.jobs.pinned:
+			index = i
+			break
+	if index < 0:
+		_fail("reserved starts", "no ordinary kebab stand")
+		return
+	var counter: Dictionary = g.jobs.stand_entry(index)
+	var stand: Dictionary = g.jobs._stands[index]
+	var rescue: Activity = g.missions
+	cells += 1
+	g.phone.open()
+	_take("ogorek")
+	if not g.quest_pin.get("tour", false):
+		_fail("booked bus", "OGÓREK did not pin a tour")
+	else:
+		_pacing_open()
+		acts._foreground = acts.RESCUE_FOREGROUND
+		rescue._call_in = 0.05
+		rescue._idle_tick(0.1)
+		if rescue._call_in != 0.05 or rescue.phase != Activity.Phase.IDLE:
+			_fail("booked bus", "Dispatch 112 advanced its countdown on the way to the bus")
+		if rescue.phase == Activity.Phase.RING:
+			rescue.close()
+		rescue._call_in = NEVER
+		_put_at(counter["at"])
+		stand["cool"] = false
+		g.jobs._look_for_work()
+		if not g.jobs.idle() or not g.quest_pin.get("tour", false):
+			_fail("booked bus", "a kebab stand interrupted the booking")
+		else:
+			var bus := g.phone._bus_tours() as BusTour
+			_put_at(g.quest_pin["at"])
+			bus._spot_poll = 0.0
+			bus._idle_tick(0.25)
+			if not bus.busy() or not g.quest_pin.is_empty():
+				_fail("booked bus", "the reserved bus did not use its pin and start")
+	await _clear()
+	g.tracking._boarding_ms = 0  # the grace period at the bus has passed
+	_pacing_open()
+	rescue._call_in = 0.05
+	rescue._idle_tick(0.1)
+	if rescue.phase != Activity.Phase.RING:
+		_fail("booked bus", "Dispatch 112 did not resume after the reservation")
+	rescue.close()
+	rescue._call_in = NEVER
+
+	cells += 1
+	_put_at(counter["at"])
+	stand["cool"] = false
+	g.jobs._look_for_work()
+	if not hud.card_is(g.jobs):
+		_fail("declined counter", "the free stand did not offer an order")
+	else:
+		hud.press_card(1)
+		if not stand["cool"] or not g.jobs.idle():
+			_fail("declined counter", "declining the order did not cool the stand")
+		PlayStart.go(g, {"id": counter["id"], "place": counter})
+		g.jobs._look_for_work()
+		if not hud.card_is(g.jobs):
+			_fail("declined counter", "START did not reopen the order with the car still there")
+	await _clear()
+
+	cells += 1
+	_career("")
+	g._call_rival_out(0)
+	if not _rival_waits():
+		_fail("called-out race", "the rival did not reserve a ring")
+	else:
+		_chase()
+		var at: Vector3 = g.rivals._out_pos
+		_put(Transform3D(home.basis, at))
+		g.rivals._out_tick(0.1)
+		if not g.police.chasing() or not _rival_waits():
+			_fail("called-out race", "the reserved race started during a chase")
+		g.police._end("shift")
+		g.rivals._out_tick(0.1)
+		if not g.rivals.racing():
+			_fail("called-out race", "the reserved race did not start once the chase cleared")
+	await _clear()
 
 
 func _fail(where: String, what: String) -> void:
@@ -623,7 +717,7 @@ func _taken_ways() -> void:
 		_pacing_open()
 		var at: Vector2 = e["at"]
 		_put_at(at + Vector2(StartCircle.GONE + 40.0, 0.0))
-		g.quest_pin = e.merged({"taken": true})
+		PlayStart.go(g, {"id": e["id"], "place": e})
 		await _frames(MARGIN)
 		if not acts.automatic_offers_held() or not hud.quest_on.call():
 			_fail("the way to %s" % group, "other offers don't wait (%s)" % _why())

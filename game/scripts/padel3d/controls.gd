@@ -76,6 +76,10 @@ func feed(event: InputEvent, layout: Dictionary) -> bool:
 	_scale = maxf(0.01, float(layout.get("scale", 1.0)))
 	if event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
+		if st.canceled and _hold_button != &"" and int(_hold_src) == st.index:
+			pressed.erase(_hold_button)
+			drop_hold()
+			return true
 		return _pointer(st.index, st.position, st.pressed, layout, true)
 	if event is InputEventScreenDrag:
 		var sd := event as InputEventScreenDrag

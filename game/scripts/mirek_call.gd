@@ -1,7 +1,7 @@
 extends "res://scripts/activity.gd"
 ## Mirek's one invitation (docs/plans/2026-12-26-mirek-garage-invitation-and-room.md, part 1; before it he
 ## phoned once 300 zł were saved, and in build 23 that call rang for nobody). Once the first mission is over (a
-## story chapter, a friend's quest or a race, a lost one too) and its result card is answered, a small card
+## story chapter, a friend's quest, a bus tour or a race, a lost one too) and its result card is answered, a small card
 ## comes beside the car at the next free moment on the ground: the player's own car with a load on the roof.
 ## SHOW ME opens the roof screen where the car stands (garage.gd mode "remote"), no drive to the workshop.
 ## LATER is for good: the gift waits in MY CAR on the map. A card that another call, a chase or a closed app took away comes
@@ -55,8 +55,9 @@ func install(ctx: GameCtx) -> bool:
 	log_on = bool(ctx.flags.garage_log) if "garage_log" in ctx.flags else false
 	autopilot = ctx.flags.autopilot
 	garage.call_tells = true  # the card tells of Mirek, not the first-earnings toast
-	if StoryArc.done_count(wallet.intro, wallet.jobs) > 0:
-		_earn()  # a chapter paid before the app closed on its card, or a save from before this
+	# The race or tour payout already saved its count before showing the result card.
+	if StoryArc.done_count(wallet.intro, wallet.jobs) > 0 or int(wallet.jobs.get("race", 0)) > 0 or int(wallet.jobs.get("bus_tour", 0)) > 0:
+		_earn()
 	garage.shop_action.connect(func(action: String, _id: String, _price: int) -> void: _took = _took or action == "gift")
 	garage.opened.connect(func() -> void: _took = false)
 	garage.closed.connect(func() -> void:
@@ -83,7 +84,7 @@ func earns(a: Node) -> bool:
 		story = str(a.call("stats_chapter"))
 	if StoryArc.number(story) > 0:
 		return false  # a chapter counts once it is in the save, above
-	if bool(a.get("is_job")) or bool(a.get("replay_run")) or a.get("tag") in NOT_EARNED:
+	if (bool(a.get("is_job")) and a.get("tag") != "bus_tour") or bool(a.get("replay_run")) or a.get("tag") in NOT_EARNED:
 		return false
 	var how := str(a.get("end_how"))
 	return how in ["done", "won", "lost"] or (how == "failed" and a.get("tag") in RACES)

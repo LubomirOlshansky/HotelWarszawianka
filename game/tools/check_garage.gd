@@ -57,6 +57,7 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 const MirekCall := preload("res://scripts/mirek_call.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Main := preload("res://scripts/main.gd")
+const BusTour := preload("res://scripts/bus_tour.gd")
 const Hud := preload("res://scripts/hud.gd")
 const FullMap := preload("res://scripts/full_map.gd")
 const Activities := preload("res://scripts/activities.gd")
@@ -397,6 +398,7 @@ func _check_earning() -> void:
 			["a withdrawal", {"tag": "rival race", "end_how": "quit"}, false],
 			["a timeout", {"tag": "wedding", "end_how": "timeout"}, false],
 			["a delivery", {"tag": "jobs", "is_job": true}, false],
+			["a bus tour", {"tag": "bus_tour", "is_job": true}, true],
 			["a replay", {"tag": "wedding", "replay_run": true}, false],
 			["the pub", {"tag": "tapczan"}, false],
 			["a chapter not in the save yet", {"tag": "tajny", "ended_story": MirekCall.StoryArc.TAJNY_KEY}, false]]:
@@ -419,6 +421,38 @@ func _check_earning() -> void:
 	_expect("earning: a chapter paid before the app closed", next.pending(), true)
 	_free_mirek(next)
 	paid.free()
+	# The result has paid, but the player closes the app with its card still up.
+	for kind: String in ["race", "bus_tour"]:
+		var w := _saved_wallet(SCRATCH)
+		w.intro[MirekCall.StoryArc.OPENING_RULES] = 1
+		var m := _mirek(w, hud, [""])
+		if kind == "race":
+			var rival := Main.Rivals.new()
+			rival.wallet = w
+			rival._race_time = 45.0
+			rival._settle_win(0, 100, "race:1:Finish", true)
+			rival.free()
+		else:
+			var bus := BusTour.new()
+			bus.wallet = w
+			bus.hud = hud
+			bus.tag = kind
+			bus.is_job = true
+			bus._load()
+			bus._tour = bus.tours[0]
+			bus._bill()
+			_expect("earning: the bus bill is still open", hud.card_is(bus), true)
+			hud.hide_card()
+			bus.free()
+		_free_mirek(m)
+		var reread := _reopened(w)
+		w.free()
+		_expect("earning: the %s payout made it to disk" % kind, int(reread.jobs.get(kind, 0)), 1)
+		_expect("earning: no chapter was played before the %s result" % kind, MirekCall.StoryArc.done_count(reread.intro, reread.jobs), 0)
+		var restored := _mirek(reread, hud, [""])
+		_expect("earning: a %s paid before the app closed" % kind, restored.pending(), true)
+		_free_mirek(restored)
+		reread.free()
 	# Saves from before the gift.
 	for row: Array in [
 			["owns both starters", {"roof_tree": 1, "roof_taxi": 1}, {}, false, false],

@@ -1,8 +1,8 @@
 extends "res://scripts/activity.gd"
 ## On the way to a place the player took with START on the map (F 2026-12-27: they picked beer pong and want to drive there,
 ## not be moved): play_start.gd sets main.gd's `quest_pin` with "taken", and this says so to the director like a rival who
-## waits in the ring (`awaits_player`). Until the car is there (`_there`) nothing else starts, the status line names the place with
-## the metres, and its ✕ gives the way up. A plain SHOW ON MAP pin is only directions and holds nothing.
+## waits in the ring (`awaits_player`). Until the pin is used or removed, other offers wait and the status line names the place
+## with the metres and a ✕. A plain SHOW ON MAP pin is only directions and holds nothing.
 ##
 ## It never runs itself: a start circle uses the pin up when the car drives in (start_circle.gd), elsewhere the pin goes
 ## within quest_lines.gd PIN_REACH, and the place starts its own.
@@ -13,7 +13,6 @@ const FirstSteps := preload("res://scripts/first_steps.gd")
 
 var _pin := {}
 var _line_up := false
-var _near := false
 
 
 func install(ctx: GameCtx) -> bool:
@@ -27,27 +26,25 @@ func install(ctx: GameCtx) -> bool:
 func pin_changed(_was: Dictionary, v: Dictionary) -> void:
 	if v.is_empty() and _there() and hud.get("messages") != null:
 		hud.messages.finished()
-	_near = false
 	_pin = v if v.get("taken", false) and v.get("at", Vector2.INF) != Vector2.INF else {}
 	_hide_line()
 
 
 ## In the air a car's place waits without a word, as a rival does.
 func awaits_player() -> bool:
-	return not _pin.is_empty() and Lines.shows(int(_pin.get("line", Lines.Line.CAR)), _flying()) and not _there()
+	return not _pin.is_empty() and Lines.shows(int(_pin.get("line", Lines.Line.CAR)), _flying())
 
 
 func _flying() -> bool:
 	return bool(vehicle.call()[2])
 
 
-## The car is at the place. A start circle keeps its pin until it has used it, but the hold must end before: with the
-## maps' focus on, the race's, the rally's and the boars' circles hide and a friend doesn't greet, so it never began.
+## The car is at the place. The quiet time starts when the pin is used there.
 func _there() -> bool:
 	var p: Vector3 = vehicle.call()[0]
 	var at := Vector2(p.x, p.z)
 	if str(_pin.get("group", "")) in Lines.STARTS:
-		return not _flying() and at.distance_to(_pin["at"]) <= StartCircle.GONE
+		return not _flying() and at.distance_to(_pin["at"]) <= StartCircle.R
 	return Lines.pin_reached(_pin, at, _flying())
 
 
@@ -80,10 +77,6 @@ func out_status(metres: int, source: String, goal: Vector3) -> void:
 
 
 func _tick(_dt: float) -> void:
-	var near := not _pin.is_empty() and _there()
-	if near and not _near and hud.get("messages") != null and _pin.get("group", "") != "story":  # a friend's greeting would wait too
-		hud.messages.finished()
-	_near = near
 	if not awaits_player():
 		_hide_line()
 

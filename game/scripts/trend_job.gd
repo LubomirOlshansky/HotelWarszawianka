@@ -705,8 +705,9 @@ func _arrive_at_fare() -> void:
 			shown = offer_mlask()
 			_cool[-3] = _played + ML_COOL
 		"drop":
-			shown = offer_drop()
-			_cool[-1] = _played + SLOT_COOL
+			if Crowds.pistacja_drop(life.hour_now(), life.weekday_now()):
+				shown = offer_drop()
+				_cool[-1] = _played + SLOT_COOL
 		"trend":
 			var slot: int = life.slot_doors.find(_fare_pin["at"])
 			if slot >= 0 and slot < life.slots_now.size():

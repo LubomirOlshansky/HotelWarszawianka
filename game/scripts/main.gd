@@ -296,7 +296,7 @@ var map: Node3D
 var style_index := 0
 ## Also written by a command-line flag (dev_flags.gd).
 var cam_yaw := 45.0
-## The displayed yaw, including an activity's framing for this frame.
+## The picture's yaw for screen-relative input, the minimap and audio panning.
 var _view_yaw := cam_yaw
 ## Road view (F 2026-11-07, "photos of the roads from height, like GTA"): the camera looks
 ## straight down, north up, no ghost (the tunnel cut stays). F 2026-11-17: also DEV's driving
@@ -7054,7 +7054,7 @@ func _update_camera(dt: float) -> void:
 	else:
 		fcam.stop_turning()
 		cam_yaw = lerpf(cam_yaw, cam_yaw_target, 1.0 - exp(-8.0 * dt))
-	# Apply the activity's blend to the picture. Follow starts the next frame from the driving yaw.
+	# An activity's blend frames this picture. Follow starts the next frame from the driving yaw.
 	_view_yaw = cam_yaw
 	if not check_yaw:
 		_view_yaw = activities.turned(cam_yaw, top_down)

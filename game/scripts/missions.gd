@@ -562,7 +562,7 @@ func tick(dt: float, pos: Vector3, speed: float, flying: bool) -> void:
 
 ## The countdown to the next call (CLOSED), while nothing holds it.
 func _idle_tick(dt: float) -> void:
-	if state != State.CLOSED or _held() or _call_in < 0.0 or calls_off or held:
+	if state != State.CLOSED or _held() or _call_in < 0.0 or calls_off or held or bool(order_holds_offers.call()):
 		return
 	if not bool(auto_admitted.call()):
 		return

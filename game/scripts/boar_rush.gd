@@ -294,10 +294,7 @@ func _idle_tick(dt: float) -> void:
 	_refresh_mark()
 	var v: Array = vehicle.call()
 	var far := Vector2(v[0].x, v[0].z).distance_to(_start_at())
-	# While the player is on something else its target stands alone in the street, unless this circle is that target.
-	var focus: Variant = hud.get("quest_on")
-	var busy: bool = focus is Callable and (focus as Callable).is_valid() and bool((focus as Callable).call())
-	_show_spot(_shown and not bool(v[2]) and far < SPOT_SEEN and not busy)
+	_show_spot(_shown and not bool(v[2]) and far < SPOT_SEEN and not circle_hidden(_start_at()))
 	circle_tick(_start_at() if _parked != null else Vector2.INF, PILL, _say("pill"))
 
 
