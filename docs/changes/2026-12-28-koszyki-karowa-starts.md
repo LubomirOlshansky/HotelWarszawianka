@@ -18,4 +18,4 @@ Both starts use the existing Activity and StartCircle path, SERVICE markers and 
 
 For the next phone pass, use the existing Koszyki and Karowa checks with the extra-races switch off. Compare frame time near each circle with frame time 200 m away, then drive both from behind the car. Check the hairpin and viaduct camera, wheel contact, control readability, fade hitches and Karowa's record after relaunch.
 
-The boar round-up is still a DEV test. Its A56 release check covers the trailer, full herd, flight and park finish. Once enabled, the round-up becomes eligible after the first receipt, independently of Kebabulo’s chapter.
+The boar round-up is open to every player (boar_rush.gd `FOR_ALL`, since 27 December); it is now offered from the first receipt, independently of Kebabulo’s chapter. Its phone reading of herd, trailer, flight and park finish is not recorded here.
