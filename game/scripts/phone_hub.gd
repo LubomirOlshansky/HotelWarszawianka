@@ -365,6 +365,10 @@ func show_people() -> void:
 	for e: Dictionary in _home_model.get("missed", []):
 		var b := _person("missed_" + str(e.tag), str(e.who), e.caller, Rules.words("missed"), UiKit.ALERT_TEXT, _call_mark(false))
 		b.pressed.connect(func() -> void: missed_pressed.emit(str(e.tag), str(e.story)))
+	if bool(_home_model.get("heli_quests", false)):
+		var missions := _button("heli_quests", Rules.words("b_heli_quests"), UiKit.Kind.SECONDARY)
+		missions.pressed.connect(func() -> void: next_pressed.emit("heli_quests", ""))
+		_body.add_child(missions)
 	if _unread() > 0:
 		var words := Rules.words("messages_missed")
 		var b := _button("unread", ["%s · %d" % [words[0], _unread()], "%s · %d" % [words[1], _unread()]], UiKit.Kind.SECONDARY)

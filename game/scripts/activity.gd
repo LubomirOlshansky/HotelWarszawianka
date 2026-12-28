@@ -1377,6 +1377,9 @@ func close_card() -> void:
 
 ## A button on a card this activity showed (the HUD calls this on the card's owner only).
 func card_pressed(index: int) -> void:
+	if phase == Phase.OFFER and index == 0 and _asked_at.is_finite() and _left_circle():
+		withdraw()
+		return
 	if phase == Phase.RING and not poster.is_empty():
 		var taken := index < (poster["go"] as Array).size()
 		close_offer("accepted" if taken else "refused", choice_source())

@@ -1,4 +1,4 @@
-# A closed race that starts on the street: plan (F, 2026-12-24)
+# Races that start on the street (F, 2026-12-24; public starts, 2026-12-28)
 
 F: "how these races should look, how to add them to the map, the moment you enter one. Let them be a
 test: something on the map you can drive up to and start the race."
@@ -29,25 +29,25 @@ test: something on the map you can drive up to and start the race."
 **We take:** a place in the city (Underground 2), as few screens as possible (Paradise), a rematch without driving back
 (Paradise's patch). **We don't take:** hidden races, a festival menu, a start by revving (nobody would find it on a phone).
 
-## 3. The plan
+## 3. Koszyki and Karowa in the game
 
 | Moment | What the player sees |
 | --- | --- |
-| Both maps | A chequered-flag mark, "Wyścig · Koszyki", in the race lime. The QUESTS screen's RACES tab has a row for it with SHOW ON MAP, which draws the route. Shown once the story's opening is done, so it is not one more thing in the first minutes. During a mission the mark, the circle and the board are away, as every other mark. |
-| In the street | On Koszykowa, about 50 m before the real start line: a chequered circle at the kerb and, on the pavement, a course board (black, lime arrows, magenta top) with two stacked red-and-white barriers. They are the race's own pieces, so the player meets its look before it starts. |
+| Both maps | Lime chequered flags for “Wyścig · Koszyki” and “Rajd · Karowa”. Both have a row in QUESTS under RACES. SHOW ON MAP tracks the start and draws the route. They open for every player after the story's opening. Quest focus hides the street starts and their flags during another mission. |
+| In the street | On Koszykowa about 50 m before the line, and at the top of Karowa, look for the chequered circle at the kerb and the course board on the pavement. |
 | Driving into the circle | Since 2026-12-26 (F: "it should go on at once, no braking for it"; `start_circle.gd`): chosen on the map or in QUESTS, the race starts at any speed. Only driven through, the offer card comes by itself, once in five minutes. A car that stands there after a no has the button WYŚCIG / RACE. |
-| The card | The offer card with BIORĘ / NIE TERAZ, a drawing of the lap, and one line: one lap, three rivals, about a minute, seen from behind the car. Driving away puts it down. |
-| TAKE | The fade that exists: the streets shut, the barriers stand, the camera is behind the car, 3-2-1. |
-| Finish | The place in the banner while the car rolls on, then the result card: REMATCH, the same lap from above (or from behind), OK. This is the comparison F and the testers need, with no DEV page. |
-| After | The fade; the barriers are gone and the car is in the normal view where it finished: just past the line, about 50 m from the circle. |
+| The card | BIORĘ / NIE TERAZ, a sketch and the rules. Koszyki is one lap against three rivals. Karowa lends a rally car for a timed stage with two barrels. Driving away puts the card down. |
+| TAKE | The streets close and the camera moves behind the car under the fade. The grid counts down from three. |
+| Finish | The result card offers a repeat in the same view, the other view, and OK. Koszyki reports place. Karowa reports time and medal and keeps its best time separately for each view. |
+| After | The streets reopen and the city camera returns. Koszyki leaves the player just past the line. Karowa gives the player their car back at the circle. |
 
-No money, no record, no rank: it is a test, and the card says so.
+Neither race pays cash or advances the street racing ladder. Koszyki keeps no result in the save. Karowa saves a new best at the finish line. A run in progress ends when the game closes.
 
-**Koszyki only.** The Palace loop gets its spot with one line of data once this one is liked.
+**Public starts.** Koszyki and Karowa. The Palace loop still starts from DEV. The DEV switch “Dodatkowe wyścigi na mapie / Extra races on the map” enables any other courses with street spots.
 
-**Data.** A course with `spot: [x, z]` in `closed_courses.json` is on the map; one without is not. Removing the line takes the race off the map.
-**Owners.** `closed_race.gd` (the spot is its idle), `map_markers.gd` (SERVICE layer), `quest_book.gd` (RACES row), `beacon.gd` (circle).
-**Cost.** Idle: a distance test 4 times a second; the circle and the board (one mesh) only within 120 m.
+**Data.** The `spot: [x, z]` in `closed_courses.json` or `rally_stages.json` gives the street start's position.
+**Owners.** `closed_race.gd` and `rally.gd` own availability and the run. Both maps read the SERVICE flags from `map_markers.gd`. `quest_book.gd` builds the RACES rows, `activity.gd` and `start_circle.gd` handle arrival and offers, and `beacon.gd` draws the circle.
+**Cost.** The existing proximity poll runs four times per second. The circle and one-mesh board draw only within 120 m. The map registry is updated when availability or language changes.
 **Stats.** The offer and the run already go to the play stats under the activity's name; it gains the course and the view,
 so "who took another lap, and in which view" can be read.
 
@@ -59,7 +59,6 @@ over the finish at once; the gap to the next car went with the hint line; Kombi 
 
 Left as they are:
 
-- **Only for our own tests** (F, 2026-12-24): the start is there only with DEV → Wyścigi na mapie / Races on the map (`settings.race_spots`, off).
 - **The spot waits for the story's opening.** A tester on a new save meets it after the opening. The DEV page still starts the race at once.
 - **Which view comes first decides the comparison.** F's drive starts from behind the car. For the 20 testers, half should start
   from above, and one question should follow the second lap ("which one would you drive again?"). Not built yet.

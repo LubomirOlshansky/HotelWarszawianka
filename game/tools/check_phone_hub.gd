@@ -387,7 +387,7 @@ func _story_ticket() -> void:
 	var rows := Phone.StoryArc.rows({"qskip_tajny": 1}, {})
 	for row: Dictionary in rows:
 		row["playable"] = row.cleared
-	hub.show_home(Rules.model({"story": story, "friends": rows}))
+	hub.show_home(Rules.model({"story": story, "friends": rows, "heli_quests": true}))
 	hub.show_people()
 	var replay := hub.find_child("replay_tajny", true, false) as Button
 	_expect(replay != null and not replay.disabled and hub.find_child("replay_tesla", true, false) == null, "PEOPLE replays the cleared chapters and lists no other")
@@ -399,6 +399,11 @@ func _story_ticket() -> void:
 	if replay != null:
 		replay.pressed.emit()
 		_expect(tapped.back() == ["replay", "tajny"], "replay selects the tapped chapter")
+	var heli_quests := hub.find_child("heli_quests", true, false) as Button
+	_expect(heli_quests != null and not heli_quests.disabled, "PEOPLE links to helicopter missions without a missed call")
+	if heli_quests != null:
+		heli_quests.pressed.emit()
+		_expect(tapped.back() == ["heli_quests", ""], "the link opens the helicopter quest directory")
 	var finale := Rules.model({"story": {"id": "", "n": 7, "of": 7, "action": "complete", "earned": 6}})
 	_expect("6/7" in str(finale.story.title[1]) and finale.story.title != Rules.words("story_complete"),
 			"the skipped finale shows the earned count")
@@ -702,8 +707,10 @@ func _take_after_close() -> void:
 ## Open the real phone row without a city or a second search.
 class PickupPhone extends Phone:
 	var opened := false
-	func _open_quests(_id: String, pickup := false) -> bool:
+	var opened_tab := ""
+	func _open_quests(_id: String, pickup := false, tab := "story") -> bool:
 		opened = pickup
+		opened_tab = tab
 		return true
 
 
@@ -796,6 +803,14 @@ func _food_search() -> void:
 	(hub.find_child("next", true, false) as Button).pressed.emit()
 	_expect(phone.opened and main.tracking._order_ms == since and main.quest_pin.at == Vector2(40, 0),
 			"pickup opens NOW without renewing or changing the order")
+	phone._suggestion = {"heli_quests": true}
+	hub.open(Rules.model(phone._suggestion))
+	hub.show_people()
+	var heli_quests := hub.find_child("heli_quests", true, false) as Button
+	if heli_quests != null:
+		heli_quests.pressed.emit()
+	_expect(phone.opened_tab == "heli" and not hub.is_open() and main.tracking._order_ms == since,
+			"the helicopter shortcut opens QUESTS and preserves the current order")
 	main.car.position.x = 0
 	main.quest_pin = {}
 	hub.open(Rules.model(phone.facts()))

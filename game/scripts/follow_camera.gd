@@ -291,8 +291,10 @@ static func translate_view(cam: Camera3D, offset: Vector2) -> void:
 
 
 ## main.gd's camera view changed (Settings, DEV, the bench): keeps the mode and answers whether it
-## is the north-up top-down view (main.gd `top_down`). The rise starts from the bottom.
+## is the north-up top-down view (main.gd `top_down`). A new mode starts without the old turn rate.
 func set_mode(view: int) -> bool:
+	if view != mode:
+		stop_turning()
 	mode = view
 	felt = 0.0
 	rise = RISE_LOW

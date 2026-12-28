@@ -474,6 +474,7 @@ var rave: Rave
 ## hour), --meet=0, --meet-at=meet|raid|race|meet2|drag|stage (jump to that beat), --meet-log.
 var meet: StreetMeet
 var _view_lent := false  # closed_race.gd drives with a camera of its own
+var _before_lent_yaw := Vector2.ZERO
 var _camera_name := "classic"
 var _camera_source := "player"
 ## The ground's material (the skids' and the meet's tyre marks).
@@ -3285,9 +3286,12 @@ func _story_tick() -> void:
 		tod.held = GameTime.held_for(stories.defs, tajny != null and tajny.busy()) and not (promo != null and promo.on)
 	_meet_night()
 	_rave_night()
-	# The starts are the marker registry's STORY marks (TD-13); its rule table hides them in focus
-	# and in the air.
+	# Story starts and pickup previews use the registry's STORY layer.
 	var m: Array[Dictionary] = StoryQuests.map_marks(stories.defs)
+	if missions != null:
+		var peacock: Dictionary = missions.peacock_map_mark()
+		if not peacock.is_empty():
+			m.append(peacock)
 	var key := "%s %s %s" % [focus, m.map(func(e: Dictionary) -> Vector2: return e["at"]), Lang.pick("pl", "en")]
 	if key == _story_key:
 		return
@@ -3606,7 +3610,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.graph = graph
 	_ctx.traffic = traffic
 	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.walkers = walkers; 
-	_ctx.lend_view = func(v: int) -> void: _view_lent = v >= 0; _set_view(v if v >= 0 else settings.camera_view, false, false); _keep.borrowed = _view_lent and fcam.eyed()  # below 0: the player's own back
+	_ctx.lend_view = _lend_view
 	_ctx.car_view = func() -> float: return fcam.start_from(base_size, true, false)  # a line of its own: a lambda takes the rest of its line
 	_ctx.jobs = jobs
 	_ctx.rides = rides
@@ -4623,6 +4627,18 @@ func _set_view(mode: int, save_now := true, keep := true) -> void:
 	hud.settings_panel.sync(_settings_state())
 
 
+## A race can change its borrowed view on a rematch. Fixed view gets its original heading back on exit.
+func _lend_view(mode: int) -> void:
+	if not _view_lent and mode >= 0:
+		_before_lent_yaw = Vector2(cam_yaw, cam_yaw_target)
+	elif _view_lent and mode < 0 and not follow:
+		cam_yaw = _before_lent_yaw.x
+		cam_yaw_target = _before_lent_yaw.y
+	_view_lent = mode >= 0
+	_set_view(mode if _view_lent else settings.camera_view, false, false)
+	_keep.borrowed = _view_lent and fcam.eyed()
+
+
 func _toggle_follow() -> void:
 	_set_follow(not follow)
 	hud.toast("Kamera: za autem" if follow else "Kamera: stała", "Camera: follows the car" if follow else "Camera: fixed")
@@ -4765,6 +4781,7 @@ func _fill_map_list(entries: Array) -> void:
 	if wallet != null:
 		f["arc"] = QuestBook.StoryArc.rows(intro, wallet.jobs)  # the STORY tab: Doba w Warszawie's chapters
 		f["opening"] = tajny.poster_facts() if tajny != null else {}
+		f["opening"]["available"] = tajny != null and First10.phone_available(wallet)
 	if rivals != null and rivals.ladder != null and wallet != null:
 		var rows: Array = rivals.ladder_rows()
 		f["rivals"] = rivals.ladder.chips()
@@ -4998,6 +5015,8 @@ func _quest_now(next_stand := false) -> Dictionary:
 func _quest_quit_name() -> Array:
 	if tracking.order_on(quest_pin) and not activities.focus(_quest_running(), missions):
 		return Jobs.PhoneRules.words("pickup_title")
+	if activities.names_run() and not activities.current().takes_abort():
+		return []  # the result already has its own buttons
 	if not activities.names_run() and not _quest_running() and activities.awaited() == null and (tajny == null or tajny.phase != Activity.Phase.RUN):
 		return []
 	if stories != null:
@@ -6956,6 +6975,7 @@ func _update_camera(dt: float) -> void:
 	if padel != null and padel.inside:
 		return  # the court has its own picture while it covers the city
 	if venues.view(cam, camera_pitch, dt):
+		_view_yaw = cam_yaw
 		return  # a venue off the map placed it (venues.gd: the drift stadium)
 	if tapczan != null and tapczan.room_view(cam, camera_pitch):
 		return

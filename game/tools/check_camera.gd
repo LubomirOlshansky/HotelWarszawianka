@@ -27,6 +27,9 @@ class LookGame extends Main:
 	func _ready() -> void:
 		pass
 
+	func _settings_state() -> Dictionary:
+		return {}
+
 
 ## The map's decks: one everywhere, its top at `top`.
 class Decks extends Fakes.FlatMap:
@@ -110,8 +113,11 @@ func _init() -> void:
 	_expect(cam.set_mode(FollowCamera.VIEW_TOP_DOWN), "VIEW_TOP_DOWN is main.gd's top_down")
 	_expect(not cam.set_mode(FollowCamera.VIEW_RISING), "the rising chase is not top_down")
 	_expect(is_equal_approx(cam.pitch_now(-30.0), -FollowCamera.RISE_LOW), "the rising chase starts at 30 degrees")
+	cam.turn_towards(0.0, 90.0, FollowCamera.TURN_GAIN, 1.0, 1.0 / 30.0)
 	cam.set_mode(FollowCamera.VIEW_NORMAL)
 	_expect(is_equal_approx(cam.pitch_now(-40.0), -40.0), "classic keeps the player's angle")
+	var stopped_yaw := cam.follow_yaw(45.0, 90.0, 0.0, false, false, 0.0, FollowCamera.FULL_SPEED, 1.0 / 30.0)
+	_expect(is_equal_approx(stopped_yaw, 45.0), "switching to classic at a stop releases the old mode's turn")
 
 	# The boats and the benches (`widens`) keep the old zoom: a quarter of the view at top speed, the
 	# share of it below. The plain drive's own small one is `_pull_back`.
@@ -451,17 +457,20 @@ func _camera_handoffs() -> void:
 			game._update_camera(0.016)
 			_expect(not game.eyes.on and game._camera_for_stats() == ["classic", "mission", false], "the mission keeps a changed %s" % key)
 		shot.set(key, original)
-	game._view_lent = true
-	game.fcam.set_mode(FollowCamera.VIEW_HIGH)
+	game.follow = false
+	game.cam_yaw = 43.0
+	game.cam_yaw_target = 45.0
+	game._lend_view(FollowCamera.VIEW_HIGH)
 	game._update_camera(0.016)
 	_expect(game._camera_for_stats() == ["high", "race", false], "a race's Behind picture is separate from the choice")
-	game.fcam.set_mode(FollowCamera.VIEW_NORMAL)
+	game._lend_view(FollowCamera.VIEW_NORMAL)
 	game._update_camera(0.016)
 	_expect(game._camera_for_stats() == ["classic", "race", false], "the race's Above picture is borrowed too")
 	game._camera_effects(game.car.global_position, 0.016)
 	_expect(not game.fcam.ghost_suspended, "Above restores the overhead ghost after a lens")
-	game._view_lent = false
-	game.fcam.set_mode(game.settings.camera_view)
+	game._lend_view(-1)
+	_expect(game.cam_yaw == 43.0 and game.cam_yaw_target == 45.0 and game.fcam.mode == game.settings.camera_view,
+			"leaving a race after a camera rematch restores Fixed's original heading and the saved mode")
 	town.tunnel_z = 1.0
 	game.eyes.reset_tunnel()
 	game._update_camera(0.016)

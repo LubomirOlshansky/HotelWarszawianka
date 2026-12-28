@@ -214,6 +214,8 @@ func _hud() -> void:
 				func() -> void: markers.clear("jobs")],
 		["the garage", func() -> void: markers.put("garage:workshop", L.SERVICE, Vector2(0, 80), Color("#5aa0ff")),
 				func() -> void: markers.remove("garage:workshop")],
+		["a race flag", func() -> void: markers.put("rally:karowa", L.SERVICE, Vector2(0, 80), Color("#d4ff1f"), MapIcons.POI_FLAG, "rally"),
+				func() -> void: markers.remove("rally:karowa")],
 		["a \"?\"", func() -> void: markers.put_all("notebook", [{"layer": L.PLACE, "at": Vector2(-40, 30)}]),
 				func() -> void: markers.clear("notebook")],
 	]
@@ -330,6 +332,11 @@ func _hud() -> void:
 	markers.put_all("jobs", [{"layer": L.JOB, "at": Vector2(70, 0), "colour": Color.ORANGE}])
 	_expect(fm != null and (fm.get("markers") as MapMarkers).marks_of(L.JOB)["at"] == PackedVector2Array([Vector2(70, 0)]),
 			"a write while the map is open is what it draws next (no copy)")
+	var before_flag := await _tris_full(hud, fm)
+	markers.put("rally:karowa", L.SERVICE, Vector2(0, -80), Color("#d4ff1f"), MapIcons.POI_FLAG, "rally")
+	var with_flag := await _tris_full(hud, fm)
+	markers.remove("rally:karowa")
+	_expect(with_flag > before_flag, "the full map paints the race flag")
 	# Its questline starts: the labels' names and the tap's line come from the marks; in focus and in
 	# the air too (2026-11-17, F: the questlines always on the full map; dimmed in focus).
 	markers.put_all("stories", [{"layer": L.STORY, "at": Vector2(30, -30), "colour": Color.PURPLE, "group": "story",
@@ -343,6 +350,28 @@ func _hud() -> void:
 		fm.set("flying", true)
 		_expect((fm.call("_stories")["at"] as PackedVector2Array).size() == 1, "the full map in the air: the starts stay")
 		fm.set("flying", false)
+		var pickup := Vector2(40, 20)
+		var cow := {"id": "cow", "pl": "Krowa", "en": "Cow", "blurb": ["Odbiór", "Pickup"],
+				"who": ["Pyza", "Pyza"], "colour": Color.ORANGE, "at": Vector2.INF, "map_at": pickup,
+				"call": func() -> bool: return true}
+		fm.set_book({"stories": Activity.QuestBook.story_facts([cow], [12.0, 3], {})})
+		markers.put_all("stories", StoryQuests.map_marks([cow]))
+		_expect(fm._tap_story(fm.to_screen(pickup)) and fm._details.visible and not fm._offer.visible,
+				"the call-only pickup opens DETAILS without offering a driving route")
+		fm._offer_tapped()
+		_expect(fm.quest_pick.is_empty(), "a call-only preview cannot be pinned as a street start")
+		fm._details_tapped()
+		_expect(fm._screen.visible and fm._screen.tab == "heli", "pickup DETAILS opens the HELIKOPTER group")
+		fm.close_screen()
+		var cinema := cow.merged({"id": "kino", "at": pickup}, true)
+		cinema.erase("map_at")
+		fm.set_book({"stories": Activity.QuestBook.story_facts([cinema], [12.0, 3], {})})
+		markers.put_all("stories", StoryQuests.map_marks([cinema]))
+		_expect(fm._tap_story(fm.to_screen(pickup)) and fm._offer.visible, "a fixed walk-up still offers its route")
+		fm._offer_tapped()
+		_expect(fm.quest_pick.get("id") == "start_kino" and fm.quest_pick.get("at") == pickup,
+				"the story badge pins the same entry as SHOW ON MAP in QUESTS")
+		fm.set_book({})
 		markers.put_all("main", MainLine.map_marks(Vector2(-60, 10)))
 		_expect(fm.call("_main_at") == Vector2(-60, 10), "the full map's star from the registry")
 		# The active target's pin and dotted line come from the registry's TARGET mark.

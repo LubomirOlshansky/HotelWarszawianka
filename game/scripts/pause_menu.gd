@@ -172,6 +172,10 @@ static func _current_task(m: Node, hud: CanvasLayer, current: Activity, pin: Dic
 				if not field.strip_edges().is_empty():
 					details.append(field.strip_edges())
 			return {"title": hud._status_title.text, "sub": " · ".join(details)}
+	if current != null:
+		var name := current.quest_name()
+		if not name.is_empty():
+			return {"title": _pick(name)}
 	if busy:
 		var refusal: Array = m.call("_teleport_refusal")
 		if not refusal.is_empty():
