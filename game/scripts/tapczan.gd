@@ -183,7 +183,7 @@ static func ring_point() -> Vector2:
 ## The SIDE JOBS row's entry (quest_lines.gd), for QUESTS and its SHOW ON MAP pin.
 func quest_entry() -> Dictionary:
 	var t := Words.pair("quest_title")
-	return ring_entry(QuestLines.entry("crawl_tapczan", "crawl", QuestLines.Line.CAR, str(t[0]), str(t[1]), ring_point(), AMBER))
+	return QuestLines.entry("crawl_tapczan", "crawl", QuestLines.Line.CAR, str(t[0]), str(t[1]), ring_point(), AMBER)
 
 
 # --- idle: the ring and the pill -----------------------------------------------------------------

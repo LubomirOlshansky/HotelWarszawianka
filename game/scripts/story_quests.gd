@@ -806,30 +806,6 @@ func _meet_owner(d: Dictionary) -> Activity:
 	return meet.get_object() as Activity if meet.is_valid() else null
 
 
-## PLAY NOW at a friend's ring opens the same greeting as coming up by road.
-func offer_at(id: String, jump: Callable) -> bool:
-	var i := find(id)
-	var replaying := admitted(id, true)
-	if i < 0 or talking() or focus or not vehicle.is_valid() or not (admitted(id) or replaying):
-		return false
-	var d := defs[i]
-	var at: Vector2 = d.get("at", Vector2.INF)
-	var now := _now()
-	if not at.is_finite() or not shown(d) or not (open_at(d, float(now[0]), int(now[1])) or jumps(d, skip_to.is_valid())):
-		return false
-	var idle: Callable = d.get("idle", Callable())
-	if (idle.is_valid() and not bool(idle.call())) or str(start_block.call()) != "" or (
-			play_block.is_valid() and str(play_block.call(_meet_owner(d), null, true, false)) != ""):
-		return false
-	if not bool(jump.call(at)):
-		return false
-	var v: Array = vehicle.call()
-	if not greet_ready(Vector2(v[0].x, v[0].z), at, float(v[1]), bool(v[2])):
-		return false
-	_greet(i, replaying)
-	return true
-
-
 ## The friend walks up and talks (no phone): the questline's offer, or when to come back.
 func _greet(i: int, replaying := false) -> void:
 	var d := defs[i]

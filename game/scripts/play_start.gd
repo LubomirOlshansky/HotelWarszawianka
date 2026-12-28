@@ -1,16 +1,15 @@
 extends RefCounted
-## PLAY NOW's START (play_now.gd, the full map): a ring can give its offer after a jump to a clear lane.
-## DRIVE THERE pins it instead. Other missions offer a route or start where the player is.
+## PLAY NOW's START (play_now.gd, the full map): takes the mission. One with a place on the map becomes the pin and the
+## player drives there (F 2026-12-27; it used to set the car down at the place itself, for the pub among its terrace
+## tables, where it could not get out); one that begins by a call or a card begins where the player is.
 ## Statics over main.gd (`m`), which owns the quest pin.
 
-const PlayNow := preload("res://scripts/play_now.gd")
-const Activity := preload("res://scripts/activity.gd")
 const Messages := preload("res://scripts/messages.gd")
 
 
 ## Joins the map's signals to the game (main.gd `_wire_full_map`, once).
 static func wire(m: Node) -> void:
-	m.hud.full_map.play_started.connect(func(o: Dictionary, drive: bool) -> void: go(m, o, drive))
+	m.hud.full_map.play_started.connect(func(o: Dictionary) -> void: go(m, o))
 	if m.play_stats != null:
 		m.hud.full_map.play_noted.connect(m.play_stats.play_now)
 	if m.garage != null:
@@ -34,9 +33,9 @@ static func first_choice(m: Node) -> bool:
 	return true
 
 
-## START takes the available offer at the ring. DRIVE THERE and failed jumps leave a route.
-## A request without a ring starts where the player is.
-static func go(m: Node, o: Dictionary, drive := false) -> void:
+## Offer `o` starts: one with a place shows the way there, by car or from the air, and the car stays where it is; a
+## friend's by their offer card, with no phone to answer first (START was the yes); another request by its own.
+static func go(m: Node, o: Dictionary) -> void:
 	if m.first10 != null:
 		m.first10.yield_road()
 	if m.rivals != null:
@@ -49,18 +48,9 @@ static func go(m: Node, o: Dictionary, drive := false) -> void:
 		if str(o["ask"].get("action", "")) == "story":
 			story(m, str(o["ask"]["story"]), func(id: String) -> bool: return m.stories.play_now(id, int(o["stage"]) > 0))
 		elif str(o["key"]) == "race":
-			var rung := int(o["ask"].get("rung", -1))
-			if rung == 0 and m.rivals != null:
-				if not m.rivals.play_first():
-					var w := PlayNow.QuestBook.words("play_busy")
-					m.hud.toast(w[0], w[1], Messages.ALERT)
-			else:
-				m._call_rival_out(rung)
+			m._call_rival_out(int(o["ask"].get("rung", -1)))
 		else:
 			m._on_quest_picked(o["ask"])
-		return
-	if not drive and not m.flying and PlayNow.has_drive(o) and _ring_offer(m, e):
-		m.quest_pin = {}
 		return
 	var way := e.duplicate()
 	way["taken"] = true  # not only shown on the map: its line has a ✕, and other offers wait
@@ -68,17 +58,6 @@ static func go(m: Node, o: Dictionary, drive := false) -> void:
 		way["start_story"] = str(e["id"]).trim_prefix("start_")
 	m._on_quest_picked(way)
 	print("play now: %s, the way to %s" % [o["id"], e["at"]])
-
-
-## The ring's owner chooses the ordinary street offer. A failed jump leaves the road route available.
-static func _ring_offer(m: Node, e: Dictionary) -> bool:
-	var owner := str(e["ring_offer"])
-	if owner == "story":
-		return m.stories != null and m.stories.offer_at(str(e["id"]).trim_prefix("start_"), m._teleport_from_map)
-	for a: Activity in m.activities.list:
-		if a.tag == owner:
-			return a.offer_at(e["at"], m._teleport_from_map)
-	return false
 
 
 ## Questline `id` begins by `how` (stories.start: QUESTS' CALL; stories.play_now: START), or a toast says why not.

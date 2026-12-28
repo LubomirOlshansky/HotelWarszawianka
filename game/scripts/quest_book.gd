@@ -169,12 +169,10 @@ static func story_facts(defs: Array, clock: Array, intro: Dictionary, jobs := {}
 		var id := str(d["id"])
 		var available := StoryArc.admits(id, intro, jobs) or StoryArc.admits(id, intro, jobs, true)
 		var progress: Callable = d.get("practice_progress", Callable())
-		var open: bool = story_quests.open_at(d, float(clock[0]), int(clock[1]))
-		var walk_up: bool = (d.get("meet", Callable()) as Callable).is_valid() and (open or story_quests.jumps(d, true))
 		out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "blurb": d.get("blurb", ["", ""]),
 				"hello": d.get("hello", ["", ""]), "practice": progress.call() if progress.is_valid() else {}, "colour": d.get("colour", Lines.STORY_COLOUR), "at": d.get("at", Vector2.INF),
 				"future": not available, "played": is_done(intro, id), "can_call": available and (d.get("call", Callable()) as Callable).is_valid(),
-				"open": open, "walk_up": walk_up, "new": intro.has(NEW_KEY + id),
+				"open": story_quests.open_at(d, float(clock[0]), int(clock[1])), "new": intro.has(NEW_KEY + id),
 				"when": [story_quests.when_text(d, true), story_quests.when_text(d, false)]})
 	return out
 
@@ -184,11 +182,8 @@ static func story_place(story: Dictionary) -> Dictionary:
 	var at: Vector2 = story.get("at", Vector2.INF)
 	if at == Vector2.INF:
 		return {}
-	var e := Lines.entry("start_" + str(story["id"]), "story", Lines.Line.STORY, str(story["pl"]), str(story["en"]),
+	return Lines.entry("start_" + str(story["id"]), "story", Lines.Line.STORY, str(story["pl"]), str(story["en"]),
 			at, story.get("colour", Lines.STORY_COLOUR))
-	if bool(story.get("walk_up", false)):
-		e["ring_offer"] = "story"
-	return e
 
 
 ## Sets or clears chapter `id`'s run mark (RUN_KEY) in `intro`; true when it changed. Only chapters

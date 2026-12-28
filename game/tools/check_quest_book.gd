@@ -721,7 +721,6 @@ func _returning(f: Dictionary) -> void:
 	var practice := {"tally": ["4 tory · 5/12 gwiazd", "4 tracks · 5/12 stars"], "compact": ["★ 5/12", "★ 5/12"], "missing": true}
 	facts["stories"].append(_line_at(f, "bokiem", 5000.0).merged({"played": true, "practice": practice}, true))
 	var e := Lines.entry("rally_karowa", "rally", Lines.Line.CAR, "Karowa", "Karowa", Vector2(4000, 0), Color.GOLD)
-	e["ring_offer"] = "rally"
 	facts["entries"].append(e)
 	var w := Node.new()
 	w.set_script(load("res://scripts/wallet.gd"))
@@ -733,8 +732,10 @@ func _returning(f: Dictionary) -> void:
 	var ids := picks.map(func(o: Dictionary) -> String: return str(o["id"]))
 	_expect(ids == ["heli_speakers", "job_rally", "race_bokiem"], "PLAY NOW: returning career's three posters: %s" % [ids])
 	if ids == ["heli_speakers", "job_rally", "race_bokiem"]:
-		_expect(PlayNow.start_word(picks[0])[1] == "TALK TO MATI" and PlayNow.start_word(picks[1])[1] == "BORROW A RALLY CAR"
-				and PlayNow.start_word(picks[2])[1] == "MEET DAREK", "PLAY NOW: the featured posters say what START does")
+		_expect(PlayNow.start_word(picks[0]) == ["POGADAJ Z MATIM", "TALK TO MATI"]
+				and PlayNow.start_word(picks[1]) == ["TRASA NA RAJD", "ROUTE TO THE RALLY"]
+				and PlayNow.start_word(picks[2]) == ["TRASA DO DARKA", "ROUTE TO DAREK"],
+				"PLAY NOW: Mati's request and the routes to Karowa and Darek say what START does")
 		_expect(PlayNow.parts(picks[2], Vector2.ZERO) == [practice["tally"]] and PlayNow.brief(picks[2]) == [practice["compact"]],
 				"PLAY NOW: both sizes of stadium poster show the saved stars")
 	var unfinished := facts.duplicate(true)
@@ -754,5 +755,9 @@ func _returning(f: Dictionary) -> void:
 	for o: Dictionary in PlayNow._pool(tabs, Vector2.ZERO):
 		_expect(not bool(o["return_pick"]), "PLAY NOW: %s stayed featured after its record" % o["id"])
 	var rival: Array = PlayNow._pool(tabs, Vector2.ZERO).filter(func(o: Dictionary) -> bool: return o["id"] == "rival_1")
-	_expect(PlayNow.start_word(rival[0])[1].begins_with("CALL OUT"), "PLAY NOW: a later rival waits in a ring")
+	_expect(PlayNow.start_word(rival[0])[1] == "CALL OUT %s" % Ladder.RUNGS[1]["short"], "PLAY NOW: a later rival waits in a ring")
+	facts["rivals"] = [{"rung": 0, "state": "open"}]
+	var janusz: Array = PlayNow._pool(QuestBook.tabs(facts), Vector2.ZERO).filter(func(o: Dictionary) -> bool: return o["id"] == "rival_0")
+	_expect(PlayNow.start_word(janusz[0]) == ["WYZWIJ JANUSZA", "CALL OUT JANUSZ"],
+			"PLAY NOW: Janusz's poster calls him out")
 	w.free()

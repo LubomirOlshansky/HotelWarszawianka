@@ -45,7 +45,7 @@ signal seen(id: String)
 ## the notebook page of the settings card).
 signal notebook(target: String)
 ## PLAY NOW's START on an offer (play_now.gd); the map has closed, play_start.gd begins it.
-signal play_started(offer: Dictionary, drive: bool)
+signal play_started(offer: Dictionary)
 ## What was done with PLAY NOW (`how` shown, start), for the play stats.
 signal play_noted(how: String, offer: Dictionary)
 
@@ -1775,11 +1775,10 @@ func edge_rect() -> Rect2:
 
 
 ## PLAY NOW's START: why not yet, on the map; else the map closes and
-## play_start.gd takes it: the offer, the road route, or its call.
-func _play_start(o: Dictionary, drive := false) -> void:
+## play_start.gd takes it: the way to its place, or its call.
+func _play_start(o: Dictionary) -> void:
 	var why: Array = can_teleport.call() if can_teleport.is_valid() else []
-	if why.is_empty() and flying and not drive and (PlayNow.has_drive(o) or
-			((o["place"] as Dictionary).is_empty() and str(o["kind"]) != "heli")):
+	if why.is_empty() and flying and (o["place"] as Dictionary).is_empty() and str(o["kind"]) != "heli":
 		why = QuestBook.words("play_land")
 	if not why.is_empty():
 		_say(why)
@@ -1787,7 +1786,7 @@ func _play_start(o: Dictionary, drive := false) -> void:
 	print("full map: play now, start %s" % o["id"])
 	play_noted.emit("start", o)
 	close()  # first, or the open map is "a card up" and the start refuses itself
-	play_started.emit(o, drive)
+	play_started.emit(o)
 
 
 ## `e`'s place becomes the quest pin (the route follows, main.gd) and the map looks at it.
@@ -2724,10 +2723,6 @@ func _play_pad(button: int) -> bool:
 	match button:
 		JOY_BUTTON_X:
 			_play_start(_play.chosen_offer())
-		JOY_BUTTON_DPAD_DOWN:
-			if not PlayNow.has_drive(_play.chosen_offer()):
-				return false
-			_play_start(_play.chosen_offer(), true)
 		JOY_BUTTON_DPAD_LEFT:
 			_play.choose(_play.pick - 1)
 		JOY_BUTTON_DPAD_RIGHT:

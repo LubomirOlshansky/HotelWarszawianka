@@ -388,18 +388,8 @@ func quest_name() -> Array:
 func quest_entries() -> Array:
 	var out: Array = []
 	for s in _spots if _spots_shown else []:
-		out.append(ring_entry(QuestLines.entry("%s_%s" % [spot_pill, s["id"]], tag, QuestLines.Line.CAR,
-				str(s["name"][0]), str(s["name"][1]), s["at"], GOLD)))
+		out.append(QuestLines.entry("%s_%s" % [spot_pill, s["id"]], tag, QuestLines.Line.CAR, str(s["name"][0]), str(s["name"][1]), s["at"], GOLD))
 	return out
-
-
-func _map_circle(at: Vector2) -> bool:
-	for s: Dictionary in _spots if _spots_on() else []:
-		if s["at"] == at:
-			if _spot != s:
-				_show_spot(s)
-			return true
-	return false
 
 
 ## The circle and the board of spot `s` ({}: none).

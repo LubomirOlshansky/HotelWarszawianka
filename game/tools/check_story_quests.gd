@@ -174,15 +174,6 @@ func _initialize() -> void:
 	s._on_card(0)
 	_expect("airborne: a greeting accepted after takeoff starts nothing", met[0] == 0 and not s.talking())
 	car[2] = false
-	var jump := func(at: Vector2) -> bool:
-		car[0] = Vector3(at.x, 0.0, at.y)
-		car[1] = 0.0
-		return true
-	_expect("a failed jump presents no greeting", not s.offer_at("boat", func(_at: Vector2) -> bool: return false)
-			and not s.talking())
-	_expect("a jump opens the real meeting offer even after a greeting was withdrawn", s.offer_at("boat", jump)
-			and s.talking() and hud.card.begins_with("👋") and met[0] == 0)
-	s._on_card(1)
 	car[0] = Vector3(300, 0, 0)
 	s.step()
 	car[0] = Vector3(12, 0, 0)

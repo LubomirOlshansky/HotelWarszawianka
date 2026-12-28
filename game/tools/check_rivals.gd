@@ -2061,11 +2061,6 @@ func _o_six() -> void:
 	_ok(_reach(3, 400), "REWANŻ: the countdown")
 	_cross()
 	_press_ok()
-	# PLAY NOW for Janusz uses the current road and goes straight to the race's countdown.
-	_new_world(false)
-	_run_frames(2)
-	_ok(_rv.play_first() and _rv.rival == JANUSZ and _rv.called_out == -1 and _rv.racing(),
-			"Race Janusz begins without asking the player to drive to a second ring")
 	# The call-out: Zbyszek waits near the car, held, in the ring; driving in starts the race.
 	_new_world(false)
 	_rv.homing = false

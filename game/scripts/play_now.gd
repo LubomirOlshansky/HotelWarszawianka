@@ -205,24 +205,17 @@ static func tag(o: Dictionary) -> Array:
 	return QuestBook.words("play_" + str(o["slot"]))
 
 
-## The poster's START names the next action, including an offer before the mission itself.
+## START names the route for a fixed place, or the action for a request here.
 static func start_word(o: Dictionary) -> Array:
-	if int(o.get("stage", 0)) > 0:
+	var route := not (o["place"] as Dictionary).is_empty()
+	if not route and int(o.get("stage", 0)) > 0:
 		return QuestBook.words("play_continue")
-	var line := _line(str(o["id"]))
-	var words := QuestBook.words("play_do_" + line)
-	if words[0] != "play_do_" + line:
-		return words
-	if not (o["place"] as Dictionary).is_empty():
-		if str(o["place"]["group"]) == "story":
-			return QuestBook.words("play_do_meet")
-		return QuestBook.words("play_do_offer" if has_drive(o) else "play_drive")
 	var ask: Array = o.get("ask_words", [])
-	return ask if not ask.is_empty() else QuestBook.words("play_do_offer")
-
-
-static func has_drive(o: Dictionary) -> bool:
-	return str(o["place"].get("ring_offer", "")) != ""
+	if not route and not ask.is_empty():
+		return ask
+	var key := ("play_do_route_" if route else "play_do_") + _line(str(o["id"]))
+	var words := QuestBook.words(key)
+	return words if words[0] != key else QuestBook.words("play_do_route" if route else "play_do_offer")
 
 
 ## The big card's small line, "who · how · 3 min · 580 m", in parts ([pl, en] each, the empty ones left out).

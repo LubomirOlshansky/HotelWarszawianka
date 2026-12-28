@@ -10,7 +10,7 @@ extends Control
 ## with it: not the map, not the map's other buttons (F, 2026-12-27: "why does folding change the whole layout").
 ## It waits on the map and never comes up by itself. full_map.gd places it (`fit`) and does what its buttons say.
 
-signal started(offer: Dictionary, drive: bool)
+signal started(offer: Dictionary)
 ## Another card became the big one.
 signal chosen(offer: Dictionary)
 signal folded_changed
@@ -58,7 +58,6 @@ var free := Rect2()
 var _sheet: Control
 var _fold: Button
 var _start: Button
-var _drive: Button
 var _cards: Array[Button] = []
 ## The pictures of the offers now, by file name (null: no such file).
 var _art := {}
@@ -89,9 +88,7 @@ func _ready() -> void:
 		add_child(c)
 		_cards.append(c)
 	_start = _button("b_start", UiKit.Kind.PRIMARY, "play_start")
-	_start.pressed.connect(func() -> void: started.emit(offers[pick], false))
-	_drive = _button("play_drive", UiKit.Kind.SECONDARY, "play_drive")
-	_drive.pressed.connect(func() -> void: started.emit(offers[pick], true))
+	_start.pressed.connect(func() -> void: started.emit(offers[pick]))
 	_fold = _arrow("play_fold")
 	_fold.pressed.connect(func() -> void: fold(not folded))
 
@@ -175,7 +172,7 @@ func rects() -> Dictionary:
 	var out := {}
 	if not visible:
 		return out
-	for c: Control in [_sheet, _fold, _start, _drive] + _cards:
+	for c: Control in [_sheet, _fold, _start] + _cards:
 		if c.visible:
 			out[("play_bar" if folded else "play_sheet") if c == _sheet else str(c.name)] = c.get_global_rect()
 	return out
@@ -202,7 +199,6 @@ func fit(s: Rect2, top: float, end: float) -> float:
 	_sheet.visible = shown()
 	_fold.visible = shown()
 	_start.visible = up
-	_drive.visible = up and PlayNow.has_drive(chosen_offer())
 	for i in _cards.size():
 		_cards[i].visible = shown() and i < offers.size()
 	if not shown():
@@ -238,16 +234,11 @@ func fit(s: Rect2, top: float, end: float) -> float:
 		c.queue_redraw()
 	var bx := at + Vector2(PAD * pt, h - (PAD + UiKit.TOUCH) * pt)
 	var bw := w - 2.0 * PAD * pt
-	if _drive.visible:
-		bw = floorf((bw - gap) * 0.53)
-		_drive.position = bx + Vector2(bw + gap, 0.0)
-		_drive.size = Vector2(w - 2.0 * PAD * pt - bw - gap, UiKit.TOUCH * pt)
 	_start.position = bx
 	_start.size = Vector2(bw, UiKit.TOUCH * pt)
 	var go := PlayNow.start_word(chosen_offer())
 	_start.text = Lang.pick(str(go[0]), str(go[1]))
 	move_child(_start, -1)
-	move_child(_drive, -1)
 	move_child(_fold, -1)
 	return left
 
