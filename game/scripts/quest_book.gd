@@ -171,6 +171,7 @@ static func story_facts(defs: Array, clock: Array, intro: Dictionary, jobs := {}
 		var available := StoryArc.admits(id, intro, jobs) or StoryArc.admits(id, intro, jobs, true)
 		out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "blurb": d.get("blurb", ["", ""]),
 				"hello": d.get("hello", ["", ""]), "colour": d.get("colour", Lines.STORY_COLOUR), "at": d.get("at", Vector2.INF),
+				"map_at": d.get("map_at", Vector2.INF),
 				"future": not available, "played": is_done(intro, id), "can_call": available and (d.get("call", Callable()) as Callable).is_valid(),
 				"open": story_quests.open_at(d, float(clock[0]), int(clock[1])), "new": intro.has(NEW_KEY + id),
 				"when": [story_quests.when_text(d, true), story_quests.when_text(d, false)]})
@@ -603,6 +604,9 @@ static func _stories(stories: Array, car: Vector2, tracked: String, jobs: Dictio
 				("%s · %s" % [when_v[1], far[1]]) if far[1] != "" else str(when_v[1])]
 		it["facts"] = [[words("f_with"), [str(who[0]), str(who[1])]], [words("f_when"), when_v],
 				[words("f_where"), far if far[1] != "" else words("v_no_start")]]
+		var pickup := _far(car, s.get("map_at", Vector2.INF))
+		if pickup[1] != "":
+			it["facts"][2] = [words("f_call_pickup"), pickup]
 		if not done_v.is_empty():
 			it["facts"].append([words("f_done"), done_v])
 		var future := bool(s.get("future", false))

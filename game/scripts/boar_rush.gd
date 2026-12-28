@@ -40,9 +40,8 @@ const PLACE := "res://data/boar_rush.json"
 const WORDS := "boar_rush"
 ## On while a run has the only boars in town: dziki.gd's families stay away.
 const GROUP := &"boar_rush"
-## Its circle, its map mark and its QUESTS row are for every player (true), or for our own tests with the flag alone. The
-## audit wants it measured on the Samsung A56 first (PR #2162).
-const FOR_ALL := false
+## The public circle, map mark and QUESTS row shipped in build 26.
+const FOR_ALL := true
 const KEEP := "boar_rush"
 const PILL := "boar_rush"
 ## Its start circle (start_circle.gd): how far off the parked trailer is drawn (m), how often it looks (s).
@@ -260,7 +259,7 @@ func _open() -> bool:
 	return _flag != "" or public_available(wallet, FOR_ALL)
 
 
-## The first receipt may offer the round-up before Kebabulo's chapter is played, once the audit opens it.
+## The first receipt may offer the round-up before Kebabulo's chapter is played.
 static func public_available(record: Node, released: bool) -> bool:
 	return released and record != null and First10.phone_available(record) and not First10.first_win_due(record)
 

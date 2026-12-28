@@ -11,7 +11,7 @@ extends SceneTree
 ##  R6 a group caught whole comes back only while the truck is away; the tower takes every seat once, layer by layer, and
 ##     only a full one ends the try early; the stall flies once;
 ##  R7 the result pays by the boar, the first try and a better one get more, a worse one never lowers the record;
-##  R8 for players: closed until FOR_ALL; open, the circle, the trailer, the mark and the QUESTS row stand together, the
+##  R8 for players: closed until the receipt; open, the circle, the trailer, the mark and the QUESTS row stand together, the
 ##     button asks, nothing of them during a run or over another quest.
 ##  R9 the trailer: it hangs on the hitch in every bend, folds no further than FOLD, backing up straightens it, a car put
 ##     elsewhere has it straight behind; it goes round a lamp and never holds the car; every car drives alike with it.
@@ -32,6 +32,8 @@ const Activities := preload("res://scripts/activities.gd")
 const GameCtx := preload("res://scripts/game_ctx.gd")
 const DevFlags := preload("res://scripts/dev_flags.gd")
 const BoarRush := preload("res://scripts/boar_rush.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 const StartCircle := preload("res://scripts/start_circle.gd")
 const Herd := preload("res://scripts/boar_herd.gd")
 const Gags := preload("res://scripts/boar_gags.gd")
@@ -125,6 +127,7 @@ func _open() -> void:
 	root.add_child(_world)
 	_hud = Fakes.Hud.new()
 	_wallet = Fakes.Wallet.new()
+	_wallet.intro[StoryArc.OPENING_RULES] = 1
 	_car = Car.new()
 	_police = Police.new()
 	_traffic = Traffic.new()
@@ -466,9 +469,9 @@ func _street() -> void:
 	var at := _q._start_at()
 	_car.global_position = Vector3(at.x, 0, at.y)
 	_tick(0.5)
-	if not BoarRush.FOR_ALL:
-		_ok(_q.quest_entries().is_empty() and _q._parked == null and _hud.pill == "", "R8 the round-up stands in the street for players")
-	_q._flag = "spot"
+	_ok(_q.quest_entries().is_empty() and _hud.markers.owned(_q.tag).is_empty()
+			and _q._parked == null and _hud.pill == "", "R8 the round-up is visible before the receipt")
+	_wallet.intro[Wallet.FIRST_WIN_KEY] = Wallet.FIRST_WIN_PAID
 	_ok(not _q.quest_entries().is_empty() and not _hud.markers.owned(_q.tag).is_empty(),
 			"R8 the first map opening must publish the start before the next proximity poll")
 	_tick(0.5)
@@ -517,7 +520,6 @@ func _street() -> void:
 		else:
 			_hud.press(1)
 	_kmh = 0.0
-	_q._flag = ""
 
 
 func _mark_name() -> String:

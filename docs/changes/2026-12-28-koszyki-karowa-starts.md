@@ -1,5 +1,6 @@
 - After the opening, find the Koszyki street race and the Karowa rally on both maps and in QUESTS under RACES. Both start behind the car.
 - The footballer and flying cow have entries in QUESTS and a shortcut from the phone. Kebabulo’s chapter shows how to unlock his call and stays available to replay.
+- After the opening unlocks HELI, both maps show the pickups for the footballer, flying cow, Mati’s loudspeakers and Pan Paw’s available roof rescue. Open DETAILS on the big map to call.
 
 ## Backlog
 - fixed: a race button could open an offer after another call or mission took the slot, or after the car left the circle
@@ -18,4 +19,4 @@ Both starts use the existing Activity and StartCircle path, SERVICE markers and 
 
 For the next phone pass, use the existing Koszyki and Karowa checks with the extra-races switch off. Compare frame time near each circle with frame time 200 m away, then drive both from behind the car. Check the hairpin and viaduct camera, wheel contact, control readability, fade hitches and Karowa's record after relaunch.
 
-The boar round-up is open to every player (boar_rush.gd `FOR_ALL`, since 27 December); it is now offered from the first receipt, independently of Kebabulo’s chapter. Its phone reading of herd, trailer, flight and park finish is not recorded here.
+The boar round-up keeps its public release from build 26 (`13862d8`). The first receipt opens the flag, the trailer’s circle and the SIDE JOBS row, independently of Kebabulo’s chapter. Herd, trailer, flight and park finish still need a phone pass. Sekretny rave stays parked and classic Wiślana Szprotka is the public boat race.

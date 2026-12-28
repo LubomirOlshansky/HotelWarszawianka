@@ -350,6 +350,28 @@ func _hud() -> void:
 		fm.set("flying", true)
 		_expect((fm.call("_stories")["at"] as PackedVector2Array).size() == 1, "the full map in the air: the starts stay")
 		fm.set("flying", false)
+		var pickup := Vector2(40, 20)
+		var cow := {"id": "cow", "pl": "Krowa", "en": "Cow", "blurb": ["Odbiór", "Pickup"],
+				"who": ["Pyza", "Pyza"], "colour": Color.ORANGE, "at": Vector2.INF, "map_at": pickup,
+				"call": func() -> bool: return true}
+		fm.set_book({"stories": Activity.QuestBook.story_facts([cow], [12.0, 3], {})})
+		markers.put_all("stories", StoryQuests.map_marks([cow]))
+		_expect(fm._tap_story(fm.to_screen(pickup)) and fm._details.visible and not fm._offer.visible,
+				"the call-only pickup opens DETAILS without offering a driving route")
+		fm._offer_tapped()
+		_expect(fm.quest_pick.is_empty(), "a call-only preview cannot be pinned as a street start")
+		fm._details_tapped()
+		_expect(fm._screen.visible and fm._screen.tab == "heli", "pickup DETAILS opens the HELIKOPTER group")
+		fm.close_screen()
+		var cinema := cow.merged({"id": "kino", "at": pickup}, true)
+		cinema.erase("map_at")
+		fm.set_book({"stories": Activity.QuestBook.story_facts([cinema], [12.0, 3], {})})
+		markers.put_all("stories", StoryQuests.map_marks([cinema]))
+		_expect(fm._tap_story(fm.to_screen(pickup)) and fm._offer.visible, "a fixed walk-up still offers its route")
+		fm._offer_tapped()
+		_expect(fm.quest_pick.get("id") == "start_kino" and fm.quest_pick.get("at") == pickup,
+				"the story badge pins the same entry as SHOW ON MAP in QUESTS")
+		fm.set_book({})
 		markers.put_all("main", MainLine.map_marks(Vector2(-60, 10)))
 		_expect(fm.call("_main_at") == Vector2(-60, 10), "the full map's star from the registry")
 		# The active target's pin and dotted line come from the registry's TARGET mark.

@@ -378,10 +378,11 @@ static func marks(list: Array, in_focus: bool) -> Array:
 ## TD-13): each in its colour, group "story", with its name and one-line description in the
 ## language shown, its id (the full map's DETAILS and ROUTE) and "small" for a smaller "!". All of
 ## them: the rule table hides them on the minimap in quest focus and in the air.
+## `map_at` previews a call-only pickup. Only `at` participates in street starts and routing.
 static func map_marks(list: Array) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for d: Dictionary in list:
-		var p: Vector2 = d.get("at", Vector2.INF)
+		var p: Vector2 = d.get("map_at", d.get("at", Vector2.INF))
 		if p == Vector2.INF or not shown(d):
 			continue
 		var b: Array = d.get("blurb", ["", ""])

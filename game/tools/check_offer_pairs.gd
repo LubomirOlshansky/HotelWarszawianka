@@ -218,7 +218,7 @@ func _pacing_shut() -> void:
 
 ## The buttons of the starts that stand in the street, whose press opens the offer.
 func _start_buttons() -> Array:
-	var out := [ChairRace.PILL, Tapczan.PILL, BusTour.PILL]
+	var out := [ChairRace.PILL, Tapczan.PILL, BusTour.PILL, BoarRush.PILL]
 	for a: Activity in acts.list:
 		if a is ClosedRace:
 			out.append(a.spot_pill)
@@ -377,6 +377,8 @@ func _places() -> Dictionary:
 	for a: Activity in g.activities.list:
 		if a is ClosedRace:  # the street race and what extends it: the rally stage (rally.gd)
 			out["street start of " + a.tag] = _circle(a.tag, a._spots[0]["at"])
+		elif a is BoarRush:
+			out["boar trailer's circle"] = _circle(a.tag, a._start_at())
 	out["tour bus stop"] = _circle("bus_tour", g.activities.list.filter(func(a: Activity) -> bool: return a is BusTour)[0].tours[0]["at"])
 	out["shisha spot"] = {"is": "shisha", "at": _flat(g.shisha.spot), "due": func() -> void: g.shisha._spot_armed = true}
 	out["rival ahead"] = {"is": "rival prompt", "due": _rival_near}

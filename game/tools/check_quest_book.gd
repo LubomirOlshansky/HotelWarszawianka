@@ -42,6 +42,7 @@ const Appeal := preload("res://scripts/quest_appeal.gd")
 const BoarRush := preload("res://scripts/boar_rush.gd")
 const CowLift := preload("res://scripts/cow_lift.gd")
 const StrikerLift := preload("res://scripts/striker_lift.gd")
+const SpeakerLift := preload("res://scripts/speaker_lift.gd")
 const First10 := preload("res://scripts/first10.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -52,7 +53,7 @@ const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "qu
 		"b_details", "pad_map", "v_zl",
 		"steps_head", "stories_head", "friends_wait", "rivals_head", "final", "final_about", "rival_about",
 		"r_step", "r_step3", "r_step7", "v_step_done", "v_any", "v_hours", "v_closed", "hello_later", "call_night", "v_open", "v_times",
-		"v_not_yet", "v_no_start", "v_on_request", "v_found", "f_done", "f_reward", "f_where", "f_with",
+		"v_not_yet", "v_no_start", "v_on_request", "v_found", "f_done", "f_reward", "f_where", "f_call_pickup", "f_with",
 		"f_when", "f_nearest", "f_stake", "f_skill", "f_turf", "f_found", "v_rival_won", "v_rival_open",
 		"v_rival_locked", "col_districts", "col_districts_about", "col_syrenki", "col_syrenki_about",
 		"col_tapes", "col_tapes_about", "col_places", "col_places_about",
@@ -506,7 +507,7 @@ func _rivals(f: Dictionary) -> void:
 		_expect(str(gated[0]["about"][1]).contains("chapter %d." % QuestBook.StoryArc.number(id)), "locked %s: %s" % [id, gated[0]["about"]])
 
 
-## The real cow and striker definitions keep their rows before flight and their calls after dark.
+## The real flight definitions keep their rows before flight and their calls after dark.
 func _heli(f: Dictionary) -> void:
 	_expect((_tab(QuestBook.tabs(f), "heli")["items"] as Array).is_empty(), "no HELIKOPTER when there are no helicopter missions installed")
 	var g := f.duplicate(true)
@@ -514,9 +515,10 @@ func _heli(f: Dictionary) -> void:
 	var hud := Fakes.Hud.new()
 	var cow := CowLift.new()
 	var striker := StrikerLift.new()
+	var speakers := SpeakerLift.new()
 	var defs := []
 	w.intro = {QuestBook.StoryArc.OPENING_RULES: 1}
-	for act in [cow, striker]:
+	for act in [cow, striker, speakers]:
 		act.wallet = w
 		act.hud = hud
 		act.hours = act.HOURS
@@ -527,21 +529,28 @@ func _heli(f: Dictionary) -> void:
 		w.intro = intro
 		g["stories"] = QuestBook.story_facts(defs, [12.0, 3], w.intro)
 		var locked: Array = _tab(QuestBook.tabs(g), "heli").items
-		_expect(locked.size() == 2 and locked.all(func(it: Dictionary) -> bool:
+		_expect(locked.size() == 3 and locked.all(func(it: Dictionary) -> bool:
 			return it.future and it.buttons.is_empty() and it.about == QuestBook.words("unlock_heli_after_opening")),
-				"the cow and striker explain the lock in both languages for %s" % [intro])
-		_expect(StoryQuests.map_marks(defs).is_empty(), "a call-start mission places no idle pickup pin")
+				"the three airlifts explain the lock in both languages for %s" % [intro])
+		_expect(StoryQuests.map_marks(defs).is_empty(), "locked airlifts place no pickup pins")
 	w.intro["tajny"] = QuestBook.StoryArc.TAJNY_DONE
 	QuestBook.mark_invite(w.intro, defs, "cow")
 	g["stories"] = (f["stories"] as Array) + QuestBook.story_facts(defs, [23.0, 3], w.intro)
 	var tabs := QuestBook.tabs(g)
 	var t := _tab(tabs, "heli")
-	_expect((t["items"] as Array).size() == 2 and int(t["new"]) == 1 and t.items.all(func(it: Dictionary) -> bool:
-		return not it.future and not it.buttons.is_empty() and it.buttons[0].key == "start" and "clock skips" in it.sub[1]),
-			"both can be called after dark and a declined cow call marks its HELIKOPTER row NEW")
+	_expect(t.items.size() == 3 and int(t["new"]) == 1 and t.items.all(func(it: Dictionary) -> bool:
+		return (not it.future and it.buttons.size() == 1 and it.buttons[0].key == "start"
+				and it.at == Vector2.INF and it.facts[2][0] == QuestBook.words("f_call_pickup"))),
+			"airlifts remain call-only after dark and a declined cow call marks its HELIKOPTER row NEW")
+	for it: Dictionary in t.items:
+		if it.id != "heli_speakers":
+			_expect("clock skips" in it.sub[1], "%s explains the night-time clock jump" % it.id)
+	var pickup_marks := StoryQuests.map_marks(defs)
+	_expect(pickup_marks.map(func(m: Dictionary) -> Vector2: return m.at) == [CowLift.BEACH, StrikerLift.CLUB, SpeakerLift.HOME]
+			and StoryQuests.place_entries(defs).is_empty(), "airlift pickup coordinates are map previews, with no walk-up or saved route entries")
 	_expect(QuestBook.twin(tabs, "story_cow") == "heli_cow", "the mission stands under HELIKOPTER, not under ZNAJOMI too")
 	_expect(int(_tab(tabs, "stories")["new"]) == int(_tab(QuestBook.tabs(f), "stories")["new"]), "NEW is not counted on ZNAJOMI as well")
-	for n: Node in [cow, striker, hud, w]:
+	for n: Node in [cow, striker, speakers, hud, w]:
 		n.free()
 
 

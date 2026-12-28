@@ -201,8 +201,9 @@ func _test_start(focus_at: Callable) -> void:
 
 func story_def() -> Dictionary:
 	return {"id": STORY, "pl": _w("name")[0], "en": _w("name")[1], "who": [MATI, MATI],
-			"hello": ["", ""], "closed": ["", ""], "blurb": _w("blurb"), "at": Vector2.INF, "colour": colour, "hours": Vector2(0.0, 24.0),
-			"days": [], "shown": open, "ready": open, "call": ring, "meet": func() -> bool: return false, "busy": busy, "idle": idle}
+			"hello": ["", ""], "closed": ["", ""], "blurb": _w("blurb"), "at": Vector2.INF, "map_at": HOME, "colour": colour,
+			"hours": Vector2(0.0, 24.0), "days": [], "shown": open, "ready": open,
+			"unlock": QuestBook.words.bind("unlock_heli_after_opening"), "call": ring, "meet": func() -> bool: return false, "busy": busy, "idle": idle}
 
 
 ## The helicopter is the player's and the first minutes are over, as for the other flights.

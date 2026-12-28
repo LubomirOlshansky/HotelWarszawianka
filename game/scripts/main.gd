@@ -3284,9 +3284,12 @@ func _story_tick() -> void:
 		tod.held = GameTime.held_for(stories.defs, tajny != null and tajny.busy()) and not (promo != null and promo.on)
 	_meet_night()
 	_rave_night()
-	# The starts are the marker registry's STORY marks (TD-13); its rule table hides them in focus
-	# and in the air.
+	# Story starts and pickup previews use the registry's STORY layer.
 	var m: Array[Dictionary] = StoryQuests.map_marks(stories.defs)
+	if missions != null:
+		var peacock: Dictionary = missions.peacock_map_mark()
+		if not peacock.is_empty():
+			m.append(peacock)
 	var key := "%s %s %s" % [focus, m.map(func(e: Dictionary) -> Vector2: return e["at"]), Lang.pick("pl", "en")]
 	if key == _story_key:
 		return

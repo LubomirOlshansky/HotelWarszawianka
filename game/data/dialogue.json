@@ -8708,6 +8708,7 @@
     ["Jeszcze nie", "Not yet", {"only": "v_not_yet"}],
     ["%d×", "%d×", {"only": "v_times"}],
     ["Bez stałego miejsca: zadzwoń", "No fixed spot: give them a call", {"only": "v_no_start"}],
+    ["Odbiór po telefonie", "Pickup after calling", {"only": "f_call_pickup"}],
     ["Na żądanie", "On request", {"only": "v_on_request"}],
     ["Warsztat · od 300 zł", "Garage · from 300 zł", {"only": "step_workshop"}],
     ["✓ Zrobione", "✓ Done", {"only": "v_step_done"}],
