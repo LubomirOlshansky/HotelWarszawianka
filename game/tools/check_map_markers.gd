@@ -214,6 +214,8 @@ func _hud() -> void:
 				func() -> void: markers.clear("jobs")],
 		["the garage", func() -> void: markers.put("garage:workshop", L.SERVICE, Vector2(0, 80), Color("#5aa0ff")),
 				func() -> void: markers.remove("garage:workshop")],
+		["a race flag", func() -> void: markers.put("rally:karowa", L.SERVICE, Vector2(0, 80), Color("#d4ff1f"), MapIcons.POI_FLAG, "rally"),
+				func() -> void: markers.remove("rally:karowa")],
 		["a \"?\"", func() -> void: markers.put_all("notebook", [{"layer": L.PLACE, "at": Vector2(-40, 30)}]),
 				func() -> void: markers.clear("notebook")],
 	]
@@ -330,6 +332,11 @@ func _hud() -> void:
 	markers.put_all("jobs", [{"layer": L.JOB, "at": Vector2(70, 0), "colour": Color.ORANGE}])
 	_expect(fm != null and (fm.get("markers") as MapMarkers).marks_of(L.JOB)["at"] == PackedVector2Array([Vector2(70, 0)]),
 			"a write while the map is open is what it draws next (no copy)")
+	var before_flag := await _tris_full(hud, fm)
+	markers.put("rally:karowa", L.SERVICE, Vector2(0, -80), Color("#d4ff1f"), MapIcons.POI_FLAG, "rally")
+	var with_flag := await _tris_full(hud, fm)
+	markers.remove("rally:karowa")
+	_expect(with_flag > before_flag, "the full map paints the race flag")
 	# Its questline starts: the labels' names and the tap's line come from the marks; in focus and in
 	# the air too (2026-11-17, F: the questlines always on the full map; dimmed in focus).
 	markers.put_all("stories", [{"layer": L.STORY, "at": Vector2(30, -30), "colour": Color.PURPLE, "group": "story",

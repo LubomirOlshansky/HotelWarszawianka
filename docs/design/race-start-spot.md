@@ -46,7 +46,7 @@ Neither race pays cash or advances the street racing ladder. Koszyki keeps no re
 **Public starts.** Koszyki and Karowa. The Palace loop still starts from DEV. The DEV switch “Dodatkowe wyścigi na mapie / Extra races on the map” enables any other courses with street spots.
 
 **Data.** The `spot: [x, z]` in `closed_courses.json` or `rally_stages.json` gives the street start's position.
-**Owners.** `closed_race.gd` and `rally.gd` own availability and the run, `map_markers.gd` draws from the SERVICE registry on both maps, `quest_book.gd` builds the RACES rows, and `activity.gd` and `start_circle.gd` handle arrival and offers. `beacon.gd` draws the circle.
+**Owners.** `closed_race.gd` and `rally.gd` own availability and the run. Both maps read the SERVICE flags from `map_markers.gd`. `quest_book.gd` builds the RACES rows, `activity.gd` and `start_circle.gd` handle arrival and offers, and `beacon.gd` draws the circle.
 **Cost.** The existing proximity poll runs four times per second. The circle and one-mesh board draw only within 120 m. The map registry is updated when availability or language changes.
 **Stats.** The offer and the run already go to the play stats under the activity's name; it gains the course and the view,
 so "who took another lap, and in which view" can be read.
