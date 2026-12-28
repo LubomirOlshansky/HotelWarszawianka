@@ -380,7 +380,12 @@ func my_turn(a: Activity, retry_id := "") -> bool:
 ## The rescue line `a` is due: a friend's mission where more happens (quest_appeal.gd), not played yet and
 ## open now, rings in its place (F 2026-12-26). The kinds' order alone could not do it: 112's clock is a
 ## minute, the cow's seven to eleven, so the cow was never due when 112 was, and no player ever heard her call.
+## One friend's turn at a time: none while one already waits to ring so, nor right after one rang. Otherwise
+## each great mission took 112's turn after the other, a whole call gap each, and in 15 minutes of unanswered
+## calls the dispatcher never rang (nightly calls soak, 2026-12-28).
 func better_first(a: Activity) -> bool:
+	if (_last != null and _last.early_call) or list.any(func(o: Activity) -> bool: return o.came_forward):
+		return false
 	var due: Array[Activity] = []
 	for o in list:
 		if o != a and o.early_call and Appeal.stars(o.invite_id()) > Appeal.stars("call") and automatic_admitted(o):
