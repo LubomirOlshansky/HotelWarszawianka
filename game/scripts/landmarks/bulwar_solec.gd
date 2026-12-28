@@ -264,7 +264,10 @@ func _so_landing(shore: PackedVector2Array, reach: Vector2, y: float) -> void:
 		var v := _so_v(shore, u) + 0.26
 		for s: float in [-1.0, 1.0]:
 			_lbox(u + s * 2.15, v, 0.065, 0.065, y, y + 0.9, SO_IRON)
-		_beam(_so3(Vector2(u - 2.2, v), y + 0.9), _so3(Vector2(u + 2.2, v), y + 0.9), 0.12, SO_IRON)
+		var a := Vector2(u - 2.2, v)
+		var b := Vector2(u + 2.2, v)
+		_beam(_so3(a, y + 0.9), _so3(b, y + 0.9), 0.12, SO_IRON)
+		_collide_span(PackedVector2Array([_wl(a), _wl(b)]), y, y + 0.9, false)
 		_so_ring(Vector2(u, v), y + 0.55, 0.34, 0.09, SO_IRON)
 
 

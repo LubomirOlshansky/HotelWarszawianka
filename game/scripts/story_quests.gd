@@ -707,12 +707,12 @@ func step(elapsed := TICK) -> void:
 		var k := find(id)
 		if k < 0 or at.distance_to(defs[k]["at"]) > float(_greeted[id]):
 			_greeted.erase(id)
-	var any_busy := focus
+	var running := false
 	for d: Dictionary in defs:
 		var b: Callable = d.get("busy", Callable())
 		var on := b.is_valid() and bool(b.call())
 		if on:
-			any_busy = true
+			running = true
 		var id := str(d["id"])
 		if on != bool(_was_busy.get(id, false)):
 			_was_busy[id] = on
@@ -722,6 +722,7 @@ func step(elapsed := TICK) -> void:
 			var r := REARM_R if on or _ended_done(d) else LAPSED_R
 			_greeted[id] = r
 			_log("%s: its run %s, the friend greets again past %.0f m" % [id, "started" if on else "ended", r])
+	var any_busy := focus or running
 	retry_tick(elapsed, any_busy, flying)
 	_spot_tick(at, float(v[1]), flying, any_busy)
 	if defs.is_empty():
@@ -733,28 +734,30 @@ func step(elapsed := TICK) -> void:
 		for id: String in StoryArc.ids():
 			if id != current:
 				locked[id] = true
-	var near := -1 if any_busy or flying else nearest(defs, at, BEACON_R, locked)
-	if near != _beacon_at:
-		_beacon_at = near
-		if near >= 0:
-			var s: Vector2 = defs[near]["at"]
+	var wish := str(start_wish.call()) if start_wish.is_valid() else ""
+	var requested := wish != ""
+	var near := -1
+	if not running and not flying:
+		if requested and (admitted(wish) or admitted(wish, true)):
+			var picked := find(wish)
+			if picked >= 0 and shown(defs[picked]):
+				near = picked
+		elif not requested and not focus:
+			near = nearest(defs, at, BEACON_R, locked)
+	var beacon := near if near >= 0 and at.distance_to(defs[near]["at"]) <= BEACON_R else -1
+	if beacon != _beacon_at:
+		_beacon_at = beacon
+		if beacon >= 0:
+			var s: Vector2 = defs[beacon]["at"]
 			var y: float = ground.call(s.x, s.y) if ground.is_valid() else p.y
 			# The main mission's start stands out: gold like its spot on both maps, and a higher wall.
-			var main_start: bool = str(defs[near]["id"]) in StoryArc.ids()
-			_beacon.recolour(MainLine.COLOUR if main_start else defs[near]["colour"])
+			var main_start: bool = str(defs[beacon]["id"]) in StoryArc.ids()
+			_beacon.recolour(MainLine.COLOUR if main_start else defs[beacon]["colour"])
 			_beacon.tall = main_start
 			_beacon.place(Vector3(s.x, y, s.y), CIRCLE_R)
 		else:
 			_beacon.visible = false
-	if greeting >= 0 or any_busy or flying:
-		return
-	var wish := str(start_wish.call()) if start_wish.is_valid() else ""
-	var requested := wish != ""
-	if requested:
-		near = find(wish)
-		if near < 0 or not shown(defs[near]) or not (admitted(wish) or admitted(wish, true)):
-			return
-	if near < 0 or (starts != null and starts.elsewhere(defs[near]["at"], at, "story")):
+	if greeting >= 0 or near < 0 or (starts != null and starts.elsewhere(defs[near]["at"], at, "story")):
 		return
 	if not requested and _greeted.has(str(defs[near]["id"])):
 		_note_wait(str(defs[near]["id"]), "greeted already, drive %.0f m away to re-arm" % float(_greeted[str(defs[near]["id"])]), at, defs[near]["at"])
@@ -763,9 +766,11 @@ func step(elapsed := TICK) -> void:
 		return
 	if automatic_call.is_valid() and not bool(automatic_call.call(_meet_owner(defs[near]))):
 		return
-	if not bool(free_now.call()):
-		if log_on and why_blocked.is_valid():
-			var why := str(why_blocked.call())
+	var use_player_gate := requested and play_block.is_valid()
+	var block := str(play_block.call(_meet_owner(defs[near]))) if use_player_gate else ""
+	if block != "" or (not use_player_gate and not bool(free_now.call())):
+		if log_on and (use_player_gate or why_blocked.is_valid()):
+			var why := block if use_player_gate else str(why_blocked.call())
 			if why != _last_why:
 				_last_why = why
 				print("stories: %s: the friend waits, blocked by: %s" % [defs[near]["id"], why])

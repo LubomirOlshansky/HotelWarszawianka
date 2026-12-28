@@ -991,6 +991,23 @@ func _pinned_fares(places: Array) -> void:
 				"%s START uses the pin and opens its own request during quiet time" % group)
 		if _is_phase(Activity.Phase.OFFER):
 			_press(1)
+	for place: Dictionary in places:
+		if place["group"] != "drop":
+			continue
+		var pin := Trend.Lines.place_entry(place).merged({"taken": true})
+		_hour(18.49, 5)
+		tj.pin_changed({}, pin)
+		_at(HOME)
+		tj._look()
+		_ok(_idle() and not hud.card_showing(), "Limitka waits for arrival before the cutoff")
+		_hour(18.51, 5)
+		used[0] = false
+		_at(place["at"])
+		tj._look()
+		_ok(used[0] and _idle() and not hud.card_showing() and hud.toasts_en.back() == "This job is no longer available",
+				"Limitka clears its pin without an offer when the Friday drop closes en route")
+		if _is_phase(Activity.Phase.OFFER):
+			_press(1)
 	tj.quiet = false
 	tj.start_blocker = player_gate
 	tj.drop_pin = drop

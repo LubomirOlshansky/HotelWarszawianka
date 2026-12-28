@@ -167,6 +167,9 @@ func current_pin() -> Dictionary:
 	var pin: Dictionary = m.get("quest_pin")
 	if pin.get("order", false) and not m.get("tracking").order_on(pin):
 		return {}
+	if pin.get("tour", false) and not m.get("tracking").holds_offers(pin):
+		pin = pin.duplicate()
+		pin.erase("tour")  # the directions can stay after the hold expires
 	if not pin.is_empty() and Lines.pin_shows(pin, bool(m.get("flying"))):
 		# A coordinate pin can have no QUESTS labels.
 		var label := Rules.words("map_pin")

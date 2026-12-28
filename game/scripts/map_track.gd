@@ -26,10 +26,11 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 
 ## The save's [intro] key prefix: "track_<sanitised id>".
 const KEY := "track_"
-## Old value 1 for a kebab stand could be a map pin or an order with a lost hold. Only explicitly
-## saved map pins (value 2) can be restored for a stand.
+## Old value 1 for a kebab stand could be a map pin or an order with a lost hold. Stand routes
+## use 2, and any fixed place reserved with START uses 3.
 const STAND_PREFIX := "kebab_"
 const STAND_MAP_PIN := 2
+const START_PIN := 3
 ## The registry owner and group of the "?" marks.
 const OWNER := "unknown"
 const GROUP := "unknown"
@@ -46,6 +47,7 @@ var tried := 0
 ## The id tracked now ("" none), and whether it changed since the last `save_to`.
 var tracked := ""
 var dirty := false
+var _mode := 1
 
 
 ## A saved key's tail for `id`: letters, digits, "_" and "-" only (ConfigFile keys).
@@ -62,14 +64,25 @@ static func keepable(pin: Dictionary) -> bool:
 			and not (str(pin.get("group", "")) in Lines.MOVING) and str(pin.get("action", "")) == "" and not bool(pin.get("order", false))
 
 
+## START reserves the place and, for a chapter, asks its friend to greet on arrival.
+static func start_pin(place: Dictionary) -> Dictionary:
+	var pin := place.merged({"taken": true})
+	if str(place["group"]) == "story" and str(place["id"]).begins_with("start_"):
+		pin["start_story"] = str(place["id"]).trim_prefix("start_")
+	return pin
+
+
 ## The save's tracked id from `intro` ("" none): the first restorable "track_" key.
 func load_from(intro: Dictionary) -> void:
 	pending = ""
+	_mode = 1
 	for key: String in intro:
 		if key.begins_with(KEY):
-			if key.begins_with(KEY + STAND_PREFIX) and int(intro[key]) != STAND_MAP_PIN:
+			var value := int(intro[key])
+			if key.begins_with(KEY + STAND_PREFIX) and value not in [STAND_MAP_PIN, START_PIN]:
 				continue
 			pending = key.trim_prefix(KEY)
+			_mode = START_PIN if value == START_PIN else _route_mode(pending)
 			break
 	tracked = pending
 	tried = 0
@@ -112,9 +125,11 @@ func pin(p: Dictionary) -> bool:
 	_order_ms = Time.get_ticks_msec() if bool(p.get("order", false)) or bool(p.get("tour", false)) else -1
 	pending = ""
 	var now := clean(str(p.get("id", ""))) if keepable(p) else ""
-	if now == tracked:
+	var mode := START_PIN if now != "" and p.get("taken", false) else _route_mode(now)
+	if now == tracked and mode == _mode:
 		return false
 	tracked = now
+	_mode = mode
 	dirty = true
 	return true
 
@@ -125,8 +140,12 @@ func save_to(intro: Dictionary) -> void:
 		if key.begins_with(KEY):
 			intro.erase(key)
 	if tracked != "":
-		intro[KEY + tracked] = STAND_MAP_PIN if tracked.begins_with(STAND_PREFIX) else 1
+		intro[KEY + tracked] = _mode
 	dirty = false
+
+
+static func _route_mode(id: String) -> int:
+	return STAND_MAP_PIN if id.begins_with(STAND_PREFIX) else 1
 
 
 ## One try at the saved id: the entry among `lists` (each an Array of quest entries) whose cleaned
@@ -139,7 +158,7 @@ func resolve(lists: Array) -> Dictionary:
 		for e: Dictionary in list:
 			if keepable(e) and clean(str(e["id"])) == pending:
 				pending = ""
-				return e
+				return start_pin(e) if _mode == START_PIN else e
 	if tried >= TRIES:
 		pending = ""
 	return {}

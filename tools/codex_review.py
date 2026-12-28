@@ -83,7 +83,7 @@ AREAS: dict[str, tuple[tuple[str, ...], str]] = {
     ),
 }
 # Paths no review needs (docs, art, sound); anything else unmatched is reported.
-QUIET = ("docs/", ".gitignore", "CLAUDE.md", "CREDITS.md", "game/fonts/", "site/", "game/art/", "game/audio/", ".claude/", "README", "CONTRIBUTING", "LICENSE")
+QUIET = ("docs/", ".gitignore", "CLAUDE.md", "CREDITS.md", "game/fonts/", "site/", "game/art/", "game/audio/", ".claude/", "README", "CONTRIBUTING", "LICENSE", "scratch/", "game/addons/")
 
 
 def git(*args: str) -> str:

@@ -501,6 +501,7 @@ func _ui() -> void:
 
 	# P15
 	_context(hud)
+	await _canceled_finger(hud)
 
 	# Keep the closed card from a previous visit, without needing a virtual keyboard in headless mode.
 	hud.open_settings(state)
@@ -796,6 +797,29 @@ func _context(hud: CanvasLayer) -> void:
 	var pill_at := body.find("hud.press_pill()")
 	if cards < 0 or pill_at < cards:
 		fails.append("P15 main.gd _primary doesn't press the context button after the cards")
+
+
+## A canceled finger releases the HUD's stick without becoming a tap.
+func _canceled_finger(hud: CanvasLayer) -> void:
+	hud.show()
+	await process_frame
+	var taps: Array[Vector2] = []
+	var count := func(p: Vector2) -> void: taps.append(p)
+	hud.tapped.connect(count)
+	for canceled: bool in [true, false]:
+		for down: bool in [true, false]:
+			var e := InputEventScreenTouch.new()
+			e.index = 3
+			e.position = hud._screen * Vector2(0.2, 0.62)
+			e.pressed = down
+			e.canceled = canceled and not down
+			Input.parse_input_event(e)
+			Input.flush_buffered_events()
+			if hud._stick_index != (3 if down else -1):
+				fails.append("the HUD stick did not follow the finger (down %s, canceled %s)" % [down, canceled])
+		if taps.size() != (0 if canceled else 1):
+			fails.append("a HUD touch with canceled = %s gave %d taps" % [canceled, taps.size()])
+	hud.tapped.disconnect(count)
 
 
 ## P14: the button faces per pad family.

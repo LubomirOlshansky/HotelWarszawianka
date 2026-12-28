@@ -126,7 +126,7 @@ static func job_off(key: String, facts: Dictionary) -> Array:
 		return words("order_on")
 	if facts.get("pin", {}).has("call_out"):
 		return words("race_on")
-	if facts.get("pin", {}).get("taken", false):
+	if Lines.taken(facts.get("pin", {})):
 		return words("way_on")
 	return now if bool(facts.get("busy", false)) else []
 

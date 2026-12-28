@@ -361,9 +361,7 @@ func _idle_tick(dt: float) -> void:
 		for t: Dictionary in tours:
 			if p.distance_to(t["at"]) < SPOT_SEEN:
 				near = t
-	# While the player is on something else its target stands alone in the street, unless this stop is that target.
-	var focus: Variant = hud.get("quest_on")
-	if not near.is_empty() and focus is Callable and (focus as Callable).is_valid() and bool((focus as Callable).call()):
+	if not near.is_empty() and circle_hidden(near["at"]):
 		near = {}
 	if near != _spot:
 		_show_spot(near)
@@ -828,7 +826,7 @@ func _on_bump(_collider: Object, speed: float) -> void:
 		var lost: Array = _words["lost"]
 		_say_later(_guide_name(), lost[int(_turn["bump"]) % lost.size()], {}, "lost")
 		if not half_said:
-			_say_later(_guide_name(), cut["line"], cut["sight"])
+			_queue.append(cut)
 	_queue.append_array(waiting)
 
 
@@ -1050,8 +1048,10 @@ func tapped(origin: Vector3, dir: Vector3, info: Dictionary) -> bool:
 		return true
 	_tap_t = TAP_GAP
 	if not _seek.is_empty():
-		# The one she asks for is paid: a thing with no walls has to be tapped itself, not the pavement round it.
-		if _hit(_seek, origin, dir, car.global_position.y, TAP_NEAR):
+		# A modelled answer uses the city's pick, including upper walls and small monuments.
+		var landmark := str(_seek.get("landmark", ""))
+		var hit := str(info.get("key", "")) == landmark if landmark != "" else _hit(_seek, origin, dir, car.global_position.y, TAP_NEAR)
+		if hit:
 			_found(true)
 			return true
 		var no: Array = _w("not_that") if str(info.get("name", "")) != "" else _w("not_it")

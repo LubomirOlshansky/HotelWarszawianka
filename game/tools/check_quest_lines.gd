@@ -222,13 +222,14 @@ func _order_arrival() -> void:
 	_expect("its ✕ takes the pin and the line away", main.quest_pin.is_empty() and hud.status_title == ""
 			and not main.activities.automatic_offers_held())
 	main.quest_pin = pub
-	car.position = Vector3(390, 0, 0)
+	car.position = Vector3(360, 0, 0)
 	main._show_target()
 	way._tick(0.1)
-	_expect("at a start circle the pin stays for it, and the hold ends so that the circle shows", main.quest_pin == pub
-			and not main.activities.automatic_offers_held() and hud.messages.quiet())
-	car.position = Vector3(300, 0, 0)
-	_expect("driving off again, the way is still taken", main.activities.automatic_offers_held())
+	_expect("40 m out the reservation still shows its status and holds offers", main.quest_pin == pub
+			and main.activities.automatic_offers_held() and hud.status_title.contains("Beer pong")
+			and main._quest_quit_name() == ["Beer pong", "Beer pong"])
+	_expect("40 m out the cancel button clears the reservation", main.activities.abort()
+			and main.quest_pin.is_empty() and hud.status_title.is_empty())
 	car.position = Vector3(390, 0, 0)
 	pub["group"] = "garage"  # a place with no arrival action: the pin goes near it
 	main.quest_pin = pub

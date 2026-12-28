@@ -129,6 +129,7 @@ func _physics_process(_delta: float) -> bool:
 		var t := Time.get_ticks_msec()
 		_check_edges()
 		_check_basin_rims()
+		_check_solec_landing()
 		_check_decks()
 		_check_walkers()
 		_check_tunnel_lanes()
@@ -263,6 +264,26 @@ func _check_basin_rims() -> void:
 				print("   FAIL: fountain %s, side %d: the wall is %.2f m from its middle, the stone at %.2f" % [basin["key"], i, at, r])
 				_failures += 1
 	print("   the Palace's fountains: walls within %.2f m of the stone (limit %.2f)" % [worst, RIM_NEAR])
+
+
+## The rail on the lower Solec landing stops a car, with a gap at the gangway.
+func _check_solec_landing() -> void:
+	var inland := Vector2(-0.8290, 0.5592)
+	var basis := Basis(Vector3.UP, atan2(inland.x, inland.y))
+	for probe: Array in [[Vector2(939.0, -235.0), false], [Vector2(935.1, -240.8), true]]:
+		var at: Vector2 = probe[0]
+		var start := at + inland * 4.0
+		var y: float = map.drive_height(start.x, start.y, -20.45)
+		_query.transform = Transform3D(basis, Vector3(start.x, y + BOX_LIFT, start.y))
+		if not space.intersect_shape(_query, 1).is_empty():
+			_failures += 1
+			print("   K: no room for the car to approach Solec landing at %s" % at)
+			continue
+		# The nose crosses the rail line while the car's centre is still on the promenade.
+		var open := _walk(Vector3(start.x, y, start.y), basis, at)
+		if open != bool(probe[1]):
+			_failures += 1
+			print("   K: Solec landing at %s is %s" % [at, "open through the rail" if open else "blocked at the gangway"])
 
 
 ## The car's box driven at `p` from the land, straight on and 40° either side, starting 2.5 to
