@@ -580,7 +580,7 @@ func _play_now(f: Dictionary) -> void:
 		_expect(next.size() == 1 and next[0] == three[0], "PLAY NOW: the next chapter %s is not the poster of %s" % [next, three])
 	# Kebabulo's poster promises what START gives: CONTINUE on a job left half done.
 	var said := func(parts: Array) -> String: return " · ".join(parts.map(func(p: Array) -> String: return str(p[1])))
-	for c: Array in [[{}, "Kebabulo · car · 5 min", "Car · 5 min", "FLY OR DRIVE"],
+	for c: Array in [[{}, "Kebabulo · car · 5 min", "Car · 5 min", "TAKE THE JOB"],
 			[{"stage": 1}, "Kemal's is waiting for your order", "Unfinished", "CONTINUE"],
 			[{"stage": 2}, "Kebabulo is waiting for you", "Unfinished", "CONTINUE"]]:
 		var h := f.duplicate(true)
