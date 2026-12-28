@@ -770,24 +770,6 @@ func _no_stop(cam: Camera3D, sun: DirectionalLight3D, car: Car) -> void:
 		eyes.release(cam, sun)
 		eyes.clear_trees(town, Vector3.ZERO)
 		drawn.clear()
-	var old_blocks := Tiers.blocks
-	Tiers.blocks = true
-	var blocks := EyeView.new()
-	town.building_material.shader = GpuQuirks.building_shader()
-	town.flat_material.shader = GpuQuirks.ground_shader()
-	var wall := town.building_material.shader
-	town.leaf_material = ShaderMaterial.new()
-	town.leaf_material.shader = load("res://shaders/blocks/foliage.gdshader")
-	town.cut_materials.append(town.leaf_material)
-	await blocks.prepare(town, true)
-	blocks.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, Tiers.LOW, 1.0)
-	blocks.clear_trees(town, Vector3(0.0, 0.0, -12.0))
-	_expect(not blocks.lean_active() and town.building_material.shader == wall, "Blocks keeps its ready shaders in Behind")
-	_expect(is_equal_approx(float(town.leaf_material.get_shader_parameter("lens_fade")), 1.0), "Blocks foliage gets the tree clearance")
-	blocks.release(cam, sun)
-	blocks.clear_trees(town, Vector3.ZERO)
-	_expect(is_zero_approx(float(town.leaf_material.get_shader_parameter("lens_fade"))), "Blocks foliage clearance is off again from above")
-	Tiers.blocks = old_blocks
 	LoadYield.warm_view = null
 	hidden.free()
 
