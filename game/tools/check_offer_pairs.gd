@@ -374,7 +374,6 @@ func _places() -> Dictionary:
 	# A start circle asks by itself when the car drives in (start_circle.gd).
 	out["pub door"] = _circle("tapczan", Tapczan.ring_point())
 	out["chairs door"] = _circle("chairs", ChairRace.RING)
-	g.settings.race_spots = true  # DEV's switch: a player does not meet it yet
 	for a: Activity in g.activities.list:
 		if a is ClosedRace:  # the street race and what extends it: the rally stage (rally.gd)
 			out["street start of " + a.tag] = _circle(a.tag, a._spots[0]["at"])

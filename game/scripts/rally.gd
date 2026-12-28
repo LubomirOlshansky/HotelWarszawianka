@@ -24,7 +24,7 @@ const UiKit := preload("res://scripts/ui_kit.gd")
 const CAR := "rajdowka"
 const KEEP := "rally"
 ## True: the rally is every player's once the opening is done (F 2026-12-26: after a phone speed test). False: only with DEV's
-## "Races on the map", as the closed races.
+## "Extra races on the map".
 const FOR_ALL := true
 ## A barrel touched costs this, a clean slide gives this (s); so many bends count between
 ## two barrels (so the way down has its own to win), and one slide round each barrel.
@@ -136,8 +136,12 @@ func _name_it() -> void:
 	tag = "rally"
 
 
-func _spots_on() -> bool:
-	return bool(opening_settled.call()) if FOR_ALL else super()
+func _public_spot(_id: String) -> bool:
+	return FOR_ALL
+
+
+func _locks_race_hud() -> bool:
+	return true
 
 
 func _table() -> Array:
@@ -227,7 +231,6 @@ func _set_grid() -> bool:
 	_scene.seen_from(_from_above)
 	_scene.visible = _dressed
 	_lend(_race_view())
-	_race_hud(true)
 	_give_car()
 	stars = 0
 	hits = 0
@@ -241,6 +244,7 @@ func _set_grid() -> bool:
 	_round_slid = 0.0
 	_round_hit = false
 	_after = 0.0
+	_braked = false
 	_cheer_in = 0.0
 	_hint = _say("how")  # a chosen start shows no offer card (start_circle.gd), so the road says it
 	_word_t = HOW_S
@@ -253,13 +257,6 @@ func _set_grid() -> bool:
 	_put_car(way.pose(way.spot(way.at)))
 	_log("stage %s: %.0f m, %d signs, %d streets shut" % [way.id, way.length, way.notes.size(), way.shut.size()])
 	return true
-
-
-## Neither the phone nor the helicopter's button nor a tap on a house comes into the run, in both views (_lend asks for it only
-## with the race's own camera).
-func _race_hud(on: bool) -> void:
-	if "race_view" in hud:
-		hud.race_view = on
 
 
 ## The rally car under the player, with its handling.
@@ -728,7 +725,6 @@ func _ended() -> void:
 	var was := _closed
 	_sign.hide_sign()
 	super()
-	_race_hud(false)
 	car.rally = null
 	if car.model == CAR and _own != "":
 		car.set_model(_own)

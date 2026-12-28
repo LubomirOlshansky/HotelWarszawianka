@@ -59,6 +59,7 @@ class Hud extends CanvasLayer:
 	var quest_on: Callable
 	## hud.gd `vehicle_shown`: HELI unlocked (jobs.gd says the unlock on the first receipt when not).
 	var vehicle_shown := true
+	var race_view := false
 	var body := ""
 	var buttons := 0
 	var button_words := PackedStringArray()

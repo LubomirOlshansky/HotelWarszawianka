@@ -472,6 +472,7 @@ var rave: Rave
 ## hour), --meet=0, --meet-at=meet|raid|race|meet2|drag|stage (jump to that beat), --meet-log.
 var meet: StreetMeet
 var _view_lent := false  # closed_race.gd drives with a camera of its own
+var _before_lent_yaw := Vector2.ZERO
 var _camera_name := "classic"
 var _camera_source := "player"
 ## The ground's material (the skids' and the meet's tyre marks).
@@ -3604,7 +3605,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.graph = graph
 	_ctx.traffic = traffic
 	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.walkers = walkers; 
-	_ctx.lend_view = func(v: int) -> void: _view_lent = v >= 0; _set_view(v if v >= 0 else settings.camera_view, false, false); _keep.borrowed = _view_lent and fcam.eyed()  # below 0: the player's own back
+	_ctx.lend_view = _lend_view
 	_ctx.car_view = func() -> float: return fcam.start_from(base_size, true, false)  # a line of its own: a lambda takes the rest of its line
 	_ctx.jobs = jobs
 	_ctx.rides = rides
@@ -4621,6 +4622,18 @@ func _set_view(mode: int, save_now := true, keep := true) -> void:
 	hud.settings_panel.sync(_settings_state())
 
 
+## A race can change its borrowed view on a rematch. Fixed view gets its original heading back on exit.
+func _lend_view(mode: int) -> void:
+	if not _view_lent and mode >= 0:
+		_before_lent_yaw = Vector2(cam_yaw, cam_yaw_target)
+	elif _view_lent and mode < 0 and not follow:
+		cam_yaw = _before_lent_yaw.x
+		cam_yaw_target = _before_lent_yaw.y
+	_view_lent = mode >= 0
+	_set_view(mode if _view_lent else settings.camera_view, false, false)
+	_keep.borrowed = _view_lent and fcam.eyed()
+
+
 func _toggle_follow() -> void:
 	_set_follow(not follow)
 	hud.toast("Kamera: za autem" if follow else "Kamera: stała", "Camera: follows the car" if follow else "Camera: fixed")
@@ -4996,6 +5009,8 @@ func _quest_now(next_stand := false) -> Dictionary:
 func _quest_quit_name() -> Array:
 	if tracking.order_on(quest_pin) and not activities.focus(_quest_running(), missions):
 		return Jobs.PhoneRules.words("pickup_title")
+	if activities.names_run() and not activities.current().takes_abort():
+		return []  # the result already has its own buttons
 	if not activities.names_run() and not _quest_running() and activities.awaited() == null and (tajny == null or tajny.phase != Activity.Phase.RUN):
 		return []
 	if stories != null:

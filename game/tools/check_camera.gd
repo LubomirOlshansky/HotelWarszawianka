@@ -26,6 +26,9 @@ class LookGame extends Main:
 	func _ready() -> void:
 		pass
 
+	func _settings_state() -> Dictionary:
+		return {}
+
 
 ## The map's decks: one everywhere, its top at `top`.
 class Decks extends Fakes.FlatMap:
@@ -450,17 +453,20 @@ func _camera_handoffs() -> void:
 			game._update_camera(0.016)
 			_expect(not game.eyes.on and game._camera_for_stats() == ["classic", "mission", false], "the mission keeps a changed %s" % key)
 		shot.set(key, original)
-	game._view_lent = true
-	game.fcam.set_mode(FollowCamera.VIEW_HIGH)
+	game.follow = false
+	game.cam_yaw = 43.0
+	game.cam_yaw_target = 45.0
+	game._lend_view(FollowCamera.VIEW_HIGH)
 	game._update_camera(0.016)
 	_expect(game._camera_for_stats() == ["high", "race", false], "a race's Behind picture is separate from the choice")
-	game.fcam.set_mode(FollowCamera.VIEW_NORMAL)
+	game._lend_view(FollowCamera.VIEW_NORMAL)
 	game._update_camera(0.016)
 	_expect(game._camera_for_stats() == ["classic", "race", false], "the race's Above picture is borrowed too")
 	game._camera_effects(game.car.global_position, 0.016)
 	_expect(not game.fcam.ghost_suspended, "Above restores the overhead ghost after a lens")
-	game._view_lent = false
-	game.fcam.set_mode(game.settings.camera_view)
+	game._lend_view(-1)
+	_expect(game.cam_yaw == 43.0 and game.cam_yaw_target == 45.0 and game.fcam.mode == game.settings.camera_view,
+			"leaving a race after a camera rematch restores Fixed's original heading and the saved mode")
 	town.tunnel_z = 1.0
 	game.eyes.reset_tunnel()
 	game._update_camera(0.016)

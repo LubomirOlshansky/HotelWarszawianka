@@ -1267,6 +1267,11 @@ func _views(hud: Node, wallet: Node, world: Node3D, traffic: Node3D, police: Pol
 		a._begin()
 		_step(a, func() -> bool: return a.stage != ClosedRace.Stage.FADE_OUT)
 		_expect(not a._scene._runs.is_empty() and not a._scene._crowns.is_empty(), "C6b: koszyki_loop has no street level")
+		var things: Node3D = a._scene.things
+		_expect(things != null and things.hits == 0 and things.masts.all(func(m) -> bool: return not m.down),
+				"C6b: a rematch starts with fallen props")
+		if things != null and not things.masts.is_empty():
+			things._hit(things.masts[0], Vector2(0, 5))
 		for run: MeshInstance3D in a._scene._runs:
 			_expect((run.visibility_range_end == 0.0) == above, "C6b: the street is not drawn for the race seen from %s" % ("above" if above else "behind"))
 	a.finish()
@@ -1411,9 +1416,14 @@ func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D,
 		_expect(a.quest_entries().is_empty() and hud.markers.owned("closed_race").is_empty() and hud.pill != ClosedRace.SPOT_PILL, "C7 %s: it shows before the opening is done" % id)
 		settled[0] = true
 		a._idle_tick(1.0)
-		_expect(a.quest_entries().is_empty() and hud.markers.owned("closed_race").is_empty() and a._board == null and hud.pill != ClosedRace.SPOT_PILL,
-				"C7 %s: a player meets the start though DEV's Races on the map is off" % id)
+		var public_row := id == "koszyki_loop"
+		_expect(a.quest_entries().any(func(e: Dictionary) -> bool: return e.at == at) == public_row
+				and hud.markers.owned("closed_race").any(func(m: Dictionary) -> bool: return m.at == at) == public_row
+				and (a._board != null) == public_row and (hud.pill == ClosedRace.SPOT_PILL) == public_row,
+				"C7 %s: only Koszyki opens with DEV's race switch off" % id)
 		a.settings.race_spots = true
+		here[0] = Vector3(at.x + 65.0, 0.0, at.y)
+		a._idle_tick(1.0)
 		# Near it, not in it yet: the circle and the board stand.
 		here[0] = Vector3(at.x + 30.0, 0.0, at.y)
 		here[1] = 40.0
@@ -1433,6 +1443,16 @@ func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D,
 		here[1] = 0.0
 		a._idle_tick(1.0)
 		_expect(hud.pill == ClosedRace.SPOT_PILL, "C7 %s: no button for a car that stands there" % id)
+		var blocked := [true]
+		director.player_world_block = func(_closing: Node, _air: bool) -> String: return "a call or mission is up" if blocked[0] else ""
+		hud.context_pressed.emit(ClosedRace.SPOT_PILL)
+		_expect(a.idle() and not hud.card_is(a), "C7 %s: a stale button bypasses a call or mission" % id)
+		blocked[0] = false
+		here[0] = Vector3(at.x + 10.0, 0.0, at.y)
+		hud.context_pressed.emit(ClosedRace.SPOT_PILL)
+		_expect(a.idle() and not hud.card_is(a), "C7 %s: a stale button works outside the circle" % id)
+		here[0] = Vector3(at.x, 0.0, at.y)
+		a._idle_tick(1.0)
 		hud.context_pressed.emit(ClosedRace.SPOT_PILL)
 		_expect(a.phase == ClosedRace.Phase.OFFER and hud.card_is(a), "C7 %s: the button brings no card" % id)
 		here[0] = Vector3(at.x + 60.0, 0.0, at.y)
@@ -1446,6 +1466,7 @@ func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D,
 		a._idle_tick(1.0)
 		hud.context_pressed.emit(ClosedRace.SPOT_PILL)
 		a.card_pressed(0)
+		_expect(not public_row or (hud.race_view and a.quest_name().size() == 2), "C7 %s: the fade exposes free-roam controls or has no quest name" % id)
 		_step(a, func() -> bool: return a.stage == ClosedRace.Stage.RACE)
 		_expect(a.course.id == id and a._board == null, "C7 %s: another course, or the board stands on it" % id)
 		a._result(false)
@@ -1455,12 +1476,13 @@ func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D,
 			a.card_pressed(1)
 			_step(a, func() -> bool: return a.stage == ClosedRace.Stage.RACE)
 			_expect(views == [c.view, a._race_view()] and a._race_view() < ClosedRace.FollowCamera.VIEW_CHASE and a.attempt_name().ends_with("_above"), "C7 %s: the other view: %s" % [id, views])
+			_expect(not public_row or hud.race_view, "C7 %s: free-roam controls return on the rematch from above" % id)
 			a._result(false)
 			a.card_pressed(1)
 			_step(a, func() -> bool: return a.stage == ClosedRace.Stage.RACE)
 			a._result(false)
 		a.card_pressed(2 if c.view >= 0 else 1)
-		_expect(a.idle() and (views.is_empty() or views[-1] == -1), "C7 %s: OK keeps the race's camera: %s" % [id, views])
+		_expect(a.idle() and not hud.race_view and (views.is_empty() or views[-1] == -1), "C7 %s: OK keeps the race's camera or HUD: %s" % [id, views])
 		_expect(_graph.closed.is_empty(), "C7 %s: the streets stay shut" % id)
 		# The player's own choice (START, SHOW ON MAP): driving in is the yes, at any speed.
 		here[0] = Vector3(at.x + 30.0, 0.0, at.y)
@@ -1470,7 +1492,11 @@ func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D,
 		here[0] = Vector3(at.x, 0.0, at.y)
 		a._idle_tick(1.0)
 		_expect(a.phase == ClosedRace.Phase.RUN and a._course_id == id, "C7 %s: a chosen start does not begin at 90 km/h" % id)
-		a.finish("quit")
+		if public_row:
+			_step(a, func() -> bool: return a.stage == ClosedRace.Stage.COUNT)
+			_expect(director.abort() and a.idle() and not hud.race_view and _graph.closed.is_empty(), "C7 %s: QUIT during the countdown does not return to free driving" % id)
+		else:
+			a.finish("quit")
 		a.free()
 	_notes.append("%d start(s) in the street" % rows.size())
 
