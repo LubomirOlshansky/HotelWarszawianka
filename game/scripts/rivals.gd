@@ -2263,6 +2263,15 @@ func call_out(i: int) -> Vector2:
 	return q
 
 
+## The opening rival lines up on the current road for PLAY NOW.
+func play_first() -> bool:
+	var i := index_of(str(Ladder.RUNGS[0]["rival"]))
+	if not _may_call(i) or not bool(free_now.call()) or not _grid_beside(_drivers[i]):
+		return false
+	start_race(i)
+	return true
+
+
 ## A street rival's challenge that nobody answered goes: the player pressed START on something (play_start.gd).
 func drop_prompt() -> void:
 	if state == State.PROMPT:

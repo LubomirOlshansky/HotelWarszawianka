@@ -5083,7 +5083,7 @@ func _teleport_refusal(quest_call := false) -> Array:
 ## F's ask (2026-10-31): the full map's hold, held: the car onto the lane nearest that spot (in its
 ## direction of travel), or the nearest lane anywhere when none is within reach; the helicopter
 ## keeps its height. The camera cuts there; the city streams in round it as on any drive.
-func _teleport_from_map(p: Vector2) -> void:
+func _teleport_from_map(p: Vector2) -> bool:
 	if flying:
 		# Astra bug hunt 2026-12-07 B-07: the landing check applied at the original spot.
 		heli.landing = false
@@ -5095,7 +5095,7 @@ func _teleport_from_map(p: Vector2) -> void:
 		cam_focus = heli.global_position
 		fcam.reset_lead()
 		print("teleport: the helicopter to %.0f, %.0f" % [p.x, p.y])
-		return
+		return true
 	var at := Vector3(p.x, map.terrain_height(p.x, p.y), p.y)
 	# GAMEPLAY_PLAN 0.1: a hold over the river, by a bridge, lands on the bridge (its deck's
 	# level), not on a bank road hundreds of metres away.
@@ -5108,18 +5108,19 @@ func _teleport_from_map(p: Vector2) -> void:
 		spot = _node_spot(at)
 	if spot.is_empty():
 		print("teleport: no lane near %.0f, %.0f" % [p.x, p.y])
-		return
+		return false
 	# GAMEPLAY_PLAN 0.1: the lane point, or the nearest spot to it where the car's box is free
 	# (a parked car, a shelter, a tunnel portal's wall), as the tow does.
 	var to := _free_car_spot(spot[0], spot[1])
 	if to == Vector3.INF:
 		print("teleport: no clear spot near %.0f, %.0f" % [p.x, p.y])
-		return
+		return false
 	if buses != null:
 		buses.cancel_race()  # Astra bug hunt 2026-12-07 B-15
 	car.relocate(Transform3D(Basis(Vector3.UP, spot[1]), to + Vector3(0, 0.05, 0)))
 	_cut_camera()
 	print("teleport: the car to %.0f, %.0f (asked %.0f, %.0f), heading %.0f" % [to.x, to.z, p.x, p.y, _compass_yaw(spot[1])])
+	return true
 
 
 func _close_full_map() -> void:

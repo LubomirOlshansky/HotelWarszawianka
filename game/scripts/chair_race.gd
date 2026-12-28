@@ -1391,7 +1391,7 @@ func quest_entries() -> Array:
 	if not invited(wallet):
 		return []
 	var t := QuestBook.words(ROW_ID)
-	return [Lines.entry("chairs_door", "chairs", Lines.Line.CAR, str(t[0]), str(t[1]), RING, UiKit.GOLD)]
+	return [ring_entry(Lines.entry("chairs_door", "chairs", Lines.Line.CAR, str(t[0]), str(t[1]), RING, UiKit.GOLD))]
 
 
 ## QUESTS' facts for the row (main.gd `_fill_map_list`, quest_book.gd `_jobs`): the league open, races and

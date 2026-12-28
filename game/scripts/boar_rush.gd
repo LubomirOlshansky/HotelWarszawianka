@@ -265,7 +265,7 @@ func _show_mark(on: bool) -> void:
 
 func quest_entries() -> Array:
 	var w := _say("name")
-	return [QuestLines.entry(tag, tag, QuestLines.Line.CAR, str(w[0]), str(w[1]), _start_at(), BOAR)] if _shown else []
+	return [ring_entry(QuestLines.entry(tag, tag, QuestLines.Line.CAR, str(w[0]), str(w[1]), _start_at(), BOAR))] if _shown else []
 
 
 func _idle_tick(dt: float) -> void:

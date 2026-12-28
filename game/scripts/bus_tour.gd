@@ -325,7 +325,7 @@ func _show_marks(on: bool) -> void:
 
 
 func _entry(t: Dictionary) -> Dictionary:
-	return QuestLines.entry("bus_tour_%s" % t["id"], tag, QuestLines.Line.CAR, str(t["name"][0]), str(t["name"][1]), t["at"], colour)
+	return ring_entry(QuestLines.entry("bus_tour_%s" % t["id"], tag, QuestLines.Line.CAR, str(t["name"][0]), str(t["name"][1]), t["at"], colour))
 
 
 func quest_entries() -> Array:
@@ -368,6 +368,15 @@ func _idle_tick(dt: float) -> void:
 	if near != _spot:
 		_show_spot(near)
 	circle_tick(near.get("at", Vector2.INF), PILL, _w("pill"))
+
+
+func _map_circle(at: Vector2) -> bool:
+	for t: Dictionary in tours if _open() else []:
+		if t["at"] == at:
+			if _spot != t:
+				_show_spot(t)
+			return true
+	return false
 
 
 ## The parked bus on the kerb, the guide beside it and the circle in the lane; {} takes them away.

@@ -60,6 +60,16 @@ static func kept(keep: Dictionary, track: String) -> int:
 	return int(keep.get(stars_key(track), 0))
 
 
+## Prefer a track with no stars, then the first with a star still to earn.
+static func next_track(keep: Dictionary) -> String:
+	var ids := DriftLine.ids()
+	for few: int in [1, EACH]:
+		for id: String in ids:
+			if count(kept(keep, id)) < few:
+				return id
+	return ""
+
+
 static func kept_in_all(keep: Dictionary) -> int:
 	var n := 0
 	for id in DriftLine.ids():

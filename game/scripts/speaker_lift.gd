@@ -683,8 +683,14 @@ func _card() -> void:
 	var tally := _w("tally", ["★" if last["calm"] else "☆", "★" if last["checked"] else "☆"])
 	var paid := _w("paid", [last["pay"], RESPECT])
 	var stars := Sling.star_text(last["stars"])
-	show_card(["%s %s" % [title[0], stars], "%s %s" % [title[1], stars]],
-			["%s\n%s" % [tally[0], paid[0]], "%s\n%s" % [tally[1], paid[1]]], PackedStringArray(["DALEJ|NEXT", "JESZCZE RAZ|ONCE MORE"]))
+	var body := ["%s\n%s" % [tally[0], paid[0]], "%s\n%s" % [tally[1], paid[1]]]
+	var buttons := PackedStringArray(["DALEJ|NEXT", "%s|%s" % _w("replay_scene")])
+	if int(last["stars"]) < 3:
+		var missed := _w("missed_check" if last["calm"] else ("missed_calm" if last["checked"] else "missed_both"))
+		for i in 2:
+			body[i] += "\n" + str(missed[i])
+		buttons.append("%s|%s" % _w("fly_again"))
+	show_card(["%s %s" % [title[0], stars], "%s %s" % [title[1], stars]], body, buttons)
 
 
 ## The second button shows the scene again; it pays nothing.
@@ -694,6 +700,10 @@ func _card_pressed(index: int) -> void:
 	if index == 1:
 		stage = Stage.SCENE
 		_play_scene()
+	elif index == 2 and int(last["stars"]) < 3:
+		finish()
+		intent = "again"
+		start()
 	else:
 		finish()
 

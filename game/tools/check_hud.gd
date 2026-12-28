@@ -2817,6 +2817,7 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	var old: Dictionary = fm.book
 	var near := Vector2(40.0, 60.0)
 	var chairs := Lines.entry("chairs_door", "chairs", Lines.Line.CAR, "Wyścig krzeseł", "Chair race", Vector2(-150.0, 90.0), Color.GOLD)
+	chairs["ring_offer"] = "chairs"
 	var call := Lines.entry("call", "call", Lines.Line.HELI, "Wezwanie", "Rescue call", Vector2.INF, Color.RED, "call")
 	var facts := {"car": Vector2(10.0, 20.0), "stories": [_story_fact("rave", near), _story_fact("kino", Vector2(200.0, 100.0))], "entries": [chairs, call]}
 	_expect_play(fm, where + " before the first job", false)
@@ -2827,6 +2828,9 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	var middle: Vector2 = fm.centre
 	var tips: Variant = fm.hints
 	fm.first_choice()
+	if (fm._note.get_child(0).get_child(0) as Label).text not in ["Wybierz misję albo po prostu jedź. Kebabulo zadzwoni.",
+			"Pick a mission, or just drive. Kebabulo will call."]:
+		problems.append("%s: the first map does not promise Kebabulo's call" % where)
 	if not fm.centre.is_equal_approx(middle):
 		problems.append("%s: the first receipt pushes the map twice (%s to %s)" % [where, middle, fm.centre])
 	# Its line, the line's ✕ and the faces over it are in place at once, not only after the next tap (seen 2026-12-27).
@@ -2970,7 +2974,7 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	fm.close_screen()
 	# START: refused, the map stays and says why; else it closes with the offer.
 	var got: Array = []
-	var on_start := func(o: Dictionary) -> void: got.append(o["id"])
+	var on_start := func(o: Dictionary, drive: bool) -> void: got.append([o["id"], drive])
 	fm.play_started.connect(on_start)
 	fm.can_teleport = func() -> Array: return ["Nie teraz", "Not now"]
 	fm._play._start.pressed.emit()
@@ -2981,8 +2985,33 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 		problems.append("%s: the refusal is under the sheet or out of the safe area" % where)
 	fm.can_teleport = Callable()
 	fm._play._start.pressed.emit()
-	if got != [fm._play.offers[at]["id"]] or fm.visible:
+	if got != [[fm._play.offers[at]["id"], false]] or fm.visible:
 		problems.append("%s: START gave %s, the map open: %s" % [where, got, fm.visible])
+	hud.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array())
+	fm.set_book(facts)
+	for i in fm._play.offers.size():
+		if fm._play.offers[i]["id"] == "job_chairs":
+			fm._play.choose(i)
+			break
+	rs = fm.rects()
+	if not rs.has("play_drive") or (rs["play_drive"] as Rect2).intersects(rs["play_start"]):
+		problems.append("%s: DRIVE THERE is missing or on top of START" % where)
+	else:
+		_check_touch(where + " play_drive", rs["play_drive"], pt, safe)
+		var poster: Dictionary = fm._play.chosen_offer()
+		var id: String = poster["id"]
+		for ring: String in ["job_chairs", "job_rally", "race_bokiem"]:
+			poster["id"] = ring
+			fm._fit()
+			for b: Button in [fm._play._start, fm._play._drive]:
+				var words := b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
+				if words + 8.0 * pt > b.size.x:
+					problems.append("%s: %s does not fit alongside the other choice" % [where, b.text])
+		poster["id"] = id
+		fm._fit()
+		fm._play._drive.pressed.emit()
+		if got.back() != ["job_chairs", true] or fm.visible:
+			problems.append("%s: DRIVE THERE did not send the route choice" % where)
 	fm.play_started.disconnect(on_start)
 	# Something runs: nothing on offer.
 	hud.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array())

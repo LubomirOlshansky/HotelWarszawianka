@@ -37,6 +37,7 @@ const Rules := preload("res://scripts/ride_rules.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const Ladder := preload("res://scripts/ladder.gd")
+const Rally := preload("res://scripts/rally.gd")
 const PlayNow := preload("res://scripts/play_now.gd")
 const Appeal := preload("res://scripts/quest_appeal.gd")
 
@@ -579,7 +580,7 @@ func _play_now(f: Dictionary) -> void:
 		_expect(next.size() == 1 and next[0] == three[0], "PLAY NOW: the next chapter %s is not the poster of %s" % [next, three])
 	# Kebabulo's poster promises what START gives: CONTINUE on a job left half done.
 	var said := func(parts: Array) -> String: return " · ".join(parts.map(func(p: Array) -> String: return str(p[1])))
-	for c: Array in [[{}, "Kebabulo · car · 5 min", "Car · 5 min", "START"],
+	for c: Array in [[{}, "Kebabulo · car · 5 min", "Car · 5 min", "FLY OR DRIVE"],
 			[{"stage": 1}, "Kemal's is waiting for your order", "Unfinished", "CONTINUE"],
 			[{"stage": 2}, "Kebabulo is waiting for you", "Unfinished", "CONTINUE"]]:
 		var h := f.duplicate(true)
@@ -589,7 +590,8 @@ func _play_now(f: Dictionary) -> void:
 		var o: Dictionary = list[0]
 		var is_said := [said.call(PlayNow.parts(o, Vector2.ZERO)), said.call(PlayNow.brief(o)), PlayNow.start_word(o)[1]]
 		_expect(is_said == c.slice(1), "PLAY NOW: Kebabulo's poster with %s says %s" % [c[0], is_said])
-		_expect(PlayNow.start_word(list[1])[1] == "START", "PLAY NOW: another mission took his words")
+		_expect(PlayNow.start_word(list[1])[1] != "CONTINUE", "PLAY NOW: another mission took his words")
+	_returning(f)
 	# The chair race has two rows, its chapter's and its own under RACES: one card.
 	var c := f.duplicate(true)
 	c["stories"].append((c["stories"][0] as Dictionary).merged({"id": "chairs", "at": Vector2(500, 0)}, true))
@@ -706,3 +708,51 @@ func _chairs(f: Dictionary) -> void:
 	_expect(str(it["buttons"][0]["key"]) == "map" and it["buttons"][0]["entry"]["at"] == door["at"], "SHOW ON MAP to the staff door")
 	g["chairs"]["new"] = false
 	_expect(QuestBook.new_count(g) == base, "the row looked at: no NEW")
+
+
+## A completed career has something new to find on the first map, until its records say it was played.
+func _returning(f: Dictionary) -> void:
+	var facts := f.duplicate(true)
+	var intro := {QuestBook.StoryArc.TAJNY_KEY: 2}
+	for id: String in QuestBook.StoryArc.ids():
+		QuestBook.mark_done(intro, id)
+	facts["arc"] = QuestBook.StoryArc.rows(intro, {})
+	facts["stories"].append(_line_at(f, "speakers", 0.0).merged({"at": Vector2.INF, "can_call": true}, true))
+	var practice := {"tally": ["4 tory · 5/12 gwiazd", "4 tracks · 5/12 stars"], "compact": ["★ 5/12", "★ 5/12"], "missing": true}
+	facts["stories"].append(_line_at(f, "bokiem", 5000.0).merged({"played": true, "practice": practice}, true))
+	var e := Lines.entry("rally_karowa", "rally", Lines.Line.CAR, "Karowa", "Karowa", Vector2(4000, 0), Color.GOLD)
+	e["ring_offer"] = "rally"
+	facts["entries"].append(e)
+	var w := Node.new()
+	w.set_script(load("res://scripts/wallet.gd"))
+	w.persistent = false
+	var stage: Dictionary = Rally.RallyStage.stage_table()[0]
+	w.keep["rally"] = {stage["id"]: {"v": int(stage["version"]) - 1, "behind": 70.0}}
+	facts["rally"] = Rally.book_facts(w)
+	var picks := PlayNow.offers(QuestBook.tabs(facts), Vector2.ZERO)
+	var ids := picks.map(func(o: Dictionary) -> String: return str(o["id"]))
+	_expect(ids == ["heli_speakers", "job_rally", "race_bokiem"], "PLAY NOW: returning career's three posters: %s" % [ids])
+	if ids == ["heli_speakers", "job_rally", "race_bokiem"]:
+		_expect(PlayNow.start_word(picks[0])[1] == "TALK TO MATI" and PlayNow.start_word(picks[1])[1] == "BORROW A RALLY CAR"
+				and PlayNow.start_word(picks[2])[1] == "MEET DAREK", "PLAY NOW: the featured posters say what START does")
+		_expect(PlayNow.parts(picks[2], Vector2.ZERO) == [practice["tally"]] and PlayNow.brief(picks[2]) == [practice["compact"]],
+				"PLAY NOW: both sizes of stadium poster show the saved stars")
+	var unfinished := facts.duplicate(true)
+	unfinished["arc"] = QuestBook.StoryArc.rows({}, {})
+	_expect(PlayNow.offers(QuestBook.tabs(unfinished), Vector2.ZERO)[0]["id"] == "arc_tajny", "PLAY NOW: returning picks cannot displace the story")
+	facts["jobs"]["speaker_lift"] = 1
+	var goals: Array = stage["medals"]
+	w.keep["rally"][stage["id"]] = {"v": int(stage["version"]), "behind": float(goals[0][1]) + 1.2, "above": float(goals[1][0])}
+	facts["rally"] = Rally.book_facts(w)
+	practice["missing"] = false
+	var tabs := QuestBook.tabs(facts)
+	var race: Dictionary = _tab(tabs, "rivals")["items"].filter(func(it: Dictionary) -> bool: return it["id"] == "job_rally")[0]
+	var records: Array = race["facts"]
+	_expect("1.2 s to silver" in str(race["sub"][1]) and "1,2 s" in str(race["sub"][0]), "Karowa's best time names its next medal")
+	_expect(records.any(func(row: Array) -> bool: return str(row[0][1]) == "Above" and "Best" in str(row[1][1]) and " to " not in str(row[1][1])),
+			"Karowa keeps the other view's gold record separate")
+	for o: Dictionary in PlayNow._pool(tabs, Vector2.ZERO):
+		_expect(not bool(o["return_pick"]), "PLAY NOW: %s stayed featured after its record" % o["id"])
+	var rival: Array = PlayNow._pool(tabs, Vector2.ZERO).filter(func(o: Dictionary) -> bool: return o["id"] == "rival_1")
+	_expect(PlayNow.start_word(rival[0])[1].begins_with("CALL OUT"), "PLAY NOW: a later rival waits in a ring")
+	w.free()

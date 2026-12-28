@@ -387,7 +387,15 @@ func _drive_lesson() -> void:
 	guide._lesson_frame(0.1)
 	_expect(hud.lesson_step() == LessonSteps.LessonStep.STEER and not hud._lesson_done,
 			"lesson: a brush of the thumb, or steering inside the dead zone, cannot complete STEER")
+	_expect(hud._lesson_sides == 0, "lesson: a brush leaves the arrow blinking")
+	for i in 3:
+		car.steer = 0.0 if i % 2 == 0 else -1.0
+		guide._lesson_frame(0.12)
+		car.steer = 1.0
+		guide._lesson_frame(0.12)
+		_expect(hud._lesson_sides == 0 and not hud._lesson_done, "lesson: taps and reversals cannot share a steering hold")
 	guide._lesson_frame(First10.LESSON_STEER_HOLD)
+	_expect(hud._lesson_sides == 1, "lesson: only the held arrow turns green")
 	_expect(hud.lesson_success_visible(LessonSteps.LessonStep.STEER), "lesson: one held turn at rest, without GAS, completes STEER")
 	hud.steer_picked.emit("pads", 1)
 	car.steer = 0.0
@@ -578,7 +586,7 @@ func _road_lesson() -> void:
 					"road %s: the pill says it skips the tips, not just this lesson" % case)
 			car.steer = -1.0 if side < 0 else 1.0  # the wrong way (positive is left)
 			guide._lesson_frame(First10.LESSON_STEER_HOLD)
-			_expect(not hud._lesson_done, "road %s: steering away from the turn does not finish it" % case)
+			_expect(not hud._lesson_done and hud._lesson_sides == 0, "road %s: steering away does not turn an arrow green" % case)
 			if case == "missed":
 				car.steer = 0.0
 				jobs.turn = {}

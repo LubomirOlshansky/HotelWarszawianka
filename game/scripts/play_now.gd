@@ -21,6 +21,8 @@ const Appeal := preload("res://scripts/quest_appeal.gd")
 
 const MOST := 3
 const SLOTS := ["story", "best", "untried", "again"]
+## The return visits that have a specific piece of progress to discover.
+const RETURN_PICKS := ["heli_speakers", "job_rally", "race_bokiem"]
 ## How it is played, the word the card shows (dialogue.json "quest_book", play_<kind>).
 const KINDS := ["car", "job", "race", "heli", "boat", "game"]
 ## About how many minutes one takes, by questline id or job kind: the median time players took from its
@@ -61,8 +63,8 @@ const ASK_M := 1200.0
 
 ## The three for the rows `tabs` (quest_book.gd) with the car at `car`: [] while something runs (`busy`).
 ## The story's next chapter is always one of them and the big poster (the panel covers the map's NEXT button). The
-## rest go by `worth`: a mission where less happens never stands before a fuller one. Among equals a kind not
-## shown yet goes first, then the nearest.
+## finished story makes room for the return picks first. The rest go by `worth`, preferring another kind and then
+## the nearest among missions of the same worth.
 static func offers(tabs: Array, car: Vector2, busy := false) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if busy:
@@ -73,6 +75,14 @@ static func offers(tabs: Array, car: Vector2, busy := false) -> Array[Dictionary
 			out.append(pool.pop_at(i))
 			out[0]["slot"] = "story"
 			break
+	var story := tabs.filter(func(t: Dictionary) -> bool: return str(t["key"]) == "story")
+	if not story.is_empty() and (story[0]["items"] as Array).all(func(it: Dictionary) -> bool: return not bool(it["next"])):
+		for id: String in RETURN_PICKS:
+			var i := pool.find_custom(func(o: Dictionary) -> bool: return o["id"] == id and bool(o["return_pick"]))
+			if i >= 0 and out.size() < MOST:
+				var o: Dictionary = pool.pop_at(i)
+				o["slot"] = "untried" if float(o["played"]) == 0.0 else "again"
+				out.append(o)
 	while out.size() < MOST and not pool.is_empty():
 		var seen := out.map(func(o: Dictionary) -> String: return str(o["kind"]))
 		var best := 0
@@ -142,11 +152,14 @@ static func _offer(it: Dictionary, car: Vector2) -> Dictionary:
 		title = QuestBook.words("play_pub")
 	var who := _who(it)
 	var opening: Dictionary = it.get("opening", {})
+	var practice: Dictionary = it.get("practice", {})
+	var return_pick := (id in ["heli_speakers", "job_rally"] and played == 0.0) or bool(practice.get("missing", false))
 	return {"id": id, "slot": "", "title": title, "who": ["", ""] if who == title else who, "face": _face(it), "icon": str(it["icon"]),
 			"scene": str(PLACES.get(_line(id), PLACE_ANY)), "kind": kind(it), "min": minutes(id), "at": at,
 			"colour": it["colour"], "place": place, "ask": ask, "key": key, "played": played, "stars": Appeal.stars(_line(id)),
-			"next": id.begins_with("arc_") and bool(it.get("new", false)),
-			"stage": int(opening.get("stage", 0)),
+			"next": bool(it.get("next", false)),
+			"stage": int(opening.get("stage", 0)), "return_pick": return_pick, "practice": practice,
+			"ask_words": it.get("ask_words", []),
 			"d": car.distance_to(at) if at != Vector2.INF else ASK_M}
 
 
@@ -192,9 +205,24 @@ static func tag(o: Dictionary) -> Array:
 	return QuestBook.words("play_" + str(o["slot"]))
 
 
-## START's word: CONTINUE on a job left in the middle.
+## The poster's START names the next action, including an offer before the mission itself.
 static func start_word(o: Dictionary) -> Array:
-	return QuestBook.words("play_continue" if int(o.get("stage", 0)) > 0 else "b_start")
+	if int(o.get("stage", 0)) > 0:
+		return QuestBook.words("play_continue")
+	var line := _line(str(o["id"]))
+	var words := QuestBook.words("play_do_" + line)
+	if words[0] != "play_do_" + line:
+		return words
+	if not (o["place"] as Dictionary).is_empty():
+		if str(o["place"]["group"]) == "story":
+			return QuestBook.words("play_do_meet")
+		return QuestBook.words("play_do_offer" if has_drive(o) else "play_drive")
+	var ask: Array = o.get("ask_words", [])
+	return ask if not ask.is_empty() else QuestBook.words("play_do_offer")
+
+
+static func has_drive(o: Dictionary) -> bool:
+	return str(o["place"].get("ring_offer", "")) != ""
 
 
 ## The big card's small line, "who · how · 3 min · 580 m", in parts ([pl, en] each, the empty ones left out).
@@ -204,6 +232,9 @@ static func parts(o: Dictionary, car: Vector2) -> Array:
 	var out: Array = []
 	if int(o["stage"]) > 0:
 		return [QuestBook.words("play_waits_%d" % mini(int(o["stage"]), 2))]
+	var practice: Dictionary = o.get("practice", {})
+	if not practice.is_empty():
+		return [practice["tally"]]
 	if str(o["who"][1]) != "":
 		out.append(o["who"])
 	out.append(QuestBook.words("play_" + str(o["kind"])))
@@ -220,6 +251,9 @@ static func parts(o: Dictionary, car: Vector2) -> Array:
 static func brief(o: Dictionary) -> Array:
 	if int(o["stage"]) > 0:
 		return [QuestBook.words("play_short_continue")]
+	var practice: Dictionary = o.get("practice", {})
+	if not practice.is_empty():
+		return [practice["compact"]]
 	var out: Array = [QuestBook.words("play_short_" + str(o["kind"]))]
 	if int(o["min"]) > 0:
 		out.append(_min_words(o))

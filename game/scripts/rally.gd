@@ -182,11 +182,49 @@ func _sketch_spots(lap: ClosedCourse) -> Array:
 
 ## The kept best time on this stage as it is laid now (s), INF: none.
 func best(above: bool) -> float:
-	var kept: Variant = wallet.keep.get(KEEP, {}) if wallet != null else {}
-	var row: Variant = (kept as Dictionary).get(_course_id, {}) if kept is Dictionary else {}
-	if not row is Dictionary or int((row as Dictionary).get("v", 0)) != _version():
+	return _record_time(wallet, _course_id, _version(), above)
+
+
+static func _record_time(w: Node, id: String, version: int, above: bool) -> float:
+	var kept: Variant = w.keep.get(KEEP, {}) if w != null else {}
+	var row: Variant = kept.get(id, {}) if kept is Dictionary else {}
+	if not row is Dictionary or int(row.get("v", 0)) != version:
 		return INF
-	return float((row as Dictionary).get("above" if above else "behind", INF))
+	var t := float(row.get("above" if above else "behind", INF))
+	return t if t > 0.0 and is_finite(t) else INF
+
+
+## Karowa's current stage records for QUESTS, with the target for each view's next medal.
+static func book_facts(w: Node) -> Dictionary:
+	var stage: Dictionary = RallyStage.stage_table()[0]
+	var records: Array = []
+	for i in 2:
+		var t := _record_time(w, str(stage["id"]), int(stage["version"]), i == 1)
+		if t == INF:
+			continue
+		var time := clock_words(t)
+		var view := DialogueTable.words("rally", "view_behind" if i == 0 else "view_above")
+		var goals: Array = stage["medals"][i]
+		records.append({"view": view, "time": [time.replace(".", ","), time], "next": _next_medal(t, goals)})
+	return {"driven": not records.is_empty(), "records": records}
+
+
+## 1 gold, 2 silver, 3 bronze, 0 none.
+static func _medal(t: float, goals: Array) -> int:
+	for i in goals.size():
+		if t <= float(goals[i]):
+			return i + 1
+	return 0
+
+
+static func _next_medal(t: float, goals: Array) -> Array:
+	var medal := _medal(t, goals)
+	if medal == 1:
+		return []
+	var next := 3 if medal == 0 else medal - 1
+	var gap := "%.1f" % (t - float(goals[next - 1]))
+	var words := DialogueTable.words("rally", "to_%d" % next)
+	return [str(words[0]) % gap.replace(".", ","), str(words[1]) % gap]
 
 
 func _version() -> int:
@@ -666,11 +704,7 @@ var _touch_from := Vector2.INF
 
 ## 1 gold, 2 silver, 3 bronze, 0 none.
 func medal_of(t: float) -> int:
-	var row: Array = way.medals[1 if _from_above else 0]
-	for i in row.size():
-		if t <= float(row[i]):
-			return i + 1
-	return 0
+	return _medal(t, way.medals[1 if _from_above else 0])
 
 
 func _over_line() -> void:
@@ -700,6 +734,7 @@ func _result(_late: bool) -> void:
 	var record := t < had
 	var head := _say("medal_%d" % medal)
 	var body: Array[String] = ["", ""]
+	var next := _next_medal(t, way.medals[1 if _from_above else 0])
 	for i in 2:
 		var lines: Array[String] = [str(_say("driven")[i]) % clock_words(race_t_home)]
 		if stars > 0:
@@ -710,10 +745,8 @@ func _result(_late: bool) -> void:
 			lines.append(str(_say("new_best")[i]))
 		elif not record:
 			lines.append(str(_say("record")[i]) % clock_words(had))
-		if medal != 1:
-			var next := 3 if medal == 0 else medal - 1
-			var short := "%.1f" % (t - float(way.medals[1 if _from_above else 0][next - 1]))
-			lines.append(str(_say("to_%d" % next)[i]) % (short.replace(".", ",") if i == 0 else short))
+		if not next.is_empty():
+			lines.append(next[i])
 		body[i] = "\n".join(lines)
 	_receipt(0, 0, "won" if medal > 0 else "lost", Result.NONE)
 	show_card(["%s · %s" % [head[0], clock_words(t)], "%s · %s" % [head[1], clock_words(t)]], body,

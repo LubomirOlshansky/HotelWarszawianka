@@ -1165,6 +1165,29 @@ func circle_tick(at: Vector2, pill: String, words: Array, may_ask := true, group
 		enter_circle(at, how == StartCircle.Enter.GO)
 
 
+## A QUESTS entry whose ring can open its offer after a safe map jump.
+func ring_entry(e: Dictionary) -> Dictionary:
+	e["ring_offer"] = tag
+	return e
+
+
+## PLAY NOW uses the same card as a drive through, even if the circle is resting.
+func offer_at(at: Vector2, jump: Callable) -> bool:
+	if phase != Phase.IDLE or str(start_blocker.call()) != "" or not bool(jump.call(at)):
+		return false
+	var v: Array = vehicle.call()
+	if bool(v[2]) or Vector2(v[0].x, v[0].z).distance_to(at) >= StartCircle.GONE or not _map_circle(at):
+		return false
+	starts.rest(at)
+	enter_circle(at, false)
+	return phase == Phase.OFFER
+
+
+## Races and bus stops have more than one place to look up before they can build a card.
+func _map_circle(_at: Vector2) -> bool:
+	return true
+
+
 ## The car is in the start circle at `at`: it begins (`go`: the player chose this start) or the offer card comes.
 func enter_circle(at: Vector2, go: bool) -> void:
 	intent = "meet"

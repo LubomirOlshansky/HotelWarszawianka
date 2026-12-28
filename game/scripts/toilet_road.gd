@@ -133,6 +133,8 @@ class Jogger:
 	var key := 0
 
 
+## The first bend's brake cue and practice stretch, metres along the existing route.
+var lesson := Vector2.INF
 var rows: Array = []
 var boars: Array[Animal] = []
 var joggers: Array[Jogger] = []
@@ -192,19 +194,24 @@ func setup(data: Array, spot_at: Callable, height: Callable) -> void:
 			"works":
 				var half := float(row["half"])
 				var last := m
+				var first: Array = row["gates"][0]
+				var lead := m + float(first[0]) - RAMP
 				for gate: Array in row["gates"]:
-					_gate(m + float(gate[0]), float(gate[1]), half, cone_at, board_at)
-					last = m + float(gate[0]) + TAPER + HOLD
+					var taper := _taper(gate)
+					_gate(m + float(gate[0]), float(gate[1]), half, taper, cone_at, board_at)
+					last = m + float(gate[0]) + taper + HOLD
+				if bool(row.get("lesson", false)):
+					lesson = Vector2(lead - 25.0, m + float(first[0]) + _taper(first))
 				signs.append_from(Props.work_sign("ROBOTY" if not Lang.is_en() else "WORKS"), 0, _at(m - 14.0, half + 1.3))
 				RallyProps.marshal(signs, _at(m - 5.0, half + 1.0).rotated_local(Vector3.UP, PI))
 				for gate: Array in row["gates"]:
 					var side := float(gate[1])
-					signs.append_from(Props.dig(7.0, 3.4), 0, _at(m + float(gate[0]) + TAPER + 6.5, (half - 2.4) * side))
-				_lane.append(Vector2(m - RAMP, 0.0))
+					signs.append_from(Props.dig(7.0, 3.4), 0, _at(m + float(gate[0]) + _taper(gate) + 6.5, (half - 2.4) * side))
+				_lane.append(Vector2(lead, 0.0))
 				for gate: Array in row["gates"]:
 					var free := -float(gate[1]) * (half - GAP * 0.5)
-					_lane.append(Vector2(m + float(gate[0]) + 7.0, free))
-					_lane.append(Vector2(m + float(gate[0]) + TAPER + HOLD - 3.0, free))
+					_lane.append(Vector2(m + float(gate[0]) + _taper(gate) - 8.0, free))
+					_lane.append(Vector2(m + float(gate[0]) + _taper(gate) + HOLD - 3.0, free))
 				_lane.append(Vector2(last + RAMP, 0.0))
 			"boars":
 				for k in BOARS:
@@ -283,18 +290,22 @@ static func _roll() -> ArrayMesh:
 	return s.mesh()
 
 
+static func _taper(gate: Array) -> float:
+	return float(gate[2]) if gate.size() > 2 else TAPER
+
+
 ## Cones from the kerb of `side` (1: the right one) into the road, then along it, and boards across what they close.
-func _gate(m: float, side: float, half: float, cone_at: Array, board_at: Array) -> void:
+func _gate(m: float, side: float, half: float, taper: float, cone_at: Array, board_at: Array) -> void:
 	var inner := half - GAP  # how far over the middle the closed part reaches
 	var n := roundi((TAPER + HOLD) / EVERY)
 	for k in n + 1:
-		var along := (TAPER + HOLD) * k / n
-		var off := lerpf(half - 0.3, -inner, minf(along / TAPER, 1.0)) * side
+		var along := (taper + HOLD) * k / n
+		var off := lerpf(half - 0.3, -inner, minf(along / taper, 1.0)) * side
 		cone_at.append(_at(m + along, off))
 	var wide := half + inner - 0.8
 	var boards_n := maxi(floori(wide / (BOARD.x + 0.2)), 1)
 	for k in boards_n:
-		board_at.append(_at(m + TAPER + 1.5, (half - 0.5 - wide * (k + 0.5) / boards_n) * side))
+		board_at.append(_at(m + taper + 1.5, (half - 0.5 - wide * (k + 0.5) / boards_n) * side))
 
 
 ## The inflatable arch a little before the end of the way, and on the right the queue, the place for the row and the stage

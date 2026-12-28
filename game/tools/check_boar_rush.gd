@@ -780,7 +780,9 @@ func _flight() -> void:
 		var had := _load_up()
 		_ok(int(_q.record()["n"]) == had and _wallet.money >= before + had * int(pay["boar"]), "R12 the round-up is not in the wallet at the gong")
 		if hard:
-			_ok(_q.stage == BoarRush.Stage.RESULT and _q._asks and not up[0], "R12 the second time nobody is asked")
+			_ok(_q.stage == BoarRush.Stage.RESULT and _q._asks and not up[0]
+					and _hud.button_words_en.has("AGAIN") and _hud.button_words_en.has("FLY THEM"),
+					"R12 a repeat gong offers both a fresh round-up and the flight")
 			_q.card_pressed(1)
 		_ok(_q.stage == BoarRush.Stage.FLY, "R12 nobody flies (hard %s)" % hard)
 		var at_gong := _wallet.money
@@ -816,6 +818,14 @@ func _flight() -> void:
 		_ok(_q.phase == (Activity.Phase.RUN if hard else Activity.Phase.IDLE), "R12 AGAIN or OK does the other's thing")
 		if hard:
 			_q.finish("done")
+	_load_up()
+	var paid := _wallet.money
+	var kept: Dictionary = _q.record()
+	_ok(_q.stage == BoarRush.Stage.RESULT and _q._asks and not up[0], "R12 the repeat's gong offers AGAIN before takeoff")
+	_q.card_pressed(0)
+	_ok(_q.stage == BoarRush.Stage.READY and not up[0] and _wallet.money == paid and _q.record() == kept,
+			"R12 AGAIN starts the ground run and keeps exactly the gong's pay and record")
+	_q.finish("done")
 	# Too high over the ring for the whole rope: it says so.
 	_wallet.keep.clear()
 	_load_up()
