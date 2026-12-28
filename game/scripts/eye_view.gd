@@ -46,9 +46,8 @@ const FADING := ["foliage.gdshader", "fixture.gdshader"]
 ## The driver's lens and how far it looks down.
 const CABIN_FOV := Vector2(56.0, 64.0)
 const CABIN_DOWN := 4.0
-## How far the lens sees (m), by quality (tiers.gd LOW .. EXPERIMENTAL). post.gdshader fades the last
-## half of it into the sky, so nothing is seen cut off.
-const SIGHT: Array[float] = [260.0, 340.0, 480.0, 600.0, 680.0]
+## Hold the overhead cutaway briefly after both ends of the car's camera corridor clear a tunnel.
+const TUNNEL_EXIT_S := 0.35
 ## The solid classes (solidity.gd) that push the chase camera in: what the eye can't stand inside. A
 ## fence, a lamp or a parked car in between only passes by.
 const WALLS: Array[StringName] = [&"building", &"lod2", &"small_building", &"landmark", &"tunnel", &"portal", &"pier", &"struct_wall", &"pocket", &"garage_door"]
@@ -68,7 +67,8 @@ var _asked := 0
 var _cleared := false
 var _dressed := false
 var _own := {}  ## material -> its shader for the view from above
-var _lean := false  ## this view's own shaders are compiled (`prepare`)
+var _prepared := {}  ## overhead shader -> lean shader readied by `prepare`
+var _lean := false  ## the current picture uses the prepared shaders
 var _fading: Array[ShaderMaterial] = []  ## the city's crowns, trunks, lamps and benches
 var _duck := 0.0  ## 0 the high camera at its height, 1 down at the low one's place
 var _y := INF
@@ -79,6 +79,8 @@ var _car: Node3D
 var _lit: Node3D  ## the car whose light on the road is laid higher for this view
 var _before := FollowCamera.VIEW_NORMAL
 var _ray := PhysicsRayQueryParameters3D.new()
+var _tunnel_hold := 0.0
+var _tunnel_asked := 0
 
 
 ## The camera view for the DEV row's `choice` (0 off, 1 chase, 2 cabin, 3 high); off goes back to the view
@@ -95,6 +97,36 @@ func yaw_now(mode: int, yaw: float, heading: float) -> float:
 	var fresh := mode != _mode
 	_mode = mode
 	return heading if mode == FollowCamera.VIEW_CABIN or (fresh and mode >= FollowCamera.VIEW_CHASE) else yaw
+
+
+func lean_active() -> bool:
+	return on and _lean
+
+
+## The rally car can use a chase lens. The job vehicles and unsupported cabins use the view from above.
+static func supports(mode: int, model: String) -> bool:
+	return Models.PLAYER_BODIES.has(model) or (model == "rajdowka" and mode != FollowCamera.VIEW_CABIN)
+
+
+## Enter on approach from either direction. Keep the cutaway until the car and both sides of it
+## have cleared the covered corridor, including when reversing at a portal.
+func tunnel_fallback(map: Object, at: Vector3, heading: float, dt: float) -> bool:
+	var held := _tunnel_hold > 0.0
+	_tunnel_hold = maxf(_tunnel_hold - dt, 0.0)
+	if _tunnel_asked % DECK_EVERY == 0 or (held and _tunnel_hold == 0.0):
+		var away := Vector3(sin(heading), 0.0, cos(heading)) * HIGH_BACK
+		for k: float in [0.0, 0.5, -0.5, 1.0, -1.0]:
+			var p := at + away * k
+			if map.in_tunnel(p.x, p.z, at.y):
+				_tunnel_hold = TUNNEL_EXIT_S
+				break
+	_tunnel_asked += 1
+	return _tunnel_hold > 0.0
+
+
+func reset_tunnel() -> void:
+	_tunnel_asked = 0
+	_tunnel_hold = 0.0
 
 
 ## A point's place in the camera's picture. A lens mirrors what lies behind it into the picture: that
@@ -124,18 +156,16 @@ func release(cam: Camera3D, sun: DirectionalLight3D) -> void:
 ## The lens for this frame. `yaw`: the follow camera's (degrees). `quality`: the tier's index.
 ## `map`: map_builder.gd, for the decks overhead (null: none).
 func place(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, mode: int, yaw: float, quality: int, dt: float, map: Object = null) -> void:
+	_mode = mode
 	_lens(cam, sun, quality)
 	var high := mode == FollowCamera.VIEW_HIGH
-	if not high:
-		cam.far = SIGHT[clampi(quality, 0, SIGHT.size() - 1)]
 	if high and map != null:
 		if _asked % DECK_EVERY == 0:
 			_low = _low_deck(map, car.global_position, yaw)
 		_asked += 1
 	_duck = lerpf(_duck, float(_low), 1.0 - exp(-DUCK_RATE * dt)) if high else 1.0
 	var fast := clampf(absf(car.forward_speed) / maxf(car.max_speed * car.top_mult, 1.0), 0.0, 1.0)
-	# The ROWERILO bike has no cabin: the rider is seen from behind.
-	if mode == FollowCamera.VIEW_CABIN and car.model != "bike":
+	if mode == FollowCamera.VIEW_CABIN and Models.PLAYER_BODIES.has(car.model):
 		_place_inside(cam, car, fast)
 	else:
 		_place_behind(cam, car, yaw, fast, high, dt)
@@ -164,6 +194,8 @@ func _lens(cam: Camera3D, sun: DirectionalLight3D, quality: int) -> void:
 ## the lens is off.
 func clear_trees(map: Object, car_view: Vector3) -> void:
 	_dress(map)
+	if not on:
+		_mode = -1
 	if not on or _mode == FollowCamera.VIEW_CABIN:
 		_light(null)
 	var clear := on and _mode != FollowCamera.VIEW_CABIN
@@ -177,8 +209,7 @@ func clear_trees(map: Object, car_view: Vector3) -> void:
 				_fading.append(m)
 	for m in _fading:
 		m.set_shader_parameter("lens_fade", float(clear))
-		if m != map.leaf_material:  # main.gd aims the leaves itself
-			m.set_shader_parameter("car_view", car_view if clear else Vector3(0.0, 0.0, -100000.0))
+		m.set_shader_parameter("car_view", car_view if clear else Vector3(0.0, 0.0, -100000.0))
 
 
 ## This view's shaders for the ground and the houses, compiled behind the loading bar: main.gd at the end of
@@ -186,56 +217,46 @@ func clear_trees(map: Object, car_view: Vector3) -> void:
 ## background they still hold every worker thread, which the engine's culling waits for in each frame. They cost
 ## that phone 5.6 s of loading on a later launch too, so only a launch that starts in a street-level view
 ## (`starts_low`: the saved one) waits for them; a switch in any other session, a race's too, draws with the
-## shaders from above, which are ready. A frame for each of the two, so the bar moves between them. A run with
-## no title draws nothing here: they compile when the view first shows.
+## shaders from above, which are ready. A frame for each of the two, so the bar moves between them.
 func prepare(map: Object, starts_low: bool) -> void:
-	if _plain() == 0 or not (starts_low or Tiers.overrides.has("lens_plain")):
+	var plain := int(Tiers.value(Tiers.level, "lens_plain", 1))
+	if Tiers.blocks or LoadYield.warm_view == null or plain == 0 or not (starts_low or Tiers.overrides.has("lens_plain")):
 		return
-	if LoadYield.warm_view != null:
-		var t0 := Time.get_ticks_msec()
-		for m: ShaderMaterial in _paints(map):
-			var own := m.shader
-			m.shader = _street(own)
-			await LoadYield.step("the view from behind")
-			m.shader = own
-		print("view from behind: shaders ready in %d ms" % (Time.get_ticks_msec() - t0))
-	_lean = true
+	var t0 := Time.get_ticks_msec()
+	for m: ShaderMaterial in [map.building_material, map.flat_material]:
+		var own := m.shader
+		var lean := GpuQuirks.street_shader(own, plain > 1)
+		m.shader = lean
+		await LoadYield.step("the view from behind")
+		m.shader = own
+		_prepared[own] = lean
+	print("view from behind: shaders ready in %d ms" % (Time.get_ticks_msec() - t0))
 
 
 ## The ground and the houses take their shaders for this view once those are ready, and give them back with the lens.
 func _dress(map: Object) -> void:
-	if on == _dressed:
+	if _prepared.is_empty() or on == _dressed:
 		return
 	_dressed = on
-	for m in _paints(map):
+	var changed := 0
+	for m: ShaderMaterial in [map.building_material, map.flat_material]:
 		if on:
-			_own[m] = m.shader
-		m.shader = _street(_own[m]) if on and _lean and _plain() > 0 else _own[m]
+			var lean: Shader = _prepared.get(m.shader)
+			if lean != null:
+				_own[m] = m.shader
+				m.shader = lean
+				changed += 1
+		elif _own.has(m):
+			m.shader = _own[m]
+			_own.erase(m)
+	_lean = changed == 2
 
 
-func _paints(map: Object) -> Array[ShaderMaterial]:
-	return [map.building_material, map.flat_material]
-
-
-## `--gfx=lens_plain=`: 0 the shaders from above, 1 this view's own, 2 (a test) with no openings in landmarks either.
-func _plain() -> int:
-	return int(Tiers.value(Tiers.level, "lens_plain", 1))
-
-
-func _street(own: Shader) -> Shader:
-	return GpuQuirks.street_shader(own, _plain() > 1)
-
-
-## Whether a deck over the car, over the high camera or between them is too low for the camera, or the car is
-## in a tunnel or about to enter one (its lid is the ground itself, which is no deck).
+## Whether a deck over the car, over the high camera or between them is too low for the camera.
 func _low_deck(map: Object, at: Vector3, yaw: float) -> bool:
 	var away := Vector3(sin(deg_to_rad(yaw)), 0.0, cos(deg_to_rad(yaw))) * HIGH_BACK
-	for k: float in [0.0, 0.5, 1.0, -0.5, -1.0]:
+	for k: float in [0.0, 0.5, 1.0]:
 		var p := at + away * k
-		if map.in_tunnel(p.x, p.z, at.y):
-			return true
-		if k < 0.0:
-			continue
 		for top: float in map._decks_at(p.x, p.z):
 			if top > at.y + DECK_LEAST and top - DECK_SLAB < at.y + HIGH_UP + DECK_ROOM:
 				return true

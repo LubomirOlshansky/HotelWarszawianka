@@ -181,6 +181,8 @@ const VIEW_CABIN := 6
 ## The same row's third choice (F 2026-12-23, after the game #DRIVE): high behind the car, looking down
 ## the road, the car large in the lower middle.
 const VIEW_HIGH := 7
+## The public Camera row, in the order recorded by the `angle` setting event.
+const CAMERA_CHOICES := [VIEW_NORMAL, VIEW_RISING, VIEW_HIGH, VIEW_CABIN]
 ## RISE_LOW 30 (F 2026-12-10: "standing we had 30, why 35?"): the classic angle at a crawl; was 35.
 const RISE_LOW := 30.0
 const RISE_HIGH := 50.0
@@ -435,9 +437,9 @@ func shadow_depth(height: float, widest_height: float, aspect: float, pitch: flo
 ## with the vehicle, at `gain` (Classic's TURN_GAIN; Point's RETURN_GAIN since the follow-camera
 ## loop). `full`: the speed from which it turns in full (0: at any speed).
 func follow_yaw(yaw: float, heading: float, speed: float, waits: bool, held: bool, since_release: float,
-		full: float, dt: float, gain := TURN_GAIN) -> float:
+		full: float, dt: float, gain := TURN_GAIN, race_look := true) -> float:
 	var share := 1.0 if full <= 0.0 else clampf(speed / full, 0.0, 1.0)
-	if look_to != INF and eyed():
+	if race_look and look_to != INF and eyed():
 		return turn_towards(yaw, look_to, RACE_GAIN, 1.0, dt, 0.0, RACE_MAX_TURN)
 	if waits:
 		if held or since_release < HOLD_DELAY:
@@ -600,26 +602,24 @@ static func test_pitch_step(angle: float) -> int:
 	return best
 
 
-## Settings → Obraz's camera choice (`test` false: 0 Klasyczna, DEFAULT_PITCH; 1 Wznosząca, -2) or
-## DEV's test slider's (`test`: TEST_PITCHES, -1 for the step past the last, the top-down view) as
-## degrees over the ground. A minus answer is a view: `view_of`.
-static func angle_of(test: bool, step: int) -> float:
-	if not test:
-		return -2.0 if step >= 1 else DEFAULT_PITCH
+## DEV's test pitch in degrees, or -1 for the top-down step.
+static func test_angle(step: int) -> float:
 	return -1.0 if step >= TEST_PITCHES.size() else TEST_PITCHES[clampi(step, 0, TEST_PITCHES.size() - 1)]
 
 
-## The camera view for `angle_of`'s minus answers: -1 top-down, -2 the rising chase.
-static func view_of(angle: float) -> int:
-	return VIEW_RISING if angle < -1.5 else VIEW_TOP_DOWN
+static func camera_choice(step: int) -> int:
+	return CAMERA_CHOICES[step] if step >= 0 and step < CAMERA_CHOICES.size() else VIEW_NORMAL
 
 
-## Obraz's lit camera choice: 0 Klasyczna (the normal view at DEFAULT_PITCH), 1 Wznosząca, -1 none
-## (a DEV view or test angle).
+## Obraz's lit camera choice, or -1 for a DEV view or test angle.
 static func camera_row(view: int, pitch: float) -> int:
-	if view == VIEW_RISING:
-		return 1
-	return 0 if view == VIEW_NORMAL and is_equal_approx(pitch, DEFAULT_PITCH) else -1
+	if view == VIEW_NORMAL and not is_equal_approx(pitch, DEFAULT_PITCH):
+		return -1
+	return CAMERA_CHOICES.find(view)
+
+
+static func valid_view(view: Variant) -> int:
+	return view if view is int and view >= VIEW_NORMAL and view <= VIEW_HIGH else VIEW_NORMAL
 
 
 ## The view's next height: `size` towards `base` (the zoom: at ZOOM_OUT_RATE both ways) plus
@@ -810,6 +810,119 @@ static func peek_target(vel: Vector3, flying: bool) -> Vector3:
 func peek_point(pos: Vector3, vel: Vector3, flying: bool, dt: float) -> Vector3:
 	peek_off = peek_off.lerp(peek_target(vel, flying), 1.0 - exp(-PEEK_EASE * dt))
 	return pos + peek_off
+
+
+## Start roof and crown sampling at the current position when the view returns from street level.
+func reset_ghost() -> void:
+	gate_open = 0.0
+	crown_open = 0.0
+	gate_since = GATE_HOLD + 1.0
+	crown_since = GATE_HOLD + 1.0
+	gate_clock = 0.0
+	gate_next = 0
+	gate_covered = false
+	gate_hits.fill(false)
+	crown_hits.fill(false)
+	peek_off = Vector3.ZERO
+
+
+var ghost_suspended := false
+var ghost_px := Vector4.ZERO
+var _neon_mats: Array[ShaderMaterial] = []
+var _neon_found := false
+
+## The ghosted footprint gets back more sunlight the higher the sun is.
+const GHOST_SUN_LOW := 15.0
+const GHOST_SUN_HIGH := 40.0
+const GHOST_SUN_SCALE := 1.9
+
+
+## Shut the overhead hole once when a street lens or Fotka takes the picture.
+func clear_ghost(map: Node3D, post: ShaderMaterial) -> void:
+	if map == null or map.get("fade_materials") == null:
+		return  # checks run on stand-in maps with no ghost materials
+	if ghost_suspended:
+		return
+	ghost_suspended = true
+	ghost_px = Vector4.ZERO
+	var walls := _ghost_walls(map)
+	for m: ShaderMaterial in walls + map.fade_materials:
+		m.set_shader_parameter("fade_radius", 0.0)
+	for m: ShaderMaterial in _ghost_materials(map, post, walls):
+		m.set_shader_parameter("occlusion_radius", 0.0)
+
+
+## Apply the overhead hole and ghost from the same focus. `scale` is zero when the view disables them.
+func draw_ghost(map: Node3D, cam: Camera3D, sun: DirectionalLight3D, post: ShaderMaterial, seen: Vector3,
+		vel: Vector3, flying: bool, deck: bool, scale: float, debug: int, dt: float) -> void:
+	if ghost_suspended:
+		reset_ghost()
+		ghost_suspended = false
+	var lift := Vector3(0.0, 3.5 if flying else 1.0, 0.0)
+	var car_view := cam.to_local(seen + lift)
+	var peek := peek_point(seen, Vector3.ZERO if flying else vel, flying, dt)
+	var basis := cam.global_basis
+	var gate := ghost_gate(map, basis, seen, flying, debug > 0, dt, deck, peek)
+	var hole_size := clampf(cam.size * 0.11, minf(7.0, cam.size * 0.2), 20.0) * (0.55 if flying else 1.0)
+	var hole := hole_size * gate if scale > 0.0 else 0.0
+	var leaf_hole := hole_size * crown_shown() if scale > 0.0 else 0.0
+	var walls := _ghost_walls(map)
+	for m: ShaderMaterial in walls:
+		m.set_shader_parameter("fade_radius", hole)
+	for m: ShaderMaterial in map.fade_materials:
+		m.set_shader_parameter("car_view", car_view)
+		m.set_shader_parameter("fade_radius", (leaf_hole if m == map.leaf_material else hole) * 0.8)
+	var ahead := Vector2(-basis.z.x, -basis.z.z).normalized()
+	var occ := Vector4(seen.x, seen.z, ahead.x, ahead.y)
+	var pv := cam.to_local(peek + lift)
+	var peek_view := Vector4(pv.x, pv.y, peek.x, peek.z)
+	var ghost_r := window(cam.size) * (0.6 if flying else 1.0) * scale * gate
+	for m: ShaderMaterial in _ghost_materials(map, post, walls):
+		m.set_shader_parameter("car_view", car_view)
+		m.set_shader_parameter("occluder", occ)
+		m.set_shader_parameter("peek_view", peek_view)
+		m.set_shader_parameter("occlusion_radius", ghost_r)
+	var to_sun := sun.global_basis.z
+	var elevation := rad_to_deg(asin(clampf(to_sun.y, -1.0, 1.0)))
+	var give := sun.shadow_opacity * smoothstep(GHOST_SUN_LOW, GHOST_SUN_HIGH, elevation) if sun.visible and sun.shadow_enabled else 0.0
+	var lc := sun.light_color.srgb_to_linear()
+	map.flat_material.set_shader_parameter("ghost_sun", Vector3(lc.r, lc.g, lc.b) * sun.light_energy * give * GHOST_SUN_SCALE)
+	map.flat_material.set_shader_parameter("ghost_sun_dir", to_sun)
+	map.flat_material.set_shader_parameter("ghost_car_y", -10000.0 if flying else seen.y)
+	if debug > 0:
+		map.building_material.set_shader_parameter("ghost_debug", debug)
+		var ppm := cam.get_viewport().get_visible_rect().size.y / cam.size
+		var c := cam.unproject_position(seen + lift)
+		ghost_px = Vector4(c.x, c.y - 0.2 * ghost_r * ppm, ghost_r / 0.78 * ppm, ghost_r * ppm)
+
+
+## The panels painted on a wall use the same hole as the wall underneath them.
+func _ghost_walls(map: Node3D) -> Array[ShaderMaterial]:
+	var walls: Array[ShaderMaterial] = [map.building_material]
+	if map.marks_material != null:
+		walls.append(map.marks_material)
+	return walls
+
+
+func _ghost_materials(map: Node3D, post: ShaderMaterial, walls: Array[ShaderMaterial]) -> Array:
+	if not _neon_found:
+		_neon_found = true
+		add_ghost_neon(map)
+	return walls + [map.flat_material, post] + _neon_mats + map.ghost_extras()
+
+
+## Neon from a streamed sector shares the window with the rest of the city.
+func add_ghost_neon(root: Node3D) -> void:
+	var holder := root.get_node_or_null("Neon")
+	if holder == null:
+		return
+	for child in holder.get_children():
+		var geometry := child as GeometryInstance3D
+		var m := geometry.material_override as ShaderMaterial if geometry != null else null
+		if m != null and not _neon_mats.has(m):
+			_neon_mats.append(m)
+			if ghost_suspended:
+				m.set_shader_parameter("occlusion_radius", 0.0)
 
 
 ## The see-through gate for this frame: walks the roof grid every GATE_EVERY s from the vehicle's

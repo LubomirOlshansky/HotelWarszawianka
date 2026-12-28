@@ -109,10 +109,13 @@ func _init() -> void:
 
 	# The wiring: the ghost's radius and the see-through hole both go through the gate.
 	var main := FileAccess.get_file_as_string("res://scripts/main.gd")
-	_expect(main.contains("* fcam.ghost_gate(map, cam.global_transform.basis, seen, flying,"), "main.gd's see-through hole goes through the gate, on the map's roof grid")
+	var follow := FileAccess.get_file_as_string("res://scripts/follow_camera.gd")
+	_expect(follow.contains("var gate := ghost_gate(map, basis, seen, flying,") and follow.contains("var hole := hole_size * gate"),
+			"the see-through hole goes through the gate, on the map's roof grid")
 	# `seen` is the car, or the people of a quest's picture: hole, gate and ghost must all take the same point.
-	_expect(main.contains("var seen := activities.shown(pos)") and main.contains("affine_inverse() * (seen + ") and main.contains("_update_ghost(seen, car_view, peek)"), "main.gd opens the gate, the hole and the ghost at one point")
-	_expect(main.contains("settings.ghost_scale * fcam.gate_shown()"), "main.gd's ghost radius goes through the gate")
+	_expect(main.contains("var seen := activities.shown(pos)") and main.contains("fcam.draw_ghost(map, cam, sun, post_mat, seen,")
+			and follow.contains("cam.to_local(seen + lift)"), "the gate, the hole and the ghost open at one point")
+	_expect(follow.contains("* scale * gate"), "the ghost radius goes through the gate")
 	# The per-frame gate on a camera at 30 degrees: shut over an open street, open behind a block.
 	var fc := FollowCamera.new()
 	var basis := Basis.from_euler(Vector3(-pitch, 0.0, 0.0))
@@ -134,7 +137,7 @@ func _init() -> void:
 	for i in 60:
 		shown = fd.ghost_gate(none, basis, car, false, false, dt, true)
 	_expect(shown == 1.0, "ghost_gate: open under a deck the roof grid doesn't hold (%.2f)" % shown)
-	_expect(main.contains("dt, _deck_hid, peek)"), "main.gd gives the gate the deck and the forward peek")
+	_expect(main.contains("flying, _deck_hid, scale,") and follow.contains("dt, deck, peek)"), "the gate gets the deck and the forward peek")
 	# The forward peek: the car in plain sight drives north (away from the camera) towards a block
 	# that hides the street 12 m ahead (from 4 m to 10 m north of the car, 12 m tall): the window
 	# opens; without the peek it stays shut.
@@ -157,7 +160,7 @@ func _init() -> void:
 	# material the peek.
 	var inc := FileAccess.get_file_as_string("res://shaders/ghost.gdshaderinc")
 	_expect(inc.contains("mix(car_view.xy, peek_view.xy, ghost_along(view_xy))") and inc.contains("mix(occluder.xy, peek_view.zw, ghost_along(view_xy))"), "ghost.gdshaderinc sweeps the window and its near-side test to the peek")
-	_expect(main.contains("m.set_shader_parameter(\"peek_view\", peek_view)"), "main.gd sets the peek on the ghosted materials")
+	_expect(follow.contains("m.set_shader_parameter(\"peek_view\", peek_view)"), "the ghosted materials get the forward peek")
 
 	# `shows` (the pavement scenes wait for it): a street point behind a block is seen only inside the
 	# window round the car, in the open everywhere, and never under a crown.
@@ -213,7 +216,7 @@ func _init() -> void:
 	_expect(fb.crown_shown() == 1.0, "the buildings' window opens the leaves too")
 	# The wiring: the leaves take the crowns' hole, the parked cars and panels keep the buildings';
 	# the map marks its crowns on both city paths (the runtime's roofs-only pass, the prebuilt bake).
-	_expect(main.contains("var leaf_hole := hole_size * fcam.crown_shown()") and main.contains("(leaf_hole if m == map.leaf_material else hole) * 0.8"), "main.gd gives the leaves the crowns' hole")
+	_expect(follow.contains("var leaf_hole := hole_size * crown_shown()") and follow.contains("(leaf_hole if m == map.leaf_material else hole) * 0.8"), "the leaves get the crowns' hole")
 	var builder := FileAccess.get_file_as_string("res://scripts/map_builder.gd")
 	_expect(builder.contains("\tif not _in_sector or _merge:\n\t\t_mark_crowns()\n\tif roofs_only:\n\t\treturn"), "map_builder.gd marks the crowns before a roofs-only build returns")
 	_expect(builder.contains("@export_storage var _crown := PackedByteArray()"), "the crown grid is saved in the prebuilt index")

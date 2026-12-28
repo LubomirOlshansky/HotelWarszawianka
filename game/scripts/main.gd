@@ -310,7 +310,8 @@ var cam_yaw_target := 45.0
 ## goes and a look at a new rescue or delivery target, on in a normal launch, off in test runs
 ## (show_title false: --notitle and every testing flag), forced on by --cinematic[=flyin|look].
 var fcam := FollowCamera.new()
-var eyes := preload("res://scripts/eye_view.gd").new()  ## the street-level lenses (DEV)
+const EyeView := preload("res://scripts/eye_view.gd")
+var eyes := EyeView.new()
 var _view_size := FollowCamera.DEFAULT_SIZE
 var moments: CameraShots
 var _last_target_source := ""
@@ -341,14 +342,6 @@ const COLLIDER_VIEW := "res://scripts/collider_view.gd"
 var start_in_tunnel := false
 ## Also written by a command-line flag (dev_flags.gd).
 var _free_cam_at := Vector3.ZERO
-## The ghosted footprint's sunlight: given back in full above GHOST_SUN_HIGH degrees of
-## sun, none below GHOST_SUN_LOW; GHOST_SUN_SCALE matches it to the renderer's sun
-## (measured: with 1.8 a ghosted footprint behind the Palace read 154.7 against 159.3 for
-## the same pixels with no shadows at all, 93.9 with nothing given back).
-const GHOST_SUN_LOW := 15.0
-const GHOST_SUN_HIGH := 40.0
-const GHOST_SUN_SCALE := 1.9
-var _ghost_px := Vector4.ZERO
 var _started := false
 var _models: Models = Models.production_clock()
 ## Time of day (N / TIME / --time=), the radio (R / RADIO / --radio=), the VHS
@@ -479,6 +472,8 @@ var rave: Rave
 ## hour), --meet=0, --meet-at=meet|raid|race|meet2|drag|stage (jump to that beat), --meet-log.
 var meet: StreetMeet
 var _view_lent := false  # closed_race.gd drives with a camera of its own
+var _camera_name := "classic"
+var _camera_source := "player"
 ## The ground's material (the skids' and the meet's tyre marks).
 var club: Node3D
 ## The boat race (boat_race.gd): --boat-race=call (Szymek phones now), =race (the car at the
@@ -2919,6 +2914,11 @@ func _build_wellness(world: Node3D) -> void:
 	wellness.setup()
 
 
+## Effective picture, including temporary owners and the shader variant actually drawn.
+func _camera_for_stats() -> Array:
+	return [_camera_name, _camera_source, eyes.lean_active()]
+
+
 ## The play stats (play_stats.gd) hear the systems built above.
 func _build_play_stats() -> void:
 	play_stats = PlayStats.new(_stats_launch)
@@ -2929,7 +2929,7 @@ func _build_play_stats() -> void:
 	play_stats.watch({"wallet": wallet, "car": car, "is_flying": func() -> bool: return flying, "activities": activities, "stories": stories,
 			"street_records": street_records, "boot_ms": Boot.title_ms, "title": title, "hud": hud, "hints": hints, "pinned": func() -> bool: return not quest_pin.is_empty(),
 			"police": police, "first10": first10, "tajny": tajny, "districts": districts, "egg_book": egg_book, "napkin": napkin, "garage": garage, "roof_tricks": roof_tricks,
-			"heli": heli, "radio": radio, "boat_race": boat_race, "venues": venues, "streamer": streamer, "panel": hud.settings_panel, "settings": settings, "fcam": fcam, "governor": governor, "save_note": wallet.load_note, "look": func() -> Array: return [Tiers.name_of(quality), view.stretch_shrink, _cap]})
+			"heli": heli, "radio": radio, "boat_race": boat_race, "venues": venues, "streamer": streamer, "panel": hud.settings_panel, "settings": settings, "fcam": fcam, "governor": governor, "save_note": wallet.load_note, "camera_now": _camera_for_stats, "look": func() -> Array: return [Tiers.name_of(quality), view.stretch_shrink, _cap]})
 
 
 func _build_first10() -> void:
@@ -4407,7 +4407,17 @@ func _open_fotka() -> void:
 	_fotka_car = car.global_transform if not flying and not car.in_water else Transform3D.IDENTITY
 	if barrier_cull != null:
 		barrier_cull.show_all()
+	eyes.release(cam, sun)
+	eyes.clear_trees(map, Vector3.ZERO)
+	if tod != null:
+		tod.see_from_behind(false)
+	fcam.clear_ghost(map, post_mat)
+	_camera_name = "photo"
+	_camera_source = "venue"
+	if play_stats != null:
+		play_stats.camera_cut()
 	fotka.open(_vehicle_position(), cam_yaw, camera_pitch, cam.size)
+	_update_tunnel_cut(_vehicle_position())
 
 
 ## Fotka closed (2026-11-01, F stuck in a building after a photo on the iPhone): the car back
@@ -5130,7 +5140,7 @@ func _settings_state() -> Dictionary:
 			"fps": maxi(0, Settings.FPS.find(settings.fps)), "style": style_index,
 			"grade": Grades.SETTING.find(tod.grade) if tod.grade in Grades.SETTING else settings.grade,
 			"night_look": maxi(0, Grades.DEV_NIGHT.find(tod.grade)),
-			"angle": FollowCamera.camera_row(FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, -camera_pitch), "dev_pitch": FollowCamera.TEST_PITCHES.size() if top_down else FollowCamera.test_pitch_step(-camera_pitch), "ghost": maxi(0, FollowCamera.GHOST_SCALES.find(settings.ghost_scale)), "camera_view": FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, "street_cam": maxi(0, settings.camera_view - FollowCamera.VIEW_TOP_FOLLOW), "promo": int(promo != null and promo.on), "test_device": int(settings.test_device), "tajny": int(settings.tajny), "tasting2": int(settings.tasting2), "padel_3d": settings.padel_3d + 1,
+			"angle": FollowCamera.camera_row(settings.camera_view, settings.pitch), "dev_pitch": FollowCamera.TEST_PITCHES.size() if top_down else FollowCamera.test_pitch_step(-camera_pitch), "ghost": maxi(0, FollowCamera.GHOST_SCALES.find(settings.ghost_scale)), "camera_view": FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, "street_cam": maxi(0, settings.camera_view - FollowCamera.VIEW_TOP_FOLLOW), "promo": int(promo != null and promo.on), "test_device": int(settings.test_device), "tajny": int(settings.tajny), "tasting2": int(settings.tasting2), "padel_3d": settings.padel_3d + 1,
 			"weather": weather.mode, "season": weather.season, "time": tod.look_mode(), "zones": int(zone_cap_on), "handling": settings.handling, "chatter": settings.chatter, "rivals": settings.rivals,
 			"collide": maxi(0, Car.CollideRules.PRESETS.find(car.collide)) if car != null else settings.collide,
 			"soft_fences": int(not soft_things.no_soft) if soft_things != null else int(settings.soft_fences), "character": settings.character,
@@ -5237,16 +5247,22 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"feel_speed", "feel_turn", "feel_nitro", "feel_trial", "feel_snow":  # DEV „Strojenie jazdy" (the driving feel rethink PR 1), „Czucie jazdy" (13 Dec) and „Zima: poślizg" (22 Dec), session only
 			if not FeelTune.pick(car, key, int(value), activities):
 				hud.settings_panel.sync(_settings_state())
-		"angle", "dev_pitch":  # F 2026-11-07 (Obraz) and 2026-12-03 (DEV's test slider): the angle; past the last step, top-down
-			var angle := FollowCamera.angle_of(key == "dev_pitch", int(value))
+		"angle":
+			var mode := FollowCamera.camera_choice(int(value))
+			if mode == FollowCamera.VIEW_NORMAL:
+				settings.pitch = FollowCamera.DEFAULT_PITCH
+				camera_pitch = -settings.pitch
+			_set_view(mode, false)
+		"dev_pitch":
+			var angle := FollowCamera.test_angle(int(value))
 			if angle < 0.0:
-				_set_view(FollowCamera.view_of(angle), not batch)  # -1 top-down, -2 the rising chase (Obraz Wznosząca)
+				_set_view(FollowCamera.VIEW_TOP_DOWN, false)
 			else:
 				settings.pitch = angle
 				camera_pitch = -angle
-				if top_down or fcam.mode != FollowCamera.VIEW_NORMAL:
-					_set_view(FollowCamera.VIEW_NORMAL, not batch)
-		"ghost": settings.ghost_scale = FollowCamera.GHOST_SCALES[clampi(int(value), 0, FollowCamera.GHOST_SCALES.size() - 1)]  # F 2026-12-03: DEV's see-through window (`_update_ghost`)
+				if top_down or settings.camera_view != FollowCamera.VIEW_NORMAL:
+					_set_view(FollowCamera.VIEW_NORMAL, false)
+		"ghost": settings.ghost_scale = FollowCamera.GHOST_SCALES[clampi(int(value), 0, FollowCamera.GHOST_SCALES.size() - 1)]
 		"camera_view":
 			_set_view(int(value))
 		"street_cam": _set_view(eyes.pick(int(value), settings.camera_view))
@@ -5839,7 +5855,11 @@ func _process(dt: float) -> void:
 	if flags.autopilot or _bench_ghost != null:
 		_autopilot(dt)
 	_boat_frame()
+	var last_camera := _camera_name
+	var last_owner := _camera_source
+	var last_lean := eyes.lean_active()
 	_update_camera(dt)
+	hud.set_street_zoom(eyes.on)
 	_stream_frame(dt)  # loop 3c: the sectors round the camera
 	if barrier_cull != null:
 		barrier_cull.update(cam)
@@ -5852,7 +5872,8 @@ func _process(dt: float) -> void:
 	var pos := _vehicle_position()
 	# GAMEPLAY_PLAN 0.3: in a tunnel, or a bridge or viaduct deck between the car and the camera
 	# (Trasa Łazienkowska over the streets under it).
-	if Engine.get_process_frames() % DECK_XRAY_EVERY == 0:
+	var refresh_deck := fcam.ghost_suspended and _camera_name != "photo"
+	if not eyes.on and (refresh_deck or Engine.get_process_frames() % DECK_XRAY_EVERY == 0):
 		_deck_hid = not flying and map.deck_hides(pos + Vector3.UP * 0.8, cam.global_transform.basis.z)
 	# F (2026-11-07): under a deck the occlusion ghost now cuts the deck itself (ground.gdshader's
 	# deck ghost, building.gdshader for its slab), so the car and the traffic round it show as
@@ -5952,36 +5973,9 @@ func _process(dt: float) -> void:
 		_story_tick()
 	var heading: float = heli.rotation.y if flying else car.rotation.y
 	hud.update_minimap(Vector2(pos.x, pos.z), heading, deg_to_rad(cam_yaw), speed)
-	# The see-through hole: aimed at the cabin and smaller for the helicopter, which is
-	# rarely hidden; a full-size one cuts into the roof edge it has landed on.
-	var seen := activities.shown(pos)  # a quest's picture opens it at its people
-	var car_view := cam.global_transform.affine_inverse() * (seen + Vector3(0, 3.5 if flying else 1.0, 0))
-	# F 2026-12-07: the window opens under a deck too, and reaches ahead to the street the car drives
-	# into (follow_camera.gd PEEK_*: the forward peek).
-	var peek := fcam.peek_point(seen, Vector3.ZERO if flying else car.vel, flying, dt)
-	var hole_size := clampf(cam.size * 0.11, minf(7.0, cam.size * 0.2), 20.0) * (0.55 if flying else 1.0)
-	var hole := hole_size * fcam.ghost_gate(map, cam.global_transform.basis, seen, flying, flags.ghost_debug > 0, dt, _deck_hid, peek)
-	# F 2026-12-19: a tree crown over the car opens the leaves' hole alone (follow_camera.gd `crowned`).
-	var leaf_hole := hole_size * fcam.crown_shown()
-	if flags.no_ghost or top_down or eyes.on:
-		hole = 0.0; leaf_hole = 0.0  # --no-ghost: the see-through hole is off too
-	eyes.clear_trees(map, car_view); tod.see_from_behind(eyes.on)
-	building_mat.set_shader_parameter("fade_radius", hole)
-	for m: ShaderMaterial in _wall_marks_material():  # W9: the words on walls go with their wall
-		m.set_shader_parameter("fade_radius", hole)
-	_update_ghost(seen, car_view, peek)
-	for m in map.fade_materials:
-		m.set_shader_parameter("car_view", car_view)
-		m.set_shader_parameter("fade_radius", (leaf_hole if m == map.leaf_material else hole) * 0.8)
-	# Loop MW-6: Fotka's photo shows the city whole (no see-through hole, no ghost).
-	if fotka != null and fotka.is_open():
-		building_mat.set_shader_parameter("fade_radius", 0.0)
-		for m: ShaderMaterial in _wall_marks_material():
-			m.set_shader_parameter("fade_radius", 0.0)
-		for m: ShaderMaterial in [building_mat, map.flat_material, post_mat] + _neon_materials() + _wall_marks_material() + map.ghost_extras():
-			m.set_shader_parameter("occlusion_radius", 0.0)
-		for m in map.fade_materials:
-			m.set_shader_parameter("fade_radius", 0.0)
+	_camera_effects(pos, dt)
+	if play_stats != null and (last_camera != _camera_name or last_owner != _camera_source or last_lean != eyes.lean_active()):
+		play_stats.camera_cut()
 	_rotor_wash()
 	if map != null: map.update_fine(cam.size)
 	# A small marker over the vehicle once the view is wide enough to lose it.
@@ -6006,44 +6000,18 @@ func _process(dt: float) -> void:
 	if flags._stress_kind == "cpu" and _stressing():
 		_busy(flags._stress_n)
 
-## The occlusion ghost (ghost.gdshaderinc, loop 1): what stands on the camera's side of
-## the vehicle and covers it and its surroundings on screen is cut away, with a dithered rim
-## (building.gdshader); the ground lifts the buildings' baked shade there and gives a
-## ghosted footprint the sunlight its building takes (ground.gdshader); the post pass
-## leaves the ghost's pixels without outlines. The same values go to all three.
-## `peek` is the forward peek's point (follow_camera.gd `peek_point`; the vehicle's own when none).
-func _update_ghost(pos: Vector3, car_view: Vector3, peek: Vector3) -> void:
-	var ahead := -cam.global_transform.basis.z
-	var ahead_xz := Vector2(ahead.x, ahead.z).normalized()
-	var occ := Vector4(pos.x, pos.z, ahead_xz.x, ahead_xz.y)
-	var pv := cam.global_transform.affine_inverse() * (peek + Vector3(0, 3.5 if flying else 1.0, 0))
-	var peek_view := Vector4(pv.x, pv.y, peek.x, peek.z)
-	var ghost_r := FollowCamera.window(cam.size) * (0.6 if flying else 1.0) * settings.ghost_scale * fcam.gate_shown()
-	if flags.no_ghost or top_down or eyes.on:
-		ghost_r = 0.0
-	for m: ShaderMaterial in [building_mat, map.flat_material, post_mat] + _neon_materials() + _wall_marks_material() + map.ghost_extras():  # sweep 2: + neon; W9: + the words on walls
-		m.set_shader_parameter("car_view", car_view)
-		m.set_shader_parameter("occluder", occ)
-		m.set_shader_parameter("peek_view", peek_view)
-		m.set_shader_parameter("occlusion_radius", ghost_r)
-	# The sun a ghosted footprint gets back: none without shadows (the night's moon, Low
-	# quality: it is lit already), all of it with a high sun, less when it is low (the
-	# streets round it lie in long shadows then).
-	var to_sun := sun.global_transform.basis.z
-	var elevation := rad_to_deg(asin(clampf(to_sun.y, -1.0, 1.0)))
-	var give := 0.0
-	if sun.visible and sun.shadow_enabled:
-		give = sun.shadow_opacity * smoothstep(GHOST_SUN_LOW, GHOST_SUN_HIGH, elevation)
-	var lc := sun.light_color.srgb_to_linear()
-	map.flat_material.set_shader_parameter("ghost_sun", Vector3(lc.r, lc.g, lc.b) * sun.light_energy * give * GHOST_SUN_SCALE)
-	map.flat_material.set_shader_parameter("ghost_sun_dir", to_sun)
-	# The deck ghost (ground.gdshader): the car's ground height; off for the helicopter.
-	map.flat_material.set_shader_parameter("ghost_car_y", -10000.0 if flying else pos.y)
-	if flags.ghost_debug > 0:
-		building_mat.set_shader_parameter("ghost_debug", flags.ghost_debug)
-		var ppm := float(sv.size.y) / cam.size * float(view.stretch_shrink)
-		var c := eyes.spot(cam, pos + Vector3(0, 3.5 if flying else 1.0, 0)) * float(view.stretch_shrink)
-		_ghost_px = Vector4(c.x, c.y - 0.2 * ghost_r * ppm, ghost_r / 0.78 * ppm, ghost_r * ppm)
+
+## Only the overhead picture needs the see-through window.
+func _camera_effects(pos: Vector3, dt: float) -> void:
+	tod.see_from_behind(eyes.on)
+	if eyes.on:
+		fcam.clear_ghost(map, post_mat)
+		eyes.clear_trees(map, cam.to_local(pos + Vector3.UP))
+	elif fotka == null or not fotka.is_open():
+		var seen := activities.shown(pos)
+		eyes.clear_trees(map, Vector3.ZERO)
+		var scale := 0.0 if flags.no_ghost or top_down else settings.ghost_scale
+		fcam.draw_ghost(map, cam, sun, post_mat, seen, car.vel, flying, _deck_hid, scale, flags.ghost_debug, dt)
 
 
 ## F (2026-11-08): the tunnel cutaway (tunnel_cut.gdshaderinc). While the car drives in
@@ -6079,38 +6047,6 @@ func _update_tunnel_cut(pos: Vector3) -> bool:
 			m.set_shader_parameter("tunnel_cut", Vector4(0.0, 0.0, 0.0, -10000.0))
 	_tunnel_cut_on = on
 	return on
-
-
-# --- sweep 2: the neon signs are ghosted too ------------------------------------------------
-## The neon signs' material (neon.gdshader, shared by the map node "Neon"'s tiles), found on
-## the first ghost update on either city path; empty when the map has no signs.
-var _neon_mats: Array[ShaderMaterial] = []
-var _neon_found := false
-
-
-## W9 of the walls look: the walls' slogans and banners (map_builder.gd `marks_material`,
-## wall_mark.gdshader), holed and ghosted with the building material so a word goes with its wall;
-## none under the classic look.
-func _wall_marks_material() -> Array[ShaderMaterial]:
-	var out: Array[ShaderMaterial] = []
-	var m: Variant = map.get("marks_material") if map != null else null
-	if m is ShaderMaterial:
-		out.append(m)
-	return out
-
-
-func _neon_materials() -> Array[ShaderMaterial]:
-	if not _neon_found:
-		_neon_found = true
-		var holder := map.get_node_or_null("Neon")
-		if holder != null:
-			for c in holder.get_children():
-				var g := c as GeometryInstance3D
-				var m := g.material_override as ShaderMaterial if g != null else null
-				if m != null and not _neon_mats.has(m):
-					_neon_mats.append(m)
-	return _neon_mats
-# --- end sweep 2 ---------------------------------------------------------------------------
 
 
 ## Loop 1: the Palace of Culture's four dials show the time in Warsaw (the device's clock,
@@ -6432,7 +6368,7 @@ func _new_target(source: String, t: Vector3) -> void:
 	_last_target = t
 	if not fresh or not flags.cinematic_look or source == "race" or moments == null or moments.playing():
 		return
-	if title != null or _phone_bench or cam_test != "" or fcam.eyed():
+	if title != null or _phone_bench or cam_test != "" or eyes.on:
 		return
 	var p := _vehicle_position()
 	var speed: float = heli.speed() if flying else absf(car.forward_speed)
@@ -6829,6 +6765,8 @@ static func _shader_value(m: ShaderMaterial, key: String, fallback: Variant) -> 
 
 ## The follow-camera loop: the player's zoom, one VIEWS step wider (+1) or closer (-1), saved.
 func _zoom_view(steps: int) -> void:
+	if eyes.on:
+		return
 	if flying:
 		fcam.heli_view = FollowCamera.heli_step(fcam.heli_view, steps)  # the helicopter's own, this session
 		return
@@ -6842,7 +6780,10 @@ func _zoom_view(steps: int) -> void:
 ## The follow-camera loop: a pinch (`ratio`: the fingers' span now / before) steps the zoom each
 ## time the span has changed by PINCH_STEP since the last step.
 func _on_pinch(ratio: float) -> void:
-	_pinch_run = 1.0 if hud.zoom_held else _pinch_run * ratio
+	if eyes.on or hud.zoom_held:
+		_pinch_run = 1.0
+		return
+	_pinch_run *= ratio
 	var closer := _pinch_run >= FollowCamera.PINCH_STEP
 	if closer or _pinch_run <= 1.0 / FollowCamera.PINCH_STEP:
 		_pinch_run = 1.0
@@ -7004,6 +6945,13 @@ func _note_pad(event: InputEvent) -> void:
 
 func _update_camera(dt: float) -> void:
 	eyes.release(cam, sun)
+	_camera_name = "venue"
+	_camera_source = "venue"
+	if fotka != null and fotka.is_open():
+		_camera_name = "photo"
+		return
+	if padel != null and padel.inside:
+		return  # the court has its own picture while it covers the city
 	if venues.view(cam, camera_pitch, dt):
 		return  # a venue off the map placed it (venues.gd: the drift stadium)
 	if tapczan != null and tapczan.room_view(cam, camera_pitch):
@@ -7023,15 +6971,45 @@ func _update_camera(dt: float) -> void:
 		cam.far = 300.0
 		return
 	if promo != null and promo.frame(dt):
+		_camera_name = "cinematic"
+		_camera_source = "mission"
 		return  # Promo Mode (promo_mode.gd) placed the camera
 	if flags.free_cam:
+		_camera_name = "free"
+		_camera_source = "mission"
 		_update_free_camera()
 		return
 	if flags.solo_site != "" and not flags._free_cam_car:
 		car.visible = false  # a landmark alone (--solo): no car, nothing but the model
 	var vehicle: Node3D = heli if flying else car
+	var boating := boat_race != null and boat_race.boating()
 	var boat_view := boat_race != null and boat_race.v2_camera(flying)
 	var speed: float = boat_race.player.speed() if boat_view else (heli.speed() if flying else absf(car.forward_speed))
+	_boat_look = boat_race.look(dt) if boat_race != null and not flying else Vector2.ZERO  # the Szprotka look
+	var aim := vehicle.get_global_transform_interpolated().origin + Vector3.UP * flags.cam_lift
+	var shot := activities.close_shot(aim)
+	var focus := Vector3(shot.x, shot.y, shot.z)
+	var pitch_base := _follow_pitch()
+	var pitch := activities.tilted(pitch_base)
+	var mission_view := not focus.is_equal_approx(aim) or not is_equal_approx(shot.w, 1.0) or not is_equal_approx(pitch, pitch_base)
+	var moment := _opening_on or (moments != null and moments.playing())
+	var borrowed_vehicle: bool = car.borrowed() and not (_view_lent and car.model == "rajdowka")
+	var supported := not fcam.eyed() or EyeView.supports(fcam.mode, car.model)
+	var can_lens := fcam.eyed() and not top_down and not moment and not flying and not boating and not borrowed_vehicle and supported
+	var tunnel := false
+	if can_lens and not mission_view:
+		tunnel = eyes.tunnel_fallback(map, car.global_position, car.rotation.y, dt)
+	else:
+		eyes.reset_tunnel()
+	var check_yaw := can_lens and not mission_view and not tunnel
+	var mission_yaw := cam_yaw_target
+	var yaw_changed := false
+	if check_yaw:
+		# Ask once against the player's yaw. Last frame's mission yaw may already be at the target.
+		mission_yaw = activities.turned(cam_yaw_target)
+		yaw_changed = not is_zero_approx(wrapf(mission_yaw - cam_yaw_target, -180.0, 180.0))
+		mission_view = mission_view or yaw_changed
+	var lens := check_yaw and not yaw_changed
 	if top_down:
 		fcam.stop_turning()
 		cam_yaw = 0.0
@@ -7039,24 +7017,26 @@ func _update_camera(dt: float) -> void:
 	elif flying and follow:
 		cam_yaw = fcam.follow_heli(cam_yaw, rad_to_deg(heli.rotation.y), rad_to_deg(heli.yaw_rate), dt)
 		cam_yaw_target = cam_yaw
-	elif follow or fcam.eyed():
+	elif follow or lens:
 		var classic := controls.scheme == Controls.CLASSIC
-		cam_yaw = fcam.follow_yaw(cam_yaw, rad_to_deg(car.rotation.y), speed, controls.camera_waits() and not fcam.eyed(), controls.held,
-				controls.since_release, 0.0 if fcam.eyed() else FollowCamera.FULL_SPEED if classic else FollowCamera.FULL_SPEED_POINT, dt,
-				FollowCamera.TURN_GAIN if classic else FollowCamera.RETURN_GAIN)
-		cam_yaw = eyes.yaw_now(fcam.mode, cam_yaw, rad_to_deg(car.rotation.y))
+		var heading := rad_to_deg(car.rotation.y)
+		var yaw := cam_yaw_target if yaw_changed else cam_yaw
+		cam_yaw = fcam.follow_yaw(yaw, heading, speed, controls.camera_waits() and not lens, controls.held,
+				controls.since_release, 0.0 if lens else FollowCamera.FULL_SPEED if classic else FollowCamera.FULL_SPEED_POINT, dt,
+				FollowCamera.TURN_GAIN if classic else FollowCamera.RETURN_GAIN, lens)
+		if lens:
+			cam_yaw = eyes.yaw_now(fcam.mode, cam_yaw, heading)
 		cam_yaw_target = cam_yaw
 	else:
 		fcam.stop_turning()
 		cam_yaw = lerpf(cam_yaw, cam_yaw_target, 1.0 - exp(-8.0 * dt))
-	_boat_look = boat_race.look(dt) if boat_race != null and not flying else Vector2.ZERO  # the Szprotka look
-	var focus := vehicle.get_global_transform_interpolated().origin
-	focus.y += flags.cam_lift
-	var shot := activities.close_shot(focus)  # a quest's close shot (activity.gd: the race back's grid)
-	focus = Vector3(shot.x, shot.y, shot.z)
-	var lens := fcam.eyed() and shot.w >= 1.0  # a quest's own picture is taken from above in every view
-	cam_yaw = cam_yaw if lens else activities.turned(cam_yaw, top_down)
-	var basis := Basis.from_euler(Vector3(deg_to_rad(_view_pitch()), deg_to_rad(cam_yaw), deg_to_rad(_boat_look.y)))
+	if not check_yaw:
+		var turned := activities.turned(cam_yaw, top_down)
+		mission_view = mission_view or not is_zero_approx(wrapf(turned - cam_yaw, -180.0, 180.0))
+		cam_yaw = turned
+	elif yaw_changed:
+		cam_yaw = mission_yaw
+	var basis := Basis.from_euler(Vector3(deg_to_rad(pitch), deg_to_rad(cam_yaw), deg_to_rad(_boat_look.y)))
 	var size: float
 	var focus_rate := FollowCamera.FOCUS_RATE
 	if flying:
@@ -7075,7 +7055,6 @@ func _update_camera(dt: float) -> void:
 		# it could not be told from a car): the view closes in to BIKE_VIEW of the player's, eased
 		# by zoom_step like the speed zoom, and back out when the car returns.
 		var bike: bool = car.model == "bike"
-		var boating: bool = boat_race != null and boat_race.boating()
 		var view := fcam.start_from(base_size, FollowCamera.is_shared(bike or boating, shot.w), boating or _phone_bench or flags.bench or flags.probe) * (CoffeeRun.BIKE_VIEW if bike else 1.0) * shot.w
 		var zoom := fcam.speed_zoom(view, speed, car.top_speed() if bike else car.max_speed * car.top_mult, top_down, dt) if not boat_view else boat_race.v2_zoom(fcam, view, speed, top_down, dt)
 		if boating:
@@ -7107,10 +7086,25 @@ func _update_camera(dt: float) -> void:
 		if boat_race != null:
 			boat_race.shake_cam(cam, vsize)
 		if crash_fx != null and not flying and (boat_race == null or not boat_race.boating()): crash_fx.shake_cam(cam, vsize)
-	var driving := not cinematic and not flying and not top_down and (boat_race == null or not boat_race.boating())
-	cam.far = _camera_far(maxf(FollowCamera.CAMERA_DISTANCE, cam.size * 1.6), size, driving)
-	if driving and lens:
+	var driving := not cinematic and not flying and not top_down and not boating
+	if not cinematic and lens:
 		eyes.place(cam, sun, car, fcam.mode, cam_yaw, quality, dt, map)
+	else:
+		cam.far = _camera_far(maxf(FollowCamera.CAMERA_DISTANCE, cam.size * 1.6), size, driving, pitch)
+	var mode := FollowCamera.VIEW_TOP_DOWN if top_down else fcam.mode
+	if not top_down and fcam.eyed() and not eyes.on:
+		mode = FollowCamera.VIEW_NORMAL
+	_camera_name = "cinematic" if cinematic else "heli" if flying else "boat" if boating else PlayStats.camera_name(mode)
+	if cinematic or moment:
+		_camera_source = "mission"
+	elif flying or boating:
+		_camera_source = "vehicle"
+	elif _view_lent:
+		_camera_source = "race"
+	elif mission_view:
+		_camera_source = "mission"
+	else:
+		_camera_source = "vehicle" if borrowed_vehicle or not supported or tunnel else "player"
 
 
 ## --cams: camera `i` of the list becomes the free camera (what it leaves out stays the run's).
@@ -7190,11 +7184,16 @@ var _boat_look := Vector2.ZERO  ## boat_race.gd `look` this frame: (degrees lowe
 var boat_camera_reset := func() -> void: fcam.reset_boat_frame(); _boat_look = Vector2.ZERO; _view_size = base_size; cam_focus = car.global_position if is_instance_valid(car) and car.is_inside_tree() else cam_focus  # WORKAROUND(arch): TD-53, every v2 exit hands the view back to the car
 ## The camera's pitch this frame: the road view's straight down, or the player's setting.
 func _view_pitch() -> float:
-	return activities.tilted(TOP_DOWN_PITCH if top_down else minf(fcam.pitch_now(camera_pitch) + _boat_look.x, -10.0))
+	return activities.tilted(_follow_pitch())
 
 
-func _camera_far(distance: float, size: float, driving := false) -> float:
-	var pitch := _view_pitch()
+func _follow_pitch() -> float:
+	return TOP_DOWN_PITCH if top_down else minf(fcam.pitch_now(camera_pitch) + _boat_look.x, -10.0)
+
+
+func _camera_far(distance: float, size: float, driving := false, pitch := NAN) -> float:
+	if is_nan(pitch):
+		pitch = _view_pitch()
 	var aspect := float(sv.size.x) / float(maxi(sv.size.y, 1))
 	# The view's centre ray meets the ground this far past the focus: the focus's height over the
 	# ground under it along the ray (1 / sin pitch), the camera's own aim over the helicopter's
@@ -7330,15 +7329,7 @@ func _on_sector_ready(root: Node3D) -> void:
 	var lit := tod != null and tod.lit()
 	var small: bool = _small_cast == 1 if _small_cast >= 0 else bool(Tiers.value(quality, "small_shadows"))
 	var cast := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if small else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# Sweep 2 x loop 3c: each sector holds its own "Neon" node (not the map's root, where
-	# _neon_materials looks), so its signs' shared material joins the ghost's list here.
-	var neon := root.get_node_or_null("Neon")
-	if neon != null:
-		for c in neon.get_children():
-			var ng := c as GeometryInstance3D
-			var nm := ng.material_override as ShaderMaterial if ng != null else null
-			if nm != null and not _neon_mats.has(nm):
-				_neon_mats.append(nm)
+	fcam.add_ghost_neon(root)
 	for n in root.find_children("*", "", true, false):
 		if n.is_in_group("night_lights"):
 			(n as Node3D).visible = lit
