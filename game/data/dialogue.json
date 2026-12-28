@@ -10351,7 +10351,7 @@
     ["RAJD", "RALLY", {"only": "spot"}],
     ["Rajd · %s", "Rally · %s", {"only": "map_name"}],
     ["RAJD BARBÓRKI · %s", "BARBÓRKA RALLY · %s", {"only": "offer_title"}],
-    ["Rajdówka czeka. Hamuj i kręć w lewo: czerwona beczka raz, niebieska półtora.", "Brake, then turn left: once round red, one and a half round blue.", {"only": "offer"}],
+    ["Hamuj i kręć w lewo: czerwona beczka raz, niebieska półtora.", "Brake, then turn left: once round red, one and a half round blue.", {"only": "offer"}],
     ["Gaz i skręt do oporu: idzie bokiem", "Gas and full steer: it slides", {"only": "how"}],
     ["Złoto %s, srebro %s, brąz %s", "Gold %s, silver %s, bronze %s", {"only": "goals"}],
     ["NAJPIERW KÓŁKO WOKÓŁ BECZKI", "CIRCLE THE BARREL FIRST", {"only": "missed"}],
