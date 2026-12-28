@@ -8694,7 +8694,7 @@
     ["TRASA DO PUBU", "ROUTE TO THE PUB", {"only": "play_do_route_crawl"}],
     ["TRASA NA RAJD", "ROUTE TO THE RALLY", {"only": "play_do_route_rally"}],
     ["TRASA DO DARKA", "ROUTE TO DAREK", {"only": "play_do_route_bokiem"}],
-    ["LEĆ LUB JEDŹ", "FLY OR DRIVE", {"only": "play_do_tajny"}],
+    ["BIORĘ TO ZLECENIE", "TAKE THE JOB", {"only": "play_do_tajny"}],
     ["Kemal czeka na zamówienie", "Kemal's is waiting for your order", {"only": "play_waits_1"}],
     ["Kebabulo czeka na ciebie", "Kebabulo is waiting for you", {"only": "play_waits_2"}],
     ["Dokończ", "Unfinished", {"only": "play_short_continue"}],
