@@ -1768,6 +1768,16 @@ func _better_first(d: Activities, a: Activity, r: Activity) -> void:
 	_fly = false
 	a.hud.press(1)
 	_expect(a.idle() and not r.better_first.call(), "better first: turned down, she waits her own time and 112 may ring")
+	# A second great mission, ready to come early, does not take 112's turn right after the first one's.
+	var mine := a.came_forward
+	a.came_forward = true
+	d._last = null
+	_expect(not r.better_first.call(), "better first: one friend already waits to ring, no other comes forward")
+	a.came_forward = mine
+	a._next_call = a.first_call
+	d._last = a
+	_expect(not r.better_first.call() and a._next_call == a.first_call, "better first: a great mission rang last, so 112 is not put off again")
+	d._last = r
 	a.invites = was[0]
 	a.flown = was[1]
 	a.early_call = was[2]
