@@ -839,6 +839,8 @@ const GHOST_SUN_SCALE := 1.9
 
 ## Shut the overhead hole once when a street lens or Fotka takes the picture.
 func clear_ghost(map: Node3D, post: ShaderMaterial) -> void:
+	if map == null or map.get("fade_materials") == null:
+		return  # checks run on stand-in maps with no ghost materials
 	if ghost_suspended:
 		return
 	ghost_suspended = true

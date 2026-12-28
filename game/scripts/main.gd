@@ -4409,7 +4409,8 @@ func _open_fotka() -> void:
 		barrier_cull.show_all()
 	eyes.release(cam, sun)
 	eyes.clear_trees(map, Vector3.ZERO)
-	tod.see_from_behind(false)
+	if tod != null:
+		tod.see_from_behind(false)
 	fcam.clear_ghost(map, post_mat)
 	_camera_name = "photo"
 	_camera_source = "venue"
