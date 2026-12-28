@@ -2505,15 +2505,17 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 	var on_tap := func() -> void: tapped[0] += 1
 	hud.map_pressed.connect(on_tap)
 	var mini: Rect2 = (hud.get("_minimap") as Control).get_global_rect()
-	for down in [true, false]:
-		var t := InputEventScreenTouch.new()
-		t.index = 0
-		t.position = mini.get_center()
-		t.pressed = down
-		hud._input(t)
+	for canceled: bool in [true, false]:
+		for down: bool in [true, false]:
+			var t := InputEventScreenTouch.new()
+			t.index = 0
+			t.position = mini.get_center()
+			t.pressed = down
+			t.canceled = canceled and not down
+			hud._input(t)
+		if tapped[0] != (0 if canceled else 1):
+			problems.append("%s: minimap touch with canceled = %s gave %d taps" % [where, canceled, tapped[0]])
 	hud.map_pressed.disconnect(on_tap)
-	if tapped[0] != 1:
-		problems.append("%s: a tap on the minimap emitted map_pressed %d times (want 1)" % [where, tapped[0]])
 	hud.markers.put_all("main", MainLine.map_marks(Vector2(300.0, -200.0)))
 	hud.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array([Vector2(100.0, 50.0)]))
 	await process_frame
@@ -3554,11 +3556,12 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 	var on_jump := func(p: Vector2) -> void: got.append(p)
 	fm.teleport.connect(on_jump)
 	var mid: Vector2 = fm.get_viewport().get_visible_rect().size * 0.5 + Vector2(0.0, 30.0 * pt)
-	var touch := func(i: int, at: Vector2, down: bool) -> void:
+	var touch := func(i: int, at: Vector2, down: bool, canceled := false) -> void:
 		var e := InputEventScreenTouch.new()
 		e.index = i
 		e.position = at
 		e.pressed = down
+		e.canceled = canceled
 		fm._input(e)
 	var hold := func(seconds: float) -> void:
 		var t := 0.0
@@ -3630,6 +3633,12 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 	fm._car_btn.pressed.emit()
 	if not fm.visible or opened[0] != 0 or not fm._note.visible:
 		problems.append("%s MY CAR refused: the map must stay open with the note and no car card (open %s, opened %d)" % [where, fm.visible, opened[0]])
+	var blank := Vector2(safe.position.x + 40.0 * pt, safe.get_center().y)
+	for canceled: bool in [true, false]:
+		touch.call(0, blank, true)
+		touch.call(0, blank, false, canceled)
+		if fm._note.visible != canceled or not fm._touches.is_empty() or fm._hold_index >= 0:
+			problems.append("%s: map release with canceled = %s did not handle the note or clear the hold" % [where, canceled])
 	fm.my_car_block = Callable()
 	fm._car_btn.pressed.emit()
 	if fm.visible or opened[0] != 1:

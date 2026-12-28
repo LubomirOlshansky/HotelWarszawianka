@@ -116,7 +116,19 @@ else
 	godot --path . --resolution 320x180 --script res://tools/bake_city.gd -- --barriers=typed
 fi
 
-# Godot installs the Gradle build template (game/android/build, gitignored) on the first run.
+# A Gradle template belongs to one Godot version. Move a stale or unversioned tree aside
+# before installing so files from the previous template cannot carry over.
+if [[ -d android/build ]]; then
+	engine=$(godot --version)
+	engine=${engine%%.official*}
+	had=''
+	[[ ! -f android/.build_version ]] || had=$(cat android/.build_version)
+	if [[ $had != $engine ]]; then
+		backup=$(mktemp -d ../build/android-template.XXXXXX)
+		mv android/build "$backup"
+		echo "android template: ${had:-unversioned} moved to $backup, installing $engine"
+	fi
+fi
 template=()
 [[ -f android/build/build.gradle ]] || template=(--install-android-build-template)
 
