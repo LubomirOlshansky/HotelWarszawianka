@@ -2019,13 +2019,32 @@ func _tap_story(at: Vector2) -> bool:
 	blurb = blurb.substr(name.length() + 3) if blurb.begins_with(name + " · ") else blurb
 	var rw: Array = QuestBook.words("b_guide")
 	_offer.text = Lang.pick(str(rw[0]), str(rw[1]))
-	_offer.visible = _story_sel != "" and _tracked().get("id", "") != "start_" + _story_sel
-	_details.visible = _story_sel != "" and not QuestBook.find(tabs, "story_" + _story_sel)[0].is_empty()
+	var row := _story_row()
+	_offer.visible = not _story_route(row).is_empty()
+	_details.visible = not row.is_empty()
 	_did_pin = true
 	var colour: Color = stories["colour"][best] if best < (stories["colour"] as PackedColorArray).size() else UiKit.ALERT
 	_show_sheet(QuestBook.words("sheet_story"), [name, name], _where(_sel_at), [blurb, blurb], colour)
 	print("full map: dot %s" % _story_sel)
 	return true
+
+
+func _story_row() -> Dictionary:
+	if _story_sel == "":
+		return {}
+	var id := _story_sel if _story_sel.begins_with("job_") else QuestBook.twin(tabs, "story_" + _story_sel)
+	for t: Dictionary in tabs:
+		for it: Dictionary in t["items"]:
+			if it["id"] == id:
+				return it
+	return {}
+
+
+func _story_route(row: Dictionary) -> Dictionary:
+	for b: Dictionary in row.get("buttons", []):
+		if b["key"] == "map":
+			return b["entry"]
+	return {}
 
 
 ## The gold button under a tapped mark: TRACK on a "?" (the First step's place becomes the pin),
@@ -2035,15 +2054,7 @@ func _offer_tapped() -> void:
 	if _unknown_sel != "":
 		e = MapTrack.entry_of(_unknown_sel, _sel_at)
 	elif _story_sel != "":
-		var f := QuestBook.find(tabs, "story_" + _story_sel)
-		if not str(f[0]).is_empty():
-			for t: Dictionary in tabs:
-				if str(t["key"]) == str(f[0]):
-					for b: Dictionary in t["items"][int(f[1])]["buttons"]:
-						if str(b["key"]) == "map":
-							e = b["entry"]
-		if e.is_empty():
-			e = Lines.entry("start_" + _story_sel, "story", Lines.Line.STORY, _story_sel, _story_sel, _sel_at, Lines.STORY_COLOUR)
+		e = _story_route(_story_row())
 	if e.is_empty():
 		return
 	_unselect()
@@ -2054,10 +2065,10 @@ func _offer_tapped() -> void:
 
 ## DETAILS under a tapped dot: the QUESTS screen on that questline.
 func _details_tapped() -> void:
-	var id := _story_sel
+	var row := _story_row()
 	_note.visible = false
-	if id != "":
-		open_screen("", "story_" + id)
+	if not row.is_empty():
+		open_screen(row["tab"], row["id"])
 
 
 func _paint() -> void:
@@ -2686,7 +2697,7 @@ func _input(event: InputEvent) -> void:
 		else:
 			if not _touches.has(t.index):
 				return  # a release of a press a button took (06: it cleared another finger's tap)
-			if _touches.size() == 1 and _tap_at != Vector2.INF and t.position.distance_to(_tap_at) <= HOLD_SLOP * pt \
+			if not t.canceled and _touches.size() == 1 and _tap_at != Vector2.INF and t.position.distance_to(_tap_at) <= HOLD_SLOP * pt \
 					and Time.get_ticks_msec() - _tap_ms < 350:
 				if not _tap_face(t.position) and not _tap_story(t.position) and not _tap_unknown(t.position) and _note.visible:
 					close_card()  # a tap on the map away from the card closes it (iPhone 14 Dec)

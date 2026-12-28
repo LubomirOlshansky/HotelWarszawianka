@@ -54,6 +54,7 @@ const Settings := preload("res://scripts/settings.gd")
 const First10 := preload("res://scripts/first10.gd")
 const LessonSteps := preload("res://scripts/lesson_steps.gd")
 const Activities := preload("res://scripts/activities.gd")
+const Rally := preload("res://scripts/rally.gd")
 const Title := preload("res://scripts/title.gd")
 const Fakes := preload("res://tools/fakes.gd")
 var _scratch_dir := "res://.godot/check-save-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
@@ -366,6 +367,13 @@ func _round_trip() -> void:
 	w.set_meet_rematch(50, true)
 	w.keep_set("street_pb_v1", {"Tamka":{"ms":16230,"cm":16282}})
 	w.keep_set("radar_pb_v1", {"tamka_e":48})
+	var rally := Rally.new()
+	rally._course_id = "karowa"
+	rally.wallet = w
+	rally._keep_best(78.1)
+	rally._from_above = true
+	rally._keep_best(82.4)
+	rally.free()
 	w.set_meet_night(3, 2, 160)
 	w.districts = {"powisle": 20261031, "srodmiescie": 20261030}
 	w.syrenki = {"s01": 20261031}
@@ -392,6 +400,12 @@ func _round_trip() -> void:
 	b.path = _scratch
 	b.load_save()
 	_expect(b.keep.get("street_pb_v1") == {"Tamka":{"ms":16230,"cm":16282}} and b.keep.get("radar_pb_v1") == {"tamka_e":48}, "road records round-trip")
+	var reopened := Rally.new()
+	reopened._course_id = "karowa"
+	reopened.wallet = b
+	_expect(is_equal_approx(reopened.best(false), 78.1) and is_equal_approx(reopened.best(true), 82.4)
+			and reopened.idle(), "Karowa reopens with both records and no active run")
+	reopened.free()
 	_expect(b.meet_rematch() == {"stake": 50, "earned": true}, "a rematch stake survives a restart")
 	_expect(b.meet_night() == {"tier": 3, "place": 2, "stake": 160}, "a paid race's tier, place and stake survive a restart")
 	_expect(b.run_origin("padel") == {"origin_launch": 12, "origin_run": 7} and b.run_origin("tajny").is_empty(),

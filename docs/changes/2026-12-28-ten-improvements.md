@@ -2,9 +2,11 @@
 - Karowa shows what to do at each barrel, and its race listing gives your best time and the gap to the next medal.
 - Mati tells you which stars are still up for grabs, with a separate button to fly the delivery again.
 - The driving lesson waits for a held turn before the arrow goes green. The toilet rig gives you a forgiving first bend and a cue to brake.
+- The map suggests more nearby missions. Pass one up and you’ll see other choices before it comes back.
 
 ## Backlog
 
+- fixed: the same missions kept appearing beside the next story chapter and after the story ended
 - fixed: Karowa's listing now uses current stage records and labels each recorded view.
 - fixed: repeated steering taps no longer complete the driving lesson.
 

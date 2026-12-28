@@ -476,6 +476,16 @@ func _map_requests_and_rescue_keys() -> void:
 		var entries: Array = game._quest_entries().filter(func(e: Dictionary) -> bool: return e["id"] == id)
 		_expect(not entries.is_empty(), "QUESTS lists %s while the full map is open" % id)
 		if not entries.is_empty():
+			if id == "peacock":
+				var mark: Dictionary = m.peacock_map_mark()
+				var roof: Vector3 = m.places.peacock["pos"]
+				_expect(mark.get("at") == Vector2(roof.x, roof.z) and entries[0].at == Vector2.INF,
+						"Pan Paw previews the roof and still starts by request")
+				full.set_book({"entries": entries})
+				full._story_sel = "job_peacock"
+				var row := full._story_row()
+				_expect(row.get("tab") == "jobs" and row.buttons[0].key == "start" and full._story_route(row).is_empty(),
+						"Pan Paw's map mark links to the call-only SIDE JOBS row")
 			full._on_acted("start", entries[0])
 			_expect(not full.is_open() and m.state == Missions.State.OFFER and m.call_needs_heli(),
 					"QUESTS closes the full map and opens the %s offer" % id)

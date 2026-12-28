@@ -54,8 +54,9 @@ const LapSketch := preload("res://scripts/lap_sketch.gd")
 const COURSE_SCENE := "res://scripts/closed_course_scene.gd"
 
 const WORDS := "closed_race"
+const KOSZYKI := "koszyki_loop"
 ## The courses by the DEV page's number, from 1 (`--closed-race=go:course:ID` by name).
-const COURSES: Array[String] = ["palace_loop", "koszyki_loop"]
+const COURSES: Array[String] = ["palace_loop", KOSZYKI]
 ## A race from behind the car (closed_course.gd `view`): the camera looks at the road this far ahead (s of
 ## driving, at least and at most so many m), LOOK_SHARE of the way from where the car points to there, so
 ## that it turns into a corner before the car does.
@@ -194,7 +195,8 @@ var _wrong_shown := false
 var _last_home_t := INF
 ## The courses that start in the street: [{id, name, laps, view, at: Vector2}].
 var _spots: Array[Dictionary] = []
-var _spots_shown := false
+var _public_spots: Array[Dictionary] = []
+var _spots_shown: Array[Dictionary] = []
 var _marks_lang := ""  # the language the marks' names are in
 ## The spot whose circle and board stand now ({}: none), and the board.
 var _spot := {}
@@ -245,8 +247,12 @@ func install(ctx: GameCtx) -> bool:
 			_course_id = parts[i + 1]
 	for row: Dictionary in _table():
 		if row.has("spot"):
-			_spots.append({"id": str(row["id"]), "name": row["name"], "laps": int(row.get("laps", 1)), "view": int(row.get("view", -1)),
-					"at": Vector2(float(row["spot"][0]), float(row["spot"][1]))})
+			var id := str(row["id"])
+			var spot := {"id": id, "name": row["name"], "laps": int(row.get("laps", 1)), "view": int(row.get("view", -1)),
+					"at": Vector2(float(row["spot"][0]), float(row["spot"][1]))}
+			_spots.append(spot)
+			if _public_spot(id):
+				_public_spots.append(spot)
 	return true
 
 
@@ -285,10 +291,17 @@ func setup(world: Node3D) -> void:
 			_reset()
 		elif who == spot_pill and phase == Phase.IDLE and not _spot.is_empty():
 			hud.hide_pill()
-			if bool(vehicle.call()[2]):  # it took off since the last look at the start (Astra R01, 2026-12-26)
+			var v: Array = vehicle.call()
+			if bool(v[2]):  # it took off since the last look at the start (Astra R01, 2026-12-26)
 				_toast("land_first")
-			else:
-				enter_circle(_spot["at"], false))
+				return
+			var at: Vector2 = _spot["at"]
+			var p := Vector2(v[0].x, v[0].z)
+			# A call or another start can take the slot between proximity checks.
+			if p.distance_to(at) <= StartCircle.R and absf(float(v[1])) < StartCircle.STANDS \
+					and _spot in _spots_on() and not starts.elsewhere(at, p, tag) and str(start_blocker.call()) == "":
+				starts.rest(at)
+				enter_circle(at, false))
 	var panel: Variant = hud.get("settings_panel")
 	if panel is Control and (panel as Control).has_signal("changed"):
 		(panel as Control).connect("changed", func(key: String, v: Variant) -> void:
@@ -337,40 +350,47 @@ func _idle_tick(dt: float) -> void:
 	if _spot_poll > 0.0 or _spots.is_empty() or not vehicle.is_valid():
 		return
 	_spot_poll = SPOT_POLL
-	var open := _spots_on()
-	if open != _spots_shown or open and Lang.code != _marks_lang:  # opened, or the language changed
-		_show_marks(open)
+	_refresh_marks()
 	var v: Array = vehicle.call()
 	var p := Vector2((v[0] as Vector3).x, (v[0] as Vector3).z)
 	var near := {}
-	if open and not bool(v[2]):
-		for s in _spots:
+	if not bool(v[2]):
+		for s in _spots_shown:
 			if p.distance_to(s["at"]) < SPOT_SEEN and (near.is_empty() or p.distance_to(s["at"]) < p.distance_to(near["at"])):
 				near = s
-	# While the player is on something else its target stands alone in the street, as on the maps (quest focus).
-	var focus: Variant = hud.get("quest_on")
-	if not near.is_empty() and focus is Callable and (focus as Callable).is_valid() and bool((focus as Callable).call()):
+	if not near.is_empty() and circle_hidden(near["at"]):
 		near = {}
 	if near != _spot:
 		_show_spot(near)
 	circle_tick(near.get("at", Vector2.INF), spot_pill, _say("spot"))
 
 
-## Whether the starts are in the game: for our own tests alone (DEV's switch or a test's flag; F 2026-12-24: "we
-## don't give it to people"), and once the story's opening is done.
-func _spots_on() -> bool:
-	return (_flag != "" or bool(settings.get("race_spots"))) and bool(opening_settled.call())
+## Koszyki opens after the story's opening. Other closed-course spots are for DEV and test flags.
+func _public_spot(id: String) -> bool:
+	return id == KOSZYKI
+
+
+func _spots_on() -> Array[Dictionary]:
+	if not bool(opening_settled.call()):
+		return []
+	return _spots if _flag != "" or bool(settings.get("race_spots")) else _public_spots
+
+
+func _refresh_marks() -> void:
+	var offered := _spots_on()
+	if offered != _spots_shown or (not offered.is_empty() and Lang.code != _marks_lang):
+		_show_marks(offered)
 
 
 ## The flags on both maps, while the starts are in the game.
-func _show_marks(on: bool) -> void:
-	_spots_shown = on
+func _show_marks(offered: Array[Dictionary]) -> void:
+	_spots_shown = offered
 	_marks_lang = Lang.code
 	if hud.get("markers") == null:
 		return
 	var marks: Array = []
 	var word := _say("map_name")
-	for s in _spots if on else []:
+	for s in offered:
 		marks.append({"key": s["id"], "layer": MapMarkers.Layer.SERVICE, "at": s["at"], "colour": GOLD, "shape": MapIcons.POI_FLAG,
 				"group": tag, "extra": {"name": Lang.pick(str(word[0]) % str(s["name"][0]), str(word[1]) % str(s["name"][1]))}})
 	hud.markers.put_all(tag, marks)
@@ -378,16 +398,25 @@ func _show_marks(on: bool) -> void:
 
 ## QUESTS' NOW row and its QUIT while the race is on.
 func quest_name() -> Array:
-	if phase != Phase.RUN or course == null:
+	if phase != Phase.RUN:
+		return []
+	var names: Array = course.name if course != null and course.id == _course_id else []
+	if names.is_empty():  # the fade comes before loading the course
+		for row: Dictionary in _table():
+			if str(row["id"]) == _course_id:
+				names = row["name"]
+				break
+	if names.is_empty():
 		return []
 	var word := _say("map_name")
-	return [str(word[0]) % str(course.name[0]), str(word[1]) % str(course.name[1])]
+	return [str(word[0]) % str(names[0]), str(word[1]) % str(names[1])]
 
 
 ## The row of QUESTS (main.gd `_quest_entries`; quest_book.gd puts it under RACES).
 func quest_entries() -> Array:
+	_refresh_marks()  # opening the map pauses the proximity poll
 	var out: Array = []
-	for s in _spots if _spots_shown else []:
+	for s in _spots_shown:
 		out.append(QuestLines.entry("%s_%s" % [spot_pill, s["id"]], tag, QuestLines.Line.CAR, str(s["name"][0]), str(s["name"][1]), s["at"], GOLD))
 	return out
 
@@ -485,6 +514,8 @@ func _begin() -> void:
 	if hud.pill_shown(spot_pill):
 		hud.hide_pill()
 	_show_spot({})
+	if _locks_race_hud():
+		_race_hud(true)
 	if dialogue != null and dialogue.get("bubbles") != null:
 		dialogue.bubbles.clear()  # a rival's challenge from the street would stand over the countdown
 	_go_to(Stage.FADE_OUT)
@@ -713,6 +744,8 @@ func _set_grid() -> bool:
 		_cuts = RaceCuts.new()
 	_drop_field()
 	_close_town()
+	if _scene.things != null:
+		_scene.things.restore()  # AGAIN keeps the town shut, but starts with all the course's props upright
 	_scene.seen_from(_from_above or course.view < 0)
 	_lend(_race_view())
 	session = Session.new()
@@ -776,10 +809,19 @@ func _lend(view: int) -> void:
 	_lent = view
 	_lend_view.call(view)
 	var own := view >= 0 and not _from_above
-	if "race_view" in hud:
-		hud.race_view = own
+	if not _locks_race_hud():
+		_race_hud(own)
 	if not own and _fcam != null:
 		_fcam.look_to = INF
+
+
+func _locks_race_hud() -> bool:
+	return _course_id == KOSZYKI
+
+
+func _race_hud(on: bool) -> void:
+	if "race_view" in hud:
+		hud.race_view = on
 
 
 ## The script of the course's look, loaded once a run.
@@ -804,8 +846,6 @@ func _close_town() -> void:
 		if _scene.things != null:
 			_scene.things.knocked.connect(_on_knocked)
 	_scene.show_course(true)
-	if _scene.things != null:
-		_scene.things.restore()
 	if course.quiet and _walkers != null:
 		_was["walkers"] = [_walkers.visible, _walkers.process_mode]
 		_walkers.visible = false
@@ -1211,19 +1251,19 @@ func _result(late: bool) -> void:
 	_clear_race()
 	var list := session.order()
 	var at := list.find(me)
-	var rows: Array[String] = []
+	var rows: Array[PackedStringArray] = [PackedStringArray(), PackedStringArray()]
 	for i in list.size():
 		var x := list[i]
 		var who := racer_name(x)
 		var t := session.estimate(x)
 		var time := "—" if x == me and late else ("%s%s" % ["" if x.home else "~", clock_words(t)])
-		rows.append("%d. %s  %s" % [i + 1, Lang.pick(who[0], who[1]), time])
+		for lang in 2:
+			rows[lang].append("%d. %s  %s" % [i + 1, who[lang], time])
 	var best := INF
 	for i in me.laps.size():
 		best = minf(best, me.laps[i] - (me.laps[i - 1] if i > 0 else 0.0))
 	var foot := _say("best_lap")
-	var table := "\n".join(rows)
-	var body: Array[String] = [table, table]
+	var body: Array[String] = ["\n".join(rows[0]), "\n".join(rows[1])]
 	if best < INF and course.laps > 1:
 		for i in 2:
 			body[i] += "\n%s %s" % [foot[i], clock_words(best)]
@@ -1286,7 +1326,7 @@ func recover_player() -> bool:
 
 
 func _can_abort() -> bool:
-	return stage == Stage.RACE
+	return stage == Stage.RACE or (_locks_race_hud() and _walk == null and stage >= Stage.FADE_OUT and stage <= Stage.COUNT)
 
 
 func _quit_words() -> Array:
@@ -1307,6 +1347,8 @@ func _ended() -> void:
 		_open_town()
 	else:
 		_veil_on(0.0)
+	if _locks_race_hud():
+		_race_hud(false)
 
 
 func _exit_tree() -> void:

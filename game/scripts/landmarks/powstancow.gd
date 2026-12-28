@@ -26,6 +26,7 @@ const HW_BARREL := Rect2(5.4, -43.6, 7.8, 27.2)     # the curved glass roof over
 const HW_GF_FACE := 0.6                              # how far the ground floor's stone stands before the shaft
 const HW_PORCH := Vector2(-4.35, 5.05)               # the porch, u from and to
 const HW_PORCH_DEPTH := 2.2
+const HW_PORCH_BACK := 0.12
 const HW_BASE_TOP := 8.6     # the ground floor (5 m) and the low base storey
 const HW_STOREY := 3.8
 const HW_ROWS := 12          # the shaft's storeys over the base
@@ -197,7 +198,10 @@ func _build_hotel_warszawa(site: Dictionary) -> void:
 	_parapet(back, g + HW_BACK, 0.5, HW_SHADE)
 	_hw_back_roof(g)
 	_mode = M_STONE
-	_collide(ring)
+	# The mapped footprint includes the porch canopy. Recess its front to the model's back wall.
+	var opening := _lrect(Rect2(HW_PORCH.x - 0.15, HW_PORCH_BACK, HW_PORCH.y - HW_PORCH.x + 0.3, HW_PORCH_DEPTH))
+	for wall: PackedVector2Array in Geometry2D.clip_polygons(ring, opening):
+		_collide(wall)
 
 
 ## The ground floor and the low storey over it, for a camera that comes close (F, 2026-12-27; Street
@@ -263,10 +267,6 @@ func _hw_ground_floor(g: float) -> void:
 		_lbox(u, f + 0.3, 1.45, 0.3, g - 0.3, h + 0.12, granite, M_STONE, Color("#c9c2b3"))
 	_hw_porch(g, granite)
 	_mode = M_STONE
-	# The outline's wall stops short of the porch: it, its tubs and the two by the niches stop a car too.
-	_collide(_lrect(Rect2(HW_PORCH.x - 0.4, 0.0, HW_PORCH.y - HW_PORCH.x + 0.8, HW_PORCH_DEPTH + 0.9)))
-	for u: float in [-6.05, 6.75]:
-		_collide(_lrect(Rect2(u - 0.36, 0.0, 0.72, 1.61)))
 
 
 ## The porch: four piers and a lintel in front, the open door on the lit lobby behind, a small
@@ -276,12 +276,14 @@ func _hw_porch(g: float, granite: Color) -> void:
 	var mid := (HW_PORCH.x + HW_PORCH.y) * 0.5
 	var h := _hw_pavement(mid, d + 0.3)   # the square rises half a metre from the garage to the door
 	var inner := HW_PIER.darkened(0.16)
-	_face = 0.12   # the porch's back wall, for the kit's windows in the side bays
+	_face = HW_PORCH_BACK   # the porch's back wall, for the kit's windows in the side bays
 	for s: float in [-1.0, 1.0]:
 		_lbox(mid + s * 4.325, d * 0.5, 0.375, d * 0.5, g - 0.6, g + 4.35, HW_PIER, M_STONE, HW_SHADE)
 		_lbox(mid + s * 1.8, d - 0.36, 0.34, 0.36, g - 0.6, g + 4.35, HW_PIER, M_STONE, HW_SHADE)
+		_collide_span(_lrect(Rect2(mid + s * 4.325 - 0.375, 0.0, 0.75, d)), g - 0.6, g + 4.35)
+		_collide_span(_lrect(Rect2(mid + s * 1.8 - 0.34, d - 0.72, 0.68, 0.72)), g - 0.6, g + 4.35)
 		_lbox(mid + s * 1.8, d - 0.36, 0.4, 0.42, h + 0.1, h + 0.45, granite, M_STONE, HW_SHADE)
-		_kquad(mid + s * 2.725 - 1.225, mid + s * 2.725 + 1.225, g, g + 4.35, 0.12, inner)
+		_kquad(mid + s * 2.725 - 1.225, mid + s * 2.725 + 1.225, g, g + 4.35, HW_PORCH_BACK, inner)
 		kit_casement(mid + s * 2.95, h + 2.1, 1.35, 0.625, HW_COPPER.darkened(0.42), HW_GLASS)
 		# A bronze lantern on each inner pier, and the copper leaf of the open door.
 		_lbox(mid + s * 1.8, d + 0.1, 0.13, 0.1, h + 2.45, h + 3.15, HW_GLOW, M_LAMP, HW_COPPER.darkened(0.4))
@@ -290,7 +292,7 @@ func _hw_porch(g: float, granite: Color) -> void:
 		_lbox(mid + s * 1.38, 0.62, 0.05, 0.5, h + 0.1, g + 4.2, HW_COPPER)
 		_lbox(mid + s * 1.3, 0.98, 0.03, 0.04, h + 0.9, h + 2.4, HW_LAMP.darkened(0.15))
 	_face = 0.0
-	_kquad(mid - 1.5, mid + 1.5, g, g + 4.35, 0.12, HW_COPPER)
+	_kquad(mid - 1.5, mid + 1.5, g, g + 4.35, HW_PORCH_BACK, HW_COPPER)
 	_kquad(mid - 1.26, mid + 1.26, h + 0.1, g + 3.4, 0.16, Color("#f0b45e"), M_LAMP)   # the lobby
 	_kquad(mid - 1.26, mid + 1.26, g + 3.52, g + 4.2, 0.16, HW_DARK, M_PAVILION + 0.90625)
 	_kquad(mid - 0.62, mid + 0.62, h + 0.1, h + 1.1, 0.2, HW_COPPER.darkened(0.5))   # its desk
@@ -310,6 +312,7 @@ func _hw_porch(g: float, granite: Color) -> void:
 	for q: Vector2 in [Vector2(-1.8, 2.72), Vector2(1.8, 2.72), Vector2(-4.4, 2.72), Vector2(4.4, 2.72), Vector2(-6.4, 1.25), Vector2(6.4, 1.25)]:
 		var t := maxf(_hw_pavement(mid + q.x, q.y), h + 0.1 if q.y > 2.0 else 0.0)
 		_lbox(mid + q.x, q.y, 0.36, 0.36, g, t + 0.75, HW_COPPER.darkened(0.3), M_STONE, Color("#3a2f28"))
+		_collide_span(_lrect(Rect2(mid + q.x - 0.36, q.y - 0.36, 0.72, 0.72)), g, t + 0.75)
 		var at := _w(mid + q.x, q.y)
 		var leaf := Color("#3f6b35")
 		_frustum(_circle(at, 0.24, 7), t + 0.78, _circle(at, 0.46, 7), t + 1.05, leaf.darkened(0.25))

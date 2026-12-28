@@ -116,6 +116,8 @@ func _run() -> void:
 	for t: Dictionary in _q.tours:
 		_whole(t)
 	_touched(_q.tours[0])
+	_search_taps()
+	_bumped_clue()
 	_careless(_q.tours[0])
 	_lost(_q.tours[1])
 	_given_up(_q.tours[2])
@@ -358,7 +360,68 @@ func _seek_now() -> void:
 	if not s.get("outline", true):
 		_ok(_tap(Vector2(s["at"][0], s["at"][1] + 10.0)) and _q.found == n, "B8 a tap on the pavement before %s finds it" % s["id"])
 	_ok(not "35" in _hud.status, "B8 the photo hint holds up her answer")
-	_ok(_tap(Vector2(s["at"][0], s["at"][1])) and _q.found == n + 1 and _q._seek.is_empty(), "B8 a tap on %s doesn't find it" % s["id"])
+	var picked := {}
+	if s["id"] == "zlota":
+		picked = {"key": "zlota44"}
+	elif s["id"] == "mickiewicz":
+		picked = {"key": "mickiewicz"}
+	_ok(_tap(Vector2(s["at"][0], s["at"][1]), picked) and _q.found == n + 1 and _q._seek.is_empty(), "B8 a tap on %s doesn't find it" % s["id"])
+
+
+## Put the guide at the named search stretch, with the first words of its clue on screen.
+func _start_clue(tour: String, sight: String) -> void:
+	_get_in(_q._by_id(tour))
+	_q._hush()
+	_q._queue.clear()
+	var sights: Array = _q._sights()
+	for i in sights.size():
+		if sights[i]["id"] == sight:
+			_q._sight = i
+			_q._m = float(sights[i]["m"])
+			_at(_q._m)
+			_q._next_sight()
+			_q._speak(_q._queue.pop_front())
+			return
+	_ok(false, "B8 no search for " + sight)
+
+
+## Main forwards the city pick along with the ray, including rays whose ground point is off the sight.
+func _search_taps() -> void:
+	_start_clue("szklo", "zlota")
+	var dir := Vector3(-1.0, -1.0, 0.0).normalized()
+	var upper := Vector3(-1478.0, 150.0, 315.0)
+	_q.tapped(upper - dir * 100.0, dir, {"key": "zlota44", "name": "Złota 44"})
+	_ok(_q.found == 1 and _q._seek.is_empty(), "H1 a tap high on Złota 44 misses the quiz answer")
+	_q.drop(true)
+	_start_clue("trakt", "mickiewicz")
+	_q.tapped(Vector3(-626.0, 100.0, -1067.0), Vector3.DOWN, {})
+	_ok(_q.found == 0 and not _q._seek.is_empty(), "H3 pavement beside Mickiewicz counts as the monument")
+	_q._tap_t = 0.0
+	_q.tapped(Vector3(-626.0, 100.0, -1078.0), Vector3.DOWN, {"key": "mickiewicz", "name": "Mickiewicz"})
+	_ok(_q.found == 1 and _q._seek.is_empty(), "H3 the plinth does not count as the monument")
+	_q.drop(true)
+
+
+## A bump can delay a clue. Its replay stays anonymous, and solving the search cancels the replay.
+func _bumped_clue() -> void:
+	for solve_first: bool in [false, true]:
+		_start_clue("trakt", "krzyz")
+		var clue: Array = _q._said["line"]
+		var sight: Dictionary = _q._seek
+		_q._kmh = BusTour.HIT_KMH + 1.0
+		_car.bumped.emit(null, BusTour.HIT + 1.0)
+		_ok(_q.stars == BusTour.STARS - 1, "H2 the bump did not interrupt the clue")
+		if solve_first:
+			_tap(Vector2(sight["at"][0], sight["at"][1]))
+			_ok(_q.found == 1, "H2 the search was not solved before replay")
+			_ok(not _q._queue.any(func(l: Dictionary) -> bool: return l["line"] == clue), "H2 a solved clue is still queued")
+		else:
+			for i in 3:
+				_q._voice(_q._left + DT)
+			_q._voice(DT)
+			_ok(_q._said["line"] == clue and _q._head == _q._guide_name() and _q._glow == 0.0,
+					"H2 the replayed clue names or highlights its answer")
+		_q.drop(true)
 
 
 func _get_in(t: Dictionary) -> void:

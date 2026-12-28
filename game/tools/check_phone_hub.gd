@@ -387,7 +387,7 @@ func _story_ticket() -> void:
 	var rows := Phone.StoryArc.rows({"qskip_tajny": 1}, {})
 	for row: Dictionary in rows:
 		row["playable"] = row.cleared
-	hub.show_home(Rules.model({"story": story, "friends": rows}))
+	hub.show_home(Rules.model({"story": story, "friends": rows, "heli_quests": true}))
 	hub.show_people()
 	var replay := hub.find_child("replay_tajny", true, false) as Button
 	_expect(replay != null and not replay.disabled and hub.find_child("replay_tesla", true, false) == null, "PEOPLE replays the cleared chapters and lists no other")
@@ -399,6 +399,11 @@ func _story_ticket() -> void:
 	if replay != null:
 		replay.pressed.emit()
 		_expect(tapped.back() == ["replay", "tajny"], "replay selects the tapped chapter")
+	var heli_quests := hub.find_child("heli_quests", true, false) as Button
+	_expect(heli_quests != null and not heli_quests.disabled, "PEOPLE links to helicopter missions without a missed call")
+	if heli_quests != null:
+		heli_quests.pressed.emit()
+		_expect(tapped.back() == ["heli_quests", ""], "the link opens the helicopter quest directory")
 	var finale := Rules.model({"story": {"id": "", "n": 7, "of": 7, "action": "complete", "earned": 6}})
 	_expect("6/7" in str(finale.story.title[1]) and finale.story.title != Rules.words("story_complete"),
 			"the skipped finale shows the earned count")
@@ -702,8 +707,10 @@ func _take_after_close() -> void:
 ## Open the real phone row without a city or a second search.
 class PickupPhone extends Phone:
 	var opened := false
-	func _open_quests(_id: String, pickup := false) -> bool:
+	var opened_tab := ""
+	func _open_quests(_id: String, pickup := false, tab := "story") -> bool:
 		opened = pickup
+		opened_tab = tab
 		return true
 
 
@@ -796,6 +803,14 @@ func _food_search() -> void:
 	(hub.find_child("next", true, false) as Button).pressed.emit()
 	_expect(phone.opened and main.tracking._order_ms == since and main.quest_pin.at == Vector2(40, 0),
 			"pickup opens NOW without renewing or changing the order")
+	phone._suggestion = {"heli_quests": true}
+	hub.open(Rules.model(phone._suggestion))
+	hub.show_people()
+	var heli_quests := hub.find_child("heli_quests", true, false) as Button
+	if heli_quests != null:
+		heli_quests.pressed.emit()
+	_expect(phone.opened_tab == "heli" and not hub.is_open() and main.tracking._order_ms == since,
+			"the helicopter shortcut opens QUESTS and preserves the current order")
 	main.car.position.x = 0
 	main.quest_pin = {}
 	hub.open(Rules.model(phone.facts()))
@@ -823,13 +838,30 @@ func _food_search() -> void:
 		jobs._stands[1].open = true, CONNECT_ONE_SHOT)
 	(hub.find_child("take_glodno", true, false) as Button).pressed.emit()
 	_expect(main.quest_pin.is_empty() and hud.toasts == [stale, stale], "app revalidates the exact stand after close")
+	hub.open(Rules.model(phone.facts()))
+	phone._app("work")
+	var tour := Lines.entry("bus", "bus_tour", Lines.Line.CAR, "Wycieczka", "Tour", Vector2(200, 0), Color.GREEN)
+	tour["tour"] = true
+	hub.closed.connect(func() -> void: main.quest_pin = tour, CONNECT_ONE_SHOT)
+	(hub.find_child("take_glodno", true, false) as Button).pressed.emit()
+	_expect(main.quest_pin == tour, "a cached food TAKE leaves a newly booked tour pinned")
+	main.quest_pin = tour
+	hub.open(Rules.model(phone.facts()))
+	phone._app("work")
+	_expect(not phone._offers.has("glodno") and main.quest_pin == tour, "WORK offers no GŁODNO over a booked tour")
+	main.tracking._order_ms -= int((Lines.ORDER_HOLD + 1.0) * 1000.0)
+	phone._app("work")
+	_expect(phone._offers.has("glodno") and main.quest_pin == tour, "after the tour hold expires, WORK can replace its route")
+	hub.close()
+	hud.toasts.clear()
+	main.quest_pin = {}
 	jobs._stands[1].open = false
 	_expect(Rules.model(phone.facts()).next.is_empty(), "disconnected lane alone gives no home offer")
 	jobs._stands[1].open = true
 	hub.open(Rules.model(phone.facts()))
 	hub.closed.connect(func() -> void: jobs.rescue_busy = func() -> bool: return true, CONNECT_ONE_SHOT)
 	(hub.find_child("next", true, false) as Button).pressed.emit()
-	_expect(main.quest_pin.is_empty() and hud.toasts == [stale, stale, stale] and Rules.model(phone.facts()).next.is_empty(),
+	_expect(main.quest_pin.is_empty() and hud.toasts == [stale] and Rules.model(phone.facts()).next.is_empty(),
 			"a rescue taking the slot blocks both a cached pickup and a new one")
 	hub.close()
 	garage.free()

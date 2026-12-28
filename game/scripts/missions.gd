@@ -27,7 +27,9 @@ signal accepted
 const Gamepad := preload("res://scripts/gamepad.gd")  # the pad's A in the call toast (2026-11-03)
 const Messages := preload("res://scripts/messages.gd")
 const Haptics := preload("res://scripts/haptics.gd")
+const Lang := preload("res://scripts/lang.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
+const MapMarkers := preload("res://scripts/map_markers.gd")
 ## Where the people wait and the hospitals (the second half of this script until TD-1's step M0).
 const Places := preload("res://scripts/rescue_places.gd")
 
@@ -340,6 +342,17 @@ func peacock_open() -> bool:
 	return not places.peacock.is_empty() and not _peacock_done
 
 
+## The roof is fixed once the city is loaded. The dot opens the existing SIDE JOBS request.
+func peacock_map_mark() -> Dictionary:
+	if not peacock_open() or not can_request():
+		return {}
+	var roof: Vector3 = places.peacock["pos"]
+	var blurb := QuestBook.words("job_peacock_about")
+	return {"layer": MapMarkers.Layer.STORY, "at": Vector2(roof.x, roof.z), "colour": Lines.HELI_COLOUR,
+			"group": "story", "key": "peacock", "extra": {"id": "job_peacock", "name": Places.PEACOCK_NAME,
+			"blurb": Lang.pick(str(blurb[0]), str(blurb[1]))}}
+
+
 ## G12c: the ZADANIA list's peacock row: Pan Paw's roof call on the card now, from anywhere on the
 ## map (not only within PEACOCK_REACH), ACCEPT / SKIP / LATER as any call.
 func request_peacock() -> void:
@@ -549,7 +562,7 @@ func tick(dt: float, pos: Vector3, speed: float, flying: bool) -> void:
 
 ## The countdown to the next call (CLOSED), while nothing holds it.
 func _idle_tick(dt: float) -> void:
-	if state != State.CLOSED or _held() or _call_in < 0.0 or calls_off or held:
+	if state != State.CLOSED or _held() or _call_in < 0.0 or calls_off or held or bool(order_holds_offers.call()):
 		return
 	if not bool(auto_admitted.call()):
 		return

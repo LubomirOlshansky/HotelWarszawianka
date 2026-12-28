@@ -1145,6 +1145,13 @@ var starts := StartCircle.new()
 var _asked_at := Vector2.INF
 
 
+## Quest focus hides roadside starts other than the one the player's route leads to.
+func circle_hidden(at: Vector2) -> bool:
+	var focus: Variant = hud.get("quest_on")
+	return focus is Callable and (focus as Callable).is_valid() and bool(focus.call()) \
+			and (not starts.chosen(at, tag) or str(start_blocker.call()) != "")
+
+
 ## An idle look at the start circle at `at` (Vector2.INF: none near): starts, asks (`_enter_circle`), or shows the
 ## small button `pill` with `words` to a car that stands in it.
 func circle_tick(at: Vector2, pill: String, words: Array, may_ask := true, group := "") -> void:
@@ -1370,6 +1377,9 @@ func close_card() -> void:
 
 ## A button on a card this activity showed (the HUD calls this on the card's owner only).
 func card_pressed(index: int) -> void:
+	if phase == Phase.OFFER and index == 0 and _asked_at.is_finite() and _left_circle():
+		withdraw()
+		return
 	if phase == Phase.RING and not poster.is_empty():
 		var taken := index < (poster["go"] as Array).size()
 		close_offer("accepted" if taken else "refused", choice_source())

@@ -59,6 +59,7 @@ class Hud extends CanvasLayer:
 	var quest_on: Callable
 	## hud.gd `vehicle_shown`: HELI unlocked (jobs.gd says the unlock on the first receipt when not).
 	var vehicle_shown := true
+	var race_view := false
 	var body := ""
 	var buttons := 0
 	var button_words := PackedStringArray()
@@ -895,6 +896,20 @@ class Wallet extends Node:
 
 	func save() -> void:
 		saves += 1
+
+
+## Records a game's time change without rendering the new sky.
+class Clock extends Node:
+	var hour := 23.0
+
+	func local_clock() -> Dictionary:
+		return {"hour": hour, "weekday": 3}
+
+	func set_hour(value: float, _instant := false) -> void:
+		hour = value
+
+	func lit() -> bool:
+		return hour < 7.0 or hour >= 18.0
 
 
 ## map_builder.gd's heights for a check with no city: the ground, the terrain, every deck and tunnel floor and

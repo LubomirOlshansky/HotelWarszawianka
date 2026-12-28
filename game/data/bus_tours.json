@@ -59,6 +59,7 @@
 				},
 				{
 					"id": "mickiewicz",
+					"landmark": "mickiewicz",
 					"at": [-626, -1073],
 					"outline": false,
 					"before": 100,
@@ -288,6 +289,7 @@
 				},
 				{
 					"id": "zlota",
+					"landmark": "zlota44",
 					"at": [-1478, 315],
 					"before": 88,
 					"line": ["Po prawej żagiel: Złota 44, 192 metry. Do morza trzysta kilometrów.", "On the right, a sail: Złota 44, 192 metres. The sea is three hundred kilometres away."],

@@ -25,7 +25,6 @@ const STYLES := ["careful", "full", "beginner"]
 const HEATS := 5
 
 class RaceHud extends Fakes.Hud:
-	var race_view := false
 	var context := 0
 
 	func context_now() -> int:

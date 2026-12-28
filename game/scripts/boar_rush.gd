@@ -34,14 +34,14 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 const QuestLines := preload("res://scripts/quest_lines.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
+const First10 := preload("res://scripts/first10.gd")
 
 const PLACE := "res://data/boar_rush.json"
 const WORDS := "boar_rush"
 ## On while a run has the only boars in town: dziki.gd's families stay away.
 const GROUP := &"boar_rush"
-## Its circle, its map mark and its QUESTS row are for every player (true), or for our own tests with the flag alone. The
-## audit wants it measured on the Samsung A56 first (PR #2162).
-const FOR_ALL := false
+## The public circle, map mark and QUESTS row shipped in build 26.
+const FOR_ALL := true
 const KEEP := "boar_rush"
 const PILL := "boar_rush"
 ## Its start circle (start_circle.gd): how far off the parked trailer is drawn (m), how often it looks (s).
@@ -215,8 +215,12 @@ func setup(world: Node3D) -> void:
 			hud.hide_pill()
 			# The button is up to SPOT_POLL old: a helicopter that took off since then can't board.
 			var v: Array = vehicle.call()
-			if not bool(v[2]) and Vector2(v[0].x, v[0].z).distance_to(_start_at()) <= StartCircle.R + 2.0:
-				enter_circle(_start_at(), false))
+			var at := _start_at()
+			var p := Vector2(v[0].x, v[0].z)
+			if not bool(v[2]) and p.distance_to(at) <= StartCircle.R and absf(float(v[1])) < StartCircle.STANDS \
+					and _open() and not starts.elsewhere(at, p, tag) and str(start_blocker.call()) == "":
+				starts.rest(at)
+				enter_circle(at, false))
 
 
 func joined(_ctx: GameCtx) -> void:
@@ -252,7 +256,12 @@ func _start_at() -> Vector2:
 
 
 func _open() -> bool:
-	return _flag != "" or FOR_ALL and bool(opening_settled.call())
+	return _flag != "" or public_available(wallet, FOR_ALL)
+
+
+## The first receipt may offer the round-up before Kebabulo's chapter is played.
+static func public_available(record: Node, released: bool) -> bool:
+	return released and record != null and First10.phone_available(record) and not First10.first_win_due(record)
 
 
 func _show_mark(on: bool) -> void:
@@ -264,8 +273,17 @@ func _show_mark(on: bool) -> void:
 
 
 func quest_entries() -> Array:
+	_refresh_mark()  # the first receipt opens the map before the proximity poll runs again
+	if not _shown:
+		return []
 	var w := _say("name")
-	return [QuestLines.entry(tag, tag, QuestLines.Line.CAR, str(w[0]), str(w[1]), _start_at(), BOAR)] if _shown else []
+	return [QuestLines.entry(tag, tag, QuestLines.Line.CAR, str(w[0]), str(w[1]), _start_at(), BOAR)]
+
+
+func _refresh_mark() -> void:
+	var on := _open()
+	if on != _shown or (on and _pick("name") != _mark_name):
+		_show_mark(on)
 
 
 func _idle_tick(dt: float) -> void:
@@ -273,14 +291,10 @@ func _idle_tick(dt: float) -> void:
 	if _spot_poll > 0.0 or not vehicle.is_valid():
 		return
 	_spot_poll = SPOT_POLL
-	if _open() != _shown or _pick("name") != _mark_name:  # opened, or the language changed
-		_show_mark(_open())
+	_refresh_mark()
 	var v: Array = vehicle.call()
 	var far := Vector2(v[0].x, v[0].z).distance_to(_start_at())
-	# While the player is on something else its target stands alone in the street, unless this circle is that target.
-	var focus: Variant = hud.get("quest_on")
-	var busy: bool = focus is Callable and (focus as Callable).is_valid() and bool((focus as Callable).call())
-	_show_spot(_shown and not bool(v[2]) and far < SPOT_SEEN and not busy)
+	_show_spot(_shown and not bool(v[2]) and far < SPOT_SEEN and not circle_hidden(_start_at()))
 	circle_tick(_start_at() if _parked != null else Vector2.INF, PILL, _say("pill"))
 
 

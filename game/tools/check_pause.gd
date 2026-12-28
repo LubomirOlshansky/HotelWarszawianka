@@ -583,6 +583,25 @@ func _menu_snapshot() -> void:
 	main.hud.hide_status()
 	var idle := PauseMenu.model_of(main)
 	_ok(idle.now.is_empty() and idle.next.get("face") == "Kuba", "idle Pause keeps the Phone's chapter recommendation")
+	var rally := preload("res://scripts/rally.gd").new()
+	rally.word_group = "rally"
+	rally._course_id = "karowa"
+	rally.phase = PauseMenu.Activity.Phase.RUN
+	main.activities.list.append(rally)
+	for stage in [rally.Stage.FADE_OUT, rally.Stage.COUNT, rally.Stage.HOME, rally.Stage.RESULT]:
+		rally.stage = stage
+		for code in [Lang.PL, Lang.EN]:
+			Lang.set_code(code)
+			_ok(PauseMenu.model_of(main).now.get("title") == Lang.pick("Rajd · Karowa", "Rally · Karowa"), "Pause names Karowa in stage %d (%s)" % [stage, code])
+		_ok(main._quest_quit_name().is_empty() == (stage in [rally.Stage.HOME, rally.Stage.RESULT]), "QUESTS only offers QUIT while the race can be left")
+	main._started = true
+	main.hud.race_view = true
+	main.phone.open()
+	_ok(not main.hud.phone_open(), "the phone shortcut stays closed when the race HUD owns the screen")
+	main._started = false
+	main.hud.race_view = false
+	main.activities.list.erase(rally)
+	rally.free()
 	main.quest_pin = {"id": "chosen", "at": Vector2(1500, 100), "pl": "Wybrana ulica", "en": "Chosen street", "colour": Color.RED}
 	idle = PauseMenu.model_of(main)
 	_ok(idle.now.get("title") == "Chosen street" and idle.next.get("face") == "Kuba", "a chosen pin is NOW, and the chapter is still what comes next")

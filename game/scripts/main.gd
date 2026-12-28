@@ -296,6 +296,8 @@ var map: Node3D
 var style_index := 0
 ## Also written by a command-line flag (dev_flags.gd).
 var cam_yaw := 45.0
+## The picture's yaw for screen-relative input, the minimap and audio panning.
+var _view_yaw := cam_yaw
 ## Road view (F 2026-11-07, "photos of the roads from height, like GTA"): the camera looks
 ## straight down, north up, no ghost (the tunnel cut stays). F 2026-11-17: also DEV's driving
 ## camera (settings.gd `camera_view`; FollowCamera.TOP_DOWN_ZOOM). `--topdown`, T (`_set_view`).
@@ -472,6 +474,7 @@ var rave: Rave
 ## hour), --meet=0, --meet-at=meet|raid|race|meet2|drag|stage (jump to that beat), --meet-log.
 var meet: StreetMeet
 var _view_lent := false  # closed_race.gd drives with a camera of its own
+var _before_lent_yaw := Vector2.ZERO
 var _camera_name := "classic"
 var _camera_source := "player"
 ## The ground's material (the skids' and the meet's tyre marks).
@@ -3283,9 +3286,12 @@ func _story_tick() -> void:
 		tod.held = GameTime.held_for(stories.defs, tajny != null and tajny.busy()) and not (promo != null and promo.on)
 	_meet_night()
 	_rave_night()
-	# The starts are the marker registry's STORY marks (TD-13); its rule table hides them in focus
-	# and in the air.
+	# Story starts and pickup previews use the registry's STORY layer.
 	var m: Array[Dictionary] = StoryQuests.map_marks(stories.defs)
+	if missions != null:
+		var peacock: Dictionary = missions.peacock_map_mark()
+		if not peacock.is_empty():
+			m.append(peacock)
 	var key := "%s %s %s" % [focus, m.map(func(e: Dictionary) -> Vector2: return e["at"]), Lang.pick("pl", "en")]
 	if key == _story_key:
 		return
@@ -3604,7 +3610,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.graph = graph
 	_ctx.traffic = traffic
 	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.walkers = walkers; 
-	_ctx.lend_view = func(v: int) -> void: _view_lent = v >= 0; _set_view(v if v >= 0 else settings.camera_view, false, false); _keep.borrowed = _view_lent and fcam.eyed()  # below 0: the player's own back
+	_ctx.lend_view = _lend_view
 	_ctx.car_view = func() -> float: return fcam.start_from(base_size, true, false)  # a line of its own: a lambda takes the rest of its line
 	_ctx.jobs = jobs
 	_ctx.rides = rides
@@ -4416,7 +4422,7 @@ func _open_fotka() -> void:
 	_camera_source = "venue"
 	if play_stats != null:
 		play_stats.camera_cut()
-	fotka.open(_vehicle_position(), cam_yaw, camera_pitch, cam.size)
+	fotka.open(_vehicle_position(), _view_yaw, camera_pitch, cam.size)
 	_update_tunnel_cut(_vehicle_position())
 
 
@@ -4621,6 +4627,18 @@ func _set_view(mode: int, save_now := true, keep := true) -> void:
 	hud.settings_panel.sync(_settings_state())
 
 
+## A race can change its borrowed view on a rematch. Fixed view gets its original heading back on exit.
+func _lend_view(mode: int) -> void:
+	if not _view_lent and mode >= 0:
+		_before_lent_yaw = Vector2(cam_yaw, cam_yaw_target)
+	elif _view_lent and mode < 0 and not follow:
+		cam_yaw = _before_lent_yaw.x
+		cam_yaw_target = _before_lent_yaw.y
+	_view_lent = mode >= 0
+	_set_view(mode if _view_lent else settings.camera_view, false, false)
+	_keep.borrowed = _view_lent and fcam.eyed()
+
+
 func _toggle_follow() -> void:
 	_set_follow(not follow)
 	hud.toast("Kamera: za autem" if follow else "Kamera: stała", "Camera: follows the car" if follow else "Camera: fixed")
@@ -4763,6 +4781,7 @@ func _fill_map_list(entries: Array) -> void:
 	if wallet != null:
 		f["arc"] = QuestBook.StoryArc.rows(intro, wallet.jobs)  # the STORY tab: Doba w Warszawie's chapters
 		f["opening"] = tajny.poster_facts() if tajny != null else {}
+		f["opening"]["available"] = tajny != null and First10.phone_available(wallet)
 	if rivals != null and rivals.ladder != null and wallet != null:
 		var rows: Array = rivals.ladder_rows()
 		f["rivals"] = rivals.ladder.chips()
@@ -4996,6 +5015,8 @@ func _quest_now(next_stand := false) -> Dictionary:
 func _quest_quit_name() -> Array:
 	if tracking.order_on(quest_pin) and not activities.focus(_quest_running(), missions):
 		return Jobs.PhoneRules.words("pickup_title")
+	if activities.names_run() and not activities.current().takes_abort():
+		return []  # the result already has its own buttons
 	if not activities.names_run() and not _quest_running() and activities.awaited() == null and (tajny == null or tajny.phase != Activity.Phase.RUN):
 		return []
 	if stories != null:
@@ -5942,7 +5963,7 @@ func _process(dt: float) -> void:
 		sfx.flying = flying
 		sfx.mode = _sound_mode()
 		sfx.focus = cam_focus
-		sfx.yaw = cam_yaw
+		sfx.yaw = _view_yaw
 	if weather.amount > 0.0:
 		# The rain streaks drift with the view a little (parallax), in image pixels.
 		var px := 0.0 if eyes.on else float(maxi(sv.size.y, 1)) / cam.size
@@ -5972,7 +5993,7 @@ func _process(dt: float) -> void:
 		_story_t = StoryQuests.TICK
 		_story_tick()
 	var heading: float = heli.rotation.y if flying else car.rotation.y
-	hud.update_minimap(Vector2(pos.x, pos.z), heading, deg_to_rad(cam_yaw), speed)
+	hud.update_minimap(Vector2(pos.x, pos.z), heading, deg_to_rad(_view_yaw), speed)
 	_camera_effects(pos, dt)
 	if play_stats != null and (last_camera != _camera_name or last_owner != _camera_source or last_lean != eyes.lean_active()):
 		play_stats.camera_cut()
@@ -6443,7 +6464,7 @@ func _read_input(dt: float) -> void:
 				bstick = Gamepad.stick()
 				bon = true
 			controls.arrows = hud.arrows()
-			controls.drive(boat_race.player, bstick, bon, bkeys, hud.gas or Gamepad.gas(), hud.brake or Gamepad.brake(), cam_yaw, dt)
+			controls.drive(boat_race.player, bstick, bon, bkeys, hud.gas or Gamepad.gas(), hud.brake or Gamepad.brake(), _view_yaw, dt)
 		# Astra bug hunt 2026-12-07 B-11: Point and Fixed hold gas with the stick.
 		var classic := controls.scheme == Controls.CLASSIC
 		var gas_hold: bool = gas or hud.gas or Gamepad.gas()
@@ -6476,7 +6497,7 @@ func _read_input(dt: float) -> void:
 		stick = pad_stick
 		stick_on = true
 	controls.arrows = hud.arrows()  # F 2026-11-13: the fixed arrow buttons (ramped in drive_controls.gd)
-	controls.drive(car, stick, stick_on, keys, hud.gas or Gamepad.gas(), hud.brake or Gamepad.brake(), cam_yaw, dt)
+	controls.drive(car, stick, stick_on, keys, hud.gas or Gamepad.gas(), hud.brake or Gamepad.brake(), _view_yaw, dt)
 	# The drag (street_meet.gd) holds the strip, any gas full gas; a race's start (rivals.gd) the line; a wedding its picture.
 	for a in activities.list:
 		a.hold_car(car)
@@ -6945,6 +6966,7 @@ func _note_pad(event: InputEvent) -> void:
 
 func _update_camera(dt: float) -> void:
 	eyes.release(cam, sun)
+	_view_yaw = cam_yaw
 	_camera_name = "venue"
 	_camera_source = "venue"
 	if fotka != null and fotka.is_open():
@@ -6953,6 +6975,7 @@ func _update_camera(dt: float) -> void:
 	if padel != null and padel.inside:
 		return  # the court has its own picture while it covers the city
 	if venues.view(cam, camera_pitch, dt):
+		_view_yaw = cam_yaw
 		return  # a venue off the map placed it (venues.gd: the drift stadium)
 	if tapczan != null and tapczan.room_view(cam, camera_pitch):
 		return
@@ -6978,6 +7001,7 @@ func _update_camera(dt: float) -> void:
 		_camera_name = "free"
 		_camera_source = "mission"
 		_update_free_camera()
+		_view_yaw = cam_yaw
 		return
 	if flags.solo_site != "" and not flags._free_cam_car:
 		car.visible = false  # a landmark alone (--solo): no car, nothing but the model
@@ -7030,13 +7054,14 @@ func _update_camera(dt: float) -> void:
 	else:
 		fcam.stop_turning()
 		cam_yaw = lerpf(cam_yaw, cam_yaw_target, 1.0 - exp(-8.0 * dt))
+	# An activity's blend frames this picture. Follow starts the next frame from the driving yaw.
+	_view_yaw = cam_yaw
 	if not check_yaw:
-		var turned := activities.turned(cam_yaw, top_down)
-		mission_view = mission_view or not is_zero_approx(wrapf(turned - cam_yaw, -180.0, 180.0))
-		cam_yaw = turned
+		_view_yaw = activities.turned(cam_yaw, top_down)
+		mission_view = mission_view or not is_zero_approx(wrapf(_view_yaw - cam_yaw, -180.0, 180.0))
 	elif yaw_changed:
-		cam_yaw = mission_yaw
-	var basis := Basis.from_euler(Vector3(deg_to_rad(pitch), deg_to_rad(cam_yaw), deg_to_rad(_boat_look.y)))
+		_view_yaw = mission_yaw
+	var basis := Basis.from_euler(Vector3(deg_to_rad(pitch), deg_to_rad(_view_yaw), deg_to_rad(_boat_look.y)))
 	var size: float
 	var focus_rate := FollowCamera.FOCUS_RATE
 	if flying:

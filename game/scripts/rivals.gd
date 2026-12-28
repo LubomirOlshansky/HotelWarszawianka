@@ -2374,7 +2374,8 @@ func _out_tick(dt: float) -> void:
 	if flying or not bool(free_now.call()) or bool(request_up.call()):
 		return
 	var at := car.global_position
-	if Vector2(at.x - _out_pos.x, at.z - _out_pos.z).length() < CALL_RADIUS and absf(at.y - _out_pos.y) < RACE_RISE:
+	if Vector2(at.x - _out_pos.x, at.z - _out_pos.z).length() < CALL_RADIUS and absf(at.y - _out_pos.y) < RACE_RISE \
+			and str(start_blocker.call()) == "":
 		var i := called_out
 		hud.hide_challenge()
 		start_race(i)
