@@ -116,6 +116,8 @@ var scene_up: Callable
 ## (bool) -> void: the same for a scene that is played in the 3D world itself (rave_scene.gd): the game stands still,
 ## the picture is still drawn.
 var live_up: Callable
+## (bool) -> void: the first delivery choice holds the game while its buttons are up.
+var delivery_choice_up: Callable
 ## The game's pause (pause_reasons.gd), set by main.gd: the two callables above are its.
 var pause: RefCounted:
 	set(value):
@@ -131,6 +133,11 @@ var pause: RefCounted:
 				value.hold(PauseReasons.LIVE)
 			else:
 				value.release(PauseReasons.LIVE)
+		delivery_choice_up = func(on: bool) -> void:
+			if on:
+				value.hold(PauseReasons.DELIVERY_CHOICE)
+			else:
+				value.release(PauseReasons.DELIVERY_CHOICE)
 ## () -> int: the graphics level in use (tiers.gd LOW..; main.gd `quality`, Auto resolved): Circle
 ## Back's 3D floor is offered from High up, weaker phones keep the pixel chair race.
 var quality: Callable

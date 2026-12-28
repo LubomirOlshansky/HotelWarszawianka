@@ -315,6 +315,7 @@ func _initialize() -> void:
 	ok = await _check_confirms() and ok
 	ok = await _check_howto() and ok
 	ok = _check_padel_3d() and ok
+	ok = _check_tasting_default() and ok
 	print("settings: %s" % ("OK" if ok else "PROBLEM"))
 	quit(0 if ok else 1)
 
@@ -865,3 +866,23 @@ func _check_padel_3d() -> bool:
 		print("  padel 3D: the switch is not Auto, Off, On")
 		good = false
 	return good
+
+func _check_tasting_default() -> bool:
+	var cfg := ConfigFile.new()
+	cfg.set_value("debug", "tasting2", false)
+	cfg.save(SCRATCH_OLD)
+	var s := Settings.new()
+	s.path = SCRATCH_OLD
+	s.load_file()
+	var upgraded := s.tasting2
+	s.tasting2 = false
+	s.device = ""
+	s.save()
+	var reloaded := Settings.new()
+	reloaded.path = SCRATCH_OLD
+	reloaded.load_file()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_OLD))
+	var ok := Settings.new().tasting2 and upgraded and not reloaded.tasting2
+	if not ok:
+		print("tasting2: new and upgraded players should get 2.0, and the current DEV override should survive reload")
+	return ok

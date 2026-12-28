@@ -1018,9 +1018,8 @@ func _dev_page(body: Control) -> Control:
 	_segments(tests[3], "tajny", ON_OFF)
 	_heading(tests[4], "Padel 3D", "3D padel")
 	_segments(tests[4], "padel_3d", AUTO_OFF_ON)
-	# F 2026-12-26: the test version of the tasting at the Palm (palm_tasting2_ui.gd): the switch for the
-	# mission, GRAJ plays it at once.
-	_heading(tests[4], "Degustacja 2.0 (test)", "Tasting 2.0 (test)")
+	# Turning it off previews the old tasting in the mission. GRAJ previews 2.0 at once.
+	_heading(tests[4], "Degustacja 2.0", "Tasting 2.0")
 	var tasting_row := HBoxContainer.new()
 	tasting_row.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
 	tests[4].add_child(tasting_row)

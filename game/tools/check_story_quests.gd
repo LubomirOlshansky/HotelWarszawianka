@@ -608,6 +608,7 @@ func _owed() -> void:
 	_expect("owed: not before OWED_CALL s", rang.is_empty() and s.owes())
 	s.owed_tick(5.0, true, false)
 	s.owed_tick(5.0, false, true)
+	_airborne_calls(s, w)
 	free[0] = false
 	s.owed_tick(5.0, false, false)
 	free[0] = true
@@ -1258,3 +1259,35 @@ func _padel_first() -> void:
 	world.free()
 	w.free()
 	s.free()
+
+
+func _airborne_calls(s: Story, w: Wallet) -> void:
+	var flying := [true]
+	s.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, flying[0]]
+	var director := Activities.new()
+	director.wallet = w
+	director.story_owed = s.owes
+	director.caller_admitted = s.caller_admitted
+	var friend := Activity.new()
+	friend.flown = true
+	friend.early_call = true
+	friend._waited = friend._session
+	var rescue := Activity.new()
+	rescue.pill_call = true
+	rescue.flown = true
+	director.add(friend)
+	director.add(rescue)
+	_expect("owed in the air: the flown friend waits and 112 can still take its turn",
+			not s.owes() and s.tesla_waits() and not director.automatic_admitted(friend) and director.my_turn(rescue))
+	flying[0] = false
+	_expect("on the ground the flown friend passes the air gate", director.automatic_admitted(friend))
+	flying[0] = true
+	w.intro[Story.StoryArc.PRESENTED_KEY + "tesla"] = 1
+	_expect("an exposed TESŁO is still unstarted", not director.automatic_admitted(friend))
+	w.intro[Story.StoryArc.STARTED_KEY + "tesla"] = 1
+	_expect("an attempted TESŁO releases the friends", director.automatic_admitted(friend))
+	w.intro.erase(Story.StoryArc.PRESENTED_KEY + "tesla")
+	w.intro.erase(Story.StoryArc.STARTED_KEY + "tesla")
+	s.vehicle = Callable()
+	friend.free()
+	rescue.free()

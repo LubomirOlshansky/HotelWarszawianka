@@ -486,6 +486,11 @@ func target_arrow() -> bool:
 	return true
 
 
+## Whether the navigation guide should find a road to this destination.
+func target_by_road() -> bool:
+	return true
+
+
 ## What main.gd's camera calls a new target (`_new_target`): "race" gets no look at it (a race's
 ## finish: the race is on), anything else may get the camera's look while the car is slow.
 func target_source() -> String:

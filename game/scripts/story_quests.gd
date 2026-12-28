@@ -220,6 +220,8 @@ func bind_director(director: RefCounted, settings: Object, police: Node) -> void
 	_retry_admitted = director.may_start
 	_retry_turn = director.my_turn
 	director.story_retry = retry_chapter
+	director.story_owed = owes
+	director.caller_admitted = caller_admitted
 	clear_skip_miss = director.clear_story_miss
 	tester_skip = func() -> bool: return settings != null and settings.test_device
 	stall_allowed = func() -> bool: return police == null or not police.chasing()
@@ -477,6 +479,18 @@ var _owed_in_air := false
 ## there kept the rescue calls away for the whole flight (review 2026-12-21, OP21-B1).
 func owes() -> bool:
 	return owed != "" and not _owed_in_air and not StoryArc.presented(wallet.intro, owed)
+
+
+## Airborne side-job friends wait for Bartek even if his offer was already presented.
+func tesla_waits() -> bool:
+	return wallet != null and StoryArc.next_id(wallet.intro, wallet.jobs) == "tesla" \
+			and not wallet.intro.has(StoryArc.STARTED_KEY + "tesla")
+
+
+## Airborne friends who can replace a rescue wait without reserving its offer slot.
+func caller_admitted(a: Activity) -> bool:
+	return a == null or not a.early_call or not a.flown or not vehicle.is_valid() \
+			or not bool(vehicle.call()[2]) or not tesla_waits()
 
 
 ## Queue the next friend so the caller can save its priority with this chapter's first finish.

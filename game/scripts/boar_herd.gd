@@ -481,7 +481,7 @@ func groups_left() -> Array[Array]:
 		var sum := Vector3.ZERO
 		var n := 0
 		for b in boars:
-			if b.group == g and b.state in [State.ACT, State.COME] and not b.sulks:
+			if b.group == g and b.loose() and not b.sulks:
 				sum += b.at
 				n += 1
 		if n > 0:

@@ -1027,8 +1027,9 @@ func _resume() -> void:
 	d.path = _scratch
 	d.load_save()
 	_expect(not d.keep.has("street_pb_v1") and not d.keep.has("radar_pb_v1"), "New Game clears old road records")
-	_expect(d.zl == 0 and d.resume_spot().is_empty() and d.jobs.is_empty() and d.intro.is_empty(),
-			"after a new game the file has %s" % d.summary())
+	_expect(d.zl == 0 and d.resume_spot().is_empty() and d.jobs.is_empty() and not d.has_progress()
+			and d.intro.get(Wallet.DELIVERY_CHOICE_KEY) == First10.DeliveryPick.WAITING,
+			"a new game arms the first-delivery choice and keeps no old progress: %s" % d.summary())
 	c.free()
 	d.free()
 	# A newer build's file: never wiped.

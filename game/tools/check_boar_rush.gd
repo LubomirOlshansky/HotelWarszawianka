@@ -103,6 +103,7 @@ func _run() -> void:
 	_open()
 	_words()
 	_catching()
+	_hunt_arrow()
 	_horn()
 	_time()
 	_endings()
@@ -265,6 +266,28 @@ func _catching() -> void:
 	_ok(herd.aboard() == 8 and _q.stage == BoarRush.Stage.GO, "R2 %d aboard of 8, or the try ends with the back full" % herd.aboard())
 	_hud.abort_pressed.emit()
 	_back("the cross with eight aboard")
+
+
+func _hunt_arrow() -> void:
+	_start()
+	_go()
+	var first := _q.herd.boars[_group("first")[0]].at
+	var rave := _q.herd.boars[_group("rave")[0]].home
+	_car.global_position = first + Vector3(10, 0, 0)
+	_q._aim()
+	_ok(_q._aim_group == 0 and not _q.target_by_road(), "hunt arrow starts at the first group and asks for a straight line")
+	_car.global_position = first.lerp(rave, 0.53)
+	_q._aim()
+	_ok(_q._aim_group == 0, "crossing the nearest-group boundary keeps the first group")
+	_car.global_position = rave
+	_q._aim()
+	_ok(_q._aim_group == 1, "clearly passing the first group switches to the nearby one")
+	for i in _group("rave"):
+		_q.herd.take(i)
+	_q._aim()
+	_ok(_q._aim_group != 1, "when the whole group is caught the arrow picks again")
+	_hud.abort_pressed.emit()
+	_back("leaving the hunt arrow")
 
 
 func _horn() -> void:

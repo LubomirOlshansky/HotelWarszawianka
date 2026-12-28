@@ -89,6 +89,8 @@ var rang: Callable
 ## () -> bool, story_quests.gd `owes`: a story chapter just ended and its next chapter's friend has
 ## not called yet, so no activity rings by its own clock (`my_turn`; F 2026-12-03).
 var story_owed: Callable
+## Optional world gate for an automatic caller to participate in the offer slot.
+var caller_admitted: Callable
 ## (Activity) -> String: the due, exposed chapter this activity can re-ring for.
 var story_retry: Callable
 ## The opening receives the first automatic invitation. Manual side work still uses the start gate.
@@ -464,6 +466,8 @@ func chapter_run() -> bool:
 
 
 func automatic_admitted(a: Activity) -> bool:
+	if caller_admitted.is_valid() and not bool(caller_admitted.call(a)):
+		return false
 	if not _opening_career() or (a != null and a == opening_caller):
 		return true
 	var settled := opening_settled()

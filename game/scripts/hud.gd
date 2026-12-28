@@ -6502,6 +6502,8 @@ func _row_bottom() -> float:
 
 
 func _input(event: InputEvent) -> void:
+	if alone_now() and _alone.get_script() == preload("res://scripts/delivery_choice.gd"):
+		return
 	if _lesson_input(event):
 		get_viewport().set_input_as_handled()
 		return

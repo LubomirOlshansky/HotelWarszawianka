@@ -295,9 +295,10 @@ var first_only := false
 ## wired by first10.gd `link_tajny`): no stand or station starts an ordinary order meanwhile, so a
 ## long pick-a-job delivery never comes before his call (F 21 Dec, build 21).
 var call_first := Callable()
-## Kebabulo's job on the first receipt (tajny_klient.gd `receipt_offer`, wired by first10.gd `link_tajny`): asked once
-## the pay is saved, {} for the plain receipt. `opening_answer(index)` hears the button, or -1 when the receipt went
-## by itself, after this run has ended.
+## A fresh career can get a first receipt even after the guided order was skipped.
+var choice_receipt_due := Callable()
+## Kebabulo's job on the older first receipt (wired by First10): asked after the pay is saved.
+## {} gives a plain receipt. The answer arrives after this run ends, with -1 for auto-dismissal.
 var opening_offer := Callable()
 var opening_answer := Callable()
 var _opening := {}
@@ -2264,7 +2265,7 @@ func _kebab_result() -> void:
 	var shop := Zaglebie.pay(zag, _night(), bool(_order.get("premium", false)))
 	var total := roundi((fare + tip) * bonus * shop)
 	var first := bool(_order.get("first", false))
-	if first:
+	if first or (choice_receipt_due.is_valid() and bool(choice_receipt_due.call())):
 		_first_receipt_open = true
 		first_receipt_changed.emit(true)
 	# Snapshot the phone's visibility before the payment publishes the new eligibility.
@@ -2321,7 +2322,7 @@ func _kebab_result() -> void:
 		var ask: Array = _opening["line"]
 		body = [quote + str(ask[0]) + _unlock_line(0, was_locked), quote_en + str(ask[1]) + _unlock_line(1, was_locked)]
 	var next_line: Array = []
-	if not first:
+	if not _first_receipt_open:
 		var pin: Dictionary = chosen_pin.call() if chosen_pin.is_valid() else {}
 		var line: Array = story_line.call() if pin.is_empty() and story_line.is_valid() else []
 		if not pin.is_empty():

@@ -3125,7 +3125,6 @@ func _build_stories(world: Node3D) -> void:
 	if jobs != null: jobs.story_line = stories.receipt_line.bind(jobs)
 	if rides != null: rides.story_line = stories.receipt_line.bind(rides)
 	if garage != null: garage.story_pending = stories.has_guidance; garage.story_owed = stories.owes
-	activities.story_owed = stories.owes
 	stories.automatic_call = activities.automatic_admitted
 	stories.start_block = func() -> String: return " / ".join(_teleport_refusal(true))
 	stories.bind_director(activities, settings, police)
@@ -3679,6 +3678,8 @@ func _join(a: Activity, parent: Node, world_test := Callable()) -> Activity:
 ## finish (TD-3; the director adds: no other activity of the kit, the rescue line's card and run
 ## among them). The air is fine. The guide's spacing of friends doesn't hold `a` in 112's turn (`came_forward`).
 func _ev_free(a: Activity = null) -> bool:
+	if stories != null and not stories.caller_admitted(a):
+		return false
 	if club != null and club.inside:
 		return false
 	if title != null or _phone_bench or _bench_ghost != null:
@@ -5294,7 +5295,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			settings.test_device = int(value) == 1
 			play_stats.set_test_device(settings.test_device)
 		"tajny": settings.tajny = int(value) == 1  # tajny_klient.gd: from the next launch on a fresh save
-		"tasting2": settings.tasting2 = int(value) == 1  # the test tasting (palm_tasting2_ui.gd)
+		"tasting2": settings.tasting2 = int(value) == 1  # DEV can use the original tasting
 		"tasting2_play":
 			if tajny != null: tajny.try_tasting.call_deferred()
 			return
@@ -6211,11 +6212,11 @@ func _guide_on() -> bool:
 
 ## The active target's pin on both maps (the registry's TARGET mark, TD-13), or none when the
 ## main line's star stands for it (`main`, `_main_line_tick`).
-func _put_target(xz: Vector2, colour: Color, main: bool, source := "", moving := false, height: float = INF, lane_fallback := false) -> void:
+func _put_target(xz: Vector2, colour: Color, main: bool, source := "", moving := false, height: float = INF, lane_fallback := false, by_road := true) -> void:
 	# F 2026-11-08: past the first job the main line is off (main_line.gd FIRST_JOB_ONLY): its
 	# targets are ordinary pins then, so nothing hides behind a star that isn't drawn.
 	main = main and MainLine.guide_live(_guide_on(), wallet.jobs_done() if wallet != null else 0)
-	hud.markers.set_target(xz, colour, source, moving, hud.markers.target_pin(xz, main, hud.quest_focus) != Vector2.INF, height, lane_fallback)
+	hud.markers.set_target(xz, colour, source, moving, hud.markers.target_pin(xz, main, hud.quest_focus) != Vector2.INF, height, lane_fallback, by_road)
 	_main_target = xz if main else Vector2.INF
 
 
@@ -6300,7 +6301,8 @@ func _show_target() -> void:
 		# A job's target is the main line's while the guide runs (the first job is its goal); a race's
 		# is too, and for the ladder's next rung (`main_target`), and a race's gets no camera look
 		# (`target_source`).
-		_put_target(Vector2(ap.x, ap.z), act.target_colour(), act.main_target(_guide_on()), act.nav_source(), false, ap.y)
+		var by_road := act.target_by_road()
+		_put_target(Vector2(ap.x, ap.z), act.target_colour(), act.main_target(_guide_on()), act.nav_source(), not by_road, ap.y, false, by_road)
 		hud.set_target(on_a, act.target_label(ma), act.target_colour(), ma > 12 and act.target_arrow(), ma)
 		_new_target(act.target_source(), ap)
 		return
