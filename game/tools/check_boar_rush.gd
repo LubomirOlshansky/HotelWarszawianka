@@ -147,7 +147,7 @@ func _open() -> void:
 	ctx.car = _car as CharacterBody3D
 	ctx.police = _police
 	ctx.traffic = _traffic
-	ctx.vehicle = func() -> Array: return [_car.global_position, 0.0, false, _kmh]
+	ctx.vehicle = func() -> Array: return [_car.global_position, _kmh, false, _kmh]
 	ctx.place_car = func(at: Vector3, yaw: float) -> void:
 		_car.global_position = at
 		_car.rotation.y = yaw
@@ -469,6 +469,8 @@ func _street() -> void:
 	if not BoarRush.FOR_ALL:
 		_ok(_q.quest_entries().is_empty() and _q._parked == null and _hud.pill == "", "R8 the round-up stands in the street for players")
 	_q._flag = "spot"
+	_ok(not _q.quest_entries().is_empty() and not _hud.markers.owned(_q.tag).is_empty(),
+			"R8 the first map opening must publish the start before the next proximity poll")
 	_tick(0.5)
 	_ok(_q.quest_entries().size() == 1 and _q._parked != null and _hud.pill == BoarRush.PILL, "R8 at its circle: no row, no trailer or no button")
 	var was := Lang.code
@@ -482,6 +484,11 @@ func _street() -> void:
 	_tick(0.5)
 	_ok(_q._parked == null and _hud.pill == "", "R8 the circle stays over another quest")
 	_hud.quest_on = Callable()
+	_tick(0.5)
+	_car.global_position = Vector3(at.x + 9.0, 0, at.y)
+	_hud.context_pressed.emit(BoarRush.PILL)
+	_ok(_q.idle() and not _hud.card_is(_q), "R8 the stale button takes the round-up outside the circle")
+	_car.global_position = Vector3(at.x, 0, at.y)
 	_tick(0.5)
 	_hud.context_pressed.emit(BoarRush.PILL)
 	_ok(_q.phase == Activity.Phase.OFFER, "R8 the button does not ask")

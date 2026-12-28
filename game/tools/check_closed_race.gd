@@ -1415,8 +1415,11 @@ func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D,
 		a._idle_tick(1.0)
 		_expect(a.quest_entries().is_empty() and hud.markers.owned("closed_race").is_empty() and hud.pill != ClosedRace.SPOT_PILL, "C7 %s: it shows before the opening is done" % id)
 		settled[0] = true
-		a._idle_tick(1.0)
 		var public_row := id == "koszyki_loop"
+		_expect(a.quest_entries().any(func(e: Dictionary) -> bool: return e.at == at) == public_row
+				and hud.markers.owned("closed_race").any(func(m: Dictionary) -> bool: return m.at == at) == public_row,
+				"C7 %s: opening the map before the next frame must publish the newly unlocked start" % id)
+		a._idle_tick(1.0)
 		_expect(a.quest_entries().any(func(e: Dictionary) -> bool: return e.at == at) == public_row
 				and hud.markers.owned("closed_race").any(func(m: Dictionary) -> bool: return m.at == at) == public_row
 				and (a._board != null) == public_row and (hud.pill == ClosedRace.SPOT_PILL) == public_row,
@@ -1456,6 +1459,13 @@ func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D,
 		hud.context_pressed.emit(ClosedRace.SPOT_PILL)
 		_expect(a.phase == ClosedRace.Phase.OFFER and hud.card_is(a), "C7 %s: the button brings no card" % id)
 		here[0] = Vector3(at.x + 60.0, 0.0, at.y)
+		a.card_pressed(0)
+		_expect(a.idle() and not hud.card_is(a), "C7 %s: a stale TAKE starts after driving away between frames" % id)
+		here[0] = Vector3(at.x, 0.0, at.y)
+		a._idle_tick(1.0)
+		hud.context_pressed.emit(ClosedRace.SPOT_PILL)
+		_expect(a.phase == ClosedRace.Phase.OFFER, "C7 %s: no offer after returning" % id)
+		here[0] = Vector3(at.x + 60.0, 0.0, at.y)
 		a._process(DT)
 		_expect(a.idle() and not hud.card_is(a), "C7 %s: the card stays when the car drives away" % id)
 		here[0] = Vector3(at.x, 0.0, at.y)
@@ -1470,6 +1480,7 @@ func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D,
 		_step(a, func() -> bool: return a.stage == ClosedRace.Stage.RACE)
 		_expect(a.course.id == id and a._board == null, "C7 %s: another course, or the board stands on it" % id)
 		a._result(false)
+		_expect(hud.body.contains("TY ") and hud.body_en.contains("YOU "), "C7 %s: the result table does not localize the player's name" % id)
 		if c.view >= 0:
 			_expect(views == [c.view], "C7 %s: the race's camera is not lent: %s" % [id, views])
 			_expect(a.attempt_name() == "closed_race_%s" % id, "C7 %s: the stats' name %s" % [id, a.attempt_name()])

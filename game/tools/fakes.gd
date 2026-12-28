@@ -898,6 +898,20 @@ class Wallet extends Node:
 		saves += 1
 
 
+## Records a game's time change without rendering the new sky.
+class Clock extends Node:
+	var hour := 23.0
+
+	func local_clock() -> Dictionary:
+		return {"hour": hour, "weekday": 3}
+
+	func set_hour(value: float, _instant := false) -> void:
+		hour = value
+
+	func lit() -> bool:
+		return hour < 7.0 or hour >= 18.0
+
+
 ## map_builder.gd's heights for a check with no city: the ground, the terrain, every deck and tunnel floor and
 ## the top of whatever stands at a point lie flat at 0, no point is under a roof and none is in a tunnel.
 ## It has no shore and no edge (`shore_distance`, `in_map`, `bounds`), and must not grow them: the game asks a

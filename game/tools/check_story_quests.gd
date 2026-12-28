@@ -576,6 +576,12 @@ func _owed() -> void:
 	_expect("manual CALL shows the ring card", s.start("tajny") and opening.phase == Activity.Phase.RING)
 	hud.press(1)
 	_expect("manual refusal keeps Kebabulo", s.next_guidance().id == "tajny" and s.next_guidance().action == "call")
+	w.jobs["boar_rush"] = 1
+	opening._win_ring_at = 10.0
+	opening.map_closed()  # another mission was picked from the receipt's map
+	_expect("after taking the other mission and banking its pay, Kebabulo is still the next call",
+			s.phone_story([], []).id == "tajny" and s.phone_story([], []).action == "callback")
+	w.jobs.erase("boar_rush")
 	w.intro["qdone_tesla"] = 1
 	_expect("manual opening after tow", s.next_guidance().action == "call")
 	for id in Story.StoryArc.ids():

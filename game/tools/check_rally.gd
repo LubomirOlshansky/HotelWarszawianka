@@ -381,6 +381,15 @@ func _exits(row: Dictionary) -> void:
 			_behind_rails(a, id)
 			_own_rails(a, id)
 			if how == "quit_race":
+				var cues: int = _hud.cues.count("count")
+				var travelled: float = a.way.at
+				a._braked = null
+				for d in a.way.donuts:
+					a.way.at = d.from - 10.0
+					a._barrel_next(d, 50.0)
+					a._barrel_next(d, 50.0)
+				_expect(_hud.cues.count("count") == cues + a.way.donuts.size(), "R5 %s: each upcoming barrel gets one brake cue" % id)
+				a.way.at = travelled
 				_straight_past(a, id)
 				a.resets = 0
 			_expect(director.recover_player() and a.resets == 1, "R5 %s: the tow truck takes the car off the stage" % id)
@@ -397,12 +406,12 @@ func _exits(row: Dictionary) -> void:
 				a.finish("busted")
 			"other_view":
 				a._result(false)
-				a._braked = true
+				a._braked = a.way.donuts[0]
 				a.settings.camera_view = Rally.FollowCamera.VIEW_HIGH  # the player drives the city from behind too
 				a.card_pressed(1)
 				_step(a, func() -> bool: return a.stage == Rally.Stage.RACE)
 				_expect(a._from_above and _views == [int(row["view"]), Rally.FollowCamera.VIEW_NORMAL] and a.attempt_name() == "rally_%s_above" % id, "R5 %s: the other view: %s %s" % [id, _views, a.attempt_name()])
-				_expect(not a._braked and _hud.race_view, "R5 %s: the rematch inherits the brake cue or unlocks the phone" % id)
+				_expect(a._braked == null and _hud.race_view, "R5 %s: the rematch inherits the brake cue or unlocks the phone" % id)
 				a.drop(true)
 				_wallet.keep.erase(Rally.KEEP)
 			"freed":

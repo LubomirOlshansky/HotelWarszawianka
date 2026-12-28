@@ -4776,6 +4776,7 @@ func _fill_map_list(entries: Array) -> void:
 	if wallet != null:
 		f["arc"] = QuestBook.StoryArc.rows(intro, wallet.jobs)  # the STORY tab: Doba w Warszawie's chapters
 		f["opening"] = tajny.poster_facts() if tajny != null else {}
+		f["opening"]["available"] = tajny != null and First10.phone_available(wallet)
 	if rivals != null and rivals.ladder != null and wallet != null:
 		var rows: Array = rivals.ladder_rows()
 		f["rivals"] = rivals.ladder.chips()

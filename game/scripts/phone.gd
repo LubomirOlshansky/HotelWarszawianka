@@ -16,6 +16,7 @@ const Jobs := preload("res://scripts/jobs.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Activities := preload("res://scripts/activities.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
 
 var m: Node
 var hud: CanvasLayer
@@ -96,6 +97,7 @@ func facts(remember := true, search := true) -> Dictionary:
 	var stories: Variant = m.get("stories")
 	if remember and stories != null and stories.has_method("replay_rows"):
 		f["friends"] = stories.replay_rows()
+		f["heli_quests"] = stories.defs.any(func(d: Dictionary) -> bool: return str(d["id"]) in QuestBook.HELI_LINES)
 	# No story before the first kebab, nor a chapter the city cannot offer yet.
 	f["story_held"] = (guide != null and guide.has_method("first_win_waits") and bool(guide.first_win_waits())) \
 			or stories == null or not bool(stories.has_guidance())
@@ -195,14 +197,14 @@ func _story_next(wallet: Variant, missed: Array = []) -> Dictionary:
 
 
 ## Open NOW for a pickup, or the selected chapter even when it has no map position.
-func _open_quests(id: String, pickup := false) -> bool:
+func _open_quests(id: String, pickup := false, tab := "story") -> bool:
 	m.call("_open_full_map")
 	if not hud.full_map_open():
 		return false
 	if pickup:
 		hud.full_map.open_screen("jobs")
 	else:
-		hud.full_map.open_screen("story", "arc_" + id if id != "" else "")
+		hud.full_map.open_screen(tab, "arc_" + id if id != "" else "")
 	return true
 
 
@@ -445,6 +447,9 @@ func _next(kind: String, id: String) -> void:
 		owner = _offer_owner
 		_offer_owner = null  # The trip's own decision is recorded after validating the route.
 	hud.phone_hub.close()
+	if kind == "heli_quests" and bool(shown.get("heli_quests", false)):
+		_open_quests("", false, "heli")
+		return
 	if kind == "story":
 		var current := _story_next(m.get("wallet"), _missed())
 		var old: Dictionary = shown.get("story", {})

@@ -235,6 +235,8 @@ func _make() -> void:
 	ctx.dialogue = _dialogue
 	ctx.map = map
 	ctx.heli = _heli
+	ctx.tod = Fakes.Clock.new()
+	world.add_child(ctx.tod)
 	ctx.vehicle = func() -> Array: return [_heli.global_position, _heli.speed() * 3.6, _flying, _heli.speed()]
 	ctx.hour = func() -> float: return 15.0
 	ctx.take_off = func() -> void:
@@ -279,6 +281,7 @@ func _whole_run() -> void:
 	_ok(_lift.ring(), "Halina does not ring")
 	_hud.press(0)
 	_hud.press(0)
+	_ok(StrikerLift.GameTime.in_hours(_lift.clock_node.hour, StrikerLift.HOURS), "taking the striker at night waits until the club opens")
 	_ok(_lift.phase == Activity.Phase.RUN and _flying and _lift.stage == StrikerLift.Stage.FLY, "taking the job does not take off")
 	_ok(_lift.party != null, "nobody parties on the roof")
 	_ok(_director.load_words().is_empty(), "before the pickup landing is not free")
@@ -365,3 +368,9 @@ func _given_up() -> void:
 	_lift.drop(true)
 	_ok(_wallet.zl == zl and _heli.sling == 0.0 and not _lift.sling.visible and _lift._rig.is_empty() and _lift.match_scene == null and _lift.party == null,
 			"given up with a load: something of it is left, or it was paid")
+	_ok(_lift.ring(), "Halina must be callable again after quitting")
+	_lift._process(_lift.life_now() + 1.0)
+	_ok(_lift.idle() and _lift.ring(), "ignoring Halina's call must not lose the mission")
+	_hud.press(1)
+	_ok(_lift.ring(), "declining Halina's call must not lose the mission")
+	_lift.set_aside()

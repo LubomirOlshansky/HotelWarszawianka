@@ -350,14 +350,12 @@ func _idle_tick(dt: float) -> void:
 	if _spot_poll > 0.0 or _spots.is_empty() or not vehicle.is_valid():
 		return
 	_spot_poll = SPOT_POLL
-	var offered := _spots_on()
-	if offered != _spots_shown or (not offered.is_empty() and Lang.code != _marks_lang):
-		_show_marks(offered)
+	_refresh_marks()
 	var v: Array = vehicle.call()
 	var p := Vector2((v[0] as Vector3).x, (v[0] as Vector3).z)
 	var near := {}
 	if not bool(v[2]):
-		for s in offered:
+		for s in _spots_shown:
 			if p.distance_to(s["at"]) < SPOT_SEEN and (near.is_empty() or p.distance_to(s["at"]) < p.distance_to(near["at"])):
 				near = s
 	# While the player is on something else its target stands alone in the street, as on the maps (quest focus).
@@ -378,6 +376,12 @@ func _spots_on() -> Array[Dictionary]:
 	if not bool(opening_settled.call()):
 		return []
 	return _spots if _flag != "" or bool(settings.get("race_spots")) else _public_spots
+
+
+func _refresh_marks() -> void:
+	var offered := _spots_on()
+	if offered != _spots_shown or (not offered.is_empty() and Lang.code != _marks_lang):
+		_show_marks(offered)
 
 
 ## The flags on both maps, while the starts are in the game.
@@ -412,6 +416,7 @@ func quest_name() -> Array:
 
 ## The row of QUESTS (main.gd `_quest_entries`; quest_book.gd puts it under RACES).
 func quest_entries() -> Array:
+	_refresh_marks()  # opening the map pauses the proximity poll
 	var out: Array = []
 	for s in _spots_shown:
 		out.append(QuestLines.entry("%s_%s" % [spot_pill, s["id"]], tag, QuestLines.Line.CAR, str(s["name"][0]), str(s["name"][1]), s["at"], GOLD))
@@ -1248,19 +1253,19 @@ func _result(late: bool) -> void:
 	_clear_race()
 	var list := session.order()
 	var at := list.find(me)
-	var rows: Array[String] = []
+	var rows: Array[PackedStringArray] = [PackedStringArray(), PackedStringArray()]
 	for i in list.size():
 		var x := list[i]
 		var who := racer_name(x)
 		var t := session.estimate(x)
 		var time := "—" if x == me and late else ("%s%s" % ["" if x.home else "~", clock_words(t)])
-		rows.append("%d. %s  %s" % [i + 1, Lang.pick(who[0], who[1]), time])
+		for lang in 2:
+			rows[lang].append("%d. %s  %s" % [i + 1, who[lang], time])
 	var best := INF
 	for i in me.laps.size():
 		best = minf(best, me.laps[i] - (me.laps[i - 1] if i > 0 else 0.0))
 	var foot := _say("best_lap")
-	var table := "\n".join(rows)
-	var body: Array[String] = [table, table]
+	var body: Array[String] = ["\n".join(rows[0]), "\n".join(rows[1])]
 	if best < INF and course.laps > 1:
 		for i in 2:
 			body[i] += "\n%s %s" % [foot[i], clock_words(best)]

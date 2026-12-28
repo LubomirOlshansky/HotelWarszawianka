@@ -151,6 +151,7 @@ func install(ctx: GameCtx) -> bool:
 	colour = COLOUR
 	dark = Color("#1d2b24")
 	hours = HOURS
+	run_hours = HOURS
 	first_call = randf_range(FIRST_CALL.x, FIRST_CALL.y)
 	call_cool = CALL_COOL
 	rescue_calls = RescueCalls.HOLD
@@ -218,7 +219,8 @@ func _test_start(focus_at: Callable) -> void:
 func story_def() -> Dictionary:
 	return {"id": STORY, "pl": _w("name")[0], "en": _w("name")[1], "who": [HALINA, HALINA],
 			"hello": ["", ""], "closed": _w("closed"), "blurb": _w("blurb"), "at": Vector2.INF, "colour": colour, "hours": hours,
-			"days": [], "shown": open, "ready": open, "call": ring, "meet": func() -> bool: return false, "busy": busy, "idle": idle}
+			"days": [], "shown": open, "ready": open, "unlock": QuestBook.words.bind("unlock_heli_after_opening"),
+			"call": ring, "meet": func() -> bool: return false, "busy": busy, "idle": idle}
 
 
 ## The helicopter is the player's and the first minutes are over, as for Bartek's chapter.

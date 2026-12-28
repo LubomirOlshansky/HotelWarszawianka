@@ -26,7 +26,7 @@ extends RefCounted
 ##   taxi        ŁUBER: the taxi app's driver account (F 2026-11-20): earned ever, the average fare,
 ##               the rating, rides, best ride and streaks (ride_rules.gd `account`); only when main.gd
 ##               hands over the `taxi` fact;
-##   heli        HELIKOPTER: the missions flown with a load (HELI_LINES), once one is open;
+##   heli        HELIKOPTER: the missions flown with a load (HELI_LINES), with prerequisites while locked;
 ##   rivals      RIVALS: the Six (ladder.gd) and the final;
 ##   collection  COLLECTION: districts, Syrenki, tapes, places found.
 ##
@@ -162,9 +162,10 @@ static func story_facts(defs: Array, clock: Array, intro: Dictionary, jobs := {}
 	var out: Array = []
 	for d: Dictionary in defs:
 		if not story_quests.shown(d):
-			# A gated questline (drift_event.gd before the first night meet): only RACES shows it, locked.
+			# The mission's own group can still show a locked row with its prerequisite.
+			var unlock: Callable = d.get("unlock", Callable())
 			out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "locked": true,
-					"colour": d.get("colour", Lines.STORY_COLOUR)})
+					"colour": d.get("colour", Lines.STORY_COLOUR), "unlock": unlock.call() if unlock.is_valid() else []})
 			continue
 		var id := str(d["id"])
 		var available := StoryArc.admits(id, intro, jobs) or StoryArc.admits(id, intro, jobs, true)
@@ -660,16 +661,16 @@ static func _story(arc: Array, stories_items: Array, opening := {}) -> Array:
 			it["played"] = 1.0 if it["done"] else own["played"]
 			if not future:
 				it["buttons"] = own["buttons"]
-		elif id == StoryArc.TAJNY_KEY and bool(r.get("next", false)):
-			# Chapter 1 has no questline of its own (the opening): its friend's phone button rings
-			# Kebabulo (main.gd -> tajny_klient.gd `call_now`), so a save that missed his call can still
-			# start it (Astra critique #2/#12).
+		elif id == StoryArc.TAJNY_KEY:
 			var call := Lines.entry("story_" + id, "story", Lines.Line.STORY, str(title[0]), str(title[1]), Vector2.INF, GOLD, "story")
 			call["story"] = id
 			it["who"] = str(friend[1])
 			it["opening"] = opening
-			it["buttons"] = [{"key": "start", "words": fmt("b_phone", [[str(friend[0]).to_upper(), str(friend[1]).to_upper()]]),
-					"entry": call, "gold": true}]
+			if bool(opening.get("available", true)):
+				it["buttons"] = [{"key": "start", "words": fmt("b_phone", [[str(friend[0]).to_upper(), str(friend[1]).to_upper()]]),
+						"entry": call, "gold": true}]
+			else:
+				_lock(it, words("unlock_tajny"))
 		var nap: Array = r.get("napkin", ["", ""])
 		if it["done"] and str(nap[0]) != "":
 			var line := fmt("arc_napkin", [int(r["n"]), nap])
@@ -767,12 +768,8 @@ static func _race_lines(stories: Array, car: Vector2, tracked: String, jobs: Dic
 			continue
 		if bool(s.get("locked", false)):
 			var it := _item("race_" + id, "rivals", [str(s["pl"]), str(s["en"])], s.get("colour", Lines.STORY_COLOUR), id)
-			it["sub"] = words("v_rival_locked")
-			it["future"] = true
 			var key := "unlock_" + id
-			var unlock := fmt(key, [StoryArc.number("meet" if id == "bokiem" else id)])
-			it["about"] = unlock
-			it["facts"] = [[words("f_unlock"), unlock]]
+			_lock(it, fmt(key, [StoryArc.number("meet" if id == "bokiem" else id)]))
 			locked.append(it)
 			continue
 		for it: Dictionary in _stories([s], car, tracked, jobs):
@@ -783,6 +780,13 @@ static func _race_lines(stories: Array, car: Vector2, tracked: String, jobs: Dic
 	return open + locked
 
 
+static func _lock(item: Dictionary, unlock: Array) -> void:
+	item["sub"] = words("v_rival_locked")
+	item["future"] = true
+	item["about"] = unlock
+	item["facts"] = [[words("f_unlock"), unlock]]
+
+
 ## The helicopter missions (HELI_LINES order) as HELIKOPTER rows: the questline's own row (ids "heli_<id>").
 static func _heli_lines(stories: Array, car: Vector2, tracked: String, jobs: Dictionary) -> Array:
 	var out: Array = []
@@ -790,7 +794,14 @@ static func _heli_lines(stories: Array, car: Vector2, tracked: String, jobs: Dic
 		for s: Dictionary in stories:
 			if str(s["id"]) != id:
 				continue
-			for it: Dictionary in _stories([s], car, tracked, jobs):  # none while it is locked
+			if bool(s.get("locked", false)):
+				var unlock: Array = s.get("unlock", [])
+				if not unlock.is_empty():
+					var it := _item("heli_" + id, "heli", [str(s["pl"]), str(s["en"])], s["colour"], id)
+					_lock(it, unlock)
+					out.append(it)
+				continue
+			for it: Dictionary in _stories([s], car, tracked, jobs):
 				it["id"] = "heli_" + id
 				it["tab"] = "heli"
 				it["new"] = false  # `_new_to_twins` brings it here from the friend's row

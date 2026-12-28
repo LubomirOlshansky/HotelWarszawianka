@@ -94,7 +94,7 @@ var _miss_t := 0.0
 var _astray_t := 0.0
 var _hint := ["", ""]
 var _drawn: Array[Array] = [[], [], [], []]
-var _braked := false
+var _braked: RallyStage.Donut
 
 
 func install(ctx: GameCtx) -> bool:
@@ -244,7 +244,7 @@ func _set_grid() -> bool:
 	_round_slid = 0.0
 	_round_hit = false
 	_after = 0.0
-	_braked = false
+	_braked = null
 	_cheer_in = 0.0
 	_hint = _say("how")  # a chosen start shows no offer card (start_circle.gd), so the road says it
 	_word_t = HOW_S
@@ -539,9 +539,9 @@ func _point(v: float) -> void:
 ## Barrel `d` is next: how many times round, or, while the car comes too fast for the circle, BRAKE.
 func _barrel_next(d: RallyStage.Donut, v: float) -> void:
 	var brake := v > ROUND_V + 1.5 and d.from - way.at < (v * v - ROUND_V * ROUND_V) / (2.0 * RallyDrive.BRAKE) + v * BRAKE_S
-	if brake and not _braked:
+	if brake and _braked != d:
 		hud.cue("count")
-	_braked = brake
+	_braked = d if brake else null
 	var w := _say("brake")
 	_sign.barrel(Lang.pick(str(w[0]), str(w[1])) if brake else _barrel_words(d), brake)
 

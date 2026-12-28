@@ -62,7 +62,7 @@ static func keys() -> Array:
 			"pickup_title", "pickup_now", "pickup_metres", "pickup_drive", "pickup_stop", "pickup_enter", "pickup_air", "pickup_cancel", "pickup_expire",
 			"chapter_blocked", "story_busy", "next_line", "next_call", "next_blocked", "next_far", "next_pin_now",
 			"b_route", "b_ride", "next_route", "ride_short", "next_trip", "next_ride", "next_pin", "map_pin", "stand", "stale",
-			"next_garage_sub", "missed", "missed_expired", "people_waits", "people_empty", "people_again",
+			"next_garage_sub", "missed", "missed_expired", "people_waits", "people_empty", "people_again", "b_heli_quests",
 			"k_now", "k_pin", "k_garage", "k_trip", "b_guide", "b_end_route", "route_ended", "messages_missed", "story_complete", "story_land",
 			"story_call", "story_callback", "story_route", "story_underway", "story_resume", "story_retry", "story_look", "story_show", "story_ignore",
 			"story_skipped", "story_ended", "story_skip_trouble", "story_skip_retry_title", "story_skip_retry_body",
@@ -91,6 +91,7 @@ static func model(facts: Dictionary) -> Dictionary:
 					or str((facts.get("story", {}) as Dictionary).get("action", "")) == "route" else next_of(facts),
 			"missed": [] if busy else missed_of(facts), "friends": friends, "apps": apps}
 	out["card"] = card_of(out)
+	out["heli_quests"] = bool(facts.get("heli_quests", false))
 	out["badge"] = (out.missed as Array).size() + int(not busy and bool(out.story.get("missed", false)))
 	return out
 
