@@ -20,6 +20,7 @@ const GpuQuirks := preload("res://scripts/gpu_quirks.gd")
 const Car := preload("res://scripts/car.gd")
 const Models := preload("res://scripts/models.gd")
 const Tiers := preload("res://scripts/tiers.gd")
+const BusTour := preload("res://scripts/bus_tour.gd")
 
 
 class LookGame extends Main:
@@ -112,8 +113,11 @@ func _init() -> void:
 	_expect(cam.set_mode(FollowCamera.VIEW_TOP_DOWN), "VIEW_TOP_DOWN is main.gd's top_down")
 	_expect(not cam.set_mode(FollowCamera.VIEW_RISING), "the rising chase is not top_down")
 	_expect(is_equal_approx(cam.pitch_now(-30.0), -FollowCamera.RISE_LOW), "the rising chase starts at 30 degrees")
+	cam.turn_towards(0.0, 90.0, FollowCamera.TURN_GAIN, 1.0, 1.0 / 30.0)
 	cam.set_mode(FollowCamera.VIEW_NORMAL)
 	_expect(is_equal_approx(cam.pitch_now(-40.0), -40.0), "classic keeps the player's angle")
+	var stopped_yaw := cam.follow_yaw(45.0, 90.0, 0.0, false, false, 0.0, FollowCamera.FULL_SPEED, 1.0 / 30.0)
+	_expect(is_equal_approx(stopped_yaw, 45.0), "switching to classic at a stop releases the old mode's turn")
 
 	# The boats and the benches (`widens`) keep the old zoom: a quarter of the view at top speed, the
 	# share of it below. The plain drive's own small one is `_pull_back`.
@@ -490,7 +494,44 @@ func _camera_handoffs() -> void:
 	game._update_camera(0.016)
 	_expect(game._camera_for_stats() == ["cabin", "player", false] and game.settings.camera_view == FollowCamera.VIEW_CABIN,
 			"the saved Inside choice returns after Fotka")
+	_bus_stop_yaw(game, town)
 	game.free()
+
+
+## The same elapsed time into the Presidential Palace stop gives the same angle in Follow.
+func _bus_stop_yaw(game: LookGame, town: Decks) -> void:
+	var bus := BusTour.new()
+	game.add_child(bus)
+	game.activities.list.append(bus)
+	bus.phase = BusTour.Phase.RUN
+	bus.stage = BusTour.Stage.ASK
+	bus.car = game.car
+	bus.map = town
+	var tours: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BusTour.TOURS))
+	for stop: Dictionary in tours["tours"][0]["stops"]:
+		if stop["id"] == "prezydencki":
+			bus._posed = stop
+	game.car.set_model("ogorek")
+	game.fcam.set_mode(FollowCamera.VIEW_NORMAL)
+	game.follow = true
+	var start := 45.0
+	var angles: Array[float] = []
+	for fps: int in [30, 60]:
+		bus._pose = 0.0
+		bus._pose_t = 0.0
+		game.cam_yaw = start
+		game.cam_yaw_target = start
+		for i in roundi(0.8 * fps):
+			bus._camera(1.0 / fps)
+			game._update_camera(1.0 / fps)
+		var yaw := rad_to_deg(game.cam.global_basis.get_euler().y)
+		var expected := bus.turn_view(start)
+		_expect(absf(wrapf(yaw - expected, -180.0, 180.0)) < 0.05,
+				"J: %.0f FPS stop yaw %.2f, expected %.2f" % [fps, yaw, expected])
+		_expect(is_equal_approx(game.cam_yaw, start), "J: the stop changes the next frame's Follow yaw")
+		angles.append(yaw)
+	_expect(absf(wrapf(angles[0] - angles[1], -180.0, 180.0)) < 0.05,
+			"J: stop yaw differs at 30 and 60 FPS: %s" % [angles])
 
 
 ## A held pedal prevents a new look, cancels a queued look, and skips only a playing look.

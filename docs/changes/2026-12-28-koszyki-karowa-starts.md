@@ -9,6 +9,7 @@
 - fixed: knocked-over Koszyki props could carry into a rematch
 - fixed: the footballer and cow disappeared from QUESTS while locked, and taking either job outside its hours could start it at the wrong time
 - fixed: accepting a stale street offer could start the activity after the car drove away, Koszyki could keep its result table in the old language, and Karowa could skip the next barrel’s brake cue
+- fixed: the bus stop’s camera turn could build up faster at higher frame rates
 
 ## Roadmap
 - ticked: "Closed street races: the start in the street (test, Koszyki)"

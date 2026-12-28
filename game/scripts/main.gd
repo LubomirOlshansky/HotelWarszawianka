@@ -296,6 +296,8 @@ var map: Node3D
 var style_index := 0
 ## Also written by a command-line flag (dev_flags.gd).
 var cam_yaw := 45.0
+## The displayed yaw, including an activity's framing for this frame.
+var _view_yaw := cam_yaw
 ## Road view (F 2026-11-07, "photos of the roads from height, like GTA"): the camera looks
 ## straight down, north up, no ghost (the tunnel cut stays). F 2026-11-17: also DEV's driving
 ## camera (settings.gd `camera_view`; FollowCamera.TOP_DOWN_ZOOM). `--topdown`, T (`_set_view`).
@@ -4420,7 +4422,7 @@ func _open_fotka() -> void:
 	_camera_source = "venue"
 	if play_stats != null:
 		play_stats.camera_cut()
-	fotka.open(_vehicle_position(), cam_yaw, camera_pitch, cam.size)
+	fotka.open(_vehicle_position(), _view_yaw, camera_pitch, cam.size)
 	_update_tunnel_cut(_vehicle_position())
 
 
@@ -5961,7 +5963,7 @@ func _process(dt: float) -> void:
 		sfx.flying = flying
 		sfx.mode = _sound_mode()
 		sfx.focus = cam_focus
-		sfx.yaw = cam_yaw
+		sfx.yaw = _view_yaw
 	if weather.amount > 0.0:
 		# The rain streaks drift with the view a little (parallax), in image pixels.
 		var px := 0.0 if eyes.on else float(maxi(sv.size.y, 1)) / cam.size
@@ -5991,7 +5993,7 @@ func _process(dt: float) -> void:
 		_story_t = StoryQuests.TICK
 		_story_tick()
 	var heading: float = heli.rotation.y if flying else car.rotation.y
-	hud.update_minimap(Vector2(pos.x, pos.z), heading, deg_to_rad(cam_yaw), speed)
+	hud.update_minimap(Vector2(pos.x, pos.z), heading, deg_to_rad(_view_yaw), speed)
 	_camera_effects(pos, dt)
 	if play_stats != null and (last_camera != _camera_name or last_owner != _camera_source or last_lean != eyes.lean_active()):
 		play_stats.camera_cut()
@@ -6462,7 +6464,7 @@ func _read_input(dt: float) -> void:
 				bstick = Gamepad.stick()
 				bon = true
 			controls.arrows = hud.arrows()
-			controls.drive(boat_race.player, bstick, bon, bkeys, hud.gas or Gamepad.gas(), hud.brake or Gamepad.brake(), cam_yaw, dt)
+			controls.drive(boat_race.player, bstick, bon, bkeys, hud.gas or Gamepad.gas(), hud.brake or Gamepad.brake(), _view_yaw, dt)
 		# Astra bug hunt 2026-12-07 B-11: Point and Fixed hold gas with the stick.
 		var classic := controls.scheme == Controls.CLASSIC
 		var gas_hold: bool = gas or hud.gas or Gamepad.gas()
@@ -6495,7 +6497,7 @@ func _read_input(dt: float) -> void:
 		stick = pad_stick
 		stick_on = true
 	controls.arrows = hud.arrows()  # F 2026-11-13: the fixed arrow buttons (ramped in drive_controls.gd)
-	controls.drive(car, stick, stick_on, keys, hud.gas or Gamepad.gas(), hud.brake or Gamepad.brake(), cam_yaw, dt)
+	controls.drive(car, stick, stick_on, keys, hud.gas or Gamepad.gas(), hud.brake or Gamepad.brake(), _view_yaw, dt)
 	# The drag (street_meet.gd) holds the strip, any gas full gas; a race's start (rivals.gd) the line; a wedding its picture.
 	for a in activities.list:
 		a.hold_car(car)
@@ -6964,6 +6966,7 @@ func _note_pad(event: InputEvent) -> void:
 
 func _update_camera(dt: float) -> void:
 	eyes.release(cam, sun)
+	_view_yaw = cam_yaw
 	_camera_name = "venue"
 	_camera_source = "venue"
 	if fotka != null and fotka.is_open():
@@ -6972,6 +6975,7 @@ func _update_camera(dt: float) -> void:
 	if padel != null and padel.inside:
 		return  # the court has its own picture while it covers the city
 	if venues.view(cam, camera_pitch, dt):
+		_view_yaw = cam_yaw
 		return  # a venue off the map placed it (venues.gd: the drift stadium)
 	if tapczan != null and tapczan.room_view(cam, camera_pitch):
 		return
@@ -6997,6 +7001,7 @@ func _update_camera(dt: float) -> void:
 		_camera_name = "free"
 		_camera_source = "mission"
 		_update_free_camera()
+		_view_yaw = cam_yaw
 		return
 	if flags.solo_site != "" and not flags._free_cam_car:
 		car.visible = false  # a landmark alone (--solo): no car, nothing but the model
@@ -7049,13 +7054,14 @@ func _update_camera(dt: float) -> void:
 	else:
 		fcam.stop_turning()
 		cam_yaw = lerpf(cam_yaw, cam_yaw_target, 1.0 - exp(-8.0 * dt))
+	# Apply the activity's blend to the picture. Follow starts the next frame from the driving yaw.
+	_view_yaw = cam_yaw
 	if not check_yaw:
-		var turned := activities.turned(cam_yaw, top_down)
-		mission_view = mission_view or not is_zero_approx(wrapf(turned - cam_yaw, -180.0, 180.0))
-		cam_yaw = turned
+		_view_yaw = activities.turned(cam_yaw, top_down)
+		mission_view = mission_view or not is_zero_approx(wrapf(_view_yaw - cam_yaw, -180.0, 180.0))
 	elif yaw_changed:
-		cam_yaw = mission_yaw
-	var basis := Basis.from_euler(Vector3(deg_to_rad(pitch), deg_to_rad(cam_yaw), deg_to_rad(_boat_look.y)))
+		_view_yaw = mission_yaw
+	var basis := Basis.from_euler(Vector3(deg_to_rad(pitch), deg_to_rad(_view_yaw), deg_to_rad(_boat_look.y)))
 	var size: float
 	var focus_rate := FollowCamera.FOCUS_RATE
 	if flying:
