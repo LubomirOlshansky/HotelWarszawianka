@@ -26,7 +26,7 @@ extends SceneTree
 ##   ZNAJOMI and ZLECENIA with the fuller ones first;
 ## - PLAY NOW (play_now.gd, F 2026-12-25): three different missions (the story's next chapter, then the ones where
 ##   more happens, a played one later), each with somewhere to start; none that is locked or no mission, none while something runs; every
-##   kind the game has knows its minutes.
+##   kind the game has knows its minutes. Distance, variety and the lifetime of a showing.
 ##   godot --headless --path game --script res://tools/check_quest_book.gd
 
 const QuestBook := preload("res://scripts/quest_book.gd")
@@ -107,6 +107,28 @@ func _ride_entry() -> void:
 	hud.show_card("Other", "", PackedStringArray(["OK"]), Color.WHITE)
 	_expect(not game._quest_entries().any(func(e: Dictionary) -> bool: return e.get("action") == "ride"),
 			"QUESTS offered a ride over a card")
+	# A phone shortcut builds the posters but immediately covers them with QUESTS.
+	hud.hide_card()
+	full.hud = hud
+	game._wire_full_map()
+	var facts := _facts()
+	facts["play_now"] = true
+	full.set_book(facts)
+	full.open_screen()
+	await process_frame
+	full._play.fold(true)
+	full.close_screen()
+	await process_frame
+	_expect(full.posters.turn == 0, "PLAY NOW: hidden posters counted")
+	full._play.fold(false)
+	await process_frame
+	var picks := full._play.offers.duplicate()
+	full.set_book(facts)
+	full._play.fold(true)
+	full._play.fold(false)
+	await process_frame
+	_expect(full.posters.turn == 1 and picks == full._play.offers, "PLAY NOW: one visible visit despite folds and refreshes")
+	_expect(picks.all(func(o: Dictionary) -> bool: return o["at"] != Vector2.INF), "PLAY NOW: missing caller or driver")
 	game.wallet.free()
 	game.rides.free()
 	game.car.free()
@@ -116,7 +138,7 @@ func _ride_entry() -> void:
 
 func _initialize() -> void:
 	await process_frame
-	_ride_entry()
+	await _ride_entry()
 	_words()
 	var facts := {"street_records":{"title":["Rekord ulicy", "Street record"],
 			"rows":[[["Tamka","Tamka"],["Rekord · 15,0 s","Best · 15.0 s"]]]}}
@@ -564,11 +586,13 @@ func _play_now(f: Dictionary) -> void:
 		_expect(got.count(o) == 1 and str(o["title"][0]) != "" and str(o["title"][1]) != "", "PLAY NOW: %s twice or with no title" % o["id"])
 		_expect(not str(o["title"][1]).contains("%"), "PLAY NOW: %s' title lost its name: %s" % [o["id"], o["title"]])
 	_expect(PlayNow.offers(QuestBook.tabs(f), Vector2.ZERO, true).is_empty(), "PLAY NOW: offers while something runs")
-	# Nothing that is no mission, not open or already behind the player, whatever else is on.
+	# Only actionable rows. The Six can be raced in any order, including rematches.
 	var all := PlayNow._pool(QuestBook.tabs(f), Vector2.ZERO)
 	for id: String in ids.call(all):
 		_expect(not id in PlayNow.SKIP and not id.begins_with("step_") and not id.begins_with("col_") and id != "final", "PLAY NOW: %s is no offer" % id)
-	_expect(ids.call(all).filter(func(id: String) -> bool: return id.begins_with("rival_")) == ["rival_1"], "PLAY NOW: only the next rival: %s" % [ids.call(all)])
+	for chip: Dictionary in f["rivals"]:
+		var id := "rival_%d" % chip["rung"]
+		_expect((id in ids.call(all)) == (chip["state"] != "locked"), "PLAY NOW: wrong gate for " + id)
 	_expect(ids.call(all).count("race_boat") == 1 and not "story_boat" in ids.call(all), "PLAY NOW: the boat race once: %s" % [ids.call(all)])
 	_expect(PlayNow.offers(QuestBook.tabs({}), Vector2.ZERO).is_empty(), "PLAY NOW: an offer out of nothing")
 	# The story's next chapter is always one of the three: the panel covers the map's NEXT button.
@@ -591,6 +615,7 @@ func _play_now(f: Dictionary) -> void:
 		var is_said := [said.call(PlayNow.parts(o, Vector2.ZERO)), said.call(PlayNow.brief(o)), PlayNow.start_word(o)[1]]
 		_expect(is_said == c.slice(1), "PLAY NOW: Kebabulo's poster with %s says %s" % [c[0], is_said])
 		_expect(PlayNow.start_word(list[1])[1] != "CONTINUE", "PLAY NOW: another mission took his words")
+	_rotation(f)
 	_returning(f)
 	# The chair race has two rows, its chapter's and its own under RACES: one card.
 	var c := f.duplicate(true)
@@ -616,6 +641,80 @@ func _play_now(f: Dictionary) -> void:
 	for k: String in PlayNow.KINDS:
 		for key: String in ["play_" + k, "play_short_" + k]:
 			_expect(str(QuestBook.words(key)[0]) != key, "PLAY NOW: no word for %s" % key)
+
+
+## Move the car, then leave it parked through a whole rotation. Mix calls, pins, a locked
+## chapter and repeatable jobs. Include gated starts only by supplying their actual kind of row.
+func _rotation(f: Dictionary) -> void:
+	var pair := {"stories": [_line_at(f, "kino", 10), _line_at(f, "rave", 4000)]}
+	var tabs := QuestBook.tabs(pair)
+	_expect(PlayNow.offers(tabs, Vector2.ZERO)[0]["id"] == "story_kino", "PLAY NOW: a nearby two loses to a distant three")
+	_expect(PlayNow.offers(tabs, Vector2(2005, 0))[0]["id"] == "story_rave", "PLAY NOW: no preference for quality at equal distance")
+	pair["stories"][0] = _line_at(f, "wedding", 10)
+	tabs = QuestBook.tabs(pair)
+	for x: int in [0, 4000]:
+		_expect(PlayNow.offers(tabs, Vector2(x, 0))[0]["d"] <= 10.0, "PLAY NOW: farther of two equal missions")
+	var far := {"stories": [_line_at(f, "kino", 5000)], "entries": f["entries"]}
+	_expect(PlayNow.offers(QuestBook.tabs(far), Vector2.ZERO)[0]["stars"] == 2, "PLAY NOW: nearby filler beat a distant unplayed two")
+	var g := f.duplicate(true)
+	g["arc"] = QuestBook.StoryArc.rows({}, {})
+	g["jobs"] = {}
+	for id: String in ["rally", "closed_race", "bus_tour", "boar_rush", "crawl", "chairs", "sloik"]:
+		g["entries"].append(Lines.entry(id, id, Lines.Line.CAR, id, id, Vector2(20, 0), Color.RED))
+	for id: String in QuestBook.HELI_LINES:
+		g["stories"].append(_line_at(f, id, 0).merged({"at": Vector2.INF}, true))
+	g["stories"].append(_line_at(f, "bokiem", 1500))
+	g["stories"].append(_line_at(f, "padel", 50).merged({"future": true}))
+	tabs = QuestBook.tabs(g)
+	var pool := PlayNow._pool(tabs, Vector2.ZERO)
+	var eligible := pool.map(func(o: Dictionary) -> String: return o["id"])
+	for entry: Dictionary in g["entries"]:
+		var job := "job_" + str(entry["group"])
+		_expect(job in PlayNow.SKIP or job in eligible, "PLAY NOW: missing " + job)
+	for id: String in QuestBook.HELI_LINES:
+		_expect("heli_" + id in eligible, "PLAY NOW: missing flight " + id)
+	_expect("race_bokiem" in eligible and not "arc_padel" in eligible and not "arc_tesla" in eligible, "PLAY NOW: drift or chapter gate")
+	for o in PlayNow._pool(tabs, Vector2.ZERO, true):
+		_expect(o["kind"] == "heli" or o["at"] != Vector2.INF, "PLAY NOW: asks to land before starting %s" % o["id"])
+	var rotation := PlayNow.Rotation.new()
+	var seen := {}
+	var ignored := ""
+	var returned := false
+	for i in range(2 * pool.size()):
+		var now := 10000 * i
+		rotation.open(now)
+		var picks := PlayNow.offers(tabs, Vector2.ZERO, false, rotation)
+		_expect(picks.size() == 3 and picks[0]["id"] == "arc_tajny" and picks[1]["kind"] != picks[2]["kind"], "PLAY NOW: wrong story or duplicate kind on visit %d" % i)
+		if i == 0:
+			ignored = picks[1]["id"]
+			_expect(picks[1]["stars"] >= 2 and picks[2]["stars"] >= 2, "PLAY NOW: first receipt needs two strong choices")
+		if i == 1:
+			_expect(picks.all(func(o: Dictionary) -> bool: return o["id"] != ignored), "PLAY NOW: ignored poster stayed")
+		for o in picks.slice(1):
+			_expect(o["slot"] in PlayNow.SLOTS and o["min"] > 0 and o["kind"] in PlayNow.KINDS, "PLAY NOW: invalid poster for %s" % o["id"])
+			seen[o["id"]] = true
+			returned = returned or (i > 1 and o["id"] == ignored)
+		_expect(picks[1]["stars"] > 1, "PLAY NOW: filler above unplayed missions")
+		_expect(picks.filter(func(o: Dictionary) -> bool: return str(o["id"]).begins_with("rival_")).size() <= 1, "PLAY NOW: two street challenges")
+		if i == 7:
+			_expect(seen.size() >= 5, "PLAY NOW: too few alternatives over eight visits")
+		rotation.shown(picks)
+		rotation.shown(picks)
+		_expect(PlayNow.offers(tabs, Vector2.ZERO, false, rotation) == picks, "PLAY NOW: posters moved on refresh")
+		rotation.close(now)
+		rotation.open(now + 2000)
+		_expect(PlayNow.offers(tabs, Vector2.ZERO, false, rotation) == picks, "PLAY NOW: flicker on quick reopen")
+		rotation.shown(picks)
+		rotation.close(now + 2000)
+		_expect(rotation.turn == i + 1, "PLAY NOW: refresh or quick peek counted twice")
+	for id: String in eligible:
+		_expect(id == "arc_tajny" or seen.has(id), "PLAY NOW: never offered " + id)
+	_expect(returned, "PLAY NOW: ignored poster never returned")
+	# A mission just started must not be suggested again right after, however long the session.
+	rotation.started(ignored)
+	rotation.open(1_000_000_000)
+	_expect(not ignored in PlayNow.offers(tabs, Vector2.ZERO, false, rotation).map(func(o: Dictionary) -> String: return o["id"]),
+			"PLAY NOW: %s comes back right after its START" % ignored)
 
 
 func _icons(f: Dictionary) -> void:
@@ -728,15 +827,30 @@ func _returning(f: Dictionary) -> void:
 	var stage: Dictionary = Rally.RallyStage.stage_table()[0]
 	w.keep["rally"] = {stage["id"]: {"v": int(stage["version"]) - 1, "behind": 70.0}}
 	facts["rally"] = Rally.book_facts(w)
-	var picks := PlayNow.offers(QuestBook.tabs(facts), Vector2.ZERO)
-	var ids := picks.map(func(o: Dictionary) -> String: return str(o["id"]))
-	_expect(ids == ["heli_speakers", "job_rally", "race_bokiem"], "PLAY NOW: returning career's three posters: %s" % [ids])
-	if ids == ["heli_speakers", "job_rally", "race_bokiem"]:
-		_expect(PlayNow.start_word(picks[0]) == ["POGADAJ Z MATIM", "TALK TO MATI"]
-				and PlayNow.start_word(picks[1]) == ["TRASA NA RAJD", "ROUTE TO THE RALLY"]
-				and PlayNow.start_word(picks[2]) == ["TRASA DO DARKA", "ROUTE TO DAREK"],
+	var rotation := PlayNow.Rotation.new()
+	var found := {}
+	var first := {}
+	for i in 8:
+		rotation.open(i * 10000)
+		var picks := PlayNow.offers(QuestBook.tabs(facts), Vector2.ZERO, false, rotation)
+		_expect(picks.size() == 3 and picks[1]["kind"] != picks[2]["kind"], "PLAY NOW: returning posters need different small cards")
+		for o in picks:
+			if i == 0:
+				first[o["id"]] = true
+			found[o["id"]] = o
+		rotation.shown(picks)
+		rotation.close(i * 10000)
+	_expect(first.keys().filter(func(id: String) -> bool: return id in PlayNow.RETURN_PICKS).size() >= 2,
+			"PLAY NOW: the first returning visit lost the unfinished goals")
+	_expect(found.size() > first.size(), "PLAY NOW: the same three forever after the story")
+	for id: String in PlayNow.RETURN_PICKS:
+		_expect(found.has(id), "PLAY NOW: no return visit to " + id)
+	if found.has_all(PlayNow.RETURN_PICKS):
+		_expect(PlayNow.start_word(found.heli_speakers) == ["POGADAJ Z MATIM", "TALK TO MATI"]
+				and PlayNow.start_word(found.job_rally) == ["TRASA NA RAJD", "ROUTE TO THE RALLY"]
+				and PlayNow.start_word(found.race_bokiem) == ["TRASA DO DARKA", "ROUTE TO DAREK"],
 				"PLAY NOW: Mati's request and the routes to Karowa and Darek say what START does")
-		_expect(PlayNow.parts(picks[2], Vector2.ZERO) == [practice["tally"]] and PlayNow.brief(picks[2]) == [practice["compact"]],
+		_expect(PlayNow.parts(found.race_bokiem, Vector2.ZERO) == [practice["tally"]] and PlayNow.brief(found.race_bokiem) == [practice["compact"]],
 				"PLAY NOW: both sizes of stadium poster show the saved stars")
 	var unfinished := facts.duplicate(true)
 	unfinished["arc"] = QuestBook.StoryArc.rows({}, {})

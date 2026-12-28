@@ -1303,6 +1303,8 @@ func _h_final() -> void:
 	_ok(_rv._beacon.visible and _rv._beacon.global_position.distance_to(_rv.final_route.start_pos) < 3.0, "the beacon stands at the start")
 	_eq(_hud.markers.where("rivals:final"), _start_xz(), "the final's mark is at the start")
 	_ok(_rv._seba_waiting, "Seba waits at the start")
+	var rung := Ladder.rung_of(Rivals.RIVALS[SEBA]["name"])
+	_ok(not _rv.can_post(rung), "PLAY NOW cannot call Seba away from the final")
 	_eq(_rv._beacon._colour, GOLD, "the start marker's flag is gold")
 	_eq(_rv._beacon._ring_radius, 8.0, "the start marker's ring is 8 m")
 	_eq(_rv._beacon.global_position.y, _rv.final_route.start_pos.y, "the marker stands on the start")
@@ -1331,6 +1333,7 @@ func _h_final() -> void:
 	_run_frames(30)
 	_eq(_rv.start_marker(), Vector2.INF, "day: no marker")
 	_ok(not _rv._seba_waiting, "day: Seba leaves")
+	_ok(_rv.can_post(rung), "Seba's rematch is available again by day")
 	_tod.mode = NIGHT
 	_run_frames(30)
 	_eq(_rv.start_marker(), _start_xz(), "night again: the marker is back")

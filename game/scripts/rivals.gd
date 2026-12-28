@@ -2270,11 +2270,19 @@ func drop_prompt() -> void:
 		hud.hide_challenge()
 
 
+## START dismisses the prompt and the guided challenge first. A missing driver or
+## Seba already waiting at the final still cannot be called out.
+func can_post(rung: int) -> bool:
+	return state in [State.CRUISE, State.PROMPT] and _available(index_of(_rung_name(rung)))
+
+
+func _available(i: int) -> bool:
+	return i >= 0 and i < _drivers.size() and not flying and not (i == _seba and _seba_waiting) and rung_open(i)
+
+
 ## Rival `i` can be called out now (`call_out`).
 func _may_call(i: int) -> bool:
-	if i < 0 or i >= _drivers.size() or flying or state != State.CRUISE or _caller >= 0:
-		return false
-	return not (i == _seba and _seba_waiting) and rung_open(i)
+	return state == State.CRUISE and _caller < 0 and _available(i)
 
 
 ## A pin lasts for this call-out, including the ground-level ring's full arrival check.
