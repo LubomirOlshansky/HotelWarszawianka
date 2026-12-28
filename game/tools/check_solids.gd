@@ -359,7 +359,9 @@ const TOTAL := 43589
 ## to -6185; the join is 467 faces more, 272 of them pockets at Saska Kępa: #2217 gives every street set its pocket walls,
 ## and batch 1's sets get them only here: 47131 → 41413 (-5718), `--record` on a fresh bake.
 ## Map batch 4 (2026-12-27): fewer parked cars behind Aleje: 41413 → 41389 (-24), `--record` on a fresh bake.
-const TOTAL_TYPED := 41389
+## 2026-12-28 (review fixes, #2254): +16 faces (41389 → 41405), Hotel Warszawa's porch wall cut back to the back of the porch
+## with solid piers and tubs, `--record` on a fresh bake of the branch.
+const TOTAL_TYPED := 41405
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).
