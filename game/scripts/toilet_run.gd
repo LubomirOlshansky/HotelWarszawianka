@@ -133,6 +133,7 @@ var _place := {}
 ## signs and the rolls of paper show the way.
 var _ribbon: Ribbon
 var _m := 0.0
+var _first_bend := false
 var _off := false
 var _sfx: Node
 var _sounds: Node
@@ -393,6 +394,7 @@ func _set_up() -> void:
 	_waits = -1.0
 	_m = _from
 	_off = false
+	_first_bend = _m < road.lesson.x and road.lesson.is_finite()
 	_tick_t = 0.0
 	_route_t = 0.0
 	_banner_t = 0.0
@@ -483,6 +485,10 @@ func _run_tick(dt: float) -> void:
 	if _tick_t <= 0.0:
 		_tick_t = TICK
 		_follow()
+		if _first_bend:
+			_first_bend = _m < road.lesson.y
+			if _first_bend and not _off:
+				crew.balance.hold_all(2.0 * TICK)  # Lean through the lesson; later bends can spill the load.
 		_show()
 
 
@@ -717,7 +723,9 @@ func _show() -> void:
 		tints.append(ORANGE)
 	hud.set_quest_dots(dots, tints)
 	var key := ""
-	if stage == Stage.READY or took < LOAD_S:
+	if _first_bend and _m >= road.lesson.x:
+		key = "hint_first_bend"
+	elif stage == Stage.READY or took < LOAD_S:
 		key = "hint_go"
 	elif took < HINT_S:
 		key = "hint_drive"

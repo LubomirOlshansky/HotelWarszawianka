@@ -1,9 +1,9 @@
 extends RefCounted
 ## PLAY NOW · ZAGRAJ TERAZ (F's pick 2026-12-25, idea 1 of the similar-games research): the full map
-## offers up to three missions worth playing: the story's next chapter, then the ones where the most
+## offers the next chapter and a changing pair of nearby missions where something
 ## happens (quest_appeal.gd; F 2026-12-25: "offer the fuller and more interesting ones more"). Each says who gives it, how it is played, how long it takes and how far it is.
 ##
-## Pure: `offers` picks them from the rows QUESTS already has (quest_book.gd `tabs`), so an activity
+## `offers` picks them from the rows QUESTS already has (quest_book.gd `tabs`), so an activity
 ## with a QUESTS row joins by itself; its length goes into MINUTES. play_now_panel.gd draws them,
 ## full_map.gd holds the panel, play_start.gd takes the choice. Check: check_quest_book.gd.
 ##
@@ -21,6 +21,8 @@ const Appeal := preload("res://scripts/quest_appeal.gd")
 
 const MOST := 3
 const SLOTS := ["story", "best", "untried", "again"]
+## The return visits that have a specific piece of progress to discover.
+const RETURN_PICKS := ["heli_speakers", "job_rally", "race_bokiem"]
 ## How it is played, the word the card shows (dialogue.json "quest_book", play_<kind>).
 const KINDS := ["car", "job", "race", "heli", "boat", "game"]
 ## About how many minutes one takes, by questline id or job kind: the median time players took from its
@@ -52,69 +54,166 @@ const JOB_FACES := {"kebab": "michal", "call": "kamil", "sloik": "ola", "trend":
 	"peacock": "pani_krysia", "crawl": "barman_kuba", "closed_race": "tadek", "rally": "tadek", "bus_tour": "pani_lucyna"}
 ## What a finished mission loses of its stars (`worth`).
 const PLAYED_STARS := 1.5
-## A star, and a kind not shown yet, in metres: more than the city is wide, so the way only decides among equals.
-const KIND_M := 1e5
-const STAR_M := 1e6
-## A request has no place: it counts as this far (m) beside the ones that have.
+## Calls have no drive to measure. Keep them in the company of a mid-distance start.
 const ASK_M := 1200.0
+const QUICK_MS := 6000
 
 
-## The three for the rows `tabs` (quest_book.gd) with the car at `car`: [] while something runs (`busy`).
-## The story's next chapter is always one of them and the big poster (the panel covers the map's NEXT button). The
-## rest go by `worth`: a mission where less happens never stands before a fuller one. Among equals a kind not
-## shown yet goes first, then the nearest.
-static func offers(tabs: Array, car: Vector2, busy := false) -> Array[Dictionary]:
+## One map's session. Only a drawn, expanded panel counts. Keep the choice through refreshes and
+## quick reopens, but always use current entries (a route or a chapter may have changed).
+class Rotation:
+	var turn := 0
+	var last: Dictionary[String, int] = {}
+	var can_ask: Callable
+	var _rival_turn := -1
+	var held: Array[String] = []
+	var _closed := -QUICK_MS
+	var _visible := false
+
+	func open(now: int) -> void:
+		if now - _closed >= QUICK_MS:
+			held.clear()
+		_visible = false
+
+	func shown(list: Array[Dictionary]) -> void:
+		if _visible or list.is_empty():
+			return
+		_visible = true
+		var ids := list.map(func(o: Dictionary) -> String: return o["id"])
+		if held == ids:
+			return
+		held.assign(ids)
+		turn += 1
+		for o in list:
+			if not o["next"]:
+				last[mission(o["id"])] = turn
+				if str(o["id"]).begins_with("rival_"):
+					_rival_turn = turn
+
+	func close(now: int) -> void:
+		if _visible:
+			_closed = now
+
+	## A start counts as a turn too. Forgotten, it would outrank everything shown since and come back first.
+	func started(id: String) -> void:
+		last[mission(id)] = turn
+		if id.begins_with("rival_"):
+			_rival_turn = turn
+		held.clear()
+
+	## Waiting another opening is worth three quarters of a star. Give the last two
+	## showings extra rest. A different rival is still a street challenge.
+	func penalty(id: String) -> float:
+		var previous := int(last.get(mission(id), 0))
+		var recent := maxi(previous, _rival_turn) if id.begins_with("rival_") else previous
+		return 0.75 * previous + (1.5 * maxi(0, 2 - (turn - recent)) if recent > 0 else 0.0)
+
+	## The player can also start in the street or on the phone. Activities with several
+	## jobs share a tag but know which invitation or order is running.
+	func running(a: Node) -> void:
+		var id: String = a.invitation_id()
+		if id == "":
+			id = a.tag
+			match id:
+				"jobs": id = a.attempt_name()
+				"trend job": id = str(a.order.get("kind", "trend"))
+				"roundup": id = "lezak"
+				"tapczan": id = "crawl"
+				"rescue": id = "peacock" if a._mission.get("peacock", false) else "call"
+				"rival race":
+					id = "final" if a.final_on else "rival_%d" % QuestBook.Ladder.rung_of(a.RIVALS[a.rival]["name"])
+		started(id)
+
+	## Twins share the same history. Each of the Six has a different call.
+	static func mission(id: String) -> String:
+		return QuestBook.line_id(id).trim_prefix("job_")
+
+
+## Keep the next chapter big. After the story, unfinished return goals get a head start in
+## the same rotation. On ties the first QUESTS row wins.
+static func offers(tabs: Array, car: Vector2, busy := false, rotation: Rotation = null, flying := false) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if busy:
 		return out
-	var pool := _pool(tabs, car)
+	var pool := _pool(tabs, car, flying, rotation.can_ask if rotation != null else Callable())
+	var story := tabs.filter(func(t: Dictionary) -> bool: return t["key"] == "story")
+	var returning := not story.is_empty() and (story[0]["items"] as Array).all(func(it: Dictionary) -> bool: return not it["next"])
 	for i in pool.size():
-		if bool(pool[i]["next"]):
+		if pool[i]["next"]:
 			out.append(pool.pop_at(i))
 			out[0]["slot"] = "story"
 			break
+	# Give every unplayed good mission a turn before using the last space for filler.
+	var fresh := pool.any(func(o: Dictionary) -> bool:
+		return o["stars"] >= 2 and o["played"] < 1.0 and (rotation == null or not rotation.last.has(Rotation.mission(o["id"]))))
 	while out.size() < MOST and not pool.is_empty():
-		var seen := out.map(func(o: Dictionary) -> String: return str(o["kind"]))
-		var best := 0
-		var best_c := INF
-		for i in pool.size():
-			var c := float(pool[i]["d"]) + (KIND_M if str(pool[i]["kind"]) in seen else 0.0) - STAR_M * worth(pool[i])
-			if c < best_c:
-				best = i
-				best_c = c
+		var best := _pick(pool, out, returning, rotation, fresh)
 		var o: Dictionary = pool.pop_at(best)
-		if out.any(func(x: Dictionary) -> bool: return _line(str(x["id"])) == _line(str(o["id"]))):
-			continue  # one mission, two rows: the chair race's chapter and its row under RACES
-		o["slot"] = "again" if float(o["played"]) == 1.0 else ("best" if int(o["stars"]) == 3 else "untried")
+		o["slot"] = "again" if o["played"] == 1.0 else ("best" if o["stars"] == 3 else "untried")
 		out.append(o)
+		if str(o["id"]).begins_with("rival_"):
+			pool = pool.filter(func(x: Dictionary) -> bool: return not str(x["id"]).begins_with("rival_"))
 	return out
 
 
-## What offer `o` is worth now: its stars, less once it was finished, so a new one with a twist (2) goes before a
-## great one played (1.5), and that one still before a plain drive (1).
+## The little posters must differ where possible. A plain job can fill a gap only after
+## the unplayed two- and three-star alternatives have had their turn.
+static func _pick(pool: Array[Dictionary], out: Array[Dictionary], returning: bool, rotation: Rotation, fresh: bool) -> int:
+	var seen := out.map(func(o: Dictionary) -> String: return o["kind"])
+	var different := out.size() == 2 and pool.any(func(o: Dictionary) -> bool: return o["kind"] != seen[1])
+	var good := (out.size() < 2 or fresh) and pool.any(func(o: Dictionary) -> bool:
+		return o["stars"] >= 2 and o["played"] < 1.0 and (not different or o["kind"] != seen[1]))
+	var best := -1
+	var high := -INF
+	for i in pool.size():
+		var o := pool[i]
+		if different and o["kind"] == seen[1]:
+			continue
+		if rotation != null and out.size() < rotation.held.size() and rotation.held[out.size()] == o["id"]:
+			return i
+		if good and o["stars"] == 1:
+			continue
+		var score := worth(o)
+		if o["kind"] in seen:
+			score -= 0.7
+		if returning and o["return_pick"]:
+			score += 3.0
+		if rotation != null:
+			score -= rotation.penalty(o["id"])
+		if score > high:
+			best = i
+			high = score
+	return best
+
+
+## A kilometre halves the proximity bonus. A good start beside the car can beat a great
+## one across town. Unknown counts retain half the usual completion discount.
 static func worth(o: Dictionary) -> float:
-	return float(o["stars"]) - PLAYED_STARS * float(o["played"])
+	return float(o["stars"]) - PLAYED_STARS * float(o["played"]) + 2.0 / (1.0 + float(o["d"]) / 1000.0)
 
 
-## Everything that can start now, one offer a mission.
-static func _pool(tabs: Array, car: Vector2) -> Array[Dictionary]:
+## Take the first actionable row per mission. The chapter owns a second chair or race row,
+## but an invited chair race can be open independently. Each unlocked rival has a distinct call.
+static func _pool(tabs: Array, car: Vector2, flying := false, can_ask := Callable()) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	var listed := {}
 	for t: Dictionary in tabs:
 		if str(t["key"]) in SKIP_TABS:
 			continue
-		var rival := false
 		for i in QuestBook.shown(tabs, t):
 			var it: Dictionary = t["items"][i]
 			var id := str(it["id"])
-			if id in SKIP or bool(it.get("future", false)) or bool(it.get("locked", false)):
+			var line := Rotation.mission(id)
+			if listed.has(line) or id in SKIP or bool(it.get("future", false)) or bool(it.get("locked", false)):
 				continue
-			if id.begins_with("rival_"):
-				if rival or bool(it["done"]):
-					continue  # the next one of the Six only
-				rival = true
 			var o := _offer(it, car)
-			if not o.is_empty():
-				out.append(o)
+			if o.is_empty():
+				continue
+			if (o["place"] as Dictionary).is_empty():
+				if (flying and o["kind"] != "heli") or (can_ask.is_valid() and not can_ask.call(o["ask"])):
+					continue
+			listed[line] = true
+			out.append(o)
 	return out
 
 
@@ -142,11 +241,14 @@ static func _offer(it: Dictionary, car: Vector2) -> Dictionary:
 		title = QuestBook.words("play_pub")
 	var who := _who(it)
 	var opening: Dictionary = it.get("opening", {})
+	var practice: Dictionary = it.get("practice", {})
+	var return_pick := id in RETURN_PICKS and (bool(practice.get("missing", false)) if id == "race_bokiem" else played == 0.0)
 	return {"id": id, "slot": "", "title": title, "who": ["", ""] if who == title else who, "face": _face(it), "icon": str(it["icon"]),
 			"scene": str(PLACES.get(_line(id), PLACE_ANY)), "kind": kind(it), "min": minutes(id), "at": at,
 			"colour": it["colour"], "place": place, "ask": ask, "key": key, "played": played, "stars": Appeal.stars(_line(id)),
-			"next": id.begins_with("arc_") and bool(it.get("new", false)),
-			"stage": int(opening.get("stage", 0)),
+			"next": bool(it.get("next", false)),
+			"stage": int(opening.get("stage", 0)), "return_pick": return_pick, "practice": practice,
+			"ask_words": it.get("ask_words", []),
 			"d": car.distance_to(at) if at != Vector2.INF else ASK_M}
 
 
@@ -166,7 +268,7 @@ static func kind(it: Dictionary) -> String:
 	var m := str(it.get("mode", ""))
 	if m != "":
 		return m
-	if str(it["tab"]) == "rivals":
+	if str(it["tab"]) == "rivals" or _line(str(it["id"])) in QuestBook.RACE_LINES:
 		return "race"
 	return "job" if str(it["tab"]) == "jobs" else "car"
 
@@ -179,7 +281,7 @@ static func _face(it: Dictionary) -> String:
 
 ## The questline id or job kind of row `id`, as MINUTES and PLACES name it.
 static func _line(id: String) -> String:
-	return "rival" if id.begins_with("rival_") else QuestBook.line_id(id).trim_prefix("job_")
+	return "rival" if id.begins_with("rival_") else Rotation.mission(id)
 
 
 ## The minutes of row `id` (0: not known).
@@ -192,9 +294,17 @@ static func tag(o: Dictionary) -> Array:
 	return QuestBook.words("play_" + str(o["slot"]))
 
 
-## START's word: CONTINUE on a job left in the middle.
+## START names the route for a fixed place, or the action for a request here.
 static func start_word(o: Dictionary) -> Array:
-	return QuestBook.words("play_continue" if int(o.get("stage", 0)) > 0 else "b_start")
+	var route := not (o["place"] as Dictionary).is_empty()
+	if not route and int(o.get("stage", 0)) > 0:
+		return QuestBook.words("play_continue")
+	var ask: Array = o.get("ask_words", [])
+	if not route and not ask.is_empty():
+		return ask
+	var key := ("play_do_route_" if route else "play_do_") + _line(str(o["id"]))
+	var words := QuestBook.words(key)
+	return words if words[0] != key else QuestBook.words("play_do_route" if route else "play_do_offer")
 
 
 ## The big card's small line, "who · how · 3 min · 580 m", in parts ([pl, en] each, the empty ones left out).
@@ -204,6 +314,9 @@ static func parts(o: Dictionary, car: Vector2) -> Array:
 	var out: Array = []
 	if int(o["stage"]) > 0:
 		return [QuestBook.words("play_waits_%d" % mini(int(o["stage"]), 2))]
+	var practice: Dictionary = o.get("practice", {})
+	if not practice.is_empty():
+		return [practice["tally"]]
 	if str(o["who"][1]) != "":
 		out.append(o["who"])
 	out.append(QuestBook.words("play_" + str(o["kind"])))
@@ -220,6 +333,9 @@ static func parts(o: Dictionary, car: Vector2) -> Array:
 static func brief(o: Dictionary) -> Array:
 	if int(o["stage"]) > 0:
 		return [QuestBook.words("play_short_continue")]
+	var practice: Dictionary = o.get("practice", {})
+	if not practice.is_empty():
+		return [practice["compact"]]
 	var out: Array = [QuestBook.words("play_short_" + str(o["kind"]))]
 	if int(o["min"]) > 0:
 		out.append(_min_words(o))

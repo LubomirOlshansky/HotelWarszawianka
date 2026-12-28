@@ -185,10 +185,18 @@ static func goals_text(ln: RefCounted, mask: int, sep := "     ", run: RefCounte
 
 
 static func goal_text(ln: RefCounted, i: int, run: RefCounted = null) -> String:
-	var goal: Array = ln.goals[i]
+	return DriftUi.pick(goal_words(ln.goals[i], ln.rival, run))
+
+
+## The chooser's goal in both languages, also used away from the venue without laying a track.
+static func goal_words(goal: Array, rival: Array, run: RefCounted = null) -> Array:
+	var amount := DriftUi.num(int(goal[1]))
+	if run != null:
+		amount = "%s / %s" % [DriftUi.num(DriftStars.has(goal, run)), amount]
 	if str(goal[0]) == "points":
-		return "%s: %s%s" % [DriftUi.pick(ln.rival), "" if run == null else DriftUi.num(DriftStars.has(goal, run)) + " / ", DriftUi.num(int(goal[1]))]
-	return DriftUi.w("goal_" + str(goal[0])) % (DriftUi.num(int(goal[1])) if run == null else "%s / %s" % [DriftUi.num(DriftStars.has(goal, run)), DriftUi.num(int(goal[1]))])
+		return ["%s: %s" % [rival[0], amount], "%s: %s" % [rival[1], amount]]
+	var words := DriftLine.word("goal_" + str(goal[0]))
+	return [str(words[0]) % amount, str(words[1]) % amount]
 
 
 func _process(_dt: float) -> void:

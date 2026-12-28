@@ -218,7 +218,7 @@ func story_def() -> Dictionary:
 	var name := quest_name()
 	return {"id": ID, "pl": str(name[0]), "en": str(name[1]), "who": [StreetMeet.FRIEND, StreetMeet.FRIEND],
 			"hello": [call[0], call[1]], "at": gate, "colour": colour, "hours": HOURS, "days": [],
-			"call": ring, "meet": meet, "busy": busy, "idle": idle, "shown": shown}
+			"call": ring, "meet": meet, "busy": busy, "idle": idle, "shown": shown, "practice_progress": _practice_progress}
 
 
 ## The questline's name now: the quest, or "Bokiem: trening" once won.
@@ -280,20 +280,25 @@ func _refresh_story() -> void:
 		return
 	story["pl"] = str(n[0])
 	story["en"] = str(n[1])
-	story["blurb"] = DriftLine.word("blurb")  # the full map pin's line (main.gd STORY_BLURBS has no room: the ratchet)
+	var progress := _practice_progress()
+	story["blurb"] = progress.get("next", DriftLine.word("blurb"))
 	var hi: Array = _call_card()["about"]
 	story["hello"] = [hi[0], hi[1]]
 
 
 func _call_card() -> Dictionary:
 	var w := _words("practice" if won() else ("rematch" if _rematch() else "call"))
-	return {"who": StreetMeet.FRIEND, "about": [w[0], w[1]]}
+	var next: Array = _practice_progress().get("next", [])
+	return {"who": StreetMeet.FRIEND, "about": [w[0], w[1]] if next.is_empty() else
+			["%s\n%s" % [w[0], next[0]], "%s\n%s" % [w[1], next[1]]]}
 
 
 func _offer_card() -> Dictionary:
 	var name := quest_name()
 	var body := _words("car") if not won() and not _rematch() else _words("gate")
-	return {"title": [str(name[0]).to_upper(), str(name[1]).to_upper()], "body": [body[0], body[1]], "face": StreetMeet.FRIEND}
+	var next: Array = _practice_progress().get("next", [])
+	var about := [body[0], body[1]] if next.is_empty() else ["%s\n%s" % [body[0], next[0]], "%s\n%s" % [body[1], next[1]]]
+	return {"title": [str(name[0]).to_upper(), str(name[1]).to_upper()], "body": about, "face": StreetMeet.FRIEND}
 
 
 func _refused(timed_out: bool) -> void:
@@ -453,14 +458,31 @@ func _open_tracks() -> void:
 	_ui.sheet.open(wallet.keep if wallet != null else {}, _track, {Stage.QUALI: "quali", Stage.FINAL: "rematch"}.get(_home, ""))
 
 
-## The one to offer: the first without a star, or the first with one missing.
+## The same recommendation on Darek's card, the map and the track chooser.
 func _next_track() -> String:
-	var save: Dictionary = wallet.keep if wallet != null else {}
-	for few: int in [1, DriftStars.EACH]:
-		for id in DriftLine.ids():
-			if DriftStars.count(DriftStars.kept(save, id)) < few:
-				return id
-	return _track
+	var id := DriftStars.next_track(wallet.keep if wallet != null else {})
+	return _track if id == "" else id
+
+
+func _practice_progress() -> Dictionary:
+	if not won() or wallet == null:
+		return {}
+	var save: Dictionary = wallet.keep
+	var tracks := DriftLine.ids().size()
+	var count := DriftStars.kept_in_all(save)
+	var total := tracks * DriftStars.EACH
+	var id := DriftStars.next_track(save)
+	var facts := {"tally": QuestBook.fmt("play_drift_tally", [tracks, count, total]),
+			"compact": QuestBook.fmt("play_drift_compact", [count, total]), "missing": id != ""}
+	if id != "":
+		var track: Dictionary = DriftLine.data()["tracks"][id]
+		var mask := DriftStars.kept(save, id)
+		for i in DriftStars.EACH:
+			if not mask & (1 << i):
+				var goal: Array = DriftPicker.goal_words(track["goals"][i], track["rival"])
+				facts["next"] = QuestBook.fmt("v_drift_next", [track["name"], goal])
+				break
+	return facts
 
 
 ## Onto the chosen track.

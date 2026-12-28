@@ -11,6 +11,7 @@ extends Control
 ## It waits on the map and never comes up by itself. full_map.gd places it (`fit`) and does what its buttons say.
 
 signal started(offer: Dictionary)
+signal displayed(list: Array[Dictionary])
 ## Another card became the big one.
 signal chosen(offer: Dictionary)
 signal folded_changed
@@ -88,6 +89,8 @@ func _ready() -> void:
 		add_child(c)
 		_cards.append(c)
 	_start = _button("b_start", UiKit.Kind.PRIMARY, "play_start")
+	# START draws only with the expanded posters, never behind QUESTS or in the folded bar.
+	_start.draw.connect(func() -> void: displayed.emit(offers))
 	_start.pressed.connect(func() -> void: started.emit(offers[pick]))
 	_fold = _arrow("play_fold")
 	_fold.pressed.connect(func() -> void: fold(not folded))

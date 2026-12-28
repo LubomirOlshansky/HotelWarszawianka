@@ -169,8 +169,9 @@ static func story_facts(defs: Array, clock: Array, intro: Dictionary, jobs := {}
 			continue
 		var id := str(d["id"])
 		var available := StoryArc.admits(id, intro, jobs) or StoryArc.admits(id, intro, jobs, true)
+		var progress: Callable = d.get("practice_progress", Callable())
 		out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "blurb": d.get("blurb", ["", ""]),
-				"hello": d.get("hello", ["", ""]), "colour": d.get("colour", Lines.STORY_COLOUR), "at": d.get("at", Vector2.INF),
+				"hello": d.get("hello", ["", ""]), "practice": progress.call() if progress.is_valid() else {}, "colour": d.get("colour", Lines.STORY_COLOUR), "at": d.get("at", Vector2.INF),
 				"map_at": d.get("map_at", Vector2.INF),
 				"future": not available, "played": is_done(intro, id), "can_call": available and (d.get("call", Callable()) as Callable).is_valid(),
 				"open": story_quests.open_at(d, float(clock[0]), int(clock[1])), "new": intro.has(NEW_KEY + id),
@@ -604,6 +605,13 @@ static func _stories(stories: Array, car: Vector2, tracked: String, jobs: Dictio
 				("%s · %s" % [when_v[1], far[1]]) if far[1] != "" else str(when_v[1])]
 		it["facts"] = [[words("f_with"), [str(who[0]), str(who[1])]], [words("f_when"), when_v],
 				[words("f_where"), far if far[1] != "" else words("v_no_start")]]
+		var practice: Dictionary = s.get("practice", {})
+		if not practice.is_empty():
+			it["practice"] = practice
+			it["sub"] = practice.get("next", practice["tally"])
+			it["facts"].append([words("f_drift_stars"), practice["tally"]])
+			if practice.has("next"):
+				it["facts"].append([words("f_drift_next"), practice["next"]])
 		var pickup := _far(car, s.get("map_at", Vector2.INF))
 		if pickup[1] != "":
 			it["facts"][2] = [words("f_call_pickup"), pickup]
@@ -649,7 +657,8 @@ static func _story(arc: Array, stories_items: Array, opening := {}) -> Array:
 		elif bool(r.get("skipped", false)):
 			state = words("v_arc_skipped")
 		it["done"] = bool(r.get("done", false))
-		it["new"] = bool(r.get("next", false))
+		it["next"] = bool(r.get("next", false))
+		it["new"] = it["next"]
 		it["sub"] = ["%s · %s" % [friend[0], state[0]], "%s · %s" % [friend[1], state[1]]]
 		var future: bool = not (bool(it["new"]) or bool(r.get("cleared", false)))
 		it["future"] = future
@@ -686,10 +695,12 @@ static func _story(arc: Array, stories_items: Array, opening := {}) -> Array:
 	return out
 
 
-## What the rally's row knows: whether a stage was ever finished (rally.gd KEEP holds its best times).
+## The rally owns how its stage versions and medal thresholds read a saved time.
 static func rally_facts(w: Node) -> Dictionary:
-	var kept: Variant = w.keep.get("rally", {}) if w != null else {}
-	return {"driven": kept is Dictionary and not (kept as Dictionary).is_empty()}
+	if w == null or not w.keep.has("rally"):
+		return {}
+	var rally: GDScript = load("res://scripts/rally.gd")
+	return rally.book_facts(w)
 
 
 ## One entry per kind of side job on offer now: its nearest place (or its request), its count.
@@ -721,8 +732,8 @@ static func _jobs(entries: Array, car: Vector2, tracked: String, jobs: Dictionar
 		it["played"] = 1.0 if n > 0 else (0.0 if n == 0 else 0.5)  # 0.5: no count of its own, so it can't be told (play_now.gd)
 		if g == "chairs":
 			it["played"] = 1.0 if int(chairs.get("races", 0)) > 0 else 0.0
-		elif g == "rally" and rally.has("driven"):
-			it["played"] = 1.0 if bool(rally["driven"]) else 0.0  # its best times tell it: a new rally goes before finished missions
+		elif g == "rally":
+			it["played"] = 1.0 if bool(rally.get("driven", false)) else 0.0
 		var place := [str(e["pl"]), str(e["en"])]
 		it["sub"] = far if far[1] != "" else words("v_on_request")
 		if n > 0:
@@ -737,8 +748,22 @@ static func _jobs(entries: Array, car: Vector2, tracked: String, jobs: Dictionar
 		it["buttons"] = _place_buttons(e, tracked, start_words)
 		if g == "chairs":
 			_chairs(it, chairs)
+		elif g == "rally":
+			_rally(it, rally.get("records", []))
 		out.append(it)
 	return out
+
+
+## Best times and medal gaps from the rally owner, one fact per recorded view.
+static func _rally(it: Dictionary, records: Array) -> void:
+	for r: Dictionary in records:
+		var value := fmt("v_rally_best", [r["time"]])
+		var next: Array = r["next"]
+		for i in next.size():
+			value[i] = "%s · %s" % [value[i], next[i]]
+		it["facts"].append([r["view"], value])
+		if r == records[0]:
+			it["sub"] = value
 
 
 ## PR 3b: the chair race's row's progress (chair_race.gd `facts_of`): the league open, races and wins, the
@@ -872,6 +897,7 @@ static func _rivals(chips: Array, final: Array, night: bool, entries: Array, car
 		if state != "locked":
 			var e := Lines.entry("rival_%d" % i, "rival", Lines.Line.CAR, who, who, Vector2.INF, RIVAL_COLOUR, Lines.RIVAL_CALL)
 			e["rung"] = i
+			it["ask_words"] = words("play_do_janusz") if i == 0 else fmt("play_do_rival", [str(r["short"])])
 			it["buttons"] = [{"key": "race", "words": fmt("b_race", [[str(r["short"]), str(r["short"])]]), "entry": e, "gold": state != "won"}]
 		out.append(it)
 	if final.size() == 2:

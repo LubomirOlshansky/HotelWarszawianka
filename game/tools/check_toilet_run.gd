@@ -96,6 +96,7 @@ func _run() -> void:
 	_load()
 	_open()
 	_coming_back()
+	_first_bend()
 	_end()
 	_road()
 	_endings()
@@ -347,6 +348,28 @@ func _row(what: String) -> float:
 		if str(r["what"]) == what:
 			return float(r["m"])
 	return INF
+
+
+## The approach warns before the cones steer the truck, and the first bend can lean without a spill.
+func _first_bend() -> void:
+	_start()
+	var m := _row("works")
+	var speed := func(_at: float) -> float: return 45.0
+	var lead := _q.road.lesson.x + 25.0
+	_along(25.0, lead - 2.0, speed, _q.road.lane)
+	_ok(_hud.status in _q._say("hint_first_bend") and is_zero_approx(_q.road.lane(lead - 2.0)),
+			"T8 the braking cue appears on the straight before the first bend")
+	_ok(absf(_q.road.lane(lead + 10.0)) < absf(_q.road.lane(lead + 35.0)), "T8 the first lane change is spread through a longer taper")
+	var m0 := _q._m
+	for i in 32:
+		_q.crew.balance.jolt(Vector3(23.0, 0.0, 0.0))
+		_q._m = m0
+		_q._process(DT)
+	_ok(_q.crew.balance.worst() > 0.6 and _q.falls == 0, "T8 the practice stretch can lean but does not spill")
+	_along(m + 34.0, m + 50.0, speed, _q.road.lane)
+	_ok(not _q._first_bend and _hud.status not in _q._say("hint_first_bend"), "T8 the warning and protection end before the next gate")
+	_hud.abort_pressed.emit()
+	_back("after the first bend")
 
 
 func _road() -> void:

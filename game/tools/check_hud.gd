@@ -2829,6 +2829,9 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	var middle: Vector2 = fm.centre
 	var tips: Variant = fm.hints
 	fm.first_choice()
+	if (fm._note.get_child(0).get_child(0) as Label).text not in ["Wybierz misję albo po prostu jedź. Kebabulo zadzwoni.",
+			"Pick a mission, or just drive. Kebabulo will call."]:
+		problems.append("%s: the first map does not promise Kebabulo's call" % where)
 	if not fm.centre.is_equal_approx(middle):
 		problems.append("%s: the first receipt pushes the map twice (%s to %s)" % [where, middle, fm.centre])
 	# Its line, the line's ✕ and the faces over it are in place at once, not only after the next tap (seen 2026-12-27).
@@ -2907,6 +2910,16 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 		problems.append("%s: no second offer with a place" % where)
 		return
 	fm._play._cards[at].pressed.emit()
+	var route := ["TRASA DO SPIRE", "ROUTE TO THE SPIRE"] if fm._play.chosen_offer()["id"] == "job_chairs" else ["POKAŻ TRASĘ", "SHOW ROUTE"]
+	for code: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(code)
+		fm._fit()
+		var button: Button = fm._play._start
+		var wide := button.get_theme_font("font").get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size("font_size")).x
+		if button.text != Lang.pick(route[0], route[1]) or wide + 8.0 * pt > button.size.x:
+			problems.append("%s: the route action is unclear or cut (%s)" % [where, button.text])
+	Lang.set_code(lang_was)
+	fm._fit()
 	var spot: Vector2 = fm.to_screen(fm._play.offers[at]["at"])
 	if fm._play.pick != at or spot.x > (fm.rects()["play_sheet"] as Rect2).position.x or spot.x < 0.0:
 		problems.append("%s: a tapped card did not show its place (%s)" % [where, spot])
@@ -2972,8 +2985,11 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	fm.close_screen()
 	# START: refused, the map stays and says why; else it closes with the offer.
 	var got: Array = []
+	var jumps: Array[Vector2] = []
 	var on_start := func(o: Dictionary) -> void: got.append(o["id"])
+	var on_jump := func(point: Vector2) -> void: jumps.append(point)
 	fm.play_started.connect(on_start)
+	fm.teleport.connect(on_jump)
 	fm.can_teleport = func() -> Array: return ["Nie teraz", "Not now"]
 	fm._play._start.pressed.emit()
 	rs = fm.rects()
@@ -2985,6 +3001,9 @@ func _check_play_now(hud: CanvasLayer, fm: Control, where: String, pt: float, sa
 	fm._play._start.pressed.emit()
 	if got != [fm._play.offers[at]["id"]] or fm.visible:
 		problems.append("%s: START gave %s, the map open: %s" % [where, got, fm.visible])
+	if not jumps.is_empty():
+		problems.append("%s: the route button emitted a map jump" % where)
+	fm.teleport.disconnect(on_jump)
 	fm.play_started.disconnect(on_start)
 	# Something runs: nothing on offer.
 	hud.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array())

@@ -11,10 +11,30 @@ const MapTrack := preload("res://scripts/map_track.gd")
 ## Joins the map's signals to the game (main.gd `_wire_full_map`, once).
 static func wire(m: Node) -> void:
 	m.hud.full_map.play_started.connect(func(o: Dictionary) -> void: go(m, o))
+	m.hud.full_map.posters.can_ask = _can_ask.bind(m)
+	m.activities.run_started.connect(m.hud.full_map.posters.running)
 	if m.play_stats != null:
 		m.hud.full_map.play_noted.connect(m.play_stats.play_now)
 	if m.garage != null:
 		m.hud.full_map.my_car_gift = m.garage.my_car_gift  # beside the posters too
+
+
+## A QUESTS button can exist before the driver, equipment or caller is available.
+static func _can_ask(e: Dictionary, m: Node) -> bool:
+	if e.has("rung"):
+		return m.rivals != null and m.rivals.can_post(e["rung"])
+	if e.get("action") != "story":
+		return true
+	if m.stories == null:
+		return false
+	var id := str(e["story"])
+	if id == "tajny":
+		return m.tajny != null and (m.tajny.active or m.stories.admitted(id, true)) and (not m.stories.opening_available.is_valid() or m.stories.opening_available.call())
+	var i: int = m.stories.find(id)
+	if i < 0:
+		return false
+	var ready: Callable = m.stories.defs[i].get("ready", Callable())
+	return not ready.is_valid() or bool(ready.call())
 
 
 ## The friend picked with START greets on arrival (main.gd `_build_stories`, once).

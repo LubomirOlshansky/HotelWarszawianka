@@ -254,6 +254,7 @@ var tabs: Array = []
 var _screen: QuestsScreen
 ## PLAY NOW down the map's right side (F 2026-12-25); `_play_folded` outlives a rebuild for a new language.
 var _play: PlayNowPanel
+var posters := PlayNow.Rotation.new()
 var _play_folded := false
 var _play_left := 0.0  # the posters' left end (px), folded too; the safe area's right end without them
 var _play_shown := false  # noted once an opening
@@ -608,6 +609,7 @@ func _build() -> void:
 	_play.pt = pt
 	_play.folded = _play_folded
 	_play.started.connect(_play_start)
+	_play.displayed.connect(posters.shown)
 	_play.chosen.connect(func(_o: Dictionary) -> void:
 		_fit()
 		var to := _play.place_of(_play.pick)
@@ -1016,6 +1018,7 @@ func open(at: Vector2, yaw: float) -> void:
 	_did_hold = false
 	_did_pin = false
 	_play_shown = false
+	posters.open(Time.get_ticks_msec())
 	_play.set_offers([] as Array[Dictionary], at)
 	_play.pick = 0
 	_screen.close()
@@ -1052,6 +1055,7 @@ func first_choice() -> void:
 func close() -> void:
 	if not visible:
 		return
+	posters.close(Time.get_ticks_msec())
 	visible = false
 	_touches.clear()
 	_hold_index = -1
@@ -1558,7 +1562,7 @@ func _rebuild() -> void:
 	if not _built:
 		return
 	var busy := not (book.get("now", {}) as Dictionary).is_empty() or not bool(book.get("play_now", false))
-	_play.set_offers(PlayNow.offers(tabs, car, busy), car)
+	_play.set_offers(PlayNow.offers(tabs, car, busy, posters, flying), car)
 	var n := QuestBook.new_count(book)
 	_badge.text = str(n)
 	if _badge.visible != (n > 0):
@@ -1784,6 +1788,7 @@ func _play_start(o: Dictionary) -> void:
 		_say(why)
 		return
 	print("full map: play now, start %s" % o["id"])
+	posters.started(o["id"])
 	play_noted.emit("start", o)
 	close()  # first, or the open map is "a card up" and the start refuses itself
 	play_started.emit(o)

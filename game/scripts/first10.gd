@@ -176,8 +176,7 @@ var _lesson_replaces_finger := false
 var _lesson_seen := false
 var _lesson_hold := 0.0
 var _lesson_done_left := 0.0
-var _lesson_steered_left := false
-var _lesson_steered_right := false
+var _lesson_steer_side := 0
 var _lesson_first_aim := Vector3.ZERO
 ## The side STEER teaches at a turn now (-1 left, 1 right, 0 none), and how long the wheel has been over.
 var _road_side := 0
@@ -1431,14 +1430,18 @@ func _steers() -> bool:
 ## Classic needs one real turn, left or right (UI critique 2026-12-21: both ways kept players in the step). Point and Fixed need two distinct requested headings.
 func _lesson_steer_changed(dt: float) -> bool:
 	if int(hud.scheme) == DriveControls.CLASSIC:
-		_lesson_steered_left = _lesson_steered_left or car.steer > DriveControls.STEER_DEAD
-		_lesson_steered_right = _lesson_steered_right or car.steer < -DriveControls.STEER_DEAD
-		if hud.has_method("set_lesson_sides"):
-			hud.set_lesson_sides(_lesson_steered_left, _lesson_steered_right)  # each side's chevron turns green
-		# At a turn only the turn's own side counts (car.steer is positive to the left).
-		if (absf(car.steer) if _road_side == 0 else -car.steer * _road_side) > DriveControls.STEER_DEAD:
-			_lesson_hold += dt
-		return _lesson_hold >= LESSON_STEER_HOLD
+		## car.steer is positive to the left; a new direction starts a new hold.
+		var side := -int(signf(car.steer)) if absf(car.steer) > DriveControls.STEER_DEAD else 0
+		if side != _lesson_steer_side or side == 0 or (_road_side != 0 and side != _road_side):
+			_lesson_hold = 0.0
+		_lesson_steer_side = side
+		if side == 0 or (_road_side != 0 and side != _road_side):
+			return false
+		_lesson_hold += dt
+		if _lesson_hold < LESSON_STEER_HOLD:
+			return false
+		hud.set_lesson_sides(side < 0, side > 0)
+		return true
 	var aim: Vector3 = car.target_dir
 	if aim == Vector3.ZERO:
 		return false
@@ -1476,8 +1479,7 @@ func _reset_lesson_step() -> void:
 	_lesson_seen = false
 	_lesson_hold = 0.0
 	_lesson_done_left = 0.0
-	_lesson_steered_left = false
-	_lesson_steered_right = false
+	_lesson_steer_side = 0
 	_lesson_first_aim = Vector3.ZERO
 	_road_side = 0
 

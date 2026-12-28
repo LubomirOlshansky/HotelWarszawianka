@@ -161,7 +161,7 @@ func _run() -> void:
 		_circles(s)
 		_driven(row)
 		_exits(row)
-		_street(row)
+		_street(row, s)
 	_bench.close()
 	print("check_rally: OK (%s)" % ", ".join(_notes) if _problems == 0 else "check_rally: %d problem(s)" % _problems)
 	quit(mini(_problems, 1))
@@ -554,7 +554,7 @@ func _straight_past(a: Node, id: String) -> void:
 
 # --- R6 ---------------------------------------------------------------------------------------
 
-func _street(row: Dictionary) -> void:
+func _street(row: Dictionary, course: RallyStage) -> void:
 	var id := str(row["id"])
 	var spot := Vector2(row["spot"][0], row["spot"][1])
 	var lane: Array = _graph.snap(spot, 12.0, Vector2.ZERO, true, true, true, true)
@@ -597,6 +597,10 @@ func _street(row: Dictionary) -> void:
 	Lang.set_code(was)
 	_expect(a.quest_entries().size() == 1 and _hud.markers.owned("rally").size() == 1 and _hud.markers.owned("closed_race").size() > 0, "R6 %s: no flag or no row beside the closed races" % id)
 	_hud.context_pressed.emit("rally_spot")
+	_expect((course.donuts[0].angle / TAU) < 1.25 and (course.donuts[1].angle / TAU) > 1.25
+			and "czerwona beczka raz, niebieska półtora" in _hud.body
+			and "once round red, one and a half round blue" in _hud.body_en,
+			"R6 the pre-start card teaches the two different barrel turns driven on Karowa")
 	_expect(a.phase == Rally.Phase.OFFER and b.idle() and _hud.card_is(a), "R6 %s: the button brings no card" % id)
 	_here[2] = true
 	a._process(DT)

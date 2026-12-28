@@ -16,6 +16,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_speaker_lift.gd -- --nosave
 const Access := preload("res://scripts/access.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const DialogueTable := preload("res://scripts/dialogue.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const GameCtx := preload("res://scripts/game_ctx.gd")
@@ -35,6 +36,12 @@ const SCRATCH := "user://check_speaker_lift.cfg"
 
 var _track: WeakRef    ## the last run's playing track
 var bad: Array[String] = []
+class Words extends Fakes.Dialogue:
+	func line(group: String, tag := "", prefer := false) -> Array:
+		super(group, tag, prefer)
+		return DialogueTable.words(group, tag)
+
+
 var _hud: Fakes.Hud
 var _wallet: Wallet
 var _dialogue: Fakes.Dialogue
@@ -180,7 +187,7 @@ func _make() -> void:
 	_hud = Fakes.Hud.new()
 	_wallet = Wallet.new()
 	_wallet.path = SCRATCH
-	_dialogue = Fakes.Dialogue.new()
+	_dialogue = Words.new()
 	_heli = Heli.new()
 	_heli.bounds = Rect2(-9000, -9000, 18000, 18000)
 	var map := Fakes.FlatMap.new()
@@ -340,8 +347,10 @@ func _after_scene(how: String) -> void:
 	_ok(not Sfx.ducked("scene"), "%s: the city stays silent" % how)
 
 
-## JESZCZE RAZ: a tap in time, then a skip; no money.
+## Replay scene: a tap in time, then a skip; no money or extra flight.
 func _scene_again() -> void:
+	_ok(_hud.button_words_en.has("REPLAY SCENE") and not _hud.button_words_en.has("FLY AGAIN"),
+			"a three-star run can replay the scene without suggesting another flight")
 	var zl := _wallet.zl
 	for way: String in ["tap", "skip"]:
 		_hud.press(1)
@@ -403,7 +412,17 @@ func _wild_run() -> void:
 		_lift.scene.by_hand = true
 		_lift.scene.step(1.0)
 		_lift.scene._pressed(false)
-	_hud.press(0)
+	var zl := _wallet.zl
+	var done := int(_wallet.jobs["speaker_lift"])
+	var serial := _lift.run_serial
+	_ok(_hud.button_words_en.has("FLY AGAIN") and "fly gently" in _hud.body_en and "sound check" in _hud.body_en,
+			"a one-star card names both missing stars and offers a new flight")
+	_hud.press(2)
+	_ok(_lift.stage == SpeakerLift.Stage.FLY and _lift.phase == Activity.Phase.RUN and _lift.run_serial == serial + 1
+			and _lift.last.is_empty() and not _lift.checked and _lift.has_target() and _heli.sling == 0.0,
+			"Fly again starts a fresh pickup through the activity")
+	_ok(_wallet.zl == zl and int(_wallet.jobs["speaker_lift"]) == done, "the retry does not pay until delivery")
+	_lift.drop(true)
 
 
 func _given_up() -> void:
