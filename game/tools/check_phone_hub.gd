@@ -823,13 +823,30 @@ func _food_search() -> void:
 		jobs._stands[1].open = true, CONNECT_ONE_SHOT)
 	(hub.find_child("take_glodno", true, false) as Button).pressed.emit()
 	_expect(main.quest_pin.is_empty() and hud.toasts == [stale, stale], "app revalidates the exact stand after close")
+	hub.open(Rules.model(phone.facts()))
+	phone._app("work")
+	var tour := Lines.entry("bus", "bus_tour", Lines.Line.CAR, "Wycieczka", "Tour", Vector2(200, 0), Color.GREEN)
+	tour["tour"] = true
+	hub.closed.connect(func() -> void: main.quest_pin = tour, CONNECT_ONE_SHOT)
+	(hub.find_child("take_glodno", true, false) as Button).pressed.emit()
+	_expect(main.quest_pin == tour, "a cached food TAKE leaves a newly booked tour pinned")
+	main.quest_pin = tour
+	hub.open(Rules.model(phone.facts()))
+	phone._app("work")
+	_expect(not phone._offers.has("glodno") and main.quest_pin == tour, "WORK offers no GŁODNO over a booked tour")
+	main.tracking._order_ms -= int((Lines.ORDER_HOLD + 1.0) * 1000.0)
+	phone._app("work")
+	_expect(phone._offers.has("glodno") and main.quest_pin == tour, "after the tour hold expires, WORK can replace its route")
+	hub.close()
+	hud.toasts.clear()
+	main.quest_pin = {}
 	jobs._stands[1].open = false
 	_expect(Rules.model(phone.facts()).next.is_empty(), "disconnected lane alone gives no home offer")
 	jobs._stands[1].open = true
 	hub.open(Rules.model(phone.facts()))
 	hub.closed.connect(func() -> void: jobs.rescue_busy = func() -> bool: return true, CONNECT_ONE_SHOT)
 	(hub.find_child("next", true, false) as Button).pressed.emit()
-	_expect(main.quest_pin.is_empty() and hud.toasts == [stale, stale, stale] and Rules.model(phone.facts()).next.is_empty(),
+	_expect(main.quest_pin.is_empty() and hud.toasts == [stale] and Rules.model(phone.facts()).next.is_empty(),
 			"a rescue taking the slot blocks both a cached pickup and a new one")
 	hub.close()
 	garage.free()

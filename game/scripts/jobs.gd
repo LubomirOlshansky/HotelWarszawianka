@@ -1041,9 +1041,9 @@ func _free() -> bool:
 		return false
 	if others_busy.is_valid() and idle() and bool(others_busy.call()):
 		return false  # story_quests.gd: a questline (boat race, rave...) is on
-	if idle() and (bool(road_held.call()) or (chosen_pin.is_valid() and bool(chosen_pin.call().get("taken", false)))) \
+	if idle() and (bool(order_holds_offers.call()) or (chosen_pin.is_valid() and bool(chosen_pin.call().get("taken", false)))) \
 			and _held_place().is_empty():
-		return false  # on the way to a start the player asked for (a rival's ring)
+		return false  # the player is on the way to reserved work or a chosen start
 	if rides != null and rides.busy():
 		return false  # loop 2d-1: one activity at a time
 	if trend != null and trend.busy():

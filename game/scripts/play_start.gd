@@ -5,6 +5,7 @@ extends RefCounted
 ## Statics over main.gd (`m`), which owns the quest pin.
 
 const Messages := preload("res://scripts/messages.gd")
+const MapTrack := preload("res://scripts/map_track.gd")
 
 
 ## Joins the map's signals to the game (main.gd `_wire_full_map`, once).
@@ -52,11 +53,9 @@ static func go(m: Node, o: Dictionary) -> void:
 		else:
 			m._on_quest_picked(o["ask"])
 		return
-	var way := e.duplicate()
-	way["taken"] = true  # not only shown on the map: its line has a ✕, and other offers wait
-	if str(e["group"]) == "story" and str(e["id"]).begins_with("start_"):
-		way["start_story"] = str(e["id"]).trim_prefix("start_")
-	m._on_quest_picked(way)
+	if m.jobs != null and str(e["group"]) in ["kebab", "sloik"]:
+		m.jobs.warm(e["at"])
+	m._on_quest_picked(MapTrack.start_pin(e))
 	print("play now: %s, the way to %s" % [o["id"], e["at"]])
 
 

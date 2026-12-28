@@ -361,9 +361,7 @@ func _idle_tick(dt: float) -> void:
 		for t: Dictionary in tours:
 			if p.distance_to(t["at"]) < SPOT_SEEN:
 				near = t
-	# While the player is on something else its target stands alone in the street, unless this stop is that target.
-	var focus: Variant = hud.get("quest_on")
-	if not near.is_empty() and focus is Callable and (focus as Callable).is_valid() and bool((focus as Callable).call()):
+	if not near.is_empty() and circle_hidden(near["at"]):
 		near = {}
 	if near != _spot:
 		_show_spot(near)

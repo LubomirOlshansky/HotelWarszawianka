@@ -49,15 +49,14 @@ func aim(at: Vector2, group := "") -> void:
 
 
 ## The player asked for the start at `at`.
-func chosen(at: Vector2) -> bool:
-	return _aim.is_finite() and _aim.distance_to(at) < SAME
+func chosen(at: Vector2, group := "") -> bool:
+	return _aim.is_finite() and _aim.distance_to(at) < SAME and (_aim_group == "" or group == "" or _aim_group == group)
 
 
 ## The car at `p` arrives at the start the player asked for, and that is not `at`: nobody else walks up now (a friend by the
 ## station took the car from the jars it came for, 2026-12-27). A friend's start can also share a circle's point.
 func elsewhere(at: Vector2, p: Vector2, group := "") -> bool:
-	return _aim.is_finite() and p.distance_to(_aim) <= GONE \
-			and (not chosen(at) or (_aim_group != "" and group != "" and _aim_group != group))
+	return _aim.is_finite() and p.distance_to(_aim) <= GONE and not chosen(at, group)
 
 
 ## The start at `at` was not offered to a passing car lately.
