@@ -1436,6 +1436,7 @@ func _run() -> void:
 	_check_kit_font()
 	_check_android_points()
 	_check_feedback_lines()
+	_check_flight_status()
 	_check_quest_mark()
 	_check_full_quest_mark()
 	_check_quiet_driving()
@@ -4142,6 +4143,32 @@ func _check_feedback_lines() -> void:
 					problems.append("%s:%d takes %d rows on a small phone: %s" % [file, i + 1, para.get_line_count(), text])
 	if read < 100:
 		problems.append("the feedback lines were not found (%d read)" % read)
+
+
+## A driving caption can take the shared message slot while the pilot still has a move to make.
+func _check_flight_status() -> void:
+	var hud := Hud.new()
+	root.add_child(hud)
+	var flight := preload("res://scripts/activity.gd").new()
+	flight.hud = hud
+	flight.phase = flight.Phase.RUN
+	hud.set_flying(true)
+	hud.messages.set_opening_phase("guided")
+	hud.messages.decision_up = func() -> bool: return true
+	hud.messages.tick(0.0, Messages.QUEST, 0.0)
+	if hud.messages.status_instruction_ok():
+		problems.append("flight: the setup did not suppress ordinary status hints")
+	var old := Lang.code
+	for code: String in ["pl", "en"]:
+		Lang.set_code(code)
+		flight.flight_status(["Oskar", "Oskar"], "", "30 m", ["Wznieś się ▲", "Climb ▲"])
+		hud.panel_rects()
+		if not hud.status_rect().has_area() or hud._status_title.text != "Oskar" \
+				or hud._status_tip.text != Lang.pick("Wznieś się ▲", "Climb ▲") or not hud._status_tip.visible:
+			problems.append("flight: next action and title must both survive competing captions (%s)" % code)
+	Lang.set_code(old)
+	flight.free()
+	hud.free()
 
 
 func _check_message_line(hud: CanvasLayer, tag: String) -> void:

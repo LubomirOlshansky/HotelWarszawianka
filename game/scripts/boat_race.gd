@@ -608,6 +608,11 @@ func target_arrow() -> bool:
 	return not boating()
 
 
+## The player can take the helicopter as far as the marina, even though boarding is on the ground.
+func flies_to_target() -> bool:
+	return stage == Stage.TO_PIER or super()
+
+
 ## No stop assist at the pontoon's ring (there was none before the kit).
 func stop_spot() -> Vector3:
 	return Vector3.INF
@@ -901,10 +906,14 @@ func _pier_tick() -> void:
 	var v: Array = vehicle.call()
 	var p: Vector3 = v[0]
 	var d := Vector2(p.x, p.z).distance_to(CAR_SPOT)
-	if not bool(v[2]) and d < ARRIVE and float(v[1]) < 12.0:
+	var flying := bool(v[2])
+	if not flying and d < ARRIVE and float(v[1]) < 12.0:
 		_board()
 	elif _stage_t > PLAY_LIMIT:
 		drop(false)
+	elif flying or _status_up:
+		flight_status(QuestBook.words("flight_marina"), "", "%d m" % roundi(d),
+				QuestBook.words("flight_marina_land" if flying else "flight_marina_drive"))
 
 
 ## The car stays on the bank; the boats go on the grid.
