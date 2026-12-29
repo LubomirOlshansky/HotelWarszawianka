@@ -838,7 +838,6 @@ func _ready() -> void:
 	_guide_start()  # the first-10 polish: a guided run starts facing the first stand
 	var no_map := _missing_map()
 	if no_map != "":
-		# A fresh clone builds the untracked sectors with tools/setup_map.sh.
 		push_error(no_map)
 		get_tree().quit(1)
 		return
@@ -2315,7 +2314,6 @@ func _govern() -> void:
 	if was_wide != _wide or line != "":
 		_apply_extras()
 	_keep.frame(self, governor.sample_ms * 0.001, fcam.eyed() and _camera_source != "player" and not _view_lent)
-	# With --governor=log the tally's minutes (counted at Auto only, governor.track).
 	if governor.minute_line != "":
 		if flags._governor_log:
 			print("governor %s · at %.1f s" % [governor.minute_line, now - _stress_t0 / 1000.0])
@@ -6002,9 +6000,7 @@ func _process(dt: float) -> void:
 	if play_stats != null and (last_camera != _camera_name or last_owner != _camera_source or last_lean != eyes.lean_active()):
 		play_stats.camera_cut()
 	_rotor_wash()
-	if map != null:
-		map.lens_benches(cam.global_position, float(Tiers.value(quality, "lens_benches", 0.0)) if _street_style else 0.0)
-		map.update_fine(cam.size)
+	if map != null: map.lens_benches(cam.global_position, float(Tiers.value(quality, "lens_benches", 0.0)) if _street_style else 0.0); map.update_fine(cam.size)
 	hud.set_car_marker(eyes.spot(cam, pos + Vector3(0, 4.5 if flying else 2.0, 0)) * float(view.stretch_shrink), cam.size > 55.0 and not eyes.on)
 
 	frame += 1
