@@ -732,6 +732,8 @@ static func _jobs(entries: Array, car: Vector2, tracked: String, jobs: Dictionar
 		it["played"] = 1.0 if n > 0 else (0.0 if n == 0 else 0.5)  # 0.5: no count of its own, so it can't be told (play_now.gd)
 		if g == "chairs":
 			it["played"] = 1.0 if int(chairs.get("races", 0)) > 0 else 0.0
+		elif g == "closed_race" and e.has("played"):
+			it["played"] = float(e["played"])
 		elif g == "rally":
 			it["played"] = 1.0 if bool(rally.get("driven", false)) else 0.0
 		var place := [str(e["pl"]), str(e["en"])]
