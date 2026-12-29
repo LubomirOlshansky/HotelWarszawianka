@@ -407,7 +407,102 @@ func _shared_shot() -> void:
 	_expect(not FollowCamera.is_shared(false, 1.0) and FollowCamera.is_shared(true, 1.0), "the plain drive keeps the player's zoom, the bike doesn't")
 
 
+## Drive the real springs at physics rate, including a brake, a bend and one kerb.
+class MountCar extends Car:
+	var ticks := 0
+
+	func _physics_process(dt: float) -> void:
+		ticks += 1
+		forward_speed = 18.0
+		yaw_rate = 0.7 if ticks >= 30 and ticks < 75 else 0.0
+		rotate_y(yaw_rate * dt)
+		position -= basis.z * forward_speed * dt
+		position.y = 0.12 * sin(ticks * 0.1)
+		nose_load = 0.8 if ticks >= 50 and ticks < 70 else 0.0
+		_body_spring(forward_speed, dt)
+		if ticks == 90:
+			_bounce = KERB_BOUNCE
+		_feel_kerbs(dt)
+
+
+func _check_mount() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(640, 360)
+	vp.own_world_3d = true
+	root.add_child(vp)
+	var car := MountCar.new()
+	car.collision_mask = 0
+	var cam := Camera3D.new()
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var sun := DirectionalLight3D.new()
+	for n: Node in [car, cam, sun]:
+		vp.add_child(n)
+	var eyes := EyeView.new()
+	var chase := EyeView.new()
+	var trail := FollowCamera.new()
+	trail.set_mode(trail.VIEW_HIGH, trail.VIEW_NORMAL)
+	var f := FollowCamera.new()
+	f.set_mode(f.VIEW_CABIN, f.VIEW_NORMAL)
+	var error := 0.0
+	var lean := 0.0
+	var pixels := 0.0
+	var body_error := 0.0
+	var lag := 0.0
+	var behind := 0.0
+	var count := 0
+	var yaw_step := 0.0
+	var last_yaw := 0.0
+	var eye_body := 0.0
+	while car.ticks < 125:
+		await process_frame
+		var dt := cam.get_process_delta_time()
+		var chassis := car.get_global_transform_interpolated()
+		var body := car.inside().get_global_transform_interpolated()
+		eyes.release(cam, sun, true)
+		eyes.drive(f, cam, sun, car, Tiers.LOW, dt, null, null)
+		# The interpolation getter starts its own history even on a render-driven
+		# node. Only sample that history when interpolation is actually enabled.
+		var mesh := eyes._cabin._shell
+		var shell := mesh.get_global_transform_interpolated() if mesh.is_physics_interpolated_and_enabled() else mesh.global_transform
+		if car.ticks < 12:
+			continue
+		var seat := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-EyeView.CABIN_DOWN)), eyes._cabin.eye)
+		var target := shell * seat
+		var picture := cam.global_transform
+		error = maxf(error, target.origin.distance_to(picture.origin))
+		lean = maxf(lean, rad_to_deg(target.basis.y.angle_to(picture.basis.y)))
+		body_error = maxf(body_error, body.origin.distance_to(shell.origin))
+		lean = maxf(lean, rad_to_deg(target.basis.z.angle_to(picture.basis.z)))
+		# A point fixed to the shell half a metre straight ahead must stay centred,
+		# even at low internal resolution and while the field of view changes.
+		var marker := target * Vector3(0, 0, -0.5)
+		pixels = maxf(pixels, cam.unproject_position(marker).distance_to(Vector2(vp.size) * 0.5))
+		lag = maxf(lag, car.global_position.distance_to(chassis.origin))
+		eye_body = maxf(eye_body, picture.origin.distance_to(body * eyes._cabin.eye))
+		eyes.release(cam, sun, true)
+		chase.drive(trail, cam, sun, car, Tiers.LOW, dt, null, null)
+		var high := cam.global_transform
+		var away := Vector3(high.basis.z.x, 0, high.basis.z.z).normalized()
+		var offset := high.origin - chassis.origin - away * EyeView.HIGH_BACK
+		behind = maxf(behind, Vector2(offset.x, offset.z).length())
+		yaw_step = maxf(yaw_step, absf(trail.street_yaw - last_yaw))
+		last_yaw = trail.street_yaw
+		chase.release(cam, sun)
+		count += 1
+	print("mount %d frames: eye-shell %.4f mm %.4f deg %.4f px, shell-body %.4f mm, eye-body %.4f mm, raw-car %.4f mm, Behind XZ %.4f mm yaw step %.4f deg" % [
+			count, error * 1000, lean, pixels, body_error * 1000, eye_body * 1000, lag * 1000, behind * 1000, yaw_step])
+	_expect(count > 0 and lag > 0.001, "mount: test needs physics interpolation and a moving car")
+	_expect(body_error < 0.0005 and eye_body < 0.0005, "mount: cabin and eyes must follow the sprung body")
+	_expect(error < 0.0005 and lean < 0.01 and pixels < 0.5, "mount: camera moved relative to cabin")
+	_expect(behind < 0.0005, "mount: chase fell behind interpolated car")
+	vp.free()
+
+
 func _finish(size: float) -> void:
+	await _check_mount()
+	if "--mount-only" in OS.get_cmdline_user_args():
+		quit(0 if _problems == 0 else 1)
+		return
 	_shared_shot()
 	await _cancel_look()
 	await _street_views()

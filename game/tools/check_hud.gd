@@ -1768,6 +1768,9 @@ func _check_view_hint(hud: Hud) -> void:
 			var label := hud._view_label.get_global_rect()
 			var close := hud._view_close.get_global_rect()
 			var context := "%s %s x%.2f" % [hud.safe_rect().size, code, scale]
+			if plate.position.y < hud._view_button.get_rect().end.y or plate.intersects(hud._minimap.get_rect()) \
+					or (hud._zoom_in_button.visible and plate.intersects(hud._zoom_in_button.get_rect())):
+				problems.append("view hint %s: misplaced below camera %s" % [context, plate])
 			if label.intersects(close):
 				problems.append("view hint %s: close %s covers text %s" % [context, close, label])
 			if not hud._view_label.is_visible_in_tree() or not hud._view_close.is_visible_in_tree() \
@@ -1825,7 +1828,7 @@ func _check_quiet_hud(hud: Hud) -> void:
 	hud._relayout()
 	var camera := hud._view_button.get_global_rect()
 	_round_hit(hud._view_button, hud.pt)
-	_gap(hud._minimap, hud._view_button, hud.pt)
+	_gap(hud._speed, hud._view_button, hud.pt)
 	_gap(hud._view_button, hud._zoom_in_button, hud.pt)
 	var taps := [0]
 	var count := func() -> void: taps[0] += 1
@@ -1875,6 +1878,38 @@ func _check_quiet_hud(hud: Hud) -> void:
 	hud.set_flying(false)
 	hud.set_zoom_known(false)
 	hud.open_radio()
+	hud._relayout()
+	_check_view_row(hud)
+
+
+func _check_view_row(hud: Hud) -> void:
+	var old_scale := Access.text_scale
+	var old_lang := Lang.code
+	for scale: float in [1.0, Access.LARGE_TEXT]:
+		Access.text_scale = scale
+		hud.apply_text_scale()
+		for code in [Lang.PL, Lang.EN]:
+			Lang.set_code(code)
+			hud.show_pill("POMOC DROGOWA", "tow truck", "unstuck")
+			hud.set_speed(0)
+			hud._layout()
+			var camera := hud._view_button.get_global_rect()
+			for speed in [9, 99, 188, 288]:
+				hud.set_speed(speed)
+				hud._layout()
+				if camera != hud._view_button.get_global_rect() or not hud._skip_button.visible:
+					problems.append("speed moved the view button or hid skip at %d km/h" % speed)
+				_gap(hud._speed, hud._view_button, hud.pt)
+				_gap(hud._view_button, hud._pill, hud.pt)
+				_gap(hud._pill, hud._radio_button, hud.pt)
+			hud.hide_pill()
+			hud._layout()
+			if not hud._station.visible:
+				problems.append("the station name did not return after the mission action")
+	hud.set_speed(0)
+	Lang.set_code(old_lang)
+	Access.text_scale = old_scale
+	hud.apply_text_scale()
 	hud._relayout()
 
 
@@ -5271,6 +5306,13 @@ func _check_state(hud: CanvasLayer, bubbles: Control, where: String) -> void:
 	for k in targets:
 		_check_touch("%s %s" % [where, k], targets[k], pt, safe)
 	var rects: Dictionary = hud.named_rects()
+	if hud._view_allowed and not hud.flying and not hud.race_view:
+		var camera: Rect2 = hud._view_button.get_global_rect()
+		if not hud._view_button.is_visible_in_tree() or not is_equal_approx(camera.position.y, hud._gear.position.y):
+			problems.append("%s: missing top-row camera" % where)
+		for other: Control in [hud._phone_button, hud._speed, hud._pill, hud._radio_button, hud._skip_button, hud._status]:
+			if other.visible and camera.intersects(other.get_global_rect()):
+				problems.append("%s: camera overlaps %s" % [where, other.name])
 	if hud.touch_off:
 		# Desktop: --no-touch: no pedal, brake or climb pad to press, none taking room.
 		for k in targets.keys() + rects.keys():

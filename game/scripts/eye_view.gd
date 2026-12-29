@@ -444,7 +444,7 @@ func _place_inside(cam: Camera3D, car: Node3D, fast: float, dt := 0.0, quality :
 	_show_seat(car, quality, dt)
 	cam.near = 0.06
 	cam.fov = lerpf(CABIN_FOV.x, CABIN_FOV.y, fast)
-	cam.global_transform = _seat(car)
+	cam.global_transform = _seat()
 
 
 func _fit_seat(car: Node3D, quality: int) -> void:
@@ -453,12 +453,19 @@ func _fit_seat(car: Node3D, quality: int) -> void:
 			_leave_seat()
 			_cabin.queue_free()
 		_cabin = Cabin.new()
+		# The shell, wheel and instruments are placed at render rate like the camera.
+		# Keep the car as lifetime owner without interpolating this pose a second time.
+		_cabin.top_level = true
+		_cabin.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		_car = car
 		_inside = car.inside()
 		_cabin.hide()
 		_inside.add_child(_cabin)
 		car.relocated.connect(_cabin.reset_motion)
 	_cabin.fit(car.model, car.paint, car.stripe, car.dashboard_boar, Cabin.detailed(quality))
+	# Sample the whole sprung body. Its local pose alone is the latest physics
+	# tick, up to a full kerb bounce ahead of the interpolated chassis.
+	_cabin.global_transform = _inside.get_global_transform_interpolated()
 
 
 func _show_seat(car: Node3D, quality: int, dt: float) -> void:
@@ -470,9 +477,8 @@ func _show_seat(car: Node3D, quality: int, dt: float) -> void:
 
 
 ## The seat is the body's: it leans and dips with it.
-func _seat(car: Node3D) -> Transform3D:
-	var xf := car.get_global_transform_interpolated() * _inside.transform
-	return xf * Transform3D(Basis.from_euler(Vector3(deg_to_rad(-CABIN_DOWN), 0.0, 0.0)), _cabin.eye)
+func _seat() -> Transform3D:
+	return _cabin.global_transform * Transform3D(Basis.from_euler(Vector3(deg_to_rad(-CABIN_DOWN), 0.0, 0.0)), _cabin.eye)
 
 
 ## Both ends are poses, never extra viewports. Ask for just the destination
@@ -495,7 +501,7 @@ func switch_view(f: FollowCamera, cam: Camera3D, sun: DirectionalLight3D, car: N
 	var seat := Transform3D.IDENTITY
 	if maxf(f.travel, f.destination) > f.BEHIND:
 		_fit_seat(car, quality)
-		seat = _seat(car)
+		seat = _seat()
 	var ready := true
 	if stream != null:
 		if f.destination > 0.0:
@@ -647,7 +653,7 @@ func drive(f: FollowCamera, cam: Camera3D, sun: DirectionalLight3D, car: Node3D,
 		quality: int, dt: float, map: Object, stream: Node) -> void:
 	if f.switching and car.model != f.origin_model:
 		f.cancel()
-	var heading := rad_to_deg(car.rotation.y)
+	var heading := rad_to_deg(car.get_global_transform_interpolated().basis.get_euler().y)
 	if f.street_yaw == INF or (not f.switching and f.mode == FollowCamera.VIEW_CABIN):
 		f.street_yaw = heading
 		_street_turn = 0.0

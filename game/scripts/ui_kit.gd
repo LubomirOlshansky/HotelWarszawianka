@@ -317,7 +317,7 @@ const MARKS := {
 	"back": '<path d="M15.5 5l-7 7 7 7" stroke-linejoin="round"/>',
 	"close": '<path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/>',
 	"plus": '<path d="M5 12h14M12 5v14"/>',
-	"camera": '<path fill-rule="evenodd" d="M3 6h4l2-3h6l2 3h4q2 0 2 2v11q0 2-2 2H3q-2 0-2-2V8q0-2 2-2M7 13a5 5 0 1 0 10 0a5 5 0 1 0-10 0"/><circle cx="12" cy="13" r="3"/>',
+	"camera": '<path fill-rule="evenodd" d="M3 5H7L9 2H15L17 5H21Q23 5 23 7V19Q23 21 21 21H3Q1 21 1 19V7Q1 5 3 5M3 7V19H21V7Z"/><path d="M5 12Q7 6 15 9L17 7V12H12L13.6 10.5Q9 9 5 12M19 14Q17 20 9 17L7 19V14H12L10.4 15.5Q15 17 19 14"/>',
 	"above": '<path fill-rule="evenodd" d="M6 5q0-4 4-4h4q4 0 4 4v14q0 4-4 4h-4q-4 0-4-4zM7 5h10l-1 4H8zm1 10h8l1 4H7z"/>',
 	"behind": '<path fill-rule="evenodd" d="M2 11l3-7h14l3 7v10h-4v-2H6v2H2zM5 10h14l-2-4H7zm0 3v2h4v-2zm10 0v2h4v-2z"/>',
 	"seat": '<circle cx="12" cy="12" r="9" fill="none" stroke="white" stroke-width="3"/><path d="M3 10h18v2l-7 3-1 6h-2l-1-6-7-3z"/>',
