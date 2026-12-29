@@ -45,7 +45,8 @@ extends SceneTree
 ## --part=K/N the Kth of N shares of them (verify.sh's through-1 to through-4).
 ##   godot --headless --path game --script res://tools/check_colliders.gd [-- --all --through --part=K/N --sectors=i,j;i,j
 ##       --verbose --review=DIR --prebuilt]
-## --prebuilt runs the local landmark sweeps on the saved sectors too.
+## The Hotel Warszawa sweep includes its saved sector when available. --prebuilt requires saved
+## sectors for all the local landmark sweeps.
 ## --review=DIR writes pockets.tsv (every pocket wall: sector, x, z, kind, length, ends' gaps,
 ## verdict), findings.tsv (every finding, allowed or not) and through.tsv (kind T's in the known list's
 ## columns) there.
@@ -328,12 +329,13 @@ func _check_landmark_sweeps(sector: Node3D, key: Vector2i) -> void:
 	if key not in [WKD_OCHOTA_SECTOR, RESORT_SECTOR, KRT_SECTOR, VARSO_SECTOR, PATTON_SECTOR, RINK_SECTOR, ANNEX_SECTOR, GIELDA_SECTOR, TARGOWA_SECTOR, MURANOW_SECTOR, FLORIAN_SECTOR, WIDOK_SECTOR, LESZCZYNSKA_SECTOR, HOTEL_SECTOR]:
 		return
 	_landmark_sweeps(sector, key, "runtime")
-	if not test_prebuilt:
+	if not test_prebuilt and key != HOTEL_SECTOR:
 		return
 	var path := MapBuilder.SECTOR_DIR + MapBuilder.sector_name(key) + ".scn"
 	var scene := load(path) as PackedScene if ResourceLoader.exists(path) else null
 	if scene == null:
-		problems.append("%s: no prebuilt sector for landmark sweeps (tools/setup_map.sh)" % key)
+		if test_prebuilt:
+			problems.append("%s: no prebuilt sector for landmark sweeps (tools/setup_map.sh)" % key)
 		return
 	var saved := scene.instantiate() as Node3D
 	_landmark_sweeps(saved, key, "prebuilt")

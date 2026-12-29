@@ -334,14 +334,19 @@ func layout() -> Dictionary:
 	return _layout
 
 
-## Handles the camera and pause buttons (press, release inside). Returns true when it used the
-## event, so the caller feeds controls.gd only with the rest.
+## Handles HUD button touches and clicks. Returns true when it used the event, so the caller
+## feeds controls.gd only with the rest.
 func handle_event(event: InputEvent) -> bool:
 	var index: int = -2
 	var pos: Vector2 = Vector2.ZERO
 	var down: bool = false
 	if event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
+		if st.canceled:
+			if st.index != _tool_index:
+				return false
+			let_go()
+			return true
 		index = st.index
 		pos = st.position
 		down = st.pressed
@@ -411,7 +416,7 @@ func set_lesson(text: String, step: int, total: int, gesture: Dictionary, skip_w
 	set_process(true)
 
 
-## Forgets a finger on the camera or pause button (pause, lost focus, a new match).
+## Clears a held HUD button when its touch is canceled or play is interrupted.
 func let_go() -> void:
 	_tool_down = &""
 	_tool_index = -2

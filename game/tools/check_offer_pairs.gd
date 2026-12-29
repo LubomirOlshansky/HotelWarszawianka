@@ -29,7 +29,8 @@ extends SceneTree
 ## Run, one part at a time (each about four minutes, so CI runs them side by side):
 ##   godot --headless --path game --fixed-fps 30 --script res://tools/check_offer_pairs.gd
 ##       -- --nosave --notitle --prebuilt --pairs-part=runs|moments [--pairs-row=NAME] [--pairs-log]
-## Use `--pairs-part=starts` to exercise only the reserved bus, counter and rival arrivals.
+## Use `--pairs-part=starts` for just the reserved bus, counter and rival arrivals after the handoff.
+## Use `--pairs-part=handoff` for the restored boar offer alone, without loading the city.
 
 const Activity := preload("res://scripts/activity.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
@@ -45,6 +46,10 @@ const BoarRush := preload("res://scripts/boar_rush.gd")
 const StartCircle := preload("res://scripts/start_circle.gd")
 const QuestLines := preload("res://scripts/quest_lines.gd")
 const Napkin := preload("res://scripts/napkin.gd")
+const First10 := preload("res://scripts/first10.gd")
+const Wallet := preload("res://scripts/wallet.gd")
+const Main := preload("res://scripts/main.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const PlayNow := preload("res://scripts/play_now.gd")
 const PlayStart := preload("res://scripts/play_start.gd")
 
@@ -93,6 +98,12 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	await process_frame
+	_restored_boar_offer()
+	if part == "handoff":
+		print("offer_pairs: OK" if fails == 0 else "offer_pairs: %d FAILED" % fails)
+		quit(0 if fails == 0 else 1)
+		return
 	g = (load("res://main.tscn") as PackedScene).instantiate()
 	root.add_child(g)
 	current_scene = g
@@ -155,6 +166,51 @@ func _matrix() -> void:
 		await _rows()
 	if part != "runs":
 		await _moments()
+
+
+func _restored_boar_offer() -> void:
+	var game := Main.new()
+	var rig := Node3D.new()
+	root.add_child(rig)
+	game.hud = Main.Hud.new()
+	game.map = Fakes.FlatMap.new()
+	game.car = Main.Car.new()
+	game.heli = Main.Heli.new()
+	for node: Node in [game.hud, game.map, game.car, game.heli]:
+		rig.add_child(node)
+	var boars := BoarRush.new()
+	var w := Wallet.new()
+	w.persistent = false
+	w.intro = {Wallet.LEGACY_FLIGHT: 1, Wallet.DELIVERY_CHOICE_KEY: First10.DeliveryPick.STORY,
+			StoryArc.TAJNY_KEY: StoryArc.TAJNY_DONE}
+	game.wallet = w
+	boars.wallet = w
+	boars.hud = game.hud
+	game.activities.world_free = func() -> bool: return true
+	game.activities.add(boars)
+	var guide := First10.new()
+	guide.wallet = w
+	guide._running = true
+	guide._boars = boars
+	game.hud.set_vehicle_shown(true)
+	guide._delivery_tick()
+	cells += 1
+	if not game.hud.card_is(boars) or boars.phase != Activity.Phase.OFFER:
+		_fail("restored boar offer", "the saved handoff did not show the boar offer")
+	else:
+		game._toggle_vehicle()
+		if game.flying:
+			_fail("restored boar offer", "HELI took off while the car hunt was on offer")
+		boars.card_pressed(1)
+		if not game.flying:
+			game._toggle_vehicle()
+			if not game.flying:
+				_fail("restored boar offer", "HELI stayed locked after declining the offer")
+	guide.free()
+	boars.free()
+	w.free()
+	game.free()
+	rig.free()
 
 
 func _reserved_starts() -> void:

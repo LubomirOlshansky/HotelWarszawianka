@@ -192,10 +192,18 @@ func best(above: bool) -> float:
 static func _record_time(w: Node, id: String, version: int, above: bool) -> float:
 	var kept: Variant = w.keep.get(KEEP, {}) if w != null else {}
 	var row: Variant = kept.get(id, {}) if kept is Dictionary else {}
-	if not row is Dictionary or int(row.get("v", 0)) != version:
+	if not row is Dictionary or not _current_record(row, version):
 		return INF
-	var t := float(row.get("above" if above else "behind", INF))
+	var value: Variant = row.get("above" if above else "behind")
+	if not (value is int or value is float):
+		return INF
+	var t := float(value)
 	return t if t > 0.0 and is_finite(t) else INF
+
+
+static func _current_record(row: Dictionary, version: int) -> bool:
+	var saved_version: Variant = row.get("v")
+	return (saved_version is int or saved_version is float) and saved_version == version
 
 
 ## Karowa's current stage records for QUESTS, with the target for each view's next medal.
@@ -243,8 +251,9 @@ func _keep_best(t: float) -> void:
 		return
 	var kept: Dictionary = (wallet.keep.get(KEEP, {}) as Dictionary).duplicate(true) if wallet.keep.get(KEEP, {}) is Dictionary else {}
 	var row: Dictionary = kept.get(_course_id, {}) if kept.get(_course_id, {}) is Dictionary else {}
-	if int(row.get("v", 0)) != _version():
-		row = {"v": _version()}
+	var version := _version()
+	if not _current_record(row, version):
+		row = {"v": version}
 	row["above" if _from_above else "behind"] = t
 	kept[_course_id] = row
 	wallet.keep_set(KEEP, kept)

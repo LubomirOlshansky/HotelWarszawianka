@@ -14,8 +14,6 @@ extends "res://scripts/landmarks/shared.gd"
 ## Behind it a U of 25 m wings round a low glass-roofed hall. Local frame: u along the front
 ## (north, towards Świętokrzyska), v out of the front (east, onto the square); the shaft's front
 ## is v = 0, the outline's parts (centrum.json) give every rectangle below.
-const HW_O := Vector2(-770.5, -190.0)
-const HW_A := Vector2(-0.33035, -0.94386)   # along the front, south to north
 const HW_SHAFT := Rect2(-10.5, -15.6, 21.7, 15.6)   # u0, v0, width, depth (part 3482)
 const HW_CROWN := Rect2(-8.0, -14.4, 17.2, 13.0)    # the set-back crown box (part 3483)
 const HW_WING_N := Rect2(11.2, -5.5, 6.1, 6.4)      # the front wings (parts 11860, 11865)
@@ -24,9 +22,6 @@ const HW_COURT := Rect2(-8.6, -47.4, 11.8, 31.8)    # the glass-roofed court in 
 const HW_COURT_ROOF := 21.0  # its glass, 4 m under the wings' roofs
 const HW_BARREL := Rect2(5.4, -43.6, 7.8, 27.2)     # the curved glass roof over the north wing
 const HW_GF_FACE := 0.6                              # how far the ground floor's stone stands before the shaft
-const HW_PORCH := Vector2(-4.35, 5.05)               # the porch, u from and to
-const HW_PORCH_DEPTH := 2.2
-const HW_PORCH_BACK := 0.12
 const HW_BASE_TOP := 8.6     # the ground floor (5 m) and the low base storey
 const HW_STOREY := 3.8
 const HW_ROWS := 12          # the shaft's storeys over the base

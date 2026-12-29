@@ -1147,8 +1147,9 @@ func _fly_tick(dt: float, v: Array) -> void:
 			hide_status()
 			step_down.call()
 			_start_race()
-			var retry := w("flight_road")
-			hud.toast(retry[0], retry[1], Messages.QUEST_LINE)
+			if stage == Stage.RACE:
+				var retry := w("flight_road")
+				hud.toast(retry[0], retry[1], Messages.QUEST_LINE)
 			return
 		if _flight.leg == FirstFlight.Leg.LAND:
 			if _fly_said <= FLY_LINES.size() and _travel_say("fly_down", heli):
@@ -1870,8 +1871,13 @@ func _start_race() -> void:
 	_came = "race"
 	# PT-73: the Palm directions can still be visible when the race jump reaches the grid.
 	_shop_kerb = _kerb_at(SITE)
+	# A resumed flight leaves straight from the tasting checkpoint, bypassing the Palm approach.
+	if not _shop_kerb.is_empty() and _palm_kerb.is_empty():
+		_palm_kerb = _find_palm_kerb()
 	if _shop_kerb.is_empty() or _palm_kerb.is_empty():
-		_payoff(true)
+		drop(false)
+		var retry := w("in_phone")
+		hud.toast(retry[0], retry[1], Messages.INFO)
 		return
 	stage = Stage.RACE
 	step = ""

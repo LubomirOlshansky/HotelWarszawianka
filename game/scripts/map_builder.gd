@@ -15549,7 +15549,7 @@ func _make_shared() -> void:
 	# the occlusion ghost with the wall they hang on, OP21-F1), its own material so the prebuilt
 	# sectors refer to shared/chain_front.res (front_walls.gd skips it); main.gd _update_ghost feeds it.
 	chain_front_material = ShaderMaterial.new()
-	chain_front_material.shader = load("res://shaders/chain_front.gdshader")
+	chain_front_material.shader = GpuQuirks.chain_front_shader()
 	_shared["chain_front"] = chain_front_material
 	_shared["panel_box"] = panel_box()
 	fade_materials.append(panel_material)

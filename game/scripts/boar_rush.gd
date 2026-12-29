@@ -254,12 +254,19 @@ func start_from_choice() -> bool:
 
 
 ## Resume the offer if the app closed on the story’s result before its boar button was answered.
-func offer_after_story() -> bool:
+func offer_after_story(answered: Callable) -> void:
 	if phase != Phase.IDLE or str(start_blocker.call()) != "":
-		return false
+		return
 	intent = "handoff"
 	_offer()
-	return phase == Phase.OFFER
+	if phase == Phase.OFFER:
+		before_accept = answered
+
+
+## A refusal or a normal timeout resolves the restored offer. Withdrawal leaves it pending.
+func _refused(_timed_out: bool) -> void:
+	if intent == "handoff" and before_accept.is_valid():
+		before_accept.call()
 
 
 ## DEV's button and the flag: it starts unless the player is busy.
@@ -1057,7 +1064,7 @@ func quest_name() -> Array:
 
 
 func grounded() -> Array:
-	return _say("no_heli") if phase == Phase.RUN else []
+	return _say("no_heli") if phase in [Phase.OFFER, Phase.RUN] else []
 
 
 ## The tow brings the car to its start; the clock goes on.

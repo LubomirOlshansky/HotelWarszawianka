@@ -806,11 +806,12 @@ static func add_kebab_cart(st: SurfaceTool, xf: Transform3D, name: String, look:
 	_b(st, xf, Vector3(0, 2.72, 0), Vector3(0.18, 1.2, 0.18), frame)
 	# Sizes are multiplied by hand: the box kit (props.gd _xbox) drops a basis's scale.
 	var k := CART_SIGN_SCALE
-	var at := xf * Transform3D(Basis.IDENTITY, Vector3(0, CART_SIGN_Y, 0))
+	# Turn the board halfway between camera stops so both pairs of stops see a face.
+	var at := xf * Transform3D(Basis(Vector3.UP, PI * 0.25), Vector3(0, CART_SIGN_Y, 0))
 	_b(st, at, Vector3.ZERO, Vector3(CART_SIGN_WIDTH, CART_SIGN_HEIGHT, 0.2), frame)
 	for yaw: float in [0.0, PI]:
 		var side := at * Transform3D(Basis(Vector3.UP, yaw), Vector3.ZERO)
 		_b(st, side, Vector3(0, 0, 0.11), Vector3(CART_SIGN_WIDTH - 0.12, CART_SIGN_HEIGHT - 0.12, 0.02), face, SIGN_FACE)
 		_doner(st, side, Vector3(0, 0.41 * k, 0.16), 0.48 * k, LIT_SIGN)
-		_word(st, side, KEBAB_WORD, Vector3(0, -0.02 * k, 0.16), 0.062 * k, ink)
+		_word(st, side, KEBAB_WORD, Vector3(0, -0.02 * k, 0.16), 0.052 * k, ink)
 		_word(st, side, name, Vector3(0, -0.47 * k, 0.16), minf(0.036 * k, (CART_SIGN_WIDTH - 0.3) / maxf(PixelFont.width(name), 1.0)), Color(str(s["name"])))

@@ -699,18 +699,23 @@ func _arrive_at_fare() -> void:
 	var taken := bool(_fare_pin.get("taken", false))
 	if flying or (str(start_blocker.call()) != "" if taken else not _free()):
 		return
+	var hour: float = life.hour_now()
 	var shown := false
 	match str(_fare_pin["group"]):
 		"mlask":
-			shown = offer_mlask()
-			_cool[-3] = _played + ML_COOL
+			_van_tick(hour, life.weekday_now())
+			if van_out(hour) and not van.is_empty():
+				var ring: Vector3 = van["ring"]
+				if Vector2(ring.x, ring.z) == _fare_pin["at"]:
+					shown = offer_mlask()
+					_cool[-3] = _played + ML_COOL
 		"drop":
-			if Crowds.pistacja_drop(life.hour_now(), life.weekday_now()):
+			if Crowds.pistacja_drop(hour, life.weekday_now()):
 				shown = offer_drop()
 				_cool[-1] = _played + SLOT_COOL
 		"trend":
 			var slot: int = life.slot_doors.find(_fare_pin["at"])
-			if slot >= 0 and slot < life.slots_now.size():
+			if slot >= 0 and slot < life.slots_now.size() and offers(life.slots_now[slot], hour):
 				shown = offer(slot)
 				_cool[slot] = _played + SLOT_COOL
 	drop_pin.call()
