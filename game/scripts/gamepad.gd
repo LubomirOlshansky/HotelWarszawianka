@@ -226,6 +226,21 @@ static func nitro() -> bool:
 	return Input.is_action_pressed(NITRO)
 
 
+## Flick the right stick up to cycle views. Its click still toggles Follow.
+static var _up_armed := true
+
+static func change_view(event: InputEvent) -> bool:
+	var m := event as InputEventJoypadMotion
+	if m == null or m.axis != JOY_AXIS_RIGHT_Y:
+		return false
+	if absf(m.axis_value) < FLICK_REST:
+		_up_armed = true
+	elif _up_armed and m.axis_value <= -FLICK:
+		_up_armed = false
+		return true
+	return false
+
+
 ## The right stick's flick: -1 (left) or 1 (right) once per flick past FLICK, 0 for anything else
 ## (main.gd turns the view by it, like Q / E).
 static func view_flick(event: InputEvent) -> int:

@@ -207,7 +207,7 @@ const EVENTS := {
 	"heli_landed": {"t_play_s": TYPE_INT, "district": TYPE_STRING, "spot": TYPE_STRING, "seconds": TYPE_INT},
 	"heli_end": {"how": TYPE_STRING, "district": TYPE_STRING, "seconds": TYPE_INT, "t_play_s": TYPE_INT},
 	"radio": {"station": TYPE_STRING},
-	"setting": {"key": TYPE_STRING, "value": TYPE_STRING, "camera": TYPE_STRING},
+	"setting": {"key": TYPE_STRING, "value": TYPE_STRING, "camera": TYPE_STRING, "source": TYPE_STRING, "view_s": TYPE_INT},
 	"save_problem": {"kind": TYPE_STRING},
 }
 ## The settings whose changes are counted (`setting`): the choices, never a slider's every step.
@@ -310,6 +310,7 @@ var _sec_hitch := 0
 ## The quality, flight state and effective camera of the current FPS window.
 var _fps_state: Array = []
 var _fps_camera_cut := false
+var _view_seconds := 0
 ## Why the next level change happens (quality_keep.gd, main.gd set it just before; "" = the player).
 var change_why := ""
 ## The heli's flight: when it went up (play seconds, -1 on the ground) and whether it landed.
@@ -912,6 +913,7 @@ func begin(resumed := false, opening := false) -> void:
 	_zoom_s.assign(FollowCamera.VIEWS.map(func(_v: float) -> int: return 0))
 	_zoom_moves = 0
 	_zoom_wants = 0
+	_view_seconds = 0
 	_camera_high_s = 0
 	_camera_cabin_s = 0
 	_camera_borrowed_s = 0
@@ -1526,19 +1528,27 @@ func _chapters_done() -> int:
 var _setting_was: Dictionary = {}
 
 
+## One event per intentional public selection, including a retarget while
+## moving. A DEV view, a loan or restoring defaults is not a selection.
+func choose_view(view: int, source: String) -> void:
+	var row := FollowCamera.CAMERA_CHOICES.find(view)
+	if row < 0 or source not in ["hud", "settings"]:
+		return
+	track("setting", {"key": "angle", "value": str(row), "camera": camera_name(view),
+			"source": source, "view_s": _view_seconds})
+	_view_seconds = 0
+	camera_cut()
+
+
 func _on_setting(key: String, value: Variant) -> void:
-	if key == "stats":
-		return  # set_enabled answers it
+	if key in ["stats", "angle"]:
+		return  # set_enabled and choose_view answer these
 	if key in SETTING_KEYS:
 		var v := str(value)
-		# The Camera row already filters re-taps. Defaults and DEV can change the camera in between.
-		if key != "angle" and _setting_was.get(key, null) == v:
+		if _setting_was.get(key, null) == v:
 			return
 		_setting_was[key] = v
-		var props := {"key": key, "value": v}
-		if key == "angle" and v.is_valid_int():
-			props["camera"] = camera_name(FollowCamera.camera_choice(int(v)))
-		track("setting", props)
+		track("setting", {"key": key, "value": v})
 
 
 ## Fix 3e (2026-12-10): a super property set again (the SDK's register), e.g. `quality_tier` when
@@ -1592,6 +1602,8 @@ func _process(dt: float) -> void:
 func _second() -> void:
 	var flying: bool = is_flying.call()
 	var picture: Array = camera_now.call()
+	if not _fps_camera_cut and picture[1] == "player" and picture[0] in ["classic", "rising", "high", "cabin"]:
+		_view_seconds += 1
 	_heli_second(flying)
 	if _leg_open:
 		_leg_s += TICK
@@ -1609,7 +1621,7 @@ func _second() -> void:
 				if _leg_open:
 					_leg_m += d
 			_turn_second(car.global_rotation.y, d)
-			if d >= MOVING_M and d < JUMP:
+			if d >= MOVING_M and d < JUMP and not _fps_camera_cut:
 				_camera_second(picture)
 		# Start the first movement sample at control, even if the last km sample was mid-flight.
 		if _control_pos != Vector3.INF:
@@ -1640,9 +1652,11 @@ func _second() -> void:
 		track("still_playing", {"minute": PLAYING_AT[_playing_sent], "t_play_s": _play})
 		_playing_sent += 1
 	if _fps_sent >= FPS_AT.size():
+		_fps_camera_cut = false
 		return
 	# A change of quality, vehicle or camera starts a new window.
-	var state := [q, flying, picture[0], picture[1], picture[2]]
+	var state := [q, flying, picture[0], picture[1], picture[2], image_scale.call(), frame_cap.call(),
+			get_viewport().get_visible_rect().size if is_inside_tree() else Vector2.ZERO]
 	if state != _fps_state or _fps_camera_cut:
 		_fps_state = state
 		_fps.clear()

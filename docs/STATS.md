@@ -86,7 +86,7 @@ of git (CLAUDE.md: no keys in tracked files).
 | `heli_landed` | t_play_s, district, spot (`roof` or `ground`), seconds (the flight's; district, spot and seconds from build 21) | the helicopter |
 | `heli_end` | how (`no_landing`: relocated, towed, swapped back without a landing), district, seconds, t_play_s | flights that ended without a landing, so landings alone don't undercount (build 21) |
 | `radio` | station | the radio |
-| `setting` | key, value. For `key=angle`, value stays a numeric string: `0` Classic, `1` Rising, `2` Behind, `3` Inside. From build 26, the event also gives camera (`classic`, `rising`, `high`, `cabin`). | which settings people change (choices only, no sliders) |
+| `setting` | key, value. For `key=angle`, value stays a numeric string: `0` Classic, `1` Rising, `2` Behind, `3` Inside. Camera choices give camera (`classic`, `rising`, `high`, `cabin`), source (`hud` or `settings`) and view_s (whole seconds in a player-owned view since the last choice or stretch start, including time stopped). A rapid retarget counts once per tap. Defaults and temporary views generate no choice. | which settings people change (choices only, no sliders) |
 | `save_problem` | kind | damaged or failed saves |
 
 PlayStats adds `schema` (2), `launch` (one-based eligible process launch in the install's
@@ -146,11 +146,13 @@ it). Useful insights: DAU/WAU from `session_start`, retention (first `session_st
 For build 26, use `settings_now.camera` for adoption and order `setting` events with `key=angle`
 to measure switches to and from each view. Sum `session_end.camera_high_s` and
 `camera_cabin_s` for voluntary play and `camera_borrowed_s` for overrides. These counters use
-the moving car sample, including vehicles the game lends to the player. Flight has its own counters.
+the moving car sample, including vehicles the game lends to the player. Samples crossing a camera
+transition are excluded. Resolution, scale, frame cap and camera changes restart the FPS window.
+Helicopter flight has its own counters.
 Break down `fps_sample` by quality, camera, camera_source and lens_lean. Compare voluntary use
 (`player`) and borrowed race views (`race`) separately. Dedicated pictures use `heli`, `boat`,
 `cinematic`, `venue` or `photo` as the effective camera where appropriate. A tunnel uses the
-Classic cutaway and has `vehicle` ownership outside a race.
+overhead cutaway and has `vehicle` ownership outside a race.
 
 ## Test devices and Macs (2026-11-21)
 

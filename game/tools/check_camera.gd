@@ -23,6 +23,17 @@ const Tiers := preload("res://scripts/tiers.gd")
 const BusTour := preload("res://scripts/bus_tour.gd")
 
 
+## Hold the worker so the asynchronous request spans two jump-window frames.
+class WaitingStream extends SectorStreamer:
+	var delay := false
+
+	func prepare_switch(planes: Array[Plane]) -> bool:
+		return super.prepare_switch(planes) and not delay
+
+	func _poll_worker(_focus: Vector3) -> bool:
+		return true
+
+
 class LookGame extends Main:
 	func _ready() -> void:
 		pass
@@ -456,6 +467,17 @@ func _camera_handoffs() -> void:
 	var shot := MissionPicture.new()
 	game.add_child(shot)
 	game.activities.list.append(shot)
+	game.eyes.reset_tunnel()
+	game._update_camera(0.016)
+	shot.zoom = 1.2
+	game._update_camera(0.016)
+	town.tunnel_z = 1.0
+	shot.zoom = 1.0
+	game._update_camera(0.016)
+	_expect(not game.eyes.on and game._camera_source == "vehicle", "first frame after a mission inside a tunnel uses the cutaway")
+	town.tunnel_z = -INF
+	game._update_camera(EyeView.TUNNEL_EXIT_S)
+	_expect(game.eyes.inside(), "the cabin returns after the tunnel exit hold")
 	for edit: Dictionary in [{"zoom": 1.2}, {"offset": Vector3(4.0, 0.0, 0.0)}, {"yaw": 25.0}, {"pitch": 45.0}]:
 		var key: String = edit.keys()[0]
 		var original: Variant = shot.get(key)
@@ -470,8 +492,13 @@ func _camera_handoffs() -> void:
 	game._lend_view(FollowCamera.VIEW_HIGH)
 	game._update_camera(0.016)
 	_expect(game._camera_for_stats() == ["high", "race", false], "a race's Behind picture is separate from the choice")
-	game._lend_view(FollowCamera.VIEW_NORMAL)
+	town.tunnel_z = 1.0
+	game.eyes.reset_tunnel()
 	game._update_camera(0.016)
+	_expect(game._camera_for_stats()[1] == "race" and not game.eyes.on, "a race also cuts overhead in tunnels and retains ownership")
+	town.tunnel_z = -INF
+	game._lend_view(FollowCamera.VIEW_NORMAL)
+	game._update_camera(EyeView.TUNNEL_EXIT_S)
 	_expect(game._camera_for_stats() == ["classic", "race", false], "the race's Above picture is borrowed too")
 	game._camera_effects(game.car.global_position, 0.016)
 	_expect(not game.fcam.ghost_suspended, "Above restores the overhead ghost after a lens")
@@ -501,8 +528,154 @@ func _camera_handoffs() -> void:
 	game._update_camera(0.016)
 	_expect(game._camera_for_stats() == ["cabin", "player", false] and game.settings.camera_view == FollowCamera.VIEW_CABIN,
 			"the saved Inside choice returns after Fotka")
+	_flights(game, town)
 	_bus_stop_yaw(game, town)
 	game.free()
+
+
+## Follow the moving car through both projections at low and high refresh.
+## A missing destination in a jump window may queue work but cannot force it.
+func _flights(game: LookGame, town: Decks) -> void:
+	var f := game.fcam
+	var cam := game.cam
+	var saved := Main.Access.calm
+	Main.Access.calm = false
+	game.follow = false
+	game.cam_yaw = 45.0
+	game.cam_yaw_target = 45.0
+	game.settings.pitch = 40.0
+	game.camera_pitch = -40.0
+	for fps: int in [15, 20, 30, 60]:
+		var dt := 1.0 / fps
+		game._set_view(f.VIEW_RISING, false)
+		game._update_camera(dt)
+		for dest: int in [f.VIEW_HIGH, f.VIEW_CABIN, f.VIEW_RISING]:
+			var next := f.cycle(game.settings.camera_view, game.settings.camera_above)
+			_expect(dest == next, "cycle returns to Rising")
+			game._set_view(next, false, true, "hud")
+			var frames := 0
+			var last_yaw := game._view_yaw
+			while f.switching and frames < fps * 2:
+				game.car.position.z -= 4.0 * dt
+				game.car.rotation.y += 0.4 * dt
+				game._update_camera(dt)
+				frames += 1
+				_expect(absf(wrapf(game._view_yaw - last_yaw, -180, 180)) < 45.0, "shortest turn at %d FPS" % fps)
+				last_yaw = game._view_yaw
+				_expect(cam.global_position.is_finite() and cam.far > cam.near and cam.near > 0.0,
+						"finite clipping planes during travel")
+				_expect(game.eyes.on == (cam.projection == Camera3D.PROJECTION_PERSPECTIVE), "one lens owner")
+			_expect(frames >= fps * 0.3 and not f.switching and game.eyes.inside() == (dest == f.VIEW_CABIN),
+					"flight to %d at %d FPS took %d frames" % [dest, fps, frames])
+		_expect(game.cam_yaw_target == 45.0 and game.settings.pitch == 40.0, "Fixed and custom pitch survive the cycle")
+		game.car.rotation.y = 0.0
+	# Interrupt a real save before the lens reached the cabin.
+	var path := "user://check_camera_flight.cfg"
+	game.settings.path = path
+	game.settings.persistent = true
+	game._set_view(f.VIEW_HIGH, true, true, "hud")
+	game._update_camera(0.06)
+	var was := f.travel
+	game._set_view(f.VIEW_CABIN, true, true, "hud")
+	var reload := Settings.new()
+	reload.path = path
+	reload.load_file()
+	_expect(reload.camera_view == f.VIEW_CABIN and f.cycle(reload.camera_view, reload.camera_above) == f.VIEW_RISING
+			and reload.pitch == 40.0, "resume the last tap and keep the Rising return and custom pitch")
+	game.settings.persistent = false
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	_expect(f.travel == was and game.settings.camera_view == f.VIEW_CABIN, "a retarget starts from the displayed frame")
+	town.tunnel_z = 1.0
+	game._update_camera(0.06)
+	_expect(not f.switching and not game.eyes.on and game.settings.camera_view == f.VIEW_CABIN, "reverse portal interrupts travel")
+	town.tunnel_z = -INF
+	game._update_camera(EyeView.TUNNEL_EXIT_S)
+	_expect(game.eyes.inside(), "preferred cabin resumes after the portal")
+	game._set_view(f.VIEW_NORMAL, false, true, "hud")
+	game._update_camera(0.06)
+	game._open_fotka()
+	_expect(not f.switching and not game.eyes.on and not game.eyes._cabin.visible, "Fotka takes a clean camera during a flight")
+	game.fotka.close()
+	game._update_camera(0.06)
+	game.car.position = Vector3(100, 0, 100)
+	game.car.reset_physics_interpolation()
+	game._cut_camera()
+	game._update_camera(1.0 / 15.0)
+	var stream := WaitingStream.new()
+	game.add_child(stream)
+	stream.map = MapBuilder.new()
+	stream.add_child(stream.map)
+	var key := Vector2i(0, -1)
+	stream.keys.append(Vector2i.ZERO)
+	stream._state[Vector2i.ZERO] = {"s": SectorStreamer.IN}
+	stream.keys.append(key)
+	stream._state[key] = {"s": SectorStreamer.QUEUED}
+	stream._jump_left = 5
+	game.streamer = stream
+	game._set_view(f.VIEW_HIGH, false, true, "hud")
+	game._update_camera(1.0 / 15.0)
+	_expect(f.switching and f.cut and not game.eyes.on and stream._switch_keys.has(key), "wait on Above until Behind is resident")
+	for i in 2:
+		stream.update(game.cam_focus, game.car.global_position, cam)
+		_expect(stream._state[key]["s"] == SectorStreamer.WANTED and stream._state[key]["prio"] == SectorStreamer.FIRST_EXPECTED,
+				"late destination requests worker priority through jump window")
+		game._update_camera(1.0 / 15.0)
+	# The worker can keep requeuing a failed load instead of ever returning IN.
+	for i in ceili(f.MAX_VIEW_WAIT * 15.0):
+		stream.update(game.cam_focus, game.car.global_position, cam)
+		game._update_camera(1.0 / 15.0)
+	var before_zoom := game.settings.view
+	game._zoom_view(1)
+	_expect(not f.switching and not game.eyes.on and f.mode == f.VIEW_NORMAL and game.settings.view != before_zoom
+			and game.settings.camera_view == f.VIEW_HIGH and stream.forced == 0, "failed load releases zoom on Above and retains the saved choice")
+	game.hud.setup_minimap({"areas": [], "roads": [], "bounds": [-900.0, -600.0, 900.0, 600.0], "landmarks": []})
+	game.hud._relayout()
+	game.hud.view_pressed.connect(game.eyes.cycle.bind(game))
+	game.hints = Main.Hints.new()
+	game.wallet = Main.Wallet.new()
+	game.wallet.persistent = false
+	game.add_child(game.wallet)
+	game.hud.press_view()
+	game._update_camera(1.0 / 15.0)
+	_expect(f.switching and f.mode == f.VIEW_HIGH and f.wait_seconds < 0.1, "the next button tap retries from Above with a fresh wait budget")
+	_expect(game.wallet.keep.has(Main.Hints.VIEW_KEY), "using the driving button acknowledges the introduction")
+	stream._state[key]["s"] = SectorStreamer.IN
+	game._update_camera(1.0 / 15.0)
+	stream.update(game.cam_focus, game.car.global_position, cam)
+	_expect(not f.switching and game.eyes.on and stream.forced == 0, "late scenery cuts to the resident lens")
+	# Turn through a junction at 15 FPS. A portal takes over during the next
+	# switch and neither event may synchronously load a sector.
+	game._set_view(f.VIEW_NORMAL, false, true, "hud")
+	for i in 10:
+		game.car.rotation.y += PI / 20.0
+		game.car.position -= game.car.basis.z * 0.8
+		game._update_camera(1.0 / 15.0)
+		stream.update(game.cam_focus, game.car.global_position, cam)
+	_expect(not f.switching and not game.eyes.on and stream.forced == 0, "90-degree turn through the return to Above")
+	game._set_view(f.VIEW_HIGH, false, true, "hud")
+	for i in 5:
+		game._update_camera(1.0 / 15.0)
+		stream.update(game.cam_focus, game.car.global_position, cam)
+	_expect(f.switching and game.eyes.on, "approaching the portal during the perspective leg")
+	var before_wait := f.travel
+	stream.delay = true
+	game._update_camera(1.0 / 15.0)
+	stream.update(game.cam_focus, game.car.global_position, cam)
+	_expect(f.cut and f.travelling() and game.eyes.on and f.travel == before_wait, "a turn that needs more scenery holds safe framing")
+	stream.delay = false
+	town.tunnel_z = game.car.position.z + 1.0
+	game._update_camera(1.0 / 15.0)
+	stream.update(game.cam_focus, game.car.global_position, cam)
+	_expect(not f.switching and not game.eyes.on and stream.forced == 0, "portal cuts to Above without a jump load")
+	town.tunnel_z = -INF
+	game._update_camera(EyeView.TUNNEL_EXIT_S)
+	game._set_view(f.VIEW_CABIN, false, true, "hud")
+	game._notification(Node.NOTIFICATION_PAUSED)
+	game._update_camera(0.016)
+	_expect(not f.switching and game.eyes.inside(), "resume at the safe endpoint after pause")
+	game.streamer = null
+	stream.free()
+	Main.Access.calm = saved
 
 
 ## The same elapsed time into the Presidential Palace stop gives the same angle in Follow.
@@ -988,7 +1161,7 @@ func _saves() -> void:
 		var s := Settings.new()
 		s.path = path
 		s.load_file()
-		_expect(s.camera_view == c[1] and is_equal_approx(s.pitch, c[0]),
+		_expect(s.camera_view == c[1] and s.camera_above == c[1] and is_equal_approx(s.pitch, c[0]),
 				"a save with view %d at %.0f degrees keeps it (got %d at %.0f)" % [c[1], c[0], s.camera_view, s.pitch])
 		DirAccess.remove_absolute(path)
 	var fresh := Settings.new()

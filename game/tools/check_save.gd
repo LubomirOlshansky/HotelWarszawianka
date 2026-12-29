@@ -371,6 +371,8 @@ func _round_trip() -> void:
 	for bad: Variant in [1, "true", [], {}, null]:
 		_expect(not Upgrades.boar_worn({Upgrades.BOAR: bad}), "invalid dashboard choice %s is off" % [bad])
 	_expect(w.try_keep_toggle(Upgrades.BOAR, true), "dashboard equipment saves immediately")
+	w.keep_set("view_button_drives_v1", 2)
+	preload("res://scripts/hints.gd").new().acknowledge_view(w)
 	w.keep_set("street_pb_v1", {"Tamka":{"ms":16230,"cm":16282}})
 	w.keep_set("radar_pb_v1", {"tamka_e":48})
 	w.keep_set(ClosedRace.KOSZYKI_DRIVEN, true)
@@ -406,6 +408,7 @@ func _round_trip() -> void:
 	var b := Wallet.new()
 	b.path = _scratch
 	b.load_save()
+	_expect(b.keep.get("view_button_v1", false) and b.keep.get("view_button_drives_v1") == 2, "the camera introduction and its drive count survive a reload")
 	_expect(b.keep.get("street_pb_v1") == {"Tamka":{"ms":16230,"cm":16282}} and b.keep.get("radar_pb_v1") == {"tamka_e":48}, "road records round-trip")
 	_expect(b.keep.get(ClosedRace.KOSZYKI_DRIVEN) == true, "Koszyki's first finish survives a restart")
 	var reopened := Rally.new()

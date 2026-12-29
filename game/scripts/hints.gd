@@ -415,3 +415,76 @@ static func done_tags(wallet: Object) -> PackedStringArray:
 	if int(intro.get(KEY + "flown", 0)) == 1:
 		out.append("flown")
 	return out
+
+
+## Only a tap on the camera or the close button acknowledges the introduction.
+## Count drives separately so interruptions can retry without nagging forever.
+const VIEW_KEY := "view_button_v1"
+const VIEW_DRIVES := "view_button_drives_v1"
+const MAX_VIEW_DRIVES := 3
+var _returning := false
+var _offer_view := false
+var _counted_drive := false
+
+
+func start_view_hint(wallet: Node, normal: bool) -> void:
+	_returning = wallet.has_progress() or wallet.session.has(wallet.SEEN_AT)
+	_counted_drive = false
+	_offer_view = force == "view" or (normal and not wallet.keep.has(VIEW_KEY)
+			and int(wallet.keep.get(VIEW_DRIVES, 0)) < MAX_VIEW_DRIVES)
+
+
+func acknowledge_view(wallet: Node) -> void:
+	_offer_view = false
+	_since = 0.0
+	if force == "view":
+		force = ""
+	if wallet != null and not wallet.keep.has(VIEW_KEY):
+		wallet.keep_set(VIEW_KEY, true)
+
+
+func show_view(wallet: Node, hud: CanvasLayer, safe: bool) -> bool:
+	if not _offer_view or (not _returning and hud.tips_off and force != "view"):
+		return false
+	if hud.showing_view_hint():
+		# Count once after the HUD had a frame to display it, even if
+		# another card later hides it and it returns on this drive.
+		if not _counted_drive and force != "view":
+			_counted_drive = true
+			wallet.keep_set(VIEW_DRIVES, int(wallet.keep.get(VIEW_DRIVES, 0)) + 1)
+		return true
+	if not safe or not hud.view_hint_ready():
+		return false
+	hud.view_hint(words("view"))
+	if force == "view" and hud.showing_view_hint():
+		print("hints: view")
+	return true
+
+
+## Main waits for the title and guided play. A view announcement waits for
+## the actual button as well, and yields to a card or a busy road.
+func drive(m: Node, dt: float, heli_allowed: bool) -> void:
+	var hud: CanvasLayer = m.hud
+	var wallet: Node = m.wallet
+	var car: Node3D = m.car
+	if show_view(wallet, hud, m._camera_source == "player" and not m.fcam.switching and absf(car.forward_speed) < STOP_FAST):
+		return
+	if force == "view" or hud.showing_view_hint():
+		return
+	if force != "":
+		hud.spotlight(TARGETS.get(force, "car"), words(force), 600.0)
+		force = ""
+		return
+	var at: Vector3 = car.assist_at
+	var person: Vector3 = m.missions.target_position() if m.missions.needs_heli() else Vector3.INF
+	var f := {"context": hud.messages.context, "card": hud.card_showing(), "flying": m.flying,
+			"speed": absf(car.forward_speed), "driving": absf(car.forward_speed) > 1.0, "stalled": car.stalled, "map_open": hud.full_map_open(),
+			"in_ring": at != Vector3.INF and Vector2(at.x - car.global_position.x, at.z - car.global_position.z).length() < car.assist_reach,
+			"roof_call": m.missions.call_needs_heli(), "heli_shown": heli_allowed and hud.spotlight_target_rect("heli").has_area(),
+			"tow_call": m.activities.needs_heli(), "tesla_next": m.activities.opening_settled() and m.ev_tow != null and m.ev_tow.story_next(wallet.intro, wallet.jobs),
+			"declined": m.tajny != null and m.tajny.declines > 0, "invited": m.first10 != null and m.first10.invites(), "flew": m.flying and m.heli.speed() > 3.0, "climbed": m.flying and absf(m.heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
+			"land_near": person != Vector3.INF and Vector2(person.x - m.heli.global_position.x, person.z - m.heli.global_position.z).length() < LAND_NEAR}
+	tick(dt, f, hud, m.street_records)
+	if dirty:
+		save_to(wallet.intro)
+		wallet.save()
