@@ -295,7 +295,7 @@ var map: Node3D
 
 var style_index := 0
 ## Also written by a command-line flag (dev_flags.gd).
-var cam_yaw := 45.0
+var cam_yaw := FollowCamera.DEFAULT_YAW
 ## The picture's yaw for screen-relative input, the minimap and audio panning.
 var _view_yaw := cam_yaw
 ## Road view (F 2026-11-07, "photos of the roads from height, like GTA"): the camera looks
@@ -305,7 +305,7 @@ var _view_yaw := cam_yaw
 var top_down := false
 const TOP_DOWN_PITCH := -89.9
 ## Also written by a command-line flag (dev_flags.gd).
-var cam_yaw_target := 45.0
+var cam_yaw_target := FollowCamera.DEFAULT_YAW
 ## Camera loop: the follow camera's laws (follow_camera.gd: the turn, the look-ahead, the dead
 ## zone, the speed zoom), its view height (cam.size is the host's during a cinematic moment), and
 ## the cinematic moments on Phantom Camera (camera_shots.gd): the fly-in when the title screen
@@ -7304,7 +7304,7 @@ func _open_streamed_city(world: Node3D, flat_mat: ShaderMaterial) -> Dictionary:
 	var data := streamer.open(world, use_prebuilt, building_mat, flat_mat, start_at, start_position, street_geometry)
 	map = streamer.map
 	building_mat = map.building_material
-	GpuQuirks.apply_prebuilt_shaders(building_mat, map.flat_material)
+	GpuQuirks.apply_prebuilt_shaders(building_mat, map.flat_material, map.chain_front_material)
 	# The ground's AO flags (--debug-ao, --no-ao) on either path's material.
 	map.flat_material.set_shader_parameter("debug_ao", flags.debug_ao)
 	map.flat_material.set_shader_parameter("ao_strength", 0.0 if flags.no_ao else 1.0)

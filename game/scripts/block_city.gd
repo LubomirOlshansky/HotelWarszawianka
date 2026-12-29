@@ -92,14 +92,15 @@ static func piece_path(path: String) -> String:
 	return path.trim_suffix(".res") + "b.res"
 
 
-## A sector's nodes as blocks: its building meshes turned, the painted signs that lay on the old walls
-## gone. On the streamer's worker, before the nodes join the tree.
+## A sector's nodes as blocks: turn the building meshes and remove the painted wall slogans.
+## Chain fronts are shop geometry, including the kebab stands that have no separate booth.
+## On the streamer's worker, before the nodes join the tree.
 static func convert(root: Node3D, building: Material) -> void:
 	for node in root.get_children():
 		var mi := node as MeshInstance3D
 		if mi == null or mi.mesh == null or mi.mesh.get_surface_count() == 0:
 			continue
-		if mi.name in [&"ChainFronts", &"Slogans"]:
+		if mi.name == &"Slogans":
 			root.remove_child(mi)
 			mi.free()
 		elif is_building(mi, building):

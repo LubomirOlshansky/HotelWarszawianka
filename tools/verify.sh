@@ -148,7 +148,8 @@
 # `fuelstations` checks the petrol stations' layouts (game/data/fuel_stations.json) and drives a car box past what they build.
 # `chainstores` (chain-shops PR 1) runs tools/chain_stores.py check on the store table; `chainbuild` runs
 # game/tools/check_chain_stores.gd: every placed store's front is in its prebuilt sector's one ChainFronts
-# mesh (no shadow, shared material, within the triangle cap), and the runtime path builds the same.
+# mesh (no shadow, shared material, within the triangle cap), the runtime path builds the same,
+# and the Blocks streamer still draws each front.
 # Loop jobs-2: `jobs2` runs game/tools/check_side_jobs.gd: the courier race (night, 1 in 4, the
 # 1.6 × detour rule, the rider's way and speed, a win's +30 zł +30 respect once), the Leżak round-up
 # (the pay, the boot of 5, the depots, ten Leżaks on the real map, late, ✕, back by morning), the
@@ -2125,7 +2126,7 @@ for s in $want; do
 				check walk '^check_walk:' --script res://tools/check_walk.gd
 			fi ;;
 		workerbuild) check workerbuild '^check_worker_build:' --script res://tools/check_worker_build.gd ;;
-		chainbuild) check chainbuild '^check_chain_stores:' --script res://tools/check_chain_stores.gd ;;
+		chainbuild) check chainbuild '^check_chain_stores:' --quit-after 60000 --script res://tools/check_chain_stores.gd -- --nosave ;;
 		steering) check steering 'check_steering:' --fixed-fps 60 --script res://tools/check_steering.gd ;;
 		colliderules) check colliderules '^check_collide_rules:' --fixed-fps 60 --script res://tools/check_collide_rules.gd ;;
 		stats) check stats '^check_stats:' --script res://tools/check_stats.gd ;;

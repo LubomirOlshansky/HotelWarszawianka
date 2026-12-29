@@ -43,6 +43,7 @@ const CourierRace := preload("res://scripts/courier_race.gd")
 const Zaglebie := preload("res://scripts/zaglebie.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")  # Mirek's warm bag
 const FrontKit := preload("res://scripts/front_kit.gd")
+const FollowCamera := preload("res://scripts/follow_camera.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const PhoneRules := preload("res://scripts/phone_rules.gd")
@@ -109,8 +110,8 @@ const CLOSED_R := 30.0
 ## The stands file this game reads (checks set "" for the map's stands all open).
 var stands_path := STANDS_PATH
 ## F 2026-12-22 ("integrate them with some building"): the stands' real shop fronts, the `kebab` rows of the
-## store table (tools/chain_stores.py; map_builder.gd draws them on their walls). A stand with a front has no
-## kiosk: it stands at the shop's door (`pav`); its ring on the road stays where it was. Read only
+## store table (tools/chain_stores.py; map_builder.gd draws them on their walls). The shop door
+## (`pav`), ring and stand index still serve deliveries. Open house shops also have a pavement cart. Read only
 ## with the game's stands file (the checks' rigs with stands_path "" keep plain booths).
 const FRONTS_PATH := "res://data/chain_stores.json"
 ## Discover jobs PR 2: how well built the way to a door is (job_places.gd), built at setup from the
@@ -237,6 +238,7 @@ var _stands: Array[Dictionary] = []
 ## Loop MW-2: the generic stands' MultiMeshes, one per 512 m tile (parodies.md 6.1, 8: ≈ ±0 draw
 ## calls, fewer nodes), and where they go.
 var _stand_tiles: Array[MultiMeshInstance3D] = []
+var _cart_tiles: Array[StaticBody3D] = []
 var _stand_mesh: ArrayMesh
 var _world: Node3D
 ## The station pick-up: {ring, at, yaw, heading, person, marker, cool}.
@@ -448,6 +450,7 @@ func setup(world: Node3D) -> void:
 			(Time.get_ticks_usec() - tp) / 1000])
 	_zag_row = Zaglebie.row_at(origin)
 	_build_stand_tiles()
+	_build_cart_tiles(world)
 	for i in _stands.size():
 		if _stands[i].has("own_name"):
 			name_stand(i, _stands[i]["own_name"], "")
@@ -483,8 +486,8 @@ func setup(world: Node3D) -> void:
 
 # --- the stands file (F 2026-12-10, docs/design/discover-jobs.md) ------------------------------
 
-## The stands file read: "closed" (map points, metres) and "new" (kebab pois at real address doors,
-## `open`). `path` "" (the checks' rigs) closes nothing and adds nothing. A missing or broken file
+## Read "closed" and "gone" as map points, "new" as kebab POIs at real address doors, and
+## "carts" as pavement points keyed by shop id. An empty path (checks' rigs) changes no stands. A missing or broken file
 ## or row is warned about and skipped (review fix, Codex 2026-12-10): the stands then stay as the map
 ## has them, the game's state before the file, never none.
 static func stand_rules(origin: Array, path := STANDS_PATH) -> Dictionary:
@@ -517,7 +520,8 @@ static func stand_rules(origin: Array, path := STANDS_PATH) -> Dictionary:
 		var ll := _row_ll(g)
 		if not ll.is_empty():
 			gone.append(Notebook.project(origin, ll[0], ll[1]))
-	return {"closed": closed, "gone": gone, "new": added}
+	var carts: Variant = data.get("carts", {})
+	return {"closed": closed, "gone": gone, "new": added, "carts": carts if carts is Dictionary else {}}
 
 
 ## The stands' shop fronts by their poi's place (map m): {at (the door, 1 m out from the glass), n (out of
@@ -533,7 +537,10 @@ static func stand_fronts() -> Dictionary:
 		if str(r.get("chain", "")) != "kebab":
 			continue
 		if str(r["state"]) == "placed":
-			out[Vector2(r["poi"][0], r["poi"][1])] = {"at": Vector2(r["door"][0], r["door"][1]), "n": Vector2(r["n"][0], r["n"][1]), "name": str(r["fit"].get("name", ""))}
+			var fit: Dictionary = r["fit"]
+			out[Vector2(r["poi"][0], r["poi"][1])] = {"at": Vector2(r["door"][0], r["door"][1]),
+					"n": Vector2(r["n"][0], r["n"][1]), "name": str(fit.get("name", "")),
+					"look": str(fit.get("look", "red")), "id": str(r["id"])}
 		else:
 			var fit: Dictionary = r.get("fit", {})
 			out[Vector2(r["x"], r["z"])] = {"name": str(fit.get("name", "")), "look": str(fit.get("look", "red"))}
@@ -547,6 +554,10 @@ static func stand_poi(p: Dictionary, rules: Dictionary, fronts: Dictionary) -> D
 	q["gone"] = is_closed(here, rules["gone"])
 	q["open"] = not bool(q["gone"]) and not is_closed(here, rules["closed"])
 	q["front"] = {} if p.has("zag") else front_at(fronts, here)
+	var front: Dictionary = q["front"]
+	var point: Variant = rules.get("carts", {}).get(front.get("id", ""))
+	if q["open"] and front.has("at") and _row_ll({"ll": point}).size() == 2:
+		q["cart"] = Vector2(point[0], point[1])
 	return q
 
 
@@ -600,6 +611,52 @@ func _name_zaglebie() -> void:
 func clear_stands() -> void:
 	_stands.clear()
 	_build_stand_tiles()
+	for tile in _cart_tiles:
+		tile.queue_free()
+	_cart_tiles.clear()
+
+
+## Separate street geometry for the open house shops. The ring, entrance and stand index
+## remain the delivery's data. Each culling tile has one mesh and one body with the cart boxes.
+func _build_cart_tiles(world: Node3D) -> void:
+	var tiles := {}
+	var box := BoxShape3D.new()
+	box.size = FrontKit.CART
+	for stand: Dictionary in _stands:
+		if not stand.has("cart"):
+			continue
+		var p: Vector2 = stand["cart"]
+		var key := Vector2i(floori(p.x / 512.0), floori(p.y / 512.0))
+		if not tiles.has(key):
+			var body := StaticBody3D.new()
+			body.name = "KebabCarts"
+			body.set_meta(&"solid", &"small_building")
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			tiles[key] = [body, st]
+		var tile: Array = tiles[key]
+		var at := Vector3(p.x, map.ground_height(p.x, p.y), p.y)
+		var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(FollowCamera.DEFAULT_YAW)), at)
+		FrontKit.add_kebab_cart(tile[1], xf, stand["name"], stand["look"])
+		var shape := CollisionShape3D.new()
+		shape.shape = box
+		shape.transform = xf.translated(Vector3.UP * box.size.y * 0.5)
+		(tile[0] as StaticBody3D).add_child(shape)
+	if tiles.is_empty():
+		return
+	# Keep the street marker readable even when the cutaway opens around the car at the ring.
+	var material := _booth_material().duplicate() as Material
+	if material is ShaderMaterial:
+		(material as ShaderMaterial).set_shader_parameter("occlusion_radius", 0.0)
+	for tile: Array in tiles.values():
+		var mesh := MeshInstance3D.new()
+		mesh.mesh = (tile[1] as SurfaceTool).commit()
+		mesh.material_override = material
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var body: StaticBody3D = tile[0]
+		body.add_child(mesh)
+		world.add_child(body)
+		_cart_tiles.append(body)
 
 
 ## The booths nobody named (a check's rig, a stand without a card): one MultiMesh per 512 m tile (made
@@ -809,6 +866,8 @@ func _add_stand(p: Dictionary, _mesh: ArrayMesh, world: Node3D) -> void:
 		_stands[-1]["name"] = String(front.get("name", ""))
 	elif not gone and String(front.get("name", "")) != "":
 		_stands[-1]["own_name"] = String(front["name"])
+	if open and pav and p.has("cart"):
+		_stands[-1]["cart"] = p["cart"]
 
 
 ## The pavilion's commerce POI supplies the road point for the guided delivery ring.

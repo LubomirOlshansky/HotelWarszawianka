@@ -45,6 +45,7 @@ const JobPlaces := preload("res://scripts/job_places.gd")
 const Zaglebie := preload("res://scripts/zaglebie.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
 const Notebook := preload("res://scripts/notebook.gd")
+const FrontKit := preload("res://scripts/front_kit.gd")
 
 ## The fewest stands that may stay open (the plan keeps 27 of the map's 51, plus the new ones).
 const MIN_OPEN := 20
@@ -164,7 +165,7 @@ func _run() -> void:
 	summary["stands"] = _check_stands_file(jobs, rules, map_stands, placed_map)
 	summary["first_route"] = _check_first_route(jobs, graph, data)
 	summary["new_clear"] = _check_new_clear(jobs, graph, data, placed_map)
-	summary["off_road"] = _check_off_road(jobs, data)
+	summary["off_road"] = _check_off_road(jobs, data, rules.get("carts", {}))
 	summary["fronts"] = _check_fronts(jobs, rings, origin)
 	summary["built"] = _check_built(jobs, graph, data)
 	_check_preview(jobs)
@@ -583,6 +584,14 @@ func _check_fronts(jobs: Jobs, rings: Array[Vector2], origin: Array) -> String:
 			var to := Vector2(st["ring"].x, st["ring"].z) - at
 			var out := Vector2(-sin((st["node"] as Node3D).rotation.y), -cos((st["node"] as Node3D).rotation.y))
 			_expect(to.length() < FRONT_REACH and to.dot(out) > 0.0, "%s's front is %.0f m from its ring, facing it %.2f" % [name, to.length(), to.normalized().dot(out)])
+		elif bool(st["open"]) and not name.is_empty():
+			# The shops' sector geometry is checked by check_chain_stores. A booth gets its mesh
+			# when Jobs.setup applies its name, including on the Blocks level.
+			jobs.name_stand(i, name, "")
+			var booth := (st["node"] as Node3D).get_node_or_null("NamedStand") as MeshInstance3D
+			_expect(booth != null and booth.is_visible_in_tree() and booth.layers != 0 and booth.mesh != null
+					and booth.mesh.get_aabb().has_volume(),
+					"%s at %s has an open ring but no booth mesh" % [name, at])
 	for a: Vector2 in looks:
 		for b: Vector2 in looks:
 			if a != b and a.distance_to(b) < LOOK_NEAR:
@@ -621,7 +630,7 @@ func _check_fronts(jobs: Jobs, rings: Array[Vector2], origin: Array) -> String:
 ## F 2026-12-14 ("the kebab stands on the street"): every stand's kiosk, old and new, off the asphalt: not
 ## inside a carriageway polygon (`carriage`), not on a street-parking strip, not within a road's half width.
 ## The lane graph alone (KIOSK_LANE) misses parking lanes and the outer half of a wide street.
-func _check_off_road(jobs: Jobs, data: Dictionary) -> String:
+func _check_off_road(jobs: Jobs, data: Dictionary, carts: Dictionary) -> String:
 	var polys: Array = []
 	for c: Dictionary in data.get("carriage", []):
 		var flat: Array = c["p"]
@@ -637,16 +646,30 @@ func _check_off_road(jobs: Jobs, data: Dictionary) -> String:
 	for r: Dictionary in data.get("roads", []):
 		if str(r.get("k", "")) != "service" and not bool(r.get("bridge", false)):
 			lines.append([r["p"], float(r.get("w", 6.0)) * 0.5, "road " + str(r.get("name", ""))])
-	var bad: Array[String] = []
-	var n := 0
+	var cart_lines := lines.duplicate()
+	for r: Dictionary in data.get("roads", []):
+		if str(r.get("k", "")) == "service" and not bool(r.get("bridge", false)) and not bool(r.get("tunnel", false)):
+			cart_lines.append([r["p"], float(r.get("w", 6.0)) * 0.5, "service road"])
+	for track: Dictionary in data.get("trams", []) + data.get("rails", []):
+		cart_lines.append([track["p"], 1.55, "track"])
+	var points: Array = []  # id, centre and margin around the centre, use the extra cart obstacles
 	for s: Dictionary in jobs.get("_stands"):
-		if bool(s.get("pav", false)):
-			continue
-		n += 1
-		var at := Vector2(s["at"].x, s["at"].z)
+		if not bool(s.get("pav", false)):
+			points.append(["booth", Vector2(s["at"].x, s["at"].z), STAND_ROAD_CLEAR, false])
+	var cart_clear := Vector2(FrontKit.CART.x, FrontKit.CART.z).length() * 0.5 + 0.07
+	for id: String in carts:
+		var at: Variant = carts[id]
+		if at is Array and at.size() == 2 and (at[0] is float or at[0] is int) and (at[1] is float or at[1] is int):
+			points.append([id, Vector2(at[0], at[1]), cart_clear, true])
+		else:
+			_expect(false, "%s: invalid cart position" % id)
+	var bad: Array[String] = []
+	for point in points:
+		var at: Vector2 = point[1]
+		var clear: float = point[2]
 		var why := ""
 		for pr: Array in polys:
-			if not (pr[1] as Rect2).grow(STAND_ROAD_CLEAR).has_point(at):
+			if not (pr[1] as Rect2).grow(clear).has_point(at):
 				continue
 			if Geometry2D.is_point_in_polygon(at, pr[0]):
 				why = "inside the carriageway"
@@ -654,32 +677,32 @@ func _check_off_road(jobs: Jobs, data: Dictionary) -> String:
 			var poly: PackedVector2Array = pr[0]
 			for j in poly.size():
 				var e := at.distance_to(Geometry2D.get_closest_point_to_segment(at, poly[j], poly[(j + 1) % poly.size()]))
-				if e < STAND_ROAD_CLEAR:
+				if e < clear:
 					why = "%.2f m off the carriageway's edge" % e
 					break
 			if why != "":
 				break
 		if why == "":
-			for ln: Array in lines:
+			for ln: Array in (cart_lines if point[3] else lines):
 				var flat: Array = ln[0]
-				if absf(float(flat[0]) - at.x) > 600.0 or absf(float(flat[1]) - at.y) > 600.0:
+				if not point[3] and (absf(float(flat[0]) - at.x) > 600.0 or absf(float(flat[1]) - at.y) > 600.0):
 					continue
 				for j in range(0, flat.size() - 3, 2):
 					var a := Vector2(float(flat[j]), float(flat[j + 1]))
 					var b := Vector2(float(flat[j + 2]), float(flat[j + 3]))
 					var d := at.distance_to(Geometry2D.get_closest_point_to_segment(at, a, b))
-					if d < float(ln[1]) + STAND_ROAD_CLEAR:
+					if d < float(ln[1]) + clear:
 						why = "%.1f m from the %s's middle (half width %.1f)" % [d, ln[2], float(ln[1])]
 						break
 				if why != "":
 					break
 		if why != "":
-			bad.append("%.1f, %.1f %s" % [at.x, at.y, why])
+			bad.append("%s at %.1f, %.1f %s" % [point[0], at.x, at.y, why])
 	if verbose or not bad.is_empty():
 		for line in bad:
 			print("check_delivery: stand on the road: " + line)
 	_expect(bad.is_empty(), "%d kebab stands stand on the road (see above)" % bad.size())
-	return "%d stands off the asphalt" % n if bad.is_empty() else "%d on the road" % bad.size()
+	return "%d booths and carts off the asphalt" % points.size() if bad.is_empty() else "%d on the road" % bad.size()
 
 
 ## 6. The picks through the modelled city (job_places.gd), against the same picks unscored.
