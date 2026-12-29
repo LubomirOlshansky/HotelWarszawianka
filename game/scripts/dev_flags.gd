@@ -35,6 +35,8 @@ const STREET_SAMPLE_FLAGS := ["--game-clock", "--date=20261211", "--barriers=202
 		"--traffic=low", "--quality=high", "--crash=on", "--ambulance=on", "--wedding=on", "--pursuit=on",
 		"--elka=0.025", "--soft", "--collide=mid"]
 
+## Moving wall-clock diagnostic. "live" leaves input, physics and city events alone.
+var view_bench := ""
 var street_report := false
 var street_geometry_only := false
 var traffic_census := false
@@ -761,7 +763,7 @@ static func _is_wednesday(ymd: int) -> bool:
 ## as a release build always does (its list is empty, release.gd). `check_dev_flags` checks this
 ## list against every harness call's tests in main.gd.
 func wants_harness() -> bool:
-	return opening_drive or record_drive != "" or street_report or place_pass != "" or traffic_census or lorry_here or bench or probe or cam_log or lineup or traffic_lamps != "" or teleport_test or quest_quit_flag >= 0.0 \
+	return view_bench != "" or opening_drive or record_drive != "" or street_report or place_pass != "" or traffic_census or lorry_here or bench or probe or cam_log or lineup or traffic_lamps != "" or teleport_test or quest_quit_flag >= 0.0 \
 			or contacts_to != "" or tram_watch >= 0 or _water_test_at != Vector2.INF \
 			or not clicks.is_empty() or not drags.is_empty() or not stops.is_empty() or not _spots.is_empty() \
 			or _pass_kind != "" or m._soak_minutes > 0.0 or not m.shots.is_empty() or m.cam_test != "" \
@@ -794,6 +796,8 @@ func parse_with(args: PackedStringArray) -> void:
 			street_report = true
 			if arg.begins_with("--street-report="):
 				street_report_file = arg.trim_prefix("--street-report=")
+		elif arg.begins_with("--view-bench="):
+			view_bench = arg.trim_prefix("--view-bench=")
 		elif arg.begins_with("--street-route="):
 			street_route = arg.trim_prefix("--street-route=")
 			street_report = true
@@ -1815,6 +1819,22 @@ func parse_with(args: PackedStringArray) -> void:
 	elif life_soak and start_time == TimeOfDay.DAY:
 		start_time = TimeOfDay.DUSK
 	_egg_moment()
+	if view_bench != "":
+		no_save = true
+		force_title = true
+		title_choice = "continue"
+		street_report = false
+		if view_bench == "live":
+			street_route = ""
+		else:
+			free_roam = true
+			if street_route.is_empty():
+				street_route = "marszalkowska"
+			if street_seed < 0:
+				street_seed = 17
+		camera_view = FollowCamera.VIEW_HIGH if view_bench in ["behind", "live"] else FollowCamera.VIEW_NORMAL
+		if view_bench == "inside":
+			camera_view = FollowCamera.VIEW_CABIN
 	if force_title and place_pass.is_empty():
 		show_title = true
 	if opening_drive:
@@ -1834,6 +1854,10 @@ func parse_with(args: PackedStringArray) -> void:
 			start_time = TimeOfDay.DUSK
 	cinematic_flyin = normal or _flag_cinematic in ["all", "flyin", "opening", "event"]
 	cinematic_look = normal or _flag_cinematic in ["all", "look"]
+	if view_bench != "" and view_bench != "live":
+		cinematic_flyin = false
+		cinematic_look = false
+		game_clock = false
 	# Loop G1: the governor runs in a normal launch; test runs hold it so they repeat.
 	var test_run: bool = DisplayServer.get_name() == "headless" or not m.shots.is_empty() or bench or probe or autopilot or opening_drive \
 			or street_route != "" or place_pass != "" or demo or m.cam_test != "" or _water_test_at != Vector2.INF or m.ram_test > 0 or tram_watch >= 0 or is_powisle_reel()

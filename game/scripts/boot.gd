@@ -59,10 +59,16 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	# DevFlags is loaded later with Main. Protect the session log and launch
+	# marker before the first file access, including a direct bench launch.
+	var no_save := "--nosave" in args
+	for arg in args:
+		if arg.begins_with("--view-bench="):
+			no_save = true
 	if trap == null:
 		trap = ErrorTrap.make(debug) as ErrorTrap  # none in a release build
 		if trap != null:
-			trap.start("" if "--nosave" in args else session_path)
+			trap.start("" if no_save else session_path)
 			OS.add_logger(trap)
 	if not player_launch(args):
 		set_process(false)
@@ -71,7 +77,7 @@ func _ready() -> void:
 	_t0 = Time.get_ticks_msec()
 	_settings = Settings.new()
 	_settings.path = settings_path
-	_settings.persistent = not "--nosave" in args
+	_settings.persistent = not no_save
 	_settings.load_file()
 	if _settings.persistent and not _settings.stats:
 		LaunchMark.stop()  # statistics off: nothing is kept, and what an earlier launch kept goes

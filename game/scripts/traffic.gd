@@ -43,6 +43,7 @@ const WalkerIndex := preload("res://scripts/walker_index.gd")
 const PullCurve := preload("res://scripts/pull_curve.gd")
 const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Models := preload("res://scripts/models.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const BikeRiders := preload("res://scripts/bike_riders.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
@@ -651,6 +652,8 @@ class Driver:
 	var generation := 0
 	var kind := 0
 	var slot := -1
+	## This frame's render row only. The pool, AI and collision bodies keep slot.
+	var row := -1
 	## Rivals: their own car model, never despawned.
 	var node: Node3D
 	var persistent := false
@@ -1395,10 +1398,24 @@ var _cam_x := Vector3.RIGHT
 var _cam_y := Vector3.UP
 var _cam_k := 1.0
 var _view_mid := Vector2.ZERO
-## The street-level views (eye_view.gd, DEV): the camera is a perspective lens. The cars' band is then
-## LENS_HALF round a point LENS_AHEAD m up the road, a car counts as seen up to LENS_SEEN m away, and
-## LENS_NEAR m round the lens always.
+## Only the moving bench collects sub-times (microseconds) and actual uploads.
+var profile := false
+var costs := {"manage": 0, "target": 0, "recounts": 0, "junction": 0, "lanes": 0, "drive": 0,
+		"write": 0, "upload": 0, "bytes": 0, "submitted": 0, "beams": 0, "active": 0, "allocated": 0}
+## A perspective camera uses a fixed band, independent of the zoom from above.
 var _lens := false
+var _target_lens := false
+var _target_ahead := Vector2.ZERO
+var _cam_forward := Vector3.FORWARD
+var _tan_y := 0.0
+var _tan_x := 0.0
+var _aspect := 1.0
+var _plane_x := 1.0
+var _plane_y := 1.0
+var _far := 0.0
+var street_view := false
+var _compact := false
+var _packed_last := false
 const LENS_AHEAD := 70.0
 const LENS_HALF := Vector2(70.0, 110.0)
 const LENS_SEEN := 120.0
@@ -1683,15 +1700,23 @@ func _process(dt: float) -> void:
 			_cut_refresh.append(work)
 	_update_lamps()
 	_update_view()
+	var mark := 0
+	if profile:
+		for key: String in costs:
+			costs[key] = 0
+		mark = Time.get_ticks_usec()
 	if spawning:
 		_manage()
 		# Loop 3g-1: patrol cars, by their own count.
 		patrol_wait -= dt
 		if police_target > 0:
 			_manage_police()
+	if profile: costs.manage = Time.get_ticks_usec() - mark
 	if town_manners and _race_traffic_owner == null and player_on_road:
 		Manners.look_crossings(self)
+	if profile: mark = Time.get_ticks_usec()
 	_junction_conflicts()
+	if profile: costs.junction = Time.get_ticks_usec() - mark
 	if not _sirens.is_empty():
 		_give_way_to_sirens()
 	_racers_out.clear()
@@ -1725,7 +1750,11 @@ func _process(dt: float) -> void:
 				want = true
 				break
 	walker_index.set_wanted(want)
+	if profile: mark = Time.get_ticks_usec()
 	_lane_moves.step(self)
+	if profile:
+		costs.lanes = Time.get_ticks_usec() - mark
+		mark = Time.get_ticks_usec()
 	var i := 0
 	visible_count = 0
 	_tick += 1
@@ -1743,10 +1772,13 @@ func _process(dt: float) -> void:
 		if d.visible:
 			visible_count += 1
 		i += 1
+	if profile: costs.drive = Time.get_ticks_usec() - mark
 	_frame_dt = dt
 	if not _wrecks.is_empty():
 		_wrecks_give_way()
+	if profile: mark = Time.get_ticks_usec()
 	_write(dt)
+	if profile: costs.write = Time.get_ticks_usec() - mark
 	if count_overlaps:
 		_count_overlaps()
 	last_usec = Time.get_ticks_usec() - t0
@@ -2266,6 +2298,17 @@ func _update_view() -> void:
 	view_half = Vector2(cam.size * vp.x / maxf(vp.y, 1.0) * 0.5, cam.size * 0.5 / maxf(-f.y, 0.2))
 	if _lens:
 		view_half = LENS_HALF
+		_cam_forward = f
+		_aspect = vp.x / maxf(vp.y, 1.0)
+		_tan_y = tan(deg_to_rad(cam.fov) * 0.5)
+		_tan_x = _tan_y * _aspect
+		_plane_x = sqrt(1.0 + _tan_x * _tan_x)
+		_plane_y = sqrt(1.0 + _tan_y * _tan_y)
+		_far = cam.far
+	# A caster outside the picture can still shade it. Keep those pools whole.
+	_compact = street_view and _lens and Tiers.level == Tiers.LOW and not bool(Tiers.value(Tiers.level, "shadows")) \
+			and bool(Tiers.value(Tiers.level, "lens_pack", true)) and cam.keep_aspect == Camera3D.KEEP_HEIGHT \
+			and cam.h_offset == 0.0 and cam.v_offset == 0.0
 	_view = Rect2(Vector2.ZERO, vp).grow(vp.y * 0.06)
 	_cam_o = o
 	_cam_x = b.x
@@ -2286,11 +2329,11 @@ func on_screen(p: Vector3, height: float) -> bool:
 ## Through a street-level lens: `r` (from the camera) within LENS_SEEN m and the picture, or so close
 ## that part of a car may stand in it.
 func _in_lens(r: Vector3, room: float) -> bool:
-	var deep := -r.dot(cam.global_basis.z)
+	var deep := r.dot(_cam_forward)
 	if deep < -LENS_NEAR or deep > LENS_SEEN:
 		return false
-	var tall := tan(deg_to_rad(cam.fov) * 0.5) * maxf(deep, 0.0) + room + LENS_NEAR
-	return absf(r.dot(_cam_y)) < tall and absf(r.dot(_cam_x)) < tall * _view_mid.x / maxf(_view_mid.y, 1.0)
+	var tall := _tan_y * maxf(deep, 0.0) + room + LENS_NEAR
+	return absf(r.dot(_cam_y)) < tall and absf(r.dot(_cam_x)) < tall * _aspect
 
 
 ## Readable action anchors use the actual viewport. Spawn culling uses the wider on_screen band.
@@ -2312,10 +2355,19 @@ func _local(p: Vector2) -> Vector2:
 
 
 func _manage() -> void:
-	if _target_at.distance_to(view_centre) > 16.0 or absf(_target_size - cam.size) > 4.0:
+	# Zoom under a lens doesn't resize the band. A turn can move its far
+	# corners even if the centre stays still. Always recount on projection change.
+	var changed := _target_ahead.distance_squared_to(view_ahead) * LENS_HALF.length_squared() > 256.0 if _lens else absf(_target_size - cam.size) > 4.0
+	if _target_lens != _lens or _target_at.distance_squared_to(view_centre) > 256.0 or changed:
+		_target_lens = _lens
+		_target_ahead = view_ahead
 		_target_at = view_centre
 		_target_size = cam.size
+		var mark := Time.get_ticks_usec() if profile else 0
 		_target = _count_target()
+		if profile:
+			costs.target = Time.get_ticks_usec() - mark
+			costs.recounts = 1
 	var far := view_half + Vector2.ONE * (MARGIN + 30.0)
 	var i := 0
 	while i < _active.size():
@@ -2428,10 +2480,11 @@ func _count_target() -> int:
 				var w: float = graph.e_lanes[e] * DENSITY[graph.e_class[e]] * SLOT
 				var at := graph.e_s0[e] + 4.0
 				while at < graph.e_s1[e] - 6.0:
-					var l := _local(graph.point_at(e, at))
+					var point := graph.point_at(e, at)
+					var l := _local(point)
 					# The edge roadworks: no car between a barrier line and the map's edge.
 					if absf(l.x) <= reach.x and absf(l.y) <= reach.y and not graph.closed_at(e, at + SHUT_ROOM) \
-							and not graph.closed_at(e, at - SHUT_ROOM) and not graph.in_works_band(graph.point_at(e, at)):
+							and not graph.closed_at(e, at - SHUT_ROOM) and not graph.in_works_band(point):
 						total += w
 						_slot_e.append(e)
 						_slot_s.append(at)
@@ -2907,9 +2960,11 @@ func _release(d: Driver) -> void:
 			pasat_count -= 1
 		d.crazy = 0
 	if d.kind < Kind.NODE and d.slot >= 0:
-		var base := d.slot * 16
-		for k in 12:
-			_buf[d.kind][base + k] = 0.0
+		d.row = -1
+		if not _packed_last:
+			var base := d.slot * 16
+			for k in 12:
+				_buf[d.kind][base + k] = 0.0
 		d.upload_paint = d.paint
 		if d != _scene_police_driver:
 			_free_slots[d.kind].append(d.slot)
@@ -7808,12 +7863,47 @@ func _line_ahead(d: Driver, dt: float) -> float:
 	return d.line.speed(to, i) * sqrt(minf(_line_share(d, i), 1.0))
 
 
+## Conservative sphere against the actual lens, independent of the shorter
+## simulation visibility band. Allow for height, pitch, turning and the entire
+## night fan (15 m plus its width). Articulated lorries pivot at the hitch and
+## have a separate trailer pose, so always keep those few rows.
+func _submit(d: Driver) -> bool:
+	if d.lorry:
+		return true
+	var r := d.pos + d.hit_shift - _cam_o
+	var radius := d.length * 0.5 + 5.0
+	if d.kind < TRAFFIC_KINDS and _beam_mmi[d.kind].visible:
+		radius += 18.0
+	var z := r.dot(_cam_forward)
+	return z >= -radius and z <= _far + radius \
+			and absf(r.dot(_cam_x)) <= z * _tan_x + radius * _plane_x \
+			and absf(r.dot(_cam_y)) <= z * _tan_y + radius * _plane_y
+
+
 func _write(dt := 0.0) -> void:
+	# Re-entering the stable layout must clear holes left by the packed rows.
+	if _packed_last and not _compact:
+		for buf in _buf:
+			buf.fill(0.0)
+	_packed_last = _compact
 	for d in _active:
 		if d.kind >= Kind.NODE or d.slot < 0:
 			continue
+		if profile: costs.active += 1
+		d.row = d.slot
+		if _compact:
+			if not _submit(d):
+				d.row = -1
+				if d.kind == Kind.POLICE:
+					d.lights_drawn = false  # police.gd reads this for the separate halos
+				if d._lamp_bits & INDICATOR_MASK:
+					d._indicator_age = fposmod(d._indicator_age + dt, INDICATOR_PERIOD)
+				if d.kind == Kind.BIKE:
+					_lean(d, _buf[d.kind], -1, dt)
+				continue
+			d.row = _top[d.kind]
 		var buf := _buf[d.kind]
-		var b := d.slot * 16
+		var b := d.row * 16
 		var yaw := d.yaw + d.hit_yaw
 		var c := cos(yaw)
 		var s := sin(yaw)
@@ -7861,7 +7951,7 @@ func _write(dt := 0.0) -> void:
 			_lean(d, buf, b, dt)
 		elif d.lorry:
 			Lorries.write(d, buf, b)
-		_top[d.kind] = maxi(_top[d.kind], d.slot + 1)
+		_top[d.kind] = maxi(_top[d.kind], d.row + 1)
 	if bikes != null:
 		bikes.cam = cam
 	var pitched := false
@@ -7872,9 +7962,11 @@ func _write(dt := 0.0) -> void:
 			if not d.active or d.slot < 0 or (d.brake_pitch == 0.0 and now >= d.hazard_lamp_until):
 				_brake_visuals.remove_at(i)
 				continue
+			if d.row < 0:
+				continue
 			pitched = pitched or d.brake_pitch > 0.0
 			if now < d.hazard_lamp_until and Manners.in_brake_view(self, d):
-				var b := d.slot * 16 + 15
+				var b := d.row * 16 + 15
 				var alpha := _buf[d.kind][b]
 				if alpha < 0.0:
 					continue
@@ -7884,26 +7976,32 @@ func _write(dt := 0.0) -> void:
 					packed |= INDICATOR_MASK
 				_buf[d.kind][b] = float(packed)
 	for k in POOL.size():
-		# Loop 2c: draw only up to the highest slot in use (a freed slot is the next one taken,
-		# so this stays near the most cars of the kind at once; the pools are 112 / 16 / 16 / 8).
+		# One visible prefix for each family and its beam copy.
 		if _top[k] != _drawn[k]:
 			_drawn[k] = _top[k]
 			_mm[k].visible_instance_count = _top[k]
 			if k < TRAFFIC_KINDS:
 				_beam_mm[k].visible_instance_count = _top[k]
 		_top[k] = 0
-		if not pitched and ((k != Kind.POLICE and k != Kind.BIKE) or _drawn[k] > 0):
-			InstanceBuffers.send(_mm[k].get_rid(), _buf[k])  # loop 3g-1: no police car (or bike) out, nothing to send
+		if profile:
+			costs.allocated += POOL[k]
+			costs.submitted += _drawn[k]
+			if k < TRAFFIC_KINDS and _beam_mmi[k].visible:
+				costs.beams += _drawn[k]
+		if _drawn[k] == 0:
+			continue
+		if not pitched:
+			_send(_mm[k], k)
 		if k < TRAFFIC_KINDS and _beam_mmi[k].visible:
 			# The pool material reads the flat transform, shape and lifted-car flag.
-			InstanceBuffers.send(_beam_mm[k].get_rid(), _buf[k])
+			_send(_beam_mm[k], k)
 	if not pitched:
 		return
 	for d in _brake_visuals:
-		if d.brake_pitch == 0.0 or d.lorry:
+		if d.row < 0 or d.brake_pitch == 0.0 or d.lorry:
 			continue
 		var buf := _buf[d.kind]
-		var b := d.slot * 16
+		var b := d.row * 16
 		var sine := sin(d.brake_pitch)
 		var cosine := cos(d.brake_pitch)
 		var right_x := buf[b]
@@ -7921,8 +8019,17 @@ func _write(dt := 0.0) -> void:
 		buf[b + 10] *= cosine
 		buf[b + 11] += right_x * (cosine - 1.0) * pivot
 	for k in POOL.size():
-		if (k != Kind.POLICE and k != Kind.BIKE) or _drawn[k] > 0:
-			InstanceBuffers.send(_mm[k].get_rid(), _buf[k])
+		if _drawn[k] > 0:
+			_send(_mm[k], k)
+
+
+## Both the body and the flat beam send the full family allocation.
+func _send(mm: MultiMesh, k: int) -> void:
+	var mark := Time.get_ticks_usec() if profile else 0
+	InstanceBuffers.send(mm.get_rid(), _buf[k])
+	if profile:
+		costs.upload += Time.get_ticks_usec() - mark
+		costs.bytes += POOL[k] * (80 if InstanceBuffers.widen else 64)
 
 
 ## A bike leans into its turn (its turn rate times its speed, LEAN_K of a real bike's lean), eased.
@@ -7933,7 +8040,7 @@ func _lean(d: Driver, buf: PackedFloat32Array, b: int, dt: float) -> void:
 	d.lean_yaw = d.yaw
 	var want := clampf(atan(rate * d.v / 9.8) * LEAN_K, -LEAN_MOST, LEAN_MOST)
 	d.lean = lerpf(d.lean, want, minf(1.0, dt * 6.0))
-	if absf(d.lean) < 0.005:
+	if b < 0 or absf(d.lean) < 0.005:
 		return
 	var bas := Basis(Vector3.UP, d.yaw) * Basis(Vector3.BACK, d.lean)
 	bas.z *= d.clip  # the map edge's clip along its length, as `_write` gives every car

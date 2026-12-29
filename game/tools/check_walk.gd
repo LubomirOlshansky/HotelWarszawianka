@@ -148,6 +148,8 @@ func _initialize() -> void:
 
 func _parse_args() -> bool:
 	for arg in OS.get_cmdline_user_args():
+		if arg == "--nosave":
+			continue
 		if arg.begins_with("--path="):
 			_path = arg.trim_prefix("--path=")
 		elif arg.begins_with("--box="):

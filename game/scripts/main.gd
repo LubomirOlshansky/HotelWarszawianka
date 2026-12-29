@@ -603,6 +603,7 @@ var auto_quality := Tiers.HIGH
 var model_name := ""
 ## The quality line last printed (the `quality:` line comes again only when it changes).
 var _quality_line := ""
+var _street_style := false
 ## Loop G1: the frame governor (governor.gd) and the fixed view rule: in a view wider than
 ## WIDE_VIEW metres (back under 0.9 of it) or flying, the small things' sun shadows are off
 ## (lamps, signals, parked cars, columns, shelters: a pixel or two wide there, and a shadow-pass
@@ -837,8 +838,7 @@ func _ready() -> void:
 	_guide_start()  # the first-10 polish: a guided run starts facing the first stand
 	var no_map := _missing_map()
 	if no_map != "":
-		# Loop 3d-1: the split and the prebuilt sectors are not committed; a fresh clone makes
-		# them once with tools/setup_map.sh. Say so plainly instead of failing deep in the builder.
+		# A fresh clone builds the untracked sectors with tools/setup_map.sh.
 		push_error(no_map)
 		get_tree().quit(1)
 		return
@@ -850,6 +850,7 @@ func _ready() -> void:
 	await _build_world()
 	Traffic.BikeRiders.wire(self)  # F 2026-12-20: the mopeds' share, their hits' answer and lines
 	await eyes.prepare(map, fcam.eyed())
+	await eyes.prepare_cabin(cam, car, garage)
 	LoadYield.finish()
 	if title != null:
 		LoadYield.warm_end()  # launch time PR 1: the pipeline counters the warm-up left
@@ -871,7 +872,6 @@ func _ready() -> void:
 		title.resume_line = _resume_line()
 		title.auto_go = _new_game_pending or BlockSwap.auto_go()
 		_new_game_pending = false
-		# The loading fix: "tap to drive" once the sectors round the start are in (_title_frame).
 		_title_wait_t = Time.get_ticks_msec()
 		_title_pending = CameraShots.preload_opening(streamer, _opening_due(), get_viewport().get_visible_rect().size, car.global_position.y, cam_yaw, cam.global_transform, _view_size)
 	else:
@@ -2314,7 +2314,7 @@ func _govern() -> void:
 		print("%s · at %.1f s" % [line, now - _stress_t0 / 1000.0])
 	if was_wide != _wide or line != "":
 		_apply_extras()
-	_keep.frame(self, governor.sample_ms * 0.001)
+	_keep.frame(self, governor.sample_ms * 0.001, fcam.eyed() and _camera_source != "player" and not _view_lent)
 	# With --governor=log the tally's minutes (counted at Auto only, governor.track).
 	if governor.minute_line != "":
 		if flags._governor_log:
@@ -2348,7 +2348,7 @@ func _stress_wait() -> void:
 ## viewport's render-time measurement on.
 func _set_perf(on: bool) -> void:
 	show_perf = on
-	RenderingServer.viewport_set_measure_render_time(sv.get_viewport_rid(), on or flags.bench or flags.probe or _phone_bench)
+	RenderingServer.viewport_set_measure_render_time(sv.get_viewport_rid(), on or flags.bench or flags.probe or _phone_bench or flags.view_bench != "")
 	hud.show_perf(on and not _phone_bench)
 	_perf_wait = 0.0
 
@@ -4495,6 +4495,7 @@ static func game_args() -> PackedStringArray:
 func _load_settings() -> void:
 	settings.persistent = not flags.no_save
 	settings.load_file()
+	if flags.view_bench != "": settings.camera_view = flags.camera_view
 	if flags._flag_lang in Lang.CODES or preload("res://scripts/lang_uk.gd").from_flag(flags._flag_lang, game_args()):
 		Lang.set_code(flags._flag_lang)  # uk: the flag-only Ukrainian (lang_uk.gd), never saved
 	elif Boot.title == null:
@@ -5834,20 +5835,19 @@ func _paused_frame() -> void:
 
 
 func _apply_style() -> void:
+	_street_style = eyes.street()
+	if traffic != null: traffic.street_view = _street_style
 	var style: Dictionary = STYLES[style_index]
 	var screen := get_viewport().get_visible_rect().size
 	screen = Vector2(maxf(screen.x, screen.y), minf(screen.x, screen.y))  # Promo Mode's VERTICAL: the landscape image
-	# Loop G1: the quality's step and budget (tiers.gd image_scale); --lines= is exact.
 	if flags.lines_override > 0:
 		view.stretch_shrink = maxi(1, floori(screen.y / flags.lines_override))
 	else:
-		# Auto and a level picked by hand draw the same image (tiers.gd: the G1b sharp start is gone).
-		view.stretch_shrink = Tiers.image_scale(screen, style["lines"], quality)
+		view.stretch_shrink = Tiers.image_scale(screen, style["lines"], quality, _street_style)
+	post_mat.set_shader_parameter("lens_weather", _street_style and bool(Tiers.value(quality, "lens_weather", false)))
 	post_mat.set_shader_parameter("outline_strength", style["outline"])
 	post_mat.set_shader_parameter("levels", style["levels"])
 	post_mat.set_shader_parameter("saturation", style["saturation"])
-	# The governor's session tally is a diagnostic now (loop G1b's verdict on the sharp image is
-	# gone): it counts only for --governor=log's minute lines. The `quality:` line when it changes.
 	governor.track = flags._governor_log
 	var line := Tiers.describe(quality_choice, quality, model_name, view.stretch_shrink)
 	line += " · image %dx%d" % [int(screen.x) / view.stretch_shrink, int(screen.y) / view.stretch_shrink]
@@ -5879,7 +5879,11 @@ func _process(dt: float) -> void:
 	var last_camera := _camera_name
 	var last_owner := _camera_source
 	var last_lean := eyes.lean_active()
+	if harness != null: harness._before_camera()
 	_update_camera(dt)
+	if _street_style != eyes.street():
+		_apply_style()
+		_stats.discard_load_frame()
 	hud.set_street_zoom(eyes.on)
 	_stream_frame(dt)  # loop 3c: the sectors round the camera
 	if barrier_cull != null:
@@ -5998,10 +6002,10 @@ func _process(dt: float) -> void:
 	if play_stats != null and (last_camera != _camera_name or last_owner != _camera_source or last_lean != eyes.lean_active()):
 		play_stats.camera_cut()
 	_rotor_wash()
-	if map != null: map.update_fine(cam.size)
-	# A small marker over the vehicle once the view is wide enough to lose it.
-	var marker := eyes.spot(cam, pos + Vector3(0, 4.5 if flying else 2.0, 0)) * float(view.stretch_shrink)
-	hud.set_car_marker(marker, cam.size > 55.0 and not eyes.on)
+	if map != null:
+		map.lens_benches(cam.global_position, float(Tiers.value(quality, "lens_benches", 0.0)) if _street_style else 0.0)
+		map.update_fine(cam.size)
+	hud.set_car_marker(eyes.spot(cam, pos + Vector3(0, 4.5 if flying else 2.0, 0)) * float(view.stretch_shrink), cam.size > 55.0 and not eyes.on)
 
 	frame += 1
 	if harness != null: harness._stop_step()

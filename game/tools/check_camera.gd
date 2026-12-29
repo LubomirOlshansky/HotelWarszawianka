@@ -628,6 +628,39 @@ func _street_views() -> void:
 	var eyes := EyeView.new()
 	var size := Vector2(world.size)
 
+	LoadYield.warm_view = world
+	var old_camera := cam.global_transform
+	var garage := Main.Garage.new()
+	await eyes.prepare_cabin(cam, car, garage)
+	LoadYield.warm_view = null
+	_expect(world.get_camera_3d() == cam and cam.global_transform == old_camera and not eyes.on,
+			"the covered cabin draw kept the driving camera")
+	_expect(not eyes._cabin.visible and eyes._cabin.fitted(car.model, car.paint, car.stripe), "the equipped cabin is ready under the title")
+	var shell := eyes._cabin._shell.mesh
+	eyes.place(cam, sun, car, FollowCamera.VIEW_CABIN, 0.0, Tiers.LOW, 0.0)
+	_expect(eyes.street() and eyes._cabin._shell.mesh == shell, "the first Inside frame reused its prepared mesh")
+	eyes.release(cam, sun)
+	car.set_paint(Color.BLUE, Color.WHITE)
+	await eyes._draw_cabin(cam, car, false)
+	_expect(not eyes.street() and eyes._cabin._shell.mesh != shell and not eyes._cabin.visible, "new paint replaces the cabin under cover")
+
+	garage._open = true
+	car.set_paint(Color.RED, Color.WHITE)
+	garage.painted.emit("red")
+	_expect(world.get_camera_3d() != cam and eyes._cabin.visible, "the garage preview owns the covered viewport")
+	car.set_paint(Color.GREEN, Color.WHITE)
+	garage.painted.emit("green")
+	garage.mode = "mine"
+	garage.close_card()
+	_expect(world.get_camera_3d() == cam and not eyes._cabin.visible
+			and car._body_mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
+			"same-frame garage close restores the driving camera and car before draw")
+	eyes.place(cam, sun, car, FollowCamera.VIEW_CABIN, 0.0, Tiers.LOW, 0.0)
+	await process_frame
+	_expect(eyes._cabin.visible and world.get_camera_3d() == cam, "a stale garage draw cannot hide Inside")
+	eyes.release(cam, sun)
+	garage.free()
+
 	eyes.place(cam, sun, car, FollowCamera.VIEW_CHASE, 0.0, 2, 1.0)
 	_expect(eyes.on and cam.projection == Camera3D.PROJECTION_PERSPECTIVE, "the chase view is a lens")
 	var at := cam.unproject_position(car.global_position + Vector3.UP * 0.7) / size

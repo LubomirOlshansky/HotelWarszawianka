@@ -400,7 +400,7 @@ func applied(level: int) -> void:
 
 
 ## Once a frame, from main.gd `_govern`: the guard's clearing and the heavy level's one note.
-func frame(m: Object, dt: float) -> void:
+func frame(m: Object, dt: float, temporary_camera := false) -> void:
 	# The bench clock can span a load or a suspended app. Never score that as slow play.
 	if dt <= 0.0 or dt >= Governor.GAP:
 		_live_reset()
@@ -415,7 +415,8 @@ func frame(m: Object, dt: float) -> void:
 	if m.title == null and not m._opening_on:
 		heat = Thermal.status()
 	# A manual High governor also counts while held for the heavy note below.
-	if m._wide or m.flying or m.title != null or m._opening_on or (m.quality_choice == Tiers.AUTO and m.governor.held):
+	# A borrowed ground picture cannot teach Auto. Flights still have their own tally.
+	if temporary_camera or m._wide or m.flying or m.title != null or m._opening_on or (m.quality_choice == Tiers.AUTO and m.governor.held):
 		_live_reset()
 		if m.quality_choice == Tiers.AUTO and (m._wide or m.flying) and m.title == null and not m._opening_on and not m.governor.held:
 			_air_frame(m, dt)

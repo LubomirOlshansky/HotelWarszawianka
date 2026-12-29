@@ -63,7 +63,7 @@ const LINES := [480.0, 360.0, 240.0, 170.0]
 ## The only lines main.gd may set the 3D image's scale with: the exact --lines= test flag, and
 ## Tiers.image_scale for Auto and every level alike (iPhone 11 slowdown, 2026-12-06).
 const ALLOWED_SCALE_LINES := ["view.stretch_shrink = maxi(1, floori(screen.y / flags.lines_override))",
-		"view.stretch_shrink = Tiers.image_scale(screen, style[\"lines\"], quality)"]
+		"view.stretch_shrink = Tiers.image_scale(screen, style[\"lines\"], quality, _street_style)"]
 ## Every iPhone id the game can meet and its screen (landscape pixels).
 const SCREENS := {
 	"iPhone10,1": Vector2i(1334, 750), "iPhone10,2": Vector2i(1920, 1080), "iPhone10,3": Vector2i(2436, 1125),
@@ -245,6 +245,23 @@ func _check_floor38() -> void:
 
 ## iPhone 11 slowdown (2026-12-06): Auto draws the level's own image on every phone, inside its budget.
 func _check_auto_budget() -> void:
+	var phone := Vector2(2400, 1080)
+	var small := Vector2(1280, 576)
+	for q in Tiers.QUALITY.size():
+		var above := Tiers.image_scale(phone, LINES[0], q)
+		var lens := Tiers.image_scale(phone, LINES[0], q, true)
+		if (q == Tiers.LOW and (above != 3 or lens != 4)) or (q != Tiers.LOW and lens != above):
+			problems.append("street scale changed the wrong tier or Above at %d" % q)
+	if Tiers.image_scale(small, 480, Tiers.LOW) != Tiers.image_scale(small, 480, Tiers.LOW, true):
+		problems.append("a Low image already under budget lost a step")
+	Tiers.blocks = true
+	if Tiers.image_scale(phone, 480, Tiers.LOW, true) != Tiers.image_scale(phone, 480, Tiers.LOW):
+		problems.append("the street budget overrode Blocks")
+	Tiers.blocks = false
+	Tiers.full_image = true
+	if Tiers.image_scale(phone, 480, Tiers.LOW, true) != 1:
+		problems.append("Inside ignored Full")
+	Tiers.full_image = false
 	for model: String in SCREENS:
 		var level := Tiers.for_model(model)
 		var screen := Vector2(SCREENS[model])

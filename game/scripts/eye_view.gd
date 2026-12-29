@@ -74,6 +74,8 @@ var _duck := 0.0  ## 0 the high camera at its height, 1 down at the low one's pl
 var _y := INF
 var _far_shadow := 900.0
 var _cabin: Cabin
+var _preview: Camera3D
+var _preview_inside := false
 var _inside: Node3D
 var _car: Node3D
 var _lit: Node3D  ## the car whose light on the road is laid higher for this view
@@ -97,6 +99,11 @@ func yaw_now(mode: int, yaw: float, heading: float) -> float:
 	var fresh := mode != _mode
 	_mode = mode
 	return heading if mode == FollowCamera.VIEW_CABIN or (fresh and mode >= FollowCamera.VIEW_CHASE) else yaw
+
+
+## Public driving lenses only. A venue can borrow the same camera.
+func street() -> bool:
+	return on and (_mode == FollowCamera.VIEW_HIGH or _mode == FollowCamera.VIEW_CABIN)
 
 
 func lean_active() -> bool:
@@ -308,6 +315,67 @@ func _room(cam: Camera3D, car: Node3D, from: Vector3, reach: Vector3, back: floa
 			return clampf(share - WALL_GAP / back, LEAST_BACK / back, 1.0)
 		skip.append(hit["rid"])
 	return 1.0
+
+
+## Both covers pause Main. Draw the actual fitted meshes through the active
+## viewport before handing it back. The temporary short sight reaches the
+## bonnet without changing the streamer's camera or loading another sector.
+func prepare_cabin(cam: Camera3D, car: Node3D, garage: Node) -> void:
+	if LoadYield.warm_view == null or not bool(Tiers.value(Tiers.level, "lens_cabin", true)):
+		return
+	if garage != null:
+		var changed := _garage_look.bind(cam, car, garage)
+		garage.painted.connect(changed)
+		garage.upgraded.connect(changed)
+		garage.closed.connect(_finish_preview.bind(cam, car))
+	LoadYield.warm_look()
+	await _draw_cabin(cam, car, true)
+
+
+func _garage_look(_id: String, cam: Camera3D, car: Node3D, garage: Node) -> void:
+	if not garage.is_open() or (_cabin != null and _cabin.fitted(car.model, car.paint, car.stripe)):
+		return
+	await _draw_cabin(cam, car, false)
+
+
+func _draw_cabin(cam: Camera3D, car: Node3D, loading: bool) -> void:
+	if not Models.PLAYER_BODIES.has(car.model):
+		return
+	# Two look changes may arrive before the previous preview drew.
+	_finish_preview(cam, car)
+	var view := cam.get_viewport() as SubViewport
+	var preview := Camera3D.new()
+	_preview = preview
+	preview.far = 4.0
+	preview.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	view.add_child(preview)
+	_preview_inside = _cabin != null and _cabin.visible
+	_place_inside(preview, car, 0.0)
+	preview.make_current()
+	if loading:
+		view.scaling_3d_scale = 1.0
+		await LoadYield.step("the driver's seat")
+	else:
+		view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		if DisplayServer.get_name() == "headless":
+			await view.get_tree().process_frame
+		else:
+			await RenderingServer.frame_post_draw
+	if _preview == preview:
+		_finish_preview(cam, car)
+
+
+## Garage close can run before frame_post_draw. Hand back the driving view
+## synchronously. A stale continuation must leave a newer preview alone.
+func _finish_preview(cam: Camera3D, car: Node3D) -> void:
+	if not is_instance_valid(_preview):
+		return
+	cam.make_current()
+	_preview.queue_free()
+	_preview = null
+	if not _preview_inside:
+		_cabin.hide()
+		car.hide_body(false)
 
 
 func _place_inside(cam: Camera3D, car: Node3D, fast: float) -> void:

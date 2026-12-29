@@ -65,9 +65,17 @@ const INSTANCE_SPLIT := 5000
 ## they are under two pixels: the group "fine_detail".
 const FINE_GROUP := "fine_detail"
 const FINE_VIEW := 170.0
+const INSTANCE_PAD := 20.0  # stored on every tile, including prebuilt sectors
 ## Separate persistent groups for the three decorative batches, in increasing detail.
 ## Chopin benches and storefronts follow only FINE_GROUP, including on prebuilt sectors.
 const STREET_GROUPS: Array[StringName] = [&"ordinary_benches", &"bike_racks", &"bins"]
+## Static ordinary benches only. Keep the nearest distance to the next
+## threshold so motion inside that radius costs no walk over loaded batches.
+var _bench_bounds: Dictionary[MultiMeshInstance3D, AABB] = {}
+var _bench_far: Dictionary[MultiMeshInstance3D, bool] = {}
+var _bench_at := Vector3.INF
+var _bench_range := 0.0
+var _bench_safe := INF
 var _fine_shown := true
 var _street_detail := STREET_GROUPS.size()
 var _hide_trees := false
@@ -16041,7 +16049,7 @@ func _tile_multimesh(mesh: Mesh, spots: Array[Transform3D], colours: Array[Color
 			mm.set_instance_custom_data(k, custom[i])
 	# Saved MultiMeshes don't recompute their bounds on load (the prebuilt city
 	# would cull every tile), so store them explicitly.
-	mm.custom_aabb = box.grow(20.0)  # trees thread: a 16.8 m crown with its lean
+	mm.custom_aabb = box.grow(INSTANCE_PAD)  # trees thread: a 16.8 m crown with its lean
 	return mm
 
 
@@ -18202,8 +18210,63 @@ func _apply_geometry_experiments(node: GeometryInstance3D) -> void:
 func apply_sector_detail(root: Node3D) -> void:
 	for node: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
 		if node.is_in_group(FINE_GROUP):
+			if node.is_in_group(STREET_GROUPS[0]):
+				_track_benches(node as MultiMeshInstance3D)
 			apply_fine(node)
 		_apply_geometry_experiments(node)
+
+
+func _track_benches(batch: MultiMeshInstance3D) -> void:
+	if batch == null or _bench_bounds.has(batch) or not batch.multimesh.custom_aabb.has_volume():
+		return
+	# Both city paths store the box of instance origins with tree clearance.
+	# Benches only turn about Y. Enclose every yaw using the mesh footprint
+	# (under 0.9 m) without reading the renderer's instance buffer.
+	var origins := batch.multimesh.custom_aabb.grow(-INSTANCE_PAD)
+	var mesh := batch.multimesh.mesh.get_aabb()
+	var reach := mesh.position.abs().max(mesh.end.abs())
+	var radius := Vector2(reach.x, reach.z).length()
+	var bounds := AABB(origins.position + Vector3(-radius, mesh.position.y, -radius),
+			origins.size + Vector3(2.0 * radius, mesh.size.y, 2.0 * radius))
+	_bench_bounds[batch] = batch.global_transform * bounds
+	batch.tree_exiting.connect(_forget_benches.bind(batch), CONNECT_ONE_SHOT)
+	if _bench_range > 0.0:
+		_range_benches(batch)
+
+
+func _forget_benches(batch: MultiMeshInstance3D) -> void:
+	_bench_bounds.erase(batch)
+	_bench_far.erase(batch)
+
+
+func _range_benches(batch: MultiMeshInstance3D) -> void:
+	var box := _bench_bounds[batch]
+	var distance := _bench_at.distance_to(_bench_at.clamp(box.position, box.end))
+	var far := distance > _bench_range * (0.9 if _bench_far.has(batch) else 1.0)
+	if far:
+		_bench_far[batch] = true
+	else:
+		_bench_far.erase(batch)
+	_bench_safe = minf(_bench_safe, absf(distance - _bench_range * (0.9 if far else 1.0)))
+
+
+## The camera in world space. Zero reach restores the view from above. Both streamed paths register
+## at arrival. A monolithic city needs just one discovery on lens entry.
+func lens_benches(at: Vector3, reach: float) -> void:
+	if reach == _bench_range and (reach <= 0.0 or at.distance_squared_to(_bench_at) < _bench_safe * _bench_safe):
+		return
+	if _bench_range <= 0.0:
+		for batch: MultiMeshInstance3D in get_tree().get_nodes_in_group(STREET_GROUPS[0]):
+			_track_benches(batch)
+	_bench_at = at
+	_bench_range = reach
+	_bench_safe = INF
+	if reach <= 0.0:
+		_bench_far.clear()
+	for batch: MultiMeshInstance3D in _bench_bounds:
+		if reach > 0.0:
+			_range_benches(batch)
+		apply_fine(batch)
 
 
 ## Apply once on a change of zoom or budget. Keep the old 10% hysteresis on the way back.
@@ -18221,7 +18284,7 @@ func update_fine(width: float, detail := -1) -> void:
 
 ## A newly streamed tile must start with the same visibility as its neighbours.
 func apply_fine(node: Node3D) -> void:
-	node.visible = _fine_shown and not _batch_hidden(node as MultiMeshInstance3D)
+	node.visible = _fine_shown and not _batch_hidden(node as MultiMeshInstance3D) and not _bench_far.has(node)
 	if node.visible:
 		for i in range(_street_detail, STREET_GROUPS.size()):
 			if node.is_in_group(STREET_GROUPS[i]):

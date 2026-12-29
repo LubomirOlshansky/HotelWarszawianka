@@ -70,7 +70,7 @@ static func floor38_flag(tier: String) -> int:
 ## Auto) is High plus the 4096 map and 16 reflection steps, with a budget that keeps a
 ## 1.48 MP ×1 image (the iPhone 11's look before G1, for anyone who picks it).
 const QUALITY := [
-	{"name": "Low", "lens_sight": 140.0, "lens_shadow": 110.0, "lens_fine": 40.0, "lens_street": 140.0, "lens_people": 90.0, "lens_parked": 110.0, "glass_mode": 0, "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
+	{"name": "Low", "lens_budget": 0.26, "lens_weather": true, "lens_benches": 40.0, "lens_sight": 140.0, "lens_shadow": 110.0, "lens_fine": 40.0, "lens_street": 140.0, "lens_people": 90.0, "lens_parked": 110.0, "glass_mode": 0, "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
 		"reflect": 0, "reflect_refine": 0, "streaks": 64, "traffic": 0.55, "people": 24, "small_shadows": false, "tree_limbs": false, "panel_holes": true,
 		"street_props": 2, "simple_snow": true, "cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4, "boars": 3},
 	{"name": "Medium", "lens_sight": 170.0, "lens_shadow": 70.0, "lens_fine": 50.0, "lens_street": 170.0, "lens_people": 110.0, "lens_parked": 130.0, "glass_mode": 1, "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
@@ -151,7 +151,7 @@ static var blocks := false
 ## in step. No level of its own: `drawn` says LOW for it.
 const BLOCKS := 5
 const BLOCKS_NAME := "Blocks"
-const BLOCKS_ROW := {"budget": 0.12, "rain": 0.25, "streaks": 0, "traffic": 0.4, "people": 12, "street_props": 1,
+const BLOCKS_ROW := {"lens_benches": 25.0, "budget": 0.12, "rain": 0.25, "streaks": 0, "traffic": 0.4, "people": 12, "street_props": 1,
 		"drift_smoke": 12, "drift_crowd": 200, "drift_flames": 2, "boars": 2}
 
 ## A check can stand in for another platform. The iOS export ships without the baked Blocks pieces.
@@ -586,7 +586,7 @@ static func mac_scale(size: Vector2) -> int:
 static var full_image := false
 
 
-static func image_scale(size: Vector2, lines: float, quality: int) -> int:
+static func image_scale(size: Vector2, lines: float, quality: int, street := false) -> int:
 	if (full_image or bool(value(quality, "full", false))) and not overrides.has("scale"):
 		return 1  # the screen's own pixels: no budget (Settings' Full, or --gfx=full=true)
 	if overrides.has("scale"):
@@ -595,6 +595,9 @@ static func image_scale(size: Vector2, lines: float, quality: int) -> int:
 	if mac:
 		return k  # the Mac's own budget (mac_scale)
 	var budget := float(value(quality, "budget")) * 1e6
+	# Keep Blocks' smaller budget. An explicit budget pins a controlled pair.
+	if street and not overrides.has("budget"):
+		budget = minf(budget, float(value(quality, "lens_budget", INF)) * 1e6)
 	while k < 64 and floorf(size.x / k) * floorf(size.y / k) > budget:
 		k += 1
 	return k
