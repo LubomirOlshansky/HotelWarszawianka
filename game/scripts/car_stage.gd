@@ -76,6 +76,7 @@ var _glow_pad: MeshInstance3D
 var _glow_light: OmniLight3D
 ## The turning pad (it turns with the car).
 var _pad: MeshInstance3D
+var _toy: MeshInstance3D
 
 
 func _ready() -> void:
@@ -126,6 +127,26 @@ func set_car(kind: String, paint: Color, stripe: Color, wing := false, neon := f
 	_wing = wing
 	_roof = roof
 	_set_car_meshes()
+
+
+## A still close-up on the same turntable, using its already-lit paint.
+func show_boar(on: bool) -> void:
+	if on and _toy == null:
+		const Cabin := preload("res://scripts/cabin.gd")
+		var shape := Models.Shape.new()
+		var head := Models.Shape.new()
+		head.xform.origin = Cabin.NECK
+		Cabin.mascot(shape, head, Vector3.ZERO, true)
+		_toy = _mesh(_car_root.get_parent(), shape.mesh(), _gloss(), Vector3.UP * 0.04)
+		_toy.rotation.y = 0.73
+		_toy.scale = Vector3.ONE * 15.0
+		_mesh(_toy, head.mesh(), _gloss(), Vector3.ZERO)
+	if _toy != null:
+		_toy.visible = on
+	_car_root.visible = not on
+	_mirror_root.visible = not on
+	_glow_pad.visible = _neon and not on
+	_glow_light.visible = _neon and not on
 
 
 ## For the checks: the looks the stage car wears now [wing, neon].

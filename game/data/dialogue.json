@@ -3856,6 +3856,11 @@
         "only": "seat"
       }
     ],
+    ["Dzik na desce. Kiwa głową. Nawet na czerwonym.", "Dashboard boar. Nods along. Even at red lights.", {"only": "dashboard_boar"}],
+    ["POSTAW", "Put on", {"only": "boar_place"}],
+    ["ZDEJMIJ", "Remove", {"only": "boar_remove"}],
+    ["Hamujesz, a on przytakuje.", "Tap the brakes and he nods.", {"only": "boar_on"}],
+    ["Dzik odpoczywa u mnie na półce.", "He's having a nap on my shelf.", {"only": "boar_off"}],
     [
       "NA DACH",
       "Put it on",

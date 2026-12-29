@@ -8,9 +8,8 @@ extends RefCounted
 ## traffic, the streamer, the sound and the minimap); while the player drives, `place` then puts the
 ## lens on that camera, and `release` takes it off at the start of the next frame. Whatever shows
 ## another picture (a cinematic look, the helicopter, a venue, Fotka) therefore finds the orthographic
-## camera it knows. The shaders tell the two apart by the projection matrix itself, so nothing is set
-## on a material here: post.gdshader draws the outlines and the haze for a lens, ground.gdshader lifts
-## its layers by depth alone.
+## camera it knows. The projection matrix distinguishes lenses. Only Inside also shelters the near
+## geometry from the post pass's rain and snow.
 
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Models := preload("res://scripts/models.gd")
@@ -74,6 +73,8 @@ var _duck := 0.0  ## 0 the high camera at its height, 1 down at the low one's pl
 var _y := INF
 var _far_shadow := 900.0
 var _cabin: Cabin
+var _post: ShaderMaterial
+var _sheltered := false
 var _preview: Camera3D
 var _preview_inside := false
 var _inside: Node3D
@@ -104,6 +105,14 @@ func yaw_now(mode: int, yaw: float, heading: float) -> float:
 ## Public driving lenses only. A venue can borrow the same camera.
 func street() -> bool:
 	return on and (_mode == FollowCamera.VIEW_HIGH or _mode == FollowCamera.VIEW_CABIN)
+
+
+func inside() -> bool:
+	return _sheltered
+
+
+func boar_visible() -> bool:
+	return _sheltered and _cabin._head.visible
 
 
 func lean_active() -> bool:
@@ -148,16 +157,40 @@ func spot(cam: Camera3D, p: Vector3) -> Vector2:
 
 
 ## The orthographic camera back (the start of every camera update).
-func release(cam: Camera3D, sun: DirectionalLight3D) -> void:
+func release(cam: Camera3D, sun: DirectionalLight3D, replacing := false) -> void:
 	if not on:
 		return
 	on = false
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.near = 1.0
 	sun.directional_shadow_max_distance = _far_shadow
-	if _cabin != null and _cabin.visible:
-		_cabin.visible = false
-		_car.hide_body(false)
+	if not replacing:
+		finish_frame(_post)
+
+
+## Once the camera owner has decided (including an early return to a venue),
+## undo the cabin only on a real exit. A single camera update never draws twice.
+func finish_frame(post: ShaderMaterial) -> void:
+	var inside := on and _mode == FollowCamera.VIEW_CABIN and is_instance_valid(_cabin) and _cabin.visible
+	if not inside:
+		_leave_seat()
+	if post != null and (post != _post or inside != _sheltered):
+		post.set_shader_parameter("cabin_active", inside)
+		_post = post
+		_sheltered = inside
+
+
+func _leave_seat() -> void:
+	if is_instance_valid(_cabin) and _cabin.visible:
+		_cabin.hide()
+		if is_instance_valid(_car):
+			_car.hide_body(false)
+
+
+## Detail changes use the same warmed actor pipeline and vertex layout.
+func refit_detail() -> void:
+	if is_instance_valid(_cabin) and Models.PLAYER_BODIES.has(_car.model):
+		_cabin.fit(_car.model, _car.paint, _car.stripe, _car.dashboard_boar)
 
 
 ## The lens for this frame. `yaw`: the follow camera's (degrees). `quality`: the tier's index.
@@ -173,7 +206,7 @@ func place(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, mode: int, yaw: 
 	_duck = lerpf(_duck, float(_low), 1.0 - exp(-DUCK_RATE * dt)) if high else 1.0
 	var fast := clampf(absf(car.forward_speed) / maxf(car.max_speed * car.top_mult, 1.0), 0.0, 1.0)
 	if mode == FollowCamera.VIEW_CABIN and Models.PLAYER_BODIES.has(car.model):
-		_place_inside(cam, car, fast)
+		_place_inside(cam, car, fast, dt, quality)
 	else:
 		_place_behind(cam, car, yaw, fast, high, dt)
 
@@ -327,29 +360,32 @@ func prepare_cabin(cam: Camera3D, car: Node3D, garage: Node) -> void:
 		var changed := _garage_look.bind(cam, car, garage)
 		garage.painted.connect(changed)
 		garage.upgraded.connect(changed)
-		garage.closed.connect(_finish_preview.bind(cam, car))
+		garage.closed.connect(_finish_preview.bind(cam))
 	LoadYield.warm_look()
 	await _draw_cabin(cam, car, true)
 
 
 func _garage_look(_id: String, cam: Camera3D, car: Node3D, garage: Node) -> void:
-	if not garage.is_open() or (_cabin != null and _cabin.fitted(car.model, car.paint, car.stripe)):
+	if not garage.is_open() or (is_instance_valid(_cabin) and _cabin.fitted(car.model, car.paint, car.stripe, car.dashboard_boar)):
 		return
+	garage.cabin_pending = true
 	await _draw_cabin(cam, car, false)
+	if is_instance_valid(garage) and _preview == null:
+		garage.cabin_pending = false
 
 
 func _draw_cabin(cam: Camera3D, car: Node3D, loading: bool) -> void:
 	if not Models.PLAYER_BODIES.has(car.model):
 		return
 	# Two look changes may arrive before the previous preview drew.
-	_finish_preview(cam, car)
+	_finish_preview(cam)
 	var view := cam.get_viewport() as SubViewport
 	var preview := Camera3D.new()
 	_preview = preview
 	preview.far = 4.0
 	preview.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	view.add_child(preview)
-	_preview_inside = _cabin != null and _cabin.visible
+	_preview_inside = is_instance_valid(_cabin) and _cabin.visible
 	_place_inside(preview, car, 0.0)
 	preview.make_current()
 	if loading:
@@ -362,32 +398,37 @@ func _draw_cabin(cam: Camera3D, car: Node3D, loading: bool) -> void:
 		else:
 			await RenderingServer.frame_post_draw
 	if _preview == preview:
-		_finish_preview(cam, car)
+		_finish_preview(cam)
 
 
-## Garage close can run before frame_post_draw. Hand back the driving view
-## synchronously. A stale continuation must leave a newer preview alone.
-func _finish_preview(cam: Camera3D, car: Node3D) -> void:
+## A later paint or equipment change can supersede a pending preview.
+## Return the viewport to the same owner before starting the next draw.
+func _finish_preview(cam: Camera3D) -> void:
 	if not is_instance_valid(_preview):
 		return
 	cam.make_current()
 	_preview.queue_free()
 	_preview = null
 	if not _preview_inside:
-		_cabin.hide()
-		car.hide_body(false)
+		_leave_seat()
 
 
-func _place_inside(cam: Camera3D, car: Node3D, fast: float) -> void:
-	if _cabin == null:
+func _place_inside(cam: Camera3D, car: Node3D, fast: float, dt := 0.0, quality := Tiers.level) -> void:
+	if not is_instance_valid(_cabin) or car != _car:
+		if is_instance_valid(_cabin):
+			_leave_seat()
+			_cabin.queue_free()
 		_cabin = Cabin.new()
 		_car = car
 		_inside = car.inside()
+		_cabin.hide()
 		_inside.add_child(_cabin)
-	_cabin.fit(car.model, car.paint, car.stripe)
-	car.hide_body(true)
-	_cabin.turn_wheel(car.steer_now)
-	_cabin.visible = true
+		car.relocated.connect(_cabin.reset_motion)
+	_cabin.fit(car.model, car.paint, car.stripe, car.dashboard_boar, Cabin.detailed(quality))
+	if not _cabin.visible:
+		car.hide_body(true)
+		_cabin.show()
+	_cabin.drive(car.steer_now, car.forward_speed, car.brakes_on, dt)
 	# The seat is the body's: it leans and dips with it.
 	var xf := car.get_global_transform_interpolated() * _inside.transform
 	cam.near = 0.06

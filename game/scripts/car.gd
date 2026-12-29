@@ -195,6 +195,7 @@ var steer_gain := 1.0
 ## "Ołdi TT" parody), the tuning multipliers (engine: top speed and pull, tyres: grip) and nitro.
 ## All 1.0 / off by default, so a car nobody has tuned drives exactly as before.
 var model := "hatch"
+var dashboard_boar := false
 ## F 2026-11-24 (bought at Mirek's, upgrades.gd LOOKS): the GT wing on the body (models.gd
 ## player_meshes `wing`, the same one mesh) and the underglow (one additive pad under the car,
 ## drawn only when owned: +1 draw call then, none otherwise).
@@ -2617,6 +2618,10 @@ func _forward() -> Vector3:
 	var f := -global_transform.basis.z
 	f.y = 0.0
 	return f.normalized()
+
+
+func set_dashboard_boar(on: bool) -> void:
+	dashboard_boar = on
 
 
 ## The body's node (it leans and dips on its springs): eye_view.gd seats the driver's view in it.

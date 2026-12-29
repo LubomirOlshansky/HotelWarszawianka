@@ -764,6 +764,13 @@ func _garage_actions() -> void:
 		_expect(events[0].mode == "mine" and events[1].mode == "mine" and events[1].id == "tt" and events[1].price == 0
 				and events[2].mode == "garage" and events[3].mode == "garage" and events[3].price == before - w.zl,
 				"garage stats carry the mode, chosen item and actual price: %s" % [events])
+	garage.open_card("style", "mine")
+	garage.choose_item("dashboard_boar")
+	garage.choose_item("dashboard_boar")
+	garage.close_card()
+	var toy := _events(s, "garage").filter(func(e: Dictionary) -> bool: return e.get("id") == "dashboard_boar")
+	_expect(toy.size() == 2 and toy[0].action == "switch" and toy[1].action == "take_off"
+			and toy[0].price == 0 and toy[1].price == 0 and toy[0].mode == "mine", "one free dashboard event per accepted change")
 	s.free()
 	garage.free()
 	hud.free()

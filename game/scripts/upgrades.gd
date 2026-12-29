@@ -128,11 +128,13 @@ const ROOFS: Array[Dictionary] = [
 const STARTERS := ["roof_tree", "roof_taxi"]
 ## The load on the roof now: its id in wallet.gd `keep` (none: a bare roof).
 const ROOF_ON := "roof_on"
+const BOAR := "dashboard_boar"
+const DASHBOARD := {"id": BOAR, "name": ["Dzik na desce", "Dashboard boar"], "short": ["Dzik", "Boar"], "price": 0}
 const MAX_LEVEL := 3
 ## Order of the rows on the card (every shop id; the card's tabs, `TABS`, group them).
-const ORDER := ["hatch", "bolonez", "paszat", "mjata", "kadilak", "gr86", "tt", "porsza", "bawarka", "mruczelago", "engine", "tyres", "nitro", "bag", "seat", "wing", "neon", "roof_taxi", "roof_tree", "roof_kebab", "roof_sofa"]
+const ORDER := ["hatch", "bolonez", "paszat", "mjata", "kadilak", "gr86", "tt", "porsza", "bawarka", "mruczelago", "engine", "tyres", "nitro", "bag", "seat", "wing", "neon", "roof_taxi", "roof_tree", "roof_kebab", "roof_sofa", BOAR]
 ## The card's tabs (F 2026-11-24: AUTA, TUNING, STYL; the paints are on STYL too).
-const TABS := {"cars": ["hatch", "bolonez", "paszat", "mjata", "kadilak", "gr86", "tt", "porsza", "bawarka", "mruczelago"], "tune": ["engine", "tyres", "nitro", "bag", "seat"], "style": ["wing", "neon", "roof_taxi", "roof_tree", "roof_kebab", "roof_sofa"]}
+const TABS := {"cars": ["hatch", "bolonez", "paszat", "mjata", "kadilak", "gr86", "tt", "porsza", "bawarka", "mruczelago"], "tune": ["engine", "tyres", "nitro", "bag", "seat"], "style": ["wing", "neon", "roof_taxi", "roof_tree", "roof_kebab", "roof_sofa", BOAR]}
 
 
 ## The car row `id`, or {}.
@@ -157,6 +159,11 @@ static func gear(id: String) -> Dictionary:
 	return {}
 
 
+static func boar_worn(keep: Dictionary) -> bool:
+	var on: Variant = keep.get(BOAR)
+	return on is bool and on
+
+
 static func roof(id: String) -> Dictionary:
 	for r in ROOFS:
 		if str(r["id"]) == id:
@@ -179,6 +186,8 @@ static func part(id: String) -> Dictionary:
 
 ## The row for any shop id (a car, nitro or a part), or {}.
 static func find(id: String) -> Dictionary:
+	if id == BOAR:
+		return DASHBOARD
 	if id == "nitro":
 		return NITRO
 	var c := car(id)
@@ -192,8 +201,10 @@ static func find(id: String) -> Dictionary:
 	return l if not l.is_empty() else part(id)
 
 
-## "car", "nitro", "part", "look", "gear", "roof" or "".
+## "car", "nitro", "part", "look", "gear", "roof", "dashboard" or "".
 static func kind(id: String) -> String:
+	if id == BOAR:
+		return "dashboard"
 	if id == "nitro":
 		return "nitro"
 	if not car(id).is_empty():
@@ -264,6 +275,8 @@ static func feel(car_id: String) -> Dictionary:
 ## (the next level), "short"; "" for an unknown id.
 static func rule(id: String, zl: int, st: Dictionary) -> String:
 	match kind(id):
+		"dashboard":
+			return "worn" if boar_worn(st) else "switch"
 		"car":
 			if id == str(st.get("car", DEFAULT_CAR)):
 				return "on"
