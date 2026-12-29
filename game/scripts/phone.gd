@@ -554,15 +554,9 @@ func first_flight() -> void:
 	if wallet == null or wallet.intro.has(StoryArc.FLIGHT_HOOK_KEY) or m.get("flags").autopilot or busy() \
 			or hud.card_showing() or not current_pin().is_empty():
 		return
-	var notes: Variant = m.get("notes")
-	var id := "rynek_starego_miasta"
-	if notes == null or not notes.by_id.has(id):
+	var pin := old_town_pin()
+	if pin.is_empty():
 		return
-	var place: Dictionary = notes.places[notes.by_id[id]]
-	var at: Vector2 = place.at
-	if not at.is_finite():
-		return
-	var pin := Lines.entry(id, "places", Lines.Line.HELI, str(place.name_pl), str(place.name_en), at, Rules.STORY_COLOUR)
 	wallet.mark_intro(StoryArc.FLIGHT_HOOK_KEY)
 	_flight_pin = pin
 	var line := StoryArc.words("heli_old_town")
@@ -571,6 +565,21 @@ func first_flight() -> void:
 	hud.show_side_card(str(pin.pl), str(line[0]), PackedStringArray([show, skip]), pin.colour, str(pin.en), str(line[1]))
 	hud.own_card(self)
 	hud.set_card_close(1)
+
+
+## The same place when the phone offers it and when saved map tracking brings it back.
+func old_town_pin() -> Dictionary:
+	var notes: Variant = m.get("notes")
+	var id := "rynek_starego_miasta"
+	if notes == null or not notes.by_id.has(id):
+		return {}
+	var place: Dictionary = notes.places[notes.by_id[id]]
+	var at: Vector2 = place.at
+	if not at.is_finite():
+		return {}
+	var pin := Lines.entry(id, "places", Lines.Line.HELI, str(place.name_pl), str(place.name_en), at, Rules.STORY_COLOUR)
+	pin["short"] = QuestBook.words("flight_old_town")
+	return pin
 
 
 func card_pressed(index: int) -> void:

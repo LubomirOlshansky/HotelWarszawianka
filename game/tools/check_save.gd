@@ -54,6 +54,7 @@ const Settings := preload("res://scripts/settings.gd")
 const First10 := preload("res://scripts/first10.gd")
 const LessonSteps := preload("res://scripts/lesson_steps.gd")
 const Activities := preload("res://scripts/activities.gd")
+const ClosedRace := preload("res://scripts/closed_race.gd")
 const Rally := preload("res://scripts/rally.gd")
 const Title := preload("res://scripts/title.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -367,6 +368,7 @@ func _round_trip() -> void:
 	w.set_meet_rematch(50, true)
 	w.keep_set("street_pb_v1", {"Tamka":{"ms":16230,"cm":16282}})
 	w.keep_set("radar_pb_v1", {"tamka_e":48})
+	w.keep_set(ClosedRace.KOSZYKI_DRIVEN, true)
 	var rally := Rally.new()
 	rally._course_id = "karowa"
 	rally.wallet = w
@@ -400,6 +402,7 @@ func _round_trip() -> void:
 	b.path = _scratch
 	b.load_save()
 	_expect(b.keep.get("street_pb_v1") == {"Tamka":{"ms":16230,"cm":16282}} and b.keep.get("radar_pb_v1") == {"tamka_e":48}, "road records round-trip")
+	_expect(b.keep.get(ClosedRace.KOSZYKI_DRIVEN) == true, "Koszyki's first finish survives a restart")
 	var reopened := Rally.new()
 	reopened._course_id = "karowa"
 	reopened.wallet = b

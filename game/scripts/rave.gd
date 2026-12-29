@@ -810,7 +810,11 @@ func _run_tick(_dt: float) -> void:
 	match stage:
 		Stage.PICKUP:
 			var p: Vector3 = pickup["at"]
-			_status("MATI · pod blokiem", "Zatrzymaj się przy Matim", "Stop by Mati", _at, p, PICK_COLOUR)
+			if vehicle.is_valid() and bool(vehicle.call()[2]):
+				flight_status(QuestBook.words("flight_mati"), "", "%d m" % roundi(Vector2(_at.x - p.x, _at.z - p.z).length()),
+						QuestBook.words("flight_land_car"), 0.0, PICK_COLOUR)
+			else:
+				_status("MATI · pod blokiem", "Zatrzymaj się przy Matim", "Stop by Mati", _at, p, PICK_COLOUR)
 			if _arrived(_due, _at, _kmh, p, PICK_R):
 				_board()
 		Stage.MEET:

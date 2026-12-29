@@ -17,7 +17,7 @@ extends "res://scripts/activity.gd"
 ## racers' plans, the town's cars and the spawns all read one closed town; `_open_town` puts back
 ## everything it changed, however the run ends.
 ##
-## Nothing is paid and nothing kept: a test. No rung of the ladder, no record, no police.
+## No pay, ladder rung, lap record or police. Only Koszyki's first finish is kept, for the map's mission cards.
 ##
 ## Per frame only while a race is on: the session's slice of one plan, four looks at the course. The
 ## status, the order and the dots at TICK_HZ. Idle: a distance test four times a second; the circle and the
@@ -55,6 +55,7 @@ const COURSE_SCENE := "res://scripts/closed_course_scene.gd"
 
 const WORDS := "closed_race"
 const KOSZYKI := "koszyki_loop"
+const KOSZYKI_DRIVEN := "koszyki_driven"
 ## The courses by the DEV page's number, from 1 (`--closed-race=go:course:ID` by name).
 const COURSES: Array[String] = ["palace_loop", KOSZYKI]
 ## A race from behind the car (closed_course.gd `view`): the camera looks at the road this far ahead (s of
@@ -417,7 +418,10 @@ func quest_entries() -> Array:
 	_refresh_marks()  # opening the map pauses the proximity poll
 	var out: Array = []
 	for s in _spots_shown:
-		out.append(QuestLines.entry("%s_%s" % [spot_pill, s["id"]], tag, QuestLines.Line.CAR, str(s["name"][0]), str(s["name"][1]), s["at"], GOLD))
+		var e := QuestLines.entry("%s_%s" % [spot_pill, s["id"]], tag, QuestLines.Line.CAR, str(s["name"][0]), str(s["name"][1]), s["at"], GOLD)
+		if s["id"] == KOSZYKI:
+			e["played"] = 1.0 if wallet != null and bool(wallet.keep.get(KOSZYKI_DRIVEN, false)) else 0.0
+		out.append(e)
 	return out
 
 
@@ -1223,6 +1227,8 @@ static func clock_words(t: float) -> String:
 
 ## Over the line: the place in the banner while the car rolls on, then the result.
 func _over_line() -> void:
+	if _course_id == KOSZYKI and wallet != null and not bool(wallet.keep.get(KOSZYKI_DRIVEN, false)):
+		wallet.keep_set(KOSZYKI_DRIVEN, true)
 	_go_to(Stage.HOME)
 	_clear_race()
 	var at := session.order().find(me)

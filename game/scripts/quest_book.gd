@@ -154,6 +154,15 @@ static func fmt(key: String, args: Array) -> Array:
 	return [str(w[0]) % pl, str(w[1]) % en]
 
 
+## The airborne arrow for a map selection leads to a place the player chose, before any activity starts there.
+static func flight_pin(pin: Dictionary) -> Array:
+	if pin.has("short"):
+		return pin["short"]
+	if pin.get("group") == "cassette":
+		return words("flight_pin_tape")
+	return words("flight_pin_land" if int(pin.get("line", Lines.Line.CAR)) != Lines.Line.HELI else "flight_pin")
+
+
 ## The `stories` facts for `tabs`: one per questline of `defs` (story_quests.gd, with main.gd's
 ## blurbs), open or closed at `clock` ([hour, weekday]), NEW while `intro` (wallet.gd) marks it.
 static func story_facts(defs: Array, clock: Array, intro: Dictionary, jobs := {}) -> Array:
@@ -188,8 +197,8 @@ static func story_place(story: Dictionary) -> Dictionary:
 			at, story.get("colour", Lines.STORY_COLOUR))
 
 
-## Sets or clears chapter `id`'s run mark (RUN_KEY) in `intro`; true when it changed. Only chapters
-## 2-6 (`resumable`): the opening keeps its own saved stage (tajny_klient.gd). A chapter already done
+## Sets or clears questline `id`'s run mark (RUN_KEY) in `intro`; true when it changed. The opening
+## keeps its own saved stage (tajny_klient.gd). A questline already done
 ## is a replay the player chose from QUESTS: its mark says so (RUN_REPLAY), so a replay cut short by
 ## a closed app resumes too (Astra #17, rule 3), while an older stray mark on a done chapter does not.
 static func mark_run(intro: Dictionary, id: String, on: bool) -> bool:
@@ -210,10 +219,10 @@ static func cut_short(intro: Dictionary, id: String) -> bool:
 	return int(intro[RUN_KEY + id]) == RUN_REPLAY or (not is_done(intro, id) and not StoryArc.is_skipped(id, intro))
 
 
-## Taken up again after a closed app: a story chapter after the opening (story_arc.gd: number 2 to 6), and a side
-## questline that keeps its own stage.
+## Taken up again after a closed app: later story chapters, the named helicopter flights at their
+## pickup, and side questlines with their own saved stages.
 static func resumable(id: String) -> bool:
-	return StoryArc.number(id) >= 2 or id in RESUMING
+	return StoryArc.number(id) >= 2 or id in HELI_LINES or id in RESUMING
 
 
 ## Is questline `id` finished for good (`intro` is wallet.gd's)?
@@ -732,6 +741,8 @@ static func _jobs(entries: Array, car: Vector2, tracked: String, jobs: Dictionar
 		it["played"] = 1.0 if n > 0 else (0.0 if n == 0 else 0.5)  # 0.5: no count of its own, so it can't be told (play_now.gd)
 		if g == "chairs":
 			it["played"] = 1.0 if int(chairs.get("races", 0)) > 0 else 0.0
+		elif g == "closed_race" and e.has("played"):
+			it["played"] = float(e["played"])
 		elif g == "rally":
 			it["played"] = 1.0 if bool(rally.get("driven", false)) else 0.0
 		var place := [str(e["pl"]), str(e["en"])]

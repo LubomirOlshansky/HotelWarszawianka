@@ -32,9 +32,60 @@ const RouteLine := preload("res://scripts/route_line.gd")
 const Access := preload("res://scripts/access.gd")
 const RideRules := preload("res://scripts/ride_rules.gd")
 const Feedback := preload("res://scripts/feedback.gd")
+const Fakes := preload("res://tools/fakes.gd")
 
 var _problems := 0
 var _got: Array = []
+
+
+## The sightseeing pointer shares the map track save even though it comes from a phone card.
+func _old_town_track() -> void:
+	var game := Main.new()
+	game.wallet = Main.Wallet.new()
+	game.wallet.persistent = false
+	game.notes = Main.Notebook.new()
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	game.notes.setup(data)
+	game.phone = Phone.new(game)
+	var world := Node3D.new()
+	root.add_child(world)
+	game.hud = Hud.new()
+	game.heli = Main.Heli.new()
+	game.map = Fakes.FlatMap.new()
+	game.cam = Camera3D.new()
+	game.view = SubViewportContainer.new()
+	for node: Node in [game.hud, game.heli, game.map, game.cam, game.view]:
+		world.add_child(node)
+	game.phone.hud = game.hud
+	game.flying = true
+	game.hud.set_flying(true)
+	game.phone.first_flight()
+	_expect(game.hud.card_is(game.phone) and game.hud.press_card(0), "the first free flight offers the Old Town route")
+	var pin := game.quest_pin
+	var saved := game.wallet.intro.duplicate()
+	game.quest_pin = {}
+	game.flying = false
+	game.wallet.intro = saved
+	game.tracking.load_from(saved)
+	game._restore_track()
+	_expect(not game.quest_pin.is_empty() and game.quest_pin == pin and pin.get("colour") == UiKit.GOLD,
+			"the accepted Old Town pointer restores as the same gold map track")
+	_expect(QuestBook.flight_pin(game.quest_pin) == ["Starówka", "Old Town"],
+			"the airborne pointer gives the destination in both languages")
+	if not game.quest_pin.is_empty():
+		game.flying = true
+		game.heli.position = Vector3(-925.0, 21.0, -1018.4)
+		game._show_target()
+		var metres := roundi(Vector2(-925.0, -1018.4).distance_to(pin.at))
+		_expect(game.hud._target_direct_m == metres and game.hud._target_colour == UiKit.GOLD
+				and game.hud._target_direct_label.begins_with(Lang.pick("Starówka", "Old Town"))
+				and game.hud.status_now().is_empty() and game.heli.sling == 0.0,
+				"over the opera a passive Old Town route has a named gold arrow with no cargo or mission")
+		print("phone: Old Town from the opera, %d m" % metres)
+	world.free()
+	game.notes.free()
+	game.wallet.free()
+	game.free()
 
 
 func _expect(ok: bool, what: String) -> void:
@@ -76,6 +127,7 @@ func _initialize() -> void:
 	_co_teraz_rules()
 	_one_ride_door()
 	await process_frame  # the root takes the card into the tree on the first frame
+	_old_town_track()
 	await _view(m)
 	await _co_teraz_view()
 	await _action_words()
