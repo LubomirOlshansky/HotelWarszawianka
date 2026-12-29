@@ -80,6 +80,7 @@ var version := 0
 var destination := Vector2.INF
 var target_height := INF
 var target_lane_fallback := false
+var target_by_road := true
 var _destination_colour := Color.WHITE
 var target_generation := 0
 var _target_source := ""
@@ -128,13 +129,14 @@ func put_all(owner: String, marks: Array) -> void:
 
 
 ## Publish the destination and its road level (INF when unknown). Fixed pins can route to a lane farther away.
-func set_target(xz: Vector2, colour: Color, source := "", moving := false, show_pin := true, height: float = INF, lane_fallback := false) -> void:
+func set_target(xz: Vector2, colour: Color, source := "", moving := false, show_pin := true, height: float = INF, lane_fallback := false, by_road := true) -> void:
 	if xz.is_finite():
 		target_generation = generation_for(Vector3(xz.x, height, xz.y), source, moving)
 	destination = xz
 	_destination_colour = colour
 	target_height = Vector3(0.0, height, 0.0).y  # R17-G2: a Vector3's y is 32-bit; compare like with like
 	target_lane_fallback = lane_fallback
+	target_by_road = by_road
 	_target_source = source
 	if not show_pin or xz == Vector2.INF:
 		remove(ACTIVE_TARGET)

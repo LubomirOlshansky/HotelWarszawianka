@@ -360,6 +360,13 @@ func _boar_start(data: Dictionary, car: Vector2, heading: Vector2) -> void:
 			and hud.markers.target() == at, "the boar START route ends on the nearest lane and keeps its pin (%d points, end %s)" % [route.size(), end])
 	if end.is_finite():
 		print("check_target_route: boar START %.0f m by road, nearest lane %.0f m from the pin" % [tr.road_m, end.distance_to(at)])
+	var searches := tr.searches
+	hud.markers.set_target(at, Color.ORANGE, "boar herd", true, true, level, true, false)
+	_frames(tr, 3)
+	_expect(tr.searches == searches and hud.route.is_empty() and tr.guide_point() == Vector3.INF
+			and tr.road_m < 0.0 and hud.markers.target() == at,
+			"the herd keeps its pin but drops the road, turn arrow and road distance")
+
 	tr.free()
 	hud.free()
 	map.free()

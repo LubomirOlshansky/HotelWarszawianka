@@ -62,6 +62,7 @@ extends Node
 ## second in (screenshots).
 
 const Ladder := preload("res://scripts/ladder.gd")
+const DeliveryChoice := preload("res://scripts/delivery_choice.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Pacer := preload("res://scripts/pacer.gd")
@@ -723,6 +724,14 @@ func install(ctx: GameCtx, director: Activities, opening_story: Node) -> void:
 	var story_on: bool = (opening_story != null and opening_story.active) or governed(wallet)
 	var want_opening: bool = ctx.flags.show_title or ctx.flags.opening_drive
 	var want_start: bool = ctx.flags.first10_flag or want_opening
+	for a in director.list:
+		if a.tag == "boar_rush":
+			_boars = a
+			_boars.opening_banked = _boars_banked
+			director.run_ended.connect(_delivery_run_ended)
+			break
+	_choice_auto = ctx.flags.autopilot
+	delivery_pause = ctx.delivery_choice_up
 	setup(want_start and not story_on, want_opening, want_start and story_on)
 	var lesson_enabled: bool = not ctx.flags.autopilot and not ctx.flags.no_hints
 	_lesson_replaces_finger = lesson_enabled and (guide or first_win)
@@ -916,6 +925,8 @@ static func first_win_due(w: Node) -> bool:
 static func prepare_career(w: Node) -> void:
 	if w == null or governed(w) or StoryArc.is_cleared(StoryArc.TAJNY_KEY, w.intro, w.jobs):
 		return
+	if w is Wallet and w.loaded_version == 0:
+		w.intro[Wallet.DELIVERY_CHOICE_KEY] = DeliveryPick.WAITING
 	w.intro[StoryArc.OPENING_RULES] = 1
 	w.intro[StoryArc.TAJNY_OWED] = 1
 	w.save()
@@ -1646,13 +1657,19 @@ func link_tajny(tajny: Node) -> void:
 	if jobs != null and "call_first" in jobs and tajny.has_method("win_call_pending"):
 		jobs.call_first = tajny.win_call_pending  # no ordinary order before Kebabulo's opening call
 	if jobs != null and "opening_offer" in jobs and tajny.has_method("receipt_offer"):
-		jobs.opening_offer = tajny.receipt_offer
+		jobs.opening_offer = _receipt_offer
+		if "choice_receipt_due" in jobs:
+			jobs.choice_receipt_due = _will_offer_delivery
 		jobs.opening_answer = tajny.receipt_answer
 	if tajny.has_signal("opening_skipped") and not tajny.opening_skipped.is_connected(_on_opening_skipped):
 		tajny.opening_skipped.connect(_on_opening_skipped)
 	if tajny.has_signal("put_off") and not tajny.put_off.is_connected(later_choice):
 		tajny.put_off.connect(later_choice)
 	_tajny = tajny
+	if "boars_offer" in tajny:
+		tajny.first_choice_pending = _delivery_holds_call
+		tajny.boars_offer = _boars_offer
+		tajny.boars_reply = _boars_reply
 
 
 func _on_opening_skipped() -> void:
@@ -1720,6 +1737,131 @@ func _on_first_receipt(open: bool) -> void:
 		hud.messages.set_opening_receipt(open)
 	if not open and _tajny != null:
 		_tajny.first_receipt_closed()
+		if _delivery_pick() == DeliveryPick.PENDING:
+			_delivery_tick.call_deferred()
+
+
+# --- what comes after the first kebab ---------------------------------------------------------
+
+enum DeliveryPick { WAITING, PENDING, DRIVE, STORY, BOARS, BOARS_BANKED, DONE }
+
+var delivery_pause: Callable
+var _boars: Node
+var _delivery_screen: DeliveryChoice
+var _choice_auto := false
+
+
+func _delivery_pick() -> int:
+	return int(wallet.intro.get(Wallet.DELIVERY_CHOICE_KEY, -1)) if wallet != null else -1
+
+
+func _will_offer_delivery() -> bool:
+	return _delivery_pick() == DeliveryPick.WAITING and _boars != null and _tajny != null \
+			and _tajny.choice_ready() and int(wallet.jobs.get("kebab", 0)) == 0
+
+
+func _delivery_pending() -> bool:
+	return _delivery_pick() == DeliveryPick.PENDING
+
+
+## The normal call waits for the choice and for the boars-first handoff, including after a quit.
+func _delivery_holds_call() -> bool:
+	return _delivery_pick() in [DeliveryPick.PENDING, DeliveryPick.BOARS, DeliveryPick.BOARS_BANKED]
+
+
+func _receipt_offer(closing: Object) -> Dictionary:
+	return {} if _delivery_pending() else _tajny.receipt_offer(closing)
+
+
+## After the receipt's owner has finished, or when that receipt was already paid before a quit.
+func _delivery_tick() -> bool:
+	if not _running or wallet == null:
+		return false
+	var state := _delivery_pick()
+	if state == DeliveryPick.PENDING:
+		if _first_receipt:
+			return false
+		if _boars == null or _tajny == null or not _tajny.choice_ready():
+			_keep(Wallet.DELIVERY_CHOICE_KEY, DeliveryPick.DRIVE)
+			return false
+		if _delivery_screen != null:
+			return true
+		if not delivery_pause.is_valid() or str(_boars.start_blocker.call()) != "" or hud.modal_open():
+			return false
+		_show_delivery_choice()
+		return true
+	if state == DeliveryPick.BOARS:
+		if _boars != null:
+			_boars.start_from_choice()
+		else:
+			_keep(Wallet.DELIVERY_CHOICE_KEY, DeliveryPick.DRIVE)
+	elif state == DeliveryPick.BOARS_BANKED and _tajny != null and _tajny.choice_ready():
+		wallet.hold_save()
+		if _tajny.invite_after_boars():
+			_keep(Wallet.DELIVERY_CHOICE_KEY, DeliveryPick.DONE)
+		wallet.release_save()
+	elif state == DeliveryPick.STORY and _boars != null \
+			and StoryArc.is_done(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs) and _boars.offer_after_story():
+		_keep(Wallet.DELIVERY_CHOICE_KEY, DeliveryPick.DONE)
+	return false
+
+
+func _show_delivery_choice() -> void:
+	_delivery_screen = DeliveryChoice.new()
+	_delivery_screen.name = "DeliveryChoice"
+	_delivery_screen.safe_area = hud.menu_rect
+	_delivery_screen.picked.connect(_pick_delivery)
+	hud.release_all()
+	hud.add_child(_delivery_screen)
+	_delivery_screen.open(_boars.opening_pay())
+	hud.stand_alone(_delivery_screen)
+	delivery_pause.call(true)
+	beat.emit("delivery_choice", "shown", t)
+	if _choice_auto:
+		_pick_delivery.call_deferred(DeliveryChoice.DISMISS)
+
+
+func _pick_delivery(index: int) -> void:
+	if _delivery_screen == null:
+		return
+	_delivery_screen.hide()
+	_delivery_screen.queue_free()
+	_delivery_screen = null
+	delivery_pause.call(false)
+	wallet.hold_save()
+	var pick := DeliveryPick.DRIVE
+	if index == 0 and _tajny.start_from_choice():
+		pick = DeliveryPick.STORY
+	elif index == 1 and _boars.start_from_choice():
+		pick = DeliveryPick.BOARS
+	_keep(Wallet.DELIVERY_CHOICE_KEY, pick)
+	wallet.release_save()
+	var how := "story" if pick == DeliveryPick.STORY else ("boars" if pick == DeliveryPick.BOARS else "drive")
+	beat.emit("delivery_choice_pick", how, t)
+
+
+func _boars_banked() -> void:
+	if _delivery_pick() == DeliveryPick.BOARS:
+		_keep(Wallet.DELIVERY_CHOICE_KEY, DeliveryPick.BOARS_BANKED, false)
+
+
+## An explicit in-game quit ends the hunt. Closing the app leaves the saved pick to resume it.
+func _delivery_run_ended(a: Node, _how: String, _seconds: float) -> void:
+	if a == _boars and _delivery_pick() == DeliveryPick.BOARS:
+		_keep(Wallet.DELIVERY_CHOICE_KEY, DeliveryPick.DRIVE)
+
+
+func _boars_offer() -> Dictionary:
+	if _delivery_pick() != DeliveryPick.STORY or _boars == null:
+		return {}
+	return {"button": DeliveryChoice.words("boars_next"), "body": DeliveryChoice.words("boars_next_line")}
+
+
+func _boars_reply(taken: bool) -> void:
+	wallet.hold_save()
+	if not taken or _boars.start_from_choice():
+		_keep(Wallet.DELIVERY_CHOICE_KEY, DeliveryPick.DONE)
+	wallet.release_save()
 
 
 ## LATER to Kebabulo's call leads somewhere: once per save, two things to do close by (`_show_later`).
@@ -1732,7 +1874,7 @@ func later_choice() -> void:
 
 ## Kebabulo's invitation, or what LATER to it leads to, is still open: the map's hint waits (hints.gd).
 func invites() -> bool:
-	return _first_receipt or _later_due or _choice_pending or _choice_up \
+	return _first_receipt or _delivery_pick() == DeliveryPick.PENDING or _later_due or _choice_pending or _choice_up \
 			or (_tajny != null and _tajny.has_method("win_call_pending") and bool(_tajny.win_call_pending()))
 
 
@@ -1801,6 +1943,8 @@ func friend_rang(tag: String) -> void:
 
 ## One look: the facts, the First steps, the beats met and fired, the arrow, the cards.
 func tick() -> void:
+	if _delivery_tick():
+		return
 	var f := facts()
 	_free_for = _free_for + TICK if f["free"] else 0.0
 	f["free_for"] = _free_for
@@ -2014,6 +2158,11 @@ func _on_job_paid(kind: String) -> void:
 			_tick_step(kind, false, true)
 		"podwozka":
 			_tick_step("ride", false, true)
+	if kind == "kebab" and _first_receipt and int(wallet.jobs.get("kebab", 0)) == 1 \
+			and _delivery_pick() == DeliveryPick.WAITING \
+			and _boars != null and _tajny != null and _tajny.choice_ready():
+		_keep(Wallet.DELIVERY_CHOICE_KEY, DeliveryPick.PENDING, false)
+		_tajny.queue_win_call(true)
 	if first_win_waits() and Wallet.is_success_kind(kind):
 		_first_win_end("paid")
 

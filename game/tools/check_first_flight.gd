@@ -12,6 +12,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Tajny := preload("res://scripts/tajny_klient.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Messages := preload("res://scripts/messages.gd")
 
 const INDEX := "res://map/index.res"
 const DT := 1.0 / 60.0
@@ -168,6 +169,11 @@ func _held_thumb() -> void:
 	_expect(flight.steered_s > 3.5 * DT, "a held thumb steered %.0f of 4 steps" % (flight.steered_s / DT))
 
 
+## The stub HUD with the message director Kebabulo's caption panel asks.
+class FlyHud extends Fakes.Hud:
+	var messages := Messages.new()
+
+
 ## The chapter with SZYBA only counted, its kerb on the real lanes.
 class Chapter extends "res://scripts/tajny_klient.gd":
 	var windows := 0
@@ -184,7 +190,7 @@ class Chapter extends "res://scripts/tajny_klient.gd":
 ## once each, there is no way out and no pads in the air, and SZYBA opens after the landing, the sticker won.
 func _chapter() -> void:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
-	var hud := Fakes.Hud.new()
+	var hud := FlyHud.new()
 	var dlg := Dialogue.new()
 	var car := Node3D.new()
 	var t := Chapter.new()
@@ -198,6 +204,10 @@ func _chapter() -> void:
 	t.dialogue_node = dlg
 	t.car = car
 	t.heli = _heli
+	var bubbles := preload("res://scripts/bubbles.gd").new()  # Kebabulo's lines go to his caption panel
+	bubbles.messages = hud.messages
+	hud.add_child(bubbles)
+	t.bubbles = bubbles
 	t.active = true
 	t._beacon = Tajny.Beacon.new()
 	t.add_child(t._beacon)
@@ -226,9 +236,12 @@ func _chapter() -> void:
 		_heli.steer(Vector2.ZERO)
 		_heli._step(DT)
 		t._run_tick(DT)
-		if not hud.toasts.is_empty() and (said.is_empty() or said[-1] != str(hud.toasts[-1])):
-			said.append(str(hud.toasts[-1]))
-	_expect(said.size() == 4, "the flight says four things, each once: %s" % [said])
+		hud.messages.tick(DT, Messages.FREE)
+		bubbles._process(DT)
+		for line: String in [str(hud.toasts.back()) if not hud.toasts.is_empty() else "", bubbles.panel_line()]:
+			if line != "" and not line in said:
+				said.append(line)
+	_expect(said.size() == 5, "the flight says five things, each once: %s" % [said])
 	_expect(t.windows == 0, "SZYBA waits for the landing")
 	air[0] = false
 	for k in roundi(2.0 / DT):

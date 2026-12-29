@@ -239,7 +239,7 @@ func tick(dt: float) -> void:
 		_off()
 		_arrow_jump = true
 		_clear_t = 0.0
-	var other := owner != OWNER and route.size() >= 2 and at.is_finite() and route[-1].distance_to(at) <= END_M
+	var other := markers.target_by_road and owner != OWNER and route.size() >= 2 and at.is_finite() and route[-1].distance_to(at) <= END_M
 	if other and not hud.flying:
 		if _goal.is_finite():
 			_off()
@@ -252,7 +252,7 @@ func tick(dt: float) -> void:
 	if not other and owner != OWNER and not route.is_empty() and hud.minimap_route_owner() == owner:
 		hud.clear_minimap_route(owner, false)
 	var refreshed := false
-	if at == Vector2.INF or bool(hud.flying) or other:
+	if at == Vector2.INF or bool(hud.flying) or other or not markers.target_by_road:
 		if _goal.is_finite():
 			_off()
 	else:

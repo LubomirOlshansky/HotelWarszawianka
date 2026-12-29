@@ -772,8 +772,8 @@ func _opening_drive_frame(dt: float) -> void:
 					or not m.wallet.keep.has(Tajny.WIN_CALL_KEY):
 				_opening_fail("payment, first win, or pending invitation missing from receipt")
 				return
-			if m.jobs._opening.is_empty():
-				_opening_fail("the first receipt does not offer Kebabulo's job")
+			if not m.jobs._opening.is_empty() or not m.first10._delivery_pending():
+				_opening_fail("the paid receipt should lead to the saved delivery choice")
 				return
 			if not _opening_road_track():
 				_opening_fail("no road route out of the delivery")
@@ -783,10 +783,22 @@ func _opening_drive_frame(dt: float) -> void:
 			_opening_road_frame(dt)
 
 
-## A receipt left unanswered closes with this signal, and Kebabulo's call is due from then on.
+## Leave the receipt alone, dismiss the full-screen choice, then check the normal ring on the road.
 func _opening_receipt_changed(open: bool) -> void:
 	if not open:
-		_opening_receipt_at = m.first10.t
+		_opening_dismiss_choice.call_deferred()
+
+
+func _opening_dismiss_choice() -> void:
+	var screen: Control = m.first10._delivery_screen
+	if screen == null or not screen.is_visible_in_tree() or not m.get_tree().paused:
+		_opening_fail("the full-screen delivery choice did not follow the receipt")
+		return
+	screen.buttons[2].pressed.emit()
+	if m.first10._delivery_pending() or m.get_tree().paused:
+		_opening_fail("dismissal did not save the choice and return control")
+		return
+	_opening_receipt_at = m.first10.t
 
 
 func _opening_caption_started(item: Dictionary) -> void:

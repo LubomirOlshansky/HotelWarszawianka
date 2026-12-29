@@ -320,9 +320,15 @@ var _fly_said := 0
 var _rank_t := 0.0
 var _sticker: MeshInstance3D
 var _stand_ui: KebabStandUi
-var _palm_ui: Node  ## palm_tasting_ui.gd, or the test version
+var _palm_ui: Node  ## palm_tasting2_ui.gd, or the original tasting in DEV
 ## () -> bool: settings.gd `tasting2`.
 var tasting2 := Callable()
+## First10 holds the normal call during its choice and the hunt it starts.
+var first_choice_pending: Callable
+## The alternate next job for players who picked the story first.
+var boars_offer: Callable
+var boars_reply: Callable
+var _boars_button := -1
 ## DEV's GRAJ is playing the test version on its own: nothing of the story moves.
 var _trying := false
 var _window_ui: Node  ## kemal_window_ui.gd
@@ -689,7 +695,7 @@ func win_call_tick() -> bool:
 		return true
 	if _win_ring_at == INF or calls_stopped(wallet.intro):
 		return false
-	if _receipt_open:
+	if _receipt_open or (first_choice_pending.is_valid() and bool(first_choice_pending.call())):
 		return true
 	# Use the start gate; the usual offer pacing includes a longer quiet period. A GŁODNO order taken
 	# from the phone does not hold this call: the stands wait for it (`win_call_pending`), so an order
@@ -770,6 +776,29 @@ func call_now() -> bool:
 		_opening_resume()
 		return phase == Phase.RUN or phase == Phase.OFFER
 	return ring()
+
+
+## The opening is available and has no checkpoint to resume.
+func choice_ready() -> bool:
+	return active and phase == Phase.IDLE and saved == Saved.NONE
+
+
+## The delivery choice already has the player's answer. Consume the owed ring with the checkpoint.
+func start_from_choice() -> bool:
+	if not choice_ready() or str(start_blocker.call()) != "":
+		return false
+	wallet.hold_save()
+	_due = INF
+	_clear_win_call()
+	intent = "handoff"
+	start()
+	wallet.release_save()
+	return phase == Phase.RUN
+
+
+## The hunt's finish hands the next free offer slot to his invite.
+func invite_after_boars() -> bool:
+	return choice_ready() and str(start_blocker.call()) == "" and _ring_gate(false) and ring()
 
 
 ## CONTINUE on his poster (story_quests.gd `play_now`): the job left in the middle, by QUIT or a closed app, goes on from
@@ -941,9 +970,8 @@ func _record_refusal(timed_out: bool) -> void:
 
 
 func _ended() -> void:
+	_clear_travel_lines()
 	_flight_over()
-	if hud != null:
-		hud.withdraw("tajny-palm")
 	_close_stand()
 	_close_palm()
 	_close_window()
@@ -1070,11 +1098,12 @@ var _came := ""
 ## Where along Kemal's kerb it may come down (m on from the door), the best first.
 const FLY_SPOTS := [0.0, 12.0, 24.0, -12.0, -24.0, 40.0]
 ## Kebabulo's words on the way, at these shares of it: over the Aleje, then the towers by Centralna.
-const FLY_LINES := [[0.28, "fly_park"], [0.62, "fly_towers"]]
+const FLY_LINES := [[0.21, "fly_park"], [0.43, "fly_pigeons"], [0.65, "fly_towers"]]
 
 
 ## Home from the Palm: in his helicopter, or the race when it can't fly or this is a replay.
 func _go_home() -> void:
+	_clear_travel_lines()
 	if not flies_home() or not _to_fly():
 		_start_race()
 
@@ -1091,7 +1120,6 @@ func _to_fly() -> bool:
 			places.append(at)
 	if places.is_empty():
 		return false
-	hud.withdraw("tajny-palm")
 	stage = Stage.FLIGHT
 	_came = "air"
 	step = ""
@@ -1122,12 +1150,12 @@ func _fly_tick(dt: float, v: Array) -> void:
 			var retry := w("flight_road")
 			hud.toast(retry[0], retry[1], Messages.QUEST_LINE)
 			return
-		if _fly_said < FLY_LINES.size() and _flight.progress >= float(FLY_LINES[_fly_said][0]):
-			_fly_say(FLY_LINES[_fly_said][1])
-			_fly_said += 1
-		elif _fly_said <= FLY_LINES.size() and _flight.leg == FirstFlight.Leg.LAND:
-			_fly_said = FLY_LINES.size() + 1
-			_fly_say("fly_down")
+		if _flight.leg == FirstFlight.Leg.LAND:
+			if _fly_said <= FLY_LINES.size() and _travel_say("fly_down", heli):
+				_fly_said = FLY_LINES.size() + 1
+		elif _fly_said < FLY_LINES.size() and _flight.progress >= float(FLY_LINES[_fly_said][0]):
+			if _travel_say(FLY_LINES[_fly_said][1], heli):
+				_fly_said += 1
 		return
 	# Down: main.gd has put the car there. SZYBA opens by itself; nothing asks where the car stands.
 	if _flight.flying():
@@ -1145,14 +1173,35 @@ func _flight_status(at: Vector3) -> void:
 	flight_status(w("flight_title"), "", "%d m" % metres, w(key), _flight.progress)
 
 
-func _fly_say(tag_: String) -> void:
-	var l := w(tag_)
-	hud.toast(l[0], l[1], Messages.QUEST_LINE)
+## The shared caption director gives the turn and objective instructions their reading time.
+func _travel_say(key: String, anchor: Node3D) -> bool:
+	if bubbles == null or bubbles.panel_busy():
+		return false
+	var messages: Messages = hud.messages
+	if messages.nav_turn_waiting() or messages.pending_dialogue() > 0 or not messages.attention_ok():
+		return false
+	var l := w(key)
+	return bubbles.say(anchor, w("kebabulo")[0], l[0], l[1], 3.0, COLOUR)
+
+
+func _clear_travel_lines() -> void:
+	if bubbles != null:
+		bubbles.forget(w("kebabulo")[0])
+	if hud != null and hud.has_method("dismiss_toast"):
+		var key := ""
+		match stage:
+			Stage.TO_PALM: key = "to_palm"
+			Stage.TO_RACE: key = "return_palm"
+			Stage.FLIGHT: key = "fly_steer"
+		if key != "":
+			var line := w(key)
+			hud.dismiss_toast(line[0], line[1])
 
 
 ## The guide lets the helicopter go and the pads come back, however the flight ended.
 func _flight_over() -> void:
 	if _flight.flying():
+		_clear_travel_lines()
 		_flight.stop()
 		if hud != null:
 			hud.set_guided(false)
@@ -1221,6 +1270,7 @@ func _run_tick(dt: float) -> void:
 			_bag_t += dt
 			var r: Vector3 = _palm_kerb["ring"]
 			_status("st_palm", r, at, clampf(1.0 - _bag_t / WARM, 0.0, 1.0))
+			_palm_said = _drive_lines(PALM_LINES, _palm_said, _palm_from, Vector2(at.x - r.x, at.z - r.z).length())
 			if bribe == 0 and _bag_t >= BRIBE_AT and _bribe_available():
 				_bribe()
 			elif _arrived(dt, at, kmh, v[2], r, PALM):
@@ -1234,21 +1284,25 @@ func _run_tick(dt: float) -> void:
 			_race_tick(dt, at)
 
 
-## The drive to Kemal's is nearly two minutes with only the metres on screen, right after the hook (review
-## 2026-12-22): Kebabulo says a word a third and two thirds of the way. A short drive has none. They are
-## said and gone: with an objective id his second line came back for the rest of the chapter and into Bartek's.
-const SHOP_LINES := ["way_quiet", "way_sauce"]
-const SHOP_LINES_FROM := 700.0
+## Say the asides at intervals along the leg, with room for the instructions at each end.
+const SHOP_LINES := ["way_quiet", "way_queue", "way_sauce", "way_camera"]
+const PALM_LINES := ["palm_bag", "palm_guest"]
+const TRAVEL_LINE_FROM := 110.0
+const TRAVEL_LINE_END := 45.0
 var _shop_from := 0.0
 var _shop_said := 0
+var _palm_from := 0.0
+var _palm_said := 0
 
 func _shop_lines(left: float) -> void:
-	if _shop_said >= SHOP_LINES.size() or _shop_from < SHOP_LINES_FROM \
-			or left > _shop_from * (1.0 - float(_shop_said + 1) / (SHOP_LINES.size() + 1)):
-		return
-	var l := w(SHOP_LINES[_shop_said])
-	_shop_said += 1
-	hud.toast(l[0], l[1], Messages.QUEST_LINE)  # no objective id: that would make his words a standing instruction
+	_shop_said = _drive_lines(SHOP_LINES, _shop_said, _shop_from, left)
+
+
+func _drive_lines(lines: Array, said: int, from: float, left: float) -> int:
+	if said >= lines.size() or from < TRAVEL_LINE_FROM or left < TRAVEL_LINE_END:
+		return said
+	var at := lerpf(from, TRAVEL_LINE_END, float(said + 1) / (lines.size() + 1))
+	return said + 1 if left <= at and _travel_say(lines[said], car) else said
 
 
 func _status(t: String, goal: Vector3, at: Vector3, heat: float) -> void:
@@ -1295,6 +1349,7 @@ func _counter() -> void:
 	if stage == Stage.COUNTER:
 		return
 	stage = Stage.COUNTER
+	_clear_travel_lines()
 	hide_status()
 	_beat("shop")
 	_open_stand()
@@ -1388,7 +1443,12 @@ func _card_pressed(index: int) -> void:
 		"race_call":
 			_go_home()
 		"next":
-			if _next_flies:
+			if _boars_button >= 0:
+				var boars := index == _boars_button
+				_boars_button = -1
+				_done(false, _next_flies and index == 0)
+				boars_reply.call(boars)
+			elif _next_flies:
 				# LECĘ, GRAJ n/7, ZADANIA, then the ✕ (JEŻDŻĘ).
 				_done(index == 1, index == 0)
 			else:
@@ -1420,10 +1480,13 @@ func _to_palm(resumed: bool) -> void:
 	bumps = 0
 	_hold_t = 0.0
 	var r: Vector3 = _palm_kerb["ring"]
+	var p := car.global_position if car != null else r
+	_palm_from = Vector2(p.x - r.x, p.z - r.z).length()
+	_palm_said = 0
 	_park_porsza(_palm_kerb)
 	set_target(Vector2(r.x, r.z), true, Vector3.INF, ARRIVE_R)
 	var l := w("return_palm") if returning else w("to_palm")
-	hud.toast(l[0], l[1], Messages.QUEST_LINE, "tajny-palm")
+	hud.toast(l[0], l[1], Messages.QUEST_LINE)
 	_beat("bought", "resume" if resumed else "")
 
 
@@ -1593,6 +1656,7 @@ func _bribe_available() -> bool:
 
 ## DŻEMINI KEBAB's agent on COTAM, beside the road: 100 zł to say it was bad.
 func _bribe() -> void:
+	_clear_travel_lines()
 	step = "bribe"
 	bribe = 3
 	show_side_card(w("bribe_title"), w("bribe_body"), PackedStringArray([_b("btn_take"), _b("btn_show")]), BRIBE_LIFE,
@@ -1627,7 +1691,7 @@ func _bribe_answer(index: int) -> void:
 ## At the Palm: Kebabulo bites, on Zbyszek's livestream (palm_tasting_ui.gd over everything, the
 ## city's 3D off, the car held, as the stand).
 func _taste() -> void:
-	hud.withdraw("tajny-palm")
+	_clear_travel_lines()
 	stage = Stage.TASTE
 	hide_status()
 	clear_target()
@@ -1638,10 +1702,9 @@ func _taste() -> void:
 	_beat("tasting")
 
 
-## The livestream on screen with `spec`: the game's, or the test version when DEV's switch is on
-## (`test`: always the test version). The city's 3D off, the car held.
+## The Palm's pixel tasting, with the original available in DEV. The preview always uses 2.0.
 func _open_palm(spec: Dictionary, test := false) -> void:
-	var path := PALM_UI2 if test or (tasting2.is_valid() and bool(tasting2.call())) else PALM_UI
+	var path := PALM_UI2 if test or not tasting2.is_valid() or bool(tasting2.call()) else PALM_UI
 	if _palm_ui != null and (_palm_ui.get_script() as GDScript).resource_path != path:
 		_palm_ui.queue_free()
 		_palm_ui = null
@@ -1734,7 +1797,6 @@ func _palm_done(r: Dictionary) -> void:
 ## Kebabulo's short briefing for the way home: after a skipped tasting, or at the Palm again when it was done in an
 ## earlier session (the explicit card the restored or skipping player has not seen).
 func _race_call() -> void:
-	hud.withdraw("tajny-palm")
 	if stage == Stage.TO_RACE:
 		stage = Stage.TASTE
 		hide_status()
@@ -1807,7 +1869,6 @@ static func grade_text(g: float) -> String:
 func _start_race() -> void:
 	_came = "race"
 	# PT-73: the Palm directions can still be visible when the race jump reaches the grid.
-	hud.withdraw("tajny-palm")
 	_shop_kerb = _kerb_at(SITE)
 	if _shop_kerb.is_empty() or _palm_kerb.is_empty():
 		_payoff(true)
@@ -2232,6 +2293,7 @@ func _window_done(r: Dictionary) -> void:
 	# saved together BEFORE CO DALEJ waits for a tap, so a closed app there can neither replay the
 	# chapter nor pay it twice. `pay` saves the keys written just before it.
 	var opens_flight := false
+	var boars: Dictionary = boars_offer.call() if not replay_run and boars_offer.is_valid() else {}
 	if wallet != null:
 		var first := _first_finish_due()
 		var advances := not replay_run and StoryArc.next_id(wallet.intro, wallet.jobs) == StoryArc.TAJNY_KEY
@@ -2243,7 +2305,7 @@ func _window_done(r: Dictionary) -> void:
 		saved = Saved.DONE
 		_next_id = ""
 		if advances:
-			_next_id = StoryArc.next_id(wallet.intro, wallet.jobs)
+			_next_id = StoryArc.next_id(wallet.intro, wallet.jobs) if boars.is_empty() else ""
 			# A handoff that can't start from here presents nothing: Bartek's owed call stays armed
 			# (activity.gd `handoff_offer`, F 2026-12-21).
 			if not handoff_ready.is_valid() or bool(handoff_ready.call(_next_id, self)):
@@ -2278,7 +2340,9 @@ func _window_done(r: Dictionary) -> void:
 		handoff_step(_next_id, "blocked")
 		body = handoff_unavailable(_next_id)
 		_next_id = ""
-	if StoryArc.next_id(intro, jobs) == "tesla":
+	if not boars.is_empty():
+		body = StoryArc.prepend(w("heli_next_free"), boars["body"]) if opens_flight else boars["body"]
+	elif StoryArc.next_id(intro, jobs) == "tesla":
 		body = StoryArc.prepend(StoryArc.hook(StoryArc.TAJNY_KEY, "closing", intro), body)
 	# The first clear hands the helicopter over (first ten minutes review 2026-12-24: it was the card's
 	# last small line, and no button flew): the unlock is the title, LECĘ is the gold button, and
@@ -2287,7 +2351,11 @@ func _window_done(r: Dictionary) -> void:
 	_handoff_pending = _next_id
 	var play := next_button(_next_id, w("btn_play"), _b("btn_quests"))
 	var buttons := PackedStringArray([_b("btn_fly"), play] if _next_flies else [play, _b("btn_drive")])
-	if _next_id != "":
+	_boars_button = -1
+	if not boars.is_empty():
+		_boars_button = 1 if _next_flies else 0
+		buttons[_boars_button] = "%s|%s" % (boars["button"] as Array)
+	elif _next_id != "":
 		# F 2026-12-20: and WSZYSTKIE ZADANIA, the quests list (activity.gd HANDOFF_ALL; the chapter waits).
 		_handoff_card = _next_id
 		var all := QuestBook.words("handoff_all")

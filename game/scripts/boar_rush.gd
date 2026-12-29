@@ -85,6 +85,9 @@ const BUMP: Array[float] = [1.5, 0.8]
 const SQUAT: Array[float] = [0.03, 0.015]
 ## The arrow goes this near a group (m).
 const ARROW_M := 24.0
+## Switch groups only after losing this much ground and passing a clearly nearer group.
+const AIM_LOST_M := 30.0
+const AIM_MARGIN_M := 20.0
 ## The rave is heard so near (m).
 const MUSIC_M := 60.0
 ## The view, as a share of the player's own: before the start, on the way (the boars are small), over the load.
@@ -137,6 +140,10 @@ var _step_down: Callable
 var _walkers: Node3D
 var _lift: Lift
 var _caught := 0
+## First10 banks the opening handoff with this run’s result.
+var opening_banked: Callable
+var _aim_group := -1
+var _aim_best := INF
 ## The card at the gong, kept for after the flight ({"head", "body", "zl"}), empty once it has been shown.
 var _told := {}
 ## FLY THEM is on the card.
@@ -229,6 +236,30 @@ func joined(_ctx: GameCtx) -> void:
 		get_tree().create_timer(1.5).timeout.connect(ask_in)
 	elif _flag == "spot":
 		get_tree().create_timer(1.5).timeout.connect(_put_car)
+
+
+## The first hunt’s maximum including the zoo flight, using the same pay table and seats as the run.
+func opening_pay() -> int:
+	var pay: Dictionary = _place["pay"]
+	var seats := Trailer.seats().size()
+	return _catch_pay(seats, int(record()["n"]) == 0, true) + (seats * int(pay["flight"]) if _take_off.is_valid() else 0)
+
+
+## A button already confirmed the hunt. Use the same start gate as the street entry.
+func start_from_choice() -> bool:
+	if phase != Phase.IDLE or str(start_blocker.call()) != "":
+		return false
+	intent = "handoff"
+	return meet()
+
+
+## Resume the offer if the app closed on the story’s result before its boar button was answered.
+func offer_after_story() -> bool:
+	if phase != Phase.IDLE or str(start_blocker.call()) != "":
+		return false
+	intent = "handoff"
+	_offer()
+	return phase == Phase.OFFER
 
 
 ## DEV's button and the flag: it starts unless the player is busy.
@@ -401,6 +432,8 @@ func _set_up() -> void:
 	_gags.watch(Vector3.INF, map.ground_height)
 	_watched = false
 	stage = Stage.READY
+	_aim_group = -1
+	_aim_best = INF
 	_caught = 0
 	_told = {}
 	left = seconds
@@ -750,23 +783,39 @@ func _shout(text: String) -> void:
 	_banner_t = BANNER_S
 
 
-## One dot for each group still out, the best one gold, and the arrow to the nearest.
+## The minimap shows all the groups. The arrow keeps one until it is caught or left behind.
 func _aim() -> void:
 	var points := PackedVector2Array()
 	var colours := PackedColorArray()
-	var near := Vector2.INF
+	var nearest := Vector2.INF
+	var nearest_d := INF
+	var nearest_id := -1
+	var locked := Vector2.INF
 	var here := Vector2(car.global_position.x, car.global_position.z)
-	for g in herd.groups_left():
+	for g: Array in herd.groups_left():
 		var p := Vector2(g[0].x, g[0].z)
+		var id: int = g[1]
+		var d := p.distance_to(here)
 		points.append(p)
-		colours.append(GOLD if bool((_place["groups"][g[1]] as Dictionary).get("gold", false)) else BOAR)
-		if p.distance_to(here) < near.distance_to(here):
-			near = p
+		colours.append(GOLD if bool((_place["groups"][id] as Dictionary).get("gold", false)) else BOAR)
+		if id == _aim_group:
+			locked = p
+		if d < nearest_d:
+			nearest = p
+			nearest_d = d
+			nearest_id = id
 	hud.set_quest_dots(points, colours)
-	if near == Vector2.INF:
+	var locked_d := here.distance_to(locked)
+	if not locked.is_finite() or (locked_d > _aim_best + AIM_LOST_M and locked_d > nearest_d + AIM_MARGIN_M):
+		_aim_group = nearest_id
+		_aim_best = nearest_d
+		locked = nearest
+	else:
+		_aim_best = minf(_aim_best, locked_d)
+	if not locked.is_finite():
 		clear_target()
 	else:
-		set_target(near)
+		set_target(locked)
 		_beacon.visible = false  # the boars mark the place themselves
 
 
@@ -811,15 +860,23 @@ func _bank() -> void:
 		if not first and not better:
 			head[i] = str(_say("best_time")[i]) % _tenths(had["s"], i) if had["s"] > 0.0 else str(_say("best")[i]) % had["n"]
 	var pay: Dictionary = _place["pay"]
-	var zl := 0 if n == 0 else int(pay["boar"]) * n + (int(pay["first"]) if first else (int(pay["best"]) if better else 0))
+	var zl := _catch_pay(n, first, better)
 	# The record and the money in one save.
 	wallet.hold_save()
 	wallet.keep_set(KEEP, {"n": maxi(n, had["n"]), "s": (minf(took, had["s"]) if had["s"] > 0.0 else took) if all else had["s"], "runs": int(had["runs"]) + 1, "flown": had["flown"]})
 	if zl > 0:
 		pay_and_bank(zl, int(pay["respect"]), tag)
+	if opening_banked.is_valid():
+		opening_banked.call()
 	wallet.release_save()
 	_told = {"head": head, "body": body, "zl": zl}
 	_log("result: %d of %d, %.1f s left, %d zl" % [n, herd.seats.size(), left, zl])
+
+
+## The catch and record bonus, before any flight payout.
+func _catch_pay(n: int, first: bool, better: bool) -> int:
+	var pay: Dictionary = _place["pay"]
+	return 0 if n == 0 else int(pay["boar"]) * n + (int(pay["first"]) if first else (int(pay["best"]) if better else 0))
 
 
 ## The card at the gong. With a load worth it the zoo's helicopter waits for a word.
@@ -980,6 +1037,10 @@ func _free_side() -> float:
 ## Near a group the arrow would lie over it.
 func target_arrow() -> bool:
 	return has_target() and _target.distance_to(car.global_position) > ARROW_M
+
+
+func target_by_road() -> bool:
+	return stage != Stage.READY and stage != Stage.GO
 
 
 func target_source() -> String:
