@@ -302,7 +302,10 @@ func _blocking_load(main: TestGame) -> void:
 	main.governor.reset(main._clock_s())
 	var played: float = main._keep._auto_s
 	var settle: float = main._keep._live_settle
+	stats.profile = true
+	stats.start()
 	stats._last_post = 1000000
+	stats._phys0 = 1005000
 	stats._proc0 = 1012000
 	stats._pre = 1014000
 	stats._record_post_draw(1016000)
@@ -326,6 +329,47 @@ func _blocking_load(main: TestGame) -> void:
 	_expect(main.governor.sample_ms == 16.0 and is_equal_approx(main._keep._auto_s, played + 0.016)
 			and is_equal_approx(main._keep._live_settle, settle - 0.016),
 			"the next clean draw resumes Auto sampling")
+	var samples := stats._samples
+	_expect(samples.physics_ms[0] == 7.0 and samples.submit_ms[0] == 2.0
+			and Main.BenchStats.distribution(samples.process_ms).p95 == 384.0,
+			"the moving diagnostic still records the process spike and separates physics and submission")
+	var old_mode := main.fcam.mode
+	main.fcam.set_mode(Main.FollowCamera.VIEW_HIGH)
+	main._camera_source = "vehicle"
+	stats.last_ms = 50.0
+	main._govern()
+	_expect(is_equal_approx(main._keep._auto_s, played + 0.016), "a temporary tunnel camera earns no Auto verdict time")
+	main.settings.quality_pending = true
+	main._keep._pending_s = QualityKeep.PENDING_CLEAR_S - 0.04
+	var air := main._keep._air_s
+	main.flying = true
+	main._wide = true
+	main.governor.tick(main._clock_s(), true)  # the take-off boundary discards one sample
+	stats.last_ms = 50.0
+	main._govern()
+	_expect(is_equal_approx(main._keep._air_s, air + 0.05) and not main.settings.quality_pending,
+			"flight with Behind selected still counts air time and clears pending quality")
+	main.flying = false
+	main._wide = false
+	main.governor.tick(main._clock_s(), false)
+	main.fcam.set_mode(old_mode)
+	main._camera_source = "player"
+	# The fixture has no city owners (sky, traffic, etc.) to profile.
+	stats = Main.BenchStats.new()
+	stats.view_rid = main.sv.get_viewport_rid()
+	stats.screen_rid = root.get_viewport_rid()
+	stats.profile = true
+	stats.start()
+	stats._last_usec -= 600000000
+	_expect(stats.sample_live(30, 0.0) == 0.0 and stats.frames.is_empty(),
+			"ten minutes parked cannot complete a live drive")
+	_expect(stats.sample_live(30, 8.0) == 0.0 and stats.frames.is_empty(),
+			"moving again starts a fresh interval")
+	stats._last_usec -= 33000
+	_expect(stats.sample_live(30, 8.0) >= 0.033 and stats.frames.size() == 1,
+			"live time counts the moving wall interval")
+	_expect(stats.sample_live(60, 8.0) < 0 and stats.frames.size() == 1,
+			"a changed cap invalidates live scoring before the next sample")
 	main.streamer = null
 	streamer.free()
 

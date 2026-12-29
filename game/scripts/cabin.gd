@@ -39,9 +39,14 @@ func turn_wheel(steer: float) -> void:
 	_wheel.basis = _tilt * Basis(Vector3.BACK, deg_to_rad(LOCK) * clampf(steer, -1.0, 1.0))
 
 
+## The driver's frame checks the look without allocating a three-element array.
+func fitted(model: String, paint: Color, stripe: Color) -> bool:
+	return not _worn.is_empty() and _worn[0] == model and _worn[1] == paint and _worn[2] == stripe
+
+
 ## Builds the cabin of car `model` (car.gd's id) in its paint, once per car and paint.
 func fit(model: String, paint: Color, stripe: Color) -> void:
-	if [model, paint, stripe] == _worn:
+	if fitted(model, paint, stripe):
 		return
 	_worn = [model, paint, stripe]
 	var p := Models.spec(str(Models.PLAYER_BODIES.get(model, "player")))

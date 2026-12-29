@@ -69,9 +69,21 @@ class LandingMap extends Fakes.FlatMap:
 		return Vector2(x, z)
 
 
+## Snapshot the first packed transform at each real upload. The dummy
+## renderer cannot read the submitted buffers back.
+class UploadTraffic extends Traffic:
+	var capture := false
+	var sent := {}
+
+	func _send(mm: MultiMesh, k: int) -> void:
+		if capture:
+			sent[mm] = _buf[k].slice(0, 12)
+		super._send(mm, k)
+
+
 ## The living town's rules are off in the shipped game (traffic.gd TOWN_MANNERS). They are checked here with them on.
-func _living_traffic() -> Traffic:
-	var traffic := Traffic.new()
+func _living_traffic() -> UploadTraffic:
+	var traffic := UploadTraffic.new()
 	traffic.town_manners = true
 	return traffic
 
@@ -110,6 +122,7 @@ func _run() -> void:
 	await _check_spawn_contract(data, map, cam)
 	_check_avoidance_reset(traffic)
 	_check_lamp_contract(traffic)
+	_check_lens_rows(traffic, cam)
 	_check_manner_profiles()
 	var focus := Vector3(AT.x, 0.0, AT.y)
 	cam.global_transform = Transform3D(Basis.IDENTITY, focus + Vector3(0.0, 80.0, 60.0)).looking_at(focus, Vector3.UP)
@@ -1383,6 +1396,100 @@ func _check_lamp_contract(traffic: Traffic) -> void:
 		for i in 16:
 			traffic._buf[k][i] = 0.0
 	traffic._write()
+
+
+## Hide slot zero, give its render row to slot one, release and reuse zero.
+## Night fans precede body pitch. Going back above must clear the packed holes.
+func _check_lens_rows(t: UploadTraffic, cam: Camera3D) -> void:
+	var old := Tiers.level
+	Tiers.level = Tiers.LOW
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	cam.far = 140.0
+	t._update_view()
+	if t._compact:
+		problems.append("lens rows: a borrowed camera packed the traffic")
+	t.street_view = true
+	t._update_view()
+	var kind := Traffic.Kind.CAR
+	var a := t.add_car(0, 0, t.graph.e_s0[0], 0, Color.RED)
+	var b := t.add_car(0, 0, t.graph.e_s0[0], 1, Color.BLUE)
+	a.pos = Vector3(0, 0, 80)
+	a.indicator = Traffic.Indicator.LEFT
+	b.pos = Vector3(3, 0, -12)
+	b.visible = true
+	b.brake_pitch = 0.1
+	b.hazard_lamp_until = t.graph.clock + Manners.BUMP_HAZARDS
+	t._brake_visuals.append(b)
+	t._beam_mmi[kind].visible = true
+	t.profile = true
+	t.capture = true
+	t._write(0.1)
+	t.capture = false
+	var fan: PackedFloat32Array = t.sent.get(t._beam_mm[kind], PackedFloat32Array())
+	var body: PackedFloat32Array = t.sent.get(t._mm[kind], PackedFloat32Array())
+	if fan.size() != 12 or body.size() != 12 or fan[5] != 1.0 or fan[6] != 0.0 or fan[7] != b.pos.y \
+			or not Vector3(fan[3], fan[7], fan[11]).is_equal_approx(b.pos) \
+			or not is_equal_approx(body[5], cos(b.brake_pitch)) or body[6] <= 0.0 or body[7] <= fan[7] \
+			or body != t._buf[kind].slice(0, 12):
+		problems.append("lens rows: only the submitted body should pitch on the packed fan row")
+	t.sent.clear()
+	if a.row != -1 or b.row != 0 or b.slot == 0 or t._drawn[kind] != 1 or a._indicator_age <= 0.0:
+		problems.append("lens rows: the hidden slot took a row or stopped blinking")
+	if t._beam_mm[kind].visible_instance_count != 1 or t._buf[kind][7] <= 0.0 \
+			or int(t._buf[kind][15]) & Traffic.INDICATOR_MASK != Traffic.INDICATOR_MASK:
+		problems.append("lens rows: hazard, brake pitch or night beam missed the packed car")
+	if t.costs.bytes != 2 * Traffic.POOL[kind] * (80 if InstanceBuffers.widen else 64):
+		problems.append("lens rows: empty families should send nothing, occupied ones the full buffer")
+	var hidden := Traffic.Driver.new()
+	hidden.kind = Traffic.Kind.BIKE
+	hidden.slot = 0
+	hidden.pos = a.pos
+	hidden.yaw = 0.2
+	hidden.v = 12.0
+	t._active.append(hidden)
+	t._write(0.1)
+	if hidden.row >= 0 or hidden.lean_yaw != hidden.yaw or hidden.lean == 0.0:
+		problems.append("lens rows: a hidden bike stopped leaning")
+	hidden.kind = Traffic.Kind.POLICE
+	hidden.lights_drawn = true
+	t._write()
+	if hidden.lights_drawn:
+		problems.append("lens rows: a hidden police car left a halo")
+	t._active.pop_back()
+	hidden.kind = Traffic.Kind.BUS
+	hidden.lorry = true
+	if not t._submit(hidden):
+		problems.append("lens rows: the tractor alone hid an articulated trailer")
+	var before := t._buf[kind].slice(0, 16)
+	t._release(a)
+	if before != t._buf[kind].slice(0, 16):
+		problems.append("lens rows: release erased a neighbour")
+	a = t.add_car(0, 0, t.graph.e_s0[0], 0, Color.RED)
+	a.pos = Vector3(0, 0, 14)
+	t._write()
+	if a.slot != 0 or a.row != 1 or t._drawn[kind] != 2:
+		problems.append("lens rows: a fan reaching the lens from behind was dropped on slot reuse")
+	t._beam_mmi[kind].visible = false
+	t._write()
+	if a.row != -1 or t._drawn[kind] != 1:
+		problems.append("lens rows: the day retained an offscreen fan")
+	a.pos = Vector3(0, 0, -137)
+	t._write()
+	if a.row < 0:
+		problems.append("lens rows: simulation sight clipped the far road")
+	t._release(a)
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	t._update_view()
+	t._write()
+	if b.row != b.slot or t._buf[kind][5] != 0.0 or t._buf[kind][b.slot * 16 + 7] <= 0.0:
+		problems.append("lens rows: returning above left a ghost or lost the pitched car")
+	t._release(b)
+	t._write()
+	if t._drawn[kind] or t._beam_mm[kind].visible_instance_count:
+		problems.append("lens rows: empty family still draws")
+	t.profile = false
+	t.street_view = false
+	Tiers.level = old
 
 
 func _shader_expression(source: String, name: String, argument := "instance_bits") -> Expression:

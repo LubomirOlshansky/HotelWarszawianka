@@ -179,8 +179,15 @@ const LAMP_DIRECTIONS := [Traffic.Indicator.LEFT, Traffic.Indicator.RIGHT, Traff
 var m: Main:
 	set(game):
 		m = game
-		if (m.flags.street_report or m.flags.traffic_census) and m.flags.street_seed >= 0:
+		if (m.flags.street_report or m.flags.traffic_census or m.flags.view_bench != "") and m.flags.street_seed >= 0:
 			seed(m.flags.street_seed)
+		if m.flags.view_bench != "" and STREET_ROUTES.has(m.flags.street_route):
+			if DisplayServer.get_name() == "headless":
+				m.get_window().size = Vector2i(2400, 1080)
+			var start := _street_route_spec()
+			var point: Vector2 = start[0]
+			m.start_at = Vector3(point.x, 0.0, point.y)
+			m.start_heading = float(start[2])
 		if m.flags.street_report:
 			_street = Exposure.new()
 			_street.run_seed = m.flags.street_seed
@@ -436,6 +443,9 @@ func _frame(dt: float) -> void:
 	if m.flags.fleet != "":
 		_fleet_frame(dt)
 	if m.title != null:
+		return
+	if m.flags.view_bench != "":
+		_view_frame(dt)
 		return
 	if m.flags.traffic_census and m.traffic != null:
 		if _traffic_census == null:
@@ -700,7 +710,7 @@ func _traffic_census_finish() -> void:
 ## Vary the ambient population across explicit route seeds. Keep the original
 ## seed-17 traffic sequence so old runs on that seed remain comparable.
 func seed_street_traffic(traffic: Traffic) -> void:
-	if m.flags.street_report and m.flags.street_route != "" and m.flags.street_seed >= 0:
+	if (m.flags.street_report or m.flags.view_bench != "") and m.flags.street_route != "" and m.flags.street_seed >= 0:
 		var offset := m.flags.street_seed - 17
 		traffic._rng.seed += offset
 		traffic._manner_rng.seed += offset
@@ -889,6 +899,202 @@ func _opening_fail(reason: String) -> void:
 	_opening_leg = OpeningLeg.DONE
 	print("opening-drive: FAIL " + reason)
 	m.get_tree().quit(1)
+
+
+## Keep the census (fixed clock, exposure sampling) out of the moving bench.
+## A switch gets its own eight frames before the route, including the first draw.
+const GARAGE_SWAP := -1
+var _switches: Array[int] = []
+var _switch_left := 0
+var _switch_forced := 0
+var _switch_ms := 0.0
+var _switch_at := 0
+var _switch_pipes := PackedInt32Array()
+var _before_at := 0
+var _before_forced := 0
+var _before_pipes := PackedInt32Array()
+var _live_cut := {}
+var _live_camera := ""
+var _live_owner := ""
+var _view_start := {}
+var _view_previous := Vector3.ZERO
+var _view_seconds := 0.0
+var _view_other := 0
+var _view_pipes := PackedInt32Array()
+
+
+func _pipe_growth(before: PackedInt32Array, after := LoadYield.pipeline_counts()) -> Dictionary:
+	var growth := {}
+	for i in before.size():
+		growth[LoadYield.PIPE_NAMES[i]] = after[i] - before[i]
+	return growth
+
+
+func _view_config() -> Dictionary:
+	return {"request": m.flags.view_bench, "route": m.flags.street_route, "seed": m.flags.street_seed,
+			"camera": m._camera_name, "owner": m._camera_source, "mode": m.settings.camera_view, "car": m.car.model,
+			"lean": m.eyes.lean_active(), "prepared": m.eyes._prepared.size(), "cap": m._cap,
+			"governor": m.governor.state(), "held": m.governor.held, "choice": m.quality_choice,
+			"tier": Tiers.BLOCKS_NAME if Tiers.blocks else Tiers.NAMES[m.quality], "style": m.style_index,
+			"output": str(m.get_window().size), "internal": str(m.sv.size), "scale": m.view.stretch_shrink,
+			"weather": Weather.NAMES[m.weather.state], "wet": m.weather.shader_wetness,
+			"time": TimeOfDay.NAMES[m.tod.mode], "physics": m.car.is_physics_processing(),
+			"mask": m.car.collision_mask, "prebuilt": m.streamer != null and m.streamer.prebuilt,
+			"traffic": m.traffic_level, "density": m.traffic.density, "bikes": m.traffic.bike_share,
+			"events": m.flags._crash_auto, "renderer": RenderingServer.get_current_rendering_method(),
+			"sector_meshes": not street_geometry_only(), "headless": DisplayServer.get_name() == "headless"}
+
+
+## Live switches are discovered at frame end, after camera, streaming and
+## shader work. Retain the start of that same frame as their baseline.
+func _before_camera() -> void:
+	if m.flags.view_bench != "live" or not _street_started:
+		return
+	_before_at = Time.get_ticks_usec()
+	_before_forced = m.streamer.forced if m.streamer != null else 0
+	_before_pipes = LoadYield.pipeline_counts()
+
+
+func _watch_switch(live := false) -> void:
+	_switch_left = 8
+	_switch_ms = 0.0
+	if live:
+		_switch_at = _before_at
+		_switch_forced = _before_forced
+		_switch_pipes = _before_pipes
+	else:
+		_switch_at = Time.get_ticks_usec()
+		_switch_forced = m.streamer.forced if m.streamer != null else 0
+		_switch_pipes = LoadYield.pipeline_counts()
+
+
+## Finish the previous cut at the start of this frame if the camera
+## changes again within eight frames (a short tunnel at low FPS).
+func _live_switch() -> void:
+	var changed := _live_camera != m._camera_name or _live_owner != m._camera_source
+	if _switch_left > 0:
+		_switch_ms = maxf(_switch_ms, (_before_at - _switch_at) * 0.001)
+		_switch_at = _before_at
+		_switch_left -= 1
+		if changed or _switch_left == 0:
+			print("view switch ", JSON.stringify({"config": _live_cut, "worst_ms": _switch_ms,
+					"frames": 8 - _switch_left, "forced": _before_forced - _switch_forced,
+					"pipelines": _pipe_growth(_switch_pipes, _before_pipes)}))
+	if changed:
+		if _live_camera != "":
+			_watch_switch(true)
+			_live_cut = _view_config()
+		_live_camera = m._camera_name
+		_live_owner = m._camera_source
+
+
+func _view_frame(dt: float) -> void:
+	var live := m.flags.view_bench == "live"
+	if not _street_started:
+		if m._camera_source != "player" or m._opening_on:
+			return
+		if live and m.car.vel.length() < Main.BenchStats.LIVE_SPEED:
+			return
+		if not live:
+			if m.flags.view_bench not in ["classic", "behind", "inside", "switch", "cycle"] or not _street_build_route():
+				m.get_tree().quit(1)
+				return
+			m.car.collision_mask = 0
+			m.car.collision_layer = 0
+			m.car.set_physics_process(false)
+			_street_drive(0.0)
+			m._cut_camera()
+			if m.flags.view_bench == "switch":
+				_switches = [FollowCamera.VIEW_HIGH]
+			elif m.flags.view_bench == "cycle":
+				_switches = [FollowCamera.VIEW_HIGH, FollowCamera.VIEW_CABIN, FollowCamera.VIEW_NORMAL,
+						GARAGE_SWAP, FollowCamera.VIEW_CABIN, FollowCamera.VIEW_NORMAL]
+		_street_started = true
+		print("view ready ms ", Time.get_ticks_msec(), " ", JSON.stringify(_view_config()))
+		return
+	if live:
+		_live_switch()
+	elif _switch_left > 0:
+		var now := Time.get_ticks_usec()
+		_switch_ms = maxf(_switch_ms, (now - _switch_at) * 0.001)
+		_switch_at = now
+		_switch_left -= 1
+		if _switch_left == 0:
+			print("view switch ", JSON.stringify({"config": _view_config(), "worst_ms": _switch_ms,
+					"forced": m.streamer.forced - _switch_forced if m.streamer != null else 0,
+					"pipelines": _pipe_growth(_switch_pipes)}))
+		return
+	if not _switches.is_empty():
+		var mode: int = _switches.pop_front()
+		if mode == GARAGE_SWAP:
+			# The ordinary card holds the tree paused and covers the city.
+			m.wallet.pay(preload("res://scripts/upgrades.gd").price("bolonez", m.wallet.tune))
+			m.garage.open_card("cars")
+			if m.garage.choose_item("bolonez") not in ["buy", "switch"]:
+				push_error("view bench: garage switch failed")
+				m.get_tree().quit(1)
+				return
+			await m.get_tree().process_frame
+			await m.get_tree().process_frame
+			m.garage.close_card()
+			return
+		_watch_switch()
+		m._set_view(mode, false)
+		return
+	var owned := m._camera_source == "player" and m._camera_name == Main.PlayStats.camera_name(m.settings.camera_view)
+	if _view_start.is_empty():
+		if not owned:
+			return
+		_view_start = _view_config()
+		_view_previous = m.car.global_position
+		m.traffic.profile = true
+		for key: String in m.traffic.costs:
+			m._stats.counts["traffic " + key] = func() -> int: return m.traffic.costs[key]
+		if m.streamer != null:
+			m.streamer.capture_stats = true
+			m.streamer.reset_stats()
+		m._stats.profile = true
+		_view_pipes = LoadYield.pipeline_counts()
+		print("view start ", JSON.stringify(_view_start))
+		m._stats.start()
+		return
+	if live:
+		var moving := m._stats.sample_live(m._cap, m.car.vel.length())
+		if moving < 0.0 or _view_start.cap != Main.BenchStats.LIVE_CAP:
+			push_error("view bench: live requires a constant 30 FPS cap")
+			m.get_tree().quit(1)
+			return
+		if moving > 0.0:
+			_street_distance += _view_previous.distance_to(m.car.global_position)
+		_view_previous = m.car.global_position
+		if moving == 0.0:
+			return
+		_view_seconds += moving
+	else:
+		m._stats.sample()
+		var step := minf(dt, m.flags.street_seconds - _view_seconds)
+		_street_drive(step)
+		_view_seconds += step
+	if not owned:
+		_view_other += 1
+	if _view_seconds < (600.0 if live else float(m.flags.street_seconds)):
+		return
+	var report := m._stats.report(1000.0 / Main.BenchStats.LIVE_CAP if live else m.governor.interval_ms)
+	report["start"] = _view_start
+	report["end"] = _view_config()
+	report["other_camera_frames"] = _view_other
+	report["distance_m"] = _street_distance
+	report["moving_s"] = _view_seconds
+	if live:
+		report["live_s"] = (m._stats._last_usec - m._stats._t0) * 0.000001
+		report["completed"] = _view_seconds >= 600.0 and _street_distance > 0.0
+	else:
+		report["completed"] = absf(_street_distance - m.flags.street_seconds * float(_street_route_spec()[4]) / 3.6) < 0.01
+	report["pipelines_by_kind"] = _pipe_growth(_view_pipes)
+	if m.streamer != null:
+		report["stream"] = m.streamer.stats()
+	print("view result ", JSON.stringify(report))
+	m.get_tree().quit()
 
 
 func _street_frame(dt: float) -> void:
@@ -1110,7 +1316,7 @@ func _street_count_people(buf: PackedFloat32Array, count: int, player: Vector3, 
 ## The scripted census uses terrain, road levels and projection. The optional
 ## headless mode keeps those inputs without constructing detailed sector meshes.
 func street_geometry_only() -> bool:
-	return m.flags.street_report and m.flags.street_geometry_only and not m.flags.street_route.is_empty() \
+	return (m.flags.street_report or m.flags.view_bench != "") and m.flags.street_geometry_only and not m.flags.street_route.is_empty() \
 			and DisplayServer.get_name() == "headless"
 
 
