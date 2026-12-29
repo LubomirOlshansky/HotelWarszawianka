@@ -314,6 +314,7 @@ var free_spot: Callable
 ## (GameCtx.take_off: nothing is unlocked), the guide, and how many of its lines are said.
 var heli: Node3D
 var take_off: Callable
+var step_down: Callable
 var _flight := FirstFlight.new()
 var _fly_said := 0
 var _rank_t := 0.0
@@ -359,6 +360,7 @@ func install(ctx: GameCtx) -> bool:
 	car = ctx.car
 	heli = ctx.heli
 	take_off = ctx.take_off
+	step_down = ctx.step_down
 	vehicle = ctx.vehicle
 	_city_drawn = ctx.city_drawn
 	log_on = flag != ""
@@ -1130,6 +1132,7 @@ func _to_fly() -> bool:
 	hud.set_guided(true)
 	var r: Vector3 = _shop_kerb["ring"]
 	set_target(Vector2(r.x, r.z), false, Vector3.INF, SHOP_R)
+	_flight_status(heli.global_position)
 	var l := w("fly_steer")
 	hud.toast(l[0], l[1], Messages.QUEST_LINE)
 	_log("flying to KEBAB U KEMALA, %d places to land" % places.size())
@@ -1137,9 +1140,16 @@ func _to_fly() -> bool:
 
 
 func _fly_tick(dt: float, v: Array) -> void:
-	var at: Vector3 = v[0]
-	_status("st_fly", _target, at, 0.0)
+	_flight_status(v[0])
 	if bool(v[2]):
+		if _flight.leg == FirstFlight.Leg.LAND and not heli.landing and _flight.tries >= _flight.spots.size() and step_down.is_valid():
+			_flight_over()
+			hide_status()
+			step_down.call()
+			_start_race()
+			var retry := w("flight_road")
+			hud.toast(retry[0], retry[1], Messages.QUEST_LINE)
+			return
 		if _flight.leg == FirstFlight.Leg.LAND:
 			if _fly_said <= FLY_LINES.size() and _travel_say("fly_down", heli):
 				_fly_said = FLY_LINES.size() + 1
@@ -1155,6 +1165,12 @@ func _fly_tick(dt: float, v: Array) -> void:
 	if _hold_t >= HOLD:
 		_hold_t = 0.0
 		_payoff(true)
+
+
+func _flight_status(at: Vector3) -> void:
+	var metres := roundi(Vector2(at.x - _target.x, at.z - _target.z).length())
+	var key := "fly_busy" if _flight.leg == FirstFlight.Leg.LAND or not _flight.flying() else "fly_steer"
+	flight_status(w("flight_title"), "", "%d m" % metres, w(key), _flight.progress)
 
 
 ## The shared caption director gives the turn and objective instructions their reading time.

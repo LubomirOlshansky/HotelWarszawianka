@@ -1508,10 +1508,15 @@ func _layout() -> void:
 		if at < 0 and c == _card and not _card_optional:
 			at = _force_card()
 			# A narrowed choice may fit elsewhere even after yielding the mission's corner.
-			if _wants.get(_status, false) and not _status.visible and not _card.get_rect().grow(GAP * pt).intersects(_status.get_rect()):
-				_status.visible = true
-				_placed[_status] = _status.get_rect()
-				_taken.append(_status.get_rect())
+			if _wants.get(_status, false) and not _status.visible:
+				if not _card.get_rect().grow(GAP * pt).intersects(_status.get_rect()):
+					_status.visible = true
+					_placed[_status] = _status.get_rect()
+					_taken.append(_status.get_rect())
+				elif _status_facts.get("flight", false):
+					var beside := Vector2(_col_right, _top_y)
+					var right := Vector2(_safe.end.x - EDGE * pt - _status.size.x, _top_y)
+					_status.visible = _place(_status, _status.size, [[right, DOWN], [beside, DOWN]]) >= 0
 		c.visible = at >= 0
 		if at < 0 and c == _toast_box and _toast_item.get("id") == "status_hint" and _card.visible:
 			# A blocking choice takes priority. The hint may return only within its original lifetime.
@@ -3996,6 +4001,7 @@ func show_status(title: String, clock: String, distance: String, hint: String, p
 	_status_facts.merge(icons, true)
 	_status_facts.merge({"owner": owner, "title": title, "objective": objective, "clock": clock,
 			"hint": action, "badge": badge, "progress": progress, "state": state}, true)
+	_status_abort.visible = not guided and bool(facts.get("abortable", true))
 	_refresh_status_distance()
 	_show(_status, true)
 	if _status_hint != action:
@@ -4381,7 +4387,7 @@ func set_flying(on: bool) -> void:
 func set_guided(on: bool) -> void:
 	guided = on
 	if _status_abort != null:
-		_status_abort.visible = not on  # a guided flight has no way out, so no dead ✕
+		_status_abort.visible = not on and bool(_status_facts.get("abortable", true))
 	climb = 0.0
 	_climb_index = -1
 	_pad.queue_redraw()

@@ -938,7 +938,8 @@ func _heli_run() -> void:
 	m.tick(DT, at + Vector3(12, 2, 0), 0.0, true)
 	_expect(hud.status == "Leć nad krąg" and hud.hint_en == "Move over the ring", "F low, 12 m off: move over the ring: %s" % hud.status)
 	m.tick(DT, at + Vector3(3, -2, 0), 0.0, true)
-	_expect(hud.status == "" and is_equal_approx(hud.progress, 0.0), "F 2 m under the roof's top, 3 m off: no pickup, no hint: %s" % hud.status)
+	_expect("▲" in hud.status and "▲" in hud.hint_en and is_equal_approx(hud.progress, 0.0),
+			"F 2 m under the roof's top, 3 m off: no pickup, climb shown in both languages: %s" % hud.status)
 	_hold_at(at + Vector3(3, 2, 0), true)
 	_expect(int(m.state) == Missions.State.DROPOFF and dialogue.said[-1] == "rescue_person:peacock" and dialogue.speakers[-1] == "Pan Paw",
 			"F hovering 2 m over them 1.5 s: aboard; Pan Paw's own line: %s %s" % [dialogue.said[-1], dialogue.speakers[-1]])
@@ -1257,9 +1258,9 @@ func _edges() -> void:
 	_edge(DOOR + Vector3(8, 3.9, 0), 0.0, true, HOLD_DROP, true, "helicopter 8 m off, 3.9 m up, holds")
 	_edge(DOOR + Vector3(8.5, 3.9, 0), 0.0, true, "Leć nad krąg", false, "helicopter 8.5 m off: move over the ring")
 	_edge(DOOR + Vector3(8, 4.0, 0), 0.0, true, "▼ Zejdź poniżej 4 m", false, "helicopter 4.0 m up: go down")
-	_edge(DOOR + Vector3(0, -1.0, 0), 0.0, true, "", false, "helicopter 1.0 m below: no hold, no hint")
+	_edge(DOOR + Vector3(0, -1.0, 0), 0.0, true, "Wznieś się ▲", false, "helicopter 1.0 m below: no hold, climb")
 	_edge(DOOR + Vector3(0, -0.9, 0), 0.0, true, HOLD_DROP, true, "helicopter 0.9 m below holds")
-	_edge(DOOR + Vector3(8, -1.0, 0), 0.0, true, "", false, "helicopter 8 m off and 1.0 m below: no hold, no hint")
+	_edge(DOOR + Vector3(8, -1.0, 0), 0.0, true, "Wznieś się ▲", false, "helicopter 8 m off and 1.0 m below: no hold, climb")
 	_edge(DOOR + Vector3(8, 0.0, 0), 0.0, true, HOLD_DROP, true, "helicopter 8 m off at the door's height holds")
 
 	# The hold in quarter seconds (exact in binary): five ticks are not enough, the sixth is, at the person and at the door.

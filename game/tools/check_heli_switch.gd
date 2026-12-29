@@ -8,9 +8,15 @@ const Heli := preload("res://scripts/heli.gd")
 const Main := preload("res://scripts/main.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Missions := preload("res://scripts/missions.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const DT := 1.0 / 60.0
 const LIMIT_UP := 3.5
 const LIMIT_DOWN := 4.0
+
+
+class FlightHome extends "res://scripts/tajny_klient.gd":
+	func _start_race() -> void:
+		stage = Stage.RACE
 
 
 func _init() -> void:
@@ -77,6 +83,7 @@ func _run() -> void:
 	_map_jump(bad)
 	_notebook_height(bad)
 	_vehicle_handoff(bad)
+	_guided_landing_recovery(bad)
 	await _opening_skip_takeoff(bad)
 	if bad.is_empty():
 		print("check_heli_switch: OK")
@@ -85,6 +92,41 @@ func _run() -> void:
 		for b in bad:
 			print("check_heli_switch: " + b)
 		quit(1)
+
+
+## The last landing attempt may still succeed. If it is refused, let the loan go and take the road.
+func _guided_landing_recovery(bad: Array[String]) -> void:
+	var heli := Heli.new()
+	root.add_child(heli)
+	var hud := Fakes.Hud.new()
+	root.add_child(hud)
+	var dialogue := Main.Dialogue.new()
+	root.add_child(dialogue)
+	var opening := FlightHome.new()
+	opening.hud = hud
+	opening.heli = heli
+	opening.dialogue_node = dialogue
+	opening.phase = opening.Phase.RUN
+	opening.stage = opening.Stage.FLIGHT
+	opening._target = Vector3.ZERO
+	var down := [false]
+	opening.step_down = func() -> void: down[0] = true
+	opening._flight.start(heli, [Vector3(0, 0, 60)])
+	hud.set_guided(true)
+	opening._flight.leg = opening.FirstFlight.Leg.LAND
+	opening._flight.tries = 1
+	heli.landing = true
+	opening._fly_tick(DT, [Vector3.ZERO, 0.0, true])
+	if down[0] or not hud.guided or hud.status_title.is_empty() or hud.hint_en.is_empty():
+		bad.append("the loan ended before the last touchdown was checked")
+	heli.landing = false
+	opening._fly_tick(DT, [Vector3.ZERO, 0.0, true])
+	if not down[0] or hud.guided or heli.guide.is_valid() or opening.stage != opening.Stage.RACE:
+		bad.append("a refused last touchdown left the pilot circling in the loan helicopter")
+	opening.free()
+	dialogue.free()
+	hud.free()
+	heli.free()
 
 
 ## On the same HUD, HELI goes from locked to taking off after Tajny is skipped and Bartek deferred.

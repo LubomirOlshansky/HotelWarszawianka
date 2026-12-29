@@ -576,18 +576,22 @@ func _fly() -> void:
 		_walkers.reserve(KEEP, p, LAWN_FREE)
 	_take_off.call()
 	_lift.start(_heli, _trailer, herd, map, Vector3(p.x, _ground(p), p.y))
+	_fly_status(0.0)
 	_log("the helicopter comes for %d" % _caught)
 
 
-## The one who leaves speaks in the hint line: the big word would stand right over the umbrella.
 func _fly_status(dt: float) -> void:
+	if _lift.leg == Lift.Leg.COME or _heli.guide.is_valid():
+		flight_status(_say("flight_title"), str(herd.aboard()), "", _say("hint_hook"))
+		return
 	var far := _lift.metres()
 	_bail_t = maxf(0.0, _bail_t - dt)
 	if far < WATCH_FROM and _watched == false:
 		_watched = true
 		_gags.watch(_lift.ring, map.ground_height)
-	var key := "bail" if _bail_t > 0.0 else "hint_wild" if _lift.shaking() else ("hint_lower" if _lift.too_high() else ("hint_ring" if far < 90.0 else "hint_fly"))
-	status("%s %d" % [_pick("title"), herd.aboard()], "", "%d m" % roundi(far), _say(key), -1.0, BOAR)
+	var key := "hint_wild" if _bail_t > 0.0 or _lift.shaking() else ("hint_lower" if _lift.too_high() else ("hint_ring" if far < 90.0 else "hint_fly"))
+	var action := QuestBook.words("flight_clear_load") if _lift.sling.needs_reposition(_lift.ring, Lift.RING_R) else _say(key)
+	flight_status(_say("flight_title"), str(herd.aboard()), "%d m" % roundi(far), action)
 
 
 ## On the grass: whoever strolls there makes room.
@@ -595,7 +599,7 @@ func _on_lawn() -> void:
 	stage = Stage.LAWN
 	_lawn_t = 0.0
 	clear_target()
-	hide_status()
+	flight_status(_say("flight_title"), str(herd.aboard()), "", _say("hint_lawn"))
 	_shout(_pick("garden"))
 	_banner_t = 2.6
 	Access.buzz(60, 0.6)
@@ -1066,7 +1070,7 @@ func recover_player() -> bool:
 
 
 func _quit_words() -> Array:
-	return _say("quit")
+	return _say("quit_flight") if _lift != null else _say("quit")
 
 
 ## --boar-rush=bot: the wheel, the gas and the horn as a player would hold them, along the data's `bot` way

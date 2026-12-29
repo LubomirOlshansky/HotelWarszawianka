@@ -256,6 +256,8 @@ func _begin() -> void:
 	_pickup.waving = true
 	_pickup.recolour(target_colour())
 	_pickup.place(_mission["pos"], HELI_REACH if _mission["heli"] else CAR_REACH)
+	if _flying or _mission["heli"]:
+		_run_tick(0.0)
 	hud.toast("Jedziemy! " + ("Tylko helikopterem." if _mission["heli"] else "Autem albo helikopterem."),
 			"Go! " + ("Take the helicopter." if _mission["heli"] else "Car or helicopter."))
 	accepted.emit()
@@ -614,7 +616,9 @@ func _run_tick(dt: float) -> void:
 		hint = QuestBook.words("rescue_to_pickup" if picking else "rescue_to_hospital")
 	elif flying:
 		ok = d <= HELI_REACH and dy < HELI_LOW and dy > -1.0
-		if dy >= HELI_LOW:
+		if dy <= -1.0:
+			hint = QuestBook.words("flight_climb")
+		elif dy >= HELI_LOW:
 			hint = ["▼ Zejdź poniżej 4 m", "▼ Descend below 4 m"]
 		elif d > HELI_REACH:
 			hint = ["Leć nad krąg", "Move over the ring"]
@@ -637,10 +641,14 @@ func _run_tick(dt: float) -> void:
 			_finish("done")
 		return
 	var where: String = _mission["short_pl"] if picking else _mission["hospital"]["name"]
+	var air: bool = flying or _mission["heli"]
+	var facts := {"owner": get_instance_id(), "goal": Vector2(target.x, target.z), "action": hint,
+			"nav_goal": target, "nav_source": nav_source(), "urgent": not air and d <= 40.0}
+	if air:
+		var title := QuestBook.words("flight_rescue_pickup" if picking else "flight_rescue_hospital")
+		facts.merge({"address": Lang.pick(title[0], title[1]), "tip_row": true, "flight": true})
 	hud.show_status(("ODBIÓR · " if picking else "DO SZPITALA · ") + where, _clock(_time_left), "%d m" % roundi(d),
-			hint[0], _hold / HOLD_TIME, target_colour(), "", {}, hint[1], false,
-			{"owner": get_instance_id(), "goal": Vector2(target.x, target.z), "action": hint, "nav_goal": target, "nav_source": nav_source(),
-			"urgent": d <= 40.0 or (picking and _mission["heli"] and not flying)})
+			hint[0], _hold / HOLD_TIME, target_colour(), "", {}, hint[1], false, facts)
 
 
 func _picked_up() -> void:

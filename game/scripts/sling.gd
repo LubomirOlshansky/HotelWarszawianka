@@ -381,6 +381,12 @@ func too_high(anchor: Vector3, ring: Vector3) -> bool:
 	return lowering and anchor.y - ring.y - tall > ROPE_MOST
 
 
+## The load is planted short of the ring or on a surface above it. The winch can't pull it sideways
+## while it rests. Raise it clear and hover back over the marked set-down.
+func needs_reposition(ring: Vector3, ring_r: float) -> bool:
+	return lowering and resting and not stands_on(ring, ring_r)
+
+
 ## The top of whatever is under the load at `at`.
 func _top(at: Vector3) -> float:
 	return map.top_height(at.x, at.z, 1.2) if map != null else 0.0
