@@ -37,6 +37,7 @@ const Rules := preload("res://scripts/ride_rules.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const Ladder := preload("res://scripts/ladder.gd")
+const ClosedRace := preload("res://scripts/closed_race.gd")
 const Rally := preload("res://scripts/rally.gd")
 const PlayNow := preload("res://scripts/play_now.gd")
 const Appeal := preload("res://scripts/quest_appeal.gd")
@@ -673,6 +674,7 @@ func _play_now(f: Dictionary) -> void:
 		var is_said := [said.call(PlayNow.parts(o, Vector2.ZERO)), said.call(PlayNow.brief(o)), PlayNow.start_word(o)[1]]
 		_expect(is_said == c.slice(1), "PLAY NOW: Kebabulo's poster with %s says %s" % [c[0], is_said])
 		_expect(PlayNow.start_word(list[1])[1] != "CONTINUE", "PLAY NOW: another mission took his words")
+	_first_races(f)
 	_rotation(f)
 	_returning(f)
 	# The chair race has two rows, its chapter's and its own under RACES: one card.
@@ -701,6 +703,68 @@ func _play_now(f: Dictionary) -> void:
 			_expect(str(QuestBook.words(key)[0]) != key, "PLAY NOW: no word for %s" % key)
 
 
+## Only open races without a finish reserve a small card. Check the two sources of played
+## state through their quest rows, with stronger missions competing for the space.
+func _first_races(f: Dictionary) -> void:
+	var facts := f.duplicate(true)
+	facts["arc"] = QuestBook.StoryArc.rows({}, {})
+	var base: Array = facts["entries"].duplicate()
+	var ids := func(picks: Array) -> Array: return picks.map(func(o: Dictionary) -> String: return str(o["id"]))
+	var koszyki := ClosedRace.new()
+	var wallet := Wallet.new()
+	wallet.persistent = false
+	koszyki.wallet = wallet
+	koszyki.hud = Fakes.Hud.new()
+	koszyki.settings = {"race_spots": false}
+	koszyki._name_it()
+	koszyki._public_spots.append({"id": ClosedRace.KOSZYKI, "name": ["Koszyki", "Koszyki"], "at": Vector2(-2500, 0)})
+	var karowa := Lines.entry("rally_spot_karowa", "rally", Lines.Line.CAR, "Karowa", "Karowa", Vector2(4000, 0), Color.GOLD)
+	var normal: Array = ids.call(PlayNow.offers(QuestBook.tabs(facts), Vector2.ZERO))
+	_expect("job_closed_race" not in normal and "job_rally" not in normal, "PLAY NOW: a race appeared without its open row")
+	for entry: Dictionary in [koszyki.quest_entries()[0], karowa]:
+		facts["entries"] = base + [entry]
+		var picks: Array = ids.call(PlayNow.offers(QuestBook.tabs(facts), Vector2.ZERO))
+		_expect(picks.size() == 3 and picks[0] == "arc_tajny" and "job_" + str(entry["group"]) in picks.slice(1),
+				"PLAY NOW: a lone undriven %s must get a small card: %s" % [entry["group"], picks])
+	facts["entries"] = base + koszyki.quest_entries() + [karowa]
+	var tabs := QuestBook.tabs(facts)
+	var near_karowa: Array = ids.call(PlayNow.offers(tabs, Vector2(4000, 0)).slice(1))
+	_expect("job_rally" in near_karowa and "job_closed_race" not in near_karowa, "PLAY NOW: Karowa gets the small card when it is nearer")
+	var rotation := PlayNow.Rotation.new()
+	rotation.open(0)
+	var first := PlayNow.offers(tabs, Vector2.ZERO, false, rotation)
+	var small: Array = ids.call(first.slice(1))
+	_expect(first.size() == 3 and first[0]["id"] == "arc_tajny" and "job_closed_race" in small and "job_rally" not in small,
+			"PLAY NOW: the nearer Koszyki is small and the next chapter stays big")
+	rotation.shown(first)
+	rotation.close(0)
+	rotation.open(1000)
+	_expect(PlayNow.offers(tabs, Vector2.ZERO, false, rotation) == first, "PLAY NOW: the race card moved on quick reopen")
+	rotation.shown(first)
+	rotation.close(1000)
+	rotation.open(10000)
+	small = ids.call(PlayNow.offers(tabs, Vector2.ZERO, false, rotation).slice(1))
+	_expect("job_rally" in small and "job_closed_race" not in small, "PLAY NOW: give the other undriven race the next visit")
+	var after_story := facts.duplicate(true)
+	after_story.erase("arc")
+	var picks: Array = ids.call(PlayNow.offers(QuestBook.tabs(after_story), Vector2.ZERO))
+	_expect(picks.size() == 3 and "job_closed_race" in picks.slice(1), "PLAY NOW: the reserved race stays small without a next chapter")
+	koszyki._course_id = ClosedRace.KOSZYKI
+	koszyki.session = ClosedRace.Session.new()
+	koszyki._over_line()
+	facts["entries"] = base + koszyki.quest_entries() + [karowa]
+	small = ids.call(PlayNow.offers(QuestBook.tabs(facts), Vector2.ZERO).slice(1))
+	_expect("job_rally" in small and "job_closed_race" not in small, "PLAY NOW: Koszyki's finish leaves only Karowa reserved")
+	var stage: Dictionary = Rally.RallyStage.stage_table()[0]
+	wallet.keep["rally"] = {stage["id"]: {"v": stage["version"], "behind": 70.0}}
+	facts["rally"] = QuestBook.rally_facts(wallet)
+	picks = ids.call(PlayNow.offers(QuestBook.tabs(facts), Vector2.ZERO))
+	_expect(picks == normal, "PLAY NOW: after both finishes, the stronger options get the normal picks: %s" % [picks])
+	koszyki.hud.free()
+	koszyki.free()
+	wallet.free()
+
+
 ## Move the car, then leave it parked through a whole rotation. Mix calls, pins, a locked
 ## chapter and repeatable jobs. Include gated starts only by supplying their actual kind of row.
 func _rotation(f: Dictionary) -> void:
@@ -717,6 +781,7 @@ func _rotation(f: Dictionary) -> void:
 	var g := f.duplicate(true)
 	g["arc"] = QuestBook.StoryArc.rows({}, {})
 	g["jobs"] = {}
+	g["rally"] = {"driven": true}  # Regular rotation after the first rally finish.
 	for id: String in ["rally", "closed_race", "bus_tour", "boar_rush", "crawl", "chairs", "sloik"]:
 		g["entries"].append(Lines.entry(id, id, Lines.Line.CAR, id, id, Vector2(20, 0), Color.RED))
 	for id: String in QuestBook.HELI_LINES:

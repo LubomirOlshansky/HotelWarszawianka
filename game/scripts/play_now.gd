@@ -21,6 +21,8 @@ const Appeal := preload("res://scripts/quest_appeal.gd")
 
 const MOST := 3
 const SLOTS := ["story", "best", "untried", "again"]
+## The public races keep one small card until their first finish.
+const FIRST_RACES := ["job_closed_race", "job_rally"]
 ## The return visits that have a specific piece of progress to discover.
 const RETURN_PICKS := ["heli_speakers", "job_rally", "race_bokiem"]
 ## How it is played, the word the card shows (dialogue.json "quest_book", play_<kind>).
@@ -146,14 +148,39 @@ static func offers(tabs: Array, car: Vector2, busy := false, rotation: Rotation 
 	# Give every unplayed good mission a turn before using the last space for filler.
 	var fresh := pool.any(func(o: Dictionary) -> bool:
 		return o["stars"] >= 2 and o["played"] < 1.0 and (rotation == null or not rotation.last.has(Rotation.mission(o["id"]))))
-	while out.size() < MOST and not pool.is_empty():
-		var best := _pick(pool, out, returning, rotation, fresh)
-		var o: Dictionary = pool.pop_at(best)
+	var race_index := _first_race(pool, rotation)
+	var race: Dictionary = pool.pop_at(race_index) if race_index >= 0 else {}
+	while out.size() < MOST and (not pool.is_empty() or not race.is_empty()):
+		var o: Dictionary
+		if not race.is_empty() and (not out.is_empty() or pool.is_empty()):
+			o = race
+			race = {}
+		else:
+			o = pool.pop_at(_pick(pool, out, returning, rotation, fresh))
 		o["slot"] = "again" if o["played"] == 1.0 else ("best" if o["stars"] == 3 else "untried")
 		out.append(o)
 		if str(o["id"]).begins_with("rival_"):
 			pool = pool.filter(func(x: Dictionary) -> bool: return not str(x["id"]).begins_with("rival_"))
 	return out
+
+
+## Hold the reserved card through a refresh or quick reopen. On a new visit, prefer the
+## race that missed the last showing, then the nearer one if both have the same history.
+static func _first_race(pool: Array[Dictionary], rotation: Rotation) -> int:
+	var best := -1
+	var best_shown_last := true
+	for i in pool.size():
+		var o := pool[i]
+		var id := str(o["id"])
+		if id not in FIRST_RACES or float(o["played"]) != 0.0:
+			continue
+		if rotation != null and rotation.held.size() > 1 and rotation.held[1] == id:
+			return i
+		var shown_last := rotation != null and int(rotation.last.get(Rotation.mission(id), -1)) == rotation.turn
+		if best < 0 or (best_shown_last and not shown_last) or (best_shown_last == shown_last and float(o["d"]) < float(pool[best]["d"])):
+			best = i
+			best_shown_last = shown_last
+	return best
 
 
 ## The little posters must differ where possible. A plain job can fill a gap only after
