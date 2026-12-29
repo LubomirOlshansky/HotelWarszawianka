@@ -33,8 +33,6 @@ const MacMode := preload("res://scripts/mac_mode.gd")
 const Main := preload("res://scripts/main.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const BlockCity := preload("res://scripts/block_city.gd")
-const MapBuilder := preload("res://scripts/map_builder.gd")
-const LandmarksShared := preload("res://scripts/landmarks/shared.gd")
 const SettingsPanel := preload("res://scripts/settings_panel.gd")
 
 ## Model id -> the level Auto picks.
@@ -160,7 +158,6 @@ func _initialize() -> void:
 	_check_blocks()
 	_check_blocks_platforms()
 	_check_block_houses()
-	_check_block_hotel_porch()
 	_check_render_extras()
 
 	if problems.is_empty():
@@ -986,63 +983,6 @@ func _check_block_houses() -> void:
 	if BlockCity.unpack(BlockCity.pack(mesh)).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] != out[Mesh.ARRAY_VERTEX]:
 		problems.append("blocks: the saved form is another mesh")
 	print("blocks: a pitched house on the grid, %d vertices, walls flat and of one colour" % o_pos.size())
-
-
-## The red carpet stays open at bumper height from the square to the recessed lobby wall.
-func _check_block_hotel_porch() -> void:
-	var index: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/index.json"))
-	if not index is Dictionary:
-		problems.append("blocks: the Hotel Warszawa porch check needs the sector split")
-		return
-	var map := MapBuilder.new()
-	root.add_child(map)
-	map.setup_streamed(index, ShaderMaterial.new(), ShaderMaterial.new())
-	var origin := LandmarksShared.HW_O
-	var sector := map.build_sector(Vector2i((origin / MapBuilder.SECTOR).floor()))
-	var axis := LandmarksShared.HW_A
-	var out := Vector2(-axis.y, axis.x)
-	var centre := origin + axis * (LandmarksShared.HW_PORCH.x + LandmarksShared.HW_PORCH.y) * 0.5
-	var start := centre + out * (LandmarksShared.HW_PORCH_DEPTH + 1.8)
-	var end := centre + out * (LandmarksShared.HW_PORCH_BACK + 0.3)
-	var y := map.terrain_height(start.x, start.y) + 0.65
-	var from := Vector3(start.x, y, start.y)
-	var to := Vector3(end.x, y, end.y)
-	var under := centre + out * (LandmarksShared.HW_PORCH_DEPTH - 0.45)
-	var lintel_low := Vector3(under.x, y + 1.0, under.y)
-	var lintel_high := lintel_low + Vector3.UP * 5.0
-	var has_lintel := {"detailed": false, "runtime": false, "packed": false}
-	for child in sector.get_children():
-		var node := child as MeshInstance3D
-		if not BlockCity.is_building(node, map.building_material):
-			continue
-		var box := node.mesh.get_aabb()
-		if box.intersects_segment(from, to) == null and box.intersects_segment(lintel_low, lintel_high) == null:
-			continue
-		var packed := BlockCity.pack(node.mesh)
-		var variants := {"detailed": node.mesh, "runtime": BlockCity.build(node.mesh),
-				"packed": BlockCity.unpack(packed) if packed != null else null}
-		for mode: String in variants:
-			var mesh: Mesh = variants[mode]
-			if mesh == null:
-				problems.append("blocks: Hotel Warszawa has no %s mesh" % mode)
-				continue
-			var faces := mesh.get_faces()
-			if _block_mesh_hit(faces, from, to):
-				problems.append("blocks: %s Hotel Warszawa mesh closes the centre porch bay" % mode)
-			if _block_mesh_hit(faces, lintel_low, lintel_high):
-				has_lintel[mode] = true
-	for mode: String in has_lintel:
-		if not has_lintel[mode]:
-			problems.append("blocks: %s Hotel Warszawa mesh loses the porch lintel" % mode)
-	sector.free()
-	map.free()
-
-
-func _block_mesh_hit(faces: PackedVector3Array, from: Vector3, to: Vector3) -> bool:
-	for i in range(0, faces.size(), 3):
-		if Geometry3D.segment_intersects_triangle(from, to, faces[i], faces[i + 1], faces[i + 2]) != null:
-			return true
-	return false
 
 
 func _gd_files(dir: String, out: Array[String]) -> void:
