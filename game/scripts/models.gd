@@ -3446,6 +3446,11 @@ static func person_v2(rich: bool, pose := {}) -> ArrayMesh:
 # roof crown]. Decals hug the body (`_decal`), so liveries, strips and badges-without-badges follow
 # its curves. Every car stays one body mesh plus the two lamp meshes (+0 draw calls).
 
+## Unlike a closed glasshouse the roadster frame is built separately.
+## Both the exterior kit and the driver's view use these passenger-side corners.
+const MJATA_FOOT := Vector3(0.8, 0.82, -0.36)
+const MJATA_HEADER := Vector3(0.7, 1.16, -0.02)
+
 ## The shop cars' tables (see above). Wheels: [front axle z, rear axle z, radius, tyre width].
 const SCULPT := {
 	# v6 (F 2026-11-27, "the TT is modelled badly", "the shape is all different", photos of an 8J;
@@ -3941,10 +3946,10 @@ static func _sculpt_meshes(kind: String, paint: Array, stripes: Array, wing: boo
 			# folded behind), round mirrors on the doors, wide tails, one pipe on the right.
 			var cabin := fin(Color("#1b1c1f"))
 			var seat := fin(Color("#2b2a2c"))
-			var ws_z0 := -0.36
-			var ws_z1 := -0.02
-			var ws_y0 := 0.82
-			var ws_y1 := 1.16
+			var ws_z0 := MJATA_FOOT.z
+			var ws_z1 := MJATA_HEADER.z
+			var ws_y0 := MJATA_FOOT.y
+			var ws_y1 := MJATA_HEADER.y
 			_top_decal(s, c, -0.7, 0.7, ws_z0 + 0.04, 0.82, cabin, 0.014, 4)
 			for sgn: float in [-1.0, 1.0]:
 				# The pop-up pods stand on the bonnet's front, their round lamps facing ahead.
@@ -3968,17 +3973,17 @@ static func _sculpt_meshes(kind: String, paint: Array, stripes: Array, wing: boo
 				s.box(Vector3(sgn * 0.9, ws_y0 + 0.12, ws_z0 + 0.18), Vector3(0.1, 0.09, 0.05), paint)
 				s.box(Vector3(sgn * 0.84, ws_y0 + 0.07, ws_z0 + 0.18), Vector3(0.08, 0.04, 0.04), black)
 				# The windscreen's pillar on this side, a dark strip up the glass's edge.
-				var pa := Vector3(sgn * 0.8, ws_y0, ws_z0)
-				var pb := Vector3(sgn * 0.7, ws_y1, ws_z1)
+				var pa := Vector3(sgn * MJATA_FOOT.x, ws_y0, ws_z0)
+				var pb := Vector3(sgn * MJATA_HEADER.x, ws_y1, ws_z1)
 				var inn := Vector3(-sgn * 0.05, 0.0, 0.0)
 				s.quad(pa, pb, pb + inn, pa + inn, black, Vector3(0, 0.6, -1))
 				s.quad(pa, pa + inn, pb + inn, pb, black, Vector3(0, -0.6, 1))
 				s.quad(pa, pb, pb + Vector3(0, 0, 0.05), pa + Vector3(0, 0, 0.05), black, Vector3(sgn, 0, 0))
 			# The windscreen: glass to the front, its dark back to the cockpit (both faces), the header.
-			var a0 := Vector3(-0.8, ws_y0, ws_z0)
-			var a1 := Vector3(0.8, ws_y0, ws_z0)
-			var b1 := Vector3(0.7, ws_y1, ws_z1)
-			var b0 := Vector3(-0.7, ws_y1, ws_z1)
+			var a0 := MJATA_FOOT * Vector3(-1, 1, 1)
+			var a1 := MJATA_FOOT
+			var b1 := MJATA_HEADER
+			var b0 := MJATA_HEADER * Vector3(-1, 1, 1)
 			s.quad(a0, a1, b1, b0, glass, Vector3(0, 0.6, -1))
 			s.quad(a0, b0, b1, a1, fin(Color("#23303e")), Vector3(0, -0.6, 1))
 			s.box(Vector3(0.0, ws_y1 + 0.02, ws_z1 + 0.01), Vector3(1.44, 0.05, 0.06), black)

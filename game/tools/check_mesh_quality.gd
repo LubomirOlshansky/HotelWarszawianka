@@ -1092,7 +1092,51 @@ var problems: Array[String] = []
 var notes: Array[String] = []
 
 
+## Count the indexed triangles actually submitted. The toy budget includes
+## the extra triangles folded into the shell, not just the moving head.
+func _cabins() -> void:
+	const Cabin := preload("res://scripts/cabin.gd")
+	var c := Cabin.new()
+	for id: String in Cabin.Models.PLAYER_BODIES:
+		if not Cabin.PROFILES.has(id):
+			problems.append("no cabin for " + id)
+			continue
+		for rich in [false, true]:
+			var limit := [1650, 400, 80, 300] if rich else [850, 250, 40, 180]
+			c.fit(id, Color.RED, Color.WHITE, false, rich)
+			var shell: int = c._shell.mesh.surface_get_array_index_len(0) / 3
+			for toy in [false, true]:
+				c.fit(id, Color.RED, Color.WHITE, toy, rich)
+				var draws := 0
+				var total := 0
+				for part: MeshInstance3D in c.get_children():
+					if not part.visible:
+						continue
+					if part.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or part.material_override != Cabin.Models.material():
+						problems.append(id + ": cabin shadow or new material")
+					draws += part.mesh.get_surface_count()
+					total += part.mesh.surface_get_array_index_len(0) / 3
+				if draws != (4 if toy else 3):
+					problems.append("%s: %d draws with boar %s" % [id, draws, toy])
+				var wheel: int = c._wheel.mesh.surface_get_array_index_len(0) / 3
+				var hand: int = c._needle.mesh.surface_get_array_index_len(0) / 3
+				var counts := [shell, wheel, hand, total - shell - wheel - hand]
+				for i in counts.size():
+					if counts[i] > limit[i] or (counts[i] <= 0 and (toy or i != 3)):
+						problems.append("%s: cabin triangles %s outside %s" % [id, counts, limit])
+				if toy:
+					print("cabin %s %s: %s = %d triangles, %d surfaces" % [id, "Medium+" if rich else "Low", counts, total, draws])
+	c.free()
+
+
 func _initialize() -> void:
+	if "--site=cabins" in OS.get_cmdline_user_args():
+		_cabins()
+		for problem in problems:
+			print("FAIL: " + problem)
+		print("check_mesh_quality: OK" if problems.is_empty() else "check_mesh_quality: cabins failed")
+		quit(0 if problems.is_empty() else 1)
+		return
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	if not data is Dictionary:
 		print("check_mesh_quality: 1 problem\n  map/centrum.json missing or unreadable")
@@ -1124,6 +1168,8 @@ func _initialize() -> void:
 			parts = maxi(1, int(pn[1])) if pn.size() > 1 else 1
 		elif a == "--times":
 			times = true
+	if part == 1 and only == "":
+		_cabins()
 	var keys: Array[String] = []
 	for s: Dictionary in marks.sites:
 		# City fabric, not landmarks: no budget of their own (a street-front house's is in its data, judged by check_fronts.gd).

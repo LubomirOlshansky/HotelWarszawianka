@@ -1922,6 +1922,119 @@ func _fixed_geometry(hud: Hud, screen: Vector2i) -> void:
 	hud.set_radio_skip(true)
 
 
+## Project the actual fitted parts in seat coordinates. The base is merged
+## into the shell, so use the additional faces after fitting the toy.
+func _project_cabins(vp: SubViewport) -> Dictionary:
+	const EyeView := preload("res://scripts/eye_view.gd")
+	var camera := Camera3D.new()
+	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	vp.add_child(camera)
+	camera.rotation_degrees.x = -EyeView.CABIN_DOWN
+	await process_frame
+	var c := EyeView.Cabin.new()
+	var result := {}
+	var screen := Rect2(Vector2.ZERO, Vector2(vp.size))
+	var h := screen.size.y
+	for id: String in EyeView.Models.PLAYER_BODIES:
+		var toy := Rect2()
+		var gauge := Rect2()
+		for rich in [false, true]:
+			c.fit(id, Color.RED, Color.WHITE, false, rich)
+			var bare := c._shell.mesh.get_faces().size()
+			c.fit(id, Color.RED, Color.WHITE, true, rich)
+			var points := c._shell.mesh.get_faces().slice(bare)
+			for turn in 8:
+				var tilt := Vector2.from_angle(turn * TAU / 8) * deg_to_rad(c.TRAVEL)
+				var pose := Basis.from_euler(Vector3(tilt.x, 0, tilt.y)) * c._face
+				for v in c._head.mesh.get_faces():
+					points.append(c._head.position + pose * v)
+			for angle: float in [EyeView.CABIN_FOV.x, EyeView.CABIN_FOV.y]:
+				camera.fov = angle
+				var stand := camera.unproject_position(c._head.position - c.eye - c.NECK)
+				var hub := camera.unproject_position(c._wheel.position - c.eye)
+				if stand.y < 0.62 * h or stand.y > 0.68 * h or hub.y > 0.91 * h:
+					problems.append("%s: dash or wheel too low or high at %.0f FOV (%.3f, %.3f)" % [id, angle, stand.y / h, hub.y / h])
+				if not toy.has_area():
+					toy = Rect2(stand, Vector2.ZERO)
+					gauge = Rect2(camera.unproject_position(c._dial - c.eye), Vector2.ZERO)
+				for point in points:
+					toy = toy.expand(camera.unproject_position(point - c.eye))
+				for corner in 8:
+					gauge = gauge.expand(camera.unproject_position(c.gauge_face.get_endpoint(corner) - c.eye))
+				for k in 13:
+					c.drive(0.0, 50.0 * k / 12, false, 0.0)
+					for v in c._needle.mesh.get_faces():
+						gauge = gauge.expand(camera.unproject_position(c._needle.transform * v - c.eye))
+		if not screen.encloses(toy) or not screen.encloses(gauge) or toy.intersects(gauge) or toy.size.y < h * 0.15 or gauge.size.y < h * 0.10:
+			problems.append("%s on %s: overlapping, clipped or undersized boar %s or instrument %s" % [id, vp.size, toy, gauge])
+		result[id] = [toy, gauge]
+		if vp.size == Vector2i(2532, 1170):
+			print("Inside %s boar %s gauge %s" % [id, toy, gauge])
+	c.free()
+	camera.free()
+	return result
+
+
+func _check_cabin_panels(hud: Hud, cabins: Dictionary, tag: String) -> void:
+	var panels := hud.named_rects()
+	for id: String in cabins:
+		var toy: Rect2 = cabins[id][0]
+		var gauge: Rect2 = cabins[id][1]
+		if not hud.boar_zone().encloses(toy) or not hud.instrument_zone().encloses(gauge):
+			problems.append("%s %s: HUD reservations miss boar %s or gauge %s" % [tag, id, toy, gauge])
+		for key: String in panels:
+			if toy.intersects(panels[key]) or gauge.intersects(panels[key]):
+				problems.append("%s %s: %s %s covers boar %s or gauge %s" % [tag, id, key, panels[key], toy, gauge])
+
+
+func _check_cabin_radio(hud: Hud, cabins: Dictionary, tag: String) -> void:
+	hud.clear_all()
+	hud.set_scheme(Hud.CLASSIC)
+	hud.set_arrows_layout(false)
+	hud.open_radio()
+	hud._messages_tick(Messages.STOP_TIME)
+	hud.ticker("87,3 KEBAB FM:  Noise reading on Grzybowska. Cars doing worse work than music. The neighbours are counting the revs again.", Color.WHITE)
+	for on in [false, true]:
+		hud.set_street_zoom(true, on, true)
+		_check_cabin_panels(hud, cabins, tag + " radio")
+		if not hud._ticker.visible or hud._ticker.get_rect().end.y > hud._screen.y * 0.35:
+			problems.append(tag + ": Inside must show the radio above the road and dash")
+	hud.set_street_zoom(false)
+	hud.panel_rects()
+	if not hud._ticker.visible or not is_equal_approx(hud._ticker.get_rect().end.y, hud.line_slot().position.y):
+		problems.append(tag + ": leaving Inside must restore the caption to the message line")
+	hud.clear_all()
+
+
+## Touch the snout with the left-handed layout, or close enough for the
+## control to reach it from the other side. Include the SE slider repro.
+func _check_boar_steering(hud: Hud, toy: Rect2, tag: String) -> void:
+	var at := Vector2(873, 453) if hud._screen == Vector2(1334, 750) else toy.get_center()
+	if not hud.left_handed:
+		at.x = minf(toy.position.x, hud._screen.x * 0.59)
+	_press(hud, 0, at, true)
+	if not hud.stick_active() or hud._stick_origin != at:
+		problems.append(tag + ": touch near the boar must still start floating steering")
+	for lock: float in [-1.0, 1.0, 0.0]:
+		_slide(hud, 0, at + Vector2.RIGHT * lock * Hud.STICK_R * hud.pt)
+		var plate := hud._held_steering_rect()
+		if plate.intersects(toy) or not hud.safe_rect().encloses(plate):
+			problems.append("%s: held steering %s crosses boar %s or safe edge" % [tag, plate, toy])
+		if hud.scheme == Hud.CLASSIC:
+			var reserved := false
+			for r in hud._pedal_rects():
+				reserved = reserved or r.encloses(plate)
+			if not reserved:
+				problems.append(tag + ": held strip missing from edge pointer exclusions")
+		if absf(hud.stick.x - lock) > 0.001 or not hud._stick_origin.is_equal_approx(at):
+			problems.append(tag + ": moving the plate changed steering travel")
+	hud.set_street_zoom(true, false)
+	if not hud._held_steering_rect().get_center().is_equal_approx(at):
+		problems.append(tag + ": steering displaced with the boar off")
+	hud.set_street_zoom(true, true, true)
+	_press(hud, 0, at, false)
+
+
 func _check_screen(screen: Vector2i) -> int:
 	var vp := SubViewport.new()
 	vp.size = screen
@@ -1947,7 +2060,10 @@ func _check_screen(screen: Vector2i) -> int:
 			safe.position.y / pt, safe.end.y / pt])
 	var count := 0
 	var at := func(fx: float, fy: float) -> Vector2: return Vector2(screen.x * fx, screen.y * fy)
+	var cabins := await _project_cabins(vp)
+	var toy: Rect2 = cabins.bolonez[0]
 	await _fixed_geometry(hud, screen)
+	_check_cabin_radio(hud, cabins, tag)
 	_check_bubble_sweep(hud, bubbles, screen, tag)
 	_check_road_clear(hud, bubbles, screen, tag)
 	_check_ticker_slide(hud, tag)
@@ -2203,6 +2319,12 @@ func _check_screen(screen: Vector2i) -> int:
 					problems.append("%s quest offer: no face on the card's head" % tag)
 				if hud.call_showing():
 					problems.append("%s quest offer: the phone view stayed up" % tag)
+			if state.begins_with("car, "):
+				hud.set_street_zoom(true, true, true)
+				_check_cabin_panels(hud, cabins, "%s %s %s" % [tag, state, mode])
+				if state in ["car, Classic slider", "car, Point"] and mode in ["", "left-handed"]:
+					_check_boar_steering(hud, toy, "%s %s %s" % [tag, state, mode])
+				hud.set_street_zoom(false)
 			_check_state(hud, bubbles, "%s %s%s" % [tag, state, " + " + mode if mode != "" else ""])
 			if state == "helicopter":  # a guided flight: no height pads, no ✕, and both come back
 				hud.set_guided(true)
@@ -3810,8 +3932,10 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 	g.close_card()
 	await process_frame
 	g.open_card()
-	for t in ["paint", "cars"]:
+	for t in ["paint", "cars", "style"]:
 		g.card.show_tab(t)
+		if t == "style":
+			g.card.pick_item("dashboard_boar")
 		await process_frame
 		await process_frame
 		var where2 := "%s garage card %s (%s)" % [tag, t, Lang.code]
@@ -3830,7 +3954,7 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 	w.zl = 12345
 	w.cars["tt"] = 20261201
 	for pick in ["mjata", "nitro", "tyres", "engine", "hatch", "mjata", "tyres", "bolonez", "paszat", "tt", "kadilak", "gr86", "porsza", "bawarka", "mruczelago", "bag", "seat",
-			"wing", "neon", "roof_taxi", "roof_tree", "roof_kebab", "roof_sofa"]:
+			"wing", "neon", "roof_taxi", "roof_tree", "roof_kebab", "roof_sofa", "dashboard_boar"]:
 		if pick == "mjata" and states == 9:
 			w.zl = 100  # short
 		if pick == "tyres" and states == 10:

@@ -1317,6 +1317,22 @@ func keep_set(key: String, value: Variant) -> void:
 	save()
 
 
+## An equipment toggle is accepted only after a standalone write succeeds.
+func try_keep_toggle(key: String, on: bool) -> bool:
+	if blocked or newer or _held > 0:
+		return false
+	var had := keep.has(key)
+	var old: Variant = keep.get(key)
+	keep_set(key, on)
+	if not persistent or save_error == OK:
+		return true
+	if had:
+		keep[key] = old
+	else:
+		keep.erase(key)
+	return false
+
+
 ## A running clock updates the next snapshot without writing the file on each tick.
 func keep_progress(key: String, value: Variant) -> void:
 	keep[key] = value

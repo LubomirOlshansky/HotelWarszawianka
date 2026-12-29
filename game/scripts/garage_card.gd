@@ -54,7 +54,7 @@ const TABS := [
 	{"id": "cars", "words": ["AUTA", "CARS"], "across": 5, "tile_h": 50.0},
 	{"id": "tune", "words": ["TUNING", "TUNING"], "across": 3, "tile_h": 50.0},
 	{"id": "paint", "words": ["LAKIER", "PAINT"], "across": 5},
-	{"id": "style", "words": ["STYL", "STYLE"], "across": 3, "tile_h": 50.0},
+	{"id": "style", "words": ["STYL", "STYLE"], "across": 4, "tile_h": 50.0},
 ]
 ## A tile's height (pt) and the pips of a part's level.
 const TILE_H := 58.0
@@ -598,7 +598,10 @@ func show_tab(t: String) -> void:
 	_bared = ""
 	if t != "paint" and tab_of(picked_item) != t:
 		picked_item = _first_on(t)
-	_say({"paint": "hello", "cars": "cars", "tune": "parts", "style": "style"}[t] if garage.mode != "mine" else "mine")
+	if t == "style" and picked_item == Upgrades.BOAR:
+		_say(Upgrades.BOAR)
+	else:
+		_say({"paint": "hello", "cars": "cars", "tune": "parts", "style": "style"}[t] if garage.mode != "mine" else "mine")
 	_refresh()
 
 
@@ -619,7 +622,7 @@ func pick_item(id: String) -> void:
 	tab = tab_of(id)
 	if stage != null:
 		stage.focus("engine" if id == "engine" else ("tyres" if id == "tyres" else ("nitro" if id == "nitro" else "")))
-	if Upgrades.kind(id) in ["look", "gear", "roof"]:
+	if Upgrades.kind(id) in ["look", "gear", "roof", "dashboard"]:
 		_say(id)
 	elif garage.item_rule_now(id) == "locked":
 		_say(id + "_locked")
@@ -689,6 +692,9 @@ func _on_action() -> void:
 		var r: String = garage.choose_item(picked_item)
 		if r in ["gift", "failed"]:
 			_say(picked_item + "_buy" if r == "gift" else "not_saved")
+		elif picked_item == Upgrades.BOAR:
+			_bared = picked_item if r == "worn" else ""
+			_say("boar_off" if r == "worn" else "boar_on")
 		elif r == "buy":
 			var maxed: bool = Upgrades.kind(picked_item) == "part" \
 					and Upgrades.level(garage.wallet.tune, picked_item) >= Upgrades.MAX_LEVEL
@@ -847,7 +853,7 @@ func _swatch_shows(id: String, rule: String) -> bool:
 ## or "paint".
 static func mine_shows(kind: String, rule: String) -> bool:
 	return (kind in ["car", "paint"] and rule in ["on", "switch"]) or (kind == "look" and rule == "owned") \
-			or (kind == "roof" and rule in ["switch", "worn"])
+			or (kind in ["roof", "dashboard"] and rule in ["switch", "worn"])
 
 
 ## G2: from the full map (MOJE AUTO) the shop's buys wait for the workshop: the action says where
@@ -944,6 +950,10 @@ func _refresh_parts() -> void:
 	var row2: Dictionary = Upgrades.find(picked_item)
 	var name_pl := short_name(picked_item) if Lang.code != Lang.EN else str(row2["name"][0])
 	var name_en := str(row2["name"][1])
+	if picked_item == Upgrades.BOAR:
+		var words: Array = garage.line("boar_remove" if rule == "worn" else "boar_place")
+		_set_action(str(words[0]), str(words[1]), true)
+		return
 	match rule:
 		"on":
 			_set_action("NA AUCIE", "%s is on the road" % name_en, false)
@@ -1023,6 +1033,7 @@ func _place() -> void:
 		stage.panel_share = clampf((full.x - _card.position.x + STAGE_GAP * pt) / maxf(full.x, 1.0), 0.0, 0.7)
 		stage.tray_share = 0.0
 		stage.lead_share = 0.0
+		stage.show_boar(tab == "style" and picked_item == Upgrades.BOAR and picked_item != _bared)
 		stage.visible = visible
 		if tab == ROOF:
 			stage.panel_share = 0.0

@@ -428,6 +428,7 @@ func _camera_handoffs() -> void:
 	town.flat_material = ShaderMaterial.new()
 	game.building_mat = town.building_material
 	game.post_mat = ShaderMaterial.new()
+	game.post_mat.shader = load("res://shaders/post.gdshader")
 	game.settings = Settings.new()
 	game.settings.persistent = false
 	game.settings.camera_view = FollowCamera.VIEW_CABIN
@@ -436,6 +437,10 @@ func _camera_handoffs() -> void:
 	game._update_camera(0.016)
 	_expect(game._camera_for_stats() == ["cabin", "player", false], "the saved Inside choice drives the live camera")
 	game._camera_effects(game.car.global_position, 0.016)
+	_expect(game.eyes._sheltered and game.car._body_mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY,
+			"Inside shelters the cockpit and keeps the exterior shadow")
+	game._update_camera(0.016)
+	_expect(game.eyes._cabin.visible and game.eyes._sheltered, "staying Inside keeps the cabin active")
 	_expect(game.fcam.ghost_suspended, "Inside suspends overhead ghost work")
 	var saved_zoom: float = game.settings.view
 	game._zoom_view(1)
@@ -444,6 +449,8 @@ func _camera_handoffs() -> void:
 	for model: String in ["bike", "ogorek", "toilet_truck"]:
 		game.car.set_model(model)
 		game._update_camera(0.016)
+		_expect(not game.eyes._sheltered and not game.eyes._cabin.visible and game.car._body_mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
+				"the borrowed vehicle restores the body and weather")
 		_expect(not game.eyes.on and game._camera_for_stats() == ["classic", "vehicle", false], "Inside gives %s an overhead view" % model)
 	game.car.set_model("hatch")
 	var shot := MissionPicture.new()
@@ -628,9 +635,12 @@ func _street_views() -> void:
 	var eyes := EyeView.new()
 	var size := Vector2(world.size)
 
+	var saved_level := Tiers.level
+	Tiers.level = Tiers.LOW
 	LoadYield.warm_view = world
 	var old_camera := cam.global_transform
 	var garage := Main.Garage.new()
+	root.add_child(garage)
 	await eyes.prepare_cabin(cam, car, garage)
 	LoadYield.warm_view = null
 	_expect(world.get_camera_3d() == cam and cam.global_transform == old_camera and not eyes.on,
@@ -650,13 +660,26 @@ func _street_views() -> void:
 	_expect(world.get_camera_3d() != cam and eyes._cabin.visible, "the garage preview owns the covered viewport")
 	car.set_paint(Color.GREEN, Color.WHITE)
 	garage.painted.emit("green")
+	car.set_dashboard_boar(true)
+	garage.upgraded.emit("dashboard_boar")
+	var warmed := eyes._cabin._head.mesh
 	garage.mode = "mine"
 	garage.close_card()
+	_expect(garage.is_open() and garage.cabin_pending, "a fast exit keeps the garage cover through the draw")
+	await process_frame
+	await process_frame
+	_expect(not garage.is_open() and not garage.cabin_pending, "closing resumes after the newest draw")
 	_expect(world.get_camera_3d() == cam and not eyes._cabin.visible
 			and car._body_mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
-			"same-frame garage close restores the driving camera and car before draw")
+			"garage close restores the driving camera and car after the covered draw")
 	eyes.place(cam, sun, car, FollowCamera.VIEW_CABIN, 0.0, Tiers.LOW, 0.0)
 	await process_frame
+	_expect(warmed != null and warmed == eyes._cabin._head.mesh, "Inside reuses the head drawn in the garage")
+	_motion(eyes._cabin, car)
+	Tiers.level = Tiers.MEDIUM
+	eyes.refit_detail()
+	_expect(eyes._cabin._head.mesh != warmed, "a tier change replaces the Low geometry")
+	Tiers.level = saved_level
 	_expect(eyes._cabin.visible and world.get_camera_3d() == cam, "a stale garage draw cannot hide Inside")
 	eyes.release(cam, sun)
 	garage.free()
@@ -740,12 +763,22 @@ func _street_views() -> void:
 	for id: String in Models.PLAYER_BODIES:
 		car.set_model(id)
 		eyes.place(cam, sun, car, FollowCamera.VIEW_CABIN, 0.0, 2, 1.0)
-		var p := Models.spec(str(Models.PLAYER_BODIES[id]))
 		var eye := car.to_local(cam.global_position)
-		_expect(eye.x < 0.0 and eye.y > float(p["cowl_y"]) + 0.08 and eye.y < float(p["roof_y"]) - 0.1
-				and eye.z > float(p["roof_z0"]) and eye.z < float(p["belt_z"]), "%s: the driver sits inside (%s)" % [id, eye])
+		_expect(eye.x < 0.0 and eye.y > 0.9 and eye.z > 0 and eye.z < 0.8, "%s: the driver sits inside (%s)" % [id, eye])
+		_sightlines(eyes._cabin, id)
 		_expect(cam.unproject_position(Vector3(eye.x, 0.0, -30.0)).y < size.y * 0.75, "%s: the road 30 m ahead shows over the dashboard" % id)
 		eyes.release(cam, sun)
+	# An actual vehicle replacement can happen without an intervening overhead frame.
+	eyes.place(cam, sun, car, FollowCamera.VIEW_CABIN, 0, 2, 0.016)
+	var replacement := Car.new()
+	world.add_child(replacement)
+	eyes.release(cam, sun, true)
+	eyes.place(cam, sun, replacement, FollowCamera.VIEW_CABIN, 0, 2, 0.016)
+	_expect(car._body_mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			and replacement._body_mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY,
+			"only the current vehicle is shadow-only")
+	eyes.release(cam, sun)
+	replacement.free()
 	_expect(is_equal_approx(eyes.yaw_now(FollowCamera.VIEW_CHASE, 10.0, 80.0), 80.0) and is_equal_approx(eyes.yaw_now(FollowCamera.VIEW_CHASE, 10.0, 80.0), 10.0)
 			and is_equal_approx(eyes.yaw_now(FollowCamera.VIEW_CABIN, 10.0, 80.0), 80.0), "the chase view starts behind the car and then follows it, the driver's is locked to its heading")
 	_expect(EyeView.new().pick(0, FollowCamera.VIEW_CHASE) == FollowCamera.VIEW_NORMAL, "a street-level view kept from the last launch goes off to the fixed view, not the rising one")
@@ -755,6 +788,71 @@ func _street_views() -> void:
 	_clean_hole()
 	await _no_stop(cam, sun, car)
 	world.free()
+
+
+## Actual mesh intersections catch a hand hidden behind a wheel even when
+## the whole instrument projects well inside the screen.
+func _blocked(mesh: MeshInstance3D, from: Vector3, to: Vector3) -> bool:
+	var faces := mesh.mesh.get_faces()
+	var local := mesh.transform.affine_inverse()
+	for i in range(0, faces.size(), 3):
+		if Geometry3D.segment_intersects_triangle(local * from, local * to, faces[i], faces[i + 1], faces[i + 2]) != null:
+			return true
+	return false
+
+
+func _sightlines(c: EyeView.Cabin, id: String) -> void:
+	for rich in [false, true]:
+		c.fit(id, Color.RED, Color.WHITE, true, rich)
+		var eye := c.eye
+		_expect(_blocked(c._shell, eye, eye + Vector3.UP) == (id != "mjata"), id + ": roof over the seat")
+		for point: Vector3 in [Vector3(0, 3, -12), Vector3(1.4, 0, -9), Vector3(eye.x, 0, -15)]:
+			for part: MeshInstance3D in c.get_children():
+				_expect(not _blocked(part, eye, point), "%s: cabin blocks road, kerb or signal %s" % [id, point])
+		# The projected mascot can be inside the screen yet behind a
+		# binnacle. Test its eyes and snout through the full wheel sweep.
+		for side: int in [-1, 0, 1]:
+			var face := c._head.transform * (Vector3(0, 0.022, 0.056) if side == 0 else Vector3(0.023 * side, 0.047, 0.038))
+			_expect(not _blocked(c._shell, eye, face), id + ": dashboard hides boar face")
+			for step in range(-4, 5):
+				c.drive(step * 0.25, 0, false, 0)
+				_expect(not _blocked(c._wheel, eye, face), id + ": wheel hides boar face")
+		var start := c._needle.transform
+		var length := c._needle.mesh.get_aabb().end.y
+		for k in 13:
+			# A clear tip with the wheel straight missed a spoke covering the
+			# entire Bolonez needle at 60 km/h with steer_now = -0.5.
+			for step in range(-4, 5):
+				var steer := step * 0.25
+				c.drive(steer, 50.0 * k / 12, false, 0.016)
+				for sample in range(1, 6):
+					var point := c._needle.transform * (Vector3.UP * (length * sample / 5.0))
+					if _blocked(c._wheel, eye, point) or (step == 0 and _blocked(c._shell, eye, point)):
+						_expect(false, "%s: hand hidden at %d km/h, steer %.2f, shaft %d/5" % [id, k * 15, steer, sample])
+						break
+		_expect(c._needle.transform != start, id + ": hand follows speed")
+
+
+func _motion(c: EyeView.Cabin, car: Car) -> void:
+	var calm := Main.Access.calm
+	_expect(c._velocity.x != 0 or not c._swing.is_zero_approx(), "equipping starts a small bounce")
+	Main.Access.calm = false
+	for hz: int in [15, 30, 60]:
+		c.reset_motion()
+		for i in ceili(hz * 0.25):
+			c.drive(0.5, 15.0, true, 1.0 / hz)
+			_expect(c._swing.length() <= 8.001, "boar travel exceeds eight degrees")
+		_expect(c._swing.x < -4.0 and c._swing.y < -1.0, "boar nods and leans at %d FPS" % hz)
+		for i in 2 * hz:
+			c.drive(0.0, 0.0, false, 1.0 / hz)
+		_expect(c._swing.length() < 0.02, "boar settles after the stop")
+	c.drive(1.0, 15, true, 0.1)
+	car.relocated.emit()
+	_expect(c._swing == Vector2.ZERO and c._velocity == Vector2.ZERO, "relocating resets the spring")
+	Main.Access.calm = true
+	c.drive(1.0, 15, true, 0.1)
+	_expect(c._swing == Vector2.ZERO, "Calm keeps the boar still")
+	Main.Access.calm = calm
 
 
 ## The mesh of the car's light on the road is built when the view changes, not in every frame of it.
@@ -936,6 +1034,6 @@ func _wiring() -> void:
 	_expect(main.contains("fcam.widest(base_size, top_down)"), "main.gd _camera_far knows the rising chase's widest view")
 	_expect(main.contains("fcam.fly_step(dt)"), "main.gd flies the rising chase's own angle")
 	_expect(main.contains("top_down = fcam.set_mode(FollowCamera.VIEW_NORMAL)"), "the phone bench measures the classic view")
-	_expect(main.contains("func _update_camera(dt: float) -> void:\n\teyes.release(cam, sun)"),
+	_expect(main.contains("func _update_camera(dt: float) -> void:\n\teyes.release(cam, sun, true)"),
 			"main.gd releases the street lens before any other camera places its picture")
 	_expect(not main.contains("top_down = mode == FollowCamera.VIEW_TOP_DOWN"), "_set_view goes through fcam.set_mode")

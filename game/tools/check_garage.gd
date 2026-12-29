@@ -48,7 +48,7 @@ const TAGS := ["hello", "buy", "black", "green", "gold", "switch", "short", "loc
 		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "neon_buy", "invite", "invite_yes", "invite_later", "gift", "take_free", "drive_off", "buy_for", "free", "on_car", "yours",
 		"roof_shelf", "whole_shop", "not_saved", "my_car_gift", "bag", "bag_buy", "seat", "seat_buy", "seat_saved",
 		"save_on", "save_off", "save_short", "save", "unsave", "save_reached", "put_on", "take_off", "bare",
-		"roof_taxi", "roof_taxi_buy", "roof_tree", "roof_tree_buy", "roof_kebab", "roof_kebab_buy", "roof_sofa", "roof_sofa_buy"]
+		"roof_taxi", "roof_taxi_buy", "roof_tree", "roof_tree_buy", "roof_kebab", "roof_kebab_buy", "roof_sofa", "roof_sofa_buy", "dashboard_boar", "boar_place", "boar_remove", "boar_on", "boar_off"]
 const GarageCard := preload("res://scripts/garage_card.gd")
 ## F 2026-11-24: the workshop's building (the forecourt the game stops the car on is its frame's).
 const Mirek := preload("res://scripts/landmarks/mirek.gd")
@@ -600,6 +600,12 @@ func _check_gift() -> void:
 	before.free()
 	# A write that fails gives nothing and takes nothing.
 	w.path = "user://no_such_folder/save.cfg"
+	var accepted: Array = []
+	g.shop_action.connect(func(_action: String, id: String, _price: int) -> void: accepted.append(id))
+	_expect("boar: failed write rolls back", [g.choose_item(Upgrades.BOAR), w.keep.has(Upgrades.BOAR), accepted], ["failed", false, []])
+	w.keep[Upgrades.BOAR] = true
+	_expect("boar: failed removal stays on", [g.choose_item(Upgrades.BOAR), Upgrades.boar_worn(w.keep), accepted], ["failed", true, []])
+	w.keep.erase(Upgrades.BOAR)
 	_expect("gift: a failed write says so", g.choose_item("roof_tree"), "failed")
 	_expect("gift: a failed write gives nothing", w.tune.has("roof_tree") or Upgrades.roof_worn(w.keep, w.tune) != "", false)
 	_expect("gift: a failed write keeps the gift", g.gift_waiting(), true)
@@ -929,7 +935,7 @@ func _check_shop_rules() -> void:
 				problems.append("shop: %s level %d is not dearer than the last" % [p["id"], i + 1])
 	for id: String in Upgrades.ORDER:
 		var row := Upgrades.find(id)
-		var said: bool = Upgrades.kind(id) in ["look", "gear", "roof"] or (row.get("blurb", []) as Array).size() == 2
+		var said: bool = Upgrades.kind(id) in ["look", "gear", "roof", "dashboard"] or (row.get("blurb", []) as Array).size() == 2
 		if row.is_empty() or (row["name"] as Array).size() != 2 or not said:
 			problems.append("shop: %s without names or blurbs in both languages" % id)
 		# The card's tile shows the short name whole (F 2026-11-24: everything reads).
@@ -1613,6 +1619,10 @@ func _check_roof_loads() -> void:
 	_expect("roof: the car is still the Mjata", [str(w.car), str(car.get("model"))], ["mjata", "mjata"])
 	_expect("roof: swapping is free", int(w.zl), 110)
 	_expect("roof: no numbers changed", Upgrades.stats("mjata", w.tune, false), numbers)
+	var before_boar: int = w.write_count()
+	_expect("boar: free on the Mjata", g.choose_item(Upgrades.BOAR), "switch")
+	_expect("boar: one write, car and roof intact", [w.write_count() - before_boar, w.car, car.roof, car.dashboard_boar, w.zl],
+			[1, "mjata", "roof_sofa", true, 110])
 	# Another paint and another car keep it.
 	g.choose("cream")
 	g.choose_item("hatch")
@@ -1631,6 +1641,7 @@ func _check_roof_loads() -> void:
 	again.path = SCRATCH
 	root.add_child(again)
 	again.load_save()
+	_expect("boar: still on after swapping and reloading", [car.dashboard_boar, Upgrades.boar_worn(again.keep)], [true, true])
 	_expect("roof: the save keeps it", Upgrades.roof_worn(again.keep, again.tune), "roof_sofa")
 	again.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH))
@@ -1668,6 +1679,19 @@ func _check_roof_loads() -> void:
 	_expect("roof screen: off, and the car shown bare", [str(car.get("roof")), g.card.stage.roof_load()], ["", ""])
 	action.pressed.emit()
 	_expect("roof screen: on again", [str(car.get("roof")), g.card.stage.roof_load()], ["roof_kebab", "roof_kebab"])
+	g.card.pick_item(Upgrades.BOAR)
+	_expect("boar: the garage shows a still preview", g.card.stage._toy.visible and not action.disabled, true)
+	action.pressed.emit()
+	_expect("boar: removal restores the turntable and keeps the roof", [car.dashboard_boar, g.card.stage._toy.visible, car.roof, w.car],
+			[false, false, "roof_kebab", "hatch"])
+	g.close_card()
+	g.open_card("style", "mine")
+	g.card.pick_item(Upgrades.BOAR)
+	_expect("boar: MY CAR shows it free", g.card._items[Upgrades.BOAR].visible and not action.disabled, true)
+	action.pressed.emit()
+	_expect("boar: put back in MY CAR", [car.dashboard_boar, w.car, car.roof, w.zl], [true, "hatch", "roof_kebab", 10])
+	action.pressed.emit()
+	_expect("boar: MY CAR can also remove it", car.dashboard_boar, false)
 	g.close_card()
 	g.dialogue.free()
 	g.free()

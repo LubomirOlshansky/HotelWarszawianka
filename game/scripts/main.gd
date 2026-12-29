@@ -2214,6 +2214,7 @@ func _set_quality(choice: int, save_now := true) -> void:
 	if quality_choice == Tiers.AUTO and settings.quality != Tiers.AUTO and _started: _keep.rejoin(self)  # code review 13 Dec: back to Auto starts from the saved level
 	quality = Tiers.drawn(quality_choice, auto_quality)
 	Tiers.level = quality
+	eyes.refit_detail()
 	Models._set_road_detail(quality >= Tiers.HIGH, traffic, car)  # bodies swap only at a stop (ADR-0042)
 	RenderingServer.global_shader_parameter_set("glass_mode", Tiers.glass_mode(quality))
 	if settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)
@@ -2972,20 +2973,16 @@ func _build_garage(world: Node3D) -> void:
 				or hud.call_showing() or (fotka != null and fotka.is_open()) or activities.busy() \
 				or (police != null and not police.calm())
 	world.add_child(garage)
-	if flags.paint_flag != "":
-		garage.preset(flags.paint_flag)
+	if flags.paint_flag != "": garage.preset(flags.paint_flag)
 	garage.force = flags.garage_flag
-	if flags.garage_parts:
-		garage.start_tab = "parts"
+	if flags.garage_parts: garage.start_tab = "parts"
 	garage.setup(world)
-	if flags.upgrades_flag != "":
-		garage.preset_upgrades(flags.upgrades_flag)
+	if flags.upgrades_flag != "": garage.preset_upgrades(flags.upgrades_flag)
 	garage.upgraded.connect(func(id: String) -> void:
 		if id == "nitro":
 			var words := Garage.nitro_words()
 			hud.toast(words[0], words[1]))
-	if flags.garage_flag:
-		_put_at_garage()
+	if flags.garage_flag: _put_at_garage()
 	garage.opened.connect(func() -> void:
 		car.vel = Vector3.ZERO
 		car.forward_speed = 0.0
@@ -5881,7 +5878,7 @@ func _process(dt: float) -> void:
 	if _street_style != eyes.street():
 		_apply_style()
 		_stats.discard_load_frame()
-	hud.set_street_zoom(eyes.on)
+	hud.set_street_zoom(eyes.on, eyes.boar_visible(), eyes.inside())
 	_stream_frame(dt)  # loop 3c: the sectors round the camera
 	if barrier_cull != null:
 		barrier_cull.update(cam)
@@ -6968,7 +6965,12 @@ func _note_pad(event: InputEvent) -> void:
 
 
 func _update_camera(dt: float) -> void:
-	eyes.release(cam, sun)
+	eyes.release(cam, sun, true)
+	_pose_camera(dt)
+	eyes.finish_frame(post_mat)
+
+
+func _pose_camera(dt: float) -> void:
 	_view_yaw = cam_yaw
 	_camera_name = "venue"
 	_camera_source = "venue"
@@ -7016,12 +7018,13 @@ func _update_camera(dt: float) -> void:
 	var aim := vehicle.get_global_transform_interpolated().origin + Vector3.UP * flags.cam_lift
 	var shot := activities.close_shot(aim)
 	var focus := Vector3(shot.x, shot.y, shot.z)
-	var pitch_base := _follow_pitch()
+	var pitch_base := _view_pitch(false)
 	var pitch := activities.tilted(pitch_base)
 	var mission_view := not focus.is_equal_approx(aim) or not is_equal_approx(shot.w, 1.0) or not is_equal_approx(pitch, pitch_base)
 	var moment := _opening_on or (moments != null and moments.playing())
 	var borrowed_vehicle: bool = car.borrowed() and not (_view_lent and car.model == "rajdowka")
 	var supported := not fcam.eyed() or EyeView.supports(fcam.mode, car.model)
+	if title != null and garage == null and fcam.mode == FollowCamera.VIEW_CABIN: supported = false  # garage equips the saved car
 	var can_lens := fcam.eyed() and not top_down and not moment and not flying and not boating and not borrowed_vehicle and supported
 	var tunnel := false
 	if can_lens and not mission_view:
@@ -7211,12 +7214,9 @@ static func heli_widen(above_ground: float) -> float:
 var _boat_look := Vector2.ZERO  ## boat_race.gd `look` this frame: (degrees lower, degrees of roll)
 var boat_camera_reset := func() -> void: fcam.reset_boat_frame(); _boat_look = Vector2.ZERO; _view_size = base_size; cam_focus = car.global_position if is_instance_valid(car) and car.is_inside_tree() else cam_focus  # WORKAROUND(arch): TD-53, every v2 exit hands the view back to the car
 ## The camera's pitch this frame: the road view's straight down, or the player's setting.
-func _view_pitch() -> float:
-	return activities.tilted(_follow_pitch())
-
-
-func _follow_pitch() -> float:
-	return TOP_DOWN_PITCH if top_down else minf(fcam.pitch_now(camera_pitch) + _boat_look.x, -10.0)
+func _view_pitch(with_activity := true) -> float:
+	var pitch := TOP_DOWN_PITCH if top_down else minf(fcam.pitch_now(camera_pitch) + _boat_look.x, -10.0)
+	return activities.tilted(pitch) if with_activity else pitch
 
 
 func _camera_far(distance: float, size: float, driving := false, pitch := NAN) -> float:

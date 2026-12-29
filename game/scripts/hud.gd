@@ -516,6 +516,8 @@ var _radio_art: TextureRect
 var _zoom_known := false
 var zoom_held := false
 var _street_zoom := false
+var _boar_visible := false
+var _inside_view := false
 const PINCH_KNOWN := 3
 var _pinch_steps := 0
 ## Mirek's shop, "saving for": after the payment the money's place shows the goal for GOAL_TIME s, then
@@ -1213,8 +1215,16 @@ func hold_zoom(on: bool) -> void:
 
 
 ## Perspective lenses have a fixed zoom. Keep the sightseeing bus's hold independent.
-func set_street_zoom(on: bool) -> void:
-	if _street_zoom != on:
+func set_street_zoom(on: bool, boar := false, inside := false) -> void:
+	if _street_zoom != on or _boar_visible != boar or _inside_view != inside:
+		if _inside_view != inside:
+			_inside_view = inside
+			_ticker_label.set_meta("base_pt", UiKit.T_SUB if inside else LINE_TEXT)
+			_scale_text(_ticker, Access.text_scale)
+			_dress_line(_ticker)
+		if _stick_index != -1:
+			_pad.queue_redraw()
+		_boar_visible = boar
 		_street_zoom = on
 		_mark()
 
@@ -1483,6 +1493,10 @@ func _layout() -> void:
 			continue  # The fixed strip's space is already reserved for the coach and floating cards.
 		if not car_zone_added and not c in [_police_pill, _card, _challenge] and not _panel_spots.has(c):
 			_taken.append(car_zone())
+			if _inside_view:
+				_taken.append(instrument_zone())
+			if _boar_visible:
+				_taken.append(boar_zone())
 			car_zone_added = true
 		if not bool(_wants.get(c, false)):
 			c.visible = false
@@ -1844,10 +1858,54 @@ func _spots(c: Control, s: Vector2) -> Array:
 	return []
 
 
+## Inside, use the gap between speed and radio first. On narrow screens
+## or with a context button, wrap below that row beside the minimap.
+## The ticker keeps its normal lifetime and waits if a card owns this space.
+func _place_cabin_radio() -> int:
+	var gap := GAP * pt
+	for below in [false, true]:
+		var left := _speed_rect().end.x + gap
+		var right := _radio_button.position.x - gap
+		var y := _safe.position.y + ROW_Y * pt
+		if below:
+			left = _minimap.get_rect().end.x + gap if _minimap != null else _safe.position.x + gap
+			right = (_status.position.x if _status.visible else _safe.end.x) - gap
+			y = _top_y
+		var width := floorf(minf(right - left, 480.0 * pt))
+		if width < LINE_MIN_W * pt:
+			continue
+		_wrap(_ticker_label, width / pt - LINE_LEFT - LINE_RIGHT)
+		# Resolve wrapping at the new width now. The deferred container
+		# layout still has the height of the previous, narrower caption.
+		_ticker_label.get_line_count()
+		_ticker_label.update_minimum_size()
+		(_ticker_label.get_parent() as Control).update_minimum_size()
+		_ticker.update_minimum_size()
+		_ticker.reset_size()
+		var size := _ticker.get_combined_minimum_size()
+		var r := Rect2(Vector2(clampf(_safe.get_center().x - size.x * 0.5, left, maxf(left, right - size.x)), y), size)
+		if r.end.y > _screen.y * 0.35 or not _safe.encloses(r):
+			continue
+		var clear := true
+		for other in _taken:
+			if r.grow(2.0 * pt).intersects(other):
+				clear = false
+				break
+		if clear:
+			_ticker.position = r.position
+			_ticker.size = size
+			_placed[_ticker] = r
+			_taken.append(r)
+			return 0
+	return -1
+
+
 ## The message line stands in its slot or waits off screen; it never looks for another place. A panel that
 ## already stands there (a rival's button, a low card, a tall question on a small phone) makes it wait,
 ## and only a warning may then go where danger goes, the top centre. Returns 0 or -1.
 func _place_line(c: Control, s: Vector2) -> int:
+	if _inside_view and c == _ticker:
+		return _place_cabin_radio()
 	var slot := line_slot()
 	var r := Rect2(slot.position.x, slot.position.y - s.y, s.x, s.y)
 	var k := Access.text_scale
@@ -1913,6 +1971,10 @@ func _place(c: Control, s: Vector2, cands: Array) -> int:
 ## The room the speed's plate may take: as wide as it gets ("188 km/h · 188 m"), so nothing has
 ## to move as the number changes.
 func _speed_rect() -> Rect2:
+	if _inside_view:
+		# A driver has no altitude readout. Reserve the widest car speed.
+		var width := (UiKit.SPEED_NUMBER[1] + EDGE) * pt + _speed_plate.content_margin_right
+		return Rect2(_speed.position, Vector2(maxf(width, _speed.size.x), _speed.size.y))
 	var font := ThemeDB.fallback_font
 	var w := font.get_string_size("888 km/h · 888 m", HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_BODY)).x + 24.0 * pt
 	return Rect2(_speed.position, Vector2(maxf(w, _speed.size.x), _speed.size.y))
@@ -1921,7 +1983,7 @@ func _speed_rect() -> Rect2:
 ## The pedals' (or the helicopter pads') plates with 4 pt round them, and where Classic's
 ## steering strip waits. (Their touch reach is a little wider; a card over its edge takes the
 ## touches it covers.)
-## `thumb` false leaves out the strip under a steering thumb, which stands wherever the thumb came down.
+## `thumb` false leaves out the held steering strip.
 func _pedal_rects(thumb := true) -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	if _pad_nitro_shown():
@@ -1951,10 +2013,8 @@ func _pedal_rects(thumb := true) -> Array[Rect2]:
 		var o := _strip_hint_centre()
 		out.append(Rect2(o - Vector2(52, 12) * pt, Vector2(104, 24) * pt))
 		if thumb and _stick_index != -1:
-			# PT-35 (2026-11-08): while a thumb steers, the strip itself (wider than its hint, and
-			# wherever the thumb came down) is a hard rect, so a job's "KEBAB n m" never covers its arrow.
-			var half := STICK_R * pt
-			out.append(Rect2(_stick_origin - Vector2(half + 20.0 * pt, 20.0 * pt), Vector2(half * 2.0 + 40.0 * pt, 40.0 * pt)))
+			# PT-35: keep the job pointer clear of the visible strip and arrows.
+			out.append(_held_steering_rect().grow(4.0 * pt))
 	return out
 
 
@@ -1969,6 +2029,16 @@ func panel_rects() -> Array[Rect2]:
 ## Loop 2e: the box round the middle of the screen, where the player's car usually is.
 func car_zone() -> Rect2:
 	return Rect2(_screen * 0.5 - CAR_ZONE * pt * 0.5, CAR_ZONE * pt)
+
+
+## The cabin lens keeps vertical FOV. Reserve the full nod and speed range
+## for the optional ornament when placing passing panels and speech.
+func boar_zone() -> Rect2:
+	return Rect2(_screen * 0.5 + Vector2(0.15, -0.045) * _screen.y, Vector2(0.24, 0.23) * _screen.y)
+
+
+func instrument_zone() -> Rect2:
+	return Rect2(_screen * 0.5 + Vector2(-0.254, 0.015) * _screen.y, Vector2(0.50, 0.235) * _screen.y)
 
 
 ## Loop 2e: where the bubbles may go: inside the safe area, under the top row.
@@ -8084,9 +8154,10 @@ func _draw_pad() -> void:
 	if _stick_index != -1 and scheme == CLASSIC and not flying:
 		_draw_strip_held()
 	elif _stick_index != -1:
-		_pad.draw_circle(_stick_origin, STICK_R * pt, Color(CARD_BG, 0.72))
-		_pad.draw_arc(_stick_origin, STICK_R * pt - 0.6 * pt, 0, TAU, 40, Color(1, 1, 1, 0.3), 1.3 * pt)
-		_pad.draw_circle(_stick_point, 16.0 * pt, Color(INK, 0.9))
+		var origin := _held_steering_rect().get_center() if _inside_view else _stick_origin
+		_pad.draw_circle(origin, STICK_R * pt, Color(CARD_BG, 0.72))
+		_pad.draw_arc(origin, STICK_R * pt - 0.6 * pt, 0, TAU, 40, Color(1, 1, 1, 0.3), 1.3 * pt)
+		_pad.draw_circle(origin + (_stick_point - _stick_origin), 16.0 * pt, Color(INK, 0.9))
 	if flying and guided:
 		return
 	if flying:
@@ -8129,25 +8200,49 @@ func _draw_strip_hint() -> void:
 	_pad.draw_circle(o, STRIP_KNOB_REST * pt, INK, true, -1, true)
 
 
+## Move only the drawing so the steering origin and pinch spans stay intact.
+## Classic fits below the toy. Point's full circle, including the knob at
+## full travel, needs more height on phones, so keep it on the steering side.
+func _held_steering_rect() -> Rect2:
+	var strip := scheme == CLASSIC
+	var extent := Vector2(STICK_R + 16.0, 16.0 if strip else STICK_R + 16.0) * pt
+	var plate := Rect2(_stick_origin - extent, extent * 2.0)
+	if _inside_view:
+		var zone := instrument_zone()
+		if _boar_visible:
+			zone = zone.merge(boar_zone())
+		var gap := 4.0 * pt
+		if plate.grow(gap).intersects(zone):
+			if strip:
+				plate.position.y = zone.end.y + gap
+			elif left_handed:
+				plate.position.x = zone.end.x + gap
+			else:
+				plate.position.x = minf(zone.position.x, car_zone().position.x) - gap - plate.size.x
+	return plate
+
+
 ## The slider loop: the strip under a thumb: its plate, the centre mark, the bar from the centre to
 ## the knob in the accent (how much the car is told to steer), the arrow it steers towards lit,
 ## and the knob, grown and lit.
 func _draw_strip_held() -> void:
 	var half := STICK_R * pt
-	var o := _stick_origin
+	var plate := _held_steering_rect()
+	var o := plate.get_center()
+	var knob := Vector2(_stick_point.x, o.y)
 	_strip_plate.set_corner_radius_all(roundi(16.0 * pt))
-	_pad.draw_style_box(_strip_plate, Rect2(o - Vector2(half + 16.0 * pt, 16.0 * pt), Vector2(half * 2.0 + 32.0 * pt, 32.0 * pt)))
+	_pad.draw_style_box(_strip_plate, plate)
 	_pad.draw_line(o - Vector2(half, 0), o + Vector2(half, 0), Color(SUB, 0.6), 1.6 * pt)
 	_pad.draw_line(o - Vector2(0, 7.0 * pt), o + Vector2(0, 7.0 * pt), SUB, 1.6 * pt)
 	var amount := stick.x
 	if absf(amount) > 0.0:
-		_pad.draw_line(o, Vector2(_stick_point.x, o.y), ACCENT, STRIP_BAR * pt)
+		_pad.draw_line(o, knob, ACCENT, STRIP_BAR * pt)
 	for side: float in [-1.0, 1.0]:
 		var tip := o + Vector2(side * (half + 8.0 * pt), 0)
 		var lit: bool = amount * side >= STRIP_LIT
 		_pad.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-side * 7, -5.5) * pt, tip + Vector2(-side * 7, 5.5) * pt]),
 				ACCENT if lit else SUB)
-	_draw_knob(_stick_point, strip_knob_r(float(Time.get_ticks_msec() - _stick_down_ms)) * pt, true)
+	_draw_knob(knob, strip_knob_r(float(Time.get_ticks_msec() - _stick_down_ms)) * pt, true)
 
 
 ## The strip's knob: a dark rim, then the accent (held) or the ink (resting).

@@ -71,6 +71,7 @@ uniform float stars = 0.0;
 #include "res://shaders/city_maps.gdshaderinc"
 uniform int reflect_steps = 10;
 uniform int reflect_refine = 3;
+uniform bool cabin_active = false;
 uniform float rain = 0.0;
 // The quality tier's share of falling streaks (tiers.gd "rain"): thins the streaks only, never
 // the daylight veil (it scaled the veil too, so Low's rain looked a third as grey as High's).
@@ -373,7 +374,8 @@ void fragment() {
 	}
 
 	bool light_weather = lens && lens_weather;
-	if (rain > 0.0) {
+	bool sheltered = cabin_active && lens && c < CABIN_REACH;
+	if (rain > 0.0 && !sheltered) {
 		// Rain: a grey veil by day, and three layers of falling streaks (far: short,
 		// slow, many; near: long, fast, few), drifting with the view.
 		col = mix(col, vec3(luma) * 0.92 + 0.02, 0.18 * rain * daylight);
@@ -388,7 +390,7 @@ void fragment() {
 		col = mix(col, drop, clamp(s, 0.0, 1.0) * 0.55);
 	}
 
-	if (snowfall > 0.0) {
+	if (snowfall > 0.0 && !sheltered) {
 		// Snowfall: a faint veil by day, and three layers of flakes (far: small, slow, many;
 		// near: two-pixel, faster, few), drifting with the view; they take the light behind them.
 		col = mix(col, vec3(0.62, 0.64, 0.7), 0.06 * snowfall * daylight);

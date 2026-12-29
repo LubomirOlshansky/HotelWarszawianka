@@ -158,6 +158,8 @@ var _cool := false
 var _telling := 0.0
 var _t := 0.0
 var _open := false
+## Keep the cover up through the equipped cabin's actual draw, even on a fast exit.
+var cabin_pending := false
 
 
 # --- the rules (static: check_garage.gd) -----------------------------------------------------
@@ -346,7 +348,8 @@ func shop_state() -> Dictionary:
 		if c.has("open") and bool(wallet.keep.get(Upgrades.OPEN_KEY + str(c["id"]), false)):
 			open.append(str(c["id"]))
 	return {"car": wallet.car, "cars": wallet.cars, "nitro": wallet.nitro, "tune": wallet.tune, "open": open, "respect": wallet.respect,
-			"roof": Upgrades.roof_worn(wallet.keep, wallet.tune), "gift": gift_waiting()}
+			"roof": Upgrades.roof_worn(wallet.keep, wallet.tune), "gift": gift_waiting(),
+			Upgrades.BOAR: Upgrades.boar_worn(wallet.keep)}
 
 
 ## Something at Mirek's the wallet pays for now (KEBAB FM's ad, dialogue.gd `garage_ad`).
@@ -434,7 +437,10 @@ func choose_item(id: String) -> String:
 		# Never the car's branch: that would write the load as the car.
 		wallet.keep_set(Upgrades.ROOF_ON, id if r == "switch" else null)
 		print("garage: %s %s the roof" % [id, "on" if r == "switch" else "off"])
-	elif r == "switch":
+	elif Upgrades.kind(id) == "dashboard" and r in ["switch", "worn"]:
+		if not wallet.try_keep_toggle(Upgrades.BOAR, r == "switch"):
+			return "failed"
+	elif Upgrades.kind(id) == "car" and r == "switch":
 		wallet.car = id
 		print("garage: switched to the %s (owned, free)" % id)
 		wallet.save()
@@ -524,6 +530,8 @@ func apply_car() -> void:
 	car.nitro_owned = bool(wallet.nitro)
 	if str(wallet.car) != car.model:
 		car.set_model(str(wallet.car))
+	if car.has_method("set_dashboard_boar"):
+		car.set_dashboard_boar(Upgrades.boar_worn(wallet.keep))
 	if car.has_method("set_looks"):
 		car.set_looks(Upgrades.has_look(wallet.tune, "wing"), Upgrades.has_look(wallet.tune, "neon"),
 				Upgrades.roof_worn(wallet.keep, wallet.tune))
@@ -536,6 +544,9 @@ func apply_car() -> void:
 func preset_upgrades(what: String) -> void:
 	if wallet == null:
 		return
+	if what.ends_with("+boar"):
+		wallet.keep_progress(Upgrades.BOAR, true)
+		what = what.trim_suffix("+boar")
 	if what in ["all", "tt"]:
 		wallet.cars["tt"] = today()
 		wallet.car = "tt"
@@ -822,6 +833,8 @@ func turn_out() -> void:
 
 
 func close_card() -> void:
+	while cabin_pending and _open:
+		await get_tree().process_frame
 	if not _open:
 		return
 	_open = false
