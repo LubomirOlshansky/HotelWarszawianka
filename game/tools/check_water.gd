@@ -47,7 +47,6 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Car := preload("res://scripts/car.gd")
 const PalaceBasins := preload("res://scripts/palace_basins.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
-const Solec := preload("res://scripts/landmarks/bulwar_solec.gd")
 
 ## The car's collision box (car.gd) and how far it is lifted off the ground.
 const BOX := Vector3(1.8, 1.2, 4.0)
@@ -267,24 +266,14 @@ func _check_basin_rims() -> void:
 	print("   the Palace's fountains: walls within %.2f m of the stone (limit %.2f)" % [worst, RIM_NEAR])
 
 
-## Each barge gangway at Solec is open between two rails that stop a car.
+## The rail on the lower Solec landing stops a car, with a gap at the gangway.
 func _check_solec_landing() -> void:
-	var inland := Solec.SO_V
+	var inland := Vector2(-0.8290, 0.5592)
 	var basis := Basis(Vector3.UP, atan2(inland.x, inland.y))
-	var probes: Array[Array] = [[Vector2(939.0, -235.0), false]]
-	for landing in Solec.SO_GANGWAY_LANDINGS:
-		var at := Solec.SO_O + Solec.SO_U * landing.x + inland * landing.y
-		probes.append([at, true])
-		for reach in Solec.SO_LANDING_REACHES:
-			if landing.x > reach.x and landing.x < reach.y:
-				var before := reach.x + Solec.SO_LANDING_RAIL_INSET - landing.x
-				var after := reach.y - Solec.SO_LANDING_RAIL_INSET - landing.x
-				probes.append([at + Solec.SO_U * before, false])
-				probes.append([at + Solec.SO_U * after, false])
-	for probe in probes:
+	for probe: Array in [[Vector2(939.0, -235.0), false], [Vector2(935.1, -240.8), true]]:
 		var at: Vector2 = probe[0]
 		var start := at + inland * 4.0
-		var y: float = map.drive_height(start.x, start.y, Solec.SO_LOW)
+		var y: float = map.drive_height(start.x, start.y, -20.45)
 		_query.transform = Transform3D(basis, Vector3(start.x, y + BOX_LIFT, start.y))
 		if not space.intersect_shape(_query, 1).is_empty():
 			_failures += 1

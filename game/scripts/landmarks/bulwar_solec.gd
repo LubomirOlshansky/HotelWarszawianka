@@ -9,10 +9,6 @@ const SO_LOW := -20.45
 const SO_WATER := -23.13
 const SO_LIFT := 0.085
 const SO_RUN := 5.4
-const SO_LANDING_REACHES: Array[Vector2] = [Vector2(108, 142), Vector2(172, 193), Vector2(222, 242), Vector2(243, 266)]
-const SO_LANDING_RAIL_INSET := 4.6
-## The inland ends of the barge gangways in the quay's (u, v) frame.
-const SO_GANGWAY_LANDINGS: Array[Vector2] = [Vector2(182.0, 5.7), Vector2(230.5, 4.85)]
 const SO_SEAT := Color("#bdb7a8")
 const SO_FACE := Color("#98938a")
 const SO_SLAB := Color("#c9c5ba")
@@ -229,7 +225,7 @@ func _so_quay(shore: PackedVector2Array, crest: PackedVector2Array) -> void:
 					_so3(a, low), _so3(b, y), _so3(a, y)], _r2)
 	for reach: Vector2 in [Vector2(30, 130), Vector2(240, 318)]:
 		_so_blocks(shore, reach)
-	for reach in SO_LANDING_REACHES:
+	for reach: Vector2 in [Vector2(108, 142), Vector2(172, 193), Vector2(222, 242), Vector2(243, 266)]:
 		_so_landing(shore, reach, y)
 
 
@@ -264,7 +260,7 @@ func _so_landing(shore: PackedVector2Array, reach: Vector2, y: float) -> void:
 		_prism(_circle(_w(u, v), 0.21, 8), y + 0.12, y + 0.6, SO_IRON, Color.TRANSPARENT)
 		_prism(_circle(_w(u, v), 0.32, 8), y + 0.6, y + 0.73, SO_IRON, Color("#555651"))
 	# Leave the middle open for a gangway. Two short iron rails with eyes below them.
-	for u: float in [reach.x + SO_LANDING_RAIL_INSET, reach.y - SO_LANDING_RAIL_INSET]:
+	for u: float in [reach.x + 4.6, reach.y - 4.6]:
 		var v := _so_v(shore, u) + 0.26
 		for s: float in [-1.0, 1.0]:
 			_lbox(u + s * 2.15, v, 0.065, 0.065, y, y + 0.9, SO_IRON)
@@ -302,8 +298,8 @@ func _build_barki_solec(_site: Dictionary) -> void:
 	_so_pontoon(173.0, 2.55)
 	_so_pontoon(215.0, 2.45)
 	_so_dinghy()
-	for landing in SO_GANGWAY_LANDINGS:
-		_so_gangway(landing.x, landing.y)
+	_so_gangway(182.0, 5.7)
+	_so_gangway(230.5, 4.85)
 	# Spring lines to the bollards beside the gangways.
 	for line: Vector4 in [Vector4(167.5, 0.12, 173.5, 6.15), Vector4(196.5, 0.12, 191.5, 5.03),
 			Vector4(203.5, 0.12, 191.5, 5.03), Vector4(232.5, 0.12, 240.5, 4.63)]:
