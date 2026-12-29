@@ -33,6 +33,7 @@ const MacMode := preload("res://scripts/mac_mode.gd")
 const Main := preload("res://scripts/main.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const BlockCity := preload("res://scripts/block_city.gd")
+const SettingsPanel := preload("res://scripts/settings_panel.gd")
 
 ## Model id -> the level Auto picks.
 const MODELS := {
@@ -62,7 +63,7 @@ const LINES := [480.0, 360.0, 240.0, 170.0]
 ## The only lines main.gd may set the 3D image's scale with: the exact --lines= test flag, and
 ## Tiers.image_scale for Auto and every level alike (iPhone 11 slowdown, 2026-12-06).
 const ALLOWED_SCALE_LINES := ["view.stretch_shrink = maxi(1, floori(screen.y / flags.lines_override))",
-		"view.stretch_shrink = Tiers.image_scale(screen, style[\"lines\"], quality)"]
+		"view.stretch_shrink = Tiers.image_scale(screen, style[\"lines\"], quality, _street_style)"]
 ## Every iPhone id the game can meet and its screen (landscape pixels).
 const SCREENS := {
 	"iPhone10,1": Vector2i(1334, 750), "iPhone10,2": Vector2i(1920, 1080), "iPhone10,3": Vector2i(2436, 1125),
@@ -155,6 +156,7 @@ func _initialize() -> void:
 	_check_glass_mode()
 	_check_boars()
 	_check_blocks()
+	_check_blocks_platforms()
 	_check_block_houses()
 	_check_render_extras()
 
@@ -243,6 +245,23 @@ func _check_floor38() -> void:
 
 ## iPhone 11 slowdown (2026-12-06): Auto draws the level's own image on every phone, inside its budget.
 func _check_auto_budget() -> void:
+	var phone := Vector2(2400, 1080)
+	var small := Vector2(1280, 576)
+	for q in Tiers.QUALITY.size():
+		var above := Tiers.image_scale(phone, LINES[0], q)
+		var lens := Tiers.image_scale(phone, LINES[0], q, true)
+		if (q == Tiers.LOW and (above != 3 or lens != 4)) or (q != Tiers.LOW and lens != above):
+			problems.append("street scale changed the wrong tier or Above at %d" % q)
+	if Tiers.image_scale(small, 480, Tiers.LOW) != Tiers.image_scale(small, 480, Tiers.LOW, true):
+		problems.append("a Low image already under budget lost a step")
+	Tiers.blocks = true
+	if Tiers.image_scale(phone, 480, Tiers.LOW, true) != Tiers.image_scale(phone, 480, Tiers.LOW):
+		problems.append("the street budget overrode Blocks")
+	Tiers.blocks = false
+	Tiers.full_image = true
+	if Tiers.image_scale(phone, 480, Tiers.LOW, true) != 1:
+		problems.append("Inside ignored Full")
+	Tiers.full_image = false
 	for model: String in SCREENS:
 		var level := Tiers.for_model(model)
 		var screen := Vector2(SCREENS[model])
@@ -767,6 +786,8 @@ func _zeros(n: int) -> PackedByteArray:
 ## The Blocks level (F 2026-12-25): who gets it, that it is Low underneath and lighter than Low on every number
 ## it changes, and that a crowd's empty slots are not drawn (instance_buffers.gd `living`).
 func _check_blocks() -> void:
+	var old_platform := Tiers.blocks_platform_override
+	Tiers.blocks_platform_override = "Android"
 	var weak := ["Adreno (TM) 505", "Adreno (TM) 610", "Adreno (TM) 619", "Mali-T830", "Mali-G52 MC2", "PowerVR Rogue GE8320"]
 	var strong := ["Adreno (TM) 620", "Adreno (TM) 642L", "Adreno (TM) 740", "Mali-G57 MC2", "Mali-G68", "Apple A13 GPU", "", "GenericDevice"]
 	for gpu: String in weak + strong:
@@ -814,6 +835,101 @@ func _check_blocks() -> void:
 		if alive == [1, 6, 7] and order != PackedInt32Array([1, 7, 6]):
 			problems.append("living rows: a new row did not fill the hole (%s)" % order)
 	print("blocks: %d chips, Low underneath, only living rows drawn" % (weak.size() + strong.size()))
+	Tiers.blocks_platform_override = old_platform
+
+
+## The real session verdict only needs the settings and the drawn level.
+class LowSession extends RefCounted:
+	var settings := Main.Settings.new()
+	var quality := Tiers.LOW
+
+
+func _check_blocks_platforms() -> void:
+	const PATH := "user://check_tiers_blocks.cfg"
+	var cfg := ConfigFile.new()
+	cfg.set_value("world", "quality", Tiers.LOW)
+	cfg.set_value("world", "blocks", true)
+	if cfg.save(PATH) != OK:
+		problems.append("blocks: cannot write saved quality fixture")
+		return
+	var old_platform := Tiers.blocks_platform_override
+	var old_mac := Tiers.mac
+	Tiers.mac = false
+	for platform: String in ["iOS", "Android", "Linux"]:
+		Tiers.blocks_platform_override = platform
+		var available := platform != "iOS"
+		var choice := Tiers.BLOCKS if available else Tiers.LOW
+		if Tiers.blocks_available() != available or Tiers.clamp_choice(Tiers.BLOCKS) != choice \
+				or Tiers.wants_blocks(Tiers.BLOCKS, Tiers.HIGH, "", false) != available \
+				or Tiers.wants_blocks(Tiers.AUTO, Tiers.LOW, "Adreno (TM) 505", false) != available \
+				or Tiers.wants_blocks(Tiers.AUTO, Tiers.LOW, "", true) != available:
+			problems.append("blocks: manual, weak GPU or earned choice on " + platform)
+		Tiers.blocks = true
+		if Tiers.drawn(Tiers.BLOCKS, Tiers.HIGH) != Tiers.LOW \
+				or Tiers.drawn(Tiers.AUTO, Tiers.HIGH) != (Tiers.LOW if available else Tiers.HIGH):
+			problems.append("blocks: drawn level on " + platform)
+		Tiers.blocks = false
+		var main := Main.new()
+		main.flags.m = main
+		main.flags.parse_with(PackedStringArray(["--nosave", "--quality=blocks"]))
+		main._load_settings()
+		if main.quality_choice != choice or main.quality != Tiers.LOW or Tiers.blocks != available or Tiers.parse("potato") != choice:
+			problems.append("blocks: quality flag on " + platform)
+		main.wet_streaks.free()
+		main.free()
+		Tiers.blocks = false
+		var session := LowSession.new()
+		session.settings.path = PATH
+		session.settings.load_file()
+		var panel := SettingsPanel.new()
+		var body := Control.new()
+		panel.add_child(body)
+		panel._advanced_page(body)
+		var buttons: Array = panel._groups["quality"]
+		var slot := int(session.settings.player_defaults()["quality"])
+		if session.settings.quality != choice or slot < 0 or slot >= buttons.size():
+			problems.append("blocks: saved choice does not fit the settings row on " + platform)
+		if (buttons.size() > Tiers.BLOCKS + 1) != available:
+			problems.append("blocks: settings row on " + platform)
+		panel.free()
+		session.settings.persistent = false
+		var keep := Main.QualityKeep.new()
+		keep._auto_start_level = Tiers.LOW
+		keep._auto_s = Main.QualityKeep.AUTO_TALLY
+		keep._auto_heavy = keep._auto_s
+		keep._auto_floor = keep._auto_s
+		keep._auto_verdict(session)
+		if (session.settings.auto_blocks > 0) != available:
+			problems.append("blocks: a struggle at Low earned the wrong level on " + platform)
+	Tiers.mac = old_mac
+	Tiers.blocks_platform_override = old_platform
+	DirAccess.remove_absolute(PATH)
+	_check_blocks_export_filters()
+
+
+func _check_blocks_export_filters() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load("res://export_presets.cfg") != OK:
+		problems.append("blocks: cannot read export presets")
+		return
+	var platforms: Array[String] = []
+	for section in cfg.get_sections():
+		var platform := str(cfg.get_value(section, "platform", ""))
+		if platform not in ["iOS", "Android", "Linux"]:
+			continue
+		platforms.append(platform)
+		var filters := str(cfg.get_value(section, "exclude_filter", "")).split(",", false)
+		for path: String in ["map/sectors/s_-1_2/12b.res", "map/sectors/s_-1_2/12.res"]:
+			var excluded := false
+			for filter in filters:
+				# Godot 4.8 applies matchn to the full path both with and without res://.
+				var glob := filter.strip_edges()
+				if path.matchn(glob) or ("res://" + path).matchn(glob):
+					excluded = true
+			if excluded != (platform == "iOS" and path.ends_with("b.res")):
+				problems.append("blocks: %s export filter for %s" % [platform, path])
+	if "iOS" not in platforms or "Android" not in platforms:
+		problems.append("blocks: missing iOS or Android export preset")
 
 
 ## What makes a house of blocks look built (F's critique, 2026-12-25): a house along the centre's streets keeps flat walls,

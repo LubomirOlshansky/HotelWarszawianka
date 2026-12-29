@@ -37,6 +37,8 @@
 # answer's table (collide_rules.gd: monotonic in the angle, never more speed out than in, the traffic
 # shares), and the real car into a wall at 12 cases with v1 (today's block gives exactly the v1
 # table) and mid (the car applies the table); no map, ~1 s.
+# `startcircle` runs game/tools/check_start_circle.gd (2026-12-26): a mission's circle in the street starts a chosen
+# mission and asks a passing car at any speed from 8 to 200 km/h, once, and never from the air.
 # `stopassist` runs game/tools/check_stop_assist.gd (2026-10-31): the car brakes itself into a
 # quest's ring from 30-90 km/h and holds for the quest's hold, never touches a car passing or driving
 # away, lets BRAKE reverse out; the quests share the ring and "stopped" (no map; CI too).
@@ -146,7 +148,8 @@
 # `fuelstations` checks the petrol stations' layouts (game/data/fuel_stations.json) and drives a car box past what they build.
 # `chainstores` (chain-shops PR 1) runs tools/chain_stores.py check on the store table; `chainbuild` runs
 # game/tools/check_chain_stores.gd: every placed store's front is in its prebuilt sector's one ChainFronts
-# mesh (no shadow, shared material, within the triangle cap), and the runtime path builds the same.
+# mesh (no shadow, shared material, within the triangle cap), the runtime path builds the same,
+# and the Blocks streamer still draws each front.
 # Loop jobs-2: `jobs2` runs game/tools/check_side_jobs.gd: the courier race (night, 1 in 4, the
 # 1.6 × detour rule, the rider's way and speed, a win's +30 zł +30 respect once), the Leżak round-up
 # (the pay, the boot of 5, the depots, ten Leżaks on the real map, late, ✕, back by morning), the
@@ -716,7 +719,7 @@ for s in $want; do
 done
 
 if ! command -v $GODOT > /dev/null; then
-	print -r -- "FAIL: '$GODOT' not found (Godot 4.8; set GODOT=/path/to/godot)"; exit 1
+	print -r -- "FAIL: '$GODOT' not found (Godot 4.7.2; set GODOT=/path/to/godot)"; exit 1
 fi
 [[ -z $logs ]] && logs=$ROOT/build/verify/$(strftime %Y%m%d-%H%M%S $EPOCHSECONDS)
 mkdir -p $logs || exit 1
@@ -2123,7 +2126,7 @@ for s in $want; do
 				check walk '^check_walk:' --script res://tools/check_walk.gd
 			fi ;;
 		workerbuild) check workerbuild '^check_worker_build:' --script res://tools/check_worker_build.gd ;;
-		chainbuild) check chainbuild '^check_chain_stores:' --script res://tools/check_chain_stores.gd ;;
+		chainbuild) check chainbuild '^check_chain_stores:' --quit-after 60000 --script res://tools/check_chain_stores.gd -- --nosave ;;
 		steering) check steering 'check_steering:' --fixed-fps 60 --script res://tools/check_steering.gd ;;
 		colliderules) check colliderules '^check_collide_rules:' --fixed-fps 60 --script res://tools/check_collide_rules.gd ;;
 		stats) check stats '^check_stats:' --script res://tools/check_stats.gd ;;
@@ -2133,6 +2136,7 @@ for s in $want; do
 		# The quest stop assist: the car brakes itself into a quest's ring and holds for the hold.
 		handling) check handling '^check_handling:' --fixed-fps 60 --script res://tools/check_handling.gd ;;
 		grounded) check grounded '^check_grounded:' --fixed-fps 60 --script res://tools/check_grounded.gd ;;
+		startcircle) check startcircle '^start_circle:' --script res://tools/check_start_circle.gd ;;
 		stopassist) check stopassist '^check_stop_assist:' --fixed-fps 60 --script res://tools/check_stop_assist.gd ;;
 		# G12: the car and heli quest lines (quest_lines.gd) and G10's START RIDE reach.
 		questlines) check questlines '^check_quest_lines:' --script res://tools/check_quest_lines.gd ;;
@@ -2384,6 +2388,9 @@ for s in $want; do
 		showers) check showers '^check_showers:' --script res://tools/check_showers.gd ;;
 		# Wawa-life step 1 (docs/design/wawa-life.md): KEBAB FM's "what is on in the city now": the facts, the lines, the host's memory.
 		citynow) check citynow '^check_city_now:' --script res://tools/check_city_now.gd ;;
+		# The packing of the baked city's files, and no vertex data its materials don't read (2026-12-27).
+		citypack) check citypack '^check_city_pack:' --quit-after 600 --script res://tools/check_city_pack.gd -- --nosave ;;
+		citytangents) skip_prebuilt citytangents || check citytangents '^check_streaming:' --script res://tools/check_streaming.gd -- --only=tangents ;;
 		# Wild boar families (dziki.gd, 2026-12-20): the rules, the owner on a fake park, the dog slots, the data.
 		dziki) check dziki '^check_dziki:' --script res://tools/check_dziki.gd ;;
 		# Collision plan PR 2: a collision-enabled junction drive (fixed tape, seed); prints car and body us/tick and the hit-frame p99.
@@ -2440,6 +2447,7 @@ for s in $want; do
 		# edge cases' legs on the prebuilt city; a measurement (WARN lines do not fail it), PASS when it ran.
 		arrowdrive) skip_prebuilt arrowdrive || STEP_LIMIT=$(( STEP_LIMIT > 3600 ? STEP_LIMIT : 3600 )) check arrowdrive '^check_arrow_drive:' --fixed-fps 60 --script res://tools/check_arrow_drive.gd -- --nosave --prebuilt ;;
 		districts) check districts '^check_districts:' --script res://tools/check_districts.gd ;;
+		streetrecords) check streetrecords '^check_street_records:' --quit-after 1800 --fixed-fps 60 --script res://tools/check_street_records.gd -- --nosave ;;
 		syrenki) check syrenki '^syrenki:' --script res://tools/check_syrenki.gd ;;
 		cassettes) check cassettes '^cassettes:' --script res://tools/check_cassettes.gd ;;
 		zebras) check zebras '^check_zebras:' --script res://tools/check_zebras.gd ;;
@@ -2512,6 +2520,16 @@ for s in $want; do
 		roofdress) check roofdress '^check_roof_dress:' --script res://tools/check_roof_dress.gd ;;
 		# house types (docs/design/house-types.md): zones, palettes, rules, photo-front scores
 		housetypes) check housetypes '^check_house_types:' --script res://tools/check_house_types.gd ;;
+		# the checked-in house_types.json matches tools/house_zones.py and the wall-role bake
+		housezones)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/house_zones.py --check > $logs/housezones.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "housezones" $secs "house_zones: OK" ;;
+				*) row FAIL "housezones" $secs "$(tail -1 $logs/housezones.log) ($logs/housezones.log)" ;;
+			esac ;;
 		# Dobra and Tamka's tenement trim (scripts/tenement_trim.gd): cornice, string course, shop fronts, on the wall, within budget.
 		tenementtrim) check tenementtrim '^check_tenement_trim:' --script res://tools/check_tenement_trim.gd ;;
 		# RF4 (scripts/osm_roofs.gd): pitched roofs for small OSM-only houses: shapes, cover, what stays flat.

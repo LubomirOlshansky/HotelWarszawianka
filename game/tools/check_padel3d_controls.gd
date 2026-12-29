@@ -452,8 +452,8 @@ func _check_lost_finger() -> void:
 	_touch(c, 5, at, true)
 	c.command(0.4)
 	_touch(c, 5, at, false)
-	if int(c.command(0.0).seq) == before:
-		_bad("a finger lifted after a lost one played no shot, so the check proves nothing")
+	if int(c.command(0.0).seq) != before + 1:
+		_bad("a normal release after a lost finger must play one shot")
 
 
 func _check_mouse() -> void:

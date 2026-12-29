@@ -273,7 +273,11 @@ func _roof_in_ring() -> void:
 	var s: Sling = rig[1]
 	s.p.y = World.HOUSE + TALL
 	_fly(rig, 5.0, func(_t: float) -> Vector3: return Vector3.ZERO)
-	_ok(s.resting and not s.stands_on(Vector3(20, 0, 0), 9.0), "a load standing on a roof inside the ring counts as delivered")
+	var ring := Vector3(20, 0, 0)
+	_ok(s.resting and not s.stands_on(ring, 9.0), "a load standing on a roof inside the ring counts as delivered")
+	s.lowering = true
+	_ok(s.needs_reposition(ring, 9.0), "the winch tells the player to lift a load stranded on a roof")
+	_ok(not s.needs_reposition(ring + Vector3.UP * World.HOUSE, 9.0), "a load on the correct surface can be delivered")
 	rig[2].free()
 	# Dragged along the ground: low over it, full stick.
 	var low := _rig(Vector3.ZERO, Sling.ROPE + TALL - 2.0)

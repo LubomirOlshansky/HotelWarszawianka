@@ -1,0 +1,1 @@
+- The phone no longer offers to guide you to a place you are already driving to. It says the route is on and lets you end it.

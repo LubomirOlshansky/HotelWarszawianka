@@ -48,11 +48,13 @@ func _check_release() -> void:
 	var user := PackedStringArray(["--at=1,2", "--nosave"])
 	var all := PackedStringArray(["--path", "game", "--at=1,2", "--nosave"])
 	var none := PackedStringArray()
+	var boat_v2 := PackedStringArray(["--boat-race=v2"])
 	var cases := [
 		[user, all, true, user, "debug, after --"],
 		[none, all, true, all, "debug, -- swallowed"],
 		[user, all, false, none, "release, after --"],
 		[none, all, false, none, "release, -- swallowed"],
+		[boat_v2, boat_v2, false, none, "release, experimental boat requested"],
 		[user, all, false, user, "release smoke, after --", true],
 	]
 	for c in cases:

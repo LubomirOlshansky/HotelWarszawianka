@@ -79,6 +79,7 @@ signal nitro_started
 signal jammed
 ## Loop 10a: rolled into the water, at `speed` m/s (once; the game splashes and tows it out).
 signal splashed(speed: float)
+signal relocated
 
 @export var max_speed := 30.0        # m/s, about 108 km/h
 ## Loop 3d-1: the most the gas asks for here (main.gd sets it in a pedestrian zone: 20 km/h).
@@ -214,10 +215,10 @@ const BIKE_PULL := 0.8
 const BUS_TOP := 15.3
 const BUS_PULL := 0.5
 const BUS_TURN := 0.8
-## The portable toilets' open truck (boar_truck.gd, toilet_crew.gd): half its box.
-const BOAR_TRUCK_HALF := Vector2(1.0, 2.6)
+## The portable toilets' tractor (toilet_rig.gd): half its box.
+const TOILET_RIG_HALF := Vector2(1.2, 3.4)
 ## What the player drives for a job and doesn't own: no nitro, no underglow, none of the car's own tuning.
-const BORROWED := {"bike": [BIKE_TOP, BIKE_PULL], "ogorek": [BUS_TOP, BUS_PULL], "rajdowka": [27.0, 1.0], "toilet_truck": [18.0, 1.0]}
+const BORROWED := {"bike": [BIKE_TOP, BIKE_PULL], "ogorek": [BUS_TOP, BUS_PULL], "rajdowka": [27.0, 1.0], "toilet_truck": [25.0, 0.7]}
 ## A rally stage's handling (rally_drive.gd; rally.gd lends it with the car "rajdowka" and takes it back), null: the car's own.
 var rally: RefCounted
 ## A trailer for a job (boar_rush.gd): the most any car drives with it (m/s), 0 none. The player's own car then pulls,
@@ -1707,6 +1708,7 @@ func relocate(to: Transform3D) -> void:
 			rally.reset()
 	global_transform = to
 	reset_physics_interpolation()
+	relocated.emit()
 
 
 ## The stuck offer starts again from here (a tow has just moved the car, maybe only a few metres).
@@ -1731,6 +1733,7 @@ func apply_soft_cost(share: float, nudge: Vector3) -> void:
 
 ## Stop a car the game has just moved, clearing contact and pending boost while keeping its charge.
 func reset_motion() -> void:
+	relocated.emit()
 	if rally != null:
 		rally.reset()
 	_body.position.y = 0.0
@@ -2213,7 +2216,7 @@ func _tune_note() -> void:
 ## The collision box, the lamps' cones and the real light follow the body's length.
 func _fit_box() -> void:
 	_tune_note()
-	var want: Vector2 = Models.Ogorek.HALF if model == "ogorek" else (BOAR_TRUCK_HALF if model == "toilet_truck" else HALF)
+	var want: Vector2 = Models.Ogorek.HALF if model == "ogorek" else (TOILET_RIG_HALF if model == "toilet_truck" else HALF)
 	if want == half:
 		return
 	half = want
@@ -2433,7 +2436,7 @@ func max_turn(v: float, gas := 0.0) -> float:
 	var roll := clampf(v / 2.0, 0.0, 1.0)
 	# GROUNDED: weight on the nose turns it in sharper, a lifted nose a little wider.
 	var weight := (1.0 + LOAD_STEER * nose_load) if weighty else 1.0
-	return maxf(w * roll, pivot * gas * (1.0 - roll)) * steer_gain * weight * (BUS_TURN if model == "ogorek" else 1.0)
+	return maxf(w * roll, pivot * gas * (1.0 - roll)) * steer_gain * weight * (BUS_TURN if model in ["ogorek", "toilet_truck"] else 1.0)
 
 
 ## Classic (steer strip + GAS/BRAKE, the default since 2026-11-04): touching a wall with the

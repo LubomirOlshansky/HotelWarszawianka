@@ -5341,6 +5341,12 @@ Set in loop 2b from the measurements above; loop 2c (the player's car and the tr
 models) and loop 2d (many more props and jokes: corner shops, e-scooters, delivery riders,
 app taxis) must stay inside them and report the same numbers before and after.
 
+The sector weight check uses the sizes from the editor's initial 4 KiB zstd saves. The final
+64 KiB packing pass runs after `weights.json` is written. The editor now saves at zstd level 19,
+so byte counts may fall against the level 3 record. Lighter sectors only produce a note.
+In the build 24 sample, the installed `.res` and `.scn` total fell from 336.6 to 262.3 MB with
+the larger blocks and higher level. The repacked Blocks pieces accounted for about 15 MB.
+
 **How to measure** (on the Mac, at the iPhone's 2868×1320, Metal; the counters are the ones
 the phone's overlay shows and match it):
 `godot --path game --rendering-driver metal --rendering-method mobile --resolution 2868x1320 --fixed-fps 60 -- --probe --nosave --controls=classic [view]`
@@ -5508,6 +5514,12 @@ passages from Centralna to Marszałkowska. It gives Poznańska dark setts and re
 construction fills with two paved yards and a lawn. It keeps 279 street cars and 55 wider limes
 from version 1. The changes since version 1 are 145 parked cars, 9 trees, 38 surfaces and a net 184
 markings. `tools/check_map_data.py` records the counts. The lot and sector bakes follow the ground pass.
+
+**Map batch 4 (2026-12-27).** The last grounds of the squares, laid together. Krakowskie Przedmieście by
+Copernicus (`tools/krakowskie_ground.py` version 3): lawns, the University yard in one stone, 10 more trees.
+Behind Aleje (`tools/aleje_ground.py` version 4): the palace's paving edge, no car against its neighbour.
+The Vistula boulevards (`tools/bulwary_ground.py`): 4 slab and stone grounds, 54 strips and bands, 5 grey cycle
+paths, with 122 lamp pools in `lights.bin`. Counts: trees3d 339312, crowns 56552, parked 44088, surfaces 3532.
 
 **Lane changes redrawn (2026-12-24).** `tools/lane_lines.py` (post-pass, after lane_tapers and before
 road_layers; verify step `lanelines`) redraws the painted lines where a street's lane count changes
@@ -6000,8 +6012,14 @@ still hold, with the paths above.
    (1,762 on the demo map, ~20 a sector), and its map slices inside its scene. Also needed after any
    change to `map_builder.gd`, `chunked_surface.gd`, `landmarks.gd`, `neon_signs.gd`,
    `sector_proxies.gd`; `tools/export_ios.sh` runs 6 and 7. `city.scn` is gone (loop 3c).
+   The bake strips unused tangents from its own eligible mesh surfaces, including unshared
+   MultiMesh meshes and the proxies. After checking heights and writing sector weights,
+   `city_pack.gd` repacks the binary resources with 64 KiB zstd blocks at editor level 19.
+   This includes the houses' `<n>b.res` Blocks pieces, which the iOS export excludes.
    Loop 3d-1: it ends by writing `sectors/city.stamp` (the split's digest and the SHA-256 of the
-   maps and scripts it builds from: `bake_city.gd` / `check_map_data.py` `CITY_INPUTS`).
+   maps and scripts it builds from: `bake_city.gd` / `check_map_data.py` `CITY_INPUTS`, plus
+   the shader sources examined for tangents).
+   `tools/check_map_data.py --fresh` also checks the 64 KiB resource headers.
 
 **What is committed (loop 3d-1, the user's decisions 2026-10-29).** The bake chain's output that
 carries OpenStreetMap is committed: `centrum.json`, `ao.bin`, `lights.bin`, `water.bin` (the
@@ -6263,6 +6281,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--traffic-census` | T0 traffic census. Prints one `traffic census: {…}` JSON row per simulated minute and a final partial row at quit. Counts same-level road users in the traffic camera view, with 2 Hz occupancy samples and event counts at source. Works while standing or with `--street-sample --street-route=… --street-seed=…`. See [the town census](../architecture/city-ai.md#t0-census). |
 | `--street-sample` | Enables the report with `--game-clock --date=20261211 --barriers=20261211 --clock=11:00 --time=day --traffic=low --quality=high --crash=on --ambulance=on --wedding=on --pursuit=on --elka=0.025 --soft --collide=mid`. Explicit flags can override these defaults. |
 | `--street-route=marszalkowska\|aleje\|hoza\|powisle`, `--street-seed=N`, `--street-seconds=N` | The fixed road rig poses the car with physics and collision bypassed. The seed varies the global stream and ambient traffic population. The rig defaults to 120 moving seconds. Marszałkowska and Aleje support 300 seconds. `tools/street_sample.sh` runs the matrix with a frame cap and `--nosave`. Its `--headless` option uses a 960×540 virtual view for projection diagnostics. |
+| `--view-bench=behind\|switch\|inside\|classic\|cycle\|live` | Use `--boot --nosave`. The first four run a seeded street route after the title with wall-clock timing. Switch starts in Classic. Cycle logs the first switches, a garage change and the return to Above. Live scores 600 moving seconds at 2 m/s or faster with ordinary physics and city events. Use Auto and `--fps=30`. A different cap invalidates the run. `live_s` includes stops and `moving_s` excludes them. For route comparisons use Mobile, 2400×1080, Sharp, `--fps=0 --governor=off` and no fixed clock. Headless `--street-geometry-only` checks submissions. Compare logs with `python3 -I tools/view_pairs.py --city runtime old new` or use `--city prebuilt` for a baked pair. Pin Low with `--gfx=budget=0.5`. Isolate cuts with `--gfx=lens_pack=false,lens_benches=0,lens_weather=false,lens_cabin=false`. |
 | `--street-clubs` | Extends a street rig through a second neighbourhood and quits at 300 moving seconds. `tools/street_sample.sh --clubs --hours=12:55,13:15` reports readable running and cycling encounters, packs CPU time and the existing draw-call counter. The street seed also selects the club encounter stream. |
 | `--place-pass=01a…39b`, `--place-clock-hold`, `--place-seed=N` | A0 destination census. A directed 240 m kerb-lane pass at 30 km/h follows four stationary seconds and scores 12 moving seconds at 5 Hz. The clock hold freezes the game clock while street actors keep running. The optional owner seed selects pedestrian, crowd, city-life, pack and weather seeds. Use with `--street-sample`. The report includes both endpoints, physical people counts and the continuous action diagnostic. See `tools/place_exposure.py` for the matrix and report validation. |
 | `--street-geometry-only` | For a headless runtime street-route census. Loads the standard road graph, levels, roadworks and actor owners, and skips detailed sector mesh builds. Use `tools/street_sample.sh --headless --runtime --geometry-only`. |
@@ -6300,6 +6319,9 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--radio-log` | loop MW-5: print `radio:` lines (tunes, track changes, host lines with the gap since the last, unlocks, PÓŁNOC FM on air / reruns) and the city sounds' `sounds:` lines (emitters on and off, chimes, tolls, the 02:00 beat) |
 | `--unlock=all\|N[,N]` | loop MW-5: every PÓŁNOC FM track for this run (nothing saved), or open track N as an egg would (toast, saved unless `--nosave`) |
 
+| `--street-records=off` | Disable road records and the FOTORADAR signs for comparison runs. |
+| `--street-records=log` | Print each placed FOTORADAR camera ID and world position once as a `street_records: camera` line. |
+| `--record-drive=tamka\|marsz\|swiet\|aleje` | Follow the validated camera lane past both block timing planes and print completions, feedback and admission failures. Run with `--nosave --notitle --free`. |
 | `--notitle` | skip the title screen (the testing flags `--demo --shots --autopilot --race --mission --rival --bench` skip it anyway) |
 | `--title` | show the title screen even with those flags (for screenshots) |
 | `--kebab=N` | put the car in a stand's ring and take kebab order N (the same N gives the same order; stand N mod 7) |
@@ -6317,8 +6339,8 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--closed-race=go` / `--closed-race=bot` (each with `:rivals:N`, 1 to 7, and `:course:ID`, e.g. `koszyki_loop`, the track seen from behind the car; `:look:0` without its street level; `:above` the same race from above) / `--closed-race=go:course:ID:walk:STEP[,FROM,TO]` (with `--out=DIR`) / `--closed-race=0` | 2026-12-22: closed-city racing's test version (closed_race.gd): `go` puts the car on the Palace loop's grid 1.5 s after the city is built (the same as the DEV page's TOR / TRACK button); `bot` turns `--autopilot` on, a driver like the rivals' drives the player's car for the two laps and the result card is left; prints `closed race: home, place ...` with every time. `walk` (2026-12-24, race_walk.gd): no race, the car is put down every STEP m of the lap (FROM to TO), the race camera's pictures ahead, left and right and `walk.json` go to `--out`, then the game quits; needs a renderer (tools/race_street.py runs it) |
 | `--river-race=go` (with `:bot[:careful\|full\|beginner]`, `:laps:N` or `:from:METRES`), `--river-log` | Puchar Wisły's test grid. The default is two laps. `:from:METRES` starts the boat at that course position and the finish stays at the lap line. Standalone `--from:METRES` and `--laps=N` also work. Add `:still` to suppress the first-start instruction or `:nohud` to hide the HUD until exiting the heat. The bot drives the selected style and returns to the car after the result card. The log prints the start and result. |
 | `--rally=go` / `--rally=bot` / `--rally=spot[:card]` (each with `:above`) / `--rally=0` | The rally stage on Karowa (`rally.gd`): straight to the start line in the lent car, from behind it or from above; driven by itself; the car in the start's circle in the street (`:card` with the offer up); none. |
-| `--boar-rush=go` / `--boar-rush=bot` / `--boar-rush=spot` / `--boar-rush=0` | The timed boar round-up by the Palace (`boar_rush.gd`): straight to its start, the trailer on; driven by itself along the data's `bot` way; at its circle in the street, with the map mark and the QUESTS row as players will get them; off. In the game: Settings, DEV, TESTY, DZIKI |
-| `--toilets=go` / `--toilets=bot[:KMH[:all]]` / `--toilets=0` | The portable toilets on Karowa (`toilet_run.gd`): straight into the truck; driven by itself at KMH (24), waiting for those who run unless `all`; each with `:at:M` (from metre M of the way); off. In the game: Settings, DEV, TESTY, KIBELKI |
+| `--boar-rush=go` / `--boar-rush=bot` / `--boar-rush=lift` / `--boar-rush=spot` / `--boar-rush=0` | The timed boar round-up by the Palace (`boar_rush.gd`): straight to its start, the trailer on; driven by itself along the data's `bot` way; the trailer full and the time up, for the flight to the park; at its circle in the street, with the map mark and the QUESTS row as players will get them; off. In the game: Settings, DEV, TESTY, DZIKI |
+| `--toilets=go` / `--toilets=bot[:KMH[:all]]` / `--toilets=0` | The portable toilets on Wisłostrada (`toilet_run.gd`): straight into the big rig; driven by itself at KMH (24; the rig does 90), waiting for those who run unless `all`; each with `:at:M` (from metre M of the way); off. In the game: Settings, DEV, TESTY, KIBELKI |
 | `--night-tour=go` / `auto` / `call` / `0`, `--night-tour-log` | Latarnik's rainy night drive (`tour.gd`, `data/night_tour.json`), a second after the city is built: the car stands by him on Frascati and the drive begins; the same with the cards answered by themselves; he phones; off. In the game: Settings, DEV, TESTY, NOCNA TRASA |
 | `--bus-tour=stand[:ID]` / `go[:ID[:METRE]]` / `bot[:ID[:METRE]]` / `1` / `0` (ID `trakt`, `szklo` or `praga`) | 2026-12-25: the sightseeing bus (bus_tour.gd), about 1.5 s after the city is built: the car in the circle beside the parked bus; a tour under way, from that metre of its way; the same driven by the game to its receipt; only the log and the stops open at once; none at all |
 | `--wedding-quest=on` / `call` / `go` / `zamkowy` / `rynek` / `brama` / `karowa` / `most` (2026-12-24) / `convoy1` / `convoy2` (each with `:bot`, and `:bot:alone`) | 2026-12-23: one convoy leg of the wedding quest (wedding.gd), about 1.5 s after the city is built; without the flag the quest is not in the game. `on`: Krzychu calls by the clock; `call`: he rings at once; `go`: it starts; a stop's name: it starts standing there. `:bot` turns `--autopilot` on and a driver that knows the way drives the player's car; `:alone` is the same drive and traffic without the convoy, the other half of a bench; prints `wedding: convoy1 over in ...` |

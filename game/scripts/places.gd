@@ -67,6 +67,7 @@ const TABLE: Array[Dictionary] = [
 	{"key": "pkin_hoardings", "script": preload("res://scripts/pkin_hoardings.gd"), "node": "PkinHoardings", "tris": 6000, "own": 0},
 	{"key": "tamka", "script": preload("res://scripts/tamka.gd"), "node": "Tamka", "tris": 138300, "own": 2},
 	{"key": "bulwar_food", "script": preload("res://scripts/bulwar_food.gd"), "node": "BulwarFood", "tris": 2950, "own": 0},
+	{"key": "bulwary_life", "script": preload("res://scripts/bulwary_life.gd"), "node": "BulwaryLife", "tris": 30000, "own": 0},
 	{"key": "jarmark_rides", "script": preload("res://scripts/jarmark_rides.gd"), "node": "JarmarkRides", "tris": 4500, "own": 1,
 			"solo": ["jarmark"]},
 	{"key": "syrenka_plaza", "script": preload("res://scripts/syrenka_plaza.gd"), "node": "SyrenkaPlaza", "tris": 4000, "own": 0},
@@ -86,6 +87,9 @@ const TABLE: Array[Dictionary] = [
 	{"key": "mdm_square", "script": preload("res://scripts/mdm_square.gd"), "node": "MdmSquare", "tris": 2400, "own": 0,
 			"solo": ["mdm"]},
 	{"key": "radoslawa_square", "script": preload("res://scripts/radoslawa_square.gd"), "node": "RadoslawaSquare", "tris": 12500, "own": 0},
+	{"key": "gdanska_life", "script": preload("res://scripts/gdanska_life.gd"), "node": "GdanskaLife", "tris": 30000, "own": 0},
+	{"key": "mariensztat_life", "script": preload("res://scripts/mariensztat_life.gd"), "node": "MariensztatLife", "tris": 22600, "own": 1,
+			"solo": ["mariensztat"]},
 	{"key": "rynek_square", "script": preload("res://scripts/rynek_square.gd"), "node": "RynekSquare", "tris": 40000, "own": 1,
 			"solo": ["rynek", "rynek_swieta"]},
 	{"key": "mdm_life", "script": preload("res://scripts/mdm_life.gd"), "node": "MdmLife", "tris": 22600, "own": 0,
@@ -120,9 +124,12 @@ const TABLE: Array[Dictionary] = [
 			"solo": ["mlotek"]},
 	{"key": "karowa_garden", "script": preload("res://scripts/karowa_garden.gd"), "node": "KarowaGarden", "tris": 3500, "own": 0},
 	{"key": "saska_kepa", "script": preload("res://scripts/saska_kepa.gd"), "node": "SaskaKepa", "tris": 9000, "own": 0},
+	{"key": "krakowskie_life", "script": preload("res://scripts/krakowskie_life.gd"), "node": "KrakowskieLife", "tris": 7800, "own": 0},
+	{"key": "aleje_yards", "script": preload("res://scripts/aleje_yards.gd"), "node": "AlejeYards", "tris": 16000, "own": 0},
 	# The fronts study (front_kit.gd): built only with --front-study (`study` rows wait for their flag).
 	{"key": "front_study", "script": "res://scripts/front_study.gd", "node": "FrontStudy", "tris": 9000, "own": 0,
 			"study": true},
+	{"key": "teatralny_square", "script": preload("res://scripts/teatralny_square.gd"), "node": "TeatralnySquare", "tris": 16000, "own": 0},
 ]
 
 ## Per place key: {"tris": triangles (poured and own), "own": draw items of its own, "ms": build ms}.
@@ -369,5 +376,8 @@ func _on_season(season: int) -> void:
 		mi.visible = season == Weather.SEASON_WINTER
 	for place in get_children():
 		for n in place.get_children():
-			if n is CollisionObject3D and n.is_in_group(&"winter_set"):
-				(n as CollisionObject3D).collision_layer = 1 if season == Weather.SEASON_WINTER else 0
+			if n is CollisionObject3D:
+				if n.is_in_group(&"winter_set"):
+					n.collision_layer = 1 if season == Weather.SEASON_WINTER else 0
+				elif n.is_in_group(&"summer_set"):
+					n.collision_layer = 0 if season == Weather.SEASON_WINTER else 1

@@ -29,7 +29,7 @@ extends RefCounted
 const Lang := preload("res://scripts/lang.gd")
 const Messages := preload("res://scripts/messages.gd")
 const FILE := "res://data/tips.json"
-const IDS := ["stop", "reverse", "minimap", "heli", "tesla", "fly", "climb", "land", "phone"]
+const IDS := ["stop", "reverse", "minimap", "heli", "tesla", "fly", "climb", "land", "phone", "street_record"]
 ## Things done that a hint or a loading tip asks about, kept beside the hints: the full map opened
 ## once, a flight once (`tick` notes them from `map_open` and `flying`).
 const DID := ["map", "flown", "phoned"]
@@ -41,7 +41,7 @@ const MINIMAP_DRIVE_S := 60.0
 ## A map coach mark gives way to the next after this long (s) if the thing was not done.
 const COACH_LIFE := 9.0
 ## Where each hint's ring goes (hud.gd `spotlight`).
-const TARGETS := {"stop": "car", "reverse": "brake", "minimap": "minimap", "heli": "heli", "tesla": "heli", "fly": "car", "climb": "climb", "land": "climb", "phone": "phone"}
+const TARGETS := {"stop": "car", "reverse": "brake", "minimap": "minimap", "heli": "heli", "tesla": "heli", "fly": "car", "climb": "climb", "land": "climb", "phone": "phone", "street_record": "car"}
 ## How many times each shows at most.
 const TIMES := {"stop": 2, "minimap": 2}
 ## Faster than this (m/s, ~16 km/h) in a job's ring: "stop in the ring".
@@ -174,7 +174,7 @@ func decide(f: Dictionary) -> String:
 	var flying := bool(f.get("flying", false))
 	if not flying and float(f.get("stalled", 0.0)) >= STALL_HINT and _left("reverse"):
 		return "reverse"
-	if not flying and bool(f.get("heli_call", false)) and bool(f.get("heli_shown", false)) and _left("heli"):
+	if not flying and bool(f.get("roof_call", false)) and bool(f.get("heli_shown", false)) and _left("heli"):
 		return "heli"
 	if not flying and bool(f.get("heli_shown", false)) and _wants_tesla(f, ctx) and _left("tesla"):
 		return "tesla"
@@ -193,6 +193,8 @@ func decide(f: Dictionary) -> String:
 	var asked := bool(f.get("earned", false)) or float(f.get("drive_s", 0.0)) >= MINIMAP_DRIVE_S
 	if ctx == Messages.FREE and _since >= GAP and asked and not bool(f.get("invited", false)) and not did.has("map") and _left("minimap"):
 		return "minimap"
+	if ctx == Messages.FREE and _since >= GAP and f.get("street_record", false) and _left("street_record"):
+		return "street_record"
 	return ""
 
 
@@ -221,6 +223,8 @@ func done_now(f: Dictionary) -> bool:
 		return true
 	var flying := bool(f.get("flying", false))
 	match current:
+		"street_record":
+			return not bool(f.get("street_record_running", false))
 		"stop":
 			return float(f.get("speed", 0.0)) < 1.0 or not bool(f.get("in_ring", false))
 		"reverse":
@@ -230,7 +234,7 @@ func done_now(f: Dictionary) -> bool:
 		"phone":
 			return did.has("phoned")
 		"heli":
-			return flying or not bool(f.get("heli_call", false))
+			return flying or not bool(f.get("roof_call", false))
 		"tesla":
 			return flying or not _wants_tesla(f, int(f.get("context", Messages.FREE)))
 		"fly":
@@ -244,14 +248,17 @@ func done_now(f: Dictionary) -> bool:
 
 ## Five times a second (main.gd): takes a hint down when it is done, puts up the next one.
 ## `f`: context (messages.gd), card (a card is up), flying, speed (m/s), in_ring (in a job's ring),
-## stalled (car.gd), heli_call (a rescue only the helicopter reaches), heli_shown (the HELI chip),
+## stalled (car.gd), roof_call (a rescue only the helicopter reaches), heli_shown (the HELI chip),
 ## tow_call and tesla_next (Bartek's TESŁO: ev_tow.gd `needs_heli`, `story_next`),
 ## flew (moving along now), climbed (this flight), land_near, earned (any pay so far), map_open (the full map is open),
 ## invited (Kebabulo's job is still being offered: the minimap hint waits), declined (Kebabulo's saved explicit NO), driving (the car is moving in free driving:
 ## `tick` sums it into drive_s, which a check may give).
 ## Returns the id it put up ("" none); `hud` may be null (a check).
-func tick(dt: float, f: Dictionary, hud: Object) -> String:
+func tick(dt: float, f: Dictionary, hud: Object, street_records: Node = null) -> String:
 	_since += dt
+	if street_records != null:
+		f["street_record"] = street_records.hint_ready()
+		f["street_record_running"] = street_records.hint_active()
 	if hud != null and "tips_off" in hud:
 		skipped = bool(hud.tips_off)  # SKIP TIPS or Pause → JAK GRAĆ? (both ways)
 		if bool(hud.tips_replay):

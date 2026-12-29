@@ -37,7 +37,7 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 
 ## The owner name on the HUD's route slot.
 const OWNER := "target"
-## A goal further than this from every road (m) gets no route (the straight arrow and pin only).
+## The usual search radius (m). Fixed map pins can fall back to a lane farther away.
 const SNAP_M := 60.0
 ## A goal that moved more than this (m) since its search is searched again...
 const REGOAL_M := 40.0
@@ -113,6 +113,8 @@ var graph: LaneGraph
 var _line: RouteLine
 ## The goal of the last search (INF: none) and the time since it.
 var _goal := Vector2.INF
+## Where the road route ends for a pin beyond the local lane search.
+var _lane_goal := Vector2.INF
 var _since := 0.0
 var _measured_leg := 0
 var _measured_goal := Vector2.INF
@@ -237,7 +239,7 @@ func tick(dt: float) -> void:
 		_off()
 		_arrow_jump = true
 		_clear_t = 0.0
-	var other := owner != OWNER and route.size() >= 2 and at.is_finite() and route[-1].distance_to(at) <= END_M
+	var other := markers.target_by_road and owner != OWNER and route.size() >= 2 and at.is_finite() and route[-1].distance_to(at) <= END_M
 	if other and not hud.flying:
 		if _goal.is_finite():
 			_off()
@@ -250,7 +252,7 @@ func tick(dt: float) -> void:
 	if not other and owner != OWNER and not route.is_empty() and hud.minimap_route_owner() == owner:
 		hud.clear_minimap_route(owner, false)
 	var refreshed := false
-	if at == Vector2.INF or bool(hud.flying) or other:
+	if at == Vector2.INF or bool(hud.flying) or other or not markers.target_by_road:
 		if _goal.is_finite():
 			_off()
 	else:
@@ -258,7 +260,7 @@ func tick(dt: float) -> void:
 		if _goal == Vector2.INF or (at.distance_to(_goal) > REGOAL_M and _since >= REGOAL_S) or at.distance_to(_goal) > 400.0:
 			if not new_target:
 				_off()
-			_search(at, markers.target_height)
+			_search(at, markers.target_height, markers.target_lane_fallback)
 		if _line.active():
 			refreshed = _plan(dt)
 	_measured_leg = markers.target_generation
@@ -267,22 +269,29 @@ func tick(dt: float) -> void:
 
 
 ## Search to the goal's lane on its own level. A goal without a lane stays cached until it moves.
-func _search(at: Vector2, height: float) -> void:
+func _search(at: Vector2, height: float, lane_fallback := false) -> void:
 	_goal = at
 	var hit := graph.snap(at, SNAP_M, Vector2.ZERO, true, false, false, false, height)
+	if hit.is_empty() and lane_fallback:
+		hit = graph.snap_far(at, height)
+		if hit.is_empty():
+			hit = graph.snap_far(at)
+		if not hit.is_empty():
+			_lane_goal = graph.point_at(hit[0], hit[2], graph.lane_offset(hit[0], hit[1]))
 	if hit.is_empty():
 		return
 	searches += 1
 	_jumped = true
 	_arrow_jump = true
 	var t0 := Time.get_ticks_usec()
-	_line.to_lane(int(hit[0]), float(hit[2]), at)
+	_line.to_lane(int(hit[0]), float(hit[2]), _lane_goal if _lane_goal.is_finite() else at)
 	print("target route: search %d to %d,%d in %.1f ms" % [searches, roundi(at.x), roundi(at.y), (Time.get_ticks_usec() - t0) / 1000.0])
 
 
 func _off() -> void:
 	_line.clear()
 	_goal = Vector2.INF
+	_lane_goal = Vector2.INF
 	_since = 0.0
 	_off_d = INF
 	_off_t = 0.0
@@ -350,7 +359,8 @@ func _plan(dt: float) -> bool:
 		var length := 0.0
 		for k in range(1, _fresh.size()):
 			length += _fresh[k - 1].distance_to(_fresh[k])
-		if _fresh.size() >= 2 and (_off_t > OFF_S or (_fresh[-1].distance_to(_goal) <= END_M and length < left - better)):
+		var end := _lane_goal if _lane_goal.is_finite() else _goal
+		if _fresh.size() >= 2 and (_off_t > OFF_S or (_fresh[-1].distance_to(end) <= END_M and length < left - better)):
 			replans += 1
 			_off_t = 0.0
 			print("target route: re-plan %d (%.0f m off, %.0f m left, %.0f m new)" % [replans, _off_d, left, length])
@@ -379,7 +389,7 @@ func _project_walk(car: Vector2) -> void:
 func _candidate(car: Vector2) -> PackedVector2Array:
 	var heading := _heading()
 	if graph.snap(car, OFFROAD_M, Vector2.ZERO, true, false, false, false, _snap_height()).is_empty():
-		if car.distance_to(_goal) <= OPEN_M and line_clear.call(car, _goal):
+		if not _lane_goal.is_finite() and car.distance_to(_goal) <= OPEN_M and line_clear.call(car, _goal):
 			return _line.from_lane(-1, 0.0, PackedVector2Array([car]), 0.0, line_clear)
 		var entry := _entry(car)
 		if not entry.is_empty():
@@ -541,7 +551,8 @@ func _guide_tick(dt: float, at: Vector2, colour: Color, other: bool, refreshed: 
 		if not other and (refreshed or previous != _shown or (_shown != null and hud.minimap_route_owner() != OWNER)):
 			hud.set_minimap_route(shown_route(), colour, OWNER, shown_ids(), _measured_leg)
 	if _shown != null:
-		if _shown.pts[-1].distance_to(at) <= END_M:
+		var end := _lane_goal if _lane_goal.is_finite() else at
+		if _shown.pts[-1].distance_to(end) <= END_M:
 			road_m = maxf(0.0, _shown.total() - _shown.along)
 		_next = _shown.next_turn()
 		if car.distance_to(at) <= FINAL_M and _clear_to(dt, car, at):

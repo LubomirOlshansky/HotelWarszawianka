@@ -46,6 +46,8 @@ var tree_set: Array = []
 ## Plans ([ring, its box], world x, z) no parked car stands in: a market or a fair on a car park
 ## (Jarmark Warszawski on Plac Defilad), read by map_builder's parked cars on both city paths.
 var parked_free: Array = []
+## Plans ([ring, its box], world x, z) where mapped street furniture would be inside a new wall.
+var prop_free: Array = []
 ## Plans ([ring, its box], world x, z) a landmark has taken over from a mapped building site or plot: no
 ## fence, wall or hedge line stands inside one (city_barriers.gd `_site_gaps` opens the line there) and no
 ## building-site dirt lies there (map_builder.gd `_build_surfaces`). Mirek's workshop stands on a plot
@@ -181,6 +183,15 @@ func _collide(ring: PackedVector2Array, closed := true) -> void:
 				break
 		var p0 := a
 		var g0: float = _collide_foot(a)
+		# So does an edge whose ground dips under the straight line between its feet: a car drove in below the wall
+		# (the seminary's garden front on the escarpment, check_colliders.gd kind T, 2026-12-27).
+		var g_end: float = _collide_foot(b)
+		for k in range(1, n):
+			if steps == n:
+				break
+			var mid := a.lerp(b, float(k) / n)
+			if map.terrain_height(mid.x, mid.y) < lerpf(g0, g_end, float(k) / n):
+				steps = n
 		for k in range(1, steps + 1):
 			var p1 := a.lerp(b, float(k) / steps)
 			var g1: float = _collide_foot(p1)
@@ -200,8 +211,8 @@ func _collide_foot(p: Vector2) -> float:
 
 
 ## Loop 3b: car collision along a ring between two heights.
-func _collide_span(ring: PackedVector2Array, y0: float, y1: float) -> void:
-	for i in ring.size():
+func _collide_span(ring: PackedVector2Array, y0: float, y1: float, closed := true) -> void:
+	for i in ring.size() if closed else ring.size() - 1:
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
 		map._solid(&"landmark", [Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y),
@@ -228,6 +239,24 @@ func _collide_proud(u0: float, u1: float, v: float, y0: float, y1: float) -> voi
 		var low_b := _collide_foot(b)
 		map._solid(&"landmark", [Vector3(a.x, low_a, a.y), Vector3(b.x, low_b, b.y), Vector3(b.x, y1, b.y),
 				Vector3(a.x, low_a, a.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)], _r2)
+
+
+## Car collision round a tall house on uneven ground: one wall from under the lowest ground along the ring
+## to 6 m over the highest. `_collide` runs straight between the ground at an edge's two ends, and where
+## that differs by metres (Arkadka's plaza, 7 m over the avenue) the wall passes over or under a car midway.
+func _collide_tall(ring: PackedVector2Array) -> void:
+	var low := INF
+	var high := -INF
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var n := maxi(1, ceili(a.distance_to(b) / 4.0))
+		for k in n:
+			var p := a.lerp(b, float(k) / n)
+			var y: float = map.terrain_height(p.x, p.y)
+			low = minf(low, y)
+			high = maxf(high, y)
+	_collide_span(ring, low - 1.0, high + 6.0)
 
 
 ## Car collision round something low (a bed, a table with its benches, a stone animal): up to `h` over the
@@ -1124,35 +1153,75 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##   dormers: metres between the dormers of a sloped street roof
 ##   party: colour for non-open, undressed faces under a pitched roof
 ##   facades: [{at: [x,z], ...}] matches a mapped edge within 0.85 m of its anchor:
-##       bays: [{at: fraction, width, from, to, depth, balcony}]: projecting flat window bays
-##       gable: {at, width, rise, run, windows, depth, color, rim, shape}; shape can be "triangle"
+##       bays: [{at: fraction, width, from, to, depth, balcony, bowed}]: projecting window bays,
+##       flat by default or bowed with three casements per storey
+##       gable: one crown or an array of crowns {at, width, rise, run, windows, depth, color, rim, shape, scrolled};
+##       shape can be "triangle"
 ##       arched and pediments index floors (-1 is top); flat_windows uses two planes per casement
 ##       win2: [floor indexes, half width, height, sill]; pair: windows per bay; rhythm: bay widths
 ##       rustication: [course spacing, height, groove color]; pilasters: {at: [fractions], width, base, top, depth, color}
-##       stacks: [{at, width, from, to, depth, color, slab, every, phase}]: balcony runs by floor
+##       stacks: [{at, width, from, to, depth, color, slab, every, phase}]: balcony runs by floor;
+##       recess uses the lean kit loggia with a shaded back and solid rail, stone: true the bracketed stone balcony
 ##       loggias: like stacks, with share, slab thickness and parapet height; relief offsets the storey wall
-##       shops: {widths: [relative widths], color, awning, arches, signs, span}: deep shop bays with signs;
-##           signs gives fascia colours by bay, with null using the default band; span is
-##           [start fraction, end fraction] with regular ground windows outside it.
-##       firewall: {color, stripes, above}: blind wall with pale flues rising above the eave
+##       panel_loggias: [{at, width, depth, color}] recessed columns through all the upper storeys
+##       stair: [face fraction, half width] for an independently lit stair window strip
+##       shops: {widths: [relative widths], color, awning, arches, signs, span, lettering}: deep shop bays with signs;
+##           signs goes by bay: text starting with "#" is a fascia colour, other text is a word from the sign
+##           atlas, null or "" keeps the default band; span is [start fraction, end fraction] with regular
+##           ground windows outside it.
+##       shops.shallow: continuous fascia with lit display windows and optional lit_letters by bay
+##       solid_base: skip the default retail ribbon where an attached pavilion fronts the wall
+##       shops mesh_signs: true uses luminous kit lettering in the building surface.
+##       firewall: {color, stripes, above, mural, patches}: blind wall with flues, painted polygons
+##           (face fractions) or render repairs
+##       lean: two-plane casements, with optional mullion; folds: [count, color, color] for metal panels
 ##       duct: shaft at a face fraction; band: [start fraction, end fraction, depth] for a window ribbon
+##       ribbon: [start fraction, end fraction, pane pitch] for a lean strip of glazing; give the
+##       adjacent punched bays separately in rhythm. stairs: [[face fraction, width]] for stair
+##       glazing in blind bays. night: a kit night profile for that face's upper glazing.
+##       shops.flush puts the lean kit shop band over a continuous plinth
+##       strip: [start fraction, end fraction, pane height, bay pitch]: window ribbon in place of the
+##       storey's bays; stair_strips: [[face fraction, half width]]: lit stair strips, bays make way
 ##       course_depth: projecting storey band; wall: paint override; ground_window: one at centre
-##       yard: [start fraction, end fraction] for upright windows; [] for a blank wall
+##       floor, ground: override storey and shop heights on the face; panes: single lit quads.
+##       yard: [start fraction, end fraction, glazing?] for upright windows; [] for a blank wall. glazing is
+##       "sash" (simple sash frames) or "bare" (panes without a frame)
+##       grooves: [course spacing, height, upper?]. Set upper to continue above the ground floor.
+##       gate: [half width, spring height] frames a gateway on this face.
+##       cornice_brackets: pitch in metres under the cornice. parapet: height above the eave.
+##       roof_panels: [[start, end, near, far, color]] in fractions of the eave and pitch.
+##       retail: ground-floor shop panes follow the retail clock, with the upper floors on their own profile.
+##       stair: [face fraction, half width]. Stacks may set curved: true for shallow curved
+##       iron balconies. A chamfer is a face and takes its own profile.
+##   night: kit lighting profile for the house; a facade can override it with its own night key.
 ##       panels: [[centre fraction, width, sill, height, color, arch?]] for doors and other
 ##           shallow face panels, measured from the building's foot; arch adds a rounded head.
+##       dress is window surround projection in m.
+##       hoods: {straight, triangular}, floor indexes for deep lintels and pediments on dressed windows.
+##       columns: {span: [left fraction, right fraction], count, radius, depth, color, round, drop}
+##       pediment: {at: fraction, width, rise, run, depth, rim, oculus}; run is the depth of its roof.
+##       shops.fixed uses widths once. shops.portals maps bay index to [half width, spring height, arched].
 ##   yard: true makes unmatched faces blank. upper_glass: cladding height on styled faces.
+##   curtain_wall: [bay pitch, sill above foot, head below eave, glass, spandrel] for a glazed face.
 ##   outline_step: simplification in metres; corners: [[x, z, tangent length]]; corner_rail: [x, z, reach]
+##       A fourth value "chamfer" clips a corner to one straight face rather than a rounded arc.
 ##   wrap: [drop, height, projection, color, repeat interval?]; setbacks: [[inset, height, glass or stone]]
 ##       A fourth entry [[x,z], ...] in a setback row moves only the edges at those anchors.
 ##   setback_min: minimum part height for setbacks. A cut can supply a wall colour and a front a look override.
 ##   attic: {rise, inset, step, width, height, color, rows, style, return, hip, all, sag, closed, well}.
 ##       Face dormers override attic; belt puts them on the eave. closed makes a solid round or gabled dormer.
+##   shop_band: false for a separately modelled foot. flat_width: 0 gives the kit separate panes.
+##   skin_use sets the occupancy of the punched skin on unmodeled sides.
+##       skip lists zero-based dormer positions to leave free for larger gables.
 ##       flat_windows uses the dormer face as the window frame, with a single pane.
 ##       well is a flat [x, z, ...] outline inside the ridge ring for a court recessed to eave height.
 ##       deck paints a flat ridge deck separately from the sloping roof faces.
 ##   roof_step: [[dx, dz], strip depth, strip rise, strip color]: a shallow lean-to on one
 ##       side of a roof, below the main deck at the surveyed ridge or the roof's attic.rise.
-##   rooflights: [{at: [x,z], groups: [count per group], width, length}]
+##       Dormers take at_fractions in place of step and style pavilion for a hipped cap.
+##       attic.finish: zinc seams, tile, or worn tile; finish_pitch: [width, course depth] in m.
+##       attic.slopes overrides the sloped edges by [{at: [x,z]}]. roof_parts: [{at, color, attic}] by volume.
+##   rooflights: [{at: [x,z], groups: [count per group], width, length, gap?}]
 ##   volume_looks: [{at: [x, z], roof: color, floor: metres}] overrides either or both
 ##       values on the mapped volume containing the point, after cuts.
 ##   rooftop: [[kind, x, z, half length, half depth, height, color?, cap color or heading?]].
@@ -1185,6 +1254,9 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       pavilion: {base, eaves, pane, color}; the mapped ring (including any corners) is glazed.
 ##       Villa floor 0 starts look.ground metres above grade, or 0.6 m up for flats at grade.
 ##       Floor ranges are inclusive; every and phase optionally stagger balcony rows.
+##       Solar rows append the panel count and use the kit's photovoltaic rack on a flat roof.
+##   night: the kit's room lighting profile for a street front.
+##       party_stack runs across the longest edge and has a projecting cap.
 ## Builds every part of a modern-flats site by `look`; `_g` is left at the site's ground.
 func _mf_site(site: Dictionary, look: Dictionary, build_part := Callable()) -> void:
 	var parts: Array = site["parts"]
@@ -1222,6 +1294,8 @@ func _mf_site(site: Dictionary, look: Dictionary, build_part := Callable()) -> v
 			else:
 				_mf_part(vol[0], g, y0, g + height, finish, vol_roof)
 		_collide(poly)
+		if foot < 0.5:
+			pocket_rings.append(poly)  # its notches and the slits to its neighbours are closed for a sliding car (PT-7)
 	_mode = M_STONE
 
 
@@ -1239,9 +1313,13 @@ func _mf_outline(part: Dictionary, look: Dictionary) -> PackedVector2Array:
 				continue
 			var a := p.move_toward(poly[posmod(i - 1, poly.size())], minf(float(row[2]), p.distance_to(poly[posmod(i - 1, poly.size())]) * 0.42))
 			var b := p.move_toward(poly[(i + 1) % poly.size()], minf(float(row[2]), p.distance_to(poly[(i + 1) % poly.size()]) * 0.42))
-			for j in 5:
-				var t := j * 0.25
-				ring.append(a.lerp(p, t).lerp(p.lerp(b, t), t))
+			if row.size() > 3 and row[3] == "chamfer":
+				ring.append(a)
+				ring.append(b)
+			else:
+				for j in 5:
+					var t := j * 0.25
+					ring.append(a.lerp(p, t).lerp(p.lerp(b, t), t))
 			found = true
 			break
 		if not found:
@@ -1321,7 +1399,8 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 			field = _mf_face(width, g, y0, top, face_look, style, bridged)
 			_mf_trimmings(width, g, top, face_look, bridged)
 		# Faces off the street carry no parts: the punched-window tower skin draws their floors.
-		_mode = M_STONE if style in ["full", "windows", "blank"] else M_SKIN + float(S_PUNCHED) / 16.0
+		_mode = M_STONE if style in ["full", "windows", "blank"] else skin_use(
+				S_PUNCHED, int(look.get("skin_use", Use.LEGACY)))
 		var base := y0 - (0.0 if bridged else 0.4)
 		if dressed and not bridged and face_look.has("base"):   # the ground floor's own stone
 			var stone_top := minf(g + float(face_look["base"][1]), top - 1.0)
@@ -1931,7 +2010,7 @@ func _mf_face(width: float, g: float, y0: float, top: float, look: Dictionary, s
 	if not gate.is_empty():
 		kit_gateway(mid, g, float(gate[1]), float(gate[0]), wall.darkened(0.12))
 		gate_top = g + float(gate[1]) + float(gate[0]) + 0.3
-	if not bridged and ground > 0.0 and width >= 8.0:
+	if not bridged and ground > 0.0 and width >= 8.0 and look.get("shop_band", true):
 		var spans: Array[Vector2] = [Vector2(0.3, width - 0.3)]
 		if not gate.is_empty():
 			spans = [Vector2(0.3, mid - float(gate[0]) - 0.6), Vector2(mid + float(gate[0]) + 0.6, width - 0.3)]
@@ -1954,7 +2033,7 @@ func _mf_face(width: float, g: float, y0: float, top: float, look: Dictionary, s
 			var hw := minf(1.5, width / cols.size() * 0.42)
 			_kbox(cols[c] - hw, cols[c] + hw, _face - 0.04, _face + 0.95, g + ground - 1.15, g + ground - 0.95, look["awning"])
 	var band := Vector2.ZERO
-	kit_flat(float(look["unit_w"]) * 0.67)
+	kit_flat(float(look.get("flat_width", float(look["unit_w"]) * 0.67)))
 	var bands: bool = look["bands"] and style != "windows" and width >= 6.0
 	var rail: Rail = look["rail"]
 	if style == "full" and look.has("panel") and floors > int(look["panel"][2]) + 1:

@@ -151,6 +151,7 @@ func install(ctx: GameCtx) -> bool:
 	colour = COLOUR
 	dark = Color("#1d2b24")
 	hours = HOURS
+	run_hours = HOURS
 	first_call = randf_range(FIRST_CALL.x, FIRST_CALL.y)
 	call_cool = CALL_COOL
 	rescue_calls = RescueCalls.HOLD
@@ -217,8 +218,9 @@ func _test_start(focus_at: Callable) -> void:
 
 func story_def() -> Dictionary:
 	return {"id": STORY, "pl": _w("name")[0], "en": _w("name")[1], "who": [HALINA, HALINA],
-			"hello": ["", ""], "closed": _w("closed"), "blurb": _w("blurb"), "at": Vector2.INF, "colour": colour, "hours": hours,
-			"days": [], "shown": open, "ready": open, "call": ring, "meet": func() -> bool: return false, "busy": busy, "idle": idle}
+			"hello": ["", ""], "closed": _w("closed"), "blurb": _w("blurb"), "at": Vector2.INF, "map_at": CLUB, "colour": colour, "hours": hours,
+			"days": [], "shown": open, "ready": open, "unlock": QuestBook.words.bind("unlock_heli_after_opening"),
+			"call": ring, "meet": func() -> bool: return false, "busy": busy, "idle": idle}
 
 
 ## The helicopter is the player's and the first minutes are over, as for Bartek's chapter.
@@ -364,6 +366,7 @@ func _begin() -> void:
 	_target.y = club_at.y + 9.0  # the arrow stands over the sofa, not in the street under the tower
 	if not bool(vehicle.call()[2]) and take_off.is_valid():
 		take_off.call()
+	_fly(0.0)
 	_log("to the club")
 	var t := _w("go")
 	hud.toast(str(t[0]), str(t[1]))
@@ -442,9 +445,10 @@ func _fly(dt: float) -> void:
 	if bool(v[2]):
 		sling.coach(dt, at, heli.vel, club_at + Vector3(0, Striker.TALL, 0))
 		cue = sling.cue_words(dialogue)
-	# Near him the one thing still missing takes the title's place, and stays while it is true.
-	status(Lang.pick(_w("title")[0], _w("title")[1]), "", _metres(d), hint if cue.is_empty() else cue, _hook_t / Sling.HOOK_HOLD, PICK_COLOUR,
-			"", {}, false, {"urgent": not cue.is_empty()})
+		# The roof can be straight ahead while the helicopter is still below its deck.
+		if d < LOOK_NEAR and at.y < club_at.y + Striker.TALL + 0.5:
+			cue = _w("hint_up")
+	flight_status(_w("title"), "", _metres(d), hint if cue.is_empty() else cue, _hook_t / Sling.HOOK_HOLD, PICK_COLOUR)
 
 
 ## The straps are on: straight up off the deck, and the clock runs. The helicopter is back at its cruise height
@@ -460,6 +464,7 @@ func _hook() -> void:
 	_beacon.pattern = Beacon.Pattern.SOLID
 	_beacon.recolour(COLOUR)
 	set_target(StadiumMatch.CENTRE, false, Vector3(pitch_at.x, _grass() + 0.05, pitch_at.z), DROP_R)
+	flight_status(_w("carrying"), clock_text(0.0), _metres(_flat(heli.global_position, pitch_at)), _w("hint_pitch"), 1.0)
 	Access.buzz(30, 0.4)
 	_log("hooked on")
 
@@ -491,18 +496,16 @@ func _carry(dt: float) -> void:
 			match_scene.act = StadiumMatch.Act.PLAY
 	hud.tick_clock(KICKOFF - sling.secs)
 	var hint := _w("hooked" if sling.secs < HOOKED_HINT else "hint_pitch")
-	if sling.lowering:
+	if sling.needs_reposition(pitch_at, DROP_R):
+		hint = QuestBook.words("flight_clear_load")
+	elif sling.lowering:
 		hint = _w("hint_lower" if sling.too_high(Sling.anchor_of(heli), pitch_at) else "hint_hold")
 	elif sling.swing == Sling.Swing.WILD:
 		hint = _w("hint_swing")
 	elif d < 90.0:
 		hint = _w("hint_ring")
 	var left := KICKOFF - sling.secs
-	var word := _w("until" if now == Entry.STARTS else "entry_%d" % now)
-	var title := "%s · %s" % [_oskar().to_upper(), Lang.pick(word[0], word[1])]
-	if sling.lowering and sling.too_high(Sling.anchor_of(heli), pitch_at):  # the hint goes after a while, this stays
-		title = Lang.pick(_w("lower")[0], _w("lower")[1])
-	status(title, clock_text(sling.secs), _metres(d), hint,
+	flight_status(_w("carrying"), clock_text(sling.secs), _metres(d), hint,
 			clampf(left / KICKOFF, 0.0, 1.0) if left > 0.0 else clampf(1.0 + left / BENCH, 0.0, 1.0), TINTS[now])
 	_chat(dt)
 
@@ -571,7 +574,7 @@ func _set_down() -> void:
 	sling.release()
 	heli.sling = 0.0
 	clear_target()
-	hide_status()
+	flight_status(_w("title"), "", "", _w("landed"))
 	if match_scene == null:
 		_kick_up()
 	_at = Vector3(sling.p.x, _grass(), sling.p.z)

@@ -75,6 +75,7 @@ var world_free: Callable = func() -> bool: return true
 ## A hold shared by automatic offers, including activities with their own world tests.
 var _automatic_hold: Callable
 var _road_taken: Callable
+var _drop_pin: Callable
 ## A reservation can own the status only when no activity owns the run.
 var abort_fallback: Callable
 ## (closing: Activity, air_ok: bool) -> String. Skips automatic-offer pacing for a player request.
@@ -88,6 +89,8 @@ var rang: Callable
 ## () -> bool, story_quests.gd `owes`: a story chapter just ended and its next chapter's friend has
 ## not called yet, so no activity rings by its own clock (`my_turn`; F 2026-12-03).
 var story_owed: Callable
+## Optional world gate for an automatic caller to participate in the offer slot.
+var caller_admitted: Callable
 ## (Activity) -> String: the due, exposed chapter this activity can re-ring for.
 var story_retry: Callable
 ## The opening receives the first automatic invitation. Manual side work still uses the start gate.
@@ -121,11 +124,12 @@ var _last: Activity = null
 var _holds := {}
 
 
-## `road_taken`: told as any run but the order's own starts (main.gd drops the GŁODNO pickup).
-func _init(automatic_hold := Callable(), fallback := Callable(), road_taken := Callable()) -> void:
+## `road_taken`: told as any run but the order's own starts (main.gd drops the GŁODNO pickup). `drop_pin`: main.gd's pin goes.
+func _init(automatic_hold := Callable(), fallback := Callable(), road_taken := Callable(), drop_pin := Callable()) -> void:
 	_automatic_hold = automatic_hold
 	abort_fallback = fallback
 	_road_taken = road_taken
+	_drop_pin = drop_pin
 
 
 ## The player is on the way to something they took: a food order until its tracked route is reached or expires, or an
@@ -147,6 +151,12 @@ func road_held(a: Activity) -> bool:
 	return awaited(a) != null
 
 
+## The map's pin went from `was` to `v`: whoever waits at a pinned start hears it.
+func pin_changed(was: Dictionary, v: Dictionary) -> void:
+	for a in list:
+		a.pin_changed(was, v)
+
+
 ## An activity joins: from now on it asks the director whether it may phone. `world`: its own
 ## test for everything outside the kit, when `world_free` does not fit it (the EV tow starts from
 ## the air, which `world_free` refuses).
@@ -159,6 +169,8 @@ func add(a: Activity, world := Callable()) -> void:
 	a.request_up = offering.bind(a)
 	a.order_holds_offers = automatic_offers_held.bind(a)
 	a.road_held = road_held.bind(a)
+	if _drop_pin.is_valid():
+		a.drop_pin = _drop_pin
 	a.calls_held = holds_calls.bind(a)
 	a.call_waiting = call_on_pill.bind(a)
 	a.rescue_busy = rescue_busy.bind(a)
@@ -282,6 +294,12 @@ func may_start(a: Activity, retry := false) -> bool:
 	return bool(world.call())
 
 
+## Passive challenges share offer protection without reserving the slot.
+func passive_admitted() -> bool:
+	return opening_settled() and not automatic_offers_held() and slot_blocker() == null \
+			and not offering() and bool(world_free.call())
+
+
 ## PT-72: the player-start gate returns the blocker for queue feedback, or "" when free.
 ## It shares the kit gate with `may_start` and uses the player world gate for manual starts.
 ## A chapter preview ignores only the activity whose result is closing. A chapter the player
@@ -364,7 +382,12 @@ func my_turn(a: Activity, retry_id := "") -> bool:
 ## The rescue line `a` is due: a friend's mission where more happens (quest_appeal.gd), not played yet and
 ## open now, rings in its place (F 2026-12-26). The kinds' order alone could not do it: 112's clock is a
 ## minute, the cow's seven to eleven, so the cow was never due when 112 was, and no player ever heard her call.
+## One friend's turn at a time: none while one already waits to ring so, nor right after one rang. Otherwise
+## each great mission took 112's turn after the other, a whole call gap each, and in 15 minutes of unanswered
+## calls the dispatcher never rang (nightly calls soak, 2026-12-28).
 func better_first(a: Activity) -> bool:
+	if (_last != null and _last.early_call) or list.any(func(o: Activity) -> bool: return o.came_forward):
+		return false
 	var due: Array[Activity] = []
 	for o in list:
 		if o != a and o.early_call and Appeal.stars(o.invite_id()) > Appeal.stars("call") and automatic_admitted(o):
@@ -443,6 +466,8 @@ func chapter_run() -> bool:
 
 
 func automatic_admitted(a: Activity) -> bool:
+	if caller_admitted.is_valid() and not bool(caller_admitted.call(a)):
+		return false
 	if not _opening_career() or (a != null and a == opening_caller):
 		return true
 	var settled := opening_settled()

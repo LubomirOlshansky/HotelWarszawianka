@@ -10,9 +10,9 @@ const FirstFlight := preload("res://scripts/first_flight.gd")
 const Heli := preload("res://scripts/heli.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Tajny := preload("res://scripts/tajny_klient.gd")
-const HeliVisitor := preload("res://scripts/heli_visitor.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Messages := preload("res://scripts/messages.gd")
 
 const INDEX := "res://map/index.res"
 const DT := 1.0 / 60.0
@@ -85,7 +85,6 @@ func _run() -> void:
 	_fly("two places taken", PALM_KERB, thumbs["hands off"], 2)
 	_held_thumb()
 	_chapter()
-	_visitor()
 	print("check_first_flight: %s" % ("OK" if _failed == 0 else "FAIL (%d)" % _failed))
 	quit(int(_failed > 0))
 
@@ -170,6 +169,11 @@ func _held_thumb() -> void:
 	_expect(flight.steered_s > 3.5 * DT, "a held thumb steered %.0f of 4 steps" % (flight.steered_s / DT))
 
 
+## The stub HUD with the message director Kebabulo's caption panel asks.
+class FlyHud extends Fakes.Hud:
+	var messages := Messages.new()
+
+
 ## The chapter with SZYBA only counted, its kerb on the real lanes.
 class Chapter extends "res://scripts/tajny_klient.gd":
 	var windows := 0
@@ -186,7 +190,7 @@ class Chapter extends "res://scripts/tajny_klient.gd":
 ## once each, there is no way out and no pads in the air, and SZYBA opens after the landing, the sticker won.
 func _chapter() -> void:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
-	var hud := Fakes.Hud.new()
+	var hud := FlyHud.new()
 	var dlg := Dialogue.new()
 	var car := Node3D.new()
 	var t := Chapter.new()
@@ -200,6 +204,10 @@ func _chapter() -> void:
 	t.dialogue_node = dlg
 	t.car = car
 	t.heli = _heli
+	var bubbles := preload("res://scripts/bubbles.gd").new()  # Kebabulo's lines go to his caption panel
+	bubbles.messages = hud.messages
+	hud.add_child(bubbles)
+	t.bubbles = bubbles
 	t.active = true
 	t._beacon = Tajny.Beacon.new()
 	t.add_child(t._beacon)
@@ -207,12 +215,18 @@ func _chapter() -> void:
 	var air := [false]
 	t.take_off = func() -> void:
 		_heli.place(Vector3(PALM_KERB.x, _map.ground_height(PALM_KERB.x, PALM_KERB.y) + 6.0, PALM_KERB.y), 0.0, Heli.CRUISE)
+		_heli.show()
 		air[0] = true
 	t.vehicle = func() -> Array: return [_heli.global_position, 0.0, air[0]]
 	_landed = false
 	t.phase = Tajny.Phase.RUN
-	t._go_home()
-	_expect(air[0] and t.stage == Tajny.Stage.FLIGHT, "the way home: the chapter takes off")
+	t.stage = Tajny.Stage.TASTE
+	_heli.hide()  # Main keeps the player's helicopter out of sight until take-off.
+	t._palm_done({"skipped": true})
+	_expect(not air[0] and not _heli.visible and not t._flight.flying()
+			and hud.button_words_en == PackedStringArray(["LET'S FLY!"]), "the helicopter stays out of sight until Kebabulo offers the flight")
+	hud.press(0)
+	_expect(air[0] and _heli.visible and t.stage == Tajny.Stage.FLIGHT, "the way home: the chapter takes off")
 	_expect(hud.guided and t.flies_to_target() and t.has_target() and not t._can_abort() and not t.load_words().is_empty(),
 			"in the air: no height pads, the arrow leads to Kemal's, no way out, HELI can't land it")
 	var said: Array[String] = []
@@ -222,9 +236,12 @@ func _chapter() -> void:
 		_heli.steer(Vector2.ZERO)
 		_heli._step(DT)
 		t._run_tick(DT)
-		if not hud.toasts.is_empty() and (said.is_empty() or said[-1] != str(hud.toasts[-1])):
-			said.append(str(hud.toasts[-1]))
-	_expect(said.size() == 4, "the flight says four things, each once: %s" % [said])
+		hud.messages.tick(DT, Messages.FREE)
+		bubbles._process(DT)
+		for line: String in [str(hud.toasts.back()) if not hud.toasts.is_empty() else "", bubbles.panel_line()]:
+			if line != "" and not line in said:
+				said.append(line)
+	_expect(said.size() == 5, "the flight says five things, each once: %s" % [said])
 	_expect(t.windows == 0, "SZYBA waits for the landing")
 	air[0] = false
 	for k in roundi(2.0 / DT):
@@ -239,47 +256,6 @@ func _chapter() -> void:
 	_expect(not hud.guided and not _heli.guide.is_valid(), "a chapter that ends in the air lets the helicopter go")
 	for n: Node in [t, car, dlg, hud]:
 		n.free()
-
-
-## Kebabulo's helicopter comes down ahead of the car (heli_visitor.gd): on open ground clear of the lanes and
-## the trees for its whole rotor, standing before a car at town pace is past it, never for a car that comes
-## another way, solid once down, and gone when it is left behind.
-func _visitor() -> void:
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
-	var pad := HeliVisitor.PAD
-	var rotor := Heli.HeliBody.BLADE_REACH
-	_expect(float(_map.top_height(pad.x, pad.y, rotor)) < float(_map.ground_height(pad.x, pad.y)) + 1.0, "visitor: open ground under it")
-	var tree := INF
-	var trees: Array = data["trees3d"]
-	for i in range(0, trees.size() - 5, 6):
-		tree = minf(tree, Vector2(trees[i], trees[i + 1]).distance_to(pad) - float(trees[i + 3]))
-	_expect(tree > rotor - 0.5, "visitor: the nearest crown %.1f m from its middle (rotor %.1f)" % [tree, rotor])
-	var graph := LaneGraph.new(data["graph"], _map)
-	var hit := graph.snap(pad, 30.0, Vector2.ZERO, false)
-	var lane := graph.point_at(int(hit[0]), float(hit[2]), graph.lane_offset(int(hit[0]), int(hit[1]))).distance_to(pad)
-	_expect(lane > rotor + 1.5, "visitor: the nearest lane's middle %.1f m from it" % lane)
-	var v := HeliVisitor.new()
-	root.add_child(v)
-	v.prepare(_map)
-	v.heli.set_physics_process(false)
-	_expect(v.heli.rich and not v.heli.visible, "visitor: built out of sight, in the body of few draw calls")
-	v.tick(pad + Vector2(100.0, 0.0), Vector2(0.0, -1.0), 0.0)
-	_expect(v.state == HeliVisitor.State.READY, "visitor: not for a car on Marszałkowska")
-	var ahead := HeliVisitor.ALONG
-	var back := 118.0
-	var t := 0.0
-	while v.state != HeliVisitor.State.STANDS and t < 30.0:
-		t += DT
-		v.tick(pad - ahead * back, ahead, 0.0)
-		back -= 11.0 * DT  # 40 km/h
-		if v.state == HeliVisitor.State.COMING:
-			v.heli._step(DT)
-	_expect(v.state == HeliVisitor.State.STANDS and back > 0.0 and v.heli.global_position.distance_to(
-			Vector3(pad.x, _map.ground_height(pad.x, pad.y), pad.y)) < 2.0, "visitor: down after %.1f s, the car still %.0f m away" % [t, back])
-	_expect(v.get_child_count() == 2, "visitor: a car can't drive through it")
-	v.tick(pad + ahead * 160.0, ahead, 0.0)
-	_expect(v.state == HeliVisitor.State.DONE and v.heli == null, "visitor: gone once left behind")
-	v.free()
 
 
 ## The furthest any point of `a` lies from the track `b` (m), by eye on one second steps.

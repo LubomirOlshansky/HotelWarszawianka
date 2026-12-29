@@ -338,6 +338,7 @@ func _make_race(map: WaterMap, hud: Fakes.Hud, v2 := false) -> Node:
 func _race(map: WaterMap, hud: Fakes.Hud) -> Node:
 	var race := _make_race(map, hud)
 	race.board()
+	_ok(not race.v2 and race.v2_states.is_empty() and not race.v2_camera(), "the classic race starts without the behind-boat camera")
 	var t := 0.0
 	var stuck_t := 0.0
 	var last_li := 0.0

@@ -121,6 +121,7 @@ func install(ctx: GameCtx) -> bool:
 	colour = COLOUR
 	dark = Color("#2b282d")
 	hours = HOURS
+	run_hours = HOURS
 	first_call = randf_range(FIRST_CALL.x, FIRST_CALL.y)
 	call_cool = CALL_COOL
 	rescue_calls = RescueCalls.HOLD
@@ -175,8 +176,9 @@ func _test_start(focus_at: Callable) -> void:
 
 func story_def() -> Dictionary:
 	return {"id": STORY, "pl": _w("name")[0], "en": _w("name")[1], "who": [PYZA, PYZA],
-			"hello": ["", ""], "closed": _w("closed"), "blurb": _w("blurb"), "at": Vector2.INF, "colour": colour, "hours": hours,
-			"days": [], "shown": open, "ready": open, "call": ring, "meet": func() -> bool: return false, "busy": busy, "idle": idle}
+			"hello": ["", ""], "closed": _w("closed"), "blurb": _w("blurb"), "at": Vector2.INF, "map_at": BEACH, "colour": colour, "hours": hours,
+			"days": [], "shown": open, "ready": open, "unlock": QuestBook.words.bind("unlock_heli_after_opening"),
+			"call": ring, "meet": func() -> bool: return false, "busy": busy, "idle": idle}
 
 
 ## The helicopter is the player's and the first minutes are over, as for Bartek's chapter.
@@ -293,6 +295,7 @@ func _begin() -> void:
 	_beacon.pattern = Beacon.Pattern.DASHED
 	_beacon.recolour(PICK_COLOUR)
 	set_target(BEACH, false, Vector3.INF, Sling.HOOK_R)
+	_fly(0.0)
 	if _flag in ["fly", "carry", "roof"]:
 		_off()
 	else:
@@ -305,6 +308,7 @@ func _off() -> void:
 		return
 	if not bool(vehicle.call()[2]) and take_off.is_valid():
 		take_off.call()
+	_fly(0.0)
 	_log("to the beach")
 
 
@@ -386,9 +390,7 @@ func _fly(dt: float) -> void:
 	if bool(v[2]):
 		sling.coach(dt, at, heli.vel, _cow_at + Vector3(0, Cow.TALL, 0))
 		cue = sling.cue_words(dialogue)
-	# Near her the one thing still missing takes the title's place, and stays while it is true.
-	status(Lang.pick(_w("title")[0], _w("title")[1]), "", _metres(d), hint if cue.is_empty() else cue, _hook_t / Sling.HOOK_HOLD, PICK_COLOUR,
-			"", {}, false, {"urgent": not cue.is_empty()})
+	flight_status(_w("title"), "", _metres(d), hint if cue.is_empty() else cue, _hook_t / Sling.HOOK_HOLD, PICK_COLOUR)
 
 
 ## The harness is on: up she goes, the helicopter back to its cruise height by itself.
@@ -403,6 +405,7 @@ func _hook() -> void:
 	_beacon.pattern = Beacon.Pattern.SOLID
 	_beacon.recolour(COLOUR)
 	set_target(ROOF, false, roof_at, DROP_R)
+	flight_status(_w("carrying"), "0:00", _metres(_flat(heli.global_position, roof_at)), _w("hint_roof"))
 	Access.buzz(30, 0.4)
 	_log("hooked on")
 
@@ -423,14 +426,18 @@ func _carry(dt: float) -> void:
 		_log("she is %s now (churn %.1f)" % [Mood.keys()[now], sling.churn])
 	# What the flight is about comes first, alone on the screen: she speaks after it.
 	var hint := _w("hint_roof")
-	if sling.lowering:
+	if sling.needs_reposition(roof_at, DROP_R):
+		hint = QuestBook.words("flight_clear_load")
+	elif sling.lowering:
 		hint = _w("hint_lower" if sling.too_high(Sling.anchor_of(heli), roof_at) else "hint_hold")
 	elif sling.swing == Sling.Swing.WILD:
 		hint = _w("hint_swing")
 	elif d < 90.0:
 		hint = _w("hint_ring")
 	var secs := int(sling.secs)
-	status("%s · %s" % [_mucka().to_upper(), Lang.pick(_w("mood_%d" % _mood)[0], _w("mood_%d" % _mood)[1])], "%d:%02d" % [secs / 60, secs % 60],
+	var mood := _w("mood_%d" % _mood)
+	var title := ["%s · %s" % [_mucka(), mood[0]], "%s · %s" % [_mucka(), mood[1]]]
+	flight_status(title, "%d:%02d" % [secs / 60, secs % 60],
 			_metres(d), hint, clampf(sling.churn / WILD_AT, 0.0, 1.0), TINTS[_mood])
 	_chat(dt)
 
@@ -481,7 +488,7 @@ func _set_down() -> void:
 	sling.release()
 	heli.sling = 0.0
 	clear_target()
-	hide_status()
+	flight_status(_w("title"), "", "", _w("landed"))
 	var p := pay(churn, secs)
 	var made := mood_of(churn)
 	_mood = made

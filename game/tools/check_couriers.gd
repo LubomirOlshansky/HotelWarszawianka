@@ -328,6 +328,9 @@ func _drive_at(life: Node3D, dlg: Fakes.Dialogue, graph: LaneGraph) -> void:
 				graph.e_lanes[e], graph.e_lw[e], graph.e_bridge[e], q.x, q.y, graph.snap(q, 1.2)])
 	life.set("_pedzik_t", -INF)
 	life.t = 5000.0
+	var reactions := [0]
+	var hear := func(): reactions[0] += 1
+	life.person_disturbed.connect(hear)
 	var sw0: int = life.pedzik_swerves
 	var hop0: int = life.pedzik_hops
 	var over := 0
@@ -352,6 +355,8 @@ func _drive_at(life: Node3D, dlg: Fakes.Dialogue, graph: LaneGraph) -> void:
 		max_off = maxf(max_off, float(target.off))
 		car2 += vel * CityLife.MOVE_TICK
 	var per_step := float(Time.get_ticks_usec() - t0) / maxf(steps, 1.0)
+	life.person_disturbed.disconnect(hear)
+	_expect(reactions[0] > 0, "actual courier dodge reaches the safety observer")
 	var dodged: int = life.pedzik_swerves - sw0 + life.pedzik_hops - hop0
 	var want := CityLife.DODGE_SWERVE if room else CityLife.DODGE_HOP
 	_expect(kind == want and (life.pedzik_swerves - sw0 if room else life.pedzik_hops - hop0) >= 1,

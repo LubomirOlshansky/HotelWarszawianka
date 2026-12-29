@@ -54,6 +54,8 @@ const Settings := preload("res://scripts/settings.gd")
 const First10 := preload("res://scripts/first10.gd")
 const LessonSteps := preload("res://scripts/lesson_steps.gd")
 const Activities := preload("res://scripts/activities.gd")
+const ClosedRace := preload("res://scripts/closed_race.gd")
+const Rally := preload("res://scripts/rally.gd")
 const Title := preload("res://scripts/title.gd")
 const Fakes := preload("res://tools/fakes.gd")
 var _scratch_dir := "res://.godot/check-save-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
@@ -364,6 +366,16 @@ func _round_trip() -> void:
 	w.set_run_origin("padel", 12, 7)
 	w.set_run_origin("chairs", 10, 9)
 	w.set_meet_rematch(50, true)
+	w.keep_set("street_pb_v1", {"Tamka":{"ms":16230,"cm":16282}})
+	w.keep_set("radar_pb_v1", {"tamka_e":48})
+	w.keep_set(ClosedRace.KOSZYKI_DRIVEN, true)
+	var rally := Rally.new()
+	rally._course_id = "karowa"
+	rally.wallet = w
+	rally._keep_best(78.1)
+	rally._from_above = true
+	rally._keep_best(82.4)
+	rally.free()
 	w.set_meet_night(3, 2, 160)
 	w.districts = {"powisle": 20261031, "srodmiescie": 20261030}
 	w.syrenki = {"s01": 20261031}
@@ -389,6 +401,14 @@ func _round_trip() -> void:
 	var b := Wallet.new()
 	b.path = _scratch
 	b.load_save()
+	_expect(b.keep.get("street_pb_v1") == {"Tamka":{"ms":16230,"cm":16282}} and b.keep.get("radar_pb_v1") == {"tamka_e":48}, "road records round-trip")
+	_expect(b.keep.get(ClosedRace.KOSZYKI_DRIVEN) == true, "Koszyki's first finish survives a restart")
+	var reopened := Rally.new()
+	reopened._course_id = "karowa"
+	reopened.wallet = b
+	_expect(is_equal_approx(reopened.best(false), 78.1) and is_equal_approx(reopened.best(true), 82.4)
+			and reopened.idle(), "Karowa reopens with both records and no active run")
+	reopened.free()
 	_expect(b.meet_rematch() == {"stake": 50, "earned": true}, "a rematch stake survives a restart")
 	_expect(b.meet_night() == {"tier": 3, "place": 2, "stake": 160}, "a paid race's tier, place and stake survive a restart")
 	_expect(b.run_origin("padel") == {"origin_launch": 12, "origin_run": 7} and b.run_origin("tajny").is_empty(),
@@ -818,6 +838,7 @@ func _newer() -> void:
 	cfg.set_value("intro", "tajny_no", 1)
 	cfg.set_value("intro", "janusz_retry", 1)
 	cfg.set_value("keep", "run_origin", {"padel": {"launch": 4, "run": 3}})
+	cfg.set_value("keep", "radar_pb_v1", {"tamka_e":48})
 	cfg.save(_scratch_new)
 	var before := FileAccess.get_file_as_string(_scratch_new)
 	var w := Wallet.new()
@@ -830,6 +851,8 @@ func _newer() -> void:
 	var notes: Dictionary = main.get_script_constant_map().get("SAVE_NOTES", {})
 	_expect(notes.has(w.load_note) and str(notes[w.load_note][3]).contains("will not be saved"),
 			"a newer save supplies the player with a read-only session warning")
+	_expect(w.keep.get("radar_pb_v1") == {"tamka_e":48}, "a road PB is readable in a newer save")
+	w.keep_set("radar_pb_v1", {"tamka_e":56})
 	w.pay(100, 1, "kebab")
 	_expect(FileAccess.get_file_as_string(_scratch_new) == before, "a newer save was overwritten")
 	_expect(not FileAccess.file_exists(w.backup_path(Wallet.VERSION + 1)), "a newer save got a backup")
@@ -842,6 +865,7 @@ func _nosave() -> void:
 	w.path = _scratch_off
 	w.load_save()
 	w.district = "praga"
+	w.keep_set("radar_pb_v1", {"tamka_e":48})
 	w.pay(50, 2, "race")
 	w.find_egg("palma", 20261031)
 	w.districts["praga"] = 20261031
@@ -996,14 +1020,19 @@ func _resume() -> void:
 	c.path = _scratch
 	c.load_save()
 	_expect(c.zl == 40 and c.has_progress() and c.intro.has(LessonSteps.STEP_KEY), "before the new game: %s" % c.summary())
+	c.keep_set("street_pb_v1", {"Tamka":{"ms":15000,"cm":15000}})
+	c.keep_set("radar_pb_v1", {"tamka_e":42})
+	before = FileAccess.get_file_as_string(_scratch)
 	_expect(c.start_over(), "start_over refused")
 	_expect(FileAccess.get_file_as_string(c.previous_path()) == before, "the old save not kept as %s" % c.previous_path())
 	_expect(c.zl == 0 and not c.has_progress(), "start_over left %s" % c.summary())
 	var d := Wallet.new()
 	d.path = _scratch
 	d.load_save()
-	_expect(d.zl == 0 and d.resume_spot().is_empty() and d.jobs.is_empty() and d.intro.is_empty(),
-			"after a new game the file has %s" % d.summary())
+	_expect(not d.keep.has("street_pb_v1") and not d.keep.has("radar_pb_v1"), "New Game clears old road records")
+	_expect(d.zl == 0 and d.resume_spot().is_empty() and d.jobs.is_empty() and not d.has_progress()
+			and d.intro.get(Wallet.DELIVERY_CHOICE_KEY) == First10.DeliveryPick.WAITING,
+			"a new game arms the first-delivery choice and keeps no old progress: %s" % d.summary())
 	c.free()
 	d.free()
 	# A newer build's file: never wiped.

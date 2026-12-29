@@ -29,6 +29,7 @@ extends SceneTree
 ## Run, one part at a time (each about four minutes, so CI runs them side by side):
 ##   godot --headless --path game --fixed-fps 30 --script res://tools/check_offer_pairs.gd
 ##       -- --nosave --notitle --prebuilt --pairs-part=runs|moments [--pairs-row=NAME] [--pairs-log]
+## Use `--pairs-part=starts` to exercise only the reserved bus, counter and rival arrivals.
 
 const Activity := preload("res://scripts/activity.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
@@ -40,8 +41,12 @@ const Tapczan := preload("res://scripts/tapczan.gd")
 const TajnyKlient := preload("res://scripts/tajny_klient.gd")
 const ClosedRace := preload("res://scripts/closed_race.gd")
 const BusTour := preload("res://scripts/bus_tour.gd")
+const BoarRush := preload("res://scripts/boar_rush.gd")
+const StartCircle := preload("res://scripts/start_circle.gd")
+const QuestLines := preload("res://scripts/quest_lines.gd")
 const Napkin := preload("res://scripts/napkin.gd")
 const PlayNow := preload("res://scripts/play_now.gd")
+const PlayStart := preload("res://scripts/play_start.gd")
 
 const START_FRAMES := 9000
 ## A clock set this far (s) does not come due during the check.
@@ -51,7 +56,9 @@ const REFUSED := ["Nie teraz: najpierw skończ to, co trwa", "Not now: finish wh
 const COUNTDOWNS := ["_next_call", "call_in", "_call_in", "_offer_in", "tease_in"]
 ## The activities with no call of their own: they start from a place in the street, by the owed call
 ## or by a rival's approach, all columns of their own.
-const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour", "boar_rush", "toilets", "night", "river"]
+const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race", "rally", "bus_tour", "boar_rush", "toilets", "night", "river", "way"]
+## The way to a place taken with START on the map (taken_way.gd) holds the others back and never runs: check_quest_lines.gd has it.
+const NEVER_RUNS := ["way"]
 ## Frames a caller or a place is given in the first row; the other rows wait as long as it took there.
 const PATIENCE := 240
 const MARGIN := 10
@@ -66,7 +73,7 @@ var fails := 0
 var cells := 0
 var log_on := false
 var only := ""
-## "runs", "moments" or both when empty.
+## "runs", "moments", "starts" for the focused regressions, or both matrices when empty.
 var part := ""
 var home := Transform3D.IDENTITY
 var columns := {}
@@ -115,6 +122,21 @@ func _run() -> void:
 	g.wallet.zl = 100000
 	await _clear()
 	await _frames(30)
+	if part != "moments":
+		await _reserved_starts()
+	if part != "starts":
+		await _matrix()
+	print("offer_pairs: %d cells" % cells)
+	print("offer_pairs: OK" if fails == 0 else "offer_pairs: %d FAILED" % fails)
+	# The last scene still plays (a chase's sounds and cards): let it go before the engine does.
+	columns.clear()
+	buttons.clear()
+	g.queue_free()
+	await _frames(SETTLE)
+	quit(0 if fails == 0 else 1)
+
+
+func _matrix() -> void:
 	await _control()
 	buttons = _buttons()
 	if part != "moments":
@@ -127,17 +149,97 @@ func _run() -> void:
 		await _play_end_card()
 		await _play_seen()
 		await _play_past_prompt()
+		await _play_story_arrival()
+		await _play_chairs_arrival()
+		await _taken_ways()
 		await _rows()
 	if part != "runs":
 		await _moments()
-	print("offer_pairs: %d cells" % cells)
-	print("offer_pairs: OK" if fails == 0 else "offer_pairs: %d FAILED" % fails)
-	# The last scene still plays (a chase's sounds and cards): let it go before the engine does.
-	columns.clear()
-	buttons.clear()
-	g.queue_free()
-	await _frames(SETTLE)
-	quit(0 if fails == 0 else 1)
+
+
+func _reserved_starts() -> void:
+	_career("")
+	var index := -1
+	for i in g.jobs._stands.size():
+		if g.jobs.stand_open(i) and i != g.jobs.pinned:
+			index = i
+			break
+	if index < 0:
+		_fail("reserved starts", "no ordinary kebab stand")
+		return
+	var counter: Dictionary = g.jobs.stand_entry(index)
+	var stand: Dictionary = g.jobs._stands[index]
+	var rescue: Activity = g.missions
+	cells += 1
+	g.phone.open()
+	_take("ogorek")
+	if not g.quest_pin.get("tour", false):
+		_fail("booked bus", "OGÓREK did not pin a tour")
+	else:
+		_pacing_open()
+		acts._foreground = acts.RESCUE_FOREGROUND
+		rescue._call_in = 0.05
+		rescue._idle_tick(0.1)
+		if rescue._call_in != 0.05 or rescue.phase != Activity.Phase.IDLE:
+			_fail("booked bus", "Dispatch 112 advanced its countdown on the way to the bus")
+		if rescue.phase == Activity.Phase.RING:
+			rescue.close()
+		rescue._call_in = NEVER
+		_put_at(counter["at"])
+		stand["cool"] = false
+		g.jobs._look_for_work()
+		if not g.jobs.idle() or not g.quest_pin.get("tour", false):
+			_fail("booked bus", "a kebab stand interrupted the booking")
+		else:
+			var bus := g.phone._bus_tours() as BusTour
+			_put_at(g.quest_pin["at"])
+			bus._spot_poll = 0.0
+			bus._idle_tick(0.25)
+			if not bus.busy() or not g.quest_pin.is_empty():
+				_fail("booked bus", "the reserved bus did not use its pin and start")
+	await _clear()
+	g.tracking._boarding_ms = 0  # the grace period at the bus has passed
+	_pacing_open()
+	rescue._call_in = 0.05
+	rescue._idle_tick(0.1)
+	if rescue.phase != Activity.Phase.RING:
+		_fail("booked bus", "Dispatch 112 did not resume after the reservation")
+	rescue.close()
+	rescue._call_in = NEVER
+
+	cells += 1
+	_put_at(counter["at"])
+	stand["cool"] = false
+	g.jobs._look_for_work()
+	if not hud.card_is(g.jobs):
+		_fail("declined counter", "the free stand did not offer an order")
+	else:
+		hud.press_card(1)
+		if not stand["cool"] or not g.jobs.idle():
+			_fail("declined counter", "declining the order did not cool the stand")
+		PlayStart.go(g, {"id": counter["id"], "place": counter})
+		g.jobs._look_for_work()
+		if not hud.card_is(g.jobs):
+			_fail("declined counter", "START did not reopen the order with the car still there")
+	await _clear()
+
+	cells += 1
+	_career("")
+	g._call_rival_out(0)
+	if not _rival_waits():
+		_fail("called-out race", "the rival did not reserve a ring")
+	else:
+		_chase()
+		var at: Vector3 = g.rivals._out_pos
+		_put(Transform3D(home.basis, at))
+		g.rivals._out_tick(0.1)
+		if not g.police.chasing() or not _rival_waits():
+			_fail("called-out race", "the reserved race started during a chase")
+		g.police._end("shift")
+		g.rivals._out_tick(0.1)
+		if not g.rivals.racing():
+			_fail("called-out race", "the reserved race did not start once the chase cleared")
+	await _clear()
 
 
 func _fail(where: String, what: String) -> void:
@@ -210,7 +312,7 @@ func _pacing_shut() -> void:
 
 ## The buttons of the starts that stand in the street, whose press opens the offer.
 func _start_buttons() -> Array:
-	var out := [ChairRace.PILL, Tapczan.PILL, BusTour.PILL]
+	var out := [ChairRace.PILL, Tapczan.PILL, BusTour.PILL, BoarRush.PILL]
 	for a: Activity in acts.list:
 		if a is ClosedRace:
 			out.append(a.spot_pill)
@@ -363,13 +465,15 @@ func _places() -> Dictionary:
 	if g.jobs.roundup != null:  # parked: not in the game unless its flag is on
 		g.jobs.roundup.force = true
 		out["round-up depot"] = {"is": g.jobs.roundup.tag, "at": _flat(g.jobs.roundup.depots[0]["at"])}
-	out["pub door"] = {"is": Tapczan.PILL, "at": Tapczan.ring_point()}
-	out["chairs door"] = {"is": ChairRace.PILL, "at": ChairRace.RING}
-	g.settings.race_spots = true  # DEV's switch: a player does not meet it yet
+	# A start circle asks by itself when the car drives in (start_circle.gd).
+	out["pub door"] = _circle("tapczan", Tapczan.ring_point())
+	out["chairs door"] = _circle("chairs", ChairRace.RING)
 	for a: Activity in g.activities.list:
 		if a is ClosedRace:  # the street race and what extends it: the rally stage (rally.gd)
-			out["street start of " + a.tag] = {"is": a.spot_pill, "at": a._spots[0]["at"]}
-	out["tour bus stop"] = {"is": BusTour.PILL, "at": g.activities.list.filter(func(a: Activity) -> bool: return a is BusTour)[0].tours[0]["at"]}
+			out["street start of " + a.tag] = _circle(a.tag, a._spots[0]["at"])
+		elif a is BoarRush:
+			out["boar trailer's circle"] = _circle(a.tag, a._start_at())
+	out["tour bus stop"] = _circle("bus_tour", g.activities.list.filter(func(a: Activity) -> bool: return a is BusTour)[0].tours[0]["at"])
 	out["shisha spot"] = {"is": "shisha", "at": _flat(g.shisha.spot), "due": func() -> void: g.shisha._spot_armed = true}
 	out["rival ahead"] = {"is": "rival prompt", "due": _rival_near}
 	# A button the player presses, so a food order on its way does not hold it (main.gd `_free_block`).
@@ -383,6 +487,39 @@ func _places() -> Dictionary:
 
 func _flat(p: Vector3) -> Vector2:
 	return Vector2(p.x, p.z)
+
+
+## The start circle at `at` of the activity `tag`. Its due: the car comes from the street and the circle was not turned
+## down lately (this check puts the car straight into it, again and again).
+func _circle(tag: String, at: Vector2) -> Dictionary:
+	var starts: RefCounted = g._ctx.starts
+	return {"is": tag, "at": at, "asks": true, "due": func() -> void:
+		starts._places.erase(at)
+		starts._place(at, Vector2.INF)}
+
+
+## The circles of the street's starts are 8 m wide: a car that stands in one stands in no other.
+func _circles_apart() -> void:
+	var spots := {"pub door": Tapczan.ring_point(), "chairs door": ChairRace.RING}
+	for a: Activity in g.activities.list:
+		if a is ClosedRace:
+			for s: Dictionary in a._spots:
+				spots["%s %s" % [a.tag, s["id"]]] = s["at"]
+		elif a is BusTour:
+			for t: Dictionary in a.tours:
+				spots["bus %s" % t["id"]] = t["at"]
+		elif a is BoarRush:
+			spots["boar round-up"] = a._start_at()
+	for a: String in spots:
+		for b: String in spots:
+			var d := (spots[a] as Vector2).distance_to(spots[b])
+			if a < b and d < 2.0 * StartCircle.R:
+				_fail("%s, %s" % [a, b], "their start circles overlap: %.1f m apart" % d)
+	# Its pin stays on the map up to the start, or a choice could not be taken back in front of the circle.
+	for a: Activity in g.activities.list:
+		for e: Dictionary in a.quest_entries() if a.has_method("quest_entries") else []:
+			if (e["at"] as Vector2) in spots.values() and not str(e["group"]) in QuestLines.STARTS:
+				_fail(str(e["id"]), "a start circle whose group is not in quest_lines.gd STARTS")
 
 
 ## A rival drives up beside the car.
@@ -403,6 +540,7 @@ func _rival_near() -> void:
 
 func _control() -> void:
 	columns = _clocks().merged(_places())
+	_circles_apart()
 	for name: String in columns:
 		var c: Dictionary = columns[name]
 		_set_up(c)
@@ -557,6 +695,50 @@ func _play_now() -> void:
 				await _play_start(id, next, true)
 
 
+## START on a mission with a start circle: other offers wait on the way (taken_way.gd), and at the circle it begins. The
+## maps' focus that comes with the wait hid the circle itself (2026-12-27).
+func _taken_ways() -> void:
+	var places := {}
+	for next: String in ["", "padel"]:
+		_career(next)
+		var entries := _pool().map(func(o: Dictionary) -> Dictionary: return o["place"])
+		for a: Activity in acts.list:
+			entries.append_array(a.quest_entries() if a.has_method("quest_entries") else [])
+		for e: Dictionary in entries:
+			# A friend waits at the next chapter's start only.
+			if str(e.get("group", "")) in QuestLines.STARTS and not places.has(e["group"]) and (e["group"] != "story" or str(e["id"]) == "start_" + next):
+				places[e["group"]] = [e, next]
+	for group: String in places:
+		if only != "" and not group.contains(only):
+			continue
+		cells += 1
+		var e: Dictionary = places[group][0]
+		_career(places[group][1])
+		_pacing_open()
+		var at: Vector2 = e["at"]
+		_put_at(at + Vector2(StartCircle.GONE + 40.0, 0.0))
+		PlayStart.go(g, {"id": e["id"], "place": e})
+		await _frames(MARGIN)
+		if not acts.automatic_offers_held() or not hud.quest_on.call():
+			_fail("the way to %s" % group, "other offers don't wait (%s)" % _why())
+		_put_at(at + Vector2(StartCircle.R + 6.0, 0.0))
+		await _frames(SETTLE)
+		_put_at(at)
+		var n := 0
+		while _on().is_empty() and n < PATIENCE:
+			await process_frame
+			n += 1
+		if _on().is_empty():
+			_fail("the way to %s" % group, "at its circle nothing begins (%s)" % _why())
+		elif group in QuestLines.FARE_STARTS and not hud.card_is(g.trend_job):
+			_fail("the way to %s" % group, "the chosen roadside request did not open (%s)" % _why())
+		elif not g.quest_pin.is_empty():
+			_fail("the way to %s" % group, "it began and the pin stays (%s, %s)" % [", ".join(_on()), g.quest_pin])
+		else:
+			print("the way to %s: %s" % [group, ", ".join(_on())])
+		await _clear()
+
+
 ## A given-up order's end card is still up: PLAY NOW waits for its OK, or its START would be refused.
 func _play_end_card() -> void:
 	cells += 1
@@ -566,6 +748,7 @@ func _play_end_card() -> void:
 		if str(x["id"]) == "job_kebab":
 			g._open_full_map()
 			fm._play_start(x)
+			_put_at(x["at"])  # and the player has driven there
 	var n := 0
 	while not acts.job_on() and n < PATIENCE:
 		await process_frame
@@ -585,7 +768,7 @@ func _play_end_card() -> void:
 	fm.close()
 
 
-## The statistics hear "shown" once an opening, on the map's very first list and when folded strips are opened, and
+## The statistics hear "shown" once an opening, on the map's very first list and when the folded bar is opened, and
 ## before any START.
 func _play_seen() -> void:
 	cells += 1
@@ -611,7 +794,7 @@ func _play_seen() -> void:
 	for i in 2:
 		fm._play.fold(false)
 		await process_frame
-		_expect_seen(shown.call(), 1, "its strips opened, time %d" % (i + 1))
+		_expect_seen(shown.call(), 1, "its bar opened, time %d" % (i + 1))
 		fm._play.fold(true)
 	fm._play.fold(false)
 	fm.close()
@@ -624,7 +807,7 @@ func _expect_seen(got: int, want: int, how: String) -> void:
 		_fail("PLAY NOW in the statistics", "%s: shown %d times, want %d" % [how, got, want])
 
 
-## A street rival's challenge that nobody answered is up: START on another race begins that race.
+## A street rival's challenge that nobody answered is up: START on another race still calls its rival into the ring.
 func _play_past_prompt() -> void:
 	cells += 1
 	_career("")
@@ -639,13 +822,16 @@ func _play_past_prompt() -> void:
 	g.rivals.rival = 0
 	g.rivals.state = Rivals.State.PROMPT
 	hud.full_map._play_start(race)
-	var n := 0
-	while not g.rivals.racing() and n < PATIENCE:
-		await process_frame
-		n += 1
-	if not g.rivals.racing():
-		_fail("PLAY NOW over a street rival's prompt", "START does not begin the race (%s)" % _why())
+	if not _rival_waits():
+		_fail("PLAY NOW over a street rival's prompt", "START does not show the way to the race (%s)" % _why())
+	g.quest_pin = {}
+	g.rivals.end_call_out()
 	await _clear()
+
+
+## The rival called out stands in the ring and the pin leads there.
+func _rival_waits() -> bool:
+	return g.rivals.called_out >= 0 and not g.rivals.racing() and str(g.quest_pin.get("id", "")) == "rival"
 
 
 func _pool() -> Array[Dictionary]:
@@ -654,6 +840,92 @@ func _pool() -> Array[Dictionary]:
 	var out := PlayNow._pool(fm.tabs, fm.car)
 	fm.close()
 	return out
+
+
+func _play_story_arrival() -> void:
+	var def: Dictionary = g.stories.defs[g.stories.find("padel")]
+	var at: Vector2 = def["at"]
+	var away := at + Vector2(0, 50)
+	for replaying: bool in [false, true]:
+		cells += 1
+		_career("" if replaying else "padel")
+		_pacing_shut()
+		g.stories.step()  # settle the previous run's greeting state while the car is still away
+		var offer := {}
+		for o: Dictionary in _pool():
+			if o["id"] == "arc_padel":
+				offer = o
+		var where := "START replay on arrival" if replaying else "START after a decline"
+		if offer.is_empty() or (offer["place"] as Dictionary).is_empty():
+			_fail(where, "no Padel poster with a place")
+			continue
+		_put_at(at)
+		g.stories.step()
+		if replaying:
+			if g.stories.talking():
+				_fail(where, "the finished chapter greeted without START")
+			await _clear()
+			for cancel: bool in [true, false]:
+				g._open_full_map()
+				hud.full_map._play_start(offer)
+				g._open_full_map()
+				if cancel:
+					hud.full_map._untrack()
+				else:
+					hud.full_map._pin(offer["place"])
+				hud.full_map.close()
+				_put_at(at)
+				g.stories.step()
+				if g.stories.talking():
+					_fail(where, "the finished chapter greeted after its START pin was dropped or replaced")
+				await _clear()
+			_put_at(away)
+		else:
+			if not hud.card_is(g.stories):
+				_fail(where, "no first greeting to decline (%s)" % _why())
+				await _clear()
+				continue
+			hud.press_card(1)
+		g._open_full_map()
+		hud.full_map._play_start(offer)
+		if replaying:
+			_put_at(at)
+		g._show_target()
+		g.stories.step()
+		if not hud.card_is(g.stories) or g.stories.defs[g.stories.greeting]["id"] != "padel":
+			_fail(where, "Padel's friend did not greet (%s)" % _why())
+		elif replaying:
+			hud.press_card(0)
+			if acts.current() != g.trend_job or not g.trend_job.replay_run:
+				_fail(where, "accepting the greeting did not start a replay (%s)" % _why())
+			else:
+				print("offer_pairs: START on arrival starts the chosen replay")
+		else:
+			print("offer_pairs: START after a decline greets while the car is still there")
+		await _clear()
+
+
+## Aga and the staff-door circle share the same point. The chapter's poster gives the greeting even if the door looks first.
+func _play_chairs_arrival() -> void:
+	_career("chairs")
+	var offer := {}
+	for o: Dictionary in _pool():
+		if o["id"] == "arc_chairs":
+			offer = o
+	var at: Vector2 = offer.get("at", Vector2.INF)
+	cells += 1
+	if at == Vector2.INF:
+		_fail("START on the chair chapter", "no chapter poster with a place")
+		return
+	_put_at(at + Vector2(0.0, 55.0))
+	g._open_full_map()
+	hud.full_map._play_start(offer)
+	_put_at(at)
+	g.chairs._door_tick(1.0)
+	g.stories.step()
+	if _on() != PackedStringArray(["chairs walks up"]) or not g.quest_pin.is_empty():
+		_fail("START on the chair chapter", "its friend did not use the pin alone (%s)" % _why())
+	await _clear()
 
 
 func _play_start(id: String, next: String, from_air: bool, janusz := false) -> void:
@@ -673,10 +945,45 @@ func _play_start(id: String, next: String, from_air: bool, janusz := false) -> v
 		_fail(where, "it is not on offer any more (%s)" % _why())
 		return
 	g._open_full_map()
+	var stood: Vector3 = g.car.global_position
 	hud.full_map._play_start(o)
 	if hud.full_map_open():
 		_fail(where, "the map stayed open (%s)" % _why())
 		hud.full_map.close()
+	# One with a place: the way there, and the car stays where it is (START once set it down among the pub's terrace
+	# tables; F 2026-12-27). What begins at the place is the other columns' matter.
+	if not (o["place"] as Dictionary).is_empty():
+		if _flat(g.car.global_position).distance_to(_flat(stood)) > 1.0 or g.flying != from_air:
+			_fail(where, "START moved the player instead of showing the way (%s to %s)" % [stood, g.car.global_position])
+		elif str(g.quest_pin.get("id", "")) != str(o["place"]["id"]):
+			_fail(where, "START shows no way to it (the pin: %s, %s)" % [g.quest_pin.get("id", "none"), _why()])
+		elif g.rivals.first_waiting():
+			_fail(where, "Janusz still holds the road")
+		if id == "job_boar_rush" and not from_air:
+			await _frames(2)
+			var fm: Control = hud.full_map
+			var ppm: float = fm.ppm
+			fm.ppm = fm.pt  # zoom close enough to separate the pin from the road's endpoint
+			var road: PackedVector2Array = fm._route_to(fm.to_screen(o["at"]))
+			fm.ppm = ppm
+			if hud.markers.target() != o["at"] or g.target_route.road_m <= 0.0 or road.is_empty():
+				_fail(where, "the full map has no road route for the boar pin (%s)" % _why())
+			else:
+				print("offer_pairs: boar START publishes its mission pin and road route")
+		g.quest_pin = {}
+		await _clear()
+		return
+	if id.begins_with("rival_"):  # the way to the ring too: the race begins there, not under the car
+		if not _rival_waits():
+			_fail(where, "START shows no way to the race (%s)" % _why())
+		elif not from_air and _flat(g.car.global_position).distance_to(_flat(stood)) > 1.0:
+			_fail(where, "START moved the car instead of showing the way to the race")
+		elif g.flying or g.rivals.first_waiting():
+			_fail(where, "still in the air, or Janusz still holds the road")
+		g.quest_pin = {}
+		g.rivals.end_call_out()
+		await _clear()
+		return
 	var n := 0
 	while _on().is_empty() and n < PATIENCE:
 		await process_frame
@@ -688,8 +995,6 @@ func _play_start(id: String, next: String, from_air: bool, janusz := false) -> v
 		_fail(where, "START made the phone ring instead of opening the offer")
 	elif from_air and g.flying:
 		_fail(where, "still in the air")
-	elif id.begins_with("rival_") and not g.rivals.racing():  # the other races begin at their own place
-		_fail(where, "START sent the player to look for the rival instead of starting the race (%s)" % [now])
 	elif g.rivals.first_waiting():
 		_fail(where, "Janusz still holds the road")
 	elif log_on:
@@ -745,7 +1050,7 @@ func _rows() -> void:
 		if g._free_block(true, true) != "" or not _on().is_empty() or not hud.visible:
 			_fail(name, "over, and something still holds the next start: %s" % _why())
 	for a: Activity in acts.list:
-		if only == "" and not ran.has(a):
+		if only == "" and not ran.has(a) and not NEVER_RUNS.has(a.tag):
 			_fail(a.tag, "no column starts it, so its run was never tried")
 
 
@@ -846,14 +1151,17 @@ func _moment(row: String, m: Dictionary) -> void:
 			_put_at(c["at"])
 		if c.has("owed"):
 			g.stories._queue_owed(c["next"])
-		var by_itself: bool = not c.has("at") and not c.has("pressed")
+		# A circle takes the car away from a friend who stands at another place: then it may ask.
+		var by_itself: bool = c.has("asks") and row != "a friend at the car" or not c.has("at") and not c.has("pressed")
 		for i in int(took[name]) + MARGIN:
 			_pacing_open()
 			_make_due(c)
 			_hold_card()
 			await process_frame
 			var now := _on()
-			if now.size() > 1 or (now != before and by_itself and m.has("keeps") and _moment_on(m, before)):
+			# A circle's button for a car that stands there is the player's to press.
+			var harmless: bool = c.has("asks") and before.is_empty() and now.size() == 1 and now[0] == "%s button" % c["is"]
+			if now.size() > 1 or (now != before and not harmless and by_itself and m.has("keeps") and _moment_on(m, before)):
 				_fail("%s, %s" % [row, name], "%s became %s" % [before, now])
 				await _clear()
 				break

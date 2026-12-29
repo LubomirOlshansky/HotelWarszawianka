@@ -65,6 +65,8 @@ chairs-run           runs      slow
 chatter              quick
 cityinputs           quick
 citynow              quick
+citypack             quick
+citytangents         smoke
 cityzfight           smoke     slow
 classic              local     slow
 closedrace quick
@@ -157,6 +159,7 @@ heliswitch           quick
 heliview             quick
 hints                quick
 housetypes           quick
+housezones           quick
 hud                  quick
 jobplay              quick
 jobs2                quick
@@ -331,6 +334,7 @@ spec                 quick
 spiremotion          quick
 splash               local     slow
 stairs               quick
+startcircle          quick
 stats                quick
 steering             quick
 stopassist           smoke
@@ -345,6 +349,7 @@ streamrace           smoke
 streetdetails        quick
 streetmesh           roads
 streetpass           quick
+streetrecords        quick
 streets              roads
 strikerlift          quick
 stuckoffer           quick

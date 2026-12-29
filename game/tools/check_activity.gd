@@ -317,7 +317,7 @@ func _run(a: Node, seconds: float) -> void:
 func _focus_wiring() -> void:
 	const MOVED := " (moved on purpose? update the expected line in check_activity.gd _focus_wiring)"
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
-	_expect(src.contains("hud.quest_on = func() -> bool: return activities.focus(_quest_running() or activities.automatic_offers_held(), missions)"),
+	_expect(src.contains("hud.quest_on = func() -> bool: return activities.focus(_quest_running() or tracking.order_on(quest_pin) or activities.awaited() != null, missions)"),
 			"main.gd: hud.quest_on is the director's focus (PT-79)" + MOVED)
 	# R17-G3: a roadside kebab asks the director's blockers AND Tajny klient's run (not in stories.defs).
 	_expect(src.contains("jobs.others_busy = _jobs_blocked") and src.contains("return _quest_running() or (tajny != null and tajny.busy())"),
@@ -586,6 +586,11 @@ func _resume() -> void:
 	a.drop(true)
 	_expect(intro.is_empty(), "a dropped run clears its mark too: %s" % [intro])
 	_expect(not QuestBook.mark_run(intro, "tajny", true) and intro.is_empty(), "the opening never marks")
+	for id: String in QuestBook.HELI_LINES:
+		_expect(QuestBook.mark_run(intro, id, true) and QuestBook.cut_short(intro, id),
+				"closing during %s leaves its pickup due" % id)
+		_expect(QuestBook.mark_run(intro, id, false) and not QuestBook.cut_short(intro, id),
+				"quitting %s clears its pickup" % id)
 	# Astra bug hunt 2026-12-07 S1-1, S2-1: the chapter's payout banks its result and drops the run mark
 	# at once, so an app closed on the result card neither resumes the chapter nor pays it again, and
 	# a gold stays gold. `finish` after it changes nothing.
@@ -1768,6 +1773,16 @@ func _better_first(d: Activities, a: Activity, r: Activity) -> void:
 	_fly = false
 	a.hud.press(1)
 	_expect(a.idle() and not r.better_first.call(), "better first: turned down, she waits her own time and 112 may ring")
+	# A second great mission, ready to come early, does not take 112's turn right after the first one's.
+	var mine := a.came_forward
+	a.came_forward = true
+	d._last = null
+	_expect(not r.better_first.call(), "better first: one friend already waits to ring, no other comes forward")
+	a.came_forward = mine
+	a._next_call = a.first_call
+	d._last = a
+	_expect(not r.better_first.call() and a._next_call == a.first_call, "better first: a great mission rang last, so 112 is not put off again")
+	d._last = r
 	a.invites = was[0]
 	a.flown = was[1]
 	a.early_call = was[2]
@@ -1839,7 +1854,12 @@ func _offer_slot() -> void:
 	_expect(not d.outranked(b), "slot: nothing waits, nothing outranks the road")
 	_better_first(d, a, r)
 	# One offer in the slot: a call ringing holds every other activity, its own world test or not.
-	_expect(d.may_start(b), "slot: nothing up, the job may start")
+	_expect(d.may_start(b) and d.passive_admitted(), "slot: nothing up, the job and passive scoring may start")
+	b.offer_busy = false
+	b.phase = Activity.Phase.OFFER
+	_expect(not d.passive_admitted(), "a roadside request suppresses passive scoring")
+	b.phase = Activity.Phase.IDLE
+	b.offer_busy = true
 	a.ring()
 	_expect(not d.may_start(b) and not d.may_start(c), "slot: a call rings: nobody else starts or phones")
 	_expect(d.may_start(a), "slot: the call that rings is not held by itself")

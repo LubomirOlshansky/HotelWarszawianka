@@ -36,7 +36,9 @@ const Notebook := preload("res://scripts/notebook.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
+const RiderGlide := preload("res://scripts/rider_glide.gd")
 
 ## The rider situations and the radio's tags, each with at least this many lines.
 const TAGS := ["overtake", "gleba", "mama", "mob", "gang", "near_miss", "bump"]
@@ -72,6 +74,7 @@ func _run() -> void:
 	_check_rules()
 	_check_mesh()
 	_check_words()
+	_check_glide_uploads()
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	var book: Notebook = Notebook.new()
 	root.add_child(book)
@@ -570,7 +573,32 @@ func _check_overtake(life: Node3D, dlg: Fakes.Dialogue, graph: LaneGraph) -> voi
 	_summary["overtake"] = "%.0f km/h past a car at 29" % (top * 3.6)
 
 
-## 8. Every rider as he is drawn (the glides' rows), frame by frame, no car about.
+## 8. A pose change uploads once, then only while a row is sliding, turning or leaning.
+func _check_glide_uploads() -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	InstanceBuffers.prepare(mm)
+	mm.instance_count = 1
+	var glide := RiderGlide.new(mm)
+	var row := PackedFloat32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0])
+	var step := CityLife.MOVE_TICK
+	glide.to(row, 1, step)
+	_expect(not glide.frame(step * 0.5), "a new rider's slot uploaded again between steps")
+	row[12] = 1.0
+	glide.to(row, 1, step)
+	_expect(glide.shown()[12] == 1.0 and not glide.frame(step * 0.5), "a stationary rider's data needs one upload")
+	row[3] = 1.0
+	glide.to(row, 1, step)
+	_expect(glide.frame(step * 0.5) and is_equal_approx(glide.shown()[3], 0.5), "a moving rider uploads its halfway pose")
+	_expect(glide.frame(step * 0.5) and glide.shown()[3] == 1.0, "a moving rider uploads its final pose")
+	_expect(not glide.frame(step * 0.5), "a completed glide uploaded again")
+	row[2] = 0.5
+	glide.to(row, 1, step)
+	_expect(glide.frame(step * 0.5) and is_equal_approx(glide.shown()[2], 0.25), "a turn in place still uploads")
+
+
+## Every rider as he is drawn (the glides' rows), frame by frame, no car about.
 func _check_ride(life: Node3D) -> void:
 	veh = [Vector3.INF, 0.0, false, 0.0, 0.0]
 	life.set("_enc_t", 10000.0)
@@ -653,6 +681,9 @@ func _room_ahead(life: Node3D, m: Variant) -> void:
 ## and hops, never the wipeout); a Pędzik steps down, checks his bag while down, steps back on.
 func _check_bumps(life: Node3D, dlg: Fakes.Dialogue) -> void:
 	var notes: Array[String] = []
+	var reactions := [0]
+	var hear := func(): reactions[0] += 1
+	life.person_disturbed.connect(hear)
 	for kind: String in ["scoot", "duo", "pedzik"]:
 		var list: Array = life.get("_pedziks" if kind == "pedzik" else "_scoots")
 		if list.is_empty():
@@ -670,7 +701,8 @@ func _check_bumps(life: Node3D, dlg: Fakes.Dialogue) -> void:
 		var dir: Vector2 = (m.udir as Vector2) * float(m.dir)
 		var car2: Vector2 = (m.p2 as Vector2) - dir * 3.0
 		var bumps0: int = life.bumps
-		veh = [Vector3(car2.x, 0, car2.y), 30.0, false, 0.0, 0.0, Vector3(dir.x, 0, dir.y) * 8.33]
+		veh = [Vector3(car2.x, m.p3.y, car2.y), 30.0, false, 0.0, 0.0, Vector3(dir.x, 0, dir.y) * 8.33]
+		var before := int(reactions[0])
 		var closest := INF
 		var rolled := 0.0
 		var down := false
@@ -697,6 +729,7 @@ func _check_bumps(life: Node3D, dlg: Fakes.Dialogue) -> void:
 					if kind == "pedzik" and shape != int(Props.PEDZIK_BAG):
 						bag_down = false
 				rolled = maxf(rolled, acos(clampf(b[slot * 16 + 5], -1.0, 1.0)))
+		_expect(reactions[0] > before, "actual bump reaches the safety observer")
 		_expect(int(life.bumps) - bumps0 == 1, "%s: %d bumps (want 1)" % [kind, int(life.bumps) - bumps0])
 		_expect(closest >= CityLife.CLEAR - 0.05, "%s: %.2f m from the car in his bump (want %.1f)" % [kind, closest, CityLife.CLEAR])
 		match kind:
@@ -779,6 +812,8 @@ func _check_dives() -> void:
 	var people: Pedestrians = Pedestrians.new()
 	root.add_child(people)
 	people.set_process(false)
+	var reactions := [0]
+	people.person_disturbed.connect(func(): reactions[0] += 1)
 	var data := {"areas": [], "paths": [
 		{"k": "foot", "p": [0.0, 0.0, 200.0, 0.0], "w": 3.0},
 		{"k": "foot", "p": [100.0, -30.0, 100.0, 30.0], "w": 3.0}]}
@@ -823,6 +858,7 @@ func _check_dives() -> void:
 	var d0 := people.dives
 	people.dive(at - Vector3(3, 0, 0), Vector2(2.5, 0), CityLife.CAR_HALF.x)
 	people.dive(at + Vector3(-3, 5, 0), Vector2(10, 0), CityLife.CAR_HALF.x)
+	_expect(reactions[0] == 2, "muted dives emit exactly two safety reactions")
 	_expect(people.dives == d0, "a walker dived for a slow car or one on another level")
 	_summary["dives"] = ", ".join(notes)
 	people.queue_free()

@@ -60,6 +60,7 @@ func _initialize() -> void:
 	_prompt(true)
 	_prompt(false)
 	await _run_with_flags()
+	await _bench_launch()
 	await _release_build()
 	Lang.set_code(lang_before)
 	_clean()
@@ -247,6 +248,26 @@ func _player_launch() -> void:
 		OS.remove_logger(trap)
 	title.free()
 	current_scene.free()
+
+
+func _bench_launch() -> void:
+	_clean_session()
+	var boot := _boot(["--boot", "--view-bench=behind"])
+	_expect(not boot._settings.persistent and not Boot.LaunchMark.on and Boot.trap.path == "" and not FileAccess.file_exists(SESSION),
+			"the view bench implies no-save before the title and debug log")
+	for i in 600:
+		if current_scene != boot:
+			break
+		await process_frame
+	_expect(current_scene != boot, "the bench title reached the game")
+	var title := Boot.take_title()
+	if title != null:
+		title.free()
+	var trap := Boot.take_trap()
+	if trap != null:
+		OS.remove_logger(trap)
+	if current_scene != null:
+		current_scene.free()
 
 
 func _run_with_flags() -> void:

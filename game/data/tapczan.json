@@ -2,6 +2,8 @@
   "_about": "THE TAPCZAN (Sienkiewicza 4, landmarks site `tapczan`): every on-screen word of the pub (tapczan.gd, tapczan_room.gd), beer pong (pong_match.gd, pong_sim.gd; the room's pixel UI tapczan_ui.gd) and the tipsy drive after it (tipsy.gd). \"taps\": the TAP LIST (WYPIJ PIWKO): name, style, ABV, ml, price in zł, the tap handle's colour, the barman's reply on a pick and the first sip's line; \"refusals\": short of money; \"house\": the barman's line when the visit's first glass is on the house (short of money); \"memes\": the posters and chalkboards in the room (\"world\": the pixel-font lines on the board, Polish only, UPPERCASE; \"say\": the tap's [Polish, English]). Each line is [Polish, English]. Parody names only, invented people (warsaw-tone). check_tapczan.gd checks every pair.",
   "ui": {
     "enter": ["WEJDŹ", "GO IN"],
+    "offer_title": ["THE TAPCZAN", "THE TAPCZAN"],
+    "offer": ["Piwko i beer pong z bywalcami. Auto poczeka pod drzwiami.", "A pint and beer pong with the regulars. The car waits at the door."],
     "door": ["THE TAPCZAN · wejście", "THE TAPCZAN · the door"],
     "title": ["THE TAPCZAN · w środku", "THE TAPCZAN · inside"],
     "drink": ["WYPIJ PIWKO", "HAVE A BEER"],

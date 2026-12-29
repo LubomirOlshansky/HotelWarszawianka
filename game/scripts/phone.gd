@@ -16,6 +16,7 @@ const Jobs := preload("res://scripts/jobs.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Activities := preload("res://scripts/activities.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
 
 var m: Node
 var hud: CanvasLayer
@@ -96,6 +97,7 @@ func facts(remember := true, search := true) -> Dictionary:
 	var stories: Variant = m.get("stories")
 	if remember and stories != null and stories.has_method("replay_rows"):
 		f["friends"] = stories.replay_rows()
+		f["heli_quests"] = stories.defs.any(func(d: Dictionary) -> bool: return str(d["id"]) in QuestBook.HELI_LINES)
 	# No story before the first kebab, nor a chapter the city cannot offer yet.
 	f["story_held"] = (guide != null and guide.has_method("first_win_waits") and bool(guide.first_win_waits())) \
 			or stories == null or not bool(stories.has_guidance())
@@ -167,6 +169,9 @@ func current_pin() -> Dictionary:
 	var pin: Dictionary = m.get("quest_pin")
 	if pin.get("order", false) and not m.get("tracking").order_on(pin):
 		return {}
+	if pin.get("tour", false) and not m.get("tracking").holds_offers(pin):
+		pin = pin.duplicate()
+		pin.erase("tour")  # the directions can stay after the hold expires
 	if not pin.is_empty() and Lines.pin_shows(pin, bool(m.get("flying"))):
 		# A coordinate pin can have no QUESTS labels.
 		var label := Rules.words("map_pin")
@@ -195,14 +200,14 @@ func _story_next(wallet: Variant, missed: Array = []) -> Dictionary:
 
 
 ## Open NOW for a pickup, or the selected chapter even when it has no map position.
-func _open_quests(id: String, pickup := false) -> bool:
+func _open_quests(id: String, pickup := false, tab := "story") -> bool:
 	m.call("_open_full_map")
 	if not hud.full_map_open():
 		return false
 	if pickup:
 		hud.full_map.open_screen("jobs")
 	else:
-		hud.full_map.open_screen("story", "arc_" + id if id != "" else "")
+		hud.full_map.open_screen(tab, "arc_" + id if id != "" else "")
 	return true
 
 
@@ -238,7 +243,7 @@ func busy() -> bool:
 
 
 func open() -> void:
-	if not bool(m.get("_started")) or m.get("title") != null or hud.settings_open() or hud.full_map_open() or hud.phone_open():
+	if not bool(m.get("_started")) or m.get("title") != null or hud.race_view or hud.settings_open() or hud.full_map_open() or hud.phone_open():
 		return
 	if hud.get("vehicle_shown") == false and not bool(m.get("_phone_bench")):
 		return  # Astra round 2 R04: the phone is locked until the first success, by every way in (the map's JOBS too)
@@ -335,7 +340,7 @@ func _app(key: String) -> void:
 ## The three jobs as they are at this moment. What is shown is what a tap takes.
 func _show_work() -> void:
 	_drop_offers()
-	var f := {"can_ride": false, "flying": bool(m.get("flying")), "busy": busy(), "pin": current_pin()}
+	var f := {"can_ride": false, "flying": bool(m.get("flying")), "busy": busy(), "why": m.call("_teleport_refusal"), "pin": current_pin()}
 	var rides: Variant = m.get("rides")
 	f.can_ride = rides != null and rides.can_request() and not f.flying
 	var pos: Vector3 = m.call("_vehicle_position")
@@ -394,10 +399,10 @@ func _taken(key: String) -> void:
 				ok = _pin_food(offer["entry"], true)
 				_decide(row.owner, "accepted" if ok else "blocked")
 			"ogorek":
-				# Its stop is pinned, only directions (as ROUTE on the map): the player gets in there.
+				# Its stop is pinned: the player gets in there. Taken work, so other offers wait on the way (`holds_offers`).
 				ok = not busy() and not Lines.taken(current_pin())
 				if ok:
-					m.set("quest_pin", (offer["entry"] as Dictionary).duplicate())
+					m.set("quest_pin", (offer["entry"] as Dictionary).merged({"tour": true}))
 				_decide(row.owner, "accepted" if ok else "blocked")
 	if not ok:
 		_stale()
@@ -445,6 +450,9 @@ func _next(kind: String, id: String) -> void:
 		owner = _offer_owner
 		_offer_owner = null  # The trip's own decision is recorded after validating the route.
 	hud.phone_hub.close()
+	if kind == "heli_quests" and bool(shown.get("heli_quests", false)):
+		_open_quests("", false, "heli")
+		return
 	if kind == "story":
 		var current := _story_next(m.get("wallet"), _missed())
 		var old: Dictionary = shown.get("story", {})
@@ -465,8 +473,12 @@ func _next(kind: String, id: String) -> void:
 	if valid and kind == "pickup":
 		ok = not busy() and pin.get("order", false) and pin.id == id and pin.at == shown.pin.at and _open_quests("", true)
 	elif valid and kind == "pin":
-		# Closing the phone reveals the existing route. Re-pinning would renew an order hold.
+		# The route is on: the tap ends it, as STOP TRACKING on the map does.
 		ok = not pin.get("order", false) and pin.get("id") == id and pin.get("at") == shown.pin.at
+		if ok:
+			m.call("_on_quest_picked", {})
+			var line := Rules.words("route_ended")
+			hud.toast(line[0], line[1])
 	elif valid and pin.is_empty() and not busy():
 		match kind:
 			"garage":
@@ -542,15 +554,9 @@ func first_flight() -> void:
 	if wallet == null or wallet.intro.has(StoryArc.FLIGHT_HOOK_KEY) or m.get("flags").autopilot or busy() \
 			or hud.card_showing() or not current_pin().is_empty():
 		return
-	var notes: Variant = m.get("notes")
-	var id := "rynek_starego_miasta"
-	if notes == null or not notes.by_id.has(id):
+	var pin := old_town_pin()
+	if pin.is_empty():
 		return
-	var place: Dictionary = notes.places[notes.by_id[id]]
-	var at: Vector2 = place.at
-	if not at.is_finite():
-		return
-	var pin := Lines.entry(id, "places", Lines.Line.HELI, str(place.name_pl), str(place.name_en), at, Rules.STORY_COLOUR)
 	wallet.mark_intro(StoryArc.FLIGHT_HOOK_KEY)
 	_flight_pin = pin
 	var line := StoryArc.words("heli_old_town")
@@ -559,6 +565,21 @@ func first_flight() -> void:
 	hud.show_side_card(str(pin.pl), str(line[0]), PackedStringArray([show, skip]), pin.colour, str(pin.en), str(line[1]))
 	hud.own_card(self)
 	hud.set_card_close(1)
+
+
+## The same place when the phone offers it and when saved map tracking brings it back.
+func old_town_pin() -> Dictionary:
+	var notes: Variant = m.get("notes")
+	var id := "rynek_starego_miasta"
+	if notes == null or not notes.by_id.has(id):
+		return {}
+	var place: Dictionary = notes.places[notes.by_id[id]]
+	var at: Vector2 = place.at
+	if not at.is_finite():
+		return {}
+	var pin := Lines.entry(id, "places", Lines.Line.HELI, str(place.name_pl), str(place.name_en), at, Rules.STORY_COLOUR)
+	pin["short"] = QuestBook.words("flight_old_town")
+	return pin
 
 
 func card_pressed(index: int) -> void:

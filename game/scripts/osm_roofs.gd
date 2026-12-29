@@ -29,8 +29,10 @@ const FLAT_KINDS := ["office", "commercial", "retail", "industrial", "warehouse"
 ## kind `kind`, or an empty dictionary when it stays flat. Returns "rise" (how much of `h` the
 ## roof takes; the walls stop `rise` below the old lid), "roof" (triangles as flat arrays of
 ## three Vector3, y relative to the eave: 0 at the walls, `rise` at the ridge) and "gables"
-## (vertical triangles closing a gable end, y relative to the eave).
-static func shape(poly: PackedVector2Array, h: float, kind: String) -> Dictionary:
+## (vertical triangles closing a gable end, y relative to the eave). `fit` (the houses pilot, H03)
+## gives a skew four-sided plan a hip and keeps the ridge inside the footprint; without it the
+## shape is the ordinary city's.
+static func shape(poly: PackedVector2Array, h: float, kind: String, fit := false) -> Dictionary:
 	if poly.size() < 4 or poly.size() > 9 or h < MIN_H or h > MAX_H or FLAT_KINDS.has(kind):
 		return {}
 	var area := absf(_area(poly))
@@ -49,9 +51,31 @@ static func shape(poly: PackedVector2Array, h: float, kind: String) -> Dictionar
 	var centre: Vector2 = box["centre"]
 	# A gable: a four-cornered footprint that is nearly its own box, long enough to have a ridge.
 	var gable := poly.size() == 4 and area > length * width * 0.88 and length > width * 1.35
+	# A gable's end triangles must lie on the wall planes. A skew four-sided plan gets a hip.
+	if gable and fit:
+		for i in poly.size():
+			var edge := (poly[(i + 1) % poly.size()] - poly[i]).normalized()
+			var alignment := absf(edge.dot(axis))
+			if alignment > 0.002 and alignment < 0.999998:
+				gable = false
+				break
 	var half := length * 0.5 if gable else maxf(0.0, length * 0.5 - width * 0.5 * 0.92)
 	var ridge_a := centre + axis * half
 	var ridge_b := centre - axis * half
+	if fit:
+		var lo := INF
+		var hi := -INF
+		for i in poly.size():
+			var hit: Variant = Geometry2D.segment_intersects_segment(centre - axis * (length + 1.0),
+					centre + axis * (length + 1.0), poly[i], poly[(i + 1) % poly.size()])
+			if hit is Vector2:
+				var at := (Vector2(hit) - centre).dot(axis)
+				lo = minf(lo, at)
+				hi = maxf(hi, at)
+		if lo >= hi:
+			return {}
+		ridge_a = centre + axis * clampf(half, lo, hi)
+		ridge_b = centre + axis * clampf(-half, lo, hi)
 	var along := ridge_a - ridge_b
 	var roof: Array = []
 	var gables: Array = []
@@ -74,6 +98,12 @@ static func shape(poly: PackedVector2Array, h: float, kind: String) -> Dictionar
 			roof.append([vp, vq, hq])
 			roof.append([vp, hq, hp])
 	return {"rise": rise, "roof": roof, "gables": gables}
+
+
+## The roof of a mapped house: `shape`, fitted (H03) only when the outline's bounds centre stands in
+## a houses pilot district, so the rest of the city keeps its roofs.
+static func mapped(poly: PackedVector2Array, h: float, kind: String) -> Dictionary:
+	return shape(poly, h, kind, not HouseTypes.district_at(HouseTypes.outline_bounds(poly).get_center()).is_empty())
 
 
 ## A corner's foot on the ridge segment (clamped to its ends).

@@ -58,10 +58,11 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 OUT_MD = os.path.join(ROOT, 'build', 'models', 'TRACKER.md')
 PACK_BYTES = 1 << 20
 # The whole site's GLB packs (audit, 7 Dec: 123 MB once the walls carried the game's UVs): a ceiling the
-# build fails over, so a later change cannot double the site's size unnoticed. Raised from 140 MB on 24 Dec
-# on purpose: new models had reached 154.5 MB and the site stopped updating. A page loads only the ~1 MB
-# pack of the model it shows.
-MAX_GLB_BYTES = 220_000_000
+# build fails over, so a later change cannot double the site's size unnoticed. Raised on purpose when new
+# models reached it and the site stopped updating: 140 -> 220 MB on 24 Dec (154.5 MB), 220 -> 400 MB on
+# 29 Dec (297.8 MB in 2473 models, up from 179.4 MB in 1329: the house batches, no runaway model). A page
+# loads only the ~1 MB pack of the model it shows.
+MAX_GLB_BYTES = 400_000_000
 REPO_URL = 'https://github.com/LubomirOlshansky/HotelWarszawianka/blob/main/'
 
 STATUS = [  # key, label, colour (the map dots and chips)
@@ -751,6 +752,13 @@ def mass_tris(outline, y0, y1, wall, roof):
     return pos, cols, codes, uvs, tops
 
 
+def lod2_tail(path):
+    """How many of a dump's vertices are the site's LoD2 buildings (export_sites.gd's last u32; 0 in an older dump)."""
+    raw = open(path, 'rb').read()
+    n = struct.unpack_from('<I', raw, 0)[0]
+    return struct.unpack_from('<I', raw, 4 + n * 32)[0] if len(raw) >= 4 + n * 32 + 4 else 0
+
+
 def glb_from_bin(path, cx, cz, extra=None):
     """export_sites.gd's dump -> GLB bytes: welded, int16 positions (KHR_mesh_quantization), uint8
     colours (alpha < 0.75 = glass), float TEXCOORD_0 = the game's UV (metres along the wall and up) and
@@ -996,6 +1004,9 @@ def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False, map_path=''):
     import status_page
     os.makedirs(os.path.join(out_dir, 'glb'), exist_ok=True)
     if not bins:
+        if os.environ.get('CI') and not os.path.exists(os.path.join(ROOT, 'game', 'map', 'lod2.bin')):
+            raise SystemExit('model_tracker: game/map/lod2.bin is missing (tools/map_pack.py fetch): the skins and '
+                             'photo fronts would ship without their buildings')
         bins = os.path.join(ROOT, 'build', 'models_bins')
         godot = os.environ.get('GODOT', 'godot')
         cmd = [godot, '--headless', '--path', os.path.join(ROOT, 'game'), '--script', 'res://tools/export_sites.gd',
@@ -1017,7 +1028,8 @@ def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False, map_path=''):
         if not os.path.exists(p):
             continue
         extra = None
-        if s['key'] in fronts:
+        if s['key'] in fronts and not lod2_tail(p):
+            # A photo front with no LoD2 building in its dump (the city draws its OSM outline): a plain mass.
             d = fronts[s['key']]
             top_h = max((float(f.get('h', 0)) for f in d.get('fronts', [])), default=0.0)
             extra = lambda lo, hi, d=d, top_h=top_h: mass_tris(d['outline'], lo, max(hi - 0.6, lo + top_h - 0.6),

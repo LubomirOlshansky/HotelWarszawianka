@@ -90,7 +90,7 @@ static func arrow_share(t: float, trial := false, flip := false) -> float:
 
 ## Sets the car's controls from the stick (screen space, -1..1, y down; `stick_on` while its
 ## finger is down), the keys {left, right, up, down, brake}, the on-screen GAS and BRAKE
-## pedals, and the camera's yaw in degrees (main.gd's cam_yaw).
+## pedals, and the camera's yaw in degrees (main.gd's _view_yaw).
 func drive(car: Node, stick: Vector2, stick_on: bool, keys: Dictionary, gas: bool, brake: bool, cam_yaw: float,
 		dt: float) -> void:
 	var left: bool = keys.get("left", false)

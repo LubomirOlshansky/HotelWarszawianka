@@ -201,8 +201,9 @@ func _test_start(focus_at: Callable) -> void:
 
 func story_def() -> Dictionary:
 	return {"id": STORY, "pl": _w("name")[0], "en": _w("name")[1], "who": [MATI, MATI],
-			"hello": ["", ""], "closed": ["", ""], "blurb": _w("blurb"), "at": Vector2.INF, "colour": colour, "hours": Vector2(0.0, 24.0),
-			"days": [], "shown": open, "ready": open, "call": ring, "meet": func() -> bool: return false, "busy": busy, "idle": idle}
+			"hello": ["", ""], "closed": ["", ""], "blurb": _w("blurb"), "at": Vector2.INF, "map_at": HOME, "colour": colour,
+			"hours": Vector2(0.0, 24.0), "days": [], "shown": open, "ready": open,
+			"unlock": QuestBook.words.bind("unlock_heli_after_opening"), "call": ring, "meet": func() -> bool: return false, "busy": busy, "idle": idle}
 
 
 ## The helicopter is the player's and the first minutes are over, as for the other flights.
@@ -311,6 +312,7 @@ func _begin() -> void:
 		_night_now.call()
 	if not bool(vehicle.call()[2]) and take_off.is_valid():
 		take_off.call()
+	_fly(0.0)
 	_log("to Mati's yard")
 
 
@@ -493,9 +495,7 @@ func _fly(dt: float) -> void:
 	if bool(v[2]):
 		sling.coach(dt, at, heli.vel, _at + Vector3(0, TALL, 0))
 		cue = sling.cue_words(dialogue)
-	# Near them the one thing still missing takes the title's place, and stays while it is true.
-	status(Lang.pick(_w("title")[0], _w("title")[1]), "", _metres(d), hint if cue.is_empty() else cue, _hook_t / Sling.HOOK_HOLD, PICK_COLOUR,
-			"", {}, false, {"urgent": not cue.is_empty()})
+	flight_status(_w("title"), "", _metres(d), hint if cue.is_empty() else cue, _hook_t / Sling.HOOK_HOLD, PICK_COLOUR)
 
 
 ## The rope is tight: the first kick of the music, and up they go.
@@ -514,6 +514,7 @@ func _hook() -> void:
 	_beacon.recolour(COLOUR)
 	set_target(DROP, false, drop_at, DROP_R)
 	set_mark(Vector3(CHECK.x, _ground(CHECK), CHECK.y), CHECK_R * 0.5, PICK_COLOUR)
+	flight_status(_w("flight"), Sling.star_text(Sling.stars(true, checked)), _metres(_flat(heli.global_position, drop_at)), _w("hint_drop"))
 	Access.buzz(40, 0.6)
 	_line(MATI, "hook")
 	_log("hooked on")
@@ -537,7 +538,9 @@ func _carry(dt: float) -> void:
 		_line(MATI, "bis")
 		_log("sound check")
 	var hint := _w("hint_drop")
-	if sling.lowering:
+	if sling.needs_reposition(drop_at, DROP_R):
+		hint = QuestBook.words("flight_clear_load")
+	elif sling.lowering:
 		hint = _w("hint_lower" if sling.too_high(Sling.anchor_of(heli), drop_at) else "hint_hold")
 	elif sling.swing == Sling.Swing.WILD:
 		hint = _w("hint_swing")
@@ -546,7 +549,7 @@ func _carry(dt: float) -> void:
 	elif not checked and to_check < CHECK_SHOWN:
 		hint = _w("hint_check")
 	var calm := sling.churn < Sling.CAREFUL
-	status(Lang.pick(_w("flight")[0], _w("flight")[1]), Sling.star_text(Sling.stars(calm, checked)), _metres(d), hint,
+	flight_status(_w("flight"), Sling.star_text(Sling.stars(calm, checked)), _metres(d), hint,
 			clampf(sling.churn / Sling.CAREFUL, 0.0, 1.0), COLOUR if calm else PICK_COLOUR)
 	_chat(dt)
 
@@ -634,7 +637,7 @@ func _set_down() -> void:
 		_filter.cutoff_hz = BASS
 	clear_target()
 	_unmark()
-	hide_status()
+	flight_status(_w("title"), "", "", _w("landed"))
 	var p := pay(calm, checked)
 	last = {"calm": calm, "checked": checked, "stars": p[2], "pay": p[0], "secs": secs, "churn": churn}
 	result = Result.GOLD if p[2] == 3 else Result.SILVER
@@ -683,8 +686,14 @@ func _card() -> void:
 	var tally := _w("tally", ["★" if last["calm"] else "☆", "★" if last["checked"] else "☆"])
 	var paid := _w("paid", [last["pay"], RESPECT])
 	var stars := Sling.star_text(last["stars"])
-	show_card(["%s %s" % [title[0], stars], "%s %s" % [title[1], stars]],
-			["%s\n%s" % [tally[0], paid[0]], "%s\n%s" % [tally[1], paid[1]]], PackedStringArray(["DALEJ|NEXT", "JESZCZE RAZ|ONCE MORE"]))
+	var body := ["%s\n%s" % [tally[0], paid[0]], "%s\n%s" % [tally[1], paid[1]]]
+	var buttons := PackedStringArray(["DALEJ|NEXT", "%s|%s" % _w("replay_scene")])
+	if int(last["stars"]) < 3:
+		var missed := _w("missed_check" if last["calm"] else ("missed_calm" if last["checked"] else "missed_both"))
+		for i in 2:
+			body[i] += "\n" + str(missed[i])
+		buttons.append("%s|%s" % _w("fly_again"))
+	show_card(["%s %s" % [title[0], stars], "%s %s" % [title[1], stars]], body, buttons)
 
 
 ## The second button shows the scene again; it pays nothing.
@@ -694,6 +703,10 @@ func _card_pressed(index: int) -> void:
 	if index == 1:
 		stage = Stage.SCENE
 		_play_scene()
+	elif index == 2 and int(last["stars"]) < 3:
+		finish()
+		intent = "again"
+		start()
 	else:
 		finish()
 

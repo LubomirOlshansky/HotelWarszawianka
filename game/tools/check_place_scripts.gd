@@ -56,9 +56,12 @@ const KNOWN := {
 	"first_scene": {"zfight": 951, "float": 15},  # 2026-11-19: Widok 26's terrace (3 cafe sets, 3 planters) adds 114, the same coplanar faces as the other cafe sets
 	"skwer_zlota": {"zfight": 168, "low": 18},  # low, here and below: 2026-12-23, older than the rule, not yet driven at
 	"aleje_mid_life": {"zfight": 168},  # 2026-12-25: its twelve cafe sets, 14 each, the same coplanar faces as first_scene's
+	"krakowskie_life": {"zfight": 98},  # Seven shared cafe sets, 14 coplanar pairs each.
 	"zbawiciela_square": {"zfight": 48},  # 2026-12-24: its three cafe sets, the same
 	"wilenski_square": {"zfight": 40},  # 2026-12-23: its four cafe sets, the same coplanar faces as first_scene's
 	"ujazdowski_park": {"zfight": 63},  # 2026-12-24: its cafe sets, the same coplanar faces as first_scene's, and white pitch lines where two meet
+	# 2026-12-26: seated guests whose limbs meet their seat, cafe sets as first_scene's; anglers stand on the river landmark's decks.
+	"bulwary_life": {"zfight": 451, "float": 19},
 	"centralny_ramp": {"zfight": 68, "float": 133},
 	# The flat stub omits the raised slabs, and the night faces are tested without their fixtures.
 	# The shared stop bench has four near-coplanar pairs at the backrest and seat joints.
@@ -88,6 +91,10 @@ const KNOWN := {
 	"bulwar_food": {"zfight": 9},  # 2026-12-19 remodel: 9 coplanar triangle pairs left where the truck's hidden chassis, floor and wheel-arch boxes meet (under the body, not visible); 12 before
 	"norblin_lane": {"zfight": 56, "float": 284, "low": 8},  # 2026-12-22: the bulb strings and the bars' boards hang on the halls' eaves and fronts (landmarks/works.gd), which the flat stub has not; the coplanar ones are inside the stools' and machines' own joints
 	"florian_square": {"zfight": 184},  # 2026-12-23: the shared person's own boxes (16 people and the wedding), as at the other places with people
+	# Eleven seasonal snow caps rest on furniture in the year-round mesh. Six bracket and lantern
+	# parts are mounted on building 819, which the flat stub does not draw.
+	# 2026-12-26: three faces at the corners of a parked coach, where its shell's boxes meet
+	"mariensztat_life": {"zfight": 3, "float": 17},
 	"rynek_square": {"float": 3},  # 2026-12-23: a hat, the hair under it and a sleeve of one shopper, cut off from their body by the 48 m tile edge of this check
 	# 2026-12-24: white pitch lines that cross each other in one plane; the benches and chairs over the raised courts
 	"legia_courts": {"zfight": 104, "float": 20},

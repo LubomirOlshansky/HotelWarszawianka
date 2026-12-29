@@ -25,7 +25,7 @@ extends SceneTree
 ## Strzelnica Legia (2026-12-04): the tallest roof-grid cell is 4.6 m above ground, below the 6 m flight floor.
 ## Katakumby: the shallow gallery ridge is below the 6 m flight floor.
 ## bulwar_plac (2026-12-23): the fountain, the beach, the sails and the wooden pavilion are 4.1 m at most, under the 6 m floor.
-const FLY_OVER := ["monkey_love", "port_wtw", "pp_basin", "bulwary_basen", "bulwar_plac", "bazar", "mirow_stalls", "noho", "stacja_muzeum", "nocny", "kolejowa", "plac_centralny", "sunken", "underpass", "tarasy_plaza", "schodki_wisla", "bulwar_syrenka", "bulwar_syrenka_bary", "plyta_desantu", "barka_wirek", "strzelnica_legia", "katakumby", "punkt_widokowy"]  # plyta_desantu: three low beach huts 200 m apart; barka_wirek: an open timber platform whose middle is deck chairs and pallets (2026-11-19); punkt_widokowy: an open stepped plaza, its walls are the steps and a 1.4 m landing (2026-12-11)
+const FLY_OVER := ["monkey_love", "port_wtw", "pp_basin", "bulwary_basen", "bulwar_plac", "bulwar_stone_a", "bulwar_stone_b", "bulwar_solec", "bulwar_kopernik", "statki_powisle", "bazar", "mirow_stalls", "stacja_muzeum", "nocny", "kolejowa", "plac_centralny", "sunken", "underpass", "tarasy_plaza", "schodki_wisla", "bulwar_syrenka", "bulwar_syrenka_bary", "plyta_desantu", "barka_wirek", "strzelnica_legia", "katakumby", "punkt_widokowy"]  # plyta_desantu: three low beach huts 200 m apart; barka_wirek: an open timber platform whose middle is deck chairs and pallets (2026-11-19); punkt_widokowy: an open stepped plaza, its walls are the steps and a 1.4 m landing (2026-12-11)
 ## Monuments lower than the heli's 6 m floor (the monuments pass, part 2): it flies at this height
 ## instead, so their bronze and stone have to stop it.
 const LOW_MONUMENTS := {"maly_powstaniec": 1.5, "starzynski": 2.5, "umschlagplatz": 2.5, "pomnik_wschod": 3.0, "obeliski": 6.0}
@@ -98,6 +98,7 @@ const MODEL_APPROACH := {
 	"m37": [Vector2(2037, -1511), Vector2(2037, -1493), 9.0],
 	"m38": [Vector2(-2137, 308), Vector2(-2142, 291), 12.0],
 	"m39": [Vector2(-2213, 331), Vector2(-2217, 313), 9.0],
+	"gdanska_huts": [Vector2(-1976.3, -2727.8), Vector2(-1976.0, -2710.0), 2.0],  # 4.6 m brick huts: from further off the station yard stops the heli first
 	"m40": [Vector2(-1082, 1560), Vector2(-1082, 1542), 7.0],
 }
 
@@ -165,7 +166,7 @@ func _check() -> int:
 		# on the land is left out, with its share of the 12 (`wet`). Before, the bank's invisible wall
 		# "stopped" it.
 		# The barges and the footbridge stand in the river: their own allowances below count the water.
-		var afloat: bool = str(info["key"]).begins_with("barka_") or info["key"] in ["dworzec_wodny", "kladka"]
+		var afloat: bool = str(info["key"]).begins_with("barka_") or info["key"] in ["dworzec_wodny", "kladka", "barki_solec"]
 		var hits := 0
 		var wet := 0
 		for d in 12:
@@ -197,7 +198,7 @@ func _check() -> int:
 		# way, the others start over the water (2026-11-02, the first CI map run: 7-8 of 12).
 		# The Powiśle gate towers (powisle_towers) flank the Aleje: rays from along the road pass between them.
 		var need := 8 if info["key"] == "powisle_towers" else 10
-		if str(info["key"]).begins_with("barka_") or info["key"] == "dworzec_wodny":
+		if str(info["key"]).begins_with("barka_") or info["key"] in ["dworzec_wodny", "barki_solec"]:
 			need = 5  # Dworzec Wodny floats at the boulevard's edge like the barges
 		if info["key"] == "kladka":
 			need = 6  # the footbridge (2026-11-20): rays over the river pass under its deck between the supports
@@ -314,7 +315,7 @@ func _fly_checks() -> int:
 						top_at = Vector2(x, z)
 		if info["key"] in ["elektrownia", "stadion_pkp", "ostrogski", "mpw", "equator2", "bulwary_pawilony", "bulwary_bary", "umschlagplatz", "pomnik_wschod", "obeliski"]:
 			c = top_at  # open yards, platforms, rows along the river (Ostrogski's courtyard between its two blocks), Umschlagplatz's open enclosure, the Eastern memorial's long low track, the two obelisks 350 m apart: the box's middle is air, aim at the tallest cell
-		if info["key"] in ["urzad_marszalkowski", "arte_praga", "medyczna"]:
+		if info["key"] in ["urzad_marszalkowski", "arte_praga", "medyczna", "stawki_triangle"]:
 			c = top_at  # Aim at the building itself where the box includes a court or other roofs.
 		if info["key"] in ["port_halls", "szarytki_zaulek"]:
 			c = top_at  # the box's middle is open yard: the heli passed only by sliding 26 m past it into a wall; with the firmer brakes (ADR-0026) it hovers in the yard, so aim at the building
@@ -341,6 +342,8 @@ func _fly_checks() -> int:
 			alt = 3.0  # the statue stands 5.1 m, the water station's roof 4 m: a 6 m heli flies over them
 		elif info["key"] == "schodki_wisla":
 			alt = 12.0  # ground-level steps; the way in from the river passes the 7.2 m bar barges moored before them
+		elif info["key"] == "bulwar_stone_b":
+			alt = 12.0  # low steps and quays; the way in over the river meets the footbridge beside them at 6 m
 		elif info["key"] == "defilad_ramp":
 			alt = 12.0  # ground-level walls: the heli is stopped by the Palace forecourt's blocks on its way in, not by the ramp
 		elif info["key"] == "underpass":
@@ -367,6 +370,8 @@ func _fly_checks() -> int:
 			alt = 2.5  # the six halls stand 3.4-7.4 m: the 6 m floor flies over most of them (before ADR-0026 the slow brakes slid it into the 7.4 m workshop)
 		elif info["key"] == "zoo_akwarium":
 			alt = 4.5  # The aquarium's 6.3 m roof is within STEP of the default 6 m approach.
+		elif info["key"] == "carwash_slominskiego":
+			alt = 2.0  # a one-storey shed (5.5 m to the top): the 6 m floor flies over it
 		elif LOW_MONUMENTS.has(info["key"]):
 			alt = LOW_MONUMENTS[info["key"]]
 		var dir := Vector2(1, 0.35).normalized()
@@ -381,6 +386,15 @@ func _fly_checks() -> int:
 			"dom_dziennikarza", "allegro", "katakumby":
 				dir = Vector2.UP  # Fly in from open ground inside the city edge.
 				start = c + dir * 22.0
+			"bulwar_solec", "barki_solec":
+				# Approach from open water between the bridges. Fly over the steps and
+				# test the tug at wheelhouse height (the boats' box centre is in the water).
+				dir = Vector2(0.829, -0.5592)
+				alt = 12.0
+				if info["key"] == "barki_solec":
+					c = Vector2(917.98, -294.04)
+					alt = 3.0
+				start = c + dir * 75.0
 			"bulwar_syrenka":
 				start = c + dir * 150.0  # Over the open river: 274 m out is the railway bridge's deck.
 			"urzad_marszalkowski":

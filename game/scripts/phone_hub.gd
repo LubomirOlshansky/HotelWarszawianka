@@ -365,6 +365,10 @@ func show_people() -> void:
 	for e: Dictionary in _home_model.get("missed", []):
 		var b := _person("missed_" + str(e.tag), str(e.who), e.caller, Rules.words("missed"), UiKit.ALERT_TEXT, _call_mark(false))
 		b.pressed.connect(func() -> void: missed_pressed.emit(str(e.tag), str(e.story)))
+	if bool(_home_model.get("heli_quests", false)):
+		var missions := _button("heli_quests", Rules.words("b_heli_quests"), UiKit.Kind.SECONDARY)
+		missions.pressed.connect(func() -> void: next_pressed.emit("heli_quests", ""))
+		_body.add_child(missions)
 	if _unread() > 0:
 		var words := Rules.words("messages_missed")
 		var b := _button("unread", ["%s · %d" % [words[0], _unread()], "%s · %d" % [words[1], _unread()]], UiKit.Kind.SECONDARY)
@@ -648,7 +652,7 @@ func _active_card(into: Control, active: Array) -> void:
 	stack.add_child(route)
 
 
-## The destination, the garage or the nearest job, when no friend waits.
+## The route that is on, the garage or the nearest job, when no friend waits.
 func _next_card(into: Control, nx: Dictionary) -> void:
 	var stack := _card(into, "next_ticket")
 	var kicker := _line(Rules.words("k_" + str(nx["kind"])), "label")
@@ -661,7 +665,8 @@ func _next_card(into: Control, nx: Dictionary) -> void:
 	var far := _wrap(nx.get("distance", nx["sub"]), "sub")
 	far.name = "route_detail"
 	stack.add_child(far)
-	var go := _button("next", Rules.words(nx["verb"]), UiKit.Kind.PRIMARY)
+	var ends: bool = nx["kind"] == "pin"  # ending a route is a quiet button, never the gold one
+	var go := _button("next", Rules.words(nx["verb"]), UiKit.Kind.SECONDARY if ends else UiKit.Kind.PRIMARY)
 	go.pressed.connect(func() -> void: next_pressed.emit(str(nx["kind"]), str(nx["id"])))
 	stack.add_child(go)
 

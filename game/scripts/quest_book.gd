@@ -26,7 +26,7 @@ extends RefCounted
 ##   taxi        ŁUBER: the taxi app's driver account (F 2026-11-20): earned ever, the average fare,
 ##               the rating, rides, best ride and streaks (ride_rules.gd `account`); only when main.gd
 ##               hands over the `taxi` fact;
-##   heli        HELIKOPTER: the missions flown with a load (HELI_LINES), once one is open;
+##   heli        HELIKOPTER: the missions flown with a load (HELI_LINES), with prerequisites while locked;
 ##   rivals      RIVALS: the Six (ladder.gd) and the final;
 ##   collection  COLLECTION: districts, Syrenki, tapes, places found.
 ##
@@ -154,6 +154,15 @@ static func fmt(key: String, args: Array) -> Array:
 	return [str(w[0]) % pl, str(w[1]) % en]
 
 
+## The airborne arrow for a map selection leads to a place the player chose, before any activity starts there.
+static func flight_pin(pin: Dictionary) -> Array:
+	if pin.has("short"):
+		return pin["short"]
+	if pin.get("group") == "cassette":
+		return words("flight_pin_tape")
+	return words("flight_pin_land" if int(pin.get("line", Lines.Line.CAR)) != Lines.Line.HELI else "flight_pin")
+
+
 ## The `stories` facts for `tabs`: one per questline of `defs` (story_quests.gd, with main.gd's
 ## blurbs), open or closed at `clock` ([hour, weekday]), NEW while `intro` (wallet.gd) marks it.
 static func story_facts(defs: Array, clock: Array, intro: Dictionary, jobs := {}) -> Array:
@@ -162,14 +171,17 @@ static func story_facts(defs: Array, clock: Array, intro: Dictionary, jobs := {}
 	var out: Array = []
 	for d: Dictionary in defs:
 		if not story_quests.shown(d):
-			# A gated questline (drift_event.gd before the first night meet): only RACES shows it, locked.
+			# The mission's own group can still show a locked row with its prerequisite.
+			var unlock: Callable = d.get("unlock", Callable())
 			out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "locked": true,
-					"colour": d.get("colour", Lines.STORY_COLOUR)})
+					"colour": d.get("colour", Lines.STORY_COLOUR), "unlock": unlock.call() if unlock.is_valid() else []})
 			continue
 		var id := str(d["id"])
 		var available := StoryArc.admits(id, intro, jobs) or StoryArc.admits(id, intro, jobs, true)
+		var progress: Callable = d.get("practice_progress", Callable())
 		out.append({"id": d["id"], "pl": d["pl"], "en": d["en"], "who": d["who"], "blurb": d.get("blurb", ["", ""]),
-				"hello": d.get("hello", ["", ""]), "colour": d.get("colour", Lines.STORY_COLOUR), "at": d.get("at", Vector2.INF),
+				"hello": d.get("hello", ["", ""]), "practice": progress.call() if progress.is_valid() else {}, "colour": d.get("colour", Lines.STORY_COLOUR), "at": d.get("at", Vector2.INF),
+				"map_at": d.get("map_at", Vector2.INF),
 				"future": not available, "played": is_done(intro, id), "can_call": available and (d.get("call", Callable()) as Callable).is_valid(),
 				"open": story_quests.open_at(d, float(clock[0]), int(clock[1])), "new": intro.has(NEW_KEY + id),
 				"when": [story_quests.when_text(d, true), story_quests.when_text(d, false)]})
@@ -185,8 +197,8 @@ static func story_place(story: Dictionary) -> Dictionary:
 			at, story.get("colour", Lines.STORY_COLOUR))
 
 
-## Sets or clears chapter `id`'s run mark (RUN_KEY) in `intro`; true when it changed. Only chapters
-## 2-6 (`resumable`): the opening keeps its own saved stage (tajny_klient.gd). A chapter already done
+## Sets or clears questline `id`'s run mark (RUN_KEY) in `intro`; true when it changed. The opening
+## keeps its own saved stage (tajny_klient.gd). A questline already done
 ## is a replay the player chose from QUESTS: its mark says so (RUN_REPLAY), so a replay cut short by
 ## a closed app resumes too (Astra #17, rule 3), while an older stray mark on a done chapter does not.
 static func mark_run(intro: Dictionary, id: String, on: bool) -> bool:
@@ -207,10 +219,10 @@ static func cut_short(intro: Dictionary, id: String) -> bool:
 	return int(intro[RUN_KEY + id]) == RUN_REPLAY or (not is_done(intro, id) and not StoryArc.is_skipped(id, intro))
 
 
-## Taken up again after a closed app: a story chapter after the opening (story_arc.gd: number 2 to 6), and a side
-## questline that keeps its own stage.
+## Taken up again after a closed app: later story chapters, the named helicopter flights at their
+## pickup, and side questlines with their own saved stages.
 static func resumable(id: String) -> bool:
-	return StoryArc.number(id) >= 2 or id in RESUMING
+	return StoryArc.number(id) >= 2 or id in HELI_LINES or id in RESUMING
 
 
 ## Is questline `id` finished for good (`intro` is wallet.gd's)?
@@ -602,6 +614,16 @@ static func _stories(stories: Array, car: Vector2, tracked: String, jobs: Dictio
 				("%s · %s" % [when_v[1], far[1]]) if far[1] != "" else str(when_v[1])]
 		it["facts"] = [[words("f_with"), [str(who[0]), str(who[1])]], [words("f_when"), when_v],
 				[words("f_where"), far if far[1] != "" else words("v_no_start")]]
+		var practice: Dictionary = s.get("practice", {})
+		if not practice.is_empty():
+			it["practice"] = practice
+			it["sub"] = practice.get("next", practice["tally"])
+			it["facts"].append([words("f_drift_stars"), practice["tally"]])
+			if practice.has("next"):
+				it["facts"].append([words("f_drift_next"), practice["next"]])
+		var pickup := _far(car, s.get("map_at", Vector2.INF))
+		if pickup[1] != "":
+			it["facts"][2] = [words("f_call_pickup"), pickup]
 		if not done_v.is_empty():
 			it["facts"].append([words("f_done"), done_v])
 		var future := bool(s.get("future", false))
@@ -644,7 +666,8 @@ static func _story(arc: Array, stories_items: Array, opening := {}) -> Array:
 		elif bool(r.get("skipped", false)):
 			state = words("v_arc_skipped")
 		it["done"] = bool(r.get("done", false))
-		it["new"] = bool(r.get("next", false))
+		it["next"] = bool(r.get("next", false))
+		it["new"] = it["next"]
 		it["sub"] = ["%s · %s" % [friend[0], state[0]], "%s · %s" % [friend[1], state[1]]]
 		var future: bool = not (bool(it["new"]) or bool(r.get("cleared", false)))
 		it["future"] = future
@@ -660,16 +683,16 @@ static func _story(arc: Array, stories_items: Array, opening := {}) -> Array:
 			it["played"] = 1.0 if it["done"] else own["played"]
 			if not future:
 				it["buttons"] = own["buttons"]
-		elif id == StoryArc.TAJNY_KEY and bool(r.get("next", false)):
-			# Chapter 1 has no questline of its own (the opening): its friend's phone button rings
-			# Kebabulo (main.gd -> tajny_klient.gd `call_now`), so a save that missed his call can still
-			# start it (Astra critique #2/#12).
+		elif id == StoryArc.TAJNY_KEY:
 			var call := Lines.entry("story_" + id, "story", Lines.Line.STORY, str(title[0]), str(title[1]), Vector2.INF, GOLD, "story")
 			call["story"] = id
 			it["who"] = str(friend[1])
 			it["opening"] = opening
-			it["buttons"] = [{"key": "start", "words": fmt("b_phone", [[str(friend[0]).to_upper(), str(friend[1]).to_upper()]]),
-					"entry": call, "gold": true}]
+			if bool(opening.get("available", true)):
+				it["buttons"] = [{"key": "start", "words": fmt("b_phone", [[str(friend[0]).to_upper(), str(friend[1]).to_upper()]]),
+						"entry": call, "gold": true}]
+			else:
+				_lock(it, words("unlock_tajny"))
 		var nap: Array = r.get("napkin", ["", ""])
 		if it["done"] and str(nap[0]) != "":
 			var line := fmt("arc_napkin", [int(r["n"]), nap])
@@ -681,10 +704,12 @@ static func _story(arc: Array, stories_items: Array, opening := {}) -> Array:
 	return out
 
 
-## What the rally's row knows: whether a stage was ever finished (rally.gd KEEP holds its best times).
+## The rally owns how its stage versions and medal thresholds read a saved time.
 static func rally_facts(w: Node) -> Dictionary:
-	var kept: Variant = w.keep.get("rally", {}) if w != null else {}
-	return {"driven": kept is Dictionary and not (kept as Dictionary).is_empty()}
+	if w == null or not w.keep.has("rally"):
+		return {}
+	var rally: GDScript = load("res://scripts/rally.gd")
+	return rally.book_facts(w)
 
 
 ## One entry per kind of side job on offer now: its nearest place (or its request), its count.
@@ -716,8 +741,10 @@ static func _jobs(entries: Array, car: Vector2, tracked: String, jobs: Dictionar
 		it["played"] = 1.0 if n > 0 else (0.0 if n == 0 else 0.5)  # 0.5: no count of its own, so it can't be told (play_now.gd)
 		if g == "chairs":
 			it["played"] = 1.0 if int(chairs.get("races", 0)) > 0 else 0.0
-		elif g == "rally" and rally.has("driven"):
-			it["played"] = 1.0 if bool(rally["driven"]) else 0.0  # its best times tell it: a new rally goes before finished missions
+		elif g == "closed_race" and e.has("played"):
+			it["played"] = float(e["played"])
+		elif g == "rally":
+			it["played"] = 1.0 if bool(rally.get("driven", false)) else 0.0
 		var place := [str(e["pl"]), str(e["en"])]
 		it["sub"] = far if far[1] != "" else words("v_on_request")
 		if n > 0:
@@ -732,8 +759,22 @@ static func _jobs(entries: Array, car: Vector2, tracked: String, jobs: Dictionar
 		it["buttons"] = _place_buttons(e, tracked, start_words)
 		if g == "chairs":
 			_chairs(it, chairs)
+		elif g == "rally":
+			_rally(it, rally.get("records", []))
 		out.append(it)
 	return out
+
+
+## Best times and medal gaps from the rally owner, one fact per recorded view.
+static func _rally(it: Dictionary, records: Array) -> void:
+	for r: Dictionary in records:
+		var value := fmt("v_rally_best", [r["time"]])
+		var next: Array = r["next"]
+		for i in next.size():
+			value[i] = "%s · %s" % [value[i], next[i]]
+		it["facts"].append([r["view"], value])
+		if r == records[0]:
+			it["sub"] = value
 
 
 ## PR 3b: the chair race's row's progress (chair_race.gd `facts_of`): the league open, races and wins, the
@@ -767,12 +808,8 @@ static func _race_lines(stories: Array, car: Vector2, tracked: String, jobs: Dic
 			continue
 		if bool(s.get("locked", false)):
 			var it := _item("race_" + id, "rivals", [str(s["pl"]), str(s["en"])], s.get("colour", Lines.STORY_COLOUR), id)
-			it["sub"] = words("v_rival_locked")
-			it["future"] = true
 			var key := "unlock_" + id
-			var unlock := fmt(key, [StoryArc.number("meet" if id == "bokiem" else id)])
-			it["about"] = unlock
-			it["facts"] = [[words("f_unlock"), unlock]]
+			_lock(it, fmt(key, [StoryArc.number("meet" if id == "bokiem" else id)]))
 			locked.append(it)
 			continue
 		for it: Dictionary in _stories([s], car, tracked, jobs):
@@ -783,6 +820,13 @@ static func _race_lines(stories: Array, car: Vector2, tracked: String, jobs: Dic
 	return open + locked
 
 
+static func _lock(item: Dictionary, unlock: Array) -> void:
+	item["sub"] = words("v_rival_locked")
+	item["future"] = true
+	item["about"] = unlock
+	item["facts"] = [[words("f_unlock"), unlock]]
+
+
 ## The helicopter missions (HELI_LINES order) as HELIKOPTER rows: the questline's own row (ids "heli_<id>").
 static func _heli_lines(stories: Array, car: Vector2, tracked: String, jobs: Dictionary) -> Array:
 	var out: Array = []
@@ -790,7 +834,14 @@ static func _heli_lines(stories: Array, car: Vector2, tracked: String, jobs: Dic
 		for s: Dictionary in stories:
 			if str(s["id"]) != id:
 				continue
-			for it: Dictionary in _stories([s], car, tracked, jobs):  # none while it is locked
+			if bool(s.get("locked", false)):
+				var unlock: Array = s.get("unlock", [])
+				if not unlock.is_empty():
+					var it := _item("heli_" + id, "heli", [str(s["pl"]), str(s["en"])], s["colour"], id)
+					_lock(it, unlock)
+					out.append(it)
+				continue
+			for it: Dictionary in _stories([s], car, tracked, jobs):
 				it["id"] = "heli_" + id
 				it["tab"] = "heli"
 				it["new"] = false  # `_new_to_twins` brings it here from the friend's row
@@ -857,6 +908,7 @@ static func _rivals(chips: Array, final: Array, night: bool, entries: Array, car
 		if state != "locked":
 			var e := Lines.entry("rival_%d" % i, "rival", Lines.Line.CAR, who, who, Vector2.INF, RIVAL_COLOUR, Lines.RIVAL_CALL)
 			e["rung"] = i
+			it["ask_words"] = words("play_do_janusz") if i == 0 else fmt("play_do_rival", [str(r["short"])])
 			it["buttons"] = [{"key": "race", "words": fmt("b_race", [[str(r["short"]), str(r["short"])]]), "entry": e, "gold": state != "won"}]
 		out.append(it)
 	if final.size() == 2:
@@ -882,6 +934,12 @@ static func _rivals(chips: Array, final: Array, night: bool, entries: Array, car
 ## Districts, Syrenki, tapes and places found: one entry each (the districts' one lists them all).
 static func _collection(f: Dictionary) -> Array:
 	var out: Array = []
+	var road: Dictionary = f.get("street_records", {})
+	if not road.is_empty():
+		var it := _item("col_street_records", "collection", road.title, COLLECTION_COLOUR, "collection")
+		it["facts"] = road.rows
+		it["fact_rows"] = true
+		out.append(it)
 	var ds: Array = f.get("districts", [])
 	if not ds.is_empty():
 		var it := _item("col_districts", "collection", words("col_districts"), COLLECTION_COLOUR, "districts")

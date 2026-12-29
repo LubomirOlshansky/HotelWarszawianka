@@ -77,7 +77,6 @@ func feed(event: InputEvent, layout: Dictionary) -> bool:
 	if event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
 		if st.canceled and _hold_button != &"" and int(_hold_src) == st.index:
-			# The phone took the finger (a call, a system swipe): the player let go of nothing, so no shot.
 			pressed.erase(_hold_button)
 			drop_hold()
 			return true

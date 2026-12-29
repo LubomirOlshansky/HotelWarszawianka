@@ -82,6 +82,11 @@ Physical `M_PANE` retains its class, rank and tone fields.
 
 - `tiers.gd` defines Low, Medium, High, Ultra and Max. Auto starts from the device class and
   saved drops. Max is manual. Each level budgets pixels, shadows, reflections, glow and population.
+- `Tiers.image_scale` caps the effective Low Behind and Inside image at 0.26 MP.
+  Blocks keeps 0.12 MP. Full, explicit lines and the HUD retain their sizes. The Low
+  and Blocks lens draws one precipitation layer. Ordinary bench batches go out at
+  40 m on Low or 25 m on Blocks and return inside 90% of the range. Governor and
+  zoom cuts still apply. The overhead camera restores the usual rules.
 - `governor.gd` trims traffic, walkers, reflection steps, decorative batches or small casters
   under pressure. It skips inactive cuts and restores the most recent effective cut first.
   Flight and wide views can temporarily trim further. The governor keeps the pixel scale, shadow

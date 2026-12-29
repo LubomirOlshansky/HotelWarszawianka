@@ -13,6 +13,8 @@ extends "res://scripts/closed_race.gd"
 ##
 ## Flags: --rally=go, =bot, =spot, =spot:card, each with `:above`, the first two with `:at:M` (from metre M of the stage); =0 (none).
 
+## How long the first hint stands after GO (s).
+const HOW_S := 5.0
 const RallyStage := preload("res://scripts/rally_stage.gd")
 const RallyDrive := preload("res://scripts/rally_drive.gd")
 const RallySign := preload("res://scripts/rally_sign.gd")
@@ -22,7 +24,7 @@ const UiKit := preload("res://scripts/ui_kit.gd")
 const CAR := "rajdowka"
 const KEEP := "rally"
 ## True: the rally is every player's once the opening is done (F 2026-12-26: after a phone speed test). False: only with DEV's
-## "Races on the map", as the closed races.
+## "Extra races on the map".
 const FOR_ALL := true
 ## A barrel touched costs this, a clean slide gives this (s); so many bends count between
 ## two barrels (so the way down has its own to win), and one slide round each barrel.
@@ -92,7 +94,7 @@ var _miss_t := 0.0
 var _astray_t := 0.0
 var _hint := ["", ""]
 var _drawn: Array[Array] = [[], [], [], []]
-var _braked := false
+var _braked: RallyStage.Donut
 
 
 func install(ctx: GameCtx) -> bool:
@@ -134,8 +136,12 @@ func _name_it() -> void:
 	tag = "rally"
 
 
-func _spots_on() -> bool:
-	return bool(opening_settled.call()) if FOR_ALL else super()
+func _public_spot(_id: String) -> bool:
+	return FOR_ALL
+
+
+func _locks_race_hud() -> bool:
+	return true
 
 
 func _table() -> Array:
@@ -180,11 +186,49 @@ func _sketch_spots(lap: ClosedCourse) -> Array:
 
 ## The kept best time on this stage as it is laid now (s), INF: none.
 func best(above: bool) -> float:
-	var kept: Variant = wallet.keep.get(KEEP, {}) if wallet != null else {}
-	var row: Variant = (kept as Dictionary).get(_course_id, {}) if kept is Dictionary else {}
-	if not row is Dictionary or int((row as Dictionary).get("v", 0)) != _version():
+	return _record_time(wallet, _course_id, _version(), above)
+
+
+static func _record_time(w: Node, id: String, version: int, above: bool) -> float:
+	var kept: Variant = w.keep.get(KEEP, {}) if w != null else {}
+	var row: Variant = kept.get(id, {}) if kept is Dictionary else {}
+	if not row is Dictionary or int(row.get("v", 0)) != version:
 		return INF
-	return float((row as Dictionary).get("above" if above else "behind", INF))
+	var t := float(row.get("above" if above else "behind", INF))
+	return t if t > 0.0 and is_finite(t) else INF
+
+
+## Karowa's current stage records for QUESTS, with the target for each view's next medal.
+static func book_facts(w: Node) -> Dictionary:
+	var stage: Dictionary = RallyStage.stage_table()[0]
+	var records: Array = []
+	for i in 2:
+		var t := _record_time(w, str(stage["id"]), int(stage["version"]), i == 1)
+		if t == INF:
+			continue
+		var time := clock_words(t)
+		var view := DialogueTable.words("rally", "view_behind" if i == 0 else "view_above")
+		var goals: Array = stage["medals"][i]
+		records.append({"view": view, "time": [time.replace(".", ","), time], "next": _next_medal(t, goals)})
+	return {"driven": not records.is_empty(), "records": records}
+
+
+## 1 gold, 2 silver, 3 bronze, 0 none.
+static func _medal(t: float, goals: Array) -> int:
+	for i in goals.size():
+		if t <= float(goals[i]):
+			return i + 1
+	return 0
+
+
+static func _next_medal(t: float, goals: Array) -> Array:
+	var medal := _medal(t, goals)
+	if medal == 1:
+		return []
+	var next := 3 if medal == 0 else medal - 1
+	var gap := "%.1f" % (t - float(goals[next - 1]))
+	var words := DialogueTable.words("rally", "to_%d" % next)
+	return [str(words[0]) % gap.replace(".", ","), str(words[1]) % gap]
 
 
 func _version() -> int:
@@ -225,7 +269,6 @@ func _set_grid() -> bool:
 	_scene.seen_from(_from_above)
 	_scene.visible = _dressed
 	_lend(_race_view())
-	_race_hud(true)
 	_give_car()
 	stars = 0
 	hits = 0
@@ -239,8 +282,10 @@ func _set_grid() -> bool:
 	_round_slid = 0.0
 	_round_hit = false
 	_after = 0.0
+	_braked = null
 	_cheer_in = 0.0
-	_word_t = 0.0
+	_hint = _say("how")  # a chosen start shows no offer card (start_circle.gd), so the road says it
+	_word_t = HOW_S
 	_miss_t = 0.0
 	_astray_t = 0.0
 	var parts := _flag.split(":")
@@ -250,13 +295,6 @@ func _set_grid() -> bool:
 	_put_car(way.pose(way.spot(way.at)))
 	_log("stage %s: %.0f m, %d signs, %d streets shut" % [way.id, way.length, way.notes.size(), way.shut.size()])
 	return true
-
-
-## Neither the phone nor the helicopter's button nor a tap on a house comes into the run, in both views (_lend asks for it only
-## with the race's own camera).
-func _race_hud(on: bool) -> void:
-	if "race_view" in hud:
-		hud.race_view = on
 
 
 ## The rally car under the player, with its handling.
@@ -539,9 +577,9 @@ func _point(v: float) -> void:
 ## Barrel `d` is next: how many times round, or, while the car comes too fast for the circle, BRAKE.
 func _barrel_next(d: RallyStage.Donut, v: float) -> void:
 	var brake := v > ROUND_V + 1.5 and d.from - way.at < (v * v - ROUND_V * ROUND_V) / (2.0 * RallyDrive.BRAKE) + v * BRAKE_S
-	if brake and not _braked:
+	if brake and _braked != d:
 		hud.cue("count")
-	_braked = brake
+	_braked = d if brake else null
 	var w := _say("brake")
 	_sign.barrel(Lang.pick(str(w[0]), str(w[1])) if brake else _barrel_words(d), brake)
 
@@ -663,11 +701,7 @@ var _touch_from := Vector2.INF
 
 ## 1 gold, 2 silver, 3 bronze, 0 none.
 func medal_of(t: float) -> int:
-	var row: Array = way.medals[1 if _from_above else 0]
-	for i in row.size():
-		if t <= float(row[i]):
-			return i + 1
-	return 0
+	return _medal(t, way.medals[1 if _from_above else 0])
 
 
 func _over_line() -> void:
@@ -697,6 +731,7 @@ func _result(_late: bool) -> void:
 	var record := t < had
 	var head := _say("medal_%d" % medal)
 	var body: Array[String] = ["", ""]
+	var next := _next_medal(t, way.medals[1 if _from_above else 0])
 	for i in 2:
 		var lines: Array[String] = [str(_say("driven")[i]) % clock_words(race_t_home)]
 		if stars > 0:
@@ -707,10 +742,8 @@ func _result(_late: bool) -> void:
 			lines.append(str(_say("new_best")[i]))
 		elif not record:
 			lines.append(str(_say("record")[i]) % clock_words(had))
-		if medal != 1:
-			var next := 3 if medal == 0 else medal - 1
-			var short := "%.1f" % (t - float(way.medals[1 if _from_above else 0][next - 1]))
-			lines.append(str(_say("to_%d" % next)[i]) % (short.replace(".", ",") if i == 0 else short))
+		if not next.is_empty():
+			lines.append(next[i])
 		body[i] = "\n".join(lines)
 	_receipt(0, 0, "won" if medal > 0 else "lost", Result.NONE)
 	show_card(["%s · %s" % [head[0], clock_words(t)], "%s · %s" % [head[1], clock_words(t)]], body,
@@ -725,7 +758,6 @@ func _ended() -> void:
 	var was := _closed
 	_sign.hide_sign()
 	super()
-	_race_hud(false)
 	car.rally = null
 	if car.model == CAR and _own != "":
 		car.set_model(_own)

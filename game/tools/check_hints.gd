@@ -131,7 +131,7 @@ func _words() -> void:
 ## Free driving, nothing going on.
 func _free(more := {}) -> Dictionary:
 	var f := {"context": Messages.FREE, "card": false, "flying": false, "flew": false, "speed": 10.0, "stalled": 0.0, "in_ring": false,
-			"heli_call": false, "heli_shown": true, "climbed": false, "land_near": false, "earned": false, "map_open": false}
+			"roof_call": false, "heli_shown": true, "climbed": false, "land_near": false, "earned": false, "map_open": false}
 	f.merge(more, true)
 	return f
 
@@ -180,6 +180,23 @@ func _dropped_coach() -> void:
 
 func _decide() -> void:
 	_dropped_coach()
+	var road := Hints.new()
+	var road_hud := StubHud.new()
+	var ready := _free({"street_record":true, "street_record_running":true})
+	_expect(road.tick(Hints.GAP, ready, road_hud) == "street_record" and not road.seen.has("street_record"),
+			"road hint counts only after placement")
+	road_hud.shown = true
+	road.tick(0.2, _free({"street_record_running":true}), road_hud)
+	_expect(road.current == "street_record", "the visible road hint keeps its slot during the attempt")
+	road.tick(0.2, _free(), road_hud)
+	_expect(road.current == "", "ending the attempt clears the road hint")
+	var intro := {}
+	road.save_to(intro)
+	var loaded := Hints.new()
+	loaded.load_from(intro)
+	_expect(loaded.seen.get("street_record") == 1 and loaded.tick(Hints.GAP, ready, null) == "", "road hint survives reload")
+	loaded.load_from({"tips_off":1})
+	_expect(loaded.tick(Hints.GAP, ready, null) == "", "SKIP TIPS suppresses the road hint")
 	var h := Hints.new()
 	# Nothing in a chase or a scripted moment, nor under a card.
 	for ctx in [Messages.CHASE, Messages.FOCUS]:
@@ -252,9 +269,9 @@ func _decide() -> void:
 	_expect(h.tick(0.2, _free({"stalled": 6.0}), null) == "", "the reverse hint shows once")
 	# A roof call by car: HELI, once; gone at take-off.
 	h = Hints.new()
-	_expect(h.tick(0.2, _free({"heli_call": true, "heli_shown": false}), null) == "", "no HELI hint while the chip is hidden")
-	_expect(h.tick(0.2, _free({"heli_call": true}), null) == "heli", "HELI on a roof call by car")
-	h.tick(0.2, _free({"heli_call": true, "flying": true, "flew": true, "climbed": true}), null)
+	_expect(h.tick(0.2, _free({"roof_call": true, "heli_shown": false}), null) == "", "no HELI hint while the chip is hidden")
+	_expect(h.tick(0.2, _free({"roof_call": true}), null) == "heli", "HELI on a roof call by car")
+	h.tick(0.2, _free({"roof_call": true, "flying": true, "flew": true, "climbed": true}), null)
 	_expect(h.current == "", "the HELI hint goes at the take-off")
 	_expect(h.did.has("flown"), "the flight is noted")
 	# Bartek's TESŁO (story chapter 3): HELI before his call to a player who never flew, once;

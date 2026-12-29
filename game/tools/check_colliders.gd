@@ -61,6 +61,7 @@ const BarrierRules := preload("res://scripts/barrier_rules.gd")
 const Solidity := preload("res://scripts/solidity.gd")
 const Places := preload("res://scripts/places.gd")
 const DriveThrough := preload("res://tools/drive_through.gd")
+const Powstancow := preload("res://scripts/landmarks/powstancow.gd")
 
 ## check_solids.gd's six (the stadium's grounds, Marszałkowska and the spawn, Poniatowski's
 ## viaduct and the river) and four more: the Old Town (-2,-3), Powiśle and Tamka (0,-1),
@@ -86,6 +87,7 @@ const FLORIAN_SECTOR := Vector2i(0, -4)  # Plac Weteranów's slab on columns and
 ## through it), so the collider is whole where the footway meets the base.
 const WIDOK_SECTOR := Vector2i(-2, 0)  # Widok under Krucza 51 (aleje_mid.gd)
 const LESZCZYNSKA_SECTOR := Vector2i(0, -2)  # Leszczyńska's north lane (leszczynska.gd)
+const HOTEL_SECTOR := Vector2i(-2, -1)  # Hotel Warszawa's porch (powstancow.gd)
 const KRT_SECTOR := Vector2i(0, 0)
 const KRT_DOOR := Vector2(465.91, 33.92)      # in the south-west house's block, behind the café door
 const KRT_STONE := Vector2(464.83, 30.64)     # the same block on the deck side
@@ -255,6 +257,10 @@ func _initialize() -> void:
 	runtime.name = "City"
 	root.add_child(runtime)
 	runtime.setup_streamed(index, ShaderMaterial.new(), ShaderMaterial.new())
+	if only == "" and not test_all and not only_through:
+		var hotel: Node3D = runtime.build_sector(HOTEL_SECTOR)
+		_check_landmark_sweeps(hotel, HOTEL_SECTOR)
+		hotel.free()
 	runtime.note_solids = true
 	runtime.note_reach = 1
 	_q.shape = _cyl
@@ -277,7 +283,7 @@ func _physics_process(_delta: float) -> bool:
 		runtime.solid_notes.clear()
 		_built = runtime.build_sector(keys[_i])
 		if not only_through:
-			_check_landmark_sweeps(keys[_i])
+			_check_landmark_sweeps(_built, keys[_i])
 		_drawing = _draw_body(_built)
 		_wall_body(_drawing, runtime.solid_notes)
 		root.add_child(_drawing)
@@ -318,10 +324,10 @@ func _physics_process(_delta: float) -> bool:
 
 
 ## Sweep the actual landmark collision faces in the runtime sector and its saved counterpart.
-func _check_landmark_sweeps(key: Vector2i) -> void:
-	if key not in [WKD_OCHOTA_SECTOR, RESORT_SECTOR, KRT_SECTOR, VARSO_SECTOR, PATTON_SECTOR, RINK_SECTOR, ANNEX_SECTOR, GIELDA_SECTOR, TARGOWA_SECTOR, MURANOW_SECTOR, FLORIAN_SECTOR, WIDOK_SECTOR, LESZCZYNSKA_SECTOR]:
+func _check_landmark_sweeps(sector: Node3D, key: Vector2i) -> void:
+	if key not in [WKD_OCHOTA_SECTOR, RESORT_SECTOR, KRT_SECTOR, VARSO_SECTOR, PATTON_SECTOR, RINK_SECTOR, ANNEX_SECTOR, GIELDA_SECTOR, TARGOWA_SECTOR, MURANOW_SECTOR, FLORIAN_SECTOR, WIDOK_SECTOR, LESZCZYNSKA_SECTOR, HOTEL_SECTOR]:
 		return
-	_landmark_sweeps(_built, key, "runtime")
+	_landmark_sweeps(sector, key, "runtime")
 	if not test_prebuilt:
 		return
 	var path := MapBuilder.SECTOR_DIR + MapBuilder.sector_name(key) + ".scn"
@@ -348,6 +354,19 @@ func _landmark_sweeps(sector: Node3D, key: Vector2i, source: String) -> void:
 			problems.append("%s WKD Ochota: landmark blocks the track under the kiosks" % source)
 		if not _landmark_hit(sector, mid, axis, high):
 			problems.append("%s WKD Ochota: no collision at kiosk level" % source)
+	elif key == HOTEL_SECTOR:
+		var axis := Powstancow.HW_A
+		var out := Vector2(-axis.y, axis.x)
+		var mid := Powstancow.HW_O + axis * 0.35 + out * 2.6
+		var y: float = runtime.ground_height(mid.x, mid.y) + 0.65
+		if _landmark_hit(sector, mid, out * 1.65, y):
+			problems.append("%s Hotel Warszawa: a wall across the centre porch bay" % source)
+		if not _landmark_hit(sector, mid - out * 2.6, out * 0.5, y):
+			problems.append("%s Hotel Warszawa: no collision at the back of the porch" % source)
+		for u: float in [-1.8, 1.8]:
+			# Between the back wall and the tubs, so only the pier can stop the probe.
+			if not _landmark_hit(sector, mid + axis * u - out * 0.85, out * 0.55, y):
+				problems.append("%s Hotel Warszawa: no collision at the porch pier (%.1f)" % [source, u])
 	elif key == WIDOK_SECTOR:
 		var mid := Vector2(-569.0, 271.35)
 		var y: float = runtime.terrain_height(mid.x, mid.y) + 1.0
@@ -711,6 +730,9 @@ func _check_through(key: Vector2i) -> void:
 			drive.rides.append([Vector2(p[i], p[i + 1]), Vector2(p[i + 2], p[i + 3]), clampf(float(f.get("w", 2.4)), 1.0, 30.0) * 0.5])
 	for flight: Array in SITE_FLIGHTS:
 		drive.rides.append(flight)
+	for sk: Dictionary in runtime._sunk:
+		if sk.get("style") in ["stair", "seats"]:
+			drive.ride_rings.append(sk["ring"])
 	for g: Dictionary in drive.find(key, file.get("roads", [])):
 		var at: Vector2 = g["at"]
 		var box: Rect2 = g["box"]

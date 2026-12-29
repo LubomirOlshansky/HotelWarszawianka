@@ -11,7 +11,7 @@ render_mode cull_disabled;
 // shop fronts on the ground floor, a cornice, and curtain walls on glass towers.
 // It also opens a dithered hole wherever a building stands between camera and car,
 // and (v0.8, reworked in loop 1) turns everything on the camera's side of the car that
-// covers the car's surroundings on screen into a thin dithered ghost (ghost.gdshaderinc).
+// covers the car's surroundings on screen away: a clean hole with a dithered rim (ghost.gdshaderinc).
 //
 // v0.8 landmarks (landmarks.gd) carry a material code in UV2.x (2 and up; ordinary
 // buildings keep their 0..1 style seed there): the Palace of Culture's stone with tall
@@ -44,9 +44,10 @@ global uniform int glass_mode;
 #endif
 uniform float clouds = 0.18;
 uniform float fade_radius = 7.5;
-// The share of the ghost's pixels that stay in its core (a thin ghost keeps the tower's
-// shape; the rim is a soft dither out to the whole wall).
-uniform float ghost_keep = 0.19;
+// The share of the ghost's pixels that stay in its core: none (F, 2026-12-27). It was 0.19 to keep
+// the tower's shape, but 3 pixels of each 4 x 4 read as stripes and dots over the street; the rim is
+// a soft dither out to the whole wall. check_camera.gd holds every copy at 0.
+uniform float ghost_keep = 0.0;
 // --ghost-debug (main.gd): 1 paints the ghost magenta and the other buildings green,
 // 2 cuts the ghost fully.
 uniform int ghost_debug = 0;
@@ -71,6 +72,10 @@ uniform int flood_mode = 0;
 uniform vec3 flood_a : source_color = vec3(1.0, 0.7, 0.3);
 uniform vec3 flood_b : source_color = vec3(1.0, 0.7, 0.3);
 uniform float flood_cycle = 0.0;
+// How strong a coloured gel is beside the gold lamps (their luminance), and the colour's share on
+// stone the lamps barely reach. Both together stay under full strength at the brightest pool.
+const float EVENT_GAIN = 1.6;
+const float EVENT_FLOOR = 0.1;
 varying vec3 world_pos;
 varying vec2 style;
 // UV2.x unblended (2026-12-08, the castle's street-level shot): it is the same on a triangle's three
@@ -2253,9 +2258,27 @@ vec3 palace_night(vec3 col, float h, float lamp) {
 // Preserve the code model's fallback and the calendar's event colours.
 vec3 floodlight(vec3 col, float h, float top, float lamp_a) {
 	float lamp = (lamp_a - 0.75) * 1024.0;
+	// The calendar's colour at this height: one gel, the two-colour split, or the drifting rainbow.
+	vec3 tint = flood_a;
+	if (flood_mode == 2) {
+		tint = mix(flood_a, flood_b, smoothstep(40.0, 52.0, h));
+	} else if (flood_mode == 3) {
+		vec2 d = world_pos.xz - floodlit.xy;
+		float across = dot(d, vec2(0.9403, -0.3404)) + dot(d, vec2(0.3404, 0.9403)) * 0.35;
+		float hue = fract(across / 150.0 + 0.5 + TIME * flood_cycle / 60.0);
+		tint = clamp(abs(fract(hue + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+		tint = mix(tint, vec3(1.0), 0.22);
+	}
 	// Allow for 8-bit vertex colour rounding at the ground and 188 m tags.
-	if (all(bvec3(flood_mode == 0, lamp_a > 0.74, lamp_a < 0.94))) {
-		return palace_night(col, h, lamp);
+	if (all(bvec2(lamp_a > 0.74, lamp_a < 0.94))) {
+		// An event night is the same lamps, pools and ribs through a coloured gel: the light's
+		// strength is the gold night's, so the colour never fills its channel and the stone keeps
+		// its shape (F, 2026-12-27: a flat green and red Palace). The gilt spire stays gold.
+		// No branch of its own: this shader's control flow is at the old Adrenos' link limit.
+		vec3 night = palace_night(col, h, lamp);
+		float strength = dot(night, vec3(0.3, 0.59, 0.11));
+		float keep_gold = max(step(float(flood_mode), 0.5), smoothstep(195.0, 204.0, h));
+		return mix(tint * (EVENT_FLOOR + strength * EVENT_GAIN), night, keep_gold);
 	}
 	vec3 gold = vec3(1.0, 0.82, 0.56);
 	float pool = smoothstep(0.0, 34.0, top - h);
@@ -2268,19 +2291,9 @@ vec3 floodlight(vec3 col, float h, float top, float lamp_a) {
 	}
 	// Event colours (F's photos): LED washes read as the light's own colour on the pale stone,
 	// so the sandstone's warmth is mostly taken out before tinting.
-	vec3 tint = flood_a;
-	if (flood_mode == 2) {
-		tint = mix(flood_a, flood_b, smoothstep(40.0, 52.0, h));
-	} else if (flood_mode == 3) {
-		vec2 d = world_pos.xz - floodlit.xy;
-		float across = dot(d, vec2(0.9403, -0.3404)) + dot(d, vec2(0.3404, 0.9403)) * 0.35;
-		float hue = fract(across / 150.0 + 0.5 + TIME * flood_cycle / 60.0);
-		tint = clamp(abs(fract(hue + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
-		tint = mix(tint, vec3(1.0), 0.22);
-	}
 	float l = dot(col, vec3(0.3, 0.59, 0.11));
 	vec3 stone = mix(col, vec3(l), 0.75);
-	return stone * tint * (shape * 1.25 + edge) * 2.4;
+	return stone * tint * (shape * 1.25 + edge);
 }
 
 // The roofs lane (docs/design/roofs.md, RF1): a thin line every `period` metres along x,
@@ -2534,9 +2547,8 @@ void fragment() {
 			}
 		}
 		// Occlusion ghost (ghost.gdshaderinc): whatever stands on the camera's side of the
-		// car and covers its surroundings on screen keeps only a thin dither of its pixels
-		// (ghost_keep) in the core, more towards a soft rim, so the street shows through,
-		// a tower keeps its shape and nothing above the cut floats. Every fragment goes,
+		// car and covers its surroundings on screen keeps none of its pixels
+		// (ghost_keep) in the core and more towards a soft rim, so the street shows clean. Every fragment goes,
 		// near walls, far walls and roofs alike; looking into a cut building, its inner
 		// faces go too (a little past the car, where the building runs on beyond it).
 		// The tunnel cutaway (tunnel_cut.gdshaderinc): whatever of a building stands in the

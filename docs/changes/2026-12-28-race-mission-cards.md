@@ -1,0 +1,1 @@
+- The map's mission cards now offer the Koszyki race or the Karowa rally until you have driven it.

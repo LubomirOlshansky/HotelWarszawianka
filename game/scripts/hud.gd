@@ -49,7 +49,6 @@ const MapIcons := preload("res://scripts/map_icons.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
 const MacMode := preload("res://scripts/mac_mode.gd")  # Mac step 1: keys mode
-const TouchGate := preload("res://scripts/touch_gate.gd")  # one finger, one press
 const Messages := preload("res://scripts/messages.gd")  # the message director (docs/design/hud-messages.md)
 const DriveControls := preload("res://scripts/drive_controls.gd")
 const LessonSteps := preload("res://scripts/lesson_steps.gd")
@@ -277,7 +276,7 @@ var climb := 0.0
 var flying := false
 ## A guided flight (tajny_klient.gd, first_flight.gd): the ▲ ▼ pads and the ✕ are away, and hints about flying keep quiet.
 var guided := false
-## Whether the opening has unlocked HELI and the phone.
+## Whether the opening has unlocked the phone.
 var vehicle_shown := true
 ## Loop 2e: pixels per point (the HUD was sized in 720-line units before), the screen and its
 ## safe area in pixels.
@@ -290,16 +289,15 @@ var _speed: Label
 ## Screens v3: "km/h" beside the number, and the pill under both.
 var _speed_unit: Label
 var _speed_plate: StyleBoxFlat
+var _radar_flash := 0.0
 var _speed_text := ""
 var _vehicle_button: Button
 ## Older fixtures share one access flag. Governed saves resolve the two independently.
 var flight_access := Callable()
 var _vehicle_locked := false
-## A locked HELI pressed: rings the friend whose chapter opens it (story_quests.gd `bind_opening`: Kebabulo) and returns true;
-## false when nobody can ring now, and the toast says it instead.
-var heli_call := Callable()
 const LOCKED_ALPHA := 0.45
 static var LOCKED_HELI: Array = preload("res://scripts/first_steps.gd").words("fm_heli_locked")
+static var LOCKED_HELI_MAP: Array = preload("res://scripts/first_steps.gd").words("fm_heli_locked_map")
 var _phone_button: Button
 ## CO TERAZ?'s badge on the phone button: the calls missed (activities.gd inbox; 0 none).
 var phone_badge := 0
@@ -517,6 +515,7 @@ var _radio_art: TextureRect
 ## in the air they stay (F 2026-12-20).
 var _zoom_known := false
 var zoom_held := false
+var _street_zoom := false
 const PINCH_KNOWN := 3
 var _pinch_steps := 0
 ## Mirek's shop, "saving for": after the payment the money's place shows the goal for GOAL_TIME s, then
@@ -622,6 +621,8 @@ var _card_side := false
 ## HUD messages PR 2: the card's own widths (card, body, English body, the narrow one, then the bodies' visibility when they were folded) while it stands narrowed
 ## beside a moving car (`_force_card`); empty otherwise.
 var _card_wide: Array[float] = []
+## This card may shrink to its title and buttons while the car moves (`brief_card`).
+var _card_brief := false
 ## Whose card is up (tech-debt TD-16, `own_card`); null: nobody's, the press goes to every listener.
 var _card_owner: Object = null
 var _card_pad_index := -1
@@ -926,7 +927,6 @@ var _bottom_y := 0.0
 
 func _ready() -> void:
 	_prepare_headless_viewport()
-	TouchGate.install(get_tree())
 	messages.started.connect(_render_message)
 	messages.ended.connect(_end_message)
 	_screen = get_viewport().get_visible_rect().size
@@ -1212,6 +1212,13 @@ func hold_zoom(on: bool) -> void:
 		_mark()
 
 
+## Perspective lenses have a fixed zoom. Keep the sightseeing bus's hold independent.
+func set_street_zoom(on: bool) -> void:
+	if _street_zoom != on:
+		_street_zoom = on
+		_mark()
+
+
 ## A font size in pixels for a size in points.
 func _px(points: float) -> int:
 	return maxi(1, roundi(points * pt))
@@ -1401,7 +1408,7 @@ func _layout_fixed() -> void:
 		# F 2026-12-20 playtest: they stay up in flight too (were hidden: a pinch was the only zoom).
 		# Once the player pinches they leave the driving screen (`set_zoom_known`).
 		for zb: Button in [_zoom_in_button, _zoom_out_button]:
-			zb.visible = (flying or not _zoom_known) and not race_view and not zoom_held
+			zb.visible = (flying or not _zoom_known) and not race_view and not zoom_held and not _street_zoom
 			zb.size = zb.custom_minimum_size
 			zb.position = Vector2(zx, zy)
 			zy += zb.size.y + ceili(GAP * pt)
@@ -1501,10 +1508,15 @@ func _layout() -> void:
 		if at < 0 and c == _card and not _card_optional:
 			at = _force_card()
 			# A narrowed choice may fit elsewhere even after yielding the mission's corner.
-			if _wants.get(_status, false) and not _status.visible and not _card.get_rect().grow(GAP * pt).intersects(_status.get_rect()):
-				_status.visible = true
-				_placed[_status] = _status.get_rect()
-				_taken.append(_status.get_rect())
+			if _wants.get(_status, false) and not _status.visible:
+				if not _card.get_rect().grow(GAP * pt).intersects(_status.get_rect()):
+					_status.visible = true
+					_placed[_status] = _status.get_rect()
+					_taken.append(_status.get_rect())
+				elif _status_facts.get("flight", false):
+					var beside := Vector2(_col_right, _top_y)
+					var right := Vector2(_safe.end.x - EDGE * pt - _status.size.x, _top_y)
+					_status.visible = _place(_status, _status.size, [[right, DOWN], [beside, DOWN]]) >= 0
 		c.visible = at >= 0
 		if at < 0 and c == _toast_box and _toast_item.get("id") == "status_hint" and _card.visible:
 			# A blocking choice takes priority. The hint may return only within its original lifetime.
@@ -1653,12 +1665,13 @@ func _widen_call() -> int:
 ## back when the card goes), then any spot clear of the controls, the car's included, and at the very
 ## last its own spot over whatever is there. Always placed: returns 0.
 func _force_card() -> int:
-	if _kmh >= KEEP_CLEAR_KMH and not _card_side and not _call_mode and not _card_ticket_w:
+	if _kmh >= KEEP_CLEAR_KMH and (_card_brief or not _card_side) and not _call_mode and not _card_ticket_w:
 		# HUD messages PR 2 (critique S2 "cards cover the car"): moving, a centred card with no clear
 		# spot narrows to the side card's width and stands beside the car, as a ride's card does;
 		# it is the full width again at the next layout (`_card_narrow`).
 		_card_wide = [_card.custom_minimum_size.x, _card_body.custom_minimum_size.x, _card_body_en.custom_minimum_size.x]
-		_set_card_width(side_card_width())
+		if not _card_side:
+			_set_card_width(side_card_width())
 		_card_wide.append(_card.custom_minimum_size.x)
 		var ns := _card.get_combined_minimum_size()
 		var side_spots := [[Vector2(_safe.end.x - EDGE * pt - ns.x, _top_y), DOWN], [Vector2(_col_right, _top_y), DOWN]]
@@ -1674,6 +1687,8 @@ func _force_card() -> int:
 		# Still no room (a small phone, large text): the compact invitation, its title and buttons;
 		# the words come back when the car stops (critique: "compact while moving, full when stopped").
 		_card_wide.append_array([float(_card_body.visible), float(_card_body_en.visible)])
+		if _card_brief and is_instance_valid(_card_art):
+			_card_art.visible = false
 		_card_body.visible = false
 		_card_body_en.visible = false
 		_card.reset_size()
@@ -2637,6 +2652,31 @@ func toast(text: String, gloss := "", priority := Messages.INFO, objective_id :=
 			"text_pl": text, "text_en": gloss, "objective_id": objective_id, "resume_reading": resume_reading})
 
 
+func street_control() -> bool:
+	return visible and not settings_open() and not full_map_open() and not phone_open() \
+			and not pause_open() and _history_panel == null
+
+
+func street_readable() -> bool:
+	return messages.request({"channel": "toast", "priority": Messages.INFO, "optional": true,
+			"words": 4, "probe": true}) == Messages.SHOW
+
+
+func street_receipt(id: String, pair: Array, life: float, availability: Callable) -> int:
+	_sync_messages()
+	return messages.request({"id": id, "channel": "toast", "priority": Messages.INFO, "optional": true,
+			"text_pl": pair[0], "text_en": pair[1], "expires": life, "availability": availability})
+
+
+func street_flash() -> bool:
+	if not _speed.visible or not street_control():
+		return false
+	_radar_flash = 0.65
+	_speed_plate.border_color = ACCENT
+	_speed_plate.set_border_width_all(maxi(2, roundi(2.0 * pt)))
+	return true
+
+
 ## Activities retire the instruction and the dialogue of a completed stage together.
 func withdraw(id: String) -> void:
 	messages.withdraw(id)
@@ -2959,6 +2999,7 @@ func show_card(title: String, body: String, buttons: PackedStringArray, accent: 
 	_leave_welcome()
 	spotlight_off()
 	_card_optional = false
+	_card_brief = false
 	_card_title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_card_title.size_flags_horizontal = Control.SIZE_FILL
 	_close_history()
@@ -3960,6 +4001,7 @@ func show_status(title: String, clock: String, distance: String, hint: String, p
 	_status_facts.merge(icons, true)
 	_status_facts.merge({"owner": owner, "title": title, "objective": objective, "clock": clock,
 			"hint": action, "badge": badge, "progress": progress, "state": state}, true)
+	_status_abort.visible = not guided and bool(facts.get("abortable", true))
 	_refresh_status_distance()
 	_show(_status, true)
 	if _status_hint != action:
@@ -4184,6 +4226,12 @@ func _process(dt: float) -> void:
 
 
 func _frame(dt: float) -> void:
+	if _radar_flash > 0.0:
+		_radar_flash = maxf(0.0, _radar_flash - dt)
+		var tint := 1.0 if Access.calm and _radar_flash > 0.0 else minf(1.0, _radar_flash / 0.45)
+		_speed_plate.border_color = UiKit.LINE2.lerp(ACCENT, tint)
+		if _radar_flash == 0.0:
+			_speed_plate.set_border_width_all(maxi(1, roundi(pt)))
 	# The pause owner covers the HUD. All three reading clocks and their queues see the same time.
 	var covered := get_tree().paused or not visible
 	var reading_dt := 0.0 if covered or _history_panel != null else dt
@@ -4339,7 +4387,7 @@ func set_flying(on: bool) -> void:
 func set_guided(on: bool) -> void:
 	guided = on
 	if _status_abort != null:
-		_status_abort.visible = not on  # a guided flight has no way out, so no dead ✕
+		_status_abort.visible = not on and bool(_status_facts.get("abortable", true))
 	climb = 0.0
 	_climb_index = -1
 	_pad.queue_redraw()
@@ -5641,11 +5689,20 @@ func side_card_width() -> float:
 	return clampf((_safe.end.x - car_zone().end.x) / pt - 2.0 * EDGE, 200.0, CARD_W)
 
 
+## The card up came unasked to a driver at speed (start_circle.gd): with no clear spot for all its words it shows its
+## title and buttons until the car stops, and never lies on the gas or the brake.
+func brief_card() -> void:
+	_card_brief = true
+	_layout()
+
+
 ## The card at its own widths again after `_force_card` narrowed it.
 func _card_back_wide() -> void:
 	if _card_wide.size() > 4:
 		_card_body.visible = _card_wide[4] > 0.5
 		_card_body_en.visible = _card_wide[5] > 0.5
+		if is_instance_valid(_card_art):
+			_card_art.visible = true
 	if not is_equal_approx(_card.custom_minimum_size.x, _card_wide[3]):
 		_card_wide.clear()  # a new card set its own widths since
 		return
@@ -6451,6 +6508,8 @@ func _row_bottom() -> float:
 
 
 func _input(event: InputEvent) -> void:
+	if alone_now() and _alone.get_script() == preload("res://scripts/delivery_choice.gd"):
+		return
 	if _lesson_input(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -7886,16 +7945,14 @@ func refuse_locked() -> bool:
 	return _vehicle_locked
 
 
-## Players tap the locked chip again and again (build 21: 7 of 28, three times in a row), so the tap
-## leads to the helicopter: Kebabulo's call when it can ring, else one toast that says how to earn it.
-## Over an open card (his call, his offer) it says nothing: the card names the helicopter, and a toast
-## queued behind it held back the first instruction of the chapter.
+## Says whose helicopter it is and what earns it; from the phone's unlock on, Kebabulo's job is on the map too. Nothing over
+## an open card: a toast queued behind his offer held back the first instruction of the chapter.
 func explain_locked() -> void:
 	heli_refused.emit()
-	if card_showing():
+	if card_showing() or toast_is(LOCKED_HELI[0]) or toast_is(LOCKED_HELI_MAP[0]):
 		return
-	if not heli_call.is_valid() or not bool(heli_call.call()):
-		toast(LOCKED_HELI[0], LOCKED_HELI[1], Messages.ALERT)
+	var words := LOCKED_HELI_MAP if vehicle_shown else LOCKED_HELI
+	toast(words[0], words[1], Messages.ALERT)
 
 
 ## F 2026-11-26 (the phone with jobs): opens the phone for phone_rules.gd's `model`.

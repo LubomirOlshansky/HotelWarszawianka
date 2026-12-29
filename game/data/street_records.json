@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "street_limit": 192,
+  "bands_kmh": [25, 50],
+  "cameras": [
+    {"id":"marsz_n","street":"Marszałkowska","near":[-1302.7,-665.8],"dir":[-0.195,-0.981]},
+    {"id":"swiet_w","street":"Świętokrzyska","near":[-1257.9,-72.7],"dir":[-0.949,0.314]},
+    {"id":"tamka_e","street":"Tamka","near":[-106.9,-286.1],"dir":[0.969,-0.248]},
+    {"id":"aleje_e","street":"Aleje Jerozolimskie","near":[-670.4,412.2],"dir":[0.945,-0.328]}
+  ]
+}

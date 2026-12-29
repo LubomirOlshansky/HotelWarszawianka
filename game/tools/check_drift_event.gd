@@ -105,6 +105,7 @@ func _go() -> void:
 	_e5_quit()
 	_e6_holds()
 	_e8_tracks()
+	_next_star()
 	_warmup()
 	_e7_lines()
 	if fails.is_empty():
@@ -573,7 +574,7 @@ func _e4_final() -> void:
 	QuestBook.mark_done((ev.wallet as EventWallet).intro, DriftEvent.ID)
 	ev._idle_tick(0.1)
 	var pr := DriftLine.word("practice")
-	_expect(str(ev.story["pl"]) == str(pr[0]) and str(ev.invites[DriftEvent.ID][0]) == str(pr[0]) and _is_line(ev.story["hello"], "practice"),
+	_expect(str(ev.story["pl"]) == str(pr[0]) and str(ev.invites[DriftEvent.ID][0]) == str(pr[0]) and _is_line([str(ev.story["hello"][0]).get_slice("\n", 0)], "practice"),
 			"E4: a fresh event on a won wallet: %s, invite %s, hello %s" % [ev.story["pl"], ev.invites[DriftEvent.ID], ev.story["hello"]])
 	_free(ev)
 	# ...and a final lost before: the rematch's hello.
@@ -738,6 +739,39 @@ func _e8_tracks() -> void:
 	ev._ui.press_card("tracks")
 	ev._leave()
 	_expect(ev.outcome == "out" and (ev.wallet as EventWallet).money == DriftEvent.OUT_ZL and not ev.won(), "E8: ✕ on the tracks: %s, %d zł" % [ev.outcome, (ev.wallet as EventWallet).money])
+	_free(ev)
+
+
+## A stadium winner sees the chooser's next unearned goal on Darek's map pin, QUESTS and his offer.
+func _next_star() -> void:
+	var ev := _event({"at": Vector3.ZERO, "kmh": 0.0}, {"qdone_bokiem": 1})
+	ev.story = ev.story_def()
+	var keep: Dictionary = ev.wallet.keep
+	var ids := DriftLine.ids()
+	for id: String in ids:
+		keep[DriftStars.stars_key(id)] = 7
+	var id := "agrafka"
+	keep[DriftStars.stars_key(id)] = 5
+	ev._refresh_story()
+	var ln := DriftLine.load_track(id)
+	var goal: Array = ev.DriftPicker.goal_words(ln.goals[1], ln.rival)
+	var pin: Array = ev.story["blurb"]
+	var offer: Array = ev._offer_card()["body"]
+	var invite: Array = ev._call_card()["about"]
+	for i in 2:
+		_expect(str(ln.title[i]) in str(pin[i]) and str(goal[i]) in str(pin[i]) and pin[i] in offer[i] and pin[i] in invite[i],
+				"E9: Darek and the map agree on Agrafka's remaining star")
+	var facts := QuestBook.story_facts([ev.story], [22.0, 1], ev.wallet.intro)
+	var rows := QuestBook.tabs({"stories": facts})
+	var at := QuestBook.find(rows, "race_bokiem")
+	for tab: Dictionary in rows:
+		if tab["key"] == at[0]:
+			_expect(tab["items"][at[1]]["sub"] == pin, "E9: QUESTS names the same goal")
+	keep[DriftStars.stars_key(id)] = 7
+	ev._refresh_story()
+	_expect(ev._practice_progress()["tally"][1] == "4 tracks · 12/12 stars" and
+			not ev._practice_progress().has("next") and not str(ev._call_card()["about"][1]).contains(str(goal[1])),
+			"E9: an earned star retires the invitation goal")
 	_free(ev)
 
 

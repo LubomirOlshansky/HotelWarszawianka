@@ -90,6 +90,11 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
   (`on_player_bump`, `_shove`), then drifts back into its lane.
 - **Kinds**: CAR, TAXI, VAN, BUS, POLICE, NODE (a car drawn by its own node, like a rival). Each
   kind's MultiMesh draws a family of shapes picked in the instance's custom data.
+- **Street views** keep each driver's pool slot for simulation and collision. On Low and
+  Blocks without shadows, `traffic.gd` writes a dense prefix per family through the lens.
+  A driver outside the picture has row −1. Lorries keep their trailer, and the night fan
+  extends the visibility test. Beam copies use the flat rows before brake pitch. Empty
+  families skip the upload. Above returns to stable slots and clears the old packing.
 - **The API other systems use** (never move a Driver's fields by hand): `add_node_driver`,
   `add_ghost`, `remove`, `teleport`, `race_to(d, finish, dist, plan)`, `stop_racing`, `reroute`,
   `turn_next`, `remaining`, `add_police`, `park` / `unpark`, `add_parked_car`, `lane_free`,

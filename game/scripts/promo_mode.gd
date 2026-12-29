@@ -67,7 +67,7 @@ const PITCH := Vector2(5.0, 90.0)
 const SIZE := Vector2(10.0, 900.0)
 const LIFT := Vector2(-40.0, 400.0)
 const MAX_SHOTS := 12
-## main.gd CAMERA_DISTANCE: the camera sits this far back (or the view's 1.6 x), as the game's.
+## Like the follow camera, this camera sits this far back or 1.6 times the view size.
 const DISTANCE := 500.0
 ## The map's flat projection (tools/bake_osm.py ORIGIN, M_PER_DEG_*): x east, z south.
 const ORIGIN := Vector2(52.234, 21.024)

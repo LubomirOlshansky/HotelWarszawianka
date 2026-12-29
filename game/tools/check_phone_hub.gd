@@ -32,9 +32,60 @@ const RouteLine := preload("res://scripts/route_line.gd")
 const Access := preload("res://scripts/access.gd")
 const RideRules := preload("res://scripts/ride_rules.gd")
 const Feedback := preload("res://scripts/feedback.gd")
+const Fakes := preload("res://tools/fakes.gd")
 
 var _problems := 0
 var _got: Array = []
+
+
+## The sightseeing pointer shares the map track save even though it comes from a phone card.
+func _old_town_track() -> void:
+	var game := Main.new()
+	game.wallet = Main.Wallet.new()
+	game.wallet.persistent = false
+	game.notes = Main.Notebook.new()
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	game.notes.setup(data)
+	game.phone = Phone.new(game)
+	var world := Node3D.new()
+	root.add_child(world)
+	game.hud = Hud.new()
+	game.heli = Main.Heli.new()
+	game.map = Fakes.FlatMap.new()
+	game.cam = Camera3D.new()
+	game.view = SubViewportContainer.new()
+	for node: Node in [game.hud, game.heli, game.map, game.cam, game.view]:
+		world.add_child(node)
+	game.phone.hud = game.hud
+	game.flying = true
+	game.hud.set_flying(true)
+	game.phone.first_flight()
+	_expect(game.hud.card_is(game.phone) and game.hud.press_card(0), "the first free flight offers the Old Town route")
+	var pin := game.quest_pin
+	var saved := game.wallet.intro.duplicate()
+	game.quest_pin = {}
+	game.flying = false
+	game.wallet.intro = saved
+	game.tracking.load_from(saved)
+	game._restore_track()
+	_expect(not game.quest_pin.is_empty() and game.quest_pin == pin and pin.get("colour") == UiKit.GOLD,
+			"the accepted Old Town pointer restores as the same gold map track")
+	_expect(QuestBook.flight_pin(game.quest_pin) == ["Starówka", "Old Town"],
+			"the airborne pointer gives the destination in both languages")
+	if not game.quest_pin.is_empty():
+		game.flying = true
+		game.heli.position = Vector3(-925.0, 21.0, -1018.4)
+		game._show_target()
+		var metres := roundi(Vector2(-925.0, -1018.4).distance_to(pin.at))
+		_expect(game.hud._target_direct_m == metres and game.hud._target_colour == UiKit.GOLD
+				and game.hud._target_direct_label.begins_with(Lang.pick("Starówka", "Old Town"))
+				and game.hud.status_now().is_empty() and game.heli.sling == 0.0,
+				"over the opera a passive Old Town route has a named gold arrow with no cargo or mission")
+		print("phone: Old Town from the opera, %d m" % metres)
+	world.free()
+	game.notes.free()
+	game.wallet.free()
+	game.free()
 
 
 func _expect(ok: bool, what: String) -> void:
@@ -55,6 +106,9 @@ func _initialize() -> void:
 	_expect(Rules.job_off("glodno", {"pin": {"call_out": 1}}) == Rules.words("race_on"), "a rival waits in the ring: no food order over the race")
 	_expect(Rules.job_off("glodno", {"busy": true}) == Rules.words("busy") and Rules.job_off("ogorek", {"pin": {"order": true}}) == Rules.words("order_on"),
 			"busy or an order waiting: the food and the bus say so")
+	var chased := ["Nie teraz: policja siedzi ci na ogonie", "Not now: the police are on your tail"]
+	for key: String in ["luber", "glodno", "ogorek"]:
+		_expect(Rules.job_off(key, {"busy": true, "why": chased}) == chased, key + ": what is on is named, not only 'not now'")
 	var routed := Rules.model({"story": {"id": "tesla", "n": 2, "of": 6, "friend": ["Bartek", "Bartek"], "title": ["T", "T"], "action": "route"},
 			"busy": true, "pin": {"at": Vector2(10, 10), "pl": "Garaż", "en": "Garage", "far": ["1 km", "1 km"]}})
 	_expect((routed["next"] as Dictionary).is_empty() and routed.card == Rules.CARD_STORY, "a chapter on its route: no optional pin card that only closes the phone (PH-02)")
@@ -73,6 +127,7 @@ func _initialize() -> void:
 	_co_teraz_rules()
 	_one_ride_door()
 	await process_frame  # the root takes the card into the tree on the first frame
+	_old_town_track()
 	await _view(m)
 	await _co_teraz_view()
 	await _action_words()
@@ -202,7 +257,7 @@ func _co_teraz_view() -> void:
 func _action_words() -> void:
 	var pin := Lines.entry("stand", "kebab", Lines.Line.CAR, "Budka", "Stand", Vector2.ONE, Color.RED)
 	var cases: Array = [
-		[{"pin": pin}, "b_guide"],
+		[{"pin": pin}, "b_end_route"],
 		[{"pin": pin.merged({"order": true})}, "b_view_pickup"],
 		[{"garage_buy": ["Nitro", "Nitro"]}, "b_guide"],
 		[{"trip": pin.merged({"road": 120.0})}, "b_guide"],
@@ -236,7 +291,7 @@ func _work_fits() -> void:
 	var prior_scale := Access.text_scale
 	var jobs := [Rules.job_card("luber", {"name": "Krzysiek", "away": 1310.0, "road": 12100.0, "night": true, "rain": true}),
 			Rules.job_card("glodno", {"far": ["420 m płn.-zach.", "420 m NW"], "pay": [64, 127]}),
-			Rules.job_card("ogorek", {}, Rules.words("busy"))]
+			Rules.job_card("ogorek", {}, ["Nie teraz: policja siedzi ci na ogonie", "Not now: the police are on your tail"])]
 	for safe_size: Vector2 in [Vector2(667, 339), Vector2(750, 369), Vector2(844, 390), Vector2(844, 419)]:
 		for code: String in [Lang.PL, Lang.EN]:
 			Lang.set_code(code)
@@ -255,11 +310,11 @@ func _work_fits() -> void:
 				_buttons(hub, 3 + 2, at)
 				_expect((hub.find_child("take_ogorek", true, false) as Button).disabled and not (hub.find_child("take_luber", true, false) as Button).disabled,
 						at + ": only a job that is on takes a tap")
-				for key: String in ["luber", "glodno"]:
+				for key: String in ["luber", "glodno", "ogorek"]:
 					var card := hub.find_child("take_" + key, true, false) as Control
 					_expect(card.get_global_rect().grow(1.0).encloses((card.find_child("picture", true, false) as Control).get_global_rect()),
 							"%s: %s's picture hangs out of its card" % [at, key])
-					for part: String in ["job", "pay", "take", "detail"]:
+					for part: String in ["job", "detail"] if (card as Button).disabled else ["job", "pay", "take", "detail"]:
 						var l := card.find_child(part, true, false) as Label
 						var font := l.get_theme_font("font")
 						var wide := font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x if part != "detail" else 0.0
@@ -384,7 +439,7 @@ func _story_ticket() -> void:
 	var rows := Phone.StoryArc.rows({"qskip_tajny": 1}, {})
 	for row: Dictionary in rows:
 		row["playable"] = row.cleared
-	hub.show_home(Rules.model({"story": story, "friends": rows}))
+	hub.show_home(Rules.model({"story": story, "friends": rows, "heli_quests": true}))
 	hub.show_people()
 	var replay := hub.find_child("replay_tajny", true, false) as Button
 	_expect(replay != null and not replay.disabled and hub.find_child("replay_tesla", true, false) == null, "PEOPLE replays the cleared chapters and lists no other")
@@ -396,6 +451,11 @@ func _story_ticket() -> void:
 	if replay != null:
 		replay.pressed.emit()
 		_expect(tapped.back() == ["replay", "tajny"], "replay selects the tapped chapter")
+	var heli_quests := hub.find_child("heli_quests", true, false) as Button
+	_expect(heli_quests != null and not heli_quests.disabled, "PEOPLE links to helicopter missions without a missed call")
+	if heli_quests != null:
+		heli_quests.pressed.emit()
+		_expect(tapped.back() == ["heli_quests", ""], "the link opens the helicopter quest directory")
 	var finale := Rules.model({"story": {"id": "", "n": 7, "of": 7, "action": "complete", "earned": 6}})
 	_expect("6/7" in str(finale.story.title[1]) and finale.story.title != Rules.words("story_complete"),
 			"the skipped finale shows the earned count")
@@ -615,8 +675,8 @@ func _ride_preview() -> void:
 	game.police.phase = Main.Police.Phase.CHASE
 	game.phone.open_app("luber")
 	var card := hub.find_child("take_luber", true, false) as Button
-	_expect(card != null and card.disabled and (card.find_child("detail", true, false) as Label).text == Lang.pick(Rules.words("busy")[0], Rules.words("busy")[1]),
-			"chase: ŁUBER's card explains why it cannot be had")
+	_expect(card != null and card.disabled and (card.find_child("detail", true, false) as Label).text == Lang.pick(game._teleport_refusal()[0], game._teleport_refusal()[1]),
+			"chase: ŁUBER's card names the chase")
 	_expect(rides.peek().is_empty() and rides.peeked.is_empty(), "chase: peek returns no fare")
 	hub.close()
 	game.police.phase = Main.Police.Phase.CALM
@@ -699,8 +759,10 @@ func _take_after_close() -> void:
 ## Open the real phone row without a city or a second search.
 class PickupPhone extends Phone:
 	var opened := false
-	func _open_quests(_id: String, pickup := false) -> bool:
+	var opened_tab := ""
+	func _open_quests(_id: String, pickup := false, tab := "story") -> bool:
 		opened = pickup
+		opened_tab = tab
 		return true
 
 
@@ -793,6 +855,14 @@ func _food_search() -> void:
 	(hub.find_child("next", true, false) as Button).pressed.emit()
 	_expect(phone.opened and main.tracking._order_ms == since and main.quest_pin.at == Vector2(40, 0),
 			"pickup opens NOW without renewing or changing the order")
+	phone._suggestion = {"heli_quests": true}
+	hub.open(Rules.model(phone._suggestion))
+	hub.show_people()
+	var heli_quests := hub.find_child("heli_quests", true, false) as Button
+	if heli_quests != null:
+		heli_quests.pressed.emit()
+	_expect(phone.opened_tab == "heli" and not hub.is_open() and main.tracking._order_ms == since,
+			"the helicopter shortcut opens QUESTS and preserves the current order")
 	main.car.position.x = 0
 	main.quest_pin = {}
 	hub.open(Rules.model(phone.facts()))
@@ -801,7 +871,13 @@ func _food_search() -> void:
 	(hub.find_child("next", true, false) as Button).pressed.emit()
 	_expect(main.quest_pin.id == shown.id and main.quest_pin.at == shown.at and not main.tracking.order_on(main.quest_pin),
 			"a home tap tracks the displayed stand without taking an order")
-	main.quest_pin = {}
+	# The same place again: its route is on, so the card says so and the tap ends it (never GUIDE ME).
+	hub.open(Rules.model(phone.facts()))
+	var on := Rules.words("k_pin")
+	_expect((hub.find_child("kicker", true, false) as Label).text == Lang.pick(on[0], on[1]), "a pinned place says its route is on")
+	(hub.find_child("next", true, false) as Button).pressed.emit()
+	_expect(main.quest_pin.is_empty() and not hub.is_open() and hud.toasts == [Rules.words("route_ended")[0]], "END ROUTE takes the route off")
+	hud.toasts.clear()
 	hub.open(Rules.model(phone.facts()))
 	var stale := Rules.words("stale")[0] as String
 	hub.closed.connect(func() -> void: jobs._stands[1].open = false, CONNECT_ONE_SHOT)
@@ -814,13 +890,30 @@ func _food_search() -> void:
 		jobs._stands[1].open = true, CONNECT_ONE_SHOT)
 	(hub.find_child("take_glodno", true, false) as Button).pressed.emit()
 	_expect(main.quest_pin.is_empty() and hud.toasts == [stale, stale], "app revalidates the exact stand after close")
+	hub.open(Rules.model(phone.facts()))
+	phone._app("work")
+	var tour := Lines.entry("bus", "bus_tour", Lines.Line.CAR, "Wycieczka", "Tour", Vector2(200, 0), Color.GREEN)
+	tour["tour"] = true
+	hub.closed.connect(func() -> void: main.quest_pin = tour, CONNECT_ONE_SHOT)
+	(hub.find_child("take_glodno", true, false) as Button).pressed.emit()
+	_expect(main.quest_pin == tour, "a cached food TAKE leaves a newly booked tour pinned")
+	main.quest_pin = tour
+	hub.open(Rules.model(phone.facts()))
+	phone._app("work")
+	_expect(not phone._offers.has("glodno") and main.quest_pin == tour, "WORK offers no GŁODNO over a booked tour")
+	main.tracking._order_ms -= int((Lines.ORDER_HOLD + 1.0) * 1000.0)
+	phone._app("work")
+	_expect(phone._offers.has("glodno") and main.quest_pin == tour, "after the tour hold expires, WORK can replace its route")
+	hub.close()
+	hud.toasts.clear()
+	main.quest_pin = {}
 	jobs._stands[1].open = false
 	_expect(Rules.model(phone.facts()).next.is_empty(), "disconnected lane alone gives no home offer")
 	jobs._stands[1].open = true
 	hub.open(Rules.model(phone.facts()))
 	hub.closed.connect(func() -> void: jobs.rescue_busy = func() -> bool: return true, CONNECT_ONE_SHOT)
 	(hub.find_child("next", true, false) as Button).pressed.emit()
-	_expect(main.quest_pin.is_empty() and hud.toasts == [stale, stale, stale] and Rules.model(phone.facts()).next.is_empty(),
+	_expect(main.quest_pin.is_empty() and hud.toasts == [stale] and Rules.model(phone.facts()).next.is_empty(),
 			"a rescue taking the slot blocks both a cached pickup and a new one")
 	hub.close()
 	garage.free()

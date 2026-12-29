@@ -64,6 +64,8 @@ const OWED_LATER_KEY := "qowed_later"
 const OWED_TIME_KEY := "qowed_time"
 ## Loop 3h slice 1: the save's format version (1: before loop 3h, no `[save]` section).
 const VERSION := 4
+## First10 owns the values. A missing key identifies a career from before the choice.
+const DELIVERY_CHOICE_KEY := "delivery_choice"
 const FIRST_WIN_KEY := "first_win"
 const FIRST_WIN_PAID := 1
 const FIRST_WIN_SKIPPED := 2
@@ -951,7 +953,8 @@ func _finish_restore() -> void:
 func has_progress() -> bool:
 	# Astra bug hunt 2026-12-07 S2-9 (A16): opening setup can be saved before any play.
 	var setup_marks := int(intro.has(StoryArc.TAJNY_OWED)) + int(intro.has("opened")) + int(intro.has(StoryArc.OPENING_RULES)) \
-			+ int(intro.has(LessonSteps.DONE_KEY)) + int(intro.has(LessonSteps.STEP_KEY))
+			+ int(intro.has(LessonSteps.DONE_KEY)) + int(intro.has(LessonSteps.STEP_KEY)) \
+			+ int(int(intro.get(DELIVERY_CHOICE_KEY, -1)) == 0)
 	return zl != 0 or respect != 0 or not (jobs.is_empty() and eggs.is_empty() and notes.is_empty()
 			and districts.is_empty() and syrenki.is_empty() and ladder.is_empty() and intro.size() == setup_marks
 			and paints.is_empty() and cars.is_empty() and tune.is_empty() and not nitro and kadr.is_empty() and tapes.is_empty() and (session.is_empty() or session.keys() == [SEEN_AT]))  # the stamp alone is no progress
@@ -973,12 +976,14 @@ func start_over() -> bool:
 	if persistent:
 		var fresh := new()
 		fresh._extra = _extra
+		fresh.intro[DELIVERY_CHOICE_KEY] = 0
 		var cfg: ConfigFile = fresh._save_config()
 		fresh.free()
 		_write_config(cfg)
 		if save_error != OK:
 			return false
 	reset(false)
+	intro[DELIVERY_CHOICE_KEY] = 0
 	_previous = -1
 	print("wallet: a new game%s" % (" (the old save kept as %s)" % previous_path() if persistent else " (not saved)"))
 	return true

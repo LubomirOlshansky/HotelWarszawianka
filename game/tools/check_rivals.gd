@@ -1303,6 +1303,8 @@ func _h_final() -> void:
 	_ok(_rv._beacon.visible and _rv._beacon.global_position.distance_to(_rv.final_route.start_pos) < 3.0, "the beacon stands at the start")
 	_eq(_hud.markers.where("rivals:final"), _start_xz(), "the final's mark is at the start")
 	_ok(_rv._seba_waiting, "Seba waits at the start")
+	var rung := Ladder.rung_of(Rivals.RIVALS[SEBA]["name"])
+	_ok(not _rv.can_post(rung), "PLAY NOW cannot call Seba away from the final")
 	_eq(_rv._beacon._colour, GOLD, "the start marker's flag is gold")
 	_eq(_rv._beacon._ring_radius, 8.0, "the start marker's ring is 8 m")
 	_eq(_rv._beacon.global_position.y, _rv.final_route.start_pos.y, "the marker stands on the start")
@@ -1331,6 +1333,7 @@ func _h_final() -> void:
 	_run_frames(30)
 	_eq(_rv.start_marker(), Vector2.INF, "day: no marker")
 	_ok(not _rv._seba_waiting, "day: Seba leaves")
+	_ok(_rv.can_post(rung), "Seba's rematch is available again by day")
 	_tod.mode = NIGHT
 	_run_frames(30)
 	_eq(_rv.start_marker(), _start_xz(), "night again: the marker is back")
@@ -2076,7 +2079,7 @@ func _o_six() -> void:
 	# F 2026-12-27: a race taken is something taken, though its start is still ahead.
 	_ok(_dir.awaited() == _rv and _dir.automatic_offers_held() and not _dir.may_start(_probe), "nobody else starts on the way to the ring")
 	_ok(_dir.may_start(_rv), "his own race may")
-	_rv.out_status(180, "call-out:%d" % first_generation)
+	_rv.out_status(180, "call-out:%d" % first_generation, _rv.call_out_position())
 	_ok(_hud.status_title.contains("ZBYSZEK") or _hud.status_title.contains("Zbyszek"), "the status line says who waits (%s)" % _hud.status_title)
 	_flying = true
 	_rv.flying = true

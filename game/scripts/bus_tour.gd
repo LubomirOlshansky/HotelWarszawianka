@@ -23,6 +23,7 @@ const WaySketch := preload("res://scripts/way_sketch.gd")
 const Chatter := preload("res://scripts/chatter.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Lang := preload("res://scripts/lang.gd")
+const First10 := preload("res://scripts/first10.gd")
 
 const TOURS := "res://data/bus_tours.json"
 const ROUTES := "res://data/bus_routes.json"
@@ -32,13 +33,11 @@ const PILL := "bus_tour"
 
 enum Stage { NONE, DRIVE, ASK, STORY, LAST, BILL }
 
-## The stop in the street: seen from, a yes within, and slower than.
+## The stop in the street, a start circle (start_circle.gd): seen from.
 const SPOT_SEEN := 150.0
-const SPOT_NEAR := 9.0
-const SPOT_LEFT := 26.0
-const SPOT_KMH := 6.0
 const SPOT_POLL := 0.25
-const SPOT_R := 5.5
+## The circle where the bus joins its way again.
+const BACK_R := 5.5
 
 ## The circles on the way: half the bus's length more than a car's.
 const RING := 9.0
@@ -239,10 +238,9 @@ func setup(world: Node3D) -> void:
 			hud.hide_pill()
 			# The button is up to SPOT_POLL old: a helicopter that took off since then can't board.
 			var v: Array = vehicle.call()
-			if bool(v[2]) or Vector2(v[0].x, v[0].z).distance_to(_spot["at"]) > SPOT_NEAR:
+			if bool(v[2]) or Vector2(v[0].x, v[0].z).distance_to(_spot["at"]) > StartCircle.R + 2.0:
 				return
-			intent = "meet"
-			_offer())
+			enter_circle(_spot["at"], false))
 	car.bumped.connect(_on_bump)
 
 
@@ -303,8 +301,9 @@ func _pick(pair: Array) -> String:
 
 # --- the stops in the street, the maps and the phone -----------------------------------------------
 
+## Open for good with the phone, right after the first kebab (F 2026-12-27: a tour can always be had).
 func _open() -> bool:
-	return _flag != "" or bool(opening_settled.call())
+	return _flag != "" or First10.phone_available(wallet)
 
 
 ## [stars, times] of a tour so far.
@@ -335,7 +334,8 @@ func quest_entries() -> Array:
 
 ## The phone's OGÓREK: the nearest tour not driven yet, else the nearest. {} when there is none now.
 func phone_offer(from: Vector2) -> Dictionary:
-	if not _shown or phase != Phase.IDLE:
+	# Not `_shown`: it waits for the next tick, and none comes while the phone is open.
+	if not _open() or phase != Phase.IDLE:
 		return {}
 	var sorted := tours.duplicate()
 	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -361,19 +361,11 @@ func _idle_tick(dt: float) -> void:
 		for t: Dictionary in tours:
 			if p.distance_to(t["at"]) < SPOT_SEEN:
 				near = t
-	# While the player is on something else its target stands alone in the street, unless this stop is that target.
-	var focus: Variant = hud.get("quest_on")
-	if not near.is_empty() and focus is Callable and (focus as Callable).is_valid() and bool((focus as Callable).call()):
+	if not near.is_empty() and circle_hidden(near["at"]):
 		near = {}
 	if near != _spot:
 		_show_spot(near)
-	var stands: bool = not near.is_empty() and p.distance_to(near["at"]) < SPOT_NEAR and float(v[1]) < SPOT_KMH
-	if stands and str(start_blocker.call()) == "" and (hud.pill_shown(PILL) or hud.pill_free_for(PILL)):
-		if not hud.pill_shown(PILL):
-			var w := _w("pill")
-			hud.show_pill(str(w[0]), str(w[1]), PILL)
-	elif hud.pill_shown(PILL):
-		hud.hide_pill()
+	circle_tick(near.get("at", Vector2.INF), PILL, _w("pill"))
 
 
 ## The parked bus on the kerb, the guide beside it and the circle in the lane; {} takes them away.
@@ -392,7 +384,7 @@ func _show_spot(t: Dictionary) -> void:
 	var at := way[0]
 	var d := (way[1] - way[0]).normalized()
 	var side := Vector2(-d.y, d.x)
-	set_mark(Vector3(at.x, _ground(at), at.y), SPOT_R, colour)
+	set_mark(Vector3(at.x, _ground(at), at.y), StartCircle.R, colour)
 	var kerb := at + side * _kerb(at, d)
 	var stand := kerb + side * 0.5 + d * 9.0
 	_parked = Node3D.new()
@@ -580,7 +572,7 @@ func _follow(p: Vector2) -> void:
 			var back := _ribbon.spot(minf(_m + REJOIN, float(_stops()[_stop]["m"])))
 			_off_s = 0.0
 			_riders("off")
-			set_target(_flat(back[0]), false, back[0], SPOT_R)
+			set_target(_flat(back[0]), false, back[0], BACK_R)
 			_target.y = back[0].y
 		else:
 			if hud.pill_shown(PILL):
@@ -834,7 +826,7 @@ func _on_bump(_collider: Object, speed: float) -> void:
 		var lost: Array = _words["lost"]
 		_say_later(_guide_name(), lost[int(_turn["bump"]) % lost.size()], {}, "lost")
 		if not half_said:
-			_say_later(_guide_name(), cut["line"], cut["sight"])
+			_queue.append(cut)
 	_queue.append_array(waiting)
 
 
@@ -1056,8 +1048,10 @@ func tapped(origin: Vector3, dir: Vector3, info: Dictionary) -> bool:
 		return true
 	_tap_t = TAP_GAP
 	if not _seek.is_empty():
-		# The one she asks for is paid: a thing with no walls has to be tapped itself, not the pavement round it.
-		if _hit(_seek, origin, dir, car.global_position.y, TAP_NEAR):
+		# A modelled answer uses the city's pick, including upper walls and small monuments.
+		var landmark := str(_seek.get("landmark", ""))
+		var hit := str(info.get("key", "")) == landmark if landmark != "" else _hit(_seek, origin, dir, car.global_position.y, TAP_NEAR)
+		if hit:
 			_found(true)
 			return true
 		var no: Array = _w("not_that") if str(info.get("name", "")) != "" else _w("not_it")
