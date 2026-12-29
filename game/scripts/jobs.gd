@@ -965,8 +965,8 @@ func pickup_status(metres: int, air: bool, goal := Vector3.INF, source := "") ->
 	var cue := PhoneRules.words("pickup_land_short" if air else "pickup_enter_short")
 	status(Lang.pick(title[0], title[1]), "", Lang.pick(distance[0], distance[1]) % metres, hint, 0.0, KEBAB_COLOUR, "", {}, false,
 			{"job": "pickup", "address": Lang.pick(title[0], title[1]).get_slice(" · ", 1),
-			"state": Lang.pick(title[0], title[1]).get_slice(" · ", 0), "urgent": air or metres <= 40,
-			"cue": Lang.pick(cue[0], cue[1]), "explain": air, "nav_goal": goal, "nav_source": source})
+			"state": Lang.pick(title[0], title[1]).get_slice(" · ", 0), "urgent": not air and metres <= 40,
+			"cue": Lang.pick(cue[0], cue[1]), "explain": false, "tip_row": air, "flight": air, "nav_goal": goal, "nav_source": source})
 
 
 ## Cancelling while coasting into the ring must not immediately start another order.

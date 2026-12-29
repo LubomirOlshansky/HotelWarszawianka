@@ -4819,7 +4819,7 @@ func _restore_track() -> void:
 	for id: String in places:
 		qs.append(MapTrack.entry_of(id, places[id]))
 	var story_places := StoryQuests.place_entries(stories.defs) if stories != null else []
-	var e := tracking.resolve([_quest_entries(), story_places, qs])
+	var e := tracking.resolve([_quest_entries(), story_places, qs, [phone.old_town_pin()] if phone != null else []])
 	if not e.is_empty():
 		quest_pin = e
 		print("quest list: track %s kept from the save" % e["id"])
@@ -6343,7 +6343,11 @@ func _show_target() -> void:
 			var level: float = yq - 3.5 if cassette or rival_ring else map.terrain_height(qp.x, qp.y)
 			var source := "call-out:%d" % int(quest_pin["call_out"]) if rival_ring else "track:%d" % tracking.generation
 			_put_target(qp, cq, false, source, false, level, not rival_ring)
-			hud.set_target(on_q, "%d m" % mq, cq, mq > 12 or rival_ring, mq)
+			var label := "%d m" % mq
+			if flying and not quest_pin.get("order", false):
+				var words := QuestBook.flight_pin(quest_pin)
+				label = "%s · %s" % [Lang.pick(words[0], words[1]), label]
+			hud.set_target(on_q, label, cq, mq > 12 or rival_ring, mq)
 			if activities.awaited() != null: activities.awaited().out_status(mq, source, Vector3(qp.x, level, qp.y))
 			elif jobs != null and quest_pin.get("order", false):
 				jobs.pickup_status(mq, flying, Vector3(qp.x, level, qp.y), source)

@@ -68,6 +68,7 @@ const PlayNow := preload("res://scripts/play_now.gd")
 const InviteCard := preload("res://scripts/invite_card.gd")
 const OfferSlot := preload("res://scripts/offer_slot.gd")
 const MessagesScript := preload("res://scripts/messages.gd")
+const Language := preload("res://scripts/lang.gd")
 
 enum Phase { IDLE, RING, OFFER, RUN }
 const CallOrigin := MessagesScript.CallOrigin
@@ -685,7 +686,7 @@ func _resume_find() -> String:
 
 ## A replay of a completed chapter keeps waiting because its ordinary call clock is off.
 func _keep_resume_waiting(id: String) -> bool:
-	return resume_rings.has(id) and story_closed_now(id)
+	return id in QuestBook.HELI_LINES or (resume_rings.has(id) and story_closed_now(id))
 
 
 ## A pending resume (`resume_due`): free on the ground RESUME_SETTLE s and its turn, the run starts
@@ -1225,7 +1226,8 @@ func start() -> void:
 		invitation = ""
 	_first_story_run = QuestBook.StoryArc.number(run_story) > 0 and not replay_run and (
 			wallet == null or QuestBook.StoryArc.next_id(wallet.intro, wallet.jobs) == run_story)
-	var hold_story := wallet != null and wallet.has_method("hold_save") and QuestBook.StoryArc.number(invitation) > 0
+	var hold_story := wallet != null and wallet.has_method("hold_save") \
+			and (QuestBook.StoryArc.number(invitation) > 0 or invitation in QuestBook.HELI_LINES)
 	if hold_story:
 		wallet.hold_save()
 	if not replay_run:
@@ -1440,9 +1442,16 @@ func status(title: String, count: String, distance: String, hint: Array, progres
 		if not facts.has("nav_source"):
 			facts["nav_source"] = nav_source()
 	var director := hud.get("messages") as MessagesScript
-	if director != null and not director.status_instruction_ok() and not facts.get("urgent", false):
+	if director != null and not facts.get("tip_row", false) and not facts.get("urgent", false) and not director.status_instruction_ok():
 		hint = ["", ""]
 	hud.show_status(title, count, distance, str(hint[0]), progress, colour if tint.a == 0.0 else tint, badge, icons, str(hint[1]), chase, facts)
+
+
+## Flight actions stay in the mission panel, beside the mission's name and current state.
+func flight_status(title: Array, state: String, distance: String, action: Array, progress := 0.0,
+		tint := Color.TRANSPARENT) -> void:
+	status(Language.pick(str(title[0]), str(title[1])), state, distance, action, progress, tint,
+			"", {}, false, {"tip_row": true, "flight": true, "abortable": takes_abort()})
 
 
 ## The registry identifies an activity by instance, since several can use the same venue.

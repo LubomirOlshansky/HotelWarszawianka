@@ -68,6 +68,15 @@ move later, and don't build a third private copy.
 | A new script file | a row in systems.md or city-ai.md (`check_architecture` fails otherwise) | |
 | More code in `main.gd` | only the wiring (a `_build_*` line, an `activities.add`); the rest in its owner above. Step `architecture` holds `main.gd`'s lines, functions, `_build_*` lines and `flags.` reads under a band (tech-debt.md, "What is clean today") | a new private busy test (`_x_free`), a new `hud.card_pressed` listener, spoken lines in code (`dialogue.json`) |
 
+## Helicopter missions
+
+Use the Activity kit's `flight_status` for the name, state, distance and next action. The HUD
+keeps the action with the status panel while other captions use the message line. Publish it on
+acceptance and at each transition, including when the load is down and a show precedes the receipt.
+Offer and result cards carry their own next action. The sling owns hook and winch conditions.
+Use the run mark in `quest_book.gd` for named flights that resume at pickup after an app restart,
+and bank the result before showing the receipt so it is paid once.
+
 ## The shape of a new system
 
 ```gdscript

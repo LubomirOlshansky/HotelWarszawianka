@@ -586,6 +586,11 @@ func _resume() -> void:
 	a.drop(true)
 	_expect(intro.is_empty(), "a dropped run clears its mark too: %s" % [intro])
 	_expect(not QuestBook.mark_run(intro, "tajny", true) and intro.is_empty(), "the opening never marks")
+	for id: String in QuestBook.HELI_LINES:
+		_expect(QuestBook.mark_run(intro, id, true) and QuestBook.cut_short(intro, id),
+				"closing during %s leaves its pickup due" % id)
+		_expect(QuestBook.mark_run(intro, id, false) and not QuestBook.cut_short(intro, id),
+				"quitting %s clears its pickup" % id)
 	# Astra bug hunt 2026-12-07 S1-1, S2-1: the chapter's payout banks its result and drops the run mark
 	# at once, so an app closed on the result card neither resumes the chapter nor pays it again, and
 	# a gold stays gold. `finish` after it changes nothing.

@@ -1778,6 +1778,11 @@ func _deliver_tick(dt: float) -> void:
 	var tint := DROP_COLOUR if is_drop else (CZ_COLOUR if cz else COLOUR)
 	var left := limit - _clock
 	var clk := ("%d:%02d" % [int(left) / 60, int(left) % 60]) if left > 0.0 else "+%d:%02d" % [int(-left) / 60, int(-left) % 60]
+	if is_call and flying:
+		var key := "flight_deska_go" if d >= DESKI_FLY_R else ("flight_deska_down" if _above_court() > DESKI_FLY_H else "flight_deska_stop")
+		flight_status(QuestBook.words("flight_deska"), clk, "%d m" % roundi(d), QuestBook.words(key),
+				clampf(_clock / limit, 0.0, 1.0), tint if left > 0.0 else FAIL_COLOUR)
+		return
 	var hint := (["Jedź lub leć do turkusowego światła", "Drive or fly to the teal beacon"] if is_call else ["Jedź do turkusowego światła", "Head for the teal beacon"] if cz else ["Jedź do zielonego światła", "Head for the green beacon"] if is_drop else ["Jedź do różowego światła", "Head for the pink beacon"]) if d > 40.0 else ["Stań pod drzwiami", "Stop at the door"]
 	if left <= 0.0:
 		hint = ["Spóźnione, ale dowieź", "Late, but deliver it"]
@@ -1787,12 +1792,16 @@ func _deliver_tick(dt: float) -> void:
 
 ## The helicopter is low over the DESKA gate and slow (a landing approach, not a fly-over).
 func _low_and_slow() -> bool:
-	var gy: float = map.terrain_height(player_pos.x, player_pos.z) if map != null else 0.0
 	var kmh := 0.0
 	if vehicle.is_valid():
 		var v: Array = vehicle.call()
 		kmh = float(v[1])
-	return player_pos.y - gy <= DESKI_FLY_H and kmh <= DESKI_FLY_KMH
+	return _above_court() <= DESKI_FLY_H and kmh <= DESKI_FLY_KMH
+
+
+func _above_court() -> float:
+	var ground: float = map.terrain_height(player_pos.x, player_pos.z) if map != null else 0.0
+	return player_pos.y - ground
 
 
 func _ml_status(d: float) -> void:
