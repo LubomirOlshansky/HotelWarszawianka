@@ -3678,9 +3678,7 @@ func _join(a: Activity, parent: Node, world_test := Callable()) -> Activity:
 ## finish (TD-3; the director adds: no other activity of the kit, the rescue line's card and run
 ## among them). The air is fine. The guide's spacing of friends doesn't hold `a` in 112's turn (`came_forward`).
 func _ev_free(a: Activity = null) -> bool:
-	if stories != null and not stories.caller_admitted(a):
-		return false
-	if club != null and club.inside:
+	if (stories != null and not stories.caller_admitted(a)) or (club != null and club.inside):
 		return false
 	if title != null or _phone_bench or _bench_ghost != null:
 		return false
@@ -6301,8 +6299,7 @@ func _show_target() -> void:
 		# A job's target is the main line's while the guide runs (the first job is its goal); a race's
 		# is too, and for the ladder's next rung (`main_target`), and a race's gets no camera look
 		# (`target_source`).
-		var by_road := act.target_by_road()
-		_put_target(Vector2(ap.x, ap.z), act.target_colour(), act.main_target(_guide_on()), act.nav_source(), not by_road, ap.y, false, by_road)
+		_put_target(Vector2(ap.x, ap.z), act.target_colour(), act.main_target(_guide_on()), act.nav_source(), not act.target_by_road(), ap.y, false, act.target_by_road())
 		hud.set_target(on_a, act.target_label(ma), act.target_colour(), ma > 12 and act.target_arrow(), ma)
 		_new_target(act.target_source(), ap)
 		return
