@@ -780,3 +780,37 @@ static func kebab_booth(name := "", look := "red") -> ArrayMesh:
 
 ## The booth's body (m), jobs.gd's collision box too.
 const BOOTH := Vector3(4.4, 2.7, 2.0)
+
+const CART := Vector3(1.65, 2.15, 0.95)
+## The board is drawn at 1.65 x 1.45 m and scaled up: at its own size it was a dot from the driving camera.
+const CART_SIGN_SCALE := 1.8
+const CART_SIGN_Y := 4.6
+const CART_SIGN_WIDTH := 1.65 * CART_SIGN_SCALE
+const CART_SIGN_HEIGHT := 1.45 * CART_SIGN_SCALE
+
+
+## A small serving cart with a double-sided board above the awning. All colours, glass
+## and lettering go into the sector's one surface, using the same kit as the shop.
+static func add_kebab_cart(st: SurfaceTool, xf: Transform3D, name: String, look: String) -> void:
+	var s: Dictionary = KEBAB_LOOKS.get(look, KEBAB_LOOKS["red"])
+	var frame := Color(str(s["frame"]))
+	var face := Color(str(s["face"]))
+	var ink := Color(str(s["ink"]))
+	_b(st, xf, Vector3(0, 0.51, 0), Vector3(1.54, 0.78, 0.85), face)
+	_b(st, xf, Vector3(0, 0.96, 0), Vector3(CART.x, 0.12, CART.z), frame)
+	_b(st, xf, Vector3(0, 1.48, -0.14), Vector3(1.43, 0.92, 0.42), Color("#ffdd9c"), LIT_WINDOW)
+	for x: float in [-0.67, 0.67]:
+		_b(st, xf, Vector3(x, 1.47, 0.28), Vector3(0.09, 0.95, 0.09), frame)
+		_b(st, xf, Vector3(x, 0.17, 0), Vector3(0.17, 0.34, 0.64), Color("#29282a"))
+	_b(st, xf, Vector3(0, 2.02, 0), Vector3(CART.x, 0.22, CART.z), face)
+	_b(st, xf, Vector3(0, 2.72, 0), Vector3(0.18, 1.2, 0.18), frame)
+	# Sizes are multiplied by hand: the box kit (props.gd _xbox) drops a basis's scale.
+	var k := CART_SIGN_SCALE
+	var at := xf * Transform3D(Basis.IDENTITY, Vector3(0, CART_SIGN_Y, 0))
+	_b(st, at, Vector3.ZERO, Vector3(CART_SIGN_WIDTH, CART_SIGN_HEIGHT, 0.2), frame)
+	for yaw: float in [0.0, PI]:
+		var side := at * Transform3D(Basis(Vector3.UP, yaw), Vector3.ZERO)
+		_b(st, side, Vector3(0, 0, 0.11), Vector3(CART_SIGN_WIDTH - 0.12, CART_SIGN_HEIGHT - 0.12, 0.02), face, SIGN_FACE)
+		_doner(st, side, Vector3(0, 0.41 * k, 0.16), 0.48 * k, LIT_SIGN)
+		_word(st, side, KEBAB_WORD, Vector3(0, -0.02 * k, 0.16), 0.062 * k, ink)
+		_word(st, side, name, Vector3(0, -0.47 * k, 0.16), minf(0.036 * k, (CART_SIGN_WIDTH - 0.3) / maxf(PixelFont.width(name), 1.0)), Color(str(s["name"])))

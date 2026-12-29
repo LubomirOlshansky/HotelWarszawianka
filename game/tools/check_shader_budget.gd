@@ -55,6 +55,11 @@ func _init() -> void:
 		var code := _strip(_resolve(DIR + f, {}))
 		# The source as the compiler sees it: blocks its defines switch off are not in it.
 		var variants := {f: preprocess(code)}
+		if DIR + f == GPU_QUIRKS.CHAIN_FRONT:
+			var blocks := preprocess(GPU_QUIRKS.BLOCKS_FRONT_DEFINE + "\n" + code)
+			variants[f + " (Blocks)"] = blocks
+			if not blocks.contains("render_mode unshaded") or blocks.contains("BAYER["):
+				over.append("chain_front.gdshader (Blocks) needs unshaded lighting and arithmetic dither")
 		if f == building_file:
 			if code.count(GPU_QUIRKS.BUILDING_MODE) != 1:
 				over.append("%s must have exactly one lite anchor \"%s\"" % [f, GPU_QUIRKS.BUILDING_MODE])

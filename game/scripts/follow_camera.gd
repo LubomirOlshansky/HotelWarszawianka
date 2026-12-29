@@ -74,6 +74,8 @@ const HELI_LEAD := 0.3
 ## less of the street ahead (ground depth = view height / sin angle) and more of the roofs.
 const PITCHES: Array[float] = [30.0, 40.0, 50.0]
 const DEFAULT_PITCH := 30.0
+## Starting diagonal of the overhead view, also the reference for street dressing and shots.
+const DEFAULT_YAW := 45.0
 ## DEV → "Kąt kamery (test)" (F 2026-12-03: "a slider from almost 0 degrees to the top view, to try
 ## the options"): the angles the DEV slider offers; one more step past the last is the top-down
 ## view. Saved in settings.gd `pitch` like Obraz's three (an angle Obraz lacks lights none there).
