@@ -1,86 +1,115 @@
-# Świętokrzyska 30: spec
+# Świętokrzyska 30
 
-Site key `swieto30` in `game/scripts/landmarks/first_route.gd` (`_find_swieto30`, `_build_swieto30`). Written 2026-12-24 for the first two minutes of the game: the long block behind the first customer. It replaces the photo fronts `b8230` and `b8231`. Unnamed: no card. The FROGS shop of `chain_stores.json` keeps its place on the same wall line.
+Site key `swieto30` in `game/scripts/landmarks/first_route.gd`. The base's east corner is
+(-1204.6, -112.6) on the north side of Świętokrzyska. The south front faces the street and the east
+end faces Bagno and the arriving driver. The quiet site replaces photo fronts `b8230` and `b8231`.
+FROGS keeps the wall line and store record in `chain_stores.json`.
 
 ## 1. Identity
 
-1. A very long, low slab of flats (110 m) along the north side of Świętokrzyska.
-2. Cream panels and dark loggias that change places from floor to floor, each loggia over a red-brown slab.
-3. A peach band under the roof.
-4. Two floors of shops with fascias in their own colours, running on past the west end.
+1. A long grey-white block of flats with pale two-bay balconies and white three-part windows.
+2. A stone retail podium with red shop frames to the west, a passage gate, pale awnings and olive parasols.
+3. Pawilon Muzeum at the podium's east end, with a yellow portal and a giant taped kebab on a white gallery wall.
+4. A tall yellow-tipped sign and the curator beside the road ring on the filmed first delivery.
 
 ## 2. Massing
 
-3D check: refs/first_route_b/3dtiles/first_route_b_top.png 2026-12-24
+3D check: refs/first_route_b/3dtiles/first_route_b_top.png 2026-12-24 (original block survey)
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
 | flats at -1276, -100 | 125 x 22 m, 6.5 to 26 m | roof level 28 m over 1737 m2, two short wings to the yard | fixed: 28 m, the wings at the mapped height |
 | shop base at -1289, -96 | 131 x 22 m, h 6.5 m | base runs 7 m past the west end | match: 6.5 m |
 | yard strip at -1269, -109 | 100 x 10 m, 100 m2, h 6.5 m | a ledge of the base | fixed: inside the base |
+| fictional gallery | east end of shop base | story addition | differs: fictional 5.4 m gallery, 0.9 m proud, wrapping the end |
 
 ## 3. Facade
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| south | Świętokrzyska | 0 | refs/first_route/street/089.jpg, refs/first_route/street/093.jpg, refs/first_route/street/095.jpg | yes | shop glass between pale piers, a ribbon of windows over it, fascias, the panels above through the trees |
-| east | Bagno | 90 | refs/first_route/street/085.jpg | no | pale wall with four upper windows, blue café glass at the street corner |
+| south | Świętokrzyska | 0 | refs/first_route/street/089.jpg, refs/first_route/street/093.jpg, refs/first_route/street/095.jpg | yes | shop glass, pale piers, upper ribbon, awnings |
+| east | Bagno | 90 | refs/swieto30/map_1075241295235500.jpg, refs/swieto30/map_1094098014818648.jpg | yes | pale framed upper window grid, stone podium, square and planted boxes |
 | west | the pavilion's roof | 270 | none (hidden by trees, 3D view h270 only) | no | plain wall, few windows |
 | north | the yard | 180 | none (closed yard, 3D view h180 only) | no | window columns |
 
-The shops follow the photos of autumn 2026 from west to east under names of our own: a red awning (KANTYNA), the pizzeria with its long pale awning (NAPOLI Z WOLI), the clinic behind green-tinted frames (VELVET RYJ), the blue-framed café on the corner (JAMNIK).
+The refit uses the cool grey-white end wall and the pale ground-floor stone from the 2022 and
+2026 east approach photos. The 2025 carriageway panorama (`map_1151673047106936.jpg`) shows
+the long balcony rhythm through the trees. The 2024 road view (`map_1159776318490579.jpg`) shows
+the kerb and tree strip on the driving approach. Photo credits and licences are in
+`refs/swieto30/SOURCES.md`.
 
-The loggias' pattern and the peach band are read from the 3D view h000, since the plane trees hide them in every street photo.
+Measured along the 128.8 m front from the west end, the red bays and double door fill 0.6–34 m.
+The gate is at 34.5–38.5 m and the FROGS frontage is at 39–49.5 m. Wood-framed KSIĘGARNIA POD PÓŁKĄ
+is at 54–63.5 m, KANTYNA at 64–68.5 m, NAPOLI Z WOLI at 69.5–94.5 m, the dark door at 94.8–97 m
+and VELVET RYJ at 97–108 m. FRYZJER GRZYWKA fronts the rest of the east end.
+
+Pawilon Muzeum takes the former JAMNIK corner from 109–128.8 m and the first 9 m of the east end.
+The south portal spans 118–121.5 m. The 3.2 m foil-wrapped kebab crosses the 7 x 4.4 m east display
+wall diagonally under a strip of grey tape, with a small exhibit label. A 1.6 m version is visible
+through the south display at 112–116 m. Both names are heavy black kit lettering.
 
 ## 4. Roof
 
-Flat dark grey with vents, ducts and small boxes in rows (`_roof_plant`), a low pale edge.
+Flat dark grey with vents, ducts and small boxes in rows, behind a low pale edge.
 
 ## 5. Colour and material
 
-| Part | Colour | Material code |
+| part | colour | material code |
 | --- | --- | --- |
-| Panels | #e9e0c8 | M_STONE |
-| Peach band | #e3b78f | M_STONE |
-| Loggia slabs | #8c5a49 | M_STONE |
-| Shop piers | #cfccc2 | M_STONE |
-| Roof | #5b5f66 | M_STONE |
+| walls | #dcdedb | M_STONE |
+| balcony parapets | #cfd3d4 | M_STONE |
+| base piers | #b9b6ac | M_STONE |
+| white gallery slab | #fafaf6 | M_STONE |
+| portal, mat and sign tips | #ffd21f | M_STONE |
+| VELVET RYJ glass | #7fa58c | M_PAVILION family |
+| roof | #5b5f66 | M_STONE |
 
-No new material or draw call.
+The gallery and the totem use the existing site surface. Borys uses one actor surface.
 
 ## 6. Ground
 
-The car stops at the shop base (`_collide`). The pavement, hedges and trees are the city's.
+The projected gallery stands on the walk inside the planters, and the yellow mat ends before
+the first planter at 5.15 m out from the base. The portal starts at its own pavement height.
+The totem at (-1205.1, -97.2) stands on local terrain between the parking bays and the hedge
+alongside the cycle track. Its low collider uses the existing prop class.
+
+The ring stays in the road. Borys stands at (-1200.4, -96.65) on the pavement side of the kerb
+in the gap in the parking row. The projected 3.2 m right offset would put him in the
+carriageway here. When the ring comes closer, Borys moves to the new road's right side. His spot
+can shift a few metres to clear a parked car.
 
 ## 7. Night and hours
 
-Night check: no night photo (the drive of 28 November does not turn into Świętokrzyska), family default
+Night check: refs/swieto30/map_1011007009611144.jpg (dusk, 2022-08-04, warm shop windows beyond the cycle track)
 
-Family: residential grid
+Family: residential grid, screens and shop glass
 
 Profile: flats_warm
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
-| none | home windows and lit shop glass only | none | all night | none, the real block has no facade light |
+| screen | shop fronts and awnings | warm | from dusk | kit_display_window, M_LAMP |
+| lobby | gallery and totem | warm white | visible by day, glow from dusk | M_LAMP |
 
-By day and in rain: the cream front faces south and stays bright; the wet pavement mirrors the shop windows.
+By day and in rain: the gallery walls read warm white by day, and the lit panes and portal sit above
+the wet street. Flats and upper ribbons follow their window profiles.
 
 ## 8. Detail level and budget
 
-L2, triangle budget 3500 (`check_mesh_quality.gd`). Named exception: a 119 m slab with 84 box balconies.
+L2, triangle budget 5600 in `check_mesh_quality.gd`. Named exception: the long residential slab,
+two finished retail faces, the gallery exhibit and its freestanding sign share this site.
+The lit geometry and street furniture use
+the existing site material. Borys is capped below 400 triangles with shadows off.
 
 ## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| base | prism | 131 x 22 m, 6.5 m | the mapped base | M_STONE | 4 |
-| flats | prism | 125 x 22 m, to 28 m | the mapped flats | M_STONE | 1 |
-| loggias | kit_loggia and a slab quad | 3.4 x 2.5 m | every second bay, six floors | M_STONE, M_PANE | 2 |
-| attic | prism | 1.7 m | 26.3 to 28 m | M_STONE | 3 |
-| shops | kit_shop_band, fascias | 3 m | street face | M_PANE, M_STONE | 4 |
-
-## 10. Second look, 2026-12-26
-
-From above the slab is known by its cream balconies laid like bricks, so every loggia is now a closed box over its
-brown slab (3276 triangles).
+| base | prism | 131 x 22 m, 6.5 m | mapped base | M_STONE | 2 |
+| flats | prism | 125 x 22 m, to 28 m | mapped flats | M_STONE | 1 |
+| balconies | kit_balcony_run | two bays | street-facing floors | M_STONE | 1 |
+| windows | kit_casements | 1.48 m high | south face and four columns by six rows on the east end | M_PANE | 1 |
+| shops | kit_display_window, kit_shop_awning | 3 m bays, 3.55 m pier rhythm | both podium fronts | M_PAVILION, M_STONE | 2 |
+| gallery | mitred slabs, posts, kit_letters | 19.8 x 9 m wrap, 5.4 m high | east end of base | M_STONE, M_LAMP | 3 |
+| portal | frame, double doors, terrain mat | 3.5 x 4.2 m, 1.6 m proud | south gallery entry | M_STONE, M_PAVILION | 3 |
+| totem | slab, rolled exhibit and kit_letters | 1.5 x 0.35 x 5.6 m | beside the ring | M_STONE, M_LAMP | 4 |

@@ -703,7 +703,7 @@ const BUDGET := {
 	"marsz138": 6500,  # Two porticos, the theatre marquee and shops at the first left turn.
 	"wolf_marszalkowska": 5000, "pko_marszalkowska": 5000,  # Aleje offices, 2026-12-26
 	"marszalkowska_87": 6000, "marszalkowska_85": 6000, "wspolna_47": 4500,
-	"swieto30": 3500,  # 2026-12-24 the first customer's long block (first_route.gd)
+	"swieto30": 5600,  # Pavilion, totem and street frontage (first_route.gd)
 	"pko_branch": 900,  # 2026-12-24 refit: piers, office floors, curved top floor, roof plant; 2026-11-09 photo rebuild (F): 162 tris (granite slab, glass bays, wings, courtyard)
 	"dekalog_estate": 18000,
 	"inflancka_pools": 1409,  # 1174 measured + 20%
