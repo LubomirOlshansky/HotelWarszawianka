@@ -24,7 +24,7 @@ const BOLLARD_HIGH := 0.9
 const BOLLARD_RADIUS := 0.08
 ## The bollards and sign poles of street_details.gd, and the bollards the street rules add.
 const DETAILS := "res://data/street_details.json"
-const MORE_BOLLARDS := "res://data/street_bollards.json"
+const MORE_BOLLARDS := ["res://data/powisle_bollards.json", "res://data/street_bollards.json"]
 
 
 ## Build-time geometry and slots. Batch IDs survive scene packing and the streamer renaming nodes.
@@ -151,8 +151,19 @@ static func bollard_spots() -> PackedVector2Array:
 					spots.append(at + along * (k - 1.5) * 1.5)
 			else:
 				spots.append(at)
-	for item: Array in _items(MORE_BOLLARDS):
-		spots.append(Vector2(item[0], item[1]))
+	# Two rules can line the same kerb: the second one's bollard beside a first is left out.
+	var cells := {}
+	for path: String in MORE_BOLLARDS:
+		var added := PackedVector2Array()
+		for item: Array in _items(path):
+			var at := Vector2(item[0], item[1])
+			if not cells.has(Vector2i(roundi(at.x / 1.5), roundi(at.y / 1.5))):
+				added.append(at)
+		for at in added:
+			for i in [-1, 0, 1]:
+				for j in [-1, 0, 1]:
+					cells[Vector2i(roundi(at.x / 1.5) + i, roundi(at.y / 1.5) + j)] = true
+		spots.append_array(added)
 	return spots
 
 

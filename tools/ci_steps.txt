@@ -262,6 +262,7 @@ police-runs          local     slow
 police-soak          local     slow
 portbridge           roads
 postpasses           quick
+powislebollards      quick
 prebuilt             smoke
 prlists              quick
 promo                quick

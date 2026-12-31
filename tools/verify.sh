@@ -1750,6 +1750,16 @@ for s in $want; do
 				0) row PASS "barriertiers" $secs "$(grep '^barrier_tiers: ' $logs/barriertiers.log | tail -1)" ;;
 				*) row FAIL "barriertiers" $secs "$(grep '^barrier_tiers: ' $logs/barriertiers.log | tail -1) ($logs/barriertiers.log)" ;;
 			esac ;;
+		# Powiśle's bollards still fit its roads and zebras (tools/bake_powisle_bollards.py).
+		powislebollards)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/bake_powisle_bollards.py --check > $logs/powislebollards.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "powislebollards" $secs "$(grep '^powisle_bollards: OK' $logs/powislebollards.log | tail -1)" ;;
+				*) row FAIL "powislebollards" $secs "$(grep -m1 'powisle_bollards' $logs/powislebollards.log) ($logs/powislebollards.log)" ;;
+			esac ;;
 		graftgraph)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/graft_graph.py --selftest > $logs/graftgraph.log 2>&1
