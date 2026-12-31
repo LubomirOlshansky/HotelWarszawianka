@@ -13,8 +13,8 @@ const TURN_CAR := 142.0
 ## The room round a model, as a share of its size.
 const MARGIN := 1.06
 
-
-const CARD_ART := preload("res://art/ui/garage_cards.png")
+## The tray's pictures, loaded where they are drawn: a `preload` here leaves an engine load token at exit (TD-22).
+const CARD_ART := "res://art/ui/garage_cards.png"
 ## Atlas order is fixed by the artwork, independent of the shop's browsing order.
 const ART_IDS := ["hatch", "bolonez", "paszat", "mjata", "kadilak", "gr86", "tt", "porsza",
 	"bawarka", "mruczelago", "engine", "tyres", "nitro", "bag", "seat", "wing", "neon",
@@ -42,7 +42,7 @@ static func card(id: String) -> Texture2D:
 	if index < 0:
 		return null
 	var picture := AtlasTexture.new()
-	picture.atlas = CARD_ART
+	picture.atlas = load(CARD_ART) as Texture2D
 	picture.region = Rect2(Vector2(index % ART_COLUMNS, index / ART_COLUMNS) * ART_SIZE, ART_SIZE)
 	picture.filter_clip = true
 	return picture
