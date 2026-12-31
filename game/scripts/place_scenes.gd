@@ -13,9 +13,11 @@ const Cast := preload("res://scripts/scene_cast.gd")
 const Rules := preload("res://scripts/road_rules.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const Pacer := preload("res://scripts/pacer.gd")
+const WorksSite := preload("res://scripts/works_site.gd")
 
 const DIR := "res://data/place_scenes/"
 const PLACES := ["karowa"]
+const WORKS := "femina"
 const TICK := 0.1
 ## A scene wakes inside WAKE m and sleeps past SLEEP m, both only out of sight.
 const WAKE := 220.0
@@ -50,6 +52,7 @@ enum Stage { ASLEEP, LOOP, ACT, AFTER }
 class Show:
 	var cast: Cast
 	var id: StringName
+	var permanent := false
 	var stage := Stage.ASLEEP
 	## Seconds the driver has seen its look; the clock when its surprise may come again.
 	var seen_for := 0.0
@@ -89,6 +92,7 @@ var spent_usec := 0
 var acts := 0
 var provoked := 0
 
+var _works: WorksSite
 var _recency := Rules.Recency.new()
 var _prepared := {}
 var _prepared_show: Show
@@ -106,7 +110,9 @@ var _rng := RandomNumberGenerator.new()
 static func make(ctx: Object, parent: Node, people: Node3D, driver_sees: Callable) -> Node:
 	var f: Variant = ctx.flags
 	var flag: String = f.place_scenes_flag if f != null else ""
-	if ctx.traffic == null or flag == "0" or (flag == "" and f != null and not f._crash_auto):
+	var optional: bool = ctx.traffic != null and flag != "0" and (flag != "" or f == null or f._crash_auto)
+	var edge := WorksSite.find_edge(ctx.graph) if ctx.graph != null and ctx.map != null else -1
+	if not optional and edge < 0:
 		return null
 	var out: Node3D = (load("res://scripts/place_scenes.gd") as GDScript).new()
 	out.name = "PlaceScenes"
@@ -118,7 +124,10 @@ static func make(ctx: Object, parent: Node, people: Node3D, driver_sees: Callabl
 	out.log_on = flag == "log"
 	out.add_to_group("place_scenes")
 	parent.add_child(out)
-	out.setup()
+	if optional:
+		out.setup()
+	if edge >= 0:
+		out.install_works(ctx.graph, edge)
 	return out
 
 
@@ -127,12 +136,29 @@ func setup(seed_value := -1) -> void:
 		_rng.seed = seed_value
 	_recency.vary(_rng.randf())
 	for place: String in PLACES:
-		var file: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIR + place + ".json"))
-		if not file is Dictionary:
-			push_error("place scenes: %s.json does not read" % place)
-			continue
-		for entry: Dictionary in file["scenes"]:
+		for entry: Dictionary in _entries(place):
 			add(entry)
+
+
+func _entries(place: String) -> Array:
+	var file: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIR + place + ".json"))
+	if file is Dictionary:
+		return file["scenes"]
+	push_error("place scenes: %s.json does not read" % place)
+	return []
+
+
+## Site geometry is attached to the city after either streaming path opens.
+func install_works(graph: RefCounted, edge: int) -> void:
+	_works = WorksSite.new()
+	map.add_child(_works)
+	_works.setup(map, graph, edge)
+	for entry: Dictionary in _entries(WORKS):
+		var show := add(entry)
+		show.permanent = true
+		for child in show.cast.get_children():
+			if child is GeometryInstance3D:
+				child.visibility_range_end = WorksSite.REACH
 
 
 func add(entry: Dictionary) -> Show:
@@ -165,6 +191,8 @@ func _process(dt: float) -> void:
 	_t += dt
 	if _t >= TICK:
 		step(_t)
+		if _works != null:
+			_works.refresh_language()
 		_t = 0.0
 	for show in shows:
 		if show.stage == Stage.ASLEEP:
@@ -214,6 +242,15 @@ func step(dt: float) -> void:
 	_recency.advance(dt, not flying and float(v[1]) > Rules.PACING_SPEED * 3.6)
 	for show in shows:
 		var dist := Vector2(player.x, player.z).distance_to(Vector2(show.cast.middle.x, show.cast.middle.z))
+		if show.permanent:
+			if dist < WorksSite.REACH or forced:
+				if show.stage == Stage.ASLEEP:
+					_wake(show)
+				if not flying and dist < TALK_NEAR:
+					_talk(show, dt)
+			elif show.stage != Stage.ASLEEP:
+				_sleep(show)
+			continue
 		if show.stage == Stage.ASLEEP:
 			if (dist < WAKE or forced) and _open(show) and not _on_screen(show):
 				_wake(show)
@@ -249,7 +286,7 @@ func _wake(show: Show) -> void:
 	show.talk = _rng.randf_range(TALK_GAP.x, TALK_GAP.y) * 0.4
 	show.turn = _rng.randi() % 8
 	show.cast.wake()
-	if walkers != null:
+	if walkers != null and not show.permanent:
 		walkers.reserve(show.id, _flat(show), float(show.cast.spec["radius"]))
 	_log("%s wakes" % show.id)
 
@@ -261,7 +298,7 @@ func _sleep(show: Show) -> void:
 		Exposure.report(&"place_scenes", show.id, show.exposure, Exposure.Stage.CLEARED)
 	show.stage = Stage.ASLEEP
 	show.cast.sleep()
-	if walkers != null:
+	if walkers != null and not show.permanent:
 		walkers.release(show.id)
 	_log("%s sleeps" % show.id)
 
@@ -270,7 +307,7 @@ func _sleep(show: Show) -> void:
 func _surprise(player: Vector3, flying: bool, dt: float) -> void:
 	var quiet := flying or (hushed.is_valid() and bool(hushed.call()))
 	for show in shows:
-		if show.stage != Stage.LOOP or _clock < show.again_at:
+		if show.permanent or show.stage != Stage.LOOP or _clock < show.again_at:
 			continue
 		show.seen_for = show.seen_for + dt if not quiet and _in_view(show, player, STILL_THERE) else 0.0
 		if show.seen_for < Rules.VISIBLE_SECONDS:
@@ -390,6 +427,9 @@ func _framed(at: Vector3) -> bool:
 
 ## Anything of the scene is on the screen (the wide test: what appears and goes must not be seen to).
 func _on_screen(show: Show) -> bool:
+	if show.permanent and traffic == null:
+		var cam := map.get_viewport().get_camera_3d()
+		return cam != null and cam.is_position_in_frustum(show.cast.look)
 	var r := float(show.cast.spec["radius"])
 	var m := show.cast.middle
 	for at: Vector3 in [m, show.cast.look, m + Vector3(r, 0, 0), m - Vector3(r, 0, 0), m + Vector3(0, 0, r), m - Vector3(0, 0, r)]:

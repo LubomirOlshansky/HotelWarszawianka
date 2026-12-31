@@ -79,8 +79,7 @@ func _rules(fit: PackedInt32Array) -> void:
 		_expect(not graph.close_lane(e, kerb, to, from) and not graph.close_lane(e, kerb + 1, from, to), "nonsense was closed")
 		_expect(graph.close_lane(e, kerb, from, to), "edge %d fits but did not close" % e)
 		_expect(not graph.works_fit(e, from, to), "edge %d takes works twice" % e)
-		if kerb == 1:
-			_expect(not graph.close_lane(e, 0, from, to), "both lanes of edge %d were closed" % e)
+		_expect(not graph.close_lane(e, kerb - 1, from, to), "a second lane of edge %d was closed" % e)
 		var inside := graph.point_at(e, mid, graph.lane_offset(e, kerb))
 		var hit := graph.snap(inside, graph.e_lw[e] + 1.5, graph.direction(e, mid))
 		_expect(not hit.is_empty() and not (hit[0] == e and hit[1] == kerb), "a target snaps into the works on edge %d" % e)

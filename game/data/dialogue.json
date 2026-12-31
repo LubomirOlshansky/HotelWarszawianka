@@ -1,4 +1,14 @@
 {
+  "femina_works": [
+    ["To tylko jeden koniec.", "It's only one end.", {"only": "work"}],
+    ["Wiosna się zgadza.", "Spring is still right.", {"only": "watch1"}],
+    ["Kto zamówił szynę?", "Who ordered a rail?", {"only": "watch2"}],
+    ["Kawa w łyżce stygnie.", "Bucket coffee's getting cold.", {"only": "watch3"}],
+    ["Dobrze idzie. Patrzę.", "Going well. I'm watching.", {"only": "watch4"}],
+    ["Raz, dwa, głowy!", "One, two, heads down!", {"only": "watch5"}],
+    ["Rok dopiszemy potem.", "We'll add the year later.", {"only": "watch3"}],
+    ["Klakson zaliczony.", "Horn inspection passed.", {"only": "honk"}]
+  ],
   "camera_offer": [
     ["Widok kamery", "Camera view", {"only": "title"}],
     ["Teraz domyślny widok jest za autem. Chcesz go włączyć?", "Behind is now the default camera. Switch to it?", {"only": "body"}],

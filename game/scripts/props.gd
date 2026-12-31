@@ -410,6 +410,33 @@ static func barrier() -> ArrayMesh:
 	return st.commit()
 
 
+## One water-filled separator. Its wide foot and tapered waist read from above.
+static func water_barrier(st: SurfaceTool, xf: Transform3D, colour: Color) -> void:
+	var sections := [Vector2(0.0, 0.37), Vector2(0.16, 0.37), Vector2(0.50, 0.22),
+			Vector2(0.84, 0.25), Vector2(0.90, 0.18)]
+	for i in sections.size() - 1:
+		var low: Vector2 = sections[i]
+		var high: Vector2 = sections[i + 1]
+		for side in [-1.0, 1.0]:
+			var a := Vector3(-0.6, low.x, low.y * side)
+			var b := Vector3(0.6, low.x, low.y * side)
+			var c := Vector3(0.6, high.x, high.y * side)
+			var d := Vector3(-0.6, high.x, high.y * side)
+			var normal: Vector3 = a.direction_to(b).cross(a.direction_to(d)) * float(side)
+			tri(st, xf * a, xf * b, xf * c, xf.basis * normal, colour)
+			tri(st, xf * a, xf * c, xf * d, xf.basis * normal, colour)
+		for x in [-0.6, 0.6]:
+			var a := Vector3(x, low.x, -low.y)
+			var b := Vector3(x, low.x, low.y)
+			var c := Vector3(x, high.x, high.y)
+			var d := Vector3(x, high.x, -high.y)
+			var normal := Vector3(signf(x), 0, 0)
+			tri(st, xf * a, xf * b, xf * c, xf.basis * normal, colour)
+			tri(st, xf * a, xf * c, xf * d, xf.basis * normal, colour)
+	_xbox(st, xf, Vector3(0, 0.895, 0), Vector3(1.2, 0.01, 0.36), colour)
+	_xbox(st, xf, Vector3(0.3, 0.91, 0), Vector3(0.11, 0.025, 0.11), colour.darkened(0.25))
+
+
 ## A traffic cone, 0.75 m: orange with a white band (loop 1: bigger, stepped like a cone).
 static func cone() -> ArrayMesh:
 	var st := _begin()

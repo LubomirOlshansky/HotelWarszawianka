@@ -321,6 +321,8 @@ func _init(graph: Dictionary, map: Node3D, city: Dictionary = {}) -> void:
 			_road_index = rule_job.wait_to_finish() as RoadRuleIndex
 		else:
 			_road_index = _index_road_features(city)
+	if map != null and map.has_method("install_lane_closures"):
+		map.install_lane_closures(self)
 
 
 ## Where the edge roadworks close each edge (`e_shut`, `e_open`). First every edge whose centreline
@@ -521,7 +523,8 @@ func closed_at(e: int, s: float) -> bool:
 
 ## Works close lane `lane` of `edge` between two stations (endpoints included), for good or until
 ## `reopen_lane`. The traffic merges out before it, nothing spawns, parks or snaps to a target in it.
-## False, and nothing closed, where no lane would be left open along the whole edge. While cars drive,
+## False, and nothing closed, without an open lane right beside it to merge into. One lane an edge (more
+## stretches of it may close): between two closed ones a car would have nowhere to go. While cars drive,
 ## the caller first asks traffic.gd `lane_free` from WORKS_ROOM before the works and stays out of the player's sight; buses do not know
 ## of it, so never across a bus stop.
 func close_lane(edge: int, lane: int, from_s: float, to_s: float) -> bool:
@@ -530,14 +533,13 @@ func close_lane(edge: int, lane: int, from_s: float, to_s: float) -> bool:
 			or to_s > e_s1[edge] or from_s >= to_s:
 		return false
 	var spans: Array = _lane_closures.get(edge, [])
-	# Keeping one through lane for the whole edge also keeps its junction movements connected.
-	var used := 1 << lane
 	for span: Vector3 in spans:
-		used |= 1 << int(span.x)
-	var through := false
-	for k in e_lanes[edge]:
-		through = through or ((used & (1 << k)) == 0 and lane_available_for(edge, k, VehicleClass.ORDINARY))
-	if not through:
+		if int(span.x) != lane:
+			return false
+	var beside := false
+	for k in [lane - 1, lane + 1]:
+		beside = beside or lane_available_for(edge, k, VehicleClass.ORDINARY)
+	if not beside:
 		return false
 	spans.append(Vector3(lane, from_s, to_s))
 	_lane_closures[edge] = spans

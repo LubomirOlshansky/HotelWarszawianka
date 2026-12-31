@@ -27,6 +27,7 @@ const SETS := {
 	"wedding_photo": ["bride", "veil", "pigeon", "hat"],
 	"piano": ["piano", "hoist", "sheet", "puff"],
 	"brama": ["rope", "sweets"],
+	"works": ["yellow_arm", "red_arm", "carried_rail"],
 }
 const BALLOONS := [[Vector3(0, 3.7, 0), "#2fb5c4"], [Vector3(0.62, 3.3, 0.1), "#ff7fa8"], [Vector3(-0.56, 3.35, 0.28), "#ffd23f"],
 		[Vector3(0.1, 3.15, -0.62), "#ff7fa8"], [Vector3(-0.15, 2.95, 0.66), "#2fb5c4"], [Vector3(0.45, 2.7, -0.3), "#ffd23f"]]
@@ -56,7 +57,9 @@ static func things(id: String) -> ArrayMesh:
 			for other: String in names:
 				s.keep_if(one == other, Vector3(0, 0.5, 0))
 				for row: Array in boxes(other):
-					s.box(row[0], row[1], Models.fin(Color.WHITE, Models.PAINT) if row[2] == "" else Models.fin(Color(str(row[2]))), true)
+					s.xform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(float(row[3]))), row[0]) if row.size() > 3 else Transform3D(Basis.IDENTITY, row[0])
+					s.box(Vector3.ZERO, row[1], Models.fin(Color.WHITE, Models.PAINT) if row[2] == "" else Models.fin(Color(str(row[2]))), true)
+				s.xform = Transform3D.IDENTITY
 			shapes.append(s)
 		_sets[id] = Models.family(shapes)
 	return _sets[id]
@@ -73,6 +76,26 @@ static func balloons() -> ArrayMesh:
 ## A thing's boxes; a colour of "" takes the instance's paint. Everything faces -Z.
 static func boxes(id: String) -> Array:
 	match id:
+		"carried_rail":
+			return [[Vector3(0, 0, -1.50), Vector3(0.07, 0.14, 3.3), "#83503c"],
+				[Vector3(0, 0.065, -1.50), Vector3(0.16, 0.04, 3.3), "#a46a4b"],
+				[Vector3(0, -0.066, -1.50), Vector3(0.20, 0.04, 3.3), "#83503c"]]
+		"yellow_arm", "red_arm":
+			var paint := "#d8262b" if id == "red_arm" else "#f0b41c"
+			var parts := [
+				[Vector3(0, 0.65, -0.81), Vector3(0.39, 0.38, 2.11), paint, 39.0],
+				[Vector3(0, 0.20, -2.21), Vector3(0.30, 2.49, 0.34), paint, 27.0],
+				[Vector3(0, 0.27, -0.80), Vector3(0.17, 0.17, 1.51), STEEL, 27.0],
+				[Vector3(0, -1.05, -2.80), Vector3(0.80, 0.14, 0.68), DARK],
+				[Vector3(0, -0.86, -2.56), Vector3(0.80, 0.40, 0.13), DARK],
+				[Vector3(-0.38, -0.87, -2.80), Vector3(0.09, 0.28, 0.65), DARK],
+				[Vector3(0.38, -0.87, -2.80), Vector3(0.09, 0.28, 0.65), DARK],
+			]
+			if id == "red_arm":
+				parts.append_array([[Vector3(0, -0.82, -2.86), Vector3(0.29, 0.35, 0.30), "#e6d1a7"],
+					[Vector3(0, -0.63, -2.86), Vector3(0.33, 0.055, 0.34), WHITE],
+					[Vector3(0, -0.82, -2.86), Vector3(0.304, 0.12, 0.31), "#9a5f36"]])
+			return parts
 		"bride":
 			return [
 				[Vector3(0, 0.12, 0.06), Vector3(1.02, 0.24, 1.02), WHITE], [Vector3(0, 0.36, 0.05), Vector3(0.84, 0.24, 0.84), WHITE],

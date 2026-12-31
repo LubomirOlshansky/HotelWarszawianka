@@ -687,8 +687,7 @@ func _closure(st: SurfaceTool, xf: Transform3D, c: Dictionary, rng: RandomNumber
 	_xbox(st, xf, Vector3(rng.randf_range(-0.2, 0.2) * half, 0.04, 3.6), Vector3(trench, 0.08, 2.6), EARTH)
 	_xbox(st, xf, Vector3(0, 0.09, 3.6), Vector3(trench * 0.8, 0.06, 1.2), EARTH_DARK)
 	var heap := Vector3(-right * half * 0.45, 0, 6.2)
-	_xbox(st, xf, heap + Vector3(0, 0.3, 0), Vector3(2.6, 0.6, 2.0), SAND)
-	_xbox(st, xf, heap + Vector3(0.2, 0.75, 0.1), Vector3(1.5, 0.35, 1.2), SAND.darkened(0.06))
+	sand_heap(st, xf.translated_local(heap))
 	_xbeam(st, xf, Vector3(-half * 0.6, 0.3, 1.6), Vector3(-half * 0.6 + 3.6, 0.3, 1.9), 0.55, 0.55, PIPE)
 	if tier == Tier.BIG:
 		var dig := Vector3(right * half * 0.35, 0, 6.6)
@@ -802,20 +801,30 @@ func _board(st: SurfaceTool, xf: Transform3D, at: Vector3, lines: Array, px: flo
 ## its bucket down in the trench; an amber beacon on the cab.
 func _excavator(st: SurfaceTool, xf: Transform3D, at: Vector3, yaw: float, lamps: Array) -> void:
 	var m := xf * Transform3D(Basis(Vector3.UP, yaw), at)
-	for x in [-1.0, 1.0]:
-		_xbox(st, m, Vector3(x, 0.35, 0), Vector3(0.5, 0.7, 3.2), TRACK)
-	_xbox(st, m, Vector3(0, 0.8, 0), Vector3(1.4, 0.3, 2.0), TRACK.lightened(0.1))
-	_xbox(st, m, Vector3(0, 1.45, 0.2), Vector3(2.2, 1.0, 2.4), DIGGER)
-	_xbox(st, m, Vector3(0, 1.3, 1.55), Vector3(2.2, 0.75, 0.5), DIGGER_DARK)
-	_xbox(st, m, Vector3(-0.55, 2.6, -0.45), Vector3(1.0, 1.3, 1.1), DIGGER)
-	_xbox(st, m, Vector3(-0.55, 2.7, -1.01), Vector3(0.85, 0.8, 0.04), GLASS)
-	_xbox(st, m, Vector3(-1.06, 2.7, -0.45), Vector3(0.04, 0.8, 0.9), GLASS)
-	_xbox(st, m, Vector3(0.75, 2.3, 0.9), Vector3(0.1, 0.7, 0.1), TRACK)
+	excavator_base(st, m, DIGGER, DIGGER_DARK)
 	_xbeam(st, m, Vector3(0.45, 1.9, -0.8), Vector3(0.45, 3.7, -3.0), 0.4, 0.45, DIGGER)
 	_xbeam(st, m, Vector3(0.45, 3.7, -3.0), Vector3(0.45, 1.1, -4.2), 0.3, 0.3, DIGGER_DARK)
 	_xbox(st, m, Vector3(0.45, 0.65, -4.3), Vector3(0.9, 0.6, 0.7), TRACK)
 	_xbox(st, m, Vector3(-0.55, 3.33, -0.45), Vector3(0.2, 0.16, 0.2), AMBER, Models.BLINK)
 	lamps.append(m * Vector3(-0.55, 3.33, -0.45))
+
+
+## The same cab and tracks serve fixed and animated excavators.
+static func excavator_base(st: SurfaceTool, m: Transform3D, paint: Color, dark: Color) -> void:
+	for x in [-1.0, 1.0]:
+		_xbox(st, m, Vector3(x, 0.35, 0), Vector3(0.5, 0.7, 3.2), TRACK)
+	_xbox(st, m, Vector3(0, 0.8, 0), Vector3(1.4, 0.3, 2.0), TRACK.lightened(0.1))
+	_xbox(st, m, Vector3(0, 1.45, 0.2), Vector3(2.2, 1.0, 2.4), paint)
+	_xbox(st, m, Vector3(0, 1.3, 1.55), Vector3(2.2, 0.75, 0.5), dark)
+	_xbox(st, m, Vector3(-0.55, 2.6, -0.45), Vector3(1.0, 1.3, 1.1), paint)
+	_xbox(st, m, Vector3(-0.55, 2.7, -1.01), Vector3(0.85, 0.8, 0.04), GLASS)
+	_xbox(st, m, Vector3(-1.06, 2.7, -0.45), Vector3(0.04, 0.8, 0.9), GLASS)
+	_xbox(st, m, Vector3(0.75, 2.3, 0.9), Vector3(0.1, 0.7, 0.1), TRACK)
+
+
+static func sand_heap(st: SurfaceTool, xf: Transform3D) -> void:
+	_xbox(st, xf, Vector3(0, 0.3, 0), Vector3(2.6, 0.6, 2.0), SAND)
+	_xbox(st, xf, Vector3(0.2, 0.75, 0.1), Vector3(1.5, 0.35, 1.2), SAND.darkened(0.06))
 
 
 ## A blue site cabin (a container office) with a window and a door.
@@ -840,16 +849,24 @@ func _toilet(st: SurfaceTool, xf: Transform3D, at: Vector3) -> void:
 			xf.basis * Vector3.DOWN, px, WHITE, Models.FIXED)
 
 
-## One panel of the 2 m site fence: steel frame and tarp on two concrete feet.
-func _fence(st: SurfaceTool, xf: Transform3D, at: Vector3, w: float, tarp: Color) -> void:
+## One panel of the 2 m site fence: steel frame and tarp or wire on two concrete feet.
+static func _fence(st: SurfaceTool, xf: Transform3D, at: Vector3, w: float, tarp: Color) -> void:
 	for x in [-w * 0.5 + 0.05, w * 0.5 - 0.05]:
 		_xbox(st, xf, at + Vector3(x, 0.08, 0), Vector3(0.24, 0.16, 0.6), CONCRETE)
 		_xbox(st, xf, at + Vector3(x, 1.05, 0), Vector3(0.05, 1.9, 0.05), FENCE_FRAME)
 	_xbox(st, xf, at + Vector3(0, 1.98, 0), Vector3(w, 0.05, 0.05), FENCE_FRAME)
-	_xbox(st, xf, at + Vector3(0, 1.1, 0), Vector3(w - 0.1, 1.6, 0.03), tarp)
+	if tarp.a > 0.0:
+		_xbox(st, xf, at + Vector3(0, 1.1, 0), Vector3(w - 0.1, 1.6, 0.03), tarp)
+		return
+	for i in range(7):
+		var y := 0.25 + i * 0.24
+		_xbox(st, xf, at + Vector3(0, y, 0), Vector3(w - 0.06, 0.024, 0.024), FENCE_FRAME)
+	for i in range(1, 10):
+		var x := w * (i / 10.0 - 0.5)
+		_xbox(st, xf, at + Vector3(x, 1.1, 0), Vector3(0.024, 1.76, 0.024), FENCE_FRAME)
 
 
-func _xbox(st: SurfaceTool, xf: Transform3D, centre: Vector3, size: Vector3, colour: Color, part := Models.FIXED) -> void:
+static func _xbox(st: SurfaceTool, xf: Transform3D, centre: Vector3, size: Vector3, colour: Color, part := Models.FIXED) -> void:
 	Props._xbox(st, xf, centre, size, colour, part)
 
 
