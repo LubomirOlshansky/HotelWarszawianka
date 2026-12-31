@@ -1702,7 +1702,7 @@ func _build_world() -> void:
 	# Speech bubbles (anyone can talk) and everybody's lines.
 	bubbles = Bubbles.new()
 	bubbles.pt = hud.pt
-	bubbles.kmh = func() -> float: return absf(car.forward_speed) * 3.6
+	bubbles.kmh = func() -> float: return car.forward_speed * 3.6
 	# Phase 0.2 (docs/GAMEPLAY_PLAN.md): one chatter budget (chatter.gd). Quiet while the car
 	# struggles or the stuck offer is up; ambient lines wait while a card is up; a driver's shout
 	# at a bump needs a real hit (car.bumped's closing speed); the level is the setting.
@@ -2570,7 +2570,7 @@ func _end_phone_bench(done: bool) -> void:
 func _build_side_jobs(data: Dictionary, world: Node3D) -> void:
 	# Install deliveries first for the addresses. Join rides first for the director's input order.
 	jobs = _install(Jobs.new(), self) as Jobs
-	target_route = TargetRoute.new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return eyes.spot(cam, p) * float(view.stretch_shrink), cam)
+	target_route = TargetRoute.new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return eyes.spot(cam, p) * float(view.stretch_shrink), cam, eyes)
 	add_child(target_route)
 	rides = _install(Rides.new(), self) as Rides
 	jobs.pickup_failed.connect(_on_quest_picked.bind({}))
@@ -5888,7 +5888,7 @@ func _process(dt: float) -> void:
 	if not fcam.switching and _street_style != eyes.street():
 		_apply_style()
 		_stats.discard_load_frame()
-	hud.set_street_zoom(eyes.on, eyes.boar_visible(), eyes.inside())
+	hud.set_street_zoom(eyes.on, eyes.boar_visible(), eyes.inside(), eyes.street())
 	_stream_frame(dt)  # loop 3c: the sectors round the camera
 	if barrier_cull != null:
 		barrier_cull.update(cam)

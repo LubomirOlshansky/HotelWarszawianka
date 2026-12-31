@@ -31,7 +31,13 @@ docs/research/2026-12-22-driving-screen-messages.md.
 - While moving or flying one message shows at a time (`messages.gd` `LINE`, `contends`); a waiting one
   never moves to another place. A standing instruction steps aside for a quest's line and comes back
   only if it had not been read yet.
-- Street talk only under 15 km/h (`Chatter.STREET_KMH`); the answer to a knock or a bump always.
+- In Behind and Inside, one street line can speak at a time, even when parked. Passing lines
+  over 15 km/h fit one row and at most 28 characters in the selected language. They can start up
+  to 40 km/h when the speaker is visible and far enough ahead to read the whole line (60 m at most,
+  4 to 18 m aside), 15 s apart. A driver bumped ahead answers from beside the road, only his tail crosses it.
+  A line that has followed its speaker for 1.2 s is always read to the end: it stays put, without its tail.
+- Classic and the overhead views use the crawl limit (`Chatter.STREET_KMH`) and the existing
+  reaction rules. A driver's generic role is omitted in every view.
 - A feedback line is two rows at most on a 667 pt phone, in both languages (`check_hud.gd`).
 - The MISSED chip is gone: the list opens from the phone's row.
 

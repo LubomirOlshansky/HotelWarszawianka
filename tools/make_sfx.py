@@ -60,6 +60,7 @@ levels (if their folder is given) to balance the buses against.
   police_whoop   a 0.35 s sweep 400 -> 1,100 Hz (a unit warns or joins)
   megaphone      the megaphone's chirp before a line: a 0.12 s band-passed noise burst, a
       1 kHz click
+  jackhammer     road works (works_kit.gd): one 1.7 s burst of blows on concrete, 19 a second
   whistle        the city guard's / the officer's whistle: two 0.15 s blasts at 2.9 kHz
       with a 20 Hz trill
   scribble       0.8 s of pencil strokes (filtered noise): the clamp's countdown
@@ -990,6 +991,26 @@ def clank(seed):
     n = int(0.3 * RATE)
     out = bell(n, [(600.0, 1.0, 0.08), (1700.0, 0.6, 0.05), (2650.0, 0.25, 0.03)], 0.5, rnd)
     return fade(out, 0.0, 0.03)
+
+
+def jackhammer(seed):
+    """Road works (works_kit.gd): one 1.7 s burst, 19 blows a second: the chisel on concrete, the housing's ring,
+    the air let out after each blow; the first ones slow, the last ones dying away."""
+    rnd = random.Random(seed)
+    n = int(1.7 * RATE)
+    blows = zeros(n)
+    air = zeros(n)
+    t = 0.0
+    while t < 1.52:
+        hit = bell(int(0.05 * RATE), [(174.0, 0.5, 0.016), (412.0, 0.6, 0.012), (1130.0, 0.9, 0.012),
+                                      (2480.0, 0.7, 0.009)], 1.4, rnd)
+        place(blows, hit, int(t * RATE), rnd.uniform(0.8, 1.0))
+        puff = fade(noise(int(0.03 * RATE), rnd), 0.004, 0.02)
+        place(air, puff, int((t + 0.02) * RATE), 0.5)
+        t += 1.0 / 19.0 * (1.5 if t < 0.12 else 1.0) * rnd.uniform(0.96, 1.04)
+    air = biquad(air, "bp", 1900.0, 0.8)
+    body = biquad(blows, "lp", 6500.0)
+    return fade(saturate(mix((1.0, body), (0.9, air)), 1.6), 0.01, 0.12)
 
 
 def dog_far(seed):
@@ -2607,7 +2628,11 @@ def quack(seed):
 
 
 # Loop MW-5: the city's sounds (city_sounds.gd), made on their own with --only=.
+<<<<<<< HEAD
 CITY = {"rail_knock": lambda: [rail_knock(1231)],
+=======
+CITY = {"jackhammer": lambda: [jackhammer(229)],
+>>>>>>> origin/main
         "cabin_rain": lambda: [cabin_rain(152)], "wiper_rub": lambda: [wiper_rub(153)],
         "wiper_knock": lambda: [wiper_knock(154)],
         "club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chime(72)],
