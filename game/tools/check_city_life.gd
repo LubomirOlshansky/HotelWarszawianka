@@ -27,6 +27,7 @@ const Bubbles := preload("res://scripts/bubbles.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const CityLife := preload("res://scripts/city_life.gd")
+const Models := preload("res://scripts/models.gd")
 const Pacer := preload("res://scripts/pacer.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
 const Crowds := preload("res://scripts/crowds.gd")
@@ -912,7 +913,19 @@ func _check_meshes() -> void:
 	_expect(tris <= 120, "a dog has %d triangles (want ≤ 120)" % tris)
 	var bm := CityLife.bike_mesh()
 	var btris := bm.surface_get_array_index_len(0) / 3 if bm.surface_get_array_index_len(0) > 0 else bm.surface_get_array_len(0) / 3
-	_expect(btris <= 200, "a bike has %d triangles" % btris)
+	# Round wheels (models.gd tyre_ring, 31 Dec 2026): 16 boxes a bike instead of two solid squares.
+	_expect(btris <= 350, "a bike has %d triangles" % btris)
+	# No rider's tyre is one solid plate (31 Dec 2026: black slabs at the riders' feet).
+	for mesh: ArrayMesh in [bm, CityLife.scooter_mesh(), Props.pedzik_rider()]:
+		var arrays := mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var widest := 0.0
+		for t in range(0, idx.size(), 3):
+			if colours[idx[t]].is_equal_approx(Models.TYRE):
+				widest = maxf(widest, (verts[idx[t + 1]] - verts[idx[t]]).cross(verts[idx[t + 2]] - verts[idx[t]]).length() * 0.5)
+		_expect(widest < 0.05, "a rider's tyre has a %.2f m² face: a slab, not a wheel" % widest)
 	_expect(dm.get_surface_count() == 1 and bm.get_surface_count() == 1, "a mesh with more than one surface (a draw call each)")
 	_summary["tris"] = tris
 
