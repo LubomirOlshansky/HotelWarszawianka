@@ -717,17 +717,21 @@ static func visible_brake(traffic: Traffic, d: Traffic.Driver, speed_before: flo
 
 
 ## A stopped car holds its brake at a signal, in a queue, or during crash recovery.
+static func brake_lights(d: Traffic.Driver, now: float, braking: bool, stopped: bool) -> void:
+	if braking:
+		d.brake_lamp_hold = now + BRAKE_HOLD
+	d.town_brake_lamp = braking or now < d.brake_lamp_hold or stopped
+	if d.brake_lamp != d.town_brake_lamp:
+		d.brake_lamp = d.town_brake_lamp
+
+
 static func brake_feedback(traffic: Traffic, d: Traffic.Driver, speed_before: float, waiting: bool, dt: float) -> void:
 	var braking := d.accel_now <= BRAKE_THRESHOLD
 	var stopped := d.v <= BRAKE_STOPPED and waiting
 	if not braking and not stopped and not d.town_brake_lamp and d.brake_pitch == 0.0:
 		return
 	var now := traffic.graph.clock
-	if braking:
-		d.brake_lamp_hold = now + BRAKE_HOLD
-	d.town_brake_lamp = braking or now < d.brake_lamp_hold or stopped
-	if d.brake_lamp != d.town_brake_lamp:
-		d.brake_lamp = d.town_brake_lamp
+	brake_lights(d, now, braking, stopped)
 	if braking or d.brake_pitch > 0.0:
 		var max_pitch := deg_to_rad(MAX_PITCH[d.kind])
 		var target := max_pitch * clampf(d.accel_now / -8.0, 0.0, 1.0) if braking else 0.0

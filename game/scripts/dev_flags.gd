@@ -67,6 +67,8 @@ var _flag_pitch := false
 ## --camview=N: the camera view for this run (follow_camera.gd VIEW_*: 0 classic, 1 top-down, 2 aerial,
 ## 3 the rising chase, 4 the top that follows, 5 behind, 6 inside, 7 high), over the saved one; -1 the saved one.
 var camera_view := -1
+## --near-cars=off keeps traffic's plain bodies behind the car, to compare the frame in one build;
+## --near-cars=log prints how many detailed cars were drawn.
 ## --glass=off|noblades|simple|debug exercises the cabin pane without changing weather.
 var glass := ""
 var zone_cap_flag := -1
@@ -1678,6 +1680,10 @@ func parse_with(args: PackedStringArray) -> void:
 			free_roam = true
 		elif arg == "--garage-log":
 			garage_log = true
+		elif arg == "--near-cars=off":
+			preload("res://scripts/near_cars.gd").off = true
+		elif arg == "--near-cars=log":
+			preload("res://scripts/near_cars.gd").log_on = true
 		elif arg == "--film-car":
 			preload("res://scripts/models.gd").film_body = true  # videos only: film_car.gd's Bolonez
 		elif arg.begins_with("--upgrades="):
