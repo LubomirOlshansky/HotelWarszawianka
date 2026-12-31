@@ -13789,7 +13789,7 @@ const SMALL_KINDS := ["roof", "steps", "column", "kiosk", "carport", "shed", "se
 const SMALL_AREA := 30.0
 ## Map outlines that are no house, so their walls stay plain (the building shader draws windows on the rest).
 const PLAIN_KINDS := ["column", "steps", "roof", "carport", "elevator_housing", "transformer_tower", "ruins"]
-const PILLAR_AREA := 4.0  # m²: a pillar of an arcade, mapped as a building of its own (2,400 of them)
+const PILLAR_SIDE := 2.5  # m: a pillar of an arcade, mapped as a building of its own
 const YARD_KINDS := ["outbuilding", "garage", "garages", "service", "shed", "farm_auxiliary", "guardhouse", "warehouse"]
 
 
@@ -13884,7 +13884,7 @@ func _build_buildings(st, keep: Array, marks) -> void:
 			if type == HouseTypes.MODERN_GLASS_OFFICE:
 				roles = ""  # a verified glass office keeps its own facade on every wall
 			_uv2.x = HouseTypes.encode(type, _uv2.x)
-			if type == 0 and (str(bld["kind"]) in PLAIN_KINDS or absf(_poly_area(poly)) < PILLAR_AREA):
+			if type == 0 and (str(bld["kind"]) in PLAIN_KINDS or maxf(plan.size.x, plan.size.y) < PILLAR_SIDE):
 				_uv2.x = float(Landmarks.M_STONE)  # a pillar or a flight of steps: no windows and no shop paint
 			elif type == 0 and str(bld["kind"]) in YARD_KINDS:
 				_uv2.x = HouseTypes.encode(HouseTypes.ROWS, _uv2.x)  # the plain low house: no shops in a yard
