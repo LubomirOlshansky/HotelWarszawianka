@@ -28,9 +28,9 @@ const LEAVE_TIME := 4.0
 const BOLT_NEAR := 12.0
 const BUNCH_GAP := 0.48
 ## The piglets trot in pairs behind the sow: metres back to the first pair, between pairs, and to either side.
-const FIRST_PAIR := 1.35
-const PAIR_GAP := 0.98
-const PAIR_SIDE := 0.34
+const FIRST_PAIR := 1.55
+const PAIR_GAP := 1.25
+const PAIR_SIDE := 0.38
 ## Once across they run on along the pavement, off the lanes, until nobody sees them: m/s, how far at most, and
 ## the metres over which the last sight of them shrinks away (45 m on that is a few pixels).
 const RUN := 4.2
