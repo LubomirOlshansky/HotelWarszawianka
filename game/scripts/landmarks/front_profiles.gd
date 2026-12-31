@@ -1059,7 +1059,7 @@ func _fp_threshold_step(span: Vector2, bottom: float, threshold: float, low: flo
 	if threshold - low < 0.005:
 		return
 	var foot := minf(bottom, low - 0.10)
-	var stone := PAL_DARK_STEEL
+	var stone := PAL_GREY_STONE   # a dark step read as a hole under the door
 	_fp_deck(span.x, span.y, 0.0, 0.5, threshold, stone, Vector3.UP)
 	_wall(_w(span.x, 0.5), _w(span.y, 0.5), foot, threshold, _b, stone)
 	_wall(_w(span.x, 0), _w(span.x, 0.5), foot, threshold, -_a, stone)
