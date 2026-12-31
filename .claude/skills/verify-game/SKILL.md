@@ -55,6 +55,7 @@ step (loop 3c) also opens a window for a minute or two.
 | --- | --- |
 | Anything visible changed | `tools/shots.sh` (screenshot-review skill), then **look** at every shot; runtime and `--prebuilt` paths |
 | Anything that runs per frame, or new geometry, materials, lights | bench before/after (godot-mobile-perf skill), compared with DEVELOPMENT.md "Performance budgets" |
+| The camera, or anything judged from a driving view | prove the view that was **drawn**, then look at it moving: skill `screenshot-review`, "The view that was really on". The iPhone's own bench forces Classic, so its number says nothing about Behind or Inside |
 | Controls or the car | `check_steering.gd` is in the set; the feel on the phone is the user's to judge: say what to try |
 | Sound | `check_sfx.gd` checks loops; nobody has heard it on a phone: say so |
 | Device-only behaviour (Metal, thermal, touch, haptics, audio session) | device-run skill, only when the user allowed it |
