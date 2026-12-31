@@ -31,6 +31,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_quest_book.gd
 
 const QuestBook := preload("res://scripts/quest_book.gd")
+const Hud := preload("res://scripts/hud.gd")
 const MapIcons := preload("res://scripts/map_icons.gd")
 const StoryQuests := preload("res://scripts/story_quests.gd")
 const Trend := preload("res://scripts/trend_job.gd")
@@ -86,7 +87,7 @@ func _expect(ok: bool, what: String) -> void:
 ## The real map is already up when main collects the entries. A card behind it still blocks a ride.
 func _ride_entry() -> void:
 	var game := preload("res://scripts/main.gd").new()
-	var hud := game.Hud.new()
+	var hud := Hud.new()
 	root.add_child(hud)
 	game.hud = hud
 	game.rides = game.Rides.new()
