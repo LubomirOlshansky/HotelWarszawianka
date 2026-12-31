@@ -13,6 +13,8 @@ const NECK := Vector3(0, 0.054, 0)
 const INK := Color("#171923")
 const SILVER := Color("#c3ccd2")
 const RED := Color("#ff533a")
+## The player's car paint (Models.HERO) under a roof: actor.gdshader gives a part of 8.25 almost no street-lamp light.
+const INDOOR := Models.HERO + 0.25
 const LINING_GLOW := 0.10
 const PAINT_GLOW := 0.10
 const TRIM_GLOW := 0.10
@@ -291,7 +293,7 @@ static func _finish(colour: Color, glow := LINING_GLOW) -> Array:
 	var tint := Vector3(linear.r, linear.g + 0.028, linear.b + 0.008)
 	var luma := tint.dot(Vector3(0.2126, 0.7152, 0.0722))
 	var peak := maxf(tint.x, maxf(tint.y, tint.z))
-	return Models.fin(colour, Models.HERO, minf(glow, minf(FINISH_LUMA_LIMIT / luma, FINISH_CHANNEL_LIMIT / peak)))
+	return Models.fin(colour, INDOOR, minf(glow, minf(FINISH_LUMA_LIMIT / luma, FINISH_CHANNEL_LIMIT / peak)))
 
 
 ## Flat inlays face the seat and cost two triangles.
@@ -323,7 +325,7 @@ func _clock(s: Models.Shape, at: Vector3, r: float, light: Color, live: bool, si
 		var b := _circle(TAU * (i + 1) / sides) * r
 		s.quad(at + a, at + b, at + b + Vector3.FORWARD * 0.066, at + a + Vector3.FORWARD * 0.066, _finish(INK), a + b)
 	var pale: bool = _worn[0] == "hatch" or (live and _worn[0] == "gr86")
-	var face := Models.fin(light, Models.HERO, PALE_DIAL_GLOW) if pale else _finish(INK)
+	var face := Models.fin(light, INDOOR, PALE_DIAL_GLOW) if pale else _finish(INK)
 	_pod(s, at, r, SILVER if pale else light.darkened(0.4), face, sides)
 	var front := at + Vector3.BACK * 0.006
 	var count := 16 if _rich else 8
@@ -331,18 +333,18 @@ func _clock(s: Models.Shape, at: Vector3, r: float, light: Color, live: bool, si
 		var d := _circle(deg_to_rad(lerpf(-125, 125, float(i) / count)))
 		var w := Vector3(-d.y, d.x, 0) * (0.0032 if i % 2 == 0 else 0.0021)
 		s.quad(front + d * r * 0.76 - w, front + d * r * 0.76 + w, front + d * r * 0.59 + w, front + d * r * 0.59 - w,
-				Models.fin(INK if pale else light, Models.HERO, 1.0), Vector3.BACK)
+				Models.fin(INK if pale else light, INDOOR, 1.0), Vector3.BACK)
 	if live:
 		gauge_face = AABB(at - Vector3(r, r, 0), Vector3(r * 2, r * 2, 0.01))
 		_hand(front + Vector3.BACK * 0.003, r * 0.72)
 	else:
-		_beam(s, front, front + Vector3(-0.43, 0.45, 0) * r, 0.004, Models.fin(RED, Models.HERO, 1.0))
+		_beam(s, front, front + Vector3(-0.43, 0.45, 0) * r, 0.004, Models.fin(RED, INDOOR, 1.0))
 
 
 func _hand(at: Vector3, length: float) -> void:
 	var shape := Models.Shape.new()
-	_panel(shape, Vector3.UP * length * 0.38, 0.011, length * 1.24, Models.fin(RED, Models.HERO, 1.5))
-	_panel(shape, Vector3.BACK * 0.001, 0.014, 0.012, Models.fin(SILVER, Models.HERO, 0.7))
+	_panel(shape, Vector3.UP * length * 0.38, 0.011, length * 1.24, Models.fin(RED, INDOOR, 1.5))
+	_panel(shape, Vector3.BACK * 0.001, 0.014, 0.012, Models.fin(SILVER, INDOOR, 0.7))
 	_needle.mesh = shape.mesh()
 	_dial = at
 	_needle.position = at
@@ -433,12 +435,12 @@ func _dashboard(s: Models.Shape, model: String, paint: Color, style: Array) -> v
 				s.quad(top - lip, top + lip, top + lip + back, top - lip + back, _finish(pad), Vector3.UP)
 				_beam(s, top - lip, top + lip, 0.011, _finish(trim, TRIM_GLOW))
 				for i in 4:
-					_panel(s, front + Vector3(0.016 * i - 0.024, -0.031, 0.001), 0.01, 0.007, Models.fin(trim if i != 2 else RED, Models.HERO, 0.7))
+					_panel(s, front + Vector3(0.016 * i - 0.024, -0.031, 0.001), 0.01, 0.007, Models.fin(trim if i != 2 else RED, INDOOR, 0.7))
 			var n := 24 if _rich else 12
 			for i in n + 1:
 				var x := lerpf(-_span, _span, float(i) / n)
-				_panel(s, front + Vector3(x, 0.006, 0.002), 0.004, 0.026 if i % 3 == 0 else 0.012, Models.fin(lit, Models.HERO, 1.1))
-			_panel(s, front + Vector3(0, -0.018, 0.002), width - 0.035, 0.004, Models.fin(lit, Models.HERO, 0.9))
+				_panel(s, front + Vector3(x, 0.006, 0.002), 0.004, 0.026 if i % 3 == 0 else 0.012, Models.fin(lit, INDOOR, 1.1))
+			_panel(s, front + Vector3(0, -0.018, 0.002), width - 0.035, 0.004, Models.fin(lit, INDOOR, 0.9))
 			_hand(front + Vector3(0, -0.019, 0.004), 0.048)
 			if model == "kadilak":
 				_panel(s, centre + Vector3(0, 0.012, -0.005), 0.67, 0.094, _finish(trim, TRIM_GLOW))
@@ -450,11 +452,11 @@ func _dashboard(s: Models.Shape, model: String, paint: Color, style: Array) -> v
 			_panel(s, centre + Vector3(0, 0.02, 0.02), 0.134, 0.015, _finish(Color("#070608")))
 			for side: float in [-1.0, 1.0]:
 				_pod(s, centre + Vector3(side * 0.09, 0.02, 0.02), 0.014, trim, _finish(INK), 8)
-			_panel(s, centre + Vector3(0, -0.018, 0.02), 0.11, 0.013, Models.fin(lit, Models.HERO, 0.85))
+			_panel(s, centre + Vector3(0, -0.018, 0.02), 0.11, 0.013, Models.fin(lit, INDOOR, 0.85))
 		"mjata":
 			# A painted fascia and a curved instrument hood around the two clocks.
 			s.box(centre + Vector3(0, 0.072, -0.009), Vector3(0.28, 0.024, 0.014), _finish(paint, PAINT_GLOW))
-			_panel(s, centre + Vector3(0, 0.017, 0.01), 0.024, 0.022, Models.fin(RED, Models.HERO, 0.62))
+			_panel(s, centre + Vector3(0, 0.017, 0.01), 0.024, 0.022, Models.fin(RED, INDOOR, 0.62))
 			for i in 10:
 				var a := _circle(PI * (i * 0.1 - 0.5)) * Vector3(0.142, 0.074, 0)
 				var b := _circle(PI * ((i + 1) * 0.1 - 0.5)) * Vector3(0.142, 0.074, 0)
@@ -471,7 +473,7 @@ func _dashboard(s: Models.Shape, model: String, paint: Color, style: Array) -> v
 			for side: float in [-1.0, 1.0]:
 				_clock(s, at + Vector3(side * 0.067, -0.016, 0.034), 0.066, lit, side > 0)
 			_panel(s, centre, 0.207, 0.067, _finish(INK))
-			_panel(s, centre + Vector3(0, 0, 0.003), 0.13, 0.027, Models.fin(Color("#66df85"), Models.HERO, 0.9))
+			_panel(s, centre + Vector3(0, 0, 0.003), 0.13, 0.027, Models.fin(Color("#66df85"), INDOOR, 0.9))
 			for i in 9:
 				_panel(s, centre + Vector3((i - 4) * 0.013, 0, 0.004), 0.004, 0.016, _finish(INK))
 		"paszat", "bawarka", "tt":
@@ -482,7 +484,7 @@ func _dashboard(s: Models.Shape, model: String, paint: Color, style: Array) -> v
 				s.xform = Transform3D(Basis(Vector3.UP, -0.29), centre + Vector3(0, 0, 0.036))
 				s.box(Vector3.FORWARD * 0.05, Vector3(0.24, 0.16, 0.1), _finish(pad))
 				_slats(s, Vector3(0, 0.029, 0.003), 0.213, lit)
-				_panel(s, Vector3(0, -0.026, 0.004), 0.115, 0.021, Models.fin(lit, Models.HERO, 0.85))
+				_panel(s, Vector3(0, -0.026, 0.004), 0.115, 0.021, Models.fin(lit, INDOOR, 0.85))
 				s.xform = Transform3D.IDENTITY
 			else:
 				for i in range(-1, 2):
@@ -516,7 +518,7 @@ func _dashboard(s: Models.Shape, model: String, paint: Color, style: Array) -> v
 				if model == "gr86":
 					_panel(s, flank, 0.112, 0.077, _finish(INK))
 					for i in 4:
-						_panel(s, flank + Vector3(side * 0.012, i * 0.014 - 0.021, 0.003), 0.058 - i * 0.009, 0.008, Models.fin(trim, Models.HERO, 0.84))
+						_panel(s, flank + Vector3(side * 0.012, i * 0.014 - 0.021, 0.003), 0.058 - i * 0.009, 0.008, Models.fin(trim, INDOOR, 0.84))
 				else:
 					_clock(s, flank, 0.052, lit, false, sides)
 			_clock(s, at + Vector3(0, -0.005, 0.052), 0.075, lit, true, sides)
@@ -631,13 +633,13 @@ static func _spoke_end(start: Vector3, end: Vector3, rim: PackedVector3Array, re
 ## and spring join the dash. The head's origin is at the top of the spring.
 static func mascot(base: Models.Shape, head: Models.Shape, at: Vector3, rich: bool) -> void:
 	base.box(at + Vector3.UP * 0.006, Vector3(0.089, 0.012, 0.073), _finish(Boar.HOOF))
-	base.box(at + Vector3.UP * 0.025, Vector3(0.061, 0.028, 0.051), Models.fin(Boar.COAT, Models.HERO, TOY_FUR_GLOW))
+	base.box(at + Vector3.UP * 0.025, Vector3(0.061, 0.028, 0.051), Models.fin(Boar.COAT, INDOOR, TOY_FUR_GLOW))
 	base.box(at + Vector3.UP * 0.047, Vector3(0.016, 0.019, 0.016), _finish(SILVER, TRIM_GLOW))
 	if rich:
 		for i in 3:
 			base.box(at + Vector3.UP * (0.041 + i * 0.005), Vector3(0.024, 0.003, 0.024), _finish(Boar.MANE))
-	var fur := Models.fin(Boar.COAT_LIGHT, Models.HERO, TOY_FUR_GLOW)
-	var ivory := Models.fin(Boar.IVORY, Models.HERO, TOY_IVORY_GLOW)
+	var fur := Models.fin(Boar.COAT_LIGHT, INDOOR, TOY_FUR_GLOW)
+	var ivory := Models.fin(Boar.IVORY, INDOOR, TOY_IVORY_GLOW)
 	# Wide cheeks narrowing to the pink disc.
 	var prev: Array[Vector3] = []
 	for ring: Vector4 in [Vector4(0.033, 0.028, 0.031, -0.032), Vector4(0.047, 0.036, 0.035, 0.009),
@@ -651,7 +653,7 @@ static func mascot(base: Models.Shape, head: Models.Shape, at: Vector3, rich: bo
 				var j := (i + 1) % 8
 				head.quad(prev[i], prev[j], line[j], line[i], fur, _circle(TAU * (i + 1) / 8.0))
 		prev = line
-	head.box(Vector3(0, 0.022, 0.05), Vector3(0.048, 0.032, 0.011), Models.fin(Boar.NOSE, Models.HERO, TOY_NOSE_GLOW), true)
+	head.box(Vector3(0, 0.022, 0.05), Vector3(0.048, 0.032, 0.011), Models.fin(Boar.NOSE, INDOOR, TOY_NOSE_GLOW), true)
 	for side: float in [-1.0, 1.0]:
 		var ear := Vector3(side * 0.048, 0.083, -0.003)
 		var tip := Vector3(side * 0.035, 0.034, 0.052)
@@ -664,7 +666,7 @@ static func mascot(base: Models.Shape, head: Models.Shape, at: Vector3, rich: bo
 		_panel(head, eye_at + Vector3(-side * 0.002, 0, 0.007), 0.01, 0.012, _finish(Boar.EYE))
 		_panel(head, Vector3(side * 0.009, 0.023, 0.056), 0.008, 0.012, _finish(Boar.NOSTRIL))
 		if rich:
-			_panel(head, eye_at + Vector3(-0.002, 0.003, 0.008), 0.004, 0.004, Models.fin(Color.WHITE, Models.HERO, 0.8))
+			_panel(head, eye_at + Vector3(-0.002, 0.003, 0.008), 0.004, 0.004, Models.fin(Color.WHITE, INDOOR, 0.8))
 			_panel(head, Vector3(side * 0.028, 0.033, 0.036), 0.01, 0.004, _finish(Boar.BLUSH))
 	for i in 3:
 		var crest := Vector3((i - 1) * 0.013, 0.062, 0.005)

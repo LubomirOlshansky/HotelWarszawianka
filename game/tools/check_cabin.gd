@@ -46,7 +46,17 @@ func _initialize() -> void:
 	cabin.free()
 	if _failures == 0:
 		print("check_cabin: OK")
+	_indoors()
 	quit(0 if _failures == 0 else 1)
+
+
+## The glow is only half of a night cabin: until 31 December the street lamps lit it like the road outside, twice
+## over the glow, and halving the glow alone changed next to nothing in the picture.
+func _indoors() -> void:
+	var code := FileAccess.get_file_as_string("res://shaders/actor.gdshader")
+	var share := code.get_slice("const float INDOOR_LAMPS = ", 1).to_float()
+	_expect(share > 0.0 and share <= 0.2 and code.contains("lamp_light(world_pos.xz) * (siren.z < -0.5 ? INDOOR_LAMPS : 1.4)"),
+			"the lamps outside leave only a trace of light in the cabin")
 
 
 func _expect(ok: bool, message: String) -> void:
@@ -105,6 +115,7 @@ func _lighting(cabin: Cabin, part: MeshInstance3D, id: String) -> void:
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	var bad := 0
 	var first := ""
+	var outdoors := 0
 	for i in range(0, indices.size(), 3):
 		var at := (positions[indices[i]] + positions[indices[i + 1]] + positions[indices[i + 2]]) / 3.0
 		if part == cabin._shell:
@@ -114,7 +125,9 @@ func _lighting(cabin: Cabin, part: MeshInstance3D, id: String) -> void:
 			var uv := uvs[idx]
 			var colour := colours[idx]
 			var limit := _glow_limit(cabin, part, id, at, colour.to_html(false))
-			var gain := uv.y if uv.x == Models.HERO else 0.0
+			var gain := uv.y if uv.x == Cabin.INDOOR else 0.0
+			if uv.x != Cabin.INDOOR:
+				outdoors += 1
 			var linear := colour.srgb_to_linear()
 			var tint := Vector3(linear.r, linear.g + 0.028, linear.b + 0.008)
 			var luma := tint.dot(Vector3(0.2126, 0.7152, 0.0722)) * gain
@@ -126,6 +139,7 @@ func _lighting(cabin: Cabin, part: MeshInstance3D, id: String) -> void:
 				if first.is_empty():
 					first = "#%s at %s, glow %.3f / %.3f, luma %.3f, channel %.3f" % [
 							colour.to_html(false), at, gain, limit, luma, peak]
+	_expect(outdoors == 0, "part %d has %d vertices the street lamps light as if they stood in the road" % [part.get_index(), outdoors])
 	_expect(bad == 0, "part %d has %d vertices over their night limit (%s)" % [part.get_index(), bad, first])
 
 

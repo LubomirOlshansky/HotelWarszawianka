@@ -6,13 +6,13 @@
 
 // The near row (m): how far to the side it is cleared at the lens, and how much more for each metre ahead,
 // because the same crown covers less of the picture there. It ends beside the car.
-const float LENS_SIDE = 2.8;
+const float LENS_SIDE = 3.2;
 const float LENS_SPREAD = 0.28;
 const vec2 LENS_ROW = vec2(-2.5, 1.5);
 // The way ahead: a crown's half width across the line of sight, running out this far before the car.
 const float LENS_WAY = 2.6;
 const float LENS_AHEAD = 24.0;
-const float LENS_SHRINK = 0.9;
+const float LENS_SHRINK = 0.7;
 
 // 1 a whole tree .. 0 gone. `foot`, `car`: the tree and the car in the camera's own space; `up` the world's up there.
 float lens_keep(vec3 foot, vec3 car, vec3 up) {
