@@ -50,6 +50,13 @@ func _run() -> void:
 	root.add_child(hud)
 	var markers: MapMarkers = hud.markers
 	var tr := TargetRoute.new(hud, graph)
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	for projection: int in [Camera3D.PROJECTION_ORTHOGONAL, Camera3D.PROJECTION_PERSPECTIVE]:
+		cam.projection = projection
+		_expect(tr._entrance_on_screen(Vector3.BACK * 10.0, cam) == Vector2.INF,
+				"an entrance behind either projection cannot appear over the road")
+	cam.free()
 	# The car and the goal: two lane points of the drivable network about a kilometre apart.
 	var car_hit := graph.snap(Vector2(-300, 0), 200.0, Vector2.ZERO, true)
 	var goal_hit := graph.snap(Vector2(500, 300), 200.0, Vector2.ZERO, true)

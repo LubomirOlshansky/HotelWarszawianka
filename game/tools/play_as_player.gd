@@ -30,6 +30,7 @@ extends SceneTree
 
 const PlaytestRoute := preload("res://scripts/playtest_route.gd")
 const Messages := preload("res://scripts/messages.gd")
+const PlayStats := preload("res://scripts/play_stats.gd")
 
 ## Fingers: the left thumb steers, the right thumb is on the pedals. A tap has the first finger too:
 ## nothing is held between moves, and the full-screen scenes (the counter, the tasting) hear only that one.
@@ -562,6 +563,10 @@ func _probe() -> Dictionary:
 	out["zl"] = m.wallet.zl
 	out["context"] = Messages.CONTEXT_NAMES[m.hud.messages.context]
 	out["call_may_ring"] = m.hud.call_ok()
+	# The view drawn now, who holds it and the player's own choice: they differ in scenes, tunnels and races.
+	out["camera"] = m._camera_name
+	out["camera_owner"] = m._camera_source
+	out["camera_set"] = PlayStats.camera_name(m.settings.camera_view)
 	if m.get("flying") == true:
 		# x, y, z are the parked car's: the helicopter's own place, and its height over what is under it.
 		var h: Vector3 = m.heli.global_position

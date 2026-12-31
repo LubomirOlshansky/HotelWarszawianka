@@ -48,6 +48,7 @@ func _initialize() -> void:
 	_save()
 	await _title()
 	_offer_refusal()
+	_camera_migration()
 	await _spotlight()
 	await _dev()
 	if _problems == 0:
@@ -92,6 +93,126 @@ func _offer_refusal() -> void:
 	game.wallet.free()
 	game.free()
 	hud.free()
+
+
+## The legacy card uses a real HUD and Settings file. The same wallet reset used by NOWA GRA
+## leaves both answers in place, including when the old file originally had no camera key.
+func _camera_migration() -> void:
+	var game := Main.new()
+	var hud := Hud.new()
+	game.hud = hud
+	game.car = Main.Car.new()
+	game.wallet = Wallet.new()
+	game.wallet.persistent = false
+	game.wallet.path = "user://check_hints_camera_wallet.cfg"
+	game.missions = Main.Missions.new()
+	game.tod = Main.TimeOfDay.new()
+	game.weather = Main.Weather.new()
+	game._started = true
+	root.add_child(game.car)
+	root.add_child(hud)
+	hud.setup_minimap({"areas": [], "roads": [], "bounds": [-900.0, -600.0, 900.0, 600.0], "landmarks": []})
+	hud.allow_view(true)
+	hud._relayout()
+	var activity := Main.Activity.new()
+	game.activities.list.append(activity)
+	var path := "user://check_hints_legacy_camera.cfg"
+	var road_time := Messages.OFFER_SPACING + Hints.GAP + 0.2
+	for answer: int in [0, 1]:
+		var cfg := ConfigFile.new()
+		cfg.set_value("sound", "music", 0.37)
+		if answer == 0:
+			cfg.set_value("display", "camera_view", Main.FollowCamera.VIEW_NORMAL)
+		cfg.save(path)
+		game.settings = Main.Settings.new()
+		game.settings.path = path
+		game.settings.load_file()
+		game.settings.save()  # e.g. an unrelated volume change before the question arrives
+		game.settings.load_file()
+		game.fcam.set_mode(game.settings.camera_view)
+		game.hints = Hints.new()
+		game.hints.start_view_hint(game.wallet, true)
+		hud.messages.tick(road_time, Messages.FREE, 0.0)
+		if answer == 0:
+			game.title = Title.new()
+			game._hints_frame(0.2)
+			_expect(not hud.card_showing(), "the question waits at the title")
+			game.title.free()
+			game.title = null
+			game.first10 = Main.First10.new()
+			game.first10.guide = true
+			game.first10._running = true
+			game._hints_frame(0.2)
+			_expect(not hud.card_showing(), "the question waits through the first-ten guide")
+			game.first10.free()
+			game.first10 = null
+			game.flying = true
+			game.heli = Main.Heli.new()
+			game._hints_frame(0.2)
+			_expect(not hud.card_showing(), "the question waits on a flight")
+			game.flying = false
+			game.heli.free()
+			game.heli = null
+			game.car.vel.x = Hints.STOP_FAST + 1.0
+			game._hints_frame(0.2)
+			_expect(not hud.card_showing(), "the question waits at speed, including sideways")
+			game.car.vel = Vector3.ZERO
+			activity.phase = Main.Activity.Phase.RUN
+			game._hints_frame(0.2)
+			_expect(not hud.card_showing(), "the question waits during an activity even with no card")
+			activity.phase = Main.Activity.Phase.IDLE
+			hud.show_card("Race", "", PackedStringArray(["GO"]), UiKit.GOLD)
+			hud.own_card(activity)
+			game._hints_frame(0.2)
+			_expect(hud.card_is(activity), "the question leaves the activity's card alone")
+			hud.hide_card()
+			hud.messages.tick(road_time, Messages.FREE, 0.0)
+		game._hints_frame(0.2)
+		_expect(hud.card_is(game.hints) and not hud.showing_view_hint() and not hud.card_button_text(0).is_empty()
+				and not hud.card_button_text(1).is_empty(), "a calm drive gets just the two-button question")
+		if answer == 0:
+			hud.show_call("Friend", "Ready?", UiKit.GOLD)
+			hud.own_card(activity)
+			game._hints_frame(Hints.GAP)
+			_expect(hud.card_is(activity) and hud.call_showing() and game.settings.camera_offer_pending,
+					"an incoming call takes the slot and leaves the question pending")
+			hud.hide_card()
+			hud.messages.tick(road_time, Messages.FREE, 0.0)
+			game._hints_frame(road_time)
+			_expect(hud.card_is(game.hints), "the unanswered question returns after the call")
+			game.car.forward_speed = Hints.STOP_FAST + 1.0
+			game._hints_frame(0.2)
+			_expect(not hud.card_showing() and game.settings.camera_offer_pending, "speed takes away the unanswered question")
+			game.car.forward_speed = 0.0
+			hud.messages.tick(road_time, Messages.FREE, 0.0)
+			game._hints_frame(road_time)
+		var view := Main.FollowCamera.VIEW_HIGH if answer == 0 else Main.FollowCamera.VIEW_NORMAL
+		_expect(hud.press_card(answer) and not hud.card_showing() and game.fcam.mode == view, "the answer applies immediately")
+		var reloaded := Main.Settings.new()
+		reloaded.path = path
+		reloaded.load_file()
+		_expect(reloaded.camera_view == view and not reloaded.camera_offer_pending and is_equal_approx(reloaded.music, 0.37),
+				"restart remembers the answer without changing another setting")
+		var before := FileAccess.get_file_as_bytes(path)
+		game.wallet.zl = 100
+		game.wallet.persistent = true
+		game.wallet.flush()
+		_expect(game.wallet.start_over() and game.wallet.zl == 0 and FileAccess.get_file_as_bytes(path) == before,
+				"NOWA GRA resets the wallet and preserves the settings file")
+		game.wallet.persistent = false
+		game.settings = Main.Settings.new()
+		game.settings.path = path
+		game.settings.load_file()
+		game.hints = Hints.new()
+		game.hints.start_view_hint(game.wallet, true)
+		game._hints_frame(0.2)
+		_expect(game.settings.camera_view == view and not game.settings.camera_offer_pending and not hud.card_is(game.hints),
+				"the next career keeps the answer")
+		hud._end_view_hint()
+	for scratch: String in [path, game.wallet.path, game.wallet.previous_path()]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(scratch))
+	for node: Node in [activity, game.car, game.wallet, game.missions, game.tod, game.weather, hud, game]:
+		node.free()
 
 
 func _tip_count() -> int:
@@ -549,6 +670,59 @@ func _spotlight() -> void:
 		hud.setup_minimap({"areas": [], "roads": [], "bounds": [-900.0, -600.0, 900.0, 600.0], "landmarks": []})
 		await process_frame
 		var safe: Rect2 = hud.safe_rect()
+		var wallet := Wallet.new()
+		wallet.persistent = false
+		wallet.session[Wallet.SEEN_AT] = 1
+		var returning := Hints.new()
+		returning.start_view_hint(wallet, true)
+		hud.tips_off = true
+		_expect(not returning.show_view(wallet, hud, true), "hidden button never acknowledges the hint")
+		hud.allow_view(true)
+		hud._relayout()
+		_expect(not returning.show_view(wallet, hud, false), "wait for safe driving")
+		_expect(returning.show_view(wallet, hud, true), "returning even with tips off")
+		await process_frame
+		_expect(not wallet.keep.has(Hints.VIEW_KEY) and hud.showing_view_hint() and safe.encloses(hud._view_plate.get_rect()),
+				"callout is visible before acknowledgement at %s" % screen)
+		for i in 35:
+			hud._frame(0.2)
+			returning.show_view(wallet, hud, true)
+		_expect(not wallet.keep.has(Hints.VIEW_KEY) and hud.showing_view_hint() and wallet.keep.get(Hints.VIEW_DRIVES) == 1,
+				"seven visible seconds keep the hint up and count one drive, never an acknowledgement")
+		hud.allow_view(false)
+		hud.allow_view(true)
+		hud._relayout()
+		returning.show_view(wallet, hud, true)
+		returning.show_view(wallet, hud, true)
+		_expect(wallet.keep.get(Hints.VIEW_DRIVES) == 1, "a temporary owner returning the HUD isn't a new drive")
+		for drive in range(2, Hints.MAX_VIEW_DRIVES + 1):
+			hud._end_view_hint()
+			returning.start_view_hint(wallet, true)
+			_expect(returning.show_view(wallet, hud, true), "the introduction retries on drive %d" % drive)
+			returning.show_view(wallet, hud, true)
+		hud._end_view_hint()
+		returning.start_view_hint(wallet, true)
+		_expect(not returning.show_view(wallet, hud, true) and not wallet.keep.has(Hints.VIEW_KEY),
+				"the drive limit retires the callout without marking it acknowledged")
+		wallet.keep.erase(Hints.VIEW_DRIVES)
+		returning.start_view_hint(wallet, true)
+		returning.show_view(wallet, hud, true)
+		var close: Button = hud._view_close
+		_expect(close.is_visible_in_tree() and hud._view_plate.get_global_rect().encloses(close.get_global_rect())
+				and hud._over_panel(close.get_global_rect().get_center()), "dismissal is visible and excluded from steering")
+		hud.view_dismissed.connect(returning.acknowledge_view.bind(wallet), CONNECT_ONE_SHOT)
+		for down in [true, false]:
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = down
+			click.position = close.get_global_rect().get_center()
+			vp.push_input(click, true)
+		_expect(wallet.keep.has(Hints.VIEW_KEY) and not hud.showing_view_hint(), "closing the introduction acknowledges it")
+		returning.start_view_hint(wallet, true)
+		_expect(not returning.show_view(wallet, hud, true), "a dismissed callout never repeats")
+		hud.allow_view(false)
+		hud.tips_off = false
+		wallet.free()
 		var words := "Trzymaj HAMULEC, żeby cofnąć i jeszcze"
 		for target in ["minimap", "heli", "climb", "brake", "car"]:
 			hud.set_flying(target == "climb")

@@ -1414,6 +1414,9 @@ var _plane_x := 1.0
 var _plane_y := 1.0
 var _far := 0.0
 var street_view := false
+## For the short camera move keep the entire local pool, including both
+## endpoints and everything swept between them. Drawing still uses the lens.
+var view_switch := false
 var _compact := false
 var _packed_last := false
 const LENS_AHEAD := 70.0
@@ -1705,7 +1708,7 @@ func _process(dt: float) -> void:
 		for key: String in costs:
 			costs[key] = 0
 		mark = Time.get_ticks_usec()
-	if spawning:
+	if spawning and not view_switch:
 		_manage()
 		# Loop 3g-1: patrol cars, by their own count.
 		patrol_wait -= dt
@@ -5656,7 +5659,7 @@ func _drive(d: Driver, dt: float) -> void:
 			return
 		if d.next_edge < 0 and d.s + d.length * 0.5 >= graph.e_shut[e] - 1.0:
 			# Town cars despawn out of sight when stopped at the barriers.
-			if not d.visible and d.v < 0.5:
+			if not view_switch and not d.visible and d.v < 0.5:
 				_release(d)
 				return
 		if d.s >= graph.e_s1[e]:
@@ -5684,6 +5687,10 @@ func _drive(d: Driver, dt: float) -> void:
 				_register(d, d.next_reg)
 				d.ls = graph.e_s0[d.next_edge] - (d.conn_len - d.cu)
 			elif d.s >= graph.e_len[e] + d.length * 0.5:
+				if view_switch:
+					d.s = graph.e_len[e]
+					d.v = 0.0
+					return
 				_release(d)
 				return
 		else:
@@ -5776,6 +5783,8 @@ func _avoid_edge_exit(d: Driver) -> void:
 
 ## At a jump, include the car's footprint beyond the screen projection of its centre.
 func _edge_on_screen(d: Driver, p: Vector3) -> bool:
+	if view_switch:
+		return true
 	var rel := p - _cam_o
 	if _lens:
 		return _in_lens(rel, d.length)
@@ -5867,7 +5876,7 @@ func _overtake(d: Driver, leader_gap: float, dt: float) -> void:
 		return
 	if d.v < 1.0:
 		d.still += dt
-		if d.still > 6.0 and not d.visible:
+		if d.still > 6.0 and not view_switch and not d.visible:
 			d.squeeze = 2.5
 			d.still = 0.0
 

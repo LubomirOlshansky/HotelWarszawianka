@@ -906,6 +906,8 @@ func _opening_fail(reason: String) -> void:
 const GARAGE_SWAP := -1
 var _switches: Array[int] = []
 var _switch_left := 0
+var _switch_travel := 0
+var _switch_wait := 0
 var _switch_forced := 0
 var _switch_ms := 0.0
 var _switch_at := 0
@@ -936,6 +938,7 @@ func _view_config() -> Dictionary:
 			"lean": m.eyes.lean_active(), "prepared": m.eyes._prepared.size(), "cap": m._cap,
 			"governor": m.governor.state(), "held": m.governor.held, "choice": m.quality_choice,
 			"tier": Tiers.BLOCKS_NAME if Tiers.blocks else Tiers.NAMES[m.quality], "style": m.style_index,
+			"gfx": Tiers.overrides.duplicate(),
 			"output": str(m.get_window().size), "internal": str(m.sv.size), "scale": m.view.stretch_shrink,
 			"weather": Weather.NAMES[m.weather.state], "wet": m.weather.shader_wetness,
 			"time": TimeOfDay.NAMES[m.tod.mode], "physics": m.car.is_physics_processing(),
@@ -957,6 +960,8 @@ func _before_camera() -> void:
 
 func _watch_switch(live := false) -> void:
 	_switch_left = 8
+	_switch_travel = 0
+	_switch_wait = 0
 	_switch_ms = 0.0
 	if live:
 		_switch_at = _before_at
@@ -1018,9 +1023,17 @@ func _view_frame(dt: float) -> void:
 		var now := Time.get_ticks_usec()
 		_switch_ms = maxf(_switch_ms, (now - _switch_at) * 0.001)
 		_switch_at = now
-		_switch_left -= 1
+		# Include all waiting and travel, then eight settled frames. The first
+		# draw after changing scale can arrive after the last flight frame.
+		if not m.fcam.switching:
+			_switch_left -= 1
+		elif m.fcam.cut:
+			_switch_wait += 1
+		else:
+			_switch_travel += 1
 		if _switch_left == 0:
 			print("view switch ", JSON.stringify({"config": _view_config(), "worst_ms": _switch_ms,
+					"travel_frames": _switch_travel, "wait_frames": _switch_wait,
 					"forced": m.streamer.forced - _switch_forced if m.streamer != null else 0,
 					"pipelines": _pipe_growth(_switch_pipes)}))
 		return
@@ -1039,7 +1052,7 @@ func _view_frame(dt: float) -> void:
 			m.garage.close_card()
 			return
 		_watch_switch()
-		m._set_view(mode, false)
+		m._set_view(mode, false, true, "bench")
 		return
 	var owned := m._camera_source == "player" and m._camera_name == Main.PlayStats.camera_name(m.settings.camera_view)
 	if _view_start.is_empty():
@@ -2175,11 +2188,11 @@ func _cam_test_frame(dt: float) -> void:
 ## fastest since the last line).
 func _cam_log_frame(dt: float) -> void:
 	if _cam_last_yaw != INF and dt > 0.0:
-		_cam_turn_max = maxf(_cam_turn_max, absf(wrapf(m.cam_yaw - _cam_last_yaw, -180.0, 180.0)) / dt)
-	_cam_last_yaw = m.cam_yaw
+		_cam_turn_max = maxf(_cam_turn_max, absf(wrapf(m._view_yaw - _cam_last_yaw, -180.0, 180.0)) / dt)
+	_cam_last_yaw = m._view_yaw
 	# This frame's number as the screenshots count it (frame is counted up after the camera).
 	var f := m.frame + 1
-	if f % Main.CAM_LOG_EVERY != 0:
+	if f % Main.CAM_LOG_EVERY != 0 and not m.fcam.switching:
 		return
 	var vehicle: Node3D = m.heli if m.flying else m.car
 	var pos := vehicle.get_global_transform_interpolated().origin
@@ -2187,12 +2200,14 @@ func _cam_log_frame(dt: float) -> void:
 	var on := m.cam.unproject_position(pos) * float(m.view.stretch_shrink)
 	var kmh: float = (m.heli.speed() if m.flying else absf(m.car.forward_speed)) * 3.6
 	var held: bool = m._heli_held if m.flying else m.controls.held or m.hud.stick_active()
-	print("cam: frame %d %s %s%s finger %s | %3.0f km/h heading %05.1f° camera %05.1f° (off %+5.1f°) turning %3.0f°/s | car on screen %4.0f,%4.0f px (%+4.0f,%+4.0f from the middle) | view %5.1f m" % [
+	print("cam: frame %d %s %s%s finger %s | %3.0f km/h heading %05.1f° camera %05.1f° (off %+5.1f°) turning %3.0f°/s | car on screen %4.0f,%4.0f px (%+4.0f,%+4.0f from the middle) | view %5.1f m %s/%s %s forced %d" % [
 			f, "heli" if m.flying else Controls.KEYS[m.controls.scheme], "follow" if m.follow else "fixed",
 			" test %s/%d" % [m.cam_test, _cam_phase] if m.cam_test != "" else "", "down" if held else "up", kmh,
-			Main._compass_yaw(vehicle.rotation.y), Main._compass_yaw(deg_to_rad(m.cam_yaw)),
-			wrapf(Main._compass_yaw(deg_to_rad(m.cam_yaw)) - Main._compass_yaw(vehicle.rotation.y), -180.0, 180.0), _cam_turn_max,
-			on.x, on.y, on.x - screen.x * 0.5, on.y - screen.y * 0.5, m.cam.size])
+			Main._compass_yaw(vehicle.rotation.y), Main._compass_yaw(deg_to_rad(m._view_yaw)),
+			wrapf(Main._compass_yaw(deg_to_rad(m._view_yaw)) - Main._compass_yaw(vehicle.rotation.y), -180.0, 180.0), _cam_turn_max,
+			on.x, on.y, on.x - screen.x * 0.5, on.y - screen.y * 0.5, m.cam.size,
+			m._camera_name, m._camera_source, ("wait" if m.fcam.cut else "travel") if m.fcam.switching else "steady",
+			m.streamer.forced if m.streamer != null else 0])
 	_cam_turn_max = 0.0
 
 

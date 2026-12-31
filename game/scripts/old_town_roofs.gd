@@ -16,7 +16,6 @@ const BRICK := Color("#8c4a3a")
 const PLASTER := Color("#ebe5da")
 const ZINC := Color("#5d6266")
 const SINK := 0.45           ## m, a chimney's foot under the slope
-const NO_UV := Vector2(-1.0, -1.0)
 const RYNEK := Vector2(-812.4, -1753.8)  ## the market square's centre (OSM place node)
 const PLAC := Vector2(-724.2, -1465.4)  ## Plac Zamkowy (Sigismund's Column)
 const PLAC_NEAR := 18.0      ## m, the plac's ring of fronts: inner and outer radius (gables of three kinds)

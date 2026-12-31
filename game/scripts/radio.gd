@@ -687,16 +687,27 @@ func next_locked() -> int:
 ## Opens PÓŁNOC FM's track `n` (1 = the first): saved, logged, track_unlocked (main.gd's toast).
 ## For the eggs (E14: track 5, E31: track 2) and --unlock=N. False if it was open already.
 func unlock_track(n: int, why := "egg") -> bool:
+	if not stage_unlock(n):
+		return false
+	wallet.save()
+	announce_unlock(n, why)
+	return true
+
+
+## Stages the track in the wallet. A purchase writes it with its price before announcing it.
+func stage_unlock(n: int) -> bool:
 	var si := polnoc_index()
 	if si < 0 or wallet == null or n < 1 or n > stations[si]["tracks"].size() or is_unlocked(si, n - 1):
 		return false
-	wallet.tracks[n] = _today()
-	wallet.save()
-	var track: Dictionary = stations[si]["tracks"][n - 1]
+	wallet.stage_track(n, _today())
+	return true
+
+
+func announce_unlock(n: int, why: String) -> void:
+	var track: Dictionary = stations[polnoc_index()]["tracks"][n - 1]
 	if log_on:
 		_log("unlock track %d %s (%s)" % [n, track["title"], why])
 	track_unlocked.emit(n, track, why)
-	return true
 
 
 ## Each notebook chapter finished since the last call opens the next locked track, in order

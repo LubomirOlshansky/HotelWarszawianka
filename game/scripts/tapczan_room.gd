@@ -879,7 +879,10 @@ func order(id: String) -> bool:
 	# Short of the price: the visit's first glass is on the house (a new player with 0 zł can drink
 	# once, F 2026-11-25; the phase-2 draft had it, the tap list rewrite lost it), later ones refused.
 	var house := false
-	if wallet != null and not wallet.spend(price):
+	var refusal: String = wallet.commit_shop(price) if wallet != null else ""
+	if refusal == "failed":
+		return false
+	if refusal == "short":
 		if pints > 0:
 			var no: Array = data().get("refusals", [pair("broke")])
 			_say_text(people[0][0], no[_rng.randi() % no.size()], _head(0))

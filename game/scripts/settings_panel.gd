@@ -1792,8 +1792,9 @@ func _segments(parent: Node, key: String, options: Array) -> void:
 			# Fix 3b (2026-12-10): a tap on the option already lit keeps it lit and says nothing (a
 			# re-tap of the quality re-applied the shadow atlas, crowds and the governor, and saved).
 			var again: bool = _lit.get(key, -1) == i
+			var confirms_camera := key in ["angle", "camera_view", "street_cam"] and bool(_state.get("camera_offer_pending", false))
 			_select(key, i)
-			if not again:
+			if not again or confirms_camera:
 				changed.emit("tips" if key == "tips_row" else key, i)  # OGÓLNE's tips row is first10's "tips"
 				if key == "grade" and _groups.has("night_look"):
 					_select("night_look", 0))  # a Colours change clears the DEV night override

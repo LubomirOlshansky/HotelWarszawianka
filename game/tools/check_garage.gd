@@ -106,6 +106,8 @@ func _run() -> void:
 	_check_invite()
 	_check_gift()
 	await _check_roof_screen()
+	await _check_room()
+	_check_room_restart()
 	_check_card_language()
 	_check_buying()
 	for seed_value in 10:
@@ -118,6 +120,7 @@ func _run() -> void:
 	_check_shop_rules()
 	_check_shop_buying()
 	_check_shop_save()
+	_check_failed_shop_write()
 	_check_saving()
 	await _check_saving_screen()
 	await _check_shop_car()
@@ -695,6 +698,217 @@ func _check_roof_screen() -> void:
 	vp.queue_free()
 
 
+## The UI accepts a failed write from either owner API, for every kind of item.
+class FailingGarage extends Garage:
+	var blocked := false
+	var attempts := 0
+
+	func choose(id: String) -> String:
+		attempts += 1
+		return "failed" if blocked else super.choose(id)
+
+	func choose_item(id: String) -> String:
+		attempts += 1
+		return "failed" if blocked else super.choose_item(id)
+
+
+func _check_room() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1266, 585)
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	var g := FailingGarage.new()
+	var w := _wallet(2500)
+	g.wallet = w
+	g.hud = hud
+	g.dialogue = Dialogue.new()
+	g.add_child(g.dialogue)
+	root.add_child(g)
+	g.process_mode = Node.PROCESS_MODE_ALWAYS
+	g.opened.connect(func() -> void: paused = true)
+	g.closed.connect(func() -> void: paused = false)
+	var actions: Array[String] = []
+	g.shop_action.connect(func(_kind: String, id: String, _price: int) -> void: actions.append(id))
+	g.open_card()
+	var card: Control = g.card
+	await process_frame
+	_expect("workshop opens in the room", card.tab, GarageCard.HUB)
+	var first_yaw: float = card.stage.yaw()
+	await process_frame
+	_expect("room car holds its angle", card.stage.yaw(), first_yaw)
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	card.stage._gui_input(down)
+	var drag := InputEventMouseMotion.new()
+	drag.relative.x = 50.0
+	card.stage._gui_input(drag)
+	_expect("room car turns on drag", is_equal_approx(card.stage.yaw(), first_yaw), false)
+	_expect("room renders over the paused city", card.stage._vp.render_target_update_mode, SubViewport.UPDATE_ALWAYS)
+	card._signs["cars"].pressed.emit()
+	card.pick_item("bolonez")
+	_expect("car name follows preview", "Bolonez" in card._car_name.text, true)
+	_expect("preview updates comparison", card._bars._now != card._bars._after, true)
+	_expect("preview only changes the display", [w.car, int(w.zl), actions.size(), g.attempts], ["hatch", 2500, 0, 0])
+	card.back_button().pressed.emit()
+	_expect("section Back undoes preview and keeps its sign chosen", [card.tab, card.stage._kind, card._last_section],
+			[GarageCard.HUB, "player", "cars"])
+	card._signs["tune"].pressed.emit()
+	card.pick_item("engine")
+	card._action.pressed.emit()
+	card._action.pressed.emit()
+	_expect("double tap buys one engine level", [w.tune.get("engine", 0), int(w.zl), actions.count("engine")], [1, 2380, 1])
+	for id: String in ["cream", "bolonez", "tyres", "nitro", "wing", "bag", "roof_kebab", Upgrades.BOAR]:
+		g.blocked = true
+		if id == "cream":
+			card.pick(id)
+		else:
+			card.pick_item(id)
+		var before: Array = [w.car, w.paint, w.tune.duplicate(), w.keep.duplicate(), w.cars.duplicate(), w.zl, actions.size()]
+		var preview: Array = [card.stage._kind, card.stage._paint, card.stage.roof_load(), card.stage.looks()]
+		card._action.pressed.emit()
+		_expect("failed %s preserves wallet" % id, [w.car, w.paint, w.tune, w.keep, w.cars, w.zl, actions.size()], before)
+		_expect("failed %s keeps the preview" % id, [card.stage._kind, card.stage._paint, card.stage.roof_load(), card.stage.looks()], preview)
+		_expect("failed %s says to retry" % id, [card._line.text, card._action.disabled], [card._words("not_saved"), false])
+		g.blocked = false
+		card._action.pressed.emit()
+		_expect("retry commits %s once" % id, actions.count(id), 1)
+	g.close_card()
+	_expect("closed room stops rendering", card.stage._vp.render_target_update_mode, SubViewport.UPDATE_DISABLED)
+	var nodes := 0
+	for i in 6:
+		g.open_card()
+		card.show_tab("style")
+		await process_frame
+		g.close_card()
+		g.open_card(GarageCard.HUB, "mine")
+		await process_frame
+		g.close_card()
+		await process_frame
+		if i == 1:
+			nodes = card.find_children("*", "", true, false).size()
+	_expect("opening again adds no nodes", card.find_children("*", "", true, false).size(), nodes)
+
+	g.open_my_car()
+	_expect("mine opens on the same room with owned sections only", [card.tab, card._signs["tune"].visible, card._purse.visible],
+			[GarageCard.HUB, false, false])
+	card._signs["cars"].pressed.emit()
+	_expect("mine says MASZ for owned cars", card._items["hatch"].find_child("price", true, false).text, card._words("yours").to_lower())
+	card.pick_item("paszat")
+	_expect("mine ignores an unowned selection", card.picked_item, "bolonez")
+	g.blocked = true
+	card.pick_item("hatch")
+	card._action.pressed.emit()
+	_expect("mine failure leaves the tried car on screen", [card.stage._kind, w.car, card._line.text],
+			["player", "bolonez", card._words("not_saved")])
+	g.blocked = false
+	card._action.pressed.emit()
+	_expect("mine can retry a switch", w.car, "hatch")
+	g.close_card()
+
+	w.car = "unknown_older_car"
+	w.cars[w.car] = 1
+	g.open_my_car()
+	card._signs["cars"].pressed.emit()
+	_expect("an unavailable saved model falls back to the hatch preview without a write", [card.stage._kind, w.car],
+			["player", "unknown_older_car"])
+	g.close_card()
+	w.cars.erase(w.car)
+	w.car = "hatch"
+
+	w.keep.erase(Garage.GIFT)
+	g.earn_gift()
+	g.open_my_car()
+	g.blocked = true
+	card._roof.picked.emit("roof_taxi")
+	card._roof.action_button().pressed.emit()
+	_expect("remote failed gift stays tried on", [card.tab, card.stage.roof_load(), g.gift_waiting(), card._roof._say_line.text],
+			[GarageCard.ROOF, "roof_taxi", true, card._words("not_saved")])
+	g.blocked = false
+	card._roof.action_button().pressed.emit()
+	_expect("remote gift can retry", g.gift_waiting(), false)
+	g.close_card()
+
+	_check_room_budget()
+	g.free()
+	w.free()
+	vp.free()
+
+
+## The way of a player whose storage is full: the paint isn't bought and Mirek says so, the second try
+## buys it, and after a restart MOJE AUTO opens on the bought car in the bought paint.
+func _check_room_restart() -> void:
+	var path := "user://check_garage_room_%d.cfg" % OS.get_process_id()
+	var tmp := ProjectSettings.globalize_path(path + ".tmp")
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1266, 585)
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	var w := Wallet.new()
+	w.path = path
+	w.zl = 2000
+	w.save()
+	for restarted: bool in [false, true]:
+		if restarted:
+			var before := w
+			w = _reopened(before)
+			before.free()
+		var g := Garage.new()
+		g.wallet = w
+		g.hud = hud
+		g.dialogue = Dialogue.new()
+		g.add_child(g.dialogue)
+		root.add_child(g)
+		if restarted:
+			g.open_my_car()
+			_expect("after a restart MOJE AUTO shows what was bought", [g.card.stage._kind, g.card.stage._paint, int(w.zl)],
+					["player_bolonez", Garage.find("cream")["paint"], 2000 - int(Garage.find("cream")["price"]) - Upgrades.price("bolonez", {})])
+		else:
+			g.open_card()
+			_expect("the save is obstructed", DirAccess.make_dir_absolute(tmp), OK)
+			g.card.pick("cream")
+			g.card._action.pressed.emit()
+			_expect("a full storage charges nothing and says so", [int(w.zl), w.paint, g.card._line.text],
+					[2000, Garage.DEFAULT, g.card._words("not_saved")])
+			_expect("the save is free again", DirAccess.remove_absolute(tmp), OK)
+			g.card._action.pressed.emit()
+			g.card.pick_item("bolonez")
+			g.card._action.pressed.emit()
+		g.close_card()
+		g.free()
+	w.free()
+	vp.free()
+	_expect("the room's save is cleaned up", DirAccess.remove_absolute(ProjectSettings.globalize_path(path)), OK)
+
+
+func _check_room_budget() -> void:
+	const Room := preload("res://scripts/garage_room.gd")
+	const Stage := preload("res://scripts/car_stage.gd")
+	for rich: bool in [false, true]:
+		var geometry := Room.build(rich)
+		_expect("the room, Mirek and his neon", geometry.size(), 3)
+		var faces := 0
+		for mesh: ArrayMesh in geometry:
+			_expect("room batch is one surface", mesh.get_surface_count(), 1)
+			faces += mesh.get_faces().size() / 3
+		if rich:
+			faces += Room.mirror_cover().get_faces().size() / 3
+		_expect("room geometry has %d triangles, within budget" % faces, faces <= 15000, true)
+	var was := Models.rich_road
+	Models.rich_road = false
+	var stage := Stage.new()
+	root.add_child(stage)
+	stage.set_mode("garage")
+	_expect("low room has no mirror", stage._mirror_root, null)
+	_expect("room uses one camera", stage.find_children("*", "Camera3D", true, false).size(), 1)
+	var lights := stage.find_children("*", "Light3D", true, false)
+	_expect("low room has one non-shadowing light", [lights.size(), lights[0].shadow_enabled], [1, false])
+	stage.free()
+	Models.rich_road = was
+
+
 func _check_buying() -> void:
 	var w := _wallet(119)
 	var g := _garage(w)
@@ -1100,6 +1314,106 @@ func _check_shop_buying() -> void:
 	w.free()
 
 
+## Block the atomic write beside a valid save, then retry against the same wallet and file.
+func _check_failed_shop_write() -> void:
+	var path := "user://check_garage_failed_%d.cfg" % OS.get_process_id()
+	var tmp := ProjectSettings.globalize_path(path + ".tmp")
+	var car := Car.new()
+	root.add_child(car)
+	var shop_state := func(w: Wallet) -> Array:
+		return [w.zl, w.paint, w.paints.duplicate(), w.car, w.cars.duplicate(),
+				w.nitro, w.tune.duplicate(), w.keep.duplicate(true)]
+	var fitted := func() -> Array:
+		return [car.model, car.paint, car.stripe, car.grip_mult, car.nitro_owned,
+				car.wing, car.roof, car.dashboard_boar]
+	var cases := [
+		["black", "buy"], ["blue", "switch"], ["gold", "switch"],
+		["mjata", "buy"], ["bolonez", "switch"], ["tyres", "buy"], ["nitro", "buy"],
+		["wing", "buy"], ["bag", "buy"], ["roof_sofa", "buy"], ["roof_tree", "switch"],
+		["roof_taxi", "worn"], ["roof_tree", "gift"], [Upgrades.BOAR, "switch"], [Upgrades.BOAR, "worn"],
+	]
+	for reason: String in ["write error", "newer", "blocked", "hold"]:
+		for row: Array in cases:
+			var id: String = row[0]
+			var result: String = row[1]
+			var label := "%s %s, %s" % [id, result, reason]
+			var w := Wallet.new()
+			w.path = path
+			w.zl = -5 if id == "blue" else 2000  # a free switch works on any saved balance
+			w.paint = "green"
+			w.paints = {"green": 20261230, "blue": 20261230}
+			w.cars = {"bolonez": 20261230}
+			w.tune = {"tyres": 1, "roof_taxi": 1, "roof_tree": 1}
+			w.keep[Upgrades.ROOF_ON] = "roof_taxi"
+			if result in ["buy", "gift"]:
+				w.keep.merge({Garage.SAVING: id, Garage.SAVING_TOLD: true})
+			if result == "gift":
+				w.tune.erase(id)
+				w.keep[Garage.GIFT] = Garage.GIFT_WAITING
+			elif id == Upgrades.BOAR and result == "worn":
+				w.keep[Upgrades.BOAR] = true
+			w.save()
+			_expect(label + " control save", w.save_error, OK)
+			var g := _garage(w, Garage.GOLD_EGGS)
+			g.car = car
+			g.apply_car()
+			g.apply_saved()
+			var paint := not Garage.find(id).is_empty()
+			var choose: Callable = g.choose.bind(id) if paint else g.choose_item.bind(id)
+			_expect(label + " rule", g.any_rule_now(id), result)
+			var price := 0
+			if result == "buy":
+				price = int(Garage.find(id)["price"]) if paint else Upgrades.price(id, w.tune)
+			var before: Array = shop_state.call(w)
+			var before_car: Array = fitted.call()
+			var before_disk := FileAccess.get_file_as_bytes(path)
+			var writes := w.write_count()
+			var money: Array = []
+			var signals: Array[String] = []
+			w.changed.connect(func(zl: int, _respect: int, delta: int) -> void:
+				var disk := ConfigFile.new()
+				var saved := disk.load(path)
+				money.append([zl, delta, saved, disk.get_value("wallet", "zl", -1)]))
+			g.painted.connect(func(_id: String) -> void: signals.append("painted"))
+			g.upgraded.connect(func(_id: String) -> void: signals.append("upgraded"))
+			g.shop_action.connect(func(_action: String, _id: String, _price: int) -> void: signals.append("shop_action"))
+			if reason == "write error":
+				_expect(label + " obstructs temp file", DirAccess.make_dir_absolute(tmp), OK)
+			w.newer = reason == "newer"
+			w.blocked = reason == "blocked"
+			if reason == "hold":
+				w.hold_save()
+			_expect(label + " result", choose.call(), "failed")
+			if reason == "hold":
+				w.release_save()
+			_expect(label + " wallet and goal", shop_state.call(w), before)
+			_expect(label + " car", fitted.call(), before_car)
+			_expect(label + " publications", [money, signals], [[], []])
+			_expect(label + " disk", FileAccess.get_file_as_bytes(path) == before_disk, true)
+			_expect(label + " writes", w.write_count() - writes, 1 if reason == "write error" else 0)
+			if reason == "write error":
+				_expect(label + " write failed", w.save_error != OK, true)
+				_expect(label + " clears temp obstruction", DirAccess.remove_absolute(tmp), OK)
+				money.clear()
+				signals.clear()
+				_expect(label + " retry", choose.call(), result)
+				var left := int(before[0]) - price
+				_expect(label + " retry balance", w.zl, left)
+				if result in ["buy", "gift"]:
+					_expect(label + " retry clears goal", w.keep.has(Garage.SAVING) or w.keep.has(Garage.SAVING_TOLD), false)
+				_expect(label + " retry HUD sees a committed debit", money,
+						[[left, -price, OK, left]] if price > 0 else [])
+				_expect(label + " retry publications", signals, ["painted" if paint else "upgraded", "shop_action"])
+				_expect(label + " retry writes once", w.write_count() - writes, 2)
+				var reopened := _reopened(w)
+				_expect(label + " retry reload", shop_state.call(reopened), shop_state.call(w))
+				reopened.free()
+			g.free()
+			w.free()
+	car.free()
+	_expect("failed shop check cleans its save", DirAccess.remove_absolute(ProjectSettings.globalize_path(path)), OK)
+
+
 func _check_shop_save() -> void:
 	var w := _wallet(5000)
 	w.persistent = true
@@ -1292,8 +1606,12 @@ func _check_saving_screen() -> void:
 	_expect("its tile has the pin", (g.card._items["bolonez"].get_node("pin") as Control).visible, true)
 	_expect("no money was taken", int(w.zl), 185)
 	action.pressed.emit()
+	_expect("a repeated tap leaves the pin on", g.goal(), "bolonez")
+	g.card._last_action = 0
+	action.pressed.emit()
 	_expect("the button takes the pin off", g.goal(), "")
 	_expect("its tile has no pin", (g.card._items["bolonez"].get_node("pin") as Control).visible, false)
+	g.card._last_action = 0
 	action.pressed.emit()
 	g.close_card()
 	w.pay(15)
@@ -1669,14 +1987,19 @@ func _check_roof_loads() -> void:
 	_expect("roof screen: too dear, saved for", g.goal(), "roof_kebab")
 	w.zl = 130
 	g.card.pick_item("roof_kebab")
+	g.card._last_action = 0
 	action.pressed.emit()
 	_expect("roof screen: bought and worn", [str(car.get("roof")), g.goal(), int(w.zl)], ["roof_kebab", "", 10])
 	g.card.pick_item("wing")
 	_expect("roof screen: the load stays on under the wing", g.card.stage.roof_load(), "roof_kebab")
 	g.card.pick_item("roof_kebab")
 	_expect("roof screen: it can be taken off", action.disabled, false)
+	g.card._last_action = 0
 	action.pressed.emit()
 	_expect("roof screen: off, and the car shown bare", [str(car.get("roof")), g.card.stage.roof_load()], ["", ""])
+	action.pressed.emit()
+	_expect("roof screen: a double tap keeps it off", car.roof, "")
+	g.card._last_action = 0
 	action.pressed.emit()
 	_expect("roof screen: on again", [str(car.get("roof")), g.card.stage.roof_load()], ["roof_kebab", "roof_kebab"])
 	g.card.pick_item(Upgrades.BOAR)
@@ -1687,9 +2010,10 @@ func _check_roof_loads() -> void:
 	g.close_card()
 	g.open_card("style", "mine")
 	g.card.pick_item(Upgrades.BOAR)
-	_expect("boar: MY CAR shows it free", g.card._items[Upgrades.BOAR].visible and not action.disabled, true)
+	_expect("boar: MY CAR shows it owned", g.card._items[Upgrades.BOAR].visible and not action.disabled, true)
 	action.pressed.emit()
 	_expect("boar: put back in MY CAR", [car.dashboard_boar, w.car, car.roof, w.zl], [true, "hatch", "roof_kebab", 10])
+	g.card._last_action = 0
 	action.pressed.emit()
 	_expect("boar: MY CAR can also remove it", car.dashboard_boar, false)
 	g.close_card()
@@ -2056,14 +2380,15 @@ func _check_card_language() -> void:
 	var before: String = lang.code
 	lang.set_code("pl")
 	garage.open_card()
-	_expect("A24 the Polish garage opens with Polish tabs", UiKit.pill_text(garage.card._tab_buttons["paint"]), "LAKIER")
+	_expect("A24 the Polish garage opens with Polish tabs", (garage.card._signs["paint"] as Button).text, "LAKIER")
 	garage.close_card()
 	lang.set_code("en")
 	garage.open_card()
+	garage.card._signs["paint"].pressed.emit()
 	var paint: Button = garage.card._swatches["red"]
 	var paint_name: Label = paint.find_child("name", true, false)
-	_expect("A24 reopened garage tab after switching to English", UiKit.pill_text(garage.card._tab_buttons["paint"]), "PAINT")
-	_expect("A24 reopened garage paint after switching to English", paint_name.text, str(Garage.PAINTS[0]["name"][1]).get_slice(" ", 0))  # screens v3: the tile shows the first word
+	_expect("A24 reopened garage tab after switching to English", (garage.card._tabs["paint"] as Button).text, "PAINT")
+	_expect("A24 reopened garage paint after switching to English", paint_name.text, str(Garage.PAINTS[0]["name"][1]))
 	garage.close_card()
 	lang.set_code(before)
 	garage.wallet.free()

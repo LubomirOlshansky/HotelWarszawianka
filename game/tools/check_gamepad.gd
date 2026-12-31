@@ -158,6 +158,9 @@ func _initialize() -> void:
 	_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
 	car.free()
 
+	if not Gamepad.change_view(_motion(JOY_AXIS_RIGHT_Y, -1.0)) or Gamepad.change_view(_motion(JOY_AXIS_RIGHT_Y, -0.8)):
+		fails.append("one switch per upward camera flick")
+	Gamepad.change_view(_motion(JOY_AXIS_RIGHT_Y, 0.0))
 	# P5
 	var main_text := FileAccess.get_file_as_string("res://scripts/main.gd")
 	var body := main_text.substr(main_text.find("func _pad_command("))
@@ -255,6 +258,14 @@ func _ui() -> void:
 	var state := {"controls": 0, "follow": true, "traffic": 2, "quality": 0, "auto": "Medium", "master": 1.0, "music": 0.5,
 			"effects": 1.0, "perf": 0, "fps": 0, "style": 0, "weather": 0, "time": 0}
 
+	hud.process_mode = Node.PROCESS_MODE_ALWAYS
+	Gamepad.change_view(_motion(JOY_AXIS_RIGHT_Y, -1.0))
+	paused = true
+	_axis(JOY_AXIS_RIGHT_Y, 0.0)
+	paused = false
+	if not Gamepad.change_view(_motion(JOY_AXIS_RIGHT_Y, -1.0)):
+		fails.append("centering in Pause swallowed the next driving view flick")
+	Gamepad.change_view(_motion(JOY_AXIS_RIGHT_Y, 0.0))
 	# P9
 	var panel: Control = hud.settings_panel
 	Gamepad.note(_press(JOY_BUTTON_START, true))
@@ -390,11 +401,26 @@ func _ui() -> void:
 	Gamepad.note(_press(JOY_BUTTON_A, true))
 	g.open_card()
 	await process_frame
-	var worn: Button = (g.card.get("_swatches") as Dictionary).get(g.current())
-	if root.gui_get_focus_owner() != worn:
-		fails.append("P11 the garage by the pad: focus %s, not the paint worn (%s)" % [root.gui_get_focus_owner(), g.current()])
+	var cars: Button = g.card._signs["cars"]
+	if root.gui_get_focus_owner() != cars:
+		fails.append("P11 the garage by the pad: focus %s, expected AUTA" % root.gui_get_focus_owner())
+	cars.pressed.emit()
+	await process_frame
+	await process_frame
+	if root.gui_get_focus_owner() != g.card._items[g.shop_state()["car"]]:
+		fails.append("P11 opening a section by the pad should focus the driven car")
+	var next_car: Button = g.card._items["bolonez"]
+	next_car.grab_focus()
+	next_car.pressed.emit()
+	if root.gui_get_focus_owner() != next_car:
+		fails.append("P11 a pad selection lost focus after refreshing the tray")
 	var shut := [0]
 	g.card.closed.connect(func() -> void: shut[0] += 1)
+	_button(JOY_BUTTON_B, true)
+	_button(JOY_BUTTON_B, false)
+	await process_frame
+	if shut[0] != 0 or root.gui_get_focus_owner() != cars:
+		fails.append("P11 B from a section should return to its sign in the room")
 	_button(JOY_BUTTON_B, true)
 	_button(JOY_BUTTON_B, false)
 	await process_frame

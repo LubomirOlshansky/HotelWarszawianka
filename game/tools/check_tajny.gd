@@ -45,7 +45,6 @@ const First10 := preload("res://scripts/first10.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
 const StandUi := preload("res://scripts/kebab_stand_ui.gd")
-const PalmUi := preload("res://scripts/palm_tasting_ui.gd")
 const WindowUi := preload("res://scripts/kemal_window_ui.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Main := preload("res://scripts/main.gd")
@@ -169,6 +168,7 @@ func _initialize() -> void:
 	_queue()
 	_words()
 	_tables()
+	_check_failed_order()
 	_stand_exits()
 	_window_exits()
 	await process_frame  # The pixel tasting needs its viewport before opening.
@@ -380,6 +380,45 @@ func _tables() -> void:
 
 
 ## Every way out of the stand gives the city back (GameCtx.city_drawn), as the pub's pong does.
+func _check_failed_order() -> void:
+	var shop := Fakes.ShopWrite.new("kemal", 50)
+	var t := StopProbe.new()
+	var view := StandUi.new()
+	root.add_child(view)
+	view.wire(null, shop.wallet, false, false)
+	view.pay_order = t._commit_stand_order
+	view.finished.connect(t._stand_done)
+	view.open("kemal", true)
+	view.stand.dish = 2
+	view.stand.pour = "good"
+	var price: int = view.stand.price()
+	t.wallet = shop.wallet
+	t.phase = Tajny.Phase.RUN
+	t.stage = Tajny.Stage.COUNTER
+	t.saved = Tajny.Saved.TAKEN
+	shop.wallet.intro[Tajny.STAGE_KEY] = Tajny.Saved.TAKEN
+	shop.block()
+	view.stand._go(view.Stand.Phase.PAY)
+	view._react()
+	view._process(2.0)
+	_expect(shop.failed() and shop.wallet.zl == 50 and t.saved == Tajny.Saved.TAKEN and t.legs.is_empty()
+			and view.inside and view.stand.phase == view.Stand.Phase.PAY and view._payment_pending()
+			and shop.wallet.intro == {Tajny.STAGE_KEY: Tajny.Saved.TAKEN},
+			"failed Kemal order keeps the advance and checkpoint at the counter")
+	shop.unblock()
+	view._choose(0)
+	view._process(2.0)
+	_expect(t.saved == Tajny.Saved.BOUGHT and t.cp == Tajny.Cp.BOUGHT, "a paid order is BOUGHT before WYJDŹ: a drop keeps it")
+	view._leave()
+	view._process(2.0)
+	_expect(shop.committed(50 - price, -price) and t.legs == ["palm"] and not view.inside
+			and shop.receipt.get_value("intro", Tajny.STAGE_KEY, 0) == Tajny.Saved.BOUGHT
+			and shop.receipt.get_value("intro", Tajny.DISH_KEY, 0) == 2, "Kemal retry saves one order with its price")
+	view.free()
+	t.free()
+	shop.close()
+
+
 func _stand_exits() -> void:
 	var drawn: Array[bool] = []
 	var car := Node3D.new()
@@ -2101,7 +2140,9 @@ func _stops() -> void:
 	t._counter()
 	_expect(t.stands == 1 and t.stage == Tajny.Stage.COUNTER and not hud.card_showing(),
 			"the stop at Kemal's opens the stand once with no card first (stands %d, card %s)" % [t.stands, hud.card_showing()])
-	t._stand_done({"dish": 2, "price": 20})
+	var order := {"dish": 2, "price": 20}
+	t._commit_stand_order(order)
+	t._stand_done(order)
 	_expect(w0.saved.size() == 2 and w0.saved.back()["zl"] == Tajny.ADVANCE - 20
 			and w0.saved.back()["intro"].get(Tajny.STAGE_KEY) == Tajny.Saved.BOUGHT
 			and w0.saved.back()["intro"].get(Tajny.DISH_KEY) == 2,

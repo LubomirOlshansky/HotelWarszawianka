@@ -28,12 +28,13 @@ docs/areas/centralna.md) and **Plac Piłsudskiego** (#1294, docs/areas/plac_pils
 | 9 | **PR 2, ground**: one idempotent area pass script `tools/SLUG_ground.py` (`--apply`, `--check`, a VERSION stamp, raising on an older stamp) run in the bake chain before bake_lights: surfaces re-kinded and toned (`tone` key, honoured by map_builder.gd on surfaces, carriage, roads, paths), kerbs, bays, masts; counts recorded in check_map_data.py and the archive's "Map data" together | the bake chain | Opus | PR |
 | 10 | **PR 3, place and life**: structures and furniture in one merged mesh per site; people and vehicles as their own script registered with its owner (docs/architecture/extending.md; Centralna: `centralna_taxis.gd`, `centralna_north.gd` and a check); night elements per docs/architecture/graphics.md ("Night-only light") | gameplay-dev / object-modeler (Sonnet), Opus accepts | PR |
 | 11 | **Drive tests**: every trap the pass removed gets a `check_stuck_spots.gd` line that fails on the old map (put the old verdict or line back for one runtime run) and passes on both paths; start lines in an aisle, not between parked cars, and end them before the next real obstacle | `godot --headless --path game --fixed-fps 60 --script res://tools/check_stuck_spots.gd [-- --prebuilt]` | thread | PR (may ride with PR 1) |
-| 12 | **Verify and record**: verify set, after shots at the step-3 cameras, before/after sheet, bench before/after where geometry or draw calls changed (`--probe --at=X,Z`), `--check` flags closed or explained in the record, phone check file `docs/phone-check/<id>.md` | `tools/verify.sh` | thread | the record's "Done" section |
+| 12 | **Verify and record**: verify set, after shots at the step-3 cameras, before/after sheet, the shared checklist, `--check` flags closed or explained in the record, phone check file `docs/phone-check/<id>.md` | `tools/verify.sh` | thread | the record's "Done" section |
 
 Each PR has its change note (docs/changes/) and needs the audit thread's GO before the merge.
 
 ## Rules
 
+0. **The shared list**: `docs/design/street-level-checklist.md`. This pass owns kerb to threshold; steps 1, 3 and 12 fill its rows.
 1. **Shape and layout from the 3D view and photos, never from OSM alone.** OSM gives ids and
    rough positions; the top view, Street View and photos say what a thing is.
 2. **Integrate, don't paste** (F, 2026-12-03, on the first ground: "not integrated, this square
@@ -52,7 +53,7 @@ Each PR has its change note (docs/changes/) and needs the audit thread's GO befo
 7. **Overrides by stable id or by a stamped pass script**, so a re-bake keeps the work. Derived map
    files are never committed; the streamed index lacks sector-only keys (add an index key, as
    `lots`, when a runtime system needs one).
-8. **Budget**: at most +1 draw call per area for the place mesh; bench before/after.
+8. **Budget**: at most +1 draw call per area for the place mesh.
 9. **Models wisely**: Opus plans, decides and accepts; Sonnet applies specs; Haiku dumps and counts;
    Codex and Fable as in CLAUDE.md "Model routing".
 10. **3D Tiles**: reuse saved views first, then one run per place with every angle you need (skill `model-from-photos`, Gates).

@@ -129,15 +129,13 @@ var chairs_3d := true
 ## DEV's extra starts on the map and in the street. Koszyki and Karowa open for everyone after the opening.
 ## The other closed courses still need a street spot and this switch (closed_race.gd `_spots_on`).
 var race_spots := false
-## F, 2026-11-17: the camera view (follow_camera.gd VIEW_*): 0 the game's (the default), 1 top-down
-## (main.gd `top_down`: straight down, north up), 2 aerial (the website's high view). DEV →
-## "Widok kamery · Camera view", key "camera_view". 2026-12-05: 3 the rising chase (Obraz →
-## Kamera "Wznosząca"), 4 DEV's top that turns with the car. F 2026-12-22: a new install starts on
-## Klasyczna again (the rising chase was the start in builds 20 and 21), and nothing but the player's
-## own choice turns the rising chase on; a save keeps its view (one from before the views had a key is
-## classic). Build 26 also offers 7 Behind and 6 Inside. Every save writes the view, so one from build 20 or 21 can't tell a chosen Wznosząca from
-## the old start: it stays.
-var camera_view := FollowCamera.VIEW_NORMAL
+## Behind is the fresh driving view. Files made before the camera key keep Classic.
+const DEFAULT_CAMERA_VIEW := FollowCamera.VIEW_HIGH
+var camera_view := DEFAULT_CAMERA_VIEW
+## The overhead choice still belongs to the player while a street view is saved.
+var camera_above := FollowCamera.VIEW_NORMAL
+## Only an older file at standard Classic is eligible for the one-time question (hints.gd).
+var camera_offer_pending := false
 ## F 2026-11-20: Promo Mode (promo_mode.gd), DEV → "Tryb promo · Promo mode", key "promo"; off by
 ## default. `promo_shots`: its saved frames, "x,y,z,yaw,pitch,size,hour,date" each.
 var promo := false
@@ -352,7 +350,12 @@ func load_file() -> void:
 	var saved_camera: Variant = cfg.get_value("display", "camera_view", FollowCamera.VIEW_NORMAL)
 	camera_view = FollowCamera.valid_view(saved_camera)
 	if not saved_camera is int or saved_camera != camera_view:
+		camera_view = DEFAULT_CAMERA_VIEW
 		pitch = FollowCamera.DEFAULT_PITCH
+	var above: Variant = cfg.get_value("display", "camera_above", FollowCamera.VIEW_NORMAL)
+	camera_above = camera_view if camera_view in [FollowCamera.VIEW_NORMAL, FollowCamera.VIEW_RISING] else FollowCamera.above(above)
+	camera_offer_pending = not newer and FollowCamera.camera_row(camera_view, pitch) == 0 \
+			and not bool(cfg.get_value("display", "camera_offer_done", false))
 	promo = bool(cfg.get_value("debug", "promo", promo))
 	test_device = bool(cfg.get_value("debug", "test_device", test_device))
 	tajny = bool(cfg.get_value("debug", "tajny_on", tajny))
@@ -396,6 +399,25 @@ func load_file() -> void:
 	lang = str(cfg.get_value("game", "lang", lang))
 	if lang != "" and not lang in ["pl", "en"]:
 		lang = ""
+
+
+## Title-free tools start in Classic. A view bench also seeds the in-memory choice it will cycle.
+func launch_camera(show_title: bool, requested: int, view_bench: bool) -> int:
+	if view_bench:
+		camera_view = requested
+	elif not show_title and not persistent:
+		camera_view = FollowCamera.VIEW_NORMAL
+	if requested >= 0:
+		return requested
+	return camera_view
+
+
+## An explicit choice, including Restore Defaults, resolves the question even if the view stays.
+func choose_camera(mode: int) -> void:
+	if mode in [FollowCamera.VIEW_NORMAL, FollowCamera.VIEW_RISING]:
+		camera_above = mode
+	camera_view = mode
+	camera_offer_pending = false
 
 
 ## Quality audit (2026-12-04): whether the last save() reached the disk (false: not persistent, a
@@ -449,6 +471,8 @@ func save() -> void:
 	cfg.set_value("display", "pitch", pitch)
 	cfg.set_value("display", "ghost_scale", ghost_scale)
 	cfg.set_value("display", "camera_view", camera_view)
+	cfg.set_value("display", "camera_above", camera_above)
+	cfg.set_value("display", "camera_offer_done", not camera_offer_pending)
 	cfg.set_value("debug", "promo", promo)
 	cfg.set_value("debug", "test_device", test_device)
 	cfg.set_value("debug", "tajny_on", tajny)

@@ -58,6 +58,7 @@ func _run() -> void:
 	_check_city(nap, wallet)
 	_check_dawn(nap, wallet)
 	_check_vinyl(nap, wallet)
+	_check_failed_buys(nap)
 	var total := nap.lines.size()
 	nap.free()
 	wallet.free()
@@ -69,6 +70,46 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_napkin: %d problems" % problems.size())
 		quit(1)
+
+
+func _check_failed_buys(nap: Napkin) -> void:
+	var previous: Node = nap.wallet
+	var radio := preload("res://scripts/radio.gd").new()
+	var unlocks: Array[int] = []
+	var ticks: Array[String] = []
+	var ticked := func(id: String) -> void: ticks.append(id)
+	nap.ticked.connect(ticked)
+	radio.track_unlocked.connect(func(n: int, _track: Dictionary, _why: String) -> void: unlocks.append(n))
+	radio.stations = [{"id": radio.POLNOC, "free": 0, "tracks": [{"title": "Fixture"}]}]
+	nap.radio = radio
+	for id: String in ["matcha", "winyl", "pyzy"]:
+		var price := int(nap.lines[nap.by_id[id]]["price"])
+		var shop := Fakes.ShopWrite.new(id, price + 10, 7)
+		nap.wallet = shop.wallet
+		radio.wallet = shop.wallet
+		var buy := func() -> void:
+			nap.asking = id
+			nap.ask_kind = "buy"
+			nap.card_pressed(0)
+		shop.block()
+		buy.call()
+		if not shop.failed() or shop.wallet.zl != price + 10 or nap.is_done(id) or shop.wallet.respect != 7 \
+				or not shop.wallet.tracks.is_empty() or not unlocks.is_empty() or not ticks.is_empty():
+			problems.append(id + ": failed napkin purchase keeps the money, line, respect and vinyl")
+		shop.unblock()
+		buy.call()
+		if not shop.committed(10, -price) or ticks != [id] or not shop.receipt.has_section_key("napkin", id) \
+				or shop.receipt.get_value("wallet", "respect", -1) != 7 + nap.respect:
+			problems.append(id + ": retry saves the line, respect and price together")
+		if id == "winyl" and (unlocks != [1] or not shop.receipt.has_section_key("polnoc", "track_1")):
+			problems.append("vinyl: the retry saves and announces the radio track once")
+		unlocks.clear()
+		ticks.clear()
+		shop.close()
+	nap.ticked.disconnect(ticked)
+	nap.wallet = previous
+	nap.radio = null
+	radio.free()
 
 
 func _check_data(nap: Napkin, nb: Notebook) -> void:
@@ -282,10 +323,12 @@ func _check_dawn(nap: Napkin, wallet: Wallet) -> void:
 ## The vinyl line gives a PÓŁNOC FM track (the lowest locked), once; with every track open it still
 ## ticks, without the extra words; a line without `gives` opens nothing.
 func _check_vinyl(nap: Napkin, wallet: Wallet) -> void:
-	var r := Fakes.Radio.new()
-	root.add_child(r)
+	var r := preload("res://scripts/radio.gd").new()
+	var unlocks: Array = []
+	r.track_unlocked.connect(func(n: int, _track: Dictionary, why: String) -> void: unlocks.append([n, why]))
+	r.stations = [{"id": r.POLNOC, "free": 2, "tracks": [{}, {}, {"title": "Fixture"}]}]
+	r.wallet = wallet
 	nap.radio = r
-	r.open = {1: true, 2: true}
 	var gives := PackedStringArray()
 	for line in nap.lines:
 		if str(line.get("gives", "")) != "":
@@ -297,18 +340,16 @@ func _check_vinyl(nap: Napkin, wallet: Wallet) -> void:
 	wallet.napkin.erase("winyl")
 	wallet.napkin.erase("pyzy")
 	nap.record("pyzy")
-	if not r.unlocks.is_empty():
-		problems.append("the pyzy line opened a track (%s)" % str(r.unlocks))
+	if not unlocks.is_empty():
+		problems.append("the pyzy line opened a track (%s)" % str(unlocks))
 	var note: Array = nap.lines[nap.by_id["winyl"]].get("gives_note", ["", ""])
-	if not (nap.record("winyl") and r.unlocks == [[3, "napkin winyl"]] and r.open.has(3)):
-		problems.append("the vinyl opens the lowest locked track, 3 (%s)" % str(r.unlocks))
-	if nap.record("winyl") or r.unlocks.size() != 1:
+	if not (nap.record("winyl") and unlocks == [[3, "napkin winyl"]] and wallet.tracks.has(3)):
+		problems.append("the vinyl opens the lowest locked track, 3 (%s)" % str(unlocks))
+	if nap.record("winyl") or unlocks.size() != 1:
 		problems.append("the vinyl gives its track once")
 	wallet.napkin.erase("winyl")
-	for n in range(1, 8):
-		r.open[n] = true
-	if not nap.record("winyl") or r.unlocks.size() != 1 or nap._give(nap.lines[nap.by_id["winyl"]]) != []:
-		problems.append("with every track open the vinyl still ticks and gives nothing (%s)" % str(r.unlocks))
+	if not nap.record("winyl") or unlocks.size() != 1:
+		problems.append("with every track open the vinyl still ticks and gives nothing (%s)" % str(unlocks))
 	if str(note[0]) == "" or str(note[1]) == "":
 		problems.append("the vinyl's gives_note has both languages")
 	nap.radio = null

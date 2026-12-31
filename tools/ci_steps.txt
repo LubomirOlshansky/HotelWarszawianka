@@ -41,6 +41,7 @@ boot-run             smoke
 buses                quick
 busroutes            quick
 bustours             quick
+cabin                quick
 callcards            quick
 calls-soak           local     slow
 camera               quick
@@ -114,6 +115,7 @@ dziki                quick
 edge                 quick
 eggs                 quick
 endcard              quick
+entrances            quick
 errortrap            quick
 eventday             quick
 evtow                quick
@@ -400,6 +402,7 @@ wedding              quick
 weddingquest         quick
 wellness             quick
 wetstreaks           quick
+windscreen           quick
 workerbuild          smoke
 yardfinder           quick
 zaglebie             quick
