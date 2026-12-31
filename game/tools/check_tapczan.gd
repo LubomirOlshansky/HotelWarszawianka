@@ -85,6 +85,28 @@ func _initialize() -> void:
 		quit(1)
 
 
+func _check_failed_drink(room: Room) -> void:
+	var previous: Node = room.wallet
+	var shop := Fakes.ShopWrite.new("tapczan", 100)
+	room.wallet = shop.wallet
+	var served: Array[float] = []
+	var poured := func(strength: float) -> void: served.append(strength)
+	room.drank.connect(poured)
+	shop.block()
+	if room.order("stout") or not shop.failed() or shop.wallet.zl != 100 or room.pints != 0 \
+			or room.bill != 0 or not is_zero_approx(room._drinks) or not served.is_empty():
+		_fail("failed Tapczan write: no drink, bill, tipsiness or charge")
+	shop.unblock()
+	var price := int(Room.tap("stout")["price"])
+	if not room.order("stout") or not shop.committed(100 - price, -price) or room.pints != 1 \
+			or room.bill != price or served.size() != 1:
+		_fail("Tapczan retry: one paid drink and one write")
+	room.drank.disconnect(poured)
+	room.wallet = previous
+	shop.close()
+	room.leave()
+
+
 func _fail(msg: String) -> void:
 	_bad += 1
 	print("check_tapczan: " + msg)
@@ -718,6 +740,8 @@ func _room_and_door() -> void:
 		_fail("inside: the pill should go")
 	if not sfx.pub_on:
 		_fail("inside: the pub's bed should play (sfx.gd pub_bed)")
+	_check_failed_drink(t.room)
+	t.start()
 	# The TAP LIST: WYPIJ PIWKO opens it; a beer's price goes out of the wallet and onto the bill;
 	# short of money is a refusal with nothing poured; the alcohol-free adds no tipsiness.
 	# The pixel UI: on the root viewport (not the city image's SubViewport, Fable's 2x finding), its

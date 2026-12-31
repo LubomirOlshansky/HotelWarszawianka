@@ -1234,21 +1234,14 @@ static func is_success_kind(kind: String) -> bool:
 	return kind == "race" or not kind in NOT_JOBS
 
 
-## Pays `amount` złoty out of the wallet (for example THE TAPCZAN's beer) and saves;
-## false (nothing paid) when there are not that many.
+## A charge with no other saved facts.
 func spend(amount: int) -> bool:
-	if amount < 0 or amount > zl:
-		return false
-	zl -= amount
-	save()
-	changed.emit(zl, respect, -amount)
-	print("wallet: -%d zł (spent) -> %d zł, respect %d" % [amount, zl, respect])
-	return true
+	return commit_shop(amount) == ""
 
 
-## Applies a shop change and its price in one save. The callback only edits shop fields in memory.
+## Applies a purchase and its price in one save. The callback stages only the fields backed up here.
 ## Returns "" on success (also in --nosave), "short" if unaffordable, or "failed" if it cannot be saved.
-func commit_shop(price: int, apply: Callable) -> String:
+func commit_shop(price: int, apply := Callable()) -> String:
 	if newer or blocked or _held > 0:
 		return "failed"
 	if price < 0 or (price > 0 and price > zl):
@@ -1261,8 +1254,13 @@ func commit_shop(price: int, apply: Callable) -> String:
 	var old_nitro := nitro
 	var old_tune := tune.duplicate()
 	var old_keep := keep.duplicate(true)
+	var old_respect := respect
+	var old_intro := intro.duplicate()
+	var old_napkin := napkin.duplicate()
+	var old_tracks := tracks.duplicate()
 	zl -= price
-	apply.call()
+	if apply.is_valid():
+		apply.call()
 	save()
 	if persistent and save_error != OK:
 		zl = old_zl
@@ -1273,10 +1271,40 @@ func commit_shop(price: int, apply: Callable) -> String:
 		nitro = old_nitro
 		tune.assign(old_tune)
 		keep.assign(old_keep)
+		respect = old_respect
+		intro.assign(old_intro)
+		napkin.assign(old_napkin)
+		tracks.assign(old_tracks)
 		return "failed"
-	if price > 0:
+	if price > 0 or respect != old_respect:
 		changed.emit(zl, respect, -price)
 	return ""
+
+
+## Stages a chapter checkpoint for the caller's write.
+func stage_intro(facts: Dictionary) -> void:
+	intro.merge(facts, true)
+
+
+## Stages a napkin line and its reward for the purchase write.
+func stage_napkin(id: String, date: int, gain: int) -> void:
+	napkin[id] = date
+	respect += gain
+
+
+## Stages a PÓŁNOC FM unlock for the caller's write.
+func stage_track(n: int, date: int) -> void:
+	tracks[n] = date
+
+
+## A traffic fine and its respect loss land together. Returns the respect taken, or -1 on failure.
+func commit_fine(price: int, loss: int, least: int) -> int:
+	var taken := clampi(respect - least, 0, maxi(loss, 0))
+	if price == 0 and taken == 0:
+		return 0
+	if commit_shop(price, func() -> void: respect -= taken) != "":
+		return -1
+	return taken
 
 
 ## Loop 3g-1: respect only (an escape from the police, +15); the złoty are never touched.

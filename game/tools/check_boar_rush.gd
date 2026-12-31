@@ -24,6 +24,8 @@ extends SceneTree
 ##     is paid and recorded before anybody flies, each flight pays its bonus once, less for an umbrella, and nothing dropped half way; the helicopter may not land with the load, a
 ##     calm flight loses nobody and a hard turn a few, by umbrella; on the lawn each boar has its own place; the card counts who
 ##     was caught; however it ends, at any leg, the player is back in the car and the helicopter has no load.
+##  R13 who drives in a street-level view (behind the car, inside) keeps it to the gong: no picture of the round-up's own,
+##     and the arrow stays for a near group that is out of the picture; from above it closes in as ever.
 ##   godot --headless --path game --script res://tools/check_boar_rush.gd -- --nosave
 const RealCar := preload("res://scripts/car.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -32,6 +34,7 @@ const Activities := preload("res://scripts/activities.gd")
 const GameCtx := preload("res://scripts/game_ctx.gd")
 const DevFlags := preload("res://scripts/dev_flags.gd")
 const BoarRush := preload("res://scripts/boar_rush.gd")
+const FollowCamera := preload("res://scripts/follow_camera.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const StartCircle := preload("res://scripts/start_circle.gd")
@@ -85,6 +88,8 @@ var _police: Police
 var _traffic: Traffic
 var _q: BoarRush
 var _open_air := true
+var _fcam := FollowCamera.new()
+var _in_picture := true
 var _landings := 0
 var _paid := 0
 
@@ -104,6 +109,7 @@ func _run() -> void:
 	_words()
 	_catching()
 	_hunt_arrow()
+	_street_view()
 	_horn()
 	_time()
 	_endings()
@@ -155,6 +161,8 @@ func _open() -> void:
 	ctx.place_car = func(at: Vector3, yaw: float) -> void:
 		_car.global_position = at
 		_car.rotation.y = yaw
+	ctx.fcam = _fcam
+	ctx.seen = func(_p: Vector3) -> bool: return _in_picture
 	_q = BoarRush.new()
 	_ok(_q.install(ctx), "it installs")
 	_world.add_child(_q)
@@ -288,6 +296,34 @@ func _hunt_arrow() -> void:
 	_ok(_q._aim_group != 1, "when the whole group is caught the arrow picks again")
 	_hud.abort_pressed.emit()
 	_back("leaving the hunt arrow")
+
+
+## main.gd puts the lens on only when the director asks for nothing of its own (eye_view.gd `owner`).
+func _street_view() -> void:
+	var at := Vector3(3, 1, 4)
+	var plain := Vector4(at.x, at.y, at.z, 1.0)
+	for view: int in [FollowCamera.VIEW_HIGH, FollowCamera.VIEW_CABIN]:
+		_fcam.mode = view
+		_start()
+		_ok(_q.close_shot(at) == plain and is_equal_approx(_q.turn_view(30.0), 30.0), "R13 view %d is left before the start" % view)
+		_go()
+		_ok(_q.close_shot(at) == plain and is_equal_approx(_q.turn_view(30.0), 30.0), "R13 view %d is left on the way" % view)
+		_car.global_position = _q._target + Vector3(BoarRush.ARROW_M * 0.5, 0, 0)
+		_in_picture = false
+		_ok(_q.target_arrow(), "R13 no arrow to a near group behind the car (view %d)" % view)
+		_in_picture = true
+		_ok(not _q.target_arrow(), "R13 the arrow lies over a group in the picture (view %d)" % view)
+		_fcam.mode = FollowCamera.VIEW_NORMAL
+		_in_picture = false
+		_ok(is_equal_approx(_q.close_shot(at).w, BoarRush.VIEW_GO) and not _q.target_arrow(), "R13 the view from above changed")
+		_in_picture = true
+		_fcam.mode = view
+		_q.stage = BoarRush.Stage.LAST
+		_ok(is_equal_approx(_q.close_shot(at).w, BoarRush.VIEW_RESULT), "R13 the load is not shown at the gong (view %d)" % view)
+		_q.stage = BoarRush.Stage.GO
+		_hud.abort_pressed.emit()
+		_back("leaving view %d" % view)
+	_fcam.mode = FollowCamera.VIEW_NORMAL
 
 
 func _horn() -> void:

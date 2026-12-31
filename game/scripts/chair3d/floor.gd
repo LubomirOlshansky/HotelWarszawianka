@@ -14,9 +14,11 @@ signal closed
 ## A choice to keep (the nickname, the garage's picks): the host writes it to wallet.gd's [keep] under `key`
 ## (always "chair3d_..."), and hands the kept values back in `prefs` on the next open.
 signal remember(key: String, value: Variant)
-## Several choices that must land in one save (a purchase and its debit, review R19-G4): the host writes
-## every key of `values` before it saves once.
+## Settings that must land together: the host writes every key before saving once.
 signal remember_all(values: Dictionary)
+
+## The host writes Procurement's new setup and credit balance and confirms them together.
+var buy_chair := Callable()
 
 const Race := preload("res://scripts/chair3d/race.gd")
 const Clock := preload("res://scripts/chair3d/clock.gd")
@@ -270,6 +272,15 @@ func warm() -> void:
 	SharedArt.request_all()
 	if phase == Phase.OFF and not SharedArt.settled():
 		set_process(true)
+
+
+## A Cup whose booking failed goes back to the menu, ready for another press of RACE.
+func refuse_start() -> void:
+	if phase != Phase.RACE:
+		return
+	auto = ""
+	_raced = _again
+	open()
 
 
 ## The lift opens on floor 38: the lobby with the menu, where RACE starts a race and LIFT DOWN leaves.
@@ -595,12 +606,12 @@ func _process(dt: float) -> void:
 			if count <= 0.0:
 				count = 0.0
 				phase = Phase.RACE
-				_cue("go")
 				if not _went:  # a Restart of a race that already went is the same booked race
 					_went = true
 					started.emit(_again)
 					if phase != Phase.RACE or stage == null:
 						return
+				_cue("go")
 			elif ceili(count) < before:
 				_cue("count", {"n": ceili(count)})
 		Phase.RACE:
@@ -1429,10 +1440,13 @@ func equip(id: int, chair_no: int, kit_no: int, cost: int) -> void:
 		owned.append(chair_no)
 	(w["kits"] as Dictionary)[str(chair_no)] = kit_no
 	var setup := {"id": id, "chair": chair_no, "kits": w["kits"], "owned": owned}
+	if cost > 0 and buy_chair.is_valid() and not bool(buy_chair.call(setup, balance)):
+		if garage != null:
+			garage.show()
+		return
 	prefs["chair3d_setup"] = setup
 	if cost > 0:
 		prefs["chair3d_balance"] = balance
-		remember_all.emit({"chair3d_setup": setup, "chair3d_balance": balance})  # the chair and its price together
 	else:
 		remember.emit("chair3d_setup", setup)
 	rider_id = id

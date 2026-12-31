@@ -63,17 +63,14 @@ func build() -> void:
 	_shop.pressed.connect(shop.emit)
 	add_child(_shop)
 	_build_say(hud)
-	_tray = PanelContainer.new()
-	_tray.name = "tray"
-	_tray.add_theme_stylebox_override("panel", UiKit.box(UiKit.CARD, UiKit.EDGE, pt, UiKit.R_SHEET, UiKit.EDGE_W, UiKit.GAP))
+	_tray = tray(pt)
 	add_child(_tray)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", roundi(UiKit.GAP * pt))
 	_tray.add_child(row)
-	var pictures := RoofPictures.loads(self, PICTURE * pt)
 	for r: Dictionary in Upgrades.ROOFS:
 		var id := str(r["id"])
-		_tiles[id] = _tile(id, pictures[id], hud)
+		_tiles[id] = _tile(id, RoofPictures.card(id), hud)
 		row.add_child(_tiles[id])
 	var side := VBoxContainer.new()
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -103,32 +100,54 @@ func build() -> void:
 
 ## Mirek's words: a box over the tray's left end, his name on it and the brand's pink rail.
 func _build_say(hud: CanvasLayer) -> void:
-	_say_box = PanelContainer.new()
-	_say_box.name = "mirek"
+	_say_box = say_card(hud, pt)
+	add_child(_say_box)
+	_say_line = _say_box.find_child("line", true, false) as Label
+	hud._wrap(_say_line, SAY_W - 20.0)
+
+
+## A card with Mirek's name over an empty line: here and in the workshop's hub.
+static func say_card(hud: CanvasLayer, pt: float) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.name = "mirek"
 	var box := UiKit.box(UiKit.CARD, UiKit.NEON_PINK, pt, UiKit.R_CARD, 0.0, 10.0)
 	box.border_width_left = UiKit.px(3.0, pt)
-	_say_box.add_theme_stylebox_override("panel", box)
-	_say_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_say_box)
+	card.add_theme_stylebox_override("panel", box)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 0)
-	_say_box.add_child(col)
+	card.add_child(col)
 	var who: Label = hud._label(UiKit.T_FINE, UiKit.NEON_PINK)
 	who.text = "MIREK"
 	who.add_theme_font_override("font", UiKit.caps_font(700, 1.3, pt))
 	col.add_child(who)
-	_say_line = hud._label(UiKit.T_META, UiKit.INK)
-	_say_line.name = "line"
-	hud._wrap(_say_line, SAY_W - 20.0)
-	col.add_child(_say_line)
+	var line: Label = hud._label(UiKit.T_META, UiKit.INK)
+	line.name = "line"
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(line)
+	return card
+
+
+## The bottom tray, shared by the gift and the room's sections.
+static func tray(scale: float) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.name = "tray"
+	panel.add_theme_stylebox_override("panel", UiKit.box(UiKit.CARD, UiKit.EDGE, scale, UiKit.R_SHEET, UiKit.EDGE_W, UiKit.GAP))
+	return panel
 
 
 func _tile(id: String, picture: Texture2D, hud: CanvasLayer) -> Button:
+	var b := picture_tile("item_" + id, card.short_name(id), picture, hud, pt)
+	b.pressed.connect(func() -> void: picked.emit(id))
+	return b
+
+
+## The picture, name and state slots are also used in the four-card scroll tray.
+static func picture_tile(id: String, words: String, picture: Texture2D, hud: CanvasLayer, pt: float) -> Button:
 	var b := Button.new()
-	b.name = "item_" + id
+	b.name = id
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	b.pressed.connect(func() -> void: picked.emit(id))
 	var col := VBoxContainer.new()
 	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -136,6 +155,7 @@ func _tile(id: String, picture: Texture2D, hud: CanvasLayer) -> Button:
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(col)
 	var art := TextureRect.new()
+	art.name = "art"
 	art.texture = picture
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -144,7 +164,7 @@ func _tile(id: String, picture: Texture2D, hud: CanvasLayer) -> Button:
 	col.add_child(art)
 	var name_l: Label = hud._label(UiKit.T_SUB, UiKit.INK)
 	name_l.name = "name"
-	name_l.text = card.short_name(id)
+	name_l.text = words
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_l.clip_text = true
 	col.add_child(name_l)
@@ -326,9 +346,8 @@ func place(safe: Rect2, back: Rect2) -> float:
 	return clampf((screen.y - _tray.position.y) / maxf(screen.y, 1.0), 0.0, 0.7)
 
 
-## The share of the width the car leaves to Mirek's words (car_stage.gd `lead_share`).
-func lead() -> float:
-	return clampf(0.7 * _say_box.size.x / maxf(size.x, 1.0), 0.0, 0.3)
+func speech_rect() -> Rect2:
+	return _say_box.get_global_rect()
 
 
 func shutter() -> Control:

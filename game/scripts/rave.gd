@@ -271,6 +271,7 @@ var _door_seen := false
 var _turned := false
 var _in_club := false
 var _been_in := false
+var _retry_film_ticket := false
 
 var _rng := RandomNumberGenerator.new()
 ## The 0.25 s step: the time gathered, and the step's length on the frame it falls due (else 0),
@@ -1470,8 +1471,9 @@ func _let_in() -> void:
 
 ## The film ends in the dark, and the club's own game begins there.
 func _into_club() -> void:
-	if not enter_club.is_valid() or (wallet != null and not wallet.spend(ENTRY)):
-		_after_club()
+	var refusal := _ticket() if enter_club.is_valid() else "closed"
+	if refusal != "":
+		_after_club(refusal == "failed")
 		return
 	_in_club = true
 	_been_in = true
@@ -1487,7 +1489,7 @@ func club_left() -> void:
 	play_scenes(film, _after_club)
 
 
-func _after_club() -> void:
+func _after_club(retry_ticket := false) -> void:
 	var paid := _words("paid")
 	var pl := str(paid[0]) % [last_pay["zl"], last_pay["respect"]]
 	var en := str(paid[1]) % [last_pay["zl"], last_pay["respect"]]
@@ -1500,8 +1502,9 @@ func _after_club() -> void:
 		var next := handoff_line(nid)
 		pl += "\n" + str(next[0])
 		en += "\n" + str(next[1])
-	_been_in = true  # its OK never leads in again
-	show_card(["SMOŁA", "SMOŁA"], [pl, en], PackedStringArray(["OK"]), RESULT_LIFE)
+	_retry_film_ticket = retry_ticket
+	_been_in = not retry_ticket  # only a refused write keeps the ticket offer open
+	show_card(["SMOŁA", "SMOŁA"], [pl, en], _ticket_buttons(retry_ticket), PAY_LIFE if retry_ticket else RESULT_LIFE)
 
 
 # --- the door's cards -----------------------------------------------------------------------------
@@ -1547,19 +1550,27 @@ func _enter(verdict: String) -> void:
 	last_pay = {"zl": p[0], "respect": p[1], "result": verdict, "right": quiz_right}
 	pay_and_bank(p[0], p[1], "rave")  # paid: the chapter's result now, one write (S1-1, A03)
 	_say("door_ok" if verdict == "in" else "door_out")
-	var place: String = "Smoła" if kind == "smola" else "rave"
+	if verdict == "in":
+		raves += 1
+	else:
+		rejected += 1
+	stage = Stage.RESULT
+	_door_result()
+
+
+func _door_result() -> void:
+	var verdict: String = last_pay["result"]
+	var p := [last_pay["zl"], last_pay["respect"]]
+	var place := "Smoła" if kind == "smola" else "rave"
 	var pl := ""
 	var en := ""
 	match verdict:
 		"in":
-			raves += 1
 			pl = "%d na 3. Bramkarz kiwa głową, Mati znika w tłumie. Na odchodne: „Dzięki! Za kurs %d zł. Widzimy się o świcie.” +%d szacunku." % [quiz_right, p[0], p[1]]
 			en = "%d out of 3. The bouncer nods, Mati vanishes into the crowd. On his way: \"Thanks! %d zł for the ride. See you at sunrise.\" +%d respect." % [quiz_right, p[0], p[1]]
 		_:
-			rejected += 1
 			pl = "Bramkarz patrzy na ciebie trzy długie sekundy. „Nie tym razem. Wróć później.” Mati wzdycha: „Kebab i do domu. Plan C.” Płaci za kurs %d zł." % p[0]
 			en = "The bouncer looks at you for three long seconds. \"Not this time. Come back later.\" Mati sighs: \"A kebab and home. Plan C.\" He pays %d zł for the ride." % p[0]
-	stage = Stage.RESULT
 	var title := ("SMOŁA" if kind == "smola" else "SEKRETNY RAVE") if verdict != "out" else "NIE DZIŚ"
 	var title_en := ("SMOŁA" if kind == "smola" else "SECRET RAVE") if verdict != "out" else "NOT TONIGHT"
 	if verdict != "out" and enter_club.is_valid():
@@ -1574,8 +1585,7 @@ func _enter(verdict: String) -> void:
 		pl += "\n" + str(next[0])
 		en += "\n" + str(next[1])
 	var pay_card: bool = verdict != "out" and enter_club.is_valid()
-	var buttons := PackedStringArray(["PŁACĘ %d ZŁ|PAY %d ZŁ" % [ENTRY, ENTRY], "POTEM|LATER"]) if pay_card else PackedStringArray(["OK"])
-	show_card([title, title_en], [pl, en], buttons, PAY_LIFE if pay_card else RESULT_LIFE)
+	show_card([title, title_en], [pl, en], _ticket_buttons(pay_card), PAY_LIFE if pay_card else RESULT_LIFE)
 	_log("%s: %s, %d/3 right, +%d zł +%d respect" % [place, verdict, quiz_right, p[0], p[1]])
 
 
@@ -1600,15 +1610,31 @@ func _card_pressed(i: int) -> void:
 			_answer(i)
 		Stage.RESULT:
 			var go_in := i == 0 and not _been_in and String(last_pay.get("result", "")) != "out" and enter_club.is_valid()
-			var t := ["SMOŁA", "SMOŁA"] if kind == "smola" else ["SEKRETNY RAVE", "SECRET RAVE"]
+			if go_in and _retry_film_ticket:
+				_into_club()
+				return
+			var title := ["SMOŁA", "SMOŁA"] if kind == "smola" else ["SEKRETNY RAVE", "SECRET RAVE"]
+			var refusal := _ticket() if go_in else ""
+			if refusal == "failed":
+				_door_result()
+				return
 			finish()
-			if go_in and wallet != null and not wallet.spend(ENTRY):
-				go_in = false
+			if not go_in:
+				return
+			if refusal == "short":
 				hud.toast("Brakuje na bilet. Następnym razem.", "Not enough for the ticket. Next time.")
-				_log("door: not enough for the %d zł ticket" % ENTRY)
-			if go_in:
+			else:
 				_log("door: paid %d zł" % ENTRY)
-				enter_club.call(t[0], t[1])
+				enter_club.call(title[0], title[1])
+
+
+func _ticket_buttons(offered: bool) -> PackedStringArray:
+	return PackedStringArray(["PŁACĘ %d ZŁ|PAY %d ZŁ" % [ENTRY, ENTRY], "POTEM|LATER"]) if offered else PackedStringArray(["OK"])
+
+
+## The club is session-only. Open it only once its ticket has been written.
+func _ticket() -> String:
+	return wallet.commit_shop(ENTRY) if wallet != null else ""
 
 
 ## A card ran out unanswered (the card is already down): the door gives up on you, the result closes
@@ -1669,6 +1695,7 @@ func _ended() -> void:
 	_turned = false
 	_in_club = false
 	_been_in = false
+	_retry_film_ticket = false
 	_hold_t = 0.0
 	tease_in = _rng.randf_range(NEXT_TEASE.x, NEXT_TEASE.y)
 	_log("LEKTI again in %.0f s" % tease_in)

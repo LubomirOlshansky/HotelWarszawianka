@@ -337,6 +337,7 @@ func _run() -> void:
 	_sec("I. dzemini")
 	_i_dzemini()
 	_sec("J. the coffee run")
+	_check_failed_coffee()
 	_j_kawa()
 	_sec("K. one order over another")
 	_k_over()
@@ -2387,6 +2388,30 @@ func _kawa_ride(late: bool, glow_after_wall: bool) -> void:
 			and hud.body_en == "\"%s\"\nCOFFEE PASSPORT in %d:%02d\n+%d zł by BLIK (%d zł back), +%d respect" % [line_en, int(t) / 60, int(t) % 60, zl, back, resp], "the result's body: the passport, the time, the BLIK")
 	_press(0)
 	_ok(_idle(), "OK closes the coffee run")
+
+
+func _check_failed_coffee() -> void:
+	_rig()
+	var shop := Fakes.ShopWrite.new("coffee", 100)
+	tj.wallet = shop.wallet
+	var price := int(CoffeeRun.STOPS[0]["price"])
+	tj.order = {"stage": "stop", "i": 0, "paid": 0, "door_ring": Vector3.ZERO}
+	var toasts := hud.toasts.size()
+	_at(Vector2.ZERO)
+	shop.block()
+	tj._kawa_tick(CoffeeRun.STAMP_HOLD)
+	tj._kawa_tick(CoffeeRun.STAMP_HOLD)
+	_ok(shop.failed() and shop.wallet.zl == 100 and tj.order.i == 0 and tj.order.paid == 0
+			and hud.toasts.size() == toasts, "failed coffee: no stamp, debit or parked retry loop")
+	shop.unblock()
+	_at(Vector2(30, 0))
+	tj._kawa_tick(DT)
+	_at(Vector2.ZERO)
+	tj._kawa_tick(CoffeeRun.STAMP_HOLD)
+	_ok(shop.committed(100 - price, -price) and tj.order.i == 1 and tj.order.paid == price,
+			"coffee retry advances by one stamp and debit")
+	tj.wallet = wallet
+	shop.close()
 
 
 func _j_kawa() -> void:
