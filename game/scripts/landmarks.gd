@@ -5546,6 +5546,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 						_run(&"_build_profiled_front", [s])
 					else:
 						_mf_site(s, s["look"])
+					if (s["look"] as Dictionary).has("own"):
+						# A front with a shape no other house has: its street's part draws it over the shell.
+						_run(StringName(s["look"]["own"]), [s])
 				elif s.has("tower"):
 					_run(&"_build_tower", [s])
 					if (s["tower"] as Dictionary).has("on_block"):
