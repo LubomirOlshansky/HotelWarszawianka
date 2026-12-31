@@ -228,7 +228,9 @@ const CLAMP_SHARE := 0.25
 const DOG_SHARE := 0.25
 const TILLS_SHARE := 0.25
 const DIG_SHARE := 0.25
-const MANHOLE_SHARE := 0.25
+## Off: from behind the car the crew's lids read as slabs and the ring round the hole as a plinth (crooked check,
+## 31 Dec 2026). `--crash=manhole,X,Z` still places it.
+const MANHOLE_SHARE := 0.0
 const WORKS_WEIGHT := 2.0
 const MINOR_SPAN := 15.0
 const MINOR_ROOM := 22.0

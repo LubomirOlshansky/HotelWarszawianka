@@ -2,7 +2,7 @@
 - More people walk their dogs around Warsaw, even in the afternoon and late at night. Look for tiny dogs, big dogs and a dachshund in a red jumper.
 - Couriers, cyclists and scooters no longer pop up out of nothing in front of you.
 - Funny scenes now turn up at random along the streets: cars with a giant pizza, kebab or pieróg on the roof, couriers with square bags at one address, a parcel locker that opens the wrong doors, a runaway melon, a sofa that won't fit and more.
-- Road works turn up more often, with crews popping out of manholes and pulling odd finds from the pavement.
+- Road works turn up more often, and the crews dig odd finds out of the pavement.
 - Drivers in roadside crashes argue with their whole bodies. Some of them make up.
 - A sow stops in your lane and her piglets bunch up behind her. Warsaw drivers wait for the family.
 
@@ -10,8 +10,7 @@
 - fixed: with the camera behind the car street scenes almost never appeared, because their places were judged as if seen from above
 - fixed: check_city_life counted 6,000 empty frames as its wait for the path index, so a quick machine failed it
 - fixed: riders, couriers, runners and scooters could be created or removed in the middle of the picture (city_life.gd `_keep`)
-- fixed: the crew in the manholes looked sunk into the pavement from behind the car; each opening now has a pale concrete ring
-- fixed: a manhole worker's leg went through the concrete ring into a cone (the arms-up pose is a leap); the crew wears the lids like hats now
+- found: the crew in the manholes (pavement_scenes.gd "manhole") is built but switched off (crash_scenes.gd MANHOLE_SHARE): from behind the car the lids read as slabs on their heads and the concrete ring as a plinth; a next try is the worker waist-deep in the hole with the lid lying beside it
 - fixed: the night column of scooters closed up into one lump from behind the car; four or five ride 8 m apart now
 - fixed: the boar family vanished at the far kerb and its piglets ran through each other; they trot in pairs and run off along the pavement now (guards in check_road_life)
 - fixed: the boar family walked through a tree by the kerb; no crossing starts or ends under a tree, and the run along the pavement swings round trunks (guard in check_road_life)

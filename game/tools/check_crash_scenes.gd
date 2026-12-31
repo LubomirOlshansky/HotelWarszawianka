@@ -1847,6 +1847,7 @@ func _check_beside_order(cs: CrashScenes) -> void:
 func _check_works_draw(cs: CrashScenes, digest: PackedStringArray) -> void:
 	cs._recency = RoadRules.Recency.new()
 	cs.setup(12)
+	cs.manhole_share = cs.dig_share  # it ships switched off; the rule for two kinds of works holds all the same
 	var hour := [12.0]
 	cs.hour = func() -> float: return hour[0]
 	var draws := {}
