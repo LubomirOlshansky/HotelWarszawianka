@@ -1,3 +1,2 @@
-Promo videos only: the Hotel Warszawa reels have new scenes on the hotel's ledge (nothing changes in the game).
-
-found: none
+## Backlog
+- fixed: notes of 27 Dec on the Hotel Warszawa reel drafts (promo videos only, nothing changes in the game)
