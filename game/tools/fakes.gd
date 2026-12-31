@@ -1297,7 +1297,7 @@ class Sfx extends Node3D:
 		played.append([n, at])
 
 	## A one-shot with no place (sfx.gd `play`): kept as [name, Vector3.INF].
-	func play(n: String, _gain_db := 0.0, _pitch := 1.0, _bus := &"SFX") -> int:
+	func play(n: String, _gain_db := 0.0, _pitch := 1.0, _bus := &"SFX", _from := 0.0) -> int:
 		played.append([n, Vector3.INF])
 		return -1
 

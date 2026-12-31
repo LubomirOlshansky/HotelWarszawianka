@@ -6,13 +6,13 @@ Usage:
     git diff --name-only A B | python3 -I tools/ci_tier.py --stdin [--github-output]
     python3 -I tools/ci_tier.py --full [--github-output]   the full set (pushes to main)
     python3 -I tools/ci_tier.py --nightly [--github-output]   the `local` group in shards (nightly.yml)
-    python3 -I tools/ci_tier.py --check          tools/ci_steps.txt is sorted and lists every verify.sh step
+    python3 -I tools/ci_tier.py --check          check the step registry, split coverage and quick time budget
     python3 -I tools/ci_tier.py --fix            sort tools/ci_steps.txt by step name (the header stays on top)
     git diff --name-only BASE HEAD | python3 -I tools/ci_tier.py --stdin --base=BASE
                                                  as --stdin; a change that only registers new checks
                                                  (new ci_steps.txt lines, new verify.sh case arms) keeps
                                                  the tier of its other paths and runs the new map steps
-    python3 -I tools/ci_tier.py --selftest       the path rules on known examples
+    python3 -I tools/ci_tier.py --selftest       check the tier rules, workflows and step plans
 
 Why: every pull request used to run the whole set (46-61 min), so eight new ride stories waited
 for the road, ground and water checks they cannot break. The definition of done already has a
@@ -86,7 +86,7 @@ CONTENT_DATA = [
 # Rules and numbers of the gameplay: the same size of run as the script that reads them.
 CODE_DATA = [
     "chair_race", "dawn", "drift_tracks", "kebab_stand", "kebab_stands", "pacing",
-    "padel3d_motion", "story_arc", "tapczan", "turn_gaps",
+    "padel3d_motion", "pixel_scenes", "story_arc", "tapczan", "turn_gaps",
 ]
 CONTENT = ["game/dialogue/*", "game/audio/*", "game/art/*", "game/icon.png"] + [
     "game/data/%s.json" % name for name in CONTENT_DATA
@@ -122,34 +122,11 @@ CODE = [
     "game/export_presets.cfg", "game/fonts/*",
 ] + ["game/data/%s.json" % name for name in CODE_DATA]
 
-# The shards of the full set: (name, groups from tools/ci_steps.txt). Each pays the map setup
-# (6-12 min on a cache miss, seconds on a hit). Measured on the first run (2026-11-12, #665):
-# smoke 11 min, roads 19, ground 26, landmarks 12, runs 22; a slow runner adds up to 45 %. Smoke
-# with roads was the long shard (42 min with its setup), so smoke went with landmarks and water.
-# Later that day (main, cache hit) that shard was the long one at 34 min beside roads at 15, so
-# `water` (12 min) moved to the roads group; `firstlife` joined runs; `tunnelcut`,
-# `roadworks-prebuilt`, `oldtowndrive` and `railsignals` (under a minute together) joined smoke:
-# they read the sector split or the terrain, which the quick job doesn't have.
-# 2026-11-21 (#980, the Jarmark market): every runtime-city build got slower and the roads shard's
-# runtime steps grew 1.5 to 1.9 times on that run (drive 511 -> 873 s, stuckspots 292 -> 560 s,
-# water 575 s -> stopped at the 900 s step limit; 41 min of checks after a 15 min setup), so
-# `water` got a shard of its own and the map job's step limit went to 1500 s (verify.yml).
-# 2026-11-29: the smoke and landmarks shard hit the 90 min job limit (#1211: a 15 min setup, then
-# 72 min of checks: smoke 55.5, landmarks 15.5; #1213 was killed). Smoke's three long steps
-# (`finite` 15 min, `lanedrive` 9, `drift-quest` 7) are the group `smokelong`, and smoke, smokelong
-# and landmarks are a shard each; the map setup is one job before the shards (verify.yml
-# `map-setup`), so a shard is its checks plus a cache restore: about 25, 31 and 16 min.
-# 2026-12-01 (thread "Speed up CI"): the full run took 44-51 min, set by two jobs that ran their
-# steps one after another: `runs` (6 runtime-city runs of ~7 min, 43 min) and `quick` (174 checks,
-# 28-34 min, `meshq` 8 of them). A shard now has a part count: its steps go to that many jobs,
-# longest first, each to the job with the fewest seconds so far (STEP_SECONDS, measured on main's
-# run 46497669304 on 2026-11-30; a step not listed counts DEFAULT_STEP_SECONDS). Each extra job
-# costs about 1-2 runner minutes of setup and the checks' longest job was about 16 min.
-# 2026-12-23 (queue audit, with Korpo Kart): a job used about one of its machine's four cores, and a full
-# run took 20 jobs while 100 to 190 waited in the account's queue. A map job now runs two steps side by
-# side and a quick job three (tools/ci_lanes.py), so half the jobs do the same checks in about the same time.
+# Map setup is shared before the shards. The quick and smoke groups each have three jobs.
+# split() gives the longest remaining step to the lightest job using STEP_SECONDS.
+# A map job runs two steps at once, and a quick job three (tools/ci_lanes.py).
 SMOKE_SHARDS = [
-    ("smoke", ["smoke", "smokelong"], 2),
+    ("smoke", ["smoke", "smokelong"], 3),
 ]
 FULL_SHARDS = SMOKE_SHARDS + [
     ("landmarks and water", ["landmarks", "water"], 1),
@@ -163,37 +140,50 @@ FULL_SHARDS = SMOKE_SHARDS + [
 # night went red. It joins every landmark change, about 15 min in one job.
 LANDMARK_SHARDS = SMOKE_SHARDS + [("landmarks", ["landmarks"], 1), ("drawn walls", ["through"], 1)]
 # The quick group's jobs.
-QUICK_PARTS = 2
+QUICK_PARTS = 3
 DEFAULT_STEP_SECONDS = 5
-# A quick step runs under verify.sh's 900 s step limit; one that reaches two thirds of it (600 s) must
-# be split by `check()` below. `meshq` ran 471 s in November, 890 s on 2026-12-18 (788 sites, one
-# step) and was cut on PR #1681 for code that never touched it: a step needs headroom for a slow
-# runner and for growth, so it is split before it gets there (verify.sh also WARNs at the same 2/3).
+# Keep quick steps within two thirds of verify.sh's local 900 s limit, with room for slower
+# runners and growth. The quick workflow allows 1500 s per step while three lanes share a runner.
 STEP_LIMIT = 900
 STEP_BUDGET_SHARE = 2 / 3
 STEP_SECONDS: dict[str, int] = {
-    # quick (15 s and over)
-    "architecture": 46, "barrierlook": 76, "boatrace": 86, "callcards": 54, "chairrace": 156, "closedrace": 75, "filmstreet": 10, "rally": 30, "wedding": 60, "devflags": 30,
-    "drift": 20, "drift-event": 90, "drift-tracks-a": 100, "drift-tracks-b": 150, "edge": 16, "fans": 8, "hud": 52, "jobplay": 62, "meshq1": 299, "meshq2": 326, "meshq3": 244,
-    "opening-drive": 40, "packs": 15, "padel": 77, "placescripts": 114, "postpasses": 41, "racebench": 94, "raceline": 24,
-    "raceplanner": 57, "rivals": 42, "sites": 110, "tapczan": 20, "turntable": 45,
-    # the map groups split in parts
-    "finite": 192, "lanedrive": 444, "drift-quest": 268,
-    "landmarks": 858, "aviation": 418,
-    "drive": 1056, "stuckspots": 609, "courts": 53, "lod2": 40, "roads": 18, "centralnataxis": 8,
-    "chairs-run": 454, "ram": 457, "teleport": 402, "plain": 452, "firstlife": 420,
-    # smoke (split since #1257's run: 27 min on a slow runner) and the groups in one job
-    "water": 764, "drape": 872, "ground": 1025, "barrierpaths": 198, "colliders": 496, "drivelog": 146,
-    "panelstates": 230, "softthings": 254, "solids": 320, "water-prebuilt": 103,
-    "offerpairs-runs": 169, "offerpairs-moments": 122, "oldtowndrive": 102, "streamquit": 82, "walk": 192, "cityzfight": 174, "railnet": 356,
-    # added 2026-12-23 from two full runs: 30 s and over
-    "blockeaves": 43, "chainbuild": 90, "chair3dclock": 34, "chair3dflow": 52, "chair3dpack": 114, "chair3dpackv2": 269,
-    "chairs-door": 66, "chairs-invite": 463, "chairs-night": 449, "delivery": 42, "drive-prebuilt": 32,
-    "frontbodies": 50, "fronts": 70, "heightthreads": 44, "kebabulorace": 86, "lots": 76, "nightkit": 63,
-    "padel3dsim": 292, "quaywalls": 30, "realcarbench": 62, "siteground": 44, "trafficbodies": 40, "trafficlevels": 44,
-    "workerbuild": 57,
-    # the nightly of 2026-12-25, one step at a time
-    "through-1": 468, "through-2": 419, "through-3": 565, "through-4": 449,
+    # New part estimates from the Dec 31 parent medians, rounded up for repeated setup.
+    # Fronts: 1343 s split three ways, with extra weight for part 2 from the headless runs.
+    # Mesh: 688, 856, 788 s split into paired parts (1+4, 2+5, 3+6),
+    # with extra weight for Jarmark in part 2 and the era builds in part 6. Night kit: 746 s,
+    # with half the reel sites in each part and all non-reel checks in part 1.
+    "fronts1": 480, "fronts2": 530, "fronts3": 480,
+    "meshq1": 370, "meshq2": 520, "meshq3": 410, "meshq4": 370, "meshq5": 380, "meshq6": 430,
+    "nightkit1": 420, "nightkit2": 380,
+    # Dec 31 CI medians where measured and prior estimates for steps absent from those logs.
+    # Quick
+    "activity": 37, "architecture": 128, "barrierlook": 112, "blockeaves": 90, "boatrace": 131, "callcards": 113,
+    "chair3dclock": 42, "chair3dflow": 79, "chair3dpack": 175, "chair3dpackv2": 410, "chairrace": 273,
+    "closedrace": 259, "delivery": 124, "devflags": 42, "drift": 20, "drift-event": 143, "drift-tracks-a": 149,
+    "drift-tracks-b": 220, "edge": 40, "fans": 8, "filmstreet": 10, "fuelstations": 75, "housetypes": 104,
+    "hud": 76, "jobplay": 114, "kebabulorace": 155, "loadmemory": 52, "meet": 39, "metropol": 84,
+    "monumentmesh": 70, "packs": 15, "padel": 90, "padel3dsim": 458, "placescripts": 223, "postpasses": 253,
+    "racebench": 238, "raceline": 41, "raceplanner": 83, "rally": 30, "realcarbench": 108, "rivals": 46,
+    "sites": 209, "tapczan": 20, "tracker": 60, "trafficbodies": 94, "turntable": 93, "wedding": 60,
+    # Smoke
+    "barrierpaths": 188, "centralnataxis": 8, "chainbuild": 134, "chairs-door": 66, "cityzfight": 192,
+    "colliders": 501, "drift-quest": 268, "drive-prebuilt": 32, "drivelog": 117, "finite": 155, "frontbodies": 159,
+    "heightthreads": 68, "lanedrive": 689, "lots": 68, "offerpairs-moments": 188, "offerpairs-runs": 367,
+    "oldtowndrive": 170, "opening-drive": 40, "panelstates": 242, "quaywalls": 50, "railnet": 349,
+    "railsignals": 54, "siteground": 68, "softthings": 252, "solids": 439, "streamquit": 123, "trafficlevels": 66,
+    "walk": 266,  # 158 s plus the 108 s walk-selftest in the same verify.sh arm.
+    "water-prebuilt": 103, "workerbuild": 60,
+    # Roads and drive
+    "courts": 61, "drive": 1374, "lod2": 45, "roads": 18, "stuckspots": 924,
+    # Landmarks and water
+    "aviation": 553, "landmarks": 944, "water": 985,
+    # Drape and ground
+    "drape": 1030, "ground": 1144,
+    # Runs
+    "chairs-invite": 463, "chairs-night": 449, "chairs-run": 454, "firstlife": 420, "plain": 452, "ram": 457,
+    "teleport": 402,
+    # Drawn walls
+    "through-1": 358, "through-2": 482, "through-3": 455, "through-4": 358,
 }
 
 
@@ -412,11 +402,64 @@ def gate_faults(workflow: str) -> list[str]:
     cond = re.search(r"^    if: (.*)$", gate, re.M)
     needs = re.search(r"^    needs: \[(.*)\]$", gate, re.M)
     faults = []
-    if not cond or not cond.group(1).startswith("${{ !cancelled() && ") or "always()" in cond.group(1):
-        faults.append("its `if` must start with !cancelled(): always() holds a newer push's run back, and no status function skips the gate after a failure (GitHub counts skipped as passed)")
+    if not cond or cond.group(1) != "${{ !cancelled() }}":
+        faults.append("its `if` must be exactly !cancelled(): GitHub counts a skipped gate as passed, so no other condition may skip it (a draft, #2290), and always() holds a newer push's run back")
+    for must in ('github.event.pull_request.draft }}" = "true"', "needs.tier.result != 'success'"):
+        if must not in gate:
+            faults.append("it does not fail on %s" % ("a draft" if "draft" in must else "a tier job that did not run"))
     missing = set(jobs) - {n.strip() for n in needs.group(1).split(",")} if needs else set(jobs)
     if missing:
         faults.append("it does not wait for %s" % ", ".join(sorted(missing)))
+    return faults
+
+
+def city_setup_faults(verify: str, city: str) -> list[str]:
+    """The cache warmer and map-setup must prepare the city the same way."""
+    def setup(workflow: str, job: str) -> list[str]:
+        source = "\n".join(line.rstrip() for line in workflow.splitlines()
+                           if line.strip() and not line.lstrip().startswith("#"))
+        header = re.search(r"^  %s:\n((?:^    .+\n?)*)" % job, source, re.M)
+        if not header or "\n    steps:\n" not in header[1]:
+            return []
+        return re.split(r"\n(?=      - )", header[1].split("\n    steps:\n", 1)[1].strip("\n"))
+
+    verify_steps = setup(verify, "map-setup")
+    city_steps = setup(city, "bake")
+    faults = []
+    if not verify_steps or not city_steps:
+        faults.append("could not read both jobs' setup steps")
+    elif verify_steps != city_steps:
+        changed = set(verify_steps).symmetric_difference(city_steps)
+        names = sorted({step.splitlines()[0].strip().removeprefix("- ").removeprefix("name: ")
+                        for step in changed})
+        faults.append("setup steps differ: " + (", ".join(names) if names else "step order"))
+    verify_version = re.search(r"^  GODOT_VERSION: (.+)$", verify, re.M)
+    city_version = re.search(r"^  GODOT_VERSION: (.+)$", city, re.M)
+    if not verify_version or not city_version or verify_version[1] != city_version[1]:
+        faults.append("Godot versions differ or could not be read")
+    return faults
+
+
+def split_check_faults(verify: str) -> list[str]:
+    """Every check with a --part flag must run each part of the same partition once."""
+    _rest, arms = _without_cases(verify)
+    partitions: dict[str, list[tuple[int, int]]] = {}
+    faults = []
+    for name, arm in arms.items():
+        if "--part=" not in arm:
+            continue
+        script = re.search(r"--script res://(tools/check_\w+\.gd)\b", arm)
+        parts = re.findall(r"--part=(\d+)/(\d+)(?=\s|$)", arm)
+        if not script or len(parts) != 1 or arm.count("--part=") != 1:
+            faults.append("%s has an unreadable --part flag or check script" % name)
+            continue
+        part, total = map(int, parts[0])
+        partitions.setdefault(script[1], []).append((part, total))
+    for script, parts in partitions.items():
+        total = parts[0][1]
+        if total != len(parts) or sorted(parts) != [(i, total) for i in range(1, total + 1)]:
+            faults.append("%s must run each --part=I/N once with a common N (found %s)" %
+                          (script, ", ".join("%d/%d" % p for p in sorted(parts))))
     return faults
 
 
@@ -580,17 +623,19 @@ def check() -> int:
         print("ci_tier: FAIL: tools/verify.sh has a case and tools/ci_steps.txt no line for: %s "
               "(add 'name group'; group `local` keeps a step out of CI)" % ", ".join(no_line))
         return 1
-    # The time budget: no quick step may be listed (STEP_SECONDS) at two thirds of the step limit or more.
+    faults = split_check_faults((ROOT / "tools" / "verify.sh").read_text(encoding="utf-8"))
+    if faults:
+        for fault in faults:
+            print("ci_tier: FAIL: " + fault)
+        return 1
+    # A quick step's time estimate may not exceed two thirds of the local step limit.
     quick_names = {n for n, g, _f in lines if g == "quick"}
     long_steps = sorted(n for n in quick_names if STEP_SECONDS.get(n, 0) > STEP_LIMIT * STEP_BUDGET_SHARE)
     if long_steps:
-        print("ci_tier: FAIL: quick step(s) over %d s of the %d s step limit, split them like meshq1..3: %s"
+        print("ci_tier: FAIL: quick step(s) over %d s of the %d s step limit, split them with --part: %s"
               % (STEP_LIMIT * STEP_BUDGET_SHARE, STEP_LIMIT, ", ".join(long_steps)))
         return 1
-    # STEP_SECONDS also times four group-level entries that are not verify.sh steps (the map job's
-    # `drape`, `ground`, `landmarks` and `roads` run as one measured block each).
-    group_entries = {"drape", "ground", "landmarks", "roads"}
-    stale = sorted(n for n in STEP_SECONDS if n not in names and n not in group_entries)
+    stale = sorted(n for n in STEP_SECONDS if n not in names)
     if stale:
         print("ci_tier: FAIL: STEP_SECONDS has no step for: " + ", ".join(stale))
         return 1
@@ -640,6 +685,7 @@ def selftest() -> int:
         (["tools/check_ui_kit.py", "game/data/tips.json"], "content"),
         (["tools/spec_night_legacy.txt"], "docs"),
         (["game/data/pacing.json"], "code"),
+        (["game/data/pixel_scenes.json", "docs/changes/x.md"], "code"),
         (["game/data/chain_stores.json"], "full"),
         ([".claude/agents/scout.md"], "docs"),
         (["./docs/BACKLOG.md"], "docs"),
@@ -698,10 +744,32 @@ def selftest() -> int:
         print("ci_tier selftest: FAIL: a map step reaches %s but its change runs no map step (take it out of QUICK_TOOLS)" % gap)
         failed += 1
     workflow = (ROOT / ".github" / "workflows" / "verify.yml").read_text(encoding="utf-8")
+    city = (ROOT / ".github" / "workflows" / "city.yml").read_text(encoding="utf-8")
+    for fault in city_setup_faults(workflow, city):
+        print("ci_tier selftest: FAIL: city.yml and map-setup: %s" % fault)
+        failed += 1
+    for label, old, new in (
+        ("cache key", "map-derived-${{", "stale-map-derived-${{"),
+        ("cache paths", "game/map/sectors", "game/map/other-sectors"),
+        ("bake command", "tools/setup_map.sh --if-needed", "tools/setup_map.sh --full"),
+    ):
+        if not city_setup_faults(workflow, city.replace(old, new, 1)):
+            print("ci_tier selftest: FAIL: city.yml with a different %s passes" % label)
+            failed += 1
+    for bad in (verify.replace("--part=2/4", "--part=1/4"),
+                verify.replace(" --part=2/4", ""),
+                verify.replace("--part=2/4", "--part=2/5")):
+        if not split_check_faults(bad):
+            print("ci_tier selftest: FAIL: missing, duplicated or inconsistent --part passes")
+            failed += 1
     for fault in gate_faults(workflow):
         print("ci_tier selftest: FAIL: verify.yml's gate: %s" % fault)
         failed += 1
-    for old, new in (("if: ${{ !cancelled() && ", "if: ${{ always() && "), ("if: ${{ !cancelled() && ", "if: ${{ "), ("needs: [tier, quick, ", "needs: [tier, ")):
+    cond = "if: ${{ !cancelled() }}"
+    for old, new in ((cond, "if: ${{ always() }}"), (cond, "if: ${{ !cancelled() && github.event.pull_request.draft != true }}"),
+                     (cond, "if: ${{ true }}"), ("needs: [tier, quick, ", "needs: [tier, "),
+                     ('pull_request.draft }}" = "true"', 'pull_request.draft }}" = "never"'),
+                     ("needs.tier.result != 'success'", "needs.tier.result == 'failure'")):
         if not gate_faults(workflow.replace(old, new)):
             print("ci_tier selftest: FAIL: a gate with `%s` passes" % new)
             failed += 1

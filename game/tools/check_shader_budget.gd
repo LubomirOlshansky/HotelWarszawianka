@@ -61,6 +61,11 @@ func _init() -> void:
 		var code := _strip(_resolve(DIR + f, {}))
 		# The source as the compiler sees it: blocks its defines switch off are not in it.
 		var variants := {f: preprocess(code)}
+		if f == "windscreen.gdshader":
+			var simple := preprocess("#define SIMPLE_GLASS\n" + code)
+			variants[f + " (Low / Blocks)"] = simple
+			if simple.contains("hint_screen_texture") or simple.contains("hint_depth_texture") or simple.contains("textureLod("):
+				over.append("Low and Blocks windscreen must paint drops without screen or depth reads")
 		if DIR + f == GPU_QUIRKS.CHAIN_FRONT:
 			var blocks := preprocess(GPU_QUIRKS.BLOCKS_FRONT_DEFINE + "\n" + code)
 			variants[f + " (Blocks)"] = blocks

@@ -34,6 +34,8 @@ const RouteTrack := preload("res://scripts/route_track.gd")
 const RouteAhead := preload("res://scripts/route_ahead.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
+const TurnMark := preload("res://scripts/turn_mark.gd")
+const Access := preload("res://scripts/access.gd")
 
 ## The owner name on the HUD's route slot.
 const OWNER := "target"
@@ -56,6 +58,8 @@ const BACK_DEG := 100.0
 ## The hint shows HINT_S seconds ahead, clamped to HINT_MIN..HINT_MAX road metres.
 const HINT_S := 5.0
 const HINT_MIN := 55.0
+## A street-level view needs more warning before the road turns out of sight.
+const LENS_HINT_MIN := 70.0
 const HINT_MAX := 150.0
 ## Road metres to the turn (the exit for a ring) and seconds to fade after clearing it.
 const ENTRANCE_RANGE := 40.0
@@ -138,6 +142,8 @@ var _entrance_fade := 0.0
 var _entrance_seen := false
 var _entrance_seen_at := Vector3.INF
 var _entrance_seen_t := 0.0
+var _camera: Camera3D
+var _turn_mark: TurnMark
 ## Whether the straight line between two map points is clear (no building, wall or fence on it);
 ## the physics ray `_ray_clear` by default, a check sets the buildings' footprints.
 var line_clear: Callable
@@ -208,6 +214,9 @@ func _init(the_hud: Node = null, lane_graph: LaneGraph = null, vehicle_at := Cal
 	vehicle = vehicle_at
 	project = to_screen
 	if camera != null:
+		_camera = camera
+		_turn_mark = TurnMark.new()
+		_attach_turn_mark.call_deferred()
 		project_entrance = _visible_entrance.bind(camera)
 		entrance_projection = _entrance_on_screen.bind(camera)
 		_entrance_ray = PhysicsRayQueryParameters3D.new()
@@ -219,6 +228,21 @@ func _init(the_hud: Node = null, lane_graph: LaneGraph = null, vehicle_at := Cal
 		_line = RouteLine.new(graph)
 		_main = RouteTrack.new(graph)
 		_alt = RouteTrack.new(graph)
+
+
+## The mark is in world space, beside the camera. Its lifetime still follows this route guide.
+func _attach_turn_mark() -> void:
+	if is_instance_valid(_camera) and _camera.get_parent() != null and _turn_mark.get_parent() == null:
+		_camera.get_parent().add_child(_turn_mark)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_turn_mark):
+		if _turn_mark.get_parent() == null:
+			_turn_mark.free()
+		else:
+			_turn_mark.hide()
+			_turn_mark.queue_free()
 
 
 func _process(dt: float) -> void:
@@ -547,7 +571,12 @@ func _guide_tick(dt: float, at: Vector2, colour: Color, other: bool, refreshed: 
 					refreshed = true
 				if _alt.pts.size() >= 2 and _alt.pts != _main.pts:
 					_shown = _alt
-			on_route = _shown == _main and _off_d <= ON_ROUTE_M and not leaving and heading.dot(_main.way()) > 0.5
+			var way := _main.way()
+			# A refreshed centreline can start with two coincident points at a join.
+			# Keep the lens hint through that refresh using the road just ahead.
+			if way == Vector2.ZERO and _street_view():
+				way = (_main.point_along(_main.along + 1.0) - _main.point_along(_main.along)).normalized()
+			on_route = _shown == _main and _off_d <= ON_ROUTE_M and not leaving and heading.dot(way) > 0.5
 		if not other and (refreshed or previous != _shown or (_shown != null and hud.minimap_route_owner() != OWNER)):
 			hud.set_minimap_route(shown_route(), colour, OWNER, shown_ids(), _measured_leg)
 	if _shown != null:
@@ -572,10 +601,35 @@ func _guide_tick(dt: float, at: Vector2, colour: Color, other: bool, refreshed: 
 	_turn_arrow(car, at, dt)
 	_flips(car)
 	_to_hud(car, at, dt)
+	if _turn_mark != null:
+		_turn_mark_tick()
 	if project_entrance.is_valid():
 		_entrance_tick(dt)
 	_arrow_jump = false
 	_jumped = false
+
+
+## Drop invalid paint at once. A completed turn fades on its own, even after trim drops its hint.
+func _turn_mark_tick() -> void:
+	var missed := _turn_mark.visible and not on_route and (_off_d > ON_ROUTE_M or _leaving(_main, _heading()))
+	if _arrow_jump or _shown != _main or missed:
+		_turn_mark.hide_now(true)
+	elif not _street_view() or Access.nav_hints == Access.Hints.QUIET or not hud.turn_entrance_enabled():
+		_turn_mark.hide_now()
+	elif straight:
+		_turn_mark.fade_out()
+	else:
+		var turn: Dictionary = _shown.turns[_next] if _next >= 0 else {}
+		if _turn_mark.holds(_shown, turn):
+			return
+		if hint_side != 0 or hint_exit > 0:
+			_turn_mark.show_turn(_shown, turn, _y_prev if is_finite(_y_prev) else INF)
+		else:
+			_turn_mark.fade_out()
+
+
+func _street_view() -> bool:
+	return is_instance_valid(_camera) and _camera.projection == Camera3D.PROJECTION_PERSPECTIVE
 
 
 ## Project only the nearby entrance or the one fading after the 8 m hold. A route change or
@@ -720,7 +774,7 @@ func _guide_on(track: RouteTrack) -> void:
 
 
 func _hint_range() -> float:
-	return clampf(_speed * HINT_S, HINT_MIN, HINT_MAX)
+	return clampf(_speed * HINT_S, LENS_HINT_MIN if _street_view() else HINT_MIN, HINT_MAX)
 
 
 func _following_side(track: RouteTrack, next: int) -> int:
@@ -811,8 +865,13 @@ func _to_hud(car: Vector2, at: Vector2, dt: float) -> void:
 	var near_lane := false
 	var y := _y_prev if is_finite(_y_prev) else 0.0
 	var car_world := Vector3(car.x, y, car.y)
+	var roof := Vector2.INF
+	var lens := _street_view()
+	var inside := lens and _camera.near < 0.1
 	if ok or (project.is_valid() and hud.has_method("needs_nav_car_screen") and hud.needs_nav_car_screen()):
 		s0 = project.call(car_world)
+		if lens and not inside:
+			roof = project.call(car_world + Vector3.UP * 1.7)
 	if ok:
 		var s1: Vector2 = project.call(Vector3(car.x + arrow_way.x * 30.0, y, car.y + arrow_way.y * 30.0))
 		dir = (s1 - s0).normalized()
@@ -821,7 +880,7 @@ func _to_hud(car: Vector2, at: Vector2, dt: float) -> void:
 	var junction: Vector2 = _shown.turns[_next]["junction"] if _next >= 0 else Vector2.INF
 	var measured := -1.0 if road_m == 0.0 and at.distance_to(car) > LEG_ARRIVE_M else road_m
 	hud.set_guide(ok, dir, on_route, measured, hint_side if not straight else 0, hint_then, hint_street, hint_exit,
-			dt, _arrow_jump or at == Vector2.INF, turn_m, s0, near_lane, junction, _measured_leg)
+			dt, _arrow_jump or at == Vector2.INF, turn_m, s0, near_lane, junction, _measured_leg, roof, inside)
 
 
 ## A point on a lane-backed route segment is already within ON_ROUTE_M of the road.

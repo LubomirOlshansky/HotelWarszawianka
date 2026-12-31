@@ -30,6 +30,7 @@ extends SceneTree
 const Rules := preload("res://scripts/ride_rules.gd")
 const Stories := preload("res://scripts/taxi_stories.gd")
 const Rides := preload("res://scripts/rides.gd")
+const JobPlaces := preload("res://scripts/job_places.gd")
 const Fakes := preload("res://tools/fakes.gd")
 
 
@@ -37,6 +38,33 @@ const Fakes := preload("res://tools/fakes.gd")
 class KeyRide extends Rides:
 	func _begin() -> void:
 		pass
+
+
+class DealCar extends Fakes.Car:
+	var in_water := false
+
+
+## Fixed passenger draws, with the real road graph, deal, phone acceptance and warning text.
+class DealRide extends KeyRide:
+	var lane: Array = [0, 0, 0.0]
+	var boarding: Array = []
+	var shown: Dictionary = {}
+	var long_story := false
+
+	func _car_lane(_ground := false) -> Array:
+		return lane
+
+	func _make_ride(n: int, _e: int, _s: float, _from: Vector2, _lo: float, _hi: float, _here := Vector2.INF, _preview := false,
+			allow_long_story := true, attempt := 0, _roads := {}) -> Dictionary:
+		var board: Array = boarding[mini(attempt, boarding.size() - 1)]
+		var is_long := long_story and allow_long_story
+		return {"n": n, "p_e": board[0], "p_s": board[1], "away": 110.0, "road": 1900.0 if is_long else 850.0,
+				"story": {"id": "story"} if is_long else {}, "ring": Vector3(1800.0, 0.0, 0.0), "name": "Kasia",
+				"note": [], "their": 4.8, "night": false, "rain": false}
+
+	func _show_offer(ride: Dictionary) -> void:
+		shown = ride
+
 
 ## The groups and tags the ride code asks dialogue.gd for ("" = an untagged line).
 const NEEDED := {
@@ -62,6 +90,8 @@ func _initialize() -> void:
 	_words()
 	_stories()
 	_request_key()
+	await process_frame
+	_deal()
 	if _problems == 0:
 		print("check_rides: OK (%d checks: stars, pay, streak, cancel, rating, words, stories)" % _checks)
 		quit(0)
@@ -85,6 +115,61 @@ func _request_key() -> void:
 	_expect("pad A starts the ride on its request", ride.phase, Rides.Phase.RUN)
 	ride.free()
 	hud.free()
+
+
+## The pin is within range for every candidate. The boarding lane decides whether the offer can go out.
+func _deal() -> void:
+	var q := DealRide.new()
+	var car := DealCar.new()
+	root.add_child(car)
+	q.car = car
+	q.hud = Fakes.Hud.new()
+	q.wallet = Fakes.Wallet.new()
+	q.start_blocker = func() -> String: return ""
+	var edge := {"s0": 0.0, "s1": 1000.0, "n": 1, "o": 0.0, "lw": 3.0, "v": 10.0, "k": "residential"}
+	q.graph = Rides.LaneGraph.new({"nodes": [0.0, 0.0, 1000.0, 0.0, 0.0, 20.0, 1000.0, 20.0, -100.0, 0.0],
+			"scc": [0, 0, 1, 1, 0], "ctrl": [], "edges": [edge.merged({"a": 0, "b": 1, "p": [0.0, 0.0, 1000.0, 0.0]}),
+			edge.merged({"a": 2, "b": 3, "p": [0.0, 20.0, 1000.0, 20.0]}),
+			edge.merged({"a": 4, "b": 0, "s1": 100.0, "p": [-100.0, 0.0, 0.0, 0.0]}, true)]}, null)
+	var band := JobPlaces.roads_within(q.graph, 0, 1000.0)
+	_expect("the bounded search gives the full search's distance at the boundary", band[1], q.graph.distances_from(0, false)[1])
+	_expect("an unconnected junction stays outside the band", is_finite(band[2]), false)
+	_expect("a junction past the search limit stays outside the band", is_finite(JobPlaces.roads_within(q.graph, 0, 999.0)[1]), false)
+	_expect("the anchor reaches the downstream junction only", JobPlaces.junction_reach(q.graph, 0, false), PackedByteArray([1, 1, 0, 0, 0]))
+	_expect("the upstream junction can reach the anchor", JobPlaces.junction_reach(q.graph, 0, true), PackedByteArray([1, 0, 0, 0, 1]))
+	for bad: Array in [[0, 601.0], [1, 100.0]]:
+		q.boarding = [bad]
+		q._offer_here()
+		_expect("self-ringing checks the boarding lane", q.shown.is_empty(), true)
+		_expect("phone peek checks the boarding lane", q.peek().is_empty(), true)
+	q.boarding = [[1, 100.0], [0, 275.0]]
+	q._offer_here()
+	_expect("self-ringing retries and reports the boarding trip", q.shown.get("away", -1.0), 275.0)
+	q.boarding = [[0, 600.0]]
+	_expect("a phone pickup at 600 m is offered", q.peek().is_empty(), false)
+	_expect("phone peek replaces the distance to the pin", q.peeked.get("away", -1.0), 600.0)
+	q._deals_since_long_story = 0
+	q.long_story = true
+	for i in 8:
+		var fare: Dictionary
+		if i % 2 == 0:
+			q._offer_here()
+			fare = q.shown
+		else:
+			q.peek()
+			fare = q.peeked
+		_expect("long story cadence on request %d" % (i + 1), float(fare.get("road", 0.0)) > 1500.0, i % 4 == 3)
+		if i % 4 == 3:
+			var words := Rules.offer_text(fare)
+			_expect("a long story displays the km", str(words[1]).contains("1,9 km · DŁUGI KURS"), true)
+	q.lane = []
+	_expect("TAKE checks the boarding lane again after the car has moved off its lane", q.take_peeked(), false)
+	q.lane = [2, 0, 0.0]
+	_expect("TAKE starts the same offer when the road to boarding has grown to 700 m", q.take_peeked(), true)
+	q.wallet.free()
+	q.hud.free()
+	q.free()
+	car.free()
 
 
 func _expect(what: String, got, want) -> void:
@@ -240,7 +325,10 @@ func _words() -> void:
 	var card := Rules.offer_text({"name": "Kasia", "away": 350.0, "road": 1800.0, "their": 4.9,
 			"note": ["Uwagi: „stoję pod Frogsem”.", "Note: \"I'm outside the Frogs.\""], "night": true, "rain": false,
 			"rating": 4.87})
-	_expect("the request card's first line", String(card[1]).get_slice("\n", 0), "Kasia ★ 4,9 · 350 m · 1,8 km")
+	_expect("the request card's first line", String(card[1]).get_slice("\n", 0), "Kasia ★ 4,9 · 350 m · 1,8 km · DŁUGI KURS")
+	_expect("the English request card marks the long ride", String(card[3]).get_slice("\n", 0), "Kasia ★ 4.9 · 350 m · 1.8 km · Long ride")
+	_expect("1500 m stays in the ordinary ride band", Rules.offer_km(1500.0, false), "1.5 km")
+	_expect("a ride past 1500 m is long before rounding", Rules.offer_km(1500.1, false), "1.5 km · Long ride")
 	_expect("the request card's MNOŻNIK (the title)", card[0], "ŁUBER · MNOŻNIK ×1,5")
 	_expect("its gloss", card[2], "ŁUBER · New ride · surge ×1.5 · night")
 	var data = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
