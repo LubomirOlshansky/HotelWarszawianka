@@ -221,8 +221,8 @@ static func _slab_rail(out: Dictionary, a: Vector3, b: Vector3, n: Vector3, slab
 ## black box on the wall (F, 2026-12-31).
 static func _bars(out: Dictionary, p: Vector3, q: Vector3, n: Vector3, rail: Color) -> void:
 	var inside := (p + q) * 0.5 - n * 2.0
-	var along := (q - p).normalized() * 0.032
-	var count := maxi(1, roundi(p.distance_to(q) / 0.3))
+	var along := (q - p).normalized() * 0.04
+	var count := maxi(1, roundi(p.distance_to(q) / 0.55))
 	var strips := [[p + Vector3.UP * (RAIL_H - 0.08), q + Vector3.UP * (RAIL_H - 0.08), 0.08]]
 	for k in count:
 		var at := p.lerp(q, (k + 0.5) / count)

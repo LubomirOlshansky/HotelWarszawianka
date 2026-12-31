@@ -34,9 +34,6 @@ var _xm_pick := PackedByteArray()
 ## buildings would (Jabłkowski's corner by the glass block on the Chmielna square, PT-7). Opt-in:
 ## a site appends its own ring; filled anew by each `build`.
 var pocket_rings: Array[PackedVector2Array] = []
-## The city objects plan, step 4: the site being built, the hint its colliders hand map_builder's
-## `_solid` (game/tools/check_colliders.gd names the site in a finding).
-var _r2 := {}
 ## Circles ([centre, radius]) no tree may grow in: a landmark's overhang (Powiśle's saucer).
 var tree_free: Array = []
 ## Laser-scanned trees a landmark re-sizes ([centre, near, top, radius, kind], world x, z, metres

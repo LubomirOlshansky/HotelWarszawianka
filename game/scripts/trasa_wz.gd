@@ -539,7 +539,7 @@ func _d6(at: Vector2, front: Vector2) -> void:
 ## Nowy Zjazd's street plate over B-5 (no lorries) with its "2,5 t" disc.
 func _plate_post(at: Vector2, front: Vector2) -> void:
 	var xf := _post(at, front, 3.3)
-	Props._street_plate(_st, xf, Vector3(0, 3.05, -0.06), "NOWY ZJAZD")
+	Props._street_plate(_st, xf, Vector3(0, 3.05, -0.06), "NOWY ZJAZD", not bool(ctx.get("low", false)))
 	var c := Vector3(0, 2.3, -0.05)
 	_disc(xf, c, 0.32, RED, WHITE)
 	Props._xbox(_st, xf, c + Vector3(0, 0.07, -0.04), Vector3(0.3, 0.13, 0.01), INK)
