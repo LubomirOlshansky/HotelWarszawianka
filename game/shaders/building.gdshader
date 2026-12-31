@@ -555,9 +555,9 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 		float leaf = leaf_side * step(-0.42 * sp, dx) * step(dx, -0.42 * sp + 0.95) * step(0.08, h) * step(h, g - 0.72);
 		float shop_open = max(step(ax, 0.42 * sp) * step(0.45, h) * step(h, g - 0.72), leaf);
 		float dye = hash12(vec2(floor(bay * 0.5), s * 77.0) + 11.3);  // two bays are one shop
-		vec3 paint = mix(mix(srgb_to_linear(vec3(0.20, 0.42, 0.40)), srgb_to_linear(vec3(0.58, 0.22, 0.19)), step(0.25, dye)),
-				mix(srgb_to_linear(vec3(0.78, 0.60, 0.28)), srgb_to_linear(vec3(0.24, 0.33, 0.47)), step(0.72, dye)), step(0.5, dye));
-		paint = mix(paint, srgb_to_linear(vec3(0.88, 0.84, 0.74)), step(0.86, dye));
+		vec3 paint = mix(mix(srgb_to_linear(vec3(0.17, 0.27, 0.25)), srgb_to_linear(vec3(0.52, 0.20, 0.17)), step(0.36, dye)),
+				mix(srgb_to_linear(vec3(0.44, 0.32, 0.21)), srgb_to_linear(vec3(0.22, 0.28, 0.37)), step(0.66, dye)), step(0.5, dye));
+		paint = mix(paint, srgb_to_linear(vec3(0.84, 0.80, 0.71)), step(0.8, dye));
 		float front = step(ax, 0.46 * sp);
 		ground = mix(ground, paint * mix(1.0, 1.25, step(g - 0.66, h)), front * step(h, g - 0.16));
 		float board = front * step(g - 0.62, h) * step(h, g - 0.2);

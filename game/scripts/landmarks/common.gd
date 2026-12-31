@@ -270,7 +270,51 @@ func _ground_under(poly: PackedVector2Array) -> float:
 	var g := INF
 	for q in poly:
 		g = minf(g, map.terrain_height(q.x, q.y))
-	return g if g < INF else 0.0
+	if g == INF:
+		return 0.0
+	if stand_sites().has(str(_r2.get("site", ""))):
+		var lift := _stand_lift(poly, Vector2.ZERO, g)
+		if lift > 0.0:
+			_plinths.append([poly, g, g + lift])
+		return g + lift
+	return g
+
+
+## The hand-built sites that stand on their pavement instead of the lowest corner of their outline ({key: true},
+## game/data/stand_sites.json, chosen by tools/pick_stand_sites.py from what check_entrances.gd measures): on a slope
+## their ground floor lay in the ground (2026-12-31). The outlines of the site being built that were raised wait in
+## `_plinths` ([outline, lowest ground, new level]) for `_build_plinths`, which closes the low side under them.
+static var _stand_sites: Dictionary = {}
+static var _stand_read := false
+var _plinths: Array = []
+
+
+static func stand_sites() -> Dictionary:
+	if not _stand_read:
+		_stand_read = true
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/stand_sites.json"))
+		if parsed is Dictionary:
+			for key: String in parsed["sites"]:
+				_stand_sites[key] = true
+	return _stand_sites
+
+
+## A stone foot under every raised outline of the site just built, a hand's breadth inside its walls.
+func _build_plinths() -> void:
+	var done := {}
+	for p: Array in _plinths:
+		var poly: PackedVector2Array = p[0]
+		if poly.size() < 3 or done.has(poly[0]):
+			continue
+		done[poly[0]] = true
+		var foot := Geometry2D.offset_polygon(poly, -0.08)
+		if foot.size() == 1:
+			_mode = M_STONE
+			_prism(kit_ccw(foot[0]), float(p[1]) - 0.8, float(p[2]) + 0.02, STAND_STONE, STAND_STONE)
+	_plinths.clear()
+
+
+const STAND_STONE := Color("#8d8a84")
 
 
 ## The least a house has to stand under its pavement before it is lifted (m), and the most it may be.
@@ -282,7 +326,7 @@ const STAND_MOST := 5.0
 ## that 85 % of the line's length is at or under, as map_builder.gd `_pavement_levels` has it for the plain
 ## houses. `out` is the side the street is on; without it `line` is a whole outline and its outside counts. 0 where the two agree, and
 ## where they differ by more than a storey and a half (a house over a cutting).
-func _stand_lift(line: PackedVector2Array, out := Vector2.ZERO) -> float:
+func _stand_lift(line: PackedVector2Array, out := Vector2.ZERO, low := _g) -> float:
 	var samples: Array[Vector2] = []
 	var total := 0.0
 	var ring := out == Vector2.ZERO
@@ -306,7 +350,7 @@ func _stand_lift(line: PackedVector2Array, out := Vector2.ZERO) -> float:
 	for q in samples:
 		sum += q.y
 		if sum >= total * 0.85:
-			var lift := q.x - _g
+			var lift := q.x - low
 			return lift if lift >= STAND_LEAST and lift <= STAND_MOST else 0.0
 	return 0.0
 

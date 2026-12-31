@@ -13980,6 +13980,11 @@ func _build_buildings(st, keep: Array, marks) -> void:
 			var face := OsmWall.new(a, b, n, p0.y, p2.y, base_col, wall, u0, u2, wall_style - Vector2(0.0, level - ground))
 			if not roles.is_empty():
 				face.uv2.x = FacadeKit.district_wall_style(int(roles[i]), face.uv2.x)
+			var bay := HouseTypes.bay_width(face.uv2.x)
+			if bay > 0.0:
+				var fit := _bay_fit(run, length, bay)
+				face.uv_lo.x = fit.x
+				face.uv_hi.x = fit.x + length * fit.y
 			walls.append(face)
 			run += length
 			if mh < 2.0 and not _open_wall((a + b) * 0.5, open):
@@ -14246,8 +14251,8 @@ func _osm_wall_piece(st, w: OsmWall, length: float, s0: float, s1: float, y0: fl
 	var t1 := (y1 - w.lo) / maxf(w.hi - w.lo, 0.001)
 	var c0 := w.base_col if y0 == w.lo else w.base_col.lerp(w.col, t0)
 	var c1 := w.col if y1 == w.hi else w.base_col.lerp(w.col, t1)
-	var ua := w.uv_lo.x if s0 == 0.0 else w.uv_lo.x + s0
-	var ub := w.uv_hi.x if s1 == length else w.uv_lo.x + s1
+	var ua := lerpf(w.uv_lo.x, w.uv_hi.x, s0 / length)
+	var ub := lerpf(w.uv_lo.x, w.uv_hi.x, s1 / length)
 	var v0 := w.uv_lo.y if y0 == w.lo else lerpf(w.uv_lo.y, w.uv_hi.y, t0)
 	var v1 := w.uv_hi.y if y1 == w.hi else lerpf(w.uv_lo.y, w.uv_hi.y, t1)
 	var p0 := Vector3(qa.x, y0, qa.y)
@@ -14877,7 +14882,70 @@ func _stand_lod2(pos: PackedVector3Array, nrm: PackedVector3Array, uv: PackedVec
 			for k in range(t, t + 3):
 				uv[k] = Vector2(uv[k].x - floorf(left), pos[k].y - level)
 				uv2[k].y += line - level
+		uv = _fit_lod2_bays(pos, nrm, uv, uv2, dropped, run)
 	return [uv, uv2]
+
+
+## Whole windows on every wall (2026-12-31): the window axes ran on from wherever the bake's UV.x stood, so walls
+## began and ended with a sliver of a window at the corner. Each flat stretch of a building's wall gets a whole number of
+## axes, set in its middle (`_bay_fit`).
+func _fit_lod2_bays(pos: PackedVector3Array, nrm: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array,
+		dropped: PackedByteArray, run: Vector2i) -> PackedVector2Array:
+	var planes: Array = []  # [normal, a point on it, UV2.x, triangles, their spans along it]
+	for t in range(run.x, run.y, 3):
+		if dropped[t / 3] or uv[t].x < 0.0 and uv[t].y < -0.5 or absf(nrm[t].y) > 0.2:
+			continue
+		var n := Vector2(nrm[t].x, nrm[t].z).normalized()
+		var at := Vector2(pos[t].x, pos[t].z)
+		var plane: Array = []
+		for q: Array in planes:
+			if n.dot(q[0]) > 0.9995 and absf((at - (q[1] as Vector2)).dot(q[0])) < 0.12 and is_equal_approx(uv2[t].x, q[2]):
+				plane = q
+				break
+		if plane.is_empty():
+			plane = [n, at, uv2[t].x, [], []]
+			planes.append(plane)
+		var tangent := Vector2(-(plane[0] as Vector2).y, (plane[0] as Vector2).x)
+		var span := Vector2(INF, -INF)
+		for k in range(t, t + 3):
+			var s := (Vector2(pos[k].x, pos[k].z) - (plane[1] as Vector2)).dot(tangent)
+			span = Vector2(minf(span.x, s), maxf(span.y, s))
+		(plane[3] as Array).append(t)
+		(plane[4] as Array).append(span)
+	for plane: Array in planes:
+		var bay := HouseTypes.bay_width(plane[2])
+		if bay <= 0.0:
+			continue
+		var spans: Array = (plane[4] as Array).duplicate()
+		spans.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+		var walls: Array[Vector2] = []
+		for span: Vector2 in spans:
+			if walls.is_empty() or span.x > walls[-1].y + 0.3:
+				walls.append(span)
+			else:
+				walls[-1].y = maxf(walls[-1].y, span.y)
+		var tangent := Vector2(-(plane[0] as Vector2).y, (plane[0] as Vector2).x)
+		var tris: Array = plane[3]
+		for i in tris.size():
+			var span: Vector2 = plane[4][i]
+			for wall in walls:
+				if span.x < wall.x or span.y > wall.y:
+					continue
+				var fit := _bay_fit(absf(wall.x) + absf((plane[1] as Vector2).dot(tangent)), wall.y - wall.x, bay)
+				for k in range(int(tris[i]), int(tris[i]) + 3):
+					var s := (Vector2(pos[k].x, pos[k].z) - (plane[1] as Vector2)).dot(tangent)
+					uv[k].x = fit.x + (s - wall.x) * fit.y
+				break
+	return uv
+
+
+## Where a wall of `length` metres starts in the shader's UV.x, and the UV.x a metre of it takes: a whole number of
+## window axes `bay` wide with its middle on the wall's middle, never stretched by more than a fifth. `seat` picks which
+## axes they are (their doors, shops and lit rooms), so neighbours differ. A wall too narrow for an axis stays blank.
+static func _bay_fit(seat: float, length: float, bay: float) -> Vector2:
+	var count := floorf(length / bay + 0.35)
+	var scale := clampf(count * bay / length, 0.85, 1.2) if count > 0.0 else 1.0
+	return Vector2((floorf(fposmod(seat, 900.0) / bay) + 1.0) * bay - (length * scale - count * bay) * 0.5, scale)
 
 
 const FOOT_REACH := 3.5   # m: a wall that starts this low stands on the ground (UV.y of its foot)
@@ -18528,7 +18596,7 @@ func _build_props() -> void:
 ## Where the map's tree trunks and lamps stand, by cells of 8 m, for `_post_in_car`.
 func _posts_by_cell() -> Dictionary:
 	var out := {}
-	for source: Array in [[data.get("trees3d", []), 6], [data.get("lamps", []), 2]]:
+	for source: Array in [[data.get("trees3d", []), 6], [data.get("lamps", []), 2], [Array(_extra_lamps), 3]]:
 		var rows: Array = source[0]
 		for i in range(0, rows.size() - 1, int(source[1])):
 			var p := Vector2(rows[i], rows[i + 1])

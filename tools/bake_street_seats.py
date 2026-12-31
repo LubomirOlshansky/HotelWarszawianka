@@ -18,10 +18,12 @@ import json
 import math
 import os
 import re
+import struct
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP = os.path.join(ROOT, "game/map/centrum.json")
+LIGHTS = os.path.join(ROOT, "game/map/lights.bin")
 TAMKA = os.path.join(ROOT, "game/scripts/tamka.gd")
 DETAILS = os.path.join(ROOT, "game/data/street_details.json")
 OUT = {"cars": os.path.join(ROOT, "game/data/street_cars.json"),
@@ -44,9 +46,20 @@ CAR_IN = 1.15              # a parked car's middle behind the kerb (it is 1.8 m 
 CAR_WALK = 3.5             # a pavement this wide holds a car and leaves 1.4 m
 CAR_APART = 5.4
 CAR_FULL = 0.78            # share of the free places taken
+CAR_BAY = 2.0              # m more kept from bays that stand across the street, for the way out
+CAR_ZEBRA = 4.0            # m kept from the edge of a zebra
 CAR_CORNER = 5.0           # m kept from the edge of every other street
 CLEAR = {"trees3d": (6, 1.5), "lamps": (2, 1.5), "signals": (3, 1.5), "benches": (3, 2.5), "bins": (3, 1.2),
          "bikes": (3, 2.5), "columns": (3, 2.0), "shelters": (3, 6.0), "parked": (4, 2.4), "tram_halts": (2, 10.0)}
+
+
+def street_lamps():
+    """The lamps tools/bake_lights.py adds between the map's own ([x, z, yaw] after the light map in lights.bin)."""
+    with open(LIGHTS, "rb") as f:
+        w, h = struct.unpack("<II", f.read(8))
+        f.seek(20 + w * h * 2)
+        n = struct.unpack("<I", f.read(4))[0]
+        return struct.unpack("<%df" % (n * 3), f.read(n * 12))
 
 
 def noise(x, z, k):
@@ -61,10 +74,11 @@ class Grid:
         self.cells = {}
 
     def add(self, a, b, keep, tag):
+        reach = keep + 2.5  # the most a question adds to it
         x0, x1 = sorted((a[0], b[0]))
         z0, z1 = sorted((a[1], b[1]))
-        for i in range(int((x0 - keep) // CELL), int((x1 + keep) // CELL) + 1):
-            for j in range(int((z0 - keep) // CELL), int((z1 + keep) // CELL) + 1):
+        for i in range(int((x0 - reach) // CELL), int((x1 + reach) // CELL) + 1):
+            for j in range(int((z0 - reach) // CELL), int((z1 + reach) // CELL) + 1):
                 self.cells.setdefault((i, j), []).append((a, b, keep, tag))
 
     def line(self, p, keep, tag, closed=False):
@@ -77,6 +91,13 @@ class Grid:
     def hit(self, x, z, more=0.0, skip=None):
         for a, b, keep, tag in self.cells.get((int(x // CELL), int(z // CELL)), ()):
             if tag != skip and gap(x, z, a, b) < keep + more:
+                return tag
+        return None
+
+    def near(self, x, z, kind, more=0.0):
+        """The tag of the first thing of this kind that is too near, or None."""
+        for a, b, keep, tag in self.cells.get((int(x // CELL), int(z // CELL)), ()):
+            if tag.startswith(kind) and gap(x, z, a, b) < keep + more:
                 return tag
         return None
 
@@ -110,6 +131,9 @@ def keep_out(m):
         v = m[key]
         for i in range(0, len(v) - n + 1, n):
             g.add((v[i], v[i + 1]), (v[i], v[i + 1]), keep, key)
+    v = street_lamps()
+    for i in range(0, len(v), 3):
+        g.add((v[i], v[i + 1]), (v[i], v[i + 1]), 1.5, "lamps")
     for d in m["kerb_drops"]:
         g.add((d["x"], d["z"]), (d["x"], d["z"]), 3.0, "kerb_drop")
     for v in m["garages"]:
@@ -151,6 +175,13 @@ def car_keep_out(m):
     for p in m["paths"]:
         if p["k"] == "foot":
             g.line(p["p"], max(1.2, p["w"] / 2.0 + 0.5), "walk")
+        elif p["k"] == "zebra":
+            g.line(p["p"], p["w"] / 2.0 + CAR_ZEBRA, "zebra")
+    # The map's own parked cars as boxes: a row that stands across the street also keeps the way out of its bays.
+    v = m["parked"]
+    for i in range(0, len(v) - 3, 4):
+        fx, fz = math.sin(v[i + 2]), math.cos(v[i + 2])
+        g.add((v[i] - fx * 1.6, v[i + 1] - fz * 1.6), (v[i] + fx * 1.6, v[i + 1] + fz * 1.6), 1.5, "parked %.3f" % v[i + 2])
     return g
 
 
@@ -168,8 +199,19 @@ def posted():
 def car_fits(keep, also, x, z, yaw, street, more=0.3):
     """Whether a car's box (its middle, nose and tail) is clear; `street` is the one it stands on."""
     fx, fz = math.sin(yaw), math.cos(yaw)
-    return all(keep.hit(x + fx * t, z + fz * t, more) is None and also.hit(x + fx * t, z + fz * t, 0.0, street) is None
-               for t in (-1.7, 0.0, 1.7))
+    if not all(keep.hit(x + fx * t, z + fz * t, more) is None and also.hit(x + fx * t, z + fz * t, 0.0, street) is None
+               for t in (-1.7, 0.0, 1.7)):
+        return False
+    # Its four corners too: off the line people walk on, and off a row that stands across the street.
+    for a in (-2.2, 2.2):
+        for b in (-0.9, 0.9):
+            px, pz = x + fx * a + fz * b, z + fz * a - fx * b
+            if also.near(px, pz, "walk", -0.3) or also.near(px, pz, "zebra") or also.near(px, pz, "parked"):
+                return False
+            row = also.near(px, pz, "parked", CAR_BAY)
+            if row and abs(math.sin(float(row[7:]) - yaw)) > 0.4:
+                return False
+    return True
 
 
 def edges(m):

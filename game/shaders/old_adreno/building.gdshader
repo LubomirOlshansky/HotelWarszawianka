@@ -400,9 +400,9 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	float gbar = (1.0 - door_bay) * back * clamp((0.05 - gedge) * soft + 0.5, 0.0, 1.0) * clamp(0.08 * soft, 0.0, 1.0);
 	vec3 window_col = mix(col * 0.45, srgb_to_linear(vec3(0.2, 0.24, 0.28)), 0.75);
 	float dye = hash12(vec2(floor(bay * 0.5), s * 77.0) + 11.3);  // two bays are one shop
-	vec3 paint = mix(mix(vec3(0.033, 0.147, 0.133), vec3(0.296, 0.040, 0.030), step(0.25, dye)),
-			mix(vec3(0.571, 0.319, 0.064), vec3(0.047, 0.089, 0.188), step(0.72, dye)), step(0.5, dye));
-	paint = mix(paint, vec3(0.75, 0.67, 0.51), step(0.86, dye));
+	vec3 paint = mix(mix(vec3(0.025, 0.059, 0.051), vec3(0.233, 0.033, 0.025), step(0.36, dye)),
+			mix(vec3(0.163, 0.084, 0.036), vec3(0.040, 0.064, 0.113), step(0.66, dye)), step(0.5, dye));
+	paint = mix(paint, vec3(0.674, 0.604, 0.462), step(0.8, dye));
 	vec3 door_col = mix(vec3(0.073, 0.027, 0.013), vec3(0.018, 0.059, 0.040), step(0.4, fract(s * 6.3))) * (1.0 - 0.45 * step(abs(in_g.x), 0.025));
 	vec3 ground = mix(col, col * 0.84, pd.x * step(fract(h / 0.42), 0.12));                    // rustication
 	ground = mix(ground, ground * 0.8, step(h, 0.45));                                        // the plinth
