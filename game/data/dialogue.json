@@ -3504,9 +3504,9 @@
     ["Sprawdzam torbę. Aplikacja pyta, czy jestem w drodze.", "Checking the bag. The app asks if I'm on my way.", {"only": "bump"}]
   ],
   "bench_folk": [
-    ["To jest ławka, nie parking!", "It's a bench, not a car park!", {"only": "run"}],
-    ["Rezerwowałem do piętnastej!", "I had this booked until three!", {"only": "run"}],
-    ["Siadłem na chwilę! Na chwilę!", "I sat for a second! A second!", {"only": "run"}],
+    ["To jest ławka, nie parking!", "It's a bench, not a garage!", {"only": "run"}],
+    ["Rezerwowałem do piętnastej!", "I'd booked it until three!", {"only": "run"}],
+    ["Siadłem tylko na chwilę!", "I only sat for a second!", {"only": "run"}],
     ["Moje gołębie to widziały!", "My pigeons saw everything!", {"only": "run"}],
     ["Lekarz kazał mi siedzieć!", "My doctor told me to sit!", {"only": "run"}],
     ["Najpierw gołębie, teraz to!", "First the pigeons, now this!", {"only": "run"}],

@@ -178,6 +178,21 @@ func _check_benches() -> void:
 				_expect(p.act == BenchFolk.Do.SIT and p.pos.is_equal_approx(p.home) and not b.fled, "run %d: somebody isn't back on the bench 13 s after the car left" % run)
 	_expect(closest > 0.9, "a car driven over a bench passes %.2f m from somebody's middle (want 0.9: its own side)" % closest)
 	_expect(f.flights >= 72, "%d benches emptied in 72 runs" % f.flights)
+	# Whoever ran gets a word in once they have looked back and the car has stopped, not before.
+	var talk := Voice.new()
+	f.dialogue = talk
+	var first: BenchFolk.Bench = f.benches.values()[0]
+	for k in 150:
+		car[0] = first.at + Vector3(minf(-20.0 + k * 0.5, -4.0), 0.0, 0.0)
+		car[1] = 54.0 if k < 32 else 0.0
+		talk.mute = k < 32
+		f.step(DT)
+	_expect(talk.said == ["run"], "a car stopped at a bench hears %s (want one line, tag run)" % [talk.said])
+	f.dialogue = null
+	talk.free()
+	car[0] = Vector3(500.0, 0.0, 0.0)
+	for k in 500:
+		f.step(DT)
 	var before := f.flights
 	var one: BenchFolk.Bench = f.benches.values()[0]
 	f.benches = {one.key: one}
@@ -189,6 +204,17 @@ func _check_benches() -> void:
 	print("  benches: %d people, closest pass %.2f m, %d flights" % [people, closest, f.flights])
 	f.queue_free()
 	row.queue_free()
+
+
+## A dialogue.gd that takes every line but while `mute`.
+class Voice extends Node:
+	var mute := false
+	var said: Array[String] = []
+	func say_reaction(_anchor: Callable, _who: String, _group: String, tag: String, _s: float, _c: Color, _h: float) -> Array:
+		if mute:
+			return []
+		said.append(tag)
+		return ["x"]
 
 
 var _rejections := 0

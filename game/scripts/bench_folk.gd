@@ -19,10 +19,14 @@ const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const MAX := 40
 const REACH := 120.0
 ## The benches are looked through again after this long (s) or this far (m).
-const SCAN := 0.6
+const SCAN := 1.0
 const SCAN_MOVE := 12.0
 ## A bench that starts or stops being drawn does so out of the picture, or this far away (m).
 const POP := 95.0
+## A node's places worked out once for the world (`_places`), kept in its meta: x, y, z, yaw each.
+const WORLD := &"seats_world"
+## Nobody gets further from their bench than this (m; the culling box).
+const STRAY := 14.0
 ## Seats along a bench (m from its middle), by how many sit there.
 const PLACES := [[0.0], [-0.42, 0.42], [-0.58, 0.0, 0.58]]
 ## The figure's hips sit this far in front of the backrest's side of the seat (m).
@@ -59,6 +63,10 @@ const PACE := 1.35
 const STAGGER := 0.12
 ## A bench speaks at most this often (s).
 const TALK_GAP := 9.0
+## Those who look back try to get a word in this often (s), with the car this near (m): dialogue.gd turns them down
+## while it drives fast, and takes the line once it slows or stops.
+const TALK_TRY := 0.5
+const TALK_NEAR := 40.0
 
 const TROUSERS := [0.05, 0.3, 0.45]
 const COATS := ["#c8452f", "#2f6fb5", "#e0b23a", "#3b8f5a", "#efe9dc", "#7a4fa8", "#d9708f", "#34363b", "#c96b2c", "#4f9dbd", "#8f2f3c", "#8b7a5a"]
@@ -72,6 +80,8 @@ class Bench extends RefCounted:
 	var folk: Array[Sitter] = []
 	var fled := false
 	var passed := false
+	## Somebody of this flight has had their say.
+	var spoke := false
 
 
 class Sitter extends RefCounted:
@@ -87,6 +97,8 @@ class Sitter extends RefCounted:
 	## actor.gdshader's number for the trousers and the look.
 	var dress := 0.0
 	var size := 1.0
+	## Their instance in the MultiMesh, -1 undrawn.
+	var slot := -1
 
 
 var map: Node3D
@@ -115,7 +127,9 @@ var _scan_at := Vector2.INF
 var _talk_t := 0.0
 var _car := Vector3.INF
 var _vel := Vector2.ZERO
+## Somebody came or went: all are written anew. Somebody moved: only theirs.
 var _dirty := false
+var _moved := false
 
 static var _mesh: ArrayMesh
 
@@ -209,8 +223,14 @@ func step(dt: float) -> void:
 		for p in b.folk:
 			if p.act != Do.SIT:
 				_move(b, p, dt)
+				if p.slot >= 0:
+					_write(p)
+					_moved = true
 	if _dirty:
 		_draw_all()
+	elif _moved:
+		InstanceBuffers.send(_mm.get_rid(), _buf)
+	_moved = false
 
 
 # --- who sits where ------------------------------------------------------------------------
@@ -235,27 +255,43 @@ func _scan(eye: Vector2) -> void:
 		return
 	var found: Array = []
 	for n: Node in get_tree().get_nodes_in_group(MapBuilder.SEATS):
-		var list: PackedFloat32Array = n.get_meta(MapBuilder.SEATS, PackedFloat32Array())
-		var node := n as Node3D
-		if node == null or list.is_empty():
-			continue
-		var x := node.global_transform
-		var turn := x.basis.get_euler().y
-		for i in range(0, list.size() - 3, 4):
-			var at := x * Vector3(list[i], list[i + 1], list[i + 2])
-			var far := Vector2(at.x, at.z).distance_to(eye)
-			if far > REACH:
+		var list := _places(n as Node3D)
+		for i in range(0, list.size(), 4):
+			var dx := list[i] - eye.x
+			var dz := list[i + 2] - eye.y
+			if absf(dx) > REACH or absf(dz) > REACH:
 				continue
-			var key := Vector2i(roundi(at.x * 2.0), roundi(at.z * 2.0))
+			var key := Vector2i(roundi(list[i] * 2.0), roundi(list[i + 2] * 2.0))
+			if benches.has(key):
+				continue
 			var many := seated(key, share)
-			if many > 0 and not benches.has(key) and _unseen(at, far):
-				found.append([far, key, at, list[i + 3] + turn, many])
+			var far := sqrt(dx * dx + dz * dz)
+			var at := Vector3(list[i], list[i + 1], list[i + 2])
+			if many > 0 and far < REACH and _unseen(at, far):
+				found.append([far, key, at, list[i + 3], many])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for f: Array in found:
 		if used + int(f[4]) > cap:
 			break
 		_seat(f[1], f[2], f[3], f[4])
 		used += int(f[4])
+
+
+## The places of a node of SEATS in the world.
+static func _places(node: Node3D) -> PackedFloat32Array:
+	if node == null:
+		return PackedFloat32Array()
+	if node.has_meta(WORLD):
+		return node.get_meta(WORLD)
+	var list: PackedFloat32Array = node.get_meta(MapBuilder.SEATS, PackedFloat32Array())
+	var out := PackedFloat32Array()
+	var x := node.global_transform
+	var turn := x.basis.get_euler().y
+	for i in range(0, list.size() - 3, 4):
+		var at := x * Vector3(list[i], list[i + 1], list[i + 2])
+		out.append_array([at.x, at.y, at.z, list[i + 3] + turn])
+	node.set_meta(WORLD, out)
+	return out
 
 
 func _unseen(at: Vector3, far: float) -> bool:
@@ -308,7 +344,7 @@ func _watch(b: Bench) -> void:
 		for i in b.folk.size():
 			b.folk[i].act = Do.HOP
 			b.folk[i].t = -0.07 * i
-		_talk(b, "pass")
+		_talk(b, b.folk[0], "pass")
 	elif far > 25.0:
 		b.passed = false
 
@@ -336,7 +372,7 @@ func _flee(b: Bench, fwd: Vector2) -> void:
 		return p.pos.distance_squared_to(_car) < q.pos.distance_squared_to(_car))
 	for i in order.size():
 		_send(order[i], _way_out((order[i] as Sitter).pos, fwd, i), STAGGER * i)
-	_talk(b, "run")
+	b.spoke = false
 
 
 func _send(p: Sitter, to: Vector3, wait: float) -> void:
@@ -403,13 +439,14 @@ func _open(a: Vector3, b: Vector3) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
-func _talk(b: Bench, tag: String) -> void:
-	if _talk_t > 0.0 or dialogue == null or b.folk.is_empty():
+func _talk(b: Bench, who: Sitter, tag: String) -> void:
+	if _talk_t > 0.0 or dialogue == null:
 		return
-	var who := b.folk[0]
+	_talk_t = TALK_TRY
 	var anchor := func() -> Vector3: return who.pos + Vector3(0, 2.0, 0)
 	if not (dialogue.say_reaction(anchor, "", "bench_folk", tag, 3.0, Color("#f2efe8"), 2.0) as Array).is_empty():
 		_talk_t = TALK_GAP
+		b.spoke = true
 		lines += 1
 
 
@@ -417,7 +454,6 @@ func _talk(b: Bench, tag: String) -> void:
 
 func _move(b: Bench, p: Sitter, dt: float) -> void:
 	p.t += dt
-	_dirty = true
 	if p.t < 0.0:
 		return
 	var way := Vector2(p.to.x - p.from.x, p.to.z - p.from.z)
@@ -440,6 +476,8 @@ func _move(b: Bench, p: Sitter, dt: float) -> void:
 		Do.LOOK:
 			if _car.is_finite():
 				p.yaw = lerp_angle(p.yaw, atan2(p.pos.x - _car.x, p.pos.z - _car.z), minf(1.0, dt * 8.0))
+			if not b.spoke and p.t > 0.4 and _car.is_finite() and p.pos.distance_squared_to(_car) < TALK_NEAR * TALK_NEAR:
+				_talk(b, p, "run")
 			if p.t > STARE and _all_clear(b):
 				p.act = Do.BACK
 		Do.BACK:
@@ -487,25 +525,31 @@ func _draw_all() -> void:
 	var box := AABB()
 	for b: Bench in benches.values():
 		for p in b.folk:
-			if n >= MAX:
-				break
-			var look := pose(p)
-			var bas := (Basis(Vector3.UP, p.yaw) * Basis(Vector3.RIGHT, -float(look[2]))).scaled(Vector3.ONE * p.size)
-			var i := n * 16
-			for r in 3:
-				_buf[i + r * 4] = bas.x[r]
-				_buf[i + r * 4 + 1] = bas.y[r]
-				_buf[i + r * 4 + 2] = bas.z[r]
-				_buf[i + r * 4 + 3] = p.pos[r]
-			_buf[i + 7] += float(look[1])
-			_buf[i + 12] = p.shirt.r
-			_buf[i + 13] = p.shirt.g
-			_buf[i + 14] = p.shirt.b
-			_buf[i + 15] = p.dress + (0.0 if look[3] else 4.0 + float(look[0]))
-			box = AABB(p.pos, Vector3.ZERO) if n == 0 else box.expand(p.pos)
+			p.slot = n if n < MAX else -1
+			if p.slot < 0:
+				continue
+			_write(p)
+			box = AABB(p.home, Vector3.ZERO) if n == 0 else box.expand(p.home)
 			n += 1
 	if n > 0:
 		InstanceBuffers.send(_mm.get_rid(), _buf)
-		_mm.custom_aabb = box.grow(3.0)
+		_mm.custom_aabb = box.grow(STRAY)
 	_mm.visible_instance_count = n
 	_mmi.visible = n > 0
+
+
+## Somebody's instance in the buffer.
+func _write(p: Sitter) -> void:
+	var look := pose(p)
+	var bas := (Basis(Vector3.UP, p.yaw) * Basis(Vector3.RIGHT, -float(look[2]))).scaled(Vector3.ONE * p.size)
+	var i := p.slot * 16
+	for r in 3:
+		_buf[i + r * 4] = bas.x[r]
+		_buf[i + r * 4 + 1] = bas.y[r]
+		_buf[i + r * 4 + 2] = bas.z[r]
+		_buf[i + r * 4 + 3] = p.pos[r]
+	_buf[i + 7] += float(look[1])
+	_buf[i + 12] = p.shirt.r
+	_buf[i + 13] = p.shirt.g
+	_buf[i + 14] = p.shirt.b
+	_buf[i + 15] = p.dress + (0.0 if look[3] else 4.0 + float(look[0]))
