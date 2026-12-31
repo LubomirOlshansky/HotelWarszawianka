@@ -37,6 +37,7 @@ const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Thermal := preload("res://scripts/thermal.gd")
 const DriveControls := preload("res://scripts/drive_controls.gd")
 const LaunchMark := preload("res://scripts/launch_mark.gd")
+const PixelScene := preload("res://scripts/pixel_scene.gd")
 const Launch := preload("res://scripts/launch_record.gd")
 const ExitReason := preload("res://scripts/exit_reason.gd")
 
@@ -123,6 +124,9 @@ const EVENTS := {
 	## opening), start or drive, the big card's mission `id` (its QUESTS row) and `slot`, why it was offered
 	## (near, other, untried). The number to watch: map openings followed by an activity_start within two minutes.
 	"play_now": {"how": TYPE_STRING, "id": TYPE_STRING, "slot": TYPE_STRING, "t_play_s": TYPE_INT},
+	## A pixel scene (pixel_scene.gd): `how` shown, skipped or done, and how long it was up (F, 2026-12-31: do new
+	## players watch who they are?).
+	"film": {"id": TYPE_STRING, "how": TYPE_STRING, "ms": TYPE_INT},
 	"hint": {"id": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT},
 	"session_start": {"fresh_save": TYPE_BOOL, "resumed": TYPE_BOOL, "zl": TYPE_INT, "load_ms": TYPE_INT,
 			"title_ms": TYPE_INT, "quality": TYPE_STRING, "crashed_before": TYPE_BOOL},
@@ -824,6 +828,11 @@ func _on_dismissed(title: Object) -> void:
 	_stage("title_dismissed", title.dismissed_ms)
 
 
+## A pixel scene went up or ended (pixel_scene.gd `report`).
+func film(id: String, how: String, ms: int) -> void:
+	track("film", {"id": id, "how": how, "ms": ms})
+
+
 ## Both playing the opening through and skipping it return control here.
 func opening_ended() -> void:
 	if not _opening_pending:
@@ -905,6 +914,7 @@ func begin(resumed := false, opening := false) -> void:
 		_opening_pending = opening
 	_begun = true
 	_ended = false
+	PixelScene.report = film
 	_km = 0.0
 	_fly_s = 0.0
 	_runs = 0

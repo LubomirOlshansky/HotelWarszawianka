@@ -942,7 +942,7 @@ class TestStories extends "res://scripts/story_quests.gd":
 
 
 ## Bartek can ring without a charger and a road graph in the phone fixture.
-class TestTow extends Main.EvTow:
+class TestTow extends "res://scripts/ev_tow.gd":
 	func story_ready() -> bool:
 		return true
 
