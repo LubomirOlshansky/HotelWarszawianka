@@ -5,6 +5,7 @@
 - Side streets are lined with parked cars, on the pavement by the kerb.
 - New benches on pavements that stood empty.
 - Wire fences look like wire mesh up close.
+- At night stop platforms, low walls and railings catch the street lamps, and far lamps are small points, not pale balls in the sky.
 - Zebras, cycle lanes and lane markings are whole from behind the car.
 - Lane arrows look like the real ones, with solid heads.
 - Bus stop platforms no longer lie over the road, and no pale cracks run across the asphalt at bends.
