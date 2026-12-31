@@ -54,6 +54,11 @@ vec2 wipe(vec2 p, vec4 blade, vec3 angles, float width, float pixel) {
 	float contact = step(0.0, radial) * step(x - h, 1.0) * step(0.0, x + h);
 	float across = (band - abs(phi - angles.z)) * r;
 	float rubber = smoothstep(-pixel, pixel, min(radial, across));
+	// The arm: thick at the pivot, beside the rubber, meeting it past the middle. Looks only, it wipes nothing.
+	float reach = r / (blade.w * 0.66);
+	float side = (phi - angles.z) * r - 0.024 * (1.0 - reach);
+	float arm = min(mix(0.013, 0.007, reach) - abs(side), blade.w * 0.66 - r);
+	rubber = max(rubber, smoothstep(-pixel, pixel, arm) * step(abs(phi - angles.z), 1.5));
 	return vec2(mix(-1000000.0, last, contact), rubber);
 }
 
@@ -108,7 +113,7 @@ void fragment() {
 		float water = smoothstep(0.04, rewet, max(0.0, rain.y - last));
 		vec2 shift = motion.xy * vec2(sign(UV.x), 1.0);
 		vec2 flow = normalize(motion.zw * vec2(sign(UV.x), 1.0) + vec2(0.0001, 0.0));
-		float density = mix(0.24, 0.62, rain.z);
+		float density = mix(0.32, 0.74, rain.z);
 #ifdef SIMPLE_GLASS
 		float sparse = float(blocks);
 		vec4 bead = drop(UV - shift * 0.28 * (1.0 - sparse), vec2(mix(0.034, 0.066, sparse)),
@@ -127,7 +132,7 @@ void fragment() {
 		float rim = smoothstep(0.30, 0.76, -bead.y);
 		vec3 water_colour = mix(vec3(0.42, 0.50, 0.58), vec3(0.05, 0.07, 0.09), rim);
 		water_colour = (water_colour + glint * vec3(0.40, 0.42, 0.44)) * mix(0.24, 1.0, daylight);
-		float water_alpha = bead.z * water * mix(0.12, 0.34, max(glint, rim));
+		float water_alpha = bead.z * water * mix(0.16, 0.46, max(glint, rim));
 #ifndef SIMPLE_GLASS
 		float pane_depth = FRAGCOORD.z;
 		vec2 depth_slope = vec2(dFdx(pane_depth), dFdy(pane_depth));
@@ -147,7 +152,7 @@ void fragment() {
 #endif
 		// Only the droplet tint and a faint damp band cover the graded scene.
 		// The screen copy supplies the lens difference, never the background.
-		water_alpha = max(water_alpha, fresh * 0.026) * rain.w;
+		water_alpha = max(water_alpha, fresh * 0.045) * rain.w;
 		float rubber = max(first.y, second.y) * rain.w * float(draw_blades);
 		vec3 rubber_colour = mix(vec3(0.082, 0.090, 0.105), vec3(0.023, 0.027, 0.035), smoothstep(0.3, 1.0, rubber)) * mix(0.12, 1.0, daylight);
 		float coverage = rubber + water_alpha * (1.0 - rubber);
