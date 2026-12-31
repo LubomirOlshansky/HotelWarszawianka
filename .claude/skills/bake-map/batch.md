@@ -35,7 +35,7 @@ Each of these found a real fault in the first two batches, or would have saved a
 ## 5. The full bake (about 20 min)
 
 `xvfb-run -a -s "-screen 0 1280x720x24" godot --path game --resolution 320x180 --script res://tools/bake_city.gd`, then
-`check_sector_weight.py`. Meanwhile, headless: `check_mesh_quality` in three parts, `check_sites`, `check_place_scripts`.
+`check_sector_weight.py`. The headless steps are `meshq1` through `meshq6`, `sites` and `placescripts`.
 Never `tools/verify.sh` during the bake without `NW_NO_SETUP=1`: it starts a second bake over the first.
 
 After the bake and before the push: `godot --headless --path game --script res://tools/check_walk.gd` (about 3 min, never with `--fixed-fps`). It reads fresh

@@ -5,7 +5,7 @@
 - PRs: #1394 (pipeline + Dobra); #1412 (Jagiellońska, cover probe) open
 - Area: map
 - Owner: game/data/street_fronts/SET.json, game/scripts/landmarks/fronts.gd, `_mf_site` (landmarks/common.gd), tools/front_set.py, the street-fronts skill
-- Guards: verify step `fronts` (check_fronts.gd: roofs close onto the walls; its COVER case, no plain house drawn inside a dressed one, comes with #1412); `sectorweight` and `check_solids` re-recorded per set
+- Guards: verify steps `fronts1` through `fronts3` (check_fronts.gd checks closed roofs and the COVER case from #1412 for plain houses inside dressed ones), plus `sectorweight` and `check_solids` re-recorded per set
 
 ## Context
 Half the road-visible walls in the centre were generic (2,975 buildings, ~104 km of frontage,
@@ -29,3 +29,4 @@ The Muranów A/B (zone shader against kit) shows a cheaper way for estates.
 
 ## History
 - 2026-12-06: #1394 merged; written (backfilled).
+- 2026-12-31: The guard runs in three CI parts. Part 1 runs the probe selftest.

@@ -417,6 +417,20 @@ static func done_tags(wallet: Object) -> PackedStringArray:
 		out.append("map")
 	if int(intro.get(KEY + "flown", 0)) == 1:
 		out.append("flown")
+	# The loading pictures (title.gd) each tell of one mission or activity: its questline id once
+	# played to the end, and the few that keep their record elsewhere. Read only.
+	# `load`, not preload: this script is compiled with the start, where every preload costs memory.
+	var book: GDScript = load("res://scripts/quest_book.gd")
+	for k: String in intro:
+		if k.begins_with(book.DONE_KEY):
+			out.append(book.line_id(k.trim_prefix(book.DONE_KEY)))
+	var keep: Dictionary = wallet.get("keep") if wallet.get("keep") is Dictionary else {}
+	for pair: Array in [["boar_rush", "boar_rush"], ["rally", "rally"], ["bus_tours", "bus_tour"], ["bokiem_final", "bokiem"]]:
+		if keep.has(pair[0]):
+			out.append(pair[1])
+	for k: Variant in keep:
+		if str(k).begins_with("chair_first_"):
+			out.append("chairs")
 	return out
 
 

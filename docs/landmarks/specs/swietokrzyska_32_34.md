@@ -2,7 +2,7 @@
 
 ## 1. Identity
 
-Świętokrzyska 32–34, north side of the avenue from Emilii Plater to Wallenberga, around (−1417, −57). The mapped address marker and the Wallenberga shop photo locate No. 32. The long fascia, alternating red-brown balcony runs and low shop return identify the block.
+Świętokrzyska 32–34, north side of the avenue from Emilii Plater to Wallenberga, around (−1417, −57). The mapped address marker and the Wallenberga shop photo locate No. 32. The alternating red-brown balcony runs, low shop return and green corner pharmacy identify the block.
 
 ## 2. Massing
 
@@ -17,8 +17,8 @@
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| South | Świętokrzyska | 0 | refs/h5408_yard_h12/street/map_1696680645503909.jpg | yes | 34 axes and seven residential rows in the orbit. Street photo shows two shop levels and dark awnings |
-| East | Wallenberga | 90 | refs/h5408_yard_h12/street/map_168918545659729.jpg | yes | Six glass bays turn onto Wallenberga. Upper windows are narrow and spaced apart |
+| South | Świętokrzyska | 0 | refs/sw3234/map_1696680645503909.jpg, refs/sw3234/map_2003956014326546.jpg | yes | 34 axes and seven residential rows in the orbit. Street photos show first-floor banners, dark storefronts and the restaurant terrace behind a fence |
+| East | Wallenberga | 90 | refs/sw3234/map_2107683863204123.jpg, refs/h5408_yard_h12/street/map_168918545659729.jpg | yes | Green pharmacy glazing turns onto Wallenberga with a blade sign. Upper windows are narrow and spaced apart |
 | West | Emilii Plater | 270 | none (shop return screened by the corner) | no | Plain upper windows, with glazing on the avenue edge of the base |
 | North | Church yard | 180 | none (only the north orbits show the internal face) | no | Plain panes and muted rose stair strips on the cool grey wall of the long yard face |
 
@@ -28,15 +28,15 @@ Flat blue-grey roof with little white stacks. Longer ducts at the east return an
 
 ## 5. Colour and material
 
-Buff housing wall #e8d6a6, ochre fascia #bd8e60, warm white frames and red-brown balcony panels.
+Buff housing wall #e8d6a6, ochre fascia #bd8e60, warm white frames and red-brown balcony panels. Pharmacy trim is green #186c4c, the salon banner is white, the sushi fascia is near black and the restaurant has green canvas and navy parasols.
 
 ## 6. Ground
 
-Collision follows the podium and the end return. Door and awning positions follow the pavement line without lettering.
+Collision follows the podium and the end return. Apteka Pod Grypą wraps eight metres of the avenue front and six metres of Wallenberga. Its avenue door is near the corner, with shelves in the display bays and a double-sided green cross four metres above the pavement. Immediately west are Akademia Grzywki with dark panes and a white first-floor banner, Sushi z Wisły under a black fascia and Mamma Mija with navy parasols (the real terrace has a low fence; it is left out, because a car went through it). The parasols reach three metres out from the façade on the shop side of the cycle track. The new thresholds sample the pavement at each door. The remainder of the podium keeps its existing shop bays.
 
 ## 7. Night and hours
 
-Night check: refs/h5408_yard_h12/street/map_165476906033214.jpg 2022-08-04
+Night check: refs/sw3234/map_1150175722198978.jpg 2022-08-04. A bright pharmacy corner and warmer shops are visible beyond the path.
 
 Family: residential grid, screens and shop glass
 
@@ -44,13 +44,15 @@ Profile: flats_warm
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
-| lobby | Shop units along the avenue and at Wallenberga | warm glass | shop hours with some late glass | kit_shopfront |
+| lobby | display glazing in the pharmacy, sushi shop and restaurant | warm glass | dusk to dawn | kit_display_window with M_PAVILION |
+| letters | pharmacy cross at the corner | green cross | dusk to dawn | M_LAMP |
+| lobby | other shop units on the avenue and at Wallenberga | existing shop glass | shop hours with some late glass | kit_shopfront |
 
 By day and in rain: The south catches sun across the cream panels. Deep balcony fronts and awnings shade the glass on wet days.
 
 ## 8. Detail level and budget
 
-L2. Triangle budget 5047, measured 4388. The 124 m frontage is a budget exception.
+L2. Triangle budget 5804, measured 5168. The 124 m frontage has an L2 budget exception. The increase of up to 15% covers the east-end glazing, signs and terrace on the same merged surface.
 
 ## 9. Parts
 
@@ -58,4 +60,5 @@ L2. Triangle budget 5047, measured 4388. The 124 m frontage is a budget exceptio
 | --- | --- | --- | --- | --- | --- |
 | upper | two-return bar | 124 m by about 20 m | above the podium | buff plaster | roof and balcony silhouette |
 | balconies | kit_balcony_run | 0.91 m projection | seven floors on the avenue | painted rails | broken runs |
-| shops | kit_shopfront | 25 units on the avenue | street level | glass and canvas | two-storey base |
+| shops | kit_shopfront, kit_display_window, kit_letters | 25 units on the avenue | street level | merged glass, stone and canvas | two-storey base |
+| terrace and cross | navy parasols and green blade sign | parasols to 3 m out, cross at 4 m high | east end | M_STONE and M_LAMP | corner shops |

@@ -10,9 +10,14 @@ The green `gate` and the audit stay as they are; this page comes on top.
 1. **A reviewer who didn't make it says PASS.** Agent `crooked-check` (about a minute, Sonnet), on the final pictures or clip.
    - Give it only the pictures: from Behind, by day **and** by night, whole screen, without "before", "after" or any other label, and a clip where something
      moves. Never say what changed. Both sides of the street, and the weakest place, not the best angle.
-   - Its table and the pictures go on the pull request under `## Crooked check`, with the sha they show. **No PASS, no merge.**
-   - FIX: every row marked 1 is fixed, or refuted with a closer picture. A fault that was there before counts: fix it, or give it
-     to its owner by name and say so in the row. Then a **new** reviewer looks again. After two rounds that still say FIX, ask the coordinator.
+   - Its table and the pictures go on the pull request under `## Crooked check`, with the sha they show. **No PASS, no merge** (what counts as one: below).
+   - The pictures come from the real game, not from a test rig: a rig's own faults cost a round.
+   - FIX: the reviewer doesn't know what is yours, so sort its rows marked 1 yourself, each with its proof:
+     **yours** (fix it) · **wrong** (a closer picture shows it) · **already on main** (a picture of main from the same spot and hour shows it too).
+     One that is already on main doesn't hold your pull request. It gets a file in `/mnt/project-files/work-review/crooked-on-main/` (its README has
+     the form: place, picture, owner, worst first), and its row on the pull request names that file.
+   - After a fix of yours a **new** reviewer looks. When no row 1 of yours is left, that counts as the PASS: merge on your own. Ask the
+     coordinator only when one of **yours** is still there after two rounds.
    - A big or doubtful one (a place, a film, a new look): Astra too, on our own pictures only.
 2. **It stands beside the best of its kind.** Lay it next to the example F accepted (table below) and let the reviewer of your kind of
    work (skill `critique`, section 1) answer: level or better, or weaker, and at which second or in which corner? Weaker is not shown to F and not merged.
@@ -27,7 +32,7 @@ The green `gate` and the audit stay as they are; this page comes on top.
 | **Streets, houses, shops, signs, trees, fences** | `entrances` (doors under the pavement), `fronts`, `ground`, `colliders`, `drive`, `stuckspots`; draw calls and phone time where they grow | the real street from the same spot; `docs/design/street-level-checklist.md`; accepted: the rebuilt reel places (Karowa, Plac Trzech Krzyży) |
 | **Cut scenes, drawn or 3D** | `pixelscenes`; the share of repeated pictures and the longest still (`review_tiles.py CLIP`) are **a hint, not a verdict** | the film at full speed, with sound, beside `cow_roof` and `cow_clip` (drawn, F's pick of 31 Dec) and `oskar_goal` (movement); then the weakest second by name |
 | **Gameplay, missions, driving** | its own check, `opening-drive` and `first10-run` for the first minutes, no camera jump (`camera`) | `play-tester` on the branch from the title, in the default view; what the player waits, drives and repeats, in seconds and metres |
-| **Story, jokes, lines** | `language`, `stories`, `callcards`; fits its card on the smallest phone | read aloud beside Kebabulo's first call; skill `warsaw-tone`; somebody who doesn't know the story says what is going on |
+| **Story, jokes, lines** | `language`, `stories`, `callcards`; fits its card on the smallest phone | read aloud beside Kebabulo's first call; skill `warsaw-tone`; somebody who doesn't know the story says what is going on, who is speaking, and whether everybody has one face and one name in all pictures |
 | **HUD, menus, cards** | `hud`, `settings` | the smallest and the largest phone, Polish and English, over a bright and a dark street |
 | **Cars, people, animals** | draw calls, `cabin`, `trafficbodies` | near, 10 m and 40 m from Behind, moving, day and night; feet and wheels on the ground |
 

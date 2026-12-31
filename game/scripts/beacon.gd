@@ -3,7 +3,8 @@ extends Node3D
 ## light on its edge that fades out at about a person's height (F, 2026-12-22, instead of the ring
 ## and the 170 m column; docs/research/2026-12-22-place-markers.md), and a tiny person (waving for
 ## help, or standing and waiting at the hospital). The far view is the edge arrow's, the route's and
-## the maps' job.
+## the maps' job. Behind the car and inside it the shader sinks the wall as the place comes near, so
+## that it doesn't stand in front of the door and the client.
 ##
 ## Every circle in the city is a `Circle`: the beacon's own, and the places a job shows while nothing
 ## runs (the kebab stands, the jar stations, the round-up's depots). One mesh and one shared material
@@ -88,8 +89,9 @@ class Circle:
 					LINE_SAFE if _safe else LINE, WALL_TALL if tall else WALL)
 
 	## The circle's one mesh, in `colour`: a light tint on the ground, the line at its edge and the wall
-	## standing on it. UV.x: 1 on the wall, which adds its light at night instead of covering the street
-	## (the shader). `shape` is what colour-safe asks for; its gaps and white blocks go up the wall too.
+	## standing on it. UV.x: 1 on the wall, which adds its light at night instead of covering the street;
+	## UV.y: the wall's height at that point (m), by which the shader sinks it. `shape` is what
+	## colour-safe asks for; its gaps and white blocks go up the wall too.
 	static func _circle_mesh(colour: Color, radius: float, shape: Pattern, line: float, wall: float) -> ArrayMesh:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -116,16 +118,18 @@ class Circle:
 			_tri(st, o1 * radius + y, o1 * inner + y, o0 * inner + y, edge, edge, edge, 0.0)
 			var low := Color(c, WALL_ALPHA)
 			var high := Color(c, 0.0)
-			_tri(st, o0 * radius + y, o1 * radius + y, o1 * radius + y + up, low, low, high, 1.0)
-			_tri(st, o0 * radius + y, o1 * radius + y + up, o0 * radius + y + up, low, high, high, 1.0)
+			_tri(st, o0 * radius + y, o1 * radius + y, o1 * radius + y + up, low, low, high, 1.0, Vector3(0.0, 0.0, wall))
+			_tri(st, o0 * radius + y, o1 * radius + y + up, o0 * radius + y + up, low, high, high, 1.0, Vector3(0.0, wall, wall))
 		return st.commit()
 
-	static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, ca: Color, cb: Color, cc: Color, wall: float) -> void:
-		st.set_uv(Vector2(wall, 0.0))
+	static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, ca: Color, cb: Color, cc: Color, wall: float, rise := Vector3.ZERO) -> void:
+		st.set_uv(Vector2(wall, rise.x))
 		st.set_color(ca)
 		st.add_vertex(a)
+		st.set_uv(Vector2(wall, rise.y))
 		st.set_color(cb)
 		st.add_vertex(b)
+		st.set_uv(Vector2(wall, rise.z))
 		st.set_color(cc)
 		st.add_vertex(c)
 
