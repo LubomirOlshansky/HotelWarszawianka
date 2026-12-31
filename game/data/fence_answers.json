@@ -6,7 +6,13 @@
     "thickness": 0.4,
     "height": 0.28
   },
-  "hard": {},
+  "hard": {
+    "barrier:wall:-1160:336": "the edge round three sides of a planted bed with seats south of the Palace: over it the car would roll into the seats",
+    "barrier:wall:-1200:352": "the same bed's twin to the west",
+    "barrier:wall:-1036:384": "the edge round three sides of the south obelisk and its parasols",
+    "barrier:wall:-1044:234": "a wall in front of the square's raised stone edge, which stands 1 m over the ground behind it",
+    "barrier:wall:-1044:236": "the other face of that wall"
+  },
   "remove": {
     "barrier:fence:-1000:860": ["crumb", 5.95],
     "barrier:fence:-1026:-1692": ["house", 1.42],
