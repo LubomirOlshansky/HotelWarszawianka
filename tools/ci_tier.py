@@ -402,8 +402,11 @@ def gate_faults(workflow: str) -> list[str]:
     cond = re.search(r"^    if: (.*)$", gate, re.M)
     needs = re.search(r"^    needs: \[(.*)\]$", gate, re.M)
     faults = []
-    if not cond or not cond.group(1).startswith("${{ !cancelled() && ") or "always()" in cond.group(1):
-        faults.append("its `if` must start with !cancelled(): always() holds a newer push's run back, and no status function skips the gate after a failure (GitHub counts skipped as passed)")
+    if not cond or cond.group(1) != "${{ !cancelled() }}":
+        faults.append("its `if` must be exactly !cancelled(): GitHub counts a skipped gate as passed, so no other condition may skip it (a draft, #2290), and always() holds a newer push's run back")
+    for must in ('github.event.pull_request.draft }}" = "true"', "needs.tier.result != 'success'"):
+        if must not in gate:
+            faults.append("it does not fail on %s" % ("a draft" if "draft" in must else "a tier job that did not run"))
     missing = set(jobs) - {n.strip() for n in needs.group(1).split(",")} if needs else set(jobs)
     if missing:
         faults.append("it does not wait for %s" % ", ".join(sorted(missing)))
@@ -762,7 +765,11 @@ def selftest() -> int:
     for fault in gate_faults(workflow):
         print("ci_tier selftest: FAIL: verify.yml's gate: %s" % fault)
         failed += 1
-    for old, new in (("if: ${{ !cancelled() && ", "if: ${{ always() && "), ("if: ${{ !cancelled() && ", "if: ${{ "), ("needs: [tier, quick, ", "needs: [tier, ")):
+    cond = "if: ${{ !cancelled() }}"
+    for old, new in ((cond, "if: ${{ always() }}"), (cond, "if: ${{ !cancelled() && github.event.pull_request.draft != true }}"),
+                     (cond, "if: ${{ true }}"), ("needs: [tier, quick, ", "needs: [tier, "),
+                     ('pull_request.draft }}" = "true"', 'pull_request.draft }}" = "never"'),
+                     ("needs.tier.result != 'success'", "needs.tier.result == 'failure'")):
         if not gate_faults(workflow.replace(old, new)):
             print("ci_tier selftest: FAIL: a gate with `%s` passes" % new)
             failed += 1
