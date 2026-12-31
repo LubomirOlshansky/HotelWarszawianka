@@ -1668,9 +1668,9 @@ func _add_stops(data: Dictionary) -> void:
 			cap = clampi(roundi(poly_area(flat) / STOP_AREA), 3, STOP_CENTRALNY_MAX)
 		if cap < 3:
 			continue
-		# The platform's walking top (map_builder's slab: the outline's lowest ground + h + 0.1).
+		# The flat height for maps used by the crowd checks. In the game each slot asks the slab.
 		var top := INF
-		if map != null:
+		if map != null and not map.has_method("platform_top"):
 			for v in poly:
 				top = minf(top, map.terrain_height(v.x, v.y))
 			top += float(pl.get("h", 0.25)) + 0.1
@@ -2346,7 +2346,12 @@ func _place_stop(s: Dictionary) -> void:
 			var p := mid + Vector2.from_angle(TAU * i / g + yaw) * 0.5
 			if slots.size() < cap * 2 and Geometry2D.is_point_in_polygon(p, poly):
 				var slot := {"p": p, "yaw": yaw + rng.randf_range(-0.6, 0.6), "shirt": BRIGHT[rng.randi() % BRIGHT.size()]}
-				if s.has("top"):
+				if map != null and map.has_method("platform_top"):
+					var top: float = map.platform_top(p.x, p.y)
+					if is_nan(top):
+						continue  # a road opening in the slab
+					slot["y"] = top
+				elif s.has("top"):
 					slot["y"] = float(s["top"])
 				slots.append(slot)
 		if slots.size() >= cap * 2:

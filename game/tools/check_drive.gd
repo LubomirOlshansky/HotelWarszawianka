@@ -31,7 +31,7 @@ extends SceneTree
 ## --verbose lists the routes, --dump writes every collision's contact points (an absolute path),
 ## --debug prints the autopilot's frames near a point. Loop 3e: --no-allow ignores
 ## tools/check_drive_allow.json (every finding counts: the before/after of a class), --routes=N
-## drives N routes instead of ROUTES.
+## drives N routes instead of ROUTES. --platforms scans the map without building the city.
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
@@ -103,6 +103,15 @@ var routes_max := ROUTES
 
 
 func _initialize() -> void:
+	if "--platforms" in OS.get_cmdline_user_args():
+		var whole: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+		var builder := MapBuilder.new()
+		builder._setup(whole, ShaderMaterial.new(), ShaderMaterial.new())
+		builder._index_decks()
+		var bad := _check_platforms(builder)
+		builder.free()
+		quit(0 if bad == 0 else 1)
+		return
 	for a in OS.get_cmdline_user_args():
 		if a == "--prebuilt":
 			prebuilt = true
@@ -132,6 +141,58 @@ func _initialize() -> void:
 	_query_car = _query(CAR)
 	_query_bus = _query(BUS)
 	print("check_drive: %s in %d ms" % ["the prebuilt sectors loaded" if prebuilt else "the sectors built", Time.get_ticks_msec() - _t0])
+
+
+## A platform supported by a deck must follow that level. A ground carriageway must have a
+## way through under it. Test a transverse crossing of the full road, away from kerb overlaps.
+func _check_platforms(builder: MapBuilder) -> int:
+	var whole: Dictionary = builder.data
+	var tracks := builder._ground_stop_tracks(whole)
+	var roads := builder._platform_ground_roads(whole)
+	var bad := 0
+	var elevated := 0
+	var platforms: Array = whole.get("platforms", [])
+	for i in platforms.size():
+		var pl: Dictionary = platforms[i]
+		var poly := builder._pts(pl["p"])
+		if poly.size() < 3:
+			continue
+		var deck := builder._platform_deck(poly, pl.has("tram"), tracks)
+		var worst := -INF
+		var clearance := INF
+		var crossing := false
+		var box := builder._poly_box(poly)
+		for x in range(floori(box.position.x), ceili(box.end.x)):
+			for z in range(floori(box.position.y), ceili(box.end.y)):
+				var p := Vector2(x + 0.5, z + 0.5)
+				if not Geometry2D.is_point_in_polygon(p, poly):
+					continue
+				var top := builder.platform_top(p.x, p.y)
+				if deck.x >= 0 and not is_nan(top):
+					worst = maxf(worst, builder._deck_platform_level(deck, p) - top)
+				var segs: PackedVector2Array = roads.get(Vector2i(floori(p.x / 16.0), floori(p.y / 16.0)), PackedVector2Array())
+				for s in range(0, segs.size(), 3):
+					var a := segs[s]
+					var b := segs[s + 1]
+					var dir := (b - a).normalized()
+					var q := Geometry2D.get_closest_point_to_segment(p, a, b)
+					if p.distance_to(q) > 0.75 or q == a or q == b:
+						continue
+					var side := Vector2(-dir.y, dir.x) * segs[s + 2].x
+					if Geometry2D.is_point_in_polygon(q + side, poly) and Geometry2D.is_point_in_polygon(q - side, poly):
+						var road_y := builder.terrain_height(q.x, q.y) + MapBuilder.Y_ROAD
+						if deck.x >= 0:
+							clearance = minf(clearance, top - float(pl["h"]) - 0.1 - MapBuilder.PLATFORM_DECK_UNDERSIDE - road_y)
+						else:
+							crossing = crossing or (top >= road_y and top - road_y < 1.0)
+		if deck.x >= 0:
+			elevated += 1
+			print("check_drive: platform %d %s • deck %d • max drop %.2f m • road clearance %.2f m" % [i, pl.get("name", ""), deck.x, worst, clearance])
+		if worst > 1.0 or crossing or clearance < 4.0:
+			print("check_drive: FAIL platform %d • top below deck by more than 1 m: %s • ground road obstructed: %s" % [i, worst > 1.0, crossing or clearance < 4.0])
+			bad += 1
+	print("check_drive: platforms %s • scanned %d, deck-supported %d, failing %d" % ["OK" if bad == 0 else "FAIL", platforms.size(), elevated, bad])
+	return bad
 
 
 func _query(size: Vector3) -> PhysicsShapeQueryParameters3D:
@@ -164,10 +225,11 @@ func _physics_process(_delta: float) -> bool:
 			var f := FileAccess.open(dump_path, FileAccess.WRITE)
 			f.store_string("\n".join(_dump) + "\n")
 			f.close()
-		var bad := sweep + jumps
+		var platforms := _check_platforms(map)
+		var bad := sweep + jumps + platforms
 		if allowed > 0:
 			print("check_drive: %d findings allowed (tools/check_drive_allow.json)" % allowed)
-		print("check_drive: %s" % ("OK" if bad == 0 else "%d FAILED (%d lane spots in collision, %d height jumps or stretches under a deck)" % [bad, sweep, jumps]))
+		print("check_drive: %s" % ("OK" if bad == 0 else "%d FAILED (%d lane spots in collision, %d height jumps or stretches under a deck, %d platforms)" % [bad, sweep, jumps, platforms]))
 		map.free()
 		quit(0 if bad == 0 else 1)
 	return false
