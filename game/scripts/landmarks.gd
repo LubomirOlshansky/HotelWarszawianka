@@ -3766,6 +3766,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 		var tile: float = ChunkedSurface.TILE
 		_near = Rect2(Vector2((tiles as Rect2i).position) * tile, Vector2((tiles as Rect2i).size) * tile)
 	pocket_rings.clear()
+	fp_openings.clear()
 	aviation.clear()
 	aviation_colours.clear()
 	_aviation_keep.clear()
