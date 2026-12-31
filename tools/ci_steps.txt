@@ -403,6 +403,7 @@ wellness             quick
 wetstreaks           quick
 windscreen           quick
 workerbuild          smoke
+workskit             quick
 yardfinder           quick
 zaglebie             quick
 zamekramps           quick
