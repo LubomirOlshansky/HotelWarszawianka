@@ -2174,6 +2174,8 @@ for s in $want; do
 		# F 2026-12-10: wet-night tail streaks on every car, not only the player's (source + mesh; CI too).
 		tailstreaks) check tailstreaks '^check_tail_streaks:' --script res://tools/check_tail_streaks.gd ;;
 		wetstreaks) check wetstreaks '^check_wet_streaks:' --script res://tools/check_wet_streaks.gd ;;
+		# The two cabin panes: metre fit and opaque depth, timed rubber contact, dry and camera handoffs.
+		windscreen) check windscreen '^check_windscreen:' --quit-after 60000 --script res://tools/check_windscreen.gd -- --nosave ;;
 		nightkit) check nightkit '^check_night_kit:' --script res://tools/check_night_kit.gd ;;
 		# Night system audit PR 1 (docs/architecture/night.md): the night layers' copies of the clock's numbers agree with it, one writer of the globals, exceptions listed (no map; CI too).
 		nightsync) check nightsync '^check_night_sync:' --script res://tools/check_night_sync.gd ;;

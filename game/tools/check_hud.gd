@@ -647,31 +647,6 @@ func _check_drift_picker(ui: Control, pt: float, tag: String) -> void:
 	picker.free()
 
 
-func _check_paint_tiles(g: Node, where: String) -> void:
-	var sw: Dictionary = g.card.get("_swatches")
-	for id: String in sw:
-		var b := sw[id] as Button
-		if not b.is_visible_in_tree():
-			continue
-		var nm := b.find_child("name", true, false) as Label
-		var pr := b.find_child("price", true, false) as Label
-		if nm != null and nm.is_visible_in_tree():
-			var fs := nm.get_theme_font_size("font_size")
-			var w := nm.get_theme_font("font").get_string_size(nm.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-			if w > nm.size.x + 1.0:
-				problems.append("%s: paint %s's name '%s' is cut (%.0f of %.0f px)" % [where, id, nm.text, w, nm.size.x])
-		# PT-89: a clipped label a pixel shorter than its font's line draws no line at all.
-		if pr != null and pr.text != "" and pr.is_visible_in_tree():
-			var lh := pr.get_theme_font("font").get_height(pr.get_theme_font_size("font_size"))
-			if pr.size.y + 0.5 < lh:
-				problems.append("%s: paint %s's words '%s' sit in %.0f px, under one %.0f px line" % [where, id, pr.text, pr.size.y, lh])
-			var bottom := pr.get_global_rect().end.y
-			if bottom > b.get_global_rect().end.y + 0.5:
-				problems.append("%s: paint %s's words '%s' run past the tile's bottom" % [where, id, pr.text])
-		if pr != null and pr.text != "" and pr.get_visible_line_count() < pr.get_line_count():
-			problems.append("%s: paint %s's words '%s' show %d of %d lines" % [where, id, pr.text, pr.get_visible_line_count(), pr.get_line_count()])
-
-
 ## G16: while driving fast ambient bubbles are dropped and ambient toasts come one per 20 s.
 func _check_quiet_driving() -> void:
 	var hud: CanvasLayer = Hud.new()
@@ -3995,125 +3970,64 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 		problems.append("%s garage card: a tap where the hidden minimap sits opened the map" % tag)
 	hud.map_pressed.disconnect(map_pressed)
 	var states := 0
-	for pick in ["red", "pink", "black", "gold"]:
-		if pick == "black":
-			w.zl = 7
-		g.card.pick(pick)
-		await process_frame
-		await process_frame
-		var where := "%s garage card (%s)" % [tag, pick]
-		_round_hit(g.card._back, pt)
-		var tiles: Array = g.card._grid.get_children().filter(func(tile: Button) -> bool: return tile.is_visible_in_tree())
-		for i in tiles.size():
-			var cols: int = g.card._grid.columns
-			if i % cols:
-				_gap(tiles[i - 1], tiles[i], pt)
-			if i >= cols:
-				_gap(tiles[i - cols], tiles[i], pt)
-		var rects: Dictionary = g.card.ui_rects()
-		var card: Rect2 = rects["card"]
-		var side := 15.5 * pt  # screen_points.gd MENU_MARGIN: also on a phone without a notch
-		if card.end.x > screen.x - side or g.card._back.global_position.x < side:
-			problems.append("%s: the panel or the back button touches the side of the screen (%s)" % [where, card])
-		if not safe.grow(0.5).encloses(card):
-			problems.append("%s: the card %s sticks out of the safe area %s" % [where, _pts(card, pt), _pts(safe, pt)])
-		var names := rects.keys()
-		names.erase("card")
-		for a in names.size():
-			var ra: Rect2 = rects[names[a]]
-			_check_touch("%s %s" % [where, names[a]], ra, pt, safe)
-			if not card.grow(0.5).encloses(ra):
-				problems.append("%s: %s is outside the card" % [where, names[a]])
-			for b in range(a + 1, names.size()):
-				if ra.intersection(rects[names[b]]).get_area() > pt * pt:
-					problems.append("%s: %s overlaps %s" % [where, names[a], names[b]])
-		_check_fonts(g.card, where, pt)
-		_check_paint_tiles(g, where)
-		if verbose:
-			print("  %s: card %s, action %s" % [where, _pts(card, pt), _pts(rects["action"], pt)])
-		states += 1
-	# PT-89/PT-90 (Autopilot 14 Dec, 1266x585): in English too the paint tiles keep their names and
-	# lock words whole and the card (Mirek's line included, on LAKIER and AUTA) stays in the safe area.
 	var lang_was := Lang.code
-	Lang.set_code(Lang.EN if lang_was == Lang.PL else Lang.PL)
 	g.close_card()
-	await process_frame
-	g.open_card()
-	for t in ["paint", "cars", "style"]:
-		g.card.show_tab(t)
-		if t == "style":
-			g.card.pick_item("dashboard_boar")
-		await process_frame
-		await process_frame
-		var where2 := "%s garage card %s (%s)" % [tag, t, Lang.code]
-		var card2: Rect2 = g.card.ui_rects()["card"]
-		if not safe.grow(0.5).encloses(card2):
-			problems.append("%s: the card %s sticks out of the safe area %s" % [where2, _pts(card2, pt), _pts(safe, pt)])
-		if t == "paint":
-			_check_paint_tiles(g, where2)
-	Lang.set_code(lang_was)
-	g.close_card()
-	await process_frame
-	g.open_card()
-	# G13: the parts tab, with every cell's state (the Mjata to buy, short, owned; the nitro; a maxed part;
-	# the TT, off sale since 2026-12-10, as a save that owns it sees it).
-	g.card.show_tab("parts")
-	w.zl = 12345
-	w.cars["tt"] = 20261201
-	for pick in ["mjata", "nitro", "tyres", "engine", "hatch", "mjata", "tyres", "bolonez", "paszat", "tt", "kadilak", "gr86", "porsza", "bawarka", "mruczelago", "bag", "seat",
-			"wing", "neon", "roof_taxi", "roof_tree", "roof_kebab", "roof_sofa", "dashboard_boar"]:
-		if pick == "mjata" and states == 9:
-			w.zl = 100  # short
-		if pick == "tyres" and states == 10:
-			w.tune = {"tyres": 3, "engine": 1}  # maxed
-			w.nitro = true
-		if pick == "paszat":
-			g.save_for(pick)  # its button takes the pin off, the others put it on
-		if pick == "roof_taxi":
-			w.zl = 100  # the sign and the tree to buy, the kebab too dear
-		if pick == "roof_sofa":
-			w.tune = {"roof_sofa": 1}  # worn: its button takes it off
-			w.keep["roof_on"] = pick
-		g.card.pick_item(pick)
-		await process_frame
-		await process_frame
-		var where2 := "%s garage parts (%s)" % [tag, pick]
-		var rects2: Dictionary = g.card.ui_rects()
-		var card2: Rect2 = rects2["card"]
-		if not safe.grow(0.5).encloses(card2):
-			problems.append("%s: the card %s sticks out of the safe area %s" % [where2, _pts(card2, pt), _pts(safe, pt)])
-		# A dear car's "what is missing" once pushed the panel wider, away from under the finger.
-		var row_w: float = g.card._action.custom_minimum_size.x + g.card._leave.custom_minimum_size.x + 8.0 * pt
-		if g.item_rule_now(pick) == "short" and row_w > g.card._inner * pt + 1.0:
-			problems.append("%s: the two buttons are wider than the panel (%.0f pt)" % [where2, row_w / pt])
-		var names2 := rects2.keys()
-		names2.erase("card")
-		for a in names2.size():
-			var ra2: Rect2 = rects2[names2[a]]
-			_check_touch("%s %s" % [where2, names2[a]], ra2, pt, safe)
-			if not card2.grow(0.5).encloses(ra2):
-				problems.append("%s: %s is outside the card" % [where2, names2[a]])
-			for b in range(a + 1, names2.size()):
-				if ra2.intersection(rects2[names2[b]]).get_area() > pt * pt:
-					problems.append("%s: %s overlaps %s" % [where2, names2[a], names2[b]])
-		_check_fonts(g.card, where2, pt)
-		states += 1
-	(g.card.get("_leave") as Button).pressed.emit()
-	await process_frame
-	if g.card.visible or g.is_open():
-		problems.append("%s garage card: WYJAZD did not close it" % tag)
-	# G2: MOJE AUTO from the full map: the same card, its title, buys wait for the workshop.
-	w.tune = {}
-	w.zl = 12345
-	g.open_card("parts", "mine")
-	g.card.pick_item("engine")
-	await process_frame
-	var act := g.card.get("_action") as Button
-	if not act.disabled or g.mode != "mine" or not ((g.card.get("_title") as Label).text.begins_with("MOJE AUTO") or (g.card.get("_title") as Label).text.begins_with("MY CAR")):
-		problems.append("%s MOJE AUTO: a buy is not held for the workshop (%s)" % [tag, act.disabled])
-	if not g.card.stage.visible or g.card.stage.mode != "mine":
-		problems.append("%s MOJE AUTO: the stage is not up in its own mode" % tag)
-	g.close_card()
+	for code: String in [Lang.PL, Lang.EN]:
+		Lang.set_code(code)
+		for how: String in ["garage", "mine"]:
+			w.zl = 12345
+			w.car = "hatch"
+			w.cars = {"bolonez": 1, "tt": 1}
+			w.paints = {"black": 1}
+			w.tune = {}
+			w.keep.clear()
+			g.open_card(g.GarageCard.HUB, how)
+			await process_frame
+			await process_frame
+			var where := "%s %s (%s)" % [tag, how, code]
+			_check_room_layout(g, where + " hub", pt, safe)
+			states += 1
+			if how == "mine" and (g.card._signs["tune"].visible or g.card._purse.visible or g.card._entries("style") != [Garage.Upgrades.BOAR]):
+				problems.append("%s: MOJE AUTO offers stock beyond the dashboard boar, TUNING or a balance" % where)
+			if how == "mine":
+				w.tune = {"roof_sofa": 1}
+				g.card.refresh()
+			for section: String in ["cars", "paint", "tune", "style"]:
+				if not g.card._signs[section].visible:
+					continue
+				g.card._signs[section].pressed.emit()
+				await process_frame
+				await process_frame
+				_check_room_layout(g, where + " " + section, pt, safe)
+				states += 1
+				if how == "garage" and section == "cars":
+					w.zl = 100
+					g.card.pick_item("mjata")
+					for i in 3:
+						await process_frame
+					if not g.card.ui_rects().has("item_mjata"):
+						problems.append("%s: the picked car's card stays out of the tray's view" % where)
+					_check_room_layout(g, where + " AUTA short", pt, safe)
+					g.card._scroll.scroll_horizontal = int(g.card._scroll.get_h_scroll_bar().max_value)
+					await process_frame
+					var scrolled: Dictionary = g.card.ui_rects()
+					if scrolled.has("item_hatch") or not scrolled.has("item_mruczelago"):
+						problems.append("%s: the last car cannot be browsed by scrolling" % where)
+					w.zl = 12345
+					states += 1
+				if section == "style":
+					for item: String in (["roof_tree", "dashboard_boar"] if how == "garage" else ["roof_sofa"]):
+						g.card.pick_item(item)
+						await process_frame
+						_check_room_layout(g, where + " " + item, pt, safe)
+						states += 1
+				g.card.back_button().pressed.emit()
+				if g.card.tab != g.GarageCard.HUB:
+					problems.append("%s: section Back did not return to the room" % where)
+			g.card._drive.pressed.emit()
+			if g.card.visible or g.is_open():
+				problems.append("%s: WYJAZD did not close the room" % where)
+
 	# Mirek's roof screen (garage_roof.gd) in both languages: from the street with his gift, with no money
 	# and after, and at the workshop with its way on to the shop.
 	for code: String in [Lang.PL, Lang.EN]:
@@ -4131,7 +4045,9 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 				g.card._roof.picked.emit(id)
 				await process_frame
 				await process_frame
-				_check_roof_screen(g, "%s roof screen %s %s (%s)" % [tag, how, id, code], pt, safe)
+				var where := "%s roof screen %s %s (%s)" % [tag, how, id, code]
+				_check_roof_screen(g, where, pt, safe)
+				_check_room_car(g, where, pt)
 				states += 1
 			g.close_card()
 	Lang.set_code(lang_was)
@@ -4141,6 +4057,45 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 	d.queue_free()
 	w.queue_free()
 	return states
+
+
+func _check_room_layout(g: Node, where: String, pt: float, safe: Rect2) -> void:
+	var rects: Dictionary = g.card.ui_rects()
+	var tile_count := 0
+	for id: String in rects:
+		if id not in ["info", "purse", "card"]:
+			_check_touch(where + " " + id, rects[id], pt, safe)
+		elif not safe.grow(0.5).encloses(rects[id]):
+			problems.append("%s: %s is outside the safe area (%s)" % [where, id, _pts(rects[id], pt)])
+		for other: String in rects:
+			if other > id and "card" not in [id, other] and (rects[id] as Rect2).intersection(rects[other]).get_area() > pt * pt:
+				problems.append("%s: %s overlaps %s" % [where, id, other])
+		if id.begins_with("item_") or id.begins_with("paint_"):
+			tile_count += 1
+	if g.card.tab in g.GarageCard.SECTIONS:
+		var tiles: Array = g.card._tiles.get_children().filter(func(b: Button) -> bool: return b.visible)
+		if tile_count != mini(tiles.size(), g.GarageCard.VISIBLE_CARDS):
+			problems.append("%s: %d of %d cards at first scroll position" % [where, tile_count, tiles.size()])
+		for b: Button in tiles:
+			var labels := b.find_children("*", "Label", true, false)
+			for label: Label in labels:
+				if label.get_visible_line_count() < label.get_line_count():
+					problems.append("%s: card label %s is cut" % [where, label.text])
+	_check_room_car(g, where, pt)
+	_check_fonts(g.card, where, pt)
+
+
+func _check_room_car(g: Node, where: String, pt: float) -> void:
+	var car: Rect2 = g.card.stage.preview_rect()
+	var screen := Rect2(Vector2.ZERO, g.card.stage.size)
+	if not screen.grow(pt).encloses(car):
+		problems.append("%s: the preview goes out of the picture (%s of %s)" % [where, _pts(car, pt), _pts(screen, pt)])
+	var rects: Dictionary = g.card.ui_rects()
+	for id: String in rects:
+		if id in ["card", "info", "mirek", "leave"] or id.begins_with("tab_") or id.begins_with("sign_"):
+			if car.intersection(rects[id]).get_area() <= 4.0 * pt * pt:
+				continue
+			problems.append("%s: %s covers the preview (%s at %s)" % [where, id, _pts(car, pt), _pts(rects[id], pt)])
 
 
 ## 2026-10-30: RADIO tapped changes the station; held RADIO_HOLD s it skips the track once and
@@ -4836,6 +4791,26 @@ func _check_turn_cue(hud: CanvasLayer, tag: String) -> void:
 	guide.call(-1.0, 0.101)
 	if not hud.turn_cue_layout().is_empty() or hud.messages.nav_turn_busy:
 		problems.append("%s: the turn cue or hold survived the turn" % tag)
+	var roof := car - Vector2.DOWN * 32.0 * pt
+	hud.set_guide(true, Vector2.RIGHT, true, 600.0, -1, 0, "Żelazna", 0, 0.15, false,
+			45.0, car, true, Vector2.ZERO, -1, roof)
+	var lens: Dictionary = hud.turn_cue_layout()
+	box = lens.get("box", Rect2())
+	if not box.has_area() or not is_equal_approx(box.get_center().x, roof.x) \
+			or not is_equal_approx(box.end.y, roof.y - 10.0 * pt) \
+			or not is_equal_approx(box.size.y, 27.0 * pt) or float(lens.get("glyph", 0.0)) <= 17.0 * pt:
+		problems.append("%s: the behind-the-car cue did not clear the roof with its larger chip" % tag)
+	hud.set_guide(true, Vector2.RIGHT, true, 600.0, -1, 0, "Żelazna", 0, 0.15, false,
+			45.0, offscreen, true, Vector2.ZERO, -1, Vector2.INF, true)
+	box = hud.turn_cue_layout().get("box", Rect2())
+	if not box.has_area() or not is_equal_approx(box.get_center().x, safe.get_center().x) \
+			or not is_equal_approx(box.position.y, float(hud._top_y)):
+		problems.append("%s: the cabin cue missed the top-centre slot with the car behind the lens" % tag)
+	hud.set_turn_entrance(safe.position + safe.size * Vector2(0.45, 0.62), "Żelazna", 1.0)
+	if not hud.turn_entrance_layout().is_empty():
+		problems.append("%s: from the driver's seat the street name sits on the gauges" % tag)
+	hud.set_turn_entrance(Vector2.INF, "", 0.0)
+	guide.call(-1.0, 0.25)
 	guide.call(-1.0, 0.01, false)
 	if hud.edge_pointer().is_empty():
 		problems.append("%s: the edge arrow disappeared off road" % tag)
