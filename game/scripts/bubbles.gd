@@ -31,6 +31,8 @@ const Messages := preload("res://scripts/messages.gd")
 
 ## Loop 2b: time spent in this script's per-frame work since the bench last read it (µs).
 var spent_usec := 0
+## Which of those places the street bubble stands in; -1 for none yet.
+var _street_spot := -1
 
 ## World position -> screen pixels; set by the game (camera and pixel scale).
 var project: Callable
@@ -75,6 +77,12 @@ const PAPER_PAD := Vector2(7.0, 5.0)
 const STREET_TAIL := 28.0
 ## The tail of a driver who is on the road ahead: from his roof to the roadside.
 const STREET_TAIL_ROAD := 110.0
+## The places tried round a speaker: up or down (pt) and how much of the paper stands on his road side.
+## How long the paper follows its speaker at least; past that it may finish where it is, without its tail, when
+## the speaker has slid off the glass or under the HUD: a line that began can be read to its end.
+const STREET_FOLLOW := 1.2
+const STREET_DY := [-9.0, -16.0, -24.0, 0.0, 9.0, 16.0]
+const STREET_BIAS := [0.22, 0.5, 0.78, -0.08]
 const STREET_GAP := 6.0
 
 var _bubbles: Array[Dictionary] = []
@@ -498,7 +506,8 @@ func _frame(dt: float) -> void:
 			var paper: Dictionary = b.paper
 			if street_hud.street_speech_view() != paper.view or paper.language != Lang.code \
 					or (chatter.passing() and not paper.passing) or not chatter.street_open(b.kind, b.item.key) \
-					or not _street_point(_where(b.anchor, b.height), b.anchor, b.item.key, false).is_finite():
+					or not (_street_holds(b) \
+							or _street_point(_where(b.anchor, b.height), b.anchor, b.item.key, false).is_finite()):
 				_drop_bubble(i)
 				continue
 		elif chatter.street_view and int(b["kind"]) >= Chatter.REACTION:
@@ -586,6 +595,7 @@ func _prepare_street(anchor: Variant, height: float, speaker: String, pl: String
 	var ns := _px(NAME_SIZE * Access.text_scale)
 	var name_h := font.get_height(ns) if speaker != "" else 0.0
 	var name_w := font.get_string_size(speaker, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x
+	_street_spot = -1
 	var width := (210.0 if passing else 200.0) * pt - 2.0 * PAPER_PAD.x * pt
 	for cut in (1 if short.size() != 2 else 2):
 		var a := pl if cut == 0 else String(short[0])
@@ -615,11 +625,28 @@ func _prepare_street(anchor: Variant, height: float, speaker: String, pl: String
 			continue
 		if not _street_place(size_, at, _area()).has_area():
 			continue
+		if passing and key != "bump" and not _street_stays(world, anchor, size_):
+			continue
 		if not street_hud.street_sightline(world):
 			return Messages.NOTHING_READY
 		return {"pl": a, "en": b, "passing": passing, "view": street_hud.street_speech_view(),
 				"language": Lang.code, "size": size_, "para": para, "fs": fs, "ns": ns, "name_h": name_h, "shout": shout}
 	return Messages.NOTHING_READY
+
+
+## A line that has followed its living speaker long enough may finish in its last place.
+func _street_holds(b: Dictionary) -> bool:
+	return b.has("last") and float(b.age) >= STREET_FOLLOW and _where(b.anchor, b.height).is_finite()
+
+
+## Whether the paper can follow its speaker for STREET_FOLLOW: he comes towards the car all that time, and one
+## close to the road leaves the glass (Inside) or slides under the HUD.
+func _street_stays(world: Vector3, anchor: Variant, size_: Vector2) -> bool:
+	var heading: Vector2 = street_hud.minimap_heading()
+	var ahead := Vector3(heading.x, 0.0, heading.y)
+	var closing := chatter.kmh / 3.6 - _street_velocity(anchor).dot(ahead)
+	var later: Vector2 = street_hud.street_speaker_screen(world - ahead * closing * (Messages.SPEECH_IN + STREET_FOLLOW))
+	return later.is_finite() and _street_place(size_, later, _area()).has_area()
 
 
 static func _emphatic(text: String) -> String:
@@ -634,28 +661,39 @@ func _street_place(size_: Vector2, at: Vector2, area: Rect2) -> Rect2:
 		return Rect2()
 	var car: Rect2 = street_hud.street_car_clear()
 	var obstacles: Array[Rect2] = street_hud.street_clear_rects()
-	if street_road_hit(Rect2(at, Vector2.ZERO), road):
-		# A driver ahead in the player's own lane answers from the roadside, with a longer tail across the lane.
-		# The kerb side first, always: which half of the road the car is on would flip it from frame to frame.
-		for right: bool in [true, false]:
-			for dy: float in [-20.0, -34.0, -6.0]:
-				var top := at.y + dy * pt - size_.y * 0.5
-				var edge := street_road_edge(top + size_.y, road, right)
-				var beside := Rect2(Vector2(edge + 2.0 * pt if right else edge - 2.0 * pt - size_.x, top), size_)
-				if _street_free(beside, at, area, road, car, obstacles, true):
-					return beside
-		return Rect2()
-	var left := at.x < road[0].x
-	for dy: float in [-9.0, -16.0, -24.0, 0.0, 9.0, 16.0]:
-		for bias: float in [0.22, 0.5, 0.78, -0.08]:
-			var x := at.x - size_.x * (1.0 - bias if left else bias)
-			var y := at.y + dy * pt - (size_.y if dy < 0.0 else size_.y * 0.5 if dy == 0.0 else 0.0)
-			var box := Rect2(Vector2(clampf(x, area.position.x, area.end.x - size_.x), y), size_)
-			if (left and box.end.x > road[0].x) or (not left and box.position.x < road[0].x):
-				continue
-			if _street_free(box, at, area, road, car, obstacles, false):
-				return box
+	# The place it had a frame ago first: cheaper, and the bubble doesn't hop between two free places.
+	var on_road := street_road_hit(Rect2(at, Vector2.ZERO), road)
+	var places := 6 if on_road else 24
+	for n in range(-1, places):
+		var i := n if n >= 0 else _street_spot
+		if i < 0 or i >= places:
+			continue
+		var box := _street_beside(i, size_, at, road) if on_road else _street_near(i, size_, at, area, road)
+		if box.has_area() and _street_free(box, at, area, road, car, obstacles, on_road):
+			_street_spot = i
+			return box
+	_street_spot = -1
 	return Rect2()
+
+
+## A driver ahead in the player's own lane answers from the roadside, with a longer tail across the lane.
+## The kerb side first, always: which half of the road the car is on would flip it from frame to frame.
+func _street_beside(i: int, size_: Vector2, at: Vector2, road: PackedVector3Array) -> Rect2:
+	var right := i < 3
+	var top: float = at.y + [-20.0, -34.0, -6.0][i % 3] * pt - size_.y * 0.5
+	var edge := street_road_edge(top + size_.y, road, right)
+	return Rect2(Vector2(edge + 2.0 * pt if right else edge - 2.0 * pt - size_.x, top), size_)
+
+
+## Place `i` close to a speaker beside the road, on his side of it; no area when it would reach over the middle.
+func _street_near(i: int, size_: Vector2, at: Vector2, area: Rect2, road: PackedVector3Array) -> Rect2:
+	var left := at.x < road[0].x
+	var dy: float = STREET_DY[i / 4]
+	var bias: float = STREET_BIAS[i % 4]
+	var x := at.x - size_.x * (1.0 - bias if left else bias)
+	var y := at.y + dy * pt - (size_.y if dy < 0.0 else size_.y * 0.5 if dy == 0.0 else 0.0)
+	var box := Rect2(Vector2(clampf(x, area.position.x, area.end.x - size_.x), y), size_)
+	return Rect2() if (left and box.end.x > road[0].x) or (not left and box.position.x < road[0].x) else box
 
 
 ## The paper stays off the road, the car and the HUD, and so does its tail; only the tail of a speaker who
@@ -717,17 +755,18 @@ func _draw_street(b: Dictionary, font: Font, at: Vector2, rect: Rect2, m: Dictio
 	var ink := Color(PAPER_INK, alpha)
 	var paper := Color(PAPER, PAPER.a * alpha)
 	var stroke := (2.0 if m.shout else 1.5) * pt
-	var tri := street_tail(at, rect, STREET_TAIL_ROAD)
 	_paper_box.bg_color = paper
 	_paper_box.border_color = edge
 	_paper_box.set_corner_radius_all(roundi(9.0 * pt))
 	_paper_box.set_border_width_all(maxi(1, roundi(stroke)))
 	draw_style_box(_paper_box, rect)
-	# Cover the border at the join so body and tail read as one piece of paper.
-	var into := ((tri[0] + tri[1]) * 0.5 - at).normalized() * stroke
-	draw_colored_polygon(PackedVector2Array([tri[0] + into, tri[1] + into, tri[2]]), paper)
-	draw_line(tri[0] + into, tri[2], edge, stroke, true)
-	draw_line(tri[1] + into, tri[2], edge, stroke, true)
+	if at.is_finite():
+		# Cover the border at the join so body and tail read as one piece of paper.
+		var tri := street_tail(at, rect, STREET_TAIL_ROAD)
+		var into := ((tri[0] + tri[1]) * 0.5 - at).normalized() * stroke
+		draw_colored_polygon(PackedVector2Array([tri[0] + into, tri[1] + into, tri[2]]), paper)
+		draw_line(tri[0] + into, tri[2], edge, stroke, true)
+		draw_line(tri[1] + into, tri[2], edge, stroke, true)
 	var top := rect.position + PAPER_PAD * pt
 	if b.speaker != "":
 		draw_string(font, top + Vector2(0.0, font.get_ascent(m.ns)), b.speaker, HORIZONTAL_ALIGNMENT_LEFT, -1, m.ns, ink)
@@ -800,7 +839,14 @@ func layout() -> Array:
 	if _bubbles.size() == 1 and _bubbles[0].has("paper"):
 		var b := _bubbles[0]
 		var at := _street_point(_where(b.anchor, b.height), b.anchor, b.item.key, false)
-		var rect := _street_place(b.paper.size, at, area) if at.is_finite() else Rect2()
+		var rect := _street_place(b.paper.size, at, area) if at.is_finite() and not b.get("held", false) else Rect2()
+		if rect.has_area():
+			b["last"] = rect
+		elif _street_holds(b) and not (b.last as Rect2).intersects(street_hud.street_car_clear()) \
+				and not street_road_hit(b.last, street_hud.street_road()) and not _first_hit(b.last, street_hud.street_clear_rects(), 0.0).has_area():
+			b["held"] = true
+			rect = b.last
+			at = Vector2.INF
 		if rect.has_area():
 			rects.append(rect)
 			out.append([b, at, rect, b.paper])

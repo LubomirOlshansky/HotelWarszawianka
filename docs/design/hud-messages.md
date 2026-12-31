@@ -35,6 +35,7 @@ docs/research/2026-12-22-driving-screen-messages.md.
   over 15 km/h fit one row and at most 28 characters in the selected language. They can start up
   to 40 km/h when the speaker is visible and far enough ahead to read the whole line (60 m at most,
   4 to 18 m aside), 15 s apart. A driver bumped ahead answers from beside the road, only his tail crosses it.
+  A line that has followed its speaker for 1.2 s is always read to the end: it stays put, without its tail.
 - Classic and the overhead views use the crawl limit (`Chatter.STREET_KMH`) and the existing
   reaction rules. A driver's generic role is omitted in every view.
 - A feedback line is two rows at most on a 667 pt phone, in both languages (`check_hud.gd`).
