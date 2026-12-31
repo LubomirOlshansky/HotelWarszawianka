@@ -1328,7 +1328,12 @@ func _travel_lines() -> void:
 	t._clear_travel_lines()
 	_expect(not bubbles.panel_busy() and hud.messages.pending_dialogue() == 0,
 			"leaving a leg removes Kebabulo's spoken and queued lines")
-	var tags := Tajny.SHOP_LINES + Tajny.PALM_LINES + ["fly_down"]
+	t._hello_due = true  # taken from the choice card, where nobody rang: he says who he is before the banter
+	t._shop_said = 0
+	hud.messages.spent = 0  # the reading room of the lines above is over
+	t._shop_lines(1790.0)
+	_expect(not t._hello_due and t._shop_said == 0 and bubbles.panel_busy(), "without a call Kebabulo first says who he is")
+	var tags := Tajny.SHOP_LINES + Tajny.PALM_LINES + ["fly_down", "way_hello"]
 	for cue: Array in Tajny.FLY_LINES:
 		tags.append(cue[1])
 	for key: String in tags:
@@ -1581,7 +1586,7 @@ func _receipt_job() -> void:
 			_expect(hud.buttons == 1 and hud.body_en.contains("The city is yours") and not hud.body_en.contains("secret customer") and beats.is_empty(),
 					at + "a chapter that can't start is not offered: %s" % hud.body_en)
 		else:
-			_expect(hud.button_words_en == PackedStringArray(["CHOOSE A MISSION"]) and hud.body_en.contains("Kebabulo and others")
+			_expect(hud.button_words_en == PackedStringArray(["CHOOSE A MISSION"]) and hud.body_en.contains(str(t.w("receipt_map")[1]))
 					and not hud.body_en.contains("The city is yours") and beats == ["tk_receipt:shown"], at + "it leads to the map: %s %s" % [hud.button_words_en, hud.body_en])
 		_expect(guide.invites(), at + "the map hint waits")
 		match how:

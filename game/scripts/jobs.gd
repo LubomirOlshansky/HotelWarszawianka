@@ -91,7 +91,7 @@ const FIRST_DOOR_ID := "n1272611815"
 const FIRST_DOOR_NAME := "Pawilon Muzeum"
 ## Who waits there on the guided first order: the curator of the two pixel scenes round it (F 2026-12-26).
 const FIRST_DOOR_CUSTOMER := "Borys"
-const FIRST_FILMS: Array[String] = ["first_order", "first_eaten"]
+const FIRST_FILMS: Array[String] = ["first_order", "first_hung"]
 ## The short-order preference for alternate stands.
 const FIRST_STREET := "Marszałkowska"
 const FIRST_ROAD := 300.0

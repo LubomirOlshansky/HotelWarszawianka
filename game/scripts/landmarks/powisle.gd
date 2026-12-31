@@ -3780,54 +3780,39 @@ func _kop_hash(a: float, b: float) -> float:
 	return fposmod(sin(a * 12.9898 + b * 78.233) * 43758.5453, 1.0)
 
 
-# --- Zamek Ostrogskich and the Chopin Institute (Tamka 41) -----------------------------------
+# --- Zamek Ostrogskich (Tamka 41) ----------------------------------------------------------
 
 ## The Ostrogski Castle (Zamek Ostrogskich; a 17th-century palace complex above the Vistula
-## escarpment, rebuilt after 1945) and, across its courtyard, the block of the Fryderyk Chopin
-## Institute next door: a model instead of two mapped boxes. White plaster walls with grey stone
+## escarpment, rebuilt after 1945). White plaster walls with grey stone
 ## quoins over a stone plinth, a cornice, orange tiled hipped roofs with dormers, pedimented middle
-## bays with a statue, the red-brick bastion towards Tamka; the Institute a modern stone and glass
-## block. Spec docs/landmarks/specs/ostrogski.md; rebuilt from F's photos 2026-11-09.
-## Frames: the castle's origin is its outline's centre, u east-north-east, +v south-south-east
-## (the long way); the museum's is its outline's centre, u west, +v north.
+## bays with a statue and the red-brick bastion towards Tamka. Spec docs/landmarks/specs/ostrogski.md.
+## The frame is centred on the castle's outline, u east-north-east, +v south-south-east.
 const OSTROG_O := Vector2(-70.3, -274.2)
 const OSTROG_A := Vector2(0.9472, -0.3206)
-const CHOPIN_O := Vector2(-112.86, -268.13)
-const CHOPIN_A := Vector2(-0.9877, 0.1565)
 const OSTROG_WALL := Color("#ece8dc")
 const OSTROG_TRIM := Color("#f4f1ea")
 const OSTROG_BASE := Color("#b9b4a8")
 const OSTROG_ROOF := Color("#a8705a")
 ## F's photos (2026-11-09, Mac powisle/M01-M05, B13): grey stone quoins at the corners and the
-## middle bays, the red-brick bastion under the castle on the Tamka side, and the Institute next
-## door a modern block (a stone base and a blue-green glass tower), no turret.
+## middle bays and the red-brick bastion under the castle on the Tamka side.
 const OSTROG_QUOIN := Color("#c4beb1")
 const OSTROG_BRICK := Color("#a1503a")
-const CHOPIN_GLASS := Color("#7fb3b0")
-const CHOPIN_STONE := Color("#d8d4ca")
-const CHOPIN_TOP := 26.0
 const OSTROG_DARK := Color("#3a3f42")
 const OSTROG_EAVE := 10.0
 
 
 func _find_ostrogski() -> void:
-	var castle := _landmark("Zamek Ostrogskich")
-	var museum := _landmark("Narodowy Instytut Fryderyka Chopina")
-	if castle.size() >= 3 and museum.size() >= 3:
-		_add_site("ostrogski", [castle, museum])
+	# Tamka 43 has its own measured replacement and collision in street_tamka_top.gd.
+	_add_site("ostrogski", [_landmark("Zamek Ostrogskich")])
 
 
 func _build_ostrogski(site: Dictionary) -> void:
-	var zone: Array = site["zone"]
-	var castle: PackedVector2Array = zone[0]
-	var museum: PackedVector2Array = zone[1]
-	# --- the castle
+	var castle: PackedVector2Array = site["zone"][0]
 	_o = OSTROG_O
 	_a = OSTROG_A.normalized()
 	_b = Vector2(-_a.y, _a.x)
 	_g = _ground_under(castle)
 	var g := _g
-	var none := Color(0, 0, 0, 0)
 	_body(castle, g, OSTROG_EAVE)
 	_hip(0.0, 0.0, 8.2, 12.9, g + OSTROG_EAVE + 0.6, 6.0, OSTROG_ROOF)
 	# cross gables on the middle bays, both faces
@@ -3855,24 +3840,9 @@ func _build_ostrogski(site: Dictionary) -> void:
 	for v: float in [-3.2, 3.2]:
 		_lbox(0.0, v, 0.55, 0.55, g + 15.0, g + 18.4, OSTROG_BASE.lightened(0.1), M_STONE, OSTROG_BASE)
 	_collide(castle)
-	# --- the Institute: a stone base, a blue-green glass tower over it, a flat roof
-	_o = CHOPIN_O
-	_a = CHOPIN_A.normalized()
-	_b = Vector2(-_a.y, _a.x)
-	_g = _ground_under(museum)
-	g = _g
-	_prism(museum, g - 1.0, g + 6.0, CHOPIN_STONE, CHOPIN_STONE.darkened(0.1), M_STONE, M_STONE)
-	var tower := _largest(Geometry2D.offset_polygon(museum, -1.2, Geometry2D.JOIN_MITER))
-	if tower.size() >= 3:
-		_mode = M_GLASS
-		_prism(tower, g + 6.0, g + CHOPIN_TOP, CHOPIN_GLASS, none, M_GLASS, M_STONE)
-		_mode = M_STONE
-		_parapet(tower, g + CHOPIN_TOP, 0.6, CHOPIN_STONE)
-		_prism(tower, g + CHOPIN_TOP - 0.2, g + CHOPIN_TOP, CHOPIN_STONE, OSTROG_BASE, M_STONE, M_STONE)
-	_collide(museum)
 
 
-## The walls both blocks share: a stone plinth, the plastered storeys (M_MONUMENT draws the
+## The castle walls: a stone plinth, the plastered storeys (M_MONUMENT draws the
 ## tall windows) and a cornice, round a mapped outline.
 func _body(ring: PackedVector2Array, g: float, eave: float) -> void:
 	_prism(ring, g - 1.0, g + 1.0, OSTROG_BASE, OSTROG_BASE, M_STONE, M_STONE)

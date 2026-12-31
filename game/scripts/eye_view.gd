@@ -168,6 +168,29 @@ func inside() -> bool:
 	return _sheltered
 
 
+## The front edge of the dash meets the glass here. Project it only while
+## laying out a street line, so cabin lean and the rendered lens move it together.
+func street_dash() -> Vector3:
+	if not inside() or not is_instance_valid(_cabin) or _cabin.glass_shelf.is_empty():
+		return Vector3.INF
+	var front: Vector3 = _cabin.glass_shelf[0]
+	front.x = _cabin.eye.x
+	return _cabin.global_transform * front
+
+
+## Perspective can place a point in the viewport even when it is behind a
+## pillar or the roof liner. Use the fitted glass dimensions at the eye.
+func street_through_glass(world: Vector3) -> bool:
+	var low := _cabin.glass_low
+	var high := _cabin.glass_high
+	var glass := Plane(Vector3.RIGHT.cross(high - low).normalized(), Vector3(0.0, low.y, low.z))
+	var hit: Variant = glass.intersects_segment(_cabin.eye, _cabin.to_local(world))
+	if not hit is Vector3:
+		return false
+	var rise := inverse_lerp(low.y, high.y, hit.y)
+	return rise > 0.02 and rise < 0.98 and absf(hit.x) < lerpf(low.x, high.x, rise) - 0.035
+
+
 func boar_visible() -> bool:
 	return _sheltered and _cabin._head.visible
 
@@ -931,7 +954,7 @@ func _safe_frame(cam: Camera3D, car: Node3D, map: Object, at: Vector3, stream: N
 ## Resolve the same final shot, tilt and yaw for the button, lens and statistics.
 ## A bidirectional tunnel probe also protects an Above driver about to tap.
 func owner(m: Node, aim: Vector3, shot: Vector4, base: float, pitch: float, yaw: float, dt: float) -> String:
-	if m._opening_on or (m.moments != null and m.moments.playing()):
+	if (m._opening_on or (m.moments != null and m.moments.playing())) and not (m.moments != null and m.moments.on_street()):
 		return "mission"
 	if m.flying or (m.boat_race != null and m.boat_race.boating()):
 		reset_tunnel()

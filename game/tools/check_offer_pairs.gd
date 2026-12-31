@@ -32,6 +32,7 @@ extends SceneTree
 ## Use `--pairs-part=starts` for just the reserved bus, counter and rival arrivals after the handoff.
 ## Use `--pairs-part=handoff` for the restored boar offer alone, without loading the city.
 
+const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Activity := preload("res://scripts/activity.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Rules := preload("res://scripts/phone_rules.gd")
@@ -431,6 +432,10 @@ func _clear() -> void:
 		g._set_flying(false)
 	_put(home)
 	_hush()
+	# A film outlived its run and kept the game stopped behind it (2026-12-31).
+	if g._pause.held(PauseReasons.SCENE) and acts.current() == null:
+		_fail("a run ended", "its film still holds the game's pause")
+		g._pause.release(PauseReasons.SCENE)
 	for i in SETTLE:
 		await process_frame
 		if _on().is_empty():
