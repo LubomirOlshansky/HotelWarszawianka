@@ -1402,7 +1402,7 @@ func _gf_display(row: GroundRow, l: float, r: float, y: float, h: float, unit: D
 	var transom: bool = unit.get("transom", s % 2 == 0) or unit.has("band") or unit.has("neon")
 	var rail := h - 0.49 if transom else h
 	if trade.is_empty() and unit.has("poster"):
-		_kquad(l, r, y, h, v - 0.03, Color(unit.poster))
+		_kquad(l - 0.04, r + 0.04, y - 0.04, h + 0.04, v - 0.03, Color(unit.poster))
 		_gf_poster(l + 0.09, r - 0.09, y + 0.05, h - 0.09, v - 0.03, Color(unit.poster), s)
 	elif trade.is_empty() and unit.get("dark", false):
 		_kquad(l, r, y, h, v, Color("#1c191e"), GF_DARK)
