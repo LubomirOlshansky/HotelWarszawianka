@@ -41,6 +41,7 @@ const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const Weather := preload("res://scripts/weather.gd")
 
 
@@ -105,6 +106,7 @@ func _run() -> void:
 	await _check_pedestrian_umbrellas()
 	_check_grid_routes()
 	_check_eggs(c, book)
+	_check_street_reach(c)
 	var n_sites := c.sites.size()
 	c.queue_free()
 	book.queue_free()
@@ -123,6 +125,76 @@ func _run() -> void:
 
 var _rejections := 0
 var _routes := 0
+
+
+## A static stop can enter and leave at different distances without changing when its interactions run.
+func _check_street_reach(c: Crowds) -> void:
+	var lens := Traffic.new()
+	var camera := Camera3D.new()
+	lens.cam = camera
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	c._street_traffic = lens
+	var site: Dictionary = {}
+	for s: Dictionary in c.sites:
+		if String(s["id"]).begins_with("stop_marsz"):
+			site = s
+			break
+	_expect(not site.is_empty(), "street crowd fixture is missing a Marszałkowska stop")
+	if not site.is_empty():
+		var at: Vector2 = site["at"]
+		var was := Tiers.level
+		lens.street_view = true
+		for level: int in [Tiers.HIGH, Tiers.ULTRA, Tiers.EXPERIMENTAL]:
+			Tiers.level = level
+			var entry: float = [350.0, 400.0, 460.0][level - Tiers.HIGH]
+			var exit := entry + (30.0 if level > Tiers.HIGH else 0.0)
+			for probe: Vector2 in [Vector2(exit + 1.0, 0.0), Vector2(entry + 1.0, 0.0),
+					Vector2(entry - 1.0, 1.0), Vector2(exit - 1.0, 1.0), Vector2(exit + 1.0, 0.0)]:
+				eye = Vector3(at.x + probe.x, 0.0, at.y)
+				c.tick(Crowds.TICK)
+				_expect(bool(site["active"]) == bool(probe.y), "tier %d: crowd activation at %.0f m" % [level, probe.x])
+		eye = Vector3(at.x + 400.0, 0.0, at.y)
+		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		c.tick(Crowds.TICK)
+		_expect(not site["active"], "Classic carried the street crowd reach")
+		camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+		_street_tick_cost(c, lens)
+		Tiers.level = was
+	c._street_traffic = null
+	camera.free()
+	lens.free()
+
+
+## Report a paired tick cost on the same city sites, moving the focus along Marszałkowska.
+func _street_tick_cost(c: Crowds, lens: Traffic) -> void:
+	now = {"hour": 17.0, "weekday": 5}
+	cal = {"look": "Day", "month": 7}
+	var costs: Array[float] = []
+	var counts: Array[float] = []
+	for level: int in [Tiers.ULTRA, Tiers.EXPERIMENTAL]:
+		Tiers.level = level
+		var samples: Array[PackedFloat64Array] = [PackedFloat64Array(), PackedFloat64Array()]
+		var sites: Array[float] = [0.0, 0.0]
+		for street: bool in [false, true, true, false, false, true]:
+			lens.street_view = street
+			var usec := 0
+			var active := 0
+			for i in 200:
+				var pos := Vector2(-756.0, 713.0).lerp(Vector2(-1302.0, -757.0), float(i) / 199.0)
+				eye = Vector3(pos.x, 0.0, pos.y)
+				c.t += Crowds.TICK
+				var start := Time.get_ticks_usec()
+				c.tick(Crowds.TICK)
+				usec += Time.get_ticks_usec() - start
+				for s: Dictionary in c.sites:
+					active += int(s["active"])
+			samples[int(street)].append(float(usec) / 200.0)
+			sites[int(street)] += float(active) / 600.0
+		for sample: PackedFloat64Array in samples:
+			sample.sort()
+			costs.append(sample[1])
+		counts.append_array(sites)
+	print("street crowds Ultra and Max, baseline/extended pairs: mean active sites %s, median mean tick µs %s" % [counts, costs])
 
 
 func _make(places: Array, data: Dictionary, dlg: Node, amount: float) -> Crowds:

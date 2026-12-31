@@ -195,10 +195,15 @@ func _by_course(p: Vector2) -> bool:
 func seen_from(above: bool) -> void:
 	super(above)
 	for n in _parked:
-		n.visibility_range_end = 0.0 if above else reach("lens_parked")
+		n.visibility_range_end = _parked_reach(n, above)
 	for half: Array in _fans:
 		for n: MeshInstance3D in half:
 			n.visibility_range_end = 0.0 if above else reach("lens_people") + n.mesh.get_aabb().size.length() * 0.5
+
+
+## Visibility ranges are measured from the lot centre, so keep its near edge in reach.
+func _parked_reach(lot: MeshInstance3D, above: bool) -> float:
+	return 0.0 if above else reach("lens_parked") + lot.mesh.get_aabb().size.length() * 0.5
 
 
 ## GO: the smoke machines blow.
@@ -912,7 +917,7 @@ func _draw_parked() -> void:
 		n.add_to_group(MapBuilder.SMALL_CASTERS)  # shadows where the city's own parked cars have them
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(Tiers.value(Tiers.level, "small_shadows", false)) \
 				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.visibility_range_end = 0.0 if _above else reach("lens_parked")
+		n.visibility_range_end = _parked_reach(n, _above)
 		_parked.append(n)
 
 

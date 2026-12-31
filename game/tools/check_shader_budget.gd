@@ -37,7 +37,9 @@ const FILM_SCRIPTS := ["film_car.gd", "film_riders.gd", "promo_reel_mlotek.gd", 
 ## glass tables cost 0.88 ms of GPU on the Galaxy A56 (2026-12-23).
 const TABLE_ROWS := 16
 const NO_GLASS := "#define NO_GLASS_TABLES\n"
-const CAPS := {"building.gdshader": 419, "panel.gdshader": 200}
+## Keep the Blocks polish within the existing fragment control-flow cost.
+const CAPS := {"building.gdshader": 419, "panel.gdshader": 200, "chain_front.gdshader (Blocks)": 37,
+		"blocks/building.gdshader": 131, "blocks/foliage.gdshader": 38, "blocks/ground.gdshader": 138}
 
 var _func := RegEx.create_from_string("(?m)^[a-z][A-Za-z0-9_]*\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\([^;{]*\\)\\s*\\{")
 var _flow := RegEx.create_from_string("\\bif\\s*\\(|\\bfor\\s*\\(|\\bwhile\\s*\\(|\\breturn\\b|\\?|&&|\\|\\|")
@@ -111,8 +113,9 @@ func _init() -> void:
 			print("%s: %d of %d%s" % [label, cost, budget, " (unshaded)" if unshaded else ""])
 			if cost > budget:
 				over.append("%s %d > %d" % [label, cost, budget])
-			if CAPS.has(f) and cost >= int(CAPS[f]):
-				over.append("%s %d, its cap is under %d" % [label, cost, CAPS[f]])
+			var cap := int(CAPS.get(label, CAPS.get(f, 0)))
+			if cap > 0 and cost >= cap:
+				over.append("%s %d, its cap is under %d" % [label, cost, cap])
 	for f: String in FILM_SCRIPTS:
 		over.append_array(_shipped_in("scripts/" + f))
 	# The frozen copies old Adrenos draw: neither they nor the includes they share may grow (each links on
