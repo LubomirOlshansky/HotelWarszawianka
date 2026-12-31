@@ -280,6 +280,9 @@ func _hook() -> void:
 	_ok(_fly(CowLift.BEACH, 15.0, -1.0, 0.0, func() -> bool: return _cow.stage == CowLift.Stage.LIFT), "low over Mućka the harness does not hook on")
 	_ok(_cow.sling.attached and _cow.sling.resting and is_equal_approx(_cow.sling.tall, Cow.LIE_TALL),
 			"the hook skipped the lying pose or started with her in the air")
+	_heli.alt_target = 0.0
+	_fly(CowLift.BEACH, DT)
+	_ok(_heli.alt_target >= Heli.CRUISE, "a held ▼ cancels the climb while she is taking up slack")
 	var slack_seen := false
 	var supported := true
 	for i in 180:

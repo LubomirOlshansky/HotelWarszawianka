@@ -487,6 +487,8 @@ func _hook() -> void:
 ## Hand the taut line to the pendulum at its current length, with a small nudge as she steps off.
 func _take_up(dt: float, anchor: Vector3) -> void:
 	_rise_t = minf(_rise_t + dt, RISE_SECS)
+	# A held ▼ must not leave her standing on the towel with the climb cancelled; ▼ works again once she hangs.
+	heli.alt_target = maxf(heli.alt_target, Heli.CRUISE)
 	var room := inverse_lerp(Cow.LIE_TALL, Cow.TALL, anchor.y - _cow_at.y - 0.5)
 	var rise := clampf(minf(smoothstep(0.0, RISE_SECS, _rise_t), room), 0.0, 1.0)
 	Cow.pose(_rig, _clock, Cow.Mood.STAND, rise)
