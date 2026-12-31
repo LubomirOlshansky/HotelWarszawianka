@@ -1830,6 +1830,7 @@ func _build_world() -> void:
 	if cam_test != "":
 		if harness != null: harness._start_cam_test()
 	_build_sound(data, world)
+	preload("res://scripts/rail_feel.gd").build(world, car, map, sfx, data)
 	await LoadYield.tick("_build_sound")
 	await _load_mark(0.67)
 	# Loop 3g-1: the police, on the traffic's lane graph (none with --no-police).
