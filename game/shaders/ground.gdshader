@@ -78,6 +78,9 @@ const float LOT_PAINT_BIAS = 0.46;
 // Under a street-level lens no layer lies more than this many metres higher than it is; the thin ones, which only have to
 // clear the grass, get their share first.
 const float LENS_LIFT = 0.14;
+// Road paint and rails on top of that: 8 mm over the asphalt was less than its long pieces sag, and zebras and rails
+// broke up into crumbs from behind the car (2026-12-31).
+const float PAINT_LIFT = 0.04;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -92,7 +95,7 @@ void vertex() {
 	float lens = 1.0 - PROJECTION_MATRIX[3].w;
 	view.z += bias * (1.0 - lens);
 	POSITION = PROJECTION_MATRIX * view;
-	POSITION.z *= 1.0 + min(0.18 * bias, LENS_LIFT * (1.0 - exp(-5.0 * bias)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;
+	POSITION.z *= 1.0 + min(0.18 * bias, (LENS_LIFT * (1.0 - exp(-5.0 * bias)) + PAINT_LIFT * smoothstep(0.3, 0.36, bias)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;
 }
 
 // The lamps on the river (F, 2026-11-15: "the lighting of the bridge and the water"): each lamp

@@ -5,6 +5,7 @@
 - Side streets are lined with parked cars, on the pavement by the kerb.
 - New benches on pavements that stood empty.
 - Wire fences look like wire mesh up close.
+- Zebras, cycle lanes and lane markings are whole from behind the car.
 - Lane arrows look like the real ones, with solid heads.
 - Bus stop platforms no longer lie over the road, and no pale cracks run across the asphalt at bends.
 
@@ -21,5 +22,6 @@
 - fixed: grass is a deeper green through the street lens; unchanged from above
 - fixed: parked cars stood level on slopes, one end in the pavement (1,218 of 18,913 by over 7 cm); they lean with the ground now (`_on_slope`)
 - fixed: wire-mesh fences fell apart into black specks near the car; through the street lens they are crossed wires (`panel.gdshader`)
+- fixed: through the street lens road paint lay 8 mm over the asphalt's depth, less than long pieces sag, so zebras, cycle lanes and arrows broke up; paint and rails lie 4 cm higher there now (`PAINT_LIFT`)
 - found: two photo fronts (Solec 22, Bracka 16) have a wing over 1.5 m in front of them and stay hidden
 - found: `game/data/street_bollards.json` holds places for bollards; nothing draws them yet
