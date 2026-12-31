@@ -479,6 +479,9 @@ void fragment() {
 		vec2 cell = floor(street / size);
 		shade = 0.96 + 0.07 * hash12(cell) - 0.08 * joints(street, size, 0.09);
 		if (id == 4) {
+			// Behind the car the pale walks lay on the grey pavement as stripes (F, 2026-12-31: "what sticks out"): a
+			// Warsaw pavement is one grey from kerb to wall. From above they stay pale, to tell streets from yards.
+			base = mix(base, srgb_to_linear(PAVEMENT), 0.7 - 0.7 * PROJECTION_MATRIX[3].w);
 			// R3: a footway is Warsaw's grey concrete pavers in running bond (0.6 x 0.3 m).
 			vec2 q = street / vec2(0.6, 0.3);
 			q.x += 0.5 * mod(floor(q.y), 2.0);
@@ -486,9 +489,6 @@ void fragment() {
 			float joint = step(0.44, f.x) + step(0.4, f.y);
 			shade = 0.95 + 0.07 * hash12(floor(q)) - 0.07 * min(joint, 1.0);
 		}
-		// Behind the car the pale walks lay on the grey pavement as stripes (F, 2026-12-31: "what sticks out"): a
-		// Warsaw pavement is one grey from kerb to wall. From above they stay pale, to tell streets from yards.
-		base = mix(base, srgb_to_linear(PAVEMENT), id == 4 ? 0.7 - 0.7 * PROJECTION_MATRIX[3].w : 0.0);
 		float pzd = id == 4 ? pz_dist(wp) : 1e4;
 		if (pzd < 11.0) {
 			// Próżna's walk: pale grey granite slabs 0.6 x 0.4 m, the kerb stone darker and wider.
