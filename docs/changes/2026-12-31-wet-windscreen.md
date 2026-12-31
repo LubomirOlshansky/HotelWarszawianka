@@ -1,1 +1,1 @@
-- In the Bolonez and Mjata, rain beads on the windscreen in Inside view, and the wipers speed up in a downpour.
+- In the first hatchback, the Bolonez and the Mjata, rain beads on the windscreen in Inside view, and the wipers speed up in a downpour.

@@ -384,7 +384,7 @@ func _camera() -> void:
 	weather.season = Weather.SEASON_WINTER
 	_frame(eyes, cam, sun, car, post, weather, FRAME)
 	_expect(not pane.visible and pane._stroke.strength == 0.0, "switching to falling snow removes liquid rain immediately")
-	car.set_model("hatch")
+	car.set_model("tt")
 	weather.season = Weather.SEASON_SUMMER
 	_frame(eyes, cam, sun, car, post, weather, FRAME)
 	_expect(eyes._pane == null, "unsupported cabins have no pane")

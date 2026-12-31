@@ -10,6 +10,10 @@ const FULL := preload("res://shaders/windscreen.gdshader")
 ## Pivot and rubber radii in pane metres, followed by parked and raised angles
 ## anticlockwise from the right. The two Bolonez blades sweep in tandem.
 const FITS := {
+	"hatch": [
+		[Vector4(-0.56, 0.101, 0.032, 0.500), Vector2(5.0, 98.0)],
+		[Vector4(0.07, 0.103, 0.032, 0.470), Vector2(5.0, 104.0)],
+	],
 	"bolonez": [
 		[Vector4(-0.55, 0.099, 0.032, 0.455), Vector2(5.0, 100.0)],
 		[Vector4(0.08, 0.101, 0.032, 0.470), Vector2(5.0, 104.0)],
@@ -25,7 +29,7 @@ const HEADER_CLEARANCE := 0.010
 const SHELF_CLEARANCE := 0.009
 ## A small depth-only setback keeps the swinging boar's rear silhouette in
 ## front of the water. XY projection and pane-space contact stay on the glass.
-const DEPTH_SETBACK := 0.09
+const DEPTH_SETBACK := 0.13
 
 const HALF_SECONDS := Vector2(0.65, 0.34)
 const DRIZZLE_GAP := 4.0
