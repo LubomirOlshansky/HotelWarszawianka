@@ -45,6 +45,11 @@ const PROFILES := {
 }
 
 var eye := Vector3.ZERO
+## Raw glasshouse and sightline edges so the wet pane fits this same cabin.
+var glass_low: Vector3
+var glass_high: Vector3
+var glass_opening := PackedVector3Array()
+var glass_shelf := PackedVector3Array()
 var _worn: Array = []
 var _shell: MeshInstance3D
 var _wheel: MeshInstance3D
@@ -172,6 +177,9 @@ func _glasshouse(s: Models.Shape, model: String, paint: Color, stripe: Color, st
 			if row[0] < low.z - 0.04:
 				sections.append(row)
 	sections.append([low.z + 0.03, 0, low.y - 0.015, low.y, low.x + 0.04])
+	glass_low = low
+	glass_high = high
+	glass_opening.clear()
 	var height := minf(0.245, (high.y - low.y) * 0.54) + (0.032 if model == "kadilak" else 0.0)
 	eye = Vector3(-low.x * 0.42, low.y + height, maxf(low.z + 0.99, high.z + 0.34))
 	_bonnet(s, sections, model, paint, stripe)
@@ -242,6 +250,7 @@ func _header(s: Models.Shape, model: String, high: Vector3, lining: Array) -> vo
 	for i in 5:
 		var x: float = [-1.18, -0.47, 0.0, 0.47, 1.18][i]
 		edges.append(eye + Vector3(x, minf(HEADERS[model][i], (high.y - eye.y) / depth), -1) * depth)
+	glass_opening.append_array(edges)
 	## Continue level past the picture and reach the roof rails even when the driver is off centre.
 	var left := minf(eye.x - depth * HEADER_REACH, -high.x)
 	var right := maxf(eye.x + depth * HEADER_REACH, high.x)
@@ -388,6 +397,8 @@ func _fascia(s: Models.Shape, model: String, paint: Color, style: Array) -> void
 			eye + Vector3(x, -0.193, -0.726), front,
 			front + Vector3(0, -0.066 if broad else -0.029, 0.018),
 			front + Vector3(0, -0.35, 0.018)]
+		if i == 0:
+			glass_shelf = PackedVector3Array([row[0], row[1]])
 		if i > 0:
 			for k in 5:
 				s.quad_flat(previous[k], row[k], row[k + 1], previous[k + 1], surfaces[k], Vector3.UP if k < 3 else Vector3.BACK)

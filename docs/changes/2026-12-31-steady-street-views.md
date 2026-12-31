@@ -13,7 +13,6 @@
 - fixed: a tree near the lens stood as a dot screen while the car waited beside it
 - found: Behind, backed right up to a wall, the lens sits over the roof and the car fills the lower half of the picture; raising the lens there would show it
 - found: Behind, the metro entrance canopy near x -1005, z -161 hides the car for a few seconds
-- found: the camera button shows but does nothing during the first driving lesson
 
 ## Evidence
 Same input, old code against new, collisions Medium. The car drives exactly the same path at 30, 60 and 120 Hz:

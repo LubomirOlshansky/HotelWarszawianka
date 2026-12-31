@@ -4006,14 +4006,14 @@
     ],
     [
       "Wjeżdżaj. Tylko nie na kanał, tam śpi kot.",
-      "Drive in. Just not over the pit, the cat sleeps there.",
+      "Drive in. Mind the pit, the cat sleeps there.",
       {
         "only": "hello"
       }
     ],
     [
-      "Mirek, teraz przy Emilii Plater. Lakier od ręki, kawa z fusami.",
-      "Mirek, now on Emilii Plater. Paint while you wait, coffee with grounds.",
+      "Lakier od ręki, kawa z fusami. Kot gratis.",
+      "Paint while you wait, coffee with grounds.",
       {
         "only": "hello"
       }

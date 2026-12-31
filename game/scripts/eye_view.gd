@@ -16,6 +16,8 @@ const Car := preload("res://scripts/car.gd")
 const ViewSteady := preload("res://scripts/view_steady.gd")
 const Models := preload("res://scripts/models.gd")
 const Cabin := preload("res://scripts/cabin.gd")
+const Windscreen := preload("res://scripts/windscreen.gd")
+const Weather := preload("res://scripts/weather.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 
 ## The chase camera: metres behind the car and over it, degrees down, the lens (vertical degrees) at a
@@ -109,6 +111,11 @@ var _duck := 0.0  ## 0 the high camera at its height, 1 down at the low one's pl
 var _y := INF
 var _far_shadow := 900.0
 var _cabin: Cabin
+## Parsed once by DevFlags, before the covered draw.
+var glass_mode := ""
+var _pane: Windscreen
+var _pane_model := ""
+var _pane_dt := 0.0
 var _post: ShaderMaterial
 var _sheltered := false
 var _shelter_shell: Mesh
@@ -223,7 +230,7 @@ func release(cam: Camera3D, sun: DirectionalLight3D, replacing := false) -> void
 
 ## Once the camera owner has decided (including an early return to a venue),
 ## undo the cabin only on a real exit. A single camera update never draws twice.
-func finish_frame(post: ShaderMaterial) -> void:
+func finish_frame(post: ShaderMaterial, weather: Weather = null) -> void:
 	_seat_clock = on and _seat_clock
 	if post != null and (_flight_depth > 0.0 or post != _post or _last_depth > 0.0):
 		post.set_shader_parameter("flight_depth", _flight_depth)
@@ -232,6 +239,9 @@ func finish_frame(post: ShaderMaterial) -> void:
 	var inside := on and _mode == FollowCamera.VIEW_CABIN and is_instance_valid(_cabin) and _cabin.visible
 	if not inside:
 		_leave_seat()
+	elif weather != null and _preview == null:
+		_drive_pane(weather)
+	_pane_dt = 0.0
 	if post == null:
 		return
 	var post_changed := post != _post
@@ -254,8 +264,37 @@ func finish_frame(post: ShaderMaterial) -> void:
 	_shelter_shell = shell
 
 
+## The live pane only sees the winning Inside camera. A preview can fit it
+## independently while ordinary frame updates and the simulation are paused.
+func _drive_pane(weather: Weather) -> void:
+	_fit_pane()
+	if _pane == null:
+		return
+	if weather.season == Weather.SEASON_WINTER:
+		_pane.leave()
+	elif not _cabin.get_tree().paused:
+		_pane.drive(_pane_dt, weather.rain_amount(), _car.forward_speed, glass_mode)
+
+
+func _fit_pane() -> void:
+	var model: String = _car.model
+	if model == _pane_model:
+		return
+	_pane_model = model
+	if is_instance_valid(_pane):
+		_pane.hide()
+		_pane.queue_free()
+		_pane = null
+	if glass_mode != "off" and Windscreen.FITS.has(model):
+		_pane = Windscreen.new()
+		_pane.fit(_cabin, model)
+		_cabin.add_child(_pane)
+
+
 func _leave_seat() -> void:
 	if is_instance_valid(_cabin) and _cabin.visible:
+		if is_instance_valid(_pane):
+			_pane.leave()
 		_cabin.hide()
 		if is_instance_valid(_car):
 			_car.hide_body(false)
@@ -613,8 +652,28 @@ func _draw_cabin(cam: Camera3D, car: Node3D, loading: bool) -> void:
 	_preview_inside = is_instance_valid(_cabin) and _cabin.visible
 	_place_inside(preview, car, 0.0)
 	preview.make_current()
+	_fit_pane()
 	if loading:
 		view.scaling_3d_scale = 1.0
+	var warm := _pane != null and not _pane.warmed
+	if _pane != null:
+		_pane.begin_preview()
+	if warm:
+		_pane.warm_preview(false)
+	await _preview_frame(view, loading)
+	if _preview != preview:
+		return
+	if warm:
+		_pane.warm_preview(true)
+		await _preview_frame(view, loading)
+		if _preview != preview:
+			return
+		_pane.warmed = true
+	_finish_preview(cam)
+
+
+func _preview_frame(view: SubViewport, loading: bool) -> void:
+	if loading:
 		await LoadYield.step("the driver's seat")
 	else:
 		view.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -622,8 +681,6 @@ func _draw_cabin(cam: Camera3D, car: Node3D, loading: bool) -> void:
 			await view.get_tree().process_frame
 		else:
 			await RenderingServer.frame_post_draw
-	if _preview == preview:
-		_finish_preview(cam)
 
 
 ## A later paint or equipment change can supersede a pending preview.
@@ -634,6 +691,8 @@ func _finish_preview(cam: Camera3D) -> void:
 	cam.make_current()
 	_preview.queue_free()
 	_preview = null
+	if is_instance_valid(_pane):
+		_pane.finish_preview()
 	if not _preview_inside:
 		_leave_seat()
 
@@ -655,6 +714,8 @@ func _fit_seat(car: Node3D, quality: int) -> void:
 		if is_instance_valid(_cabin):
 			_leave_seat()
 			_cabin.queue_free()
+		_pane = null
+		_pane_model = ""
 		_cabin = Cabin.new()
 		# The shell, wheel and instruments are placed at render rate like the camera.
 		# Keep the car as lifetime owner without interpolating this pose a second time.
@@ -690,6 +751,7 @@ func _reveal_seat(car: Node3D, dt: float) -> void:
 		car.hide_body(true)
 		_cabin.show()
 	_cabin.drive(car.steer_now, car.forward_speed, car.brakes_on, dt)
+	_pane_dt = dt
 
 
 ## The seat is the body's: it leans and dips with it.
