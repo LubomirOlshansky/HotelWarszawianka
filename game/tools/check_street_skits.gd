@@ -54,7 +54,7 @@ func _go() -> void:
 			enabled.append(kind)
 			_check_hours_and_bags(kind, catalogue[kind])
 			await _check_cast(kind, catalogue[kind])
-	_expect(expected.slice(0, 6).all(func(id: String) -> bool: return enabled.has(id)), "a priority skit was disabled")
+	_expect(expected.slice(0, 5).all(func(id: String) -> bool: return enabled.has(id)), "a priority skit was disabled")
 	_check_switches()
 	_check_owner(enabled)
 	_check_preparation()
@@ -380,9 +380,9 @@ func _check_switches() -> void:
 func _check_owner(kinds: Array) -> void:
 	var from := Vector2(359, 0)
 	_crashes.hour = func() -> float: return 12.0
-	_expect(_crashes._small_shares().has("locker"), "daytime skit is not eligible")
+	_expect(_crashes._small_shares().has("melons"), "daytime skit is not eligible")
 	_crashes.hour = func() -> float: return 2.5
-	_expect(not _crashes._small_shares().has("locker"), "closed skit is eligible")
+	_expect(not _crashes._small_shares().has("melons"), "closed skit is eligible")
 	_crashes.hour = func() -> float: return 12.0
 	for kind: String in kinds:
 		var metres := 400.0

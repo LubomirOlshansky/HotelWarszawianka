@@ -406,7 +406,7 @@
       "depth": 1.9,
       "height": 4.2,
       "hours": [6, 24],
-      "share": 0.24,
+      "share": 0,
       "look": [-0.45, 0, 0.36],
       "things": "skit_market",
       "loop": 4.0,
