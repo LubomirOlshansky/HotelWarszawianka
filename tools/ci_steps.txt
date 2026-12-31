@@ -183,6 +183,7 @@ lanechanges          quick
 lanedrive            smokelong slow
 lanedrive-grounded   local     slow
 lanelines            quick
+laneworks            quick
 language             smoke
 life                 quick
 life-soak            local     slow
@@ -414,6 +415,7 @@ wetstreaks           quick
 wheelspray           quick
 windscreen           quick
 workerbuild          smoke
+workskit             quick
 yardfinder           quick
 zaglebie             quick
 zamekramps           quick

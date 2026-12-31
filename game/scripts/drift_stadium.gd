@@ -525,7 +525,6 @@ func _build() -> void:
 	_skids = Skids.new()
 	_skids.name = "DriftMarks"
 	_skids.max_marks = MARKS
-	_skids.along_velocity = true
 	_skids.ground_height = func(_x: float, _z: float) -> float: return PLACE.y
 	_skids.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var ctx_mat: Variant = _ground_mat()

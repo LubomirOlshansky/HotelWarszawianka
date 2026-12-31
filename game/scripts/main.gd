@@ -175,8 +175,6 @@ const Tapczan := preload("res://scripts/tapczan.gd")
 ## Bokiem na Narodowym's stadium (drift_stadium.gd) and the venue owner (venues.gd).
 const DriftStadium := preload("res://scripts/drift_stadium.gd")
 const Venues := preload("res://scripts/venues.gd")
-## 11 listopada (event_day.gd): the Independence Day crowd, barriers and lights round the rondo.
-const EventDay := preload("res://scripts/event_day.gd")
 const LoudCars := preload("res://scripts/loud_cars.gd")
 const CrazyDrivers := preload("res://scripts/crazy_drivers.gd")
 ## The garage loop: Warsztat u Mirka and its paint jobs (garage.gd, its card garage_card.gd).
@@ -539,7 +537,7 @@ var crazy_drivers: CrazyDrivers
 var fans: Node3D
 ## --event-day forces the 11 listopada event on (any date), --event-day=0 turns it off, --event-smoke=0
 ## leaves out its glow and haze, --event-log prints its summary.
-var event_day: EventDay
+var event_day: Node3D  # event_day.gd, loaded as it is made (TD-55)
 ## Wellness circles (wellness.gd); flags --wellness=0 (none), --wellness-now (every spot on at any hour), --wellness-log.
 var wellness: Node3D
 ## The garage loop (garage.gd): Warsztat u Mirka on Emilii Plater; flags --paint=<id> (the car starts in
@@ -2825,7 +2823,7 @@ func _build_fans(data: Dictionary, world: Node3D) -> void:
 func _build_event_day(data: Dictionary, world: Node3D) -> void:
 	if flags.event_flag == 0:
 		return
-	event_day = EventDay.new()
+	event_day = load("res://scripts/event_day.gd").new()
 	event_day.name = "EventDay"
 	event_day.map = map
 	event_day.hud = hud
@@ -5342,9 +5340,9 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			settings.handling = clampi(int(value), 0, 1)
 			car.set_character(settings.character, settings.handling == 1)
 		"collide":
-			var trial := int(value) == Settings.COLLIDE_PRESETS  # the DEV-only Mid2 trial row, never saved
+			var trial := int(value) == Settings.COLLIDE_PRESETS  # the DEV-only row, the old Medium, never saved
 			settings.collide = settings.collide if trial else clampi(int(value), 0, Settings.COLLIDE_PRESETS - 1)
-			_apply_collide(Car.CollideRules.MID2 if trial else Car.CollideRules.PRESETS[settings.collide])
+			_apply_collide(Car.CollideRules.PRESETS[Settings.COLLIDE_PRESETS if trial else settings.collide])
 		"soft_fences":
 			settings.soft_fences = int(value) == 1
 			_apply_soft_fences(settings.soft_fences)
@@ -5489,8 +5487,8 @@ func _soft_on() -> bool:
 	return settings.soft_fences if settings.persistent else false
 
 
-## Settings rows: the collision answer for the run (--collide=, else the setting; mid by default
-## since F 2026-11-16). A `--nosave` run keeps v1, the measured baseline, unless --collide= asks.
+## Settings rows: the collision answer for the run (--collide=, else the setting; mid2 by default
+## since 2026-12-31). A `--nosave` run keeps v1, the measured baseline, unless --collide= asks.
 func _collide_preset() -> StringName:
 	if flags._flag_collide != &"":
 		return flags._flag_collide
@@ -5681,7 +5679,7 @@ func _water_frame(dt: float) -> void:
 
 ## All cues share the tier of the contact episode's first hit (crash_fx.gd says what is metal).
 func _on_collision_feedback(collider: Object, tier: Car.CollideRules.Feedback, point: Vector3, normal: Vector3, incoming: Vector3) -> void:
-	crash_fx.dust_k = 0.4 if hud.race_view else 1.0
+	crash_fx.dust_k = 0.4 if hud.race_view or eyes.on else 1.0
 	crash_fx.crash(point, normal, incoming, tier, car.global_position.y, CrashFx.is_metal(collider, point, sfx))
 	if sfx != null: sfx.impact(Car.CollideRules.FEEDBACK[tier])
 	Haptics.knock(Car.CollideRules.FEEDBACK[tier].get("buzz", Vector2.ZERO))
@@ -5986,7 +5984,7 @@ func _process(dt: float) -> void:
 	if flying:
 		hud.set_speed(roundi(speed * 3.6), roundi(heli.height_above))
 	else:
-		hud.set_speed(roundi(absf(car.forward_speed) * 3.6), -1, car.forward_speed < -0.3)  # backing up: HAMULEC reads WSTECZ
+		hud.set_speed(roundi(absf(car.forward_speed) * 3.6), -1, car.backing())  # backing up: HAMULEC reads WSTECZ
 	missions.tick(dt, pos, speed, flying)
 	_show_target()
 	_stop_assist()
@@ -7111,6 +7109,7 @@ func _pose_camera(dt: float) -> void:
 	if lens and (fcam.eyed() or fcam.switching):
 		_view_yaw = eyes.drive(fcam, cam, sun, car, quality, dt, map, streamer)
 		if moments != null: moments.street_frame(cam, car.get_global_transform_interpolated().origin)
+		if crash_fx != null: crash_fx.shake_lens(cam, eyes.inside())
 	else:
 		fcam.street_yaw = INF
 	var mode := FollowCamera.VIEW_TOP_DOWN if top_down else eyes.effective(fcam)
