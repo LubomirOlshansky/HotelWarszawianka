@@ -797,7 +797,10 @@ func parse_with(args: PackedStringArray) -> void:
 			if arg.begins_with("--street-report="):
 				street_report_file = arg.trim_prefix("--street-report=")
 		elif arg.begins_with("--view-bench="):
+			no_save = true
 			view_bench = arg.trim_prefix("--view-bench=")
+			if view_bench == "":
+				view_bench = "missing"  # the harness rejects an unknown mode and quits
 		elif arg.begins_with("--street-route="):
 			street_route = arg.trim_prefix("--street-route=")
 			street_report = true
@@ -1820,7 +1823,6 @@ func parse_with(args: PackedStringArray) -> void:
 		start_time = TimeOfDay.DUSK
 	_egg_moment()
 	if view_bench != "":
-		no_save = true
 		force_title = true
 		title_choice = "continue"
 		street_report = false

@@ -45,6 +45,7 @@ const FADING := ["foliage.gdshader", "fixture.gdshader"]
 ## The driver's lens and how far it looks down.
 const CABIN_FOV := Vector2(56.0, 64.0)
 const CABIN_DOWN := 4.0
+const CABIN_TILT := Basis(Vector3.RIGHT, deg_to_rad(-CABIN_DOWN))
 ## Hold the overhead cutaway briefly after both ends of the car's camera corridor clear a tunnel.
 const TUNNEL_EXIT_S := 0.35
 ## The solid classes (solidity.gd) that push the chase camera in: what the eye can't stand inside. A
@@ -75,6 +76,7 @@ var _far_shadow := 900.0
 var _cabin: Cabin
 var _post: ShaderMaterial
 var _sheltered := false
+var _shelter_shell: Mesh
 var _preview: Camera3D
 var _preview_inside := false
 var _inside: Node3D
@@ -193,10 +195,26 @@ func finish_frame(post: ShaderMaterial) -> void:
 	var inside := on and _mode == FollowCamera.VIEW_CABIN and is_instance_valid(_cabin) and _cabin.visible
 	if not inside:
 		_leave_seat()
-	if post != null and (post != _post or inside != _sheltered):
+	if post == null:
+		return
+	var post_changed := post != _post
+	if post_changed or inside != _sheltered:
 		post.set_shader_parameter("cabin_active", inside)
 		_post = post
 		_sheltered = inside
+		if not inside:
+			_shelter_shell = null
+	if not inside:
+		return
+	var shell := _cabin._shell.mesh
+	if not post_changed and shell == _shelter_shell:
+		return
+	# The seat and the bounds ride with the same body. Their relative pose is fixed
+	# until the cabin is fitted again, even when the car leans or the lens widens.
+	var bounds := shell.get_aabb().grow(0.03)
+	post.set_shader_parameter("view_to_cabin", Transform3D(CABIN_TILT, _cabin.eye - bounds.get_center()))
+	post.set_shader_parameter("cabin_half_size", bounds.size * 0.5)
+	_shelter_shell = shell
 
 
 func _leave_seat() -> void:
@@ -478,7 +496,7 @@ func _show_seat(car: Node3D, quality: int, dt: float) -> void:
 
 ## The seat is the body's: it leans and dips with it.
 func _seat() -> Transform3D:
-	return _cabin.global_transform * Transform3D(Basis.from_euler(Vector3(deg_to_rad(-CABIN_DOWN), 0.0, 0.0)), _cabin.eye)
+	return _cabin.global_transform * Transform3D(CABIN_TILT, _cabin.eye)
 
 
 ## Both ends are poses, never extra viewports. Ask for just the destination

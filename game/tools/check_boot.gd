@@ -61,6 +61,7 @@ func _initialize() -> void:
 	_prompt(false)
 	await _run_with_flags()
 	await _bench_launch()
+	await _bench_launch("")
 	await _release_build()
 	Lang.set_code(lang_before)
 	_clean()
@@ -250,11 +251,17 @@ func _player_launch() -> void:
 	current_scene.free()
 
 
-func _bench_launch() -> void:
+func _bench_launch(mode := "behind") -> void:
 	_clean_session()
-	var boot := _boot(["--boot", "--view-bench=behind"])
+	var boot := _boot(["--boot", "--view-bench=" + mode])
 	_expect(not boot._settings.persistent and not Boot.LaunchMark.on and Boot.trap.path == "" and not FileAccess.file_exists(SESSION),
 			"the view bench implies no-save before the title and debug log")
+	var game: Node = load("res://scripts/main.gd").new()
+	game.flags.m = game
+	game.flags.parse_with(boot.args)
+	_expect(game.flags.no_save == not boot._settings.persistent,
+			"--view-bench=%s must keep the same no-save policy when Boot hands off to Main" % mode)
+	game.free()
 	for i in 600:
 		if current_scene != boot:
 			break
