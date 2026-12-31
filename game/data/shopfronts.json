@@ -1,5 +1,6 @@
 {
 "_about": "What the ground-floor kit (game/scripts/ground_kit.gd, shop_dress.gd) deals to a shop: its names, what stands in the window, the sign that hangs over the pavement, its [paint, lettering] pairs and its night. Names are ours or plain words (warsaw-tone); none is a real brand. night: early = closed after 19 with one lamp left on, late = open till late, open = open all night.",
+"words": {"to_let": "DO WYNAJĘCIA"},
 "trades": {
 "piekarnia": {"names": ["PIEKARNIA", "CHLEB I SPOKÓJ", "ZAKALEC", "BUŁKA TARTA"], "goods": "bread", "blade": "pretzel", "paints": [["#6b3f24", "#f3dfb6"], ["#f0dcb0", "#7a3f1d"], ["#2f3f3a", "#f0c77e"]], "night": "early"},
 "cukiernia": {"names": ["CUKIERNIA", "WUZETKA", "PĄCZEK", "EKLER"], "goods": "cakes", "blade": "cone", "paints": [["#e7b7b4", "#6a2f35"], ["#f4ead8", "#a8434f"], ["#7fae9e", "#fbf4e4"]], "night": "late"},

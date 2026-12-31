@@ -13,6 +13,7 @@ const SHOP_MILK := Color("#f5eee2")
 const SHOP_IRON := Color("#343039")
 
 static var _shop_trades: Dictionary = _read_shop_trades()
+static var _shop_words: Dictionary = _read_shop_words()
 static var _shop_runs: Dictionary = _read_shop_runs()
 
 
@@ -22,8 +23,14 @@ static func _read_shop_trades() -> Dictionary:
 	if file is Dictionary and file.get("trades") is Dictionary and file["trades"].has("spozywczy"):
 		return file["trades"]
 	push_error("shop_dress: missing or invalid shopfronts.json")
-	return {"spozywczy": {"names": ["SPOŻYWCZY"], "goods": "grocery", "blade": "apple",
+	return {"spozywczy": {"names": ["SKLEP"], "goods": "grocery", "blade": "apple",
 			"paints": [["#2f6a3f", "#fbf2cf"]], "night": "open"}}
+
+
+## The few fixed notices (a "to let" sheet), by name.
+static func _read_shop_words() -> Dictionary:
+	var file: Variant = JSON.parse_string(FileAccess.get_file_as_string(SHOP_FILE))
+	return file.get("words", {}) if file is Dictionary else {}
 
 
 ## Count the same merged rectangles as kit_letters, once per glyph.
@@ -693,13 +700,7 @@ func kit_shop_sign(u0: float, u1: float, y0: float, y1: float, word: String, sty
 			kit_face(base + 0.079)
 			clear_h = h - 2.0 * rim
 	var fit_w := w - 2.0 * margin
-	# The long trade names get the runs they need. The matching display and
-	# blade are leaner, so their shop can still fit these words in full.
-	var max_runs := 48
-	match word.strip_edges().to_upper():
-		"BAR MLECZNY": max_runs = 50
-		"KSIĘGARNIA": max_runs = 52
-		"ZEGARMISTRZ": max_runs = 58
+	var max_runs := 58  # the longest trade names need this many; their displays and blades are leaner
 	var fit_h := minf(0.26, clear_h * 0.70)
 	var label := _shop_label(word, max_runs, maxi(7, floori(fit_w * 7.0 / fit_h)))
 	if not label.is_empty():

@@ -1,6 +1,12 @@
 extends "res://scripts/shop_dress.gd"
-## Ground floors for the street cameras: whole rows of shops, doors, gates and windows in six kinds of Warsaw house.
+## Ground floors for the street cameras: whole rows of shops, doors, gates and windows in six kinds of Warsaw house
+## (docs/design/shopfronts.md). Not a link in the landmarks' chain: a building part makes one on its own front,
+## `GroundKit.on(self).kit_ground_row(...)`, and the row goes into the same mesh, picking grid and wall list.
 
+## What a ground kit takes over from the building part it draws for.
+const GF_SHARED: Array[StringName] = [&"map", &"st", &"_pick", &"_id", &"_g", &"_walls", &"_caps", &"_holes", &"site_lights",
+	&"_light_count", &"_o", &"_a", &"_b", &"_squeeze", &"_front_w", &"_face", &"_no_roof", &"_night", &"_night_top", &"_night_use",
+	&"_legacy_night_panes", &"_night_site", &"_flood", &"_flood_frac", &"_flood_top", &"_reel", &"_reel_tag"]
 const GF_TRADES := ["piekarnia", "kwiaty", "ksiazki", "kawa", "bar_mleczny", "pierogi", "szewc",
 		"apteka", "cukiernia", "optyk", "spozywczy", "plyty", "wino", "foto", "lampy", "moda"]
 const GF_CANVAS := ["#993e32", "#276055", "#bc8030", "#395579", "#873849"]
@@ -130,6 +136,16 @@ class GroundRow:
 	var second: Color
 	var commercial := false
 	var pair_right := false
+
+
+
+## A ground kit that draws on `host`'s current front (after kit_front, kit_night, kit_flood). The mesh, the grids and the
+## lists are the host's own; the frame is a copy, so make a new one for the next front.
+static func on(host: Object) -> RefCounted:
+	var kit: RefCounted = new()
+	for key: StringName in GF_SHARED:
+		kit.set(key, host.get(key))
+	return kit
 
 
 func _gf_point(u: float, y: float, v: float) -> Vector3:
@@ -1160,12 +1176,12 @@ func _gf_extras(row: GroundRow, l: float, r: float, spec: Dictionary, records: A
 				if rec.kind == "gate":
 					_gf_flags(row, rec.u, rec.spring)
 					break
-		elif "DO WYNAJĘCIA" in extra:
+		elif _shop_words.has("to_let") and _shop_words["to_let"] in extra:
 			for rec in records:
 				if rec.kind == "shop":
 					var u: float = rec.u.x + (rec.u.y - rec.u.x) * 0.5
 					_kquad(u - 0.53, u + 0.53, rec.sill + 0.9, rec.sill + 1.27, row.glass + 0.1, GF_CREAM)
-					_gf_word("DO WYNAJĘCIA", u, rec.sill + 1.08, row.glass + 0.1, 0.99, 0.16, GF_IRON)
+					_gf_word(_shop_words["to_let"], u, rec.sill + 1.08, row.glass + 0.1, 0.99, 0.16, GF_IRON)
 					break
 
 
