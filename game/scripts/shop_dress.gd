@@ -1167,6 +1167,8 @@ func kit_shop_sign(u0: float, u1: float, y0: float, y1: float, word: String, sty
 		var lettering := _shop_sign_ink(face, draw_ink)
 		if raised:
 			lettering = _shop_wall_ink(behind, ink) if behind.a > 0.0 else ink
+		elif m == M_STONE and open and _shop_luminance(lettering) > 0.25:
+			m = M_LAMP  # a small lamp over a painted board: only pale letters light up
 		elif m == M_LAMP and _shop_luminance(lettering) < 0.10:
 			var enamel := Color("#8d1a30")
 			if _shop_contrast(_shop_luminance(face), _shop_luminance(enamel)) >= 4.5:
