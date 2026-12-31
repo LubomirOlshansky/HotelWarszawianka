@@ -3,6 +3,8 @@
 - Houses that had only bare ledges on their street side show their windows again.
 - Houses stand on the pavement: on every slope the ground floors, doors and shop windows had been sunk into it, up to two metres on Hoża.
 - Side streets are lined with parked cars, on the pavement by the kerb.
+- Windows are whole: no wall begins or ends with a slice of a window at the corner.
+- Shopfronts wear quieter colours, a strong one now and then.
 - New benches on pavements that stood empty.
 - Wire fences look like wire mesh up close.
 - At night stop platforms, low walls and railings catch the street lamps, and far lamps are small points, not pale balls in the sky.
@@ -23,7 +25,10 @@
 - fixed: grass is a deeper green through the street lens; unchanged from above
 - fixed: parked cars stood level on slopes, one end in the pavement (1,218 of 18,913 by over 7 cm); they lean with the ground now (`_on_slope`)
 - fixed: wire-mesh fences fell apart into black specks near the car; through the street lens they are crossed wires (`panel.gdshader`)
-- fixed: 160 or so of the map's parked cars stood on a tree trunk or a lamp; those bays stay empty (`_post_in_car`).
+- fixed: some 200 of the map's parked cars stood on a tree trunk or a lamp; those bays stay empty (`_post_in_car`). The new rows also keep off the lamps `bake_lights.py` adds, the line people walk on, 4 m from a zebra and the way out of bays that stand across the street
+- fixed: window axes ran on from wherever the bake's UV stood, so walls ended in slices of windows; every flat stretch of wall gets a whole number of axes set in its middle (`_bay_fit`)
+- fixed: 110 hand-built sites stood on the lowest corner of their outline: 7.0 km of their glass and doors lay over 0.3 m in the ground, 0.9 km now. `game/data/stand_sites.json` lists them (`tools/pick_stand_sites.py` from two `check_entrances.gd --dump` runs); the low side gets a stone foot
+- found: 37 hand-built sites (2.4 km of openings, most of it the stadiums, NOHO, Wiecha and the Spire) can't be fixed by raising the whole house and stay in the list of `check_entrances.gd --report`
 - fixed: the first form of the new windows (729638b88) cost the A56 0.4 ms a frame at High: every wall pixel worked out the ground floor and the upper floors. It works out only its own half now, the hole and the frame close below 0.13 to 0.2 m of wall a pixel, and a wall costs what it did before (software renderer, one wall filling the picture: day 29 before, 38 first form, 28 now). `--street-off=depth,frames,doors,shops` leaves parts out for a measurement.
 - fixed: through the street lens road paint lay 8 mm over the asphalt's depth, less than long pieces sag, so zebras, cycle lanes and arrows broke up; paint and rails lie 4 cm higher there now (`PAINT_LIFT`)
 - found: two photo fronts (Solec 22, Bracka 16) have a wing over 1.5 m in front of them and stay hidden
