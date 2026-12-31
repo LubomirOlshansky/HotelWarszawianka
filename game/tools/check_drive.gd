@@ -160,6 +160,7 @@ func _check_platforms(builder: MapBuilder) -> int:
 		var deck := builder._platform_deck(poly, pl.has("tram"), tracks)
 		var worst := -INF
 		var sunk := 0
+		var rests := 0  # spots that carry the slab: many in a railway cutting, a few in a stairwell
 		var spots := 0
 		var clearance := INF
 		var crossing := false
@@ -172,7 +173,9 @@ func _check_platforms(builder: MapBuilder) -> int:
 				var top := builder.platform_top(p.x, p.y)
 				if deck.x < 0 and not is_nan(top):
 					spots += 1
-					sunk += int(top < builder.terrain_height(p.x, p.y) - 1.0)
+					var foot := builder.terrain_height(p.x, p.y)
+					sunk += int(top < foot - MapBuilder.PLATFORM_HOLE)
+					rests += int(absf(top - foot) < 1.5)
 				if deck.x >= 0 and not is_nan(top):
 					worst = maxf(worst, builder._deck_platform_level(deck, p) - top)
 				var segs: PackedVector2Array = roads.get(Vector2i(floori(p.x / 16.0), floori(p.y / 16.0)), PackedVector2Array())
@@ -193,7 +196,7 @@ func _check_platforms(builder: MapBuilder) -> int:
 		if deck.x >= 0:
 			elevated += 1
 			print("check_drive: platform %d %s • deck %d • max drop %.2f m • road clearance %.2f m" % [i, pl.get("name", ""), deck.x, worst, clearance])
-		if sunk * 2 > spots:
+		if sunk * 2 > spots and rests * 4 < spots:
 			print("check_drive: FAIL platform %d %s • its slab lies under the ground at %d of %d spots" % [i, pl.get("name", ""), sunk, spots])
 			bad += 1
 		if worst > 1.0 or crossing or clearance < 4.0:
