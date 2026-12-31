@@ -237,6 +237,7 @@ var rng := RandomNumberGenerator.new()
 var auto_human := false
 ## The stick, in court axes (x along, y away from the camera), -1..1, from the view.
 var stick := Vector2.ZERO
+var _stick_idle := 99.0
 ## The human's serve is waiting for a tap.
 var serve_tap := false
 var stalls := 0
@@ -438,6 +439,7 @@ func step(dt: float) -> void:
 	phase_t += dt
 	if warm_on:
 		warm_t += dt
+	_stick_idle = 0.0 if stick.length() > 0.15 else _stick_idle + dt
 	match phase:
 		Phase.SERVE:
 			var s := players[server]
