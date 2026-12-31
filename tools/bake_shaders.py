@@ -14,6 +14,9 @@ scene of the city to look for materials (over ten minutes), finds few, since our
 the desktop's drawing settings for the hash of each shader, so a phone would find none. So: the game is
 started once without a picture and writes a small material for each shader it has (game/tools/shader_set.gd),
 and a project of our shaders and those materials alone, with the phone's settings, goes through the baker.
+The editor that bakes must draw with Vulkan, as the phone does: the baker translates for the graphics system it
+runs on itself, and with a Mac's own (Metal) it wrote a newer SPIR-V (1.6 for 1.4) under the same file names,
+which the Nothing Phone took and then drew neither ground nor houses with (31 Dec 2026).
 It opens a window for a moment (under Linux without a screen it takes xvfb-run).
 """
 
@@ -120,8 +123,10 @@ def main() -> int:
         (work / "export_presets.cfg").write_text(PRESET)
         (work / "shaders.tscn").write_text(SCENE)
         run([args.godot, "--headless", "--path", tmp, "--import"], OUT / "import.log", 300)
-        run([*window, args.godot, "--audio-driver", "Dummy", "--path", tmp, "--export-pack", "shaders", str(work / "shaders.pck")],
-            OUT / "bake.log", 900)
+        said = run([*window, args.godot, "--rendering-driver", "vulkan", "--rendering-method", "mobile", "--audio-driver", "Dummy", "--path", tmp,
+                    "--export-pack", "shaders", str(work / "shaders.pck")], OUT / "bake.log", 900)
+        if not re.search(r"^Vulkan .* - Forward Mobile", said, re.M):  # Godot takes another driver without a word when this one fails
+            raise SystemExit(f"bake_shaders: the baker didn't run on Vulkan as a phone does, so none could use its shaders, log {OUT / 'bake.log'}")
         # The baker leaves each file it packs beside the pack too: .godot/exported/N/shader_baker/OS/vulkan.
         made = [d for d in (work / ".godot" / "exported").glob("*/shader_baker/*/vulkan") if d.is_dir()]
         if len(made) != 1:

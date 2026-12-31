@@ -5,7 +5,7 @@
 - PRs: pending
 - Area: platform
 - Owner: tools/bake_shaders.py
-- Guards: the tool stops the export when it makes too few files; check_tiers (verify step `tiers`)
+- Guards: the tool stops the export when it makes too few files or didn't bake on Vulkan; check_tiers (verify step `tiers`)
 
 ## Context
 
@@ -24,8 +24,10 @@ the app where the engine looks first. Both number formats (half and full) are in
 
 ## Consequences
 
-The app grows by about 24 MB. A shader that is missing or stale is translated on the phone as before, so a
-mistake costs time, not looks. A changed `.mobile` drawing setting that is part of a shader's hash must be known
+The app grows by about 24 MB. A shader that is missing or stale is translated on the phone as before. One
+that is there is trusted: the engine finds a file by the shader's text, not by how it was translated. So the
+baking editor must run on Vulkan (`--rendering-driver vulkan`, checked in its log): on a Mac's Metal it writes
+SPIR-V 1.6 under the same names, and the Nothing Phone then draws no ground and no houses. A changed `.mobile` drawing setting that is part of a shader's hash must be known
 to the tool (`PHONE`). A new Godot version needs a look at both.
 
 ## Revisit when
