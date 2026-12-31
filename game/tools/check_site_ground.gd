@@ -141,6 +141,8 @@ func _check_street_fronts(marks: Landmarks) -> int:
 		var expected := 0
 		for face: Dictionary in site["look"].get("facades", []):
 			expected += (face.get("openings", []) as Array).size()
+			for unit: Dictionary in face.get("ground_row", {}).get("units", []):
+				expected += int(unit["k"] != "blank")
 		var key: String = site["key"]
 		if expected > 0:
 			_check_openings(key, expected, authored.get(key, no_authored))
