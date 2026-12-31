@@ -969,6 +969,19 @@ func next_restriction(e: int, lane: int, s: float) -> Vector2:
 	return Vector2(INF, Restriction.NONE)
 
 
+## A staged crossing keeps clear of mapped crossings and approaches, including on an empty zebra.
+func crossing_site_clear(e: int, s: float, margin: float) -> bool:
+	if _move_first.is_empty():
+		return true
+	warm_road_rules(e)
+	for i in range(_move_first[e], _move_first[e] + _move_count[e]):
+		if move_exclusions[2 * i] > s + margin:
+			break
+		if move_exclusions[2 * i + 1] >= s - margin and _move_type[i] != Restriction.SOLID_BOUNDARY:
+			return false
+	return true
+
+
 ## Verified landing lane on next_edge for a lane ending at a reduction, or -1 if unknown.
 func merge_target(e: int, lane: int, next_edge: int) -> int:
 	if e < 0 or e >= _move_first.size() or lane < 0 or lane >= e_lanes[e] or next_edge < 0 or next_edge >= e_a.size():

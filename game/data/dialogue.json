@@ -9238,6 +9238,28 @@
     ["{p} ‰ · MANDAT {zl} ZŁ · −{n} RESPEKTU", "{p} ‰ · {zl} ZŁ FINE · −{n} RESPECT", {"only": "toast_drunk"}],
     ["KONTROLA POMINIĘTA · −{n} RESPEKTU", "SKIPPED THE CHECK · −{n} RESPECT", {"only": "toast_passed"}]
   ],
+  "boar_crossing": [
+    ["Dziki mają pierwszeństwo. Zawsze miały.", "Boars have right of way. Always have."],
+    ["To nie korek. To rodzina.", "That's no traffic jam. That's a family."],
+    ["Mały, nie zostawaj, bo cię wpiszą do rozkładu.", "Keep up, little one, or you'll end up on the bus timetable."],
+    ["Na Powiślu nawet dziki jeżdżą stadnie.", "Even the boars carpool in Powiśle."],
+    ["Pani dzikowa. Bardzo proszę.", "Mrs Boar. After you."],
+    ["Maluch zamyka kolumnę. Profeska.", "The little one's bringing up the rear. Proper job."],
+    ["Na Dmowskiego by się nie zmieściły.", "They'd never all fit on Rondo Dmowskiego."],
+    ["Idą na żołędzie. Ja na stojąco.", "They're off for acorns. I'm staying right here."]
+  ],
+  "motorcade": [
+    ["Pewnie po kebaba.", "Probably off for a kebab."],
+    ["Ja też się spieszę, a nie wyję.", "I'm in a hurry too. You don't hear me howling."],
+    ["Kolumna. Na rondzie i tak się spotkamy.", "The convoy. I'll see them at the roundabout anyway."],
+    ["Drugi raz koło Palmy. Liczę.", "Second lap past the Palm. I'm counting."],
+    ["Pod Belwederem kiedyś autobus ich przytrzymał.", "A bus once held them up by Belweder."],
+    ["Na Marszałkowskiej i błękitne stoją.", "On Marszałkowska even blue lights wait."],
+    ["Kiedyś też tak wiozłem słoiki od mamy.", "I once escorted Mum's jars home like that."],
+    ["Jeszcze Syrenka im pomacha.", "Even the Warsaw Mermaid will wave them past."],
+    ["Ostry. Tylko cebuli nie dawaj.", "Hot sauce. Hold the onion.", {"only": "kebab"}],
+    ["Trzy mieszane. Do ostatniego auta.", "Three mixed. For the last car.", {"only": "kebab"}]
+  ],
   "road_life": [
     ["KARETKA Z TYŁU · ZJEDŹ NA BOK", "AMBULANCE BEHIND · PULL ASIDE", {"only": "amb_behind"}],
     ["KORYTARZ ŻYCIA! +{n} RESPEKTU", "RESCUE CORRIDOR! +{n} RESPECT", {"only": "amb_thanks"}],
