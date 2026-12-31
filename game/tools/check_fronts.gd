@@ -15,14 +15,16 @@ extends SceneTree
 ##     centre replaced) even when the outline is concave and its centre falls outside it (the
 ##     z-fight on Jagiellońska 1757, 2026-12-06), no other map building's centre is taken, and no
 ##     wall-thin old part is left standing on the new front;
+##   - the ground-floor kit (ground_kit.gd), row by row, whether a house uses it yet or not: ground_row_probe.gd;
 ##   - BUDGET: the house's "budget" (triangles, set by the Build step from the set's cap) must exist
 ##     and hold.
 ## Prints a line per house, then `fronts: OK` (exit 0) or the problems (exit 1).
-##   godot --headless --path game --script res://tools/check_fronts.gd [-- --site=sf_KEY] [--set=NAME] [--selftest]
+##   godot --headless --path game --script res://tools/check_fronts.gd [-- --site=sf_KEY] [--set=NAME] [--selftest] [--kit]
 
 const Landmarks := preload("res://scripts/landmarks.gd")
 const MeshProbe := preload("res://tools/mesh_probe.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const GroundRows := preload("res://tools/ground_row_probe.gd")
 
 const OUT_PLAN := 1.6
 const OVER_TOP := 2.9    ## a plant room (2.6) and its lip over the tallest roof
@@ -42,6 +44,10 @@ var _centres: Array[Vector2] = []
 
 
 func _initialize() -> void:
+	if "--kit" in OS.get_cmdline_user_args():   # the ground-floor kit alone, a few seconds
+		_ground_rows(MeshProbe.new())
+		_verdict(0)
+		return
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	if not data is Dictionary:
 		print("fronts: map/centrum.json missing or unreadable")
@@ -80,9 +86,14 @@ func _initialize() -> void:
 		_cover(marks, id, s, data["buildings"])
 	if only == "" and only_set == "":
 		_selftest(marks)
+		_ground_rows(probe)
 	map.free()
 	if only != "" and houses == 0:
 		problems.append("no street-front house %s" % only)
+	_verdict(houses)
+
+
+func _verdict(houses: int) -> void:
 	if problems.is_empty():
 		print("fronts: OK (%d houses)" % houses)
 		quit(0)
@@ -91,6 +102,13 @@ func _initialize() -> void:
 		for p in problems:
 			print("  " + p)
 		quit(1)
+
+
+func _ground_rows(probe: MeshProbe) -> void:
+	var rows := GroundRows.new()
+	rows.run(probe)
+	problems.append_array(rows.problems)
+	print("fronts: %d ground-floor rows, most triangles a metre: %s" % [rows.rows, rows.most])
 
 
 ## The check must see the defects it is for (F's Old Town fronts: a gap under the roof, a slab
