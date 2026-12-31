@@ -1,41 +1,10 @@
 extends "res://scripts/place.gd"
-## The Ratusz Arsenał interchange (F's six photos, 2026-11-07): the tram stops at the junction of
-## Al. Solidarności and Andersa beside Metro Ratusz-Arsenał, as the real place has them:
-##  - **the arched canopies** over the three tram platforms at the junction (Solidarności's two east
-##    of Andersa, Andersa's southbound one): a row of white steel arches every RIB m, each springing
-##    from the platform's back edge, rising and curving over towards the tracks like a breaking
-##    wave; longitudinal tubes along them, a glass wall at the back and one band of glass high on the
-##    curve (the rest drawn open, so the camera sees the people waiting under it). The arches are
-##    LIT_SIGN, so at night every one glows white, as in F's night photo;
-##  - under each canopy **benches** along the back glass and two **passenger information boards**
-##    (amber departure lines on a dark screen, lit at night);
-##  - **the round stone tower** on the setts strip across Andersa's tracks from the canopy: a
-##    plinth, a drum of cream ashlar with its joints, a frieze of roundels, a cornice, a low dark
-##    green roof, a ribbed zinc spire and a gold ball; a dark wooden door and a barred window;
-##  - **black railings** round the tower, kept clear of the tracks.
-## The station's own entrances are Props.add_metro_entrance's Ratusz forms (storefronts.metro_form):
-## the glass escalator pavilion, the stone M1 entrances with the white canopy and the stone
-## stairwells, all with the yellow roundel.
-##
-## Built at runtime on both city paths, like street_details.gd: ONE mesh in the actors' material
-## (models.gd), so one draw call while the junction is in view, no shadow (the canopy's shade is a
-## pale band painted on the platform instead), and one StaticBody for the tower. Generic shelters
-## standing inside a hub platform are dropped by map_builder (`covers`). check_ratusz_hub.gd holds it.
+## Gruba Kaśka na Tłomackiem, the round well house between Solidarności's tracks.
+## The stops are built with the landmarks. The station entrances stay in StreetProps.
 
 const Props := preload("res://scripts/props.gd")
-const Models := preload("res://scripts/models.gd")
-
-const FIXED := Models.FIXED
-const LIT_SIGN := Models.LIT_SIGN
-const LIT_WINDOW := Models.LIT_WINDOW
-
 ## The station (OSM's name on the entrances).
 const STATION := "Ratusz-Arsenał"
-## The hub platforms' centres (the bake's tram platforms at the junction): a platform whose centre
-## lies within MATCH m of one of these carries a canopy. Only the two Solidarności platforms (stops
-## 09 and 10, covered on both sides); stop 03 on Andersa keeps its ordinary shelters (F, 2026-11-07).
-const PLATFORMS := [Vector2(-1488.1, -1188.9), Vector2(-1480.5, -1170.0)]
-const MATCH := 8.0
 ## Gruba Kaśka na Tłomackiem (the 18th-century well house): between the two Solidarności tracks,
 ## across from the east end of the north canopy (F's satellite view and photos, 2026-11-07).
 const TOWER := Vector2(-1461.0, -1192.5)
@@ -43,28 +12,6 @@ const TOWER_R := 2.1
 ## Railings round the tower at this radius; a railing piece within RAIL_CLEAR m of a track stays out.
 const FENCE_R := 3.5
 const RAIL_CLEAR := 2.3
-## Canopy: the arches' spacing (m), the longest canopy (m), its share of the platform's length,
-## its deepest reach from the back edge (m), and the inset from the platform's back edge (m).
-const RIB := 2.4
-const CANOPY_MAX := 48.0
-const CANOPY_SHARE := 0.72
-const DEPTH_MAX := 5.6
-const INSET := 0.35
-## The arches' front ends stop this far short of the platform's track edge (m), and an arch whose
-## platform is too narrow for DEPTH_MIN m of canopy is left out.
-const FRONT_INSET := 0.15
-const DEPTH_MIN := 2.4
-## The arch's side profile as (share of the depth from the back edge, height over the platform).
-const PROFILE := [Vector2(0.0, 0.0), Vector2(0.015, 1.4), Vector2(0.06, 2.6), Vector2(0.16, 3.55),
-		Vector2(0.32, 4.2), Vector2(0.52, 4.42), Vector2(0.76, 4.28), Vector2(1.0, 3.9)]
-## Which profile segments are glazed (one band high on the back of the curve); the rest is drawn
-## open (the mesh is opaque: real glass would hide nobody, ours would hide everyone under it).
-const GLAZED := [3]
-
-const WHITE := Color("#eef3f6")
-const TUBE := Color("#c9ced2")
-const GLASS := Color("#a3bcc8")
-const SHADE := Color("#a9a59d")
 const STONE := Color("#dccfae")
 const STONE_JOINT := Color("#b8a988")
 const ROOF := Color("#4d6358")
@@ -74,75 +21,7 @@ const GOLD := Color("#d6a83e")
 const DOOR := Color("#4a3f35")
 const RAILING := Color("#232427")
 
-## What was built (the check reads these).
-var canopies := 0
-var arches := 0
-var boards := 0
-var benches := 0
 var triangles := 0
-
-
-## The hub platforms in `data`: [{poly, h, c (centre), a (along), n (towards the tracks),
-## u0, u1 (along range), v0, v1 (across range, v1 the track side)}].
-static func hub_platforms(data: Dictionary) -> Array:
-	var out: Array = []
-	var tracks := _track_segments(data, PLATFORMS[0], 220.0)
-	for pl: Dictionary in data.get("platforms", []):
-		var flat: Array = pl.get("p", [])
-		if flat.size() < 6:
-			continue
-		var poly := PackedVector2Array()
-		var c := Vector2.ZERO
-		for i in range(0, flat.size() - 1, 2):
-			poly.append(Vector2(float(flat[i]), float(flat[i + 1])))
-			c += poly[poly.size() - 1]
-		c /= float(poly.size())
-		var hit := false
-		for want: Vector2 in PLATFORMS:
-			if want.distance_to(c) <= MATCH:
-				hit = true
-		if not hit:
-			continue
-		# The long axis: the farthest pair of corners.
-		var best := 0.0
-		var a := Vector2.RIGHT
-		for p in poly:
-			for q in poly:
-				if p.distance_to(q) > best:
-					best = p.distance_to(q)
-					a = (q - p).normalized()
-		var n := Vector2(-a.y, a.x)
-		# The tracks' side: the nearest track point's side of the axis.
-		var nearest := INF
-		var side := 1.0
-		for sg: Array in tracks:
-			var cp := Geometry2D.get_closest_point_to_segment(c, sg[0], sg[1])
-			if cp.distance_to(c) < nearest:
-				nearest = cp.distance_to(c)
-				side = signf((cp - c).dot(n))
-		if side == 0.0:
-			side = 1.0
-		n *= side
-		var u0 := INF
-		var u1 := -INF
-		var v0 := INF
-		var v1 := -INF
-		for p in poly:
-			u0 = minf(u0, (p - c).dot(a))
-			u1 = maxf(u1, (p - c).dot(a))
-			v0 = minf(v0, (p - c).dot(n))
-			v1 = maxf(v1, (p - c).dot(n))
-		out.append({"poly": poly, "h": float(pl.get("h", 0.25)), "c": c, "a": a, "n": n,
-				"u0": u0, "u1": u1, "v0": v0, "v1": v1})
-	return out
-
-
-## Whether (x, z) stands inside a hub platform (map_builder drops the generic shelter there).
-static func covers(x: float, z: float, plats: Array) -> bool:
-	for p: Dictionary in plats:
-		if Geometry2D.is_point_in_polygon(Vector2(x, z), p["poly"]):
-			return true
-	return false
 
 
 ## The tram tracks' segments within `reach` m of `at`, as [a, b] pairs.
@@ -158,102 +37,14 @@ static func _track_segments(data: Dictionary, at: Vector2, reach: float) -> Arra
 	return out
 
 
-## The canopy's plan for a hub platform: [first rib's u, last rib's u, the shallowest rib's depth,
-## the first rib's back edge v] (canopy_ribs gives every rib).
-static func canopy_span(p: Dictionary) -> Array:
-	var ribs := canopy_ribs(p)
-	if ribs.is_empty():
-		return [0.0, 0.0, 0.0, 0.0]
-	var shallow := INF
-	for r: Vector3 in ribs:
-		shallow = minf(shallow, r.z)
-	return [ribs[0].x, ribs[ribs.size() - 1].x, shallow, ribs[0].y]
-
-
-## The canopy's arches for a hub platform, as Vector3(u along, v of the back edge, depth): one every
-## ~RIB m over the middle CANOPY_SHARE of the platform. Each arch springs INSET m in from the
-## platform's own back edge AT ITS u and reaches no further than FRONT_INSET m short of its front
-## edge there: the platforms taper and run a few degrees off their long axis, so a straight frame
-## on the axis had put the south canopy's back up to 4 m out over Solidarności's carriageway
-## (F's screenshot, 2026-11-13). The longest run of arches at least DEPTH_MIN m deep is kept.
-static func canopy_ribs(p: Dictionary) -> Array:
-	var length: float = float(p["u1"]) - float(p["u0"])
-	var span := minf(length * CANOPY_SHARE, CANOPY_MAX)
-	var mid: float = (float(p["u0"]) + float(p["u1"])) * 0.5
-	var n_ribs := int(floorf(span / RIB)) + 1
-	if n_ribs < 2:
-		return []
-	var step := span / float(n_ribs - 1)
-	var run: Array = []
-	var best: Array = []
-	for i in n_ribs:
-		var u := mid - span * 0.5 + step * i
-		var cut := _cross(p, u)
-		var ok := cut.y > cut.x
-		var vb := cut.x + INSET
-		var depth := minf(cut.y - FRONT_INSET - vb, DEPTH_MAX)
-		if ok and depth >= DEPTH_MIN:
-			run.append(Vector3(u, vb, depth))
-		else:
-			run = []
-		if run.size() > best.size():
-			best = run.duplicate()
-	return best
-
-
-## Where the platform's cross line at `u` enters and leaves its outline, as Vector2(back v, front v)
-## in the platform's frame (v grows towards the tracks); x > y when the line misses it.
-static func _cross(p: Dictionary, u: float) -> Vector2:
-	var c: Vector2 = p["c"]
-	var a: Vector2 = p["a"]
-	var n: Vector2 = p["n"]
-	var o := c + a * u
-	var poly: PackedVector2Array = p["poly"]
-	var lo := INF
-	var hi := -INF
-	for i in poly.size():
-		var e0 := poly[i]
-		var e1 := poly[(i + 1) % poly.size()]
-		var d := e1 - e0
-		var den := n.cross(d)
-		if absf(den) < 1e-6:
-			continue
-		var w := e0 - o
-		var t := w.cross(d) / den
-		var s := w.cross(n) / den
-		if s >= 0.0 and s <= 1.0:
-			lo = minf(lo, t)
-			hi = maxf(hi, t)
-	return Vector2(lo, hi)
-
-
-## The platform's walking top: map_builder's own when it has one, else its slab's formula (the
-## outline's lowest ground + h + 0.1).
-func _top(p: Dictionary) -> float:
-	var c: Vector2 = p["c"]
-	if map != null and map.has_method("platform_top"):
-		var t: float = map.call("platform_top", c.x, c.y)
-		if not is_nan(t):
-			return t
-	var ground := INF
-	for q: Vector2 in p["poly"]:
-		ground = minf(ground, map.terrain_height(q.x, q.y) if map != null else 0.0)
-	return ground + float(p["h"]) + 0.1
-
-
-## Builds the mesh and the tower's collider from `data` (centrum.json).
+## Builds the well house and its trackside railings.
 func build() -> void:
 	var data: Dictionary = ctx.get("data", {})
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for p: Dictionary in hub_platforms(data):
-		_canopy(st, p, _top(p))
 	var g: float = map.terrain_height(TOWER.x, TOWER.y) if map != null else 0.0
-	var face := Vector2(1, 0)
-	var plats := hub_platforms(data)
-	if not plats.is_empty():
-		face = ((plats[0]["c"] as Vector2) - TOWER).normalized()
-	_tower(st, Vector3(TOWER.x, g, TOWER.y), Vector3(face.x, 0.0, face.y))
+	var door := (Vector2(-1488.1, -1188.9) - TOWER).normalized()
+	_tower(st, Vector3(TOWER.x, g, TOWER.y), Vector3(door.x, 0.0, door.y))
 	_railings(st, g, _track_segments(data, TOWER, 30.0))
 	pour(st, false, "RatuszHubMesh")
 	triangles = poured
@@ -270,107 +61,6 @@ func build() -> void:
 	shape.position = Vector3(TOWER.x, g + 3.5, TOWER.y)
 	body.add_child(shape)
 	part(body)
-
-
-## One platform's canopy, benches and boards; `top` the platform's walking surface. Every arch
-## stands on its own cross line of the platform (canopy_ribs), and the tubes, glass and shade run
-## bay by bay between them, so the whole canopy stays on the platform.
-func _canopy(st: SurfaceTool, p: Dictionary, top: float) -> void:
-	var ribs := canopy_ribs(p)
-	if ribs.size() < 3:
-		return
-	canopies += 1
-	var c: Vector2 = p["c"]
-	var a: Vector2 = p["a"]
-	var n: Vector2 = p["n"]
-	var at := func(i: int, k: int) -> Vector3:
-		var r: Vector3 = ribs[i]
-		var pr: Vector2 = PROFILE[k]
-		var q := c + a * r.x + n * (r.y + pr.x * r.z)
-		return Vector3(q.x, top + pr.y, q.y)
-	var up := Vector3.UP
-	var along := Vector3(a.x, 0.0, a.y)
-	var back := Vector3(-n.x, 0.0, -n.y)
-	for i in ribs.size():
-		# The arch: one tube per profile segment, a foot plate at the back.
-		for k in PROFILE.size() - 1:
-			Props.beam(st, at.call(i, k), at.call(i, k + 1), 0.17, 0.17, WHITE, along, LIT_SIGN)
-		var foot: Vector3 = at.call(i, 0)
-		Props.obox(st, foot + up * 0.04, _basis(a, n), Vector3(0.5, 0.08, 0.5), TUBE)
-		arches += 1
-	for i in ribs.size() - 1:
-		var j := i + 1
-		# The pale band of the canopy's shade on the platform under the glazed half.
-		var s0: Vector3 = at.call(i, 0)
-		var s1: Vector3 = at.call(j, 0)
-		var f0: Vector3 = at.call(i, 5)
-		var f1: Vector3 = at.call(j, 5)
-		Props.tri(st, s0 + up * 0.012, s1 + up * 0.012, Vector3(f1.x, top + 0.012, f1.z), up, SHADE)
-		Props.tri(st, s0 + up * 0.012, Vector3(f1.x, top + 0.012, f1.z), Vector3(f0.x, top + 0.012, f0.z), up, SHADE)
-		# The longitudinal tubes along the profile's points.
-		for k in range(1, PROFILE.size()):
-			Props.beam(st, at.call(i, k), at.call(j, k), 0.08, 0.08, TUBE, at.call(i, k) - at.call(i, k - 1))
-		# The back's glass wall and its sill tube.
-		_quad2(st, s0 + up * 0.25, s1 + up * 0.25, s1 + up * 2.2, s0 + up * 2.2, back, GLASS)
-		Props.beam(st, s0 + up * 0.2, s1 + up * 0.2, 0.1, 0.1, TUBE, up)
-		# The glass over the back of the curve.
-		for k: int in GLAZED:
-			var a0: Vector3 = at.call(i, k)
-			var a1: Vector3 = at.call(j, k)
-			var b1: Vector3 = at.call(j, k + 1)
-			var b0: Vector3 = at.call(i, k + 1)
-			var nn := along.cross(b0 - a0).normalized()
-			if nn.y < 0.0:
-				nn = -nn
-			_quad2(st, a0 + nn * 0.1, a1 + nn * 0.1, b1 + nn * 0.1, b0 + nn * 0.1, nn, GLASS)
-	# Benches along the back glass (facing the tracks), one every third bay.
-	var face := atan2(n.x, n.y)  # the bench's back (+z) away from the tracks
-	var i := 1
-	while i < ribs.size() - 1:
-		var r0: Vector3 = ribs[i]
-		var r1: Vector3 = ribs[i + 1]
-		var q := c + a * (r0.x + r1.x) * 0.5 + n * ((r0.y + r1.y) * 0.5 + 0.75)
-		Props.add_stop_bench(st, Transform3D(Basis(Vector3.UP, face + PI), Vector3(q.x, top, q.y)))
-		benches += 1
-		i += 3
-	# Two passenger information boards, a third of the way in from each end, under the curve's top.
-	for k: float in [0.3, 0.7]:
-		var r: Vector3 = ribs[roundi(k * (ribs.size() - 1))]
-		var q := c + a * r.x + n * (r.y + r.z * 0.62)
-		_board(st, Vector3(q.x, top, q.y), a)
-		boards += 1
-
-
-## A basis with x along `a` and z along `n` (plan vectors).
-static func _basis(a: Vector2, n: Vector2) -> Basis:
-	return Basis(Vector3(a.x, 0.0, a.y), Vector3.UP, Vector3(n.x, 0.0, n.y))
-
-
-## A two-sided quad.
-static func _quad2(st: SurfaceTool, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, n: Vector3, col: Color, part := FIXED) -> void:
-	for s: float in [1.0, -1.0]:
-		var o := n * 0.01 * s
-		if s > 0.0:
-			Props.tri(st, p0 + o, p1 + o, p2 + o, n, col, part)
-			Props.tri(st, p0 + o, p2 + o, p3 + o, n, col, part)
-		else:
-			Props.tri(st, p0 + o, p2 + o, p1 + o, -n, col, part)
-			Props.tri(st, p0 + o, p3 + o, p2 + o, -n, col, part)
-
-
-## A passenger information board (the stop's departures display): a grey post, a dark case with an
-## amber screen of four departure lines on both faces (lit at night), its faces along the platform.
-static func _board(st: SurfaceTool, at: Vector3, a: Vector2) -> void:
-	var b := Basis(Vector3(-a.y, 0.0, a.x), Vector3.UP, Vector3(a.x, 0.0, a.y))
-	var xf := Transform3D(b, at)
-	Props.obox(st, xf * Vector3(0, 1.4, 0), b, Vector3(0.1, 2.8, 0.1), Color("#5d6168"))
-	Props.obox(st, xf * Vector3(0, 2.65, 0), b, Vector3(1.3, 0.62, 0.14), Color("#202226"))
-	for s: float in [-1.0, 1.0]:
-		Props.obox(st, xf * Vector3(0, 2.65, 0.075 * s), b, Vector3(1.16, 0.5, 0.01), Color("#141518"))
-		for row in 4:
-			var w := [0.95, 0.8, 0.9, 0.6][row] as float
-			Props.obox(st, xf * Vector3(-0.53 + w * 0.5, 2.83 - row * 0.12, 0.082 * s), b, Vector3(w, 0.05, 0.006),
-					Color("#ffb21e"), LIT_SIGN)
 
 
 ## Gruba Kaśka at `base` (its foot's centre on the ground), its door facing `door` (F's photos): a

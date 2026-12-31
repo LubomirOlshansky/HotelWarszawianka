@@ -7,6 +7,7 @@
 extends RefCounted
 
 const Release := preload("res://scripts/release.gd")
+const FenceAnswers := preload("res://scripts/fence_answers.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Lorries := preload("res://scripts/lorries.gd")
@@ -33,7 +34,7 @@ const PHONE_SECONDS := 55.0
 ## Street exposure's production switches, through the same parsers as the explicit flags.
 const STREET_SAMPLE_FLAGS := ["--game-clock", "--date=20261211", "--barriers=20261211", "--clock=11:00", "--time=day",
 		"--traffic=low", "--quality=high", "--crash=on", "--ambulance=on", "--wedding=on", "--pursuit=on",
-		"--elka=0.025", "--soft", "--collide=mid"]
+		"--elka=0.025", "--soft", "--collide=mid2"]
 
 ## Moving wall-clock diagnostic. "live" leaves input, physics and city events alone.
 var view_bench := ""
@@ -633,7 +634,7 @@ var _flag_pads := -1
 ## --handling=cruise|sport|grounded (or 0..2): the run drives that profile whatever the settings say.
 var _flag_handling := -1
 ## --collide=v1|soft|mid|firm|mid2 picks the collision answer for the run. The saved default
-## is Medium (settings.gd). DEV → Driving can change the running preset; &"" when no flag is given.
+## is Medium, mid2 (settings.gd). DEV → Driving can change the running preset; &"" when no flag is given.
 var _flag_collide := &""
 ## Beta values: --lane-assist=on|off overrides Settings → Jazda → Asysta pasa for the run; the
 ## lane's direction is looked up every LANE_EVERY s (lane_assist.gd).
@@ -747,6 +748,9 @@ func note_barrier_look(use_prebuilt: bool) -> void:
 	if baked != Solidity.barrier_look():
 		print("barriers: the prebuilt city is baked %s; %s is ignored on this path" % [baked,
 				"--barriers" if _flag_barriers != &"" else "the palette's barrier_look"])
+	if stamp is Dictionary and stamp.has(FenceAnswers.STAMP_KEY) and stamp[FenceAnswers.STAMP_KEY] != FenceAnswers.enabled():
+		print("fence answers: the prebuilt city is baked with answers %s; rebuild to change them" %
+				("on" if stamp[FenceAnswers.STAMP_KEY] else "off"))
 
 
 ## Reads the command line: main.gd's `_ready`, first thing.
@@ -972,6 +976,9 @@ func parse_with(args: PackedStringArray) -> void:
 			no_ao = true
 		elif arg == "--lite-shaders":
 			GpuQuirks.forced = true  # the Adreno 6xx shaders on any GPU (gpu_quirks.gd)
+		elif arg.begins_with("--street-off="):
+			for part in arg.trim_prefix("--street-off=").split(",", false):
+				GpuQuirks.street_off += "\n#define NO_" + part.to_upper()
 		elif arg == "--nohud":
 			hide_hud = true
 		elif arg == "--no-circles":
@@ -1038,6 +1045,8 @@ func parse_with(args: PackedStringArray) -> void:
 			no_barrier_cull = true
 		elif arg == "--fence-v2":
 			fence_v2 = true
+		elif arg.begins_with(FenceAnswers.FLAG):
+			FenceAnswers.set_override(arg.trim_prefix(FenceAnswers.FLAG))
 		elif arg.begins_with("--barriers="):
 			var value := arg.trim_prefix("--barriers=")
 			if value.is_valid_int():
@@ -1421,7 +1430,7 @@ func parse_with(args: PackedStringArray) -> void:
 			# PR 3a: --chairs=door puts the car on the Spire's staff-door ring (chair_race.gd RING), facing
 			# east along the service drive, unless --at= says otherwise.
 			if chairs_flag.get_slice(":", 0) == "door" and not _has_arg("--at="):
-				var ring: Vector2 = preload("res://scripts/chair_race.gd").RING
+				var ring: Vector2 = preload("res://scripts/chair_table.gd").RING
 				m.start_at = Vector3(ring.x, 0.0, ring.y)
 				if not _has_arg("--heading="):
 					m.start_heading = 76.0

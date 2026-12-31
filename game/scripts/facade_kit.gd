@@ -97,6 +97,9 @@ var st  # the city's building surface (chunked_surface.gd)
 var _mode := M_STONE
 var _no_roof := false  # true: triangles go into the mesh but not the roof grid (glass the cassette must not pick)
 var _g := 0.0          # the landmark's ground height
+## The city objects plan, step 4: the site being built, the hint its colliders hand map_builder's
+## `_solid` (game/tools/check_colliders.gd names the site in a finding).
+var _r2 := {}
 ## World-space beacon centres for map_builder's halo and automatic placement pass.
 ## Landmarks clears this with the other per-build state.
 var aviation := PackedVector3Array()
@@ -1408,6 +1411,33 @@ func _beam(a: Vector3, b: Vector3, w: float, col: Color, solid := true, mode := 
 			nrm = (nrm + z * ((w - end_w) * 0.5 / a.distance_to(b))).normalized()
 		_tri(p0, p1, p2, nrm, col, uv_a, uv_a, uv_b, -1.0, solid)
 		_tri(p0, p2, p3, nrm, col, uv_a, uv_b, uv_b, -1.0, solid)
+	_mode = keep
+
+
+## A capped tube following a planar curve. Consecutive segments share
+## the joint's cross section so the ribs read in silhouette without seams or elbows.
+func kit_profile_tube(path: PackedVector3Array, across: Vector3, diameter: float, metal: Color, sides := 6) -> void:
+	const UV_NONE := Vector2(-1, -1)
+	var keep := _mode
+	_mode = M_STONE
+	var last := PackedVector3Array()
+	for i in path.size():
+		var tangent := (path[mini(i + 1, path.size() - 1)] - path[maxi(0, i - 1)]).normalized()
+		var side := tangent.cross(across).normalized()
+		var ring := PackedVector3Array()
+		for j in sides:
+			var angle := (float(j) + 0.5) * TAU / sides
+			ring.append(path[i] + (across * cos(angle) + side * sin(angle)) * diameter * 0.5)
+		for j in sides:
+			var k := (j + 1) % sides
+			if not last.is_empty():
+				var normal := (ring[j] + ring[k] - path[i] * 2.0).normalized()
+				_tri(last[j], last[k], ring[k], normal, metal, UV_NONE, UV_NONE, UV_NONE, -1.0, false)
+				_tri(last[j], ring[k], ring[j], normal, metal, UV_NONE, UV_NONE, UV_NONE, -1.0, false)
+			if i == 0 or i == path.size() - 1:
+				_tri(path[i], ring[j], ring[k], -tangent if i == 0 else tangent,
+						metal, UV_NONE, UV_NONE, UV_NONE, -1.0, false)
+		last = ring
 	_mode = keep
 
 
@@ -3242,7 +3272,7 @@ func kit_shade(u0: float, u1: float, y: float, h: float, wall: Color, proud := 0
 ## A balcony run from u0 to u1 on the storey whose floor is at y (absolute), `depth` out of the
 ## face: one slab 0.18 thick with its soffit, the shade it throws on the wall under it, and one
 ## balustrade 1.05 high on the front and both ends: `GLASS` pale panels under a thin top rail,
-## `SOLID` a plaster or panel parapet with a coping line, `SCREEN` a veil of dark bars, or `PICKET`
+## `SOLID` a plaster or panel parapet with a coping line (bars when it is dark), `SCREEN` a row of dark bars, or `PICKET`
 ## open metalwork with individual uprights, or `STONE_BALUSTERS` with shaped stone supports.
 ## `rail` is the balustrade's colour, `slab` the slab's
 ## edge. 20 triangles, plus up to six and two per upright for `PICKET`. `PICKETS` is open bars
@@ -3259,6 +3289,11 @@ func kit_balcony_run(u0: float, u1: float, y: float, kind: Rail, rail: Color, sl
 		_kit_open_rail(u0, u1, y, vf, rail, kind == Rail.RAKED_WIRE)
 		return
 	var top := y + 1.05
+	# A dark balustrade is bars, never a plate: closed, it read as a black box on the wall by day and by night
+	# (F, 2026-12-31).
+	if kind == Rail.SCREEN or (kind == Rail.SOLID and rail.get_luminance() < RAIL_DARK):
+		_kit_veil(u0, u1, y, top, v0, vf, rail, wall)
+		return
 	if kind == Rail.PICKETS:
 		var n := maxi(2, roundi((u1 - u0) / 0.25))
 		for k in n + 1:
@@ -3276,8 +3311,6 @@ func kit_balcony_run(u0: float, u1: float, y: float, kind: Rail, rail: Color, sl
 	var body := rail
 	if kind == Rail.GLASS:
 		body = rail.lerp(Color.WHITE, 0.25)
-	elif kind == Rail.SCREEN:
-		body = rail.lerp(slab, 0.35)
 	var keep := _mode
 	_mode = M_STONE
 	var a := _w(u0, vf)
@@ -3303,6 +3336,60 @@ func kit_balcony_run(u0: float, u1: float, y: float, kind: Rail, rail: Color, sl
 	# the top rail or coping: one bright or dark line that draws the balcony's edge
 	var line := PAL_ALUMINIUM if kind == Rail.GLASS else (rail.lightened(0.18) if kind == Rail.SOLID else rail.darkened(0.3))
 	_kquad(u0, u1, top - 0.07, top, vf + 0.03, line)
+
+
+## Below this luminance a `Rail.SOLID` balustrade is drawn as bars too.
+const RAIL_DARK := 0.36
+## m between the bars of a `SCREEN` and half a bar's width: few and broad enough to stay bars from the street.
+const VEIL_STEP := 0.55
+const VEIL_HALF := 0.04
+## m over the site's ground from where the bars are a plate in the colour bars and wall give together: up there a bar is
+## thinner than a pixel, and bars on every floor put eleven houses over their triangle budget.
+const VEIL_HIGH := 6.5
+const VEIL_WALL := Color("#b9b3a8")  # where a call names no wall
+## Sites with no room for bars in their triangle budget (check_mesh_quality.gd): the plate on every floor.
+const PLATE_SITES := {
+	"aleje21_33": true, "babka": true, "bazar_polna": true, "brzeska_west_south": true,
+	"inzynierska_east_listopada": true, "jamnik": true, "listopada_east": true, "marszalkowska_87": true,
+	"neofilologii": true, "niecala_blok": true, "pokorna2": true, "radoslawa_osiedle": true,
+	"restaura_gorskiego": true, "solec_residence": true, "stalowa_north": true, "stalowa_south_east": true,
+	"targowa_east": true,
+}
+
+
+## Whether a dark rail at height `y` is a plate in the bars' and the wall's shared colour instead of bars.
+func _veil_plate(y: float) -> bool:
+	return y - _g > VEIL_HIGH or PLATE_SITES.has(str(_r2.get("site", "")))
+
+
+## What a dark rail of bars looks like from too far to see them.
+static func _veil_far(rail: Color, wall: Color) -> Color:
+	return rail.lerp(wall if wall.a > 0.0 else VEIL_WALL, 0.68)
+
+
+## A `SCREEN`'s three sides: a handrail and upright bars with the wall and glass between them (22 triangles on a balcony of
+## 3 m), or high up a handrail over a plate (8).
+func _kit_veil(u0: float, u1: float, y: float, top: float, v0: float, vf: float, rail: Color, wall: Color) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var corners := [_w(u0, v0), _w(u0, vf), _w(u1, vf), _w(u1, v0)]
+	var outs := [-_a, _b, _a]
+	var far := _veil_plate(y)
+	if far:
+		_kquad(u0, u1, top - 0.08, top, vf + 0.03, rail)
+	for i in 3:
+		var a: Vector2 = corners[i]
+		var b: Vector2 = corners[i + 1]
+		if far:
+			_wall(a, b, y, top, outs[i], _veil_far(rail, wall))
+			continue
+		_wall(a, b, top - 0.08, top, outs[i], rail)
+		var count := maxi(1, roundi(a.distance_to(b) / VEIL_STEP))
+		var half := (b - a).normalized() * VEIL_HALF
+		for k in count:
+			var at := a.lerp(b, (k + 0.5) / count)
+			_wall(at - half, at + half, y, top - 0.08, outs[i], rail)
+	_mode = keep
 
 
 ## Thin pickets and two rails keep the wall and glass visible behind an iron balcony.
@@ -3460,7 +3547,18 @@ func kit_loggia(u: float, y: float, h: float, hw: float, kind: Rail, rail: Color
 	var sill := float(sill_for_bay.call(span, y + 0.05, head)) if sill_for_bay.is_valid() else y + 0.05
 	_kquad(u - hw * 0.62, u + hw * 0.62, sill, head, f + 0.055, glass, pane)
 	_kquad(u - 0.03, u + 0.03, sill, head, f + 0.08, wall.darkened(0.55))
-	var body := rail.lerp(Color.WHITE, 0.25) if kind == Rail.GLASS else (rail.lerp(wall, 0.35) if kind == Rail.SCREEN else rail)
+	if kind == Rail.SCREEN or (kind == Rail.SOLID and rail.get_luminance() < RAIL_DARK):
+		# bars, never a dark plate (see kit_balcony_run)
+		if _veil_plate(y):
+			_kquad(u - hw, u + hw, y, y + 0.94, f + 0.105, _veil_far(rail, wall))
+		else:
+			var count := maxi(1, roundi(hw * 2.0 / VEIL_STEP))
+			for k in count:
+				var at := u - hw + hw * 2.0 * (k + 0.5) / count
+				_kquad(at - VEIL_HALF, at + VEIL_HALF, y, y + 0.94, f + 0.105, rail)
+		_kquad(u - hw, u + hw, y + 0.92, y + 1.0, f + 0.13, rail)
+		return
+	var body := rail.lerp(Color.WHITE, 0.25) if kind == Rail.GLASS else rail
 	_kquad(u - hw, u + hw, y, y + 1.0, f + 0.105, body)
 	_kquad(u - hw, u + hw, y + 0.94, y + 1.0, f + 0.13, PAL_ALUMINIUM if kind == Rail.GLASS else body.lightened(0.18))
 

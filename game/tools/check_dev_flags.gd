@@ -285,8 +285,8 @@ func _street_sample() -> void:
 		_fails.append("street sample does not restore the street timers and Elka share")
 	if f.barrier_day != 20261211:
 		_fails.append("street sample does not pin the speed trap and roadworks day")
-	if not f._flag_soft or f._flag_collide != &"mid":
-		_fails.append("street sample does not use soft scenery and mid collisions")
+	if not f._flag_soft or f._flag_collide != &"mid2":
+		_fails.append("street sample does not use soft scenery and the players' collisions")
 	f.parse_with(PackedStringArray(["--street-clubs", "--clock=14:00"]))
 	if not f.street_clubs or not f.street_report or f.live_clock != "14:00" or f.street_seconds != 300:
 		_fails.append("five-minute club report does not keep its requested clock")
@@ -383,9 +383,14 @@ func _barrier_flags() -> void:
 	fence.m = game
 	if fence.fence_v2:
 		_fails.append("fence v2 should be off by default")
-	fence.parse_with(PackedStringArray(["--fence-v2", "--barriers=20261111", "--barriers=typed"]))
-	if not fence.fence_v2 or fence.barrier_day != 20261111 or fence._flag_barriers != &"typed":
-		_fails.append("fence v2 must coexist with the barrier day and look")
+	var previous_answers := DevFlags.FenceAnswers._override
+	fence.parse_with(PackedStringArray(["--fence-v2", "--barriers=20261111", "--barriers=typed", "--fence-answers=off"]))
+	if not fence.fence_v2 or fence.barrier_day != 20261111 or fence._flag_barriers != &"typed" or DevFlags.FenceAnswers.enabled():
+		_fails.append("fence v2 and fence answers off must coexist with the barrier day and look")
+	fence.parse_with(PackedStringArray(["--fence-answers=on"]))
+	if not DevFlags.FenceAnswers.enabled():
+		_fails.append("--fence-answers=on must override off")
+	DevFlags.FenceAnswers._override = previous_answers
 	var cull := DevFlags.new()
 	cull.m = game
 	if cull.no_barrier_cull:

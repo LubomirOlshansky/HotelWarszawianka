@@ -175,11 +175,11 @@ func remaining(e: int, s: float) -> float:
 ## leave the distance field's downhill way, so it stops on a road taken twice and returns false.
 func walk(e: int, s: float, out: PackedVector2Array, edges := PackedInt32Array(), uturn := 0.0) -> bool:
 	if _e >= 0 and e == _e and _s >= s:
-		out.append(graph.point_at(e, s))
+		out.append(graph.point_at(e, s, graph.guide_offset(e)))
 		edges.append(e)
 		_edge_points(e, s, _s, out, edges)
 		return true
-	out.append(graph.point_at(e, s))
+	out.append(graph.point_at(e, s, graph.guide_offset(e)))
 	edges.append(e)
 	if _ends.has(e) and s <= _ends[e].y:
 		# On a road through the goal's circle: to where it enters (or here, inside it already).
@@ -227,10 +227,14 @@ func walk(e: int, s: float, out: PackedVector2Array, edges := PackedInt32Array()
 
 func _edge_points(e: int, a: float, b: float, out: PackedVector2Array, edges := PackedInt32Array()) -> void:
 	var i0: int = graph.e_first[e]
+	var off := graph.guide_offset(e)
+	if off != 0.0 and (out.is_empty() or not out[-1].is_equal_approx(graph.point_at(e, a, off))):
+		out.append(graph.point_at(e, a, off))
+		edges.append(e)
 	for k in graph.e_count[e]:
 		var c: float = graph.cum[i0 + k]
 		if c > a and c < b:
-			out.append(graph.pts[i0 + k])
+			out.append(graph.pts[i0 + k] + graph.nrm[i0 + k] * off if off != 0.0 else graph.pts[i0 + k])
 			edges.append(e)
-	out.append(graph.point_at(e, b))
+	out.append(graph.point_at(e, b, off))
 	edges.append(e)

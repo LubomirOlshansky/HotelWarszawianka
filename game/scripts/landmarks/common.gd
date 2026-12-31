@@ -11,6 +11,7 @@ const Neon := preload("res://scripts/neon_signs.gd")  # the dusk loop: sign size
 
 const GOLD := Color("#e8b632")
 
+const MeasuredGroundKit := preload("res://scripts/ground_kit.gd")
 var data: Dictionary
 ## Replaced zones: {"key", "zone": Array[PackedVector2Array] (drop what stands inside),
 ## "keep": Array[PackedVector2Array] (but not inside these), "box": Rect2}.
@@ -33,9 +34,6 @@ var _xm_pick := PackedByteArray()
 ## buildings would (Jabłkowski's corner by the glass block on the Chmielna square, PT-7). Opt-in:
 ## a site appends its own ring; filled anew by each `build`.
 var pocket_rings: Array[PackedVector2Array] = []
-## The city objects plan, step 4: the site being built, the hint its colliders hand map_builder's
-## `_solid` (game/tools/check_colliders.gd names the site in a finding).
-var _r2 := {}
 ## Circles ([centre, radius]) no tree may grow in: a landmark's overhang (Powiśle's saucer).
 var tree_free: Array = []
 ## Laser-scanned trees a landmark re-sizes ([centre, near, top, radius, kind], world x, z, metres
@@ -48,6 +46,9 @@ var tree_set: Array = []
 var parked_free: Array = []
 ## Plans ([ring, its box], world x, z) where mapped street furniture would be inside a new wall.
 var prop_free: Array = []
+## Mapped tram islands whose road-side railings belong to a landmark, keyed by the
+## first vertex of the unchanged platform outline.
+var platform_railings: Dictionary[Vector2, bool] = {}
 ## Plans ([ring, its box], world x, z) a landmark has taken over from a mapped building site or plot: no
 ## fence, wall or hedge line stands inside one (city_barriers.gd `_site_gaps` opens the line there) and no
 ## building-site dirt lies there (map_builder.gd `_build_surfaces`). Mirek's workshop stands on a plot
@@ -201,6 +202,37 @@ func _collide(ring: PackedVector2Array, closed := true) -> void:
 			g0 = g1
 
 
+## Trace the measured retail row along the piers and the recessed glass.
+func _measured_shop_row(left: float, right: float, foot: float, top: float, levels: Array[float],
+		spec: Dictionary) -> void:
+	var kit := MeasuredGroundKit.on(self)
+	var records: Array[Dictionary] = kit.kit_ground_row(left, right, foot, top, levels, spec)
+	var wall := PackedVector2Array([_w(left, 0.0)])
+	for opening: Dictionary in records:
+		var span: Vector2 = opening.u
+		wall.append_array(PackedVector2Array([_w(span.x, 0.0), _w(span.x, -0.32),
+			_w(span.y, -0.32), _w(span.y, 0.0)]))
+	wall.append(_w(right, 0.0))
+	_collide(wall, false)
+
+
+## Set each modern bay's threshold at its own pavement sample in the current facade frame.
+func _pavement_shop_row(left: float, right: float, top: float, spec: Dictionary) -> Array[Dictionary]:
+	var kit := MeasuredGroundKit.on(self)
+	var units: Array[Dictionary] = kit.kit_ground_units(right - left, spec)
+	var levels: Array[float] = []
+	var x := left
+	var foot := _ground_under(PackedVector2Array([_w(left, _face), _w(right, _face)]))
+	for unit: Dictionary in units:
+		var width := float(unit.w)
+		var at := _w(x + width * 0.5, _face)
+		var y: float = map.terrain_height(at.x, at.y)
+		levels.append(y)
+		foot = minf(foot, y)
+		x += width
+	return kit.kit_ground_row(left, right, foot - 0.4, top, levels, spec.merged({"units": units}, true))
+
+
 ## The foot of a landmark's collision ring: a metre under the ground, but never down into a
 ## tunnel's traffic (the Copernicus Science Centre stands over Tunel Wisłostrady: its ring's
 ## edges from the river side's lower ground reached the buses' roofs, check_drive 2026-11-01).
@@ -270,7 +302,106 @@ func _ground_under(poly: PackedVector2Array) -> float:
 	var g := INF
 	for q in poly:
 		g = minf(g, map.terrain_height(q.x, q.y))
-	return g if g < INF else 0.0
+	if g == INF:
+		return 0.0
+	if stand_sites().has(str(_r2.get("site", ""))):
+		var lift := _stand_lift(poly, Vector2.ZERO, g)
+		if lift > 0.0:
+			_plinths.append([poly, g, g + lift])
+		return g + lift
+	return g
+
+
+## The hand-built sites that stand on their pavement instead of the lowest corner of their outline ({key: true},
+## game/data/stand_sites.json, chosen by tools/pick_stand_sites.py from what check_entrances.gd measures): on a slope
+## their ground floor lay in the ground (2026-12-31). The outlines of the site being built that were raised wait in
+## `_plinths` ([outline, lowest ground, new level]) for `_build_plinths`, which closes the low side under them.
+static var _stand_sites: Dictionary = {}
+static var _stand_read := false
+var _plinths: Array = []
+
+
+static func stand_sites() -> Dictionary:
+	if not _stand_read:
+		_stand_read = true
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/stand_sites.json"))
+		if parsed is Dictionary:
+			for key: String in parsed["sites"]:
+				_stand_sites[key] = true
+	return _stand_sites
+
+
+## Raises every hand-built site: how tools/pick_stand_sites.py finds out which of them it helps. The rows of
+## street_fronts.json and the photo fronts have their own rule (`_mf_site`, fronts.gd).
+static func stand_every_site(all: Array) -> void:
+	stand_sites()
+	for site: Dictionary in all:
+		var key := str(site["key"])
+		if not (key.begins_with("sf_") or key.begins_with("blk_") or key.begins_with("pf_")):
+			_stand_sites[key] = true
+
+
+## A stone foot under every raised outline of the site just built, a hand's breadth inside its walls.
+func _build_plinths() -> void:
+	var done := {}
+	for p: Array in _plinths:
+		var poly: PackedVector2Array = p[0]
+		if poly.size() < 3 or done.has(poly[0]):
+			continue
+		done[poly[0]] = true
+		var foot := Geometry2D.offset_polygon(poly, -0.08)
+		if foot.size() == 1:
+			_mode = M_STONE
+			_prism(kit_ccw(foot[0]), float(p[1]) - 0.8, float(p[2]) + 0.02, STAND_STONE, STAND_STONE)
+			# Under an arcade or a wall on posts the foot stands free: a car stops at it where it is higher than a kerb.
+			var ring: PackedVector2Array = foot[0]
+			for i in ring.size():
+				var edge := PackedVector2Array([ring[i], ring[(i + 1) % ring.size()]])
+				var ground := maxf(map.terrain_height(edge[0].x, edge[0].y), map.terrain_height(edge[1].x, edge[1].y))
+				if float(p[2]) - ground > 0.35:
+					_collide_span(edge, float(p[1]) - 0.8, float(p[2]) + 1.0, false)
+	_plinths.clear()
+
+
+const STAND_STONE := Color("#8d8a84")
+
+
+## The least a house has to stand under its pavement before it is lifted (m), and the most it may be.
+const STAND_LEAST := 0.15
+const STAND_MOST := 5.0
+
+
+## How far over `_g` (a house's lowest corner) its pavement lies along `line` (plan points in order): the level
+## that 85 % of the line's length is at or under, as map_builder.gd `_pavement_levels` has it for the plain
+## houses. `out` is the side the street is on; without it `line` is a whole outline and its outside counts. 0 where the two agree, and
+## where they differ by more than a storey and a half (a house over a cutting).
+func _stand_lift(line: PackedVector2Array, out := Vector2.ZERO, low := _g) -> float:
+	var samples: Array[Vector2] = []
+	var total := 0.0
+	var ring := out == Vector2.ZERO
+	for i in line.size() if ring else line.size() - 1:
+		var a := line[i]
+		var b := line[(i + 1) % line.size()]
+		var length := a.distance_to(b)
+		if length < 0.3:
+			continue
+		var t := (b - a) / length
+		var side := Vector2(-t.y, t.x) if ring else out
+		if ring and Geometry2D.is_point_in_polygon((a + b) * 0.5 + side * 0.2, line):
+			side = -side
+		var steps := maxi(1, ceili(length / 4.0))
+		for k in steps:
+			var p := a.lerp(b, (k + 0.5) / steps) + side * 1.2
+			samples.append(Vector2(map.terrain_height(p.x, p.y), length / steps))
+			total += length / steps
+	samples.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x < q.x)
+	var sum := 0.0
+	for q in samples:
+		sum += q.y
+		if sum >= total * 0.85:
+			var lift := q.x - low
+			return lift if lift >= STAND_LEAST and lift <= STAND_MOST else 0.0
+	return 0.0
 
 
 # --- The Palace's venues (F, 2026-11-07: "add the entertainment the Palace has, Bar Studio and the others")

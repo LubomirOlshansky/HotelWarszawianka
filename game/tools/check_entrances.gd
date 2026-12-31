@@ -5,6 +5,8 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_entrances.gd --quit-after 60000 -- --nosave --without=km_
 ## --without=km_ keeps the corrected cinema entrance and rebuilds nearby sectors without those floors.
 
+## --dump=FILE writes every measured opening (id, class, buried, floating, width, x, z), --stand-all raises every hand-built
+## site first: tools/pick_stand_sites.py compares the two lists.
 const Probe := preload("res://tools/entrance_probe.gd")
 const Builder := preload("res://scripts/map_builder.gd")
 const Marks := preload("res://scripts/landmarks.gd")
@@ -72,10 +74,13 @@ func _initialize() -> void:
 ## Run headless against the prebuilt city, or reconstruct the Kino negative case in memory only.
 func _scan(args: PackedStringArray) -> int:
 	var report := ""
+	var dump := ""
 	var without := ""
 	for arg in args:
 		if arg.begins_with("--report="):
 			report = arg.trim_prefix("--report=")
+		elif arg.begins_with("--dump="):
+			dump = arg.trim_prefix("--dump=")
 		elif arg.begins_with("--without="):
 			without = arg.trim_prefix("--without=")
 	if without != "" and without != "km_":
@@ -97,6 +102,8 @@ func _scan(args: PackedStringArray) -> int:
 	root.add_child(_map)
 	_graph = Graph.new(index["graph"], _map, index)
 	_index_flights(city)
+	if "--stand-all" in args:
+		Marks.stand_every_site((_map._marks as Marks).sites)
 	if without == "":
 		if not _discover(city):
 			return 1
@@ -117,6 +124,11 @@ func _scan(args: PackedStringArray) -> int:
 	if not _read_sectors(index, without != ""):
 		return 1
 	var entries := _rank()
+	if dump != "":
+		var list := FileAccess.open(dump, FileAccess.WRITE)
+		for row: Dictionary in entries:
+			list.store_csv_line(PackedStringArray([row["id"], row["class"], str(row["buried_m"]), str(row["floating_m"]), str(row["width_m"]),
+					str(row["x"]), str(row["z"])]), "\t")
 	var findings := _per_building(entries)
 	_collect_facade_samples()
 	var result := {"version": 1, "city": "Around Warsaw", "without": without, "coverage": _counts,
