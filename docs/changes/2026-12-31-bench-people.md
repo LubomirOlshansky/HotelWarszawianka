@@ -1,0 +1,1 @@
+- People sit on Warsaw's benches. Drive at them and they jump up, run clear, shake a fist at you and come back once you have gone. Roar past and the whole bench hops.

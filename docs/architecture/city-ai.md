@@ -48,6 +48,7 @@ trains.gd                               trains on the baked railway tracks
 campus_cart.gd                          the University guards' cart on a fixed campus ring
 pedestrians.gd  walkers on footways in one MultiMesh, plus fixed "slots" other systems rent
      ├─ crowds.gd        queues, roof crowds, river people (still figures, same mesh); kind `bar` seats the boulevard bars (Landmarks.bulwar_bar_plans), the steps site also owns their props MultiMesh (steps_props.gdshader) and the mandat target (`steps_fine`)
+     │   └─ bench_folk.gd  people on the city's benches (map_builder.gd group `seats`) who run from the player's car; its own MultiMesh (+1 draw), in `spent_usec` of its own
      ├─ city_life.gd     dog walkers, cyclists, runners, Hyrax, the Wiralek trend cycle,
      │                   the Kukuryźnik e-scooter riders (docs/design/kukuryznik.md)
      │   ├─ boulevard_life.gd  the Vistula steps' life: police/Straż patrol with a dog, walkers, queues, scooters (closed-form poses)

@@ -28,6 +28,9 @@ extends SceneTree
 ##      row over the walk and every stander on it, inside the deck's widest strip.
 ##  12. Rain: all three walking crowds hide their umbrellas when they end, and pedestrian
 ##      umbrellas receive the current people buffer only while it rains.
+##  13. The people on benches (bench_folk.gd): nobody sits in the rain; a car driven over a bench from
+##      twelve sides at three speeds, straight and swerving, never touches anybody, they run and come
+##      back to their seats once it has gone; a car that only roars past makes them hop.
 ## Prints "check_crowds: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_crowds.gd [-- --verbose]
 
@@ -42,6 +45,7 @@ const Fakes := preload("res://tools/fakes.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Weather := preload("res://scripts/weather.gd")
+const BenchFolk := preload("res://scripts/bench_folk.gd")
 
 
 var problems: Array[String] = []
@@ -103,6 +107,7 @@ func _run() -> void:
 	c.weather = null
 	weather.free()
 	await _check_pedestrian_umbrellas()
+	_check_benches()
 	_check_grid_routes()
 	_check_eggs(c, book)
 	var n_sites := c.sites.size()
@@ -119,6 +124,71 @@ func _run() -> void:
 			print("  problem: ", p)
 		print("check_crowds: %d problems" % problems.size())
 		quit(1)
+
+
+## A row of benches in the open and a car sent at them.
+func _check_benches() -> void:
+	_expect(BenchFolk.level(14.0, 7, true) == 0.0, "somebody sits on a wet bench")
+	_expect(BenchFolk.level(14.0, 7, false) > BenchFolk.level(3.0, 7, false), "as many on the benches at 3:00 as at 14:00")
+	var row := Node3D.new()
+	var seats := PackedFloat32Array()
+	for i in 60:
+		seats.append_array([float(i % 10) * 9.0, 0.0, float(i / 10) * 9.0, 0.7 * i])
+	row.set_meta(BenchFolk.MapBuilder.SEATS, seats)
+	row.add_to_group(BenchFolk.MapBuilder.SEATS)
+	root.add_child(row)
+	var f := BenchFolk.new()
+	var car := [Vector3(500.0, 0.0, 0.0), 0.0, false]
+	f.clock = func() -> Dictionary: return {"hour": 14.0, "weekday": 3}
+	f.focus = func() -> Vector3: return Vector3(40.0, 0.0, 25.0)
+	f.vehicle = func() -> Array: return car
+	root.add_child(f)
+	f.set_process(false)
+	f._scan(Vector2(40.0, 25.0))
+	var people := 0
+	for b: BenchFolk.Bench in f.benches.values():
+		people += b.folk.size()
+	_expect(people > 20 and people <= BenchFolk.MAX, "%d people on 60 benches (want 21 to %d)" % [people, BenchFolk.MAX])
+	const DT := 1.0 / 30.0
+	var closest := INF
+	for run in 72:
+		var way := Vector2.RIGHT.rotated(TAU * run / 12.0 + 0.1)
+		var kmh: float = [25.0, 60.0, 110.0][(run / 12) % 3]
+		var target: BenchFolk.Bench = f.benches.values()[run % f.benches.size()]
+		var at := Vector2(target.at.x, target.at.z) - way * 70.0
+		var bend := 0.12 if run >= 36 else 0.0
+		for k in ceili(140.0 / (kmh / 3.6 * DT)):
+			way = way.rotated(bend * DT * sin(k * 0.2))
+			at += way * kmh / 3.6 * DT
+			car[0] = Vector3(at.x, 0.0, at.y)
+			car[1] = kmh
+			f.step(DT)
+			var side := Vector2(-way.y, way.x)
+			for b: BenchFolk.Bench in f.benches.values():
+				for p in b.folk:
+					var d := Vector2(p.pos.x, p.pos.z) - at
+					if absf(d.dot(way)) < 2.1:
+						closest = minf(closest, absf(d.dot(side)))
+		car[0] = Vector3(500.0, 0.0, 0.0)
+		car[1] = 0.0
+		for k in 400:
+			f.step(DT)
+		for b: BenchFolk.Bench in f.benches.values():
+			for p in b.folk:
+				_expect(p.act == BenchFolk.Do.SIT and p.pos.is_equal_approx(p.home) and not b.fled, "run %d: somebody isn't back on the bench 13 s after the car left" % run)
+	_expect(closest > 0.9, "a car driven over a bench passes %.2f m from somebody's middle (want 0.9: its own side)" % closest)
+	_expect(f.flights >= 72, "%d benches emptied in 72 runs" % f.flights)
+	var before := f.flights
+	var one: BenchFolk.Bench = f.benches.values()[0]
+	f.benches = {one.key: one}
+	for k in 60:
+		car[0] = one.at + Vector3(5.0, 0.0, -30.0 + k)
+		car[1] = 108.0
+		f.step(DT)
+	_expect(f.flights == before and f.hops > 0, "a car 5 m off the bench at 108 km/h: %d ran, %d hops" % [f.flights - before, f.hops])
+	print("  benches: %d people, closest pass %.2f m, %d flights" % [people, closest, f.flights])
+	f.queue_free()
+	row.queue_free()
 
 
 var _rejections := 0
