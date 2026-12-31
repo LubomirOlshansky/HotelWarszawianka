@@ -73,6 +73,12 @@ func _run() -> void:
 	root.add_child(_night)
 	root.add_child(_weather)
 	_weather.tod = _night
+	var fresh := WheelSpray.new()
+	fresh.set_cap(96)
+	_expect(fresh.visible and fresh.multimesh.visible_instance_count == 1, "the loading screen draws one empty card")
+	fresh.clear()
+	_expect(not fresh.visible and fresh.multimesh.visible_instance_count == 0, "the first dry frame puts the empty card away")
+	fresh.free()
 	_weather.spray_world = _map
 	_weather._spray = _spray
 	_map.add_child(_spray)

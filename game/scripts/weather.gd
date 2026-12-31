@@ -198,6 +198,10 @@ func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 	var reel_splash: Variant = flags.get("film_splash")
 	_film_splash = reel_splash != null and str(reel_splash) != "-"
 	RenderingServer.global_shader_parameter_set(&"wet_streak_phase", _streak_phase)
+	if spray_world != null and _spray == null and _rain_look.is_empty():
+		_spray = WheelSpray.new()
+		_spray.set_cap(_spray_cap)
+		spray_world.add_child(_spray)
 	var wc: Variant = flags.get("winter_cover")
 	if wc != null:
 		cover_override = float(wc)
@@ -516,12 +520,8 @@ func drive_view(dt: float, cam: Camera3D, focus: Vector3, eyes_on: bool, street:
 		if shift != _rain_shift:
 			_rain_shift = shift
 			post.set_shader_parameter(&"rain_shift", shift)
-	if _rain_look.is_empty() and not film and not _film_splash and snow <= 0.0 and driving and spray_world != null \
+	if _spray != null and _rain_look.is_empty() and not film and not _film_splash and snow <= 0.0 and driving \
 			and WheelSpray.eligible(street_lens, liquid, wet, _spray_cap, car):
-		if _spray == null:
-			_spray = WheelSpray.new()
-			_spray.set_cap(_spray_cap)
-			spray_world.add_child(_spray)
 		_spray.drive(dt, car, traffic, map, wet, tod.lights_on)
 	elif _spray != null:
 		_spray.clear()

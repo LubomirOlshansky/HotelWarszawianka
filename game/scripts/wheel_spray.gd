@@ -6,7 +6,7 @@ const Car := preload("res://scripts/car.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const CityMaps := preload("res://scripts/city_maps.gd")
 const Tiers := preload("res://scripts/tiers.gd")
-## Loaded with the first wet drive: a shader preloaded at start stays an object at exit (boot-run counts them).
+## Loaded with the node, under the loading screen: a shader preloaded with the script stays an object at exit (boot-run counts them).
 const SHADER := "res://shaders/wheel_spray.gdshader"
 
 const TICK := 1.0 / 30.0
@@ -37,6 +37,9 @@ var _clock := 0.0
 var _ticks := 0
 var _shown := 0
 var _reflecting := false
+## Until the first driven frame one empty card is drawn, so the loading screen pays for the
+## pipeline and not the first metres in rain (167-233 ms on the Nothing Phone).
+var _warming := true
 var _mat := ShaderMaterial.new()
 var _emitters: Array[Emitter] = [Emitter.new(), Emitter.new(), Emitter.new(), Emitter.new()]
 var _nearest: Array[Traffic.Driver] = [null, null, null]
@@ -55,19 +58,19 @@ func _init() -> void:
 	mm.use_custom_data = true
 	mm.mesh = quad
 	mm.instance_count = int(Tiers.QUALITY[Tiers.HIGH]["wheel_spray"])
-	mm.visible_instance_count = 0
+	mm.visible_instance_count = 1
 	multimesh = mm
 	_mat.shader = load(SHADER)
 	_mat.render_priority = 2  # over the post pass and lamp pools, under Inside's pane and wipers
 	material_override = _mat
-	hide()
 
 
 ## Change the submitted budget without reallocating the MultiMesh or invalidating its storage.
 func set_cap(cap: int) -> void:
 	var next := mini(cap, multimesh.instance_count) if cap >= MIN_CAP else 0
 	if next != _cap:
-		clear()
+		if not _warming:  # the level is set during the loading, before the warming draw
+			clear()
 		_cap = next
 		if _cap > 0:
 			var both := 2.0 if _cap >= 48 else 1.0
@@ -272,6 +275,10 @@ func _drop(i: int) -> void:
 
 ## One hide on entry into an inactive state, then no buffer writes until the next wet drive.
 func clear() -> void:
+	if _warming:
+		_warming = false
+		multimesh.visible_instance_count = 0
+		hide()
 	if not _emitters[0].primed:
 		return
 	for i in _emitters.size():
