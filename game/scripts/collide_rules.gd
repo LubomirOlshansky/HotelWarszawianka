@@ -297,6 +297,13 @@ static func keep_along(preset: StringName, angle_deg: float, _cls: StringName = 
 	return float(pts[pts.size() - 1])
 
 
+## Mid2: the end of a thin line (a low wall, a rail, a fence, a stop's shelter) is easy to miss from the car
+## and never a dead stop (PT-44): met in the middle it still glances off, as hard as LINE_END.
+const LINES: Array[StringName] = [&"wall", &"stair_wall", &"struct_wall", &"railing", &"guard_deck", &"guard_ground",
+		&"fence", &"hedge", &"platform", &"shelter", &"pocket"]
+const LINE_END := 0.8
+
+
 ## Mid2: how much of a hit something narrow is, 0 a brush to 1 head-on, by the metres of the car's width it takes.
 static func clip_share(overlap: float, speed: float) -> float:
 	return clampf((overlap - CLIP_LIGHT) / (CLIP_SOLID - CLIP_LIGHT), 0.0, 1.0) if speed > CLIP_SPEED else 0.0

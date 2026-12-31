@@ -2721,6 +2721,10 @@ func _corner_slip(speed: float, dt: float, hits: int) -> bool:
 				if narrow and rub == 0.0 and (_contact <= 0.0 or on != _clip_on):
 					_clip_on = on
 					_slip_share = CollideRules.clip_share(step, speed)
+					# (An end, not the line's long face met at an angle: past it the way on is open.)
+					if _slip_share >= 1.0 and StringName(_slide_hits[0].get_collider().get_meta(&"solid", &"")) in CollideRules.LINES \
+							and not test_move(pose.translated(away * step), f * 2.0):
+						_slip_share = CollideRules.LINE_END
 					if _slip_share >= 1.0:
 						_slip_share = 0.0
 						_past = away  # too square to slip past: `_wall_answer` springs back and turns this way

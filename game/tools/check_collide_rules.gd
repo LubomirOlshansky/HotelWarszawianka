@@ -139,6 +139,8 @@ func _check_hits() -> void:
 		await _hit("wall", INF, s)
 		await _hit("post, middle", 0.0, s)
 		await _hit("post, edge", 0.75, s)
+		# PT-44: the end of a low wall or a stop's shelter, hard to see from the car, is no dead stop.
+		await _hit("wall's end", 0.2, s, false, &"struct_wall")
 	await _hit("two posts", 0.75, 14.0, true)
 	_check_let_go()
 
@@ -170,7 +172,7 @@ func _check_let_go() -> void:
 	print("  let go: %d ways" % cases.size())
 
 
-func _hit(what: String, off: float, s: float, second := false) -> void:
+func _hit(what: String, off: float, s: float, second := false, cls := &"") -> void:
 	var world := Node3D.new()
 	root.add_child(world)
 	var body := StaticBody3D.new()
@@ -185,6 +187,7 @@ func _hit(what: String, off: float, s: float, second := false) -> void:
 		post.height = 4.0
 		shape.shape = post
 	body.add_child(shape)
+	body.set_meta(&"solid", cls)
 	body.position = Vector3(0.0 if off == INF else off, 2.0, -3.0)
 	world.add_child(body)
 	if second:
