@@ -16,6 +16,8 @@
 - fixed: the night column of scooters closed up into one lump from behind the car; four or five ride 8 m apart now
 - fixed: the boar family vanished at the far kerb and its piglets ran through each other; they trot in pairs and run off along the pavement now (guards in check_road_life)
 - fixed: the boar family walked through a tree by the kerb; no crossing starts or ends under a tree, and the run along the pavement swings round trunks (guard in check_road_life)
+- fixed: piglets waiting behind the sow stood backwards (a rounded position looked like a step back), and the last one stayed a third of its size (guard in check_road_life)
+- fixed: the parcel locker's sign was mirrored and too small to read from behind the car; it says PACZKI in big letters now
 - fixed: the piglets ran up on each other where they turned onto the pavement; the family leaves on a bend now, never closer than 0.6 m (guard in check_road_life)
 - fixed: a driver swung out round the car that waited for the boars and met the player head on; nobody passes a queue at a street crossing now (traffic_manners.gd `_try_bypass`)
 - found: the presidential column (motorcade.gd) is built but switched off (road_life.gd COLUMN_COMES): it queues behind a bus, so one car of its five is seen

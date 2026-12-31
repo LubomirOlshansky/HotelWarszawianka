@@ -231,11 +231,13 @@ static func _food_boxes(id: String) -> Array:
 
 
 static func _locker_sign(s: Models.Shape) -> void:
-	const PIXEL := 0.032
+	const PIXEL := 0.052
+	const LOCKER_SIGN := "PACZKI"  # few big letters: a longer name was a smear from behind the car
 	var ink := Models.fin(Color(WHITE))
-	var x0 := -float(PixelFont.width("SKRYTKOMAT")) * PIXEL * 0.5
-	PixelFont.each_pixel("SKRYTKOMAT", 0, func(x: int, y: int) -> void:
-		var a := Vector3(x0 + x * PIXEL, 2.08 - y * PIXEL, -0.384)
+	var x0 := -float(PixelFont.width(LOCKER_SIGN)) * PIXEL * 0.5
+	PixelFont.each_pixel(LOCKER_SIGN, 0, func(x: int, y: int) -> void:
+		# The front looks to -z, so whoever reads it has +x on the left.
+		var a := Vector3(-x0 - (x + 1) * PIXEL, 2.17 - y * PIXEL, -0.386)
 		var b := a + Vector3.RIGHT * PIXEL
 		var c := b + Vector3.DOWN * PIXEL
 		s.quad(a, b, c, c - Vector3.RIGHT * PIXEL, ink, Vector3.FORWARD))

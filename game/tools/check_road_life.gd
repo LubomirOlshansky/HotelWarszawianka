@@ -1726,6 +1726,8 @@ func _check_boar_approach(bits: Array, kmh: float) -> float:
 	var safe := true
 	# Stop at 27 m on the gentle approach. The others stop at 22 m, inside the moving cue.
 	var stop_at := 27.0 if kmh == 30.0 else 22.0
+	var backwards := false
+	var dwarf := false
 	var waiter := traffic.add_car(0, 0, plane - 8.0, 0, Color.WHITE)
 	waiter.held = true
 	for i in 720:
@@ -1743,6 +1745,12 @@ func _check_boar_approach(bits: Array, kmh: float) -> float:
 			life.step(0.25)
 		var sow := crossing.positions[0]
 		met = met or (gap <= 30.0 and sow.is_finite() and absf(sow.z - lane) < 0.1 and not crossing.fleeing)
+		if is_finite(crossing._pause_at) and not is_finite(crossing._leave_at) and crossing.age > crossing._pause_at + 0.7:
+			var way: Vector3 = (crossing.site["finish"] - crossing.site["start"]).normalized()
+			for k in crossing._mm.visible_instance_count:
+				var ahead := Vector3(-crossing._buf[k * 16 + 2], 0.0, -crossing._buf[k * 16 + 10])
+				backwards = backwards or ahead.normalized().dot(way) < 0.9
+				dwarf = dwarf or ahead.length() < minf(BoarCrossing.PIGLET_SCALE, BoarCrossing.SOW_SCALE) * 0.9
 		if crossing.positions[tail].is_finite():
 			sat = sat or (int(crossing._buf[(crossing._mm.visible_instance_count - 1) * 16 + 15]) & 4) != 0
 		doubled_back = doubled_back or (is_finite(crossing._leave_at) and crossing._cursor[tail] < before)
@@ -1753,6 +1761,7 @@ func _check_boar_approach(bits: Array, kmh: float) -> float:
 			for j in k:
 				apart = minf(apart, crossing.positions[k].distance_to(crossing.positions[j]) if crossing.positions[k].is_finite()\
 						and crossing.positions[j].is_finite() else INF)
+	_want(not backwards and not dwarf, "boars: while the sow waits a piglet stands %s" % ("backwards" if backwards else "half grown"))
 	_want(apart > 0.6, "boars: two of the family %.2f m apart, one inside the other" % apart)
 	_want(met and sat and doubled_back and bubbles.said.size() == speech_before + 1 and safe and not crossing.fleeing,
 			"boars: %.0f km/h met %s, sat %s, doubled back %s, lines %d, safe %s, fled %s" % [

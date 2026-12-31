@@ -39,6 +39,8 @@ const RUN_FAR := 45.0
 const BEND := 1.4
 const RUN_LEAST := 20.0
 const FADE := 3.0
+## How fast one grows to its size where it steps out (a share a second).
+const GROW := 1.6
 ## They keep clear of trunks and posts: the run may lie this much further from the kerb (m), swung to over its first
 ## SWING metres. A pair is WIDE m from its middle to a flank. The trees are read SCAN a frame.
 const ASIDE: Array[float] = [0.0, -1.2, 0.7, 1.4, 2.1, 2.8, 3.5]
@@ -69,6 +71,7 @@ var _park_bounds: Array[Rect2] = []
 var _family: Array[Dictionary] = []
 var _cursor := PackedFloat32Array()
 var _phases := PackedFloat32Array()
+var _grown := PackedFloat32Array()
 var _escape := PackedFloat32Array()
 ## Each animal's metres along the pavement after its crossing, the end it left by, and its coat.
 var _beyond := PackedFloat32Array()
@@ -131,6 +134,7 @@ func setup(world: World3D, data: Dictionary) -> void:
 	_buf.resize(COUNT * 16)
 	_cursor.resize(COUNT)
 	_phases.resize(COUNT)
+	_grown.resize(COUNT)
 	_escape.resize(COUNT)
 	_beyond.resize(COUNT)
 	_left_by.resize(COUNT)
@@ -354,6 +358,7 @@ func _begin(chosen: Dictionary) -> void:
 		_cursor[i] = -0.35 - _back(i)
 		_tones[i] = _family[i]["tone"]
 	_phases.fill(0.0)
+	_grown.fill(0.3)
 	_beyond.fill(0.0)
 	_left_by.fill(0)
 	_leaving = false
@@ -579,7 +584,8 @@ func frame(dt: float) -> void:
 		crossing += 1
 		var at := from.lerp(to, t / span) + _beside(i, dir)
 		positions[i] = at
-		var face := yaw + PI if t < old else yaw
+		# The cursor is stored rounded: one that stands still may seem to back up by less than a hair.
+		var face := yaw + PI if t < old - 0.0005 else yaw
 		var speed := absf(t - old) / dt
 		var size := SOW_SCALE if i == 0 else PIGLET_SCALE
 		var waiting := not fleeing and not is_finite(_leave_at) and is_finite(_pause_at)
@@ -588,8 +594,9 @@ func frame(dt: float) -> void:
 			var head := Boars.yaw_of((here - _flat(at)).normalized())
 			look = clampf(wrapf(head - yaw, -PI, PI), -1.38, 1.38) * clampf((age - _pause_at) * 5.0, 0.0, 1.0)
 		var sits := waiting and speed <= 0.02 and (i == _family.size() - 1 or (i == 0 and age < _honk_until))
-		# They come out of the verge at 55 m or more: grown over the first step, not from one frame to the next.
-		_draw(i, drawn, at, face, size * clampf(0.3 + t * 1.4, 0.3, 1.0), speed, dt, look, sits, not fleeing)
+		# They come out of the verge at 55 m or more: grown in half a second, not from one frame to the next.
+		_grown[i] = minf(1.0, _grown[i] + dt * GROW)
+		_draw(i, drawn, at, face, size * _grown[i], speed, dt, look, sits, not fleeing)
 		drawn += 1
 	if crossing == 0 and (fleeing or is_finite(_leave_at)):
 		end()
