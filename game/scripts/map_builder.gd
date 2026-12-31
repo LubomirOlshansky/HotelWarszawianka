@@ -334,6 +334,8 @@ var _uv2 := Vector2.ZERO
 @export_storage var _fills: Array[Dictionary] = []
 ## Fill segments per FILL_CELL cell (cell key -> piece << 12 | segment), built on load.
 @export_storage var _fill_cells := {}
+## Covered street fills (tools/rail_covers.py): a paved top over the preserved railway floor.
+@export_storage var _street_plates: Array[Dictionary] = []
 ## Loop 3b: the aprons (tools/bake_structures.py `aprons`: where a deck's or tunnel's end meets
 ## the ground, the ground blends from the end's flat height to the terrain): per apron x0, z0,
 ## the unit direction, the length, the end's height, left and right reach, the inside part's
@@ -1544,7 +1546,8 @@ func _touches(a: Vector3, b: Vector3, c: Vector3, pad := 0.01) -> bool:
 
 ## Loop 3c: the bounds, roof grid, surface maps, terrain, approaches, aprons, decks and
 ## tunnels from a map's data (the whole map's, or the index's).
-func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMaterial) -> void:
+func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMaterial,
+		terrain_path := "res://map/terrain.json") -> void:
 	building_material = building_mat
 	flat_material = flat_mat
 	data = d
@@ -1589,8 +1592,8 @@ func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMateria
 	_load_water()
 	_load_lights()
 	_set_floodlit(building_material)
-	if FileAccess.file_exists("res://map/terrain.json"):
-		_terrain = JSON.parse_string(FileAccess.get_file_as_string("res://map/terrain.json"))
+	if FileAccess.file_exists(terrain_path):
+		_terrain = JSON.parse_string(FileAccess.get_file_as_string(terrain_path))
 		_t_h = PackedFloat32Array(_terrain["h"])
 		_terrain.erase("h")  # both are saved with the map, so a phone held the heights twice (5.5 MB)
 		_hold_grid()
@@ -1972,6 +1975,11 @@ func _set_floodlit(material: Material) -> void:
 # --- heights ------------------------------------------------------------------
 
 func terrain_height(x: float, z: float) -> float:
+	return _plate_level(Vector2(x, z), _terrain_under_plate(x, z))
+
+
+## The railway floor, banks and original approaches below a covered street.
+func _terrain_under_plate(x: float, z: float) -> float:
 	var h := _fill_height(x, z)
 	if _apron_cells.is_empty() or not is_nan(_slot_floor(x, z)):
 		return h
@@ -1996,6 +2004,36 @@ func terrain_height(x: float, z: float) -> float:
 			var target := minf(h, a[5]) if along < a[8] else lerpf(a[5], h, (along - a[8]) / (a[4] - a[8]))
 			h = target if out <= 0.0 else lerpf(target, h, out / APRON_TAPER)
 	return h
+
+
+func _plate_level(p: Vector2, base: float) -> float:
+	var h := base
+	for plate: Dictionary in _street_plates:
+		if not (plate["box"] as Rect2).has_point(p):
+			continue
+		var level: float = plate["level"]
+		if level <= h:
+			continue
+		var ring: PackedVector2Array = plate["ring"]
+		if not Geometry2D.is_point_in_polygon(p, ring):
+			# The ground drape clips onto the ring. Roundoff must leave its edge at street level.
+			var on_edge := false
+			for i in ring.size():
+				if Geometry2D.get_closest_point_to_segment(p, ring[i - 1], ring[i]).distance_squared_to(p) < 0.000004:
+					on_edge = true
+					break
+			if not on_edge:
+				continue
+		var along := (p - (plate["start"] as Vector2)).dot(plate["dir"])
+		var blend: Vector2 = plate["blend"]
+		var weight := clampf(minf(along / blend.x, (float(plate["length"]) - along) / blend.y), 0.0, 1.0)
+		h = lerpf(h, level, weight)
+	return h
+
+
+## Track geometry at a covered street keeps its original height below the roof.
+func rail_height(g: int, x: float, z: float) -> float:
+	return _terrain_under_plate(x, z) if g < 0 else deck_height(g, x, z)
 
 
 ## The grid raised to any approach whose corridor holds the point (terrain_height before the
@@ -2364,7 +2402,10 @@ func drive_height(x: float, z: float, near_y: float) -> float:
 
 ## The level a vehicle at near_y drives at (x, z): the decks, the seams, the ground, a tunnel floor.
 func _drive_level(x: float, z: float, near_y: float, kerbs := true) -> float:
-	var best := terrain_height(x, z)
+	var best := _terrain_under_plate(x, z)
+	var plate := _plate_level(Vector2(x, z), best)
+	if plate <= near_y + 1.2:
+		best = plate
 	var on_ground := true
 	var feet := []
 	var hs := _decks_at(x, z, feet)
@@ -4595,8 +4636,17 @@ func _on_sunk_edge(a: Vector2, b: Vector2) -> bool:
 func _load_fills() -> void:
 	_fills.clear()
 	_fill_cells.clear()
+	_street_plates.clear()
 	for piece in data.get("fills", []):
 		var pts := _pts(piece["p"])
+		if piece.has("plate"):
+			var ring := _pts(piece["plate"])
+			var axis := pts[1] - pts[0]
+			var blend: Array = piece["blend"]
+			_street_plates.append({"ring": ring, "box": _poly_box(ring).grow(0.002),
+					"start": pts[0], "dir": axis.normalized(), "length": axis.length(),
+					"level": float(piece["h"][0]), "blend": Vector2(blend[0], blend[1])})
+			continue
 		var i := _fills.size()
 		_fills.append({"pts": pts, "h": PackedFloat32Array(piece["h"]), "l": float(piece["l"]), "r": float(piece["r"]),
 				"s": int(piece.get("s", 0)) == 1})
@@ -5110,6 +5160,7 @@ func _build_cut_banks(st) -> void:
 		return
 	var keep := _layer
 	_layer = L_GREEN
+	_rail_drape = true
 	var streets := _cut_street_cells()
 	for run: Dictionary in _cut.edges():
 		var toe: PackedVector2Array = run["toe"]
@@ -5135,6 +5186,7 @@ func _build_cut_banks(st) -> void:
 			if Geometry2D.is_polygon_clockwise(quad):
 				quad.reverse()
 			_fill_on_grid(st, quad, Y_AREA + BANK_Y, COL["grass"])
+	_rail_drape = false
 	_layer = keep
 
 
@@ -5145,6 +5197,7 @@ func _build_cut_floor(st) -> void:
 	var keep := _layer
 	_layer = L_GRAVEL
 	_exact_strip = true
+	_rail_drape = true
 	for t: Dictionary in _cut.tracks:
 		var pts: PackedVector2Array = t["p"]
 		var cut: PackedByteArray = t["cut"]
@@ -5159,6 +5212,7 @@ func _build_cut_floor(st) -> void:
 		if run.size() >= 2:
 			_strip(st, run, float(t.get("fw", RailCut.FLOOR_W)) * 2.0, Y_PATH, CUT_FLOOR, false)
 	_exact_strip = false
+	_rail_drape = false
 	_layer = keep
 
 
@@ -5784,7 +5838,7 @@ func _build_rail_portals(st) -> void:
 					ends.append(poly[k])
 					var inner := poly[1] if k == 0 else poly[poly.size() - 2]
 					dir += (poly[k] - inner).normalized()
-					y = minf(y, deck_height(int(r.get("dk", -1)), poly[k].x, poly[k].y))
+					y = minf(y, rail_height(int(r.get("dk", -1)), poly[k].x, poly[k].y))
 		if ends.size() < 2 or dir.length() < 0.5:
 			continue
 		var d := dir.normalized()
@@ -5808,12 +5862,16 @@ func _build_rail_portals(st) -> void:
 		# Under a street's slab (Plac Zawiszy, build 20) the slab is the mouth's roof and its edge
 		# the headwall: the mouth stops under the slab's underside, no block over the street.
 		var slab := INF
+		var plate := _plate_level(inside, y)
+		var roofed := plate > y + 2.0
+		if roofed:
+			slab = plate - DECK_UNDER
 		for t: float in _decks_at(inside.x, inside.y):
 			if t > y + 2.0:
 				slab = minf(slab, t - DECK_UNDER)
 		if slab < INF:
 			mouth_h = minf(RAIL_MOUTH, slab - y)
-			top = y + mouth_h
+			top = maxf(y + mouth_h, plate)
 		var basis := Basis(Vector3.UP, atan2(-d.x, -d.y))
 		var head := mid + d * 0.6
 		# The headwall runs back over the whole mouth (its front at the rails' ends, its back past the
@@ -5823,6 +5881,11 @@ func _build_rail_portals(st) -> void:
 		if top - y - mouth_h > 0.05:
 			_box_oriented(st, Vector3(roof.x, (y + mouth_h + top) * 0.5 + 0.01, roof.y), basis,
 					Vector3(w + 2.4, top - y - mouth_h, RAIL_MOUTH_DEEP), PORTAL_CONCRETE)
+		if roofed:
+			var reach := w * 0.5 - 2.5
+			var rail := PackedVector2Array([head - side * reach, head + side * reach])
+			barriers.railing_along(st, rail, 1.1, 0.0, PORTAL_CONCRETE, CUT_FENCE.darkened(0.2),
+					true, &"guard_deck", DECK_RAIL_BARS, top)
 		for sgn in [-1.0, 1.0]:
 			var p: Vector2 = head + side * sgn * (w * 0.5 + 0.6)
 			_box_oriented(st, Vector3(p.x, (y - 0.5 + top) * 0.5, p.y), basis, Vector3(1.2, top - y + 0.5, 1.2),
@@ -5935,7 +5998,7 @@ func catenary_plan() -> Dictionary:
 				var p1 := a.lerp(b, float(k + 1) / pieces)
 				if _in_sector and not _sector_rect.has_point((p0 + p1) * 0.5):
 					continue  # only the sector that draws it asks its heights
-				wires.append([p0, p1, deck_height(dk, p0.x, p0.y), deck_height(dk, p1.x, p1.y), n])
+				wires.append([p0, p1, rail_height(dk, p0.x, p0.y), rail_height(dk, p1.x, p1.y), n])
 			# Masts where the segment crosses a grid line across it.
 			var axis := 0 if absf(d.x) >= absf(d.y) else 1
 			var u0 := a[axis]
@@ -5947,7 +6010,7 @@ func catenary_plan() -> Dictionary:
 				var p := a.lerp(b, clampf(t, 0.0, 1.0))
 				var key := Vector3i(axis, g, dk)
 				var list: Array = crossings.get(key, [])
-				list.append([p, n, d, deck_height(dk, p.x, p.y)])
+				list.append([p, n, d, rail_height(dk, p.x, p.y)])
 				crossings[key] = list
 	# Each grid line's crossings in rows across the tracks: two or more tracks side by side get a
 	# portal (a mast beyond each outer track and a lattice beam over them all, F 2026-11-06: the
@@ -6295,7 +6358,7 @@ func _find_signal_spots(rails: Array, platforms: Array) -> Array:
 		if at == Vector2.INF:
 			continue
 		var red := fposmod(sin(p.x * 12.9898 + p.y * 78.233) * 43758.5453, 1.0) < 0.3
-		spots.append([at, d, deck_height(int(w[2]), p.x, p.y), dwarf, p, red])
+		spots.append([at, d, rail_height(int(w[2]), p.x, p.y), dwarf, p, red])
 	return spots
 
 
@@ -6409,7 +6472,7 @@ func _gantry(st, row: Array) -> void:
 	var lo := y + CATENARY_H + 0.9
 	var hi := y + CATENARY_H + 1.7
 	for p: Vector2 in [a, b]:
-		var foot := minf(terrain_height(p.x, p.y), y)
+		var foot := minf(rail_height(-1, p.x, p.y), y)
 		_box_oriented(st, Vector3(p.x, (foot - 0.3 + hi + 0.2) * 0.5, p.y), basis, Vector3(0.45, hi + 0.5 - foot, 0.45), MAST_COL)
 		_box_oriented(st, Vector3(p.x, foot + 0.15, p.y), basis, Vector3(0.9, 0.5, 0.9), PORTAL_CONCRETE)
 	var c := (a + b) * 0.5
@@ -8837,10 +8900,15 @@ func _grid_colour(grid: PackedInt32Array, x: float, z: float) -> Color:
 	return Color.hex(grid[j * _roof_nx + i])
 
 
+var _rail_drape := false
+
+
 ## The surface a flat layer is laid on: the terrain, or the deck it was baked onto.
 func _surface_height(x: float, z: float) -> float:
 	if _tn >= 0:
 		return tunnel_height(_tn, x, z)
+	if _rail_drape:
+		return rail_height(_dk, x, z)
 	return deck_height(_dk, x, z) if _dk >= 0 else terrain_height(x, z)
 
 
@@ -9763,7 +9831,7 @@ var _corner_cache := {}
 
 func _drawn_corner_raw(x: float, z: float) -> float:
 	var g := _grid_height(x, z)
-	var t := terrain_height(x, z)
+	var t := _terrain_under_plate(x, z)
 	# Loop 3e: under a ground profile that lowers the ground, SET_SINK lower still (the 1 m
 	# sub-cells between two profiles' levels or across a corridor's edge stay under the road).
 	if t < g - 0.001 and _set_hit_at(x, z):
@@ -11231,6 +11299,12 @@ func _is_lawn_carpet(flat: Array) -> bool:
 ## Loop 3b-2: a surface the bake put on a bridge deck (`dk`: a bridge's pavement or tram bed,
 ## bake_roads.py level_surfaces) is laid on the deck; the rest on the ground's own triangles.
 func _build_surfaces(st) -> void:
+	# The street over a railway mouth has a paved top and the cutting's ground below it.
+	# Use the fill's own outline so the drawn top and the driving surface have the same edge.
+	_layer = L_PLAZA
+	for plate: Dictionary in _street_plates:
+		if not _in_sector or _sector_rect.intersects(plate["box"]):
+			_fill(st, plate["ring"], Y_AREA + 0.01, COL["plaza"])
 	var platforms := _rail_platform_polys()
 	for a in data.get("surfaces", []):
 		if a["k"] == "construction" and _mostly_in(a["p"], FOOT_PAVED_OVER.grow(40.0)):
@@ -12027,6 +12101,7 @@ func _draped_wall(st, a: Vector2, b: Vector2, y0: float, y1: float, facing: Vect
 func _build_rail_beds(st) -> void:
 	var bias := _drape_bias
 	_exact_strip = true
+	_rail_drape = true
 	var starts := _rail_starts()
 	for r in Trains.trim_rails(data.get("rails", [])):
 		_dk = int(r.get("dk", -1))
@@ -12041,6 +12116,7 @@ func _build_rail_beds(st) -> void:
 	_along_start = 0.0
 	_drape_bias = bias
 	_exact_strip = false
+	_rail_drape = false
 	_dk = -1
 	_layer = L_GROUND
 
@@ -12127,6 +12203,7 @@ static func _rail_key(x: Variant, z: Variant) -> Vector2i:
 func _build_rails(st) -> void:
 	_layer = L_RAIL
 	_exact_strip = true
+	_rail_drape = true
 	for r in Trains.trim_rails(data.get("rails", [])):
 		_dk = int(r.get("dk", -1))
 		var poly := _pts(r["p"])
@@ -12139,6 +12216,7 @@ func _build_rails(st) -> void:
 			# The rail head: a thin worn-steel line along the top, so the pair reads as rails.
 			_strip(st, rail, 0.07, Y_MARK + 0.008, Color("#a29d94"))
 	_exact_strip = false
+	_rail_drape = false
 	_dk = -1
 	_layer = L_GROUND
 

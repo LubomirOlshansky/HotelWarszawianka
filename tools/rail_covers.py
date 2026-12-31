@@ -7,13 +7,10 @@ lie under DECK_JOIN (6 m, map_builder.gd) apart. Two places came out wrong:
 
   "slab"    Plac Zawiszy: the line runs ~60 m under the junction (two carriageways, the tram and the
             pavements are one slab, the cutting ends in a wall each side). The bake made a narrow deck
-            a way, 6-6.5 m apart, so the open pit with its tracks showed between them. Each piece gets
-            a wider join reach (`j`, map_builder.gd `_deck_gaps`): the pieces' slabs meet half way
-            across the gaps and the whole stretch is one deck from mouth to mouth, and the guard rails mapped
-            along each carriageway go (kerbs stay). No ground, rails or lane graph change. v9 (build 20):
-            a slab end gets its apron only where a ground way meets it (a mapped footway's stub on the
-            slab's edge held the ground 10 m out over the tracks); the aprons are rebuilt on every apply.
-            The tracks under it are a covered way (trains.gd COVERED).
+            a way, 6-6.5 m apart, then landed each way on its own apron with its own retaining walls.
+            The landings between them fell into the cutting. Give the whole plate one level and
+            carry it past both sets of ends with shared fills and continuous paving. The rail mouths
+            and their headwalls are those of the covered way (trains.gd COVERED).
   "dedeck"  Żelazna: the way is tagged bridge, but it runs over the cross-city tunnel's roof just east
             of its west mouth, on solid ground (the grid stands within 0.2 m of the deck). The deck
             floated there with wing walls, parapets and a slab's dark side. The deck, its piers and
@@ -46,6 +43,7 @@ import hashlib
 import json
 import math
 import os
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -55,14 +53,22 @@ sys.path.insert(0, TOOLS)
 import signal_bindings  # noqa: E402
 
 KEY = "rail_covers"
-VERSION = 9
+VERSION = 10
 
 # One entry a place. "at" is a map point on the deck: the place's deck group (`decks.pieces[].g`, `dk` on
 # the things on it) is the one with a piece within AT_NEAR of it. Not the group's number: a bake with more
 # bridges (the north-east corner, 3 Dec 2026) renumbers the groups, and number 26 then named a railway
 # bridge at (1452, 1225), which this pass took off its deck.
 COVERS = [
-    {"id": "zawiszy", "kind": "slab", "at": [-2412.7, 957.9], "join": 8.0, "name": "Al. Jerozolimskie arm at Plac Zawiszy"},
+    {"id": "zawiszy", "kind": "slab", "at": [-2412.7, 957.9], "join": 8.0,
+     "name": "Al. Jerozolimskie arm at Plac Zawiszy", "height": 14.47, "blend": [7.0, 11.0],
+     "box": [-2462, 898, -2364, 1008],
+     # North-to-south sides. Between the tracks these follow Trains.TUNNEL_PLAC_ZAWISZY's
+     # mouths. Past the outer tracks they follow the cycle and footway landings out to the grid.
+     "sides": [[(-2458.04, 924.07), (-2447.62, 949.02), (-2442.95, 954.54), (-2430.07, 982.74),
+                (-2430.74, 986.40), (-2428.07, 993.99), (-2419.71, 1005.5)],
+               [(-2405.84, 898.79), (-2390.71, 925.9), (-2390.08, 931.15), (-2374.65, 962.57),
+                (-2372.40, 963.70), (-2370.74, 966.23), (-2365.89, 979.44)]]},
     {"id": "zelazna", "kind": "dedeck", "at": [-1935.6, 800.2], "name": "Żelazna by Al. Jerozolimskie"},
     {"id": "ochota_walk", "kind": "level", "at": [-2326.2, 921.8], "floor": 8.1, "min_air": 5.0,
      "name": "the footbridge over Ochota station"},
@@ -70,9 +76,6 @@ COVERS = [
 AT_NEAR = 40.0
 
 APRON_NEAR = 10.0    # an apron this near a removed deck's end goes with it
-APRON = 10.0         # a slab end's apron reaches this far onto the street (bake_structures.APRON)...
-APRON_IN = 4.0       # ...from this far inside the end (bake_structures.APRON_IN)
-MEETS = 0.5          # a slab end meets the street when a ground way's point lies this near it
 KEYS_ON_DECK = ("roads", "paths", "trams", "kerbs", "medians", "guards", "symbols", "markings", "surfaces",
                 "carriage", "lines", "fills")
 
@@ -105,6 +108,59 @@ def _group_pieces(out, c):
     return [p for p in out["decks"]["pieces"] if p.get("g") == group] if group is not None else []
 
 
+def _slab_ring(c, north=0.0, south=0.0):
+    """The street between the mouth lines. Inset its north and south ends for the height grid."""
+    west, east = c["sides"]
+
+    def end(side, i, j, inset):
+        a, b = side[i], side[j]
+        u = inset / math.dist(a, b)
+        return tuple(x + (y - x) * u for x, y in zip(a, b))
+
+    return [end(west, 0, 1, north), end(east, 0, 1, north), *east[1:-1],
+            end(east, -1, -2, south), end(west, -1, -2, south), *west[-2:0:-1]]
+
+
+def _interior_walls(walls, ring):
+    from check_roads import point_in_poly
+    from bake_roads import seg_cross
+
+    for w in walls:
+        pts = _pairs(w["p"])
+        if any(point_in_poly(*p, ring) for p in pts) or any(
+            seg_cross(a, b, c, d)
+            for a, b in zip(pts, pts[1:]) for c, d in zip(ring, ring[1:] + ring[:1])
+        ):
+            yield w
+
+
+def _check_slab(out, c, pieces, map_dir):
+    # Between the mouths and at least 14 m past both sets of deck ends. Test the engine's
+    # heights here: the DEM-only road checker does not model the railway's floor or portal caps.
+    ring = _slab_ring(c, north=8.0, south=3.0)
+    walls = out.get("walls", []) + [w for w in out.get("lines", []) if w["k"] == "wall"]
+    count = sum(1 for _ in _interior_walls(walls, ring))
+    print(f"rail_covers: {c['id']}: {count} interior walls", flush=True)
+    spec = json.dumps({"id": c["id"], "ring": ring, "group": pieces[0]["g"]}, separators=(",", ":"))
+    game = os.path.join(TOOLS, "..", "game")
+    try:
+        run = subprocess.run([os.environ.get("GODOT", "godot"), "--headless", "--path", game,
+                              "--script", "res://tools/check_rail_covers.gd", "--quit-after", "600",
+                              "--", "--nosave", "--slab=" + spec, "--map=" + map_dir],
+                             capture_output=True, text=True, timeout=90)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return [f"{c['id']}: could not run the street height check ({e})"]
+    for line in run.stdout.splitlines():
+        if line.startswith("rail_covers: "):
+            print(line, flush=True)
+    errors = [f"{c['id']}: {count} walls cross the plate or its landings"] if count else []
+    if run.returncode or "rail_covers: street height OK" not in run.stdout or "SCRIPT ERROR" in run.stderr:
+        errors.append(f"{c['id']}: street height check failed")
+        if run.stderr:
+            print(run.stderr, file=sys.stderr, end="")
+    return errors
+
+
 def _slab(out, c, pieces):
     """One deck from mouth to mouth: each piece widened half way across the gap to its neighbour on
     a side where one lies within c["join"] m (that side no longer outer: no parapet), and marked a
@@ -134,7 +190,6 @@ def _slab(out, c, pieces):
     keep = [q for q in lines if not (q.get("hz") == "deck" and all(
         x0 <= x <= x1 and z0 <= z <= z1 for x, z in _pairs(q["p"])))]
     out["lines"] = keep
-    n_aprons = _slab_aprons(out, c, pieces, (x0, z0, x1, z1))
     # Street objects the widened slab now covers (object_audit P6 "under a deck"): object_fixes
     # removes them on a fresh bake, after this pass; on a baked map it is stamped, so they go here.
     sys.path.insert(0, TOOLS)
@@ -152,47 +207,35 @@ def _slab(out, c, pieces):
         else:
             out[key] = flat
     return {"pieces": len(pieces), "widened": [list(w) for w in widen], "guards": n_guards,
-            "railings": len(lines) - len(keep), "aprons": n_aprons,
+            "railings": len(lines) - len(keep),
             "under": sum(len(v) for v in gone.values())}
 
 
-def _slab_aprons(out, c, pieces, box):
-    """The slab's aprons (rebuilt on every apply: a slab already widened keeps its pieces but takes
-    this rule's changes). Returns how many."""
-    x0, z0, x1, z1 = box
-    # The slab's ends meet the street on the ground; the widened bands reach past the approaches'
-    # corridors, where the cutting's bank dug a notch under the slab's edge and a car beside the
-    # carriageway dropped under it (check_drive "under"). An apron per free end, as wide as the
-    # widened piece (bake_structures.place_aprons' layout), holds the ground at the end's height
-    # and keeps the bank out (map_builder.gd `_near_apron`).
-    aprons = [a for a in out.get("aprons", []) if a.get("rc") != c["id"]]
-    n_aprons = 0
-    ground = [(x, z) for key in ("roads", "paths", "trams") for w in out.get(key, [])
-              if w.get("dk") is None and _near(w, [(x0, z0, x1, z1)], APRON) for x, z in _pairs(w["p"])]
+def _slab_landings(out, c, pieces):
+    """Carry the slab across the street and tie it back into the grid at both ends."""
+    level, site = c["height"], c["id"]
+    ring = _slab_ring(c)
+    walls = out.get("walls", [])
+    x0, z0, x1, z1 = c["box"]
+    local = [w for w in walls if all(x0 <= x <= x1 and z0 <= z <= z1 for x, z in _pairs(w["p"]))]
+    interior = {id(w) for w in _interior_walls(local, ring)}
+    out["walls"] = [w for w in walls if id(w) not in interior]
+
     for p in pieces:
-        pp = _pairs(p["p"])
-        if len(pp) < 2:
-            continue
-        for end in (0, -1):
-            ex, ez = pp[end]
-            nx, nz = pp[1] if end == 0 else pp[-2]
-            L = math.hypot(ex - nx, ez - nz) or 1.0
-            ux, uz = (ex - nx) / L, (ez - nz) / L          # outward
-            if _held((ex + ux * 1.0, ez + uz * 1.0), pieces, p):
-                continue                                    # a joint with the next piece
-            if not _meets_ground(ground, ex, ez):
-                # Build 20 (F, M4): a mapped footway's stub that ends on the slab's edge over the
-                # cutting meets nothing; its apron held the ground at the street's height 10 m out
-                # over the tracks, the ragged lip at the east mouth.
-                continue
-            l, r = (p["r"], p["l"]) if end == 0 else (p["l"], p["r"])
-            aprons.append({"p": [round(ex - ux * APRON_IN, 2), round(ez - uz * APRON_IN, 2),
-                                 round(ex + ux * APRON, 2), round(ez + uz * APRON, 2)],
-                           "h": round(float(p["h"][end]), 2), "l": round(l, 2), "r": round(r, 2),
-                           "i": APRON_IN, "rc": c["id"]})
-            n_aprons += 1
-    out["aprons"] = aprons
-    return n_aprons
+        # One datum for every road, path, paint strip and tram rail that reads deck_height.
+        p["h"] = [level] * len(p["h"])
+        p["o"] = [0] * len(p["o"])  # the portals and mapped railings define the two mouths
+
+    # The plate is a roof over the railway floor, including the portal cap where trimmed
+    # tracks still need the lower layer. Its short ends blend into the existing approaches.
+    west, east = c["sides"]
+    axis = [round((x + y) * 0.5, 3) for i in (0, -1) for x, y in zip(west[i], east[i])]
+    flat = [v for q in ring for v in q]
+    fills = out["fills"] = [f for f in out["fills"] if f.get("rc") != site]
+    fills.append({"p": axis, "h": [level, level], "l": 0, "r": 0, "k": "path",
+                  "plate": flat, "blend": c["blend"], "rc": site})
+
+    return {"fills": 1, "walls_removed": len(walls) - len(out["walls"])}
 
 
 def _level(out, c, pieces):
@@ -327,17 +370,11 @@ def apply(out, map_dir=None, force=False):
             msgs.append("%s: no deck within %.0f m of %s" % (c["id"], AT_NEAR, c["at"]))
             continue
         prev = old.get("covers", {}).get(c["id"])
-        if c["kind"] == "slab" and prev and all(p.get("st") == 1 for p in pieces):
-            # Already one slab: widening again would widen it again (a new cover bumps the stamp).
-            pts = [q for p in pieces for q in _pairs(p["p"])]
-            pad = max(max(p.get("l", 0), p.get("r", 0)) for p in pieces)
-            box = (min(q[0] for q in pts) - pad, min(q[1] for q in pts) - pad,
-                   max(q[0] for q in pts) + pad, max(q[1] for q in pts) + pad)
-            rec["covers"][c["id"]] = dict(prev, aprons=_slab_aprons(out, c, pieces, box))
-            msgs.append("%s: kept (already one slab), %d aprons" % (c["id"], rec["covers"][c["id"]]["aprons"]))
-            continue
         if c["kind"] == "slab":
-            info = _slab(out, c, pieces)
+            # v9 already widened its pieces. A reapply rebuilds only the shared landings.
+            info = dict(prev) if prev and all(p.get("st") == 1 for p in pieces) else _slab(out, c, pieces)
+            for key, count in _slab_landings(out, c, pieces).items():
+                info[key] = count or info.get(key, 0)
         elif c["kind"] == "level":
             info = _level(out, c, pieces)
         else:
@@ -362,19 +399,16 @@ def check(out, map_dir=None):
         pieces = _group_pieces(out, c)
         if c["kind"] == "dedeck" and pieces:
             bad.append("%s: a deck still stands at %s" % (c["id"], c["at"]))
-        if c["kind"] == "slab" and (not pieces or any(p.get("st") != 1 for p in pieces)):
-            bad.append("%s: the deck at %s is not one slab" % (c["id"], c["at"]))
+        if c["kind"] == "slab":
+            if not pieces or any(p.get("st") != 1 for p in pieces) or not any(p["k"] == "road" for p in pieces):
+                bad.append("%s: the deck at %s is not one slab" % (c["id"], c["at"]))
+            elif map_dir:
+                bad.extend(_check_slab(out, c, pieces, map_dir))
         if c["kind"] == "level":
             low = min((min(p["h"]) for p in pieces), default=None)
             if low is None or low - c["floor"] < c["min_air"]:
                 bad.append("%s: the deck at %s sags to %s over a floor at %s" % (c["id"], c["at"], low, c["floor"]))
     return bad
-
-
-def _meets_ground(ground, x, z):
-    """Whether a ground way (not on a deck) has a point within MEETS of (x, z): the slab's end meets
-    the street there."""
-    return any(math.hypot(gx - x, gz - z) <= MEETS for gx, gz in ground)
 
 
 def _held(q, ps, skip):
