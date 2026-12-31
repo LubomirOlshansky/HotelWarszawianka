@@ -557,11 +557,13 @@ func _save(st: Saved) -> void:
 
 ## The run's keys into the save's `intro` in one write (not saved here: the caller's write carries
 ## them, so a choice and its money land in the same save).
-func _put_run() -> void:
+func _put_run(overrides := {}) -> void:
 	if replay_run:
 		return
-	wallet.intro.merge({STAGE_KEY: int(saved), DISH_KEY: dish, SAUCE_KEY: sauce, CAM_KEY: 1 if cam else 0, BRIBE_KEY: bribe,
-			POUR_KEY: maxi(0, POURS.find(pour)), CP_KEY: int(cp), GRADE_KEY: roundi(grade * 10.0), WON_KEY: 1 if won else 0}, true)
+	var facts := {STAGE_KEY: int(saved), DISH_KEY: dish, SAUCE_KEY: sauce, CAM_KEY: 1 if cam else 0, BRIBE_KEY: bribe,
+			POUR_KEY: maxi(0, POURS.find(pour)), CP_KEY: int(cp), GRADE_KEY: roundi(grade * 10.0), WON_KEY: 1 if won else 0}
+	facts.merge(overrides, true)
+	wallet.stage_intro(facts)
 
 
 ## A checkpoint inside the bought chapter, saved now.
@@ -1367,6 +1369,7 @@ func _open_stand() -> void:
 		host.add_child(_stand_ui)
 		_stand_ui.finished.connect(_stand_done)
 	_stand_ui.wire(hud, wallet, autopilot, log_on)
+	_stand_ui.pay_order = _commit_stand_order
 	_hold_world(true)
 	_stand_ui.open(STAND, true)
 	_beat("stand")
@@ -1383,26 +1386,45 @@ func _close_stand() -> void:
 		_hold_world(false)
 
 
-## WYJDŹ: the order, paid; to the Palm.
+## The terminal must write the debit and BOUGHT before the stand can show its paid screen.
+func _commit_stand_order(r: Dictionary) -> int:
+	if phase != Phase.RUN or stage != Stage.COUNTER:
+		return -1
+	if wallet == null:
+		return 0
+	var price := clampi(int(wallet.zl), 0, int(r.get("price", 0)))
+	var refusal: String = wallet.commit_shop(price, func() -> void:
+		_put_run({STAGE_KEY: int(Saved.BOUGHT), CP_KEY: int(Cp.BOUGHT), DISH_KEY: int(r.get("dish", 0)),
+			SAUCE_KEY: int(r.get("sauce", 0)), CAM_KEY: 1 if bool(r.get("cam", false)) else 0,
+			POUR_KEY: maxi(0, POURS.find(str(r.get("pour", "good"))))}))
+	if refusal != "":
+		return -1
+	# Paid: a run dropped before WYJDŹ must not write the counter back over it (a second charge).
+	saved = Saved.BOUGHT
+	cp = Cp.BOUGHT
+	dish = int(r.get("dish", 0))
+	sauce = int(r.get("sauce", 0))
+	cam = bool(r.get("cam", false))
+	pour = str(r.get("pour", "good"))
+	return price
+
+
+## WYJDŹ: carry the paid order to the Palm, or leave the run after a refused payment.
 func _stand_done(r: Dictionary) -> void:
 	_hold_world(false)
 	if phase != Phase.RUN or stage != Stage.COUNTER:
+		return
+	if r.is_empty():
+		drop(false)
 		return
 	dish = int(r.get("dish", 0))
 	sauce = int(r.get("sauce", 0))
 	cam = bool(r.get("cam", false))
 	pour = str(r.get("pour", "good"))
-	var price := int(r.get("price", 0))
 	_beat("order", "cam" if cam else "self")
 	_beat("pour", pour)
 	cp = Cp.BOUGHT
-	if price > 0 and wallet != null:
-		wallet.hold_save()
-		_save(Saved.BOUGHT)
-		wallet.spend(mini(price, int(wallet.zl)))
-		wallet.release_save()
-	else:
-		_save(Saved.BOUGHT)
+	saved = Saved.BOUGHT
 	_to_kerb()
 	_to_palm(false)
 

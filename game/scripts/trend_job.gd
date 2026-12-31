@@ -2397,10 +2397,10 @@ func _kawa_tick(dt: float) -> void:
 	_kawa_joke_t = maxf(0.0, _kawa_joke_t - dt)
 	var d := _flat(car.global_position, order["door_ring"])
 	var still: bool = d < ARRIVE and car.vel.length() < ARRIVE_SPEED and not flying
-	if still:
-		_hold += dt
-	else:
+	if not still:
 		_hold = 0.0
+	elif _hold >= 0.0:
+		_hold += dt
 	var need := CoffeeRun.STAMP_HOLD if sub == "stop" else 0.5
 	if still and _hold >= need:
 		_hold = 0.0
@@ -2474,7 +2474,11 @@ func _kawa_stamp() -> void:
 	var i := int(order["i"])
 	var st: Dictionary = CoffeeRun.STOPS[i]
 	var price := int(st["price"])
-	var own: bool = wallet.spend(price)
+	var refusal: String = wallet.commit_shop(price)
+	if refusal == "failed":
+		_hold = -1.0  # retry on a fresh stop, without writing continuously while parked
+		return
+	var own := refusal == ""
 	if own:
 		order["paid"] = int(order["paid"]) + price
 	var line: Array = st["line"]
