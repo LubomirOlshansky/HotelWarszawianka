@@ -100,7 +100,12 @@ static func place_entry(place: Dictionary) -> Dictionary:
 	var group := str(place["group"])
 	var at: Vector2 = place["at"]
 	var names: Array = place["name"]
-	return entry("%s_%.0f_%.0f" % [group, at.x, at.y], group, Line.CAR, str(names[0]), str(names[1]), at, place["colour"])
+	var id := "%s_%.0f_%.0f" % [group, at.x, at.y]
+	var pin := entry(id, group, Line.CAR, str(names[0]), str(names[1]), at, place["colour"])
+	if place.has("trend_cycle"):
+		pin["trend_cycle"] = place["trend_cycle"]
+		pin["id"] = "%s_cycle_%d" % [id, pin["trend_cycle"]]
+	return pin
 
 
 ## The compass point (0 north .. 7 north-west) of `to` seen from `from` (map +x east, -z north).

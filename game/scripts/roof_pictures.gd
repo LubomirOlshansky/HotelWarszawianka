@@ -1,23 +1,26 @@
 extends TextureRect
-## Pictures of Mirek's roof loads and of the player's car under one, drawn once from the real models, so a
-## picture never differs from what the car wears. `loads` gives one texture per load for the roof screen's
-## tiles (garage_roof.gd), `car` the picture on Mirek's invitation (mirek_call.gd).
-## One small SubViewport with its own world draws a single frame and then rests; it lives as long as the
-## control that owns the picture.
+## Static pictures from the game's own meshes for the shop and gift trays. Mirek's invitation
+## needs the player's specific car and paint, so its small viewport draws that picture once.
 
 const Models := preload("res://scripts/models.gd")
-const RoofLoads := preload("res://scripts/roof_loads.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")
 
 ## Metres between two pictures' middles; the models never reach the next one.
 const STEP := 12.0
 ## The view: from a little above, and how the models are turned under it.
 const PITCH := -20.0
-const TURN_LOAD := {"roof_taxi": 26.0, "roof_tree": 72.0, "roof_kebab": 57.0, "roof_sofa": 331.0}
 const TURN_CAR := 142.0
 ## The room round a model, as a share of its size.
 const MARGIN := 1.06
 
+## The tray's pictures, loaded where they are drawn: a `preload` here leaves an engine load token at exit (TD-22).
+const CARD_ART := "res://art/ui/garage_cards.png"
+## Atlas order is fixed by the artwork, independent of the shop's browsing order.
+const ART_IDS := ["hatch", "bolonez", "paszat", "mjata", "kadilak", "gr86", "tt", "porsza",
+	"bawarka", "mruczelago", "engine", "tyres", "nitro", "bag", "seat", "wing", "neon",
+	"roof_taxi", "roof_tree", "roof_kebab", "roof_sofa", Upgrades.BOAR]
+const ART_COLUMNS := 6
+const ART_SIZE := Vector2(128, 68)
 
 ## The player's car `id` in `paint` (a garage.gd PAINTS row) with load `roof` on.
 static func car(id: String, paint: Dictionary, roof: String, pixels: Vector2) -> TextureRect:
@@ -33,23 +36,16 @@ static func car(id: String, paint: Dictionary, roof: String, pixels: Vector2) ->
 	return out
 
 
-## One texture per roof load (upgrades.gd ROOFS), by id; the viewport hangs on `owner`.
-static func loads(owner: Node, pixels: Vector2) -> Dictionary:
-	var row: Array = []
-	var turns: Array = []
-	for r: Dictionary in Upgrades.ROOFS:
-		var shape := Models.Shape.new()
-		RoofLoads.add(shape, str(r["id"]), "player", false)
-		row.append([shape.mesh(true)])
-		turns.append(TURN_LOAD.get(str(r["id"]), 57.0))
-	var sheet := _draw_row(owner, row, pixels, turns).get_texture()
-	var out := {}
-	for i in row.size():
-		var cell := AtlasTexture.new()
-		cell.atlas = sheet
-		cell.region = Rect2(Vector2(i * floorf(pixels.x), 0.0), pixels.floor())
-		out[str(Upgrades.ROOFS[i]["id"])] = cell
-	return out
+## One cell from the tray atlas. Map by item id so the shelf can change its browsing order.
+static func card(id: String) -> Texture2D:
+	var index := ART_IDS.find(id)
+	if index < 0:
+		return null
+	var picture := AtlasTexture.new()
+	picture.atlas = load(CARD_ART) as Texture2D
+	picture.region = Rect2(Vector2(index % ART_COLUMNS, index / ART_COLUMNS) * ART_SIZE, ART_SIZE)
+	picture.filter_clip = true
+	return picture
 
 
 ## Draws `row` (each the meshes of one model: body, head lamps, tail lamps) side by side, each filling its

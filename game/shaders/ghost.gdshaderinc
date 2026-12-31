@@ -64,3 +64,9 @@ float ghost_fade(vec2 view_xy, vec2 world_xz) {
 	}
 	return ghost_region(view_xy) * smoothstep(1.0, 2.0, -side);
 }
+
+// Clear the back of a block wall and the upright faces close to the car, including shop trim.
+bool block_wall_ghost(vec2 view_xy, vec2 world_xz, float up, bool back, float dither) {
+	vec2 delta = world_xz - occluder.xy;
+	return (back || (up < 0.5 && dot(delta, delta) < 6.25)) && ghost_region(view_xy) > dither;
+}

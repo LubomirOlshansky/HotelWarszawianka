@@ -48,6 +48,7 @@ func _initialize() -> void:
 	_save()
 	await _title()
 	_offer_refusal()
+	_camera_migration()
 	await _spotlight()
 	await _dev()
 	if _problems == 0:
@@ -92,6 +93,126 @@ func _offer_refusal() -> void:
 	game.wallet.free()
 	game.free()
 	hud.free()
+
+
+## The legacy card uses a real HUD and Settings file. The same wallet reset used by NOWA GRA
+## leaves both answers in place, including when the old file originally had no camera key.
+func _camera_migration() -> void:
+	var game := Main.new()
+	var hud := Hud.new()
+	game.hud = hud
+	game.car = Main.Car.new()
+	game.wallet = Wallet.new()
+	game.wallet.persistent = false
+	game.wallet.path = "user://check_hints_camera_wallet.cfg"
+	game.missions = Main.Missions.new()
+	game.tod = Main.TimeOfDay.new()
+	game.weather = Main.Weather.new()
+	game._started = true
+	root.add_child(game.car)
+	root.add_child(hud)
+	hud.setup_minimap({"areas": [], "roads": [], "bounds": [-900.0, -600.0, 900.0, 600.0], "landmarks": []})
+	hud.allow_view(true)
+	hud._relayout()
+	var activity := Main.Activity.new()
+	game.activities.list.append(activity)
+	var path := "user://check_hints_legacy_camera.cfg"
+	var road_time := Messages.OFFER_SPACING + Hints.GAP + 0.2
+	for answer: int in [0, 1]:
+		var cfg := ConfigFile.new()
+		cfg.set_value("sound", "music", 0.37)
+		if answer == 0:
+			cfg.set_value("display", "camera_view", Main.FollowCamera.VIEW_NORMAL)
+		cfg.save(path)
+		game.settings = Main.Settings.new()
+		game.settings.path = path
+		game.settings.load_file()
+		game.settings.save()  # e.g. an unrelated volume change before the question arrives
+		game.settings.load_file()
+		game.fcam.set_mode(game.settings.camera_view)
+		game.hints = Hints.new()
+		game.hints.start_view_hint(game.wallet, true)
+		hud.messages.tick(road_time, Messages.FREE, 0.0)
+		if answer == 0:
+			game.title = Title.new()
+			game._hints_frame(0.2)
+			_expect(not hud.card_showing(), "the question waits at the title")
+			game.title.free()
+			game.title = null
+			game.first10 = Main.First10.new()
+			game.first10.guide = true
+			game.first10._running = true
+			game._hints_frame(0.2)
+			_expect(not hud.card_showing(), "the question waits through the first-ten guide")
+			game.first10.free()
+			game.first10 = null
+			game.flying = true
+			game.heli = Main.Heli.new()
+			game._hints_frame(0.2)
+			_expect(not hud.card_showing(), "the question waits on a flight")
+			game.flying = false
+			game.heli.free()
+			game.heli = null
+			game.car.vel.x = Hints.STOP_FAST + 1.0
+			game._hints_frame(0.2)
+			_expect(not hud.card_showing(), "the question waits at speed, including sideways")
+			game.car.vel = Vector3.ZERO
+			activity.phase = Main.Activity.Phase.RUN
+			game._hints_frame(0.2)
+			_expect(not hud.card_showing(), "the question waits during an activity even with no card")
+			activity.phase = Main.Activity.Phase.IDLE
+			hud.show_card("Race", "", PackedStringArray(["GO"]), UiKit.GOLD)
+			hud.own_card(activity)
+			game._hints_frame(0.2)
+			_expect(hud.card_is(activity), "the question leaves the activity's card alone")
+			hud.hide_card()
+			hud.messages.tick(road_time, Messages.FREE, 0.0)
+		game._hints_frame(0.2)
+		_expect(hud.card_is(game.hints) and not hud.showing_view_hint() and not hud.card_button_text(0).is_empty()
+				and not hud.card_button_text(1).is_empty(), "a calm drive gets just the two-button question")
+		if answer == 0:
+			hud.show_call("Friend", "Ready?", UiKit.GOLD)
+			hud.own_card(activity)
+			game._hints_frame(Hints.GAP)
+			_expect(hud.card_is(activity) and hud.call_showing() and game.settings.camera_offer_pending,
+					"an incoming call takes the slot and leaves the question pending")
+			hud.hide_card()
+			hud.messages.tick(road_time, Messages.FREE, 0.0)
+			game._hints_frame(road_time)
+			_expect(hud.card_is(game.hints), "the unanswered question returns after the call")
+			game.car.forward_speed = Hints.STOP_FAST + 1.0
+			game._hints_frame(0.2)
+			_expect(not hud.card_showing() and game.settings.camera_offer_pending, "speed takes away the unanswered question")
+			game.car.forward_speed = 0.0
+			hud.messages.tick(road_time, Messages.FREE, 0.0)
+			game._hints_frame(road_time)
+		var view := Main.FollowCamera.VIEW_HIGH if answer == 0 else Main.FollowCamera.VIEW_NORMAL
+		_expect(hud.press_card(answer) and not hud.card_showing() and game.fcam.mode == view, "the answer applies immediately")
+		var reloaded := Main.Settings.new()
+		reloaded.path = path
+		reloaded.load_file()
+		_expect(reloaded.camera_view == view and not reloaded.camera_offer_pending and is_equal_approx(reloaded.music, 0.37),
+				"restart remembers the answer without changing another setting")
+		var before := FileAccess.get_file_as_bytes(path)
+		game.wallet.zl = 100
+		game.wallet.persistent = true
+		game.wallet.flush()
+		_expect(game.wallet.start_over() and game.wallet.zl == 0 and FileAccess.get_file_as_bytes(path) == before,
+				"NOWA GRA resets the wallet and preserves the settings file")
+		game.wallet.persistent = false
+		game.settings = Main.Settings.new()
+		game.settings.path = path
+		game.settings.load_file()
+		game.hints = Hints.new()
+		game.hints.start_view_hint(game.wallet, true)
+		game._hints_frame(0.2)
+		_expect(game.settings.camera_view == view and not game.settings.camera_offer_pending and not hud.card_is(game.hints),
+				"the next career keeps the answer")
+		hud._end_view_hint()
+	for scratch: String in [path, game.wallet.path, game.wallet.previous_path()]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(scratch))
+	for node: Node in [activity, game.car, game.wallet, game.missions, game.tod, game.weather, hud, game]:
+		node.free()
 
 
 func _tip_count() -> int:

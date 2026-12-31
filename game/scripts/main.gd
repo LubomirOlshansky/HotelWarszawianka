@@ -1129,6 +1129,7 @@ func _notification(what: int) -> void:
 		fcam.cut = true
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(wet_streaks) and wet_streaks.get_parent() == null:
 		wet_streaks.free()  # a check's main.gd that never built the world (no tree owns it)
+	if _stats != null and what in [NOTIFICATION_PAUSED, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_RESUMED]: _stats.interrupt_live()
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
 		if is_instance_valid(hud):
 			hud.release_all()
@@ -1415,6 +1416,10 @@ func _on_opening_ended(_what: String) -> void:
 	tod.end_wake()  # a skip: the day comes in over a second
 	if _opening_audio != null:
 		_opening_audio.flight_ended()
+	if fcam.eyed() and not Access.calm:  # `land`: the swing down behind the car, then the first card over that view
+		await get_tree().process_frame
+		while fcam.travelling():
+			await get_tree().process_frame
 	hud.visible = not flags.hide_hud
 	if first10 != null: first10.begin()
 	play_stats.opening_ended()
@@ -3552,7 +3557,8 @@ func _on_padel_done(g_us: int, g_them: int, stats: Dictionary) -> void:
 ## Nothing else on: no title, bench, guide, card, call, ride, job, race; on the ground by default.
 ## `ringing_ok`: a rescue call still ringing (not answered) does not count (the questline friend);
 ## `player`: a player's own start (PT-72) waits for loading and the camera, not the offer cooldowns.
-func _free_block(ringing_ok := false, guide_ok := false, player := false, closing: Activity = null, air_ok := false) -> String:
+## `closing`: the owner of the card already in the slot.
+func _free_block(ringing_ok := false, guide_ok := false, player := false, closing: Object = null, air_ok := false) -> String:
 	if player and (not _started or (moments != null and moments.playing()) or (police != null and police.chasing())): return "loading, camera moment or chase"
 	if club != null and club.inside:
 		return "club inside"
@@ -4499,7 +4505,7 @@ static func game_args() -> PackedStringArray:
 func _load_settings() -> void:
 	settings.persistent = not flags.no_save
 	settings.load_file()
-	if flags.view_bench != "": settings.camera_view = flags.camera_view
+	var launch_view := settings.launch_camera(flags.show_title, flags.camera_view, flags.view_bench != "")
 	if flags._flag_lang in Lang.CODES or preload("res://scripts/lang_uk.gd").from_flag(flags._flag_lang, game_args()):
 		Lang.set_code(flags._flag_lang)  # uk: the flag-only Ukrainian (lang_uk.gd), never saved
 	elif Boot.title == null:
@@ -4516,7 +4522,7 @@ func _load_settings() -> void:
 		base_size = FollowCamera.AERIAL_VIEW if settings.camera_view == FollowCamera.VIEW_AERIAL else settings.view
 	if not flags._flag_pitch:
 		camera_pitch = -settings.pitch
-	top_down = fcam.set_mode(settings.camera_view if flags.camera_view < 0 else flags.camera_view, settings.camera_above) or top_down  # DEV's, --camview=, --topdown
+	top_down = fcam.set_mode(launch_view, settings.camera_above) or top_down  # DEV's, --camview=, --topdown
 	model_name = flags._flag_model if flags._flag_model != "" else OS.get_model_name()
 	# Mac step 1 (mac_mode.gd): the iPhone app on a Mac picks and draws as a computer.
 	Tiers.mac = MacMode.active()
@@ -4625,9 +4631,8 @@ func _set_view(mode: int, save_now := true, keep := true, source := "") -> void:
 		return
 	var chosen := source != "" and mode in FollowCamera.CAMERA_CHOICES
 	if keep:
-		if mode in [FollowCamera.VIEW_NORMAL, FollowCamera.VIEW_RISING]:
-			settings.camera_above = mode
-		settings.camera_view = mode
+		settings.choose_camera(mode)
+		if hints != null: hints.dismiss_camera_question(hud)
 	if not (keep and _view_lent):
 		if chosen and _camera_source == "player" and cam != null and fcam.mode in FollowCamera.CAMERA_CHOICES:
 			fcam.request(mode, Access.calm, car.model)
@@ -5187,7 +5192,7 @@ func _settings_state() -> Dictionary:
 			"lane_assist": int(car.lane_assist if car != null else settings.lane_assist),
 			"pads": settings.pads if hud == null else (0 if hud.arrows_layout else 1),
 			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "arrow": settings.arrow, "nav_hints": settings.nav_hints, "lang": Lang.CODES.find(Lang.code), "stats": int(settings.stats),
-			"where": _feedback_where(), "snow_road": 1 if weather.snow > 0.0 else 0,
+			"where": _feedback_where(), "snow_road": 1 if weather.snow > 0.0 else 0, "camera_offer_pending": settings.camera_offer_pending,
 			"chairs_3d": int(settings.chairs_3d), "race_spots": int(settings.race_spots), "previous": wallet != null and wallet.previous_ready(),
 			"feel_locked": activities != null and activities.busy()}.merged(FeelTune.state(car))
 
@@ -5287,7 +5292,8 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 				hud.settings_panel.sync(_settings_state())
 		"angle":
 			var mode := FollowCamera.camera_choice(int(value))
-			if mode == FollowCamera.VIEW_NORMAL:
+			if batch: settings.camera_above = FollowCamera.VIEW_NORMAL
+			if batch or mode == FollowCamera.VIEW_NORMAL:
 				settings.pitch = FollowCamera.DEFAULT_PITCH
 				camera_pitch = -settings.pitch
 			_set_view(mode, not batch, true, "" if batch else "settings")
@@ -5301,8 +5307,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			else:
 				settings.pitch = angle
 				camera_pitch = -angle
-				if top_down or settings.camera_view != FollowCamera.VIEW_NORMAL:
-					_set_view(FollowCamera.VIEW_NORMAL, false)
+				_set_view(FollowCamera.VIEW_NORMAL, false)
 		"ghost": settings.ghost_scale = FollowCamera.GHOST_SCALES[clampi(int(value), 0, FollowCamera.GHOST_SCALES.size() - 1)]
 		"camera_view":
 			_set_view(int(value), false)
@@ -6985,12 +6990,14 @@ func _note_pad(event: InputEvent) -> void:
 
 func _update_camera(dt: float) -> void:
 	eyes.release(cam, sun, true)
+	var flown := moments != null and moments.playing()
 	_pose_camera(dt)
 	if _camera_source in ["mission", "venue"]:
 		eyes.recheck_tunnel()
 	if _camera_source != "player" and fcam.switching:
 		fcam.cancel()
-	eyes.finish_frame(post_mat)
+	if flown and not moments.playing() and not Access.calm and not flying: fcam.land(car.model)
+	eyes.finish_frame(post_mat, weather)
 	if hud != null:
 		hud.allow_view(_camera_source == "player" and _started and title == null and not _view_lent and not car.in_water)
 
@@ -7115,8 +7122,7 @@ func _pose_camera(dt: float) -> void:
 	if not lens or not fcam.eyed() or fcam.switching:
 		cam.far = _camera_far(maxf(FollowCamera.CAMERA_DISTANCE, cam.size * 1.6), size, driving, pitch)
 	if lens and (fcam.eyed() or fcam.switching):
-		eyes.drive(fcam, cam, sun, car, quality, dt, map, streamer)
-		_view_yaw = rad_to_deg(cam.global_basis.get_euler().y)
+		_view_yaw = eyes.drive(fcam, cam, sun, car, quality, dt, map, streamer)
 	else:
 		fcam.street_yaw = INF
 	var mode := FollowCamera.VIEW_TOP_DOWN if top_down else eyes.effective(fcam)

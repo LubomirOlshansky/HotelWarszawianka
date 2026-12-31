@@ -67,6 +67,8 @@ var _flag_pitch := false
 ## --camview=N: the camera view for this run (follow_camera.gd VIEW_*: 0 classic, 1 top-down, 2 aerial,
 ## 3 the rising chase, 4 the top that follows, 5 behind, 6 inside, 7 high), over the saved one; -1 the saved one.
 var camera_view := -1
+## --glass=off|noblades|debug exercises the cabin pane without changing weather.
+var glass := ""
 var zone_cap_flag := -1
 ## --train=X,Z: a train put on the track nearest that point at the start (shots).
 var train_at := Vector2.INF
@@ -748,6 +750,8 @@ func note_barrier_look(use_prebuilt: bool) -> void:
 ## Reads the command line: main.gd's `_ready`, first thing.
 func parse() -> void:
 	parse_with(Release.game_args())
+	if glass != "":
+		m.eyes.glass_mode = glass
 
 
 ## --zajac: is yyyymmdd a Wednesday (Kolka's day)?
@@ -785,7 +789,11 @@ func parse_with(args: PackedStringArray) -> void:
 		expanded.append("--street-report")
 	expanded.append_array(args)
 	for arg in expanded:
-		if arg == "--street-records=off":
+		if arg.begins_with("--glass="):
+			var mode := arg.trim_prefix("--glass=")
+			if mode in ["off", "noblades", "debug"]:
+				glass = mode
+		elif arg == "--street-records=off":
 			street_records = false
 		elif arg == "--street-records=log":
 			street_records_log = true
@@ -802,7 +810,10 @@ func parse_with(args: PackedStringArray) -> void:
 			if arg.begins_with("--street-report="):
 				street_report_file = arg.trim_prefix("--street-report=")
 		elif arg.begins_with("--view-bench="):
+			no_save = true
 			view_bench = arg.trim_prefix("--view-bench=")
+			if view_bench == "":
+				view_bench = "missing"  # the harness rejects an unknown mode and quits
 		elif arg.begins_with("--street-route="):
 			street_route = arg.trim_prefix("--street-route=")
 			street_report = true
@@ -1829,7 +1840,6 @@ func parse_with(args: PackedStringArray) -> void:
 		start_time = TimeOfDay.DUSK
 	_egg_moment()
 	if view_bench != "":
-		no_save = true
 		force_title = true
 		title_choice = "continue"
 		street_report = false

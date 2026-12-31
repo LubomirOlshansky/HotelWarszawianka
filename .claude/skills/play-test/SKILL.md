@@ -82,6 +82,9 @@ python3 -I tools/playtest.py quit
   tell you that a card is covered, cut off or ugly, and it leaves out what is drawn in the world and
   on the minimap (the arrow with "KEBAB 38 m", rings, marks): look at a shot before you say
   "nothing is offered".
+- **Camera claims.** Before the drive and after each scene, map, flight, garage or race, read `camera` and
+  `camera_owner` in `game:`. A view that didn't come back is a FAIL of a claim about that view. For movement,
+  drive in short moves with `--shot` through a bend, a kerb and a hard brake; what a phone's uneven frames do stays "not tested".
 - The tasting at the Palm and some other full-screen scenes are **drawn** (Kemal's counter no longer is): the list is
   empty there and `drive` ends with "the pedals are gone". Take a shot, tap the button's middle by its
   x,y (`tap 425 531`), hold with `hold 640 300 1.2`.

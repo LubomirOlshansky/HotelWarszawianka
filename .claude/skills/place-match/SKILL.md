@@ -71,6 +71,11 @@ in the same file, or "none here, really".
   Look for them in every still and take; they may not be in the picture.
 - Something smaller than about 8 px and not next to the action is skipped, and the row says so.
 
+## Pass C: the driver's look
+
+Passes A and B judge one still camera. A place that players drive through also gets rows 2 to 8 of
+`docs/design/street-level-checklist.md`. A reel place nobody drives past skips this pass and says so.
+
 ## When to stop
 
 When this is done the place goes on to the moving draft (`reel-life`) in the same hour; F's notes on the picture go in when they come.

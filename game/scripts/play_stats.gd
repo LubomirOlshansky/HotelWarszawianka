@@ -1532,7 +1532,7 @@ var _setting_was: Dictionary = {}
 ## moving. A DEV view, a loan or restoring defaults is not a selection.
 func choose_view(view: int, source: String) -> void:
 	var row := FollowCamera.CAMERA_CHOICES.find(view)
-	if row < 0 or source not in ["hud", "settings"]:
+	if row < 0 or source not in ["hud", "settings", "camera_offer"]:
 		return
 	track("setting", {"key": "angle", "value": str(row), "camera": camera_name(view),
 			"source": source, "view_s": _view_seconds})

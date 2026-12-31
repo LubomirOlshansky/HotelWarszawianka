@@ -85,6 +85,7 @@ const DROP_FROM := 500.0
 const DROP_TO := 1800.0
 const DROP_COLOUR := Color("#8fc46a")
 const DROP_FRIENDS := ["Zuzia", "Bartek", "Magda", "Kuba", "Iga", "Olek"]
+const DROP_SOLD_OUT := ["Wyprzedane! Drop się skończył.", "Sold out! The drop is over."]
 ## "Czwarty" (docs/design/padel.md): PADELNIA's fourth player. Fetch a player from a door 400-1500 m
 ## away and bring them to the court's door in 7 minutes. 45 zł + 8 zł a km (there and back), +14
 ## respect, a 15 zł tip *guess*; late: half, no tip, no respect.
@@ -715,7 +716,8 @@ func _arrive_at_fare() -> void:
 				_cool[-1] = _played + SLOT_COOL
 		"trend":
 			var slot: int = life.slot_doors.find(_fare_pin["at"])
-			if slot >= 0 and slot < life.slots_now.size() and offers(life.slots_now[slot], hour):
+			if slot >= 0 and slot < life.slots_now.size() and _fare_pin.get("trend_cycle") == life.slots_now[slot]["cycle"] \
+					and offers(life.slots_now[slot], hour):
 				shown = offer(slot)
 				_cool[slot] = _played + SLOT_COOL
 	drop_pin.call()
@@ -726,7 +728,8 @@ func _arrive_at_fare() -> void:
 ## G12c: the places for the full map's ZADANIA list while nothing is on: the open Wiralek
 ## slots ("Na czasie", only those not cooling down, so driving there brings the request), Kebabulo's
 ## van while it is out (Mlask) and PISTACJA's door during its Friday drop (Limitka). Each:
-## {group, at (map x, z), colour, name [pl, en]}, as jobs.gd `offer_places`.
+## {group, at (map x, z), colour, name [pl, en]}, as jobs.gd `offer_places`. A trend pin also
+## names its cycle so a new trend at the same door cannot take over, including after a restore.
 func offer_places() -> Array:
 	var out: Array = []
 	if not idle() or life == null or _dest == Vector2.INF:
@@ -738,7 +741,7 @@ func offer_places() -> Array:
 			continue
 		var st: Dictionary = life.slots_now[i]
 		if offers(st, hour):
-			out.append({"group": "trend", "at": door, "colour": COLOUR,
+			out.append({"group": "trend", "at": door, "colour": COLOUR, "trend_cycle": int(st["cycle"]),
 					"name": ["Na czasie · %s" % st["word"], "On trend · %s" % st["word"]]})
 	if not van.is_empty() and van_out(hour) and _played >= float(_cool.get(-3, 0.0)):
 		out.append({"group": "mlask", "at": Vector2(van["ring"].x, van["ring"].z), "colour": ML_COLOUR,
@@ -1610,6 +1613,20 @@ func _is_drop() -> bool:
 	return str(order.get("kind", "")) == "drop"
 
 
+func _drop_closed() -> bool:
+	return not force_drop and life != null and not Crowds.pistacja_drop(life.hour_now(), life.weekday_now())
+
+
+## The city clock can pass the cutoff with the offer still on screen.
+func card_pressed(index: int) -> void:
+	if phase == Phase.OFFER and index == 0 and _is_drop() and _drop_closed():
+		close_offer("expired", "timer")
+		withdraw()
+		hud.toast(DROP_SOLD_OUT[0], DROP_SOLD_OUT[1])
+		return
+	super.card_pressed(index)
+
+
 ## A call or a request turned down (the old `_on_card`'s `else` branch): the kit takes the card down
 ## and ends; only the log line is kept here.
 func _refused(timed_out: bool) -> void:
@@ -1714,8 +1731,8 @@ func _accept_call() -> void:
 func _pickup_tick(dt: float) -> void:
 	var d := _flat(car.global_position, order["ring"])
 	var is_drop := _is_drop()
-	if is_drop and not force_drop and crowds != null and life != null and not Crowds.pistacja_drop(life.hour_now(), life.weekday_now()):
-		_fail(["Wyprzedane! Drop się skończył.", "Sold out! The drop is over."])
+	if is_drop and _drop_closed():
+		_fail(DROP_SOLD_OUT)
 		return
 	var hold_for := DROP_HOLD if is_drop else PICKUP_HOLD
 	if d < PICKUP and car.vel.length() < PICKUP_SPEED and not flying:
@@ -2380,10 +2397,10 @@ func _kawa_tick(dt: float) -> void:
 	_kawa_joke_t = maxf(0.0, _kawa_joke_t - dt)
 	var d := _flat(car.global_position, order["door_ring"])
 	var still: bool = d < ARRIVE and car.vel.length() < ARRIVE_SPEED and not flying
-	if still:
-		_hold += dt
-	else:
+	if not still:
 		_hold = 0.0
+	elif _hold >= 0.0:
+		_hold += dt
 	var need := CoffeeRun.STAMP_HOLD if sub == "stop" else 0.5
 	if still and _hold >= need:
 		_hold = 0.0
@@ -2457,7 +2474,11 @@ func _kawa_stamp() -> void:
 	var i := int(order["i"])
 	var st: Dictionary = CoffeeRun.STOPS[i]
 	var price := int(st["price"])
-	var own: bool = wallet.spend(price)
+	var refusal: String = wallet.commit_shop(price)
+	if refusal == "failed":
+		_hold = -1.0  # retry on a fresh stop, without writing continuously while parked
+		return
+	var own := refusal == ""
 	if own:
 		order["paid"] = int(order["paid"]) + price
 	var line: Array = st["line"]

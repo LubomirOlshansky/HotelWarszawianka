@@ -1883,14 +1883,13 @@ func _sober_result() -> void:
 		_toast("sober", Rules.SOBER_GAIN)
 		_log("blew 0,00: +%d respect" % Rules.SOBER_GAIN)
 		return
-	sober_fines += 1
-	var fine := 0
+	var fine := clampi(int(wallet.zl), 0, SOBER_FINE) if wallet != null else 0
 	var took := 0
 	if wallet != null:
-		fine = mini(SOBER_FINE, int(wallet.zl))
-		if fine > 0:
-			wallet.spend(fine)
-		took = wallet.lose_respect(Rules.SOBER_DRUNK_LOSS, Rules.respect_floor(int(wallet.respect)))
+		took = wallet.commit_fine(fine, Rules.SOBER_DRUNK_LOSS, Rules.respect_floor(int(wallet.respect)))
+	if took < 0:
+		return  # the stop is over, with the wallet and respect as they were
+	sober_fines += 1
 	_say(0, "drunk")
 	_toast("drunk", took, fine, promil)
 	_log("blew %.2f per mille: -%d zl, -%d respect" % [promil, fine, took])
