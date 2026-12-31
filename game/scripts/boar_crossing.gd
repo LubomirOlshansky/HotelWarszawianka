@@ -26,7 +26,7 @@ const WAIT_NEAR := 40.0
 const WAIT_MAX := 6.0
 const LEAVE_TIME := 4.0
 const BOLT_NEAR := 12.0
-const BUNCH_GAP := 0.48
+const BUNCH_GAP := 1.2
 ## The piglets trot in pairs behind the sow: metres back to the first pair, between pairs, and to either side.
 const FIRST_PAIR := 1.55
 const PAIR_GAP := 1.25
@@ -41,6 +41,9 @@ const RUN_LEAST := 20.0
 const FADE := 3.0
 ## How fast one grows to its size where it steps out (a share a second).
 const GROW := 1.6
+## The kerbstone stands above the ground's height: they step over it this high (m), from this far away.
+const KERB_LIFT := 0.11
+const KERB_REACH := 0.6
 ## They keep clear of trunks and posts: the run may lie this much further from the kerb (m), swung to over its first
 ## SWING metres. A pair is WIDE m from its middle to a flank. The trees are read SCAN a frame.
 const ASIDE: Array[float] = [0.0, -1.2, 0.7, 1.4, 2.1, 2.8, 3.5]
@@ -583,6 +586,7 @@ func frame(dt: float) -> void:
 			continue
 		crossing += 1
 		var at := from.lerp(to, t / span) + _beside(i, dir)
+		at.y += _over_kerb(minf(t, span - t))
 		positions[i] = at
 		# The cursor is stored rounded: one that stands still may seem to back up by less than a hair.
 		var face := yaw + PI if t < old - 0.0005 else yaw
@@ -604,6 +608,11 @@ func frame(dt: float) -> void:
 	if drawn > 0:
 		_mm.visible_instance_count = drawn
 		Buffers.send(_mm.get_rid(), _buf)
+
+
+## The lift over the kerbstone, `far` metres from it.
+static func _over_kerb(far: float) -> float:
+	return KERB_LIFT * clampf(1.5 - 1.5 * far / KERB_REACH, 0.0, 1.0)
 
 
 ## Animal `i`'s step to its side of the pair, across the way `dir`.
@@ -634,7 +643,8 @@ func _draw(i: int, slot: int, at: Vector3, face: float, size: float, speed: floa
 ## One step of animal `i` along the pavement, drawn at `slot`. Gives the next free slot.
 func _run_on(i: int, slot: int, dt: float) -> int:
 	var far: float = _run["far"]
-	_beyond[i] += RUN * dt
+	# As fast as those still on the road, or they run into the one in front.
+	_beyond[i] += maxf(RUN, _walk_out if _beyond[i] < SWING and not fleeing else 0.0) * dt
 	var out := _beyond[i]
 	if out >= far:
 		return slot
@@ -649,6 +659,7 @@ func _run_on(i: int, slot: int, dt: float) -> int:
 	var across: Vector2 = _run["across"] * (1.0 if _left_by[i] == 1 else -1.0)
 	var at := Vector3(p.x, corner.y, p.y) + _beside(i, across.slerp(along, turn))
 	at.y = _on_ground(_flat(at), corner.y).y if out < 6.0 else _ground(at, corner.y)
+	at.y += _over_kerb(out)
 	_draw(i, slot, at, lerp_angle(Boars.yaw_of(across), Boars.yaw_of(along), turn),
 			(SOW_SCALE if i == 0 else PIGLET_SCALE) * clampf((far - out) / FADE, 0.05, 1.0), RUN, dt, 0.0, false, false)
 	return slot + 1

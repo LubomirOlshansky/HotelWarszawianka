@@ -1727,6 +1727,7 @@ func _check_boar_approach(bits: Array, kmh: float) -> float:
 	# Stop at 27 m on the gentle approach. The others stop at 22 m, inside the moving cue.
 	var stop_at := 27.0 if kmh == 30.0 else 22.0
 	var backwards := false
+	var file := INF
 	var dwarf := false
 	var waiter := traffic.add_car(0, 0, plane - 8.0, 0, Color.WHITE)
 	waiter.held = true
@@ -1751,17 +1752,25 @@ func _check_boar_approach(bits: Array, kmh: float) -> float:
 				var ahead := Vector3(-crossing._buf[k * 16 + 2], 0.0, -crossing._buf[k * 16 + 10])
 				backwards = backwards or ahead.normalized().dot(way) < 0.9
 				dwarf = dwarf or ahead.length() < minf(BoarCrossing.PIGLET_SCALE, BoarCrossing.SOW_SCALE) * 0.9
+		# As they are drawn: some may be off the lanes already, on their way round the bend.
+		if crossing._mm.visible_instance_count == tail + 1 and is_finite(crossing._leave_at):
+			for k in range(3, tail + 1):
+				var one := (k - 2) * 16
+				var two := k * 16
+				file = minf(file, Vector2(crossing._buf[one + 3], crossing._buf[one + 11]).distance_to(
+						Vector2(crossing._buf[two + 3], crossing._buf[two + 11])))
 		if crossing.positions[tail].is_finite():
 			sat = sat or (int(crossing._buf[(crossing._mm.visible_instance_count - 1) * 16 + 15]) & 4) != 0
 		doubled_back = doubled_back or (is_finite(crossing._leave_at) and crossing._cursor[tail] < before)
 		_want(speed <= 0.65 or bubbles.said.size() == speech_before, "boars: the driver spoke before the player stopped")
 		for p in crossing.positions:
 			safe = safe and (not p.is_finite() or p.distance_to(car.position) > 4.0)
-		for k in range(1, 5):
+		for k in range(1, tail + 1):
 			for j in k:
 				apart = minf(apart, crossing.positions[k].distance_to(crossing.positions[j]) if crossing.positions[k].is_finite()\
 						and crossing.positions[j].is_finite() else INF)
 	_want(not backwards and not dwarf, "boars: while the sow waits a piglet stands %s" % ("backwards" if backwards else "half grown"))
+	_want(file > 0.8, "boars: a piglet %.2f m behind the one in front, its nose inside it" % file)
 	_want(apart > 0.6, "boars: two of the family %.2f m apart, one inside the other" % apart)
 	_want(met and sat and doubled_back and bubbles.said.size() == speech_before + 1 and safe and not crossing.fleeing,
 			"boars: %.0f km/h met %s, sat %s, doubled back %s, lines %d, safe %s, fled %s" % [
