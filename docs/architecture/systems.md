@@ -120,6 +120,7 @@ fails if a script is in neither page, so add a row when you add a file.
 | `landmarks/churches.gd` | Landmark area: the churches: the church kit (CHURCHES) and the other churches built from photos. Uses only itself, `shared.gd`, `common.gd` and the kit. |
 | `landmarks/muranow.gd` | Landmark area: Muranów: POLIN, the monuments, Kino Muranów, the Dekalog estate, the Inflancka pools, Pokorna 2. Uses only itself, `shared.gd`, `common.gd` and the kit. |
 | `landmarks/femina.gd` | Landmark area for the Femina corner, east wing and cinema. Reads their mapped outlines and emits into the shared facade and ground kits. |
+| `landmarks/femina_crossing.gd` | The three apartment houses across from Kino Femina. Each mapped outline builds its own mass, arched ground rows and housing bays into the landmark mesh. |
 | `landmarks/ujazdow.gd` | Landmark area: Ujazdów and Łazienkowska: Legia's ground, WTS DeSki, the Sejm, Stacja Filtrów. Uses only itself, `shared.gd`, `common.gd` and the kit. |
 | `landmarks/ujazdowski.gd` | Landmark area: Zamek Ujazdowski and its Laboratorium (2026-12-24, rebuilt from the 3D view): six-sided towers under copper bells, the ring roof round the tented court, the red-roofed long house (specs docs/landmarks/specs/ujazdowski.md, ujazdowski_lab.md). Uses only itself, `shared.gd`, `common.gd` and the kit. |
 | `landmarks/praga.gd` | Landmark area: Praga: Stadion Narodowy and Bazar Różyckiego. Uses only itself, `shared.gd`, `common.gd` and the kit. |

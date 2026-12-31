@@ -1,0 +1,1 @@
+- Three stone houses around the Femina crossing now have arched shopfronts, lit signs and their own balcony and window patterns.

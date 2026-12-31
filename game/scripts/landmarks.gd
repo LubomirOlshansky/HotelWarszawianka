@@ -2563,6 +2563,7 @@ const PARTS: Array[String] = [
 	"moliera",
 	"muranow",
 	"femina",
+	"femina_crossing",
 	"niecala",
 	"niecala_west",
 	"norblin",
@@ -3748,6 +3749,7 @@ func _find_sites() -> void:
 	_run(&"_find_femina_corner", [])
 	# Append this card after every existing card to preserve their picking IDs.
 	_run(&"_find_bar_a_boo", [])
+	_run(&"_find_femina_crossing", [])
 
 
 # --- building -------------------------------------------------------------------------
@@ -3848,6 +3850,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_fuel", [s])  # every petrol station: its layout is its row of fuel_stations.json
 			"femina_corner":
 				_run(&"_build_femina_corner", [s])
+			"femina_crossing":
+				_run(&"_build_femina_crossing", [s])
 			"zaglebie_row":
 				_run(&"_build_zaglebie_row", [s])
 			"nowolipie17b":
