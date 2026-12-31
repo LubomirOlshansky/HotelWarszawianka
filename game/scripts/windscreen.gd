@@ -5,10 +5,15 @@ extends MeshInstance3D
 const Cabin := preload("res://scripts/cabin.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const Access := preload("res://scripts/access.gd")
-const FULL := preload("res://shaders/windscreen.gdshader")
+## Loaded with the pane: a `preload` here leaves an engine load token at exit (TD-22).
+const FULL := "res://shaders/windscreen.gdshader"
+
+## A half starts at its eased endpoint. Duration zero reports a stop or an
+## intermittent pause, and elapsed time lets the mixer catch up to this frame.
+signal wiper_motion(duration: float, elapsed: float, knock: bool)
 
 ## Pivot and rubber radii in pane metres, followed by parked and raised angles
-## anticlockwise from the right. The two Bolonez blades sweep in tandem.
+## anticlockwise from the right. Match the rubber and travel to each opening.
 const FITS := {
 	"hatch": [
 		[Vector4(-0.56, 0.101, 0.032, 0.500), Vector2(5.0, 98.0)],
@@ -21,6 +26,34 @@ const FITS := {
 	"mjata": [
 		[Vector4(-0.48, 0.045, 0.026, 0.355), Vector2(4.0, 106.0)],
 		[Vector4(0.13, 0.046, 0.026, 0.330), Vector2(5.0, 101.0)],
+	],
+	"tt": [
+		[Vector4(-0.46, 0.047, 0.027, 0.505), Vector2(4.0, 99.0)],
+		[Vector4(0.10, 0.052, 0.027, 0.480), Vector2(7.0, 107.0)],
+	],
+	"paszat": [
+		[Vector4(-0.58, 0.110, 0.032, 0.500), Vector2(5.0, 97.0)],
+		[Vector4(0.05, 0.112, 0.032, 0.505), Vector2(5.0, 97.0)],
+	],
+	"kadilak": [
+		[Vector4(-0.68, 0.150, 0.035, 0.630), Vector2(3.0, 51.0)],
+		[Vector4(0.05, 0.150, 0.035, 0.625), Vector2(3.0, 51.0)],
+	],
+	"gr86": [
+		[Vector4(-0.54, 0.056, 0.030, 0.545), Vector2(5.0, 91.0)],
+		[Vector4(0.08, 0.064, 0.030, 0.455), Vector2(7.0, 107.0)],
+	],
+	"porsza": [
+		[Vector4(-0.44, 0.066, 0.028, 0.470), Vector2(5.0, 96.0)],
+		[Vector4(0.08, 0.070, 0.028, 0.445), Vector2(5.0, 104.0)],
+	],
+	"bawarka": [
+		[Vector4(-0.57, 0.050, 0.031, 0.540), Vector2(5.0, 93.0)],
+		[Vector4(0.06, 0.054, 0.031, 0.540), Vector2(5.0, 93.0)],
+	],
+	"mruczelago": [
+		[Vector4(-0.57, 0.044, 0.030, 0.590), Vector2(4.0, 91.0)],
+		[Vector4(0.10, 0.050, 0.030, 0.545), Vector2(5.0, 101.0)],
 	],
 }
 const HALF_WIDTH := 0.006
@@ -169,10 +202,11 @@ func fit(cabin: Cabin, id: String) -> void:
 			section = _clip(section, seam, true)
 		_add_section(builder, section)
 	mesh = builder.commit()
+	var full := load(FULL) as Shader
 	if _simple_shader == null:
 		_simple_shader = Shader.new()
-		_simple_shader.code = FULL.code.replace("shader_type spatial;", "shader_type spatial;\n#define SIMPLE_GLASS")
-	_full.shader = FULL
+		_simple_shader.code = full.code.replace("shader_type spatial;", "shader_type spatial;\n#define SIMPLE_GLASS")
+	_full.shader = full
 	_simple.shader = _simple_shader
 	for i in 2:
 		var blade: Array = FITS[id][i]
@@ -244,6 +278,8 @@ func finish_preview() -> void:
 ## starts with fresh water and a parked mechanism.
 func leave() -> void:
 	if visible or _stroke.strength > 0.0:
+		if _stroke.phase == Stroke.OUT or _stroke.phase == Stroke.BACK:
+			wiper_motion.emit(0.0, 0.0, false)
 		_live_visible = false
 		hide()
 		_stroke = Stroke.new()
@@ -259,13 +295,17 @@ func drive(dt: float, rain: float, speed: float, mode: String) -> void:
 	if _stroke.strength == 0.0 and rain <= 0.0 and mode != "debug":
 		return
 	var step := dt if dt <= MAX_STEP else 0.0
+	var phase: int = _stroke.phase
+	var start := _stroke.start
 	_stroke.advance(step, rain)
+	if mode != "debug":
+		_report_motion(phase, start)
 	var film := _stroke.film()
 	if film <= 0.0 and mode != "debug":
 		leave()
 		return
 	var blocks := Tiers.blocks or Tiers.level == Tiers.BLOCKS
-	var material := _simple if blocks or not bool(Tiers.value(Tiers.level, "lens_windscreen_full", true)) else _full
+	var material := _simple if blocks or mode == "simple" or not bool(Tiers.value(Tiers.level, "lens_windscreen_full", true)) else _full
 	if material_override != material:
 		material_override = material
 	material.set_shader_parameter(&"debug_pane", mode == "debug")
@@ -286,6 +326,18 @@ func drive(dt: float, rain: float, speed: float, mode: String) -> void:
 			material.set_shader_parameter(&"blocks", blocks)
 	_live_visible = true
 	show()
+
+
+## The renderer and the mixer use the same endpoints, including the knock at
+## park. Drizzle can rest there, so its next outward rub begins without a knock.
+func _report_motion(phase: int, start: float) -> void:
+	if phase == _stroke.phase and start == _stroke.start:
+		return
+	if _stroke.phase == Stroke.OUT or _stroke.phase == Stroke.BACK:
+		var knock := _stroke.returning or phase == Stroke.BACK
+		wiper_motion.emit(_stroke.duration, _stroke.time - _stroke.start, knock)
+	elif phase == Stroke.BACK:
+		wiper_motion.emit(0.0, _stroke.time - (_stroke.start + _stroke.duration), true)
 
 
 func _flow(dt: float, speed: float) -> Vector2:

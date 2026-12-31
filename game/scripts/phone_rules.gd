@@ -20,6 +20,7 @@ extends RefCounted
 ## "apps": [{"key", "title": [pl, en]}]}.
 
 const RideRules := preload("res://scripts/ride_rules.gd")
+const JobPlaces := preload("res://scripts/job_places.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Garage := preload("res://scripts/garage.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
@@ -148,7 +149,10 @@ static func job_card(key: String, offer: Dictionary, why: Array = []) -> Diction
 	match key:
 		"luber":
 			card.who = str(offer.name)
-			card.sub = [sub[0] % [offer.name, roundi(offer.away), RideRules.km(offer.road)], sub[1] % [offer.name, roundi(offer.away), RideRules.km(offer.road, false)]]
+			if float(offer.road) > JobPlaces.RIDE_MAX:
+				card.title = JobPlaces.LONG_RIDE
+			card.sub = [sub[0] % [offer.name, roundi(offer.away), RideRules.km(offer.road)],
+					sub[1] % [offer.name, roundi(offer.away), RideRules.km(offer.road, false)]]
 			var fare := RideRules.fare_of(offer.road, offer.night, offer.rain)
 			card.pay = [one[0] % fare, one[1] % fare]
 		"glodno":
@@ -237,8 +241,10 @@ static func next_of(facts: Dictionary) -> Dictionary:
 	if not trip.is_empty() and is_finite(trip.get("road", INF)):
 		# Keep the distance separate from the destination name.
 		var w := words("next_route")
+		var road: float = trip["road"]
 		return {"kind": "trip", "id": trip["id"], "colour": trip["colour"], "title": [trip.pl, trip.en], "verb": "b_guide",
-				"sub": [w[0] % roundi(trip.road), w[1] % roundi(trip.road)]}
+				"sub": [JobPlaces.mark_distance(w[0] % roundi(road), road, JobPlaces.Leg.PICKUP, true),
+						JobPlaces.mark_distance(w[1] % roundi(road), road, JobPlaces.Leg.PICKUP, false)]}
 	return {}
 
 
@@ -254,21 +260,27 @@ static func pickup_entry(pin: Dictionary, flying: bool) -> Dictionary:
 ## Shared by the receipt and the route toast. Distances here are road metres.
 static func trip_line(entry: Dictionary) -> Array:
 	var w := words("next_trip")
-	var metres := roundi(entry["road"])
-	return [w[0] % [entry["pl"], metres], w[1] % [entry["en"], metres]]
+	var road: float = entry["road"]
+	return [JobPlaces.mark_distance(w[0] % [entry["pl"], roundi(road)], road, JobPlaces.Leg.PICKUP, true),
+			JobPlaces.mark_distance(w[1] % [entry["en"], roundi(road)], road, JobPlaces.Leg.PICKUP, false)]
 
 
 static func ride_line(ride: Dictionary) -> Array:
 	var w := words("next_ride")
 	var dest: Array = ride["story"]["to"]["name"] if not ride["story"].is_empty() else [ride["dest"], ride["dest"]]
-	return [w[0] % [dest[0], roundi(ride["road"])], w[1] % [dest[1], roundi(ride["road"])]]
+	var road: float = ride["road"]
+	var line: Array[String] = []
+	for lang in 2:
+		var distance := RideRules.offer_km(road, lang == 0) if road > JobPlaces.RIDE_MAX else "%d m" % roundi(road)
+		line.append(str(w[lang]).replace("%d m", "%s") % [dest[lang], distance])
+	return line
 
 
 ## Leave room for the buttons above the pedals in the narrow side column.
 ## Keep the passenger’s last words and the total, tip and rating on the short receipt.
 static func ride_body(text: Array, line: Array, receipt: Dictionary, width: float) -> Array:
 	var body := [text[1], text[3]]
-	if width < 320.0:
+	if width < 350.0:
 		var w := words("ride_short")
 		var comment: Array = receipt.comment
 		for lang in 2:
@@ -326,4 +338,6 @@ static func food_offer(entries: Array, from: Vector2) -> Dictionary:
 	var far := [Lines.far_text(from, at, true), Lines.far_text(from, at, false)]
 	if best.has("road"):
 		far.fill("%d\u00a0m" % roundi(best_d))
+	for lang in 2:
+		far[lang] = JobPlaces.mark_distance(far[lang], best_d, JobPlaces.Leg.PICKUP, lang == 0)
 	return {"entry": best, "far": far}
