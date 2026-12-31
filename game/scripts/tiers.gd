@@ -582,9 +582,11 @@ static func strong_device(base: int, platform: String, mac_mode: bool) -> bool:
 	return base >= HIGH or mac_mode or platform in ["macOS", "Windows", "Linux", "FreeBSD", "NetBSD", "OpenBSD", "BSD"]
 
 
-## Only a hand-picked Low or Medium can spend spare capacity on the street image.
+## Only a hand-picked Blocks, Low or Medium can spend spare capacity on the street image.
 static func enhanced_street(level: int, choice: int, strong: bool, blocks_on: bool) -> bool:
-	return strong and not blocks_on and choice == level and (level == LOW or level == MEDIUM)
+	if blocks_on:
+		return strong and choice == BLOCKS and level == LOW
+	return strong and choice == level and (level == LOW or level == MEDIUM)
 
 
 ## A hand-picked Low on strong hardware uses the player's cap. Explicit tests still win.
@@ -615,7 +617,7 @@ static func image_scale(size: Vector2, lines: float, quality: int, street := fal
 		return 1  # the screen's own pixels: no budget (Settings' Full, or --gfx=full=true)
 	if overrides.has("scale"):
 		return maxi(1, int(overrides["scale"]))
-	enhanced = enhanced and street and not blocks_on
+	enhanced = enhanced and street
 	var step := int(value(quality, "step"))
 	if enhanced and quality == MEDIUM and not overrides.has("step"):
 		step = 0
@@ -626,6 +628,8 @@ static func image_scale(size: Vector2, lines: float, quality: int, street := fal
 	if street and not overrides.has("budget"):
 		if enhanced and quality == MEDIUM:
 			budget = 0.96
+		if enhanced and blocks_on:
+			budget = 0.26  # Low's ordinary street image: the cubes stay chunky, their edges stop crawling
 		var lens_budget := float(value(quality, "lens_budget", INF))
 		if enhanced and quality == LOW and not overrides.has("lens_budget"):
 			lens_budget = 0.50

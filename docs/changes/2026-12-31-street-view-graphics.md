@@ -1,4 +1,4 @@
-- Behind and Inside soften jagged edges. On stronger devices, choosing Low or Medium gives those views a sharper picture, and Low follows your frame-rate setting.
+- Behind and Inside soften jagged edges. On stronger devices, choosing Blocks, Low or Medium by hand gives those views a sharper picture, and Blocks and Low follow your frame-rate setting.
 
 ## Backlog
 

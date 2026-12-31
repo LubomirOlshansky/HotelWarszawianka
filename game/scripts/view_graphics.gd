@@ -122,7 +122,7 @@ func apply(m: Object, style: Dictionary) -> void:
 
 	var line := Tiers.describe(m.quality_choice, m.quality, m.model_name, view.stretch_shrink)
 	line += " · image %dx%d" % [int(screen.x) / view.stretch_shrink, int(screen.y) / view.stretch_shrink]
-	if _profile.enhanced:
+	if _profile.enhanced and _profile.view != View.CLASSIC:
 		line += " · enhanced street"
 	elif not fallback.is_empty() and Tiers.enhanced_street(m.quality, m.quality_choice, m._keep.strong, Tiers.blocks):
 		line += " · ordinary street (%s)" % fallback

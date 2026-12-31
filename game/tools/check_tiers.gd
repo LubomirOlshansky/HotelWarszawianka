@@ -341,8 +341,13 @@ func _check_street_choices() -> void:
 		problems.append("the session fallback left the enhanced Low image in place")
 	if not Tiers.strong_device(Tiers.LOW, "Linux", false) or not Tiers.strong_device(Tiers.LOW, "iOS", true):
 		problems.append("desktop and Mac mode must qualify independently of the base")
-	if Tiers.enhanced_street(Tiers.LOW, Tiers.LOW, true, true):
-		problems.append("Blocks must keep the original scale and cap")
+	if Tiers.enhanced_street(Tiers.LOW, Tiers.LOW, true, true) or Tiers.enhanced_street(Tiers.LOW, Tiers.AUTO, true, true) \
+			or Tiers.enhanced_street(Tiers.LOW, Tiers.BLOCKS, false, true):
+		problems.append("Blocks from Auto or on a weak phone must keep the original scale and cap")
+	var cubes := ViewGraphics.resolve(Tiers.LOW, true, true, ViewGraphics.View.BEHIND,
+			perspective, Vector2(2340, 1080), 480.0, 0.5, 0, Tiers.BLOCKS)
+	if Vector2i(2340, 1080) / cubes.scale != Vector2i(585, 270):
+		problems.append("hand-picked Blocks on a strong phone gave scale %d" % cubes.scale)
 
 	var screen := Vector2(2868, 1320)
 	var mode := ViewGraphics.View.INSIDE
