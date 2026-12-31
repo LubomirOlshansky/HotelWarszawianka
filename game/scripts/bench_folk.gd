@@ -25,6 +25,8 @@ const SCAN_MOVE := 12.0
 const POP := 95.0
 ## A node's places worked out once for the world (`_places`), kept in its meta: x, y, z, yaw each.
 const WORLD := &"seats_world"
+## And where the view has to be for any of them to count.
+const BOUNDS := &"seats_bounds"
 ## Nobody gets further from their bench than this (m; the culling box).
 const STRAY := 14.0
 ## Seats along a bench (m from its middle), by how many sit there.
@@ -117,6 +119,8 @@ var flights := 0
 var hops := 0
 var lines := 0
 var spent_usec := 0
+var slowest_usec := 0
+var slowest_scan_usec := 0
 
 var benches: Dictionary[Vector2i, Bench] = {}
 var _mmi: MultiMeshInstance3D
@@ -198,9 +202,13 @@ func _process(dt: float) -> void:
 	if _scan_t <= 0.0 or eye2.distance_squared_to(_scan_at) > SCAN_MOVE * SCAN_MOVE:
 		_scan_t = SCAN
 		_scan_at = eye2
+		var t1 := Time.get_ticks_usec()
 		_scan(eye2)
+		slowest_scan_usec = maxi(slowest_scan_usec, Time.get_ticks_usec() - t1)
 	step(dt)
-	spent_usec += Time.get_ticks_usec() - t0
+	var spent := Time.get_ticks_usec() - t0
+	spent_usec += spent
+	slowest_usec = maxi(slowest_usec, spent)
 
 
 ## Everybody `dt` s on: the car, who runs from it, and the picture if anybody moved.
@@ -217,7 +225,16 @@ func step(dt: float) -> void:
 		if moved.length() < 6.0 and moved.length_squared() > 0.000001:
 			_vel = moved.normalized() * kmh / 3.6
 	_car = Vector3.INF if flying else car
-	for b: Bench in benches.values():
+	# Further off than this the car means nothing to a bench where all sit (m, squared).
+	var reach := maxf(PASS_NEAR * 1.5, _vel.length() * LOOK_AHEAD + AHEAD_MORE) + 2.0
+	reach *= reach
+	for key: Vector2i in benches:
+		var b := benches[key]
+		if not b.fled and not b.passed:
+			var dx := b.at.x - _car.x
+			var dz := b.at.z - _car.z
+			if not (dx * dx + dz * dz < reach):
+				continue
 		if _car.is_finite():
 			_watch(b)
 		for p in b.folk:
@@ -231,6 +248,52 @@ func step(dt: float) -> void:
 	elif _moved:
 		InstanceBuffers.send(_mm.get_rid(), _buf)
 	_moved = false
+
+
+# --- the phone's measure (dev_harness.gd --probe) -------------------------------------------
+
+## Seconds between two flights of the drill, and until its people are put back in their seats.
+const DRILL_EVERY := 0.5
+const DRILL_BACK := 5.0
+var _drill := {}
+
+
+## At `now` (s): every DRILL_EVERY s the next bench empties, as if a car came at it, and is full again
+## DRILL_BACK s later: the same load each time, with the real car standing.
+func drill(now: float) -> void:
+	for key: Vector2i in _drill.keys():
+		if now - float(_drill[key]) < DRILL_BACK:
+			continue
+		if benches.has(key) and benches[key].fled:
+			for p in benches[key].folk:
+				p.act = Do.SIT
+				p.pos = p.home
+				p.yaw = benches[key].yaw
+			benches[key].fled = false
+			_dirty = true
+		_drill.erase(key)
+	if _drill.values().any(func(t: float) -> bool: return now - t < DRILL_EVERY):
+		return
+	for key: Vector2i in benches:
+		if not _drill.has(key):
+			_drill[key] = now
+			_flee(benches[key], Vector2.RIGHT)
+			return
+
+
+func measure() -> void:
+	spent_usec = 0
+	slowest_usec = 0
+	slowest_scan_usec = 0
+	flights = 0
+
+
+func measured(frames: int) -> String:
+	var many := 0
+	for b: Bench in benches.values():
+		many += b.folk.size()
+	return "%d on %d benches, drawn %s, %d flights, %.3f ms a frame, slowest %.3f ms, slowest scan %.3f ms" % [many, benches.size(),
+			_mmi.visible, flights, spent_usec / 1000.0 / maxi(frames, 1), slowest_usec / 1000.0, slowest_scan_usec / 1000.0]
 
 
 # --- who sits where ------------------------------------------------------------------------
@@ -251,11 +314,14 @@ func _scan(eye: Vector2) -> void:
 			_dirty = true
 		else:
 			used += b.folk.size()
-	if share <= 0.0 or used >= cap or not is_inside_tree():
+	# (Two short of full is full: else a crowded street is looked through each time for the one free place.)
+	if share <= 0.0 or used > cap - 2 or not is_inside_tree():
 		return
 	var found: Array = []
 	for n: Node in get_tree().get_nodes_in_group(MapBuilder.SEATS):
 		var list := _places(n as Node3D)
+		if not (n.get_meta(BOUNDS, Rect2()) as Rect2).has_point(eye):
+			continue
 		for i in range(0, list.size(), 4):
 			var dx := list[i] - eye.x
 			var dz := list[i + 2] - eye.y
@@ -285,12 +351,16 @@ static func _places(node: Node3D) -> PackedFloat32Array:
 		return node.get_meta(WORLD)
 	var list: PackedFloat32Array = node.get_meta(MapBuilder.SEATS, PackedFloat32Array())
 	var out := PackedFloat32Array()
+	var bounds := Rect2()
 	var x := node.global_transform
 	var turn := x.basis.get_euler().y
 	for i in range(0, list.size() - 3, 4):
 		var at := x * Vector3(list[i], list[i + 1], list[i + 2])
 		out.append_array([at.x, at.y, at.z, list[i + 3] + turn])
+		var here := Rect2(at.x, at.z, 0.0, 0.0)
+		bounds = here if i == 0 else bounds.merge(here)
 	node.set_meta(WORLD, out)
+	node.set_meta(BOUNDS, bounds.grow(REACH) if not out.is_empty() else Rect2())
 	return out
 
 
@@ -392,25 +462,22 @@ func _way_out(at: Vector3, fwd: Vector2, nth := 0) -> Vector3:
 	var lat := here.dot(side)
 	var hand := 1.0 if lat >= 0.0 else -1.0
 	var best := at + _flat(side * hand * maxf(HALF_W + Walkers.DIVE_CLEAR - absf(lat), 0.8))
-	var most := -INF
 	for far: float in RUN_FAR:
+		# The best way first: looking at the ground and for walls is the dear part.
+		var ways: Array = []
 		for k in 8:
 			var way := (side * hand).rotated(TAU * k / 8.0 + 0.22 * nth)
 			var end := lat * hand + way.dot(side) * hand * far
 			# Never across the car's front, and past its side at the leap already.
 			var leap := lat * hand + way.dot(side) * hand * LEAP_FAR
-			if leap < HALF_W + 0.5 or end < HALF_W + 1.4:
-				continue
-			var score := minf(end, 7.0) + 0.25 * far + way.dot(fwd) * 0.8
-			if score <= most:
-				continue
-			var to := at + _flat(way * far)
+			if leap >= HALF_W + 0.5 and end >= HALF_W + 1.4:
+				ways.append([minf(end, 7.0) + way.dot(fwd) * 0.8, way])
+		ways.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
+		for w: Array in ways:
+			var to := at + _flat((w[1] as Vector2) * far)
 			if _open(at, to):
-				most = score
 				to.y = _ground(to)
-				best = to
-		if most > -INF:
-			break
+				return to
 	return best
 
 
