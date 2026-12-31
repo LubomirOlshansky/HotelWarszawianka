@@ -13,7 +13,7 @@ const Streamer := preload("res://scripts/sector_streamer.gd")
 const SLACK := 0.35
 const RAYS := 16
 const RoadPosts := preload("res://scripts/road_posts.gd")
-const POLE_NEAR := TreeRoom.POLE - 0.05
+const POLE_NEAR := TreeRoom.LAMP - 0.05
 ## The solid classes a crown must keep out of. A house with no room beside it loses the tree; by a
 ## free-standing wall the narrowest crown may lean over the top.
 const HOUSES := ["lod2", "building", "small_building", "landmark"]
@@ -142,9 +142,9 @@ func _rule() -> PackedStringArray:
 	var bad := PackedStringArray()
 	var room := TreeRoom.new()
 	room.use([{"p": [0, 0, 10, 0, 10, 10, 0, 10], "h": 12.0, "mh": 0.0}], [], [30.0, 5.0], PackedFloat32Array([40.0, 5.0, 0.0]),
-			[30.5, 5.0, 8.0, 2.0, 3.0, 0, 40.6, 5.0, 8.0, 2.0, 3.0, 0, 50.0, 5.0, 8.0, 2.0, 3.0, 0, 50.6, 5.0, 12.0, 3.0, 4.0, 0,
+			[30.5, 5.0, 8.0, 2.0, 3.0, 0, 41.4, 5.0, 8.0, 2.0, 3.0, 0, 50.0, 5.0, 8.0, 2.0, 3.0, 0, 50.6, 5.0, 12.0, 3.0, 4.0, 0,
 			50.6, 5.0, 12.0, 3.0, 4.0, 0])
-	for row: Array in [[30.5, true], [40.6, true], [50.0, true], [50.6, false]]:
+	for row: Array in [[30.5, true], [41.4, true], [50.0, true], [50.6, false]]:
 		if room.fit(Vector2(row[0], 5), 3, 8, 2, Vector2.ZERO).is_empty() != row[1]:
 			bad.append("the tree at x %.1f by a lamp or a taller tree is wrong" % row[0])
 	if room.twin(18) or not room.twin(24):

@@ -16,7 +16,8 @@ const DEPTH := 4.0
 const TRUNK := 0.45
 const INSIDE := 2.5  # deeper in an outline than this: a yard's hole or a house that is gone
 const CELL := 24.0
-const POLE := 1.0  # a tree this near to a street lamp's pole, or to a taller tree, grows through it
+const POLE := 1.0  # a tree this near to a taller tree grows through it
+const LAMP := 1.6  # nearer to a lamp's pole than this the two look grown together, by day and by night
 const REACH := 12.0
 
 var _of: Array = []  # the buildings list this was made from (one sector's, or the whole map's)
@@ -96,10 +97,10 @@ func _pole(x: float, z: float) -> void:
 
 
 func _in_pole(at: Vector2) -> bool:
-	for a in [-1, 0, 1]:
-		for b in [-1, 0, 1]:
+	for a in range(-2, 3):
+		for b in range(-2, 3):
 			for p: Vector2 in _poles.get(Vector2i(roundi(at.x) + a, roundi(at.y) + b), PackedVector2Array()):
-				if p.distance_to(at) < POLE:
+				if p.distance_to(at) < LAMP:
 					return true
 	return false
 
