@@ -403,7 +403,7 @@ const POWISLE := {
 	"pow_flat_bialy": [52.23719, 21.02554],
 	"pow_rowerownia": [52.23953, 21.02693],
 	"pow_winyle": [52.24085, 21.02231],
-	"pow_ksiegarnia": [52.23654, 21.02192],
+	"pow_ksiegarnia": [52.23650, 21.02130],
 	"pow_bar_topiel": [52.23878, 21.02489],
 	"pow_piekarnia": [52.23780, 21.02893],
 	"pow_altana": [52.24161, 21.02179],

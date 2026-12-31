@@ -1540,6 +1540,8 @@ func _sf_docs() -> Array:
 func _find_street_fronts() -> void:
 	for doc: Dictionary in _sf_docs():
 		for house: Dictionary in doc.get("houses", []):
+			if not house.get("read", true) and not house.has("budget"):
+				continue  # Survey placeholders leave the mapped building in place.
 			var key := "sf_" + str(house["id"])
 			var zone: Array = []
 			var parts: Array = []
@@ -1693,7 +1695,7 @@ func _sf_look(j: Dictionary) -> Dictionary:
 	if j.has("skylight"):
 		look["skylight"] = [Vector2(j["skylight"][0], j["skylight"][1]), float(j["skylight"][2])]
 	_sf_dress(j, look)
-	for k: String in ["villa", "turnings", "own"]:
+	for k: String in ["villa", "turnings", "own", "craft_signs"]:
 		if j.has(k):
 			look[k] = j[k]
 	for k: String in ["facades", "attic", "roof_step", "rooflights", "roof_parts", "volume_looks", "rooftop", "chimneys", "wrap", "outline_step", "corners", "corner_rail", "setbacks", "setback_min", "upper_glass", "yard", "night", "crown", "curtain_wall"]:
