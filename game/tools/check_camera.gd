@@ -652,7 +652,7 @@ func _upscale_vhs(game: LookGame) -> void:
 	game._update_camera(0.016)
 	game._apply_style()
 	var sharp := game.view.material as ShaderMaterial
-	_expect(sharp != null and sharp.shader == ViewGraphics.UPSCALE and game.view.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR,
+	_expect(sharp != null and sharp.shader.resource_path.ends_with("upscale.gdshader") and game.view.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR,
 			"sharp-bilinear uses the container's linear sampler and upscale material")
 	game._set_vhs(true)
 	_expect(game.view.material != sharp and game.view.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST,
