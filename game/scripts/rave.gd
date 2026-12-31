@@ -52,6 +52,7 @@ extends "res://scripts/activity.gd"
 ## spot's rave on at any hour), --rave=day (the day rave on at any hour), --rave-spot=ID (which
 ## night spot), --rave=0 (none of it), --rave-log.
 
+const Characters := preload("res://scripts/characters.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
@@ -1128,8 +1129,7 @@ func _invite() -> Array:
 
 
 func _call_card() -> Dictionary:
-	return {"who": FRIEND, "about": ["Kumpel z osiedla. Wie o imprezie, zanim powstała.",
-			"Estate mate. Knows the party before it exists."]}
+	return {"who": FRIEND, "about": Characters.about("mati")}
 
 
 ## Met in person at his block (story_quests.gd: he came out, the player said WCHODZĘ): no call, no

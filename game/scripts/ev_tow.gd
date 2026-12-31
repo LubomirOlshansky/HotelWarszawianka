@@ -34,6 +34,7 @@ extends "res://scripts/activity.gd"
 ## helicopter over the car), --ev-tow=carry (the car already on the rope), --ev-stranded (a
 ## stranded car about 30 m ahead now), --ev=0 (none of it), --ev-log.
 
+const Characters := preload("res://scripts/characters.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
@@ -816,7 +817,7 @@ func ring() -> bool:
 
 
 func _call_card() -> Dictionary:
-	return {"who": CALLER, "about": ["Kumpel z liceum. Ma elektryka. Mówi tylko o nim.", "School mate. Went electric. Talks of nothing else."]}
+	return {"who": CALLER, "about": Characters.about("bartek")}
 
 
 ## He talks: where the car is and where it must go; LECĘ! / NIE TERAZ. Nothing ({}: no offer)
