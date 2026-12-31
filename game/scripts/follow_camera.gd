@@ -94,8 +94,8 @@ const GATE_TOP := 240.0
 ## Its step along the view ray, m (2.6 m over the ground: under a roof-grid cell, map_builder.gd
 ## ROOF_CELL 4 m, so no cell on the line is stepped over).
 const GATE_STEP := 3.0
-## Crowns within this of a street-level camera are cleared out of its way (m; `screened`).
-const EYE_CLEARS := 18.0
+## Crowns within this of a street-level camera are cleared out of its way (m, as far as the car: lens_clear.gdshaderinc).
+const EYE_CLEARS := 13.0
 ## It starts this far along the ray (about 5 m out over the ground): the 4 m cells beside the
 ## vehicle may hold the wall it drives along, which doesn't hide it (a car in plain sight beside
 ## a 33 m block opened the window with 2.5 m); a block standing in front still holds the ray here.
