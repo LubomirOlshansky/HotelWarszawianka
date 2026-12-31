@@ -175,20 +175,20 @@ STEP_SECONDS: dict[str, int] = {
     # quick (15 s and over)
     "architecture": 46, "barrierlook": 76, "boatrace": 86, "callcards": 54, "chairrace": 156, "closedrace": 75, "filmstreet": 10, "rally": 30, "wedding": 60, "devflags": 30,
     "drift": 20, "drift-event": 90, "drift-tracks-a": 100, "drift-tracks-b": 150, "edge": 16, "fans": 8, "hud": 52, "jobplay": 62, "meshq1": 299, "meshq2": 326, "meshq3": 244,
-    "opening-drive": 40, "packs": 15, "padel": 77, "placescripts": 114, "postpasses": 41, "racebench": 94, "raceline": 24,
+    "opening-drive": 40, "opening-play": 200, "packs": 15, "padel": 77, "placescripts": 114, "postpasses": 41, "racebench": 94, "raceline": 24,
     "raceplanner": 57, "rivals": 42, "sites": 110, "tapczan": 20, "turntable": 45,
     # the map groups split in parts
     "finite": 192, "lanedrive": 444, "drift-quest": 268,
     "landmarks": 858, "aviation": 418,
     "drive": 1056, "stuckspots": 609, "courts": 53, "lod2": 40, "roads": 18, "centralnataxis": 8,
-    "chairs-run": 454, "ram": 457, "teleport": 402, "plain": 452, "firstlife": 420,
+    "chairs-run": 90, "ram": 45, "teleport": 40, "plain": 452, "firstlife": 420,
     # smoke (split since #1257's run: 27 min on a slow runner) and the groups in one job
     "water": 764, "drape": 872, "ground": 1025, "barrierpaths": 198, "colliders": 496, "drivelog": 146,
     "panelstates": 230, "softthings": 254, "solids": 320, "water-prebuilt": 103,
     "offerpairs-runs": 169, "offerpairs-moments": 122, "oldtowndrive": 102, "streamquit": 82, "walk": 192, "cityzfight": 174, "railnet": 356,
     # added 2026-12-23 from two full runs: 30 s and over
     "blockeaves": 43, "chainbuild": 90, "chair3dclock": 34, "chair3dflow": 52, "chair3dpack": 114, "chair3dpackv2": 269,
-    "chairs-door": 66, "chairs-invite": 463, "chairs-night": 449, "delivery": 42, "drive-prebuilt": 32,
+    "chairs-door": 66, "chairs-invite": 60, "chairs-night": 120, "delivery": 42, "drive-prebuilt": 32,
     "frontbodies": 50, "fronts": 70, "heightthreads": 44, "kebabulorace": 86, "lots": 76, "nightkit": 63,
     "padel3dsim": 292, "quaywalls": 30, "realcarbench": 62, "siteground": 44, "trafficbodies": 40, "trafficlevels": 44,
     "workerbuild": 57,
