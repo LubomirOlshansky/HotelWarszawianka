@@ -58,10 +58,15 @@ var records: Array[Dictionary] = kit.kit_ground_row(0.0, width, bottom, top, lev
 - Names are plain Polish words or our own jokes, never a real shop.
 - Don't use `kit_paving_spill` for shop light: it paints an opaque dark patch on pale pavement.
 
+Names are fitted to their board: a word without Polish accents or tails uses the full height, and letters may be a third
+wider than tall because a wall is seen at an angle from the car. A measured house gives a board up to 0.7 m and 0.38 m of width a letter,
+and an awning's valance is as deep as 2.1 m of headroom allows (up to 0.46 m). `bulbs: true` on a measured opening strings warm bulbs
+round it; `garland: COLOUR` is the leafy one.
+
 ## Cost and check
 
 Triangles for 20 m with goods and signs: `kamienica` 810 to 1,350, `mdm` up to 1,320, `interwar` about 980, `blok` 840, `pawilon` 800,
-`biuro` 800; a measured plain-wall house of 18 m 670 to 890. On Mokotowska at Low from behind the car, 120 m of fronts stood before
+`biuro` 800; a measured plain-wall house up to 26 m wide 330 to 1,160. On Mokotowska at Low from behind the car, 120 m of fronts stood before
 the present houses took the frame from 296,600 to 302,600 triangles and left it at 68 draw calls (31 December 2026, cloud run).
 A phone's frame time has not been measured.
 

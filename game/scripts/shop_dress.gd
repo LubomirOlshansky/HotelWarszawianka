@@ -982,6 +982,23 @@ static func _shop_label_size(label: String) -> Vector2i:
 	return size
 
 
+## First and last row that a label's strokes reach, measured down from the accent row.
+static func _shop_label_rows(label: String) -> Vector2:
+	var rows := Vector2(PixelFont.BODY, PixelFont.BODY + 7)
+	for ch: String in label:
+		if ch != " ":
+			for run: PackedVector2Array in _shop_glyphs[ch].runs:
+				for p: Vector2 in run:
+					rows = Vector2(minf(rows.x, p.y), maxf(rows.y, p.y))
+	return rows
+
+
+## Letters may be a third wider than tall, since a wall is seen at an angle from the car,
+## or up to 1.45 times taller where a long name has a narrow board.
+static func _shop_cell(wide: float, tall: float) -> Vector2:
+	return Vector2(minf(wide, tall * 1.33), minf(tall, wide * 1.45))
+
+
 ## The longest run of whole words within `runs` quads and `cells` of width; the first word when even that is too long.
 static func _shop_label(word: String, runs: int, cells: int) -> String:
 	var words := _shop_sign_words(word)
@@ -1138,15 +1155,15 @@ func kit_shop_sign(u0: float, u1: float, y0: float, y1: float, word: String, sty
 		var width := 1
 		for label: String in text_rows:
 			width = maxi(width, _shop_label_size(label).x)
-		var rows := PixelFont.ROWS + (text_rows.size() - 1) * PixelFont.LINE
-		var vertical := clear_h / rows
+		# Accent and tail rows count only where a word has them, so plain names fill the board.
+		var first := _shop_label_rows(text_rows[0])
+		var last := _shop_label_rows(text_rows[-1])
+		var drop := (text_rows.size() - 1) * PixelFont.LINE
+		var rows := drop + last.y - first.x
 		if text_rows.size() == 2:
 			pitch = 0.0
-		else:
-			vertical = (clear_h - absf(pitch) * fit_w) / rows
-		var cell := minf(vertical, fit_w / width)
-		# On very short panels, reserve the cell's accent rows even for plain words.
-		var top := (y0 + y1 + rows * cell) * 0.5
+		var cell := _shop_cell(fit_w / width, (clear_h - absf(pitch) * fit_w) / (rows + 0.8))
+		var top := (y0 + y1 + rows * cell.y) * 0.5 + first.x * cell.y
 		var lettering := _shop_sign_ink(face, draw_ink)
 		if raised:
 			lettering = _shop_wall_ink(behind, ink) if behind.a > 0.0 else ink
@@ -1155,8 +1172,8 @@ func kit_shop_sign(u0: float, u1: float, y0: float, y1: float, word: String, sty
 			if _shop_contrast(_shop_luminance(face), _shop_luminance(enamel)) >= 4.5:
 				lettering = enamel
 		for i in text_rows.size():
-			_shop_draw_label(text_rows[i], mid, top - i * PixelFont.LINE * cell,
-					Vector2.ONE * cell, pitch, lettering, m, raised)
+			_shop_draw_label(text_rows[i], mid, top - i * PixelFont.LINE * cell.y,
+					cell, pitch, lettering, m, raised)
 	kit_face(base)
 
 

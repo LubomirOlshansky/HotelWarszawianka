@@ -189,6 +189,8 @@ class GroundRow:
 	var face: float
 	var glass: float
 	var sign_top: float
+	## Height of a board on a measured house.
+	var sign_h := 0.52
 	var slab: bool
 	var measured := false
 	var framed := false
@@ -517,16 +519,17 @@ func _gf_shop_door(row: GroundRow, l: float, r: float, step: float, rail: float,
 	var u := (l + r) * 0.5
 	_kquad(l, r, row.foot, rail, d, frame)
 	_kquad(l + 0.085, r - 0.085, step + 0.27, rail - 0.08, d + 0.03, GF_GLASS.darkened(0.23), mode)
+	_gf_glint(l + 0.085, r - 0.085, step + 0.27, rail - 0.08, d + 0.055, mode)
 	for x: float in [l, r]:
 		_gf_side(x, d, v, row.foot, rail, 1 if x == l else -1, frame.darkened(0.21))
 	_gf_shelf(l, r, d, v, rail, 0, frame.darkened(0.34), false)
 	if row.strip:
-		_kquad(u - 0.05, u + 0.05, step, rail, d + 0.06, frame)
-		_kquad(l, r, step + 1.0, step + 1.09, d + 0.09, frame)
+		_kquad(u - 0.05, u + 0.05, step, rail, d + 0.085, frame)
+		_kquad(l, r, step + 1.0, step + 1.09, d + 0.115, frame)
 	elif row.old:
-		_kquad(r - 0.23, r - 0.16, step + 0.86, step + 1.31, d + 0.065, GF_BRASS)
+		_kquad(r - 0.23, r - 0.16, step + 0.86, step + 1.31, d + 0.085, GF_BRASS)
 	else:
-		_kquad(l, r, step + 0.95, step + 1.06, d + 0.065, GF_BRASS)
+		_kquad(l, r, step + 0.95, step + 1.06, d + 0.085, GF_BRASS)
 	var front := row.face + 0.28 if row.strip else v + 0.18 if row.arcade else row.face + 0.19
 	_kquad(l, r, row.foot, step, front, row.base)
 	_gf_shelf(l, r, d, front, step, 0, row.base)
@@ -1367,6 +1370,8 @@ func _gf_leaf(row: GroundRow, l: float, r: float, y: float, h: float, unit: Dict
 		_kquad(l + 0.1, r - 0.1, y + 0.35, rail, v + 0.035,
 				Color("#32414a") if glazed else paint.darkened(0.4), mode if glazed else M_STONE)
 		_kquad(l + 0.1, r - 0.1, y + 0.09, y + 0.26, v + 0.035, paint.lightened(0.14))
+	if glazed and not canopy and mode != GF_DARK:
+		_gf_glint(l + 0.1, r - 0.1, y + 0.35, rail, v + 0.06, mode)
 	if canopy:
 		# The two glazed leaves below the fan canopy have small panes and a compass panel.
 		for x: float in [lerpf(l, r, 0.25), lerpf(l, r, 0.75)]:
@@ -1383,7 +1388,7 @@ func _gf_leaf(row: GroundRow, l: float, r: float, y: float, h: float, unit: Dict
 		_kquad(l + 0.1, r - 0.1, rail + 0.09, h - 0.08, v + 0.035, GF_IRON, mode if glazed else M_STONE)
 	var pull := r - 0.19
 	if r - l >= 1.65 or gate:
-		_kquad(mid - 0.045, mid + 0.045, y, rail, v + 0.075, paint)
+		_kquad(mid - 0.045, mid + 0.045, y, rail, v + 0.085, paint)
 		pull = mid + 0.21 if gate else mid - 0.14
 	_kquad(pull - 0.035, pull + 0.035, y + 0.91, y + 1.31, v + 0.11, GF_BRASS)
 
@@ -1414,7 +1419,7 @@ func _gf_display(row: GroundRow, l: float, r: float, y: float, h: float, unit: D
 			# Paper inside the sash leaves a glimpse of merchandise along the bottom.
 			_kquad(l + 0.08, r - 0.08, y + 0.25, h - 0.08, v, Color(unit.poster))
 		elif transom and not unit.has("band") and not unit.has("neon"):
-			_kquad(l, r, rail, h, v, GF_GLASS, mode)
+			_kquad(l, r, rail, h, v, GF_GLASS.lightened(0.3), mode)
 	for x: float in [l, r - 0.075]:
 		_kquad(x, x + 0.075, y, h, v + 0.06, paint)
 	_kquad(l + 0.075, r - 0.075, h - 0.07, h, v + 0.06, paint)
@@ -1433,11 +1438,14 @@ func _gf_display(row: GroundRow, l: float, r: float, y: float, h: float, unit: D
 func _gf_word(word: String, u: float, y: float, v: float, width: float, height: float, ink: Color, mode := M_STONE) -> void:
 	if word.is_empty():
 		return
-	word = word.to_upper().replace("Ö", "O").replace("É", "E")
-	var h := minf(height, width * 7.0 / maxi(1, PixelFont.width(word)))
+	var label := " ".join(_shop_sign_words(word))
+	if label.is_empty():
+		return
+	# `height` is that of a capital; accents stand above it.
+	var cell := _shop_cell(width / maxi(1, _shop_label_size(label).x), height / 7.0)
 	var keep := _face
 	kit_face(v)
-	kit_letters(word, u, y - h * 0.5, h, ink, mode)
+	_shop_draw_label(label, u, y + (PixelFont.BODY + 3.5) * cell.y, cell, 0.0, ink, mode, false)
 	kit_face(keep)
 
 
@@ -1469,7 +1477,7 @@ func _gf_inscriptions(row: GroundRow, l: float, r: float, spring: float, h: floa
 
 
 ## The two fabric skins are visible from Behind and Inside. Only the iron arms close their ends.
-func _gf_canvas(row: GroundRow, x: float, awning: Dictionary, y: float) -> void:
+func _gf_canvas(row: GroundRow, x: float, awning: Dictionary, y: float, ground: float) -> void:
 	var l: float = x + awning.span[0]
 	var r: float = x + awning.span[1]
 	var f := row.face
@@ -1479,8 +1487,10 @@ func _gf_canvas(row: GroundRow, x: float, awning: Dictionary, y: float) -> void:
 	var cloth := Color(awning.color)
 	_gf_shelf(l, r, f, v, y, -drop, cloth)
 	_gf_shelf(l, r, f, v, y - 0.035, -drop, cloth.darkened(0.22), false)
-	_kquad(l, r, y - drop - 0.28, y - drop, v, cloth.darkened(0.1))
-	_gf_word(awning.get("text", ""), (l + r) * 0.5, y - drop - 0.15, v, r - l - 0.24, 0.17, _gf_contrast(cloth))
+	# The valance is as deep as the headroom allows, so that its name reads from the road.
+	var deep := clampf(y - drop - ground - 2.12, 0.28, 0.46)
+	_kquad(l, r, y - drop - deep, y - drop, v, cloth.darkened(0.1))
+	_gf_word(awning.get("text", ""), (l + r) * 0.5, y - drop - deep * 0.5, v, r - l - 0.24, deep * 0.78, _gf_contrast(cloth))
 	for end: float in [l, r]:
 		var n := _a if end == r else -_a
 		_quad(_gf_point(end, y, f), _gf_point(end, y - drop, v),
@@ -1534,11 +1544,17 @@ func _gf_boards(row: GroundRow, l: float, r: float, spec: Dictionary, records: A
 			if "letters" in words:
 				ink = _gf_colour(words.get_slice(",", 1), ink)
 		var wall: Color = row.second if u >= row.split else row.stone
-		var half := minf(minf(u - l, r - u) - 0.08, 0.24 + 0.16 * word.length())
+		var half := minf(minf(u - l, r - u) - 0.08, 0.24 + 0.19 * word.length())
+		# Leave the next board its own half of the space between them.
+		for other: Dictionary in spec.get("signs", []):
+			if other.has("over"):
+				var gap := absf(l + (other.over[0] + other.over[1]) * 0.5 - u)
+				if gap > 0.4:
+					half = minf(half, gap * 0.5 - 0.04)
 		if "square" in words:
 			half = minf(half, 0.28)
 		var y := row.sign_top - (0.18 if "garland" in words else 0.0)
-		var h := 0.52
+		var h := row.sign_h
 		var v := row.face + 0.035
 		if style == "glass":
 			for rec in records:
@@ -1650,6 +1666,8 @@ func _gf_bay(row: GroundRow, l: float, r: float, g: float, unit: Dictionary, hea
 	_gf_inscriptions(row, l, r, spring, h, unit)
 	if unit.has("garland"):
 		_gf_garland(row, l, r, sill, h, Color(unit.garland), rise)
+	if unit.get("bulbs", false):
+		_gf_bulbs(row, l, r, sill, spring, rise)
 	if unit.has("roundel"):
 		for i in 6:
 			var a := PI * i / 3.0
@@ -1681,7 +1699,9 @@ func _gf_measured(row: GroundRow, l: float, r: float, levels: Array[float], spec
 	var highest: float = levels.max() if not levels.is_empty() else _g
 	row.sign_top = row.top - 0.21
 	row.head = minf(row.top - 0.36, maxf(row.top - 0.94, highest + 2.56))
-	_gf_lip(l, r, row.face, row.face + 0.19, row.top - 0.135, row.top, row.stone.lightened(0.32))
+	row.sign_h = clampf(row.sign_top - row.head - 0.02, 0.52, 0.7)
+	# Short of both ends, or the lip flickers against a neighbour that stands further out.
+	_gf_lip(l + 0.006, r - 0.006, row.face, row.face + 0.19, row.top - 0.135, row.top, row.stone.lightened(0.32))
 	# Carry the top bed across the lintels. The courses below break at each opening.
 	if float(spec.get("courses", 0.0)) >= 0.14:
 		_kquad(l, r, row.head + 0.035, row.head + 0.065, row.face + 0.024, row.stone.darkened(0.31))
@@ -1732,7 +1752,7 @@ func _gf_measured(row: GroundRow, l: float, r: float, levels: Array[float], spec
 				lowered[[awning.color, awning.get("text", "")]] = true
 	for awning: Dictionary in awnings:
 		var low := lowered.has([awning.color, awning.get("text", "")])
-		_gf_canvas(row, l, awning, row.sign_top - 0.58 if low else row.top - 0.22)
+		_gf_canvas(row, l, awning, row.sign_top - row.sign_h - 0.06 if low else row.top - 0.22, highest)
 	for rec in records:
 		rec.erase("spring")
 	return records
@@ -1785,6 +1805,37 @@ func _gf_garland(row: GroundRow, l: float, r: float, y: float, h: float, col: Co
 			x = lerpf(l - 0.08, r + 0.08, (1.0 - cos(PI * t)) * 0.5)
 			top = spring + (rise + 0.08) * sin(PI * t)
 		_kquad(x - 0.11, x + 0.11, top - 0.11, top + 0.11, v + 0.11, col.lightened(0.31 * (i % 2)))
+
+
+## A string of warm bulbs round an opening: dots that stay lit, no leaves.
+func _gf_bulbs(row: GroundRow, l: float, r: float, y: float, spring: float, rise: float) -> void:
+	var v := row.face + 0.09
+	var spots := PackedVector2Array()
+	var side := maxi(2, roundi((spring - y) / 0.42))
+	for i in side:
+		var at := lerpf(y + 0.12, spring, (i + 0.5) / side)
+		spots.append(Vector2(l - 0.1, at))
+		spots.append(Vector2(r + 0.1, at))
+	var over := maxi(3, roundi((r - l + rise) / 0.38))
+	for i in over + 1:
+		var t := float(i) / over
+		if rise > 0.0:
+			spots.append(Vector2(lerpf(l - 0.1, r + 0.1, (1.0 - cos(PI * t)) * 0.5), spring + (rise + 0.1) * sin(PI * t)))
+		else:
+			spots.append(Vector2(lerpf(l - 0.1, r + 0.1, t), spring + 0.1))
+	for p in spots:
+		_kquad(p.x - 0.06, p.x + 0.06, p.y - 0.06, p.y + 0.06, v, Color("#ffe29a"), M_LAMP)
+
+
+## One slanted pale streak: by day it tells glass from a painted board.
+func _gf_glint(l: float, r: float, y: float, h: float, v: float, mode: float) -> void:
+	var w := (r - l) * 0.24
+	var lean := minf((r - l) * 0.4, (h - y) * 0.45)
+	var x := l + (r - l) * 0.24
+	var pale := Color("#8fa9b5")
+	_ktri(x, y, x + w, y, x + w + lean, h, v, pale, mode)
+	_ktri(x, y, x + w + lean, h, x + lean, h, v, pale, mode)
+
 
 ## Two wall-mounted flags by the central arch, turned slightly towards the street.
 func _gf_flags(row: GroundRow, span: Vector2, spring: float) -> void:
