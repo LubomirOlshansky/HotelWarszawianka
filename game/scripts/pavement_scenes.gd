@@ -1026,7 +1026,7 @@ func _play_manhole(watched: bool) -> void:
 		if watched:
 			_reveal_find()
 		if _shown_loot:
-			var at := _where[1] + Vector3.UP * (MANHOLE_RING + 1.2)
+			var at := _where[1] + Vector3.UP * (MANHOLE_RING + 1.06)
 			_draw_find(15, at, yaw)
 	props.send()
 
