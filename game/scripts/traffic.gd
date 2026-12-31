@@ -2329,6 +2329,11 @@ func through_lens() -> bool:
 	return _lens
 
 
+## Through a street-level lens `p` is past LENS_SEEN m: something new may stand there though it is in the picture.
+func beyond_sight(p: Vector3) -> bool:
+	return _lens and (p - _cam_o).dot(_cam_forward) > LENS_SEEN
+
+
 func on_screen(p: Vector3, height: float) -> bool:
 	var r := p - _cam_o
 	if _lens:

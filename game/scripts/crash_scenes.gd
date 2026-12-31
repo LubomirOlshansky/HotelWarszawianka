@@ -1534,7 +1534,10 @@ func _minor_pavement(spot: Dictionary, lay: Dictionary) -> bool:
 
 func _hidden(lay: Dictionary) -> bool:
 	if lay.has("skit_room"):
-		return Skits.hidden(lay, traffic.cam, map)
+		# As the other kinds: past the reach of `on_screen` it is a few pixels in the haze and may appear.
+		var stage := Vector3(lay["mid"].x, 0.0, lay["mid"].y)
+		stage.y = map.ground_height(stage.x, stage.z) if map != null else 0.0
+		return traffic.beyond_sight(stage) or Skits.hidden(lay, traffic.cam, map)
 	for c: Array in lay["cars"]:
 		if _shown(c[1], 2.6):
 			return false
