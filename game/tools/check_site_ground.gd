@@ -95,10 +95,15 @@ func _process(_delta: float) -> bool:
 		var expected := 0
 		for face: Dictionary in site["look"].get("facades", []):
 			expected += (face.get("openings", []) as Array).size()
-		if expected > 0:
+		if expected > 0 or (site["look"] as Dictionary).has("own"):
 			var key: String = site["key"]
 			marks.build(MeshProbe.Recorder.new(), Rect2(), key)
-			_check_openings(key, expected, marks.fp_openings)
+			var rows: Array[Dictionary] = []
+			var own: Array[Dictionary] = []
+			for opening: Dictionary in marks.fp_openings:
+				(own if opening.get("own", false) else rows).append(opening)
+			_check_openings(key, expected, rows)
+			_check_own_openings(key, own)
 			fronts += 1
 	map.queue_free()
 	if problems.is_empty():
@@ -110,6 +115,27 @@ func _process(_delta: float) -> bool:
 			print("  " + p)
 		quit(1)
 	return true
+
+
+## Doors and shop glass that a street's own part draws (the look's `own`). They may stand on built
+## steps, so the sill only has to clear the pavement; a door also needs its headroom.
+func _check_own_openings(key: String, openings: Array[Dictionary]) -> void:
+	for opening: Dictionary in openings:
+		var face: PackedVector2Array = opening["face"]
+		var span: Vector2 = opening["u"]
+		var dir := (face[1] - face[0]).normalized()
+		var out := Vector2(-dir.y, dir.x)
+		var tag := "%s: own %s on face %s at u %.2f" % [key, opening["kind"], str(face[0]), (span.x + span.y) * 0.5]
+		var pavement := -INF
+		for u: float in [span.x, (span.x + span.y) * 0.5, span.y]:
+			pavement = maxf(pavement, _h(face[0] + dir * u + out * 0.5))
+		var sill: float = opening["sill"]
+		if sill < pavement - 0.02:
+			problems.append("%s: sill %.2f m under the pavement" % [tag, pavement - sill])
+		if float(opening["head"]) >= float(opening["first"]):
+			problems.append("%s: head reaches the first-floor line" % tag)
+		if opening["kind"] == "door" and float(opening["clear_head"]) - sill < 2.05 - 0.00001:
+			problems.append("%s: %.2f m of headroom" % [tag, float(opening["clear_head"]) - sill])
 
 
 func _check_openings(key: String, expected: int, openings: Array[Dictionary]) -> void:
