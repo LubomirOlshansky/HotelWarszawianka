@@ -15975,13 +15975,14 @@ func _near_broadleaf(high: bool) -> ArrayMesh:
 		var skirt: float = mass[4]
 		var out := Vector3(offset.x, 0, offset.y).normalized()
 		var across := out.cross(Vector3.UP)
-		var elbow := Vector3(offset.x * 1.45, skirt + 0.72, offset.y * 1.45)
+		var elbow := Vector3(offset.x * 1.2, skirt + 0.55, offset.y * 1.2)
 		_limb(st, fork, elbow, 0.14, 0.082, 2.0)
 		_limb(st, elbow, out * 2.13 + Vector3.UP * (5.22 - 0.32 * i), 0.082, 0.028, 3.0)
 		_limb(st, elbow, out * 1.22 + across * 0.92 + Vector3.UP * (5.81 - 0.41 * i), 0.068, 0.023, 3.0)
 		if high:
 			_limb(st, elbow, out * 1.84 - across * 0.66 + Vector3.UP * (4.90 - 0.26 * i), 0.041, 0.012, 3.0)
-	_limb(st, fork, Vector3(0.44, 6.76, 0.18), 0.16, 0.029, 3.0)
+	# The leader grows out of the trunk's top (`_build_trees`: 30 % up the crown), not beside it.
+	_limb(st, Vector3(0, 3.1, 0), Vector3(0.44, 6.76, 0.18), 0.16, 0.029, 3.0)
 	return st.commit()
 
 

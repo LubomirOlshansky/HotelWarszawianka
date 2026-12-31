@@ -207,9 +207,9 @@ void vertex() {
 			float world_len = length(mat3(MODEL_MATRIX) * side_dir);
 			VERTEX = c + side_dir * CUSTOM0.w * 1.8 / max(world_len, 1e-3);
 			if (UV.y > 2.5) {
-				// Thicken each branch around its own centre line as the canopy thins,
-				// so the fork and its twigs stay attached throughout the change.
-				float branches = 1.0 - smoothstep(0.18, 0.50, leaves);
+				// Each branch thickens around its own centre line, only while its crown goes (below):
+				// earlier, single twigs pierce a full crown.
+				float branches = 1.0 - smoothstep(0.22, 0.30, leaves);
 				VERTEX = mix(c, VERTEX, branches);
 			} else if (UV.y < 1.5) {
 				VERTEX = mix(LIMB_FOOT, VERTEX, bare * limbs);
@@ -232,10 +232,10 @@ void vertex() {
 			// stick out past it and the silhouette reads as branches.
 			vec3 grown = d * (1.0 + min(LUMPS * S_LUMPY[kind], 0.3) * lump / 2.6);
 			if (UV.y < -1.5) {
-				// As the leaves fall, the remaining masses hang around the fork.
-				// A bare street tree keeps a small, low core and reads by its branches.
+				// A thinning crown gets a little smaller and keeps its shape. The last leaves go in a
+				// short step: half way, a crown is a collar round a bare trunk. Then only branches show.
 				float hanging = 1.0 - smoothstep(0.38, 0.76, leaves);
-				float winter = 1.0 - smoothstep(0.16, 0.38, leaves);
+				float winter = 1.0 - smoothstep(0.22, 0.30, leaves);
 				vec3 fork = vec3(0.0, 2.58, 0.0);
 				float canopy = mix(mix(1.0, 0.80, hanging), 0.08, winter);
 				VERTEX = fork + (CROWN_MIDDLE + grown - fork) * vec3(canopy, mix(canopy, 0.07, winter), canopy);
