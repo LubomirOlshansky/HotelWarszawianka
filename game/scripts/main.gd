@@ -84,7 +84,6 @@ const Jobs := preload("res://scripts/jobs.gd")
 ## Loop 2d-1: Łuber, the app-taxi side job.
 const Rides := preload("res://scripts/rides.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
-const Eggs := preload("res://scripts/eggs.gd")
 const PlacZamkowyLife := preload("res://scripts/plac_zamkowy_life.gd")
 ## Loop MW-1: MOJA WARSZAWA, the city notebook.
 const Notebook := preload("res://scripts/notebook.gd")
@@ -178,8 +177,6 @@ const Tapczan := preload("res://scripts/tapczan.gd")
 ## Bokiem na Narodowym's stadium (drift_stadium.gd) and the venue owner (venues.gd).
 const DriftStadium := preload("res://scripts/drift_stadium.gd")
 const Venues := preload("res://scripts/venues.gd")
-## 11 listopada (event_day.gd): the Independence Day crowd, barriers and lights round the rondo.
-const EventDay := preload("res://scripts/event_day.gd")
 const LoudCars := preload("res://scripts/loud_cars.gd")
 const CrazyDrivers := preload("res://scripts/crazy_drivers.gd")
 ## The garage loop: Warsztat u Mirka and its paint jobs (garage.gd, its card garage_card.gd).
@@ -360,7 +357,7 @@ var sun: DirectionalLight3D
 var wallet: Wallet
 var dialogue: Dialogue
 var jobs: Jobs
-var eggs: Eggs
+var eggs: Node3D  # eggs.gd, loaded as it is made (TD-55)
 ## 2026-11-10: Plac Zamkowy's tourists and pigeons (plac_zamkowy_life.gd), asleep unless the player is near.
 var zamkowy_life: PlacZamkowyLife
 ## Loop MW-1: the notebook and its flags: --notebook[=chapter|place id] (open it; "" none),
@@ -542,7 +539,7 @@ var crazy_drivers: CrazyDrivers
 var fans: Node3D
 ## --event-day forces the 11 listopada event on (any date), --event-day=0 turns it off, --event-smoke=0
 ## leaves out its glow and haze, --event-log prints its summary.
-var event_day: EventDay
+var event_day: Node3D  # event_day.gd, loaded as it is made (TD-55)
 ## Wellness circles (wellness.gd); flags --wellness=0 (none), --wellness-now (every spot on at any hour), --wellness-log.
 var wellness: Node3D
 ## The garage loop (garage.gd): Warsztat u Mirka on Emilii Plater; flags --paint=<id> (the car starts in
@@ -2589,7 +2586,7 @@ func _build_side_jobs(data: Dictionary, world: Node3D) -> void:
 	var nodes := {"hud": hud, "bubbles": bubbles, "dialogue": dialogue, "wallet": wallet, "missions": missions,
 			"rivals": rivals, "graph": graph, "traffic": traffic, "map": map, "car": car, "tod": tod,
 			"jobs": jobs, "weather": weather}
-	eggs = Eggs.new()
+	eggs = load("res://scripts/eggs.gd").new()
 	eggs.day = flags.barrier_day
 	eggs.force_street = flags.barrier_force
 	world.add_child(eggs)
@@ -2834,7 +2831,7 @@ func _build_fans(data: Dictionary, world: Node3D) -> void:
 func _build_event_day(data: Dictionary, world: Node3D) -> void:
 	if flags.event_flag == 0:
 		return
-	event_day = EventDay.new()
+	event_day = load("res://scripts/event_day.gd").new()
 	event_day.name = "EventDay"
 	event_day.map = map
 	event_day.hud = hud
