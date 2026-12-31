@@ -167,6 +167,9 @@ A path no rule knows is `full`.
 
 - A PR that only registers a new check keeps the tier of its other paths, and its new map steps run in a "new checks" shard.
 - **Main runs the full set** after merges, one run at a time. **Green is one check, `gate`.** **Red main stops the line**: one fix thread, and revert first when the fix is not obvious.
+- `city.yml` warms the derived city cache on main in its own queue. Verification restores the
+  exact key when it can and still bakes on a miss. The tier selftest checks that both workflows
+  use identical city setup steps.
 - **A new check** gets one line in `tools/ci_steps.txt` (then `python3 -I tools/ci_tier.py --fix`) and its case in `tools/verify.sh`.
 - **A new `game/data` file or tool** starts as `full`. Add it to its list in `tools/ci_tier.py` in the
   same PR when no bake or map step reads it; the selftest fails when one does.

@@ -833,8 +833,8 @@ that the helicopter (heli.gd stepped by hand) flying at it at half its height is
 it and then lands on open ground beside it, the roof rescues on the replaced outlines and the
 cells round the Palace's spire.
 
-`godot --headless --path game --script res://tools/check_mesh_quality.gd` (verify step `meshq`, in the
-quick set and in CI; landmarks plan 0.1 and 0.2) builds EVERY landmark site alone (`landmarks.build(surface, near, only)`
+`check_mesh_quality.gd` (verify steps `meshq1` through `meshq6`, in the quick set and in CI)
+builds every landmark site alone (`landmarks.build(surface, near, only)`
 on a stub map, from the committed `centrum.json`) and checks its mesh: a triangle BUDGET per site (a
 site with none fails, so detail never goes in without a limit), every triangle in a landmark material code
 (no draw call of its own), z-fighting (same-facing triangles on one plane within 2 cm overlapping by
