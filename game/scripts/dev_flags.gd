@@ -33,7 +33,7 @@ const PHONE_SECONDS := 55.0
 ## Street exposure's production switches, through the same parsers as the explicit flags.
 const STREET_SAMPLE_FLAGS := ["--game-clock", "--date=20261211", "--barriers=20261211", "--clock=11:00", "--time=day",
 		"--traffic=low", "--quality=high", "--crash=on", "--ambulance=on", "--wedding=on", "--pursuit=on",
-		"--elka=0.025", "--soft", "--collide=mid"]
+		"--elka=0.025", "--soft", "--collide=mid2"]
 
 ## Moving wall-clock diagnostic. "live" leaves input, physics and city events alone.
 var view_bench := ""
@@ -633,7 +633,7 @@ var _flag_pads := -1
 ## --handling=cruise|sport|grounded (or 0..2): the run drives that profile whatever the settings say.
 var _flag_handling := -1
 ## --collide=v1|soft|mid|firm|mid2 picks the collision answer for the run. The saved default
-## is Medium (settings.gd). DEV → Driving can change the running preset; &"" when no flag is given.
+## is Medium, mid2 (settings.gd). DEV → Driving can change the running preset; &"" when no flag is given.
 var _flag_collide := &""
 ## Beta values: --lane-assist=on|off overrides Settings → Jazda → Asysta pasa for the run; the
 ## lane's direction is looked up every LANE_EVERY s (lane_assist.gd).

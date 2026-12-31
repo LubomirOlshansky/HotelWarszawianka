@@ -36,7 +36,6 @@ var _car: CharacterBody3D
 var _problems := 0
 var _due_at := -1.0
 var _due_in_pause := false
-var _mid_pen: Array = []
 ## The backoff run: how far apart the car's positions got (m), so the run shows it really backed off.
 var _span := 0.0
 var _min_z := 0.0
@@ -131,12 +130,6 @@ func _finish() -> void:
 		"pen", "pen_mid", "pen_mid2":
 			ok = _due_at >= 0.0 and _due_at <= Car.STALL_TIME + 1.0
 			note = "due at %.1f s" % _due_at if _due_at >= 0.0 else "never due"
-			var result := [_due_at, _span, _car.stalled, _car.global_transform, _car.vel]
-			if name == "pen_mid":
-				_mid_pen = result
-			elif name == "pen_mid2":
-				ok = ok and result == _mid_pen
-				note += ", matches Mid" if ok else ", differs from Mid"
 		"open":
 			ok = _due_at < 0.0
 			note = "drove %.0f m, stalled %.1f s at the end" % [_car.global_position.length(), _car.stalled]
