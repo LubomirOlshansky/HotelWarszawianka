@@ -34,13 +34,14 @@ extends SceneTree
 
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Jobs := preload("res://scripts/jobs.gd")
+const Rides := preload("res://scripts/rides.gd")
+const Stories := preload("res://scripts/taxi_stories.gd")
 const First10 := preload("res://scripts/first10.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 const RouteTrack := preload("res://scripts/route_track.gd")
 const StopAssist := preload("res://scripts/stop_assist.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
-const Rides := preload("res://scripts/rides.gd")
 const JobPlaces := preload("res://scripts/job_places.gd")
 const Zaglebie := preload("res://scripts/zaglebie.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
@@ -64,6 +65,9 @@ const MIN_BUILT := 0.7
 ## on a free machine and with four times more work than cores alike.
 const SCORED_MAX := 2.0
 const UNSCORED_MAX := 2.2
+## A request normally takes one search from the car and one from boarding. Allow for
+## retries and story scoring at the 90th percentile, using the nearby plain searches as the unit.
+const DEAL_P90_MAX := 3.5
 const MIN_FRESH_GAIN := 0.08
 const CHAIN := 12
 ## 24 Dec: one set of rolls swings the gain by 15 points on the same map (6 to 20 over six sets), so one
@@ -79,6 +83,7 @@ class FakeNotes extends Node:
 class SeenWallet extends Node:
 	var cells := {}
 	var best := {}
+	var keep := {}
 	var notes := {}
 	var blind := false
 	func seen(c: int) -> bool:
@@ -168,7 +173,9 @@ func _run() -> void:
 	summary["off_road"] = _check_off_road(jobs, data, rules.get("carts", {}))
 	summary["fronts"] = _check_fronts(jobs, rings, origin)
 	summary["built"] = _check_built(jobs, graph, data)
+	summary["offer_cost"] = _check_offer_cost(jobs, graph)
 	_check_preview(jobs)
+	_check_delivery_fallback(jobs)
 	summary["fresh"] = _check_fresh(jobs, graph)
 	jobs.car.free()
 	jobs.hud.free()
@@ -197,7 +204,7 @@ func _check_routes(jobs: Jobs, graph: LaneGraph, stands: Array) -> String:
 		var s: Dictionary = stands[i]
 		rng.seed = n * 7907 + i * 131 + 3
 		var from := Vector2(s["ring"].x, s["ring"].z)
-		var pick: Dictionary = jobs.call("_pick_address", s["edge"], s["s"], from, Jobs.ORDER_MIN, Jobs.ORDER_MAX, rng,
+		var pick: Dictionary = jobs.call("_pick_address", s["edge"], s["s"], from, JobPlaces.DELIVERY_MIN, JobPlaces.DELIVERY_MAX, rng,
 				func(_a: Dictionary) -> bool: return true)
 		if pick.is_empty() or not bool(pick["reached"]):
 			continue
@@ -306,7 +313,7 @@ func _check_next(jobs: Jobs, graph: LaneGraph, stands: Array) -> String:
 			var m := graph.trip(roads, lane[0], lane[2], st.edge, st.s)
 			if is_finite(m):
 				reachable += 1
-				if m <= Jobs.ORDER_MAX and at.distance_to(Vector2(st.ring.x, st.ring.z)) >= Jobs.COOL_NEAR:
+				if m <= JobPlaces.DELIVERY_MAX and at.distance_to(Vector2(st.ring.x, st.ring.z)) >= Jobs.COOL_NEAR:
 					short += 1
 		if reachable == 0:
 			_expect(jobs.preview_stand().is_empty() and jobs.point_next_stand() < 0, "unreachable stands hidden")
@@ -359,24 +366,73 @@ func _check_preview(jobs: Jobs) -> void:
 	var w := SeenWallet.new()
 	jobs.wallet = w
 	var options := jobs.stand_trips(Vector2(from.x, from.z), false, -1, true)
+	options.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.road) < float(b.road))
 	_expect(options.size() > 1, "need two reachable stands at the test door")
 	if options.size() > 1:
-		var first := jobs.preview_stand()
+		var first := options[0]
+		_expect(jobs.preview_stand().stand == first.stand, "when all stands are unseen the closest road trip wins")
 		for trip in options:
 			w.cells[JobPlaces.seen_cell(trip.at)] = true
-		var last := options.back() as Dictionary
-		if last.stand == first.stand:
-			last = options.front()
-		w.best["kebab:%d:door" % last.stand] = 20.0
-		_expect(jobs.preview_stand().stand == last.stand, "a previous best beats other familiar stands")
-		w.cells.erase(JobPlaces.seen_cell(first.at))
-		_expect(jobs.preview_stand().stand == first.stand, "an unseen stand wins over a previous best")
+		var outside := false
+		for other in options.slice(1):
+			w.best["kebab:%d:door" % other.stand] = 20.0
+			var within := float(other.road) <= float(first.road) + 200.0 and (float(first.road) > 600.0 or float(other.road) <= 600.0)
+			_expect(jobs.preview_stand().stand == (other.stand if within else first.stand),
+					"a record only wins in the near window (%.0f vs %.0f m)" % [other.road, first.road])
+			if JobPlaces.seen_cell(other.at) != JobPlaces.seen_cell(first.at):
+				w.cells.erase(JobPlaces.seen_cell(first.at if within else other.at))
+				_expect(jobs.preview_stand().stand == first.stand, "novelty cannot stretch the near window")
+				w.cells[JobPlaces.seen_cell(first.at)] = true
+				w.cells[JobPlaces.seen_cell(other.at)] = true
+			w.best.clear()
+			outside = outside or not within
+		_expect(outside, "the test door has a stand outside the near window")
 		car.global_position = Vector3(20000, 0, 20000)
 		_expect(jobs.preview_stand().is_empty() and jobs.point_next_stand() < 0 and not jobs.pointing(),
 				"no lane at the door must not yield a straight-line pickup")
 		car.global_position = from
 	jobs.wallet = null
 	w.free()
+
+
+## The bank preference cannot send an order far while another door fits. If only a far
+## door is left, the ticket shows its distance and the phone's pay range includes it.
+func _check_delivery_fallback(jobs: Jobs) -> void:
+	var book := jobs._addresses
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 17
+	for i in jobs._stands.size():
+		if not jobs.stand_open(i):
+			continue
+		var st := jobs._stands[i]
+		var from := Vector2(st.ring.x, st.ring.z)
+		var any := func(_a: Dictionary) -> bool: return true
+		var near := jobs._pick_address(st.edge, st.s, from, jobs._least_road(st.zag), 1000.0, rng, any, 0.0, true, false, true)
+		var far := jobs._pick_address(st.edge, st.s, from, 1001.0, 2200.0, rng, any, 0.0, true, false, true)
+		if near.is_empty() or far.is_empty():
+			continue
+		var seeded := jobs._make_kebab_order(i, 17)
+		var repeated := jobs._make_kebab_order(i, 17)
+		_expect(not seeded.is_empty() and seeded.get("door") == repeated.get("door") and seeded.get("road") == repeated.get("road"),
+				"the same stand and seed repeat the same route with the full address book")
+		jobs._addresses = [near, far]
+		for n in 8:
+			var order := jobs._make_kebab_order(i, n)
+			var again := jobs._make_kebab_order(i, n)
+			_expect(order.get("door") == near.door and again.get("door") == near.door, "both bank rolls and the same seed keep the fitting door")
+		jobs._addresses = [far]
+		var order := jobs._make_kebab_order(i, 0)
+		_expect(order.get("door") == far.door, "a stand still offers its only reachable door beyond 1 km")
+		if not order.is_empty():
+			var ticket := jobs._order_ticket(order, Zaglebie.shop(st.zag))
+			var chip: Array = ticket.chips[0]
+			_expect("DALEKO" in chip[0] and "Far" in chip[1] and "km" in chip[1], "the long-order ticket announces the distance")
+			var pay := jobs._hot_pay(order.road, st.zag)
+			var span := jobs.hot_pay_range(i)
+			_expect(pay >= span[0] and pay <= span[1], "the advertised fallback pay includes the longer order")
+		jobs._addresses = book
+		return
+	_expect(false, "need a stand with a short and a long reachable door")
 
 
 ## 5. The stands file against the map.
@@ -739,9 +795,9 @@ func _check_built(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> String:
 			if pick.is_empty():
 				continue
 			var road: float = pick["road"]
-			var hi := Jobs.ACROSS_MAX if bool(pick["across"]) else Jobs.ORDER_MAX
-			_expect(road >= Jobs.ORDER_MIN and road <= hi,
-					"kebab stand %d at %s, order %d: %.0f m outside %d-%d m" % [i, from, n, road, Jobs.ORDER_MIN, hi])
+			var lo := jobs._least_road(s.zag)
+			_expect(road >= lo and road <= 1000.0,
+					"kebab stand %d at %s, order %d: %.0f m outside %.0f–1000 m" % [i, from, n, road, lo])
 			shares.append(float(pick["built"]))
 			# The same order with no scoring: the first door that fits, as before PR 2.
 			jobs.places.ready = false
@@ -795,17 +851,83 @@ func _check_built(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> String:
 		var hit := graph.snap(a["door"], 30.0, Vector2.ZERO, true)
 		if hit.is_empty():
 			continue
-		var pick: Dictionary = jobs.call("_pick_address", hit[0], hit[2], a["door"], Rides.RIDE_MIN, Rides.RIDE_MAX, rng2,
+		var pick: Dictionary = jobs.call("_pick_address", hit[0], hit[2], a["door"], JobPlaces.RIDE_MIN, JobPlaces.RIDE_MAX, rng2,
 				func(b: Dictionary) -> bool: return b["d"] != "praga")
 		if pick.is_empty():
 			continue
-		if float(pick["road"]) < Rides.RIDE_MIN or float(pick["road"]) > Rides.RIDE_MAX:
+		if float(pick["road"]) < JobPlaces.RIDE_MIN or float(pick["road"]) > JobPlaces.RIDE_MAX:
 			ride_out += 1
 		ride_shares.append(float(pick["built"]))
-	_expect(ride_out == 0, "%d rides outside %d-%d m" % [ride_out, Rides.RIDE_MIN, Rides.RIDE_MAX])
+	_expect(ride_out == 0, "%d rides outside %d-%d m" % [ride_out, JobPlaces.RIDE_MIN, JobPlaces.RIDE_MAX])
 	_expect(_median(ride_shares) >= MIN_BUILT, "rides: the way passes modelled sites for a median %d %%" % roundi(_median(ride_shares) * 100.0))
 	return "%d sites in %d ms; orders %d, built %d %% (unscored %d %%), pick %.1f ms (unscored %.1f; cost x%.2f, x%.2f of a search); rides %d, built %d %%" % [marks.info.size(), build_ms,
 			shares.size(), roundi(med * 100.0), roundi(med_plain * 100.0), _median(times), _median(raw_times), _median(scored_cost), _median(unscored_cost), ride_shares.size(), roundi(_median(ride_shares) * 100.0)]
+
+
+## Exercise the production deal on both banks with story selection and the discovery grid on.
+## Include empty requests and receipt previews, which can exhaust the retries.
+func _check_offer_cost(jobs: Jobs, graph: LaneGraph) -> String:
+	var rides := Rides.new()
+	var wallet := SeenWallet.new()
+	rides.graph = graph
+	rides.jobs = jobs
+	rides.map = jobs.map
+	rides.dialogue = jobs.dialogue
+	rides.wallet = wallet
+	rides._stories = Stories.load_all()
+	jobs.wallet = wallet
+	var search_us: Array[float] = []
+	var deal_us: Array[float] = []
+	var pay_us: Array[float] = []
+	var order_us: Array[float] = []
+	var offers := 0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261231
+	for i in 160:
+		var e := rng.randi_range(0, graph.e_len.size() - 1)
+		if graph.e_bridge[e] == 1 or graph.node_scc[graph.e_b[e]] == 0:
+			continue
+		var s := (graph.e_s0[e] + graph.e_s1[e]) * 0.5
+		var p := graph.point_at(e, s)
+		if not graph.in_play(p):
+			continue
+		var dir := graph.direction(e, s)
+		for offset: float in [-9.0, -4.0, 0.0, 4.0, 9.0]:
+			var probe := p + Vector2(-dir.y, dir.x) * offset
+			_expect(JobPlaces.kerb_has_lane(graph, probe) == (not graph.snap(probe, 3.0).is_empty()),
+					"the pavement probe agrees with the ordinary snap at %s" % probe)
+		rides._offers = i
+		var t := Time.get_ticks_usec()
+		var offer := rides._deal([e, 0, s], p, i % 2 == 0)
+		deal_us.append(float(Time.get_ticks_usec() - t))
+		if not offer.is_empty():
+			offers += 1
+		t = Time.get_ticks_usec()
+		graph.distances_from(graph.e_b[e], false)
+		search_us.append(float(Time.get_ticks_usec() - t))
+		var stand := i % jobs._stands.size()
+		if jobs.stand_open(stand):
+			t = Time.get_ticks_usec()
+			jobs.hot_pay_range(stand)
+			pay_us.append(float(Time.get_ticks_usec() - t))
+			t = Time.get_ticks_usec()
+			jobs._make_kebab_order(stand, i)
+			order_us.append(float(Time.get_ticks_usec() - t))
+	rides.free()
+	jobs.wallet = null
+	wallet.free()
+	_expect(deal_us.size() >= 60 and offers >= 40 and pay_us.size() >= 20, "offer cost needs a spread of rides and stands")
+	var unit := maxf(1.0, _median(search_us))
+	var summary := PackedStringArray()
+	for row: Array in [["Łuber", deal_us, DEAL_P90_MAX], ["hot pay", pay_us, UNSCORED_MAX], ["kebab", order_us, UNSCORED_MAX]]:
+		var samples: Array = row[1]
+		if samples.is_empty():
+			continue
+		samples.sort()
+		var p90 := float(samples[int(samples.size() * 0.9)]) / unit
+		_expect(p90 <= float(row[2]), "%s p90 costs %.2f plain road searches (want <= %.1f)" % [row[0], p90, row[2]])
+		summary.append("%s p90 %.2fx" % [row[0], p90])
+	return ", ".join(summary)
 
 
 static func _median(v: Array[float]) -> float:
@@ -842,7 +964,7 @@ func _check_fresh(jobs: Jobs, graph: LaneGraph) -> String:
 					var s: Dictionary = stands[i]
 					var rng := RandomNumberGenerator.new()
 					rng.seed = n * 7907 + i * 131 + 3 + roll * 1000003
-					var pick: Dictionary = jobs.call("_pick_address", s["edge"], s["s"], Vector2(s["ring"].x, s["ring"].z), Jobs.ORDER_MIN, Jobs.ORDER_MAX, rng,
+					var pick: Dictionary = jobs.call("_pick_address", s["edge"], s["s"], Vector2(s["ring"].x, s["ring"].z), JobPlaces.DELIVERY_MIN, JobPlaces.DELIVERY_MAX, rng,
 							func(_a: Dictionary) -> bool: return true)
 					if pick.is_empty():
 						break
