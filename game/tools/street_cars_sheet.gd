@@ -14,6 +14,7 @@ const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const EyeView := preload("res://scripts/eye_view.gd")
 const Car := preload("res://scripts/car.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const TimeOfDay := preload("res://scripts/time_of_day.gd")
 
 var out := "user://street_cars"
 var rich := true
@@ -25,6 +26,7 @@ var cam := Camera3D.new()
 var stage := Node3D.new()
 var env := Environment.new()
 var sun := DirectionalLight3D.new()
+var tod := TimeOfDay.new()
 
 
 func _initialize() -> void:
@@ -68,6 +70,9 @@ func _run() -> void:
 	root.add_child(cam)
 	root.add_child(stage)
 	FleetLooks.dress_material(Models.material())
+	tod.setup(env, sun, ShaderMaterial.new(), -52.0)
+	root.add_child(tod)
+	tod.set_process(false)
 	for night: bool in [false, true]:
 		var tag := "_night" if night else ""
 		_light(night)
@@ -105,15 +110,10 @@ func _clear() -> void:
 		c.free()
 
 
+## The game's own clock sets the sun, the sky and the shaders' night, as in the city.
 func _light(night: bool) -> void:
-	env.background_color = Color("#171327") if night else Color("#a9c4d6")
-	env.ambient_light_color = Color("#6f6fa8") if night else Color("#c8d4e4")
-	env.ambient_light_energy = 0.45 if night else 0.6
+	tod.set_mode(TimeOfDay.NIGHT if night else TimeOfDay.DAY, true)
 	env.glow_enabled = night
-	sun.light_color = Color("#8d95d8") if night else Color("#fff1d8")
-	sun.light_energy = 0.22 if night else 1.1
-	RenderingServer.global_shader_parameter_set("lights_on", 1.0 if night else 0.0)
-	RenderingServer.global_shader_parameter_set("daylight", 0.0 if night else 1.0)
 
 
 ## The real car node's body: its meshes, lamps and beams, standing still.
