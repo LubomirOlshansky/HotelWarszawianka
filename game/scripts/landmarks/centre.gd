@@ -5135,7 +5135,13 @@ const DTC_RECESS := 4.5      # the shop floor's set-back under the cantilever (p
 ## Down Marszałkowska (south-south-east) from the stores: the game's camera looks up the street,
 ## so the stores' south ends face it.
 const DTC_SOUTH := Vector2(0.349, 0.937)
+const ChainCatalogue := preload("res://scripts/chain_catalogue.gd")
+const DTC_JOINERY := Color("#303638")  ## dark aluminium under the white cantilever
 const DTC_SHOP := Color("#6e7f84")      # the dark shop windows deep under the cantilever, lit warm at night
+const DTC_PIER := Color("#cfc9c0")
+const DTC_SIGN_HEAD := Color("#8f8a82")
+## Amber shop glass: the warm white one (0.90625) burned out to white at night behind the figures.
+const DTC_WARM_GLASS := M_PAVILION + 0.875
 const DTC_GLASS := Color("#a6bdb4")     # the curtain wall: frosted pale green-grey panels (F's photos 2026-11-15)
 const DTC_ALU := Color("#c9cdcf")       # fascia, cornice, soffit: light aluminium
 const DTC_SLAT := Color("#a47a4c")      # the top storey's timber slats (F's aerial 2026-12-01)
@@ -5250,7 +5256,6 @@ func _build_dtc(_site: Dictionary) -> void:
 			var both := _largest(Geometry2D.intersect_polygons(mapped, shop))
 			if _area(both) > _area(shop) * 0.6:
 				shop = both
-		_prism(shop, g - 0.4, g + DTC_BASE, DTC_SHOP, none, M_PAVILION)
 		# body: the fascia over the shops, the curtain wall, the cornice and the roof.
 		_prism(outline, g + DTC_BASE, g + DTC_BASE + DTC_FASCIA, DTC_ALU, none, M_STONE)
 		_prism(outline, g + DTC_BASE + DTC_FASCIA, g + DTC_BODY - DTC_CORNICE, DTC_GLASS, none, skin)
@@ -5270,19 +5275,18 @@ func _build_dtc(_site: Dictionary) -> void:
 		_dtc_roof(outline, top, g + DTC_BODY, str(d["osm"]))
 		var store: Dictionary = shops.get(str(d["osm"]), {})
 		_dtc_banners(outline, top, g, store.get("banners", []))
-		_dtc_fronts(outline, shop, g, store.get("fronts", []))
+		_dtc_fronts(outline, shop, g, store.get("fronts", []), str(d["osm"]))
 		_dtc_props(outline, g, store.get("props", []))
 		_dtc_green(outline, g, store.get("roof_green", []))
 		_dtc_sign(outline, str(d["sign"]), g + DTC_BODY)
 		if d["osm"] == "Junior":
 			_dtc_cube(outline, g)
 			_dtc_corner_box(outline, g + DTC_BODY)
-		_collide(shop)
-	# The glazed bridges occupy only the gaps: each main curtain-wall box still reads separately.
-	for i in range(maxi(0, masses.size() - 1)):
-		var north: PackedVector2Array = masses[i]["outline"]
-		var south: PackedVector2Array = masses[i + 1]["outline"]
-		_dtc_link(north, float(masses[i]["g"]), south, float(masses[i + 1]["g"]), i == 1)
+	# One glazed bridge, between Sawa and Wars, where the map has it. Junior and Sawa stand apart:
+	# the street between them is open in the photos of 2022 and 2024 and the map's footpaths cross
+	# it (until 31 Dec 2026 a drawn glass wall with no collider closed it in the first view of play).
+	if masses.size() == 3:
+		_dtc_link(masses[1]["outline"], float(masses[1]["g"]), masses[2]["outline"], float(masses[2]["g"]), true)
 	_mode = M_STONE
 	_dtc_relax()
 
@@ -5291,8 +5295,8 @@ func _dtc_relax() -> void:
 	pass  # the word is on the banner now (_build_scena_relax)
 
 
-## F 2026-12-01, the aerial of Domy Towarowe Centrum: the two glazed links belong only in the
-## gaps between store boxes, with Sawa-Wars lower, narrower and farther back from the street.
+## F 2026-12-01, the aerial of Domy Towarowe Centrum: the glazed link belongs only in the gap
+## between two store boxes; Sawa-Wars is lower, narrower and farther back from the street.
 func _dtc_link(north: PackedVector2Array, north_g: float, south: PackedVector2Array, south_g: float,
 		recessed: bool) -> void:
 	var north_end := -INF
@@ -5389,6 +5393,9 @@ func _dtc_crown(top: PackedVector2Array, y0: float) -> void:
 	var y := y0 + DTC_TOP
 	var glass_top := y0 + 0.95
 	var slat_top := y - 0.55
+	var cop := Geometry2D.offset_polygon(top, 0.35, Geometry2D.JOIN_ROUND)
+	# The slats end inside the coping. Only a crown without coping needs to cap its slats.
+	var slat_cap := DTC_SLAT.lightened(0.1) if cop.is_empty() else none
 	_prism(top, y0, slat_top, DTC_SHOP, none, M_PAVILION)
 	# The slats: 0.09 m timber fins every 0.55 m, standing 0.12 m off the glass.
 	_mode = M_STONE
@@ -5404,9 +5411,8 @@ func _dtc_crown(top: PackedVector2Array, y0: float) -> void:
 		for k in n:
 			var p := a + d * (0.275 + 0.55 * k) + o * 0.12
 			_prism(PackedVector2Array([p - d * 0.045, p + d * 0.045, p + d * 0.045 + o * 0.16, p - d * 0.045 + o * 0.16]),
-					glass_top, slat_top, DTC_SLAT, DTC_SLAT.lightened(0.1), M_STONE, M_STONE)
+					glass_top, slat_top, DTC_SLAT, slat_cap, M_STONE, M_STONE)
 	# The coping: a silver band 0.55 m deep, out 0.35 m over the slats, its corners round.
-	var cop := Geometry2D.offset_polygon(top, 0.35, Geometry2D.JOIN_ROUND)
 	if not cop.is_empty():
 		_prism(cop[0], slat_top, y, DTC_ALU, DTC_TOP_ROOF, M_STONE, M_STONE)
 
@@ -5453,9 +5459,8 @@ func _dtc_ceiling(outline: PackedVector2Array, shop: PackedVector2Array, g: floa
 	_mode = M_STONE
 
 
-## Junior's cube (F's photo of the arcade's end): a hanging silver box, its faces to the street and
-## down the arcade carrying the green bullseye and JUNIOR in green, under the slab at the south end
-## of the store's street face.
+## Junior's silver hanging cube marks the south end of the arcade on two sides.
+## The green lettering uses the store's in-game name.
 func _dtc_cube(outline: PackedVector2Array, g: float) -> void:
 	var spot := _dtc_spot(outline, "west", 0.97, 0.0)
 	if spot.is_empty():
@@ -5469,19 +5474,12 @@ func _dtc_cube(outline: PackedVector2Array, g: float) -> void:
 	var steel := Color("#aeb4b6")
 	_mode = M_STONE
 	_prism(PackedVector2Array([m - d * h - o * h, m + d * h - o * h, m + d * h + o * h, m - d * h + o * h]), y0, y1, steel, steel.darkened(0.1), M_STONE, M_STONE)
-	var rings := [Color("#2f7a37"), Color("#4f9a45"), Color("#8cc063"), Color("#e6e27a")]
 	for face: Array in [[o, d], [d, -o]]:
 		var n: Vector2 = face[0]
 		var t: Vector2 = face[1]
-		var cc := m + n * (h + 0.03)
-		var cy := (y0 + y1) * 0.5 - 0.25
-		for i in rings.size():
-			var r := 1.15 - 0.27 * i
-			var nn := n * (0.06 * i)
-			var a := cc + nn - t * r
-			var b := cc + nn + t * r
-			_quad(Vector3(a.x, cy - r, a.y), Vector3(b.x, cy - r, b.y), Vector3(b.x, cy + r, b.y), Vector3(a.x, cy + r, a.y), Vector3(n.x, 0, n.y), rings[i])
-	_dtc_words(["JUNIOR"], m + o * (h + 0.06), o, y1 - 0.45, y1 - 0.05, 2.8, 0.4, Color("#2f7a37"))
+		var cc := m + n * h
+		kit_front_out(cc - t * h, cc + t * h, n)
+		kit_letters("JUNIOREK", h, (y0 + y1) * 0.5 - 0.22, 0.40, Color("#42834b"), M_LAMP)
 
 
 ## The white box on the roof at the corner (F's photos: a rooftop sign box with the city's logo and
@@ -5647,7 +5645,7 @@ func _dtc_spot(poly: PackedVector2Array, face: String, at: float, w: float) -> A
 
 
 ## The first edge of `poly` a ray from `from` along `dir` meets within `far` m: [the point, that
-## edge's outward normal], or [].
+## edge's outward normal, edge index], or [].
 func _dtc_ray(poly: PackedVector2Array, from: Vector2, dir: Vector2, far: float) -> Array:
 	var best := INF
 	var out := []
@@ -5657,7 +5655,7 @@ func _dtc_ray(poly: PackedVector2Array, from: Vector2, dir: Vector2, far: float)
 		var hit: Variant = Geometry2D.segment_intersects_segment(from, from + dir * far, a, b)
 		if hit != null and from.distance_to(hit as Vector2) < best:
 			best = from.distance_to(hit as Vector2)
-			out = [hit as Vector2, _out(poly, a, b)]
+			out = [hit as Vector2, _out(poly, a, b), i]
 	return out
 
 
@@ -5717,63 +5715,304 @@ func _dtc_banners(outline: PackedVector2Array, top: PackedVector2Array, g: float
 		_dtc_words(spec.get("lines", []), m + o * 0.25, o, y0, y1, w, 2.4, Color(str(spec.get("ink", "#ffffff"))))
 
 
-## The shop fronts on the recessed glazed floor (data/eastern_wall_shops.json `fronts`): the
-## shop's glass tinted its own colour (lit from inside at night) and a lit fascia band over it with
-## the name; a two-storey shop (FROGS XXL) also glows through the curtain wall's first floor.
-func _dtc_fronts(outline: PackedVector2Array, shop: PackedVector2Array, g: float, list: Array) -> void:
+## Sample the pavement at the two ends of a part, half a metre out from its wall.
+func _centre_grade(u0: float, u1: float, wall: float) -> Vector2:
+	var a := _w(u0, wall + 0.5)
+	var b := _w(u1, wall + 0.5)
+	return Vector2(map.terrain_height(a.x, a.y), map.terrain_height(b.x, b.y))
+
+
+## A buried plinth closes the slope below a level sill or threshold.
+func _centre_plinth(u0: float, u1: float, wall: float, grade: Vector2, sill: float, colour: Color) -> void:
+	kit_face(wall)
+	var foot := minf(grade.x, grade.y) - 0.3
+	kit_wall(u0, u1, foot, sill, colour, 0.0)
+
+
+## Each door leaf has a narrow metal pull facing the pavement.
+func _centre_pulls(u: float, y: float, glass: float, colour: Color, double: bool) -> void:
+	var offsets: Array = [-0.15, 0.15] if double else [0.29]
+	for offset: float in offsets:
+		var at := u + offset
+		_kquad(at - 0.035, at + 0.035, y + 0.86, y + 1.19, glass + 0.046, colour)
+
+
+## Place shop spans in the reader's horizontal axis before cutting them at the mapped jogs.
+## A run is measured from the recessed face's start; older entries keep their outer-slab anchors.
+func _dtc_fronts(outline: PackedVector2Array, shop: PackedVector2Array, g: float, list: Array, store: String) -> void:
+	var fronts: Array[Dictionary] = []
+	var street := _dtc_street(shop)
+	var warm := store in ["Junior", "Sawa"]
 	for spec: Dictionary in list:
+		var side := str(spec.get("face", "west"))
+		var out := _dtc_dir(side)
+		var right := Vector2(out.y, -out.x)
 		var w := float(spec.get("w", 8.0))
-		var spot := _dtc_spot(outline, str(spec.get("face", "west")), float(spec.get("at", 0.5)), w)
-		if spot.is_empty():
-			continue
-		var m: Vector2 = spot[0]
-		w = minf(w, float(spot[3]) * 0.9)
-		# The shop's glass: its wall straight in from the curtain wall (under the cantilever).
-		var hit := _dtc_ray(shop, m + (spot[2] as Vector2) * 0.5, -(spot[2] as Vector2), 12.0)
-		if hit.is_empty():
-			continue
-		var wall: Vector2 = hit[0]
-		var o: Vector2 = hit[1]
-		var dir := Vector2(o.y, -o.x)
-		var p0 := wall - dir * w * 0.5 + o * 0.06
-		var p1 := wall + dir * w * 0.5 + o * 0.06
-		var n := Vector3(o.x, 0, o.y)
-		if spec.has("glass"):
-			_mode = M_PAVILION
-			_quad(Vector3(p0.x, g + 0.25, p0.y), Vector3(p1.x, g + 0.25, p1.y), Vector3(p1.x, g + 3.7, p1.y), Vector3(p0.x, g + 3.7, p0.y), n, Color(str(spec["glass"])))
-		# The name: a lit board hung from the cantilever's edge (the slab's fascia), where the
-		# street and the game's high camera both see it; the shop's glass behind stays tinted.
-		var band := Color(str(spec.get("band", "#2b2f36")))
-		var co: Vector2 = spot[2]
-		var cd: Vector2 = spot[1]
-		var b0 := m - cd * w * 0.5 + co * 0.3
-		var b1 := m + cd * w * 0.5 + co * 0.3
-		var t0 := m - cd * w * 0.5
-		var t1 := m + cd * w * 0.5
-		var by0 := g + DTC_BASE - 1.4
-		var by1 := g + DTC_BASE + DTC_FASCIA - 0.05
-		_mode = M_LAMP
-		_quad(Vector3(b0.x, by0, b0.y), Vector3(b1.x, by0, b1.y), Vector3(b1.x, by1, b1.y), Vector3(b0.x, by1, b0.y), Vector3(co.x, 0, co.y), band)
-		_mode = M_STONE
-		_quad(Vector3(b0.x, by1, b0.y), Vector3(b1.x, by1, b1.y), Vector3(t1.x, by1, t1.y), Vector3(t0.x, by1, t0.y), Vector3.UP, band.darkened(0.3))
-		_quad(Vector3(b0.x, by0, b0.y), Vector3(b1.x, by0, b1.y), Vector3(t1.x, by0, t1.y), Vector3(t0.x, by0, t0.y), Vector3.DOWN, band.darkened(0.4))
-		_dtc_words(spec.get("lines", []), m + co * 0.35, co, by0 + 0.05, by1 - 0.05, w, 1.6, Color(str(spec.get("ink", "#ffffff"))))
-		if spec.has("portal"):
-			# A coloured portal round the doors (the discount store's red frame): two posts at the
-			# board's ends down to the pavement, at the cantilever's edge.
-			var pc := Color(str(spec["portal"]))
-			for e: Vector2 in [b0, b1]:
-				var pp := e - co * 0.15
-				_prism(PackedVector2Array([pp - cd * 0.25 - co * 0.15, pp + cd * 0.25 - co * 0.15, pp + cd * 0.25 + co * 0.15, pp - cd * 0.25 + co * 0.15]),
-						g, by0, pc, pc, M_LAMP, M_STONE)
-		if bool(spec.get("two_storey", false)) and spec.has("glass"):
-			# The first floor behind the curtain wall: the shop's colour glowing through the glass.
-			var c0 := m - cd * w * 0.5 + co * 0.08
-			var c1 := m + cd * w * 0.5 + co * 0.08
-			var y0 := g + DTC_BASE + DTC_FASCIA + 0.1
-			_mode = M_PAVILION
-			_quad(Vector3(c0.x, y0, c0.y), Vector3(c1.x, y0, c1.y), Vector3(c1.x, y0 + 4.0, c1.y), Vector3(c0.x, y0 + 4.0, c0.y), Vector3(co.x, 0, co.y), Color(str(spec["glass"])).darkened(0.15))
+		var span: Vector2
+		var edge := -1
+		if spec.has("run"):
+			var start := INF
+			for p: Vector2 in shop:
+				start = minf(start, p.dot(right))
+			var run: Array = spec["run"]
+			span = Vector2(start + float(run[0]), start + float(run[1]))
+		else:
+			var spot := _dtc_spot(outline, side, float(spec.get("at", 0.5)), w)
+			if spot.is_empty():
+				continue
+			var normal: Vector2 = spot[2]
+			var hit := _dtc_ray(shop, spot[0] + normal * 0.5, -normal, 12.0)
+			if hit.is_empty():
+				continue
+			var wall: Vector2 = hit[0]
+			var x := wall.dot(right)
+			span = Vector2(x - w * 0.5, x + w * 0.5)
+			edge = int(hit[2])
+			if bool(spec.get("two_storey", false)):
+				_dtc_front_mezzanine(spot, g, w, Color(str(spec.get("glass", "#bff2a8"))))
+		fronts.append({"span": span, "right": right, "out": out, "edge": edge, "spec": spec})
+
+	## Each accepted edge gets one collision path following the recessed door and pier returns.
+	for i in shop.size():
+		var a := shop[i]
+		var b := shop[(i + 1) % shop.size()]
+		var normal := _out(shop, a, b)
+		var w := kit_front_out(a, b, normal)
+		var west := normal.dot(-DTC_EAST) > 0.72
+		var end := normal.dot(DTC_SOUTH)
+		var west_jog := w < 1.25 and (a.lerp(b, 0.5).dot(DTC_EAST) - street) < 3.0
+		var stone := (store == "Junior" and (west or absf(end) > 0.72 or west_jog)) \
+				or (store == "Sawa" and (west or absf(end) > 0.72))
+		var pieces: Array[Dictionary] = []
+		for front: Dictionary in fronts:
+			var edge: int = front["edge"]
+			var right: Vector2 = front["right"]
+			var scale := _a.dot(right)
+			if edge != i and (edge >= 0 or normal.dot(front["out"]) < 0.9):
+				continue
+			if scale < 0.75:
+				continue
+			var span: Vector2 = front["span"]
+			var projected := (span - Vector2.ONE * _o.dot(right)) / scale
+			var u0 := maxf(0.19, projected.x)
+			var u1 := minf(w - 0.19, projected.y)
+			if u1 - u0 > 0.65:
+				pieces.append({"a": u0, "b": u1, "span": projected, "spec": front["spec"],
+						"complete": edge == i})
+		pieces.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p["a"] < q["a"])
+		for j in range(1, pieces.size()):
+			if float(pieces[j]["a"]) - float(pieces[j - 1]["b"]) < 0.32:
+				var split := (float(pieces[j]["a"]) + float(pieces[j - 1]["b"])) * 0.5
+				pieces[j - 1]["b"] = split - 0.16
+				pieces[j]["a"] = split + 0.16
+		var path := PackedVector2Array([_w(0.0, 0.0)])
+		var last := 0.0
+		kit_night("retail")
+		for piece: Dictionary in pieces:
+			var u0: float = piece["a"]
+			var u1: float = piece["b"]
+			var span: Vector2 = piece["span"]
+			var spec: Dictionary = piece["spec"]
+			_dtc_shop_gap(last, u0, g, stone, path)
+			var at := lerpf(span.x, span.y, clampf(float(spec.get("door", 0.5)), 0.0, 1.0))
+			if bool(piece["complete"]):
+				at = clampf(at, u0 + 1.56, u1 - 1.56)
+			var door := at >= u0 + 1.55 and at <= u1 - 1.55
+			_dtc_shop_piece(u0, u1, at, door, g, spec, path, warm)
+			last = u1
+		_dtc_shop_gap(last, w, g, stone, path)
+		if path.size() > 1:
+			_collide(path, false)
 	_mode = M_STONE
+
+
+## Stone piers close the gaps along the dressed street fronts, following each mapped jog.
+func _dtc_shop_gap(u0: float, u1: float, g: float, stone: bool, path: PackedVector2Array) -> void:
+	var width := u1 - u0
+	if width < 0.005:
+		return
+	var top := g + DTC_BASE
+	var grade := _centre_grade(u0, u1, 0.0)
+	var foot := minf(grade.x, grade.y) - 0.3
+	kit_face(0.0)
+	if width < 0.82:
+		kit_proud_block(u0, u1, 0.22, foot, top, DTC_PIER if stone else DTC_JOINERY)
+		path.append(_w(u0, 0.22))
+		path.append(_w(u1, 0.22))
+	elif stone:
+		kit_wall(u0, u1, foot, top, DTC_PIER, 0.0)
+	else:
+		_mode = M_PAVILION
+		kit_wall(u0, u1, foot, top, DTC_SHOP, 0.0)
+		_mode = M_STONE
+	path.append(_w(u1, 0.0))
+
+
+## A whole lease reads as glazing, dark joinery and a solid sign band. A piece on the far
+## side of a mapped jog carries display glass under the same band and takes no second door.
+func _dtc_shop_piece(u0: float, u1: float, at: float, door: bool, g: float, spec: Dictionary,
+		path: PackedVector2Array, warm: bool) -> void:
+	var catalogue := str(spec.get("chain", ""))
+	var chain := ChainCatalogue.has(catalogue)
+	var lines: Array = [ChainCatalogue.sign(catalogue)] if chain else spec.get("lines", [])
+	var band := ChainCatalogue.fascia(catalogue) if chain else Color(str(spec.get("band", "#2b2f36")))
+	band.a = 1.0
+	var ink := ChainCatalogue.tube(catalogue) if chain else Color(str(spec.get("ink", "#ffffff")))
+	var tint := Color(str(spec.get("glass", "#bca88c"))).lerp(Color("#8d7f6d"), 0.50)
+	if warm:
+		band = band.darkened(0.22)
+		ink = ink.lightened(0.38)
+		# The street front stands in its own slab's shade by day, so the display is lifted.
+		tint = Color(str(spec.get("interior", "#e8b870"))).lerp(Color("#fff0d0"), 0.30)
+	var grade := _centre_grade(u0, u1, 0.0)
+	var door_grade := _centre_grade(at - 0.9, at + 0.9, -0.24) if door else grade
+	var threshold := maxf(door_grade.x, door_grade.y)
+	var top := minf(g + 4.52, maxf(maxf(grade.x, grade.y) + 4.0, threshold + 3.05))
+	var sign_top := g + DTC_BASE - 0.035
+	if warm:
+		sign_top = g + DTC_BASE - 0.35
+		top = minf(sign_top - 0.5, maxf(sign_top - 1.4, threshold + 2.65))
+	var goods := bool(spec.get("goods", false))
+	var spans: Array = [Vector2(u0, at - 0.9), Vector2(at + 0.9, u1)] if door else [Vector2(u0, u1)]
+	var figure := 0
+	for span: Vector2 in spans:
+		var width := span.y - span.x
+		var count := maxi(1, ceili(width / 2.5))
+		var sill := _dtc_display(span.x, span.y, top, tint, count, roundi(u0) + figure, warm)
+		if door:
+			var figures := 3 - figure if span.x > at else (2 if width >= 2.8 else 1)
+			_dtc_display_sill(span.x, span.y, sill)
+			if goods:
+				figures = mini(figures, floori(width / 1.4))
+			for j in figures:
+				var x := lerpf(span.x + 0.28, span.y - 0.28, (j + 1.0) / (figures + 1.0))
+				if goods:
+					_dtc_display_goods(x, sill, band, ink)
+				else:
+					_dtc_display_figure(x, sill, figure, band)
+				figure += 1
+		if width > 2.2 and (not door or span.x > at):
+			_kquad(span.y - 0.63, span.y - 0.18, sill + 0.55, sill + 1.36, 0.052, tint.lightened(0.42))
+			_kquad(span.y - 0.55, span.y - 0.26, sill + 1.14, sill + 1.23, 0.09, band.darkened(0.15))
+
+	if door:
+		_dtc_shop_door(at, door_grade, top, tint, spec, path)
+	kit_face(0.0)
+	if warm:
+		kit_wall(u0, u1, sign_top, g + DTC_BASE, DTC_SIGN_HEAD, 0.0)
+		kit_ledge(u0, u1, top, sign_top - top, band, 0.20)
+	else:
+		kit_proud_block(u0, u1, 0.20, top, sign_top, band, -1)
+	if door and not lines.is_empty():
+		kit_face(0.20)
+		var line_h := minf(1.0 if warm else 0.56, (sign_top - top - 0.15) / lines.size())
+		for i in lines.size():
+			var word := str(lines[i])
+			var h := minf(line_h, (u1 - u0 - 0.18) * 7.0 / maxf(1.0, PixelFont.width(word)))
+			var centre := (top + sign_top) * 0.5 + (float(lines.size() - 1) * 0.5 - i) * line_h
+			var baseline := 0.5
+			if warm:
+				# Centre the ink, including Polish marks outside the seven body rows.
+				var first_row := PixelFont.BODY
+				var last_row := PixelFont.BODY + 6
+				for ch: String in word:
+					for pixel: Vector2i in PixelFont.pixels(ch):
+						first_row = mini(first_row, pixel.y)
+						last_row = maxi(last_row, pixel.y)
+				baseline += (PixelFont.BODY + 3.0 - (first_row + last_row) * 0.5) / 7.0
+				var space := (sign_top - top - 0.04) / lines.size()
+				h = minf(h, space * 7.0 / (last_row - first_row + 1.5))
+			kit_letters(word, (u0 + u1) * 0.5, centre - baseline * h, h, ink, M_LAMP, warm)
+	path.append(_w(u1, 0.0))
+
+
+## Full-height panes have their own sill and transom. The shop's fixed occupied panes use the
+## retail profile, with the warm pane itself forming the display backdrop behind the figures.
+func _dtc_display(u0: float, u1: float, top: float, tint: Color, count: int, pattern: int, warm: bool) -> float:
+	var grade := _centre_grade(u0, u1, 0.0)
+	var sill := maxf(grade.x, grade.y) + 0.15
+	_centre_plinth(u0, u1, 0.0, grade, sill, DTC_JOINERY)
+	kit_face(-0.065)
+	var rooms: Array[Vector2i] = []
+	if pattern >= 0:
+		for i in count:
+			if (i + pattern) % 4 != 2:
+				rooms.append(Vector2i(i, 0))
+	var lit := DTC_WARM_GLASS if warm else _night_pane((u0 + u1) * 0.5, sill, 0.0, 2.0, 3.5)
+	kit_curtain_grid(u0, u1, [sill, lerpf(sill, top, 0.78), top], count, tint, DTC_JOINERY,
+			rooms, lit, 0.085, 0.075,
+			false, M_PAVILION + 0.96875, 0.035)
+	return sill
+
+
+## A darker pair of glazed leaves sits back in the shop wall. The returns and portal are
+## attached to that wall, leaving the cantilever's pavement clear.
+func _dtc_shop_door(at: float, grade: Vector2, top: float, tint: Color, spec: Dictionary, path: PackedVector2Array) -> void:
+	var u0 := at - 0.9
+	var u1 := at + 0.9
+	var sill := maxf(grade.x, grade.y)
+	var foot := minf(grade.x, grade.y) - 0.3
+	var dark := tint.darkened(0.66)
+	var trim := Color(str(spec.get("portal", "#262a2e")))
+	_centre_plinth(u0, u1, -0.24, grade, sill, trim)
+	kit_face(-0.305)
+	kit_curtain_grid(u0, u1, [sill, sill + 2.4, top], 2, dark, trim,
+			[], M_STONE, 0.085, 0.08, false, M_PAVILION + 0.96875, 0.035)
+	_centre_pulls(at, sill, -0.24, DTC_ALU, true)
+	_mode = M_STONE
+	for side: float in [-1.0, 1.0]:
+		var u := at + 0.9 * side
+		_wall(_w(u, -0.24), _w(u, 0.0), foot, top, _a * -side, trim)
+	path.append_array(PackedVector2Array([_w(u0, 0.0), _w(u0, -0.24), _w(u1, -0.24), _w(u1, 0.0)]))
+
+
+## A projecting sill plate supports the display figures without its own material or mesh.
+func _dtc_display_sill(u0: float, u1: float, y: float) -> void:
+	var a := _w(u0, 0.0)
+	var b := _w(u1, 0.0)
+	var c := _w(u1, 0.18)
+	var d := _w(u0, 0.18)
+	_mode = M_STONE
+	_quad(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(c.x, y, c.y),
+			Vector3(d.x, y, d.y), Vector3.UP, DTC_JOINERY)
+
+
+## Just in front of the opaque glass, a tapered torso and pale head are readable against
+## the warm room colour. A sill plate supports the feet and projects into the display recess.
+func _dtc_display_figure(u: float, y: float, figure: int, band: Color) -> void:
+	var cloth := band.lightened(0.32) if figure % 2 == 0 else Color("#b8a184")
+	var skin := Color("#d3ba96")
+	var height := 1.0 + 0.13 * (figure % 3)
+	var trousers := DTC_JOINERY.lightened(0.22)
+	_kquad(u - 0.125, u - 0.024, y, y + 0.58, 0.10, trousers)
+	_kquad(u + 0.024, u + 0.125, y, y + 0.58, 0.10, trousers)
+	var bl := _w(u - 0.15, 0.10)
+	var br := _w(u + 0.15, 0.10)
+	var tl := _w(u - 0.24, 0.15)
+	var tr := _w(u + 0.24, 0.15)
+	_mode = M_STONE
+	_quad(Vector3(bl.x, y + 0.58, bl.y), Vector3(br.x, y + 0.58, br.y),
+			Vector3(tr.x, y + height + 0.20, tr.y), Vector3(tl.x, y + height + 0.20, tl.y),
+			Vector3(_b.x, 0.0, _b.y), cloth)
+	_kquad(u - 0.115, u + 0.115, y + height + 0.20, y + height + 0.46, 0.15, skin)
+
+
+## A shelf of goods reads through the glass of Sawa's small shops.
+func _dtc_display_goods(u: float, y: float, band: Color, ink: Color) -> void:
+	_kquad(u - 0.59, u + 0.59, y + 0.45, y + 0.58, 0.10, DTC_JOINERY)
+	_kquad(u - 0.51, u - 0.20, y + 0.58, y + 1.02, 0.10, band)
+	_kquad(u - 0.13, u + 0.17, y + 0.58, y + 0.88, 0.10, ink.darkened(0.27))
+	_kquad(u + 0.24, u + 0.50, y + 0.58, y + 1.17, 0.10, band.lightened(0.18))
+
+
+## Wars keeps the existing coloured first-floor glazing above its two-storey shop.
+func _dtc_front_mezzanine(spot: Array, g: float, w: float, tint: Color) -> void:
+	var m: Vector2 = spot[0]
+	var along: Vector2 = spot[1]
+	var out: Vector2 = spot[2]
+	kit_front_out(m - along * w * 0.5, m + along * w * 0.5, out)
+	var y := g + DTC_BASE + DTC_FASCIA + 0.1
+	_kquad(0.0, w, y, y + 4.0, 0.08, tint.darkened(0.15), M_PAVILION)
 
 
 ## F 2026-12-01, the aerial of Domy Towarowe Centrum: a continuous 2.5-3 m sedum run follows
@@ -6017,7 +6256,7 @@ func _build_tower75(site: Dictionary) -> void:
 func _build_tower_white(site: Dictionary) -> void:
 	# F 2026-12-01 (the aerial): the three towers are one design; only Chmielna 35 has the masts.
 	# These two carry a lit name each (TOWER_WHITE_WORDS, photos of 28 November 2026).
-	_build_wall_tower(site, true, false)
+	_build_wall_tower(site, true, false, _centre(site["outline"]).distance_to(TOWER_WHITE_AT[1]) < 25.0)
 	if site.has("infill"):
 		_build_tower_infill(site["infill"])
 
@@ -6126,12 +6365,179 @@ func _build_tower_infill(rings: Array) -> void:
 	kit_front(Vector2.ZERO, Vector2.RIGHT)
 
 
+## Waczek's brown and gold from chains.json, on the charcoal storefront in the street photos.
+const TW_RESTAURANT := Color("#26282a")
+const TW_WACZEK_BROWN := Color("#3a2a1a")
+const TW_WACZEK_GOLD := Color("#ffc71a")
+const TW_TERRACE_GREY := Color("#646971")
+const TW_TERRACE_POST := Color("#98613f")
+const TW_PODIUM_WEST := Vector2(-0.94, 0.34)
+const TW_PODIUM_NORTH := Vector2(-0.34, -0.94)
+
+
+## The main 7 m mapped part gives the restaurant's envelope. Inset the glass to leave room for
+## the terrace and round the street corner inside that envelope. Return the drawn wall for collision.
+func _tw_north_podium(zone: PackedVector2Array, base: float) -> PackedVector2Array:
+	var podium := PackedVector2Array()
+	for part: Dictionary in _parts_in(zone, func(b: Dictionary) -> bool:
+			return is_equal_approx(float(b["h"]), TOWER75_PODIUM) and is_zero_approx(float(b["mh"]))):
+		var ring := _pts(part["p"])
+		if absf(_area(ring)) > 160.0 and _centre(ring).distance_to(TOWER_WHITE_AT[1]) < 8.0:
+			podium = kit_ccw(_simplify(ring, 0.09))
+			break
+	if podium.size() < 4:
+		return PackedVector2Array()
+	var shop := _largest(Geometry2D.offset_polygon(podium, -2.2, Geometry2D.JOIN_MITER))
+	var west := _edge_facing(shop, TW_PODIUM_WEST, 4.0)
+	var north := _edge_facing(shop, TW_PODIUM_NORTH, 4.0)
+	if west < 0 or north < 0 or (west + 1) % shop.size() != north:
+		return PackedVector2Array()
+
+	var corner := shop[north]
+	var start := corner.move_toward(shop[west], 2.05)
+	var end := corner.move_toward(shop[(north + 1) % shop.size()], 2.05)
+	var rounded := PackedVector2Array()
+	for i in shop.size():
+		if i != north:
+			rounded.append(shop[i])
+			continue
+		for t: float in [0.0, 0.25, 0.5, 0.75, 1.0]:
+			rounded.append(start.lerp(corner, t).lerp(corner.lerp(end, t), t))
+	var g := base - TOWER75_PODIUM
+	var fascia_ring := _ring_out(rounded, 0.23)
+	_prism(fascia_ring, g + 4.95, base - 0.04, TW_RESTAURANT, Color.TRANSPARENT, M_STONE)
+	_mode = M_STONE
+	_strip(rounded, fascia_ring, g + 4.95, TW_WACZEK_BROWN, true)
+	var north_front := _edge_facing(rounded, TW_PODIUM_NORTH, 4.0)
+	var west_front := _edge_facing(rounded, TW_PODIUM_WEST, 4.0)
+	for i in rounded.size():
+		var a := rounded[i]
+		var b := rounded[(i + 1) % rounded.size()]
+		var out := _out(rounded, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_night("retail")
+		if maxf(out.dot(TW_PODIUM_NORTH), out.dot(TW_PODIUM_WEST)) < 0.72:
+			var foot := _tw_pavement(0.0, width, 0.5)
+			kit_wall_profile(0.0, width, foot - Vector2(0.3, 0.3), Vector2(g + 4.95, g + 4.95), TW_RESTAURANT)
+			kit_joints(0.05, width - 0.05, maxf(foot.x, foot.y) + 0.12, g + 4.91, 2.2, 1.85, TW_RESTAURANT)
+			continue
+		if i == north_front:
+			_tw_restaurant_glass(0.0, 1.30, g, i)
+			_tw_restaurant_door(1.30, 4.1, g)
+			_tw_restaurant_glass(4.1, width, g, i + 1)
+			_tw_restaurant_terrace(4.9, width - 0.25)
+		else:
+			_tw_restaurant_glass(0.0, width, g, i)
+		if i in [north_front, west_front]:
+			kit_face(0.23)
+			var letter_y := g + 5.34
+			kit_letters("WACZEK", width * 0.5, letter_y, minf(0.96, width * 0.14), Color("#fff8eb"), M_LAMP)
+			_kquad(width * 0.5 - 0.50, width * 0.5 + 0.50, letter_y - 0.18, letter_y - 0.12,
+					0.27, TW_WACZEK_GOLD)
+			kit_face(0.0)
+	return rounded
+
+
+## End grades on the pavement control each ground sill and the skirting below it.
+func _tw_pavement(u0: float, u1: float, v: float) -> Vector2:
+	var a := _w(u0, v)
+	var b := _w(u1, v)
+	return Vector2(map.terrain_height(a.x, a.y), map.terrain_height(b.x, b.y))
+
+
+## The two stacked window rows share dark glazing bars. Warm rooms alternate across the facade.
+func _tw_restaurant_glass(u0: float, u1: float, g: float, phase: int) -> void:
+	var bays := maxi(1, roundi((u1 - u0) / 1.65))
+	var glass := Color("#494b49")
+	for j in bays:
+		var a := lerpf(u0, u1, float(j) / bays)
+		var b := lerpf(u0, u1, float(j + 1) / bays)
+		var foot := _tw_pavement(a, b, 0.5)
+		var sill := maxf(foot.x, foot.y)
+		kit_wall_profile(a, b, foot - Vector2(0.3, 0.3), Vector2(sill + 0.035, sill + 0.035), TW_RESTAURANT)
+		var lit: Array[Vector2i] = [Vector2i(0, (j + phase) % 2)]
+		var schedule := unpack_pane(_lit((a + b) * 0.5, sill))
+		kit_curtain_grid(a, b, [sill, g + 2.83, g + 4.95], 1, glass, TW_RESTAURANT, lit,
+				pack_pane(int(schedule.x), schedule.y * 0.3, 0.73), 0.13, 0.10, false, M_PAVILION + 0.96875, 0.04)
+		_kquad(a, b, g + 2.73, g + 2.93, 0.155, TW_WACZEK_BROWN)
+
+
+## Double entrance behind the dark jambs. A projecting metal hood marks it from the crossing.
+func _tw_restaurant_door(u0: float, u1: float, g: float) -> void:
+	var u := (u0 + u1) * 0.5
+	var foot := _tw_pavement(u - 0.9, u + 0.9, 0.30)
+	var sill := maxf(foot.x, foot.y)
+	var head := sill + 2.4
+	kit_wall_profile(u0, u1, foot - Vector2(0.3, 0.3), Vector2(sill, sill), TW_RESTAURANT)
+	kit_proud_block(u0, u - 0.92, 0.16, sill, g + 4.95, TW_RESTAURANT)
+	kit_proud_block(u + 0.92, u1, 0.16, sill, g + 4.95, TW_RESTAURANT)
+	kit_arch_jambs(u, 0.92, sill, head + 0.25, 0.22, TW_RESTAURANT)
+	var a := _w(u - 0.9, 0.0)
+	var b := _w(u + 0.9, 0.0)
+	var recess := Vector3(_b.x, 0.0, _b.y) * 0.17
+	var near_a := Vector3(a.x, sill, a.y)
+	var near_b := Vector3(b.x, sill, b.y)
+	_mode = M_STONE
+	_quad(near_a, near_b, near_b - recess, near_a - recess, Vector3.UP, TW_RESTAURANT)
+	kit_face(-0.2)
+	kit_door(u, sill, 2.4, 0.90, TW_RESTAURANT, Color("#817865"))
+	_kquad(u - 0.035, u + 0.035, sill, head, -0.11, TW_RESTAURANT)
+	for pull: float in [u - 0.19, u + 0.19]:
+		_kbox(pull - 0.025, pull + 0.025, -0.16, -0.066, sill + 0.87, sill + 1.25, PAL_ALUMINIUM)
+	kit_face(0.0)
+	kit_curtain_grid(u - 0.9, u + 0.9, [head + 0.25, g + 4.95], 1,
+			Color("#494b49"), TW_RESTAURANT, [Vector2i.ZERO], pack_pane(PANE_RETAIL, 0.0, 0.73),
+			0.10, 0.08, false, M_PAVILION + 0.96875, 0.04)
+	kit_canopy(u, head + 0.32, (u1 - u0) * 0.48, 0.80, TW_RESTAURANT, TW_WACZEK_BROWN, true, false)
+
+
+## The panel wall and glass screen face Świętokrzyska. Leave the deck's entrance end open,
+## with three short treads behind the end of the screen and next to the restaurant door.
+func _tw_restaurant_terrace(u0: float, u1: float) -> void:
+	var front := 2.03
+	var ground := _tw_pavement(u0, u1, front + 0.5)
+	var landing := _w(u0 - 1.34, (front + 0.22) * 0.5)
+	var landing_ground: float = map.terrain_height(landing.x, landing.y)
+	var deck := maxf(landing_ground, maxf(ground.x, ground.y)) + 0.45
+	var panel_top := deck + 0.75
+	var screen_top := panel_top + 0.93
+	var terrace := PackedVector2Array([_w(u0, 0.085), _w(u1, 0.085), _w(u1, front), _w(u0, front)])
+	_prism(terrace, minf(ground.x, ground.y) - 0.3, deck, TW_TERRACE_GREY, PAL_GREY_GRANITE, M_STONE, M_STONE)
+	kit_face(front)
+	kit_wall(u0, u1, deck, panel_top, TW_TERRACE_GREY, 0.16)
+	kit_joints(u0, u1, minf(ground.x, ground.y), panel_top, 1.22, 3.0, TW_TERRACE_GREY)
+	# The reveal keeps the screen behind the coping and the rust-coloured posts in front of it.
+	_kquad(u0, u1, panel_top, screen_top, front - 0.10, Color("#7c9292"), M_GLASS)
+	_kbox(u0, u1, front - 0.14, front + 0.01, panel_top - 0.04, panel_top + 0.05, TW_TERRACE_POST)
+	_kbox(u0, u1, front - 0.14, front + 0.01, screen_top - 0.045, screen_top + 0.025, TW_TERRACE_POST)
+	var panels := maxi(2, roundi((u1 - u0) / 1.5))
+	for i in panels + 1:
+		var u := lerpf(u0 + 0.06, u1 - 0.06, float(i) / panels)
+		_kbox(u - 0.043, u + 0.043, front - 0.035, front + 0.065, panel_top + 0.05, screen_top - 0.045, TW_TERRACE_POST)
+		if i % 2 == 0:
+			_kbox(u - 0.028, u + 0.028, front - 0.035, front + 0.065, screen_top + 0.025, screen_top + 0.20, TW_TERRACE_POST)
+			_kbox(u - 0.115, u + 0.115, front - 0.10, front + 0.13, screen_top + 0.20, screen_top + 0.25, TW_WACZEK_GOLD, M_LAMP)
+	kit_face(0.0)
+	var risers := ceili((deck - landing_ground) / 0.17)
+	var going := 0.28
+	_collide_span(terrace, minf(ground.x, ground.y) - 0.3, deck)
+	_collide_span(PackedVector2Array([_w(u0, front), _w(u1, front)]), deck, screen_top, false)
+	var foot := minf(landing_ground, minf(ground.x, ground.y)) - 0.3
+	for j in risers:
+		var a := u0 - float(risers - j) * going
+		var y := lerpf(landing_ground, deck, float(j + 1) / risers)
+		_kbox(a, a + going, 0.22, front - 0.22, foot, y, TW_TERRACE_GREY)
+		var step := PackedVector2Array([_w(a, 0.22), _w(a + going, 0.22),
+				_w(a + going, front - 0.22), _w(a, front - 0.22)])
+		_collide_span(step, foot, y)
+
+
 ## The Eastern Wall's 1960s point blocks (75 m, 22 storeys over a two-storey shop floor that the
 ## shaft overhangs: OSM's 7 m parts round the podium). F 2026-12-01, the street photos and 3D Tiles:
 ## Chmielna 35 (`metal`) re-clad in grey metal panels with punched windows and a stack of recessed
 ## loggias up the middle of each end face, two masts on the roof; its two sisters north along the
 ## wall in their white floor bands over dark window rows.
-func _build_wall_tower(site: Dictionary, metal: bool, crown := true) -> void:
+func _build_wall_tower(site: Dictionary, metal: bool, crown := true, north_podium := false) -> void:
 	var outline: PackedVector2Array = _simplify(site["outline"], 0.6)
 	_g = _ground_under(outline)
 	var g := _g
@@ -6155,22 +6561,26 @@ func _build_wall_tower(site: Dictionary, metal: bool, crown := true) -> void:
 	var top := g + 75.0
 	var base := g + TOWER75_PODIUM
 	var clad := TOWER75_METAL if metal else TOWER75_WHITE
-	# The shop floor: dark glass under the overhang, grey stone piers along it.
-	var shop := _largest(Geometry2D.offset_polygon(outline, -0.6, Geometry2D.JOIN_MITER))
-	if shop.size() < 3:
-		shop = outline
-	_prism(shop, g - 0.4, base, TOWER75_GLASS, none, M_SKIN + float(S_DARK) / 16.0)
-	_mode = M_STONE
-	for i in shop.size():
-		var a := shop[i]
-		var b := shop[(i + 1) % shop.size()]
-		var run := a.distance_to(b)
-		var d := (b - a) / maxf(run, 0.01)
-		var o := _out(shop, a, b)
-		var n := maxi(1, int(run / 4.6))
-		for k in n + 1:
-			var p := a + d * (run * k / n) + o * 0.1
-			_prism(_square(p, 0.38), g - 0.4, base, TOWER75_STONE, TOWER75_STONE, M_STONE, M_STONE)
+	var shop := PackedVector2Array()
+	if north_podium:
+		shop = _tw_north_podium(site["zone"][0], base)
+	if shop.is_empty():
+		# The shop floor: dark glass under the overhang, grey stone piers along it.
+		shop = _largest(Geometry2D.offset_polygon(outline, -0.6, Geometry2D.JOIN_MITER))
+		if shop.size() < 3:
+			shop = outline
+		_prism(shop, g - 0.4, base, TOWER75_GLASS, none, M_SKIN + float(S_DARK) / 16.0)
+		_mode = M_STONE
+		for i in shop.size():
+			var a := shop[i]
+			var b := shop[(i + 1) % shop.size()]
+			var run := a.distance_to(b)
+			var d := (b - a) / maxf(run, 0.01)
+			var o := _out(shop, a, b)
+			var n := maxi(1, int(run / 4.6))
+			for k in n + 1:
+				var p := a + d * (run * k / n) + o * 0.1
+				_prism(_square(p, 0.38), g - 0.4, base, TOWER75_STONE, TOWER75_STONE, M_STONE, M_STONE)
 	# The overhang's soffit, then the shaft.
 	_prism(shaft, base - 0.5, base, clad.darkened(0.25), none, M_STONE)
 	if metal:
@@ -6376,15 +6786,27 @@ const PKO_CORNER := [44.0, 49.0, 55.4, 63.4]
 const PKO_WING := 25.0
 const PKO_EAST := 28.5
 const PKO_STAIR := 41.0
-const PKO_GRANITE := Color("#5a3830")   # polished dark red-brown granite (the photo)
-const PKO_PIER := Color("#7a4a3d")
+## Granite, green storefront joinery and bronze fins sampled from the December street references.
+const PKO_GRANITE := Color("#7a4b3f")
+const PKO_POLISHED := Color("#8d5e51")
+const PKO_PLINTH := Color("#5a3a30")
+const PKO_TEAL := Color("#1f4a45")
+const PKO_BRONZE := Color("#4a3a34")
+const PKO_TOWER_GLASS := Color("#607a8b")
+const PKO_DARK_GLASS := M_PAVILION + 0.96875
+const PKO_DOOR := Color("#182d2d")
+const PKO_FASCIA := Color("#1f3f8f")
+const PKO_ACCENT := Color("#733d61")
+const PKO_SIGN := Color("#f6f2df")
 const PKO_WING_WALL := Color("#d2ab98") # the wings' pale pink stone (photos of 30 Nov 2026 along Sienkiewicza)
 const PKO_FOOT := 4.4                   # the polished granite ground floor of the wings
 const PKO_GARDEN := Color("#8db4b8")    # the glass front to Plac Młynarskiego
 const PKO_GLASS := Color("#5f87a3")
 const PKO_ROOF := Color("#6c7074")
-const PKO_BLUE := Color("#1f4f8f")      # the bank's fascia
+const PKO_BLUE := Color("#315b98")      # the square projecting signs
 const PKO_PAVING := Color("#6f6a64")
+## The third coordinate in a ground opening carries its treatment.
+enum PkoOpening { WINDOW, CAFE, LOBBY, POSTER_RIGHT, POSTER_LEFT, SINGLE_DOOR = -1, DOUBLE_DOOR = -2 }
 
 
 func _pko_p(u: float, v: float) -> Vector2:
@@ -6407,6 +6829,182 @@ func _pko_wall(a: Vector2, b: Vector2, y0: float, y1: float, out: Vector2, col: 
 	_wall(_pko_p(a.x, a.y), _pko_p(b.x, b.y), y0, y1, out, col, run)
 
 
+## The west slab's granite band shades two floors of square green glazing and low rails.
+## Each tall bay has three lights across, with a bronze pier and a transom at each storey.
+func _pko_west_offices(w: float, g: float) -> void:
+	kit_face(0.0)
+	kit_wall(0.0, w, g + 3.9, g + PKO_TOP, PKO_GRANITE, 0.0)
+	var bw := w / 17.0
+	var cuts: Array[float] = []
+	for row in 8:
+		cuts.append(lerpf(g + PKO_BASE, g + PKO_GLASS_TOP, row / 7.0))
+	for i in 17:
+		var u := (i + 0.5) * bw
+		var rooms: Array[Vector2i] = []
+		for row in 7:
+			if (i * 7 + row * 5) % 17 < 6:
+				for col in 3:
+					rooms.append(Vector2i(col, row))
+		var office := pack_pane(PANE_OFFICE, 0.04, 0.23 if i % 5 == 1 else 0.94)
+		kit_face(0.04)
+		kit_curtain_grid(u - bw * 0.5 + 0.32, u + bw * 0.5 - 0.32, cuts, 3,
+				PKO_TOWER_GLASS, PKO_BRONZE, rooms, office, 0.085, 0.135,
+				false, PKO_DARK_GLASS, 0.035)
+	for i in 18:
+		var u := clampf(i * bw, 0.32, w - 0.32)
+		kit_face(0.0)
+		kit_proud_block(u - 0.32, u + 0.32, 0.45, g + PKO_BASE, g + PKO_GLASS_TOP, PKO_BRONZE)
+	for floor_i in 2:
+		var y := g + 6.04 + floor_i * 2.55
+		for i in 17:
+			var u := (i + 0.5) * bw
+			var occupied := (i * 7 + floor_i * 8) % 17 < 6
+			var office := pack_pane(PANE_OFFICE, 0.04, 0.23 if i % 5 == 1 else 0.94)
+			kit_face(0.04)
+			if i % 2 == 0:
+				kit_curtain_grid(u - 1.22, u + 1.22, [y, y + 0.48, y + 0.96, y + 1.44, y + 1.92], 3,
+						PKO_GLASS, PKO_TEAL, [], office, 0.075, 0.075, occupied, PKO_DARK_GLASS, 0.035)
+			else:
+				kit_curtain_grid(u - 1.22, u + 1.22, [y, y + 1.92], 1,
+						PKO_TOWER_GLASS.darkened(0.28), PKO_BRONZE, [], office, 0.13, 0.14,
+						occupied, PKO_DARK_GLASS, 0.035)
+				kit_face(0.25)
+				kit_railing(u - 1.23, u + 1.24, y, y + 0.78, PKO_BRONZE, 0.65)
+		kit_face(0.0)
+		kit_ledge(0.0, w, y + 1.95, 0.46, PKO_POLISHED, 0.42)
+
+
+## Individual openings share a granite pier line. Door leaves sit farther back than the display
+## glass. The path follows those steps so the bank stops the car on its drawn facade.
+func _pko_ground(w: float, g: float, bays: Array[Vector3], top: float) -> void:
+	kit_night("retail")
+	var warm := pack_pane(PANE_RETAIL, 0.0, 0.72)
+	var path := PackedVector2Array([_w(0.0, 0.0)])
+	var last := 0.0
+	var previous_face := 0.0
+	for i in bays.size() + 1:
+		var bay := bays[i] if i < bays.size() else Vector3(w, w, 0.0)
+		if bay.x > last:
+			var grade := _centre_grade(last, bay.x, 0.31)
+			var foot := minf(grade.x, grade.y) - 0.3
+			var course := maxf(grade.x, grade.y) + 0.36
+			kit_face(0.31)
+			kit_wall(last, bay.x, foot, course, PKO_PLINTH, 0.0)
+			kit_wall(last, bay.x, course, top, PKO_GRANITE, 0.0)
+			_pko_ground_return(last, previous_face, 0.31, foot, top, path)
+			path.append(_w(bay.x, 0.31))
+			previous_face = 0.31
+		if i == bays.size():
+			break
+		var u := (bay.x + bay.y) * 0.5
+		var hw := (bay.y - bay.x) * 0.5
+		var kind := int(bay.z)
+		var door := kind < 0
+		var wall := -0.22 if door else 0.065
+		var grade := _centre_grade(bay.x, bay.y, wall)
+		var foot := minf(grade.x, grade.y) - 0.3
+		var sill := maxf(grade.x, grade.y) + (0.0 if door else 0.5)
+		_pko_ground_return(bay.x, previous_face, wall, foot, top, path)
+		_centre_plinth(bay.x, bay.y, wall, grade, sill, PKO_PLINTH)
+		if door:
+			kit_face(wall - 0.05)
+			var head := sill + 2.4
+			kit_door(u, sill, 2.4, hw, PKO_TEAL, PKO_DOOR)
+			_centre_pulls(u, sill, wall, PKO_SIGN, kind == PkoOpening.DOUBLE_DOOR)
+			if kind == PkoOpening.DOUBLE_DOOR:
+				_kquad(u - 0.034, u + 0.034, sill, head, wall + 0.045, PKO_TEAL)
+			kit_face(wall + 0.14)
+			kit_canopy(u, head + 0.30, hw + 0.31, 0.52, PKO_TEAL, PKO_GRANITE, true, false)
+			kit_face(wall - 0.065)
+			var next_kind := int(bays[i + 1].z) if i + 1 < bays.size() else PkoOpening.WINDOW
+			kit_curtain_grid(bay.x, bay.y, [head + 0.25, top], 1, PKO_GLASS, PKO_TEAL,
+					[], warm, 0.10, 0.08, next_kind in [PkoOpening.CAFE, PkoOpening.LOBBY], PKO_DARK_GLASS, 0.035)
+		else:
+			kit_face(wall - 0.065)
+			var cuts: Array[float] = [sill, lerpf(sill, top, 0.70), top]
+			var cols := 2
+			var rooms: Array[Vector2i] = []
+			var occupied := kind in [PkoOpening.LOBBY, PkoOpening.CAFE]
+			if kind == PkoOpening.LOBBY:
+				cuts = [sill, lerpf(sill, top, 0.35), lerpf(sill, top, 0.70), top]
+				cols = 3
+			elif i % 4 == 1:
+				rooms.append(Vector2i(0, 0))
+			kit_curtain_grid(bay.x, bay.y, cuts, cols, PKO_GLASS.darkened(0.24), PKO_TEAL,
+					rooms, warm, 0.095, 0.115, occupied, PKO_DARK_GLASS, 0.035)
+			var bank_notice := kind == PkoOpening.LOBBY and bay.y < 27.0
+			if bank_notice or kind in [PkoOpening.POSTER_LEFT, PkoOpening.POSTER_RIGHT]:
+				var notice := bay.y - 0.54 if bank_notice else u + (0.48 if kind == PkoOpening.POSTER_RIGHT else -0.41)
+				_kquad(notice - 0.25, notice + 0.25, sill + 0.54, sill + 1.38,
+						wall + 0.04, PKO_SIGN.darkened(0.04))
+				_kquad(notice - 0.16, notice + 0.16, sill + 1.12, sill + 1.20,
+						wall + 0.08, PKO_TEAL)
+		path.append(_w(bay.y, wall))
+		last = bay.y
+		previous_face = wall
+	_pko_ground_return(w, previous_face, 0.0, g - 0.65, top, path)
+	_collide(path, false)
+	kit_face(0.0)
+
+
+## A cheek fills each depth change, using the same endpoints as the collision line.
+func _pko_ground_return(u: float, from: float, to: float, foot: float, top: float, path: PackedVector2Array) -> void:
+	if is_equal_approx(from, to):
+		return
+	var a := _w(u, from)
+	var b := _w(u, to)
+	_mode = M_STONE
+	_wall(a, b, foot, top, _a if from > to else -_a, PKO_GRANITE.darkened(0.12))
+	path.append(b)
+
+
+## A blue sign band sits under the granite shelf with bold, softly glowing letters.
+func _pko_fascia(u0: float, u1: float, g: float, signs_at: Array[float], shelf: bool) -> void:
+	# Under the shelf the band hangs near its front edge: set back, the shelf cut the letters' tops
+	# off for a driver.
+	var back := 0.55 if shelf else 0.31
+	kit_face(back)
+	kit_ledge(u0, u1, g + 3.70, 0.90, PKO_FASCIA, 0.15)
+	_kquad(u0, u1, g + 3.63, g + 3.70, back + 0.15, PKO_ACCENT)
+	kit_face(back + 0.15)
+	for u in signs_at:
+		kit_letters("BANK POLSKA", u, g + 3.73, 0.84, PKO_SIGN, M_LAMP, true)
+	kit_face(0.0)
+	if shelf:
+		kit_proud_block(u0, u1, 0.90, g + 4.6, g + 5.9, PKO_POLISHED, 1)
+		var a := _w(u0, 0.0)
+		var b := _w(u1, 0.0)
+		var c := _w(u1, 0.90)
+		var d := _w(u0, 0.90)
+		var y := g + 4.6
+		_mode = M_STONE
+		_quad(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(c.x, y, c.y),
+				Vector3(d.x, y, d.y), Vector3.DOWN, PKO_POLISHED.lightened(0.30))
+
+
+
+## End walls show the cut granite courses framing the stair windows near the wing.
+func _pko_slab_end(end: float, out: Vector2, g: float) -> void:
+	var w := kit_front_out(_pko_p(end, 0.0), _pko_p(end, PKO_SLAB), out)
+	var north := end == 0.0
+	var bays: Array[Vector3] = []
+	if north:
+		bays.append(Vector3(w - 3.7, w - 1.15, PkoOpening.CAFE))
+	_pko_ground(w, g, bays, g + 3.9)
+	kit_wall(0.0, w, g + 3.9, g + PKO_TOP, PKO_GRANITE, 0.0)
+	kit_joints(0.0, w, g + 3.9, g + PKO_TOP, 3.5, PKO_TOP, PKO_GRANITE)
+	kit_face(0.033)
+	kit_joints(0.0, w, g + 3.9, g + PKO_TOP, w, 2.95, PKO_GRANITE)
+	var at := 1.72 if north else w - 1.72
+	kit_face(0.07)
+	var stair_light := pack_pane(PANE_HOME, 0.0, 0.68)
+	for row in 8:
+		var y := g + 5.4 + row * 3.36
+		kit_curtain_grid(at - 0.68, at + 0.68, [y, y + 0.94], 1, PKO_TOWER_GLASS.darkened(0.22),
+				PKO_TEAL, [], stair_light, 0.11, 0.11, true, PKO_DARK_GLASS, 0.035)
+	kit_face(0.0)
+
+
 func _build_pko_branch(site: Dictionary) -> void:
 	var g := _ground_under(site["zone"][0])
 	_g = g
@@ -6414,41 +7012,43 @@ func _build_pko_branch(site: Dictionary) -> void:
 	var east := PKO_V
 	var north := -PKO_U
 	var south := PKO_U
-	# --- the slab on Marszałkowska: granite ends and back, then the front in bays
-	_mode = M_STONE
-	_pko_wall(Vector2(0, 0), Vector2(0, PKO_SLAB), g - 0.3, g + PKO_TOP, north, PKO_GRANITE)
-	_pko_wall(Vector2(PKO_LEN, PKO_SLAB), Vector2(PKO_LEN, 0), g - 0.3, g + PKO_TOP, south, PKO_GRANITE)
-	_pko_wall(Vector2(0, 0), Vector2(PKO_LEN, 0), g - 0.3, g + PKO_TOP, west, PKO_GRANITE)
-	# The granite panels' joints on both ends, and the stair's small windows by the wing (the photos
-	# of September 2024 from the tram track, and the 3D view).
-	for end: Array in [[0.0, north], [PKO_LEN, south]]:
-		var w := kit_front_out(_pko_p(end[0], 0.0), _pko_p(end[0], PKO_SLAB), end[1])
-		kit_joints(0.0, w, g + 4.6, g + PKO_TOP, 3.5, 3.0, PKO_GRANITE)
-		var at := 1.6 if (_w(0.0, 0.0) - _pko_p(end[0], PKO_SLAB)).length() < 1.0 else w - 1.6
-		kit_panes([at], [g + 5.4, g + 9.0], 1.5, 1.2, PKO_GLASS.darkened(0.3))
-	# The front: 17 tall bays of glass (three panes each) between dark piers that stand proud.
+	_pko_slab_end(0.0, north, g)
+	_pko_slab_end(PKO_LEN, south, g)
 	var w_front := kit_front_out(_pko_p(0.0, 0.0), _pko_p(PKO_LEN, 0.0), west)
-	var bays := 17
-	var bw := w_front / float(bays)
-	for k in bays:
-		var u := (k + 0.5) * bw
-		_kquad(u - bw * 0.5 + 0.4, u + bw * 0.5 - 0.4, g + PKO_BASE + 0.6, g + PKO_GLASS_TOP, 0.05, PKO_GLASS, M_GLASS)
-	for k in bays + 1:
-		var u := clampf(k * bw, 0.4, w_front - 0.4)
-		_kbox(u - 0.36, u + 0.36, 0.0, 0.4, g + PKO_BASE, g + PKO_GLASS_TOP, PKO_PIER)
-	# the two office floors over the shops: square windows in threes, a granite band over each
-	for fy: float in [5.3, 8.4]:
-		for k in bays:
-			var u := (k + 0.5) * bw
-			_kquad(u - bw * 0.5 + 0.5, u + bw * 0.5 - 0.5, g + fy, g + fy + 1.9, 0.05, PKO_GLASS, _lit(u, g + fy))
-		_kbox(0.0, w_front, 0.0, 0.3, g + fy + 2.05, g + fy + 2.55, PKO_PIER)
-	# the shop floor: lit glass between piers, the blue fascias and the bank's parody name
-	kit_shop_band(0.6, w_front - 0.6, g + 0.35, g + 3.7, bw, PKO_GLASS.darkened(0.35))
-	_mode = M_STONE
-	for f: Array in [[6.0, 24.0], [32.0, 50.0]]:
-		_kbox(f[0], f[1], 0.0, 0.22, g + 3.85, g + 4.7, PKO_BLUE)
-		var at := _w((float(f[0]) + float(f[1])) * 0.5, 0.32)
-		signs.append(["BANK POLSKA", Vector3(at.x, g + 3.98, at.y), Vector3(west.x, 0.0, west.y), 0.5, Color(0.95, 0.97, 1.0)])
+	var west_bays: Array[Vector3] = [
+		Vector3(0.9, 3.5, PkoOpening.CAFE),
+		Vector3(4.2, 6.6, PkoOpening.CAFE),
+		Vector3(7.25, 8.15, PkoOpening.SINGLE_DOOR),
+		Vector3(8.9, 11.3, PkoOpening.CAFE),
+		Vector3(12.2, 15.2, PkoOpening.WINDOW),
+		Vector3(16.1, 18.5, PkoOpening.WINDOW),
+		Vector3(19.4, 21.35, PkoOpening.WINDOW),
+		Vector3(22.0, 26.4, PkoOpening.LOBBY),
+		Vector3(26.4, 28.2, PkoOpening.DOUBLE_DOOR),
+		Vector3(28.2, 33.0, PkoOpening.LOBBY),
+		Vector3(33.8, 36.1, PkoOpening.POSTER_RIGHT),
+		Vector3(37.2, 39.35, PkoOpening.POSTER_LEFT),
+		Vector3(40.4, 42.55, PkoOpening.WINDOW),
+		Vector3(43.65, 45.85, PkoOpening.POSTER_LEFT),
+		Vector3(46.95, 49.2, PkoOpening.WINDOW),
+		Vector3(50.3, 52.5, PkoOpening.POSTER_LEFT),
+		Vector3(53.55, 55.1, PkoOpening.WINDOW),
+	]
+	_pko_ground(w_front, g, west_bays, g + 3.9)
+	_pko_west_offices(w_front, g)
+	_pko_fascia(0.0, w_front, g, [27.3, 50.0], true)
+	kit_ledge(0.72, 11.7, g + 3.08, 0.56, Color("#202022"), 0.38)
+	kit_face(0.38)
+	kit_letters("KAWA", 6.2, g + 3.14, 0.46, Color("#ffd692"), M_LAMP)
+	kit_face(0.0)
+	for u: float in [0.78, 55.2]:
+		_kbox(u - 0.089, u + 0.089, 0.15, 0.93, g + 3.72, g + 4.48, PKO_BLUE)
+		var at := _w(u, 0.53)
+		for side: float in [-1.0, 1.0]:
+			kit_front_out(at + _b * 0.36, at - _b * 0.36, _a * side)
+			kit_face(0.089)
+			kit_letters("BANK", 0.36, g + 3.97, 0.17, PKO_SIGN, M_LAMP)
+			kit_front_out(_pko_p(0.0, 0.0), _pko_p(PKO_LEN, 0.0), west)
 	# the cornice with its green metal edge, the terrace, and the curved glass top floor behind it
 	_kbox(-0.3, w_front + 0.3, 0.0, 0.7, g + PKO_GLASS_TOP, g + PKO_TOP, PKO_GRANITE)
 	_mode = M_STONE
@@ -6476,20 +7076,27 @@ func _build_pko_branch(site: Dictionary) -> void:
 	_pko_wall(Vector2(0, PKO_SLAB), Vector2(0, PKO_DEEP), g + PKO_FOOT, g + PKO_WING, north, PKO_WING_WALL)
 	_pko_wall(Vector2(PKO_LEN, PKO_DEEP), Vector2(PKO_LEN, PKO_SLAB), g + PKO_FOOT, g + PKO_WING, south, PKO_WING_WALL)
 	_pko_wall(Vector2(0, PKO_DEEP), Vector2(PKO_LEN, PKO_DEEP), g + PKO_FOOT, g + PKO_EAST, east, PKO_WING_WALL)
-	# their ground floor in the slab's granite, with a window to each bay on the street and the garden
-	_mode = M_STONE
-	_pko_wall(Vector2(0, PKO_SLAB), Vector2(0, PKO_DEEP), g - 0.3, g + PKO_FOOT, north, PKO_GRANITE)
-	_pko_wall(Vector2(PKO_LEN, PKO_DEEP), Vector2(PKO_LEN, PKO_SLAB), g - 0.3, g + PKO_FOOT, south, PKO_GRANITE)
-	_pko_wall(Vector2(0, PKO_DEEP), Vector2(PKO_LEN, PKO_DEEP), g - 0.3, g + PKO_FOOT, east, PKO_GRANITE)
-	_mode = M_GLASS
+	# Each wing keeps its pink upper stone and the granite course that meets the pavement.
+	var north_w := kit_front_out(_pko_p(0.0, PKO_SLAB), _pko_p(0.0, PKO_DEEP), north)
+	_pko_ground(north_w, g, [], g + PKO_FOOT)
+	var south_w := kit_front_out(_pko_p(PKO_LEN, PKO_SLAB), _pko_p(PKO_LEN, PKO_DEEP), south)
+	var wing_bays: Array[Vector3] = []
 	for k in 13:
-		var v := PKO_SLAB + 1.0 + k * 3.8
-		_pko_wall(Vector2(PKO_LEN + 0.12, v + 1.8), Vector2(PKO_LEN + 0.12, v), g + 0.8, g + 3.4, south, PKO_GLASS.darkened(0.3))
-	# the glass front to the garden, from the first floor to the fifth, in panes between pale posts
+		var u := 1.9 + k * 3.8
+		var door := k == 3 or k == 6
+		wing_bays.append(Vector3(u - 0.90, u + 0.90, PkoOpening.DOUBLE_DOOR if door else PkoOpening.WINDOW))
+	_pko_ground(south_w, g, wing_bays, g + PKO_FOOT)
+	_pko_fascia(8.0, 30.0, g - 0.14, [19.0], false)
+	var east_w := kit_front_out(_pko_p(0.0, PKO_DEEP), _pko_p(PKO_LEN, PKO_DEEP), east)
+	var garden_bays: Array[Vector3] = []
 	for k in 14:
 		var u := 1.5 + k * 3.8
+		_mode = M_GLASS
 		_pko_wall(Vector2(u, PKO_DEEP + 0.15), Vector2(u + 3.6, PKO_DEEP + 0.15), g + 5.4, g + 20.0, east, PKO_GARDEN)
-		_pko_wall(Vector2(u, PKO_DEEP + 0.12), Vector2(u + 3.0, PKO_DEEP + 0.12), g + 0.6, g + 3.6, east, PKO_GLASS.darkened(0.3))
+		var start := east_w - 1.5 - (13 - k) * 3.8
+		garden_bays.append(Vector3(start - 3.0, start, PkoOpening.WINDOW))
+	_mode = M_STONE
+	_pko_ground(east_w, g, garden_bays, g + PKO_FOOT)
 	_mode = M_SKIN + float(S_PUNCHED) / 16.0
 	# the courtyard's three other faces look inwards
 	_pko_wall(Vector2(cu0, cv0), Vector2(cu0, cv1), g, g + PKO_WING, south, PKO_WING_WALL)
@@ -6517,9 +7124,6 @@ func _build_pko_branch(site: Dictionary) -> void:
 	# the courtyard floor, paved dark
 	_mode = M_STONE
 	_cap(_pko_rect(cu0, cv0, cu1, cv1), g + 0.05, PKO_PAVING)
-	# a blue fascia on the south wing's ground floor, the second branch door (the photo)
-	_pko_wall(Vector2(PKO_LEN, 22.0), Vector2(PKO_LEN, 44.0), g + 3.6, g + 4.3, south, PKO_BLUE)
-	_collide(_pko_rect(0.0, 0.0, PKO_LEN, PKO_DEEP))
 	_mode = M_STONE
 
 
