@@ -7116,9 +7116,8 @@ func _pose_camera(dt: float) -> void:
 	if not lens or not fcam.eyed() or fcam.switching:
 		cam.far = _camera_far(maxf(FollowCamera.CAMERA_DISTANCE, cam.size * 1.6), size, driving, pitch)
 	if lens and (fcam.eyed() or fcam.switching):
-		eyes.drive(fcam, cam, sun, car, quality, dt, map, streamer)
+		_view_yaw = eyes.drive(fcam, cam, sun, car, quality, dt, map, streamer)
 		if crash_fx != null: crash_fx.shake_lens(cam, eyes.inside())
-		_view_yaw = rad_to_deg(cam.global_basis.get_euler().y)
 	else:
 		fcam.street_yaw = INF
 	var mode := FollowCamera.VIEW_TOP_DOWN if top_down else eyes.effective(fcam)
