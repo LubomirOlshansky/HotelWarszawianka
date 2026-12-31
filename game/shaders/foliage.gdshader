@@ -209,7 +209,7 @@ void vertex() {
 			if (UV.y > 2.5) {
 				// Thicken each branch around its own centre line as the canopy thins,
 				// so the fork and its twigs stay attached throughout the change.
-				float branches = 1.0 - smoothstep(0.25, 0.76, leaves);
+				float branches = 1.0 - smoothstep(0.18, 0.50, leaves);
 				VERTEX = mix(c, VERTEX, branches);
 			} else if (UV.y < 1.5) {
 				VERTEX = mix(LIMB_FOOT, VERTEX, bare * limbs);
@@ -237,7 +237,7 @@ void vertex() {
 				float hanging = 1.0 - smoothstep(0.38, 0.76, leaves);
 				float winter = 1.0 - smoothstep(0.16, 0.38, leaves);
 				vec3 fork = vec3(0.0, 2.58, 0.0);
-				float canopy = mix(mix(1.0, 0.72, hanging), 0.43, winter);
+				float canopy = mix(mix(1.0, 0.80, hanging), 0.43, winter);
 				VERTEX = fork + (CROWN_MIDDLE + grown - fork) * vec3(canopy, mix(canopy, 0.36, winter), canopy);
 			} else {
 				VERTEX = CROWN_MIDDLE + grown * mix(1.0, 0.92, thin) * mix(1.0, 0.85, bare);

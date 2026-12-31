@@ -15929,9 +15929,9 @@ func _near_broadleaf(high: bool) -> ArrayMesh:
 	st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
 	st.set_custom(0, Color(0, 0, 0, 0))
 	var masses := [
-		[Vector2(0.32, 0.18), 2.08, 6.9, 1.64, 3.85, 0.25, 5],
-		[Vector2(-0.86, 0.28), 1.75, 5.32, 1.39, 3.02, 0.66, 5],
-		[Vector2(0.49, -0.88), 1.98, 4.94, 1.30, 2.84, 0.42, 4],
+		[Vector2(0.24, 0.16), 2.35, 6.9, 1.72, 4.10, 0.25, 6],
+		[Vector2(-0.94, 0.34), 2.15, 5.85, 1.27, 3.55, 0.66, 5],
+		[Vector2(0.62, -0.88), 2.05, 5.40, 1.22, 3.30, 0.42, 5],
 	]
 	for mass: Array in masses:
 		var offset: Vector2 = mass[0]
@@ -15940,9 +15940,9 @@ func _near_broadleaf(high: bool) -> ArrayMesh:
 		var radius: float = mass[3]
 		var skirt: float = mass[4]
 		var yaw: float = mass[5]
-		var sides: int = mass[6] if high else 5
+		var sides: int = mass[6] if high else 5  # a ring above and below: one point alone reads as a spruce
 		var bottom := Vector3(offset.x * 0.7, low, offset.y * 0.7)
-		var top := Vector3(offset.x * 1.28, high_y, offset.y * 1.28)
+		var top := Vector3(offset.x * 1.05, high_y, offset.y * 1.05)
 		var lower := PackedVector3Array()
 		var upper := PackedVector3Array()
 		for i in sides:
@@ -15950,17 +15950,14 @@ func _near_broadleaf(high: bool) -> ArrayMesh:
 			var rim := Vector3(cos(angle), 0.0, sin(angle)) * (radius * (1.0 - 0.09 * sin(angle * 3.0)))
 			var y := skirt + 0.24 * cos(angle * 2.0 + yaw)
 			lower.append(Vector3(offset.x, y, offset.y) + rim)
-			upper.append(Vector3(top.x, lerpf(y, high_y, 0.63), top.z) + rim * 0.62)
+			upper.append(Vector3(top.x, lerpf(y, high_y, 0.74), top.z) + rim * 0.70)
 		var centre := (bottom + top) * 0.5
 		for i in sides:
 			var j := (i + 1) % sides
 			_canopy_face(st, bottom, lower[i], lower[j], centre)
-			if high:
-				_canopy_face(st, lower[i], upper[i], upper[j], centre)
-				_canopy_face(st, lower[i], upper[j], lower[j], centre)
-				_canopy_face(st, top, upper[i], upper[j], centre)
-			else:
-				_canopy_face(st, top, lower[i], lower[j], centre)
+			_canopy_face(st, lower[i], upper[i], upper[j], centre)
+			_canopy_face(st, lower[i], upper[j], lower[j], centre)
+			_canopy_face(st, top, upper[i], upper[j], centre)
 	# The three short boughs remain in summer. Each one supports two longer seasonal
 	# branches with different reaches, plus a finer fork on the higher tier.
 	var fork := Vector3(0, 2.52, 0)

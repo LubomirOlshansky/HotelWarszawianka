@@ -154,7 +154,7 @@ func _check_street_profiles(problems: Array[String]) -> void:
 func _check_street_tree_meshes(meshes: Dictionary[StringName, Mesh], canonical: ArrayMesh, problems: Array[String]) -> void:
 	for key: StringName in [&"near_low", &"near_high", &"far", &"far_limbs"]:
 		var mesh := meshes[key] as ArrayMesh
-		var cap := {&"near_low": 90, &"near_high": 170, &"far": 20, &"far_limbs": 56}
+		var cap := {&"near_low": 125, &"near_high": 170, &"far": 20, &"far_limbs": 56}
 		if mesh.get_surface_count() != 1 or MapBuilder._triangles_of(mesh) > cap[key] \
 				or mesh.surface_get_format(0) != canonical.surface_get_format(0):
 			problems.append("%s lost its one-surface budget or canonical vertex format" % key)
