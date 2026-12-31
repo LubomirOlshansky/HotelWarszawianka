@@ -13,7 +13,7 @@
 	"smola_ask": {"hold": 0.0, "says": []},
 	"smola_good": {"hold": 0.0, "says": []},
 	"smola_bad": {"hold": 0.0, "says": []},
-	"smola_again": {"hold": 0.3, "says": [[3.2, "bouncer", "smola_first"], [4.2, "mati", "smola_first_yes"], [5.2, "", ""], [5.5, "bouncer", "smola_three"]]},
+	"smola_again": {"hold": 0.3, "says": [[3.2, "bouncer", "smola_first"], [4.2, "mati", "smola_first_yes"], [4.95, "", ""], [5.5, "bouncer", "smola_three"]]},
 	"smola_in": {"hold": 0.1, "says": [[0.2, "mati", "smola_photo"], [1.6, "", ""], [2.4, "bouncer", "smola_head"], [3.9, "", ""], [6.2, "kolek", "smola_coat"], [8.0, "", ""]]},
 	"smola_out": {"hold": 1.2, "says": [[0.2, "mati", "smola_together"], [1.6, "", ""], [6.6, "mati", "smola_where"], [8.0, "", ""], [8.3, "bouncer", "smola_never"]]},
 	"chairs_out": {"hold": 0.1, "says": [[0.4, "director", "chairs_who"], [2.8, "", ""]]},
@@ -22,6 +22,9 @@
 	"kasia_good": {"hold": 0.0, "says": []},
 	"kasia_bad": {"hold": 0.0, "says": []},
 	"chairs_back": {"hold": 0.6, "says": [[2.8, "director", "chairs_taken"], [4.5, "", ""], [5.9, "kasia", "chairs_yours"], [9.1, "", ""], [10.2, "kasia", "chairs_have"], [12.6, "", ""]]},
-	"first_order": {"hold": 0.0, "says": [[0.25, "borys", "first_museum"], [2.67, "", ""], [2.75, "zdzich", "first_wall"], [5.25, "", ""], [5.42, "borys", "first_onwall"], [6.67, "", ""]]},
-	"first_eaten": {"hold": 0.1, "says": [[5.42, "expert", "first_bold"], [6.5, "", ""], [7.83, "borys", "first_same"]]}
+	"hero_fired": {"hold": 0.0, "says": [[0.5, "director", "hero_topic"], [3.33, "", ""], [3.8, "laptop", "hero_files"], [5.4, "", ""], [7.05, "hero", "hero_office"]], "notes": [[5.5, 7.0, "luber", "hero_offer"]]},
+	"first_order": {"hold": 0.0, "says": [[0.05, "zdzich", "first_wall"], [1.85, "", ""], [2.0, "borys", "first_onwall"], [3.0, "", ""]]},
+	"first_hung": {"hold": 0.0, "says": [[3.5, "borys", "first_rule"]]},
+	"tajny_intro": {"hold": 0.0, "says": [[0.4, "courier", "tajny_known"], [1.7, "", ""], [1.9, "kebabulo", "tajny_nobody"], [3.67, "kebabulo", "tajny_job"]]},
+	"boars_intro": {"hold": 0.0, "says": [[0.3, "teacher", "boars_breathe", "top"], [2.05, "", ""], [3.4, "keeper", "boars_grab"]]}
 }

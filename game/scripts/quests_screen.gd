@@ -48,6 +48,7 @@ const HUB_GAP := 10.0
 const SHEET_NARROW := 330.0
 const BIG_ICON := 64.0
 const FACE := 56.0
+const CAST_FACE := 32.0  # each of the people of a story chapter (`_cast`)
 const T_TITLE := 17.0
 const T_SUB := 13.0
 const T_BIG := 20.0
@@ -178,6 +179,7 @@ func _build() -> void:
 	_detail_scroll.name = "detail_scroll"
 	_detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_detail_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_fade_scroll(_detail_scroll)
 	dv.add_child(_detail_scroll)
 	_detail_box = VBoxContainer.new()
 	_detail_box.name = "detail_box"
@@ -344,6 +346,7 @@ func _fill() -> void:
 ## Map hub v3: ZADANIA is one list of every kind under its group's name (mock 4-zadania), the
 ## picked one's sheet on the right; KOLEKCJA a notebook page (collection_page.gd).
 func _fill_hub() -> void:
+	_detail_scroll.add_theme_color_override("scroll_hint_vertical_color", UiKit.SOLID)
 	_back.visible = false
 	_tab_scroll.visible = false
 	_bg.color = Color(UiKit.CARD_SOLID, 0.9)  # the map stays faintly there under the hub
@@ -632,17 +635,20 @@ func _fill_detail() -> void:
 		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tv.add_child(sl)
 	var who := str(it.get("who", ""))
-	if who != "" and Portraits.has_face(who) and Portraits.face(who) != null:
+	# The people of a story chapter stand under its words, the caller first: their face is not said twice.
+	if who != "" and it.get("cast", []).is_empty() and Portraits.has_face(who) and Portraits.face(who) != null:
 		var face := Portraits.badge(FACE * pt)
 		Portraits.set_badge(face, who, col)
 		face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		head.add_child(face)
 	var about := Lang.pick(str(it["about"][0]), str(it["about"][1]))
-	if about != "":
-		var al := _label(about, T_SUB + 1.0, CREAM)
-		al.name = "about"
-		al.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_detail_box.add_child(al)
+	# What it is, who is in it, then the friend's own words: these are the longest and may wait under the fold.
+	var people: Array = it.get("cast", [])
+	var said := about.find("\n\n") if not people.is_empty() else -1
+	_words("about", about.left(said) if said >= 0 else about)
+	_cast(people, col)
+	if said >= 0:
+		_words("said", about.substr(said + 2))
 	var facts: Array = it.get("facts", [])
 	if not facts.is_empty() and hub() and not it.get("fact_rows", false):
 		# v3: the facts as a row of chips (mock 4-zadania: "PALMA · 1,4 KM", "~6 MIN").
@@ -694,6 +700,54 @@ func _fill_detail() -> void:
 	_buttons.visible = not _detail_buttons.is_empty()
 
 
+## A paragraph of the detail (none for no words).
+func _words(key: String, text: String) -> void:
+	if text == "":
+		return
+	var l := _label(text, T_SUB + 1.0, CREAM)
+	l.name = key
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detail_box.add_child(l)
+
+
+## What goes on past the panel's edge fades into it, so a row cut in half reads as "there is more", not as a fault.
+func _fade_scroll(sc: ScrollContainer) -> void:
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color.WHITE)
+	ramp.set_color(1, Color.TRANSPARENT)  # white at no alpha
+	var fade := GradientTexture2D.new()
+	fade.gradient = ramp
+	fade.fill_to = Vector2(0, 1)
+	fade.width = 4
+	fade.height = _px(30)
+	sc.scroll_hint_mode = ScrollContainer.SCROLL_HINT_MODE_ALL
+	sc.add_theme_icon_override("scroll_hint_vertical", fade)
+	sc.add_theme_color_override("scroll_hint_vertical_color", UiKit.RAISED)
+
+
+## Who is in this story (`people`: characters.gd rows): each one's face, name and who they are to the player.
+func _cast(people: Array, col: Color) -> void:
+	for p: Dictionary in people:
+		var row := HBoxContainer.new()
+		row.name = "cast_" + str(p["face"])
+		row.add_theme_constant_override("separation", _px(8))
+		var who := Lang.pick(str(p["name"][0]), str(p["name"][1]))
+		var face := Portraits.badge(CAST_FACE * pt)
+		Portraits.set_badge(face, who, col)
+		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(face)
+		var texts := VBoxContainer.new()
+		texts.add_theme_constant_override("separation", 0)
+		texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		texts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(texts)
+		texts.add_child(_label(who, T_SUB, CREAM))
+		var role := _label(Lang.pick(str(p["role"][0]), str(p["role"][1])), T_SUB, MUTED)
+		role.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		texts.add_child(role)
+		_detail_box.add_child(row)
+
+
 ## The screen's parts inside the safe area: the top row (‹ MAP and the tabs), the NOW line under it,
 ## then the list on the left and the detail on the right down to the safe area's bottom.
 func _fit() -> void:
@@ -727,7 +781,7 @@ func _fit() -> void:
 	_detail.position = Vector2(dx, y)
 	_detail.size = Vector2(maxf(120.0 * pt, s.end.x - m - dx), h)
 	var inner := _detail.size.x - 28.0 * pt
-	for l: Label in [_detail_box.find_child("about", true, false), _detail_box.find_child("none", true, false)]:
+	for l: Label in [_detail_box.find_child("about", true, false), _detail_box.find_child("said", true, false), _detail_box.find_child("none", true, false)]:
 		if l != null:
 			l.custom_minimum_size.x = inner
 	var title := _detail_box.find_child("title", true, false) as Label
@@ -766,7 +820,7 @@ func _fit_hub(s: Rect2) -> void:
 			face.set_content_margin(side, 18.0 * pt)
 		_detail.add_theme_stylebox_override("panel", face)
 		var inner := s.size.x - 36.0 * pt - 12.0 * pt
-		for l: Label in [_detail_box.find_child("about", true, false), _detail_box.find_child("none", true, false)]:
+		for l: Label in [_detail_box.find_child("about", true, false), _detail_box.find_child("said", true, false), _detail_box.find_child("none", true, false)]:
 			if l != null:
 				l.custom_minimum_size.x = inner
 		var ttl := _detail_box.find_child("title", true, false) as Label
@@ -817,7 +871,7 @@ func _fit_hub(s: Rect2) -> void:
 		face.set_content_margin(side, 18.0 * pt)
 	_detail.add_theme_stylebox_override("panel", face)
 	var inner := dw - 36.0 * pt - 12.0 * pt  # the scroll bar's room too (it widened the sheet past the edge)
-	for l: Label in [_detail_box.find_child("about", true, false), _detail_box.find_child("none", true, false)]:
+	for l: Label in [_detail_box.find_child("about", true, false), _detail_box.find_child("said", true, false), _detail_box.find_child("none", true, false)]:
 		if l != null:
 			l.custom_minimum_size.x = inner
 	var title := _detail_box.find_child("title", true, false) as Label
@@ -830,10 +884,17 @@ func _fit_hub(s: Rect2) -> void:
 		title.add_theme_font_size_override("font_size", _px(T_BIG if narrow else 24.0))
 	# Two buttons side by side while their words fit, else one over the other.
 	var need := 0.0
+	var all := 0.0
 	for b in _detail_buttons:
 		b.clip_text = false
 		need = maxf(need, b.get_minimum_size().x)
-	_buttons.vertical = _detail_buttons.size() > 1 and need * 2.4 + 8.0 * pt > inner
+		all += b.get_minimum_size().x + 8.0 * pt
+	var tight := need * 2.4 + 8.0 * pt > inner
+	_buttons.vertical = _detail_buttons.size() > 1 and all > inner
+	if tight and not _buttons.vertical:
+		# Each as wide as its words ask, the row keeps the room for who is in this story over it.
+		for b in _detail_buttons:
+			b.size_flags_stretch_ratio = b.get_minimum_size().x
 	var flow := _detail_box.find_child("facts", true, false) as HFlowContainer
 	if flow != null:
 		flow.custom_minimum_size.x = inner

@@ -1427,6 +1427,7 @@ func _street_finish() -> void:
 		out["road_owners_usec"] = _street_timing(_street_road_usec)
 	out["completed"] = _street_started and (m.flags.street_route.is_empty() or _street.moving + 0.000001 >= m.flags.street_seconds)
 	var families: Dictionary = out["by_owner_family"].get("packs", {})
+	out["camera"] = {"drawn": m._camera_name, "owner": m._camera_source}  # the view the sample was taken in
 	out["clubs"] = {"running": int(families.get("running_club", {}).get("exposed", 0)),
 			"cycling": int(families.get("cycling_pack", {}).get("exposed", 0))}
 	out["packs_usec"] = _street_timing(_street_pack_usec)

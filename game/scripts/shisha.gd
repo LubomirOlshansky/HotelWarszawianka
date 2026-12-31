@@ -30,6 +30,7 @@ extends "res://scripts/activity.gd"
 ## the meet: the hidden start plays), --shisha-door (he is in, the car 25 m from the lounge's
 ## entrance), --shisha-arrive, --shisha-lounge, --shisha-terrace, --shisha=0 (none), --shisha-log.
 
+const Characters := preload("res://scripts/characters.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const Rave := preload("res://scripts/rave.gd")
@@ -618,8 +619,7 @@ func ring() -> bool:
 
 
 func _call_card() -> Dictionary:
-	return {"who": FRIEND, "about": ["Kumpel z Browarów. Kupił po 69. Dalej trzyma.",
-			"Your mate from Browary. Bought at 69k. Still holding."]}
+	return {"who": FRIEND, "about": Characters.about("stas")}
 
 
 func _offer_card() -> Dictionary:
