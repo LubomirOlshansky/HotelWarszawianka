@@ -925,7 +925,8 @@ func _process(dt: float) -> void:
 	var right: Vector2 = traffic.view_right
 	var ahead: Vector2 = traffic.view_ahead
 	var half: Vector2 = traffic.view_half + Vector2.ONE * MARGIN
-	_cull_far(centre, right, ahead, half)
+	if not traffic.view_switch:
+		_cull_far(centre, right, ahead, half)
 	# Advance existing walkers before placing births. Each birth writes its validated pose directly
 	# to this frame's buffer, even at a join where walking can change the offset and elevation.
 	# Births join the people index on their next frame (the cut look covers the gap).
@@ -956,7 +957,7 @@ func _process(dt: float) -> void:
 	else:
 		_full_time = 0.0
 	var recycle := _full_time + 0.000001 >= RECYCLE_WAIT
-	if _alive_count != target or recycle:
+	if not traffic.view_switch and (_alive_count != target or recycle):
 		var player: Vector3 = traffic.player_pos
 		var car := Vector2(player.x, player.z)
 		var vel3: Vector3 = traffic.player_vel

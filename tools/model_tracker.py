@@ -6,7 +6,7 @@ Usage:
     python3 -I tools/model_tracker.py --viewer[=DIR]   # the table and the 3D viewer in DIR (default build/models/)
           [--bins=DIR] [--blocks] [--prs] [--only=a,b] [--text-packs] [--map=CENTRUM.json]
           (--map draws another map under the dots, such as one still in a pull request)
-    python3 -I tools/model_tracker.py --guard[=DIR]    # exit 1 when the built site holds refs/, keys or home paths
+    python3 -I tools/model_tracker.py --guard[=DIR]    # exit 1 when the site is unreadable or has private data
     python3 -I tools/model_tracker.py --shader         # compile the viewer's port of building.gdshader (glslang)
     any of them takes --sites=PATH (a list export_sites.gd --list wrote) instead of running Godot for it
 
@@ -52,11 +52,15 @@ import struct
 import subprocess
 import sys
 import unicodedata
+import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
+from safe_rm import safe_rmtree  # noqa: E402
+
 OUT_MD = os.path.join(ROOT, 'build', 'models', 'TRACKER.md')
 PACK_BYTES = 1 << 20
+PACK_FILE = re.compile(r'p[0-9]+-[0-9a-f]{10}\.(?:bin|txt)')
 # The whole site's GLB packs (audit, 7 Dec: 123 MB once the walls carried the game's UVs): a ceiling the
 # build fails over, so a later change cannot double the site's size unnoticed. Raised on purpose when new
 # models reached it and the site stopped updating: 140 -> 220 MB on 24 Dec (154.5 MB), 220 -> 400 MB on
@@ -306,11 +310,11 @@ def site_list(path=None):
     PATH names a list it wrote): [{key, name, kind, x, z, w, d}]. Never committed: it would change in
     every model pull request (audit, 2026-12-03)."""
     if not path:
-        path = os.path.join(ROOT, 'build', 'models', 'sites.json')
+        path = os.path.join(ROOT, 'build', 'models_sites.json')
         os.makedirs(os.path.dirname(path), exist_ok=True)
         godot = os.environ.get('GODOT', 'godot')
         cmd = [godot, '--headless', '--path', os.path.join(ROOT, 'game'), '--script', 'res://tools/export_sites.gd',
-               '--', '--list=' + path]
+               '--quit-after', '600', '--', '--nosave', '--list=' + path]
         res = subprocess.run(cmd, capture_output=True, text=True)
         if res.returncode != 0 or not os.path.exists(path):
             raise SystemExit('model_tracker: %s failed (GODOT=%s): %s' % (' '.join(cmd[3:5]), godot, (res.stdout + res.stderr)[-400:]))
@@ -981,51 +985,69 @@ def open_prs():
 
 # The viewer is public (models.aroundwarsaw.app): what must never be in it. Google imagery and our reference
 # photos stay in the gitignored refs/ (the Google imagery rule), keys stay out of files, and so do home paths.
-LEAK = re.compile(rb'refs/|3dtiles|streetview|/Users/|/home/|/mnt/|AIza[0-9A-Za-z_-]{20,}|ghp_[0-9A-Za-z]{20,}|sk-[0-9A-Za-z]{20,}', re.I)
+LEAK = re.compile(
+    rb'(?P<reference>refs/|3dtiles|streetview)|(?P<absolute_path>/Users/|/home/|/mnt/)'
+    rb'|(?P<credential>AIza[0-9A-Za-z_-]{20,}|ghp_[0-9A-Za-z]{20,}|sk-[0-9A-Za-z]{20,})', re.I)
 
 
 def guard(out_dir, skip=('TRACKER.md', 'sites.json')):
-    """Every file in the built viewer but the local-only ones (skip), searched for LEAK (the GLB packs too, gzip text or binary): 'path: match' lines."""
+    """Require a readable viewer and report private data by relative file name and category."""
     found = []
-    for base, _, files in os.walk(out_dir):
+    required = {'index.html', 'data.json'}
+
+    def walk_error(error):
+        found.append(f'{os.path.relpath(error.filename or out_dir, out_dir)}: cannot scan viewer directory')
+
+    for base, _, files in os.walk(out_dir, onerror=walk_error):
         for name in files:
             if name in skip:
                 continue
             p = os.path.join(base, name)
-            data = open(p, 'rb').read()
-            if name.endswith('.txt') and name.startswith('p'):
-                data = gzip.decompress(base64.b64decode(data))
+            rel = os.path.relpath(p, out_dir)
+            if not os.path.isfile(p):
+                found.append(f'{rel}: cannot read viewer file')
+                continue
+            try:
+                with open(p, 'rb') as f:
+                    data = f.read()
+                if name.endswith('.txt') and name.startswith('p'):
+                    data = gzip.decompress(base64.b64decode(data))
+            except (OSError, ValueError, EOFError, zlib.error):
+                found.append(f'{rel}: cannot read viewer file')
+                continue
+            required.discard(rel)
             for m in LEAK.finditer(data):
-                found.append('%s: %s' % (os.path.relpath(p, out_dir), m.group(0)[:40].decode('latin-1')))
+                found.append(f'{rel}: {m.lastgroup} [redacted]')
+    found.extend(f'{name}: required viewer file missing or unreadable' for name in sorted(required))
     return found
 
 
 def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False, map_path=''):
     import status_page
-    os.makedirs(os.path.join(out_dir, 'glb'), exist_ok=True)
-    if not bins:
+    if bins is not None:
+        if not bins or not os.path.isdir(bins):
+            raise SystemExit(f'model_tracker: --bins must name a dump directory: {bins!r}')
+    else:
         if os.environ.get('CI') and not os.path.exists(os.path.join(ROOT, 'game', 'map', 'lod2.bin')):
             raise SystemExit('model_tracker: game/map/lod2.bin is missing (tools/map_pack.py fetch): the skins and '
                              'photo fronts would ship without their buildings')
         bins = os.path.join(ROOT, 'build', 'models_bins')
         godot = os.environ.get('GODOT', 'godot')
         cmd = [godot, '--headless', '--path', os.path.join(ROOT, 'game'), '--script', 'res://tools/export_sites.gd',
-               '--', '--dump=' + bins] + (['--only=' + only] if only else [])
+               '--quit-after', '600', '--', '--nosave', '--dump=' + bins] + (['--only=' + only] if only else [])
         print('running', ' '.join(cmd))
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
     sites = {s['key']: s for s in t['sites']}
     want = set(only.split(',')) if only else None
     models, packs = {}, []
     fronts = {'pf_' + str(d['id']): d for d in json.loads(read('game/data/photo_fronts.json'))}
-    for old in glob.glob(os.path.join(out_dir, 'glb', '*')):
-        os.remove(old)
     for s in t['sites']:
         if s['kind'] == 'block' and not blocks:
             continue
         if want and s['key'] not in want:
             continue
         p = os.path.join(bins, s['key'] + '.bin')
-        if not os.path.exists(p):
+        if not os.path.isfile(p):
             continue
         extra = None
         if s['key'] in fronts and not lod2_tail(p):
@@ -1041,20 +1063,16 @@ def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False, map_path=''):
         models[s['key']] = {'tris': tris, 'kb': round(len(glb) / 1024), 'x': s['x'], 'z': s['z'], 'y0': y0,
                             'p': len(packs) - 1, 'o': len(packs[-1]), 'n': len(glb)}
         packs[-1] += glb
+    if not models:
+        raise SystemExit(f'model_tracker: no eligible model dumps in {bins!r}')
+    total = sum(len(b) for b in packs)
+    if not only and total > MAX_GLB_BYTES:
+        raise SystemExit('model_tracker: the GLB packs are %.1f MB, over the %.0f MB ceiling (MAX_GLB_BYTES): '
+                         'shrink the models or raise it on purpose' % (total / 1e6, MAX_GLB_BYTES / 1e6))
     # Each pack is named by its content (pN-HASH): a browser holding last build's pack under the same
     # name sliced it at this build's offsets ("Could not load the model file", F 8 Dec), and the packs
     # are cached for an hour. A changed pack is a new URL; an unchanged one stays cached.
-    pack_names = []
-    for i, b in enumerate(packs):
-        name = 'p%d-%s' % (i, hashlib.sha256(bytes(b)).hexdigest()[:10])
-        pack_names.append(name)
-        if text_packs:
-            # An artifact serves no binary files: gzip, then base64 in a .txt (the page un-gzips natively).
-            with open(os.path.join(out_dir, 'glb', name + '.txt'), 'wb') as f:
-                f.write(base64.b64encode(gzip.compress(bytes(b), 9, mtime=0)))
-        else:
-            with open(os.path.join(out_dir, 'glb', name + '.bin'), 'wb') as f:
-                f.write(b)
+    pack_names = [f'p{i}-{hashlib.sha256(b).hexdigest()[:10]}' for i, b in enumerate(packs)]
     rows = t['rows']
     if prs:
         for pr in open_prs():
@@ -1086,8 +1104,6 @@ def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False, map_path=''):
             r[f] = re.sub(r'`?(?:refs|/mnt)/[^\s`;,)]*`?', 'reference photos', r.get(f) or '')
         r['glb'] = [k for k in r['keys'] if k in models]
         r['area'] = round(sum(sites[k]['w'] * sites[k]['d'] for k in r['keys'] if k in sites))
-    with open(os.path.join(out_dir, 'data.json'), 'w', encoding='utf-8') as f:
-        json.dump(payload, f, ensure_ascii=False, separators=(',', ':'))
     html = viewer_html()
     bad = check_viewer_shader(html)
     if bad:
@@ -1096,15 +1112,32 @@ def viewer(t, out_dir, bins, blocks, prs, only, text_packs=False, map_path=''):
         if os.environ.get('CI'):
             raise SystemExit('model_tracker: glslangValidator is missing (apt-get install glslang-tools): the viewer shader must be compiled before a deploy')
         print('model_tracker: glslangValidator not found, the viewer shader is not compiled here')
+
+    pack_dir = os.path.join(out_dir, 'glb')
+    if os.path.islink(pack_dir):
+        raise SystemExit('model_tracker: glb must be a real directory in the viewer output')
+    os.makedirs(pack_dir, exist_ok=True)
+    suffix = '.txt' if text_packs else '.bin'
+    current_packs = {name + suffix for name in pack_names}
+    for name, b in zip(pack_names, packs):
+        path = os.path.join(pack_dir, name + suffix)
+        if os.path.islink(path):
+            safe_rmtree(path, out_dir)
+        with open(path, 'wb') as f:
+            # An artifact serves no binary files: gzip, then base64 in a .txt (the page un-gzips natively).
+            f.write(base64.b64encode(gzip.compress(bytes(b), 9, mtime=0)) if text_packs else b)
     with open(os.path.join(out_dir, 'index.html'), 'w', encoding='utf-8') as f:
         f.write(html)
+    with open(os.path.join(out_dir, 'data.json'), 'w', encoding='utf-8') as f:
+        json.dump(payload, f, ensure_ascii=False, separators=(',', ':'))
+    with os.scandir(pack_dir) as entries:
+        obsolete = [old.path for old in entries if old.name not in current_packs
+                    and PACK_FILE.fullmatch(old.name) and (old.is_symlink() or old.is_file())]
+    for path in obsolete:
+        safe_rmtree(path, out_dir)
     leaks = guard(out_dir)
     if leaks:
         raise SystemExit('model_tracker: the viewer would publish what it must not:\n  ' + '\n  '.join(leaks))
-    total = sum(len(b) for b in packs)
-    if not only and total > MAX_GLB_BYTES:
-        raise SystemExit('model_tracker: the GLB packs are %.1f MB, over the %.0f MB ceiling (MAX_GLB_BYTES): '
-                         'shrink the models or raise it on purpose' % (total / 1e6, MAX_GLB_BYTES / 1e6))
     print('model_tracker: viewer in %s, %d models in %d packs, %.1f MB of GLB' % (out_dir, len(models), len(packs), total / 1e6))
 
 
@@ -1114,7 +1147,7 @@ def main(argv):
         leaks = guard(opts['guard'] or os.path.join(ROOT, 'build', 'models'), skip=())
         for x in leaks:
             print('  ' + x)
-        print('model_tracker guard: %s' % ('%d leak(s)' % len(leaks) if leaks else 'OK'))
+        print('model_tracker guard: %s' % ('%d problem(s)' % len(leaks) if leaks else 'OK'))
         return 1 if leaks else 0
     if 'shader' in opts:
         # The viewer's shader port alone (no Godot, ~1 s): a building.gdshader edit the port cannot carry

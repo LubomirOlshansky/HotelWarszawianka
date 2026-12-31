@@ -71,7 +71,7 @@ AREAS: dict[str, tuple[tuple[str, ...], str]] = {
         "missing or left behind (car falls through or sticks), worker-thread safety.",
     ),
     "platform": (
-        ("game/project.godot", "game/export_presets.cfg", "game/addons/nw_android_export", "game/icons/", "tools/export_", ".github/",
+        ("game/project.godot", "game/export_presets.cfg", "game/addons/", "game/icons/", "tools/export_", ".github/",
          "tools/ci_", "tools/verify.sh"),
         "Export and platform settings (iOS/Android), project settings that change every device, "
         "CI and gate rules that could skip a check or pass on failure.",
@@ -83,7 +83,14 @@ AREAS: dict[str, tuple[tuple[str, ...], str]] = {
     ),
 }
 # Paths no review needs (docs, art, sound); anything else unmatched is reported.
-QUIET = ("docs/", ".gitignore", "CLAUDE.md", "CREDITS.md", "game/fonts/", "site/", "game/art/", "game/audio/", ".claude/", "README", "CONTRIBUTING", "LICENSE", "scratch/", "game/addons/")
+QUIET = ("docs/", ".gitignore", "AGENTS.md", "CLAUDE.md", "CREDITS.md", "game/fonts/", "site/",
+         "game/art/", "game/audio/", ".claude/", "README", "CONTRIBUTING", "LICENSE", "scratch/")
+ADDON_DOCS = {"LICENSE", "README.md", "OFL-IBMPlexSans.txt", "OFL-IBMPlexMono.txt", "OFL-JetBrainsMono.txt"}
+
+
+def is_quiet(path: str) -> bool:
+    return path.startswith(QUIET) or (
+        path.startswith("game/addons/") and pathlib.PurePosixPath(path).name in ADDON_DOCS)
 
 
 def git(*args: str) -> str:
@@ -141,6 +148,7 @@ def changed(sha: str) -> list[str]:
 
 
 def areas_of(files: list[str]) -> list[str]:
+    files = [f for f in files if not is_quiet(f)]
     hit = [a for a, (pre, _) in AREAS.items() if a != "tools" and any(f.startswith(pre) for f in files)]
     if not hit and any(f.startswith(AREAS["tools"][0]) for f in files):
         hit = ["tools"]
@@ -223,7 +231,7 @@ def main(argv: list[str]) -> int:
     for sha in shas:
         files = changed(sha)
         all_paths.update(files)
-        unmatched.update(f for f in files if not f.startswith(QUIET)
+        unmatched.update(f for f in files if not is_quiet(f)
             and not any(f.startswith(pre) for pre, _ in AREAS.values()))
         for a in areas_of(files):
             if not only or a in only:

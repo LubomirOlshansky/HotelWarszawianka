@@ -138,7 +138,7 @@ class FencedCity extends Fakes.FlatMap:
 
 ## Every still-shot reel (data/still_reels/*.json): the loop closes (one with a hard cut has none), every figure has a place, and no store
 ## build carries it. What touches or pops up needs the real map (heights, a way over a bridge
-## and one under it): a take prints it; here a made-up car and dog show that the look-outs work.
+## and one under it): a take prints it; here small casts exercise the layout rules.
 func _still_reels() -> void:
 	var dir := "res://data/still_reels/"
 	var files := DirAccess.get_files_at(dir)
@@ -164,6 +164,18 @@ func _still_reels() -> void:
 						{"id": "out", "mesh": "car", "road": "out", "start": 6, "speed": [[0, 15]]}]}, null)
 		var pops: PackedStringArray = rig.call("pops")
 		_expect(pops.is_empty() == (stay == 6.0), "a parked car that stays until %.0f s and drives off at 6 s: %s" % [stay, pops])
+		rig.free()
+	# Towarowa's tram ends its route off camera. Judge a disappearance using the picture that last drew it.
+	for moving: bool in [false, true]:
+		var rig: Node3D = (load("res://scripts/still_reel.gd") as GDScript).new()
+		root.add_child(rig)
+		var spec := {"frames": 90, "fps": 30, "take": [0, 2], "view": [0, 0, 0, 0, -30, 100], "roads": {}, "movers": [],
+				"cast": [{"id": "car", "mesh": "car", "keys": [[0, 0, 0, 0, 0, 0]], "hide": [1, 3]}]}
+		if moving:
+			spec["cam"] = [[0.0, [0, 0, 0], 100], [0.5, [100, 0, 0], 100], [2.0, [100, 0, 0], 100]]
+		rig.call("setup", spec, null)
+		var pops: PackedStringArray = rig.call("pops")
+		_expect(pops.is_empty() == moving, "a car vanishing with moving camera %s: %s" % [moving, pops])
 		rig.free()
 	# A sledge tied to somebody the cast has lost glides by itself: said, and only then.
 	for puller: String in ["boar", "nobody"]:
@@ -212,7 +224,8 @@ func _still_reels() -> void:
 	var presets := FileAccess.get_file_as_string("res://export_presets.cfg")
 	for line in presets.split("\n"):
 		if line.begins_with("exclude_filter="):
-			_expect("scripts/still_reel.gd" in line and "data/still_reels/*" in line, "an export preset carries the still reels")
+			_expect("scripts/still_reel.gd" in line and "scripts/still_reel_future.gd" in line and "data/still_reels/*" in line,
+					"an export preset carries the still reels or their Towarowa props")
 
 
 ## Every light choreography of the Młotek reel (data/promo/mlotek_*.json): it reads, each cue finds a light

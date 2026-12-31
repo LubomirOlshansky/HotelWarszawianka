@@ -99,6 +99,7 @@ func drive(car: Node, stick: Vector2, stick_on: bool, keys: Dictionary, gas: boo
 	var down: bool = keys.get("down", false)
 	var brake_key: bool = keys.get("brake", false)
 	if scheme == CLASSIC:
+		_set_aim = Vector2.ZERO
 		# The on-screen arrows and the keyboard's A / D (or ← / →) are both all or nothing, so both
 		# ramp the same way. Before 2026-12-03 a key gave full lock in the first frame: on the Mac
 		# (the iPhone app on a MacBook, mac_mode.gd) every tap of A or D threw the car across the lane.
@@ -149,7 +150,7 @@ func drive(car: Node, stick: Vector2, stick_on: bool, keys: Dictionary, gas: boo
 				aim = k.normalized()
 				amount = 1.0
 		var yaw := cam_yaw
-		if scheme == POINT and FOLLOW_HELD:
+		if scheme == FIXED or (scheme == POINT and FOLLOW_HELD):
 			if aim == Vector2.ZERO:
 				_set_aim = Vector2.ZERO
 			else:

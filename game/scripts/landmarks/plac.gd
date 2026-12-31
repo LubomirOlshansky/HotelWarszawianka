@@ -2031,44 +2031,6 @@ func _exit_point(ring: PackedVector2Array, c: Vector2, d: Vector2, reach: float)
 	return best
 
 
-## Vertical fins standing `depth` out from a ring's walls, one every `step` metres along it,
-## `w` thick, from y0 to y1, with a top; none within `gap` of a point in `skip` (a doorway).
-func _fins(ring: PackedVector2Array, y0: float, y1: float, step: float, w: float, depth: float, col: Color,
-		skip: PackedVector2Array, gap: float) -> void:
-	var keep := _mode
-	_mode = M_STONE
-	var next := step * 0.5   # where the next fin stands, from the start of the current edge
-	for i in ring.size():
-		var a := ring[i]
-		var b := ring[(i + 1) % ring.size()]
-		var length := a.distance_to(b)
-		if length < 0.01:
-			continue
-		var e := (b - a) / length
-		var out := _out(ring, a, b)
-		while next <= length:
-			var p := a + e * next
-			next += step
-			var clear := true
-			for s in skip:
-				if p.distance_to(s) < gap:
-					clear = false
-					break
-			if not clear:
-				continue
-			var p0 := p - e * w * 0.5
-			var p1 := p + e * w * 0.5
-			var q0 := p0 + out * depth
-			var q1 := p1 + out * depth
-			_wall(p0, q0, y0, y1, -e, col)
-			_wall(q0, q1, y0, y1, out, col)
-			_wall(q1, p1, y0, y1, e, col)
-			_quad(Vector3(p0.x, y1, p0.y), Vector3(q0.x, y1, q0.y), Vector3(q1.x, y1, q1.y), Vector3(p1.x, y1, p1.y),
-					Vector3.UP, col.lightened(0.06))
-		next -= length
-	_mode = keep
-
-
 ## Królewska is the long north edge. Set the frame at its west end, clear of the projecting
 ## canopy. Two narrow stair volumes flank the south bar at its ends.
 func _build_wiktoria(site: Dictionary) -> void:

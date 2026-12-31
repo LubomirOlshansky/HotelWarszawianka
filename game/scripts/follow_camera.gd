@@ -177,7 +177,7 @@ const VIEW_AERIAL := 2
 const VIEW_RISING := 3
 const VIEW_TOP_FOLLOW := 4
 ## DEV → "Widok z ulicy (test)" (F 2026-12-22): the low chase behind the car and the driver's own view,
-## perspective lenses that eye_view.gd puts on after this camera's step (which goes on as VIEW_NORMAL).
+## perspective lenses that eye_view.gd puts on after this camera's step (the saved overhead view keeps tracking the car).
 const VIEW_CHASE := 5
 const VIEW_CABIN := 6
 ## The same row's third choice (F 2026-12-23, after the game #DRIVE): high behind the car, looking down
@@ -282,6 +282,7 @@ var _extra := 0.0
 var heli_view := HELI_START
 ## The camera view (VIEW_*), set by main.gd through `set_mode`.
 var mode := VIEW_NORMAL
+var _overhead := VIEW_NORMAL
 ## The rising chase's felt speed (km/h) and angle now (degrees over the ground).
 var felt := 0.0
 var rise := RISE_LOW
@@ -294,18 +295,27 @@ static func translate_view(cam: Camera3D, offset: Vector2) -> void:
 
 ## main.gd's camera view changed (Settings, DEV, the bench): keeps the mode and answers whether it
 ## is the north-up top-down view (main.gd `top_down`). A new mode starts without the old turn rate.
-func set_mode(view: int) -> bool:
+func set_mode(view: int, overhead := VIEW_NORMAL) -> bool:
 	if view != mode:
 		stop_turning()
 	mode = view
-	felt = 0.0
-	rise = RISE_LOW
+	# Keep the underlying overhead pose running through either street view.
+	# Resetting its pitch on a tap would jump on frame one at speed.
+	var next := above(overhead) if view in [VIEW_CABIN, VIEW_HIGH] else view
+	if next != _overhead:
+		felt = 0.0
+		rise = RISE_LOW
+	_overhead = next
 	return view == VIEW_TOP_DOWN
+
+
+func overhead_view() -> int:
+	return VIEW_NORMAL if _overhead == VIEW_CHASE else _overhead
 
 
 ## Whether the speed zoom follows the sight rule (the rising chase and DEV's top that follows).
 func sighted() -> bool:
-	return mode == VIEW_RISING or mode == VIEW_TOP_FOLLOW
+	return _overhead == VIEW_RISING or mode == VIEW_TOP_FOLLOW
 
 
 ## Whether the view is one of eye_view.gd's street-level ones.
@@ -316,7 +326,7 @@ func eyed() -> bool:
 ## The camera's pitch this frame (main.gd's sign: minus degrees over the ground): the rising
 ## chase's angle, DEV's top that follows, or `classic` (the player's Obraz/DEV angle).
 func pitch_now(classic: float) -> float:
-	if mode == VIEW_RISING:
+	if _overhead == VIEW_RISING:
 		return -rise
 	if mode == VIEW_TOP_FOLLOW:
 		return -TOP_FOLLOW_PITCH
@@ -365,7 +375,7 @@ func speed_zoom(view: float, speed: float, top: float, top_down: bool, dt: float
 	var want := rise_target(felt)
 	rise = clampf(want, rise - SETTLE_RATE * dt, rise + RISE_RATE * dt)
 	if sighted() and not top_down:
-		var pitch := rise if mode == VIEW_RISING else TOP_FOLLOW_PITCH
+		var pitch := rise if _overhead == VIEW_RISING else TOP_FOLLOW_PITCH
 		return clampf(sight_size(kmh, pitch) - view, 0.0, sight_cap(view, kmh))
 	if not top_down and not widens:
 		return view * pull_back(felt) if _pulling() else 0.0
@@ -379,7 +389,7 @@ static func pull_back(kmh: float) -> float:
 
 ## Only the game's own view pulls back: the aerial one is wide already, the street-level ones have a lens.
 func _pulling() -> bool:
-	return pulls and mode == VIEW_NORMAL
+	return pulls and (mode == VIEW_NORMAL or switching and _overhead == VIEW_NORMAL)
 
 
 ## The most the fixed view's speed zoom adds, a share of the player's zoom.
@@ -397,7 +407,7 @@ static func sight_cap(view: float, kmh := 0.0) -> float:
 ## starts again from the air's, so a landing settles the view back down by SETTLE_RATE.
 func fly_step(dt: float) -> void:
 	felt = 0.0
-	if mode == VIEW_RISING:
+	if _overhead == VIEW_RISING:
 		rise = move_toward(rise, RISE_FLY, RISE_RATE * dt)
 
 
@@ -419,7 +429,7 @@ var _shadow_span := 0.0
 func shadow_depth(height: float, widest_height: float, aspect: float, pitch: float,
 		distance: float, base_distance: float, clearance: float, driving: bool) -> float:
 	var slope := 1.0 / tan(deg_to_rad(maxf(absf(pitch), 5.0)))
-	var envelope := 1.0 / tan(deg_to_rad(RISE_LOW)) if driving and mode == VIEW_RISING else slope
+	var envelope := 1.0 / tan(deg_to_rad(RISE_LOW)) if driving and _overhead == VIEW_RISING else slope
 	var reach := maxf(base_distance, widest_height * 1.6) + 0.5 * widest_height * envelope + clearance
 	var need := distance + 0.5 * height * slope + clearance
 	var cross_section := aspect * aspect + 1.0
@@ -611,6 +621,114 @@ static func test_angle(step: int) -> float:
 	return -1.0 if step >= TEST_PITCHES.size() else TEST_PITCHES[clampi(step, 0, TEST_PITCHES.size() - 1)]
 
 
+static func above(view: Variant) -> int:
+	return VIEW_RISING if view is int and view == VIEW_RISING else VIEW_NORMAL
+
+
+static func cycle(view: int, overhead: int) -> int:
+	return VIEW_CABIN if view == VIEW_HIGH else above(overhead) if view == VIEW_CABIN else VIEW_HIGH
+
+
+## A single reversible path, measured in seconds. A new tap changes only the target,
+## so even a reversal at the projection boundary starts at the displayed framing.
+const BEHIND := 0.55
+const INSIDE := BEHIND + 0.35
+const HANDOFF := 0.24
+## A failed sector may keep returning to the worker queue. Bound the
+## flight without treating a proxy as a safe destination.
+const MAX_VIEW_WAIT := 3.0
+var wait_seconds := 0.0
+var switching := false
+var travel := 0.0
+var destination := 0.0
+var cut := false
+var street_yaw := INF
+var origin_view := VIEW_NORMAL
+var origin_model := ""
+var _arc := INF
+
+
+static func stop_at(view: int) -> float:
+	return INSIDE if view == VIEW_CABIN else BEHIND if view == VIEW_HIGH else 0.0
+
+
+## Include a held intermediate frame, but let the normal city run while
+## waiting at the starting view for a late sector.
+func travelling() -> bool:
+	return switching and (not cut or travel != stop_at(origin_view))
+
+
+func cancel() -> void:
+	switching = false
+	street_yaw = INF
+
+
+func request(view: int, instant: bool, model: String) -> void:
+	wait_seconds = 0.0
+	origin_model = model
+	if not switching:
+		_arc = INF
+		origin_view = mode
+		travel = stop_at(mode)
+	destination = stop_at(view)
+	switching = destination != travel
+	cut = instant
+
+
+## Both ends move with the driver. Ease to a compact orthographic shot around the car,
+## then match its picture height at the car before widening the lens on approach.
+## The street section travels only the final few metres, never the 500 m ortho offset.
+func approach(cam: Camera3D, car: Vector3, high: Transform3D, high_fov: float, near: float) -> void:
+	var t := smoothstep(0.0, BEHIND, travel)
+	var a := smoothstep(0.0, HANDOFF, travel)
+	var b := smoothstep(HANDOFF, BEHIND, travel)
+	var top := cam.global_transform
+	var angles := top.basis.get_euler()
+	var end := high.basis.get_euler()
+	# A moving endpoint can cross the opposite heading. Unwrap against the
+	# last arc so the camera does not change sides halfway through a turn.
+	var delta := angle_difference(angles.y, end.y)
+	_arc = delta if _arc == INF else _arc + angle_difference(_arc, delta)
+	var axes := Basis.from_euler(Vector3(lerpf(angles.x, end.x, t), angles.y + _arc * t, 0.0))
+	var aim := car + Vector3.UP
+	var offset := high.basis.inverse() * (high.origin - aim)
+	var distance := maxf(CAMERA_DISTANCE, cam.size * 1.6)
+	var height := lerpf(cam.size, minf(cam.size, 16.0), a)
+	var centre := (top.origin - top.basis.z * distance).lerp(aim, a) + axes.y * offset.y * t
+	if travel < HANDOFF:
+		cam.size = height
+		cam.global_transform = Transform3D(axes, centre + axes.z * distance)
+		return
+	var depth := lerpf(21.0, offset.z, b)
+	var span := lerpf(height, 2.0 * offset.z * tan(deg_to_rad(high_fov) * 0.5), b)
+	cam.fov = rad_to_deg(2.0 * atan(span / (2.0 * depth)))
+	cam.near = lerpf(near + 2.0, near, b)
+	cam.global_transform = Transform3D(axes, centre + axes.z * depth)
+
+
+## The last leg arcs over the rear of the roof. Keep the camera high until
+## the exterior has given way to the fitted interior.
+func enter(cam: Camera3D, high: Transform3D, seat: Transform3D, fov: float, near: float) -> bool:
+	var t := smoothstep(BEHIND, INSIDE, travel)
+	var xf := high.interpolate_with(seat, t)
+	xf.origin.y += 0.95 * sin(PI * t)
+	cam.global_transform = xf
+	cam.fov = lerpf(50.0, fov, t)
+	cam.near = lerpf(near, 0.06, smoothstep(0.2, 0.8, t))
+	return t >= 0.86
+
+
+## Keep the driver's overhead heading separate from the lens, including Fixed and race loans.
+func drive_yaw(yaw: float, target: float, heading: float, speed: float, follow: bool,
+		controls: Object, classic: bool, dt: float) -> Vector2:
+	if not follow:
+		stop_turning()
+		return Vector2(lerpf(yaw, target, 1.0 - exp(-8.0 * dt)), target)
+	yaw = follow_yaw(yaw, heading, speed, controls.camera_waits(), controls.held, controls.since_release,
+			FULL_SPEED if classic else FULL_SPEED_POINT, dt, TURN_GAIN if classic else RETURN_GAIN, false)
+	return Vector2(yaw, yaw)
+
+
 static func camera_choice(step: int) -> int:
 	return CAMERA_CHOICES[step] if step >= 0 and step < CAMERA_CHOICES.size() else VIEW_NORMAL
 
@@ -750,6 +868,8 @@ static func crowned(roofs: Object, points: Array[Vector3], back: Vector3) -> boo
 ## caller's test; `basis` and `size` are the camera's. A pavement scene waits for it (pavement_scenes.gd): on a side street most of the way ahead
 ## is behind the roofs.
 func shows(roofs: Object, basis: Basis, size: float, pos: Vector3, at: Vector3, scale: float) -> bool:
+	if travelling():
+		return false  # Delay pavement placement and scene sightings until the picture settles.
 	var points: Array[Vector3] = [at + Vector3.UP]
 	if crowned(roofs, points, basis.z):
 		return false

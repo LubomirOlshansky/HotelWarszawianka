@@ -986,8 +986,12 @@ func _zoom() -> void:
 	picture[1] = "race"  # a race's Above choice is borrowed too
 	drive.call(4, 8.0)
 	for i in 4:
-		s._on_setting("angle", i)
+		s._on_setting("angle", i)  # panel echo is ignored
+		s.choose_view(PlayStats.FollowCamera.camera_choice(i), "settings" if i == 0 else "hud")
+	s.choose_view(PlayStats.FollowCamera.VIEW_HIGH, "race")
 	var angles := _events(s, "setting")
+	_expect(angles.size() == 4 and angles[0].source == "settings" and angles[1].source == "hud"
+			and angles[0].view_s > 0 and angles[1].view_s == 0, "only intentional selections, with voluntary elapsed time")
 	_expect(angles.map(func(e: Dictionary) -> Variant: return e.get("value")) == ["0", "1", "2", "3"]
 			and angles.map(func(e: Dictionary) -> Variant: return e.get("camera")) == ["classic", "rising", "high", "cabin"],
 			"Camera choice event values and slugs: %s" % [angles])

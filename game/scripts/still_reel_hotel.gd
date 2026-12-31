@@ -4,9 +4,12 @@ extends RefCounted
 
 const Models := preload("res://scripts/models.gd")
 const Winter := preload("res://scripts/still_reel_winter.gd")
-const IDS := ["star_shades", "star_chain", "star_hat", "luggage_cart", "hotel_cradle", "roof_slab", "roof_burst", "roof_heap", "snow_lump", "warning_tape", "camera_flash"]
+const IDS := ["star_shades", "star_chain", "star_hat", "luggage_cart", "hotel_cradle", "roof_slab", "roof_burst", "roof_heap", "snow_lump", "warning_tape", "camera_flash",
+		"hotel_bed", "pillow", "spa_lounger", "masseur", "champagne_waiter", "champagne", "champagne_cork", "foam_drop", "photo_vest", "hotel_snowman", "snow_bucket", "carrot"]
 const GOLD := Color("#e0b24a")
 const INK := Color("#121216")
+const LINEN := Color("#fff8e9")
+const RED := Color("#ac2737")
 
 
 static func mesh(id: String) -> ArrayMesh:
@@ -83,4 +86,113 @@ static func mesh(id: String) -> ArrayMesh:
 				s.box(Vector3(x, 0.55, 0.0), Vector3(0.09, 1.1, 0.09), Models.fin(Color("#d8342c")))
 			for k in 10:
 				s.box(Vector3(-2.25 + 0.5 * k, 0.95, 0.0), Vector3(0.5, 0.16, 0.05), Models.fin(Color("#d8342c") if k % 2 == 0 else Color("#f8f8f4")))
+		"hotel_bed": _bed(s)
+		"pillow":
+			s.box(Vector3.ZERO, Vector3(0.78, 0.14, 0.54), Models.fin(LINEN), true)
+			s.box(Vector3.ZERO, Vector3(0.65, 0.29, 0.44), Models.fin(LINEN), true)
+		"spa_lounger": _lounger(s)
+		"masseur": _attendant(s, true)
+		"champagne_waiter": _attendant(s, false)
+		"champagne":
+			s.box(Vector3(0.0, 0.22, 0.0), Vector3(0.24, 0.44, 0.24), Models.fin(Color("#245443")), true)
+			s.box(Vector3(0.0, 0.23, 0.0), Vector3(0.25, 0.16, 0.25), Models.fin(LINEN))
+			s.box(Vector3(0.0, 0.48, 0.0), Vector3(0.13, 0.17, 0.13), Models.fin(GOLD))
+		"champagne_cork":
+			s.box(Vector3.ZERO, Vector3(0.16, 0.16, 0.16), Models.fin(Color("#ce9a5b")), true)
+		"foam_drop":
+			Winter._lump(s, Vector3.ZERO, 0.17, Models.fin(LINEN))
+		"photo_vest": _photo_vest(s)
+		"hotel_snowman": _snowman(s)
+		"snow_bucket": _bucket(s, Vector3(0.0, 1.0, -0.45))
+		"carrot":
+			var orange := Models.fin(Color("#ef7929"))
+			var base: Array[Vector3] = [Vector3(-0.13, 0.16, 0.0), Vector3(0.13, 0.16, 0.0), Vector3(0.1, -0.12, 0.0), Vector3(-0.1, -0.12, 0.0)]
+			for i in base.size():
+				var a := base[i]
+				var b := base[(i + 1) % base.size()]
+				var tip := Vector3(0.0, -0.06, -0.68)
+				s.tri(a, b, tip, orange, (b - a).cross(tip - a).normalized())
 	return s.mesh()
+
+
+## A white mattress with a red throw over its foot. The gold headboard is at +z.
+static func _bed(s: Models.Shape) -> void:
+	for x: float in [-0.87, 0.87]:
+		for z: float in [-0.93, 0.93]:
+			s.box(Vector3(x, 0.19, z), Vector3(0.1, 0.38, 0.1), Models.fin(GOLD))
+	s.box(Vector3(0.0, 0.35, 0.0), Vector3(2.02, 0.15, 2.1), Models.fin(GOLD))
+	s.box(Vector3(0.0, 0.55, 0.0), Vector3(1.98, 0.27, 2.06), Models.fin(LINEN))
+	s.box(Vector3(0.0, 0.67, -0.65), Vector3(2.0, 0.12, 0.78), Models.fin(RED))
+	s.box(Vector3(0.0, 0.48, -1.04), Vector3(1.98, 0.4, 0.06), Models.fin(RED))
+	s.box(Vector3(0.0, 0.95, 1.0), Vector3(2.04, 0.85, 0.13), Models.fin(GOLD))
+	s.box(Vector3(0.0, 1.39, 1.0), Vector3(2.14, 0.12, 0.18), Models.fin(GOLD))
+
+
+## A low, flat spa lounger with a thicker pad under the head at -z.
+static func _lounger(s: Models.Shape) -> void:
+	for z: float in [-1.02, 1.02]:
+		s.box(Vector3(0.0, 0.16, z), Vector3(1.14, 0.32, 0.15), Models.fin(GOLD))
+	s.box(Vector3(0.0, 0.32, 0.0), Vector3(1.21, 0.16, 2.44), Models.fin(Color("#772638")))
+	s.box(Vector3(0.0, 0.47, 0.0), Vector3(1.19, 0.19, 2.43), Models.fin(RED))
+	s.box(Vector3(0.0, 0.56, -1.0), Vector3(1.18, 0.12, 0.44), Models.fin(Color("#c13949")))
+
+
+## Two standing attendants facing -z. The masseur reaches down with both hands.
+## The waiter's forward hand grips the separate bottle so its cork can fly away.
+static func _attendant(s: Models.Shape, massage: bool) -> void:
+	var white := Models.fin(LINEN)
+	var dark := Models.fin(INK)
+	var skin := Models.fin(Color("#d8a782"))
+	for x: float in [-0.12, 0.12]:
+		s.box(Vector3(x, 0.1, -0.06), Vector3(0.18, 0.2, 0.32), white if massage else dark)
+		s.box(Vector3(x, 0.52, 0.0), Vector3(0.19, 0.82, 0.24), white if massage else dark)
+	s.box(Vector3(0.0, 1.17, 0.0), Vector3(0.46, 0.61, 0.32), white)
+	s.box(Vector3(0.0, 1.63, 0.0), Vector3(0.28, 0.32, 0.28), skin)
+	s.box(Vector3(0.0, 1.79, 0.03), Vector3(0.29, 0.1, 0.29), dark)
+	if massage:
+		for x: float in [-0.25, 0.25]:
+			s.box(Vector3(x, 1.27, -0.24), Vector3(0.15, 0.16, 0.56), white)
+			s.box(Vector3(x, 1.13, -0.49), Vector3(0.14, 0.35, 0.17), white)
+			s.box(Vector3(x, 0.97, -0.61), Vector3(0.14, 0.16, 0.24), skin)
+	else:
+		s.box(Vector3(0.0, 1.39, -0.17), Vector3(0.19, 0.08, 0.04), dark)
+	s.box(Vector3(0.28, 1.13, 0.0), Vector3(0.14, 0.49, 0.16), white)
+	s.box(Vector3(-0.25, 1.22, -0.22), Vector3(0.14, 0.16, 0.46), white)
+	s.box(Vector3(-0.25, 1.22, -0.45), Vector3(0.16, 0.15, 0.15), skin)
+
+
+## An orange work vest over the existing photographer's body.
+static func _photo_vest(s: Models.Shape) -> void:
+	var orange := Models.fin(Color("#e8741e"))
+	s.box(Vector3(0.0, 1.13, 0.0), Vector3(0.47, 0.51, 0.29), orange)
+	s.box(Vector3(0.0, 1.01, 0.0), Vector3(0.475, 0.055, 0.295), Models.fin(LINEN))
+	for x: float in [-0.257, 0.257]:
+		s.box(Vector3(x, 1.42, -0.11), Vector3(0.13, 0.14, 0.27), orange)
+
+
+## The winter snowman with a zinc bucket and a nose the piglet can put on separately.
+static func _snowman(s: Models.Shape) -> void:
+	var winter := Models.Shape.new()
+	Winter._snowman(winter)
+	var nose: Color = Models.fin(Color("#f08a2c"))[0]
+	var hat: Color = Models.fin(Color("#26282e"))[0]
+	for i in range(0, winter.pos.size(), 3):
+		var colour := winter.col[i]
+		if colour == nose or colour == hat:
+			continue
+		s.tri(winter.pos[i], winter.pos[i + 1], winter.pos[i + 2], [colour, winter.uv[i]], winter.nrm[i])
+	_bucket(s, Vector3(0.0, 2.7, 0.0))
+
+
+## A tapered galvanised bucket worn upside down by the snowman and the star.
+static func _bucket(s: Models.Shape, foot: Vector3) -> void:
+	var zinc := Models.fin(Color("#7e9cae"))
+	var rim := Models.fin(Color("#d0dde2"))
+	for i in 8:
+		var a := Vector3(cos(TAU * i / 8.0), 0.0, sin(TAU * i / 8.0))
+		var b := Vector3(cos(TAU * (i + 1) / 8.0), 0.0, sin(TAU * (i + 1) / 8.0))
+		var top := foot + Vector3.UP * 0.4
+		var normal := (a + b).normalized()
+		s.quad(foot + a * 0.27, foot + b * 0.27, top + b * 0.21, top + a * 0.21, zinc, normal)
+		s.quad(foot + a * 0.28, foot + b * 0.28, foot + b * 0.28 + Vector3.UP * 0.05, foot + a * 0.28 + Vector3.UP * 0.05, rim, normal)
+		s.tri(top, top + a * 0.21, top + b * 0.21, zinc, Vector3.UP)

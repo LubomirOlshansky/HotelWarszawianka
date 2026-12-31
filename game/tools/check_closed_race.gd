@@ -1255,11 +1255,13 @@ func _ctx(hud: Node, wallet: Node, world: Node3D, traffic: Node3D, police: Polic
 ## a rematch in the other view (the town stays shut in between).
 func _views(hud: Node, wallet: Node, world: Node3D, traffic: Node3D, police: Police, car: RaceCar) -> void:
 	var a := ClosedRace.new()
-	_expect(a.install(_ctx(hud, wallet, world, traffic, police, car)), "C6b: the activity is not there")
+	var ctx := _ctx(hud, wallet, world, traffic, police, car)
+	var loan := RaceBench.ViewLoan.new()
+	loan.attach(ctx, root)
+	_expect(a.install(ctx), "C6b: the activity is not there")
 	world.add_child(a)
 	a.setup(world)
 	a.set_process(false)
-	a.settings = ClosedRace.Settings.new()
 	a._course_id = "koszyki_loop"
 	a.start()
 	for above: bool in [false, true, false]:
@@ -1267,6 +1269,8 @@ func _views(hud: Node, wallet: Node, world: Node3D, traffic: Node3D, police: Pol
 		a._begin()
 		_step(a, func() -> bool: return a.stage != ClosedRace.Stage.FADE_OUT)
 		_expect(not a._scene._runs.is_empty() and not a._scene._crowns.is_empty(), "C6b: koszyki_loop has no street level")
+		_expect(loan.preserves(FollowCamera.VIEW_NORMAL if above else FollowCamera.VIEW_HIGH),
+				"a race rematch borrows the requested view and preserves Inside and its Rising return")
 		var things: Node3D = a._scene.things
 		_expect(things != null and things.hits == 0 and things.masts.all(func(m) -> bool: return not m.down),
 				"C6b: a rematch starts with fallen props")
@@ -1275,7 +1279,10 @@ func _views(hud: Node, wallet: Node, world: Node3D, traffic: Node3D, police: Pol
 		for run: MeshInstance3D in a._scene._runs:
 			_expect((run.visibility_range_end == 0.0) == above, "C6b: the street is not drawn for the race seen from %s" % ("above" if above else "behind"))
 	a.finish()
+	_expect(loan.preserves(-1), "Koszyki restores the saved seat after rematches")
 	a.free()
+	loan.hud.free()
+	loan.free()
 
 
 func _exits() -> void:

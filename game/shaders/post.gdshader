@@ -24,6 +24,7 @@ render_mode unshaded, fog_disabled, depth_test_disabled, depth_draw_never, cull_
 
 // Through the low street lens only. Keep the veil and one moving layer.
 uniform bool lens_weather = false;
+uniform float flight_depth = 0.0;
 uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform float outline_strength = 0.55;
@@ -314,7 +315,7 @@ void fragment() {
 	if (lens) {
 		// The far half of what the lens sees fades into the sky, outlines and all.
 		vec4 end = INV_PROJECTION_MATRIX * vec4(0.0, 0.0, 0.0, 1.0);
-		float haze = smoothstep(0.45, 0.97, c * -end.w / end.z);
+		float haze = smoothstep(0.45, 0.97, (c - flight_depth) / (-end.z / end.w - flight_depth));
 		col = mix(col, mix(edge_haze, sky(SCREEN_UV, FRAGCOORD.xy), sky_amount), haze);
 	}
 

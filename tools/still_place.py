@@ -289,7 +289,8 @@ def take(state, cast, out, season, first, seconds, rough, date=""):
     w, h = (540, 960) if rough else (1080, 1920)
     lead, body, loop = lead_s * fps, round(seconds * fps), spec["frames"] / spec["fps"]
     view = re.sub(r"--(?:season|date|weather|lines|camview)=\S+", "", state["camera"])
-    args = ["--rendering-method", "forward_plus", "--fixed-fps", str(fps), "--quit-after", str(lead + body + 2),
+    # Movie Maker writes the boot frames as well. Leave room for them, then trim from the reel's own start.
+    args = ["--rendering-method", "forward_plus", "--fixed-fps", str(fps), "--quit-after", str(lead + body + 8),
             "--write-movie", os.path.join(pictures, "f.png"), "--", "--nosave", "--notitle", "--nohud", "--no-touch", "--no-input", "--prebuilt",
             "--governor=off", "--quality=" + ("low" if rough else "max"), "--lines=%d" % h, "--camview=0", "--no-traffic", "--people=0", "--crowd=0",
             "--bikes=0", "--life=0", "--place-scenes=0", "--no-parodies", "--reel=still,%s,%.3f" % (cast, (first - lead_s) % loop)]
@@ -307,15 +308,19 @@ def take(state, cast, out, season, first, seconds, rough, date=""):
     with open(log, errors="replace") as f:
         text = f.read()
     names = sorted(n for n in os.listdir(pictures) if n.endswith(".png"))
-    bad = take_problems(text, len(spec.get("clear", [])), (w, h), len(names), lead + body)
+    roll = rolling_picture(text)
+    start = lead + (roll if roll is not None else 0)
+    bad = take_problems(text, len(spec.get("clear", [])), (w, h), len(names), start + body)
+    if roll is None:
+        bad.append("the reel did not say which picture it started on")
     if not bad:
-        bad = repeated([os.path.join(pictures, n) for n in names[lead:lead + body]])
+        bad = repeated([os.path.join(pictures, n) for n in names[start:start + body]])
     if bad:
         for b in bad:
             print("  FAIL " + b)
         sys.exit("still_place: take refused, see " + log)
     digits = len(names[0]) - len("f.png")
-    source = ["-framerate", str(fps), "-start_number", str(int(names[lead][1:-4])), "-i", os.path.join(pictures, "f%%0%dd.png" % digits), "-frames:v", str(body)]
+    source = ["-framerate", str(fps), "-start_number", str(int(names[start][1:-4])), "-i", os.path.join(pictures, "f%%0%dd.png" % digits), "-frames:v", str(body)]
     master, film = os.path.join(out, cast + "-master.mkv"), os.path.join(out, cast + ("-rough.mp4" if rough else "-take.mp4"))
     if rough:
         run_ffmpeg(source + ["-pix_fmt", "yuv420p", "-c:v", "libx264", "-crf", "20", film])
@@ -340,6 +345,12 @@ def window_problem(spec, first, seconds):
 def run_ffmpeg(args):
     if subprocess.run(["ffmpeg", "-v", "error", "-y"] + args).returncode:
         sys.exit("still_place: ffmpeg failed")
+
+
+def rolling_picture(log):
+    """The zero-based Movie Maker picture on which the rig's clock starts."""
+    match = re.search(r"^still reel: second [\d.]+ of the loop is frame (\d+), drawn at x", log, re.M)
+    return int(match[1]) if match else None
 
 
 def take_problems(log, bays, size, pictures, wanted):
@@ -408,6 +419,8 @@ def selftest():
     assert "in [Vector2i(1, -2)]:\n\t\t\tkeys.append(" in out
     good = "still reel: layout OK\nstill reel: the bay at 1.0, 2.0 is free\nquality: Max x1 \u00b7 image 1920x1080\n"
     assert take_problems(good, 1, (1080, 1920), 360, 360) == []
+    assert rolling_picture(good) is None
+    assert rolling_picture(good + "still reel: second 22.00 of the loop is frame 3, drawn at x2\n") == 3
     lost = good + "ERROR: Cannot open file 'res://map/sectors/s_-1_-4.scn'.\n"
     assert take_problems(lost, 1, (1080, 1920), 360, 360) == ["sectors not baked: -1_-4 (run bake again)"]
     assert len(take_problems(good, 2, (540, 960), 300, 360)) == 3
