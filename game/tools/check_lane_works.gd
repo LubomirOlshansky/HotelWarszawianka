@@ -5,6 +5,7 @@ extends SceneTree
 ## none stuck, and use the lane again once it is open.
 ##   godot --headless --path game --script res://tools/check_lane_works.gd -- --nosave
 
+const Fakes := preload("res://tools/fakes.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
@@ -16,17 +17,6 @@ const STREETS := 4
 const CARS := 10
 ## A car may wait this long for a gap, no more.
 const PATIENCE := 20.0
-
-
-class Ground extends Node3D:
-	func top_height(_x: float, _z: float, _r := 0.0) -> float:
-		return 0.0
-
-	func ground_height(_x: float, _z: float) -> float:
-		return 0.0
-
-	func terrain_height(_x: float, _z: float) -> float:
-		return 0.0
 
 
 var failures: Dictionary[String, bool] = {}
@@ -44,7 +34,7 @@ func _expect(ok: bool, problem: String) -> void:
 
 func _run() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
-	var map := Ground.new()
+	var map := Fakes.FlatMap.new()
 	root.add_child(map)
 	graph = LaneGraph.new(data["graph"], map, data)
 	var fit := PackedInt32Array()
