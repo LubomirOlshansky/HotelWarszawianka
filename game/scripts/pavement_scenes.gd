@@ -212,7 +212,11 @@ const CONE := Vector3(0.42, 0.65, 0.42)
 const MANHOLE_POP := 0.63
 const MANHOLE_TOGETHER := MANHOLE_POP * 3.0 + 0.86
 const MANHOLE_RISE := 1.12
-const MANHOLE_DOWN := -1.77
+const MANHOLE_DOWN := -1.59
+## A pale concrete ring round each opening, this wide and high. From the low camera behind the car a flat hole is
+## a thin line, and the crew looked sunk into the slabs.
+const MANHOLE_RADIUS := 0.588
+const MANHOLE_RING := 0.2
 const WORKS_TICK := 1.0 / 30.0
 const HARD_HATS := [Color("#ffce23"), Color("#ff6b20"), Color("#fff1d5")]
 const VESTS := [Color("#ff861c"), Color("#def13c")]
@@ -1001,13 +1005,16 @@ func _play_manhole(watched: bool) -> void:
 			face = _face(_way if i == 0 else -_way) + 0.28 * sin(_t * 5.0)
 			raises_arms = fposmod(_t + i * 0.48, 0.96) < 0.44
 		var slot := i * 4
-		_round_prop(slot, at + Vector3.UP * 0.035, yaw, Vector3(1.0, 0.32, 1.0), Color("#65696f"))
-		_round_prop(slot + 1, at + Vector3.UP * 0.045, yaw, Vector3(0.81, 0.31, 0.81), Color("#222129"))
-		var lid := at + Vector3.UP * (0.1 + up * 1.27)
+		_round_prop(slot, at, yaw, Vector3(1.2, 1.29, 1.2), Color("#cbc4b4"))
+		_round_prop(slot + 1, at + Vector3.UP * (MANHOLE_RING - 0.03), yaw, Vector3(0.8, 0.3, 0.8), Color("#222129"))
+		var lid := at + Vector3.UP * (MANHOLE_RING + 0.05 + up * 1.29)
+		var tilt := 0.2 * up
 		lid += Vector3(-sin(face), 0.0, -cos(face)) * 0.20 * up
 		if beat == Beat.AFTER:
-			lid = at - Vector3(_out().x, 0.0, _out().y) * 0.48 + Vector3.UP * 0.12
-		_round_prop(slot + 2, lid, face, Vector3(0.84, 0.34, 0.84), Color("#848b95"), 0.2 * up)
+			# Leans on the ring's kerb side, where the driver sees it.
+			lid = at - Vector3(_out().x, 0.0, _out().y) * 0.7 + Vector3.UP * 0.38
+			tilt = -1.15
+		_round_prop(slot + 2, lid, yaw if beat == Beat.AFTER else face, Vector3(0.84, 0.34, 0.84), Color("#848b95"), tilt)
 		_where[i] = at
 		if up > 0.01:
 			_work_figure(i, at + Vector3.UP * (MANHOLE_DOWN + MANHOLE_RISE * up), face, 0.0, raises_arms, slot + 3)
@@ -1019,7 +1026,7 @@ func _play_manhole(watched: bool) -> void:
 		if watched:
 			_reveal_find()
 		if _shown_loot:
-			var at := _where[1] + Vector3.UP * 1.48
+			var at := _where[1] + Vector3.UP * (MANHOLE_RING + 1.46)
 			_draw_find(15, at, yaw)
 	props.send()
 

@@ -139,8 +139,8 @@ const MAMA_T := 9.0
 ## The Kukuryźnik Mob: a column of MOB_N at night (MOB_HOURS), MOB_GAP_M m apart, at most every
 ## MOB_EVERY s, for MOB_LIFE s at most.
 const MOB_HOURS := [[22.5, 24.0], [0.0, 2.0]]
-const MOB_N := Vector2i(5, 7)
-const MOB_GAP_M := 4.5
+const MOB_N := Vector2i(4, 5)
+const MOB_GAP_M := 8.0  # from behind the car closer riders close up into one lump
 const MOB_EVERY := 600.0
 const MOB_LIFE := 120.0
 const MOB_R := Vector2(40.0, 110.0)
@@ -4715,7 +4715,7 @@ func _start_mob(eye: Vector2) -> void:
 			_dress_scoot(m)
 			_kerb_path(m, lead.ke, Vector2.INF, 0.0)
 			m.s = lead.s - k * MOB_GAP_M
-			m.off = _rng.randf_range(-0.25, 0.25)
+			m.off = 0.3 if k % 2 == 0 else -0.3  # left, right: each one shows past the one behind
 			m.want_off = m.off
 		m.v = v
 		m.mob = true

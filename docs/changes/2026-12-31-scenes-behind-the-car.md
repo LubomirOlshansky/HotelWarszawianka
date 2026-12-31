@@ -10,6 +10,8 @@
 - fixed: with the camera behind the car street scenes almost never appeared, because their places were judged as if seen from above
 - fixed: check_city_life counted 6,000 empty frames as its wait for the path index, so a quick machine failed it
 - fixed: riders, couriers, runners and scooters could be created or removed in the middle of the picture (city_life.gd `_keep`)
+- fixed: the crew in the manholes looked sunk into the pavement from behind the car; each opening now has a pale concrete ring
+- fixed: the night column of scooters closed up into one lump from behind the car; four or five ride 8 m apart now
 - found: the presidential column (motorcade.gd) is built but switched off (road_life.gd COLUMN_COMES): it queues behind a bus, so one car of its five is seen
 
 ## Roadmap

@@ -1799,7 +1799,8 @@ func _check_manhole(stage: Pavement, lay: Dictionary, pops: Array, name: String)
 	_check_loose_strip(boxes, lay, name)
 	var room: Vector2 = lay["room"]
 	for p: Vector2 in Pavement.MANHOLES:
-		if absf(p.x) + 0.49 > room.x or p.y - 0.49 < 0.0 or p.y + 0.49 > room.y:
+		var reach := Pavement.MANHOLE_RADIUS
+		if absf(p.x) + reach > room.x or p.y - reach < 0.0 or p.y + reach > room.y:
 			problems.append("%s: the opening crosses its strip" % name)
 	if not is_equal_approx(Pavement.MANHOLES[0].distance_to(Pavement.MANHOLES[1]), 2.5):
 		problems.append("%s: the workers should rise 2.5 m apart" % name)
