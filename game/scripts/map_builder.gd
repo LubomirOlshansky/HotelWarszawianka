@@ -15845,6 +15845,8 @@ func _tree_multimesh(mesh: Mesh, material: Material, spots: Array[Transform3D], 
 			twin.multimesh = _tile_multimesh(shadow_mesh, spots, colours, custom, members)
 			twin.material_override = material
 			twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			if mesh == _shared["broadleaf"]:
+				twin.set_meta(StreetTrees.BATCH, &"broadleaf_shadow")
 			(parent if parent != null else _out).add_child(twin)
 		if tag != &"":
 			mmi.set_meta(tag, key)  # step 8a: the parked cars' tile (soft_things.gd moves a pushed one)
@@ -15929,9 +15931,9 @@ func _near_broadleaf(high: bool) -> ArrayMesh:
 	st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
 	st.set_custom(0, Color(0, 0, 0, 0))
 	var masses := [
-		[Vector2(0.24, 0.16), 2.35, 6.9, 1.72, 4.10, 0.25, 6],
-		[Vector2(-0.94, 0.34), 2.15, 5.85, 1.27, 3.55, 0.66, 5],
-		[Vector2(0.62, -0.88), 2.05, 5.40, 1.22, 3.30, 0.42, 5],
+		[Vector2(0.22, 0.20), 2.35, 6.9, 1.92, 3.95, 0.25, 6],
+		[Vector2(-0.84, 0.40), 2.15, 5.85, 1.36, 3.50, 0.66, 5],
+		[Vector2(0.44, -0.90), 2.05, 5.40, 1.32, 3.25, 0.42, 5],
 	]
 	for mass: Array in masses:
 		var offset: Vector2 = mass[0]
@@ -15940,24 +15942,30 @@ func _near_broadleaf(high: bool) -> ArrayMesh:
 		var radius: float = mass[3]
 		var skirt: float = mass[4]
 		var yaw: float = mass[5]
-		var sides: int = mass[6] if high else 5  # a ring above and below: one point alone reads as a spruce
+		var sides: int = mass[6]
+		# [how far up to the top, the share of the radius]: a dome. One point alone reads as a spruce,
+		# one ring straight above another as a box.
+		var steps := [[0.0, 1.0], [0.42, 0.95], [0.80, 0.55]] if high and sides == 6 else [[0.0, 1.0], [0.64, 0.70]]
 		var bottom := Vector3(offset.x * 0.7, low, offset.y * 0.7)
 		var top := Vector3(offset.x * 1.05, high_y, offset.y * 1.05)
-		var lower := PackedVector3Array()
-		var upper := PackedVector3Array()
-		for i in sides:
-			var angle := TAU * i / sides + yaw
-			var rim := Vector3(cos(angle), 0.0, sin(angle)) * (radius * (1.0 - 0.09 * sin(angle * 3.0)))
-			var y := skirt + 0.24 * cos(angle * 2.0 + yaw)
-			lower.append(Vector3(offset.x, y, offset.y) + rim)
-			upper.append(Vector3(top.x, lerpf(y, high_y, 0.74), top.z) + rim * 0.70)
+		var rings: Array[PackedVector3Array] = []
+		for step: Array in steps:
+			var ring := PackedVector3Array()
+			for i in sides:
+				var angle := TAU * i / sides + yaw
+				var rim := Vector3(cos(angle), 0.0, sin(angle)) * (radius * (1.0 - 0.09 * sin(angle * 3.0)))
+				var y := skirt + 0.24 * cos(angle * 2.0 + yaw)
+				var middle := offset * lerpf(1.0, 1.05, step[0])
+				ring.append(Vector3(middle.x, lerpf(y, high_y, step[0]), middle.y) + rim * float(step[1]))
+			rings.append(ring)
 		var centre := (bottom + top) * 0.5
 		for i in sides:
 			var j := (i + 1) % sides
-			_canopy_face(st, bottom, lower[i], lower[j], centre)
-			_canopy_face(st, lower[i], upper[i], upper[j], centre)
-			_canopy_face(st, lower[i], upper[j], lower[j], centre)
-			_canopy_face(st, top, upper[i], upper[j], centre)
+			_canopy_face(st, bottom, rings[0][i], rings[0][j], centre)
+			for k in rings.size() - 1:
+				_canopy_face(st, rings[k][i], rings[k + 1][i], rings[k + 1][j], centre)
+				_canopy_face(st, rings[k][i], rings[k + 1][j], rings[k][j], centre)
+			_canopy_face(st, top, rings[-1][i], rings[-1][j], centre)
 	# The three short boughs remain in summer. Each one supports two longer seasonal
 	# branches with different reaches, plus a finer fork on the higher tier.
 	var fork := Vector3(0, 2.52, 0)

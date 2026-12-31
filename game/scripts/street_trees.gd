@@ -68,6 +68,11 @@ func _apply(node: MultiMeshInstance3D, batch: Batch) -> void:
 				mesh = meshes[&"near_high" if _level >= Tiers.HIGH else &"near_low"]
 			elif _reach > 0.0:
 				mesh = meshes[&"far_limbs" if _limbs else &"far"]
+		&"broadleaf_shadow":
+			# The same mesh as the crown it stands for: the round one cut saw-teeth into the new crown's faces.
+			batch.near = _reach > 0.0 and _in_range(batch)
+			if batch.near:
+				mesh = meshes[&"near_high" if _level >= Tiers.HIGH else &"near_low"]
 		&"trunk":
 			batch.near = _reach > 0.0 and _level > Tiers.LOW and _in_range(batch)
 			if batch.near:

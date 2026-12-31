@@ -15,7 +15,7 @@
 
 ## Evidence
 
-- The enhanced street image applies to hand-picked Low and Medium. It stays available at the player's 30 fps setting. At 60 fps, reported moderate heat or a sustained slow moving window restores the ordinary budget for the session.
+- The enhanced street image applies to hand-picked Blocks, Low and Medium. It stays available at the player's 30 fps setting. At 60 fps, reported moderate heat (in any view) or a sustained slow moving window (behind the car or inside) restores the ordinary budget for the session.
 - The projection handoff updates the filter, outline and street detail. The container keeps one image size during camera travel.
 - The longer street guard applies to pool changes. The 120 m simulation sight band still selects car update detail. Forward replacement samples can extend past the clear lens, with the population target calculated from the original band.
 - High, Behind, Marszałkowska, seed 17. Each pinned headless run drove 1,000 m over 90 seconds with a scratch runtime index and geometry-only mode. Across two baseline and two final runs, cars within 60 m averaged 5.84 → 6.17 and median script time fell from 3.847 to 3.723 ms per frame (−3.2%).

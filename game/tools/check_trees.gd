@@ -234,20 +234,23 @@ func _check_street_tree_batches(prebuilt: bool, problems: Array[String]) -> void
 		sector = packed.instantiate() as Node3D
 	var crown: MultiMeshInstance3D
 	var trunk: MultiMeshInstance3D
+	var shade: MultiMeshInstance3D
 	var unchanged: Dictionary[MultiMeshInstance3D, Mesh] = {}
 	for node: MultiMeshInstance3D in sector.get_children():
 		match node.get_meta(StreetTrees.BATCH, &""):
 			&"broadleaf": crown = node
 			&"trunk": trunk = node
+			&"broadleaf_shadow": shade = node
 			_: unchanged[node] = node.multimesh.mesh
-	if crown == null or trunk == null or unchanged.size() != 2:
-		problems.append("street tree marks must identify only the ordinary crown and trunk, including after packing")
+	if crown == null or trunk == null or shade == null or unchanged.size() != 1:
+		problems.append("street tree marks must identify only the ordinary crown, its shadow and the trunk, including after packing")
 		sector.free()
 		map.free()
 		return
 	var original := crown.multimesh
 	var canonical := original.mesh as ArrayMesh
 	var trunk_mesh := trunk.multimesh.mesh
+	var shade_mesh := shade.multimesh.mesh
 	var bounds := original.custom_aabb
 	var count := original.instance_count
 	var buffer := original.buffer
@@ -279,13 +282,15 @@ func _check_street_tree_batches(prebuilt: bool, problems: Array[String]) -> void
 	map.lens_trees(edge, 45.0, 0.6)
 	if original.mesh != meshes[&"near_high"]:
 		problems.append("High did not replace the nearby crown with the richer variant")
+	if shade.multimesh.mesh != original.mesh:
+		problems.append("a near crown and its shadow must be one shape, or the shadow cuts saw-teeth into it")
 	Tiers.level = Tiers.LOW
 	map.lens_trees(edge, 30.0, 0.6)
 	if original.mesh != meshes[&"near_low"] or trunk.multimesh.mesh != trunk_mesh:
 		problems.append("Low needs the small crown and the original trunk")
 	for node: MultiMeshInstance3D in unchanged:
 		if node.multimesh.mesh != unchanged[node]:
-			problems.append("a conifer crown or a shadow twin was swapped")
+			problems.append("a conifer crown was swapped")
 	if crown.multimesh != original or original.custom_aabb != bounds or original.instance_count != count \
 			or original.buffer != buffer or sector.get_child_count() != nodes:
 		problems.append("street tree promotion changed the batch layout or scene node count")
@@ -305,7 +310,7 @@ func _check_street_tree_batches(prebuilt: bool, problems: Array[String]) -> void
 	if knocked.mesh != meshes[&"far_limbs"] or original.mesh != meshes[&"near_low"]:
 		problems.append("Low winter must keep distant branches and only swap the live MultiMesh")
 	map.lens_trees(edge, 0.0, 0.6)
-	if knocked.mesh != canonical or trunk.multimesh.mesh != trunk_mesh:
+	if knocked.mesh != canonical or trunk.multimesh.mesh != trunk_mesh or shade.multimesh.mesh != shade_mesh:
 		problems.append("Classic did not restore the canonical mesh references")
 	map.remove_child(sector)
 	crown.multimesh = original
