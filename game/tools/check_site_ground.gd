@@ -18,7 +18,9 @@ extends SceneTree
 ##     (`_stair_skipped`, so neither built nor painted) and is one the site builds (its middle on a
 ##     kit flight's plan); every kit flight the site builds lies in its footprints; a flight whose
 ##     foot (`ground_foot`) or top (`ground_top`) stands on the ground meets it within FLIGHT_TOL.
-## Invariants, no counts. ~40 s (the map's heights and the one site, no sectors).
+## On profiled street fronts, every authored opening must meet its own pavement samples, with a
+## step of at most 0.45 m and at least 2.05 m of clear headroom at a door.
+## ~40 s (the map's heights and the selected sites, no sectors).
 ##   godot --headless --path game --script res://tools/check_site_ground.gd [-- --without=km_]
 ## --without=PREFIX drops the SUNKEN floors whose key starts with it (the before picture: the grid alone).
 
@@ -33,6 +35,7 @@ const SILL_TOL := 0.05
 const EDGE_TOL := 0.12
 const MOUND := 0.35
 const FLIGHT_TOL := 0.05
+const OPENING_MAX_STEP := 0.45
 ## Per site: the door line in its (u, v) frame (doors from u0 to u1 on v = 0, the square at +v), how
 ## deep the strip in front of them is, and the floor rings' key prefix. Kino Muranów: the glazed doors
 ## (muranow.gd `_km_cinema_front`), the café tables start 2.6 m out.
@@ -85,9 +88,21 @@ func _process(_delta: float) -> bool:
 		var nf: int = marks.kit_flights.size()
 		marks.build(rec, Rect2(), key)
 		_check_site(key, SITES[key], site, rec, marks.kit_flights.slice(nf), data)
+	var fronts := 0
+	for site: Dictionary in marks.sites:
+		if not site.has("street_front"):
+			continue
+		var expected := 0
+		for face: Dictionary in site["look"].get("facades", []):
+			expected += (face.get("openings", []) as Array).size()
+		if expected > 0:
+			var key: String = site["key"]
+			marks.build(MeshProbe.Recorder.new(), Rect2(), key)
+			_check_openings(key, expected, marks.fp_openings)
+			fronts += 1
 	map.queue_free()
 	if problems.is_empty():
-		print("check_site_ground: OK (%d sites)" % SITES.size())
+		print("check_site_ground: OK (%d sites)" % (SITES.size() + fronts))
 		quit(0)
 	else:
 		print("check_site_ground: %d problems" % problems.size())
@@ -95,6 +110,48 @@ func _process(_delta: float) -> bool:
 			print("  " + p)
 		quit(1)
 	return true
+
+
+func _check_openings(key: String, expected: int, openings: Array[Dictionary]) -> void:
+	if openings.size() != expected:
+		problems.append("%s: built %d ground openings for %d rows" % [key, openings.size(), expected])
+	var max_step := 0.0
+	var min_clear := INF
+	var threshold_range := Vector2(INF, -INF)
+	for opening: Dictionary in openings:
+		var face: PackedVector2Array = opening["face"]
+		var span: Vector2 = opening["u"]
+		var dir := (face[1] - face[0]).normalized()
+		var out := Vector2(-dir.y, dir.x)
+		var tag := "%s: %s on face %s at u %.2f" % [key, opening["kind"], str(face[0]), (span.x + span.y) * 0.5]
+		var pavement: Array[float] = []
+		for u: float in [span.x, (span.x + span.y) * 0.5, span.y]:
+			pavement.append(_h(face[0] + dir * u + out * 0.5))
+		var samples: Array = opening["samples"]
+		for i in pavement.size():
+			if absf(pavement[i] - float(samples[i])) > 0.00001:
+				problems.append("%s: recorded sample %d disagrees with the terrain" % [tag, i])
+		var threshold: float = opening["threshold"]
+		var offset := threshold - float(pavement.max())
+		var step := threshold - float(pavement.min())
+		if offset < -0.00001 or offset > SILL_TOL:
+			problems.append("%s: threshold %.3f m from the highest pavement sample" % [tag, offset])
+		if step > OPENING_MAX_STEP:
+			problems.append("%s: step %.3f m (max %.2f)" % [tag, step, OPENING_MAX_STEP])
+		max_step = maxf(max_step, step)
+		threshold_range.x = minf(threshold_range.x, threshold)
+		threshold_range.y = maxf(threshold_range.y, threshold)
+		if float(opening["head"]) >= float(opening["first"]):
+			problems.append("%s: head reaches the first-floor line" % tag)
+		if opening["kind"] == "door":
+			var sill: float = opening["sill"]
+			var room := float(opening["clear_head"]) - sill
+			min_clear = minf(min_clear, room)
+			if not is_equal_approx(sill, threshold) or room < 2.05 - 0.00001:
+				problems.append("%s: sill %.3f m above threshold or clear headroom %.3f m (min 2.05)" % [tag, sill - threshold, room])
+	var clearance := ", shortest clear doorway %.2f m" % min_clear if not is_inf(min_clear) else ""
+	print("check_site_ground: %s %d openings, thresholds %.2f to %.2f m, max step %.2f m%s" %
+			[key, openings.size(), threshold_range.x, threshold_range.y, max_step, clearance])
 
 
 func _check_site(key: String, spec: Dictionary, site: Dictionary, rec, flights: Array, data: Dictionary) -> void:

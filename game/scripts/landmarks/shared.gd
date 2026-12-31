@@ -15,6 +15,9 @@ extends "res://scripts/landmarks/common.gd"
 ## What goes here: a name a second part, landmarks.gd or another script uses. Moved as it was,
 ## grouped by the part it came from.
 
+## Ground openings emitted by profiled fronts, including their built levels and pavement samples.
+var fp_openings: Array[Dictionary] = []
+
 
 ## Hotel Warszawa's street frame and porch opening, shared with the Blocks conversion.
 const HW_O := Vector2(-770.5, -190.0)
