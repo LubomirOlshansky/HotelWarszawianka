@@ -70,9 +70,6 @@ const REACH := 150.0
 const CARD_BG := UiKit.CARD
 const INK := UiKit.INK
 const SUB := UiKit.SUB
-const PAPER := Color("#fff6dff5")
-const PAPER_INK := Color("#241f29")
-const PAPER_SHOUT := Color("#c03b29")
 const PAPER_PAD := Vector2(7.0, 5.0)
 const STREET_TAIL := 28.0
 ## The tail of a driver who is on the road ahead: from his roof to the roadside.
@@ -758,9 +755,9 @@ func street_tail(at: Vector2, box: Rect2, reach := STREET_TAIL) -> PackedVector2
 
 func _draw_street(b: Dictionary, font: Font, at: Vector2, rect: Rect2, m: Dictionary) -> void:
 	var alpha := clampf((float(b.life) - float(b.age)) / FADE, 0.0, 1.0) * clampf(float(b.age) / Messages.SPEECH_IN, 0.0, 1.0)
-	var edge := Color(PAPER_SHOUT if m.shout else PAPER_INK, alpha)
-	var ink := Color(PAPER_INK, alpha)
-	var paper := Color(PAPER, PAPER.a * alpha)
+	var edge := Color(UiKit.STREET_PAPER_EDGE if m.shout else UiKit.STREET_PAPER_INK, alpha)
+	var ink := Color(UiKit.STREET_PAPER_INK, alpha)
+	var paper := Color(UiKit.STREET_PAPER, UiKit.STREET_PAPER.a * alpha)
 	var stroke := (2.0 if m.shout else 1.5) * pt
 	_paper_box.bg_color = paper
 	_paper_box.border_color = edge
