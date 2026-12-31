@@ -193,7 +193,9 @@ func _rs_band(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color) -> v
 func _rs_glint(a: Vector3, b: Vector3, c: Vector3, d: Vector3, width: float) -> void:
 	var start := a.lerp(b, 0.12).lerp(d.lerp(c, 0.12), 0.18)
 	var end := a.lerp(b, 0.42).lerp(d.lerp(c, 0.42), 0.82)
-	kit_stay(start, end, (b - a).cross(d - a), width, RS_GLINT)
+	var out := (b - a).cross(d - a).normalized()
+	# Clear of the glass and of the seams that already stand 26 mm off it, or the three planes flicker.
+	kit_stay(start + out * 0.055, end + out * 0.055, out, width, RS_GLINT)
 
 
 func _rs_shade(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
