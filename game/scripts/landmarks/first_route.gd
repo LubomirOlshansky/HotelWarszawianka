@@ -167,6 +167,10 @@ const S30_RAIL := Color("#cfd3d4")
 const S30_PIER := Color("#b9b6ac")
 const S30_ROOF := Color("#5b5f66")
 const S30_WHITE := Color("#fafaf6")
+## White paint in floodlight: white by day, and at night bright enough to read the exhibit without the
+## glare of M_LAMP, which burnt the wall out and left the kebab a black shape.
+const S30_FLOOD := M_MEMBRANE + 0.5
+const S30_ART_WALL := Color("#f6f3ea")
 const S30_YELLOW := Color("#ffd21f")
 const S30_INK := Color("#211e1e")
 const S30_BULB := Color("#ffe0ae")
@@ -377,23 +381,23 @@ func _s30_pavilion() -> void:
 	_s30_gallery(S30_PORTAL.y, south_end, foot, [123.9, 126.75, south_end - 0.06])
 	_s30_exhibit(114.15, foot + 2.27, 0.19, 1.6)
 	_s30_portal(foot)
-	_s30_gallery_name(119.75, foot, 0.80, 1.0)
+	_s30_gallery_name(119.75, foot)
 
 	var end_back := (seam - (corner + end_normal * 0.9)).dot(end_axis)
 	kit_front(corner + end_axis * end_back, end_at)
 	# The exhibit wall is a single white panel, with a lit gallery window at its north edge.
-	_kquad(0.11, 7.11, foot + 0.025, foot + 4.425, 0.93, Color("#c8c4b9"), M_LAMP)
+	_kquad(0.11, 7.11, foot + 0.025, foot + 4.425, 0.93, S30_ART_WALL, S30_FLOOD)
 	_s30_exhibit(3.35, foot + 2.23, 0.96, 3.2)
 	_kquad(5.05, 5.68, foot + 1.3, foot + 1.70, 0.97, S30_WHITE)
 	for i in 3:
 		_kquad(5.13, 5.57 - i * 0.045, foot + 1.57 - i * 0.077, foot + 1.60 - i * 0.077, 1.0, S30_INK)
 	_s30_gallery(7.16, _front_w, foot, [7.16, _front_w - 0.06])
-	_s30_gallery_name(_front_w * 0.5, foot, 0.9, 0.89)
+	_s30_gallery_name(_front_w * 0.5, foot)
 
 
 ## Lit walls behind glazing. Leave the apertures clear, with a few blue-white reflections at the edges.
 func _s30_gallery(u0: float, u1: float, foot: float, posts: Array) -> void:
-	_kquad(u0, u1, foot + 0.19, foot + 4.43, 0.07, Color("#b9b4a6"), M_LAMP)
+	_kquad(u0, u1, foot + 0.19, foot + 4.43, 0.07, S30_ART_WALL, S30_FLOOD)
 	_kquad(u0, u1, foot + 0.19, foot + 0.39, 0.13, Color("#7f9496"))
 	_kquad(u0, u1, foot + 4.16, foot + 4.34, 0.15, Color("#96928a"))
 	for u: float in posts:
@@ -406,15 +410,14 @@ func _s30_gallery(u0: float, u1: float, foot: float, posts: Array) -> void:
 			_ktri(u + 0.09, foot + 3.38, u + 0.53, foot + 4.10, u + 0.09, foot + 3.61, 0.75, tint, M_LAMP)
 
 
-func _s30_gallery_name(u: float, foot: float, height: float, width_scale: float) -> void:
-	var width := (PixelFont.width("PAWILON MUZEUM") * height / 7.0 + 0.25) * width_scale
-	_kquad(u - width * 0.5, u + width * 0.5, foot + 4.445, foot + 5.395, 0.925, Color("#b3b1a9"), M_LAMP)
-	# The tighter end-face lettering keeps its full cap height on the shorter slab.
-	var along := _a
-	_a *= width_scale
-	kit_face(0.93)
-	kit_letters("PAWILON MUZEUM", u / width_scale, foot + 4.46, height, S30_INK, M_STONE, true)
-	_a = along
+## The name on a yellow board over the white slab: one short word, tall enough to read from 45 m.
+func _s30_gallery_name(u: float, foot: float) -> void:
+	const HEIGHT := 1.2
+	var half := (PixelFont.width("MUZEUM") * HEIGHT / 7.0) * 0.5 + 0.35
+	_kbox(u - half, u + half, 0.70, 0.92, foot + 4.45, foot + 6.10, S30_YELLOW)
+	_kquad(u - half, u + half, foot + 4.45, foot + 6.10, 0.945, S30_YELLOW, S30_FLOOD)
+	kit_face(0.955)
+	kit_letters("MUZEUM", u, foot + 4.68, HEIGHT, S30_INK, M_STONE, true)
 	kit_face(0.0)
 
 
@@ -457,7 +460,7 @@ func _s30_exhibit(u: float, y: float, v: float, length: float) -> void:
 	var bread := Color("#dfab6f")
 	var fillings: Array[Color] = [Color("#a8c55b"), Color("#b54832"), Color("#694232"), Color("#de6b47"),
 			Color("#a5bb47"), Color("#82604a"), Color("#ddd08d"), Color("#557632")]
-	_mode = M_STONE
+	_mode = S30_FLOOD
 	for k in range(rings.size() - 1):
 		for i in SIDES:
 			var j := (i + 1) % SIDES
@@ -524,7 +527,7 @@ func _s30_totem() -> void:
 	for side: float in [-1.0, 1.0]:
 		var across := right * side
 		kit_front(S30_TOTEM - across * 0.75, S30_TOTEM + across * 0.75)
-		_kquad(0.12, 1.38, foot + 0.45, foot + 5.24, 0.20, Color("#b4b1a4"), M_LAMP)
+		_kquad(0.12, 1.38, foot + 0.45, foot + 5.24, 0.20, S30_ART_WALL, S30_FLOOD)
 		kit_face(0.21)
 		for i in 6:
 			kit_letters("MUZEUM"[i], 0.75, foot + 3.45 - i * 0.49, 0.37, S30_INK, M_STONE, true)

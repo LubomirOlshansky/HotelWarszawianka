@@ -10,6 +10,7 @@ const ELBOW := Vector3(-0.296, 1.275, 0.095)
 const COAT := Color("#242229")
 const GLOVE := Color("#fff4dc")
 const SKIN := Color("#d6a78a")
+const SCARF := Color("#ffd21f")
 const HAIR := Color("#aeadac")
 const GLASSES := Color("#c83230")
 
@@ -87,6 +88,10 @@ func _make_mesh() -> ArrayMesh:
 	shape.box(Vector3(0.0, 0.955, 0.0), Vector3(0.423, 0.95, 0.245), coat, true)
 	shape.box(Vector3(0.0, 1.372, 0.107), Vector3(0.15, 0.25, 0.095), glove)
 	shape.box(Vector3(0.0, 1.466, 0.015), Vector3(0.154, 0.18, 0.167), glove)
+	# The banana-yellow scarf: a black coat alone was lost against the parked cars and the hedge.
+	var scarf := Models.fin(SCARF)
+	shape.box(Vector3(0.0, 1.452, 0.02), Vector3(0.27, 0.11, 0.25), scarf)
+	shape.box(Vector3(0.075, 1.16, 0.142), Vector3(0.11, 0.56, 0.05), scarf)
 	shape.box(Vector3(0.235, 1.153, 0.008), Vector3(0.122, 0.451, 0.14), coat)
 	shape.box(Vector3(0.235, 0.918, 0.025), Vector3(0.095, 0.116, 0.111), Models.fin(SKIN))
 	shape.xform = Transform3D(Basis(Vector3.RIGHT, -0.41), Vector3(-0.25, 1.316, 0.04))
