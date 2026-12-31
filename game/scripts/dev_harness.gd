@@ -1107,6 +1107,9 @@ func _view_frame(dt: float) -> void:
 	if m.streamer != null:
 		report["stream"] = m.streamer.stats()
 	print("view result ", JSON.stringify(report))
+	print("view slow ", JSON.stringify(m._stats.slow_frames()))
+	for row: String in m._stats.frame_rows(800):
+		print("view frames ", row)
 	m.get_tree().quit()
 
 
@@ -1134,7 +1137,7 @@ func _street_frame(dt: float) -> void:
 	if _street.moving >= 10.0:
 		_street_road_usec.append(spent - _street_road_previous)
 	_street_road_previous = spent
-	var crash_active := m.crash_scenes != null and not m.crash_scenes.scene.is_empty()
+	var crash_active: bool = m.crash_scenes != null and not m.crash_scenes.scene.is_empty()
 	var road_count := 0 if m.road_life == null else int(not m.road_life.run.is_empty()) + int(not m.road_life.convoy.is_empty())
 	_street_max_consequential = maxi(_street_max_consequential, int(crash_active) + road_count)
 	if m.packs != null:
@@ -1423,6 +1426,7 @@ func _street_finish() -> void:
 		out["road_owners_usec"] = _street_timing(_street_road_usec)
 	out["completed"] = _street_started and (m.flags.street_route.is_empty() or _street.moving + 0.000001 >= m.flags.street_seconds)
 	var families: Dictionary = out["by_owner_family"].get("packs", {})
+	out["camera"] = {"drawn": m._camera_name, "owner": m._camera_source}  # the view the sample was taken in
 	out["clubs"] = {"running": int(families.get("running_club", {}).get("exposed", 0)),
 			"cycling": int(families.get("cycling_pack", {}).get("exposed", 0))}
 	out["packs_usec"] = _street_timing(_street_pack_usec)

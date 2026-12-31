@@ -1,6 +1,6 @@
 # Domy Towarowe Centrum (the Eastern Wall's stores): spec
 
-Site key `dtc` in `game/scripts/landmarks.gd` (`_find_dtc`, `_build_dtc`, `_dtc_sign`).
+Site key `dtc` in `game/scripts/landmarks/centre.gd` (`_find_dtc`, `_build_dtc`, `_dtc_sign`).
 Written 2026-11-01 in a cloud thread (first scene item 3, docs/design/first-scene.md) from
 the OpenStreetMap parts in `centrum.json`: each store is mapped in 3D (a glazed ground floor
 0 to 5.5 m, the curtain-wall box 5.5 to 17.5 m whose outline is the named landmark, and top
@@ -43,6 +43,13 @@ photos; Sawa 9; Junior 8). What the photos changed:
 - **Ads, parodies only**: BUCIK obuwie (black), MANGUSTA (white wall), TRZY PASKI (sportswear, black), PÓŁ CENY (peach posters), UNIKAT's poster stack stays.
 - **People under the arcade**: five standing sites `street_arcade_*` in crowds.gd FIRST_SCENE (window gazers, bags) next to the walkers of `BUSY_BANDS`.
 - Triangle budget 2250 (2223 measured; was 1950).
+
+**Street-level refit, 2026-12-31** (Mapillary references in the facade table). Junior's six west
+leases and north lease run along the recessed shop wall. At a mapped jog a lease carries through as
+glazing on the adjacent segment. Pale stone fills the gaps between leases and a grey-beige band
+closes the wall above the signed fascias. Sawa has six west shops and a second door into the
+corner bookshop on the south return. Both stores have warm-toned display backs behind dark
+frames, with silhouettes of mannequins or goods. Wars keeps its tenant mix.
 
 The sections below are the 2026-11-01 spec; where they differ, the lists above win.
 
@@ -93,6 +100,7 @@ follows the street side. The 2026-11-01 table above is the first model; this tab
 | Wars shop floor | part at -846, 294: h 5.5 m (OSM tag only), 26 corners, 83 x 24 m, 1915 m2 | glazed shop floor | match: 0 to 5.5 m |
 | Wars box | Wars at -853, 308: h 17.5 m (OSM tag only), 29 corners, 84 x 30 m, 2489 m2 | one long curtain-wall box | match: 17.5 m |
 | Wars-Sawa link | parts at -868, 260: h 17.5 m (20 x 30 m, 545 m2) and h 5.5 m (8 x 18 m, 138 m2), unnamed | a glazed link, lower, narrower and farther back from the street | fixed: the unnamed 17.5 m part drew a green tenement; a glazed bridge stands in the gap (`_dtc_link`) |
+| Junior-Sawa gap | no part; footpaths cross it | an open street with parked cars (Mapillary 1289763325519989 of 2024-09, 133908462404550 of 2022-07) | fixed 2026-12-31: the code drew a second glazed link here, with no collider; removed, and the two store ends it hid are dressed |
 | service boxes | not mapped | lower boxes stepping along the east sides | fixed: two boxes per store, 13.7 m and 10.8 m, on the east side (`_dtc_service`); heights not measured on the view |
 | Scena Relax | part at -886, 97: h 14.0 m (OSM tag only), 6 corners, 38 x 24 m, 910 m2 | a low block between Junior and Sawa | not ours: its own model `_build_scena_relax` |
 | slabs and Dom pod Orlami | parts at -862, 86 (h 37.3 m, 41 x 12 m), -853, 190 (h 37.3 m, 67 x 9 m), Dom pod Orłami at -832, 44 (h 20.8 m, 51 x 29 m) | the housing slabs and the house behind the stores | not ours: sites `slabs` and the map's own extrusion |
@@ -100,8 +108,9 @@ follows the street side. The 2026-11-01 table above is the first model; this tab
 
 ## 3. Facade, base to top
 
-- **Base (0-5.5 m)**: the shop windows all round, glass lit warm from inside at night
-  (M_PAVILION), dark by day, set back 4.5 m under the cantilever (more where mapped).
+- **Base (0–5.5 m)**: slim dark joinery, glazed double doors and warm displays set back about
+  4.5 m under the slab. Junior is framed along the whole west and north shop walls. The catalogue
+  supplies the names and colours of HEJ BEJBE, SZAFISKO and ROSOMAK.
 - **Fascia (5.5-6.3 m)**: a plain light aluminium band all round (#c9cdcf), the slab's edge; the
   soffit under the cantilever the same aluminium.
 - **Middle (6.3-17 m)**: the curtain wall in dark blue-grey glass, M_SKIN S_EASTWALL (dark grey
@@ -109,18 +118,13 @@ follows the street side. The 2026-11-01 table above is the first model; this tab
 - **Banners**: printed ads the curtain wall's height (to 10 m wide, 0.2 m proud of the glass):
   one on each south end, two on each east face (the faces the iso camera sees), each a colour
   with its word in white: PROMOCJA, SAMSONG (parody), LODY, WYPRZEDAZ (R1 of docs/design/start-area-real.md, 2026-11-01, swaps them for the 2025/26 mix: DO WYNAJĘCIA, FROGS XXL, KAPCIE, WYPRZEDAŻ).
-- **Shops and ads, 2026-11-05 (F's photos and the trade press):** the banners, the shop fronts and
-  the pavement furniture now come from `game/data/eastern_wall_shops.json` (see its `_about`), so the
-  shops, which change often, are swapped there. Banners can go on any face, the street (west) face
-  too, and on the top storey (`top`); a ray from outside finds the wall, so the jogs of the outlines
-  don't matter. Shop fronts: the recessed shop glass tinted the shop's colour
-  (M_PAVILION, lit at night) and a lit name board (M_LAMP) hung from the cantilever's edge, 0.3 m
-  proud, 4.1 to 6.25 m (on the glass itself the game's high camera never saw it); a
-  `two_storey` shop also glows through the curtain wall's first floor. Nov 2026: Junior UNIKAT
-  (Zara's old floor), Sawa LUKA bakery and TAK MAKS, Wars TAK MAKS on the south end and the
-  street, FROGS XXL two storeys on the south-west corner with green seats and cream parasols,
-  KURCZAKI WKRÓTCE beside it. Also from F's aerials: sedum strips (`roof_green`) along the main
-  roof's street side (and Wars's back), and TAK MAKS's red portal posts round its doors (`portal`).
+- **Shops and ads**: `game/data/eastern_wall_shops.json` places the banners, shops and furniture.
+  The `interior` swatch sets the daylight display colour and `goods` selects shelves for small shops.
+  The recessed fronts follow the mapped shop wall. The fascia stands 0.20 m proud of the glazing
+  and its letters are modelled with `kit_letters`. The glass starts 0.15 m above the higher
+  pavement sample and runs to a high transom. A 1.80 m double entrance is set 0.24 m back from
+  the display line. A `two_storey` entry still colours the curtain wall's first floor. The
+  TAK MAKS portals mark their recessed doors.
 - **Cornice (17-17.5 m)**: aluminium, the roof's edge.
 - **Top storey (17.5-20.5 m)**: pale panels in M_SKIN S_DARK (a fine dark grid), 3 m in from
   the edge on every side.
@@ -133,9 +137,9 @@ follows the street side. The 2026-11-01 table above is the first model; this tab
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| west | Marszałkowska | 270 | refs/first_route/day/028.jpg, refs/first_route/day/029.jpg, refs/first_route/day/031.jpg | yes | frosted curtain wall in bays, big printed banners, glazed fields, the shop floor under the cantilever |
+| west | Marszałkowska | 270 | refs/s1_dtcn/street/map_1069142070384686.jpg, refs/s1_dtcn/street/map_1547114349346042.jpg, refs/s1_dtcn/street/map_1889845351502999.jpg, refs/s1_pkos/street/map_398608398935953.jpg, refs/s1_pkos/street/map_1182216236373221.jpg | yes | Frosted glass box over the shaded arcade. Six Junior shops, slim mullions and displays under the white slab. |
 | south | Chmielna and Złota | 0 | refs/first_route/day/000.jpg, refs/first_route/day/005.jpg | yes | the curtain wall's end, banners |
-| north | Sienkiewicza | 180 | refs/first_route/day/033.jpg | no | curtain wall end over the shop floor |
+| north | Sienkiewicza | 180 | refs/s1_pkos/street/map_392727975492100.jpg | yes | The recessed shopfront returns around the corner. Slim dark frames divide full-height glazing. |
 | east | Pasaż Wiecha | 90 | none (F's own photos of the arcade, kept on the Mac) | no | see the notes above |
 
 ## 4. Roof
@@ -155,7 +159,8 @@ the west faces (parked in QUESTIONS).
 
 | Part | Colour | Material code |
 | --- | --- | --- |
-| Shop windows | #6e7f84 | M_PAVILION (+0, warm at night) |
+| Shop windows, doors and sign bands | Warm display backs, dark aluminium #303638, and tenant fascias | M_PAVILION, M_PANE, M_STONE, M_LAMP |
+| Junior and Sawa piers and band above shop signs | #cfc9c0 and #8f8a82 | M_STONE |
 | Fascia, cornice, soffit, sign frame, roof-light kerbs | #c9cdcf (frame darker) | M_STONE |
 | Banners | #c8322e, #1f3f8f, #e0a21c, #2c8a57, #252a33, #8a2b7a | M_STONE (words: neon atlas) |
 | Vents | #b4babd | M_STONE |
@@ -172,9 +177,9 @@ landmark signs' MultiMesh (+0).
 
 ## 6. Ground and night
 
-The car is stopped at the shop floor's outline (not under the cantilever: the pavement is the
-footway there). At night the shop floor glows warm, the curtain wall shows lit windows, the
-roof lights glow, the names stay lit. The pavement round the stores and the furniture on the
+The pavement under the cantilever is open up to the recessed shop wall. Collision follows the
+piers and closed door recesses. Thresholds take the higher of two samples half a metre out.
+Display figures stand on sill plates attached to the plinth. The pavement round the stores and the furniture on the
 opposite pavement are first-scene items 4-5 (`first_scene.gd`), not this site. Card:
 "Domy Towarowe Centrum", PL "Trzy szklane domy towarowe Ściany Wschodniej, 1962–1970. Nazwy
 po Warsie i Sawie z legendy.", EN "The Eastern Wall's three glass department stores,
@@ -182,32 +187,33 @@ po Warsie i Sawie z legendy.", EN "The Eastern Wall's three glass department sto
 
 ## Night and hours
 
-Night check: refs/dt_centrum/night/ (F's dusk views of the Marszałkowska front, 2026-11 and 2026-12-01 aerial; file names not recorded here) 2026-12-01
+Night check: refs/s1_pkos/street/map_392727975492100.jpg (Mapillary dusk reference, reviewed 2026-12-31).
 
 Family: screens and shop glass, neon and letters
 
-Profile: retail_podium
+Profile: retail_podium for the site, retail for the recessed named shops.
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
-| lobby | the shop floor under the cantilever and the arcade's slatted ceiling lights | warm, tinted by each shop (`eastern_wall_shops.json`) | shop hours to late | M_PAVILION lit glass, `_dtc_ceiling` |
-| letters | JUNIOREK, SAWKA, WARSIK on the steel frame over each south end; lit name boards under the cantilever | warm white (1.0, 0.86, 0.55) | all night | neon atlas (`_dtc_sign`) |
+| lobby | the lower panes under the cantilever and their slatted ceiling | Warm glass behind fixed groups of panes | Dusk through dawn | `kit_curtain_grid`, `_dtc_ceiling` |
+| letters | shop names and the hanging cube under the cantilever | Bright tenant lettering | Dusk through dawn | `kit_letters`, M_LAMP |
+| letters | JUNIOREK, SAWKA, WARSIK over each south end | Warm white | All night | Neon atlas (`_dtc_sign`) |
 
 By day and in rain: the frosted pale green-grey curtain wall takes the sky and the low sun; the
 white arcade ceiling and the wet pavement under the cantilever carry the shops' warm light.
 
 ## 7. Detail level and budget
 
-L2 (facade articulation from the mapped parts), triangle budget 1950 as written in 2026-11; an exception since 2026-12-02: three
-whole stores in one site, 14758 measured on 2026-12-24 (1439 measured on
-2026-11-01 after the Mac photo check, 1767 on 2026-11-05 with the shop fronts, furniture, red portals and green roof strips,
-`check_mesh_quality.gd` BUDGET).
+L2, triangle budget 17000, an exception for three whole stores in one site.
+The refit measures 16,188 triangles; the budget is 16,258 since 2026-12-31 (14,900 before).
 
 ## 8. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| shop | prism of the outline drawn in 4.5 m | per store, 5.9 m tall | y -0.4..5.5 | M_PAVILION #6e7f84 | 2 floating box |
+| shop wall | `kit_wall`, `kit_proud_block` | recessed outline, piers 0.22 m proud | pavement to y 5.5 m | M_STONE, M_PAVILION | shop floor below the cantilever |
+| display and door | `kit_curtain_grid`, sill plate, goods, figures and pulls | door 1.80 × 2.40 m, recess 0.24 m | Junior and Sawa street fronts, plus the other data fronts | M_STONE, M_PAVILION, M_PANE | glazing and activity |
+| shop sign | `kit_letters` on a projecting fascia | 0.20 m proud, bold 1 m letters on 1.4 m bands where space permits | over Junior and Sawa entrances | M_STONE, M_LAMP | entrance wayfinding |
 | fascia | prism of the outline | 0.8 m tall | y 5.5..6.3 | M_STONE #c9cdcf | 2 floating box |
 | soffit | downward cap of the outline | per store | y 5.5 | M_STONE #c9cdcf | 2 floating box |
 | wall | prism of the outline | 10.7 m tall | y 6.3..17.0 | M_SKIN S_EASTWALL #56656e | 1 glass box, 3 curtain wall |

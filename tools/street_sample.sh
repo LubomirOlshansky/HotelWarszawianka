@@ -8,6 +8,8 @@
 # --runtime uses the JSON sector split. --geometry-only omits sector mesh builds in headless runtime.
 # --traffic-census adds minute rows and the crash reaction audit.
 # --traffic=busy overrides the Low-traffic street preset.
+# --view=behind (the player's default), classic or inside: the camera of the drive (until 2026-12-31
+#   none was passed, so every sample measured the Classic view).
 # --seconds=300 runs a longer census on Marszałkowska or Aleje Jerozolimskie.
 # NW_STREET_SAMPLE_LIMIT is the wall-clock limit per run, including city startup.
 set -eu
@@ -25,6 +27,7 @@ mode=rendered
 city=prebuilt
 quality=high
 density=low
+view=behind
 sample_limit=${NW_STREET_SAMPLE_LIMIT:-600}
 seconds=120
 club_args=()
@@ -42,6 +45,7 @@ for arg in "$@"; do
 		--hours=*) hour_list=${arg#--hours=}; hours=(${(s:,:)hour_list}); hours_set=1 ;;
 		--quality=high|--quality=low) quality=${arg#--quality=} ;;
 		--traffic=low|--traffic=normal|--traffic=busy) density=${arg#--traffic=} ;;
+		--view=behind|--view=classic|--view=inside) view=${arg#--view=} ;;
 		--seconds=*) seconds=${arg#--seconds=} ;;
 		*) print -u2 -r -- "unknown option: $arg"; exit 2 ;;
 	esac
@@ -80,11 +84,12 @@ if (( ${#routes} == 0 || ${#seeds} == 0 || ${#hours} == 0 )); then
 	print -u2 -r -- "street sample: select at least one route, seed and hour"
 	exit 2
 fi
+typeset -A view_numbers=(classic 0 inside 6 behind 7)   # follow_camera.gd VIEW_*
 logs=$(mktemp -d "${TMPDIR:-/tmp}/street-sample.XXXXXXXX")
 if (( ${#geometry_args} )); then
 	print -u2 -r -- "street sample: geometry-only, detailed sector meshes disabled"
 fi
-print -u2 -r -- "street sample: $mode, $city, $quality, traffic $density, logs and JSON in $logs"
+print -u2 -r -- "street sample: $mode, $city, $quality, $view view, traffic $density, logs and JSON in $logs"
 reports=()
 for hour in $hours; do
 	if [[ ! $hour =~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' ]]; then
@@ -109,7 +114,7 @@ for hour in $hours; do
 					"${display_args[@]}" --path "$GAME" --audio-driver Dummy --resolution 960x540 \
 					--disable-vsync --fixed-fps 30 --quit-after $(( (seconds + 900) * 30 )) -- \
 					--nosave --free --notitle --no-input --street-sample "${map_args[@]}" "${census_args[@]}" "${geometry_args[@]}" \
-					"${club_args[@]}" "--quality=$quality" "--clock=$hour" "--traffic=$density" \
+					"${club_args[@]}" "--camview=${view_numbers[$view]}" "--quality=$quality" "--clock=$hour" "--traffic=$density" \
 					"--street-route=$route" "--street-seed=$route_seed" "--street-seconds=$seconds" "--street-report=$stem.json" \
 					> "$stem.log" 2>&1; then
 				tail -30 "$stem.log" >&2

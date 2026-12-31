@@ -4776,9 +4776,29 @@ func _s_o_films() -> void:
 	_at(Vector2(ring.x, ring.z), 3.0)
 	_f()
 	_ok(q.pixel_scenes != null and q.pixel_scenes.id == "first_order" and _stage() == 1, "G: the pull-in plays the museum's order before the drive (stage %d)" % _stage())
+	_ok(q._first_client == null, "G: Borys stays off the street during the order film")
 	_skip_film(q)
 	_ok(_stage() == 2 and r.hud.toasts[-1].contains(Jobs.FIRST_DOOR_CUSTOMER), "G: the curator's order drives off after the scene (%s)" % r.hud.toasts[-1])
+	var client := q._first_client
+	_ok(client != null and client.is_inside_tree() and client.visible and not q._beacon._person.visible,
+			"G: Borys is the only customer by the ring while the exhibit is on its way")
+	if client != null:
+		var at := client.global_position
+		var display: ArrayMesh = client.mesh
+		var tris := display.surface_get_array_index_len(0) / 3
+		_ok(display.get_surface_count() == 1 and tris < 400 and client.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+				"G: Borys uses one shadowless actor surface (%d triangles)" % tris)
+		_near(at.y, _map.terrain_height(at.x, at.z), 0.01, "G: Borys stands on the pavement's own height")
+	if client != null:
+		# Stopped 20 m short in the inner lane, he used to come and stand in the lane beside the car.
+		var hit := _graph.snap(Vector2(ring.x, ring.z), 60.0)
+		var inner := _graph.point_at(hit[0], hit[2], _graph.lane_offset(hit[0], 0))
+		client.place(_map, Vector3(inner.x, ring.y, inner.y), _graph.direction(hit[0], hit[2]), false, _graph)
+		var stands := Vector2(client.global_position.x, client.global_position.z)
+		_ok(_graph.snap(stands, 2.5).is_empty(), "G: Borys comes to a car in the inner lane by the pavement, not in a lane")
 	_o_park(300.0, 46.0)
+	_ok(q._first_client == null and (not is_instance_valid(client) or client.is_queued_for_deletion()),
+			"G: dropping the delivery clears Borys")
 	_at(FAR)
 	_f()
 	q.first_guided = true
@@ -4795,9 +4815,21 @@ func _s_o_films() -> void:
 	_ok(r.wallet.payments.size() == 1 and owed == [1], "G: an app closed during the scene keeps the pay and the owed call (%d payments, %s)" % [r.wallet.payments.size(), owed])
 	_skip_film(q)
 	_ok(_stage() == 3 and r.wallet.payments.size() == 1 and owed == [1] and r.hud.card != "", "G: then the receipt, with nothing paid twice")
+	client = q._first_client
+	_ok(client != null and client.handed_over and not q._beacon._person.visible,
+			"G: Borys stays on his own after taking the exhibit")
 	_ok(r.hud.body_en.begins_with("KEBAB, 2026. Delivery: 0:"), "G: the receipt is the exhibit's label with the player's time (%s)" % r.hud.body_en)
 	_ok(up == [true, false, true, false], "G: the game is held and let go once for each scene: %s" % [up])
 	_ok(not bool(q._make_kebab_order(fs, 1).get("filmed", false)), "G: an ordinary order has no scene")
+	var door: Vector3 = q._order["ring"]
+	_press(0)
+	_by(door, 39.0)
+	_f()
+	_ok(q._first_client != null, "G: closing the receipt and driving 39 m keeps Borys")
+	_by(door, 41.0)
+	_f()
+	_ok(q._first_client == null and (not is_instance_valid(client) or client.is_queued_for_deletion()),
+			"G: driving 41 m from the delivery clears Borys")
 
 
 func _skip_film(q: Jobs) -> void:
@@ -4905,6 +4937,19 @@ func _s_o_guided() -> void:
 				_f()
 	_ok(answers == [[0, true], [1, true], [-1, true], [-1, true]], "G: one answer each, after the run has ended: %s" % [answers])
 	q.opening_offer = Callable()
+	# 2026-12-31: with the full-screen WHAT NEXT? to follow, the receipt is short and goes sooner.
+	q.choice_receipt_due = func() -> bool: return true
+	q.job = Jobs.Job.KEBAB
+	q.phase = Activity.Phase.RUN
+	q._order = {"first": true, "stand": fs, "name": "Kępa", "customer": "Ania", "road": 900.0}
+	q._result_shown("done")
+	q._kebab_result()
+	_f(roundi((Jobs.FIRST_RECEIPT_LIFE - 1.0) * 60.0))
+	_ok(not q.idle() and not r.hud.body_en.contains("wallet") and not r.hud.body_en.contains("city is yours"),
+			"G: the receipt before WHAT NEXT? is short and stays long enough to read: %s" % r.hud.body_en)
+	_f(roundi(2.0 * 60.0))
+	_ok(q.idle(), "G: the receipt before WHAT NEXT? goes by itself after %.0f s" % Jobs.FIRST_RECEIPT_LIFE)
+	q.choice_receipt_due = Callable()
 	# Astra round 2 R14: an ordinary kebab delivered retires the kept short order's first-order handling.
 	var other: int = (fs + 1) % (q._stands as Array).size()
 	while not q.stand_open(other):
@@ -5104,11 +5149,22 @@ func _first_helps() -> void:
 			q._route = real
 			q._first_near = 0.0
 		var was := Vector3(q._order["ring"])
+		var client := q._first_client
+		_ok(client != null, "H(%s): Borys waits for the guided drive" % how)
+		var old_spot := client.global_position if client != null else Vector3.INF
 		_at(_graph.point_at(e, s, _graph.lane_offset(e, 0)), 0.0, yaw)
 		_f(roundi((Jobs.FIRST_COME - Jobs.FIRST_HELP) * 60.0))
 		var now := Vector3(q._order["ring"])
 		_ok(said.slice(0, 2) == ["way", "closer"] and now != was and q._beacon.position.distance_to(now) < 1.0 and q.first_on(),
 				"H(%s): the customer came closer (%s)" % [how, said])
+		if client != null:
+			var spot := client.global_position
+			var lane := _graph.direction(q._order["edge"], q._order["s"])
+			var side := Vector2(-lane.y, lane.x)
+			var offset := Vector2(spot.x - now.x, spot.z - now.z)
+			_ok(q._first_client == client and spot != old_spot and offset.dot(side) > 3.0
+					and offset.length() < 20.0 and _graph.snap(Vector2(spot.x, spot.z), 2.5).is_empty(),
+					"H(%s): Borys follows the ring to the right-hand pavement, out of every lane" % how)
 		var left := q._route.road_left(Vector2(_car.x, _car.z), dir)
 		_ok(left >= Jobs.COME_NEAR - 5.0 and left <= Jobs.COME_FAR + 5.0, "H(%s): %d m ahead by road" % [how, roundi(left)])
 		if how == "still":

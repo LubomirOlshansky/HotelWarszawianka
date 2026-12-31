@@ -22,6 +22,8 @@ const M_DIAL := 5.0       # clock dials: lit at night
 const M_WEAVE := 6.0      # Stadion Narodowy's red-and-white skin
 const M_GLASS_ROOF := 7.0 # Złote Tarasy's wave
 const M_PAVILION := 8.0   # glass lit from inside: + 0 warm (the Rotunda), + 0.5 cool (Varso's crown)
+const OPENING_DOOR_CLEARANCE := 2.05
+const OPENING_DOOR_FRAME := 0.075
 const M_CLUB_GLASS := M_PAVILION + 0.40625
 const M_ATTIC := 9.0      # a parapet cut into merlons; fraction = its height / 10 m
 const M_LAMP := 10.0      # glows at night
@@ -2395,6 +2397,95 @@ func kit_pier_windows(width: float, rows: Array, h: float, glass: Color, wide :=
 func kit_shop_bay(u: float, y0: float, y1: float, hw: float, trim: Color, glass: Color) -> void:
 	_kbox(u - hw, u + hw, _face - 0.01, _face + 0.05, y0, y1, glass)
 	_kbox(u - hw - 0.12, u + hw + 0.12, _face - 0.03, _face + 0.15, y1, y1 + 0.2, trim)
+
+
+## Fills a cut in the wall with a 0.30 m reveal and recessed joinery. Returns the clear head
+## below the frame or fixed transom. The caller fits the wall and any pavement step to the sill.
+func kit_recessed_opening(span: Vector2, sill: float, head: float, stone: Color, frame: Color,
+		details: Dictionary) -> float:
+	var kind: String = details["kind"]
+	var access := kind in ["door", "shop"]
+	var front := _face
+	var back := front - 0.30
+	var a := _w(span.x, front)
+	var b := _w(span.y, front)
+	var c := _w(span.x, back)
+	var d := _w(span.y, back)
+	_wall(c, a, sill, head, _a, stone.darkened(0.20))
+	_wall(b, d, sill, head, -_a, stone.darkened(0.30))
+	for y: float in [sill, head]:
+		_quad(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(d.x, y, d.y), Vector3(c.x, y, c.y),
+				Vector3.UP if y == sill else Vector3.DOWN,
+				PAL_DARK_STEEL if y == sill and access else stone.darkened(0.25))
+
+	var centre := (span.x + span.y) * 0.5
+	var pane := _lit_flat(centre, sill) if kind == "window" else M_GLASS
+	var glazing := PAL_GLASS_DARK
+	if kind == "shop" or (kind == "door" and details.get("lit", false)):
+		pane = M_PAVILION
+		glazing = Color("#5e5247")
+	elif kind == "vent" or details.has("leaf"):
+		pane = M_STONE
+		glazing = Color(details.get("leaf", PAL_IRON))
+	_kquad(span.x, span.y, sill, head, back, glazing, pane)
+	var rim := minf(OPENING_DOOR_FRAME, minf((span.y - span.x) * 0.18, (head - sill) * 0.18))
+	var u0 := span.x + rim
+	var u1 := span.y - rim
+	var clear_head := head - rim
+	var rail := minf(0.40, (head - sill) * 0.25) if kind == "shop" else rim
+	_kquad(span.x, span.y, sill, sill + rail, back + 0.035, frame)
+	_kquad(span.x, span.y, clear_head, head, back + 0.035, frame)
+	_kquad(span.x, u0, sill + rail, clear_head, back + 0.035, frame)
+	_kquad(u1, span.y, sill + rail, clear_head, back + 0.035, frame)
+	if details.get("transom", false):
+		var y := lerpf(sill, head, 0.69)
+		if kind == "door":
+			y = maxf(y, sill + OPENING_DOOR_CLEARANCE + 0.03)
+		if y + 0.03 < clear_head:
+			_kquad(u0, u1, y - 0.03, y + 0.03, back + 0.035, frame)
+			if kind == "door":
+				clear_head = y - 0.03
+	if kind == "door":
+		_kbox(u1 - 0.13, u1 - 0.075, back - 0.01, back + 0.10, sill + 0.94, sill + 1.10, PAL_ALUMINIUM)
+		if details.get("hood", false):
+			_kit_opening_hood(centre, (span.y - span.x) * 0.5 + 0.09, head + 0.07, frame)
+	elif kind == "vent":
+		for i in range(1, 4):
+			var y := lerpf(sill + rail, clear_head, i * 0.25)
+			_kquad(u0, u1, y - 0.013, y + 0.013, back + 0.065, frame)
+	elif details.get("barred", false):
+		var bars := maxi(2, roundi((u1 - u0) / 0.18))
+		for i in range(1, bars):
+			var u := lerpf(u0, u1, float(i) / bars)
+			_kquad(u - 0.015, u + 0.015, sill + rail, clear_head, back + 0.065, PAL_DARK_STEEL)
+		var y := (sill + rail + clear_head) * 0.5
+		_kquad(u0, u1, y - 0.019, y + 0.019, back + 0.095, PAL_DARK_STEEL)
+	elif kind == "shop":
+		_kquad(centre - 0.027, centre + 0.027, sill + rail, clear_head, back + 0.065, frame)
+	return clear_head
+
+
+## The shallow curved metal hood above a street door, thick enough for the lip to read from below.
+func _kit_opening_hood(u: float, half: float, y: float, col: Color) -> void:
+	var p := _w(u, _face)
+	var origin := Vector3(p.x, y, p.y)
+	var along := Vector3(_a.x, 0.0, _a.y)
+	var out := Vector3(_b.x, 0.0, _b.y)
+	var reach := out * 0.48
+	var rim := Vector3.UP * 0.05
+	for i in 6:
+		var t0 := float(i) / 6.0
+		var t1 := float(i + 1) / 6.0
+		var a := origin + along * lerpf(-half, half, t0) + Vector3.UP * sin(PI * t0) * 0.22
+		var b := origin + along * lerpf(-half, half, t1) + Vector3.UP * sin(PI * t1) * 0.22
+		var up := out.cross(b - a).normalized()
+		_quad(a, b, b + reach, a + reach, up, col)
+		_quad(a - rim, b - rim, b + reach - rim, a + reach - rim, -up, col.darkened(0.2))
+		_quad(a + reach, b + reach, b + reach - rim, a + reach - rim, out, col)
+	var left := origin - along * half
+	var right := origin + along * half
+	_quad(left, left + reach, left + reach - rim, left - rim, -along, col)
+	_quad(right, right + reach, right + reach - rim, right - rim, along, col)
 
 
 ## One shop window or glass door from y0 to y1 (absolute), 2 * `hw` wide: flat `joinery` round one
@@ -5396,6 +5487,15 @@ func kit_display_window(u: float, y0: float, y1: float, hw: float, frame: Color,
 		_kquad(u - 0.04, u + 0.04, y0 + 0.11, transom - 0.043, v + 0.08, frame)
 
 
+## Two shelves with a box on each, seen through a kit_display_window's lower pane. `sill` is the
+## window's foot. Eight triangles.
+func kit_display_shelves(u: float, sill: float, hw: float, shelf: Color, goods: Color) -> void:
+	var v := _face + 0.084
+	for y: float in [0.47, 0.88]:
+		_kquad(u - hw + 0.21, u + hw - 0.21, sill + y, sill + y + 0.055, v, shelf)
+		_kquad(u - 0.37, u + 0.30, sill + y + 0.055, sill + y + 0.18, v, goods)
+
+
 ## One line of the shared sign font, centred at u. Each rectangle merges adjacent
 ## pixels into the facade mesh. Heavy lettering adds half a pixel to each stroke. A nonzero
 ## slope raises the baseline by that many metres for each metre to the right of the centre.
@@ -5985,7 +6085,14 @@ func kit_sampler() -> void:
 	kit_play_deck(Vector2(wide * 0.81, -6.4), top)
 	_gable(10.0, 16.0, -7.0, 2.5, top, 1.5, PAL_CREAM_STONE, PAL_ROOF_TILE)
 	kit_barrel_dormer(_w(13.0, -5.3), _b, top + 0.48, 1.35, 1.23, 0.60, PAL_ALUMINIUM)
-	kit_wall(0.0, wide, g - 0.3, g + 5.0, PAL_GREY_STONE)
+	var centres := _spread(0.0, wide, bays)
+	var recessed := Vector2(centres[5] - 0.95, centres[5] + 0.95)
+	kit_wall(0.0, recessed.x, g - 0.3, g + 5.0, PAL_GREY_STONE, 0.0)
+	kit_wall(recessed.y, wide, g - 0.3, g + 5.0, PAL_GREY_STONE, 0.0)
+	kit_wall(recessed.x, recessed.y, g - 0.3, g + 0.2, PAL_GREY_STONE, 0.0)
+	kit_wall(recessed.x, recessed.y, g + 3.6, g + 5.0, PAL_GREY_STONE, 0.0)
+	kit_recessed_opening(recessed, g + 0.2, g + 3.6, PAL_GREY_STONE, PAL_OAK,
+			{"kind": "door", "transom": true, "hood": true})
 	kit_wall(0.0, wide, g + 5.0, top, PAL_CREAM_STONE)
 	# High in the long side return, above the test shops.
 	kit_front(Vector2(x0 + 30.0, z0 - 12.4), Vector2(x0 + 30.0, z0))
@@ -5994,12 +6101,13 @@ func kit_sampler() -> void:
 	kit_front(Vector2(x0, z0), Vector2(x0 + 30.0, z0))
 	# Ground floor: shop bays, the door in the middle bay; the grooves only on the piers between.
 	var spans: Array[Vector2] = []
-	var centres := _spread(0.0, wide, bays)
 	for k in bays:
 		var c: float = centres[k]
 		if k == 3:
 			kit_door(c, g, 3.6, 0.95, PAL_WHITE_STONE, PAL_OAK, true)
 			spans.append(Vector2(c - 1.2, c + 1.2))
+		elif k == 5:
+			spans.append(Vector2(recessed.x - 0.14, recessed.y + 0.14))
 		else:
 			kit_shop_bay(c, g + 0.5, g + 3.7, 1.5, PAL_WHITE_STONE, glass)
 			spans.append(Vector2(c - 1.65, c + 1.65))

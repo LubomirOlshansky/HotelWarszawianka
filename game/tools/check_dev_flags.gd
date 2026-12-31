@@ -115,6 +115,7 @@ func _go() -> void:
 	_view_bench_config()
 	_live_switch(main_src)
 	_opening_drive()
+	_rain_looks()
 	var street_game: Node = load("res://scripts/main.gd").new()
 	var street_flags := DevFlags.new()
 	street_flags.m = street_game
@@ -133,6 +134,18 @@ func _go() -> void:
 		for f in _fails:
 			print("check_dev_flags: FAIL " + f)
 		quit(1)
+
+
+## The rain A/B flags are ordinary play runs and need no harness.
+func _rain_looks() -> void:
+	var game: Node = load(MAIN).new()
+	var f: DevFlags = game.get("flags")
+	f.m = game
+	for look: String in ["nospray", "flat"]:
+		f.parse_with(PackedStringArray(["--rain-look=" + look]))
+		if f.rain_look != look or f.wants_harness():
+			_fails.append("--rain-look=%s must select its rain look without a harness" % look)
+	game.free()
 
 
 func _emergency_fleet() -> void:
