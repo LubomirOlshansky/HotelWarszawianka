@@ -264,36 +264,27 @@ func rule_now(id: String) -> String:
 ## the car, saved. Returns the rule that applied ("buy", "switch"), or why not.
 func choose(id: String) -> String:
 	var r := rule_now(id)
-	match r:
-		"buy":
-			var price := int(find(id)["price"])
-			var bought: bool = wallet.settle(func() -> bool:
-				if not wallet.spend(price):
-					return false
-				wallet.paints[id] = today()
-				_goal_bought(id)
-				_put_on(id)
-				return true
-			)
-			if not bought:
-				return "short"
-			shop_action.emit("paint", id, price)
-			print("garage: bought %s for %d zł -> %d zł left" % [id, price, wallet.zl])
-		"switch":
-			if id != DEFAULT and not wallet.paints.has(id):
-				wallet.paints[id] = today()  # the gold paint, opened by the eggs
-			_put_on(id)
-			shop_action.emit("paint", id, 0)
-			print("garage: switched to %s (owned, free)" % id)
-	return r
-
-
-func _put_on(id: String) -> void:
-	wallet.paint = id
-	wallet.save()
+	if r not in ["buy", "switch"]:
+		return r
+	var price := int(find(id)["price"]) if r == "buy" else 0
+	var refusal: String = wallet.commit_shop(price, func() -> void:
+		if id != DEFAULT and not wallet.paints.has(id):
+			wallet.paints[id] = today()
+		if r == "buy":
+			_goal_bought(id)
+		wallet.paint = id
+	)
+	if refusal != "":
+		return refusal
 	paint_car(id)
 	painted.emit(id)
 	_refresh(true)
+	shop_action.emit("paint", id, price)
+	if r == "buy":
+		print("garage: bought %s for %d zł -> %d zł left" % [id, price, wallet.zl])
+	else:
+		print("garage: switched to %s (owned, free)" % id)
+	return r
 
 
 ## The car wears paint `id` (car.gd `set_paint`: the body mesh made again once).
@@ -408,44 +399,44 @@ func choose_item(id: String) -> String:
 	var r := item_rule_now(id)
 	if r == "gift":
 		return take_gift(id)
-	var price := 0
-	if r == "buy":
-		price = Upgrades.price(id, wallet.tune)
-		var bought: bool = wallet.settle(func() -> bool:
-			if not wallet.spend(price):
-				return false
-			match Upgrades.kind(id):
+	if r not in ["buy", "switch", "worn"]:
+		return r
+	var kind := Upgrades.kind(id)
+	var price := Upgrades.price(id, wallet.tune) if r == "buy" else 0
+	if kind == "dashboard":
+		if not wallet.try_keep_toggle(Upgrades.BOAR, r == "switch"):
+			return "failed"
+	else:
+		var refusal: String = wallet.commit_shop(price, func() -> void:
+			match kind:
 				"car":
-					wallet.cars[id] = today()
+					if r == "buy":
+						wallet.cars[id] = today()
 					wallet.car = id
 				"nitro":
 					wallet.nitro = true
-				"look", "gear", "roof":
+				"look", "gear":
 					wallet.tune[id] = 1
-					if Upgrades.kind(id) == "roof":
+				"roof":
+					if r == "buy":
+						wallet.tune[id] = 1
+					if r == "worn":
+						wallet.keep_unset(Upgrades.ROOF_ON)
+					else:
 						wallet.keep_progress(Upgrades.ROOF_ON, id)
 				"part":
 					wallet.tune[id] = Upgrades.level(wallet.tune, id) + 1
-			_goal_bought(id)
-			wallet.save()
-			return true
+			if r == "buy":
+				_goal_bought(id)
 		)
-		if not bought:
-			return "short"
+		if refusal != "":
+			return refusal
+	if r == "buy":
 		print("garage: bought %s for %d zł -> %d zł left" % [id, price, wallet.zl])
-	elif Upgrades.kind(id) == "roof" and r in ["switch", "worn"]:
-		# Never the car's branch: that would write the load as the car.
-		wallet.keep_set(Upgrades.ROOF_ON, id if r == "switch" else null)
+	elif kind == "roof":
 		print("garage: %s %s the roof" % [id, "on" if r == "switch" else "off"])
-	elif Upgrades.kind(id) == "dashboard" and r in ["switch", "worn"]:
-		if not wallet.try_keep_toggle(Upgrades.BOAR, r == "switch"):
-			return "failed"
-	elif Upgrades.kind(id) == "car" and r == "switch":
-		wallet.car = id
+	elif kind == "car":
 		print("garage: switched to the %s (owned, free)" % id)
-		wallet.save()
-	else:
-		return r
 	apply_car()
 	upgraded.emit(id)
 	shop_action.emit({"buy": "upgrade", "worn": "take_off"}.get(r, "switch"), id, price)
@@ -487,7 +478,7 @@ func take_gift(id: String) -> String:
 	if item_rule_now(id) != "gift":
 		return ""
 	var kept := {Upgrades.ROOF_ON: id, GIFT: GIFT_TAKEN, INVITE: INVITE_DONE}
-	if goal() == id:
+	if str(wallet.keep.get(SAVING, "")) == id:
 		kept.merge({SAVING: null, SAVING_TOLD: null})
 	if not wallet.take_free(id, kept):
 		return "failed"

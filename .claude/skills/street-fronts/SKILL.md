@@ -8,6 +8,9 @@ description: Dresses ordinary Warsaw houses along driving streets (tenements, in
 Design and the reason for this path: `docs/design/street-fronts.md`. Read it first. One-off
 buildings (churches, offices, palaces) are not this skill: they go to model-from-photos.
 
+Before the photos and again before the PR go through `docs/design/street-level-checklist.md` (doors on slopes,
+neighbours, Behind and Inside, from above, frame cost, price).
+
 ## Rules
 
 - A house is drawn **whole** by `_mf_site` (common.gd) from its `look`; never a slab over the map's
@@ -20,6 +23,7 @@ buildings (churches, offices, palaces) are not this skill: they go to model-from
   pass a house; fix the look.
 - Budgets come from the first build + 20 % (`front_set.py budget`) and are never raised to pass.
 - Google images stay in refs/ (gitignored). PRs and posts show our renders only.
+- On a slope `check_fronts.gd` can pass a buried door, because it builds on flat ground: checklist rows 2 and 3.
 - Don't take a house another lane claims (`docs/fronts/claims.json`) or a site already built.
 
 ## Steps
@@ -47,6 +51,6 @@ buildings (churches, offices, palaces) are not this skill: they go to model-from
 5. `godot --headless --path game --script res://tools/check_fronts.gd -- --set=NAME > LOG`, then
    `front_set.py budget --set=NAME --log=LOG`, then the check again: `fronts: OK`.
 6. `tools/closeups.sh sf_ID --rows=day,night` for the biggest houses; compare with the photo
-   side by side; fix the look and repeat 5. City shots and `--prebuilt` after.
-7. Bench before/after on the set's sector (draw calls must not move; triangles reported).
+   side by side; fix the look and repeat 5.
+7. The checklist on the built street. Draw calls on the set's sector must not move.
 8. PR: change note, phone check file, the contact sheet, the check line, the bench; audit GO.

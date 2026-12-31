@@ -3,7 +3,7 @@ extends Node
 ## sessions in user://save.cfg (a ConfigFile): złoty and respect, jobs done by kind,
 ## best times, and the easter eggs found. Races pay the rival's stake, rescues and
 ## side jobs pay their fares and tips. The garage loop: the złoty buy paint jobs at Warsztat u
-## Mirka (garage.gd: `spend`, `paint`, `paints`; the save's [garage] section).
+## Mirka (garage.gd: `commit_shop`, `paint`, `paints`; the save's [garage] section).
 ##
 ## The file carries `[save] version` (VERSION). A file without it is
 ## version 1 (every save before loop 3h): `migrate` brings it up to date in memory, a copy of the
@@ -1234,7 +1234,7 @@ static func is_success_kind(kind: String) -> bool:
 	return kind == "race" or not kind in NOT_JOBS
 
 
-## Pays `amount` złoty out of the wallet (the garage loop's paint job, car or part; THE TAPCZAN's beer) and saves;
+## Pays `amount` złoty out of the wallet (for example THE TAPCZAN's beer) and saves;
 ## false (nothing paid) when there are not that many.
 func spend(amount: int) -> bool:
 	if amount < 0 or amount > zl:
@@ -1244,6 +1244,39 @@ func spend(amount: int) -> bool:
 	changed.emit(zl, respect, -amount)
 	print("wallet: -%d zł (spent) -> %d zł, respect %d" % [amount, zl, respect])
 	return true
+
+
+## Applies a shop change and its price in one save. The callback only edits shop fields in memory.
+## Returns "" on success (also in --nosave), "short" if unaffordable, or "failed" if it cannot be saved.
+func commit_shop(price: int, apply: Callable) -> String:
+	if newer or blocked or _held > 0:
+		return "failed"
+	if price < 0 or (price > 0 and price > zl):
+		return "short"
+	var old_zl := zl
+	var old_paint := paint
+	var old_paints := paints.duplicate()
+	var old_car := car
+	var old_cars := cars.duplicate()
+	var old_nitro := nitro
+	var old_tune := tune.duplicate()
+	var old_keep := keep.duplicate(true)
+	zl -= price
+	apply.call()
+	save()
+	if persistent and save_error != OK:
+		zl = old_zl
+		paint = old_paint
+		paints.assign(old_paints)
+		car = old_car
+		cars.assign(old_cars)
+		nitro = old_nitro
+		tune.assign(old_tune)
+		keep.assign(old_keep)
+		return "failed"
+	if price > 0:
+		changed.emit(zl, respect, -price)
+	return ""
 
 
 ## Loop 3g-1: respect only (an escape from the police, +15); the złoty are never touched.
@@ -1319,18 +1352,7 @@ func keep_set(key: String, value: Variant) -> void:
 
 ## An equipment toggle is accepted only after a standalone write succeeds.
 func try_keep_toggle(key: String, on: bool) -> bool:
-	if blocked or newer or _held > 0:
-		return false
-	var had := keep.has(key)
-	var old: Variant = keep.get(key)
-	keep_set(key, on)
-	if not persistent or save_error == OK:
-		return true
-	if had:
-		keep[key] = old
-	else:
-		keep.erase(key)
-	return false
+	return commit_shop(0, func() -> void: keep_progress(key, on)) == ""
 
 
 ## A running clock updates the next snapshot without writing the file on each tick.
@@ -1347,19 +1369,14 @@ func keep_unset(key: String) -> void:
 ## Owns the look or roof load `id` for nothing, with the values in `kept` that go with it (null erases one), all
 ## in one write (garage.gd `take_gift`). False, and nothing changed, when it could not be written.
 func take_free(id: String, kept: Dictionary) -> bool:
-	var old_tune := tune.duplicate()
-	var old_keep := keep.duplicate(true)
-	tune[id] = 1
-	keep.merge(kept, true)
-	for key: String in kept:
-		if kept[key] == null:
-			keep.erase(key)
-	save()
-	if not persistent or save_error == OK:
-		return true
-	tune.assign(old_tune)
-	keep.assign(old_keep)
-	return false
+	return commit_shop(0, func() -> void:
+		tune[id] = 1
+		for key: String in kept:
+			if kept[key] == null:
+				keep_unset(key)
+			else:
+				keep_progress(key, kept[key])
+	) == ""
 
 
 ## Marks an easter egg found (loop MW-6: on day `date`, yyyymmdd); true the first time.
