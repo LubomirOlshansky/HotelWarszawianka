@@ -488,7 +488,7 @@ void fragment() {
 		}
 		// Behind the car the pale walks lay on the grey pavement as stripes (F, 2026-12-31: "what sticks out"): a
 		// Warsaw pavement is one grey from kerb to wall. From above they stay pale, to tell streets from yards.
-		base = mix(base, srgb_to_linear(PAVEMENT), id == 4 ? 0.75 * step(0.8, COLOR.b) * (1.0 - PROJECTION_MATRIX[3].w) : 0.0);
+		base = mix(base, srgb_to_linear(PAVEMENT), id == 4 ? 0.7 - 0.7 * PROJECTION_MATRIX[3].w : 0.0);
 		float pzd = id == 4 ? pz_dist(wp) : 1e4;
 		if (pzd < 11.0) {
 			// Próżna's walk: pale grey granite slabs 0.6 x 0.4 m, the kerb stone darker and wider.
