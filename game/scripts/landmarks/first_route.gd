@@ -584,16 +584,13 @@ func _s30_pavilion() -> void:
 	_s30_gallery(S30_PORTAL.y, south_end, foot, [123.9, 126.75, south_end - 0.06])
 	_s30_exhibit(114.15, foot + 2.27, 0.19, 1.6)
 	_s30_portal(foot)
-	_s30_gallery_name(119.75, foot)
+	_s30_gallery_name(119.75, foot, 2.0)
 
 	var end_back := (seam - (corner + end_normal * 0.9)).dot(end_axis)
 	kit_front(corner + end_axis * end_back, end_at)
 	# The exhibit wall is a single white panel, with a lit gallery window at its north edge.
 	_kquad(0.11, 7.11, foot + 0.025, foot + 4.425, 0.93, S30_ART_WALL, S30_FLOOD)
 	_s30_exhibit(3.35, foot + 2.23, 0.96, 3.2)
-	_kquad(5.05, 5.68, foot + 1.3, foot + 1.70, 0.97, S30_WHITE)
-	for i in 3:
-		_kquad(5.13, 5.57 - i * 0.045, foot + 1.57 - i * 0.077, foot + 1.60 - i * 0.077, 1.0, S30_INK)
 	_s30_gallery(7.16, _front_w, foot, [7.16, _front_w - 0.06])
 	_s30_gallery_name(_front_w * 0.5, foot)
 
@@ -614,14 +611,22 @@ func _s30_gallery(u0: float, u1: float, foot: float, posts: Array) -> void:
 
 
 ## The name on a yellow board over the white slab: one short word, tall enough to read from 45 m.
-func _s30_gallery_name(u: float, foot: float) -> void:
+## `stretch` widens the letters where the driver sees the wall at a slant, like words painted on a road.
+func _s30_gallery_name(u: float, foot: float, stretch := 1.0) -> void:
 	const HEIGHT := 1.2
-	var half := (PixelFont.width("MUZEUM") * HEIGHT / 7.0) * 0.5 + 0.35
+	var half := (PixelFont.width("MUZEUM") * HEIGHT / 7.0) * 0.5 * stretch + 0.35
 	_kbox(u - half, u + half, 0.70, 0.92, foot + 4.45, foot + 6.10, S30_YELLOW)
 	_kquad(u - half, u + half, foot + 4.45, foot + 6.10, 0.945, S30_YELLOW, S30_FLOOD)
-	kit_face(0.955)
-	kit_letters("MUZEUM", u, foot + 4.68, HEIGHT, S30_INK, M_STONE, true)
+	_s30_letters("MUZEUM", u, foot + 4.68, HEIGHT, stretch, 0.955)
+
+
+func _s30_letters(text: String, u: float, y: float, height: float, stretch: float, face: float) -> void:
+	var along := _a
+	_a *= stretch
+	kit_face(face)
+	kit_letters(text, u / stretch, y, height, S30_INK, M_STONE, true)
 	kit_face(0.0)
+	_a = along
 
 
 func _s30_portal(foot: float) -> void:
@@ -725,15 +730,10 @@ func _s30_totem() -> void:
 		var height := Vector3.UP * 1.32
 		map._solid(&"prop", [p, q, q + height, p, q + height, p + height], _r2)
 
-	_s30_south()
-	var door := _w(119.75, 1.6)
 	for side: float in [-1.0, 1.0]:
 		var across := right * side
 		kit_front(S30_TOTEM - across * 0.75, S30_TOTEM + across * 0.75)
 		_kquad(0.12, 1.38, foot + 0.45, foot + 5.24, 0.20, S30_ART_WALL, M_MEMBRANE)   # a street lamp stands beside it: a low glow is enough
-		kit_face(0.21)
 		for i in 6:
-			kit_letters("MUZEUM"[i], 0.75, foot + 3.45 - i * 0.49, 0.37, S30_INK, M_STONE, true)
-		var arrow := "→" if (door - S30_TOTEM).dot(_a) > 0.0 else "←"
-		kit_letters(arrow, 0.75, foot + 0.46, 0.47, S30_INK, M_STONE, true)
-		_s30_exhibit(0.74, foot + 4.65, 0.22, 1.12)
+			_s30_letters("MUZEUM"[i], 0.75, foot + 3.56 - i * 0.60, 0.48, 2.0, 0.21)
+		_s30_exhibit(0.74, foot + 4.66, 0.22, 1.12)
