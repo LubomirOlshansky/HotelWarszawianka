@@ -111,7 +111,7 @@ LANDMARKS = ["game/scripts/%s.gd" % name for name in LANDMARK_SCRIPTS] + [
 # The map builder, the lane graph, streaming and what else shapes roads, ground or sectors.
 MAP_SCRIPTS = [
     "map_builder", "lane_graph", "chunked_surface", "sector_streamer", "sector_proxies", "index_pack",
-    "instance_buffers", "street_details", "park_details", "map_edge", "edge_roadworks",
+    "instance_buffers", "street_details", "park_details", "map_edge", "edge_roadworks", "works_site",
     "centralny_ramp", "rail_cut", "tunnel_xray", "load_yield", "city_maps", "city_barriers",
 ]
 FULL = ["game/scripts/%s.gd" % name for name in MAP_SCRIPTS] + [
