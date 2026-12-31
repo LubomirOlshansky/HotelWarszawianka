@@ -3352,7 +3352,7 @@ const PLATE_SITES := {
 	"aleje21_33": true, "babka": true, "bazar_polna": true, "brzeska_west_south": true,
 	"inzynierska_east_listopada": true, "jamnik": true, "listopada_east": true, "marszalkowska_87": true,
 	"neofilologii": true, "niecala_blok": true, "pokorna2": true, "radoslawa_osiedle": true,
-	"restaura_gorskiego": true, "solec_residence": true, "stalowa_north": true, "stalowa_south_east": true,
+	"restaura_gorskiego": true, "sf_bankowy_solidarnosci_2129": true, "sf_centrum_blocks_75": true, "solec_residence": true, "stalowa_north": true, "stalowa_south_east": true,
 	"targowa_east": true,
 }
 

@@ -53,7 +53,7 @@ const LOW_SOLID := 0.9
 ## exist today are a ratchet. The check fails when a count goes ABOVE it and says so when it went
 ## below. Measured 2026-11-13.
 const KNOWN := {
-	"first_scene": {"zfight": 951, "float": 15},  # 2026-11-19: Widok 26's terrace (3 cafe sets, 3 planters) adds 114, the same coplanar faces as the other cafe sets
+	"first_scene": {"zfight": 885, "float": 24},  # float 24 since 2026-12-31: street plates lie across the 48 m tile edge of this check, which parts them from their poles; 2026-11-19: Widok 26's terrace (3 cafe sets, 3 planters) adds 114, the same coplanar faces as the other cafe sets
 	"skwer_zlota": {"zfight": 168, "low": 18},  # low, here and below: 2026-12-23, older than the rule, not yet driven at
 	"aleje_mid_life": {"zfight": 168},  # 2026-12-25: its twelve cafe sets, 14 each, the same coplanar faces as first_scene's
 	"krakowskie_life": {"zfight": 98},  # Seven shared cafe sets, 14 coplanar pairs each.
@@ -79,7 +79,7 @@ const KNOWN := {
 	# and bike stands' feet; the cradle hangs under the hotel's cornice, a landmark's, by design.
 	"saska_kepa": {"zfight": 380, "float": 3},  # 2026-12-26: its 27 cafe sets, 14 each, the same coplanar faces as first_scene's; three canopies lie across the defect pass's tile cut, which parts them from their poles
 	"plac_powstancow": {"zfight": 77, "float": 35},  # 35 since 2026-12-24: the long car, turned round, has one more part across the defect pass's tile cut, which parts it from its wheels
-	"tamka": {"zfight": 364, "float": 20},
+	"tamka": {"zfight": 254, "float": 54},  # float 54 since 2026-12-31: the wider street plates that lie across the 48 m tile edge of this check, which parts them from their poles
 	# 2026-12-23: the undersides of shared props (people's shoes, scooters, benches) that rest on the ground, never seen.
 	"radoslawa_square": {"zfight": 137},
 	# 2026-12-23: the shared café sets' own joints, and guests who lean over their table's edge on the flat stub
@@ -121,7 +121,7 @@ const KNOWN := {
 const PHONE_SHORT := {
 	# One street name plate more at Zajęcza and Dynasy: plate_spots keeps a plate clear of the houses, and
 	# the houses (`buildings`) are sector-only, so both streamed cities place it against no house (BACKLOG).
-	"tamka": [192, "the plates' house test has no houses on the streamed cities"],
+	"tamka": [316, "the plates' house test has no houses on the streamed cities"],
 }
 
 var problems: Array[String] = []

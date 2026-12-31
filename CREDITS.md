@@ -141,6 +141,9 @@ Each add-on lives in `game/addons/<name>/` with its own licence file, unchanged.
   Circle Back wordmark. <https://github.com/IBM/plex/releases/tag/@ibm/plex-serif@2.0.0>
   (`game/fonts/ui/OFL.txt`, the same IBM Plex licence).
 
+- Barlow Condensed (SemiBold, ExtraBold Italic), Copyright 2017 The Barlow Project Authors, SIL Open
+  Font License 1.1, <https://github.com/jpt/barlow> (Google Fonts repository, `ofl/barlowcondensed`;
+  `game/fonts/loading/`, licence beside it). The loading screen only.
 - Inter (variable, v4.1), Copyright 2016 The Inter Project Authors, SIL Open Font License 1.1,
   <https://github.com/rsms/inter> (`game/fonts/padel3d/`, licence beside it). The 3D padel match only.
 
