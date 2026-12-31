@@ -351,6 +351,7 @@ storyarc             quick
 storygoals           quick
 storypins            quick
 streaming            local     slow
+streampick           quick
 streamquit           smoke
 streamrace           smoke
 streetdetails        quick
@@ -407,6 +408,7 @@ wedding              quick
 weddingquest         quick
 wellness             quick
 wetstreaks           quick
+wheelspray           quick
 windscreen           quick
 workerbuild          smoke
 yardfinder           quick

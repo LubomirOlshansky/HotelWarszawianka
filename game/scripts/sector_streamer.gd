@@ -129,6 +129,10 @@ var _proxies: Node3D
 var _proxy := {}   # key -> MeshInstance3D
 ## key -> {"s": state, "root", "queue": nodes still to add, "t0": usec it was wanted, "ms": main-thread ms}
 var _state := {}
+## Original key indices within the last selection bounds, plus any live state outside them.
+var _selection_bounds := Rect2i()
+var _selection_order := PackedInt32Array()
+var _adding_count := 0
 ## The worker: a thread per sector (joined when it is done, so nothing it made lingers at the
 ## end the way a pool thread's would), its sector and the root it made.
 var _thread: Thread
@@ -486,7 +490,10 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 		_view_planes = []
 	else:
 		_switch_source = []
-		_view_planes = cam.get_frustum() if cam != null else []
+		if cam != null:
+			_view_planes = cam.get_frustum()
+		else:
+			_view_planes = []
 		_view_box(cam)
 	_look_ahead(focus)
 	var focus2 := focus + ahead
@@ -504,16 +511,28 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 	_clock += get_process_delta_time()
 	while not _expect.is_empty() and float(_expect[0][1]) < _clock:
 		_expect.pop_front()
-	var centre := _view_centre()
 	var first_waits := false
 	if proxies_only:
 		if capture:
 			stream_usec.append(Time.get_ticks_usec() - t0)
 			busy_usec.append(stream_usec[-1] if _worked else 0)
 		return
+	var ahead_rect := _view_rect
+	if ahead != Vector3.ZERO and _view_ok:
+		ahead_rect.position += Vector2(ahead.x, ahead.z)
+	var filtered := not switching and _expect.is_empty() and _jump_left == 0
+	if filtered:
+		_select_candidates(_candidate_bounds(focus, focus2, car, ahead_rect))
+	else:
+		# A full scan can make new requests outside the cached rectangle.
+		_selection_bounds = Rect2i()
+	var count := _selection_order.size() if filtered else keys.size()
+	var centre := Vector2.ZERO
+	var centre_ready := false
 	var in_full := 0
 	var shown: Array[Vector2i] = []
-	for ki in keys.size():
+	for i in count:
+		var ki := _selection_order[i] if filtered else i
 		var key := keys[ki]
 		var st: Dictionary = _state[key]
 		if st["s"] == IN or st["s"] == ADDING:
@@ -550,7 +569,7 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 		if ahead == Vector3.ZERO:
 			later = 0
 		elif (ki + frame) % AHEAD_EVERY == 0:
-			var ahead_range := _rect_meets(key, VIEW_KEEP, Rect2(_view_rect.position + Vector2(ahead.x, ahead.z), _view_rect.size))
+			var ahead_range := _rect_meets(key, VIEW_KEEP, ahead_rect)
 			later = 0
 			if _in_reach(key, focus2, LOAD_REACH) or (ahead_range and _in_view(key, VIEW_GROW, _ahead_planes)):
 				later = 2
@@ -564,6 +583,9 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 		# centre), then one a coming view needs, then the nearest the focus ahead.
 		var mid := Vector2(key) + Vector2(0.5, 0.5)
 		if seen:
+			if not centre_ready:
+				centre = _view_centre()
+				centre_ready = true
 			st["prio"] = FIRST_SEEN + mid.distance_squared_to(centre / SECTOR)
 		elif expected:
 			st["prio"] = FIRST_EXPECTED + expect_prio
@@ -645,10 +667,7 @@ func _wait_gate() -> void:
 
 
 func _any_adding() -> bool:
-	for key in keys:
-		if _state[key]["s"] == ADDING:
-			return true
-	return false
+	return _adding_count > 0
 
 
 ## Loop 3d-2b: the focus's velocity (smoothed over a quarter second; a jump resets it) and the
@@ -845,9 +864,8 @@ func _poll_worker(focus: Vector3) -> bool:
 		_abort = false
 	# The next load starts once every sector handed over is in (the loader's uploads and the main
 	# thread's adds don't then compete for the renderer).
-	for key in keys:
-		if _state[key]["s"] == ADDING:
-			return handed
+	if _any_adding():
+		return handed
 	var best := Vector2i.ZERO
 	var best_d := INF
 	for key in keys:
@@ -1097,6 +1115,7 @@ func _start_adding(key: Vector2i, root: Node3D, force := false) -> bool:
 	_sectors.add_child(root)
 	var st: Dictionary = _state[key]
 	st["s"] = ADDING
+	_adding_count += 1
 	st["root"] = root
 	st["queue"] = queue
 	st["maps"] = slices
@@ -1123,6 +1142,8 @@ static func _drop_owner(node: Node) -> void:
 
 ## Adds queued nodes until the frame's budget is spent; a finished sector shows.
 func _add_nodes(t0: int) -> void:
+	if not _any_adding():
+		return
 	for key in keys:
 		var st: Dictionary = _state[key]
 		if st["s"] != ADDING:
@@ -1188,6 +1209,7 @@ func _finish(key: Vector2i) -> void:
 	if _proxy.has(key):
 		(_proxy[key] as MeshInstance3D).visible = false
 	st["s"] = IN
+	_adding_count -= 1
 	loads += 1
 	if _window_max > 0:
 		load_frame_ms.append(_window_max / 1000.0)
@@ -1218,6 +1240,7 @@ func _load_now(key: Vector2i) -> void:
 	var st: Dictionary = _state[key]
 	if st["s"] == IN:
 		return
+	_selection_bounds = Rect2i()  # A jump or finish_view can activate a key outside the cache.
 	blocking_load.emit()
 	var t := Time.get_ticks_usec()
 	_worked = true
@@ -1279,6 +1302,7 @@ func _unload(key: Vector2i) -> void:
 		return  # the worker finishes it; it goes in, then out
 	if st["s"] == WANTED:
 		_state[key] = {"s": QUEUED}
+		_selection_bounds = Rect2i()
 		return
 	var root: Node3D = st.get("root")
 	if root != null:
@@ -1290,7 +1314,10 @@ func _unload(key: Vector2i) -> void:
 		root.queue_free()
 		_count_kind("(unload)", Time.get_ticks_usec() - t)
 	map.city_maps.detach(key)  # loop 3d-2b: its map slot is free again
+	if st["s"] == ADDING:
+		_adding_count -= 1
 	_state[key] = {"s": QUEUED}
+	_selection_bounds = Rect2i()
 	if _proxy.has(key):
 		(_proxy[key] as MeshInstance3D).visible = true
 	unloads += 1
@@ -1299,6 +1326,50 @@ func _unload(key: Vector2i) -> void:
 
 
 # --- which sectors ------------------------------------------------------------------------
+
+## Round both ends down and include them. Exact edges may admit an extra key.
+static func _grid_bounds(x0: float, z0: float, x1: float, z1: float) -> Rect2i:
+	var lo := MapBuilder.sector_of(x0, z0)
+	var hi := MapBuilder.sector_of(x1, z1)
+	return Rect2i(lo, hi - lo + Vector2i.ONE)
+
+
+static func _square_bounds(at: Vector3, reach: float) -> Rect2i:
+	return _grid_bounds(at.x - reach, at.z - reach, at.x + reach, at.z + reach)
+
+
+static func _view_bounds(rect: Rect2) -> Rect2i:
+	return _grid_bounds(rect.position.x - VIEW_KEEP, rect.position.y - VIEW_KEEP,
+			rect.end.x + VIEW_KEEP, rect.end.y + VIEW_KEEP)
+
+
+## Enclose the car (including its own key), both focus squares and both valid view rectangles.
+func _candidate_bounds(focus: Vector3, focus2: Vector3, car: Vector3, ahead_rect: Rect2) -> Rect2i:
+	var bounds := _square_bounds(focus, KEEP_REACH).merge(_square_bounds(car, CAR_REACH))
+	if _view_ok:
+		bounds = bounds.merge(_view_bounds(_view_rect))
+	if ahead != Vector3.ZERO:
+		bounds = bounds.merge(_square_bounds(focus2, KEEP_REACH))
+		if _view_ok:
+			bounds = bounds.merge(_view_bounds(ahead_rect))
+	return bounds
+
+
+## While bounds hold, only these candidates can gain demand. Worker progress acts on keys already
+## in the list. The full-scan and forced paths invalidate it when they can add a key from outside.
+func _select_candidates(bounds: Rect2i) -> void:
+	if bounds == _selection_bounds:
+		return
+	_selection_order.clear()
+	for ki in keys.size():
+		var key := keys[ki]
+		if not bounds.has_point(key):
+			var st: Dictionary = _state[key]
+			if st["s"] == QUEUED and int(st.get("ahead", 0)) == 0:
+				continue
+		_selection_order.append(ki)
+	_selection_bounds = bounds
+
 
 ## The loading fix: the camera's frustum (its 8 corners, 12 edges) cut to the map's heights, as a
 ## rectangle on the map. Every point of a sector's box that is in the view lies over it.

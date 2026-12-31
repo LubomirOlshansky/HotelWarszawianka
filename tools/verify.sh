@@ -2174,6 +2174,8 @@ for s in $want; do
 		# F 2026-12-10: wet-night tail streaks on every car, not only the player's (source + mesh; CI too).
 		tailstreaks) check tailstreaks '^check_tail_streaks:' --script res://tools/check_tail_streaks.gd ;;
 		wetstreaks) check wetstreaks '^check_wet_streaks:' --script res://tools/check_wet_streaks.gd ;;
+		# The street lenses' wheel water: dry, stop, sky, snow and road gates, caps and interpolated births.
+		wheelspray) check wheelspray '^check_wheel_spray:' --quit-after 600 --script res://tools/check_wheel_spray.gd -- --nosave ;;
 		# The two cabin panes: metre fit and opaque depth, timed rubber contact, dry and camera handoffs.
 		windscreen) check windscreen '^check_windscreen:' --quit-after 60000 --script res://tools/check_windscreen.gd -- --nosave ;;
 		# Both parts check their reel sites. The first part also runs the clock, kit and crown checks.
@@ -2399,6 +2401,8 @@ for s in $want; do
 		citynow) check citynow '^check_city_now:' --script res://tools/check_city_now.gd ;;
 		# The packing of the baked city's files, and no vertex data its materials don't read (2026-12-27).
 		citypack) check citypack '^check_city_pack:' --quit-after 600 --script res://tools/check_city_pack.gd -- --nosave ;;
+		# The streamer's kept sector list picks what a full scan picks, on a synthetic drive (ADR-0055's pull request, 2026-12-31).
+		streampick) check streampick '^check_streaming:' --quit-after 1000 --script res://tools/check_streaming.gd -- --nosave --only=oracle ;;
 		citytangents) skip_prebuilt citytangents || check citytangents '^check_streaming:' --script res://tools/check_streaming.gd -- --only=tangents ;;
 		# Wild boar families (dziki.gd, 2026-12-20): the rules, the owner on a fake park, the dog slots, the data.
 		dziki) check dziki '^check_dziki:' --script res://tools/check_dziki.gd ;;
