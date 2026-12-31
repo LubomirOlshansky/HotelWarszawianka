@@ -28,6 +28,10 @@ const CollideRules := preload("res://scripts/collide_rules.gd")
 const Feedback := CollideRules.Feedback
 const KebabStandUi := preload("res://scripts/kebab_stand_ui.gd")
 const PadelMatch := preload("res://scripts/padel_match.gd")
+const FollowCamera := preload("res://scripts/follow_camera.gd")
+const Weather := preload("res://scripts/weather.gd")
+
+signal wiper_motion(duration: float, elapsed: float, knock: bool)
 ## The padel court of `_scene_hold`, freed at the very end.
 var _court: Node
 ## `_stone`'s live sfx, its voices stopped, freed at the very end (the audio server lets go of their
@@ -41,7 +45,7 @@ const LOOPS := ["engine_idle", "engine_mid", "engine_high", "tyre_roll", "tyre_w
 		"city_day", "city_night", "rain", "police_siren", "ambulance_siren", "fire_siren", "club_leak", "busker", "crowd_murmur", "fountain_water", "steps_guitar",
 		"queue_chatter", "amb_river", "amb_park", "amb_square", "amb_yard", "fan_chant", "gong_bowls", "techno_thump",
 		"jazz_trio", "bike_roll", "bike_freewheel", "lift_hum", "pub_room", "traffic_car", "traffic_bus", "traffic_tram",
-		"boat_nitro_loop", "truck_idle", "truck_pull", "toilet_rattle", "toilet_feet"]
+		"boat_nitro_loop", "truck_idle", "truck_pull", "toilet_rattle", "toilet_feet", "cabin_rain"]
 
 
 func _initialize() -> void:
@@ -92,7 +96,7 @@ func _initialize() -> void:
 	for line in await _ticks():
 		ok = false
 		print("  PROBLEM: " + line)
-	var problems := _door() + _scene_hold() + _drive_feel() + _varied() + _stone() + _traffic_brake()
+	var problems := _door() + _scene_hold() + _drive_feel() + _cabin_weather() + _varied() + _stone() + _traffic_brake()
 	await process_frame  # QuietQuit is installed deferred by Sfx.setup().
 	for line in problems + _impact_voice():
 		ok = false
@@ -381,17 +385,18 @@ func _door() -> Array[String]:
 ## every one of them again byte for byte, and the same take never plays twice in a row.
 func _varied() -> Array[String]:
 	var out: Array[String] = []
+	var varied: Array = Sfx.LEVEL_SPREAD.keys() + [Sfx.WIPER_RUB]
 	var tool_py := ProjectSettings.globalize_path("res://").path_join("../tools/make_sfx.py").simplify_path()
 	var tmp := OS.get_temp_dir().path_join("check_sfx_takes_%d" % OS.get_process_id())
 	DirAccess.make_dir_recursive_absolute(tmp)
 	var log: Array = []
-	var code := OS.execute("python3", ["-I", tool_py, tmp, "--only=" + ",".join(Sfx.LEVEL_SPREAD.keys())], log, true)
+	var code := OS.execute("python3", ["-I", tool_py, tmp, "--only=" + ",".join(varied)], log, true)
 	if code != 0:
 		out.append("python3 -I tools/make_sfx.py DIR --only=... failed (%d): %s" % [code, log])
 	var sfx := Sfx.new()
 	root.add_child(sfx)
 	sfx.setup({})
-	for n: String in Sfx.LEVEL_SPREAD:
+	for n: String in varied:
 		var seen := {}
 		for k in range(1, Sfx.MAX_TAKES + 1):
 			var f := n + (".wav" if k == 1 else "_%d.wav" % k)
@@ -527,6 +532,69 @@ func _drive_feel() -> Array[String]:
 				out.append("tyres at %.0f m/s wet %.0f: %.2f / %.2f over the cap" % [v, wet, r.x, r.y])
 	if Sfx.TYRE_PITCH_TOP > 1.0:
 		out.append("the tyres' roll pitches up to %.2f (a hiss)" % Sfx.TYRE_PITCH_TOP)
+	return out
+
+
+## Install the same view callback and wiper signal as the game. The dummy
+## driver lets us inspect the shared voices, envelopes and view transitions.
+func _cabin_weather() -> Array[String]:
+	var out: Array[String] = []
+	var sfx := Sfx.new()
+	var car := preload("res://scripts/car.gd").new()
+	var weather := Weather.new()
+	var view: Array[int] = [FollowCamera.VIEW_HIGH]
+	Sfx.setup_buses()
+	root.add_child(sfx)
+	sfx.weather = weather
+	sfx.car = car
+	sfx.setup({}, func() -> int: return view[0], wiper_motion)
+	sfx._silent = false
+	car.forward_speed = Sfx.TYRE_FULL
+	weather.amount = 0.3
+	weather.wet = 1.0
+	sfx._process(2.0)
+	var tyre: AudioStreamPlayer = sfx._loops["tyre_wet"]
+	var behind_db := tyre.volume_db
+	var behind_pitch := tyre.pitch_scale
+	if sfx._level["cabin_rain"] != 0.0 or behind_db <= float(Sfx.LOOPS["tyre_wet"][1]) + linear_to_db(Sfx.TYRE_WET_CAP):
+		out.append("Behind must boost wet tyre hiss a little and leave the close rain off")
+	view[0] = FollowCamera.VIEW_CABIN
+	sfx._process(Sfx.CABIN_FADE * 0.5)
+	if Sfx._cabin_mix <= 0.0 or Sfx._cabin_mix >= 1.0:
+		out.append("the cabin mix must fade in")
+	sfx._process(1.0)
+	var drizzle := float(sfx._level["cabin_rain"])
+	weather.amount = 1.0
+	sfx._process(1.0)
+	if drizzle <= 0.0 or float(sfx._level["cabin_rain"]) <= drizzle or tyre.volume_db >= behind_db or tyre.pitch_scale >= behind_pitch:
+		out.append("Inside must hear rain by strength and soften wet tyres")
+	var duration := 0.37
+	wiper_motion.emit(duration, 0.01, true)
+	var rub := sfx._voice2.find(Sfx.WIPER_RUB)
+	var knock := sfx._voice2.find(Sfx.WIPER_KNOCK)
+	if rub < 0 or knock < 0 or not is_equal_approx(sfx._pool2[rub].stream.get_length() / sfx._pool2[rub].pitch_scale, duration):
+		out.append("a turn must play both shared voices and fit the rub to its half-stroke")
+	weather.amount = 0.0
+	sfx._process(Sfx.CABIN_FADE)
+	if Sfx._cabin_mix != 1.0:
+		out.append("a final wipe must keep its cabin mix")
+	wiper_motion.emit(0.0, 0.0, true)
+	sfx._process(Sfx.CABIN_FADE * 0.5)
+	if Sfx._cabin_mix <= 0.0 or Sfx._cabin_mix >= 1.0:
+		out.append("parking dry must fade the cabin mix out")
+	view[0] = FollowCamera.VIEW_HIGH
+	weather.amount = 1.0
+	sfx._process(1.0)
+	if Sfx._cabin_mix != 0.0 or not is_equal_approx(tyre.volume_db, behind_db) or sfx._level["cabin_rain"] >= 0.003:
+		out.append("Behind must return to its wet tyre mix and silence cabin drops")
+	view[0] = FollowCamera.VIEW_CABIN
+	weather.season = Weather.SEASON_WINTER
+	sfx._process(1.0)
+	if Sfx._cabin_mix != 0.0 or sfx._level["cabin_rain"] >= 0.003:
+		out.append("winter showers must not start the cabin rain mix")
+	sfx.free()
+	car.free()
+	weather.free()
 	return out
 
 

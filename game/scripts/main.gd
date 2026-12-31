@@ -2178,7 +2178,7 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 	sfx.radio = radio
 	sfx.square_box = FIRST_SCENE  # first scene item 7: the square's talk at the start
 	world.add_child(sfx)
-	sfx.setup(data)
+	sfx.setup(data, eyes.effective.bind(fcam), eyes.wiper_motion)
 	# G13b: the nitro lights with a whoosh and a short strong buzz.
 	car.nitro_started.connect(func() -> void:
 		sfx.play_at("nitro_whoosh", car.global_position)

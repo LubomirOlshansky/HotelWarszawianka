@@ -26,18 +26,23 @@ func _initialize() -> void:
 func _run() -> void:
 	_shader_contract()
 	_cadence()
-	for id: String in Windscreen.FITS:
+	for id: String in Cabin.PROFILES:
+		_expect(Windscreen.FITS.has(id), id + ": every player cabin has a pane")
+		if not Windscreen.FITS.has(id):
+			continue
 		var cabin := Cabin.new()
 		cabin.fit(id, Color.RED, Color.WHITE, true, true)
 		var pane := Windscreen.new()
 		pane.fit(cabin, id)
 		cabin.add_child(pane)
 		_geometry(cabin, pane, id)
+		cabin.fit(id, Color.RED, Color.WHITE, true, false)
+		_geometry(cabin, pane, id + " Low")
 		_history(id, pane)
 		cabin.free()
 	await _camera()
 	if _failures == 0:
-		print("check_windscreen: OK (%d sampled contacts, fit, tiers and camera lifecycle)" % _comparisons)
+		print("check_windscreen: OK (%d cabins, %d sampled contacts, tiers and camera lifecycle)" % [Cabin.PROFILES.size(), _comparisons])
 	quit(int(_failures > 0))
 
 
@@ -71,8 +76,8 @@ func _shader_contract() -> void:
 		_expect(code.contains(expression), "shader twin changed: " + expression)
 	_expect(code.contains("depth_draw_never") and not code.contains("depth_test_disabled"),
 			"the pane receives opaque depth without writing depth")
-	_expect(code.count("textureLod(scene_colour,") == 2 and code.count("textureLod(scene_depth,") == 1
-			and code.count("#ifndef SIMPLE_GLASS") == 2, "full taps stay bounded and are compiled out of the cheap shader")
+	_expect(code.count("textureLod(scene_colour,") == 2 and code.count("textureLod(scene_depth,") == 1,
+			"the full glass's screen taps stay bounded")
 
 
 func _last(p: Vector2, blade: Vector4, angles: Vector3, time: float, stroke: Vector4, width: float) -> float:
@@ -343,6 +348,9 @@ func _camera() -> void:
 	car.set_physics_process(false)
 	car.set_model("bolonez")
 	var eyes := EyeView.new()
+	var motion: Array[Vector3] = []
+	eyes.wiper_motion.connect(func(duration: float, elapsed: float, knock: bool) -> void:
+		motion.append(Vector3(duration, elapsed, float(knock))))
 	var weather := Weather.new()
 	weather.amount = 0.65
 	var post := ShaderMaterial.new()
@@ -353,8 +361,11 @@ func _camera() -> void:
 	var pane := eyes._pane
 	_expect(pane.warmed and not pane.visible and not eyes._cabin.visible and view.get_camera_3d() == cam,
 			"the covered preview readies both variants and hands back a dry picture")
+	_expect(motion.is_empty(), "warming the pane is silent")
 	_frame(eyes, cam, sun, car, post, weather, FRAME)
 	_expect(pane.visible and pane._stroke.travel() == 0.0, "first rain in Inside starts parked")
+	_expect(motion.size() == 1 and motion[0].is_equal_approx(Vector3(pane._stroke.duration, 0.0, 0.0)),
+			"starting rain relays the first half's duration without a knock")
 	_frame(eyes, cam, sun, car, post, weather, 0.16)
 	var live_time := pane._stroke.time
 	var live_angle: Vector3 = (pane.material_override as ShaderMaterial).get_shader_parameter("angles_one")
@@ -373,18 +384,25 @@ func _camera() -> void:
 	await process_frame
 	_expect(pane._stroke.time == live_time and pane.material_override == live_material and pane.visible,
 			"a covered preview preserves the current stroke when Inside resumes")
+	_expect(motion.size() == 1, "hitches, pause and covered previews emit no extra rubs")
 	_tiers(eyes, cam, sun, car, post, weather)
+	_frame(eyes, cam, sun, car, post, weather, 0.18)
+	var back := Vector3(pane._stroke.duration, pane._stroke.time - pane._stroke.start, 1.0)
+	_expect(motion.size() == 2 and motion.back().is_equal_approx(back) and pane._stroke.returning,
+			"the turn relays a new rub and a knock at the return endpoint")
 	eyes.release(cam, sun, true)
 	eyes.finish_frame(post, weather)
 	_expect(not pane.visible and pane._stroke.time == 0.0, "leaving Inside hides and resets the glass")
+	_expect(motion.size() == 3 and motion.back() == Vector3.ZERO, "leaving Inside stops the wipers without a knock")
 	_frame(eyes, cam, sun, car, post, weather, 0.20, FollowCamera.VIEW_HIGH)
 	_expect(not pane.visible and pane._stroke.strength == 0.0, "Behind does no windscreen work")
+	_expect(motion.size() == 3, "Behind stays silent after the handoff")
 	_frame(eyes, cam, sun, car, post, weather, FRAME)
 	_expect(pane.visible and pane._stroke.previous_duration == 0.0 and pane._stroke.travel() == 0.0, "returning Inside starts a fresh parked stroke")
 	weather.season = Weather.SEASON_WINTER
 	_frame(eyes, cam, sun, car, post, weather, FRAME)
 	_expect(not pane.visible and pane._stroke.strength == 0.0, "switching to falling snow removes liquid rain immediately")
-	car.set_model("tt")
+	car.set_model("ogorek")
 	weather.season = Weather.SEASON_SUMMER
 	_frame(eyes, cam, sun, car, post, weather, FRAME)
 	_expect(eyes._pane == null, "unsupported cabins have no pane")

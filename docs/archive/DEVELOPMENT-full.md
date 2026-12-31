@@ -889,6 +889,12 @@ no samples). Buses: Master, **Music** (the radio, player at -9 dB), **SFX** (-3 
 - The city: a day bed (distant traffic, cars passing far off) and a quieter night one,
   stereo; birds every 7-16 s by day (not in rain); at night, every 45-110 s, a far siren or
   a dog. Rain has its own bed.
+- Cabin rain (2026-12-31): a three-second roof and glass loop follows liquid rain in Inside view.
+  Half-stroke events from `windscreen.gd` time four rubber takes and a linkage tap through the
+  shared SFX pool. The mixer fades the cabin sound and the street's attenuation over about half a
+  second. The Ambience bus filters the outside rain, city beds and rolling traffic, and the tyre
+  layers soften separately. Behind adds a little wet tyre hiss. The six original mono files from
+  `tools/make_sfx.py` add 238 KiB of WAV and 50 KiB of imported QOA resources.
 - Positional (AudioStreamPlayer3D, a pool of six: the cap on voices; heard within 85 m of a
   listener 12 m over the camera's focus): a tram's two-tone bell when it leaves a stop or
   brakes for your car on its track, a horn (sometimes) from a driver you hold up or hit, the

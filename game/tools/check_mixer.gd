@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_fades()
 	_timed()
 	_buses()
+	_cabin_filter()
 	_ui_effects()
 	_sources("res://scripts")
 	await _radio()
@@ -155,6 +156,38 @@ func _buses() -> void:
 	var want: float = Sfx.BUSES["Voice"] + linear_to_db(0.5)
 	if not _near(voice, want):
 		problems.append("Voice bus at %.1f dB with effects at half (want %.1f)" % [voice, want])
+	Sfx.set_levels(1.0, 1.0, 1.0)
+
+
+## The cabin filters the street mix on its existing bus. It composes with
+## the player's slider and a radio duck, and leaves SFX at its own level.
+func _cabin_filter() -> void:
+	var amb := AudioServer.get_bus_index("Ambience")
+	var sfx := AudioServer.get_bus_index("SFX")
+	var slot := Sfx._cabin_filter_slot
+	var copies := 0
+	for i in AudioServer.get_bus_effect_count(amb):
+		copies += int(AudioServer.get_bus_effect(amb, i) == Sfx._cabin_filter)
+	if copies != 1 or AudioServer.is_bus_effect_enabled(amb, slot):
+		problems.append("the Ambience filter must be installed once and bypassed outdoors")
+	Sfx.duck("radio_on")
+	Sfx.mix_step(1.0)
+	Sfx._set_cabin_mix(0.5)
+	Sfx.set_levels(1.0, 1.0, 0.5)
+	var slider := linear_to_db(0.5)
+	var outdoor: float = Sfx.BUSES["Ambience"] + Sfx.mix_db("Ambience") + slider
+	var filter := AudioServer.get_bus_effect(amb, slot) as AudioEffectLowPassFilter
+	if filter == null or filter.cutoff_hz <= Sfx.CABIN_CUTOFF or filter.cutoff_hz >= 20000.0:
+		problems.append("halfway Inside the cutoff must be between the open and sheltered targets")
+	if not AudioServer.is_bus_effect_enabled(amb, slot) or not _near(AudioServer.get_bus_volume_db(amb), outdoor + Sfx.CABIN_OUTSIDE_DB * 0.5):
+		problems.append("the cabin shade must stack with the radio duck and effects slider")
+	if not _near(AudioServer.get_bus_volume_db(sfx), float(Sfx.BUSES["SFX"]) + slider):
+		problems.append("the cabin shade changed the engine's bus")
+	Sfx._set_cabin_mix(0.0)
+	Sfx.apply_buses()
+	if AudioServer.is_bus_effect_enabled(amb, slot) or not _near(AudioServer.get_bus_volume_db(amb), outdoor):
+		problems.append("leaving Inside must restore the outdoor mix with the radio duck intact")
+	Sfx.mix_reset()
 	Sfx.set_levels(1.0, 1.0, 1.0)
 
 
