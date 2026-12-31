@@ -5,6 +5,8 @@
 ## Backlog
 - fixed: behind the car and inside it a crash never moved the camera (the lens was placed after the shake)
 - fixed: slipping past a post near the bumper's edge, the engine slid the car back across the post and into a full stop
+- fixed: thrown back by a hit, the brake pedal read COFA (reversing) though nobody was reversing
+- found: at the Palm's ring in Kebabulo's job the card reads 0 m a little before the car counts as in (seen standing 9.8 m from its middle)
 
 ## Decisions
 - ADR-0019
