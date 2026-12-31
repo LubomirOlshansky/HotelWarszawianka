@@ -31,7 +31,6 @@ const Messages := preload("res://scripts/messages.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Settings := preload("res://scripts/settings.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
-const QuestBook := preload("res://scripts/quest_book.gd")
 const FILE := "res://data/tips.json"
 const IDS := ["stop", "reverse", "minimap", "heli", "tesla", "fly", "climb", "land", "phone", "street_record"]
 ## Things done that a hint or a loading tip asks about, kept beside the hints: the full map opened
@@ -420,9 +419,11 @@ static func done_tags(wallet: Object) -> PackedStringArray:
 		out.append("flown")
 	# The loading pictures (title.gd) each tell of one mission or activity: its questline id once
 	# played to the end, and the few that keep their record elsewhere. Read only.
+	# `load`, not preload: this script is compiled with the start, where every preload costs memory.
+	var book: GDScript = load("res://scripts/quest_book.gd")
 	for k: String in intro:
-		if k.begins_with(QuestBook.DONE_KEY):
-			out.append(QuestBook.line_id(k.trim_prefix(QuestBook.DONE_KEY)))
+		if k.begins_with(book.DONE_KEY):
+			out.append(book.line_id(k.trim_prefix(book.DONE_KEY)))
 	var keep: Dictionary = wallet.get("keep") if wallet.get("keep") is Dictionary else {}
 	for pair: Array in [["boar_rush", "boar_rush"], ["rally", "rally"], ["bus_tours", "bus_tour"], ["bokiem_final", "bokiem"]]:
 		if keep.has(pair[0]):
