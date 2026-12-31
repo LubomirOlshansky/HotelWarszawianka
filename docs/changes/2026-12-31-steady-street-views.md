@@ -11,6 +11,7 @@
 - fixed: cabin trim outshone the road at night, because the street lamps lit the cabin as if it stood in the road
 - fixed: the car's body or the roof of its cabin showed for 2-3 frames in the flight in and out
 - fixed: a tree near the lens stood as a dot screen while the car waited beside it
+- fixed: `boot-run` went over its limit (TD-22) as three files of today joined the threaded load: the garage cards' picture and the windscreen shader load where they are drawn
 - found: Behind, backed right up to a wall, the lens sits over the roof and the car fills the lower half of the picture; raising the lens there would show it
 - found: Behind, the metro entrance canopy near x -1005, z -161 hides the car for a few seconds
 
