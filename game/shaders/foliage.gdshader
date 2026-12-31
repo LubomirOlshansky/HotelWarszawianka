@@ -237,8 +237,8 @@ void vertex() {
 				float hanging = 1.0 - smoothstep(0.38, 0.76, leaves);
 				float winter = 1.0 - smoothstep(0.16, 0.38, leaves);
 				vec3 fork = vec3(0.0, 2.58, 0.0);
-				float canopy = mix(mix(1.0, 0.80, hanging), 0.32, winter);
-				VERTEX = fork + (CROWN_MIDDLE + grown - fork) * vec3(canopy, mix(canopy, 0.27, winter), canopy);
+				float canopy = mix(mix(1.0, 0.80, hanging), 0.08, winter);
+				VERTEX = fork + (CROWN_MIDDLE + grown - fork) * vec3(canopy, mix(canopy, 0.07, winter), canopy);
 			} else {
 				VERTEX = CROWN_MIDDLE + grown * mix(1.0, 0.92, thin) * mix(1.0, 0.85, bare);
 			}

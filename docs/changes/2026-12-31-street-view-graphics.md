@@ -12,6 +12,9 @@
 - fixed: G5, Blocks crowns were open underneath
 - fixed: G6, ambient cars and walkers could pop in or out past 120 m in the clear street view
 - fixed: G7, rally parking lots could disappear while the nearest cars were still in range
+- found: traffic signals are unlit at night (the same dull red, amber and green as before)
+- found: on a doorway close ahead (Tamka) the headlight draws a hard-edged, cut disc from Behind
+- found: parked cars' wheels read as thin black strips from Behind (Świętokrzyska)
 
 ## Evidence
 
@@ -21,5 +24,5 @@
 - High, Behind, Marszałkowska, seed 17. Each pinned headless run drove 1,000 m over 90 seconds with a scratch runtime index and geometry-only mode. Across two baseline and two final runs, cars within 60 m averaged 5.84 → 6.17 and median script time fell from 3.847 to 3.723 ms per frame (−3.2%).
 - Max on the same route averaged 5.84 → 6.13 nearby cars. The isolated pair took 3.800 → 3.650 ms of script time per frame (−3.9%). Two earlier pairs run alongside other Godot checks had a median increase of 5.5%.
 - Both crowd trials passed the 0.1 ms per-tick limit on the committed city sites. Across two runs, the largest measured increase was 0.066 ms at Ultra and 0.036 ms at Max. The mean active site counts rose from 17.4 to 22.2 and 28.8 respectively.
-- The Blocks crown uses 32 triangles and one surface. The shader source control-flow counts held at 130 for buildings, 137 for ground, 37 for foliage, and 36 for Blocks storefronts. Orthographic shaders select the original palette. Pixel comparison is pending a renderer.
-- Nearby tree meshes reuse the existing city batches, with the original crown meshes in Classic and the existing crown shadow twins. Low and Medium omit seasonal limbs from distant trees in full summer. The fixture meshes use their original batches and the tram tubes stay in the city wall surface.
+- The Blocks crown uses 32 triangles and one surface. The shader source control-flow counts held at 130 for buildings, 137 for ground, 37 for foliage, and 36 for Blocks storefronts. Orthographic shaders select the original palette. Blocks and High from above match main in pictures of the same places, apart from the thinner poles.
+- Nearby tree meshes reuse the existing city batches, with the original crown meshes in Classic and shadow. Close to a lens the crown's shadow twin takes the crown's own mesh: with the old round one the shadow cut saw-teeth into the new faces, and a bare tree threw a full crown's shadow. Low and Medium omit seasonal limbs from distant trees in full summer. The fixture meshes use their original batches and the tram tubes stay in the city wall surface.
