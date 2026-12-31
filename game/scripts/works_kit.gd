@@ -34,10 +34,11 @@ const STEP := 1.3
 const ROW := -2.3
 const LEAD_IN := 9.0
 const LEAD_OUT := 4.5
-## The yellow line keeps this far outside the row (m), over the asphalt by LIFT.
+## The yellow line keeps this far outside the row (m), and LIFT over the ground: the drawn road stands up to
+## about 0.2 m over it (closed_course_scene.gd PAINT_Y).
 const LINE_OUT := 0.68
 const LINE_WIDE := 0.14
-const LIFT := 0.035
+const LIFT := 0.24
 const BOARD_EVERY := 5
 const BOARD_OUT := 0.47
 const FENCE_AT := 1.75
