@@ -1,0 +1,254 @@
+"""Benches and bollards for pavements that stand empty: where a driven street has houses, a wide enough
+pavement and nothing on it, puts a bench by the kerb and short rows of bollards between the driveways.
+
+    python3 -I tools/bake_street_seats.py [--check]
+
+    --check   only tests the two files against the map (exit 1 when a row stands somewhere it must not)
+
+Reads game/map/centrum.json and game/data/street_details.json; writes game/data/street_benches.json and
+game/data/street_bollards.json: {"rows": [x, z, yaw, ...]} (a sitter faces local -Z, as in the map's own
+`benches`). The map's benches are OpenStreetMap's and stand mostly in parks; these fill streets, 2026-12-31.
+Nothing within 1.5 m of a mapped lamp, signal or tree, off crossings, kerb drops, driveways and stops.
+"""
+import json
+import math
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MAP = os.path.join(ROOT, "game/map/centrum.json")
+DETAILS = os.path.join(ROOT, "game/data/street_details.json")
+OUT = {"benches": os.path.join(ROOT, "game/data/street_benches.json"),
+       "bollards": os.path.join(ROOT, "game/data/street_bollards.json")}
+MAIN = {"primary", "secondary", "tertiary"}
+SIDE = {"residential", "living_street", "unclassified"}
+MIDDLE = (-900.0, 250.0)   # the first route and the streets round it
+SIDE_REACH = 1500.0        # side streets only this near the middle
+CELL = 24.0
+KERB_MAX = 14.0            # a kerb further from the centre line belongs to something else
+STEP = 1.6                 # between bollards
+BOLLARD_IN = 0.45          # behind the kerb
+BENCH_IN = 1.1
+BENCH_WALK = 4.4           # a bench leaves over 2.5 m to walk past
+BOLLARD_WALK = 2.6
+BENCH_APART = 45.0
+RUN_APART = 70.0           # between two rows of bollards, on average
+CLEAR = {"trees3d": (6, 1.5), "lamps": (2, 1.5), "signals": (3, 1.5), "benches": (3, 2.5), "bins": (3, 1.2),
+         "bikes": (3, 2.5), "columns": (3, 2.0), "shelters": (3, 6.0), "parked": (4, 2.4), "tram_halts": (2, 10.0)}
+
+
+def noise(x, z, k):
+    v = math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453
+    return v - math.floor(v)
+
+
+class Grid:
+    """Points and segments by cell, each with the distance it wants kept."""
+
+    def __init__(self):
+        self.cells = {}
+
+    def add(self, a, b, keep, tag):
+        x0, x1 = sorted((a[0], b[0]))
+        z0, z1 = sorted((a[1], b[1]))
+        for i in range(int((x0 - keep) // CELL), int((x1 + keep) // CELL) + 1):
+            for j in range(int((z0 - keep) // CELL), int((z1 + keep) // CELL) + 1):
+                self.cells.setdefault((i, j), []).append((a, b, keep, tag))
+
+    def line(self, p, keep, tag, closed=False):
+        pts = list(zip(p[0::2], p[1::2]))
+        if closed and pts:
+            pts.append(pts[0])
+        for a, b in zip(pts, pts[1:]):
+            self.add(a, b, keep, tag)
+
+    def hit(self, x, z, more=0.0, skip=None):
+        for a, b, keep, tag in self.cells.get((int(x // CELL), int(z // CELL)), ()):
+            if tag != skip and gap(x, z, a, b) < keep + more:
+                return tag
+        return None
+
+    def ray(self, x, z, dx, dz, reach):
+        """The nearest segment the ray crosses, in metres, or None."""
+        best = None
+        for q in {(int((x + dx * t) // CELL), int((z + dz * t) // CELL)) for t in (0.0, reach * 0.5, reach)}:
+            for a, b, _keep, _tag in self.cells.get(q, ()):
+                ex, ez = b[0] - a[0], b[1] - a[1]
+                det = dx * ez - dz * ex
+                if abs(det) < 1e-6:
+                    continue
+                t = ((a[0] - x) * ez - (a[1] - z) * ex) / det
+                s = ((a[0] - x) * dz - (a[1] - z) * dx) / det
+                if 0.0 <= t <= reach and 0.0 <= s <= 1.0 and (best is None or t < best):
+                    best = t
+        return best
+
+
+def gap(x, z, a, b):
+    ex, ez = b[0] - a[0], b[1] - a[1]
+    n = ex * ex + ez * ez
+    t = max(0.0, min(1.0, ((x - a[0]) * ex + (z - a[1]) * ez) / n)) if n > 0.0 else 0.0
+    return math.hypot(x - a[0] - t * ex, z - a[1] - t * ez)
+
+
+def keep_out(m):
+    """Everything a new thing must stay clear of."""
+    g = Grid()
+    for key, (n, keep) in CLEAR.items():
+        v = m[key]
+        for i in range(0, len(v) - n + 1, n):
+            g.add((v[i], v[i + 1]), (v[i], v[i + 1]), keep, key)
+    for d in m["kerb_drops"]:
+        g.add((d["x"], d["z"]), (d["x"], d["z"]), 3.0, "kerb_drop")
+    for v in m["garages"]:
+        g.add((v[0], v[1]), (v[0], v[1]), 6.0, "garage")
+    for r in m["roads"]:
+        g.line(r["p"], r["w"] / 2.0 + (1.6 if r["k"] == "service" else 0.3), "road")
+    for p in m["paths"]:
+        if p["k"] in ("zebra", "cyclecross"):
+            g.line(p["p"], p["w"] / 2.0 + 1.6, "crossing")
+        elif p["k"] == "cycle":
+            g.line(p["p"], p["w"] / 2.0 + 0.6, "cycle")
+    for t in m["trams"]:
+        g.line(t["p"], 2.2, "tram")
+    for s in m["markings"]:
+        if s["k"] in ("stop", "stopzz", "stopkerb"):
+            g.line(s["p"], 3.0, "stop")
+        elif s["k"] in ("cycle", "cyclefill"):
+            g.line(s["p"], 0.8, "cycle")
+    for ln in m["lines"]:
+        g.line(ln["p"], 1.0, "fence")
+    for key in ("platforms", "islands", "medians", "guards"):
+        for q in m[key]:
+            if "p" in q:
+                g.line(q["p"], 1.0, key)
+    for q in m["steps"]:
+        g.line(q["p"], 2.0, "steps")
+    with open(DETAILS, encoding="utf-8") as f:
+        for it in json.load(f)["items"]:
+            g.add((it[1], it[2]), (it[1], it[2]), 3.0, "detail")
+    return g
+
+
+def edges(m):
+    """The kerbs, and what a pavement ends at: a house, a lawn, a garden."""
+    kerbs, ends, walls = Grid(), Grid(), Grid()
+    for k in m["kerbs"]:
+        kerbs.line(k["p"], 0.0, "kerb")
+    for b in m["buildings"]:
+        if b["mh"] < 2.5:
+            ends.line(b["p"], 0.0, "wall", True)
+            walls.line(b["p"], 0.0, "wall", True)
+    for a in m["areas"]:
+        if a["k"] in ("grass", "park", "water", "pitch"):
+            ends.line(a["p"], 0.0, "lawn", True)
+    for s in m["surfaces"]:
+        if s["k"] in ("garden", "flowerbed", "playground", "construction", "fountain", "parking"):
+            ends.line(s["p"], 0.0, "lawn", True)
+    return kerbs, ends, walls
+
+
+def inside(poly, x, z):
+    """Whether (x, z) lies in the flat polygon."""
+    odd = False
+    n = len(poly) // 2
+    for i in range(n):
+        ax, az = poly[2 * i], poly[2 * i + 1]
+        bx, bz = poly[2 * i - 2], poly[2 * i - 1]
+        if (az > z) != (bz > z) and x < (bx - ax) * (z - az) / (bz - az) + ax:
+            odd = not odd
+    return odd
+
+
+def lawns(m):
+    out = {}
+    for a in m["areas"]:
+        if a["k"] in ("grass", "park", "water", "pitch"):
+            p = a["p"]
+            for i in range(int(min(p[0::2]) // CELL), int(max(p[0::2]) // CELL) + 1):
+                for j in range(int(min(p[1::2]) // CELL), int(max(p[1::2]) // CELL) + 1):
+                    out.setdefault((i, j), []).append(p)
+    return out
+
+
+def bake(m):
+    out = {"benches": [], "bollards": []}
+    keep = keep_out(m)
+    kerbs, ends, walls = edges(m)
+    green = lawns(m)
+    placed, seats = Grid(), Grid()
+    for r in m["roads"]:
+        if r.get("bridge") or not (r["k"] in MAIN or r["k"] in SIDE) or not r.get("name"):
+            continue
+        p = list(zip(r["p"][0::2], r["p"][1::2]))
+        if r["k"] in SIDE and math.hypot(p[0][0] - MIDDLE[0], p[0][1] - MIDDLE[1]) > SIDE_REACH:
+            continue
+        for side in (-1.0, 1.0):
+            row = []          # the bollards of the run being laid
+            rest = RUN_APART * noise(p[0][0], p[0][1], side)  # metres left before the next run may start
+            for a, b in zip(p, p[1:]):
+                n = math.hypot(b[0] - a[0], b[1] - a[1])
+                if n < STEP:
+                    continue
+                tx, tz = (b[0] - a[0]) / n, (b[1] - a[1]) / n
+                ox, oz = -tz * side, tx * side
+                for i in range(int(n / STEP)):
+                    x, z = a[0] + tx * STEP * i, a[1] + tz * STEP * i
+                    kerb = kerbs.ray(x + ox, z + oz, ox, oz, KERB_MAX)
+                    rest -= STEP
+                    walk = None
+                    if kerb is not None:
+                        kx, kz = x + ox * (kerb + 1.0), z + oz * (kerb + 1.0)
+                        walk = ends.ray(kx + ox * 0.15, kz + oz * 0.15, ox, oz, 16.0)
+                    ok = walk is not None and walk > BOLLARD_WALK and walls.ray(kx, kz, ox, oz, 16.0) is not None
+                    bx, bz = (kx + ox * BOLLARD_IN, kz + oz * BOLLARD_IN) if ok else (0.0, 0.0)
+                    ok = ok and keep.hit(bx, bz) is None and placed.hit(bx, bz) is None \
+                        and not any(inside(q, bx, bz) for q in green.get((int(bx // CELL), int(bz // CELL)), ()))
+                    if ok and rest <= 0.0:
+                        row.append((bx, bz, math.atan2(ox, oz)))
+                    if row and (not ok or len(row) >= 4 + int(noise(x, z, 1.0) * 4.0)):
+                        if len(row) >= 4:
+                            for q in row:
+                                out["bollards"] += [round(q[0], 2), round(q[1], 2), round(q[2], 3)]
+                                placed.add(q[:2], q[:2], 1.2, "bollard")
+                            rest = RUN_APART * (0.5 + noise(x, z, 2.0))
+                        row = []
+                    if ok and walk > BENCH_WALK:
+                        sx, sz = kx + ox * BENCH_IN, kz + oz * BENCH_IN
+                        if keep.hit(sx, sz, 0.7) is None and placed.hit(sx, sz, 0.8) is None and not row \
+                                and seats.hit(sx, sz) is None and noise(x, z, 3.0) < 0.5:
+                            # The sitter looks at the houses, the back to the traffic.
+                            out["benches"] += [round(sx, 2), round(sz, 2), round(math.atan2(-ox, -oz), 3)]
+                            placed.add((sx, sz), (sx, sz), 1.6, "bench")
+                            seats.add((sx, sz), (sx, sz), BENCH_APART, "bench")
+    return out
+
+
+def faults(m, name, rows):
+    """Rows that stand on something they must keep clear of."""
+    keep = keep_out(m)
+    return ["%s %.1f,%.1f: %s" % (name, rows[i], rows[i + 1], tag) for i in range(0, len(rows), 3)
+            for tag in [keep.hit(rows[i], rows[i + 1], -0.02)] if tag]
+
+
+def main():
+    with open(MAP, encoding="utf-8") as f:
+        m = json.load(f)
+    if "--check" in sys.argv:
+        bad = []
+        for name, path in OUT.items():
+            with open(path, encoding="utf-8") as f:
+                bad += faults(m, name, json.load(f)["rows"])
+        print("\n".join(bad[:20]))
+        print("bake_street_seats: %s" % ("%d rows in the way" % len(bad) if bad else "OK"))
+        sys.exit(1 if bad else 0)
+    out = bake(m)
+    for name, rows in out.items():
+        with open(OUT[name], "w", encoding="utf-8") as f:
+            json.dump({"_about": "tools/bake_street_seats.py: x, z, yaw", "rows": rows}, f, separators=(",", ":"))
+            f.write("\n")
+        print("%s: %d" % (name, len(rows) // 3))
+
+
+if __name__ == "__main__":
+    main()

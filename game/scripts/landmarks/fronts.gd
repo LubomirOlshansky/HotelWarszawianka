@@ -1445,7 +1445,10 @@ func _find_photo_fronts() -> void:
 		var key := "pf_" + str(d["id"])
 		_add_site(key, [_pts(d["outline"])])
 		if not sites.is_empty() and sites[-1]["key"] == key:
-			var skin := {"mode": M_MONUMENT, "wall": Color(d["wall"]), "roof": Color(d["roof"]), "tiles": d.get("tiles", true)}
+			# The walls off the street in the plain low house's drawing (no shops), as the fronts of `_pf_painted`.
+			var drawn := HouseTypes.encode(HouseTypes.ROWS, fposmod(float(d["outline"][0]) * 0.618, 1.0)) \
+					if d["style"] in ["classic", "plain"] else M_MONUMENT
+			var skin := {"mode": drawn, "wall": Color(d["wall"]), "roof": Color(d["roof"]), "tiles": d.get("tiles", true)}
 			var roof_zones: Array[Dictionary] = []
 			for field: Dictionary in d.get("roof_zones", []):
 				roof_zones.append({"ring": _pts(field["ring"]), "roof": Color(field["roof"])})
@@ -1754,15 +1757,25 @@ func _pf_front(f: Dictionary, d: Dictionary) -> void:
 	_lbox(mid, 0.34, mid, 0.08, g + gf - 0.25, g + gf, trim)
 	var shops: bool = d.get("shops", false)
 	var displays := PackedInt32Array(f.get("display_bays", []))
-	for k in bays:  # street level
+	# The house shader draws a plain or classic front's windows, doors and shops (real depth, frames, lit
+	# rooms) on this front's own bays and floors, for two quads instead of a dozen boxes a bay.
+	var painted := style in ["classic", "plain"]
+	var own_ground := not displays.is_empty() or d.has("shop_glazing")
+	for k in (bays if own_ground or not painted else 0):  # street level
 		var u := (k + 0.5) * bay
 		# `shops`: the ground floor is shops and cafés, every window lit warm at night (Krakowskie
 		# Przedmieście's row, F's night photos 2026-11-26); otherwise lit by chance.
 		var mode := M_PAVILION if shops or k in displays else _lit(u, 1.0)
 		_lbox(u, 0.32, bay * 0.36, 0.03, g + 0.7, g + gf - 0.8, glass, mode)
 	_pf_extras(f, d, width, h, gf, fh, bay, bays, floors, trim)
+	if painted:
+		_pf_painted(width, h, gf, fh, bays, wall, base, style, own_ground)
 	for i in floors:
 		var y := g + gf + 0.7 + i * fh
+		if painted:
+			if style == "classic" and i == 1:
+				_lbox(mid, 0.36, mid, 0.07, y - 0.5, y - 0.36, trim)
+			continue
 		match style:
 			"ribbon":
 				_lbox(mid, 0.32, mid - 0.4, 0.03, y, y + fh * 0.58, glass, _lit(mid, y))
@@ -1789,6 +1802,30 @@ func _pf_front(f: Dictionary, d: Dictionary) -> void:
 		_lbox(mid, 0.62, mid + 0.3, 0.44, g + h - 0.5, g + h, trim)
 	else:
 		_lbox(mid, 0.3, mid, 0.14, g + h - 0.3, g + h, trim)
+
+
+## The front's wall in a house type's drawing (building.gdshader house_facade, UV2.x as HouseTypes.encode): the
+## UVs are the type's own metres, stretched so that its axes fall on this front's bays and its floors on this
+## front's floors. The attic over the top floor stays a bare wall: UV.y stops short of the next window.
+func _pf_painted(width: float, h: float, gf: float, fh: float, bays: int, wall: Color, base: Color, style: String, own_ground: bool) -> void:
+	var code := HouseTypes.encode(1 if style == "classic" else 3, _hash01(_o.y, width))
+	var grid := HouseTypes.facade_grid(code)
+	var pa := _w(0.0, 0.30)
+	var pb := _w(width, 0.30)
+	var n := Vector3(_b.x, 0.0, _b.y)
+	var first := floorf(_hash01(width, _o.y) * 12.0)  # another run of doors and shops for each front
+	var u0 := first * grid.z
+	var u1 := (first + bays) * grid.z
+	var keep := _mode
+	_mode = code
+	var y_top := h - 0.05
+	var floors_top := gf - 0.25 + floorf((h - gf) / fh) * fh
+	var rows: Array = [] if own_ground else [[0.0, gf - 0.25, 0.0, grid.x, base]]
+	rows.append([gf - 0.25, minf(floors_top, y_top), grid.x, grid.x + (minf(floors_top, y_top) - gf + 0.25) / fh * grid.y, wall])
+	for r: Array in rows:
+		_quad(Vector3(pa.x, _g + r[0], pa.y), Vector3(pb.x, _g + r[0], pb.y), Vector3(pb.x, _g + r[1], pb.y), Vector3(pa.x, _g + r[1], pa.y),
+				n, r[4], Vector2(u0, r[2]), Vector2(u1, r[2]), Vector2(u1, r[3]), Vector2(u0, r[3]), h + 60.0)
+	_mode = keep
 
 
 ## A photo front's optional extras (Krakowskie Przedmieście's tenements, F's night photos and

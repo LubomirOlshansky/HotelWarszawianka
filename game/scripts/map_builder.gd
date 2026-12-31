@@ -13787,6 +13787,9 @@ func _open_wall(p: Vector2, open: Array) -> bool:
 ## SMALL_AREA m², is a `small_building`; the rest are `building`s.
 const SMALL_KINDS := ["roof", "steps", "column", "kiosk", "carport", "shed", "service", "toilets", "transformer_tower"]
 const SMALL_AREA := 30.0
+## Map outlines that are no house, so their walls stay plain (the building shader draws windows on the rest).
+const PLAIN_KINDS := ["column", "steps", "roof", "carport", "elevator_housing", "transformer_tower", "ruins"]
+const YARD_KINDS := ["outbuilding", "garage", "garages", "service", "shed", "farm_auxiliary", "guardhouse", "warehouse"]
 
 
 static func building_class(bld: Dictionary, poly: PackedVector2Array) -> StringName:
@@ -13880,6 +13883,10 @@ func _build_buildings(st, keep: Array, marks) -> void:
 			if type == HouseTypes.MODERN_GLASS_OFFICE:
 				roles = ""  # a verified glass office keeps its own facade on every wall
 			_uv2.x = HouseTypes.encode(type, _uv2.x)
+			if type == 0 and str(bld["kind"]) in PLAIN_KINDS:
+				_uv2.x = float(Landmarks.M_STONE)  # a pillar or a flight of steps: no windows and no shop paint
+			elif type == 0 and str(bld["kind"]) in YARD_KINDS:
+				_uv2.x = HouseTypes.encode(HouseTypes.ROWS, _uv2.x)  # the plain low house: no shops in a yard
 			if _osm_house_colour.a > 0.0:
 				wall = _osm_house_colour
 			if not bld.has("pil") and not bld.has("cut") and mh < 1.0:
@@ -18336,7 +18343,8 @@ func _build_props() -> void:
 	var plots: Array = _marks.prop_free if _marks != null else []
 	if _in_sector:
 		plots = plots.filter(func(plot: Array) -> bool: return _near.intersects(plot[1]))
-	var split := _split_chopin_benches(_bench_rows(_open_prop_rows(data.get("benches", []), plots)))
+	var benches: Array = (data.get("benches", []) as Array) + street_seat_rows(_sector_rect if _in_sector else Rect2())
+	var split := _split_chopin_benches(_bench_rows(_open_prop_rows(benches, plots)))
 	_props(_shared["bench"], metal, split[0], 0.0, none, true, [], _station_benches, &"prop", 1)
 	_props(_shared["bench_chopin"], metal, split[1], 0.0, none, true)
 	_props(_shared["bin"], metal, _open_prop_rows(data.get("bins", []), plots), 0.0, none, true, [], _station_bins, &"prop", 3)
@@ -18369,6 +18377,20 @@ func _build_props() -> void:
 	glows.resize(shelters.size() / 3)
 	glows.fill(SHELTER_GLOW)
 	_props(_shared["shelter"], _shared["fixture"], shelters, 4.0, none, false, glows, [], &"shelter")
+
+
+## The benches put on streets where OpenStreetMap has none (tools/bake_street_seats.py), [x, z, yaw] flat
+## like the map's own; only those in `rect` when it has a size. Drawn with the map's, in the same MultiMesh.
+static func street_seat_rows(rect := Rect2()) -> Array:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/street_benches.json"))
+	var rows: Array = parsed["rows"] if parsed is Dictionary else []
+	if not rect.has_area():
+		return rows
+	var out: Array = []
+	for i in range(0, rows.size() - 2, 3):
+		if rect.has_point(Vector2(rows[i], rows[i + 1])):
+			out.append_array(rows.slice(i, i + 3))
+	return out
 
 
 ## A landmark missing from the map can own pavement that formerly held a bench or bike rack.
