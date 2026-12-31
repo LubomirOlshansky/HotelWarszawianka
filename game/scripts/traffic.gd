@@ -663,6 +663,7 @@ class Driver:
 	var body_slot := -1
 	var length := 4.2
 	var size := Vector3(1.8, 1.5, 4.2)
+	var width_scale := 1.0  ## Compact parked skit cars share the body and lamp meshes.
 	var upload_paint := Color.WHITE
 	var paint := Color.WHITE:
 		set(value):
@@ -2328,6 +2329,11 @@ func through_lens() -> bool:
 	return _lens
 
 
+## Through a street-level lens `p` is past LENS_SEEN m: something new may stand there though it is in the picture.
+func beyond_sight(p: Vector3) -> bool:
+	return _lens and (p - _cam_o).dot(_cam_forward) > LENS_SEEN
+
+
 func on_screen(p: Vector3, height: float) -> bool:
 	var r := p - _cam_o
 	if _lens:
@@ -2813,6 +2819,7 @@ var _spawn_generation := 0
 
 ## Puts a driver on a lane and clears transient state so a pooled driver starts fresh.
 func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, relocating := false) -> void:
+	d.width_scale = 1.0
 	_clear_hit(d)
 	_lane_moves.detach(d)
 	_committed_cuts.erase(d)
@@ -7931,7 +7938,7 @@ func _write(dt := 0.0) -> void:
 		if z < 1.0:
 			# Keep the rear where it is while the front disappears.
 			o -= Vector3(-s, 0.0, -c) * (1.0 - z) * d.length * 0.5
-		buf[b] = c
+		buf[b] = c * d.width_scale
 		buf[b + 1] = 0.0
 		buf[b + 2] = s * z
 		buf[b + 3] = o.x
@@ -7939,7 +7946,7 @@ func _write(dt := 0.0) -> void:
 		buf[b + 5] = 1.0
 		buf[b + 6] = 0.0
 		buf[b + 7] = o.y
-		buf[b + 8] = -s
+		buf[b + 8] = -s * d.width_scale
 		buf[b + 9] = 0.0
 		buf[b + 10] = c * z
 		buf[b + 11] = o.z
