@@ -322,6 +322,7 @@ func _build_block(site: Dictionary) -> void:
 	var piure_wins: Array = []
 	# The measured roof over the model's walls (block_fit.gd), when this block keeps one.
 	var fit: BlockFit.Block = fit_block(site)
+	var stood_out := PackedVector3Array()  # what the lift brought up to a bumper outside the outline
 	if fit != null:
 		_fit_open(site, fit, d, data, at)
 	var wall_col := {}  # plaster colour -> area, for the pieces that close a gap under the roof
@@ -346,6 +347,8 @@ func _build_block(site: Dictionary) -> void:
 				n = -n
 			if fit != null and not _fit_tri(fit, q, n):
 				continue
+			if _block_lift > 0.0 and absf(n.y) < 0.3 and _meets_bumper(q, site["raw"]):
+				stood_out.append_array(q)
 			if fit != null and absf(n.y) < 0.3 and role != "glass":
 				wall_col[col] = float(wall_col.get(col, 0.0)) + (q[1] - q[0]).cross(q[2] - q[0]).length()
 			if wins and absf(n.y) < 0.3:
@@ -382,6 +385,18 @@ func _build_block(site: Dictionary) -> void:
 	_collide_raw(site)
 	if fit != null:
 		_collide_out(site, fit)
+	if not stood_out.is_empty():
+		map._solid(&"landmark", stood_out, _r2)
+
+
+## Whether an upright triangle stands at a bumper's height outside the outline's own collider: a porch or a terrace
+## that lay in the ground before the block was raised to its pavement, and that a car would now drive into.
+func _meets_bumper(q: Array[Vector3], ring: PackedVector2Array) -> bool:
+	var mid := (q[0] + q[1] + q[2]) / 3.0
+	var ground: float = map.ground_height(mid.x, mid.z)
+	if minf(q[0].y, minf(q[1].y, q[2].y)) > ground + BUMPER or maxf(q[0].y, maxf(q[1].y, q[2].y)) < ground + 0.35:
+		return false
+	return not Geometry2D.is_point_in_polygon(Vector2(mid.x, mid.z), ring)
 
 
 ## How far (m) past a block's outline one of LoD2's walls stands before the outline's own collider
