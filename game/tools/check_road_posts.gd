@@ -26,6 +26,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_classes()
 	_merged_post_ownership()
+	_bollards()
 	_make_scene()
 	_fall_and_repair()
 	await _pool()
@@ -69,6 +70,16 @@ func _classes() -> void:
 	var flat := Posts.tip_transform(xf, foot, Vector3.FORWARD, 1.0)
 	_expect(half.origin.x > 4 and half.origin.y > 1 and flat.origin.is_equal_approx(Vector3(6, 1, 2)),
 			"piece rotates away from the car about the common foot")
+
+
+## street_details.gd draws every bollard that road_posts.gd doesn't take, and no other.
+func _bollards() -> void:
+	var spots := Posts.bollard_spots()
+	var seen := {}
+	for at in spots:
+		seen[at.snapped(Vector2(0.05, 0.05))] = true
+	_expect(spots.size() > 100 and seen.size() == spots.size(), "bollards are listed once each (%d of %d)" % [seen.size(), spots.size()])
+	_expect(not Posts.sign_poles().is_empty() and Posts.bollard_mesh().get_aabb().size.y <= 1.0, "sign poles listed, bollard mesh in metres")
 
 
 func _merged_post_ownership() -> void:
@@ -291,9 +302,9 @@ func _city() -> void:
 		return
 	var meta: Dictionary = sec.get_meta(Posts.META)
 	var counts := _city_rows(sec, meta)
-	print("road posts sector %s: fall trees %d, fall lamps %d, hold trees %d, hold masts/signals %d" %
-			[KEY, counts[0], counts[1], counts[2], counts[3]])
-	_expect(counts[0] > 0 and counts[1] > 0 and counts[2] > 0 and counts[3] > 0, "runtime sector exercises all post classes")
+	print("road posts sector %s: fall trees %d, fall lamps %d, bollards %d, hold trees %d, hold masts/signals %d" %
+			[KEY, counts[0], counts[1], counts[2], counts[3], counts[4]])
+	_expect(counts[0] > 0 and counts[1] > 0 and counts[3] > 0 and counts[4] > 0, "runtime sector exercises all post classes")
 	var path := "res://map/sectors/%s.scn" % Map.sector_name(KEY)
 	if ResourceLoader.exists(path):
 		var baked := (load(path) as PackedScene).instantiate() as Node3D
@@ -310,7 +321,7 @@ func _city() -> void:
 
 
 func _city_rows(sec: Node3D, meta: Dictionary) -> PackedInt32Array:
-	var counts := PackedInt32Array([0, 0, 0, 0])
+	var counts := PackedInt32Array([0, 0, 0, 0, 0])
 	var rows: PackedFloat32Array = meta["rows"]
 	var links: PackedInt32Array = meta["links"]
 	var batches := Posts.draw_batches(sec, meta["batches"])
@@ -323,7 +334,7 @@ func _city_rows(sec: Node3D, meta: Dictionary) -> PackedInt32Array:
 			var batch := batches[links[link]]
 			_expect(batch != null and links[link + 1] < batch.multimesh.instance_count, "valid saved draw slot")
 			if batch != null and links[link + 3] < 0:  # a halo has no kind
-				_expect(StringName(batch.get_meta(Posts.KIND_META, &"")) in ([&"trunk", &"crown"] if kind == Posts.FALL_TREE else [&"lamp"]),
+				_expect(StringName(batch.get_meta(Posts.KIND_META, &"")) in ([&"trunk", &"crown"] if kind == Posts.FALL_TREE else [&"lamp"] if kind == Posts.FALL_METAL else [&"bollard"]),
 						"a fallen thing's batch says what it draws")
 			link = links[link + 2]
 			n += 1
@@ -333,6 +344,8 @@ func _city_rows(sec: Node3D, meta: Dictionary) -> PackedInt32Array:
 			_expect(n == 2 or n == 3 or (n == 1 and seam), "falling tree owns every drawn piece")
 		elif kind == Posts.FALL_METAL:
 			_expect(n >= 2, "falling lamp owns its mesh and at least one halo")
+		elif kind == Posts.FALL_LOW:
+			_expect(n == 1, "falling bollard owns its one instance")
 		else:
 			_expect(n == 0, "hold has no draw link")
 	return counts

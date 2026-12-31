@@ -3,7 +3,7 @@ extends Node
 ## This node indexes loaded rows, lends six wall bodies to the car's immediate route, and remembers
 ## fallen props across sector unloads. SoftThings owns the switch, the sweep and impact feedback.
 
-enum { FALL_TREE, FALL_METAL, HOLD_TREE, HOLD_MAST }
+enum { FALL_TREE, FALL_METAL, FALL_LOW, HOLD_TREE, HOLD_MAST }
 const META := &"posts"
 const BATCH_META := &"post_batch"
 ## What a batch draws (trunk, crown, lamp, signal), so that nothing has to tell it by its mesh.
@@ -20,6 +20,11 @@ const PAD := 0.85
 const SKIN := 0.02
 const JUMP := 4.0
 const DARK_GROUP := &"post_lamp_reflections"
+const BOLLARD_HIGH := 0.9
+const BOLLARD_RADIUS := 0.08
+## The bollards and sign poles of street_details.gd, and the bollards the street rules add.
+const DETAILS := "res://data/street_details.json"
+const MORE_BOLLARDS := "res://data/street_bollards.json"
 
 
 ## Build-time geometry and slots. Batch IDs survive scene packing and the streamer renaming nodes.
@@ -131,6 +136,66 @@ class Fall extends RefCounted:
 	var time: float
 	var dawn: int
 	var draws: Array = []  # [private MultiMesh, slot, standing transform, wet-lamp offset]
+
+
+## The bollards that fall, as [x, z]. A stone ball or cone (a "granite" or "hemisphere" one) is a
+## knee-high lump, drawn with the other details and driven over like a kerb stone.
+static func bollard_spots() -> PackedVector2Array:
+	var spots := PackedVector2Array()
+	for item: Array in _items(DETAILS):
+		var at := Vector2(item[1], item[2])
+		if falls_apart(item[0], str(item[4])):
+			if item[0] == "bollards":
+				var along := Vector2.RIGHT.rotated(-float(item[3]))
+				for k in 4:
+					spots.append(at + along * (k - 1.5) * 1.5)
+			else:
+				spots.append(at)
+	for item: Array in _items(MORE_BOLLARDS):
+		spots.append(Vector2(item[0], item[1]))
+	return spots
+
+
+## What street_details.gd leaves to the falling bollards.
+static func falls_apart(kind: String, look: String) -> bool:
+	return kind == "bollards" or (kind == "ball_bollard" and look == "")
+
+
+## The poles of the stop and parking signs: [x, z, radius].
+static func sign_poles() -> PackedVector3Array:
+	var poles := PackedVector3Array()
+	for item: Array in _items(DETAILS):
+		if item[0] in ["post", "parking_sign"]:
+			poles.append(Vector3(item[1], item[2], 0.04))
+	return poles
+
+
+static func _items(path: String) -> Array:
+	if not FileAccess.file_exists(path):
+		return []
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return (parsed as Dictionary).get("items", []) if parsed is Dictionary else []
+
+
+## A black cast-iron bollard: foot, shaft, collar and ball in six sides, 0.9 m.
+static func bollard_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(Color("#2b2f36"))
+	var rings := [Vector2(0.0, 0.1), Vector2(0.16, 0.1), Vector2(0.2, 0.06), Vector2(0.72, 0.05),
+			Vector2(0.8, 0.075), Vector2(0.86, 0.06), Vector2(BOLLARD_HIGH, 0.0)]
+	for side in 6:
+		var a := Vector3(cos(TAU * side / 6.0), 0, sin(TAU * side / 6.0))
+		var b := Vector3(cos(TAU * (side + 1) / 6.0), 0, sin(TAU * (side + 1) / 6.0))
+		for i in rings.size() - 1:
+			var low: Vector2 = rings[i]
+			var high: Vector2 = rings[i + 1]
+			var p := [a * low.y + Vector3.UP * low.x, b * low.y + Vector3.UP * low.x,
+					b * high.y + Vector3.UP * high.x, a * high.y + Vector3.UP * high.x]
+			st.set_normal((p[2] - p[0]).cross(p[1] - p[0]).normalized())
+			for k: int in ([0, 1, 2] if high.y == 0.0 else [0, 1, 2, 0, 2, 3]):
+				st.add_vertex(p[k])
+	return st.commit()
 
 
 # The owner's repair and cost callbacks are shared with fences. Only pool preparation runs before

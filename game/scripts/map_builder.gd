@@ -18,6 +18,7 @@ const CityMaps := preload("res://scripts/city_maps.gd")
 const Models := preload("res://scripts/models.gd")
 const FurnitureModels := preload("res://scripts/furniture_models.gd")
 const RoadPosts := preload("res://scripts/road_posts.gd")
+const TreeRoom := preload("res://scripts/tree_room.gd")
 var _posts := RoadPosts.Layout.new()
 const FURNITURE_KINDS := ["lamp.led.single", "sign.d6"]
 const FURNITURE_KEYS := ["furniture_kinds", "furniture", "furniture_heads", "furniture_suppressed",
@@ -262,6 +263,7 @@ var _resolved_furniture := false
 ## Lamps the light bake added where OpenStreetMap maps none (the bridges): x, z, yaw.
 var _extra_lamps := PackedFloat32Array()
 var _lod2_footprints: Array = []
+var _tree_room := TreeRoom.new()
 ## Loop 3c: stored, so the prebuilt index (map/index.res) has the map's rectangle too.
 @export_storage var bounds: Rect2
 ## Map north (2026-10-31): the parts of `bounds` that are not map (centrum.json `outside`; today
@@ -5499,6 +5501,7 @@ func _station_lamp(st, f: Array) -> void:
 	_box_oriented(st, Vector3(p.x, y + 2.7, p.y), Basis.IDENTITY, Vector3(0.14, 5.4, 0.14), MAST_COL)
 	_box_oriented(st, Vector3(p.x, y + 5.45, p.y), Basis(Vector3.UP, atan2(-d.x, -d.y) + PI * 0.5),
 			Vector3(0.3, 0.16, 1.4), MAST_COL.darkened(0.2))
+	_posts.add(Vector3(p.x, y, p.y), 0.07, RoadPosts.SOLID_HIGH, RoadPosts.HOLD_MAST)
 
 
 ## The station's name board: a blue panel with a white band (the name's line) on two posts.
@@ -5512,6 +5515,7 @@ func _station_board(st, f: Array) -> void:
 	for sx: float in [-1.35, 1.35]:
 		var q := p + d * sx
 		_box_oriented(st, Vector3(q.x, y + 1.35, q.y), b, Vector3(0.08, 2.7, 0.08), STATION_FRAME)
+		_posts.add(Vector3(q.x, y, q.y), 0.04, RoadPosts.SOLID_HIGH, RoadPosts.HOLD_MAST)
 	_box_oriented(st, Vector3(p.x, y + 2.55, p.y), b, Vector3(3.0, 0.62, 0.08), STATION_BOARD_COL)
 	_box_oriented(st, Vector3(p.x, y + 2.55, p.y), b, Vector3(2.3, 0.12, 0.1), Color("#f2f2ee"))
 
@@ -15324,7 +15328,16 @@ func _real_crown(real: Array, crowns: Array, kinds: Array, i: int) -> Array:
 		radius = float(leafy[2])
 		base = float(leafy[3])
 		kind = TreeKind.MAPLE
-	return [x, z, ground, base, top, radius, kind, h, set_one]
+	# Clear of the houses (tree_room.gd): the crown narrower, the foot a step off the wall, or no tree.
+	_tree_room.use(data.get("buildings", []), _lod2_footprints)
+	var lean := Vector3.ZERO if kind == TreeKind.POPLAR or kind == TreeKind.SPRUCE else _tree_lean(h) * Vector3(0, (base + top) * 0.5, 0)
+	var fit := _tree_room.fit(Vector2(x, z), base, top, maxf(radius, TreeRoom.LEAST), Vector2(lean.x, lean.z))
+	if fit.is_empty():
+		return []
+	if fit[2] < top or fit[3] < radius:
+		top = fit[2]
+		radius = fit[3]
+	return [fit[0], fit[1], ground, base, top, radius, kind, h, set_one]
 
 
 ## The LEAFY_TREES row of the scanned tree at this spot, or [].
@@ -15494,7 +15507,7 @@ func _build_trees() -> void:
 		var trunk_h := base + (top - base) * 0.3
 		var girth := clampf(0.55 + top / 28.0, 0.6, 1.7)
 		var radius_at_bumper := girth * RoadPosts.trunk_radius(0.3, 0.22, trunk_h)
-		var leafy_tree := not is_needle and not _leafy_tree_at(x, z).is_empty()
+		var leafy_tree := not is_needle and not _leafy_tree_at(float(real[i]), float(real[i + 1])).is_empty()
 		if leafy_tree:
 			trunk_h = base + 0.15
 			girth = 0.6 + top / 16.0
@@ -15596,6 +15609,7 @@ func _make_shared() -> void:
 	_box(signal_mesh, Vector3(0, 3.65, 0.35), Vector3(0.16, 0.16, 0.04), Color("#c8432f"))
 	_box(signal_mesh, Vector3(0, 3.05, 0.35), Vector3(0.16, 0.16, 0.04), Color("#4f9a52"))
 	_shared["signal"] = signal_mesh.commit()
+	_shared["bollard"] = RoadPosts.bollard_mesh()
 	_shared["parked"] = Models.parked_mesh()
 	var car_paint := leaf_material.duplicate() as ShaderMaterial
 	car_paint.set_shader_parameter("sway", 0.0)
@@ -16496,6 +16510,8 @@ func _build_street_furniture() -> void:
 			_posts.add(foot, 0.07, RoadPosts.SOLID_HIGH, RoadPosts.HOLD_MAST)
 	for mmi in _tree_multimesh(_shared["signal"], metal, spots, none, [], null, &"", null, [], PackedInt32Array(), PackedInt32Array(), &"signal"):
 		mmi.add_to_group(SMALL_CASTERS, true)
+	_build_street_posts(metal)
+
 
 	# Parked cars: one mesh per tile, with sRGB paint and a preset packed into colour alpha.
 	spots = []
@@ -17876,6 +17892,35 @@ func _draw_post_lamps(kind: String, spots: Array[Transform3D], glows: Array[Colo
 			slots.append(-1)
 	for mmi in _tree_multimesh(_shared[kind], _shared["fixture"], spots, [], glows, null, &"", null, [], slots, PackedInt32Array(), &"lamp"):
 		mmi.add_to_group(SMALL_CASTERS, true)
+
+
+## The pavement's low bollards fall like the lamps, so each is an instance of its own: the ones of
+## street_details.json (its merged mesh leaves them out) and the ones the street rules place
+## (street_bollards.json, [x, z, yaw]). The poles of the stop, parking and D-6 signs are drawn by
+## their own scripts in merged meshes, so they can only hold the car.
+func _build_street_posts(material: Material) -> void:
+	var spots: Array[Transform3D] = []
+	var slots := PackedInt32Array()
+	for at: Vector2 in RoadPosts.bollard_spots():
+		if not _owns(at):
+			continue
+		var foot := Vector3(at.x, ground_height(at.x, at.y), at.y)
+		spots.append(Transform3D(Basis.IDENTITY, foot))
+		slots.append(_posts.add(foot, RoadPosts.BOLLARD_RADIUS, RoadPosts.BOLLARD_HIGH, RoadPosts.FALL_LOW))
+	for mmi in _tree_multimesh(_shared["bollard"], material, spots, [], [], null, &"", null, [], slots, PackedInt32Array(), &"bollard"):
+		mmi.add_to_group(SMALL_CASTERS, true)
+	for pole: Vector3 in RoadPosts.sign_poles():
+		var at := Vector2(pole.x, pole.y)
+		if not _owns(at):
+			continue
+		var y := ground_height(at.x, at.y)
+		var top := platform_top(at.x, at.y)
+		_posts.add(Vector3(at.x, y if is_nan(top) else maxf(y, top), at.y), pole.z, RoadPosts.SOLID_HIGH, RoadPosts.HOLD_MAST)
+	var signs: Array = data.get("furniture_signs", [])
+	for i in range(0, signs.size(), 7):
+		var at := Vector2(signs[i], signs[i + 1])
+		if _owns(at):
+			_posts.add(Vector3(at.x, ground_height(at.x, at.y), at.y), 0.04, RoadPosts.SOLID_HIGH, RoadPosts.HOLD_MAST)
 
 
 func _build_lamp_halos(heads: Array[Transform3D], glows: Array[Color], supports: Array[Vector3],

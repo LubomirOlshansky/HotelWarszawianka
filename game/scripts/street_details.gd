@@ -12,6 +12,7 @@ extends "res://scripts/place.gd"
 
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
+const RoadPosts := preload("res://scripts/road_posts.gd")
 
 const FILE := "res://data/street_details.json"
 ## The cell size of one mesh (places.gd CELL: a quarter of a map sector).
@@ -81,6 +82,8 @@ static func add_item(st: SurfaceTool, kind: String, xf: Transform3D, colour: Str
 func build() -> void:
 	var cells := {}
 	for item: Array in load_items():
+		if RoadPosts.falls_apart(item[0], str(item[4])):
+			continue  # one instance each in the sector, so that it can fall (map_builder.gd)
 		var x := float(item[1])
 		var z := float(item[2])
 		var key := Vector2i(floori(x / CELL), floori(z / CELL))
