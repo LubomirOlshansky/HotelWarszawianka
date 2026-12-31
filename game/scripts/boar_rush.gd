@@ -399,6 +399,11 @@ static func boars_words(n: int) -> Array:
 
 # --- the run -----------------------------------------------------------------------------------
 
+## What the boars do by the Palace and that they have to go: until one round-up is banked.
+func _intro_film() -> String:
+	return "boars_intro" if int(record()["runs"]) == 0 else ""
+
+
 func _begin() -> void:
 	_show_spot(false)
 	_spot_poll = 0.0

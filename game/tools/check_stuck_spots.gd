@@ -125,7 +125,7 @@ extends SceneTree
 ## stay clear: the PT-45 spots above run the very same stretch.
 ##
 ## Prints one line per spot and `check_stuck_spots: OK`, or the failures and exit 1. ~10 s on the Mac.
-##   godot --headless --path game --fixed-fps 60 --script res://tools/check_stuck_spots.gd [-- --prebuilt --verbose]
+##   godot --headless --path game --fixed-fps 60 --script res://tools/check_stuck_spots.gd [-- --prebuilt --verbose --collide=mid2]
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Car := preload("res://scripts/car.gd")
@@ -387,6 +387,9 @@ func _next() -> bool:
 		return false
 	var s: Array = SPOTS[_i]
 	car = Car.new()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--collide="):  # another collision preset than the measured baseline (mid2: the players')
+			car.collide = StringName(a.trim_prefix("--collide="))
 	car.ground_height = map.drive_height
 	car.water_at = map.in_water
 	car.kerb_feel = map.kerb_feel
