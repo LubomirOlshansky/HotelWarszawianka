@@ -174,7 +174,7 @@ func _check_platforms(builder: MapBuilder) -> int:
 				if deck.x < 0 and not is_nan(top):
 					spots += 1
 					var foot := builder.terrain_height(p.x, p.y)
-					sunk += int(top < foot - MapBuilder.PLATFORM_HOLE)
+					sunk += int(top < foot - 0.1)
 					rests += int(absf(top - foot) < 1.5)
 				if deck.x >= 0 and not is_nan(top):
 					worst = maxf(worst, builder._deck_platform_level(deck, p) - top)

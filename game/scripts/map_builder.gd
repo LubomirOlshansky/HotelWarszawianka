@@ -13134,7 +13134,7 @@ func _platform_ground_roads(whole: Dictionary) -> Dictionary:
 	return grid
 
 
-func _platform_road_gaps(poly: PackedVector2Array, top: float, roads: Dictionary) -> Array[PackedVector2Array]:
+func _platform_road_gaps(poly: PackedVector2Array, top: float, roads: Dictionary, tilt := Vector3.ZERO) -> Array[PackedVector2Array]:
 	var box := _poly_box(poly)
 	var gaps: Array[PackedVector2Array] = []
 	var seen := {}
@@ -13158,7 +13158,8 @@ func _platform_road_gaps(poly: PackedVector2Array, top: float, roads: Dictionary
 					if not Geometry2D.is_point_in_polygon(p + side, poly) or not Geometry2D.is_point_in_polygon(p - side, poly):
 						continue
 					var y := terrain_height(p.x, p.y) + Y_ROAD
-					if y <= top and top < y + 1.0:
+					var slab := top + _tilt_level(tilt, p)
+					if y <= slab and slab < y + 1.0:
 						var u := a - dir * 0.5
 						var v := b + dir * 0.5
 						var n := side + side.normalized() * 0.15
@@ -13341,21 +13342,21 @@ func _build_platforms(st) -> void:
 				_build_deck_platform(st, a, poly, deck, roads)
 			else:
 				for part: PackedVector2Array in _plat_parts.get(k, [poly]):
-					_build_ground_platform(st, a, part, _plat_tops[k], roads)
+					_build_ground_platform(st, a, part, _plat_tops[k], roads, _plat_level(k))
 			break
 	_uv2 = Vector2.ZERO
 
 
-func _build_ground_platform(st, a: Dictionary, poly: PackedVector2Array, top: float, roads: Array) -> void:
+func _build_ground_platform(st, a: Dictionary, poly: PackedVector2Array, top: float, roads: Array,
+		level := Callable()) -> void:
 	var h := float(a["h"])
-	var ground := top - h - 0.1
 	var col := Color("#d4cfc5")
 	var rail := h >= 0.7  # a railway platform (OSM 0.9 m), not a tram or bus island
 	if rail:
 		col = PLATFORM_TILES
-	_fill(st, poly, top, col)
+	_fill(st, poly, top, col, level)
 	if a.has("tram"):
-		_tram_island(st, a, poly, top)
+		_tram_island(st, a, poly, top, level)
 	if rail:
 		_rail_platform_bands(st, poly, top)
 		if a.has("train_stop"):
@@ -13367,15 +13368,17 @@ func _build_ground_platform(st, a: Dictionary, poly: PackedVector2Array, top: fl
 		if e.length() < 0.05:
 			continue
 		var n := Vector3(e.y, 0.0, -e.x).normalized()
-		_quad(st, Vector3(p0.x, ground - 0.3, p0.y), Vector3(p1.x, ground - 0.3, p1.y),
-				Vector3(p1.x, top, p1.y), Vector3(p0.x, top, p0.y), n, col.darkened(0.12))
+		var t0: float = top + (level.call(p0) if level.is_valid() else 0.0)
+		var t1: float = top + (level.call(p1) if level.is_valid() else 0.0)
+		_quad(st, Vector3(p0.x, t0 - h - 0.4, p0.y), Vector3(p1.x, t1 - h - 0.4, p1.y),
+				Vector3(p1.x, t1, p1.y), Vector3(p0.x, t0, p0.y), n, col.darkened(0.12))
 		# Tram stops (2026-11-07): a tram island is 0.3 m now, but keeps its solid sides (PT-1: off
 		# the tracks into its side, the car slides along it instead of climbing onto the shelter).
 		if (h >= SOLID_PLATFORM or a.has("tram")) and not _by_road(p0, p1, roads):
 			var b0 := Vector3(p0.x, terrain_height(p0.x, p0.y) - 0.3, p0.y)
 			var b1 := Vector3(p1.x, terrain_height(p1.x, p1.y) - 0.3, p1.y)
-			var up := Vector3(0.0, top + 1.5 - minf(b0.y, b1.y), 0.0)
-			_solid(&"platform", [b0, b1, b1 + up, b0, b1 + up, b0 + up], {"same": true, "h": top - maxf(b0.y, b1.y) - 0.3,
+			var up := Vector3(0.0, maxf(t0, t1) + 1.5 - minf(b0.y, b1.y), 0.0)
+			_solid(&"platform", [b0, b1, b1 + up, b0, b1 + up, b0 + up], {"same": true, "h": minf(t0, t1) - maxf(b0.y, b1.y) - 0.3,
 					"kind": "tram" if a.has("tram") else ("rail" if rail else "high")})
 
 
@@ -13444,7 +13447,7 @@ func _build_deck_platform(st, a: Dictionary, poly: PackedVector2Array, deck: Vec
 		if rail.size() > 1:
 			barriers.railing_along(st, rail, 1.1, 0.0, concrete, TRAM_RAILING_COL, false, &"platform", 2.0, NAN, NAN, level, lift)
 	if a.has("tram"):
-		_tram_island(st, a, poly, lift, level)
+		_tram_island(st, a, poly, lift, level, true)
 	elif float(a["h"]) >= 0.7:
 		_rail_platform_bands(st, poly, lift, level)
 
@@ -13501,18 +13504,22 @@ const TRAM_TACTILE_COL := Color("#c9a640")
 const TRAM_RAILING_COL := Color("#22262a")
 
 
-func _tram_island(st, a: Dictionary, poly: PackedVector2Array, top: float, level := Callable()) -> void:
+func _tram_island(st, a: Dictionary, poly: PackedVector2Array, top: float, level := Callable(), on_deck := false) -> void:
 	for flat: Array in a.get("te", []):
 		var run := _pts(flat)
 		_strip(st, _inset_run(run, poly, TRAM_EDGE_BAND * 0.5), TRAM_EDGE_BAND, top + 0.006, TRAM_EDGE_COL, false, level)
 		_strip(st, _inset_run(run, poly, TRAM_TACTILE_IN + TRAM_TACTILE_W * 0.5), TRAM_TACTILE_W, top + 0.008,
 				TRAM_TACTILE_COL, false, level)
-	if level.is_valid():
+	if on_deck:
 		return  # the deck platform's open edges already have railings
 	if _marks != null and _marks.platform_railings.has(poly[0]):
 		return  # a landmark draws this island's own (ratusz_stops.gd)
 	for flat: Array in a.get("re", []):
-		barriers.railing_along(st, _inset_run(_pts(flat), poly, 0.15), 1.1, 0.0, TRAM_RAILING_COL, TRAM_RAILING_COL, false, &"platform", 2.0, top)
+		var run := _inset_run(_pts(flat), poly, 0.15)
+		if level.is_valid():
+			barriers.railing_along(st, run, 1.1, 0.0, TRAM_RAILING_COL, TRAM_RAILING_COL, false, &"platform", 2.0, NAN, NAN, level, top)
+		else:
+			barriers.railing_along(st, run, 1.1, 0.0, TRAM_RAILING_COL, TRAM_RAILING_COL, false, &"platform", 2.0, top)
 
 
 ## A run of a polygon's outline moved `d` m into the polygon (each point along its segments' mean
@@ -13543,6 +13550,7 @@ func _inset_run(run: PackedVector2Array, poly: PackedVector2Array, d: float) -> 
 @export_storage var _plat_polys: Array[PackedVector2Array] = []
 @export_storage var _plat_tops := PackedFloat32Array()
 @export_storage var _plat_decks := PackedVector2Array()
+@export_storage var _plat_tilts := PackedVector3Array()
 @export_storage var _plat_parts := {}
 @export_storage var _plat_ready := false
 
@@ -13561,7 +13569,7 @@ func platform_top(x: float, z: float, raised_only := false, group := -1) -> floa
 			inside = inside or Geometry2D.is_point_in_polygon(p, part)
 		if not inside:
 			continue
-		var top := _plat_tops[k] + (_deck_platform_level(deck, p) if deck.x >= 0 else 0.0)
+		var top := _plat_tops[k] + (_deck_platform_level(deck, p) if deck.x >= 0 else _tilt_level(_plat_tilts[k], p))
 		if is_nan(best) or top > best:
 			best = top
 	return best
@@ -13612,11 +13620,71 @@ func _platform_ground(poly: PackedVector2Array) -> float:
 	return ground
 
 
+## A street stop whose ground drops more than this (m) from end to end follows the street.
+const PLATFORM_TILT_DROP := 0.4
+
+
+## How a low stop's slab leans with its street, over `ground`: (x slope, z slope, constant), zero for a
+## level one. A flat slab over the lowest corner lay up to 1.2 m under the pavement at its other end
+## (Centrum, Trasa W-Z). The line is fitted along the platform, without the corners that fall into a hole.
+func _platform_tilt(poly: PackedVector2Array, ground: float) -> Vector3:
+	var a := 0
+	var b := 0
+	for i in poly.size():
+		for j in range(i + 1, poly.size()):
+			if poly[i].distance_squared_to(poly[j]) > poly[a].distance_squared_to(poly[b]):
+				a = i
+				b = j
+	var axis := poly[a].direction_to(poly[b])
+	var at := PackedVector2Array()  # (metres along the platform, ground)
+	for i in poly.size():
+		var p := poly[i]
+		var q := poly[(i + 1) % poly.size()]
+		var steps := maxi(1, ceili(p.distance_to(q) / 4.0))
+		for s in steps:
+			var spot := p.lerp(q, float(s) / steps)
+			at.append(Vector2((spot - poly[a]).dot(axis), terrain_height(spot.x, spot.y)))
+	var hs := []
+	for v in at:
+		hs.append(v.y)
+	hs.sort()
+	var usual: float = hs[hs.size() / 2]
+	var n := 0
+	var mean := Vector2.ZERO
+	for v in at:
+		if absf(v.y - usual) < PLATFORM_HOLE:
+			mean += v
+			n += 1
+	mean /= maxi(n, 1)
+	var run := 0.0
+	var rise := 0.0
+	for v in at:
+		if absf(v.y - usual) < PLATFORM_HOLE:
+			run += (v.x - mean.x) * (v.x - mean.x)
+			rise += (v.x - mean.x) * (v.y - mean.y)
+	var slope := rise / maxf(run, 0.001)
+	if absf(slope) * poly[a].distance_to(poly[b]) < PLATFORM_TILT_DROP or absf(slope) > 0.08:
+		return Vector3.ZERO
+	return Vector3(axis.x * slope, axis.y * slope, mean.y - ground - slope * (mean.x + poly[a].dot(axis)))
+
+
+func _tilt_level(tilt: Vector3, p: Vector2) -> float:
+	return tilt.x * p.x + tilt.y * p.y + tilt.z
+
+
+func _plat_level(k: int) -> Callable:
+	var tilt := _plat_tilts[k]
+	if tilt == Vector3.ZERO:
+		return Callable()
+	return func(p: Vector2) -> float: return _tilt_level(tilt, p)
+
+
 func _index_platforms() -> void:
 	_plat_index.clear()
 	_plat_polys.clear()
 	_plat_tops.clear()
 	_plat_decks.clear()
+	_plat_tilts.clear()
 	_plat_parts.clear()
 	# The whole map's platforms (a sector's file holds only its own, and this index is built once, by whichever
 	# sector asks first: a platform of another sector would be missing for every later one; the index keeps them all).
@@ -13631,15 +13699,17 @@ func _index_platforms() -> void:
 		var box := _poly_box(poly)
 		var k := _plat_polys.size()
 		var deck := _platform_deck(poly, a.has("tram"), ground_trams)
+		var tilt := _platform_tilt(poly, ground) if deck.x < 0 and float(a["h"]) < SOLID_PLATFORM else Vector3.ZERO
 		var top := float(a["h"]) + 0.1 + (ground if deck.x < 0 else 0.0)
 		if deck.x < 0:
 			var gaps := []
-			for gap in _platform_road_gaps(poly, top, ground_roads):
+			for gap in _platform_road_gaps(poly, top, ground_roads, tilt):
 				gaps.append([_poly_box(gap), gap])
 			if not gaps.is_empty():
 				_plat_parts[k] = _cut_out(poly, gaps)
 		_plat_polys.append(poly)
 		_plat_decks.append(Vector2(deck))
+		_plat_tilts.append(tilt)
 		_plat_tops.append(top)
 		for cz in range(floori(box.position.y / 16.0), floori(box.end.y / 16.0) + 1):
 			for cx in range(floori(box.position.x / 16.0), floori(box.end.x / 16.0) + 1):
@@ -18574,7 +18644,8 @@ func _build_neon(keep: Array, marks) -> void:
 			best = length
 			best_mid = mid
 			best_out = out
-		if best < 0.0:
+		# A folded outline's vertex mean lies in its court, outside the landmark: ask the sign's own wall too.
+		if best < 0.0 or marks.replaces(best_mid - best_out):
 			continue
 		var word := ""
 		for attempt in 4:

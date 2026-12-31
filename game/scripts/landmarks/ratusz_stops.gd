@@ -284,12 +284,19 @@ func _rs_panel_railing(poly: PackedVector2Array) -> void:
 	for i in count:
 		var u0 := lerpf(start + 2.0, end - 2.0, float(i) / count) + 0.085
 		var u1 := lerpf(start + 2.0, end - 2.0, float(i + 1) / count) - 0.085
-		var a := _rs_point(u0, _rs_edges(poly, u0).y - 0.10, _g + 0.92)
-		var b := _rs_point(u1, _rs_edges(poly, u1).y - 0.10, _g + 0.92)
+		var a := _rs_point(u0, _rs_edges(poly, u0).y - 0.10, _rs_slab(poly, u0) + 0.92)
+		var b := _rs_point(u1, _rs_edges(poly, u1).y - 0.10, _rs_slab(poly, u1) + 0.92)
 		var n := Vector3(_b.x, 0.0, _b.y)
 		_quad(a - Vector3.UP * 0.66, b - Vector3.UP * 0.66, b, a, n, PAL_ALUMINIUM)
 		_beam(a, b, 0.055, PAL_DARK_STEEL, false)
 		_beam(a - Vector3.UP * 1.15, a, 0.065, PAL_DARK_STEEL, false)
+
+
+## The slab at u: Andersa's islands lean with the street.
+func _rs_slab(poly: PackedVector2Array, u: float) -> float:
+	var p := _w(u, _rs_edges(poly, u).y - 0.4)
+	var top: float = map.platform_top(p.x, p.y)
+	return _g if is_nan(top) else top
 
 
 func _rs_bench(u: float, v: float) -> void:

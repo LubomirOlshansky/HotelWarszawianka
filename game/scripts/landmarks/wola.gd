@@ -3905,7 +3905,17 @@ func _gpxz_ground(w: float, top: float, names: Dictionary) -> void:
 
 
 ## Forecourts follow the planted Łucka islands. The interruptions are the existing access lanes.
-func _gpxz_hedge(a: Vector2, b: Vector2) -> void:
+## `trees`: metres along the row where a street tree stands; the planters stop short of its trunk.
+func _gpxz_hedge(a: Vector2, b: Vector2, trees: Array[float] = []) -> void:
+	var dir := (b - a).normalized()
+	var from := 0.0
+	for t: float in trees + [a.distance_to(b) + 0.6]:
+		if t - 0.6 - from > 1.4:
+			_gpxz_planters(a + dir * from, a + dir * (t - 0.6))
+		from = t + 0.6
+
+
+func _gpxz_planters(a: Vector2, b: Vector2) -> void:
 	var dir := (b - a).normalized()
 	var road := Vector2(dir.y, -dir.x)
 	var count := maxi(1, ceili(a.distance_to(b) / 5.0))
@@ -4026,8 +4036,8 @@ func _gpxz_build_x(x_raw: PackedVector2Array) -> void:
 			names[bays / 2] = ["MENAŻKA", "bar_mleczny"]
 			names[bays - 2] = [""]
 		_gpxz_ground(w, g_top, names)
-	_gpxz_hedge(Vector2(-2625.8, 240.7), Vector2(-2614.9, 237.7))
-	_gpxz_hedge(Vector2(-2612.6, 237.0), Vector2(-2603.5, 234.5))
+	_gpxz_hedge(Vector2(-2625.8, 240.7), Vector2(-2614.9, 237.7), [8.3])
+	_gpxz_hedge(Vector2(-2612.6, 237.0), Vector2(-2603.5, 234.5), [8.1])
 	_gpxz_bollards(Vector2(-2631.0, 236.75), Vector2(-2603.0, 228.94))
 	# Parody bank name `cyti` (white, lowercase, M_LAMP, 1.75 m tall) on a dark top-storey frieze
 	# panel at the SE corner (both Prosta south face and Wronia east face, sv_x top & 3D Tiles h315).
@@ -4094,9 +4104,9 @@ func _gpxz_build_z(z_raw: PackedVector2Array, z_top_raw: PackedVector2Array) -> 
 		elif i == north_i:
 			names[bays / 2] = [""]
 		_gpxz_ground(w, g_top, names)
-	_gpxz_hedge(Vector2(-2716.7, 266.0), Vector2(-2709.8, 264.0))
-	_gpxz_hedge(Vector2(-2707.0, 263.3), Vector2(-2698.1, 260.8))
-	_gpxz_hedge(Vector2(-2696.4, 260.3), Vector2(-2689.0, 258.3))
+	_gpxz_hedge(Vector2(-2716.7, 266.0), Vector2(-2709.8, 264.0), [2.6])
+	_gpxz_hedge(Vector2(-2707.0, 263.3), Vector2(-2698.1, 260.8), [4.8, 5.7])
+	_gpxz_hedge(Vector2(-2696.4, 260.3), Vector2(-2689.0, 258.3), [6.4])
 	_gpxz_bollards(Vector2(-2722.5, 262.0), Vector2(-2689.5, 252.95))
 	# Parapet on Z's exposed 43.9 m roof edges (clipped against Z's 53.8 m top so nothing z-fights).
 	_gpxz_parapet(ring, roof_y, top_ring)

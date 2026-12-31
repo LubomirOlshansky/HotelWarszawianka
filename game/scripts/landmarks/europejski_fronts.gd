@@ -131,7 +131,7 @@ func _ef_row(left: float, right: float, top: float, stone: Color, name := "", tr
 		var half := minf(step * 0.44, 1.78)
 		var fascia := Color("#262d32") if cloth.a == 0.0 else cloth.darkened(0.26)
 		var dress := MeasuredGroundKit.on(self)
-		dress.kit_face(face + 0.04)
+		dress.kit_face(face + 0.15)  # in front of the stone piers, which stand 0.11 proud
 		dress.kit_shop_sign(mid - half, mid + half, top - 0.84, top - 0.22, name, "box", fascia, Color("#fff3dc"), true)
 		if cloth.a > 0.0:
 			var foot := -INF

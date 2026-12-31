@@ -3,7 +3,7 @@
 - Glass vaults cover the tram stops at Ratusz-Arsenał, and the pavilion on Plac Europejski has its glowing entrance and terrace.
 - The offices on Plac Europejski have columns, shop windows, awnings and hedges at street level.
 - Tram platforms at Dworzec Gdański and Most Poniatowskiego sit on their bridges, so the streets underneath are clear.
-- The tram islands at Centrum, Rondo ONZ and Ratusz-Arsenał stand above the road again instead of under it.
+- Tram stops follow the slope of their street, so the islands at Centrum, Rondo ONZ, Ratusz-Arsenał and dozens more stand above the road from end to end.
 
 ## Backlog
 
@@ -12,7 +12,7 @@
 - fixed: platforms whose outline touches a metro stairwell sank to the stairwell's floor
 - fixed: Bar a Boo had no model and the Ratusz-Arsenał shelters were flat
 - found: short wing walls between rail cover pieces also at the Andersa viaduct's south landing (-1917, -2651) and the Jana Pawła II viaduct (-2922, -2654)
-- found: the stop on Trasa W-Z at the tunnel (platform 180) has a flat slab up to 1.2 m under its sloping pavement; not visible, its shelters stand right
+- fixed: 44 street stops with a flat slab on a sloping street lay up to 1.2 m under the pavement at one end (Centrum, Trasa W-Z, Muzeum Narodowe and others)
 - found: the garage ramp between Generation Park Z and X shows bare concrete walls and a dark mouth
 
 ## Roadmap
