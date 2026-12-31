@@ -259,8 +259,14 @@ func _site(e: int, s: float, lane := 0) -> Dictionary:
 	var b := _on_ground(finish, y)
 	var world := traffic.get_world_3d()
 	if world != null:
-		var ray := PhysicsRayQueryParameters3D.create(a + Vector3.UP * 0.55, b + Vector3.UP * 0.55, 1)
-		if not world.direct_space_state.intersect_ray(ray).is_empty():
+		# As wide as the family: a ray down the middle let the piglets brush a lamp post.
+		var box := BoxShape3D.new()
+		box.size = Vector3(WIDE * 2.0, 0.3, a.distance_to(b))
+		var ask := PhysicsShapeQueryParameters3D.new()
+		ask.shape = box
+		ask.collision_mask = 1
+		ask.transform = Transform3D(Basis.looking_at(b - a), (a + b) * 0.5 + Vector3.UP * 0.6)
+		if not world.direct_space_state.intersect_shape(ask, 1).is_empty():
 			return {}
 	return {"start": a, "finish": b, "mid": Vector3(mid.x, y, mid.y), "span": span, "wait": to_lane, "lines": lines, "verge": maxi(from, to)}
 
