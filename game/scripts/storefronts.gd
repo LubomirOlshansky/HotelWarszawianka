@@ -266,17 +266,11 @@ const VENUES := {
 	"via_beton": [["BETONIARNIA", "BISTRO"], NOWY_CREAM, 3.7],
 	"via_filar": [["KAWA", "PRZY FILARZE"], NOWO_MAGENTA, 3.7],
 	"nowy_paczki": [["PĄCZKARNIA", "TŁUSTE DNI"], NOWY_ROSE, 2.8],
-	"nowy_lody": [["LODY", "BEZ KOLEJKI"], NOWY_SKY, 2.8],
-	"nowy_ksiegarnia": [["KSIĘGARNIA", "PRZY KAWIE"], NOWY_CREAM, 2.8],
-	"nowy_antykwariat": [["ANTYKWARIAT", "MA CENĘ"], NOWY_CREAM, 2.8],
 	"nowy_butik": [["BUTIK", "ZOFIA"], NOWY_ROSE, 2.8],
-	"nowy_winiarnia": [["WINIARNIA", "POD GRUSZĄ"], NOWY_WINE, 2.8],
 	"nowy_galeria": [["GALERIA", "NIEPOJĘTA"], Color(1.0, 1.0, 1.0), 2.8],
 	"nowy_kantor": [["KANTOR", "DOBRY KURS"], Color(0.2, 1.0, 0.45), 2.8],
 	# N2 (2026-11-02): the old confectioner's near no. 35 (a parody of the famous one, no real name)
 	# and the mouths of Chmielna and Foksal.
-	"nowy_cukiernia": [["BLIKLINA", "OD 1869"], NOWY_ROSE, 2.8],
-	"nowy_chmielna": [["CHMIELNA", "KAWA TUTAJ"], NOWY_CREAM, 2.8],
 	"nowy_foksal": [["FOKSAL", "PRZY WINYLU"], NOWY_SKY, 2.8],
 	# Marszałkowska's shopfronts (street-by-street pass 4, 2026-11-02): old-fashioned trades, original names.
 	"marsz_bar": [["BAR MLECZNY", "KOTLET DNIA"], MARSZ_GREEN, 2.8],
@@ -433,17 +427,13 @@ static func zaglebie_table() -> Dictionary:
 ## eleven small shops (N2 added three) on the café street between the Palm and Karowa, alternating sides, ~60 m
 ## apart, placed from the road line (the Mac look check moves them to real doors). Like the cafés,
 ## not notebook places; same venue code, the nearest road snaps each sign to a wall in reach.
+## 2026-12-31: six of them (Nowy Świat 27 to 48) moved into those houses' own ground floors, at real
+## shop doors (data/street_fronts/nowy_swiat.json `ground_row`), so their tubes no longer hang over the names there.
 const NOWY_SWIAT := {
 	"nowy_paczki": [52.23246, 21.02019],
-	"nowy_lody": [52.23296, 21.01953],
-	"nowy_ksiegarnia": [52.23346, 21.01948],
-	"nowy_antykwariat": [52.23424, 21.01879],
-	"nowy_winiarnia": [52.23477, 21.01884],
 	"nowy_butik": [52.23585, 21.01816],
 	"nowy_galeria": [52.23622, 21.01831],
 	"nowy_kantor": [52.23707, 21.01777],
-	"nowy_cukiernia": [52.23377, 21.01911],
-	"nowy_chmielna": [52.23318, 21.01951],
 	"nowy_foksal": [52.23532, 21.01851],
 }
 ## Marszałkowska's shopfronts (F's street-by-street pass 4, 2026-11-02): eight old-fashioned trades
