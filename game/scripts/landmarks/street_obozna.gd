@@ -112,12 +112,13 @@ func _obz_courses(width: float, first: float, top: float, pitch: float, stone: C
 
 ## Same record as the profiled ground floor. The threshold is the highest street
 ## sample, while an existing raised entrance keeps its actual landing as its sill.
+## `own` is false where the opening is also a row of the house's `openings` in the set file.
 func _obz_record_opening(span: Vector2, sill: float, head: float, clear_head: float,
-		first: float, kind: String) -> void:
+		first: float, kind: String, own := true) -> void:
 	var samples: Array[float] = []
 	for u: float in [span.x, (span.x + span.y) * 0.5, span.y]:
 		samples.append(_obz_pavement(u))
-	fp_openings.append({"own": true, "site": _r2["site"], "u": span, "kind": kind, "threshold": samples.max(),
+	fp_openings.append({"own": own, "site": _r2["site"], "u": span, "kind": kind, "threshold": samples.max(),
 			"sill": sill, "head": head, "clear_head": clear_head, "first": first,
 			"face": PackedVector2Array([_o, _w(_front_w, 0.0)]), "samples": samples})
 
@@ -910,3 +911,382 @@ func _obz_cafe_canopy(y: float) -> void:
 			kit_face(0.04)
 			kit_letters("PROCES KAWOWY", span * 0.5, y - 0.055, 0.36, Color("#f6c763"), M_LAMP)
 	kit_face(0.0)
+
+
+const OBZ_TENEMENT_STONE := Color("#c6bda9")  ## Pale ashlar and render at Oboźna 11.
+const OBZ_TENEMENT_TIMBER := Color("#7a3f22")  ## Varnished doors in the day survey.
+const OBZ_TENEMENT_ROOM := Color(0.28, 0.15, 0.07)  ## Amber glass behind the shop joinery.
+const OBZ_TENEMENT_PLINTH := Color("#b4a694")  ## Warmer stone at the pavement.
+const OBZ_TENEMENT_RELIEF := 0.22
+
+
+## The profiled shell owns the plan, including the rounded corner and the metal roof.
+## Lower masonry is a second surface with reveals that stop against that closed shell.
+func _build_obz_tenement(site: Dictionary) -> void:
+	var part: Dictionary = site["parts"][0]
+	var look: Dictionary = site["look"]
+	_g = _ground_under(_pts(part["p"]))
+	var ring := _mf_outline(part, look)
+	var first := _g + float(look["ground"])
+	var floor_h := float(look["floor"])
+	var belt := first + floor_h
+	var eave := _g + float(look["rest"][0][1])
+	var iron: Color = look["accent"]
+	var sash: Color = look["frame"]
+	var trim := OBZ_TENEMENT_STONE.lightened(0.13)
+	kit_ledge_ring(ring, belt - 0.24, 0.24, OBZ_TENEMENT_STONE.darkened(0.12), 0.32)
+	kit_ledge_ring(ring, belt, 0.14, trim, 0.43)
+	kit_cornice_ring(ring, eave - 0.28, trim, 0.28, 0.52)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		var mid := a.lerp(b, 0.5)
+		var facade: Dictionary = {}
+		for row: Dictionary in look["facades"]:
+			var at: Array = row["at"]
+			if mid.distance_to(Vector2(at[0], at[1])) < 0.10:
+				facade = row
+				break
+		kit_night("flats_warm", eave - _g)
+		kit_flat(3.15, true)
+		if facade.is_empty():
+			var corner: Array = look["corners"][0]
+			if mid.distance_to(Vector2(corner[0], corner[1])) < float(corner[2]):
+				_obz_tenement_masonry(width, first, belt, [])
+			else:
+				_obz_tenement_yard(width, first, floor_h)
+			continue
+		if facade["own_face"] == "obozna":
+			_obz_tenement_roof_laps(ring, width, eave, look["roof"])
+		var cuts := _obz_tenement_ground(facade, width, first, sash, iron)
+		_obz_tenement_upper(facade, width, first, floor_h, sash, iron, cuts)
+		_obz_tenement_masonry(width, first, belt, cuts)
+
+
+## The metal roof's sheet laps end inside the coping and stop at the open court.
+func _obz_tenement_roof_laps(ring: PackedVector2Array, width: float, eave: float, metal: Color) -> void:
+	for deck: PackedVector2Array in Geometry2D.offset_polygon(ring, -0.49):
+		for i in range(1, floori(width / 1.72)):
+			var u := i * 1.72
+			var seam := _rect(u, -16.0, 0.052, 16.0)
+			for patch: PackedVector2Array in Geometry2D.intersect_polygons(deck, seam):
+				_roof_flat(patch, eave + 0.036, metal.darkened(0.13 + 0.025 * (i % 3)))
+
+
+## A warm raked plinth and staggered ashlar joints on the raised masonry face.
+## The stone and its joints stop at the reveals, including the cellar grilles.
+func _obz_tenement_masonry(width: float, first: float, belt: float, cuts: Array[Vector4]) -> void:
+	var field := _obz_paving_edge(0.0, width, OBZ_TENEMENT_RELIEF, 0.0)
+	field.append(Vector2(width, belt))
+	field.append(Vector2(0.0, belt))
+	var plinth := _obz_paving_edge(0.0, width, OBZ_TENEMENT_RELIEF, 0.0)
+	var grade_count := plinth.size()
+	for i in range(grade_count - 1, -1, -1):
+		plinth.append(plinth[i] + Vector2(0.0, 0.50))
+	var low := _g - 0.30
+	_obz_finish_around(Vector4(0.0, width, low, belt - 0.25), field, OBZ_TENEMENT_RELIEF,
+			OBZ_TENEMENT_STONE, cuts)
+	_obz_finish_around(Vector4(0.0, width, low, first), plinth, OBZ_TENEMENT_RELIEF + 0.075,
+			OBZ_TENEMENT_PLINTH, cuts)
+	var seam := OBZ_TENEMENT_RELIEF + 0.036
+	var row_bottom := first - 8 * 0.55
+	var course := 0
+	while row_bottom < belt - 0.25:
+		var row_top := minf(row_bottom + 0.55, belt - 0.25)
+		var joint := 1.88 if course % 2 else 0.94
+		while joint + 0.022 < width:
+			_obz_finish_around(Vector4(joint - 0.022, joint + 0.022, row_bottom + 0.025,
+					row_top - 0.025), field, seam, OBZ_TENEMENT_STONE.darkened(0.15), cuts)
+			joint += 1.88
+		_obz_finish_around(Vector4(0.0, width, row_top - 0.025, row_top + 0.025),
+				field, seam, OBZ_TENEMENT_STONE.darkened(0.17), cuts)
+		row_bottom += 0.55
+		course += 1
+
+
+## Lay out the recorded thresholds before adding surrounds, aprons and signs. The three
+## narrow Oboźna sashes share a level sill, and the shop doors share heads with their sidelights.
+func _obz_tenement_ground(facade: Dictionary, width: float, first: float, sash: Color, iron: Color) -> Array[Vector4]:
+	var cuts: Array[Vector4] = []
+	var rows: Array = facade["openings"]
+	var triple_sill := -INF
+	var triple := Vector2(INF, -INF)
+	for row: Dictionary in rows:
+		if row["use"] == "triple":
+			var span := _obz_opening_span(row, width)
+			triple_sill = maxf(triple_sill, _obz_threshold(span) + float(row["sill"]))
+			triple = Vector2(minf(triple.x, span.x), maxf(triple.y, span.y))
+	for row: Dictionary in rows:
+		var span := _obz_opening_span(row, width)
+		var u := (span.x + span.y) * 0.5
+		var half := (span.y - span.x) * 0.5
+		var use: String = row["use"]
+		var kind: String = row["kind"]
+		var threshold := _obz_threshold(span)
+		var sill := threshold + float(row.get("sill", 0.0))
+		if use == "corner":
+			sill += 0.042  # The corner door has its own low stone riser.
+		if use == "triple":
+			sill = triple_sill
+		var head := sill + float(row["height"])
+		if row.has("group"):
+			var group := float(row["group"]) * width
+			head = _obz_threshold(Vector2(group - 0.65, group + 0.65)) + float(row["height"])
+		head = minf(head, first - (0.09 if use == "portal" else 0.17))
+		var clear_head := head - 0.13
+		var cut_low := sill
+		var cut_high := head
+		var cut_left := span.x
+		var cut_right := span.y
+		if use in ["triple", "casement", "basement"]:
+			var wood := sash if use != "basement" else iron
+			kit_casement(u, sill + 0.08, head - sill - 0.16, half - 0.07, wood,
+					PAL_GLASS_DARK, Bars.GRID if use == "basement" else Bars.TEE, false, Color.TRANSPARENT, false)
+			if use != "triple":
+				kit_ledge(span.x - 0.07, span.y + 0.07, sill - 0.06, 0.065, OBZ_TENEMENT_STONE, 0.34)
+		elif use == "portal":
+			_obz_tenement_portal(u, sill, head, half, iron)
+			clear_head = head - half - 0.08
+			cut_low = sill - 0.06
+			cut_high = head + 0.27
+			cut_left -= 0.12
+			cut_right += 0.12
+		elif use == "carved":
+			_obz_tenement_carved_entry(u, sill, head, half, iron)
+			clear_head = head - 0.49
+		else:
+			kit_face(0.015)
+			var room := OBZ_TENEMENT_ROOM if use != "sidelight" else OBZ_TENEMENT_ROOM.darkened(0.24)
+			kit_shop_pane(u, sill, head, half, OBZ_TENEMENT_TIMBER, PAL_GLASS_DARK, room, use != "corner")
+			kit_face(0.0)
+			if use == "display":
+				for offset: float in ([-half / 3.0, half / 3.0] if half > 1.0 else [0.0]):
+					_kquad(u + offset - 0.038, u + offset + 0.038, sill + 0.08, head - 0.06, 0.182, OBZ_TENEMENT_TIMBER)
+			elif kind == "door":
+				var top := sill + 0.58
+				_kquad(span.x + 0.07, span.y - 0.07, sill + 0.05, top, 0.185, OBZ_TENEMENT_TIMBER)
+				_kquad(span.x + 0.15, span.y - 0.15, sill + 0.14, top - 0.09, 0.22, OBZ_TENEMENT_TIMBER.darkened(0.25))
+				_kquad(u + 0.19, u + 0.25, sill + 0.96, sill + 1.10, 0.22, PAL_BRONZE)
+			if use == "corner":
+				kit_ledge(span.x - 0.05, span.y + 0.05, head, 0.10, OBZ_TENEMENT_STONE, 0.34)
+				_kquad(span.x + 0.06, span.y - 0.06, head - 0.43, head - 0.07, 0.185, PAL_WHITE_STONE)
+				kit_night_pane(u, head - 0.40, head - 0.10, half - 0.09, 0.22, Color(0.49, 0.46, 0.40), false)
+		if kind == "door":
+			_obz_tenement_tread(span, sill, 0.62 if use == "corner" else 0.43)
+		if use != "portal" and use != "triple":
+			kit_face(OBZ_TENEMENT_RELIEF + 0.005)
+			kit_arch_jambs(u, half, sill, head, OBZ_TENEMENT_RELIEF - 0.023, OBZ_TENEMENT_STONE.darkened(0.19))
+			kit_face(0.0)
+		cuts.append(Vector4(cut_left, cut_right, cut_low, cut_high))
+		_obz_record_opening(span, sill, head, clear_head, first, kind, false)
+		if use == "corner":
+			fp_openings[-1]["threshold"] = sill
+		if row.has("sign"):
+			_obz_tenement_sign(u, head + 0.21, Vector2(1.09, 0.15), row["sign"], false)
+		if row.get("plate", false):
+			_obz_tenement_sign(u + width * 0.055, head - 0.45, Vector2(0.16, 0.13), "11", false)
+	if facade["own_face"] == "obozna":
+		kit_ledge(triple.x - 0.10, triple.y + 0.10, triple_sill - 0.12, 0.12, sash, 0.34)
+		_obz_tenement_apron(triple.x - 0.10, triple.y + 0.10, triple_sill - 0.12, sash)
+		var last: Dictionary = rows.back()
+		var previous: Dictionary = rows[rows.size() - 2]
+		var sign_u := width * (float(last["at"]) + float(previous["at"])) * 0.5
+		_obz_tenement_sign(sign_u, first - 0.30, Vector2(1.44, 0.25), "ANTYKI U CIOCI", true)
+		for at: float in facade["downpipes"]:
+			var u := width * at
+			var p := _w(u, 0.35)
+			var low := _obz_pavement(u) + 0.10
+			var high := first + 3.75 - 0.24
+			_beam(Vector3(p.x, low, p.y), Vector3(p.x, high, p.y), 0.105, PAL_DARK_STEEL)
+			for y: float in [low + 0.45, high - 0.55]:
+				_kbox(u - 0.077, u + 0.077, 0.20, 0.43, y - 0.04, y + 0.04, PAL_IRON)
+	return cuts
+
+
+## Solid stone treads meet both the wall and the low side of the slope.
+func _obz_tenement_tread(span: Vector2, sill: float, depth: float) -> void:
+	var low := minf(_obz_threshold(span, depth), _obz_threshold(span, 0.0))
+	low = minf(low, minf(_obz_pavement(span.x), _obz_pavement(span.y))) - 0.10
+	_kbox(span.x, span.y, 0.0, depth, low, sill, OBZ_TENEMENT_PLINTH.darkened(0.17))
+
+
+## Painted off-white below the three narrow sashes, starting at the raked plinth.
+func _obz_tenement_apron(left: float, right: float, top: float, paint: Color) -> void:
+	var edge := _obz_paving_edge(left, right, OBZ_TENEMENT_RELIEF + 0.112, 0.50)
+	kit_face(OBZ_TENEMENT_RELIEF + 0.112)
+	for i in edge.size() - 1:
+		var a := edge[i]
+		var b := edge[i + 1]
+		kit_wall_profile(a.x, b.x, Vector2(a.y, b.y), Vector2(top, top), paint)
+	kit_face(0.0)
+
+
+## The Oboźna entry retains twin leaves, a shallow fanlight and two fluted stone pilasters.
+func _obz_tenement_carved_entry(u: float, sill: float, head: float, half: float, iron: Color) -> void:
+	var spring := head - 0.43
+	_kquad(u - half, u + half, sill, spring, 0.055, OBZ_TENEMENT_TIMBER)
+	for side: float in [-1.0, 1.0]:
+		var leaf := u + side * half * 0.5
+		for y: float in [sill + 0.17, sill + 1.18]:
+			kit_proud_block(leaf - 0.40, leaf + 0.40, 0.10, y, y + 0.77, OBZ_TENEMENT_TIMBER.darkened(0.28), 1)
+			_kquad(leaf - 0.30, leaf + 0.30, y + 0.10, y + 0.64, 0.135, OBZ_TENEMENT_TIMBER.lightened(0.14))
+		_kquad(u + side * 0.12 - 0.025, u + side * 0.12 + 0.025, sill + 0.93, sill + 1.10, 0.10, PAL_BRONZE)
+	kit_segmental_panel(u, spring + 0.015, spring + 0.09, half - 0.16, 0.27, OBZ_TENEMENT_TIMBER,
+			PAL_GLASS_STEEL, 4)
+	kit_face(0.24)
+	kit_fluted_lesenes([u - half - 0.21, u + half + 0.21], sill, head - 0.015, 0.38,
+			OBZ_TENEMENT_STONE.lightened(0.12), 3, 0.09, OBZ_TENEMENT_STONE.darkened(0.21))
+	kit_ledge(u - half - 0.38, u + half + 0.38, head + 0.025, 0.12, OBZ_TENEMENT_STONE, 0.20)
+	kit_face(0.0)
+	_kquad(u - 0.023, u + 0.023, sill, spring - 0.025, 0.09, iron)
+
+
+## Karasia's arch has glazed double leaves, radiating ironwork and alternating rough keys.
+func _obz_tenement_portal(u: float, sill: float, head: float, half: float, iron: Color) -> void:
+	var spring := head - half
+	var stone := OBZ_TENEMENT_STONE
+	kit_arch_glass(u, sill, spring, half, 0.055, OBZ_TENEMENT_TIMBER)
+	kit_arch_glass(u, sill + 0.87, spring, half - 0.14, 0.091, PAL_GLASS_DARK, M_PAVILION + 0.96875)
+	kit_night_pane(u, sill + 0.89, spring, half - 0.18, 0.126, OBZ_TENEMENT_ROOM)
+	kit_face(OBZ_TENEMENT_RELIEF)
+	kit_arch_wall([u], u - half - 0.12, u + half + 0.12, spring, head + 0.27, half,
+			0.175, stone, stone.darkened(0.24), 8)
+	kit_face(0.0)
+	kit_archivolt(u, sill, spring, half, 0.20, 0.34, stone.darkened(0.08), 8)
+	kit_face(0.34)
+	kit_arch_jambs(u, half, sill, spring, 0.29, stone.darkened(0.25))
+	kit_face(0.0)
+	for side: float in [-1.0, 1.0]:
+		for i in 5:
+			var y := lerpf(sill + 0.12, spring - 0.42, i / 4.0)
+			var mid := u + side * (half + 0.15)
+			var key := 0.105 if i % 2 else 0.22
+			kit_proud_block(mid - key, mid + key, 0.40 + 0.036 * (i % 2),
+					y, y + 0.29, stone.darkened(0.045 * (i % 3)), 1)
+	for i in 9:
+		var angle := PI * (i + 0.5) / 9.0
+		var r := half + (0.31 if i % 2 == 0 else 0.22)
+		var a := Vector2(u + cos(angle - 0.145) * half, spring + sin(angle - 0.145) * half)
+		var b := Vector2(u + cos(angle + 0.145) * half, spring + sin(angle + 0.145) * half)
+		var c := Vector2(u + cos(angle + 0.13) * r, spring + sin(angle + 0.13) * r)
+		var d := Vector2(u + cos(angle - 0.13) * r, spring + sin(angle - 0.13) * r)
+		_ktri(a.x, a.y, b.x, b.y, c.x, c.y, 0.40, stone.darkened(0.04 * (i % 3)))
+		_ktri(a.x, a.y, c.x, c.y, d.x, d.y, 0.40, stone.lightened(0.045 * (i % 2)))
+		if i in [1, 2, 4, 6, 7]:
+			_kdiag(u, spring, u + cos(angle) * (half - 0.19), spring + sin(angle) * (half - 0.19), 0.026, 0.165, iron)
+	_kquad(u - half + 0.08, u + half - 0.08, spring - 0.05, spring + 0.05, 0.165, OBZ_TENEMENT_TIMBER)
+	for offset: float in [-half * 0.49, 0.0, half * 0.49]:
+		_kquad(u + offset - 0.04, u + offset + 0.04, sill, spring - 0.05, 0.165, OBZ_TENEMENT_TIMBER)
+
+
+## The profile kit has a circular oculus and rectangular fascias. These two surveyed
+## elliptical details use the same shared wall surface and lettering as the kit.
+func _obz_tenement_oval(u: float, y: float, size: Vector2, v: float, col: Color, mode := M_STONE) -> void:
+	for i in 12:
+		var a := Vector2.from_angle(TAU * i / 12.0) * size
+		var b := Vector2.from_angle(TAU * (i + 1) / 12.0) * size
+		_ktri(u, y, u + a.x, y + a.y, u + b.x, y + b.y, v, col, mode)
+
+
+func _obz_tenement_sign(u: float, y: float, size: Vector2, words: String, oval: bool) -> void:
+	var face := OBZ_TENEMENT_RELIEF + 0.12
+	var blue := OBZ_ADDRESS_BLUE.darkened(0.39 if oval else 0.11)
+	if oval:
+		_obz_tenement_oval(u, y, size, face, blue)
+	else:
+		kit_proud_block(u - size.x, u + size.x, face, y - size.y, y + size.y, blue, 1)
+	kit_face(face)
+	var h := 0.13 if words == "11" else 0.17
+	kit_letters(words, u, y - h * 0.5, h, PAL_WHITE_STONE)
+	kit_face(0.0)
+
+
+## Nine Oboźna axes and seven on Karasia. The brackets support the deep second-floor
+## slabs, with shorter balconies above and almost flat lesenes between the bays.
+func _obz_tenement_upper(facade: Dictionary, width: float, first: float, floor_h: float,
+		sash: Color, iron: Color, cuts: Array[Vector4]) -> void:
+	var columns: Array[float] = []
+	for at: float in facade["axes"]:
+		columns.append(width * at)
+	var stacks: Array = facade.get("balconies", [])
+	var corner: bool = facade["own_face"] == "corner"
+	var karasia: bool = facade["own_face"] == "karasia"
+	var stone := OBZ_TENEMENT_STONE
+	for level in 5:
+		var storey := first + level * floor_h
+		for k in columns.size():
+			var u := columns[k]
+			var half := 0.31 if corner else (0.54 if level == 4 else 0.62)
+			var balcony := corner and level == 0
+			if level in [1, 2, 3]:
+				for stack: Array in stacks:
+					balcony = balcony or (k >= int(stack[0]) and k <= int(stack[1]) if level == 1 else k == int(stack[2]))
+			var sill := storey + (0.27 if balcony else 0.83)
+			var height := (2.48 if balcony else 2.05) if level < 4 else 1.59
+			if karasia and k == 0 and level == 0:
+				var y := storey + 1.75
+				cuts.append(Vector4(u - 1.02, u + 1.02, y - 0.78, y + 0.78))
+				_obz_tenement_oval(u, y, Vector2(1.04, 0.80), 0.29, stone.lightened(0.11))
+				_obz_tenement_oval(u, y, Vector2(0.81, 0.60), 0.33, PAL_GLASS_DARK, M_GLASS)
+				_kquad(u - 0.025, u + 0.025, y - 0.58, y + 0.58, 0.37, sash)
+				continue
+			if level == 0:
+				cuts.append(Vector4(u - half - 0.09, u + half + 0.09, sill - 0.10, sill + height + 0.11))
+				kit_face(OBZ_TENEMENT_RELIEF)
+				kit_arch_jambs(u, half + 0.09, sill - 0.10, sill + height + 0.11, 0.17, stone.darkened(0.18))
+				kit_face(0.0)
+			kit_casement(u, sill, height, half, sash, PAL_GLASS_DARK, Bars.TEE, level > 1 and not balcony)
+			var end := minf(u + half + 0.14, width + 0.05)
+			var start := maxf(u - half - 0.14, -0.05)
+			if level <= 1 and not balcony:
+				kit_ledge(start, end, sill - 0.14, 0.10, stone.lightened(0.09), 0.29 if level == 0 else 0.18)
+			if level == 0 or level == 4:
+				kit_ledge(start, end, sill + height + 0.075, 0.105, stone.darkened(0.10), 0.27 if level == 0 else 0.16)
+			if level == 4:
+				_kquad(start + 0.10, end - 0.10, sill - 0.56, sill - 0.25, 0.10, stone.darkened(0.08))
+				_kquad(start + 0.17, end - 0.17, sill - 0.49, sill - 0.32, 0.135, stone.lightened(0.13))
+		if level in [1, 2, 3]:
+			for stack: Array in stacks:
+				var centre := columns[int(stack[2])]
+				var deep := level == 1
+				var left := columns[int(stack[0])] - 1.01 if deep else centre - 0.96
+				var right := columns[int(stack[1])] + 1.01 if deep else centre + 0.96
+				var y := storey + 0.22
+				var depth := 1.20 if deep else 0.83
+				kit_face(-0.04)
+				kit_balcony_run(left, right, y, Rail.PICKETS, iron, stone.darkened(0.09), depth)
+				if deep:
+					var brackets: Array[float] = [left + 0.33, right - 0.33]
+					if right - left > 4.0:
+						brackets.insert(1, (left + right) * 0.5)
+					kit_corbel_run(brackets, y - 0.18, depth - 0.06, stone.darkened(0.15))
+				kit_face(0.0)
+	if corner:
+		kit_face(-0.09)
+		kit_curved_balcony_run(width * 0.5, first + 0.21, 0.72, 0.68, iron, stone.darkened(0.08))
+		kit_face(0.0)
+	else:
+		var piers: Array[float] = []
+		for k in range(1, columns.size()):
+			piers.append((columns[k] + columns[k - 1]) * 0.5)
+		kit_proud_lesenes(piers, first + floor_h + 0.19, first + 5.0 * floor_h - 0.42,
+				0.25, 0.085, stone.lightened(0.09))
+
+
+## Court and side openings have the same floor lines and simple sashes. Omit a ground
+## sash wherever there is insufficient wall above the local pavement for its frame.
+func _obz_tenement_yard(width: float, first: float, floor_h: float) -> void:
+	if width < 2.1:
+		return
+	var bays := maxi(1, roundi(width / 3.3))
+	for k in bays:
+		var u := width * (k + 0.5) / bays
+		var threshold := _obz_threshold(Vector2(u - 0.48, u + 0.48))
+		for level in range(-1, 5):
+			var y := first + level * floor_h + 0.80
+			if y > threshold + 0.17:
+				if width >= 12.0:
+					kit_paired_panes([u], [y], 0.96, 1.42, PAL_GLASS_DARK)
+				else:
+					kit_panes([u], [y], 0.92, 1.42, PAL_GLASS_DARK)

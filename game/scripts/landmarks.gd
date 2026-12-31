@@ -4304,8 +4304,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_kp_obozna", [s])
 			"kp_sewerynow_tall":
 				_run(&"_build_kp_sewerynow_tall", [s])
-			"kopernika_block":
-				_run(&"_build_kopernika_block", [s])
 			"bonifraterska_10":
 				_id = 0
 				_run(&"_build_bonifraterska_10", [s])
