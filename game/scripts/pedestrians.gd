@@ -4,6 +4,7 @@ extends Node3D
 ## appear and vanish out of view like the traffic, walk along a footway, carry on
 ## into a footway that joins it, or turn back at a dead end.
 
+const ViewGraphics := preload("res://scripts/view_graphics.gd")
 const Models := preload("res://scripts/models.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
@@ -950,7 +951,7 @@ func _process(dt: float) -> void:
 		for n in MAX:
 			if _alive[n] == 1:
 				_walk(n, dt)
-	var busy := cam.size < 160.0 and busy_now()
+	var busy := ViewGraphics.overhead_size(cam) < 160.0 and busy_now()
 	var target := _target(busy)
 	if _filled and target > 0 and _alive_count == target:
 		_full_time += dt
@@ -1010,7 +1011,7 @@ func _target(busy: bool) -> int:
 	# Tiny people mean nothing in a wide view; fewer of them there.
 	if busy:
 		return mini(MAX, roundi(limit * BUSY_BOOST))
-	return limit if cam.size < 160.0 else int(limit * 0.5)
+	return limit if ViewGraphics.overhead_size(cam) < 160.0 else int(limit * 0.5)
 
 
 func _cull_far(centre: Vector2, right: Vector2, ahead: Vector2, half: Vector2) -> void:
@@ -1191,7 +1192,9 @@ func _try_spawn_ahead(player: Vector3, vel: Vector2, forward: Vector2, centre: V
 	var side := Vector2(-forward.y, forward.x)
 	var origin := car + side * _rng.randf_range(-AHEAD_LATERAL, AHEAD_LATERAL)
 	# Exit the padded view rectangle along the car's line, through whichever edge it meets.
-	var edge := half - Vector2.ONE * MARGIN + Vector2(cam.size * 0.06, (half.y - MARGIN) * 0.12)
+	var zoom := ViewGraphics.overhead_size(cam)
+	var width := (half.x - MARGIN) * 2.0 if zoom == 0.0 else zoom
+	var edge := half - Vector2.ONE * MARGIN + Vector2(width * 0.06, (half.y - MARGIN) * 0.12)
 	var local := origin - centre
 	var across := forward.dot(right)
 	var along := forward.dot(ahead)

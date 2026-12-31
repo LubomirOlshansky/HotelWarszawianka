@@ -94,6 +94,11 @@ func _init() -> void:
 					var count := pattern.search_all(calls).size()
 					if count != 1:
 						over.append("%s has %d call sites for %s, expected one" % [label, count, callee])
+			# Upscaling runs at display resolution. It must reuse the container's
+			# source texture with one tap and no screen copy.
+			if label == "upscale.gdshader":
+				if source.count("texture(TEXTURE,") != 1 or source.contains("hint_screen_texture") or _flow.search(source) != null:
+					over.append("upscale.gdshader must be branchless and use one viewport texture sample")
 			if not source.contains("shader_type spatial"):
 				continue
 			if f in FILM_ONLY:

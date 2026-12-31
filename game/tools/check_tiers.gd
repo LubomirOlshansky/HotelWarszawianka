@@ -60,10 +60,7 @@ const IMAGES := {
 }
 ## main.gd STYLES' lines: Sharp, Fine, Clean, Chunky.
 const LINES := [480.0, 360.0, 240.0, 170.0]
-## The only lines main.gd may set the 3D image's scale with: the exact --lines= test flag, and
-## Tiers.image_scale for Auto and every level alike (iPhone 11 slowdown, 2026-12-06).
-const ALLOWED_SCALE_LINES := ["view.stretch_shrink = maxi(1, floori(screen.y / flags.lines_override))",
-		"view.stretch_shrink = Tiers.image_scale(screen, style[\"lines\"], quality, _street_style)"]
+const ViewGraphics := preload("res://scripts/view_graphics.gd")
 ## Every iPhone id the game can meet and its screen (landscape pixels).
 const SCREENS := {
 	"iPhone10,1": Vector2i(1334, 750), "iPhone10,2": Vector2i(1920, 1080), "iPhone10,3": Vector2i(2436, 1125),
@@ -146,6 +143,8 @@ func _initialize() -> void:
 
 	_check_floor38()
 	_check_auto_budget()
+	_check_street_choices()
+	_check_street_look()
 	_check_experimental()
 	_check_overrides()
 	_check_fine_people()
@@ -284,17 +283,11 @@ func _check_auto_budget() -> void:
 		if level != c[1] or img != c[2]:
 			problems.append("Auto on %s: %s %dx%d, wanted %s %dx%d" % [c[0], Tiers.NAMES[level], img.x, img.y,
 					Tiers.NAMES[c[1]], c[2].x, c[2].y])
-	# The game itself: main.gd sets the 3D image's scale only from Tiers.image_scale (Auto and the
-	# levels alike) or the exact --lines= test flag, so no second Auto rule can draw past the budget.
+	var setters := RegEx.create_from_string("(?m)^\\s*view\\.stretch_shrink\\s*=")
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
-	var sets := 0
-	for line in main_src.split("\n"):
-		if line.contains("view.stretch_shrink =") and not line.strip_edges().begins_with("#"):
-			sets += 1
-			if not line.strip_edges() in ALLOWED_SCALE_LINES:
-				problems.append("main.gd sets the image's scale apart from Tiers.image_scale: %s" % line.strip_edges())
-	if sets == 0:
-		problems.append("main.gd: no view.stretch_shrink line found (the guard reads the wrong file?)")
+	var view_src := FileAccess.get_file_as_string("res://scripts/view_graphics.gd")
+	if setters.search(main_src) != null or setters.search_all(view_src).size() != 1:
+		problems.append("only ViewGraphics may commit the image scale")
 	var eleven := Vector2(1792, 828)
 	if Tiers.image_scale(eleven, LINES[0], Tiers.HIGH) != 2 or Tiers.image_scale(eleven, LINES[0], Tiers.ULTRA) != 2:
 		problems.append("manual levels on the iPhone 11: Wysoka x%d (wanted 2), Ultra x%d (wanted 2)" % [
@@ -305,6 +298,105 @@ func _check_auto_budget() -> void:
 			[Tiers.describe(Tiers.AUTO, Tiers.HIGH, "iPhone12,1"), "Auto→High (iPhone12,1)"]]:
 		if d[0] != d[1]:
 			problems.append("describe: \"%s\", wanted \"%s\"" % [d[0], d[1]])
+
+
+## The original hardware assessment qualifies a device. A saved or live Auto
+## demotion must still use the same scales and caps it had before the split.
+func _check_street_choices() -> void:
+	var rows := [
+		["iPhone17,2", "", "iOS", Tiers.ULTRA, Vector2i(2868, 1320),
+			Vector2i(956, 440), Vector2i(717, 330), Vector2i(1434, 660), Vector2i(956, 440)],
+		["iPhone12,1", "", "iOS", Tiers.HIGH, Vector2i(1792, 828),
+			Vector2i(896, 414), Vector2i(597, 276), Vector2i(896, 414), Vector2i(896, 414)],
+		["SM-A566B", "Xclipse 540", "Android", Tiers.HIGH, Vector2i(2340, 1080),
+			Vector2i(780, 360), Vector2i(585, 270), Vector2i(1170, 540), Vector2i(780, 360)],
+		["Nothing Phone 1", "Adreno (TM) 642L", "Android", Tiers.LOW, Vector2i(2400, 1080),
+			Vector2i(600, 270), Vector2i(600, 270), Vector2i(800, 360), Vector2i(800, 360)],
+		["old Mali", "Mali-G52", "Android", Tiers.LOW, Vector2i(1600, 720),
+			Vector2i(533, 240), Vector2i(533, 240), Vector2i(800, 360), Vector2i(800, 360)],
+	]
+	var perspective := Camera3D.PROJECTION_PERSPECTIVE
+	for row: Array in rows:
+		var base := Tiers.for_device(row[0], row[1], row[2])
+		var strong := Tiers.strong_device(base, row[2], false)
+		if base != row[3]:
+			problems.append("%s started Auto at %s" % [row[0], Tiers.name_of(base)])
+		for level: int in [Tiers.LOW, Tiers.MEDIUM]:
+			for manual: bool in [true, false]:
+				var choice := level if manual else Tiers.AUTO
+				var enhanced := Tiers.enhanced_street(level, choice, strong, false)
+				var screen: Vector2i = row[4]
+				var profile := ViewGraphics.resolve(level, false, strong, ViewGraphics.View.BEHIND,
+						perspective, Vector2(screen), 480.0, 0.5, 0, choice)
+				var image := screen / profile.scale
+				var target: Vector2i = row[5 + level * 2 + int(not manual)]
+				var cap := Tiers.frame_cap(level, 60, enhanced, -1, false)
+				var want_cap := 30 if level == Tiers.LOW and (not manual or row[3] < Tiers.HIGH) else 60
+				if image != target or cap != want_cap or Tiers.frame_cap(level, 30, enhanced, -1, false) != 30:
+					problems.append("%s %s at %s gave %s/%d, expected %s/%d" % [
+							row[0], "manual" if manual else "Auto", Tiers.name_of(level), image, cap, target, want_cap])
+	var fallback := ViewGraphics.resolve(Tiers.LOW, false, true, ViewGraphics.View.BEHIND,
+			perspective, Vector2(2868, 1320), 480.0, 0.5, 0, Tiers.LOW, true)
+	if fallback.enhanced or fallback.scale != 4:
+		problems.append("the session fallback left the enhanced Low image in place")
+	if not Tiers.strong_device(Tiers.LOW, "Linux", false) or not Tiers.strong_device(Tiers.LOW, "iOS", true):
+		problems.append("desktop and Mac mode must qualify independently of the base")
+	if Tiers.enhanced_street(Tiers.LOW, Tiers.LOW, true, true):
+		problems.append("Blocks must keep the original scale and cap")
+
+	var screen := Vector2(2868, 1320)
+	var mode := ViewGraphics.View.INSIDE
+	Tiers.overrides = Tiers.parse_overrides("budget=0.26,step=1,cap=30")
+	var pinned := ViewGraphics.resolve(Tiers.MEDIUM, false, true, mode, perspective, screen, 480.0, 0.5, 0, Tiers.MEDIUM)
+	if pinned.scale != 4 or Tiers.frame_cap(Tiers.LOW, 60, true, -1, false) != 30:
+		problems.append("the enhanced tier lost explicit budget, step or cap overrides")
+	Tiers.overrides = Tiers.parse_overrides("lens_budget=0.26")
+	if Tiers.image_scale(screen, 480.0, Tiers.LOW, true, true) != 4:
+		problems.append("the enhanced street budget replaced an explicit lens_budget")
+	Tiers.overrides = Tiers.parse_overrides("step=1")
+	if Tiers.image_scale(screen, 480.0, Tiers.MEDIUM, true, true) != 3:
+		problems.append("enhanced Medium replaced an explicit step")
+	Tiers.overrides = Tiers.parse_overrides("scale=5")
+	Tiers.full_image = true
+	if Tiers.image_scale(screen, 480.0, Tiers.LOW, true, true) != 5:
+		problems.append("Full took precedence over an explicit scale")
+	if ViewGraphics.resolve(Tiers.LOW, false, true, mode, perspective, screen, 480.0, 0.5, 440, Tiers.LOW).scale != 3:
+		problems.append("--lines no longer pins the scale")
+	Tiers.overrides = {}
+	if Tiers.image_scale(screen, 480.0, Tiers.LOW, true, true) != 1:
+		problems.append("Full still follows a budget in the enhanced street profile")
+	Tiers.full_image = false
+	if Tiers.frame_cap(Tiers.LOW, 60, true, 25, false) != 25 or Tiers.frame_cap(Tiers.LOW, 60, true, 25, true) != 0:
+		problems.append("--fps or an uncapped benchmark lost precedence")
+
+
+## Projection owns the look. The two street views can diverge without adding a
+## new interpretation of tier defaults elsewhere in the game.
+func _check_street_look() -> void:
+	var screen := Vector2(2868, 1320)
+	var filters := [1, 1, 2, 2, 2]
+	var outlines := [0.30, 0.32, 0.35, 0.35, 0.35]
+	for q in Tiers.QUALITY.size():
+		for mode: ViewGraphics.View in [ViewGraphics.View.BEHIND, ViewGraphics.View.INSIDE]:
+			var lens := ViewGraphics.resolve(q, false, false, mode, Camera3D.PROJECTION_PERSPECTIVE, screen, 480.0, 0.5)
+			var classic := ViewGraphics.resolve(q, false, true, mode, Camera3D.PROJECTION_ORTHOGONAL, screen, 480.0, 0.5, 0, q)
+			if lens.view != mode or lens.upscale != filters[q] or not is_equal_approx(lens.outline, outlines[q]) \
+					or lens.lens_weather != (q == Tiers.LOW) or lens.benches != (40.0 if q == Tiers.LOW else 0.0) \
+					or lens.fine_visibility != ViewGraphics.Fine.SHOW:
+				problems.append("%s lost the street look for %s" % [Tiers.name_of(q), ViewGraphics.View.keys()[mode]])
+			if classic.scale != Tiers.image_scale(screen, 480.0, q) or classic.upscale != ViewGraphics.Filter.NEAREST \
+					or classic.outline != 0.5 or classic.lens_weather or classic.benches != 0.0 or classic.fine_visibility != ViewGraphics.Fine.BY_ZOOM:
+				problems.append("%s did not restore the Classic profile" % Tiers.name_of(q))
+	var blocks := ViewGraphics.resolve(Tiers.LOW, true, true, ViewGraphics.View.BEHIND,
+			Camera3D.PROJECTION_PERSPECTIVE, screen, 480.0, 0.5)
+	if blocks.scale != 6 or blocks.upscale != ViewGraphics.Filter.NEAREST or blocks.outline != 0.35 or blocks.benches != 25.0:
+		problems.append("Blocks lost its own scale, upscale, outline or bench reach")
+	Tiers.overrides = Tiers.parse_overrides("lens_upscale=2,lens_outline=0.25")
+	var overridden := ViewGraphics.resolve(Tiers.LOW, true, false, ViewGraphics.View.INSIDE,
+			Camera3D.PROJECTION_PERSPECTIVE, screen, 480.0, 0.5)
+	if overridden.upscale != ViewGraphics.Filter.SHARP_BILINEAR or overridden.outline != 0.125:
+		problems.append("lens overrides did not take precedence on Blocks")
+	Tiers.overrides = {}
 
 
 ## F 2026-11-10: Experimental is opt-in (Auto never picks it, on any model id or screen), draws the
@@ -783,8 +875,8 @@ func _zeros(n: int) -> PackedByteArray:
 	return out
 
 
-## The Blocks level (F 2026-12-25): who gets it, that it is Low underneath and lighter than Low on every number
-## it changes, and that a crowd's empty slots are not drawn (instance_buffers.gd `living`).
+## Blocks is Low underneath and reduces its rendering budgets. Its outline is
+## a style setting, and is checked with the other view defaults above.
 func _check_blocks() -> void:
 	var old_platform := Tiers.blocks_platform_override
 	Tiers.blocks_platform_override = "Android"
@@ -807,7 +899,7 @@ func _check_blocks() -> void:
 	var people := Tiers.people(Tiers.LOW)
 	Tiers.blocks = true
 	for k: String in low:
-		if low[k] != null and float(Tiers.value(Tiers.LOW, k)) > float(low[k]):
+		if k != "lens_outline" and low[k] != null and float(Tiers.value(Tiers.LOW, k)) > float(low[k]):
 			problems.append("blocks: %s is %s, Low has %s" % [k, Tiers.value(Tiers.LOW, k), low[k]])
 	if Tiers.drawn(Tiers.BLOCKS, Tiers.HIGH) != Tiers.LOW or Tiers.people(Tiers.LOW) >= people or Tiers.name_of(Tiers.LOW) != "Blocks":
 		problems.append("blocks: not Low with less on it")
