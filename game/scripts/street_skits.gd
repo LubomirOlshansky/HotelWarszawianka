@@ -79,6 +79,9 @@ static func valid(row: Dictionary) -> bool:
 		return false
 	if float(row.get("span", 0)) <= 0 or float(row.get("depth", 0)) <= 0 or float(row.get("height", 0)) <= 0:
 		return false
+	var overhang := float(row.get("roof_overhang", 0.0))
+	if overhang < 0.0 or overhang > 0.5:
+		return false
 	if not Props.SETS.has(row.get("things")) or String(row.get("family", "")).is_empty():
 		return false
 	var hours: Array = row.get("hours", [])
@@ -215,10 +218,16 @@ func mirror(kind: String) -> bool:
 	return _streams[kind].randi_range(0, 1) == 1
 
 
-## Cars and clips share the same axes, including on the left kerb.
-static func axes(lay: Dictionary, mirrored: bool) -> Basis:
-	var along: Vector2 = -lay["along"] if mirrored else lay["along"]
+## End-on layouts keep the driving axis. Their mirror reflects across the centre
+## of the verified strip, so a prop facing upstream keeps facing the approach.
+static func axes(lay: Dictionary, mirrored: bool, end_on := false) -> Basis:
+	var along: Vector2 = lay["along"]
 	var across: Vector2 = -lay["out"]
+	if mirrored:
+		if end_on:
+			across = -across
+		else:
+			along = -along
 	return Basis(Vector3(along.x, 0.0, along.y), Vector3.UP, Vector3(across.x, 0.0, across.y))
 
 
@@ -238,7 +247,7 @@ static func hidden(lay: Dictionary, cam: Camera3D, map: Node3D) -> bool:
 	var ground: float = map.ground_height(mid.x, mid.y)
 	var centre := Vector3(mid.x, ground, mid.y)
 	var span := room_size.x * 0.5
-	var depth := room_size.y * 0.5
+	var depth := room_size.y * 0.5 + float(lay.get("roof_overhang", 0.0))
 	var top := float(lay["height"])
 	const BELOW := 0.35
 	var box_middle := centre + Vector3.UP * (top - BELOW) * 0.5
@@ -266,7 +275,7 @@ func acquire(kind: String, index: int, lay: Dictionary, mirrored: bool, pool: No
 		e: int, lane: int, height: Callable) -> Array:
 	var base := entry(kind)
 	var end: Dictionary = base["endings"][index]
-	var basis := axes(lay, mirrored)
+	var basis := axes(lay, mirrored, bool(base.get("end_on", false)))
 	var mid: Vector2 = lay["mid"]
 	var drivers := []
 	for row: Dictionary in base["cars"]:
@@ -298,7 +307,7 @@ func acquire(kind: String, index: int, lay: Dictionary, mirrored: bool, pool: No
 func bind(kind: String, index: int, lay: Dictionary, mirrored: bool, height: Callable, drivers: Array) -> void:
 	cast = _variants[kind][index]
 	ending = entry(kind)["endings"][index]
-	_car_axes = axes(lay, mirrored)
+	_car_axes = axes(lay, mirrored, bool(cast.spec.get("end_on", false)))
 	cast.bind(lay["mid"], Vector2(_car_axes.x.x, _car_axes.x.z), height, Vector2(_car_axes.z.x, _car_axes.z.z))
 	cast.wake()
 	_car_starts.resize(drivers.size())

@@ -179,31 +179,52 @@ static func boxes(id: String) -> Array:
 	return []
 
 
-## Roof toppers share the same base and fit the stock hatch. The bag is also a taped carton when stacked.
+## Upright silhouettes with a finished face towards the car. The thin base stays on the roof.
 static func _food_boxes(id: String) -> Array:
 	match id:
 		"pizza":
-			return [[Vector3(0, 0.14, 0), Vector3(1.7, 0.28, 0.54), "#c58238"],
-				[Vector3(0, 0.37, -0.03), Vector3(1.36, 0.28, 0.47), "#ffd24e"],
-				[Vector3(0, 0.63, -0.03), Vector3(0.91, 0.29, 0.41), "#ffd24e"],
-				[Vector3(0, 0.87, -0.03), Vector3(0.44, 0.26, 0.38), "#ffd24e"],
-				[Vector3(-0.42, 0.36, -0.28), Vector3(0.25, 0.2, 0.07), "#d94830"],
-				[Vector3(0.37, 0.45, -0.28), Vector3(0.23, 0.23, 0.07), "#d94830"],
-				[Vector3(-0.05, 0.75, -0.25), Vector3(0.21, 0.18, 0.06), "#d94830"]]
+			var rows := [[Vector3(0, .075, 0), Vector3(.62, .15, .38), "#d99348"]]
+			# A stepped round crust. The cheese and toppings sit on its approaching face.
+			var widths := [0.92, 1.48, 1.84, 2.06, 2.12, 2.06, 1.84, 1.48, 0.92]
+			for i in widths.size():
+				var y := 0.2 + i * 0.21
+				rows.append([Vector3(0, y, 0), Vector3(widths[i], .21, .16), "#e7a347"])
+				var face := float(widths[i]) - (0.27 if i in [0, 8] else 0.17)
+				rows.append([Vector3(0, y, -.09), Vector3(face, .21, .04),
+						"#f44e2c" if i in [0, 8] else "#ffdb55"])
+			for p: Vector2 in [Vector2(-.49, .75), Vector2(.51, .83), Vector2(-.35, 1.41),
+					Vector2(.36, 1.58), Vector2(.02, 1.08)]:
+				rows.append([Vector3(p.x, p.y, -.127), Vector3(.30, .40, .044), "#ce352a"])
+				rows.append([Vector3(p.x, p.y, -.128), Vector3(.40, .30, .047), "#ce352a"])
+				rows.append([Vector3(p.x + .043, p.y + .05, -.153), Vector3(.065, .068, .018), "#fff3d5"])
+			for p: Vector2 in [Vector2(-.69, 1.08), Vector2(.02, 1.72), Vector2(.22, .57)]:
+				rows.append([Vector3(p.x, p.y, -.123), Vector3(.18, .13, .032), "#fff7de"])
+			return rows
 		"kebab":
-			return [[Vector3(0, 0.27, 0), Vector3(1.42, 0.54, 0.58), "#e6c185"],
-				[Vector3(-0.32, 0.56, 0), Vector3(1.06, 0.2, 0.65), "#f3d49b"],
-				[Vector3(0.35, 0.59, 0), Vector3(0.86, 0.22, 0.61), "#75a643"],
-				[Vector3(0.46, 0.75, 0), Vector3(0.78, 0.16, 0.55), "#9a5638"],
-				[Vector3(0.57, 0.89, -0.04), Vector3(0.42, 0.18, 0.37), "#e6513a"],
-				[Vector3(-0.34, 0.28, 0.02), Vector3(0.82, 0.56, 0.65), "#fff4df"]]
+			return [[Vector3(0, .08, 0), Vector3(.48, .16, .37), "#b8c5cc"],
+				[Vector3(0, .37, 0), Vector3(.61, .57, .43), "#d2dee1"],
+				[Vector3(0, .85, 0), Vector3(.82, .56, .48), "#e1e8e5"],
+				[Vector3(0, 1.30, .015), Vector3(1.01, .48, .52), "#e6bb79"],
+				[Vector3(-.29, 1.51, -.10), Vector3(.42, .58, .36), "#f4cf92"],
+				[Vector3(.34, 1.52, -.07), Vector3(.37, .59, .39), "#fad89f"],
+				[Vector3(.02, 1.70, -.012), Vector3(.71, .47, .43), "#864632"],
+				[Vector3(.01, 1.90, -.12), Vector3(.90, .31, .40), "#83bc43"],
+				[Vector3(-.28, 2.05, -.04), Vector3(.38, .19, .31), "#53a747"],
+				[Vector3(.30, 2.09, -.05), Vector3(.36, .22, .30), "#f35b3c"],
+				[Vector3(-.12, 1.84, -.341), Vector3(.11, .58, .045), "#fff5db"],
+				[Vector3(.14, 1.88, -.342), Vector3(.12, .37, .05), "#fff5db"],
+				[Vector3(.13, 1.71, -.335), Vector3(.32, .12, .06), "#ad6b44"]]
 		"pierog":
-			var rows := [[Vector3(0, 0.18, 0), Vector3(1.7, 0.36, 0.59), "#c4854c"],
-				[Vector3(0, 0.38, 0), Vector3(1.48, 0.4, 0.67), "#f2c785"],
-				[Vector3(0, 0.66, 0), Vector3(1.12, 0.4, 0.66), "#f5d398"],
-				[Vector3(0, 0.88, 0), Vector3(0.66, 0.24, 0.54), "#ffe6b1"]]
-			for x: float in [-0.64, -0.32, 0.0, 0.32, 0.64]:
-				rows.append([Vector3(x, 0.12, -0.32), Vector3(0.14, 0.2, 0.1), "#ffe6b1"])
+			var rows := [[Vector3(0, .2, 0), Vector3(.57, .40, .39), "#d38c44"],
+				[Vector3(0, .54, 0), Vector3(2.02, .30, .52), "#e2a969"],
+				[Vector3(0, .82, 0), Vector3(1.91, .46, .54), "#f4c780"],
+				[Vector3(0, 1.10, .015), Vector3(1.65, .40, .55), "#ffdb9f"],
+				[Vector3(0, 1.35, .019), Vector3(1.27, .34, .54), "#ffde9f"],
+				[Vector3(0, 1.53, .028), Vector3(.75, .26, .50), "#ffe4b5"]]
+			for j in 9:
+				var x := (j - 4) * .212
+				var y := .51 + absf(x) * .26
+				rows.append([Vector3(x, y, -.275), Vector3(.185, .17, .12), "#fff0c6"])
 			return rows
 	return [[Vector3(0, 0.35, 0), Vector3(0.7, 0.7, 0.49), ""],
 			[Vector3(0, 0.39, 0), Vector3(0.72, 0.13, 0.51), "#eee5cc"]]
@@ -224,7 +245,7 @@ static func _market_boxes(id: String) -> Array:
 	match id:
 		"locker":
 			var rows := [[Vector3(0, 1.05, 0), Vector3(2.2, 2.1, 0.76), "#36784d"],
-				[Vector3(0, 0.92, -0.38), Vector3(2.03, 1.54, 0.008), "#222e29"]]
+				[Vector3(0, 0.92, -0.38), Vector3(2.03, 1.54, 0.008), "#25343b"]]
 			for x: float in [-0.75, -0.25, 0.25, 0.75]:
 				for y: float in [0.43, 0.92, 1.41]:
 					rows.append([Vector3(x + 0.13, y, -0.39), Vector3(0.06, 0.11, 0.015), "#c8ac56"])

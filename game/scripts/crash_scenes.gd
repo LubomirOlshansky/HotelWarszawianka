@@ -1456,7 +1456,9 @@ func _pavement_spot(kind: String, from: Vector2, heading: Vector2, near: bool, a
 		mirror = skits.mirror(kind)
 		left_first = skits.mirror(kind)
 		accept = func(lay: Dictionary) -> bool:
-			lay["height"] = Skits.entry(kind)["height"]
+			var spec := Skits.entry(kind)
+			lay["height"] = spec["height"]
+			lay["roof_overhang"] = spec.get("roof_overhang", 0.0)
 			return _skit_off_entrances(lay) and (near or _hidden(lay))
 	var started := Time.get_ticks_usec()
 	var first := _skit_search_at if is_skit and use_ahead else 0
@@ -1487,7 +1489,7 @@ func _skit_off_entrances(lay: Dictionary) -> bool:
 	if not entrance_near.is_valid():
 		return true
 	var room: Vector2 = lay["skit_room"]
-	return not bool(entrance_near.call(lay["mid"], ENTRANCE_CLEAR + room.length() * 0.5))
+	return not bool(entrance_near.call(lay["mid"], ENTRANCE_CLEAR + room.length() * 0.5 + float(lay.get("roof_overhang", 0.0))))
 
 
 func _spot_free(spot: Dictionary) -> bool:

@@ -14,7 +14,8 @@ extends Node3D
 ## "after" and "leave" (a goodbye, played once like the act; none: the loop), each a list of keys
 ##   [second, along, across, turn, pose, up, lean]
 ## in metres and degrees: across grows towards the road; a turn of 0 faces the road, 90 along the street; a pose is
-## one of scene_props.gd POSES or "gone"; up is over the ground; a lean above 0 goes back. A clip starts from
+## one of scene_props.gd POSES or "gone"; up is over the ground; a lean above 0 goes back, or rolls
+## around the forward axis if the member has "roll". A clip starts from
 ## wherever its member is, so a surprise can start at any moment.
 
 const Models := preload("res://scripts/models.gd")
@@ -74,6 +75,7 @@ var _slot := PackedInt32Array()
 var _size := PackedFloat32Array()
 var _held := PackedInt32Array()
 var _fall := PackedByteArray()
+var _roll := PackedByteArray()
 var _tr := PackedFloat32Array()
 var _escape: Array[PackedVector2Array] = []
 ## Where each one is drawn now: [position, turn, pose, up, lean].
@@ -128,6 +130,7 @@ func setup(entry: Dictionary, height := Callable()) -> void:
 		_mount.append(Vector3(mount[0], mount[1], mount[2]))
 		_held.append(int(_ids[row["held"]]) if row.has("held") else -1)
 		_fall.append(int(row.get("fall", false)))
+		_roll.append(int(row.get("roll", false)))
 		_tr.append(float(row.get("trousers", 0.1)))
 		var out := PackedVector2Array()
 		for p: Array in row.get("escape", []):
@@ -439,7 +442,7 @@ func _put(i: int, to: Vector3, turn: float, pose_now: int, up: float, lean: floa
 	_pose[i] = pose_now
 	_up[i] = up
 	_lean[i] = lean
-	var bas := Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, lean)
+	var bas := Basis(Vector3.UP, turn) * Basis(Vector3.BACK if _roll[i] else Vector3.RIGHT, lean)
 	if pose_now == GONE:
 		bas = Basis.from_scale(Vector3.ZERO)
 	var foot := to + Vector3.UP * up

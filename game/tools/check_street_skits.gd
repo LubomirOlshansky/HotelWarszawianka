@@ -1,6 +1,6 @@
 extends SceneTree
 ## Exercise the authored cast and the crash owner's ordinary placement and cleanup paths.
-## Use both kerbs and mirrors, and inspect the visible boxes throughout each clip and dodge.
+## Use both kerbs and mirrors. Check the approach sightline, then the swept boxes through the clips and dodges.
 ## godot --headless --path game --quit-after 4200 --fixed-fps 60 --script res://tools/check_street_skits.gd -- --nosave
 
 const Skits := preload("res://scripts/street_skits.gd")
@@ -25,12 +25,13 @@ var _bind_times := PackedInt32Array()
 var _activate_times := PackedInt32Array()
 var _model_bounds := {}
 var _person_points := {}
+var _prop_points := {}
 var _map := Fakes.FlatMap.new()
 var _cam := Camera3D.new()
 var _traffic := Traffic.new()
 var _crashes := Crashes.new()
 var _graph: LaneGraph
-var _player := [Vector3(359, 0, 0), 36.0, false]
+var _player := [Vector3(358, 0, 0), 36.0, false]
 
 
 func _initialize() -> void:
@@ -162,13 +163,16 @@ func _check_cast(kind: String, spec: Dictionary) -> void:
 			for mirror: bool in [false, true]:
 				var lay := _strip(kind, 400.0, left)
 				_expect(_crashes.pavement.is_free(lay), kind + " does not fit the surveyed kerb")
-				var basis := Skits.axes(lay, mirror)
-				_expect(Vector2(basis.z.x, basis.z.z).dot(lay["out"]) < -0.99, "across points into the wall")
-				_expect(Vector2(basis.x.x, basis.x.z).dot(lay["along"]) * (-1.0 if mirror else 1.0) > 0.99,
-						"mirror changes the axis towards the road")
+				var end_on := bool(spec.get("end_on", false))
+				var basis := Skits.axes(lay, mirror, end_on)
+				var across_sign := 1.0 if mirror and end_on else -1.0
+				var along_sign := -1.0 if mirror and not end_on else 1.0
+				_expect(Vector2(basis.z.x, basis.z.z).dot(lay["out"]) * across_sign > .99, "wrong kerb axis")
+				_expect(Vector2(basis.x.x, basis.x.z).dot(lay["along"]) * along_sign > .99, "wrong driving axis")
 				var drivers := skits.acquire(kind, i, lay, mirror, _traffic, 0, 0, _map.ground_height)
 				_expect(drivers.size() == spec["cars"].size(), kind + " acquire cast cars")
 				skits.bind(kind, i, lay, mirror, _map.ground_height, drivers)
+				_check_approach(skits.cast, lay)
 				_expect(skits.cast._people.multimesh.mesh.get_surface_count() == 1 						and skits.cast._things.multimesh.mesh.get_surface_count() == 1, kind + " batches")
 				for phase in [Cast.Clip.LOOP, Cast.Clip.ACT]:
 					if phase == Cast.Clip.ACT:
@@ -226,21 +230,68 @@ func _check_cast(kind: String, spec: Dictionary) -> void:
 				kind + " leaked nodes, poses or collision")
 
 
+## Inspect the transforms that reach the two batches. The backing face of a worn bag
+## is local +Z, while roof signs and locker doors are local -Z.
+func _check_approach(cast: Cast, lay: Dictionary) -> void:
+	var kind: String = cast.spec["id"]
+	var names: Array = ["roof"] if kind in ["pizza_car", "kebab_car", "pierog_car"] else []
+	if kind == "locker":
+		names = ["wall"]
+	elif kind == "three_couriers":
+		names = ["bag_1", "bag_2", "bag_3"]
+	if names.is_empty():
+		return
+	var along: Vector2 = lay["along"]
+	var out: Vector2 = lay["out"]
+	var start: Vector2 = lay["mid"] - along * 20.0 - out * (Pavement.STRIP * .5 + 1.625)
+	var eye := Vector3(start.x, 6.5, start.y)
+	var driving := Vector3(along.x, 0, along.y)
+	var members: Array = cast.spec["cast"]
+	var people := []
+	for i in members.size():
+		if cast._is_person[i] != 0:
+			people.append([_bounds("person", cast._pose[i]), _draw_transform(cast, i).affine_inverse()])
+	for name: String in names:
+		var i: int = cast._ids[name]
+		var pose := _draw_transform(cast, i)
+		var rear := kind == "three_couriers"
+		var normal := pose.basis.z.normalized() * (1.0 if rear else -1.0)
+		_expect(normal.dot(-driving) > .98, "%s/%s faces away from the approach" % [kind, name])
+		# Check points on the real panels and toppings. Empty corners of a round
+		# pizza's enclosing rectangle are allowed to have somebody behind them.
+		for part: Array in Props.boxes(members[i]["thing"]):
+			var centre: Vector3 = part[0]
+			var half: Vector3 = part[1] * .5
+			for u: float in [-.8, 0.0, .8]:
+				for v: float in [-.8, 0.0, .8]:
+					var p := pose * (centre + Vector3(u * half.x, v * half.y, half.z if rear else -half.z))
+					for person: Array in people:
+						var bounds: AABB = person[0]
+						var inverse: Transform3D = person[1]
+						_expect(bounds.intersects_segment(inverse * eye, inverse * p) == null,
+								"%s/%s is covered from 20 m on the driving approach" % [kind, name])
+
+
+func _draw_transform(cast: Cast, i: int) -> Transform3D:
+	var buf := cast._people_buf if cast._is_person[i] != 0 else cast._things_buf
+	var b := cast._slot[i] * 16
+	return Transform3D(Basis(Vector3(buf[b], buf[b+4], buf[b+8]), Vector3(buf[b+1], buf[b+5], buf[b+9]),
+			Vector3(buf[b+2], buf[b+6], buf[b+10])), Vector3(buf[b+3], buf[b+7], buf[b+11]))
+
+
 func _swept(cast: Cast, lay: Dictionary, drivers: Array) -> void:
 	var members: Array = cast.spec["cast"]
 	for i in members.size():
 		var row: Dictionary = members[i]
 		var person := not row.has("thing")
-		var buf := cast._people_buf if person else cast._things_buf
-		var b := cast._slot[i] * 16
-		var from := Transform3D(Basis(Vector3(buf[b], buf[b+4], buf[b+8]), Vector3(buf[b+1], buf[b+5], buf[b+9]),
-				Vector3(buf[b+2], buf[b+6], buf[b+10])), Vector3(buf[b+3], buf[b+7], buf[b+11]))
+		var from := _draw_transform(cast, i)
 		if from.basis.x.length_squared() < .001:
 			continue
 		var id: String = row.get("thing", "person")
 		var bounds := _bounds(id, int(cast._pose[i]))
-		_box(cast.spec["id"], row["id"], bounds, from, lay,
-				_person_points[clampi(int(cast._pose[i]), 0, 3)] if person else PackedVector3Array())
+		var roof_extra := float(cast.spec.get("roof_overhang", 0.0)) if row["id"] == "roof" else 0.0
+		var points: PackedVector3Array = _person_points[clampi(int(cast._pose[i]), 0, 3)] if person else _prop_points[id]
+		_box(cast.spec["id"], row["id"], bounds, from, lay, points, roof_extra)
 	if cast._body != null:
 		var box: BoxShape3D = cast._body.get_child(0).shape
 		_box(cast.spec["id"], "solid", AABB(-box.size * .5, box.size), cast._body.transform, lay)
@@ -266,21 +317,25 @@ func _bounds(id: String, pose: int) -> AABB:
 			for v: Vector3 in shape.pos:
 				b = b.expand(v)
 		else:
+			var points := PackedVector3Array()
 			for box: Array in Props.boxes(id):
 				var part := AABB(box[0] - box[1] * .5, box[1])
 				b = b.merge(part) if b.has_volume() else part
+				for corner in 8:
+					points.append(part.get_endpoint(corner))
+			_prop_points[id] = points
 		_model_bounds[key] = b
 	return _model_bounds[key]
 
 
 func _box(kind: String, id: String, bounds: AABB, from: Transform3D, lay: Dictionary,
-		points := PackedVector3Array()) -> void:
+		points := PackedVector3Array(), roof_extra := 0.0) -> void:
 	for i in 8:
-		if _outside(from * bounds.get_endpoint(i), lay):
+		if _outside(from * bounds.get_endpoint(i), lay, roof_extra):
 			if not points.is_empty():
 				# A rotated bounding box can stick out where there is no arm or leg.
 				for point: Vector3 in points:
-					if _outside(from * point, lay):
+					if _outside(from * point, lay, roof_extra):
 						_overhang(kind, id, from * point, lay)
 						return
 			else:
@@ -288,11 +343,12 @@ func _box(kind: String, id: String, bounds: AABB, from: Transform3D, lay: Dictio
 			return
 
 
-func _outside(p: Vector3, lay: Dictionary) -> bool:
+func _outside(p: Vector3, lay: Dictionary, roof_extra: float) -> bool:
 	var room: Vector2 = lay["skit_room"]
 	var middle: Vector2 = lay["mid"]
 	var rel := Vector2(p.x, p.z) - middle
-	return absf(rel.dot(lay["along"])) > room.x * .5 - .04 or absf(rel.dot(lay["out"])) > room.y * .5 - .04 \
+	var cross_limit := room.y * .5 - .04 + (roof_extra if p.y >= 1.6 else 0.0)
+	return absf(rel.dot(lay["along"])) > room.x * .5 - .04 or absf(rel.dot(lay["out"])) > cross_limit \
 			or p.y > lay["height"] + .001
 
 
@@ -379,7 +435,7 @@ func _check_owner(kinds: Array) -> void:
 	_crashes.clear()
 	_crashes._recency = Crashes.Rules.Recency.new()
 	_crashes.test_flag("film_set,400,0", from, Vector2.RIGHT)
-	_player[0] = Vector3(354, 0, 0)
+	_player[0] = Vector3(353, 0, 0)
 	_player[1] = 70.0
 	for i in 31:
 		_crashes._skit_step(DT)
