@@ -692,13 +692,29 @@ func _check_first_launch() -> void:
 		LoadYield._first = first
 		LoadYield.warm_start(hidden)
 		if hidden.get_child_count() != (1 if first else 0) or LoadYield.warm_view != hidden:
-			problems.append("loading bar: %s launch's warm-up has %d empty cameras" % ["the first" if first else "a later", hidden.get_child_count()])
+			problems.append("loading bar: %s launch's warm-up has %d empty views" % ["the first" if first else "a later", hidden.get_child_count()])
 		LoadYield.warm_look()
 		if LoadYield._away != null:
 			problems.append("loading bar: the warm-up still looks at nothing after warm_look")
 		LoadYield.warm_view = null
 		hidden.free()
 	LoadYield._first = false
+	# The view behind the car asks for its shaders as soon as nothing of the city is drawn yet (first launch), and
+	# takes them only once they are compiled: `settle` stands between the build's last draw and `finish`.
+	var main_text := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var early := main_text.find("eyes.prepare_beside(map")
+	if early < main_text.find("LoadYield.warm_start(sv)") or early > main_text.find("LoadYield.tick(\"time of day\")"):
+		problems.append("loading bar: a first launch does not ask for the shaders behind the car beside the build")
+	var settle := main_text.find("LoadYield.settle()")
+	if settle < main_text.find("eyes.prepare_cabin(cam") or settle > main_text.find("LoadYield.finish()"):
+		problems.append("loading bar: the build's end does not wait for the shaders it asked for before the view takes them")
+	# The scripts read beside the build are there, and are what main.gd loads: a renamed one would be read twice.
+	for late: String in LoadYield.LATE:
+		var path := "res://scripts/%s.gd" % late
+		if not ResourceLoader.exists(path):
+			problems.append("loading bar: %s is to be read beside the build and is not there" % path)
+		elif not late.contains("/") and not main_text.contains("load(\"%s\")" % path):
+			problems.append("loading bar: main.gd does not load %s any more" % path)
 	# A saved pipelines file with bytes its header doesn't count is no file to the engine: it counts as none.
 	# Mending puts the last whole save back; without one it cuts the file, or drops it when most is missing
 	# (the A56, 2026-12-25). A whole, a half-written and a strange file stay. The note for the next start is
