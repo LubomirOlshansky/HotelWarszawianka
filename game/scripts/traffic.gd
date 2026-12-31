@@ -3512,16 +3512,21 @@ func lane_free(e: int, lane: int, s0: float, s1: float, room: float) -> bool:
 	return _lane_moves.claims_clear(e, lane, lane, Vector2(s0 - room, s1 + room))
 
 
-## The closest driver waiting on one of the crossing's approaches, for the scene's reactions.
-func crossing_waiter(except: Driver = null) -> Driver:
-	var best := 32.0
+## The closest driver waiting on one of the crossing's approaches. Speech picks the one
+## nearest the player, while horns can alternate between the fronts of the queues.
+func crossing_waiter(except: Driver = null, near := Vector3.INF) -> Driver:
+	var best := INF
 	var driver: Driver
+	var by_player := near.is_finite()
 	for e: int in crossing_lines:
 		for lane in graph.e_lanes[e]:
 			for d: Driver in _lane_cars[graph.e_lane0[e] + lane]:
 				var gap := crossing_lines[e] - d.ls
-				if d != except and not d.in_conn and d.v < 1.0 and gap > 0.0 and gap < best:
-					best = gap
+				if d == except or d.in_conn or d.v >= 1.0 or gap <= 0.0 or gap >= 32.0:
+					continue
+				var score := near.distance_squared_to(d.pos) if by_player else gap
+				if score < best:
+					best = score
 					driver = d
 	return driver
 

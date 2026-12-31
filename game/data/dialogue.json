@@ -9247,14 +9247,14 @@
     ["KONTROLA POMINIĘTA · −{n} RESPEKTU", "SKIPPED THE CHECK · −{n} RESPECT", {"only": "toast_passed"}]
   ],
   "boar_crossing": [
-    ["Dziki mają pierwszeństwo. Zawsze miały.", "Boars have right of way. Always have."],
-    ["To nie korek. To rodzina.", "That's no traffic jam. That's a family."],
-    ["Mały, nie zostawaj, bo cię wpiszą do rozkładu.", "Keep up, little one, or you'll end up on the bus timetable."],
-    ["Na Powiślu nawet dziki jeżdżą stadnie.", "Even the boars carpool in Powiśle."],
-    ["Pani dzikowa. Bardzo proszę.", "Mrs Boar. After you."],
-    ["Maluch zamyka kolumnę. Profeska.", "The little one's bringing up the rear. Proper job."],
-    ["Na Dmowskiego by się nie zmieściły.", "They'd never all fit on Rondo Dmowskiego."],
-    ["Idą na żołędzie. Ja na stojąco.", "They're off for acorns. I'm staying right here."]
+    ["Dziki mają pierwszeństwo.", "Boars have right of way."],
+    ["To nie korek. To rodzina.", "Family crossing. We wait."],
+    ["Mały, trzymaj się mamy.", "Stay with Mum, little one."],
+    ["Powiśle. Rodzinny spacer.", "Powiśle. Family outing."],
+    ["Pani dzikowa, proszę.", "After you, Mrs Boar."],
+    ["Maluch zamyka kolumnę.", "Tiny tail guard."],
+    ["Na Dmowskiego też stoją.", "Dmowskiego's backed up too."],
+    ["Przerwa na żołędzie.", "Acorn break."]
   ],
   "motorcade": [
     ["Pewnie po kebaba.", "Probably off for a kebab."],
