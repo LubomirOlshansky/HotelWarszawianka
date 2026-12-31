@@ -90,7 +90,8 @@ const AIM_LOST_M := 30.0
 const AIM_MARGIN_M := 20.0
 ## The rave is heard so near (m).
 const MUSIC_M := 60.0
-## The view, as a share of the player's own: before the start, on the way (the boars are small), over the load.
+## The view from above, as a share of the player's own: before the start, on the way (the boars are small), over the
+## load. Who drives behind the car or inside it keeps that view up to the gong.
 const VIEW_READY := 0.62
 const VIEW_GO := 0.76
 const VIEW_RESULT := 0.62
@@ -138,6 +139,9 @@ var _heli: Node3D
 var _take_off: Callable
 var _step_down: Callable
 var _walkers: Node3D
+var _fcam: FollowCamera
+## (Vector3) -> bool: on screen.
+var _seen: Callable
 var _lift: Lift
 var _caught := 0
 ## First10 banks the opening handoff with this run’s result.
@@ -203,6 +207,8 @@ func install(ctx: GameCtx) -> bool:
 	_take_off = ctx.take_off
 	_step_down = ctx.step_down
 	_walkers = ctx.walkers
+	_fcam = ctx.fcam
+	_seen = ctx.seen
 	log_on = _flag != ""
 	bot = _flag == "bot"
 	_place = JSON.parse_string(FileAccess.get_file_as_string(PLACE))
@@ -986,12 +992,19 @@ func hold_car(c: Node) -> void:
 		_hold_wheel(c)
 
 
+## The player drives in a street-level view (behind the car, inside), which the round-up leaves alone.
+func _street_view() -> bool:
+	return stage in [Stage.READY, Stage.GO] and _fcam != null and _fcam.eyed()
+
+
 ## Closer before the start and over the load, which stands left of the card.
 func close_shot(focus: Vector3) -> Vector4:
 	if phase != Phase.RUN:
 		return super(focus)
 	if _lift != null and _lift.leg != Lift.Leg.OFF:
 		return _air_shot(focus)
+	if _street_view():
+		return super(focus)
 	if stage in [Stage.LAST, Stage.RESULT]:
 		focus = focus.lerp(_trailer.global_position, smoothstep(0.0, 1.0, _turned))
 	return Vector4(focus.x, focus.y, focus.z, VIEW_READY if stage == Stage.READY else (VIEW_RESULT if stage in [Stage.LAST, Stage.RESULT] else VIEW_GO))
@@ -1041,9 +1054,10 @@ func _free_side() -> float:
 	return deg_to_rad(_yaw)
 
 
-## Near a group the arrow would lie over it.
+## Near a group the arrow would lie over it. Behind the car a near group can be out of the picture: it stays then.
 func target_arrow() -> bool:
-	return has_target() and _target.distance_to(car.global_position) > ARROW_M
+	return has_target() and (_target.distance_to(car.global_position) > ARROW_M
+			or _street_view() and _seen.is_valid() and not bool(_seen.call(_target)))
 
 
 func target_by_road() -> bool:

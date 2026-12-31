@@ -9,7 +9,6 @@ people are invented; art/cow/ holds the sheets as they come out of snap.py. A wi
 they come in two languages. Only the video's titles are drawn here, they are names.
 """
 
-import math
 import pathlib
 import sys
 
@@ -172,76 +171,24 @@ def r_where(t):
 
 # --- the beach ------------------------------------------------------------------------------------
 
-GRAINS = np.random.default_rng(3).random((90, 4))
-WIND, HOOK = 2.5, 3.1
-RING = TOWEL[1] - COW_LIES[0].height + 6
-
-
-def shadow_over(im, t):
-    """The helicopter's shadow runs over the sand before anyone hears it."""
-    flat = Image.new("RGBA", im.size)
-    d = ImageDraw.Draw(flat)
-    x, y, c = 560 - (t - 1.6) * 330, 236, (50, 30, 80, 105)
-    d.ellipse((x - 44, y - 9, x + 40, y + 9), fill=c)
-    d.rectangle((x + 30, y - 2, x + 100, y + 2), fill=c)
-    d.ellipse((x + 92, y - 7, x + 108, y + 7), fill=c)
-    a = 5 if int(t * 12) % 2 else -5
-    d.polygon([(x - 92, y - a), (x - 92, y - a + 4), (x + 88, y + a), (x + 88, y + a - 4)], fill=c)
-    im.alpha_composite(flat)
-
-
-def sand(im, t, gone):
-    """The rotor's wind, and somebody's newspaper."""
-    d = ImageDraw.Draw(im)
-    for a, b, s, z in GRAINS:
-        x, y = (a * 560 + t * (420 + 500 * s)) % 560 - 40, 140 + b * 110
-        d.rectangle((x, y, x + (2 if z > 0.6 else 0), y), fill=(206, 150, 96) if z > 0.5 else (255, 226, 160))
-    if 0.2 < gone < 1.5:
-        k = gone - 0.2
-        leaf = ((0, 0), (13, -4), (24, 1), (11, 5)) if int(t * 8) % 2 else ((0, 2), (12, 3), (20, -7), (8, -8))
-        d.polygon([(372 + k * 150 + x, 168 - k * 90 + y) for x, y in leaf], fill=(244, 238, 226), outline=INK)
-
-
-def hook(im, low):
-    a = PROPS[4]
-    x, y = 202, low - a.height
-    put(im, a, x - 2 - a.width // 2, y)
-    d = ImageDraw.Draw(im)
-    for i in range(max(0, int(y))):
-        d.line((x - 1, i, x + 1, i), INK)
-        d.point((x, i), (222, 170, 80) if i // 2 % 2 else (176, 120, 50))
-
-
-def beach(t, cow, low=None, blown=True):
-    """Her day off, `t` seconds in. `low`: how far the hook has come down; `blown`: the sand is in the picture."""
+def beach(t):
+    """Mućka spends her day off chewing on her towel."""
     im = PLACES["beach"].copy()
-    gone = max(0.0, t - WIND)
     for x, y in BREAK:
-        stand(im, PROPS[1 if gone > 0.1 else 0], x + (int(gone * 3) % 2 if gone else 0), y, False)
-    if 1.6 < t < 3.6 and blown:
-        shadow_over(im, t)
-    if gone < 0.9:  # the umbrella goes first
-        k = max(0.0, gone - 0.25)
-        a = PROPS[2 if gone < 0.25 else 3]
-        put(im, a, 268 + k * 330, 226 - a.height - k * 170)
+        stand(im, PROPS[0], x, y, False)
+    put(im, PROPS[2], 268, 226 - PROPS[2].height)
     stand(im, COOL_BOX, *BOX)
-    stand(im, COW_LIES[cow], *TOWEL)
-    stand(im, MAN[1 if gone > 0.2 else 0], *NEIGHBOUR)
-    if gone and blown:
-        sand(im, t, gone)
-    if low is not None:
-        hook(im, low)
+    stand(im, COW_LIES[beat(t, 2.2, 0.45)], *TOWEL)
+    stand(im, MAN[0], *NEIGHBOUR)
     return im
 
 
 def b_off(t):
-    """She chews. A shadow, the wind, a hook. She looks up."""
-    chews = beat(t, 2.2, 0.45)
-    return wide(beach(t, chews if t < 3 else 2, None if t < HOOK else min(RING, 32 + (t - HOOK) * 95)), BEACH_Y)
+    return wide(beach(t), BEACH_Y)
 
 
-def b_look(t):
-    return near(beach(4.5 + t, 3, RING, False), 66, 137)
+def b_chew(t):
+    return near(beach(4.5 + t), 66, 137)
 
 
 # --- the music video ------------------------------------------------------------------------------
@@ -315,7 +262,7 @@ def v_towel(t):
 ## Scene: (shot, seconds). data/pixel_scenes.json times the words to these.
 FILMS = {
     "cow_roof": ((r_action, 4.0), (r_boar, 2.6), (r_star, 2.9), (r_where, 3.0)),
-    "cow_beach": ((b_off, 4.5), (b_look, 1.9)),
+    "cow_beach": ((b_off, 4.5), (b_chew, 1.9)),
     "cow_clip": ((v_clip, 5.6), (v_muu, 1.7), (v_phone, 4.2), (v_guy, 2.3), (v_towel, 4.6)),
 }
 

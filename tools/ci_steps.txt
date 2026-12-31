@@ -115,6 +115,7 @@ dziki                quick
 edge                 quick
 eggs                 quick
 endcard              quick
+entrances            quick
 errortrap            quick
 eventday             quick
 evtow                quick
