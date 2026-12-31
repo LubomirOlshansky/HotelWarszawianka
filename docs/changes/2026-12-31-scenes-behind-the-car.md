@@ -4,16 +4,20 @@
 - Funny scenes now turn up at random along the streets: cars with a giant pizza, kebab or pieróg on the roof, couriers with square bags at one address, a parcel locker that opens the wrong doors, a runaway melon, a sofa that won't fit and more.
 - Road works turn up more often, with crews popping out of manholes and pulling odd finds from the pavement.
 - Drivers in roadside crashes argue with their whole bodies. Some of them make up.
+- A sow stops in your lane and her piglets bunch up behind her. Warsaw drivers wait for the family.
 
 ## Backlog
 - fixed: with the camera behind the car street scenes almost never appeared, because their places were judged as if seen from above
 - fixed: check_city_life counted 6,000 empty frames as its wait for the path index, so a quick machine failed it
 - fixed: riders, couriers, runners and scooters could be created or removed in the middle of the picture (city_life.gd `_keep`)
+- found: the presidential column (motorcade.gd) is built but switched off (road_life.gd COLUMN_COMES): it queues behind a bus, so one car of its five is seen
 
 ## Roadmap
 - added: "Random street skits, more kerbside road works and animated crash arguments"
+- added: "Street moments: wild boars crossing"
 
 ## Evidence
+
 Bot drives in Behind (`tools/street_sample.sh`, seed 17), moments a minute before and after: Hoża 0.5 and 1.0,
 Marszałkowska 1.0 and 1.25, Powiśle 1.0 and 1.0, Aleje 1.5 and 1.5. From above nothing changed (Marszałkowska 1.5 and
 1.5, the same scenes). One drive each, so the direction is sure and the size is not. A scene now counts as seen only
@@ -32,3 +36,18 @@ The end-on staging uses the driving direction for signs, doors and people. Mirro
 
 - `check_crash_scenes.gd` exercises the two kerbs, work hours, weighted selection, separate rests and the find bag. It also plays both argument outcomes through the existing pedestrian pool and checks the minimap.
 - `crash_scenes.gd` owns scheduling, arguments and minimap calls. `pavement_scenes.gd` uses the loose-box pool for cones, plastic barriers and the leaning board's foot. The fourth `stage_props.gd` family shares one draw across the helmets, manhole props and finds.
+
+- Road life owns both moments on the shared beat. The crossing closes both directed approaches for up to 12 seconds and rests for eight minutes. The motorcade comes only with its flag.
+- The crossing uses a shadowless MultiMesh. The motorcade uses five ordinary traffic cars, with a silver escort at each end and three black saloons in between. It can borrow a bus for the stalled-bus ending. The kebab ending uses a stand already in the city.
+- Force a crossing with `--boars=now` and a motorcade with `--motorcade=now`. `--motorcade=loop` repeats with a five-second DEV rest. Either can be disabled with its `=0` flag.
+
+- The sow waits in the player's lane, with a seated piglet at the back. She continues at 24 m, after the player stops for one second within 40 m, or after waiting for six seconds. An unattended crossing still ends within 7.5 seconds. The final piglet doubles back before chasing the others. The crossing releases within four seconds of arrival, with the existing 12-second absolute limit.
+- A closing car triggers a bolt by 12 m. A first horn holds the sow for a beat and a second sends the family onward. A horn within the 12 m danger zone still causes an immediate bolt. The nearest waiting driver offers one short bilingual line when the player stops.
+- The crossing shares the existing boar mesh and uses a brighter coat edge for asphalt. The headless fixture covers four queued lanes, braking approaches at 30, 50 and 70 km/h, and flight from the standing pose up to 90 km/h. The earlier motorcade fixture averaged 0.006–0.011 ms/frame of active script time.
+- Behind-camera starts from the lane-graph check use `--free --notitle --camview=7 --road-log --street-seed=17` and the usual `--nosave` and quit flags.
+
+| Shot | Start flags | Cue |
+| --- | --- | --- |
+| Rozbrat, boars | `--at=479.5,477.9 --heading=148.4 --time=dusk --boars=now --motorcade=0` | Brake into the 25–30 m range to catch the sow looking back and the last piglet sitting down. |
+| Aleje Ujazdowskie, column and bus | `--at=55.8,1430.2 --heading=-9 --time=day --motorcade=now --boars=0` | Catch the blue lights going past, then follow to the waiting bus. |
+| Moliera to Senatorska, kebab | `--at=-853.3,-1113.3 --heading=-26.6 --time=day --motorcade=now --boars=0` | Follow the last black saloon as it pulls in and switches on its hazards. |

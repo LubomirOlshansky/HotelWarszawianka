@@ -70,6 +70,9 @@ const TimeOfDay := preload("res://scripts/time_of_day.gd")
 
 ## Park both new moments, including their DEV starts, with one switch.
 const CROSSING_AND_COLUMN := true
+## The column by itself, off until it reads from behind the car: it queued behind a bus and one car of the five was
+## seen (31 Dec). `--motorcade=now` still sends it.
+const COLUMN_COMES := false
 static var BOAR_REST := Pacer.num("street_moments", "boar_rest")
 static var BOAR_TRY := Pacer.span("street_moments", "boar_try")
 static var BOAR_DUSK := Pacer.num("street_moments", "boar_dusk")
@@ -296,7 +299,7 @@ func install(ctx) -> bool:
 	vehicle = ctx.vehicle
 	hour = ctx.hour
 	crossing.on = CROSSING_AND_COLUMN
-	motorcade.on = CROSSING_AND_COLUMN
+	motorcade.on = CROSSING_AND_COLUMN and COLUMN_COMES
 	_map_data = ctx.data
 	if ctx.jobs != null:
 		motorcade.stands = ctx.jobs.stand_points()
@@ -327,7 +330,7 @@ func install(ctx) -> bool:
 		_column_loop = CROSSING_AND_COLUMN and f.motorcade_flag == "loop"
 		_column_now = _column_loop or (CROSSING_AND_COLUMN and f.motorcade_flag == "now")
 		crossing.on = CROSSING_AND_COLUMN and (_boar_now or (f._crash_auto and f.boar_crossing_flag.is_empty()))
-		motorcade.on = CROSSING_AND_COLUMN and (_column_now or (f._crash_auto and f.motorcade_flag != "0"))
+		motorcade.on = CROSSING_AND_COLUMN and (_column_now or (COLUMN_COMES and f._crash_auto and f.motorcade_flag != "0"))
 		wedding_on = f.wedding_flag != "0" and (f._crash_auto or f.wedding_flag != "")
 		_wed_now = f.wedding_flag == "now"
 		elka_on = f._crash_auto or f.elka_flag > 0.0 or f.elka_stall
