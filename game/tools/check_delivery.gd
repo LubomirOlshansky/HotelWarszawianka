@@ -156,6 +156,13 @@ func _run() -> void:
 						"office": p.has("o"), "d": String(p.get("d", ""))})
 			"food":
 				jobs._add_first_customer(p)
+	# What the map load does with the address book: cells only, no door snapped to a lane yet.
+	jobs._index_addresses()
+	_expect(jobs._address_lanes.is_empty(), "map load snaps no address door (%d snapped)" % jobs._address_lanes.size())
+	var far_words := First10.later_words(-1.0, 1570.0)
+	var near_words := First10.later_words(1200.0, 300.0)
+	_expect("DALEKO" in str(far_words.body[0]) and "Far" in str(far_words.body[1]) and not ("DALEKO" in str(near_words.body[0])),
+			"the card after LATER marks a far stand, and only a far one")
 	var stands: Array = jobs.get("_stands")
 	if before_new == pois.size():
 		placed_map = stands.size()  # the rules add no new stand

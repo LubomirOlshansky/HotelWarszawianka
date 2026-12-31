@@ -1664,13 +1664,12 @@ func _short_pick(i: int, rng: RandomNumberGenerator) -> Dictionary:
 			0.0, true)
 
 
-## Resolve the doors once at setup. Checks can also supply their own address book before a pick.
+## Sort the doors into cells at setup; the dearer lookups wait for a pick. Checks can also supply their own address book before a pick.
 func _index_addresses() -> void:
 	if _indexed_graph != graph:
 		_indexed_graph = graph
-		var anchor := graph.nearest_node(Vector2.ZERO)
-		_from_anchor = JobPlaces.junction_reach(graph, anchor, false)
-		_to_anchor = JobPlaces.junction_reach(graph, anchor, true)
+		_from_anchor.clear()
+		_to_anchor.clear()
 	_indexed_addresses = _addresses
 	_indexed_count = _addresses.size()
 	_address_cells.clear()
@@ -1687,7 +1686,13 @@ func _index_addresses() -> void:
 			continue
 		var cell := Vector2i((door / ADDRESS_CELL).floor())
 		(_address_cells.get_or_add(cell, []) as Array).append(i)
+
+
+## A door's lane, found on first use: snapping the whole address book would slow every map load.
+func _address_lane(door: Vector2) -> Array:
+	if not _address_lanes.has(door):
 		_address_lanes[door] = graph.snap(door, 30.0)
+	return _address_lanes[door]
 
 
 ## The fallback junction must match nearest_node, including its tie-break in graph order.
@@ -1761,7 +1766,7 @@ func _pick_address(e: int, s: float, from: Vector2, lo: float, hi: float, rng: R
 		var door: Vector2 = a["door"]
 		var d := door.distance_to(origin)
 		# 2026-11-22: never a door at the map's edge (lane_graph.gd `in_play`, TARGET_PAD m in).
-		if d >= near and d <= far and _address_lanes.has(door) and test.call(a):
+		if d >= near and d <= far and graph.in_play(door) and test.call(a):
 			list.append(a)
 	# Shuffle with the order's own random numbers.
 	if aim <= 0.0:
@@ -1783,7 +1788,7 @@ func _pick_address(e: int, s: float, from: Vector2, lo: float, hi: float, rng: R
 	for k in limit:
 		var a := list[k]
 		var door: Vector2 = a["door"]
-		var hit: Array = _address_lanes[door]
+		var hit := _address_lane(door)
 		if hit.is_empty():
 			continue
 		var road := graph.trip(dist, e, s, hit[0], hit[2])
@@ -1803,6 +1808,10 @@ func _pick_address(e: int, s: float, from: Vector2, lo: float, hi: float, rng: R
 		if not reached and complete.is_valid():
 			var source := graph.e_b[e]
 			var target := graph.e_a[hit[0]]
+			if _to_anchor.is_empty():
+				var anchor := graph.nearest_node(Vector2.ZERO)
+				_from_anchor = JobPlaces.junction_reach(graph, anchor, false)
+				_to_anchor = JobPlaces.junction_reach(graph, anchor, true)
 			if _to_anchor[source] and _from_anchor[target]:
 				continue
 			# If the anchor can reach the source but cannot reach the target, the
