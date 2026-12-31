@@ -17,6 +17,8 @@ Where a first start's time went (main a21b45f9c, 31 Dec: Nothing Phone 80 s, A56
   Nothing Phone. A first launch now asks for them as the warm-up starts, so they compile beside the build, and the
   warm-up's empty view has an empty world of its own, so its frames no longer wait for the compiling workers;
 - 77 script files were read one by one on the main thread during the build, on every launch. They are read on a worker now.
+- the title then waited 3.2 to 3.4 s, on every launch, for the 12 sectors round the start, read one after another. Their
+  files are now read on a thread of their own while the city is built (`SectorStreamer._read_early`).
 
 The missing ground: behind the car the ground and the houses change to shaders of their own, and Godot draws a new
 one with its large all-purpose pipeline until the small one is compiled. On the Adreno 642L that large one draws
@@ -24,4 +26,5 @@ nothing, without an error. The change now waits until what was asked for is comp
 the shaders from above, which are ready, draw the street.
 
 Cloud, release engine, four cores: without a renderer "city built" 13.2 and 15.9 s before, 8.6 s after (two runs each);
-with software drawing, first start, 105 s before, 80 s after. Phone numbers: in the pull request.
+with software drawing, first start, 105 s before, 80 s after. The wait for the sectors, software drawing, a frame of
+about 130 ms: over 10 s before (it ran into its limit), 3.4 s after, one start each. Phone numbers: in the pull request.

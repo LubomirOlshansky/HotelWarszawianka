@@ -105,7 +105,8 @@ compression and auto-LODs off, so the codes in UV2 survive). No .blend is commit
 4. Every system in a fixed order of `_build_*` calls, each followed by `LoadYield.tick` so the
    loading bar moves; then `traffic.setup`, `trams.setup`, `trains.setup`, walkers, rivals,
    crowds, city life, police. The activities' scripts are read on a worker meanwhile
-   (`LoadYield.LATE`: a script `main.gd` loads during the build belongs on that list), and on a
+   (`LoadYield.LATE`: a script `main.gd` loads during the build belongs on that list), as are the
+   sectors round the start that the title waits for (`SectorStreamer._read_early`), and on a
    first launch the shaders compile beside the build (ADR-0028, ADR-0056).
 5. Title dismissed: the camera fly-in, the HUD, the guide (`first10.gd`) on a fresh save.
 

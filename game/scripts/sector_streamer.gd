@@ -161,7 +161,16 @@ var _pieces_per_frame := CALM_PIECES
 ## The loading fix: under the title screen nothing on screen can hitch, so a sector's pieces load
 ## this many a frame (main.gd sets `hurry` while the title shows).
 const HURRY_PIECES := 64
+## And its nodes take this much of a frame instead of BUDGET_USEC.
+const HURRY_USEC := 12000
 var hurry := false
+## The start's other sectors (within LOAD_REACH of the car): their pieces are read on a thread of their own from
+## the moment the city is open, beside the build, and held until the sector is in. They used to be read one sector
+## after another once the build was done, which kept the title up 3.2 to 3.4 s more on the Nothing Phone on every
+## launch (2026-12-31). Under the title only; the first `update` without it lets go of what is left.
+var _early: Thread
+var _early_held := {}   # key -> Array[Resource], its scene last; under _gate_lock
+var _early_stop := false
 ## The loading fix: the order of loads. A sector in the camera's view now goes first (nearest the
 ## view's centre first), then one a view about to come needs (expect_shot: a look at a new target),
 ## then the rest the focus wants (nearest the point the look-ahead puts it). A worker loading a
@@ -346,6 +355,7 @@ func open(world: Node3D, use_prebuilt: bool, building_mat: ShaderMaterial, flat_
 		if load_all or (_in_reach(key, at, CAR_REACH if proxies_only else START_REACH) or key == MapBuilder.sector_of(at.x, at.z)):
 			_load_now(key)
 			start += 1
+	_read_early(at)
 	print("sectors: %s city, %d sectors of %d m; index %d ms%s, proxies %d ms, %d sectors in full at the start in %d ms" % [
 			"prebuilt" if prebuilt else "runtime", keys.size(), SECTOR, t_index,
 			("" if prebuilt else ", roof pass %d ms" % t_roofs), t_proxies, start, Time.get_ticks_msec() - t_start])
@@ -401,7 +411,66 @@ static func open_whole(parent: Node, use_prebuilt: bool) -> Node3D:
 ## the tree (its result, the nodes still queued) is freed. A runtime build is told to stop at its
 ## next step (map_builder.gd `cancel_build`): the main thread waited out a whole sector's build
 ## before (CI's firstlife EXIT HANG, 2026-11-27); the partial root it hands back is freed below.
+## Start reading the sectors round `at` that the title will wait for, nearest first. Not headless: that renderer
+## makes its ids without a lock (`_poll_worker`); not at the Blocks level, which never reads the detailed pieces.
+func _read_early(at: Vector3) -> void:
+	if not prebuilt or load_all or proxies_only or not LoadYield.on or Tiers.blocks or DisplayServer.get_name() == "headless":
+		return
+	var todo: Array[Vector2i] = []
+	for key in keys:
+		if _state[key]["s"] == QUEUED and _in_reach(key, at, LOAD_REACH):
+			todo.append(key)
+	var mid := Vector2(at.x, at.z) / SECTOR - Vector2(0.5, 0.5)
+	todo.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return Vector2(a).distance_squared_to(mid) < Vector2(b).distance_squared_to(mid))
+	hurry = true  # the title is up: main.gd says when it no longer is
+	_early = Thread.new()
+	_early.start(_early_run.bind(todo), Thread.PRIORITY_LOW)
+
+
+func _early_run(todo: Array[Vector2i]) -> void:
+	var t0 := Time.get_ticks_msec()
+	var n := 0
+	for key in todo:
+		var held: Array[Resource] = []
+		for i in int(map.sector_pieces.get(key, 0)):
+			if _early_stop:
+				return
+			held.append(ResourceLoader.load(_piece_path(key, i)))
+		held.append(ResourceLoader.load(_scene_path(key), "PackedScene", ResourceLoader.CACHE_MODE_IGNORE))
+		n += 1
+		_gate_lock.lock()
+		_early_held[key] = held
+		_gate_lock.unlock()
+	print("sectors: %d more read beside the build in %d ms" % [n, Time.get_ticks_msec() - t0])
+
+
+## Every update: join the reader once it is through, and let go of its pieces when the title has gone.
+func _tend_early() -> void:
+	if _early != null and not _early.is_alive():
+		_early.wait_to_finish()
+		_early = null
+	if not hurry and not _early_stop:
+		_early_stop = true
+		_gate_lock.lock()
+		_early_held.clear()
+		_gate_lock.unlock()
+
+
+## A sector read beside the build, ready for its nodes (a few ms, no worker and no wait for one); null for the rest.
+func _early_root(key: Vector2i) -> Node3D:
+	_gate_lock.lock()
+	var held: Array = _early_held.get(key, [])
+	_gate_lock.unlock()
+	var scene := held.back() as PackedScene if not held.is_empty() else null
+	return scene.instantiate() as Node3D if scene != null else null
+
+
 func _exit_tree() -> void:
+	_early_stop = true
+	if _early != null:
+		_early.wait_to_finish()
+		_early = null
+	_early_held.clear()
 	_gate_lock.lock()
 	_quitting = true
 	if _gate_waiting:
@@ -471,6 +540,7 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 	_last_tick = t0
 	frame += 1
 	_open_gate()
+	_tend_early()
 	if capture and _window_on and frame > WARM_UP:
 		_window_max = maxi(_window_max, frame_usec[-1])
 	if log:
@@ -880,6 +950,9 @@ func _poll_worker(focus: Vector3) -> bool:
 			slot_waits += 1
 			return handed
 		_state[best]["s"] = LOADING
+		var early := _early_root(best)
+		if early != null:
+			return _start_adding(best, early)
 		# streamer race 2026-12-07: Godot 4.7.2's headless renderer allocates mesh and
 		# MultiMesh RIDs without a lock. Load on the thread that also frees the old nodes.
 		if prebuilt and DisplayServer.get_name() == "headless":
@@ -1144,6 +1217,7 @@ static func _drop_owner(node: Node) -> void:
 func _add_nodes(t0: int) -> void:
 	if not _any_adding():
 		return
+	var budget := HURRY_USEC if hurry else BUDGET_USEC
 	for key in keys:
 		var st: Dictionary = _state[key]
 		if st["s"] != ADDING:
@@ -1155,7 +1229,7 @@ func _add_nodes(t0: int) -> void:
 		while not slices.is_empty() and int(st["map_part"]) < 3:
 			# Loop 3d-2b: one map's slice a step, as a node is (~0.5 MB to the GPU each).
 			var expect_map: int = _add_cost.get("(maps)", 300)
-			if added > 0 and Time.get_ticks_usec() - t0 + expect_map > BUDGET_USEC:
+			if added > 0 and Time.get_ticks_usec() - t0 + expect_map > budget:
 				return
 			var tm := Time.get_ticks_usec()
 			if not map.city_maps.attach(key, slices, int(st["map_part"])):
@@ -1176,7 +1250,7 @@ func _add_nodes(t0: int) -> void:
 			# The next node goes in only if what that kind cost lately still fits the budget
 			# (a MultiMesh costs far more than a mesh); one always goes in, so nothing waits forever.
 			var expect: int = _add_cost.get(node.get_class(), 200)
-			if added > 0 and Time.get_ticks_usec() - t0 + expect > BUDGET_USEC:
+			if added > 0 and Time.get_ticks_usec() - t0 + expect > budget:
 				return
 			var t := Time.get_ticks_usec()
 			queue.pop_front()
@@ -1209,6 +1283,9 @@ func _finish(key: Vector2i) -> void:
 	if _proxy.has(key):
 		(_proxy[key] as MeshInstance3D).visible = false
 	st["s"] = IN
+	_gate_lock.lock()
+	_early_held.erase(key)  # the sector's own nodes hold its pieces now
+	_gate_lock.unlock()
 	_adding_count -= 1
 	loads += 1
 	if _window_max > 0:

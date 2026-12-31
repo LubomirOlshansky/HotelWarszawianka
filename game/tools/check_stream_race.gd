@@ -46,7 +46,8 @@ func _run() -> void:
 	camera.rotation.x = -PI / 2.0
 	streamer.sector_ready.connect(_check_meshes)
 	streamer.open(world, true, null, null, GATE)
-	for frame in FRAMES:
+	_read_beside_build(streamer)
+	for frame in (FRAMES if problem == "" else 0):
 		var car := GATE if frame % 40 < 20 else CITY
 		var away := CITY if car == GATE else GATE
 		var focus := away if frame % 20 < 10 else car
@@ -89,6 +90,34 @@ func _run() -> void:
 	else:
 		print("check_stream_race: FAIL (%s)" % problem)
 		quit(1)
+
+
+## The sectors read beside the build under the title: one that is wanted goes in without a worker and lets go of
+## what was held for it; the first update after the title lets go of the rest.
+func _read_beside_build(streamer: SectorStreamer) -> void:
+	var near: Array[Vector2i] = []
+	for key: Vector2i in streamer.keys:
+		if near.size() < 2 and streamer._state[key]["s"] == SectorStreamer.QUEUED and int(streamer.map.sector_pieces.get(key, 0)) > 0:
+			near.append(key)
+	streamer.hurry = true
+	streamer._early_run(near)
+	streamer._state[near[0]]["s"] = SectorStreamer.WANTED
+	streamer._poll_worker(Vector3.ZERO)
+	if streamer._state[near[0]]["s"] != SectorStreamer.ADDING or streamer._thread != null:
+		problem = "read beside the build: the sector was not taken from what was read"
+		return
+	for step in 400:
+		if streamer._state[near[0]]["s"] == SectorStreamer.IN:
+			break
+		streamer._add_nodes(Time.get_ticks_usec())
+	streamer._tend_early()
+	if streamer._state[near[0]]["s"] != SectorStreamer.IN or streamer._early_held.keys() != [near[1]]:
+		problem = "read beside the build: under the title only the sector that is in lets go of its pieces"
+		return
+	streamer.hurry = false
+	streamer._tend_early()
+	if not streamer._early_held.is_empty():
+		problem = "read beside the build: pieces still held after the title"
 
 
 ## Starts adding on the last slot, then makes another sector finish before the first map upload.
