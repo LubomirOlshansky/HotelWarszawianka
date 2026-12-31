@@ -13,6 +13,8 @@ const PATH := "res://data/taxi_stories.json"
 ## Of the rides that can have one (not a club, a date or a late Hyrax competitor), how many get a
 ## story passenger. Most: the stories are the point of the job now; the rest keep the old chat.
 const SHARE := 0.8
+## After a long story, three other requests go out before another long story can be offered.
+const LONG_EVERY := 4
 ## The share of the way each beat waits for: lines 1-3, then the question.
 const AT := [0.0, 0.16, 0.32, 0.45]
 ## Or this many seconds into the ride (whichever comes first).
@@ -40,14 +42,15 @@ static func load_all() -> Array:
 
 
 ## The next story: one not heard yet (`seen`: ids, oldest first), a night-only one only at night;
-## when every one has been heard, any but the last few. `forced` (an id) wins. {} when none fits.
-static func pick(stories: Array, seen: Array, rng: RandomNumberGenerator, night: bool, forced := "") -> Dictionary:
+## when every one has been heard, any but the last few. `tried` skips places already checked for
+## this request without recording them as heard. `forced` (an id) wins. {} when none fits.
+static func pick(stories: Array, seen: Array, rng: RandomNumberGenerator, night: bool, forced := "", tried := []) -> Dictionary:
 	if forced != "":
 		for s in stories:
 			if s["id"] == forced:
 				return s
 		return {}
-	var fits := stories.filter(func(s: Dictionary) -> bool: return night or String(s.get("when", "")) != "night")
+	var fits := stories.filter(func(s: Dictionary) -> bool: return not tried.has(s["id"]) and (night or String(s.get("when", "")) != "night"))
 	if fits.is_empty():
 		return {}
 	var fresh := fits.filter(func(s: Dictionary) -> bool: return not seen.has(s["id"]))

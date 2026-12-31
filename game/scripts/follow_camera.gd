@@ -681,6 +681,15 @@ func request(view: int, instant: bool, model: String) -> void:
 	cut = instant
 
 
+## A cinematic moment has just brought the camera home, which is the view from above. A driver who
+## plays at street level then swings down behind the car on the button's own path, in place of a jump.
+## The view the flight may fall back to is that street view, so a late sector never leaves them above.
+func land(model: String) -> void:
+	request(mode, false, model)
+	travel = 0.0
+	switching = destination > 0.0
+
+
 ## Both ends move with the driver. Ease to a compact orthographic shot around the car,
 ## then match its picture height at the car before widening the lens on approach.
 ## The street section travels only the final few metres, never the 500 m ortho offset.

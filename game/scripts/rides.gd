@@ -7,9 +7,9 @@ extends "res://scripts/activity.gd"
 ## modal, gone after 10 s: the app pinging the driver), or the phone's ŁUBER app (phone.gd: look,
 ## TAKE or SKIP; F 2026-12-03: the one way to ask for a ride, no ŁUBER button in the top row and
 ## no "finding you a ride" wait). Pickup: the app's pin (teal ring and column, the minimap dot) at a real address door
-## 150-600 m by road; half the time the passenger waits 30-60 m away instead, waving under a
+## mostly 100-400 m by road, at most 600 m to the boarding lane; half the time the passenger waits off the pin, waving under a
 ## teal "!" (the pin is a bit off). Stop within 7 m of them under 2.5 m/s for 1 s. The ride:
-## to a real address 600-2,500 m by road or one of the race finishes; the beacon and the arrow
+## to a real address or a race finish 600-1,500 m by road, with longer rides marked on the offer; the beacon and the arrow
 ## always point at the real door, the minimap's dotted line is the app's idea, and 35 % of
 ## rides get one quirk (the river's edge, a park's paths, a recalculation; the Old Town square
 ## and the Frogs turn (quirk id `rechotka`; loop MW-2: in the pool once the Frogs exist, at a junction
@@ -38,16 +38,13 @@ const GpsMoments := preload("res://scripts/gps_moments.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 const Jobs := preload("res://scripts/jobs.gd")
+const JobPlaces := preload("res://scripts/job_places.gd")
 const Stories := preload("res://scripts/taxi_stories.gd")
 const Chatter := preload("res://scripts/chatter.gd")
 
 ## Teal: the passengers' job colour (the słoiki run's).
 const COLOUR := Color("#4fd8c4")
 const FAIL_COLOUR := Color("#e2574c")
-const PICKUP_MIN := 150.0
-const PICKUP_MAX := 600.0
-const RIDE_MIN := 600.0
-const RIDE_MAX := 2500.0
 const NAMED_SHARE := 0.3
 const OFFSET_SHARE := 0.5
 const OFFSET := Vector2(30.0, 60.0)
@@ -199,10 +196,13 @@ var _offer_in := -1.0
 var _rides := 0
 var _offers := 0
 var _base := 0
+var _deals_since_long_story := 0
 ## The longest ride a request may be, by road (m). Only the --first10 replay sets it (first10.gd): its beats have
 ## windows, and one passenger across the city made the later ones late by chance.
 var road_max := INF
 const ROAD_TRIES := 30
+const NEAR_TRIES := 2
+const DEAL_TRIES := 6
 var _hold := 0.0
 var _said_pickup := false
 var _said_quirk := false
@@ -446,7 +446,7 @@ func start_ride(n: int) -> bool:
 	for k in places.size():
 		var hit := graph.snap(places[posmod(n + k, places.size())], 70.0, Vector2.ZERO, true, true)
 		if not hit.is_empty():
-			r = _make_ride(n, hit[0], hit[2], graph.point_at(hit[0], hit[2]), PICKUP_MIN, PICKUP_MAX)
+			r = _make_ride(n, hit[0], hit[2], graph.point_at(hit[0], hit[2]), JobPlaces.PICKUP_MIN, JobPlaces.PICKUP_MAX)
 		if not r.is_empty():
 			break
 	if r.is_empty():
@@ -470,7 +470,7 @@ func start_ride(n: int) -> bool:
 	car.vel = Vector3.ZERO
 	car.forward_speed = 0.0
 	car.reset_physics_interpolation()
-	r["away"] = _flat(car.global_position, r["pin"])
+	r["away"] = ps - back if along > 0.0 else back - ps
 	_log("the car at %d,%d heading %d°, the passenger at %d,%d (%d m), the pin at %d,%d" % [roundi(at.x), roundi(at.y),
 			roundi(rad_to_deg(atan2(heading.x, -heading.y))), roundi(r["kerb"].x), roundi(r["kerb"].y),
 			roundi(at.distance_to(r["kerb"])), roundi(r["pin"].x), roundi(r["pin"].z)])
@@ -694,39 +694,65 @@ func peek() -> Dictionary:
 ## Only a real request consumes a number. The result asks for one possible next ride
 ## while the old run still owns the slot, without touching its passenger, card or clock.
 func _nearby(preview: bool) -> Dictionary:
-	var hit := _car_lane(true)
+	return _deal(_car_lane(), Vector2(car.global_position.x, car.global_position.z), preview)
+
+
+## All new local offers deal from the car's lane to the boarding lane, which can be across
+## the street from the pin. Try new passengers without consuming extra request numbers.
+func _deal(hit: Array, p: Vector2, preview: bool) -> Dictionary:
 	if hit.is_empty():
 		return {}
-	var p := Vector2(car.global_position.x, car.global_position.z)
 	var n := _base + _offers + 1
 	if not preview:
 		_offers += 1
-	var r := _make_ride(n, hit[0], hit[2], p, PICKUP_MIN, PICKUP_MAX, Vector2.INF, preview)
-	if r.is_empty() or not _reachable(r, hit):
-		return {}
-	if preview and not _new_area(Vector2(r.ring.x, r.ring.z), p):
-		return {}
-	return r
+	var roads: Dictionary = {}
+	var dist := _offer_roads(hit[0], roads, JobPlaces.PICKUP_MAX)
+	var allow_long := _deals_since_long_story >= Stories.LONG_EVERY - 1
+	var best: Dictionary = {}
+	for attempt in (ROAD_TRIES if is_finite(road_max) else DEAL_TRIES):
+		var hi := JobPlaces.PICKUP_NEAR if attempt < NEAR_TRIES else JobPlaces.PICKUP_MAX
+		var r := _make_ride(n, hit[0], hit[2], p, JobPlaces.PICKUP_MIN, hi, Vector2.INF, preview, allow_long, attempt, roads)
+		if r.is_empty() or float(r["road"]) > road_max:
+			continue
+		var away_m := graph.trip(dist, hit[0], hit[2], r["p_e"], r["p_s"])
+		if not is_finite(away_m) or away_m > JobPlaces.PICKUP_MAX:
+			continue
+		if preview and not _new_area(Vector2(r.ring.x, r.ring.z), p):
+			continue
+		r["away"] = away_m
+		if best.is_empty() or away_m < float(best["away"]):
+			best = r
+		if float(best["away"]) <= JobPlaces.PICKUP_NEAR or attempt >= NEAR_TRIES:
+			break
+	if not best.is_empty():
+		var long_story := not (best["story"] as Dictionary).is_empty() and float(best["road"]) > JobPlaces.RIDE_MAX
+		_deals_since_long_story = 0 if long_story else mini(_deals_since_long_story + 1, Stories.LONG_EVERY - 1)
+	return best
+
+
+## Passenger retries often leave from the same junction. Reuse searches by junction and
+## band, with a complete search only if the pin needs its off-lane fallback checked.
+func _offer_roads(edge: int, roads: Dictionary, limit := INF) -> PackedFloat32Array:
+	var node: int = graph.e_b[edge]
+	var full := Vector2i(node, -1)
+	if roads.has(full):
+		return roads[full]
+	var key := Vector2i(node, roundi(limit)) if is_finite(limit) else full
+	if not roads.has(key):
+		roads[key] = JobPlaces.roads_within(graph, node, limit) if is_finite(limit) else graph.distances_from(node, false)
+	return roads[key]
 
 
 func _new_area(at: Vector2, from: Vector2) -> bool:
-	var cell := Jobs.JobPlaces.seen_cell(at)
-	return cell >= 0 and cell != Jobs.JobPlaces.seen_cell(from) and \
+	var cell := JobPlaces.seen_cell(at)
+	return cell >= 0 and cell != JobPlaces.seen_cell(from) and \
 			(wallet == null or not wallet.has_method("seen") or not wallet.seen(cell))
 
 
-## The actual boarding lane may differ from the pickup pin. Check both legs on roads
-## the car can drive, including a named finish or story drop.
-func _reachable(r: Dictionary, hit: Array) -> bool:
-	if hit.is_empty() or not is_finite(r["road"]) or not is_finite(r["away"]):
-		return false
-	var dist := graph.distances_from(graph.e_b[hit[0]], false)
-	if not is_finite(graph.trip(dist, hit[0], hit[2], r["p_e"], r["p_s"])):
-		return false
-	var to := int(r.get("finish_e", -1))
-	var from: int = r["p_e"]
-	var roads := graph.distances_from(graph.e_b[from], false)
-	return is_finite(graph.trip(roads, from, r["p_s"], to, r["finish_s"]) if to >= 0 else roads[r["finish"]])
+## The car may have moved since the offer: the boarding lane must still be on a road from here. The
+## 600 m limit is for dealing only, so a tap is never refused for a few metres.
+func _can_board(r: Dictionary, hit: Array) -> bool:
+	return not hit.is_empty() and is_finite(graph.trip(graph.distances_from(graph.e_b[hit[0]], false), hit[0], hit[2], r["p_e"], r["p_s"]))
 
 
 ## The peeked passenger is taken: the ride starts as if ACCEPT had been pressed. False when none
@@ -740,12 +766,11 @@ func take_peeked(offer: Dictionary = {}) -> bool:
 func _take_ride(r: Dictionary, source: String) -> bool:
 	var preview := source == "handoff"
 	if r.is_empty() or not (idle() and _free() if preview else can_request()) or r["n"] != _base + _offers + int(preview) \
-			or (preview and chosen_pin.is_valid() and not chosen_pin.call().is_empty()) or not _reachable(r, _car_lane(true)):
+			or (preview and chosen_pin.is_valid() and not chosen_pin.call().is_empty()) or not _can_board(r, _car_lane()):
 		offer_step("phone", "blocked", source)
 		return false
 	if preview:
 		_offers += 1
-	r["from_phone"] = true
 	_ride = r
 	peeked = {}
 	hud.ticker_out()
@@ -788,20 +813,7 @@ func stranded_on() -> bool:
 
 ## A request from near where the car is.
 func _offer_here() -> void:
-	var p := Vector2(car.global_position.x, car.global_position.z)
-	var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
-	var hit := graph.snap(p, 40.0, heading, true, true)
-	if hit.is_empty():
-		hit = graph.snap(p, 60.0, Vector2.ZERO, true, true)
-	if hit.is_empty():
-		return
-	# Each request a new passenger (a skipped one isn't offered again).
-	var r := {}
-	for i in (ROAD_TRIES if is_finite(road_max) else 1):
-		_offers += 1
-		r = _make_ride(_base + _offers, hit[0], hit[2], p, PICKUP_MIN, PICKUP_MAX)
-		if not r.is_empty() and float(r["road"]) <= road_max:
-			break
+	var r := _nearby(false)
 	if r.is_empty():
 		return
 	_show_offer(r)
@@ -849,9 +861,11 @@ func _withdraw() -> void:
 ## really wait), the destination and the quirk (resolved on accepting). Same n, same ride from
 ## the same lane point. `here` (road life's "Pan wolny?!"): the passenger stands right there
 ## instead (no door picked, no story, they wait by the pin).
-func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, here := Vector2.INF, preview := false) -> Dictionary:
+func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, here := Vector2.INF, preview := false,
+		allow_long_story := true, attempt := 0, roads := {}) -> Dictionary:
+	var local_offer := not roads.is_empty()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = n * 9973 + 17
+	rng.seed = n * 9973 + 17 + attempt * 1000003
 	var west := func(a: Dictionary) -> bool: return a["d"] != "praga"
 	# Loop MW-3: at dawn, most requests are at an address by a club's door (a `club` passenger).
 	var club := ""
@@ -865,14 +879,16 @@ func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, h
 		pick = {"name": street if street != "" else "?", "ring": Vector3(here.x, map.ground_height(here.x, here.y), here.y),
 				"road": 0.0, "door": here, "at": graph.point_at(hit[0], hit[2]), "edge": hit[0], "s": hit[2]}
 	var doors: Array = club_doors.call() if club_doors.is_valid() and not stranded else []
+	var pickup_dist := _offer_roads(e, roads, JobPlaces.PICKUP_MAX if local_offer else INF) if not stranded else PackedFloat32Array()
+	var complete := _offer_roads.bind(e, roads) if local_offer and not preview else Callable()
 	if not doors.is_empty() and rng.randf() < 0.7:
 		var door: Array = doors[rng.randi() % doors.size()]
 		var by_door := func(a: Dictionary) -> bool: return a["d"] != "praga" and (a["door"] as Vector2).distance_to(door[1]) < 60.0
-		pick = jobs._pick_address(e, s, from, lo, hi, rng, by_door, 0.0, preview)
+		pick = jobs._pick_address(e, s, from, lo, hi, rng, by_door, 0.0, preview, true, false, pickup_dist, door[1], 60.0, complete)
 		if not pick.is_empty():
 			club = str(door[0])
 	if pick.is_empty():
-		pick = jobs._pick_address(e, s, from, lo, hi, rng, west, 0.0, preview)
+		pick = jobs._pick_address(e, s, from, lo, hi, rng, west, 0.0, preview, true, false, pickup_dist, Vector2.INF, 0.0, complete)
 	if pick.is_empty():
 		return {}
 	var r := {"n": n, "pin_name": String(pick["name"]), "pin": pick["ring"], "away": float(pick["road"])}
@@ -915,6 +931,11 @@ func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, h
 		board_s = pickup_lane[2]
 		heading = graph.direction(board_edge, board_s)
 		board = graph.point_at(board_edge, board_s, graph.lane_offset(board_edge, pickup_lane[1]))
+	# A local deal can reject this boarding lane before looking for a destination or story.
+	if local_offer:
+		var away_m := graph.trip(pickup_dist, e, s, board_edge, board_s)
+		if not is_finite(away_m) or away_m > JobPlaces.PICKUP_MAX:
+			return {}
 	r["offset"] = offset
 	r["off_m"] = Vector2(pick["ring"].x, pick["ring"].z).distance_to(spot)
 	r["spot"] = Vector3(spot.x, map.terrain_height(spot.x, spot.y), spot.y)
@@ -924,10 +945,10 @@ func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, h
 	r["heading"] = heading
 	r["p_e"] = board_edge
 	r["p_s"] = board_s
+	var dist := _offer_roads(board_edge, roads, JobPlaces.RIDE_MAX)
 	# Where to: an address, or now and then a named place (the race finishes).
 	var named: Array = []
 	if rivals != null and rng.randf() < NAMED_SHARE:
-		var dist := graph.distances_from(graph.e_b[r["p_e"]], false)
 		for f in rivals.get("_finishes"):
 			# Nobody asks to be taken to the far end of a bridge, or to the map's edge (the
 			# L-shaped outline's, the jobs' pad: lane_graph.gd TARGET_PAD m in).
@@ -936,7 +957,7 @@ func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, h
 			if preview and not _new_area(graph.node_pos[int(f["node"])], from):
 				continue
 			var road: float = graph.e_len[r["p_e"]] - float(r["p_s"]) + dist[int(f["node"])]
-			if road >= RIDE_MIN and road <= RIDE_MAX:
+			if road >= JobPlaces.RIDE_MIN and road <= JobPlaces.RIDE_MAX:
 				named.append([f, road])
 	if not named.is_empty():
 		var f = named[rng.randi() % named.size()]
@@ -948,7 +969,8 @@ func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, h
 	else:
 		var not_here := func(a: Dictionary) -> bool:
 			return a["d"] != "praga" and a["name"] != r["pin_name"] and (not preview or _new_area(a["door"], from))
-		var to: Dictionary = jobs._pick_address(r["p_e"], r["p_s"], kerb, RIDE_MIN, RIDE_MAX, rng, not_here, 0.0, true)
+		var to: Dictionary = jobs._pick_address(board_edge, board_s, kerb, JobPlaces.RIDE_MIN, JobPlaces.RIDE_MAX, rng,
+				not_here, 0.0, true, true, false, dist)
 		if to.is_empty() or not to["reached"]:
 			return {}
 		r["dest"] = String(to["name"])
@@ -965,7 +987,8 @@ func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, h
 	# Pod Gigantami (F, 2026-11-06): now and then the passenger is late for a date there.
 	if (kind == "normal" and rng.randf() < DATE_SHARE) or force_passenger == "date":
 		var by_date := func(a: Dictionary) -> bool: return (a["door"] as Vector2).distance_to(DATE_DOOR) < 90.0
-		var date: Dictionary = jobs._pick_address(r["p_e"], r["p_s"], kerb, RIDE_MIN, 6000.0, rng, by_date)
+		var date: Dictionary = jobs._pick_address(board_edge, board_s, kerb, JobPlaces.RIDE_MIN, JobPlaces.SPECIAL_RIDE_MAX, rng,
+				by_date, 0.0, true, true, false, _offer_roads(board_edge, roads, JobPlaces.SPECIAL_RIDE_MAX), DATE_DOOR, 90.0)
 		if not date.is_empty() and date["reached"] and (not preview or _new_area(date["door"], from)):
 			kind = "date"
 			r["dest"] = "Pod Gigantami"
@@ -978,8 +1001,9 @@ func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, h
 	var race: Vector2 = hurry_to.call() if kind == "hurry" and hurry_to.is_valid() else Vector2.INF
 	if race != Vector2.INF:
 		var by_race := func(a: Dictionary) -> bool: return (a["door"] as Vector2).distance_to(race) < 350.0
-		var go: Dictionary = jobs._pick_address(r["p_e"], r["p_s"], kerb, RIDE_MIN, 6000.0, rng, by_race)
-		if not go.is_empty() and (not preview or (go["reached"] and _new_area(go["door"], from))):
+		var go: Dictionary = jobs._pick_address(board_edge, board_s, kerb, JobPlaces.RIDE_MIN, JobPlaces.SPECIAL_RIDE_MAX, rng,
+				by_race, 0.0, true, true, false, _offer_roads(board_edge, roads, JobPlaces.SPECIAL_RIDE_MAX), race, 350.0)
+		if not go.is_empty() and (not preview or _new_area(go["door"], from)):
 			r["dest"] = "Hyrax · %s" % go["name"]
 			_set_dropoff(r, go)
 			r["hyrax"] = true
@@ -1014,28 +1038,42 @@ func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, h
 	var can: bool = kind != "club" and kind != "date" and not bool(r.get("hyrax", false)) and not stranded
 	if force_story != "none" and not stranded and not _stories.is_empty() and ((can and sroll < Stories.SHARE) or force_story != ""):
 		var seen: Array = wallet.keep.get("podwozka_stories", []) if wallet != null else []
-		var skip: Array = []
-		# F (2026-11-07): each story goes to its real place (`to`); one whose place doesn't fit
-		# this pickup (too near, too far, no door) waits for another ride, and the next one is tried.
-		for attempt in 3:
-			var st: Dictionary = Stories.pick(_stories, seen + skip, rng, r["night"], force_story)
-			if st.is_empty() or skip.has(st["id"]):
-				break
-			var go := _story_place(r, st, rng, kerb)
-			if go.is_empty() or (preview and not _new_area(Vector2(go.ring.x, go.ring.z), from)):
-				skip.append(st["id"])
-				_log("story %s: its place %s doesn't fit this ride" % [st["id"], st["to"]["name"][1]])
-				if force_story != "":
-					break
-				continue
+		var story := _find_story(r, seen, rng, kerb, from, preview, allow_long_story, dist, roads)
+		if not story.is_empty():
+			var st: Dictionary = story[0]
 			r["story"] = st
 			r["name"] = String(st["name"])
 			r["note"] = ["%s · %s" % [st["who"][0], st["teaser"][0]], "%s · %s" % [st["who"][1], st["teaser"][1]]]
 			r["dest"] = String(st["to"]["name"][0])
-			_set_dropoff(r, go)
+			_set_dropoff(r, story[1])
 			r["eta"] = Rules.eta_for(r["road"], kind == "hurry")
-			break
 	return r
+
+
+## Try the eligible story destinations in hearing order within the regular band, then use that
+## same order for a long story when the request cadence allows one.
+func _find_story(r: Dictionary, seen: Array, rng: RandomNumberGenerator, kerb: Vector2, from: Vector2,
+		preview: bool, allow_long: bool, dist: PackedFloat32Array, roads := {}) -> Array:
+	var tried: Array = []
+	var order: Array[Dictionary] = []
+	while true:
+		var st := Stories.pick(_stories, seen, rng, r["night"], force_story, tried)
+		if st.is_empty():
+			break
+		order.append(st)
+		var go := _story_place(r, st, rng, kerb, JobPlaces.RIDE_MAX, dist)
+		if not go.is_empty() and (not preview or _new_area(Vector2(go.ring.x, go.ring.z), from)):
+			return [st, go]
+		if force_story != "":
+			break
+		tried.append(st["id"])
+	if not order.is_empty() and (allow_long or force_story != ""):
+		var long_dist := _offer_roads(r["p_e"], roads, JobPlaces.SPECIAL_RIDE_MAX)
+		for st in order:
+			var go := _story_place(r, st, rng, kerb, JobPlaces.SPECIAL_RIDE_MAX, long_dist)
+			if not go.is_empty() and (not preview or _new_area(Vector2(go.ring.x, go.ring.z), from)):
+				return [st, go]
+	return []
 
 
 ## Keep the lane point from the address picker. Named destinations still have a junction finish.
@@ -1049,16 +1087,21 @@ func _set_dropoff(ride: Dictionary, address: Dictionary) -> void:
 
 ## A story's real place: an address door within its `to.r` of `to.at`, 600 m to 6 km by road from
 ## the pickup ({} when none is).
-func _story_place(r: Dictionary, st: Dictionary, rng: RandomNumberGenerator, kerb: Vector2) -> Dictionary:
+func _story_place(r: Dictionary, st: Dictionary, rng: RandomNumberGenerator, kerb: Vector2,
+		hi := JobPlaces.SPECIAL_RIDE_MAX, distances := PackedFloat32Array()) -> Dictionary:
 	var to: Dictionary = st.get("to", {})
 	if to.is_empty():
 		return {}
 	var at := Vector2(float(to["at"][0]), float(to["at"][1]))
 	var reach := float(to.get("r", 120.0))
-	var near := func(a: Dictionary) -> bool: return (a["door"] as Vector2).distance_to(at) < reach
-	var go: Dictionary = jobs._pick_address(r["p_e"], r["p_s"], kerb, RIDE_MIN, 6000.0, rng, near)
-	if not go.is_empty() and go["reached"]:
-		return go
+	var e: int = r["p_e"]
+	var s: float = r["p_s"]
+	var dist := distances if not distances.is_empty() else graph.distances_from(graph.e_b[e], false)
+	if graph.point_at(e, s).distance_to(at) <= hi + reach + 30.0:
+		var near := func(a: Dictionary) -> bool: return (a["door"] as Vector2).distance_to(at) < reach
+		var go: Dictionary = jobs._pick_address(e, s, kerb, JobPlaces.RIDE_MIN, hi, rng, near, 0.0, true, true, true, dist, at, reach)
+		if not go.is_empty():
+			return go
 	# A big site with no address door near (the Palace of Culture, the Central Station, the
 	# Castle, the Stadium): the lane point `drop` by it (taxi_stories.json), reached from the
 	# junction before it.
@@ -1068,12 +1111,12 @@ func _story_place(r: Dictionary, st: Dictionary, rng: RandomNumberGenerator, ker
 	var hit := graph.snap(Vector2(float(drop_at[0]), float(drop_at[1])), 30.0, Vector2.ZERO, true, true, true)
 	if hit.is_empty():
 		return {}
-	var dist := graph.distances_from(graph.e_b[r["p_e"]], false)
-	var road: float = graph.trip(dist, r["p_e"], r["p_s"], hit[0], hit[2])
-	if road < RIDE_MIN or road > 6000.0:
+	var road := graph.trip(dist, e, s, hit[0], hit[2])
+	if road < JobPlaces.RIDE_MIN or road > hi:
 		return {}
 	var p: Vector2 = graph.point_at(hit[0], hit[2])
-	return {"ring": Vector3(p.x, graph.surface(hit[0], p), p.y), "road": road, "finish": graph.e_a[hit[0]]}
+	return {"ring": Vector3(p.x, graph.surface(hit[0], p), p.y), "road": road, "finish": graph.e_a[hit[0]],
+			"reached": true, "edge": hit[0], "s": hit[2]}
 
 
 # --- pickup ---------------------------------------------------------------------------------
@@ -1094,7 +1137,7 @@ func _begin() -> void:
 	_rider.visible = true
 	_ride["pickup_eta"] = Rules.eta_for(maxf(float(_ride["away"]), 60.0))
 	# Use the same lane as the preview and keep both legs inside the playable map.
-	var hit := _car_lane(_ride.get("from_phone", false))
+	var hit := _car_lane()
 	var board := Vector2(_ride["board"].x, _ride["board"].z)
 	_route = PackedVector2Array()
 	_route_ids = PackedInt32Array()

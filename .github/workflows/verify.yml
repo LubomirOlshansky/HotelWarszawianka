@@ -137,10 +137,10 @@ jobs:
       # The list is the `quick` group in tools/ci_steps.txt, one line per step.
       - name: tools/verify.sh, the steps that need no map
         env:
-          GODOT: /home/runner/godot/godot
           NW_STEP_LIMIT: 1500   # a mesh step takes longer beside two others
           NW_MAP_PACK: "off"   # the map job fetches and builds the map; this one stays map-free
         run: |
+          export GODOT="$HOME/godot/godot"
           $GODOT --headless --path game --import > /dev/null 2>&1 || true   # once, before the lanes share it
           test -f game/.godot/global_script_class_cache.cfg   # no import: each lane would start its own
           python3 -I tools/ci_lanes.py --steps=${{ matrix.steps }} --lanes=3 --logs="$RUNNER_TEMP/verify"
@@ -153,11 +153,9 @@ jobs:
           path: ${{ runner.temp }}/verify
           retention-days: 14
 
-  # 2026-11-29: the map setup (the split and the prebuilt sectors, ~15 min on a cache miss, which
-  # any game/scripts change is) runs once here, and every shard restores its result: before, each
-  # shard baked the same city on its own and the smoke and landmarks shard hit the 90 min limit
-  # (#1211 88 min, #1213 killed). The cache key is the derived files' inputs, exact; a shard never
-  # bakes (fail-on-cache-miss), so all shards check the same prebuilt city.
+  # Each shard restores the same exact city prepared here. city.yml warms main's cache outside
+  # the verify queue. A cache miss still bakes here for this run (24-41 min in the Dec 31 logs).
+  # Keep these setup steps in sync with city.yml (tools/ci_tier.py --selftest).
   map-setup:
     name: map setup
     needs: tier
@@ -196,8 +194,8 @@ jobs:
           path: build/map-pack
           key: map-pack-${{ hashFiles('tools/map_pack.json') }}
 
-      # Exit 3: the pack tools/map_pack.json names is not published yet (a new pack's PR, before
-      # its release asset is up): the map checks are skipped with a warning instead of failing.
+      # Exit 3 means the pack's release asset has yet to be published. Map shards wait for a
+      # ready city, and the gate fails if the tier asked for a map.
       # The repository is private since 2026-11-08: the release asset downloads through the API
       # with the job's token.
       - name: Fetch the map pack
@@ -209,7 +207,7 @@ jobs:
           python3 -I tools/map_pack.py fetch
           code=$?
           if [ $code -eq 3 ]; then
-            echo "::warning title=Map pack not published::the map checks were skipped (tools/map_pack.py: publish the release asset)"
+            echo "::warning title=Map pack not published::city setup skipped (tools/map_pack.py: publish the release asset)"
             echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
           echo "ready=true" >> "$GITHUB_OUTPUT"; exit $code
@@ -237,9 +235,8 @@ jobs:
 
       - name: The split and the prebuilt sectors (tools/setup_map.sh)
         if: steps.pack.outputs.ready == 'true'
-        env:
-          GODOT: /home/runner/godot/godot
         run: |
+          export GODOT="$HOME/godot/godot"
           mkdir -p build
           xvfb-run -a -s "-screen 0 1280x720x24" zsh tools/setup_map.sh --if-needed || { tail -30 build/setup_map.log; exit 1; }
 
@@ -255,17 +252,13 @@ jobs:
             game/map/shared
           key: ${{ steps.key.outputs.key }}
 
-  # The tier's shards in parallel (tools/ci_tier.py), each on map-setup's city; a long group is split
-  # in parts ("smoke 1/2", ...) since 2026-12-01.
+  # The tier's shards run in parallel on map-setup's city, including the three smoke parts.
   map:
     name: map (${{ matrix.part }})
     needs: [tier, map-setup]
     if: needs.tier.outputs.map == 'true' && needs.map-setup.outputs.ready == 'true'
     runs-on: ubuntu-latest
-    # 90 and a 1500 s step limit since 2026-11-21: after #980 the smoke and landmarks shard took
-    # 64 min and one runtime-city step 873 s on a slow runner (tools/ci_tier.py, FULL_SHARDS).
-    # Since 2026-11-29 the setup is map-setup's and a shard is its checks; since
-    # 2026-12-23 two of them run at once, about 25 min a shard.
+    # Map checks run two at a time per shard, with the step limit below.
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -336,10 +329,10 @@ jobs:
 
       - name: tools/verify.sh, the map steps
         env:
-          GODOT: /home/runner/godot/godot
           STRICT_OUTCOME: 1   # a run that a busy machine keeps from its end is red, not a warning
           NW_STEP_LIMIT: 2400   # 1500 until 2026-12-23; a step beside others takes longer
         run: |
+          export GODOT="$HOME/godot/godot"
           $GODOT --headless --path game --import > /dev/null 2>&1 || true   # once, before the lanes share it
           test -f game/.godot/global_script_class_cache.cfg   # no import: each lane would start its own
           python3 -I tools/ci_lanes.py --steps=${{ matrix.steps }} --lanes=2 --logs="$RUNNER_TEMP/verify-map"
