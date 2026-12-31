@@ -214,6 +214,7 @@ jobs:
       - name: tools/verify.sh, the shard's local steps
         env:
           GODOT: /home/runner/godot/godot
+          STRICT_OUTCOME: 1   # as in verify.yml: a run that never reaches its outcome is red, not a warning
           NW_STEP_LIMIT: 2400
           PART: ${{ matrix.part }}
           STEPS: ${{ matrix.steps }}

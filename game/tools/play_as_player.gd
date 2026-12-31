@@ -29,6 +29,7 @@ extends SceneTree
 ##       -- --nosave --prebuilt --play-dir=DIR
 
 const PlaytestRoute := preload("res://scripts/playtest_route.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 const Messages := preload("res://scripts/messages.gd")
 const PlayStats := preload("res://scripts/play_stats.gd")
 
@@ -567,6 +568,23 @@ func _probe() -> Dictionary:
 	out["camera"] = m._camera_name
 	out["camera_owner"] = m._camera_source
 	out["camera_set"] = PlayStats.camera_name(m.settings.camera_view)
+	out["pedals"] = _named("gas").has_area()
+	out["physics"] = m.car.is_physics_processing() and m.car.collision_layer != 0 and m.car.collision_mask != 0
+	out["collide"] = str(m.car.collide)
+	out["soft"] = m._soft_on()
+	# 0 the first delivery is still ahead, else Wallet.FIRST_WIN_PAID or FIRST_WIN_SKIPPED.
+	out["first_win"] = int(m.wallet.intro.get(Wallet.FIRST_WIN_KEY, 0))
+	# The activity that is on ("" when none) and the card that waits for a thumb, with its answers in order.
+	out["activity"] = m.activities.busy_tag() if m.get("activities") != null else ""
+	out["card"] = _card_key(m)
+	var answers := PackedStringArray()
+	if out["card"] != "":
+		var row: BoxContainer = m.hud._invite.buttons if m.hud._invite_up else (m.hud._call_buttons if m.hud._call_mode else m.hud._card_buttons)
+		for i in row.get_child_count():
+			var b := row.get_node_or_null("button%d" % i) as Button
+			if b != null and b.is_visible_in_tree() and not b.disabled:
+				answers.append((b.text + " " + _words_under(b)).strip_edges().replace("\n", " / "))
+	out["answers"] = answers
 	if m.get("flying") == true:
 		# x, y, z are the parked car's: the helicopter's own place, and its height over what is under it.
 		var h: Vector3 = m.heli.global_position

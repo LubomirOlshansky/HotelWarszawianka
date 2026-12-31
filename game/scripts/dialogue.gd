@@ -46,6 +46,7 @@ var spent_usec := 0
 
 const Chatter := preload("res://scripts/chatter.gd")
 const Messages := preload("res://scripts/messages.gd")
+const Lang := preload("res://scripts/lang.gd")
 const CityNow := preload("res://scripts/city_now.gd")
 const PATH := "res://data/dialogue.json"
 const SHOUT_GAP := 9.0          # seconds between two drivers' shouts
@@ -60,6 +61,7 @@ const HOST_AFTER_TITLE := 5.0
 ## By traffic.gd Kind (CAR, TAXI, VAN, BUS, POLICE, BIKE).
 const DRIVERS := ["Kierowca", "Taksówkarz", "Dostawca", "Kierowca autobusu", "Policjant", "Motocyklista"]
 const LORRY_DRIVER := "Tirowiec"
+const STREET_CUT_GROUPS := ["bus_stop", "traffic", "taxi_rank", "kladka", "dog_walkers", "cyclists", "runners", "office"]
 
 var lines := {}
 var bubbles: Control
@@ -132,10 +134,18 @@ static func all_words(group: String, key: String) -> Array:
 ## group has none. Lines with {"only": ...} notes are left out unless `tag` is one
 ## of them; with `prefer`, a line made for `tag` is picked when there is one.
 func line(group: String, tag := "", prefer := false) -> Array:
+	return _pick_line(group, tag, prefer)
+
+
+## Street lines use the same shuffled bags. A screened-out attempt leaves
+## every entry in the bag, including when the speaker could become visible later.
+func _pick_line(group: String, tag: String, prefer: bool, passing := false, show := Callable()) -> Array:
 	var all: Array = lines.get(group, [])
 	var fits: Array[int] = []
 	var made_for: Array[int] = []
 	for i in all.size():
+		if passing and not _pass_text_fits(all[i]):
+			continue
 		var only = notes(all[i]).get("only", null)
 		if only == null:
 			fits.append(i)
@@ -149,6 +159,8 @@ func line(group: String, tag := "", prefer := false) -> Array:
 	# A shuffled bag per group and situation: every line once before any repeats,
 	# and never the same line twice in a row.
 	var key := "%s|%s|%s" % [group, tag, prefer]
+	if passing:
+		key += "|" + Lang.code
 	var bag: Array = _bags.get(key, [])
 	bag = bag.filter(func(i: int) -> bool: return i in fits)
 	if bag.is_empty():
@@ -160,7 +172,13 @@ func line(group: String, tag := "", prefer := false) -> Array:
 			bag[j] = t
 		if bag.size() > 1 and bag[bag.size() - 1] == _last.get(group, -1):
 			bag.reverse()
-	var pick: int = bag.pop_back()
+	var pick: int = bag.back()
+	if show.is_valid() and not show.call(all[pick]):
+		## Let a different width try next time without spending this joke.
+		bag.push_front(bag.pop_back())
+		_bags[key] = bag
+		return []
+	bag.pop_back()
 	_bags[key] = bag
 	_last[group] = pick
 	return all[pick]
@@ -168,6 +186,12 @@ func line(group: String, tag := "", prefer := false) -> Array:
 
 func notes(l: Array) -> Dictionary:
 	return l[2] if l.size() > 2 and l[2] is Dictionary else {}
+
+
+func _pass_text_fits(l: Array) -> bool:
+	var short := caption(l, true)
+	return Lang.pick(l[0], l[1]).length() <= Chatter.PASS_CHARS \
+			or Lang.pick(short[0], short[1]).length() <= Chatter.PASS_CHARS
 
 
 ## Keep the catalogue entry intact for voice lookup and history. A replacement can
@@ -200,17 +224,35 @@ func broadcast(station: Node, l: Array, fields := {}, priority := Messages.RADIO
 ## gives [].
 func say(anchor: Variant, speaker: String, group: String, tag := "", seconds := 4.0,
 		accent := Color("#ffd23f"), height := 2.6, prefer := false, kind := Chatter.QUEST, key := "", small := false) -> Array:
+	if speaker in DRIVERS or speaker == LORRY_DRIVER:
+		speaker = ""
 	if bubbles != null:
-		if kind == Chatter.AMBIENT and bubbles.muted():
+		var street := kind >= Chatter.REACTION and street_speech()
+		if kind == Chatter.AMBIENT and not street and bubbles.muted():
 			return []  # G16
 		if not bubbles.allows(kind, key) and not bubbles.is_talking(anchor):
 			return []
+		if street:
+			var show := func(l: Array) -> bool:
+				var short := caption(l, true) if notes(l).has("short") else []
+				return bubbles.say(anchor, speaker, l[0], l[1], seconds, accent, height, kind, key, small, "", short)
+			return _pick_line(group, tag, prefer, bubbles.chatter.passing(), show)
 	var l := line(group, tag, prefer)
 	if l.is_empty() or bubbles == null:
 		return l
-	if not bubbles.say(anchor, speaker, l[0], l[1], seconds, accent, height, kind, key, small, "", caption(l, true)):
+	var old_cut: Array = notes(l).get("legacy_short", []) if group in STREET_CUT_GROUPS else caption(l, true)
+	if not bubbles.say(anchor, speaker, l[0], l[1], seconds, accent, height, kind, key, small, "", old_cut):
 		return []
 	return l
+
+
+## Existing city ticks use this before considering their nearby speakers.
+func passing_street() -> bool:
+	return bubbles != null and bubbles.has_method("passing_street") and bubbles.passing_street()
+
+
+func street_speech() -> bool:
+	return bubbles != null and bubbles.has_method("street_view") and bubbles.street_view()
 
 
 ## `say` for ambient chatter: nothing (and no line used up) while the player drives fast (G16),
@@ -250,17 +292,11 @@ func on_driver_blocked(d) -> void:
 func _shout(d, key := "") -> void:
 	if _shout_wait > 0.0 or bubbles == null or not bubbles.allows(Chatter.REACTION, key):
 		return
-	_shout_wait = SHOUT_GAP
-	# The bubble follows this car while it lives; a pooled car reused for another
-	# one later has a new slot or kind, and the bubble then stays put out of sight.
-	var slot: int = d.slot
-	var kind: int = d.kind
-	var anchor := func() -> Vector3:
-		if not d.active or d.slot != slot or d.kind != kind:
-			return Vector3.INF
-		return d.pos + Vector3(0, d.size.y + 0.4, 0)
-	var who: String = LORRY_DRIVER if d.lorry else DRIVERS[clampi(kind, 0, DRIVERS.size() - 1)]
-	say_reaction(anchor, who, "traffic", "", 3.0, Color("#e2574c"), 2.6, false, key)
+	var anchor: Callable = d.speech_anchor(d.size.y + 0.4)
+	var street := street_speech()
+	var said := say_reaction(anchor, "", "traffic", "", 3.0, Color("#e2574c"), 2.6, false, key)
+	if not street or not said.is_empty():
+		_shout_wait = SHOUT_GAP
 
 
 # --- the radio host -------------------------------------------------------------------

@@ -1,5 +1,5 @@
 extends "res://scripts/landmarks/shared.gd"
-## The two hipped ranges at the square, the apartments off Sewerynów and the block at Kopernika 11.
+## The two hipped ranges at the square and the apartments off Sewerynów.
 ## The street row and the low court buildings have their own footprints and site owners.
 
 const KP_SW := Vector2(-406.7, -488.6)
@@ -11,7 +11,6 @@ const KP_BACK := Vector2(-414.1, -499.5)
 const KP_EAVE := 13.65
 const KP_RISE := 5.25
 const KP_TALL_DECK := 28.5
-const KP_BLOCK_DECK := 23.55
 ## The orange tile, silver dormers and warmer plaster are seen together in 3D view h000.
 const KP_TILE := Color("#c36143")
 const KP_ZINC := Color("#a4aeb6")
@@ -21,10 +20,7 @@ const KP_ARCADE := Color("#c6b9a2")
 const KP_TALL_NOTCH := [Vector2(-386.7, -592.3), Vector2(-393.9, -589.4), Vector2(-391.2, -582.6), Vector2(-383.9, -585.5)]
 const KP_FIRE_BRICK := Color("#b88d79")
 const KP_FIRE_PLASTER := Color("#c8c7c3")
-const KP_BLOCK_METAL := Color("#b9bec1")
-const KP_BLOCK_PLASTER := Color("#d3ccbe")
 const KP_SHOP_AMBER := Color("#dba76c")
-const KP_SHOP_CREAM := Color("#ded0ab")
 
 
 ## Find by a point inside each mapped wall so the sector index can supply the same outlines.
@@ -32,7 +28,6 @@ func _find_kp_obozna() -> void:
 	for row: Array in [
 		["kp_obozna", Vector2(-365.0, -509.0)],
 		["kp_sewerynow_tall", Vector2(-400.0, -585.0)],
-		["kopernika_block", Vector2(-340.0, -495.0)],
 	]:
 		var key: String = row[0]
 		var ring := _outline_at(row[1])
@@ -361,101 +356,3 @@ func _kpo_tall_fronts(ring: PackedVector2Array) -> void:
 			var y := _g + 1.2 + 3.33 * level
 			for u: float in axes:
 				kit_casement(u, y, 1.7, 0.58, PAL_WHITE_STONE, PAL_GLASS_STEEL, Bars.MULLION, true)
-
-
-## The slab's rear notch remains open all the way to its pale metal roof.
-func _build_kopernika_block(site: Dictionary) -> void:
-	var mapped: PackedVector2Array = site["zone"][0]
-	var ring := _simplify(mapped, 0.75)
-	_mode = M_STONE
-	_g = float(map.terrain_height(-352.5, -487.0))
-	var deck := _g + KP_BLOCK_DECK
-	var rim := deck + 0.58
-	_prism(ring, _ground_under(mapped) - 0.65, rim, KP_BLOCK_PLASTER, Color.TRANSPARENT)
-	_kpo_deck(ring, deck, rim, KP_BLOCK_PLASTER, KP_BLOCK_METAL)
-	kit_front(Vector2(-329.2, -506.8), Vector2(-356.4, -495.1))
-	var rail := _lrect(Rect2(1.8, -7.35, 24.5, 6.0))
-	_prism(rail, deck, deck + 0.22, PAL_ROOF_PALE, KP_BLOCK_METAL.lightened(0.08))
-	_kpo_block_roof(deck)
-	_kpo_block_fronts(ring)
-	_collide(ring)
-
-
-## Keep the sheet roof pale. The rear wings have scattered rusty laps and small stacks.
-func _kpo_block_roof(deck: float) -> void:
-	for u: float in [4.10, 8.35, 12.5, 17.55, 22.65]:
-		kit_chimney(u, -4.35, deck + 0.22, 0.68, PAL_PALE_CONCRETE, 0.87, PAL_ROOF_PALE)
-	for point: Vector2 in [Vector2(2.2, -12.4), Vector2(7.5, -15.8), Vector2(6.15, -20.9),
-			Vector2(9.7, -23.0), Vector2(25.4, -12.1), Vector2(24.8, -20.9)]:
-		kit_chimney(point.x, point.y, deck, 0.83, PAL_PALE_CONCRETE, 1.12, PAL_ALUMINIUM)
-	_prism(_lrect(Rect2(7.5, -10.95, 3.1, 3.2)), deck, deck + 0.94, PAL_PALE_CONCRETE, PAL_ROOF_PALE)
-	var oxide := KP_BLOCK_METAL.lerp(PAL_NEW_COPPER, 0.48)
-	for u: float in [1.8, 3.1, 5.45, 6.7, 8.9, 23.85, 25.1]:
-		for k in 5:
-			var v := -10.7 - k * 2.48 + sin(u * 4.1 + k) * 0.56
-			_roof_flat(_lrect(Rect2(u, v, 0.46 + 0.14 * (k % 3), 0.38 + 0.1 * (k % 2))),
-					deck + 0.035, oxide.lightened(0.05 * (k % 2)))
-	for u: float in [1.45, 4.65, 8.05, 24.85, 27.20]:
-		_roof_flat(_lrect(Rect2(u, -22.85, 0.08, 13.6)), deck + 0.065, KP_BLOCK_METAL.darkened(0.13))
-
-
-## Five columns face the square. Put the dressed portal and bracketed balconies on Kopernika.
-func _kpo_block_fronts(ring: PackedVector2Array) -> void:
-	for i in ring.size():
-		var start := ring[i]
-		var end := ring[(i + 1) % ring.size()]
-		var out := _out(ring, start, end)
-		var width := kit_front_out(start, end, out)
-		kit_night("flats_warm")
-		kit_flat(6.0, true)  # Profile: flats_warm
-		kit_use(Use.FLAT)
-		if width < 3.2:
-			continue
-		var north := out.y < -0.80 and width > 29.0
-		var west := out.x < -0.79 and width > 18.0
-		var count := 8 if north else (5 if west else maxi(1, roundi(width / 4.2)))
-		var axes := _spread(0.55, width - 0.55, count)
-		if north:
-			_kpo_block_entry(width, axes)
-		if west:
-			var band := _g + KP_BLOCK_DECK - 1.64
-			kit_proud_block(0.07, width - 0.07, 0.042, band, _g + KP_BLOCK_DECK + 0.46,
-					KP_BLOCK_PLASTER.darkened(0.16))
-			for k in range(1, 5):
-				var seam := 0.55 + (width - 1.1) * k / 5.0
-				kit_proud_block(seam - 0.043, seam + 0.043, 0.032, _g + 0.16, band,
-						KP_BLOCK_PLASTER.darkened(0.13))
-		for level in range(1 if north else 0, 6):
-			var y := _g + 1.03 + (3.45 if level > 0 else 0.0) + 3.82 * maxi(0, level - 1)
-			for k in count:
-				var u := float(axes[k])
-				if north or west:
-					var has_balcony := north and k in [1, 3, 6] and level in [2, 3, 4]
-					kit_casement(u, y, 1.61 if has_balcony else 1.45, 0.62, PAL_WHITE_STONE,
-							PAL_GLASS_DARK, Bars.MULLION if north else Bars.NONE, north)
-					if has_balcony:
-						kit_balcony_run(u - 1.12, u + 1.12, y - 0.08, Rail.PICKET, PAL_IRON, PAL_WARM_GRANITE, 0.91)
-						if level == 2:
-							for offset: float in [-0.73, 0.73]:
-								kit_proud_block(u + offset - 0.09, u + offset + 0.09, 0.49, y - 0.63, y - 0.26,
-										PAL_WARM_GRANITE.darkened(0.12))
-				else:
-					kit_panes([u], [y], 1.08, 1.43, PAL_GLASS_STEEL)
-
-
-## A triangular stone hood and engaged piers frame the wooden doors, between warm shop panes.
-func _kpo_block_entry(width: float, axes: Array) -> void:
-	var centre: float = axes[3]
-	var ground: float = map.terrain_height(_w(centre, 0.0).x, _w(centre, 0.0).y)
-	kit_ledge(0.13, width - 0.13, _g + 4.01, 0.22, PAL_WARM_GRANITE, 0.17)
-	for k in axes.size():
-		var u := float(axes[k])
-		if k == 3:
-			kit_door(u, ground + 0.09, 2.66, 1.00, PAL_WARM_GRANITE, PAL_OAK)
-			kit_pilaster(u - 1.25, ground + 0.02, ground + 2.94, PAL_WARM_GRANITE, 0.35, 0.20)
-			kit_pilaster(u + 1.25, ground + 0.02, ground + 2.94, PAL_WARM_GRANITE, 0.35, 0.20)
-			kit_pediment(u, 1.50, ground + 2.96, 0.51, PAL_WARM_GRANITE, PAL_GREY_STONE, 0.39)
-		elif k in [2, 4, 5]:
-			kit_shop_pane(u, ground + 0.19, ground + 2.7, 0.82, PAL_OAK, PAL_GLASS_DARK, KP_SHOP_CREAM)
-		else:
-			kit_casement(u, ground + 0.91, 1.72, 0.68, PAL_WHITE_STONE, PAL_GLASS_DARK, Bars.CROSS, true)
