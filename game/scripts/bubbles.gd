@@ -505,7 +505,7 @@ func _frame(dt: float) -> void:
 		if b.has("paper"):
 			var paper: Dictionary = b.paper
 			if street_hud.street_speech_view() != paper.view or paper.language != Lang.code \
-					or (chatter.passing() and not paper.passing) or not chatter.street_open(b.kind, b.item.key) \
+					or (chatter.passing() and not paper.slim) or not chatter.street_open(b.kind, b.item.key) \
 					or not (_street_holds(b) \
 							or _street_point(_where(b.anchor, b.height), b.anchor, b.item.key, false).is_finite()):
 				_drop_bubble(i)
@@ -629,7 +629,8 @@ func _prepare_street(anchor: Variant, height: float, speaker: String, pl: String
 			continue
 		if not street_hud.street_sightline(world):
 			return Messages.NOTHING_READY
-		return {"pl": a, "en": b, "passing": passing, "view": street_hud.street_speech_view(),
+		# One short row may go on when the car pulls away; a parked paragraph may not.
+		return {"pl": a, "en": b, "passing": passing, "slim": rows == 1 and within_ceiling and text.length() <= Chatter.PASS_CHARS, "view": street_hud.street_speech_view(),
 				"language": Lang.code, "size": size_, "para": para, "fs": fs, "ns": ns, "name_h": name_h, "shout": shout}
 	return Messages.NOTHING_READY
 
