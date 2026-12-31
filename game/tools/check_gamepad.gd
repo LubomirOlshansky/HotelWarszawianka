@@ -390,11 +390,26 @@ func _ui() -> void:
 	Gamepad.note(_press(JOY_BUTTON_A, true))
 	g.open_card()
 	await process_frame
-	var worn: Button = (g.card.get("_swatches") as Dictionary).get(g.current())
-	if root.gui_get_focus_owner() != worn:
-		fails.append("P11 the garage by the pad: focus %s, not the paint worn (%s)" % [root.gui_get_focus_owner(), g.current()])
+	var cars: Button = g.card._signs["cars"]
+	if root.gui_get_focus_owner() != cars:
+		fails.append("P11 the garage by the pad: focus %s, expected AUTA" % root.gui_get_focus_owner())
+	cars.pressed.emit()
+	await process_frame
+	await process_frame
+	if root.gui_get_focus_owner() != g.card._items[g.shop_state()["car"]]:
+		fails.append("P11 opening a section by the pad should focus the driven car")
+	var next_car: Button = g.card._items["bolonez"]
+	next_car.grab_focus()
+	next_car.pressed.emit()
+	if root.gui_get_focus_owner() != next_car:
+		fails.append("P11 a pad selection lost focus after refreshing the tray")
 	var shut := [0]
 	g.card.closed.connect(func() -> void: shut[0] += 1)
+	_button(JOY_BUTTON_B, true)
+	_button(JOY_BUTTON_B, false)
+	await process_frame
+	if shut[0] != 0 or root.gui_get_focus_owner() != cars:
+		fails.append("P11 B from a section should return to its sign in the room")
 	_button(JOY_BUTTON_B, true)
 	_button(JOY_BUTTON_B, false)
 	await process_frame

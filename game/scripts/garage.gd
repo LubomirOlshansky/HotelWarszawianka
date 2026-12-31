@@ -139,7 +139,7 @@ var story_pending: Callable
 ## A friend's story call is owed (story_quests.gd `owes`): the goal's toast waits for it.
 var story_owed: Callable
 ## --garage=parts: the card opens on the parts tab (G13).
-var start_tab := "paint"
+var start_tab := GarageCard.HUB
 ## --garage-log: the card, the buys and the paints.
 var log_on := false
 ## Time spent in this script since the bench last read it (µs).
@@ -516,7 +516,7 @@ func open_my_car() -> void:
 	if gift_waiting():
 		open_card(GarageCard.ROOF, "remote")
 	else:
-		open_card("parts", "mine")
+		open_card(GarageCard.HUB, "mine")
 
 
 ## The car wears the wallet's model, tuning and nitro (at the start, and after every purchase).
@@ -784,7 +784,7 @@ static func car_races(player: Node, meet: Node) -> bool:
 	return (player.has_method("borrowed") and player.borrowed()) or (meet != null and meet.tuned()) or player.get("rally") != null or not player.get_tree().get_nodes_in_group(&"town_closed").is_empty()
 
 
-func open_card(start_tab := "paint", how := "garage") -> void:
+func open_card(start_tab := GarageCard.HUB, how := "garage") -> void:
 	if _open or hud == null:
 		return
 	_open = true
