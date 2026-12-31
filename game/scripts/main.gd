@@ -5686,7 +5686,7 @@ func _water_frame(dt: float) -> void:
 
 ## All cues share the tier of the contact episode's first hit (crash_fx.gd says what is metal).
 func _on_collision_feedback(collider: Object, tier: Car.CollideRules.Feedback, point: Vector3, normal: Vector3, incoming: Vector3) -> void:
-	crash_fx.dust_k = 0.4 if hud.race_view else 1.0
+	crash_fx.dust_k = 0.4 if hud.race_view or eyes.on else 1.0
 	crash_fx.crash(point, normal, incoming, tier, car.global_position.y, CrashFx.is_metal(collider, point, sfx))
 	if sfx != null: sfx.impact(Car.CollideRules.FEEDBACK[tier])
 	Haptics.knock(Car.CollideRules.FEEDBACK[tier].get("buzz", Vector2.ZERO))

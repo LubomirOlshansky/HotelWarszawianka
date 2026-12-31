@@ -6,6 +6,7 @@
 - fixed: behind the car and inside it a crash never moved the camera (the lens was placed after the shake)
 - fixed: slipping past a post near the bumper's edge, the engine slid the car back across the post and into a full stop
 - fixed: thrown back by a hit, the brake pedal read COFA (reversing) though nobody was reversing
+- fixed: seen from behind the car, the dust of a crash hung on the wall like stones; it is small there now and rises off the road
 - found: at the Palm's ring in Kebabulo's job the card reads 0 m a little before the car counts as in (seen standing 9.8 m from its middle)
 - found: with old Medium (the players' setting until now) check_stuck_spots failed 3 of 115 spots, one a stall in the W-Z tunnel, because the check drives with V1; it now takes `--collide=`. With the new Medium one is left, at Kino Muranów: the car leaves the stairs' foot for the lower middle of the forecourt, which the check reads as a fall
 

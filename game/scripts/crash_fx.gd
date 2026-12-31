@@ -135,12 +135,13 @@ func crash(at: Vector3, normal: Vector3, car_vel: Vector3, tier: CollideRules.Fe
 	for i in int(row["dust"]):
 		var k := _du_next
 		_du_next = (_du_next + 1) % DUST
-		_du_pos[k] = at + side * _rng.randf_range(-0.9, 0.9) + Vector3(0.0, _rng.randf_range(-0.2, 0.3), 0.0)
-		_du_pos[k].y = maxf(_du_pos[k].y, ground_y + 0.15)
+		# Off the road by the bumper: at the bonnet's height the puffs hang on the wall like stones.
+		_du_pos[k] = at + side * _rng.randf_range(-1.1, 1.1)
+		_du_pos[k].y = ground_y + _rng.randf_range(0.1, 0.4)
 		_du_vel[k] = n * _rng.randf_range(0.4, 1.8) + along * _rng.randf_range(0.05, 0.2) \
-				+ side * _rng.randf_range(-0.8, 0.8) + Vector3.UP * _rng.randf_range(0.5, 1.6)
+				+ side * _rng.randf_range(-1.8, 1.8) + Vector3.UP * _rng.randf_range(0.3, 1.0)
 		_du_age[k] = 0.0
-		_du_life[k] = _rng.randf_range(0.8, 1.4)
+		_du_life[k] = _rng.randf_range(0.5, 0.9)
 		_du_size[k] = _rng.randf_range(0.35, 0.7) * size * dust_k
 		var c: Color = DUST_COLOURS[_rng.randi() % DUST_COLOURS.size()]
 		var b := k * 16
