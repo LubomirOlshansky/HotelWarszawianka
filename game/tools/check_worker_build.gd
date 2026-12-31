@@ -21,6 +21,9 @@ const CityBarriers := preload("res://scripts/city_barriers.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
+const BlockCity := preload("res://scripts/block_city.gd")
+const SectorStreamer := preload("res://scripts/sector_streamer.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const INDEX_JSON := "res://map/index.json"
 ## The functions allowed to read a file or a mesh in sector build code (tools/check_architecture.py's
 ## worker rule); an entry with a `site` names a site whose build reads what such a function cached.
@@ -105,8 +108,58 @@ func _initialize() -> void:
 					MapBuilder.sector_name(key), "\n  ".join(wide)])
 			quit(1)
 			return
-	print("check_worker_build: OK")
-	quit(0)
+	var ok := _blocks_join(keys[0])
+	print("check_worker_build: " + ("OK" if ok else "FAIL (Blocks worker handoff)"))
+	quit(0 if ok else 1)
+
+
+## Headless may let a worker read meshes without blocking. Require that only the main-thread
+## handoff ever converts them, and that a blocking jump can join the real Blocks worker.
+func _blocks_join(key: Vector2i) -> bool:
+	var streamer := SectorStreamer.new()
+	streamer.map = map
+	streamer._sectors = Node3D.new()
+	streamer.add_child(streamer._sectors)
+	streamer.keys.append(key)
+	map.open_maps(streamer.keys, 1)
+	streamer._state[key] = {"s": SectorStreamer.WANTED}
+	streamer.stuck_ms = int(seconds * 1000.0)
+	streamer.worker_stuck.connect(func(_why: String, sector: String, _ms: int, recovered: bool) -> void:
+		if not recovered:
+			print("check_worker_build: Blocks worker did not join for %s" % sector)
+			OS.kill(OS.get_process_id()))
+	var before := Tiers.blocks
+	Tiers.blocks = true
+	streamer._poll_worker(Vector3.ZERO)
+	var joined := streamer._join_worker("Blocks check", false)
+	var sector := streamer._task_root
+	streamer._task_root = null
+	var detailed := 0
+	var converted := 0
+	if sector != null:
+		for child in sector.get_children():
+			var node := child as MeshInstance3D
+			if BlockCity.is_building(node, map.building_material):
+				if node.mesh.has_meta(BlockCity.BUILT):
+					converted += 1
+				else:
+					detailed += 1
+	var ok := detailed > 0 and converted == 0
+	print("check_worker_build: Blocks worker joined in %d ms with %d detailed and %d converted meshes" % [joined, detailed, converted])
+	if sector != null and streamer._start_adding(key, sector):
+		for child: Node in streamer._state[key]["queue"]:
+			var node := child as MeshInstance3D
+			if BlockCity.is_building(node, map.building_material) and node.mesh.has_meta(BlockCity.BUILT):
+				converted += 1
+			child.free()
+		streamer._state[key]["queue"].clear()
+		ok = ok and converted == detailed
+		print("check_worker_build: %d Blocks meshes at the main-thread handoff" % converted)
+	else:
+		ok = false
+	Tiers.blocks = before
+	streamer.free()
+	return ok
 
 
 ## The sector's meshes and batches that break ADR-0053.

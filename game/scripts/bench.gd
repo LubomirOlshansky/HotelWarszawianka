@@ -202,11 +202,16 @@ const LIVE_CAP := 30
 const LIVE_SPEED := 2.0
 
 
+## The live drive will rebase both counters at its next moving frame.
+func interrupt_live() -> void:
+	_measuring = false
+
+
 func sample_live(cap: int, speed: float) -> float:
 	if cap != LIVE_CAP:
 		return -1.0
 	if speed < LIVE_SPEED:
-		_measuring = false
+		interrupt_live()
 		return 0.0
 	if not _measuring:
 		_resume_sampling()

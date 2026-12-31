@@ -31,6 +31,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_trend_job.gd
 
 const Trend := preload("res://scripts/trend_job.gd")
+const MapTrack := preload("res://scripts/map_track.gd")
 const OfferSlot := preload("res://scripts/offer_slot.gd")
 const Activity := preload("res://scripts/activity.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
@@ -959,6 +960,7 @@ func _b_look() -> void:
 	_ok(pl.size() == 4 and pl[3]["group"] == "drop" and pl[3]["at"] == PISTACJA and pl[3]["colour"] == GREEN \
 			and pl[3]["name"] == ["Limitka · PISTACJA DO KOŃCA", "Limited drop · PISTACJA DO KOŃCA"], "on Friday 17:00 the drop is listed too")
 	_pinned_fares(pl)
+	_saved_trend_cycle()
 	_hour(12.0, 1)
 	_ok(tj.offer(0) and tj.offer_places().is_empty(), "empty while a request is up")
 	_press(0)
@@ -1024,6 +1026,44 @@ func _pinned_fares(places: Array) -> void:
 	tj.start_blocker = player_gate
 	tj.drop_pin = drop
 	tj._ml_n = van_offers
+	_rested()
+
+
+## START follows the selected trend through a save, even when a new cycle opens at the same door.
+func _saved_trend_cycle() -> void:
+	_hour(12.0, 1)
+	_at(HOME)
+	var offer := Trend.Lines.place_entry(tj.offer_places()[0])
+	var pin := MapTrack.start_pin(offer)
+	var intro := {}
+	var track := MapTrack.new()
+	track.pin(pin)
+	track.save_to(intro)
+	track.load_from(intro)
+	_ok(track.resolve([[offer]]) == pin, "a START for the same Na czasie cycle survives a save")
+	var old: Dictionary = life.slots_now[0]
+	life.slots_now[0] = _slot(1, int(old["cycle"]) + 1, "NOWY TREND")
+	var replacement := Trend.Lines.place_entry(tj.offer_places()[0])
+	_ok(replacement["at"] == offer["at"] and replacement["pl"] != offer["pl"], "the new trend is open at the same door")
+	track.load_from(intro)
+	_ok(track.resolve([[replacement]]).is_empty(), "a saved Na czasie START cannot resolve to a newer cycle")
+	track.load_from({"track_trend_%.0f_%.0f" % [SLOT_A.x, SLOT_A.y]: MapTrack.START_PIN})
+	_ok(track.resolve([[replacement]]).is_empty(), "a legacy START without a cycle cannot reserve the replacement")
+	var player_gate: Callable = tj.start_blocker
+	var drop: Callable = tj.drop_pin
+	tj.start_blocker = func() -> String: return ""
+	tj.drop_pin = func() -> void: tj.pin_changed({}, {})
+	tj.pin_changed({}, pin)
+	_at(SLOT_A)
+	tj._look()
+	_ok(_idle() and not hud.card_showing() and tj._fare_pin.is_empty()
+			and hud.toasts_en.back() == "This job is no longer available", "Na czasie START expires at arrival if the cycle changed en route")
+	if _is_phase(Activity.Phase.OFFER):
+		_press(1)
+	tj.start_blocker = player_gate
+	tj.drop_pin = drop
+	life.slots_now[0] = old
+	_at(HOME)
 	_rested()
 
 
@@ -1316,6 +1356,25 @@ func _e_limitka() -> void:
 	_hour(18.6, 5)
 	_frame()
 	_ok(_idle() and _toast("Wyprzedane! Drop się skończył.", "Sold out! The drop is over.") and wallet.money == m0, "the hour at 18.6 in the queue: idle, sold out, no pay")
+	# A START pin arrives just before closing, and the clock advances while its offer is up.
+	_rig()
+	_hour(18.49, 5)
+	for place: Dictionary in tj.offer_places():
+		if place["group"] == "drop":
+			tj.pin_changed({}, MapTrack.start_pin(Trend.Lines.place_entry(place)))
+			break
+	tj.start_blocker = func() -> String: return ""
+	tj.drop_pin = func() -> void: tj.pin_changed({}, {})
+	_at(PISTACJA)
+	tj._look()
+	_ok(_is_phase(Activity.Phase.OFFER) and tj._is_drop(), "the pinned drop opens its offer before 18:30")
+	var serial := tj.run_serial
+	_hour(18.5, 5)
+	_press(0)
+	_ok(_idle() and tj.run_serial == serial and not hud.card_showing()
+			and _toast("Wyprzedane! Drop się skończył.", "Sold out! The drop is over."), "accepting the closed drop shows sold out without entering RUN")
+	if not _idle():
+		_abort()
 	# With the test flag the drop goes on.
 	_take_drop()
 	tj.force_drop = true

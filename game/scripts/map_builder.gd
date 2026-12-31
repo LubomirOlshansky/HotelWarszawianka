@@ -481,6 +481,8 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 	# ADR-0036: the whole city's street-lamp heads for the wet streaks.
 	if not _wet_lamps.is_empty():
 		set_meta(&"wet_lamps", _wet_lamps)
+	if Tiers.blocks:
+		BlockCity.convert(self, building_material)
 	return data
 
 
