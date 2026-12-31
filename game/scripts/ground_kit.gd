@@ -1402,8 +1402,8 @@ func _gf_display(row: GroundRow, l: float, r: float, y: float, h: float, unit: D
 	var transom: bool = unit.get("transom", s % 2 == 0) or unit.has("band") or unit.has("neon")
 	var rail := h - 0.49 if transom else h
 	if trade.is_empty() and unit.has("poster"):
-		_kquad(l, r, y, h, v, Color(unit.poster))
-		_gf_poster(l + 0.09, r - 0.09, y + 0.05, h - 0.09, v, Color(unit.poster), s)
+		_kquad(l, r, y, h, v - 0.03, Color(unit.poster))
+		_gf_poster(l + 0.09, r - 0.09, y + 0.05, h - 0.09, v - 0.03, Color(unit.poster), s)
 	elif trade.is_empty() and unit.get("dark", false):
 		_kquad(l, r, y, h, v, Color("#1c191e"), GF_DARK)
 	elif trade.is_empty():
@@ -1418,8 +1418,8 @@ func _gf_display(row: GroundRow, l: float, r: float, y: float, h: float, unit: D
 		_gf_goods(l, r, y, rail, back, v, trade, s)
 		if unit.has("poster"):
 			# Paper inside the sash leaves a glimpse of merchandise along the bottom.
-			_kquad(l + 0.08, r - 0.08, y + 0.25, h - 0.08, v, Color(unit.poster))
-			_gf_poster(l + 0.09, r - 0.09, y + 0.27, h - 0.09, v, Color(unit.poster), s)
+			_kquad(l + 0.08, r - 0.08, y + 0.25, h - 0.08, v - 0.03, Color(unit.poster))
+			_gf_poster(l + 0.09, r - 0.09, y + 0.27, h - 0.09, v - 0.03, Color(unit.poster), s)
 		elif transom and not unit.has("band") and not unit.has("neon"):
 			_kquad(l, r, rail, h, v, GF_GLASS.lightened(0.3), mode)
 	for x: float in [l, r - 0.075]:
@@ -1850,11 +1850,11 @@ func _gf_poster(l: float, r: float, y: float, h: float, v: float, paper: Color, 
 	var tall := h - y
 	var u := (l + r) * 0.5
 	var low := y + tall * 0.36
-	_kquad(l + w * 0.1, r - w * 0.1, low, h - tall * 0.08, v + 0.025, ink)
+	_kquad(l + w * 0.1, r - w * 0.1, low, h - tall * 0.08, v + 0.03, ink)
 	var size := minf(w * 0.24, tall * 0.17)
-	_kquad(u - size, u + size, low + tall * 0.12, low + tall * 0.12 + size * 2.0, v + 0.05, inks[posmod(s, 5) - 2].lightened(0.35))
+	_kquad(u - size, u + size, low + tall * 0.12, low + tall * 0.12 + size * 2.0, v + 0.06, inks[posmod(s, 5) - 2].lightened(0.35))
 	for i in 2:
-		_kquad(l + w * 0.1, r - w * (0.1 + 0.25 * i), y + tall * (0.22 - 0.1 * i), y + tall * (0.27 - 0.1 * i), v + 0.025, _gf_contrast(paper))
+		_kquad(l + w * 0.1, r - w * (0.1 + 0.25 * i), y + tall * (0.22 - 0.1 * i), y + tall * (0.27 - 0.1 * i), v + 0.03, _gf_contrast(paper))
 
 
 ## A string of warm bulbs round an opening: dots that stay lit, no leaves.
