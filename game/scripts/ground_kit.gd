@@ -86,9 +86,7 @@ func _gf_choose(unit: Dictionary, family: String, s: int, prev: Dictionary, arca
 		var best := INF
 		for i in names.size():
 			var j := ((s >> 5) + i) % names.size()
-			var runs := 0
-			for ch: String in names[j]:
-				runs += int(_shop_runs.get(ch, 0))
+			var runs := _shop_label_size(names[j]).y
 			if runs < best:
 				best = runs
 				index = j
@@ -550,6 +548,7 @@ func _gf_awning(l: float, r: float, y: float, col: Color) -> void:
 
 ## Lane B gets the mounting plane, including the offset of the stone coffer or projecting pier.
 func _gf_signs(row: GroundRow, l: float, r: float, g: float, unit: Dictionary, mode: float) -> void:
+	var panel := row.stone
 	var paint := Color(unit.paint)
 	var ink := Color(unit.ink)
 	var lit := mode != M_PAVILION + 0.96875
@@ -560,9 +559,10 @@ func _gf_signs(row: GroundRow, l: float, r: float, g: float, unit: Dictionary, m
 	elif not row.strip:
 		_kquad(l, r, row.head, row.sign_top + 0.08, f + 0.03, row.trim)
 		# Light letters get a dark granite panel: cream on limestone can't be read from the car.
-		_kquad(l + 0.09, r - 0.09, start, row.sign_top, f + 0.06, GF_GRANITE if ink.get_luminance() > 0.3 else row.stone.lightened(0.12))
+		panel = GF_GRANITE if ink.get_luminance() > 0.3 else row.stone.lightened(0.12)
+		_kquad(l + 0.09, r - 0.09, start, row.sign_top, f + 0.06, panel)
 		kit_face(f + 0.06)
-	kit_shop_sign(l, r, start, row.sign_top, unit.name, unit.sign, paint, ink, lit)
+	kit_shop_sign(l, r, start, row.sign_top, unit.name, unit.sign, paint, ink, lit, panel)
 	kit_face(f)
 	var shaded: bool = unit.awning != "" and row.head - g >= 3.1 and not (row.strip and row.slab)
 	if shaded:
@@ -745,7 +745,7 @@ func _gf_blade(row: GroundRow, x: float, ground: float, unit: Dictionary) -> voi
 		return
 	var half := 0.5
 	if unit.blade == "board":
-		half = clampf(_shop_label(unit.name, 11, 0, true).length() * 0.36 + 0.23, 0.62, 2.2) * 0.5
+		half = clampf(str(unit.name).length() * 0.36 + 0.23, 0.62, 2.2) * 0.5
 	var y := minf(row.top - 0.15 - half, ground + 3.33 + half)
 	if y - half < ground + 2.5:
 		return
@@ -857,8 +857,11 @@ func _gf_interwar(row: GroundRow, l: float, r: float, g: float, grade: float, un
 		grade = -grade
 	var split := l + r - bend if reverse else bend
 	_gf_case(row, l if reverse else bend, split if reverse else r, sill, rail, row.stone, unit.trade, s, mode)
+	var ink := Color(unit.ink)
+	if unit.sign == "letters":   # cut metal on polished stone: cream or brass on a dark slab, iron on a pale one
+		ink = GF_IRON if row.stone.get_luminance() > 0.45 else GF_BRASS if s % 2 == 0 else GF_CREAM
 	kit_shop_sign(l, r, h + 0.14, row.top - 0.04, unit.name, unit.sign,
-			row.stone if unit.sign == "letters" else Color(unit.paint), Color(unit.ink), true)
+			row.stone if unit.sign == "letters" else Color(unit.paint), ink, true, row.stone)
 	if unit.awning != "" and h - g >= 3.17 and r - bend > 0.48:
 		_gf_awning(l if reverse else bend + 0.18, split - 0.18 if reverse else r, h, Color(unit.awning))
 	_gf_blade(row, l - 0.11, g - grade * w * 0.5, unit)
@@ -1282,10 +1285,10 @@ func kit_ground_row(u0: float, u1: float, bottom: float, top: float, levels: Arr
 
 ## Survey vocabulary is independent of the shop catalogue. Already-localised trades pass through.
 const GF_SURVEY_TRADES := {
-	"sweets": "cukiernia", "chocolate": "cukiernia", "cake": "cukiernia", "bakery": "piekarnia",
-	"cafe": "kawa", "coffee": "kawa", "tea": "kawa", "restaurant": "kawa", "kebab": "kawa",
-	"market": "spozywczy", "fish": "spozywczy", "pharmacy": "apteka", "bookshop": "ksiazki",
-	"fashion": "moda", "hats": "moda", "jeweller": "antyki", "auction": "antyki",
+	"sweets": "czekolada", "chocolate": "czekolada", "cake": "cukiernia", "bakery": "piekarnia", "icecream": "lody",
+	"cafe": "kawa", "coffee": "kawa", "tea": "herbata", "restaurant": "restauracja", "kebab": "kebab",
+	"market": "spozywczy", "fish": "ryby", "pharmacy": "apteka", "bookshop": "ksiazki", "toys": "zabawki", "music": "instrumenty",
+	"fashion": "moda", "hats": "kapelusze", "jeweller": "antyki", "auction": "antyki",
 	"phones": "foto", "souvenirs": "foto", "flowers": "kwiaty"
 }
 const GF_IRON := Color("#302928")
@@ -1530,6 +1533,7 @@ func _gf_boards(row: GroundRow, l: float, r: float, spec: Dictionary, records: A
 			ink = _gf_contrast(paint)
 			if "letters" in words:
 				ink = _gf_colour(words.get_slice(",", 1), ink)
+		var wall: Color = row.second if u >= row.split else row.stone
 		var half := minf(minf(u - l, r - u) - 0.08, 0.24 + 0.16 * word.length())
 		if "square" in words:
 			half = minf(half, 0.28)
@@ -1550,11 +1554,11 @@ func _gf_boards(row: GroundRow, l: float, r: float, spec: Dictionary, records: A
 		if "second " in words and " " in word:
 			var cut := lerpf(u - half, u + half, float(word.find(" ")) / word.length())
 			var second := _gf_colour(words.substr(words.find("second ")), ink)
-			kit_shop_sign(u - half, cut, y - h, y, word.get_slice(" ", 0), style, paint, ink, false)
-			kit_shop_sign(cut, u + half, y - h, y, word.substr(word.find(" ") + 1), style, paint, second, false)
+			kit_shop_sign(u - half, cut, y - h, y, word.get_slice(" ", 0), style, paint, ink, false, wall)
+			kit_shop_sign(cut, u + half, y - h, y, word.substr(word.find(" ") + 1), style, paint, second, false, wall)
 		else:
 			kit_shop_sign(u - half, u + half, y - h, y, word, style, paint, ink,
-					style in ["box", "neon"] or "lit" in words)
+					style in ["box", "neon"] or "lit" in words, wall)
 		kit_face(row.face)
 		if "green cross" in words:
 			for x: float in [u - half - 0.34, u + half + 0.34]:

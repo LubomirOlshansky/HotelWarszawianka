@@ -13,8 +13,43 @@ const SHOP_MILK := Color("#f5eee2")
 const SHOP_IRON := Color("#343039")
 
 static var _shop_trades: Dictionary = _read_shop_trades()
+const SHOP_MARKS := {"É": "E", "Ö": "O"}
+const SHOP_ALIASES := {"–": "-", "−": "-", "•": "·", "’": "'", "‘": "'", "“": "”", "…": "."}
+
+## Shop capitals with diagonal strokes and bevelled bowls. Each row gives a rectangle
+## (left, top, right, bottom) or four corners in body-cell coordinates.
+const SHOP_CAPITALS := {
+	"A": [[0, 7, 1.12, 0, 2.15, 0, 1.07, 7], [3.88, 0, 5, 7, 3.93, 7, 2.85, 0],
+		[2.15, 0, 2.85, 0, 3.02, 1.12, 1.98, 1.12], [1.564, 3.8, 3.436, 3.8, 3.606, 4.9, 1.394, 4.9]],
+	"B": [[0, 0, 1, 7], [1, 0, 4, 1], [1, 3, 4, 4], [1, 6, 4, 7],
+		[4, 0, 5, 1, 5, 3, 4, 4], [4, 4, 5, 3.6, 5, 6, 4, 7]],
+	"C": [[0, 1, 1, 0, 5, 0, 5, 1], [0, 1, 1, 6], [0, 6, 5, 6, 5, 7, 1, 7]],
+	"D": [[0, 0, 1, 7], [1, 0, 4, 0, 5, 1, 1, 1], [4, 1, 5, 6], [1, 6, 5, 6, 4, 7, 1, 7]],
+	"G": [[0, 1, 1, 0, 5, 0, 5, 1], [0, 1, 1, 6], [0, 6, 5, 6, 5, 7, 1, 7],
+		[4, 3, 5, 6], [2.4, 3, 4, 4]],
+	"I": [[0, 0, 3, 1], [1, 1, 2, 6], [0, 6, 3, 7]],
+	"J": [[2.05, 0, 5, 1], [3, 1, 4, 6], [0, 6, 4, 6, 3, 7, 1, 7], [0, 4.8, 1, 6]],
+	"K": [[0, 0, 1, 7], [1, 2.76, 3.84, 0, 5, 0, 1, 4.29], [1.67, 3.58, 2.35, 2.86, 5, 7, 3.72, 7]],
+	"M": [[0, 0, 1, 7], [4, 0, 5, 7],
+		[1, 0, 2.5, 2.18, 2.5, 3.95, 1, 1.75], [2.5, 2.18, 4, 0, 4, 1.75, 2.5, 3.95]],
+	"N": [[0, 0, 1, 7], [4, 0, 5, 7], [1, 0, 4, 5.12, 4, 7, 1, 1.88]],
+	"O": [[0, 1, 1, 0, 4, 0, 5, 1], [0, 1, 1, 6], [4, 1, 5, 6], [0, 6, 5, 6, 4, 7, 1, 7]],
+	"P": [[0, 0, 1, 7], [1, 0, 4, 0, 5, 1, 1, 1], [4, 1, 5, 3], [1, 3, 5, 3, 4, 4, 1, 4]],
+	"R": [[0, 0, 1, 7], [1, 0, 4, 0, 5, 1, 1, 1], [4, 1, 5, 3], [1, 3, 5, 3, 4, 4, 1, 4],
+		[1.8, 4, 3, 4, 5, 7, 3.72, 7]],
+	"S": [[0, 1, 1, 0, 5, 0, 5, 1], [0, 1, 1, 3], [0, 3, 4, 3, 5, 4, 1, 4],
+		[4, 4, 5, 6], [0, 6, 5, 6, 4, 7, 0, 7]],
+	"U": [[0, 0, 1, 6], [4, 0, 5, 6], [0, 6, 5, 6, 4, 7, 1, 7]],
+	"V": [[0, 0, 1.13, 0, 2.512, 4.9, 1.93, 7], [3.87, 0, 5, 0, 3.07, 7, 1.93, 7]],
+	"W": [[0, 0, 0.95, 0, 2.03, 7, 1, 7], [1.75, 5.2, 2.5, 2.8, 2.5, 5.3, 2.03, 7],
+		[2.5, 2.8, 3.25, 5.2, 2.97, 7, 2.5, 5.3], [4.05, 0, 5, 0, 4, 7, 2.97, 7]],
+	"Y": [[0, 0, 1.17, 0, 2.496, 2.8, 1.91, 4.03], [3.83, 0, 5, 0, 3.09, 4.03, 1.91, 4.03],
+		[1.91, 4.03, 3.09, 7]],
+	"Z": [[0, 0, 5, 1], [3.77, 1, 5, 1, 1.23, 6, 0, 6], [0, 6, 5, 7]]
+}
+
+static var _shop_glyphs: Dictionary = _read_shop_glyphs()
 static var _shop_words: Dictionary = _read_shop_words()
-static var _shop_runs: Dictionary = _read_shop_runs()
 
 
 ## Freeze the catalogue at script initialization, before a worker builds any walls.
@@ -33,13 +68,33 @@ static func _read_shop_words() -> Dictionary:
 	return file.get("words", {}) if file is Dictionary else {}
 
 
-## Count the same merged rectangles as kit_letters, once per glyph.
-static func _read_shop_runs() -> Dictionary:
-	var runs := {}
-	var chars: Array = PixelFont.GLYPHS.keys() + PixelFont.MARKED.keys()
+## Cache the merged rectangles once, including the local shop accents. Measure and draw
+## from the same data so a supported glyph can never disappear during fitting.
+static func _read_shop_glyphs() -> Dictionary:
+	var glyphs := {}
+	var chars: Array = PixelFont.GLYPHS.keys() + PixelFont.MARKED.keys() + SHOP_MARKS.keys()
 	for ch: String in chars:
-		var pixels: Array[Vector2i] = PixelFont.pixels(ch)
-		var count := 0
+		var base: String = SHOP_MARKS.get(ch, ch)
+		var pixels := PixelFont.pixels(base)
+		var acute: bool = ch == "É" or (PixelFont.MARKED.has(ch) and PixelFont.MARKED[ch][1] == "acute")
+		if acute:
+			pixels = pixels.filter(func(p: Vector2i) -> bool: return p.y >= PixelFont.BODY)
+		if ch == "Ö":
+			pixels.append_array([Vector2i(1, 0), Vector2i(3, 0)])
+		var cap: String = PixelFont.MARKED[base][0] if PixelFont.MARKED.has(base) else base
+		var runs: Array[PackedVector2Array] = []
+		if SHOP_CAPITALS.has(cap):
+			pixels = pixels.filter(func(p: Vector2i) -> bool: return p.y < PixelFont.BODY or p.y >= PixelFont.BODY + 7)
+			for stroke: Array in SHOP_CAPITALS[cap]:
+				var points := PackedVector2Array()
+				if stroke.size() == 4:
+					points = _shop_rect_run(Rect2(stroke[0], stroke[1], stroke[2] - stroke[0], stroke[3] - stroke[1]))
+				else:
+					for i in range(0, stroke.size(), 2):
+						points.append(Vector2(stroke[i], stroke[i + 1]))
+				for i in points.size():
+					points[i].y += PixelFont.BODY
+				runs.append(points)
 		while not pixels.is_empty():
 			var p := pixels[0]
 			var width := 1
@@ -48,12 +103,30 @@ static func _read_shop_runs() -> Dictionary:
 			var rows := 1
 			while range(width).all(func(x: int) -> bool: return pixels.has(p + Vector2i(x, rows))):
 				rows += 1
-			for dy in rows:
-				for dx in width:
+			var size := Vector2i(width, rows)
+			# An upright that continues through a crossbar often saves a run.
+			var narrow := width
+			for dy in range(1, PixelFont.ROWS - p.y):
+				while narrow > 0 and not range(narrow).all(func(x: int) -> bool: return pixels.has(p + Vector2i(x, dy))):
+					narrow -= 1
+				if narrow == 0:
+					break
+				if narrow * (dy + 1) > size.x * size.y:
+					size = Vector2i(narrow, dy + 1)
+			for dy in size.y:
+				for dx in size.x:
 					pixels.erase(p + Vector2i(dx, dy))
-			count += 1
-		runs[ch] = count
-	return runs
+			runs.append(_shop_rect_run(Rect2(p, size)))
+		if acute:
+			runs.append(PackedVector2Array([Vector2(1.6, 1.3), Vector2(3, 0), Vector2(4.15, 0), Vector2(2.75, 1.3)]))
+		glyphs[ch] = {"width": PixelFont.char_width(base), "runs": runs}
+	return glyphs
+
+
+## Four corners in reading order, with y measured down from the accent row.
+static func _shop_rect_run(rect: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y),
+			rect.end, Vector2(rect.position.x, rect.end.y)])
 
 
 ## An unknown trade gets the local grocer. The returned row is shared catalogue data.
@@ -176,8 +249,8 @@ func _shop_bottle(u: float, y: float, v: float, w: float, h: float, ink: Color, 
 
 
 ## A standing coat or dress with a cropped return on each side and a form visible above its collar.
-func _shop_dummy(u: float, y: float, h: float, w: float, v: float, cloth: Color, trim: Color, dress: bool) -> void:
-	_shop_goods_box(u, w * 0.29, y, h * 0.13, v - 0.02, 0.13, trim.darkened(0.22))
+func _shop_dummy(u: float, y: float, h: float, w: float, v: float, cloth: Color, trim: Color, dress: bool, d: float) -> void:
+	_shop_goods_box(u, w * 0.29, y, h * 0.13, v - 0.02 * d, 0.13 * d, trim.darkened(0.22))
 	var hem := h * 0.11
 	var flare := 0.58 if dress else 0.37
 	_shop_goods_profile(u, y, v, PackedVector2Array([
@@ -185,13 +258,13 @@ func _shop_dummy(u: float, y: float, h: float, w: float, v: float, cloth: Color,
 		Vector2(w * 0.51, h * 0.39), Vector2(w * 0.47, h * 0.77), Vector2(w * 0.25, h * 0.90),
 		Vector2(-w * 0.25, h * 0.90), Vector2(-w * 0.47, h * 0.77),
 		Vector2(-w * 0.51, h * 0.39), Vector2(-w * 0.31, h * 0.49)
-	]), cloth, 0.12, [1, 3, 5, 7, 9])
-	_shop_goods_profile(u, y, v - 0.021, PackedVector2Array([
+	]), cloth, 0.12 * d, [1, 5, 7])
+	_shop_goods_profile(u, y, v - 0.021 * d, PackedVector2Array([
 		Vector2(-w * 0.16, h * 0.86), Vector2(w * 0.16, h * 0.86),
 		Vector2(w * 0.12, h), Vector2(-w * 0.12, h)
-	]), trim, 0.09, [2])
+	]), trim, 0.09 * d, [2])
 	_ktri(u - w * 0.22, y + h * 0.87, u + w * 0.22, y + h * 0.87,
-			u + w * 0.03, y + h * 0.66, v + 0.021, trim)
+			u + w * 0.03, y + h * 0.66, v + 0.021 * d, trim)
 
 
 ## One downturned shade and a short suspension. The warm aperture is small enough for a closed shop.
@@ -204,8 +277,8 @@ func _shop_display_lamp(u: float, y: float, top: float, v: float, w: float, lamp
 			SHOP_AMBER if lit else lamp.darkened(0.32), M_LAMP if lit else M_STONE)
 
 
-## All display arrangements are built in a 3.2 x 2.2 composition frame. Fit smaller openings
-## uniformly and give a wide fashion window its own spacing and taller plinth composition.
+## Fit the counter groups to the opening, then use the height independently for
+## people, shelves or a wall-mounted display above the counter.
 func kit_shop_goods(u0: float, u1: float, y0: float, y1: float, v0: float, v1: float, trade: String, seed: int) -> void:
 	var row := kit_shop_trade(trade)
 	var goods: String = row.get("goods", "grocery")
@@ -218,27 +291,68 @@ func kit_shop_goods(u0: float, u1: float, y0: float, y1: float, v0: float, v1: f
 	var shift := side * (0.07 + posmod(seed, 3) * 0.035)
 	var w := u1 - u0
 	var h := y1 - y0
-	var d := v1 - v0
-	if w < 0.40 or h < 0.32 or d < 0.12:
+	var depth := v1 - v0
+	if w < 0.40 or h < 0.32 or depth < 0.12:
 		return
 	var fit := minf(1.0, minf(w / 3.2, h / 2.2))
 	var centre := (u0 + u1) * 0.5 + shift * fit
+	var d := minf(depth / 0.45, 1.0)
 	var v := lerpf(v0, v1, 0.73)
-	var display_origin := Vector3(centre, y0, v)
-	var early_lamp := early and goods not in ["cafe", "lamps"]
-	if goods == "fashion":
-		_shop_fashion(centre, y0, y1, w, v0, v1, paint, ink, side)
+	var at := Vector3(centre, y0, v)
+	var reach := y0 + h * 0.69
+	if goods in ["fashion", "clothes"]:
+		_shop_fashion((u0 + u1) * 0.5, y0, y1, w, v0, v1, paint, ink, side, goods == "fashion")
 		return
-	_shop_display(goods, trade, display_origin, fit, minf(d / 0.45, 1.0), paint, ink, side, seed, early, y1)
-	if early_lamp:
+	if goods in ["books", "shelves"]:
+		_shop_shelves(goods, trade, at, fit, d, paint, ink, side, seed, maxf(1.56 * fit, reach - y0))
+	elif goods in ["ice_cream", "fish", "tea", "chocolate", "dining", "spit", "toys", "instruments", "hats", "sausages"]:
+		_shop_new_display(goods, at, fit, d, paint, ink, side, w, h, reach, v0)
+	else:
+		_shop_display(goods, at, fit, d, paint, ink, side, seed, early, y1, reach)
+		if h > 2.2 and goods not in ["cafe", "lamps"]:
+			var board_u := centre + side * w * 0.15
+			var board_v := v0 + 0.055 * d
+			if goods == "flowers":
+				_shop_dried_flowers(board_u, reach, board_v, w)
+			else:
+				_shop_price_board(board_u, reach, board_v, minf(w * 0.49, 1.16), minf(h * 0.26, 0.64), v0, paint, ink)
+	if early and goods not in ["cafe", "lamps"]:
 		var lamp_u := centre - side * fit * 0.91
 		var lamp_v := lerpf(v0, v1, 0.42)
-		_shop_display_lamp(lamp_u, y1 - 0.19 * fit, y1, lamp_v, 0.25 * fit, paint, true)
+		# One small ceiling lamp needs only its two visible strokes.
+		_kquad(lamp_u - 0.032, lamp_u + 0.032, y1 - 0.10 * fit, y1, lamp_v, SHOP_IRON)
+		_kquad(lamp_u - 0.11 * fit, lamp_u + 0.11 * fit, y1 - 0.155 * fit, y1 - 0.10 * fit,
+				lamp_v + 0.021 * d, SHOP_AMBER, M_LAMP)
+
+
+## An enamel board fixed to the rear of the display. Leave open glass around it.
+func _shop_price_board(u: float, top: float, v: float, w: float, h: float, back: float, paint: Color, ink: Color) -> void:
+	var base := paint.darkened(0.28)
+	var text := _shop_sign_ink(base, ink)
+	_kquad(u - w * 0.5, u + w * 0.5, top - h, top, v, base)
+	var keep := _mode
+	_mode = M_STONE
+	_quad(_shop_point(u - w * 0.5, top, back), _shop_point(u + w * 0.5, top, back),
+			_shop_point(u + w * 0.5, top, v), _shop_point(u - w * 0.5, top, v), Vector3.UP, base.lightened(0.13))
+	_mode = keep
+	for i in 3:
+		var y0 := top - h * (0.27 + i * 0.24)
+		_kquad(u - w * 0.36, u + w * (0.34 if i == 0 else 0.12), y0, y0 + h * 0.085, v + 0.021, text)
+
+
+## Two dried bouquets from a timber rail fill the upper florist's window.
+func _shop_dried_flowers(u: float, y: float, v: float, w: float) -> void:
+	var half := minf(w * 0.22, 0.44)
+	_kquad(u - half, u + half, y - 0.08, y, v, PAL_TIMBER)
+	for side: float in [-1.0, 1.0]:
+		var c := u + side * half * 0.50
+		_ktri(c - 0.03, y - 0.04, c - half * 0.42, y - 0.51,
+				c + half * 0.40, y - 0.45, v + 0.021, SHOP_GOLD if side < 0.0 else SHOP_RED.darkened(0.27))
 
 
 ## Chunky display groups with a tall accent, an open gap and something lower on the sill.
-func _shop_display(goods: String, trade: String, at: Vector3, s: float, d: float,
-		paint: Color, ink: Color, side: float, seed: int, early: bool, top: float) -> void:
+func _shop_display(goods: String, at: Vector3, s: float, d: float,
+		paint: Color, ink: Color, side: float, seed: int, early: bool, top: float, reach: float) -> void:
 	var u := at.x
 	var y := at.y
 	var v := at.z
@@ -260,8 +374,6 @@ func _shop_display(goods: String, trade: String, at: Vector3, s: float, d: float
 				]), cake, 0.16 * d, [1, 3, 5])
 		"flowers":
 			_shop_flowers(at, s, d, paint, side)
-		"books", "shelves":
-			_shop_shelves(goods, trade, at, s, d, paint, ink, side, seed)
 		"antiques", "clocks":
 			if goods == "clocks":
 				_shop_goods_profile(a, y, v - 0.036 * d, PackedVector2Array([
@@ -277,7 +389,7 @@ func _shop_display(goods: String, trade: String, at: Vector3, s: float, d: float
 				_shop_goods_box(b + side * 0.11 * s, 0.20 * s, y + 0.24 * s, 0.18 * s, v - 0.028 * d, 0.13 * d,
 						SHOP_GOLD.darkened(0.2))
 		"cafe":
-			_shop_cafe(at, s, d, paint, ink, side, top)
+			_shop_cafe(at, s, d, paint, ink, side, top, reach)
 		"workshop":
 			_shop_goods_box(a, 1.18 * s, y, 0.62 * s, v, 0.28 * d, paint)
 			_shop_goods_box(b, 0.69 * s, y, 0.25 * s, v - 0.041 * d, 0.20 * d, ink.darkened(0.50))
@@ -290,9 +402,6 @@ func _shop_display(goods: String, trade: String, at: Vector3, s: float, d: float
 				Vector2(-0.28, 0) * s, Vector2(0.29, 0) * s, Vector2(0.29, 0.10) * s,
 				Vector2(-0.08, 0.21) * s, Vector2(-0.26, 0.23) * s
 			]), SHOP_CREAM.darkened(0.22), 0.14 * d, [1, 2, 3, 4])
-		"clothes":
-			_shop_dummy(a, y, 1.55 * s, 0.76 * s, v - 0.025 * d, paint, SHOP_CREAM, false)
-			_shop_dummy(b, y, (1.20 + posmod(seed, 3) * 0.07) * s, 0.69 * s, v, SHOP_RED.darkened(0.12), ink, false)
 		"salon":
 			_shop_salon(at, s, d, paint, ink, side)
 		"grocery":
@@ -325,8 +434,8 @@ func _shop_display(goods: String, trade: String, at: Vector3, s: float, d: float
 		"lamps":
 			_shop_goods_box(b, 0.79 * s, y, 0.34 * s, v - 0.014 * d, 0.21 * d, paint)
 			_shop_goods_box(b, 0.09 * s, y + 0.34 * s, 0.27 * s, v - 0.08 * d, 0.11 * d, SHOP_BLACK)
-			_shop_display_lamp(a, y + 1.42 * s, top, v - 0.051 * d, 0.70 * s, ink, true)
-			_shop_display_lamp(u + side * 0.14 * s, y + 1.15 * s, top, v - 0.025 * d, 0.34 * s, paint.lightened(0.28), not early)
+			_shop_display_lamp(a, reach - 0.17 * s, top, v - 0.051 * d, 0.70 * s, ink, true)
+			_shop_display_lamp(u + side * 0.14 * s, reach - 0.41 * s, top, v - 0.025 * d, 0.34 * s, paint.lightened(0.28), not early)
 			_shop_goods_profile(b, y + 0.58 * s, v - 0.031 * d, PackedVector2Array([
 				Vector2(-0.29, 0) * s, Vector2(0.29, 0) * s, Vector2(0.16, 0.31) * s, Vector2(-0.16, 0.31) * s
 			]), SHOP_CREAM, 0.17 * d, [1, 2, 3])
@@ -392,16 +501,17 @@ func _shop_flowers(at: Vector3, s: float, d: float, paint: Color, side: float) -
 
 ## Broad shelf runs. Some covers face the street and others are backed into the boards as spines.
 func _shop_shelves(goods: String, trade: String, at: Vector3, s: float, d: float, paint: Color,
-		ink: Color, side: float, seed: int) -> void:
+		ink: Color, side: float, seed: int, high: float) -> void:
 	var u := at.x - side * 0.36 * s
 	var y := at.y
 	var v := at.z
 	var dark := paint.darkened(0.36)
-	_shop_goods_box(u, 1.73 * s, y, 1.56 * s, v - 0.175 * d, 0.09 * d, dark)
-	for row in 2:
-		var low := y + (0.23 + row * 0.61) * s
+	_shop_goods_box(u, 1.73 * s, y, high, v - 0.175 * d, 0.09 * d, dark)
+	var rows := 3 if high > 1.65 and goods == "books" else 2
+	for row in rows:
+		var low := y + 0.23 * s + row * (high - 0.71 * s) / (rows - 1)
 		_shop_goods_box(u, 1.68 * s, low, 0.08 * s, v + 0.003 * d, 0.20 * d, paint)
-		var items := 4 if trade == "apteka" else 3
+		var items := 4 if trade == "apteka" else 3 if rows == 2 else 2
 		for i in items:
 			var c := u + (i - (items - 1) * 0.5) * 0.37 * s
 			var h := (0.28 + 0.048 * posmod(seed + row * 2 + i, 4)) * s
@@ -448,7 +558,7 @@ func _shop_clock(u: float, y: float, v: float, r: float, d: float, ink: Color, c
 
 
 ## Counter and coffee machine on one side, with two small tables and a pendant across the aisle.
-func _shop_cafe(at: Vector3, s: float, d: float, paint: Color, ink: Color, side: float, top: float) -> void:
+func _shop_cafe(at: Vector3, s: float, d: float, paint: Color, ink: Color, side: float, top: float, reach: float) -> void:
 	var a := at.x - side * 0.69 * s
 	var v := at.z
 	var y := at.y
@@ -464,7 +574,7 @@ func _shop_cafe(at: Vector3, s: float, d: float, paint: Color, ink: Color, side:
 		var f := v - i * 0.065 * d
 		_shop_goods_stroke(Vector2(u, y), Vector2(u, y + h + 0.03 * s), 0.09 * s, f - 0.08 * d, paint.darkened(0.35))
 		_shop_goods_box(u, 0.49 * s, y + h, 0.085 * s, f, 0.16 * d, paint.lightened(0.16))
-	_shop_display_lamp(at.x + side * 0.68 * s, y + 1.64 * s, top, v - 0.018 * d, 0.43 * s, paint, true)
+	_shop_display_lamp(at.x + side * 0.68 * s, reach - 0.10 * s, top, v - 0.018 * d, 0.43 * s, paint, true)
 
 
 ## Swivel chair, footrest and a big cool mirror rising from the cabinet.
@@ -570,27 +680,237 @@ func _shop_washers(at: Vector3, s: float, d: float, paint: Color, ink: Color, si
 		_kquad(u - 0.27 * s, u - 0.05 * s, y + h - 0.14 * s, y + h - 0.072 * s, v + 0.023 * d, SHOP_BLACK)
 
 
-## Tailoring on a single low plinth, with a velvet panel set off-centre against the lit surround.
+## A mannequin is 1.65 m when it fits. The plinth lifts the clothes toward eye level
+## in tall bays, and a narrow bay gets one figure with space on both sides.
 func _shop_fashion(u: float, y: float, top: float, w: float, back: float, front: float,
-		paint: Color, ink: Color, side: float) -> void:
-	var s := minf(minf(w / 3.2, (top - y) / 2.2), 1.43)
+		paint: Color, ink: Color, side: float, dress: bool) -> void:
+	var h := top - y
 	var d := minf((front - back) / 0.45, 1.0)
 	var v := lerpf(back, front, 0.73)
+	var figure := minf(1.65, h * 0.91)
+	var plinth := minf(maxf(0.0, h - figure - 0.02), maxf(h * 0.67 - figure, minf(0.12, h * 0.06)))
+	var count := 1 if w < 1.50 else 2
+	var body := minf(0.64, w * (0.78 if count == 1 else 0.43)) * minf(1.0, figure / 1.65)
 	var panel := u + side * w * 0.08
-	var high := y + (top - y) * 0.82
-	_kquad(panel - w * 0.22, panel + w * 0.22, y, high, back + 0.055 * d, paint.lerp(Color("#bb8b69"), 0.72))
-	_shop_goods_box(u, w * 0.82, y, 0.19 * s, v + 0.010 * d, 0.29 * d, paint.darkened(0.37))
-	_kquad(u - w * 0.37, u + w * 0.37, y + 0.10 * s, y + 0.136 * s, v + 0.032 * d, SHOP_GOLD)
-	_shop_dummy(u - side * w * 0.20, y + 0.19 * s, 1.58 * s, 0.77 * s, v - 0.011 * d,
-			SHOP_RED.darkened(0.13), SHOP_CREAM, true)
-	_shop_dummy(u + side * w * 0.18, y + 0.19 * s, 1.35 * s, 0.72 * s, v + 0.012 * d,
-			SHOP_GREEN.darkened(0.16), ink, false)
-	for x: float in [-0.20, 0.18]:
-		var spot := u + x * side * w
-		var front_v := lerpf(back, front, 0.50)
-		_kquad(spot - 0.102 * s, spot + 0.102 * s, top - 0.085 * s, top, front_v, SHOP_BLACK)
-		_kquad(spot - 0.075 * s, spot + 0.075 * s, top - 0.077 * s, top - 0.031 * s,
-				front_v + 0.021 * d, SHOP_AMBER, M_LAMP)
+	_kquad(panel - w * 0.29, panel + w * 0.29, y, y + minf(h * 0.76, plinth + figure),
+			back + 0.055 * d, paint.lerp(Color("#bb8b69"), 0.56))
+	_shop_goods_box(u, w * 0.82, y, plinth, v + 0.010 * d, 0.29 * d, paint.darkened(0.37))
+	_kquad(u - w * 0.37, u + w * 0.37, y + plinth * 0.53, y + plinth * 0.69, v + 0.033 * d, SHOP_GOLD)
+	for i in count:
+		var spot := u if count == 1 else u + (i - 0.5) * w * side * 0.48
+		var cloth := SHOP_RED.darkened(0.13) if dress and i == 0 else paint.lightened(0.24) if i == 0 else SHOP_GREEN
+		_shop_dummy(spot, y + plinth, figure, body, v - (0.016 + i * 0.025) * d,
+				cloth, SHOP_CREAM if i == 0 else ink, dress and i == 0, d)
+		var lamp_v := lerpf(back, front, 0.50)
+		_kquad(spot - 0.105 * body, spot + 0.105 * body, top - 0.085 * body, top, lamp_v, SHOP_BLACK)
+		_kquad(spot - 0.08 * body, spot + 0.08 * body, top - 0.078 * body, top - 0.031 * body,
+				lamp_v + 0.021 * d, SHOP_AMBER, M_LAMP)
+
+
+## The same cut profiles read as wooden props in the window and enamel signs above it.
+const SHOP_FISH := [Vector2(-0.40, -0.18), Vector2(-0.23, -0.08), Vector2(-0.05, -0.19),
+	Vector2(0.19, -0.21), Vector2(0.40, -0.02), Vector2(0.20, 0.17), Vector2(0.01, 0.21),
+	Vector2(-0.23, 0.09), Vector2(-0.40, 0.22)]
+const SHOP_HORSE := [Vector2(-0.31, -0.09), Vector2(-0.35, 0.15), Vector2(-0.22, 0.04),
+	Vector2(0.08, 0.04), Vector2(0.17, 0.34), Vector2(0.24, 0.26), Vector2(0.38, 0.17),
+	Vector2(0.35, 0.07), Vector2(0.24, 0.10), Vector2(0.18, -0.10),
+	Vector2(0.26, -0.29), Vector2(0.15, -0.29), Vector2(0.06, -0.14),
+	Vector2(-0.15, -0.14), Vector2(-0.24, -0.29), Vector2(-0.35, -0.29)]
+const SHOP_GUITAR := [Vector2(-0.18, -0.40), Vector2(0.15, -0.40), Vector2(0.24, -0.27),
+	Vector2(0.22, -0.12), Vector2(0.12, -0.02), Vector2(0.15, 0.12), Vector2(0.065, 0.21),
+	Vector2(0.07, 0.36), Vector2(-0.06, 0.37), Vector2(-0.06, 0.21),
+	Vector2(-0.15, 0.12), Vector2(-0.12, -0.02), Vector2(-0.23, -0.12), Vector2(-0.24, -0.27)]
+const SHOP_VIOLIN := [Vector2(-0.13, -0.40), Vector2(0.13, -0.40), Vector2(0.23, -0.30),
+	Vector2(0.19, -0.16), Vector2(0.10, -0.08), Vector2(0.17, 0.04), Vector2(0.13, 0.16),
+	Vector2(0.049, 0.15), Vector2(0.044, 0.37), Vector2(-0.044, 0.37), Vector2(-0.049, 0.15),
+	Vector2(-0.13, 0.16), Vector2(-0.17, 0.04), Vector2(-0.10, -0.08), Vector2(-0.19, -0.16),
+	Vector2(-0.23, -0.30)]
+const SHOP_HAT := [Vector2(-0.40, -0.12), Vector2(-0.17, -0.19), Vector2(0.17, -0.19),
+	Vector2(0.40, -0.12), Vector2(0.38, -0.04), Vector2(0.27, -0.055), Vector2(0.22, 0.15),
+	Vector2(0.13, 0.23), Vector2(-0.13, 0.23), Vector2(-0.22, 0.15), Vector2(-0.27, -0.055),
+	Vector2(-0.38, -0.04)]
+
+
+## Rescale a profile without rebuilding its outline at each call site.
+static func _shop_profile_size(points: Array, scale: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for point: Vector2 in points:
+		out.append(point * scale)
+	return out
+
+
+## A faceted cone with a coloured scoop, shown on top of the ice-cream counter.
+func _shop_ice_cone(u: float, y: float, v: float, s: float, d: float, colour: Color) -> void:
+	_shop_goods_profile(u, y, v, _shop_profile_size([
+		Vector2(-0.04, 0), Vector2(0.04, 0), Vector2(0.18, 0.39), Vector2(-0.18, 0.39)
+	], Vector2.ONE * s), SHOP_GOLD, 0.105 * d, [1, 3])
+	_shop_goods_profile(u, y + 0.46 * s, v + 0.022 * d,
+			_shop_ring(6, Vector2(0.21, 0.18) * s, Vector2.ZERO, PI / 6.0), colour, 0.13 * d, [1, 2])
+
+
+## Narrow displays keep the menu and the merchandise large. The rear wall carries price
+## boards, the tall spit, or a rail of hanging goods according to the trade.
+func _shop_new_display(goods: String, at: Vector3, s: float, d: float, paint: Color,
+		ink: Color, side: float, w: float, h: float, reach: float, back: float) -> void:
+	var u := at.x
+	var y := at.y
+	var v := at.z
+	var span := minf(w * 0.83, 2.62)
+	var counter := minf(h * 0.44, 0.88)
+	var rear := back + 0.041 * d
+	var tall := h > 2.2
+	var menu := goods in ["ice_cream", "fish", "chocolate", "dining", "toys"]
+	if tall and menu:
+		_shop_price_board(u - side * span * 0.15, reach, rear, span * 0.72, minf(h * 0.19, 0.55), back, paint, ink)
+	match goods:
+		"ice_cream":
+			_shop_goods_box(u, span, y, counter, v, 0.25 * d, paint)
+			_shop_goods_box(u, span, y + counter, 0.08 * s, v - 0.025 * d, 0.24 * d, SHOP_MILK)
+			for i in 3:
+				_shop_ice_cone(u + (i - 1) * span * 0.29, y + counter + 0.08 * s,
+						v - (0.055 + i * 0.022) * d, s * 1.33, d, [Color("#e18c9b"), SHOP_CREAM, Color("#9db47f")][i])
+		"fish":
+			_shop_goods_box(u, span, y, counter * 0.84, v, 0.26 * d, paint)
+			_shop_goods_box(u, span, y + counter * 0.84, 0.14 * s, v - 0.025 * d, 0.24 * d, Color("#c7dfe5"))
+			for i in 2:
+				var c := u + (i - 0.5) * span * 0.48
+				var low := y + counter * 0.84 + (0.19 + i * 0.09) * s
+				_shop_goods_profile(c, low, v - (0.055 + i * 0.036) * d,
+						_shop_profile_size(SHOP_FISH, Vector2(span * 0.44, s * 0.88)), Color("#b2c6cd"), 0.15 * d, [4, 6])
+				_shop_goods_profile(c + span * 0.095, low + 0.028 * s, v - (0.033 + i * 0.036) * d,
+						_shop_ring(4, Vector2.ONE * 0.048 * s), SHOP_BLACK)
+		"tea":
+			var top := reach if tall else y + minf(h * 0.77, 1.40)
+			_shop_goods_box(u, span, y, top - y, v - 0.18 * d, 0.10 * d, paint.darkened(0.42))
+			var rows := 3 if top - y > 2.15 else 2
+			for r in rows:
+				var low := y + (top - y) * (0.15 + r * 0.63 / (rows - 1))
+				_shop_goods_box(u, span, low, 0.08 * s, v, 0.21 * d, paint)
+				for i in 3:
+					var c := u + (i - 1) * span * 0.29
+					var tin := (0.21 + i * 0.04) * minf(1.0, h / 2.2)
+					var half := span * (0.09 + i * 0.012)
+					_kquad(c - half, c + half, low + 0.08 * s, low + 0.08 * s + tin,
+							v - (0.049 + i * 0.022) * d, [SHOP_GREEN.lightened(0.16), SHOP_RED, SHOP_GOLD][i])
+					_kquad(c - half * 0.78, c + half * 0.78, low + 0.08 * s + tin * 0.43,
+							low + 0.08 * s + tin * 0.62, v - (0.027 + i * 0.022) * d, SHOP_CREAM)
+		"chocolate":
+			_shop_goods_box(u, span, y, counter * 0.77, v, 0.26 * d, paint)
+			for r in 3:
+				var low := y + counter * 0.77 + r * 0.19 * s
+				_shop_goods_box(u - side * span * 0.19, span * (0.48 - r * 0.11), low, 0.19 * s,
+						v - (0.024 + r * 0.036) * d, 0.16 * d, [SHOP_RED.darkened(0.24), SHOP_CREAM, SHOP_GOLD][r])
+			var tray := u + side * span * 0.29
+			_shop_goods_box(tray, span * 0.35, y + counter * 0.77, 0.13 * s, v - 0.023 * d, 0.17 * d, SHOP_CREAM)
+			for i in 3:
+				var c := tray + (i - 1) * span * 0.10
+				_kquad(c - span * 0.037, c + span * 0.037, y + counter * 0.77 + 0.07 * s,
+						y + counter * 0.77 + (0.20 + i * 0.017) * s, v - 0.074 * d, Color("#57362b"))
+		"dining":
+			var count := 1 if w < 1.5 else 2
+			for i in count:
+				var c := u if count == 1 else u + (i - 0.5) * span * 0.68
+				var low := y + counter - i * 0.06
+				var front := v - i * 0.046 * d
+				var half := span * (0.34 if count == 1 else 0.21)
+				for x: float in [-0.67, 0.67]:
+					_kquad(c + half * x - 0.04 * s, c + half * x + 0.04 * s, y, low, front - 0.08 * d, SHOP_IRON)
+				_shop_goods_box(c, half * 2.0, low, 0.15 * s, front, 0.23 * d, SHOP_CREAM)
+				_kquad(c - half * 0.74, c + half * 0.74, low + 0.045 * s, low + 0.079 * s, front + 0.021 * d, paint)
+				for place: float in [-0.64, 0.64]:
+					_shop_goods_profile(c + place * half, low + 0.163 * s, front - 0.038 * d,
+							_shop_ring(4, Vector2(half * 0.24, 0.035 * s)), SHOP_BLUE.lightened(0.35))
+				_shop_goods_box(c, 0.095 * s, low + 0.15 * s, 0.20 * s, front - 0.076 * d, 0.07 * d, SHOP_GOLD)
+				_ktri(c - 0.047 * s, low + 0.35 * s, c + 0.049 * s, low + 0.35 * s,
+						c + 0.009 * s, low + 0.49 * s, front - 0.054 * d, SHOP_AMBER, M_LAMP)
+		"spit":
+			var low := y + counter * 0.68
+			var high := maxf(reach, y + h * 0.76) if not tall else reach
+			var half := span * 0.21
+			var spit := u - side * span * 0.15
+			_shop_goods_box(u, span, y, low - y, v, 0.24 * d, paint)
+			_shop_goods_box(spit, half * 2.7, low, high - low, v - 0.19 * d, 0.085 * d, SHOP_IRON)
+			_kquad(spit - half * 0.13, spit + half * 0.13, low, high, v - 0.077 * d, SHOP_MILK)
+			var meat := high - low
+			_shop_goods_profile(spit, low, v - 0.037 * d, PackedVector2Array([
+				Vector2(-half * 0.39, meat * 0.12), Vector2(half * 0.39, meat * 0.12),
+				Vector2(half * 0.87, meat * 0.54), Vector2(half, meat * 0.82),
+				Vector2(0, meat * 0.92), Vector2(-half, meat * 0.81), Vector2(-half * 0.82, meat * 0.48)
+			]), Color("#9a542d"), 0.12 * d, [1, 3, 5])
+			for i in 3:
+				var cut := low + meat * (0.30 + 0.17 * i)
+				_kquad(spit - half * (0.53 + 0.13 * i), spit + half * (0.49 + 0.13 * i),
+						cut, cut + meat * 0.055, v - 0.014 * d, SHOP_GOLD.darkened(0.22))
+		"toys":
+			_shop_goods_box(u, span, y, counter * 0.65, v, 0.26 * d, paint)
+			var low := y + counter * 0.65
+			_shop_goods_profile(u - side * span * 0.22, low + 0.29 * s, v - 0.031 * d,
+					_shop_profile_size(SHOP_HORSE, Vector2(span * 0.66, s)), PAL_TIMBER, 0.15 * d, [4, 9, 12])
+			var blocks := u + side * span * 0.30
+			_shop_goods_box(blocks, span * 0.22, low, 0.24 * s, v - 0.021 * d, 0.15 * d, SHOP_BLUE)
+			_shop_goods_box(blocks - side * span * 0.033, span * 0.17, low + 0.24 * s, 0.20 * s,
+					v - 0.053 * d, 0.11 * d, SHOP_RED)
+			_shop_goods_profile(u + side * span * 0.074, low + 0.17 * s, v - 0.008 * d,
+					_shop_ring(6, Vector2.ONE * 0.19 * s, Vector2.ZERO, PI / 6.0), SHOP_GOLD, 0.10 * d, [1, 3])
+		"instruments":
+			var upper := reach if tall else y + h * 0.72
+			var body := minf(w * 0.79, 1.23)
+			var guitar := u - side * span * 0.23
+			var violin := u + side * span * 0.23
+			var rail := v - 0.102 * d
+			_shop_goods_box(u, span, upper - 0.09, 0.09, rail, rail - back, paint.darkened(0.30))
+			for i in 2:
+				var c := guitar if i == 0 else violin
+				var scale := Vector2(body, minf(1.54, (upper - y) * 0.91)) * (1.0 if i == 0 else 0.68)
+				var centre := upper - 0.37 * scale.y
+				var front := v - (0.03 + i * 0.044) * d
+				_shop_goods_box(c, scale.x * 0.11, upper - 0.063, 0.045, front - 0.021 * d,
+						front - rail, PAL_TIMBER.darkened(0.20))
+				var outline := SHOP_GUITAR if i == 0 else SHOP_VIOLIN
+				_shop_goods_profile(c, centre, front, _shop_profile_size(outline, scale),
+						SHOP_GOLD.darkened(i * 0.22), 0.125 * d, [0, 1, 8])
+				if i == 0:
+					_shop_goods_profile(c, centre - 0.16 * scale.y, front + 0.022 * d,
+							_shop_ring(5, Vector2.ONE * scale.x * 0.077), SHOP_BLACK)
+				else:
+					for slit: float in [-0.11, 0.11]:
+						_shop_goods_stroke(Vector2(c + slit * scale.x, centre - 0.08 * scale.y),
+								Vector2(c + slit * scale.x, centre - 0.24 * scale.y), scale.x * 0.049, front + 0.022 * d, SHOP_BLACK)
+			var drum_h := minf(0.47, h * 0.30)
+			var drum := span * 0.38
+			_shop_goods_box(violin, drum, y, drum_h, v - 0.022 * d, 0.24 * d, SHOP_RED.darkened(0.28))
+			_kquad(violin - drum * 0.52, violin + drum * 0.52, y + drum_h * 0.78,
+					y + drum_h, v, SHOP_CREAM)
+			for x: float in [-0.28, 0.28]:
+				_kquad(violin + drum * (x - 0.03), violin + drum * (x + 0.03), y + drum_h * 0.11,
+						y + drum_h * 0.78, v, SHOP_GOLD)
+		"hats":
+			var upper := reach if tall else y + h * 0.76
+			var low := upper - minf(h * 0.53, 1.13)
+			_shop_goods_box(u, span, y, low - y, v, 0.25 * d, paint)
+			for i in 2:
+				var c := u + (i - 0.5) * span * side * 0.48
+				var scale := Vector2(span * 0.57, minf(h * 0.40, 0.92))
+				var brim := upper - 0.23 * scale.y - i * minf(0.36, h * 0.21)
+				var front := v - (0.024 + i * 0.02) * d
+				_kquad(c - 0.039, c + 0.039, low, brim, front - 0.065 * d, SHOP_IRON)
+				_shop_goods_profile(c, brim, front, _shop_profile_size(SHOP_HAT, scale),
+						ink.darkened(0.37) if i == 0 else Color("#9a674d"), 0.13 * d, [1, 5, 7, 9])
+				_kquad(c - 0.26 * scale.x, c + 0.26 * scale.x, brim - 0.071 * scale.y, brim - 0.011 * scale.y,
+						front + 0.022 * d, paint.lightened(0.23))
+		"sausages":
+			var upper := reach if tall else y + h * 0.78
+			_shop_goods_box(u, span, y, counter * 0.58, v, 0.26 * d, paint)
+			_shop_goods_box(u, span * 0.92, upper - 0.079, 0.079, v - 0.062 * d, v - rear - 0.046 * d, PAL_TIMBER)
+			for i in 3:
+				var c := u + (i - 1) * span * 0.28
+				var drop := minf(h * 0.40, 0.64 + i * 0.13)
+				var half := span * 0.081
+				var front := v - (0.012 + i * 0.024) * d
+				_shop_goods_profile(c, upper - 0.066, front, PackedVector2Array([
+					Vector2(-half, 0), Vector2(-half * 0.7, -drop * 0.66), Vector2(0.08 * half, -drop),
+					Vector2(0.92 * half, -drop * 0.77), Vector2(half, -drop * 0.32), Vector2(0.58 * half, 0)
+				]), SHOP_RED.darkened(i * 0.14), 0.115 * d, [1, 2, 3])
 
 
 ## Choose lettering against the actual painted face. Keep the supplied ink whenever it
@@ -614,33 +934,143 @@ static func _shop_sign_ink(paint: Color, ink: Color) -> Color:
 	return Color.WHITE if face < 0.179 else Color.BLACK
 
 
-## Use the largest complete label that fits the available runs and pixels. Only an
-## overlong first word needs a dotted abbreviation.
-static func _shop_label(word: String, runs: int, pixels: int, stack := false) -> String:
-	var label := ""
-	var complete := ""
-	var text := word.strip_edges().to_upper()
-	for ch in text:
-		if ch != " " and not _shop_runs.has(ch):
+## Wall letters follow the ink's hue toward a darker shade or lighter tint.
+static func _shop_wall_ink(behind: Color, ink: Color) -> Color:
+	var level := _shop_luminance(behind)
+	if _shop_contrast(level, _shop_luminance(ink)) >= 3.0:
+		return ink
+	var best := Color.BLACK
+	var change := INF
+	for end: Color in [Color.BLACK, Color.WHITE]:
+		if _shop_contrast(level, _shop_luminance(end)) < 3.0:
 			continue
+		var low := 0.0
+		var high := 1.0
+		for step in 12:
+			var t := (low + high) * 0.5
+			if _shop_contrast(level, _shop_luminance(ink.lerp(end, t))) >= 3.0:
+				high = t
+			else:
+				low = t
+		var candidate := ink.lerp(end, high)
+		var distance := absf(_shop_luminance(candidate) - _shop_luminance(ink))
+		if distance < change:
+			change = distance
+			best = candidate
+	return best
+
+
+## Keep the separators and substitute a visible glyph for unexpected characters.
+static func _shop_sign_words(word: String) -> PackedStringArray:
+	var label := ""
+	for ch: String in word.to_upper().replace("\t", " ").replace("\n", " ").replace("\r", " "):
+		var glyph: String = SHOP_ALIASES.get(ch, ch)
+		label += glyph if glyph == " " or _shop_glyphs.has(glyph) else "?"
+	return label.split(" ", false)
+
+
+## The x metric is in font cells and y is the number of face quads.
+static func _shop_label_size(label: String) -> Vector2i:
+	var size := Vector2i(-PixelFont.GAP, 0)
+	for ch: String in label:
 		if ch == " ":
-			if stack:
-				return label
-			complete = label
-			if label.ends_with(" "):
-				continue
-		var trial := label + ch
-		var cost := int(_shop_runs.get(ch, 0))
-		if cost > runs or (not stack and PixelFont.width(trial) > pixels):
-			if stack or not complete.is_empty():
-				return label if stack else complete.strip_edges()
-			while not label.is_empty() and (runs == 0 or PixelFont.width(label + ".") > pixels):
-				runs += int(_shop_runs.get(label[-1], 0))
-				label = label.left(-1)
-			return label + "." if not label.is_empty() else ""
-		label = trial
-		runs -= cost
-	return label.strip_edges()
+			size.x += PixelFont.SPACE + PixelFont.GAP
+		else:
+			var glyph: Dictionary = _shop_glyphs[ch]
+			size.x += int(glyph.width) + PixelFont.GAP
+			size.y += glyph.runs.size()
+	return size
+
+
+## The longest run of whole words within `runs` quads and `cells` of width; the first word when even that is too long.
+static func _shop_label(word: String, runs: int, cells: int) -> String:
+	var words := _shop_sign_words(word)
+	for end in range(words.size(), 1, -1):
+		var size := _shop_label_size(" ".join(words.slice(0, end)))
+		if size.y <= runs and size.x <= cells and not _shop_separator(words[end - 1]):
+			return " ".join(words.slice(0, end))
+	return words[0] if not words.is_empty() else ""
+
+
+## A centred dot or dash belongs with its neighbours. On two lines it can end
+## either line, but it cannot be the final word of an abbreviated shop name.
+static func _shop_separator(word: String) -> bool:
+	return word in ["·", "-", "—"]
+
+
+## Fit in this order: a single line, two lines where the sign is tall enough,
+## then a whole-word prefix. Preserve a lone word on even the smallest boards.
+static func _shop_sign_layout(words: PackedStringArray, w: float, h: float, tall: bool, max_runs: int) -> PackedStringArray:
+	var min_height := minf(0.20, h * 0.70)
+	for end in range(words.size(), 0, -1):
+		if end < words.size() and _shop_separator(words[end - 1]):
+			continue
+		var label := " ".join(words.slice(0, end))
+		var size := _shop_label_size(label)
+		if size.y > max_runs:
+			continue
+		if size.x * min_height / 7.0 <= w:
+			return PackedStringArray([label])
+		if tall and end > 1:
+			var best := PackedStringArray()
+			var width := INF
+			for i in range(1, end):
+				var first := " ".join(words.slice(0, i))
+				var second := " ".join(words.slice(i, end))
+				var span := maxi(_shop_label_size(first).x, _shop_label_size(second).x)
+				var score := span + (4 if _shop_separator(words[i]) else 0)
+				if span * 0.20 / 7.0 <= w and score < width:
+					best = PackedStringArray([first, second])
+					width = score
+			if not best.is_empty():
+				return best
+	if not words.is_empty() and _shop_label_size(words[0]).y <= max_runs:
+		return PackedStringArray([words[0]])
+	return PackedStringArray()
+
+
+## Rake the neon and put a dark metal return under the main stroke of each raised letter.
+func _shop_draw_label(label: String, mid: float, top: float, cell: Vector2, pitch: float,
+		ink: Color, mode: float, raised: bool) -> void:
+	var left := mid - _shop_label_size(label).x * cell.x * 0.5
+	var keep := _mode
+	var normal := Vector3(_b.x, 0.0, _b.y)
+	for ch: String in label:
+		if ch == " ":
+			left += (PixelFont.SPACE + PixelFont.GAP) * cell.x
+			continue
+		var glyph: Dictionary = _shop_glyphs[ch]
+		var underside := Vector3.ZERO
+		var best := 0.0
+		for run: PackedVector2Array in glyph.runs:
+			var quad := PackedVector3Array()
+			for p: Vector2 in run:
+				var x := left + p.x * cell.x
+				quad.append(_shop_point(x, top - p.y * cell.y + pitch * (x - mid), _face + 0.06))
+			_mode = mode
+			_quad(quad[0], quad[1], quad[2], quad[3], normal, ink)
+			if raised:
+				for i in run.size():
+					var p := run[i]
+					var q := run[(i + 1) % run.size()]
+					var span := p.x - q.x
+					# Lower horizontal edges make the metal visible from pavement height.
+					var score := span * p.y
+					if is_equal_approx(p.y, q.y) and score > best:
+						best = score
+						underside = Vector3(q.x, p.y, p.x)
+		if best > 0.0:
+			var l := left + underside.x * cell.x
+			var r := left + underside.z * cell.x
+			var y0 := top - underside.y * cell.y + pitch * (l - mid)
+			var y1 := y0 + pitch * (r - l)
+			var down := Vector3(_a.x * pitch, -1, _a.y * pitch).normalized()
+			_mode = M_STONE
+			_quad(_shop_point(l, y0, _face + 0.02), _shop_point(r, y1, _face + 0.02),
+					_shop_point(r, y1, _face + 0.06), _shop_point(l, y0, _face + 0.06),
+					down, ink.lerp(SHOP_BLACK, 0.80))
+		left += (int(glyph.width) + PixelFont.GAP) * cell.x
+	_mode = keep
 
 
 ## A backed sign has an exposed underside. Its rear is hidden by its mounting surface.
@@ -656,7 +1086,7 @@ func _shop_sign_shell(u0: float, u1: float, y0: float, y1: float, base: float, d
 ## Six sign constructions share the facade font and the same lettering fit, including its
 ## Polish accent rows. Box and tube lettering can glow while the large painted surfaces stay matte.
 func kit_shop_sign(u0: float, u1: float, y0: float, y1: float, word: String, style: String,
-		paint: Color, ink: Color, open: bool) -> void:
+		paint: Color, ink: Color, open: bool, behind: Color = Color(0, 0, 0, 0)) -> void:
 	var w := u1 - u0
 	var h := y1 - y0
 	if w < 0.12 or h < 0.12:
@@ -668,7 +1098,8 @@ func kit_shop_sign(u0: float, u1: float, y0: float, y1: float, word: String, sty
 	var m := M_STONE
 	var pitch := 0.0
 	var margin := minf(0.14, w * 0.1)
-	var clear_h := h * 0.82
+	var clear_h := h * 0.88
+	var raised := style in ["letters", "neon"]
 	match style:
 		"letters":
 			pass
@@ -683,8 +1114,8 @@ func kit_shop_sign(u0: float, u1: float, y0: float, y1: float, word: String, sty
 		"neon":
 			# Raked lettering and a thin dark carrier at its baseline.
 			pitch = minf(0.048, h * 0.18 / w)
-			clear_h = h * 0.63
-			_shop_sign_shell(u0 + margin, u1 - margin, y0 + h * 0.18, y0 + h * 0.27, base, 0.055, paint.darkened(0.38))
+			clear_h = h * 0.86
+			_shop_sign_shell(u0 + margin, u1 - margin, y0 + h * 0.018, y0 + h * 0.098, base, 0.055, paint.darkened(0.38))
 			kit_face(base + 0.055)
 			m = M_LAMP if open else M_STONE
 		"glass":
@@ -700,18 +1131,32 @@ func kit_shop_sign(u0: float, u1: float, y0: float, y1: float, word: String, sty
 			kit_face(base + 0.079)
 			clear_h = h - 2.0 * rim
 	var fit_w := w - 2.0 * margin
-	var max_runs := 58  # the longest trade names need this many; their displays and blades are leaner
-	var fit_h := minf(0.26, clear_h * 0.70)
-	var label := _shop_label(word, max_runs, maxi(7, floori(fit_w * 7.0 / fit_h)))
-	if not label.is_empty():
-		var letter_h := minf(clear_h * 0.70, 7.0 * fit_w / float(PixelFont.width(label)))
-		var low := (y0 + y1) * 0.5 - letter_h * 4.0 / 7.0
+	var words := _shop_sign_words(word)
+	var text_rows := _shop_sign_layout(words, fit_w, clear_h, h > 0.70,
+			110 if w > 5.0 else 100)
+	if not text_rows.is_empty():
+		var width := 1
+		for label: String in text_rows:
+			width = maxi(width, _shop_label_size(label).x)
+		var rows := PixelFont.ROWS + (text_rows.size() - 1) * PixelFont.LINE
+		var vertical := clear_h / rows
+		if text_rows.size() == 2:
+			pitch = 0.0
+		else:
+			vertical = (clear_h - absf(pitch) * fit_w) / rows
+		var cell := minf(vertical, fit_w / width)
+		# On very short panels, reserve the cell's accent rows even for plain words.
+		var top := (y0 + y1 + rows * cell) * 0.5
 		var lettering := _shop_sign_ink(face, draw_ink)
-		if m == M_LAMP and _shop_luminance(lettering) < 0.10:
+		if raised:
+			lettering = _shop_wall_ink(behind, ink) if behind.a > 0.0 else ink
+		elif m == M_LAMP and _shop_luminance(lettering) < 0.10:
 			var enamel := Color("#8d1a30")
 			if _shop_contrast(_shop_luminance(face), _shop_luminance(enamel)) >= 4.5:
 				lettering = enamel
-		kit_letters(label, mid, low, letter_h, lettering, m, false, pitch)
+		for i in text_rows.size():
+			_shop_draw_label(text_rows[i], mid, top - i * PixelFont.LINE * cell,
+					Vector2.ONE * cell, pitch, lettering, m, raised)
 	kit_face(base)
 
 
@@ -794,12 +1239,19 @@ func _shop_blade_arm(u: float, v: float, y: float, curl: bool) -> void:
 
 ## Stack the same high-contrast glyphs upright on two opposed faces of a narrow board.
 func _shop_blade_board(u: float, y: float, word: String, paint: Color, ink: Color, open: bool) -> void:
-	var stack := _shop_label(word, 11, 0, true)
+	var stack := ""
+	var words := _shop_sign_words(word)
+	if not words.is_empty():
+		for ch: String in words[0]:
+			if _shop_label_size(stack + ch).y > 16:
+				break
+			stack += ch
 	var steps := maxi(stack.length(), 1)
 	var h := clampf(steps * 0.36 + 0.23, 0.62, 2.2)
 	var v := 0.64
 	var half_h := h * 0.5
 	_shop_blade_arm(u, v, y + half_h - 0.02, false)
+	_shop_blade_light(u, v, y + half_h - 0.02)
 	_shop_blade_shape(u, Vector2(v, y), PackedVector2Array([
 		Vector2(-0.25, -half_h), Vector2(0.25, -half_h), Vector2(0.25, half_h), Vector2(-0.25, half_h)
 	]), paint, [0, 1, 2, 3])
@@ -811,16 +1263,121 @@ func _shop_blade_board(u: float, y: float, word: String, paint: Color, ink: Colo
 	for direction: float in [1.0, -1.0]:
 		_a = out * direction
 		_b = -along * direction
-		kit_face(0.032)
+		kit_face(0.012)
 		var colour := _shop_sign_ink(paint, ink)
 		var word_mode := M_LAMP if open else M_STONE
 		for i in stack.length():
 			var low := y + half_h - 0.37 - i * 0.36
-			kit_letters(stack[i], v * direction, low, 0.26, colour, word_mode)
+			var cell := 0.26 / 7.0
+			_shop_draw_label(stack[i], v * direction, low + cell * 9.0,
+					Vector2.ONE * cell, 0.0, colour, word_mode, false)
 	_o = origin
 	_a = along
 	_b = out
 	kit_face(face)
+
+
+## A warm bracket lamp, visible from along the street in either direction.
+## Its bottom sits on the iron arm and the lens ends inside the sign's projection.
+func _shop_blade_light(u: float, v: float, y: float) -> void:
+	_shop_blade_shape(u, Vector2(v, y), PackedVector2Array([
+		Vector2(-0.173, 0.076), Vector2(0.038, 0.076), Vector2(0.025, 0.194), Vector2(-0.151, 0.194)
+	]), SHOP_AMBER, [], 0.049, M_LAMP)
+
+
+## The new trade emblems share the old signs' ironwork and two coloured enamel faces.
+func _shop_new_blade(u: float, at: Vector2, kind: String) -> Vector2:
+	match kind:
+		"fish":
+			_shop_blade_shape(u, at, PackedVector2Array(SHOP_FISH), SHOP_BLUE.lightened(0.36), [2, 4, 6, 8])
+			_shop_blade_shape(u, at + Vector2(0.22, 0.04), _shop_ring(4, Vector2.ONE * 0.065), SHOP_BLACK, [], 0.069)
+			_shop_blade_shape(u, at, PackedVector2Array([
+				Vector2(-0.17, -0.022), Vector2(0.04, -0.115), Vector2(0.13, -0.083), Vector2(0.05, 0.012)
+			]), SHOP_MILK, [], 0.069)
+			return Vector2(0.035, 0.20)
+		"teapot":
+			_shop_blade_shape(u, at, PackedVector2Array([
+				Vector2(-0.40, 0.16), Vector2(-0.21, 0.08), Vector2(-0.12, 0.20), Vector2(0.17, 0.20),
+				Vector2(0.29, 0.01), Vector2(0.25, -0.19), Vector2(0.13, -0.29), Vector2(-0.15, -0.29),
+				Vector2(-0.27, -0.17), Vector2(-0.30, -0.005)
+			]), SHOP_GREEN.lightened(0.19), [2, 5, 7])
+			_shop_blade_ring(u, at + Vector2(0.22, 0.025), _shop_ring(5, Vector2(0.193, 0.18)),
+					_shop_ring(5, Vector2(0.112, 0.102)), SHOP_GOLD, [], 0.025)
+			_shop_blade_shape(u, at, PackedVector2Array([
+				Vector2(-0.16, 0.20), Vector2(0.22, 0.20), Vector2(0.14, 0.28), Vector2(0.065, 0.28),
+				Vector2(0.06, 0.35), Vector2(-0.05, 0.35), Vector2(-0.05, 0.28), Vector2(-0.08, 0.28)
+			]), SHOP_CREAM, [], 0.069)
+			return Vector2(0.0, 0.34)
+		"sweet":
+			_shop_blade_shape(u, at, PackedVector2Array([
+				Vector2(-0.41, -0.24), Vector2(-0.18, -0.10), Vector2(-0.06, -0.25), Vector2(0.17, -0.21),
+				Vector2(0.23, -0.10), Vector2(0.41, -0.17), Vector2(0.39, 0.23), Vector2(0.19, 0.12),
+				Vector2(0.07, 0.23), Vector2(-0.14, 0.22), Vector2(-0.25, 0.11), Vector2(-0.41, 0.20)
+			]), SHOP_RED.lightened(0.12), [0, 3, 5, 7, 10])
+			_shop_blade_shape(u, at, PackedVector2Array([
+				Vector2(-0.059, -0.17), Vector2(0.057, -0.17), Vector2(0.12, 0.16), Vector2(0.004, 0.16)
+			]), SHOP_GOLD, [], 0.069)
+			return Vector2(-0.03, 0.22)
+		"cutlery":
+			_shop_blade_shape(u, at, _shop_ring(8, Vector2.ONE * 0.388, Vector2.ZERO, PI / 8.0),
+					Color("#65333b"), [1, 3])
+			_shop_blade_shape(u, at, PackedVector2Array([
+				Vector2(-0.16, -0.26), Vector2(-0.077, -0.26), Vector2(-0.077, 0.01), Vector2(-0.014, 0.065),
+				Vector2(-0.014, 0.24), Vector2(-0.065, 0.24), Vector2(-0.065, 0.13), Vector2(-0.092, 0.13),
+				Vector2(-0.092, 0.24), Vector2(-0.146, 0.24), Vector2(-0.146, 0.13), Vector2(-0.17, 0.13),
+				Vector2(-0.17, 0.24), Vector2(-0.22, 0.24), Vector2(-0.22, 0.065), Vector2(-0.16, 0.01)
+			]), SHOP_CREAM, [], 0.069)
+			_shop_blade_shape(u, at, PackedVector2Array([
+				Vector2(0.09, -0.26), Vector2(0.17, -0.26), Vector2(0.17, 0.255), Vector2(0.075, 0.18),
+				Vector2(0.036, -0.026), Vector2(0.09, -0.027)
+			]), SHOP_CREAM, [], 0.069)
+			return Vector2(-0.13, 0.35)
+		"kebab":
+			_shop_blade_shape(u, at, PackedVector2Array([
+				Vector2(-0.40, -0.04), Vector2(-0.34, -0.20), Vector2(-0.14, -0.30), Vector2(0.19, -0.30),
+				Vector2(0.39, -0.19), Vector2(0.41, -0.02), Vector2(0.28, 0.19), Vector2(0.08, 0.28),
+				Vector2(-0.18, 0.29), Vector2(-0.35, 0.17)
+			]), Color("#d68a43"), [1, 3, 5, 8])
+			_shop_blade_shape(u, at, PackedVector2Array([
+				Vector2(-0.37, -0.079), Vector2(-0.22, -0.12), Vector2(0.02, -0.16), Vector2(0.30, -0.093),
+				Vector2(0.37, -0.028), Vector2(0.28, 0.08), Vector2(-0.07, 0.01), Vector2(-0.31, 0.09)
+			]), Color("#753d2d"), [], 0.069)
+			_shop_blade_shape(u, at, PackedVector2Array([
+				Vector2(-0.37, -0.079), Vector2(-0.22, -0.12), Vector2(0.02, -0.16), Vector2(0.30, -0.093),
+				Vector2(0.25, -0.183), Vector2(0.04, -0.224), Vector2(-0.18, -0.174)
+			]), SHOP_GREEN.lightened(0.28), [], 0.069)
+			return Vector2(-0.16, 0.28)
+		"rocking_horse":
+			_shop_blade_shape(u, at, PackedVector2Array(SHOP_HORSE), Color("#b86c3f"), [3, 6, 10, 14])
+			_shop_blade_shape(u, at, PackedVector2Array([
+				Vector2(-0.41, -0.20), Vector2(-0.28, -0.28), Vector2(0.08, -0.31), Vector2(0.40, -0.23),
+				Vector2(0.31, -0.34), Vector2(0.08, -0.40), Vector2(-0.27, -0.37)
+			]), SHOP_BLUE, [4], 0.069)
+			return Vector2(0.17, 0.29)
+		"guitar":
+			_shop_blade_shape(u, at, PackedVector2Array(SHOP_GUITAR), SHOP_GOLD, [0, 1, 4, 7, 10, 13])
+			_shop_blade_shape(u, at + Vector2(0, -0.16), _shop_ring(6, Vector2.ONE * 0.075), SHOP_BLACK, [], 0.069)
+			_shop_blade_shape(u, at, PackedVector2Array([
+				Vector2(-0.034, -0.085), Vector2(0.033, -0.085), Vector2(0.033, 0.31), Vector2(-0.034, 0.31)
+			]), PAL_TIMBER.darkened(0.30), [], 0.069)
+			return Vector2(0, 0.36)
+		"bowler":
+			_shop_blade_shape(u, at, PackedVector2Array(SHOP_HAT), Color("#595060"), [1, 3, 5, 7, 9])
+			_shop_blade_shape(u, at, PackedVector2Array([
+				Vector2(-0.25, -0.07), Vector2(0.25, -0.07), Vector2(0.228, 0.021), Vector2(-0.228, 0.021)
+			]), SHOP_GOLD, [], 0.069)
+			return Vector2(-0.09, 0.22)
+		"pig":
+			_shop_blade_shape(u, at, PackedVector2Array([
+				Vector2(-0.38, -0.035), Vector2(-0.27, -0.13), Vector2(-0.24, -0.27), Vector2(-0.15, -0.27),
+				Vector2(-0.11, -0.17), Vector2(0.13, -0.16), Vector2(0.19, -0.27), Vector2(0.27, -0.27),
+				Vector2(0.26, -0.12), Vector2(0.40, -0.06), Vector2(0.42, 0.08), Vector2(0.25, 0.11),
+				Vector2(0.19, 0.29), Vector2(0.075, 0.20), Vector2(-0.20, 0.20), Vector2(-0.34, 0.115)
+			]), Color("#db8d98"), [1, 6, 9, 12])
+			_shop_blade_shape(u, at + Vector2(0.31, 0.009), _shop_ring(5, Vector2(0.084, 0.068)), SHOP_CREAM, [], 0.069)
+			_shop_blade_shape(u, at + Vector2(0.15, 0.087), _shop_ring(4, Vector2.ONE * 0.036), SHOP_BLACK, [], 0.069)
+			return Vector2(0.12, 0.21)
+	return Vector2.INF
 
 
 ## Warsaw craft emblems. Their axes and colour breaks are built into the pressed or cut
@@ -874,7 +1431,7 @@ func kit_shop_blade(u: float, y: float, kind: String, word: String, paint: Color
 			for dy: float in [-0.205, 0.205]:
 				var grip := at + Vector2(-0.25, dy)
 				_shop_blade_ring(u, grip, _shop_ring(4, Vector2(0.197, 0.197)),
-						_shop_ring(4, Vector2(0.103, 0.103)), SHOP_RED, [0, 2])
+						_shop_ring(4, Vector2(0.103, 0.103)), SHOP_RED, [0])
 			_shop_blade_shape(u, at, PackedVector2Array([
 				Vector2(-0.22, -0.16), Vector2(0.025, 0.075), Vector2(0.40, 0.31),
 				Vector2(0.32, 0.13), Vector2(-0.16, -0.27)
@@ -898,7 +1455,7 @@ func kit_shop_blade(u: float, y: float, kind: String, word: String, paint: Color
 			for x: float in [-0.21, 0.21]:
 				var eye := at + Vector2(x, -0.02)
 				_shop_blade_ring(u, eye, _shop_ring(6, Vector2(0.208, 0.225)),
-						_shop_ring(6, Vector2(0.128, 0.133)), SHOP_BLUE.lightened(0.22), [1])
+						_shop_ring(6, Vector2(0.128, 0.133)), SHOP_BLUE.lightened(0.22), [])
 			_shop_blade_shape(u, at, PackedVector2Array([
 				Vector2(-0.105, 0.03), Vector2(0.105, 0.03), Vector2(0.105, 0.13), Vector2(-0.105, 0.13)
 			]), SHOP_CREAM, [], 0.069)
@@ -927,7 +1484,7 @@ func kit_shop_blade(u: float, y: float, kind: String, word: String, paint: Color
 		"cup":
 			hook = Vector2(-0.18, 0.235)
 			_shop_blade_ring(u, at + Vector2(0.265, 0.065), _shop_ring(6, Vector2(0.155, 0.168)),
-					_shop_ring(6, Vector2(0.087, 0.090)), SHOP_CREAM, [0, 1, 5], 0.027)
+					_shop_ring(6, Vector2(0.087, 0.090)), SHOP_CREAM, [0, 5], 0.027)
 			_shop_blade_shape(u, at, PackedVector2Array([
 				Vector2(-0.21, -0.256), Vector2(0.082, -0.256), Vector2(0.216, -0.14),
 				Vector2(0.245, 0.24), Vector2(-0.40, 0.24), Vector2(-0.35, -0.12)
@@ -951,7 +1508,7 @@ func kit_shop_blade(u: float, y: float, kind: String, word: String, paint: Color
 
 		"record":
 			hook = Vector2(-0.13, 0.33)
-			_shop_blade_shape(u, at, _shop_ring(12, Vector2.ONE * 0.387), Color("#59505a"), [0, 2, 3, 5, 7, 9, 11])
+			_shop_blade_shape(u, at, _shop_ring(12, Vector2.ONE * 0.387), Color("#59505a"), [0, 2, 5, 7, 11])
 			_shop_blade_ring(u, at, _shop_ring(6, Vector2.ONE * 0.157), _shop_ring(6, Vector2.ONE * 0.043),
 					SHOP_RED.lightened(0.16), [], 0.069, bright)
 		"wheel":
@@ -991,7 +1548,7 @@ func kit_shop_blade(u: float, y: float, kind: String, word: String, paint: Color
 				Vector2(-0.09, 0.26), Vector2(-0.15, 0.13), Vector2(-0.29, 0.17), Vector2(-0.37, 0.02),
 				Vector2(-0.27, -0.12), Vector2(-0.14, -0.09), Vector2(-0.09, -0.24), Vector2(0.10, -0.24),
 				Vector2(0.16, -0.09), Vector2(0.29, -0.12)
-			]), SHOP_RED.lightened(0.13), [0, 3], 0.048)
+			]), SHOP_RED.lightened(0.13), [], 0.048)
 			_shop_blade_shape(u, at + Vector2(0, 0.15), _shop_ring(6, Vector2.ONE * 0.12), SHOP_GOLD, [], 0.069)
 		"comb":
 			hook = Vector2(-0.29, 0.19)
@@ -1002,7 +1559,7 @@ func kit_shop_blade(u: float, y: float, kind: String, word: String, paint: Color
 			_shop_blade_shape(u, at, PackedVector2Array([
 				Vector2(-0.40, -0.23), Vector2(0.40, -0.23), Vector2(0.40, 0.22), Vector2(0.13, 0.22),
 				Vector2(0.065, 0.34), Vector2(-0.18, 0.34), Vector2(-0.26, 0.22), Vector2(-0.40, 0.22)
-			]), Color("#55515d"), [0, 1, 2, 4, 7])
+			]), Color("#55515d"), [0, 2, 4])
 			_shop_blade_shape(u, at, _shop_ring(10, Vector2.ONE * 0.179), SHOP_BLUE.lightened(0.35), [], 0.069)
 			_shop_blade_shape(u, at + Vector2(0.23, 0.133), _shop_ring(4, Vector2(0.062, 0.042), Vector2.ZERO, PI * 0.25),
 					SHOP_CREAM, [], 0.069)
@@ -1104,8 +1661,11 @@ func kit_shop_blade(u: float, y: float, kind: String, word: String, paint: Color
 			]), accent, [], 0.281)
 			_kquad(u - 0.15, u + 0.15, y - 0.15, y + 0.15, at.x + 0.281, accent)
 		_:
-			return
+			hook = _shop_new_blade(u, at, kind)
+			if hook == Vector2.INF:
+				return
 	_shop_blade_arm(u, at.x + hook.x, y + hook.y, curl)
+	_shop_blade_light(u, at.x + hook.x, y + hook.y - 0.057)
 
 
 ## A broad Greek cross with space around each arm.

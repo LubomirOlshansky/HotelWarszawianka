@@ -6,7 +6,7 @@ extends RefCounted
 ##   - WINDING: a triangle faces the way its normal says (the building material culls the back);
 ##   - DOOR: every opening lies inside the row, in order, on its own pavement; a door and a gate leave 2.05 m to walk through;
 ##   - REPEAT: the same spec gives the same mesh, and a kit made with `on` draws into its host's mesh and lists;
-##   - TRADE: every trade of shopfronts.json has goods, a hanging sign and names that the letters can write.
+##   - TRADE: every trade of shopfronts.json has goods, a hanging sign and names that the letters can write and no brand owns.
 
 const GroundKit := preload("res://scripts/ground_kit.gd")
 const MeshProbe := preload("res://tools/mesh_probe.gd")
@@ -194,11 +194,15 @@ func _sight(name: String, rec: MeshProbe.Recorder, sight: Vector2, w: float, top
 
 func _trades() -> void:
 	var kit := GroundKit.new()
+	var deny: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/brand_denylist.json"))
+	var banned: Array = deny.get("names", []) + deny.get("rejected", [])
 	for trade: String in GroundKit._shop_trades:
 		var row: Dictionary = GroundKit._shop_trades[trade]
 		for word: String in row.get("names", []):
+			if banned.any(func(brand: String) -> bool: return " %s " % brand.to_upper() in " %s " % word):
+				problems.append("shopfronts.json %s: %s is on the brand denylist" % [trade, word])
 			for ch: String in word:
-				if ch != " " and not GroundKit._shop_runs.has(ch):
+				if ch != " " and not GroundKit._shop_glyphs.has(ch):
 					problems.append("shopfronts.json %s: no letter for '%s' in %s" % [trade, ch, word])
 		for part: String in ["goods", "blade"]:
 			var rec := MeshProbe.Recorder.new()

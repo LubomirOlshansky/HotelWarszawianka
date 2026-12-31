@@ -24,6 +24,16 @@
 "pralnia": {"names": ["PRALNIA", "PLAMA", "NA SUCHO"], "goods": "washers", "blade": "shirt", "paints": [["#e6edf0", "#2a6a9a"], ["#3f8a94", "#f7f4e6"]], "night": "early"},
 "kantor": {"names": ["KANTOR", "GROSZ DO GROSZA"], "goods": "poster_blank", "blade": "coin", "paints": [["#f2c22f", "#1f2024"], ["#1f3f6a", "#f7e08a"]], "night": "open"},
 "lampy": {"names": ["LAMPY", "ŚWIATŁO", "OŚWIECENIE"], "goods": "lamps", "blade": "lamp", "paints": [["#2b2722", "#f3cf86"], ["#e8e0cf", "#4a3420"]], "night": "early"},
-"moda": {"names": ["MODA NA WOLI", "ŁADNA SUKIENKA", "SZAŁ", "KREACJA"], "goods": "fashion", "blade": "dress", "paints": [["#2b2b30", "#f3ead8"], ["#7a2f45", "#f6e6cf"], ["#e9e2d4", "#22303a"]], "night": "open"}
+"moda": {"names": ["MODA NA WOLI", "ŁADNA SUKIENKA", "SZAŁ", "KREACJA"], "goods": "fashion", "blade": "dress", "paints": [["#2b2b30", "#f3ead8"], ["#7a2f45", "#f6e6cf"], ["#e9e2d4", "#22303a"]], "night": "open"},
+"lody": {"names": ["LODY", "ZIMNA GAŁKA", "MRÓZ NA WAFELKU"], "goods": "ice_cream", "blade": "cone", "paints": [["#a5cbd0", "#512c49"], ["#df9fa9", "#433243"]], "night": "late"},
+"ryby": {"names": ["RYBY", "RYBKA NA LODZIE", "SREBRNA ŁUSKA"], "goods": "fish", "blade": "fish", "paints": [["#23566a", "#e7ede5"], ["#d9e4dd", "#214655"]], "night": "early"},
+"herbata": {"names": ["HERBATA", "PARA Z CZAJNIKA", "LISTEK PO LISTKU"], "goods": "tea", "blade": "teapot", "paints": [["#3a6250", "#f0d5a6"], ["#e0c4a1", "#503a28"]], "night": "early"},
+"czekolada": {"names": ["CZEKOLADA", "KOSTKA DO KOSTKI", "SŁODKI KWADRAT"], "goods": "chocolate", "blade": "sweet", "paints": [["#542e39", "#f1ce96"], ["#9b6545", "#fbefdc"]], "night": "early"},
+"restauracja": {"names": ["RESTAURACJA", "DWA NAKRYCIA", "DO STOŁU"], "goods": "dining", "blade": "cutlery", "paints": [["#6f3036", "#f5e3c7"], ["#35484b", "#f2cd8c"]], "night": "late"},
+"kebab": {"names": ["KEBAB", "BUŁKA Z OBROTEM", "NA OKRĄGŁO"], "goods": "spit", "blade": "kebab", "paints": [["#983e2d", "#ffe3a8"], ["#375c58", "#ffde92"]], "night": "open"},
+"zabawki": {"names": ["ZABAWKI", "BRZDĘK I KLOCEK", "KONIK HOP"], "goods": "toys", "blade": "rocking_horse", "paints": [["#48778b", "#fff1c5"], ["#d3a14d", "#3d3341"]], "night": "early"},
+"instrumenty": {"names": ["INSTRUMENTY", "STRUNA I BĘBEN", "NA PÓŁ TONU"], "goods": "instruments", "blade": "guitar", "paints": [["#553c39", "#e6b66e"], ["#54495f", "#f3ddba"]], "night": "early"},
+"kapelusze": {"names": ["KAPELUSZE", "RONDKO", "KŁANIAM SIĘ"], "goods": "hats", "blade": "bowler", "paints": [["#3d4246", "#eed7a7"], ["#a77a64", "#fff0cf"]], "night": "early"},
+"wedliny": {"names": ["WĘDLINY", "PĘTO DO PĘTA", "KIEŁBASA W WIANKU"], "goods": "sausages", "blade": "pig", "paints": [["#703342", "#f1d6b3"], ["#d69b7a", "#4c2930"]], "night": "early"}
 }
 }
