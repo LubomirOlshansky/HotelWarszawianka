@@ -168,7 +168,6 @@ func _rs_vault_bay(a: PackedVector3Array, b: PackedVector3Array, first: bool, la
 		kit_stay(mid0 + rise, mid1 + rise, face, 0.03, RS_JOINT)
 	if glint:
 		_rs_glint(a[3], b[3], b[4], a[4], 0.10)
-		_rs_glint(a[5], b[5], b[6], a[6], 0.065)
 	_rs_shade(a[0], b[0], b[6], a[6])
 
 	var lamp_a := a[4] - Vector3.UP * 0.10
