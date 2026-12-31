@@ -1893,6 +1893,7 @@ for s in $want; do
 		overrides) check overrides '^check_object_overrides:' --script res://tools/check_object_overrides.gd ;;
 		barrierrules) check barrierrules '^check_barrier_rules:' --script res://tools/check_barrier_rules.gd ;;
 		barrierlook) check barrierlook '^check_barrier_look:' --script res://tools/check_barrier_look.gd ;;
+		streetads) check streetads '^check_street_ads:' --script res://tools/check_street_ads.gd ;;
 		barrierpaths) skip_prebuilt barrierpaths || check barrierpaths '^check_barrier_look:' --script res://tools/check_barrier_look.gd -- --paths ;;
 		panelrule) check panelrule '^check_panel_rule:' --script res://tools/check_panel_rule.gd ;;
 		monuments)

@@ -347,6 +347,7 @@ storypins            quick
 streaming            local     slow
 streamquit           smoke
 streamrace           smoke
+streetads            quick
 streetdetails        quick
 streetmesh           roads
 streetpass           quick
