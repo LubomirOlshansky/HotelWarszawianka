@@ -459,10 +459,6 @@ const RYNEK_FOUNTAIN := Vector2(-806.5, -1745.5)
 const RYNEK_FENCE := Color("#4f3424")
 
 const RYNEK_STONE_HI := Color("#e0dac8")
-const RYNEK_BRONZE := Color("#7ba892")
-const RYNEK_BRONZE_SHADE := Color("#5a8873")
-const RYNEK_BRONZE_DEEP := Color("#3f6656")
-const RYNEK_BRONZE_HI := Color("#a8d0bb")
 const RYNEK_TABLE := Color("#ece6d8")
 const RYNEK_CHAIR := Color("#5a3b26")
 
