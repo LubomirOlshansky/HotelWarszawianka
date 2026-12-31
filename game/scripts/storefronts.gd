@@ -48,6 +48,9 @@ const CoffeeRun := preload("res://scripts/coffee_run.gd")
 ## The venues that also get a glazed café front under their sign (Props.cafe_front, one MultiMesh
 ## per sector like the Frogs: +1 draw call where they stand): the coffee run's four cafés.
 const CAFE_FRONT_IDS := ["kawa_kropka", "glon_dobra", "kawa_storczyk", "kawa_mantra"]
+## Cafés whose house model draws their shopfront and name (STORCZYK: Tamka 33, street_tamka.gd). They keep the
+## venue's wall and door for the coffee run, but get no second front and no neon over the drawn fascia.
+const BUILT_IN_IDS := ["kawa_storczyk"]
 const CHAIN_FRONTS_PATH := "res://data/chain_fronts.json"
 ## The chain store table (tools/chain_stores.py): the real FROGS, built into their walls by the city
 ## builder (map_builder._build_chain_fronts); their doors are the stamp stops here.
@@ -1408,7 +1411,7 @@ func _place_venue(i: int, space: PhysicsDirectSpaceState3D) -> void:
 func _build_cafe_fronts(key: Vector2i, root: Node3D) -> void:
 	var placed: Array[Transform3D] = []
 	for i: int in _by_key[key]["venues"]:
-		if int(venues[i]["state"]) == 1 and venues[i].has("front"):
+		if int(venues[i]["state"]) == 1 and venues[i].has("front") and venues[i]["id"] not in BUILT_IN_IDS:
 			placed.append(venues[i]["front"])
 	if placed.is_empty() or root.get_node_or_null("CafeFronts") != null:
 		return
@@ -1514,7 +1517,7 @@ func _venue_neon(key: Vector2i, root: Node3D) -> void:
 	var adds: Array[Array] = []
 	for i: int in _by_key[key]["venues"]:
 		var v := venues[i]
-		if int(v["state"]) != 1:
+		if int(v["state"]) != 1 or v["id"] in BUILT_IN_IDS:
 			continue
 		var lines: Array = v["lines"]
 		for k in lines.size():
