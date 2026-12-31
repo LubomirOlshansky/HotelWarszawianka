@@ -22,6 +22,8 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 const RouteTrack := preload("res://scripts/route_track.gd")
+const TurnMark := preload("res://scripts/turn_mark.gd")
+const Access := preload("res://scripts/access.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 
@@ -54,7 +56,10 @@ class GuideHud extends Fakes.Hud:
 	var junction := Vector2.INF
 	var lane_near := false
 
-	func set_guide(ok: bool, _dir: Vector2, _on_route: bool, road_m: float, _side: int, _then: int, _street: String, exit: int, _dt: float, _jump := false, distance: float = -1.0, _car_screen := Vector2.INF, near_lane := false, turn_at := Vector2.INF, _generation := -1) -> void:
+	func turn_entrance_enabled() -> bool:
+		return true
+
+	func set_guide(ok: bool, _dir: Vector2, _on_route: bool, road_m: float, _side: int, _then: int, _street: String, exit: int, _dt: float, _jump := false, distance: float = -1.0, _car_screen := Vector2.INF, near_lane := false, turn_at := Vector2.INF, _generation := -1, _roof := Vector2.INF, _inside := false) -> void:
 		turn_m = distance if ok else -1.0
 		trip_m = road_m if ok else -1.0
 		exit_hint = exit if ok else 0
@@ -197,7 +202,7 @@ func _hint_timing(speed: float) -> void:
 func _roundabout_exit() -> void:
 	var from := graph.snap(ONZ, 80.0, Vector2.ZERO, true)
 	var hud := GuideHud.new()
-	var tr := TargetRoute.new(hud, graph, Callable(), _screen)
+	var tr := _lens_guide(hud)
 	hud.car_at = graph.point_at(int(from[0]), float(from[2]))
 	hud.heading = graph.direction(int(from[0]), float(from[2]))
 	hud.markers.set_target(KEMAL, Color.ORANGE)
@@ -217,18 +222,32 @@ func _roundabout_exit() -> void:
 		_check_entrance(track, ring, entrance, "onz-kemal roundabout exit")
 		hud.set_minimap_route(route, Color.RED, "jobs", ids)
 		tr.tick(DT)
+		var paint := _check_mark(tr, "Rondo ONZ")
 		var stable := hud.exit_hint == number
+		var stable_paint := paint != null
 		for k in range(int(ring["first"]) + 1, int(ring["i"])):
 			if route[k].distance_to(route[k + 1]) < 0.01:
 				continue
 			hud.car_at = route[k]
 			hud.heading = (route[k + 1] - route[k]).normalized()
+			if k == int(ring["first"]) + 1:
+				# Trim first, then let the activity supply its own refreshed suffix.
+				tr._shown.project(hud.car_at.lerp(route[k + 1], 0.5))
+				tr._shown.trim()
+				hud.set_minimap_route(tr._shown.pts, Color.RED, "jobs", tr._shown.ids)
+				tr.tick(0.0)
+				stable_paint = stable_paint and tr._turn_mark.mesh == paint and tr._turn_mark.visible
 			hud.set_minimap_route(route.slice(k), Color.RED, "jobs", ids.slice(k))
 			tr.tick(0.0)
 			var manoeuvre := tr.next_turn()
 			stable = stable and hud.exit_hint == number and manoeuvre.get("at") == entry and manoeuvre.get("dist_m") == 0.0
 			stable = stable and hud.junction == entry and manoeuvre.get("entrance") == entrance
+			stable_paint = stable_paint and tr._turn_mark.mesh == paint and tr._turn_mark.visible
 		_expect(stable, "Rondo ONZ keeps the original entry and exit through the whole ring as the activity redraws its line")
+		_expect(stable_paint, "Rondo ONZ keeps the same visible paint through route refreshes inside the ring")
+		if paint != null:
+			_check_mark_exit(tr, track, ring, hud)
+	tr._camera.free()
 	tr.free()
 	hud.free()
 
@@ -250,6 +269,118 @@ func _check_entrance(track: RouteTrack, turn: Dictionary, at: Vector3, label: St
 	_expect(past >= 4.0 and past <= 6.0, label + " is 4–6 m inside the outgoing road (%.2f m)" % past)
 
 
+## Use a real perspective camera for the paint gate. The separate entrance check above covers
+## the street-name anchor, so this fixture needs no sight ray through a rendered city.
+func _lens_guide(hud: GuideHud) -> TargetRoute:
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	root.add_child(camera)
+	var tr := TargetRoute.new(hud, graph, Callable(), _screen, camera)
+	tr.project_entrance = Callable()
+	tr._attach_turn_mark()
+	return tr
+
+
+## Check the road-relative geometry from the actual indexed surface.
+func _check_mark(tr: TargetRoute, label: String) -> ArrayMesh:
+	var mark := tr._turn_mark
+	var paint := mark.mesh as ArrayMesh
+	_expect(mark.visible and mark.get_parent() == tr._camera.get_parent() and paint != null,
+			label + " has road paint beside the lens")
+	if paint == null:
+		return null
+	mark._process(TurnMark.FADE_IN * 0.5)
+	_expect(is_equal_approx(mark._alpha, 0.5), label + " fades in over a quarter second")
+	mark._process(TurnMark.FADE_IN * 0.5)
+	_expect(not mark.is_processing(), label + " stops processing at full opacity")
+	var surface := paint.surface_get_arrays(0)
+	var v: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = surface[Mesh.ARRAY_INDEX]
+	# The headless renderer keeps the original surface data. Inspect the bytes submitted for the fade.
+	var alpha_at := mark._colour_at + 3
+	_expect(paint.get_surface_count() == 1 and mark._attributes[alpha_at] == 0
+			and mark._attributes[(v.size() - 1) * mark._stride + alpha_at] == roundi(255.0 * TurnMark.ALPHA),
+			label + " uses one surface and fades up from a soft start")
+	var track := tr._shown
+	var turn: Dictionary = track.turns[tr._next]
+	var start := maxf(0.0, float(turn["at"]) - TurnMark.BEFORE)
+	var stop := minf(track.total(), float(turn["end"]) + TurnMark.AFTER)
+	var centres := PackedVector2Array()
+	var max_height := 0.0
+	for i in range(0, v.size() - 3, 2):
+		var p := (v[i] + v[i + 1]) * 0.5
+		centres.append(Vector2(p.x, p.z))
+	centres.append(Vector2(v[-1].x, v[-1].z))
+	var start_on_road := false
+	var end_on_road := false
+	for i in v.size():
+		var p := Vector2(v[i].x, v[i].z)
+		var best := INF
+		var dy := INF
+		for e: int in track.ids:
+			if e < 0:
+				continue
+			var s := graph.project(e, p)
+			var d := p.distance_squared_to(graph.point_at(e, s))
+			var height_error := absf(v[i].y - graph.height(e, s))
+			if d < best or (is_equal_approx(d, best) and height_error < dy):
+				best = d
+				dy = height_error
+		max_height = maxf(max_height, dy)
+		if i == 0:
+			start_on_road = best < 2.0
+		elif i == v.size() - 1:
+			end_on_road = best < 2.0
+	_expect(start_on_road and end_on_road and centres[0].distance_to(track.point_along(start)) < 0.01
+			and centres[-1].distance_to(track.point_along(stop)) < 0.01, label + " paint starts and ends on its route's roads")
+	_expect(max_height < 0.4, "%s paint stays within 0.4 m of road height (%.3f m)" % [label, max_height])
+	var widest := 0.0
+	for i in range(1, centres.size() - 2):
+		var before := centres[i] - centres[i - 1]
+		var after := centres[i + 1] - centres[i]
+		widest = maxf(widest, absf(rad_to_deg(before.angle_to(after))))
+	_expect(widest < 25.0, "%s paint bends by under 25° per step (%.1f°)" % [label, widest])
+	var tip_way := centres[-1] - centres[-2]
+	var road_way := track.point_along(stop) - track.point_along(stop - 1.0)
+	_expect(absf(rad_to_deg(tip_way.angle_to(road_way))) < 15.0, label + " arrowhead points down the outgoing street")
+	var winding := true
+	for i in range(0, indices.size(), 3):
+		var a := v[indices[i]]
+		winding = winding and (v[indices[i + 1]] - a).cross(v[indices[i + 2]] - a).y < 0.0
+	_expect(winding, label + " has consistently wound triangles")
+	return paint
+
+
+## Check the compatibility gates without consuming the current turn or its cached geometry.
+func _check_mark_views(tr: TargetRoute, paint: ArrayMesh) -> void:
+	var mode := Access.nav_hints
+	tr._camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	tr.tick(0.0)
+	_expect(not tr._turn_mark.visible, "orthographic camera hides road paint immediately")
+	tr._camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	Access.nav_hints = Access.Hints.QUIET
+	tr.tick(0.0)
+	_expect(not tr._turn_mark.visible, "Quiet hints hide road paint")
+	Access.nav_hints = mode
+	tr.tick(DT)
+	_expect(tr._turn_mark.visible and tr._turn_mark.mesh == paint, "the same paint returns to the lens")
+
+
+## The old geometry remains through the turn and fades out once the route clears its 8 m hold.
+func _check_mark_exit(tr: TargetRoute, track: RouteTrack, turn: Dictionary, hud: GuideHud) -> void:
+	var mark := tr._turn_mark
+	var paint := mark.mesh
+	var end := float(turn["end"])
+	for past: float in [RouteTrack.TURN_PAST - 1.0, RouteTrack.TURN_PAST + 1.0]:
+		hud.car_at = track.point_along(end + past)
+		hud.heading = (track.point_along(end + past + 1.0) - hud.car_at).normalized()
+		tr.tick(0.0)
+		mark._process(TurnMark.FADE_IN if past < RouteTrack.TURN_PAST else TurnMark.FADE_OUT)
+		_expect(mark.visible == (past < RouteTrack.TURN_PAST) and mark.mesh == paint,
+				"road paint at %.0f m beyond %s follows its hold and fade (next %d, hint %d/%d, on %s, off %.1f, straight %s)" %
+				[past, turn["junction"], tr._next, tr.hint_side, tr.hint_exit, tr.on_route, tr._off_d, tr.straight])
+
+
 func _first_delivery_turn(pois: Array, map: RoadMap) -> void:
 	var jobs := Jobs.new()
 	jobs.graph = graph
@@ -269,9 +400,10 @@ func _first_delivery_turn(pois: Array, map: RoadMap) -> void:
 	line.to_lane(door["edge"], door["s"], goal)
 	var approach := 4965
 	var hud := GuideHud.new()
-	var tr := TargetRoute.new(hud, graph, Callable(), _screen)
+	var tr := _lens_guide(hud)
 	hud.markers.set_target(goal, Color.ORANGE)
-	for metres: float in [18.0, 14.0, 8.0]:
+	var paint: ArrayMesh
+	for metres: float in [66.0, 48.0, 31.0, 18.0, 14.0, 8.0]:
 		var s: float = graph.e_len[approach] - metres
 		hud.car_at = graph.point_at(approach, s, graph.lane_offset(approach, 0))
 		hud.heading = graph.direction(approach, s)
@@ -280,10 +412,22 @@ func _first_delivery_turn(pois: Array, map: RoadMap) -> void:
 		tr.tick(DT)
 		var turn := tr.next_turn()
 		var label := "pavilion at %.0f m" % metres
+		if metres == 66.0:
+			_expect(hud.turn_m > TargetRoute.HINT_MIN, "the street-level cue starts before the overhead hint")
+			tr.tick(DT)
+			paint = _check_mark(tr, "pavilion")
+			if paint != null:
+				_check_mark_views(tr, paint)
+		elif paint != null:
+			tr._turn_mark._process(TurnMark.FADE_IN)
+			_expect(tr._turn_mark.mesh == paint and tr._turn_mark.visible, label + " keeps the same painted mesh")
 		_expect(turn.get("side") == -1 and hud.junction.is_finite(), label + " keeps the left cue and junction dot")
 		if turn.get("side") == -1:
 			_check_entrance(tr._shown, tr._shown.turns[tr._next], turn["entrance"], label)
 			_expect(turn.get("street") == "Świętokrzyska", label + " names Świętokrzyska")
+	if paint != null:
+		var track := tr._shown
+		_check_mark_exit(tr, track, track.turns[tr._next], hud)
 	var west := 3085
 	hud.car_at = graph.point_at(west, 25.0, graph.lane_offset(west, 0))
 	hud.heading = graph.direction(west, 25.0)
@@ -300,6 +444,8 @@ func _first_delivery_turn(pois: Array, map: RoadMap) -> void:
 	hud.set_minimap_route(bypass, Color.RED, "jobs", line.ids)
 	tr.tick(DT)
 	_expect(tr.next_turn().is_empty(), "a route that continues on Marszałkowska clears the pavilion turn")
+	_expect(not tr._turn_mark.visible, "a new route hides old paint immediately")
+	tr._camera.free()
 	tr.free()
 	hud.free()
 

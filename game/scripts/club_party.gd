@@ -40,8 +40,10 @@ var _halves: Array[MultiMeshInstance3D] = []
 var _floor: MeshInstance3D
 var _beams: MeshInstance3D
 var _t := 0.0
+var _wave_until := 0.0
 
 static var _dancer: ArrayMesh
+static var _waving: ArrayMesh
 static var _guest: ArrayMesh
 
 
@@ -55,6 +57,7 @@ func _init() -> void:
 func build(keep: Vector2, keep_r: float, lit: bool) -> void:
 	if _dancer == null:
 		_dancer = _person(true)
+		_waving = _person(true, true)
 		_guest = _person(false)
 	var plan := places(keep, keep_r)
 	var rng := RandomNumberGenerator.new()
@@ -80,12 +83,23 @@ func build(keep: Vector2, keep_r: float, lit: bool) -> void:
 		add_child(lamp)
 
 
+## The dancers wave the sofa off using their existing two batches.
+func wave() -> void:
+	_wave_until = _t + 3.0
+
+
 func _process(dt: float) -> void:
 	_t += dt
 	var beat := _t * BPM / 60.0
 	for i in _halves.size():
 		# Half the floor jumps on the beat, the other half between; everybody sways a little.
 		_halves[i].position = Vector3(0.12 * sin(beat * PI * 0.5 + i * PI), absf(sin((beat + 0.5 * i) * PI)) * 0.42, 0)
+		if _wave_until > 0.0:
+			var pose := _waving if _t < _wave_until and (int(_t * 8.0) + i) % 2 == 0 else _dancer
+			if _halves[i].multimesh.mesh != pose:
+				_halves[i].multimesh.mesh = pose
+	if _wave_until > 0.0 and _t >= _wave_until:
+		_wave_until = 0.0
 	if _floor != null:
 		var pace := 0.25 if Access.calm else 1.0
 		_floor.rotation.y = _t * 0.55 * pace
@@ -196,7 +210,7 @@ static func _glow(pools: bool) -> ShaderMaterial:
 # --- the meshes ---------------------------------------------------------------------------------
 
 ## A guest facing -z: a dancer has both arms up, the others hold a glass out.
-static func _person(dancing: bool) -> ArrayMesh:
+static func _person(dancing: bool, waving := false) -> ArrayMesh:
 	var s := Models.Shape.new()
 	for x: float in [-0.12, 0.12]:
 		s.box(Vector3(x, 0.4, 0), Vector3(0.18, 0.8, 0.2), Models.fin(Color.WHITE, Models.TROUSERS))
@@ -205,7 +219,10 @@ static func _person(dancing: bool) -> ArrayMesh:
 	s.box(Vector3(0, 1.71, 0.03), Vector3(0.3, 0.13, 0.31), Models.fin(Models.HAIR))
 	if dancing:
 		for x: float in [-1.0, 1.0]:
-			s.box(Vector3(0.33 * x, 1.6, -0.04), Vector3(0.12, 0.7, 0.13), Models.fin(Models.SKIN))
+			var shoulder := Vector3(0.33 * x, 1.25, -0.04)
+			var swing := Basis(Vector3.BACK, -0.65 * x) if waving else Basis.IDENTITY
+			s.xform = Transform3D(swing, shoulder)
+			s.box(Vector3(0, 0.35, 0), Vector3(0.12, 0.7, 0.13), Models.fin(Models.SKIN))
 	else:
 		s.box(Vector3(-0.31, 1.06, 0), Vector3(0.12, 0.6, 0.14), Models.fin(Models.SKIN))
 		s.box(Vector3(0.31, 1.14, -0.2), Vector3(0.12, 0.13, 0.5), Models.fin(Models.SKIN))
