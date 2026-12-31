@@ -965,13 +965,12 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 		if str(p["id"]) == "plac_zbawiciela":
 			plac = p["at"]
 	eye = Vector3(plac.x, 0.0, plac.y)
-	# The index is built in a worker thread: wait for it (no clock: by the condition).
-	var waited := 0
-	while life.get("_index_task") >= 0 and waited < 6000:
+	# The index is built in a worker thread: wait for it. Not a count of frames: empty ones pass faster than it works.
+	var give_up := Time.get_ticks_msec() + 60000
+	while life.get("_index_task") >= 0 and Time.get_ticks_msec() < give_up:
 		if WorkerThreadPool.is_task_completed(life.get("_index_task")):
 			break
 		await process_frame
-		waited += 1
 	life._process(0.001)
 	_expect(bool(life.get("_ready")), "the index never finished")
 	var kolka: Dictionary = life.get("_kolka")

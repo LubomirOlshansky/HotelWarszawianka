@@ -3,6 +3,7 @@
 
 ## Backlog
 - fixed: with the camera behind the car street scenes almost never appeared, because their places were judged as if seen from above
+- fixed: check_city_life counted 6,000 empty frames as its wait for the path index, so a quick machine failed it
 
 ## Evidence
 Bot drives in Behind (`tools/street_sample.sh`, seed 17), moments a minute before and after: Hoża 0.5 and 1.0,
