@@ -2486,7 +2486,7 @@ func _keep(list: Array[Mover], want: int, kind: String, eye: Vector2, car2 := Ve
 	var changed := false
 	for i in range(list.size() - 1, -1, -1):
 		var m: Mover = list[i]
-		if m.p2.distance_to(eye) > NEAR_R or (list.size() > want and not _seen(m)) or m.v <= 0.0:
+		if m.p2.distance_to(eye) > NEAR_R or ((list.size() > want or m.v <= 0.0) and not _seen(m)):
 			list.remove_at(i)
 			changed = true
 			_full = true  # the slots move: the next step writes everything
@@ -2520,9 +2520,10 @@ func _keep(list: Array[Mover], want: int, kind: String, eye: Vector2, car2 := Ve
 				_reach2 = maxf(_reach2, 10.5 * 10.5)
 				_clear_mover(m, m.kd, car2, Vector2.ZERO, false)
 				_trail(m, 0.0, car2)
+			# Nobody appears out of nothing in front of the driver, whatever he rides.
+			if _seen(m) or (kind == "dog" and _dogs_seen(m)):
+				continue
 			if kind == "dog":
-				if _seen(m) or _dogs_seen(m):
-					continue
 				room -= int(DOG_GROUP[m.dog_cast])
 				has_pack = has_pack or m.dog_cast == PACK
 			list.append(m)
@@ -2820,7 +2821,7 @@ func _pick_kerb(m: Mover) -> int:
 
 
 ## Loop couriers: a kerb rider past his edge's end by `over` m, onto the road he picked; none: he stops (and
-## _keep drops him).
+## _keep drops him once nobody sees it).
 func _next_kerb(m: Mover, over: float) -> void:
 	var f := m.next if m.next != NEXT_UNSET else _pick_kerb(m)
 	if f == NEXT_NONE:
@@ -4679,7 +4680,7 @@ func _keep_mob(eye: Vector2) -> void:
 	var old := t - _mob_t > MOB_LIFE
 	for i in range(_mob.size() - 1, -1, -1):
 		var m: Mover = _mob[i]
-		if m.p2.distance_to(eye) > NEAR_R or m.v <= 0.0 or (old and not _seen(m)):
+		if m.p2.distance_to(eye) > NEAR_R or ((old or m.v <= 0.0) and not _seen(m)):
 			_mob.remove_at(i)
 			_full = true
 	if _mob.is_empty():
@@ -4702,7 +4703,6 @@ func _start_mob(eye: Vector2) -> void:
 		lead = null
 	if lead == null:
 		return
-	_mob_t = t
 	_mob_next.clear()
 	lead.s = _rng.randf_range(span, lead.length)
 	var v := _rng.randf_range(SCOOT_V.x, SCOOT_V.y)
@@ -4723,6 +4723,10 @@ func _start_mob(eye: Vector2) -> void:
 		m.trailed = false
 		_trail(m, 0.0)
 		_mob.append(m)
+		if _seen(m):
+			_mob.clear()  # not in front of the driver: another road in 20 s
+			return
+	_mob_t = t
 	_full = true
 	scoot_mobs += 1
 	_stage_moment(MOB, _mob)
