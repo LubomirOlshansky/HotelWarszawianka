@@ -1240,7 +1240,10 @@ opening_play() {
 	local pick t0=$EPOCHREALTIME
 	local -a pids picks=(story boars)
 	for pick in $picks; do
-		GODOT=$(command -v $GODOT) limited $STEP_LIMIT python3 -I tools/opening_play.py --pick=$pick > $logs/opening-play-$pick.log 2>&1 &
+		# Each run gets a user folder of its own: two first runs that make the shader cache in one folder at the
+		# same moment print an engine error (the loser's mkdir), and this step fails on any error.
+		XDG_DATA_HOME=${logs:A}/opening-play-$pick-user GODOT=$(command -v $GODOT) \
+			limited $STEP_LIMIT python3 -I tools/opening_play.py --pick=$pick > $logs/opening-play-$pick.log 2>&1 &
 		pids+=($!)
 	done
 	local i code
