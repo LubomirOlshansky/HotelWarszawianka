@@ -733,7 +733,7 @@ func _begin_soft(l: Dictionary, pts: PackedVector2Array, cls: StringName) -> voi
 ## also the map's own: the cutting's fence, a deck's railing, a tram island's railing).
 ## It collides like a wall of the same height, so driving stays as it was.
 func railing_along(st, poly: PackedVector2Array, height: float, upstand: float, up_col: Color, rail_col: Color, collide: bool,
-		cls: StringName, post_every := 2.0, base := NAN, base_end := NAN) -> void:
+		cls: StringName, post_every := 2.0, base := NAN, base_end := NAN, level := Callable(), lift := 0.0) -> void:
 	if not _barrier_record.is_empty():
 		upstand = minf(upstand, height)
 	if upstand > 0.0:
@@ -756,6 +756,9 @@ func railing_along(st, poly: PackedVector2Array, height: float, upstand: float, 
 		# `base`: the railing stands on a slab at that height (a tram island), not on the ground.
 		var ga: float = map.terrain_height(a.x, a.y) if is_nan(base) else base
 		var gb: float = map.terrain_height(b.x, b.y) if is_nan(base) else (base if is_nan(base_end) else base_end)
+		if level.is_valid():
+			ga = float(level.call(a)) + lift
+			gb = float(level.call(b)) + lift
 		var n := Vector3(side.x, 0, side.y).normalized()
 		for h in [low, height - 0.05]:
 			for sgn in [1.0, -1.0]:
@@ -2261,6 +2264,21 @@ func build_barriers(st) -> void:
 		if str(l.get("ty", "")) == "removed":
 			continue  # fence check 2026-12-03: a line typed `removed` (class G, tools/object_types.py) stands nowhere, in every look
 		var source := l
+		if l["k"] == "platform" or (l.get("ty") == "rail_tram" and l.get("hz") == "deck"):
+			var line: PackedVector2Array = map._pts(l["p"])
+			var mid := (line[0] + line[-1]) * 0.5
+			if l["k"] == "platform":
+				if not is_nan(map.platform_top(mid.x, mid.y, true)):
+					continue  # the elevated island draws this kerb
+			else:
+				var deck: Vector2i = map._platform_deck(line, true, {})
+				if deck.y == 1:
+					var level := func(p: Vector2) -> float:
+						var top: float = map.platform_top(p.x, p.y, true, deck.x)
+						return map._deck_platform_level(deck, p) if is_nan(top) else top
+					railing_along(st, line, float(l.get("hs", 1.15)), 0.0, Color("#b8b2a7"), Color("#22262a"),
+							true, &"guard_deck", 2.0, NAN, NAN, level)
+					continue
 		# Retain the far ends of the lines that cross the stone boulevard limits.
 		# Work on a copy. The full map lines are shared by adjacent sector builds.
 		if l["k"] in ["wall", "fence"] and (l["p"] as Array).size() >= 4:

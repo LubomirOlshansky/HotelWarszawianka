@@ -1,27 +1,28 @@
 extends SceneTree
-## The Ratusz Arsenał interchange (ratusz_hub.gd, F's photos 2026-11-07) against the committed map:
-## the three hub platforms are found with the tracks on their front side, each gets its arched
-## canopy (arches, benches, two boards) standing on the platform from end to end, the whole hub is one surface inside its triangle budget,
-## Gruba Kaśka stands between the two Solidarności platforms, Andersa's stop 03 has none, the tower
-## and its railings keep clear of the tracks, the generic shelters on the hub platforms
-## are dropped and no others, the station's entrances take the Ratusz forms and each form builds,
-## and the trams carry passengers. No renderer, no derived map files (CI too).
+## The four Metro Ratusz-Arsenał tram islands, the well house, metro entrances
+## and tram passengers against the committed map, without a renderer or sector bake.
 ##   godot --headless --path game --script res://tools/check_ratusz_hub.gd
 
 const RatuszHub := preload("res://scripts/ratusz_hub.gd")
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
+const Landmarks := preload("res://scripts/landmarks.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
+const Fakes := preload("res://tools/fakes.gd")
+const MeshProbe := preload("res://tools/mesh_probe.gd")
+const Stops := preload("res://scripts/landmarks/ratusz_stops.gd")
+const Pavilion := preload("res://scripts/landmarks/bar_a_boo.gd")
 
 const MAP := "res://map/centrum.json"
-## The hub's one mesh, at most (the canopies, the tower, the railings).
-const MAX_TRIS := 16000
+## The well house and its railings, still one runtime mesh.
+const MAX_TRIS := 2500
 ## One entrance form, at most.
 const MAX_FORM_TRIS := 1200
 ## The tower's wall to the nearest track's centre line, at least (a tram is 2.4 m wide).
 const TOWER_CLEAR := 1.7
-## Stop 03 on Andersa: no canopy there (F, 2026-11-07).
-const ANDERSA_03 := Vector2(-1586.5, -1202.7)
+const SHELTERS := [Vector2(-1583.1, -1217.2), Vector2(-1576.7, -1183.8),
+		Vector2(-1611.3, -1255.6), Vector2(-1483.2, -1169.6), Vector2(-1492.0, -1186.0)]
 ## A tram car's passengers, at most (6 triangles each).
 const MAX_PASSENGER_TRIS := 400
 
@@ -42,43 +43,11 @@ func _tris(mesh: ArrayMesh) -> int:
 
 func _init() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MAP))
-	var plats := RatuszHub.hub_platforms(data)
-	_expect(plats.size() == RatuszHub.PLATFORMS.size(), "%d hub platforms found, want %d" % [plats.size(), RatuszHub.PLATFORMS.size()])
-	var tracks := RatuszHub._track_segments(data, RatuszHub.PLATFORMS[0], 220.0)
-	for p: Dictionary in plats:
-		var span := RatuszHub.canopy_span(p)
-		_expect(float(span[1]) - float(span[0]) >= 20.0, "canopy at %s only %.1f m long" % [p["c"], float(span[1]) - float(span[0])])
-		_expect(float(span[2]) >= RatuszHub.DEPTH_MIN, "canopy at %s only %.1f m deep" % [p["c"], span[2]])
-		# The front (v1) edge's middle is nearer a track than the back (v0) edge's.
-		var c: Vector2 = p["c"]
-		var n: Vector2 = p["n"]
-		var front := c + n * float(p["v1"])
-		var back := c + n * float(p["v0"])
-		var df := INF
-		var db := INF
-		for sg: Array in tracks:
-			df = minf(df, Geometry2D.get_closest_point_to_segment(front, sg[0], sg[1]).distance_to(front))
-			db = minf(db, Geometry2D.get_closest_point_to_segment(back, sg[0], sg[1]).distance_to(back))
-		_expect(df < db, "platform at %s: its canopy opens away from the tracks (front %.1f m, back %.1f m)" % [c, df, db])
-		# Every arch stands on its platform: its foot and its front tip inside the outline (F's
-		# screenshot, 2026-11-13: the south canopy's back had stood up to 4 m out over the road).
-		var off := 0
-		var ribs := RatuszHub.canopy_ribs(p)
-		for r: Vector3 in ribs:
-			for v: float in [r.y, r.y + r.z]:
-				var q := c + (p["a"] as Vector2) * r.x + n * v
-				if not Geometry2D.is_point_in_polygon(q, p["poly"]):
-					off += 1
-		_expect(off == 0, "platform at %s: %d arch ends off the platform (of %d arches)" % [c, off, ribs.size()])
-	# The hub with no map (flat ground).
+	var platforms := _check_platforms(data)
 	var hub := RatuszHub.new()
-	hub.ctx = {"data": data}  # what main.gd hands every place (place.gd)
+	hub.ctx = {"data": data}
 	hub.build()
-	_expect(hub.canopies == plats.size(), "%d canopies built" % hub.canopies)
-	_expect(hub.arches >= 40, "only %d arches" % hub.arches)
-	_expect(hub.boards == 2 * hub.canopies, "%d boards" % hub.boards)
-	_expect(hub.benches >= 2 * hub.canopies, "%d benches" % hub.benches)
-	_expect(hub.triangles > 0 and hub.triangles <= MAX_TRIS, "%d triangles (budget %d)" % [hub.triangles, MAX_TRIS])
+	_expect(hub.triangles > 0 and hub.triangles <= MAX_TRIS, "%d well-house triangles (budget %d)" % [hub.triangles, MAX_TRIS])
 	var meshes := 0
 	for ch in hub.get_children():
 		if ch is MeshInstance3D:
@@ -92,25 +61,6 @@ func _init() -> void:
 	for sg: Array in near:
 		clear = minf(clear, Geometry2D.get_closest_point_to_segment(RatuszHub.TOWER, sg[0], sg[1]).distance_to(RatuszHub.TOWER))
 	_expect(clear - RatuszHub.TOWER_R - 0.22 >= TOWER_CLEAR, "the tower stands %.2f m from a track" % (clear - RatuszHub.TOWER_R - 0.22))
-	for p: Dictionary in plats:
-		_expect(not Geometry2D.is_point_in_polygon(RatuszHub.TOWER, p["poly"]), "the tower stands on a platform")
-		_expect((p["c"] as Vector2).distance_to(ANDERSA_03) > 30.0, "stop 03 on Andersa got a canopy (it has ordinary shelters)")
-	# Gruba Kaśka stands between the two platforms: on the far side of each from the other's view.
-	if plats.size() == 2:
-		var c0: Vector2 = plats[0]["c"]
-		var c1: Vector2 = plats[1]["c"]
-		var t := Geometry2D.get_closest_point_to_segment_uncapped(RatuszHub.TOWER, c0, c1)
-		var k := (t - c0).dot(c1 - c0) / (c1 - c0).length_squared()
-		_expect(k > 0.1 and k < 0.9, "the tower is not between the two Solidarności platforms (%.2f)" % k)
-	# The shelters: the hub's dropped, the rest kept.
-	var shelters: Array = data.get("shelters", [])
-	var dropped := 0
-	for i in range(0, shelters.size() - 2, 3):
-		if RatuszHub.covers(float(shelters[i]), float(shelters[i + 1]), plats):
-			dropped += 1
-			var at := Vector2(float(shelters[i]), float(shelters[i + 1]))
-			_expect(at.distance_to(RatuszHub.PLATFORMS[0]) < 140.0, "a shelter at %s dropped far from the hub" % at)
-	_expect(dropped >= 2 and dropped <= 8, "%d shelters dropped on the hub platforms" % dropped)
 	# The entrances: the station's take the Ratusz forms, each form builds within its budget.
 	var forms := {}
 	for p: Dictionary in data.get("pois", []):
@@ -130,10 +80,81 @@ func _init() -> void:
 	Models.passengers(s, face, 0.1, 0.9, 0.27, 0.78, 3)
 	var pt := _tris(s.mesh())
 	_expect(pt > 0 and pt <= MAX_PASSENGER_TRIS, "%d passenger triangles on a 8 m band" % pt)
-	print("ratusz_hub: %d platforms, %d hub triangles, %d entrance forms, %d passenger triangles a band" % [plats.size(), hub_tris, forms.size(), pt])
+	print("ratusz_hub: %d platforms, %d well-house triangles, %d entrance forms, %d passenger triangles a band" %
+			[platforms, hub_tris, forms.size(), pt])
 	if _problems > 0:
 		print("ratusz_hub: FAIL (%d)" % _problems)
 		quit(1)
 	else:
 		print("ratusz_hub: OK")
 		quit(0)
+
+
+func _check_platforms(data: Dictionary) -> int:
+	var map := Fakes.BuilderMap.new()
+	var marks := Landmarks.new(map, data)
+	var islands: Array[Dictionary] = marks.sites.filter(func(site: Dictionary) -> bool:
+		return site.key == "ratusz_stops")
+	_expect(islands.size() == 1, "expected one Ratusz stops site")
+	if islands.is_empty():
+		map.free()
+		return 0
+	var platforms: Array = islands[0].platforms
+	_expect(platforms.size() == 4, "%d platforms found" % platforms.size())
+	var mesh := MeshProbe.Recorder.new()
+	marks.build(mesh, Rect2(), "ratusz_stops")
+	var vaults := 0
+	for p: Dictionary in platforms:
+		vaults += int(p.vault)
+		_expect(not Geometry2D.is_point_in_polygon(RatuszHub.TOWER, p.poly), "the well house stands on a platform")
+		_expect(marks.platform_railings.has(p.poly[0]), "clear the replaced road railing at %s" % p.origin)
+		if p.vault:
+			_check_vault_edge(p, mesh.pos)
+	_expect(vaults == 2, "%d vaulted roofs" % vaults)
+	var keep := MapBuilder._open_prop_rows(data.shelters, marks.prop_free)
+	for at: Vector2 in SHELTERS:
+		var found := false
+		for i in range(0, keep.size() - 2, 3):
+			if Vector2(keep[i], keep[i + 1]).is_equal_approx(at):
+				found = true
+				break
+		_expect(not found, "generic shelter at %s still stands" % at)
+	# The sector index carries full platform outlines and landmark names, independent of the
+	# sector's clipped prop set. Both paths should claim the same islands and pavilion.
+	var indexed := Stops.new()
+	indexed.data = {"platforms": data.platforms}
+	indexed._find_ratusz_stops()
+	_expect(indexed.platform_railings == marks.platform_railings, "sector index claims different platforms")
+	var exported := Pavilion.new()
+	exported.data = {"landmarks": data.landmarks}
+	exported._find_bar_a_boo()
+	var pavilion := Vector2(-2644, 146)
+	_expect(marks.replaces(pavilion) and exported.sites.size() == 1
+			and Geometry2D.is_point_in_polygon(pavilion, exported.sites[0].zone[0]), "the pavilion outline was not claimed")
+	map.free()
+	return platforms.size()
+
+
+## Check the built free edge including the steel section, not just rib centres.
+func _check_vault_edge(platform: Dictionary, vertices: PackedVector3Array) -> void:
+	var tested := 0
+	var inset := INF
+	var headroom := INF
+	var poly: PackedVector2Array = platform.poly
+	for vertex in vertices:
+		var at := Vector2(vertex.x, vertex.z)
+		var rel := at - (platform.origin as Vector2)
+		var u := rel.dot(platform.axis)
+		var v := rel.dot(platform.inward)
+		if absf(v) >= 1.35 or u < -0.13 or u > float(platform.length) + 0.13 or vertex.y < 2.5:
+			continue
+		headroom = minf(headroom, vertex.y - float(platform.h) - 0.1)
+		tested += 1
+		if not Geometry2D.is_point_in_polygon(at, poly):
+			inset = 0.0
+			break
+		for i in poly.size():
+			var closest := Geometry2D.get_closest_point_to_segment(at, poly[i], poly[(i + 1) % poly.size()])
+			inset = minf(inset, at.distance_to(closest))
+	_expect(tested > 0 and inset >= 0.35 and headroom >= 2.6,
+			"vault edge at %s has %.2f m inset and %.2f m headroom" % [platform.origin, inset, headroom])

@@ -540,6 +540,8 @@
 # footbridge over Nowogrodzka and the gallery along Oxford Tower level at the gallery's height, not pinned
 # to the ground at its ends, on columns clear of the lanes, one flight up, the three car parks surfaced;
 # the deck's height over the ground and the road needs terrain.json from the map pack).
+# `railcovers` checks the bridge covers and samples Zawiszy's terrain and drive heights at 1 m
+# intervals with the railway cutting loaded (needs terrain.json from the map pack).
 # The obelisk's semicircle north of the Palace (F, 2026-11-17): `defiladobelisk` runs
 # tools/defilad_obelisk.py --check (no mapped wall loop, service ramp, zebra or garage door left on it;
 # no map beyond centrum.json, CI too).
@@ -1658,7 +1660,7 @@ for s in $want; do
 			esac ;;
 		railcovers)
 			t0=$EPOCHREALTIME
-			python3 -I $ROOT/tools/rail_covers.py --check > $logs/railcovers.log 2>&1
+			GODOT=$GODOT python3 -I $ROOT/tools/rail_covers.py --check > $logs/railcovers.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in

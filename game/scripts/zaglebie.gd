@@ -62,6 +62,23 @@ const KEEP_TRAIL := "zaglebie_trail"
 const KEEP_SEEN := "zaglebie_seen"
 ## The welcome line plays once when the car comes this near the row (m).
 const WELCOME_R := 80.0
+## Survey frames shared by the model and the venue wall lookup.
+const SHOP_LIMITS := {
+	"zag_krol": Vector2(4.25, 10.4), "zag_lapko": Vector2(12.0, 18.4),
+	"zag_stambul": Vector2(20.5, 26.4), "zag_pasza": Vector2(36.6, 42.55),
+	"zag_tandem": Vector2(44.25, 50.25), "zag_erdal": Vector2(52.0, 57.0),
+	"zag_pitapan": Vector2(60.75, 66.4), "zag_rozen": Vector2(68.2, 74.65),
+}
+
+const ROW_FRONT := Vector2(-2119.5, -1028.4)
+const ROW_AXIS := Vector2(0.472, 0.882)
+const FEMINA_ENTRANCE := Vector2(-1995.35, -890.35)
+const FEMINA_OUT := Vector2(-0.4495, -0.8933)
+const WACZEK_FRONT := Vector2(-2027.845, -868.0)
+const FEMINA_WEST_OUT := Vector2(-0.882, 0.472)
+const FEMINA_TUBE := Color(1.0, 0.3, 0.35)
+const WACZEK_TUBE := Color(1.0, 0.78, 0.1)
+
 ## The row's street front faces this way (map x, z; unit): from the glass out to the avenue. The
 ## neon fascias aim along it (`sign_ray`), not at the nearest address: six of the eight would take
 ## Nowolipie 17B's (the block behind) and share one wall.
@@ -112,6 +129,37 @@ static func sign_ray(origin: Array, id: String) -> Array:
 			var at := Notebook.project(origin, float(s["ll"][0]), float(s["ll"][1]))
 			return [at + FRONT_OUT * 8.0, at - FRONT_OUT * 4.0]
 	return []
+
+
+## The authored sign plane. The model and storefronts use the same projection and face.
+static func facade_sign(origin: Array, id: String) -> Dictionary:
+	match id:
+		FEMINA_ID:
+			return {"base": FEMINA_ENTRANCE, "out": FEMINA_OUT, "proud": 1.83, "up": 3.24,
+				"lip_feet": [FEMINA_ENTRANCE + FEMINA_OUT * 1.8]}
+		"waczek_femina":
+			return {"base": WACZEK_FRONT, "out": FEMINA_WEST_OUT, "proud": 0.14, "up": 3.83}
+	var ray := sign_ray(origin, id)
+	if ray.is_empty():
+		return {}
+	var axis := ROW_AXIS.normalized()
+	var base: Vector2 = ROW_FRONT + axis * ((ray[1] - ROW_FRONT).dot(axis))
+	var span: Vector2 = SHOP_LIMITS[id]
+	var offset := FRONT_OUT * 1.60
+	return {"base": base, "out": FRONT_OUT, "proud": 1.60, "up": 2.68, "lip_feet": [
+		ROW_FRONT + axis * (span.x + 0.12) + offset,
+		base + offset,
+		ROW_FRONT + axis * (span.y - 0.12) + offset,
+	]}
+
+
+## Keep the valance and the cinema sign above the pavement under their outer lip.
+static func facade_sign_height(sign_at: Dictionary, terrain: Callable) -> float:
+	var base: Vector2 = sign_at.base
+	var height: float = terrain.call(base.x, base.y)
+	for point: Vector2 in sign_at.get("lip_feet", []):
+		height = maxf(height, terrain.call(point.x, point.y))
+	return height + float(sign_at.up)
 
 
 ## The row's point on the map (m): the welcome's centre.

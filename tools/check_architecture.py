@@ -664,7 +664,7 @@ def selftest() -> int:
                 "game/scripts/eggs.gd preloads the part landmarks/river.gd"),
             ("main.gd", "\nconst _SELFTEST_LATE := preload(\"res://scripts/lounge.gd\")\n", "any:game/scripts/main.gd preloads lounge.gd"),
             ("lang.gd", "\nconst _SELFTEST_LATE := preload(\"res://scripts/chair_match.gd\")\n",
-                "any:game/scripts/lang.gd preloads chair_match.gd, and the start loads it (main.gd -> "),
+                "any:game/scripts/lang.gd preloads chair_match.gd, and the start loads it ("),
             ("chair_match.gd", "\nconst _SELFTEST_LATE := preload(\"res://scripts/pong_match.gd\")\n", ""),
             ("main.gd", "\nconst _SELFTEST_RACE := preload(\"res://scripts/street_parts.gd\")\n", "any:game/scripts/main.gd preloads street_parts.gd"),
             ("landmarks/row_237.gd", "\n# preload(\"res://scripts/landmarks/centre.gd\") in a comment\n", ""),
