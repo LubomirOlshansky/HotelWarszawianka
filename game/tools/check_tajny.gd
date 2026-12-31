@@ -112,6 +112,10 @@ class StopProbe extends "res://scripts/tajny_klient.gd":
 	var legs: Array[String] = []
 	var cp_at_grid := -1
 	var palm_kerb := {}
+	var travel_say := Callable()
+
+	func _travel_say(key: String, anchor: Node3D) -> bool:
+		return bool(travel_say.call(key)) if travel_say.is_valid() else super(key, anchor)
 
 	func _open_stand() -> void:
 		stands += 1
@@ -183,6 +187,7 @@ func _initialize() -> void:
 	_delivery_choice()
 	_restored_boar_offer()
 	_travel_lines()
+	_dare()
 	_malformed_invitation()
 	_race_start()
 	_quest_text()
@@ -349,6 +354,8 @@ func _words() -> void:
 	for m in re.search_all(src):
 		asked += 1
 		_expect(tags.has(m.get_string(1)), "dialogue.json \"%s\" has no line \"%s\"" % [Tajny.WORDS, m.get_string(1)])
+	for t: String in ["dare_knock", "dare_won", "dare_count"]:
+		_expect(tags.has(t), "dialogue.json \"%s\" has no line \"%s\" (his dare)" % [Tajny.WORDS, t])
 	for t: String in ["roast_perfect", "roast_bumps", "roast_cold", "roast_dry", "roast_jacket", "roast_cam", "roast_fine"]:
 		_expect(tags.has(t), "dialogue.json \"%s\" has no line \"%s\" (built by name)" % [Tajny.WORDS, t])
 	_expect(asked >= 25, "the script's lines were found (%d)" % asked)
@@ -1321,7 +1328,7 @@ func _travel_lines() -> void:
 	t._clear_travel_lines()
 	_expect(not bubbles.panel_busy() and hud.messages.pending_dialogue() == 0,
 			"leaving a leg removes Kebabulo's spoken and queued lines")
-	var tags := Tajny.SHOP_LINES + Tajny.PALM_LINES + ["fly_down"]
+	var tags := Tajny.SHOP_LINES + Tajny.PALM_LINES + ["fly_down", "dare_knock", "dare_won"]
 	for cue: Array in Tajny.FLY_LINES:
 		tags.append(cue[1])
 	for key: String in tags:
@@ -1331,6 +1338,90 @@ func _travel_lines() -> void:
 	_heli_done(t)
 	hud.free()
 	dlg.free()
+
+
+class DareCar extends Node3D:
+	var last_hit_own := 0.0
+
+
+## Kebabulo's dare on the way to Kemal's: the metres count from his line, the player's own knock starts them
+## again, 300 m win a word and nothing else, and the mission goes on the same whatever comes of it.
+func _dare() -> void:
+	var dlg := Dialogue.new()
+	root.add_child(dlg)
+	if dlg.lines.is_empty():
+		dlg._ready()
+	var hud := Fakes.Hud.new()
+	root.add_child(hud)
+	var w := SaveWallet.new()
+	var t := _probe(w, hud, dlg)
+	var said: Array[String] = []
+	t.travel_say = func(key: String) -> bool:
+		said.append(key)
+		return true
+	var car := DareCar.new()
+	t.add_child(car)
+	t.car = car
+	var v := [Vector3(1500, 0, 0), 60.0, false]
+	t.vehicle = func() -> Array: return v
+	t.stage = Tajny.Stage.TO_SHOP
+	t._target = Vector3.ZERO
+	t._shop_from = 1500.0
+	var hit := func(closing: float, own: float) -> void:
+		car.last_hit_own = own
+		t._on_impact(null, closing)
+	t._run_tick(1.0)
+	_expect(said.is_empty() and not t._dare and hud.count == "", "no dare, and no metres, before he has said it")
+	v[0] = Vector3(1200, 0, 0)
+	t._run_tick(0.1)
+	_expect(said == ["way_dare"] and t._dare, "his dare is the first line on the way: %s" % [said])
+	for i in 6:
+		t._run_tick(1.0)
+	_expect(is_equal_approx(t._dare_m, 100.0) and hud.count.contains("100/300") and is_equal_approx(hud.progress, 1.0 / 3.0),
+			"six seconds at 60 km/h are 100 m in the mission line (%s)" % hud.count)
+	hit.call(4.9, 4.9)
+	hit.call(12.0, 1.0)
+	_expect(is_equal_approx(t._dare_m, 100.0), "a touch, or a car that runs into him, takes no metres")
+	v[2] = true
+	t._run_tick(1.0)
+	v[2] = false
+	_expect(is_equal_approx(t._dare_m, 100.0), "metres in the air don't count")
+	hit.call(5.0, 5.0)
+	_expect(t._dare and t._dare_m == 0.0, "a knock at 5 m/s starts them again at once")
+	t._run_tick(0.1)
+	hit.call(9.0, 9.0)
+	t._run_tick(0.1)
+	_expect(said.count("dare_knock") == 1, "he remarks on the first knock only")
+	for i in 19:
+		t._run_tick(1.0)
+	_expect(not t._dare and said.count("dare_won") == 1 and hud.count.contains("300/300"),
+			"300 m clean: his word once and the full count (%s, %s)" % [said, hud.count])
+	hit.call(9.0, 9.0)
+	_expect(t._dare_m == Tajny.DARE_GOAL, "a knock after it takes nothing back")
+	for i in 6:
+		t._run_tick(1.0)
+	_expect(hud.count == "" and is_zero_approx(hud.progress), "the count leaves the mission line")
+	_expect(w.saved.is_empty() and w.zl == 0 and t.bumps == 0 and t.stage == Tajny.Stage.TO_SHOP and hud.hint_en.contains("ring"),
+			"the dare saves nothing, pays nothing, leaves the grade and the way to Kemal's alone")
+	# Unfinished at the door: the stop counts as always. Too short a way: no dare.
+	t._dare_reset()
+	t._dare = true
+	v[0] = Vector3.ZERO
+	v[1] = 0.0
+	t._run_tick(Tajny.HOLD)
+	_expect(t.stands == 1 and t.stage == Tajny.Stage.COUNTER, "an unfinished dare never holds the stop at Kemal's")
+	hit.call(9.0, 9.0)
+	_expect(t._dare_knocks == 0, "a knock past the door is nobody's business")
+	said.clear()
+	t._dare_reset()
+	t._shop_said = 0
+	t._shop_from = 390.0
+	t._shop_lines(300.0)
+	_expect(not t._dare and not "way_dare" in said, "no dare where the way left has no room for it")
+	t.queue_free()
+	w.free()
+	hud.queue_free()
+	dlg.queue_free()
 
 
 ## F 2026-12-26: to Kemal's by car, to the Palm by car, home with Kebabulo by air. One button takes the job and
