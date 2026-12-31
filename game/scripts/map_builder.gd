@@ -13373,6 +13373,9 @@ func _build_ground_platform(st, a: Dictionary, poly: PackedVector2Array, top: fl
 	_fill(st, poly, top, col, level)
 	if a.has("tram"):
 		_tram_island(st, a, poly, top, level)
+	var raised := level.is_valid()
+	for q in poly:
+		raised = raised or top - h - 0.1 > terrain_height(q.x, q.y) + 0.01  # a stairwell beside it was left out
 	if rail:
 		_rail_platform_bands(st, poly, top)
 		if a.has("train_stop"):
@@ -13396,6 +13399,45 @@ func _build_ground_platform(st, a: Dictionary, poly: PackedVector2Array, top: fl
 			var up := Vector3(0.0, maxf(t0, t1) + 1.5 - minf(b0.y, b1.y), 0.0)
 			_solid(&"platform", [b0, b1, b1 + up, b0, b1 + up, b0 + up], {"same": true, "h": minf(t0, t1) - maxf(b0.y, b1.y) - 0.3,
 					"kind": "tram" if a.has("tram") else ("rail" if rail else "high")})
+		elif a.has("tram") and raised:
+			_stop_kerb_wall(poly, p0, p1, roads, func(q: Vector2) -> float: return top + (level.call(q) if level.is_valid() else 0.0))
+
+
+## The road side of an island that stands more than a kerb over the ground. Its edge must stay open, for it
+## can reach into the outer lane (PLATFORM_ROAD_CLEAR), but with no wall at all the car drove inside the slab.
+## So the wall stands on the island, STOP_WALL_CLEAR from the lane, in short pieces, each as far in as its own
+## stretch of road asks. A road that crosses the island keeps its way through.
+const STOP_WALL_CLEAR := 0.3
+const STOP_WALL_IN := 2.0
+
+func _stop_kerb_wall(poly: PackedVector2Array, p0: Vector2, p1: Vector2, roads: Array, level: Callable, foot := NAN) -> void:
+	var steps := maxi(1, ceili(p0.distance_to(p1) / 4.0))
+	var inward := (p1 - p0).normalized().orthogonal()
+	if not Geometry2D.is_point_in_polygon((p0 + p1) * 0.5 + inward * 0.05, poly):
+		inward = -inward
+	for s in steps:
+		var a := p0.lerp(p1, float(s) / steps)
+		var b := p0.lerp(p1, float(s + 1) / steps)
+		var gap := INF
+		for r: Array in roads:
+			var c := Geometry2D.get_closest_points_between_segments(a, b, r[0], r[1])
+			gap = minf(gap, c[0].distance_to(c[1]) - float(r[2]) + PLATFORM_ROAD_CLEAR)
+		var shift := maxf(STOP_WALL_CLEAR - gap, 0.0)
+		if shift > STOP_WALL_IN:
+			continue
+		a += inward * shift
+		b += inward * shift
+		if not Geometry2D.is_point_in_polygon((a + b) * 0.5 + inward * 0.05, poly):
+			continue
+		var ya: float = level.call(a)
+		var yb: float = level.call(b)
+		var fa := terrain_height(a.x, a.y) - 0.3 if is_nan(foot) else ya + foot
+		var fb := terrain_height(b.x, b.y) - 0.3 if is_nan(foot) else yb + foot
+		var a0 := Vector3(a.x, fa, a.y)
+		var b0 := Vector3(b.x, fb, b.y)
+		var a1 := Vector3(a.x, ya + 1.5, a.y)
+		var b1 := Vector3(b.x, yb + 1.5, b.y)
+		_solid(&"platform", [a0, b0, b1, a0, b1, a1], {"same": true, "h": minf(ya - fa, yb - fb) - 0.3, "kind": "tram"})
 
 
 ## The platform cantilevers off its existing deck. The landing strips anchor it to the deck
@@ -13452,6 +13494,8 @@ func _build_deck_platform(st, a: Dictionary, poly: PackedVector2Array, deck: Vec
 			var high := minf(y0 - terrain_height(p0.x, p0.y), y1 - terrain_height(p1.x, p1.y)) > 2.0
 			if high or not _by_road(p0, p1, roads):
 				_solid(&"platform", [a0, b0, bt + Vector3.UP, a0, bt + Vector3.UP, at + Vector3.UP])
+			elif a.has("tram"):
+				_stop_kerb_wall(poly, p0, p1, roads, func(at_: Vector2) -> float: return level.call(at_) + lift, bottom - lift)
 			if _platform_landing(st, p0, p1, side, deck.x, a0, b0, concrete):
 				if rail.size() > 1:
 					barriers.railing_along(st, rail, 1.1, 0.0, concrete, TRAM_RAILING_COL, false, &"platform", 2.0, NAN, NAN, level, lift)
@@ -13638,6 +13682,10 @@ func _platform_ground(poly: PackedVector2Array) -> float:
 
 ## A street stop whose ground drops more than this (m) from end to end follows the street.
 const PLATFORM_TILT_DROP := 0.4
+## The most (m) a leaning slab sinks below the ground's line; 0.4 m tall, it still clears the pavement.
+const PLATFORM_SINK := 0.28
+## Ground that leaves the line by more than this (m), dip and crown together, gets a level slab.
+const PLATFORM_LEAN_FIT := 0.6
 
 
 ## How a low stop's slab leans with its street, over `ground`: (x slope, z slope, constant), zero for a
@@ -13681,7 +13729,20 @@ func _platform_tilt(poly: PackedVector2Array, ground: float) -> Vector3:
 	var slope := rise / maxf(run, 0.001)
 	if absf(slope) * poly[a].distance_to(poly[b]) < PLATFORM_TILT_DROP or absf(slope) > 0.08:
 		return Vector3.ZERO
-	return Vector3(axis.x * slope, axis.y * slope, mean.y - ground - slope * (mean.x + poly[a].dot(axis)))
+	# The street between the ends isn't straight: over a dip the slab would stand higher than a car steps up,
+	# and one that rolls on from the kerbless side drives inside it. So it sinks until no dip is deeper than
+	# the slab is tall, but never so far that its crowns go under the pavement.
+	var dip := 0.0
+	var crown := 0.0
+	for v in at:
+		if absf(v.y - usual) < PLATFORM_HOLE:
+			var off := mean.y + slope * (v.x - mean.x) - v.y
+			dip = maxf(dip, off)
+			crown = minf(crown, off)
+	if dip - crown > PLATFORM_LEAN_FIT:
+		return Vector3.ZERO  # ground too uneven for one plane
+	var sink := clampf(dip + 0.01, 0.0, maxf(0.0, PLATFORM_SINK + crown))
+	return Vector3(axis.x * slope, axis.y * slope, mean.y - sink - ground - slope * (mean.x + poly[a].dot(axis)))
 
 
 func _tilt_level(tilt: Vector3, p: Vector2) -> float:

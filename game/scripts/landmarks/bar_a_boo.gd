@@ -314,6 +314,7 @@ func _bb_terrace() -> void:
 	# Keep the central approach open. Each terrace fixture samples the pavement at its foot.
 	for u: float in [-5.4, -2.9, 2.9, 5.4]:
 		kit_hedge_planter(u, 8.10, _bb_ground(u, 8.10), Vector2(2.15, 0.68), PAL_DARK_GRANITE, PAL_PATINA_COPPER)
+		_collide_span(_rect(u, 8.10, 1.075, 0.34), _bb_ground(u, 8.10), _bb_ground(u, 8.10) + 0.8)
 	for i in 6:
 		var u: float = [-5.0, -2.8, 2.8, 5.0, -4.0, 4.0][i]
 		var v := 2.9 if i < 4 else 5.9
@@ -321,6 +322,7 @@ func _bb_terrace() -> void:
 		var g := _bb_ground(u, v)
 		_prism(_circle(at, 0.075, 6), g, g + 0.76, BB_FRAME, Color.TRANSPARENT, M_STONE)
 		_prism(_circle(at, 0.58, 10), g + 0.75, g + 0.83, BB_FRAME, PAL_TIMBER, M_STONE, M_STONE)
+		_collide_span(_circle(at, 0.58, 6), g, g + 0.83)
 		for offset: float in [-0.82, 0.82]:
 			var ground := _bb_ground(u, v + offset)
 			_lbox(u, v + offset, 0.22, 0.19, ground + 0.42, ground + 0.48, BB_TURQUOISE)
