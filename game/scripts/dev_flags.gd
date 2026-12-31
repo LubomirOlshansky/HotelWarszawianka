@@ -1421,7 +1421,7 @@ func parse_with(args: PackedStringArray) -> void:
 			# PR 3a: --chairs=door puts the car on the Spire's staff-door ring (chair_race.gd RING), facing
 			# east along the service drive, unless --at= says otherwise.
 			if chairs_flag.get_slice(":", 0) == "door" and not _has_arg("--at="):
-				var ring: Vector2 = preload("res://scripts/chair_race.gd").RING
+				var ring: Vector2 = preload("res://scripts/chair_table.gd").RING
 				m.start_at = Vector3(ring.x, 0.0, ring.y)
 				if not _has_arg("--heading="):
 					m.start_heading = 76.0
