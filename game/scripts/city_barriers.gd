@@ -30,6 +30,7 @@ extends RefCounted
 
 const Solidity := preload("res://scripts/solidity.gd")
 const BarrierRules := preload("res://scripts/barrier_rules.gd")
+const FenceAnswers := preload("res://scripts/fence_answers.gd")
 const PanelRule := preload("res://scripts/panel_rule.gd")
 const BarrierCull := preload("res://scripts/barrier_cull.gd")
 ## W9 of the walls look: graffiti, stains, ivy, slogans and banners (called from build_barriers).
@@ -561,22 +562,21 @@ static func soft_hard_faces(soft: Dictionary, rect: Rect2) -> Dictionary:
 ## a fence, hedge, wall or stair's balustrade (`cls` SOFT_CLASSES) the bake classed S
 ## (tools/object_types.py `sc`; the game decides no class), not kept hard by id
 ## (game/data/road_objects.json: a street's HARD verdict, or "hard_lines": the `--wander` run's
-## traps), and not within LANDMARK_GUARD m of a landmark site.
+## traps). Unprotected shipping lines can also break by a landmark with fence answers on.
 ## Low walls (F, 2026-12-03): object_types v7 classes S every wall, tram railing and balustrade of
 ## 1.2 m or lower with no drop, water, deck or railway behind it, and walls and balustrades break
 ## here as fences do; the styles of HARD_RAILS no longer keep an S line hard (the bake keeps the
 ## tram beds' and stairs' railings H where something is behind them, and the landmark sites' looks).
-func _is_soft(l: Dictionary, _style: Array, cls: StringName, solid: bool) -> bool:
+func _is_soft(l: Dictionary, cls: StringName, solid: bool, bid: String, ignore_guard: bool) -> bool:
 	if soft_off or not solid or str(l.get("sc", "")) != "S" or not cls in SOFT_CLASSES:
 		return false
-	var bid := barrier_id(l["k"], l["p"])
 	if _hard_lines.has(bid):
 		return false
 	if not _object_overrides.is_empty():
 		var o: Variant = _object_overrides.get(bid)
 		if o is Array and str(o[0]) == "HARD":
 			return false
-	return not near_landmark(l["p"])
+	return ignore_guard or not near_landmark(l["p"])
 
 
 ## Step 7: whether a line (flat x, z points) runs inside or within LANDMARK_GUARD m of a landmark
@@ -2176,13 +2176,15 @@ func build_barriers(st) -> void:
 	mark_counts = {}
 	slogan_log = []
 	var typed_on := Solidity.barrier_look() != &"classic"
+	var answers_on := FenceAnswers.enabled()
 	# W4: panels, unless this GPU gets the typed look instead (gpu_quirks.gd).
 	var panels_on := Solidity.barrier_look() == &"panels" and GpuQuirks.panels()
 	_stairs_for_walls()
 	var gate_segs: Array = []
-	for l in map.data.get("lines", []):
+	for l: Dictionary in map.data.get("lines", []):
 		if str(l.get("ty", "")) == "removed":
 			continue  # fence check 2026-12-03: a line typed `removed` (class G, tools/object_types.py) stands nowhere, in every look
+		var source := l
 		# Retain the far ends of the lines that cross the stone boulevard limits.
 		# Work on a copy. The full map lines are shared by adjacent sector builds.
 		if l["k"] in ["wall", "fence"] and (l["p"] as Array).size() >= 4:
@@ -2222,6 +2224,7 @@ func build_barriers(st) -> void:
 			continue  # the cutting's own walls and fences stand there (map_builder.gd in_cutting)
 		var style: Array = _placed(str(l["k"]))
 		var placed_style := &""
+		var palace_style := false
 		# W2: whether the chain below ends at the kind's own row or what _mapped_style makes of it.
 		var generic := not style.is_empty()
 		if style.is_empty():
@@ -2245,6 +2248,7 @@ func build_barriers(st) -> void:
 			elif _in_pkin_zone(l["p"]):
 				placed_style = &"balustrade" if _by_steps(l["p"]) else &"pkin_wall"
 				style = _s(placed_style)
+				palace_style = true
 				generic = false
 			elif l.has("h"):
 				var wh := float(l["h"])
@@ -2259,7 +2263,8 @@ func build_barriers(st) -> void:
 				placed_style = &"balustrade_rail"
 				generic = false
 		style = _mapped_style(l, style)
-		if stadium_fence_line(l):
+		var stadium := stadium_fence_line(l)
+		if stadium:
 			style = _placed("stadium_fence")
 			placed_style = &"stadium_fence"
 			var gp: PackedVector2Array = map._pts(l["p"])
@@ -2273,10 +2278,11 @@ func build_barriers(st) -> void:
 		if site_wall.is_empty() and l.has("st") and is_style(str(l["st"])):
 			style = _placed(str(l["st"]))
 			placed_style = StringName(str(l["st"]))
+			palace_style = false
 			generic = false
 		var street_id := ""
 		var street_hard := false
-		if l["k"] != "platform" and (fence_v2 or not _object_overrides.is_empty()):
+		if l["k"] != "platform":
 			street_id = barrier_id(l["k"], l["p"])
 			var o: Variant = _object_overrides.get(street_id)
 			if o is Array:
@@ -2287,6 +2293,16 @@ func build_barriers(st) -> void:
 					style = _placed(str(o[1]))
 					placed_style = StringName(str(o[1]))
 					generic = false
+		var source_id := ""
+		if answers_on and not street_id.is_empty():
+			source_id = street_id if is_same(l, source) else barrier_id(source["k"], source["p"])
+		var owner_hard := answers_on and (FenceAnswers.kept_hard(source_id) or FenceAnswers.kept_hard(street_id))
+		var eligible := not source_id.is_empty() and not l.has("hz") and site_wall.is_empty() and not stadium \
+				and not owner_hard and not _hard_lines.has(street_id) and not _hard_lines.has(source_id) \
+				and not _object_overrides.has(street_id) and not _object_overrides.has(source_id) \
+				and (is_same(l, source) or _site_wall(source["p"]).is_empty())
+		if eligible and FenceAnswers.removed(source_id):
+			continue
 		var record := {}
 		var hard_reason := ""
 		if fence_v2 and l["k"] != "platform":
@@ -2318,16 +2334,30 @@ func build_barriers(st) -> void:
 						hard_reason = "construction/%s" % record["type"]
 		# W2: the typed drawing ({}: `style` as ever; draw none: left out, as REMOVE is).
 		var look := {}
+		var row_ty := StringName(str(record.get("type", l.get("ty", ""))))
 		if typed_on:
 			look = _typed(l, generic, record)
 			if look.get("draw", &"") == &"none":
 				continue
 			# W5: the stadium's railing (#808) keeps its look under typed; under panels it is
 			# panels of its row at its types row's height, colliding as railing_along does.
-			var row_ty := StringName(str(record.get("type", l.get("ty", ""))))
 			if panels_on and look.is_empty() and style == _placed("stadium_fence") and PanelRule.is_panel(&"stadium_fence"):
 				row_ty = &"stadium_fence"
 				look = {"draw": &"rail", "row": Solidity.look_row(row_ty), "h": float(style[2]), "colour": Color(style[0])}
+		var has_typed_look := not look.is_empty()
+		var pts: PackedVector2Array = map._pts(l["p"])
+		var basin := false
+		var kerb := false
+		if eligible and not fence_v2:
+			basin = generic and look.is_empty() and l["k"] == "wall" and row_ty == &"basin_rim"
+			var long_palace_rail := palace_style and placed_style == &"balustrade" and line_length(pts) > 15.0
+			if basin:
+				style = _s(&"basin_rim")
+			elif FenceAnswers.is_kerb(l, placed_style, long_palace_rail, float(look.get("h", style[2]))):
+				style = FenceAnswers.kerb_style()
+				look = {}
+				kerb = true
+		if typed_on and not kerb:
 			# W4: a row marked `panel` is drawn as panel pieces (panel_along).
 			var fixed_kit: bool = (look.get("hard", {}) as Dictionary).has("kit")
 			if panels_on and not fixed_kit and not look.is_empty() and bool((look["row"] as Dictionary).get("panel", false)):
@@ -2343,7 +2373,6 @@ func build_barriers(st) -> void:
 				mesh_light[str(row_ty)] = int(mesh_light.get(str(row_ty), 0)) + 1
 		if style == _s(&"barrier_default"):
 			default_lines += 1
-		var pts: PackedVector2Array = map._pts(l["p"])
 		var cls := barrier_class(l)
 		var solid := false
 		_barrier_record = record
@@ -2357,7 +2386,7 @@ func build_barriers(st) -> void:
 		else:
 			solid = l["k"] != "platform" and float(style[2]) >= BARRIER_SOLID_MIN
 			# The shipping answer is decided on the classic style, even in a typed city.
-			if _is_soft(l, style, cls, solid or style.size() > 3):
+			if not owner_hard and not kerb and _is_soft(l, cls, solid or style.size() > 3, street_id, eligible):
 				_begin_soft(l, pts, cls)
 			if not look.is_empty():
 				solid = l["k"] != "platform" and float(look["h"]) >= BARRIER_SOLID_MIN
@@ -2383,7 +2412,7 @@ func build_barriers(st) -> void:
 		# indices) carried on from where the piece starts, then its gate posts and leaves.
 		# A landmark's own ground (landmarks.gd site_free) is open in every look, by the same pieces.
 		var site_gaps := _site_gaps(pts) if l["k"] != "platform" else []
-		var gated: bool = typed_on and not look.is_empty() and not stadium_fence_line(l) and (drawing.has("g") or drawing.has("ge"))
+		var gated: bool = has_typed_look and not stadium and (drawing.has("g") or drawing.has("ge"))
 		var audit_line := not hard_reason.is_empty()
 		var vertices_before := int(st.vertex_count) if audit_line else 0
 		var panels_before := panel_pieces
@@ -2398,7 +2427,8 @@ func build_barriers(st) -> void:
 			if gated:
 				gate_counts["lines"] += 1
 				gate_counts["gaps"] += gaps.size()
-				_gate_kit(st, drawing, pts, style, look, cls)
+				if not kerb:
+					_gate_kit(st, drawing, pts, style, look, cls)
 		else:
 			_draw_line(st, drawing, pts, style, look, solid, cls)
 		if audit_line and (int(st.vertex_count) > vertices_before or panel_pieces > panels_before):
@@ -2413,7 +2443,7 @@ func build_barriers(st) -> void:
 		_soft_line = {}
 		_barrier_record = {}
 		# W9: the line's marks (graffiti, stains, ivy, slogans, banners) where it has a typed look.
-		if marks_on and typed_on and not look.is_empty() and look["draw"] == &"slab" and not stadium_fence_line(l):
+		if marks_on and typed_on and not look.is_empty() and look["draw"] == &"slab" and not stadium:
 			WallMarks.draw(self, st, drawing, pts, look, record, _mark_gaps)
 	_pocket_hedges(st)
 	_stadium_gates(st, gate_segs)

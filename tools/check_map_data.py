@@ -19,11 +19,12 @@ sectors/split.stamp (the SHA-256 of what it read) and bake_city.gd writes sector
 (the split's digest and the SHA-256 of the maps and scripts it builds from); a stamp that
 doesn't match today's files is a WARN (stale: re-run, see docs/DEVELOPMENT.md "Sectors and streaming").
 
---fresh[ --barriers=LOOK][ --fence-v2]: only the derived files, quietly: exit 0 when the split and the prebuilt sectors are
+--fresh[ --barriers=LOOK][ --fence-v2][ --fence-answers=off|on]: exit 0 when the split and the prebuilt sectors are
 there and match their inputs, 3 when either is missing or stale (tools/setup_map.sh
 --if-needed and tools/verify.sh use it). The prebuilt resource headers must use 64 KiB zstd blocks.
 With --barriers=typed a city stamped with another walls look counts as stale
 (tools/export_android.sh --skip-city).
+The fence answers must match the data switch or its explicit override.
 
 --inputs: no map needed. Follows game/tools/bake_city.gd through the scripts it reaches (res://
 paths, `extends`, class_name uses, comments left out) and fails when a reached script, or a
@@ -295,7 +296,8 @@ CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bi
                "scripts/pixel_font.gd", "scripts/fine_parts.gd", "scripts/index_pack.gd", "scripts/city_maps.gd",
                "tools/bake_city.gd", "tools/city_pack.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
                "scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/mlotek_lights.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd",
-               "scripts/house_types.gd", "scripts/block_fit.gd", "scripts/block_city.gd", "scripts/tiers.gd", "data/house_types.json", "scripts/glass_profiles.gd", "data/glass_profiles.json",
+               "scripts/house_types.gd", "scripts/block_fit.gd", "scripts/block_city.gd", "scripts/tiers.gd",
+               "scripts/fence_answers.gd", "data/fence_answers.json", "data/house_types.json", "scripts/glass_profiles.gd", "data/glass_profiles.json",
                # 2026-12-01 (thread "Speed up CI"): the scripts the bake reaches that the list missed,
                # and the data files they read; --inputs fails when another one is missing.
                "scripts/edge_roadworks.gd", "scripts/first_scene.gd", "scripts/fountain_jets.gd", "scripts/palace_basins.gd", "scripts/gpu_quirks.gd", "scripts/instance_buffers.gd",
@@ -335,7 +337,11 @@ def main() -> int:
         return inputs_check()
     if "--fresh" in sys.argv[1:]:
         look = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--barriers=")), "")
-        state = freshness(look, "--fence-v2" in sys.argv[1:])
+        answers = next((a.split("=", 1)[1] for a in reversed(sys.argv[1:]) if a.startswith("--fence-answers=")), "")
+        if answers not in ("", "on", "off"):
+            print("--fence-answers expects on or off")
+            return 2
+        state = freshness(look, "--fence-v2" in sys.argv[1:], answers)
         print("derived map files: %s" % state[1])
         return 0 if state[0] == "OK" else 3
     expected.update(FURNITURE_EXPECTED)
@@ -1003,6 +1009,15 @@ def look_mismatch(stamp, look):
     return ""
 
 
+def fence_answers_mismatch(stamp, enabled):
+    """Require a stamped boolean even for a city baked with the switch off."""
+    baked = stamp.get("fence_answers")
+    if baked is not enabled:
+        label = {True: "on", False: "off"}[baked] if type(baked) is bool else "unstamped"
+        return "fence answers (%s, expected %s)" % (label, "on" if enabled else "off")
+    return ""
+
+
 def removed_inputs(stamped, current):
     """The inputs a city.stamp lists that the tree no longer has."""
     return sorted(set(stamped) - set(current))
@@ -1051,7 +1066,7 @@ def first_unpacked_resource(map_dir):
     return ""
 
 
-def city_state(keys, split_digest, look="", fence_v2=False):
+def city_state(keys, split_digest, look="", fence_v2=False, answers=""):
     """("OK" | "MISSING" | "STALE", detail) for the prebuilt sectors, index.res, proxies.scn."""
     if not os.path.isfile(os.path.join(MAP, "grounds.bin")):
         return "MISSING", "missing: grounds.bin (run python3 -I tools/bake_ground_mix.py with raw OSM)"
@@ -1079,6 +1094,11 @@ def city_state(keys, split_digest, look="", fence_v2=False):
     if mismatch:
         changed.insert(0, mismatch)
     mismatch = rule_mismatch(stamp, fence_v2)
+    if mismatch:
+        changed.insert(0, mismatch)
+    default_answers = read_json(os.path.join(ROOT, "game", "data", "fence_answers.json"))
+    enabled = answers == "on" if answers else bool((default_answers or {}).get("on", False))
+    mismatch = fence_answers_mismatch(stamp, enabled)
     if mismatch:
         changed.insert(0, mismatch)
     if changed:
@@ -1236,6 +1256,11 @@ def inputs_check():
             or look_mismatch({"barrier_look": "typed"}, "typed") != "" or look_mismatch({"barrier_look": "panels"}, "") != "":
         print("check_map_data: FAIL: --barriers=LOOK must call a city of another look stale and ask nothing without it")
         failed += 1
+    if not all(fence_answers_mismatch({"fence_answers": enabled}, enabled) == ""
+               and fence_answers_mismatch({"fence_answers": not enabled}, enabled)
+               and fence_answers_mismatch({}, enabled) for enabled in (False, True)):
+        print("check_map_data: FAIL: the stamped fence answers switch must match the requested mode")
+        failed += 1
     # The guards themselves (Codex review 2026-12-12): a key split over lines is still read, a key
     # that cannot be read is a gap, a street-block file is a city input, a deleted input is stale.
     def rscc(mode, block, raw):
@@ -1270,7 +1295,7 @@ def gugik_missing():
     return [f for f in GUGIK_DERIVED if not os.path.exists(os.path.join(MAP, f))]
 
 
-def freshness(look="", fence_v2=False):
+def freshness(look="", fence_v2=False, answers=""):
     """--fresh: the GUGiK outputs, the split, then the prebuilt sectors (baked in walls look `look`, when given)."""
     if gugik_missing():
         return "MISSING", "missing: %s: run tools/setup_map.sh --full (it needs GUGiK's raw data)" % ", ".join(gugik_missing())
@@ -1282,7 +1307,7 @@ def freshness(look="", fence_v2=False):
     missing = [k for k in keys if not os.path.exists(os.path.join(MAP, "sectors", "%d_%d.json" % k))]
     if not keys or missing:
         return "MISSING", "sector files missing: " + SETUP
-    state, detail = city_state(keys, digest, look, fence_v2)
+    state, detail = city_state(keys, digest, look, fence_v2, answers)
     return state, ("split OK; " if state == "OK" else "") + detail
 
 

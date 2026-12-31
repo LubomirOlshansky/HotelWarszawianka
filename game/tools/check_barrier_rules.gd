@@ -1,7 +1,8 @@
-## The opt-in fence answer uses the baked row and builder protection.
+## Fence answers on the shipping and opt-in builder paths.
 extends SceneTree
 
 const Rules := preload("res://scripts/barrier_rules.gd")
+const Answers := preload("res://scripts/fence_answers.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Solidity := preload("res://scripts/solidity.gd")
@@ -33,6 +34,7 @@ func _initialize() -> void:
 			or not Rules.stamp_matches({Rules.STAMP_KEY: Rules.VERSION}, true):
 		problems.append("Only the matching fence rule version can load a prebuilt city")
 	_builder_cases()
+	_shipping_answers()
 	_default_ignores_trial_keys()
 	for problem in problems:
 		print("PROBLEM ", problem)
@@ -61,11 +63,11 @@ func _builder_cases() -> void:
 				problems.append("%s R railing emitted faces or sweep data (hard: %s)" % [look, hard])
 		var rim := {"k": "wall", "ty": "wall_precast", "p": p, "h": 0.4,
 				"sc": "R", "fv2": {"bt": "LOW", "sc": "S"}}
-		var solid_rim := _build(rim, false)
+		var shipping_kerb := _build(rim, false)
 		var yielding_rim := _build(rim, true)
-		if (solid_rim["faces"] as Dictionary).is_empty() or not (solid_rim["soft"] as Dictionary).is_empty() \
+		if not _rides_over(shipping_kerb) \
 				or (yielding_rim["soft"] as Dictionary).is_empty():
-			problems.append("%s the 0.4 m precast rim should route from legacy faces to an opt-in sweep" % look)
+			problems.append("%s the 0.4 m precast edge must be a shipping kerb and keep its opt-in sweep" % look)
 		var hazard := _build(fence, true, false, true)
 		if (hazard["faces"] as Dictionary).is_empty() or not (hazard["soft"] as Dictionary).is_empty() \
 				or hazard["gaps"] != 0:
@@ -91,6 +93,89 @@ func _builder_cases() -> void:
 	CityBarriers.fence_v2 = false
 	CityBarriers.soft_off = false
 	Solidity._look_override = &""  # back to the palette default (set_barrier_look refuses "")
+
+
+func _top(build: Dictionary) -> float:
+	var top := -INF
+	for mesh: Array in build["meshes"]:
+		for point: Vector3 in mesh[Mesh.ARRAY_VERTEX]:
+			top = maxf(top, point.y)
+	return top
+
+
+func _rides_over(build: Dictionary) -> bool:
+	return is_equal_approx(_top(build), 0.28) and build["panels"].is_empty() \
+			and build["faces"].is_empty() and build["soft"].is_empty()
+
+
+func _shipping_answers() -> void:
+	var saved := Answers._data
+	var p := [2990.0, 3000.0, 3010.0, 3000.0]
+	var short := [2990.0, 3000.0, 3005.0, 3000.0]
+	var wall := {"k": "wall", "ty": "wall_precast", "sc": "H", "p": p}
+	var fence := {"k": "fence", "ty": "fence_plain", "sc": "S", "p": p}
+	var low := {"k": "fence", "ty": "bars_black", "sc": "R", "h": 0.4, "p": short}
+	var basin := {"k": "wall", "ty": "basin_rim", "sc": "R", "p": p}
+	var id := CityBarriers.barrier_id("fence", p)
+	for look: StringName in [&"classic", &"typed", &"panels"]:
+		Solidity.set_barrier_look(look)
+		Answers.set_override("off")
+		var old_guard := _build(fence, false, false, true)
+		var old_low := _build(low, false)
+		var railing := low.merged({"ft": "railing"})
+		var old_railing := _build(railing, false)
+		var old_basin := _build(basin, false)
+		var old_palace := _build(wall, false, false, false, "palace")
+		var hazard := fence.merged({"hz": "drop"}, true)
+		var old_hazard := _build(hazard, false, false, true)
+		var old_short_rail := _build(wall.merged({"p": short}, true), false, false, false, "palace_steps")
+		var old_placed_rail := _build(wall.merged({"st": "balustrade"}), false, false, false, "palace_steps")
+		var trial := _build(fence, true, false, true)
+		Answers.set_override("on")
+		if not _rides_over(_build(wall, false, false, false, "palace")) or not is_equal_approx(_top(old_palace), 0.65) \
+				or not _rides_over(_build(wall, false, false, false, "palace_steps")):
+			problems.append("%s Palace walls and long stair balustrades must become kerbs" % look)
+		if _build(wall.merged({"p": short}, true), false, false, false, "palace_steps") != old_short_rail \
+				or _build(wall.merged({"st": "balustrade"}), false, false, false, "palace_steps") != old_placed_rail:
+			problems.append("%s keep short Palace balustrades and separately placed balustrades" % look)
+		if not _rides_over(_build(low, false)) or old_low["faces"].is_empty():
+			problems.append("%s a low R fence must become a kerb and only collide with answers off" % look)
+		var drawn_rail := _build(railing, false)
+		if (drawn_rail != old_railing if look == &"classic" else not _rides_over(drawn_rail)):
+			problems.append("%s use the drawn height for an R railing" % look)
+		if look != &"classic":
+			var gated := _build(low.merged({"g": [[4.0, 3.0, 0]]}), false)
+			if not _rides_over(gated) or gated["gaps"] != 1:
+				problems.append("%s keep the gap in a typed railing when it becomes a kerb" % look)
+		var rim := _build(basin, false)
+		if not is_equal_approx(_top(rim), 0.45) or rim["faces"].is_empty() or not rim["soft"].is_empty() \
+				or not is_equal_approx(_top(old_basin), 1.9):
+			problems.append("%s a generic basin rim must draw at 0.45 m and stay solid" % look)
+		var near := _build(fence, false, false, true)
+		var far := _build(fence, false)
+		if not old_guard["soft"].is_empty() or old_guard["faces"].is_empty() or near["soft"].is_empty() \
+				or near["soft"] != far["soft"] or _build(fence, true, false, true) != trial:
+			problems.append("%s the landmark ring must only stop this fence breaking with answers off or on the trial path" % look)
+		Answers._data = saved.merged({"hard": {id: "test exception"}, "remove": {id: ["double", 20.0]}}, true)
+		for guarded: bool in [true, false]:
+			var hard := _build(fence, false, false, guarded)
+			if hard != old_guard:
+				problems.append("%s a hard id must keep its look and stay hard near and far" % look)
+		Answers._data = saved.merged({"remove": {id: ["double", 20.0]}}, true)
+		if _build(hazard, false, false, true) != old_hazard:
+			problems.append("%s an hz line must keep its drawing and collisions even with a removal entry" % look)
+		for v2: bool in [false, true]:
+			var removed := _build(fence, v2)
+			if not removed["meshes"].is_empty() or not removed["panels"].is_empty() \
+					or not removed["faces"].is_empty() or not removed["soft"].is_empty():
+				problems.append("%s a removed id must leave no drawing, collider or soft line (v2 %s)" % [look, v2])
+		Answers.set_override("off")
+		if _build(fence, false, false, true) != old_guard:
+			problems.append("%s answers off must restore the guarded fence and ignore remove" % look)
+		Answers._data = saved
+	Answers._override = ""
+	CityBarriers.fence_v2 = false
+	Solidity._look_override = &""
 
 
 ## Removing the opt-in palette data must leave the full shipping sector output identical.
@@ -206,6 +291,11 @@ func _build(line: Dictionary, trial: bool, hard := false, protected := false, cu
 	map.data = {"lines": [line]}
 	if cut == "stair":
 		map.data["steps"] = [{"p": [3000.0, 2996.0, 3000.0, 3004.0], "w": 2.0}]
+	elif cut.begins_with("palace"):
+		map.barriers._pkin_zone = PackedVector2Array([Vector2(2985, 2995), Vector2(3015, 2995),
+				Vector2(3015, 3005), Vector2(2985, 3005)])
+		if cut == "palace_steps":
+			map.data["steps"] = [{"p": [2990.0, 3002.0, 3010.0, 3002.0], "w": 1.0}]
 	elif cut == "sunken":
 		map._sunk_box = Rect2(2997.5, 2996.0, 5.0, 4.0)
 		map._sunk.append({"wide": PackedVector2Array(), "ring": PackedVector2Array([
