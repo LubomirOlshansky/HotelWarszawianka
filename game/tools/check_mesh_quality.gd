@@ -699,7 +699,7 @@ const BUDGET := {
 	"slominskiego7": 7406,  # 6171 measured + 20%
 	"slominskiego5": 7925,  # 6604 measured + 20%
 	"roma_office": 5000, "nowogrodzka_urzad": 5000, "nowogrodzka_palac": 5000,
-	"marsz136": 2700,  # 2026-12-24 the portico house on the Świętokrzyska crossing (first_route.gd)
+	"marsz136": 3240,  # 2026-12-31: framed shop bays, built signs and pavement detail (+20%).
 	"marsz138": 6500,  # Two porticos, the theatre marquee and shops at the first left turn.
 	"wolf_marszalkowska": 5000, "pko_marszalkowska": 5000,  # Aleje offices, 2026-12-26
 	"marszalkowska_87": 6000, "marszalkowska_85": 6000, "wspolna_47": 4500,
@@ -970,7 +970,7 @@ const BUDGET := {
 	"krolewska_45": 2306,
 	"zielna_45": 4130,
 	# --- twarda_houses ---
-	"swietokrzyska_32_34": 5047,  # 4388 measured
+	"swietokrzyska_32_34": 5804,  # 2026-12-31: east-end shop glazing, signs and terrace (+15%).
 	"twarda_1": 1295,  # 1126 measured
 	"emilii_plater_36": 1816,  # 1579 measured
 	"bagno_7": 4553,  # 3959 measured
