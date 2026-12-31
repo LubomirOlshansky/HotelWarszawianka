@@ -28,6 +28,7 @@ func _run() -> void:
 	_merged_post_ownership()
 	_bollards()
 	_make_scene()
+	_bollards_lie_ahead()
 	_fall_and_repair()
 	await _pool()
 	_timing()
@@ -151,6 +152,17 @@ func _drive_across(y: float, z: float) -> void:
 	for x: float in [-1.5, 0.0, 1.5, 3.0]:
 		_car.global_position.x = x
 		_soft.step(DT)
+
+
+func _bollards_lie_ahead() -> void:
+	for speed: float in [3.0, 8.0, 14.0, 18.0]:
+		var lasts := Posts.fall_lasts(Posts.BOLLARD_HIGH, speed)
+		for i in range(1, 10):
+			var part := i / 10.0
+			var tip := Posts.tip_transform(Transform3D(Basis.IDENTITY, Vector3.UP * Posts.BOLLARD_HIGH),
+					Vector3.ZERO, Vector3.UP.cross(Vector3.FORWARD), sqrt(part)).origin
+			_expect(-tip.z >= speed * lasts * part - 0.01 or lasts == Posts.FALL_TIME,
+					"a bollard's tip stays ahead of a car at %d m/s" % speed)
 
 
 func _fall_and_repair() -> void:

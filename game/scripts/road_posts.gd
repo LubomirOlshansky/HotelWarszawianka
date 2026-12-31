@@ -15,6 +15,8 @@ const POOL := 6
 const SOLID_HIGH := 2.5
 const SOLID_SCALE := 0.85
 const FALL_TIME := 0.4
+const LOW_POST := 1.5  # lower than the bonnet and bumper: the car itself pushes it flat
+const LOW_LEAST := 0.05
 const ROAD_MARGIN := 0.3
 const PAD := 0.85
 const SKIN := 0.02
@@ -134,6 +136,8 @@ class Fall extends RefCounted:
 	var at: Vector3
 	var axis: Vector3
 	var time: float
+	var lasts := FALL_TIME
+	var low := false
 	var dawn: int
 	var draws: Array = []  # [private MultiMesh, slot, standing transform, wet-lamp offset]
 
@@ -283,6 +287,12 @@ static func circle_meets_hull(at: Vector2, radius: float, hull: PackedVector2Arr
 static func tip_transform(xf: Transform3D, foot: Vector3, axis: Vector3, progress: float) -> Transform3D:
 	var turn := Basis(axis, (PI * 0.5) * progress * progress)
 	return Transform3D(turn * xf.basis, foot + turn * (xf.origin - foot))
+
+
+## Seconds a fall takes. A slow start left a bollard standing inside the car for a few metres, so
+## a low post lies down within its own height of the car's way: its tip stays ahead of the bumper.
+static func fall_lasts(high: float, speed: float) -> float:
+	return clampf(high / maxf(speed, 0.1), LOW_LEAST, FALL_TIME) if high <= LOW_POST else FALL_TIME
 
 
 func _ready() -> void:
@@ -560,8 +570,8 @@ func step(now: float, dawn: int) -> void:
 		return
 	for i in range(_tipping.size() - 1, -1, -1):
 		var fall := _tipping[i]
-		var progress := clampf((now - fall.time) / FALL_TIME, 0.0, 1.0)
-		_draw(fall, progress)
+		var progress := clampf((now - fall.time) / fall.lasts, 0.0, 1.0)
+		_draw(fall, sqrt(progress) if fall.low else progress)  # undoes tip_transform's slow start
 		if progress >= 1.0:
 			_tipping.remove_at(i)
 	if _cells.is_empty() or not _box_ready():
@@ -633,6 +643,9 @@ func _fall(sec: Sector, row: int, direction: Vector3, now: float, dawn: int, spe
 	fall.at = Vector3(sec.rows[row], sec.rows[row + 1], sec.rows[row + 2])
 	fall.axis = Vector3.UP.cross(direction if direction != Vector3.ZERO else Vector3.FORWARD)
 	fall.time = now
+	var high := sec.rows[row + 4]
+	fall.low = high <= LOW_POST
+	fall.lasts = fall_lasts(high, speed)
 	fall.dawn = dawn
 	sec.down[row] = fall
 	_memory[sec.root.name] = sec.down
