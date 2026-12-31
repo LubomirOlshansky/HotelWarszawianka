@@ -267,6 +267,13 @@ vec3 old_town_facade(vec3 col, float u, float h, float seed, float top, out vec3
 // shadow or a flat attic band. Written as masks with one return like old_town_facade (every if,
 // && and ternary counts against the Adreno budget). Far away, where a window is a pixel or two
 // wide, the pattern fades to its average colour (fwidth) so it does not shimmer.
+// 0..1 for a door's or a shop's axis, from small numbers only: house_entrances.gd works out the same one, and hash12's
+// last bits differ between a phone and the bake by up to 0.01, which put a canopy one axis beside its door.
+float axis_pick(float axis, float k) {
+	float x = fract(axis * 0.7548777 + k);
+	return fract(x * (x + 3.0) * 5.0);
+}
+
 vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, float px, float sf, vec2 slant, out vec3 glow) {
 	vec4 pa = HOUSE_A[t];
 	vec4 pb = HOUSE_B[t];
@@ -314,7 +321,9 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	float white = HOUSE_N[t].z;
 	float run_n = mix(4.0, 6.0, postwar);
 	float run_i = floor(bay / run_n);
-	float door_axis = step(abs(bay - run_i * run_n - floor(hash12(vec2(run_i, s * 53.0)) * run_n)), 0.5);
+	// Doors and shops are picked with a rounded seed: house_entrances.gd puts their steps and awnings on the same axes.
+	float axis_s = (floor(s * 512.0) + 0.5) / 512.0;
+	float door_axis = step(abs(bay - run_i * run_n - floor(axis_pick(run_i, axis_s * 53.0) * run_n)), 0.5);
 	float deep = mix(mix(0.26, 0.14, step(0.5, pd.w)), 0.08, max(office, pc.y));
 	float soft = 1.0 / max(px, 0.004);
 	vec3 frame_col = vec3(0.72, 0.71, 0.67);
@@ -376,10 +385,9 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	} else {
 	// The ground floor: shop windows under a fascia on some axes, a door or a window on the rest.
 	vec2 unit = vec2(room_x, s * 77.0);
-	vec2 axis = vec2(bay, s * 77.0);
 	// On a lit high street (sf, the shop fronts' spill in the lamp-light map) every shop is lit.
 	float door_bay = step(pc.y, 0.5) * step(0.001, pc.x + white + postwar) * door_axis;
-	float shop = step(hash12(axis + 3.7), pc.x) * (1.0 - door_bay);
+	float shop = step(axis_pick(bay, axis_s * 77.0), pc.x) * (1.0 - door_bay);
 	float plain_bay = (1.0 - shop) * (1.0 - door_bay);
 	float door_t = mix(2.35, 2.75, step(0.5, pa.w));
 	float gb = max(wb, 0.9);

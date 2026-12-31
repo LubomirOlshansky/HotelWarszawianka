@@ -264,7 +264,7 @@ fails if a script is in neither page, so add a row when you add a file.
 | `tools/check_chain_fronts.gd` | Checks the chain fronts' names, schema, and distances to other fronts, venues, Frogs and landmark footprints (verify step `chainfronts`). |
 | `block_fit.gd` | Fits a modelled street block's walls to the measured LoD2 roof kept over them: caps walls over the roof, closes gaps under it, lids a wing with no roof. Filled by `map_builder.gd` `_build_lod2`, asked by `landmarks/fronts.gd` `_build_block`; verify step `frontbodies`. |
 | `house_types.gd` | Picks an ordinary house's Warsaw type, `building.gdshader` facade row, roof dress class and wall palette from its zone, floor height and shape (docs/design/house-types.md). Low homes, sheds, garages and schools can get the shop-free `low_house` (`low_type`). `game/data/house_types.json` also supplies pilot boundaries, outline wall roles and traced courts. `tools/house_zones.py` generates the `HOUSE_*` shader tables. |
-| `roof_dress.gd`, `osm_roofs.gd`, `old_town_roofs.gd`, `tenement_trim.gd`, `powisle_houses.gd`, `small_buildings.gd` | Building detail on top of LoD2 and OSM shapes. |
+| `roof_dress.gd`, `osm_roofs.gd`, `old_town_roofs.gd`, `tenement_trim.gd`, `powisle_houses.gd`, `small_buildings.gd`, `house_entrances.gd` | Building detail on top of LoD2 and OSM shapes. |
 | `monuments.gd` | Statues, plaques and benches from OSM. |
 | `map_edge.gd`, `edge_roadworks.gd` | Land past the map edge, roadworks closing roads at the edge. |
 | `rail_cut.gd`, `rail_yard.gd`, `station_lines.gd` | Railway cutting, platforms, platform centre lines. |

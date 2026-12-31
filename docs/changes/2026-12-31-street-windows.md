@@ -10,6 +10,8 @@
 - At night stop platforms, low walls and railings catch the street lamps, and far lamps are small points, not pale balls in the sky.
 - Zebras, cycle lanes and lane markings are whole from behind the car.
 - Lane arrows look like the real ones, with solid heads.
+- Ordinary houses have a step and a canopy at the stairwell door, and awnings over some of their shops.
+- Dark balconies have railings you can see through instead of closed black boxes.
 - Bus stop platforms no longer lie over the road, and no pale cracks run across the asphalt at bends.
 
 ## Backlog
@@ -36,3 +38,7 @@
 - found: `game/data/street_bollards.json` holds places for bollards; nothing draws them yet
 - fixed: 78 pairs of zebra crossings lay over each other (OSM draws some twice, or one long walk over the short ones at Spiska); the shorter crossing keeps its bars, the other leaves its own out (`_zebra_taken`; `check_zebras` counts every bar)
 - fixed: in winter a row of hard grey triangles showed through the snow along kerbs where the surface map, coarser than a kerb, calls the road's edge ground (`ground.gdshader`, `s_bank`)
+- fixed: ordinary houses were flat at the bottom from behind the car; each stairwell door on a street gets a step and a canopy and two shops in five an awning, by house type, on the axes the wall shader paints (`house_entrances.gd`; the shader picks doors and shops with `axis_pick`, because `hash12`'s last bits differ between a phone and the bake)
+- fixed: dark balcony rails were drawn as closed plates and read as black boxes; a rail darker than 0.36 is bars now (`RAIL_DARK` in `facade_kit.gd` and `tenement_trim.gd`)
+- fixed: a raised house's stone foot could be driven through where it stands over 0.35 m out of the ground (`_build_plinths`)
+- found: `gfk_polonia` and `central_point` stay on their old level: raised, parts of them stood without a collider
