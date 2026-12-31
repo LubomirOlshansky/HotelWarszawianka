@@ -1416,6 +1416,10 @@ func _on_opening_ended(_what: String) -> void:
 	tod.end_wake()  # a skip: the day comes in over a second
 	if _opening_audio != null:
 		_opening_audio.flight_ended()
+	if fcam.eyed() and not Access.calm:  # `land`: the swing down behind the car, then the first card over that view
+		await get_tree().process_frame
+		while fcam.travelling():
+			await get_tree().process_frame
 	hud.visible = not flags.hide_hud
 	if first10 != null: first10.begin()
 	play_stats.opening_ended()
@@ -6983,11 +6987,13 @@ func _note_pad(event: InputEvent) -> void:
 
 func _update_camera(dt: float) -> void:
 	eyes.release(cam, sun, true)
+	var flown := moments != null and moments.playing()
 	_pose_camera(dt)
 	if _camera_source in ["mission", "venue"]:
 		eyes.recheck_tunnel()
 	if _camera_source != "player" and fcam.switching:
 		fcam.cancel()
+	if flown and not moments.playing() and not Access.calm and not flying: fcam.land(car.model)
 	eyes.finish_frame(post_mat, weather)
 	if hud != null:
 		hud.allow_view(_camera_source == "player" and _started and title == null and not _view_lent and not car.in_water)

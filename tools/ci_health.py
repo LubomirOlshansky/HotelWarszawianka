@@ -5,7 +5,7 @@ Usage:
     python3 -I tools/ci_health.py [--repo=OWNER/NAME] [--out=FILE] [--now=YYYY-MM-DDTHH:MM:SSZ]
     python3 -I tools/ci_health.py --selftest
 
-Reads GitHub Actions through `gh api` (REST): the newest completed runs on main of verify (push),
+Reads GitHub Actions through `gh api` (REST): the newest completed runs on main of verify, city,
 nightly, release smoke, models, site and wiki, and, for a red nightly, the FAIL rows in its local
 jobs' logs. For each red thing it finds the streak (the first red run since the last green one) and
 its owner: a nightly row named in tools/ci_tier.py NIGHTLY_KNOWN_RED, until the date in
@@ -36,6 +36,7 @@ REPO = "LubomirOlshansky/HotelWarszawianka"
 # workflow file -> the runs that speak for main (event filter; "" = any event on main).
 WORKFLOWS: dict[str, str] = {
     "verify.yml": "push",
+    "city.yml": "push",
     "nightly.yml": "",
     "release-smoke.yml": "",
     "models.yml": "",
