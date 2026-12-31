@@ -1,15 +1,13 @@
 extends MultiMeshInstance3D
 ## Tyre marks: dark quads stamped under the rear wheels while the car slides or
 ## brakes hard, kept in a ring buffer so old marks give way to new ones.
-## Two optional settings (Bokiem na Narodowym, the grey box: critique-drift.md section 4 and change 12);
-## their defaults keep the city's marks as they were: `max_marks` (the ring's size; the stadium keeps
-## 8,192, about 2,870 m of trail, the evening's runs), `along_velocity` (each mark lies along the wheel's
-## path, not the body, so a drift's arcs read; the marks then abut, one every quad length, 0.70 m).
+## Each mark lies along the wheel's path, not the body, one every quad length (0.70 m), so that they abut: laid
+## with the body, a slide's marks were a staircase from behind the car (crooked check of PR #2299).
+## `max_marks` is the ring's size (the stadium keeps 8,192, about 2,870 m of trail, the evening's runs).
 
 const MAX_MARKS := 1600
-## Metres between two marks of one wheel: the city's, and along the path (the quad's length).
-const STEP := 0.45
-const STEP_ALONG := 0.70
+## Metres between two marks of one wheel: the quad's length.
+const STEP := 0.70
 ## Snow (car.gd `snow`, F 2026-12-11): on a road this snowy the wheels leave a trail wherever the car
 ## rolls faster than TRAIL_V m/s, not only in a slide, laid along the path (the same ring: ~560 m).
 const SNOW_TRAIL := 0.3
@@ -23,8 +21,6 @@ var car: CharacterBody3D
 var ground_height: Callable
 ## The ring's size; set before the node enters the tree.
 var max_marks := MAX_MARKS
-## Marks along the velocity (the wheel's path) instead of the car's heading.
-var along_velocity := false
 var _next := 0
 ## A rally car's trail goes on this long after the last slide or braking (s): stop and go reads as dashes.
 const HOLD := 0.2
@@ -60,25 +56,22 @@ func _process(dt: float) -> void:
 		_last = [Vector3.INF, Vector3.INF]
 		return
 	var heading := Basis(Vector3.UP, car.rotation.y)
-	var gap := STEP
-	var along := along_velocity or trail or car.get("rally") != null  # seen from behind the car the city's marks are stairs
-	if along and Vector2(car.vel.x, car.vel.z).length() > 0.5:
+	if Vector2(car.vel.x, car.vel.z).length() > 0.5:
 		heading = Basis(Vector3.UP, atan2(-car.vel.x, -car.vel.z))
-		gap = STEP_ALONG
 	for w in 2:
 		var p: Vector3 = car.global_transform * Vector3(-0.78 if w == 0 else 0.78, 0.0, 1.3)
 		if _last[w] != Vector3.INF and p.distance_to(_last[w]) > JUMP:
 			_last[w] = Vector3.INF  # a jump (a tow, a teleport): a new trail, no line across the city
-		if _last[w] != Vector3.INF and p.distance_to(_last[w]) < gap:
+		if _last[w] != Vector3.INF and p.distance_to(_last[w]) < STEP:
 			continue
-		# Along the path the marks are laid exactly a quad apart from the last one, so they abut
-		# whatever the frame's distance (the city's keep the wheel's own point); a fast car at 30 fps
-		# goes over a quad a frame, so the frame's gap is filled, at most CATCH_UP marks.
+		# The marks are laid exactly a quad apart from the last one, so they abut whatever the
+		# frame's distance; a fast
+		# car at 30 fps goes over a quad a frame, so the frame's gap is filled, at most CATCH_UP marks.
 		var n := 0
-		while along and _last[w] != Vector3.INF and p.distance_to(_last[w]) >= gap and n < CATCH_UP:
+		while _last[w] != Vector3.INF and p.distance_to(_last[w]) >= STEP and n < CATCH_UP:
 			var way: Vector3 = p - _last[w]
 			# The wheel's own path: in a circle the tail swings round, so the car's velocity is not its wheels'.
-			_stamp(w, _last[w] + way.normalized() * gap, Basis(Vector3.UP, atan2(-way.x, -way.z)))
+			_stamp(w, _last[w] + way.normalized() * STEP, Basis(Vector3.UP, atan2(-way.x, -way.z)))
 			n += 1
 		if n == 0:
 			_stamp(w, p, heading)

@@ -1712,6 +1712,15 @@ func _reversing(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car: Car,
 		var tail := cam.unproject_position(car.global_position + Vector3(0.0, 0.0, 2.0)).y / cam.get_viewport().get_visible_rect().size.y
 		_expect(cam.global_position.z < body.position.z - 0.5 and tail > 0.4 and tail < 0.75 and seen.call() > minf(gap, 4.7),
 				"%.1f m before a wall the view back shows the car and the road to it (tail at %.2f, %.1f m, lens %.1f m up)" % [gap, tail, seen.call(), cam.global_position.y - car.global_position.y])
+	# Along a house's wall, slanting towards it: the lens stands off, or the house is a blank half of the picture.
+	drive.call(3.0, false, 1.5)
+	body.rotation.y = deg_to_rad(65.0)
+	body.position = car.global_position + body.basis.z * 3.0
+	await physics_frame
+	await physics_frame
+	drive.call(-3.0, true, 2.5)
+	var clear := absf(body.basis.z.dot(cam.global_position - body.position)) - 0.5
+	_expect(clear > 2.0, "backing up beside a house the lens stands off its wall (%.1f m)" % clear)
 	world.remove_child(body)
 	body.free()
 	car.forward_speed = 0.0
@@ -1743,7 +1752,8 @@ func _thin_wires() -> void:
 	for file: String in ["res://shaders/building.gdshader", "res://shaders/old_adreno/building.gdshader", "res://shaders/blocks/building.gdshader"]:
 		var code := FileAccess.get_file_as_string(file)
 		_expect(code.count("VERTEX = thin_wire(VERTEX, UV,") == 1, "%s thins the wires near a street lens" % file)
-		_expect(code.count("clamp((away - THIN_GONE)") == 1, "%s lets a wire fade out before the lens cuts it off in the air" % file)
+		_expect(code.count("clamp((away - THIN_NEAR.x)") == 1, "%s lets a wire fade out before the lens cuts it off in the air" % file)
+		_expect(code.count("max(1.0, THIN_PIXELS * pixel") == 1, "%s never draws a wire thinner than a pixel, a row of dashes" % file)
 
 
 ## Where the corners of a drawn wire end when the shader takes them all the way in: x how far from the line a-b, y how

@@ -41,6 +41,7 @@ const REVERSE_FROM := 1.0
 const REVERSE_AFTER := 0.5
 const REVERSE_END := 0.2
 const REVERSE_TOP := 11.5  ## metres over the car's middle where the lens would stand with no room behind at all
+const REVERSE_ASIDE := 4.0  ## metres it wants to a wall beside it, where the house would be a blank half of the picture
 const REVERSE_RATE := 5.0  ## how fast the lens goes there and back: about 1 s
 ## Under a deck too low for it (its slab DECK_SLAB m thick, DECK_ROOM m clear over the camera) it comes
 ## down to the low camera's place. The decks are not solid, so the walls' ray can't tell it.
@@ -123,6 +124,7 @@ var _onward := 0.0  ## seconds it has been going forward
 var _reverse := 0.0  ## 0 the high camera's usual place, 1 at REVERSE
 var _reverse_speed := 0.0
 var _climb := 1.0  ## the share of its climb over a wall that a roof over the car leaves it
+var _aside := Vector3.ZERO  ## how far it stands off that wall meanwhile
 var _y := INF
 var _far_shadow := 900.0
 var _cabin: Cabin
@@ -612,12 +614,20 @@ func _behind_pose(cam: Camera3D, car: Car, yaw: float, dt: float, high: bool, ma
 	if high and _reverse > 0.0 and _back < 1.0:
 		# A wall behind the car: the lens climbs instead of coming down on the roof, which hid what the car backs up to.
 		var up := path + Vector3.UP * (1.0 - _back) * REVERSE_TOP * _reverse
+		var turn := up
+		# Beside a wall it stands off, sideways only: what is behind the car stays in sight.
+		var side := Vector3(cos(deg_to_rad(yaw)), 0.0, -sin(deg_to_rad(yaw)))
+		var off := side * side.dot(_wall_plane.normal) * clampf(REVERSE_ASIDE - _wall_plane.distance_to(from + up), 0.0, REVERSE_ASIDE)
+		_aside = _aside.lerp(off, 1.0 - exp(-REVERSE_RATE * dt))
+		up += _aside * minf((1.0 - _back) * 2.0, 1.0) * _reverse
 		_climb = move_toward(_climb, float(_room(cam, car, from, up, maxf(up.length(), 1.0)) >= 1.0), dt * 2.0)
 		up = path.lerp(up, _climb)
-		tilt = atan2(up.y, Vector2(up.x, up.z).length()) - atan2(reach.y, Vector2(reach.x, reach.z).length())
+		turn = path.lerp(turn, _climb)
+		tilt = atan2(turn.y, Vector2(turn.x, turn.z).length()) - atan2(reach.y, Vector2(reach.x, reach.z).length())
 		path = up
 	else:
 		_climb = 1.0
+		_aside = Vector3.ZERO
 	var lens := from + path
 	if high and map != null:
 		# Test the lens itself every frame. A missed probe, low slab or hitch
@@ -634,6 +644,9 @@ func _behind_pose(cam: Camera3D, car: Car, yaw: float, dt: float, high: bool, ma
 			lens = from + lowered * clear
 			lens.y = minf(lens.y, ceiling)
 	_high_near = clampf(lens.distance_to(from) - HIGH_CLEAR, 0.3, HIGH_NEAR)
+	if tilt > 0.0:
+		# High over the car beside a house, a cut-off near side would open the house up.
+		_high_near = lerpf(_high_near, 0.3, minf(tilt * 2.0, 1.0))
 	var basis := Basis.from_euler(Vector3(deg_to_rad(-lerpf(stand.z, DOWN, _duck)) - tilt, deg_to_rad(yaw), 0.0))
 	return Transform3D(basis, lens)
 
