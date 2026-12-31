@@ -33,7 +33,7 @@ const GAUGE_IN := 26.0
 ## The least a toy's touch takes up (points).
 const TOUCH_PT := 44.0
 
-## The stand closed after WYJDŹ: kebab_stand.gd `result()`.
+## The stand closed after WYJDŹ: the order, or an empty result when leaving after a failed payment.
 signal finished(result: Dictionary)
 
 var stand: Stand
@@ -44,6 +44,9 @@ var inside := false
 ## The wallet's złoty for the chip (the owner keeps it current) and the tip's payment: () -> bool.
 var zl := 0
 var pay_tip := Callable()
+## Optional (order) -> actual price, or -1 on failure. Run before the terminal can confirm.
+var pay_order := Callable()
+var _paid_price := -1
 ## (name) -> void: a UI cue (hud.gd cue: tick, win, fail); empty in checks.
 var cue := Callable()
 var scene: Scene
@@ -97,6 +100,7 @@ func open(id := "kemal", who := true, wish := Vector2i(-1, -1), payer := "") -> 
 	_last_phase = -1
 	_last_line = ""
 	_auto_t = 0.0
+	_paid_price = -1
 	inside = true
 	_layer.visible = true
 	set_process(true)
@@ -106,7 +110,7 @@ func open(id := "kemal", who := true, wish := Vector2i(-1, -1), payer := "") -> 
 
 
 func _leave() -> void:
-	if _leaving or not stand.leave():
+	if _leaving or (not stand.leave() and not _payment_pending()):
 		return
 	_leaving = true
 	_cue("tick")
@@ -148,9 +152,8 @@ func wire(hud: Node, wallet: Node, auto: bool, logs: bool) -> void:
 	log_on = logs
 	zl = int(wallet.zl) if wallet != null else 0
 	pay_tip = func() -> bool:
-		if wallet == null or int(wallet.zl) < Stand.TIP:
+		if wallet == null or wallet.commit_shop(Stand.TIP) != "":
 			return false
-		wallet.spend(Stand.TIP)
 		zl = int(wallet.zl)
 		return true
 	cue = func(n: String) -> void:
@@ -194,7 +197,7 @@ func _close() -> void:
 	inside = false
 	_layer.visible = false
 	set_process(false)
-	finished.emit(stand.result())
+	finished.emit({} if _payment_pending() else stand.result())
 
 
 func _log(text: String) -> void:
@@ -255,7 +258,7 @@ func _process(dt: float) -> void:
 			return
 	else:
 		_wipe = maxf(0.0, _wipe - dt / WIPE_S)
-		if _wipe <= 0.0 or auto_play:
+		if (_wipe <= 0.0 or auto_play) and not _payment_pending():
 			stand.tick(dt, _holding())
 	_react()
 	if auto_play and stand.phase == Stand.Phase.DONE and not _leaving:
@@ -280,9 +283,9 @@ func _react() -> void:
 					_zoom_t = ZOOM_S
 				_log("order: " + "/".join(stand.picks))
 			Stand.Phase.PAY:
-				_cue("tick")
+				_confirm_order()
 			Stand.Phase.DONE:
-				_log("paid %d zl" % stand.price())
+				_log("paid %d zl" % _shown_price())
 	var cut := _carving() == 1
 	if cut and not _last_cut:
 		_cue("carve")
@@ -302,6 +305,23 @@ func _react() -> void:
 					_shake_t = 0.25
 				_cue("fail")
 				_log("pour jacket %.2f" % stand.level)
+
+
+func _payment_pending() -> bool:
+	return stand.phase == Stand.Phase.PAY and pay_order.is_valid() and _paid_price < 0
+
+
+func _confirm_order() -> void:
+	if pay_order.is_valid():
+		_paid_price = int(pay_order.call(stand.result()))
+		if _paid_price < 0:
+			return
+		zl -= _paid_price
+	_cue("tick")
+
+
+func _shown_price() -> int:
+	return _paid_price if _paid_price >= 0 else stand.price()
 
 
 ## The carving's picture now, -1 when he isn't carving.
@@ -374,23 +394,31 @@ func _say() -> void:
 		Stand.Phase.POUR:
 			if stand.pour == "" and not stand.auto_pour:
 				names = [_w("btn_pour")]
+		Stand.Phase.PAY:
+			if _payment_pending():
+				names = [Lang.pick("PONÓW", "RETRY"), _w("btn_leave")]
 		Stand.Phase.DONE:
 			names = [_w("btn_leave")]
 	strip.buttons(names)
 	strip.pick(_pad_choice if Gamepad.in_use() and names.size() > 1 else -1)
 	# Kebabulo's ticket hangs there the whole time; without one, the wallet
 	var tk := stand.ticket()
-	var blipped := ph == Stand.Phase.DONE or (ph == Stand.Phase.PAY and stand.t >= 0.9)
+	var blipped := ph == Stand.Phase.DONE or (ph == Stand.Phase.PAY and stand.t >= 0.9 and not _payment_pending())
+	var shown_zl := zl
+	if _paid_price >= 0 and not blipped:
+		shown_zl += _paid_price
+	elif not pay_order.is_valid() and blipped:
+		shown_zl -= stand.price()
 	var corner := "%s %s" % [_w(stand._t_tag("ticket_head")), _pick(tk)] if not tk.is_empty() \
-			else _w("wallet").format({"zl": maxi(0, zl - (stand.price() if blipped else 0))})
+			else _w("wallet").format({"zl": maxi(0, shown_zl)})
 	var middle := ""
 	if ph == Stand.Phase.POUR and stand.pour == "":
 		middle = _w("pour_auto" if stand.auto_pour else "pour_hint")
 	var aside := ""
-	if ph >= Stand.Phase.PAY:
+	if ph >= Stand.Phase.PAY and not _payment_pending():
 		aside = "BLIP..."
 		if blipped:
-			aside = _w(stand._t_tag("blip_tab")) if stand.tab else (_w("blip_free") if stand.price() == 0 else _w("blip_paid").format({"zl": stand.price()}))
+			aside = _w(stand._t_tag("blip_tab")) if stand.tab else (_w("blip_free") if stand.price() == 0 else _w("blip_paid").format({"zl": _shown_price()}))
 	strip.chips(corner, middle, aside)
 
 
@@ -491,7 +519,12 @@ func _down(at: Vector2) -> void:
 
 ## Button `i` of this phase.
 func _choose(i: int) -> void:
-	if stand.phase == Stand.Phase.DONE:
+	if _payment_pending():
+		if i == 0:
+			_confirm_order()
+		elif i == 1:
+			_leave()
+	elif stand.phase == Stand.Phase.DONE:
 		if i == 0:
 			_leave()
 	elif stand.pick(i):

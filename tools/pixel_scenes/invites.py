@@ -7,6 +7,7 @@ pictures: drawn by Codex (ask_codex.sh), put on the grid with `snap.py RAW OUT -
 OUT holds one film a mission for pack.py (--fps=12). Needs numpy and Pillow (never run by the game or by CI).
 """
 
+import itertools
 import json
 import pathlib
 import sys
@@ -21,7 +22,7 @@ W, H = 128, 176
 ## point here; the cow's fine pixels as they are.
 FILMS = {
     "striker": ((84, 0), (74, 16), [("oskar_pickup", 47, 63, 51, 4), ("oskar_pickup", 98, 121, 50, 4)]),
-    "cow": ((74, 0), (88, 16), [("cow_beach", 54, 76, 78, 1)]),
+    "cow": ((82, 44), (100, 46), [("cow_beach", 54, 76, 78, 1)]),
     "tajny": ((70, 0), (80, 16), []),
     "smola": ((80, 16), (80, 0), [("smola_door", 54, 74, 86, 4), ("smola_ask", 0, 13, 16, 4)]),
     "chairs": ((60, 0), (84, 16), [("chairs_out", 82, 114, 100, 4)]),
@@ -29,9 +30,18 @@ FILMS = {
 HOLD = 30  # pictures
 
 
-def picture(name, a, b):
-    im = np.asarray(Image.open(HERE / "art/invites" / f"{name}.png").convert("RGB"))
-    for i in range(HOLD):
+def read_film(raw, sizes, film):
+    return np.memmap(raw / f"{film}.rgb", np.uint8, "r", shape=tuple(sizes[film]) + (3,))
+
+
+def picture(name, a, b, raw, sizes):
+    if name == "cow":
+        # Pan across the beach while she rests. The first lift belongs to the flown pickup.
+        frames = read_film(raw, sizes, "cow_beach")[:HOLD]
+    else:
+        im = np.asarray(Image.open(HERE / "art/invites" / f"{name}.png").convert("RGB"))
+        frames = itertools.repeat(im, HOLD)
+    for i, im in enumerate(frames):
         k = i / (HOLD - 1)
         k = k * k * (3 - 2 * k)
         x, y = (round(p + (q - p) * k) for p, q in zip(a, b))
@@ -39,8 +49,8 @@ def picture(name, a, b):
 
 
 def shot(raw, sizes, film, first, last, left, point):
-    count, h, w = sizes[film]
-    a = np.memmap(raw / f"{film}.rgb", np.uint8, "r", shape=(count, h, w, 3))
+    a = read_film(raw, sizes, film)
+    count, h, _ = sizes[film]
     for i in range(first, min(last, count - 1) + 1):
         if point == 4:
             yield a[i, ::4, ::4][:, left : left + W // 2].repeat(2, 0).repeat(2, 1)
@@ -69,7 +79,7 @@ def main():
     sizes = json.loads((raw / "sizes.json").read_text())
     out = {}
     for name, (a, b, shots) in FILMS.items():
-        frames = list(picture(name, a, b))
+        frames = list(picture(name, a, b, raw, sizes))
         for s in shots:
             frames += list(shot(raw, sizes, *s))
         if name == "tajny":
