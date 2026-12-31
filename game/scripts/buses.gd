@@ -79,6 +79,8 @@ const RACE_MAX := 360.0
 ## within STOP_RANGE of the view get figures; the day's hours; the stop bubble's reach and gaps.
 const STOP_SIDE := Vector2(1.5, 10.0)
 const STOPS_NEAR := 4
+const WAIT_SPAN := 3.4
+const WAIT_ROWS := Vector2(0.4, -0.15)
 const STOP_RANGE := 170.0
 const DAY_FROM := 6.0
 const DAY_TO := 22.0
@@ -107,7 +109,7 @@ const SERVE_PULL := 0.9
 const BOARDED_BACK := 40.0
 ## A session's figures: the pedestrian slots (the first WAIT_SLOTS wait, the rest are passengers
 ## stepping off), how many step off, how many board, the walking pace (m/s), how far they walk.
-const WAIT_SLOTS := 10
+const WAIT_SLOTS := Pedestrians.SHELTERED
 const ALIGHT := Vector2i(1, 3)
 const BOARD_MAX := 2
 const WALK_PACE := 1.5
@@ -258,6 +260,20 @@ static func stop_people(key: int, hour: float) -> int:
 	rng.seed = hash(key * 31 + int(hour))
 	var rush := (hour >= 7.0 and hour < 9.5) or (hour >= 15.5 and hour < 18.5)
 	return (3 if rush else 2) + rng.randi_range(0, 2)
+
+
+## Where the k-th of a stop's `full` waiting people stands under the shelter (map_builder's
+## "shelter"): m along it, spread over WAIT_SPAN between its end frames, and m from its middle
+## toward the road, every other one a row back. Both rows stay behind the front posts (0.78 m out)
+## and before the bench (0.43 m back), so nobody stands in the red frame, and from a car coming up
+## the road they don't hide each other.
+static func wait_along(k: int, full: int) -> float:
+	var gap := minf(1.3, WAIT_SPAN / float(maxi(full - 1, 1)))
+	return (float(k) - 0.5 * float(full - 1)) * gap
+
+
+static func wait_depth(k: int) -> float:
+	return WAIT_ROWS.x if k % 2 == 0 else WAIT_ROWS.y
 
 
 ## G8: how long a served stop's stand lasts (s, DWELL.x to DWELL.y), seeded by the stop and the bus.
@@ -936,11 +952,10 @@ func _stop_figures(hour: float) -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(st["key"])
 		var full := int(p[2])
-		var gap := minf(1.3, 3.6 / float(maxi(full, 1)))
 		var list: Array = []
 		for k in int(p[1]):
 			# The layout is the full crowd's: the people who boarded are the last ones, so the rest stay put.
-			var q := at + side * rng.randf_range(0.35, 0.9) + along * (float(k) - 0.5 * (float(full) - 1.0)) * gap
+			var q := at + side * (wait_depth(k) + rng.randf_range(-0.05, 0.05)) + along * wait_along(k, full)
 			var y: float = map.ground_height(q.x, q.y) if map != null else 0.0
 			var shirt := Color(Pedestrians.SHIRTS[rng.randi() % Pedestrians.SHIRTS.size()])
 			var yaw := atan2(-side.x, -side.y) + rng.randf_range(-0.5, 0.5)
