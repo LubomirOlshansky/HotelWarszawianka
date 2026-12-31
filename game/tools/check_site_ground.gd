@@ -20,6 +20,8 @@ extends SceneTree
 ##     foot (`ground_foot`) or top (`ground_top`) stands on the ground meets it within FLIGHT_TOL.
 ## Street-front units use real pavement samples. Authored openings keep the pilot's step and
 ## doorway limits. Automatic openings also check shop headroom and the house's shared floor line.
+## Legacy, villa and court openings check the survey's maximum burial depth. Shader rows clear
+## the highest pavement sampled along their wall.
 ## ~40 s (the map's heights and the selected sites, no sectors).
 ##   godot --headless --path game --script res://tools/check_site_ground.gd [-- --without=km_]
 ## --without=PREFIX drops the SUNKEN floors whose key starts with it (the before picture: the grid alone).
@@ -36,6 +38,7 @@ const EDGE_TOL := 0.12
 const MOUND := 0.35
 const FLIGHT_TOL := 0.05
 const OPENING_MAX_STEP := 0.45
+const FRONT_MAX_BURIAL := 0.25
 ## Per site: the door line in its (u, v) frame (doors from u0 to u1 on v = 0, the square at +v), how
 ## deep the strip in front of them is, and the floor rings' key prefix. Kino Muranów: the glazed doors
 ## (muranow.gd `_km_cinema_front`), the café tables start 2.6 m out.
@@ -136,6 +139,7 @@ func _check_street_fronts(marks: Landmarks) -> int:
 	var no_authored: Array[Dictionary] = []
 	var own: Array[Dictionary] = []
 	var automatic := 0
+	var sources := {}
 	var first := {}
 	var misaligned := {}
 	var worst := {}
@@ -152,9 +156,13 @@ func _check_street_fronts(marks: Landmarks) -> int:
 		var key: String = opening["site"]
 		if opening.get("auto", false):
 			automatic += 1
+			var source: String = opening.get("source", "")
+			var emitter := "profiled" if source.is_empty() else source
+			sources[emitter] = int(sources.get(emitter, 0)) + 1
 			var problem := _auto_opening_problem(opening)
-			if not problem.is_empty() and not worst.has(key):
-				worst[key] = problem
+			var tag := key if source.is_empty() else "%s (%s)" % [key, source]
+			if not problem.is_empty() and not worst.has(tag):
+				worst[tag] = problem
 		elif opening.get("own", false):
 			own.append(opening)
 		else:
@@ -175,8 +183,10 @@ func _check_street_fronts(marks: Landmarks) -> int:
 		problems.append("%s: dressed faces disagree on the first storey line" % key)
 	for key: String in worst:
 		problems.append("%s: %s" % [key, worst[key]])
-	if automatic == 0:
-		problems.append("no automatic street-front openings were built")
+	for source: String in ["profiled", "legacy", "skin", "villa", "court", "automatic face"]:
+		if not sources.has(source):
+			problems.append("no %s street-front openings were checked" % source)
+	print("check_site_ground: opening records by emitter %s" % str(sources))
 	print("check_site_ground: %d street-front houses, %d automatic units, %d checked floor datums in %.2f s" %
 			[fronts.size(), automatic, first.size(), (Time.get_ticks_msec() - started) * 0.001])
 	return fronts.size()
@@ -187,14 +197,20 @@ func _auto_opening_problem(opening: Dictionary) -> String:
 	var span: Vector2 = opening["u"]
 	var dir := (face[1] - face[0]).normalized()
 	var out := Vector2(-dir.y, dir.x)
+	var source: String = opening.get("source", "")
+	var intervals := maxi(2, ceili((span.y - span.x) / 0.5)) if source == "skin" else 2
 	var pavement := -INF
-	for u: float in [span.x, (span.x + span.y) * 0.5, span.y]:
+	for i in intervals + 1:
+		var u := lerpf(span.x, span.y, float(i) / intervals)
 		pavement = maxf(pavement, _h(face[0] + dir * u + out * 0.5))
 	var kind: String = opening["kind"]
 	var sill: float = opening["sill"]
 	var floor_y := minf(sill, float(opening["threshold"]))
-	if floor_y < pavement - 0.02:
+	var tolerance := 0.005 if source == "skin" else (0.02 if source.is_empty() else FRONT_MAX_BURIAL)
+	if floor_y < pavement - tolerance:
 		return "%s at %s is %.2f m below pavement" % [kind, str(face[0] + dir * span.x), pavement - floor_y]
+	if not source.is_empty():
+		return ""   # These openings keep the room their existing joinery and heads allow.
 	var clear := float(opening["clear_head"]) - sill
 	var required := 2.0 if kind == "shop" else (2.05 if kind in ["portal", "door"] else 0.0)
 	if clear < required - 0.00001:

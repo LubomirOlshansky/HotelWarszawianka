@@ -7,6 +7,7 @@ func _build_villa_front(site: Dictionary) -> void:
 
 func _villa_part(ring: PackedVector2Array, g: float, foot: float, top: float, look: Dictionary, mapped_roof: Dictionary) -> void:
 	var villa: Dictionary = look["villa"]
+	_fp_local = "villa" if _mf_street_front() and foot <= g + 0.5 else ""
 	var roof: Dictionary = villa.get("roof", {})
 	_mode = M_STONE
 	if villa.has("pavilion"):
@@ -93,7 +94,8 @@ func _villa_face(width: float, foot: float, first: float, top: float, look: Dict
 		_wall(_o, _w(width, 0), bottom, plinth_top, _b, Color(plinth[1]))
 		bottom = plinth_top
 		for u: float in (plinth[2] if plinth.size() > 2 else []):
-			kit_casement(width * u, foot + 0.23, minf(0.55, plinth_top - foot - 0.39), 0.39, look["frame"], PAL_GLASS_DARK, Bars.MULLION, false)
+			_villa_casement(width * u, foot + 0.23, minf(0.55, plinth_top - foot - 0.39), 0.39,
+					look["frame"], Bars.MULLION, false, first, true)
 	_wall(_o, _w(width, 0), bottom, first, _b, wall)
 	var stair: Dictionary = profile.get("stair", {})
 	var levels := maxi(0, floori((top - first + 0.35) / floor_h))
@@ -123,7 +125,7 @@ func _villa_storey(width: float, y: float, high: float, level: int, look: Dictio
 		if span.x < left or span.y - span.x < 1.3:
 			continue
 		_wall(_w(left, 0), _w(span.x, 0), y, high, _b, wall)
-		_villa_loggia(span, y, high, row, look, wall)
+		_villa_loggia(span, y, high, row, look, wall, _fp_sill_sampler(level == 0 and not _fp_local.is_empty(), y))
 		reserved.append(span)
 		left = span.y
 	_wall(_w(left, 0), _w(width, 0), y, high, _b, wall)
@@ -142,15 +144,24 @@ func _villa_storey(width: float, y: float, high: float, level: int, look: Dictio
 		for i in count:
 			var u0 := lerpf(span.x, span.y, float(i) / count)
 			var u1 := lerpf(span.x, span.y, float(i + 1) / count)
-			_kquad(u0 + 0.045, u1 - 0.045, sill, sill + h, 0.09, PAL_GLASS_STEEL, _lit_flat((u0 + u1) * 0.5, sill))
+			var pane := Vector2(u0 + 0.045, u1 - 0.045)
+			var lifted := _fp_grade_sill(pane, sill, sill + h, y) if level == 0 and not _fp_local.is_empty() else sill
+			_kquad(pane.x, pane.y, lifted, sill + h, 0.09, PAL_GLASS_STEEL, _lit_flat((u0 + u1) * 0.5, sill))
 		reserved.append(span)
 	for row: Dictionary in profile.get("porthole", []):
 		if _villa_level(level, row):
 			var u := width * float(row["u"])
 			var r := float(row.get("width", 0.8)) * 0.5
 			var mid := y + float(row.get("sill", 1.2)) + r
+			var glass_r := r * 0.76
+			if level == 0 and not _fp_local.is_empty():
+				var sill := mid - glass_r
+				var lifted := _fp_grade_sill(Vector2(u - glass_r, u + glass_r), sill, mid + glass_r, y)
+				if lifted > sill and mid + (lifted - sill) + r > high:
+					continue
+				mid += lifted - sill
 			_villa_disk(u, mid, r, 0.07, frame, M_STONE)
-			_villa_disk(u, mid, r * 0.76, 0.10, PAL_GLASS_STEEL, _lit_flat(u, mid))
+			_villa_disk(u, mid, glass_r, 0.10, PAL_GLASS_STEEL, _lit_flat(u, mid))
 			reserved.append(Vector2(u - r, u + r))
 	var stair: Dictionary = profile.get("stair", {})
 	if not stair.is_empty() and _villa_level(level, stair):
@@ -179,7 +190,18 @@ func _villa_storey(width: float, y: float, high: float, level: int, look: Dictio
 			continue
 		if reserved.any(func(r: Vector2) -> bool: return u + half + 0.15 > r.x and u - half - 0.15 < r.y):
 			continue
-		kit_casement(u, sill, h, half, frame, PAL_GLASS_DARK, look["bars"], sills)
+		_villa_casement(u, sill, h, half, frame, look["bars"], sills, y, level == 0)
+
+
+func _villa_casement(u: float, sill: float, tall: float, half: float, frame: Color, bars: Bars,
+		ledge: bool, first: float, ground: bool) -> void:
+	if ground and not _fp_local.is_empty() and tall > 0.0:
+		var lifted := _fp_grade_sill(Vector2(u - half, u + half), sill, sill + tall, first)
+		if lifted >= sill + tall:
+			return
+		tall -= lifted - sill
+		sill = lifted
+	kit_casement(u, sill, tall, half, frame, PAL_GLASS_DARK, bars, ledge)
 
 
 func _villa_level(level: int, row: Dictionary) -> bool:
@@ -209,7 +231,8 @@ func _villa_stair(width: float, first: float, eave: float, floor_h: float, row: 
 	kit_face(proud)
 	match row.get("style", "ladder"):
 		"strip":
-			kit_stair_strip(u, low, high, half, frame, PAL_GLASS_STEEL, high - low)
+			kit_stair_strip(u, low, high, half, frame, PAL_GLASS_STEEL, high - low, false,
+					_fp_sill_sampler(not _fp_local.is_empty(), first))
 		"block":
 			_kquad(u - half - 0.08, u + half + 0.08, low, high, proud + 0.03, frame)
 			var rows := maxi(1, roundi((high - low) / 0.42))
@@ -218,10 +241,13 @@ func _villa_stair(width: float, first: float, eave: float, floor_h: float, row: 
 				var hi := lerpf(low, high, float(i + 1) / rows) - 0.029
 				for j in 3:
 					var tone := PAL_GLASS_STEEL.lightened(0.12 + 0.05 * ((i + j * 2) % 3))
-					_kquad(u - half + half * j / 1.5 + 0.029, u - half + half * (j + 1) / 1.5 - 0.029,
-							lo, hi, proud + 0.065, tone, M_PAVILION + 0.5)
+					var left := u - half + half * j / 1.5 + 0.029
+					var right := u - half + half * (j + 1) / 1.5 - 0.029
+					var sill := _fp_grade_sill(Vector2(left, right), lo, hi, first) if not _fp_local.is_empty() and lo < first + floor_h else lo
+					_kquad(left, right, sill, hi, proud + 0.065, tone, M_PAVILION + 0.5)
 		_:
-			kit_stair_strip(u, low, high, half, frame, PAL_GLASS_STEEL, 0.95)
+			kit_stair_strip(u, low, high, half, frame, PAL_GLASS_STEEL, 0.95, false,
+					_fp_sill_sampler(not _fp_local.is_empty(), first))
 	kit_face(0.0)
 
 
@@ -232,7 +258,8 @@ func _villa_disk(u: float, y: float, radius: float, v: float, col: Color, mode: 
 		_ktri(u, y, u + a.x, y + a.y, u + b.x, y + b.y, v, col, mode)
 
 
-func _villa_loggia(span: Vector2, y: float, high: float, row: Dictionary, look: Dictionary, wall: Color) -> void:
+func _villa_loggia(span: Vector2, y: float, high: float, row: Dictionary, look: Dictionary, wall: Color,
+		ground_sill: Callable) -> void:
 	var slab := float(row.get("slab", 0.24))
 	var depth := clampf(float(row.get("depth", 0.27)), 0.08, 0.34)
 	var front := float(row.get("projection", 0.72))
@@ -243,7 +270,7 @@ func _villa_loggia(span: Vector2, y: float, high: float, row: Dictionary, look: 
 	_wall(_w(span.x, 0), _w(span.y, 0), head, high, _b, wall)
 	_villa_deck(span, -depth, 0.0, head, wall.darkened(0.33), true)
 	kit_deep_loggia(span.x, span.y, low, head, 0.0, -depth, wall.darkened(0.4),
-			look["frame"], PAL_GLASS_DARK, _lit_flat((span.x + span.y) * 0.5, low))
+			look["frame"], PAL_GLASS_DARK, _lit_flat((span.x + span.y) * 0.5, low), ground_sill)
 	var pane := float(row.get("pane", 0.0))
 	if pane > 0.0:
 		var count := maxi(1, roundi((span.y - span.x - 0.95) / pane))
@@ -376,7 +403,7 @@ func _villa_ground(width: float, foot: float, first: float, spec: Dictionary, lo
 		var bays := maxi(1, roundi((span.y - span.x) / 1.35))
 		var pitch := (span.y - span.x) / bays
 		for i in bays:
-			kit_shop_pane(span.x + (i + 0.5) * pitch, foot + float(shop[2]), foot + float(shop[3]),
+			_villa_shop_pane(span.x + (i + 0.5) * pitch, foot + float(shop[2]), foot + float(shop[3]),
 					pitch * 0.5 - 0.04, look["frame"], PAL_GLASS_STEEL)
 	for row: Array in spec.get("canopy", []):
 		kit_canopy(width * float(row[0]), foot + float(row[2]), width * float(row[1]) * 0.5, float(row[3]), Color(row[4]), look["wall"])
@@ -395,12 +422,24 @@ func _villa_ground(width: float, foot: float, first: float, spec: Dictionary, lo
 		var h := float(row[2])
 		var reach := float(row[3])
 		var col := Color(row[4])
-		kit_door(u, foot + h, minf(2.32, maxf(1.9, first - foot - h - 0.16)), float(row[1]) * 0.5,
-				look["frame"], PAL_GLASS_DARK)
+		var height := minf(2.32, maxf(1.9, first - foot - h - 0.16))
+		var half := float(row[1]) * 0.5
+		var sill := foot + h
+		if not _fp_local.is_empty():
+			sill = _fp_unit_sill(Vector2(u - half, u + half), sill, sill + height, first, "door", 0.0)
+		kit_door(u, sill, height, half, look["frame"], PAL_GLASS_DARK)
 		if h > 0.05 and reach > 0.05:
-			var stairs := kit_stair_flight(_w(u, reach), _w(u, -0.035), foot, foot + h, float(row[1]) + 0.28,
-					maxi(1, roundi(h / 0.17)), col, StairSide.CLOSED, StairSide.CLOSED)
+			var stairs := kit_stair_flight(_w(u, reach), _w(u, -0.035), foot + (sill - (foot + h)), sill,
+					float(row[1]) + 0.28, maxi(1, roundi(h / 0.17)), col, StairSide.CLOSED, StairSide.CLOSED)
 			_collide(stairs["plan"])
+
+
+func _villa_shop_pane(u: float, foot: float, head: float, half: float, frame: Color, glass: Color,
+		room := Color.TRANSPARENT) -> void:
+	if not _fp_local.is_empty() and half > 0.11:
+		var sill := _fp_band_sill(Vector2(u - half + 0.11, u + half - 0.11), foot + 0.09, head - 0.11, head)
+		foot += sill - (foot + 0.09)
+	kit_shop_pane(u, foot, head, half, frame, glass, room)
 
 
 func _villa_ivy(width: float, foot: float, top: float, row: Array) -> void:
@@ -626,7 +665,7 @@ func _villa_pavilion(ring: PackedVector2Array, g: float, top: float, look: Dicti
 		for k in num:
 			var pitch := width / num
 			var u := (k + 0.5) * pitch
-			kit_shop_pane(u, base, head, pitch * 0.5 - 0.018, frame, glass, Color("#ad8360"))
+			_villa_shop_pane(u, base, head, pitch * 0.5 - 0.018, frame, glass, Color("#ad8360"))
 		kit_ledge(0.01, width - 0.01, base - 0.09, 0.09, frame, 0.085)
 	var roof := {"eaves": spec.get("eaves", 0.22), "thickness": 0.26}
 	_villa_roof(ring, top, look, roof.merged(look["villa"].get("roof", {}), true), {})
