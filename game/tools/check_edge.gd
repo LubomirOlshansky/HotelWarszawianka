@@ -29,6 +29,7 @@ const RescuePlaces := preload("res://scripts/rescue_places.gd")
 const Hud := preload("res://scripts/hud.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Jobs := preload("res://scripts/jobs.gd")
+const JobPlaces := preload("res://scripts/job_places.gd")
 const EvTow := preload("res://scripts/ev_tow.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const StopAssist := preload("res://scripts/stop_assist.gd")
@@ -359,8 +360,7 @@ func _jobs(map: Node3D, data: Dictionary) -> String:
 		for n in 6:
 			var r := RandomNumberGenerator.new()
 			r.seed = i * 131 + n
-			var hi: float = Jobs.ACROSS_MAX if n % 3 == 0 else Jobs.ORDER_MAX
-			var a := jobs._pick_address(hit[0], hit[2], from, Jobs.ORDER_MIN, hi, r, func(_a: Dictionary) -> bool: return true)
+			var a := jobs._pick_address(hit[0], hit[2], from, JobPlaces.DELIVERY_MIN, JobPlaces.DELIVERY_MAX, r, func(_a: Dictionary) -> bool: return true)
 			if a.is_empty():
 				continue
 			picks += 1
