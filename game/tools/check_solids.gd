@@ -361,7 +361,10 @@ const TOTAL := 43589
 ## Map batch 4 (2026-12-27): fewer parked cars behind Aleje: 41413 → 41389 (-24), `--record` on a fresh bake.
 ## 2026-12-28 (review fixes, #2254): +16 faces (41389 → 41405), Hotel Warszawa's porch wall cut back to the back of the porch
 ## with solid piers and tubs, `--record` on a fresh bake of the branch.
-const TOTAL_TYPED := 41405
+## 2026-12-31 (Marszałkowska's street fronts, #2292, in the map train #2284): +552 landmark faces, all in (-2, 0)
+## (41405 → 41957): the walls of the shop fronts, the arcade's line, kiosk and columns, and the paths kept open
+## round the banks. `--record` on the join; Tamka (#2284) and Świętokrzyska (#2291) move no face in SECTORS.
+const TOTAL_TYPED := 41957
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).

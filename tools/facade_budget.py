@@ -54,6 +54,7 @@ COST = {
     "shop_awning": (2, 0, ""),
     "u_window": (22, 0, ""),
     "display_window": (8, 0, ""),    # shop glass split at the transom, with a door mullion
+    "display_shelves": (8, 0, ""),   # two shelves and their boxes behind a display window
     "letters": (0, 2, "merged pixel rectangles"),
     "canopy": (14, 0, ""),
     "sloped_canopy": (12, 2, "coloured fascias"),
