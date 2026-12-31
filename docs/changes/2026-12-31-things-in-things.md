@@ -9,3 +9,4 @@
 - fixed: bins, bike racks and tree grates of Nowy Świat and Szpitalna that stood in the lanes, flower tubs round a lamp's foot, doubled lamps
 - found: three people of wilenski_square.gd stand in the lanes of Targowa (738, -2323)
 - found: two stop shelters stand in each other at -2837, 118, and signals in shelters twice (map data)
+- found: Nowy Świat's lamps, tubs and bins, the city's bins and the black railing by the Ratusz building can be driven through

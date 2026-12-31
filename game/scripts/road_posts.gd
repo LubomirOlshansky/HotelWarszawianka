@@ -26,6 +26,7 @@ const BOLLARD_HIGH := 0.9
 const BOLLARD_RADIUS := 0.08
 ## The bollards and sign poles of street_details.gd, and the bollards the street rules add.
 const DETAILS := "res://data/street_details.json"
+const PLATES := "res://data/street_plates.json"
 const MORE_BOLLARDS := ["res://data/powisle_bollards.json", "res://data/street_bollards.json"]
 
 
@@ -196,11 +197,19 @@ static func sign_poles() -> PackedVector3Array:
 	return poles
 
 
-static func _items(path: String) -> Array:
+## The poles of the junctions' street name plates, which street_plates.gd draws: nothing solid, but a place taken.
+static func plate_poles() -> PackedVector3Array:
+	var poles := PackedVector3Array()
+	for row: Dictionary in _items(PLATES, "plates"):
+		poles.append(Vector3(row["at"][0], row["at"][1], 0.06))
+	return poles
+
+
+static func _items(path: String, key := "items") -> Array:
 	if not FileAccess.file_exists(path):
 		return []
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	return (parsed as Dictionary).get("items", []) if parsed is Dictionary else []
+	return (parsed as Dictionary).get(key, []) if parsed is Dictionary else []
 
 
 ## A black cast-iron bollard: foot, shaft, collar and ball in six sides, 0.9 m.

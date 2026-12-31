@@ -91,6 +91,29 @@ func _sector(built: Node3D, data: Dictionary) -> int:
 	for post: Array in posts:
 		if post[2]:
 			room.post(post[0], post[1])
+	var own := Rect2(Vector2(int(data["sector"][0]), int(data["sector"][1])) * Map.SECTOR, Vector2.ONE * Map.SECTOR)
+	var plates: Array[Vector2] = []
+	for pole in RoadPosts.plate_poles():
+		var at := Vector2(pole.x, pole.y)
+		if not own.has_point(at):
+			continue
+		count += 1
+		plates.append(at)
+		if room.taken(PropRoom.corners(at, 0.0, Vector2.ONE * 0.05)):
+			_add("plate", "a trunk, a pole or a bollard", at)
+		if _in_lane(at, data.get("roads", [])):
+			_add("plate", "a lane", at)
+		var pole_box := BoxShape3D.new()
+		pole_box.size = Vector3(0.1, 200.0, 0.1)  # whatever height the street is at
+		var ask := PhysicsShapeQueryParameters3D.new()
+		ask.shape = pole_box
+		ask.transform.origin = Vector3(at.x, 0.0, at.y)
+		for hit in space.intersect_shape(ask, 8):
+			if str((hit["collider"] as Node).get_meta("solid", "")) in SOLIDS:
+				_add("plate", "a " + str((hit["collider"] as Node).get_meta("solid", "")), at)
+				break
+	for at in plates:
+		room.post(at, 0.06)
 	var seats := PropRoom.new()
 	var box := BoxShape3D.new()
 	var query := PhysicsShapeQueryParameters3D.new()

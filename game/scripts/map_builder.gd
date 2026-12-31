@@ -18970,6 +18970,9 @@ func _build_street_posts(material: Material) -> void:
 	for piece in dressing(DRESSING_ROOM.keys()):
 		if not _in_sector or _sector_rect.grow(6.0).has_point(Vector2(piece.x, piece.y)):
 			_prop_room.post(Vector2(piece.x, piece.y), piece.z)
+	for pole in RoadPosts.plate_poles():
+		if not _in_sector or _sector_rect.grow(6.0).has_point(Vector2(pole.x, pole.y)):
+			_prop_room.post(Vector2(pole.x, pole.y), pole.z)
 	var spots: Array[Transform3D] = []
 	var slots := PackedInt32Array()
 	for r in range(0, _posts.rows.size(), RoadPosts.STRIDE):
