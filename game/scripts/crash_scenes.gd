@@ -85,6 +85,7 @@ const Models := preload("res://scripts/models.gd")
 const Rules := preload("res://scripts/road_rules.gd")
 const Messages := preload("res://scripts/messages.gd")
 const Pavement := preload("res://scripts/pavement_scenes.gd")
+const FollowCamera := preload("res://scripts/follow_camera.gd")
 
 const TICK := 0.5
 ## The share of scenes that are a taxi check (the rest are fender benders).
@@ -212,6 +213,11 @@ const TALK_GAP := Vector2(2.6, 4.2)
 const PASSED_DISTANCE := 65.0
 ## A scene's middle this near (m) to the route's line is on the player's way.
 const ON_ROUTE := 14.0
+## Behind the car the picture reaches Traffic.LENS_SEEN m up a straight street: a scene is put past that, or
+## behind a house. The road ahead is searched at least this far then (m).
+const LENS_REACH := 170.0
+## A thing behind a house is out of sight only with this much of its surroundings (m to either side).
+const HOUSE_COVERS := 3.0
 const UNSEEN_RETRY := Vector2(3.0, 6.0)
 const MINOR_SHARE := 0.25
 const PARCELS_SHARE := 0.25
@@ -660,6 +666,7 @@ func _schedule(v: Array, moving: bool) -> void:
 		_road_request.end_room = Pavement.END_ROOM
 		_road_request.min_lanes = 1
 		_road_request.classes = 0b1111
+	_road_request.reach = LENS_REACH if traffic.through_lens() else 0.0
 	# The place too: not where one of this size was just seen.
 	_road_request.suitable = func(at: Vector3) -> bool:
 		return _off_entrances(at) and Rules.site_free(Vector2(at.x, at.z), _is_major(kind), _recency, others)
@@ -1013,6 +1020,7 @@ func _pavement_step(dt: float) -> void:
 		_look_t = LOOK_EVERY
 		_near_view = traffic.on_screen(pavement.lead(), VIEW_ROOM)
 		_in_sight = _near_view and not bool(v[2]) and _lead_visible(player)
+	pavement.street_view = traffic.through_lens()
 	pavement.animate(dt, player, float(v[1]) / 3.6, _in_sight)
 	for i in scene["people"].size():
 		scene["people"][i][0] = pavement.figure(i)
@@ -1283,17 +1291,32 @@ func _minor_pavement(spot: Dictionary, lay: Dictionary) -> bool:
 
 func _hidden(lay: Dictionary) -> bool:
 	for c: Array in lay["cars"]:
-		if traffic.on_screen(c[1], 2.6):
+		if _shown(c[1], 2.6):
 			return false
 	for row: Array in lay["people"]:
 		var p: Vector3 = row[0]
 		p.y = map.ground_height(p.x, p.z) if map != null else 0.0
-		if traffic.on_screen(p, 1.7):
+		if _shown(p, 1.7):
 			return false
 	for p: Vector3 in lay.get("stands", []):
-		if traffic.on_screen(Vector3(p.x, map.ground_height(p.x, p.z), p.z), 2.6):
+		if _shown(Vector3(p.x, map.ground_height(p.x, p.z), p.z), 2.6):
 			return false
 	return true
+
+
+## In the picture, and not behind a house: from above the picture is all there is (a roof turns to glass there).
+func _shown(p: Vector3, height: float) -> bool:
+	if not traffic.on_screen(p, height):
+		return false
+	if map == null or not traffic.through_lens():
+		return true
+	var eye: Vector3 = traffic.cam.global_position
+	var top := p + Vector3.UP * height
+	var side: Vector3 = traffic.cam.global_basis.x * HOUSE_COVERS
+	for at: Vector3 in [top, top + side, top - side]:
+		if not FollowCamera.screened(map, at, eye):
+			return true
+	return false
 
 
 func _place_prepared(spot: Dictionary, from: Vector2, kind: String) -> bool:
@@ -1521,7 +1544,7 @@ func _action_visible(player: Vector3, flying: bool) -> bool:
 		return _lead_visible(player)
 	for d: Traffic.Driver in scene["important"]:
 		if d == null or not d.active or not scene["drivers"].has(d) \
-				or not traffic.on_screen(d.pos, d.size.y) or not traffic.moment_visible(d.pos, player.y):
+				or not _shown(d.pos, d.size.y) or not traffic.moment_visible(d.pos, player.y):
 			return false
 	return scene["kind"] != "minor_crash" or traffic.moment_visible(scene["people"][2][0], player.y)
 

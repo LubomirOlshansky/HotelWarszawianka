@@ -1423,6 +1423,9 @@ const LENS_AHEAD := 70.0
 const LENS_HALF := Vector2(70.0, 110.0)
 const LENS_SEEN := 120.0
 const LENS_NEAR := 4.0
+## Through a street-level lens a person this far (m) is some 30 pixels tall on a phone: farther than that nobody
+## has "seen" a moment, though it stands in the picture.
+const LENS_READS := 70.0
 ## ... and the junction cars' ground positions, so the pair test rejects far pairs on a packed
 ## array instead of reading two drivers' properties.
 var _jc_at := PackedVector2Array()
@@ -2320,6 +2323,11 @@ func _update_view() -> void:
 	_view_mid = vp * 0.5
 
 
+## A street-level lens (behind the car, inside it) is on the camera.
+func through_lens() -> bool:
+	return _lens
+
+
 func on_screen(p: Vector3, height: float) -> bool:
 	var r := p - _cam_o
 	if _lens:
@@ -2348,6 +2356,8 @@ static func projected_moment(at: Vector3, camera: Camera3D, rect: Rect2, player_
 	if not at.is_finite() or absf(at.y - player_y) > BODY_LEVEL_GAP:
 		return false
 	var focus := at + Vector3.UP
+	if camera.projection == Camera3D.PROJECTION_PERSPECTIVE and camera.global_position.distance_to(focus) > LENS_READS:
+		return false
 	return camera.is_position_in_frustum(focus) and rect.has_point(camera.unproject_position(focus))
 
 

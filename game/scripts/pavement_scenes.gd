@@ -103,6 +103,9 @@ const SWAY := 0.1
 const LEAD_SECONDS := 2.4
 const LEAD := Vector2(13.0, 30.0)
 const PATIENCE := 6.0
+## Behind the car a scene beside the kerb leaves the picture before the car is level with it, so it turns sooner.
+const LENS_LEAD_SECONDS := 4.0
+const LENS_LEAD := Vector2(22.0, 58.0)
 ## The turn to the road (s) and how far the stack leans at its end (rad).
 const TURN := 0.45
 const TOPPLE := 0.5
@@ -230,6 +233,9 @@ var sees := Callable()
 var cue := Callable()
 ## What the scenes hold and stand by.
 var props: StageProps
+
+## The driver looks through a street-level lens (crash_scenes.gd says).
+var street_view := false
 
 var kind := ""
 var beat := Beat.WAIT
@@ -470,7 +476,9 @@ func animate(dt: float, player: Vector3, speed: float, watched: bool) -> void:
 	if beat == Beat.WAIT and watched:
 		_watched += dt
 		var away := Vector2(player.x, player.z).distance_to(Vector2(_where[0].x, _where[0].z))
-		if away < clampf(speed * LEAD_SECONDS, LEAD.x, LEAD.y) or _watched > PATIENCE:
+		var lead_m := clampf(speed * LENS_LEAD_SECONDS, LENS_LEAD.x, LENS_LEAD.y) if street_view \
+				else clampf(speed * LEAD_SECONDS, LEAD.x, LEAD.y)
+		if away < lead_m or _watched > PATIENCE:
 			beat = Beat.ACT
 			_from_yaw = _yaw
 			_t = 0.0
