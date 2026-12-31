@@ -1112,47 +1112,55 @@
   "traffic": [
     [
       "Zielone! ZIELONE!",
-      "Green! GREEN!"
+      "Green! GREEN!",
+      {"short": ["Zielone! ZIELONE!", "Green! GREEN!"]}
     ],
     [
       "Kierunkowskaz to nie opcja dodatkowa!",
-      "The indicator isn't an optional extra!"
+      "The indicator isn't an optional extra!",
+      {"short": ["Kierunkowskaz też masz!", "You have indicators too!"]}
     ],
     [
       "Gdzie się pchasz, kierowniku?",
-      "Where are you squeezing in, boss?"
+      "Where are you squeezing in, boss?",
+      {"short": ["Dokąd tak pilnie?", "Where's the fire?"]}
     ],
     [
       "Ja tu tylko na chwilkę, na awaryjnych.",
       "I'm only here for a sec, hazard lights on.",
-      {"short": ["Ja tu tylko na chwilkę, na awaryjnych.", "I'm just here a sec, hazards on."]}
+      {"legacy_short": ["Ja tu tylko na chwilkę, na awaryjnych.", "I'm just here a sec, hazards on."], "short": ["Na chwilkę. Awaryjne!", "Just a sec. Hazards!"]}
     ],
     [
       "Pierwszy raz w Warszawie?",
-      "First time in Warsaw?"
+      "First time in Warsaw?",
+      {"short": ["Pierwszy raz w Warszawie?", "First time in Warsaw?"]}
     ],
+    ["Złożę lusterka i wejdę!", "Fold the mirrors, I'll fit!"],
+    ["Objazd prowadzi z powrotem!", "This detour goes backwards!"],
     [
       "Rondo to nie parking!",
-      "A roundabout isn't a car park!"
+      "A roundabout isn't a car park!",
+      {"short": ["Rondo to nie parking!", "Roundabout, not a car park!"]}
     ],
     [
       "Może jeszcze herbatki?",
       "Fancy a cup of tea while you're at it?",
-      {"short": ["Może jeszcze herbatki?", "Fancy a cup of tea, too?"]}
+      {"legacy_short": ["Może jeszcze herbatki?", "Fancy a cup of tea, too?"], "short": ["Może jeszcze herbatki?", "Fancy a cup of tea, too?"]}
     ],
     [
       "Ej, stoję tu od samej Pragi!",
-      "Hey, I've been stuck here since Praga!"
+      "Hey, I've been stuck here since Praga!",
+      {"short": ["Stoję tu od samej Pragi!", "I've been here since Praga!"]}
     ],
     [
       "Ten parking kosztuje jak kawalerka! Nie parkuj mi tu!",
       "This parking space costs as much as a studio! Not here!",
-      {"short": ["Ten parking kosztuje jak kawalerka!", "This spot costs like a studio flat!"]}
+      {"legacy_short": ["Ten parking kosztuje jak kawalerka!", "This spot costs like a studio flat!"], "short": ["Parking w cenie kawalerki!", "Parking costs a flat!"]}
     ],
     [
       "Zaparkował pan w czyimś salonie. Tu metr to majątek!",
       "You've parked in somebody's living room. A metre is a fortune here!",
-      {"short": ["Zaparkował pan w czyimś salonie!", "You parked in someone's living room!"]}
+      {"legacy_short": ["Zaparkował pan w czyimś salonie!", "You parked in someone's living room!"], "short": ["Pan parkuje mi w salonie!", "You're in my living room!"]}
     ]
   ],
   "signs": [
@@ -3111,35 +3119,41 @@
   "runners": [
     [
       "Środa, dziewiętnasta, bulwary. Kolka zawsze punktualnie.",
-      "Wednesday, seven p.m., the boulevards. Kolka is always on time."
+      "Wednesday, seven p.m., the boulevards. Kolka is always on time.",
+      {"short": ["Bulwary. Punktualnie.", "Riverside. On the dot."]}
     ],
     [
       "Biegniemy dziesięć kilometrów, żeby potem stać w kolejce po kawę.",
-      "We run ten kilometres so we can queue for coffee afterwards."
+      "We run ten kilometres so we can queue for coffee afterwards.",
+      {"short": ["Dziesięć kilo po kawę.", "Ten K for a coffee."]}
     ],
     [
       "Zegarek mówi, że żyję. Nogi mają inne zdanie.",
-      "My watch says I'm alive. My legs disagree."
+      "My watch says I'm alive. My legs disagree.",
+      {"short": ["Zegarek żyje. Nogi nie.", "Watch lives. Legs don’t."]}
     ],
     [
       "Ej, samochód robi nam za zająca! Trzymaj tempo, auto!",
       "Hey, the car's pacing us! Keep it steady, car!",
       {
-        "only": "zajac"
+        "only": "zajac",
+        "short": ["Auto robi nam za zająca!", "Our pacer has wheels!"]
       }
     ],
     [
       "Hyrax w sobotę. Od tygodnia noszę do pracy worek piasku.",
       "Hyrax on Saturday. I've carried a sandbag to work all week.",
       {
-        "only": "hyrax"
+        "only": "hyrax",
+        "short": ["W pracy też noszę piasek.", "I take sand to work now."]
       }
     ],
     [
       "Stacja trzecia: słoiki po schodach. Mama byłaby dumna.",
       "Station three: carry the jars up the stairs. Mum would be proud.",
       {
-        "only": "hyrax"
+        "only": "hyrax",
+        "short": ["Po schodach ze słoikami.", "Up the stairs with jars."]
       }
     ]
   ],
@@ -3156,20 +3170,20 @@
     ["Nic mu nie jest. Obraził się tylko.", "He's fine. Just offended.", {"only": "hit"}]
   ],
   "kladka": [
-    ["Kładka donikąd? Dla mnie to kładka do kebaba.", "Bridge to nowhere? For me it's the bridge to the kebab."],
-    ["Stoję na południku. Jedną nogą na wschodzie, drugą na zachodzie.", "I'm on the meridian. One foot in the east, one in the west."],
-    ["120 milionów za most bez aut. Najlepiej wydane pieniądze w mieście.", "120 million for a bridge with no cars. Best money the city ever spent."],
-    ["Dzwonek, proszę! To nie jest droga szybkiego ruchu!", "Ring your bell! This is not an expressway!"],
-    ["Rowerzysta zwalnia, pieszy się dziwi. Cuda na kładce.", "A cyclist slowing down, a pedestrian amazed. Miracles on the bridge."],
-    ["Gdzie tu jest kosz? Dobra, niosę do domu.", "Where's a bin around here? Fine, I'm taking it home."],
-    ["Siadamy na schodkach. Wisła za darmo, zachód słońca też.", "Let's sit on the steps. The Vistula is free, and so is the sunset."],
-    ["Po drugiej stronie Praga. Paszport masz?", "Praga's on the other side. Got your passport?"],
-    ["Kiedyś tu pływał prom. Teraz są ławki i hulajnogi.", "A ferry used to cross here. Now there are benches and scooters."],
-    ["Mamo, czemu tu nie ma samochodów? Bo tu jest ładnie, synku.", "Mum, why are there no cars here? Because it's nice here, sweetie."],
-    ["Pierwszy tydzień: dwieście tysięcy ludzi. Ja byłem trzy razy.", "First week: two hundred thousand people. I came three times."],
-    ["Selfie z Zamkiem, selfie ze Stadionem. Kładka robi za statyw.", "A selfie with the Castle, a selfie with the Stadium. The bridge is my tripod."],
-    ["Nie skacz do Wisły. Ona wcale nie jest taka ciepła, jak wygląda.", "Don't jump into the Vistula. It's not as warm as it looks."],
-    ["Most tylko dla ludzi. W Warszawie? Dziwne uczucie.", "A bridge just for people. In Warsaw? Strange feeling."]
+    ["Kładka donikąd? Dla mnie to kładka do kebaba.", "Bridge to nowhere? For me it's the bridge to the kebab.", {"short": ["Kładka? Skrót po kebab.", "A shortcut to kebab."]}],
+    ["Stoję na południku. Jedną nogą na wschodzie, drugą na zachodzie.", "I'm on the meridian. One foot in the east, one in the west.", {"short": ["Stoję okrakiem na mapie.", "I’m straddling the map."]}],
+    ["120 milionów za most bez aut. Najlepiej wydane pieniądze w mieście.", "120 million for a bridge with no cars. Best money the city ever spent.", {"short": ["Most bez aut? Brawo.", "A bridge with no cars? Yes."]}],
+    ["Dzwonek, proszę! To nie jest droga szybkiego ruchu!", "Ring your bell! This is not an expressway!", {"short": ["Dzwonek, nie autostrada!", "Ring the bell, speedster!"]}],
+    ["Rowerzysta zwalnia, pieszy się dziwi. Cuda na kładce.", "A cyclist slowing down, a pedestrian amazed. Miracles on the bridge.", {"short": ["Rower zwalnia. Cud!", "A slow bike! A miracle!"]}],
+    ["Gdzie tu jest kosz? Dobra, niosę do domu.", "Where's a bin around here? Fine, I'm taking it home.", {"short": ["Kosz? Doniosę do domu.", "No bin? It’s coming home."]}],
+    ["Siadamy na schodkach. Wisła za darmo, zachód słońca też.", "Let's sit on the steps. The Vistula is free, and so is the sunset.", {"short": ["Wisła i zachód. Za darmo.", "River sunset. Free."]}],
+    ["Po drugiej stronie Praga. Paszport masz?", "Praga's on the other side. Got your passport?", {"short": ["Do Pragi. Masz paszport?", "Praga next. Got a passport?"]}],
+    ["Kiedyś tu pływał prom. Teraz są ławki i hulajnogi.", "A ferry used to cross here. Now there are benches and scooters.", {"short": ["Kiedyś prom, dziś ławka.", "Once a ferry, now a bench."]}],
+    ["Mamo, czemu tu nie ma samochodów? Bo tu jest ładnie, synku.", "Mum, why are there no cars here? Because it's nice here, sweetie.", {"short": ["Mamo, gdzie są auta?", "Mum, where are the cars?"]}],
+    ["Pierwszy tydzień: dwieście tysięcy ludzi. Ja byłem trzy razy.", "First week: two hundred thousand people. I came three times.", {"short": ["Pierwszy raz? Mój trzeci.", "First time? My third."]}],
+    ["Selfie z Zamkiem, selfie ze Stadionem. Kładka robi za statyw.", "A selfie with the Castle, a selfie with the Stadium. The bridge is my tripod.", {"short": ["Kładka robi za statyw.", "The bridge is my tripod."]}],
+    ["Nie skacz do Wisły. Ona wcale nie jest taka ciepła, jak wygląda.", "Don't jump into the Vistula. It's not as warm as it looks.", {"short": ["Wisła tylko udaje ciepłą.", "It only looks warm."]}],
+    ["Most tylko dla ludzi. W Warszawie? Dziwne uczucie.", "A bridge just for people. In Warsaw? Strange feeling.", {"short": ["Most tylko dla ludzi?", "A bridge just for people?"]}]
   ],
   "mandat_bulwar": [
     ["Mandat za piwo: 100 zł. Zachód słońca: bezcenny.", "Beer fine: 100 zł. The sunset: priceless."],
@@ -3194,86 +3208,100 @@
   "dog_walkers": [
     [
       "On nie gryzie. On tylko ocenia.",
-      "He doesn't bite. He just judges."
+      "He doesn't bite. He just judges.",
+      {"short": ["Nie gryzie. Ocenia.", "He won’t bite. He judges."]}
     ],
     [
       "Mamy trzy spacery dziennie. Jeden mój, reszta jego.",
-      "We do three walks a day. One is mine, the rest are his."
+      "We do three walks a day. One is mine, the rest are his.",
+      {"short": ["Jeden spacer mój, dwa jego.", "One walk’s mine, two his."]}
     ],
     [
       "Nie, to nie jest jamnik. To jest styl życia.",
-      "No, it isn't a dachshund. It's a lifestyle."
+      "No, it isn't a dachshund. It's a lifestyle.",
+      {"short": ["Jamnik? Styl życia.", "Dachshund? A lifestyle."]}
     ],
     [
       "Na Powiślu pies ma więcej znajomych niż ja.",
-      "In Powiśle the dog has more friends than I do."
+      "In Powiśle the dog has more friends than I do.",
+      {"short": ["Pies ma więcej znajomych.", "My dog has more friends."]}
     ],
     [
       "Pies szczeka na klakson. Ja też bym szczekał.",
       "The dog barks at horns. So would I.",
       {
-        "only": "horn"
+        "only": "horn",
+        "short": ["Klakson? Też bym szczekał.", "I’d bark at that horn too."]
       }
     ],
     [
       "Ma więcej obserwujących niż ja. I lepsze światło.",
       "He's got more followers than me. And better lighting.",
       {
-        "only": "influencer"
+        "only": "influencer",
+        "short": ["Pies ma lepsze światło.", "My dog gets better light."]
       }
     ],
     [
       "To nie jest mój pies. To ja jestem jego ochroniarzem.",
       "This isn't my dog. I'm his bodyguard.",
       {
-        "only": "tiny"
+        "only": "tiny",
+        "short": ["Ja tu jestem ochroną.", "I’m just his bodyguard."]
       }
     ],
     [
       "Nazywa się Tytan. Waży dwa kilo. Gryzie za trzech.",
       "His name's Titan. He weighs two kilos. Bites like three.",
       {
-        "only": "tiny"
+        "only": "tiny",
+        "short": ["Tytan waży dwa kilo.", "Titan weighs two kilos."]
       }
     ],
     [
       "Siłownia o szóstej, spacer z Pusią o siódmej. Rutyna.",
       "Gym at six, a walk with Pusia at seven. Routine.",
       {
-        "only": "tiny"
+        "only": "tiny",
+        "short": ["Po siłowni spacer z Pusią.", "After gym, walkies."]
       }
     ],
     [
       "Smycz różowa, bo on tak wybrał. Szanuję.",
       "Pink lead, because he chose it. Respect.",
       {
-        "only": "tiny"
+        "only": "tiny",
+        "short": ["Różowa? Smycz sam wybrał.", "Pink lead? His choice."]
       }
     ],
     [
       "Wyglądam groźnie, ale wszyscy patrzą na niego.",
       "I look scary, but everyone's looking at him.",
       {
-        "only": "tiny"
+        "only": "tiny",
+        "short": ["Grozę budzi tylko Pusia.", "The scary one is Fluffy."]
       }
     ],
     [
       "Mamy takie same bluzy. Bez komentarza.",
       "We've got matching hoodies. No comment.",
       {
-        "only": "tiny"
+        "only": "tiny",
+        "short": ["Tak, mamy takie same bluzy.", "Yes, matching hoodies."]
       }
     ],
     [
       "Zwolnij, bo zaszczeka. A wtedy obaj się boimy.",
       "Slow down or he'll bark. Then we're both scared.",
       {
-        "only": "tiny"
+        "only": "tiny",
+        "short": ["Szczeka. Boimy się obaj.", "He barks. We both jump."]
       }
     ],
     [
       "Pies ma większe mieszkanie niż ja. Z ogrzewaniem.",
-      "The dog has a bigger flat than me. Heated."
+      "The dog has a bigger flat than me. Heated.",
+      {"short": ["Ma budę z ogrzewaniem.", "His kennel has heating."]}
     ]
   ],
   "cyclists": [
@@ -3281,20 +3309,24 @@
       "Ścieżka rowerowa to nie parking. Ale dzięki za zaufanie.",
       "A bike lane isn't a car park. But thanks for the trust.",
       {
-        "only": "lane"
+        "only": "lane",
+        "short": ["Ścieżka? Nie parking!", "Bike lane, not a car park!"]
       }
     ],
     [
       "Rowerilo oddany po 19:59. Gratis. Jestem logistykiem.",
-      "Rowerilo docked at 19:59. Free ride. Logistics genius."
+      "Rowerilo docked at 19:59. Free ride. Logistics genius.",
+      {"short": ["Zdążyłem. Gratis!", "Just made it. Free!"]}
     ],
     [
       "Rower cargo, dwoje dzieci, zakupy i pies. I tak jestem szybszy.",
-      "A cargo bike, two kids, the shopping and a dog. Still faster than you."
+      "A cargo bike, two kids, the shopping and a dog. Still faster than you.",
+      {"short": ["Cargo, pies. I wygrywam.", "Cargo, dog. Still winning."]}
     ],
     [
       "Mam dzwonek i nie zawaham się go użyć.",
-      "I've got a bell and I'm not afraid to use it."
+      "I've got a bell and I'm not afraid to use it.",
+      {"short": ["Uwaga, mam dzwonek!", "Look out, I have a bell!"]}
     ]
   ],
   "metro_announce": [
@@ -3330,32 +3362,40 @@
   "bus_stop": [
     [
       "Rozkład mówi: za dwie minuty. Rozkład jest optymistą.",
-      "The timetable says two minutes. The timetable is an optimist."
+      "The timetable says two minutes. The timetable is an optimist.",
+      {"short": ["Rozkład to optymista.", "Timetable? An optimist."]}
     ],
     [
       "Tablica od pięciu minut pokazuje „1 min”.",
-      "The board has said \"1 min\" for five minutes."
+      "The board has said \"1 min\" for five minutes.",
+      {"short": ["Od pięciu minut „1 min”.", "“1 min” for five minutes."]}
     ],
+    ["Gołąb wsiadł bez biletu!", "A pigeon boarded, no ticket!"],
+    ["Linia do Mordoru: sardynki.", "Bus to Mordor: sardines."],
     [
       "Stoję na przystanku na żądanie. Żądam.",
-      "I'm at a request stop. I'm requesting."
+      "I'm at a request stop. I'm requesting.",
+      {"short": ["Na żądanie? Żądam!", "Request stop? I insist."]}
     ],
     [
       "Autobus był pełny, więc czekam na następny. Też pełny.",
-      "The bus was full, so I'm waiting for the next. Also full."
+      "The bus was full, so I'm waiting for the next. Also full.",
+      {"short": ["Następny też pełny.", "Next one? Also packed."]}
     ],
     [
       "Nocny autobus: jedyne miejsce, gdzie wszyscy są szczerzy.",
       "The night bus: the only place where everyone's honest.",
       {
-        "only": "night"
+        "only": "night",
+        "short": ["Szczerość? W nocnym.", "Truth rides the night bus."]
       }
     ],
     [
       "Kierowca nocnego zna wszystkie historie miasta. Nie zdradzi żadnej.",
       "The night bus driver knows every story in this city. He won't tell one.",
       {
-        "only": "night"
+        "only": "night",
+        "short": ["Nocny wie. Nic nie powie.", "The night bus keeps secrets."]
       }
     ]
   ],
@@ -4979,19 +5019,23 @@
   "office": [
     [
       "Mamy KPI na Q4. Q4 jest w poniedziałek. Dziś jest wtorek.",
-      "We've got KPIs for Q4. Q4 starts Monday. Today is Tuesday."
+      "We've got KPIs for Q4. Q4 starts Monday. Today is Tuesday.",
+      {"short": ["Q4 w poniedziałek. Był.", "Q4 was Monday. Was."]}
     ],
     [
       "Ten OKR miał być ambitny. Jest tylko ambitnie nieosiągalny.",
-      "That OKR was meant to be ambitious. It's just ambitiously unreachable."
+      "That OKR was meant to be ambitious. It's just ambitiously unreachable.",
+      {"short": ["Ambitny cel. Nieosiągalny.", "An ambitious goal. Ha."]}
     ],
     [
       "Wrócimy do tego, jak się „zcircle’ujemy”. Czyli nigdy.",
-      "We'll circle back to it. Meaning never."
+      "We'll circle back to it. Meaning never.",
+      {"short": ["Zrobimy sync. Nigdy.", "Let’s sync. Never."]}
     ],
     [
       "To spotkanie mogło być mailem. Ten mail mógł być ciszą.",
-      "This meeting could have been an email. That email could have been silence."
+      "This meeting could have been an email. That email could have been silence.",
+      {"short": ["Ten mail mógł być ciszą.", "That email could be quiet."]}
     ],
     [
       "Potrzebuję tego na wczoraj. A najlepiej na przedwczoraj.",
@@ -8225,16 +8269,24 @@
     ["No i kto to teraz zgłosi do administracji?", "So who's reporting this to the building office now?"],
     ["Skrót przez trawnik? Odważnie, kierowniku.", "A shortcut across the lawn? Bold, boss."]
   ],
+  "pavement": [
+    ["Słoiki też mają bilety?", "Did the jars pay fare?"],
+    ["Gołąb znów zajął stolik.", "A pigeon took my table."],
+    ["Pachnie? To idę po bułki.", "That smell? Time for rolls."],
+    ["Na skróty, czyli w korek.", "Shortcut? Into traffic."],
+    ["Ta dziura jest tu od 1982.", "That hole dates from 1982."],
+    ["Pachołki są tu zameldowane.", "These cones pay rent here."]
+  ],
   "taxi_rank": [
-    ["Taxi? Taxi? Do centrum?", "Taxi? Taxi? Into the centre?"],
-    ["Pięćdziesiąt złotych i jedziemy. Walizka w cenie.", "Fifty złoty and we're off. Suitcase included."],
-    ["Korporacja ma dyspozytorkę, ŁUBER ma apkę. Obie mówią: już jadę.", "We have dispatch. ŁUBER has an app. Both say: on my way."],
-    ["Aplikacja liczy minuty, ja liczę czerwone. Dziś wygrywam.", "The app counts minutes. I count red lights. I'm winning today."],
-    ["Duża walizka? Spokojnie, bagażnik też jest z Warszawy. Da radę.", "Big suitcase? The boot's from Warsaw too. It'll manage."],
-    ["Niedziela, słoiki jadą do domu. Kompot proszę trzymać pionowo.", "Sunday, the słoiki are heading home. Keep that jar upright."],
-    ["Słoiki na kolana. Pasy mamy na ludzi, na ogórki jeszcze nie.", "Jars on your lap. Seat belts for people, none for pickles yet."],
-    ["Na Centralnym zawsze się znajdziemy. Proszę iść za walizkami.", "We'll find each other at Centralna. Just follow the suitcases."],
-    ["Pociąg nadrobił dwie minuty? Proszę wsiadać, oddamy je w korku.", "Train made up two minutes? Hop in. We'll give them back in traffic."]
+    ["Taxi? Taxi? Do centrum?", "Taxi? Taxi? Into the centre?", {"short": ["Taxi? Przez całe centrum?", "Taxi? Through downtown?"]}],
+    ["Pięćdziesiąt złotych i jedziemy. Walizka w cenie.", "Fifty złoty and we're off. Suitcase included.", {"short": ["Walizka jedzie gratis.", "Suitcases ride free."]}],
+    ["Korporacja ma dyspozytorkę, ŁUBER ma apkę. Obie mówią: już jadę.", "We have dispatch. ŁUBER has an app. Both say: on my way.", {"short": ["Dyspozytorka: „Już jadę”.", "Dispatch says “On my way”."]}],
+    ["Aplikacja liczy minuty, ja liczę czerwone. Dziś wygrywam.", "The app counts minutes. I count red lights. I'm winning today.", {"short": ["Liczę czerwone. Wygrywam.", "Counting reds. I’m winning."]}],
+    ["Duża walizka? Spokojnie, bagażnik też jest z Warszawy. Da radę.", "Big suitcase? The boot's from Warsaw too. It'll manage.", {"short": ["Bagażnik też da radę.", "My boot can take it."]}],
+    ["Niedziela, słoiki jadą do domu. Kompot proszę trzymać pionowo.", "Sunday, the słoiki are heading home. Keep that jar upright.", {"short": ["Kompot proszę pionowo.", "Compote rides upright."]}],
+    ["Słoiki na kolana. Pasy mamy na ludzi, na ogórki jeszcze nie.", "Jars on your lap. Seat belts for people, none for pickles yet.", {"short": ["Nie mam pasów na ogórki.", "No seatbelts for pickles."]}],
+    ["Na Centralnym zawsze się znajdziemy. Proszę iść za walizkami.", "We'll find each other at Centralna. Just follow the suitcases.", {"short": ["Prosto za walizkami.", "Just follow the suitcases."]}],
+    ["Pociąg nadrobił dwie minuty? Proszę wsiadać, oddamy je w korku.", "Train made up two minutes? Hop in. We'll give them back in traffic.", {"short": ["Nadrobił? Oddamy w korku.", "Train early? Meet traffic."]}]
   ],
   "parked_push": [
     ["Pół godziny szukałem tego miejsca!", "I spent half an hour finding that spot!"],

@@ -1128,6 +1128,19 @@ class Driver:
 	var lean := 0.0
 	var lean_yaw := 0.0
 
+	## Bind the identity as well as the height so recycling the driver releases
+	## its old caption, even when the next car gets the same slot and kind.
+	func speech_anchor(height: float) -> Callable:
+		return _speech_mouth.bind(generation, slot, kind, height)
+
+	func _speech_mouth(birth: int, row_slot: int, vehicle_kind: int, height: float) -> Vector3:
+		return pos + Vector3.UP * height if active and generation == birth and slot == row_slot and kind == vehicle_kind else Vector3.INF
+
+	## The next glance is shorter when this voice is moving towards the player.
+	func street_velocity() -> Vector3:
+		var basis := Basis(Vector3.UP, yaw)
+		return -basis.z * (v - back_v) + basis.x * off_v
+
 
 signal bumped_driver(d: Driver)
 ## F 2026-12-20: the player's car threw a bike's rider at `at`, meeting it at `closing` m/s; `keep`

@@ -16,6 +16,9 @@ const Main := preload("res://scripts/main.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Hud := preload("res://scripts/hud.gd")
+const Bubbles := preload("res://scripts/bubbles.gd")
+const TargetRoute := preload("res://scripts/target_route.gd")
+const Messages := preload("res://scripts/messages.gd")
 const EyeView := preload("res://scripts/eye_view.gd")
 const ViewSteady := preload("res://scripts/view_steady.gd")
 const GpuQuirks := preload("res://scripts/gpu_quirks.gd")
@@ -1555,7 +1558,90 @@ func _street_views() -> void:
 	_clean_hole()
 	_clear_row()
 	await _no_stop(cam, sun, car)
+	await _street_speakers(world, eyes, cam, sun, car)
 	world.free()
+
+
+## A camera projection is necessary but insufficient: the speaker also has
+## to be ahead of the car, visible through the lens and still the same source.
+func _street_speakers(world: SubViewport, eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car: Car) -> void:
+	var hud := Hud.new()
+	world.add_child(hud)
+	hud.messages.driven = Messages.NEW_PLAYER_S
+	var b := Bubbles.new()
+	b.pt = hud.pt
+	b.project = func(p: Vector3) -> Vector2: return eyes.spot(cam, p)
+	hud.add_speech(b)
+	b.set_process(false)
+	var route := TargetRoute.new(hud, null, func() -> Vector3: return car.global_position, b.project, cam, eyes)
+	world.add_child(route)
+	var origin := car.global_position
+	car.forward_speed = 0.0
+	var ahead := origin + Vector3(11.0, 2.0, -21.0)
+	var rear := origin + Vector3(8.0, 2.0, 16.0)
+	var high_horizon := INF
+	var post := ShaderMaterial.new()
+	post.shader = load("res://shaders/post.gdshader")
+	for mode: int in [FollowCamera.VIEW_HIGH, FollowCamera.VIEW_CABIN]:
+		eyes.place(cam, sun, car, mode, 0.0, Tiers.MEDIUM, 1.0)
+		eyes.finish_frame(post)
+		cam.force_update_transform()
+		hud.set_street_zoom(eyes.on, eyes.boar_visible(), eyes.inside(), eyes.street())
+		route._y_prev = origin.y
+		route._to_hud(Vector2(origin.x, origin.z), Vector2.INF, 0.0)
+		if mode == FollowCamera.VIEW_HIGH:
+			_expect(hud.street_car_clear().has_area(), "Behind needs the projected roof and car with no route")
+			var road := hud.street_road()
+			if not road.is_empty():
+				high_horizon = road[0].y
+		_expect(not b.say_ambient(rear, "", "Hej!"), "view %d spoke from behind the car" % mode)
+		_expect(not b.say_ambient(origin + Vector3(33.0, 2.0, -4.0), "", "Hej!"), "view %d spoke from outside the viewport" % mode)
+		_expect(not b.say_ambient(origin + Vector3(7.0, 8.0, -15.0), "", "Hej!"), "view %d spoke from a flyover" % mode)
+		var anchor := Node3D.new()
+		world.add_child(anchor)
+		anchor.global_position = ahead - Vector3.UP * 2.6
+		b.chatter.clock += 30.0
+		var spoken := b.say_ambient(anchor, "", "Hej!", "Hey!")
+		_expect(spoken and not b.layout().is_empty(), "view %d refused a visible speaker (admitted %s, at %s, horizon %s, dash %s)" % [
+				mode, spoken, hud.street_speaker_screen(ahead),
+				cam.unproject_position(cam.get_camera_transform().origin + Vector3.FORWARD * 1000.0),
+				hud._street_dash_y()])
+		anchor.free()
+		b._frame(0.0)
+		_expect(b.count() == 0, "view %d kept a freed speaker" % mode)
+		eyes.release(cam, sun)
+	eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, Tiers.MEDIUM, 5.0, _decks(world, 5.5))
+	cam.force_update_transform()
+	hud.set_street_zoom(true, false, false, true)
+	route._to_hud(Vector2(origin.x, origin.z), Vector2.INF, 0.0)
+	var lowered := hud.street_road()
+	_expect(not lowered.is_empty() and high_horizon < INF and absf(lowered[0].y - high_horizon) > 1.0,
+			"Behind corridor horizon did not follow the lens under a deck")
+	eyes.release(cam, sun)
+	eyes.place(cam, sun, car, FollowCamera.VIEW_CABIN, 0.0, Tiers.MEDIUM, 1.0)
+	eyes.finish_frame(post)
+	cam.force_update_transform()
+	hud.set_street_zoom(true, false, true, true)
+	route._to_hud(Vector2(origin.x, origin.z), Vector2.INF, 0.0)
+	var occluder := Node3D.new()
+	world.add_child(occluder)
+	_wall(occluder, (cam.position.x + ahead.x) * 0.5, (cam.position.z + ahead.z) * 0.5, 7.0)
+	await physics_frame
+	await physics_frame
+	b.chatter.clock += 30.0
+	_expect(not b.say_ambient(ahead, "", "Hej!", "Hey!"), "a wall hid the speaker but not the bubble")
+	occluder.free()
+	await physics_frame
+	await physics_frame
+	_expect(b.say_ambient(ahead, "", "Hej!", "Hey!"), "occlusion spent the speaker's cooldown")
+	eyes.release(cam, sun)
+	hud.set_street_zoom(false)
+	b._frame(0.0)
+	_expect(b.count() == 0, "street bubble survived the cut to Classic")
+	b.chatter.clock += 30.0
+	_expect(b.say_ambient(rear, "", "Hej!", "Hey!") and not b._bubbles[0].has("paper"), "Classic lost its old rear-speaker treatment")
+	route.free()
+	hud.free()
 
 
 ## Use the fast Mjata lens to project a dashboard point and the road beside the bonnet.
