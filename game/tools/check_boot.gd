@@ -107,6 +107,20 @@ func _title_header() -> void:
 						and language == Rect2(size.x - 648.0 - Title.SIDE_MARGIN * title._pt, 30.0, 648.0, 132.0), "19.5:9 keeps the iPhone header geometry")
 			_expect(language.end.x <= size.x - Title.SIDE_MARGIN * title._pt + 0.5, "%s the languages touch the side of the screen" % size)
 		title.free()
+	# A later start, in boot.gd's order (the first phase, then into the tree): the picture up is the
+	# first tip's after the shuffle, and starts differ.
+	var opened := {}
+	for i in 24:
+		var later := Title.new()
+		var st := Settings.new()
+		st.load_bar = {"scripts": 1000}
+		later.plan_settings = st
+		later.phase("scripts")
+		vp.add_child(later)
+		_expect(later.picture == str((later.tips[0] as Dictionary).get("img", "")), "a later start shows the first tip's picture (%s)" % later.picture)
+		opened[later.picture] = true
+		later.free()
+	_expect(opened.size() > 1, "later starts open on different pictures (%s)" % [opened.keys()])
 	_expect(Title.SIDE_MARGIN == load("res://scripts/screen_points.gd").MENU_MARGIN, "the title's side margin is the menus' (MENU_MARGIN)")
 	vp.free()
 
