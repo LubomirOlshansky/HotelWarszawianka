@@ -1,0 +1,5 @@
+Pixelify Sans, changed for Around Warsaw (the SIL Open Font License allows it; no reserved font name).
+
+31 December 2026: the glyph "five" redrawn. The original had the same rounded top left corner as the capital S,
+so 57 km/h read as S7. Now its top bar runs the full width and its left corner is square, on the font's own
+pixel grid and with the same bold weight steps. Its width and every other glyph are the original's.
