@@ -188,6 +188,8 @@ static func _add(g: LaneGraph, e: int, lane: int, s: float, eta: float, travel: 
 	if not g.in_play(g.point_at(e, s - req.before)) or not g.in_play(g.point_at(e, s + req.span)):
 		return
 	lane = g.e_lanes[e] - 1 if req.side == Side.RIGHT else 0 if req.side == Side.LEFT else lane
+	if g.lane_closed(e, lane, s - req.before, s + req.span):
+		return
 	var point := g.point_at(e, s, g.lane_offset(e, lane))
 	if travel.distance_squared_to(point) > req.route_distance * req.route_distance:
 		return
