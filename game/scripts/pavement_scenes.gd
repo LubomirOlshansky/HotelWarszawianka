@@ -23,7 +23,7 @@ extends RefCounted
 ##
 ## Roboty drogowe ("dig"): a small digger behind a sand heap, loose water barriers, and a crew on break.
 ## The bucket jerks up with a find and every supervisor has a different opinion. The digger is solid.
-## Studzienki ("manhole"): two helmeted workers pop out in turn, lids overhead, then bicker across the gap.
+## Studzienki ("manhole"): two helmeted workers pop out in turn, wearing the lids like hats, then bicker across the gap.
 ## The scooter, the lizak, the clamp, the dog, the bag, the stalls and the digger are stage_props.gd's.
 ##
 ## The room: a strip STRIP m deep along the kerb and ALONG m to either side, off every mapped footway (their
@@ -207,7 +207,7 @@ const BARRIER_YAWS: Array[float] = [-0.11, 0.0, 0.11]
 const LEANING_BOARD_AT := Vector2(-2.71, 0.32)
 const LEANING_BOARD_FOOT := Vector3(0.29, 0.13, 0.45)
 const MANHOLES: Array[Vector2] = [Vector2(-1.25, 1.06), Vector2(1.25, 1.06)]
-const CONES: Array[Vector2] = [Vector2(-1.89, 0.26), Vector2(-0.78, 0.28), Vector2(0.78, 0.28), Vector2(1.89, 0.26)]
+const CONES: Array[Vector2] = [Vector2(-1.89, 0.26), Vector2(-0.64, 0.28), Vector2(0.64, 0.28), Vector2(1.89, 0.26)]
 const CONE := Vector3(0.42, 0.65, 0.42)
 const MANHOLE_POP := 0.63
 const MANHOLE_TOGETHER := MANHOLE_POP * 3.0 + 0.86
@@ -217,6 +217,8 @@ const MANHOLE_DOWN := -1.59
 ## a thin line, and the crew looked sunk into the slabs.
 const MANHOLE_RADIUS := 0.588
 const MANHOLE_RING := 0.2
+## The lid's way up from the ring to the top of the risen helmet.
+const MANHOLE_HAT := 1.15
 const WORKS_TICK := 1.0 / 30.0
 const HARD_HATS := [Color("#ffce23"), Color("#ff6b20"), Color("#fff1d5")]
 const VESTS := [Color("#ff861c"), Color("#def13c")]
@@ -984,12 +986,13 @@ func _play_manhole(watched: bool) -> void:
 		_done()
 		_sound("clank")
 	var yaw := _face(-_out())
+	var loot_bob := 0.0
 	for i in MANHOLES.size():
 		var at := _spot(MANHOLES[i])
 		at.y = _hole_levels[i]
 		var up := 0.0
-		var raises_arms := false
 		var face := yaw
+		var bob := 0.0
 		if beat == Beat.WAIT and i == 0:
 			var peep := fposmod(_t + 0.65, 2.6)
 			up = 0.21 * (smoothstep(0.0, 0.2, peep) - smoothstep(0.39, 0.58, peep))
@@ -999,25 +1002,24 @@ func _play_manhole(watched: bool) -> void:
 				up = maxf(up, smoothstep(0.0, 0.22, t) - smoothstep(0.51, 0.84, t))
 			up = maxf(up, smoothstep(MANHOLE_TOGETHER, MANHOLE_TOGETHER + 0.36, _t))
 			face += 0.85 * sin(_t * 8.0 + i)
-			raises_arms = up > 0.30
 		elif beat == Beat.AFTER:
 			up = 1.0
 			face = _face(_way if i == 0 else -_way) + 0.28 * sin(_t * 5.0)
-			raises_arms = fposmod(_t + i * 0.48, 0.96) < 0.44
+			bob = 0.07 * absf(sin(_t * 6.5 + i * 1.6))
 		var slot := i * 4
 		_round_prop(slot, at, yaw, Vector3(1.2, 1.29, 1.2), Color("#cbc4b4"))
 		_round_prop(slot + 1, at + Vector3.UP * (MANHOLE_RING - 0.03), yaw, Vector3(0.8, 0.3, 0.8), Color("#222129"))
-		var lid := at + Vector3.UP * (MANHOLE_RING + 0.05 + up * 1.09)
-		var tilt := 0.2 * up
-		lid += Vector3(-sin(face), 0.0, -cos(face)) * 0.08 * up
+		var lid := at + Vector3.UP * (MANHOLE_RING + 0.05 + up * MANHOLE_HAT)
+		var tilt := 0.1 * up  # worn like a hat: the arms-up pose throws the legs out through the ring
 		if beat == Beat.AFTER:
 			# Leans on the ring's kerb side, where the driver sees it.
 			lid = at - Vector3(_out().x, 0.0, _out().y) * 0.7 + Vector3.UP * 0.38
 			tilt = -1.15
 		_round_prop(slot + 2, lid, yaw if beat == Beat.AFTER else face, Vector3(0.84, 0.34, 0.84), Color("#848b95"), tilt)
 		_where[i] = at
+		loot_bob = bob
 		if up > 0.01:
-			_work_figure(i, at + Vector3.UP * (MANHOLE_DOWN + MANHOLE_RISE * up), face, 0.0, raises_arms, slot + 3)
+			_work_figure(i, at + Vector3.UP * (MANHOLE_DOWN + MANHOLE_RISE * up + bob), face, 0.0, false, slot + 3)
 			_where[i] = at
 		else:
 			walkers.clear_scene(i)
@@ -1026,7 +1028,7 @@ func _play_manhole(watched: bool) -> void:
 		if watched:
 			_reveal_find()
 		if _shown_loot:
-			var at := _where[1] + Vector3.UP * (MANHOLE_RING + 1.06)
+			var at := _where[1] + Vector3.UP * (MANHOLE_RING + 1.06) + Vector3.UP * loot_bob
 			_draw_find(15, at, yaw)
 	props.send()
 

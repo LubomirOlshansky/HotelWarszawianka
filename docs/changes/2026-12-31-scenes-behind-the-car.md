@@ -11,6 +11,7 @@
 - fixed: check_city_life counted 6,000 empty frames as its wait for the path index, so a quick machine failed it
 - fixed: riders, couriers, runners and scooters could be created or removed in the middle of the picture (city_life.gd `_keep`)
 - fixed: the crew in the manholes looked sunk into the pavement from behind the car; each opening now has a pale concrete ring
+- fixed: a manhole worker's leg went through the concrete ring into a cone (the arms-up pose is a leap); the crew wears the lids like hats now
 - fixed: the night column of scooters closed up into one lump from behind the car; four or five ride 8 m apart now
 - fixed: the boar family vanished at the far kerb and its piglets ran through each other; they trot in pairs and run off along the pavement now (guards in check_road_life)
 - fixed: the boar family walked through a tree by the kerb; no crossing starts or ends under a tree, and the run along the pavement swings round trunks (guard in check_road_life)
