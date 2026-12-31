@@ -431,6 +431,41 @@ static func _drum(st: SurfaceTool, r: float, y0: float, y1: float, n: int, glass
 					rp + Vector3(0, y + 0.03, 0), out, rim)
 
 
+## Warsaw's street bin (F 2026-12-31: the old plain dark box did not read as a bin; the city's own steel type,
+## from ZTM's order and street photos of Śródmieście): a pale steel box hung between two dark legs, a dark roof
+## over it and an open slot under the roof, the same from both sides. x along its width.
+static func litter_bin() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var steel := Color("#a3a9ab")
+	var iron := Color("#484c52")  # RAL 7024
+	var hole := Color("#17191b")
+	for side: float in [-1.0, 1.0]:
+		_box(st, Vector3(0.255 * side, 0.5, 0), Vector3(0.05, 1.0, 0.12), iron)
+	_box(st, Vector3(0, 0.46, 0), Vector3(0.46, 0.62, 0.34), steel)
+	_box(st, Vector3(0, 0.79, 0), Vector3(0.46, 0.04, 0.36), iron)  # the rim the bag hangs from
+	_box(st, Vector3(0, 0.9, 0), Vector3(0.46, 0.18, 0.2), hole)
+	# The roof: two slopes and their ends.
+	var low := 0.98
+	var high := 1.08
+	for z: float in [-1.0, 1.0]:
+		var a := Vector3(-0.3 * z, low, 0.23 * z)
+		var b := Vector3(0.3 * z, low, 0.23 * z)
+		var c := Vector3(0.3 * z, high, 0)
+		var d := Vector3(-0.3 * z, high, 0)
+		_quad(st, a, b, c, d, Vector3(0, 0.23, 0.1 * z).normalized(), iron)
+		var e := Vector3(0.3 * z, low, -0.23 * z)
+		_quad(st, b, e, c, c, Vector3(z, 0, 0), iron)
+	_quad(st, Vector3(-0.3, low, -0.23), Vector3(0.3, low, -0.23), Vector3(0.3, low, 0.23), Vector3(-0.3, low, 0.23), Vector3.DOWN, iron)
+	# The white pictogram plate, on both sides.
+	for z: float in [-1.0, 1.0]:
+		var p := Vector3(0, 0.6, 0.173 * z)
+		var u := Vector3(0.065 * z, 0, 0)
+		var v := Vector3(0, 0.065, 0)
+		_quad(st, p - u - v, p + u - v, p + u + v, p - u + v, Vector3(0, 0, z), Color("#eef0ec"))
+	return st.commit()
+
+
 ## Marks the lamp head's vertices (its colour) with UV.x = 1, so fixture.gdshader
 ## knows what glows.
 static func _mark_head(mesh: ArrayMesh) -> ArrayMesh:

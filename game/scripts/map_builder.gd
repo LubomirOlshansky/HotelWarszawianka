@@ -15974,11 +15974,7 @@ func _make_shared() -> void:
 	_box(chopin, Vector3(0, 0.8, 0.22), Vector3(1.8, 0.4, 0.1), granite)
 	_box(chopin, Vector3(0.82, 0.64, -0.1), Vector3(0.14, 0.04, 0.14), Color("#c4c8cc"))
 	_shared["bench_chopin"] = chopin.commit()
-	var bin := SurfaceTool.new()
-	bin.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_box(bin, Vector3(0, 0.45, 0), Vector3(0.45, 0.9, 0.45), Color("#3e5a44"))
-	_box(bin, Vector3(0, 0.92, 0), Vector3(0.5, 0.06, 0.5), Color("#2c2e30"))
-	_shared["bin"] = bin.commit()
+	_shared["bin"] = FurnitureModels.litter_bin()
 	var rack := SurfaceTool.new()
 	rack.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for z in [-0.9, -0.3, 0.3, 0.9]:

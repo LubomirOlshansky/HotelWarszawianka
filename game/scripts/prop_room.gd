@@ -13,12 +13,13 @@ const STEP := 2.4
 const RINGS: Array[float] = [0.3, 0.6, 0.9, 1.2, 1.6, 2.0, STEP]
 ## A step must end this far clear of everything, so that the two don't touch.
 const GAP := 0.12
-## A bin right at a bench's end still looks stuck in it from behind the car, so it takes this much air where it can.
-const AIR := {&"bin": 0.3}
+## Pieces this near still look stuck in each other from behind the car (two reviewers took a bin 0.3 m behind a
+## bench for one in it), so these take that much air where there is room.
+const AIR := {&"bin": 0.55, &"bench": 0.3}
 ## Pieces that only touch are not in each other.
 const TOUCH := 0.03
 ## Half sizes as drawn (map_builder.gd `_make_shared`): x along the piece's own axis, y across.
-const HALF := {&"bench": Vector2(0.9, 0.27), &"rack": Vector2(0.36, 0.95), &"bin": Vector2(0.25, 0.25),
+const HALF := {&"bench": Vector2(0.9, 0.27), &"rack": Vector2(0.36, 0.95), &"bin": Vector2(0.3, 0.23),
 		&"car": Vector2(0.9, 2.1), &"column": Vector2(0.66, 0.66), &"shelter": Vector2(2.15, 0.95)}
 ## Half the thickness of what is drawn along a map line of this kind.
 const THICK := {"hedge": 0.56, "wall": 0.25, "citywall": 0.5}

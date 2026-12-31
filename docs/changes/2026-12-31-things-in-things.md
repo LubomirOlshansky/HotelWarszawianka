@@ -1,6 +1,7 @@
-- Benches, bins, bike racks, bollards, lamps and trees no longer stand in each other, in fences or in the road.
+- Benches, bins, bike racks, bollards, lamps and trees no longer stand in each other, in fences or in the road, and the street bins look like Warsaw's own: a steel box on two legs with a small roof.
 
 ## Backlog
+- fixed: the city's litter bin was a plain dark box (F: "і яо смітники давкі"); one new model for the city, a round slatted one on Nowy Świat
 - fixed: a bin through a bench (Świętokrzyska), bins and a bench in the tram stop's fence (al. Solidarności)
 - fixed: a tree growing out of the metro stairs and a post in the lane at Ratusz, short railings left on the tram island there
 - fixed: lamp posts coming out of tree crowns, conifers sticking out of broad crowns, trunks in fences
