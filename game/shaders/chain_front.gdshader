@@ -79,7 +79,7 @@ void fragment() {
 	// Nothing glows inside the ghost (building.gdshader's rule): the pixels it keeps stay unlit.
 	float lit = lights_on * (1.0 - step(0.01, fade));
 #ifdef BLOCKS_FRONT
-	ALBEDO = tint * block_light(n) + glow * lit;
+	ALBEDO = tint * block_light(n, BLOCK_LOOK(0.14, 0.20)) + glow * lit;
 #else
 	ALBEDO = tint * cloud_shade(world_pos.xz, TIME, clouds, daylight, rain);
 	ROUGHNESS = 0.7;

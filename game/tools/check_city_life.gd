@@ -41,6 +41,7 @@ const Norblin := preload("res://scripts/norblin_life.gd")
 const NorblinLane := preload("res://scripts/norblin_lane.gd")
 const Jarmark := preload("res://scripts/jarmark_life.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 const Governor := preload("res://scripts/governor.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Tiers := preload("res://scripts/tiers.gd")
@@ -447,6 +448,7 @@ class WalkerView extends Node3D:
 	var view_ahead := Vector2.RIGHT
 	var view_switch := false
 	var view_half := Vector2(30.0, 20.0)
+	var birth_front := 0.0
 	var player_pos := Vector3.ZERO
 	var player_vel := Vector3(12.0, 0.0, 0.0)
 	var player_on_road := true
@@ -456,6 +458,9 @@ class WalkerView extends Node3D:
 		if screen_override.is_valid():
 			return screen_override.call(p)
 		return absf(p.x - view_centre.x) <= 22.0 and absf(p.z - view_centre.y) <= 32.0
+
+	func birth_visible(p: Vector3, height: float) -> bool:
+		return on_screen(p, height)
 
 
 class WalkerProbe extends Pedestrians:
@@ -501,6 +506,61 @@ class WalkerProbe extends Pedestrians:
 		super._place_walker(n, i, s, off, pos, dir, speed)
 
 
+## A real street lens must protect both ordinary and group births, and both ways of trimming the pool.
+func _check_clear_walkers(people: WalkerProbe, camera: Camera3D, view: WalkerView) -> void:
+	var before := camera.global_transform
+	var projection := camera.projection
+	var was := Tiers.level
+	Tiers.level = Tiers.HIGH
+	var lens := Traffic.new()
+	lens.cam = camera
+	lens.street_view = true
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	camera.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 1.0, 153.0)).looking_at(Vector3(0.0, 1.0, 3.0), Vector3.UP)
+	lens._update_view()
+	people.traffic = lens
+	var centre := Vector2(10.0, 0.0)
+	var band := Vector2(30.0, 200.0)
+	var dice := people._rng.state
+	people._spawn_on(0, 100.0, centre, Vector2.RIGHT, Vector2.UP, band, false)
+	people._spawn_ahead(0, 100.0, 2, 0.0, centre, Vector2.RIGHT, Vector2.UP, band)
+	_expect(people.alive_count() == 0, "a walker was born 150 m down the clear High lens")
+	people._spawn_on(0, 100.0, centre, Vector2.RIGHT, Vector2.UP, band, true)
+	people._cull_far(Vector2(0.0, -80.0), Vector2.RIGHT, Vector2.UP, Vector2.ZERO)
+	people._trim(0, Vector2.ZERO, Vector2.UP, false)
+	_expect(people.alive_count() == 1 and people._rear_walker(Vector2(0.0, -60.0), Vector2.UP) == -1,
+			"a clear walker was culled, trimmed or selected for recycling")
+	camera.position.z -= 175.0
+	lens._update_view()
+	people._trim(0, Vector2.ZERO, Vector2.UP, false)
+	_expect(people.alive_count() == 0, "an off-screen walker could not be trimmed")
+	people._spawn_on(0, 100.0, centre, Vector2.RIGHT, Vector2.UP, band, false)
+	_expect(people.alive_count() == 1, "an off-screen walker could not spawn nearby")
+	if people._alive[0] == 1:
+		people._kill(0)
+	Tiers.level = Tiers.EXPERIMENTAL
+	lens.player_pos = Vector3(0.0, 0.0, 3.0)
+	camera.global_transform = Transform3D(Basis.IDENTITY, Vector3(-11.5, 6.5, 3.0)).looking_at(Vector3(10.0, 0.0, 3.0), Vector3.UP)
+	lens._update_view()
+	var half := lens.view_half + Vector2.ONE * Pedestrians.MARGIN
+	for attempt in 32:
+		people._try_spawn_ahead(lens.player_pos, Vector2.RIGHT * 10.0, Vector2.RIGHT,
+				lens.view_centre, lens.view_right, lens.view_ahead, half, 1)
+		if people.alive_count() > 0:
+			break
+	people._cull_far(lens.view_centre, lens.view_right, lens.view_ahead, half, lens.birth_front)
+	_expect(people.alive_count() == 1 and not lens.birth_visible(people._pos[0], 1.8),
+			"the forward pavement beyond the Max lens could not seed and retain an unseen walker")
+	if people._alive[0] == 1:
+		people._kill(0)
+	people._rng.state = dice
+	people.traffic = view
+	lens.free()
+	camera.projection = projection
+	camera.global_transform = before
+	Tiers.level = was
+
+
 func _check_walkers_ahead() -> void:
 	var car := Vector2(10.0, 20.0)
 	var axis := Vector2.DOWN
@@ -531,6 +591,7 @@ func _check_walkers_ahead() -> void:
 		{"k": "foot", "p": [-100, -7, 1200, -7], "w": 3.0},
 		{"k": "foot", "p": [-100, 0, 1200, 0], "w": 3.0, "dk": 0},
 	]})
+	_check_clear_walkers(people, camera, view)
 	var band := view.view_half + Vector2.ONE * Pedestrians.MARGIN
 	var pick := people._ahead_footway(Vector2(30.0, 0.0), Vector2.ZERO, Vector2.RIGHT, 0.0,
 			Vector2.ZERO, view.view_right, view.view_ahead, band)

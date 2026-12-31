@@ -19,6 +19,7 @@ extends SceneTree
 ## Add --street-props after --nosave to require both the sector split and a fresh prebuilt bake.
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const BlockCity := preload("res://scripts/block_city.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const MAP_PATH := "res://map/centrum.json"
@@ -36,6 +37,7 @@ var _bench_edge := Vector3.INF
 
 func _initialize() -> void:
 	var problems: Array[String] = []
+	_check_blocks_crown(problems)
 	var map := MapBuilder.new()
 	var kinds: Dictionary = MapBuilder.TreeKind
 	# 1. The table.
@@ -134,6 +136,28 @@ func _initialize() -> void:
 	if problems.is_empty():
 		print("check_trees: OK")
 	quit(0 if problems.is_empty() else 1)
+
+
+## A street camera can see the underside. Check the faces through their winding as well as their normals.
+func _check_blocks_crown(problems: Array[String]) -> void:
+	var crown := BlockCity.crown()
+	var vertices: PackedVector3Array = crown[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = crown[Mesh.ARRAY_NORMAL]
+	var indices: PackedInt32Array = crown[Mesh.ARRAY_INDEX]
+	var bottom := INF
+	for vertex in vertices:
+		bottom = minf(bottom, vertex.y)
+	var area := 0.0
+	for i in range(0, indices.size(), 3):
+		var a := vertices[indices[i]]
+		var b := vertices[indices[i + 1]]
+		var c := vertices[indices[i + 2]]
+		if is_equal_approx(a.y, bottom) and is_equal_approx(b.y, bottom) and is_equal_approx(c.y, bottom):
+			var face := (b - a).cross(c - a)
+			if face.y > 0.0 and normals[indices[i]].is_equal_approx(Vector3.DOWN):
+				area += face.y * 0.5
+	if indices.size() != 32 * 3 or not is_equal_approx(area, 25.0):
+		problems.append("Blocks crown needs its 5 × 5 m underside, facing down, within 32 triangles")
 
 
 ## Build or deserialize the real sector through the streamer, after the view and budget

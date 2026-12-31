@@ -926,7 +926,7 @@ func _process(dt: float) -> void:
 	var ahead: Vector2 = traffic.view_ahead
 	var half: Vector2 = traffic.view_half + Vector2.ONE * MARGIN
 	if not traffic.view_switch:
-		_cull_far(centre, right, ahead, half)
+		_cull_far(centre, right, ahead, half, traffic.birth_front)
 	# Advance existing walkers before placing births. Each birth writes its validated pose directly
 	# to this frame's buffer, even at a join where walking can change the offset and elevation.
 	# Births join the people index on their next frame (the cut look covers the gap).
@@ -1013,13 +1013,18 @@ func _target(busy: bool) -> int:
 	return limit if cam.size < 160.0 else int(limit * 0.5)
 
 
-func _cull_far(centre: Vector2, right: Vector2, ahead: Vector2, half: Vector2) -> void:
+func _cull_far(centre: Vector2, right: Vector2, ahead: Vector2, half: Vector2, clear_front := -INF) -> void:
+	var front := maxf(half.y, clear_front + AHEAD_SEARCH + 8.0) + 25.0
+	var back := -half.y - 25.0
+	var side := half.x + 25.0
 	for n in MAX:
 		if _alive[n] == 0:
 			continue
-		var q := Vector2(_pos[n].x, _pos[n].z) - centre
-		var far := absf(q.dot(right)) > half.x + 25.0 or absf(q.dot(ahead)) > half.y + 25.0
-		if far and _dive[n] <= 0.0 and _jump[n] <= 0.0 and not traffic.on_screen(_pos[n], 1.8):
+		var p := _pos[n]
+		var q := Vector2(p.x, p.z) - centre
+		var along := q.dot(ahead)
+		var far := absf(q.dot(right)) > side or along < back or along > front
+		if far and _dive[n] <= 0.0 and _jump[n] <= 0.0 and not traffic.birth_visible(p, 1.8):
 			_kill(n)
 
 
@@ -1031,7 +1036,7 @@ func _trim(target: int, car: Vector2, forward: Vector2, behind_only: bool) -> vo
 			continue
 		if behind_only and (Vector2(_pos[n].x, _pos[n].z) - car).dot(forward) >= 0.0:
 			continue
-		if not traffic.on_screen(_pos[n], 1.8):
+		if not traffic.birth_visible(_pos[n], 1.8):
 			_kill(n)
 
 
@@ -1042,7 +1047,7 @@ func _rear_walker(car: Vector2, forward: Vector2) -> int:
 		if _alive[n] == 0 or _dive[n] > 0.0 or _jump[n] > 0.0:
 			continue
 		var behind := (car - Vector2(_pos[n].x, _pos[n].z)).dot(forward)
-		if behind >= furthest and not traffic.on_screen(_pos[n], 1.8):
+		if behind >= furthest and not traffic.birth_visible(_pos[n], 1.8):
 			retire = n
 			furthest = behind
 	return retire
@@ -1195,6 +1200,11 @@ func _try_spawn_ahead(player: Vector3, vel: Vector2, forward: Vector2, centre: V
 	var local := origin - centre
 	var across := forward.dot(right)
 	var along := forward.dot(ahead)
+	## On a long straight, probe past the clear lens to find an unseen footway.
+	var clear_front: float = traffic.birth_front
+	if along > 0.0 and clear_front + 6.0 > edge.y:
+		edge.y = clear_front + 6.0
+		half.y = maxf(half.y, clear_front + AHEAD_SEARCH + 8.0)
 	var sx := (signf(across) * edge.x - local.dot(right)) / across if absf(across) > 0.001 else INF
 	var sy := (signf(along) * edge.y - local.dot(ahead)) / along if absf(along) > 0.001 else INF
 	var exit_dist := minf(sx, sy)
@@ -1251,7 +1261,7 @@ func _ahead_footway(p: Vector2, car: Vector2, forward: Vector2, level: float, ce
 				if score >= best_score or is_wet(i) or s < _lo[i] or s > _hi[i]:
 					continue
 				var at := Vector3(q.x, _height(i, s, q), q.y)
-				if Exposure.on_level(at, level) and not traffic.on_screen(at, 1.8):
+				if Exposure.on_level(at, level) and not traffic.birth_visible(at, 1.8):
 					best = Vector2(i, s)
 					best_score = score
 	return best
@@ -1274,7 +1284,7 @@ func _spawn_ahead(i: int, s: float, size: int, level: float, centre: Vector2, ri
 		var off := _rng.randf_range(-0.3, 0.3) * _width[i]
 		var q := _at(i, at_s, off)
 		var pos := Vector3(q.x, _height(i, at_s, q), q.y)
-		if not Exposure.on_level(pos, level) or traffic.on_screen(pos, 1.8) or not _in_spawn_band(q, centre, right, ahead, half):
+		if not Exposure.on_level(pos, level) or traffic.birth_visible(pos, 1.8) or not _in_spawn_band(q, centre, right, ahead, half):
 			return
 		for other: Vector3 in positions:
 			if pos.distance_squared_to(other) < SPAWN_CLEAR_SQ:
@@ -1326,7 +1336,7 @@ func _spawn_on(i: int, s: float, centre: Vector2, right: Vector2, ahead: Vector2
 	var off := _rng.randf_range(-0.3, 0.3) * _width[i]
 	var q := _at(i, s, off)
 	var pos := Vector3(q.x, _height(i, s, q), q.y)
-	if not anywhere and traffic.on_screen(pos, 1.8):
+	if not anywhere and traffic.birth_visible(pos, 1.8):
 		return
 	if not _in_spawn_band(q, centre, right, ahead, half) or not _spawn_clear(pos):
 		return
