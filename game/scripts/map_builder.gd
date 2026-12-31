@@ -16542,7 +16542,10 @@ func _build_street_furniture() -> void:
 	var bays: Array = data.get("parked_authored", [])
 	for i in range(0, bays.size() - 1, 2):
 		authored[Vector2(bays[i], bays[i + 1])] = true
-	list = data.get("parked", [])
+	list = (data.get("parked", []) as Array).duplicate()
+	var kerbside := street_seat_rows(_sector_rect.grow(6.0) if _in_sector else Rect2(), "street_cars")
+	for i in range(0, kerbside.size() - 2, 3):
+		list.append_array([kerbside[i], kerbside[i + 1], kerbside[i + 2], i % 97])
 	for i in range(0, list.size() - 3, 4):
 		var x := float(list[i])
 		var z := float(list[i + 1])
@@ -18473,10 +18476,10 @@ func _build_props() -> void:
 	_props(_shared["shelter"], _shared["fixture"], shelters, 4.0, none, false, glows, [], &"shelter")
 
 
-## The benches put on streets where OpenStreetMap has none (tools/bake_street_seats.py), [x, z, yaw] flat
+## The benches (or, with `file`, the parked cars) put on streets where the map has none (tools/bake_street_seats.py), [x, z, yaw] flat
 ## like the map's own; only those in `rect` when it has a size. Drawn with the map's, in the same MultiMesh.
-static func street_seat_rows(rect := Rect2()) -> Array:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/street_benches.json"))
+static func street_seat_rows(rect := Rect2(), file := "street_benches") -> Array:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % file))
 	var rows: Array = parsed["rows"] if parsed is Dictionary else []
 	if not rect.has_area():
 		return rows

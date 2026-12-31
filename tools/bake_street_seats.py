@@ -1,13 +1,16 @@
-"""Benches and bollards for pavements that stand empty: where a driven street has houses, a wide enough
-pavement and nothing on it, puts a bench by the kerb and short rows of bollards between the driveways.
+"""Parked cars, benches and bollards for pavements that stand empty: where a driven street has houses, a wide
+enough pavement and nothing on it, puts rows of cars along the kerb of side streets, a bench here and there and
+short rows of bollards between the driveways.
 
     python3 -I tools/bake_street_seats.py [--check]
 
-    --check   only tests the two files against the map (exit 1 when a row stands somewhere it must not)
+    --check   only tests the three files against the map (exit 1 when a row stands somewhere it must not)
 
-Reads game/map/centrum.json and game/data/street_details.json; writes game/data/street_benches.json and
-game/data/street_bollards.json: {"rows": [x, z, yaw, ...]} (a sitter faces local -Z, as in the map's own
+Reads game/map/centrum.json and game/data/street_details.json; writes game/data/street_cars.json, street_benches.json
+and street_bollards.json: {"rows": [x, z, yaw, ...]} (a sitter faces local -Z, as in the map's own
 `benches`). The map's benches are OpenStreetMap's and stand mostly in parks; these fill streets, 2026-12-31.
+The cars stand wholly on the pavement, so no lane gets narrower: real side streets are lined with them, the map had
+them on a seventh of their length. They keep 5 m off every other street and leave CAR_WALK to walk past.
 Nothing within 1.5 m of a mapped lamp, signal or tree, off crossings, kerb drops, driveways and stops.
 """
 import json
@@ -18,7 +21,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP = os.path.join(ROOT, "game/map/centrum.json")
 DETAILS = os.path.join(ROOT, "game/data/street_details.json")
-OUT = {"benches": os.path.join(ROOT, "game/data/street_benches.json"),
+OUT = {"cars": os.path.join(ROOT, "game/data/street_cars.json"),
+       "benches": os.path.join(ROOT, "game/data/street_benches.json"),
        "bollards": os.path.join(ROOT, "game/data/street_bollards.json")}
 MAIN = {"primary", "secondary", "tertiary"}
 SIDE = {"residential", "living_street", "unclassified"}
@@ -33,6 +37,11 @@ BENCH_WALK = 4.4           # a bench leaves over 2.5 m to walk past
 BOLLARD_WALK = 2.6
 BENCH_APART = 45.0
 RUN_APART = 70.0           # between two rows of bollards, on average
+CAR_IN = 1.15              # a parked car's middle behind the kerb (it is 1.8 m wide)
+CAR_WALK = 3.5             # a pavement this wide holds a car and leaves 1.4 m
+CAR_APART = 5.4
+CAR_FULL = 0.78            # share of the free places taken
+CAR_CORNER = 5.0           # m kept from the edge of every other street
 CLEAR = {"trees3d": (6, 1.5), "lamps": (2, 1.5), "signals": (3, 1.5), "benches": (3, 2.5), "bins": (3, 1.2),
          "bikes": (3, 2.5), "columns": (3, 2.0), "shelters": (3, 6.0), "parked": (4, 2.4), "tram_halts": (2, 10.0)}
 
@@ -130,6 +139,25 @@ def keep_out(m):
     return g
 
 
+def car_keep_out(m):
+    """What a parked car keeps clear of besides: the other streets' corners and the line people walk on."""
+    g = Grid()
+    for r in m["roads"]:
+        if r["k"] != "service":
+            g.line(r["p"], r["w"] / 2.0 + CAR_CORNER, "road " + str(r.get("name")))
+    for p in m["paths"]:
+        if p["k"] == "foot":
+            g.line(p["p"], 1.2, "walk")
+    return g
+
+
+def car_fits(keep, also, x, z, yaw, street, more=0.3):
+    """Whether a car's box (its middle, nose and tail) is clear; `street` is the one it stands on."""
+    fx, fz = math.sin(yaw), math.cos(yaw)
+    return all(keep.hit(x + fx * t, z + fz * t, more) is None and also.hit(x + fx * t, z + fz * t, 0.0, street) is None
+               for t in (-1.7, 0.0, 1.7))
+
+
 def edges(m):
     """The kerbs, and what a pavement ends at: a house, a lawn, a garden."""
     kerbs, ends, walls = Grid(), Grid(), Grid()
@@ -172,11 +200,48 @@ def lawns(m):
 
 
 def bake(m):
-    out = {"benches": [], "bollards": []}
+    out = {"cars": [], "benches": [], "bollards": []}
     keep = keep_out(m)
+    also = car_keep_out(m)
     kerbs, ends, walls = edges(m)
     green = lawns(m)
     placed, seats = Grid(), Grid()
+    for r in m["roads"]:
+        if r.get("bridge") or not (r["k"] in SIDE or r["k"] == "tertiary") or not r.get("name"):
+            continue
+        p = list(zip(r["p"][0::2], r["p"][1::2]))
+        for side in (-1.0, 1.0):
+            for a, b in zip(p, p[1:]):
+                n = math.hypot(b[0] - a[0], b[1] - a[1])
+                if n < 1.0:
+                    continue
+                tx, tz = (b[0] - a[0]) / n, (b[1] - a[1]) / n
+                ox, oz = -tz * side, tx * side
+                for i in range(int(n)):
+                    x, z = a[0] + tx * i, a[1] + tz * i
+                    kerb = kerbs.ray(x + ox, z + oz, ox, oz, KERB_MAX)
+                    if kerb is None:
+                        continue
+                    kx, kz = x + ox * (kerb + 1.0), z + oz * (kerb + 1.0)
+                    walk = ends.ray(kx + ox * 0.15, kz + oz * 0.15, ox, oz, 16.0)
+                    if walk is None or walk < CAR_WALK or walls.ray(kx, kz, ox, oz, 16.0) is None:
+                        continue
+                    cx, cz = kx + ox * CAR_IN, kz + oz * CAR_IN
+                    if placed.hit(cx, cz) is not None or any(
+                            inside(q, cx, cz) for q in green.get((int(cx // CELL), int(cz // CELL)), ())):
+                        continue
+                    # Mostly the way the traffic on this side goes, a few the other way.
+                    yaw = math.atan2(tx, tz) + (math.pi if (side < 0.0) != (noise(cx, cz, 5.0) < 0.15) else 0.0)
+                    if not car_fits(keep, also, cx, cz, yaw, "road " + r["name"]):
+                        continue
+                    placed.add((cx, cz), (cx, cz), CAR_APART, "car")  # an empty place counts as one too
+                    if noise(cx, cz, 4.0) < CAR_FULL:
+                        out["cars"] += [round(cx, 2), round(cz, 2), round(math.atan2(math.sin(yaw), math.cos(yaw)), 3)]
+    placed = Grid()
+    for i in range(0, len(out["cars"]), 3):
+        x, z, yaw = out["cars"][i:i + 3]
+        fx, fz = math.sin(yaw) * 2.1, math.cos(yaw) * 2.1
+        placed.add((x - fx, z - fz), (x + fx, z + fz), 1.5, "car")
     for r in m["roads"]:
         if r.get("bridge") or not (r["k"] in MAIN or r["k"] in SIDE) or not r.get("name"):
             continue
