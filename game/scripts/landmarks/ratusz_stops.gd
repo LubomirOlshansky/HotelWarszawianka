@@ -52,7 +52,7 @@ func _find_ratusz_stops() -> void:
 			prop_free.append([poly, box])
 			platform_railings[poly[0]] = true
 			# The height scan took the old canopies' ribs for a row of 4 m trees (one even in the metro's stairwell).
-			for clear: PackedVector2Array in Geometry2D.offset_polygon(poly, 1.0):
+			for clear: PackedVector2Array in Geometry2D.offset_polygon(poly, 2.0):
 				tree_free.append([clear, 0.0, _box_of([clear])])
 	if platforms.is_empty():
 		return

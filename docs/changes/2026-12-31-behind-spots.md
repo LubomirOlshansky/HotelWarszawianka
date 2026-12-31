@@ -11,6 +11,7 @@
 - fixed: platforms, a bus stop, a railing and a shelter drawn across Słomińskiego under the Andersa viaduct
 - fixed: platforms whose outline touches a metro stairwell sank to the stairwell's floor
 - fixed: Bar a Boo had no model and the Ratusz-Arsenał shelters were flat
+- fixed: seven activities (Leżak round-up, Plac Zamkowy life, old tram, napkin, tape, campus cart, drift stadium) load as they are made, so the start needs 796 MB of its 800 (TD-55)
 - fixed: trees stood on the Ratusz-Arsenał platforms, one of them in the metro stairwell
 - found: short wing walls between rail cover pieces also at the Andersa viaduct's south landing (-1917, -2651) and the Jana Pawła II viaduct (-2922, -2654)
 - fixed: 44 street stops with a flat slab on a sloping street lay up to 1.2 m under the pavement at one end (Centrum, Trasa W-Z, Muzeum Narodowe and others)
