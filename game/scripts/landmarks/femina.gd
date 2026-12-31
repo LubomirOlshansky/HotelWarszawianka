@@ -49,7 +49,6 @@ func _find_femina_corner() -> void:
 			return
 		parts.append(by_position[key])
 	_add_site("femina_corner", parts)
-	sites[-1]["quiet"] = true
 
 
 ## The adjoining map pieces include wall skins and their backing. Join their plans before lofting

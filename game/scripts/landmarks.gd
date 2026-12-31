@@ -201,6 +201,9 @@ const TOWERS := [
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
 const INFO := {
+	"femina_corner": ["Kino Femina",
+			"Kino od lat zamknięte, za to reklama na ścianie gra dalej.",
+			"The cinema closed years ago. The advert on the wall still plays."],
 	"bar_a_boo": ["Bar a Buu",
 			"Szklana muszla na placu Europejskim. W środku turkus, na zewnątrz stolik.",
 			"A glass shell on Plac Europejski. Turquoise inside, a table outside."],

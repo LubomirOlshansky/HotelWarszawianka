@@ -1,1 +1,0 @@
-- The Femina corner has new billboards, including a lit coral Kebabulo advert on Solidarności and a skewer against a yellow sun on Jana Pawła II.
