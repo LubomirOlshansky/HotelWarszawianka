@@ -1975,13 +1975,15 @@ static func add_ball_top_bollard(st: SurfaceTool, xf: Transform3D, variant := ""
 ## and on the Royal Route, the name in white capitals, a red strip along the foot) on a grey pole at
 ## a crossing. `along` is the street the plate runs along (its faces look at -z and +z), `across`
 ## the side street's, a plate lower down turned a quarter: a driver on `along` reads `across` face
-## on. Sized to be read from the camera behind the car. Both faces carry the name.
-static func add_street_plates(st: SurfaceTool, xf: Transform3D, along: String, across: String) -> void:
+## on. Sized to be read from the camera behind the car. Both faces carry the name; without `letters`
+## (the Low level, whose picture breaks them into noise) the plate is the colours alone.
+static func add_street_plates(st: SurfaceTool, xf: Transform3D, along: String, across: String,
+		letters := true) -> void:
 	_xbox(st, xf, Vector3(0, 2.05, 0), Vector3(0.08, 4.1, 0.08), Color("#8d939a"))
-	_street_plate(st, xf, Vector3(0, 3.8, 0), along)
+	_street_plate(st, xf, Vector3(0, 3.8, 0), along, letters)
 	if across != "":
 		var turned := Transform3D(xf.basis * Basis(Vector3.UP, PI * 0.5), xf.origin)
-		_street_plate(st, turned, Vector3(0, 3.0, 0), across)
+		_street_plate(st, turned, Vector3(0, 3.0, 0), across, letters)
 
 
 ## A plate is this tall, its red strip this much of it; a letter's pixel is this high and, the
@@ -2001,7 +2003,8 @@ const PLATE_BROWN_STREETS: Array[String] = ["KRAKOWSKIE PRZEDMIEŚCIE", "NOWY Ś
 
 ## One plate at `centre` (local to `xf`), its faces looking at -z and +z. The name may come as the
 ## map writes it: it is drawn in capitals, the only letters the font has.
-static func _street_plate(st: SurfaceTool, xf: Transform3D, centre: Vector3, name: String) -> void:
+static func _street_plate(st: SurfaceTool, xf: Transform3D, centre: Vector3, name: String,
+		lettered := true) -> void:
 	var text := name.to_upper()
 	var letters := PixelFont.width(text) * PLATE_PX_WIDE
 	var w := letters + 0.3
@@ -2010,6 +2013,8 @@ static func _street_plate(st: SurfaceTool, xf: Transform3D, centre: Vector3, nam
 	# The navy above and the red strip under it, edge to edge: no face of one lies on the other's.
 	_xbox(st, xf, Vector3(centre.x, foot + (PLATE_HIGH + PLATE_STRIP) * 0.5, centre.z), Vector3(w, PLATE_HIGH - PLATE_STRIP, PLATE_DEEP), ground)
 	_xbox(st, xf, Vector3(centre.x, foot + PLATE_STRIP * 0.5, centre.z), Vector3(w, PLATE_STRIP, PLATE_DEEP), Color("#c8282a"))
+	if not lettered:
+		return
 	var b := xf.basis.orthonormalized()
 	var top := centre.y + PLATE_HIGH * 0.5
 	for side in [-1.0, 1.0]:

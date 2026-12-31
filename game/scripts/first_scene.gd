@@ -9,6 +9,7 @@ extends "res://scripts/place.gd"
 ## kiosk and the stall stop the car; the rest are drive-through like the map's benches.
 
 const Props := preload("res://scripts/props.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const Models := preload("res://scripts/models.gd")
 
 ## Marszałkowska's frame here: `s` metres north along the street from FRAME_O, `t` metres east
@@ -153,7 +154,8 @@ func build() -> void:
 				Props.add_ad_column(st, xf, Color(item[3]))
 			"plates":
 				var names: PackedStringArray = String(item[3]).split("|")
-				Props.add_street_plates(st, xf, names[0], names[1] if names.size() > 1 else "")
+				Props.add_street_plates(st, xf, names[0], names[1] if names.size() > 1 else "",
+						Tiers.level > Tiers.LOW)
 			"shelter":
 				Props.add_tram_shelter(st, xf)
 			"stop":

@@ -8,8 +8,8 @@ across a junction). Without --write it prints the rows.
 
 Each junction of JUNCTIONS takes two poles, one for each way the main street is driven: on the
 near right corner, out past every carriageway of both streets, off the tram track and the cycle
-way, clear of houses, lamps and signals, and where the fewest tree crowns stand between it and
-the driver.
+way, clear of houses, lamps, signals and tree crowns (the plates reach 2 m from the pole), and where
+the fewest crowns stand between it and the driver.
 """
 import json
 import math
@@ -61,6 +61,7 @@ SHOWN = {
 	"Tadeusza Czackiego": "Czackiego",
 	"Raoula Wallenberga": "Wallenberga",
 }
+CLEAR = 2.2  # a pole this far from walls, trunks, lamps and signals: its plates reach that far
 NEAR = 120.0  # how far from the rough point a junction may be
 
 
@@ -123,6 +124,11 @@ class Map:
 				self.houses.append((min(xs), min(zs), max(xs), max(zs), q))
 		t = data.get("trees3d", [])
 		self.trees = [(t[i], t[i + 1], t[i + 4]) for i in range(0, len(t) - 5, 6)]
+		# The places' own trees, rows of [x, z, ..., ..., crown radius] or bare [x, z].
+		for key, value in data.items():
+			if "_trees" in key and isinstance(value, list):
+				self.trees += [(v[0], v[1], v[4] if len(v) > 4 else 2.5) for v in value
+						if isinstance(v, list) and len(v) >= 2]
 		self.posts = [q for key in ("lamps", "signals") for q in pairs(data.get(key, []))]
 
 	def junction(self, main, side, x, z):
@@ -175,11 +181,13 @@ class Map:
 			before = (p[0] - hx * 14.0, p[1] - hz * 14.0)
 			if any(cross(p, east, a, b) for a, b in mains) or any(cross(p, before, a, b) for a, b in sides):
 				continue
-			if any(h[0] - 1.2 < p[0] < h[2] + 1.2 and h[1] - 1.2 < p[1] < h[3] + 1.2
-					and (inside(p, h[4]) or min(seg_dist(p, h[4][i - 1], h[4][i]) for i in range(len(h[4]))) < 1.2)
+			if any(h[0] - CLEAR < p[0] < h[2] + CLEAR and h[1] - CLEAR < p[1] < h[3] + CLEAR
+					and (inside(p, h[4]) or min(seg_dist(p, h[4][i - 1], h[4][i]) for i in range(len(h[4]))) < CLEAR)
 					for h in houses):
 				continue
-			if any(math.dist(p, q) < 1.2 for q in posts) or any(math.dist(p, q) < 12.0 for q in placed):
+			if any(math.dist(p, t[:2]) < max(CLEAR, t[2] + 1.0) for t in trees):
+				continue
+			if any(math.dist(p, q) < CLEAR for q in posts) or any(math.dist(p, q) < 12.0 for q in placed):
 				continue
 			# the crowns between the driver, 28 m short of the pole in the right-hand lane, and it
 			eye = (p[0] - hx * 28.0 - rx * min(right, 6.0), p[1] - hz * 28.0 - rz * min(right, 6.0))

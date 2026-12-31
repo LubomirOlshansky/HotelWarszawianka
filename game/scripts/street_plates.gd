@@ -7,6 +7,7 @@ extends "res://scripts/place.gd"
 
 const Props := preload("res://scripts/props.gd")
 const MapBuilderRef := preload("res://scripts/map_builder.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const PATH := "res://data/street_plates.json"
 
 
@@ -27,7 +28,7 @@ func build() -> void:
 			cells[key] = [st, at]
 		var d := Vector3(float(r["dir"][0]), 0.0, float(r["dir"][1])).normalized()
 		var xf := Transform3D(Basis(d, Vector3.UP, d.cross(Vector3.UP)), Vector3(at.x, map.ground_height(at.x, at.y), at.y))
-		Props.add_street_plates(cells[key][0], xf, str(r["along"]), str(r["across"]))
+		Props.add_street_plates(cells[key][0], xf, str(r["along"]), str(r["across"]), Tiers.level > Tiers.LOW)
 		count += 1
 	for c: Array in cells.values():
 		pour(c[0], true, "StreetPlates", c[1])
