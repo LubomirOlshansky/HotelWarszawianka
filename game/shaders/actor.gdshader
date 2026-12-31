@@ -172,9 +172,7 @@ void vertex() {
 			VERTEX = vec3(0.0);
 		}
 		int finish = int(look.y);
-		if (siren_mode >= 5.0 && siren_mode != 6.0 && group > 0 && role == 0 && part == 1) {
-			c = srgb_to_linear(vec3(0.038, 0.045, 0.057));
-		} else if (role == 1 && finish >= 2) {
+		if (role == 1 && finish >= 2) {
 			paint = (finish == 2 ? vec3(36.0, 41.0, 52.0) : vec3(229.0, 226.0, 215.0)) / 255.0;
 		} else if (role == 2) {
 			c = srgb_to_linear((finish == 1 ? vec3(182.0, 190.0, 196.0) : vec3(52.0, 55.0, 60.0)) / 255.0);
@@ -184,13 +182,7 @@ void vertex() {
 			c = srgb_to_linear(hubs[finish] / 255.0);
 		}
 	}
-	// The column reshapes the Elka's box in place. The saloon and estate have known roof heights.
-	bool column_bar = part == 9 && COLOR.b > COLOR.r && (siren_mode == 5.0 || siren_mode == 6.0);
-	if (column_bar) {
-		float roof = siren_mode == 6.0 ? 1.47 : 1.39;
-		VERTEX.y = roof + (VERTEX.y - roof) * 0.46;
-		VERTEX.x *= siren_mode == 6.0 ? 1.9 : 0.64;
-	} else if ((part == 9 && siren_mode != 3.0) || (part == 10 && siren_mode != 4.0)) {
+	if ((part == 9 && siren_mode < 2.5) || (part == 9 && siren_mode > 3.5) || (part == 10 && siren_mode < 3.5)) {
 		VERTEX = vec3(0.0);
 	}
 	// A chain front (parts 11-14) on a wall that faces away from the camera: the camera never sees
@@ -220,9 +212,6 @@ void vertex() {
 		glow = vec3(1.0, 0.82, 0.55) * 0.75;
 	} else if (part == 6) {
 		glow = c * 1.6;
-	} else if (column_bar) {
-		c = srgb_to_linear(vec3(0.18, 0.37, 1.0));
-		siren = vec3(2.0, siren_mode == 6.0 ? emergency_lights.x : emergency_lights.y, 1.5);
 	} else if (part == 7 && UV.y > 9.5) {
 		// The hazard lamps: off (a dim lens) unless mode 2.
 		siren = vec3(max(siren_mode, 1.0), 0.0, 1.4);
@@ -275,9 +264,6 @@ void vertex() {
 		} else {
 			siren = vec3(1.0, 0.0, 0.0);
 		}
-	}
-	if (siren_mode == 5.0 || siren_mode == 7.0) {
-		VERTEX.z *= 1.12;
 	}
 	tint = c;
 	fixed_part = 0.0;

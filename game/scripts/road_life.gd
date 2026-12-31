@@ -71,7 +71,8 @@ const TimeOfDay := preload("res://scripts/time_of_day.gd")
 ## Park both new moments, including their DEV starts, with one switch.
 const CROSSING_AND_COLUMN := true
 ## The column by itself, off until it reads from behind the car: it queued behind a bus and one car of the five was
-## seen (31 Dec). `--motorcade=now` still sends it.
+## seen (31 Dec). `--motorcade=now` still sends it, without its blue bars: they need a change of actor.gdshader,
+## which every car shares, so that waits for the column too.
 const COLUMN_COMES := false
 static var BOAR_REST := Pacer.num("street_moments", "boar_rest")
 static var BOAR_TRY := Pacer.span("street_moments", "boar_try")
