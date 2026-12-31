@@ -1,7 +1,7 @@
 extends Node3D
 ## Loop MW-4 (docs/design/vision.md 3.4, 3.7, 4.7 and section 5's MW-4 row): everyday life and
 ## trends.
-##  - **Dog walkers** (06:30-14:30, fewer from 09:00-12:30, and 19:00-22:30; twice as many round
+##  - **Dog walkers** (06:30-01:00, with quieter late mornings, afternoons and nights; twice as many round
 ##    Plac Zbawiciela and in Powiśle): a walker (a pedestrian guest) on a footway with a dog on the lead ahead, three
 ##    dogs (long and low, squat and flat-faced, big and fluffy); the dog stops at the trees by the
 ##    footway for 3-6 s while the walker waits. A horn within 15 m (the player has none yet: the AI
@@ -198,12 +198,13 @@ var _car_long := Vector2.ZERO
 const BODY_R := 0.3
 
 ## Dogs (vision 3.7): the pool, the walkers by the view, twice in the zones.
-const DOGS_MAX := 16
-const DOG_BASE := 5
+const DOG_CAP := 24
+const DOG_BASE := 9
 const DOG_ZONE := 2.0
 const ZONE_R := 450.0
 ## [from, to, weight]: the late-morning walk is quieter than the morning and lunchtime walks.
-const DOG_HOURS := [[6.5, 9.0, 1.0], [9.0, 12.5, 0.6], [12.5, 14.5, 1.0], [19.0, 22.5, 1.0]]
+const DOG_WEAK_HOURS := [[6.5, 9.0, 1.0], [9.0, 12.5, 0.6], [12.5, 14.5, 1.0], [19.0, 22.5, 1.0]]
+const DOG_HOURS := DOG_WEAK_HOURS + [[14.5, 19.0, 0.7], [22.5, 1.0, 0.4]]
 const TREE_NEAR := 3.5
 const TREE_WAIT := Vector2(3.0, 6.0)
 const HORN_R := 15.0
@@ -214,11 +215,13 @@ const LEAD := 1.6
 ## The walkers' dogs drawn a little bigger than life, to read at 80 m on the phone *guess*.
 const DOG_SCALE := 1.35
 const BARKS := ["bark_small", "bark_mid", "bark_big"]
-const COATS := ["#7a4a2a", "#c9a46b", "#2b2622", "#e8e2d4", "#a0522d", "#d9c7a0", "#5b4636", "#f2efe8"]
+## The last two paints select dark or cream markings using the actor material's two-tone paint.
+const COATS := [Color("#2b2622"), Color("#f2efe8"), Color("#7a4a2a"), Color("#c77936"),
+		Color(0.65, 4.64, 0.68), Color(0.86, 6.10, 0.10)]
+const JUMPER := 5
 ## F's ask (2026-11-01, docs/design/packs.md): a share of the walkers are big guys (broader and
 ## taller, in a dark tracksuit) with a tiny dog (the fluffy shape at TINY_DOG of the walkers' dogs,
 ## pale coats); a slow car near one gets his `tiny` line, at most once per TINY_GAP s.
-const BIG_SHARE := 0.35
 const BIG_SCALE := Vector3(1.32, 1.1, 1.25)
 const TINY_DOG := 0.42
 const BIG_SHIRTS := ["#1c2230", "#2b2c2f", "#25272d", "#3a3b3f", "#1f2a44"]
@@ -228,6 +231,9 @@ const TINY_KMH := 15.0
 const TINY_GAP := 40.0
 ## The family's shapes: three dogs, the cordon's barrier.
 enum { LONG, SQUAT, FLUFFY, BARRIER }
+enum { SOLO, TINY, PULL, PAIR, PACK }
+const DOG_GROUP := [1, 1, 1, 2, 4]
+const DOG_LINES := ["", "tiny", "pull", "pair", "pack"]
 
 ## Cyclists (vision 3.7).
 const RIDERS_MAX := 12
@@ -486,8 +492,11 @@ class Mover:
 	var coat := Color.WHITE
 	var shirt := Color.WHITE
 	var tr := 0.0
-	## F's ask: a big guy with a tiny dog (dog_scales).
-	var big := false
+	## The dog walker's cast, sizes and first slot in the Dogs buffer.
+	var dog_cast := SOLO
+	var dog_scale := Vector3.ONE
+	var person_scale := Vector3.ONE
+	var dog_slot := 0
 	var stops := PackedFloat32Array()
 	var bark_t := 0.0
 	## The path's points, running lengths and heights (`cached` false: read again), and the
@@ -884,7 +893,8 @@ var _kp_cum := PackedFloat32Array()
 var _kp_h := PackedFloat32Array()
 var _kp_len := 0.0
 
-const DOG_CAP := 48
+## One lead segment per dog at most, plus the cordon, boulevard dog, influencer and Aport pair.
+const DOG_BUFFER := DOG_CAP * 2 + CORDON_N + 4
 const BIKE_CAP := 24
 
 
@@ -912,21 +922,26 @@ static func _in_window(window: Array, hour: float) -> bool:
 	return (hour >= a and hour < b) if a <= b else (hour >= a or hour < b)
 
 
-## A dog walker's figure and dog scales, [walker, dog]: a big guy's broad frame and tiny dog, or
-## the plain walker and the walkers' dog size.
-static func dog_scales(big: bool) -> Array:
-	if big:
-		return [BIG_SCALE, Vector3.ONE * DOG_SCALE * TINY_DOG]
-	return [Vector3.ONE, Vector3.ONE * DOG_SCALE]
-
-
 ## How many dog walkers by the view at `hour` (zone: the view in Powiśle or round Plac
 ## Zbawiciela), `k` the amount.
 static func dog_count(hour: float, zone: bool, k := 1.0) -> int:
-	var weight := hours_weight(DOG_HOURS, hour)
-	if weight == 0.0:
-		return 0
-	return mini(roundi(DOG_BASE * (DOG_ZONE if zone else 1.0) * k * weight), roundi(DOGS_MAX * maxf(k, 1.0)))
+	var scale := (DOG_ZONE if zone else 1.0) * k
+	if k < 1.0:
+		return floori(1.3 * roundi(5.0 * scale * hours_weight(DOG_WEAK_HOURS, hour)))
+	return mini(DOG_CAP, roundi(DOG_BASE * scale * hours_weight(DOG_HOURS, hour)))
+
+
+## One draw over 120 equally likely slots gives 1/6, 1/8, 1/8 and 1/20.
+static func dog_cast(roll: int, room: int, has_pack: bool) -> int:
+	if roll < 20:
+		return TINY
+	if roll < 35:
+		return PULL
+	if roll < 50:
+		return PAIR if room >= 2 else SOLO
+	if roll < 56:
+		return PACK if room >= 4 and not has_pack else SOLO
+	return SOLO
 
 
 ## A horn at `now`: a bark if the dog last barked BARK_GAP s ago; the walker's line if the last
@@ -1601,7 +1616,10 @@ static func family_mesh(parts: Array, shapes: Array) -> ArrayMesh:
 				st.set_custom(ch, Color(o[0][k].x, o[0][k].y, o[0][k].z, _pack(o[1][k])))
 			st.set_color(parts[b][0])
 			st.set_normal(per[0][1][k])
-			st.set_uv(Vector2(float(parts[b][1]) + Models.MORPH, 0.0))
+			var tag := float(parts[b][2]) if parts[b].size() > 2 else 0.0
+			if parts[b].size() > 3 and (k < 3 or (k >= 9 and k < 12)):
+				tag = float(parts[b][3])  # one contrasting flank patch on each side
+			st.set_uv(Vector2(float(parts[b][1]) + Models.MORPH, tag))
 			st.add_vertex(per[0][0][k])
 	st.index()
 	return st.commit()
@@ -1625,9 +1643,11 @@ static func fluffy_dog() -> Array:
 ## The dogs (long and low, squat and flat-faced, big and fluffy; ≤ 120 triangles each) and the
 ## cordon's barrier, facing -z.
 static func dog_mesh() -> ArrayMesh:
-	var coat := [Color.WHITE, Models.PAINT]
-	var nose := [Color("#241c18"), Models.FIXED]
-	var parts := [coat, coat, nose, coat, coat, coat, coat, coat, coat, coat]
+	# The actor material's two-tone boxes. Group 1 folds away on the lead instance, leaving one board.
+	var body := [Color.WHITE, Models.PAINT, -16.0, -17.0]
+	var coat := [Color.WHITE, Models.PAINT, -21.0]
+	var nose := [Color("#241c18"), Models.FIXED, -20.0]
+	var parts := [body, coat, nose, coat, coat, coat, coat, coat, coat, coat]
 	var Z := Vector3.ZERO
 	var long := [[Vector3(0, 0.2, 0), Vector3(0.18, 0.15, 0.62)], [Vector3(0, 0.3, -0.36), Vector3(0.14, 0.14, 0.18)],
 			[Vector3(0, 0.27, -0.49), Vector3(0.08, 0.07, 0.1)],
@@ -1834,8 +1854,8 @@ func _sign_mesh(lines: Array, px: float, ink: Color, board: Color, posts := 0) -
 
 func _build_drawing() -> void:
 	add_child(FigureDetail.new())  # the whole city's people, bikes and riders by the quality level
-	_dog_mm = _new_mm(dog_mesh(), DOG_CAP)
-	_dog_buf.resize(DOG_CAP * 16)
+	_dog_mm = _new_mm(dog_mesh(), DOG_BUFFER)
+	_dog_buf.resize(DOG_BUFFER * 16)
 	_dog_buf.fill(0.0)
 	_dog_mmi = _new_mmi(_dog_mm, "Dogs")
 	_bike_mm = _new_mm(bike_mesh(), BIKE_CAP)
@@ -2202,7 +2222,7 @@ func tick(step: float) -> void:
 			break
 	# The movers: spawn up to the count near the view, drop the far ones.
 	var car2 := p2 if vp != Vector3.INF and not bool(veh[2]) else Vector2.INF
-	var dogs_changed := _keep(_dogs, dog_count(_hour, zone, amount), "dog", eye, car2)
+	var dogs_changed := _keep(_dogs, dog_count(_hour, zone, amount), "dog", eye, car2, float(veh[3]))
 	var riders_changed := _keep(_riders, rider_count(_hour, amount, blvd), "rider", eye, car2)
 	var couriers_changed := _keep(_pedziks, pedzik_count(_hour, amount) if pedzik_on else 0, "pedzik", eye, car2)
 	var kerb_changed := _keep(_kerbers, kerb_count(_hour, amount) if pedzik_on and graph != null else 0, "kerb", eye, car2)
@@ -2462,7 +2482,7 @@ func _hide_all() -> void:
 
 ## Keeps `list` at `want` movers of `kind` near the view: the far ones go, new ones start on a
 ## path SPAWN_R from the view.
-func _keep(list: Array[Mover], want: int, kind: String, eye: Vector2, car2 := Vector2.INF) -> bool:
+func _keep(list: Array[Mover], want: int, kind: String, eye: Vector2, car2 := Vector2.INF, yaw := 0.0) -> bool:
 	var changed := false
 	for i in range(list.size() - 1, -1, -1):
 		var m: Mover = list[i]
@@ -2470,16 +2490,41 @@ func _keep(list: Array[Mover], want: int, kind: String, eye: Vector2, car2 := Ve
 			list.remove_at(i)
 			changed = true
 			_full = true  # the slots move: the next step writes everything
+	if list.size() >= want:
+		return changed
+	var room := DOG_CAP if amount >= 1.0 else want
+	var has_pack := false
+	var road: Array = []
+	if kind == "dog":
+		for dog in list:
+			room -= int(DOG_GROUP[dog.dog_cast])
+			has_pack = has_pack or dog.dog_cast == PACK
+		if room <= 0:
+			return changed
+		if graph != null and car2 != Vector2.INF:
+			road = graph.snap(car2, 12.0, Vector2(-sin(yaw), -cos(yaw)), false, false, true, true)
 	var tries := 4
-	while list.size() < want and tries > 0:
+	while list.size() < want and tries > 0 and (kind != "dog" or room > 0):
 		tries -= 1
-		var m := _spawn(kind, eye)
+		var m := _spawn(kind, eye, road) if not road.is_empty() else null
+		if m == null:
+			m = _spawn(kind, eye)
 		if m != null:
+			if kind == "dog":
+				# Save room for one dog per walker up to the normal population.
+				var reserved := maxi(0, mini(want, DOG_BASE * 2) - list.size() - 1)
+				_dress_dog(m, room - reserved, has_pack)
+				_place_mover(m)
 			# A path's random point can be where the car is: out of its way from the start.
 			if car2 != Vector2.INF:
 				_reach2 = maxf(_reach2, 10.5 * 10.5)
 				_clear_mover(m, m.kd, car2, Vector2.ZERO, false)
 				_trail(m, 0.0, car2)
+			if kind == "dog":
+				if _seen(m) or _dogs_seen(m):
+					continue
+				room -= int(DOG_GROUP[m.dog_cast])
+				has_pack = has_pack or m.dog_cast == PACK
 			list.append(m)
 			changed = true
 			_full = true
@@ -2515,7 +2560,7 @@ func _crosses_quiet(pts: PackedVector2Array) -> bool:
 	return false
 
 
-func _spawn(kind: String, eye: Vector2) -> Mover:
+func _spawn(kind: String, eye: Vector2, road: Array = []) -> Mover:
 	if kind == "kerb":
 		return _spawn_kerb(eye)
 	var roll := _rng.randf()
@@ -2528,6 +2573,11 @@ func _spawn(kind: String, eye: Vector2) -> Mover:
 	var a := _rng.randf() * TAU
 	var r := _rng.randf_range(SPAWN_R.x, SPAWN_R.y)
 	var at := eye + Vector2.from_angle(a) * r
+	var e := -1 if road.is_empty() else int(road[0])
+	var road_s := 0.0 if e < 0 else float(road[2])
+	var road_end := 0.0 if e < 0 else minf(graph.e_s1[e], road_s + SPAWN_R.y)
+	if e >= 0:
+		at = graph.point_at(e, lerpf(road_s, road_end, _rng.randf()), _rng.randf_range(-22.0, 22.0))
 	var c := Vector2i(floori(at.x / CELL), floori(at.y / CELL))
 	var cands: PackedInt32Array = grid.get(c, PackedInt32Array())
 	if cands.is_empty():
@@ -2553,19 +2603,10 @@ func _spawn(kind: String, eye: Vector2) -> Mover:
 		"dog":
 			m.v = _rng.randf_range(0.9, 1.2)
 			m.off = _rng.randf_range(-0.4, 0.4)
-			m.shape = _rng.randi() % 3
-			m.coat = Color(COATS[_rng.randi() % COATS.size()])
 			m.shirt = Color(SHIRTS[_rng.randi() % SHIRTS.size()])
 			m.tr = _rng.randf() * 0.99
 			m.stops = _stops_of(pset, i)
 			m.bark_t = -BARK_GAP
-			m.d2 = pts[0]
-			m.d3 = m.p3
-			if _rng.randf() < BIG_SHARE:
-				m.big = true
-				m.shape = FLUFFY
-				m.coat = Color(TINY_COATS[_rng.randi() % TINY_COATS.size()])
-				m.shirt = Color(BIG_SHIRTS[_rng.randi() % BIG_SHIRTS.size()])
 		"rider":
 			m.v = _rng.randf_range(4.0, 6.0)
 			if _on_blvd and _rng.randf() < BLVD_FAST:
@@ -2588,8 +2629,47 @@ func _spawn(kind: String, eye: Vector2) -> Mover:
 			m.shirt = Color(KOLKA_TOPS[_rng.randi() % KOLKA_TOPS.size()] if _rng.randf() < 0.3 else SHIRTS[_rng.randi() % SHIRTS.size()])
 			m.tr = _rng.randf() * 0.99
 	_place_mover(m)
+	if kind == "dog":
+		var dist := m.p2.distance_to(eye)
+		if dist < SPAWN_R.x or dist > SPAWN_R.y or _seen(m):
+			return null
+		if e >= 0 and m.p2.distance_to(graph.point_at(e, clampf(graph.project(e, m.p2), road_s, road_end))) > 25.0:
+			return null
 	_trail(m, 0.0)
 	return m
+
+
+func _dress_dog(m: Mover, room: int, has_pack: bool) -> void:
+	m.dog_cast = dog_cast(_rng.randi_range(0, 119), room, has_pack)
+	var coat := _rng.randi_range(0, COATS.size() - 1)
+	m.shape = LONG if coat == JUMPER else _rng.randi_range(LONG, FLUFFY)
+	m.coat = COATS[coat]
+	m.dog_scale = Vector3.ONE * DOG_SCALE * _rng.randf_range(0.82, 1.18)
+	if m.dog_cast == TINY:
+		m.person_scale = BIG_SCALE
+		m.dog_scale = Vector3.ONE * DOG_SCALE * TINY_DOG
+		m.shape = FLUFFY
+		m.coat = Color(TINY_COATS[_rng.randi() % TINY_COATS.size()])
+		m.shirt = Color(BIG_SHIRTS[_rng.randi() % BIG_SHIRTS.size()])
+	elif m.dog_cast == PULL:
+		m.person_scale = Vector3(0.88, 0.95, 0.88)  # a slight grown-up, never a child
+		m.shape = FLUFFY
+		m.dog_scale = Vector3(1.9, 1.65, 2.1)
+		m.v *= 1.45
+		if coat == JUMPER:
+			m.coat = COATS[2]
+
+
+func _dogs_seen(m: Mover) -> bool:
+	if not on_screen.is_valid():
+		return false
+	if on_screen.call(m.d3, 1.8):
+		return true
+	var forward := Vector3(-sin(m.yaw), 0.0, -cos(m.yaw))
+	for i in range(1, int(DOG_GROUP[m.dog_cast])):
+		if on_screen.call(_extra_dog_at(m, i, forward), 1.8):
+			return true
+	return false
 
 
 ## Loop couriers: a kerb rider SPAWN_R from `eye`, on the kerb edge of a lane graph road there (null
@@ -3007,7 +3087,7 @@ func _place_mover(m: Mover) -> void:
 	m.p3 = Vector3(p.x, y, p.y)
 	m.yaw = atan2(-dir.x, -dir.y)
 	if m.kd == DOG_K:
-		var lead := LEAD if m.wait <= 0.0 else 1.0
+		var lead := (2.45 if m.dog_cast == PULL else LEAD) if m.wait <= 0.0 else 1.0
 		var dp := p + dir * lead + side * 0.35 + m.dshove
 		m.d2 = dp
 		m.d3 = Vector3(dp.x, y, dp.y)
@@ -3191,7 +3271,6 @@ func _move(dt: float) -> void:
 ## The dog walkers' step: along the path (waits at the trees), out of the car's way, the dog's
 ## and the walker's instances into their slots.
 func _step_dogs(dt: float, eye: Vector2, car2: Vector2, ahead: Vector2, full: bool) -> void:
-	var dsc := Vector3.ONE * DOG_SCALE
 	var moved := false
 	var has_car := car2 != Vector2.INF
 	var car_r2 := FAR_CAR * FAR_CAR
@@ -3243,9 +3322,8 @@ func _step_dogs(dt: float, eye: Vector2, car2: Vector2, ahead: Vector2, full: bo
 		if near:
 			_clear_mover(m, DOG_K, car2, ahead)
 		if not full:
-			put(_dog_buf, idx, m.d3, m.yaw, dsc * TINY_DOG if m.big else dsc, m.coat, m.shape)
-			_dbox = _dbox.expand(m.d3)
-			put(_gbuf, idx, m.p3, m.yaw, BIG_SCALE if m.big else Vector3.ONE, m.shirt, m.tr)
+			_write_dog_group(m, car2, ahead)
+			put(_gbuf, idx, m.p3, m.yaw, m.person_scale, m.shirt, m.tr)
 			moved = true
 	if moved:
 		_dogs_moved = true
@@ -3573,14 +3651,14 @@ func _write_all(eye: Vector2, car2: Vector2) -> void:
 	_dbox = AABB()
 	_ball_slot = -1
 	_blvd_dog = -1
-	var dsc := Vector3.ONE * DOG_SCALE
 	for d in _dogs:
-		_add_dog(d.d3, d.yaw, dsc * TINY_DOG if d.big else dsc, d.coat, d.shape)
+		d.dog_slot = _dn
+		_dn = _write_dog_group(d, car2, Vector2.ZERO)
 	if _shown & BLVD_BIT:
 		var bd := _blvd_pose()["dog"] as Array
 		if not bd.is_empty():
 			var bp := bd[0] as Vector2
-			if _dn < DOG_CAP:
+			if _dn < DOG_BUFFER:
 				_blvd_dog = _dn
 			_add_dog(Vector3(bp.x, _ground(bp), bp.y), float(bd[1]), Vector3.ONE * BoulevardLife.DOG_SCALE, BoulevardLife.DOG_COAT, LONG)
 	if hyrax:
@@ -3597,7 +3675,7 @@ func _write_all(eye: Vector2, car2: Vector2) -> void:
 			var veh: Array = vehicle.call() if vehicle.is_valid() else [Vector3.INF]
 			if veh[0] != Vector3.INF:
 				ball = (veh[0] as Vector3) + Vector3(0, -1.2, 0)
-		if _dn < DOG_CAP:
+		if _dn < DOG_BUFFER:
 			_ball_slot = _dn
 		_add_dog(ball, 0.0, Vector3(0.6, 0.6, 0.45), Color("#e8f23a"), SQUAT)
 	_dog_mm.visible_instance_count = _dn
@@ -3710,11 +3788,53 @@ func _dog_aabb() -> AABB:
 
 
 func _add_dog(at: Vector3, yaw: float, sc: Vector3, paint: Color, shape: int) -> void:
-	if _dn >= DOG_CAP:
+	if _dn >= DOG_BUFFER:
 		return
 	put(_dog_buf, _dn, at, yaw, sc, paint, shape)
 	_dbox = AABB(at, Vector3.ZERO) if _dn == 0 else _dbox.expand(at)
 	_dn += 1
+
+
+## A plain walker still writes one slot. A pulling dog or shared lead uses the same batch.
+func _write_dog_group(m: Mover, car2: Vector2, ahead: Vector2) -> int:
+	var slot := m.dog_slot
+	put(_dog_buf, slot, m.d3, m.yaw, m.dog_scale, m.coat, m.shape)
+	_dbox = AABB(m.d3, Vector3.ZERO) if slot == 0 and _dn == 0 else _dbox.expand(m.d3)
+	if m.dog_cast < PULL:
+		return slot + 1
+	var forward := Vector3(-sin(m.yaw), 0.0, -cos(m.yaw))
+	var side := Vector3(-forward.z, 0.0, forward.x)
+	var hand := m.p3 + side * 0.24 + Vector3.UP * m.person_scale.y
+	var collar := m.d3 + forward * 0.28 + Vector3.UP * (0.70 * m.dog_scale.y if m.shape == FLUFFY else 0.30 * m.dog_scale.y)
+	var join := hand.lerp(collar, 0.62)
+	if m.dog_cast == PULL:
+		_dog_buf[slot * 16 + 1] = forward.x * 0.28
+		_dog_buf[slot * 16 + 9] = forward.z * 0.28
+	_put_lead(slot + 1, hand, collar)
+	_dbox = _dbox.expand(hand)
+	slot += 2
+	for i in range(1, int(DOG_GROUP[m.dog_cast])):
+		var at := _extra_dog_at(m, i, forward)
+		var q := clear_of_car(Vector2(at.x, at.z), car2, ahead, _car_long) if car2 != Vector2.INF else Vector2(at.x, at.z)
+		at = Vector3(q.x, at.y, q.y)
+		put(_dog_buf, slot, at, m.yaw, Vector3.ONE * (1.02 + i * 0.13), COATS[i], SQUAT if i % 2 == 1 else LONG)
+		_put_lead(slot + 1, join, at + forward * 0.2 + Vector3.UP * 0.36)
+		_dbox = _dbox.expand(at)
+		slot += 2
+	return slot
+
+
+static func _extra_dog_at(m: Mover, i: int, forward: Vector3) -> Vector3:
+	var side := Vector3(-forward.z, 0.0, forward.x)
+	return m.d3 + side * (0.9 if i == 1 else -0.9 if i == 2 else 0.0) - forward * (1.0 if i == 3 else 0.35)
+
+
+## One barrier board, thinned and tilted between the endpoints. Paint group 2 hides the other boxes.
+func _put_lead(slot: int, from: Vector3, to: Vector3) -> void:
+	var d := to - from
+	put(_dog_buf, slot, from.lerp(to, 0.5) - Vector3.UP * 0.10625, atan2(-d.z, d.x),
+			Vector3(Vector2(d.x, d.z).length() / 1.9, 0.125, 0.75), Color(2.18, 0.12, 0.10), BARRIER)
+	_dog_buf[slot * 16 + 4] = d.y / 1.9
 
 
 ## One guest figure into the step's packed lists.
@@ -3747,7 +3867,7 @@ func _write_guests(eye: Vector2, car2: Vector2, hyrax: bool, infl: bool, aport: 
 	_blvd_slot = -1
 	# The incremental steps address dog walkers first, then runners.
 	for d in _dogs:
-		_fig(d.p3, d.yaw, d.shirt, d.tr, BIG_SCALE if d.big else Vector3.ONE)
+		_fig(d.p3, d.yaw, d.shirt, d.tr, d.person_scale)
 	for r in _runners:
 		_fig(r.p3, r.yaw, r.shirt, r.tr)
 	if _shown & ARM_BIT and _arm_on:
@@ -4303,14 +4423,14 @@ func _tiny_tick(p: Vector2, kmh: float) -> void:
 	if kmh >= TINY_KMH or t - _tiny_t < TINY_GAP:
 		return
 	for d in _dogs:
-		if not d.big or d.p2.distance_to(p) > TINY_NEAR:
+		if d.dog_cast == SOLO or d.p2.distance_to(p) > TINY_NEAR:
 			continue
 		_tiny_t = t
 		tiny_lines += 1
 		var m := d
 		if dialogue != null:
 			var anchor := func() -> Vector3: return m.p3 + Vector3(0, 2.3, 0)
-			var line: Array = dialogue.say_reaction(anchor, "", "dog_walkers", "tiny", 4.0, BUBBLE, 2.2, true)
+			var line: Array = dialogue.say_reaction(anchor, "", "dog_walkers", DOG_LINES[m.dog_cast], 4.0, BUBBLE, 2.2, true)
 			if Exposure.active != null and not line.is_empty():
 				Exposure.active.record_line(&"city_life", &"dog_walker", m.get_instance_id(), dialogue, anchor, false, "tiny")
 		if dogs_log:
