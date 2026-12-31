@@ -38,17 +38,27 @@ FOOT = {"person", "walker", "runner", "dog"}
 CROSSING = 1.5  # metres beside the stripes still count as on the crossing
 WALK = {"pedestrian", "footway", "path", "steps"}
 GRACE = 8.0  # metres of a fault that are forgiven: a turn, a car swinging out of its bay
+SKY = 15.0  # metres above the street from which a vehicle flies over it
 OFF = 20.0  # metres a motor vehicle may be off every street: a car park's aisle
+
+
+def flying(d):
+    """A car of a reel set in the future: carried over the roofs, so no street's rules reach it. One that comes down to
+    the street in its keys is a car again."""
+    if d.get("up", 0) > SKY:
+        return True
+    keys = d.get("keys", [])
+    return isinstance(d.get("y"), (int, float)) and bool(keys) and all(len(k) == 6 and d["y"] + k[5] > 2 * SKY for k in keys)
 
 
 def kind(d):
     """What a vehicle is, or None for people, animals and things."""
     mesh = d["mesh"]
-    if d.get("on"):
+    if d.get("on") or flying(d):
         return None
     if mesh == "bus":
         return "fire" if int(d.get("shape", 0)) == 2 else "bus"
-    if mesh.startswith(("show_", "player_")):
+    if mesh.startswith(("show_", "player_", "city_")):
         return "car"
     return {"car": "car", "taxi": "taxi", "van": "van", "police": "police", "moto": "moto", "bike": "bike",
             "roadie": "bike", "scooter": "scooter", "plough": "truck", "truck": "truck", "coach": "coach"}.get(mesh)

@@ -1,0 +1,7 @@
+{
+ "checked": "2026-12-26",
+ "source": "OpenStreetMap through game/map/centrum.json (one-way, lanes); bus lines were not looked up, because the reel has no bus on the street",
+ "streets": {
+  "Towarowa": {"bus": []}
+ }
+}
