@@ -361,6 +361,19 @@ func _check_experimental() -> void:
 	Tiers.overrides = {}
 	city.free()
 	Tiers.android = was_android
+	# An old Adreno loses the ground and the houses with any soft filter on the sun (Nothing Phone 1 at Ultra, 2026-12-31).
+	var was_lite := GpuQuirks.forced
+	GpuQuirks.forced = true
+	for trial: Dictionary in [{}, {"pcf": true}]:
+		Tiers.overrides = trial
+		for q in Tiers.QUALITY.size():
+			if int(Tiers.extra(q, "soft")) != RenderingServer.SHADOW_QUALITY_HARD:
+				problems.append("%s on an old Adreno has soft sun shadows: its ground and houses would not be drawn" % Tiers.NAMES[q])
+	Tiers.overrides = {"soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW}
+	if int(Tiers.extra(Tiers.HIGH, "soft")) != RenderingServer.SHADOW_QUALITY_SOFT_LOW:
+		problems.append("--gfx=soft=2 is ignored on an old Adreno")
+	Tiers.overrides = {}
+	GpuQuirks.forced = was_lite
 	# Ultra keeps High's budget: x2 on the iPhone 11 (it was x1 at 41.8 fps).
 	if Tiers.image_scale(Vector2(1792, 828), 480.0, Tiers.ULTRA) != 2:
 		problems.append("Ultra on the iPhone 11: x%d, wanted x2" % Tiers.image_scale(Vector2(1792, 828), 480.0, Tiers.ULTRA))

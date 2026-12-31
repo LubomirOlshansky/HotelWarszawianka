@@ -210,6 +210,10 @@ const EXTRA_DEFAULTS := {"full": false, "msaa": Viewport.MSAA_DISABLED, "lod": 1
 ## A level's value for one of Experimental's extras (EXTRA_DEFAULTS on the others; "aniso" has
 ## no default here: main.gd keeps the SubViewport's own).
 static func extra(quality: int, key: String) -> Variant:
+	# An old Adreno (the Nothing Phone 1's 642L) draws no ground and no houses once the sun's filter is soft: the filter
+	# is compiled into each shader, and those two are at its driver's limit (gpu_quirks.gd). It logs no error (2026-12-31).
+	if key == "soft" and GpuQuirks.lite() and not overrides.has(key):
+		return RenderingServer.SHADOW_QUALITY_HARD
 	# Phone trial only. A direct soft override still wins for isolated filter tests.
 	if key == "soft" and (quality == MEDIUM or quality == HIGH) and not overrides.has(key) and overrides.get("pcf", false):
 		return RenderingServer.SHADOW_QUALITY_SOFT_LOW
