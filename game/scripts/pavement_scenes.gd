@@ -388,11 +388,14 @@ static func strip(g: LaneGraph, e: int, s: float, left: bool, room: Vector2) -> 
 	var offset := g.lane_offset(e, 0) - half_lane if left else g.lane_offset(e, g.e_lanes[e] - 1) + half_lane
 	var road_edge := g.point_at(e, s, offset)
 	const CURVE_MARGIN := 0.2
+	var margin := 0.0
 	for a in range(floori(-half_length), ceili(half_length) + 1):
 		var n := clampf(float(a), -half_length, half_length)
-		if g.point_at(e, s + n, offset).distance_squared_to(road_edge + along * n) > CURVE_MARGIN * CURVE_MARGIN:
+		var bend := g.point_at(e, s + n, offset) - (road_edge + along * n)
+		if bend.length_squared() > CURVE_MARGIN * CURVE_MARGIN:
 			return {}
-	var kerb := road_edge + out * CURVE_MARGIN
+		margin = maxf(margin, bend.dot(out))
+	var kerb := road_edge + out * margin
 	var mid := kerb + out * room.y * 0.5
 	return {"e": e, "s": s, "kerb": kerb, "along": along, "out": out, "mid": mid,
 			"room": room, "height": LOW + HIGH, "people": [], "cars": []}

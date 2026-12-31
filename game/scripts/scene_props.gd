@@ -13,7 +13,7 @@ const SKIT_POSES := {"walk": 0, "stand": 0, "up": 1, "point": 2, "sit": 3, "run"
 ## Both arms up: a wave, a cheer, pointing at the sky.
 const ARMS_UP := {"arm_l": Vector3(-8, 0, 158), "arm_r": Vector3(-8, 0, -158)}
 const SKIT_ARMS_UP := {"upper_l": Vector3(8, 0, -155), "upper_r": Vector3(8, 0, 155)}
-const SKIT_POINT := {"upper_r": Vector3(84, 0, 5)}
+const SKIT_POINT := {"upper_r": Vector3(78, 0, 5), "fore_r": Vector3(-62, 0, 0)}
 
 const WHITE := "#f8f8f4"
 const SKIN := "#e2b48c"

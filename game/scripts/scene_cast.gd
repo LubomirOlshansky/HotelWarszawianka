@@ -88,6 +88,7 @@ var _stand := PackedByteArray()
 var _leap_t := PackedFloat32Array()
 var _leap_a := PackedVector3Array()
 var _leap_b := PackedVector3Array()
+var _leap_up := PackedFloat32Array()
 var _hop := 0.0
 var _walk_phase := 0.0
 var _people: MultiMeshInstance3D
@@ -145,6 +146,7 @@ func setup(entry: Dictionary, height := Callable()) -> void:
 	_pos.resize(n)
 	_leap_a.resize(n)
 	_leap_b.resize(n)
+	_leap_up.resize(n)
 	_turn.resize(n)
 	_pose.resize(n)
 	_up.resize(n)
@@ -223,6 +225,7 @@ func bind(at: Vector2, along: Vector2, height: Callable, across := Vector2.ZERO)
 	_lean.fill(0.0)
 	_leap_a.fill(Vector3.ZERO)
 	_leap_b.fill(Vector3.ZERO)
+	_leap_up.fill(0.0)
 	_reset()
 
 
@@ -323,6 +326,7 @@ func _leap(i: int, to: Vector2) -> void:
 	_stand[i] = Stand.LEAP
 	_leap_t[i] = 0.0
 	_leap_a[i] = _pos[i]
+	_leap_up[i] = _up[i]
 	_leap_b[i] = Vector3(to.x, _pos[i].y, to.y)
 
 
@@ -385,11 +389,19 @@ func _step_away(i: int, dt: float, home: Vector3, home_turn: float, home_pose: i
 		var u := clampf(e / Walkers.DIVE_T, 0.0, 1.0)
 		var way := _leap_b[i] - _leap_a[i]
 		var turn := atan2(-way.x, -way.z) if way.length_squared() > 0.01 else _turn[i]
+		var spot := _leap_a[i].lerp(_leap_b[i], 1.0 - (1.0 - u) * (1.0 - u))
+		if _skit:
+			# The tight strip has space for an upright hop along the kerb.
+			var along := _along if Vector2(way.x, way.z).dot(_along) >= 0.0 else -_along
+			_put(i, spot, atan2(-along.x, -along.y), 0,
+					_leap_up[i] * (1.0 - u) + 0.32 * sin(PI * u), 0.0)
+			if u >= 1.0:
+				_stand[i] = Stand.WAIT
+			return
 		var kind := Walkers.DiveKind.ATHLETIC if _is_person[i] == 1 else Walkers.DiveKind.UNIMPRESSED
 		var sample := Walkers.dive_sample(e, kind)
-		var spot := _leap_a[i].lerp(_leap_b[i], 1.0 - (1.0 - u) * (1.0 - u))
 		var x := Walkers.dive_place(sample, turn)
-		var shape: int = {Walkers.POSE_LEAP: (1 if _skit else Props.POSES["leap"]), Walkers.POSE_CATCH: (0 if _skit else Props.POSES["down"])}.get(int(sample[0]), 0)
+		var shape: int = {Walkers.POSE_LEAP: Props.POSES["leap"], Walkers.POSE_CATCH: Props.POSES["down"]}.get(int(sample[0]), 0)
 		_pos[i] = spot
 		_turn[i] = turn
 		_pose[i] = shape
@@ -401,7 +413,7 @@ func _step_away(i: int, dt: float, home: Vector3, home_turn: float, home_pose: i
 		return
 	if _stand[i] == Stand.WAIT:
 		var face := middle - _pos[i]
-		_put(i, _pos[i], lerp_angle(_turn[i], atan2(-face.x, -face.z), minf(1.0, dt * 6.0)), Props.POSES["up"] if _leap_t[i] < Walkers.DIVE_ALL + 1.4 else 0, 0.0, 0.0)
+		_put(i, _pos[i], lerp_angle(_turn[i], atan2(-face.x, -face.z), minf(1.0, dt * 6.0)), Props.POSES["up"] if not _skit and _leap_t[i] < Walkers.DIVE_ALL + 1.4 else 0, 0.0, 0.0)
 		_leap_t[i] += dt
 		return
 	var left := Vector3(home.x - _pos[i].x, 0.0, home.z - _pos[i].z)

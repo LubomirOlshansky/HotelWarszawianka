@@ -1105,17 +1105,16 @@ func _skit_step(dt: float) -> void:
 		skits.cast.face_at = player
 	skits.cast.pose(dt)
 	_observe(_action_visible(player, bool(v[2])), dt)
+	var clock := skits.cast.clock
+	if (beat == SkitBeat.ACT or beat == SkitBeat.HOLD) and not scene["skit_spoke"]:
+		var cue: Array = skits.ending["talk"][0]
+		if clock >= float(cue[0]) and _in_sight and float(v[1]) >= Messages.STOP_KMH \
+				and player_ahead >= Skits.SPEECH_NEAR and player_ahead <= Skits.SPEECH_FAR:
+			skits.say(dialogue, cue[1], cue[2])
+			scene["skit_spoke"] = true
 	if beat != SkitBeat.ACT:
 		return
 	skits.move_cars(traffic, scene["drivers"])
-	var clock := skits.cast.clock
-	var cues: Array = skits.ending["talk"]
-	var cue: int = scene["skit_cue"]
-	while cue < cues.size() and clock >= float(cues[cue][0]):
-		if _in_sight:
-			skits.say(dialogue, cues[cue][1], cues[cue][2])
-		cue += 1
-	scene["skit_cue"] = cue
 	if clock >= float(skits.cast.spec["payoff"]) and not scene.has("skit_payoff"):
 		scene["skit_payoff"] = true
 		_exposure(Exposure.Stage.ACTION, skits.ending["id"])
@@ -1578,7 +1577,7 @@ func _place_prepared(spot: Dictionary, from: Vector2, kind: String) -> bool:
 		scene["skit_lay"] = lay
 		scene["skit_ending"] = spot["ending"]
 		scene["skit_beat"] = SkitBeat.SETUP
-		scene["skit_cue"] = 0
+		scene["skit_spoke"] = false
 		_look_t = 0.0
 		_unplayed = 0.0
 		_near_view = true

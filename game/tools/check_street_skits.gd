@@ -14,6 +14,10 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const SoftThings := preload("res://scripts/soft_things.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
+const Dialogue := preload("res://scripts/dialogue.gd")
+const SAMPLE_COUNT := 1684
+const CITY_CENTRE := Rect2(-1850, -1600, 2550, 3100)
 const DT := 1.0 / 30.0
 
 var problems := {}
@@ -41,20 +45,27 @@ func _go() -> void:
 			"melons", "sofa", "inspector", "tow_owner", "film_set", "scooter_spot"]
 	_expect(catalogue.size() == expected.size() and expected.all(func(id: String) -> bool: return catalogue.has(id)), "catalogue fixtures")
 	_check_words(catalogue)
+	var enabled := []
 	for kind: String in catalogue:
-		_check_hours_and_bags(kind, catalogue[kind])
-		await _check_cast(kind, catalogue[kind])
+		if Skits.weight(kind) > 0.0:
+			var room := Skits.room(kind)
+			_expect(room.x <= Pavement.ALONG * 2.0 + .001 and room.y <= Pavement.STRIP + .001, kind + " exceeds old kerb strip")
+			enabled.append(kind)
+			_check_hours_and_bags(kind, catalogue[kind])
+			await _check_cast(kind, catalogue[kind])
+	_expect(expected.slice(0, 6).all(func(id: String) -> bool: return enabled.has(id)), "a priority skit was disabled")
 	_check_switches()
-	_check_owner(expected)
+	_check_owner(enabled)
 	_check_preparation()
 	_check_rollback()
+	await _check_city_fit(enabled)
 	for problem: String in problems.values():
 		print("check_street_skits: ", problem)
 	if problems.is_empty():
 		_bind_times.sort()
 		_activate_times.sort()
 		print("check_street_skits: OK (%d kinds, both kerbs and mirrors, 50 rebinds each; bind/wake p95 %d µs, max %d µs; activation max %d µs)"
-				% [catalogue.size(), _bind_times[floori(_bind_times.size() * .95)], _bind_times[-1], _activate_times[-1]])
+				% [enabled.size(), _bind_times[floori(_bind_times.size() * .95)], _bind_times[-1], _activate_times[-1]])
 	quit(0 if problems.is_empty() else 1)
 
 
@@ -76,10 +87,8 @@ func _fixture() -> void:
 	root.add_child(walkers)
 	walkers.set_process(false)
 	await walkers.setup(_map, null, null, {"paths": [
-			{"k": "foot", "w": 0.5, "p": [0.0, 8.1, 340.0, 8.1]},
-			{"k": "foot", "w": 0.5, "p": [0.0, -8.1, 340.0, -8.1]},
-			{"k": "foot", "w": 0.5, "p": [345.0, 9.1, 1200.0, 9.1]},
-			{"k": "foot", "w": 0.5, "p": [345.0, -9.1, 1200.0, -9.1]}]})
+			{"k": "foot", "w": 0.5, "p": [0.0, 5.0, 1200.0, 5.0]},
+			{"k": "foot", "w": 0.5, "p": [0.0, -5.0, 1200.0, -5.0]}]})
 	var soft := SoftThings.new()
 	root.add_child(soft)
 	soft.set_physics_process(false)
@@ -132,7 +141,10 @@ func _check_words(catalogue: Dictionary) -> void:
 		_expect(line.size() == 3 and line[0] != "" and line[1] != "" and line[0].length() <= 70
 				and line[1].length() <= 70, "word pair " + str(line))
 		tags[line[2]["only"]] = true
-		var s: String = (line[0] + " " + line[1]).to_lower()
+		var short := Dialogue.caption(line, true)
+		_expect(short.all(func(text: String) -> bool: return not text.is_empty() and text.length() <= 28 and not text.contains("\n")),
+				"driving line > 28 characters or more than one line " + str(short))
+		var s: String = (line[0] + " " + line[1] + " " + short[0] + " " + short[1]).to_lower()
 		var boundary := RegEx.new()
 		for blocked: String in brand["names"] + brand["rejected"]:
 			boundary.compile("(?<![\\p{L}\\p{N}])" + blocked.replace(".", "\\.") + "(?![\\p{L}\\p{N}])")
@@ -148,7 +160,7 @@ func _check_cast(kind: String, spec: Dictionary) -> void:
 	for i in spec["endings"].size():
 		for left: bool in [false, true]:
 			for mirror: bool in [false, true]:
-				var lay := _strip(kind, _test_metres(kind), left)
+				var lay := _strip(kind, 400.0, left)
 				_expect(_crashes.pavement.is_free(lay), kind + " does not fit the surveyed kerb")
 				var basis := Skits.axes(lay, mirror)
 				_expect(Vector2(basis.z.x, basis.z.z).dot(lay["out"]) < -0.99, "across points into the wall")
@@ -238,6 +250,8 @@ func _swept(cast: Cast, lay: Dictionary, drivers: Array) -> void:
 		var box := AABB(Vector3(-d.size.x / 2, 0.0, -d.size.z / 2), d.size)
 		_box(cast.spec["id"], cast.spec["cars"][i]["role"], box, from, lay)
 		_expect(d.parked and d.reg < 0 and d.near_occupant >= 0, "traffic car in a lane")
+		_expect(d.size.x <= 1.601 and absf(Vector2(from.basis.z.x, from.basis.z.z).dot(lay["along"])) > .999,
+				"parked skit car is wide or points across the kerb")
 
 
 func _bounds(id: String, pose: int) -> AABB:
@@ -289,10 +303,6 @@ func _overhang(kind: String, id: String, p: Vector3, lay: Dictionary) -> void:
 			rel.dot(lay["along"]), rel.dot(lay["out"]), p.y], kind + "/" + id)
 
 
-func _test_metres(kind: String) -> float:
-	return 280.0 if Skits.room(kind).y < 4.2 else 400.0
-
-
 func _strip(kind: String, s: float, left: bool) -> Dictionary:
 	var lay := Pavement.strip(_graph, 0, s, left, Skits.room(kind))
 	lay["height"] = Skits.entry(kind)["height"]
@@ -319,7 +329,7 @@ func _check_owner(kinds: Array) -> void:
 	_expect(not _crashes._small_shares().has("locker"), "closed skit is eligible")
 	_crashes.hour = func() -> float: return 12.0
 	for kind: String in kinds:
-		var metres := _test_metres(kind)
+		var metres := 400.0
 		for flag: String in [kind, "%s,%d,0" % [kind, metres]]:
 			_crashes.test_flag(flag, Vector2(metres - 41.0, 0), Vector2.RIGHT)
 			_expect(not _crashes.scene.is_empty(), flag + " did not place")
@@ -362,7 +372,21 @@ func _check_owner(kinds: Array) -> void:
 	for i in 12:
 		_crashes._skit_step(DT)
 	_expect(_crashes.scene["skit_beat"] == Crashes.SkitBeat.SETUP, "act before 40 m")
+	_player[0] = Vector3(393, 0, 0)
+	for i in 75:
+		_crashes._skit_step(DT)
+	_expect(not _crashes.scene["skit_spoke"], "the director spoke beside the car")
+	_crashes.clear()
+	_crashes._recency = Crashes.Rules.Recency.new()
+	_crashes.test_flag("film_set,400,0", from, Vector2.RIGHT)
+	_player[0] = Vector3(354, 0, 0)
+	_player[1] = 70.0
+	for i in 31:
+		_crashes._skit_step(DT)
+	_expect(_crashes.scene["skit_beat"] == Crashes.SkitBeat.ACT and not _crashes.scene["skit_spoke"],
+			"the director spoke before 45 m")
 	_player[0] = Vector3(362, 0, 0)
+	_player[1] = 36.0
 	for i in 95:
 		_crashes._skit_step(DT)
 	_expect(_crashes.scene["skit_beat"] == Crashes.SkitBeat.HOLD and not _crashes._recency.needs_observation(),
@@ -410,7 +434,15 @@ func _check_preparation() -> void:
 
 
 func _check_rollback() -> void:
-	var lay := _strip("tow_owner", 400.0, false)
+	# Two compact cars cannot share an authored strip. Exhaust the second pool with two
+	# fixture roles so the real acquisition path still has to return the first car.
+	var spec := Skits.entry("pizza_car")
+	var original: Array = spec["cars"]
+	var van: Dictionary = original[0].duplicate()
+	van["kind"] = Traffic.Kind.VAN
+	van["role"] = "fixture_van"
+	spec["cars"] = [original[0], van]
+	var lay := _strip("pizza_car", 400.0, false)
 	var vans: Array[Traffic.Driver] = []
 	while true:
 		var d := _traffic.add_parked_car(0, 600.0, Vector3(600, 0, 0), 0, 0, 0, Color.WHITE, Traffic.Kind.VAN)
@@ -418,22 +450,14 @@ func _check_rollback() -> void:
 			break
 		vans.append(d)
 	var cars_free := _traffic._free_slots[Traffic.Kind.CAR].size()
-	var blocked := _crashes.skits.acquire("tow_owner", 0, lay, false, _traffic, 0, 0, _map.ground_height)
-	_expect(blocked.is_empty() and _traffic._free_slots[Traffic.Kind.CAR].size() == cars_free, "first pool failure")
+	var blocked := _crashes.skits.acquire("pizza_car", 0, lay, false, _traffic, 0, 0, _map.ground_height)
+	_expect(blocked.is_empty() and _traffic._free_slots[Traffic.Kind.CAR].size() == cars_free, "later pool failure leaked a compact car")
 	for d: Traffic.Driver in vans:
 		_traffic.drop_parked(d)
-	var cars: Array[Traffic.Driver] = []
-	while true:
-		var d := _traffic.add_parked_car(0, 600.0, Vector3(600, 0, 0), 0, 0, 0, Color.WHITE)
-		if d == null:
-			break
-		cars.append(d)
-	var vans_free := _traffic._free_slots[Traffic.Kind.VAN].size()
-	_crashes.test_flag("tow_owner,400,0", Vector2(359, 0), Vector2.RIGHT)
-	_expect(_crashes.scene.is_empty() and _crashes.skits.cast == null and _traffic._free_slots[Traffic.Kind.VAN].size() == vans_free,
-			"later pool failure leaked the tow truck or the cast")
-	for d: Traffic.Driver in cars:
-		_traffic.drop_parked(d)
+	spec["cars"] = original
+	var ordinary := _traffic.add_parked_car(0, 600.0, Vector3(600, 0, 0), 0, 0, 0, Color.WHITE)
+	_expect(ordinary.width_scale == 1.0 and is_equal_approx(ordinary.size.x, Models.TRAFFIC[0][0]["size"].x), "compact width leaked into traffic")
+	_traffic.drop_parked(ordinary)
 
 
 func _expect(ok: bool, problem: String, key := "") -> void:
@@ -441,3 +465,178 @@ func _expect(ok: bool, problem: String, key := "") -> void:
 		var id := problem if key.is_empty() else key
 		if not problems.has(id):
 			problems[id] = problem
+
+
+## Survey the real road and footway graph against mapped static obstacles. This builds only a
+## small spatial index from the committed map. Vehicle traffic and cameras vary between drives.
+func _check_city_fit(kinds: Array) -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	var city := SurveyMap.new()
+	root.add_child(city)
+	city.index(data)
+	var graph := LaneGraph.new(data["graph"], city)
+	var paths := []
+	for row: Dictionary in data["paths"]:
+		if row["k"] != "foot":
+			continue
+		var points := city._points(row["p"])
+		if points.size() >= 2 and CITY_CENTRE.grow(30.0).intersects(city._bounds(points).grow(.01)):
+			paths.append(row)
+	var walkers := Pedestrians.new()
+	await walkers.setup(city, null, null, {"paths": paths})
+	var pavement := Pavement.new()
+	pavement.graph = graph
+	pavement.map = city
+	pavement.soft = city
+	pavement.lamps = city
+	pavement.walkers = walkers
+	var candidates: Array[Vector2] = []
+	var inset := Pavement.END_ROOM + Pavement.ALONG
+	for edge in graph.e_a.size():
+		if graph.e_bridge[edge] != 0 or graph.e_dk[edge] >= 0 or graph.e_tn[edge] >= 0:
+			continue
+		var s := graph.e_s0[edge] + inset
+		while s <= graph.e_s1[edge] - inset:
+			if CITY_CENTRE.has_point(graph.point_at(edge, s)):
+				candidates.append(Vector2(edge, s))
+			s += 10.0
+	var samples := mini(SAMPLE_COUNT, candidates.size())
+	_expect(samples == SAMPLE_COUNT, "too few central streets to survey")
+	var baseline := 0
+	var hits := {}
+	for kind: String in kinds:
+		hits[kind] = 0
+	for i in samples:
+		var point := candidates[floori((float(i) + .5) * candidates.size() / samples)]
+		baseline += int(not pavement.find(int(point.x), point.y, "dig").is_empty())
+		var seen := {}
+		for kind: String in kinds:
+			var room := Skits.room(kind)
+			var height := float(Skits.entry(kind)["height"])
+			var key := Vector3(room.x, room.y, height)
+			if not seen.has(key):
+				var accept := func(lay: Dictionary) -> bool:
+					lay["height"] = height
+					return true
+				seen[key] = not pavement.find(int(point.x), point.y, kind, room, false, true, accept).is_empty()
+			hits[kind] += int(seen[key])
+	_expect(baseline > 0, "no baseline dig sites in city survey")
+	print("street skit fit (mapped static survey, %d sites): dig %.1f%%" % [samples, 100.0 * baseline / maxi(1, samples)])
+	for kind: String in kinds:
+		var share: float = float(hits[kind]) / maxi(1, samples)
+		print("street skit fit: %s %.1f%% (%d/%d)" % [kind, share * 100.0, hits[kind], samples])
+		_expect(share >= .1, kind + " fits fewer than 10% of surveyed kerbs")
+	walkers.free()
+	city.free()
+
+
+class SurveyMap extends Fakes.FlatMap:
+	## Separate 16 m bins for things that take the strip and for parked cars.
+	const BIN := 16.0
+	const CROWN_CELL := 4.0
+	var boxes := true  # Satisfies Pavement.find's soft-object dependency.
+	var _obstacles := {}
+	var _parked := {}
+	var _lamps := {}
+	var _crowns := {}
+
+	func index(data: Dictionary) -> void:
+		for row: Dictionary in data["buildings"]:
+			if float(row.get("mh", 0.0)) < 4.2:
+				_add(_obstacles, _points(row["p"]))
+		for row: Dictionary in data["lines"]:
+			var line := _points(row["p"])
+			for i in line.size() - 1:
+				_add(_obstacles, PackedVector2Array([line[i], line[i + 1]]))
+		var cars: Array = data["parked"]
+		for i in range(0, cars.size(), 4):
+			var at := Vector2(cars[i], cars[i + 1])
+			if CITY_CENTRE.grow(16.0).has_point(at):
+				var yaw := float(cars[i + 2])
+				_add(_parked, _rect(at, Vector2(sin(yaw), cos(yaw)), Vector2(2.1, .9)))
+		var lamps: Array = data["lamps"]
+		for i in range(0, lamps.size() - 1, 2):
+			var at := Vector2(lamps[i], lamps[i + 1])
+			if CITY_CENTRE.grow(16.0).has_point(at):
+				_add(_lamps, PackedVector2Array([at]))
+		var trees: Array = data["trees3d"]
+		var crowns: Array = data["trees3d_crown"]
+		for i in range(0, trees.size(), 6):
+			var at := Vector2(trees[i], trees[i + 1])
+			if not CITY_CENTRE.grow(16.0).has_point(at):
+				continue
+			var r := float(trees[i + 3]) * MapBuilder.CROWN_REACH * (float(crowns[i / 6]) / 100.0 if i / 6 < crowns.size() else 1.0)
+			var lo := Vector2i(((at - Vector2.ONE * r) / CROWN_CELL).floor())
+			var hi := Vector2i(((at + Vector2.ONE * r) / CROWN_CELL).floor())
+			for x in range(lo.x, hi.x + 1):
+				for z in range(lo.y, hi.y + 1):
+					var cell := Rect2(Vector2(x, z) * CROWN_CELL, Vector2.ONE * CROWN_CELL)
+					if at.distance_to(at.clamp(cell.position, cell.end)) <= r:
+						_crowns[Vector2i(x, z)] = true
+
+	func crown_over(x: float, z: float) -> bool:
+		return _crowns.has(Vector2i((Vector2(x, z) / CROWN_CELL).floor()))
+
+	func overlaps_car_box(pose: Transform3D, size: Vector3) -> bool:
+		return _meets(_parked, Vector2(pose.origin.x, pose.origin.z), Vector2(pose.basis.z.x, pose.basis.z.z), Vector2(size.z, size.x) * .5)
+
+	func overlaps_soft_line(pose: Transform3D, size: Vector3) -> bool:
+		return _meets(_obstacles, Vector2(pose.origin.x, pose.origin.z), Vector2(pose.basis.z.x, pose.basis.z.z), Vector2(size.z, size.x) * .5)
+
+	func lamp_over(middle: Vector2, dir: Vector2, half: Vector2) -> bool:
+		return _meets(_lamps, middle, dir, half)
+
+	func _meets(indexed: Dictionary, mid: Vector2, dir: Vector2, half: Vector2) -> bool:
+		var box := _rect(mid, dir, half)
+		var bounds := _bounds(box)
+		var lo := Vector2i((bounds.position / BIN).floor())
+		var hi := Vector2i((bounds.end / BIN).floor())
+		for x in range(lo.x, hi.x + 1):
+			for z in range(lo.y, hi.y + 1):
+				for points: PackedVector2Array in indexed.get(Vector2i(x, z), []):
+					if _overlap(box, points):
+						return true
+		return false
+
+	func _overlap(box: PackedVector2Array, points: PackedVector2Array) -> bool:
+		if Geometry2D.is_point_in_polygon(points[0], box):
+			return true
+		if points.size() > 2 and Geometry2D.is_point_in_polygon(box[0], points):
+			return true
+		for i in points.size() if points.size() > 2 else points.size() - 1:
+			for j in 4:
+				if Geometry2D.segment_intersects_segment(points[i], points[(i + 1) % points.size()], box[j], box[(j + 1) % 4]) != null:
+					return true
+		return false
+
+	func _add(indexed: Dictionary, points: PackedVector2Array) -> void:
+		if points.is_empty():
+			return
+		var bounds := _bounds(points)
+		if not bounds.grow(.01).intersects(CITY_CENTRE.grow(16.0)):
+			return
+		var lo := Vector2i((bounds.position / BIN).floor())
+		var hi := Vector2i((bounds.end / BIN).floor())
+		for x in range(lo.x, hi.x + 1):
+			for z in range(lo.y, hi.y + 1):
+				var cell := Vector2i(x, z)
+				if not indexed.has(cell):
+					indexed[cell] = []
+				indexed[cell].append(points)
+
+	func _bounds(points: PackedVector2Array) -> Rect2:
+		var bounds := Rect2(points[0], Vector2.ZERO)
+		for p: Vector2 in points:
+			bounds = bounds.expand(p)
+		return bounds
+
+	func _rect(mid: Vector2, dir: Vector2, half: Vector2) -> PackedVector2Array:
+		var x := dir * half.x
+		var z := Vector2(-dir.y, dir.x) * half.y
+		return PackedVector2Array([mid - x - z, mid + x - z, mid + x + z, mid - x + z])
+
+	func _points(coords: Array) -> PackedVector2Array:
+		var out := PackedVector2Array()
+		for i in range(0, coords.size() - 1, 2):
+			out.append(Vector2(coords[i], coords[i + 1]))
+		return out

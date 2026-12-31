@@ -11,6 +11,8 @@ const Traffic := preload("res://scripts/traffic.gd")
 const FILE := "res://data/street_skits.json"
 const LINES := "street_skits"
 const COMING_UP := 40.0
+const SPEECH_NEAR := 12.0
+const SPEECH_FAR := 45.0
 const READ_REACH := 55.0
 const POSE_STEP := 1.0 / 30.0
 
@@ -117,7 +119,7 @@ static func valid(row: Dictionary) -> bool:
 		return false
 	var ids := {}
 	for end: Dictionary in endings:
-		if ids.has(end["id"]) or end.get("act", {}).is_empty() or end.get("talk", []).is_empty() or end["talk"].size() > 2:
+		if ids.has(end["id"]) or end.get("act", {}).is_empty() or end.get("talk", []).size() != 1:
 			return false
 		ids[end["id"]] = true
 		for id: String in end["act"]:
@@ -278,6 +280,9 @@ func acquire(kind: String, index: int, lay: Dictionary, mirrored: bool, pool: No
 			for acquired: Traffic.Driver in drivers:
 				pool.drop_parked(acquired)
 			return []
+		var width := float(row.get("width", d.size.x))
+		d.width_scale = width / d.size.x
+		d.size.x = width
 		pool.park(d, e, s, p, yaw)
 		if bool(row.get("hazard", false)):
 			d.hazard = true
