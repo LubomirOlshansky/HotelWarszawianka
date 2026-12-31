@@ -123,7 +123,7 @@ const BOUNCE_HARD_MOST := 3.0
 ## Mid2: a hit turns the nose over several steps, never in one: TURN_EASE of what is left a second, at
 ## most TURN_FASTEST rad/s. As far as TURN_WALL off a wall, TURN_NARROW past a post or a trunk.
 const TURN_EASE := 8.0
-const TURN_FASTEST := 3.6
+const TURN_FASTEST := 3.0
 const TURN_WALL := deg_to_rad(55.0)
 const TURN_NARROW := deg_to_rad(28.0)
 ## Mid2, something narrow (a mast, a trunk, a wall's end) met nose on: how much of the car's width

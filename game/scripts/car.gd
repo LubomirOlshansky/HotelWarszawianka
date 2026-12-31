@@ -408,6 +408,7 @@ var collide := CollideRules.V1:
 		if preset != collide:
 			collide = preset
 			_hit_turn = 0.0
+			_sprung = false
 			_clip(0.0)
 ## v2: this contact episode's head-on kick and corner pivot are spent, the hardest angle it took
 ## (deg), the speed the answer gave it (m/s: kept, less a light scrape, while the nose turns off
@@ -418,6 +419,8 @@ var _ep_angle := -1.0
 var _slide_floor := 0.0
 ## Mid2: the turn of the nose a hit still owes (rad), given over several steps (`_give_turn`).
 var _hit_turn := 0.0
+## Mid2: it goes backwards because a hit threw it back, not because the player reverses.
+var _sprung := false
 ## Mid2: what the last slip past something narrow keeps, and the way past it when it was met too squarely.
 var _slip_keep := SLIP_KEEP
 var _slip_share := 0.0
@@ -885,7 +888,9 @@ func _step(dt: float) -> void:
 	var turn := max_turn(absf(speed), gas)
 	# Moving backwards the car turns the other way for the same steering.
 	# (Not while it springs back off a wall: that is no reversing.)
-	var backwards := -1.0 if speed < -0.3 and _hit_turn == 0.0 else 1.0
+	if brake_now or speed > -0.3:
+		_sprung = false
+	var backwards := -1.0 if backing(speed) else 1.0
 
 	var s := steer
 	if target_dir != Vector3.ZERO:
@@ -1408,6 +1413,7 @@ func _wall_answer(v_in: Vector3, n: Vector3, fwd: Vector3, first: bool, brake_no
 			if collide == CollideRules.MID2:
 				var most := CollideRules.TURN_WALL if _past == Vector3.ZERO else CollideRules.TURN_NARROW
 				_hit_turn = clampf(a, -most, most)
+				_sprung = true
 				ans["kick_deg"] = 0.0
 			var kick := signf(a) * minf(deg_to_rad(float(ans["kick_deg"])), absf(a))
 			# Only as far as the car fits there (a pen, a gap narrower than the car is long: turning
@@ -1532,6 +1538,12 @@ func _clip(side: float) -> void:
 	if side != _clip_side:
 		_clip_side = side
 		wall_min_slide_angle = CollideRules.CLIP_SLIDE if side != 0.0 else 0.0
+
+
+## Going backwards on purpose: the steering turns round and the brake pedal says so. Not while a hit
+## throws the car back.
+func backing(speed := forward_speed) -> bool:
+	return speed < -0.3 and not _sprung
 
 
 ## Mid2: turns the nose by this step's part of what the hit owes, where the car fits; the player's
@@ -1857,6 +1869,7 @@ func _clear_contact_state() -> void:
 	_wall_side = 0.0
 	_slide_floor = 0.0
 	_hit_turn = 0.0
+	_sprung = false
 	_clip(0.0)
 	_n_hist.clear()
 	_kicked = false

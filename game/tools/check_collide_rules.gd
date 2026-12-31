@@ -200,6 +200,7 @@ func _hit(what: String, off: float, s: float, second := false) -> void:
 	car.forward_speed = s
 	car.throttle = 0.6
 	var snap := 0.0
+	var backed := false  # thrown back is not reversing: the pedal and the steering must not say so
 	var back := 0.0
 	var least := s
 	var sideways := 0.0
@@ -207,13 +208,14 @@ func _hit(what: String, off: float, s: float, second := false) -> void:
 		await physics_frame
 		var yaw := car.rotation.y
 		car._step(1.0 / 60.0)
+		backed = backed or car.backing()
 		snap = maxf(snap, absf(rad_to_deg(angle_difference(yaw, car.rotation.y))))
 		back = maxf(back, car.vel.z)
 		least = minf(least, car.vel.length())
 		if i < 30:
 			sideways = maxf(sideways, absf(car.vel.x))
 	var end := car.vel.length()
-	var ok := snap <= SNAP_MOST and car.unsticks == 0 and end >= 4.0
+	var ok := snap <= SNAP_MOST and not backed and car.unsticks == 0 and end >= 4.0
 	if off == INF or off == 0.0 or second:
 		ok = ok and back >= 1.0 and sideways <= s * 0.5
 	else:

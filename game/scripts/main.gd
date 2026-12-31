@@ -5995,7 +5995,7 @@ func _process(dt: float) -> void:
 	if flying:
 		hud.set_speed(roundi(speed * 3.6), roundi(heli.height_above))
 	else:
-		hud.set_speed(roundi(absf(car.forward_speed) * 3.6), -1, car.forward_speed < -0.3)  # backing up: HAMULEC reads WSTECZ
+		hud.set_speed(roundi(absf(car.forward_speed) * 3.6), -1, car.backing())  # backing up: HAMULEC reads WSTECZ
 	missions.tick(dt, pos, speed, flying)
 	_show_target()
 	_stop_assist()
