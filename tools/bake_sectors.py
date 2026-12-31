@@ -833,6 +833,9 @@ SITE_AREAS = [
     (-1725.0, -1290.0, -1620.0, -1125.0),
     # The 14 unnamed Jana Pawła II retail partitions and the Nowolipie 17B slab.
     (-2119.0, -1033.0, -2074.0, -966.0),
+    (-2043.0, -945.0, -2037.0, -939.0),  # Femina crossing, the north-east house
+    (-2151.0, -882.0, -2145.0, -876.0),  # Femina crossing, the north-west house
+    (-2103.0, -816.0, -2097.0, -810.0),  # Femina crossing, the south-west house
     (-2024.0, -887.0, -1987.0, -837.0),  # Femina corner, the east wing and cinema
     (-2217.0, -1047.0, -2214.0, -1043.0),  # Pasaż Muranów: unnamed south retail outline
     (-2174.0, -1405.0, -2169.0, -1401.0),  # SP 210: unnamed covered link beside the named school and gym
