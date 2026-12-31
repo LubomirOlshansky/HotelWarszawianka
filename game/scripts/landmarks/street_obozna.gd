@@ -510,6 +510,8 @@ func _obz_ramp(left: float, right: float, low_top: float, high_top: float) -> vo
 	var stone := OBZ_HOTEL_GRANITE
 	var depth := 1.10
 	_obz_granite(left, right, high_top, Vector2(low_top, high_top), depth, [])
+	# The bank stands 1.1 m out of the outline, so it carries its own collider.
+	_collide_proud(left, right, depth, _obz_grade((left + right) * 0.5, depth), minf(low_top, high_top))
 	for k in count:
 		var t0 := float(k) / count
 		var t1 := float(k + 1) / count
@@ -677,6 +679,7 @@ func _obz_glazed_porch(u: float, apex: float, first: float, rows: Array) -> void
 	var out := _b
 	var along := _a
 	_obz_landing(side0, side1, depth + 0.20, sill)
+	_collide_proud(side0, side1, depth, sill, spring)
 	kit_glass_vault(_w(u, 0.0), _w(u, depth + 0.03), spring, half, apex - spring, 3,
 			PAL_GLASS_STEEL, OBZ_PORCH, true)
 	_kbox(side0, side1, 0.02, depth + 0.03, spring - 0.095, spring, OBZ_PORCH)
