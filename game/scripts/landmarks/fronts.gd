@@ -299,6 +299,8 @@ func _build_block(site: Dictionary) -> void:
 	var d = JSON.parse_string(data.slice(4, 4 + head_size).get_string_from_utf8())
 	var at := 4 + head_size
 	_g = _ground_under(site["raw"])
+	_block_lift = _stand_lift(PackedVector2Array(site["raw"]))
+	_block_top = maxf(float(d["top"]), 1.0)
 	var seed := fposmod(float(str(site["block"]).hash() % 1000) / 1000.0, 1.0) * 0.98 + 0.01
 	if site.has("lawn"):
 		_block_lawn(site)
@@ -335,7 +337,7 @@ func _build_block(site: Dictionary) -> void:
 			var q: Array[Vector3] = []
 			for k in 3:
 				var o := at + i * 18 + k * 6
-				q.append(Vector3(data.decode_s16(o) * 0.01 + ox, data.decode_s16(o + 2) * 0.01 + _g, data.decode_s16(o + 4) * 0.01 + oz))
+				q.append(Vector3(data.decode_s16(o) * 0.01 + ox, _block_y(data.decode_s16(o + 2) * 0.01), data.decode_s16(o + 4) * 0.01 + oz))
 			var n := (q[1] - q[0]).cross(q[2] - q[0])
 			if n.length_squared() < 1e-8:
 				continue
@@ -357,15 +359,15 @@ func _build_block(site: Dictionary) -> void:
 				_tri(q[0], q[1], q[2], n, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), 0.0)
 				continue
 			var t := Vector2(-n.z, n.x).normalized()
-			var ua := Vector2(Vector2(q[0].x, q[0].z).dot(t), q[0].y - _g)
-			var ub := Vector2(Vector2(q[1].x, q[1].z).dot(t), q[1].y - _g)
-			var uc := Vector2(Vector2(q[2].x, q[2].z).dot(t), q[2].y - _g)
+			var ua := Vector2(Vector2(q[0].x, q[0].z).dot(t), q[0].y - _g - _block_lift)
+			var ub := Vector2(Vector2(q[1].x, q[1].z).dot(t), q[1].y - _g - _block_lift)
+			var uc := Vector2(Vector2(q[2].x, q[2].z).dot(t), q[2].y - _g - _block_lift)
 			if role == "facade" and plain.has(facade_i):
 				_mode = M_STONE  # its own modelled windows only (index.json `plain`)
 				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, 0.0, false)
 			elif role == "facade":
 				_mode = -seed if office else seed
-				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, top, false)
+				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, top - _block_lift, false)
 			else:
 				_mode = pack_pane(pane_class, data[panes + i] / 256.0, fposmod(data[panes + i] * 0.618034, 1.0)) if role == "glass" else M_STONE
 				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, 0.0, false)
@@ -386,6 +388,21 @@ func _build_block(site: Dictionary) -> void:
 ## leaves a car room in front of it, and how high over the ground a car is stopped.
 const OUT_WALL := 0.5
 const BUMPER := 1.2
+
+
+## How far the block being built stands over its lowest corner (`_stand_lift`), and its model's height.
+var _block_lift := 0.0
+var _block_top := 1.0
+
+
+## The height of a block model's point `h` over its own foot. The model was drawn on flat ground and stood
+## on the lowest corner of its outline, so on a slope its ground floor lay under the pavement (Marszałkowska 76
+## on Hoża: 1.7 m). Its storeys now start at the pavement and close up a little so that the roof stays
+## where it was measured; the foot of its walls stays in the ground.
+func _block_y(h: float) -> float:
+	if _block_lift == 0.0 or h < 0.1:
+		return _g + h
+	return _g + h + _block_lift * (1.0 - clampf(h / _block_top, 0.0, 1.0))
 
 
 ## LoD2's walls are no longer drawn or solid once the block's model has them (map_builder.gd
@@ -420,7 +437,7 @@ func _fit_open(site: Dictionary, fit: BlockFit.Block, d: Dictionary, data: Packe
 			var q: Array[Vector3] = []
 			for k in 3:
 				var o := at + i * 18 + k * 6
-				q.append(Vector3(data.decode_s16(o) * 0.01 + float(d["ox"]), data.decode_s16(o + 2) * 0.01 + _g,
+				q.append(Vector3(data.decode_s16(o) * 0.01 + float(d["ox"]), _block_y(data.decode_s16(o + 2) * 0.01),
 						data.decode_s16(o + 4) * 0.01 + float(d["oz"])))
 			var c := (q[1] - q[0]).cross(q[2] - q[0])
 			if c.length_squared() < 1e-8:
@@ -491,8 +508,8 @@ func _glaze_block(id: String, ox: float, oz: float, seed: float, pane_class: int
 	for i in range(0, list.size() - 7, 8):
 		var a := Vector2(float(list[i]) + ox, float(list[i + 1]) + oz)
 		var b := Vector2(float(list[i + 2]) + ox, float(list[i + 3]) + oz)
-		var y0 := _g + float(list[i + 4])
-		var y1 := _g + float(list[i + 5])
+		var y0 := _block_y(float(list[i + 4]))
+		var y1 := _block_y(float(list[i + 5]))
 		if fit != null:
 			y1 = minf(fit.cap(Vector3(a.x, y1, a.y)), fit.cap(Vector3(b.x, y1, b.y)))
 			if y1 - y0 < 0.3:
@@ -1740,8 +1757,11 @@ func _pf_front(f: Dictionary, d: Dictionary) -> void:
 	_o = from + _b * float(f.get("out", 0.0))  # LoD2's own wall can lean out past the front: `out` clears it
 	var width := from.distance_to(to)
 	var mid := width * 0.5
+	var low := _g
+	var lift := _stand_lift(PackedVector2Array([from, to]), _b)
+	_g += lift  # this front's own pavement; put back at its end
 	var g := _g
-	var h: float = f["h"]
+	var h: float = float(f["h"]) - lift
 	var gf: float = d["gf"]
 	var bays: int = f["bays"]
 	var floors: int = f["floors"]
@@ -1752,7 +1772,7 @@ func _pf_front(f: Dictionary, d: Dictionary) -> void:
 	var trim := Color(d["trim"])
 	var style: String = d["style"]
 	var glass := Color("#2c3640")
-	_lbox(mid, 0.12, mid, 0.16, g - 0.3, g + gf, base)
+	_lbox(mid, 0.12, mid, 0.16, low - 0.3, g + gf, base)
 	_lbox(mid, 0.12, mid, 0.16, g + gf, g + h, wall)
 	_lbox(mid, 0.34, mid, 0.08, g + gf - 0.25, g + gf, trim)
 	var shops: bool = d.get("shops", false)
@@ -1802,6 +1822,7 @@ func _pf_front(f: Dictionary, d: Dictionary) -> void:
 		_lbox(mid, 0.62, mid + 0.3, 0.44, g + h - 0.5, g + h, trim)
 	else:
 		_lbox(mid, 0.3, mid, 0.14, g + h - 0.3, g + h, trim)
+	_g = low
 
 
 ## The front's wall in a house type's drawing (building.gdshader house_facade, UV2.x as HouseTypes.encode): the

@@ -273,6 +273,44 @@ func _ground_under(poly: PackedVector2Array) -> float:
 	return g if g < INF else 0.0
 
 
+## The least a house has to stand under its pavement before it is lifted (m), and the most it may be.
+const STAND_LEAST := 0.15
+const STAND_MOST := 5.0
+
+
+## How far over `_g` (a house's lowest corner) its pavement lies along `line` (plan points in order): the level
+## that 85 % of the line's length is at or under, as map_builder.gd `_pavement_levels` has it for the plain
+## houses. `out` is the side the street is on; without it `line` is a whole outline and its outside counts. 0 where the two agree, and
+## where they differ by more than a storey and a half (a house over a cutting).
+func _stand_lift(line: PackedVector2Array, out := Vector2.ZERO) -> float:
+	var samples: Array[Vector2] = []
+	var total := 0.0
+	var ring := out == Vector2.ZERO
+	for i in line.size() if ring else line.size() - 1:
+		var a := line[i]
+		var b := line[(i + 1) % line.size()]
+		var length := a.distance_to(b)
+		if length < 0.3:
+			continue
+		var t := (b - a) / length
+		var side := Vector2(-t.y, t.x) if ring else out
+		if ring and Geometry2D.is_point_in_polygon((a + b) * 0.5 + side * 0.2, line):
+			side = -side
+		var steps := maxi(1, ceili(length / 4.0))
+		for k in steps:
+			var p := a.lerp(b, (k + 0.5) / steps) + side * 1.2
+			samples.append(Vector2(map.terrain_height(p.x, p.y), length / steps))
+			total += length / steps
+	samples.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x < q.x)
+	var sum := 0.0
+	for q in samples:
+		sum += q.y
+		if sum >= total * 0.85:
+			var lift := q.x - _g
+			return lift if lift >= STAND_LEAST and lift <= STAND_MOST else 0.0
+	return 0.0
+
+
 # --- The Palace's venues (F, 2026-11-07: "add the entertainment the Palace has, Bar Studio and the others")
 
 ## A clock dial facing `n` (plan, unit) centred at plan point c, height y: a cream disc
