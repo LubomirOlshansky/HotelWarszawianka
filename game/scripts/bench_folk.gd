@@ -1,6 +1,6 @@
 extends Node3D
 ## People on the city's benches (F 2026-12-31: "people sit, and when I drive up they run away and look
-## back"): the benches near the view are taken by one to three people, by the hour, the month and the
+## back"): the benches near the view are taken by one or two people, by the hour, the month and the
 ## rain. When the player's car comes at them they spring up, run clear, turn round and shake a fist, and
 ## walk back once it has gone; when it only roars past, they hop in their seats. Nobody is ever hit, and
 ## nobody here is a child.
@@ -30,9 +30,12 @@ const BOUNDS := &"seats_bounds"
 ## Nobody gets further from their bench than this (m; the culling box).
 const STRAY := 14.0
 ## Seats along a bench (m from its middle), by how many sit there.
-const PLACES := [[0.0], [-0.42, 0.42], [-0.58, 0.0, 0.58]]
+const PLACES := [[0.0], [-0.46, 0.46]]
 ## The figure's hips sit this far in front of the backrest's side of the seat (m).
 const SEAT_BACK := 0.04
+## Metres between two people who sit: some benches of the map stand end into end, and the second one then
+## stays empty, or its people would sit through the first one's.
+const ELBOWS := 0.55
 
 ## The shapes of `mesh()`: on foot, a fist in the air, seated, in mid-leap.
 enum Shape { FOOT, FIST, SEAT, LEAP }
@@ -164,11 +167,12 @@ static func level(hour: float, month: int, rain: bool) -> float:
 
 
 ## How many sit on the bench `key` at `share` (0..3): the same bench always has the same answer.
+## Two at most: three of these square figures in a row look like one lump.
 static func seated(key: Vector2i, share: float) -> int:
 	var h := absi(hash(key))
 	if float(h % 1000) / 1000.0 >= share:
 		return 0
-	return [1, 1, 2, 2, 2, 3][(h / 1000) % 6]
+	return 1 if (h / 1000) % 5 == 0 else 2
 
 
 func _ready() -> void:
@@ -339,8 +343,8 @@ func _scan(eye: Vector2) -> void:
 	for f: Array in found:
 		if used + int(f[4]) > cap:
 			break
-		_seat(f[1], f[2], f[3], f[4])
-		used += int(f[4])
+		if _seat(f[1], f[2], f[3], f[4]):
+			used += int(f[4])
 
 
 ## The places of a node of SEATS in the world.
@@ -368,7 +372,17 @@ func _unseen(at: Vector3, far: float) -> bool:
 	return far > POP or not on_screen.is_valid() or not on_screen.call(at, 1.2) or benches.is_empty()
 
 
-func _seat(key: Vector2i, at: Vector3, yaw: float, many: int) -> void:
+func _taken(at: Vector3, home: Vector3) -> bool:
+	for b: Bench in benches.values():
+		if b.at.distance_squared_to(at) < 9.0:
+			for p in b.folk:
+				if p.home.distance_squared_to(home) < ELBOWS * ELBOWS:
+					return true
+	return false
+
+
+## False where the place is taken already.
+func _seat(key: Vector2i, at: Vector3, yaw: float, many: int) -> bool:
 	var b := Bench.new()
 	b.key = key
 	b.at = at
@@ -379,6 +393,8 @@ func _seat(key: Vector2i, at: Vector3, yaw: float, many: int) -> void:
 	for i in many:
 		var p := Sitter.new()
 		p.home = at + along * float(PLACES[many - 1][i]) - front * SEAT_BACK
+		if _taken(at, p.home):
+			return false
 		p.pos = p.home
 		p.yaw = yaw
 		p.shirt = Color(str(COATS[(h + i * 5) % COATS.size()]))
@@ -387,6 +403,7 @@ func _seat(key: Vector2i, at: Vector3, yaw: float, many: int) -> void:
 		b.folk.append(p)
 	benches[key] = b
 	_dirty = true
+	return true
 
 
 # --- the car --------------------------------------------------------------------------------

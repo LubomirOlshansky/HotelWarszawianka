@@ -134,6 +134,7 @@ func _check_benches() -> void:
 	var seats := PackedFloat32Array()
 	for i in 60:
 		seats.append_array([float(i % 10) * 9.0, 0.0, float(i / 10) * 9.0, 0.7 * i])
+		seats.append_array([float(i % 10) * 9.0 + 0.9 * cos(0.7 * i), 0.0, float(i / 10) * 9.0 - 0.9 * sin(0.7 * i), 0.7 * i])  # a second one into its end, as the map has
 	row.set_meta(BenchFolk.MapBuilder.SEATS, seats)
 	row.add_to_group(BenchFolk.MapBuilder.SEATS)
 	root.add_child(row)
@@ -146,8 +147,13 @@ func _check_benches() -> void:
 	f.set_process(false)
 	f._scan(Vector2(40.0, 25.0))
 	var people := 0
+	var sat: Array[Vector3] = []
 	for b: BenchFolk.Bench in f.benches.values():
 		people += b.folk.size()
+		for p in b.folk:
+			for other in sat:
+				_expect(p.home.distance_to(other) > 0.5, "two people sit %.2f m from each other at %s" % [p.home.distance_to(other), p.home])
+			sat.append(p.home)
 	_expect(people > 20 and people <= BenchFolk.MAX, "%d people on 60 benches (want 21 to %d)" % [people, BenchFolk.MAX])
 	const DT := 1.0 / 30.0
 	var closest := INF
