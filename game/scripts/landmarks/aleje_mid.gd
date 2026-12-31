@@ -348,6 +348,8 @@ func _a42_yard(main: PackedVector2Array, wing: PackedVector2Array, g: float) -> 
 
 const K51_TOP := 27.4
 const K51_TIERS := [[5.3, 12.1], [12.1, 19.2]]
+const K51_GROUND_KIT := preload("res://scripts/ground_kit.gd")
+const K51_GRANITE := Color("#6e7278")
 ## Widok drives under the block's north end (the lane graph's edge): the ground floor leaves this strip open.
 const K51_WIDOK := [Vector2(-578.0, 274.4), Vector2(-560.0, 268.3)]
 const K51_WIDOK_HALF := 3.2
@@ -362,12 +364,15 @@ func _build_krucza51(site: Dictionary) -> void:
 	var ring := kit_ccw(rings[0])
 	var g := _ground_under(ring)
 	_g = g
+	_mode = M_STONE
 	kit_night("flats_warm")
 	var none := Color(0, 0, 0, 0)
 	var east := -AJ_WEST
 	var se := Vector2(-541.6, 337.6)
 	var sw := Vector2(-560.0, 343.5)
 	var ne := Vector2(-562.6, 272.5)
+	var north := Vector2(-565.4, 263.5)
+	var end := Vector2(-571.9, 242.5)
 	# Both tiers of the corner stand behind columns: the avenue's five bays and Krucza's first ten metres.
 	var w := kit_front_out(sw, se, AJ_SOUTH)
 	var open := _aj_cut(ring, 0.4, w - 0.4, 1.2)
@@ -379,10 +384,20 @@ func _build_krucza51(site: Dictionary) -> void:
 	var b: Vector2 = K51_WIDOK[1]
 	var side := (b - a).normalized().orthogonal() * K51_WIDOK_HALF
 	var passage := kit_ccw(PackedVector2Array([a + side, b + side, b - side, a - side]))
+	var east_arcade := PackedVector2Array([_w(e0, -1.2), _w(e0 + 10.0, -1.2)])
+	var street := PackedVector2Array([se, ne])
+	var pharmacy := PackedVector2Array([north, end])
+	var lower_fronts: Array[PackedVector2Array] = [street, pharmacy, east_arcade]
 	for part: PackedVector2Array in Geometry2D.clip_polygons(open, passage):
-		_prism(kit_ccw(part), g - 0.4, g + 4.6, AJ_GRANITE, none, M_STONE)
+		_k51_ground_walls(kit_ccw(part), lower_fronts, g - 1.2, g + 4.6, a, (b - a).normalized())
+	# The granite shops replace the outside of the first-floor band on Krucza.
+	# Keep the band across the arcade and across the Widok bridge at its old level.
+	_k51_ground_walls(ring, [street, pharmacy], g + 4.6, g + 5.3, a, (b - a).normalized(), A42_PALE)
+	_wall(se, se.lerp(ne, 10.4 / ew), g + 4.6, g + 5.3, _b, A42_PALE)
+	_cap(ring, g + 5.3, A42_BACK)
 	for t: Array in K51_TIERS:
-		_prism(ring, g + float(t[0]) - 0.7, g + float(t[0]), A42_PALE, A42_BACK, M_STONE, M_STONE)
+		if float(t[0]) > 5.3:
+			_prism(ring, g + float(t[0]) - 0.7, g + float(t[0]), A42_PALE, A42_BACK, M_STONE, M_STONE)
 		_prism(open, g + float(t[0]), g + float(t[1]) - 0.7, A42_STONE, none, M_STONE)
 	_prism(ring, g + 18.5, g + 19.2, A42_PALE, Color("#a39b8b"), M_STONE, M_STONE)
 	kit_ledge_ring(ring, g + 18.85, 0.35, A42_PALE, 0.5)
@@ -394,10 +409,13 @@ func _build_krucza51(site: Dictionary) -> void:
 		_collide(kit_ccw(part))
 	w = kit_front_out(sw, se, AJ_SOUTH)
 	_k51_face(0.0, w, 5, g)
-	kit_face(-1.2)
-	kit_shop_band(0.6, w - 0.6, g + 0.35, g + 3.2, w / 5.0, PAL_GLASS_DARK, 0.7)
 	for k in 5:
 		var u := (k + 0.5) * w / 5.0
+		var half := w * 0.10 - 0.42
+		var level := _k51_pavement(u - half, u + half)
+		_k51_arcade_floor(maxf(0.4, u - w * 0.10), minf(w - 0.4, u + w * 0.10))
+		kit_face(-1.2)
+		kit_display_window(u, level, g + 3.2, half, AJ_IRON, PAL_GLASS_DARK, true, k == 2)
 		_kquad(u - 1.6, u + 1.6, g + 3.3, g + 4.3, -1.1, Color("#8f2424") if k == 2 else Color("#23211f"))
 		_kquad(u - 1.6, u + 1.6, g + 3.36, g + 3.42, -1.05, Color("#c8322e"))
 		_aj_sign(["STEKI", "RYBA", "BULDOŻEK", "MECZE", "FRYTKI"][k], u, g + 3.55, 0.46, Color("#f6e9c9"), -1.0)
@@ -415,21 +433,174 @@ func _build_krucza51(site: Dictionary) -> void:
 	var to := ew - 0.5 if south_first else e0 - 1.0
 	var cols := _spread(from, to, 17)
 	kit_casements(cols, [g + 6.2, g + 9.4, g + 13.1, g + 16.2], 1.65, 0.78, AJ_FRAME, AJ_GLASS, Bars.MULLION)
-	_aj_shops(from, to, g, 4.6, 3.5, [[from + 3.0, from + 10.0, "#30343a", "", "#f3ead2", ""], [from + 24.0, from + 32.0, "#28435e", "", "#ffffff", ""]])
+	_k51_south_shops(ew)
 	_aj_rail(from, to, g + 19.2)
 	kit_face(-1.25)
 	kit_casements(_spread(from, to, 17), [g + 20.4], 1.7, 0.72, AJ_FRAME, AJ_GLASS, Bars.MULLION, false)
 	kit_panes(_spread(from, to, 17), [g + 24.5], 0.8, 0.8, AJ_GLASS)
 	kit_face(0.0)
 	_aj_roof_row(ew, 11.0, g + K51_TOP, 52)
-	w = kit_front_out(Vector2(-565.4, 263.5), Vector2(-571.9, 242.5), east)
+	w = kit_front_out(north, end, east)
 	cols = _spread(0.4, w - 0.4, 6)
 	kit_casements(cols, [g + 6.2, g + 9.4, g + 13.1, g + 16.2], 1.65, 0.78, AJ_FRAME, AJ_GLASS, Bars.MULLION)
-	kit_shop_band(0.4, w - 0.4, g + 0.35, g + 3.6, 3.5, PAL_GLASS_DARK, 0.3)
+	_k51_north_shops(w)
 	var rows: Array = [g + 1.6]
 	for k in 8:
 		rows.append(g + 4.9 + k * 2.75)
-	_aj_yards(ring, AJ_SOUTH, rows, 3.2, A42_PALE.darkened(0.08), [east])
+	_k51_yards(ring, rows, a, b)
+
+
+## Put the storefront kit in the shell, with the same cut as collision at the passage jambs.
+func _k51_ground_walls(ring: PackedVector2Array, fronts: Array[PackedVector2Array], bottom: float,
+		top: float, passage_start: Vector2, passage_dir: Vector2, stone := K51_GRANITE) -> void:
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var replaced := false
+		for front in fronts:
+			if a.distance_to(Geometry2D.get_closest_point_to_segment(a, front[0], front[1])) < 0.025 and \
+					b.distance_to(Geometry2D.get_closest_point_to_segment(b, front[0], front[1])) < 0.025:
+				replaced = true
+				break
+		if not replaced:
+			var jamb := absf(absf((a - passage_start).cross(passage_dir)) - K51_WIDOK_HALF) < 0.02 and \
+					absf(absf((b - passage_start).cross(passage_dir)) - K51_WIDOK_HALF) < 0.02
+			_wall(a, b, bottom, top, _out(ring, a, b), stone.darkened(0.38) if jamb else stone)
+
+
+## Yard panes normally follow the uncut outline. Keep that grid upstairs, and leave out the
+## ground-floor panes and bars that would span the clear western mouth of Widok.
+func _k51_yards(ring: PackedVector2Array, rows: Array, start: Vector2, end: Vector2) -> void:
+	var dir := (end - start).normalized()
+	var length := start.distance_to(end)
+	var rail := A42_PALE.darkened(0.08)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		if a.distance_to(b) < 2.2 or out.dot(AJ_SOUTH) > 0.6 or out.dot(-AJ_WEST) > 0.8:
+			continue
+		var width := kit_front_out(a, b, out)
+		var cols := _spread(0.3, width - 0.3, maxi(1, roundi(width / 3.2)))
+		var ground_cols: Array[float] = []
+		for u: float in cols:
+			var p := _w(u, 0.05) - start
+			if p.dot(dir) < -0.8 or p.dot(dir) > length + 0.8 or absf(p.cross(dir)) > K51_WIDOK_HALF + 0.8:
+				ground_cols.append(u)
+		if ground_cols.size() == cols.size():
+			_aj_yard(a, b, out, rows, 3.2, rail)
+			continue
+		var glass := AJ_GLASS.darkened(0.15)
+		kit_panes(cols, rows.slice(1), 1.5, 1.55, glass)
+		kit_panes(ground_cols, [rows[0]], 1.5, 1.55, glass)
+		for u: float in ground_cols:
+			_kquad(u - 0.04, u + 0.04, rows[0], rows[0] + 1.55, 0.08, AJ_FRAME)
+		for k in range(2, cols.size(), 4):
+			var u: float = cols[k]
+			for y: float in rows.slice(1):
+				kit_balcony_run(u - 1.15, u + 1.15, y - 0.75, Rail.SOLID, rail, rail.darkened(0.2), 0.95)
+
+
+func _k51_pavement(a: float, b: float) -> float:
+	var level := -INF
+	for u: float in [a, (a + b) * 0.5, b]:
+		var p := _w(u, 0.5)
+		level = maxf(level, map.terrain_height(p.x, p.y))
+	return level
+
+
+## Carry the street grade across the covered walk to the threshold.
+func _k51_arcade_floor(a: float, b: float) -> void:
+	var ya := _k51_pavement(a, a) + 0.018
+	var yb := _k51_pavement(b, b) + 0.018
+	var plan := [_w(a, -1.2), _w(b, -1.2), _w(b, 0.0), _w(a, 0.0)]
+	_quad(Vector3(plan[0].x, ya, plan[0].y), Vector3(plan[1].x, yb, plan[1].y),
+			Vector3(plan[2].x, yb, plan[2].y), Vector3(plan[3].x, ya, plan[3].y), Vector3.UP, K51_GRANITE)
+
+
+## Survey widths are clear openings. Ordinates on the long front run from the south corner.
+func _k51_shop_row(a: float, b: float, units: Array[Dictionary], details := {}) -> void:
+	var levels: Array[float] = []
+	for unit in units:
+		var u: float = a + unit.at
+		var half: float = unit.w * 0.5
+		levels.append(_k51_pavement(u - half, u + half))
+	var spec := {"kit": "mdm", "stone": K51_GRANITE, "plinth": K51_GRANITE.darkened(0.10),
+			"units": units, "seed": 52}
+	K51_GROUND_KIT.on(self).kit_ground_row(a, b, _g - 1.2, _g + (5.27 if _face < 0.0 else 5.3), levels, spec.merged(details))
+
+
+func _k51_south_shops(width: float) -> void:
+	kit_face(-1.2)
+	_k51_arcade_floor(1.25, 10.4)
+	_k51_shop_row(0.4, 10.4, [
+		{"at": 2.28, "w": 3.45, "k": "door", "glazed": true, "paint": "#614133"},
+		{"at": 7.20, "w": 3.45, "k": "door", "glazed": true, "paint": "#2c4e78"},
+	])
+	_k51_shop_name("OBIADEK", 2.68, 3.7, Color("#f1deac"), Color("#694337"), -1.14)
+	_k51_shop_name("KAJZERKA", 7.6, 3.8, Color("#fff3cb"), Color("#244d82"), -1.14)
+	kit_face(0.0)
+	_k51_shop_row(10.4, width, [
+		{"at": 2.5, "w": 3.5, "k": "shop", "poster": "#a29a82", "paint": "#536552"},
+		{"at": 6.95, "w": 2.0, "k": "door", "paint": "#52392f"},
+		{"at": 11.72, "w": 3.5, "k": "shop", "poster": "#8a9599", "paint": "#30424e"},
+		{"at": 16.8, "w": 3.5, "k": "shop", "dark": true, "paint": "#512f44"},
+		{"at": 21.2, "w": 3.5, "k": "shop", "trade": "moda", "paint": "#512f44"},
+		{"at": 25.6, "w": 3.5, "k": "shop", "dark": true, "paint": "#3a302a", "transom": true},
+		{"at": 30.0, "w": 3.5, "k": "shop", "dark": true, "paint": "#3a302a"},
+		{"at": 34.4, "w": 3.5, "k": "shop", "trade": "lampy", "paint": "#65563c"},
+		{"at": 38.5, "w": 2.6, "k": "door", "glazed": true, "dark": true, "paint": "#262820"},
+		{"at": 42.85, "w": 3.5, "k": "shop", "poster": "#c7b98b", "paint": "#626040"},
+		{"at": 46.5, "w": 3.49, "k": "shop", "poster": "#92502d", "paint": "#6f4737"},
+		{"at": 49.7, "w": 2.4, "k": "door", "glazed": true, "paint": "#6f4737"},
+		{"at": 52.9, "w": 2.3, "k": "shop", "poster": "#785e55", "paint": "#7c312b"},
+		{"at": 55.5, "w": 1.8, "k": "door", "glazed": true, "paint": "#7c312b"},
+	], {"signs": [{"blade": 23.4, "style": "bronze", "text": ""}]})
+	# A shallow shelf and two ankle boots in the shoe display.
+	var shoe_sill := _k51_pavement(34.25, 37.75) + 0.93
+	_kquad(34.68, 37.25, shoe_sill - 0.07, shoe_sill, -0.24, Color("#847767"))
+	for u: float in [35.58, 36.39]:
+		_kquad(u - 0.30, u + 0.19, shoe_sill, shoe_sill + 0.17, -0.25, Color("#ae805d"))
+		_kquad(u - 0.01, u + 0.19, shoe_sill + 0.17, shoe_sill + 0.51, -0.25, Color("#ae805d"))
+	_k51_shop_name("KONICZYNA", 48.9, 4.8, Color("#e1d6a3"), Color.TRANSPARENT)
+	_k51_shop_name("NA OKRĄGŁO", 58.6, 5.4, Color("#fff1c5"), Color("#82412a"))
+	_k51_shop_name("TANIE TOMY", 64.55, 4.9, Color("#fff4dd"), Color("#a32c32"))
+	for u: float in [47.0, 50.8]:
+		kit_hedge_planter(u, 0.48, _k51_pavement(u - 0.32, u + 0.32), Vector2(0.60, 0.48),
+				Color("#514839"), Color("#4b5e37"))
+	_kquad(67.13, 68.24, _g + 2.55, _g + 2.96, 0.042, Color("#1b4c85"))
+	kit_face(0.081)
+	kit_letters("KRUCZA", 67.69, _g + 2.63, 0.20, Color.WHITE)
+	kit_face(0.0)
+
+
+func _k51_north_shops(width: float) -> void:
+	_k51_shop_row(0.0, width, [
+		{"at": 2.95, "w": 2.9, "k": "shop", "dark": true, "paint": "#344462"},
+		{"at": 6.55, "w": 2.9, "k": "door", "glazed": true, "paint": "#315c4a"},
+		{"at": 10.3, "w": 3.0, "k": "shop", "poster": "#afc9b8", "paint": "#315c4a"},
+		{"at": 14.1, "w": 3.0, "k": "shop", "poster": "#c9bcaa", "paint": "#315c4a"},
+		{"at": 17.45, "w": 2.6, "k": "shop", "dark": true, "paint": "#66514a"},
+		{"at": 20.6, "w": 2.4, "k": "shop", "poster": "#9da28a", "paint": "#625643"},
+	], {"awnings": [{"span": [1.46, 4.43], "color": "#23385f", "short": true}]})
+	kit_face(0.074)
+	kit_letters("APTEKA", 10.35, _g + 4.42, 0.64, Color("#d53132"))
+	kit_face(0.0)
+	_kquad(13.15, 13.33, _g + 4.42, _g + 5.06, 0.10, Color("#29ad62"), M_LAMP)
+	_kquad(12.91, 13.57, _g + 4.65, _g + 4.83, 0.13, Color("#29ad62"), M_LAMP)
+	for u: float in [10.3, 14.1]:
+		var y := _k51_pavement(u - 1.5, u + 1.5) + 0.95
+		_kquad(u - 1.20, u - 0.47, y, y + 1.02, -0.20, Color("#f1ebd6"))
+		_kquad(u - 1.08, u - 0.59, y + 0.54, y + 0.89, -0.165, Color("#58a27b"))
+
+
+## A flat enamel or painted fascia gives the short names a full-height letter at driving distance.
+func _k51_shop_name(word: String, u: float, width: float, ink: Color, board: Color, v := 0.042) -> void:
+	if board.a > 0.0:
+		_kquad(u - width * 0.5, u + width * 0.5, _g + 4.40, _g + 5.07, v, board)
+	kit_face(v + 0.034)
+	kit_letters(word, u, _g + 4.50, 0.45, ink)
+	kit_face(0.0)
 
 
 ## One open corner face: columns through both tiers, French windows and a railing behind each bay, the attic over it.

@@ -42,7 +42,16 @@ No new material or draw call.
 
 ## 6. Ground
 
-The car stops at the outline.
+Krucza has a polished grey granite base `#6e7278` up to the first-floor line,
+with deep display windows and a single step at the shop doors. OBIADEK and
+KAJZERKA occupy the corner arcade. Farther north are the fashion, shoe and
+lamp displays, KONICZYNA, NA OKRĄGŁO and TANIE TOMY. APTEKA has red letters
+and a green cross north of Widok. The granite passage jambs follow the
+original car opening. On the avenue, the pub's arcade floor and entrance
+follow the local pavement.
+
+The ground-floor refit uses open Mapillary photos from 2020–2022 and field
+notes dated 31 Dec 2026.
 
 ## 7. Night and hours
 

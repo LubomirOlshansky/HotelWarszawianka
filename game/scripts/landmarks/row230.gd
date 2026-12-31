@@ -200,8 +200,8 @@ func _build_m5(site: Dictionary) -> void:
 	var start := Vector2(-464.5, 474.1)
 	kit_front(start, start + Vector2(0.2968, 0.9549))
 	var body := _rect(44.6, -7.75, 44.6, 7.75)
-	var foot := _rect(44.6, -8.75, 44.6, 6.75)
-	_prism(foot, _g - 1.0, _g + 5.4, M5_BASE, Color.TRANSPARENT)
+	var foot := _lpoly([[0, -17.5], [89.2, -17.5], [89.2, -2.0], [71.5, -2.0], [71.5, 0.0],
+			[11.0, 0.0], [11.0, -2.0], [0, -2.0]])
 	_m5_upper_stone(body)
 	_soffit(body, _g + 5.4, M5_WALL.darkened(0.28))
 	_prism(body, _g + 27.15, _g + 27.5, M5_WALL.lightened(0.12), Color.TRANSPARENT)
@@ -213,7 +213,8 @@ func _build_m5(site: Dictionary) -> void:
 		_lbox(plant.x, plant.y, plant.z, 1.05, _g + 27.5, _g + 29.0,
 				Color("#747778"), M_STONE, M5_ROOF.lightened(0.2))
 	_collide(foot)
-	_m5_facade(body, foot)
+	_m5_ground(foot)
+	_m5_facade(body)
 
 ## Courses are absolute heights. The frame is reset for each face, including its night profile.
 func _row230_courses(sill: float, count: int, rise: float) -> Array[float]:
@@ -437,24 +438,32 @@ func _m4_facade(foot: PackedVector2Array, body: PackedVector2Array, attic: Packe
 				[_g + 1.4], 1.12, 1.36, M4_GLASS)
 
 
-func _m5_facade(body: PackedVector2Array, foot: PackedVector2Array) -> void:
+func _m5_facade(body: PackedVector2Array) -> void:
 	var width := _row230_face(body, 2, "public_dark")
 	var bays := kit_rhythm(0.85, width - 0.85, [1, 1, 1, 1, 1, 1, 1, 1, -0.45,
 			1, 1, 1, 1, 1, 1, 1, 1, 1, -0.45, 1, 1, 1, 1, 1, 1, 1, 1])
 	var rows := _row230_courses(6.45, 5, 3.64)
-	kit_casements(bays, rows, 1.97, 0.77, M5_FRAME, M5_GLASS, Bars.MULLION, true)
+	var central: Array[Vector2i] = []
+	for i in bays.size():
+		if bays[i] >= 34.0 and bays[i] <= 50.0:
+			central.append(Vector2i(i, 0))
+			central.append(Vector2i(i, 1))
+	kit_casements(bays, rows, 1.97, 0.77, M5_FRAME, M5_GLASS, Bars.MULLION, true, Color.TRANSPARENT, central)
+	for u: float in [35.7, 41.5, 47.3]:
+		for y: float in rows.slice(0, 2):
+			kit_face(0.055)
+			kit_tenement_window(u, y, 2.50, 0.95, M5_FRAME, M5_WALL.lightened(0.13),
+					Head.SEGMENTAL, M5_GLASS, Bars.MULLION)
+			_kquad(u - 1.05, u + 1.05, y + 0.54, y + 0.66, 0.22, M5_WALL.lightened(0.18))
+			for dx: float in [-0.75, -0.25, 0.25, 0.75]:
+				_kquad(u + dx - 0.045, u + dx + 0.045, y - 0.07, y + 0.54, 0.22, M5_WALL)
+	kit_face(0.0)
 	kit_casements(bays, [_g + 24.47], 1.56, 0.64, M5_FRAME, M5_GLASS, Bars.MULLION, false)
 	kit_lesenes(0.5, width - 0.5, _g + 5.6, _g + 26.4, 26, M5_WALL.darkened(0.20), 0.32)
 	kit_face(0.075)
 	kit_shade(0.15, width - 0.15, _g + 24.12, 0.57, M5_WALL)
 	kit_face(0.0)
 	kit_shade(0.15, width - 0.15, _g + 26.71, 0.29, M5_WALL)
-	# Piers at the building line, with the glass on the foot's wall two metres behind them.
-	kit_lesenes(0.46, width - 0.48, _g + 0.28, _g + 5.37, 21, M5_WALL, 0.74)
-	width = _row230_face(foot, 2, "public_dark")
-	kit_arcade(0.60, width - 0.60, _g + 0.28, _g + 5.31, 20, M5_BASE, M5_BASE, M5_GLASS, false, false)
-	var entry := width * 0.67
-	kit_lobby(entry - 1.75, entry + 1.75, 3.48, Color("#dbb079"))
 	for edge: int in [1, 3]:
 		width = _row230_face(body, edge, "public_dark")
 		bays = kit_rhythm(0.6, width - 0.6, [1, -0.35, 1, 1, 1, 1])
@@ -464,6 +473,107 @@ func _m5_facade(body: PackedVector2Array, foot: PackedVector2Array) -> void:
 	width = _row230_face(body, 0, "public_dark")
 	kit_panes(_spread(0.95, width - 0.95, 18), rows, 1.36, 1.88, M5_GLASS)
 	kit_panes(_spread(0.95, width - 0.95, 18), [_g + 24.47], 1.25, 1.38, M5_GLASS)
+
+
+## The middle bays sit at the building line. Only the end galleries retain the 2 m recess.
+func _m5_ground(foot: PackedVector2Array) -> void:
+	var stone := Color("#a39a86")
+	var bottom := _g - 1.0
+	var top := _g + 5.4
+	for edge: int in [0, 1, 3, 5, 7]:
+		var a := foot[edge]
+		var b := foot[(edge + 1) % foot.size()]
+		_wall(a, b, bottom, top, _out(foot, a, b), M5_BASE)
+	kit_front_out(foot[7] + foot[5] - foot[6], foot[2] + foot[4] - foot[3], Vector2.LEFT)
+	kit_night("public_dark")
+	var doors := [8.0, 29.8, 35.4, 40.9, 74.4]
+	var openings := [8.0, 14.0, 19.0, 24.2, 29.8, 35.4, 40.9, 46.5, 55.0, 60.5, 66.2, 74.4, 80.2, 84.5]
+	for band: Vector3 in [Vector3(0, 11, -2), Vector3(11, 71.5, 0), Vector3(71.5, 89.2, -2)]:
+		var last := band.x
+		kit_face(band.z)
+		for u: float in openings:
+			if u < band.x or u > band.y:
+				continue
+			var span := Vector2(u - 1.1, u + 1.1)
+			var pavement := _m5_pavement(span)
+			var door := doors.has(u)
+			var sill := pavement + (0.30 if u == 40.9 else 0.0 if door else 0.6)
+			var head := minf(top - 0.16, sill + 4.5)
+			_kquad(last, span.x, bottom, top, _face, stone)
+			if band.z == 0.0:
+				_kquad(last + 0.20, minf(last + 1.10, span.x - 0.18),
+						pavement + 0.78, head - 0.36, 0.087, stone.darkened(0.10))
+			_m5_opening(span, sill, head, bottom, top, stone, door)
+			if door and u != 40.9:
+				_cap(_lrect(Rect2(span.x, _face - 0.30, span.y - span.x, 0.30)), sill, stone)
+			last = span.y
+		_kquad(last, band.y, bottom, top, _face, stone)
+	kit_face(0.0)
+	for i in 10:
+		var u := 16.45 + i * 5.7
+		_kquad(u - 0.19, u + 0.19, bottom, top, 0.055, stone.lightened(0.12))
+	for u: float in [0.43, 5.65, 10.55, 71.94, 77.12, 82.39, 88.74]:
+		var pier := _lrect(Rect2(u - 0.36, -0.67, 0.72, 0.67))
+		_prism(pier, bottom, top, M5_WALL, Color.TRANSPARENT)
+		_collide(pier)
+	for u: float in [20.72, 62.36]:
+		var y := _m5_pavement(Vector2(u - 0.42, u + 0.42)) + 2.04
+		_kbox(u - 0.42, u + 0.42, 0.02, 0.34, y, y + 0.52, Color("#9d9e9a"))
+		_kquad(u - 0.34, u + 0.34, y + 0.14, y + 0.36, 0.38, Color("#696d6b"))
+	_m5_main_entry(40.9, _m5_pavement(Vector2(39.8, 42.0)), stone)
+
+
+func _m5_pavement(span: Vector2) -> float:
+	var pavement := -INF
+	for u: float in [span.x, (span.x + span.y) * 0.5, span.y]:
+		var p := _w(u, _face + 0.5)
+		pavement = maxf(pavement, map.terrain_height(p.x, p.y))
+	return pavement
+
+
+## Deep bronze sash, with two fanlights above a transom and a pale stone surround.
+func _m5_opening(span: Vector2, sill: float, head: float, bottom: float, top: float, stone: Color, door: bool) -> void:
+	var a := span.x
+	var b := span.y
+	var u := (a + b) * 0.5
+	var front := _face
+	var back := front - 0.30
+	var bronze := Color("#6a5232")
+	var glass := Color("#606d65")
+	var trim := stone.lightened(0.14)
+	_kquad(a, b, bottom, sill, front, stone)
+	_kquad(a, b, head, top, front, trim)
+	_wall(_w(a, back), _w(a, front), sill, head, _a, stone.darkened(0.26))
+	_wall(_w(b, front), _w(b, back), sill, head, -_a, stone.darkened(0.36))
+	_kquad(a, b, sill, head, back, bronze)
+	var rail := head - 1.23
+	for pane: Vector2 in [Vector2(a + 0.10, u - 0.045), Vector2(u + 0.045, b - 0.10)]:
+		if door:
+			_kquad(pane.x, pane.y, sill + 0.24, rail - 0.10, back + 0.04, glass, M_GLASS)
+		_kquad(pane.x, pane.y, rail + 0.08, head - 0.10, back + 0.04, glass.lightened(0.13), M_GLASS)
+	if door:
+		_kquad(u - 0.16, u - 0.10, sill + 0.88, sill + 1.15, back + 0.08, Color("#b8a182"))
+	else:
+		_kquad(a + 0.10, b - 0.10, sill + 0.10, rail - 0.10, back + 0.04, glass, M_GLASS)
+
+
+func _m5_main_entry(u: float, pavement: float, stone: Color) -> void:
+	for i in 2:
+		_kbox(u - 1.1, u + 1.1, -0.31 + i * 0.64, 0.33 + i * 0.32,
+				pavement - 0.22, pavement + (2 - i) * 0.15, stone.lightened(0.10))
+	_kquad(u + 1.34, u + 2.00, pavement + 1.48, pavement + 1.94, 0.12, Color("#91292f"))
+	_kquad(u - 2.01, u - 1.30, pavement + 1.47, pavement + 1.80, 0.12, Color("#193b62"))
+	kit_face(0.16)
+	kit_letters("38/42", u - 1.655, pavement + 1.55, 0.165, Color.WHITE)
+	kit_face(0.0)
+	for side: float in [-1.0, 1.0]:
+		var x := u + side * 1.68
+		var base := _w(x, 0.0)
+		var tip := _w(x + side * 0.24, 0.64)
+		var y := pavement + 3.05
+		_beam(Vector3(base.x, y, base.y), Vector3(tip.x, y + 0.78, tip.y), 0.055, PAL_DARK_STEEL, false)
+		kit_bicolour_flag(Vector3(tip.x, y + 0.72, tip.y), _b * 0.51 + _a * side * 0.18, 0.46,
+				Color.WHITE, Color("#bf2844"))
 
 
 ## Restrict the cream wash to the southern bays of the Krucza range and its end wall.
