@@ -11,13 +11,14 @@ extends "res://scripts/activity.gd"
 ##     paid. Nothing fails: ✕ sends Oskar back to his smoothie.
 ## Result: stars for arriving, for the kick-off and for a careful flight; all three are GOLD.
 ## Flags (dev_flags.gd): --striker=call (Halina rings), --striker=fly (taken, near the club), --striker=carry
-## (hooked on), --striker=pitch (over the stadium), --striker=late (the same after the kick-off), --striker=hold (over the
+## (hooked on), --striker=beer (hooked on just past the club), --striker=pitch (over the stadium), --striker=late (the same after the kick-off), --striker=hold (over the
 ## stadium and never let down, to measure the frame), --striker=dark (the same without its two lamps), --striker=gate (over the police at
 ## the entrance), --striker=0; --striker-log.
 ## Cost: idle, the kit's call clock; on a run Oskar's 7 draw calls, the club's rug, the rope and one beacon, and the match's
 ## (stadium_match.gd, match_police.gd) from MATCH_R on; the party on the roof (club_party.gd) until then.
 
 const Striker := preload("res://scripts/striker.gd")
+const StrikerBeer := preload("res://scripts/striker_beer.gd")
 const StadiumMatch := preload("res://scripts/stadium_match.gd")
 const ClubParty := preload("res://scripts/club_party.gd")
 const MatchPolice := preload("res://scripts/match_police.gd")
@@ -112,6 +113,7 @@ var sfx: Node
 ## The city's sounds, for the chant of the full stands (null in a check).
 var city_sounds: Node
 var sling: Sling
+var beer := StrikerBeer.new()
 ## The sofa's foot on the deck, and the ring's middle on the pitch (what the map says a load stands on there:
 ## the roof grid holds the grass; `_grass` is where it is drawn).
 var club_at := Vector3.ZERO
@@ -165,6 +167,7 @@ func install(ctx: GameCtx) -> bool:
 	flown = true
 	early_call = true
 	log_on = bool(ctx.flags.striker_log)
+	beer.off = bool(ctx.flags.autopilot)
 	vehicle = ctx.vehicle
 	clock = ctx.hour
 	dialogue = ctx.dialogue
@@ -173,6 +176,11 @@ func install(ctx: GameCtx) -> bool:
 	sfx = ctx.sfx
 	city_sounds = ctx.city_sounds
 	return true
+
+
+func setup_in(ctx: GameCtx) -> void:
+	super(ctx)
+	beer.locate(ctx.data, map, ctx.graph)
 
 
 func setup(world: Node3D) -> void:
@@ -189,7 +197,7 @@ func setup(world: Node3D) -> void:
 
 ## The test starts, a second into the drive.
 func joined(ctx: GameCtx) -> void:
-	if _flag in ["call", "fly", "carry", "pitch", "late", "hold", "dark", "gate", "film"]:
+	if _flag in ["call", "fly", "carry", "beer", "pitch", "late", "hold", "dark", "gate", "film"]:
 		var focus_at: Callable = ctx.focus_at
 		get_tree().create_timer(1.0).timeout.connect(func() -> void: _test_start(focus_at))
 
@@ -208,7 +216,13 @@ func _test_start(focus_at: Callable) -> void:
 	heli.place(at, -PI * 0.5, at.y - _ground(Vector2(at.x, at.z)))
 	if _flag != "fly":
 		_hook()
-	if _flag in ["pitch", "late", "hold", "dark"]:
+	if _flag == "beer":
+		var along := CLUB.direction_to(Vector2(beer.at.x, beer.at.z) if beer.at.is_finite() else StadiumMatch.CENTRE)
+		var over := at + Vector3(along.x, 0.0, along.y) * (CLUB_CLEAR + 8.0)
+		heli.place(over, -PI * 0.5, over.y - _ground(Vector2(over.x, over.z)))
+		sling.p = over - Vector3(0.0, Sling.ROPE, 0.0)
+		_aim_t = TICK
+	elif _flag in ["pitch", "late", "hold", "dark"]:
 		var over := pitch_at + Vector3(-6.0, Heli.CRUISE, -4.0)
 		heli.place(over, -PI * 0.5, over.y - pitch_at.y)
 		sling.p = over - Vector3(0, Sling.ROPE, 0)
@@ -283,7 +297,13 @@ func needs_heli() -> bool:
 
 
 func target_colour() -> Color:
+	if beer.active():
+		return StrikerBeer.TINT
 	return COLOUR if stage == Stage.CARRY else PICK_COLOUR
+
+
+func target_label(metres: int) -> String:
+	return "%s · %d m" % [_w("beer_place")[0], metres] if beer.active() else super(metres)
 
 
 ## No stop assist: the rings are for the helicopter.
@@ -408,6 +428,10 @@ func _tick(dt: float) -> void:
 			pose.origin.y += (_grass() - pitch_at.y) * clampf(1.0 - (_at.y - pitch_at.y) / 3.0, 0.0, 1.0)
 		_rig["root"].global_transform = pose
 		Striker.lounge(_rig, _clock, clampf((sling.angle - 0.35) / (Sling.SWING_WILD - 0.35), 0.0, 1.0))
+		if not cards_hold and not hud.card_is(self):
+			beer.answer(self, false)
+		if beer.active():
+			beer.animate(self, dt)
 	elif stage in [Stage.NONE, Stage.FLY]:
 		_rig["root"].global_transform = Transform3D(Basis(Vector3.UP, _yaw), _at)
 		Striker.lounge(_rig, _clock)
@@ -495,7 +519,7 @@ func _carry(dt: float) -> void:
 	if _aim_t > 0.0:
 		_aim_t -= dt
 		if _aim_t <= 0.0:
-			set_target(StadiumMatch.CENTRE, false, Vector3(pitch_at.x, _grass() + 0.05, pitch_at.z), DROP_R)
+			_aim_pitch()
 	var d := _flat(heli.global_position, pitch_at)
 	var from_club := _flat(heli.global_position, club_at)
 	if not _seen.has("clear") and from_club > CLUB_CLEAR:
@@ -513,6 +537,8 @@ func _carry(dt: float) -> void:
 			return
 	else:
 		_drop_t = 0.0
+	if _seen.has("clear") and _aim_t <= 0.0 and pixel_scenes == null:
+		beer.poll(self, dt, d)
 	var now := entry(sling.secs)
 	if now != _entry:
 		_entry = now
@@ -531,10 +557,22 @@ func _carry(dt: float) -> void:
 		hint = _w("hint_swing")
 	elif d < 90.0:
 		hint = _w("hint_ring")
+	if beer.active():
+		hint = _w("beer_hover")
+		d = _flat(heli.global_position, beer.at)
 	var left := KICKOFF - sling.secs
 	flight_status(_w("carrying"), clock_text(sling.secs), _metres(d), hint,
 			clampf(left / KICKOFF, 0.0, 1.0) if left > 0.0 else clampf(1.0 + left / BENCH, 0.0, 1.0), TINTS[now])
 	_chat(dt)
+
+
+func _aim_pitch() -> void:
+	_beacon.recolour(COLOUR)
+	set_target(StadiumMatch.CENTRE, false, Vector3(pitch_at.x, _grass() + 0.05, pitch_at.z), DROP_R)
+
+
+func _beer_seat() -> Vector3:
+	return (_rig["root"] as Node3D).global_transform * StrikerBeer.SEAT_SIDE
 
 
 ## The stadium fills up.
@@ -595,6 +633,9 @@ func _say(who: String, t: String) -> void:
 
 ## He is on the grass: the run is decided and paid here; the show and its card come after.
 func _set_down() -> void:
+	close_card()
+	cards_hold = true
+	beer.reset()
 	stage = Stage.SHOW
 	var churn := sling.churn
 	var secs := sling.secs
@@ -674,9 +715,18 @@ func _card() -> void:
 			["%s\n%s\n%s" % [body[0], tally[0], paid[0]], "%s\n%s\n%s" % [body[1], tally[1], paid[1]]], PackedStringArray(["GOOOL!|GOAL!"]))
 
 
-func _card_pressed(_index: int) -> void:
+func _card_pressed(index: int) -> void:
+	if stage == Stage.CARRY:
+		beer.answer(self, index == 0)
 	if stage == Stage.RESULT:
 		finish()
+
+
+func _card_expired() -> void:
+	if stage == Stage.CARRY:
+		beer.answer(self, false)
+	else:
+		super()
 
 
 ## The match goes on for a while after a delivery; any other end takes it all away.
@@ -691,6 +741,8 @@ func _ended() -> void:
 
 
 func _put_away() -> void:
+	beer.reset()
+	cards_hold = true
 	if not _rig.is_empty():
 		_rig["root"].queue_free()
 		_rig = {}

@@ -1,0 +1,1 @@
+- Oskar can ask for a quick stop at THE TAPCZAN on the way to the match. You can keep flying straight to the stadium.

@@ -16,6 +16,8 @@ extends SceneTree
 ##     furniture; the police stand off every road and out of every wall.
 ##  8. the opening holds take-off, a resume skips it, and the pickup film holds the load until the live lift;
 ##     at set-down each entry shows its own goal once and pays once. All three films pause the clock.
+##  9. the optional beer stop: one side card after the club, the street and its airspace, both
+##     answers and the timeout, flying past, safe hovering, the match clock, quitting and resuming.
 ##   godot --headless --path game --script res://tools/check_striker_lift.gd -- --nosave
 const Fakes := preload("res://tools/fakes.gd")
 const DialogueScript := preload("res://scripts/dialogue.gd")
@@ -30,6 +32,7 @@ const Landmarks := preload("res://scripts/landmarks.gd")
 const Striker := preload("res://scripts/striker.gd")
 const StadiumMatch := preload("res://scripts/stadium_match.gd")
 const StrikerLift := preload("res://scripts/striker_lift.gd")
+const Beer := preload("res://scripts/striker_beer.gd")
 
 const ClubParty := preload("res://scripts/club_party.gd")
 const MatchPolice := preload("res://scripts/match_police.gd")
@@ -45,8 +48,13 @@ const ROW := 41
 
 ## Flat ground with the club's tower on it.
 class TowerMap extends Fakes.FlatMap:
+	var close_street := false
+
 	func top_height(x: float, z: float, _r := 0.0) -> float:
-		return StrikerLift.CLUB_DECK if Vector2(x, z).distance_to(StrikerLift.CLUB) < 20.0 else 0.0
+		var p := Vector2(x, z)
+		if p.distance_to(StrikerLift.CLUB) < 20.0:
+			return StrikerLift.CLUB_DECK
+		return Heli.CRUISE + 5.0 if close_street and p.distance_to(Vector2(-780, -40)) < 35.0 else 0.0
 
 
 class StrikerDialogue extends Fakes.Dialogue:
@@ -84,7 +92,8 @@ func _run() -> void:
 	_rules()
 	_places(data)
 	_life(data)
-	_make()
+	_make(data)
+	_beer_place(data)
 	await _interrupt_and_resume()
 	_lift.set("_scene_up", Callable())
 	_whole_run()
@@ -96,6 +105,9 @@ func _run() -> void:
 	_unfilmed_run(true)
 	_unfilmed_run(false)
 	_lift.set("_scene_up", Callable())
+	_beer_choices(data)
+	_beer_flight()
+	_beer_cancel_and_resume()
 	_given_up()
 	_wallet.free()
 	if FileAccess.file_exists(SCRATCH):
@@ -122,12 +134,14 @@ func _words() -> void:
 		want.append_array(["done_%d_title" % n, "done_%d_body" % n])
 	for m: RegExMatch in RegEx.create_from_string("\"(hint_[a-z]+)\"|_w\\(\"([a-z_]+)\"").search_all(FileAccess.get_file_as_string("res://scripts/striker_lift.gd")):
 		want.append(m.get_string(1) + m.get_string(2))
+	for t: String in ["beer_ask", "beer_place", "beer_yes", "beer_no", "beer_hover", "beer_skipped"]:
+		want.append(t)
 	_ok(want.size() > 24, "the script's word tags were read (%d)" % want.size())
 	for t: String in want:
 		_ok(t in ["entry_", "done_"] or tags.has("striker_lift/" + t), "dialogue.json striker_lift has no line tagged %s" % t)
 	for t: String in ["late", "stoppage"]:
 		_ok(tags.has("striker_lift_halina/" + t), "Halina has no line for '%s'" % t)
-	for t: String in ["hello", "hook", "swing", "palace", "stadium"]:
+	for t: String in ["hello", "hook", "swing", "palace", "stadium", "beer_handover"]:
 		_ok(tags.has("striker_lift_oskar/" + t), "Oskar has no line for '%s'" % t)
 
 
@@ -228,7 +242,7 @@ func _life(data: Dictionary) -> void:
 					_ok(false, "the police stand on a road at %s (%s, %s wide)" % [s, r.get("k"), r.get("w")])
 
 
-func _make() -> void:
+func _make(data: Dictionary) -> void:
 	var world := Node3D.new()
 	root.add_child(world)
 	_hud = Fakes.Hud.new()
@@ -248,6 +262,7 @@ func _make() -> void:
 	_director.wallet = _wallet
 	_director.world_free = func() -> bool: return true
 	var ctx := GameCtx.new()
+	ctx.data = data
 	ctx.flags = DevFlags.new()
 	ctx.world = world
 	ctx.hud = _hud
@@ -310,11 +325,13 @@ func _interrupt_and_resume() -> void:
 
 
 ## Frames of flight: the stick towards `to` as a player holds it, `side` a sideways wobble. Stops when `done` says so.
-func _fly(to: Vector2, secs: float, side := 0.0, done := Callable()) -> bool:
+func _fly(to: Vector2, secs: float, side := 0.0, done := Callable(), brake_at := 30.0, ease_in := 0.0) -> bool:
 	for i in int(secs / DT):
 		var p := _heli.global_position
 		var d := to - Vector2(p.x, p.z)
-		var push := clampf(d.length() / 30.0, 0.0, 1.0)
+		var push := clampf(d.length() / brake_at, 0.0, 1.0)
+		if ease_in > 0.0:
+			push *= minf(1.0, (i + 1) * DT / ease_in)
 		var dir := d.normalized() * push + d.normalized().orthogonal() * side * signf(sin(i * DT * 0.8)) * push
 		_heli.input_dir = Vector3(dir.x, 0, dir.y).limit_length(1.0)
 		_heli.climb = 0.0
@@ -345,6 +362,7 @@ func _whole_run() -> void:
 	_hook()
 	_ok(_director.load_words().size() == 2 and str(_director.load_words()[0]) != "", "the helicopter may land with a sofa under it")
 	var goal := StadiumMatch.CENTRE
+	var offers := _beer_offers()
 	_ok(not _lift.has_target(), "a new target at the hook sends the camera away from the lift")
 	_fly(goal, 3.0)
 	_ok(_lift._at.y > StrikerLift.CLUB_DECK - 0.1, "the sofa left the roof through it: %.0f m" % _lift._at.y)
@@ -353,6 +371,8 @@ func _whole_run() -> void:
 	_ok(_hud.status_title.contains("Oskar") and _hud.count != "" and _hud.hint_en != "",
 			"the status line names Oskar, the clock and the next action")
 	_ok(_fly(goal, 200.0, 0.0, func() -> bool: return _lift.sling.lowering), "over the pitch the rope does not pay out")
+	_ok(_beer_offers() == offers + 1 and not _hud.card_showing() and not _lift.beer.active()
+			and _at_target(goal), "ignoring one beer offer keeps the stadium and the normal landing")
 	_ok(_lift.match_scene != null, "the stadium is empty")
 	_ok(_lift.match_scene != null and _lift.match_scene.has_node("MatchPolice"), "no police at the stadium")
 	_ok(_lift.party == null, "the party is still drawn from the stadium")
@@ -435,7 +455,10 @@ func _filmed_run(goal_film: String, delay: float) -> void:
 	_ok(_lift.party != null and _lift.party._wave_until > _lift.party._t, "the rooftop dancers wave as the sofa lifts")
 	var pos := _heli.global_position
 	var load := _lift.sling.p
+	var offers := _beer_offers()
+	_ok(not _hud.card_showing() and _lift.beer.state == Beer.Stop.WAITING, "no beer offer during the pickup film")
 	await _film("oskar_pickup", goal_film != "oskar_goal")
+	_ok(_beer_offers() == offers and not _hud.card_showing(), "ending the film still requires clearing the club")
 	_ok(_lift.sling.attached and _lift.sling.resting and _lift.sling.secs == 0.0
 			and _heli.global_position == pos and _lift.sling.p == load and _lift.sling.churn == 0.0,
 			"the hook position, load, clock and churn must hold until the film ends")
@@ -447,6 +470,8 @@ func _filmed_run(goal_film: String, delay: float) -> void:
 			and _lift.sling.secs > 0.0 and _lift.sling.churn < Sling.CAREFUL and _lift.party != null
 			and is_equal_approx(Sling.anchor_of(_heli).distance_to(_lift.sling.p), _lift.sling.length),
 			"departure must lift the sofa smoothly in gameplay, with the party still on the roof")
+	_ok(_fly(goal, 2.0, 0.0, func() -> bool: return _beer_offers() > offers) and _beer_offers() == offers + 1,
+			"after the pickup film and club clearance Oskar asks once")
 	_lift.sling.secs += delay  # leave the flight alone and exercise each match entry
 	var zl := _wallet.zl
 	var jobs := int(_wallet.jobs.get("striker_lift", 0))
@@ -467,6 +492,7 @@ func _unfilmed_run(replay: bool) -> void:
 	_flying = false
 	_lift.intent = "replay" if replay else ""
 	_lift.autopilot = not replay
+	var offers := _beer_offers()
 	_lift.start()
 	_ok(_flying and _lift.pixel_scenes == null, "replay and autopilot take off without the opening")
 	_hook()
@@ -476,10 +502,199 @@ func _unfilmed_run(replay: bool) -> void:
 			"the unfilmed flight never lands")
 	_ok(_lift.pixel_scenes == null and not _lift._scored and _lift.stage == StrikerLift.Stage.SHOW,
 			"replay and autopilot start the pitch sequence before the goal")
+	_ok(_beer_offers() == offers + (1 if replay else 0), "a player replay can get the offer, autopilot cannot")
 	_ok(_fly(goal, 10.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.RESULT), "no result card without a scene")
 	_ok(_lift._scored and _lift.match_scene.act == StadiumMatch.Act.GOAL, "the pitch scores its own goal without a film")
 	_hud.press(0)
 	_lift.autopilot = false
+
+
+func _beer_place(data: Dictionary) -> void:
+	var at := _lift.beer.at
+	_ok(at.is_finite(), "THE TAPCZAN needs a usable street point")
+	if not at.is_finite():
+		return
+	var p := Vector2(at.x, at.z)
+	var extra := p.distance_to(StrikerLift.CLUB) + p.distance_to(StadiumMatch.CENTRE) - StrikerLift.CLUB.distance_to(StadiumMatch.CENTRE)
+	_ok(extra > 100.0 and extra < 150.0, "THE TAPCZAN adds %.0f m of flight" % extra)
+	for b: Dictionary in data["buildings"]:
+		var points: Array = b["p"]
+		_ok(not _inside(p, points), "THE TAPCZAN beer line starts inside a building")
+		for i in range(0, points.size(), 2):
+			var j := (i + 2) % points.size()
+			var a := Vector2(points[i], points[i + 1])
+			var c := Vector2(points[j], points[j + 1])
+			var gap := p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, c))
+			_ok(gap > Beer.RING_R or float(b["h"]) < 1.0, "a building crosses the hover ring")
+			_ok(gap > Beer.RING_R + Beer.HeliBody.BLADE_REACH or float(b["h"]) < Heli.CRUISE - Sling.ROPE - Striker.TALL,
+					"a building is too close to the rotor or sofa at cruise")
+	print("check_striker_lift: THE TAPCZAN at %s, %.1f m extra" % [p, extra])
+
+
+func _beer_offers() -> int:
+	return _hud.cards.count(_lift._w("beer_ask")[0])
+
+
+func _at_target(p: Vector2) -> bool:
+	var target := _lift.target_position()
+	return Vector2(target.x, target.z).distance_to(p) < 0.01
+
+
+func _beer_flag() -> void:
+	var flags := DevFlags.new()
+	var game: Node = load("res://scripts/main.gd").new()
+	flags.m = game
+	flags.parse_with(PackedStringArray(["--striker=beer", "--nosave"]))
+	_lift._flag = flags.striker_flag
+	game.free()
+	_flying = true
+	_lift._test_start(func(_at: Vector3) -> void: pass)
+	_lift._flag = ""
+
+
+func _beer_choices(data: Dictionary) -> void:
+	var offer_count := _beer_offers()
+	var goal := StadiumMatch.CENTRE
+	_beer_flag()
+	_ok(_lift.sling.attached and StrikerLift._flat(_heli.global_position, _lift.club_at) > StrikerLift.CLUB_CLEAR,
+			"--striker=beer starts hooked on just clear of THE WJU")
+	_hud.show_card("Other card", "", PackedStringArray(["OK"]), Color.WHITE)
+	_fly(goal, 1.0)
+	_ok(_hud.card == "Other card" and _beer_offers() == offer_count, "the beer offer must wait for the open card")
+	_hud.hide_card()
+	var secs := _lift.sling.secs
+	_fly(goal, 1.0)
+	_ok(_hud.side and not _hud.card_modal and not _lift.scene_on() and _hud.card_is(_lift)
+			and _hud.button_words == PackedStringArray(["Dobra|Sure", "Na stadion|To the stadium"])
+			and _at_target(goal) and _lift.sling.secs > secs + 0.9 and _director.holds_calls(),
+			"the two-answer side card leaves flight and the clock running, with the stadium marked and 112 held")
+	_hud.press(1)
+	_ok(_at_target(goal) and not _hud.card_showing() and not _lift.beer.active(), "Na stadion keeps the route immediately")
+	_fly(goal, Beer.OFFER_LIFE + 1.0)
+	_ok(_beer_offers() == offer_count + 1 and _at_target(goal), "refusal is final for this run")
+	_lift.drop(true)
+	_ok(not _director.holds_calls(), "ending the run releases 112")
+
+	offer_count = _beer_offers()
+	for reason: String in ["late", "past", "blocked"]:
+		_beer_flag()
+		var at := _lift.beer.at
+		if reason == "late":
+			_lift.sling.secs = StrikerLift.KICKOFF - Beer.MIN_LEFT + 0.5
+		elif reason == "past":
+			var past := at.lerp(_lift.pitch_at, 0.15) + Vector3.UP * Heli.CRUISE
+			_heli.place(past, 0.0, Heli.CRUISE)
+		else:
+			var map := _lift.map as TowerMap
+			map.close_street = true
+			var blocked := Beer.new()
+			blocked.locate(data, map, null)
+			_lift.beer.at = blocked.at
+			map.close_street = false
+			_ok(not blocked.at.is_finite(), "a roof over the street leaves no suitable beer point")
+		_fly(goal, 1.5)
+		_ok(_beer_offers() == offer_count and not _hud.card_showing() and _at_target(goal),
+				"the beer offer must be skipped when %s" % reason)
+		_lift.beer.at = at
+		_lift.drop(true)
+
+	_beer_flag()
+	_fly(goal, 1.0)
+	_hud.show_card("Replacement", "", PackedStringArray(["OK"]), Color.WHITE)
+	_fly(goal, 1.0)
+	_ok(_hud.card == "Replacement", "displacing Oskar's card must preserve the replacement")
+	_hud.hide_card()
+	_fly(goal, 1.0)
+	_ok(_beer_offers() == offer_count + 1 and not _hud.card_showing() and _at_target(goal),
+			"a displaced beer offer does not return or accept itself")
+	_lift.drop(true)
+
+
+func _beer_flight() -> void:
+	var goal := StadiumMatch.CENTRE
+	var at := _lift.beer.at
+	var stop := Vector2(at.x, at.z)
+	_heli.place(Vector3(StrikerLift.CLUB.x - 60.0, 140.0, StrikerLift.CLUB.y), 0.0, 140.0)
+	_lift.start()
+	_hook()
+	_ok(_fly(stop, 10.0, 0.0, func() -> bool: return _hud.card_is(_lift)), "Oskar asks once clear of the club")
+	_hud.press(0)
+	_ok(_at_target(stop) and _lift.target_colour() == Beer.TINT and "THE TAPCZAN" in _lift.target_label(100),
+			"Dobra marks THE TAPCZAN as the current flight target")
+	var zl := _wallet.zl
+	var jobs := int(_wallet.jobs.get("striker_lift", 0))
+	var beers := _dialogue.count("striker_lift_oskar", "beer_handover")
+	_ok(_fly(stop, 85.0, 0.0, func() -> bool: return _lift.beer._line != null, 88.0), "a clean cruise hover starts the beer line")
+	_ok(_lift.sling.attached and not _lift.sling.lowering and _heli.alt_target >= Heli.CRUISE,
+			"beer leaves the helicopter and the main sling at cruise")
+	_ok(_fly(stop, 4.0, 0.0, func() -> bool: return _at_target(goal)), "the crate comes up and restores the stadium target")
+	_ok(_dialogue.count("striker_lift_oskar", "beer_handover") == beers + 1 and _wallet.zl == zl
+			and _lift.beer._line == null and _lift.beer._crate == null, "handover says one line, clears its props and pays nothing")
+	_ok(_fly(goal, 140.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.SHOW, 30.0, 7.5), "the beer flight sets down on the pitch")
+	var spare := StrikerLift.KICKOFF - float(_lift.last.get("secs", StrikerLift.KICKOFF))
+	print("check_striker_lift: beer flight: %.2f s to kick-off at set-down, %s stars" % [spare, _lift.last.get("stars", 0)])
+	_ok(_lift.last.get("entry") == StrikerLift.Entry.STARTS and spare >= 5.0 and _lift.last.get("stars") == 3,
+			"a careful beer flight must leave at least 5 s to kick-off: %s" % _lift.last)
+	_ok(_fly(goal, 10.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.RESULT), "the beer flight gets the normal result")
+	_hud.press(0)
+	_heli.place(at + Vector3.UP * Heli.CRUISE, 0.0, Heli.CRUISE)
+	_fly(stop, 3.0)
+	_ok(_wallet.zl == zl + int(_lift.last.get("pay", 0)) and int(_wallet.jobs.get("striker_lift", 0)) == jobs + 1,
+			"only the pitch delivery is paid, once")
+	_ok(_dialogue.count("striker_lift_oskar", "beer_handover") == beers + 1 and _lift.beer._line == null,
+			"returning to the pub after delivery cannot repeat the handover")
+
+
+func _beer_cancel_and_resume() -> void:
+	var goal := StadiumMatch.CENTRE
+	_beer_flag()
+	_fly(goal, 1.0)
+	_hud.press(0)
+	var skipped: String = _lift._w("beer_skipped")[1]
+	var skips := _hud.toasts_en.count(skipped)
+	var beers := _dialogue.count("striker_lift_oskar", "beer_handover")
+	_ok(_fly(goal, 100.0, 0.0, func() -> bool: return _at_target(goal)), "flying past the stop restores the stadium")
+	_ok(StrikerLift._flat(_heli.global_position, _lift.pitch_at) > StrikerLift.MATCH_R,
+			"moving on past the pub drops the detour before reaching the stadium")
+	var at := _lift.beer.at
+	var stop := Vector2(at.x, at.z)
+	_heli.place(at + Vector3.UP * Heli.CRUISE, 0.0, Heli.CRUISE)
+	_fly(stop, 3.0)
+	_ok(_at_target(goal) and _hud.toasts_en.count(skipped) == skips + 1 and _lift.beer._line == null
+			and _dialogue.count("striker_lift_oskar", "beer_handover") == beers,
+			"returning to the pub after changing your mind does not reopen the detour")
+	_ok(_fly(goal, 170.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.RESULT),
+			"the pitch accepts a delivery after an abandoned detour")
+	_hud.press(0)
+
+	_beer_flag()
+	_fly(goal, 1.0)
+	_hud.press(0)
+	var intro: Dictionary = _wallet.intro.duplicate()
+	var zl := _wallet.zl
+	_heli.place(at + Vector3.UP * (Heli.CRUISE - 12.0), 0.0, Heli.CRUISE - 12.0)
+	_fly(stop, 2.0)
+	_ok(_lift.beer._line == null, "hovering below cruise does not start the beer line")
+	_heli.place(at + Vector3.UP * (Heli.CRUISE + 15.0), 0.0, Heli.CRUISE + 15.0)
+	var across := stop + Vector2(100.0, 0.0)
+	_fly(across, 0.65)
+	_ok(_lift.beer._line == null, "passing the ring at speed does not start the beer line")
+	_ok(_fly(stop, 12.0, 0.0, func() -> bool: return _lift.beer._line != null), "a steady hover above cruise starts the line")
+	_heli.place(at + Vector3(Beer.RING_R + 2.0, Heli.CRUISE, 0.0), 0.0, Heli.CRUISE)
+	_fly(stop, 0.1)
+	_ok(_lift.beer.active() and _lift.beer._line == null, "leaving the ring interrupts the handover")
+	_ok(_fly(stop, 12.0, 0.0, func() -> bool: return _lift.beer._line != null), "returning to the ring permits a fresh hover")
+	_director.abort()
+	_ok(_lift.idle() and not _lift.has_target() and _lift.beer._line == null and _lift.beer._crate == null
+			and not _lift.sling.attached and _wallet.zl == zl and not _hud.card_showing(), "quitting during the hoist clears the run and pays nothing")
+	_wallet.intro = intro
+	_flying = false
+	_lift._resume_seen = false
+	for i in int((Activity.RESUME_SETTLE + 1.0) / DT):
+		_lift._process(DT)
+	_ok(_lift.stage == StrikerLift.Stage.FLY and _at_target(StrikerLift.CLUB) and _lift.beer.state == Beer.Stop.WAITING
+			and not _hud.card_showing() and _lift.beer._line == null, "a saved detour resumes at pickup with fresh beer state")
+	_lift.drop(true)
 
 
 func _given_up() -> void:
