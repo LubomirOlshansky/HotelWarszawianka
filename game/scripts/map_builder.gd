@@ -13153,7 +13153,7 @@ func _platform_ground_roads(whole: Dictionary) -> Dictionary:
 		var pts := _pts(r["p"])
 		var widths: Array = r.get("wv", [])
 		var offsets: Array = r.get("cv", [])
-		var half := float(r["w"]) * 0.5
+		var half := float(r.get("w", 0.0)) * 0.5
 		var shift := float(r.get("c", 0.0))
 		for i in pts.size() - 1:
 			var axis := (pts[i + 1] - pts[i]).normalized()
