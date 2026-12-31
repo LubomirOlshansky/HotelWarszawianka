@@ -272,6 +272,54 @@ func _observe(key: String, v: float) -> void:
 	_samples[key].append(v)
 
 
+## What the slow frames have in common (a profile run only): the mean of every measured value over the
+## slowest tenth of the frames and over the middle half, so a cost that only the slow ones carry shows. The
+## physics step is measured at the end of the frame it opened, one entry later than the interval it is in.
+func slow_frames() -> Dictionary:
+	var order: Array = range(frames.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return frames[a] < frames[b])
+	var n := order.size()
+	var middle: Array = order.slice(n / 4, n - n / 4)
+	var slow: Array = order.slice(n - maxi(1, n / 10))
+	var out := {"frame_ms": [_mean_at(frames, middle), _mean_at(frames, slow)]}
+	for key: String in _samples:
+		var shift := 1 if key == "physics_ms" else 0
+		var pair := [_mean_at(_samples[key], middle, shift), _mean_at(_samples[key], slow, shift)]
+		if pair != [0.0, 0.0]:
+			out[key] = pair
+	return out
+
+
+static func _mean_at(values: PackedFloat32Array, at: Array, shift := 0) -> float:
+	var sum := 0.0
+	var n := 0
+	for i: int in at:
+		if i + shift < values.size():
+			sum += values[i + shift]
+			n += 1
+	return snappedf(sum / maxi(n, 1), 0.001)
+
+
+## Consecutive frames in order, short lines for a phone's log: interval, physics, process, submit, GPU (ms), ticks.
+func frame_rows(count: int, per_line := 40) -> PackedStringArray:
+	var out := PackedStringArray()
+	var keys := ["physics_ms", "process_ms", "submit_ms", "gpu", "ticks"]
+	var line := PackedStringArray()
+	for i in mini(count, frames.size()):
+		var row := PackedStringArray(["%.1f" % frames[i]])
+		for key: String in keys:
+			var values: PackedFloat32Array = _samples.get(key, PackedFloat32Array())
+			var at := i + (1 if key == "physics_ms" else 0)
+			row.append("%.1f" % values[at] if at < values.size() else "-")
+		line.append("/".join(row))
+		if line.size() == per_line:
+			out.append(" ".join(line))
+			line.clear()
+	if not line.is_empty():
+		out.append(" ".join(line))
+	return out
+
+
 static func distribution(values: PackedFloat32Array) -> Dictionary:
 	if values.is_empty():
 		return {}
