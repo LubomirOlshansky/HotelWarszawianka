@@ -61,6 +61,8 @@ const ARRIVE_SPEED := StopAssist.STOP_SPEED
 ## as Łuber's does (rides.gd). It waited for OK: the playtest agent never pressed it, drove
 ## back to the customer still standing in the ring six times, and every beat of the guide waited.
 const RESULT_LIFE := 12.0
+## The first receipt when the full-screen WHAT NEXT? follows it: about 20 words to read.
+const FIRST_RECEIPT_LIFE := 6.0
 const RESULT_OFF := 25.0
 ## Discover jobs PR 2 (F 2026-12-10: "not 4 km through who knows what"): 600-1,800 m by road, about
 ## 1.5-2.5 minutes (was 400-1,500 m, and 3.6 km across the river).
@@ -304,6 +306,7 @@ var choice_receipt_due := Callable()
 var opening_offer := Callable()
 var opening_answer := Callable()
 var _opening := {}
+var _choice_next := false  # WHAT NEXT? follows the receipt that is up
 ## The controls card holds pickups and hides the pinned stand's ring.
 var first_hold := false:
 	set(on):
@@ -1145,7 +1148,7 @@ func _run_tick(dt: float) -> void:
 			_deliver_tick(dt)
 			_route_tick(dt)
 		Stage.RESULT:
-			var life := float(_opening.get("life", RESULT_LIFE))
+			var life := float(_opening.get("life", FIRST_RECEIPT_LIFE if _choice_next else RESULT_LIFE))
 			if _t > life or _flat(car.global_position, _result_at) > RESULT_OFF:
 				print("jobs: the result card went by itself (%s)" % ("%.0f s" % _t if _t > life else "drove off"))
 				_close_result()
@@ -1351,6 +1354,7 @@ func _ended() -> void:
 		first_receipt_changed.emit(false)
 	_next_offer = {}
 	_opening = {}
+	_choice_next = false
 	_cool_places_near_car()
 	stage = Stage.NONE
 	job = Job.NONE
@@ -2324,7 +2328,9 @@ func _kebab_result() -> void:
 	var shop := Zaglebie.pay(zag, _night(), bool(_order.get("premium", false)))
 	var total := roundi((fare + tip) * bonus * shop)
 	var first := bool(_order.get("first", false))
-	if first or (choice_receipt_due.is_valid() and bool(choice_receipt_due.call())):
+	# Asked before the pay counts this delivery: the full-screen WHAT NEXT? comes after this receipt.
+	var choice := choice_receipt_due.is_valid() and bool(choice_receipt_due.call())
+	if first or choice:
 		_first_receipt_open = true
 		first_receipt_changed.emit(true)
 	# Snapshot the phone's visibility before the payment publishes the new eligibility.
@@ -2380,6 +2386,10 @@ func _kebab_result() -> void:
 		# His job stands right under the customer's words, in view without a scroll; the sum is the ticket's.
 		var ask: Array = _opening["line"]
 		body = [quote + str(ask[0]) + _unlock_line(0, was_locked), quote_en + str(ask[1]) + _unlock_line(1, was_locked)]
+	_choice_next = first and choice and _opening.is_empty()
+	if _choice_next:
+		# Two cards in a row, 12 s of waiting on this one: it is short and goes sooner. The ticket has the sum.
+		body = [quote.strip_edges() + _unlock_line(0, was_locked, false), quote_en.strip_edges() + _unlock_line(1, was_locked, false)]
 	var next_line: Array = []
 	if not _first_receipt_open:
 		var pin: Dictionary = chosen_pin.call() if chosen_pin.is_valid() else {}
@@ -2443,9 +2453,9 @@ func _receipt_ticket(first: bool, fare: int, tip: int, bonus: float, shop: float
 
 
 ## The v3 receipt announces the phone unlock once. Kebabulo’s settlement unlocks flight.
-func _unlock_line(lang: int, was_locked: bool) -> String:
+func _unlock_line(lang: int, was_locked: bool, last_word := true) -> String:
 	# First minute v3: the receipt's last word, unless Kebabulo's job is on it: one thing to do at a time.
-	var city := "\n" + str(FirstSteps.words("fm_city")[lang]) if _opening.is_empty() else ""
+	var city := "\n" + str(FirstSteps.words("fm_city")[lang]) if last_word and _opening.is_empty() else ""
 	if not was_locked:
 		return city
 	unlock_told = true
