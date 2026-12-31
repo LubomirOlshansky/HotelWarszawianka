@@ -73,6 +73,8 @@ uniform float stars = 0.0;
 uniform int reflect_steps = 10;
 uniform int reflect_refine = 3;
 uniform bool cabin_active = false;
+uniform mat4 view_to_cabin;
+uniform vec3 cabin_half_size;
 uniform float rain = 0.0;
 // The quality tier's share of falling streaks (tiers.gd "rain"): thins the streaks only, never
 // the daylight veil (it scaled the veil too, so Low's rain looked a third as grey as High's).
@@ -160,7 +162,7 @@ vec2 snow_layer(vec2 frag, float cell, float speed, float sway, float density, v
 	return step(vec2(max(d.x, d.y)), sizes * 0.5) * (0.55 + 0.45 * hash(c + seed + 5.3));
 }
 
-// Nearer than this (metres) a lens sees only the car's cabin (cabin.gd), and it is dry in there.
+// Skip reflections this close to a street lens and only test these depths for the cabin's weather shelter.
 const float CABIN_REACH = 1.7;
 
 void fragment() {
@@ -375,7 +377,10 @@ void fragment() {
 	}
 
 	bool light_weather = lens && lens_weather;
-	bool sheltered = cabin_active && lens && c < CABIN_REACH;
+	bool sheltered = false;
+	if (cabin_active && lens && c < CABIN_REACH && (rain > 0.0 || snowfall > 0.0)) {
+		sheltered = all(lessThanEqual(abs((view_to_cabin * vec4(vc, 1.0)).xyz), cabin_half_size));
+	}
 	if (rain > 0.0 && !sheltered) {
 		// Rain: a grey veil by day, and three layers of falling streaks (far: short,
 		// slow, many; near: long, fast, few), drifting with the view.
