@@ -4257,6 +4257,29 @@ func _check_street_speech() -> void:
 						problems.append("Behind %s: a %.0f pt line covers the road or leaves the screen" % [phone, tall])
 					if tall < 70.0 and line.intersects(car_box.grow(-8.0 * hud.pt)):
 						problems.append("Behind %s: a two-row line (%.0f pt) touches the car" % [phone, tall])
+				# A warning sent to the top centre, its slot taken, is no line behind the car: following it there
+				# laid the whole HUD out again on every frame.
+				var warning := hud._toast_box
+				var was := [hud._toast_item, hud._placed.duplicate(), warning.visible]
+				var high := Vector2(slot.size.x, 44.0 * hud.pt)
+				var other := Control.new()
+				hud._toast_item = {"priority": Messages.ALERT}
+				hud._placed = {other: hud.line_slot_rect(high)}
+				warning.visible = true
+				hud._place_line(warning, high)
+				if warning.position.y > car_box.position.y or hud._rear_line_moved(warning, car_box):
+					problems.append("Behind %s: a warning at the top keeps the layout dirty" % [phone])
+				hud._placed = {}
+				hud._place_line(warning, high)
+				var settled := not hud._rear_line_moved(warning, car_box)
+				warning.position.y -= 20.0 * hud.pt
+				if not settled or not hud._rear_line_moved(warning, car_box):
+					problems.append("Behind %s: a line behind the car does not follow its slot" % [phone])
+				other.free()
+				hud._toast_item = was[0]
+				hud._placed = was[1]
+				warning.visible = was[2]
+				hud._mark()
 				bubbles.say(Vector3.ZERO, "Kebabulo", "Zawróć, jak tylko będziesz mógł.", "Turn back when you can.")
 				if not bubbles.panel_busy() or bubbles.dialogue_rect().position.y < car_box.get_center().y - 4.0 * hud.pt:
 					problems.append("Behind: portrait unavailable or over the road with no route")

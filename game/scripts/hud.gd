@@ -1714,6 +1714,8 @@ func _layout() -> void:
 const LINE_W := 360.0
 const LINE_MIN_W := 236.0
 const LINE_ICON := 28.0
+## How far (pt) the car may drift against a line behind it before the line is placed again.
+const LINE_DRIFT := 3.0
 ## From the box's left edge to its words (the mark and its margins), and the margin on the right.
 const LINE_LEFT := LINE_ICON + 18.0
 const LINE_RIGHT := 12.0
@@ -1758,13 +1760,14 @@ func _under_car(car: Rect2, height: float) -> float:
 
 
 ## Camera motion can move a visible line between the bumper and roof without
-## rebuilding the other HUD rectangles on each idle frame.
+## rebuilding the other HUD rectangles on each idle frame. A warning that went to the top centre is not in the
+## slot, so the car can't push it; and a drift under LINE_DRIFT is left alone, inside the room round the car.
 func _rear_line_moved(box: Control, car: Rect2) -> bool:
-	if not box.visible:
+	if not box.visible or not bool(box.get_meta("in_slot", false)):
 		return false
 	var usual := Rect2(Vector2(box.position.x, _bottom_y - box.size.y), box.size)
 	var y := _under_car(car, box.size.y) if usual.intersects(car) else usual.position.y
-	return not is_equal_approx(box.position.y, y)
+	return absf(box.position.y - y) > LINE_DRIFT * pt
 
 
 ## The same box for every speaker: a round mark on the left says who talks, the words beside it.
@@ -2097,6 +2100,7 @@ func _place_cabin_radio() -> int:
 func _place_line(c: Control, s: Vector2) -> int:
 	if _inside_view and c == _ticker:
 		return _place_cabin_radio()
+	c.set_meta("in_slot", false)
 	var slot := line_slot()
 	var r := line_slot_rect(s)
 	var k := Access.text_scale
@@ -2111,6 +2115,7 @@ func _place_line(c: Control, s: Vector2) -> int:
 		if (_placed[other] as Rect2).intersects(r.grow(GAP * pt)):
 			var warning: bool = c == _toast_box and int(_toast_item.get("priority", Messages.INFO)) == Messages.ALERT
 			return _place(c, s, [[Vector2(slot.position.x, _top_y), DOWN]]) if warning else -1
+	c.set_meta("in_slot", true)
 	c.position = r.position
 	c.size = s
 	_placed[c] = r
