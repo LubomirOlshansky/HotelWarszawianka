@@ -222,11 +222,6 @@ func _runtime_stats() -> void:
 
 
 ## A sloped surface for the screen-centre ray and slot bookkeeping without GPU textures.
-class SelectionMap extends MapBuilder:
-	func ground_height(x: float, z: float) -> float:
-		return 24.0 + x * 0.006 - z * 0.008
-
-
 class SelectionMaps extends SectorStreamer.CityMaps:
 	func _set_table(_key: Vector2i, _value: int) -> void:
 		pass
@@ -242,7 +237,10 @@ class SelectionFixture extends SectorStreamer:
 	var centre_calls := 0
 
 	func seed(at: Vector3) -> void:
-		map = SelectionMap.new()
+		map = MapBuilder.new()
+		# One sloped plane under every sector: 24 m at the origin, rising to the east and the north.
+		map._terrain = {"x0": -8000.0, "z0": -8000.0, "step": 16000.0, "nx": 2, "nz": 2}
+		map._t_h = PackedFloat32Array([40.0, 136.0, -88.0, 8.0])
 		add_child(map)
 		map.city_maps = SelectionMaps.new()
 		_sectors = Node3D.new()
