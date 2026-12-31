@@ -33,10 +33,14 @@ var map: Node3D
 var graph: LaneGraph
 var people: Node3D
 var fcam := FollowCamera.new()
+var lens := Camera3D.new()
 var near := {}  ## the edges within FAR of the spot
 
 
 func _initialize() -> void:
+	lens.projection = Camera3D.PROJECTION_ORTHOGONAL
+	root.add_child(lens)
+	await process_frame  # in the tree only from here
 	var file := ""
 	var place := ""
 	var to := ""
@@ -231,4 +235,6 @@ func _shown(car: Vector3, dir: Vector2, at: Vector3, view: float) -> bool:
 	if absf(v.dot(b.x)) > size * ASPECT * 0.5 * MIDDLE or absf(v.dot(b.y)) > size * 0.5 * MIDDLE:
 		return false
 	fcam.peek_off = FollowCamera.peek_target(ahead * SPEED, false)
-	return fcam.shows(map, b, size, car, at - Vector3.UP, 1.0)
+	lens.global_basis = b
+	lens.size = size
+	return fcam.shows(map, lens, car, at - Vector3.UP, 1.0)
