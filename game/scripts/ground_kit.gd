@@ -1106,7 +1106,7 @@ func _gf_measured(row: GroundRow, l: float, r: float, levels: Array[float], spec
 	var highest: float = levels.max() if not levels.is_empty() else _g
 	row.sign_top = row.top - 0.21
 	row.head = minf(row.top - 0.36, maxf(row.top - 0.94, highest + 2.56))
-	_gf_lip(l, r, row.face, row.face + 0.19, row.top - 0.135, row.top, row.stone.lightened(0.32))
+	_gf_lip(l + 0.006, r - 0.006, row.face, row.face + 0.19, row.top - 0.135, row.top, row.stone.lightened(0.32))
 	# Carry the top bed across the lintels. The courses below break at each opening.
 	if float(spec.get("courses", 0.0)) >= 0.14:
 		_kquad(l, r, row.head + 0.035, row.head + 0.065, row.face + 0.024, row.stone.darkened(0.31))

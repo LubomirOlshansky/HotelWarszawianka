@@ -191,7 +191,7 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 			var u := (i + 0.5) * pitch
 			_kbox(u - pitch * 0.39, u + pitch * 0.39, -0.02, 0.16, upper + 0.16, top - 0.16, wall.darkened(0.22 + 0.035 * (i % 3)))
 		return true
-	var stepped := profile.has("openings") and not bridged
+	var stepped := (profile.has("openings") or profile.has("ground_row")) and not bridged
 	if width < 2.6 and not profile.has("rhythm") and not profile.has("axes") and not stepped:
 		return false
 	var floor_h := float(look["floor"])
@@ -204,8 +204,10 @@ func _mf_profile_face(width: float, g: float, foot: float, top: float, look: Dic
 		cols.clear()
 		for at: float in profile["axes"]:
 			cols.append(width * at)
-	if stepped:
+	if profile.has("openings") and stepped:
 		_fp_ground_openings(width, bottom, minf(first, top), profile, look, Color(profile.get("base_color", base)))
+	elif stepped:
+		_fp_ground_row(width, bottom, g, minf(first, top), profile["ground_row"], base)
 	elif profile.has("shops") and not bridged and ground > 2.0:
 		var shops: Dictionary = profile["shops"]
 		var span: Array = shops.get("span", [0.0, 1.0])
@@ -1705,3 +1707,25 @@ func _fp_lantern(radius: float, foot: float, shoulder: float, stone: Color, crow
 	if opening > 0.0:
 		_soffit(brim, cap_y, zinc.darkened(0.14))
 	_pyramid(brim, cap_y, cap_y + cap_rise, zinc)
+
+
+const GroundKit := preload("res://scripts/ground_kit.gd")
+
+
+## A ground floor from the shared shopfront set (docs/design/shopfronts.md) in place of the ordinary
+## bays: the row is the whole wall up to the first-floor line, and every unit stands on the high
+## point of its own pavement. `spec.units` are measured (`at`, the centre in metres from the face's
+## start, and `w`), left to right, so each one's pavement is known before the row is drawn.
+func _fp_ground_row(width: float, bottom: float, g: float, first: float, spec: Dictionary, base: Color) -> void:
+	# `top`: the row's own height, where a mezzanine stands between it and the first-floor line.
+	var line := minf(first, g + float(spec.get("top", INF)))
+	if line < first:
+		_wall(_o, _w(width, 0.0), line, first, _b, base)
+	var levels: Array[float] = []
+	for unit: Dictionary in spec["units"]:
+		var half := float(unit["w"]) * 0.5
+		levels.append(_fp_pavement(Vector2(float(unit["at"]) - half, float(unit["at"]) + half)).max())
+	for record: Dictionary in GroundKit.on(self).kit_ground_row(0.0, width, bottom, line, levels, spec):
+		record.merge({"site": _r2["site"], "first": first, "face": PackedVector2Array([_o, _w(width, 0.0)]),
+				"samples": _fp_pavement(record["u"])})
+		fp_openings.append(record)

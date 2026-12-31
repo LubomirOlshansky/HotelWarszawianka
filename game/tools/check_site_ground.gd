@@ -95,6 +95,8 @@ func _process(_delta: float) -> bool:
 		var expected := 0
 		for face: Dictionary in site["look"].get("facades", []):
 			expected += (face.get("openings", []) as Array).size()
+			for unit: Dictionary in face.get("ground_row", {}).get("units", []):
+				expected += int(unit["k"] != "blank")
 		if expected > 0:
 			var key: String = site["key"]
 			marks.build(MeshProbe.Recorder.new(), Rect2(), key)
