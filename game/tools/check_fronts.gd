@@ -21,7 +21,7 @@ extends SceneTree
 ## Prints a line per house, then `fronts: OK` (exit 0) or the problems (exit 1).
 ## `--part=I/N` judges every N-th house in site order (I starts at 1). Part 1 runs the selftest,
 ## as does an unsplit check of the whole city.
-##   godot --headless --path game --quit-after 60000 --script res://tools/check_fronts.gd -- --nosave [--site=sf_KEY] [--set=NAME] [--selftest] [--kit] [--part=I/N]
+##   godot --headless --path game --quit-after 60000 --script res://tools/check_fronts.gd -- --nosave [--site=sf_KEY] [--set=NAME] [--selftest] [--part=I/N] [--kit]
 
 const Landmarks := preload("res://scripts/landmarks.gd")
 const MeshProbe := preload("res://tools/mesh_probe.gd")
@@ -275,7 +275,8 @@ func _judge(marks, key: String, s: Dictionary, rec: MeshProbe.Recorder, f: Dicti
 					tier_walls.append_array(_holes([tier[0]], [float(tier[2])], {}, float(tier[1])))
 	if look.has("setbacks") and tier_count == 0:
 		problems.append("%s: no mapped part fits its specified setbacks" % key)
-	_openings = marks.fp_openings.duplicate()
+	# The burial records are surface panes. Only the earlier opening records can have a recess.
+	_openings.assign(marks.fp_openings.filter(func(opening: Dictionary) -> bool: return opening.get("source", "") == ""))
 	var holes := _holes(polys, tops, look)
 	_openings.clear()
 	holes.append_array(tier_walls)
@@ -459,8 +460,12 @@ func _holes(polys: Array[PackedVector2Array], tops: Array[float], look: Dictiona
 							var deep := _deep_opening(target)
 							if deep > 0.0:
 								# A hand's width aside: through the middle a ray runs along an arch's own seam.
-								target += Vector3(along.x, 0.0, along.y) * 0.05 - Vector3(out.x, 0.0, out.y) * (deep - INSIDE)
-								if _blocked(target + dir * (4.0 + deep), target):
+								# Two places, because the shift itself can land on a seam of the back wall.
+								var back := target - Vector3(out.x, 0.0, out.y) * (deep - INSIDE)
+								var side := Vector3(along.x, 0.0, along.y)
+								if [0.05, -0.07].any(func(shift: float) -> bool:
+										var p := back + side * shift
+										return _blocked(p + dir * (4.0 + deep), p)):
 									continue
 							found.append(target)
 							break

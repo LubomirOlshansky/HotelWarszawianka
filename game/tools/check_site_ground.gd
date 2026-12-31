@@ -20,6 +20,8 @@ extends SceneTree
 ##     foot (`ground_foot`) or top (`ground_top`) stands on the ground meets it within FLIGHT_TOL.
 ## Street-front units use real pavement samples. Authored openings keep the pilot's step and
 ## doorway limits. Automatic openings also check shop headroom and the house's shared floor line.
+## Legacy, villa and court openings check the survey's maximum burial depth. Shader rows clear
+## the highest pavement sampled along their wall.
 ## Shops on the first turn and Marszałkowska 138 check their thresholds without floor rings.
 ## ~40 s (the map's heights and the selected sites, no sectors).
 ##   godot --headless --path game --script res://tools/check_site_ground.gd [-- --without=km_]
@@ -41,6 +43,7 @@ const EDGE_TOL := 0.12
 const MOUND := 0.35
 const FLIGHT_TOL := 0.05
 const OPENING_MAX_STEP := 0.45
+const FRONT_MAX_BURIAL := 0.25
 ## Per site: the door line in its (u, v) frame (doors from u0 to u1 on v = 0, the square at +v), how
 ## deep the strip in front of them is, and the floor rings' key prefix. Kino Muranów: the glazed doors
 ## (muranow.gd `_km_cinema_front`), the café tables start 2.6 m out.
@@ -109,9 +112,7 @@ func _process(_delta: float) -> bool:
 	if _only.is_empty() or _only == "swietokrzyska_32_34":
 		_check_s32_sills(marks)
 		checked += 1
-	var fronts := 0
-	if _only.is_empty() or not SITES.has(_only) and _only not in ["marsz138", "marsz136", "swietokrzyska_32_34"]:
-		fronts = _check_street_fronts(marks)
+	var fronts := _check_street_fronts(marks)
 	checked += fronts
 	if checked == 0 and problems.is_empty():
 		problems.append("no ground check for %s" % _only)
@@ -127,19 +128,44 @@ func _process(_delta: float) -> bool:
 	return true
 
 
+## Doors and shop glass that a street's own part draws (the look's `own`). They may stand on built
+## steps, so the sill only has to clear the pavement; a door also needs its headroom.
+func _check_own_openings(openings: Array[Dictionary]) -> void:
+	for opening: Dictionary in openings:
+		var face: PackedVector2Array = opening["face"]
+		var span: Vector2 = opening["u"]
+		var dir := (face[1] - face[0]).normalized()
+		var out := Vector2(-dir.y, dir.x)
+		var tag := "%s: own %s on face %s at u %.2f" % [opening["site"], opening["kind"], str(face[0]), (span.x + span.y) * 0.5]
+		var pavement := -INF
+		for u: float in [span.x, (span.x + span.y) * 0.5, span.y]:
+			pavement = maxf(pavement, _h(face[0] + dir * u + out * 0.5))
+		var sill: float = opening["sill"]
+		if sill < pavement - 0.02:
+			problems.append("%s: sill %.2f m under the pavement" % [tag, pavement - sill])
+		if float(opening["head"]) >= float(opening["first"]):
+			problems.append("%s: head reaches the first-floor line" % tag)
+		if opening["kind"] == "door" and float(opening["clear_head"]) - sill < 2.05 - 0.00001:
+			problems.append("%s: %.2f m of headroom" % [tag, float(opening["clear_head"]) - sill])
+
+
 ## Build the street-front sites in one pass. Isolated builds revisit every site and transfer the
 ## part state at each visit, which costs more than building and sampling the fronts together.
 func _check_street_fronts(marks: Landmarks) -> int:
 	var started := Time.get_ticks_msec()
 	var fronts: Array[Dictionary] = []
 	for site: Dictionary in marks.sites:
-		if site.get("street_front", false):
+		if site.get("street_front", false) and (_only.is_empty() or _only == site["key"]):
 			fronts.append(site)
+	if fronts.is_empty() and not _only.is_empty():
+		return 0
 	marks.sites = fronts
 	marks.build(MeshProbe.Recorder.new(), Rect2())
 	var authored := {}
 	var no_authored: Array[Dictionary] = []
+	var own: Array[Dictionary] = []
 	var automatic := 0
+	var sources := {}
 	var first := {}
 	var misaligned := {}
 	var worst := {}
@@ -156,9 +182,15 @@ func _check_street_fronts(marks: Landmarks) -> int:
 		var key: String = opening["site"]
 		if opening.get("auto", false):
 			automatic += 1
+			var source: String = opening.get("source", "")
+			var emitter := "profiled" if source.is_empty() else source
+			sources[emitter] = int(sources.get(emitter, 0)) + 1
 			var problem := _auto_opening_problem(opening)
-			if not problem.is_empty() and not worst.has(key):
-				worst[key] = problem
+			var tag := key if source.is_empty() else "%s (%s)" % [key, source]
+			if not problem.is_empty() and not worst.has(tag):
+				worst[tag] = problem
+		elif opening.get("own", false):
+			own.append(opening)
 		else:
 			if not authored.has(key):
 				authored[key] = [] as Array[Dictionary]
@@ -172,12 +204,15 @@ func _check_street_fronts(marks: Landmarks) -> int:
 		var key: String = site["key"]
 		if expected > 0:
 			_check_openings(key, expected, authored.get(key, no_authored))
+	_check_own_openings(own)
 	for key: String in misaligned:
 		problems.append("%s: dressed faces disagree on the first storey line" % key)
 	for key: String in worst:
 		problems.append("%s: %s" % [key, worst[key]])
-	if automatic == 0:
-		problems.append("no automatic street-front openings were built")
+	for source: String in ["profiled", "legacy", "skin", "villa", "court", "automatic face"]:
+		if _only.is_empty() and not sources.has(source):
+			problems.append("no %s street-front openings were checked" % source)
+	print("check_site_ground: opening records by emitter %s" % str(sources))
 	print("check_site_ground: %d street-front houses, %d automatic units, %d checked floor datums in %.2f s" %
 			[fronts.size(), automatic, first.size(), (Time.get_ticks_msec() - started) * 0.001])
 	return fronts.size()
@@ -188,14 +223,20 @@ func _auto_opening_problem(opening: Dictionary) -> String:
 	var span: Vector2 = opening["u"]
 	var dir := (face[1] - face[0]).normalized()
 	var out := Vector2(-dir.y, dir.x)
+	var source: String = opening.get("source", "")
+	var intervals := maxi(2, ceili((span.y - span.x) / 0.5)) if source == "skin" else 2
 	var pavement := -INF
-	for u: float in [span.x, (span.x + span.y) * 0.5, span.y]:
+	for i in intervals + 1:
+		var u := lerpf(span.x, span.y, float(i) / intervals)
 		pavement = maxf(pavement, _h(face[0] + dir * u + out * 0.5))
 	var kind: String = opening["kind"]
 	var sill: float = opening["sill"]
 	var floor_y := minf(sill, float(opening["threshold"]))
-	if floor_y < pavement - 0.02:
+	var tolerance := 0.005 if source == "skin" else (0.02 if source.is_empty() else FRONT_MAX_BURIAL)
+	if floor_y < pavement - tolerance:
 		return "%s at %s is %.2f m below pavement" % [kind, str(face[0] + dir * span.x), pavement - floor_y]
+	if not source.is_empty():
+		return ""   # These openings keep the room their existing joinery and heads allow.
 	var clear := float(opening["clear_head"]) - sill
 	var required := 2.0 if kind == "shop" else (2.05 if kind in ["portal", "door"] else 0.0)
 	if clear < required - 0.00001:

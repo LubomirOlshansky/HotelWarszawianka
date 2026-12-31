@@ -301,7 +301,7 @@ func kit_shop_goods(u0: float, u1: float, y0: float, y1: float, v0: float, v1: f
 	var at := Vector3(centre, y0, v)
 	var reach := y0 + h * 0.69
 	if goods in ["fashion", "clothes"]:
-		_shop_fashion((u0 + u1) * 0.5, y0, y1, w, v0, v1, paint, ink, side, goods == "fashion")
+		_shop_fashion((u0 + u1) * 0.5, y0, y1, w, v0, v1, paint, ink, side, goods == "fashion", seed)
 		return
 	if goods in ["books", "shelves"]:
 		_shop_shelves(goods, trade, at, fit, d, paint, ink, side, seed, maxf(1.56 * fit, reach - y0))
@@ -683,7 +683,7 @@ func _shop_washers(at: Vector3, s: float, d: float, paint: Color, ink: Color, si
 ## A mannequin is 1.65 m when it fits. The plinth lifts the clothes toward eye level
 ## in tall bays, and a narrow bay gets one figure with space on both sides.
 func _shop_fashion(u: float, y: float, top: float, w: float, back: float, front: float,
-		paint: Color, ink: Color, side: float, dress: bool) -> void:
+		paint: Color, ink: Color, side: float, dress: bool, seed: int) -> void:
 	var h := top - y
 	var d := minf((front - back) / 0.45, 1.0)
 	var v := lerpf(back, front, 0.73)
@@ -698,13 +698,17 @@ func _shop_fashion(u: float, y: float, top: float, w: float, back: float, front:
 	_kquad(u - w * 0.37, u + w * 0.37, y + plinth * 0.53, y + plinth * 0.69, v + 0.033 * d, SHOP_GOLD)
 	for i in count:
 		var spot := u if count == 1 else u + (i - 0.5) * w * side * 0.48
-		var cloth := SHOP_RED.darkened(0.13) if dress and i == 0 else paint.lightened(0.24) if i == 0 else SHOP_GREEN
+		var cloth := Color(SHOP_CLOTHS[posmod(seed / 7 + i * 2, SHOP_CLOTHS.size())])
 		_shop_dummy(spot, y + plinth, figure, body, v - (0.016 + i * 0.025) * d,
 				cloth, SHOP_CREAM if i == 0 else ink, dress and i == 0, d)
 		var lamp_v := lerpf(back, front, 0.50)
 		_kquad(spot - 0.105 * body, spot + 0.105 * body, top - 0.085 * body, top, lamp_v, SHOP_BLACK)
 		_kquad(spot - 0.08 * body, spot + 0.08 * body, top - 0.078 * body, top - 0.031 * body,
 				lamp_v + 0.021 * d, SHOP_AMBER, M_LAMP)
+
+
+## Dress and coat colours, so that two fashion windows in a street are not the same window.
+const SHOP_CLOTHS := ["#a8322f", "#24427a", "#d39a2c", "#2f7355", "#7a3a68", "#d9c7a6", "#3b8a93"]
 
 
 ## The same cut profiles read as wooden props in the window and enamel signs above it.

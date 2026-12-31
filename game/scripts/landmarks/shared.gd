@@ -15,11 +15,6 @@ extends "res://scripts/landmarks/common.gd"
 ## What goes here: a name a second part, landmarks.gd or another script uses. Moved as it was,
 ## grouped by the part it came from.
 
-## Ground openings emitted by profiled fronts, including their built levels and pavement samples.
-var fp_openings: Array[Dictionary] = []
-## The first storey datum and full storey count on each automatically graded face.
-var fp_storeys: Array[Dictionary] = []
-
 ## The mapped Generation Park shutter whose mesh and collision are built by gpxz.
 const GPXZ_GARAGE_AT := Vector2(-2641.7, 260.0)
 
@@ -876,8 +871,8 @@ const SKINS := [
 	{"key": "wszystkich", "osm": "Kościół Wszystkich Świętych", "model": true, "mode": M_MONUMENT, "wall": "#c6b186", "roof": "#96b8a4"},
 	{"key": "wizytki", "osm": "Kościół Wizytek", "model": true, "mode": M_MONUMENT, "wall": "#ecdfc0", "roof": "#6d8f7f"},
 	{"key": "karmelici", "osm": "Kościół Wniebowzięcia Najświętszej Maryi Panny i świętego Józefa Oblubieńca", "model": true, "mode": M_MONUMENT, "wall": "#d9cba6", "roof": "#6b9e8a"},
-	{"key": "mikulski55", "osm": "Kamienica Mikulskiego przy Nowym Świecie 55", "mode": M_MONUMENT, "wall": "#e3c9a2", "roof": "#6d625a"},
-	{"key": "mikulski53", "osm": "Kamienica Mikulskiego przy Nowym Świecie 53", "mode": M_MONUMENT, "wall": "#d8cfb6", "roof": "#6d625a"},
+	{"key": "mikulski55", "osm": "Kamienica Mikulskiego przy Nowym Świecie 55", "model": true, "mode": M_MONUMENT, "wall": "#e3c9a2", "roof": "#6d625a"},
+	{"key": "mikulski53", "osm": "Kamienica Mikulskiego przy Nowym Świecie 53", "model": true, "mode": M_MONUMENT, "wall": "#d8cfb6", "roof": "#6d625a"},
 	{"key": "burger", "osm": "Kamienica Bürgera", "model": true, "mode": M_MONUMENT, "wall": "#e8d7a8", "roof": "#6f655d"},
 	{"key": "jasinski", "osm": "Kamienica Jasińskiego", "model": true, "mode": M_MONUMENT, "wall": "#e5b9a0", "roof": "#6b6059"},
 	# The LoD2 run for the whole U is centred in the open court, outside the mapped walls. A map-space

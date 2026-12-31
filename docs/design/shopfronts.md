@@ -59,9 +59,9 @@ var records: Array[Dictionary] = kit.kit_ground_row(0.0, width, bottom, top, lev
 - Don't use `kit_paving_spill` for shop light: it paints an opaque dark patch on pale pavement.
 
 Names are fitted to their board: a word without Polish accents or tails uses the full height, and letters may be a third
-wider than tall because a wall is seen at an angle from the car. A measured house gives a board up to 0.7 m and 0.38 m of width a letter,
+wider than tall because a wall is seen at an angle from the car. A measured house gives a board up to 0.7 m,
 and an awning's valance is as deep as 2.1 m of headroom allows (up to 0.46 m). `bulbs: true` on a measured opening strings warm bulbs
-round it; `garland: COLOUR` is the leafy one.
+round it; `garland: COLOUR` is a balloon arch in two shades, or greenery when the colour is a green. A sign's `over: [from, to]` is its width; two equal numbers mark only the middle.
 
 ## Cost and check
 

@@ -60,6 +60,13 @@ bays, and `check_site_ground` checks the recorded levels on the real terrain.
 Ordinary profiled fronts share a level floor line set by their highest dressed pavement sample.
 Shop sills and portal feet follow their own spans, and the lowest flat windows keep 0.45 m of clearance.
 The mapped eaves set the upper limit on full storeys, and the ground check covers automatic units too.
+Legacy dressed fronts use the same floor lift and sill rules with their existing bay layouts.
+On houses with authored openings, automatic faces keep their authored floor lines and grade each
+buried opening on its own. Villa and court openings also use their own pavement samples.
+On a punched shader wall, plain wall fills the buried rows up to the first complete row above the
+highest sampled pavement. The upper window rhythm stays in place on the shared building surface.
+The terrain check verifies that shader rows clear their wall's pavement samples. The survey's
+0.25 m burial tolerance applies to the added mesh-opening checks.
 
 Use ordered face fractions in `axes` for measured upper window positions. A stack with `french: true`
 uses a French window on its matching axis. A `loggias` row can set `french` to the number of French

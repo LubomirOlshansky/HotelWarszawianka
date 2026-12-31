@@ -2536,6 +2536,9 @@ const PARTS: Array[String] = [
 	"churches",
 	"fronts",
 	"front_profiles",
+	"street_tamka_top",
+	"street_obozna",
+	"street_tamka",
 	"villa_kit",
 	"jarmark",
 	"karowa",
@@ -3365,7 +3368,7 @@ func _find_sites() -> void:
 	# Świętokrzyska's big three (2026-11-03, the Mac photo reports): PAST-a, a model instead of
 	# the mapped block (Poczta Główna is a kept skin, SKINS).
 	_run(&"_find_pasta", [])
-	# Powiśle, street by street (2026-11-01): Ostrogski Castle and the Chopin Institute, Tamka 41.
+	# Powiśle, street by street: Ostrogski Castle, Tamka 41.
 	_run(&"_find_ostrogski", [])
 	_add_site("motel_one", [_landmark("Motel One Warsaw-Chopin")])
 	# Wybrzeże Kościuszkowskie's blocks across Skwer Cubryny (2026-12-10, the Pawilon reel).
@@ -4333,8 +4336,6 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_kp_obozna", [s])
 			"kp_sewerynow_tall":
 				_run(&"_build_kp_sewerynow_tall", [s])
-			"kopernika_block":
-				_run(&"_build_kopernika_block", [s])
 			"bonifraterska_10":
 				_id = 0
 				_run(&"_build_bonifraterska_10", [s])
@@ -5572,15 +5573,19 @@ func build(surface, near := Rect2(), only := "") -> void:
 				elif s.has("look"):
 					if s.get("quiet", false):
 						_id = 0  # not tappable
-					if (s["look"] as Dictionary).has("villa"):
+					var own: Variant = (s["look"] as Dictionary).get("own", "")
+					if own is Dictionary:
+						# These measured volumes supply the shell and its recesses together.
+						_run(StringName(own["shell"]), [s])
+					elif (s["look"] as Dictionary).has("villa"):
 						_run(&"_build_villa_front", [s])
 					elif (s["look"] as Dictionary).has("profiled"):
 						_run(&"_build_profiled_front", [s])
 					else:
 						_mf_site(s, s["look"])
-					if (s["look"] as Dictionary).has("own"):
+					if own is String and not own.is_empty():
 						# A front with a shape no other house has: its street's part draws it over the shell.
-						_run(StringName(s["look"]["own"]), [s])
+						_run(StringName(own), [s])
 				elif s.has("tower"):
 					_run(&"_build_tower", [s])
 					if (s["tower"] as Dictionary).has("on_block"):

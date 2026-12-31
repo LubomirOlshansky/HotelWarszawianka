@@ -1438,6 +1438,11 @@ func _find_photo_fronts() -> void:
 			replaced[site["replaces_photo_front"]] = true
 		for id: String in site.get("replaces_photo_fronts", []):
 			replaced[id] = true
+	# The street sets are placed after these fronts, so their rows are asked here.
+	for doc: Dictionary in _sf_docs():
+		for house: Dictionary in doc.get("houses", []):
+			for id: String in house.get("replaces_photo_fronts", []):
+				replaced[id] = true
 	for d: Dictionary in list:
 		# Whole-building sites that already supply their own frontages (Teatr Powszechny, Centrum Praha, Dom Poselski).
 		if replaced.has(str(d["id"])) or str(d["id"]) in ["b12747", "b12642", "b7893"]:
@@ -1540,6 +1545,8 @@ func _sf_docs() -> Array:
 func _find_street_fronts() -> void:
 	for doc: Dictionary in _sf_docs():
 		for house: Dictionary in doc.get("houses", []):
+			if not house.get("read", true) and not house.has("budget"):
+				continue  # Survey placeholders leave the mapped building in place.
 			var key := "sf_" + str(house["id"])
 			var zone: Array = []
 			var parts: Array = []
@@ -1594,8 +1601,6 @@ func _find_street_fronts() -> void:
 				site["street_front"] = true   # check_fronts.gd judges it (not check_mesh_quality)
 				site["budget"] = int(house.get("budget", 0))
 				site["shape"] = str(house.get("shape", ""))
-				if house.has("replaces_photo_fronts"):   # an older photo front of the same house
-					site["replaces_photo_fronts"] = house["replaces_photo_fronts"]
 
 
 ## Route a legacy card's explicit build branch through the street-front builder.
@@ -1693,7 +1698,7 @@ func _sf_look(j: Dictionary) -> Dictionary:
 	if j.has("skylight"):
 		look["skylight"] = [Vector2(j["skylight"][0], j["skylight"][1]), float(j["skylight"][2])]
 	_sf_dress(j, look)
-	for k: String in ["villa", "turnings", "own"]:
+	for k: String in ["villa", "turnings", "own", "craft_signs"]:
 		if j.has(k):
 			look[k] = j[k]
 	for k: String in ["facades", "attic", "roof_step", "rooflights", "roof_parts", "volume_looks", "rooftop", "chimneys", "wrap", "outline_step", "corners", "corner_rail", "setbacks", "setback_min", "upper_glass", "yard", "night", "crown", "curtain_wall"]:
