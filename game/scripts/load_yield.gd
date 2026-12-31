@@ -50,9 +50,9 @@ static var _first := false
 ## one on the main thread they stopped the title 20 times on every launch: 3.4 s in the cloud, about 6 s on the
 ## Nothing Phone (2026-12-31). So from the title on they are read on a worker, LATE_AT_ONCE at a time; a
 ## `load` that comes before its script is in waits for it as it always did. A script missing here is only slower.
-const LATE: Array[String] = ["tajny_klient", "landmarks/jarmark", "shisha", "striker_lift", "cow_lift", "speaker_lift", "drift_event",
-		"river_race", "vipkac_shop", "vipkac_drop", "closed_race", "rally", "wedding", "bus_tour", "boar_rush", "toilet_run", "taken_way",
-		"bar_crawl", "wellness"]
+const LATE: Array[String] = ["tajny_klient", "landmarks/jarmark", "shisha", "ev_tow", "striker_lift", "cow_lift", "speaker_lift", "drift_event",
+		"chair_race", "river_race", "vipkac_shop", "vipkac_drop", "closed_race", "rally", "wedding", "bus_tour", "boar_rush", "toilet_run", "taken_way",
+		"bar_crawl", "eggs", "packs", "fans", "event_day", "wellness", "crash_scenes"]
 ## Two, so that the next is under way when the title's frame comes that asks for more; not all, as each
 ## would hold a worker while it waits for the one the engine compiles.
 const LATE_AT_ONCE := 2
