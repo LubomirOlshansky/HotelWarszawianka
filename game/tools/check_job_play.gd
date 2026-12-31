@@ -34,6 +34,7 @@ extends SceneTree
 
 const Lang := preload("res://scripts/lang.gd")
 const Jobs := preload("res://scripts/jobs.gd")
+const JobPlaces := preload("res://scripts/job_places.gd")
 const First10 := preload("res://scripts/first10.gd")
 const Messages := preload("res://scripts/messages.gd")
 const Bubbles := preload("res://scripts/bubbles.gd")
@@ -1333,7 +1334,7 @@ func _order_vs_map(o: Dictionary, st: Dictionary) -> void:
 	_near(Vector2(ring.x, ring.z).distance_to(ring2), 0.0, 0.01, "C: the door's ring 2 m from the door")
 	_near(ring.y, _graph.surface(int(o["edge"]), ring2), 0.01, "C: the door's ring at its lane's height")
 	var road: float = o["road"]
-	_ok(road >= Jobs.ORDER_MIN and road <= (Jobs.ACROSS_MAX if bool(o["across"]) else Jobs.ORDER_MAX), "C: the trip %.0f m is in %d to %d (%d across)" % [road, Jobs.ORDER_MIN, Jobs.ORDER_MAX, Jobs.ACROSS_MAX])
+	_ok(road >= 350.0 and road <= 1000.0, "C: the normal trip %.0f m is between 350 and 1000 m" % road)
 	if bool(o["reached"]):
 		var dist := _graph.distances_from(_graph.e_b[int(st["edge"])], false)
 		_near(road, _graph.trip(dist, int(st["edge"]), float(st["s"]), int(o["edge"]), float(o["s"])), 0.01, "C: the trip is the lane graph's")
@@ -1924,17 +1925,20 @@ func _s_g_sloik() -> void:
 		var dest_pl: String = st["dest_pl"]
 		_ok(int(q.job) == 2 and r.hud.card == "SŁOIKI · NIEDZIELNY WIECZÓR" and r.hud.card_en == "The słoiki run · Sunday evening" and r.hud.low \
 				and r.hud.card_is(q) and r.hud.accent == TEAL and r.hud.button_words == PackedStringArray(Activity.OFFER_BUTTONS), "G: the run's card at %s" % st["name"])
-		_ok(r.hud.body == "%s wraca od mamy z 6 słoikami. Cel: %s, %s (%d m). Dziury, hamowanie i szybkie zakręty tłuką słoiki." % [o["customer"], o["name"], dest_pl, roundi(o["road"])] \
-				and r.hud.body_en == "Back from home with 6 of mum's jars, to a rented flat in %s. Bumps, braking and fast corners break jars." % st["dest_en"], "G: the run's body")
+		var road: float = o["road"]
+		_ok(r.hud.body.contains(dest_pl) and r.hud.body.contains(JobPlaces.delivery_distance(road, true))
+				and r.hud.body_en.contains(st["dest_en"]) and r.hud.body_en.contains(JobPlaces.delivery_distance(road, false))
+				and r.hud.body.contains("DALEKO") == (road > 1000.0) and r.hud.body_en.contains("Far") == (road > 1000.0),
+				"G: the run's card gives the distance and marks a long delivery in both languages")
 		var vi := _last_said("sloik_start:" + str(st["tag"]))
 		_ok(vi >= 0 and r.dialogue.speakers[vi] == o["customer"] and r.dialogue.anchors[vi] == st["person"] and r.dialogue.hows[vi] == [4.0, TEAL, 2.9, false], "G: the newcomer's line")
 		_ok(str(o["customer"]) in NEWCOMERS and not bool(o["office"]), "G: the customer is a newcomer, the flat no office")
 		if st["tag"] == "centralny":
-			_ok(o["d"] == "powisle" and float(o["road"]) >= 1000.0 and float(o["road"]) <= 2400.0, "G: a Powiśle flat 1000 to 2400 m by road (%.0f)" % o["road"])
+			_ok(o["d"] == "powisle" and road >= 350.0 and road <= 2400.0, "G: a Powiśle flat 350 to 2400 m by road (%.0f)" % road)
 		else:
 			var at: Vector2 = o["at"]
-			_ok(at.x >= -2700.0 and at.y >= -2700.0 and at.x <= -1500.0 and at.y <= -1500.0 and float(o["road"]) >= 600.0 and float(o["road"]) <= 2000.0,
-					"G: a flat in the Muranów box 600 to 2000 m (%.0f)" % o["road"])
+			_ok(at.x >= -2700.0 and at.y >= -2700.0 and at.x <= -1500.0 and at.y <= -1500.0 and road >= 350.0 and road <= 2000.0,
+					"G: a flat in the Muranów box 350 to 2000 m (%.0f)" % road)
 		_f()
 		_ok(r.hud.button_words[0] == "BIORĘ · 9" and r.hud.button_words_en[0] == "TAKE · 9", "G: the count-down")
 		_f(534)
@@ -2948,9 +2952,9 @@ func _s_n_orders() -> void:
 	var q: Node = r.q
 	_ok(Array(Jobs.CUSTOMERS) == NAMES and Array(Jobs.NEWCOMERS) == NEWCOMERS, "N: the customers' and the newcomers' names, in their order")
 	var min_road := INF
-	var under_500 := 0
+	var near_min := 0
 	var max_across := 0.0
-	var over_3000 := 0
+	var across_count := 0
 	var names := {}
 	var made := 0
 	var lines_fine := true
@@ -2982,11 +2986,11 @@ func _s_n_orders() -> void:
 				roads_fine = roads_fine and absf(trip_f - road) < 0.01
 				shorter_with_links += 1 if trip_t < trip_f - 0.5 else 0
 			min_road = minf(min_road, road)
-			under_500 += 1 if road < Jobs.ORDER_MIN + 100.0 else 0
+			near_min += 1 if road < JobPlaces.DELIVERY_MIN + 100.0 else 0
 			names[str(o["customer"])] = true
 			if bool(o["across"]):
 				max_across = maxf(max_across, road)
-				over_3000 += 1 if road > Jobs.ACROSS_MAX * 0.8 else 0
+				across_count += 1
 			if r.dialogue.line_asks.size() != asks0 + 1:
 				lines_fine = false
 				continue
@@ -3000,8 +3004,8 @@ func _s_n_orders() -> void:
 	_ok(made > 100, "N: orders made straight (%d)" % made)
 	_ok(roads_fine, "N: every reached order's road is the roads on the map, not the links off it (%d of the %d are shorter with the links)" % [shorter_with_links, made])
 	_notes.append("%d of %d orders are shorter by the links off the map" % [shorter_with_links, made])
-	_ok(min_road >= Jobs.ORDER_MIN and under_500 > 0, "N: no order under %d m by road, some within 100 m of it (min %.0f, %d)" % [Jobs.ORDER_MIN, min_road, under_500])
-	_ok(max_across <= Jobs.ACROSS_MAX and over_3000 > 0, "N: no across order over %d m, some over 80 %% of it (max %.0f, %d)" % [Jobs.ACROSS_MAX, max_across, over_3000])
+	_ok(min_road >= 350.0 and near_min > 0, "N: normal orders start at 350 m (min %.0f, %d within 100 m)" % [min_road, near_min])
+	_ok(max_across <= 1000.0 and across_count > 0, "N: the river uses the same band (max %.0f, %d across)" % [max_across, across_count])
 	_ok(lines_fine, "N: each order asks its own line: office, Praga or its district, the river line preferred exactly when across")
 	_ok(names.size() >= 3 and across_rule, "N: the customers differ (%d names)" % names.size())
 	# a stand of Praga's: its order to a Praga door is not across
@@ -3311,9 +3315,9 @@ func _s_n_first() -> void:
 
 ## `q._addresses` (a typed array) set to `list`.
 func _set_addrs(q: Node, list: Array) -> void:
-	q._addresses.clear()
-	for a in list:
-		q._addresses.append(a)
+	var addresses: Array[Dictionary] = []
+	addresses.assign(list)
+	q._addresses = addresses
 
 
 ## One address as `q._addresses` holds it, the one whose door is `a`'s.
@@ -3762,15 +3766,12 @@ func _s_n_decks() -> void:
 			var pt: Vector2 = _graph.point_at(e, mid)
 			seen += 1
 			var addr := {"name": "Wiaduktowa 1", "door": pt, "at": pt + Vector2(6.0, 0.0), "office": false, "d": ""}
-			var saved: Array = q._addresses.duplicate()
-			q._addresses.clear()
-			q._addresses.append(addr)
+			var saved: Array[Dictionary] = q._addresses
+			_set_addrs(q, [addr])
 			var rng := RandomNumberGenerator.new()
 			rng.seed = 5
 			var out: Dictionary = q._pick_address(int(st["edge"]), float(st["s"]), from, 0.0, 99000.0, rng, func(_a: Dictionary) -> bool: return true)
-			q._addresses.clear()
-			for a in saved:
-				q._addresses.append(a)
+			q._addresses = saved
 			if out.is_empty() or int(out["edge"]) != e:
 				continue
 			var ring: Vector3 = out["ring"]
@@ -3795,15 +3796,12 @@ func _s_n_decks() -> void:
 		tried_far += 1
 		if tried_far > 12:
 			break
-		var saved2: Array = q._addresses.duplicate()
-		q._addresses.clear()
-		q._addresses.append({"name": "Daleka 1", "door": dp, "at": dp + Vector2(6.0, 0.0), "office": false, "d": ""})
+		var saved2: Array[Dictionary] = q._addresses
+		_set_addrs(q, [{"name": "Daleka 1", "door": dp, "at": dp + Vector2(6.0, 0.0), "office": false, "d": ""}])
 		var rng2 := RandomNumberGenerator.new()
 		rng2.seed = 5
 		var out2: Dictionary = q._pick_address(int(st["edge"]), float(st["s"]), from, 0.0, 99000.0, rng2, func(_a: Dictionary) -> bool: return true)
-		q._addresses.clear()
-		for b in saved2:
-			q._addresses.append(b)
+		q._addresses = saved2
 		answered = true
 		_ok(not out2.is_empty() and int(out2["edge"]) == int(far_hit[0]), "N: a door 10 to 30 m from the nearest lane, reached by the roads, takes it")
 		break
@@ -3836,7 +3834,7 @@ func _s_n_sloik() -> void:
 	_set_addrs(q, keep)
 	q.start_sloik(0, gi)
 	_ok(_stage() == 0 and r.hud.toasts.back() == "Nikt nie potrzebuje podwózki", "N: with no flat in the Muranów box, Gdański has nobody")
-	# only flats nearer than the station's lo by road
+	# A near flat within the delivery band is eligible even below the station's old minimum.
 	_rig()
 	q = r.q
 	var st: Dictionary = q._stations[0]
@@ -3862,7 +3860,8 @@ func _s_n_sloik() -> void:
 	else:
 		_set_addrs(q, [made_flat])
 		q.start_sloik(0, 0)
-		_ok(_stage() == 0 and r.hud.toasts.back() == "Nikt nie potrzebuje podwózki", "N: a flat nearer than the lo by road is nobody (the only one left)")
+		_ok(_stage() == 1 and q._order["name"] == made_flat["name"] and not r.hud.body_en.contains("Far"),
+				"N: the słoiki run takes the flat within the near band")
 	# the newcomers differ, the run is counted and claims the places
 	_rig()
 	q = r.q
@@ -3917,7 +3916,7 @@ func _s_n_sloik() -> void:
 	q = r.q
 	q.start_sloik(0, 0)
 	_sync()
-	_ok(r.hud.body_en.contains("to a rented flat in the centre.") and r.hud.body.contains("Śródmieście ("), "N: a station's own district words are on the card (%s)" % r.hud.body_en)
+	_ok(r.hud.body_en.contains("to a rented flat in the centre (") and r.hud.body.contains("Śródmieście ("), "N: a station's own district words are on the card (%s)" % r.hud.body_en)
 
 
 ## The cards: the craft wait, the keys, a dropped order.
@@ -4341,7 +4340,7 @@ func _s_n_book() -> void:
 	var bads: Array = []
 	for a: Dictionary in q._addresses:
 		var air: float = (a["door"] as Vector2).distance_to(from)
-		if air < Jobs.ORDER_MIN * 0.55 or air > Jobs.ORDER_MAX:
+		if air < JobPlaces.DELIVERY_MIN * 0.55 or air > JobPlaces.DELIVERY_MAX:
 			continue
 		var hit := _graph.snap(a["door"], 30.0)
 		var road := INF
@@ -4351,7 +4350,7 @@ func _s_n_book() -> void:
 				var last := _graph.nearest_node(a["door"])
 				if last >= 0 and dist[last] < INF:
 					road = (float(_graph.e_len[int(st["edge"])]) - float(st["s"])) + dist[last] + Vector2(_graph.node_pos[last]).distance_to(a["door"]) * 1.3
-		if road >= Jobs.ORDER_MIN and road <= Jobs.ORDER_MAX:
+		if road >= JobPlaces.DELIVERY_MIN and road <= JobPlaces.DELIVERY_MAX:
 			goods.append(a)
 		else:
 			bads.append(a)
@@ -4906,6 +4905,19 @@ func _s_o_guided() -> void:
 				_f()
 	_ok(answers == [[0, true], [1, true], [-1, true], [-1, true]], "G: one answer each, after the run has ended: %s" % [answers])
 	q.opening_offer = Callable()
+	# 2026-12-31: with the full-screen WHAT NEXT? to follow, the receipt is short and goes sooner.
+	q.choice_receipt_due = func() -> bool: return true
+	q.job = Jobs.Job.KEBAB
+	q.phase = Activity.Phase.RUN
+	q._order = {"first": true, "stand": fs, "name": "Kępa", "customer": "Ania", "road": 900.0}
+	q._result_shown("done")
+	q._kebab_result()
+	_f(roundi((Jobs.FIRST_RECEIPT_LIFE - 1.0) * 60.0))
+	_ok(not q.idle() and not r.hud.body_en.contains("wallet") and not r.hud.body_en.contains("city is yours"),
+			"G: the receipt before WHAT NEXT? is short and stays long enough to read: %s" % r.hud.body_en)
+	_f(roundi(2.0 * 60.0))
+	_ok(q.idle(), "G: the receipt before WHAT NEXT? goes by itself after %.0f s" % Jobs.FIRST_RECEIPT_LIFE)
+	q.choice_receipt_due = Callable()
 	# Astra round 2 R14: an ordinary kebab delivered retires the kept short order's first-order handling.
 	var other: int = (fs + 1) % (q._stands as Array).size()
 	while not q.stand_open(other):
@@ -5200,13 +5212,13 @@ func _short_order() -> void:
 	_f()
 	_ok(q.short_on(), "S: and it stays once the ring is over")
 	var o := q._make_kebab_order(i, 1)
-	_ok(float(o["road"]) <= Jobs.SHORT_MAX and (o["door"] as Vector2).distance_to(Vector2(home.x, home.z)) <= Jobs.SHORT_HOME + 5.0,
+	_ok(float(o["road"]) <= JobPlaces.DELIVERY_MAX and (o["door"] as Vector2).distance_to(Vector2(home.x, home.z)) <= Jobs.SHORT_HOME + 5.0,
 			"S: a short trip that ends near home (%d m)" % roundi(float(o["road"])))
 	_notes.append("short order %d m to the stand, %d m on" % [roundi(float(offer["road"])), roundi(float(o["road"]))])
 	_at(Vector2(q.stand_ring(i).x, q.stand_ring(i).z), 3.0)
 	_f(2)
-	_ok(q.stage == Jobs.Stage.ORDER and float(q._order["road"]) <= Jobs.SHORT_MAX and not q.short_on(), "S: the stand hands over that order, once")
-	_ok(float(q._make_kebab_order(i, 1)["road"]) >= Jobs.ORDER_MIN, "S: the next one is an ordinary order")
+	_ok(q.stage == Jobs.Stage.ORDER and float(q._order["road"]) <= JobPlaces.DELIVERY_MAX and not q.short_on(), "S: the stand hands over that order, once")
+	_ok(float(q._make_kebab_order(i, 1)["road"]) >= JobPlaces.DELIVERY_MIN, "S: the next one is an ordinary order")
 	# Where a lost first delivery ends (Marszałkowska, northbound past Królewska): one-way, so every stand is a
 	# drive away. The card still has one, and its order stays by the stand.
 	_rig()
@@ -5218,7 +5230,7 @@ func _short_order() -> void:
 	_ok(q.take_short(offer), "S: and it starts")
 	var far_stand := q.stand_ring(q.next_stand)
 	o = q._make_kebab_order(q.next_stand, 1)
-	_ok(float(o["road"]) <= Jobs.SHORT_MAX and (o["door"] as Vector2).distance_to(Vector2(far_stand.x, far_stand.z)) <= Jobs.SHORT_MAX,
+	_ok(float(o["road"]) <= JobPlaces.DELIVERY_MAX and (o["door"] as Vector2).distance_to(Vector2(far_stand.x, far_stand.z)) <= JobPlaces.DELIVERY_MAX,
 			"S: a short trip there as well (%d m to the stand, %d m on)" % [roundi(float(offer.get("road", -1.0))), roundi(float(o["road"]))])
 	_notes.append("from Królewska %d m and %d m" % [roundi(float(offer.get("road", -1.0))), roundi(float(o["road"]))])
 

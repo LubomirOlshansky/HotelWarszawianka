@@ -25,6 +25,7 @@ const Hud := preload("res://scripts/hud.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Main := preload("res://scripts/main.gd")
 const Jobs := preload("res://scripts/jobs.gd")
+const JobPlaces := preload("res://scripts/job_places.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
@@ -123,6 +124,13 @@ func _initialize() -> void:
 	entries[1]["road"] = INF
 	entries[0]["road"] = 620.0
 	_expect(Rules.food_offer(entries, Vector2.ZERO).entry.id == "a", "unreachable counter ignored")
+	var far := Rules.food_offer(entries, Vector2.ZERO)
+	_expect("620" in far.far[0] and "DALEKO" in far.far[0] and "Far" in far.far[1], "GŁODNO marks the far road pickup in both languages")
+	var next := Rules.next_of({"trip": far.entry})
+	var receipt := Rules.trip_line(far.entry)
+	_expect("620 m" in next.sub[0] and "DALEKO" in next.sub[0] and "Far" in next.sub[1], "UP NEXT marks the far road pickup")
+	_expect("620 m" in receipt[1] and "DALEKO" in receipt[0] and "Far" in receipt[1], "the receipt and direct ask mark the far road pickup")
+	_expect("Far" not in Rules.next_of({"trip": far.entry.merged({"road": 600.0}, true)}).sub[1], "600 m is still in the pickup band")
 	_expect(Rules.food_offer([entries[1]], Vector2.ZERO).is_empty(), "no straight-line fallback for an unreachable pickup")
 	_co_teraz_rules()
 	_one_ride_door()
@@ -157,6 +165,9 @@ func _job_cards() -> void:
 	var pay := RideRules.pay(2100.0, 5.0, false, false, false, 0)
 	_expect(card.ready and card.who == "Ola" and card.pay[0] == "%d zł" % pay.fare and "Ola" in card.sub[1] and "2.1 km" in card.sub[1] and "2,1 km" in card.sub[0],
 			"ŁUBER's card: who, how far and the fare: %s" % card)
+	_expect(card.title == ["DŁUGI KURS", "Long ride"], "WORK marks a long ŁUBER ride before TAKE")
+	var receipt := Rules.ride_line(ride.merged({"story": {}, "dest": "Złota"}))
+	_expect("DŁUGI KURS" in receipt[0] and "Long ride" in receipt[1] and "2.1 km" in receipt[1], "the ride receipt marks the long next ride with its distance")
 	var hot := Jobs.new()
 	var ids: Array = [""]
 	for shop: Dictionary in Jobs.Zaglebie.SHOPS:
@@ -166,9 +177,10 @@ func _job_cards() -> void:
 	var span := hot.hot_pay_range(0)
 	for i in ids.size():
 		var shop: Dictionary = Jobs.Zaglebie.shop(ids[i])
-		var least := maxf(Jobs.ORDER_MIN, float(shop.get("min_road", 0.0)))
+		var least := maxf(JobPlaces.DELIVERY_MIN, float(shop.get("min_road", 0.0)))
 		var got := hot.hot_pay_range(i)
-		for road: float in [least, 1200.0, Jobs.ORDER_MAX, Jobs.ACROSS_MAX]:
+		_expect(got == [hot._hot_pay(least, ids[i]), hot._hot_pay(1000.0, ids[i])], "GŁODNO advertises the normal hot pay band")
+		for road: float in [least, JobPlaces.DELIVERY_MAX]:
 			var sum := int(str(hot._order_ticket({"road": maxf(road, least), "customer": "Ola", "name": "Złota", "across": false}, {} if shop.is_empty() else shop.merged({"tag": ids[i]})).sum))
 			_expect(sum >= got[0] and sum <= got[1], "GŁODNO's range %s of stand '%s' misses the ticket's %d for %.0f m" % [got, ids[i], sum, road])
 	hot.free()
@@ -289,8 +301,8 @@ func _action_words() -> void:
 func _work_fits() -> void:
 	var prior_lang := Lang.code
 	var prior_scale := Access.text_scale
-	var jobs := [Rules.job_card("luber", {"name": "Krzysiek", "away": 1310.0, "road": 12100.0, "night": true, "rain": true}),
-			Rules.job_card("glodno", {"far": ["420 m płn.-zach.", "420 m NW"], "pay": [64, 127]}),
+	var jobs := [Rules.job_card("luber", {"name": "Krzysiek", "away": 600.0, "road": 6000.0, "night": true, "rain": true}),
+			Rules.job_card("glodno", {"far": ["3327 m · DALEKO", "3327 m · Far"], "pay": [64, 127]}),
 			Rules.job_card("ogorek", {}, ["Nie teraz: policja siedzi ci na ogonie", "Not now: the police are on your tail"])]
 	for safe_size: Vector2 in [Vector2(667, 339), Vector2(750, 369), Vector2(844, 390), Vector2(844, 419)]:
 		for code: String in [Lang.PL, Lang.EN]:
@@ -707,9 +719,6 @@ class NearbyRideSearch extends "res://scripts/rides.gd":
 
 	func _car_lane(_ground := false) -> Array:
 		return [0, 0.0, 0.0]
-
-	func _reachable(_fare: Dictionary, _hit: Array) -> bool:
-		return true
 
 
 ## TAKE on a ŁUBER offer starts that ride, and TAKE on a GŁODNO offer pins that place, even though

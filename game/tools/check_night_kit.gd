@@ -7,7 +7,8 @@ extends SceneTree
 ## night by the plan's Q2, are listed below). Crown materials use the mapped parts on a flat
 ## test map, with no sector bake or renderer.
 ## Prints `check_night_kit: OK`, else what failed, and exits 0 / 1.
-##   godot --headless --path game --script res://tools/check_night_kit.gd
+## `--part=I/N` checks every N-th reel site. Part 1 also runs the non-reel checks.
+##   godot --headless --path game --quit-after 60000 --script res://tools/check_night_kit.gd -- --nosave [--part=I/N]
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const TOD := preload("res://scripts/time_of_day.gd")
@@ -29,6 +30,42 @@ var _fails: PackedStringArray = []
 
 
 func _initialize() -> void:
+	var part := 1
+	var parts := 1
+	for a: String in OS.get_cmdline_user_args():
+		if not a.begins_with("--part="):
+			continue
+		var pn := a.trim_prefix("--part=").split("/")
+		if pn.size() == 2 and pn[0].is_valid_int() and pn[1].is_valid_int():
+			part = int(pn[0])
+			parts = int(pn[1])
+			if part >= 1 and part <= parts:
+				continue
+		print("check_night_kit: invalid part %s (expected --part=I/N with 1 <= I <= N)" % a)
+		quit(1)
+		return
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	if not data is Dictionary:
+		print("check_night_kit: missing map/centrum.json for the crown and reel materials")
+		quit(1)
+		return
+	if part == 1:
+		_check_clock_and_kit()
+		_check_crowns(data)
+	_check_reel_sites(data, part, parts)
+	if part == 1:
+		_check_tall_fallback()
+	if _fails.is_empty():
+		print("check_night_kit: OK")
+		quit(0)
+	else:
+		for f in _fails:
+			print("  " + f)
+		print("check_night_kit: %d failed" % _fails.size())
+		quit(1)
+
+
+func _check_clock_and_kit() -> void:
 	var size := Vector2(990, 876)
 	if UiKit.rail_rect(size, 3, UiKit.R_TICKET) != Rect2(42, 3, 900, 6) or UiKit.rail_rect(size, 3, UiKit.R_SHEET) != Rect2(48, 3, 894, 6):
 		_fails.append("the ticket or sheet rail crosses a curve or the cut")
@@ -87,17 +124,6 @@ func _initialize() -> void:
 	_check_kit()
 	_check_occupancy(code, sunset)
 	_check_houses()
-	_check_crowns()
-	_check_reel_sites()
-	_check_tall_fallback()
-	if _fails.is_empty():
-		print("check_night_kit: OK")
-		quit(0)
-	else:
-		for f in _fails:
-			print("  " + f)
-		print("check_night_kit: %d failed" % _fails.size())
-		quit(1)
 
 
 ## B1 and B2: the pane packer round-trips; each profile's lit share at the Evening, Late and Dead phases
@@ -304,11 +330,7 @@ class CrownRecorder extends MeshProbe.Recorder:
 
 ## Inspect emitted wall materials. The swatches identify which faces the builders clad as crowns
 ## and strips. WTT uses the neutral S_TILE branch and its real glass ring stays windowed.
-func _check_crowns() -> void:
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
-	if not data is Dictionary:
-		_fails.append("missing map/centrum.json for the crown materials")
-		return
+func _check_crowns(data: Dictionary) -> void:
 	var map := Fakes.BuilderMap.new()
 	var marks_script: GDScript = load("res://scripts/landmarks.gd")
 	var marks: RefCounted = marks_script.new(map, data)
@@ -352,14 +374,13 @@ func _check_crowns() -> void:
 
 ## The reel's light table (facade_kit.gd `reel_sites`): a filmed site builds the same geometry with
 ## every listed pane dark, each row can be lit from its place and size alone, and a game build lists nothing.
-func _check_reel_sites() -> void:
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
-	if not data is Dictionary:
-		return  # _check_crowns says so
+func _check_reel_sites(data: Dictionary, part: int, parts: int) -> void:
 	var map := Fakes.BuilderMap.new()
 	var landmarks: GDScript = load("res://scripts/landmarks.gd")
-	for key: String in ["smolna_10", "smolna_10a", "szczygla_slab", "foksal_10", "foksal_city", "okolnik_9", "okolnik_9a", "szczygla_8",
-			"kopernika_6", "kopernika_8"]:
+	var sites: Array[String] = ["smolna_10", "smolna_10a", "szczygla_slab", "foksal_10", "foksal_city",
+			"okolnik_9", "okolnik_9a", "szczygla_8", "kopernika_6", "kopernika_8"]
+	for site_index in range(part - 1, sites.size(), parts):
+		var key := sites[site_index]
 		var plain := CrownRecorder.new()
 		landmarks.new(map, data).build(plain, Rect2(), key)
 		KIT.reel_sites = {key: []}

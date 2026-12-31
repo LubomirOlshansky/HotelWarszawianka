@@ -2680,6 +2680,9 @@ func _check_meshes() -> void:
 					_expect(label + " width", bounds.position.x >= -0.9 and bounds.end.x <= 0.9, true)
 					if not wing:
 						_check_reverse_mesh(id, kind, high[0], bounds)
+						var starts: Array[Vector3] = []
+						Models.headlight_pools(2.0, 0.58, 17.0, true, 0.4, high[2], false, false, starts)
+						_expect(label + " tail streaks start at the outer lamps", starts.size() == 2 and absf(starts[0].x) > 0.4 and absf(starts[1].x) > 0.4, true)
 				if id in ["mruczelago", "bawarka"] and not high.is_empty() and high[0] != null:
 					if wing:
 						_expect(label + " retains its own wing", high[0].surface_get_arrays(0) == own_wing, true)

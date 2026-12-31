@@ -510,6 +510,8 @@ var _sink := 0.0
 ## Height of the road surface under a point for a car at height y; set by the game
 ## (terrain and bridge decks: a deck overhead is not the road).
 var ground_height: Callable = func(_x: float, _z: float, _y: float) -> float: return 0.0
+## Last floor contact from the driving step, shared by wet wheel effects.
+var road_contact_y := INF
 var vel := Vector3.ZERO
 var forward_speed := 0.0
 ## Times the car's state left the numbers (NaN or infinity) and was put back (loop 3h slice 4).
@@ -610,6 +612,8 @@ var _reverse_half := 0.0
 var _reverse_rich := false
 var _reverse_blocks := false
 var _reverse_strength := -1
+## The fitted tail-light anchors, reused to place the wet marks below the lamps.
+var tail_starts: Array[Vector3] = []
 var _spot: SpotLight3D
 const BEAMS_UP := 0.2
 var _low_lens := false
@@ -734,7 +738,8 @@ func _apply_brake_lights() -> void:
 
 ## Fit the streaks to the current model's rear lamps on the same surface as the fan.
 func _fit_night_beams(lamps: Mesh) -> void:
-	_night_beams.mesh = Models.headlight_pools(half.y + 0.05, 0.58, 17.0, true, 0.4 if _low_lens else 0.52, lamps, false, not _low_lens)
+	_night_beams.mesh = Models.headlight_pools(half.y + 0.05, 0.58, 17.0, true, 0.4 if _low_lens else 0.52,
+			lamps, false, not _low_lens, tail_starts)
 
 
 ## Fit to the visible shell at the same time as its night beams.
@@ -1228,7 +1233,8 @@ func _step(dt: float) -> void:
 			_n_hist.clear()
 	vel.y = 0.0
 	var pose_pos := global_position
-	global_position.y = ground_height.call(pose_pos.x, pose_pos.z, pose_pos.y)
+	road_contact_y = ground_height.call(pose_pos.x, pose_pos.z, pose_pos.y)
+	global_position.y = road_contact_y
 	_feel_kerbs(dt)
 	forward_speed = vel.dot(_forward())
 	# Below zero the pedal drives in reverse, so its brake lamps and skid signal stay off.
@@ -1686,6 +1692,11 @@ func _body_spring(speed: float, dt: float) -> void:
 ## Something heavy lands in the back: it goes down by `by` (radians) and the springs bring it up. Only the look.
 func squat(by: float) -> void:
 	_body.rotation.x += by
+
+
+## The floating body has no floor collision. Use the driving step's contact and its kerb hop.
+func tyres_down() -> bool:
+	return not in_water and not parked and _bounce <= 0.02 and absf(global_position.y - road_contact_y) < 0.05
 
 
 ## Loop 3b-2: a kerb hopped takes a little speed and bounces the body; an island or a median
