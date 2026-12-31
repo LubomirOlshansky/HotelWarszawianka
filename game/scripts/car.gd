@@ -402,8 +402,13 @@ const CAR_KEEP := 0.5
 ## The city objects plan, step 6 (drivable-city-build.md item 2): the collision answer's preset
 ## (collide_rules.gd: &"v1" today's answer, the block in `_step` as it was; &"soft", &"mid",
 ## &"firm" the v2 answer, `_wall_answer`). main.gd sets it from `--collide=`, else Settings →
-## Zderzenia (mid for players since F 2026-11-16; a `--nosave` run keeps v1, the measured baseline).
-var collide := CollideRules.V1
+## Zderzenia (mid2 for players since 2026-12-31; a `--nosave` run keeps v1, the measured baseline).
+var collide := CollideRules.V1:
+	set(preset):
+		if preset != collide:
+			collide = preset
+			_hit_turn = 0.0
+			_clip(0.0)
 ## v2: this contact episode's head-on kick and corner pivot are spent, the hardest angle it took
 ## (deg), the speed the answer gave it (m/s: kept, less a light scrape, while the nose turns off
 ## the wall), and the summed normals of the last two contact frames (the pivot's test).
@@ -418,6 +423,10 @@ var _slip_keep := SLIP_KEEP
 var _slip_share := 0.0
 ## The side (+1 right) this touch is slipping to: a round trunk turns its face as the corner passes it.
 var _clip_side := 0.0
+## What it slips past: the collider and its shape (a sector's things share one body).
+var _clip_on := Vector2i.ZERO
+## The slip of this step met something it was not already slipping past.
+var _clip_new := false
 var _past := Vector3.ZERO
 var _n_hist: Array[Vector3] = []
 ## Step 6: how many head-on kicks and corner pivots the v2 answer gave (the checks count them).
@@ -1038,7 +1047,7 @@ func _step(dt: float) -> void:
 		var hit := _slide_hits[0]
 		lost = maxf(lost, -vel.dot(hit.get_normal()))
 		if slipped:
-			lost = lost * lerpf(SLIP_HIT, 1.0, _slip_share) if _contact <= 0.0 else 0.0
+			lost = lost * lerpf(SLIP_HIT, 1.0, _slip_share) if _contact <= 0.0 or _clip_new else 0.0
 		var contact_count := _report_contacts(hits, incoming, lost, slipped, dt)
 		var n := Vector3.ZERO
 		var slid := vel
@@ -1141,7 +1150,7 @@ func _step(dt: float) -> void:
 				vel += (fwd * speed + lateral - slid) * keep_car
 		if slipped:
 			# Slipping past a clipped corner: it keeps its speed (the next frames carry it past).
-			vel = fwd * speed * (_slip_keep if first else 1.0) + lateral
+			vel = fwd * speed * (_slip_keep if first or _clip_new else 1.0) + lateral
 			n = Vector3.ZERO
 			_wall_normal = Vector3.ZERO
 		if wall_v2:
@@ -1276,7 +1285,7 @@ func _report_contacts(hits: int, incoming: Vector3, lost: float, slipped: bool, 
 	var feedback_tier := CollideRules.Feedback.NONE
 	var scale := 1.0
 	if slipped:
-		scale = lerpf(SLIP_HIT, 1.0, _slip_share) if _contact <= 0.0 else 0.0
+		scale = lerpf(SLIP_HIT, 1.0, _slip_share) if _contact <= 0.0 or _clip_new else 0.0
 	for k in hits:
 		var hit := _slide_hits[k]
 		for i in hit.get_collision_count():
@@ -1303,10 +1312,12 @@ func _report_contacts(hits: int, incoming: Vector3, lost: float, slipped: bool, 
 				used += 1
 			var contact := _contacts[slot]
 			var measured := CollideRules.measure(incoming, contact.velocity, normal, false)
-			var closing := measured.x * scale
+			# (The slip softens the post, not a car touched in the same step.)
+			var part := 1.0 if _clip_side != 0.0 and contact.collider is AnimatableBody3D else scale
+			var closing := measured.x * part
 			if closing > contact.closing:
 				contact.closing = closing
-				contact.own = measured.y * scale
+				contact.own = measured.y * part
 				contact.position = hit.get_position(i)
 				contact.normal = normal
 				if strongest == null or closing > strongest.closing:
@@ -1496,8 +1507,11 @@ func _corner_pivot(v_in: Vector3, n: Vector3, fwd: Vector3, s: float) -> bool:
 	var turn := clampf(turned, -deg_to_rad(CollideRules.PIVOT_DEG), deg_to_rad(CollideRules.PIVOT_DEG))
 	var basis_now := Basis(Vector3.UP, turn)
 	if collide == CollideRules.MID2:
+		if not _fits(Vector3.ZERO, _forward().rotated(Vector3.UP, turn)):
+			return false
 		_hit_turn = turn
 		vel = (basis_now * v_in) * CollideRules.PIVOT_KEEP
+		vel -= n * minf(vel.dot(n), 0.0)
 		return true
 	var origin := at + basis_now * (global_position - at)
 	origin.y = global_position.y
@@ -1521,10 +1535,15 @@ func _clip(side: float) -> void:
 
 
 ## Mid2: turns the nose by this step's part of what the hit owes, where the car fits; the player's
-## own steering the other way, or a place too tight, ends it.
+## own steering the other way, the brake, or a place too tight, ends it.
 func _give_turn(dt: float) -> void:
 	var turn := CollideRules.turn_step(_hit_turn, dt)
-	if absf(_hit_turn) < 0.02 or steer * _hit_turn < -0.3 * absf(_hit_turn):
+	# Point and Fixed: only an aim that leads off the wall counts. The stick still held into it is what
+	# the hit turns away from.
+	var against := steer * _hit_turn < -0.3 * absf(_hit_turn)
+	if target_dir != Vector3.ZERO:
+		against = target_dir.dot(_wall_normal) > 0.1 and _forward().signed_angle_to(target_dir, Vector3.UP) * _hit_turn < 0.0
+	if absf(_hit_turn) < 0.02 or against or braking or parked or collision_mask == 0:
 		_hit_turn = 0.0
 		return
 	if _fits(Vector3.ZERO, _forward().rotated(Vector3.UP, turn)):
@@ -1535,9 +1554,10 @@ func _give_turn(dt: float) -> void:
 
 
 ## Mid2: the hit rocks the body on its springs: the nose dips straight on, the roof leans toward what
-## was hit from the side. Only the look: the collision box never tilts.
+## was hit from the side. Only the look: the
+## collision box never tilts. Not in Calm: the driver's own view sits on the springs.
 func _rock(normal: Vector3, closing: float) -> void:
-	var by := minf(closing * CollideRules.ROCK, CollideRules.ROCK_MOST)
+	var by := minf(closing * CollideRules.ROCK, CollideRules.ROCK_MOST) * Access.shake()
 	var pitch := normal.dot(_forward()) * by
 	var roll := normal.dot(global_transform.basis.x) * by
 	if weighty:
@@ -2614,6 +2634,7 @@ func _fits(step: Vector3, face: Vector3) -> bool:
 func _corner_slip(speed: float, dt: float, hits: int) -> bool:
 	_slip_keep = SLIP_KEEP
 	_slip_share = 0.0
+	_clip_new = false
 	_past = Vector3.ZERO
 	if speed < 1.0 or parked:
 		return false
@@ -2627,7 +2648,8 @@ func _corner_slip(speed: float, dt: float, hits: int) -> bool:
 	var rub := 0.0
 	var narrow := collide == CollideRules.MID2 and _slide_hits[0].get_collider() is StaticBody3D \
 			and not _slide_hits[0].get_collider() is AnimatableBody3D
-	if not narrow or _contact <= 0.0:
+	var on := Vector2i(_slide_hits[0].get_collider_id(), _slide_hits[0].get_collider_shape_index())
+	if not narrow or _contact <= 0.0 or on != _clip_on:
 		_clip(0.0)
 	for k in hits:
 		if _clip_side != 0.0:
@@ -2683,18 +2705,21 @@ func _corner_slip(speed: float, dt: float, hits: int) -> bool:
 		for i in (2 if wide else 1):
 			var away := right * (side if i == 0 else -side)
 			if not test_move(pose.translated(away * step), motion):
-				if narrow and _contact <= 0.0 and rub == 0.0:
+				if narrow and rub == 0.0 and (_contact <= 0.0 or on != _clip_on):
+					_clip_on = on
 					_slip_share = CollideRules.clip_share(step, speed)
 					if _slip_share >= 1.0:
 						_slip_share = 0.0
 						_past = away  # too square to slip past: `_wall_answer` springs back and turns this way
 						return false
+					_clip_new = true
 					_clip(signf(away.dot(right)))
 					_slip_keep = lerpf(SLIP_KEEP, CollideRules.CLIP_KEEP, _slip_share)
 					_hit_turn = f.signed_angle_to(away, Vector3.UP) / (PI * 0.5) * CollideRules.CLIP_TURN * _slip_share
 				move_and_collide(away * minf(step, SLIP_RATE * dt))
 				return true
 		need += 0.15
+	_clip(0.0)
 	return false
 
 

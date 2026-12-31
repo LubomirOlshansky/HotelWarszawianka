@@ -139,9 +139,38 @@ func _check_hits() -> void:
 		await _hit("wall", INF, s)
 		await _hit("post, middle", 0.0, s)
 		await _hit("post, edge", 0.75, s)
+	await _hit("two posts", 0.75, 14.0, true)
+	_check_let_go()
 
 
-func _hit(what: String, off: float, s: float) -> void:
+## The player's own word ends the turn that a hit still owes, and so do the brake, parking and another preset.
+func _check_let_go() -> void:
+	var cases := {
+		"nothing": [func(_c: Car) -> void: pass, true],
+		"stick held into the wall": [func(c: Car) -> void: c.target_dir = Vector3(0.3, 0.0, -1.0).normalized(), true],
+		"stick off the wall, the other way": [func(c: Car) -> void: c.target_dir = Vector3(1.0, 0.0, 0.5).normalized(), false],
+		"strip the other way": [func(c: Car) -> void: c.steer = -1.0, false],
+		"brake": [func(c: Car) -> void: c.braking = true, false],
+		"parked": [func(c: Car) -> void: c.parked = true, false],
+		"old medium picked": [func(c: Car) -> void: c.collide = CollideRules.MID, false],
+	}
+	for label: String in cases:
+		var car := Car.new()
+		car.collide = CollideRules.MID2
+		root.add_child(car)
+		car.set_physics_process(false)
+		car._wall_normal = Vector3.BACK
+		car._contact = 0.2
+		car._hit_turn = 0.6
+		(cases[label][0] as Callable).call(car)
+		car._step(1.0 / 60.0)
+		if (car._hit_turn != 0.0) != bool(cases[label][1]):
+			_problems.append("let go: with %s the hit %s turning the nose" % [label, "went on" if car._hit_turn != 0.0 else "stopped"])
+		car.free()
+	print("  let go: %d ways" % cases.size())
+
+
+func _hit(what: String, off: float, s: float, second := false) -> void:
 	var world := Node3D.new()
 	root.add_child(world)
 	var body := StaticBody3D.new()
@@ -158,6 +187,11 @@ func _hit(what: String, off: float, s: float) -> void:
 	body.add_child(shape)
 	body.position = Vector3(0.0 if off == INF else off, 2.0, -3.0)
 	world.add_child(body)
+	if second:
+		# Right behind the first, where the slip past it leads: met squarely it is a hit of its own.
+		var next := body.duplicate() as StaticBody3D
+		next.position = Vector3(-0.35, 2.0, -5.0)
+		world.add_child(next)
 	var car := Car.new()
 	car.collide = CollideRules.MID2
 	world.add_child(car)
@@ -180,7 +214,7 @@ func _hit(what: String, off: float, s: float) -> void:
 			sideways = maxf(sideways, absf(car.vel.x))
 	var end := car.vel.length()
 	var ok := snap <= SNAP_MOST and car.unsticks == 0 and end >= 4.0
-	if off == INF or off == 0.0:
+	if off == INF or off == 0.0 or second:
 		ok = ok and back >= 1.0 and sideways <= s * 0.5
 	else:
 		ok = ok and back <= 0.0 and least >= s * 0.55
