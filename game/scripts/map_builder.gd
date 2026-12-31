@@ -13236,6 +13236,7 @@ func _build_crossings(st) -> void:
 					_strip(st, PackedVector2Array([c + s - dir * CROSS_SQ * 0.5, c + s + dir * CROSS_SQ * 0.5]),
 							CROSS_SQ, Y_MARK, COL["mark"], false)
 				t += CROSS_SQ * 2.0
+	var over := _zebra_index(data["paths"])
 	for p in data["paths"]:
 		if Landmarks.era == 1930 and _era_1930_at(_pts(p["p"])[0]):
 			continue
@@ -13256,9 +13257,85 @@ func _build_crossings(st) -> void:
 			var t := 0.6
 			while t < length - 0.4:
 				var c := a + dir * t
-				_strip(st, PackedVector2Array([c - dir * 0.25, c + dir * 0.25]), bar, Y_MARK, COL["mark"], false)
 				t += 1.0
+				if _zebra_taken(over, p, c, dir, bar):
+					continue
+				_strip(st, PackedVector2Array([c - dir * 0.25, c + dir * 0.25]), bar, Y_MARK, COL["mark"], false)
 	_dk = -1
+
+
+## OSM draws some crossings twice, or one long walk through a junction over the short crossings at its
+## arms, and the bars then lie over each other in a grid (Spiska, 2026-12-31; 78 pairs in the city).
+## The shorter crossing is the real one: a longer one leaves its bars out where a shorter one lies.
+const ZEBRA_CELL := 48.0
+## A crossing this many times as long as two others that lie on it isn't drawn (_zebra_index).
+const ZEBRA_LONG := 1.8
+
+
+## The zebras by cell: {cell: [[a, b, half the bar's length, deck, length, the path], ...]}.
+static func _zebra_index(paths: Array) -> Dictionary:
+	var out := {}
+	for p: Dictionary in paths:
+		if p["k"] != "zebra":
+			continue
+		var flat: Array = p["p"]
+		var whole := 0.0
+		for i in range(0, flat.size() - 3, 2):
+			whole += Vector2(flat[i], flat[i + 1]).distance_to(Vector2(flat[i + 2], flat[i + 3]))
+		for i in range(0, flat.size() - 3, 2):
+			var a := Vector2(flat[i], flat[i + 1])
+			var b := Vector2(flat[i + 2], flat[i + 3])
+			if a.distance_to(b) < 1.0:
+				continue
+			var row := [a, b, _zebra_bar(p) * 0.5, int(p.get("dk", -1)), whole, p, false]
+			var box := Rect2(a, Vector2.ZERO).expand(b).grow(8.0)
+			for cz in range(floori(box.position.y / ZEBRA_CELL), floori(box.end.y / ZEBRA_CELL) + 1):
+				for cx in range(floori(box.position.x / ZEBRA_CELL), floori(box.end.x / ZEBRA_CELL) + 1):
+					if not out.has(Vector2i(cx, cz)):
+						out[Vector2i(cx, cz)] = []
+					out[Vector2i(cx, cz)].append(row)
+	# A walk that runs along the junction with two or more real crossings on it is no crossing itself.
+	for cell: Vector2i in out:
+		for row: Array in out[cell]:
+			var on := []
+			for other: Array in out[cell]:
+				if other[3] == row[3] and row[4] > float(other[4]) * ZEBRA_LONG and not on.any(func(o: Dictionary) -> bool: return is_same(o, other[5])):
+					var mid: Vector2 = (other[0] + other[1]) * 0.5
+					if Geometry2D.get_closest_point_to_segment(mid, row[0], row[1]).distance_to(mid) < float(row[2]) + 1.5:
+						on.append(other[5])
+			if on.size() >= 2:
+				row[6] = true
+	return out
+
+
+## Whether the bar of zebra `p` at `c` lies on a shorter zebra's bars (of two as long, the first counts).
+static func _zebra_taken(index: Dictionary, p: Dictionary, c: Vector2, dir: Vector2, bar: float) -> bool:
+	var rows: Array = index.get(Vector2i(floori(c.x / ZEBRA_CELL), floori(c.y / ZEBRA_CELL)), [])
+	if rows.size() < 2:
+		return false
+	var whole := INF
+	var mine := rows.size()
+	for i in rows.size():
+		if is_same(rows[i][5], p):
+			if rows[i][6]:
+				return true
+			whole = rows[i][4]
+			mine = i
+			break
+	var side := Vector2(-dir.y, dir.x) * (bar * 0.5 - 0.3)
+	for i in rows.size():
+		var row: Array = rows[i]
+		if is_same(row[5], p) or row[6] or row[3] != int(p.get("dk", -1)) or row[4] > whole or (row[4] == whole and i > mine):
+			continue
+		var a: Vector2 = row[0]
+		var along: Vector2 = row[1] - a
+		var length := along.length()
+		along /= length
+		for q: Vector2 in [c, c + side, c - side]:
+			var t := (q - a).dot(along)
+			if t > 0.2 and t < length - 0.2 and absf((q - a).cross(along)) < float(row[2]):
+				return true
+	return false
 
 
 ## A zebra's bar length across the crossing: its `w` less 0.4 m, never under 3.6 m (TACTILE_WIDE).
@@ -13286,6 +13363,7 @@ func _build_tactile(st) -> void:
 	if _kerb_segs.is_empty():
 		_index_raised()
 	_layer = L_TACTILE
+	var over := _zebra_index(data["paths"])
 	for p in data["paths"]:
 		if p["k"] != "zebra" or int(p.get("dk", -1)) >= 0:
 			continue
@@ -13294,8 +13372,10 @@ func _build_tactile(st) -> void:
 		if n < 2 or poly[0].distance_to(poly[n - 1]) < 1.0:
 			continue
 		var wide := _zebra_bar(p)
-		_tactile_pad(st, poly[0], (poly[0] - poly[1]).normalized(), wide)
-		_tactile_pad(st, poly[n - 1], (poly[n - 1] - poly[n - 2]).normalized(), wide)
+		for e: Array in [[poly[0], poly[1]], [poly[n - 1], poly[n - 2]]]:
+			var out: Vector2 = (e[0] - e[1]).normalized()
+			if not _zebra_taken(over, p, e[0] - out * 0.6, out, wide):
+				_tactile_pad(st, e[0], out, wide)
 	_layer = L_GROUND
 
 

@@ -31,5 +31,8 @@
 - found: 37 hand-built sites (2.4 km of openings, most of it the stadiums, NOHO, Wiecha and the Spire) can't be fixed by raising the whole house and stay in the list of `check_entrances.gd --report`
 - fixed: the first form of the new windows (729638b88) cost the A56 0.4 ms a frame at High: every wall pixel worked out the ground floor and the upper floors. It works out only its own half now, the hole and the frame close below 0.13 to 0.2 m of wall a pixel, and a wall costs what it did before (software renderer, one wall filling the picture: day 29 before, 38 first form, 28 now). `--street-off=depth,frames,doors,shops` leaves parts out for a measurement.
 - fixed: through the street lens road paint lay 8 mm over the asphalt's depth, less than long pieces sag, so zebras, cycle lanes and arrows broke up; paint and rails lie 4 cm higher there now (`PAINT_LIFT`)
+- found: on hilltops and dips the asphalt still lies 5 to 13 cm over road paint: about 1 % of the paint in six squares looked at, 3 % round Kopernika by Tamka, where a cycle lane shows angular holes. The paint would have to take its height from the asphalt's own triangles
 - found: two photo fronts (Solec 22, Bracka 16) have a wing over 1.5 m in front of them and stay hidden
 - found: `game/data/street_bollards.json` holds places for bollards; nothing draws them yet
+- fixed: 78 pairs of zebra crossings lay over each other (OSM draws some twice, or one long walk over the short ones at Spiska); the shorter crossing keeps its bars, the other leaves its own out (`_zebra_taken`; `check_zebras` counts every bar)
+- fixed: in winter a row of hard grey triangles showed through the snow along kerbs where the surface map, coarser than a kerb, calls the road's edge ground (`ground.gdshader`, `s_bank`)
