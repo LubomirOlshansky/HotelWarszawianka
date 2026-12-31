@@ -25,6 +25,7 @@ extends Node3D
 ## and the game clock (time_of_day.gd local_clock); nothing runs per frame but a timer. Headless
 ## runs (the checks) choose and count the same but play nothing.
 
+const TickTurns := preload("res://scripts/tick_turns.gd")
 const DIR := "res://audio/sfx/"
 const MAX_LIVE := 8
 ## Seconds between two ticks.
@@ -226,7 +227,7 @@ func _process(dt: float) -> void:
 	if emitters.is_empty() or not clock.is_valid() or not ear.is_valid():
 		return
 	_t += dt
-	if _t < TICK:
+	if _t + 0.000001 < TICK or not TickTurns.mine(self, _t - TICK):
 		return
 	var step := _t
 	_t = 0.0

@@ -2127,6 +2127,7 @@ for s in $want; do
 		quaywalls) check quaywalls '^check_quay_walls:' --script res://tools/check_quay_walls.gd ;;
 		# F (2026-12-20, Kino Muranów "the cinema doors are buried"): a site's own floors put the ground at its
 		# doors' sill with no mound or step at their edges, and the site alone builds the flights it claims.
+		floorlevel) check floorlevel '^check_floor_level:' --script res://tools/check_floor_level.gd ;;
 		siteground) check siteground '^check_site_ground:' --script res://tools/check_site_ground.gd ;;
 		# Entrance finder regression fixtures, independent of current city defects and map assets.
 		entrances) check entrances '^check_entrances:' --script res://tools/check_entrances.gd --quit-after 120 -- --nosave --gate ;;
@@ -2190,9 +2191,13 @@ for s in $want; do
 		# F 2026-12-10: wet-night tail streaks on every car, not only the player's (source + mesh; CI too).
 		tailstreaks) check tailstreaks '^check_tail_streaks:' --script res://tools/check_tail_streaks.gd ;;
 		wetstreaks) check wetstreaks '^check_wet_streaks:' --script res://tools/check_wet_streaks.gd ;;
+		# The street lenses' wheel water: dry, stop, sky, snow and road gates, caps and interpolated births.
+		wheelspray) check wheelspray '^check_wheel_spray:' --quit-after 600 --script res://tools/check_wheel_spray.gd -- --nosave ;;
 		# The two cabin panes: metre fit and opaque depth, timed rubber contact, dry and camera handoffs.
 		windscreen) check windscreen '^check_windscreen:' --quit-after 60000 --script res://tools/check_windscreen.gd -- --nosave ;;
-		nightkit) check nightkit '^check_night_kit:' --script res://tools/check_night_kit.gd ;;
+		# Both parts check their reel sites. The first part also runs the clock, kit and crown checks.
+		nightkit1) check nightkit1 '^check_night_kit:' --quit-after 60000 --script res://tools/check_night_kit.gd -- --nosave --part=1/2 ;;
+		nightkit2) check nightkit2 '^check_night_kit:' --quit-after 60000 --script res://tools/check_night_kit.gd -- --nosave --part=2/2 ;;
 		# Night system audit PR 1 (docs/architecture/night.md): the night layers' copies of the clock's numbers agree with it, one writer of the globals, exceptions listed (no map; CI too).
 		nightsync) check nightsync '^check_night_sync:' --script res://tools/check_night_sync.gd ;;
 		shaderbudget) check shaderbudget '^check_shader_budget:' --script res://tools/check_shader_budget.gd ;;
@@ -2312,6 +2317,8 @@ for s in $want; do
 		ghostgate) check ghostgate '^check_ghost_gate:' --script res://tools/check_ghost_gate.gd ;;
 		# The rising chase (camera rework 2026-12-05): the angle's curve, the sight rule, rates, Obraz's row, old saves, main.gd's wiring.
 		camera) check camera '^check_camera:' --script res://tools/check_camera.gd ;;
+		# Fitted cabins at both detail levels: night emission, wide roof, door coverage and steering rim.
+		cabin) check cabin '^check_cabin:' --script res://tools/check_cabin.gd --quit-after 3600 -- --nosave ;;
 		# Car balance (camera rework PR 4): launch, reach, knee, engine stages, pinned classes, sight at top and in nitro.
 		carbalance) check carbalance '^check_car_balance:' --script res://tools/check_car_balance.gd ;;
 		riverrace)
@@ -2411,6 +2418,8 @@ for s in $want; do
 		citynow) check citynow '^check_city_now:' --script res://tools/check_city_now.gd ;;
 		# The packing of the baked city's files, and no vertex data its materials don't read (2026-12-27).
 		citypack) check citypack '^check_city_pack:' --quit-after 600 --script res://tools/check_city_pack.gd -- --nosave ;;
+		# The streamer's kept sector list picks what a full scan picks, on a synthetic drive (ADR-0055's pull request, 2026-12-31).
+		streampick) check streampick '^check_streaming:' --quit-after 1000 --script res://tools/check_streaming.gd -- --nosave --only=oracle ;;
 		citytangents) skip_prebuilt citytangents || check citytangents '^check_streaming:' --script res://tools/check_streaming.gd -- --only=tangents ;;
 		# Wild boar families (dziki.gd, 2026-12-20): the rules, the owner on a fake park, the dog slots, the data.
 		dziki) check dziki '^check_dziki:' --script res://tools/check_dziki.gd ;;
@@ -2565,16 +2574,20 @@ for s in $want; do
 		# behind the letters, the letters inside its face (F, 2026-11-19: "fixed so many times").
 		metropol) check metropol '^check_metropol:' --script res://tools/check_metropol.gd ;;
 		palacelights) check palacelights '^check_palace_lights:' --script res://tools/check_palace_lights.gd ;;
-		# The landmark mesh check (788 sites, 11 min whole, over the 900 s step limit on a loaded runner
-		# 2026-12-18) runs in three parts (every third site each; the one-offs sit in parts 1 and 3). The
-		# whole run: godot --headless --path game --script res://tools/check_mesh_quality.gd
-		meshq1) check meshq1 '^check_mesh_quality:' --script res://tools/check_mesh_quality.gd -- --part=1/3 ;;
-		meshq2) check meshq2 '^check_mesh_quality:' --script res://tools/check_mesh_quality.gd -- --part=2/3 ;;
-		meshq3) check meshq3 '^check_mesh_quality:' --script res://tools/check_mesh_quality.gd -- --part=3/3 ;;
+		# The landmark mesh check runs every sixth site per part, with Jarmark in part 2.
+		# Parts 1 and 6 carry the kit sampler, cabins and extra era sites.
+		meshq1) check meshq1 '^check_mesh_quality:' --quit-after 60000 --script res://tools/check_mesh_quality.gd -- --nosave --part=1/6 ;;
+		meshq2) check meshq2 '^check_mesh_quality:' --quit-after 60000 --script res://tools/check_mesh_quality.gd -- --nosave --part=2/6 ;;
+		meshq3) check meshq3 '^check_mesh_quality:' --quit-after 60000 --script res://tools/check_mesh_quality.gd -- --nosave --part=3/6 ;;
+		meshq4) check meshq4 '^check_mesh_quality:' --quit-after 60000 --script res://tools/check_mesh_quality.gd -- --nosave --part=4/6 ;;
+		meshq5) check meshq5 '^check_mesh_quality:' --quit-after 60000 --script res://tools/check_mesh_quality.gd -- --nosave --part=5/6 ;;
+		meshq6) check meshq6 '^check_mesh_quality:' --quit-after 60000 --script res://tools/check_mesh_quality.gd -- --nosave --part=6/6 ;;
 		# The street-fronts integrity gate (F, 2026-12-05): every house of game/data/street_fronts closed
 		# (no gap at the eaves or in a wall, seen level, from above and from below), its roof shut, nothing
 		# sticking out, no z-fight or floating part, inside its budget; a selftest proves each probe sees.
-		fronts) check fronts '^fronts:' --script res://tools/check_fronts.gd ;;
+		fronts1) check fronts1 '^fronts:' --quit-after 60000 --script res://tools/check_fronts.gd -- --nosave --part=1/3 ;;
+		fronts2) check fronts2 '^fronts:' --quit-after 60000 --script res://tools/check_fronts.gd -- --nosave --part=2/3 ;;
+		fronts3) check fronts3 '^fronts:' --quit-after 60000 --script res://tools/check_fronts.gd -- --nosave --part=3/3 ;;
 		frontbodies) check frontbodies '^check_front_bodies:' --script res://tools/check_front_bodies.gd ;;
 		sfx) check sfx '^sfx:' --script res://tools/check_sfx.gd ;;
 		# TD-5: the sound mixer (sfx.gd DUCKS): ducks stack, fade, end on time; nobody else sets a level.

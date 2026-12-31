@@ -92,6 +92,8 @@ itself. Say which model each delegation used.
 - **Code review** (F, 2026-12-11): none per PR, unless F asks. A daily run reviews main's merges in one
   batch, fixes S1 at once and S2 that day, and logs the rest. A store build waits until the accepted
   review covers its sha. Every Codex run goes through skill `codex`, which has the steps.
+- **Crooked check** (F, 2026-12-31): every visible change gets a PASS from agent `crooked-check` on its final pictures (Behind, day
+  and night, not told what changed) before it merges; work repeated across the city starts with a sample. One page: `docs/QUALITY-GATES.md`.
 - **Play it before "done".** A change a player can meet is played in the real game once its checks
   are green (agent `play-tester`, skill `play-test`, `tools/playtest.py`); a new quest, mission,
   activity, call or card also gets the skill's break-it pass for edge cases. If the game doesn't do what

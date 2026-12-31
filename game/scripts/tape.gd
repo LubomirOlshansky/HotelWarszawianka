@@ -17,6 +17,7 @@ extends Node3D
 ## a share of the pixels stays, and that share fades in and out. No shadow. The nearest-spot
 ## check runs twice a second; per frame only while a ghost fades.
 
+const TickTurns := preload("res://scripts/tick_turns.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
@@ -369,7 +370,7 @@ func _process(dt: float) -> void:
 	if _playing >= 0:
 		_play_frame(dt)
 	_t += dt
-	if _t >= CHECK_EVERY and probe.is_valid():
+	if _t + 0.000001 >= CHECK_EVERY and probe.is_valid() and TickTurns.mine(self, _t - CHECK_EVERY):
 		_t = 0.0
 		var s: Array = probe.call()
 		tick(s[0], float(s[1]), bool(s[2]), bool(s[3]))

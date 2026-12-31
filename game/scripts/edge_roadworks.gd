@@ -4,7 +4,7 @@ extends RefCounted
 ## roadworks, so a street no longer just runs into the invisible edge wall. Each closure is a line
 ## of red and white barriers across the road (its amber lamps blink at dusk and at night, with a
 ## halo each), a B-1 "no entry" disc, cones in front; on the bigger streets a yellow ROBOTY DROGOWE
-## board and an OBJAZD → detour board, the A-14 roadworks triangle 18 m ahead, and behind the
+## board and an OBJAZD detour board, the A-14 roadworks triangle 18 m ahead, and behind the
 ## barriers the works themselves: a dug trench, a sand heap, a corrugated pipe, a small excavator
 ## (on the widest roads a site cabin or a TOJ TOJ, our parody of the blue portable toilet) and a
 ## 2 m site fence with a tarp that hides the road running on past the edge (map_edge.gd). Service
@@ -20,8 +20,8 @@ extends RefCounted
 ## city paths) from the index's roads; `closures` is the same placement for the check
 ## (game/tools/check_edge_roadworks.gd).
 ##
-## The boards speak the player's language (lang.gd, 2026-11-02): ROBOTY DROGOWE / OBJAZD → in
-## Polish, ROAD WORKS / DETOUR → in English (the British board's words, as wide as the Polish so
+## The boards speak the player's language (lang.gd, 2026-11-02): ROBOTY DROGOWE / OBJAZD in
+## Polish, ROAD WORKS / DETOUR in English (the British board's words, as wide as the Polish so
 ## the board keeps its size). The text is in the meshes, so a language change in Settings builds
 ## the roadworks again (`rebuild`).
 ##
@@ -487,8 +487,9 @@ static func works_lines(en := Lang.is_en()) -> Array:
 
 
 ## The detour board's line in the player's language.
+## No arrow: at most closures there is no turn on the side it would point to (2026-12-31).
 static func detour_lines(en := Lang.is_en()) -> Array:
-	return ["DETOUR →"] if en else ["OBJAZD →"]
+	return ["DETOUR"] if en else ["OBJAZD"]
 
 
 ## The language changed (main.gd `_set_language`): the boards' words are in the meshes, so the
@@ -673,7 +674,7 @@ func _closure(st: SurfaceTool, xf: Transform3D, c: Dictionary, rng: RandomNumber
 		for j in 5:
 			_cone(st, xf, Vector3(right * (half - 1.2 - j * 0.9), 0, -5.0 - j * 3.2))
 		_triangle_sign(st, xf, Vector3(-(half + 0.6), 0, -18.0))
-	# Boards: ROBOTY DROGOWE on the left (as the driver sees it), OBJAZD → on the right.
+	# Boards: ROBOTY DROGOWE on the left (as the driver sees it), OBJAZD on the right.
 	_board(st, xf, Vector3(minf(half - 1.4, 3.6), 0, -1.3), works_lines(_en), 0.08)
 	if tier == Tier.BIG or half >= 4.0:
 		_board(st, xf, Vector3(-minf(half - 1.3, 3.6), 0, -1.3), detour_lines(_en), 0.08)

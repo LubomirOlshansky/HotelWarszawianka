@@ -2631,6 +2631,7 @@ const PARTS: Array[String] = [
 	"fuel",
 	"works",
 	"first_route",
+	"street_swietokrzyska",
 	"kp_krzyz",
 	"aleje_offices",
 	"nowogrodzka_offices",
@@ -3682,6 +3683,7 @@ func _find_sites() -> void:
 	_run(&"_find_niecala_west", [])
 	_run(&"_find_canaletta", [])
 	_run(&"_find_marsz136", [])
+	_run(&"_find_marsz138", [])
 	_run(&"_find_swieto30", [])
 	_run(&"_find_aleje42", [])
 	_run(&"_find_krucza51", [])
@@ -3766,6 +3768,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 		var tile: float = ChunkedSurface.TILE
 		_near = Rect2(Vector2((tiles as Rect2i).position) * tile, Vector2((tiles as Rect2i).size) * tile)
 	pocket_rings.clear()
+	fp_openings.clear()
 	aviation.clear()
 	aviation_colours.clear()
 	_aviation_keep.clear()
@@ -4938,6 +4941,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"marsz136":
 				_id = 0  # not tappable
 				_run(&"_build_marsz136", [s])
+			"marsz138":
+				_id = 0  # not tappable
+				_run(&"_build_marsz138", [s])
 			"roma_office", "nowogrodzka_urzad", "nowogrodzka_palac":
 				_id = 0  # quiet buildings
 				_run(StringName("_build_" + key), [s])
@@ -5550,6 +5556,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 						_mark_zone(s)  # no body of its own to tap: the block's outline
 				elif s.has("skin"):
 					_mark_zone(s)
+		if not _plinths.is_empty():
+			_build_plinths()
 		if xmas:
 			_xmas_end((s["box"] as Rect2).grow(SITE_REACH * 2.0))
 		if s.has("pick_rings"):
