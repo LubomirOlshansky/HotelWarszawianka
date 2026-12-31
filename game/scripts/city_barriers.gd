@@ -407,6 +407,7 @@ static func _sized(id: StringName, h: float) -> Array:
 
 const PLATFORM_KERB := 0.25   # m of kerb left between the road and a stop's platform
 const PLATFORM_ASIDE := 2.7   # m: a line further out in the road is no pavement stop (a tram's, an island's)
+const PLATFORM_BANK := 0.15   # m: with the ground behind the kerb this much higher or lower the slab would stand off it
 var _road_cells: Dictionary[Vector2i, Array] = {}
 var _kerb_cells: Dictionary[Vector2i, Array] = {}
 
@@ -430,7 +431,9 @@ func _off_road(line: PackedVector2Array, half: float) -> PackedFloat32Array:
 			away = Vector2(road.x, road.y)
 	if need > 0.0 and need <= PLATFORM_ASIDE:
 		for p in points:
-			if _road_gap(p + away * need).z < minf(half, _road_gap(p).z + 0.01):
+			var back := p + away * (need + half)
+			if _road_gap(p + away * need).z < minf(half, _road_gap(p).z + 0.01) \
+					or absf(map.terrain_height(back.x, back.y) - map.terrain_height(p.x, p.y)) > PLATFORM_BANK:
 				away = Vector2.ZERO
 				break
 	else:
