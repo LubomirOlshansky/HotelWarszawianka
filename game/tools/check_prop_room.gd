@@ -43,7 +43,7 @@ func _run() -> void:
 	lit.free()
 	for file in DirAccess.get_files_at(Map.SECTOR_DIR):
 		var key := file.trim_suffix(".json")
-		if not file.ends_with(".json") or (only != "" and not key in only.split(",")):
+		if not file.ends_with(".json") or not "_" in key or (only != "" and not key in only.split(",")):
 			continue
 		var scene := Map.SECTOR_DIR + "s_%s.scn" % key
 		if not ResourceLoader.exists(scene):
