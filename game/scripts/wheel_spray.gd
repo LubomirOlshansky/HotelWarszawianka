@@ -9,6 +9,7 @@ const Tiers := preload("res://scripts/tiers.gd")
 const SHADER := preload("res://shaders/wheel_spray.gdshader")
 
 const TICK := 1.0 / 30.0
+const LIFE := 0.62  # seconds; shorter where the ring is small
 const SLOW := 2.0
 const FULL := 22.0
 const WET_ONSET := 0.08
@@ -67,6 +68,9 @@ func set_cap(cap: int) -> void:
 	if next != _cap:
 		clear()
 		_cap = next
+		if _cap > 0:
+			var both := 2.0 if _cap >= 48 else 1.0
+			_mat.set_shader_parameter(&"life_top", minf(LIFE, minf(_span(0) * TICK / both, _span(1) * TICK * 2.0)))
 
 
 ## Shared early-out for the weather owner, before reading poses or looking up any road texels.
@@ -211,7 +215,9 @@ func _puff(i: int, pose: Transform3D, half: Vector2, when: float, pace: float, w
 	var e := _emitters[i]
 	var slot := _start(i) + e.next
 	var seed := fposmod(float(tick) * 0.618034 + side * 0.19 + i * 0.31, 1.0)
-	var at := pose * Vector3(half.x * 0.83 * side, 0.12, half.y * 0.71)
+	# Off the wheel's line and off the tick's own metre by the seed: an even row of puffs reads as rungs.
+	var loose := fposmod(seed * 7.13, 1.0) - 0.5
+	var at := pose * Vector3(half.x * 0.83 * side + loose * 0.22, 0.14, half.y * 0.71 + (seed - 0.5) * 0.7 * pace)
 	# Fast puffs carry a little of the car's forward momentum and still fall behind it.
 	var basis := Basis(pose.basis.x * side, Vector3.UP, -pose.basis.z * lerpf(0.4, 5.0, pace))
 	_put(slot, Transform3D(basis, at), Color(when, wet * pace, red, seed))

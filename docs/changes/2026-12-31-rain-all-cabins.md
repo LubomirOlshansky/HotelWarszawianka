@@ -1,9 +1,13 @@
+- Rain streams past the car as you drive, in the views behind and inside it. Tyres throw up a little water, and wet asphalt catches the glow of your tail lights at night.
 - Rain beads and working wipers now reach all ten cars. Drops are easier to see on Low and Blocks.
-- In Inside view, hear the rain on the roof and glass and the wipers brushing past. The street sounds quieter through the glass.
+- Inside, hear the rain on the roof and glass and the wipers brushing past. The street sounds quieter through the glass.
+
+## Roadmap
+- added: "Driving rain in Behind and Inside, with wheel spray and wet tail-light reflections"
 
 ## Evidence
 
-- The seven new pairs share the pane fit and stroke clock. The Kadilak's longer blades sweep low across its wide glass.
-- Low and Blocks use one painted layer with larger, sparser drops and stronger edge contrast. The drop sizes are set in internal pixels.
-- The shared SFX mixer gets the effective view and the pane's timed wiper events. The six original mono files add 238 KiB of WAV and 50 KiB of imported QOA resources.
-- Phone checks to run in the rendering thread are drop contrast against road and sky at Low, the wiper beat at each end, and the balance of cabin rain, motor and street sound when switching views.
+- Weather integrates the streak phase from camera-relative travel, so a change of speed bends the streaks without a jump. Wheel spray reads the same streamed surface slices as the street shaders and shares one draw with the wet tail-light marks.
+- The seven new pairs of wipers share the pane fit and stroke clock. Low and Blocks use one painted layer with larger drops, sized in internal pixels.
+- The first phone run put the windscreen at +0.36 ms of GPU time on the Galaxy A56 at High, over the 0.25 ms limit. It now reads the screen once per drop instead of three times, never reads depth, and does no drop work on freshly wiped glass or outside the wipers' reach. `--glass=simple` and `--rain-look=nospray|flat` compare the costs on a phone.
+- The six original mono sounds add 238 KiB of WAV and 50 KiB of imported resources.

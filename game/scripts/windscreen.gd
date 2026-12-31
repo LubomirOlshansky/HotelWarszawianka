@@ -303,7 +303,7 @@ func drive(dt: float, rain: float, speed: float, mode: String) -> void:
 		leave()
 		return
 	var blocks := Tiers.blocks or Tiers.level == Tiers.BLOCKS
-	var material := _simple if blocks or not bool(Tiers.value(Tiers.level, "lens_windscreen_full", true)) else _full
+	var material := _simple if blocks or mode == "simple" or not bool(Tiers.value(Tiers.level, "lens_windscreen_full", true)) else _full
 	if material_override != material:
 		material_override = material
 	material.set_shader_parameter(&"debug_pane", mode == "debug")

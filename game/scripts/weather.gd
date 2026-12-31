@@ -35,7 +35,7 @@ const Traffic := preload("res://scripts/traffic.gd")
 
 ## The street rain lattice repeats in cell units, so the phase can wrap without a cut.
 const LENS_RAIN_WRAP := 256.0
-const LENS_RAIN_SPEED := 28.0
+const LENS_RAIN_SPEED := 17.0
 const LENS_RAIN_EASE := 9.0
 const LENS_FALL := 6.55
 const LENS_DRIFT := Vector2(4.0, 5.4)

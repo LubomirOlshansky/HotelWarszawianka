@@ -4,6 +4,8 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, fog_disabled, 
 // Per instance: origin at the wheel (or lamp), X outward, Z along the car's travel. Custom data is
 // birth time, opacity, tail tint, seed. A negative seed is a wet tail-light mark.
 uniform float clock = 0.0;
+// The longest a puff lives: never longer than its ring takes to come round (wheel_spray.gd set_cap).
+uniform float life_top = 0.62;
 global uniform float daylight;
 
 varying flat float power;
@@ -30,16 +32,17 @@ void vertex() {
 			power = data.y * smoothstep(1.2, 2.6, -v.z);
 		} else {
 			float t = clock - data.x;
-			float life = mix(0.20, 0.32, data.w);
+			float life = life_top * mix(0.55, 1.0, data.w);
 			if (t >= 0.0 && t < life) {
 				float age = t / life;
-				float drag = t * (1.0 - t);
+				float drag = t * (1.0 - 0.7 * t);
 				vec3 p = at + (trail + side * mix(0.45, 1.15, data.w)) * drag;
-				p.y += t * (0.8 - 1.2 * t);
+				p.y += t * (0.6 - 0.8 * t) - 0.08;
 				vec4 v = VIEW_MATRIX * vec4(p, 1.0);
 				power = data.y * smoothstep(0.0, 0.12, age) * (1.0 - age)
-						* smoothstep(1.3, 3.0, -v.z) * 0.22;
-				v.xy += VERTEX.xy * vec2(0.51, 0.25) * (0.65 + age + data.w * 0.35);
+						* smoothstep(1.3, 3.0, -v.z) * 0.42;
+				// Standing on its lower edge: a card centred on the road is cut by it, a hard line in every puff.
+				v.xy += vec2(VERTEX.x, VERTEX.y + 0.5) * vec2(0.74, 0.62) * (0.6 + 1.5 * age + data.w * 0.4);
 				POSITION = PROJECTION_MATRIX * v;
 			}
 		}
