@@ -5258,115 +5258,393 @@ func _kr_rear() -> void:
 
 # --- Centrum Marszałkowska (F's photos, 2026-11-08): spec docs/landmarks/specs/cmarsz.md ----------
 
-## The glass office on Marszałkowska 126/134 at Świętokrzyska (2017), from F's four photos
-## (/mnt/project-files/pkin-surroundings/photos/N1-marszalkowska: the corner by day and by night,
-## the straight front from the Palace's side, the aerial): a curtain wall of pale blue-green glass in
-## tiers that step back towards the top, dense upright aluminium fins on every face, some of them a
-## white LED line at night, a dark shop storey with the store's parody name, two office names on the
-## top tier's edge (HEJ! for the recruiter, SPACJE for the shared offices). Massed from the map's
-## OpenStreetMap parts (podium 8.9 m, a tier to 17.8 m, the main tier to 34 m, the corner block to
-## 40 m); the 4 m posts of the arcade are left out.
+## Centrum Marszałkowska at Świętokrzyska. The mapped low shop line and the wider glass tier
+## are separate so the deep north arcade stays open from the pavement to the soffit.
 const CM_OSM := "Centrum Marszałkowska"
 
-const CM_GLASS := Color("#6f98a4")
-const CM_SHOP := Color("#2f3a42")
+const CM_GLASS := Color("#456c87")
+const CM_SHOP := Color("#171b20")
+const CM_STONE := Color("#343b42")
+const CM_YARD := Color("#6a7075")
+const CM_FRAME := Color("#292d32")
+const CM_SHOP_GLASS := Color("#526970")
+const CM_WARM_GLASS := M_PAVILION + 0.90625
+const CM_ROOM_TINTS := [Color("#e8b870"), Color("#eac39a"), Color("#d9c3a0")]
+const CM_SIGN := Color("#f9f5e9")
 const CM_FIN := Color("#c9d0d4")
 const CM_LED := Color("#e6eef6")
 const CM_ROOF := Color("#6f7477")
+const CM_SOFFIT := Color("#babfc0")
+const CM_ORANGE := Color("#ff963c")
 const CM_FIN_STEP := 1.35
 const CM_STOREY := 3.7
-const CM_FRONT := Vector2(-0.94, 0.34)     # west: Marszałkowska and the Palace
-const CM_NORTH := Vector2(-0.34, -0.94)    # north: Świętokrzyska
+const CM_SOFFIT_Y := 6.6
+const CM_FRONT := Vector2(-0.94, 0.34)     # Marszałkowska
+const CM_NORTH := Vector2(-0.34, -0.94)   # Świętokrzyska
 
 
 func _find_cmarsz() -> void:
 	var q := _landmark(CM_OSM)
 	if q.size() < 3:
 		return
-	var parts := _parts_in(q, func(b: Dictionary) -> bool:
-			return float(b["h"]) > float(b["mh"]) and absf(_area(_pts(b["p"]))) > 30.0)
 	_add_site("cmarsz", [q, Geometry2D.convex_hull(q)])
-	if not sites.is_empty() and sites[-1]["key"] == "cmarsz":
-		sites[-1]["raw"] = q
-		sites[-1]["parts"] = parts
-		sites[-1]["quiet"] = true
+	if sites.is_empty() or sites[-1]["key"] != "cmarsz":
+		return
+	var site: Dictionary = sites[-1]
+	site["raw"] = q
+	site["quiet"] = true
+	# Look up the four main volumes and the six arcade supports by height and footprint area.
+	var columns: Array[PackedVector2Array] = []
+	for part: Dictionary in _parts_in(q, func(b: Dictionary) -> bool: return float(b["h"]) > float(b["mh"])):
+		var poly := _pts(part["p"])
+		var area := absf(_area(poly))
+		var foot := float(part["mh"])
+		var top := float(part["h"])
+		if is_zero_approx(foot) and is_equal_approx(top, 8.9):
+			if area > 1000.0:
+				site["shop"] = _simplify(poly, 0.09)
+			elif poly.size() == 4 and area >= 0.7 and area <= 1.5:
+				columns.append(poly)
+		elif is_zero_approx(foot) and is_equal_approx(top, 4.4) and area > 30.0:
+			site["kiosk"] = poly
+		elif is_equal_approx(foot, CM_SOFFIT_Y) and area > 1000.0:
+			site["lower"] = poly
+		elif foot >= 17.8 and area > 1000.0:
+			if is_equal_approx(foot, 17.8):
+				site["middle"] = poly
+			else:
+				site["upper"] = poly
+	site["columns"] = columns
 
 
 func _build_cmarsz(site: Dictionary) -> void:
 	var ring: PackedVector2Array = site["raw"]
 	_g = _ground_under(ring)
 	var g := _g
-	var none := Color(0, 0, 0, 0)
-	var top_y := g
-	# The outlines the names stand on: the whole outline takes in the arcade's posts, so a name on it floats.
-	var shop_ring := PackedVector2Array()
-	var top_ring := ring
-	# The parts stack (each tier's foot is the one under it's top) but overlap a little in the map:
-	# a tier starts no lower than the podium's top, and only a top no other tier stands on gets a
-	# parapet (two walls or fins in one plane flicker).
-	var podium := 0.0
-	var feet: Array[float] = []
-	for b: Dictionary in site["parts"]:
-		if float(b["mh"]) < 0.5:
-			podium = maxf(podium, float(b["h"]))
-		else:
-			feet.append(float(b["mh"]))
-	for b: Dictionary in site["parts"]:
-		var poly := _pts(b["p"])
-		var y0 := g + maxf(float(b["mh"]), podium if float(b["mh"]) >= 0.5 else 0.0)
-		var y1 := g + float(b["h"])
-		if y1 <= y0 + 0.5:
+	var shop: PackedVector2Array = site.get("shop", ring)
+	var lower: PackedVector2Array = site.get("lower", PackedVector2Array())
+	var middle: PackedVector2Array = site.get("middle", PackedVector2Array())
+	var upper: PackedVector2Array = site.get("upper", PackedVector2Array())
+	var kiosk: PackedVector2Array = site.get("kiosk", PackedVector2Array())
+	_cm_shopfronts(shop, g)
+	# The shop storey's own flat roof: it reaches past the glass tier into the back yards. It sits
+	# 5 cm in and 10 cm down, so its edge hides behind the shop walls.
+	for roof: PackedVector2Array in Geometry2D.offset_polygon(shop, -0.05):
+		_prism(roof, g + CM_SOFFIT_Y - 0.3, g + CM_SOFFIT_Y - 0.1, CM_SHOP, CM_ROOF, M_STONE, M_STONE)
+	_collide(shop)
+	if kiosk.size() >= 3:
+		_cm_corner_shop(kiosk, g)
+		_collide(kiosk)
+	for column: PackedVector2Array in site["columns"]:
+		_cm_support(column, g + CM_SOFFIT_Y)
+		_collide(column)
+	if lower.size() >= 3:
+		_cm_arcade(lower, g + CM_SOFFIT_Y)
+		_prism(lower, g + CM_SOFFIT_Y + 0.23, g + 17.8, CM_GLASS, CM_ROOF, M_GLASS, M_STONE)
+		_cm_lower_glass(lower, middle, g)
+	for tier: PackedVector2Array in [middle, upper]:
+		if tier.size() < 3:
 			continue
-		if y1 > top_y:
-			top_y = y1
-			top_ring = poly
-		if float(b["mh"]) < 0.5:
-			if y1 < g + 6.0:
-				continue  # a low piece (the arcade's posts): the podium's shop storey covers it
-			# The podium: the dark shop storey, then the glass over it.
-			_prism(poly, g - 0.4, g + 4.4, CM_SHOP, none, M_PAVILION)
-			_prism(poly, g + 4.4, y1, CM_GLASS, CM_ROOF, M_GLASS, M_STONE)
-			_mullions(poly, g + 4.6, y1 - 0.2, CM_FIN_STEP, 0.18, CM_FIN)
-			_cm_leds(poly, g + 4.4, y1)
-			if absf(_area(poly)) > absf(_area(shop_ring)):
-				shop_ring = poly
+		var y0 := g + (17.8 if tier == middle else 34.0)
+		var y1 := g + (34.0 if tier == middle else 40.0)
+		_prism(tier, y0, y1, CM_GLASS, CM_ROOF, M_GLASS, M_STONE)
+		_mullions(tier, y0 + 0.2, y1 - 0.2, CM_FIN_STEP, 0.18, CM_FIN)
+		_cm_leds(tier, y0, y1)
+		var floors := maxi(1, roundi((y1 - y0) / CM_STOREY))
+		for floor_no in range(1, floors):
+			var y := lerpf(y0, y1, float(floor_no) / floors)
+			_band(tier, 0.23, y, y + 0.055, CM_FIN)
+	if upper.size() >= 3:
+		var top_y := g + 40.0
+		_prism(upper, top_y, top_y + 0.6, CM_FIN, Color.TRANSPARENT, M_STONE)
+		_cm_roof(upper, top_y)
+		for side: Dictionary in [
+				{"out": CM_FRONT, "word": "HEJ!", "share": 0.3, "height": 2.4, "ink": Color(0.25, 0.45, 1.0)},
+				{"out": CM_NORTH, "word": "SPACJE", "share": 0.7, "height": 1.8, "ink": Color(0.95, 0.96, 1.0)}]:
+			var edge := _edge_facing(upper, side["out"], 6.0)
+			if edge >= 0:
+				var a := upper[edge]
+				var b := upper[(edge + 1) % upper.size()]
+				var out := _out(upper, a, b)
+				var mid := (a + b) * 0.5 - out * 0.4
+				var word: String = side["word"]
+				var k := minf(float(side["share"]) * a.distance_to(b) / Neon.length_of(word),
+						float(side["height"]) / (Neon.ROW_H * Neon.PIXEL))
+				signs.append([word, Vector3(mid.x, top_y + 0.7, mid.y), Vector3(out.x, 0.0, out.y), k, side["ink"]])
+
+
+## Absolute heights 0.5 m towards the pavement at both ends of the current opening.
+func _cm_pavement(u0: float, u1: float) -> Vector2:
+	var a := _w(u0, _face + 0.5)
+	var b := _w(u1, _face + 0.5)
+	return Vector2(map.terrain_height(a.x, a.y), map.terrain_height(b.x, b.y))
+
+
+## Follow the shop line. The aluminium transom continues between tenants at the same height.
+func _cm_shopfronts(shop: PackedVector2Array, g: float) -> void:
+	var shop_top := g + CM_SOFFIT_Y
+	var window_top := g + 4.6
+	for i in shop.size():
+		var a := shop[i]
+		var b := shop[(i + 1) % shop.size()]
+		var out := _out(shop, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_night("glass_lantern", shop_top)
+		var ground := _cm_pavement(0.0, width)
+		if out.dot(CM_FRONT) > 0.9 and width > 45.0:
+			_cm_west_shops(width, g)
+			continue
+		if out.dot(-CM_NORTH) > 0.9 and _o.distance_to(Vector2(-993.6, -50.4)) < 0.2:
+			_cm_phone_corner(width, g)
+			continue
+		if out.dot(CM_NORTH) > 0.9 and width > 30.0:
+			# The lobby fronts the first 12 m of the return, between the two support axes.
+			var entry := width - 6.0
+			var corner := width - 12.0
+			var blank := _cm_pavement(0.0, corner)
+			kit_wall_profile(0.0, corner, blank - Vector2(0.3, 0.3), Vector2(shop_top, shop_top), CM_SHOP)
+			_cm_shop_band(corner, width, window_top, shop_top)
+			_cm_shop_run(corner, entry - 1.4, g, 0)
+			_cm_entrance(entry - 1.4, entry + 1.4, g, "BIURA")
+			_cm_shop_run(entry + 1.4, width, g, 1)
+			continue
+		# The yard side is grey render: near-black in its own shade it was a hole in the city.
+		var yard := out.dot(CM_FRONT) < -0.3 or out.dot(CM_NORTH) > 0.3
+		kit_wall_profile(0.0, width, ground - Vector2(0.3, 0.3), Vector2(shop_top, shop_top),
+				CM_YARD if yard else CM_STONE)
+		if out.dot(-CM_NORTH) > 0.9 and width >= 2.0:
+			for j in maxi(1, floori(width / 0.65)):
+				var u := (float(j) + 0.5) * width / maxi(1, floori(width / 0.65))
+				var foot := _cm_pavement(u - 0.08, u + 0.08)
+				kit_proud_block(u - 0.08, u + 0.08, 0.25, minf(foot.x, foot.y) - 0.3, g + 5.65, CM_FRAME, 1)
+
+
+## Three shop fronts read south to north. Local u runs north to south along the west wall.
+func _cm_west_shops(width: float, g: float) -> void:
+	_cm_shop_band(0.0, width, g + 4.6, g + CM_SOFFIT_Y)
+	_cm_shop_run(0.0, 6.4, g, 0)
+	_cm_bank(6.4, 21.8, g, "BANK LISTEK", true)
+	_cm_bank(21.8, 37.6, g, "BANK ZŁOTY", false)
+	_cm_shop_run(37.6, width - 4.0, g, 1)
+	_cm_phone_screen(width - 4.0, width, g)
+
+
+## Warm display backs alternate with dark teal glass. The occupied panes stay warm at night.
+func _cm_shop_run(u0: float, u1: float, g: float, phase: int, head := 4.6) -> void:
+	var count := maxi(1, roundi((u1 - u0) / 2.0))
+	for j in count:
+		var a := lerpf(u0, u1, float(j) / count)
+		var b := lerpf(u0, u1, float(j + 1) / count)
+		var ground := _cm_pavement(a, b)
+		var sill := maxf(ground.x, ground.y)
+		kit_wall_profile(a, b, ground - Vector2(0.3, 0.3), Vector2(sill + 0.035, sill + 0.035), CM_SHOP)
+		var lit_cells: Array[Vector2i] = []
+		var tint := CM_SHOP_GLASS
+		# Two or three neighbouring bays are lit beside the run's end by the door, the rest is one
+		# dark reflecting front; `phase` 0 has its door at the far end, 1 at the near end.
+		var from_door := count - 1 - j if phase == 0 else j
+		if from_door < (3 if count > 5 else 2):
+			lit_cells.append(Vector2i.ZERO)
+			tint = CM_ROOM_TINTS[(j + phase) % CM_ROOM_TINTS.size()]
+		kit_curtain_grid(a, b, [sill, g + minf(3.0, head - 0.24), g + head], 1, tint, CM_FRAME,
+				lit_cells, CM_WARM_GLASS, 0.10, 0.07, false, M_PAVILION + 0.96875, 0.04)
+
+
+## A shallow solid fascia joins the piers and stands proud of the glass under the soffit.
+func _cm_shop_band(u0: float, u1: float, foot: float, top: float) -> void:
+	var sign_top := foot + 1.4
+	kit_wall(u0, u1, sign_top, top, CM_SHOP, 0.0)
+	kit_ledge(u0, u1, foot, sign_top - foot, CM_SHOP, 0.24)
+	kit_face(0.24)
+	kit_joints(u0, u1, foot + 0.12, sign_top - 0.1, 2.2, 3.0, CM_SHOP)
+	kit_face(0.0)
+
+
+func _cm_bank(u0: float, u1: float, g: float, word: String, green: bool) -> void:
+	var door := lerpf(u0, u1, 0.60)
+	_cm_shop_run(u0, door - 1.25, g, 0)
+	_cm_entrance(door - 1.25, door + 1.25, g, "")
+	_cm_shop_run(door + 1.25, u1, g, 1)
+	if green:
+		var mark_end := door - float(PixelFont.width(word)) / 14.0 - 0.35
+		_kquad(mark_end - 0.85, mark_end, g + 4.88, g + 5.73, 0.32, Color("#2fb56a"))
+	kit_face(0.27)
+	kit_letters(word, door, g + 4.79, 1.0, CM_SIGN, M_LAMP, true)
+	kit_face(0.0)
+
+
+## A darker framed entrance behind the jambs. One or two 0.9 m leaves get their own pull.
+func _cm_entrance(u0: float, u1: float, g: float, word: String, double_door := true, glazing_head := 4.6) -> void:
+	var u := (u0 + u1) * 0.5
+	var leaves := 2 if double_door else 1
+	var half := float(leaves) * 0.45
+	kit_face(-0.2)
+	var ground := _cm_pavement(u - half, u + half)
+	var sill := maxf(ground.x, ground.y)
+	var head := sill + 2.4
+	kit_face(0.0)
+	kit_wall_profile(u0, u1, ground - Vector2(0.3, 0.3), Vector2(sill, sill), CM_SHOP)
+	kit_proud_block(u0, u - half - 0.015, 0.14, sill, g + glazing_head, CM_FRAME)
+	kit_proud_block(u + half + 0.015, u1, 0.14, sill, g + glazing_head, CM_FRAME)
+	kit_arch_jambs(u, half + 0.015, sill, head + 0.25, 0.22, CM_FRAME)
+	var a := _w(u - half, 0.0)
+	var b := _w(u + half, 0.0)
+	var recess := Vector3(_b.x, 0.0, _b.y) * 0.17
+	var near_a := Vector3(a.x, sill, a.y)
+	var near_b := Vector3(b.x, sill, b.y)
+	_mode = M_STONE
+	_quad(near_a, near_b, near_b - recess, near_a - recess, Vector3.UP, CM_FRAME)
+	kit_face(-0.2)
+	kit_door(u, sill, 2.4, half, CM_FRAME, Color("#18262c"))
+	if double_door:
+		_kquad(u - 0.034, u + 0.034, sill, head, -0.11, CM_FRAME)
+	for j in leaves:
+		var leaf := u - half + 0.45 + j * 0.9
+		var pull := leaf + (0.26 if j == 0 else -0.26)
+		_kbox(pull - 0.026, pull + 0.026, -0.16, -0.07, sill + 0.87, sill + 1.28, CM_FIN)
+	kit_face(0.0)
+	kit_curtain_grid(u - half, u + half, [head + 0.25, g + glazing_head], 1, CM_SHOP_GLASS, CM_FRAME, [],
+			M_PAVILION, 0.10, 0.07, false, M_PAVILION + 0.96875, 0.04)
+	kit_canopy(u, head + 0.34, (u1 - u0) * 0.49, 0.72, CM_FRAME, CM_SHOP, true, false)
+	if not word.is_empty():
+		kit_face(0.24)
+		kit_letters(word, u, g + 5.08, 0.7, CM_LED, M_LAMP)
+		kit_face(0.0)
+
+
+## The phone shop's black corner box carries a large luminous display in a recessed bezel.
+func _cm_phone_screen(u0: float, u1: float, g: float) -> void:
+	var ground := _cm_pavement(u0, u1)
+	kit_wall_profile(u0, u1, ground - Vector2(0.3, 0.3), Vector2(g + 4.6, g + 4.6), CM_SHOP)
+	var mid := (u0 + u1) * 0.5
+	kit_proud_block(u0 + 0.06, u1 - 0.06, 0.30, maxf(ground.x, ground.y) + 0.2, g + 6.5, CM_FRAME, 1)
+	kit_proud_block(mid - 1.25, mid + 1.25, 0.44, g + 0.52, g + 3.88, CM_SHOP, 1)
+	_kquad(mid - 1.13, mid + 1.13, g + 0.66, g + 3.74, 0.48, Color("#a8bacd"), M_LAMP)
+	_kquad(mid - 1.04, mid - 0.34, g + 0.82, g + 3.58, 0.52, Color("#edf1ee"), M_LAMP)
+	_kquad(mid - 0.18, mid + 1.00, g + 1.11, g + 2.88, 0.52, Color("#9f628a"), M_LAMP)
+	kit_face(0.30)
+	kit_letters("POMARAŃCZ", mid, g + 5.15, 0.48, CM_ORANGE, M_LAMP)
+	kit_face(0.0)
+
+
+func _cm_phone_corner(width: float, g: float) -> void:
+	var panel_end := width - 1.53
+	_cm_phone_screen(0.0, panel_end, g)
+	_cm_shop_band(panel_end, width, g + 4.6, g + CM_SOFFIT_Y)
+	_cm_entrance(panel_end, width, g, "", false)
+
+
+## The shop box has its own sill and roof. The oversized corner letters are mounted to the
+## arcade soffit on a slim carrier above that roof, where they read from both crossings.
+func _cm_corner_shop(ring: PackedVector2Array, g: float) -> void:
+	_mode = M_STONE
+	_cap(ring, g + 4.4, CM_FRAME)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		kit_night("glass_lantern")
+		if out.dot(CM_FRONT) > 0.9:
+			_cm_shop_run(0.0, 3.0, g, 0, 4.35)
+			_cm_entrance(3.0, 5.7, g, "", true, 4.35)
+			_cm_shop_run(5.7, width, g, 0, 4.35)
+			for u: float in [1.0, width - 1.0]:
+				_kbox(u - 0.045, u + 0.045, -0.09, 0.12, g + 4.39, g + CM_SOFFIT_Y, CM_FRAME)
+			_kbox(0.2, width - 0.2, 0.02, 0.16, g + 4.50, g + 6.50, CM_SHOP)
+			kit_face(0.16)
+			kit_letters("SEZON", width * 0.5, g + 4.75, 1.5, Color("#f4f6f5"), M_LAMP, true)
+		elif out.dot(CM_NORTH) > 0.9:
+			_cm_shop_run(0.0, width, g, 1, 4.35)
 		else:
-			_prism(poly, y0, y1, CM_GLASS, CM_ROOF, M_GLASS, M_STONE)
-			_mullions(poly, y0 + 0.2, y1 - 0.2, CM_FIN_STEP, 0.18, CM_FIN)
-			_cm_leds(poly, y0, y1)
-		var covered := false
-		for f in feet:
-			covered = covered or absf(f - float(b["h"])) < 0.3
-		if not covered:
-			_prism(poly, y1, y1 + 0.6, CM_FIN, none, M_STONE)  # the parapet
-			if y1 > g + 30.0:
-				_cm_roof(poly, y1)
-	# The names: the store over the shop storey on the corner, the offices on the top tier.
-	var i := _edge_facing(shop_ring, CM_FRONT, 10.0)
-	if i >= 0:
-		var a := shop_ring[i]
-		var c := shop_ring[(i + 1) % shop_ring.size()]
-		var o := _out(shop_ring, a, c)
-		var mid := (a + c) * 0.5 + o * 0.3
-		var k := minf(0.35 * a.distance_to(c) / Neon.length_of("SEZON"), 1.4 / (Neon.ROW_H * Neon.PIXEL))
-		signs.append(["SEZON", Vector3(mid.x, g + 5.0, mid.y), Vector3(o.x, 0.0, o.y), k, Color(0.3, 0.85, 1.0)])
-	i = _edge_facing(top_ring, CM_FRONT, 6.0)
-	if i >= 0:
-		var a := top_ring[i]
-		var c := top_ring[(i + 1) % top_ring.size()]
-		var o := _out(top_ring, a, c)
-		var mid := (a + c) * 0.5 - o * 0.4
-		var k := minf(0.3 * a.distance_to(c) / Neon.length_of("HEJ!"), 2.4 / (Neon.ROW_H * Neon.PIXEL))
-		signs.append(["HEJ!", Vector3(mid.x, top_y + 0.7, mid.y), Vector3(o.x, 0.0, o.y), k, Color(0.25, 0.45, 1.0)])
-	var j := _edge_facing(top_ring, CM_NORTH, 6.0)
-	if j >= 0:
-		var a := top_ring[j]
-		var c := top_ring[(j + 1) % top_ring.size()]
-		var o := _out(top_ring, a, c)
-		var mid := (a + c) * 0.5 - o * 0.4
-		var k := minf(0.7 * a.distance_to(c) / Neon.length_of("SPACJE"), 1.8 / (Neon.ROW_H * Neon.PIXEL))
-		signs.append(["SPACJE", Vector3(mid.x, top_y + 0.7, mid.y), Vector3(o.x, 0.0, o.y), k, Color(0.95, 0.96, 1.0)])
-	_collide(ring)
+			var foot := _cm_pavement(0.0, width)
+			kit_wall_profile(0.0, width, foot - Vector2(0.3, 0.3), Vector2(g + 4.4, g + 4.4), CM_SHOP)
+
+
+## Stone cladding reaches past the low end of each face. The mapped footprint is also the collider.
+func _cm_support(ring: PackedVector2Array, top: float) -> void:
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var width := kit_front_out(a, b, _out(ring, a, b))
+		var foot := _cm_pavement(0.0, width)
+		kit_wall_profile(0.0, width, foot - Vector2(0.3, 0.3), Vector2(top, top), CM_STONE)
+		kit_joints(0.08, width - 0.08, maxf(foot.x, foot.y) + 0.1, top - 0.1, 2.0, 1.6, CM_STONE)
+
+
+## Smooth underside with inset light faces. Only the shop walls, kiosk and supports touch traffic.
+func _cm_arcade(ring: PackedVector2Array, y: float) -> void:
+	_prism(ring, y, y + 0.23, CM_FRAME, Color.TRANSPARENT, M_STONE)
+	var tris := Geometry2D.triangulate_polygon(ring)
+	var uv := Vector2(-1.0, 0.0)
+	_mode = M_STONE
+	for i in range(0, tris.size(), 3):
+		var a := ring[tris[i]]
+		var b := ring[tris[i + 1]]
+		var c := ring[tris[i + 2]]
+		_tri(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(c.x, y, c.y), Vector3.DOWN,
+				CM_SOFFIT, uv, uv, uv, y - _g, false)
+	_mode = M_LAMP
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var length := a.distance_to(b)
+		if length < 4.2 or maxf(out.dot(CM_FRONT), out.dot(CM_NORTH)) < 0.63:
+			continue
+		var along := (b - a).normalized() * 0.19
+		var across := out * 0.115
+		var count := maxi(1, roundi(length / 6.0))
+		for j in count:
+			var c := a.lerp(b, (float(j) + 0.5) / count) - out * 1.0
+			var p := Vector3(c.x, y - 0.035, c.y)
+			var d := Vector3(along.x, 0.0, along.y)
+			var e := Vector3(across.x, 0.0, across.y)
+			_quad(p - d - e, p + d - e, p + d + e, p - d + e, Vector3.DOWN, CM_LED)
+	_mode = M_STONE
+
+
+## Each lower storey has a different seam phase. Narrow shadow glass sits between the pale
+## double fins, and the LED on a selected fin follows that floor's shifted positions.
+func _cm_lower_glass(ring: PackedVector2Array, middle: PackedVector2Array, g: float) -> void:
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		var step := 2.9 if out.dot(-CM_FRONT) < 0.8 else 4.1
+		var bays := maxi(1, roundi(width / step))
+		for f in 3:
+			var y0 := g + CM_SOFFIT_Y + float(f) * (17.8 - CM_SOFFIT_Y) / 3.0
+			var y1 := g + CM_SOFFIT_Y + float(f + 1) * (17.8 - CM_SOFFIT_Y) / 3.0
+			_kquad(0.0, width, y0 + 0.23, y0 + 0.29, 0.22, CM_FIN.lightened(0.24))
+			for j in bays:
+				var u := (float(j) + 0.24 + 0.25 * f) * width / bays
+				if u < 0.29 or u > width - 0.29:
+					continue
+				_kquad(u - 0.13, u + 0.13, y0 + 0.29, y1 - 0.07, 0.045, CM_GLASS.darkened(0.27), M_GLASS)
+				# Two canted blades present the aluminium faces to the street and meet the glazing at their heels.
+				for sign_: float in [-1.0, 1.0]:
+					var heel := _w(u + sign_ * 0.11, 0.0)
+					var nose := _w(u + sign_ * 0.22, 0.18)
+					var blade_out := (_b * 0.11 - _a * (sign_ * 0.18)).normalized()
+					_quad(Vector3(heel.x, y0 + 0.29, heel.y), Vector3(nose.x, y0 + 0.29, nose.y),
+							Vector3(nose.x, y1 - 0.07, nose.y), Vector3(heel.x, y1 - 0.07, heel.y),
+							Vector3(blade_out.x, 0.0, blade_out.y), CM_FIN)
+				if (j + 2 * f + i) % 4 == 0:
+					_kquad(u + 0.07, u + 0.23, y0 + 0.62, y1 - 0.85, 0.235, CM_LED, M_LAMP)
+		# Clip the glass parapet against the footprint of the tier above, including its party edges.
+		var inset := PackedVector2Array([_w(0.0, -0.18), _w(width, -0.18)])
+		var visible: Array[PackedVector2Array] = [inset]
+		if middle.size() >= 3:
+			visible = Geometry2D.clip_polyline_with_polygon(inset, middle)
+		for piece: PackedVector2Array in visible:
+			var u0 := clampf((piece[0] - _o).dot(_a), 0.0, width)
+			var u1 := clampf((piece[-1] - _o).dot(_a), 0.0, width)
+			var lo := minf(u0, u1)
+			var hi := maxf(u0, u1)
+			_kquad(lo, hi, g + 17.8, g + 18.34, -0.18, CM_GLASS.lightened(0.23), M_GLASS)
+			_kquad(lo, hi, g + 18.34, g + 18.4, -0.18, CM_FIN)
 
 
 ## The two top roofs (3D Tiles 2026-12-24; the building was still being finished on them, so the kinds

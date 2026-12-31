@@ -41,7 +41,7 @@ const PLAN := "user://check_boot_load_bar_settings.cfg"
 ## Adding one here is a decision: it and everything it preloads delay the title. ui_kit.gd (2026-11-20,
 ## UI kit step 4): the title's buttons are kit buttons; it preloads nothing, only constants and builders.
 const BOOT_SCRIPTS: Array[String] = ["boot.gd", "error_trap.gd", "follow_camera.gd", "lang.gd", "launch_mark.gd",
-		"release.gd", "safe_file.gd", "settings.gd", "tiers.gd", "title.gd", "ui_kit.gd"]
+		"loading_pictures.gd", "release.gd", "safe_file.gd", "settings.gd", "tiers.gd", "title.gd", "ui_kit.gd"]
 
 var _problems := 0
 
@@ -83,24 +83,44 @@ func _title_header() -> void:
 	var vp := SubViewport.new()
 	vp.disable_3d = true
 	root.add_child(vp)
-	var title := Title.new()
-	vp.add_child(title)
-	for size: Vector2i in [Vector2i(2048, 1536), Vector2i(1512, 982), Vector2i(1500, 1000),
-			Vector2i(1920, 1080), Vector2i(2535, 1170), Vector2i(2520, 1080)]:
-		vp.size = size
-		await process_frame
-		var logo := title._logo.get_rect()
-		var tagline := title._tag_pl.get_rect()
-		var gap := 8.0 * title._pt
-		var language := title._lang_btns[0].get_rect().merge(title._lang_btns[1].get_rect())
-		_expect(not logo.grow(gap - 0.01).intersects(language), "%s title logo %s is too close to languages %s" % [size, logo, language])
-		_expect(not tagline.intersects(language), "%s title tagline overlaps the languages" % size)
-		_expect(title._safe.encloses(logo) and title._safe.encloses(language) and tagline.end.y <= title._card.position.y,
-				"%s title header fits above the tip and inside the safe area" % size)
-		if size == Vector2i(2535, 1170):
-			_expect(logo == Rect2(Vector2(874.5, 18.0), Vector2(786.0, 786.0 / 2.285))
-					and language == Rect2(size.x - 648.0 - Title.SIDE_MARGIN * title._pt, 30.0, 648.0, 132.0), "19.5:9 keeps the iPhone header geometry")
-		_expect(language.end.x <= size.x - Title.SIDE_MARGIN * title._pt + 0.5, "%s the languages touch the side of the screen" % size)
+	# Twice: the drawn sunset with its centred logo, and a loading picture with the logo in the corner.
+	for pictured: bool in [false, true]:
+		var title := Title.new()
+		if not pictured:
+			title.tips = []
+		vp.add_child(title)
+		_expect((title.picture != "") == pictured, "the loading picture is up only when a tip has one")
+		for size: Vector2i in [Vector2i(2048, 1536), Vector2i(1512, 982), Vector2i(1500, 1000),
+				Vector2i(1920, 1080), Vector2i(2535, 1170), Vector2i(2520, 1080)]:
+			vp.size = size
+			await process_frame
+			var logo := title._logo.get_rect()
+			var tagline := title._tag_pl.get_rect()
+			var gap := 8.0 * title._pt
+			var language := title._lang_btns[0].get_rect().merge(title._lang_btns[1].get_rect())
+			_expect(not logo.grow(gap - 0.01).intersects(language), "%s title logo %s is too close to languages %s" % [size, logo, language])
+			_expect(not tagline.intersects(language), "%s title tagline overlaps the languages" % size)
+			_expect(title._safe.encloses(logo) and title._safe.encloses(language) and tagline.end.y <= title._card.position.y,
+					"%s title header fits above the tip and inside the safe area" % size)
+			if size == Vector2i(2535, 1170) and not pictured:
+				_expect(logo == Rect2(Vector2(874.5, 18.0), Vector2(786.0, 786.0 / 2.285))
+						and language == Rect2(size.x - 648.0 - Title.SIDE_MARGIN * title._pt, 30.0, 648.0, 132.0), "19.5:9 keeps the iPhone header geometry")
+			_expect(language.end.x <= size.x - Title.SIDE_MARGIN * title._pt + 0.5, "%s the languages touch the side of the screen" % size)
+		title.free()
+	# A later start, in boot.gd's order (the first phase, then into the tree): the picture up is the
+	# first tip's after the shuffle, and starts differ.
+	var opened := {}
+	for i in 24:
+		var later := Title.new()
+		var st := Settings.new()
+		st.load_bar = {"scripts": 1000}
+		later.plan_settings = st
+		later.phase("scripts")
+		vp.add_child(later)
+		_expect(later.picture == str((later.tips[0] as Dictionary).get("img", "")), "a later start shows the first tip's picture (%s)" % later.picture)
+		opened[later.picture] = true
+		later.free()
+	_expect(opened.size() > 1, "later starts open on different pictures (%s)" % [opened.keys()])
 	_expect(Title.SIDE_MARGIN == load("res://scripts/screen_points.gd").MENU_MARGIN, "the title's side margin is the menus' (MENU_MARGIN)")
 	vp.free()
 
