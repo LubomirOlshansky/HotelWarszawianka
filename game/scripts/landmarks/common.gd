@@ -1348,7 +1348,7 @@ func _fp_shop_first(pavement: float, head_drop: float) -> float:
 	return pavement + FP_SHOP_ROOM + head_drop
 
 
-func _fp_window_first(pavement: float, sill_above_first: float) -> float:
+func _fp_first_over_sill(pavement: float, sill_above_first: float) -> float:
 	return pavement + FP_PAVEMENT_CLEAR - sill_above_first
 
 
@@ -1515,7 +1515,7 @@ func _mf_legacy_levels(width: float, height: float, look: Dictionary, style: Str
 		var pavement: float = _fp_pavement(Vector2(cols[i] - half, cols[i] + half)).max()
 		if pavement > nominal + sill + FP_BURIED:
 			depth = maxf(depth, pavement - (nominal + sill))
-			first = maxf(first, _fp_window_first(pavement, sill))
+			first = maxf(first, _fp_first_over_sill(pavement, sill))
 	return Vector2(first, depth)
 
 

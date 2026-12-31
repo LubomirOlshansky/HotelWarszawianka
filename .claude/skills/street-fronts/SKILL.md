@@ -19,7 +19,7 @@ neighbours, Behind and Inside, from above, frame cost, price).
   view (a tower on a block, a setback) gets `cuts`/`rest` from `tools/massing_parts.py --heights`.
 - Only the street faces get kit parts (`fronts`); side and back faces stay the punched skin.
   Never kit windows on a skin wall (shader windows behind modelled ones = double fronts).
-- Every set passes `check_fronts.gd` (verify step `fronts`) before its PR. Never edit the check to
+- Every set passes `check_fronts.gd` (verify steps `fronts1` through `fronts3`) before its PR. Never edit the check to
   pass a house; fix the look.
 - Budgets come from the first build + 20 % (`front_set.py budget`) and are never raised to pass.
 - Google images stay in refs/ (gitignored). PRs and posts show our renders only.
@@ -48,7 +48,7 @@ neighbours, Behind and Inside, from above, frame cost, price).
    - `roof_shape: "mansard"` only where the photo shows one over the street front.
    Merge: `front_set.py read --set=NAME --looks=FILE`. A cheaper model may read; Opus accepts.
    Then `front_set.py old --set=NAME --write`: old LoD2 houses still drawn inside ours get their probe.
-5. `godot --headless --path game --script res://tools/check_fronts.gd -- --set=NAME > LOG`, then
+5. `godot --headless --path game --quit-after 60000 --script res://tools/check_fronts.gd -- --nosave --set=NAME > LOG`, then
    `front_set.py budget --set=NAME --log=LOG`, then the check again: `fronts: OK`.
 6. `tools/closeups.sh sf_ID --rows=day,night` for the biggest houses; compare with the photo
    side by side; fix the look and repeat 5.

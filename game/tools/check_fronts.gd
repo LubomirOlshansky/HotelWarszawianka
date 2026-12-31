@@ -19,7 +19,9 @@ extends SceneTree
 ##   - BUDGET: the house's "budget" (triangles, set by the Build step from the set's cap) must exist
 ##     and hold.
 ## Prints a line per house, then `fronts: OK` (exit 0) or the problems (exit 1).
-##   godot --headless --path game --script res://tools/check_fronts.gd [-- --site=sf_KEY] [--set=NAME] [--selftest] [--kit]
+## `--part=I/N` judges every N-th house in site order (I starts at 1). Part 1 runs the selftest,
+## as does an unsplit check of the whole city.
+##   godot --headless --path game --quit-after 60000 --script res://tools/check_fronts.gd -- --nosave [--site=sf_KEY] [--set=NAME] [--selftest] [--part=I/N] [--kit]
 
 const Landmarks := preload("res://scripts/landmarks.gd")
 const MeshProbe := preload("res://tools/mesh_probe.gd")
@@ -59,6 +61,8 @@ func _initialize() -> void:
 	var only := ""
 	var only_set := ""
 	var only_selftest := false   # the broken house alone, without judging the city's
+	var part := 1
+	var parts := 1
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--site="):
 			only = a.trim_prefix("--site=")
@@ -66,6 +70,16 @@ func _initialize() -> void:
 			only_set = "sf_" + a.trim_prefix("--set=") + "_"
 		elif a == "--selftest":
 			only_selftest = true
+		elif a.begins_with("--part="):
+			var pn := a.trim_prefix("--part=").split("/")
+			if pn.size() == 2 and pn[0].is_valid_int() and pn[1].is_valid_int():
+				part = int(pn[0])
+				parts = int(pn[1])
+				if part >= 1 and part <= parts:
+					continue
+			print("fronts: invalid part %s (expected --part=I/N with 1 <= I <= N)" % a)
+			quit(1)
+			return
 	var map := Fakes.BuilderMap.new()
 	var bounds: Array = data.get("bounds", [-3200.0, -2200.0, 3200.0, 2200.0])
 	map._roof_x0 = float(bounds[0])
@@ -75,6 +89,7 @@ func _initialize() -> void:
 	var marks = Landmarks.new(map, data)
 	var probe := MeshProbe.new(data)
 	var houses := 0
+	var eligible := 0
 	for s: Dictionary in marks.sites:
 		var key: String = s["key"]
 		if only_selftest or not s.has("street_front"):
@@ -82,12 +97,15 @@ func _initialize() -> void:
 		var id: String = s.get("sf_id", key)   # a house with a card keeps its landmark key
 		if (only != "" and only not in [key, id]) or (only_set != "" and not id.begins_with(only_set)):
 			continue
+		eligible += 1
+		if (eligible - 1) % parts != part - 1:
+			continue
 		var rec := MeshProbe.Recorder.new()
 		marks.build(rec, Rect2(), key)
 		houses += 1
 		_judge(marks, id, s, rec, probe.examine(key, rec))
 		_cover(marks, id, s, data["buildings"])
-	if only == "" and only_set == "":
+	if only == "" and only_set == "" and part == 1:
 		_selftest(marks)
 		_ground_rows(probe)
 	map.free()
@@ -116,7 +134,7 @@ func _ground_rows(probe: MeshProbe) -> void:
 
 ## The check must see the defects it is for (F's Old Town fronts: a gap under the roof, a slab
 ## standing off the wall): the first house is built again and broken three ways, and each break
-## must be found. Runs on every full check, so a change that blinds a probe fails here.
+## must be found. Runs once per full check, so a change that blinds a probe fails here.
 func _selftest(marks) -> void:
 	var first: Dictionary = {}
 	for s: Dictionary in marks.sites:

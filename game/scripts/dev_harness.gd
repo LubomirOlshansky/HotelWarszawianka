@@ -1134,7 +1134,7 @@ func _street_frame(dt: float) -> void:
 	if _street.moving >= 10.0:
 		_street_road_usec.append(spent - _street_road_previous)
 	_street_road_previous = spent
-	var crash_active := m.crash_scenes != null and not m.crash_scenes.scene.is_empty()
+	var crash_active: bool = m.crash_scenes != null and not m.crash_scenes.scene.is_empty()
 	var road_count := 0 if m.road_life == null else int(not m.road_life.run.is_empty()) + int(not m.road_life.convoy.is_empty())
 	_street_max_consequential = maxi(_street_max_consequential, int(crash_active) + road_count)
 	if m.packs != null:

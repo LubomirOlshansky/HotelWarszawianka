@@ -31,6 +31,8 @@ One item per thread: F's ask, a bug, or a backlog line.
    on the claim goes back to step 2; whatever else it finds goes to the area's owner. It runs beside
    CI, so it adds no wait.
 
+- **Quality gates** (F, 2026-12-31): `docs/QUALITY-GATES.md`, one page. A visible change is merged only with a PASS of agent
+  `crooked-check` on the pull request; it stands beside the best of its kind before F sees it; and what a rule repeats across the city starts with a sample.
 - **Roads and performance before content.** A feature that breaks the phone's budget or sits on
   a broken road is not done, however good it looks.
 - **The phone is the playtest.** Each report ends with what to try on the iPhone. Those notes
@@ -167,6 +169,9 @@ A path no rule knows is `full`.
 
 - A PR that only registers a new check keeps the tier of its other paths, and its new map steps run in a "new checks" shard.
 - **Main runs the full set** after merges, one run at a time. **Green is one check, `gate`.** **Red main stops the line**: one fix thread, and revert first when the fix is not obvious.
+- `city.yml` warms the derived city cache on main in its own queue. Verification restores the
+  exact key when it can and still bakes on a miss. The tier selftest checks that both workflows
+  use identical city setup steps.
 - **A new check** gets one line in `tools/ci_steps.txt` (then `python3 -I tools/ci_tier.py --fix`) and its case in `tools/verify.sh`.
 - **A new `game/data` file or tool** starts as `full`. Add it to its list in `tools/ci_tier.py` in the
   same PR when no bake or map step reads it; the selftest fails when one does.

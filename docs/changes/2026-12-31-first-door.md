@@ -6,6 +6,7 @@
 - fixed: the filmed first delivery had no door, no sign and no customer in the city
 - fixed: map building 202 (Marszałkowska 138) was a plain box beside the first turn
 - fixed: flat black ground floors at Marszałkowska 136 and the east end of Świętokrzyska 32/34
+- fixed: the start's code took 801 MB of the 800 allowed with these houses in; the easter eggs and the crash scenes load when the game joins them (789 MB, TD-55)
 - found: the long house north of Marszałkowska 138 (pf_b11574) is about 6 m too low in the map
 
 ## Roadmap

@@ -32,7 +32,7 @@ Buff housing wall #e8d6a6, ochre fascia #bd8e60, warm white frames and red-brown
 
 ## 6. Ground
 
-Collision follows the podium and the end return. Apteka Pod Grypą wraps eight metres of the avenue front and six metres of Wallenberga. Its avenue door is near the corner, with shelves in the display bays and a double-sided green cross four metres above the pavement. Immediately west are Akademia Grzywki with dark panes and a white first-floor banner, Sushi z Wisły under a black fascia and Mamma Mija with navy parasols behind a low fence. The terrace reaches three metres out from the façade on the shop side of the cycle track. The new thresholds sample the pavement at each door. The remainder of the podium keeps its existing shop bays.
+Collision follows the podium and the end return. Apteka Pod Grypą wraps eight metres of the avenue front and six metres of Wallenberga. Its avenue door is near the corner, with shelves in the display bays and a double-sided green cross four metres above the pavement. Immediately west are Akademia Grzywki with dark panes and a white first-floor banner, Sushi z Wisły under a black fascia and Mamma Mija with navy parasols (the real terrace has a low fence; it is left out, because a car went through it). The parasols reach three metres out from the façade on the shop side of the cycle track. The new thresholds sample the pavement at each door. The remainder of the podium keeps its existing shop bays.
 
 ## 7. Night and hours
 
@@ -61,4 +61,4 @@ L2. Triangle budget 5804, measured 5168. The 124 m frontage has an L2 budget exc
 | upper | two-return bar | 124 m by about 20 m | above the podium | buff plaster | roof and balcony silhouette |
 | balconies | kit_balcony_run | 0.91 m projection | seven floors on the avenue | painted rails | broken runs |
 | shops | kit_shopfront, kit_display_window, kit_letters | 25 units on the avenue | street level | merged glass, stone and canvas | two-storey base |
-| terrace and cross | navy parasols, low fence and green blade sign | terrace to 3 m out, cross at 4 m high | east end | M_STONE and M_LAMP | corner shops |
+| terrace and cross | navy parasols and green blade sign | parasols to 3 m out, cross at 4 m high | east end | M_STONE and M_LAMP | corner shops |

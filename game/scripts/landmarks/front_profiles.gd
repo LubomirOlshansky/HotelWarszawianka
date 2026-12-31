@@ -150,7 +150,7 @@ func _fp_first_needed(width: float, nominal: float, hi: float, ground: float, lo
 		if profile.has("curtain"):
 			var curtain: Array = profile["curtain"]
 			sill = minf(sill, float(curtain[4]) if curtain.size() > 5 else 0.32)
-		needed = maxf(needed, _fp_window_first(hi, sill))
+		needed = maxf(needed, _fp_first_over_sill(hi, sill))
 	if profile.get("ground_window", false) or (ground > 2.0 and profile.has("shops")):
 		needed = maxf(needed, hi + FP_PAVEMENT_CLEAR + 0.9)
 	var gate: Array = _fp_gate(width, look, profile)

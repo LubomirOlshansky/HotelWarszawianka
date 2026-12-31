@@ -403,8 +403,10 @@ func _villa_ground(width: float, foot: float, first: float, spec: Dictionary, lo
 		var bays := maxi(1, roundi((span.y - span.x) / 1.35))
 		var pitch := (span.y - span.x) / bays
 		for i in bays:
-			_villa_shop_pane(span.x + (i + 0.5) * pitch, foot + float(shop[2]), foot + float(shop[3]),
-					pitch * 0.5 - 0.04, look["frame"], PAL_GLASS_STEEL)
+			var u := span.x + (i + 0.5) * pitch
+			var half := pitch * 0.5 - 0.04
+			var head := foot + float(shop[3])
+			kit_shop_pane(u, _villa_shop_foot(u, foot + float(shop[2]), head, half), head, half, look["frame"], PAL_GLASS_STEEL)
 	for row: Array in spec.get("canopy", []):
 		kit_canopy(width * float(row[0]), foot + float(row[2]), width * float(row[1]) * 0.5, float(row[3]), Color(row[4]), look["wall"])
 	for row: Array in spec.get("awnings", []):
@@ -434,12 +436,11 @@ func _villa_ground(width: float, foot: float, first: float, spec: Dictionary, lo
 			_collide(stairs["plan"])
 
 
-func _villa_shop_pane(u: float, foot: float, head: float, half: float, frame: Color, glass: Color,
-		room := Color.TRANSPARENT) -> void:
-	if not _fp_local.is_empty() and half > 0.11:
-		var sill := _fp_band_sill(Vector2(u - half + 0.11, u + half - 0.11), foot + 0.09, head - 0.11, head)
-		foot += sill - (foot + 0.09)
-	kit_shop_pane(u, foot, head, half, frame, glass, room)
+## Where a shop pane's foot stands: `foot`, or higher where the pavement in front of it is higher.
+func _villa_shop_foot(u: float, foot: float, head: float, half: float) -> float:
+	if _fp_local.is_empty() or half <= 0.11:
+		return foot
+	return _fp_band_sill(Vector2(u - half + 0.11, u + half - 0.11), foot + 0.09, head - 0.11, head) - 0.09
 
 
 func _villa_ivy(width: float, foot: float, top: float, row: Array) -> void:
@@ -665,7 +666,8 @@ func _villa_pavilion(ring: PackedVector2Array, g: float, top: float, look: Dicti
 		for k in num:
 			var pitch := width / num
 			var u := (k + 0.5) * pitch
-			_villa_shop_pane(u, base, head, pitch * 0.5 - 0.018, frame, glass, Color("#ad8360"))
+			var half := pitch * 0.5 - 0.018
+			kit_shop_pane(u, _villa_shop_foot(u, base, head, half), head, half, frame, glass, Color("#ad8360"))
 		kit_ledge(0.01, width - 0.01, base - 0.09, 0.09, frame, 0.085)
 	var roof := {"eaves": spec.get("eaves", 0.22), "thickness": 0.26}
 	_villa_roof(ring, top, look, roof.merged(look["villa"].get("roof", {}), true), {})
