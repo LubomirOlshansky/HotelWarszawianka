@@ -191,7 +191,7 @@ def check_massing(body):
 		txt = line.group(1)
 		if not re.search(r"20\d\d-\d\d-\d\d", txt):
 			errs.append("S5 the 3D check line has no date (YYYY-MM-DD)")
-		# The owner approved the street survey and map heights when the December 2026 quota ran out.
+		# A street survey and map heights stand in for the 3D view when the December 2026 quota ran out.
 		december_survey = txt == ("no 3D view, December quota used up, 2026-12-31; "
 			"shape from street photos and map heights")
 		if not (december_survey or re.search(r"_top\.png", txt)

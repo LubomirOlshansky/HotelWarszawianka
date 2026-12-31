@@ -7,6 +7,10 @@ const FEMINA_GREEN := Color("#24483c")
 const FEMINA_RED := Color("#88453d")
 const FEMINA_WING := Color("#8e9a8b")
 const FEMINA_CINEMA := Color("#b5533c")
+const FEMINA_NORTH_SHEET := Color("#d8434a")
+const FEMINA_NORTH_BANDS := Color("#b93848")
+const FEMINA_WEST_SHEET := Color("#efe3c8")
+const FEMINA_NORTH_RECESS := 0.88  # The measured kit sets the glass another 0.32 m back.
 # First vertex and mapped height identify each polygon in either map's building list.
 # The roof and two address shells repeat much of the same ground plan.
 const FEMINA_PARTS := [
@@ -96,6 +100,8 @@ func _femina_block(ring: PackedVector2Array, kind: String, height: float, wall: 
 	var belt := _g + 4.64
 	_prism(ring, belt, top, wall, PAL_ROOF_DARK)
 	var roof_rail := _ring_out(ring, -0.22)
+	if kind == "corner":
+		kit_parapet_ring(_ring_out(ring, -0.07), top, 0.38, 0.21, FEMINA_STONE, PAL_GREY_STONE)
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
@@ -122,17 +128,26 @@ func _femina_block(ring: PackedVector2Array, kind: String, height: float, wall: 
 		_femina_upper(span, top, kind, north, west, wall)
 		if kind == "corner":
 			var rail_span := kit_front_out(roof_rail[i], roof_rail[(i + 1) % ring.size()], out)
-			kit_railing(0.0, rail_span, top, top + 0.98, PAL_IRON, 1.75, 0.065, true)
-	if kind == "corner":
-		var centre := _centre(ring)
-		kit_front(centre, centre + Vector2.RIGHT)
-		_lbox(0.0, 0.0, 1.75, 1.2, top, top + 2.32, FEMINA_STONE)
-		for u: float in [-1.15, 0.86]:
-			var at := _w(u, 0.42)
-			var mast := Vector3(at.x, top + 2.32, at.y)
-			_beam(mast, mast + Vector3.UP * 3.38, 0.085, PAL_DARK_STEEL)
-			_beam(mast + Vector3(-0.9, 2.7, 0.0), mast + Vector3(0.9, 2.7, 0.0),
-					0.07, PAL_DARK_STEEL)
+			kit_railing(0.0, rail_span, top + 0.38, top + 1.12, PAL_IRON, 1.75, 0.065, true)
+
+
+## The three-sided mast stands inside the corner parapet. The louvres sit in a low service frame.
+func _femina_roof_plant(span: float, top: float) -> void:
+	var mast := _w(span - 1.35, -1.40)
+	var feet := _circle(mast, 0.44, 3)
+	for i in feet.size():
+		var a := Vector3(feet[i].x, top, feet[i].y)
+		var b := Vector3(feet[(i + 1) % feet.size()].x, top, feet[(i + 1) % feet.size()].y)
+		_beam(a, a + Vector3.UP * 5.7, 0.07, PAL_DARK_STEEL, false)
+		for y: float in [0.12, 1.45, 2.78, 4.11]:
+			_beam(a + Vector3.UP * y, b + Vector3.UP * y, 0.051, PAL_DARK_STEEL, false)
+			_beam(a + Vector3.UP * y, b + Vector3.UP * (y + 1.33), 0.05, PAL_DARK_STEEL, false)
+	var mid := span * 0.46
+	_kbox(mid - 2.30, mid + 2.30, -2.88, -1.40, top, top + 0.22, PAL_IRON)
+	for u: float in [mid - 1.15, mid + 1.15]:
+		_kbox(u - 1.04, u + 1.04, -2.80, -1.48, top + 0.22, top + 1.22, PAL_DARK_STEEL)
+		for y: float in [0.36, 0.54, 0.72, 0.90, 1.08]:
+			_kquad(u - 0.91, u + 0.91, top + y, top + y + 0.07, -1.44, PAL_ALUMINIUM)
 
 
 ## Party walls have no retail row. In particular, a display cannot run through the next house's sill.
@@ -188,8 +203,30 @@ func _femina_west(span: float, foot: float, belt: float) -> void:
 
 
 func _femina_corner_front(span: float, foot: float, belt: float) -> void:
-	_femina_shopfront(0.0, span, foot, belt, span - 2.0, FEMINA_GREEN, false)
+	const PIER := 1.18
+	_femina_shopfront(PIER, span - PIER, foot, belt, span - 2.30, FEMINA_GREEN, false, FEMINA_NORTH_RECESS)
+	for pier: Vector2 in [Vector2(0.0, PIER), Vector2(span, span - PIER)]:
+		kit_wall(minf(pier.x, pier.y), maxf(pier.x, pier.y), foot, belt, FEMINA_STONE, 0.0)
+		kit_face(-FEMINA_NORTH_RECESS)
+		_kcheek(pier.y, foot, belt, 0.0, signf(pier.y - pier.x), FEMINA_STONE.darkened(0.18))
+		kit_face(0.0)
+		_collide(PackedVector2Array([_w(pier.x, 0.0), _w(pier.y, 0.0),
+				_w(pier.y, -FEMINA_NORTH_RECESS)]), false)
 	_femina_fascia(0.0, span, span * 0.49)
+	var base := FeminaVenues.WACZEK_FRONT
+	var y: float = map.terrain_height(base.x, base.y) + 3.32
+	var left := PIER + 0.01
+	var right := span - PIER - 0.01
+	var a := _w(left, -FEMINA_NORTH_RECESS)
+	var b := _w(right, -FEMINA_NORTH_RECESS)
+	var c := _w(right, 0.0)
+	var d := _w(left, 0.0)
+	_quad(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(c.x, y, c.y), Vector3(d.x, y, d.y),
+			Vector3.DOWN, PAL_IRON)
+	for v: float in [-0.78, -0.58, -0.38, -0.18]:
+		var from := _w(left, v)
+		var to := _w(right, v)
+		_beam(Vector3(from.x, y - 0.06, from.y), Vector3(to.x, y - 0.06, to.y), 0.065, PAL_DARK_STEEL)
 
 
 func _femina_fascia(left: float, right: float, u: float) -> void:
@@ -206,7 +243,8 @@ func _femina_fascia(left: float, right: float, u: float) -> void:
 
 
 ## Measured shop openings share a fascia line while each pane and leaf gets its own grade.
-func _femina_shopfront(left: float, right: float, foot: float, top: float, door: float, paint: Color, dark: bool) -> void:
+func _femina_shopfront(left: float, right: float, foot: float, top: float, door: float, paint: Color,
+		dark: bool, recess := 0.0) -> void:
 	var units: Array[Dictionary] = []
 	var levels: Array[float] = []
 	var has_door := right - left >= 3.0
@@ -225,8 +263,18 @@ func _femina_shopfront(left: float, right: float, foot: float, top: float, door:
 			var u := lerpf(side.x, side.y, (float(i) + 0.5) / n)
 			units.append({"k": "shop", "at": u - left, "w": width / n - 0.055,
 				"paint": paint, "dark": dark, "transom": true})
-			levels.append(_femina_grade(u))
+			var grade := _femina_grade(u)
+			levels.append(grade)
+			if recess > 0.0:
+				var v := -recess - 0.21
+				var x := u - width / n * 0.17
+				_kquad(x - 0.27, x + 0.27, grade + 1.20, grade + 2.02, v, PAL_CREAM_STONE)
+				_kquad(x - 0.21, x + 0.21, grade + 1.51, grade + 1.94, v + 0.027, FEMINA_NORTH_BANDS)
+				_kquad(x - 0.21, x + 0.13, grade + 1.33, grade + 1.38, v + 0.027, FEMINA_GREEN)
+	var origin := _o
+	_o = _w(0.0, -recess)
 	_femina_ground_row(left, right, foot, top, units, levels, FEMINA_STONE if not dark else paint)
+	_o = origin
 
 
 func _femina_ground_row(left: float, right: float, foot: float, top: float, units: Array[Dictionary],
@@ -287,12 +335,16 @@ func _femina_upper(span: float, top: float, kind: String, north: bool, west: boo
 	kit_flat(5.6)
 	match kind:
 		"corner":
+			if north and span > 9.0:
+				_femina_north_advert(span, top)
+				_femina_roof_plant(span, top)
+				return
 			kit_ribbon(0.13, span - 0.13, _g + 5.23, 1.54, 1.05, PAL_IRON)
 			for i in 6:
 				rows.append(_g + 8.18 + i * 2.78)
 			kit_panes(centres, rows, 1.21, 1.48, PAL_GLASS_DARK)
-			if north and span > 9.0 or west and span > 25.0:
-				_femina_advert(span, west)
+			if west and span > 25.0:
+				_femina_west_advert()
 		"wing":
 			for i in 6:
 				rows.append(_g + 5.34 + i * 2.88)
@@ -312,26 +364,77 @@ func _femina_upper(span: float, top: float, kind: String, north: bool, west: boo
 			kit_face(0.0)
 
 
-## Two original adverts sit over the residential windows, with graphics made from the city mesh.
-func _femina_advert(span: float, west: bool) -> void:
-	var width := minf(span - 0.52, 23.5 if west else 16.0)
-	var left := 0.26
-	var right := left + width
+## The offset sheet uses coloured strips to carry the window rhythm through the advertisement.
+func _femina_north_advert(span: float, roof: float) -> void:
+	var left := 0.24
+	var right := span - left
+	var width := right - left
+	var mid := span * 0.5
+	var bottom := _femina_grade(mid) + 9.5
+	var top := roof - 3.5
+	for u: float in [left + 0.04, right - 0.04]:
+		_kbox(u - 0.04, u + 0.04, 0.24, 0.31, bottom, top, PAL_DARK_STEEL)
+		var a := _w(u, 0.0)
+		var b := _w(u, 0.24)
+		_beam(Vector3(a.x, top - 0.18, a.y), Vector3(b.x, top - 0.18, b.y),
+				0.065, PAL_DARK_STEEL, false)
+	_kbox(left, right, 0.31, 0.35, bottom, top, FEMINA_NORTH_SHEET)
+	for i in 5:
+		var y := lerpf(bottom + 0.34, top - 2.24, float(i) / 4.0)
+		_kquad(left + width * 0.10, left + width * 0.70, y, y + 1.90, 0.38, FEMINA_NORTH_BANDS)
+	for f: float in [0.32, 0.66]:
+		var u := lerpf(left, right, f)
+		_kquad(u - 0.016, u + 0.016, bottom + 0.08, top - 0.08, 0.406, Color("#c63d47"))
+
+	# Narrow glyphs fit the mapped party walls while keeping the capitals 1.8 m tall.
+	const CONDENSE := 0.88
+	var along := _a
+	_a *= CONDENSE
+	kit_face(0.41)
+	var center := mid / CONDENSE
+	kit_letters("WIĘCEJ SOSU.", center, top - 3.37, 1.8, PAL_CREAM_STONE, M_LAMP)
+	kit_letters("MNIEJ", center, top - 6.09, 1.8, PAL_CREAM_STONE, M_LAMP)
+	kit_letters("STRESU.", center, top - 8.81, 1.8, PAL_CREAM_STONE, M_LAMP)
+	kit_letters("KEBABULO I SPÓŁKA", center, bottom + 0.64, 0.61, PAL_CREAM_STONE, M_LAMP)
+	_a = along
+	kit_face(0.0)
+
+	kit_ribbon(0.48, span - 0.48, roof - 2.85, 1.46, 0.98, PAL_IRON)
+	kit_ribbon(mid - 6.0, mid + 6.0, _g + 5.21, 2.2, 0.85, PAL_IRON)
+	kit_ledge(mid - 6.11, mid + 6.11, _g + 4.98, 0.15, FEMINA_STONE, 0.18)
+	kit_corbel_run(_spread(left + 0.12, right - 0.12, 5), bottom, 0.35, PAL_DARK_STEEL)
+	for u: float in _spread(left, right, 3):
+		var mount := _w(u, -0.14)
+		var tip := _w(u, 1.16)
+		_beam(Vector3(mount.x, roof + 0.55, mount.y), Vector3(tip.x, roof - 0.10, tip.y),
+				0.085, PAL_DARK_STEEL, false)
+		_kbox(u - 0.14, u + 0.14, 1.06, 1.37, roof - 0.19, roof - 0.06, PAL_IRON)
+		_kbox(u - 0.11, u + 0.11, 1.10, 1.40, roof - 0.26, roof - 0.20, PAL_CREAM_STONE, M_LAMP)
+
+
+## Flat ink shapes keep the west advert legible in profile as well as across the avenue.
+func _femina_west_advert() -> void:
+	const LEFT := 0.26
+	const WIDTH := 23.5
+	var mid := LEFT + WIDTH * 0.5
 	var y := _g + 7.35
-	var col := Color("#6c385f") if west else Color("#224e65")
-	var ink := Color("#ffe4a3") if west else Color("#cfebe1")
-	_kbox(left, right, -0.035, 0.26, y, _g + 24.44, col)
-	var mid := (left + right) * 0.5
-	if west:
-		_ktri(left + width * 0.08, y + 10.5, left + width * 0.52, y + 15.8,
-				left + width * 0.79, y + 10.5, 0.29, Color("#f3985b"))
-		_kquad(left + width * 0.15, left + width * 0.72, y + 7.77, y + 9.9, 0.29, Color("#e36a70"))
-	else:
-		_kquad(left + width * 0.21, left + width * 0.79, y + 10.8, y + 14.3, 0.29, Color("#76bfb1"))
-		_ktri(left + width * 0.21, y + 10.8, left + width * 0.44, y + 10.8,
-				left + width * 0.23, y + 8.75, 0.29, Color("#76bfb1"))
-	kit_face(0.29)
-	var h := minf(2.1, width / 8.0)
-	kit_letters("BUŁKA" if west else "ODLEĆ", mid, y + 4.58, h, ink, M_LAMP)
-	kit_letters("Z KOSMOSU" if west else "Z FALĄ", mid, y + 1.82, h, ink, M_LAMP)
+	_kbox(LEFT, LEFT + WIDTH, 0.31, 0.35, y, _g + 24.44, FEMINA_WEST_SHEET)
+	var sun := Vector2(mid, y + 11.45)
+	for i in 20:
+		var a := sun + Vector2.from_angle(TAU * i / 20.0) * 3.68
+		var b := sun + Vector2.from_angle(TAU * (i + 1) / 20.0) * 3.68
+		_ktri(sun.x, sun.y, a.x, a.y, b.x, b.y, 0.38, Color("#efbc46"))
+	_kquad(mid - 0.09, mid + 0.09, y + 7.24, y + 15.72, 0.41, PAL_IRON)
+	var low := y + 8.52
+	var high := y + 14.06
+	var meat := Color("#8e4834")
+	_kquad(mid - 1.85, mid + 1.85, high - 0.76, high, 0.44, meat)
+	_ktri(mid - 1.85, high - 0.76, mid + 1.85, high - 0.76, mid + 0.44, low, 0.44, meat)
+	_ktri(mid - 1.85, high - 0.76, mid + 0.44, low, mid - 0.44, low, 0.44, meat.darkened(0.15))
+	for i in 3:
+		var at := low + 0.9 + i * 1.15
+		var hw := 0.57 + i * 0.32
+		_kquad(mid - hw, mid + hw, at, at + 0.19, 0.475, Color("#ce8150"))
+	kit_face(0.36)
+	kit_letters("ZARAZ WRACAM", mid, y + 2.75, 2.05, FEMINA_GREEN, M_STONE)
 	kit_face(0.0)

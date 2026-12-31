@@ -24,11 +24,11 @@ The house at al. Solidarności 117 (−2013, −865) faces west-northwest to al.
 | South | Service court | 135 | none (the supplied street passes face the public fronts) | no | Small service pieces sit against the corner block |
 | East | Party walls and court | 135 | none (the supplied passes do not enter the courts) | no | Flat sides and small rear setbacks |
 
-The avenue tenancies run from WACZEK through PIEROGI, KEBAB, FROGS and KURCZAK. The existing FROGS tenant keeps its own frontage. The other shops have distinct awnings and hanging signs. The corner's thin piers give way to a ribbon of roughly metre-wide panes, then six rows of small residential windows. The street faces carry separate ads with broad geometric forms and short Polish copy. The grey-green wing uses solid balcony slabs and dark rails. White bands pick out the cinema house's windows.
+The avenue tenancies run from WACZEK through PIEROGI, KEBAB, FROGS and KURCZAK. The existing FROGS tenant keeps its own frontage. The other shops have distinct awnings and hanging signs. Above the recessed Solidarności shopfront is a 12 × 2.2 m ribbon of small dark panes. The coral sheet starts 9.5 m above the frontage pavement and stops 3.5 m below the roof. It stands 0.35 m forward of the 16.69 m mapped wall. Five 1.9 m bands suggest the windows through the mesh. Each band starts 10% across the sheet and runs for 60% of its width. Two fine vertical seams mark the joins. Cream capitals read “WIĘCEJ SOSU.”, “MNIEJ”, “STRESU.”, with “KEBABULO I SPÓŁKA” below. A second dark ribbon sits above the sheet. The avenue sheet reads “ZARAZ WRACAM” beneath a skewer and a yellow sun. The grey-green wing uses solid balcony slabs and dark rails. White bands pick out the cinema house's windows.
 
 ## 4. Roof
 
-Flat roof with railing and two antennas above a shallow service head.
+Flat roof with a low parapet and railing, a lattice mast at the junction and a low steel frame for the louvred cooling units. Three lamp arms extend from above the coral sheet.
 
 ## 5. Colour and material
 
@@ -36,7 +36,7 @@ Beige stone `#cfc6b0`, dark green WACZEK band with yellow letters, and brick-red
 
 ## 6. Ground
 
-Shop apertures use their own pavement heights. The WACZEK band turns the corner above glazed entries and a narrow slatted canopy. The cinema frontage has a 7 × 1.8 m marquee in plan with four glazed leaves and two poster cases.
+Shop apertures use their own pavement heights. The WACZEK band turns the corner above glazed entries. On Solidarności, posters sit in the displays, the glazing is recessed 1.2 m and dark slats line the soffit. The cinema frontage has a 7 × 1.8 m marquee in plan with four glazed leaves and two poster cases.
 
 ## 7. Night and hours
 
@@ -51,7 +51,8 @@ Profile: retail_podium
 | lobby | Corner and cinema ground floors | Warm | Shop profile hours | kit_ground_row |
 | letters | WACZEK, the avenue shops and KINO FEMINA | Yellow, cream and pink | Dusk to dawn | kit_letters |
 | edges | Cinema marquee and its returns | Warm white | Dusk to dawn | M_LAMP quads |
-| screen | Two corner adverts | Cream on plum, pale green on blue | Dusk to dawn | kit_letters |
+| screen | Solidarności sheet and the lamps over it | Cream on coral | Dusk to dawn | kit_letters and M_LAMP |
+| letters | Avenue sheet | Dark green on cream | Daylight and ambient street lighting | kit_letters |
 
 By day and in rain: The large adverts lead the eye to the junction. The burgundy slats, shop blades and marquee project in front of the deep glazing at driving height.
 
@@ -63,9 +64,9 @@ L2, triangle budget 7600. Exception across the three connected houses and their 
 
 | ID | Shape | Size | Position | Material | Feature |
 | --- | --- | --- | --- | --- | --- |
-| corner | Beveled stone block | 25 m deck | Junction | M_STONE | Roof rail, service head and antennas |
-| ribbon | Continuous glazing with slim bars | 1.54 m high | First floor | kit_ribbon | Small dark-framed panes |
-| advertisements | Two shallow panels | About 23.5 and 16 m across, up to 17.1 m high | Avenue and Solidarności faces | M_STONE and M_LAMP | BUŁKA Z KOSMOSU and ODLEĆ Z FALĄ |
+| corner | Beveled stone block | 25 m deck | Junction | M_STONE | Parapet, rail, lattice mast and louvred plant |
+| ribbon | Continuous glazing with slim bars | 12 × 2.2 m below the north sheet | First and top floors | kit_ribbon | Small dark-framed panes |
+| advertisements | Two sheets with thin edges | 23.5 m and 16.2 m across | Avenue and Solidarności faces | M_STONE and M_LAMP | Skewer and sun on cream, sauce slogan over five coral window bands |
 | retail | Recessed units and projecting signs | One measured run per street face | Pavement | Ground kit | Wraparound WACZEK trim and four neighbouring shop fronts |
 | wing | Grey-green flats and balconies | 24.1 m | East of corner | kit_panes and kit_balcony_run | Dark rails above street shops |
 | cinema | Orange-red house with white bands | 24.1 m | East of wing | M_STONE | Four doors and poster cases beneath a lit marquee |
