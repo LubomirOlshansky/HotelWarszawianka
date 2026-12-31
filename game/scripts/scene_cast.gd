@@ -1,8 +1,8 @@
 extends Node3D
-## One place scene's cast (place_scenes.gd): reads its entry of game/data/place_scenes/PLACE.json, plays its
+## A reusable cast for fixed places and street skits. Compiles local keys once, plays its
 ## clips and draws them in two MultiMeshes, one of people and one of things (scene_props.gd). It also keeps
 ## them out from under the player's car: whoever stands in its way leaps clear and walks back afterwards.
-## When a clip plays is place_scenes.gd's business.
+## The scene's owner decides when a clip plays.
 ##
 ## A scene: "id", "at" [x, z] its middle, "along" [x, z] the street's way, "surface" "ground" or "top" (a bridge
 ## deck), "radius" the room it takes (m), "look" [along, across, up] the point a driver must see, "hours" [from, to],
@@ -28,6 +28,7 @@ const CLIP_KEYS := ["loop", "act", "after", "leave"]
 const ONCE := [Clip.ACT, Clip.LEAVE]
 ## Numbers a key: second, x, ground, z, turn (radians, the map's), pose, up, lean (radians).
 const STRIDE := 8
+const RUN := 8
 const GONE := 9
 ## A clip takes over from where everybody stands in this long (s).
 const BLEND := 0.35
@@ -53,11 +54,21 @@ var clip := Clip.LOOP
 var clock := 0.0
 ## People who leapt from the car since the scene woke (the check, the spoiled scene).
 var leaps := 0
+var face_at := Vector3.INF
+var _follow := {}
 
+var _origin := Vector2.ZERO
 var _along := Vector2.RIGHT
 var _across := Vector2.DOWN
 var _ids := {}
+var _local_clips: Array[Array] = []
+var _height_points := PackedVector2Array()
+var _heights := PackedFloat32Array()
 var _clips: Array[Array] = []
+var _local_escape: Array[PackedVector2Array] = []
+var _stretch := PackedVector3Array()
+var _mount := PackedVector3Array()
+var _skit := false
 var _is_person := PackedByteArray()
 var _slot := PackedInt32Array()
 var _size := PackedFloat32Array()
@@ -86,22 +97,22 @@ var _things_buf := PackedFloat32Array()
 var _body: StaticBody3D
 
 
-## Reads `entry` and builds its meshes, hidden. `height` (x, z) -> the ground's or the deck's height.
-func setup(entry: Dictionary, height: Callable) -> void:
+## Compile local clips and allocate the cast once. Fixed places may supply their height here.
+func setup(entry: Dictionary, height := Callable()) -> void:
+	assert(spec.is_empty())
 	spec = entry
+	_skit = spec.has("room")
 	name = str(spec["id"]).to_pascal_case()
-	_along = Vector2(spec["along"][0], spec["along"][1]).normalized()
-	_across = Vector2(-_along.y, _along.x)
-	middle = _spot(0.0, 0.0, height)
-	var l: Array = spec["look"]
-	look = _spot(l[0], l[1], height) + Vector3.UP * float(l[2])
 	var cast: Array = spec["cast"]
 	var n := cast.size()
 	for i in n:
 		_ids[cast[i]["id"]] = i
+	for member: String in spec.get("follow", []):
+		_follow[_ids[member]] = true
 	var people := 0
 	var things := 0
 	var names: Array = Props.SETS[spec["things"]]
+	var height_indices := {}
 	for i in n:
 		var row: Dictionary = cast[i]
 		var person: bool = not row.has("thing")
@@ -110,17 +121,27 @@ func setup(entry: Dictionary, height: Callable) -> void:
 		people += int(person)
 		things += int(not person)
 		_size.append(float(row.get("size", 1.0)))
+		var stretch: Array = row.get("stretch", [1.0, 1.0, 1.0])
+		_stretch.append(Vector3(stretch[0], stretch[1], stretch[2]))
+		var mount: Array = row.get("mount", [0.0, 0.0, 0.0])
+		_mount.append(Vector3(mount[0], mount[1], mount[2]))
 		_held.append(int(_ids[row["held"]]) if row.has("held") else -1)
 		_fall.append(int(row.get("fall", false)))
 		_tr.append(float(row.get("trousers", 0.1)))
 		var out := PackedVector2Array()
 		for p: Array in row.get("escape", []):
-			out.append(_flat(float(p[0]), float(p[1])))
-		_escape.append(out)
+			out.append(Vector2(p[0], p[1]))
+		_local_escape.append(out)
+		_escape.append(out.duplicate())
 		var clips := []
+		var world := []
 		for key: String in CLIP_KEYS:
-			clips.append(_read(row.get(key, []), height))
-		_clips.append(clips)
+			var local := _compile(row.get(key, []), height_indices)
+			clips.append(local)
+			world.append(local.duplicate())
+		_local_clips.append(clips)
+		_clips.append(world)
+	_heights.resize(_height_points.size())
 	_pos.resize(n)
 	_leap_a.resize(n)
 	_leap_b.resize(n)
@@ -132,7 +153,7 @@ func setup(entry: Dictionary, height: Callable) -> void:
 	_leap_t.resize(n)
 	var walk := Models.material().duplicate() as ShaderMaterial
 	walk.set_shader_parameter("walk", 0.16)
-	_people = _mesh(Props.people(), people, walk)
+	_people = _mesh(Props.people(_skit), people, walk)
 	_things = _mesh(Props.things(spec["things"]), things, Models.material())
 	_people_buf.resize(people * 16)
 	_things_buf.resize(things * 16)
@@ -149,22 +170,81 @@ func setup(entry: Dictionary, height: Callable) -> void:
 		else:
 			_things_buf = buf
 	if spec.has("solid"):
-		_solid(spec["solid"], height)
+		_solid(spec["solid"])
 	visible = false
+	if height.is_valid():
+		bind(Vector2(spec["at"][0], spec["at"][1]), Vector2(spec["along"][0], spec["along"][1]), height)
+
+
+## Reuse the meshes and body at a new origin. The explicit roadward axis allows either kerb
+## and either direction along it without reflecting the rendered meshes.
+func bind(at: Vector2, along: Vector2, height: Callable, across := Vector2.ZERO) -> void:
+	sleep()
+	_origin = at
+	_along = along.normalized()
+	_across = across.normalized() if across != Vector2.ZERO else Vector2(-_along.y, _along.x)
+	middle = _spot(0.0, 0.0, height)
+	var l: Array = spec["look"]
+	look = _spot(l[0], l[1], height) + Vector3.UP * float(l[2])
+	for i in _height_points.size():
+		var key := _height_points[i]
+		var flat := _flat(key.x, key.y)
+		_heights[i] = height.call(flat.x, flat.y)
+	var yaw_zero := atan2(-_across.x, -_across.y)
+	var yaw_sign := -signf(_across.cross(_along))
+	for i in _local_clips.size():
+		var escapes := _escape[i]
+		for j in escapes.size():
+			var p := _local_escape[i][j]
+			escapes[j] = _flat(p.x, p.y)
+		_escape[i] = escapes
+		for c in CLIP_KEYS.size():
+			var local: PackedFloat32Array = _local_clips[i][c]
+			var world: PackedFloat32Array = _clips[i][c]
+			for j in range(0, local.size(), STRIDE):
+				var flat := _flat(local[j + 1], local[j + 3])
+				world[j + 1] = flat.x
+				world[j + 2] = _heights[int(local[j + 2])]
+				world[j + 3] = flat.y
+				world[j + 4] = yaw_zero + yaw_sign * local[j + 4]
+			_clips[i][c] = world
+	if _body != null:
+		var box: Array = spec["solid"]
+		_body.position = _spot(box[0], box[1], height) + Vector3.UP * float(box[3]) * 0.5
+		_body.rotation.y = atan2(-_across.x, -_across.y)
+	var r := float(spec["radius"]) + (0.0 if _skit else 12.0)
+	var bounds := AABB(middle - Vector3(r, 2.0, r), Vector3(r * 2.0, float(spec.get("height", TALL)) + 2.0, r * 2.0))
+	_people.multimesh.custom_aabb = bounds
+	_things.multimesh.custom_aabb = bounds
+	_pos.fill(middle)
+	_turn.fill(0.0)
+	_pose.fill(0)
+	_up.fill(0.0)
+	_lean.fill(0.0)
+	_leap_a.fill(Vector3.ZERO)
+	_leap_b.fill(Vector3.ZERO)
+	_reset()
 
 
 ## The scene wakes: everybody at the start of the loop.
 func wake() -> void:
-	leaps = 0
-	_hop = 0.0
-	_stand.fill(Stand.CLIP)
-	clip = Clip.LOOP
-	clock = 0.0
-	_from.clear()
+	_reset()
 	visible = true
 	if _body != null:
 		_body.collision_layer = 1
 	pose(0.0)
+
+
+func _reset() -> void:
+	leaps = 0
+	_hop = 0.0
+	_walk_phase = 0.0
+	face_at = Vector3.INF
+	_stand.fill(Stand.CLIP)
+	_leap_t.fill(0.0)
+	clip = Clip.LOOP
+	clock = 0.0
+	_from.clear()
 
 
 func sleep() -> void:
@@ -228,7 +308,7 @@ func _back_is_clear(i: int, c: Vector2) -> bool:
 ## out to the side they are on.
 func _landing(i: int, c: Vector2, side: Vector2, lat: float, clear: float) -> Vector2:
 	var best := Vector2.INF
-	var far := clear
+	var far := -1.0 if _skit else clear
 	for p in _escape[i]:
 		var l := absf((p - c).dot(side))
 		if l >= far:
@@ -277,8 +357,18 @@ func _step(i: int, dt: float, blend: float) -> void:
 	if _stand[i] != Stand.CLIP:
 		_step_away(i, dt, to, turn, pose_now)
 		return
+	if face_at.is_finite() and _follow.has(i):
+		var offset := face_at - to
+		turn = lerp_angle(_turn[i], atan2(-offset.x, -offset.z), minf(1.0, 10.0 * dt))
 	var h := _held[i]
-	if h >= 0 and clip != Clip.ACT and _stand[h] != Stand.CLIP:
+	if h >= 0 and _mount[i] != Vector3.ZERO:
+		turn = _turn[h]
+		var offset := Basis(Vector3.UP, turn) * _mount[i]
+		to = _pos[h] + Vector3(offset.x, 0.0, offset.z)
+		up = _up[h] + offset.y
+		if _pose[h] == GONE:
+			pose_now = GONE
+	elif h >= 0 and clip != Clip.ACT and _stand[h] != Stand.CLIP:
 		# In the hand of somebody who leapt: it goes with them.
 		to = _pos[h]
 		up = _up[h]
@@ -299,7 +389,7 @@ func _step_away(i: int, dt: float, home: Vector3, home_turn: float, home_pose: i
 		var sample := Walkers.dive_sample(e, kind)
 		var spot := _leap_a[i].lerp(_leap_b[i], 1.0 - (1.0 - u) * (1.0 - u))
 		var x := Walkers.dive_place(sample, turn)
-		var shape: int = {Walkers.POSE_LEAP: Props.POSES["leap"], Walkers.POSE_CATCH: Props.POSES["down"]}.get(int(sample[0]), 0)
+		var shape: int = {Walkers.POSE_LEAP: (1 if _skit else Props.POSES["leap"]), Walkers.POSE_CATCH: (0 if _skit else Props.POSES["down"])}.get(int(sample[0]), 0)
 		_pos[i] = spot
 		_turn[i] = turn
 		_pose[i] = shape
@@ -326,7 +416,10 @@ func _step_away(i: int, dt: float, home: Vector3, home_turn: float, home_pose: i
 
 
 func _put(i: int, to: Vector3, turn: float, pose_now: int, up: float, lean: float, walking := false) -> void:
-	# A clip's "walk" is pose 0 on the move: the legs swing whenever a person covers ground.
+	# A clip's "walk" swings the legs on the move. A skit's "run" can also run in place.
+	if pose_now == RUN:
+		pose_now = 0
+		walking = true
 	var moved := Vector2(to.x - _pos[i].x, to.z - _pos[i].z).length_squared()
 	walking = walking or (pose_now == 0 and up == 0.0 and moved > 0.0001)
 	_pos[i] = to
@@ -338,9 +431,9 @@ func _put(i: int, to: Vector3, turn: float, pose_now: int, up: float, lean: floa
 	if pose_now == GONE:
 		bas = Basis.from_scale(Vector3.ZERO)
 	var foot := to + Vector3.UP * up
-	if pose_now == Props.POSES["leap"] or pose_now == Props.POSES["down"]:
+	if not _skit and (pose_now == Props.POSES["leap"] or pose_now == Props.POSES["down"]):
 		foot.y += maxf(0.0, Walkers.pose_low(pose_now, bas))
-	_write(i, Transform3D(bas.scaled(Vector3.ONE * _size[i]), foot), pose_now, walking)
+	_write(i, Transform3D(bas * Basis.from_scale(_stretch[i] * _size[i]), foot), pose_now, walking)
 
 
 func _write(i: int, x: Transform3D, shape: int, walking: bool) -> void:
@@ -396,24 +489,26 @@ static func sample(keys: PackedFloat32Array, t: float, period: float, round_and_
 			lerp_angle(keys[p + 4], keys[q + 4], u), int(keys[p + 5]), lerpf(keys[p + 6], keys[q + 6], u), lerpf(keys[p + 7], keys[q + 7], u)]
 
 
-## A clip of the file as numbers on the map.
-func _read(rows: Array, height: Callable) -> PackedFloat32Array:
+## Local metre keys, with numeric poses and radians, kept for every later bind.
+func _compile(rows: Array, height_indices: Dictionary) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
+	var poses := Props.SKIT_POSES if _skit else Props.POSES
 	for r: Array in rows:
-		var p := _spot(float(r[1]), float(r[2]), height)
-		var turn := deg_to_rad(float(r[3]))
-		var way := _across * cos(turn) + _along * sin(turn)
 		var word: String = r[4] if r.size() > 4 else ""
-		if word != "" and word != "gone" and not Props.POSES.has(word):
-			push_error("place scene %s: no pose called %s" % [spec["id"], word])
-		out.append_array([float(r[0]), p.x, p.y, p.z, atan2(-way.x, -way.y),
-				float(GONE if word == "gone" else int(Props.POSES.get(word, 0))), float(r[5]) if r.size() > 5 else 0.0,
+		if word != "" and word != "gone" and not poses.has(word):
+			push_error("scene %s: no pose called %s" % [spec["id"], word])
+		var at := Vector2(r[1], r[2])
+		if not height_indices.has(at):
+			height_indices[at] = _height_points.size()
+			_height_points.append(at)
+		out.append_array([float(r[0]), at.x, float(height_indices[at]), at.y, deg_to_rad(float(r[3])),
+				float(GONE if word == "gone" else int(poses.get(word, 0))), float(r[5]) if r.size() > 5 else 0.0,
 				deg_to_rad(float(r[6])) if r.size() > 6 else 0.0])
 	return out
 
 
 func _flat(a: float, c: float) -> Vector2:
-	return Vector2(spec["at"][0], spec["at"][1]) + _along * a + _across * c
+	return _origin + _along * a + _across * c
 
 
 func _spot(a: float, c: float, height: Callable) -> Vector3:
@@ -428,8 +523,6 @@ func _mesh(mesh: ArrayMesh, count: int, material: Material) -> MultiMeshInstance
 	InstanceBuffers.prepare(mm)
 	mm.mesh = mesh
 	mm.instance_count = count
-	var r: float = float(spec["radius"]) + 12.0
-	mm.custom_aabb = AABB(middle - Vector3(r, 2.0, r), Vector3(r * 2.0, TALL, r * 2.0))
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = material
@@ -439,15 +532,15 @@ func _mesh(mesh: ArrayMesh, count: int, material: Material) -> MultiMeshInstance
 	return mmi
 
 
-func _solid(s: Array, height: Callable) -> void:
+func _solid(s: Array) -> void:
 	var box := BoxShape3D.new()
 	box.size = Vector3(s[2], s[3], s[4])
 	var shape := CollisionShape3D.new()
 	shape.shape = box
 	_body = StaticBody3D.new()
+	if _skit:
+		_body.set_meta(&"solid", &"prop")
 	_body.collision_layer = 0
 	_body.collision_mask = 0
 	_body.add_child(shape)
 	add_child(_body)
-	_body.position = _spot(s[0], s[1], height) + Vector3.UP * float(s[3]) * 0.5
-	_body.rotation.y = atan2(-_across.x, -_across.y)

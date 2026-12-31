@@ -35,6 +35,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const LooseBoxes := preload("res://scripts/loose_boxes.gd")
 const StageProps := preload("res://scripts/stage_props.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
 const Props := preload("res://scripts/props.gd")
 
 const KINDS := ["parcels", "scooter_stop", "clamp", "dog", "tills", "dig"]
@@ -225,6 +226,7 @@ var soft: Node
 var standing_near := Callable()
 ## wet_streaks.gd, which holds the loaded street lamps' heads. Null: lamps are not asked.
 var lamps: Node3D
+var _cars: Node3D
 ## (at, from): a driver at `from` sees the ground point `at`, past the roofs and the trees (follow_camera.gd
 ## `shows`); empty: yes.
 var sees := Callable()
@@ -270,6 +272,11 @@ var _yaw := 0.0
 var _from_yaw := 0.0
 
 
+## Reused by both sizes of pavement stage. Only the dimensions and transform change.
+var _room_box := BoxShape3D.new()
+var _room_query := PhysicsShapeQueryParameters3D.new()
+
+
 static func open(of: String, hour: float) -> bool:
 	var hours: Vector2 = CAST[of]["hours"]
 	return hour >= hours.x and hour < hours.y
@@ -282,6 +289,7 @@ func join(people: Node3D, soft_things: Node, crowds: Node, cars: Node3D, street_
 	walkers = people
 	soft = soft_things
 	lamps = street_lamps
+	_cars = cars
 	sees = driver_sees
 	standing_near = crowds.standing_near if crowds != null else Callable()
 	if soft != null and soft.boxes != null and cars != null:
@@ -307,12 +315,14 @@ func usable() -> bool:
 
 
 ## The stage beside edge `e` at `s`: the right kerb first, the left one too on a one-way street. {} without room.
-func find(e: int, s: float, of := "parcels") -> Dictionary:
+func find(e: int, s: float, of := "parcels", room := Vector2.ZERO, left_first := false,
+		lens := false, accept := Callable()) -> Dictionary:
 	if not usable():
 		return {}
-	for left: bool in ([false, true] if graph.e_reverse[e] < 0 else [false]):
-		var lay := layout(graph, e, s, left, of)
-		if is_free(lay):
+	var sides := [left_first, not left_first] if graph.e_reverse[e] < 0 else [false]
+	for left: bool in sides:
+		var lay := layout(graph, e, s, left, of) if room == Vector2.ZERO else strip(graph, e, s, left, room)
+		if not lay.is_empty() and (not accept.is_valid() or accept.call(lay)) and is_free(lay, lens):
 			for row: Array in lay["cars"]:
 				row[1].y = map.ground_height(row[1].x, row[1].z)
 			return lay
@@ -369,50 +379,104 @@ static func layout(g: LaneGraph, e: int, s: float, left := false, of := "parcels
 			"cars": cars, "spots": spots, "stands": stands, "people": people, "kind": of}
 
 
+## The roadward edge of a rectangular strip must keep to the pavement along its full length.
+static func strip(g: LaneGraph, e: int, s: float, left: bool, room: Vector2) -> Dictionary:
+	var half_length := room.x * 0.5
+	var along := g.direction(e, s)
+	var out := Vector2(along.y, -along.x) if left else Vector2(-along.y, along.x)
+	var half_lane := g.e_lw[e] * 0.5
+	var offset := g.lane_offset(e, 0) - half_lane if left else g.lane_offset(e, g.e_lanes[e] - 1) + half_lane
+	var road_edge := g.point_at(e, s, offset)
+	const CURVE_MARGIN := 0.2
+	for a in range(floori(-half_length), ceili(half_length) + 1):
+		var n := clampf(float(a), -half_length, half_length)
+		if g.point_at(e, s + n, offset).distance_squared_to(road_edge + along * n) > CURVE_MARGIN * CURVE_MARGIN:
+			return {}
+	var kerb := road_edge + out * CURVE_MARGIN
+	var mid := kerb + out * room.y * 0.5
+	return {"e": e, "s": s, "kerb": kerb, "along": along, "out": out, "mid": mid,
+			"room": room, "height": LOW + HIGH, "people": [], "cars": []}
+
+
 ## All of the stage is free now, and a gap for the walkers behind it. The cheap tests come first: most
 ## places fall at a tree, and a street is searched in one tick.
-func is_free(lay: Dictionary) -> bool:
+func is_free(lay: Dictionary, lens := false) -> bool:
 	var kerb: Vector2 = lay["kerb"]
 	var along: Vector2 = lay["along"]
 	var out: Vector2 = lay["out"]
-	var middle := kerb + out * STRIP * 0.5
-	for a: float in [-ALONG, 0.0, ALONG]:
-		for d: float in [0.1, STRIP * 0.5, STRIP]:
+	var room: Vector2 = lay.get("room", Vector2(ALONG * 2.0, STRIP))
+	var half_length := room.x * 0.5
+	var depth := room.y
+	var middle := kerb + out * depth * 0.5
+	if lay.has("room") and not _strip_resident(kerb, along, out, half_length, depth):
+		return false
+	for a: float in [-half_length, 0.0, half_length]:
+		for d: float in [0.1, depth * 0.5, depth]:
 			var q := kerb + along * a + out * d
 			if map.crown_over(q.x, q.y):
 				return false
-	if lamps != null and lamps.lamp_over(middle, along, Vector2(ALONG, STRIP * 0.5) + Vector2.ONE * LAMP_ARM):
+	if lamps != null and lamps.lamp_over(middle, along, Vector2(half_length, depth * 0.5) + Vector2.ONE * LAMP_ARM):
 		return false
-	if not walkers.on_footway(kerb + out * STRIP, FOOTWAY_NEAR):
+	if not walkers.on_footway(kerb + out * depth, FOOTWAY_NEAR):
 		return false
-	for a: float in [-ALONG, 0.0, ALONG]:
-		if walkers.on_footway(middle + along * a, STRIP * 0.5):
-			return false
+	if lay.has("room"):
+		# Cover the rectangle with small probes rather than a depth-radius circle that
+		# reaches past both short ends of a wide strip.
+		var columns := ceili(room.x / 1.0)
+		var rows := ceili(depth / 1.0)
+		for i in columns:
+			for j in rows:
+				var foot := kerb + along * ((i + 0.5) * room.x / columns - half_length) + out * ((j + 0.5) * depth / rows)
+				if walkers.on_footway(foot, 0.71):
+					return false
+	else:
+		for a: float in [-half_length, 0.0, half_length]:
+			if walkers.on_footway(middle + along * a, depth * 0.5):
+				return false
 	var ground: float = map.ground_height(middle.x, middle.y)
 	# A crown between it and the camera would hide it even from beside it.
 	var first: Vector2 = lay["mid"]
 	var stand := Vector3(first.x, ground, first.y)
-	if sees.is_valid() and not bool(sees.call(stand, stand)):
+	if not (lens and lay.has("room")) and sees.is_valid() and not bool(sees.call(stand, stand)):
 		return false
-	var deep := STRIP + GAP
+	var deep := depth + GAP
 	var c := kerb + out * (deep - ROADSIDE) * 0.5
 	var pose := Transform3D(Basis(Vector3.UP, atan2(-along.x, -along.y)), Vector3(c.x, ground + LOW + HIGH * 0.5, c.y))
-	if soft.overlaps_car_box(pose, Vector3(deep + ROADSIDE, HIGH, ALONG * 2.0)):
+	if soft.overlaps_car_box(pose, Vector3(deep + ROADSIDE, HIGH, half_length * 2.0)):
 		return false
 	# Walls and posts: from just behind the kerb line to the far side of the walkers' gap.
 	c = kerb + out * (deep + 0.1) * 0.5
 	pose.origin = Vector3(c.x, ground + LOW + HIGH * 0.5, c.y)
-	var size := Vector3(deep - 0.1, HIGH, ALONG * 2.0)
+	var size := Vector3(deep - 0.1, HIGH, half_length * 2.0)
+	if lay.has("room"):
+		if _cars != null:
+			var traffic_pose := Transform3D(pose.basis, Vector3(middle.x, ground + LOW + HIGH * 0.5, middle.y))
+			if _cars.overlaps_car_box(traffic_pose, Vector3(depth, HIGH, room.x)):
+				return false
+		size.y = float(lay["height"]) - LOW
+		pose.origin.y = ground + LOW + size.y * 0.5
 	if soft.overlaps_soft_line(pose, size):
 		return false
-	if standing_near.is_valid() and standing_near.call(Vector3(c.x, ground, c.y), ALONG + 0.6):
+	if standing_near.is_valid() and standing_near.call(Vector3(c.x, ground, c.y), half_length + 0.6):
 		return false
-	var box := BoxShape3D.new()
-	box.size = size
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = box
-	query.transform = pose
-	return map.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+	_room_box.size = size
+	_room_query.shape = _room_box
+	_room_query.transform = pose
+	return map.get_world_3d().direct_space_state.intersect_shape(_room_query, 1).is_empty()
+
+
+## A hidden root is still being added by the streamer. The whole-city path has no sector holder.
+func _strip_resident(kerb: Vector2, along: Vector2, out: Vector2, half_length: float, depth: float) -> bool:
+	var sectors := map.get_node_or_null("Sectors")
+	if sectors == null:
+		return true
+	for x: float in [-half_length, half_length]:
+		for z: float in [0.0, depth + GAP]:
+			var q := kerb + along * x + out * z
+			var sector := sectors.get_node_or_null(MapBuilder.sector_name(MapBuilder.sector_of(q.x, q.y))) as Node3D
+			if sector == null or not sector.visible:
+				return false
+	return true
 
 
 ## The scene appears (out of view: crash_scenes.gd asked). `viewer`: the way to the camera on the ground.

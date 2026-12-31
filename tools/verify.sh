@@ -2242,6 +2242,8 @@ for s in $want; do
 		crashes) check crashes '^check_crash_scenes:' --script res://tools/check_crash_scenes.gd ;;
 		# The place scenes: their files, clips, the car through them, when a surprise may come, the pavement they take.
 		placescenes) check placescenes '^check_place_scenes:' --script res://tools/check_place_scenes.gd ;;
+		# Street skits: clip, car and escape footprints, bilingual cues, time windows, reuse and rollback.
+		streetskits) check streetskits '^check_street_skits:' --quit-after 4200 --fixed-fps 60 --script res://tools/check_street_skits.gd -- --nosave ;;
 		roadlife) check roadlife '^check_road_life:' --script res://tools/check_road_life.gd ;;
 		# Sekretny rave: LEKTI's lines, the door's questions, the rigs and the club's room, the spots on the real graph.
 		rave) check rave '^check_rave:' --script res://tools/check_rave.gd ;;
