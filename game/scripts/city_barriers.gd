@@ -65,6 +65,9 @@ const LOW_WALLS := [Vector2(-820.1, 345.4), Vector2(-807.1, 378.0), Vector2(-162
 ## (1.7 m of invisible wall, twisting across the median). A barrier drawn lower than this is a kerb
 ## the car climbs, like the stop platforms and the islands' own kerbs: drawn, not solid.
 const BARRIER_SOLID_MIN := 0.3
+## A kerb made of a fence follows the ground: looked at every KERB_STEP m, a point where it is off by KERB_OFF m.
+const KERB_STEP := 1.0
+const KERB_OFF := 0.05
 
 ## Stairs across the city (2026-11-07): the walls by the stairs. Every OSM wall stood 1.9 m high,
 ## so a basin's rim or a planter's edge by a flight read as a grey drum (Kino Muranów's fountain
@@ -2454,7 +2457,7 @@ func build_barriers(st) -> void:
 			var long_palace_rail := palace_style and placed_style == &"balustrade" and line_length(pts) > 15.0
 			if basin:
 				style = _s(&"basin_rim")
-			elif FenceAnswers.is_kerb(l, placed_style, long_palace_rail, float(look.get("h", style[2]))):
+			elif not _encloses(source["p"]) and FenceAnswers.is_kerb(l, placed_style, long_palace_rail, float(look.get("h", style[2]))):
 				style = FenceAnswers.kerb_style()
 				look = {}
 				kerb = true
@@ -2596,6 +2599,47 @@ func _draw_line(st, l: Dictionary, pts: PackedVector2Array, style: Array, look: 
 	_draw_piece(st, pts, style, look, solid, cls)
 
 
+## A line that comes back to its own start stands round something (a planted bed, a market stall, a block of
+## seats): it stays a wall, because the car would roll into what it encloses. The driver goes round it.
+static func _encloses(flat: Array) -> bool:
+	return flat.size() > 6 and Vector2(flat[0], flat[1]).distance_to(Vector2(flat[-2], flat[-1])) < 0.5
+
+
+## `pts` with a point added wherever the ground leaves the straight line between two of them by more than
+## KERB_OFF m: a kerb the car rolls over lies on the ground, where a 60 m piece between two corners would
+## stand up to the bonnet over a dip.
+func _on_ground(pts: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in pts.size() - 1:
+		out.append(pts[i])
+		_ground_points(pts[i], pts[i + 1], out)
+	out.append(pts[-1])
+	return out
+
+
+func _ground_points(a: Vector2, b: Vector2, out: PackedVector2Array) -> void:
+	var steps := int(a.distance_to(b) / KERB_STEP)
+	if steps < 2:
+		return
+	var ga: float = map.terrain_height(a.x, a.y)
+	var gb: float = map.terrain_height(b.x, b.y)
+	var worst := 0
+	var most := KERB_OFF
+	for k in range(1, steps):
+		var t := float(k) / steps
+		var p := a.lerp(b, t)
+		var off := absf(float(map.terrain_height(p.x, p.y)) - lerpf(ga, gb, t))
+		if off > most:
+			most = off
+			worst = k
+	if worst == 0:
+		return
+	var mid := a.lerp(b, float(worst) / steps)
+	_ground_points(a, mid, out)
+	out.append(mid)
+	_ground_points(mid, b, out)
+
+
 static func _mapped_posts(l: Dictionary) -> bool:
 	return l.has("ft") or (l["k"] == "fence" and float(l.get("h", 0.0)) > float(_kit["fence_max"]))
 
@@ -2646,7 +2690,8 @@ func _draw_piece(st, piece: PackedVector2Array, style: Array, look: Dictionary, 
 			k["base"] = h - minf(float(band["h"]), h * 0.30)
 		_kit_draw(st, piece, k)
 	if look.is_empty():
-		wall_along(st, piece, float(style[1]), float(style[2]), Color(style[0]), solid, cls)
+		var run := piece if solid or style != FenceAnswers.kerb_style() else _on_ground(piece)
+		wall_along(st, run, float(style[1]), float(style[2]), Color(style[0]), solid, cls)
 	elif look.has("panel"):
 		panel_along(st, piece, look, solid, cls)
 	elif look["draw"] == &"slab":
