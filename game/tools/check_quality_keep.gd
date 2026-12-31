@@ -798,6 +798,12 @@ func _street_trial() -> void:
 	_expect(hot._keep.street_fallback.begins_with("heat") and hot.style_updates == 1 and hot._cap == 60,
 			"moderate heat falls back immediately on Medium without lowering its cap")
 	QualityKeep._session_street_fallback = ""
+	hot.quality = Tiers.LOW
+	hot.quality_choice = Tiers.LOW
+	hot._cap = 60
+	hot.drive(60, 1, false)
+	_expect(hot._keep.street_fallback.begins_with("heat") and hot._cap == 30, "heat in Classic brings hand-picked Low's own cap back")
+	QualityKeep._session_street_fallback = ""
 	Thermal.forced = Thermal.NONE
 
 

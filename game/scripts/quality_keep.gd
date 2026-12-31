@@ -438,22 +438,30 @@ func street_frame(m: Object, dt: float, own_street: bool) -> void:
 		_street_slow.clear()
 		_street_s = 0.0
 		_street_frames = 0
-	if not trial or not own_street or m.title != null or m._opening_on or m._phone_bench or borrowed:
-		_street_s = 0.0
-		_street_frames = 0
-		return
-	var reason := _street_sample(dt, m.car.vel.length() >= STREET_MOVING, heat)
+	# Low's cap is lifted in every view, so heat ends the trial in every view.
+	var reason := _street_heat(heat) if trial else ""
+	if reason.is_empty():
+		if not trial or not own_street or m.title != null or m._opening_on or m._phone_bench or borrowed:
+			_street_s = 0.0
+			_street_frames = 0
+			return
+		reason = _street_sample(dt, m.car.vel.length() >= STREET_MOVING, heat)
 	if not reason.is_empty():
 		_session_street_fallback = reason
 		m._apply_fps(true)
 		m._apply_style()
 
 
+static func _street_heat(temperature: int) -> String:
+	return "heat: " + Thermal.name_of(temperature) if Thermal.hot(temperature) else ""
+
+
 ## Thermal pressure can end the trial even while stopped or settling. For
 ## performance, require ten complete valid seconds before judging the window.
 func _street_sample(dt: float, moving: bool, temperature: int) -> String:
-	if Thermal.hot(temperature):
-		return "heat: " + Thermal.name_of(temperature)
+	var hot := _street_heat(temperature)
+	if not hot.is_empty():
+		return hot
 	if dt <= 0.0 or dt >= Governor.GAP:
 		_street_s = 0.0
 		_street_frames = 0
