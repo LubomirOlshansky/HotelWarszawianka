@@ -9,8 +9,9 @@ const Solidity := preload("res://scripts/solidity.gd")
 const WallMarks := preload("res://scripts/wall_marks.gd")
 
 class FlatMap extends "res://scripts/map_builder.gd":
-	func terrain_height(_x: float, _z: float) -> float:
-		return 0.0
+	static var dip := 0.0  ## how deep a hollow lies at x = 3000, 8 m to each side
+	func terrain_height(x: float, _z: float) -> float:
+		return -dip * maxf(0.0, 1.0 - absf(x - 3000.0) / 8.0)
 
 var problems: Array[String] = []
 
@@ -135,6 +136,18 @@ func _shipping_answers() -> void:
 		if not _rides_over(_build(wall, false, false, false, "palace")) or not is_equal_approx(_top(old_palace), 0.65) \
 				or not _rides_over(_build(wall, false, false, false, "palace_steps")):
 			problems.append("%s Palace walls and long stair balustrades must become kerbs" % look)
+		FlatMap.dip = 0.5
+		var low_point := INF
+		for mesh: Array in _build(wall, false, false, false, "palace")["meshes"]:
+			for point: Vector3 in mesh[Mesh.ARRAY_VERTEX]:
+				if absf(point.x - 3000.0) < 0.6:
+					low_point = minf(low_point, absf(point.y - ((-0.5 * (1.0 - absf(point.x - 3000.0) / 8.0)) + 0.28)))
+		FlatMap.dip = 0.0
+		if low_point > 0.06:
+			problems.append("%s a kerb must lie on the ground in a hollow, not stand over it" % look)
+		var ring := wall.merged({"p": [2990.0, 2997.0, 3010.0, 2997.0, 3010.0, 3003.0, 2990.0, 3003.0, 2990.0, 2997.0]}, true)
+		if (_build(ring, false, false, false, "palace")["faces"] as Dictionary).is_empty():
+			problems.append("%s a Palace wall right round a planted bed must stay a wall" % look)
 		if _build(wall.merged({"p": short}, true), false, false, false, "palace_steps") != old_short_rail \
 				or _build(wall.merged({"st": "balustrade"}), false, false, false, "palace_steps") != old_placed_rail:
 			problems.append("%s keep short Palace balustrades and separately placed balustrades" % look)
