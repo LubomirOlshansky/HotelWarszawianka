@@ -61,6 +61,7 @@ extends Node
 ## (WINDOWS), and quits. --end-card shows the end card at once, --first-race has Janusz roll up a
 ## second in (screenshots).
 
+const TickTurns := preload("res://scripts/tick_turns.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const DeliveryChoice := preload("res://scripts/delivery_choice.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
@@ -905,7 +906,7 @@ func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	t += dt
 	_tick_t += dt
-	if _tick_t >= TICK:
+	if _tick_t >= TICK and TickTurns.mine(self, _tick_t - TICK):
 		_tick_t = minf(_tick_t - TICK, TICK)  # keep the remainder: the driving clocks count in TICK steps (Astra review v3 F22)
 		tick()
 	spent_usec += Time.get_ticks_usec() - t0

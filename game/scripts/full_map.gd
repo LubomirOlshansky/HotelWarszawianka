@@ -2558,6 +2558,7 @@ func _finish_hold() -> void:
 	last_teleport = p
 	print("full map: teleport to %.0f, %.0f" % [p.x, p.y])
 	teleport.emit(p)
+	get_tree().call_group("map_focus_cuts", "focus_cut")
 	close()
 
 
