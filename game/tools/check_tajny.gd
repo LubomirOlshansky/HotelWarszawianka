@@ -1321,7 +1321,12 @@ func _travel_lines() -> void:
 	t._clear_travel_lines()
 	_expect(not bubbles.panel_busy() and hud.messages.pending_dialogue() == 0,
 			"leaving a leg removes Kebabulo's spoken and queued lines")
-	var tags := Tajny.SHOP_LINES + Tajny.PALM_LINES + ["fly_down"]
+	t._hello_due = true  # taken from the choice card, where nobody rang: he says who he is before the banter
+	t._shop_said = 0
+	hud.messages.spent = 0  # the reading room of the lines above is over
+	t._shop_lines(1790.0)
+	_expect(not t._hello_due and t._shop_said == 0 and bubbles.panel_busy(), "without a call Kebabulo first says who he is")
+	var tags := Tajny.SHOP_LINES + Tajny.PALM_LINES + ["fly_down", "way_hello"]
 	for cue: Array in Tajny.FLY_LINES:
 		tags.append(cue[1])
 	for key: String in tags:

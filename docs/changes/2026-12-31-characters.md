@@ -1,5 +1,6 @@
 - The story now says who everybody is: each chapter in QUESTS shows its people with their faces, and Kebabulo explains why he needs you of all people.
 - New faces: Zdzich, Kemal, Borys, Aga from IT, Kasia from HR, the director and Kebabulo's cameraman.
+- Kebabulo now says who he is when you take his job straight from the first receipt.
 - New jokes about your eight years on floor 45. The laptop at your desk orders kebabs in your name.
 
 ## Backlog
