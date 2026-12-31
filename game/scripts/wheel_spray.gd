@@ -6,7 +6,8 @@ const Car := preload("res://scripts/car.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const CityMaps := preload("res://scripts/city_maps.gd")
 const Tiers := preload("res://scripts/tiers.gd")
-const SHADER := preload("res://shaders/wheel_spray.gdshader")
+## Loaded with the first wet drive: a shader preloaded at start stays an object at exit (boot-run counts them).
+const SHADER := "res://shaders/wheel_spray.gdshader"
 
 const TICK := 1.0 / 30.0
 const LIFE := 0.62  # seconds; shorter where the ring is small
@@ -56,7 +57,7 @@ func _init() -> void:
 	mm.instance_count = int(Tiers.QUALITY[Tiers.HIGH]["wheel_spray"])
 	mm.visible_instance_count = 0
 	multimesh = mm
-	_mat.shader = SHADER
+	_mat.shader = load(SHADER)
 	_mat.render_priority = 2  # over the post pass and lamp pools, under Inside's pane and wipers
 	material_override = _mat
 	hide()
