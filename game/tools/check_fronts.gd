@@ -257,7 +257,8 @@ func _judge(marks, key: String, s: Dictionary, rec: MeshProbe.Recorder, f: Dicti
 					tier_walls.append_array(_holes([tier[0]], [float(tier[2])], {}, float(tier[1])))
 	if look.has("setbacks") and tier_count == 0:
 		problems.append("%s: no mapped part fits its specified setbacks" % key)
-	_openings = marks.fp_openings.duplicate()
+	# The burial records are surface panes. Only the earlier opening records can have a recess.
+	_openings.assign(marks.fp_openings.filter(func(opening: Dictionary) -> bool: return opening.get("source", "") == ""))
 	var holes := _holes(polys, tops, look)
 	_openings.clear()
 	holes.append_array(tier_walls)
