@@ -44,9 +44,9 @@ func _initialize() -> void:
 						"left sill clears the near side of the crossing")
 			print("cabin %s: %d triangles" % [_case, triangles])
 	cabin.free()
+	_indoors()
 	if _failures == 0:
 		print("check_cabin: OK")
-	_indoors()
 	quit(0 if _failures == 0 else 1)
 
 
