@@ -137,5 +137,5 @@ void fragment() {
 	ALBEDO = mix(tint, vec3(0.54, 0.33, 0.19), back_light * 0.32) * cloud_shade(world_pos.xz, TIME, clouds, daylight, rain);
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.2;
-	EMISSION = (tint * lamp_light(world_pos.xz) * 1.4 + back_light * vec3(0.105, 0.067, 0.037)) * lights_on;
+	EMISSION = (tint * lamp_light(world_pos.xz) * (street_family ? 0.9 : 1.4) + back_light * vec3(0.105, 0.067, 0.037)) * lights_on;
 }

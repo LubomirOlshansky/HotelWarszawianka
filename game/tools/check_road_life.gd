@@ -1754,8 +1754,8 @@ func _check_boar_approach(bits: Array, kmh: float) -> float:
 				dwarf = dwarf or ahead.length() < minf(BoarCrossing.PIGLET_SCALE, BoarCrossing.SOW_SCALE) * 0.9
 		# As they are drawn: some may be off the lanes already, on their way round the bend.
 		if crossing._mm.visible_instance_count == tail + 1 and is_finite(crossing._leave_at):
-			for k in range(3, tail + 1):
-				var one := (k - 2) * 16
+			for k in range(2, tail + 1):
+				var one := (k - 1) * 16
 				var two := k * 16
 				file = minf(file, Vector2(crossing._buf[one + 3], crossing._buf[one + 11]).distance_to(
 						Vector2(crossing._buf[two + 3], crossing._buf[two + 11])))
@@ -1770,8 +1770,8 @@ func _check_boar_approach(bits: Array, kmh: float) -> float:
 				apart = minf(apart, crossing.positions[k].distance_to(crossing.positions[j]) if crossing.positions[k].is_finite()\
 						and crossing.positions[j].is_finite() else INF)
 	_want(not backwards and not dwarf, "boars: while the sow waits a piglet stands %s" % ("backwards" if backwards else "half grown"))
-	_want(file > 0.8, "boars: a piglet %.2f m behind the one in front, its nose inside it" % file)
-	_want(apart > 0.6, "boars: two of the family %.2f m apart, one inside the other" % apart)
+	_want(file > 1.0, "boars: a piglet %.2f m behind the one in front, its nose inside it" % file)
+	_want(apart > 1.0, "boars: two of the family %.2f m apart, one inside the other" % apart)
 	_want(met and sat and doubled_back and bubbles.said.size() == speech_before + 1 and safe and not crossing.fleeing,
 			"boars: %.0f km/h met %s, sat %s, doubled back %s, lines %d, safe %s, fled %s" % [
 				kmh, met, sat, doubled_back, bubbles.said.size() - speech_before, safe, crossing.fleeing])
@@ -1804,7 +1804,7 @@ func _check_boar_approach(bits: Array, kmh: float) -> float:
 			for j in range(1, k):
 				loose = minf(loose, here[k].distance_to(here[j]))
 		last = here
-	_want(loose > 0.6 and behind_sow > 1.1, "boars: they ran up on each other round the bend: piglets %.2f m, sow %.2f m apart" % [
+	_want(loose > 1.06 and behind_sow > 1.42, "boars: they ran up on each other round the bend: piglets %.2f m, sow %.2f m apart" % [
 			loose, behind_sow])
 	return release
 

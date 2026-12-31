@@ -26,11 +26,15 @@ const WAIT_NEAR := 40.0
 const WAIT_MAX := 6.0
 const LEAVE_TIME := 4.0
 const BOLT_NEAR := 12.0
-const BUNCH_GAP := 1.2
-## The piglets trot in pairs behind the sow: metres back to the first pair, between pairs, and to either side.
-const FIRST_PAIR := 1.55
-const PAIR_GAP := 1.25
-const PAIR_SIDE := 0.38
+const BUNCH_GAP := 1.35
+## The piglets trot one behind another after the sow: metres back to the first and between them, and how far each
+## strays to its side. Pairs side by side ran into one shape behind the car.
+const YOUNG := 3
+## Who waits this near behind the end of the way is in sight there (m); the box in _site keeps BEND clear.
+const STAND_BACK := 1.0
+const FIRST_GAP := 1.8
+const FILE_GAP := 1.35
+const STRAY := 0.1
 ## Once across they run on along the pavement, off the lanes, until nobody sees them: m/s, how far at most, and
 ## the metres over which the last sight of them shrinks away (45 m on that is a few pixels).
 const RUN := 4.2
@@ -41,9 +45,13 @@ const RUN_LEAST := 20.0
 const FADE := 3.0
 ## How fast one grows to its size where it steps out (a share a second).
 const GROW := 1.6
+## The size they start from: who still has it was never drawn. (A 32-bit array holds 0.25 exactly.)
+const UNSEEN := 0.25
 ## The kerbstone stands above the ground's height: they step over it this high (m), from this far away.
-const KERB_LIFT := 0.11
-const KERB_REACH := 0.6
+const KERB_LIFT := 0.06
+const KERB_REACH := 0.7
+## Where that is, from the end of the way (VERGE is the whole step from the lane).
+const KERB_IN := 1.25
 ## They keep clear of trunks and posts: the run may lie this much further from the kerb (m), swung to over its first
 ## SWING metres. A pair is WIDE m from its middle to a flank. The trees are read SCAN a frame.
 const ASIDE: Array[float] = [0.0, -1.2, 0.7, 1.4, 2.1, 2.8, 3.5]
@@ -182,7 +190,7 @@ func leaving() -> bool:
 
 ## Metres behind the sow's place for animal `i`.
 static func _back(i: int) -> float:
-	return 0.0 if i == 0 else FIRST_PAIR + PAIR_GAP * float((i - 1) / 2)
+	return 0.0 if i == 0 else FIRST_GAP + FILE_GAP * float(i - 1)
 
 
 func rested() -> bool:
@@ -355,13 +363,14 @@ func _begin(chosen: Dictionary) -> void:
 	_last_horn = -INF
 	var rng: RandomNumberGenerator = life._rng
 	_family = Boars.family(rng, COUNT, false, 5)
+	_family.resize(YOUNG + 1)
 	_honk_limit = rng.randi_range(2, 3)
 	positions.fill(Vector3.INF)
 	for i in _family.size():
 		_cursor[i] = -0.35 - _back(i)
 		_tones[i] = _family[i]["tone"]
 	_phases.fill(0.0)
-	_grown.fill(0.3)
+	_grown.fill(UNSEEN)
 	_beyond.fill(0.0)
 	_left_by.fill(0)
 	_leaving = false
@@ -517,7 +526,7 @@ func _depart() -> void:
 	var tail := _family.size() - 1
 	var span: float = site["span"]
 	_tail_turn = maxf(0.0, _cursor[tail] - 0.7)
-	_walk_out = maxf(1.8, (span - _cursor[tail - 1]) / maxf(_clear_at - age - 0.2, 0.1))
+	_walk_out = maxf(1.8, (span - _cursor[tail - 1] + BUNCH_GAP) / maxf(_clear_at - age - 0.25, 0.1))
 
 
 ## Use closing speed to start the bolt well before a fast car reaches the stripe. A driver
@@ -578,9 +587,9 @@ func frame(dt: float) -> void:
 		var old := _cursor[i]
 		var t := _advance(i, old, hold_m, span, dt)
 		_cursor[i] = t
-		if t < 0.0 or t >= span or (fleeing and t <= 0.0):
+		if t < -STAND_BACK or t >= span or (fleeing and t == 0.0):
 			positions[i] = Vector3.INF
-			if t >= span or old > 0.0 or _beyond[i] > 0.0:
+			if t >= span or old > 0.0 or _beyond[i] > 0.0 or (t == 0.0 and _grown[i] > UNSEEN):
 				_left_by[i] = 1 if t >= span else 0
 				drawn = _run_on(i, drawn, dt)
 			continue
@@ -610,16 +619,16 @@ func frame(dt: float) -> void:
 		Buffers.send(_mm.get_rid(), _buf)
 
 
-## The lift over the kerbstone, `far` metres from it.
+## The lift over the kerbstone, `far` metres from the nearer end of the way.
 static func _over_kerb(far: float) -> float:
-	return KERB_LIFT * clampf(1.5 - 1.5 * far / KERB_REACH, 0.0, 1.0)
+	return KERB_LIFT * clampf(1.5 - 1.5 * absf(far - KERB_IN) / KERB_REACH, 0.0, 1.0)
 
 
-## Animal `i`'s step to its side of the pair, across the way `dir`.
+## Animal `i`'s step to its side of the file, across the way `dir`.
 func _beside(i: int, dir: Vector2) -> Vector3:
 	if i == 0:
 		return Vector3.ZERO
-	return Vector3(-dir.y, 0.0, dir.x) * (PAIR_SIDE if i % 2 == 0 else -PAIR_SIDE)
+	return Vector3(-dir.y, 0.0, dir.x) * (STRAY if i % 2 == 0 else -STRAY)
 
 
 func _draw(i: int, slot: int, at: Vector3, face: float, size: float, speed: float, dt: float, look: float, sits: bool,
@@ -659,7 +668,6 @@ func _run_on(i: int, slot: int, dt: float) -> int:
 	var across: Vector2 = _run["across"] * (1.0 if _left_by[i] == 1 else -1.0)
 	var at := Vector3(p.x, corner.y, p.y) + _beside(i, across.slerp(along, turn))
 	at.y = _on_ground(_flat(at), corner.y).y if out < 6.0 else _ground(at, corner.y)
-	at.y += _over_kerb(out)
 	_draw(i, slot, at, lerp_angle(Boars.yaw_of(across), Boars.yaw_of(along), turn),
 			(SOW_SCALE if i == 0 else PIGLET_SCALE) * clampf((far - out) / FADE, 0.05, 1.0), RUN, dt, 0.0, false, false)
 	return slot + 1
@@ -720,9 +728,11 @@ func _hide() -> void:
 
 func _advance(i: int, old: float, hold_m: float, span: float, dt: float) -> float:
 	if fleeing:
-		return old if old < 0.0 or old >= span else move_toward(old, _escape[i], Boars.SPEED[Boars.FLEE] * dt)
+		return old if (old < 0.0 and _grown[i] == UNSEEN) or old >= span else move_toward(old, _escape[i], Boars.SPEED[Boars.FLEE] * dt)
 	if not is_finite(_leave_at):
-		var target := maxf(0.05, hold_m - _back(i))
+		# Who has no room behind the sow yet stays in the verge until the file moves on.
+		var place := hold_m - _back(i)
+		var target := place if i > 0 and place < 0.0 else maxf(0.05, place)
 		var pace := maxf(1.55, hold_m / 2.7) + (0.18 if i > 0 else 0.0)
 		var next := move_toward(old, target, pace * dt)
 		if i == 0 and next >= target and not is_finite(_pause_at):
@@ -732,8 +742,8 @@ func _advance(i: int, old: float, hold_m: float, span: float, dt: float) -> floa
 		return minf(span, old + _walk_out * dt)
 	if age - _leave_at < TURN_BACK:
 		return move_toward(old, _tail_turn, 3.4 * dt)
-	var ahead := _cursor[i - 1]
-	var limit := span if ahead >= span else maxf(old, ahead - BUNCH_GAP)
+	var ahead := _cursor[i - 1] + _beyond[i - 1]  # it may be off the road and running on already
+	var limit := clampf(ahead - BUNCH_GAP, old, span)
 	return minf(limit, old + maxf(Boars.SPEED[Boars.FLEE], (span - old) / maxf(_clear_at - age - 0.08, dt)) * dt)
 
 
@@ -773,9 +783,9 @@ func end() -> void:
 		# Who never stepped out stays unseen; the rest leave by the nearer end.
 		for i in COUNT:
 			var t := _cursor[i]
-			if t <= 0.0 and _beyond[i] <= 0.0:
+			if t <= 0.0 and _beyond[i] <= 0.0 and _grown[i] == UNSEEN:
 				_left_by[i] = -1
-			elif t > 0.0 and t < float(site["span"]):
+			elif t < float(site["span"]) and _beyond[i] <= 0.0:
 				_left_by[i] = int(t >= float(site["span"]) * 0.5)
 	_family.clear()
 	site = {}
