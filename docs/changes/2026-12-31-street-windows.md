@@ -39,6 +39,7 @@
 - fixed: 78 pairs of zebra crossings lay over each other (OSM draws some twice, or one long walk over the short ones at Spiska); the shorter crossing keeps its bars, the other leaves its own out (`_zebra_taken`; `check_zebras` counts every bar)
 - fixed: in winter a row of hard grey triangles showed through the snow along kerbs where the surface map, coarser than a kerb, calls the road's edge ground (`ground.gdshader`, `s_bank`)
 - fixed: ordinary houses were flat at the bottom from behind the car; each stairwell door on a street gets a step and a canopy and two shops in five an awning, by house type, on the axes the wall shader paints (`house_entrances.gd`; the shader picks doors and shops with `axis_pick`, because `hash12`'s last bits differ between a phone and the bake)
-- fixed: dark balcony rails were drawn as closed plates and read as black boxes; a rail darker than 0.36 is bars now (`RAIL_DARK` in `facade_kit.gd` and `tenement_trim.gd`)
+- fixed: dark balcony rails were drawn as closed plates and read as black boxes; a rail darker than 0.36 is bars now (`RAIL_DARK` in `facade_kit.gd` and `tenement_trim.gd`). Above 6.5 m over the ground, and on the houses with no room in their triangle budget (`PLATE_SITES`), it stays one plate in a paler colour under a dark handrail
+- fixed: a tram stop slab moved off the road could stand up to 0.8 m over falling ground; it now stays where it was when the ground drops more than 0.15 m (`PLATFORM_BANK` in `city_barriers.gd`)
 - fixed: a raised house's stone foot could be driven through where it stands over 0.35 m out of the ground (`_build_plinths`)
 - found: `gfk_polonia` and `central_point` stay on their old level: raised, parts of them stood without a collider
