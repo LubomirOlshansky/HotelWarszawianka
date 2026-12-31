@@ -311,20 +311,13 @@ func _tw_s32_east_shop(k: int, u: float, hw: float, w: float) -> void:
 			var head := foot + 3.12
 			kit_display_window(door, foot, head, 0.73, TW_S32_PHARMACY, PAL_GLASS_DARK, true, true)
 			for d: float in [2.85, 4.89, 6.93]:
-				_tw_s32_pharmacy_window(w - d, head, 0.96)
+				var sill := _street_pavement(w - d) + 0.27
+				kit_display_window(w - d, sill, head, 0.96, TW_S32_PHARMACY, Color("#64817b"), true)
+				kit_display_shelves(w - d, sill, 0.96, Color("#426058"), Color("#c5d4b6"))
 			_street_fascia(w - 4.08, 3.79, head + 0.05, "APTEKA POD GRYPĄ", TW_S32_PHARMACY, TW_S32_LETTERS)
 
 	kit_night("office_rows")
 	kit_ribbon(u - hw, u + hw, g + 4.45, 1.32, 1.8, TW_FRAME, TW_GLASS)
-
-
-## Shelf silhouettes are set into the lower pharmacy glazing, behind the sign band.
-func _tw_s32_pharmacy_window(u: float, head: float, hw: float) -> void:
-	var sill := _street_pavement(u) + 0.27
-	kit_display_window(u, sill, head, hw, TW_S32_PHARMACY, Color("#64817b"), true)
-	for y: float in [0.47, 0.88]:
-		_kquad(u - hw + 0.21, u + hw - 0.21, sill + y, sill + y + 0.055, 0.084, Color("#426058"))
-		_kquad(u - 0.37, u + 0.30, sill + y + 0.055, sill + y + 0.18, 0.084, Color("#c5d4b6"))
 
 
 ## Six metres of wraparound pharmacy glass, then the original east return.
@@ -332,7 +325,9 @@ func _tw_s32_pharmacy_return() -> void:
 	var w := _tw_front(TW_S32_BASE, 2)
 	var head := _street_pavement(1.05) + 3.12
 	for u: float in [1.11, 3.0, 4.89]:
-		_tw_s32_pharmacy_window(u, head, 0.88)
+		var sill := _street_pavement(u) + 0.27
+		kit_display_window(u, sill, head, 0.88, TW_S32_PHARMACY, Color("#64817b"), true)
+		kit_display_shelves(u, sill, 0.88, Color("#426058"), Color("#c5d4b6"))
 	_street_fascia(3.0, 2.76, head + 0.05, "APTEKA", TW_S32_PHARMACY, TW_S32_LETTERS)
 	kit_use(Use.RETAIL)
 	var bays := kit_rhythm(0.7, w - 0.7, [1, 1, 1.15, 1, 1, 0.9])
@@ -368,13 +363,6 @@ func _tw_s32_terrace(u: float, hw: float) -> void:
 		_mode = M_STONE
 		_pyramid(cloth, y + 2.30, y + 2.62, navy)
 		_soffit(cloth, y + 2.30, navy.darkened(0.16))
-		var inner := u + s * 0.76
-		var outer := u + s * (hw - 0.08)
-		var fence_y := _street_pavement((inner + outer) * 0.5, 2.92)
-		for post: float in [inner, outer]:
-			_kbox(post - 0.047, post + 0.047, 2.872, 2.968, fence_y, fence_y + 0.81, TW_S32_INK)
-		for dy: float in [0.27, 0.69]:
-			_kquad(minf(inner, outer), maxf(inner, outer), fence_y + dy, fence_y + dy + 0.075, 2.92, TW_S32_INK)
 
 
 ## A regular group belongs on a back or an end; street groups specify their measured spans.
