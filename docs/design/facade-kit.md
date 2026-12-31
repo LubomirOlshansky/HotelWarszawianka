@@ -504,3 +504,6 @@ Pick the row, then count the plan with `python3 -I tools/facade_budget.py` befor
 3. Over the level's range? Thin first what the camera loses first: glazing bars, then sills,
    then the faces off the street (a tower skin), then wider bays. Never the rhythm or the colours.
 4. Build, `check_mesh_quality --site=KEY`, the turntable, the facade sheet.
+
+For open steelwork, `kit_profile_tube` draws a capped tube along a planar
+profile. Its joints share vertices and the caller supplies the section diameter.

@@ -201,6 +201,9 @@ const TOWERS := [
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
 const INFO := {
+	"bar_a_boo": ["Bar a Buu",
+			"Szklana muszla na placu Europejskim. W środku turkus, na zewnątrz stolik.",
+			"A glass shell on Plac Europejski. Turquoise inside, a table outside."],
 	"frascati_3": ["Frascati 3",
 		"Dom Lacherta i Szanajcy z długim balkonem na rogu.",
 		"Lachert and Szanajca’s flats turn the corner with a long balcony."],
@@ -2519,6 +2522,8 @@ var info: Array[Dictionary] = []
 ## another part, landmarks.gd or the game reads in shared.gd (tools/check_architecture.py checks
 ## all three).
 const PARTS: Array[String] = [
+	"bar_a_boo",
+	"ratusz_stops",
 	"bulwar_stone",
 	"bulwar_kopernik",
 	"bulwar_plac",
@@ -3625,6 +3630,7 @@ func _find_sites() -> void:
 	_run(&"_find_smolna23", [])
 	_run(&"_find_kp_nowy_swiat_69", [])
 	# Quiet sites from here: the Traugutta office and the University campus's escarpment wall and furniture.
+	_run(&"_find_ratusz_stops", [])
 	_run(&"_find_traugutta_block", [])
 	_run(&"_find_uw_kampus_quiet", [])
 	_run(&"_find_wierzbowa_houses", [])
@@ -3738,6 +3744,8 @@ func _find_sites() -> void:
 	_run(&"_find_fuel", [])
 	_run(&"_find_bank_marszalkowska", [])
 	_run(&"_find_urzad_miar", [])
+	# Append this card after every existing card to preserve their picking IDs.
+	_run(&"_find_bar_a_boo", [])
 
 
 # --- building -------------------------------------------------------------------------
@@ -3828,6 +3836,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 		if xmas:
 			_xmas_begin()
 		match key:
+			"bar_a_boo":
+				_run(&"_build_bar_a_boo", [s])
+			"ratusz_stops":
+				_run(&"_build_ratusz_stops", [s])
 			"wessel", "kp_saxe", "kp_heyna_row":
 				_run(&"_build_kp_wessel", [s])
 			_ when s.has("fuel"):

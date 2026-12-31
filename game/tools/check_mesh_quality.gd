@@ -58,6 +58,8 @@ const CURTAIN_PROFILES := {
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
+	"bar_a_boo": 3800,  # Triangular shell, glazed front and terrace.
+	"ratusz_stops": 6500,  # Two long vaulted shelters and two flat Andersa roofs.
 	# wola_karolkowa.gd
 	"wk_grzybowska85": 9660,
 	"wk_grzybowska85a": 7656,
