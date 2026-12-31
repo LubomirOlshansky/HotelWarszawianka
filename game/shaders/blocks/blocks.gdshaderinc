@@ -54,6 +54,9 @@ float block_grain(vec3 cell, float depth) {
 	return 1.0 + (floor(block_hash(cell) * 4.0) / 3.0 - 0.55) * depth;
 }
 
+// Blocks use large dots. Clear all of them in the core of the cutaway, including on storefronts.
+#define BLOCK_GHOST_THRESHOLD(fade, keep) ((fade) * 1.2 - (keep))
+
 // The 4 x 4 Bayer step worked out, no table (an old Adreno draws nothing with one indexed per pixel).
 float block_dither(vec2 frag) {
 	ivec2 p = ivec2(frag) % 4;

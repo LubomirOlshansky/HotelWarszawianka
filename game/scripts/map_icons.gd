@@ -33,7 +33,7 @@ const POI_WRENCH := 8
 const POI_FLAG := 9
 ## An old round bus from the side: a sightseeing tour starts here (bus_tour.gd, SERVICE layer).
 const POI_BUS := 10
-## A boar's face: the zoo's truck and the round-up (boar_rush.gd, SERVICE layer).
+## A boar's face: the zoo's trailer and the round-up (boar_rush.gd, SERVICE layer).
 const POI_SNOUT := 11
 ## The SERVICE marks drawn as their own icon (`poi_mark`) rather than a plain diamond.
 const SERVICE_ICONS := [POI_MUG, POI_CHAIR, POI_WRENCH, POI_FLAG, POI_BUS, POI_SNOUT]

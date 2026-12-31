@@ -31,8 +31,10 @@ func _expect(ok: bool, what: String) -> void:
 
 
 func _initialize() -> void:
+	await process_frame
 	_track()
 	_story_track()
+	_story_track(true)
 	_food_order()
 	_latest_pin()
 	_quit_track()
@@ -94,7 +96,7 @@ func _track() -> void:
 
 
 ## Track DESKA from the real QUESTS button, then restore it through Main in a fresh session.
-func _story_track() -> void:
+func _story_track(replay := false) -> void:
 	var main := Main.new()
 	main.wallet = Main.Wallet.new()
 	main.wallet.persistent = false
@@ -113,6 +115,9 @@ func _story_track() -> void:
 					pin = button.entry
 	_expect(pin.get("at") == Trend.DESKI_GATE and MapTrack.keepable(pin), "the DESKA map button pins a fixed start")
 	main._on_quest_picked(pin)
+	if replay:
+		main.wallet.intro["qdone_padel"] = 1
+		Main.PlayStart.go(main, {"id": "padel", "place": pin})
 	var saved := ConfigFile.new()
 	_expect(saved.parse(main.wallet._save_config().encode_to_text()) == OK
 			and saved.has_section_key("intro", "track_start_padel"), "the pin is in the serialized wallet")
@@ -127,13 +132,25 @@ func _story_track() -> void:
 	for key: String in saved.get_section_keys("intro"):
 		reopened.wallet.intro[key] = saved.get_value("intro", key)
 	world = Node3D.new()
+	root.add_child(world)
+	reopened.hud = Fakes.Hud.new()
+	world.add_child(reopened.hud)
 	reopened.trend_job = Trend.new()
 	reopened._build_stories(world)
 	reopened.stories.clock = func() -> Array: return [9.0, 4]
 	reopened.tracking.load_from(reopened.wallet.intro)
 	reopened._restore_track()
-	_expect(not pin.is_empty() and reopened.quest_pin == pin and reopened.tracking.pending == "",
-			"DESKA restores with the same ID, name, colour, and coordinates at a different hour")
+	var expected := pin.merged({"taken": true, "start_story": "padel"}) if replay else pin
+	_expect(not pin.is_empty() and reopened.quest_pin == expected and reopened.tracking.pending == "",
+			"DESKA restores %s at a different hour" % ("the replay request" if replay else "the plain route"))
+	if replay:
+		reopened._wire_activity_start_gates()
+		reopened.activities.player_world_block = func(_closing: Main.Activity, _air_ok: bool) -> String: return ""
+		reopened.stories.vehicle = func() -> Array: return [Vector3(Trend.DESKI_GATE.x, 0.0, Trend.DESKI_GATE.y), 0.0, false]
+		reopened.stories.ground = func(_x: float, _z: float) -> float: return 0.0
+		reopened.stories.focus = true
+		reopened.stories.step()
+		_expect(reopened.stories._greeting_replay and reopened.quest_pin.is_empty(), "Kuba greets for a replay and uses its restored START pin")
 	reopened.wallet.free()
 	reopened.trend_job.free()
 	reopened.free()
@@ -163,6 +180,21 @@ func _food_order() -> void:
 			and main.tracking._order_ms == since, "reading NOW does not renew a pickup")
 	main._quit_quest()
 	_expect(main.quest_pin.is_empty() and not main.tracking.order_on(order), "QUIT clears the pickup and its offer hold")
+	# Another run taking the road lets the order go out loud; the kebab counter's own run keeps it.
+	var said := Fakes.Hud.new()
+	var run := Main.Activity.new()
+	var counter := Main.Jobs.new()
+	var director := Main.Activities.new(Callable(), Callable(), main._drop_food_pickup.bind(false, true))
+	main.hud = said
+	main.quest_pin = order
+	director._started(counter)
+	_expect(main.quest_pin == order and said.toasts.is_empty(), "the order's own kebab run leaves the pickup alone")
+	director._started(run)
+	_expect(main.quest_pin.is_empty() and said.toasts.size() == 1, "another run cancels the pickup and says so (%s)" % [said.toasts])
+	main.hud = null
+	run.free()
+	counter.free()
+	said.free()
 	main.quest_pin = order
 	main.tracking._order_ms -= int(Lines.ORDER_HOLD * 1000)
 	_expect(main._quest_now().is_empty() and main._quest_quit_name().is_empty(), "expired orders have no QUIT")

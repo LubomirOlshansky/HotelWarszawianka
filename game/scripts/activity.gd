@@ -60,11 +60,15 @@ const Beacon := preload("res://scripts/beacon.gd")
 const Access := preload("res://scripts/access.gd")
 const Pacer := preload("res://scripts/pacer.gd")
 const StopAssist := preload("res://scripts/stop_assist.gd")
+const StartCircle := preload("res://scripts/start_circle.gd")
 const GameCtx := preload("res://scripts/game_ctx.gd")
 const GameTime := preload("res://scripts/game_time.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
+const PlayNow := preload("res://scripts/play_now.gd")
+const InviteCard := preload("res://scripts/invite_card.gd")
 const OfferSlot := preload("res://scripts/offer_slot.gd")
 const MessagesScript := preload("res://scripts/messages.gd")
+const Language := preload("res://scripts/lang.gd")
 
 enum Phase { IDLE, RING, OFFER, RUN }
 const CallOrigin := MessagesScript.CallOrigin
@@ -124,6 +128,14 @@ var rescue_busy: Callable = func() -> bool: return false
 ## This one may ring now by its own clock (TD-3's variety, F 2026-11-15): false while it rang last and
 ## another activity's call is due and waits (`call_waits`). The director sets this too (`my_turn`).
 var my_turn: Callable = func() -> bool: return true
+## A friend's fuller mission, not played yet, took this one's turn to ring (`come_forward`): only the rescue
+## line asks. The director sets this (`better_first`).
+var better_first: Callable = func() -> bool: return false
+## Another activity waits for the player at its start (`awaits_player`): nothing else begins on the way there. The
+## director sets this (`road_held`).
+var road_held: Callable = func() -> bool: return false
+## Takes the map's pin away (main.gd `quest_pin`). The director sets this.
+var drop_pin: Callable = func() -> void: pass
 ## The director's opening admission also applies to callers with their own pacing.
 var auto_admitted: Callable = func() -> bool: return true
 ## Flight-dependent offers also ask for the story milestone on manual starts.
@@ -257,6 +269,11 @@ var dark := Color.BLACK
 var hours := Vector2(0.0, 24.0)
 var first_call: float = Pacer.num("activity", "first_call")
 var call_cool: float = Pacer.num("activity", "call_cool")
+## This friend's first call may come before `first_call`, in place of a plain 112 rescue (`come_forward`).
+var early_call := false
+## It rings in 112's turn (`come_forward`), so what does not hold 112 does not hold it either: the first
+## hour guide's spacing of new friends (main.gd `_ev_free`). Until it has rung.
+var came_forward := false
 ## A call or an offer nobody answers goes after this long (s).
 var card_life := 12.0
 ## The opened offer's own time (s), for one with a story to read and a choice to make; 0: `card_life`, as the ring's.
@@ -356,6 +373,7 @@ func install(ctx: GameCtx) -> bool:
 	wallet = ctx.wallet
 	map = ctx.map
 	clock_node = ctx.tod
+	starts = ctx.starts
 	_scene_up = ctx.scene_up
 	return true
 
@@ -469,6 +487,11 @@ func target_arrow() -> bool:
 	return true
 
 
+## Whether the navigation guide should find a road to this destination.
+func target_by_road() -> bool:
+	return true
+
+
 ## What main.gd's camera calls a new target (`_new_target`): "race" gets no look at it (a race's
 ## finish: the race is on), anything else may get the camera's look while the car is slow.
 func target_source() -> String:
@@ -576,6 +599,8 @@ func _process(dt: float) -> void:
 					set_aside()
 				else:
 					withdraw()
+			elif phase == Phase.OFFER and _asked_at.is_finite() and _left_circle():
+				withdraw()
 			elif phase == Phase.OFFER and not offer_busy and not _over_order and bool(order_holds_offers.call()):
 				withdraw()
 			elif phase == Phase.RING and not ring_visible:
@@ -620,7 +645,8 @@ func _process(dt: float) -> void:
 func _idle_tick(dt: float) -> void:
 	if _session < _next_call or int(_session * 2.0) == int((_session - dt) * 2.0):
 		return
-	if vehicle.is_valid() and bool(vehicle.call()[2]):
+	# A driver's call waits for the ground; a flown mission's (`flown`: the cow, the footballer) is best in the air.
+	if vehicle.is_valid() and bool(vehicle.call()[2]) and not flown:
 		return
 	var h: float = clock.call()
 	if not force_hours and (h < hours.x or h >= hours.y):
@@ -665,7 +691,7 @@ func _resume_find() -> String:
 
 ## A replay of a completed chapter keeps waiting because its ordinary call clock is off.
 func _keep_resume_waiting(id: String) -> bool:
-	return resume_rings.has(id) and story_closed_now(id)
+	return id in QuestBook.HELI_LINES or (resume_rings.has(id) and story_closed_now(id))
 
 
 ## A pending resume (`resume_due`): free on the ground RESUME_SETTLE s and its turn, the run starts
@@ -730,6 +756,30 @@ func _ring_turn(story := "?") -> bool:
 		return true
 	_waited = _session
 	return false
+
+
+## Rings at the next free moment instead of at `first_call`, in place of a plainer call that is due
+## (F 2026-12-26: "why offer some rescue when we have missions with cows"). Only its first call of the
+## session comes forward: one turned down waits its `call_cool`. True: it is due now.
+func come_forward() -> bool:
+	if not early_call or phase != Phase.IDLE or _next_call != first_call or _session >= first_call:
+		return false
+	var h: float = clock.call()
+	if not can_call() or story_closed_now(invitation_id()) or not automatic_story(invitation_id()) \
+			or not (force_hours or (h >= hours.x and h < hours.y)):
+		return false
+	came_forward = true
+	if not bool(free_now.call()):
+		came_forward = false
+		return false
+	_next_call = _session
+	_log("its first call comes early, in place of a rescue")
+	return true
+
+
+## This one's call has something to offer now (a helicopter mission: the helicopter is the player's).
+func can_call() -> bool:
+	return true
 
 
 ## The questline this call invites to was cut short last session (a closed app mid-run), or the
@@ -813,6 +863,7 @@ func ring() -> bool:
 	phase = Phase.RING
 	_t = 0.0
 	_waited = -INF
+	came_forward = false
 	if quiet_ring:
 		_log("call put through (no ring: the player chose it)")
 		return true
@@ -846,6 +897,11 @@ func open_offer_now() -> bool:
 
 
 func answer_now(before_start := Callable()) -> bool:
+	return _start_ringing(before_start)
+
+
+## The ringing quest taken and started with no second card (`answer_now`, an invite's start button).
+func _start_ringing(before_start := Callable()) -> bool:
 	if phase != Phase.RING:
 		return false
 	_hide_own_card()
@@ -858,7 +914,7 @@ func answer_now(before_start := Callable()) -> bool:
 	if before_start.is_valid():
 		before_start.call()
 	start()
-	if phase == Phase.RUN and before_start.is_valid() and not replay_run:
+	if phase == Phase.RUN and (before_start.is_valid() or not poster.is_empty()) and not replay_run:
 		var opening := QuestBook.StoryArc.hook(invitation_id(), "opening", wallet.intro if wallet != null else {})
 		if not opening.is_empty():
 			hud.toast(opening[0], opening[1], MessagesScript.QUEST_LINE)
@@ -950,9 +1006,53 @@ func _send_handoff(nid: String, now: bool) -> void:
 		handoff_step(nid, "blocked")
 
 
+## The quest's invite now showing ({}: the plain ringing card), and what it is made of: the words by questline
+## (invite_card.gd `of`), what it pays (`_reward`, so a card never promises another sum than the mission's own), how long it
+## takes. A night run offered by day says when; one cut off last time says FINISH IT.
+var poster: Dictionary = {}
+
+
+func _poster() -> Dictionary:
+	var id := invitation_id()
+	var p := InviteCard.of(id)
+	if p.is_empty() or not hud.has_method("show_invite") or _offer_card().is_empty():
+		return {}
+	var pay := _reward()
+	var when := InviteCard.words("minutes")
+	var how_long: Variant = PlayNow.minutes(id)
+	if not _night_line().is_empty():
+		when = InviteCard.words("tonight" if run_hours.x >= EVENING else "at")
+		how_long = "%d:00" % int(run_hours.x)
+	p["reward"] = ["%s · %s" % [pay[0], str(when[0]) % how_long], "%s · %s" % [pay[1], str(when[1]) % how_long]]
+	p["tag"] = QuestBook.fmt("story_call", [QuestBook.StoryArc.number(id), QuestBook.StoryArc.chapters().size()]) \
+			if QuestBook.StoryArc.number(id) > 0 else []
+	if cut_short():
+		p["go"] = [InviteCard.words("go_on")]
+	p["life"] = 0.0 if call_origin == CallOrigin.PLAYER else card_life
+	return p
+
+
+## What the quest pays, [pl, en], for its invite.
+func _reward() -> Array:
+	return ["", ""]
+
+
+## "up to N zł": the best the run can pay.
+static func up_to(zl: int) -> Array:
+	var w := InviteCard.words("up_to")
+	return [str(w[0]) % zl, str(w[1]) % zl]
+
+
 ## How the call shows: the phone's call card from `_call_card` (its buttons come here: `own_card`),
 ## the news ticker out, a buzz. A subclass with `pill_call` shows its own (the rescue line's pill).
 func _show_ring() -> void:
+	poster = _poster()
+	if not poster.is_empty():
+		hud.show_invite(poster, call_origin)
+		_own_card()
+		hud.ticker_out()
+		Access.buzz(60, 0.6)
+		return
 	var c := _call_card()
 	var about: Array = c.get("about", ["", ""])
 	var pl := str(about[0])
@@ -1043,6 +1143,58 @@ func withdraw() -> void:
 		_end(call_cool * 0.5)
 
 
+# --- the start circle (start_circle.gd) ----------------------------------------------------------
+
+## The street's start circles, shared by all.
+var starts := StartCircle.new()
+## The circle the offer came from: driving off or taking off puts the card down.
+var _asked_at := Vector2.INF
+
+
+## Quest focus hides roadside starts other than the one the player's route leads to.
+func circle_hidden(at: Vector2) -> bool:
+	var focus: Variant = hud.get("quest_on")
+	return focus is Callable and (focus as Callable).is_valid() and bool(focus.call()) \
+			and (not starts.chosen(at, tag) or str(start_blocker.call()) != "")
+
+
+## An idle look at the start circle at `at` (Vector2.INF: none near): starts, asks (`_enter_circle`), or shows the
+## small button `pill` with `words` to a car that stands in it.
+func circle_tick(at: Vector2, pill: String, words: Array, may_ask := true, group := "") -> void:
+	var how := StartCircle.Enter.NO
+	if at.is_finite() and vehicle.is_valid():
+		var v: Array = vehicle.call()
+		var p := Vector2(v[0].x, v[0].z)
+		if not starts.elsewhere(at, p, tag if group == "" else group):
+			how = starts.enter(at, p, absf(float(v[1])), bool(v[2]), str(start_blocker.call()) == "",
+					may_ask and not bool(order_holds_offers.call()))  # nobody asked for the card: an order on its way holds it
+	if how == StartCircle.Enter.BUTTON and (hud.pill_shown(pill) or hud.pill_free_for(pill)):
+		if not hud.pill_shown(pill):
+			hud.show_pill(str(words[0]), str(words[1]), pill)
+	elif hud.pill_shown(pill):
+		hud.hide_pill()
+	if how == StartCircle.Enter.GO or how == StartCircle.Enter.ASK:
+		_log("the circle: %s" % ("chosen, it starts" if how == StartCircle.Enter.GO else "driven into, it asks"))
+		enter_circle(at, how == StartCircle.Enter.GO)
+
+
+## The car is in the start circle at `at`: it begins (`go`: the player chose this start) or the offer card comes.
+func enter_circle(at: Vector2, go: bool) -> void:
+	intent = "meet"
+	if go:
+		start()
+		return
+	_asked_at = at
+	_offer()
+	if phase == Phase.OFFER and hud.has_method("brief_card"):
+		hud.brief_card()
+
+
+func _left_circle() -> bool:
+	var v: Array = vehicle.call()
+	return bool(v[2]) or Vector2(v[0].x, v[0].z).distance_to(_asked_at) > StartCircle.GONE
+
+
 ## Met in person (the quest map's start, story_quests.gd): no call, it starts. False unless idle.
 func meet() -> bool:
 	if phase != Phase.IDLE:
@@ -1079,7 +1231,8 @@ func start() -> void:
 		invitation = ""
 	_first_story_run = QuestBook.StoryArc.number(run_story) > 0 and not replay_run and (
 			wallet == null or QuestBook.StoryArc.next_id(wallet.intro, wallet.jobs) == run_story)
-	var hold_story := wallet != null and wallet.has_method("hold_save") and QuestBook.StoryArc.number(invitation) > 0
+	var hold_story := wallet != null and wallet.has_method("hold_save") \
+			and (QuestBook.StoryArc.number(invitation) > 0 or invitation in QuestBook.HELI_LINES)
 	if hold_story:
 		wallet.hold_save()
 	if not replay_run:
@@ -1231,6 +1384,22 @@ func close_card() -> void:
 
 ## A button on a card this activity showed (the HUD calls this on the card's owner only).
 func card_pressed(index: int) -> void:
+	if phase == Phase.OFFER and index == 0 and _asked_at.is_finite() and _left_circle():
+		withdraw()
+		return
+	if phase == Phase.RING and not poster.is_empty():
+		var taken := index < (poster["go"] as Array).size()
+		close_offer("accepted" if taken else "refused", choice_source())
+		if taken:
+			if intent == "":
+				intent = choice_source()
+			_start_ringing()
+			return
+		_hide_own_card()
+		_call_said("declined")
+		_refuse(false)
+		_end(call_cool)
+		return
 	if phase == Phase.RING or phase == Phase.OFFER:
 		close_offer("accepted" if index == 0 else "refused", choice_source())
 		if index == 0 and intent == "":
@@ -1278,9 +1447,16 @@ func status(title: String, count: String, distance: String, hint: Array, progres
 		if not facts.has("nav_source"):
 			facts["nav_source"] = nav_source()
 	var director := hud.get("messages") as MessagesScript
-	if director != null and not director.status_instruction_ok() and not facts.get("urgent", false):
+	if director != null and not facts.get("tip_row", false) and not facts.get("urgent", false) and not director.status_instruction_ok():
 		hint = ["", ""]
 	hud.show_status(title, count, distance, str(hint[0]), progress, colour if tint.a == 0.0 else tint, badge, icons, str(hint[1]), chase, facts)
+
+
+## Flight actions stay in the mission panel, beside the mission's name and current state.
+func flight_status(title: Array, state: String, distance: String, action: Array, progress := 0.0,
+		tint := Color.TRANSPARENT) -> void:
+	status(Language.pick(str(title[0]), str(title[1])), state, distance, action, progress, tint,
+			"", {}, false, {"tip_row": true, "flight": true, "abortable": takes_abort()})
 
 
 ## The registry identifies an activity by instance, since several can use the same venue.
@@ -1415,6 +1591,7 @@ func _call_said(choice: String) -> void:
 ## A run that ends tells the director after `_ended` (a call or an offer turned down does not).
 func _end(cool: float) -> void:
 	close_offer("displaced", "world")
+	_asked_at = Vector2.INF
 	before_accept = Callable()
 	intent = ""
 	_handoff_pending = ""
@@ -1631,6 +1808,12 @@ func close_shot(focus: Vector3) -> Vector4:
 	return Vector4(focus.x, focus.y, focus.z, 1.0)
 
 
+## A tap on the city while this activity runs (main.gd `_on_tap`): the ray it is and the landmark it meets (`info`,
+## map_builder.gd `landmark_info`; {} for none). True: it is the activity's own, and no landmark card comes up.
+func tapped(_origin: Vector3, _dir: Vector3, _info: Dictionary) -> bool:
+	return false
+
+
 ## What must not hide behind a house or a tree this frame: the vehicle at `pos`, or the people of a picture.
 func shows(pos: Vector3) -> Vector3:
 	return pos
@@ -1658,6 +1841,38 @@ func _ended() -> void:
 ## rescue line puts off its ringing call for a run that restarts the calls (`a.rescue_calls`).
 func other_started(_a: Node) -> void:
 	pass
+
+
+## The player asked for this one and is on the way to its start (a rival who waits in the ring): no run yet, but
+## taken all the same, so the city goes quiet as for a run and the ✕ lets it go (`let_go`).
+func awaits_player() -> bool:
+	return false
+
+
+## The player gave up the start this one waits at, or began something else.
+func let_go() -> void:
+	pass
+
+
+## The way to that start, while it waits (`awaits_player`): the QUESTS row of what is on, and the status line with the ✕
+## (main.gd `_show_target` gives the metres, the route's source and the goal).
+func out_pin() -> Dictionary:
+	return {}
+
+
+func out_status(_metres: int, _source: String, _goal: Vector3) -> void:
+	pass
+
+
+## The map's pin (main.gd `quest_pin`) went from `was` to `v` ({}: none).
+func pin_changed(_was: Dictionary, _v: Dictionary) -> void:
+	pass
+
+
+## True when this run is what a taken GŁODNO order leads to (jobs.gd: the counter's own run), so the
+## order is not cancelled as it starts (activities.gd `_started`).
+func keeps_pickup() -> bool:
+	return false
 
 
 ## Another activity's run has just ended (`a`, after its `_ended`).

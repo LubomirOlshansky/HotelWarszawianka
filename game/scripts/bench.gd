@@ -57,6 +57,11 @@ var _pre := 0
 var _last_post := 0
 var _phase := {"physics": 0.0, "process": 0.0, "draw": 0.0}
 var _measuring := false
+## Opt in for the moving diagnostic only. The ordinary card keeps just its sums.
+var profile := false
+var _samples := {}
+var _ticks := 0
+var _ticks_at := 0
 ## The same split summed for the performance overlay since it last read it (`take_live`).
 var _live := {"frames": 0, "ms": 0.0, "worst": 0.0, "physics": 0.0, "process": 0.0, "draw": 0.0}
 
@@ -110,6 +115,10 @@ func _record_post_draw(post: int) -> void:
 			_phase["physics"] += phys
 			_phase["process"] += proc
 			_phase["draw"] += draw
+			if profile:
+				_observe("physics_ms", phys)
+				_observe("process_ms", proc)
+				_observe("submit_ms", draw)
 		var frame := (post - _last_post) / 1000.0
 		last_ms = frame if _last_post > 0 and not _discard_draw_interval else 0.0
 		_discard_draw_interval = false
@@ -169,15 +178,41 @@ func start() -> void:
 	frames = PackedFloat32Array()
 	_sum = {}
 	_n = 0
-	_last_usec = Time.get_ticks_usec()
+	_resume_sampling()
 	_t0 = _last_usec
 	_pipelines0 = _pipelines()
 	_phase = {"physics": 0.0, "process": 0.0, "draw": 0.0}
+	_samples.clear()
+	_ticks = 0
+
+
+func _resume_sampling() -> void:
+	_last_usec = Time.get_ticks_usec()
+	_ticks_at = Engine.get_physics_frames()
 	_measuring = true
 	for k in systems:
 		var s: Array = systems[k]
 		if s[2] and is_instance_valid(s[0]):
 			s[0].set(s[1], 0)
+
+
+## The live drive scores moving intervals only. A parked car cannot earn
+## refreshes or play time. Resume on a fresh wall and physics boundary.
+const LIVE_CAP := 30
+const LIVE_SPEED := 2.0
+
+
+func sample_live(cap: int, speed: float) -> float:
+	if cap != LIVE_CAP:
+		return -1.0
+	if speed < LIVE_SPEED:
+		_measuring = false
+		return 0.0
+	if not _measuring:
+		_resume_sampling()
+		return 0.0
+	sample()
+	return frames[-1] * 0.001
 
 
 ## Call once a frame (at the start of main.gd's _process) while measuring.
@@ -186,6 +221,11 @@ func sample() -> void:
 	frames.append((now - _last_usec) / 1000.0)
 	_last_usec = now
 	_n += 1
+	if profile:
+		var ticks := Engine.get_physics_frames()
+		_observe("ticks", ticks - _ticks_at)
+		_ticks += ticks - _ticks_at
+		_ticks_at = ticks
 	_add("gpu", RenderingServer.viewport_get_measured_render_time_gpu(view_rid))
 	_add("render_cpu", RenderingServer.viewport_get_measured_render_time_cpu(view_rid)
 			+ RenderingServer.get_frame_setup_time_cpu())
@@ -217,6 +257,22 @@ func sample() -> void:
 
 func _add(key: String, v: float) -> void:
 	_sum[key] = _sum.get(key, 0.0) + v
+	if profile:
+		_observe(key, v)
+
+
+func _observe(key: String, v: float) -> void:
+	if not _samples.has(key):
+		_samples[key] = PackedFloat32Array()
+	_samples[key].append(v)
+
+
+static func distribution(values: PackedFloat32Array) -> Dictionary:
+	if values.is_empty():
+		return {}
+	var sorted := values.duplicate()
+	sorted.sort()
+	return {"median": sorted[(sorted.size() - 1) / 2], "p95": sorted[ceili(sorted.size() * 0.95) - 1], "max": sorted[-1]}
 
 
 func _avg(key: String) -> float:
@@ -296,6 +352,12 @@ func report(budget_ms := 1000.0 / 60.0) -> Dictionary:
 	for k in systems:
 		scripts += _avg("us:" + k) / 1000.0
 	r["scripts"] = scripts
+	if profile:
+		r["physics_ticks"] = _ticks
+		var samples := {"frame_ms": distribution(frames)}
+		for key: String in _samples:
+			samples[key] = distribution(_samples[key])
+		r["distribution"] = samples
 	return r
 
 
@@ -409,6 +471,8 @@ func wire(m: Node) -> void:
 		systems["crowds"] = [m.crowds, "spent_usec", true]  # loop MW-3
 	if m.life != null:
 		systems["city life"] = [m.life, "spent_usec", true]  # loop MW-4
+	if m.street_records != null:
+		systems["street records"] = [m.street_records, "spent_usec", true]
 	if m.buses != null:
 		systems["buses"] = [m.buses, "spent_usec", true]  # the night-buses loop
 	if m.crazy_drivers != null:

@@ -15,6 +15,7 @@ extends "res://scripts/place.gd"
 
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
+const Release := preload("res://scripts/release.gd")  # flags only in a debug run (check_dev_flags)
 
 const O := Vector2(-703.2, -225.0)
 const A := Vector2(0.32948, 0.94416)
@@ -97,8 +98,9 @@ func build() -> void:
 	_instruments(body)
 	_bikes()
 	_carpet()
-	_long_car(body)
-	_cradle()
+	if not _filmed():  # the reel's own car and cradle move
+		_long_car(body)
+		_cradle()
 	for p: Array in PEOPLE:
 		Props.add_person(_st, _xf(p[0], p[1], p[2]), Color(p[3]), Color(p[4]))
 	_dog(_xf(101.4, 59.2, 1.6))
@@ -189,6 +191,8 @@ func _plants(ring: PackedVector2Array, y: float) -> void:
 			var at := Vector2(u + _rng.randf_range(-0.35, 0.35), v + _rng.randf_range(-0.35, 0.35))
 			var drift := sin(u * 0.55) + cos(v * 0.7 + u * 0.2)
 			var pick: Array = PLANTS[posmod(floori(drift * 2.2) + _rng.randi_range(0, 2), PLANTS.size())]
+			if _filmed("_winter"):  # no sage in December: the clumps stand dry
+				pick = [Color("#8f7f5c").lerp(Color("#6b5a44"), (pick[0] as Color).b), pick[1], pick[2]]
 			var r: float = pick[1] * _rng.randf_range(0.85, 1.15)
 			var clear := Geometry2D.is_point_in_polygon(at, ring)
 			for i in ring.size():
@@ -282,18 +286,43 @@ func _bikes() -> void:
 func _carpet() -> void:
 	var side := Vector2(-HOTEL_OUT.y, HOTEL_OUT.x)
 	var yaw := atan2(-HOTEL_OUT.y, HOTEL_OUT.x)
-	for k in 5:
+	# One straight cloth from the porch's step (landmarks/powstancow.gd lays the runner inside) to the kerb, held over
+	# the highest bump under it: pieces at their own heights showed the pavement in the joints (2026-12-27).
+	# It ends short of the guest's long car; a filmed reel's car stops further out, so there it runs on to it.
+	var posts := 6 if _filmed() else 5
+	var from := HOTEL + side * -0.4 + HOTEL_OUT * 3.3
+	var to := HOTEL + side * -0.4 + HOTEL_OUT * (11.45 if _filmed() else 10.1)
+	var ya := _cloth_ground(from, side)
+	var yb := _cloth_ground(to, side)
+	var bump := 0.0
+	for k in 13:
+		var t := k / 12.0
+		bump = maxf(bump, _cloth_ground(from.lerp(to, t), side) - lerpf(ya, yb, t))
+	var a := Vector3(from.x, ya + bump, from.y)
+	var b := Vector3(to.x, yb + bump, to.y)
+	var along := (b - a).normalized()
+	var across := along.cross(Vector3.UP).normalized()
+	_xb(_st, Transform3D(Basis(along, across.cross(along), across), (a + b) * 0.5), Vector3(0, 0.05, 0), Vector3(a.distance_to(b), 0.06, 2.0), Color("#b3262b"))
+	for k in posts:
 		var p := HOTEL + side * -0.4 + HOTEL_OUT * (4.0 + 1.35 * k)
-		var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, map.ground_height(p.x, p.y), p.y))
-		_xb(_st, xf, Vector3(0, 0.05, 0), Vector3(1.35, 0.06, 2.0), Color("#b3262b"))
+		var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, _cloth_ground(p, side), p.y))
 		for s: float in [-1.0, 1.0]:
-			_xb(_st, xf, Vector3(0, 0.5, s * 1.3), Vector3(0.08, 1.0, 0.08), Color("#d8b04a"))
-			if k < 4:
-				_xb(_st, xf, Vector3(0.675, 0.86, s * 1.3), Vector3(1.35, 0.06, 0.05), Color("#8e1f25"))
+			_xb(_st, xf, Vector3(0, 0.5, s * 1.3), Vector3(0.1, 1.0, 0.1), Color("#d8b04a"))
+			if k < posts - 1:
+				_xb(_st, xf, Vector3(0.675, 0.86, s * 1.3), Vector3(1.3, 0.06, 0.05), Color("#8e1f25"))
 	for s: float in [-1.0, 1.0]:
 		var p := HOTEL + side * (-0.4 + s * 2.1) + HOTEL_OUT * 4.6
 		Props.add_person(_st, Transform3D(Basis(Vector3.UP, yaw - PI * 0.5), Vector3(p.x, map.ground_height(p.x, p.y), p.y)),
 				Color("#5b1f2a"), Color("#1f2024"))
+
+
+## The highest ground across the carpet at `p`: the drawn pavement lies over the measured ground here.
+func _cloth_ground(p: Vector2, side: Vector2) -> float:
+	var y: float = map.ground_height(p.x, p.y)
+	if map.has_method("_drawn_height"):
+		for w: float in [-0.95, 0.0, 0.95]:
+			y = maxf(y, map._drawn_height(p.x + side.x * w, p.y + side.y * w))
+	return y
 
 
 ## A black dog on a lead, trotting beside its owner.
@@ -361,6 +390,14 @@ func _long_car(body: StaticBody3D) -> void:
 			_xb(_st, xf, Vector3(x, 0.7, z), Vector3(0.14, 0.16, 0.34), Color("#f3ecd2") if x < 0.0 else Color("#a32222"))
 	_solid(body, xf, Vector3(6.9, 1.4, 1.9))
 	Props.add_person(_st, _xf(LONG_CAR.x + 2.6, LONG_CAR.y + 1.7, PI), Color("#23262d"), Color("#17191d"))
+
+
+## Whether a hotel reel is being filmed (still_reel.gd, `--reel=still,hotel_warszawa...`), or its version `which`.
+static func _filmed(which := "") -> bool:
+	for a in Release.game_args():
+		if a.begins_with("--reel=still,hotel_warszawa" + which):
+			return true
+	return false
 
 
 ## The window cleaners' cradle on the tower's front, hung under the great cornice, two

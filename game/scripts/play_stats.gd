@@ -37,6 +37,7 @@ const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Thermal := preload("res://scripts/thermal.gd")
 const DriveControls := preload("res://scripts/drive_controls.gd")
 const LaunchMark := preload("res://scripts/launch_mark.gd")
+const Launch := preload("res://scripts/launch_record.gd")
 const ExitReason := preload("res://scripts/exit_reason.gd")
 
 ## The project's token and host, written on the Mac (gitignored; data/*.json goes into the export).
@@ -58,18 +59,6 @@ const HITCH_MS := 100.0
 
 enum Mode { OFF, LOG, SEND }
 
-## Shared by the game scenes of one process (New Game reloads main.gd). No scene references.
-class Launch:
-	var ordinal := 0
-	var run := 0
-	var stretch := 0
-	var stage := -1
-	var controlled := false
-	var input_pending := false
-	var foreground_ms := 0
-	var first_move_ms := -1
-	var moving_s := 0
-
 const STAGES := ["boot_ready", "title_ready", "title_dismissed", "opening_ended"]
 const SCHEMA := 2
 const CLOCK := {"schema": TYPE_INT, "launch": TYPE_INT, "stretch": TYPE_INT, "foreground_ms": TYPE_INT}
@@ -80,11 +69,12 @@ const DRIVE := {"first_move_ms": TYPE_INT, "moving_s": TYPE_INT, "pin": TYPE_BOO
 ## `handling` the car feel (settings.gd), `first_turn_s` the play second of the launch's first real
 ## turn (-1: none yet). The zoom (F 2026-12-23: "do they bring it closer still, or not?"): `zoom_N_s` the
 ## seconds the car moved with the view N m tall (follow_camera.gd VIEWS, check_stats keeps them the same;
-## no heli, boat, bike or street view), `zoom_moves` the times the player changed it, `zoom_wants` the
-## times they asked for closer with no closer step left.
+## player-owned overhead only), `zoom_moves` the times the player changed it, `zoom_wants` the
+## times they asked for closer with no closer step left. `camera_*_s` counts moving car seconds.
 const DRIVING := {"crashes": TYPE_INT, "tows": TYPE_INT, "steer": TYPE_STRING, "handling": TYPE_INT, "first_turn_s": TYPE_INT, "first_m": TYPE_INT,
 		"zoom_15_s": TYPE_INT, "zoom_20_s": TYPE_INT, "zoom_28_s": TYPE_INT, "zoom_35_s": TYPE_INT, "zoom_40_s": TYPE_INT, "zoom_50_s": TYPE_INT, "zoom_65_s": TYPE_INT, "zoom_80_s": TYPE_INT, 
-		"zoom_moves": TYPE_INT, "zoom_wants": TYPE_INT}
+		"zoom_moves": TYPE_INT, "zoom_wants": TYPE_INT,
+		"camera_high_s": TYPE_INT, "camera_cabin_s": TYPE_INT, "camera_borrowed_s": TYPE_INT}
 ## A knock that takes this much speed (m/s, 18 km/h) is a crash; one crash per CRASH_GAP s of scraping.
 const CRASH_MS := 5.0
 const CRASH_GAP := 2.0
@@ -145,6 +135,7 @@ const EVENTS := {
 			"crashes": TYPE_INT, "tows": TYPE_INT, "steer": TYPE_STRING, "handling": TYPE_INT, "first_turn_s": TYPE_INT, "first_m": TYPE_INT,
 			"zoom_15_s": TYPE_INT, "zoom_20_s": TYPE_INT, "zoom_28_s": TYPE_INT, "zoom_35_s": TYPE_INT, "zoom_40_s": TYPE_INT, "zoom_50_s": TYPE_INT, "zoom_65_s": TYPE_INT, "zoom_80_s": TYPE_INT, 
 			"zoom_moves": TYPE_INT, "zoom_wants": TYPE_INT,
+			"camera_high_s": TYPE_INT, "camera_cabin_s": TYPE_INT, "camera_borrowed_s": TYPE_INT,
 			"exit": TYPE_STRING},
 	## A wait for the streamer's worker that held the main thread STUCK_MS or more and then ended
 	## (`why` quit or jump, the worker's `sector`, `seconds` the whole wait).
@@ -155,10 +146,11 @@ const EVENTS := {
 	"fps_sample": {"avg_fps": TYPE_FLOAT, "low_fps": TYPE_FLOAT, "draw_calls": TYPE_INT, "frame_cap": TYPE_INT,
 			"minute": TYPE_INT, "quality": TYPE_STRING, "scale": TYPE_INT, "flying": TYPE_BOOL, "choice": TYPE_STRING,
 			"t_play_s": TYPE_INT, "cpu_ms": TYPE_FLOAT, "governor": TYPE_STRING, "tris": TYPE_INT,
+			"camera": TYPE_STRING, "camera_source": TYPE_STRING, "lens_lean": TYPE_BOOL,
 			"worst_ms": TYPE_INT, "hitches": TYPE_INT, "heat": TYPE_INT, "vehicle": TYPE_STRING, "activity": TYPE_STRING,
 			"district": TYPE_STRING, "sector": TYPE_STRING, "venue": TYPE_STRING},
 	## Quality audit 2026-12-04 (the 200-player test): what each launch plays on, not only what was
-	## changed (`setting`). `angle` the camera's degrees (90 top-down), `zoom` the view's metres, `choice` auto or the level the
+	## changed (`setting`). `angle` and `zoom` are the stored overhead values (90 for the saved top view), `choice` auto or the level the
 	## player picked, `quality` the level drawn, `camera` the view (camera rework 2026-12-05: CAMERAS), `auto_drop` Auto's saved steps down (quality_keep.gd).
 	"settings_now": {"angle": TYPE_INT, "zoom": TYPE_INT, "camera": TYPE_STRING, "choice": TYPE_STRING, "quality": TYPE_STRING, "auto_drop": TYPE_INT, "auto_rise": TYPE_INT,
 			"fps": TYPE_INT, "controls": TYPE_STRING, "pads": TYPE_INT, "handling": TYPE_INT, "grade": TYPE_INT,
@@ -183,7 +175,10 @@ const EVENTS := {
 	## `how` started (a run began) or left (the app went away on the way; only legs of 10 s or more),
 	## `seconds` of play on the way, `km` driven by car, `fly_s` seconds spent in the heli.
 	"leg_end": {"from": TYPE_STRING, "to": TYPE_STRING, "how": TYPE_STRING, "seconds": TYPE_INT, "km": TYPE_FLOAT,
-			"fly_s": TYPE_INT, "t_play_s": TYPE_INT},
+			"fly_s": TYPE_INT, "t_play_s": TYPE_INT, "eligible_s": TYPE_FLOAT, "candidate_n": TYPE_INT,
+			"shown_n": TYPE_INT, "completed_n": TYPE_INT, "repeat_n": TYPE_INT, "suppressed_n": TYPE_INT,
+			"max_gap_s": TYPE_FLOAT, "raw_max_gap_s": TYPE_FLOAT, "variant": TYPE_STRING},
+	"street_result": {"kind": TYPE_STRING, "pb": TYPE_BOOL, "repeat": TYPE_BOOL, "band": TYPE_STRING, "shown": TYPE_BOOL},
 	"chase_end": {"how": TYPE_STRING, "level": TYPE_INT, "seconds": TYPE_INT, "why": TYPE_STRING, "t_play_s": TYPE_INT},
 	## The story funnel (plan v3 H, fix-plan v2 PR 2; median session 1.8 min): every answer to a
 	## ringing call (`id` the questline it invites to, or the activity's tag for a plain job; `choice`
@@ -201,6 +196,8 @@ const EVENTS := {
 	"chapter_skipped": {"id": TYPE_STRING, "successor": TYPE_STRING, "cleared": TYPE_INT},
 	"discover": {"kind": TYPE_STRING, "id": TYPE_STRING, "t_play_s": TYPE_INT},
 	"garage": {"mode": TYPE_STRING, "action": TYPE_STRING, "id": TYPE_STRING, "price": TYPE_INT},
+	## The player set off the trick of the load on the roof (roof_tricks.gd): `id` the load.
+	"roof_trick": {"id": TYPE_STRING, "t_play_s": TYPE_INT},
 	## Build 20 T5 (A4): the heli's outings. `heli_takeoff` where it went up (`district`, the
 	## `activity` running, "" for free flight); `heli_landed` where it came down (`district`, `spot`
 	## roof or ground) and the flight's `seconds`; `heli_end` a flight that ended any other way
@@ -210,7 +207,7 @@ const EVENTS := {
 	"heli_landed": {"t_play_s": TYPE_INT, "district": TYPE_STRING, "spot": TYPE_STRING, "seconds": TYPE_INT},
 	"heli_end": {"how": TYPE_STRING, "district": TYPE_STRING, "seconds": TYPE_INT, "t_play_s": TYPE_INT},
 	"radio": {"station": TYPE_STRING},
-	"setting": {"key": TYPE_STRING, "value": TYPE_STRING},
+	"setting": {"key": TYPE_STRING, "value": TYPE_STRING, "camera": TYPE_STRING, "source": TYPE_STRING, "view_s": TYPE_INT},
 	"save_problem": {"kind": TYPE_STRING},
 }
 ## The settings whose changes are counted (`setting`): the choices, never a slider's every step.
@@ -268,6 +265,8 @@ var is_flying: Callable = func() -> bool: return false
 var quality_now: Callable = func() -> String: return ""
 var image_scale: Callable = func() -> int: return 0
 var frame_cap: Callable = func() -> int: return Engine.max_fps
+## The picture main actually placed: [camera slug, owner slug, lean street shaders].
+var camera_now: Callable = func() -> Array: return ["classic", "player", false]
 ## main.gd's Settings (`watch`), for the launch's snapshot (`settings_now`) and Auto vs the player's pick.
 var settings: Object
 ## The frame governor (governor.gd, main.gd's), for fps_sample's cpu_ms and levels; null in a check.
@@ -308,9 +307,10 @@ var _worst: Array[int] = []
 var _hitch: Array[int] = []
 var _sec_worst := 0.0
 var _sec_hitch := 0
-## The state the fps window was taken in (level, flying): a change starts a new window, so one
-## sample never mixes two levels or car and heli (hunt B-07).
-var _fps_state := ""
+## The quality, flight state and effective camera of the current FPS window.
+var _fps_state: Array = []
+var _fps_camera_cut := false
+var _view_seconds := 0
 ## Why the next level change happens (quality_keep.gd, main.gd set it just before; "" = the player).
 var change_why := ""
 ## The heli's flight: when it went up (play seconds, -1 on the ground) and whether it landed.
@@ -337,6 +337,9 @@ var _zoom_s: Array[int] = []
 var _zoom_moves := 0
 var _zoom_wants := 0
 var _zoom_at := -INF
+var _camera_high_s := 0
+var _camera_cabin_s := 0
+var _camera_borrowed_s := 0
 var _headings := PackedFloat32Array()
 var _heading_m := PackedFloat32Array()
 ## A session found unfinished at launch (`_recover`): the next `begin` says so.
@@ -358,6 +361,10 @@ var _leg_from := "start"
 var _leg_s := 0.0
 var _leg_m := 0.0
 var _leg_fly := 0.0
+var _road_variant := "off"
+var _exposure := {}
+var _eligible_gap := 0.0
+var _raw_gap := 0.0
 
 
 func _init(launch := Launch.new()) -> void:
@@ -461,6 +468,12 @@ static func platform_for(os_name: String, model: String, adapter := "") -> Strin
 ## The white list applied (pure): {} with "event" missing when the event is not on it.
 static func clean(event: String, props: Dictionary) -> Dictionary:
 	if not EVENTS.has(event):
+		return {}
+	if event == "street_result":
+		var bands := {"radar": ["slow", "mid", "fast"], "street": ["short", "medium", "long"]}
+		if props.get("band") not in bands.get(props.get("kind"), []):
+			return {}
+	if event == "leg_end" and props.has("variant") and props.variant not in ["off", "roads", "roads_radio", "slice1"]:
 		return {}
 	if event == "offer_decision" and props.get("decision") not in ["shown", "accepted", "refused", "expired", "displaced", "blocked"]:
 		return {}
@@ -650,6 +663,11 @@ func watch(ctx: Dictionary) -> void:
 	if car != null and car.has_signal("towed"):
 		car.towed.connect(func() -> void: _tows += 1)
 	_pinned = ctx.get("pinned", Callable())
+	var roads: Object = ctx.get("street_records")
+	if roads != null:
+		_road_variant = "roads"
+		roads.exposure.connect(_road_exposure)
+		roads.measuring = func() -> bool: return mode != Mode.OFF and _begun and not _ended and _leg_open
 	var stories: Object = ctx.get("stories")
 	if stories != null:
 		stories.track = track
@@ -680,6 +698,8 @@ func watch(ctx: Dictionary) -> void:
 	governor = ctx.get("governor")
 	if ctx.get("is_flying") is Callable:
 		is_flying = ctx["is_flying"]
+	if ctx.get("camera_now") is Callable:
+		camera_now = ctx["camera_now"]
 	if ctx.get("look") is Callable:  # main.gd: [the level's name, the image's scale, the frame cap]
 		var look: Callable = ctx["look"]
 		quality_now = func() -> String: return str(look.call()[0])
@@ -743,6 +763,9 @@ func watch(ctx: Dictionary) -> void:
 			track("garage", {"mode": place, "action": "visit" if place == "garage" else "open", "price": 0}))
 		garage.shop_action.connect(func(action: String, id: String, price: int) -> void:
 			track("garage", {"mode": garage.mode, "action": action, "id": id, "price": price}))
+	var roof_tricks: Object = ctx.get("roof_tricks")
+	if roof_tricks != null:
+		roof_tricks.tricked.connect(func(id: String) -> void: track("roof_trick", {"id": id, "t_play_s": _play}))
 	var heli: Object = ctx.get("heli")
 	if heli != null:
 		_heli = heli as Node3D
@@ -890,6 +913,12 @@ func begin(resumed := false, opening := false) -> void:
 	_zoom_s.assign(FollowCamera.VIEWS.map(func(_v: float) -> int: return 0))
 	_zoom_moves = 0
 	_zoom_wants = 0
+	_view_seconds = 0
+	_camera_high_s = 0
+	_camera_cabin_s = 0
+	_camera_borrowed_s = 0
+	_fps_state.clear()
+	_fps_camera_cut = false
 	_headings.clear()
 	_heading_m.clear()
 	_last_pos = Vector3.INF
@@ -1106,7 +1135,8 @@ func _context(event: String) -> Dictionary:
 	if event == "session_end":
 		fields.merge({"crashes": _crashes, "tows": _tows, "steer": steer_name(), "first_turn_s": _first_turn_s,
 				"handling": int(settings.handling) if settings != null and "handling" in settings else 0,
-				"zoom_moves": _zoom_moves, "zoom_wants": _zoom_wants})
+				"zoom_moves": _zoom_moves, "zoom_wants": _zoom_wants, "camera_high_s": _camera_high_s,
+				"camera_cabin_s": _camera_cabin_s, "camera_borrowed_s": _camera_borrowed_s})
 		# The player left during the first delivery: how far the customer still was (absent otherwise).
 		var first_jobs: Variant = _first10.get("jobs") if is_instance_valid(_first10) else null
 		var left := int(first_jobs.first_left()) if is_instance_valid(first_jobs) and first_jobs.has_method("first_left") else -1
@@ -1118,6 +1148,9 @@ func _context(event: String) -> Dictionary:
 
 
 func _on_zoomed(from: float, to: float, steps: int) -> void:
+	var picture: Array = camera_now.call()
+	if picture[1] != "player" or picture[0] not in ["classic", "rising"]:
+		return
 	if not is_equal_approx(from, to):
 		_zoom_moves += 1
 	elif steps < 0 and _play - _zoom_at >= WANT_GAP:
@@ -1125,16 +1158,19 @@ func _on_zoomed(from: float, to: float, steps: int) -> void:
 	_zoom_at = _play
 
 
-## A second the car moved: it counts for the zoom step in use, only where that zoom is what is seen.
-func _zoom_second() -> void:
-	if settings == null or not "camera_view" in settings:
+## Attribute a moving car second to the camera that owned the picture.
+func _camera_second(picture: Array) -> void:
+	if picture[1] != "player":
+		_camera_borrowed_s += 1
 		return
-	if not int(settings.camera_view) in [FollowCamera.VIEW_NORMAL, FollowCamera.VIEW_RISING] \
-			or str(car.get("model")) == "bike" or (_boats != null and bool(_boats.call("boating"))):
-		return
-	var k := FollowCamera.VIEWS.find(FollowCamera.view_step(float(settings.view), 0))
-	if k >= 0 and k < _zoom_s.size():
-		_zoom_s[k] += 1
+	match picture[0]:
+		"high": _camera_high_s += 1
+		"cabin": _camera_cabin_s += 1
+		"classic", "rising":
+			if settings != null:
+				var k := FollowCamera.VIEWS.find(FollowCamera.view_step(float(settings.view), 0))
+				if k >= 0 and k < _zoom_s.size():
+					_zoom_s[k] += 1
 
 
 func _on_bumped(_collider: Object, lost: float) -> void:
@@ -1416,6 +1452,38 @@ func _leg_reset(from: String) -> void:
 	_leg_s = 0.0
 	_leg_m = 0.0
 	_leg_fly = 0.0
+	_exposure = {"eligible_s": 0.0, "candidate_n": 0, "shown_n": 0, "completed_n": 0, "repeat_n": 0,
+			"suppressed_n": 0, "max_gap_s": 0.0, "raw_max_gap_s": 0.0, "variant": _road_variant}
+	_eligible_gap = 0.0
+	_raw_gap = 0.0
+
+
+func _road_exposure(stage: String, row: Dictionary) -> void:
+	if mode == Mode.OFF or not _begun or _ended or not _leg_open:
+		return
+	match stage:
+		"moving":
+			if row.eligible:
+				_exposure.eligible_s += row.dt
+				_eligible_gap += row.dt
+		"shown":
+			_exposure.shown_n += 1
+			_close_exposure_gaps()
+		"completed":
+			_exposure.completed_n += 1
+			_exposure.repeat_n += int(row.repeat)
+			track("street_result", row)
+		"candidate":
+			_exposure.candidate_n += 1
+		"suppressed":
+			_exposure.suppressed_n += 1
+
+
+func _close_exposure_gaps() -> void:
+	_exposure.max_gap_s = maxf(_exposure.max_gap_s, _eligible_gap)
+	_exposure.raw_max_gap_s = maxf(_exposure.raw_max_gap_s, _raw_gap)
+	_eligible_gap = 0.0
+	_raw_gap = 0.0
 
 
 ## The open leg ends: `leg_end` when it was `min_s` seconds or more, then nothing is open.
@@ -1425,8 +1493,11 @@ func _leg_close(how: String, to: String, min_s: float) -> void:
 	_leg_open = false
 	if _leg_s < min_s:
 		return
-	track("leg_end", {"from": _leg_from, "to": to, "how": how, "seconds": int(_leg_s), "km": _leg_m / 1000.0,
-			"fly_s": int(_leg_fly), "t_play_s": _play})
+	_close_exposure_gaps()
+	var props := {"from": _leg_from, "to": to, "how": how, "seconds": int(_leg_s), "km": _leg_m / 1000.0,
+			"fly_s": int(_leg_fly), "t_play_s": _play}
+	props.merge(_exposure)
+	track("leg_end", props)
 
 
 ## activity.gd's Result as the stats' word: 0 none, 1 silver, 2 gold.
@@ -1457,9 +1528,21 @@ func _chapters_done() -> int:
 var _setting_was: Dictionary = {}
 
 
+## One event per intentional public selection, including a retarget while
+## moving. A DEV view, a loan or restoring defaults is not a selection.
+func choose_view(view: int, source: String) -> void:
+	var row := FollowCamera.CAMERA_CHOICES.find(view)
+	if row < 0 or source not in ["hud", "settings"]:
+		return
+	track("setting", {"key": "angle", "value": str(row), "camera": camera_name(view),
+			"source": source, "view_s": _view_seconds})
+	_view_seconds = 0
+	camera_cut()
+
+
 func _on_setting(key: String, value: Variant) -> void:
-	if key == "stats":
-		return  # set_enabled answers it
+	if key in ["stats", "angle"]:
+		return  # set_enabled and choose_view answer these
 	if key in SETTING_KEYS:
 		var v := str(value)
 		if _setting_was.get(key, null) == v:
@@ -1486,10 +1569,19 @@ func governor_name() -> String:
 	return "g%d_c%d%s" % [int(governor.get("gpu")), int(governor.get("cpu")), "_held" if bool(governor.get("held")) else ""]
 
 
+## A camera can change and return between two one-second samples. Discard that partial second.
+func camera_cut() -> void:
+	_fps_camera_cut = true
+
+
 func _process(dt: float) -> void:
 	if not _begun or _ended:
 		return
 	_play += dt
+	if _leg_open and _foreground_start >= 0 and car != null and "vel" in car and not is_flying.call() and not car.get("in_water"):
+		var v: Vector3 = car.vel
+		if Vector2(v.x, v.z).length_squared() > pow(3.0 / 3.6, 2.0):
+			_raw_gap += dt
 	_tick += dt
 	var ms := dt * 1000.0
 	_sec_worst = maxf(_sec_worst, ms)
@@ -1509,6 +1601,9 @@ func _process(dt: float) -> void:
 ## Once a second: the distance, the time in the air, the frame-rate sample.
 func _second() -> void:
 	var flying: bool = is_flying.call()
+	var picture: Array = camera_now.call()
+	if not _fps_camera_cut and picture[1] == "player" and picture[0] in ["classic", "rising", "high", "cabin"]:
+		_view_seconds += 1
 	_heli_second(flying)
 	if _leg_open:
 		_leg_s += TICK
@@ -1526,8 +1621,8 @@ func _second() -> void:
 				if _leg_open:
 					_leg_m += d
 			_turn_second(car.global_rotation.y, d)
-			if d >= MOVING_M and d < JUMP:
-				_zoom_second()
+			if d >= MOVING_M and d < JUMP and not _fps_camera_cut:
+				_camera_second(picture)
 		# Start the first movement sample at control, even if the last km sample was mid-flight.
 		if _control_pos != Vector3.INF:
 			d = Vector2(p.x - _control_pos.x, p.z - _control_pos.z).length()
@@ -1557,14 +1652,19 @@ func _second() -> void:
 		track("still_playing", {"minute": PLAYING_AT[_playing_sent], "t_play_s": _play})
 		_playing_sent += 1
 	if _fps_sent >= FPS_AT.size():
+		_fps_camera_cut = false
 		return
-	# Hunt B-07: a new level or vehicle starts a new window (the sample is taken a little later).
-	var state := "%s_%s" % [q, flying]
-	if state != _fps_state:
+	# A change of quality, vehicle or camera starts a new window.
+	var state := [q, flying, picture[0], picture[1], picture[2], image_scale.call(), frame_cap.call(),
+			get_viewport().get_visible_rect().size if is_inside_tree() else Vector2.ZERO]
+	if state != _fps_state or _fps_camera_cut:
 		_fps_state = state
 		_fps.clear()
 		_worst.clear()
 		_hitch.clear()
+		if _fps_camera_cut:
+			_fps_camera_cut = false
+			return
 	_fps.append(Engine.get_frames_per_second())
 	_worst.append(worst)
 	_hitch.append(hitches)
@@ -1581,6 +1681,7 @@ func _second() -> void:
 				"draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 				"frame_cap": int(frame_cap.call()), "minute": int(_play / 60.0), "quality": str(quality_now.call()),
 				"scale": int(image_scale.call()), "flying": flying, "choice": choice_name(), "t_play_s": _play,
+				"camera": picture[0], "camera_source": picture[1], "lens_lean": picture[2],
 				"cpu_ms": float(governor.get("cpu_ms")) if governor != null else 0.0, "governor": governor_name(),
 				"tris": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 				"worst_ms": _worst.max(), "hitches": _hitch.reduce(func(a: int, b: int) -> int: return a + b, 0),

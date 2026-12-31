@@ -21,8 +21,8 @@ extends RefCounted
 ##   car does).
 ## - Dead zone: the centre follows a window DEAD_ZONE of the view wide (on screen), so wiggles
 ##   inside it don't move the view (FOCUS_RATE then smooths it, as in loop 2a).
-## - Speed zoom: the rising chase widens by the sight rule (the fixed view keeps its size, `widens`;
-##   the boats and the benches widen by SPEED_ZOOM at top speed), out at ZOOM_OUT_RATE and back in
+## - Speed zoom: the rising chase widens by the sight rule, the fixed view a little and only when fast
+##   (`pull_back`; the boats and the benches widen by SPEED_ZOOM at top speed, `widens`), out at ZOOM_OUT_RATE and back in
 ##   more slowly (ZOOM_IN_RATE), so braking doesn't snap the view in; the zoom's own changes (−,
 ##   +, a pinch) follow at ZOOM_OUT_RATE both ways. The shadow's sphere doesn't change with the
 ##   speed zoom (main.gd _camera_far).
@@ -53,6 +53,8 @@ const OLD_START_VIEW := 40.0
 ## more than the car (the boat race's rings) counts from this at the closest: the steps under it are
 ## for driving.
 const SHARED_LEAST := 35.0
+## Minimum distance to the orthographic follow camera, in metres.
+const CAMERA_DISTANCE := 500.0
 ## The helicopter's own zoom (build 20 plan, F's B20-13 with Astra's warning): it was the car's zoom
 ## × 1.79, so a 40 m start would have flown a 71 m view and shown even less city from the air. Now
 ## it starts at HELI_START (65 m × 1.79: what a new player flew before build 20) and the zoom
@@ -72,6 +74,8 @@ const HELI_LEAD := 0.3
 ## less of the street ahead (ground depth = view height / sin angle) and more of the roofs.
 const PITCHES: Array[float] = [30.0, 40.0, 50.0]
 const DEFAULT_PITCH := 30.0
+## Starting diagonal of the overhead view, also the reference for street dressing and shots.
+const DEFAULT_YAW := 45.0
 ## DEV → "Kąt kamery (test)" (F 2026-12-03: "a slider from almost 0 degrees to the top view, to try
 ## the options"): the angles the DEV slider offers; one more step past the last is the top-down
 ## view. Saved in settings.gd `pitch` like Obraz's three (an angle Obraz lacks lights none there).
@@ -138,10 +142,21 @@ const CROWN_CEIL := 88.0
 const PINCH_STEP := 1.2
 ## The view widens by this share at top speed, only where `widens` is on.
 const SPEED_ZOOM := 0.25
-## Whether the fixed view widens with speed. Off since F 2026-12-23 ("turn the camera's pulling away off
-## by default"): the car keeps its size on screen, and only Wznosząca pulls back. main.gd turns it on for
-## the boats (their race is framed with it) and the benches (their numbers stay comparable).
+## Whether the fixed view widens by SPEED_ZOOM, in step with the speed from a standstill. Off for the car
+## since F 2026-12-23 ("turn the camera's pulling away off by default"). main.gd turns it on for the boats
+## (their race is framed with it) and the benches (their numbers stay comparable).
 var widens := false
+## The fixed view's own, small pull-back (F 2026-12-27, after a day without any: "at high speed the camera
+## should still move away a little, by default"): nothing up to PULL_FROM km/h, so town driving keeps the
+## car's size, then easing to PULL_SHARE of the player's zoom at PULL_TO, just under the stock car's 108;
+## faster cars and the nitro get no more. The camera's angle never changes. It counts from the felt speed,
+## so a dab of the brake hardly moves it. The 28 m start goes to 33 m flat out.
+const PULL_SHARE := 0.18
+const PULL_FROM := 60.0
+const PULL_TO := 105.0
+## Whether the pull-back is on this frame (`start_from`): the plain drive, not a bike, a boat, a picture an
+## activity frames, or a bench.
+var pulls := false
 ## The top-down camera (F 2026-11-17, main.gd `top_down`): the view widens by this share at top
 ## speed instead, the classic overhead feel of the city pulling away as the car speeds up. Straight
 ## down the view shows `size` m of ground front to back (the 30° view shows twice that), so even
@@ -162,12 +177,14 @@ const VIEW_AERIAL := 2
 const VIEW_RISING := 3
 const VIEW_TOP_FOLLOW := 4
 ## DEV → "Widok z ulicy (test)" (F 2026-12-22): the low chase behind the car and the driver's own view,
-## perspective lenses that eye_view.gd puts on after this camera's step (which goes on as VIEW_NORMAL).
+## perspective lenses that eye_view.gd puts on after this camera's step (the saved overhead view keeps tracking the car).
 const VIEW_CHASE := 5
 const VIEW_CABIN := 6
 ## The same row's third choice (F 2026-12-23, after the game #DRIVE): high behind the car, looking down
 ## the road, the car large in the lower middle.
 const VIEW_HIGH := 7
+## The public Camera row, in the order recorded by the `angle` setting event.
+const CAMERA_CHOICES := [VIEW_NORMAL, VIEW_RISING, VIEW_HIGH, VIEW_CABIN]
 ## RISE_LOW 30 (F 2026-12-10: "standing we had 30, why 35?"): the classic angle at a crawl; was 35.
 const RISE_LOW := 30.0
 const RISE_HIGH := 50.0
@@ -265,6 +282,7 @@ var _extra := 0.0
 var heli_view := HELI_START
 ## The camera view (VIEW_*), set by main.gd through `set_mode`.
 var mode := VIEW_NORMAL
+var _overhead := VIEW_NORMAL
 ## The rising chase's felt speed (km/h) and angle now (degrees over the ground).
 var felt := 0.0
 var rise := RISE_LOW
@@ -276,17 +294,28 @@ static func translate_view(cam: Camera3D, offset: Vector2) -> void:
 
 
 ## main.gd's camera view changed (Settings, DEV, the bench): keeps the mode and answers whether it
-## is the north-up top-down view (main.gd `top_down`). The rise starts from the bottom.
-func set_mode(view: int) -> bool:
+## is the north-up top-down view (main.gd `top_down`). A new mode starts without the old turn rate.
+func set_mode(view: int, overhead := VIEW_NORMAL) -> bool:
+	if view != mode:
+		stop_turning()
 	mode = view
-	felt = 0.0
-	rise = RISE_LOW
+	# Keep the underlying overhead pose running through either street view.
+	# Resetting its pitch on a tap would jump on frame one at speed.
+	var next := above(overhead) if view in [VIEW_CABIN, VIEW_HIGH] else view
+	if next != _overhead:
+		felt = 0.0
+		rise = RISE_LOW
+	_overhead = next
 	return view == VIEW_TOP_DOWN
+
+
+func overhead_view() -> int:
+	return VIEW_NORMAL if _overhead == VIEW_CHASE else _overhead
 
 
 ## Whether the speed zoom follows the sight rule (the rising chase and DEV's top that follows).
 func sighted() -> bool:
-	return mode == VIEW_RISING or mode == VIEW_TOP_FOLLOW
+	return _overhead == VIEW_RISING or mode == VIEW_TOP_FOLLOW
 
 
 ## Whether the view is one of eye_view.gd's street-level ones.
@@ -297,7 +326,7 @@ func eyed() -> bool:
 ## The camera's pitch this frame (main.gd's sign: minus degrees over the ground): the rising
 ## chase's angle, DEV's top that follows, or `classic` (the player's Obraz/DEV angle).
 func pitch_now(classic: float) -> float:
-	if mode == VIEW_RISING:
+	if _overhead == VIEW_RISING:
 		return -rise
 	if mode == VIEW_TOP_FOLLOW:
 		return -TOP_FOLLOW_PITCH
@@ -305,9 +334,11 @@ func pitch_now(classic: float) -> float:
 
 
 ## The size (m) this frame's car view counts from: the player's zoom `size`, at least SHARED_LEAST when it is
-## `shared` with the bike, a boat or a close shot; `wide` says whether the fixed view widens with speed.
+## `shared` with the bike, a boat or a close shot; `wide` says whether the fixed view widens by SPEED_ZOOM.
+## A plain drive (neither) has the small pull-back instead.
 func start_from(size: float, shared: bool, wide: bool) -> float:
 	widens = wide
+	pulls = not shared and not wide
 	return maxf(size, SHARED_LEAST) if shared else size
 
 
@@ -337,21 +368,33 @@ static func sight_size(kmh: float, pitch: float) -> float:
 
 ## The speed zoom (metres more than `view`, the player's zoom) for a car going `speed` m/s with a
 ## top speed of `top`; steps the rising chase's angle too. The top-down view widens by its share of the
-## top speed (TOP_DOWN_ZOOM), the fixed view only where `widens` is on (SPEED_ZOOM).
+## top speed (TOP_DOWN_ZOOM), the fixed view by its small pull-back or, where `widens` is on, SPEED_ZOOM.
 func speed_zoom(view: float, speed: float, top: float, top_down: bool, dt: float) -> float:
 	var kmh := absf(speed) * 3.6
 	felt = lerpf(felt, kmh, 1.0 - exp(-dt / (SPEED_TAU_UP if kmh > felt else SPEED_TAU_DOWN)))
 	var want := rise_target(felt)
 	rise = clampf(want, rise - SETTLE_RATE * dt, rise + RISE_RATE * dt)
 	if sighted() and not top_down:
-		var pitch := rise if mode == VIEW_RISING else TOP_FOLLOW_PITCH
+		var pitch := rise if _overhead == VIEW_RISING else TOP_FOLLOW_PITCH
 		return clampf(sight_size(kmh, pitch) - view, 0.0, sight_cap(view, kmh))
-	return view * (TOP_DOWN_ZOOM if top_down else _share()) * clampf(speed / top, 0.0, 1.0)
+	if not top_down and not widens:
+		return view * pull_back(felt) if _pulling() else 0.0
+	return view * (TOP_DOWN_ZOOM if top_down else SPEED_ZOOM) * clampf(speed / top, 0.0, 1.0)
 
 
-## The fixed view's share of the speed zoom now.
+## The share of the player's zoom the fixed view pulls back by at a felt speed (km/h).
+static func pull_back(kmh: float) -> float:
+	return PULL_SHARE * smoothstep(PULL_FROM, PULL_TO, kmh)
+
+
+## Only the game's own view pulls back: the aerial one is wide already, the street-level ones have a lens.
+func _pulling() -> bool:
+	return pulls and (mode == VIEW_NORMAL or switching and _overhead == VIEW_NORMAL)
+
+
+## The most the fixed view's speed zoom adds, a share of the player's zoom.
 func _share() -> float:
-	return SPEED_ZOOM if widens else 0.0
+	return SPEED_ZOOM if widens else PULL_SHARE if _pulling() else 0.0
 
 
 ## The most the sight rule's speed zoom adds to a `view` m tall at `kmh` (SIGHT_CAP of it, growing to
@@ -364,7 +407,7 @@ static func sight_cap(view: float, kmh := 0.0) -> float:
 ## starts again from the air's, so a landing settles the view back down by SETTLE_RATE.
 func fly_step(dt: float) -> void:
 	felt = 0.0
-	if mode == VIEW_RISING:
+	if _overhead == VIEW_RISING:
 		rise = move_toward(rise, RISE_FLY, RISE_RATE * dt)
 
 
@@ -386,19 +429,19 @@ var _shadow_span := 0.0
 func shadow_depth(height: float, widest_height: float, aspect: float, pitch: float,
 		distance: float, base_distance: float, clearance: float, driving: bool) -> float:
 	var slope := 1.0 / tan(deg_to_rad(maxf(absf(pitch), 5.0)))
-	var envelope := 1.0 / tan(deg_to_rad(RISE_LOW)) if driving and mode == VIEW_RISING else slope
+	var envelope := 1.0 / tan(deg_to_rad(RISE_LOW)) if driving and _overhead == VIEW_RISING else slope
 	var reach := maxf(base_distance, widest_height * 1.6) + 0.5 * widest_height * envelope + clearance
 	var need := distance + 0.5 * height * slope + clearance
 	var cross_section := aspect * aspect + 1.0
 	var height_sq := height * height * cross_section
 	var span_sq := maxf(reach * reach + widest_height * widest_height * cross_section, need * need + height_sq)
-	if driving:
-		var span := sqrt(span_sq)
-		if span > _shadow_span or span <= _shadow_span - 2.0 * SHADOW_SPAN_STEP:
-			_shadow_span = ceilf(span / SHADOW_SPAN_STEP) * SHADOW_SPAN_STEP
-		span_sq = _shadow_span * _shadow_span
-	else:
-		_shadow_span = 0.0
+	# Flight too (F 2026-12-20, the helicopter's shadows crawled: the span changed with every metre of
+	# height or zoom, so the shadow map's texels changed size under a held sun). Only the pitch
+	# envelope above is the chase's own.
+	var span := sqrt(span_sq)
+	if span > _shadow_span or span <= _shadow_span - 2.0 * SHADOW_SPAN_STEP:
+		_shadow_span = ceilf(span / SHADOW_SPAN_STEP) * SHADOW_SPAN_STEP
+	span_sq = _shadow_span * _shadow_span
 	return sqrt(maxf(span_sq - height_sq, need * need))
 
 
@@ -408,9 +451,9 @@ func shadow_depth(height: float, widest_height: float, aspect: float, pitch: flo
 ## with the vehicle, at `gain` (Classic's TURN_GAIN; Point's RETURN_GAIN since the follow-camera
 ## loop). `full`: the speed from which it turns in full (0: at any speed).
 func follow_yaw(yaw: float, heading: float, speed: float, waits: bool, held: bool, since_release: float,
-		full: float, dt: float, gain := TURN_GAIN) -> float:
+		full: float, dt: float, gain := TURN_GAIN, race_look := true) -> float:
 	var share := 1.0 if full <= 0.0 else clampf(speed / full, 0.0, 1.0)
-	if look_to != INF and eyed():
+	if race_look and look_to != INF and eyed():
 		return turn_towards(yaw, look_to, RACE_GAIN, 1.0, dt, 0.0, RACE_MAX_TURN)
 	if waits:
 		if held or since_release < HOLD_DELAY:
@@ -429,6 +472,23 @@ var look_to := INF
 ## Follow the helicopter even at a hover. Its yaw rate (degrees/s) keeps the camera with a long turn.
 func follow_heli(yaw: float, heading: float, yaw_rate: float, dt: float) -> float:
 	return turn_towards(yaw, heading, TURN_GAIN, 1.0, dt, yaw_rate, HELI_MAX_TURN)
+
+
+## The helicopter's framing (GAMEPLAY_PLAN 3.1, 2026-11-03). The camera aims this share of the
+## height down from the helicopter: half way to the shadow up to AIM_LOW_TOP, AIM_HIGH from
+## AIM_HIGH_FROM up. At the 30° pitch the helicopter and its shadow are h·cos 30° apart on screen,
+## so the old fixed half put it at the top edge from ~250 m (12 % from the top at 330 m).
+## Build 20: 40 m (was 50): the helicopter's own 116 m start view, narrower than the 143 m this
+## was set at, put it 30 % from the top at 65-70 m up.
+## F 2026-12-20: 10 and 120 (were 40 and 140) with the closer 90 m start, which put the helicopter
+## 25 % from the top at 60-80 m up (check_heli_view.gd keeps it in 30-50 % at every zoom step).
+const AIM_LOW_TOP := 10.0
+const AIM_HIGH_FROM := 120.0
+const AIM_HIGH := 0.1
+
+
+static func heli_aim_share(above_ground: float) -> float:
+	return lerpf(0.5, AIM_HIGH, smoothstep(AIM_LOW_TOP, AIM_HIGH_FROM, above_ground))
 
 
 ## The helicopter's zoom `steps` HELI_VIEWS steps wider (+) or closer (-) from `size`.
@@ -556,26 +616,132 @@ static func test_pitch_step(angle: float) -> int:
 	return best
 
 
-## Settings → Obraz's camera choice (`test` false: 0 Klasyczna, DEFAULT_PITCH; 1 Wznosząca, -2) or
-## DEV's test slider's (`test`: TEST_PITCHES, -1 for the step past the last, the top-down view) as
-## degrees over the ground. A minus answer is a view: `view_of`.
-static func angle_of(test: bool, step: int) -> float:
-	if not test:
-		return -2.0 if step >= 1 else DEFAULT_PITCH
+## DEV's test pitch in degrees, or -1 for the top-down step.
+static func test_angle(step: int) -> float:
 	return -1.0 if step >= TEST_PITCHES.size() else TEST_PITCHES[clampi(step, 0, TEST_PITCHES.size() - 1)]
 
 
-## The camera view for `angle_of`'s minus answers: -1 top-down, -2 the rising chase.
-static func view_of(angle: float) -> int:
-	return VIEW_RISING if angle < -1.5 else VIEW_TOP_DOWN
+static func above(view: Variant) -> int:
+	return VIEW_RISING if view is int and view == VIEW_RISING else VIEW_NORMAL
 
 
-## Obraz's lit camera choice: 0 Klasyczna (the normal view at DEFAULT_PITCH), 1 Wznosząca, -1 none
-## (a DEV view or test angle).
+static func cycle(view: int, overhead: int) -> int:
+	return VIEW_CABIN if view == VIEW_HIGH else above(overhead) if view == VIEW_CABIN else VIEW_HIGH
+
+
+## A single reversible path, measured in seconds. A new tap changes only the target,
+## so even a reversal at the projection boundary starts at the displayed framing.
+const BEHIND := 0.55
+const INSIDE := BEHIND + 0.35
+const HANDOFF := 0.24
+## A failed sector may keep returning to the worker queue. Bound the
+## flight without treating a proxy as a safe destination.
+const MAX_VIEW_WAIT := 3.0
+var wait_seconds := 0.0
+var switching := false
+var travel := 0.0
+var destination := 0.0
+var cut := false
+var street_yaw := INF
+var origin_view := VIEW_NORMAL
+var origin_model := ""
+var _arc := INF
+
+
+static func stop_at(view: int) -> float:
+	return INSIDE if view == VIEW_CABIN else BEHIND if view == VIEW_HIGH else 0.0
+
+
+## Include a held intermediate frame, but let the normal city run while
+## waiting at the starting view for a late sector.
+func travelling() -> bool:
+	return switching and (not cut or travel != stop_at(origin_view))
+
+
+func cancel() -> void:
+	switching = false
+	street_yaw = INF
+
+
+func request(view: int, instant: bool, model: String) -> void:
+	wait_seconds = 0.0
+	origin_model = model
+	if not switching:
+		_arc = INF
+		origin_view = mode
+		travel = stop_at(mode)
+	destination = stop_at(view)
+	switching = destination != travel
+	cut = instant
+
+
+## Both ends move with the driver. Ease to a compact orthographic shot around the car,
+## then match its picture height at the car before widening the lens on approach.
+## The street section travels only the final few metres, never the 500 m ortho offset.
+func approach(cam: Camera3D, car: Vector3, high: Transform3D, high_fov: float, near: float) -> void:
+	var t := smoothstep(0.0, BEHIND, travel)
+	var a := smoothstep(0.0, HANDOFF, travel)
+	var b := smoothstep(HANDOFF, BEHIND, travel)
+	var top := cam.global_transform
+	var angles := top.basis.get_euler()
+	var end := high.basis.get_euler()
+	# A moving endpoint can cross the opposite heading. Unwrap against the
+	# last arc so the camera does not change sides halfway through a turn.
+	var delta := angle_difference(angles.y, end.y)
+	_arc = delta if _arc == INF else _arc + angle_difference(_arc, delta)
+	var axes := Basis.from_euler(Vector3(lerpf(angles.x, end.x, t), angles.y + _arc * t, 0.0))
+	var aim := car + Vector3.UP
+	var offset := high.basis.inverse() * (high.origin - aim)
+	var distance := maxf(CAMERA_DISTANCE, cam.size * 1.6)
+	var height := lerpf(cam.size, minf(cam.size, 16.0), a)
+	var centre := (top.origin - top.basis.z * distance).lerp(aim, a) + axes.y * offset.y * t
+	if travel < HANDOFF:
+		cam.size = height
+		cam.global_transform = Transform3D(axes, centre + axes.z * distance)
+		return
+	var depth := lerpf(21.0, offset.z, b)
+	var span := lerpf(height, 2.0 * offset.z * tan(deg_to_rad(high_fov) * 0.5), b)
+	cam.fov = rad_to_deg(2.0 * atan(span / (2.0 * depth)))
+	cam.near = lerpf(near + 2.0, near, b)
+	cam.global_transform = Transform3D(axes, centre + axes.z * depth)
+
+
+## The last leg arcs over the rear of the roof. Keep the camera high until
+## the exterior has given way to the fitted interior.
+func enter(cam: Camera3D, high: Transform3D, seat: Transform3D, fov: float, near: float) -> bool:
+	var t := smoothstep(BEHIND, INSIDE, travel)
+	var xf := high.interpolate_with(seat, t)
+	xf.origin.y += 0.95 * sin(PI * t)
+	cam.global_transform = xf
+	cam.fov = lerpf(50.0, fov, t)
+	cam.near = lerpf(near, 0.06, smoothstep(0.2, 0.8, t))
+	return t >= 0.86
+
+
+## Keep the driver's overhead heading separate from the lens, including Fixed and race loans.
+func drive_yaw(yaw: float, target: float, heading: float, speed: float, follow: bool,
+		controls: Object, classic: bool, dt: float) -> Vector2:
+	if not follow:
+		stop_turning()
+		return Vector2(lerpf(yaw, target, 1.0 - exp(-8.0 * dt)), target)
+	yaw = follow_yaw(yaw, heading, speed, controls.camera_waits(), controls.held, controls.since_release,
+			FULL_SPEED if classic else FULL_SPEED_POINT, dt, TURN_GAIN if classic else RETURN_GAIN, false)
+	return Vector2(yaw, yaw)
+
+
+static func camera_choice(step: int) -> int:
+	return CAMERA_CHOICES[step] if step >= 0 and step < CAMERA_CHOICES.size() else VIEW_NORMAL
+
+
+## Obraz's lit camera choice, or -1 for a DEV view or test angle.
 static func camera_row(view: int, pitch: float) -> int:
-	if view == VIEW_RISING:
-		return 1
-	return 0 if view == VIEW_NORMAL and is_equal_approx(pitch, DEFAULT_PITCH) else -1
+	if view == VIEW_NORMAL and not is_equal_approx(pitch, DEFAULT_PITCH):
+		return -1
+	return CAMERA_CHOICES.find(view)
+
+
+static func valid_view(view: Variant) -> int:
+	return view if view is int and view >= VIEW_NORMAL and view <= VIEW_HIGH else VIEW_NORMAL
 
 
 ## The view's next height: `size` towards `base` (the zoom: at ZOOM_OUT_RATE both ways) plus
@@ -702,6 +868,8 @@ static func crowned(roofs: Object, points: Array[Vector3], back: Vector3) -> boo
 ## caller's test; `basis` and `size` are the camera's. A pavement scene waits for it (pavement_scenes.gd): on a side street most of the way ahead
 ## is behind the roofs.
 func shows(roofs: Object, basis: Basis, size: float, pos: Vector3, at: Vector3, scale: float) -> bool:
+	if travelling():
+		return false  # Delay pavement placement and scene sightings until the picture settles.
 	var points: Array[Vector3] = [at + Vector3.UP]
 	if crowned(roofs, points, basis.z):
 		return false
@@ -766,6 +934,119 @@ static func peek_target(vel: Vector3, flying: bool) -> Vector3:
 func peek_point(pos: Vector3, vel: Vector3, flying: bool, dt: float) -> Vector3:
 	peek_off = peek_off.lerp(peek_target(vel, flying), 1.0 - exp(-PEEK_EASE * dt))
 	return pos + peek_off
+
+
+## Start roof and crown sampling at the current position when the view returns from street level.
+func reset_ghost() -> void:
+	gate_open = 0.0
+	crown_open = 0.0
+	gate_since = GATE_HOLD + 1.0
+	crown_since = GATE_HOLD + 1.0
+	gate_clock = 0.0
+	gate_next = 0
+	gate_covered = false
+	gate_hits.fill(false)
+	crown_hits.fill(false)
+	peek_off = Vector3.ZERO
+
+
+var ghost_suspended := false
+var ghost_px := Vector4.ZERO
+var _neon_mats: Array[ShaderMaterial] = []
+var _neon_found := false
+
+## The ghosted footprint gets back more sunlight the higher the sun is.
+const GHOST_SUN_LOW := 15.0
+const GHOST_SUN_HIGH := 40.0
+const GHOST_SUN_SCALE := 1.9
+
+
+## Shut the overhead hole once when a street lens or Fotka takes the picture.
+func clear_ghost(map: Node3D, post: ShaderMaterial) -> void:
+	if map == null or map.get("fade_materials") == null:
+		return  # checks run on stand-in maps with no ghost materials
+	if ghost_suspended:
+		return
+	ghost_suspended = true
+	ghost_px = Vector4.ZERO
+	var walls := _ghost_walls(map)
+	for m: ShaderMaterial in walls + map.fade_materials:
+		m.set_shader_parameter("fade_radius", 0.0)
+	for m: ShaderMaterial in _ghost_materials(map, post, walls):
+		m.set_shader_parameter("occlusion_radius", 0.0)
+
+
+## Apply the overhead hole and ghost from the same focus. `scale` is zero when the view disables them.
+func draw_ghost(map: Node3D, cam: Camera3D, sun: DirectionalLight3D, post: ShaderMaterial, seen: Vector3,
+		vel: Vector3, flying: bool, deck: bool, scale: float, debug: int, dt: float) -> void:
+	if ghost_suspended:
+		reset_ghost()
+		ghost_suspended = false
+	var lift := Vector3(0.0, 3.5 if flying else 1.0, 0.0)
+	var car_view := cam.to_local(seen + lift)
+	var peek := peek_point(seen, Vector3.ZERO if flying else vel, flying, dt)
+	var basis := cam.global_basis
+	var gate := ghost_gate(map, basis, seen, flying, debug > 0, dt, deck, peek)
+	var hole_size := clampf(cam.size * 0.11, minf(7.0, cam.size * 0.2), 20.0) * (0.55 if flying else 1.0)
+	var hole := hole_size * gate if scale > 0.0 else 0.0
+	var leaf_hole := hole_size * crown_shown() if scale > 0.0 else 0.0
+	var walls := _ghost_walls(map)
+	for m: ShaderMaterial in walls:
+		m.set_shader_parameter("fade_radius", hole)
+	for m: ShaderMaterial in map.fade_materials:
+		m.set_shader_parameter("car_view", car_view)
+		m.set_shader_parameter("fade_radius", (leaf_hole if m == map.leaf_material else hole) * 0.8)
+	var ahead := Vector2(-basis.z.x, -basis.z.z).normalized()
+	var occ := Vector4(seen.x, seen.z, ahead.x, ahead.y)
+	var pv := cam.to_local(peek + lift)
+	var peek_view := Vector4(pv.x, pv.y, peek.x, peek.z)
+	var ghost_r := window(cam.size) * (0.6 if flying else 1.0) * scale * gate
+	for m: ShaderMaterial in _ghost_materials(map, post, walls):
+		m.set_shader_parameter("car_view", car_view)
+		m.set_shader_parameter("occluder", occ)
+		m.set_shader_parameter("peek_view", peek_view)
+		m.set_shader_parameter("occlusion_radius", ghost_r)
+	var to_sun := sun.global_basis.z
+	var elevation := rad_to_deg(asin(clampf(to_sun.y, -1.0, 1.0)))
+	var give := sun.shadow_opacity * smoothstep(GHOST_SUN_LOW, GHOST_SUN_HIGH, elevation) if sun.visible and sun.shadow_enabled else 0.0
+	var lc := sun.light_color.srgb_to_linear()
+	map.flat_material.set_shader_parameter("ghost_sun", Vector3(lc.r, lc.g, lc.b) * sun.light_energy * give * GHOST_SUN_SCALE)
+	map.flat_material.set_shader_parameter("ghost_sun_dir", to_sun)
+	map.flat_material.set_shader_parameter("ghost_car_y", -10000.0 if flying else seen.y)
+	if debug > 0:
+		map.building_material.set_shader_parameter("ghost_debug", debug)
+		var ppm := cam.get_viewport().get_visible_rect().size.y / cam.size
+		var c := cam.unproject_position(seen + lift)
+		ghost_px = Vector4(c.x, c.y - 0.2 * ghost_r * ppm, ghost_r / 0.78 * ppm, ghost_r * ppm)
+
+
+## The panels painted on a wall use the same hole as the wall underneath them.
+func _ghost_walls(map: Node3D) -> Array[ShaderMaterial]:
+	var walls: Array[ShaderMaterial] = [map.building_material]
+	if map.marks_material != null:
+		walls.append(map.marks_material)
+	return walls
+
+
+func _ghost_materials(map: Node3D, post: ShaderMaterial, walls: Array[ShaderMaterial]) -> Array:
+	if not _neon_found:
+		_neon_found = true
+		add_ghost_neon(map)
+	return walls + [map.flat_material, post] + _neon_mats + map.ghost_extras()
+
+
+## Neon from a streamed sector shares the window with the rest of the city.
+func add_ghost_neon(root: Node3D) -> void:
+	var holder := root.get_node_or_null("Neon")
+	if holder == null:
+		return
+	for child in holder.get_children():
+		var geometry := child as GeometryInstance3D
+		var m := geometry.material_override as ShaderMaterial if geometry != null else null
+		if m != null and not _neon_mats.has(m):
+			_neon_mats.append(m)
+			if ghost_suspended:
+				m.set_shader_parameter("occlusion_radius", 0.0)
 
 
 ## The see-through gate for this frame: walks the roof grid every GATE_EVERY s from the vehicle's

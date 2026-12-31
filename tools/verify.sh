@@ -37,6 +37,8 @@
 # answer's table (collide_rules.gd: monotonic in the angle, never more speed out than in, the traffic
 # shares), and the real car into a wall at 12 cases with v1 (today's block gives exactly the v1
 # table) and mid (the car applies the table); no map, ~1 s.
+# `startcircle` runs game/tools/check_start_circle.gd (2026-12-26): a mission's circle in the street starts a chosen
+# mission and asks a passing car at any speed from 8 to 200 km/h, once, and never from the air.
 # `stopassist` runs game/tools/check_stop_assist.gd (2026-10-31): the car brakes itself into a
 # quest's ring from 30-90 km/h and holds for the quest's hold, never touches a car passing or driving
 # away, lets BRAKE reverse out; the quests share the ring and "stopped" (no map; CI too).
@@ -146,7 +148,8 @@
 # `fuelstations` checks the petrol stations' layouts (game/data/fuel_stations.json) and drives a car box past what they build.
 # `chainstores` (chain-shops PR 1) runs tools/chain_stores.py check on the store table; `chainbuild` runs
 # game/tools/check_chain_stores.gd: every placed store's front is in its prebuilt sector's one ChainFronts
-# mesh (no shadow, shared material, within the triangle cap), and the runtime path builds the same.
+# mesh (no shadow, shared material, within the triangle cap), the runtime path builds the same,
+# and the Blocks streamer still draws each front.
 # Loop jobs-2: `jobs2` runs game/tools/check_side_jobs.gd: the courier race (night, 1 in 4, the
 # 1.6 × detour rule, the rider's way and speed, a win's +30 zł +30 respect once), the Leżak round-up
 # (the pay, the boot of 5, the depots, ten Leżaks on the real map, late, ✕, back by morning), the
@@ -413,9 +416,12 @@
 # `rally` runs game/tools/check_rally.gd (2026-12-25): the rally stage laid, driven, left in every way.
 # `boarrush` runs game/tools/check_boar_rush.gd (2026-12-26): the boar round-up caught, called, timed, left in every way.
 # `toiletrun` runs game/tools/check_toilet_run.gd (2026-12-26): the portable toilets' load, their run back, the end, every way out.
+# `nighttour` runs game/tools/check_night_tour.gd (2026-12-26): Latarnik's rainy night drive, its three tasks, and the player's own
+# weather, colours, station and sound back after every way out (centrum.json only).
 # `closedrace` runs game/tools/check_closed_race.gd (2026-12-22): the closed courses on the lane graph
 # (the lap's length, no street that leads in or out left open, a barrier on each, the graph as it was
 # afterwards), the ruler of laps and gates, and races of 3 and 7 rivals in Low traffic, all home.
+# `filmstreet` runs game/tools/check_film_street.gd (2026-12-26): every street-level place for reel takes builds.
 # `bustours` runs game/tools/check_bus_tours.gd (2026-12-25): the sightseeing bus's words, ways and three whole
 # tours, a careless one, a lost one and one given up at every stage; `busroutes` runs tools/bake_bus_routes.py
 # --check (data/bus_routes.json is what the map and data/bus_tours.json give).
@@ -1332,13 +1338,14 @@ for s in $want; do
 			t0=$EPOCHREALTIME
 			# And the viewer's WebGL2 port of building.gdshader (glslang, ~1 s): it broke on 16 Dec and only the
 			# nightly deploy showed it, red for 4 days (week review, 20 Dec).
-			{ GODOT=$GODOT python3 -I $ROOT/tools/model_tracker.py --check \
+			{ python3 -I $ROOT/tools/check_model_tracker.py \
+				&& GODOT=$GODOT python3 -I $ROOT/tools/model_tracker.py --check \
 				&& python3 -I $ROOT/tools/model_tracker.py --shader; } > $logs/tracker.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
 				0) row PASS "tracker" $secs "$(grep -m1 '^tracker:' $logs/tracker.log)" ;;
-				*) row FAIL "tracker" $secs "$(grep -m1 -A1 -E '^(tracker|viewer shader):' $logs/tracker.log | tr '\n' ' ') ($logs/tracker.log)" ;;
+				*) row FAIL "tracker" $secs "$(grep -m1 -A1 -E '^(tracker( viewer)?|viewer shader):' $logs/tracker.log | tr '\n' ' ') ($logs/tracker.log)" ;;
 			esac ;;
 		# Per-PR rows for the phone check and the questions (2026-12-03): docs/phone-check/ and docs/questions/
 		# are well formed, phone-check ids unique (also against docs/PHONE-CHECK.md), the fold works (no map; CI too).
@@ -2120,7 +2127,7 @@ for s in $want; do
 				check walk '^check_walk:' --script res://tools/check_walk.gd
 			fi ;;
 		workerbuild) check workerbuild '^check_worker_build:' --script res://tools/check_worker_build.gd ;;
-		chainbuild) check chainbuild '^check_chain_stores:' --script res://tools/check_chain_stores.gd ;;
+		chainbuild) check chainbuild '^check_chain_stores:' --quit-after 60000 --script res://tools/check_chain_stores.gd -- --nosave ;;
 		steering) check steering 'check_steering:' --fixed-fps 60 --script res://tools/check_steering.gd ;;
 		colliderules) check colliderules '^check_collide_rules:' --fixed-fps 60 --script res://tools/check_collide_rules.gd ;;
 		stats) check stats '^check_stats:' --script res://tools/check_stats.gd ;;
@@ -2130,13 +2137,14 @@ for s in $want; do
 		# The quest stop assist: the car brakes itself into a quest's ring and holds for the hold.
 		handling) check handling '^check_handling:' --fixed-fps 60 --script res://tools/check_handling.gd ;;
 		grounded) check grounded '^check_grounded:' --fixed-fps 60 --script res://tools/check_grounded.gd ;;
+		startcircle) check startcircle '^start_circle:' --script res://tools/check_start_circle.gd ;;
 		stopassist) check stopassist '^check_stop_assist:' --fixed-fps 60 --script res://tools/check_stop_assist.gd ;;
 		# G12: the car and heli quest lines (quest_lines.gd) and G10's START RIDE reach.
 		questlines) check questlines '^check_quest_lines:' --script res://tools/check_quest_lines.gd ;;
 		# 2026-11-17 (F's QUESTS screen): the tabs and items quest_book.gd builds from the facts, the
 		# words of every key, the icons and the beta card's tiles (pure, no map, ~1 s).
 		questbook) check questbook '^check_quest_book:' --script res://tools/check_quest_book.gd ;;
-		# 2026-11-26 (the phone with jobs): phone_rules.gd's apps and featured quests for made-up facts, the
+		# 2026-11-26 (the phone with jobs): phone_rules.gd's apps, jobs and one card for made-up facts, the
 		# words of every key, and phone_hub.gd's card (buttons of 44 pt, presses handed back; pure, ~1 s).
 		phonehub) check phonehub '^check_phone_hub:' --script res://tools/check_phone_hub.gd ;;
 		# Wątki (2026-11-07): the questlines' hours, starts, map badges, quest focus, the WĄTKI tab and
@@ -2381,6 +2389,9 @@ for s in $want; do
 		showers) check showers '^check_showers:' --script res://tools/check_showers.gd ;;
 		# Wawa-life step 1 (docs/design/wawa-life.md): KEBAB FM's "what is on in the city now": the facts, the lines, the host's memory.
 		citynow) check citynow '^check_city_now:' --script res://tools/check_city_now.gd ;;
+		# The packing of the baked city's files, and no vertex data its materials don't read (2026-12-27).
+		citypack) check citypack '^check_city_pack:' --quit-after 600 --script res://tools/check_city_pack.gd -- --nosave ;;
+		citytangents) skip_prebuilt citytangents || check citytangents '^check_streaming:' --script res://tools/check_streaming.gd -- --only=tangents ;;
 		# Wild boar families (dziki.gd, 2026-12-20): the rules, the owner on a fake park, the dog slots, the data.
 		dziki) check dziki '^check_dziki:' --script res://tools/check_dziki.gd ;;
 		# Collision plan PR 2: a collision-enabled junction drive (fixed tape, seed); prints car and body us/tick and the hit-frame p99.
@@ -2412,7 +2423,7 @@ for s in $want; do
 		trafficbodies) check trafficbodies '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
 		# PR #1555: the same check with the sector split, so its ramp, bridge and tram-deck level cases run (smoke).
 		trafficlevels) [[ -f $GAME/map/index.res ]] || { row FAIL trafficlevels 0 "no game/map/index.res: run tools/setup_map.sh"; continue }; check trafficlevels '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
-		# The borrowed first flight (first_flight.gd, F 2026-12-24): every kind of thumb, over the city's own roofs.
+		# The flight home from the Palm (first_flight.gd, F 2026-12-24 and 26): every kind of thumb, over the city's own roofs.
 		firstflight) [[ -f $GAME/map/index.res ]] || { row FAIL firstflight 0 "no game/map/index.res: run tools/setup_map.sh"; continue }; check firstflight '^check_first_flight:' --script res://tools/check_first_flight.gd -- --nosave ;;
 		# Sound engine plan step 5: traffic you can hear (traffic_sounds.gd): who is heard, fades, jumps, Doppler, cost.
 		trafficsounds) check trafficsounds '^traffic_sounds:' --script res://tools/check_traffic_sounds.gd ;;
@@ -2448,6 +2459,7 @@ for s in $want; do
 		# edge cases' legs on the prebuilt city; a measurement (WARN lines do not fail it), PASS when it ran.
 		arrowdrive) skip_prebuilt arrowdrive || STEP_LIMIT=$(( STEP_LIMIT > 3600 ? STEP_LIMIT : 3600 )) check arrowdrive '^check_arrow_drive:' --fixed-fps 60 --script res://tools/check_arrow_drive.gd -- --nosave --prebuilt ;;
 		districts) check districts '^check_districts:' --script res://tools/check_districts.gd ;;
+		streetrecords) check streetrecords '^check_street_records:' --quit-after 1800 --fixed-fps 60 --script res://tools/check_street_records.gd -- --nosave ;;
 		syrenki) check syrenki '^syrenki:' --script res://tools/check_syrenki.gd ;;
 		cassettes) check cassettes '^cassettes:' --script res://tools/check_cassettes.gd ;;
 		zebras) check zebras '^check_zebras:' --script res://tools/check_zebras.gd ;;
@@ -2465,8 +2477,10 @@ for s in $want; do
 		bustours) check bustours '^check_bus_tours:' --script res://tools/check_bus_tours.gd -- --nosave ;;
 		rally) check rally '^check_rally:' --script res://tools/check_rally.gd ;;
 		boarrush) check boarrush '^check_boar_rush:' --script res://tools/check_boar_rush.gd ;;
+		nighttour) check nighttour '^check_night_tour:' --script res://tools/check_night_tour.gd ;;
 		toiletrun) check toiletrun '^check_toilet_run:' --script res://tools/check_toilet_run.gd ;;
 		closedrace) check closedrace '^check_closed_race:' --script res://tools/check_closed_race.gd ;;
+		filmstreet) check filmstreet '^check_film_street:' --script res://tools/check_film_street.gd ;;
 		raceplanner) check raceplanner '^check_race_planner:' --script res://tools/check_race_planner.gd ;;
 		# The street races on the activity kit (2026-11-14): the real rivals.gd played headless on the real lane graph.
 		rivals) check rivals '^check_rivals:' --quit-after 200000 --script res://tools/check_rivals.gd -- --nosave ;;
@@ -2518,6 +2532,16 @@ for s in $want; do
 		roofdress) check roofdress '^check_roof_dress:' --script res://tools/check_roof_dress.gd ;;
 		# house types (docs/design/house-types.md): zones, palettes, rules, photo-front scores
 		housetypes) check housetypes '^check_house_types:' --script res://tools/check_house_types.gd ;;
+		# the checked-in house_types.json matches tools/house_zones.py and the wall-role bake
+		housezones)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/house_zones.py --check > $logs/housezones.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "housezones" $secs "house_zones: OK" ;;
+				*) row FAIL "housezones" $secs "$(tail -1 $logs/housezones.log) ($logs/housezones.log)" ;;
+			esac ;;
 		# Dobra and Tamka's tenement trim (scripts/tenement_trim.gd): cornice, string course, shop fronts, on the wall, within budget.
 		tenementtrim) check tenementtrim '^check_tenement_trim:' --script res://tools/check_tenement_trim.gd ;;
 		# RF4 (scripts/osm_roofs.gd): pitched roofs for small OSM-only houses: shapes, cover, what stays flat.

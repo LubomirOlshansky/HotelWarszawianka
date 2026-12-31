@@ -5,7 +5,7 @@ extends Node
 ## says „Wjeżdżam w to” before the bite, and gets the grade and the race call. Nothing here can be
 ## failed and the grade is the run's own (tajny_klient.gd).
 ## Stands where palm_tasting_ui.gd stands (same `open`, `finished`, `inside`, `hide_now`), loaded only
-## when the switch is on. Words: dialogue.json group "palm_tasting2".
+## by default. Words: dialogue.json group "palm_tasting2".
 
 signal finished(result: Dictionary)
 

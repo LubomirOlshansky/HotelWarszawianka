@@ -259,6 +259,7 @@ func _solar_motion() -> void:
 		_expect(rad_to_deg(t.hold_angle()) <= TimeOfDay.SUN_HOLD_MAX_DEG + 0.0001,
 				"the sun's hold on a %d map lets a shadow edge hop more than the ceiling" % size)
 	t.shadow_map_size = map_size
+	_behind_map(t)
 	var frame_motion := start.distance_to(end) / frames
 	var moved := 0
 	var biggest_step := 0.0
@@ -311,6 +312,43 @@ func _solar_motion() -> void:
 	t._next_look["sun_yaw"] = -179.0
 	t._frame(tick * 0.5)
 	_expect(absf(absf(sun.rotation_degrees.y) - 180.0) < 0.001, "yaw took the long route across north")
+	t.free()
+	sun.free()
+	_look_ease()
+
+
+## The light and grade ease between the once-a-second predictions (F, build 21: a 1 Hz brightness
+## pulse at low sun in winter). In the golden hour the sun's energy must take many small steps within
+## one tick, never one whole-tick jump, and a refresh (rain, a quality change) must keep the eased value.
+func _look_ease() -> void:
+	var t := TimeOfDay.new()
+	var sun := DirectionalLight3D.new()
+	root.add_child(t)
+	root.add_child(sun)
+	t.setup(Environment.new(), sun, ShaderMaterial.new(), -50.0)
+	t.start_clock(20261218, TimeOfDay.DAY, 13.0)
+	t._frame(0.01)
+	var tick := t._look_every
+	var seen: Array[float] = []
+	var first := sun.light_energy
+	var last := first
+	var biggest := 0.0
+	for i in 40:
+		t._frame(tick / 40.0)
+		var e := sun.light_energy
+		if seen.is_empty() or not is_equal_approx(e, seen[-1]):
+			seen.append(e)
+		biggest = maxf(biggest, absf(e - last))
+		last = e
+	var total := absf(last - first)
+	_expect(total > 0.0003, "the golden-hour test span moved the sun's energy by only %.5f: pick a steeper hour" % total)
+	_expect(seen.size() >= 10, "the sun's energy changed on %d of 40 frames in a tick: the look still jumps once a tick" % seen.size())
+	_expect(biggest <= total * 0.35, "the sun's energy took a %.5f step of the tick's %.5f: the look still jumps" % [biggest, total])
+	var shown := sun.light_energy
+	t.set_weather(0.0)
+	t.refresh()
+	_expect(absf(sun.light_energy - shown) <= total * 0.1, "a refresh snapped the eased look back to the tick's start")
+	print("look ease: %d distinct energies in one tick, largest step %.5f of %.5f" % [seen.size(), biggest, total])
 	t.free()
 	sun.free()
 
@@ -433,3 +471,21 @@ func _run() -> void:
 	else:
 		print("check_game_time: %d problems" % _problems)
 		quit(1)
+
+
+## The view from behind the car has its own shadow map at High, a level picked in that view keeps it, and
+## the view from above gets its own back.
+func _behind_map(t: TimeOfDay) -> void:
+	var was := t.shadow_map_size
+	for quality in Main.Tiers.QUALITY.size():
+		var above := int(Main.Tiers.value(quality, "shadow_size"))
+		var behind := int(Main.Tiers.value(quality, "lens_shadow_size", above))
+		t.apply_level(quality)
+		_expect(t.shadow_map_size == above, "level %d from above: a %d shadow map" % [quality, t.shadow_map_size])
+		t.see_from_behind(true)
+		_expect(t.shadow_map_size == behind and behind <= above, "level %d from behind: a %d shadow map" % [quality, t.shadow_map_size])
+		t.apply_level(quality)
+		_expect(t.shadow_map_size == behind, "level %d picked behind the car lost that view's shadow map" % quality)
+		t.see_from_behind(false)
+		_expect(t.shadow_map_size == above, "level %d kept the small shadow map from above" % quality)
+	t.shadow_map_size = was

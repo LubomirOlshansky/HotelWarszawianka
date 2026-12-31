@@ -59,6 +59,7 @@ class Hud extends CanvasLayer:
 	var quest_on: Callable
 	## hud.gd `vehicle_shown`: HELI unlocked (jobs.gd says the unlock on the first receipt when not).
 	var vehicle_shown := true
+	var race_view := false
 	var body := ""
 	var buttons := 0
 	var button_words := PackedStringArray()
@@ -144,6 +145,10 @@ class Hud extends CanvasLayer:
 	## What the player holds (hud.gd `release_all`): a check sets it, whoever pauses the game lets go of it.
 	var held := false
 
+	## Whether an activity has put the zoom buttons away (hud.gd `hold_zoom`).
+	var zoom_held := false
+	func hold_zoom(on: bool) -> void:
+		zoom_held = on
 	func release_all() -> void:
 		held = false
 
@@ -182,6 +187,21 @@ class Hud extends CanvasLayer:
 		side = true
 		face = f
 		body_en = be
+
+	## A quest's invite: its start buttons, then the ×.
+	func show_invite(what: Dictionary, _origin := 0) -> void:
+		var btn := PackedStringArray()
+		for g: Array in what["go"]:
+			btn.append("%s|%s" % g)
+		btn.append("×")
+		var says: Array[String] = []
+		for k in 2:
+			var tag: Array = what["tag"]
+			says.append(" ".join([str(tag[k]) if not tag.is_empty() else "", str(what["line"][k]), str(what["reward"][k])]).strip_edges())
+		_up(str(what["head"][0]).replace("\n", " "), says[0], btn)
+		side = true
+		card_en = str(what["head"][1]).replace("\n", " ")
+		body_en = says[1]
 
 	func _up(title: String, text: String, btn: PackedStringArray) -> void:
 		_owner = null
@@ -243,7 +263,6 @@ class Hud extends CanvasLayer:
 
 	## As hud.gd: whether the HELI chip is locked (it toasts then). A check sets `vehicle_locked`.
 	var vehicle_locked := false
-	var heli_call := Callable()
 	func refuse_locked() -> bool:
 		return vehicle_locked
 
@@ -290,6 +309,11 @@ class Hud extends CanvasLayer:
 	var capture_nitro_taps := false
 	var nitro_taps := 0
 	var nitro_display: Array = []
+
+	## A finger on the nitro's place, or on the horn that has it: the real one counts it only for an owner that asked.
+	func tap_nitro() -> void:
+		if capture_nitro_taps:
+			nitro_taps += 1
 
 	func consume_nitro_taps() -> int:
 		var taps := nitro_taps
@@ -874,6 +898,20 @@ class Wallet extends Node:
 		saves += 1
 
 
+## Records a game's time change without rendering the new sky.
+class Clock extends Node:
+	var hour := 23.0
+
+	func local_clock() -> Dictionary:
+		return {"hour": hour, "weekday": 3}
+
+	func set_hour(value: float, _instant := false) -> void:
+		hour = value
+
+	func lit() -> bool:
+		return hour < 7.0 or hour >= 18.0
+
+
 ## map_builder.gd's heights for a check with no city: the ground, the terrain, every deck and tunnel floor and
 ## the top of whatever stands at a point lie flat at 0, no point is under a roof and none is in a tunnel.
 ## It has no shore and no edge (`shore_distance`, `in_map`, `bounds`), and must not grow them: the game asks a
@@ -940,6 +978,8 @@ class BuilderMap extends Node3D:
 	var _wall_faces := PackedVector3Array()
 	var data: Dictionary = {}
 	var _terrain := {"step": 10.0}
+	var flat := 0.0  # the height of the flat ground (export_sites.gd --ground=)
+	var hills := {}  # or the real ground, terrain.json as read (export_sites.gd --ground=map)
 	## How many triangles the builders laid on the roof grid (`_roof_triangle`).
 	var roof_tris := 0
 	## The sunken places (map_builder SUNKEN) on the flat ground: tops at 0, floors 3.4 m under it.
@@ -994,8 +1034,13 @@ class BuilderMap extends Node3D:
 				return true
 		return false
 
-	func terrain_height(_x: float, _z: float) -> float:
-		return 0.0
+	func terrain_height(x: float, z: float) -> float:
+		if hills.is_empty():
+			return flat
+		var i := clampi(roundi((x - float(hills["x0"])) / float(hills["step"])), 0, int(hills["nx"]) - 1)
+		var j := maxi(roundi((z - float(hills["z0"])) / float(hills["step"])), 0)
+		var h: Array = hills["h"]
+		return float(h[mini(j * int(hills["nx"]) + i, h.size() - 1)])
 
 	func ground_height(_x: float, _z: float) -> float:
 		return 0.0
@@ -1184,6 +1229,9 @@ class Sfx extends Node3D:
 	## Every `play_at`'s [name, where], in order.
 	var played: Array = []
 	var softened := 0
+	## The rig's load (toilet_run.gd): the knocking cabins and the runners' feet.
+	var rattle := 0.0
+	var feet := 0.0
 
 	## THE TAPCZAN's room bed (sfx.gd `pub_bed`): on while the player is inside.
 	var pub_on := false
@@ -1261,7 +1309,7 @@ class Walkers extends Node3D:
 		return footway
 
 	## How many walkers it startled: none here.
-	func startle(_at: Vector2, _r: float) -> int:
+	func startle(_at: Vector2, _r: float, _run := 0.0, _level := INF) -> int:
 		startled += 1
 		return 0
 
@@ -1269,7 +1317,7 @@ class Walkers extends Node3D:
 	var leaps := 0
 	var leap_answer := 0
 
-	func leap(_at: Vector2, _dir: Vector2, _r: float) -> int:
+	func leap(_at: Vector2, _dir: Vector2, _r: float, _related := false, _level := INF) -> int:
 		leaps += 1
 		return leap_answer
 

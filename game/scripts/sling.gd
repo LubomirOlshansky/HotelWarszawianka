@@ -267,6 +267,15 @@ func hook(at: Vector3, height: float) -> void:
 	visible = true
 
 
+## The rope on its way down to a load that is not on it yet: from the hook at `anchor` to `to`.
+func reach(anchor: Vector3, to: Vector3) -> void:
+	p = to
+	if mesh == null:
+		_paint()
+	visible = true
+	_draw(anchor)
+
+
 func release() -> void:
 	attached = false
 	lowering = false
@@ -340,6 +349,11 @@ func _count(dt: float, speed: float, excused: bool) -> void:
 	churn += dt if resting and Vector2(v.x, v.z).length() > MOVES else shake(angle, dt)
 
 
+## The swing now is the pilot's own: not the first yank, nor what the helicopter did by itself.
+func counts() -> bool:
+	return attached and _grace <= 0.0 and not lowering and length <= ROPE
+
+
 ## Pays the rope out over the ring, winds it in anywhere else.
 func _winch(dt: float, anchor: Vector3, anchor_v: Vector3, ring: Vector3, ring_r: float) -> void:
 	var speed := Vector2(anchor_v.x, anchor_v.z).length()
@@ -365,6 +379,12 @@ func stands_on(ring: Vector3, ring_r: float) -> bool:
 ## Lowering, but even the whole rope does not reach the ring: the player must come down.
 func too_high(anchor: Vector3, ring: Vector3) -> bool:
 	return lowering and anchor.y - ring.y - tall > ROPE_MOST
+
+
+## The load is planted short of the ring or on a surface above it. The winch can't pull it sideways
+## while it rests. Raise it clear and hover back over the marked set-down.
+func needs_reposition(ring: Vector3, ring_r: float) -> bool:
+	return lowering and resting and not stands_on(ring, ring_r)
 
 
 ## The top of whatever is under the load at `at`.

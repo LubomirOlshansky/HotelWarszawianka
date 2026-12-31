@@ -8,9 +8,8 @@ extends RefCounted
 ## traffic, the streamer, the sound and the minimap); while the player drives, `place` then puts the
 ## lens on that camera, and `release` takes it off at the start of the next frame. Whatever shows
 ## another picture (a cinematic look, the helicopter, a venue, Fotka) therefore finds the orthographic
-## camera it knows. The shaders tell the two apart by the projection matrix itself, so nothing is set
-## on a material here: post.gdshader draws the outlines and the haze for a lens, ground.gdshader lifts
-## its layers by depth alone.
+## camera it knows. The projection matrix distinguishes lenses. Only Inside also shelters the near
+## geometry from the post pass's rain and snow.
 
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Models := preload("res://scripts/models.gd")
@@ -46,9 +45,8 @@ const FADING := ["foliage.gdshader", "fixture.gdshader"]
 ## The driver's lens and how far it looks down.
 const CABIN_FOV := Vector2(56.0, 64.0)
 const CABIN_DOWN := 4.0
-## How far the lens sees (m), by quality (tiers.gd LOW .. EXPERIMENTAL). post.gdshader fades the last
-## half of it into the sky, so nothing is seen cut off.
-const SIGHT: Array[float] = [260.0, 340.0, 480.0, 600.0, 680.0]
+## Hold the overhead cutaway briefly after both ends of the car's camera corridor clear a tunnel.
+const TUNNEL_EXIT_S := 0.35
 ## The solid classes (solidity.gd) that push the chase camera in: what the eye can't stand inside. A
 ## fence, a lamp or a parked car in between only passes by.
 const WALLS: Array[StringName] = [&"building", &"lod2", &"small_building", &"landmark", &"tunnel", &"portal", &"pier", &"struct_wall", &"pocket", &"garage_door"]
@@ -68,17 +66,26 @@ var _asked := 0
 var _cleared := false
 var _dressed := false
 var _own := {}  ## material -> its shader for the view from above
-var _lean := false  ## this view's own shaders are compiled (`prepare`)
+var _prepared := {}  ## overhead shader -> lean shader readied by `prepare`
+var _lean := false  ## the current picture uses the prepared shaders
 var _fading: Array[ShaderMaterial] = []  ## the city's crowns, trunks, lamps and benches
 var _duck := 0.0  ## 0 the high camera at its height, 1 down at the low one's place
 var _y := INF
 var _far_shadow := 900.0
 var _cabin: Cabin
+var _post: ShaderMaterial
+var _sheltered := false
+var _preview: Camera3D
+var _preview_inside := false
 var _inside: Node3D
 var _car: Node3D
 var _lit: Node3D  ## the car whose light on the road is laid higher for this view
 var _before := FollowCamera.VIEW_NORMAL
 var _ray := PhysicsRayQueryParameters3D.new()
+var _last_depth := 0.0
+var _flight_depth := 0.0
+var _tunnel_hold := 0.0
+var _tunnel_asked := 0
 
 
 ## The camera view for the DEV row's `choice` (0 off, 1 chase, 2 cabin, 3 high); off goes back to the view
@@ -97,6 +104,62 @@ func yaw_now(mode: int, yaw: float, heading: float) -> float:
 	return heading if mode == FollowCamera.VIEW_CABIN or (fresh and mode >= FollowCamera.VIEW_CHASE) else yaw
 
 
+## Public driving lenses only. A venue can borrow the same camera.
+func street() -> bool:
+	return on and (_mode == FollowCamera.VIEW_HIGH or _mode == FollowCamera.VIEW_CABIN)
+
+
+## Statistics describe the picture on screen even during a loan or a cutaway.
+func effective(f: FollowCamera) -> int:
+	if on:
+		return _mode
+	return f.overhead_view()
+
+
+func inside() -> bool:
+	return _sheltered
+
+
+func boar_visible() -> bool:
+	return _sheltered and _cabin._head.visible
+
+
+func lean_active() -> bool:
+	return on and _lean
+
+
+## The rally car can use a chase lens. The job vehicles and unsupported cabins use the view from above.
+static func supports(mode: int, model: String) -> bool:
+	return Models.PLAYER_BODIES.has(model) or (model == "rajdowka" and mode != FollowCamera.VIEW_CABIN)
+
+
+## Enter on approach from either direction. Keep the cutaway until the car and both sides of it
+## have cleared the covered corridor, including when reversing at a portal.
+func tunnel_fallback(map: Object, at: Vector3, heading: float, dt: float, force := false) -> bool:
+	var held := _tunnel_hold > 0.0
+	_tunnel_hold = maxf(_tunnel_hold - dt, 0.0)
+	if force or _tunnel_asked % DECK_EVERY == 0 or (held and _tunnel_hold == 0.0):
+		var away := Vector3(sin(heading), 0.0, cos(heading)) * HIGH_BACK
+		for k: float in [0.0, 0.5, -0.5, 1.0, -1.0]:
+			var p := at + away * k
+			if map.in_tunnel(p.x, p.z, at.y):
+				_tunnel_hold = TUNNEL_EXIT_S
+				break
+	_tunnel_asked += 1
+	return _tunnel_hold > 0.0
+
+
+## A temporary picture can carry the car across a portal between probes.
+## Keep any exit hold, but inspect the road on the very first frame back.
+func recheck_tunnel() -> void:
+	_tunnel_asked = 0
+
+
+func reset_tunnel() -> void:
+	_tunnel_asked = 0
+	_tunnel_hold = 0.0
+
+
 ## A point's place in the camera's picture. A lens mirrors what lies behind it into the picture: that
 ## goes out past the edge on its own side, so the HUD's arrows still point the right way.
 func spot(cam: Camera3D, p: Vector3) -> Vector2:
@@ -109,34 +172,60 @@ func spot(cam: Camera3D, p: Vector3) -> Vector2:
 
 
 ## The orthographic camera back (the start of every camera update).
-func release(cam: Camera3D, sun: DirectionalLight3D) -> void:
+func release(cam: Camera3D, sun: DirectionalLight3D, replacing := false) -> void:
 	if not on:
 		return
 	on = false
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.near = 1.0
 	sun.directional_shadow_max_distance = _far_shadow
-	if _cabin != null and _cabin.visible:
-		_cabin.visible = false
-		_car.hide_body(false)
+	if not replacing:
+		finish_frame(_post)
+
+
+## Once the camera owner has decided (including an early return to a venue),
+## undo the cabin only on a real exit. A single camera update never draws twice.
+func finish_frame(post: ShaderMaterial) -> void:
+	if post != null and (_flight_depth > 0.0 or post != _post or _last_depth > 0.0):
+		post.set_shader_parameter("flight_depth", _flight_depth)
+		_last_depth = _flight_depth
+	_flight_depth = 0.0
+	var inside := on and _mode == FollowCamera.VIEW_CABIN and is_instance_valid(_cabin) and _cabin.visible
+	if not inside:
+		_leave_seat()
+	if post != null and (post != _post or inside != _sheltered):
+		post.set_shader_parameter("cabin_active", inside)
+		_post = post
+		_sheltered = inside
+
+
+func _leave_seat() -> void:
+	if is_instance_valid(_cabin) and _cabin.visible:
+		_cabin.hide()
+		if is_instance_valid(_car):
+			_car.hide_body(false)
+
+
+## Detail changes use the same warmed actor pipeline and vertex layout.
+func refit_detail() -> void:
+	if is_instance_valid(_cabin) and Models.PLAYER_BODIES.has(_car.model):
+		_cabin.fit(_car.model, _car.paint, _car.stripe, _car.dashboard_boar)
 
 
 ## The lens for this frame. `yaw`: the follow camera's (degrees). `quality`: the tier's index.
 ## `map`: map_builder.gd, for the decks overhead (null: none).
 func place(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, mode: int, yaw: float, quality: int, dt: float, map: Object = null) -> void:
+	_mode = mode
 	_lens(cam, sun, quality)
 	var high := mode == FollowCamera.VIEW_HIGH
-	if not high:
-		cam.far = SIGHT[clampi(quality, 0, SIGHT.size() - 1)]
 	if high and map != null:
 		if _asked % DECK_EVERY == 0:
 			_low = _low_deck(map, car.global_position, yaw)
 		_asked += 1
 	_duck = lerpf(_duck, float(_low), 1.0 - exp(-DUCK_RATE * dt)) if high else 1.0
 	var fast := clampf(absf(car.forward_speed) / maxf(car.max_speed * car.top_mult, 1.0), 0.0, 1.0)
-	# The ROWERILO bike has no cabin: the rider is seen from behind.
-	if mode == FollowCamera.VIEW_CABIN and car.model != "bike":
-		_place_inside(cam, car, fast)
+	if mode == FollowCamera.VIEW_CABIN and Models.PLAYER_BODIES.has(car.model):
+		_place_inside(cam, car, fast, dt, quality)
 	else:
 		_place_behind(cam, car, yaw, fast, high, dt)
 
@@ -164,6 +253,8 @@ func _lens(cam: Camera3D, sun: DirectionalLight3D, quality: int) -> void:
 ## the lens is off.
 func clear_trees(map: Object, car_view: Vector3) -> void:
 	_dress(map)
+	if not on:
+		_mode = -1
 	if not on or _mode == FollowCamera.VIEW_CABIN:
 		_light(null)
 	var clear := on and _mode != FollowCamera.VIEW_CABIN
@@ -177,8 +268,7 @@ func clear_trees(map: Object, car_view: Vector3) -> void:
 				_fading.append(m)
 	for m in _fading:
 		m.set_shader_parameter("lens_fade", float(clear))
-		if m != map.leaf_material:  # main.gd aims the leaves itself
-			m.set_shader_parameter("car_view", car_view if clear else Vector3(0.0, 0.0, -100000.0))
+		m.set_shader_parameter("car_view", car_view if clear else Vector3(0.0, 0.0, -100000.0))
 
 
 ## This view's shaders for the ground and the houses, compiled behind the loading bar: main.gd at the end of
@@ -186,56 +276,46 @@ func clear_trees(map: Object, car_view: Vector3) -> void:
 ## background they still hold every worker thread, which the engine's culling waits for in each frame. They cost
 ## that phone 5.6 s of loading on a later launch too, so only a launch that starts in a street-level view
 ## (`starts_low`: the saved one) waits for them; a switch in any other session, a race's too, draws with the
-## shaders from above, which are ready. A frame for each of the two, so the bar moves between them. A run with
-## no title draws nothing here: they compile when the view first shows.
+## shaders from above, which are ready. A frame for each of the two, so the bar moves between them.
 func prepare(map: Object, starts_low: bool) -> void:
-	if _plain() == 0 or not (starts_low or Tiers.overrides.has("lens_plain")):
+	var plain := int(Tiers.value(Tiers.level, "lens_plain", 1))
+	if Tiers.blocks or LoadYield.warm_view == null or plain == 0 or not (starts_low or Tiers.overrides.has("lens_plain")):
 		return
-	if LoadYield.warm_view != null:
-		var t0 := Time.get_ticks_msec()
-		for m: ShaderMaterial in _paints(map):
-			var own := m.shader
-			m.shader = _street(own)
-			await LoadYield.step("the view from behind")
-			m.shader = own
-		print("view from behind: shaders ready in %d ms" % (Time.get_ticks_msec() - t0))
-	_lean = true
+	var t0 := Time.get_ticks_msec()
+	for m: ShaderMaterial in [map.building_material, map.flat_material]:
+		var own := m.shader
+		var lean := GpuQuirks.street_shader(own, plain > 1)
+		m.shader = lean
+		await LoadYield.step("the view from behind")
+		m.shader = own
+		_prepared[own] = lean
+	print("view from behind: shaders ready in %d ms" % (Time.get_ticks_msec() - t0))
 
 
 ## The ground and the houses take their shaders for this view once those are ready, and give them back with the lens.
 func _dress(map: Object) -> void:
-	if on == _dressed:
+	if _prepared.is_empty() or on == _dressed:
 		return
 	_dressed = on
-	for m in _paints(map):
+	var changed := 0
+	for m: ShaderMaterial in [map.building_material, map.flat_material]:
 		if on:
-			_own[m] = m.shader
-		m.shader = _street(_own[m]) if on and _lean and _plain() > 0 else _own[m]
+			var lean: Shader = _prepared.get(m.shader)
+			if lean != null:
+				_own[m] = m.shader
+				m.shader = lean
+				changed += 1
+		elif _own.has(m):
+			m.shader = _own[m]
+			_own.erase(m)
+	_lean = changed == 2
 
 
-func _paints(map: Object) -> Array[ShaderMaterial]:
-	return [map.building_material, map.flat_material]
-
-
-## `--gfx=lens_plain=`: 0 the shaders from above, 1 this view's own, 2 (a test) with no openings in landmarks either.
-func _plain() -> int:
-	return int(Tiers.value(Tiers.level, "lens_plain", 1))
-
-
-func _street(own: Shader) -> Shader:
-	return GpuQuirks.street_shader(own, _plain() > 1)
-
-
-## Whether a deck over the car, over the high camera or between them is too low for the camera, or the car is
-## in a tunnel or about to enter one (its lid is the ground itself, which is no deck).
+## Whether a deck over the car, over the high camera or between them is too low for the camera.
 func _low_deck(map: Object, at: Vector3, yaw: float) -> bool:
 	var away := Vector3(sin(deg_to_rad(yaw)), 0.0, cos(deg_to_rad(yaw))) * HIGH_BACK
-	for k: float in [0.0, 0.5, 1.0, -0.5, -1.0]:
+	for k: float in [0.0, 0.5, 1.0]:
 		var p := at + away * k
-		if map.in_tunnel(p.x, p.z, at.y):
-			return true
-		if k < 0.0:
-			continue
 		for top: float in map._decks_at(p.x, p.z):
 			if top > at.y + DECK_LEAST and top - DECK_SLAB < at.y + HIGH_UP + DECK_ROOM:
 				return true
@@ -256,6 +336,15 @@ func _light(car: Node3D) -> void:
 
 func _place_behind(cam: Camera3D, car: Node3D, yaw: float, fast: float, high: bool, dt: float) -> void:
 	_light(car)
+	cam.global_transform = _behind_pose(cam, car, yaw, dt)
+	cam.near = _high_near if high else 0.3
+	cam.fov = HIGH_FOV if high else lerpf(CHASE_FOV.x, CHASE_FOV.y, fast)
+
+
+var _high_near := HIGH_NEAR
+
+
+func _behind_pose(cam: Camera3D, car: Node3D, yaw: float, dt: float) -> Transform3D:
 	var at := car.get_global_transform_interpolated().origin
 	_y = at.y if absf(at.y - _y) > 3.0 else lerpf(_y, at.y, 1.0 - exp(-HEIGHT_RATE * dt))
 	at.y = _y
@@ -266,9 +355,8 @@ func _place_behind(cam: Camera3D, car: Node3D, yaw: float, fast: float, high: bo
 	var reach := away * back + Vector3.UP * (lerpf(HIGH_UP, UP, _duck) - 1.3)
 	var room := _room(cam, car, from, reach, back)
 	_back = minf(room, move_toward(_back, room, BACK_OFF / back * dt))
-	cam.near = clampf(reach.length() * _back - HIGH_CLEAR, 0.3, HIGH_NEAR) if high else 0.3
-	cam.fov = HIGH_FOV if high else lerpf(CHASE_FOV.x, CHASE_FOV.y, fast)
-	cam.global_transform = Transform3D(basis, from + reach * _back)
+	_high_near = clampf(reach.length() * _back - HIGH_CLEAR, 0.3, HIGH_NEAR)
+	return Transform3D(basis, from + reach * _back)
 
 
 ## The share of `reach` (`back` m along the ground) the camera can stand at before a wall.
@@ -289,18 +377,294 @@ func _room(cam: Camera3D, car: Node3D, from: Vector3, reach: Vector3, back: floa
 	return 1.0
 
 
-func _place_inside(cam: Camera3D, car: Node3D, fast: float) -> void:
-	if _cabin == null:
-		_cabin = Cabin.new()
-		_car = car
-		_inside = car.inside()
-		_inside.add_child(_cabin)
-	_cabin.fit(car.model, car.paint, car.stripe)
-	car.hide_body(true)
-	_cabin.turn_wheel(car.steer_now)
-	_cabin.visible = true
-	# The seat is the body's: it leans and dips with it.
-	var xf := car.get_global_transform_interpolated() * _inside.transform
+## Both covers pause Main. Draw the actual fitted meshes through the active
+## viewport before handing it back. The temporary short sight reaches the
+## bonnet without changing the streamer's camera or loading another sector.
+func prepare_cabin(cam: Camera3D, car: Node3D, garage: Node) -> void:
+	if LoadYield.warm_view == null or not bool(Tiers.value(Tiers.level, "lens_cabin", true)):
+		return
+	if garage != null:
+		var changed := _garage_look.bind(cam, car, garage)
+		garage.painted.connect(changed)
+		garage.upgraded.connect(changed)
+		garage.closed.connect(_finish_preview.bind(cam))
+	LoadYield.warm_look()
+	await _draw_cabin(cam, car, true)
+
+
+func _garage_look(_id: String, cam: Camera3D, car: Node3D, garage: Node) -> void:
+	if not garage.is_open() or (is_instance_valid(_cabin) and _cabin.fitted(car.model, car.paint, car.stripe, car.dashboard_boar)):
+		return
+	garage.cabin_pending = true
+	await _draw_cabin(cam, car, false)
+	if is_instance_valid(garage) and _preview == null:
+		garage.cabin_pending = false
+
+
+func _draw_cabin(cam: Camera3D, car: Node3D, loading: bool) -> void:
+	if not Models.PLAYER_BODIES.has(car.model):
+		return
+	# Two look changes may arrive before the previous preview drew.
+	_finish_preview(cam)
+	var view := cam.get_viewport() as SubViewport
+	var preview := Camera3D.new()
+	_preview = preview
+	preview.far = 4.0
+	preview.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	view.add_child(preview)
+	_preview_inside = is_instance_valid(_cabin) and _cabin.visible
+	_place_inside(preview, car, 0.0)
+	preview.make_current()
+	if loading:
+		view.scaling_3d_scale = 1.0
+		await LoadYield.step("the driver's seat")
+	else:
+		view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		if DisplayServer.get_name() == "headless":
+			await view.get_tree().process_frame
+		else:
+			await RenderingServer.frame_post_draw
+	if _preview == preview:
+		_finish_preview(cam)
+
+
+## A later paint or equipment change can supersede a pending preview.
+## Return the viewport to the same owner before starting the next draw.
+func _finish_preview(cam: Camera3D) -> void:
+	if not is_instance_valid(_preview):
+		return
+	cam.make_current()
+	_preview.queue_free()
+	_preview = null
+	if not _preview_inside:
+		_leave_seat()
+
+
+func _place_inside(cam: Camera3D, car: Node3D, fast: float, dt := 0.0, quality := Tiers.level) -> void:
+	_show_seat(car, quality, dt)
 	cam.near = 0.06
 	cam.fov = lerpf(CABIN_FOV.x, CABIN_FOV.y, fast)
-	cam.global_transform = xf * Transform3D(Basis.from_euler(Vector3(deg_to_rad(-CABIN_DOWN), 0.0, 0.0)), _cabin.eye)
+	cam.global_transform = _seat()
+
+
+func _fit_seat(car: Node3D, quality: int) -> void:
+	if not is_instance_valid(_cabin) or car != _car:
+		if is_instance_valid(_cabin):
+			_leave_seat()
+			_cabin.queue_free()
+		_cabin = Cabin.new()
+		# The shell, wheel and instruments are placed at render rate like the camera.
+		# Keep the car as lifetime owner without interpolating this pose a second time.
+		_cabin.top_level = true
+		_cabin.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		_car = car
+		_inside = car.inside()
+		_cabin.hide()
+		_inside.add_child(_cabin)
+		car.relocated.connect(_cabin.reset_motion)
+	_cabin.fit(car.model, car.paint, car.stripe, car.dashboard_boar, Cabin.detailed(quality))
+	# Sample the whole sprung body. Its local pose alone is the latest physics
+	# tick, up to a full kerb bounce ahead of the interpolated chassis.
+	_cabin.global_transform = _inside.get_global_transform_interpolated()
+
+
+func _show_seat(car: Node3D, quality: int, dt: float) -> void:
+	_fit_seat(car, quality)
+	if not _cabin.visible:
+		car.hide_body(true)
+		_cabin.show()
+	_cabin.drive(car.steer_now, car.forward_speed, car.brakes_on, dt)
+
+
+## The seat is the body's: it leans and dips with it.
+func _seat() -> Transform3D:
+	return _cabin.global_transform * Transform3D(Basis.from_euler(Vector3(deg_to_rad(-CABIN_DOWN), 0.0, 0.0)), _cabin.eye)
+
+
+## Both ends are poses, never extra viewports. Ask for just the destination
+## each frame so a turn while waiting cannot commit yesterday's clear road.
+func switch_view(f: FollowCamera, cam: Camera3D, sun: DirectionalLight3D, car: Node3D,
+		quality: int, dt: float, map: Object, stream: Node) -> void:
+	var at := car.get_global_transform_interpolated().origin
+	var top := cam.global_transform
+	var size := cam.size
+	var far := cam.far
+	var yaw := f.street_yaw
+	_low = _low_deck(map, at, yaw)
+	_duck = float(_low)
+	var high := _behind_pose(cam, car, yaw, dt)
+	var fast := clampf(absf(car.forward_speed) / maxf(car.max_speed * car.top_mult, 1.0), 0.0, 1.0)
+	var fov := lerpf(CABIN_FOV.x, CABIN_FOV.y, fast)
+	var to_seat := f.destination == f.INSIDE
+	# Title and garage normally prepared this already. A direct debug start
+	# needs the same fitted eye before the destination frustum is tested.
+	var seat := Transform3D.IDENTITY
+	if maxf(f.travel, f.destination) > f.BEHIND:
+		_fit_seat(car, quality)
+		seat = _seat()
+	var ready := true
+	if stream != null:
+		if f.destination > 0.0:
+			cam.set_perspective(fov if to_seat else HIGH_FOV, 0.06 if to_seat else _high_near,
+					float(Tiers.value(quality, "lens_sight")))
+			cam.global_transform = seat if to_seat else high
+		var planes := cam.get_frustum()
+		if f.destination > 0.0:
+			cam.set_orthogonal(size, 1.0, far)
+			cam.global_transform = top
+		ready = stream.prepare_switch(planes)
+	if not ready:
+		f.wait_seconds += dt
+		if f.wait_seconds >= f.MAX_VIEW_WAIT:
+			# End at the original driving view without overwriting the
+			# saved choice. The next tap can retry from the visible view.
+			f.set_mode(f.origin_view, f.overhead_view())
+			f.cancel()
+	var blocked := _low or _back < 0.999 or dt > 0.1
+	if blocked or not ready:
+		f.cut = true
+	# A turn can expose another destination sector after the handoff.
+	# Hold the current framing relative to the car while it is still safe.
+	if ready:
+		f.travel = f.destination if f.cut else move_toward(f.travel, f.destination, dt)
+	if not blocked and f.travel != f.destination and f.travelling():
+		_mode = FollowCamera.VIEW_HIGH
+		if f.travel >= f.HANDOFF:
+			_lens(cam, sun, quality)
+		var inside := false
+		if f.travel <= f.BEHIND:
+			f.approach(cam, at, high, HIGH_FOV, _high_near)
+			if on:
+				_flight_depth = maxf(0.0, (cam.global_position - high.origin).dot(cam.global_basis.z))
+				cam.far += _flight_depth
+				sun.directional_shadow_max_distance += _flight_depth
+		else:
+			inside = f.enter(cam, high, seat, fov, _high_near)
+		if _safe_frame(cam, car, map, at, stream):
+			if inside:
+				_mode = FollowCamera.VIEW_CABIN
+				_show_seat(car, quality, dt)
+			elif on:
+				_light(car)
+			return
+		# A turn into a wall or an unloaded corner cuts to the checked end.
+		release(cam, sun, true)
+		_flight_depth = 0.0
+		cam.global_transform = top
+		cam.size = size
+		cam.far = far
+	var show := f.mode if ready else f.origin_view
+	f.travel = f.stop_at(show)
+	if ready:
+		f.switching = false
+	if show == FollowCamera.VIEW_HIGH:
+		_install_high(cam, sun, car, quality, high)
+	elif show == FollowCamera.VIEW_CABIN:
+		place(cam, sun, car, show, yaw, quality, dt, map)
+
+
+## Use the exact pose whose sectors were checked. A second ray and height
+## step here could move the lens past the boundary of the resident view.
+func _install_high(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, quality: int, high: Transform3D) -> void:
+	_mode = FollowCamera.VIEW_HIGH
+	_lens(cam, sun, quality)
+	_light(car)
+	cam.global_transform = high
+	cam.near = _high_near
+	cam.fov = HIGH_FOV
+
+
+## Test the actual swept direction as well as the ordinary chase ray.
+func _safe_frame(cam: Camera3D, car: Node3D, map: Object, at: Vector3, stream: Node) -> bool:
+	if stream != null and not stream.resident(cam.get_frustum()):
+		return false
+	var reach := cam.global_position - (at + Vector3.UP * 1.3)
+	if not on:
+		reach = reach.limit_length(24.0)
+	var back := Vector2(reach.x, reach.z).length()
+	if back < 1.0:
+		return true
+	if _room(cam, car, at + Vector3.UP * 1.3, reach, back) < 0.999:
+		return false
+	for k: float in [0.25, 0.5, 0.75, 1.0]:
+		var p := at + reach * k
+		if map.in_tunnel(p.x, p.z, at.y):
+			return false
+		for deck: float in map._decks_at(p.x, p.z):
+			if deck > at.y + DECK_LEAST and deck < p.y + 1.3 + DECK_SLAB + DECK_ROOM:
+				return false
+	return true
+
+
+## Resolve the same final shot, tilt and yaw for the button, lens and statistics.
+## A bidirectional tunnel probe also protects an Above driver about to tap.
+func owner(m: Node, aim: Vector3, shot: Vector4, base: float, pitch: float, yaw: float, dt: float) -> String:
+	if m._opening_on or (m.moments != null and m.moments.playing()):
+		return "mission"
+	if m.flying or (m.boat_race != null and m.boat_race.boating()):
+		reset_tunnel()
+		return "vehicle"
+	if not Vector3(shot.x, shot.y, shot.z).is_equal_approx(aim) or not is_equal_approx(shot.w, 1.0) \
+			or not is_equal_approx(pitch, base) or not is_zero_approx(wrapf(yaw - m.cam_yaw, -180.0, 180.0)):
+		return "mission"
+	var model: String = m.car.model
+	if (m.car.borrowed() and not (m._view_lent and model == "rajdowka")) or not supports(m.fcam.mode, model):
+		return "vehicle"
+	if m.title != null and m.garage == null and m.fcam.mode == FollowCamera.VIEW_CABIN:
+		return "vehicle"
+	var covered := tunnel_fallback(m.map, m.car.global_position, m.car.rotation.y, dt, m.fcam.switching or dt == 0.0)
+	if m._view_lent:
+		return "race"
+	return "vehicle" if covered else "player"
+
+
+## The loan stays with the race even when a tunnel forces its overhead picture.
+func allows_lens(source: String) -> bool:
+	return _tunnel_hold <= 0.0 and source in ["player", "race"]
+
+
+## A press can arrive between a loan or relocation and the next camera frame.
+func cycle(m: Node) -> void:
+	if not m._city_commands_available() or not m.hud.view_available() or m._camera_source != "player" or m._view_lent:
+		return
+	if not may_cycle(m):
+		return
+	var mode := FollowCamera.cycle(m.fcam.mode, m.settings.camera_above)
+	m._set_view(mode, true, true, "hud")
+	m.hud.highlight_view(1 if mode == FollowCamera.VIEW_HIGH else 2 if mode == FollowCamera.VIEW_CABIN else 0)
+	if m.hints != null:
+		m.hints.acknowledge_view(m.wallet)
+
+
+func may_cycle(m: Node) -> bool:
+	if m.car.in_water or m.hud.race_view or not supports(FollowCamera.VIEW_CABIN, m.car.model):
+		return false
+	var aim: Vector3 = m.car.get_global_transform_interpolated().origin + Vector3.UP * m.flags.cam_lift
+	var pitch: float = m._view_pitch(false)
+	return owner(m, aim, m.activities.close_shot(aim), pitch, m.activities.tilted(pitch),
+			m.activities.turned(m.cam_yaw, m.top_down), 0.0) == "player"
+
+
+## A lens tracks the car independently of Fixed's saved diagonal. Keep the
+## chase turn rate independent of the overhead follow calculation as well.
+var _street_turn := 0.0
+
+func drive(f: FollowCamera, cam: Camera3D, sun: DirectionalLight3D, car: Node3D,
+		quality: int, dt: float, map: Object, stream: Node) -> void:
+	if f.switching and car.model != f.origin_model:
+		f.cancel()
+	var heading := rad_to_deg(car.get_global_transform_interpolated().basis.get_euler().y)
+	if f.street_yaw == INF or (not f.switching and f.mode == FollowCamera.VIEW_CABIN):
+		f.street_yaw = heading
+		_street_turn = 0.0
+	else:
+		var turn := f.turn
+		f.turn = _street_turn
+		f.street_yaw = f.follow_yaw(f.street_yaw, heading, absf(car.forward_speed), false, false, 0.0, 0.0, dt)
+		_street_turn = f.turn
+		f.turn = turn
+	if f.switching:
+		switch_view(f, cam, sun, car, quality, dt, map, stream)
+	else:
+		f.street_yaw = yaw_now(f.mode, f.street_yaw, heading)
+		place(cam, sun, car, f.mode, f.street_yaw, quality, dt, map)

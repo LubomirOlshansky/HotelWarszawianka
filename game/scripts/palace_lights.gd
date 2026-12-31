@@ -4,11 +4,15 @@ extends RefCounted
 ## event colours: purple, rainbow, green, orange, white over red, the New Year's rainbow).
 ## One table, data/palace_lights.json: an event per row (a date range or the nth weekday of a
 ## month, a pattern, two colours); the shortest matching event wins, no match is the nightly
-## gold. main.gd feeds the choice to building.gdshader's floodlight (flood_mode, flood_a,
+## gold. The game shows the calendar only while CALENDAR_ON. main.gd feeds the choice to building.gdshader's floodlight (flood_mode, flood_a,
 ## flood_b, flood_cycle) when the Palace's clock ticks and the night changes; --palace-lights=ID
 ## forces a row (shots). The clock dials and the gilt spire keep their own gold (not stone).
 
+const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const FILE := "res://data/palace_lights.json"
+## F, 2026-12-27: the Palace keeps its ordinary gold every night, no calendar or event-day colours,
+## "for now". The table and --palace-lights=ID stay, so turning it back on is this one line.
+const CALENDAR_ON := false
 ## The shader's floodlight modes.
 const MODES := {"gold": 0, "solid": 1, "split_height": 2, "rainbow": 3}
 ## A night belongs to the date it began: until 06:00 the lights keep the evening's colours.
@@ -38,6 +42,11 @@ static func for_date(y: int, m: int, d: int) -> Dictionary:
 	return best
 
 
+## What the game shows for the night of y-m-d: the calendar's row while CALENDAR_ON, else the gold.
+static func tonight(y: int, m: int, d: int) -> Dictionary:
+	return for_date(y, m, d) if CALENDAR_ON else {}
+
+
 ## The event with this id, or {} (--palace-lights=ID).
 static func by_id(id: String) -> Dictionary:
 	for e: Dictionary in events():
@@ -53,6 +62,16 @@ static func night_of(local: Dictionary) -> Array:
 		t -= 86400
 	var d := Time.get_datetime_dict_from_unix_time(t)
 	return [int(d["year"]), int(d["month"]), int(d["day"])]
+
+
+## The night the lights follow: the real one in Warsaw (at `utc`), not the game clock's. A normal
+## launch dates the game clock to this week's Friday (time_of_day.gd start_clock), so from Sunday
+## 27 December 2026 the Palace still showed Christmas. --date= (`forced`, YYYYMMDD) keeps the
+## game's own date (`game`), for shots and tests.
+static func lights_night(game: Dictionary, forced: int, utc := Time.get_unix_time_from_system()) -> Array:
+	if forced > 0:
+		return night_of(game)
+	return night_of(Time.get_datetime_dict_from_unix_time(int(utc) + TimeOfDay.warsaw_offset(utc)))
 
 
 ## The shader's parameters for an event row ({} is the gold): mode, colour a, colour b, cycle.

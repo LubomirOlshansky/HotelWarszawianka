@@ -958,12 +958,73 @@ func _b_look() -> void:
 	pl = tj.offer_places()
 	_ok(pl.size() == 4 and pl[3]["group"] == "drop" and pl[3]["at"] == PISTACJA and pl[3]["colour"] == GREEN \
 			and pl[3]["name"] == ["Limitka · PISTACJA DO KOŃCA", "Limited drop · PISTACJA DO KOŃCA"], "on Friday 17:00 the drop is listed too")
+	_pinned_fares(pl)
 	_hour(12.0, 1)
 	_ok(tj.offer(0) and tj.offer_places().is_empty(), "empty while a request is up")
 	_press(0)
 	_ok(_in_stage(Trend.Stage.PICKUP) and tj.offer_places().is_empty(), "empty during a run")
 	_abort()
 	_mark("B")
+
+
+func _pinned_fares(places: Array) -> void:
+	var player_gate: Callable = tj.start_blocker
+	var drop: Callable = tj.drop_pin
+	var van_offers: int = tj._ml_n
+	var used := [false]
+	tj.start_blocker = func() -> String: return ""
+	tj.drop_pin = func() -> void:
+		used[0] = true
+		tj.pin_changed({}, {})
+	tj.quiet = true
+	for place: Dictionary in places.slice(1):
+		var pin := Trend.Lines.place_entry(place).merged({"taken": true})
+		var group := str(place["group"])
+		tj.pin_changed({}, pin)
+		used[0] = false
+		_at(HOME)
+		tj._look()
+		_ok(_idle() and not used[0], "%s START waits for arrival" % group)
+		_at(place["at"])
+		tj._look()
+		_ok(_is_phase(Activity.Phase.OFFER) and used[0] and str(tj.order.get("kind", "trend")) == group,
+				"%s START uses the pin and opens its own request during quiet time" % group)
+		if _is_phase(Activity.Phase.OFFER):
+			_press(1)
+	for place: Dictionary in places:
+		var group := str(place["group"])
+		var cutoff: float = {"drop": 18.5, "trend": 20.0, "mlask": 21.0}[group]
+		var pin := Trend.Lines.place_entry(place).merged({"taken": true})
+		_hour(cutoff - 0.01, 5)
+		tj.pin_changed({}, pin)
+		_at(HOME)
+		tj._look()
+		_ok(_idle() and not hud.card_showing(), "%s waits for arrival before the cutoff" % group)
+		_hour(cutoff + 0.01, 5)
+		used[0] = false
+		_at(place["at"])
+		tj._look()
+		_ok(used[0] and _idle() and not hud.card_showing() and hud.toasts_en.back() == "This job is no longer available",
+				"%s clears its pin without an offer when it closes en route" % group)
+		if _is_phase(Activity.Phase.OFFER):
+			_press(1)
+		if group == "mlask":
+			_hour(17.0, 4)  # The van is at a different stop today.
+			tj.pin_changed({}, pin)
+			used[0] = false
+			tj._look()
+			_ok(used[0] and _idle() and not hud.card_showing() and hud.toasts_en.back() == "This job is no longer available",
+					"Mlask clears its pin without an offer when the van has moved")
+			if _is_phase(Activity.Phase.OFFER):
+				_press(1)
+			_at(HOME)
+			_hour(17.0, 5)
+			tj._look()
+	tj.quiet = false
+	tj.start_blocker = player_gate
+	tj.drop_pin = drop
+	tj._ml_n = van_offers
+	_rested()
 
 
 # --- C. the request ---------------------------------------------------------------------------------

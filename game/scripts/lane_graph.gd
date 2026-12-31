@@ -748,6 +748,22 @@ func snap(p: Vector2, reach: float, heading := Vector2.ZERO, scc_only := false, 
 	return best
 
 
+## `snap` for a place far from every road (the boars' meadow): the lane at the road point nearest to `p`, however far.
+## Walks the whole graph, so only for a new goal, never every frame.
+func snap_far(p: Vector2, height_at := INF) -> Array:
+	var near := Vector2.INF
+	var near_d := INF
+	for e in e_first.size():
+		if e_tn[e] >= 0 or node_scc[e_a[e]] == 0 or node_scc[e_b[e]] == 0:
+			continue
+		for i in range(e_first[e], e_first[e] + e_count[e]):
+			var d := p.distance_squared_to(pts[i])
+			if d < near_d and (height_at == INF or absf(height(e, cum[i]) - height_at) <= ROAD_LEVEL_GAP):
+				near_d = d
+				near = pts[i]
+	return snap(near, CELL * 0.5, Vector2.ZERO, true, false, true, false, height_at) if near.is_finite() else []
+
+
 ## A clear start (F 2026-12-14, build 21: "a car was already stuck right behind me, waiting"):
 ## the lane point by the kerb (the right-hand lane) of the road nearest to p going `heading`'s way,
 ## within `reach` m: [point, edge, s] or []. A start put down between two lanes blocks both, and
@@ -987,6 +1003,13 @@ func _opposing_side_ok(e: int) -> bool:
 	return e_lanes[e] == 1 and e_lw[e] >= OPPOSING_MIN_WIDTH and e_bridge[e] == 0 \
 			and e_dk[e] < 0 and e_tn[e] < 0 and e_access[e] == 0 and e_cf[e] == 0 \
 			and e_shut[e] == INF and e_open[e] == -INF
+
+
+## The game has its graph: drop the city's lists it was made from. Everything in them has a packed copy
+## here and nothing in the game reads them again (about 6 MB of small dictionaries, 2026-12-27).
+static func let_go(city: Dictionary) -> void:
+	city.erase("graph")
+	city.erase("road_rule_marks")
 
 
 ## Reserve per-edge slots for the cache without computing exclusions or merges.

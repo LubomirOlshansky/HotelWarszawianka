@@ -36,6 +36,7 @@ extends CharacterBody3D
 var spent_usec := 0
 
 const Access := preload("res://scripts/access.gd")
+const Contact := preload("res://scripts/car_contact.gd")
 const StopAssist := preload("res://scripts/stop_assist.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneAssist := preload("res://scripts/lane_assist.gd")
@@ -78,6 +79,7 @@ signal nitro_started
 signal jammed
 ## Loop 10a: rolled into the water, at `speed` m/s (once; the game splashes and tows it out).
 signal splashed(speed: float)
+signal relocated
 
 @export var max_speed := 30.0        # m/s, about 108 km/h
 ## Loop 3d-1: the most the gas asks for here (main.gd sets it in a pedestrian zone: 20 km/h).
@@ -193,6 +195,7 @@ var steer_gain := 1.0
 ## "Ołdi TT" parody), the tuning multipliers (engine: top speed and pull, tyres: grip) and nitro.
 ## All 1.0 / off by default, so a car nobody has tuned drives exactly as before.
 var model := "hatch"
+var dashboard_boar := false
 ## F 2026-11-24 (bought at Mirek's, upgrades.gd LOOKS): the GT wing on the body (models.gd
 ## player_meshes `wing`, the same one mesh) and the underglow (one additive pad under the car,
 ## drawn only when owned: +1 draw call then, none otherwise).
@@ -213,12 +216,20 @@ const BIKE_PULL := 0.8
 const BUS_TOP := 15.3
 const BUS_PULL := 0.5
 const BUS_TURN := 0.8
-## The zoo's open truck (boar_truck.gd) and the portable toilets', the same one (toilet_crew.gd): half its box.
-const BOAR_TRUCK_HALF := Vector2(1.0, 2.6)
+## The portable toilets' tractor (toilet_rig.gd): half its box.
+const TOILET_RIG_HALF := Vector2(1.2, 3.4)
 ## What the player drives for a job and doesn't own: no nitro, no underglow, none of the car's own tuning.
-const BORROWED := {"bike": [BIKE_TOP, BIKE_PULL], "ogorek": [BUS_TOP, BUS_PULL], "rajdowka": [27.0, 1.0], "boar_truck": [18.0, 1.0], "toilet_truck": [18.0, 1.0]}
+const BORROWED := {"bike": [BIKE_TOP, BIKE_PULL], "ogorek": [BUS_TOP, BUS_PULL], "rajdowka": [27.0, 1.0], "toilet_truck": [25.0, 0.7]}
 ## A rally stage's handling (rally_drive.gd; rally.gd lends it with the car "rajdowka" and takes it back), null: the car's own.
 var rally: RefCounted
+## A trailer for a job (boar_rush.gd): the most any car drives with it (m/s), 0 none. The player's own car then pulls,
+## tops out, grips and turns like the plain hatch, without nitro, so no garage buys a record.
+var tow_top := 0.0:
+	set(v):
+		var was := tow_top > 0.0
+		tow_top = v
+		if was != (v > 0.0):
+			_apply_handling()
 ## Half the collision box, across and along (m): the car's, and the bus's while it is driven. `refitted` says it changed.
 const HALF := Vector2(0.9, 2.0)
 var half := HALF
@@ -965,7 +976,7 @@ func _step(dt: float) -> void:
 			speed = move_toward(speed, top, 4.0 * dt)
 	else:
 		speed = move_toward(speed, 0.0, 5.0 * dt)
-	speed = minf(speed, BORROWED[model][0] if borrowed() else max_speed * top_mult * maxf(_tune_top() * TUNE_NITRO_TOP, maxf(NITRO_TOP, nitro_top_scale)))
+	speed = minf(speed, top_speed() if levelled() else max_speed * top_mult * maxf(_tune_top() * TUNE_NITRO_TOP, maxf(NITRO_TOP, nitro_top_scale)))
 	speed = _reverse_gate(speed, speed_in, brake_now, dt)
 	var cap := _assist_cap(speed, fwd, dt)
 	if speed > cap:
@@ -1244,17 +1255,6 @@ func _step(dt: float) -> void:
 	_body.rotation.x = lerpf(_body.rotation.x, pitch, 1.0 - exp(-8.0 * dt))
 
 
-## Best measured point on one collider in the current physics step.
-class Contact:
-	var id := 0
-	var collider: Object
-	var velocity := Vector3.ZERO
-	var closing := 0.0
-	var own := 0.0
-	var normal := Vector3.ZERO
-	var position := Vector3.ZERO
-
-
 ## Measure every slide point before dispatch, since pressure can change a mover's speed.
 func _report_contacts(hits: int, incoming: Vector3, lost: float, slipped: bool, dt: float) -> int:
 	var used := 0
@@ -1506,7 +1506,7 @@ func _pull_dry(speed: float, top: float, gas: float, dt: float) -> float:
 	if drag_fade >= 0.0:
 		return minf(top, speed + accel * accel_mult * (nitro_accel_scale if nitro_on else 1.0) * (onset + (1.0 - onset) * gas) * dt \
 				* (1.0 - drag_fade * clampf(speed / maxf(top_speed(), 0.1), 0.0, 1.0)))
-	if (tune.has("a0") or new_curve()) and not borrowed() and _drag_free():
+	if (tune.has("a0") or new_curve()) and not levelled() and _drag_free():
 		# The car's own top end on the curve (its feel.high and the engine's stages, the garage's
 		# numbers: 1 on the stock hatch) over the knee, as the old pull had it.
 		var a := PullCurve.pull(float(tune.get("a0", PullCurve.A0)) * accel_mult, float(tune.get("p", PullCurve.P)), speed, top_speed()) \
@@ -1517,7 +1517,7 @@ func _pull_dry(speed: float, top: float, gas: float, dt: float) -> float:
 	if nitro_on and tune.get("nitro", false) and _drag_free():
 		return minf(top, speed + (accel * accel_mult * (onset + (1.0 - onset) * gas) * (1.0 - _fade * clampf(speed / top_speed(), 0.0, 1.0)) \
 				* high_share(speed) + _nitro_kick(speed)) * dt)
-	return minf(top, speed + accel * (BORROWED[model][1] if borrowed() else accel_mult) * (nitro_accel_scale if nitro_on else 1.0) \
+	return minf(top, speed + accel * (BORROWED[model][1] if borrowed() else (1.0 if tow_top > 0.0 else accel_mult)) * (nitro_accel_scale if nitro_on else 1.0) \
 			* (onset + (1.0 - onset) * gas) * dt * (1.0 - _fade * clampf(speed / top_speed(), 0.0, 1.0)) * high_share(speed))
 
 
@@ -1532,7 +1532,7 @@ func _nitro_kick(speed: float) -> float:
 ## `tune.top` on the top speed: never in the drag, whose top street_meet.gd writes into top_mult
 ## itself (the audit, 2026-12-10: `tune` never touches top_mult, so it can't overwrite or restore it).
 func _tune_top() -> float:
-	if not _drag_free() or borrowed():
+	if not _drag_free() or levelled():
 		return 1.0
 	return float(tune.get("top", PullCurve.TOP if new_curve() else 1.0))
 
@@ -1551,7 +1551,7 @@ func _high_rel(speed: float) -> float:
 
 ## The share of the pull at `speed` (m/s): 1 under the knee, `high_mult` over it, blended (see KNEE_SHARE).
 func high_share(speed: float) -> float:
-	if borrowed():
+	if levelled():
 		return 1.0
 	var knee := KNEE_SHARE * max_speed * top_mult
 	return lerpf(1.0, high_mult, smoothstep(knee - KNEE_BLEND, knee + KNEE_BLEND, speed))
@@ -1610,7 +1610,7 @@ func _grounded_grip(lateral: Vector3, a_long: float, dt: float) -> Vector3:
 		return lateral
 	var g := grip * wet_k * (1.0 - LOAD_REAR * maxf(nose_load, 0.0))
 	var circle := sqrt(maxf(1.0 - pow(a_long / (GR_BRAKE * 1.15), 2.0), 0.4))
-	var most := turn_pull * 1.08 * grip_mult * circle * wet_k * dt
+	var most := turn_pull * 1.08 * _tyres() * circle * wet_k * dt
 	var keep := maxf(side * exp(-g * dt), side - most)
 	return lateral * (keep / side)
 
@@ -1709,6 +1709,7 @@ func relocate(to: Transform3D) -> void:
 			rally.reset()
 	global_transform = to
 	reset_physics_interpolation()
+	relocated.emit()
 
 
 ## The stuck offer starts again from here (a tow has just moved the car, maybe only a few metres).
@@ -1733,6 +1734,7 @@ func apply_soft_cost(share: float, nudge: Vector3) -> void:
 
 ## Stop a car the game has just moved, clearing contact and pending boost while keeping its charge.
 func reset_motion() -> void:
+	relocated.emit()
 	if rally != null:
 		rally.reset()
 	_body.position.y = 0.0
@@ -1870,23 +1872,25 @@ func _apply_handling() -> void:
 				set(k, false)
 			else:
 				set(k, lerpf(float(cr[k]), float(sp[k]), b.y if k == "grip" or k == "drift_grip" else b.x))
-	grip *= grip_mult
-	drift_grip *= grip_mult
+	grip *= _tyres()
+	drift_grip *= _tyres()
 	# The car's own feel (C1a): the turn and the steering's lag always; the tail's grip only as far
 	# as the slider lets it slide at all (b.y), so the calm half stays planted in every car.
-	var tf := float(feel.get("turn", 1.0))
+	# With a job's trailer on it is the plain hatch's instead (`tow_top`); the engine keeps its own sound.
+	var own: Dictionary = FEEL_PLAIN if tow_top > 0.0 else feel
+	var tf := float(own.get("turn", 1.0))
 	turn_cap *= tf
-	turn_pull *= tf * turn_mult
+	turn_pull *= tf * (1.0 if tow_top > 0.0 else turn_mult)
 	pivot *= tf
-	steer_time *= float(feel.get("steer", 1.0))
-	onset = clampf(onset * float(feel.get("onset", 1.0)), 0.05, 1.0)
-	var tail := lerpf(1.0, 1.0 / maxf(float(feel.get("slide", 1.0)), 0.1), b.y)
+	steer_time *= float(own.get("steer", 1.0))
+	onset = clampf(onset * float(own.get("onset", 1.0)), 0.05, 1.0)
+	var tail := lerpf(1.0, 1.0 / maxf(float(own.get("slide", 1.0)), 0.1), b.y)
 	grip *= tail
 	drift_grip *= tail
-	_fade = float(feel.get("fade", 0.6))
-	high_mult = float(feel.get("high", FEEL_PLAIN["high"])) * _high_tune
+	_fade = float(own.get("fade", 0.6))
+	high_mult = float(own.get("high", FEEL_PLAIN["high"])) * _high_tune
 	_tune_note()
-	_snow_tail = minf(clampf(float(feel.get("slide", 1.0)), SNOW_TAIL_MIN, SNOW_TAIL_MAX) * float(tune.get("snow", 1.0)), SNOW_HOLD_TOP / SNOW_HOLD)
+	_snow_tail = minf(clampf(float(own.get("slide", 1.0)), SNOW_TAIL_MIN, SNOW_TAIL_MAX) * float(tune.get("snow", 1.0)), SNOW_HOLD_TOP / SNOW_HOLD)
 	_clear_snow_motion()
 
 
@@ -1900,6 +1904,8 @@ func cruise_top() -> float:
 func top_speed() -> float:
 	if borrowed():
 		return BORROWED[model][0]
+	if tow_top > 0.0:
+		return tow_top
 	if nitro_on and not (tune.get("nitro", false) and _drag_free()):
 		# The bottle's top is the car's own × nitro_top_scale (F 2026-12-05: ×1.15), as before the
 		# speed curve: the curve's TOP is not stacked on it (the stop sight at the fastest car's
@@ -2133,6 +2139,11 @@ func set_tuning(top: float, pull: float, grip_x: float, high := 1.0, turn_x := 1
 	_apply_handling()
 
 
+## The tyres' share of the grip: the garage's, or the plain hatch's with a job's trailer on.
+func _tyres() -> float:
+	return 1.0 if tow_top > 0.0 else grip_mult
+
+
 ## How much harder than the plain hatch this car corners (its own `feel.turn` and the tyres). The jobs that
 ## mind a fast corner (rides.gd, jobs.gd) divide by it, or a better car would cost stars and jars.
 func corner_share() -> float:
@@ -2186,12 +2197,17 @@ func _fit_film() -> void:
 
 ## The player's nitro is in the car being driven (a lent bus or bike has none).
 func nitro_fitted() -> bool:
-	return nitro_owned and not borrowed()
+	return nitro_owned and not levelled()
 
 
 ## What is driven now is lent for a job (BORROWED), not the player's own.
 func borrowed() -> bool:
 	return BORROWED.has(model)
+
+
+## The garage counts for nothing now: a lent vehicle, or the player's own with a job's trailer on.
+func levelled() -> bool:
+	return borrowed() or tow_top > 0.0
 
 
 func _tune_note() -> void:
@@ -2201,7 +2217,7 @@ func _tune_note() -> void:
 ## The collision box, the lamps' cones and the real light follow the body's length.
 func _fit_box() -> void:
 	_tune_note()
-	var want: Vector2 = Models.Ogorek.HALF if model == "ogorek" else (BOAR_TRUCK_HALF if model in ["boar_truck", "toilet_truck"] else HALF)
+	var want: Vector2 = Models.Ogorek.HALF if model == "ogorek" else (TOILET_RIG_HALF if model == "toilet_truck" else HALF)
 	if want == half:
 		return
 	half = want
@@ -2274,7 +2290,7 @@ func parked_copy() -> Node3D:
 
 ## N1: the nitro's taps, burn and refill (see NITRO_*).
 func _nitro_tick(dt: float) -> void:
-	var can := not borrowed() and nitro_owned and not in_water
+	var can := not levelled() and nitro_owned and not in_water
 	var can_fire := can and not _event_bottle_used
 	if nitro_hold and not _nitro_was and can_fire:
 		nitro_queued = NITRO_KEEP
@@ -2373,7 +2389,7 @@ func nitro_extend(s: float) -> void:
 
 ## N1: a tap from code (the same as a press of the button): fires a bottle as soon as it can.
 func nitro_fire() -> void:
-	if nitro_owned and not borrowed() and not _event_bottle_used:
+	if nitro_owned and not levelled() and not _event_bottle_used:
 		nitro_queued = NITRO_KEEP
 
 
@@ -2421,7 +2437,7 @@ func max_turn(v: float, gas := 0.0) -> float:
 	var roll := clampf(v / 2.0, 0.0, 1.0)
 	# GROUNDED: weight on the nose turns it in sharper, a lifted nose a little wider.
 	var weight := (1.0 + LOAD_STEER * nose_load) if weighty else 1.0
-	return maxf(w * roll, pivot * gas * (1.0 - roll)) * steer_gain * weight * (BUS_TURN if model == "ogorek" else 1.0)
+	return maxf(w * roll, pivot * gas * (1.0 - roll)) * steer_gain * weight * (BUS_TURN if model in ["ogorek", "toilet_truck"] else 1.0)
 
 
 ## Classic (steer strip + GAS/BRAKE, the default since 2026-11-04): touching a wall with the
@@ -2602,6 +2618,10 @@ func _forward() -> Vector3:
 	var f := -global_transform.basis.z
 	f.y = 0.0
 	return f.normalized()
+
+
+func set_dashboard_boar(on: bool) -> void:
+	dashboard_boar = on
 
 
 ## The body's node (it leans and dips on its springs): eye_view.gd seats the driver's view in it.

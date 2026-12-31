@@ -18,6 +18,7 @@ extends SceneTree
 ##     not shown again on the pitch, only the cheering, and he is still paid once.
 ##   godot --headless --path game --script res://tools/check_striker_lift.gd -- --nosave
 const Fakes := preload("res://tools/fakes.gd")
+const DialogueScript := preload("res://scripts/dialogue.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
 const GameCtx := preload("res://scripts/game_ctx.gd")
@@ -48,6 +49,12 @@ class TowerMap extends Fakes.FlatMap:
 		return StrikerLift.CLUB_DECK if Vector2(x, z).distance_to(StrikerLift.CLUB) < 20.0 else 0.0
 
 
+class StrikerDialogue extends Fakes.Dialogue:
+	func line(group: String, tag := "", prefer := false) -> Array:
+		var recorded := super(group, tag, prefer)
+		return DialogueScript.words(group, tag) if group == "striker_lift" else recorded
+
+
 var bad: Array[String] = []
 var _hud: Fakes.Hud
 var _wallet: Wallet
@@ -75,6 +82,7 @@ func _run() -> void:
 	_places(data)
 	_life(data)
 	_make()
+	_interrupt_and_resume()
 	_whole_run()
 	_late_run()
 	_filmed_run()
@@ -216,7 +224,7 @@ func _make() -> void:
 	_hud = Fakes.Hud.new()
 	_wallet = Wallet.new()
 	_wallet.path = SCRATCH
-	_dialogue = Fakes.Dialogue.new()
+	_dialogue = StrikerDialogue.new()
 	_heli = Heli.new()
 	_heli.bounds = Rect2(-9000, -9000, 18000, 18000)
 	var map := TowerMap.new()
@@ -226,6 +234,7 @@ func _make() -> void:
 	_heli.set_physics_process(false)
 	_heli.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_director = Activities.new()
+	_director.wallet = _wallet
 	_director.world_free = func() -> bool: return true
 	var ctx := GameCtx.new()
 	ctx.flags = DevFlags.new()
@@ -235,6 +244,8 @@ func _make() -> void:
 	ctx.dialogue = _dialogue
 	ctx.map = map
 	ctx.heli = _heli
+	ctx.tod = Fakes.Clock.new()
+	world.add_child(ctx.tod)
 	ctx.vehicle = func() -> Array: return [_heli.global_position, _heli.speed() * 3.6, _flying, _heli.speed()]
 	ctx.hour = func() -> float: return 15.0
 	ctx.take_off = func() -> void:
@@ -248,6 +259,32 @@ func _make() -> void:
 	_director.add(_lift)
 	_lift.joined(ctx)
 	_lift.invites["striker"] = ["x", "x"]
+	_lift.resume_rings["striker"] = _lift.ring
+
+
+## Leave a taken run before the hook, then give a fresh activity its saved run mark.
+func _interrupt_and_resume() -> void:
+	_wallet.persistent = false
+	_hud.vehicle_shown = true
+	_ok(_lift.ring() and _lift.answer_now(), "Halina's call starts the run")
+	var intro: Dictionary = _wallet.intro.duplicate()
+	_ok(Activity.QuestBook.cut_short(intro, "striker"), "the accepted flight survives process exit")
+	_ok(_hud.status_title != "" and _hud.hint_en != "", "the accepted flight immediately names the mission and its next action")
+	_lift.drop(true)
+	_ok(not Activity.QuestBook.cut_short(_wallet.intro, "striker"), "an explicit quit clears the resume mark")
+	_wallet.intro = intro
+	_flying = false
+	_lift._resume_seen = false
+	for i in int((Activity.RESUME_SETTLE + 1.0) / DT):
+		_lift._process(DT)
+	_ok(_lift.stage == StrikerLift.Stage.FLY and _flying and not _hud.card_showing(), "the saved flight restarts at pickup through the kit")
+	if _lift.phase == Activity.Phase.RUN:
+		_heli.place(_lift.club_at + Vector3(-55.0, -45.0, 0.0), 0.0, 80.0)
+		_lift._fly(0.1)
+		_ok("▲" in _hud.status and "▲" in _hud.hint_en and not _lift.sling.attached,
+				"below the roof: keep the mission title and tell the pilot to climb in both languages")
+		_lift.drop(true)
+	_flying = false
 
 
 ## Frames of flight: the stick towards `to` as a player holds it, `side` a sideways wobble. Stops when `done` says so.
@@ -279,6 +316,7 @@ func _whole_run() -> void:
 	_ok(_lift.ring(), "Halina does not ring")
 	_hud.press(0)
 	_hud.press(0)
+	_ok(StrikerLift.GameTime.in_hours(_lift.clock_node.hour, StrikerLift.HOURS), "taking the striker at night waits until the club opens")
 	_ok(_lift.phase == Activity.Phase.RUN and _flying and _lift.stage == StrikerLift.Stage.FLY, "taking the job does not take off")
 	_ok(_lift.party != null, "nobody parties on the roof")
 	_ok(_director.load_words().is_empty(), "before the pickup landing is not free")
@@ -287,7 +325,8 @@ func _whole_run() -> void:
 	var goal := StadiumMatch.CENTRE
 	_fly(goal, 3.0)
 	_ok(_lift._at.y > StrikerLift.CLUB_DECK - 0.1, "the sofa left the roof through it: %.0f m" % _lift._at.y)
-	_ok(_hud.status_title.contains(" · "), "the status line does not name him and the clock: %s" % _hud.status_title)
+	_ok(_hud.status_title.contains("Oskar") and _hud.count != "" and _hud.hint_en != "",
+			"the status line names Oskar, the clock and the next action")
 	_ok(_fly(goal, 200.0, 0.0, func() -> bool: return _lift.sling.lowering), "over the pitch the rope does not pay out")
 	_ok(_lift.match_scene != null, "the stadium is empty")
 	_ok(_lift.match_scene != null and _lift.match_scene.has_node("MatchPolice"), "no police at the stadium")
@@ -301,6 +340,8 @@ func _whole_run() -> void:
 	_ok(spare > 8.0 and spare < 45.0, "a straight flight leaves %.0f s of the clock" % spare)
 	_ok(_wallet.zl == zl + int(_lift.last["pay"]) and int(_wallet.jobs.get("striker_lift", 0)) == 1, "the pay is not in the wallet once")
 	_ok(_heli.sling == 0.0 and not _lift.sling.visible, "set down: the rope is still there or the helicopter still heavy")
+	_ok(_hud.status_title.contains("Oskar") and _hud.hint_en != "" and not _lift.has_target(),
+			"after set-down: keep the mission and next action visible through the goal")
 	_ok(not _lift.takes_abort(), "he is paid, and the ✕ can still give the run up")
 	_ok(_fly(goal, 10.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.RESULT), "no result card after the goal")
 	_ok(_lift._scored and _lift.match_scene.act == StadiumMatch.Act.GOAL, "he does not score")
@@ -365,3 +406,12 @@ func _given_up() -> void:
 	_lift.drop(true)
 	_ok(_wallet.zl == zl and _heli.sling == 0.0 and not _lift.sling.visible and _lift._rig.is_empty() and _lift.match_scene == null and _lift.party == null,
 			"given up with a load: something of it is left, or it was paid")
+	var rows := Activity.QuestBook.story_facts([_lift.story_def()], [15.0, 1], _wallet.intro, _wallet.jobs)
+	_ok(bool(rows[0].get("can_call")) and _director.inbox().is_empty(),
+			"after quitting, Halina can be called from QUESTS without a missed call")
+	_ok(_lift.ring(), "Halina must be callable again after quitting")
+	_lift._process(_lift.life_now() + 1.0)
+	_ok(_lift.idle() and _lift.ring(), "ignoring Halina's call must not lose the mission")
+	_hud.press(1)
+	_ok(_lift.ring(), "declining Halina's call must not lose the mission")
+	_lift.set_aside()

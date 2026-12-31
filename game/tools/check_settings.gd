@@ -146,6 +146,9 @@ func _initialize() -> void:
 	# The rivals level (race-difficulty.md): a value out of range loads clamped.
 	var bad := ConfigFile.new()
 	bad.set_value("game", "rivals", 9)
+	bad.set_value("display", "camera_view", 99)
+	bad.set_value("display", "camera_above", Main.FollowCamera.VIEW_CABIN)
+	bad.set_value("display", "pitch", 50.0)
 	bad.save(SCRATCH_OLD)
 	var br := Settings.new()
 	br.path = SCRATCH_OLD
@@ -153,6 +156,17 @@ func _initialize() -> void:
 	if br.rivals != Settings.RIVALS_LEVELS - 1:
 		print("check_settings: a saved rivals 9 loads as %d" % br.rivals)
 		same = false
+	if Main.FollowCamera.camera_row(br.camera_view, br.pitch) != 0 or br.camera_above != Main.FollowCamera.VIEW_NORMAL:
+		print("check_settings: an invalid camera ID should load as Classic")
+		same = false
+	for mode: int in [Main.FollowCamera.VIEW_HIGH, Main.FollowCamera.VIEW_CABIN]:
+		a.camera_above = Main.FollowCamera.VIEW_RISING
+		a.camera_view = mode
+		a.save()
+		b.load_file()
+		if b.camera_view != mode or b.camera_above != Main.FollowCamera.VIEW_RISING or b.view != 40.0:
+			print("check_settings: camera view %d and the overhead zoom should survive a save" % mode)
+			same = false
 	# H1: saves from before the „Charakter jazdy" slider: Sport is its right end, Cruise the new
 	# default, Grounded Realnie, and a moved sensitivity shifts it by half its offset.
 	for row: Array in [[1, 0.5, 1.0, 1], [0, 0.5, Settings.CHARACTER_DEFAULT, 1], [2, 0.5, Settings.CHARACTER_DEFAULT, 1], [0, 0.9, Settings.CHARACTER_DEFAULT + 0.2, 1]]:
@@ -303,6 +317,7 @@ func _initialize() -> void:
 	ok = await _check_confirms() and ok
 	ok = await _check_howto() and ok
 	ok = _check_padel_3d() and ok
+	ok = _check_tasting_default() and ok
 	print("settings: %s" % ("OK" if ok else "PROBLEM"))
 	quit(0 if ok else 1)
 
@@ -492,8 +507,9 @@ func _restore_defaults() -> bool:
 	settings.character = 1.0
 	settings.nav_hints = Access.Hints.QUIET
 	game.settings = settings
-	game.top_down = game.fcam.set_mode(Main.FollowCamera.VIEW_TOP_DOWN)
-	settings.camera_view = Main.FollowCamera.VIEW_TOP_DOWN
+	game.top_down = game.fcam.set_mode(Main.FollowCamera.VIEW_CABIN)
+	settings.camera_above = Main.FollowCamera.VIEW_RISING
+	settings.camera_view = Main.FollowCamera.VIEW_CABIN
 	game._started = true
 	game.car = Main.Car.new()
 	root.add_child(game.car)
@@ -508,14 +524,21 @@ func _restore_defaults() -> bool:
 	settings.grade = Grades.SETTING.find("neon")
 	game._on_setting("night_look", Grades.DEV_NIGHT.find("moon"), true)
 	game._on_setting("defaults", 1)
-	var ok := settings.writes == 1 and game.blips == 1 and settings.quality == Settings.AUTO \
-			and not game.top_down and settings.camera_view == Settings.new().camera_view \
+	var ok := settings.camera_above == Main.FollowCamera.VIEW_NORMAL and settings.writes == 1 and game.blips == 1 and settings.quality == Settings.AUTO \
+			and game.fcam.mode == Main.FollowCamera.VIEW_NORMAL and settings.camera_view == Settings.new().camera_view \
 			and is_equal_approx(settings.character, Settings.CHARACTER_DEFAULT) \
 			and settings.nav_hints == Access.Hints.BALANCED and Access.nav_hints == Access.Hints.BALANCED
 	if not ok:
 		print("A27 Restore Defaults called save %d times and played %d blips" % [settings.writes, game.blips])
 	if settings.grade != Settings.new().grade or game.tod.grade != "moon":
 		print("Restore Defaults should reset Colours and keep the session's Moon override")
+		ok = false
+	var writes := settings.writes
+	game._on_setting("angle", 1)
+	game._set_view(Main.FollowCamera.VIEW_HIGH, true, true, "hud")
+	game._set_view(Main.FollowCamera.VIEW_CABIN, true, true, "hud")
+	if settings.writes != writes + 3 or settings.camera_above != Main.FollowCamera.VIEW_RISING or settings.camera_view != Main.FollowCamera.VIEW_CABIN:
+		print("Each camera choice should save once and remember the last overhead mode")
 		ok = false
 	ok = _check_night_picker(game) and ok
 	ok = _check_collision_picker(game) and ok
@@ -694,6 +717,8 @@ func _check_howto() -> bool:
 	small.add_child(small_hud)
 	var little: Control = small_hud.settings_panel
 	little.open({"controls": 1, "pads": 1})
+	var old_scale := Access.text_scale
+	Access.text_scale = Access.LARGE_TEXT
 	for code: String in [Lang.PL, Lang.EN]:
 		Lang.code = code
 		await process_frame
@@ -707,6 +732,15 @@ func _check_howto() -> bool:
 			if tall > body.size.y + 0.5:
 				good = false
 				print("settings %s %s: %.0f px of rows in %.0f px" % [page, code, tall, body.size.y])
+			if page == "picture":
+				for i in SettingsPanel.ANGLE.size():
+					var button := little.find_child("angle_%d" % i, true, false) as Button
+					var words: Array = SettingsPanel.ANGLE[i]
+					if button == null or not button.is_visible_in_tree() or (button.get_child(0) as Label).text != Lang.pick(words[0], words[1]) \
+							or button.get_global_rect().end.x > body.get_global_rect().end.x + 0.5:
+						good = false
+						print("settings: Camera choice %d should fit in Picture in %s" % [i, code])
+	Access.text_scale = old_scale
 	small.queue_free()
 	Lang.code = old_lang
 	print("how to play: %s (page %s, asked %s)" % ["OK" if good else "WRONG", panel.page(), asked])
@@ -842,3 +876,23 @@ func _check_padel_3d() -> bool:
 		print("  padel 3D: the switch is not Auto, Off, On")
 		good = false
 	return good
+
+func _check_tasting_default() -> bool:
+	var cfg := ConfigFile.new()
+	cfg.set_value("debug", "tasting2", false)
+	cfg.save(SCRATCH_OLD)
+	var s := Settings.new()
+	s.path = SCRATCH_OLD
+	s.load_file()
+	var upgraded := s.tasting2
+	s.tasting2 = false
+	s.device = ""
+	s.save()
+	var reloaded := Settings.new()
+	reloaded.path = SCRATCH_OLD
+	reloaded.load_file()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_OLD))
+	var ok := Settings.new().tasting2 and upgraded and not reloaded.tasting2
+	if not ok:
+		print("tasting2: new and upgraded players should get 2.0, and the current DEV override should survive reload")
+	return ok

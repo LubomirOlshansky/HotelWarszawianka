@@ -10,6 +10,7 @@ extends RefCounted
 ##
 ## Every `xf` is a wall's or a thing's own frame: x to the right along the wall, y up, z out to the street.
 
+const FineParts := preload("res://scripts/fine_parts.gd")
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
 
@@ -43,6 +44,8 @@ static func tri(st: SurfaceTool, xf: Transform3D, a: Vector3, b: Vector3, c: Vec
 
 
 static func quad(st: SurfaceTool, xf: Transform3D, a: Vector3, b: Vector3, c: Vector3, d: Vector3, colour: Color, part := Models.FIXED) -> void:
+	if FineParts.splits(st) and minf(a.distance_to(b), b.distance_to(c)) < FineParts.THIN:
+		st = FineParts.cell(xf * a)
 	tri(st, xf, a, b, c, colour, part)
 	tri(st, xf, a, c, d, colour, part)
 
@@ -391,10 +394,10 @@ static func _planter(st: SurfaceTool, xf: Transform3D, w: float, green: float, k
 
 static func _scooter(st: SurfaceTool, xf: Transform3D, tint: Color) -> void:
 	box(st, xf, Vector3(0, 0.16, 0), Vector3(0.16, 0.1, 1.0), Color("#24272a"))
-	box(st, xf, Vector3(0, 0.62, 0.48), Vector3(0.08, 1.05, 0.08), tint)
+	box(st, xf, Vector3(0, 0.62, 0.48), Vector3(0.11, 1.05, 0.08), tint)
 	box(st, xf, Vector3(0, 1.14, 0.48), Vector3(0.5, 0.06, 0.06), Color("#24272a"))
 	for z: float in [-0.5, 0.52]:
-		box(st, xf, Vector3(0, 0.13, z), Vector3(0.07, 0.26, 0.26), Color("#17181c"))
+		box(st, xf, Vector3(0, 0.13, z), Vector3(0.06, 0.26, 0.26), Color("#17181c"))
 
 
 ## A crown of eight flat faces.
@@ -2363,30 +2366,9 @@ static func _panes(st: SurfaceTool, xf: Transform3D, w: float, low: float, high:
 		box(st, xf, Vector3(0, lerpf(low, high, float(i) / rows), z), Vector3(w, 0.06, 0.08), paint)
 
 
-## A slim crown in three bands of seven flat faces, wide low down.
+## A tree's crown (props.gd `leaf_crown`, which the city's places use too).
 static func _crown(st: SurfaceTool, xf: Transform3D, r: Vector3, colour: Color) -> void:
-	var rings: Array[Vector2] = [Vector2(0.3, -1.0), Vector2(0.92, -0.55), Vector2(1.0, 0.1), Vector2(0.62, 0.72), Vector2(0.0, 1.0)]
-	# Each ring is turned a little on the one under it; both sides of a joint use the same corners, so no light shows.
-	var at := func(k: int, i: int) -> Vector3:
-		var a := TAU * (i % 7 + 0.25 * k) / 7.0
-		return Vector3(cos(a) * r.x * rings[k].x, r.y * rings[k].y, sin(a) * r.z * rings[k].x)
-	var foot: Array = []
-	for i in 7:
-		foot.append(at.call(0, i))
-	_flat(st, xf, foot, Vector3.DOWN, colour.darkened(0.3))
-	for k in rings.size() - 1:
-		for i in 7:
-			var a := TAU * (i + 0.5 + 0.25 * k) / 7.0
-			var n := Vector3(cos(a), 0.9 * (k - 1.2), sin(a)).normalized()
-			# Patches of yellow and of deep olive, as on the city's own trees.
-			var tint := colour.darkened(0.14 - 0.07 * k).lightened(0.05 * (i % 3))
-			var pick := (i * 5 + k * 3) % 8
-			if pick == 1 or pick == 6:
-				tint = tint.lerp(Color("#c9a22c"), 0.34)
-			elif pick == 3:
-				tint = tint.lerp(Color("#4e5420"), 0.38)
-			var pts: Array = [at.call(k, i), at.call(k, i + 1), at.call(k + 1, i + 1), at.call(k + 1, i)]
-			_flat(st, xf, pts if k < 3 else pts.slice(0, 3), n, tint)
+	Props.leaf_crown(st, xf, r, colour)
 
 
 ## A bough or a piece of trunk from `a` to `b`, `thick` m square.

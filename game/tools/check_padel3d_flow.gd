@@ -4,8 +4,8 @@ extends SceneTree
 ## target challenge and back to the city. Guards that every stage leads to the next, that a pause
 ## stops the clock, that a replay changes nothing in the match, that each match is reported once, and
 ## that nothing is left behind on the audio server. Then the first-time lesson: a first visit opens it,
-## every step has its words for touch, keys and pad in both languages, Skip and the last step both save
-## that it was seen and lead to the club, and How to play brings it back.
+## every step has its words for touch, keys and pad in both languages, a normal Skip saves progress
+## and leads to the club, and How to play brings the lesson back.
 ##   godot --headless --path game --fixed-fps 30 --script res://tools/check_padel3d_flow.gd -- --nosave
 ## With --shots=DIR (and a window) it saves a picture of every stage instead of hurrying.
 
@@ -529,11 +529,21 @@ func _lesson() -> void:
 		_m._show_lesson()
 		var r: Rect2 = _m._hud.layout()["lesson_skip_hit"]
 		_want(r.size.x >= 43.5 * _m._hud.layout()["scale"] and r.size.y >= 43.5 * _m._hud.layout()["scale"], "the lesson's Skip is smaller than a finger")
-		for down in [true, false]:
-			var t := InputEventScreenTouch.new()
-			t.position = r.get_center()
-			t.pressed = down
-			_m._unhandled_input(t)
-		_want(kept.get("lesson", false) and _m.stage == &"title" and _m._hud._lesson_text.is_empty(), "Skip did not save the lesson and open the club")
+		var touch := InputEventScreenTouch.new()
+		touch.position = r.get_center()
+		touch.pressed = true
+		_m._unhandled_input(touch)
+		touch.pressed = false
+		touch.canceled = true
+		_m._unhandled_input(touch)
+		_want(_m._lesson != null and _m.stage == &"play" and _m.lesson_card_up(), "canceling Skip closed the lesson")
+		_want(not kept.has("lesson") and not kept.has("swipe_seen"), "canceling Skip saved lesson progress")
+		touch.canceled = false
+		_m._unhandled_input(touch)
+		_want(_m._lesson != null, "releasing after a canceled Skip still closed the lesson")
+		for down: bool in [true, false]:
+			touch.pressed = down
+			_m._unhandled_input(touch)
+		_want(kept.get("lesson", false) and kept.get("swipe_seen", false) and _m.stage == &"title" and _m._hud._lesson_text.is_empty(), "Skip did not save the lesson and open the club")
 		_m.queue_free()
 		await _wait(0.2)

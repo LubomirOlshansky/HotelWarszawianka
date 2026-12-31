@@ -40,7 +40,7 @@ void fragment() {
 	vec3 col = srgb_to_linear(COLOR.rgb);
 	float dither = block_dither(FRAGCOORD.xy);
 	float fade = ghost_fade(VERTEX.xy, world_pos.xz);
-	if (dither < fade * 1.2 - ghost_keep) {   // the middle of the hole is clear: a dot is five pixels of the screen here
+	if (dither < BLOCK_GHOST_THRESHOLD(fade, ghost_keep)) {
 		discard;
 	}
 	float close = length(VERTEX.xy - car_view.xy);

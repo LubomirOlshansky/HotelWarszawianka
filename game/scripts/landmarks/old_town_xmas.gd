@@ -138,7 +138,7 @@ func _xm_keep_guest(key: String) -> void:
 				var q := Vector2(map._roof_x0 + (i + 0.5) * cell, map._roof_z0 + (j + 0.5) * cell)
 				for z: PackedVector2Array in sites[k]["zone"]:
 					if Geometry2D.is_point_in_polygon(q, z):
-						_pick.encode_u16((j * map._roof_nx + i) * 2, k + 1)
+						_pick.encode_u16((j * map._roof_nx + i) * 2, int(sites[k].get("pick_id", 0)))
 						break
 		return
 

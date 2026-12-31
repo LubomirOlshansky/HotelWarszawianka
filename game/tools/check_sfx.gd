@@ -15,12 +15,14 @@ extends SceneTree
 ## never touches the 2D voices (the nitro, the player's horn).
 ## The hits heard in a row (2026-12-24): four different takes each, made again byte for byte by
 ## tools/make_sfx.py, never the same one twice in a row.
+## A kit button ticks once a press, not when the press sounded by itself, never in Promo Mode.
 ##   godot --headless --path game --script res://tools/check_sfx.gd
 
 ## Loop MW-5: club_leak and busker are the city sounds' loops (city_sounds.gd); loop MW-3: crowd_murmur and
 ## steps_guitar the crowds' (crowds.gd); traffic_car, traffic_bus and traffic_tram the traffic's
 ## (traffic_sounds.gd).
 const Sfx := preload("res://scripts/sfx.gd")
+const UiKit := preload("res://scripts/ui_kit.gd")
 const StreetMeet := preload("res://scripts/street_meet.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
 const Feedback := CollideRules.Feedback
@@ -39,7 +41,7 @@ const LOOPS := ["engine_idle", "engine_mid", "engine_high", "tyre_roll", "tyre_w
 		"city_day", "city_night", "rain", "police_siren", "ambulance_siren", "fire_siren", "club_leak", "busker", "crowd_murmur", "fountain_water", "steps_guitar",
 		"queue_chatter", "amb_river", "amb_park", "amb_square", "amb_yard", "fan_chant", "gong_bowls", "techno_thump",
 		"jazz_trio", "bike_roll", "bike_freewheel", "lift_hum", "pub_room", "traffic_car", "traffic_bus", "traffic_tram",
-		"boat_nitro_loop"]
+		"boat_nitro_loop", "truck_idle", "truck_pull", "toilet_rattle", "toilet_feet"]
 
 
 func _initialize() -> void:
@@ -87,6 +89,9 @@ func _initialize() -> void:
 			if got != exp:
 				ok = false
 				print("mode %s%s: speaks %s, want %s  <-- wrong loops" % [m, " (heli)" if heli else "", got, exp])
+	for line in await _ticks():
+		ok = false
+		print("  PROBLEM: " + line)
 	var problems := _door() + _scene_hold() + _drive_feel() + _varied() + _stone() + _traffic_brake()
 	await process_frame  # QuietQuit is installed deferred by Sfx.setup().
 	for line in problems + _impact_voice():
@@ -301,6 +306,28 @@ func _seam(s: AudioStreamWAV) -> Array:
 	var good := near <= p99 * 1.5 + 0.01 and silent <= 64
 	return [good, "seam window max step %.4f, 99.9th pct step %.4f, longest near-silent run %d samples, loops %d%s" % [
 			near, p99, silent, pb.get_loop_count(), "" if good else "  <-- seam jump or gap"]]
+
+
+func _ticks() -> Array[String]:
+	var out: Array[String] = []
+	UiKit.press_sound = Sfx.tap
+	for row: Array in [["a plain kit button", false, false, 1], ["a button with its own sound", true, false, 0],
+			["a silent button", false, true, 0]]:
+		var b := Button.new()
+		root.add_child(b)
+		for _twice in 2:  # a button is dressed again when its state changes
+			UiKit.style_button(b, UiKit.Kind.PRIMARY, 1.0)
+		if row[1]:
+			b.pressed.connect(func() -> void: Sfx.ui("blip"))
+		if row[2]:
+			b.set_meta("silent", true)
+		var before := Sfx.taps
+		b.pressed.emit()
+		await process_frame
+		if Sfx.taps - before != int(row[3]):
+			out.append("%s ticked %d times, not %d" % [row[0], Sfx.taps - before, row[3]])
+		b.free()
+	return out
 
 
 ## The one-shot door's tables and rules; the problems found.

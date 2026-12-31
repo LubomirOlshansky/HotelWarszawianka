@@ -29,6 +29,11 @@ const PROP_MESHES := ["bench_chopin", "bench", "rack", "bin"]
 const PROP_GROUPS := [&"ordinary_benches", &"bike_racks", &"bins"]
 
 
+# The runtime fixture retains real transforms, even on the dummy renderer.
+# Use that independent edge for the same batch loaded from disk.
+var _bench_edge := Vector3.INF
+
+
 func _initialize() -> void:
 	var problems: Array[String] = []
 	var map := MapBuilder.new()
@@ -54,6 +59,9 @@ func _initialize() -> void:
 		var want := "const float %s[%d]" % [arr, MapBuilder.TreeKind.SPRUCE]
 		if not shader.contains(want):
 			problems.append("foliage.gdshader has no `%s` (one per broadleaf kind)" % want)
+	# The winter snow is the trees' (and trunks'): a parked car (sway 0, tint 1) keeps its paint.
+	if not shader.contains("tree_season.w > 0.001 && (sway > 0.0 || distance(tint, vec3(1.0)) > 0.001)"):
+		problems.append("foliage.gdshader's winter snow block must skip parked cars (sway 0, tint 1): its 0.35 m cells flicker on a car roof")
 	if not ProjectSettings.has_setting("shader_globals/tree_season"):
 		problems.append("project.godot has no shader global tree_season")
 	# 2. No season in the instance data.
@@ -145,6 +153,7 @@ func _check_props(prebuilt: bool, problems: Array[String]) -> void:
 		ground.shader = preload("res://shaders/ground.gdshader")
 		var index: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SectorStreamer.INDEX_JSON))
 		map.setup_streamed(index, building, ground)
+		map.note_solids = true
 	streamer.map = map
 	streamer.add_child(map)
 	root.add_child(streamer)
@@ -172,6 +181,49 @@ func _check_props(prebuilt: bool, problems: Array[String]) -> void:
 	for detail: int in [2, 0, 3]:
 		map.update_fine(80.0, detail)
 		_expect_visibility(batches, detail, label, problems)
+	var benches := batches.get("bench") as MultiMeshInstance3D
+	if benches != null:
+		if not prebuilt:
+			var shape := benches.multimesh.mesh.get_aabb()
+			for spot: Transform3D in benches.get_meta(&"r2_spots", []):
+				var box := benches.global_transform * spot * shape
+				if _bench_edge == Vector3.INF or box.end.x > _bench_edge.x:
+					_bench_edge = Vector3(box.end.x, box.get_center().y, box.get_center().z)
+		if _bench_edge == Vector3.INF:
+			problems.append(label + " missing runtime bench transforms")
+			streamer.free()
+			return
+		var edge := _bench_edge
+		map.lens_benches(edge + Vector3.RIGHT * 24.9, 25.0)
+		if not benches.visible:
+			problems.append(label + " Blocks hid the outermost bench too soon")
+		map.lens_benches(edge + Vector3.RIGHT * 26.0, 25.0)
+		if benches.visible:
+			problems.append(label + " Blocks kept the tree padding around benches")
+		map.lens_benches(edge, 40.0)
+		map.lens_benches(edge + Vector3.RIGHT * 41.0, 40.0)
+		if benches.visible or not batches["bench_chopin"].visible:
+			problems.append(label + " lens range hid the wrong benches")
+		else:
+			print("check_trees: %s sector %s, outside the lens range one batch of %d ordinary benches is hidden" % [
+					label, PROP_SECTOR, benches.multimesh.instance_count])
+		map.lens_benches(edge + Vector3.RIGHT * 38.0, 40.0)
+		if benches.visible:
+			problems.append(label + " a bench flickered inside the return margin")
+		map.lens_benches(edge + Vector3.RIGHT * 35.0, 40.0)
+		if not benches.visible:
+			problems.append(label + " the near edge of a bench batch did not come back")
+		map.lens_benches(edge + Vector3.RIGHT * 35.0, 25.0)
+		if benches.visible:
+			problems.append(label + " a new tier left the old range")
+		map.update_fine(80.0, 0)
+		map.lens_benches(edge, 25.0)
+		if benches.visible:
+			problems.append(label + " distance overrode the governor")
+		map.update_fine(80.0, 3)
+		map.lens_benches(edge + Vector3.RIGHT * 60.0, 25.0)
+		map.lens_benches(Vector3.INF, 0.0)
+		_expect_visibility(batches, 3, label + " back above", problems)
 	map.update_fine(MapBuilder.FINE_VIEW + 1.0)
 	_expect_visibility(batches, -1, label + " wide", problems)
 	if map.has_street_props(3, 0):

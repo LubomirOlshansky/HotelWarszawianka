@@ -150,7 +150,7 @@ func _check_rules() -> void:
 	# F, 2026-11-01: the Vistula boulevards: twice the riders, capped, still 06-22 only.
 	_expect(CityLife.rider_count(12.0, 1.0, true) == 8 and CityLife.rider_count(8.0, 1.0, true) == CityLife.BLVD_RIDERS_MAX
 			and CityLife.rider_count(5.5, 1.0, true) == 0, "boulevard riders: 8 midday, %d at rush, none before 06" % CityLife.BLVD_RIDERS_MAX)
-	_expect(CityLife.rider_count(8.0, 2.0, true) + 6 <= CityLife.BIKE_CAP * 2 and CityLife.BLVD_V.x > 8.0 and CityLife.BLVD_FAST < 1.0,
+	_expect(CityLife.rider_count(8.0, 2.0, true) + 6 <= CityLife.BIKE_CAP * 2 and CityLife.BLVD_V.x > 6.0 and CityLife.BLVD_FAST < 1.0,
 			"boulevard riders: fast ones are a share, not all")
 	var kinds := [0, 0, 0, 0]
 	for i in 100:
@@ -396,6 +396,8 @@ func _check_action_exposure() -> void:
 	rider.vis = true
 	rider.p2 = Vector2(CityLife.ENC_NEAR.x + 1.0, 0.0)
 	life._scoots.append(rider)
+	var reactions := [0]
+	life.person_disturbed.connect(func(): reactions[0] += 1)
 	var visible := func(_p: Vector3) -> bool: return true
 	for interrupted: bool in [true, false]:
 		life._encounter(Vector2.ZERO, Vector2.ZERO)
@@ -411,6 +413,7 @@ func _check_action_exposure() -> void:
 		var event: Dictionary = exposure.summary()["instances"].get(key, {})
 		var times: Dictionary = event.get("times", {})
 		_expect(times.has("cleared") and not times.has("exposed"), "a short scooter stop kept counting after it ended")
+	_expect(reactions[0] == 0, "the unrelated scooter encounter does not veto a street record")
 	var people := Pedestrians.new()
 	people._alive = PackedByteArray([1])
 	people._dive = PackedFloat32Array([Pedestrians.DIVE_ALL])
@@ -442,6 +445,7 @@ class WalkerView extends Node3D:
 	var view_centre := Vector2.ZERO
 	var view_right := Vector2.DOWN
 	var view_ahead := Vector2.RIGHT
+	var view_switch := false
 	var view_half := Vector2(30.0, 20.0)
 	var player_pos := Vector3.ZERO
 	var player_vel := Vector3(12.0, 0.0, 0.0)

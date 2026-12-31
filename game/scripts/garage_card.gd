@@ -44,6 +44,9 @@ const STAGE_GAP := 10.0
 ## G1: the class letters' colours (D .. S) on the badge.
 const CLASS_COLOURS := [UiKit.SUB, UiKit.GO, UiKit.NEON_CYAN, UiKit.NEON_PINK, UiKit.GOLD]
 const GAP := UiKit.GAP
+## The tab that is a screen of its own (garage_roof.gd): the roof loads under the big car, no panel.
+const RoofScreen := preload("res://scripts/garage_roof.gd")
+const ROOF := "roof"
 ## Screens v3: the ticket's sides.
 const PAD := 16.0
 ## The tabs: id, words [pl, en], the shop ids on it (the paints on "paint"), tiles across.
@@ -51,7 +54,7 @@ const TABS := [
 	{"id": "cars", "words": ["AUTA", "CARS"], "across": 5, "tile_h": 50.0},
 	{"id": "tune", "words": ["TUNING", "TUNING"], "across": 3, "tile_h": 50.0},
 	{"id": "paint", "words": ["LAKIER", "PAINT"], "across": 5},
-	{"id": "style", "words": ["STYL", "STYLE"], "across": 3, "tile_h": 50.0},
+	{"id": "style", "words": ["STYL", "STYLE"], "across": 4, "tile_h": 50.0},
 ]
 ## A tile's height (pt) and the pips of a part's level.
 const TILE_H := 58.0
@@ -87,6 +90,8 @@ var _swatch_h := SWATCH_G1_H
 ## The dim over the HUD and the city behind the card (drawn by this Control, `_draw`).
 const DIM := UiKit.SCRIM
 var _card: PanelContainer
+## The roof screen, built at its first open.
+var _roof: RoofScreen
 var _title: Label
 var _title_en: Label
 ## Screens v3: the car's name under the kicker, and the back key.
@@ -160,8 +165,7 @@ func _build() -> void:
 	_car_name = hud._label(20.0, UiKit.INK)
 	_car_name.name = "car_name"
 	_car_name.add_theme_font_override("font", UiKit.font_for(700))
-	_car_name.clip_text = true
-	_car_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiKit.shrinks(_car_name, UiKit.T_BODY, pt)
 	names.add_child(_car_name)
 	_title_en = hud._label(UiKit.T_FINE, hud.SUB)
 	_title_en.text = garage.STREET
@@ -171,29 +175,9 @@ func _build() -> void:
 	_badge.name = "class"
 	_badge.visible = false  # screens v3: the class is in the kicker (`_refresh_look`)
 	head.add_child(_badge)
-	# The money: a coin and the sum in a raised pill (mock 9).
-	var purse := PanelContainer.new()
-	purse.name = "purse"
-	var pb := UiKit.box(UiKit.RAISED, UiKit.EDGE_STRONG, pt, 20.0, 1.0, 0.0)
-	pb.content_margin_left = 12.0 * pt
-	pb.content_margin_right = 14.0 * pt
-	pb.content_margin_top = 6.0 * pt
-	pb.content_margin_bottom = 6.0 * pt
-	purse.add_theme_stylebox_override("panel", pb)
-	purse.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	head.add_child(purse)
-	var purse_row := HBoxContainer.new()
-	purse_row.add_theme_constant_override("separation", roundi(8.0 * pt))
-	purse.add_child(purse_row)
-	var coin := Control.new()
-	coin.custom_minimum_size = Vector2.ONE * 14.0 * pt
-	coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	coin.draw.connect(func() -> void: coin.draw_circle(coin.size * 0.5, coin.size.x * 0.5, UiKit.GOLD))
-	purse_row.add_child(coin)
-	_money = hud._label(15.0, UiKit.INK)
-	_money.add_theme_font_override("font", UiKit.font_for(600))
-	_money.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	purse_row.add_child(_money)
+	var money := purse()
+	_money = money[1]
+	head.add_child(money[0])
 	_bars = StatBars.new()
 	_bars.name = "bars"
 	_bars.pt = pt
@@ -270,16 +254,42 @@ func _build() -> void:
 	_leave.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_leave.pressed.connect(func() -> void: closed.emit())
 	# Mock 9: WYJAZD is the gold one; the action (KUP · 60 ZŁ) a dark button beside it.
-	_chip_kind(_leave, UiKit.Kind.PRIMARY)
+	chip_kind(_leave, UiKit.Kind.PRIMARY)
 	for b: Button in [_action, _leave]:
 		for l in b.get_child(0).get_children():
 			(l as Label).add_theme_font_override("font", UiKit.caps_font(700, 1.2, pt))
-		_fit_button(b)
+		fit_button(b)
+
+
+## The money: a coin and the sum in a raised pill (mock 9), as [pill, its label].
+func purse() -> Array:
+	var pill := PanelContainer.new()
+	pill.name = "purse"
+	var pb := UiKit.box(UiKit.RAISED, UiKit.EDGE_STRONG, pt, 20.0, 1.0, 0.0)
+	pb.content_margin_left = 12.0 * pt
+	pb.content_margin_right = 14.0 * pt
+	pb.content_margin_top = 6.0 * pt
+	pb.content_margin_bottom = 6.0 * pt
+	pill.add_theme_stylebox_override("panel", pb)
+	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var purse_row := HBoxContainer.new()
+	purse_row.add_theme_constant_override("separation", roundi(8.0 * pt))
+	pill.add_child(purse_row)
+	var coin := Control.new()
+	coin.custom_minimum_size = Vector2.ONE * 14.0 * pt
+	coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	coin.draw.connect(func() -> void: coin.draw_circle(coin.size * 0.5, coin.size.x * 0.5, UiKit.GOLD))
+	purse_row.add_child(coin)
+	var sum: Label = _hud()._label(15.0, UiKit.INK)
+	sum.add_theme_font_override("font", UiKit.font_for(600))
+	sum.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	purse_row.add_child(sum)
+	return [pill, sum]
 
 
 ## Mock 9's two halves: a button is at least its spaced capitals wide (hud._set_chip measures the
 ## plain font) and the kit's 48 pt tall; a long action takes room from WYJAZD.
-func _fit_button(b: Button) -> void:
+func fit_button(b: Button) -> void:
 	var w := 0.0
 	for l in b.get_child(0).get_children():
 		var lb := l as Label
@@ -303,7 +313,7 @@ func _tile_style(b: Button, chosen: bool, _worn: bool) -> void:
 
 
 ## A two-line chip (hud.gd `_chip`) dressed as a kit button of `kind`: its boxes and its words' colour.
-func _chip_kind(b: Button, kind: int) -> void:
+func chip_kind(b: Button, kind: int) -> void:
 	var boxes := UiKit.button_boxes(kind, pt)
 	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		b.add_theme_stylebox_override(st, boxes[st])
@@ -431,6 +441,31 @@ func _swatch(p: Dictionary) -> Button:
 	return b
 
 
+func _build_roof() -> void:
+	_roof = RoofScreen.new()
+	_roof.card = self
+	_roof.garage = garage
+	_roof.pt = pt
+	add_child(_roof)
+	move_child(_back, -1)
+	_roof.build()
+	move_child(_roof.shutter(), -1)
+	_roof.leave.connect(func() -> void: closed.emit())
+	_roof.picked.connect(func(id: String) -> void:
+		_roof.item = id
+		_roof.say(id)
+		_refresh())
+	_roof.shop.connect(func() -> void: show_tab("cars"))
+
+
+func refresh() -> void:
+	_refresh()
+
+
+func back_button() -> Button:
+	return _back
+
+
 ## The TABS id that holds shop item `id`.
 static func tab_of(id: String) -> String:
 	for t: String in ["cars", "tune", "style"]:
@@ -531,7 +566,7 @@ func _set_save_action(id: String, miss: int) -> void:
 	var low := _action.get_child(0).get_child(1) as Label
 	low.text = Lang.pick(str(short[0]).replace("{zl}", garage.wallet.money(miss)), str(short[1]).replace("{zl}", _money_en(miss)))
 	low.visible = true
-	_fit_button(_action)
+	fit_button(_action)
 
 
 ## The action pressed on a thing short of money: the pin goes on or comes off, and Mirek says so.
@@ -546,6 +581,13 @@ func _on_save(id: String) -> void:
 
 ## The tab shown (a TABS id; the old "parts" is TUNING, or AUTA in MOJE AUTO).
 func show_tab(t: String) -> void:
+	if t == ROOF:
+		tab = ROOF
+		if _roof == null:
+			_build_roof()
+		_roof.open()
+		_refresh()
+		return
 	if t == "parts":
 		t = "cars" if garage.mode == "mine" else "tune"
 	if not _pages.has(t):
@@ -556,7 +598,10 @@ func show_tab(t: String) -> void:
 	_bared = ""
 	if t != "paint" and tab_of(picked_item) != t:
 		picked_item = _first_on(t)
-	_say({"paint": "hello", "cars": "cars", "tune": "parts", "style": "style"}[t] if garage.mode != "mine" else "mine")
+	if t == "style" and picked_item == Upgrades.BOAR:
+		_say(Upgrades.BOAR)
+	else:
+		_say({"paint": "hello", "cars": "cars", "tune": "parts", "style": "style"}[t] if garage.mode != "mine" else "mine")
 	_refresh()
 
 
@@ -577,7 +622,7 @@ func pick_item(id: String) -> void:
 	tab = tab_of(id)
 	if stage != null:
 		stage.focus("engine" if id == "engine" else ("tyres" if id == "tyres" else ("nitro" if id == "nitro" else "")))
-	if Upgrades.kind(id) in ["look", "gear", "roof"]:
+	if Upgrades.kind(id) in ["look", "gear", "roof", "dashboard"]:
 		_say(id)
 	elif garage.item_rule_now(id) == "locked":
 		_say(id + "_locked")
@@ -603,8 +648,10 @@ func open(start_tab := "paint", mode := "garage") -> void:
 	_place()
 	if Gamepad.in_use():
 		# The gamepad follow-ups: the tiles, tabs and chips take focus, on the paint worn.
-		Gamepad.focus_all(_card, pt)
-		if tab == "paint":
+		Gamepad.focus_all(_card if tab != ROOF else _roof, pt)
+		if tab == ROOF:
+			_roof.action_button().grab_focus()
+		elif tab == "paint":
 			(_swatches.get(picked, _leave) as Button).grab_focus()
 		else:
 			_leave.grab_focus()
@@ -643,7 +690,12 @@ func _on_action() -> void:
 		return
 	if tab != "paint":
 		var r: String = garage.choose_item(picked_item)
-		if r == "buy":
+		if r in ["gift", "failed"]:
+			_say(picked_item + "_buy" if r == "gift" else "not_saved")
+		elif picked_item == Upgrades.BOAR:
+			_bared = picked_item if r == "worn" else ""
+			_say("boar_off" if r == "worn" else "boar_on")
+		elif r == "buy":
 			var maxed: bool = Upgrades.kind(picked_item) == "part" \
 					and Upgrades.level(garage.wallet.tune, picked_item) >= Upgrades.MAX_LEVEL
 			if Upgrades.kind(picked_item) in ["look", "gear", "roof"]:
@@ -683,9 +735,9 @@ func _set_action(pl: String, en: String, live: bool) -> void:
 	_hud()._set_chip(_action, pl, en)
 	_action.disabled = not live
 	_action_live = live
-	_chip_kind(_action, UiKit.Kind.SECONDARY)  # screens v3 (mock 9): WYJAZD is the gold one
+	chip_kind(_action, UiKit.Kind.SECONDARY)  # screens v3 (mock 9): WYJAZD is the gold one
 	_action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_fit_button(_action)
+	fit_button(_action)
 	(_action.get_parent() as Container).queue_sort()  # the row lays the new width out at once
 
 
@@ -701,6 +753,14 @@ func _refresh() -> void:
 	_money.text = w.money(int(w.zl)) if w != null else ""
 	for id: String in _pages:
 		(_pages[id] as Control).visible = id == tab
+	_card.visible = tab != ROOF
+	if _roof != null:
+		_roof.visible = tab == ROOF
+	if tab == ROOF:
+		_roof.refresh()
+		_refresh_look()
+		_place()
+		return
 	for id: String in _tab_buttons:
 		var tb: Button = _tab_buttons[id]
 		tb.set_pressed_no_signal(id == tab)
@@ -793,7 +853,7 @@ func _swatch_shows(id: String, rule: String) -> bool:
 ## or "paint".
 static func mine_shows(kind: String, rule: String) -> bool:
 	return (kind in ["car", "paint"] and rule in ["on", "switch"]) or (kind == "look" and rule == "owned") \
-			or (kind == "roof" and rule in ["switch", "worn"])
+			or (kind in ["roof", "dashboard"] and rule in ["switch", "worn"])
 
 
 ## G2: from the full map (MOJE AUTO) the shop's buys wait for the workshop: the action says where
@@ -811,7 +871,7 @@ func _refresh_look() -> void:
 	var now: Dictionary = Upgrades.stats(str(st["car"]), st["tune"], bool(st["nitro"]))
 	var after := now
 	var car_id := str(st["car"])
-	if tab != "paint" and garage.item_rule_now(picked_item) in ["buy", "short", "switch"]:
+	if tab in ["cars", "tune", "style"] and garage.item_rule_now(picked_item) in ["buy", "short", "switch"]:
 		after = Upgrades.stats_after(picked_item, st)
 		if Upgrades.kind(picked_item) == "car":
 			car_id = picked_item
@@ -825,6 +885,8 @@ func _refresh_look() -> void:
 		var roof: String = st.get("roof", "")
 		if tab == "style" and Upgrades.kind(picked_item) == "roof" and picked_item != _bared:
 			roof = picked_item
+		if tab == ROOF:
+			roof = _roof.item
 		stage.set_car(str(CarStage.Models.PLAYER_BODIES.get(car_id, "player")), p["paint"], p["stripe"], wing, neon, roof)
 		stage.visible = visible
 	var c0 := Ladder.car_class(float(now["top_mult"]), float(now["pull"]))
@@ -850,6 +912,9 @@ func _refresh_parts() -> void:
 		var pips := b.find_child("pips", true, false) as Label
 		var ink: Color = UiKit.INK
 		match r:
+			"gift":
+				price.text = Lang.pick("gratis", "free")
+				ink = UiKit.GO
 			"on", "worn":
 				price.text = Lang.pick("na aucie", "on the car")
 				ink = UiKit.GO
@@ -885,6 +950,10 @@ func _refresh_parts() -> void:
 	var row2: Dictionary = Upgrades.find(picked_item)
 	var name_pl := short_name(picked_item) if Lang.code != Lang.EN else str(row2["name"][0])
 	var name_en := str(row2["name"][1])
+	if picked_item == Upgrades.BOAR:
+		var words: Array = garage.line("boar_remove" if rule == "worn" else "boar_place")
+		_set_action(str(words[0]), str(words[1]), true)
+		return
 	match rule:
 		"on":
 			_set_action("NA AUCIE", "%s is on the road" % name_en, false)
@@ -897,6 +966,9 @@ func _refresh_parts() -> void:
 				_set_action("MASZ: NITRO", "Owned: the NITRO disc is by the pedals", false)
 		"max":
 			_set_action("POZIOM MAX", "%s is maxed" % name_en.to_lower(), false)
+		"gift":
+			var free: Array = garage.line("take_free")
+			_set_action(str(free[0]), str(free[1]), true)
 		"worn":
 			var off: Array = garage.line("take_off")
 			_set_action(str(off[0]), str(off[1]), true)
@@ -959,7 +1031,14 @@ func _place() -> void:
 		stage.position = Vector2.ZERO
 		stage.size = full
 		stage.panel_share = clampf((full.x - _card.position.x + STAGE_GAP * pt) / maxf(full.x, 1.0), 0.0, 0.7)
+		stage.tray_share = 0.0
+		stage.lead_share = 0.0
+		stage.show_boar(tab == "style" and picked_item == Upgrades.BOAR and picked_item != _bared)
 		stage.visible = visible
+		if tab == ROOF:
+			stage.panel_share = 0.0
+			stage.tray_share = _roof.place(r, _back.get_global_rect())
+			stage.lead_share = _roof.lead()
 
 
 func _draw() -> void:
@@ -968,6 +1047,8 @@ func _draw() -> void:
 
 ## For check_hud: the card and its buttons shown, in pixels.
 func ui_rects() -> Dictionary:
+	if tab == ROOF:
+		return _roof.ui_rects().merged({"leave": _back.get_global_rect()})
 	var out := {"card": _card.get_global_rect(), "action": _action.get_global_rect(), "leave": _leave.get_global_rect()}
 	for id: String in _tab_buttons:
 		if (_tab_buttons[id] as Button).visible:
@@ -981,7 +1062,7 @@ func ui_rects() -> Dictionary:
 
 
 func card_rect() -> Rect2:
-	return _card.get_global_rect()
+	return _card.get_global_rect() if tab != ROOF else _roof.ui_rects()["card"]
 
 
 func _unhandled_input(event: InputEvent) -> void:

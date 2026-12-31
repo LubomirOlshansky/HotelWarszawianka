@@ -60,7 +60,6 @@ const Notebook := preload("res://scripts/notebook.gd")
 const Messages := preload("res://scripts/messages.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 
-const HOST := "LEKTI"
 const FRIEND := "Mati"
 const COLOUR := Color("#b44cff")        ## the quest's colour: rave violet
 const SMOLA_COLOUR := Color("#ff4c6a")  ## the Smoła night's badge: the gate's red (its own questline)
@@ -810,7 +809,11 @@ func _run_tick(_dt: float) -> void:
 	match stage:
 		Stage.PICKUP:
 			var p: Vector3 = pickup["at"]
-			_status("MATI · pod blokiem", "Zatrzymaj się przy Matim", "Stop by Mati", _at, p, PICK_COLOUR)
+			if vehicle.is_valid() and bool(vehicle.call()[2]):
+				flight_status(QuestBook.words("flight_mati"), "", "%d m" % roundi(Vector2(_at.x - p.x, _at.z - p.z).length()),
+						QuestBook.words("flight_land_car"), 0.0, PICK_COLOUR)
+			else:
+				_status("MATI · pod blokiem", "Zatrzymaj się przy Matim", "Stop by Mati", _at, p, PICK_COLOUR)
 			if _arrived(_due, _at, _kmh, p, PICK_R):
 				_board()
 		Stage.MEET:
@@ -1158,6 +1161,10 @@ func meet_in_person(k := "rave") -> bool:
 	_met = true
 	start()
 	return true
+
+
+func _reward() -> Array:
+	return up_to(int(pay_for(true)[0]))
 
 
 ## He asks: the pickup at his block; JADĘ! / NIE DZIŚ. Nothing to offer without a kerb to meet at.

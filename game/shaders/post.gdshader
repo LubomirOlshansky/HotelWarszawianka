@@ -22,6 +22,9 @@ render_mode unshaded, fog_disabled, depth_test_disabled, depth_draw_never, cull_
 #include "res://shaders/common.gdshaderinc"
 #include "res://shaders/ghost.gdshaderinc"
 
+// Through the low street lens only. Keep the veil and one moving layer.
+uniform bool lens_weather = false;
+uniform float flight_depth = 0.0;
 uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform float outline_strength = 0.55;
@@ -69,6 +72,7 @@ uniform float stars = 0.0;
 #include "res://shaders/city_maps.gdshaderinc"
 uniform int reflect_steps = 10;
 uniform int reflect_refine = 3;
+uniform bool cabin_active = false;
 uniform float rain = 0.0;
 // The quality tier's share of falling streaks (tiers.gd "rain"): thins the streaks only, never
 // the daylight veil (it scaled the veil too, so Low's rain looked a third as grey as High's).
@@ -163,7 +167,9 @@ void fragment() {
 	vec2 px = 1.0 / VIEWPORT_SIZE;
 	vec3 col = texture(screen_tex, SCREEN_UV).rgb;
 
-	vec3 vc = view_pos(SCREEN_UV, INV_PROJECTION_MATRIX);
+	float depth_here = texture(depth_tex, SCREEN_UV).r;
+	vec4 center = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth_here, 1.0);
+	vec3 vc = center.xyz / center.w;
 	vec3 vr = view_pos(SCREEN_UV + vec2(px.x, 0.0), INV_PROJECTION_MATRIX);
 	vec3 vl = view_pos(SCREEN_UV - vec2(px.x, 0.0), INV_PROJECTION_MATRIX);
 	vec3 vd = view_pos(SCREEN_UV + vec2(0.0, px.y), INV_PROJECTION_MATRIX);
@@ -191,7 +197,7 @@ void fragment() {
 		edge *= 1.0 - step(0.02, ghost_fade(vc.xy, wc.xz));
 	}
 
-	if (reflect_steps > 0 && texture(depth_tex, SCREEN_UV).r > 0.0 && (lens ? edge < 0.5 && c > CABIN_REACH : jump < 0.6)) {
+	if (reflect_steps > 0 && depth_here > 0.0 && (lens ? edge < 0.5 && c > CABIN_REACH : jump < 0.6)) {
 		// A level surface? Its normal from the neighbours (view space, then world).
 		vec3 n_view = normalize(cross(vr - vl, vu - vd));
 		vec3 n = (INV_VIEW_MATRIX * vec4(n_view, 0.0)).xyz;
@@ -299,7 +305,7 @@ void fragment() {
 			}
 		}
 	}
-	if (sky_amount > 0.0 && texture(depth_tex, SCREEN_UV).r <= 0.0) {
+	if (sky_amount > 0.0 && depth_here <= 0.0) {
 		// Nothing drawn here (reversed depth: the far plane is 0): the sky.
 		col = mix(col, sky(SCREEN_UV, FRAGCOORD.xy), sky_amount);
 	}
@@ -307,7 +313,7 @@ void fragment() {
 	if (lens) {
 		// The far half of what the lens sees fades into the sky, outlines and all.
 		vec4 end = INV_PROJECTION_MATRIX * vec4(0.0, 0.0, 0.0, 1.0);
-		float haze = smoothstep(0.45, 0.97, c * -end.w / end.z);
+		float haze = smoothstep(0.45, 0.97, (c - flight_depth) / (-end.z / end.w - flight_depth));
 		col = mix(col, mix(edge_haze, sky(SCREEN_UV, FRAGCOORD.xy), sky_amount), haze);
 	}
 
@@ -368,28 +374,36 @@ void fragment() {
 		col = max(col * (1.0 + n * g_grain * 4.0) + n * g_grain * 0.02, vec3(0.0));
 	}
 
-	if (rain > 0.0) {
+	bool light_weather = lens && lens_weather;
+	bool sheltered = cabin_active && lens && c < CABIN_REACH;
+	if (rain > 0.0 && !sheltered) {
 		// Rain: a grey veil by day, and three layers of falling streaks (far: short,
 		// slow, many; near: long, fast, few), drifting with the view.
 		col = mix(col, vec3(luma) * 0.92 + 0.02, 0.18 * rain * daylight);
 		vec2 f = FRAGCOORD.xy;
-		float s = rain_layer(f + rain_shift * 0.35, vec2(5.0, 34.0), 220.0, 5.0, 0.18, 0.55 * rain * rain_density, 1.0) * 0.45
-				+ rain_layer(f + rain_shift * 0.6, vec2(7.0, 48.0), 320.0, 8.0, 0.2, 0.5 * rain * rain_density, 7.0) * 0.7
-				+ rain_layer(f + rain_shift, vec2(11.0, 70.0), 460.0, 13.0, 0.22, 0.4 * rain * rain_density, 13.0);
+		float s = 0.0;
+		if (!light_weather) {
+			s = rain_layer(f + rain_shift * 0.35, vec2(5.0, 34.0), 220.0, 5.0, 0.18, 0.55 * rain * rain_density, 1.0) * 0.45
+					+ rain_layer(f + rain_shift * 0.6, vec2(7.0, 48.0), 320.0, 8.0, 0.2, 0.5 * rain * rain_density, 7.0) * 0.7;
+		}
+		s += rain_layer(f + rain_shift, vec2(11.0, 70.0), 460.0, 13.0, 0.22, 0.4 * rain * rain_density, 13.0);
 		vec3 drop = mix(vec3(0.42, 0.46, 0.62), vec3(0.78, 0.82, 0.88), daylight);
 		col = mix(col, drop, clamp(s, 0.0, 1.0) * 0.55);
 	}
 
-	if (snowfall > 0.0) {
+	if (snowfall > 0.0 && !sheltered) {
 		// Snowfall: a faint veil by day, and three layers of flakes (far: small, slow, many;
 		// near: two-pixel, faster, few), drifting with the view; they take the light behind them.
 		col = mix(col, vec3(0.62, 0.64, 0.7), 0.06 * snowfall * daylight);
 		vec2 f = FRAGCOORD.xy;
 		float far = 0.0;
-		if (simple_snow < 0.5) {
+		if (!light_weather && simple_snow < 0.5) {
 			far = snow_layer(f + rain_shift * 0.3, 8.0, 14.0, 2.5, 0.45 * snowfall, vec2(1.0), 2.0).x;
 		}
-		vec2 mid = snow_layer(f + rain_shift * 0.6, 14.0, 24.0, 4.0, 0.45 * snowfall, vec2(3.0, 4.5), 8.0);
+		vec2 mid = vec2(0.0);
+		if (!light_weather) {
+			mid = snow_layer(f + rain_shift * 0.6, 14.0, 24.0, 4.0, 0.45 * snowfall, vec2(3.0, 4.5), 8.0);
+		}
 		vec2 near = snow_layer(f + rain_shift, 30.0, 40.0, 8.0, 0.35 * snowfall, vec2(5.0, 7.0), 14.0);
 		float fl = clamp(far * 0.5 + mid.x * 0.75 + near.x, 0.0, 1.0);
 		float bl = dot(col, vec3(0.299, 0.587, 0.114));

@@ -10,7 +10,7 @@ extends SceneTree
 ## - R4 a circle counts: only to the left, only all the way, and never by driving straight past again and again; a barrel touched costs once; the way back stays on the circle;
 ## - R5 off is off: left in every way there is, the player has their own car with its own handling at the start, the parked cars,
 ##   the city's scenes, the streets, the camera and the save are as before; the best time is kept once, for its view;
-## - R6 beside the closed races: each its own flag, button, row and words; with rally.gd's FOR_ALL the rally is every player's after the opening, the closed races only DEV's.
+## - R6 Koszyki and Karowa after the opening: both maps, their QUESTS routes, street starts and words with DEV off.
 ##   godot --headless --path game --script res://tools/check_rally.gd
 ## Prints "check_rally: OK (...)" or the problems (exit 1). `-- --grips=0.3,0.5,0.8`: only the stage driven by drivers who use so much
 ## of the tyres in the bends, a row each (how the medals' times were set).
@@ -28,7 +28,11 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Settings := preload("res://scripts/settings.gd")
+const RallyScene := preload("res://scripts/rally_scene.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const MapMarkers := preload("res://scripts/map_markers.gd")
+const MapIcons := preload("res://scripts/map_icons.gd")
+const QuestBook := preload("res://scripts/quest_book.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 
 const DT := 1.0 / 60.0
@@ -157,7 +161,7 @@ func _run() -> void:
 		_circles(s)
 		_driven(row)
 		_exits(row)
-		_street(row)
+		_street(row, s)
 	_bench.close()
 	print("check_rally: OK (%s)" % ", ".join(_notes) if _problems == 0 else "check_rally: %d problem(s)" % _problems)
 	quit(mini(_problems, 1))
@@ -184,7 +188,7 @@ func _open_world() -> void:
 		root.add_child(n)
 
 
-func _make(script: GDScript, flag := "") -> Node:
+func _make(script: GDScript, flag := "", loan: RaceBench.ViewLoan = null) -> Node:
 	var a: Node = script.new()
 	var ctx := GameCtx.new()
 	ctx.flags = {"closed_race_flag": "", "rally_flag": flag, "autopilot": false, "out_dir": ""}
@@ -198,7 +202,12 @@ func _make(script: GDScript, flag := "") -> Node:
 	ctx.soft_things = _soft
 	ctx.car = _car
 	ctx.vehicle = func() -> Array: return _here
-	ctx.lend_view = func(v: int) -> void: _views.append(v)
+	if loan != null:
+		loan.attach(ctx, root)
+	ctx.lend_view = func(v: int) -> void:
+		_views.append(v)
+		if loan != null:
+			loan._lend_view(v)
 	ctx.place_car = func(at: Vector3, yaw: float) -> void:
 		_car.position = at
 		_car.rotation.y = yaw
@@ -273,6 +282,7 @@ func _driven(row: Dictionary, grip := 0.5) -> void:
 		_director(a)
 		a.bot_grip = grip
 		_views.clear()
+		var before := [_wallet.zl, _wallet.respect, _wallet.jobs.duplicate(), _wallet._writes]
 		a.start()
 		var past := 0.0
 		var where := 0.0
@@ -300,6 +310,8 @@ func _driven(row: Dictionary, grip := 0.5) -> void:
 		_expect(absf(a.best(above) - a.total()) < 0.01 and (above or a.best(true) == INF), "R3 %s: the best time is not kept for its view" % row["id"])
 		a.card_pressed(2)
 		_expect(a.idle() and _car.model == "hatch", "R3 %s: OK does not give the car back" % row["id"])
+		_expect([_wallet.zl, _wallet.respect, _wallet.jobs, _wallet._writes] == [before[0], before[1], before[2], before[3] + 1],
+				"R3 %s: finishing must only write the new best, once" % row["id"])
 		a.free()
 	_wallet.keep.erase(Rally.KEEP)
 
@@ -346,7 +358,8 @@ func _exits(row: Dictionary) -> void:
 	var spot := Vector2(row["spot"][0], row["spot"][1])
 	var density: float = _traffic.density
 	for how: String in ["quit_fade", "quit_set", "quit_count", "quit_race", "busted", "other_view", "freed"]:
-		var a := _make(Rally)
+		var loan := RaceBench.ViewLoan.new() if how == "other_view" else null
+		var a := _make(Rally, "", loan)
 		var director := _director(a)
 		_views.clear()
 		_soft.hits = Callable()
@@ -374,6 +387,15 @@ func _exits(row: Dictionary) -> void:
 			_behind_rails(a, id)
 			_own_rails(a, id)
 			if how == "quit_race":
+				var cues: int = _hud.cues.count("count")
+				var travelled: float = a.way.at
+				a._braked = null
+				for d in a.way.donuts:
+					a.way.at = d.from - 10.0
+					a._barrel_next(d, 50.0)
+					a._barrel_next(d, 50.0)
+				_expect(_hud.cues.count("count") == cues + a.way.donuts.size(), "R5 %s: each upcoming barrel gets one brake cue" % id)
+				a.way.at = travelled
 				_straight_past(a, id)
 				a.resets = 0
 			_expect(director.recover_player() and a.resets == 1, "R5 %s: the tow truck takes the car off the stage" % id)
@@ -390,19 +412,27 @@ func _exits(row: Dictionary) -> void:
 				a.finish("busted")
 			"other_view":
 				a._result(false)
-				a.settings.camera_view = Rally.FollowCamera.VIEW_HIGH  # the player drives the city from behind too
+				a._braked = a.way.donuts[0]
+				_expect(loan.preserves(int(row["view"])), "Karowa borrows Behind and preserves both preferences")
 				a.card_pressed(1)
 				_step(a, func() -> bool: return a.stage == Rally.Stage.RACE)
 				_expect(a._from_above and _views == [int(row["view"]), Rally.FollowCamera.VIEW_NORMAL] and a.attempt_name() == "rally_%s_above" % id, "R5 %s: the other view: %s %s" % [id, _views, a.attempt_name()])
+				_expect(a._braked == null and _hud.race_view, "R5 %s: the rematch inherits the brake cue or unlocks the phone" % id)
+				_expect(loan.preserves(Rally.FollowCamera.VIEW_NORMAL), "Karowa borrows Above without overwriting Rising")
 				a.drop(true)
+				_expect(loan.preserves(-1), "Karowa restores the saved seat after the rematch")
+				loan.hud.free()
+				loan.free()
 				_wallet.keep.erase(Rally.KEEP)
 			"freed":
 				a.free()
+			"quit_fade", "quit_set", "quit_count":
+				_expect(director.abort(), "R5 %s %s: QUIT cannot leave the stage" % [id, how])
 			_:
 				a.drop(true)
 		_expect(_car.rally == null, "R5 %s %s: the car keeps the rally's handling" % [id, how])
 		if how != "freed":
-			_expect(a.idle() and _car.model == "hatch", "R5 %s %s: the car is %s" % [id, how, _car.model])
+			_expect(a.idle() and not _hud.race_view and _car.model == "hatch", "R5 %s %s: the city HUD or the player's own car did not come back" % [id, how])
 			_expect(not _soft.hits.is_valid() and _scenes.held.values().all(func(on: bool) -> bool: return not on), "R5 %s %s: the parked cars or the scenes stay away" % [id, how])
 			_expect(_views.is_empty() or _views[-1] == -1, "R5 %s %s: the camera stays lent" % [id, how])
 			_expect(how == "quit_fade" or Vector2(_car.position.x, _car.position.z).distance_to(spot) < 1.0, "R5 %s %s: the car is not at the start" % [id, how])
@@ -464,6 +494,14 @@ func _parked_once(a: Node, id: String) -> void:
 			"R5 %s: the parked cars' shadows do not follow the graphics level" % id)
 	a._scene.seen_from(false)
 	_expect(a._scene._parked[0].visibility_range_end > 0.0, "R5 %s: from behind the car every parked car is drawn, however far" % id)
+	for m: float in [a._scene.stage.line_at, a._scene.stage.finish_at]:  # an arch and its word go together
+		var at: Vector2 = a._scene.stage.point(m)
+		var top: float = a._scene.stage.ys[a._scene.stage._i(m)] + RallyScene.ARCH_CLEAR - 1.0
+		for n: MeshInstance3D in a._scene._fine:
+			var loose := 0
+			for v: Vector3 in n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				loose += int(v.y > top and Vector2(v.x, v.z).distance_to(at) < a._scene.stage.half_at(m) + 1.0)
+			_expect(loose == 0, "R5 %s: the arch at %.0f m stands without its word far off" % [id, m])
 	a._scene.unpark()
 	for bay: Transform3D in had:
 		a._scene.park(bay)
@@ -526,7 +564,7 @@ func _straight_past(a: Node, id: String) -> void:
 
 # --- R6 ---------------------------------------------------------------------------------------
 
-func _street(row: Dictionary) -> void:
+func _street(row: Dictionary, course: RallyStage) -> void:
 	var id := str(row["id"])
 	var spot := Vector2(row["spot"][0], row["spot"][1])
 	var lane: Array = _graph.snap(spot, 12.0, Vector2.ZERO, true, true, true, true)
@@ -543,11 +581,23 @@ func _street(row: Dictionary) -> void:
 	for x: Node in [a, b]:
 		x.opening_settled = func() -> bool: return true
 		x._idle_tick(1.0)
-	_expect(a.quest_entries().size() == int(Rally.FOR_ALL) and b.quest_entries().is_empty(), "R6 %s: without DEV's switch a player has the rally only if it is FOR_ALL, and no closed race" % id)
-	a.settings.race_spots = true
-	b.settings = a.settings
-	for x: Node in [a, b, a, b]:
-		x._idle_tick(1.0)
+	var entries: Array = a.quest_entries() + b.quest_entries()
+	var tabs := QuestBook.tabs({"entries": entries, "car": spot})
+	for group: String in ["closed_race", "rally"]:
+		var found := QuestBook.find(tabs, "job_" + group)
+		_expect(found[0] == "rivals", "R6: %s has no public RACES row" % group)
+		if found[0] != "rivals":
+			continue
+		var tab: Dictionary = tabs.filter(func(t: Dictionary) -> bool: return t.key == "rivals")[0]
+		var item: Dictionary = tab.items[found[1]]
+		var buttons: Array = item.buttons
+		_expect(not buttons.is_empty() and buttons[0].key == "map" and buttons[0].entry.group == group and buttons[0].entry.at == item.at,
+				"R6: %s has no route to its street start" % group)
+		for view: int in [MapMarkers.View.MINIMAP, MapMarkers.View.FULL_MAP]:
+			var marks: Dictionary = _hud.markers.shown(MapMarkers.Layer.SERVICE, view, MapMarkers.Context.FREE)
+			var k: int = marks.group.find(group)
+			_expect(k >= 0 and marks.at[k] == item.at and marks.shape[k] == MapIcons.POI_FLAG,
+					"R6: %s has no flag at the quest's start in view %d" % [group, view])
 	_expect(_hud.pill == "rally_spot", "R6 %s: no button for a car that stands there (%s)" % [id, _hud.pill])
 	var was: String = Lang.code
 	for code: String in [Lang.EN, Lang.PL]:
@@ -555,8 +605,12 @@ func _street(row: Dictionary) -> void:
 		a._idle_tick(1.0)
 		_expect(str(_hud.markers.owned("rally")[0]["extra"]["name"]).begins_with("Rally" if code == Lang.EN else "Rajd"), "R6 %s: the flag keeps its name in the other language" % id)
 	Lang.set_code(was)
-	_expect(a.quest_entries().size() == 1 and _hud.markers.owned("rally").size() == 1 and _hud.markers.owned("closed_race").size() > 0, "R6 %s: no flag or no row beside the closed races'" % id)
+	_expect(a.quest_entries().size() == 1 and _hud.markers.owned("rally").size() == 1 and _hud.markers.owned("closed_race").size() > 0, "R6 %s: no flag or no row beside the closed races" % id)
 	_hud.context_pressed.emit("rally_spot")
+	_expect((course.donuts[0].angle / TAU) < 1.25 and (course.donuts[1].angle / TAU) > 1.25
+			and "czerwona beczka raz, niebieska półtora" in _hud.body
+			and "once round red, one and a half round blue" in _hud.body_en,
+			"R6 the pre-start card teaches the two different barrel turns driven on Karowa")
 	_expect(a.phase == Rally.Phase.OFFER and b.idle() and _hud.card_is(a), "R6 %s: the button brings no card" % id)
 	_here[2] = true
 	a._process(DT)
@@ -570,5 +624,11 @@ func _street(row: Dictionary) -> void:
 	_here[0] = Vector3(spot.x + 60.0, 0.0, spot.y)
 	a._process(DT)
 	_expect(a.idle(), "R6 %s: the card stays when the car drives away" % id)
+	a.starts.aim(spot, "rally")
+	_here = [Vector3(spot.x, 0.0, spot.y), 80.0, false]
+	a._idle_tick(1.0)
+	_expect(a.phase == Rally.Phase.RUN and director.holds_calls() and not a._from_above and _hud.race_view,
+			"R6 %s: a chosen start does not begin behind the car with calls held" % id)
+	a.drop(true)
 	for x: Node in [a, b]:
 		x.free()

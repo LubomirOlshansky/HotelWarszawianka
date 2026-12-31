@@ -168,6 +168,8 @@ func _make(data: Dictionary) -> void:
 	ctx.dialogue = _dialogue
 	ctx.map = map
 	ctx.heli = _heli
+	ctx.tod = Fakes.Clock.new()
+	world.add_child(ctx.tod)
 	ctx.vehicle = func() -> Array: return [_heli.global_position, _heli.speed() * 3.6, _flying, _heli.speed()]
 	ctx.hour = func() -> float: return 12.0
 	ctx.take_off = func() -> void:
@@ -217,6 +219,7 @@ func _whole_run() -> void:
 	_ok(_cow.ring(), "Pyza does not ring")
 	_hud.press(0)
 	_hud.press(0)
+	_ok(CowLift.GameTime.in_hours(_cow.clock_node.hour, CowLift.HOURS), "taking the cow after dark waits until daylight")
 	_ok(_cow.phase == Activity.Phase.RUN and _flying and _cow.stage == CowLift.Stage.FLY, "taking the job does not take off")
 	_flying = false
 	_ok(_director.needs_heli() and _director.load_words().is_empty(), "on the ground before the pickup: the HELI hint, and landing is free")
@@ -280,3 +283,9 @@ func _given_up() -> void:
 	_cow.drop(true)
 	_ok(_wallet.zl == zl and _heli.sling == 0.0 and not _cow.sling.visible and _cow._rig.is_empty(),
 			"given up with a load: something of hers is left, or it was paid")
+	_ok(_cow.ring(), "Pyza must be callable again after quitting")
+	_cow._process(_cow.life_now() + 1.0)
+	_ok(_cow.idle() and _cow.ring(), "ignoring Pyza's call must not lose the mission")
+	_hud.press(1)
+	_ok(_cow.ring(), "declining Pyza's call must not lose the mission")
+	_cow.set_aside()

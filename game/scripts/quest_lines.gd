@@ -64,6 +64,10 @@ const STORY_ROWS := 12
 const GROUP_KEEP := {"cassette": 3}
 ## The quest pin counts as reached within this many metres (ground plane).
 const PIN_REACH := 25.0
+## Roadside jobs that present a request on arrival (trend_job.gd).
+const FARE_STARTS := ["trend", "mlask", "drop"]
+## The groups whose place uses up its pin when the player reaches the circle, friend, stand or roadside request.
+const STARTS := ["closed_race", "rally", "bus_tour", "crawl", "chairs", "kebab", "sloik", "story", "boar_rush"] + FARE_STARTS
 const COMPASS_PL := ["płn.", "płn.-wsch.", "wsch.", "płd.-wsch.", "płd.", "płd.-zach.", "zach.", "płn.-zach."]
 const COMPASS_EN := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 
@@ -172,11 +176,11 @@ static func _story_rows(entries: Array, from: Vector2, most: int) -> Array:
 
 ## True when the vehicle at `at` has reached the quest pin `pin` (an entry; {} never). A car place
 ## (a kebab stand, a garage) is reached only on the ground: flown over in the helicopter it stays
-## pinned. A taken food order waits for the stand's order card instead (main.gd `_show_target`).
+## pinned. A taken food order or a friend requested with START waits for its card instead.
 static func pin_reached(pin: Dictionary, at: Vector2, flying := false) -> bool:
-	if pin.is_empty() or bool(pin.get("order", false)) or pin.get("at", Vector2.INF) == Vector2.INF:
+	if pin.is_empty() or bool(pin.get("order", false)) or pin.has("start_story") or pin.get("at", Vector2.INF) == Vector2.INF:
 		return false
-	if flying and int(pin.get("line", Line.CAR)) == Line.CAR:
+	if flying and int(pin.get("line", Line.CAR)) == Line.CAR or str(pin.get("group", "")) in STARTS:
 		return false
 	return at.distance_to(pin["at"]) <= PIN_REACH
 
@@ -192,6 +196,11 @@ static func pin_shows(pin: Dictionary, _flying: bool) -> bool:
 ## A taken order (the phone's GŁODNO TAKE: an entry with "order") holds the offers and calls for at
 ## most this many seconds (map_track.gd `order_on`); then the order's route goes too.
 const ORDER_HOLD := 300.0
+
+
+## The pin leads to accepted work, a rival in the ring, or a mission chosen with START.
+static func taken(pin: Dictionary) -> bool:
+	return bool(pin.get("order", false)) or pin.has("call_out") or bool(pin.get("taken", false)) or bool(pin.get("tour", false))
 
 
 ## True while the pin `pin`, an order taken `age` seconds ago, still holds the other offers.

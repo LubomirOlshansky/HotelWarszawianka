@@ -80,6 +80,7 @@ const ParkingMoves := preload("res://scripts/parking_moves.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Manners := preload("res://scripts/traffic_manners.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Models := preload("res://scripts/models.gd")
 const Rules := preload("res://scripts/road_rules.gd")
@@ -1421,7 +1422,7 @@ func _place_prepared(spot: Dictionary, from: Vector2, kind: String) -> bool:
 		scene["tow_car"] = load_car
 		scene["tow_truck"] = tow_truck
 	placed += 1
-	var hint: Traffic.Manners.SceneHint = traffic.scene_hint
+	var hint: Manners.SceneHint = traffic.scene_hint
 	hint.edge = -1 if kind in Pavement.KINDS else e  # nothing stands in the lane there
 	hint.lane = lane
 	hint.span = Vector2(s0, s0 + scene_span(kind))

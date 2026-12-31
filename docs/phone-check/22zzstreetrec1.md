@@ -1,0 +1,2 @@
+part: 4
+| 22zzstreetrec1 | After the opening, free-drive past FOTORADAR on Tamka and Marszałkowska at the default zoom, then drive a whole block twice. Try day and night on iPhone 11 and A56. | The cabinet and sign are readable on approach. The photo and time use the bottom-centre message line, and quest lines take priority. The speed plate highlights when the photo appears. The best time and speed are in Collection. | #1798 |

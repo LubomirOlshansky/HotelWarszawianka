@@ -27,7 +27,9 @@ signal accepted
 const Gamepad := preload("res://scripts/gamepad.gd")  # the pad's A in the call toast (2026-11-03)
 const Messages := preload("res://scripts/messages.gd")
 const Haptics := preload("res://scripts/haptics.gd")
+const Lang := preload("res://scripts/lang.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
+const MapMarkers := preload("res://scripts/map_markers.gd")
 ## Where the people wait and the hospitals (the second half of this script until TD-1's step M0).
 const Places := preload("res://scripts/rescue_places.gd")
 
@@ -58,6 +60,8 @@ const PHASE_OF := {State.IDLE: Phase.IDLE, State.CLOSED: Phase.IDLE, State.RINGI
 ## docs/DEMO.md 6.2 puts the first rescue at 4:00 in the scripted first ten minutes).
 static var FIRST_CALL: float = Pacer.num("rescue", "first_call")
 static var NEXT_CALL: float = Pacer.num("rescue", "next_call")
+## The dispatcher tries again this long (s) after a friend's better mission took the turn (`better_first`).
+const BETTER_WAIT := 5.0
 
 var state := State.IDLE:
 	set(s):
@@ -252,6 +256,8 @@ func _begin() -> void:
 	_pickup.waving = true
 	_pickup.recolour(target_colour())
 	_pickup.place(_mission["pos"], HELI_REACH if _mission["heli"] else CAR_REACH)
+	if _flying or _mission["heli"]:
+		_run_tick(0.0)
 	hud.toast("Jedziemy! " + ("Tylko helikopterem." if _mission["heli"] else "Autem albo helikopterem."),
 			"Go! " + ("Take the helicopter." if _mission["heli"] else "Car or helicopter."))
 	accepted.emit()
@@ -336,6 +342,17 @@ func request_call(heli := true) -> void:
 ## G12c: the peacock is still on its roof this session (the ZADANIA list offers its call).
 func peacock_open() -> bool:
 	return not places.peacock.is_empty() and not _peacock_done
+
+
+## The roof is fixed once the city is loaded. The dot opens the existing SIDE JOBS request.
+func peacock_map_mark() -> Dictionary:
+	if not peacock_open() or not can_request():
+		return {}
+	var roof: Vector3 = places.peacock["pos"]
+	var blurb := QuestBook.words("job_peacock_about")
+	return {"layer": MapMarkers.Layer.STORY, "at": Vector2(roof.x, roof.z), "colour": Lines.HELI_COLOUR,
+			"group": "story", "key": "peacock", "extra": {"id": "job_peacock", "name": Places.PEACOCK_NAME,
+			"blurb": Lang.pick(str(blurb[0]), str(blurb[1]))}}
 
 
 ## G12c: the ZADANIA list's peacock row: Pan Paw's roof call on the card now, from anywhere on the
@@ -547,7 +564,7 @@ func tick(dt: float, pos: Vector3, speed: float, flying: bool) -> void:
 
 ## The countdown to the next call (CLOSED), while nothing holds it.
 func _idle_tick(dt: float) -> void:
-	if state != State.CLOSED or _held() or _call_in < 0.0 or calls_off or held:
+	if state != State.CLOSED or _held() or _call_in < 0.0 or calls_off or held or bool(order_holds_offers.call()):
 		return
 	if not bool(auto_admitted.call()):
 		return
@@ -566,6 +583,8 @@ func _idle_tick(dt: float) -> void:
 		if not _call_gate() or (hud.has_method("cards_up") and bool(hud.cards_up())):
 			_call_in = 0.0
 			_waited = _session
+		elif bool(better_first.call()):
+			_call_in = BETTER_WAIT
 		elif not _ring_turn():
 			_call_in = 0.0
 		else:
@@ -597,7 +616,9 @@ func _run_tick(dt: float) -> void:
 		hint = QuestBook.words("rescue_to_pickup" if picking else "rescue_to_hospital")
 	elif flying:
 		ok = d <= HELI_REACH and dy < HELI_LOW and dy > -1.0
-		if dy >= HELI_LOW:
+		if dy <= -1.0:
+			hint = QuestBook.words("flight_climb")
+		elif dy >= HELI_LOW:
 			hint = ["▼ Zejdź poniżej 4 m", "▼ Descend below 4 m"]
 		elif d > HELI_REACH:
 			hint = ["Leć nad krąg", "Move over the ring"]
@@ -620,10 +641,14 @@ func _run_tick(dt: float) -> void:
 			_finish("done")
 		return
 	var where: String = _mission["short_pl"] if picking else _mission["hospital"]["name"]
+	var air: bool = flying or _mission["heli"]
+	var facts := {"owner": get_instance_id(), "goal": Vector2(target.x, target.z), "action": hint,
+			"nav_goal": target, "nav_source": nav_source(), "urgent": not air and d <= 40.0}
+	if air:
+		var title := QuestBook.words("flight_rescue_pickup" if picking else "flight_rescue_hospital")
+		facts.merge({"address": Lang.pick(title[0], title[1]), "tip_row": true, "flight": true})
 	hud.show_status(("ODBIÓR · " if picking else "DO SZPITALA · ") + where, _clock(_time_left), "%d m" % roundi(d),
-			hint[0], _hold / HOLD_TIME, target_colour(), "", {}, hint[1], false,
-			{"owner": get_instance_id(), "goal": Vector2(target.x, target.z), "action": hint, "nav_goal": target, "nav_source": nav_source(),
-			"urgent": d <= 40.0 or (picking and _mission["heli"] and not flying)})
+			hint[0], _hold / HOLD_TIME, target_colour(), "", {}, hint[1], false, facts)
 
 
 func _picked_up() -> void:

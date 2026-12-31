@@ -43,6 +43,7 @@ extends Node
 ## Cost: a 0.25 s timer; one shared start beacon (circle, waving friend: about 8 draw calls)
 ## shown only within BEACON_R of the nearest start, never during a quest.
 
+const StartCircle := preload("res://scripts/start_circle.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
@@ -59,6 +60,8 @@ const Pacer := preload("res://scripts/pacer.gd")
 ## Within this many metres of a start (and slower than GREET_KMH) the friend walks up.
 const GREET_R := 30.0
 const GREET_KMH := 22.0
+## The circle drawn round a start (m).
+const CIRCLE_R := GREET_R * 0.5
 ## The friend greets again only after the car has been this far away (after an answer).
 const REARM_R := 80.0
 ## After the card ran out unanswered, a drive out of the greeting circle is enough: the player who
@@ -90,8 +93,12 @@ static var RERING_CHAPTERS: Array = Pacer.ids("story", "rering_chapters")
 var hud: CanvasLayer
 ## () -> [position: Vector3, km/h, flying: bool]
 var vehicle: Callable
+## The street's start circles (start_circle.gd): a friend the player chose, or drives in to, needs no braking.
+var starts: StartCircle
 ## () -> bool: nothing else on and no card up (wired in main.gd).
 var free_now: Callable = func() -> bool: return true
+## () -> String: the friend requested by the current START pin ("" none).
+var start_wish: Callable
 ## Why the friend may not walk up now ("" when free): logged with --stories-log, once per reason.
 var why_blocked: Callable
 ## () -> String: why the player may not start a questline from the list now ("" when free). main.gd
@@ -127,6 +134,7 @@ var defs: Array[Dictionary] = []
 ## The def whose friend is talking now (in person), -1 none; the card's age.
 var greeting := -1
 var _greet_t := 0.0
+var _greeting_replay := false
 ## Per def id: the distance (m) the car must get from the start before the friend greets again
 ## (REARM_R after an answer, LAPSED_R after a card nobody answered).
 var _greeted := {}
@@ -136,7 +144,7 @@ var _restore_greeting := true
 ## chapter that ends at its own start (padel at the DESKA gate, the boat race at CAR_SPOT, the coffee
 ## run's dock) left the car parked inside GREET_R at 0 km/h, and a tick later the friend walked up with
 ## the pre-chapter invitation, so one tap replayed the chapter. A replay stays the player's choice
-## (MISSIONS RULE): drive REARM_R away and back, or the WĄTKI list.
+## (MISSIONS RULE): choose START to meet the friend again, or use the WĄTKI list.
 var _was_busy := {}
 var _tick := 0.0
 var _beacon: Node3D
@@ -202,9 +210,8 @@ func bind_opening(call: Callable) -> void:
 	var opening := call.get_object() if call.is_valid() else null
 	if opening != null and "chapter_advanced" in opening:
 		opening.chapter_advanced = chapter_finished
-	# Chapter 1 earns the helicopter: its locked chip rings the opening, and the opening's card flies as the chip does.
-	if opening != null and "fly_now" in opening and hud != null and "heli_call" in hud:
-		hud.heli_call = callback.bind(StoryArc.TAJNY_KEY, "heli")
+	# The chapter's first clear offers the same free-flight control as the HELI chip.
+	if opening != null and "fly_now" in opening and hud != null:
 		opening.fly_now = hud.vehicle_pressed.emit
 
 
@@ -213,6 +220,8 @@ func bind_director(director: RefCounted, settings: Object, police: Node) -> void
 	_retry_admitted = director.may_start
 	_retry_turn = director.my_turn
 	director.story_retry = retry_chapter
+	director.story_owed = owes
+	director.caller_admitted = caller_admitted
 	clear_skip_miss = director.clear_story_miss
 	tester_skip = func() -> bool: return settings != null and settings.test_device
 	stall_allowed = func() -> bool: return police == null or not police.chasing()
@@ -341,8 +350,17 @@ static func nearest(list: Array, at: Vector2, reach: float, skip := {}) -> int:
 
 
 ## The friend walks up: close enough, slow enough, on the ground.
-static func greet_ready(at: Vector2, start: Vector2, kmh: float, flying: bool) -> bool:
-	return not flying and start != Vector2.INF and at.distance_to(start) <= GREET_R and kmh <= GREET_KMH
+## Within `quick` m of the start the speed doesn't matter.
+static func greet_ready(at: Vector2, start: Vector2, kmh: float, flying: bool, quick := 0.0) -> bool:
+	return not flying and start != Vector2.INF and at.distance_to(start) <= GREET_R and (kmh <= GREET_KMH or at.distance_to(start) <= quick)
+
+
+## How near a start (m) a car at any speed is met: all of GREET_R when the player chose it, else its circle as drawn,
+## unless the friend was driven past lately.
+func _quick(start: Vector2) -> float:
+	if starts == null:
+		return 0.0
+	return GREET_R if starts.chosen(start) else (CIRCLE_R if starts.fresh(start) else 0.0)
 
 
 ## The map's badges now: [points, colours] of the starts; none in focus (a quest under way).
@@ -362,10 +380,11 @@ static func marks(list: Array, in_focus: bool) -> Array:
 ## TD-13): each in its colour, group "story", with its name and one-line description in the
 ## language shown, its id (the full map's DETAILS and ROUTE) and "small" for a smaller "!". All of
 ## them: the rule table hides them on the minimap in quest focus and in the air.
+## `map_at` previews a call-only pickup. Only `at` participates in street starts and routing.
 static func map_marks(list: Array) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for d: Dictionary in list:
-		var p: Vector2 = d.get("at", Vector2.INF)
+		var p: Vector2 = d.get("map_at", d.get("at", Vector2.INF))
 		if p == Vector2.INF or not shown(d):
 			continue
 		var b: Array = d.get("blurb", ["", ""])
@@ -460,6 +479,18 @@ var _owed_in_air := false
 ## there kept the rescue calls away for the whole flight (review 2026-12-21, OP21-B1).
 func owes() -> bool:
 	return owed != "" and not _owed_in_air and not StoryArc.presented(wallet.intro, owed)
+
+
+## Airborne side-job friends wait for Bartek even if his offer was already presented.
+func tesla_waits() -> bool:
+	return wallet != null and StoryArc.next_id(wallet.intro, wallet.jobs) == "tesla" \
+			and not wallet.intro.has(StoryArc.STARTED_KEY + "tesla")
+
+
+## Airborne friends who can replace a rescue wait without reserving its offer slot.
+func caller_admitted(a: Activity) -> bool:
+	return a == null or not a.early_call or not a.flown or not vehicle.is_valid() \
+			or not bool(vehicle.call()[2]) or not tesla_waits()
 
 
 ## Queue the next friend so the caller can save its priority with this chapter's first finish.
@@ -691,12 +722,12 @@ func step(elapsed := TICK) -> void:
 		var k := find(id)
 		if k < 0 or at.distance_to(defs[k]["at"]) > float(_greeted[id]):
 			_greeted.erase(id)
-	var any_busy := focus
+	var running := false
 	for d: Dictionary in defs:
 		var b: Callable = d.get("busy", Callable())
 		var on := b.is_valid() and bool(b.call())
 		if on:
-			any_busy = true
+			running = true
 		var id := str(d["id"])
 		if on != bool(_was_busy.get(id, false)):
 			_was_busy[id] = on
@@ -706,6 +737,7 @@ func step(elapsed := TICK) -> void:
 			var r := REARM_R if on or _ended_done(d) else LAPSED_R
 			_greeted[id] = r
 			_log("%s: its run %s, the friend greets again past %.0f m" % [id, "started" if on else "ended", r])
+	var any_busy := focus or running
 	retry_tick(elapsed, any_busy, flying)
 	_spot_tick(at, float(v[1]), flying, any_busy)
 	if defs.is_empty():
@@ -717,31 +749,43 @@ func step(elapsed := TICK) -> void:
 		for id: String in StoryArc.ids():
 			if id != current:
 				locked[id] = true
-	var near := -1 if any_busy or flying else nearest(defs, at, BEACON_R, locked)
-	if near != _beacon_at:
-		_beacon_at = near
-		if near >= 0:
-			var s: Vector2 = defs[near]["at"]
+	var wish := str(start_wish.call()) if start_wish.is_valid() else ""
+	var requested := wish != ""
+	var near := -1
+	if not running and not flying:
+		if requested and (admitted(wish) or admitted(wish, true)):
+			var picked := find(wish)
+			if picked >= 0 and shown(defs[picked]):
+				near = picked
+		elif not requested and not focus:
+			near = nearest(defs, at, BEACON_R, locked)
+	var beacon := near if near >= 0 and at.distance_to(defs[near]["at"]) <= BEACON_R else -1
+	if beacon != _beacon_at:
+		_beacon_at = beacon
+		if beacon >= 0:
+			var s: Vector2 = defs[beacon]["at"]
 			var y: float = ground.call(s.x, s.y) if ground.is_valid() else p.y
 			# The main mission's start stands out: gold like its spot on both maps, and a higher wall.
-			var main_start: bool = str(defs[near]["id"]) in StoryArc.ids()
-			_beacon.recolour(MainLine.COLOUR if main_start else defs[near]["colour"])
+			var main_start: bool = str(defs[beacon]["id"]) in StoryArc.ids()
+			_beacon.recolour(MainLine.COLOUR if main_start else defs[beacon]["colour"])
 			_beacon.tall = main_start
-			_beacon.place(Vector3(s.x, y, s.y), GREET_R * 0.5)
+			_beacon.place(Vector3(s.x, y, s.y), CIRCLE_R)
 		else:
 			_beacon.visible = false
-	if greeting >= 0 or near < 0:
+	if greeting >= 0 or near < 0 or (starts != null and starts.elsewhere(defs[near]["at"], at, "story")):
 		return
-	if _greeted.has(str(defs[near]["id"])):
+	if not requested and _greeted.has(str(defs[near]["id"])):
 		_note_wait(str(defs[near]["id"]), "greeted already, drive %.0f m away to re-arm" % float(_greeted[str(defs[near]["id"])]), at, defs[near]["at"])
 		return
-	if not greet_ready(at, defs[near]["at"], float(v[1]), flying):
+	if not greet_ready(at, defs[near]["at"], float(v[1]), flying, _quick(defs[near]["at"])):
 		return
 	if automatic_call.is_valid() and not bool(automatic_call.call(_meet_owner(defs[near]))):
 		return
-	if not bool(free_now.call()):
-		if log_on and why_blocked.is_valid():
-			var why := str(why_blocked.call())
+	var use_player_gate := requested and play_block.is_valid()
+	var block := str(play_block.call(_meet_owner(defs[near]))) if use_player_gate else ""
+	if block != "" or (not use_player_gate and not bool(free_now.call())):
+		if log_on and (use_player_gate or why_blocked.is_valid()):
+			var why := block if use_player_gate else str(why_blocked.call())
 			if why != _last_why:
 				_last_why = why
 				print("stories: %s: the friend waits, blocked by: %s" % [defs[near]["id"], why])
@@ -750,25 +794,7 @@ func step(elapsed := TICK) -> void:
 	if idle.is_valid() and not bool(idle.call()):
 		_note_wait(str(defs[near]["id"]), "the questline's own state is not idle", at, defs[near]["at"])
 		return
-	_greet(near)
-
-
-## PLAY NOW's START put the car by questline `id`'s start (play_start.gd): its friend walks up at once. The
-## player asked for it, so no pacing holds it; a chapter played before starts by its own replay. True when
-## a card is up.
-func greet_now(id: String) -> bool:
-	var i := find(id)
-	if i < 0:
-		return false
-	_withdraw("another start was picked")
-	if not admitted(id):
-		return start(id)
-	_greeted.erase(id)
-	var idle: Callable = defs[i].get("idle", Callable())
-	if focus or (idle.is_valid() and not bool(idle.call())) or str(start_block.call()) != "":
-		return false  # `step` greets once it can
-	_greet(i)
-	return true
+	_greet(near, requested and admitted(wish, true))
 
 
 ## The questline's activity ended its last run done (not dropped, failed or timed out); true when
@@ -801,11 +827,14 @@ func _meet_owner(d: Dictionary) -> Activity:
 
 
 ## The friend walks up and talks (no phone): the questline's offer, or when to come back.
-func _greet(i: int) -> void:
+func _greet(i: int, replaying := false) -> void:
 	var d := defs[i]
 	_greeted[str(d["id"])] = REARM_R
+	if starts != null:
+		starts.rest(d["at"])
 	greeting = i
 	_greet_t = 0.0
+	_greeting_replay = replaying
 	var c := _now()
 	var who: Array = d["who"]
 	var title_pl := "👋 %s" % str(who[0]).to_upper()
@@ -908,7 +937,7 @@ func _on_card(index: int) -> void:
 			_withdraw("took off" if bool(now[2]) else "the car left the ring")
 			return
 	var d := defs[greeting]
-	if not admitted(str(d.id)):
+	if not admitted(str(d.id), _greeting_replay):
 		_withdraw("chapter changed")
 		return
 	var c := _now()
@@ -922,7 +951,7 @@ func _on_card(index: int) -> void:
 	var act := _meet_owner(d)
 	if act != null:
 		if open and index == 0:
-			act.intent = "auto" if auto_yes else "meet"
+			act.intent = "replay" if _greeting_replay else ("auto" if auto_yes else "meet")
 		else:
 			act.close_offer("refused" if index != 0 else "blocked", "tap")
 	if open and index == 0:
