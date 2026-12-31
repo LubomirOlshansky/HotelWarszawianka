@@ -1594,6 +1594,8 @@ func _find_street_fronts() -> void:
 				site["street_front"] = true   # check_fronts.gd judges it (not check_mesh_quality)
 				site["budget"] = int(house.get("budget", 0))
 				site["shape"] = str(house.get("shape", ""))
+				if house.has("replaces_photo_fronts"):   # an older photo front of the same house
+					site["replaces_photo_fronts"] = house["replaces_photo_fronts"]
 
 
 ## Route a legacy card's explicit build branch through the street-front builder.
@@ -1691,7 +1693,7 @@ func _sf_look(j: Dictionary) -> Dictionary:
 	if j.has("skylight"):
 		look["skylight"] = [Vector2(j["skylight"][0], j["skylight"][1]), float(j["skylight"][2])]
 	_sf_dress(j, look)
-	for k: String in ["villa", "turnings"]:
+	for k: String in ["villa", "turnings", "own"]:
 		if j.has(k):
 			look[k] = j[k]
 	for k: String in ["facades", "attic", "roof_step", "rooflights", "roof_parts", "volume_looks", "rooftop", "chimneys", "wrap", "outline_step", "corners", "corner_rail", "setbacks", "setback_min", "upper_glass", "yard", "night", "crown", "curtain_wall"]:

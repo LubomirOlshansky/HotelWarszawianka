@@ -29,6 +29,8 @@ const GroundRows := preload("res://tools/ground_row_probe.gd")
 const OUT_PLAN := 1.6
 const OVER_TOP := 2.9    ## a plant room (2.6) and its lip over the tallest roof
 const INSIDE := 0.4      ## the probe points stand this far inside a wall
+const DEEP := {"gate": 4.2}   ## behind an opening of the shared ground floors the probe stands behind its
+const DEEP_SHOP := 1.1   ## own back wall (ground_kit.gd: a display box 0.8 m deep, a gate passage 3.9 m)
 const STEP := 1.2        ## the probe grid along a wall and up it
 const STRIP_TALL := 10.0   ## a map part taller than this and thinner than STRIP_THICK on a front hides it
 const STRIP_THICK := 1.2
@@ -38,6 +40,7 @@ const RAYS := [Vector2(1.0, 0.0), Vector2(0.7071, 0.7071), Vector2(0.866, -0.5)]
 
 var problems: Array[String] = []
 var _pos := PackedVector3Array()
+var _openings: Array[Dictionary] = []   ## the judged house's ground-floor openings (fp_openings)
 var _grid := {}   ## Vector2i cell -> triangle indexes
 ## The middle of every mapped building, by its number; worked out once, since every house is held against all.
 var _centres: Array[Vector2] = []
@@ -254,7 +257,9 @@ func _judge(marks, key: String, s: Dictionary, rec: MeshProbe.Recorder, f: Dicti
 					tier_walls.append_array(_holes([tier[0]], [float(tier[2])], {}, float(tier[1])))
 	if look.has("setbacks") and tier_count == 0:
 		problems.append("%s: no mapped part fits its specified setbacks" % key)
+	_openings = marks.fp_openings.duplicate()
 	var holes := _holes(polys, tops, look)
+	_openings.clear()
 	holes.append_array(tier_walls)
 	var roofs := _roofs(polys, tops) if not look.has("setbacks") else _roofs(stepped_polys, stepped_tops)
 	if look.has("crown"):   # a set-back body over the flat top (front_profiles.gd _fp_crown)
@@ -433,9 +438,30 @@ func _holes(polys: Array[PackedVector2Array], tops: Array[float], look: Dictiona
 						if from.y < 0.05:
 							continue   # under the ground
 						if not _blocked(from, target):
+							var deep := _deep_opening(target)
+							if deep > 0.0:
+								# A hand's width aside: through the middle a ray runs along an arch's own seam.
+								target += Vector3(along.x, 0.0, along.y) * 0.05 - Vector3(out.x, 0.0, out.y) * (deep - INSIDE)
+								if _blocked(target + dir * (4.0 + deep), target):
+									continue
 							found.append(target)
 							break
 	return found
+
+
+## How far behind the wall the back of the ground-floor opening at `p` lies, 0 when `p` is behind
+## plain wall: a hole through the back of a display or a passage is still found.
+func _deep_opening(p: Vector3) -> float:
+	for opening: Dictionary in _openings:
+		var face: PackedVector2Array = opening["face"]
+		var dir := (face[1] - face[0]).normalized()
+		var at := Vector2(p.x, p.z) - face[0]
+		var span: Vector2 = opening["u"]
+		var u := at.dot(dir)
+		if absf(at.cross(dir)) < INSIDE + 0.3 and u > span.x and u < span.y and p.y > float(opening["threshold"]) \
+				and p.y < float(opening["head"]):
+			return DEEP.get(opening["kind"], DEEP_SHOP)
+	return 0.0
 
 
 ## A vertical ray over the inside of each part (a grid 1.5 m apart, 0.6 m in from the walls)
