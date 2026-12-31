@@ -108,6 +108,8 @@ tiny test in the same commit.
 
 ## 5. Re-bake, shots, gates
 
+Before the PR: `docs/design/street-level-checklist.md`, rows 1 and 4 to 10. This pass owns lane to kerb.
+
 Re-bake on the Mac: `zsh tools/bake_all.sh --roads` when only road or marking rules changed,
 the full chain for new raw input. Bakes write only inside the worktree.
 
@@ -122,11 +124,10 @@ The gates (none is skipped to save time):
   `--write` only on purpose and say why in the PR.
 - `check_map_data.py` and `check_roads.py` after any re-bake; `model_library.py --check`.
 - While iterating `zsh tools/verify.sh --roads`; once per round and before the PR `--quick` and
-  both city paths. The map jobs on CI must be green.
+  the checklist. The map jobs on CI must be green.
 - A finding in a `changed` zone, or read off a crop with an unknown flight date, is listed,
   never called fixed.
-- `python3 -I tools/shot_sheet.py BEFORE AFTER` as the PR's one review sheet; bench before and
-  after for anything that adds geometry, materials or lights.
+- `python3 -I tools/shot_sheet.py BEFORE AFTER` as the PR's one review sheet.
 
 ## 6. Record and report
 
