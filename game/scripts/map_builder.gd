@@ -13806,6 +13806,7 @@ func _build_crossings(st) -> void:
 					_strip(st, PackedVector2Array([c + s - dir * CROSS_SQ * 0.5, c + s + dir * CROSS_SQ * 0.5]),
 							CROSS_SQ, Y_MARK, COL["mark"], false)
 				t += CROSS_SQ * 2.0
+	var over := _zebra_index(data["paths"])
 	for p in data["paths"]:
 		if Landmarks.era == 1930 and _era_1930_at(_pts(p["p"])[0]):
 			continue
@@ -13826,9 +13827,85 @@ func _build_crossings(st) -> void:
 			var t := 0.6
 			while t < length - 0.4:
 				var c := a + dir * t
-				_strip(st, PackedVector2Array([c - dir * 0.25, c + dir * 0.25]), bar, Y_MARK, COL["mark"], false)
 				t += 1.0
+				if _zebra_taken(over, p, c, dir, bar):
+					continue
+				_strip(st, PackedVector2Array([c - dir * 0.25, c + dir * 0.25]), bar, Y_MARK, COL["mark"], false)
 	_dk = -1
+
+
+## OSM draws some crossings twice, or one long walk through a junction over the short crossings at its
+## arms, and the bars then lie over each other in a grid (Spiska, 2026-12-31; 78 pairs in the city).
+## The shorter crossing is the real one: a longer one leaves its bars out where a shorter one lies.
+const ZEBRA_CELL := 48.0
+## A crossing this many times as long as two others that lie on it isn't drawn (_zebra_index).
+const ZEBRA_LONG := 1.8
+
+
+## The zebras by cell: {cell: [[a, b, half the bar's length, deck, length, the path], ...]}.
+static func _zebra_index(paths: Array) -> Dictionary:
+	var out := {}
+	for p: Dictionary in paths:
+		if p["k"] != "zebra":
+			continue
+		var flat: Array = p["p"]
+		var whole := 0.0
+		for i in range(0, flat.size() - 3, 2):
+			whole += Vector2(flat[i], flat[i + 1]).distance_to(Vector2(flat[i + 2], flat[i + 3]))
+		for i in range(0, flat.size() - 3, 2):
+			var a := Vector2(flat[i], flat[i + 1])
+			var b := Vector2(flat[i + 2], flat[i + 3])
+			if a.distance_to(b) < 1.0:
+				continue
+			var row := [a, b, _zebra_bar(p) * 0.5, int(p.get("dk", -1)), whole, p, false]
+			var box := Rect2(a, Vector2.ZERO).expand(b).grow(8.0)
+			for cz in range(floori(box.position.y / ZEBRA_CELL), floori(box.end.y / ZEBRA_CELL) + 1):
+				for cx in range(floori(box.position.x / ZEBRA_CELL), floori(box.end.x / ZEBRA_CELL) + 1):
+					if not out.has(Vector2i(cx, cz)):
+						out[Vector2i(cx, cz)] = []
+					out[Vector2i(cx, cz)].append(row)
+	# A walk that runs along the junction with two or more real crossings on it is no crossing itself.
+	for cell: Vector2i in out:
+		for row: Array in out[cell]:
+			var on := []
+			for other: Array in out[cell]:
+				if other[3] == row[3] and row[4] > float(other[4]) * ZEBRA_LONG and not on.any(func(o: Dictionary) -> bool: return is_same(o, other[5])):
+					var mid: Vector2 = (other[0] + other[1]) * 0.5
+					if Geometry2D.get_closest_point_to_segment(mid, row[0], row[1]).distance_to(mid) < float(row[2]) + 1.5:
+						on.append(other[5])
+			if on.size() >= 2:
+				row[6] = true
+	return out
+
+
+## Whether the bar of zebra `p` at `c` lies on a shorter zebra's bars (of two as long, the first counts).
+static func _zebra_taken(index: Dictionary, p: Dictionary, c: Vector2, dir: Vector2, bar: float) -> bool:
+	var rows: Array = index.get(Vector2i(floori(c.x / ZEBRA_CELL), floori(c.y / ZEBRA_CELL)), [])
+	if rows.size() < 2:
+		return false
+	var whole := INF
+	var mine := rows.size()
+	for i in rows.size():
+		if is_same(rows[i][5], p):
+			if rows[i][6]:
+				return true
+			whole = rows[i][4]
+			mine = i
+			break
+	var side := Vector2(-dir.y, dir.x) * (bar * 0.5 - 0.3)
+	for i in rows.size():
+		var row: Array = rows[i]
+		if is_same(row[5], p) or row[6] or row[3] != int(p.get("dk", -1)) or row[4] > whole or (row[4] == whole and i > mine):
+			continue
+		var a: Vector2 = row[0]
+		var along: Vector2 = row[1] - a
+		var length := along.length()
+		along /= length
+		for q: Vector2 in [c, c + side, c - side]:
+			var t := (q - a).dot(along)
+			if t > 0.2 and t < length - 0.2 and absf((q - a).cross(along)) < float(row[2]):
+				return true
+	return false
 
 
 ## A zebra's bar length across the crossing: its `w` less 0.4 m, never under 3.6 m (TACTILE_WIDE).
@@ -13856,6 +13933,7 @@ func _build_tactile(st) -> void:
 	if _kerb_segs.is_empty():
 		_index_raised()
 	_layer = L_TACTILE
+	var over := _zebra_index(data["paths"])
 	for p in data["paths"]:
 		if p["k"] != "zebra" or int(p.get("dk", -1)) >= 0:
 			continue
@@ -13864,8 +13942,10 @@ func _build_tactile(st) -> void:
 		if n < 2 or poly[0].distance_to(poly[n - 1]) < 1.0:
 			continue
 		var wide := _zebra_bar(p)
-		_tactile_pad(st, poly[0], (poly[0] - poly[1]).normalized(), wide)
-		_tactile_pad(st, poly[n - 1], (poly[n - 1] - poly[n - 2]).normalized(), wide)
+		for e: Array in [[poly[0], poly[1]], [poly[n - 1], poly[n - 2]]]:
+			var out: Vector2 = (e[0] - e[1]).normalized()
+			if not _zebra_taken(over, p, e[0] - out * 0.6, out, wide):
+				_tactile_pad(st, e[0], out, wide)
 	_layer = L_GROUND
 
 
@@ -14555,6 +14635,12 @@ func _build_buildings(st, keep: Array, marks) -> void:
 				var fit := _bay_fit(run, length, bay)
 				face.uv_lo.x = fit.x
 				face.uv_hi.x = fit.x + length * fit.y
+				if mh < 0.5 and length >= 4.0 and not st.none and _faces_road((a + b) * 0.5, Vector2(n.x, n.z)):
+					var extra := HouseEntrances.wall(a, edge / length, length, Vector2(n.x, n.z), level, fit, face.uv2.x,
+							ground + wall_h, terrain_height)
+					var keep_uv2 := _uv2
+					_emit_roof_dress(st, {"pos": PackedVector3Array(extra["pos"]), "nrm": extra["nrm"], "col": extra["col"]})
+					_uv2 = keep_uv2
 			walls.append(face)
 			run += length
 			if mh < 2.0 and not _open_wall((a + b) * 0.5, open):
@@ -15332,7 +15418,7 @@ func _build_lod2(walls, marks) -> Array:
 	var dress: Dictionary = facades[2]
 	if not walls.none:
 		_roof_dress(pos, nrm, col, uv, uv2, building_runs, dress, repainted[2])
-		var stood := _stand_lod2(pos, nrm, uv, uv2, dropped, standing)
+		var stood := _stand_lod2(marks, pos, nrm, uv, uv2, dropped, standing, dress)
 		uv = stood[0]
 		uv2 = stood[1]
 	# Split into tiles by triangle, like the other city meshes (not on the roof pass).
@@ -15423,8 +15509,8 @@ func _build_lod2(walls, marks) -> Array:
 ## under the pavement and the uphill ones up to 2 m. Now UV.y counts from the pavement: one level for all of a
 ## building's walls that face one way (`_pavement_levels`), so floors stay level along a front.
 ## [uv, uv2]; the walls themselves don't move.
-func _stand_lod2(pos: PackedVector3Array, nrm: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array,
-		dropped: PackedByteArray, runs: Array[Vector2i]) -> Array:
+func _stand_lod2(marks, pos: PackedVector3Array, nrm: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array,
+		dropped: PackedByteArray, runs: Array[Vector2i], dress: Dictionary) -> Array:
 	for run in runs:
 		var feet: Array[PackedVector2Array] = []
 		var line := INF  # the height the bake counted from
@@ -15452,15 +15538,15 @@ func _stand_lod2(pos: PackedVector3Array, nrm: PackedVector3Array, uv: PackedVec
 			for k in range(t, t + 3):
 				uv[k] = Vector2(uv[k].x - floorf(left), pos[k].y - level)
 				uv2[k].y += line - level
-		uv = _fit_lod2_bays(pos, nrm, uv, uv2, dropped, run)
+		uv = _fit_lod2_bays(marks, pos, nrm, uv, uv2, dropped, run, dress)
 	return [uv, uv2]
 
 
 ## Whole windows on every wall (2026-12-31): the window axes ran on from wherever the bake's UV.x stood, so walls
 ## began and ended with a sliver of a window at the corner. Each flat stretch of a building's wall gets a whole number of
 ## axes, set in its middle (`_bay_fit`).
-func _fit_lod2_bays(pos: PackedVector3Array, nrm: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array,
-		dropped: PackedByteArray, run: Vector2i) -> PackedVector2Array:
+func _fit_lod2_bays(marks, pos: PackedVector3Array, nrm: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array,
+		dropped: PackedByteArray, run: Vector2i, dress: Dictionary) -> PackedVector2Array:
 	var planes: Array = []  # [normal, a point on it, UV2.x, triangles, their spans along it]
 	for t in range(run.x, run.y, 3):
 		if dropped[t / 3] or uv[t].x < 0.0 and uv[t].y < -0.5 or absf(nrm[t].y) > 0.2:
@@ -15506,7 +15592,72 @@ func _fit_lod2_bays(pos: PackedVector3Array, nrm: PackedVector3Array, uv: Packed
 					var s := (Vector2(pos[k].x, pos[k].z) - (plane[1] as Vector2)).dot(tangent)
 					uv[k].x = fit.x + (s - wall.x) * fit.y
 				break
+		_wall_entrances(marks, pos, uv, plane, walls, bay, dress)
 	return uv
+
+
+## The steps, canopies and awnings (HouseEntrances) of one plane of a LoD2 building's walls, on the stretches that
+## reach the pavement and face a street. Dobra's and Tamka's tenements have their own shop fronts (`_powisle_trim`).
+func _wall_entrances(marks, pos: PackedVector3Array, uv: PackedVector2Array, plane: Array, walls: Array[Vector2], bay: float,
+		dress: Dictionary) -> void:
+	var n: Vector2 = plane[0]
+	var origin: Vector2 = plane[1]
+	var tangent := Vector2(-n.y, n.x)
+	for wall in walls:
+		var low := INF
+		var top := -INF
+		var level := 0.0
+		for i in (plane[3] as Array).size():
+			var span: Vector2 = plane[4][i]
+			if span.x < wall.x or span.y > wall.y:
+				continue
+			for k in range(int(plane[3][i]), int(plane[3][i]) + 3):
+				low = minf(low, uv[k].y)
+				top = maxf(top, pos[k].y)
+				level = pos[k].y - uv[k].y
+		var length := wall.y - wall.x
+		var mid := origin + tangent * (wall.x + length * 0.5)
+		if low > 0.3 or length < 4.0 or not _faces_road(mid, n) or _street_distance(mid) < POWISLE_SHOP_REACH \
+				or marks.replaces(mid - n) or not marks.skin_at(Rect2(mid - n, Vector2.ZERO)).is_empty():
+			continue  # too high, no street, or a street set's own front stands before this wall
+		var fit := _bay_fit(absf(wall.x) + absf(origin.dot(tangent)), length, bay)
+		var extra := HouseEntrances.wall(origin + tangent * wall.x, tangent, length, n, level, fit, plane[2], top, terrain_height)
+		if not (extra["pos"] as Array).is_empty():
+			_add_dress(dress, {"pos": PackedVector3Array(extra["pos"]), "nrm": PackedVector3Array(extra["nrm"]),
+					"col": PackedColorArray(extra["col"])})
+
+
+## True when a carriageway lies up to 22 m in front of a wall at `mid` facing `out` and no house stands between.
+func _faces_road(mid: Vector2, out: Vector2) -> bool:
+	if not _data_streets.has(&"carriage"):
+		var cells := {}
+		for r in data.get("roads", []):
+			if bool(r.get("bridge", false)) or str(r.get("k", "")) in ["service", "footway", "path"]:
+				continue
+			var line: Array = r["p"]
+			for i in range(0, line.size() - 3, 2):
+				var a := Vector2(line[i], line[i + 1])
+				var b := Vector2(line[i + 2], line[i + 3])
+				var steps := maxi(1, ceili(a.distance_to(b) / 4.0))
+				for k in steps + 1:
+					var p := a.lerp(b, float(k) / steps)
+					var cell := Vector2i(floori(p.x / 8.0), floori(p.y / 8.0))
+					if not cells.has(cell):
+						cells[cell] = PackedVector2Array()
+					var points: PackedVector2Array = cells[cell]
+					points.append(p)
+					cells[cell] = points
+		_data_streets[&"carriage"] = [cells]
+	var near: Dictionary = _data_streets[&"carriage"][0]
+	for d: float in [5.0, 9.0, 13.0, 17.0, 21.0]:
+		var q := mid + out * d
+		var cell := Vector2i(floori(q.x / 8.0), floori(q.y / 8.0))
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				for p: Vector2 in near.get(cell + Vector2i(dx, dz), PackedVector2Array()):
+					if p.distance_to(q) < 5.0:
+						return true
+	return false
 
 
 ## Where a wall of `length` metres starts in the shader's UV.x, and the UV.x a metre of it takes: a whole number of
