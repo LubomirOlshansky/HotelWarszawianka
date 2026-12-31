@@ -24,6 +24,10 @@ const Pedestrians := preload("res://scripts/pedestrians.gd")
 const EggBook := preload("res://scripts/egg_book.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Hud := preload("res://scripts/hud.gd")
+const Bubbles := preload("res://scripts/bubbles.gd")
+const Dialogue := preload("res://scripts/dialogue.gd")
+const Messages := preload("res://scripts/messages.gd")
 
 
 var problems: Array[String] = []
@@ -45,6 +49,7 @@ func _run() -> void:
 	var g := LaneGraph.new(data["graph"], null)
 	_check_places(g, data, digest)
 	_check_people(digest)
+	await _check_passing_stop(digest)
 	_check_service(digest)
 	_check_horn(digest)
 	await _check_horn_reaction()
@@ -355,6 +360,74 @@ func _check_people(digest: PackedStringArray) -> void:
 	b.free()
 	w.free()
 	digest.append("stops 2-5 people by day, ≤ %d waiting figures (%d seen)" % [Buses.WAIT_SLOTS, by_day])
+
+
+## A stop with waiting figures gets a moving opportunity through the real HUD,
+## dialogue and director. The occupied pool also owns the line's lifetime.
+func _check_passing_stop(digest: PackedStringArray) -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(844, 390)
+	view.own_world_3d = true
+	root.add_child(view)
+	var hud := Hud.new()
+	var cam := Camera3D.new()
+	view.add_child(hud)
+	view.add_child(cam)
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	cam.rotation_degrees.x = -4.0
+	cam.fov = 56.0
+	var speech := Bubbles.new()
+	speech.pt = hud.pt
+	speech.project = cam.unproject_position
+	speech.kmh = func() -> float: return 40.0
+	hud.add_speech(speech)
+	speech.set_process(false)
+	var dialogue := Dialogue.new()
+	dialogue.bubbles = speech
+	view.add_child(dialogue)
+	var buses := Buses.new()
+	var walkers := Fakes.Walkers.new()
+	view.add_child(walkers)
+	view.add_child(buses)
+	buses.walkers = walkers
+	buses.dialogue = dialogue
+	var car := [Vector3(0.0, 0.0, -80.0)]
+	hud.bind_street_camera(cam, func() -> Vector3: return car[0], speech.project)
+	hud.set_street_zoom(true, false, true, true)
+	hud.set_speed(40)
+	hud.messages.driven = Messages.NEW_PLAYER_S
+	cam.position = car[0] + Vector3(0, 1.35, 0.55)
+	cam.force_update_transform()
+	await process_frame
+	buses.stops.append({"at": Vector2(11.0, -40.0), "key": 5, "side": Vector2.RIGHT})
+	buses._pick_stops(Vector2.ZERO)
+	buses._stop_figures(12.0)
+	buses._stop_bubble(Vector2(0.0, -80.0), 40.0, false, 12.0)
+	car[0] = Vector3.ZERO
+	cam.position = Vector3(0, 1.35, 0.55)
+	cam.force_update_transform()
+	buses._stop_figures(23.0)
+	buses._stop_bubble(Vector2.ZERO, 40.0, false, 23.0)
+	if speech.count() != 0 or not buses._passed_bubbles.is_empty():
+		problems.append("a rear or empty bus stop took the passing slot")
+	buses._stop_figures(12.0)
+	buses._stop_bubble(Vector2.ZERO, 40.0, false, 12.0)
+	var rows := speech.layout()
+	if rows.size() != 1 or (rows[0][3].para as TextParagraph).get_line_count() != 1:
+		problems.append("occupied bus stop did not speak readably at 40 km/h")
+	buses._stop_figures(23.0)
+	speech._frame(0.0)
+	if speech.count() != 0:
+		problems.append("the empty stop kept speaking")
+	speech.chatter.clock += 60.0
+	hud.messages.tick(60.0, Messages.FREE, 40.0)
+	buses._now += Buses.BUBBLE_GAP + 1.0
+	buses._stop_figures(12.0)
+	buses._stop_bubble(Vector2.ZERO, 40.0, false, 12.0)
+	if speech.count() != 0:
+		problems.append("repeat pass ignored the stop's own cooldown")
+	view.free()
+	digest.append("40 km/h pass, rear and empty stops, repeat cooldown")
 
 
 func _check_horn(digest: PackedStringArray) -> void:

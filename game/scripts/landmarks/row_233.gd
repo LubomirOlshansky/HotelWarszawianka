@@ -341,11 +341,15 @@ func _dress_m20(wing: PackedVector2Array, wall: Color, trim: Color) -> void:
 			[2, [[2, 11, 3], [13.5, 40.5, 9], [43, 52, 3]]], [4, [[1, 28, 9], [29, 38, 3]]], [5, [[2.4, 29.4, 9]]]]:
 		var w := _row233_front(wing, face[0], "public_dark", 23.0)
 		var street: bool = face[0] < 3
+		var krucza: bool = face[0] == 1
 		_flood = street
-		_kquad(0, w, g - 1.8, g + 4.08, 0.035, Color("#bdb7aa"))
-		_kquad(0, w, g - 1.8, g + 0.84, 0.07, Color("#988f80"))
-		for y: float in [1.04, 1.78, 2.52, 3.26, 4.0]:
-			_kquad(0, w, g + y, g + y + 0.075, 0.07, Color("#9f988b"))
+		if krucza:
+			_m20_plinth(w)
+		else:
+			_kquad(0, w, g - 1.8, g + 4.08, 0.035, Color("#bdb7aa"))
+			_kquad(0, w, g - 1.8, g + 0.84, 0.07, Color("#988f80"))
+			for y: float in [1.04, 1.78, 2.52, 3.26, 4.0]:
+				_kquad(0, w, g + y, g + y + 0.075, 0.07, Color("#9f988b"))
 		_flood = false
 		kit_ledge(0.52, w - 0.52, g + 7.54, 0.46, trim, 0.47)
 		kit_shade(0, w, g + 7.54, 0.29, wall)
@@ -365,5 +369,44 @@ func _dress_m20(wing: PackedVector2Array, wall: Color, trim: Color) -> void:
 					_kquad(u - 0.97, u + 0.97, g + 20.99, g + 21.22, relief + 0.17, Color("#766f64"))
 			kit_casements(cols, [g + 8.57, g + 11.97, g + 15.37, g + 18.77], 2.06, 0.71, trim, Color("#46525e"), Bars.MULLION)
 			kit_face(0.06)
-			kit_casements(cols, [g + 1.28, g + 4.87], 2.02, 0.73, trim, Color("#505961"), Bars.MULLION)
+			if krucza:
+				kit_casements(cols, [g + 4.87], 2.02, 0.73, trim, Color("#505961"), Bars.NONE)
+				for u: float in cols:
+					for dx: float in [-0.25, 0.25]:
+						_kquad(u + dx - 0.03, u + dx + 0.03, g + 4.87, g + 6.75, 0.21, Color("#393630"))
+			else:
+				kit_casements(cols, [g + 1.28, g + 4.87], 2.02, 0.73, trim, Color("#505961"), Bars.MULLION)
 			kit_face(0)
+
+
+## Wide sandstone courses above the pavement, with shallow, dark recesses behind the iron bars.
+func _m20_plinth(width: float) -> void:
+	var stone := Color("#8e7d64")
+	var iron := Color("#38352f")
+	var bottom := _g - 2.0
+	var mid := _w(width * 0.5, 0.5)
+	var top := minf(_g + 4.50, map.terrain_height(mid.x, mid.y) + 3.3)
+	var count := floori(width / 3.7)
+	var last := 0.0
+	var proud := 0.18
+	for i in count:
+		var u := width * 0.5 + (i - (count - 1) * 0.5) * 3.7
+		var a := u - 0.6
+		var b := u + 0.6
+		var p := _w(u, 0.5)
+		var sill: float = map.terrain_height(p.x, p.y) + 0.3
+		var head := sill + 0.6
+		_kquad(last, a, bottom, top, proud, stone)
+		_kquad(a, b, bottom, sill, proud, stone)
+		_kquad(a, b, head, top, proud, stone)
+		_kquad(a, b, sill, head, 0.035, stone.darkened(0.76))
+		_wall(_w(a, 0.035), _w(a, proud), sill, head, _a, stone.darkened(0.23))
+		_wall(_w(b, proud), _w(b, 0.035), sill, head, -_a, stone.darkened(0.34))
+		for dx: float in [-0.3, 0.0, 0.3]:
+			_kquad(u + dx - 0.03, u + dx + 0.03, sill, head, 0.12, iron)
+		last = b
+	_kquad(last, width, bottom, top, proud, stone)
+	for drop: float in [0.07, 0.77, 1.47]:
+		_kquad(0.0, width, top - drop - 0.06, top - drop, proud + 0.027, stone.darkened(0.23))
+	_wall(_w(0.0, 0.0), _w(0.0, proud), bottom, top, -_a, stone)
+	_wall(_w(width, proud), _w(width, 0.0), bottom, top, _a, stone)

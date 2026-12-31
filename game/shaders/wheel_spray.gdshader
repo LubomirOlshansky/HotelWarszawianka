@@ -13,12 +13,14 @@ global uniform float daylight;
 varying flat float power;
 varying flat float red;
 varying flat float mark;
+varying flat float grain;
 
 void vertex() {
 	vec4 data = INSTANCE_CUSTOM;
 	power = 0.0;
 	red = data.z;
 	mark = step(data.w, -0.5);
+	grain = data.w * 57.0;
 	POSITION = vec4(2.0, 2.0, 0.0, 1.0);
 	if (data.y > 0.0) {
 		vec3 at = MODEL_MATRIX[3].xyz;
@@ -61,7 +63,13 @@ void fragment() {
 		ALPHA = power * across * across * along;
 	} else {
 		float soft = max(0.0, 1.0 - dot(p, p));
-		vec3 water = mix(vec3(0.35, 0.40, 0.48), vec3(0.76, 0.81, 0.85), daylight);
+		// Thrown water is flecks in a thin mist. Smooth puffs joined into two clean cones, which at
+		// night looked like headlights shining backwards.
+		vec2 grid = UV * vec2(11.0, 8.0);
+		vec2 h = fract(sin((floor(grid) + grain) * mat2(vec2(12.99, 39.35), vec2(78.23, 11.14))) * 437.58);
+		float fleck = step(0.45, h.x) * (1.0 - smoothstep(0.12, 0.34, length(fract(grid) - 0.3 - h * 0.4)));
+		soft *= 0.42 + 2.1 * fleck;
+		vec3 water = mix(vec3(0.20, 0.24, 0.31), vec3(0.76, 0.81, 0.85), daylight);
 		ALBEDO = mix(water, vec3(0.65, 0.19, 0.17), red * 0.32);
 		ALPHA = power * soft * soft;
 	}

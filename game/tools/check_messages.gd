@@ -49,6 +49,7 @@ func _run() -> void:
 	_check_road_receipt()
 	_check_opening_reading()
 	_check_one_voice()
+	_check_street_slot()
 	_check_discovery_decision()
 	_check_objective_decision()
 	_check_history()
@@ -1070,6 +1071,43 @@ func _check_one_voice() -> void:
 	m.set_airborne(true)
 	m.tick(Messages.STOP_TIME + 1.0, Messages.FREE, 0.0)
 	_expect(m.attention != Messages.STOPPED, "a helicopter hanging still counts as parked")
+
+
+## Roadside chatter owns the reading slot through both fades. A required line
+## can interrupt, and the six-second turn timer never lets a new joke in.
+func _check_street_slot() -> void:
+	var m := Messages.new()
+	var spoken := {"channel": "bubble", "priority": Messages.AMBIENT, "street": true,
+			"text_pl": "Kładka? Skrót po kebab.", "text_en": "A shortcut to kebab."}
+	for kmh: float in [0.0, 10.0, 40.0]:
+		m.clear()
+		m.tick(65.0, Messages.FREE, kmh)
+		_expect(m.request(spoken) == Messages.SHOW, "street line could not take the slot")
+		_expect(m.request(spoken) == Messages.DROP and m.queued() == 0, "street line overlapped or waited")
+		m.tick(Messages.SPEECH_IN + 2.45, Messages.FREE, kmh)
+		_expect(m.request(spoken) == Messages.DROP, "second street line overlapped the advertised reading time")
+		m.tick(Messages.SPEECH_OUT, Messages.FREE, kmh)
+		_expect(m.request(spoken) == Messages.DROP, "second street line overlapped a live fade")
+		var required := {"channel": "panel", "priority": Messages.QUEST_LINE, "text_en": "Take the next right."}
+		_expect(m.request(required) == Messages.SHOW and m._active.size() == 1 and m._active[0].channel == "panel",
+				"street chatter took priority over a required line")
+	m.clear()
+	m.tick(65.0, Messages.FREE, 40.0)
+	_expect(m.request(spoken) == Messages.SHOW, "street line before the turn was refused")
+	m.set_nav_turn_busy(true)
+	_expect(m._active.is_empty(), "street line stayed after the turn began")
+	m.tick(Messages.NAV_TURN_MAX + 1.0, Messages.FREE, 40.0)
+	_expect(not m.nav_turn_waiting() and m.request(spoken) == Messages.DROP and m.queued() == 0,
+			"a long live turn replayed stale speech")
+	m.set_nav_turn_busy(false)
+	_expect(m.request(spoken) == Messages.SHOW, "street line refused after the live turn cleared")
+	var catalogue: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Dialogue.PATH))
+	for group: String in ["bus_stop", "traffic", "taxi_rank", "kladka", "dog_walkers", "cyclists", "runners"]:
+		for line: Array in catalogue[group]:
+			var cut := Dialogue.caption(line, true)
+			for index in 2:
+				_expect(not String(cut[index]).is_empty() and String(cut[index]).length() <= Chatter.PASS_CHARS,
+						"%s: cut exceeds %d characters in %s" % [group, Chatter.PASS_CHARS, ["pl", "en"][index]])
 
 
 ## A real panel and toast must both leave, including the line behind the panel.

@@ -17,6 +17,8 @@ const Car := preload("res://scripts/car.gd")
 const Bubbles := preload("res://scripts/bubbles.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Hud := preload("res://scripts/hud.gd")
+const Messages := preload("res://scripts/messages.gd")
 const DT := 1.0 / 60.0
 ## The taxi story's drop-off on the south forecourt (taxi_stories.json): no bay within this many metres.
 const DROP := Vector2(-1400.5, 640.0)
@@ -181,10 +183,58 @@ func _run() -> void:
 	rank._next_line_ms = 0
 	rank._speak_at_stop()
 	expect(bubbles.count() == 0, "one line per stop")
+	await _check_passing_rank(rank, dialogue)
 
 	print("taxi mesh: %d triangles per instance, %d total; drivers %d" % [tris, tris * 10, rank.total_triangles()])
 	if failures == 0:
-		print("check_centralna_taxis: OK (10 bays clear of lanes, parked cars and the story drop, both heads push, settings toggle and PL/EN stop chatter)")
+		print("check_centralna_taxis: OK (10 bays clear of lanes, parked cars and the story drop, both heads push, settings toggle, PL/EN stop chatter and 40 km/h pass)")
 	else:
 		print("check_centralna_taxis: FAIL (%d)" % failures)
 	quit(1 if failures else 0)
+
+
+## Run the rank timer's handler with the real dialogue, HUD and lens.
+func _check_passing_rank(rank: Rank, dialogue: Dialogue) -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(844, 390)
+	view.own_world_3d = true
+	root.add_child(view)
+	var hud := Hud.new()
+	var cam := Camera3D.new()
+	view.add_child(hud)
+	view.add_child(cam)
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	cam.fov = 56.0
+	cam.rotation_degrees.x = -4.0
+	var b := Bubbles.new()
+	b.pt = hud.pt
+	b.project = cam.unproject_position
+	b.kmh = func() -> float: return float(vehicle[1])
+	hud.add_speech(b)
+	b.set_process(false)
+	hud.set_street_zoom(true, false, true, true)
+	hud.set_speed(40)
+	hud.messages.driven = Messages.NEW_PLAYER_S
+	hud.bind_street_camera(cam, func() -> Vector3: return vehicle[0], b.project)
+	var original := dialogue.bubbles
+	dialogue.bubbles = b
+	var speaker := rank._speakers[0]
+	vehicle = [speaker + Vector3(-11.0, 0.0, -39.0), 40.0, false]
+	cam.position = vehicle[0] + Vector3(0.0, 1.35, 0.55)
+	cam.force_update_transform()
+	await process_frame
+	rank._speak_at_stop()
+	expect(b.count() == 0 and rank._next_pass_ms == 0, "rank behind the car spent a passing opportunity")
+	vehicle[0] = speaker + Vector3(-11.0, 0.0, 39.0)
+	cam.position = vehicle[0] + Vector3(0.0, 1.35, 0.55)
+	cam.force_update_transform()
+	rank._speak_at_stop()
+	var rows := b.layout()
+	expect(rows.size() == 1 and (rows[0][3].para as TextParagraph).get_line_count() == 1, "no readable rank line at 40 km/h")
+	b.clear()
+	b.chatter.clock += 60.0
+	hud.messages.tick(60.0, Messages.FREE, 40.0)
+	rank._speak_at_stop()
+	expect(b.count() == 0, "repeat taxi pass ignored its cooldown")
+	dialogue.bubbles = original
+	view.free()

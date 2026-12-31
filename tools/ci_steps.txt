@@ -249,6 +249,8 @@ panelrule            quick
 panelstates          smoke
 parkdetails          quick
 parkedthin           quick
+parkingclear         smoke
+parkingmoves         quick
 parkmesh             quick
 parodies             quick
 pause                quick
