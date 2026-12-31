@@ -2003,18 +2003,25 @@ const GroundKit := preload("res://scripts/ground_kit.gd")
 
 ## A ground floor from the shared shopfront set (docs/design/shopfronts.md) in place of the ordinary
 ## bays: the row is the whole wall up to the first-floor line, and every unit stands on the high
-## point of its own pavement. `spec.units` are measured (`at`, the centre in metres from the face's
-## start, and `w`), left to right, so each one's pavement is known before the row is drawn.
+## point of its own pavement. Measured units give a centre `at` in metres. Dealt units span the
+## face in order, with their widths scaled by the kit.
 func _fp_ground_row(width: float, bottom: float, g: float, first: float, spec: Dictionary, base: Color) -> void:
 	# `top`: the row's own height, where a mezzanine stands between it and the first-floor line.
 	var line := minf(first, g + float(spec.get("top", INF)))
 	if line < first:
 		_wall(_o, _w(width, 0.0), line, first, _b, base)
 	var levels: Array[float] = []
-	for unit: Dictionary in spec["units"]:
+	var kit := GroundKit.on(self)
+	var left := 0.0
+	for unit: Dictionary in kit.kit_ground_units(width, spec):
 		var half := float(unit["w"]) * 0.5
-		levels.append(_fp_pavement(Vector2(float(unit["at"]) - half, float(unit["at"]) + half)).max())
-	for record: Dictionary in GroundKit.on(self).kit_ground_row(0.0, width, bottom, line, levels, spec):
+		var centre := float(unit.get("at", left + half))
+		if unit.has("at"):
+			levels.append(_fp_pavement(Vector2(centre - half, centre + half)).max())
+		else:   # the kit puts the clear glass off the unit's centre, so look at the ground more often
+			levels.append(_fp_pavement(Vector2(centre - half, centre + half), 8).max() + 0.002)
+		left += half * 2.0
+	for record: Dictionary in kit.kit_ground_row(0.0, width, bottom, line, levels, spec):
 		record.merge({"site": _r2["site"], "first": first, "face": PackedVector2Array([_o, _w(width, 0.0)]),
 				"samples": _fp_pavement(record["u"])})
 		fp_openings.append(record)
