@@ -22,13 +22,18 @@ extends SceneTree
 ## doorway limits. Automatic openings also check shop headroom and the house's shared floor line.
 ## Legacy, villa and court openings check the survey's maximum burial depth. Shader rows clear
 ## the highest pavement sampled along their wall.
+## Shops on the first turn and Marszałkowska 138 check their thresholds without floor rings.
 ## ~40 s (the map's heights and the selected sites, no sectors).
 ##   godot --headless --path game --script res://tools/check_site_ground.gd [-- --without=km_]
 ## --without=PREFIX drops the SUNKEN floors whose key starts with it (the before picture: the grid alone).
+## --site=KEY runs only the named ground check.
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const Muranow := preload("res://scripts/landmarks/muranow.gd")
+const StreetSwietokrzyska := preload("res://scripts/landmarks/street_swietokrzyska.gd")
+const FirstRoute := preload("res://scripts/landmarks/first_route.gd")
+const TwardaHouses := preload("res://scripts/landmarks/twarda_houses.gd")
 const MeshProbe := preload("res://tools/mesh_probe.gd")
 const MeshQuality := preload("res://tools/check_mesh_quality.gd")  # the flights' riser and going ranges
 const MAP_PATH := "res://map/centrum.json"
@@ -51,6 +56,7 @@ const SITES := {
 
 var map: Node3D
 var _frames := 0
+var _only := ""
 var problems: Array[String] = []
 
 
@@ -59,6 +65,8 @@ func _initialize() -> void:
 	root.add_child(map)
 	map.setup_streamed(JSON.parse_string(FileAccess.get_file_as_string(INDEX_PATH)), ShaderMaterial.new(), ShaderMaterial.new())
 	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--site="):
+			_only = a.trim_prefix("--site=")
 		if a.begins_with("--without="):
 			var prefix := a.trim_prefix("--without=")
 			var kept: Array[Dictionary] = []
@@ -78,8 +86,11 @@ func _process(_delta: float) -> bool:
 	if _frames < 2:
 		return false
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MAP_PATH))
-	var marks = Landmarks.new(map, data)
+	var marks := Landmarks.new(map, data)
+	var checked := 0
 	for key: String in SITES:
+		if not _only.is_empty() and _only != key:
+			continue
 		var site: Dictionary = {}
 		for s: Dictionary in marks.sites:
 			if s["key"] == key:
@@ -91,10 +102,23 @@ func _process(_delta: float) -> bool:
 		var nf: int = marks.kit_flights.size()
 		marks.build(rec, Rect2(), key)
 		_check_site(key, SITES[key], site, rec, marks.kit_flights.slice(nf), data)
+		checked += 1
+	if _only.is_empty() or _only == "marsz138":
+		_check_marsz138_sills(marks)
+		checked += 1
+	if _only.is_empty() or _only == "marsz136":
+		_check_marsz136_sills(marks)
+		checked += 1
+	if _only.is_empty() or _only == "swietokrzyska_32_34":
+		_check_s32_sills(marks)
+		checked += 1
 	var fronts := _check_street_fronts(marks)
+	checked += fronts
+	if checked == 0 and problems.is_empty():
+		problems.append("no ground check for %s" % _only)
 	map.queue_free()
 	if problems.is_empty():
-		print("check_site_ground: OK (%d sites)" % (SITES.size() + fronts))
+		print("check_site_ground: OK (%d sites)" % checked)
 		quit(0)
 	else:
 		print("check_site_ground: %d problems" % problems.size())
@@ -131,8 +155,10 @@ func _check_street_fronts(marks: Landmarks) -> int:
 	var started := Time.get_ticks_msec()
 	var fronts: Array[Dictionary] = []
 	for site: Dictionary in marks.sites:
-		if site.get("street_front", false):
+		if site.get("street_front", false) and (_only.is_empty() or _only == site["key"]):
 			fronts.append(site)
+	if fronts.is_empty() and not _only.is_empty():
+		return 0
 	marks.sites = fronts
 	marks.build(MeshProbe.Recorder.new(), Rect2())
 	var authored := {}
@@ -184,7 +210,7 @@ func _check_street_fronts(marks: Landmarks) -> int:
 	for key: String in worst:
 		problems.append("%s: %s" % [key, worst[key]])
 	for source: String in ["profiled", "legacy", "skin", "villa", "court", "automatic face"]:
-		if not sources.has(source):
+		if _only.is_empty() and not sources.has(source):
 			problems.append("no %s street-front openings were checked" % source)
 	print("check_site_ground: opening records by emitter %s" % str(sources))
 	print("check_site_ground: %d street-front houses, %d automatic units, %d checked floor datums in %.2f s" %
@@ -258,6 +284,96 @@ func _check_openings(key: String, expected: int, openings: Array[Dictionary]) ->
 	var clearance := ", shortest clear doorway %.2f m" % min_clear if not is_inf(min_clear) else ""
 	print("check_site_ground: %s %d openings, thresholds %.2f to %.2f m, max step %.2f m%s" %
 			[key, openings.size(), threshold_range.x, threshold_range.y, max_step, clearance])
+
+
+func _check_marsz138_sills(marks: Landmarks) -> void:
+	var ring := StreetSwietokrzyska.M138_OUTLINE
+	var doors: Array = []
+	# Street edge, shop, distance south to north (negative for the centre), half width.
+	for row: Array in [
+		[1, "KURTYNA", 5.2, 0.69], [3, "link entry", -1.0, 0.68], [5, "theatre", -1.0, 1.20],
+		[7, "ANTRAKT", 5.3, 0.69], [7, "PRASA I LOTTO", 13.0, 0.69], [7, "WIELKI SZEF", 20.6, 0.69],
+		[7, "house entry", 27.9, 0.68], [9, "24H", -1.0, 0.69],
+	]:
+		var a := ring[int(row[0])]
+		var b := ring[int(row[0]) + 1]
+		var distance: float = row[2] if row[2] >= 0.0 else a.distance_to(b) * 0.5
+		# These outline edges run against the kit's text direction.
+		doors.append([row[1], b, a, a.distance_to(b) - distance, row[3], 0.03])
+	_check_street_sills(marks, "marsz138", doors)
+
+
+func _check_marsz136_sills(marks: Landmarks) -> void:
+	# The kit reads north to south on Marszałkowska, then west to east on Świętokrzyska.
+	var west := FirstRoute.M136_CORNER[3]
+	var corner := FirstRoute.M136_CORNER[2]
+	var bay := west.distance_to(corner) / 3.0
+	var south := FirstRoute.M136_WALL[0]
+	var wing := FirstRoute.M136_WING[0]
+	var end := FirstRoute.M136_WING[5]
+	var pitch := (wing.distance_to(end) - 1.2) / 9.0
+	_check_street_sills(marks, "marsz136", [
+		["portico house", west, corner, bay * 0.5 - 0.62, 0.59, 0.058],
+		["bank", west, corner, bay * 1.5, 0.77, 0.03],
+		["café", south, wing, south.distance_to(wing) * 0.55, 0.69, 0.03],
+		["florist", wing, end, 0.6 + pitch * 0.5, 0.69, 0.03],
+		["repair shop", wing, end, 0.6 + pitch * 1.5 - 0.43, 0.54, 0.03],
+		["136", wing, end, 0.6 + pitch * 2.5, 0.59, 0.058],
+		["optician", wing, end, 0.6 + pitch * 3.5, 0.69, 0.03],
+		["exchange", wing, end, 0.6 + pitch * 5.5, 0.69, 0.03],
+	])
+
+
+func _check_s32_sills(marks: Landmarks) -> void:
+	var a := TwardaHouses.TW_S32_BASE[0]
+	var b := TwardaHouses.TW_S32_BASE[2]
+	var w := a.distance_to(b)
+	var widths := TwardaHouses.TW_S32_SHOP_WIDTHS
+	var centres := marks.kit_rhythm(0.75, w - 0.8, widths)
+	# The salon frame is shorter on its east side than the original bay.
+	var step := (centres[24] - centres[23]) / ((float(widths[24]) + float(widths[23])) * 0.5)
+	var salon_left: float = centres[23] - float(widths[23]) * step * 0.5 + 0.22
+	_check_street_sills(marks, "swietokrzyska_32_34", [
+		["restaurant", a, b, centres[21], 0.69, 0.03],
+		["sushi", a, b, centres[22], 0.69, 0.03],
+		["salon", a, b, (salon_left + w - 8.21) * 0.5, 0.67, 0.03],
+		["pharmacy", a, b, w - 1.05, 0.73, 0.03],
+	])
+
+
+## Read the bottom edge from the mesh. Compare both ends and the middle against the
+## pavement half a metre out. Rows give the reading direction, centre, half width and frame face.
+func _check_street_sills(marks: Landmarks, key: String, doors: Array) -> void:
+	var rec := MeshProbe.Recorder.new()
+	marks.build(rec, Rect2(), key)
+	var worst := 0.0
+	var low := INF
+	var high := -INF
+	for door: Array in doors:
+		var a: Vector2 = door[1]
+		var b: Vector2 = door[2]
+		var along := a.direction_to(b)
+		var out := Vector2(-along.y, along.x)
+		var centre := a + along * float(door[3])
+		var hw: float = door[4]
+		var face: float = door[5]
+		var sill := INF
+		for vert: Vector3 in rec.pos:
+			var offset := Vector2(vert.x, vert.z) - centre
+			if absf(offset.dot(along)) <= hw + 0.004 and absf(offset.dot(out) - face) < 0.002:
+				sill = minf(sill, vert.y)
+		if is_inf(sill):
+			problems.append("%s: %s has no frame on the door line" % [key, door[0]])
+			continue
+		low = minf(low, sill)
+		high = maxf(high, sill)
+		var error := 0.0
+		for u: float in [-hw, 0.0, hw]:
+			error = maxf(error, absf(_h(centre + along * u + out * 0.5) - sill))
+		worst = maxf(worst, error)
+		if error > SILL_TOL:
+			problems.append("%s: %s sill is %.3f m off the pavement" % [key, door[0], error])
+	print("check_site_ground: %s sill heights %.2f–%.2f m, worst pavement difference %.3f m" % [key, low, high, worst])
 
 
 func _check_site(key: String, spec: Dictionary, site: Dictionary, rec, flights: Array, data: Dictionary) -> void:

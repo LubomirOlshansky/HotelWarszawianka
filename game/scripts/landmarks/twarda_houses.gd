@@ -23,6 +23,9 @@ const TW_S32_WALL := Color("#e8d6a6")
 const TW_S32_TRIM := Color("#bd8e60")
 const TW_S32_RAIL := Color("#946252")
 const TW_S32_SHOP := Color("#c9c5b7")
+const TW_S32_PHARMACY := Color("#186c4c")
+const TW_S32_INK := Color("#222728")
+const TW_S32_LETTERS := Color("#fbf3dc")
 const TW_S32_BASE_TOP := 6.5
 const TW_S32_TOP := 27.4
 ## The seven floors read as alternating short balconies and near-continuous runs.
@@ -255,27 +258,123 @@ func _tw_s32_shops() -> void:
 		total += span
 	for k in centres.size():
 		var hw := float(TW_S32_SHOP_WIDTHS[k]) * (w - 1.55) / (2.0 * total) - 0.22
+		if k >= 21:
+			_tw_s32_east_shop(k, centres[k], hw, w)
+			continue
 		var awning := TW_CLEAR
-		if k in [10, 11, 20, 21]:
+		if k in [10, 11, 20]:
 			awning = Color("#863c43")
 		elif k in [14, 15]:
 			awning = Color("#ded6b7")
 		kit_use(Use.RETAIL)
 		kit_shopfront(centres[k], g + 0.22, g + 3.14, hw, Color("#777a72"), TW_GLASS,
-				Color("#526d61") if k >= 22 else TW_S32_SHOP.darkened(0.12), awning)
+				TW_S32_SHOP.darkened(0.12), awning)
 		kit_night("office_rows")
 		kit_ribbon(centres[k] - hw, centres[k] + hw, g + 4.45, 1.32, 1.8, TW_FRAME, TW_GLASS)
 	kit_ledge(0.35, w - 0.4, g + 4.11, 0.18, TW_S32_SHOP.lightened(0.12), 0.14)
 	kit_shade(0.35, w - 0.4, g + 4.10, 0.18, TW_S32_SHOP)
-	w = _tw_front(TW_S32_BASE, 2)
-	kit_use(Use.RETAIL)
-	for u: float in kit_rhythm(0.7, w - 0.7, [1, 1, 1.15, 1, 1, 0.9]):
-		kit_shopfront(u, g + 0.22, g + 3.14, 1.25, Color("#687b75"), TW_GLASS, Color("#526d61"))
-	kit_night("office_rows")
-	kit_ribbon(0.5, w - 0.5, g + 4.45, 1.32, 2.9, TW_FRAME, TW_GLASS)
+	_tw_s32_pharmacy_return()
 	w = _tw_front(TW_S32_BASE, 9)
 	kit_use(Use.RETAIL)
 	kit_shop_band(0.6, w - 0.8, g + 0.28, g + 3.1, 3.75, TW_GLASS, 0.35)
+
+
+## Four east-end tenants, keyed to the podium's existing bays from west to east.
+func _tw_s32_east_shop(k: int, u: float, hw: float, w: float) -> void:
+	var g := _g
+	match k:
+		21:
+			_street_shop(u, hw - 0.10, "MAMMA MIJA", TW_S32_INK, TW_S32_LETTERS, Color("#416447"))
+			_tw_s32_terrace(u, hw)
+		22:
+			_street_shop(u, hw - 0.10, "SUSHI Z WISŁY", TW_S32_INK, TW_S32_LETTERS)
+		23:
+			# Keep the banner centred on the shop after giving the pharmacy its full eight metres.
+			var left := u - hw
+			var right := w - 8.21
+			var salon := (left + right) * 0.5
+			var foot := _street_pavement(salon)
+			kit_display_window(salon, foot, foot + 3.16, 0.67, TW_S32_INK, PAL_GLASS_DARK, false, true)
+			var pane_hw := (right - left - 1.50) * 0.25
+			for s: float in [-1.0, 1.0]:
+				var display := salon + s * (0.75 + pane_hw)
+				kit_display_window(display, _street_pavement(display) + 0.18, foot + 3.16, pane_hw,
+						TW_S32_INK, PAL_GLASS_DARK)
+			_kquad(left, right, g + 4.49, g + 5.63, 0.06, Color("#f4f0e8"))
+			kit_face(0.06)
+			kit_letters("AKADEMIA GRZYWKI", salon, g + 4.86, 0.33, Color("#363334"))
+			kit_face(0.0)
+			return
+		24:
+			var door := w - 1.05
+			var foot := _street_pavement(door)
+			var head := foot + 3.12
+			kit_display_window(door, foot, head, 0.73, TW_S32_PHARMACY, PAL_GLASS_DARK, true, true)
+			for d: float in [2.85, 4.89, 6.93]:
+				_tw_s32_pharmacy_window(w - d, head, 0.96)
+			_street_fascia(w - 4.08, 3.79, head + 0.05, "APTEKA POD GRYPĄ", TW_S32_PHARMACY, TW_S32_LETTERS)
+
+	kit_night("office_rows")
+	kit_ribbon(u - hw, u + hw, g + 4.45, 1.32, 1.8, TW_FRAME, TW_GLASS)
+
+
+## Shelf silhouettes are set into the lower pharmacy glazing, behind the sign band.
+func _tw_s32_pharmacy_window(u: float, head: float, hw: float) -> void:
+	var sill := _street_pavement(u) + 0.27
+	kit_display_window(u, sill, head, hw, TW_S32_PHARMACY, Color("#64817b"), true)
+	for y: float in [0.47, 0.88]:
+		_kquad(u - hw + 0.21, u + hw - 0.21, sill + y, sill + y + 0.055, 0.084, Color("#426058"))
+		_kquad(u - 0.37, u + 0.30, sill + y + 0.055, sill + y + 0.18, 0.084, Color("#c5d4b6"))
+
+
+## Six metres of wraparound pharmacy glass, then the original east return.
+func _tw_s32_pharmacy_return() -> void:
+	var w := _tw_front(TW_S32_BASE, 2)
+	var head := _street_pavement(1.05) + 3.12
+	for u: float in [1.11, 3.0, 4.89]:
+		_tw_s32_pharmacy_window(u, head, 0.88)
+	_street_fascia(3.0, 2.76, head + 0.05, "APTEKA", TW_S32_PHARMACY, TW_S32_LETTERS)
+	kit_use(Use.RETAIL)
+	var bays := kit_rhythm(0.7, w - 0.7, [1, 1, 1.15, 1, 1, 0.9])
+	for i in range(2, bays.size()):
+		kit_shopfront(bays[i], _g + 0.22, _g + 3.14, 1.25, Color("#687b75"), TW_GLASS, Color("#526d61"))
+	kit_night("office_rows")
+	kit_ribbon(0.5, w - 0.5, _g + 4.45, 1.32, 2.9, TW_FRAME, TW_GLASS)
+
+	var u := 0.59
+	var y := _street_pavement(u) + 4.0
+	var mount := _w(u, 0.0)
+	var tip := _w(u, 1.02)
+	_kbox(u - 0.055, u + 0.055, 0.01, 0.95, y - 0.055, y + 0.055, TW_S32_INK)
+	# A double-sided blade visible along the avenue and on the Wallenberga approach.
+	for s: float in [1.0, -1.0]:
+		kit_front(mount, tip) if s > 0.0 else kit_front(tip, mount)
+		var centre := 0.68 if s > 0.0 else 0.34
+		_kquad(centre - 0.32, centre + 0.32, y - 0.32, y + 0.32, 0.031, Color("#154937"))
+		var neon := Color("#56eb80")
+		_kquad(centre - 0.10, centre + 0.10, y - 0.28, y + 0.28, 0.058, neon, M_LAMP)
+		for x: float in [-0.19, 0.19]:
+			_kquad(centre + x - 0.09, centre + x + 0.09, y - 0.10, y + 0.10, 0.058, neon, M_LAMP)
+
+
+## Two dark canvas parasols behind low railings. The opening lines up with the door.
+func _tw_s32_terrace(u: float, hw: float) -> void:
+	var navy := Color("#28354f")
+	for s: float in [-1.0, 1.0]:
+		var pole := u + s * 1.02
+		var y := _street_pavement(pole, 1.85)
+		_kbox(pole - 0.044, pole + 0.044, 1.806, 1.894, y, y + 2.62, TW_S32_INK)
+		var cloth := _circle(_w(pole, 1.85), 0.97, 8)
+		_mode = M_STONE
+		_pyramid(cloth, y + 2.30, y + 2.62, navy)
+		_soffit(cloth, y + 2.30, navy.darkened(0.16))
+		var inner := u + s * 0.76
+		var outer := u + s * (hw - 0.08)
+		var fence_y := _street_pavement((inner + outer) * 0.5, 2.92)
+		for post: float in [inner, outer]:
+			_kbox(post - 0.047, post + 0.047, 2.872, 2.968, fence_y, fence_y + 0.81, TW_S32_INK)
+		for dy: float in [0.27, 0.69]:
+			_kquad(minf(inner, outer), maxf(inner, outer), fence_y + dy, fence_y + dy + 0.075, 2.92, TW_S32_INK)
 
 
 ## A regular group belongs on a back or an end; street groups specify their measured spans.
