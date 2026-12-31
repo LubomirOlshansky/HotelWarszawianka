@@ -169,7 +169,7 @@ STEP_SECONDS: dict[str, int] = {
     "barrierpaths": 188, "centralnataxis": 8, "chainbuild": 134, "chairs-door": 66, "cityzfight": 192,
     "colliders": 501, "drift-quest": 268, "drive-prebuilt": 32, "drivelog": 117, "finite": 155, "frontbodies": 159,
     "heightthreads": 68, "lanedrive": 689, "lots": 68, "offerpairs-moments": 188, "offerpairs-runs": 367,
-    "oldtowndrive": 170, "opening-drive": 40, "panelstates": 242, "quaywalls": 50, "railnet": 349,
+    "oldtowndrive": 170, "opening-drive": 40, "opening-play": 223, "panelstates": 242, "quaywalls": 50, "railnet": 349,
     "railsignals": 54, "siteground": 68, "softthings": 252, "solids": 439, "streamquit": 123, "trafficlevels": 66,
     "walk": 266,  # 158 s plus the 108 s walk-selftest in the same verify.sh arm.
     "water-prebuilt": 103, "workerbuild": 60,
@@ -179,9 +179,9 @@ STEP_SECONDS: dict[str, int] = {
     "aviation": 553, "landmarks": 944, "water": 985,
     # Drape and ground
     "drape": 1030, "ground": 1144,
-    # Runs
-    "chairs-invite": 463, "chairs-night": 449, "chairs-run": 454, "firstlife": 420, "plain": 452, "ram": 457,
-    "teleport": 402,
+    # Runs (CI run 52999566886: the chair runs, ram and teleport on the prebuilt city)
+    "chairs-invite": 30, "chairs-night": 60, "chairs-run": 50, "firstlife": 523, "plain": 542, "ram": 23,
+    "teleport": 19,
     # Drawn walls
     "through-1": 358, "through-2": 482, "through-3": 455, "through-4": 358,
 }
