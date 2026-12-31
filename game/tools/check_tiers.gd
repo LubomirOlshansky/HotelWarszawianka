@@ -708,6 +708,23 @@ func _check_first_launch() -> void:
 	var settle := main_text.find("LoadYield.settle()")
 	if settle < main_text.find("eyes.prepare_cabin(cam") or settle > main_text.find("LoadYield.finish()"):
 		problems.append("loading bar: the build's end does not wait for the shaders it asked for before the view takes them")
+	# What was asked for is collected after the build, whichever view the player keeps, and when the game goes.
+	LoadYield._late_left = LoadYield.LATE.slice(0, 1)
+	LoadYield.late_more()
+	for i in 2000:
+		if LoadYield._late_coming.is_empty():
+			break
+		OS.delay_msec(5)
+		LoadYield.after_build()
+	if not LoadYield._late_coming.is_empty() or not LoadYield._late_in.is_empty():
+		problems.append("loading bar: a script read beside the build is still held after it")
+	LoadYield._settling = 2
+	LoadYield._settle_from = Time.get_ticks_msec()
+	LoadYield._settlers.append(WorkerThreadPool.add_task(LoadYield._settle_one))
+	var held_back := not LoadYield.settled()
+	LoadYield.let_go()
+	if not held_back or not LoadYield._settlers.is_empty() or Time.get_ticks_msec() - LoadYield._settle_from > 2000:
+		problems.append("loading bar: the wait for the shaders does not hold, or outlives the game")
 	# The scripts read beside the build are there, and are what main.gd loads: a renamed one would be read twice.
 	for late: String in LoadYield.LATE:
 		var path := "res://scripts/%s.gd" % late

@@ -117,8 +117,14 @@ static func _settle_one() -> void:
 
 
 static func settled() -> bool:
+	if _settlers.is_empty():
+		return true
 	if _settling > 0:
-		return Time.get_ticks_msec() - _settle_from > SETTLE_MOST_MS
+		if Time.get_ticks_msec() - _settle_from <= SETTLE_MOST_MS:
+			return false
+		for task in _settlers:
+			if not WorkerThreadPool.is_task_completed(task):
+				return true  # the limit: whoever waits goes on, `after_build` collects them later
 	for task in _settlers:
 		WorkerThreadPool.wait_for_task_completion(task)  # each has only its last 5 ms to go
 	_settlers.clear()
@@ -550,9 +556,33 @@ static var launch_mark := -1
 static var _launch_frame_at := -1
 
 
+## Every frame after the build: what `settle` and `late_start` left running is collected as it ends, for a player
+## who never turns to the view behind the car too.
+static func after_build() -> void:
+	if not _settlers.is_empty():
+		settled()
+	if not _late_coming.is_empty() and not on:
+		late_more()
+		_late_in.clear()
+
+
+## The game goes (a quit, a restart of its scene; the streamer says so): nothing of ours is left on the workers.
+static func let_go() -> void:
+	_settling = 0
+	for task in _settlers:
+		WorkerThreadPool.wait_for_task_completion(task)
+	_settlers.clear()
+	_late_left.clear()
+	for path: String in _late_coming:
+		ResourceLoader.load_threaded_get(path)
+	_late_coming.clear()
+	_late_in.clear()
+
+
 ## The first frame that shows the city, timed: `launch: first city frame N ms` (check_phone_bench.py
 ## fails a launch log over its budget), with the pipelines compiled so far.
 static func launch_frame() -> void:
+	after_build()
 	if launch_mark < 0 or Engine.get_process_frames() == _launch_frame_at:
 		return
 	if _launch_frame_at < 0:

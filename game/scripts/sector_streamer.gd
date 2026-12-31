@@ -439,7 +439,8 @@ func _early_run(todo: Array[Vector2i]) -> void:
 		held.append(ResourceLoader.load(_scene_path(key), "PackedScene", ResourceLoader.CACHE_MODE_IGNORE))
 		n += 1
 		_gate_lock.lock()
-		_early_held[key] = held
+		if not _early_stop:
+			_early_held[key] = held
 		_gate_lock.unlock()
 	print("sectors: %d more read beside the build in %d ms" % [n, Time.get_ticks_msec() - t0])
 
@@ -450,8 +451,8 @@ func _tend_early() -> void:
 		_early.wait_to_finish()
 		_early = null
 	if not hurry and not _early_stop:
-		_early_stop = true
 		_gate_lock.lock()
+		_early_stop = true
 		_early_held.clear()
 		_gate_lock.unlock()
 
@@ -466,6 +467,7 @@ func _early_root(key: Vector2i) -> Node3D:
 
 
 func _exit_tree() -> void:
+	LoadYield.let_go()
 	_early_stop = true
 	if _early != null:
 		_early.wait_to_finish()
