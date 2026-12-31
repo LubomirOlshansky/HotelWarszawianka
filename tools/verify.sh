@@ -610,6 +610,7 @@
 # roast, when the opening is due, KEBAB U KEMALA's line, every line and time it asks for; no map (CI too).
 # `tajny-run` (local, slow) plays it headless with --tajny --autopilot from the call to the CO DALEJ? card.
 # `opening-drive` (smoke, slow; local until 20 Dec: the first minutes now break a pull request, not a night) plays the production first delivery on the prebuilt city and answers the ring at road speed.
+# `opening-play` (smokelong, slow) plays the same minutes as a new player does: tools/opening_play.py, touches only, from the title.
 # `kebabstand` runs game/tools/check_kebab_stand.gd (the Tajny klient's 2D stand, phase 2): the stands'
 # menus, the pour (dry, good, jacket, auto-pour), an order to the end, the words and the buttons' fit,
 # and the view playing a whole order by itself.
@@ -1233,6 +1234,29 @@ if [[ -z ${NW_NO_SETUP:-} ]] && ! python3 -I $ROOT/tools/check_map_data.py --fre
 	fi
 fi
 ## skip_prebuilt NAME: true (and a WARN row) when the prebuilt city could not be baked here.
+# A new player's first minutes with touches only, both quests of the first choice (tools/opening_play.py),
+# side by side: from the title, in the view from behind, with the player's own collisions and fences.
+opening_play() {
+	local pick t0=$EPOCHREALTIME
+	local -a pids picks=(story boars)
+	for pick in $picks; do
+		GODOT=$(command -v $GODOT) limited $STEP_LIMIT python3 -I tools/opening_play.py --pick=$pick > $logs/opening-play-$pick.log 2>&1 &
+		pids+=($!)
+	done
+	local i code
+	for i in {1..$#picks}; do
+		pick=$picks[$i] code=0
+		wait $pids[$i] || code=$?
+		local secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+		local line=$(grep -m1 '^opening-play: ' $logs/opening-play-$pick.log)
+		if (( code == 0 )) && [[ $line == 'opening-play: OK '* ]]; then
+			row PASS "opening-play $pick" $secs "${line#opening-play: OK }"
+		else
+			row FAIL "opening-play $pick" $secs "exit $code: ${line:-no verdict line} ($logs/opening-play-$pick.log)"
+		fi
+	done
+}
+
 skip_prebuilt() {
 	(( no_prebuilt )) || return 1
 	row WARN "$1" 0 "skipped: no display to bake the prebuilt city (install xvfb, or run on the Mac)"
@@ -2610,6 +2634,7 @@ for s in $want; do
 		trzy-mosty) game trzy-mosty 9000 '^trzy mosty (won|lost):' --trzy-mosty=3 --autopilot ;;
 		# Loop 3h slice 4: the first 10 minutes replayed (the director quits after the garage, ~575 s).
 		first10-run) STEP_LIMIT=$(( STEP_LIMIT > 1500 ? STEP_LIMIT : 1500 )) game first10-run 48000 '^first10: OK' --first10 --autopilot ;;
+		opening-play) skip_prebuilt "opening-play" || opening_play ;;
 		opening-drive) skip_prebuilt "run: opening-drive" || STRICT_OUTCOME=1 game opening-drive 15000 '^opening-drive: OK' --prebuilt --opening-drive ;;
 		# Loop 3d-1: 15000 frames: on the demo map order 0 goes 1,023 m by road (Oboźna 1) and is
 		# delivered at 219.8 s of play (9000 frames = 150 s ended it on the way). Content POIs
@@ -2636,9 +2661,9 @@ for s in $want; do
 		tapczan-run) game tapczan 12000 '^tapczan: out: won' --tapczan=pong --tapczan-log ;;
 		# Vipkac's personal shopper in the whole game with the autopilot: the door, Pani Bożena's call, the swap, the Szeraton.
 		vipkac-run) game vipkac 20000 '^vipkac_shop: shop done' --vipkac=shop --vipkac-log --autopilot ;;
-		chairs-run) game chairs 9000 '^chairs: race ' --chairs=gp:bot --chairs-log ;;
-		chairs-night) game chairs-night 12000 '^chairs: after hours: ' --chairs=lobby:bot:night --chairs-log ;;
-		chairs-invite) game chairs-invite 3000 '^chairs: invite: ' --chairs=invite --chairs-log ;;
+		chairs-run) skip_prebuilt "run: chairs" || game chairs 9000 '^chairs: race ' --chairs=gp:bot --chairs-log --prebuilt ;;
+		chairs-night) skip_prebuilt "run: chairs-night" || game chairs-night 12000 '^chairs: after hours: ' --chairs=lobby:bot:night --chairs-log --prebuilt ;;
+		chairs-invite) skip_prebuilt "run: chairs-invite" || game chairs-invite 3000 '^chairs: invite: ' --chairs=invite --chairs-log --prebuilt ;;
 		chairs-door) skip_prebuilt "run: chairs-door" || game chairs-door 12000 '^chairs: pay: ' --chairs=door:bot --chairs-log --prebuilt ;;
 		drift-free-run) skip_prebuilt "run: drift-free" || game drift-free 4500 '^drift: run over' --drift=free:bot --prebuilt ;;
 		drift-quest) skip_prebuilt "run: drift-quest" || game drift-quest 30000 '^drift: quest over: won' --drift=quest:bot --prebuilt ;;
@@ -2657,8 +2682,8 @@ for s in $want; do
 			--drive-into-water=1015,-85 --kebab=0 ;;
 		# The driving-feel loop: the car rams the back of a traffic car in the real city and must
 		# get past it within 10 s (the hit, the shove and the time are in the line).
-		ram) game ram 1000 '^ram test: past it' --ram-test --no-police ;;
-		teleport) game teleport 3000 '^teleport test: OK' --teleport-test --no-police ;;
+		ram) skip_prebuilt "run: ram" || game ram 1000 '^ram test: past it' --ram-test --no-police --prebuilt ;;
+		teleport) skip_prebuilt "run: teleport" || game teleport 3000 '^teleport test: OK' --teleport-test --no-police --prebuilt ;;
 		# First scene items 6-7: at the start, after 15 s of play: walkers on Marszałkowska's busy
 		# pavements, people at the start's furniture, a tram's bell as it passes, the square's bed.
 		firstlife) GAME_GRACE=60 game firstlife 1200 '^first life: OK' --first-life --at=-961.6,95 --heading=339.8 ;;
