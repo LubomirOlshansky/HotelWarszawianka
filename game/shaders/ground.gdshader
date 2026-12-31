@@ -64,6 +64,7 @@ varying float layer;
 // (sRGB, the colour its depth shading starts from; at night it keeps the old one).
 const vec3 GRASS_TINT = vec3(0.86, 1.0, 1.2);
 const float GRASS_CHROMA = 0.88;
+const vec3 GRASS_STREET = vec3(0.62, 0.56, 0.78);
 const vec3 BRICK = vec3(0.6, 0.31, 0.28);
 const vec3 DAY_WATER = vec3(0.41, 0.6, 0.6);
 // The deck ghost: a deck's surface this far over the car's ground or more is cut (a car on the
@@ -627,7 +628,8 @@ void fragment() {
 		}
 	} else if (id == 1) {
 		vec4 grass = grass_at(wp, base);
-		base = grass.rgb;
+		// Lime-green slabs between grey stones and autumn trees read as paint from the car: a deeper, duller green there.
+		base = grass.rgb * mix(GRASS_STREET, vec3(1.0), PROJECTION_MATRIX[3].w);
 		shade = grass.a;
 	} else if (id == 5) {
 		// Cycle lanes and crossings: Warsaw brick red (the look loop; the mapped coral read

@@ -11,15 +11,18 @@ and street_bollards.json: {"rows": [x, z, yaw, ...]} (a sitter faces local -Z, a
 `benches`). The map's benches are OpenStreetMap's and stand mostly in parks; these fill streets, 2026-12-31.
 The cars stand wholly on the pavement, so no lane gets narrower: real side streets are lined with them, the map had
 them on a seventh of their length. They keep 5 m off every other street and leave CAR_WALK to walk past.
+None on the streets where tamka.gd puts posts along the kerbs, none over a mapped footway.
 Nothing within 1.5 m of a mapped lamp, signal or tree, off crossings, kerb drops, driveways and stops.
 """
 import json
 import math
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP = os.path.join(ROOT, "game/map/centrum.json")
+TAMKA = os.path.join(ROOT, "game/scripts/tamka.gd")
 DETAILS = os.path.join(ROOT, "game/data/street_details.json")
 OUT = {"cars": os.path.join(ROOT, "game/data/street_cars.json"),
        "benches": os.path.join(ROOT, "game/data/street_benches.json"),
@@ -147,8 +150,19 @@ def car_keep_out(m):
             g.line(r["p"], r["w"] / 2.0 + CAR_CORNER, "road " + str(r.get("name")))
     for p in m["paths"]:
         if p["k"] == "foot":
-            g.line(p["p"], 1.2, "walk")
+            g.line(p["p"], max(1.2, p["w"] / 2.0 + 0.5), "walk")
     return g
+
+
+def posted():
+    """Streets with a post every 2 m along both kerbs (tamka.gd places them itself): no car stands on those pavements."""
+    with open(TAMKA, encoding="utf-8") as f:
+        text = f.read()
+    names = re.findall('"([^"]+)"', re.search(r"const BOLLARD_STREETS := \[(.*?)\]", text, re.S).group(1))
+    area = [float(v) for v in re.search(r"const BOLLARD_AREA := Rect2\(([^)]*)\)", text).group(1).split(",")]
+    least = float(re.search(r"const BOLLARD_MIN_W := ([\d.]+)", text).group(1))
+    return lambda r, x, z: r["w"] >= least and r["name"].split()[-1] in names \
+        and 0.0 <= x - area[0] <= area[2] and 0.0 <= z - area[1] <= area[3]
 
 
 def car_fits(keep, also, x, z, yaw, street, more=0.3):
@@ -203,6 +217,7 @@ def bake(m):
     out = {"cars": [], "benches": [], "bollards": []}
     keep = keep_out(m)
     also = car_keep_out(m)
+    posts = posted()
     kerbs, ends, walls = edges(m)
     green = lawns(m)
     placed, seats = Grid(), Grid()
@@ -227,7 +242,7 @@ def bake(m):
                     if walk is None or walk < CAR_WALK or walls.ray(kx, kz, ox, oz, 16.0) is None:
                         continue
                     cx, cz = kx + ox * CAR_IN, kz + oz * CAR_IN
-                    if placed.hit(cx, cz) is not None or any(
+                    if placed.hit(cx, cz) is not None or posts(r, cx, cz) or any(
                             inside(q, cx, cz) for q in green.get((int(cx // CELL), int(cz // CELL)), ())):
                         continue
                     # Mostly the way the traffic on this side goes, a few the other way.
@@ -269,7 +284,7 @@ def bake(m):
                     bx, bz = (kx + ox * BOLLARD_IN, kz + oz * BOLLARD_IN) if ok else (0.0, 0.0)
                     ok = ok and keep.hit(bx, bz) is None and placed.hit(bx, bz) is None \
                         and not any(inside(q, bx, bz) for q in green.get((int(bx // CELL), int(bz // CELL)), ()))
-                    if ok and rest <= 0.0:
+                    if ok and rest <= 0.0 and not posts(r, bx, bz):
                         row.append((bx, bz, math.atan2(ox, oz)))
                     if row and (not ok or len(row) >= 4 + int(noise(x, z, 1.0) * 4.0)):
                         if len(row) >= 4:

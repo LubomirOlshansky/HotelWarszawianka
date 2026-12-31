@@ -10941,9 +10941,34 @@ func _build_roads(st) -> void:
 					continue
 				if bend > 0.12:
 					_disc(st, poly[i], w * 0.5, y, col)
+				else:
+					_bend_wedge(st, poly[i - 1], poly[i], poly[i + 1], w * 0.5, y, col)
 	_drape_bias = keep
 	_dk = -1
 	_layer = L_GROUND
+
+
+## Closes the outside of a gentle bend at `b`, where the two pieces of a street's strip meet square and leave a
+## wedge open: from behind the car the pale ground in it was a thin bright line across the street, at about 3,000
+## bends of the city (2026-12-31). One triangle on the end edge of the first piece.
+func _bend_wedge(st, a: Vector2, b: Vector2, c: Vector2, half: float, y: float, col: Color) -> void:
+	var wedge := bend_wedge(a, b, c, half)
+	if not wedge.is_empty():
+		_tri(st, Vector3(wedge[0].x, y, wedge[0].y), Vector3(wedge[1].x, y, wedge[1].y),
+				Vector3(wedge[2].x, y, wedge[2].y), Vector3.UP, col)
+
+
+## The corners of that triangle: the outer corner of each piece, then the first piece's inner corner; empty when
+## the pieces meet within a millimetre.
+static func bend_wedge(a: Vector2, b: Vector2, c: Vector2, half: float) -> PackedVector2Array:
+	var d0 := (b - a).normalized()
+	var d1 := (c - b).normalized()
+	var out := (d0 - d1).normalized()
+	if d0 == Vector2.ZERO or d1 == Vector2.ZERO or (d0 - d1).length() * half < 0.001:
+		return PackedVector2Array()
+	var n0 := d0.orthogonal() * signf(d0.orthogonal().dot(out)) * half
+	var n1 := d1.orthogonal() * signf(d1.orthogonal().dot(out)) * half
+	return PackedVector2Array([b + n0, b + n1, b - n0])
 
 
 ## The tunnels' floor beside their roads (the cutaway shows it): dark concrete.
@@ -13421,6 +13446,8 @@ func _build_markings(st) -> void:
 			_layer = L_CYCLE
 			_drape_bias = keep_bias - 0.015
 			_strip(st, poly, float(m.get("w", 1.4)), Y_MARK - 0.005, COL["cycle"], false)
+			for i in range(1, poly.size() - 1):
+				_bend_wedge(st, poly[i - 1], poly[i], poly[i + 1], float(m.get("w", 1.4)) * 0.5, Y_MARK - 0.005, COL["cycle"])
 			_drape_bias = keep_bias
 			continue
 		if kind == "track" or kind == "gutter":
@@ -13464,38 +13491,11 @@ func _build_markings(st) -> void:
 	_layer = L_GROUND
 
 
-## Turn arrows, BUS and bike symbols painted on the road, from pixel shapes: rows of
+## BUS and bike symbols painted on the road, from pixel shapes (the lanes' arrows are _road_arrow): rows of
 ## "#" (paint) and "." whose top row lies furthest along the direction of travel and
 ## whose columns run across the lane, left to right as the driver sees them.
 const ARROW_T := [
 	"..#..", ".###.", "#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#..", "..#..",
-]
-const ARROW_L := [
-	"..#......", ".##......", "#######..", ".##...#..", "..#...#..", "......#..", "......#..", "......#..",
-	"......#..", "......#..",
-]
-const ARROW_TL := [
-	"......#..", ".....###.", "....#####", "......#..", "..#...#..", ".##...#..", "#######..", ".##...#..",
-	"..#...#..", "......#..",
-]
-## Loop 3b-2: the combined arrows 9 cells wide (they were 11: at the default view their
-## 0.22 m cells and one-cell gaps ran together), the same width as the others.
-const ARROW_LR := [
-	".#.....#.", "##.....##", "#########", "##..#..##", ".#..#..#.", "....#....", "....#....",
-	"....#....", "....#....", "....#....",
-]
-const ARROW_LTR := [
-	"....#....", "...###...", "..#####..", "....#....", ".#..#..#.", "##..#..##", "#########",
-	"##..#..##", ".#..#..#.", "....#....", "....#....",
-]
-## Round 4 (F): the U-turn (left and back, through a median's opening) and straight on with it.
-const ARROW_U := [
-	"...####..", "..#...#..", "..#...#..", "..#...#..", "#####.#..", ".###..#..", "..#...#..", "......#..",
-	"......#..", "......#..",
-]
-const ARROW_TU := [
-	"......#..", ".....###.", "....#####", "......#..", "...####..", "..#...#..", "#####.#..", ".###..#..",
-	"..#...#..", "......#..",
 ]
 const BIKE := [
 	"....##..", "...#..#.", ".###....", "#..#.##.", "#..##..#", "#.#.#..#", ".#...##.",
@@ -13527,30 +13527,7 @@ func _build_symbols(st) -> void:
 		var fwd := Vector2(d[0], d[1]).normalized()
 		match String(m["k"]):
 			"arrow":
-				var rows: Array = ARROW_T
-				var mirror := false
-				match String(m["t"]):
-					"L":
-						rows = ARROW_L
-					"R":
-						rows = ARROW_L
-						mirror = true
-					"LT":
-						rows = ARROW_TL
-					"TR":
-						rows = ARROW_TL
-						mirror = true
-					"LR":
-						rows = ARROW_LR
-					"LTR":
-						rows = ARROW_LTR
-					"U":
-						rows = ARROW_U
-					"TU":
-						rows = ARROW_TU
-				# Loop 3b-2: cells up to 0.3 m across, the arrow up to 2.7 m wide (a lane is 3+ m),
-				# so a 9-cell arrow keeps whole 0.3 m strokes and gaps (2.4 m made them 0.27).
-				_pixel_shape(st, rows, at, fwd, minf(0.3, 2.7 / String(rows[0]).length()), 0.5, mirror)
+				_road_arrow(st, String(m["t"]), at, fwd)
 			"bike":
 				_pixel_shape(st, BIKE, at, fwd, 0.16, 0.2, false)
 				# Idea #9 (tools/bike_network.py): a contraflow street's bike has an arrow ahead
@@ -13566,6 +13543,49 @@ func _build_symbols(st) -> void:
 				_pixel_shape(st, TAXI_TEXT, at, fwd, 0.1, 0.22, false)
 	_dk = -1
 	_layer = L_GROUND
+
+
+## A lane's arrow: the real Polish shape, a stem and solid heads drawn long for a low eye, 5 m along the road and at
+## most 2.7 m across. The pixel arrows it replaces read as crosses and broken letters from behind the car (F,
+## 2026-12-31). `ways` holds T (on), L, R and U (back to the left).
+func _road_arrow(st, ways: String, at: Vector2, fwd: Vector2) -> void:
+	for part in road_arrow_parts(ways):
+		var c: Array[Vector3] = []
+		for q: Vector2 in part:
+			var g := at + Vector2(-fwd.y, fwd.x) * q.x + fwd * q.y
+			c.append(Vector3(g.x, Y_MARK, g.y))
+		if c.size() == 3:
+			_tri(st, c[0], c[1], c[2], Vector3.UP, COL["mark"])
+		else:
+			_quad(st, c[0], c[1], c[2], c[3], Vector3.UP, COL["mark"])
+
+
+## The arrow's pieces (3 or 4 corners each) in metres: x to the driver's right, y along the way of travel.
+static func road_arrow_parts(ways: String) -> Array:
+	const HALF := 0.15  # of a stem
+	var on := ways.contains("T")
+	var left := ways.contains("L")
+	var right := ways.contains("R")
+	var back := ways.contains("U")
+	# The stem stands off the middle when all of the arrow lies to one side of it.
+	var x := (0.45 if left or back else 0.0) - (0.45 if right else 0.0)
+	var turn := -1.0 if on else 0.2  # where the side branches leave the stem
+	var out := []
+	var top := 0.8 if on else (1.9 if back else turn + 0.25)
+	out.append([Vector2(x - HALF, -2.5), Vector2(x + HALF, -2.5), Vector2(x + HALF, top), Vector2(x - HALF, top)])
+	if on:
+		out.append([Vector2(x - 0.5, 0.8), Vector2(x + 0.5, 0.8), Vector2(x, 2.5)])
+	for side: float in ([-1.0] if left else []) + ([1.0] if right else []):
+		var neck := x + side * 0.7
+		out.append([Vector2(x, turn - 0.3), Vector2(neck, turn + 0.7), Vector2(neck, turn + 1.3), Vector2(x, turn + 0.3)])
+		out.append([Vector2(neck, turn + 0.1), Vector2(neck, turn + 1.9), Vector2(x + side * 1.5, turn + 1.1)])
+	if back:
+		var bar := 0.1 if on else 1.9
+		var leg := x - 1.15
+		out.append([Vector2(leg - HALF, bar - 0.5), Vector2(x, bar - 0.5), Vector2(x, bar), Vector2(leg - HALF, bar)])
+		out.append([Vector2(leg - HALF, bar - 1.0), Vector2(leg + HALF, bar - 1.0), Vector2(leg + HALF, bar - 0.5), Vector2(leg - HALF, bar - 0.5)])
+		out.append([Vector2(leg - 0.45, bar - 1.0), Vector2(leg + 0.45, bar - 1.0), Vector2(leg, bar - 2.5)])
+	return out
 
 
 ## A pixel shape on the road centred on `at`, its top row towards `fwd`; cells `cw`

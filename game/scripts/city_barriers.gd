@@ -404,6 +404,82 @@ static func _sized(id: StringName, h: float) -> Array:
 	return out
 
 
+const PLATFORM_KERB := 0.25   # m of kerb left between the road and a stop's platform
+const PLATFORM_ASIDE := 2.7   # m: a line further out in the road is no pavement stop (a tram's, an island's)
+var _road_cells: Dictionary[Vector2i, Array] = {}
+var _kerb_cells: Dictionary[Vector2i, Array] = {}
+
+
+## A stop's platform line as flat x, z, moved off the carriageway. The map draws many of them along the kerb, and a
+## slab `half` m to each side of it lay over the asphalt with the real kerb showing beside it (2026-12-31, half of
+## the city's 392). Moved away from the road as a whole, and only when that brings it into no other road.
+func _off_road(line: PackedVector2Array, half: float) -> PackedFloat32Array:
+	var flat := PackedFloat32Array()
+	var need := 0.0
+	var away := Vector2.ZERO
+	var points := PackedVector2Array()
+	for i in line.size() - 1:
+		var n := maxi(1, ceili(line[i].distance_to(line[i + 1]) / 3.0))
+		for k in n + int(i == line.size() - 2):
+			points.append(line[i].lerp(line[i + 1], float(k) / n))
+	for p in points:
+		var road := _road_gap(p)
+		if half + PLATFORM_KERB - road.z > need:
+			need = half + PLATFORM_KERB - road.z
+			away = Vector2(road.x, road.y)
+	if need > 0.0 and need <= PLATFORM_ASIDE:
+		for p in points:
+			if _road_gap(p + away * need).z < minf(half, _road_gap(p).z + 0.01):
+				away = Vector2.ZERO
+				break
+	else:
+		away = Vector2.ZERO
+	for p in line:
+		flat.append_array([p.x + away.x * need, p.y + away.y * need])
+	return flat
+
+
+## The way out of the nearest road at `p` (x, y) and how far its edge is (z, negative on the asphalt).
+func _road_gap(p: Vector2) -> Vector3:
+	if _road_cells.is_empty():
+		for r: Dictionary in map.data["roads"]:
+			if r["k"] == "service":
+				continue  # a driveway runs under the platform's end either way
+			var q: PackedVector2Array = map._pts(r["p"])
+			for i in q.size() - 1:
+				var box := Rect2(q[i], Vector2.ZERO).expand(q[i + 1]).grow(12.0)
+				for x in range(floori(box.position.x / 24.0), floori(box.end.x / 24.0) + 1):
+					for y in range(floori(box.position.y / 24.0), floori(box.end.y / 24.0) + 1):
+						(_road_cells.get_or_add(Vector2i(x, y), []) as Array).append([q[i], q[i + 1], float(r["w"]) * 0.5])
+		for k: Dictionary in map.data["kerbs"]:
+			var q: PackedVector2Array = map._pts(k["p"])
+			for i in q.size() - 1:
+				var box := Rect2(q[i], Vector2.ZERO).expand(q[i + 1]).grow(8.0)
+				for x in range(floori(box.position.x / 24.0), floori(box.end.x / 24.0) + 1):
+					for y in range(floori(box.position.y / 24.0), floori(box.end.y / 24.0) + 1):
+						(_kerb_cells.get_or_add(Vector2i(x, y), []) as Array).append([q[i], q[i + 1]])
+	var cell := Vector2i((p / 24.0).floor())
+	var best := Vector3(0.0, 0.0, 99.0)
+	var middle := Vector2.ZERO
+	for s: Array in _road_cells.get(cell, []):
+		var on := Geometry2D.get_closest_point_to_segment(p, s[0], s[1])
+		var gap := p.distance_to(on) - float(s[2])
+		if gap < best.z:
+			var out := (p - on).normalized()
+			best = Vector3(out.x, out.y, gap)
+			middle = on
+	# The real kerb, where one is drawn: a carriageway is often wider than its way's lanes.
+	var way := Vector2(best.x, best.y)
+	var nearest := 16.0
+	for s: Array in _kerb_cells.get(cell, []):
+		var hit: Variant = Geometry2D.segment_intersects_segment(middle + way, p + way * 7.0, s[0], s[1])
+		if hit != null:
+			nearest = minf(nearest, middle.distance_to(hit))
+	if nearest < 16.0:
+		best.z = p.distance_to(middle) - nearest
+	return best
+
+
 ## A solid along a polyline whose foot follows the terrain: hedges, fences, walls,
 ## platforms drawn as lines. Goes into the building meshes (UV.x < 0: no windows).
 func wall_along(st, poly: PackedVector2Array, width: float, height: float, col: Color, collide: bool, cls: StringName) -> void:
@@ -2203,6 +2279,10 @@ func build_barriers(st) -> void:
 			elif start.distance_to(Vector2(-366.7, -1628.5)) < 0.1:  # 1512
 				l = l.duplicate()
 				l["p"] = [-339.5, -1588.4] + flat.slice(2)
+		if l["k"] == "platform":
+			var aside := _off_road(map._pts(l["p"]), float(_s(&"platform")[1]) * 0.5)
+			l = l.duplicate()
+			l["p"] = aside
 		var site_wall: Array = _site_wall(l["p"]) if l["k"] == "wall" or l["k"] == "fence" else []
 		if not site_wall.is_empty() and str(site_wall[1]) == "":
 			continue
@@ -2415,6 +2495,8 @@ func build_barriers(st) -> void:
 		# W9: the line's marks (graffiti, stains, ivy, slogans, banners) where it has a typed look.
 		if marks_on and typed_on and not look.is_empty() and look["draw"] == &"slab" and not stadium_fence_line(l):
 			WallMarks.draw(self, st, drawing, pts, look, record, _mark_gaps)
+	_road_cells.clear()
+	_kerb_cells.clear()
 	_pocket_hedges(st)
 	_stadium_gates(st, gate_segs)
 	map._uv2 = Vector2.ZERO

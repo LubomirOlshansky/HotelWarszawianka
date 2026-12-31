@@ -5,6 +5,8 @@ extends SceneTree
 ## front of it, in metres of wall, for the plain houses, the modelled street blocks and the photo fronts alike.
 ## Openings with a mesh of their own are check_entrances.gd's and check_site_ground.gd's.
 ##   godot --headless --path game --script res://tools/check_floor_level.gd [-- --only=X,Z] [--list=FILE]
+## The same walk over the meshes counts the open wedges in the asphalt: at a gentle bend the pieces of a street's strip
+## left a gap on its outer side, a thin pale line across the street from behind the car (map_builder.gd _bend_wedge).
 ## Reads the prebuilt sectors (tools/bake_city.gd). --list writes the worst walls, one row a wall.
 ## BURIED_SHARE may only fall: on a slope the uphill end of a level floor always lies a little under its street.
 
@@ -15,6 +17,10 @@ const DEEP := 0.35           # m under the pavement: a door loses its foot
 const LOST := 1.0            # m: the door is a hatch
 const BURIED_SHARE := 0.05
 const LOST_SHARE := 0.003
+const OPEN_BENDS := 0        # bends of the streets with a gap, may only fall
+const L_ROAD := 6.0
+const PLAIN_STONE := 3.0     # facade_kit.gd M_STONE: a plinth or a pier; nothing is drawn on it, so it may go down
+const PANE := 15.0           # M_PANE: glass with a mesh of its own (check_entrances.gd)
 const STREET := 24.0         # a street this near in front makes the wall a street wall
 
 var map: Node3D
@@ -22,6 +28,8 @@ var roads := {}
 var total := 0.0
 var bins := PackedFloat64Array()   # metres of wall by 0.1 m of burial, from -3 to 3
 var walls: Array = []
+var bends: Dictionary[Vector2i, Array] = {}   # 4 m cells: the middle of each bend's outer gap still without asphalt
+var bend_count := 0
 
 
 func _initialize() -> void:
@@ -42,6 +50,8 @@ func _process(_dt: float) -> bool:
 			var b := Vector2(p[i + 2], p[i + 3])
 			for k in int(a.distance_to(b) / 3.0) + 1:
 				roads[Vector2i((a.move_toward(b, k * 3.0) / 4.0).floor())] = true
+			if i > 0 and not r.has("wv") and not r.has("hide") and not r.get("bridge", false):
+				_bend(Vector2(p[i - 2], p[i - 1]), a, b, float(r["w"]) * 0.5)
 	var only := ""
 	var list := ""
 	for arg in OS.get_cmdline_user_args():
@@ -75,12 +85,21 @@ func _process(_dt: float) -> bool:
 	print("floor level: %d sectors, %.1f km of street walls; m under the pavement%s" % [files, total / 1000.0, line])
 	print("floor level: over %.2f m under it %.2f %% (at most %.1f), over %.1f m %.2f %% (at most %.1f)" % [
 			DEEP, 100.0 * deep / maxf(total, 1.0), 100.0 * BURIED_SHARE, LOST, 100.0 * lost / maxf(total, 1.0), 100.0 * LOST_SHARE])
+	var open := 0
+	for cell: Array in bends.values():
+		open += cell.size()
+	print("floor level: %d of %d gentle bends with a gap in the asphalt (at most %d)" % [open, bend_count, OPEN_BENDS])
 	if list != "":
+		var gaps := FileAccess.open(list + ".bends", FileAccess.WRITE)
+		for cell: Array in bends.values():
+			for q: Vector2 in cell:
+				gaps.store_line("%.1f\t%.1f" % [q.x, q.y])
 		walls.sort_custom(func(a: Array, b: Array) -> bool: return a[0] * a[1] > b[0] * b[1])
 		var f := FileAccess.open(list, FileAccess.WRITE)
 		for w: Array in walls:
 			f.store_line("%.2f\t%.1f\t%.1f\t%.1f\t%.3f" % w)
-	var ok := files > 0 and total > 0.0 and deep <= total * BURIED_SHARE and lost <= total * LOST_SHARE
+	var ok := files > 0 and total > 0.0 and deep <= total * BURIED_SHARE and lost <= total * LOST_SHARE \
+			and (open <= OPEN_BENDS or only != "")
 	print("check_floor_level: %s" % ("OK" if ok else "FAILED (run with --list=FILE for the walls)"))
 	quit(0 if ok else 1)
 	return true
@@ -94,10 +113,41 @@ func _scan(n: Node, up: Transform3D) -> void:
 			if mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES or not mesh.surface_get_format(s) & Mesh.ARRAY_FORMAT_TEX_UV2:
 				continue
 			var a := mesh.surface_get_arrays(s)
+			_asphalt(at, a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_TEX_UV], a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array())
 			_walls(at, a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_NORMAL], a[Mesh.ARRAY_TEX_UV], a[Mesh.ARRAY_TEX_UV2],
 					a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array())
 	for c in n.get_children():
 		_scan(c, at)
+
+
+## Notes the middle of the gap a square joint at `b` leaves on the outside of a gentle bend (over 3 cm wide).
+func _bend(a: Vector2, b: Vector2, c: Vector2, half: float) -> void:
+	var d0 := (b - a).normalized()
+	var d1 := (c - b).normalized()
+	if absf(d0.angle_to(d1)) > 0.12 or (d0 - d1).length() * half < 0.03:
+		return
+	var at := b + (d0 - d1).normalized() * half * 0.9
+	bend_count += 1
+	(bends.get_or_add(Vector2i((at / 4.0).floor()), []) as Array).append(at)
+
+
+## Takes the bends an asphalt triangle covers off the list.
+func _asphalt(at: Transform3D, v: PackedVector3Array, uv: PackedVector2Array, index: PackedInt32Array) -> void:
+	for t in range(0, (index.size() if not index.is_empty() else v.size()) - 2, 3):
+		var i := index[t] if not index.is_empty() else t
+		if uv[i].y != L_ROAD:
+			continue
+		var tri := PackedVector2Array()
+		for k in 3:
+			var q := at * v[index[t + k] if not index.is_empty() else t + k]
+			tri.append(Vector2(q.x, q.z))
+		var box := Rect2(tri[0], Vector2.ZERO).expand(tri[1]).expand(tri[2])
+		for x in range(floori(box.position.x / 4.0), floori(box.end.x / 4.0) + 1):
+			for y in range(floori(box.position.y / 4.0), floori(box.end.y / 4.0) + 1):
+				var cell: Array = bends.get(Vector2i(x, y), [])
+				for k in range(cell.size() - 1, -1, -1):
+					if Geometry2D.point_is_inside_triangle(cell[k], tri[0], tri[1], tri[2]):
+						cell.remove_at(k)
 
 
 ## The lower edges of the drawn walls (UV2.y is a wall's top; 0 where the shader draws nothing).
@@ -105,6 +155,9 @@ func _walls(at: Transform3D, v: PackedVector3Array, nrm: PackedVector3Array, uv:
 		index: PackedInt32Array) -> void:
 	for t in range(0, (index.size() if not index.is_empty() else v.size()) - 2, 3):
 		var q := [index[t], index[t + 1], index[t + 2]] if not index.is_empty() else [t, t + 1, t + 2]
+		var kind := uv2[q[0]].x
+		if kind == PLAIN_STONE or kind >= PANE and kind < PANE + 1.0:
+			continue
 		if uv2[q[0]].y < 3.0 or absf(nrm[q[0]].y) > 0.2 or uv[q[0]].x < -0.5 and uv[q[0]].y < -0.5:
 			continue
 		q.sort_custom(func(i: int, k: int) -> bool: return v[i].y < v[k].y)
