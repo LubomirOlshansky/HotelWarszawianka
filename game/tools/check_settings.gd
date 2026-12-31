@@ -462,7 +462,7 @@ func _check_beacons() -> bool:
 			var st := _ring_stats(b.ring_mesh())
 			var want_col: Color = A.tint(kinds[i][0])
 			var shape: int = kinds[i][1] if safe else B.Pattern.SOLID
-			var fine: bool = b.shown_colour() == want_col and st["coloured"] > 0
+			var fine: bool = b.shown_colour() == want_col and st["coloured"] > 0 and st["unsunk"] == 0
 			match shape:
 				B.Pattern.SOLID:
 					fine = fine and st["blocks"] == B.SEGMENTS and st["white"] == 0
@@ -483,12 +483,15 @@ func _check_beacons() -> bool:
 
 
 ## Blocks of wall in a circle's mesh (UV.x is 1 on the wall, two triangles a block), and how many are
-## white (the chequer's) or coloured.
+## white (the chequer's) or coloured. `unsunk`: corners whose UV.y is not their height on the wall (m), by
+## which the shader sinks it in front of a driver's eyes (place_circle.gdshader).
 func _ring_stats(mesh: ArrayMesh) -> Dictionary:
 	var arrays := mesh.surface_get_arrays(0)
 	var cols: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-	var out := {"blocks": 0, "white": 0, "coloured": 0}
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var foot := mesh.get_aabb().position.y
+	var out := {"blocks": 0, "white": 0, "coloured": 0, "unsunk": 0}
 	var i := 0
 	while i < cols.size():
 		if uvs[i].x < 0.5:
@@ -497,6 +500,9 @@ func _ring_stats(mesh: ArrayMesh) -> Dictionary:
 		var c: Color = cols[i]
 		out["blocks"] += 1
 		out["white" if c.r > 0.9 and c.g > 0.9 and c.b > 0.9 else "coloured"] += 1
+		for k in range(i, i + 6):
+			if not is_equal_approx(uvs[k].y, verts[k].y - foot):
+				out["unsunk"] += 1
 		i += 6
 	return out
 

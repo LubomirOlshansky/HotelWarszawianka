@@ -67,7 +67,7 @@ var _flag_pitch := false
 ## --camview=N: the camera view for this run (follow_camera.gd VIEW_*: 0 classic, 1 top-down, 2 aerial,
 ## 3 the rising chase, 4 the top that follows, 5 behind, 6 inside, 7 high), over the saved one; -1 the saved one.
 var camera_view := -1
-## --glass=off|noblades|debug exercises the cabin pane without changing weather.
+## --glass=off|noblades|simple|debug exercises the cabin pane without changing weather.
 var glass := ""
 var zone_cap_flag := -1
 ## --train=X,Z: a train put on the track nearest that point at the start (shots).
@@ -577,6 +577,8 @@ var tap_at := Vector2.INF
 var start_weather := 0
 ## --weather= was given (or a tour's dry): that weather for the whole run, no random showers.
 var weather_forced := false
+## --rain-look=nospray keeps the moving streaks; flat also restores the original streaks.
+var rain_look := ""
 ## --wet-hold=AMOUNT,WET pins rain and road wetness independently for a reel take.
 var wet_hold := Vector2.INF
 ## --film-rain[=AMOUNT[,PARTS]]: the filming rain (film_rain.gd) for reel takes at Max; "-" = off.
@@ -791,7 +793,7 @@ func parse_with(args: PackedStringArray) -> void:
 	for arg in expanded:
 		if arg.begins_with("--glass="):
 			var mode := arg.trim_prefix("--glass=")
-			if mode in ["off", "noblades", "debug"]:
+			if mode in ["off", "noblades", "simple", "debug"]:
 				glass = mode
 		elif arg == "--street-records=off":
 			street_records = false
@@ -1233,6 +1235,8 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg.begins_with("--weather="):
 			start_weather = Weather.parse(arg.trim_prefix("--weather="))
 			weather_forced = true
+		elif arg == "--rain-look=nospray" or arg == "--rain-look=flat":
+			rain_look = arg.trim_prefix("--rain-look=")
 		elif arg == "--film-rain" or arg.begins_with("--film-rain="):
 			film_rain = arg.trim_prefix("--film-rain").trim_prefix("=")
 		elif arg == "--film-splash" or arg.begins_with("--film-splash="):
