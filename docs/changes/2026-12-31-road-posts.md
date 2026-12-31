@@ -1,9 +1,10 @@
-- Thin street lamps, bollards and young trees tip over when you hit them; old trees, traffic lights and tram masts stop the car. No tree grows into a house any more, and side streets have rows of black bollards by the kerb.
+- Thin street lamps, bollards and young trees tip over when you hit them; old trees, traffic lights and tram masts stop the car. No tree grows into a house any more, and side streets have rows of black bollards by the kerb. The railing of tram stops no longer stands in the lane.
 
 ## Backlog
 
 - fixed: the car could drive through mapped trunks, street lamps, traffic signals and overhead-line masts
 - fixed: tree crowns and trunks went into house walls and balconies (983 crowns by more than 0.3 m, across the whole city)
+- fixed: the black railing of 28 tram stops stood inside a lane (about 1.2 of 4.6 km), through the cars waiting there
 
 ## Roadmap
 

@@ -13053,7 +13053,7 @@ func _build_platforms(st) -> void:
 			col = PLATFORM_TILES
 		_fill(st, poly, ground + h + 0.1, col)
 		if a.has("tram"):
-			_tram_island(st, a, poly, ground + h + 0.1)
+			_tram_island(st, a, poly, ground + h + 0.1, roads)
 		if rail:
 			# F 2026-11-06 (photos of Warszawa Główna's new platforms): a white edge band and the
 			# yellow safety line 0.9 m in, the tactile strip inside it.
@@ -13101,16 +13101,47 @@ const TRAM_TACTILE_W := 0.4
 const TRAM_EDGE_COL := Color("#e9e7e0")
 const TRAM_TACTILE_COL := Color("#c9a640")
 const TRAM_RAILING_COL := Color("#22262a")
+const LANE_SLACK := 0.4  # a railing this far over the carriageway's edge still stands on the kerb
 
 
-func _tram_island(st, a: Dictionary, poly: PackedVector2Array, top: float) -> void:
+func _tram_island(st, a: Dictionary, poly: PackedVector2Array, top: float, roads: Array) -> void:
 	for flat: Array in a.get("te", []):
 		var run := _pts(flat)
 		_strip(st, _inset_run(run, poly, TRAM_EDGE_BAND * 0.5), TRAM_EDGE_BAND, top + 0.006, TRAM_EDGE_COL, false)
 		_strip(st, _inset_run(run, poly, TRAM_TACTILE_IN + TRAM_TACTILE_W * 0.5), TRAM_TACTILE_W, top + 0.008,
 				TRAM_TACTILE_COL, false)
 	for flat: Array in a.get("re", []):
-		barriers.railing_along(st, _inset_run(_pts(flat), poly, 0.15), 1.1, 0.0, TRAM_RAILING_COL, TRAM_RAILING_COL, false, &"platform", 2.0, top)
+		for run: PackedVector2Array in _off_lanes(_inset_run(_pts(flat), poly, 0.15), roads):
+			barriers.railing_along(st, run, 1.1, 0.0, TRAM_RAILING_COL, TRAM_RAILING_COL, false, &"platform", 2.0, top)
+
+
+## The parts of `run` that don't stand in a lane: some islands reach under the drawn carriageway, and their
+## railing ran through the cars that waited there (Marszałkowska, 2026-12-31).
+func _off_lanes(run: PackedVector2Array, roads: Array) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	var part := PackedVector2Array()
+	for i in run.size() - 1:
+		var n := maxi(1, ceili(run[i].distance_to(run[i + 1]) / 2.0))
+		for k in n:
+			var a := run[i].lerp(run[i + 1], float(k) / n)
+			var b := run[i].lerp(run[i + 1], float(k + 1) / n)
+			var middle := (a + b) * 0.5
+			var in_lane := false
+			for r: Array in roads:
+				if Geometry2D.get_closest_point_to_segment(middle, r[0], r[1]).distance_to(middle) < float(r[2]) - PLATFORM_ROAD_CLEAR - LANE_SLACK:
+					in_lane = true
+					break
+			if in_lane:
+				if part.size() > 2:
+					out.append(part)
+				part = PackedVector2Array()
+			else:
+				if part.is_empty():
+					part.append(a)
+				part.append(b)
+	if part.size() > 2:
+		out.append(part)
+	return out
 
 
 ## A run of a polygon's outline moved `d` m into the polygon (each point along its segments' mean
