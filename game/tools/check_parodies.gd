@@ -729,7 +729,8 @@ func _frames(sf: Storefronts, seconds: float) -> void:
 
 func _check_meshes() -> Array[int]:
 	var out: Array[int] = []
-	var rows: Array = [[Props.frogs_shop(), 600, "Frogs shop"], [Props.lezak(), 120, "Leżak"], [Props.pedzik_rider(), 300, "Pędzik rider"]]
+	# The courier's wheels are rings (Models.tyre_ring): 168 triangles more than two flat squares.
+	var rows: Array = [[Props.frogs_shop(), 600, "Frogs shop"], [Props.lezak(), 120, "Leżak"], [Props.pedzik_rider(), 350, "Pędzik rider"]]
 	# Exercise the whole prop including any common treads, lift and post.
 	for form: String in ["canopy", "steps", "footway", "wedge"]:
 		var st := SurfaceTool.new()

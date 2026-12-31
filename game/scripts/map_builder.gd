@@ -1838,6 +1838,22 @@ func _load_lights() -> void:
 	_extra_lamps = bytes.slice(end + 4).to_float32_array()
 
 
+## The street-lamp posts inside `r`, from both lists: centrum.json's "lamps" and the bake's own at the
+## end of lights.bin. For what mustn't stand in a post (crowds.gd's tram platforms).
+func lamps_in(r: Rect2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var list: Array = data.get("lamps", [])
+	for i in range(0, list.size() - 1, 2):
+		var p := Vector2(list[i], list[i + 1])
+		if r.has_point(p):
+			out.append(p)
+	for i in range(0, _extra_lamps.size() - 2, 3):
+		var p := Vector2(_extra_lamps[i], _extra_lamps[i + 1])
+		if r.has_point(p):
+			out.append(p)
+	return out
+
+
 ## Loop 3d-2b: a sector's slices of the AO, lamp-light and surface maps ([ao, light, surface],
 ## city_maps.gd cut), or [] when the whole maps aren't loaded (the prebuilt index: its sectors
 ## carry their slices).
