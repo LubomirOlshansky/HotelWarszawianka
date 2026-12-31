@@ -57,6 +57,9 @@ const CLUB_CLEAR := 60.0
 ## The ring on the pitch: its middle circle.
 const DROP_R := 9.0
 const DROP_HOLD := 0.8
+## The stadium becomes the target this long after the hook: a new target in a hands-off hover sends the camera
+## off to look at it (main.gd `_new_target`), right over the lift.
+const AIM_AFTER := 3.5
 ## How he hangs over the ring: across the pitch's length, facing the goal he will score in.
 const PITCH_YAW := -0.09
 
@@ -127,6 +130,7 @@ var _clock := 0.0
 var _slow := 0.0
 var _hook_t := 0.0
 var _drop_t := 0.0
+var _aim_t := 0.0
 var _talk_t := 0.0
 var _swing_t := 0.0
 var _show_t := 0.0
@@ -480,13 +484,18 @@ func _hook() -> void:
 	_swing_t = HOOKED_HINT
 	_beacon.pattern = Beacon.Pattern.SOLID
 	_beacon.recolour(COLOUR)
-	set_target(StadiumMatch.CENTRE, false, Vector3(pitch_at.x, _grass() + 0.05, pitch_at.z), DROP_R)
+	clear_target()
+	_aim_t = AIM_AFTER
 	flight_status(_w("carrying"), clock_text(0.0), _metres(_flat(heli.global_position, pitch_at)), _w("hint_pitch"), 1.0)
 	Access.buzz(30, 0.4)
 	_log("hooked on")
 
 
 func _carry(dt: float) -> void:
+	if _aim_t > 0.0:
+		_aim_t -= dt
+		if _aim_t <= 0.0:
+			set_target(StadiumMatch.CENTRE, false, Vector3(pitch_at.x, _grass() + 0.05, pitch_at.z), DROP_R)
 	var d := _flat(heli.global_position, pitch_at)
 	var from_club := _flat(heli.global_position, club_at)
 	if not _seen.has("clear") and from_club > CLUB_CLEAR:

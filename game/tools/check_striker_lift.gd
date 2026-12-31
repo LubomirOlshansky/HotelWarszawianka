@@ -345,8 +345,11 @@ func _whole_run() -> void:
 	_hook()
 	_ok(_director.load_words().size() == 2 and str(_director.load_words()[0]) != "", "the helicopter may land with a sofa under it")
 	var goal := StadiumMatch.CENTRE
+	_ok(not _lift.has_target(), "a new target at the hook sends the camera away from the lift")
 	_fly(goal, 3.0)
 	_ok(_lift._at.y > StrikerLift.CLUB_DECK - 0.1, "the sofa left the roof through it: %.0f m" % _lift._at.y)
+	_fly(goal, 1.5)
+	_ok(_lift.has_target(), "the stadium is never marked")
 	_ok(_hud.status_title.contains("Oskar") and _hud.count != "" and _hud.hint_en != "",
 			"the status line names Oskar, the clock and the next action")
 	_ok(_fly(goal, 200.0, 0.0, func() -> bool: return _lift.sling.lowering), "over the pitch the rope does not pay out")
