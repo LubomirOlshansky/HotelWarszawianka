@@ -7,7 +7,7 @@ short rows of bollards between the driveways.
     --check   only tests the three files against the map (exit 1 when a row stands somewhere it must not)
 
 Reads game/map/centrum.json and game/data/street_details.json; writes game/data/street_cars.json, street_benches.json
-and street_bollards.json: {"rows": [x, z, yaw, ...]} (a sitter faces local -Z, as in the map's own
+and street_bollards.json: {"rows": [x, z, yaw, ...]}, the bollards as {"items": [[x, z, yaw], ...]} (a sitter faces local -Z, as in the map's own
 `benches`). The map's benches are OpenStreetMap's and stand mostly in parks; these fill streets, 2026-12-31.
 The cars stand wholly on the pavement, so no lane gets narrower: real side streets are lined with them, the map had
 them on a seventh of their length. They keep 5 m off every other street and leave CAR_WALK to walk past.
@@ -360,14 +360,20 @@ def main():
         bad = []
         for name, path in OUT.items():
             with open(path, encoding="utf-8") as f:
-                bad += faults(m, name, json.load(f)["rows"])
+                saved = json.load(f)
+            bad += faults(m, name, saved.get("rows") or [v for item in saved["items"] for v in item])
         print("\n".join(bad[:20]))
         print("bake_street_seats: %s" % ("%d rows in the way" % len(bad) if bad else "OK"))
         sys.exit(1 if bad else 0)
     out = bake(m)
     for name, rows in out.items():
         with open(OUT[name], "w", encoding="utf-8") as f:
-            json.dump({"_about": "tools/bake_street_seats.py: x, z, yaw", "rows": rows}, f, separators=(",", ":"))
+            about = {"_about": "tools/bake_street_seats.py: x, z, yaw"}
+            if name == "bollards":  # the posts' own form: one list for each
+                about["items"] = [rows[i:i + 3] for i in range(0, len(rows), 3)]
+            else:
+                about["rows"] = rows
+            json.dump(about, f, separators=(",", ":"))
             f.write("\n")
         print("%s: %d" % (name, len(rows) // 3))
 
