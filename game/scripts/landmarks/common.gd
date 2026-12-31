@@ -11,6 +11,7 @@ const Neon := preload("res://scripts/neon_signs.gd")  # the dusk loop: sign size
 
 const GOLD := Color("#e8b632")
 
+const MeasuredGroundKit := preload("res://scripts/ground_kit.gd")
 var data: Dictionary
 ## Replaced zones: {"key", "zone": Array[PackedVector2Array] (drop what stands inside),
 ## "keep": Array[PackedVector2Array] (but not inside these), "box": Rect2}.
@@ -48,6 +49,9 @@ var tree_set: Array = []
 var parked_free: Array = []
 ## Plans ([ring, its box], world x, z) where mapped street furniture would be inside a new wall.
 var prop_free: Array = []
+## Mapped tram islands whose road-side railings belong to a landmark, keyed by the
+## first vertex of the unchanged platform outline.
+var platform_railings: Dictionary[Vector2, bool] = {}
 ## Plans ([ring, its box], world x, z) a landmark has taken over from a mapped building site or plot: no
 ## fence, wall or hedge line stands inside one (city_barriers.gd `_site_gaps` opens the line there) and no
 ## building-site dirt lies there (map_builder.gd `_build_surfaces`). Mirek's workshop stands on a plot
@@ -199,6 +203,37 @@ func _collide(ring: PackedVector2Array, closed := true) -> void:
 					Vector3(p0.x, g0, p0.y), Vector3(p1.x, g1 + 6.0, p1.y), Vector3(p0.x, g0 + 6.0, p0.y)], _r2)
 			p0 = p1
 			g0 = g1
+
+
+## Trace the measured retail row along the piers and the recessed glass.
+func _measured_shop_row(left: float, right: float, foot: float, top: float, levels: Array[float],
+		spec: Dictionary) -> void:
+	var kit := MeasuredGroundKit.on(self)
+	var records: Array[Dictionary] = kit.kit_ground_row(left, right, foot, top, levels, spec)
+	var wall := PackedVector2Array([_w(left, 0.0)])
+	for opening: Dictionary in records:
+		var span: Vector2 = opening.u
+		wall.append_array(PackedVector2Array([_w(span.x, 0.0), _w(span.x, -0.32),
+			_w(span.y, -0.32), _w(span.y, 0.0)]))
+	wall.append(_w(right, 0.0))
+	_collide(wall, false)
+
+
+## Set each modern bay's threshold at its own pavement sample in the current facade frame.
+func _pavement_shop_row(left: float, right: float, top: float, spec: Dictionary) -> Array[Dictionary]:
+	var kit := MeasuredGroundKit.on(self)
+	var units: Array[Dictionary] = kit.kit_ground_units(right - left, spec)
+	var levels: Array[float] = []
+	var x := left
+	var foot := _ground_under(PackedVector2Array([_w(left, _face), _w(right, _face)]))
+	for unit: Dictionary in units:
+		var width := float(unit.w)
+		var at := _w(x + width * 0.5, _face)
+		var y: float = map.terrain_height(at.x, at.y)
+		levels.append(y)
+		foot = minf(foot, y)
+		x += width
+	return kit.kit_ground_row(left, right, foot - 0.4, top, levels, spec.merged({"units": units}, true))
 
 
 ## The foot of a landmark's collision ring: a metre under the ground, but never down into a

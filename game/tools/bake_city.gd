@@ -41,7 +41,7 @@ const BUILDER_ONLY := ["site_parts", "kerbs", "medians", "islands", "shore", "fi
 ## runs. The tangent pass records the shader sources it inspects in the stamp separately.
 ## tools/check_map_data.py CITY_INPUTS is the same list, in the same order (--inputs checks both).
 const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bin", "map/lots.json", "map/lights.bin", "map/water.bin",
-		"scripts/map_builder.gd", "scripts/road_posts.gd", "scripts/tree_room.gd", "scripts/prop_room.gd", "data/tree_room.json", "data/places/nowy_swiat_street.json", "data/stand_sites.json", "data/street_details.json", "data/street_bollards.json", "data/powisle_bollards.json", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/furniture_dressing.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd", "scripts/landmarks.gd",
+		"scripts/map_builder.gd", "scripts/road_posts.gd", "scripts/tree_room.gd", "scripts/prop_room.gd", "scripts/ground_kit.gd", "scripts/shop_dress.gd", "data/shopfronts.json", "data/tree_room.json", "data/places/nowy_swiat_street.json", "data/stand_sites.json", "data/street_details.json", "data/street_bollards.json", "data/powisle_bollards.json", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/furniture_dressing.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd", "scripts/landmarks.gd",
 		"scripts/sector_proxies.gd", "scripts/models.gd", "scripts/ogorek.gd", "scripts/fleet_looks.gd", "scripts/lorry_model.gd", "scripts/roof_loads.gd", "scripts/pixel_font.gd", "scripts/fine_parts.gd", "scripts/index_pack.gd",
 		"scripts/city_maps.gd", "tools/bake_city.gd", "tools/city_pack.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
 		"scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/mlotek_lights.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd", "scripts/house_types.gd", "scripts/block_fit.gd", "scripts/block_city.gd", "scripts/tiers.gd",
@@ -458,7 +458,8 @@ func _same_heights(map: Node3D) -> bool:
 	# and pass): what a 10 m grid can step over (a platform's lift, a joint).
 	for v: StringName in [&"_sunk", &"_sunk_box", &"_deck_cells", &"_deck_any", &"_deck_joints", &"_deck_feet",
 			&"_cut_deck_cells", &"_cut_landings", &"_fine_cells", &"_fine_ready", &"_library_ring", &"_buw_looked",
-			&"_plat_index", &"_plat_polys", &"_plat_tops", &"_plat_ready", &"_seams", &"_seam_cells", &"_lid_from", &"heights_version", &"_rail_state", &"_crown"]:
+			&"_plat_index", &"_plat_polys", &"_plat_tops", &"_plat_tilts", &"_plat_decks", &"_plat_parts", &"_plat_ready",
+			&"_seams", &"_seam_cells", &"_lid_from", &"heights_version", &"_rail_state", &"_crown"]:
 		# JSON text, not var_to_str: a saved typed Array comes back untyped (the same values).
 		if JSON.stringify(map.get(v), "", true, true) != JSON.stringify(pre.get(v), "", true, true):
 			push_error("bake_city: the prebuilt index's %s is not the map's (TD-31: saved with @export_storage, made in _freeze_heights)" % v)

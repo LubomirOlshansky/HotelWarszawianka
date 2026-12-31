@@ -29,7 +29,7 @@ World plan (x east, z south). Tower outline x `-2743.3..-2698.5`, z `171.1..232.
 `(-2721.3, 201.9)`, long axis rotated 26.4° E of N (`+axis` NNE toward Plac Europejski, `-axis` SSW
 toward Towarowa/Łucka forecourt).
 
-3D check: refs/spire_area/3dtiles/spire_area_top.png 2026-12-19, with refs/spire_area/3dtiles/spire_area_h000.png through spire_area_h315.png, refs/spire/3dtiles/spire_top.png, and refs/spire/ortho.jpg.
+3D check: no 3D view, December quota used up, 2026-12-31; shape from street photos and map heights
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
@@ -49,7 +49,7 @@ toward Towarowa/Łucka forecourt).
 
 - **Tower lobby** (0–10 m): set-back dark glass (`#2c4656`, `M_PAVILION + 0.5`) behind ~18 Λ pairs of polished chrome steel columns (`M_STEEL`). At the SSW beak: curved 1-storey glass entrance vestibule (6.4 m) with revolving door portals and 5 silver bollards beneath the mirrored steel canopy (10.5–17.8 m) with cool-lit soffit panels.
 - **Tower shaft** (10–180 m): concave-flaring dark blue-grey mirror glass (`#2f4562`, `M_SKIN + S_MIRROR`), glass fins on both narrow ends (SSW from 19 m over canopy to 196 m; NNE from 10 m to 196 m), LED ticker band 148–165.5 m (`spire_motion.gd`).
-- **Spire B & C** (0–58.2 m): recessed lit ground floor (`#28404e`, 0–5.2 m) behind perimeter chrome columns (`M_STEEL`) and plaza-facing cantilevered glass entrance canopies; dark blue-steel mirror curtain wall (`#355679`, 5.2–51 m); pale stone finned top storey (`#c4b69c`, 51–55 m, `S_FINS`); 1 m projecting white eave (`#dfe4e7`, 55–55.45 m); ribbed roof plant screen (55.45–58.2 m).
+- **Spire B & C** (0–58.2 m): double-height dark blue lobby glass (`#28404e`, 0–7 m), 0.9 m chrome columns at 7 m intervals and a steel ledge under the mirror curtain wall (`#355679`, 7–51 m). B has four revolving drums under its plaza canopy and two pale 4.5 × 3.6 m south shutters with red discs; pale stone finned top storey (`#c4b69c`, 51–55 m, `S_FINS`); 1 m projecting white eave (`#dfe4e7`, 55–55.45 m); ribbed roof plant screen (55.45–58.2 m).
 - **White glass pavilion**: granite plinth (0.25 m), cool-lit glazed walls (0.25–4.1 m) framed by crisp white steel posts, white overhanging fascia and shallow-pitched gable roof (4.1–5.45 m).
 
 | side | faces | view | photo | hero | shows |
@@ -88,6 +88,11 @@ All static geometry merges into the city's single shared building mesh (+0 draw 
 
 Continuous terrain-draped pale grey-beige granite slab paving (`#cfcdc6`, vertices sampled every ≤20 m at `terrain_height + 0.155 m` so it hugs the 0.7 m plaza slope cleanly above OSM `construction` patches and below streets) fills the SSW forecourt (out to Towarowa and Łucka kerbs), west promenade, east passage, central fountain plaza, north Plac Europejski, and north-east round garden apron without touching or blocking any road. Layered onto it, each grounded to its own terrain sample: sinuous darker granite wave ribbons (`+0.185 m`), low clipped dark-green shrub beds around the tower and plaza, terrain-draped turquoise-blue water pools (`+0.185 m`, central fountain basin `+0.22 m`) and pebble channel (`+0.19 m`) inside terrain-following granite kerbs (with colliders), three planted pool islands, curved granite pool bench, seven red benches, 17 black street-edge bollards, 5 silver entrance bollards, bike stands, rows of honey locusts and 5 swamp cypresses, the big round granite-kerbed grass mound (`r 8.5 m`, with collider), the white glass pavilion (with collider), and the north-east round green garden (`r 9.8 m` kerbed lawn and tree ring, with collider). Flat paving has no collider so street traffic is never blocked.
 
+The east service lane has a lit stone arch at its upper end, with glass-topped sand-coloured
+walls and a planted eastern strip. The paired southern shutter spurs end at their existing
+building line. The fixed beds by the wings use rust foliage (#a5562f), with the two bicycles
+in the existing southwest rack pocket.
+
 ## 7. Night and hours
 
 Night check: refs/spire/4.jpg 2026-12-19 (dusk silhouette) and F's night photos IMG_7975-7979 2026-11-14 (blue slab & mullion lines, fin lines, pink roof rim, violet drum ring, bright LED ticker, lit lobby and jets).
@@ -106,7 +111,8 @@ By day and in rain: at golden hour the west face and mirrored SSW canopy catch w
 
 ## 8. Detail level and budget
 
-L3. Mesh budget 8900 triangles (exception: L3 hero tower group with two 55 m crescent wings and full Plac Europejski ground, white glass pavilion, three kerbed pools, pebble channel, round grass mound and NE round garden; measured 8,217 triangles in `check_mesh_quality.gd`, +8.1 % headroom, 0 z-fights, 0 degenerate, 0 bad normals, 0 floating, +0 new materials or draw calls).
+L3. Mesh budget 12,900 triangles, an exception for the tower, both crescent wings, full plaza
+and service approach in one site. The new faces use the site's existing material and light codes.
 
 ## 9. Parts table
 
@@ -119,7 +125,7 @@ L3. Mesh budget 8900 triangles (exception: L3 hero tower group with two 55 m cre
 | columns | ~18 Λ pairs of leaning beams | 0.75 x 10 m | perimeter of lobby | `M_STEEL` | polished steel Λ columns |
 | canopy | swept-wing bow + cool soffit + 4 V legs + glass vestibule | 26 x 15 x 7.3 m; vestibule 15 x 6 x 6.4 m | SSW beak (-axis), 0–17.8 m | `M_STEEL`, `M_PAVILION + 0.5`, `M_STONE` | mirrored entrance canopy & doors |
 | masts | two striped aviation posts | 1 x 1 x 40 m | (-2721, 185), (-2709, 189) | `M_STONE`, `M_LAMP` | 220 m red/white masts |
-| wings | two 55 m crescents with recessed chrome columns & glass canopies | 50 x 67 x 58 m, 46 x 70 x 58 m | Spire B (-2672, 195), Spire C (-2740, 153) | `M_SKIN + S_MIRROR`, `S_FINS`, `M_STEEL`, `M_PAVILION + 0.5` | Spire B and Spire C |
+| wings | two 55 m crescents with 7 m ground floors, chrome columns and glazed canopies | 50 x 67 x 58 m, 46 x 70 x 58 m | Spire B (-2672, 195), Spire C (-2740, 153) | `M_SKIN + S_MIRROR`, `S_FINS`, `M_STEEL`, `M_PAVILION + 0.5` | Spire B and Spire C |
 | paving | terrain-draped granite grid & dark wave ribbons | ~145 x 198 m | Plac Europejski & forecourt | `M_STONE` | pale granite ground with no grey voids |
 | pools | 3 draped water pools, raised basin, pebble channel, terrain kerbs, 3 islands | 24 x 18 m big pool, 35 m channel | (-2694, 150), (-2686, 198) | `M_STONE` | fountain pools & pebble channel |
 | beds | ~25 sinuous clipped dark-green shrub beds | 4–12 m organic mounds, 0.9 m high | tower flanks, west promenade, plaza | `M_STONE` | clipped shrub planting beds |

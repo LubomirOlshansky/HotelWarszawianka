@@ -1411,6 +1411,33 @@ func _beam(a: Vector3, b: Vector3, w: float, col: Color, solid := true, mode := 
 	_mode = keep
 
 
+## A capped tube following a planar curve. Consecutive segments share
+## the joint's cross section so the ribs read in silhouette without seams or elbows.
+func kit_profile_tube(path: PackedVector3Array, across: Vector3, diameter: float, metal: Color, sides := 6) -> void:
+	const UV_NONE := Vector2(-1, -1)
+	var keep := _mode
+	_mode = M_STONE
+	var last := PackedVector3Array()
+	for i in path.size():
+		var tangent := (path[mini(i + 1, path.size() - 1)] - path[maxi(0, i - 1)]).normalized()
+		var side := tangent.cross(across).normalized()
+		var ring := PackedVector3Array()
+		for j in sides:
+			var angle := (float(j) + 0.5) * TAU / sides
+			ring.append(path[i] + (across * cos(angle) + side * sin(angle)) * diameter * 0.5)
+		for j in sides:
+			var k := (j + 1) % sides
+			if not last.is_empty():
+				var normal := (ring[j] + ring[k] - path[i] * 2.0).normalized()
+				_tri(last[j], last[k], ring[k], normal, metal, UV_NONE, UV_NONE, UV_NONE, -1.0, false)
+				_tri(last[j], ring[k], ring[j], normal, metal, UV_NONE, UV_NONE, UV_NONE, -1.0, false)
+			if i == 0 or i == path.size() - 1:
+				_tri(path[i], ring[j], ring[k], -tangent if i == 0 else tangent,
+						metal, UV_NONE, UV_NONE, UV_NONE, -1.0, false)
+		last = ring
+	_mode = keep
+
+
 ## A fine tension wire reads as one two-sided ribbon at driving zoom. Keep it out of
 ## the roof grid so a car or camera under the wire still sees the actual roof.
 func kit_stay(a: Vector3, b: Vector3, facing: Vector3, width: float, metal: Color, finish := M_STONE) -> void:

@@ -124,7 +124,7 @@ const BUDGET := {
 		"port_majami": 4200,
 		"port_wtw": 1400,
 		"port_boatyard": 1800,
-		"zaglebie_row": 850, "nowolipie17b": 2250,
+		"zaglebie_row": 4800, "femina_corner": 7600, "nowolipie17b": 2250,
 		"dziennikarstwa": 1650, "artes_liberales": 1350,
 		"kamienica_muranow": 2600,
 		"pasaz_muranow": 1250,
@@ -262,7 +262,7 @@ const BUDGET := {
 		"hotel_kasztel": 400, "hotel_canaletto": 400, "hotel_starowka": 400, "polonia": 1700, "ujazdowski": 7600, "ujazdowski_lab": 1500, "sobieski": 1500,
 		"palac_pod_blacha": 3650, "biblioteka_krolewska": 1150,
 		"zamek": 24500, "arkady": 2400, "kino_muranow": 16000, "intraco": 3000, "dekalog_estate": 18000, "inflancka_pools": 1409, "zamkowy": 8300,
-		"gpxz": 12000, "centrum_praha": 2300, "targowa33a": 3000, "rainbow_center": 2500, "pod_sowami": 3500,
+		"gpxz": 14000, "centrum_praha": 2300, "targowa33a": 3000, "rainbow_center": 2500, "pod_sowami": 3500,
 		"manufaktura_praska": 5000, "na_okrzei": 3500, "polskie_radio": 3000,
 		"dom_poselski": 5000, "stary_dom_poselski": 7000,
 		"rembielinskiego": 2800, "willa_raua": 2000, "dziewulskich": 1600, "pod_karczochem": 2800,
@@ -603,7 +603,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "nowolipie17b":
 			problems.append("nowolipie17b: the shell at %s is not replaced by its model" % at)
 	# Keep the corners, the second parallel slab and the adjacent service outlines.
-	for i: int in [1427, 1429, 1279, 6990, 10099]:
+	for i: int in [1427, 1429, 6990, 10099]:  # 1279, the corner house, is femina_crossing's
 		var at := _centre(data["buildings"][i]["p"])
 		if marks.replaces(at) or not _host_at(marks, at, {}).is_empty():
 			problems.append("Nowolipie: the neighbouring outline %d would be replaced" % i)
@@ -3037,6 +3037,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._run(&"_build_inflancka_pools", [s])
 		"kino_muranow":
 			marks._run(&"_build_kino_muranow", [s])
+		"femina_corner":
+			marks._run(&"_build_femina_corner", [s])
 		"zaglebie_row":
 			marks._run(&"_build_zaglebie_row", [s])
 		"nowolipie17b":
@@ -3490,6 +3492,7 @@ const DRESSES_BLOCK := ["blk_2250406 dom_chlopa"]
 ## Other sites inside a landmark's outline that are one scene by design (a statue on its square, a
 ## barge in its dock, a church in its precinct), as "guest host".
 const NESTED := ["bulwary_bary kopernik",
+		"wronia31 europejski_fronts",  # the forecourt's shop fronts and hedges are laid round the kept office
 		# The offices on both sides of Brain Embassy: only their common middle falls inside it.
 		"czackiego_biura brain_embassy", "bulwar_plac bella_italia",
 		"bulwary_pomosty bella_italia",  # one of the deck strips lies on the pavilion's sand deck
