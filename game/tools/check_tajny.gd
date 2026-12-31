@@ -692,7 +692,7 @@ func _quest_text() -> void:
 
 ## A retired toast can neither stay up nor come back from the queue during the race.
 func _palm_toast(words: Array) -> void:
-	var hud := Main.Hud.new()
+	var hud := Hud.new()
 	root.add_child(hud)
 	hud.toast(words[0], words[1])
 	hud.toast("Inny komunikat", "Another message")

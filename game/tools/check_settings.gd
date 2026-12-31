@@ -18,6 +18,7 @@ extends SceneTree
 const Lang := preload("res://scripts/lang.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
 const Main := preload("res://scripts/main.gd")
+const Hud := preload("res://scripts/hud.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Access := preload("res://scripts/access.gd")
 const Tiers := preload("res://scripts/tiers.gd")
@@ -419,7 +420,7 @@ func _check_live_light_settings(A: GDScript, was: Array, src: String) -> bool:
 		A.calm = calm
 		var turns := {}
 		for k in 7:
-			turns[Main.Hud.lights_flip(100)] = true
+			turns[Hud.lights_flip(100)] = true
 			OS.delay_msec(37)
 		car.flash_lights()
 		good = good and turns.size() == (1 if calm else 2) and (float(car._flash) > 0.0) != calm
@@ -523,7 +524,7 @@ func _restore_defaults() -> bool:
 	game._started = true
 	game.car = Main.Car.new()
 	root.add_child(game.car)
-	game.hud = Main.Hud.new()
+	game.hud = Hud.new()
 	root.add_child(game.hud)
 	game.sv = SubViewport.new()
 	game.weather = Main.Weather.new()
@@ -718,7 +719,7 @@ func _check_howto() -> bool:
 	vp.size = Vector2i(2532, 1170)
 	vp.disable_3d = true
 	root.add_child(vp)
-	var hud := Main.Hud.new()
+	var hud := Hud.new()
 	vp.add_child(hud)
 	var panel: Control = hud.settings_panel
 	panel.open({"controls": 1, "follow": true, "pads": 1})
@@ -774,7 +775,7 @@ func _check_howto() -> bool:
 	small.size = Vector2i(1334, 750)
 	small.disable_3d = true
 	root.add_child(small)
-	var small_hud := Main.Hud.new()
+	var small_hud := Hud.new()
 	small.add_child(small_hud)
 	var little: Control = small_hud.settings_panel
 	little.open({"controls": 1, "pads": 1})

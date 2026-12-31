@@ -1052,7 +1052,7 @@ func _police_boat_flag(expected: bool) -> void:
 ## Main's boat input keeps the Classic arrow ramp across frames.
 func _p_classic_steering() -> void:
 	var main := Main.new()
-	var hud := Main.Hud.new()
+	var hud := Hud.new()
 	main.hud = hud
 	main.car = Main.Car.new()
 	main.boat_race = BoatRace.new()
@@ -1075,7 +1075,7 @@ func _p_classic_steering() -> void:
 ## Point and Fixed throttle is analogue, crosses the rocket-start threshold, and releases for Fotka.
 func _p_player_input() -> void:
 	var main := Main.new()
-	main.hud = Main.Hud.new()
+	main.hud = Hud.new()
 	main.car = Main.Car.new()
 	main.heli = Main.Heli.new()
 	main.boat_race = BoatRace.new()
@@ -2044,7 +2044,7 @@ func _frame_growth(v2: bool) -> Vector2:
 	_rig(1, v2)
 	_r.autopilot = true
 	_r.set_process(false)
-	var hud := Main.Hud.new()
+	var hud := Hud.new()
 	_pw.add_child(hud)
 	_r.hud = hud
 	var camera := Camera3D.new()
