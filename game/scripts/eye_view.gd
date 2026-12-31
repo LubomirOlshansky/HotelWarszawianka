@@ -248,7 +248,7 @@ func _lens(cam: Camera3D, sun: DirectionalLight3D, quality: int) -> void:
 	cam.far = float(Tiers.value(quality, "lens_sight"))
 
 
-## The trees and street lamps between the camera behind the car and the car go whole (foliage.gdshader and
+## The trees in the way of the camera behind the car and the street lamps before it go whole (lens_clear.gdshaderinc and
 ## fixture.gdshader `lens_fade`): `map`'s crowns, trunks and lamps, `car_view` the car in the camera's own space. Every frame; back as they were once
 ## the lens is off.
 func clear_trees(map: Object, car_view: Vector3) -> void:
