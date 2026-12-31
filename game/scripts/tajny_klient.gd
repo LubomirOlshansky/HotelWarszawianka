@@ -1184,11 +1184,12 @@ func _flight_status(at: Vector3) -> void:
 
 
 ## The shared caption director gives the turn and objective instructions their reading time.
-func _travel_say(key: String, anchor: Node3D) -> bool:
+## `must`: not an aside but part of the run, so words read a moment ago don't hold it back.
+func _travel_say(key: String, anchor: Node3D, must := false) -> bool:
 	if bubbles == null or bubbles.panel_busy():
 		return false
 	var messages: Messages = hud.messages
-	if messages.nav_turn_waiting() or messages.pending_dialogue() > 0 or not messages.attention_ok():
+	if messages.nav_turn_waiting() or messages.pending_dialogue() > 0 or not messages.attention_ok(must):
 		return false
 	var l := w(key)
 	return bubbles.say(anchor, w("kebabulo")[0], l[0], l[1], 3.0, COLOUR)
@@ -1309,7 +1310,7 @@ var _palm_said := 0
 
 func _shop_lines(left: float) -> void:
 	if _hello_due:
-		_hello_due = not _travel_say("way_hello", car)
+		_hello_due = not _travel_say("way_hello", car, true)
 		return
 	_shop_said = _drive_lines(SHOP_LINES, _shop_said, _shop_from, left)
 
@@ -1354,7 +1355,7 @@ func _dare_reset() -> void:
 func _dare_tick(dt: float, kmh: float, flying: bool) -> void:
 	_dare_shown = maxf(0.0, _dare_shown - dt)
 	_dare_say_t -= dt
-	if _dare_say != "" and (_dare_say_t <= 0.0 or _travel_say(_dare_say, car)):
+	if _dare_say != "" and (_dare_say_t <= 0.0 or _travel_say(_dare_say, car, true)):
 		_dare_say = ""
 	if flying or not (_dare or _dare_due):
 		return
@@ -1387,7 +1388,7 @@ func _dare_lines(left: float) -> void:
 	if _dare_say != "":
 		return
 	_shop_lines(left)
-	if _dare_due and _dare_m >= DARE_AFTER and left >= DARE_ROOM and _travel_say("way_dare", car):
+	if _dare_due and not _hello_due and _dare_m >= DARE_AFTER and left >= DARE_ROOM and _travel_say("way_dare", car, true):
 		_dare_due = false
 		_dare = true
 		_dare_m = 0.0

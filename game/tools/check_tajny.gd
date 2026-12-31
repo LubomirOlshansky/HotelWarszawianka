@@ -114,8 +114,8 @@ class StopProbe extends "res://scripts/tajny_klient.gd":
 	var palm_kerb := {}
 	var travel_say := Callable()
 
-	func _travel_say(key: String, anchor: Node3D) -> bool:
-		return bool(travel_say.call(key)) if travel_say.is_valid() else super(key, anchor)
+	func _travel_say(key: String, anchor: Node3D, must := false) -> bool:
+		return bool(travel_say.call(key)) if travel_say.is_valid() else super(key, anchor, must)
 
 	func _open_stand() -> void:
 		stands += 1
@@ -1330,9 +1330,25 @@ func _travel_lines() -> void:
 			"leaving a leg removes Kebabulo's spoken and queued lines")
 	t._hello_due = true  # taken from the choice card, where nobody rang: he says who he is before the banter
 	t._shop_said = 0
-	hud.messages.spent = 0  # the reading room of the lines above is over
-	t._shop_lines(1790.0)
+	hud.messages.opening_active = false
+	hud.messages.context = Messages.QUEST
+	hud.messages.attention = Messages.QUEST_DRIVE
+	hud.messages.spent = 99  # a player who stood still and read has used up the minute's words
+	t._dare_reset()
+	t._dare_m = Tajny.DARE_AFTER
+	t._dare_lines(1790.0)
 	_expect(not t._hello_due and t._shop_said == 0 and bubbles.panel_busy(), "without a call Kebabulo first says who he is")
+	_expect(t._dare_due, "his dare waits until he has said who he is")
+	t._clear_travel_lines()
+	t._dare_lines(700.0)
+	_expect(t._dare and not t._dare_due and t._shop_said == 0,
+			"his dare comes though the minute's reading is used up, and the asides wait")
+	t._clear_travel_lines()
+	hud.messages.attention = Messages.QUIET
+	t._dare_reset()
+	t._dare_m = Tajny.DARE_AFTER
+	t._dare_lines(700.0)
+	_expect(t._dare_due and not bubbles.panel_busy(), "his dare still waits for a calm moment")
 	var tags := Tajny.SHOP_LINES + Tajny.PALM_LINES + ["fly_down", "way_hello"]
 	for cue: Array in Tajny.FLY_LINES:
 		tags.append(cue[1])
