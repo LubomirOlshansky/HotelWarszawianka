@@ -992,22 +992,34 @@ func _pinned_fares(places: Array) -> void:
 		if _is_phase(Activity.Phase.OFFER):
 			_press(1)
 	for place: Dictionary in places:
-		if place["group"] != "drop":
-			continue
+		var group := str(place["group"])
+		var cutoff: float = {"drop": 18.5, "trend": 20.0, "mlask": 21.0}[group]
 		var pin := Trend.Lines.place_entry(place).merged({"taken": true})
-		_hour(18.49, 5)
+		_hour(cutoff - 0.01, 5)
 		tj.pin_changed({}, pin)
 		_at(HOME)
 		tj._look()
-		_ok(_idle() and not hud.card_showing(), "Limitka waits for arrival before the cutoff")
-		_hour(18.51, 5)
+		_ok(_idle() and not hud.card_showing(), "%s waits for arrival before the cutoff" % group)
+		_hour(cutoff + 0.01, 5)
 		used[0] = false
 		_at(place["at"])
 		tj._look()
 		_ok(used[0] and _idle() and not hud.card_showing() and hud.toasts_en.back() == "This job is no longer available",
-				"Limitka clears its pin without an offer when the Friday drop closes en route")
+				"%s clears its pin without an offer when it closes en route" % group)
 		if _is_phase(Activity.Phase.OFFER):
 			_press(1)
+		if group == "mlask":
+			_hour(17.0, 4)  # The van is at a different stop today.
+			tj.pin_changed({}, pin)
+			used[0] = false
+			tj._look()
+			_ok(used[0] and _idle() and not hud.card_showing() and hud.toasts_en.back() == "This job is no longer available",
+					"Mlask clears its pin without an offer when the van has moved")
+			if _is_phase(Activity.Phase.OFFER):
+				_press(1)
+			_at(HOME)
+			_hour(17.0, 5)
+			tj._look()
 	tj.quiet = false
 	tj.start_blocker = player_gate
 	tj.drop_pin = drop

@@ -10,6 +10,7 @@ extends RefCounted
 ## blocks/building.gdshader draws the windows and the grain from the world position.
 
 const Models := preload("res://scripts/models.gd")
+const LandmarksShared := preload("res://scripts/landmarks/shared.gd")
 
 const CELL := 2.0         ## a block's width, metres
 const STEP := 2.0         ## a block's height
@@ -142,6 +143,13 @@ static func faces(arrays: Array) -> Dictionary:
 	var w := floori(box.end.x / CELL) + 3 - x0
 	var d := floori(box.end.z / CELL) + 3 - z0
 	var n := w * d
+	var porch := _hotel_porch_cells().intersection(Rect2i(x0, z0, w, d))
+	var exact := PackedByteArray()
+	if porch.has_area():
+		exact.resize(n)
+		for z in range(porch.position.y, porch.end.y):
+			for x in range(porch.position.x, porch.end.x):
+				exact[(x - x0) + (z - z0) * w] = 1
 	var lo := PackedFloat32Array()
 	var hi := PackedFloat32Array()
 	var roof := PackedFloat32Array()      # the roof's height at the cell's middle
@@ -259,7 +267,8 @@ static func faces(arrays: Array) -> Dictionary:
 	var solid := PackedByteArray()
 	solid.resize(n)
 	for k in n:
-		if hi[k] > EMPTY and hi[k] - base[k] > LOW and (run[k] > THIN or roof[k] > EMPTY):
+		if hi[k] > EMPTY and hi[k] - base[k] > LOW and (run[k] > THIN or roof[k] > EMPTY) \
+				and (exact.is_empty() or exact[k] == 0):
 			solid[k] = 1
 	_leave_small(solid, hi, base, w, d)
 	# Round the outside at street level: a roof cell it reaches hangs over a passage or a forecourt and
@@ -372,7 +381,8 @@ static func faces(arrays: Array) -> Dictionary:
 		var k := home[t]
 		if k < 0 or solid[k] == 1:
 			continue
-		if thin[t] == 0 and minf(pos[idx[t * 3]].y, minf(pos[idx[t * 3 + 1]].y, pos[idx[t * 3 + 2]].y)) - base[k] > LOW \
+		if (exact.is_empty() or exact[k] == 0) and thin[t] == 0 \
+				and minf(pos[idx[t * 3]].y, minf(pos[idx[t * 3 + 1]].y, pos[idx[t * 3 + 2]].y)) - base[k] > LOW \
 				and (solid[k + 1] == 1 or solid[k - 1] == 1 or solid[k + w] == 1 or solid[k - w] == 1):
 			continue
 		for e in 3:
@@ -383,6 +393,20 @@ static func faces(arrays: Array) -> Dictionary:
 	if quads.is_empty() and kept.is_empty():
 		return {}
 	return {"quads": _columns(quads, QUAD), "kept": _columns(kept, KEPT)}
+
+
+## The hotel's steps and lintel fall in the same columns. Keep the model through
+## the porch's whole depth so there is open space between them at car height.
+static func _hotel_porch_cells() -> Rect2i:
+	var axis := LandmarksShared.HW_A
+	var out := Vector2(-axis.y, axis.x)
+	var corner_a := LandmarksShared.HW_O + axis * (LandmarksShared.HW_PORCH.x - 1.0) - out * 0.25
+	var corner_b := LandmarksShared.HW_O + axis * (LandmarksShared.HW_PORCH.y + 1.0) + out * (LandmarksShared.HW_PORCH_DEPTH + 1.8)
+	var a := grid() * Vector3(corner_a.x, 0.0, corner_a.y) / CELL
+	var b := grid() * Vector3(corner_b.x, 0.0, corner_b.y) / CELL
+	var first := Vector2i(floori(minf(a.x, b.x)), floori(minf(a.z, b.z)))
+	var last := Vector2i(ceili(maxf(a.x, b.x)), ceili(maxf(a.z, b.z)))
+	return Rect2i(first, last - first)
 
 
 ## Rows of `width` numbers turned to columns.

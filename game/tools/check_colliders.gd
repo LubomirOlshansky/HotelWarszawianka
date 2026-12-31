@@ -45,12 +45,15 @@ extends SceneTree
 ## --part=K/N the Kth of N shares of them (verify.sh's through-1 to through-4).
 ##   godot --headless --path game --script res://tools/check_colliders.gd [-- --all --through --part=K/N --sectors=i,j;i,j
 ##       --verbose --review=DIR --prebuilt]
-## --prebuilt runs the local landmark sweeps on the saved sectors too.
+## The Hotel Warszawa sweep includes its saved sector when available. --prebuilt requires saved
+## sectors for all the local landmark sweeps.
 ## --review=DIR writes pockets.tsv (every pocket wall: sector, x, z, kind, length, ends' gaps,
 ## verdict), findings.tsv (every finding, allowed or not) and through.tsv (kind T's in the known list's
 ## columns) there.
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const LandmarksShared := preload("res://scripts/landmarks/shared.gd")
+const BlockCity := preload("res://scripts/block_city.gd")
 const Railway := preload("res://scripts/landmarks/railway.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const Praga2 := preload("res://scripts/landmarks/praga2.gd")
@@ -202,6 +205,54 @@ var probe := Vector2(INF, INF)
 const PROBE_R := 3.0
 
 
+## The red carpet stays open at bumper height from the square to the recessed lobby wall on Blocks
+## (here, not in check_tiers: it needs the sector split, which the quick tier does not make).
+func _check_block_hotel_porch(map: MapBuilder, sector: Node3D) -> void:
+	var origin := LandmarksShared.HW_O
+	var axis := LandmarksShared.HW_A
+	var out := Vector2(-axis.y, axis.x)
+	var centre := origin + axis * (LandmarksShared.HW_PORCH.x + LandmarksShared.HW_PORCH.y) * 0.5
+	var start := centre + out * (LandmarksShared.HW_PORCH_DEPTH + 1.8)
+	var end := centre + out * (LandmarksShared.HW_PORCH_BACK + 0.3)
+	var y := map.terrain_height(start.x, start.y) + 0.65
+	var from := Vector3(start.x, y, start.y)
+	var to := Vector3(end.x, y, end.y)
+	var under := centre + out * (LandmarksShared.HW_PORCH_DEPTH - 0.45)
+	var lintel_low := Vector3(under.x, y + 1.0, under.y)
+	var lintel_high := lintel_low + Vector3.UP * 5.0
+	var has_lintel := {"detailed": false, "runtime": false, "packed": false}
+	for child in sector.get_children():
+		var node := child as MeshInstance3D
+		if not BlockCity.is_building(node, map.building_material):
+			continue
+		var box := node.mesh.get_aabb()
+		if box.intersects_segment(from, to) == null and box.intersects_segment(lintel_low, lintel_high) == null:
+			continue
+		var packed := BlockCity.pack(node.mesh)
+		var variants := {"detailed": node.mesh, "runtime": BlockCity.build(node.mesh),
+				"packed": BlockCity.unpack(packed) if packed != null else null}
+		for mode: String in variants:
+			var mesh: Mesh = variants[mode]
+			if mesh == null:
+				problems.append("blocks: Hotel Warszawa has no %s mesh" % mode)
+				continue
+			var faces := mesh.get_faces()
+			if _block_mesh_hit(faces, from, to):
+				problems.append("blocks: %s Hotel Warszawa mesh closes the centre porch bay" % mode)
+			if _block_mesh_hit(faces, lintel_low, lintel_high):
+				has_lintel[mode] = true
+	for mode: String in has_lintel:
+		if not has_lintel[mode]:
+			problems.append("blocks: %s Hotel Warszawa mesh loses the porch lintel" % mode)
+
+
+func _block_mesh_hit(faces: PackedVector3Array, from: Vector3, to: Vector3) -> bool:
+	for i in range(0, faces.size(), 3):
+		if Geometry3D.segment_intersects_triangle(from, to, faces[i], faces[i + 1], faces[i + 2]) != null:
+			return true
+	return false
+
+
 func _initialize() -> void:
 	# W2 of the walls look: --barriers=classic|typed builds the city in that look (the palette's by default).
 	Solidity.barrier_look_from(OS.get_cmdline_user_args())
@@ -260,6 +311,7 @@ func _initialize() -> void:
 	if only == "" and not test_all and not only_through:
 		var hotel: Node3D = runtime.build_sector(HOTEL_SECTOR)
 		_check_landmark_sweeps(hotel, HOTEL_SECTOR)
+		_check_block_hotel_porch(runtime, hotel)
 		hotel.free()
 	runtime.note_solids = true
 	runtime.note_reach = 1
@@ -328,12 +380,13 @@ func _check_landmark_sweeps(sector: Node3D, key: Vector2i) -> void:
 	if key not in [WKD_OCHOTA_SECTOR, RESORT_SECTOR, KRT_SECTOR, VARSO_SECTOR, PATTON_SECTOR, RINK_SECTOR, ANNEX_SECTOR, GIELDA_SECTOR, TARGOWA_SECTOR, MURANOW_SECTOR, FLORIAN_SECTOR, WIDOK_SECTOR, LESZCZYNSKA_SECTOR, HOTEL_SECTOR]:
 		return
 	_landmark_sweeps(sector, key, "runtime")
-	if not test_prebuilt:
+	if not test_prebuilt and key != HOTEL_SECTOR:
 		return
 	var path := MapBuilder.SECTOR_DIR + MapBuilder.sector_name(key) + ".scn"
 	var scene := load(path) as PackedScene if ResourceLoader.exists(path) else null
 	if scene == null:
-		problems.append("%s: no prebuilt sector for landmark sweeps (tools/setup_map.sh)" % key)
+		if test_prebuilt:
+			problems.append("%s: no prebuilt sector for landmark sweeps (tools/setup_map.sh)" % key)
 		return
 	var saved := scene.instantiate() as Node3D
 	_landmark_sweeps(saved, key, "prebuilt")

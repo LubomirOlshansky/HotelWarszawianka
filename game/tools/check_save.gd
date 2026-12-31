@@ -85,6 +85,7 @@ func _initialize() -> void:
 	_malformed_intro_value()
 	_malformed_every_section()
 	_round_trip()
+	_malformed_rally_record()
 	_seen_after_downgrade()
 	_chairs()
 	_cup_saves()
@@ -666,6 +667,54 @@ func _chairs() -> void:
 	o.free()
 	_drop(_scratch)
 	_chairs_3b()
+
+
+## A broken Karowa record must let QUESTS open and be replaceable at the next finish.
+func _malformed_rally_record() -> void:
+	var stage: Dictionary = Rally.RallyStage.stage_table()[0]
+	var id := str(stage["id"])
+	var version := int(stage["version"])
+	var trap := ErrorTrap.new()
+	OS.add_logger(trap)
+	for record: Dictionary in [{"v": version, "behind": [], "above": 82.4}, {"v": [], "behind": 78.1}]:
+		var cfg := ConfigFile.new()
+		cfg.set_value("wallet", "zl", 20)
+		cfg.set_value("keep", Rally.KEEP, {id: record})
+		_expect(cfg.save(_scratch_bad) == OK, "Karowa malformed record fixture saves")
+		var w := Wallet.new()
+		w.path = _scratch_bad
+		w.load_save()
+		var errors := trap.total
+		var facts := QuestBook.rally_facts(w)
+		var tabs := QuestBook.tabs({"rally": facts, "entries": [{"group": "rally", "pl": "Karowa", "en": "Karowa"}]})
+		var rivals: Array[Dictionary] = tabs.filter(func(tab: Dictionary) -> bool: return tab["key"] == "rivals")
+		_expect(trap.total == errors and not rivals.is_empty() and not rivals[0]["items"].is_empty()
+				and facts["records"].size() == int(record.has("above")), "QUESTS omits the bad Karowa record without a conversion error")
+		var rally := Rally.new()
+		rally.wallet = w
+		rally.hud = Fakes.Hud.new()
+		rally._sign = Rally.RallySign.new()
+		rally._scene = preload("res://scripts/rally_scene.gd").new()
+		rally.word_group = "rally"
+		rally._course_id = id
+		rally.way = Rally.RallyStage.new()
+		rally.way.medals = stage["medals"]
+		rally.race_t = 80.0
+		rally._over_line()
+		var back := Wallet.new()
+		back.path = _scratch_bad
+		back.load_save()
+		rally.wallet = back
+		_expect(trap.total == errors and is_equal_approx(rally.best(false), 80.0)
+				and (not record.has("above") or is_equal_approx(rally.best(true), 82.4)),
+				"the next Karowa finish repairs the bad record and preserves the other valid view")
+		rally._sign.free()
+		rally._scene.free()
+		rally.hud.free()
+		rally.free()
+		back.free()
+		w.free()
+	OS.remove_logger(trap)
 
 
 ## Both builds share the same wallet version. Opening the new UI leaves the archived data untouched.

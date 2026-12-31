@@ -62,11 +62,12 @@ void fragment() {
 	float fade = ghost_fade(VERTEX.xy, world_pos.xz);
 #ifdef BLOCKS_FRONT
 	float dither = block_dither(FRAGCOORD.xy);
+	if (dither < BLOCK_GHOST_THRESHOLD(fade, ghost_keep)) {
 #else
 	ivec2 p = ivec2(FRAGCOORD.xy) % 4;
 	float dither = (BAYER[p.y * 4 + p.x] + 0.5) / 16.0;
-#endif
 	if (dither < fade * (1.0 - ghost_keep)) {
+#endif
 		discard;
 	}
 	// Nothing glows inside the ghost (building.gdshader's rule): the pixels it keeps stay unlit.

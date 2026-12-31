@@ -1801,8 +1801,8 @@ func _delivery_tick() -> bool:
 			_keep(Wallet.DELIVERY_CHOICE_KEY, DeliveryPick.DONE)
 		wallet.release_save()
 	elif state == DeliveryPick.STORY and _boars != null \
-			and StoryArc.is_done(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs) and _boars.offer_after_story():
-		_keep(Wallet.DELIVERY_CHOICE_KEY, DeliveryPick.DONE)
+			and StoryArc.is_done(StoryArc.TAJNY_KEY, wallet.intro, wallet.jobs):
+		_boars.offer_after_story(_boars_offer_answered)
 	return false
 
 
@@ -1860,8 +1860,12 @@ func _boars_offer() -> Dictionary:
 func _boars_reply(taken: bool) -> void:
 	wallet.hold_save()
 	if not taken or _boars.start_from_choice():
-		_keep(Wallet.DELIVERY_CHOICE_KEY, DeliveryPick.DONE)
+		_boars_offer_answered()
 	wallet.release_save()
+
+
+func _boars_offer_answered() -> void:
+	_keep(Wallet.DELIVERY_CHOICE_KEY, DeliveryPick.DONE)
 
 
 ## LATER to Kebabulo's call leads somewhere: once per save, two things to do close by (`_show_later`).

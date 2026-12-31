@@ -181,6 +181,7 @@ func _initialize() -> void:
 	_way_home()
 	_receipt_job()
 	_delivery_choice()
+	_restored_boar_offer()
 	_travel_lines()
 	_malformed_invitation()
 	_race_start()
@@ -1203,6 +1204,55 @@ func _delivery_choice() -> void:
 		_heli_done(t)
 	hud.free()
 	dlg.free()
+
+
+## Closing the app on the restored offer keeps it pending until there is an answer or a timeout.
+func _restored_boar_offer() -> void:
+	var hud := Fakes.Hud.new()
+	var pick := First10.DeliveryPick
+	var key := Wallet.DELIVERY_CHOICE_KEY
+	for answer: String in ["accept", "decline", "expire"]:
+		var w := SaveWallet.new()
+		w.intro[key] = pick.STORY
+		w.intro[StoryArc.TAJNY_KEY] = StoryArc.TAJNY_DONE
+		w.save()
+		for launch in 4:
+			var back := _opening_reload(w)
+			w.free()
+			w = back
+			var boars := ChoiceBoars.new()
+			boars.wallet = w
+			boars.hud = hud
+			boars.start_blocker = func() -> String: return ""
+			var guide := First10.new()
+			guide.wallet = w
+			guide.hud = hud
+			guide._running = true
+			guide._boars = boars
+			guide._delivery_tick()
+			if launch < 3:
+				_expect(boars.phase == Activity.Phase.OFFER and hud.card_is(boars)
+						and w.intro[key] == pick.STORY, "%s launch %d: an unanswered offer stays pending" % [answer, launch])
+			if launch == 1 and boars.phase == Activity.Phase.OFFER:
+				boars.withdraw()
+				_expect(w.intro[key] == pick.STORY, "a displaced boar offer stays pending")
+			elif launch == 2 and boars.phase == Activity.Phase.OFFER:
+				match answer:
+					"accept": boars.card_pressed(0)
+					"decline": boars.card_pressed(1)
+					"expire": boars._process(boars.life_now() + 0.1)
+				_expect(w.intro[key] == pick.DONE and w.saved.size() == 1,
+						"%s: resolving the offer saves the handoff exactly once" % answer)
+				_expect((boars.phase == Activity.Phase.RUN) == (answer == "accept"),
+						"%s: only accepting starts the hunt" % answer)
+			elif launch == 3:
+				_expect(w.intro[key] == pick.DONE and boars.idle() and not hud.card_showing(),
+						"%s: the resolved handoff does not return after another launch" % answer)
+			boars._hide_own_card()
+			guide.free()
+			boars.free()
+		w.free()
+	hud.free()
 
 
 func _travel_lines() -> void:

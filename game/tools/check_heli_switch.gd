@@ -15,8 +15,17 @@ const LIMIT_DOWN := 4.0
 
 
 class FlightHome extends "res://scripts/tajny_klient.gd":
-	func _start_race() -> void:
-		stage = Stage.RACE
+	var palm_queries := 0
+
+	func _kerb_at(_id: String) -> Dictionary:
+		return {"ring": Vector3.ZERO, "heading": Vector2.RIGHT}
+
+	func _find_palm_kerb() -> Dictionary:
+		palm_queries += 1
+		return {}
+
+	func _open_window() -> void:
+		pass
 
 
 func _init() -> void:
@@ -94,7 +103,7 @@ func _run() -> void:
 		quit(1)
 
 
-## The last landing attempt may still succeed. If it is refused, let the loan go and take the road.
+## A resumed flight has no Palm kerb. If landing fails, look for a grid before awarding a result.
 func _guided_landing_recovery(bad: Array[String]) -> void:
 	var heli := Heli.new()
 	root.add_child(heli)
@@ -106,6 +115,12 @@ func _guided_landing_recovery(bad: Array[String]) -> void:
 	opening.hud = hud
 	opening.heli = heli
 	opening.dialogue_node = dialogue
+	opening.wallet = Main.Wallet.new()
+	opening.wallet.persistent = false
+	opening.saved = opening.Saved.BOUGHT
+	opening._save_cp(opening.Cp.TASTED)
+	opening._porsza = Node3D.new()
+	root.add_child(opening._porsza)
 	opening.phase = opening.Phase.RUN
 	opening.stage = opening.Stage.FLIGHT
 	opening._target = Vector3.ZERO
@@ -121,8 +136,14 @@ func _guided_landing_recovery(bad: Array[String]) -> void:
 		bad.append("the loan ended before the last touchdown was checked")
 	heli.landing = false
 	opening._fly_tick(DT, [Vector3.ZERO, 0.0, true])
-	if not down[0] or hud.guided or heli.guide.is_valid() or opening.stage != opening.Stage.RACE:
+	if not down[0] or hud.guided or heli.guide.is_valid():
 		bad.append("a refused last touchdown left the pilot circling in the loan helicopter")
+	if opening.palm_queries != 1:
+		bad.append("a resumed flight did not look for a race grid at the Palm")
+	if not opening.idle() or opening.won or opening.wallet.intro[opening.CP_KEY] != opening.Cp.TASTED:
+		bad.append("landing failure with no race grid advanced the tasting checkpoint or awarded a result")
+	opening._porsza.free()
+	opening.wallet.free()
 	opening.free()
 	dialogue.free()
 	hud.free()

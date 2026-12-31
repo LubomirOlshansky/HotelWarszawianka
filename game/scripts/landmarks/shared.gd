@@ -16,6 +16,14 @@ extends "res://scripts/landmarks/common.gd"
 ## grouped by the part it came from.
 
 
+## Hotel Warszawa's street frame and porch opening, shared with the Blocks conversion.
+const HW_O := Vector2(-770.5, -190.0)
+const HW_A := Vector2(-0.33035, -0.94386)  # along the front, south to north
+const HW_PORCH := Vector2(-4.35, 5.05)    # the porch, u from and to
+const HW_PORCH_DEPTH := 2.2
+const HW_PORCH_BACK := 0.12
+
+
 ## Plac Bankowy's copper, wood and glass, shared by the Giełda and Elektoralna 2.
 const BANK_ROOF := Color("#74a08d")       # patinated green copper roofs and dome (3D Tiles)
 const BANK_BROWN := Color("#4e3629")      # dark oak-brown wooden window frames (Giełda & Wojewodzki)
