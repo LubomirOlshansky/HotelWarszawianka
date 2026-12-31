@@ -125,7 +125,7 @@ const QUALITY := [
 ## (trailer.gd begin; the graphics research's "High" list), to judge each on a real phone:
 ## - `full`: the 3D image at the screen's own pixels (scale 1, no budget), the sharpest picture;
 ## - an 8192 sun shadow map (16-bit, 128 MB) with soft edges (`soft`, SHADOW_QUALITY_SOFT_HIGH);
-## - `msaa`: 4x MSAA on the 3D image (smooth edges); `aniso`: 16x anisotropic filtering (roads
+## - `msaa`: 4x MSAA on the 3D image (smooth edges; not on Android, see `android`); `aniso`: 16x anisotropic filtering (roads
 ##   and facades seen at a slant stay sharp); `lod`: 0, every mesh at full detail.
 ## No shader source changes (the building shader is at the Adreno budget): all are engine
 ## settings on the 3D SubViewport and the RenderingServer. Opt-in only: Auto never picks it
@@ -210,9 +210,15 @@ const EXTRA_DEFAULTS := {"full": false, "msaa": Viewport.MSAA_DISABLED, "lod": 1
 ## A level's value for one of Experimental's extras (EXTRA_DEFAULTS on the others; "aniso" has
 ## no default here: main.gd keeps the SubViewport's own).
 static func extra(quality: int, key: String) -> Variant:
+	# An old Adreno (the Nothing Phone 1's 642L) draws no ground and no houses once the sun's filter is soft: the filter
+	# is compiled into each shader, and those two are at its driver's limit (gpu_quirks.gd). It logs no error (2026-12-31).
+	if key == "soft" and GpuQuirks.lite() and not overrides.has(key):
+		return RenderingServer.SHADOW_QUALITY_HARD
 	# Phone trial only. A direct soft override still wins for isolated filter tests.
 	if key == "soft" and (quality == MEDIUM or quality == HIGH) and not overrides.has(key) and overrides.get("pcf", false):
 		return RenderingServer.SHADOW_QUALITY_SOFT_LOW
+	if android and key == "msaa" and not overrides.has(key):
+		return Viewport.MSAA_DISABLED
 	if mac and key == "msaa" and quality >= HIGH and not overrides.has(key):
 		return maxi(int(value(quality, key, EXTRA_DEFAULTS[key])), MAC_MSAA)
 	return value(quality, key, EXTRA_DEFAULTS.get(key))
@@ -543,6 +549,14 @@ static func android_level(adapter: String) -> int:
 	if a.contains("mali") or a.contains("powervr") or a.contains("maleoon"):
 		return MEDIUM
 	return -1
+
+
+## Android draws the city without MSAA (2026-12-31). post.gdshader needs the city's depth: through a street
+## lens it mixes the sky in by distance. With MSAA the engine leaves the resolve of that depth to the phone's
+## driver, in one fixed mode it never asks the phone about (rendering_device_driver_vulkan.cpp, 4.7.2), and the
+## Galaxy A56 answers with an empty picture: everything is "infinitely far" and the whole city turns to sky.
+## No error is logged, so a phone can't be told apart; `--gfx=msaa=4` still tries it.
+static var android := OS.get_name() == "Android"
 
 
 ## Mac step 1 (F 2026-11-20; mac_mode.gd): the iPhone app on a Mac. main.gd sets it from

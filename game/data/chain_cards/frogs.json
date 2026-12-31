@@ -343,8 +343,15 @@
    }
   },
   "3983135042": {
-   "real": "likely built-in in a pale Nowy Świat tenement beside the black café awning, small separate green signs and green awnings over narrow openings, lettering washed out",
-   "conf": "partial"
+   "real": "built-in in the north wing of the pale tenement at Nowy Świat 35, right of the ice-cream café's black awning: a window, the door and a window, each its own opening with a small green sign and a short green awning (street panorama, June 2026)",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false,
+    "at": [
+     -338.0,
+     35.3
+    ]
+   }
   },
   "3985025970": {
    "real": "no usable street photo",

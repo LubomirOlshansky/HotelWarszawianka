@@ -1,32 +1,21 @@
 extends Node
-## The opening's sound (F, 2026-11-03): the announcer's line ("Opening_line_a") plays once with the
-## opening flyover, over the radio turned right down as a quiet music bed; when the flyover is over
-## and the line has finished, the radio swells to its normal level. A tap that skips the flyover
-## cuts the line short and brings the radio up at once. Without the file nothing plays and the
-## radio is left alone.
+## The opening's sound (F, 2026-11-03): the radio host's good morning ("Opening_line_a", 13.4 s) begins with the shot of
+## the car (camera_shots.gd `opening`) and goes on while the player drives off, over the radio turned right down as a
+## quiet bed; when she has finished, the radio swells to its normal level. A tap that skips the opening cuts the line
+## short and brings the radio up at once. Without the file nothing plays and the radio is left alone.
 ##
 ## Levels: the line at LINE_DB on the Voice bus; the radio 20 dB under its normal level (about a
 ## tenth of the loudness: heard, not listened to) and back over 3 s: the mixer's "opening" row
 ## (sfx.gd DUCKS).
-##
-## The morning (F, 2026-11-16): the flight is as long as the line and the city wakes up on the way
-## (time_of_day.gd `wake`). The city's beds follow the daylight by themselves (sfx.gd: the night bed
-## into the day bed, birds by day); CUES add a few one-shots at the line's pauses so each stage is
-## heard as well as seen. A skip drops the ones still to come.
 
 const CameraShots := preload("res://scripts/camera_shots.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const LINE_FILE := "res://audio/opening/opening_line.ogg"
 const LINE_DB := 0.0
-## [seconds after the start, the one-shot, gain dB, bus]: a far dog in the night, the church bell at
-## first light (the host's weather line), birds, the tram's bell at sunrise (the Marszałkowska line),
-## birds again by day.
+## [seconds after the start, the one-shot, gain dB, bus]: the morning street the car stands in.
 const CUES := [
-	[0.8, "dog_far", -4.0, &"Ambience"],
-	[3.0, "church_bell", 0.0, &"Ambience"],
-	[4.8, "birds_a", -2.0, &"Ambience"],
-	[7.4, "tram_bell", -6.0, &"SFX"],
-	[9.4, "birds_b", 0.0, &"Ambience"],
+	[0.1, "birds_a", -2.0, &"Ambience"],
+	[0.9, "tram_bell", -6.0, &"SFX"],
 ]
 
 var _t0 := 0.0
@@ -69,11 +58,11 @@ func _process(_dt: float) -> void:
 		_cue += 1
 
 
-## The flyover ended (done or skipped by a tap).
+## The shot of the car ended (done or skipped by a tap).
 func flight_ended() -> void:
 	_flight_over = true
-	# A flight that ends well before its length was skipped by a tap (the signal does not say).
-	var skipped := (Time.get_ticks_msec() * 0.001 - _t0) < CameraShots.OPEN_TIME - 0.8
+	# A shot that ends well before its length was skipped by a tap (the signal does not say).
+	var skipped := (Time.get_ticks_msec() * 0.001 - _t0) < CameraShots.OPEN_TIME - 0.3
 	if skipped and _voice != null and _voice.playing:
 		var t := create_tween()
 		t.tween_property(_voice, "volume_db", -40.0, 0.3)

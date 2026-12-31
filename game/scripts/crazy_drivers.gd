@@ -128,6 +128,10 @@ func step(dt: float) -> void:
 	for d in _talked.keys():
 		if not now.has(d):
 			_talked.erase(d)
+	if _street_voice():
+		lost_lines += _pending.size()
+		_pending.clear()
+		return
 	for d in _pending.keys():
 		var left: float = float(_pending[d]) - dt
 		var at2 := Vector2(d.pos.x, d.pos.z)
@@ -155,14 +159,22 @@ func _cut(d: Object) -> void:
 	if _talked.has(d) or dialogue == null:
 		return
 	if not (d.visible and _speak(d)):
-		_pending[d] = PENDING
+		if _street_voice():
+			lost_lines += 1
+		else:
+			_pending[d] = PENDING
+
+
+## A street cut-in can speak at its own moment. A denied joke does not
+## wait for the player to reach a different piece of road.
+func _street_voice() -> bool:
+	return dialogue != null and dialogue.has_method("street_speech") and dialogue.street_speech()
 
 
 ## Says the car's one line if the budget lets it; only a line really shown spends it.
 func _speak(d: Object) -> bool:
 	var kind: int = d.crazy
-	var anchor := func() -> Vector3:
-		return (d.pos as Vector3) + Vector3(0.0, 1.5, 0.0) if d.active and d.crazy == kind else Vector3.INF
+	var anchor: Callable = d.speech_anchor(1.5)
 	if dialogue.say_reaction(anchor, "", GROUPS[kind], "", 3.4, BUBBLE, 2.0, true, "crazy").is_empty():
 		return false
 	_talked[d] = true

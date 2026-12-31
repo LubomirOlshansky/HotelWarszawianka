@@ -39,6 +39,7 @@ extends "res://scripts/activity.gd"
 ## kit's now. What stays here is the boats, the course, the rules, the rivals, the water, the
 ## marina's card and the free ride (the run's own `Stage`s), and the result cards' words.
 
+const Characters := preload("res://scripts/characters.gd")
 const V2 := preload("res://scripts/boat_race_v2.gd")
 const Boat := preload("res://scripts/boat.gd")
 const BoatSpray := preload("res://scripts/boat_spray.gd")
@@ -687,8 +688,7 @@ func _run_tick(dt: float) -> void:
 
 ## Szymek's call: who rings and what he is to the player.
 func _call_card() -> Dictionary:
-	return {"who": "Szymek", "about": ["Kumpel z przystani. Ma motorówkę i zero cierpliwości.",
-			"Your marina mate. Has a motorboat and zero patience."]}
+	return {"who": "Szymek", "about": Characters.about("szymek")}
 
 
 func _offer_card() -> Dictionary:

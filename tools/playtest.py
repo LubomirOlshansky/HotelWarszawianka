@@ -27,6 +27,7 @@ Works with no display through xvfb-run (Linux). The prebuilt city must be there 
 --full-city builds it at the start instead (minutes). Exit 0 when the move was played, 1 when it
 could not be, 2 when the game is not running.
 """
+import contextlib
 import json
 import os
 import pathlib
@@ -45,7 +46,7 @@ RUNS = ROOT / "build" / "playtest"
 SIZE = "1266x585"  # an iPhone's shape in points x 1.5, the size the HUD checks use
 # What a player has by default and --nosave alone does not: settings.gd DEFAULT_COLLIDE and
 # DEFAULT_SOFT. Low quality and no governor only change how fast a frame is drawn here.
-PLAYER_FLAGS = ["--collide=mid", "--soft", "--quality=low", "--governor=off"]
+PLAYER_FLAGS = ["--collide=mid2", "--soft", "--quality=low", "--governor=off"]
 START_LIMIT = 900
 MOVE_LIMIT = 900
 ERROR = re.compile(r"^(SCRIPT ERROR|ERROR|USER ERROR|USER SCRIPT ERROR|Parse Error)")
@@ -140,6 +141,18 @@ def move(run: pathlib.Path, command: dict) -> dict:
     answer = wait_for(run, n, MOVE_LIMIT)
     show(run, command, answer)
     return answer
+
+
+def quit_run(run: pathlib.Path) -> None:
+    """Ends the game the way a player's quit does, and by its process group when it hangs."""
+    move(run, {"do": "quit"})
+    end = time.monotonic() + 20
+    while (pid := running(run)) and time.monotonic() < end:
+        with contextlib.suppress(ChildProcessError):
+            os.waitpid(pid, os.WNOHANG)
+        time.sleep(0.2)
+    if pid := running(run):
+        os.killpg(pid, signal.SIGTERM)  # this run's own process group (start_new_session)
 
 
 def show(run: pathlib.Path, command: dict, answer: dict) -> None:
@@ -258,17 +271,10 @@ def main() -> int:
             command["what"] = words[:-1]
     elif do not in ("look", "quit"):
         fail(f"no move '{do}' (--help)")
-    answer = move(run, command)
     if do == "quit":
-        end = time.monotonic() + 20
-        while (pid := running(run)) and time.monotonic() < end:
-            try:
-                os.waitpid(pid, os.WNOHANG)
-            except ChildProcessError:
-                pass
-            time.sleep(0.2)
-        if pid := running(run):
-            os.killpg(pid, signal.SIGTERM)  # this run's own process group (start_new_session)
+        quit_run(run)
+        return 0
+    answer = move(run, command)
     return 1 if re.match(r"nothing on|no control|unknown move|no arrow|not in the|in the heli", answer["ended"]) else 0
 
 

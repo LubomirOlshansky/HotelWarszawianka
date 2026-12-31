@@ -15,8 +15,12 @@ const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Main := preload("res://scripts/main.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
+const BlockCity := preload("res://scripts/block_city.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Hud := preload("res://scripts/hud.gd")
+const Bubbles := preload("res://scripts/bubbles.gd")
+const TargetRoute := preload("res://scripts/target_route.gd")
+const Messages := preload("res://scripts/messages.gd")
 const EyeView := preload("res://scripts/eye_view.gd")
 const ViewSteady := preload("res://scripts/view_steady.gd")
 const GpuQuirks := preload("res://scripts/gpu_quirks.gd")
@@ -1526,6 +1530,7 @@ func _street_views() -> void:
 		_expect(cam.unproject_position(Vector3(0.0, 0.0, -200.0)).y > size.y * 0.05, "200 m of road ahead stand in the high view")
 		eyes.release(cam, sun)
 	car.forward_speed = 0.0
+	await _reversing(eyes, cam, sun, car, world)
 	eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 5.0, _decks(world, 5.5))
 	_expect(cam.global_position.y - car.global_position.y < EyeView.UP + 0.1, "under a low deck the high view comes down (%.1f m)" % (cam.global_position.y - car.global_position.y))
 	eyes.release(cam, sun)
@@ -1611,8 +1616,92 @@ func _street_views() -> void:
 	_cabin_weather(eyes, cam, sun, car)
 	_clean_hole()
 	_clear_row()
+	_thin_wires()
 	await _no_stop(cam, sun, car)
+	await _street_speakers(world, eyes, cam, sun, car)
 	world.free()
+
+
+## A camera projection is necessary but insufficient: the speaker also has
+## to be ahead of the car, visible through the lens and still the same source.
+func _street_speakers(world: SubViewport, eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car: Car) -> void:
+	var hud := Hud.new()
+	world.add_child(hud)
+	hud.messages.driven = Messages.NEW_PLAYER_S
+	var b := Bubbles.new()
+	b.pt = hud.pt
+	b.project = func(p: Vector3) -> Vector2: return eyes.spot(cam, p)
+	hud.add_speech(b)
+	b.set_process(false)
+	var route := TargetRoute.new(hud, null, func() -> Vector3: return car.global_position, b.project, cam, eyes)
+	world.add_child(route)
+	var origin := car.global_position
+	car.forward_speed = 0.0
+	var ahead := origin + Vector3(11.0, 2.0, -21.0)
+	var rear := origin + Vector3(8.0, 2.0, 16.0)
+	var high_horizon := INF
+	var post := ShaderMaterial.new()
+	post.shader = load("res://shaders/post.gdshader")
+	for mode: int in [FollowCamera.VIEW_HIGH, FollowCamera.VIEW_CABIN]:
+		eyes.place(cam, sun, car, mode, 0.0, Tiers.MEDIUM, 1.0)
+		eyes.finish_frame(post)
+		cam.force_update_transform()
+		hud.set_street_zoom(eyes.on, eyes.boar_visible(), eyes.inside(), eyes.street())
+		route._y_prev = origin.y
+		route._to_hud(Vector2(origin.x, origin.z), Vector2.INF, 0.0)
+		if mode == FollowCamera.VIEW_HIGH:
+			_expect(hud.street_car_clear().has_area(), "Behind needs the projected roof and car with no route")
+			var road := hud.street_road()
+			if not road.is_empty():
+				high_horizon = road[0].y
+		_expect(not b.say_ambient(rear, "", "Hej!"), "view %d spoke from behind the car" % mode)
+		_expect(not b.say_ambient(origin + Vector3(33.0, 2.0, -4.0), "", "Hej!"), "view %d spoke from outside the viewport" % mode)
+		_expect(not b.say_ambient(origin + Vector3(7.0, 8.0, -15.0), "", "Hej!"), "view %d spoke from a flyover" % mode)
+		var anchor := Node3D.new()
+		world.add_child(anchor)
+		anchor.global_position = ahead - Vector3.UP * 2.6
+		b.chatter.clock += 30.0
+		var spoken := b.say_ambient(anchor, "", "Hej!", "Hey!")
+		_expect(spoken and not b.layout().is_empty(), "view %d refused a visible speaker (admitted %s, at %s, horizon %s, dash %s)" % [
+				mode, spoken, hud.street_speaker_screen(ahead),
+				cam.unproject_position(cam.get_camera_transform().origin + Vector3.FORWARD * 1000.0),
+				hud._street_dash_y()])
+		anchor.free()
+		b._frame(0.0)
+		_expect(b.count() == 0, "view %d kept a freed speaker" % mode)
+		eyes.release(cam, sun)
+	eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, Tiers.MEDIUM, 5.0, _decks(world, 5.5))
+	cam.force_update_transform()
+	hud.set_street_zoom(true, false, false, true)
+	route._to_hud(Vector2(origin.x, origin.z), Vector2.INF, 0.0)
+	var lowered := hud.street_road()
+	_expect(not lowered.is_empty() and high_horizon < INF and absf(lowered[0].y - high_horizon) > 1.0,
+			"Behind corridor horizon did not follow the lens under a deck")
+	eyes.release(cam, sun)
+	eyes.place(cam, sun, car, FollowCamera.VIEW_CABIN, 0.0, Tiers.MEDIUM, 1.0)
+	eyes.finish_frame(post)
+	cam.force_update_transform()
+	hud.set_street_zoom(true, false, true, true)
+	route._to_hud(Vector2(origin.x, origin.z), Vector2.INF, 0.0)
+	var occluder := Node3D.new()
+	world.add_child(occluder)
+	_wall(occluder, (cam.position.x + ahead.x) * 0.5, (cam.position.z + ahead.z) * 0.5, 7.0)
+	await physics_frame
+	await physics_frame
+	b.chatter.clock += 30.0
+	_expect(not b.say_ambient(ahead, "", "Hej!", "Hey!"), "a wall hid the speaker but not the bubble")
+	occluder.free()
+	await physics_frame
+	await physics_frame
+	_expect(b.say_ambient(ahead, "", "Hej!", "Hey!"), "occlusion spent the speaker's cooldown")
+	eyes.release(cam, sun)
+	hud.set_street_zoom(false)
+	b._frame(0.0)
+	_expect(b.count() == 0, "street bubble survived the cut to Classic")
+	b.chatter.clock += 30.0
+	_expect(b.say_ambient(rear, "", "Hej!", "Hey!") and not b._bubbles[0].has("paper"), "Classic lost its old rear-speaker treatment")
+	route.free()
+	hud.free()
 
 
 ## Use the fast Mjata lens to project a dashboard point and the road beside the bonnet.
@@ -1777,6 +1866,127 @@ func _clear_row() -> void:
 		_expect(drawn.count("lens_fade") == 1 and drawn.contains("lens_fade < 0.5 &&"), "%s draws no dots behind the car" % file)
 		_expect(drawn.contains("PROJECTION_MATRIX[3][3] > 0.5 && lens_fade < 0.5 &&"), "%s draws no dots from inside the car" % file)
 		_expect(code.count("PROJECTION_MATRIX[3][3] < 0.5") == 1, "%s keeps the shadow of a tree that is cleared" % file)
+
+
+## Backing up moves the high camera so that the road behind the car shows (F, 2026-12-31). A bounce off a wall does not,
+## a stop halfway keeps the view, going forward ends it, and the lens never jumps on its way.
+func _reversing(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car: Car, world: Node) -> void:
+	var seen := func() -> float:  # metres of road from the car's middle to the picture's lower edge
+		var foot := Vector2(cam.get_viewport().get_visible_rect().size) * Vector2(0.5, 1.0)
+		var from := cam.project_ray_origin(foot)
+		var way := cam.project_ray_normal(foot)
+		return (from + way * ((from.y - car.global_position.y) / -way.y)).z - car.global_position.z
+	var most := [0.0, 0.0]  # the lens's fastest step and the hardest change of it, m/s and m/s2
+	var last := [Vector3.INF, Vector3.ZERO]
+	var drive := func(speed: float, braking: bool, time: float) -> void:
+		car.forward_speed = speed
+		car.brakes_on = braking
+		for i in roundi(time * 60.0):
+			eyes.release(cam, sun, true)  # as every frame of the game does
+			eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 1.0 / 60.0)
+			if last[0] != Vector3.INF:
+				var pace: Vector3 = (cam.global_position - (last[0] as Vector3)) * 60.0
+				most[0] = maxf(most[0], pace.length())
+				most[1] = maxf(most[1], (pace - (last[1] as Vector3)).length() * 60.0)
+				last[1] = pace
+			last[0] = cam.global_position
+	drive.call(0.0, false, 0.5)
+	var usual: float = seen.call()
+	drive.call(-5.0, false, 1.0)
+	drive.call(-5.0, true, EyeView.REVERSE_AFTER - 0.1)
+	drive.call(0.0, true, 0.5)
+	_expect(is_equal_approx(seen.call(), usual), "a bounce or a short tap back leaves the high view where it is")
+	drive.call(-5.0, true, EyeView.REVERSE_AFTER + 1.0)
+	var back: float = seen.call()
+	_expect(back > 7.5, "backing up shows the road behind the car (%.1f m from its middle, usually %.1f)" % [back, usual])
+	_expect(cam.unproject_position(Vector3(0.0, 0.0, -80.0)).y > 0.0, "and the road 80 m ahead still stands in the picture")
+	drive.call(0.0, false, 1.0)
+	_expect(is_equal_approx(seen.call(), back) or seen.call() > back, "a stop halfway keeps that view")
+	drive.call(3.0, false, EyeView.REVERSE_END - 0.05)
+	drive.call(0.0, false, 0.5)
+	_expect(is_equal_approx(seen.call(), back) or seen.call() > back, "a knock from behind keeps it too")
+	drive.call(3.0, false, EyeView.REVERSE_END + 0.2)
+	drive.call(-3.0, true, EyeView.REVERSE_AFTER + 0.2)
+	drive.call(3.0, false, 1.5)
+	_expect(absf(seen.call() - usual) < 0.05, "going forward brings the usual view back (%.2f m, usually %.2f)" % [seen.call(), usual])
+	_expect(most[0] < 10.0 and most[1] < 140.0, "the lens eases there and back (%.1f m/s, %.0f m/s2)" % most)
+	print("reversing: %.1f m of road behind the car's middle, usually %.1f; the lens moves at most %.1f m/s, %.0f m/s2" % [back, usual, most[0], most[1]])
+	# Up to a wall: the lens stays before it, over the car, and the whole car and the road to the wall show.
+	var body := StaticBody3D.new()
+	body.set_meta("solid", &"building")
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(40.0, 60.0, 1.0)
+	shape.shape = box
+	body.add_child(shape)
+	world.add_child(body)
+	for gap: float in [12.0, 7.0, 3.5]:
+		body.position = car.global_position + Vector3(0.0, 0.0, gap + 0.5)
+		await physics_frame
+		await physics_frame
+		drive.call(-3.0, true, 2.5)
+		var tail := cam.unproject_position(car.global_position + Vector3(0.0, 0.0, 2.0)).y / cam.get_viewport().get_visible_rect().size.y
+		_expect(cam.global_position.z < body.position.z - 0.5 and tail > 0.4 and tail < 0.75 and seen.call() > minf(gap, 4.7),
+				"%.1f m before a wall the view back shows the car and the road to it (tail at %.2f, %.1f m, lens %.1f m up)" % [gap, tail, seen.call(), cam.global_position.y - car.global_position.y])
+	# Along a house's wall, slanting towards it: the lens stands off, or the house is a blank half of the picture.
+	drive.call(3.0, false, 1.5)
+	body.rotation.y = deg_to_rad(65.0)
+	body.position = car.global_position + body.basis.z * 3.0
+	await physics_frame
+	await physics_frame
+	drive.call(-3.0, true, 2.5)
+	var clear := absf(body.basis.z.dot(cam.global_position - body.position)) - 0.5
+	_expect(clear > 2.0, "backing up beside a house the lens stands off its wall (%.1f m)" % clear)
+	world.remove_child(body)
+	body.free()
+	car.forward_speed = 0.0
+	car.brakes_on = false
+	eyes.release(cam, sun)
+
+
+## A tram wire near the lens behind the car stays a line (F's picture by Kino Femina, 2026-12-31: a black beam from
+## the car to the horizon). The builder's strip tells each corner its way to the middle, the Blocks level keeps
+## that, and every shader the houses are drawn with uses it.
+func _thin_wires() -> void:
+	var map := MapBuilder.new()
+	for turn: float in [0.0, 0.7, 1.6, 2.5, 4.0]:
+		var along := Vector2.from_angle(turn)
+		var a := Vector3(40.0, 5.6, -30.0)
+		var b := a + Vector3(along.x, 0.0, along.y) * 10.0
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		map._wire(tool, a, b, along.orthogonal() * [0.06, 0.05, 0.025][roundi(turn * 2.0) % 3])
+		var drawn := tool.commit_to_arrays()
+		_expect(_off_middle(drawn, a, b).x < 0.002, "a wire's corners know its middle (turned %.1f)" % turn)
+		drawn[Mesh.ARRAY_INDEX] = PackedInt32Array(range((drawn[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()))
+		var blocks := BlockCity.faces(drawn)
+		_expect(not blocks.is_empty(), "the Blocks level keeps a wire (turned %.1f)" % turn)
+		if not blocks.is_empty():
+			var off := _off_middle(BlockCity.mesh_of(blocks).surface_get_arrays(0), a, b)
+			_expect(off.x < 0.03 and off.y < 0.006, "and its two sides meet in the middle (turned %.1f: %.3f m off, %.3f m apart)" % [turn, off.x, off.y])
+	map.free()
+	for file: String in ["res://shaders/building.gdshader", "res://shaders/old_adreno/building.gdshader", "res://shaders/blocks/building.gdshader"]:
+		var code := FileAccess.get_file_as_string(file)
+		_expect(code.count("VERTEX = thin_wire(VERTEX, UV,") == 1, "%s thins the wires near a street lens" % file)
+		_expect(code.count("clamp((away - THIN_NEAR.x)") == 1, "%s lets a wire fade out before the lens cuts it off in the air" % file)
+		_expect(code.count("max(1.0, THIN_PIXELS * pixel") == 1, "%s never draws a wire thinner than a pixel, a row of dashes" % file)
+
+
+## Where the corners of a drawn wire end when the shader takes them all the way in: x how far from the line a-b, y how
+## far its two sides are from each other (what is left of it as a line that ends in the air).
+func _off_middle(drawn: Array, a: Vector3, b: Vector3) -> Vector2:
+	var points: PackedVector3Array = drawn[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = drawn[Mesh.ARRAY_TEX_UV]
+	var line := Vector2(b.x - a.x, b.z - a.z).normalized()
+	var least := Vector2(INF, INF)  # at a, at b
+	var most := -least
+	for i in points.size():
+		var at := Vector2(points[i].x, points[i].z) - (uv[i] - MapBuilder.WIRE_UV) / MapBuilder.WIRE_UV_SCALE
+		var off := (at - Vector2(a.x, a.z)).cross(line)
+		var end := 0 if points[i].distance_to(a) < points[i].distance_to(b) else 1
+		least[end] = minf(least[end], off)
+		most[end] = maxf(most[end], off)
+	return Vector2(maxf(maxf(absf(least.x), absf(least.y)), maxf(absf(most.x), absf(most.y))), maxf(most.x - least.x, most.y - least.y))
 
 
 ## The middle of the see-through hole is clean (F, 2026-12-27): no shader the ghost cuts keeps a share of its pixels

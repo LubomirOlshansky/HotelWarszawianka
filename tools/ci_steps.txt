@@ -12,7 +12,7 @@
 #   ground     drape and ground (full set only)
 #   landmarks  the landmark check (joins a landmark change; full set otherwise)
 #   through    drawn walls a car drives through, the whole map in four steps (joins a landmark change; ~15 min)
-#   runs       the runtime game runs (full set only; each rebuilds the city, ~7 min in CI)
+#   runs       the whole-game runs (full set only; plain and firstlife rebuild the city, up to 15 min each)
 #   local      no pull request runs them: the long autopilot runs, the soaks and the streaming walk.
 #              The nightly (.github/workflows/nightly.yml) runs them on Linux in shards
 #              (tools/ci_tier.py --nightly) and the Mac's tools/verify.sh at the build gate.
@@ -183,6 +183,7 @@ lanechanges          quick
 lanedrive            smokelong slow
 lanedrive-grounded   local     slow
 lanelines            quick
+laneworks            quick
 language             smoke
 life                 quick
 life-soak            local     slow
@@ -224,6 +225,7 @@ oldtownroofs         smoke
 oldtram              quick
 opening              quick
 opening-drive        smoke     slow
+opening-play         smokelong slow
 openpassages         quick
 osmroofs             quick
 outline              roads
@@ -248,6 +250,8 @@ panelrule            quick
 panelstates          smoke
 parkdetails          quick
 parkedthin           quick
+parkingclear         smoke
+parkingmoves         quick
 parkmesh             quick
 parodies             quick
 pause                quick
@@ -411,6 +415,7 @@ wetstreaks           quick
 wheelspray           quick
 windscreen           quick
 workerbuild          smoke
+workskit             quick
 yardfinder           quick
 zaglebie             quick
 zamekramps           quick
