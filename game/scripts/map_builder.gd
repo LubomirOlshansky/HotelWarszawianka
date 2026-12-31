@@ -16587,10 +16587,13 @@ func _build_street_furniture() -> void:
 	var kerbside := street_seat_rows(_sector_rect.grow(6.0) if _in_sector else Rect2(), "street_cars")
 	for i in range(0, kerbside.size() - 2, 3):
 		list.append_array([kerbside[i], kerbside[i + 1], kerbside[i + 2], i % 97])
+	var posts := _posts_by_cell()
 	for i in range(0, list.size() - 3, 4):
 		var x := float(list[i])
 		var z := float(list[i + 1])
 		var at := Vector2(x, z)
+		if _post_in_car(posts, at, float(list[i + 2])):
+			continue
 		if _parked_blocked(x, z) or (not authored.has(at) and not HouseTypes.keeps_parked(at)):
 			continue  # a landmark's clear spot, or a zone that parks thinner (house types)
 		var yaw := float(list[i + 2])
@@ -18520,6 +18523,35 @@ func _build_props() -> void:
 	glows.resize(shelters.size() / 3)
 	glows.fill(SHELTER_GLOW)
 	_props(_shared["shelter"], _shared["fixture"], shelters, 4.0, none, false, glows, [], &"shelter")
+
+
+## Where the map's tree trunks and lamps stand, by cells of 8 m, for `_post_in_car`.
+func _posts_by_cell() -> Dictionary:
+	var out := {}
+	for source: Array in [[data.get("trees3d", []), 6], [data.get("lamps", []), 2]]:
+		var rows: Array = source[0]
+		for i in range(0, rows.size() - 1, int(source[1])):
+			var p := Vector2(rows[i], rows[i + 1])
+			if _in_sector and not _sector_rect.grow(6.0).has_point(p):
+				continue
+			var cell := Vector2i((p / 8.0).floor())
+			if not out.has(cell):
+				out[cell] = []
+			(out[cell] as Array).append(p)
+	return out
+
+
+## Whether a trunk or a lamp stands inside the body of a car parked at `at`: about 160 of the map's own bays lie on
+## one, and from behind the car the trunk grew out of a roof (2026-12-31). Such a bay stays empty.
+static func _post_in_car(posts: Dictionary, at: Vector2, yaw: float) -> bool:
+	var home := Vector2i((at / 8.0).floor())
+	for cx in range(-1, 2):
+		for cz in range(-1, 2):
+			for p: Vector2 in posts.get(home + Vector2i(cx, cz), []):
+				var local := (p - at).rotated(yaw)
+				if absf(local.x) < 0.95 and absf(local.y) < 2.25:
+					return true
+	return false
 
 
 ## The benches (or, with `file`, the parked cars) put on streets where the map has none (tools/bake_street_seats.py), [x, z, yaw] flat
