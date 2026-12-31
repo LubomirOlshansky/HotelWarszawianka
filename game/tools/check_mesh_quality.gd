@@ -122,6 +122,7 @@ const BUDGET := {
 	"plac_zamkowy_north": 5000,
 	"zaglebie_row": 4800,
 	"femina_corner": 7600,
+	"femina_crossing": 18000,
 	"nowolipie17b": 2250,
 	"kamienica_muranow": 2600,
 	"pasaz_muranow": 1250,
