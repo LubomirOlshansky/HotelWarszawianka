@@ -131,6 +131,7 @@ firstflight          smoke
 firstlife            runs
 fixedfps             quick
 fixes                quick
+floorlevel           smoke
 footroad             quick
 fountainshow         quick
 freecam              quick

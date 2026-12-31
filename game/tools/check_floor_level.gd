@@ -1,0 +1,136 @@
+extends SceneTree
+## The ground floors the building shader draws start at the pavement (F, 2026-12-31, Hoża: "the ground floor is
+## sunk into the ground; find out why, and it must happen nowhere any more"). Doors, shops and windows are drawn up
+## from UV.y = 0, so on every wall that faces a street the height of that line is held against the pavement 1.2 m in
+## front of it, in metres of wall, for the plain houses, the modelled street blocks and the photo fronts alike.
+## Openings with a mesh of their own are check_entrances.gd's and check_site_ground.gd's.
+##   godot --headless --path game --script res://tools/check_floor_level.gd [-- --only=X,Z] [--list=FILE]
+## Reads the prebuilt sectors (tools/bake_city.gd). --list writes the worst walls, one row a wall.
+## BURIED_SHARE may only fall: on a slope the uphill end of a level floor always lies a little under its street.
+
+const MapBuilder := preload("res://scripts/map_builder.gd")
+const INDEX_PATH := "res://map/index.json"
+const SECTORS := "res://map/sectors/"
+const DEEP := 0.35           # m under the pavement: a door loses its foot
+const LOST := 1.0            # m: the door is a hatch
+const BURIED_SHARE := 0.05
+const LOST_SHARE := 0.003
+const STREET := 24.0         # a street this near in front makes the wall a street wall
+
+var map: Node3D
+var roads := {}
+var total := 0.0
+var bins := PackedFloat64Array()   # metres of wall by 0.1 m of burial, from -3 to 3
+var walls: Array = []
+
+
+func _initialize() -> void:
+	map = MapBuilder.new()
+	root.add_child(map)
+	map.setup_streamed(JSON.parse_string(FileAccess.get_file_as_string(INDEX_PATH)), ShaderMaterial.new(), ShaderMaterial.new())
+	bins.resize(61)
+
+
+func _process(_dt: float) -> bool:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	for r: Dictionary in data["roads"]:
+		if r["k"] in ["service", "track"]:
+			continue
+		var p: Array = r["p"]
+		for i in range(0, p.size() - 3, 2):
+			var a := Vector2(p[i], p[i + 1])
+			var b := Vector2(p[i + 2], p[i + 3])
+			for k in int(a.distance_to(b) / 3.0) + 1:
+				roads[Vector2i((a.move_toward(b, k * 3.0) / 4.0).floor())] = true
+	var only := ""
+	var list := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):
+			only = "s_%s_%s.scn" % Array(arg.trim_prefix("--only=").split(","))
+		if arg.begins_with("--list="):
+			list = arg.trim_prefix("--list=")
+	var files := 0
+	for file in DirAccess.get_files_at(SECTORS):
+		if not file.begins_with("s_") or not file.ends_with(".scn") or (only != "" and file != only):
+			continue
+		var scene := load(SECTORS + file) as PackedScene
+		if scene == null:
+			continue
+		files += 1
+		var n := scene.instantiate()
+		_scan(n, Transform3D.IDENTITY)
+		n.free()
+	var deep := 0.0
+	var lost := 0.0
+	var line := ""
+	for i in bins.size():
+		var at := (i - 30) * 0.1
+		deep += bins[i] if at >= DEEP else 0.0
+		lost += bins[i] if at >= LOST else 0.0
+		if i % 5 == 0:
+			var sum := 0.0
+			for k in range(i, mini(i + 5, bins.size())):
+				sum += bins[k]
+			line += " %+.1f:%.1f%%" % [at, 100.0 * sum / maxf(total, 1.0)]
+	print("floor level: %d sectors, %.1f km of street walls; m under the pavement%s" % [files, total / 1000.0, line])
+	print("floor level: over %.2f m under it %.2f %% (at most %.1f), over %.1f m %.2f %% (at most %.1f)" % [
+			DEEP, 100.0 * deep / maxf(total, 1.0), 100.0 * BURIED_SHARE, LOST, 100.0 * lost / maxf(total, 1.0), 100.0 * LOST_SHARE])
+	if list != "":
+		walls.sort_custom(func(a: Array, b: Array) -> bool: return a[0] * a[1] > b[0] * b[1])
+		var f := FileAccess.open(list, FileAccess.WRITE)
+		for w: Array in walls:
+			f.store_line("%.2f\t%.1f\t%.1f\t%.1f\t%.3f" % w)
+	var ok := files > 0 and total > 0.0 and deep <= total * BURIED_SHARE and lost <= total * LOST_SHARE
+	print("check_floor_level: %s" % ("OK" if ok else "FAILED (run with --list=FILE for the walls)"))
+	quit(0 if ok else 1)
+	return true
+
+
+func _scan(n: Node, up: Transform3D) -> void:
+	var at := up * (n as Node3D).transform if n is Node3D else up
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh is ArrayMesh:
+		var mesh := (n as MeshInstance3D).mesh as ArrayMesh
+		for s in mesh.get_surface_count():
+			if mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES or not mesh.surface_get_format(s) & Mesh.ARRAY_FORMAT_TEX_UV2:
+				continue
+			var a := mesh.surface_get_arrays(s)
+			_walls(at, a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_NORMAL], a[Mesh.ARRAY_TEX_UV], a[Mesh.ARRAY_TEX_UV2],
+					a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array())
+	for c in n.get_children():
+		_scan(c, at)
+
+
+## The lower edges of the drawn walls (UV2.y is a wall's top; 0 where the shader draws nothing).
+func _walls(at: Transform3D, v: PackedVector3Array, nrm: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array,
+		index: PackedInt32Array) -> void:
+	for t in range(0, (index.size() if not index.is_empty() else v.size()) - 2, 3):
+		var q := [index[t], index[t + 1], index[t + 2]] if not index.is_empty() else [t, t + 1, t + 2]
+		if uv2[q[0]].y < 3.0 or absf(nrm[q[0]].y) > 0.2 or uv[q[0]].x < -0.5 and uv[q[0]].y < -0.5:
+			continue
+		q.sort_custom(func(i: int, k: int) -> bool: return v[i].y < v[k].y)
+		if absf(v[q[0]].y - v[q[1]].y) > 1.0 or uv[q[1]].y > 1.0:
+			continue
+		var a := at * v[q[0]]
+		var b := at * v[q[1]]
+		var length := Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))
+		if length < 1.0:
+			continue
+		var n := at.basis * nrm[q[0]]
+		var out := Vector2(n.x, n.z).normalized()
+		var line := a.y - uv[q[0]].y
+		var mid := Vector2(a.x + b.x, a.z + b.z) * 0.5
+		var street := false
+		for d in range(4, int(STREET), 3):
+			street = street or roads.has(Vector2i(((mid + out * d) / 4.0).floor()))
+		if not street:
+			continue
+		var steps := maxi(1, ceili(length / 4.0))
+		var worst := 0.0
+		for i in steps:
+			var p := Vector2(a.x, a.z).lerp(Vector2(b.x, b.z), (i + 0.5) / steps) + out * 1.2
+			var under: float = map.terrain_height(p.x, p.y) - line
+			total += length / steps
+			bins[clampi(roundi(under * 10.0) + 30, 0, 60)] += length / steps
+			worst = maxf(worst, under)
+		if worst >= DEEP:
+			walls.append([worst, length, mid.x, mid.y, uv2[q[0]].x])

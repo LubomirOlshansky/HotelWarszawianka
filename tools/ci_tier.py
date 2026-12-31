@@ -190,7 +190,7 @@ STEP_SECONDS: dict[str, int] = {
     "blockeaves": 43, "chainbuild": 90, "chair3dclock": 34, "chair3dflow": 52, "chair3dpack": 114, "chair3dpackv2": 269,
     "chairs-door": 66, "chairs-invite": 463, "chairs-night": 449, "delivery": 42, "drive-prebuilt": 32,
     "frontbodies": 50, "fronts": 70, "heightthreads": 44, "kebabulorace": 86, "lots": 76, "nightkit": 63,
-    "padel3dsim": 292, "quaywalls": 30, "realcarbench": 62, "siteground": 44, "trafficbodies": 40, "trafficlevels": 44,
+    "padel3dsim": 292, "quaywalls": 30, "realcarbench": 62, "siteground": 44, "floorlevel": 150, "trafficbodies": 40, "trafficlevels": 44,
     "workerbuild": 57,
     # the nightly of 2026-12-25, one step at a time
     "through-1": 468, "through-2": 419, "through-3": 565, "through-4": 449,
