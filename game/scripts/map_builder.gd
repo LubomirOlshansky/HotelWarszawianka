@@ -18813,6 +18813,12 @@ func _build_props() -> void:
 		var fixed := _open_prop_rows(data.get("%ss" % kind, []), plots)
 		for i in range(0, fixed.size() - 2, 3):
 			_prop_room.box(kind, Vector2(fixed[i], fixed[i + 1]), float(fixed[i + 2]))
+	for wall: Dictionary in data.get("walls", []):
+		_prop_room.line(_pts(wall["p"]), "wall")
+	for wall: Dictionary in data.get("citywalls", []):
+		_prop_room.line(_pts(wall["p"]), "citywall")
+	_station_benches = _free_station(&"bench", _station_benches)
+	_station_bins = _free_station(&"bin", _station_bins)
 	_use_tree_room(data.get("trees3d", []))  # its outlines of the houses, for `_prop_ground`
 	benches = _prop_room.settle(&"bench", _bench_rows(_open_prop_rows(benches, plots)), _prop_ground)
 	var split := _split_chopin_benches(benches)
@@ -18850,6 +18856,18 @@ func _build_props() -> void:
 	glows.resize(shelters.size() / 3)
 	glows.fill(SHELTER_GLOW)
 	_props(_shared["shelter"], _shared["fixture"], shelters, 4.0, none, false, glows, [], &"shelter")
+
+
+## The tram stops' own benches and bins that don't stand in a lamp or a fence, filed so that the map's keep off them.
+func _free_station(kind: StringName, spots: Array[Transform3D]) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for t in spots:
+		var at := Vector2(t.origin.x, t.origin.z)
+		var yaw := atan2(t.basis.z.x, t.basis.z.z)
+		if not _prop_room.taken(PropRoom.corners(at, yaw, PropRoom.HALF[kind] - Vector2.ONE * 0.06)):
+			_prop_room.box(kind, at, yaw)
+			out.append(t)
+	return out
 
 
 ## Whether a bench, rack or bin from `from` may stand at `to`: the same sector (its neighbour would not draw it), off

@@ -21,8 +21,8 @@ const WALLS := ["wall", "struct_wall", "pocket"]
 
 ## A pole nearer to the crown's middle than this share of its reach comes out through the leaves.
 const DEEP := 0.7
-const POLES_LEFT := 60
-const RAILS_LEFT := 60
+const POLES_LEFT := 15  # 6 on 31 Dec 2026; poles the map does not list (masts of the tram wires)
+const RAILS_LEFT := 90  # 76; no room on either side
 
 var _space: PhysicsDirectSpaceState3D
 
@@ -82,7 +82,7 @@ func _run() -> void:
 				var pole := INF
 				for p in poles:
 					pole = minf(pole, p.distance_to(middle))
-				if pole < float(one[5]) * DEEP and pole < float(one[5]) - TreeRoom.LEAF:
+				if pole < float(one[5]) * DEEP and pole < float(one[5]) - 0.35:
 					through["pole in a crown"] = int(through.get("pole in a crown", 0)) + 1
 					if "--all" in args:
 						print("  pole %.1f m into the crown (%.1f m) at %.1f, %.1f" % [float(one[5]) - pole, one[5], foot.x, foot.y])

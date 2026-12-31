@@ -13,13 +13,15 @@ const STEP := 2.4
 const RINGS: Array[float] = [0.3, 0.6, 0.9, 1.2, 1.6, 2.0, STEP]
 ## A step must end this far clear of everything, so that the two don't touch.
 const GAP := 0.12
+## A bin right at a bench's end still looks stuck in it from behind the car, so it takes this much air where it can.
+const AIR := {&"bin": 0.3}
 ## Pieces that only touch are not in each other.
 const TOUCH := 0.03
 ## Half sizes as drawn (map_builder.gd `_make_shared`): x along the piece's own axis, y across.
 const HALF := {&"bench": Vector2(0.9, 0.27), &"rack": Vector2(0.36, 0.95), &"bin": Vector2(0.25, 0.25),
 		&"car": Vector2(0.9, 2.1), &"column": Vector2(0.66, 0.66), &"shelter": Vector2(2.15, 0.95)}
 ## Half the thickness of what is drawn along a map line of this kind.
-const THICK := {"hedge": 0.56, "wall": 0.15}
+const THICK := {"hedge": 0.56, "wall": 0.25, "citywall": 0.5}
 const THIN := 0.05
 
 var moved := 0
@@ -69,16 +71,18 @@ func settle(kind: StringName, rows: Array, usable: Callable) -> Array:
 ## Where a piece that wants `at` can stand: there, a step away, or Vector2.INF.
 func place(kind: StringName, at: Vector2, yaw: float, usable: Callable) -> Vector2:
 	var half: Vector2 = HALF[kind]
-	if not taken(corners(at, yaw, half - Vector2.ONE * TOUCH)):
+	var fits := not taken(corners(at, yaw, half - Vector2.ONE * TOUCH))
+	var air: float = AIR.get(kind, 0.0)
+	if fits and (air == 0.0 or not taken(corners(at, yaw, half + Vector2.ONE * air))):
 		return at
 	for ring in RINGS:
 		for k in 8:
 			# Along its own axis and across it first: a bench keeps its row and its distance to the kerb.
 			var way := Vector2.RIGHT.rotated(-yaw + [0.0, PI, PI * 0.5, -PI * 0.5, PI * 0.25, -PI * 0.25, PI * 0.75, -PI * 0.75][k])
 			var to := at + way * ring
-			if not taken(corners(to, yaw, half + Vector2.ONE * GAP)) and usable.call(at, to):
+			if not taken(corners(to, yaw, half + Vector2.ONE * maxf(GAP, air + 0.02))) and usable.call(at, to):
 				return to
-	return Vector2.INF
+	return at if fits else Vector2.INF
 
 
 ## The outline of a piece: Basis(UP, yaw) turns its x and z axes as here.
