@@ -1,4 +1,5 @@
 - With the camera behind the car you now meet street scenes on straight streets too, and they start while you can still see them.
+- More people walk their dogs around Warsaw, even in the afternoon and late at night. Look for tiny dogs, big dogs and a dachshund in a red jumper.
 
 ## Backlog
 - fixed: with the camera behind the car street scenes almost never appeared, because their places were judged as if seen from above
