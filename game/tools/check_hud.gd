@@ -5414,6 +5414,23 @@ func _check_map_track(hud: CanvasLayer, fm: Control, where: String, pt: float, s
 	if fm.next_info.id != "arc_tajny" or not fm._screen.visible or fm._screen.tab != "story" or fm._screen.pick != 0:
 		problems.append(where + " word-only chapter must open STORY before a nearby garage")
 	fm.close_screen()
+	# Who is in the chapter shows without a scroll (the first one's face, so their name too), also over two buttons and with the friend's words in it
+	# (31 Dec: both had pushed the people under the fold).
+	var chairs := _story_fact("chairs", Vector2(200.0, 100.0))
+	chairs["who"] = ["Aga z IT", "Aga from IT"]
+	fm.set_book({"stories": [chairs], "arc": preload("res://scripts/story_arc.gd").rows({"qdone_tajny": 1, "qdone_tesla": 1, "qdone_padel": 1}, {})})
+	fm.open_screen("", "arc_chairs")
+	await process_frame
+	await process_frame
+	var cast: Array = fm._screen.picked().get("cast", [])
+	if cast.is_empty() or fm._screen.find_child("b_start", true, false) == null:
+		problems.append(where + " the chair race's chapter has no people or no CALL (the check needs both)")
+	elif safe.size.x > safe.size.y:
+		var first := fm._screen.find_child("cast_" + str(cast[0]["face"]), true, false) as Control
+		var view := (fm._screen.find_child("detail_scroll", true, false) as Control).get_global_rect()
+		if first == null or (first.get_child(0) as Control).get_global_rect().end.y > view.end.y + 1.0:
+			problems.append("%s who is in the story is under the fold (%s in %s)" % [where, first.get_global_rect() if first != null else Rect2(), view])
+	fm.close_screen()
 	var rules := preload("res://scripts/phone_rules.gd")
 	var pin := {"pl": "TEST", "en": "TEST", "at": Vector2.ONE, "colour": Color.RED, "order": true, "id": "food"}
 	fm.quit_what = rules.words("pickup_title")

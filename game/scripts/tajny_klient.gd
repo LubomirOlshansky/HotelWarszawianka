@@ -795,6 +795,7 @@ func start_from_choice() -> bool:
 	intent = "handoff"
 	start()
 	wallet.release_save()
+	_hello_due = phase == Phase.RUN  # the card had no call: he says who he is as the drive starts
 	return phase == Phase.RUN
 
 
@@ -1299,10 +1300,15 @@ const TRAVEL_LINE_FROM := 110.0
 const TRAVEL_LINE_END := 45.0
 var _shop_from := 0.0
 var _shop_said := 0
+## Taken from the first receipt's choice (`start_from_choice`), with no call before it: his own words come first.
+var _hello_due := false
 var _palm_from := 0.0
 var _palm_said := 0
 
 func _shop_lines(left: float) -> void:
+	if _hello_due:
+		_hello_due = not _travel_say("way_hello", car)
+		return
 	_shop_said = _drive_lines(SHOP_LINES, _shop_said, _shop_from, left)
 
 

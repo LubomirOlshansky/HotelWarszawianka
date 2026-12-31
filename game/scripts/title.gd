@@ -49,6 +49,8 @@ const TIP_FADE_IN := 0.45
 const TIP_FADE_OUT := 0.3
 ## The reel logo (tools/reel/render.mjs, the stacked wordmark), a texture: no script for the boot scene.
 const LOGO := "res://art/ui/logo_stacked.png"
+## The loading pictures behind the title, one for each tip with "img" (loading_pictures.gd).
+const LoadingPictures := preload("res://scripts/loading_pictures.gd")
 
 ## Design system v2 (F 2026-12-13: "make it like the screens in great games, more hints"): the tip
 ## is a ticket card with the topic's picture (tips.json `icon`, `kind`), a tap on it shows the next;
@@ -69,6 +71,11 @@ var _bar_words: Dictionary = {}
 ## The bar is the gold button now (ready, or the question's answer to come).
 var _gold := false
 var _logo: TextureRect
+## The loading pictures over the drawn sunset, and the name of the one up now.
+var _pictures: LoadingPictures
+var picture: String:
+	get:
+		return _pictures.picture if _pictures != null else ""
 
 ## The player picked a language here (POLSKI / ENGLISH, top right): main.gd keeps it (settings.gd `lang`).
 signal language_chosen(code: String)
@@ -189,6 +196,11 @@ func _ready() -> void:
 	_palm.draw.connect(_draw_palm)
 	_root.add_child(_palm)
 
+	_pictures = LoadingPictures.new()
+	_pictures.zoom_s = TIP_EVERY
+	_pictures.night = NIGHT
+	_root.add_child(_pictures)
+
 	_logo = TextureRect.new()
 	_logo.name = "logo"
 	_logo.texture = load(LOGO) as Texture2D
@@ -303,11 +315,17 @@ func _layout() -> void:
 
 	# The tip over the bar (F 13 Dec: no box, no picture): the topic in small neon caps, the tip in
 	# two lines at most, white with a dark rim and a pink glow, on a soft dark haze for contrast.
-	var ch := 66.0 * pt
-	_card.size = Vector2(go_w, ch)
-	_card.position = Vector2(_go.position.x, _go.position.y - 10.0 * pt - ch)
+	# Over a picture it is its caption, in the lower left and up to three lines: the middle, where
+	# the car or the scene is, stays clear.
+	var ch := (66.0 if picture == "" else 86.0) * pt
+	var cw := go_w if picture == "" else minf(270.0 * pt, _safe.size.x * 0.4)
+	_card.size = Vector2(cw, ch)
+	_card.position = Vector2(_go.position.x if picture == "" else _safe.position.x, _go.position.y - (10.0 if picture == "" else 7.0) * pt - ch)
 	_card.set_meta("y0", _card.position.y)
-	_tip_w = go_w - 24.0 * pt
+	_tip_w = cw - 24.0 * pt
+	var align := HORIZONTAL_ALIGNMENT_CENTER if picture == "" else HORIZONTAL_ALIGNMENT_LEFT
+	_tip_kind.horizontal_alignment = align
+	_tip.horizontal_alignment = align
 	var ks := UiKit.px(12.0, pt)
 	_tip_kind.add_theme_font_size_override("font_size", ks)
 	_tip_kind.add_theme_color_override("font_color", UiKit.NEON_CYAN)
@@ -330,7 +348,7 @@ func _layout() -> void:
 	var bw := minf(220.0 * pt, go_w * 0.6)
 	_yes_btn.size = Vector2(bw, UiKit.BUTTON_H * pt)
 	_no_btn.size = Vector2(go_w - bw - gap, UiKit.BUTTON_H * pt)
-	_yes_btn.position = Vector2(_go.position.x, _card.position.y + ch - _yes_btn.size.y)
+	_yes_btn.position = Vector2(_go.position.x, _go.position.y - 10.0 * pt - _yes_btn.size.y)
 	_no_btn.position = Vector2(_go.position.x + bw + gap, _yes_btn.position.y)
 	# The question's words over TAK / NIE.
 	_line.set_meta("ask_y", _yes_btn.position.y - 8.0 * pt)
@@ -354,7 +372,12 @@ func _layout() -> void:
 	var lw := minf(262.0 * pt, minf(_safe.size.x * 0.5, h * 0.3 * 2.285))
 	_logo.size = Vector2(lw, lw / 2.285)
 	_logo.position = Vector2(size.x * 0.5 - lw * 0.5, _safe.position.y + 6.0 * pt)
-	if _logo.position.x + lw + header_gap > lang_x:
+	if picture != "":
+		# Over a picture the logo is small and in the corner: the middle is the picture's.
+		lw = minf(150.0 * pt, lang_x - _safe.position.x - header_gap)
+		_logo.size = Vector2(lw, lw / 2.285)
+		_logo.position = Vector2(_safe.position.x, _safe.position.y + 6.0 * pt)
+	elif _logo.position.x + lw + header_gap > lang_x:
 		_logo.position.y = lang_bottom + header_gap
 	var ts := UiKit.px(UiKit.T_META, pt)
 	_tag_pl.add_theme_font_size_override("font_size", ts)
@@ -363,9 +386,17 @@ func _layout() -> void:
 	_tag_pl.add_theme_constant_override("outline_size", maxi(3, int(ts * 0.28)))
 	_tag_pl.position = Vector2(_safe.position.x, _logo.position.y + _logo.size.y + 2.0 * pt)
 	_tag_pl.size = Vector2(_safe.size.x, ts * 1.4)
+	_tag_pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if picture != "" else HORIZONTAL_ALIGNMENT_CENTER
 	_tag_en.text = ""  # one language (lang.gd)
 	_tag_en.size = Vector2.ZERO
+	_pictures.redraw()
 	_palm.queue_redraw()
+
+
+## Puts up the current tip's picture, if it has one that is not up.
+func _want_picture() -> void:
+	if _pictures != null and not tips.is_empty() and _pictures.put_up(str((tips[_tip_i % tips.size()] as Dictionary).get("img", ""))):
+		_layout()
 
 
 ## Neon text (F 13 Dec "the tips should glow"): a thin dark rim keeps the words readable on the
@@ -552,16 +583,17 @@ func tip_text() -> String:
 
 
 ## The tags of what this save has done (hints.gd `done_tags`): those tips go after the rest, each
-## group in the file's order; the tip up now stays and the next comes from the new order.
+## group in the order they were to come; the tip up now stays and the next comes from the new order.
 func set_done(done: PackedStringArray) -> void:
 	if tips.is_empty():
 		return
-	var now: Variant = tips[_tip_i % tips.size()]
+	var at := _tip_i % tips.size()
+	var now: Variant = tips[at]
 	var fresh: Array = []
 	var later: Array = []
-	for t: Dictionary in tips:
-		if t != now:
-			(later if done.has(str(t.get("tag", ""))) else fresh).append(t)
+	# From the one after the tip up now, so those already shown come after those not yet.
+	for t: Dictionary in tips.slice(at + 1) + tips.slice(0, at):
+		(later if done.has(str(t.get("tag", ""))) else fresh).append(t)
 	tips = [now] + fresh + later
 	_tip_i = 0
 
@@ -588,6 +620,7 @@ func _set_tip() -> void:
 		fs -= 1
 	_tip.add_theme_font_size_override("font_size", fs)
 	_card.queue_redraw()
+	_want_picture()
 
 
 ## The bar shows the share now (`_draw_go`).
@@ -614,6 +647,8 @@ func phase(name: String) -> void:
 		if plan_settings != null and kept.is_empty() and _bar_words.has("first"):
 			# No kept times: the first start on this phone, the slow one. The first tip says so.
 			tips = [_bar_words["first"]] + tips
+		elif not kept.is_empty():
+			_shuffle_pictures()
 	var span: Array = bar_shares(_plan).get(name, [])
 	if span.is_empty():
 		push_warning("title: no load phase %s" % name)
@@ -627,6 +662,17 @@ func phase(name: String) -> void:
 	progress = maxf(progress, _ph_from)
 	if _go != null:
 		_set_prompt()
+
+
+## A later start is short and shows two or three pictures: it begins at any of them, so a player
+## who comes back sees others. The picture tips stand first in tips.json, in the order a first start shows.
+func _shuffle_pictures() -> void:
+	var n := 0
+	while n < tips.size() and (tips[n] as Dictionary).has("img"):
+		n += 1
+	if n > 1:
+		var k := randi() % n
+		tips = tips.slice(k, n) + tips.slice(0, k) + tips.slice(n)
 
 
 ## A report inside the phase: `f` (0..1) of it is done (the threaded files, the sectors in).
@@ -731,6 +777,10 @@ func set_ready(cap_hit := false) -> void:
 
 
 func _process(dt: float) -> void:
+	if _pictures != null and _pictures.frame(dt):
+		# Covered: the drawn sunset under the picture stops being drawn.
+		_backdrop.visible = false
+		_palm.visible = false
 	_t += dt
 	_tip_t += dt
 	if not ready_to_drive and not _gone and _tip_t >= TIP_EVERY:

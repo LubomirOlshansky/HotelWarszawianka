@@ -2105,24 +2105,35 @@ static func _dock_bike(st: SurfaceTool, xf: Transform3D, paint: Color, tyre: Col
 
 
 ## R7: Warsaw's glass tram shelter, as the map's shared shelter (map_builder.gd) but into a
-## street-prop mesh: a graphite roof with a red edge, a glass back and end, red posts, a bench
-## and a poster box. The tracks are on its -z side. ~250 triangles.
+## street-prop mesh: a flat roof with a red edge, red posts, clear glass at the back and one end (only
+## its rails and frosted bands are drawn, so the street shows through), a bench and a lit poster
+## case. The tracks are on its -z side. ~280 triangles.
 static func add_tram_shelter(st: SurfaceTool, xf: Transform3D) -> void:
 	var glass := Color("#b8d3df")
 	var graphite := Color("#33363b")
+	var silver := Color("#a9aeb4")
 	var red := Color("#c8282a")
 	_xbox(st, xf, Vector3(0, 2.5, 0.08), Vector3(4.3, 0.12, 1.95), graphite)
 	_xbox(st, xf, Vector3(0, 2.57, 0.08), Vector3(4.0, 0.03, 1.7), Color("#a7c2cf"))
-	_xbox(st, xf, Vector3(0, 2.38, -0.86), Vector3(4.3, 0.3, 0.06), red)
-	_xbox(st, xf, Vector3(0, 1.3, 0.75), Vector3(3.85, 2.05, 0.04), glass)
-	_xbox(st, xf, Vector3(-1.95, 1.3, 0.17), Vector3(0.04, 2.05, 1.15), glass)
-	for x in [-1.95, 0.0, 1.95]:
+	_xbox(st, xf, Vector3(0, 2.42, -0.92), Vector3(4.38, 0.16, 0.06), red)
+	for y: float in [0.24, 2.28]:
+		_xbox(st, xf, Vector3(0, y, 0.75), Vector3(3.9, 0.06, 0.05), silver)
+	for y: float in [0.62, 1.42]:
+		_xbox(st, xf, Vector3(0, y, 0.75), Vector3(3.85, 0.07, 0.02), glass)
+		_xbox(st, xf, Vector3(-1.95, y, 0.17), Vector3(0.02, 0.07, 1.15), glass)
+	for x: float in [-1.95, 0.0, 1.95]:
 		_xbox(st, xf, Vector3(x, 1.25, 0.78), Vector3(0.09, 2.5, 0.09), red)
-	_xbox(st, xf, Vector3(1.95, 1.2, 0.12), Vector3(0.2, 1.95, 1.3), graphite)
-	for sx in [-0.11, 0.11]:
-		_xbox(st, xf, Vector3(1.95 + sx, 1.45, 0.12), Vector3(0.02, 1.1, 1.12), Color("#f0c94a"), LIT_WINDOW)
-	_xbox(st, xf, Vector3(-0.2, 0.46, 0.5), Vector3(2.2, 0.06, 0.38), Color("#5c6168"))
-	for x in [-1.1, 0.7]:
+	_xbox(st, xf, Vector3(-1.95, 1.25, -0.42), Vector3(0.07, 2.5, 0.07), red)
+	# The network map in the back, and the poster case at the end: a sun over a two-tone ground.
+	_xbox(st, xf, Vector3(0.95, 1.3, 0.79), Vector3(0.9, 1.24, 0.05), graphite)
+	_xbox(st, xf, Vector3(0.95, 1.3, 0.79), Vector3(0.8, 1.12, 0.13), Color("#e7e4d6"))
+	_xbox(st, xf, Vector3(0.95, 1.42, 0.79), Vector3(0.5, 0.05, 0.21), Color("#3f74b5"))
+	_xbox(st, xf, Vector3(1.95, 1.2, 0.12), Vector3(0.14, 1.95, 1.3), graphite)
+	_xbox(st, xf, Vector3(1.95, 1.28, 0.12), Vector3(0.22, 1.55, 1.13), Color("#e8603f"), LIT_WINDOW)
+	_xbox(st, xf, Vector3(1.95, 0.74, 0.12), Vector3(0.3, 0.42, 1.05), Color("#27566f"), LIT_WINDOW)
+	_xbox(st, xf, Vector3(1.95, 1.54, 0.12), Vector3(0.3, 0.5, 0.5), Color("#f1e7cf"), LIT_WINDOW)
+	_xbox(st, xf, Vector3(-0.2, 0.46, 0.5), Vector3(2.2, 0.06, 0.38), Color("#8a6a45"))
+	for x: float in [-1.1, 0.7]:
 		_xbox(st, xf, Vector3(x, 0.22, 0.5), Vector3(0.06, 0.44, 0.3), graphite)
 
 
