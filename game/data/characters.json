@@ -1,0 +1,31 @@
+{
+	"_about": "The people of the game, one row each (characters.gd reads it): who somebody is, said once and the same everywhere. The player's own past: eight years on floor 45 of the Spire, then an AI got the desk; the full lore for writers is docs/design/characters.md. people: the id is the row's key; name [pl, en] as the screen says it; role [pl, en] at most 36 letters, who this is to the player (QUESTS, under IN THIS STORY); about [pl, en], the line on the ringing phone, for those who ring with a card; face: the file in art/portraits, '' for the player and for things that talk. cast: who the player meets in each chapter of the story (story_arc.json ids), the friend who calls first; somebody the chapter keeps as a surprise stays out of it.",
+	"people": {
+		"ty": {"name": ["Ty", "You"], "role": ["Kiedyś 45. piętro, teraz kierowca", "Once floor 45, now a driver"], "face": ""},
+		"asap": {"name": ["ASAP", "ASAP"], "role": ["Laptop, który ma twoje biurko", "The laptop that has your desk"], "face": ""},
+		"dyrektor_marek": {"name": ["Dyrektor Marek", "Marek, the director"], "role": ["Twój były szef", "Your old boss"], "face": "dyrektor_marek"},
+		"kasia_hr": {"name": ["Kasia z HR", "Kasia from HR"], "role": ["Przyniosła ci karton na rzeczy", "Brought you the box for your things"], "face": "kasia_hr"},
+		"zdzich": {"name": ["Zdzich", "Zdzich"], "role": ["Ma budkę. Dał ci pierwszy kurs", "Kebab stand. Gave you your first run"], "face": "zdzich"},
+		"borys": {"name": ["Borys", "Borys"], "role": ["Ochrona muzeum, pierwszy klient", "Museum guard, your first customer"], "face": "borys"},
+		"kebabulo": {"name": ["Kebabulo", "Kebabulo"], "role": ["Ocenia kebaby na żywo", "Reviews kebabs live"], "face": "mrozulo"},
+		"kemal": {"name": ["Kemal", "Kemal"], "role": ["Właśnie otworzył kebab w Alejach", "Just opened a kebab place on Aleje"], "face": "kemal"},
+		"zbyszek_kamera": {"name": ["Kamerzysta Zbyszek", "Zbyszek the cameraman"], "role": ["Filmuje Kebabula. Je bez kamery", "Films Kebabulo. Eats off camera"], "face": "zbyszek_kamera"},
+		"dzemini": {"name": ["DŻEMINI KEBAB", "DŻEMINI KEBAB"], "role": ["AI, które kupuje recenzje", "An AI that buys reviews"], "face": ""},
+		"bartek": {"name": ["Bartek", "Bartek"], "role": ["Kumpel z liceum. Ma elektryka", "School mate. Went electric"], "about": ["Kumpel z liceum. Ma elektryka. Mówi tylko o nim.", "School mate. Went electric. Talks of nothing else."], "face": "bartek_padel"},
+		"kuba": {"name": ["Kuba", "Kuba"], "role": ["Kumpel z liceum. Trzy rakiety", "School mate. Three rackets"], "face": "kuba_padel"},
+		"aga": {"name": ["Aga z IT", "Aga from IT"], "role": ["Ściga się na krzesłach po godzinach", "Races office chairs after hours"], "face": "aga"},
+		"mati": {"name": ["Mati", "Mati"], "role": ["Kumpel z osiedla. Zna każdą imprezę", "Estate mate. Knows every party"], "about": ["Kumpel z osiedla. Wie o imprezie, zanim powstała.", "Estate mate. Knows the party before it exists."], "face": "mati"},
+		"darek": {"name": ["Darek „Bawarka”", "Darek \"Bawarka\""], "role": ["Kumpel od aut. Bawarka to „ona”", "Car mate. His Bawarka is a \"she\""], "about": ["Kumpel od aut. O swojej Bawarce mówi „ona”.", "Car mate. Calls his Bawarka \"she\"."], "face": "darek"},
+		"szymek": {"name": ["Szymek", "Szymek"], "role": ["Kumpel z przystani. Ma motorówkę", "Marina mate. Has a motorboat"], "about": ["Kumpel z przystani. Ma motorówkę i zero cierpliwości.", "Your marina mate. Has a motorboat and zero patience."], "face": "szymek"},
+		"stas": {"name": ["Stas", "Stas"], "role": ["Kumpel z Browarów. Dalej trzyma", "Mate from Browary. Still holding"], "about": ["Kumpel z Browarów. Kupił po 69. Dalej trzyma.", "Your mate from Browary. Bought at 69k. Still holding."], "face": "stas"}
+	},
+	"cast": {
+		"tajny": ["kebabulo", "kemal", "zbyszek_kamera", "zdzich"],
+		"tesla": ["bartek"],
+		"padel": ["kuba"],
+		"chairs": ["aga", "kasia_hr", "dyrektor_marek"],
+		"smola": ["mati"],
+		"meet": ["darek"],
+		"boat": ["szymek"]
+	}
+}
