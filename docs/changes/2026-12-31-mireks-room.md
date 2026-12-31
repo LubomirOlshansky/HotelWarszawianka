@@ -5,6 +5,7 @@
 - fixed: the car name in the workshop follows the car being tried on
 - fixed: going back from a workshop section restores the equipped car and its looks
 - fixed: a tried part shows what it adds in green and what it takes in red, with an arrow
+- fixed: a purchase that could not be saved says so in the paint section too
 
 ## Roadmap
 

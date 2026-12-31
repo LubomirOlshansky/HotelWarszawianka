@@ -107,6 +107,7 @@ func _run() -> void:
 	_check_gift()
 	await _check_roof_screen()
 	await _check_room()
+	_check_room_restart()
 	_check_card_language()
 	_check_buying()
 	for seed_value in 10:
@@ -833,6 +834,53 @@ func _check_room() -> void:
 	g.free()
 	w.free()
 	vp.free()
+
+
+## The way of a player whose storage is full: the paint isn't bought and Mirek says so, the second try
+## buys it, and after a restart MOJE AUTO opens on the bought car in the bought paint.
+func _check_room_restart() -> void:
+	var path := "user://check_garage_room_%d.cfg" % OS.get_process_id()
+	var tmp := ProjectSettings.globalize_path(path + ".tmp")
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1266, 585)
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	var w := Wallet.new()
+	w.path = path
+	w.zl = 2000
+	w.save()
+	for restarted: bool in [false, true]:
+		if restarted:
+			var before := w
+			w = _reopened(before)
+			before.free()
+		var g := Garage.new()
+		g.wallet = w
+		g.hud = hud
+		g.dialogue = Dialogue.new()
+		g.add_child(g.dialogue)
+		root.add_child(g)
+		if restarted:
+			g.open_my_car()
+			_expect("after a restart MOJE AUTO shows what was bought", [g.card.stage._kind, g.card.stage._paint, int(w.zl)],
+					["player_bolonez", Garage.find("cream")["paint"], 2000 - int(Garage.find("cream")["price"]) - Upgrades.price("bolonez", {})])
+		else:
+			g.open_card()
+			_expect("the save is obstructed", DirAccess.make_dir_absolute(tmp), OK)
+			g.card.pick("cream")
+			g.card._action.pressed.emit()
+			_expect("a full storage charges nothing and says so", [int(w.zl), w.paint, g.card._line.text],
+					[2000, Garage.DEFAULT, g.card._words("not_saved")])
+			_expect("the save is free again", DirAccess.remove_absolute(tmp), OK)
+			g.card._action.pressed.emit()
+			g.card.pick_item("bolonez")
+			g.card._action.pressed.emit()
+		g.close_card()
+		g.free()
+	w.free()
+	vp.free()
+	_expect("the room's save is cleaned up", DirAccess.remove_absolute(ProjectSettings.globalize_path(path)), OK)
 
 
 func _check_room_budget() -> void:

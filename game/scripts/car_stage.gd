@@ -112,15 +112,16 @@ func set_mode(value: String) -> void:
 		_world.free()
 		_kind = ""
 		_build_world()
-	_neon_sign.visible = mode != "mine"
 	show_mirek(true)
 	_yaw = START_YAW
 	_turn()
 
 
-## Mirek stands by the door of his workshop, and steps aside when the car's numbers take his place.
+## Mirek stands by the door of his workshop under his neon. He steps aside when the car's numbers take
+## his place, and the neon goes with him, because the tabs would cut through its letters.
 func show_mirek(on: bool) -> void:
 	_mirek.visible = on and mode != "mine"
+	_neon_sign.visible = _mirek.visible
 
 
 func _build_world() -> void:
