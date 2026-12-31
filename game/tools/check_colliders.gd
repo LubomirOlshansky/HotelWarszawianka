@@ -44,9 +44,9 @@ extends SceneTree
 ## every sector and the `same` sites too (~11 min in the cloud). --through: kind T alone on every sector;
 ## --part=K/N the Kth of N shares of them (verify.sh's through-1 to through-4).
 ##   godot --headless --path game --script res://tools/check_colliders.gd [-- --all --through --part=K/N --sectors=i,j;i,j
-##       --verbose --review=DIR --prebuilt]
+##       --verbose --review=DIR --prebuilt --hotel-porch-only]
 ## The Hotel Warszawa sweep includes its saved sector when available. --prebuilt requires saved
-## sectors for all the local landmark sweeps.
+## sectors for all the local landmark sweeps. --hotel-porch-only runs the visual probes alone.
 ## --review=DIR writes pockets.tsv (every pocket wall: sector, x, z, kind, length, ends' gaps,
 ## verdict), findings.tsv (every finding, allowed or not) and through.tsv (kind T's in the known list's
 ## columns) there.
@@ -54,6 +54,8 @@ extends SceneTree
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const LandmarksShared := preload("res://scripts/landmarks/shared.gd")
 const BlockCity := preload("res://scripts/block_city.gd")
+const SectorStreamer := preload("res://scripts/sector_streamer.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const Railway := preload("res://scripts/landmarks/railway.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const Praga2 := preload("res://scripts/landmarks/praga2.gd")
@@ -207,43 +209,67 @@ const PROBE_R := 3.0
 
 ## The red carpet stays open at bumper height from the square to the recessed lobby wall on Blocks
 ## (here, not in check_tiers: it needs the sector split, which the quick tier does not make).
-func _check_block_hotel_porch(map: MapBuilder, sector: Node3D) -> void:
+func _check_block_hotel_porch(sector: Node3D, building: Material, source: String) -> void:
 	var origin := LandmarksShared.HW_O
 	var axis := LandmarksShared.HW_A
 	var out := Vector2(-axis.y, axis.x)
 	var centre := origin + axis * (LandmarksShared.HW_PORCH.x + LandmarksShared.HW_PORCH.y) * 0.5
 	var start := centre + out * (LandmarksShared.HW_PORCH_DEPTH + 1.8)
 	var end := centre + out * (LandmarksShared.HW_PORCH_BACK + 0.3)
-	var y := map.terrain_height(start.x, start.y) + 0.65
+	var y: float = runtime.terrain_height(start.x, start.y) + 0.65
 	var from := Vector3(start.x, y, start.y)
 	var to := Vector3(end.x, y, end.y)
 	var under := centre + out * (LandmarksShared.HW_PORCH_DEPTH - 0.45)
 	var lintel_low := Vector3(under.x, y + 1.0, under.y)
 	var lintel_high := lintel_low + Vector3.UP * 5.0
-	var has_lintel := {"detailed": false, "runtime": false, "packed": false}
+	var has_lintel := false
+	var before := problems.size()
 	for child in sector.get_children():
 		var node := child as MeshInstance3D
-		if not BlockCity.is_building(node, map.building_material):
+		if not BlockCity.is_building(node, building):
 			continue
 		var box := node.mesh.get_aabb()
 		if box.intersects_segment(from, to) == null and box.intersects_segment(lintel_low, lintel_high) == null:
 			continue
-		var packed := BlockCity.pack(node.mesh)
-		var variants := {"detailed": node.mesh, "runtime": BlockCity.build(node.mesh),
-				"packed": BlockCity.unpack(packed) if packed != null else null}
-		for mode: String in variants:
-			var mesh: Mesh = variants[mode]
-			if mesh == null:
-				problems.append("blocks: Hotel Warszawa has no %s mesh" % mode)
-				continue
-			var faces := mesh.get_faces()
-			if _block_mesh_hit(faces, from, to):
-				problems.append("blocks: %s Hotel Warszawa mesh closes the centre porch bay" % mode)
-			if _block_mesh_hit(faces, lintel_low, lintel_high):
-				has_lintel[mode] = true
-	for mode: String in has_lintel:
-		if not has_lintel[mode]:
-			problems.append("blocks: %s Hotel Warszawa mesh loses the porch lintel" % mode)
+		if source == "prebuilt Blocks" and not node.mesh.has_meta(BlockCity.BUILT):
+			problems.append("blocks: Hotel Warszawa porch is missing its saved Blocks piece")
+			continue
+		var faces := node.mesh.get_faces()
+		if _block_mesh_hit(faces, from, to):
+			problems.append("blocks: %s Hotel Warszawa mesh closes the centre porch bay" % source)
+		has_lintel = has_lintel or _block_mesh_hit(faces, lintel_low, lintel_high)
+	if not has_lintel:
+		problems.append("blocks: %s Hotel Warszawa mesh loses the porch lintel" % source)
+	if problems.size() == before:
+		print("check_colliders: %s Hotel Warszawa porch open, lintel present" % source)
+
+
+## Read the saved piece through the production loader, before the handoff can convert a missing piece.
+func _check_saved_hotel_porch() -> void:
+	if not ResourceLoader.exists(SectorStreamer.INDEX_SCENE):
+		if test_prebuilt:
+			problems.append("blocks: no prebuilt city for Hotel Warszawa porch (run bake_city.gd)")
+		return
+	var index := load(SectorStreamer.INDEX_SCENE) as PackedScene
+	if index == null:
+		problems.append("blocks: cannot load the prebuilt city index for Hotel Warszawa")
+		return
+	var saved := index.instantiate() as MapBuilder
+	var streamer := SectorStreamer.new()
+	streamer.prebuilt = true
+	streamer.map = saved
+	var before := Tiers.blocks
+	Tiers.blocks = true
+	streamer._make(HOTEL_SECTOR)
+	Tiers.blocks = before
+	if streamer._task_root == null:
+		problems.append("blocks: cannot load the saved Hotel Warszawa sector")
+	else:
+		_check_block_hotel_porch(streamer._task_root, saved.building_material, "prebuilt Blocks")
+		streamer._task_root.free()
+		streamer._task_root = null
+	streamer.free()
+	saved.free()
 
 
 func _block_mesh_hit(faces: PackedVector3Array, from: Vector3, to: Vector3) -> bool:
@@ -259,6 +285,7 @@ func _initialize() -> void:
 	CityBarriers.fence_v2 = "--fence-v2" in OS.get_cmdline_user_args()
 	CityBarriers.soft_off = "--no-soft" in OS.get_cmdline_user_args()
 	var only := ""
+	var porch_only := "--hotel-porch-only" in OS.get_cmdline_user_args()
 	for a in OS.get_cmdline_user_args():
 		if a == "--verbose":
 			verbose = true
@@ -308,11 +335,22 @@ func _initialize() -> void:
 	runtime.name = "City"
 	root.add_child(runtime)
 	runtime.setup_streamed(index, ShaderMaterial.new(), ShaderMaterial.new())
-	if only == "" and not test_all and not only_through:
+	if porch_only or (only == "" and not test_all and not only_through):
 		var hotel: Node3D = runtime.build_sector(HOTEL_SECTOR)
-		_check_landmark_sweeps(hotel, HOTEL_SECTOR)
-		_check_block_hotel_porch(runtime, hotel)
+		if not porch_only:
+			_check_landmark_sweeps(hotel, HOTEL_SECTOR)
+		_check_block_hotel_porch(hotel, runtime.building_material, "detailed")
+		BlockCity.convert(hotel, runtime.building_material)
+		_check_block_hotel_porch(hotel, runtime.building_material, "runtime Blocks")
 		hotel.free()
+		_check_saved_hotel_porch()
+	if porch_only:
+		for problem in problems:
+			print("  " + problem)
+		print("check_colliders: " + ("OK (Hotel Warszawa porch)" if problems.is_empty() else "FAIL (Hotel Warszawa porch)"))
+		runtime.free()
+		quit(0 if problems.is_empty() else 1)
+		return
 	runtime.note_solids = true
 	runtime.note_reach = 1
 	_q.shape = _cyl
@@ -326,6 +364,8 @@ func _initialize() -> void:
 
 
 func _physics_process(_delta: float) -> bool:
+	if not is_instance_valid(runtime):
+		return true
 	if _phase == 0:
 		_i += 1
 		if _i >= keys.size():

@@ -280,9 +280,49 @@ func _city_sampling() -> void:
 	main._govern()
 	_expect(is_equal_approx(main._keep._auto_s, sampled + 0.05) and main._keep._sec_t == 0.0,
 			"a short stale sample across a long tick gap earns no verdict time")
+	_live_bench_pause(main)
 	_blocking_load(main)
 	await _population_drop(main)
 	main.free()
+
+
+func _live_bench_pause(main: TestGame) -> void:
+	var previous_flags := main.flags
+	var previous_stats := main._stats
+	main.flags = Main.DevFlags.new()
+	main.flags.m = main
+	main.flags.parse_with(PackedStringArray(["--view-bench=live"]))
+	var stats := Main.BenchStats.new()
+	main._stats = stats
+	stats.view_rid = main.sv.get_viewport_rid()
+	stats.screen_rid = root.get_viewport_rid()
+	stats.profile = true
+	stats.start()
+	var speed := Main.BenchStats.LIVE_SPEED + 1.0
+	var cap := Main.BenchStats.LIVE_CAP
+	for interruption in ["map pause", "background"]:
+		stats._last_usec -= 600_000_000
+		stats._ticks_at -= 1200
+		if interruption == "map pause":
+			main._pause.hold(Main.PauseReasons.MAP)
+			main._pause.release(Main.PauseReasons.MAP)
+		else:
+			var choice := main.quality_choice
+			main.quality_choice = Tiers.LOW
+			main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+			main.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+			main.quality_choice = choice
+		var ticks_before := stats._ticks
+		var frames_before := stats.frames.size()
+		var moving := stats.sample_live(cap, speed)
+		_expect(moving == 0.0 and stats.frames.size() == frames_before and stats._ticks == ticks_before
+				and stats._ticks_at == Engine.get_physics_frames(), "%s: live view bench discards the gap while the car keeps its speed" % interruption)
+		frames_before = stats.frames.size()
+		stats._last_usec -= 33_333
+		_expect(stats.sample_live(cap, speed) > 0.0 and stats.frames.size() == frames_before + 1,
+				"%s: the next moving frame is scored" % interruption)
+	main.flags = previous_flags
+	main._stats = previous_stats
 
 
 func _blocking_load(main: TestGame) -> void:

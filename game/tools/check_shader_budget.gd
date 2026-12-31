@@ -9,8 +9,8 @@ extends SceneTree
 ## lite copy (no specular lobe) more than ground.gdshader.
 ##
 ## This estimates that cost from the source (includes resolved, comments dropped). The estimate
-## also counts ternaries. It checks every spatial shader in res://shaders and the generated lite
-## building shader. The budgets sit a little under the first count that failed on the phone:
+## also counts ternaries. It checks the spatial shaders in res://shaders and its Blocks directory,
+## plus the generated lite building shader. The budgets sit a little under the first count that failed on the phone:
 ## ground.gdshader passed at 275 and failed at 285 (lit), building's lite copy passed at 508 and
 ## failed at 518, led_screen.gdshader (unshaded) passes at 309.
 ## Prints each shader's cost and `check_shader_budget: OK`, else the shaders over and exit 1.
@@ -18,6 +18,7 @@ extends SceneTree
 
 const DIR := "res://shaders/"
 const GPU_QUIRKS := preload("res://scripts/gpu_quirks.gd")
+const BLOCKS_SHADERS := [GPU_QUIRKS.BLOCKS_BUILDING, GPU_QUIRKS.BLOCKS_GROUND, "res://shaders/blocks/foliage.gdshader"]
 const OLD_COSTS := {GPU_QUIRKS.OLD_GROUND: 252, GPU_QUIRKS.OLD_BUILDING: 418}
 const LIT_BUDGET := 260
 const UNSHADED_BUDGET := 320
@@ -46,9 +47,14 @@ var _call := RegEx.create_from_string("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*\\(")
 func _init() -> void:
 	var over: PackedStringArray = []
 	var files := DirAccess.get_files_at(DIR)
+	for file in DirAccess.get_files_at(DIR.path_join("blocks")):
+		files.append("blocks/" + file)
 	var building_file := GPU_QUIRKS.BUILDING.get_file()
 	if not files.has(building_file):
 		over.append("%s is missing" % building_file)
+	for path: String in BLOCKS_SHADERS:
+		if not files.has(path.trim_prefix(DIR)):
+			over.append("%s is missing from the shader budget" % path.trim_prefix(DIR))
 	for f in files:
 		if not f.ends_with(".gdshader"):
 			continue

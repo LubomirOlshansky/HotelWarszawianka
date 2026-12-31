@@ -1464,10 +1464,45 @@ func _street_views() -> void:
 	_expect(eyes.pick(1, FollowCamera.VIEW_NORMAL) == FollowCamera.VIEW_CHASE and eyes.pick(2, FollowCamera.VIEW_CHASE) == FollowCamera.VIEW_CABIN
 			and eyes.pick(3, FollowCamera.VIEW_CABIN) == FollowCamera.VIEW_HIGH and eyes.pick(0, FollowCamera.VIEW_HIGH) == FollowCamera.VIEW_NORMAL, "the DEV row switches, and off gives the old view back")
 	await _street_shaders(eyes, cam, sun, car)
+	_cabin_weather(eyes, cam, sun, car)
 	_clean_hole()
 	_clear_row()
 	await _no_stop(cam, sun, car)
 	world.free()
+
+
+## Use the fast Mjata lens to project a dashboard point and the road beside the bonnet.
+## Headless uses the uniforms supplied to the real shader and evaluates its depth/bounds test.
+func _cabin_weather(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car: Car) -> void:
+	cam.get_viewport().size = Vector2i(1280, 720)
+	car.set_model("mjata")
+	car.forward_speed = car.max_speed * car.top_mult
+	eyes.place(cam, sun, car, FollowCamera.VIEW_CABIN, 0.0, Tiers.LOW, 0.0)
+	var post := ShaderMaterial.new()
+	post.shader = load("res://shaders/post.gdshader")
+	eyes.finish_frame(post)
+	var screen := Vector2(cam.get_viewport().size)
+	var road: Vector3 = Plane(Vector3.UP, 0.0).intersects_ray(cam.global_position, cam.project_ray_normal(screen * Vector2(0.015, 0.985)))
+	var dash := eyes._cabin.to_global(eyes._cabin.gauge_face.get_center())
+	var view := cam.global_transform.affine_inverse()
+	var road_view := view * road
+	var dash_view := view * dash
+	_expect(is_equal_approx(cam.fov, 64.0) and -road_view.z < 1.7, "Inside sees adjacent road at %.2f m depth" % -road_view.z)
+	_expect(Rect2(Vector2.ZERO, screen).has_point(cam.unproject_position(dash)), "Inside sees the sampled dashboard")
+	_expect(_weather_sheltered(post, dash_view), "Inside shelters the dashboard from rain and snow")
+	_expect(not _weather_sheltered(post, road_view), "Inside shelters adjacent road at %.2f m depth from rain and snow" % -road_view.z)
+	eyes.release(cam, sun)
+	_expect(not _weather_sheltered(post, dash_view), "Leaving Inside removes the precipitation shelter")
+
+
+func _weather_sheltered(post: ShaderMaterial, point: Vector3) -> bool:
+	if not post.get_shader_parameter("cabin_active") or -point.z >= 1.7:
+		return false
+	if not post.shader.code.contains("lessThanEqual(abs((view_to_cabin * vec4(vc, 1.0)).xyz), cabin_half_size)"):
+		return true  # Depth alone, the original shelter test.
+	var to_cabin: Transform3D = post.get_shader_parameter("view_to_cabin")
+	var half_size: Vector3 = post.get_shader_parameter("cabin_half_size")
+	return AABB(-half_size, half_size * 2.0).has_point(to_cabin * point)
 
 
 ## Actual mesh intersections catch a hand hidden behind a wheel even when

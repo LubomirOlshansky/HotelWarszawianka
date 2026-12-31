@@ -938,6 +938,7 @@ func _view_config() -> Dictionary:
 			"lean": m.eyes.lean_active(), "prepared": m.eyes._prepared.size(), "cap": m._cap,
 			"governor": m.governor.state(), "held": m.governor.held, "choice": m.quality_choice,
 			"tier": Tiers.BLOCKS_NAME if Tiers.blocks else Tiers.NAMES[m.quality], "style": m.style_index,
+			"gfx": Tiers.overrides.duplicate(),
 			"output": str(m.get_window().size), "internal": str(m.sv.size), "scale": m.view.stretch_shrink,
 			"weather": Weather.NAMES[m.weather.state], "wet": m.weather.shader_wetness,
 			"time": TimeOfDay.NAMES[m.tod.mode], "physics": m.car.is_physics_processing(),
