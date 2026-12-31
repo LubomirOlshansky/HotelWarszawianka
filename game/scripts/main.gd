@@ -1416,6 +1416,10 @@ func _on_opening_ended(_what: String) -> void:
 	tod.end_wake()  # a skip: the day comes in over a second
 	if _opening_audio != null:
 		_opening_audio.flight_ended()
+	if fcam.eyed() and not Access.calm:  # `land`: the swing down behind the car, then the first card over that view
+		await get_tree().process_frame
+		while fcam.travelling():
+			await get_tree().process_frame
 	hud.visible = not flags.hide_hud
 	if first10 != null: first10.begin()
 	play_stats.opening_ended()
@@ -1650,6 +1654,7 @@ func _build_world() -> void:
 	weather = Weather.new()
 	weather.tod = tod
 	weather.post = post_mat
+	weather.spray_world = world
 	add_child(weather)
 
 	hud = Hud.new()
@@ -2178,7 +2183,7 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 	sfx.radio = radio
 	sfx.square_box = FIRST_SCENE  # first scene item 7: the square's talk at the start
 	world.add_child(sfx)
-	sfx.setup(data)
+	sfx.setup(data, eyes.effective.bind(fcam), eyes.wiper_motion)
 	# G13b: the nitro lights with a whoosh and a short strong buzz.
 	car.nitro_started.connect(func() -> void:
 		sfx.play_at("nitro_whoosh", car.global_position)
@@ -5976,11 +5981,7 @@ func _process(dt: float) -> void:
 		sfx.mode = _sound_mode()
 		sfx.focus = cam_focus
 		sfx.yaw = _view_yaw
-	if weather.amount > 0.0:
-		# The rain streaks drift with the view a little (parallax), in image pixels.
-		var px := 0.0 if eyes.on else float(maxi(sv.size.y, 1)) / cam.size
-		var b := cam.global_transform.basis
-		post_mat.set_shader_parameter("rain_shift", Vector2(cam_focus.dot(b.x), -cam_focus.dot(b.y)) * px)
+	weather.drive_view(dt, cam, cam_focus, eyes.on, eyes.street(), car, traffic, map, not flying and not boating)
 	var minute := int(tod.now_utc() / 60.0)
 	if minute != _clock_minute:
 		_clock_minute = minute
@@ -6986,11 +6987,13 @@ func _note_pad(event: InputEvent) -> void:
 
 func _update_camera(dt: float) -> void:
 	eyes.release(cam, sun, true)
+	var flown := moments != null and moments.playing()
 	_pose_camera(dt)
 	if _camera_source in ["mission", "venue"]:
 		eyes.recheck_tunnel()
 	if _camera_source != "player" and fcam.switching:
 		fcam.cancel()
+	if flown and not moments.playing() and not Access.calm and not flying: fcam.land(car.model)
 	eyes.finish_frame(post_mat, weather)
 	if hud != null:
 		hud.allow_view(_camera_source == "player" and _started and title == null and not _view_lent and not car.in_water)

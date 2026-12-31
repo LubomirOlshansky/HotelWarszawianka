@@ -102,8 +102,8 @@ at fractions along the roof face and up its pitch.
    inside ours (their box centre lies in a court or on a neighbour's plot; eight of 38 on Nowogrodzka).
 5. **Build + budget**: `check_fronts.gd --set=NAME` once, then `front_set.py budget --set=NAME
    --log=LOG` sets each budget to the measured count + 20 %; later changes must fit it.
-6. **Check**: `godot --headless --path game --script res://tools/check_fronts.gd` (verify step
-   `fronts`). Must print `fronts: OK`.
+6. Run the full check with `tools/verify.sh --only=fronts1,fronts2,fronts3`. Each part must print
+   `fronts: OK`. Part 1 runs the probe selftest.
 7. **See**: `tools/closeups.sh sf_ID --rows=day,night` beside the street photo; a contact sheet
    for the set goes to the PR (our renders only, never the Google image).
 8. **Land**: one PR per set, change note, phone check, audit GO.
