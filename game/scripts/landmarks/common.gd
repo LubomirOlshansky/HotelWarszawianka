@@ -172,6 +172,11 @@ func _xmas_end(box: Rect2) -> void:
 ## Car collision along a ring at street level (like map_builder's buildings). A
 ## shared party wall can be left open by walking its exterior from seam to seam.
 func _collide(ring: PackedVector2Array, closed := true) -> void:
+	if closed:
+		_solids.append(ring)
+		if _close_low and not _over_tunnel(ring):
+			_collide_tall(ring)  # a raised house stands on a slope: straight from corner to corner misses its middle
+			return
 	for i in ring.size() if closed else ring.size() - 1:
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
@@ -244,6 +249,8 @@ func _collide_foot(p: Vector2) -> float:
 
 ## Loop 3b: car collision along a ring between two heights.
 func _collide_span(ring: PackedVector2Array, y0: float, y1: float, closed := true) -> void:
+	if closed:
+		_solids.append(ring)
 	for i in ring.size() if closed else ring.size() - 1:
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
@@ -291,6 +298,18 @@ func _collide_tall(ring: PackedVector2Array) -> void:
 	_collide_span(ring, low - 1.0, high + 6.0)
 
 
+func _over_tunnel(ring: PackedVector2Array) -> bool:
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var n := maxi(1, ceili(a.distance_to(b) / 4.0))
+		for k in n:
+			var p := a.lerp(b, float(k) / n)
+			if not is_nan(map.tunnel_floor_under(p.x, p.y)):
+				return true
+	return false
+
+
 ## Car collision round something low (a bed, a table with its benches, a stone animal): up to `h` over the
 ## ground under it, so nothing invisible stands above it.
 func _collide_low(ring: PackedVector2Array, h: float) -> void:
@@ -318,7 +337,13 @@ func _ground_under(poly: PackedVector2Array) -> float:
 ## `_plinths` ([outline, lowest ground, new level]) for `_build_plinths`, which closes the low side under them.
 static var _stand_sites: Dictionary = {}
 static var _stand_read := false
+const CLOSE_SPAN := 0.8  ## the shortest piece of a low wall that counts
+const CLOSE_SITES: Array[String] = ["palac_blekitny", "karowa_14_16", "wielopolskich", "ambasada_wegier", "church_barbara",
+		"urzad_miasta", "spire", "prezydencki", "jablonowskich",
+		"jagiellonska_lyceum", "inflancka_pools", "the_form"]
 var _plinths: Array = []
+## The closed rings a car can't enter in the site being built: a foot is laid under these alone.
+var _solids: Array[PackedVector2Array] = []
 
 
 static func stand_sites() -> Dictionary:
@@ -341,7 +366,9 @@ static func stand_every_site(all: Array) -> void:
 			_stand_sites[key] = true
 
 
-## A stone foot under every raised outline of the site just built, a hand's breadth inside its walls.
+## A stone foot under every raised outline of the site just built, a hand's breadth inside its walls. Some sites
+## take their level from their whole plot: there the foot stands under the houses alone, since one under the yard
+## was a slab that a car drove into from its high side (asbud, 85 m of it, 2026-12-31).
 func _build_plinths() -> void:
 	var done := {}
 	for p: Array in _plinths:
@@ -349,18 +376,102 @@ func _build_plinths() -> void:
 		if poly.size() < 3 or done.has(poly[0]):
 			continue
 		done[poly[0]] = true
-		var foot := Geometry2D.offset_polygon(poly, -0.08)
-		if foot.size() == 1:
-			_mode = M_STONE
-			_prism(kit_ccw(foot[0]), float(p[1]) - 0.8, float(p[2]) + 0.02, STAND_STONE, STAND_STONE)
-			# Under an arcade or a wall on posts the foot stands free: a car stops at it where it is higher than a kerb.
-			var ring: PackedVector2Array = foot[0]
-			for i in ring.size():
-				var edge := PackedVector2Array([ring[i], ring[(i + 1) % ring.size()]])
-				var ground := maxf(map.terrain_height(edge[0].x, edge[0].y), map.terrain_height(edge[1].x, edge[1].y))
-				if float(p[2]) - ground > 0.35:
-					_collide_span(edge, float(p[1]) - 0.8, float(p[2]) + 1.0, false)
+		var held := 0.0
+		var houses: Array[PackedVector2Array] = []
+		for ring in _solids:
+			for piece in Geometry2D.intersect_polygons(ring, poly):
+				var area := absf(_ring_area2(piece))
+				if area > 4.0:
+					held += area
+					houses.append(piece)
+		if held >= 0.8 * absf(_ring_area2(poly)):
+			houses = [poly]
+		for house in houses:
+			_build_foot(house, float(p[1]), float(p[2]))
 	_plinths.clear()
+	if _close_low:
+		_close_low_walls()
+	_solids.clear()
+
+
+func _build_foot(house: PackedVector2Array, low: float, level: float) -> void:
+	var foot := Geometry2D.offset_polygon(house, -0.08)
+	if foot.size() != 1:
+		return
+	_mode = M_STONE
+	_prism(kit_ccw(foot[0]), low - 0.8, level + 0.02, STAND_STONE, STAND_STONE)
+	# Under an arcade or a wall on posts the foot stands free: where any side of it is higher than a kerb (asked every
+	# 4 m), a car stops at all of it, since from its flush side it would drive on into the slab.
+	var ring: PackedVector2Array = foot[0]
+	for i in ring.size():
+		var from := ring[i]
+		var to := ring[(i + 1) % ring.size()]
+		var n := maxi(1, ceili(from.distance_to(to) / 4.0))
+		for k in n + 1:
+			var at := from.lerp(to, float(k) / n)
+			if level - float(map.terrain_height(at.x, at.y)) > 0.35:
+				_collide_span(ring, low - 0.8, level + 1.0)
+				return
+
+
+## Sites whose drawn low walls stop a car wherever they stand outside the site's own colliders: a pedestal, a terrace,
+## a stair's cheek. The raised sites are all among them, since the lift brings such pieces out of the ground.
+static func closes_low_walls(key: String) -> bool:
+	stand_sites()
+	return _stand_sites.has(key) or CLOSE_SITES.has(key)
+
+
+## The upright triangles between a kerb and a bumper that lie outside every ring in `_solids`, made solid as drawn.
+func _close_low_walls() -> void:
+	var out := PackedVector3Array()
+	for i in range(0, _low_walls.size(), 3):
+		var a := _low_walls[i]
+		var b := _low_walls[i + 1]
+		var c := _low_walls[i + 2]
+		var low := minf(a.y, minf(b.y, c.y))
+		var high := maxf(a.y, maxf(b.y, c.y))
+		var free := false
+		for edge: Array in [[a, b], [b, c], [c, a]]:
+			var from := Vector2(edge[0].x, edge[0].z)
+			var to := Vector2(edge[1].x, edge[1].z)
+			var length := from.distance_to(to)
+			if free or length < CLOSE_SPAN:
+				continue  # a post, a pot, a letter
+			# Every 4 m: a long wall's middle can be over other ground, or inside, where its ends are not.
+			var n := ceili(length / 4.0)
+			for k in n:
+				var at := from.lerp(to, (k + 0.5) / n)
+				var ground: float = map.terrain_height(at.x, at.y)
+				if low < ground + 1.2 and high > ground + 0.35 and not _held(at):
+					free = true
+					break
+		if free:
+			out.append_array([a, b, c])
+	if not out.is_empty():
+		map._solid(&"landmark", out, _r2)
+	_low_walls.clear()
+
+
+## Whether a point is behind a collider ring of this site, or so near it that the ring stops the car.
+func _held(at: Vector2) -> bool:
+	for ring in _solids:
+		if Geometry2D.is_point_in_polygon(at, ring) or _ring_gap(at, ring) < 0.5:
+			return true
+	return false
+
+
+static func _ring_gap(at: Vector2, ring: PackedVector2Array) -> float:
+	var gap := INF
+	for i in ring.size():
+		gap = minf(gap, at.distance_to(Geometry2D.get_closest_point_to_segment(at, ring[i], ring[(i + 1) % ring.size()])))
+	return gap
+
+
+static func _ring_area2(ring: PackedVector2Array) -> float:
+	var sum := 0.0
+	for i in ring.size():
+		sum += ring[i].cross(ring[(i + 1) % ring.size()])
+	return sum * 0.5
 
 
 const STAND_STONE := Color("#8d8a84")
