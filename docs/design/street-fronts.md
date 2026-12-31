@@ -62,6 +62,12 @@ Use ordered face fractions in `axes` for measured upper window positions. A stac
 uses a French window on its matching axis. A `loggias` row can set `french` to the number of French
 windows behind its picket rail.
 
+A shape that no other house has goes into the street's own part (`landmarks/street_<name>.gd`), not
+into `front_profiles.gd`. The house's look names the function in `own`, and `landmarks.gd` runs it
+with the site after the shell is built, so the walls behind it are closed already. Doors and shop
+windows drawn there are added to `fp_openings`, so that `check_site_ground` reads them too. A house
+row's `replaces_photo_fronts: ["b850"]` takes over an older front from `photo_fronts.json`.
+
 For a corner with its own windows and balconies, `corners: [[x, z, tangent, "chamfer"]]`
 clips a mapped corner to one straight face. Anchor a `facades` row to that face and give it
 its own rhythm and stacks. A facade can carry a rusticated base (`grooves: [spacing, height]`)
