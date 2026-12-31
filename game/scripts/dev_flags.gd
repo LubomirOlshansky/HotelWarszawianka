@@ -572,6 +572,8 @@ var tap_at := Vector2.INF
 var start_weather := 0
 ## --weather= was given (or a tour's dry): that weather for the whole run, no random showers.
 var weather_forced := false
+## --rain-look=nospray keeps the moving streaks; flat also restores the original streaks.
+var rain_look := ""
 ## --wet-hold=AMOUNT,WET pins rain and road wetness independently for a reel take.
 var wet_hold := Vector2.INF
 ## --film-rain[=AMOUNT[,PARTS]]: the filming rain (film_rain.gd) for reel takes at Max; "-" = off.
@@ -1228,6 +1230,8 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg.begins_with("--weather="):
 			start_weather = Weather.parse(arg.trim_prefix("--weather="))
 			weather_forced = true
+		elif arg == "--rain-look=nospray" or arg == "--rain-look=flat":
+			rain_look = arg.trim_prefix("--rain-look=")
 		elif arg == "--film-rain" or arg.begins_with("--film-rain="):
 			film_rain = arg.trim_prefix("--film-rain").trim_prefix("=")
 		elif arg == "--film-splash" or arg.begins_with("--film-splash="):

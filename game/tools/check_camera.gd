@@ -21,6 +21,7 @@ const Car := preload("res://scripts/car.gd")
 const Models := preload("res://scripts/models.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const BusTour := preload("res://scripts/bus_tour.gd")
+const Weather := preload("res://scripts/weather.gd")
 
 
 ## Hold the worker so the asynchronous request spans two jump-window frames.
@@ -506,6 +507,7 @@ func _finish(size: float) -> void:
 	_shared_shot()
 	await _cancel_look()
 	await _street_views()
+	_rain_motion()
 	_camera_handoffs()
 	if _problems == 0:
 		print("check_camera: OK (30-50 degrees, %.0f m wide at 100 km/h, sight rule, rates, Obraz row, saves, street views)" % size)
@@ -513,6 +515,42 @@ func _finish(size: float) -> void:
 
 
 ## Exercise the live camera owner with the same saved preference through temporary pictures.
+## Street rain velocity is integrated from the last phase and cleared as the camera rises.
+func _rain_motion() -> void:
+	var weather := Weather.new()
+	weather.post = ShaderMaterial.new()
+	weather.post.shader = preload("res://shaders/post.gdshader")
+	weather.amount = 1.0
+	var dt := 1.0 / 120.0
+	for i in 120:
+		weather._step_lens_rain(dt, Basis.IDENTITY, Vector3.ZERO, true)
+	var stopped := weather._lens_shift
+	weather._step_lens_rain(dt, Basis.IDENTITY, Vector3.FORWARD * 28.0, true)
+	var advance := weather._lens_shift.y - stopped.y
+	_expect(advance >= Weather.LENS_FALL * dt and advance <= (Weather.LENS_FALL + Weather.LENS_DRIFT.y) * dt,
+			"street streak phase advances by a single frame on acceleration")
+	for i in 120:
+		weather._step_lens_rain(dt, Basis.IDENTITY, Vector3.FORWARD * 28.0, true)
+	var pace := weather._lens_shift.y
+	weather._step_lens_rain(dt, Basis.IDENTITY, Vector3.FORWARD * 28.0, true)
+	_expect(weather._lens_shift.y - pace > advance, "streaks move faster at road speed")
+	var brake := weather._lens_shift.y
+	weather._step_lens_rain(dt, Basis.IDENTITY, Vector3.ZERO, true)
+	_expect(weather._lens_shift.y > brake, "releasing speed keeps the streaks moving forward from their old phase")
+	for i in 120:
+		weather._step_lens_rain(dt, Basis(Vector3.UP, PI / 2.0), Vector3.FORWARD * 28.0, true)
+	_expect(weather._lens_flow.x < -0.9, "turning the lens rotates the streak flow into screen space")
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	weather.drive_view(dt, cam, Vector3.ZERO, false, false, null, null, null, false)
+	_expect(weather.post.get_shader_parameter(&"rain_lens_shift") == Vector2.ZERO and
+			weather.post.get_shader_parameter(&"rain_lens_flow") == Vector3.ZERO and
+			weather.post.get_shader_parameter(&"rain_lens") == false, "no street-motion offset from above")
+	cam.free()
+	weather.free()
+
+
 func _camera_handoffs() -> void:
 	var game := LookGame.new()
 	game.process_mode = Node.PROCESS_MODE_DISABLED
