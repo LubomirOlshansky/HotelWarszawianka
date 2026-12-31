@@ -18,7 +18,8 @@ var _fp_shift := 0.0
 ## Find one level through the whole house before drawing any of its faces. Only the dressed
 ## ground-level faces contribute to it. The roof, wall foot and terrain-relative UVs keep _g.
 func _mf_begin_faces(site: Dictionary, look: Dictionary, masses: Array[Array]) -> void:
-	_fp_auto = str(site["key"]).begins_with("sf_") and look.has("profiled") and not look.has("openings")
+	_fp_auto = str(site["key"]).begins_with("sf_") and look.has("profiled") \
+			and not look.has("openings") and not look.has("own")
 	for row: Dictionary in look.get("facades", []):
 		_fp_auto = _fp_auto and not row.has("openings") and not row.has("ground_row")
 	_fp_first = NAN

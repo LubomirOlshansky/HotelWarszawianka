@@ -1438,6 +1438,11 @@ func _find_photo_fronts() -> void:
 			replaced[site["replaces_photo_front"]] = true
 		for id: String in site.get("replaces_photo_fronts", []):
 			replaced[id] = true
+	# The street sets are placed after these fronts, so their rows are asked here.
+	for doc: Dictionary in _sf_docs():
+		for house: Dictionary in doc.get("houses", []):
+			for id: String in house.get("replaces_photo_fronts", []):
+				replaced[id] = true
 	for d: Dictionary in list:
 		# Whole-building sites that already supply their own frontages (Teatr Powszechny, Centrum Praha, Dom Poselski).
 		if replaced.has(str(d["id"])) or str(d["id"]) in ["b12747", "b12642", "b7893"]:
@@ -1594,8 +1599,6 @@ func _find_street_fronts() -> void:
 				site["street_front"] = true   # check_fronts.gd judges it (not check_mesh_quality)
 				site["budget"] = int(house.get("budget", 0))
 				site["shape"] = str(house.get("shape", ""))
-				if house.has("replaces_photo_fronts"):   # an older photo front of the same house
-					site["replaces_photo_fronts"] = house["replaces_photo_fronts"]
 
 
 ## Route a legacy card's explicit build branch through the street-front builder.
