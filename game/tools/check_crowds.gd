@@ -43,6 +43,48 @@ const Pedestrians := preload("res://scripts/pedestrians.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const Weather := preload("res://scripts/weather.gd")
+const TickTurns := preload("res://scripts/tick_turns.gd")
+const CityLife := preload("res://scripts/city_life.gd")
+const CitySounds := preload("res://scripts/city_sounds.gd")
+const Packs := preload("res://scripts/packs.gd")
+const Tape := preload("res://scripts/tape.gd")
+
+
+class TurnLife extends CityLife:
+	var step_seen := 0.0
+
+	func tick(step: float) -> void:
+		step_seen = step
+
+
+class TurnSounds extends CitySounds:
+	var step_seen := 0.0
+
+	func tick(_ear: Vector2, _now: Dictionary, step: float) -> void:
+		step_seen = step
+
+
+class TurnPacks extends Packs:
+	var step_seen := 0.0
+
+	func tick(step: float) -> void:
+		step_seen = step
+
+	func move_packs() -> void:
+		pass
+
+	func dance() -> void:
+		pass
+
+
+class TurnTape extends Tape:
+	func tick(_pos: Vector3, _kmh: float, _flying: bool, _away: bool) -> void:
+		pass
+
+
+class TurnNotebook extends Notebook:
+	func _update_minimap(_p: Vector2) -> void:
+		pass
 
 
 var problems: Array[String] = []
@@ -107,6 +149,8 @@ func _run() -> void:
 	_check_grid_routes()
 	_check_eggs(c, book)
 	_check_street_reach(c)
+	_check_slices(book.places, data)
+	await _check_turns()
 	var n_sites := c.sites.size()
 	c.queue_free()
 	book.queue_free()
@@ -195,6 +239,146 @@ func _street_tick_cost(c: Crowds, lens: Traffic) -> void:
 			costs.append(sample[1])
 		counts.append_array(sites)
 	print("street crowds Ultra and Max, baseline/extended pairs: mean active sites %s, median mean tick µs %s" % [counts, costs])
+
+
+func _check_turns() -> void:
+	var first := RefCounted.new()
+	var second := RefCounted.new()
+	var third := RefCounted.new()
+	await process_frame
+	_expect(TickTurns.mine(first, 0.0) and TickTurns.mine(first, 0.0), "the owner can step twice in one frame")
+	_expect(not TickTurns.mine(second, TickTurns.MAX_LATE), "another due timer waits in the same frame")
+	_expect(TickTurns.mine(second, TickTurns.MAX_LATE + 0.001), "an overdue timer can run in the same frame")
+	_expect(TickTurns.mine(first, 0.0) and TickTurns.mine(second, 0.0)
+			and not TickTurns.mine(third, 0.0), "only the granted owners can step again this frame")
+	await process_frame
+	_expect(TickTurns.mine(third, 0.0), "the next process frame has a new turn")
+	for fps: int in [60, 30, 20]:
+		await _check_turn_rate(fps)
+
+
+## Step the actual process timers on a shared frame. Stub just the work behind each timer.
+func _check_turn_rate(fps: int) -> void:
+	var crowd := Crowds.new()
+	crowd._drawn = true
+	var life := TurnLife.new()
+	var sounds := TurnSounds.new()
+	var packs := TurnPacks.new()
+	var tape := TurnTape.new()
+	var book := TurnNotebook.new()
+	var hud := Fakes.Hud.new()
+	var world_clock := func() -> Dictionary: return {"hour": 14.0, "weekday": 5}
+	crowd.clock = world_clock
+	life.clock = world_clock
+	sounds.clock = world_clock
+	packs.clock = world_clock
+	sounds.emitters.append({})
+	sounds.ear = func() -> Vector3: return Vector3.ZERO
+	tape.ready_ok = true
+	tape.probe = func() -> Array: return [Vector3.ZERO, 0.0, false, false]
+	book.ready_ok = true
+	book.hud = hud
+	book.probe = func() -> Array: return [Vector3.ZERO, 0.0, false, 0.0, false]
+	var systems: Array[Node] = [crowd, life, sounds, packs, tape, book]
+	var timers: Array[StringName] = [&"_tick_t", &"_tick_t", &"_t", &"_tick_t", &"_t", &"_marks_t"]
+	var periods: Array[float] = [Crowds.TICK, CityLife.TICK, CitySounds.TICK, Packs.TICK, Tape.CHECK_EVERY, Notebook.CHECK_EVERY]
+	var last := PackedInt32Array()
+	last.resize(systems.size())
+	var frames := 3 * fps
+	var dt := 1.0 / fps
+	# A due time between frames can only be observed on the following frame.
+	var allowance := TickTurns.MAX_LATE if fps == 60 else TickTurns.MAX_LATE + dt
+	for frame in range(1, frames + 1):
+		await process_frame
+		var fired := 0
+		for i in systems.size():
+			var system := systems[i]
+			var elapsed := float(system.get(timers[i])) + dt
+			system._process(dt)
+			if float(system.get(timers[i])) != 0.0:
+				continue
+			fired += 1
+			var gap := (frame - last[i]) * dt
+			_expect(gap + 0.000001 >= periods[i] and gap <= periods[i] + allowance + 0.000001,
+					"at %d fps timer %d ran after %.3f s" % [fps, i, gap])
+			if "step_seen" in system:
+				_expect(is_equal_approx(system.get("step_seen"), elapsed), "timer %d lost elapsed time" % i)
+			last[i] = frame
+		if fps == 60:
+			_expect(fired <= 1, "two periodic turns in frame %d at 60 fps" % frame)
+	for i in systems.size():
+		_expect((frames - last[i]) * dt <= periods[i] + allowance, "timer %d starved at %d fps" % [i, fps])
+		systems[i].free()
+	hud.free()
+
+
+func _check_slices(places: Array, data: Dictionary) -> void:
+	var saved_now := now
+	var saved_eye := eye
+	now = {"hour": 14.0, "weekday": 5}
+	eye = Vector3(-980.0, 0.0, 190.0)
+	var full := _make(places, data, null, 1.0)
+	var sliced := _make(places, data, null, 1.0)
+	var dt := 1.0 / 60.0
+	var frames := roundi(Crowds.TICK / dt)
+	_run_ticks(full, Crowds.TICK)
+	for i in frames:
+		sliced._process(dt)
+	_expect_same_sites(full, sliced, "first tick")
+	_expect(sliced.sites.any(func(s: Dictionary) -> bool: return not (s["inst"] as Array).is_empty()),
+			"the slice check needs figures near the view")
+
+	# Change the demand on a rewrite. Keep the clock and eye fixed while the sites take their turns.
+	now = {"hour": 17.0, "weekday": 5}
+	for c: Crowds in [full, sliced]:
+		for s in c.sites:
+			s["next"] = 0.0
+	_run_ticks(full, Crowds.TICK)
+	for i in frames:
+		sliced._process(dt)
+	_expect(sliced.sites[0]["sampled_at"] > sliced.sites[-1]["sampled_at"], "regular updates only take one slice at first")
+	for i in frames - 1:
+		sliced._process(dt)
+	_expect_same_sites(full, sliced, "after a full round")
+	var last := sliced.sites.map(func(s: Dictionary) -> float: return s["sampled_at"])
+	for i in frames:
+		sliced._process(dt)
+	for i in sliced.sites.size():
+		_expect(is_equal_approx(float(sliced.sites[i]["sampled_at"]) - float(last[i]), Crowds.TICK),
+				"site %s was not updated once per half second" % sliced.sites[i]["id"])
+
+	# Interrupt a round with refresh, then cut the camera across the city.
+	now = {"hour": 1.0, "weekday": 6}
+	for c: Crowds in [full, sliced]:
+		c.refresh()
+	_run_ticks(full, Crowds.TICK)
+	sliced._process(dt)
+	_expect_same_sites(full, sliced, "after refresh")
+	eye = Vector3(2000.0, 0.0, -1600.0)
+	_run_ticks(full, Crowds.TICK)
+	sliced._process(dt)
+	_expect_same_sites(full, sliced, "after teleport")
+	for s in sliced.sites:
+		_expect(float(s["sampled_at"]) == sliced.t, "a teleport should update every site together")
+	eye.x += 5.0
+	call_group("map_focus_cuts", "focus_cut")
+	_run_ticks(full, Crowds.TICK)
+	sliced._process(dt)
+	_expect_same_sites(full, sliced, "after a short map jump")
+	for s in sliced.sites:
+		_expect(float(s["sampled_at"]) == sliced.t, "a short map jump should update every site together")
+	full.free()
+	sliced.free()
+	now = saved_now
+	eye = saved_eye
+
+
+func _expect_same_sites(full: Crowds, sliced: Crowds, when: String) -> void:
+	for i in full.sites.size():
+		var a := full.sites[i]
+		var b := sliced.sites[i]
+		_expect(a["n"] == b["n"] and a["want"] == b["want"] and a["inst"] == b["inst"],
+				"%s: the size or figures differ at %s" % [when, a["id"]])
 
 
 func _make(places: Array, data: Dictionary, dlg: Node, amount: float) -> Crowds:

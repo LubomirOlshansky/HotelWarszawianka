@@ -24,6 +24,7 @@ extends Node3D
 ## 2 Hz; the packs move at 15 Hz and the dancers at 10 Hz only while near the view. The rules are
 ## static functions (check_packs.gd runs them on synthetic clocks and the real map).
 
+const TickTurns := preload("res://scripts/tick_turns.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const Rules := preload("res://scripts/road_rules.gd")
 const Models := preload("res://scripts/models.gd")
@@ -953,7 +954,7 @@ func _process(dt: float) -> void:
 		WorkerThreadPool.wait_for_task_completion(_route_task)
 		_route_task = -1
 		_finish_routes()
-	if _tick_t >= TICK:
+	if _tick_t + 0.000001 >= TICK and TickTurns.mine(self, _tick_t - TICK):
 		var step := _tick_t
 		_tick_t = 0.0
 		tick(step)
