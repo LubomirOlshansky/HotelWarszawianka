@@ -1,0 +1,157 @@
+shader_type spatial;
+// Pane UVs are metres. The rubber and water use the same contact band on the
+// same surface, while ordinary depth still lets the opaque cabin occlude it.
+render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
+
+#ifndef SIMPLE_GLASS
+uniform sampler2D scene_colour : hint_screen_texture, filter_nearest, repeat_disable;
+uniform sampler2D scene_depth : hint_depth_texture, filter_nearest, repeat_disable;
+#else
+uniform bool blocks = false;
+#endif
+
+// Drops and rubber take the scene's light: pale drops glowed on a dark street.
+global uniform float daylight;
+
+uniform bool warming = false;
+uniform bool debug_pane = false;
+uniform bool draw_blades = true;
+uniform vec4 blade_one;
+uniform vec4 blade_two;
+uniform vec3 angles_one;
+uniform vec3 angles_two;
+uniform float rubber_width;
+uniform float depth_setback;
+// Current time, latest wet time, rain strength, residual film.
+uniform vec4 rain;
+// Start and duration of this half-stroke, end and duration of the preceding one.
+uniform vec4 stroke;
+uniform float rewet;
+uniform vec4 motion; // Integrated offset (m), flow velocity (m/s).
+uniform float stretch;
+
+float inverse_stroke(float x) {
+	return acos(1.0 - 2.0 * clamp(x, 0.0, 1.0)) / PI;
+}
+
+// Return the latest contact time and rubber coverage. Clamping entry/exit
+// preserves contact through reversal, and the same width drives both results.
+vec2 wipe(vec2 p, vec4 blade, vec3 angles, float width, float pixel) {
+	vec2 d = p - blade.xy;
+	float r = length(d);
+	float middle = (angles.x + angles.y) * 0.5;
+	float phi = mod(atan(d.y, d.x + 0.000001) - middle + PI, TAU) - PI + middle;
+	float span = angles.y - angles.x;
+	float band = asin(min(1.0, width / max(r, 0.000001)));
+	float x = (phi - angles.x) / span;
+	float h = band / abs(span);
+	float a = inverse_stroke(x - h);
+	float b = inverse_stroke(x + h);
+	float enter = stroke.x + stroke.y * a;
+	float previous = mix(-1000000.0, stroke.z - stroke.w * a, step(0.001, stroke.w));
+	float last = mix(previous, min(rain.x, stroke.x + stroke.y * b), step(enter, rain.x));
+	float radial = min(r - blade.z, blade.w - r);
+	float contact = step(0.0, radial) * step(x - h, 1.0) * step(0.0, x + h);
+	float across = (band - abs(phi - angles.z)) * r;
+	float rubber = smoothstep(-pixel, pixel, min(radial, across));
+	return vec2(mix(-1000000.0, last, contact), rubber);
+}
+
+vec3 seed(vec2 cell) {
+	vec3 h = fract(vec3(cell.xyx) * vec3(0.1031, 0.1030, 0.0973));
+	h += dot(h, h.yzx + 33.33);
+	return fract((h.xxy + h.yzz) * h.zyx);
+}
+
+// One candidate per cell. Jitter stays away from the edges so even the
+// internal-resolution minimum has room to grow without exposing the grid.
+vec4 drop(vec2 p, vec2 cell, vec2 radii, vec2 flow, float tail, float density, float pixel) {
+	vec2 grid = p / cell;
+	grid.y += fract(floor(grid.x) * 0.618);  // Staggered columns: level rows read as a printed pattern.
+	vec3 h = seed(floor(grid));
+	float growth = smoothstep(0.0, 0.63, fract(h.z + rain.y * 0.34));
+	float radius = max(1.25 * pixel, mix(radii.x, radii.y, growth) * mix(0.65, 1.2, h.y));
+	vec2 d = (fract(grid) - 0.5 - (h.yz - 0.5) * 0.5) * cell / radius;
+	float along = dot(d, flow);
+	vec2 form = d - flow * along * (tail / (1.0 + tail)) * step(along, 0.0);
+	float edge = min(0.65 * pixel / radius, 0.5);
+	float cover = (1.0 - smoothstep(1.0 - edge, 1.0 + edge, length(form))) * step(h.x, density);
+	return vec4(form, cover * mix(0.46, 1.0, growth), step(h.x, density) * growth);
+}
+
+void vertex() {
+	// Perspective reverse Z: test slightly farther along the same eye ray.
+	// The boar can nod a little through the plane, so preserve its opaque
+	// silhouette while the drops and rubber keep their true glass coordinates.
+	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	POSITION.z -= PROJECTION_MATRIX[3].z * depth_setback;
+}
+
+void fragment() {
+	// A real transparent draw under the cover warms the variant without
+	// displaying either live water or the fit diagnostic.
+	if (warming) {
+		ALBEDO = vec3(0.0);
+		ALPHA = 0.0;
+	} else if (debug_pane) {
+		ALBEDO = vec3(1.0, 0.0, 1.0);
+		ALPHA = 1.0;
+	} else {
+		vec2 dx = dFdx(UV);
+		vec2 dy = dFdy(UV);
+		float pixel = max(max(length(dx), length(dy)), 0.0001);
+		float width = max(rubber_width, pixel);
+		vec2 first = wipe(UV, blade_one, angles_one, width, pixel * 0.55);
+		vec2 second = wipe(UV, blade_two, angles_two, width, pixel * 0.55);
+		float last = max(first.x, second.x);
+		float fresh = 1.0 - smoothstep(0.0, 0.20, rain.x - last);
+		float water = smoothstep(0.04, rewet, max(0.0, rain.y - last));
+		vec2 shift = motion.xy * vec2(sign(UV.x), 1.0);
+		vec2 flow = normalize(motion.zw * vec2(sign(UV.x), 1.0) + vec2(0.0001, 0.0));
+		float density = mix(0.24, 0.62, rain.z);
+#ifdef SIMPLE_GLASS
+		float sparse = float(blocks);
+		vec4 bead = drop(UV - shift * 0.28 * (1.0 - sparse), vec2(mix(0.034, 0.066, sparse)),
+				vec2(mix(0.003, 0.004, sparse), 0.0058), flow, stretch * 0.56 * (1.0 - sparse),
+				density * mix(1.0, 0.67, sparse), pixel);
+#else
+		vec4 bead = drop(UV, vec2(0.032), vec2(0.0026, 0.0057), flow, stretch * 0.65, density, pixel);
+		vec4 runner = drop(UV - shift, vec2(0.075, 0.140), vec2(0.0048, 0.0092), flow, mix(0.90, 2.7, stretch), density, pixel);
+		// Fade beads beside a growing runner to suggest it is gathering them.
+		float gather = (1.0 - smoothstep(0.65, 2.2, length(runner.xy))) * runner.w;
+		bead.z *= 1.0 - 0.68 * gather;
+		runner.z *= smoothstep(0.0, 0.015, abs(UV.x));
+		bead = mix(bead, runner, step(bead.z, runner.z));
+#endif
+		float glint = 1.0 - smoothstep(0.08, 0.62, length(bead.xy - vec2(-0.32, 0.47)));
+		float rim = smoothstep(0.30, 0.76, -bead.y);
+		vec3 water_colour = mix(vec3(0.42, 0.50, 0.58), vec3(0.05, 0.07, 0.09), rim);
+		water_colour = (water_colour + glint * vec3(0.40, 0.42, 0.44)) * mix(0.24, 1.0, daylight);
+		float water_alpha = bead.z * water * mix(0.12, 0.34, max(glint, rim));
+#ifndef SIMPLE_GLASS
+		float pane_depth = FRAGCOORD.z;
+		vec2 depth_slope = vec2(dFdx(pane_depth), dFdy(pane_depth));
+		if (water_alpha > 0.0) {
+			vec2 bend = vec2(dot(bead.xy, dx), dot(bead.xy, dy)) / pixel;
+			bend *= 1.6 / max(1.0, length(bend));
+			vec2 uv = SCREEN_UV + bend / VIEWPORT_SIZE;
+			float depth = textureLod(scene_depth, uv, 0.0).r;
+			// Reverse Z. Exclude a displaced tap that lands on the near cabin.
+			float clear = step(depth, (pane_depth + dot(depth_slope, bend)) * 0.88);
+			vec3 centre = textureLod(scene_colour, SCREEN_UV, 0.0).rgb;
+			vec3 displaced = textureLod(scene_colour, uv, 0.0).rgb;
+			vec3 lens = clamp(displaced - centre, vec3(-0.16), vec3(0.26));
+			vec3 light = clamp(displaced, vec3(0.0), vec3(0.6));
+			water_colour += clear * (lens * 0.55 + light * glint * 0.6);
+		}
+#endif
+		// Only the droplet tint and a faint damp band cover the graded scene.
+		// The screen copy supplies the lens difference, never the background.
+		water_alpha = max(water_alpha, fresh * 0.026) * rain.w;
+		float rubber = max(first.y, second.y) * rain.w * float(draw_blades);
+		vec3 rubber_colour = mix(vec3(0.082, 0.090, 0.105), vec3(0.023, 0.027, 0.035), smoothstep(0.3, 1.0, rubber)) * mix(0.12, 1.0, daylight);
+		float coverage = rubber + water_alpha * (1.0 - rubber);
+		ALPHA = coverage;
+		ALBEDO = (water_colour * water_alpha * (1.0 - rubber) + rubber_colour * rubber) / max(coverage, 0.0001);
+	}
+}
