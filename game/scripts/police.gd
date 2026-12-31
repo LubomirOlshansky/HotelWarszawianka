@@ -47,6 +47,7 @@ var spent_usec := 0
 ## The night-buses loop (E25, buses.gd): times a speed trap caught the player speeding past it.
 var trap_flashes := 0
 
+const TickTurns := preload("res://scripts/tick_turns.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const Access := preload("res://scripts/access.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
@@ -633,8 +634,8 @@ func _step(dt: float) -> void:
 	if flying and phase in [Phase.CHASE, Phase.SEARCH]:
 		_end("heli")
 	_tick_t += dt
-	if _tick_t >= TICK:
-		_tick_t -= TICK
+	if _tick_t >= TICK and TickTurns.mine(self, _tick_t - TICK):
+		_tick_t -= TICK  # a late tick keeps its remainder, so the number of ticks stays the same
 		_perceive()
 		_pull_waiting()
 		_escort_tick()
