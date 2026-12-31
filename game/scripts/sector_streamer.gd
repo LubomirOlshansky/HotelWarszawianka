@@ -420,6 +420,40 @@ func _exit_tree() -> void:
 			maps.detach(key)
 
 
+## A view change borrows only resident scenery. Pin the two ends for the next
+## update. Ask the ordinary worker for missing destination sectors, never the
+## jump path. Discard these requests on the first frame without a switch.
+var _switch_keys := {}
+var _switch_source: Array[Plane] = []
+
+
+func prepare_switch(planes: Array[Plane]) -> bool:
+	if load_all or proxies_only:
+		return true
+	if _switch_source.is_empty():
+		_switch_source = _view_planes
+	_switch_keys.clear()
+	var ready := true
+	for key in keys:
+		if _in_view(key, 0.0, planes):
+			_switch_keys[key] = true
+			if _state[key]["s"] != IN:
+				ready = false
+		elif _state[key]["s"] == IN and _in_view(key, 0.0, _switch_source):
+			_switch_keys[key] = true
+	return ready
+
+
+## Only the endpoints may request work. If a turn reveals a third sector en
+## route, skip the travel instead of streaming it.
+func resident(planes: Array[Plane]) -> bool:
+	if not load_all and not proxies_only:
+		for key in keys:
+			if _state[key]["s"] != IN and _in_view(key, 0.0, planes):
+				return false
+	return true
+
+
 ## Every frame (main.gd, after the camera moved): what to load, add, unload. `focus` is the
 ## camera's focus, `car` where the car (or helicopter) is.
 func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
@@ -446,8 +480,14 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 			stream_usec.append(0)
 			busy_usec.append(0)
 		return
-	_view_planes = cam.get_frustum() if cam != null else []
-	_view_box(cam)
+	var switching := not _switch_keys.is_empty()
+	if switching:
+		_view_ok = false
+		_view_planes = []
+	else:
+		_switch_source = []
+		_view_planes = cam.get_frustum() if cam != null else []
+		_view_box(cam)
 	_look_ahead(focus)
 	var focus2 := focus + ahead
 	var car_key := MapBuilder.sector_of(car.x, car.z)
@@ -492,8 +532,11 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 				seen = st["s"] != IN and _in_view(key, 0.0)  # in the view itself: it shows its proxy
 			if not keep and (want or _in_view(key, VIEW_KEEP)):
 				keep = true
-		var expected := false
-		var expect_prio := INF
+		var expected := switching and _switch_keys.has(key)
+		var expect_prio := 0.0 if expected else INF
+		if expected:
+			want = true
+			keep = true
 		for e: Array in _expect:
 			var order: Variant = (e[0] as Dictionary).get(key)
 			if order != null:
@@ -549,6 +592,8 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 		_count_proxies(shown)
 	if missing:
 		missing_frames += 1
+	if switching:
+		_switch_keys.clear()
 	_jump_left = maxi(_jump_left - 1, 0)
 	var urgent := missing or first_waits or (_thread != null and _state.has(_task_key) \
 			and float(_state[_task_key].get("prio", FIRST_REST)) < FIRST_REST)

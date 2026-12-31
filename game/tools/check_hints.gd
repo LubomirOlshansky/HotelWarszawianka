@@ -549,6 +549,59 @@ func _spotlight() -> void:
 		hud.setup_minimap({"areas": [], "roads": [], "bounds": [-900.0, -600.0, 900.0, 600.0], "landmarks": []})
 		await process_frame
 		var safe: Rect2 = hud.safe_rect()
+		var wallet := Wallet.new()
+		wallet.persistent = false
+		wallet.session[Wallet.SEEN_AT] = 1
+		var returning := Hints.new()
+		returning.start_view_hint(wallet, true)
+		hud.tips_off = true
+		_expect(not returning.show_view(wallet, hud, true), "hidden button never acknowledges the hint")
+		hud.allow_view(true)
+		hud._relayout()
+		_expect(not returning.show_view(wallet, hud, false), "wait for safe driving")
+		_expect(returning.show_view(wallet, hud, true), "returning even with tips off")
+		await process_frame
+		_expect(not wallet.keep.has(Hints.VIEW_KEY) and hud.showing_view_hint() and safe.encloses(hud._view_plate.get_rect()),
+				"callout is visible before acknowledgement at %s" % screen)
+		for i in 35:
+			hud._frame(0.2)
+			returning.show_view(wallet, hud, true)
+		_expect(not wallet.keep.has(Hints.VIEW_KEY) and hud.showing_view_hint() and wallet.keep.get(Hints.VIEW_DRIVES) == 1,
+				"seven visible seconds keep the hint up and count one drive, never an acknowledgement")
+		hud.allow_view(false)
+		hud.allow_view(true)
+		hud._relayout()
+		returning.show_view(wallet, hud, true)
+		returning.show_view(wallet, hud, true)
+		_expect(wallet.keep.get(Hints.VIEW_DRIVES) == 1, "a temporary owner returning the HUD isn't a new drive")
+		for drive in range(2, Hints.MAX_VIEW_DRIVES + 1):
+			hud._end_view_hint()
+			returning.start_view_hint(wallet, true)
+			_expect(returning.show_view(wallet, hud, true), "the introduction retries on drive %d" % drive)
+			returning.show_view(wallet, hud, true)
+		hud._end_view_hint()
+		returning.start_view_hint(wallet, true)
+		_expect(not returning.show_view(wallet, hud, true) and not wallet.keep.has(Hints.VIEW_KEY),
+				"the drive limit retires the callout without marking it acknowledged")
+		wallet.keep.erase(Hints.VIEW_DRIVES)
+		returning.start_view_hint(wallet, true)
+		returning.show_view(wallet, hud, true)
+		var close: Button = hud._view_close
+		_expect(close.is_visible_in_tree() and hud._view_plate.get_global_rect().encloses(close.get_global_rect())
+				and hud._over_panel(close.get_global_rect().get_center()), "dismissal is visible and excluded from steering")
+		hud.view_dismissed.connect(returning.acknowledge_view.bind(wallet), CONNECT_ONE_SHOT)
+		for down in [true, false]:
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = down
+			click.position = close.get_global_rect().get_center()
+			vp.push_input(click, true)
+		_expect(wallet.keep.has(Hints.VIEW_KEY) and not hud.showing_view_hint(), "closing the introduction acknowledges it")
+		returning.start_view_hint(wallet, true)
+		_expect(not returning.show_view(wallet, hud, true), "a dismissed callout never repeats")
+		hud.allow_view(false)
+		hud.tips_off = false
+		wallet.free()
 		var words := "Trzymaj HAMULEC, żeby cofnąć i jeszcze"
 		for target in ["minimap", "heli", "climb", "brake", "car"]:
 			hud.set_flying(target == "climb")

@@ -116,21 +116,26 @@ else
 	godot --path . --resolution 320x180 --script res://tools/bake_city.gd -- --barriers=typed
 fi
 
-# A Gradle template belongs to one Godot version. Move a stale or unversioned tree aside
-# before installing so files from the previous template cannot carry over.
+# Godot writes .build_version before extracting the template. A matching version can still
+# lack the files Gradle needs after an interruption. Move that tree aside before reinstalling.
+template=(--install-android-build-template)
 if [[ -d android/build ]]; then
 	engine=$(godot --version)
 	engine=${engine%%.official*}
 	had=''
 	[[ ! -f android/.build_version ]] || had=$(cat android/.build_version)
-	if [[ $had != $engine ]]; then
-		backup=$(mktemp -d ../build/android-template.XXXXXX)
+	if [[ $had == $engine && -s android/build/build.gradle && -s android/build/settings.gradle \
+		&& -s android/build/config.gradle && -s android/build/gradlew && -x android/build/gradlew \
+		&& -s android/build/gradle/wrapper/gradle-wrapper.jar \
+		&& -s android/build/gradle/wrapper/gradle-wrapper.properties ]] \
+		&& unzip -tq android/build/gradle/wrapper/gradle-wrapper.jar > /dev/null 2>&1; then
+		template=()
+	else
+		backup=$(mktemp -d ../build/android/template.XXXXXX)
 		mv android/build "$backup"
-		echo "android template: ${had:-unversioned} moved to $backup, installing $engine"
+		echo "android template: stale or incomplete (${had:-unversioned}), moved to $backup, installing $engine"
 	fi
 fi
-template=()
-[[ -f android/build/build.gradle ]] || template=(--install-android-build-template)
 
 if (( ! apk || release_apk )); then
 	merged=android/build/build/intermediates/merged_manifests/standardRelease/processStandardReleaseManifest/AndroidManifest.xml

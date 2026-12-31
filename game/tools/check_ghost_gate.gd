@@ -174,6 +174,9 @@ func _init() -> void:
 	fs.peek_off = Vector3.ZERO
 	roofs.blocks = []
 	_expect(fs.shows(roofs, basis, 40.0, car, car + Vector3(24.0, 0.0, 0.0), 1.0), "shows: an open street is seen all along")
+	fs.request(FollowCamera.VIEW_HIGH, false, "")
+	_expect(not fs.shows(roofs, basis, 40.0, car, car, 1.0), "do not start pavement scenes on the flight path")
+	fs.switching = false
 	roofs.crowns = [[Vector2(car.x + 24.0, car.z + 2.0), 7.0, 4.0, 16.0]]
 	_expect(not fs.shows(roofs, basis, 40.0, car, car + Vector3(24.0, 0.0, 0.0), 1.0), "shows: not under a crown")
 	roofs.crowns = []

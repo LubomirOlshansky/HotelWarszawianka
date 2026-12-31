@@ -43,6 +43,7 @@ Usage (macOS; python3 -I tools/mac_cleanup.py ...):
                        lists. Install again after a change here: a checkout can't change the job.
   --uninstall          take the daily job away
   --selftest           the rules on a throwaway tree (verify step safedelete)
+  --selftest=android-template  only the Android template backup rules, without Git fixtures
 
 Keep file: ~/Library/Application Support/AroundWarsaw/cleanup-keep.txt, one absolute path a line;
 that path and all below it stay. Log: ~/Library/Logs/AroundWarsaw/cleanup.log.
@@ -74,8 +75,10 @@ NEVER = ("nocnawarszawa", "nocnawarszawa-playtest", "night-main", "reel-final*",
 CROWD = ("shader", "gradle")  # hundreds of small ones: one line for each kind in the list
 SCRATCH = "claude-*"  # /private/tmp/claude-501: the sessions' own scratch
 # Ignored files a worktree may hold and still go: the bakes, caches and exports make them again.
+# Older exports put template backups directly under build/ instead of build/android/.
 DERIVED = ("game/.godot/*", "game/map/*", "game/android/build/*", "game/android/.build_version",
-           "build/ios/*", "build/android/*", "*/__pycache__/*", "__pycache__/*", "*.pyc", "*.log",
+           "build/ios/*", "build/android/*", "build/android-template.??????/build/*",
+           "*/__pycache__/*", "__pycache__/*", "*.pyc", "*.log",
            ".DS_Store", "*/.DS_Store")
 # ... but never these, wherever they lie.
 PRECIOUS = ("*.xcarchive*", "*.dsym*", "*.keystore", "*.jks", "*.p8", "*.p12", "*.mobileprovision",
@@ -444,8 +447,38 @@ def uninstall(places: Places) -> int:
     return 0
 
 
-def selftest() -> int:
+def selftest_android_template() -> list[str]:
+    """Android template backups are rebuildable, except for precious files."""
+    tree = Path(tempfile.mkdtemp())
+    backups = ("build/android/template.ABC123", "build/android-template.ABC123")
+    bad = []
+    try:
+        for backup in backups:
+            (tree / backup / "build").mkdir(parents=True)
+            (tree / backup / "build/build.gradle").write_text("fixture")
+            if ignored_problem(tree, [backup]):
+                bad.append(f"Android template backup may go: {backup}")
+            (tree / backup / "build/settings.env").write_text("fixture")
+            if not ignored_problem(tree, [backup]).endswith("/settings.env"):
+                bad.append(f"precious file in Android template backup stays: {backup}")
+    finally:
+        safe_rmtree(tree, tree.parent)
+    return bad
+
+
+def selftest(rules: str = "all") -> int:
     """The rules, run as from a git hook: GIT_DIR names a bystander repository that must not change."""
+    bad = selftest_android_template()
+    if rules == "all":
+        bad.extend(selftest_git())
+    for name in bad:
+        print(f"mac_cleanup selftest: FAIL {name}")
+    if not bad:
+        print("mac_cleanup selftest: OK")
+    return 1 if bad else 0
+
+
+def selftest_git() -> list[str]:
     before = os.environ.get("GIT_DIR")
     with tempfile.TemporaryDirectory() as t:
         run(["git", "init", "-q", t])
@@ -468,11 +501,7 @@ def selftest() -> int:
                 os.environ["GIT_DIR"] = before
         if not was[0].strip() or state() != was:
             bad.append("the repository in GIT_DIR stays as it was")
-    for name in bad:
-        print(f"mac_cleanup selftest: FAIL {name}")
-    if not bad:
-        print("mac_cleanup selftest: OK")
-    return 1 if bad else 0
+    return bad
 
 
 def selftest_rules() -> list:
@@ -621,15 +650,16 @@ def selftest_rules() -> list:
 
 def main(argv: list) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    for flag in ("--delete", "--wait", "--inventory", "--install", "--uninstall", "--selftest",
+    for flag in ("--delete", "--wait", "--inventory", "--install", "--uninstall",
                  "--worktrees"):
         ap.add_argument(flag, action="store_true")
+    ap.add_argument("--selftest", nargs="?", const="all", choices=("all", "android-template"))
     ap.add_argument("--main", default=str(HERE.parent))
     ap.add_argument("--at", default="12:20")
     ap.add_argument("--from", dest="start", default="")
     a = ap.parse_args(argv)
     if a.selftest:
-        return selftest()
+        return selftest(a.selftest)
     if sys.platform != "darwin":
         print("mac_cleanup: runs on the Mac only (--selftest runs anywhere)", file=sys.stderr)
         return 2
