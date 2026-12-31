@@ -269,12 +269,9 @@ const VENUES := {
 	"via_beton": [["BETONIARNIA", "BISTRO"], NOWY_CREAM, 3.7],
 	"via_filar": [["KAWA", "PRZY FILARZE"], NOWO_MAGENTA, 3.7],
 	"nowy_paczki": [["PĄCZKARNIA", "TŁUSTE DNI"], NOWY_ROSE, 2.8],
-	"nowy_butik": [["BUTIK", "ZOFIA"], NOWY_ROSE, 2.8],
-	"nowy_galeria": [["GALERIA", "NIEPOJĘTA"], Color(1.0, 1.0, 1.0), 2.8],
 	"nowy_kantor": [["KANTOR", "DOBRY KURS"], Color(0.2, 1.0, 0.45), 2.8],
 	# N2 (2026-11-02): the old confectioner's near no. 35 (a parody of the famous one, no real name)
 	# and the mouths of Chmielna and Foksal.
-	"nowy_foksal": [["FOKSAL", "PRZY WINYLU"], NOWY_SKY, 2.8],
 	# Marszałkowska's shopfronts (street-by-street pass 4, 2026-11-02): old-fashioned trades, original names.
 	"marsz_bar": [["BAR MLECZNY", "KOTLET DNIA"], MARSZ_GREEN, 2.8],
 	"marsz_pralnia": [["PRALNIA", "CHEMICZNA"], MARSZ_BLUE, 2.8],
@@ -432,12 +429,10 @@ static func zaglebie_table() -> Dictionary:
 ## not notebook places; same venue code, the nearest road snaps each sign to a wall in reach.
 ## 2026-12-31: six of them (Nowy Świat 27 to 48) moved into those houses' own ground floors, at real
 ## shop doors (data/street_fronts/nowy_swiat.json `ground_row`), so their tubes no longer hang over the names there.
+## Three more (by Nowy Świat 49, 53 and 62) went the same way: the real shops there are in nswiat_north.json.
 const NOWY_SWIAT := {
 	"nowy_paczki": [52.23246, 21.02019],
-	"nowy_butik": [52.23585, 21.01816],
-	"nowy_galeria": [52.23622, 21.01831],
 	"nowy_kantor": [52.23707, 21.01777],
-	"nowy_foksal": [52.23532, 21.01851],
 }
 ## Marszałkowska's shopfronts (F's street-by-street pass 4, 2026-11-02): eight old-fashioned trades
 ## (milk bar, dry cleaner, watchmaker, pastry shop, optician, florist, haberdashery, herbalist) at

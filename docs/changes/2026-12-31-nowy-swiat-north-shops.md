@@ -3,7 +3,7 @@
 ## Backlog
 - fixed: every shop on northern Nowy Świat was the same blue glass with an empty sign and no door
 - found: the KEBAB board on Nowy Świat 54/56 crosses the first-floor windows (kebab_stands.json)
-- found: an unreadable pink glow hangs under the awning of Nowy Świat 53 at night; it isn't in the house's row or the shop kit
+- fixed: three old neon signs (BUTIK ZOFIA, GALERIA NIEPOJĘTA, FOKSAL PRZY WINYLU) hung over the new shop fronts at night as unreadable glow
 - fixed: shop posters in the ground-floor kit flickered against their window frames
 - found: Nowy Świat 58's empty awning frames should run the whole width of the house, the balcony part only takes one width for both
 
