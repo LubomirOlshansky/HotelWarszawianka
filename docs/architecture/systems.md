@@ -197,6 +197,7 @@ fails if a script is in neither page, so add a row when you add a file.
 | `landmarks/frascati.gd` | Whole-building landmarks on Frascati and its approach from Wiejska, with the Nullo and Konopnickiej returns and Willa Pniewskiego. |
 | `landmarks/fronts.gd` | Landmark area: the kept skins (SKINS), the street blocks with modelled fronts, the photo fronts and the single houses' fronts. Uses only itself, `shared.gd`, `common.gd` and the kit. |
 | `landmarks/front_profiles.gd` | Optional street-front profiles for projecting bays, recessed shops and loggias, stepped terraces, roof silhouettes and plant. Uses the mapped shell and shared facade kit. |
+| `landmarks/street_tamka.gd` | Tamka 37’s oriel, relief and iron balconies, and Tamka 33’s chamfered and round balconies. Draws on the street-front shell with the shared façade and ground-floor kits. |
 | `landmarks/mazowiecka_houses.gd` | The bank at Traugutta 7/9 and the Mazowiecka houses down to Świętokrzyska. Owns the quiet replacement sites, roofs, facades, arcade, passage and colliders. |
 | `landmarks/malachowskiego_houses.gd` | Owns the modeled houses, roofs and courtyard wings between Plac Małachowskiego, Kredytowa, Plac Dąbrowskiego and Królewska. The landmark dispatcher loads these addresses as quiet sites. |
 | `landmarks/kredytowa_houses.gd` | The models, roofs, windows and collisions for the south side of Kredytowa, Plac Dąbrowskiego and the yards behind the square. Registers the houses with the landmark part dispatch. |
