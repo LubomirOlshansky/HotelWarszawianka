@@ -56,14 +56,18 @@ class Circle:
 	func _init() -> void:
 		if off:
 			layers = 0  # never drawn, whoever shows it
+		material_override = shared_material()
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	## Ground marks share the warmed circle material and its transparent pass.
+	static func shared_material() -> ShaderMaterial:
 		if _material == null:
 			_material = ShaderMaterial.new()
 			_material.shader = CIRCLE_SHADER
 			# After the post-process quad, which repaints the screen from a copy taken before the
 			# transparent pass (see heli.gd).
 			_material.render_priority = 1
-		material_override = _material
-		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return _material
 
 	func draw(tint: Color, r: float, shape := Pattern.SOLID, high := false) -> void:
 		colour = tint
