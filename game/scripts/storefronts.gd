@@ -48,6 +48,9 @@ const CoffeeRun := preload("res://scripts/coffee_run.gd")
 ## The venues that also get a glazed café front under their sign (Props.cafe_front, one MultiMesh
 ## per sector like the Frogs: +1 draw call where they stand): the coffee run's four cafés.
 const CAFE_FRONT_IDS := ["kawa_kropka", "glon_dobra", "kawa_storczyk", "kawa_mantra"]
+## Cafés whose house model draws their shopfront and name (STORCZYK: Tamka 33, street_tamka.gd). They keep the
+## venue's wall and door for the coffee run, but get no second front and no neon over the drawn fascia.
+const BUILT_IN_IDS := ["kawa_storczyk"]
 const CHAIN_FRONTS_PATH := "res://data/chain_fronts.json"
 ## The chain store table (tools/chain_stores.py): the real FROGS, built into their walls by the city
 ## builder (map_builder._build_chain_fronts); their doors are the stamp stops here.
@@ -90,7 +93,7 @@ const SHISHA_TUBE_B := Color(0.2, 0.9, 0.95)
 ## The food-hype parodies' tubes (gaulle-and-food-hype.md 2): a dark red-brown cup café, a green
 ## café (not the real chain's shade), the crêpe place's warm yellow.
 const KOSZTA_TUBE := Color(0.95, 0.35, 0.3)
-const WACZEK_TUBE := Color(1.0, 0.78, 0.1)
+const WACZEK_TUBE := Zaglebie.WACZEK_TUBE
 const NERWO_TUBE := Color(0.35, 1.0, 0.55)
 const KUKLA_TUBE := Color(1.0, 0.85, 0.35)
 const KROWA_TUBE := Color(0.62, 0.86, 1.0)
@@ -215,7 +218,6 @@ const VENUES := {
 	"pow_flat_bialy": [["FLAT", "BIAŁY"], CAFE_TUBE, 2.8],
 	"pow_rowerownia": [["ROWEROWNIA", "SERWIS"], POWISLE_TUBE_A, 2.8],
 	"pow_winyle": [["WINYLE", "NA SKARPIE"], POWISLE_TUBE_B, 2.8],
-	"pow_ksiegarnia": [["KSIĘGARNIA", "POD SYRENKĄ"], POWISLE_TUBE_C, 2.8],
 	"pow_bar_topiel": [["BAR", "TOPIEL"], POWISLE_TUBE_A, 2.8],
 	"pow_piekarnia": [["PIEKARNIA", "NA POWIŚLU"], CAFE_TUBE, 2.8],
 	"pow_altana": [["ALTANA"], POWISLE_TUBE_B, 2.8],
@@ -266,18 +268,9 @@ const VENUES := {
 	"via_beton": [["BETONIARNIA", "BISTRO"], NOWY_CREAM, 3.7],
 	"via_filar": [["KAWA", "PRZY FILARZE"], NOWO_MAGENTA, 3.7],
 	"nowy_paczki": [["PĄCZKARNIA", "TŁUSTE DNI"], NOWY_ROSE, 2.8],
-	"nowy_lody": [["LODY", "BEZ KOLEJKI"], NOWY_SKY, 2.8],
-	"nowy_ksiegarnia": [["KSIĘGARNIA", "PRZY KAWIE"], NOWY_CREAM, 2.8],
-	"nowy_antykwariat": [["ANTYKWARIAT", "MA CENĘ"], NOWY_CREAM, 2.8],
-	"nowy_butik": [["BUTIK", "ZOFIA"], NOWY_ROSE, 2.8],
-	"nowy_winiarnia": [["WINIARNIA", "POD GRUSZĄ"], NOWY_WINE, 2.8],
-	"nowy_galeria": [["GALERIA", "NIEPOJĘTA"], Color(1.0, 1.0, 1.0), 2.8],
 	"nowy_kantor": [["KANTOR", "DOBRY KURS"], Color(0.2, 1.0, 0.45), 2.8],
 	# N2 (2026-11-02): the old confectioner's near no. 35 (a parody of the famous one, no real name)
 	# and the mouths of Chmielna and Foksal.
-	"nowy_cukiernia": [["BLIKLINA", "OD 1869"], NOWY_ROSE, 2.8],
-	"nowy_chmielna": [["CHMIELNA", "KAWA TUTAJ"], NOWY_CREAM, 2.8],
-	"nowy_foksal": [["FOKSAL", "PRZY WINYLU"], NOWY_SKY, 2.8],
 	# Marszałkowska's shopfronts (street-by-street pass 4, 2026-11-02): old-fashioned trades, original names.
 	"marsz_bar": [["BAR MLECZNY", "KOTLET DNIA"], MARSZ_GREEN, 2.8],
 	"marsz_pralnia": [["PRALNIA", "CHEMICZNA"], MARSZ_BLUE, 2.8],
@@ -300,7 +293,7 @@ const VENUES := {
 	"zb_zbawienie": [["KAWA", "ZBAWIENIE"], CAFE_TUBE, 2.8],
 	"zb_szarlotka": [["SZARLOTKA", "NA ROGU"], Color(1.0, 0.62, 0.3), 2.8],
 	"zb_po_mszy": [["PO MSZY", "SPRITZ"], Color(1.0, 0.45, 0.75), 2.8],
-	"zag_femina": [["KINO", "FEMINA"], Color(1.0, 0.3, 0.35), 4.6],
+	"zag_femina": [["KINO", "FEMINA"], Zaglebie.FEMINA_TUBE, 3.24],
 	"zag_krol": [["KEBAB KRÓL", "MAZOWSZA"], Color(1.0, 0.72, 0.12), 2.8],
 	"zag_stambul": [["STAMBUŁ 24"], Color(0.1, 0.9, 1.0), 2.8],
 	"zag_pasza": [["DONER", "PASZA"], Color(1.0, 0.1, 0.4), 2.8],
@@ -368,7 +361,7 @@ const HYPE := {
 	"waczek_marszalkowska": [52.2352, 21.0088],
 	"waczek_swietokrzyska": [52.2364, 21.0160],
 	"waczek_plater": [52.2281, 21.0047],
-	"waczek_femina": [52.2424, 20.9980],
+	"waczek_femina": [52.24185, 20.99426],
 	# KROWA 2.0, the milk bar on the Żelazna front of Norblin (the block of "Plater", moved off
 	# "Modsen" with the factory's model, 2026-11-02; the Mac look check parks the door).
 	"krowa_norblin": [52.23246, 20.99205],
@@ -403,7 +396,6 @@ const POWISLE := {
 	"pow_flat_bialy": [52.23719, 21.02554],
 	"pow_rowerownia": [52.23953, 21.02693],
 	"pow_winyle": [52.24085, 21.02231],
-	"pow_ksiegarnia": [52.23654, 21.02192],
 	"pow_bar_topiel": [52.23878, 21.02489],
 	"pow_piekarnia": [52.23780, 21.02893],
 	"pow_altana": [52.24161, 21.02179],
@@ -413,10 +405,18 @@ const POWISLE := {
 ## their own sign ray (`road`, `bld`: no address, or Nowolipie 17B behind would take six of them).
 static func venue_place(origin: Array, id: String, ll: Array) -> Dictionary:
 	var place := {"id": id, "at": Notebook.project(origin, float(ll[0]), float(ll[1]))}
+	var sign_at := Zaglebie.facade_sign(origin, id)
+	if not sign_at.is_empty():
+		place["facade_sign"] = sign_at
 	var ray := Zaglebie.sign_ray(origin, id)
 	if not ray.is_empty():
 		place["road"] = ray[0]
 		place["bld"] = ray[1]
+	elif id in [Zaglebie.FEMINA_ID, "waczek_femina"]:
+		var base: Vector2 = sign_at.base
+		var out: Vector2 = sign_at.out
+		place["road"] = base + out * 8.0
+		place["bld"] = base - out * 2.0
 	return place
 
 
@@ -433,18 +433,12 @@ static func zaglebie_table() -> Dictionary:
 ## eleven small shops (N2 added three) on the café street between the Palm and Karowa, alternating sides, ~60 m
 ## apart, placed from the road line (the Mac look check moves them to real doors). Like the cafés,
 ## not notebook places; same venue code, the nearest road snaps each sign to a wall in reach.
+## 2026-12-31: six of them (Nowy Świat 27 to 48) moved into those houses' own ground floors, at real
+## shop doors (data/street_fronts/nowy_swiat.json `ground_row`), so their tubes no longer hang over the names there.
+## Three more (by Nowy Świat 49, 53 and 62) went the same way: the real shops there are in nswiat_north.json.
 const NOWY_SWIAT := {
 	"nowy_paczki": [52.23246, 21.02019],
-	"nowy_lody": [52.23296, 21.01953],
-	"nowy_ksiegarnia": [52.23346, 21.01948],
-	"nowy_antykwariat": [52.23424, 21.01879],
-	"nowy_winiarnia": [52.23477, 21.01884],
-	"nowy_butik": [52.23585, 21.01816],
-	"nowy_galeria": [52.23622, 21.01831],
 	"nowy_kantor": [52.23707, 21.01777],
-	"nowy_cukiernia": [52.23377, 21.01911],
-	"nowy_chmielna": [52.23318, 21.01951],
-	"nowy_foksal": [52.23532, 21.01851],
 }
 ## Marszałkowska's shopfronts (F's street-by-street pass 4, 2026-11-02): eight old-fashioned trades
 ## (milk bar, dry cleaner, watchmaker, pastry shop, optician, florist, haberdashery, herbalist) at
@@ -1092,7 +1086,7 @@ static func venue_list(places: Array, addrs: Array[Dictionary], g) -> Array[Dict
 		if road == Vector2.INF:
 			continue
 		out.append({"id": id, "lines": spec[0], "colour": spec[1], "up": spec[2], "road": road, "bld": bld, "key": key_of(road),
-				"state": 0, "xfs": [], "off": -1.0})
+				"state": 0, "xfs": [], "off": -1.0, "facade_sign": p.get("facade_sign", {})})
 	return out
 
 
@@ -1356,6 +1350,21 @@ func _place_shop(i: int, space: PhysicsDirectSpaceState3D) -> void:
 
 func _place_venue(i: int, space: PhysicsDirectSpaceState3D) -> void:
 	var v := venues[i]
+	# The site mesh carries these names. Keep the venue's wall and id for crowds and markers.
+	var sign_at: Dictionary = v["facade_sign"]
+	if not sign_at.is_empty():
+		var base: Vector2 = sign_at.base
+		var out: Vector2 = sign_at.out
+		var n := Vector3(out.x, 0.0, out.y).normalized()
+		var p := Vector3(base.x, map.terrain_height(base.x, base.y), base.y)
+		v["p"] = p + n * float(sign_at.proud)
+		v["n"] = n
+		v["t"] = Vector3(n.z, 0.0, -n.x)
+		v["up"] = Zaglebie.facade_sign_height(sign_at, map.terrain_height) - p.y
+		v["off"] = sign_at.proud
+		v["wall"] = base
+		v["state"] = 1
+		return
 	var lines: Array = v["lines"]
 	var widest := 0
 	for l: String in lines:
@@ -1418,7 +1427,7 @@ func _place_venue(i: int, space: PhysicsDirectSpaceState3D) -> void:
 func _build_cafe_fronts(key: Vector2i, root: Node3D) -> void:
 	var placed: Array[Transform3D] = []
 	for i: int in _by_key[key]["venues"]:
-		if int(venues[i]["state"]) == 1 and venues[i].has("front"):
+		if int(venues[i]["state"]) == 1 and venues[i].has("front") and venues[i]["id"] not in BUILT_IN_IDS:
 			placed.append(venues[i]["front"])
 	if placed.is_empty() or root.get_node_or_null("CafeFronts") != null:
 		return
@@ -1524,7 +1533,7 @@ func _venue_neon(key: Vector2i, root: Node3D) -> void:
 	var adds: Array[Array] = []
 	for i: int in _by_key[key]["venues"]:
 		var v := venues[i]
-		if int(v["state"]) != 1:
+		if int(v["state"]) != 1 or v["xfs"].is_empty() or v["id"] in BUILT_IN_IDS:
 			continue
 		var lines: Array = v["lines"]
 		for k in lines.size():

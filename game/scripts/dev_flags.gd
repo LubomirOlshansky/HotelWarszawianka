@@ -7,6 +7,7 @@
 extends RefCounted
 
 const Release := preload("res://scripts/release.gd")
+const FenceAnswers := preload("res://scripts/fence_answers.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Lorries := preload("res://scripts/lorries.gd")
@@ -288,6 +289,11 @@ var bus_log := false
 var honk_frames: Array[int] = []
 var crash_flag := ""
 var crash_log := false
+## Cars that come out of driveways (parking_moves.gd): --parking=on (in a test run too), =0 (none),
+## =X,Z@T[;X,Z@T] (a film: the driveway nearest X,Z, its car starts to roll T s after the city is
+## up, the same every run); --parking-log prints what they do.
+var parking_flag := ""
+var parking_log := false
 ## --parcels=SHARE: how often a small street scene is the parcel avalanche, with no other scene beside the
 ## kerb; 0 is none at all (a bench of one build with and without it). Under 0: the game's own shares.
 var parcels_flag := -1.0
@@ -742,6 +748,9 @@ func note_barrier_look(use_prebuilt: bool) -> void:
 	if baked != Solidity.barrier_look():
 		print("barriers: the prebuilt city is baked %s; %s is ignored on this path" % [baked,
 				"--barriers" if _flag_barriers != &"" else "the palette's barrier_look"])
+	if stamp is Dictionary and stamp.has(FenceAnswers.STAMP_KEY) and stamp[FenceAnswers.STAMP_KEY] != FenceAnswers.enabled():
+		print("fence answers: the prebuilt city is baked with answers %s; rebuild to change them" %
+				("on" if stamp[FenceAnswers.STAMP_KEY] else "off"))
 
 
 ## Reads the command line: main.gd's `_ready`, first thing.
@@ -1036,6 +1045,8 @@ func parse_with(args: PackedStringArray) -> void:
 			no_barrier_cull = true
 		elif arg == "--fence-v2":
 			fence_v2 = true
+		elif arg.begins_with(FenceAnswers.FLAG):
+			FenceAnswers.set_override(arg.trim_prefix(FenceAnswers.FLAG))
 		elif arg.begins_with("--barriers="):
 			var value := arg.trim_prefix("--barriers=")
 			if value.is_valid_int():
@@ -1367,6 +1378,10 @@ func parse_with(args: PackedStringArray) -> void:
 			place_scenes_flag = arg.trim_prefix("--place-scenes=")
 		elif arg.begins_with("--crash="):
 			crash_flag = arg.trim_prefix("--crash=")
+		elif arg.begins_with("--parking="):
+			parking_flag = arg.trim_prefix("--parking=")
+		elif arg == "--parking-log":
+			parking_log = true
 		elif arg == "--secret-rave":
 			secret_rave = true
 		elif arg in ["--rave-call", "--rave-smola", "--rave-club", "--rave-patio"]:
@@ -1415,7 +1430,7 @@ func parse_with(args: PackedStringArray) -> void:
 			# PR 3a: --chairs=door puts the car on the Spire's staff-door ring (chair_race.gd RING), facing
 			# east along the service drive, unless --at= says otherwise.
 			if chairs_flag.get_slice(":", 0) == "door" and not _has_arg("--at="):
-				var ring: Vector2 = preload("res://scripts/chair_race.gd").RING
+				var ring: Vector2 = preload("res://scripts/chair_table.gd").RING
 				m.start_at = Vector3(ring.x, 0.0, ring.y)
 				if not _has_arg("--heading="):
 					m.start_heading = 76.0

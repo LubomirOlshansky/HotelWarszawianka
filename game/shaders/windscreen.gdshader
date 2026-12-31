@@ -161,7 +161,8 @@ void fragment() {
 			float glint = 1.0 - smoothstep(0.08, 0.62, length(bead.xy - vec2(-0.32, 0.47)));
 			float rim = smoothstep(0.30, 0.76, -bead.y);
 			water_colour = mix(vec3(0.42, 0.50, 0.58), vec3(0.05, 0.07, 0.09), rim);
-			water_colour = (water_colour + glint * vec3(0.40, 0.42, 0.44)) * mix(0.24, 1.0, daylight);
+			// At night a drop shows the street behind it and little of its own: grey ones looked like pebbles.
+			water_colour = water_colour * mix(0.07, 1.0, daylight) + glint * vec3(0.40, 0.42, 0.44) * mix(0.20, 1.0, daylight);
 			water_alpha = bead.z * water * mix(0.16, 0.46, max(glint, rim));
 			if (water_alpha > 0.0) {
 				// The street behind the drop, shifted by up to two pixels: one read, and only inside a drop.
@@ -169,7 +170,7 @@ void fragment() {
 				vec2 bend = vec2(dot(bead.xy, dx), dot(bead.xy, dy)) / pixel;
 				bend *= 1.6 / max(1.0, length(bend));
 				vec3 behind = min(textureLod(scene_colour, SCREEN_UV + bend / VIEWPORT_SIZE, 0.0).rgb, vec3(0.6));
-				water_colour += behind * (0.22 + glint * 0.6);
+				water_colour += behind * (mix(0.62, 0.22, daylight) + glint * 0.6);
 			}
 		}
 #endif

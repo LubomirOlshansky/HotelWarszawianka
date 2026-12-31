@@ -84,13 +84,10 @@ const Jobs := preload("res://scripts/jobs.gd")
 ## Loop 2d-1: Łuber, the app-taxi side job.
 const Rides := preload("res://scripts/rides.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
-const PlacZamkowyLife := preload("res://scripts/plac_zamkowy_life.gd")
 ## Loop MW-1: MOJA WARSZAWA, the city notebook.
 const Notebook := preload("res://scripts/notebook.gd")
 ## Loop MW-6: the eggs as notebook cards, KASETA and Fotka.
 const EggBook := preload("res://scripts/egg_book.gd")
-const Tape := preload("res://scripts/tape.gd")
-const Napkin := preload("res://scripts/napkin.gd")
 const Fotka := preload("res://scripts/fotka.gd")
 const PromoMode := preload("res://scripts/promo_mode.gd")
 ## Loop 3h slice 1: the demo's districts (discovery, "?" marks, completion).
@@ -115,7 +112,6 @@ const Dziki := preload("res://scripts/dziki.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
 const CoffeeRun := preload("res://scripts/coffee_run.gd")
-const RoundupJob := preload("res://scripts/roundup_job.gd")
 const Weather := preload("res://scripts/weather.gd")
 const Controls := preload("res://scripts/drive_controls.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")  # the gamepad loop
@@ -135,8 +131,6 @@ const Governor := preload("res://scripts/governor.gd")
 ## Loop 3g-1: the police (police.gd; its block below, "loop 3g-1: the police").
 const Police := preload("res://scripts/police.gd")
 const Buses := preload("res://scripts/buses.gd")
-const OldTram := preload("res://scripts/old_tram.gd")
-const CampusCart := preload("res://scripts/campus_cart.gd")
 const PlaceScenes := preload("res://scripts/place_scenes.gd")
 const RoadLife := preload("res://scripts/road_life.gd")
 const Rules := preload("res://scripts/road_rules.gd")
@@ -170,11 +164,9 @@ const PadelDoor := preload("res://scripts/padel_door.gd")
 ## Wątki (story_quests.gd, F's ask 2026-11-07): the questlines' starts on the map, the friend in
 ## person at the start, the beta list; quest focus (the map goes quiet while a quest runs).
 const StoryQuests := preload("res://scripts/story_quests.gd")
-const EvTow := preload("res://scripts/ev_tow.gd")
 ## THE TAPCZAN's door, room, beer pong and the tipsy drive after (tapczan.gd, F 2026-11-24).
 const Tapczan := preload("res://scripts/tapczan.gd")
 ## Bokiem na Narodowym's stadium (drift_stadium.gd) and the venue owner (venues.gd).
-const DriftStadium := preload("res://scripts/drift_stadium.gd")
 const Venues := preload("res://scripts/venues.gd")
 ## 11 listopada (event_day.gd): the Independence Day crowd, barriers and lights round the rondo.
 const EventDay := preload("res://scripts/event_day.gd")
@@ -360,7 +352,7 @@ var dialogue: Dialogue
 var jobs: Jobs
 var eggs: Node3D
 ## 2026-11-10: Plac Zamkowy's tourists and pigeons (plac_zamkowy_life.gd), asleep unless the player is near.
-var zamkowy_life: PlacZamkowyLife
+var zamkowy_life: Node3D  # plac_zamkowy_life.gd, loaded as it is made (TD-55)
 ## Loop MW-1: the notebook and its flags: --notebook[=chapter|place id] (open it; "" none),
 ## --found=, --place=<id> (the car at the place), --notes-log.
 var notes: Notebook
@@ -371,7 +363,7 @@ var notes: Notebook
 ## a photo after 2 s), --fotka-shot=S (a photo S s after --fotka opens), --photo-log.
 var egg_book: EggBook
 ## The napkin, LISTA (napkin.gd): story-arc places where Warsaw lives, after chapter 1.
-var napkin: Napkin
+var napkin: Node  # napkin.gd, loaded as it is made (TD-55)
 ## Loop 3h slice 1: the districts (districts.gd) and their flags: --district=<id> (that district's
 ## "discovered" card at the first check), --districts=all|none|<id>[:jobs],... (the record, in
 ## memory), --districts-log.
@@ -396,7 +388,7 @@ var play_stats: PlayStats
 var street_records: Node
 static var _stats_launch := PlayStats.Launch.new()  # New Game reloads this scene in the same process.
 var _keep := QualityKeep.new()  # perf thread: manual levels kept, Experimental saved (quality_keep.gd)
-var tape: Tape
+var tape: Node3D  # tape.gd, loaded as it is made (TD-55)
 var fotka: Fotka
 ## F 2026-11-20: Promo Mode (promo_mode.gd), the trailer's framing tools; off by default.
 var promo: PromoMode
@@ -439,9 +431,9 @@ var buses: Buses
 var roof_tricks: Node  # what the load on the roof does in the city (roof_tricks.gd)
 ## The vintage-tram loop (old_tram.gd): the old two-car set on summer weekends, E39; flags
 ## --old-tram (the set now near the car; =follow: and the car kept behind it), --tram-log.
-var old_tram: OldTram
+var old_tram: Node  # old_tram.gd, loaded as it is made (TD-55)
 ## The University guards' cart round the main campus (campus_cart.gd, F 2026-11-15).
-var campus_cart: CampusCart
+var campus_cart: Node3D  # campus_cart.gd, loaded as it is made (TD-55)
 ## Crash scenes (crash_scenes.gd, 2026-11-01): a fender bender with a police car and an ambulance
 ## now and then on a road ahead; in a normal launch only (test runs repeat). Flags --crash=now (a
 ## scene 45-80 m ahead at the start, for shots), --crash=X,Z (one on the fitting road nearest that
@@ -455,14 +447,14 @@ var road_life: RoadLife
 ## under the helicopter, and stranded ones in the kerb lane. Flags --ev-call (the call rings now),
 ## --ev-tow (accepted, the helicopter over his car), --ev-tow=carry (his car already on the rope),
 ## --ev-stranded (one about 30 m ahead now), --ev=0 (none), --ev-log.
-var ev_tow: EvTow
+var ev_tow: Activity
 ## Bar crawl (bar_crawl.gd): flags --crawl-call (the group rings a second in, any hour),
 ## --crawl-route=ID, --crawl-group=ID, --crawl=0 (none), --crawl-log.
 var crawl: Activity
 var tapczan: Tapczan
 var chairs: Node  # the office-chair race (chair_race.gd): its QUESTS row and facts (PR 3b)
 ## The drift stadium (--drift=free, the DEV page's BOKIEM) and the scenes off the map that joined venues.gd.
-var drift: DriftStadium
+var drift: Activity
 var venues := Venues.new()
 ## Sekretny rave (rave.gd): flags --rave-call (LEKTI and Mati's call now), --rave-smola (Mati's
 ## Smoła night now), --rave=on / --rave=day (that rave on at any hour), --rave-spot=ID, --rave=0,
@@ -871,7 +863,7 @@ func _ready() -> void:
 		title.auto_go = _new_game_pending or BlockSwap.auto_go()
 		_new_game_pending = false
 		_title_wait_t = Time.get_ticks_msec()
-		_title_pending = CameraShots.preload_opening(streamer, _opening_due(), get_viewport().get_visible_rect().size, car.global_position.y, cam_yaw, cam.global_transform, _view_size)
+		_title_pending = 0 if streamer == null else streamer.pending()
 	else:
 		radio.now_playing()
 		if first10 != null and not _opening_on: first10.begin()
@@ -1344,10 +1336,9 @@ func _on_title_dismissed() -> void:
 	play_stats.begin(false, _opening_on)
 
 
-## The opening flyover (docs/design/opening-flyover.md): the first launch's camera flight over
-## Plac Defilad down to the car, in place of the short fly-in. Due when the guide runs in a normal
-## launch (a fresh save), or forced by --cinematic=opening. While it plays the HUD is hidden and
-## the guide's clock waits; both start when it ends (done or skipped by a tap).
+## The opening (docs/design/opening-flyover.md): the first launch's film and the shot of the car after it, in place
+## of the short fly-in. Due when the guide runs in a normal launch (a fresh save), or the shot alone by
+## --cinematic=opening. While it plays the HUD is hidden and the guide's clock waits; both start when it ends.
 var _opening_on := false
 var _opening_audio: Node
 
@@ -1357,8 +1348,7 @@ func _opening_due() -> bool:
 	return flags.cinematic_flyin and not flying and flags._flag_cinematic == "" and first10 != null and first10.opening
 
 
-## Camera loop: the fly-in from over the city down to the car (camera_shots.gd), or the opening
-## flyover on a first launch.
+## Camera loop: the fly-in from over the city down to the car (camera_shots.gd), or the opening on a first launch.
 func _fly_in() -> void:
 	if flags._flag_cinematic == "event":
 		_event_take()
@@ -1369,18 +1359,15 @@ func _fly_in() -> void:
 	if _opening_due():
 		_opening_on = true
 		hud.visible = false
-		moments.ended.connect(_on_opening_ended, CONNECT_ONE_SHOT)
-		_opening_audio = OpeningAudio.new()
-		_opening_audio.sounds = sfx
-		add_child(_opening_audio)
-		_opening_audio.start(radio)
-		# The morning (F, 2026-11-16): the city wakes up while the camera flies in. It loaded in the
-		# Day look under the title (the shadows' pipelines are warm); the night comes at the tap.
-		# F, 2026-11-20: it stays, and ends on the game clock's 11:00 (no jump to 14:00 after it).
-		tod.wake(CameraShots.OPEN_TIME)
-		print("opening: the first launch's flyover over Plac Defilad (%.0f s)" % CameraShots.OPEN_TIME)
-		moments.opening(vehicle.global_position, cam_yaw, camera_pitch,
-				PackedStringArray(["Śródmieście · Plac Defilad", "the centre of Warsaw"]))
+		# Who the player is (F, 2026-12-31), then his car close up and home to his own view; a tap ends both.
+		var film := [] if flags._flag_cinematic == "opening" else ["hero_fired"]
+		PixelScene.play(self, film, dialogue, _pause, func(skipped: bool) -> void:
+			moments.ended.connect(_on_opening_ended, CONNECT_ONE_SHOT)
+			_opening_audio = OpeningAudio.new()
+			_opening_audio.sounds = sfx
+			add_child(_opening_audio)
+			_opening_audio.start(radio)
+			moments.opening(vehicle.global_position, cam_yaw, camera_pitch, fcam.behind(), skipped or Access.calm))
 		return
 	var ahead := -vehicle.global_transform.basis.z
 	moments.fly_in(vehicle.global_position, ahead, cam_yaw, camera_pitch, _view_size)
@@ -1410,8 +1397,6 @@ func _event_take() -> void:
 func _on_opening_ended(_what: String) -> void:
 	_opening_on = false
 	print("opening: ended (%s)" % _what)
-	CameraShots.drop_opening(streamer)  # hunt B-22: a skip no longer keeps the flight's sectors wanted
-	tod.end_wake()  # a skip: the day comes in over a second
 	if _opening_audio != null:
 		_opening_audio.flight_ended()
 	if fcam.eyed() and not Access.calm:  # `land`: the swing down behind the car, then the first card over that view
@@ -1710,7 +1695,7 @@ func _build_world() -> void:
 	# Speech bubbles (anyone can talk) and everybody's lines.
 	bubbles = Bubbles.new()
 	bubbles.pt = hud.pt
-	bubbles.kmh = func() -> float: return absf(car.forward_speed) * 3.6
+	bubbles.kmh = func() -> float: return car.forward_speed * 3.6
 	# Phase 0.2 (docs/GAMEPLAY_PLAN.md): one chatter budget (chatter.gd). Quiet while the car
 	# struggles or the stuck offer is up; ambient lines wait while a card is up; a driver's shout
 	# at a bump needs a real hit (car.bumped's closing speed); the level is the setting.
@@ -1914,12 +1899,12 @@ func _build_world() -> void:
 				lounge.auto_how = "terrace" if flags.shisha_flag == "terrace" else "smoke")
 	await LoadYield.tick("shisha")
 	# Bartek's call and the stranded TESŁO cars (none with --no-traffic or --ev=0); it may start from the air.
-	ev_tow = _join(EvTow.new(), self, _ev_free) as EvTow
+	ev_tow = _join(load("res://scripts/ev_tow.gd").new(), self, _ev_free)
 	# `load`, not `preload`, for most activities (TD-55): main.gd's own preloads are all parsed before map_builder.gd's
 	# chain compiles, and those trees together are the launch's memory peak (check_load_memory.gd).
 	for flown: GDScript in [load("res://scripts/striker_lift.gd"), load("res://scripts/cow_lift.gd"), load("res://scripts/speaker_lift.gd")]: (func(a: Activity) -> void: _join(a, self, _ev_free.bind(a))).call(flown.new())  # flown from the air too
 	await LoadYield.tick("ev_tow")
-	drift = venues.join("stadium", _join(load("res://scripts/drift_event.gd").new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
+	drift = venues.join("stadium", _join(load("res://scripts/drift_event.gd").new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as Activity  # Darek's call; DEV asks in
 	chairs = venues.join("chairs", _join(load("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
 	venues.join("river", _join(load("res://scripts/river_race.gd").new(), world), "boat")  # DEV; loaded here, so the launch peak stays as it was
 	for v: Script in [load("res://scripts/vipkac_shop.gd"), load("res://scripts/vipkac_drop.gd"), load("res://scripts/closed_race.gd"), load("res://scripts/rally.gd"), load("res://scripts/wedding.gd"), load("res://scripts/bus_tour.gd"), load("res://scripts/boar_rush.gd"), load("res://scripts/toilet_run.gd"), load("res://scripts/taken_way.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go); the sightseeing bus
@@ -2577,7 +2562,7 @@ func _end_phone_bench(done: bool) -> void:
 func _build_side_jobs(data: Dictionary, world: Node3D) -> void:
 	# Install deliveries first for the addresses. Join rides first for the director's input order.
 	jobs = _install(Jobs.new(), self) as Jobs
-	target_route = TargetRoute.new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return eyes.spot(cam, p) * float(view.stretch_shrink), cam)
+	target_route = TargetRoute.new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return eyes.spot(cam, p) * float(view.stretch_shrink), cam, eyes)
 	add_child(target_route)
 	rides = _install(Rides.new(), self) as Rides
 	jobs.pickup_failed.connect(_on_quest_picked.bind({}))
@@ -2595,7 +2580,7 @@ func _build_side_jobs(data: Dictionary, world: Node3D) -> void:
 	eggs.setup(nodes, data)
 	if flags.solo_site != "":
 		eggs.visible = false  # a landmark alone (--solo): no easter-egg markers
-	zamkowy_life = PlacZamkowyLife.new()
+	zamkowy_life = load("res://scripts/plac_zamkowy_life.gd").new()
 	world.add_child(zamkowy_life)
 	zamkowy_life.setup(map)
 	zamkowy_life.use_flags(flags)  # --pigeons-at (videos)
@@ -2674,7 +2659,7 @@ func _build_storefronts(data: Dictionary, world: Node3D) -> void:
 	# none without the side jobs), under main.gd in the frame just before jobs.gd, as when jobs.gd
 	# stepped it first. The director says when it may offer itself, with the round-up's own test for
 	# everything outside the kit (jobs.gd's: nothing else on, no kebab or słoiki of its own).
-	_add(_install(RoundupJob.new(), self, jobs.get_index() if jobs != null else -1),
+	_add(_install(load("res://scripts/roundup_job.gd").new(), self, jobs.get_index() if jobs != null else -1),
 			func() -> bool: return jobs._free() and not jobs.own_busy())
 
 
@@ -3226,7 +3211,7 @@ func _build_stories(world: Node3D) -> void:
 	if ev_tow != null and not ev_tow.chargers.is_empty():
 		ev_tow.heli_available = func() -> bool: return First10.heli_available(wallet, hud.vehicle_shown)
 		stories.add({"id": "tesla", "pl": "Stanęło TESŁO", "en": "The dead TESŁO", "who": ["Bartek", "Bartek"],
-				"hello": ["", ""], "closed": ["", ""], "at": Vector2.INF, "colour": EvTow.COLOUR,
+				"hello": ["", ""], "closed": ["", ""], "at": Vector2.INF, "colour": ev_tow.COLOUR,
 				"hours": Vector2(-1.0, -1.0), "days": [],
 				"call": ev_tow.story_ring, "ready": ev_tow.story_ready, "meet": func() -> bool: return false, "busy": ev_tow.busy,
 				"idle": ev_tow.idle})
@@ -3705,7 +3690,7 @@ func _ev_free(a: Activity = null) -> bool:
 func _build_old_tram(world: Node3D) -> void:
 	if trams == null:
 		return
-	old_tram = OldTram.new()
+	old_tram = load("res://scripts/old_tram.gd").new()
 	old_tram.name = "OldTram"
 	old_tram.trams = trams
 	old_tram.sfx = sfx
@@ -3732,7 +3717,7 @@ func _build_old_tram(world: Node3D) -> void:
 func _build_campus_cart(world: Node3D) -> void:
 	if flags.solo_site != "":
 		return  # a landmark alone (--solo): no cart driving through its turntable
-	campus_cart = CampusCart.new()
+	campus_cart = load("res://scripts/campus_cart.gd").new()
 	campus_cart.name = "CampusCart"
 	campus_cart.map = map
 	campus_cart.dialogue = dialogue
@@ -4104,7 +4089,7 @@ func _build_moments(data: Dictionary, world: Node3D) -> void:
 		egg_book.probe = _egg_state
 		if flags.found_eggs != "":
 			egg_book.preset(flags.found_eggs)
-	napkin = Napkin.new()
+	napkin = load("res://scripts/napkin.gd").new()
 	napkin.name = "Napkin"
 	napkin.wallet = wallet
 	napkin.hud = hud
@@ -4113,7 +4098,7 @@ func _build_moments(data: Dictionary, world: Node3D) -> void:
 	napkin.skip_to = _story_skip_to; napkin.world_free = _world_free; napkin.dialogue = dialogue  # the cards; the city's words
 	add_child(napkin)
 	napkin.setup(places, data.get("origin", [52.234, 21.024]))
-	tape = Tape.new()
+	tape = load("res://scripts/tape.gd").new()
 	tape.name = "Tape"
 	tape.wallet = wallet
 	tape.hud = hud
@@ -4388,7 +4373,7 @@ func _start_moment() -> void:
 		if harness != null: harness._egg_place()
 	# A tape egg (E36, E37) plays its then card here too.
 	if flags.tape_flag != "" and tape != null:
-		var i := tape.index_of(flags.tape_flag)
+		var i: int = tape.index_of(flags.tape_flag)
 		if i >= 0:
 			_put_car_near(tape.spots[i]["at"], 20.0)
 			print("tape: --tape=%s, the car at %.1f, %.1f heading %.0f" % [flags.tape_flag, car.global_position.x, car.global_position.z,
@@ -5895,7 +5880,7 @@ func _process(dt: float) -> void:
 	if not fcam.switching and _street_style != eyes.street():
 		_apply_style()
 		_stats.discard_load_frame()
-	hud.set_street_zoom(eyes.on, eyes.boar_visible(), eyes.inside())
+	hud.set_street_zoom(eyes.on, eyes.boar_visible(), eyes.inside(), eyes.street())
 	_stream_frame(dt)  # loop 3c: the sectors round the camera
 	if barrier_cull != null:
 		barrier_cull.update(cam)
@@ -6985,7 +6970,7 @@ func _note_pad(event: InputEvent) -> void:
 
 func _update_camera(dt: float) -> void:
 	eyes.release(cam, sun, true)
-	var flown := moments != null and moments.playing()
+	var flown := moments != null and moments.playing() and not moments.on_street()
 	_pose_camera(dt)
 	if _camera_source in ["mission", "venue"]:
 		eyes.recheck_tunnel()
@@ -7118,6 +7103,7 @@ func _pose_camera(dt: float) -> void:
 		cam.far = _camera_far(maxf(FollowCamera.CAMERA_DISTANCE, cam.size * 1.6), size, driving, pitch)
 	if lens and (fcam.eyed() or fcam.switching):
 		_view_yaw = eyes.drive(fcam, cam, sun, car, quality, dt, map, streamer)
+		if moments != null: moments.street_frame(cam, car.get_global_transform_interpolated().origin)
 	else:
 		fcam.street_yaw = INF
 	var mode := FollowCamera.VIEW_TOP_DOWN if top_down else eyes.effective(fcam)

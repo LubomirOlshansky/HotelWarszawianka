@@ -126,6 +126,8 @@
 # map's outline (random moves, four flights past the inner corner), the rescue spots inside the
 # outline, the minimap's mesh over the corner left outside, and (2026-11-22) every job target (orders,
 # rides, EV tow, crash scenes) 80 m inside the outline; centrum.json only (CI too).
+# `laneworks` runs game/tools/check_lane_works.gd: works that take one lane of a street, and cars and a bus
+# merging past them on four real streets.
 # The edge roadworks (2026-11-02): `roadworks` runs game/tools/check_edge_roadworks.gd: every road
 # leaving the map closed by roadworks, the traffic shut there, rays through the barriers, the budget;
 # centrum.json only (CI too). `roadworks-prebuilt` runs game/tools/check_edge_prebuilt.gd: the prebuilt
@@ -208,6 +210,8 @@
 # three shapes in one surface (the ambulance), the `crash_scene` and KEBAB FM lines, spots on the real
 # lane graph (main roads, 2+ lanes, no overlaps), the real traffic queueing and going round a scene,
 # the timer (first, life, gap); centrum.json only (CI too).
+# The road works kit (2026-12-31): `workskit` runs game/tools/check_works_kit.gd: a site keeps inside its lane on
+# straight, bent and sloping kerbs, its barriers close it, it goes when cleared, the crew stops for the player (CI too).
 # The place scenes (2026-12-23): `placescenes` runs game/tools/check_place_scenes.gd: every scene's file and
 # lines, no jumps in its clips, nobody on the road or under a car, the surprise's timing; centrum.json only (CI too).
 # Road life (2026-11-23): `roadlife` runs game/tools/check_road_life.gd: the ambulance respect rules
@@ -540,6 +544,8 @@
 # footbridge over Nowogrodzka and the gallery along Oxford Tower level at the gallery's height, not pinned
 # to the ground at its ends, on columns clear of the lanes, one flight up, the three car parks surfaced;
 # the deck's height over the ground and the road needs terrain.json from the map pack).
+# `railcovers` checks the bridge covers and samples Zawiszy's terrain and drive heights at 1 m
+# intervals with the railway cutting loaded (needs terrain.json from the map pack).
 # The obelisk's semicircle north of the Palace (F, 2026-11-17): `defiladobelisk` runs
 # tools/defilad_obelisk.py --check (no mapped wall loop, service ramp, zebra or garage door left on it;
 # no map beyond centrum.json, CI too).
@@ -1658,7 +1664,7 @@ for s in $want; do
 			esac ;;
 		railcovers)
 			t0=$EPOCHREALTIME
-			python3 -I $ROOT/tools/rail_covers.py --check > $logs/railcovers.log 2>&1
+			GODOT=$GODOT python3 -I $ROOT/tools/rail_covers.py --check > $logs/railcovers.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
@@ -1786,11 +1792,13 @@ for s in $want; do
 		objecttypes)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/object_types.py --selftest > $logs/objecttypes.log 2>&1 && \
-				python3 -I $ROOT/tools/barrier_tiers.py --selftest >> $logs/objecttypes.log 2>&1
+				python3 -I $ROOT/tools/barrier_tiers.py --selftest >> $logs/objecttypes.log 2>&1 && \
+				python3 -I $ROOT/tools/fence_pass.py --selftest >> $logs/objecttypes.log 2>&1 && \
+				python3 -I $ROOT/tools/fence_pass.py --check >> $logs/objecttypes.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
-				0) row PASS "objecttypes" $secs "$(grep -E '^(object_types selftest|barrier_tiers): ' $logs/objecttypes.log | paste -sd ' ' -)" ;;
+				0) row PASS "objecttypes" $secs "$(grep -E '^(object_types selftest|barrier_tiers|fence_pass): ' $logs/objecttypes.log | paste -sd ' ' -)" ;;
 				*) row FAIL "objecttypes" $secs "$(tail -2 $logs/objecttypes.log | tr '\n' ' ') ($logs/objecttypes.log)" ;;
 			esac ;;
 		objects)
@@ -2226,6 +2234,7 @@ for s in $want; do
 		edge) check edge '^check_edge:' --script res://tools/check_edge.gd ;;
 		# The edge roadworks (2026-11-02): every road leaving the map closed, traffic stopped there, solid.
 		roadworks) check roadworks '^check_edge_roadworks:' --script res://tools/check_edge_roadworks.gd ;;
+		laneworks) check laneworks '^check_lane_works:' --script res://tools/check_lane_works.gd -- --nosave ;;
 		roadworks-prebuilt) skip_prebuilt roadworks-prebuilt || check roadworks-prebuilt '^check_edge_prebuilt:' --fixed-fps 60 --script res://tools/check_edge_prebuilt.gd ;;
 		# Loop MW-6: the egg cards and their triggers; KASETA's then cards and ghosts.
 		eggs) check eggs '^check_eggs:' --script res://tools/check_eggs.gd ;;
@@ -2268,6 +2277,7 @@ for s in $want; do
 		# Zagłębie Kebabowe (docs/design/zaglebie-kebabowe.md): the five shops, their words, places on the
 		# real lane graph, the pay twists and Szlak Szpili.
 		zaglebie) check zaglebie '^check_zaglebie:' --script res://tools/check_zaglebie.gd ;;
+		workskit) check workskit '^check_works_kit:' --script res://tools/check_works_kit.gd ;;
 		crashes) check crashes '^check_crash_scenes:' --script res://tools/check_crash_scenes.gd ;;
 		# The place scenes: their files, clips, the car through them, when a surprise may come, the pavement they take.
 		placescenes) check placescenes '^check_place_scenes:' --script res://tools/check_place_scenes.gd ;;
@@ -2446,6 +2456,17 @@ for s in $want; do
 				*) row FAIL "turngaps" $secs "$(tail -1 $logs/turngaps.log | cut -c1-200) ($logs/turngaps.log)" ;;
 			esac ;;
 		# PT-55: the collision bodies go to the cars nearest the player, and stay with them.
+		# Cars that come out of driveways (docs/design/parking-cars.md): every stored place still fits the
+		# map (after a re-bake: `python3 -I tools/parking_moves.py`), then the rules on a test street.
+		parkingmoves)
+			t0=$EPOCHREALTIME
+			if python3 -I $ROOT/tools/parking_moves.py --check > $logs/parkingmoves-map.log 2>&1; then
+				check parkingmoves '^check_parking_moves:' --script res://tools/check_parking_moves.gd
+			else
+				row FAIL parkingmoves $(printf '%.0f' $(( EPOCHREALTIME - t0 ))) "$(tail -1 $logs/parkingmoves-map.log) ($logs/parkingmoves-map.log)"
+			fi ;;
+		# The same paths swept through the prebuilt city's colliders (what the map data doesn't know).
+		parkingclear) skip_prebuilt parkingclear || check parkingclear '^parking_survey:' --script res://tools/parking_survey.gd -- --check ;;
 		trafficbodies) check trafficbodies '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
 		# PR #1555: the same check with the sector split, so its ramp, bridge and tram-deck level cases run (smoke).
 		trafficlevels) [[ -f $GAME/map/index.res ]] || { row FAIL trafficlevels 0 "no game/map/index.res: run tools/setup_map.sh"; continue }; check trafficlevels '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;

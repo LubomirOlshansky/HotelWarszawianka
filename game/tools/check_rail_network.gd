@@ -164,7 +164,7 @@ func _walk(map: MapBuilder, pts: PackedVector2Array, dk: int, ri: int) -> float:
 		var seg := cum[k + 1] - cum[k]
 		var p := pts[k].lerp(pts[k + 1], (s - cum[k]) / seg if seg > 0.0001 else 0.0)
 		ps.append(p)
-		hs.append(map.deck_height(dk, p.x, p.y))
+		hs.append(map.rail_height(dk, p.x, p.y))
 	for i in ps.size():
 		var s := i * STEP
 		var p := ps[i]
@@ -611,7 +611,7 @@ func _rail_y(map: MapBuilder, t: Trains, tr: Trains.Train, q: Vector2, y: float)
 			dk = t._deck[j]
 	if best > 2.0:
 		return NAN
-	return map.deck_height(dk, q.x, q.y)
+	return map.rail_height(dk, q.x, q.y)
 
 
 func _open_map(prebuilt: bool) -> MapBuilder:

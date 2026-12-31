@@ -1,6 +1,8 @@
 {
  "_doc": "Sites that left the code on purpose: key -> why (replaced by KEY, or removed and who decided). game/tools/check_sites.gd fails when a key in site_keys.txt is gone and not listed here.",
  "retired": {
+  "kopernika_block": "replaced by sf_powisle_kopernika_851: Oboźna 11 is built whole from photos as a street front (2026-12-31)",
+  "pf_b850": "replaced by sf_powisle_kopernika_850: the house beside Oboźna 11 is built whole in the same street set (2026-12-31)",
   "pf_b6148": "replaced by kapitulna: Miodowa 12 is built whole as three houses in the Old Town's street set (2026-12-26)",
   "pf_b1853": "replaced by senatorska_srebrny, the whole office at Miodowa and Senatorska",
   "blk_34627283": "replaced by sf_mirowska_787: Plac Mirowski 14 is built whole in the market's street set (2026-12-24)",
@@ -8,6 +10,8 @@
   "blk_34627285": "replaced by sf_mirowska_786: Plac Mirowski 10 is built whole in the market's street set (2026-12-24)",
   "blk_151852496": "replaced by zamkowy_pierzeja: the house is built whole from the 3D view and photos (Plac Zamkowy reel place, 2026-12-24)",
   "blk_151852497": "replaced by zamkowy_pierzeja: the house is built whole from the 3D view and photos (Plac Zamkowy reel place, 2026-12-24)",
+  "blk_28513096": "replaced by mikulski53: Nowy Świat 53 is built whole in the street set nswiat_north (2026-12-31)",
+  "blk_28513097": "replaced by mikulski55: Nowy Świat 55 is built whole in the street set nswiat_north (2026-12-31)",
   "blk_157249691": "replaced by kopernika_8, the block built whole with its balconies (2026-12-22)",
   "blk_238169923": "replaced by pepeo_tower: the bank tower on Grzybowska is built whole from photos (2026-12-22)",
   "blk_27568844": "replaced by nowy_swiat15 (#1594)",
@@ -249,6 +253,8 @@
   "pf_lod5162": "replaced by sf_wspolna_1574: the Wspólna set builds this house whole",
   "pf_lod5635": "replaced by sf_wspolna_1491: the Wspólna set builds this house whole",
   "pf_b1943": "replaced by moliera8, the whole stepped slab (2026-12-26)",
-  "pf_b3177": "replaced by niecala_park, the whole garden apartment house (2026-12-26)"
+  "pf_b3177": "replaced by niecala_park, the whole garden apartment house (2026-12-26)",
+  "pf_b1272": "replaced by femina_crossing: Aleja Solidarności 82A is built whole with its stone arches (2026-12-31)",
+  "pf_b1927": "replaced by femina_crossing: Aleja Solidarności 119/125 is built whole with its stone arches (2026-12-31)"
  }
 }

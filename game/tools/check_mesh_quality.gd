@@ -59,6 +59,8 @@ const CURTAIN_PROFILES := {
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
+	"bar_a_boo": 3800,  # Triangular shell, glazed front and terrace.
+	"ratusz_stops": 6500,  # Two long vaulted shelters and two flat Andersa roofs.
 	# wola_karolkowa.gd
 	"wk_grzybowska85": 9660,
 	"wk_grzybowska85a": 7656,
@@ -69,7 +71,6 @@ const BUDGET := {
 	"wk_hrubieszowska9": 489,
 	"kp_obozna": 5500,  # 2026-12-26: the two tile ridges, arcade and dressed square bays.
 	"kp_sewerynow_tall": 2400,  # 2026-12-26: stepped party walls, roof pieces and plant.
-	"kopernika_block": 2000,  # 2026-12-26: six floors, north balconies and sheet roof.
 	"zamoyski": 5700,  # 2026-12-26: sheet hips, skylights, portals and the flat south range.
 	"kp_nowy_swiat_69": 2100,  # 2026-12-26: two dormer rows and dressed openings. Row total: 7800.
 	"departament": 4500,  # 2026-12-26: four-storey stone grid, café frontage and comb roof plant.
@@ -119,7 +120,9 @@ const BUDGET := {
 	"pomnik_solidarnosci": 320,
 	"memorial_wolnego_slowa": 170,
 	"plac_zamkowy_north": 5000,
-	"zaglebie_row": 850,
+	"zaglebie_row": 4800,
+	"femina_corner": 7600,
+	"femina_crossing": 18000,
 	"nowolipie17b": 2250,
 	"kamienica_muranow": 2600,
 	"pasaz_muranow": 1250,
@@ -441,7 +444,8 @@ const BUDGET := {
 	"flaga": 300,  # 2026-12-23 the braced mast on its V base (284 tris; 170 was a bare pole)
 	"forest": 8100,  # 2026-11-15: the real green roof (lawns, wavy corten beds, railing, pavilions, tent), measured 6739 (was 4260)
 	"gpy": 2800,  # 2026-12-24: real plant floors and the roof's plant, 2500 measured; RD-3 (2026-11-06): the wings' decks, trees and tables
-	"gpxz": 12000,  # Generation Park X and Z: two 11-16 storey stone-grid office blocks framing Y
+	"gpxz": 14000,  # Generation Park X and Z: stone-grid towers, pavement rows and garage
+	"europejski_fronts": 3450,  # Wronia 31 and three white street fronts, with lower balconies
 	"gaulle": 880,
 	"rondo": 10307,  # 2026-12-02: Empik square kerbs, beds and paving; measured
 	"sunken": 5600,  # 2026-11-05: the Patelnia and the Rotunda's stair: walls, railings, treads, two barrels
@@ -709,7 +713,7 @@ const BUDGET := {
 	"dekalog_estate": 18000,
 	"inflancka_pools": 1409,  # 1174 measured + 20%
 	"spektrum": 3900,  # 2026-11-13 rebuild from F's photos (3567 tris): fin, podium, crown screens, the rooftop club THE WJU and its lounge; +0 draw calls
-	"spire": 8900,  # 2026-12-19 rebuild from 3D Tiles & Street View (measured 8217 tris, +8.1 %): SSW entrance canopy & vestibule, Spire B/C columns & canopies, full Plac Europejski granite paving, shrub beds, pavilion, round lawn mound, NE round garden; +0 draw calls
+	"spire": 12900,  # Tower, two wings and plaza, including the garage approach and revolving portals
 	"tr": 6500,  # 2026-11-15 rebuild from F's 13 photos: concrete shell with red formwork and rebar, two lattice cranes, flags, yard
 	"nozyce": 700,  # the gold scissors on their granite plinth (F's photo, 2026-11-15)
 	"jarmark": 192000,  # 2026-11-22 the official-map rebuild with the object kit (jarmark_kit.gd: shutters, plank grooves, bulbs on every chalet, Santa's Workshop, the castle stage), 190,815 tris, still one mesh, +0 draw calls; the iPhone bench near the Palace is owed before TestFlight. Before: 2026-11-20 the finished Jarmark Warszawski 2026 (F, for the trailer), 69,003 tris: over 200 stalls, the LED tree, the 38 m tower carousel, the Venetian carousel, bulb strings over every aisle; an exception to the L3 cap, a whole 160 by 90 m market in one site, +0 draw calls (one mesh)

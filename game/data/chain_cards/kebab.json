@@ -415,6 +415,38 @@
     "pavilion": false
    }
   },
+  "k_czackiego": {
+   "real": "ground floor on Czackiego",
+   "fit": {
+    "look": "red",
+    "name": "CZAR CZOSNKU",
+    "pavilion": false,
+    "at": [
+     -631.2,
+     -329.0
+    ]
+   }
+  },
+  "k_dobra": {
+   "real": "ground floor on Dobra",
+   "fit": {
+    "look": "green",
+    "name": "DOBRA, JEDEN",
+    "pavilion": false,
+    "at": [
+     -314.6,
+     -1322.8
+    ]
+   }
+  },
+  "k_kredytowa": {
+   "real": "ground floor on Kredytowa",
+   "fit": {
+    "look": "red",
+    "name": "KEBAB NA KRECHĘ",
+    "pavilion": false
+   }
+  },
   "k_marszalkowska_start": {
    "real": "the first stand, ground floor on Marszałkowska",
    "fit": {
@@ -440,6 +472,38 @@
     "look": "green",
     "name": "SENATORSKA PORCJA",
     "pavilion": false
+   }
+  },
+  "k_senatorska_26": {
+   "real": "ground floor on Senatorska",
+   "fit": {
+    "look": "craft",
+    "name": "DIETA SENATORA",
+    "pavilion": false,
+    "at": [
+     -1272.9,
+     -1025.9
+    ]
+   }
+  },
+  "k_sw_barbary": {
+   "real": "ground floor on Świętej Barbary",
+   "fit": {
+    "look": "flame",
+    "name": "OSTRA BASIA",
+    "pavilion": false
+   }
+  },
+  "k_szczygla": {
+   "real": "ground floor on Szczygla",
+   "fit": {
+    "look": "green",
+    "name": "SZCZYGIEŁ NA ZĄB",
+    "pavilion": false,
+    "at": [
+     -149.9,
+     -109.9
+    ]
    }
   },
   "k_wilcza": {

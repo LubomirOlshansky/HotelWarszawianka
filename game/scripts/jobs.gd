@@ -91,7 +91,7 @@ const FIRST_DOOR_ID := "n1272611815"
 const FIRST_DOOR_NAME := "Pawilon Muzeum"
 ## Who waits there on the guided first order: the curator of the two pixel scenes round it (F 2026-12-26).
 const FIRST_DOOR_CUSTOMER := "Borys"
-const FIRST_FILMS: Array[String] = ["first_order", "first_eaten"]
+const FIRST_FILMS: Array[String] = ["first_order", "first_hung"]
 ## The short-order preference for alternate stands.
 const FIRST_STREET := "Marszałkowska"
 const FIRST_ROAD := 300.0
@@ -806,7 +806,7 @@ func _kerb(door: Vector2, at: Vector2, half: float, offsets: Array) -> Dictionar
 				var p: Vector2 = centre + side * (half + float(off))
 				var ground: float = map.terrain_height(p.x, p.y)
 				# Free pavement: no roof, no bridge deck overhead, no lane.
-				if map.top_height(p.x, p.y, 1.8) > ground + 0.5 or JobPlaces.kerb_has_lane(graph, p):
+				if graph.works_at(p, half) or map.top_height(p.x, p.y, 1.8) > ground + 0.5 or JobPlaces.kerb_has_lane(graph, p):
 					continue
 				# Cars keep right: on the place's side they drive along `dir` if that side is the right.
 				return {"centre": centre, "side": side, "heading": dir if side == right else -dir, "edge": e, "s": s, "spot": p}
@@ -2355,9 +2355,11 @@ static func closer_spot(g: LaneGraph, e: int, s: float) -> Dictionary:
 		var length: float = g.e_len[e]
 		var lo := maxf(COME_CLEAR, COME_NEAR - gone)
 		var hi := minf(length - COME_CLEAR, COME_FAR - gone)
+		var lane := g.e_lanes[e] - 1
 		if lo <= hi and g.e_bridge[e] == 0 and g.e_tn[e] < 0 and g.e_access[e] == 0 \
-				and not g.closed_at(e, lo) and g.in_play(g.point_at(e, lo)):
-			var ring := g.point_at(e, lo, g.lane_offset(e, g.e_lanes[e] - 1) + 0.75)
+				and not g.closed_at(e, lo) and not g.lane_closed(e, lane, lo - 4.0, lo + 4.0) \
+				and g.in_play(g.point_at(e, lo)):
+			var ring := g.point_at(e, lo, g.lane_offset(e, lane) + 0.75)
 			return {"edge": e, "s": lo, "ring": ring, "ahead": gone + lo}
 		var way := g.direction(e, length)
 		var next := -1
