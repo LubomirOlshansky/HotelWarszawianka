@@ -545,7 +545,7 @@ func _run_real(args: PackedStringArray) -> void:
 		if row.has("error"):
 			_problems.append("%s · %s" % [row["id"], row["error"]])
 	if guard and _problems.is_empty():
-		_guard_real(rows, preset)
+		_guard_real(specs, rows, preset)
 		# Reverse two different draws and dispatch them on two workers. Compare by draw, including
 		# the nonzero seed that previously changed with its position in the batch.
 		var replay := _real_draws([specs[1], specs[0]], 2, trace)
@@ -570,37 +570,85 @@ func _run_real(args: PackedStringArray) -> void:
 	for problem: String in _problems:
 		print("check_race_bench: FAIL %s" % problem)
 	var result := "OK" if _problems.is_empty() else "FAIL"
-	print("check_race_bench: %s (real-car %s, %d races, graph-only, %.1f s)" % [
-			result, "guard" if guard else "bench", rows.size(), (Time.get_ticks_msec() - wall0) / 1000.0])
+	# (The CI job log shows only this line, so it carries the first reason.)
+	print("check_race_bench: %s (real-car %s, %d races, graph-only, %.1f s)%s" % [
+			result, "guard" if guard else "bench", rows.size(), (Time.get_ticks_msec() - wall0) / 1000.0,
+			"" if _problems.is_empty() else " · " + _problems[0]])
 	quit(0 if _problems.is_empty() else 1)
 
 
+## Medium's guided finishes in physics ticks, in the order of the three guided guard draws.
+const MEDIUM_TICKS: Array[int] = [2454, 3533, 2454]
+## A guided race is chaotic: 0.1 mm at the start moves its finish between 45 and 59 s, and two kinds of CPU
+## drive two different races. So what one start may do by bad luck counts only when it is there again from one
+## of these starts (m aside). A missed finish, a jump or a broken number fails at once.
+const OTHER_STARTS: Array[float] = [0.001, -0.001]
+## The game kicks a car free that queued cars have wedged for 1.5 s (car.gd `_unstick`, nothing fixed near).
+## That is its job, and it came as often with Medium as with Mid2: in 1 of 32 races with other traffic each,
+## and in 4 and 2 of 50 starts of one race (2026-12-31). One draw of the guard may need it, once.
+const MOST_KICKS := 1
+const MOST_KICKED_DRAWS := 1
+
+
 ## The guard gates physical validity and the requested bench settings.
-func _guard_real(rows: Array[Dictionary], preset: StringName) -> void:
-	for r: Dictionary in rows:
-		if r["player_dnf"] or r["rival_dnfs"] != 0 or not r["finite"] or r["player_jumps"] != 0 or r["rival_jumps"] != 0 or r["unsticks"] != 0:
-			_problems.append("%s · expected two finite finishes without a jump or unstick" % r["id"])
-		elif float(r["player_s"]) <= 0.0 or float(r["rival_s"]) <= 0.0:
-			_problems.append("%s · nonpositive crossing time" % r["id"])
-		if r["player_collision_preset"] != preset or r["traffic_collision_preset"] != preset:
-			_problems.append("%s · player and traffic must both use %s" % [r["id"], preset])
-		var boost := float(r["max_boost"])
-		var cap := float(r["opponents"][0]["catch_cap"])
-		if (r["catch"] == "off" and (boost != 1.0 or cap != 1.0)) or (r["catch"] == "on" and (boost > 1.6 or cap > 1.6)):
-			_problems.append("%s · unexpected boost %.6f" % [r["id"], boost])
-		var trace: Dictionary = r.get("trace", {})
-		if trace.get("sample_hz") != 5 or trace.get("rivals", []).size() != r["opponents"].size():
-			_problems.append("%s · expected a 5 Hz trace for each rival" % r["id"])
+func _guard_real(specs: Array[Dictionary], rows: Array[Dictionary], preset: StringName) -> void:
+	var kicked := 0
+	for k in rows.size():
+		var r := rows[k]
+		kicked += int(r["unsticks"] > 0)
+		var broken := _real_broken(r, preset)
+		if broken != "":
+			_problems.append("%s · %s" % [r["id"], broken])
+			continue
+		var luck := _real_luck(r, k, preset)
+		if luck == "":
+			continue
+		var others: Array[Dictionary] = []
+		for aside: float in OTHER_STARTS:
+			var spec := specs[k].duplicate()
+			spec["nudge"] = aside
+			others.append(spec)
+		print("real-car %s · %s: driven again from %d other starts" % [r["id"], luck, others.size()])
+		for o: Dictionary in _real_draws(others, 2, false):
+			var again: String = String(o["error"]) if o.has("error") else _real_broken(o, preset)
+			if again == "":
+				again = _real_luck(o, k, preset)
+			if again != "":
+				_problems.append("%s · %s, and from %.3f m aside: %s" % [r["id"], luck, o["nudge"], again])
+	if kicked > MOST_KICKED_DRAWS:
+		_problems.append("a rescue kick in %d of %d draws, more than %d" % [kicked, rows.size(), MOST_KICKED_DRAWS])
 	if rows[3]["phone_s"] == null:
 		_problems.append("Mike's phone event did not fire")
-	if preset == RealCarBench.Car.CollideRules.MID2:
-		# Medium's guided finishes in physics ticks, in the order of the three guard draws.
-		var medium_ticks: Array[int] = [2454, 3533, 2454]
-		for k in medium_ticks.size():
-			var player: Variant = rows[k]["player_s"]
-			if player != null and roundi(float(player) * 60.0) > medium_ticks[k] + 60:
-				_problems.append("%s · Mid2 finished more than 1 s behind Medium" % rows[k]["id"])
 	_guard_final_finish()
+
+
+## What no start may do ("" when all is well).
+func _real_broken(r: Dictionary, preset: StringName) -> String:
+	if r["player_dnf"] or r["rival_dnfs"] != 0 or not r["finite"] or r["player_jumps"] != 0 or r["rival_jumps"] != 0:
+		return "expected two finite finishes without a jump (player out %s, rivals out %d, finite %s, jumps %d and %d)" % [
+				r["player_dnf"], r["rival_dnfs"], r["finite"], r["player_jumps"], r["rival_jumps"]]
+	if float(r["player_s"]) <= 0.0 or float(r["rival_s"]) <= 0.0:
+		return "nonpositive crossing time"
+	if r["player_collision_preset"] != preset or r["traffic_collision_preset"] != preset:
+		return "player and traffic must both use %s" % preset
+	var boost := float(r["max_boost"])
+	var cap := float(r["opponents"][0]["catch_cap"])
+	if (r["catch"] == "off" and (boost != 1.0 or cap != 1.0)) or (r["catch"] == "on" and (boost > 1.6 or cap > 1.6)):
+		return "unexpected boost %.6f" % boost
+	var trace: Dictionary = r.get("trace", {})
+	if trace.get("sample_hz") != 5 or trace.get("rivals", []).size() != r["opponents"].size():
+		return "expected a 5 Hz trace for each rival"
+	return ""
+
+
+## What one unlucky start may do, but not every start ("" when it didn't).
+func _real_luck(r: Dictionary, k: int, preset: StringName) -> String:
+	if r["unsticks"] > MOST_KICKS:
+		return "%d rescue kicks" % r["unsticks"]
+	if preset == RealCarBench.Car.CollideRules.MID2 and k < MEDIUM_TICKS.size() \
+			and roundi(float(r["player_s"]) * 60.0) > MEDIUM_TICKS[k] + 60:
+		return "%.1f s, more than 1 s behind Medium" % r["player_s"]
+	return ""
 
 
 func _guard_final_finish() -> void:

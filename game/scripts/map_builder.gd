@@ -5975,9 +5975,7 @@ func _build_catenary(st) -> void:
 			continue  # the sector holding the piece's middle draws it
 		var y0 := float(w[2]) + CATENARY_H
 		var y1 := float(w[3]) + CATENARY_H
-		var wn: Vector2 = w[4] * 0.05
-		_quad(st, Vector3(p0.x - wn.x, y0, p0.y - wn.y), Vector3(p1.x - wn.x, y1, p1.y - wn.y),
-				Vector3(p1.x + wn.x, y1, p1.y + wn.y), Vector3(p0.x + wn.x, y0, p0.y + wn.y), Vector3.UP, WIRE_COL)
+		_wire(st, Vector3(p0.x, y0, p0.y), Vector3(p1.x, y1, p1.y), w[4] * 0.05)
 	for row: Array in plan["gantries"]:
 		_gantry(st, row)
 	for m: Array in plan["masts"]:
@@ -6555,6 +6553,22 @@ func _mast(st, p: Vector2, out: Vector2, d: Vector2, y: float) -> void:
 	_box_oriented(st, Vector3(p.x, y + CATENARY_H + 0.2, p.y), arm, Vector3(0.06, 0.4, 0.06), WIRE_COL)
 
 
+## A piece of contact wire from a to b, a flat strip `side` to each side: 10 to 12 cm wide, so that it shows
+## from above. Seen from a car that is a beam over the road, so each corner carries its own way to the middle as
+## UV = WIRE_UV + offset * WIRE_UV_SCALE (no other face has a UV.y near that), and the building shaders draw the
+## strip thinner the nearer it is to a street lens (`thin_wire`).
+const WIRE_UV := Vector2(-20.0, -9000.0)
+const WIRE_UV_SCALE := 100.0
+
+
+func _wire(st, a: Vector3, b: Vector3, side: Vector2) -> void:
+	var off := Vector3(side.x, 0.0, side.y)
+	var left := WIRE_UV - side * WIRE_UV_SCALE
+	var right := WIRE_UV + side * WIRE_UV_SCALE
+	_tri(st, a - off, b - off, b + off, Vector3.UP, WIRE_COL, left, left, right)
+	_tri(st, a - off, b + off, a + off, Vector3.UP, WIRE_COL, left, right, right)
+
+
 ## Tram stops and tracks (F, 2026-11-07): Warsaw's tram overhead line (sieć trakcyjna), which the
 ## tracks never had. The contact wire TRAM_WIRE_H m over every tram track; where a track crosses a
 ## TRAM_POLE_STEP grid line (so poles stand in step on both tracks of a pair, in every sector
@@ -6621,9 +6635,7 @@ func _build_tram_catenary(st) -> void:
 					continue
 				var y0 := deck_height(dk, p0.x, p0.y) + TRAM_WIRE_H
 				var y1 := deck_height(dk, p1.x, p1.y) + TRAM_WIRE_H
-				var w := n * 0.06
-				_quad(st, Vector3(p0.x - w.x, y0, p0.y - w.y), Vector3(p1.x - w.x, y1, p1.y - w.y),
-						Vector3(p1.x + w.x, y1, p1.y + w.y), Vector3(p0.x + w.x, y0, p0.y + w.y), Vector3.UP, WIRE_COL)
+				_wire(st, Vector3(p0.x, y0, p0.y), Vector3(p1.x, y1, p1.y), n * 0.06)
 			var axis := 0 if absf(d.x) >= absf(d.y) else 1
 			var u0 := a[axis]
 			var u1 := b[axis]
@@ -6757,7 +6769,8 @@ func _tram_pole_row(st, row: Array, tgrid: Dictionary, rgrid: Dictionary) -> voi
 	if a != Vector2.INF and b != Vector2.INF and a.distance_to(b) <= TRAM_SPAN_MAX:
 		_tram_pole(st, a, _tram_pole_foot(a, dk, y), wire)
 		_tram_pole(st, b, _tram_pole_foot(b, dk, y), wire)
-		_tram_arm(st, a, b, wire + 0.7, 0.05)
+		# Flat like the contact wire: a box here is a beam across the picture when the lens behind the car is at its height.
+		_wire(st, Vector3(a.x, wire + 0.7, a.y), Vector3(b.x, wire + 0.7, b.y), (b - a).normalized().orthogonal() * 0.025)
 		for r: Array in row:
 			var q: Vector2 = r[0]
 			_tram_arm(st, q, q, wire + 0.7, 0.7)
@@ -6782,16 +6795,19 @@ func _tram_pole(st, p: Vector2, foot: float, wire: float) -> void:
 	_box_oriented(st, Vector3(p.x, foot + 0.12, p.y), Basis(), Vector3(0.42, 0.24, 0.42), PORTAL_CONCRETE)
 
 
-## A horizontal arm (or span wire) from a to b at height h, `size` m thick; a == b makes a dropper
+## A horizontal arm from a to b at height h, `size` m thick; a == b makes a dropper
 ## from h down `size` m (to the wire).
 func _tram_arm(st, a: Vector2, b: Vector2, h: float, size := 0.1) -> void:
 	if a.distance_to(b) < 0.01:
-		_box_oriented(st, Vector3(a.x, h - size * 0.5, a.y), Basis(), Vector3(0.05, size, 0.05), WIRE_COL)
+		# Two crossed strips that thin with the wires they hold, or they hang in the air alone near the lens.
+		var down := Vector3(0.0, -size, 0.0)
+		for side: Vector2 in [Vector2(0.025, 0.0), Vector2(0.0, 0.025)]:
+			_wire(st, Vector3(a.x, h, a.y), Vector3(a.x, h, a.y) + down, side)
 		return
 	var dir := (b - a).normalized()
 	var c := (a + b) * 0.5
 	_box_oriented(st, Vector3(c.x, h, c.y), Basis(Vector3.UP, atan2(-dir.x, -dir.y)), Vector3(size, size, a.distance_to(b)),
-			TRAM_ARM_COL if size >= 0.08 else WIRE_COL)
+			TRAM_ARM_COL)
 
 
 ## Railway L4 (Mac photo check 2026-11-01): Most Średnicowy, the cross-city line's bridge over

@@ -24,9 +24,9 @@ extends SceneTree
 ##                   the table; --collide=soft|firm the same for another preset)
 ##
 ## The city objects plan, step 6 (docs/design/drivable-city-build.md item 2): the v2 wall matrix,
-## with the `mid` preset (collide_rules.gd): a wall met at 10, 30, 60 and 90 deg from 1 m off it at
+## with the `mid2` preset, the players' (collide_rules.gd): a wall met at 10, 30, 60 and 90 deg from 1 m off it at
 ## 30 and 60 km/h, in Classic, Point and Fixed, Cruise, Sport and Grounded (72 runs, `v2_...`), each
-## held into the wall (the gas, or the stick the way it started): no dead stop (contact_log.gd's
+## held into the wall (the gas, or the stick the way it started): no dead stop short of head-on (contact_log.gd's
 ## rule: DEAD_SHARE of the speed and DEAD_LOST m/s gone within DEAD_TIME s), no unstick, moving at
 ## the end, the speed kept 1 s after the touch, the heading and the time pinned; and head-on at
 ## 50 km/h in every scheme and profile (`v2_..._headon50`): driving again at 15 km/h or more 1 s
@@ -173,8 +173,8 @@ func _plan() -> void:
 	# A thumb that can't keep still: Classic at 50 km/h, the strip wobbling ±0.35 at 1.2 Hz.
 	_add({"name": "wiggle", "schemes": ["classic"], "v0": 50 * KMH, "dur": 8.0, "kind": "wiggle"})
 	# Step 6: the v2 wall matrix (mid, gated; --collide= another preset beside it, numbers only).
-	var presets: Array[StringName] = [CollideRules.MID]
-	if extra_preset != &"" and extra_preset != CollideRules.MID:
+	var presets: Array[StringName] = [CollideRules.MID2]
+	if extra_preset != &"" and extra_preset != CollideRules.MID2:
 		presets.append(extra_preset)
 	for preset in presets:
 		for prof: String in ["cruise", "sport", "grounded"]:
@@ -186,7 +186,7 @@ func _plan() -> void:
 			# block's south face at 40 km/h until the face ends at x = 0 (the corner pivot's case).
 			_add({"name": "v2_%s_%s_round" % [preset, prof], "schemes": point_schemes, "v0": 40 * KMH, "dur": 4.0, "kind": "wall",
 					"heading": 80.0, "aim": 10.0, "walls": [[Vector3(-20, 2, -21.5), Vector3(40, 4, 20)]], "start": Vector3(-14, 0, -9.8),
-					"collide": preset, "profile": prof, "unstick_max": 0, "v2": true, "gate": preset == CollideRules.MID,
+					"collide": preset, "profile": prof, "unstick_max": 0, "v2": true, "gate": preset == CollideRules.MID2,
 					"past_x": 1.0})
 
 
@@ -198,9 +198,9 @@ func _v2_case(name: String, preset: StringName, prof: String, v: float, ang: flo
 	var t := {"name": name, "schemes": schemes, "v0": v * KMH, "dur": 3.0, "kind": "wall", "heading": 90.0 - ang,
 			"walls": [[Vector3(0, 2, face - 0.5), Vector3(400, 4, 1)]], "start": Vector3(0, 0, face + 2.0 * sin(a) + 0.9 * cos(a) + 1.0),
 			"collide": preset, "profile": prof, "unstick_max": 0, "v2": true}
-	if preset == CollideRules.MID:
+	if preset == CollideRules.MID2:
 		t["gate"] = true
-		if name.ends_with("headon50"):
+		if ang >= 90.0:
 			t["again_kmh"] = 15.0
 	return t
 
@@ -818,7 +818,8 @@ func _m_wall() -> String:
 		if not gate:
 			ok = true
 		else:
-			ok = ok and not dead and again >= float(_test.get("again_kmh", 0.0))
+			# (Head-on it springs back, so it passes through a stop: what counts is being under way 1 s on.)
+			ok = ok and (not dead or _test.has("again_kmh")) and again >= float(_test.get("again_kmh", 0.0))
 	if _test.has("end_heading"):
 		ok = ok and absf(angle_difference(deg_to_rad(float(end["go"])), deg_to_rad(float(_test["end_heading"])))) < deg_to_rad(30.0)
 	if _test.has("past"):
