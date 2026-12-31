@@ -13919,6 +13919,13 @@ func _build_buildings(st, keep: Array, marks) -> void:
 				"service":
 					wall_style.x = -3.0 - _uv2.x
 		var run := 0.0
+		var levels := {}
+		if mh < 0.5:  # its floors count from the pavement in front of each side (_stand_lod2)
+			var feet: Array[PackedVector2Array] = []
+			for i in poly.size():
+				var side := (poly[(i + 1) % poly.size()] - poly[i]).normalized()
+				feet.append(PackedVector2Array([poly[i], poly[(i + 1) % poly.size()], Vector2(side.y, -side.x)]))
+			levels = _pavement_levels(feet)
 		for i in poly.size():
 			var a := poly[i]
 			var b := poly[(i + 1) % poly.size()]
@@ -13934,13 +13941,14 @@ func _build_buildings(st, keep: Array, marks) -> void:
 			var p2 := Vector3(b.x, ground + wall_h, b.y)
 			var p3 := Vector3(a.x, ground + wall_h, a.y)
 			var base_col := wall.darkened(0.12) if mh < 1.0 else wall
-			var u0 := Vector2(run, mh)
-			var u1 := Vector2(run + length, mh)
-			var u2 := Vector2(run + length, wall_h)
-			var u3 := Vector2(run, wall_h)
+			var level := float(levels.get(_facing(Vector2(n.x, n.z)), ground))
+			if absf(level - ground) > STAND_MAX:
+				level = ground
+			var u0 := Vector2(run, bottom - level if mh < 0.5 else mh)
+			var u2 := Vector2(run + length, ground + wall_h - level)
 			# Drawn after every building's walls are known (_emit_osm_walls): a wall in the plane
 			# of a taller part's wall leaves that stretch to it (PT-82, the flicker by Kemal's).
-			var face := OsmWall.new(a, b, n, p0.y, p2.y, base_col, wall, u0, u2, wall_style)
+			var face := OsmWall.new(a, b, n, p0.y, p2.y, base_col, wall, u0, u2, wall_style - Vector2(0.0, level - ground))
 			if not roles.is_empty():
 				face.uv2.x = FacadeKit.district_wall_style(int(roles[i]), face.uv2.x)
 			walls.append(face)
@@ -14660,6 +14668,7 @@ func _build_lod2(walls, marks) -> Array:
 	small_runs_dropped = {}
 	# R4: each kept building's triangle run, typed after the historic districts' pass.
 	var building_runs: Array[Vector3i] = []
+	var standing: Array[Vector2i] = []  # every building's run, for _stand_lod2
 	var t0 := 0
 	var ri := 0
 	while t0 < count:
@@ -14708,6 +14717,7 @@ func _build_lod2(walls, marks) -> Array:
 			else:
 				pos = _shared_lod2_run(marks, pos, nrm, t0, t1, Rect2(lo, hi - lo), dropped)
 				building_runs.append(Vector3i(t0, t1, 0))
+		standing.append(Vector2i(t0, t1))
 		t0 = t1
 	var facades := _tenement_facades(pos, nrm, col, uv2, dropped)
 	col = facades[0]
@@ -14718,6 +14728,9 @@ func _build_lod2(walls, marks) -> Array:
 	var dress: Dictionary = facades[2]
 	if not walls.none:
 		_roof_dress(pos, nrm, col, uv, uv2, building_runs, dress, repainted[2])
+		var stood := _stand_lod2(pos, nrm, uv, uv2, dropped, standing)
+		uv = stood[0]
+		uv2 = stood[1]
 	# Split into tiles by triangle, like the other city meshes (not on the roof pass).
 	var tiles := {}
 	for t in range(0, count if not walls.none else 0, 3):
@@ -14798,6 +14811,86 @@ func _build_lod2(walls, marks) -> Array:
 		if list[i].has("keep") or _small_hit.has(i):
 			keep.append(i)
 	return keep
+
+
+## A house's drawn floors stand on the pavement in front of its wall (F, 2026-12-31, Hoża: "the ground floor
+## is sunk into the ground"). The shader draws doors and shops up from UV.y = 0, and that line was the
+## building's lowest corner, its foot sunk 0.7 m more (tools/bake_gugik.py), so every ground floor lay 0.7 m
+## under the pavement and the uphill ones up to 2 m. Now UV.y counts from the pavement: one level for all of a
+## building's walls that face one way (`_pavement_levels`), so floors stay level along a front.
+## [uv, uv2]; the walls themselves don't move.
+func _stand_lod2(pos: PackedVector3Array, nrm: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array,
+		dropped: PackedByteArray, runs: Array[Vector2i]) -> Array:
+	for run in runs:
+		var feet: Array[PackedVector2Array] = []
+		var line := INF  # the height the bake counted from
+		var left := 0.0  # the run's lowest UV.x: a wall under its line with UV.x < 0 would read as a roof
+		for t in range(run.x, run.y, 3):
+			if dropped[t / 3] or uv[t].x < 0.0 and uv[t].y < -0.5 or absf(nrm[t].y) > 0.2:
+				continue
+			left = minf(left, minf(uv[t].x, minf(uv[t + 1].x, uv[t + 2].x)))
+			var low := [t, t + 1, t + 2]
+			low.sort_custom(func(a: int, b: int) -> bool: return pos[a].y < pos[b].y)
+			if uv[low[2]].y > 0.5:
+				line = minf(line, pos[low[2]].y - uv[low[2]].y)
+			if uv[low[1]].y < FOOT_REACH:
+				feet.append(PackedVector2Array([Vector2(pos[low[0]].x, pos[low[0]].z), Vector2(pos[low[1]].x, pos[low[1]].z),
+						Vector2(nrm[t].x, nrm[t].z)]))
+		if line == INF:
+			continue
+		var levels := _pavement_levels(feet)
+		for t in range(run.x, run.y, 3):
+			if dropped[t / 3] or uv[t].x < 0.0 and uv[t].y < -0.5 or absf(nrm[t].y) > 0.2:
+				continue
+			var level := float(levels.get(_facing(Vector2(nrm[t].x, nrm[t].z)), line))
+			if absf(level - line) > STAND_MAX:
+				level = line  # a construction pit, a building over a cutting: the bake's own line
+			for k in range(t, t + 3):
+				uv[k] = Vector2(uv[k].x - floorf(left), pos[k].y - level)
+				uv2[k].y += line - level
+	return [uv, uv2]
+
+
+const FOOT_REACH := 3.5   # m: a wall that starts this low stands on the ground (UV.y of its foot)
+const STAND_MAX := 5.0    # m between a building's lowest corner and its pavement
+const FACINGS := 24
+
+
+## Which of FACINGS directions a wall faces.
+static func _facing(n: Vector2) -> int:
+	return posmod(roundi(n.angle() / TAU * FACINGS), FACINGS)
+
+
+## The pavement level each side of a building stands on: {_facing: y} from its walls' feet [a, b, normal]
+## (map x/z). 85 % of a side's length lies at that level or under it: a door there is never deep in the
+## ground, and where the street falls away under it the plinth shows.
+func _pavement_levels(feet: Array[PackedVector2Array]) -> Dictionary:
+	var sides := {}
+	for foot in feet:
+		var length := foot[0].distance_to(foot[1])
+		if length < 0.3:
+			continue
+		var side := _facing(foot[2])
+		if not sides.has(side):
+			sides[side] = []
+		var steps := maxi(1, ceili(length / 4.0))
+		for i in steps:
+			var p := foot[0].lerp(foot[1], (i + 0.5) / steps) + foot[2] * 1.2
+			(sides[side] as Array).append(Vector2(terrain_height(p.x, p.y), length / steps))
+	var out := {}
+	for side: int in sides:
+		var samples: Array = sides[side]
+		samples.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+		var total := 0.0
+		for q: Vector2 in samples:
+			total += q.y
+		var sum := 0.0
+		for q: Vector2 in samples:
+			sum += q.y
+			if sum >= total * 0.85:
+				out[side] = q.x
+				break
+	return out
 
 
 ## Small researched uses that LoD2 covers with a plain box but that small_buildings.gd draws as
