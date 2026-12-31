@@ -27,6 +27,8 @@ var _lows := PackedFloat32Array()
 
 var _rows := {}  # ROWS by the tree's centimetre: the reach the built city leaves it
 var _gone := {}  # trees that stand in a lamp or in another tree
+var _twins := {}
+var _poles := {}  # street lamps by the metre
 var _made := false
 
 
@@ -40,12 +42,17 @@ static func _key(x: float, z: float) -> Vector2i:
 
 
 ## The outlines of `buildings` and of the LoD2 houses, once for each list.
-func use(buildings: Array, lod2: Array, lamps: Array, trees: Array) -> void:
+func use(buildings: Array, lod2: Array, lamps: Array, more_lamps: PackedFloat32Array, trees: Array) -> void:
 	if _made and is_same(buildings, _of):
 		return
 	_made = true
 	_of = buildings
-	_crowd(lamps, trees)
+	_poles = {}
+	for i in range(0, lamps.size() - 1, 2):
+		_pole(float(lamps[i]), float(lamps[i + 1]))
+	for i in range(0, more_lamps.size() - 2, 3):  # map_builder.gd _extra_lamps: x, z, yaw
+		_pole(more_lamps[i], more_lamps[i + 1])
+	_crowd(trees)
 	_grid = {}
 	_polys.clear()
 	_tops.clear()
@@ -60,14 +67,19 @@ func use(buildings: Array, lod2: Array, lamps: Array, trees: Array) -> void:
 
 ## The trees that stand in a lamp's pole or in a taller tree (the scan split some crowns in two, and
 ## some rows were placed on a scanned tree). `trees` are trees3d rows of six, x, z and height first.
-func _crowd(lamps: Array, trees: Array) -> void:
+func _crowd(trees: Array) -> void:
 	_gone = {}
+	_twins = {}
+	var first := {}
 	var near := {}
 	for i in range(0, trees.size() - 5, 6):
 		near.get_or_add(Vector2i(roundi(float(trees[i])), roundi(float(trees[i + 1]))), []).append(i)
-	for i in range(0, lamps.size() - 1, 2):
-		for j: int in _around(near, float(lamps[i]), float(lamps[i + 1]), trees):
-			_gone[_key(trees[j], trees[j + 1])] = true
+		var key := _key(trees[i], trees[i + 1])
+		if first.has(key):
+			_twins[i] = true  # the same row twice
+		first[key] = true
+		if _in_pole(Vector2(trees[i], trees[i + 1])):
+			_gone[key] = true
 	for i in range(0, trees.size() - 5, 6):
 		var mine := Vector3(trees[i + 2], trees[i], trees[i + 1])
 		if _gone.has(_key(mine.y, mine.z)):
@@ -76,6 +88,25 @@ func _crowd(lamps: Array, trees: Array) -> void:
 			var other := Vector3(trees[j + 2], trees[j], trees[j + 1])
 			if other < mine:
 				_gone[_key(other.y, other.z)] = true
+
+
+func _pole(x: float, z: float) -> void:
+	_poles.get_or_add(Vector2i(roundi(x), roundi(z)), PackedVector2Array())
+	_poles[Vector2i(roundi(x), roundi(z))].append(Vector2(x, z))
+
+
+func _in_pole(at: Vector2) -> bool:
+	for a in [-1, 0, 1]:
+		for b in [-1, 0, 1]:
+			for p: Vector2 in _poles.get(Vector2i(roundi(at.x) + a, roundi(at.y) + b), PackedVector2Array()):
+				if p.distance_to(at) < POLE:
+					return true
+	return false
+
+
+## A tree the data lists twice: only its first row grows. `i` is the row's place in `trees`.
+func twin(i: int) -> bool:
+	return _twins.has(i)
 
 
 func _around(near: Dictionary, x: float, z: float, trees: Array) -> Array[int]:
@@ -167,7 +198,7 @@ func fit(foot: Vector2, base: float, top: float, reach: float, lean: Vector2) ->
 			break
 		at += push
 	at = foot + (at - foot).limit_length(STEP)
-	if float(wall(at, 0.0, 2.5)[0]) < TRUNK - 0.1:
+	if float(wall(at, 0.0, 2.5)[0]) < TRUNK - 0.1 or (at != foot and _in_pole(at)):
 		return []
 	var clear: float = wall(at + lean, base, top)[0]
 	var left := maxf(clear - BALCONY, minf(clear - GAP, KEEP))

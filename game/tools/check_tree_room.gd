@@ -1,5 +1,5 @@
 extends SceneTree
-## No tree stands in a house (F 2026-12-31: "а чом дерево в стіні"): in the built city no crown reaches more than
+## No tree stands in a house, a lamp or a mast (F 2026-12-31: "а чом дерево в стіні"): in the built city no crown reaches more than
 ## SLACK into a solid wall and no trunk stands in one. `map_builder.gd` `_real_crown` says what is
 ## drawn (tree_room.gd narrows and moves it by the houses' outlines); rays against the sectors'
 ## own colliders say what is there, landmark models included.
@@ -12,6 +12,8 @@ const TreeRoom := preload("res://scripts/tree_room.gd")
 const Streamer := preload("res://scripts/sector_streamer.gd")
 const SLACK := 0.35
 const RAYS := 16
+const RoadPosts := preload("res://scripts/road_posts.gd")
+const POLE_NEAR := TreeRoom.POLE - 0.05
 ## The solid classes a crown must keep out of. A house with no room beside it loses the tree; by a
 ## free-standing wall the narrowest crown may lean over the top.
 const HOUSES := ["lod2", "building", "small_building", "landmark"]
@@ -35,8 +37,10 @@ func _run() -> void:
 	var plain := ShaderMaterial.new()
 	map.setup_streamed(JSON.parse_string(FileAccess.get_file_as_string(Streamer.INDEX_JSON)), plain, plain)
 	root.add_child(map)
+	map._load_lights()  # its lamps are poles too
 	var trees := 0
 	var fitted := 0
+	var in_pole := 0
 	var rows: Array = []
 	for file in DirAccess.get_files_at(Map.SECTOR_DIR):
 		var key := file.trim_suffix(".json")
@@ -55,6 +59,7 @@ func _run() -> void:
 		map._lod2_footprints = map.data.get("lod2_footprints", [])
 		var part := key.split("_")
 		var own := Rect2(Vector2(int(part[0]), int(part[1])) * Map.SECTOR, Vector2.ONE * Map.SECTOR)
+		var poles := _poles(built)
 		var real: Array = map.data.get("trees3d", [])
 		for i in range(0, real.size() - 5, 6):
 			if not own.has_point(Vector2(real[i], real[i + 1])):
@@ -63,6 +68,11 @@ func _run() -> void:
 			if one.is_empty():
 				continue
 			trees += 1
+			if poles.any(func(p: Vector2) -> bool: return p.distance_to(Vector2(one[0], one[1])) < POLE_NEAR):
+				in_pole += 1
+				rows.append([snappedf(real[i], 0.01), snappedf(real[i + 1], 0.01), 0.0])
+				problems.append("tree at %.1f, %.1f stands in a lamp or a mast" % [one[0], one[1]])
+				continue
 			if absf(float(one[5]) - _raw(map, i)) > 0.02 or absf(float(one[0]) - float(real[i])) > 0.02 or absf(float(one[1]) - float(real[i + 1])) > 0.02:
 				fitted += 1
 			var room := _room(map, one)
@@ -75,7 +85,7 @@ func _run() -> void:
 				rows.append([snappedf(real[i], 0.01), snappedf(real[i + 1], 0.01), snappedf(fits, 0.1)])
 				problems.append("tree at %.1f, %.1f: its crown of %.1f m has %.1f m to a %s" % [one[0], one[1], reach, room[0], room[1]])
 		built.free()
-	print("check_tree_room: %d trees, %d of them fitted to a wall, %d in a wall" % [trees, fitted, rows.size()])
+	print("check_tree_room: %d trees, %d of them fitted to a wall, %d in a wall, %d in a pole" % [trees, fitted, rows.size() - in_pole, in_pole])
 	if "--write" in args:
 		_write(rows)
 		problems = _rule()
@@ -85,6 +95,16 @@ func _run() -> void:
 	if problems.is_empty():
 		print("check_tree_room: OK")
 	quit(0 if problems.is_empty() else 1)
+
+
+## The built sector's lamps and masts (road_posts.gd's rows), whichever builder put them there.
+func _poles(built: Node3D) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var rows: PackedFloat32Array = (built.get_meta(RoadPosts.META, {}) as Dictionary).get("rows", PackedFloat32Array())
+	for r in range(0, rows.size() - RoadPosts.STRIDE + 1, RoadPosts.STRIDE):
+		if int(rows[r + 5]) in [RoadPosts.FALL_METAL, RoadPosts.HOLD_MAST]:
+			out.append(Vector2(rows[r], rows[r + 2]))
+	return out
 
 
 ## [metres from the crown's middle to the nearest solid wall within its reach, that wall's class].
@@ -121,11 +141,14 @@ func _look(from: Vector3, reach: float, give: float, best: Array) -> void:
 func _rule() -> PackedStringArray:
 	var bad := PackedStringArray()
 	var room := TreeRoom.new()
-	room.use([{"p": [0, 0, 10, 0, 10, 10, 0, 10], "h": 12.0, "mh": 0.0}], [], [30.0, 5.0],
-			[30.5, 5.0, 8.0, 2.0, 3.0, 0, 50.0, 5.0, 8.0, 2.0, 3.0, 0, 50.6, 5.0, 12.0, 3.0, 4.0, 0])
-	for row: Array in [[30.5, true], [50.0, true], [50.6, false]]:
+	room.use([{"p": [0, 0, 10, 0, 10, 10, 0, 10], "h": 12.0, "mh": 0.0}], [], [30.0, 5.0], PackedFloat32Array([40.0, 5.0, 0.0]),
+			[30.5, 5.0, 8.0, 2.0, 3.0, 0, 40.6, 5.0, 8.0, 2.0, 3.0, 0, 50.0, 5.0, 8.0, 2.0, 3.0, 0, 50.6, 5.0, 12.0, 3.0, 4.0, 0,
+			50.6, 5.0, 12.0, 3.0, 4.0, 0])
+	for row: Array in [[30.5, true], [40.6, true], [50.0, true], [50.6, false]]:
 		if room.fit(Vector2(row[0], 5), 3, 8, 2, Vector2.ZERO).is_empty() != row[1]:
 			bad.append("the tree at x %.1f by a lamp or a taller tree is wrong" % row[0])
+	if room.twin(18) or not room.twin(24):
+		bad.append("a tree listed twice doesn't grow once")
 	var far := room.fit(Vector2(20, 5), 4, 10, 3, Vector2.ZERO)
 	if far != [20.0, 5.0, 10.0, 3.0]:
 		bad.append("a tree in the open changed: %s" % [far])
