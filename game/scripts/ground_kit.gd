@@ -6,6 +6,7 @@ const GF_TRADES := ["piekarnia", "kwiaty", "ksiazki", "kawa", "bar_mleczny", "pi
 const GF_CANVAS := ["#993e32", "#276055", "#bc8030", "#395579", "#873849"]
 const GF_GLASS := Color("#466471")
 const GF_BRASS := Color("#d4a75f")
+const GF_GRANITE := Color("#3f3833")
 
 
 ## These are the three independent rhythms. Keep the remaining families explicit for the next pass.
@@ -65,8 +66,6 @@ func _gf_choose(unit: Dictionary, family: String, s: int, prev: Dictionary, arca
 		style = (style + 1) % styles.size()
 	unit.get_or_add("sign", styles[style])
 	var ink := Color(paints[p][1])
-	if family == "mdm" and unit.sign == "letters" and ink.get_luminance() > 0.5:
-		ink = Color("#49382b")
 	unit.get_or_add("ink", "#" + ink.to_html(false))
 	var cloth := ""
 	if family != "pawilon" and not arcade and (s >> 16) % (2 if family == "kamienica" else 5) == 0:
@@ -447,11 +446,13 @@ func _gf_signs(row: GroundRow, l: float, r: float, g: float, unit: Dictionary, m
 		_gf_lip(l, r, f, f + 0.16, row.sign_top, row.sign_top + 0.09, paint.lightened(0.16))
 	elif not row.strip:
 		_kquad(l, r, row.head, row.sign_top + 0.08, f + 0.03, row.trim)
-		_kquad(l + 0.09, r - 0.09, start, row.sign_top, f + 0.06, row.stone.darkened(0.18))
+		# Light letters get a dark granite panel: cream on limestone can't be read from the car.
+		_kquad(l + 0.09, r - 0.09, start, row.sign_top, f + 0.06, GF_GRANITE if ink.get_luminance() > 0.3 else row.stone.lightened(0.12))
 		kit_face(f + 0.06)
 	kit_shop_sign(l, r, start, row.sign_top, unit.name, unit.sign, paint, ink, lit)
 	kit_face(f)
-	if unit.awning != "" and row.head - g >= 3.1 and not (row.strip and row.slab):
+	var shaded: bool = unit.awning != "" and row.head - g >= 3.1 and not (row.strip and row.slab)
+	if shaded:
 		_gf_awning(l, r, row.head, Color(unit.awning))
 	if unit.blade != "":
 		var half := 1.1 if unit.blade == "board" else 0.5
@@ -459,6 +460,8 @@ func _gf_signs(row: GroundRow, l: float, r: float, g: float, unit: Dictionary, m
 		# Mount on the lintel instead if the pavement leaves no space below the capital.
 		if not row.old and not row.strip and absf(row.head - y) < 0.62:
 			y = minf(row.top - half, row.head + 0.12)
+		if shaded:
+			y = minf(row.top - half, row.head + 0.42)  # over the awning, which hides anything lower from the car
 		if y - half >= g + 2.65:
 			if not row.old and not row.strip and y < row.head - 0.62:
 				kit_face(f + 0.18)
@@ -510,8 +513,6 @@ func _gf_shop(row: GroundRow, l: float, r: float, g: float, h: float, unit: Dict
 			_kquad(x - 0.075, x + 0.075, row.foot, h, v + 0.095, frame.lightened(0.08))
 			_kquad(x - 0.075, x + 0.075, h - 0.18, h, v + 0.13, frame.lightened(0.27))
 	_gf_signs(row, l, r, g, unit, mode)
-	if mode != M_PAVILION + 0.96875:
-		kit_paving_spill(l, r, row.face + 0.26, row.face + 1.85, Color("#edc583"))
 	return {"sill": sill, "clear_head": rail}
 
 
@@ -827,8 +828,6 @@ func _gf_display(row: GroundRow, l: float, r: float, y: float, h: float, unit: D
 			_kquad(l + 0.08, r - 0.08, y + 0.25, h - 0.08, v, Color(unit.poster))
 		elif transom and not unit.has("band") and not unit.has("neon"):
 			_kquad(l, r, rail, h, v, GF_GLASS, mode)
-		if mode != GF_DARK:
-			kit_paving_spill(l, r, row.face + 0.22, row.face + 1.57, Color("#edc583"))
 	for x: float in [l, r - 0.075]:
 		_kquad(x, x + 0.075, y, h, v + 0.06, paint)
 	_kquad(l + 0.075, r - 0.075, h - 0.07, h, v + 0.06, paint)

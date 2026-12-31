@@ -1020,9 +1020,10 @@ func kit_shop_blade(u: float, y: float, kind: String, word: String, paint: Color
 			hook = Vector2(-0.13, 0.33)
 			_shop_blade_shape(u, at, _shop_ring(10, Vector2.ONE * 0.39, Vector2.ZERO, PI / 10.0), SHOP_GOLD, [0, 1, 3, 5, 7, 9])
 			_shop_blade_shape(u, at, PackedVector2Array([
-				Vector2(-0.15, -0.17), Vector2(0.16, -0.17), Vector2(0.16, -0.10), Vector2(0.055, -0.10),
-				Vector2(0.055, 0.196), Vector2(-0.005, 0.196), Vector2(-0.15, 0.09), Vector2(-0.15, 0.005),
-				Vector2(-0.041, 0.075), Vector2(-0.041, -0.10), Vector2(-0.15, -0.10)
+				# A numeral with serifs reads the same from both sides of the coin.
+				Vector2(-0.15, -0.19), Vector2(0.15, -0.19), Vector2(0.15, -0.115), Vector2(0.05, -0.115),
+				Vector2(0.05, 0.115), Vector2(0.15, 0.115), Vector2(0.15, 0.19), Vector2(-0.15, 0.19),
+				Vector2(-0.15, 0.115), Vector2(-0.05, 0.115), Vector2(-0.05, -0.115), Vector2(-0.15, -0.115)
 			]), SHOP_BLACK, [], 0.069)
 		"lamp":
 			hook = Vector2(-0.105, 0.34)
