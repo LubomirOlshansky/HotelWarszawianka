@@ -67,6 +67,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0052](decisions/0052-android-backs-up-the-save-only.md) | Android backs up the save and the settings, by an include list | platform | 2026-12-22 | proposed (lands with #1859) |
 | [ADR-0053](decisions/0053-culling-tiles.md) | The city is cut into 128 m tiles and 256 m batches, and its meshes share their corners | performance | 2026-12-22 | accepted |
 | [ADR-0054](decisions/0054-no-script-rings.md) | Scripts never hold each other's parse trees | performance | 2026-12-27 | proposed (lands with #2228) |
+| [ADR-0055](decisions/0055-periodic-tick-turns.md) | Deferrable periodic work takes turns by process frame | performance | 2026-12-31 | accepted |
 
 ## In force (short rows, 2026-11-11 to 2026-11-26)
 
