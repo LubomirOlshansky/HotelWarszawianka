@@ -3,6 +3,7 @@ extends SceneTree
 ## the MultiMesh boundary because the headless renderer need not retain instance transforms.
 
 const Weather := preload("res://scripts/weather.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const WheelSpray := preload("res://scripts/wheel_spray.gd")
 const Car := preload("res://scripts/car.gd")
 const Traffic := preload("res://scripts/traffic.gd")
@@ -19,7 +20,7 @@ class TestCar extends Car:
 		pass
 
 
-class TestMap extends Node3D:
+class TestMap extends Fakes.FlatMap:
 	var city_maps := CityMaps.new()
 	var tunnel := false
 	var median := 0.0
@@ -29,9 +30,6 @@ class TestMap extends Node3D:
 
 	func raise_at(_x: float, _z: float) -> float:
 		return median
-
-	func terrain_height(_x: float, _z: float) -> float:
-		return 0.0
 
 
 class Night extends Node:
