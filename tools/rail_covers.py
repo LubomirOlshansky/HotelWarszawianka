@@ -53,7 +53,7 @@ sys.path.insert(0, TOOLS)
 import signal_bindings  # noqa: E402
 
 KEY = "rail_covers"
-VERSION = 10
+VERSION = 11
 
 # One entry a place. "at" is a map point on the deck: the place's deck group (`decks.pieces[].g`, `dk` on
 # the things on it) is the one with a piece within AT_NEAR of it. Not the group's number: a bake with more
@@ -234,8 +234,12 @@ def _slab_landings(out, c, pieces):
     fills = out["fills"] = [f for f in out["fills"] if f.get("rc") != site]
     fills.append({"p": axis, "h": [level, level], "l": 0, "r": 0, "k": "path",
                   "plate": flat, "blend": c["blend"], "rc": site})
+    # v9 tied the slab in with aprons of its own; the plate's blend does that now. A map baked under v9
+    # still holds them, a fresh bake never makes them, so they go here and both maps come out the same.
+    aprons = out.get("aprons", [])
+    out["aprons"] = [a for a in aprons if a.get("rc") != site]
 
-    return {"fills": 1, "walls_removed": len(walls) - len(out["walls"])}
+    return {"fills": 1, "aprons_removed": len(aprons) - len(out["aprons"]), "walls_removed": len(walls) - len(out["walls"])}
 
 
 def _level(out, c, pieces):
@@ -375,6 +379,7 @@ def apply(out, map_dir=None, force=False):
             info = dict(prev) if prev and all(p.get("st") == 1 for p in pieces) else _slab(out, c, pieces)
             for key, count in _slab_landings(out, c, pieces).items():
                 info[key] = count or info.get(key, 0)
+            info.pop("aprons", None)  # v9's count of the aprons that are gone
         elif c["kind"] == "level":
             info = _level(out, c, pieces)
         else:
@@ -404,6 +409,8 @@ def check(out, map_dir=None):
                 bad.append("%s: the deck at %s is not one slab" % (c["id"], c["at"]))
             elif map_dir:
                 bad.extend(_check_slab(out, c, pieces, map_dir))
+            if any(a.get("rc") == c["id"] for a in out.get("aprons", [])):
+                bad.append("%s: v9's own aprons still lie round the slab" % c["id"])
         if c["kind"] == "level":
             low = min((min(p["h"]) for p in pieces), default=None)
             if low is None or low - c["floor"] < c["min_air"]:
