@@ -13,6 +13,7 @@ const DOOR := Vector3(-3.63, 2.63, Z + 0.2)
 const TOOLS := Vector3(0.15, 2.42, Z + 0.25)
 const PAINT := Vector3(3.25, 2.55, Z + 0.6)
 const STAND := Vector3(6.1, 2.65, -3.4)
+const RIGHT := 9.6
 const PAD_Y := 0.045
 const PAD_IN := 2.55
 const PAD_OUT := 2.8
@@ -180,7 +181,7 @@ static func _walls(b: Batch, rng: RandomNumberGenerator) -> void:
 	# back wall, with the door opening x -5.6..-1.7, y 0..3.1
 	for y in 14:
 		var x := -1.6 - (0.0 if y % 2 else 0.3)
-		while x < 10.0:
+		while x < RIGHT:
 			var v := rng.randf_range(-0.02, 0.02)
 			var c := (low if y < 4 else plaster)
 			c = Color(c.r + v, c.g + v, c.b + v)
@@ -195,6 +196,7 @@ static func _walls(b: Batch, rng: RandomNumberGenerator) -> void:
 	b.box(Vector3(4.3, 2.4, Z - 0.12), Vector3(11.9, 4.9, 0.08), Color("#2a2730"))
 	b.box(Vector3(-3.65, 4.0, Z - 0.12), Vector3(4.8, 1.75, 0.08), Color("#2a2730"))
 	b.box(Vector3(-6.86, 2.4, 0), Vector3(0.08, 4.9, 11), Color("#2a2730"))
+	b.box(Vector3(RIGHT + 0.2, 2.4, 0), Vector3(0.08, 4.9, 11), Color("#2a2730"))
 	# door frame and hazard posts, half-raised roller door
 	for x: float in [-5.58, -1.68]:
 		for y in 10:
@@ -203,7 +205,7 @@ static func _walls(b: Batch, rng: RandomNumberGenerator) -> void:
 	for i in 3:
 		b.box(Vector3(-3.63, 3.0 - i * 0.15, Z + 0.06), Vector3(3.76, 0.135, 0.07), Color("#9da2ab") if i % 2 else Color("#8a8f99"))
 		b.box(Vector3(-3.63, 2.56, Z + 0.06), Vector3(3.76, 0.08, 0.1), Color("#d8432f"))
-	# left wall
+	# side walls
 	for y in 14:
 		for z in 10:
 			var v := rng.randf_range(-0.02, 0.02)
@@ -211,6 +213,8 @@ static func _walls(b: Batch, rng: RandomNumberGenerator) -> void:
 			c = Color(c.r + v, c.g + v, c.b + v)
 			var p := Vector3(-6.595, y * 0.32, Z + z)
 			b.quad(p + Vector3.BACK * 0.99, p + Vector3(0, 0.315, 0.99), p + Vector3.UP * 0.315, p, c)
+			p.x = RIGHT
+			b.quad(p, p + Vector3.UP * 0.315, p + Vector3(0, 0.315, 0.99), p + Vector3.BACK * 0.99, c)
 	# ceiling beams + duct
 	for x: float in [-4.5, -0.5, 3.5, 7.5]:
 		b.box(Vector3(x, 4.45, 0), Vector3(0.2, 0.3, 9), Color("#3a3842"))

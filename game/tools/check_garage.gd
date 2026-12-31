@@ -774,6 +774,19 @@ func _check_room() -> void:
 		_expect("retry commits %s once" % id, actions.count(id), 1)
 	g.close_card()
 	_expect("closed room stops rendering", card.stage._vp.render_target_update_mode, SubViewport.UPDATE_DISABLED)
+	var nodes := 0
+	for i in 6:
+		g.open_card()
+		card.show_tab("style")
+		await process_frame
+		g.close_card()
+		g.open_card(GarageCard.HUB, "mine")
+		await process_frame
+		g.close_card()
+		await process_frame
+		if i == 1:
+			nodes = card.find_children("*", "", true, false).size()
+	_expect("opening again adds no nodes", card.find_children("*", "", true, false).size(), nodes)
 
 	g.open_my_car()
 	_expect("mine opens on the same room with owned sections only", [card.tab, card._signs["tune"].visible, card._purse.visible],

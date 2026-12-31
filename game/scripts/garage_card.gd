@@ -312,6 +312,7 @@ func _selected() -> String:
 
 
 func open(start_tab := HUB, mode := "garage") -> void:
+	var began := Time.get_ticks_usec()
 	if not _built:
 		_build()
 	_hosted = mode != "mine"
@@ -321,6 +322,8 @@ func open(start_tab := HUB, mode := "garage") -> void:
 	_last_action = 0
 	visible = true
 	show_tab(start_tab)
+	if garage.log_on:
+		stage.log_from(began)
 	_place.call_deferred()
 
 

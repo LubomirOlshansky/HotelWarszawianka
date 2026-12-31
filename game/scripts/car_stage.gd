@@ -13,7 +13,13 @@ const START_YAW := PI + 0.85
 const WALL_TOP := Vector3(0.0, 5.1, Room.Z)
 const DRAG_TURN := 0.012
 
+## --garage-log: how long the opening and each LOG_FRAMES frames on the screen took.
+const LOG_FRAMES := 300
+
 var mode := "garage"
+var _log_last := 0
+var _log_first := true
+var _log_ms := PackedFloat32Array()
 var _cam: Camera3D
 var _vp: SubViewport
 var _world: Node3D
@@ -59,6 +65,33 @@ func _ready() -> void:
 
 func _process(_dt: float) -> void:
 	_update_mode()
+	if _log_last > 0:
+		_log_frame()
+
+
+## Log from `began` (µs), the moment the screen was asked for.
+func log_from(began: int) -> void:
+	_log_last = began
+	_log_first = true
+	_log_ms.clear()
+
+
+func _log_frame() -> void:
+	var now := Time.get_ticks_usec()
+	_log_ms.append((now - _log_last) * 0.001)
+	_log_last = now
+	if _log_first and _log_ms.size() == 5:
+		_log_first = false
+		print("garage stage: opened, first frames %s ms" % ", ".join(Array(_log_ms).map(func(ms: float) -> String: return "%.1f" % ms)))
+		_log_ms.clear()
+	elif _log_ms.size() == LOG_FRAMES:
+		var sorted := _log_ms.duplicate()
+		sorted.sort()
+		print("garage stage: %d frames, p50 %.1f p95 %.1f max %.1f ms, %d draws" % [LOG_FRAMES, sorted[LOG_FRAMES / 2],
+				sorted[LOG_FRAMES * 95 / 100], sorted[-1],
+				RenderingServer.viewport_get_render_info(_vp.get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,
+				RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)])
+		_log_ms.clear()
 
 
 func _update_mode() -> void:
@@ -68,6 +101,7 @@ func _update_mode() -> void:
 		_vp.render_target_update_mode = update
 	set_process(is_visible_in_tree())
 	if not on:
+		_log_last = 0
 		_mouse_drag = false
 		_touch = -1
 
