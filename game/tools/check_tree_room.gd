@@ -121,7 +121,11 @@ func _look(from: Vector3, reach: float, give: float, best: Array) -> void:
 func _rule() -> PackedStringArray:
 	var bad := PackedStringArray()
 	var room := TreeRoom.new()
-	room.use([{"p": [0, 0, 10, 0, 10, 10, 0, 10], "h": 12.0, "mh": 0.0}], [])
+	room.use([{"p": [0, 0, 10, 0, 10, 10, 0, 10], "h": 12.0, "mh": 0.0}], [], [30.0, 5.0],
+			[30.5, 5.0, 8.0, 2.0, 3.0, 0, 50.0, 5.0, 8.0, 2.0, 3.0, 0, 50.6, 5.0, 12.0, 3.0, 4.0, 0])
+	for row: Array in [[30.5, true], [50.0, true], [50.6, false]]:
+		if room.fit(Vector2(row[0], 5), 3, 8, 2, Vector2.ZERO).is_empty() != row[1]:
+			bad.append("the tree at x %.1f by a lamp or a taller tree is wrong" % row[0])
 	var far := room.fit(Vector2(20, 5), 4, 10, 3, Vector2.ZERO)
 	if far != [20.0, 5.0, 10.0, 3.0]:
 		bad.append("a tree in the open changed: %s" % [far])

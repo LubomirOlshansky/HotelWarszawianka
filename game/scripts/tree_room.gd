@@ -3,7 +3,7 @@ extends RefCounted
 ## scan and the hand-placed rows give a tree one round crown of its real reach; a real crown is flat
 ## towards a wall, ours went into it. So near a wall the drawn crown gets narrower and no deeper than
 ## DEPTH of its reach, and a tree with no room for a crown at its foot steps away from the wall, at most STEP.
-## A tree that still has no room is left out. `map_builder.gd` `_real_crown` asks for every tree, so a
+## A tree that still has no room is left out, and so is one that stands in a lamp's pole or in a taller tree. `map_builder.gd` `_real_crown` asks for every tree, so a
 ## new tree gets the same rule; `check_tree_room.gd` measures the built city.
 
 const ROWS := "res://data/tree_room.json"
@@ -16,6 +16,7 @@ const DEPTH := 4.0
 const TRUNK := 0.45
 const INSIDE := 2.5  # deeper in an outline than this: a yard's hole or a house that is gone
 const CELL := 24.0
+const POLE := 1.0  # a tree this near to a street lamp's pole, or to a taller tree, grows through it
 const REACH := 12.0
 
 var _of: Array = []  # the buildings list this was made from (one sector's, or the whole map's)
@@ -25,6 +26,8 @@ var _tops := PackedFloat32Array()  # an outline's top over the ground (INF: LoD2
 var _lows := PackedFloat32Array()
 
 var _rows := {}  # ROWS by the tree's centimetre: the reach the built city leaves it
+var _gone := {}  # trees that stand in a lamp or in another tree
+var _made := false
 
 
 func _init() -> void:
@@ -37,10 +40,12 @@ static func _key(x: float, z: float) -> Vector2i:
 
 
 ## The outlines of `buildings` and of the LoD2 houses, once for each list.
-func use(buildings: Array, lod2: Array) -> void:
-	if is_same(buildings, _of) and not _polys.is_empty():
+func use(buildings: Array, lod2: Array, lamps: Array, trees: Array) -> void:
+	if _made and is_same(buildings, _of):
 		return
+	_made = true
 	_of = buildings
+	_crowd(lamps, trees)
 	_grid = {}
 	_polys.clear()
 	_tops.clear()
@@ -51,6 +56,36 @@ func use(buildings: Array, lod2: Array) -> void:
 			_add(b["p"], float(b["h"]), float(b.get("mh", 0.0)))
 	for flat: Array in lod2:
 		_add(flat, INF, 0.0)
+
+
+## The trees that stand in a lamp's pole or in a taller tree (the scan split some crowns in two, and
+## some rows were placed on a scanned tree). `trees` are trees3d rows of six, x, z and height first.
+func _crowd(lamps: Array, trees: Array) -> void:
+	_gone = {}
+	var near := {}
+	for i in range(0, trees.size() - 5, 6):
+		near.get_or_add(Vector2i(roundi(float(trees[i])), roundi(float(trees[i + 1]))), []).append(i)
+	for i in range(0, lamps.size() - 1, 2):
+		for j: int in _around(near, float(lamps[i]), float(lamps[i + 1]), trees):
+			_gone[_key(trees[j], trees[j + 1])] = true
+	for i in range(0, trees.size() - 5, 6):
+		var mine := Vector3(trees[i + 2], trees[i], trees[i + 1])
+		if _gone.has(_key(mine.y, mine.z)):
+			continue
+		for j: int in _around(near, mine.y, mine.z, trees):
+			var other := Vector3(trees[j + 2], trees[j], trees[j + 1])
+			if other < mine:
+				_gone[_key(other.y, other.z)] = true
+
+
+func _around(near: Dictionary, x: float, z: float, trees: Array) -> Array[int]:
+	var out: Array[int] = []
+	for a in [-1, 0, 1]:
+		for b in [-1, 0, 1]:
+			for j: int in near.get(Vector2i(roundi(x) + a, roundi(z) + b), []):
+				if Vector2(float(trees[j]) - x, float(trees[j + 1]) - z).length() < POLE:
+					out.append(j)
+	return out
 
 
 func _add(flat: Array, top: float, low: float) -> void:
@@ -117,7 +152,7 @@ func wall(p: Vector2, low: float, high: float) -> Array:
 func fit(foot: Vector2, base: float, top: float, reach: float, lean: Vector2) -> Array:
 	var at := foot
 	var held: float = _rows.get(_key(foot.x, foot.y), INF)
-	if held <= 0.0:
+	if held <= 0.0 or _gone.has(_key(foot.x, foot.y)):
 		return []
 	reach = minf(reach, held)
 	for turn in 3:

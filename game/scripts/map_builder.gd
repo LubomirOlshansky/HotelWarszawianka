@@ -15360,7 +15360,7 @@ func _real_crown(real: Array, crowns: Array, kinds: Array, i: int) -> Array:
 		base = float(leafy[3])
 		kind = TreeKind.MAPLE
 	# Clear of the houses (tree_room.gd): the crown narrower, the foot a step off the wall, or no tree.
-	_tree_room.use(data.get("buildings", []), _lod2_footprints)
+	_tree_room.use(data.get("buildings", []), _lod2_footprints, data.get("lamps", []), real)
 	var lean := Vector3.ZERO if kind == TreeKind.POPLAR or kind == TreeKind.SPRUCE else _tree_lean(h) * Vector3(0, (base + top) * 0.5, 0)
 	var fit := _tree_room.fit(Vector2(x, z), base, top, maxf(radius, TreeRoom.LEAST), Vector2(lean.x, lean.z))
 	if fit.is_empty():
