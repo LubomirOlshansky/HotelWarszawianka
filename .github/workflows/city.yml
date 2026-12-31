@@ -1,0 +1,109 @@
+# Warm main's derived city cache independently of the verification queue.
+# verify.yml's map-setup still builds on a cache miss, including on pull requests.
+name: city
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Let the current bake finish. GitHub keeps the newest pending main run.
+concurrency:
+  group: city-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  bake:
+    name: bake city
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      # zsh for the scripts, Xvfb and Mesa's lavapipe (software Vulkan): bake_city.gd needs a
+      # renderer (--headless drops MultiMesh and texture data).
+      - name: Install zsh, Xvfb and software Vulkan
+        run: sudo apt-get update -q && sudo apt-get install -y -q zsh xvfb mesa-vulkan-drivers
+
+      - name: Cache Godot
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot && cd ~/godot
+          curl -sSfL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 godot && chmod +x godot
+
+      - name: Cache the map pack
+        uses: actions/cache@v4
+        with:
+          path: build/map-pack
+          key: map-pack-${{ hashFiles('tools/map_pack.json') }}
+
+      # Exit 3 means the pack's release asset has yet to be published. The private repository's
+      # release asset downloads through the API with the job's token.
+      - name: Fetch the map pack
+        id: pack
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          python3 -I tools/map_pack.py fetch
+          code=$?
+          if [ $code -eq 3 ]; then
+            echo "::warning title=Map pack not published::city setup skipped (tools/map_pack.py: publish the release asset)"
+            echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"; exit $code
+
+      - name: The derived map files' cache key
+        id: key
+        run: echo "key=map-derived-${{ hashFiles('tools/map_pack.json', 'game/map/*.json', 'game/map/*.bin', 'tools/bake_sectors.py', 'tools/map_shape.py', 'game/tools/bake_city.gd', 'game/tools/city_pack.gd', 'game/scripts/**', 'game/shaders/**', 'game/data/courts.json', 'game/data/ground_poc.json', 'game/data/ground_classes.json', 'game/data/object_palette.json', 'game/data/street_furniture.json', 'game/data/house_types.json', 'game/data/glass_profiles.json', 'game/data/eastern_wall_shops.json', 'game/data/photo_fronts.json', 'game/data/street_details.json', 'game/data/mdm_shop_lights.json', 'game/data/chains.json', 'game/data/chain_stores.json', 'game/data/fuel_stations.json', 'game/data/pkin_grounds.json', 'game/data/road_objects.json', 'game/data/wall_marks.json', 'game/data/street_fronts/**', 'game/data/street_blocks/**') }}" >> "$GITHUB_OUTPUT"
+
+      # The split and the prebuilt sectors from the last run whose inputs were the same; a stale
+      # or missing set (restore-keys: the newest other one) is rebuilt below (check_map_data.py
+      # --fresh compares the stamps) and saved under this run's key.
+      - name: Restore the derived map files
+        id: derived
+        if: steps.pack.outputs.ready == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            game/map/index.json
+            game/map/index.res
+            game/map/proxies.scn
+            game/map/sectors
+            game/map/shared
+          key: ${{ steps.key.outputs.key }}
+          restore-keys: map-derived-
+
+      - name: The split and the prebuilt sectors (tools/setup_map.sh)
+        if: steps.pack.outputs.ready == 'true'
+        run: |
+          export GODOT="$HOME/godot/godot"
+          mkdir -p build
+          xvfb-run -a -s "-screen 0 1280x720x24" zsh tools/setup_map.sh --if-needed || { tail -30 build/setup_map.log; exit 1; }
+
+      - name: Save the derived map files
+        if: steps.pack.outputs.ready == 'true' && steps.derived.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            game/map/index.json
+            game/map/index.res
+            game/map/proxies.scn
+            game/map/sectors
+            game/map/shared
+          key: ${{ steps.key.outputs.key }}

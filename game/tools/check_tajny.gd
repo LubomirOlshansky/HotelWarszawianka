@@ -1480,6 +1480,8 @@ func _receipt_job() -> void:
 			_expect(jobs._opening.is_empty() and guide._first_receipt and guide._delivery_pending()
 					and saved.intro.get(Wallet.DELIVERY_CHOICE_KEY) == First10.DeliveryPick.PENDING,
 					at + "the paid receipt has a saved choice and no map action")
+			_expect(hud.body_en.contains("PHONE UNLOCKED") == jobs.unlock_told and not hud.body_en.contains("The city is yours")
+					and not hud.body_en.contains("wallet"), at + "short, as WHAT NEXT? follows: %s" % hud.body_en)
 		elif how == "chase":
 			_expect(hud.buttons == 1 and hud.body_en.contains("The city is yours") and not hud.body_en.contains("secret customer") and beats.is_empty(),
 					at + "a chapter that can't start is not offered: %s" % hud.body_en)
