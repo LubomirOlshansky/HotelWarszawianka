@@ -117,11 +117,13 @@ const vec3 INNER_DAY = vec3(0.3, 0.31, 0.34);
 const vec3 INNER_NIGHT = vec3(0.15, 0.15, 0.24);
 
 // A contact wire (map_builder.gd `_wire`) is a strip wide enough to show from above; its UV carries each corner's
-// way to the middle. Under a perspective lens it keeps the width on screen that it has THIN_FROM metres away.
+// way to the middle. Under a perspective lens it gets thinner from THIN_FROM metres and is gone THIN_GONE metres away:
+// it never is a beam over the car, nor a cable cut off in the air where the lens begins to see.
 const float THIN_FROM = 25.0;
+const float THIN_GONE = 12.0;
 vec3 thin_wire(vec3 at, vec2 uv, float away, float lens) {
 	vec2 off = (uv + vec2(20.0, 9000.0)) * 0.01 * float(uv.y < -8000.0);
-	at.xz -= off * (1.0 - min(away / THIN_FROM, 1.0)) * lens;
+	at.xz -= off * (1.0 - clamp((away - THIN_GONE) / (THIN_FROM - THIN_GONE), 0.0, 1.0)) * lens;
 	return at;
 }
 

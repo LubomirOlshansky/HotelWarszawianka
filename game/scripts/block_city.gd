@@ -39,7 +39,7 @@ const KEPT := 10          ## numbers a kept triangle
 const FINE := 32.0        ## a kept corner's steps in a metre
 const WIRE_UV := Vector2(-20.0, -9000.0)  ## a contact wire's corner carries its way from the middle round this (map_builder.gd WIRE_UV)
 const WIRE_UNDER := -8000.0  ## no other face has a UV.y under it
-const WIRE_HALF := 5.5    ## half a wire's width there, centimetres
+const WIRE_HALVES: Array[float] = [6.0, 5.0, 2.5]  ## half a wire's width there, centimetres: map_builder.gd's three wires
 const WIRE_AT := 18       ## the bits of a kept triangle's colour that say so (`_pack_wire`)
 const FACES: Array[Vector3] = [Vector3.UP, Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]
 ## Whether a face's corners run counter-clockwise seen from outside, (size a) x (size b) along its normal.
@@ -390,7 +390,7 @@ static func faces(arrays: Array) -> Dictionary:
 				and (solid[k + 1] == 1 or solid[k - 1] == 1 or solid[k + w] == 1 or solid[k - w] == 1):
 			continue
 		for e in 3:
-			var p := pos[idx[t * 3 + e]] * FINE
+			var p := (pos[idx[t * 3 + e]] - _wire_off(uv[idx[t * 3 + e]])) * FINE  # a wire's corners are kept as its middle
 			kept.append_array([roundi(p.x), roundi(p.y), roundi(p.z)])
 		var c := col[idx[t * 3]]
 		kept.append(_pack(Vector3(c.r, c.g, c.b)) | _pack_wire(uv[idx[t * 3]], uv[idx[t * 3 + 1]], uv[idx[t * 3 + 2]]))
@@ -484,10 +484,13 @@ static func mesh_of(f: Dictionary) -> ArrayMesh:
 		o_pos[at] = a
 		o_pos[at + 1] = b
 		o_pos[at + 2] = c
+		var wire := (kept[m * 9 + i] >> WIRE_AT) != 0
 		for k in 3:
-			o_nrm[at + k] = normal
+			o_nrm[at + k] = Vector3.UP if wire else normal
 			o_col[at + k] = colour
-			o_uv[at + k] = kept_tag if (kept[m * 9 + i] >> WIRE_AT) == 0 else _wire_uv(kept[m * 9 + i], k)
+			o_uv[at + k] = _wire_uv(kept[m * 9 + i], k) if wire else kept_tag
+			if wire:
+				o_pos[at + k] += _wire_off(o_uv[at + k])
 			o_idx[ix + k] = at + k
 		at += 3
 		ix += 3
@@ -540,22 +543,31 @@ static func _unpack(p: int) -> Color:
 
 
 ## A contact wire's corners (map_builder.gd `_wire`: UV = the way from the middle) in the bits over the colour:
-## its direction across in 256 steps of a turn, which corners lie that way, and a bit that says wire. 0 for the rest.
+## its direction across in 64 steps of a turn, its width, which corners lie that way, and a bit that says wire. 0 for the rest.
 static func _pack_wire(a: Vector2, b: Vector2, c: Vector2) -> int:
 	if a.y > WIRE_UNDER:
 		return 0
 	var across := a - WIRE_UV
-	var out := 1 | (roundi(fposmod(across.angle(), TAU) / TAU * 256.0) % 256) << 4
+	var wide := 0 if across.length() > 5.5 else 1 if across.length() > 3.75 else 2
+	var out := 1 | (roundi(fposmod(across.angle(), TAU) / TAU * 64.0) % 64) << 4 | wide << 10
 	for k in 2:
 		if (([b, c][k] as Vector2) - WIRE_UV).dot(across) > 0.0:
 			out |= 2 << k
 	return out << WIRE_AT
 
 
+## The way from a wire's middle to a corner with that UV, on the grid's axes. Zero for any other face.
+static func _wire_off(uv: Vector2) -> Vector3:
+	if uv.y > WIRE_UNDER:
+		return Vector3.ZERO
+	var off := (uv - WIRE_UV) * 0.01
+	return grid() * Vector3(off.x, 0.0, off.y)
+
+
 static func _wire_uv(packed: int, corner: int) -> Vector2:
 	var bits := packed >> WIRE_AT
 	var way := 1.0 if corner == 0 or bits & (1 << corner) else -1.0
-	return WIRE_UV + Vector2.from_angle((bits >> 4) / 256.0 * TAU) * WIRE_HALF * way
+	return WIRE_UV + Vector2.from_angle(((bits >> 4) & 63) / 64.0 * TAU) * WIRE_HALVES[bits >> 10] * way
 
 
 ## A block's plain colour: a near-grey is grey (a big face of it reads as mint or lilac), anything else a step
