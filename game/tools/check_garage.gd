@@ -118,6 +118,7 @@ func _run() -> void:
 	_check_shop_rules()
 	_check_shop_buying()
 	_check_shop_save()
+	_check_failed_shop_write()
 	_check_saving()
 	await _check_saving_screen()
 	await _check_shop_car()
@@ -1098,6 +1099,106 @@ func _check_shop_buying() -> void:
 	_expect("zł after the owned TT", int(w.zl), 10)
 	g.free()
 	w.free()
+
+
+## Block the atomic write beside a valid save, then retry against the same wallet and file.
+func _check_failed_shop_write() -> void:
+	var path := "user://check_garage_failed_%d.cfg" % OS.get_process_id()
+	var tmp := ProjectSettings.globalize_path(path + ".tmp")
+	var car := Car.new()
+	root.add_child(car)
+	var shop_state := func(w: Wallet) -> Array:
+		return [w.zl, w.paint, w.paints.duplicate(), w.car, w.cars.duplicate(),
+				w.nitro, w.tune.duplicate(), w.keep.duplicate(true)]
+	var fitted := func() -> Array:
+		return [car.model, car.paint, car.stripe, car.grip_mult, car.nitro_owned,
+				car.wing, car.roof, car.dashboard_boar]
+	var cases := [
+		["black", "buy"], ["blue", "switch"], ["gold", "switch"],
+		["mjata", "buy"], ["bolonez", "switch"], ["tyres", "buy"], ["nitro", "buy"],
+		["wing", "buy"], ["bag", "buy"], ["roof_sofa", "buy"], ["roof_tree", "switch"],
+		["roof_taxi", "worn"], ["roof_tree", "gift"], [Upgrades.BOAR, "switch"], [Upgrades.BOAR, "worn"],
+	]
+	for reason: String in ["write error", "newer", "blocked", "hold"]:
+		for row: Array in cases:
+			var id: String = row[0]
+			var result: String = row[1]
+			var label := "%s %s, %s" % [id, result, reason]
+			var w := Wallet.new()
+			w.path = path
+			w.zl = -5 if id == "blue" else 2000  # a free switch works on any saved balance
+			w.paint = "green"
+			w.paints = {"green": 20261230, "blue": 20261230}
+			w.cars = {"bolonez": 20261230}
+			w.tune = {"tyres": 1, "roof_taxi": 1, "roof_tree": 1}
+			w.keep[Upgrades.ROOF_ON] = "roof_taxi"
+			if result in ["buy", "gift"]:
+				w.keep.merge({Garage.SAVING: id, Garage.SAVING_TOLD: true})
+			if result == "gift":
+				w.tune.erase(id)
+				w.keep[Garage.GIFT] = Garage.GIFT_WAITING
+			elif id == Upgrades.BOAR and result == "worn":
+				w.keep[Upgrades.BOAR] = true
+			w.save()
+			_expect(label + " control save", w.save_error, OK)
+			var g := _garage(w, Garage.GOLD_EGGS)
+			g.car = car
+			g.apply_car()
+			g.apply_saved()
+			var paint := not Garage.find(id).is_empty()
+			var choose: Callable = g.choose.bind(id) if paint else g.choose_item.bind(id)
+			_expect(label + " rule", g.any_rule_now(id), result)
+			var price := 0
+			if result == "buy":
+				price = int(Garage.find(id)["price"]) if paint else Upgrades.price(id, w.tune)
+			var before: Array = shop_state.call(w)
+			var before_car: Array = fitted.call()
+			var before_disk := FileAccess.get_file_as_bytes(path)
+			var writes := w.write_count()
+			var money: Array = []
+			var signals: Array[String] = []
+			w.changed.connect(func(zl: int, _respect: int, delta: int) -> void:
+				var disk := ConfigFile.new()
+				var saved := disk.load(path)
+				money.append([zl, delta, saved, disk.get_value("wallet", "zl", -1)]))
+			g.painted.connect(func(_id: String) -> void: signals.append("painted"))
+			g.upgraded.connect(func(_id: String) -> void: signals.append("upgraded"))
+			g.shop_action.connect(func(_action: String, _id: String, _price: int) -> void: signals.append("shop_action"))
+			if reason == "write error":
+				_expect(label + " obstructs temp file", DirAccess.make_dir_absolute(tmp), OK)
+			w.newer = reason == "newer"
+			w.blocked = reason == "blocked"
+			if reason == "hold":
+				w.hold_save()
+			_expect(label + " result", choose.call(), "failed")
+			if reason == "hold":
+				w.release_save()
+			_expect(label + " wallet and goal", shop_state.call(w), before)
+			_expect(label + " car", fitted.call(), before_car)
+			_expect(label + " publications", [money, signals], [[], []])
+			_expect(label + " disk", FileAccess.get_file_as_bytes(path) == before_disk, true)
+			_expect(label + " writes", w.write_count() - writes, 1 if reason == "write error" else 0)
+			if reason == "write error":
+				_expect(label + " write failed", w.save_error != OK, true)
+				_expect(label + " clears temp obstruction", DirAccess.remove_absolute(tmp), OK)
+				money.clear()
+				signals.clear()
+				_expect(label + " retry", choose.call(), result)
+				var left := int(before[0]) - price
+				_expect(label + " retry balance", w.zl, left)
+				if result in ["buy", "gift"]:
+					_expect(label + " retry clears goal", w.keep.has(Garage.SAVING) or w.keep.has(Garage.SAVING_TOLD), false)
+				_expect(label + " retry HUD sees a committed debit", money,
+						[[left, -price, OK, left]] if price > 0 else [])
+				_expect(label + " retry publications", signals, ["painted" if paint else "upgraded", "shop_action"])
+				_expect(label + " retry writes once", w.write_count() - writes, 2)
+				var reopened := _reopened(w)
+				_expect(label + " retry reload", shop_state.call(reopened), shop_state.call(w))
+				reopened.free()
+			g.free()
+			w.free()
+	car.free()
+	_expect("failed shop check cleans its save", DirAccess.remove_absolute(ProjectSettings.globalize_path(path)), OK)
 
 
 func _check_shop_save() -> void:
