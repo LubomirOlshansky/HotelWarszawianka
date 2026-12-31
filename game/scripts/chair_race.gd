@@ -28,7 +28,7 @@ extends "res://scripts/activity.gd"
 ## circle (start_circle.gd, as THE TAPCZAN's): driven into, the visit begins or its card asks. The run is a visit:
 ##   - the lobby (chair_lobby.gd): Pan Zenek's line (dialogue.json `chair_guard`), the league chips by the
 ##     saved progress, the day's bonus count, RACE and LEAVE; RACE takes the coffee fund once a visit
-##     (`pay.fund` zł through `wallet.spend`, on the firm when the wallet is short), the lift, the race;
+##     (`pay.fund` zł through the wallet, on the firm when it is short), the lift, the race;
 ##   - the card with the payslip beside it (chair_match.gd `slip`), REMATCH (free) or LIFT DOWN;
 ##   - Zenek's goodbye, then back at the car with the HUD and the city as they were.
 ## Pay (`pay_of`, pure; chair_race.json `pay`): the day's first `pay.slots` races are paid; a slot is used
@@ -991,27 +991,37 @@ func _tick(dt: float) -> void:
 
 
 ## RACE: the coffee fund once a visit (on the firm when short), then the lift.
-func _on_race_pressed(league: String) -> void:
+func _on_race_pressed(league: String, remember_floor := false) -> void:
 	if phase != Phase.RUN or not _visit:
 		return
 	_picked = league if league in open_leagues(wallet) else top_league(wallet)
 	_after = night_now()
-	if _floor_no != 38:  # floor 38 pays at its first Cup's GO: its Time Trial and Appeal are unpaid (R19-G3)
-		_pay_fund()
+	# Floor 38 pays at its first Cup's GO. The lift and its solo modes are free.
+	var fee := _fund_price() if _floor_no == 45 else 0
+	if fee > 0:
+		var refusal: String = wallet.call("commit_shop", fee, func() -> void:
+			if remember_floor:
+				wallet.call("keep_progress", "chair_floor", _floor_no))
+		if refusal != "":
+			return
+	elif remember_floor and wallet != null:
+		wallet.call("keep_set", "chair_floor", _floor_no)
+	if _floor_no == 45:
+		_note_fund(fee)
 	lobby.show_lift(_floor_no)
 
 
-## The coffee fund, once a visit and only by day: from the wallet, or on the firm when it is short.
-func _pay_fund() -> void:
+## The fund is on the firm when the wallet is short.
+func _fund_price() -> int:
+	return _fund() if not _fund_paid and not _after and _zl() >= _fund() else 0
+
+
+func _note_fund(price: int) -> void:
 	if _fund_paid or _after:
 		return
 	_fund_paid = true
-	var before := _zl()
-	if before >= _fund() and wallet.call("spend", _fund()):
-		_fund_due = _fund()
-	else:
-		_fund_due = 0
-	_log("coffee fund: %s, wallet %d -> %d" % ["%d zł" % _fund_due if _fund_due > 0 else "on the firm", before, _zl()])
+	_fund_due = price
+	_log("coffee fund: %s, wallet %d -> %d" % ["%d zł" % price if price > 0 else "on the firm", _zl() + price, _zl()])
 
 
 func _on_leave_pressed() -> void:
@@ -1033,8 +1043,6 @@ func _on_started(again: bool) -> void:
 		_log("go: floor 38 %s%s, ghost %s" % [floor3d.mode, " (again)" if again else "",
 				"%.2f s" % floor3d.ghost_t if floor3d.ghost_t < INF else "none"])
 		return
-	if _floor_no == 38:
-		_pay_fund()  # the visit's first Cup on floor 38 (a test drive or a solo mode never reaches here)
 	if _after:
 		_race_open = true
 		_log("go: after hours%s, league %s, ghost %s" % [" (again)" if again else "", _picked,
@@ -1043,18 +1051,22 @@ func _on_started(again: bool) -> void:
 	var day := today()
 	var slots := int((Table.table().get("pay", {}) as Dictionary).get("slots", 3))
 	var used := slots_used(wallet, day)
-	var k: Dictionary = wallet.get("keep")
-	k["chair_day"] = day
-	if used < slots:
-		_slot = used
-		k["chair_paid"] = used + 1
+	var facts := {"chair_day": day, "chair_paid": used + int(used < slots), "chair_rev": int(Table.table().get("rev", 1))}
+	var kept: Dictionary = wallet.get("keep")
+	var fee := _fund_price() if _floor_no == 38 else 0
+	if fee > 0:
+		var refusal: String = wallet.call("commit_shop", fee, func() -> void: kept.merge(facts, true))
+		if refusal != "":
+			floor3d.refuse_start()
+			return
 	else:
-		_slot = -1
-		k["chair_paid"] = used
-	k["chair_rev"] = int(Table.table().get("rev", 1))
+		kept.merge(facts, true)
+		if wallet.has_method("save"):
+			wallet.call("save")
+	if _floor_no == 38:
+		_note_fund(fee)
+	_slot = used if used < slots else -1
 	_race_open = true
-	if wallet.has_method("save"):
-		wallet.call("save")
 	_log("go: %s, slot %s of the day's %d" % ["rematch" if again else "race", str(_slot + 1) if _slot >= 0 else "none (spent)", slots])
 
 
@@ -1530,6 +1542,7 @@ func _make_floor3d(parent: Node) -> void:
 	floor3d.started.connect(_on_started)
 	floor3d.remember.connect(_floor38_keep)
 	floor3d.remember_all.connect(_floor38_keep_all)
+	floor3d.buy_chair = _floor38_buy
 
 
 ## The view the race is on now (the payslip goes to it).
@@ -1542,10 +1555,8 @@ func _on_floor_pressed(floor_no: int, league: String) -> void:
 	if phase != Phase.RUN or not _visit:
 		return
 	_floor_no = 38 if floor_no == 38 and floor3d != null and floors_on() else 45
-	if wallet != null:
-		wallet.call("keep_set", "chair_floor", _floor_no)
 	_log("floor: %d" % _floor_no)
-	_on_race_pressed(league)
+	_on_race_pressed(league, true)
 
 
 ## Floor 38: Denis on his Mesh task (the garage comes later), a fresh seed unless the flag pins one.
@@ -1600,7 +1611,14 @@ func _floor38_keep(key: String, value: Variant) -> void:
 		wallet.call("keep_set", key, value)
 
 
-## Floor 38's values that belong together (a purchase and its debit): every key, then one save.
+## Procurement credits and the owned, equipped chair share the wallet's checked write.
+func _floor38_buy(setup: Dictionary, balance: int) -> bool:
+	return wallet != null and wallet.call("commit_shop", 0, func() -> void:
+		wallet.call("keep_progress", "chair3d_setup", setup)
+		wallet.call("keep_progress", "chair3d_balance", balance)) == ""
+
+
+## Floor 38's preferences that belong together (the Cup form): every key, then one save.
 func _floor38_keep_all(values: Dictionary) -> void:
 	var hold := wallet != null and wallet.has_method("hold_save")  # test wallets have no batching
 	if hold:

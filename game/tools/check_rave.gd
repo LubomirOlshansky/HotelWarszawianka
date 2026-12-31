@@ -106,6 +106,7 @@ func _run() -> void:
 	await _check_voice_pause()
 	_check_clock(digest)
 	_check_door(digest)
+	_check_failed_tickets()
 	_check_targets(digest)
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	var map := Fakes.FlatMap.new()
@@ -122,6 +123,44 @@ func _run() -> void:
 			print("FAIL: " + p)
 		print("check_rave: %d problems" % problems.size())
 		quit(1)
+
+
+func _check_failed_tickets() -> void:
+	for film: bool in [false, true]:
+		var label := "Smoła film" if film else "Rave result"
+		var shop := Fakes.ShopWrite.new(label.replace(" ", "_"), Rave.ENTRY + 10)
+		var rave := Rave.new()
+		var hud := Fakes.Hud.new()
+		var entries: Array = []
+		var dialogue := Fakes.Dialogue.new()
+		dialogue.line_words = ["Kurs: %d zł, %d", "Ride: %d zł, %d"]
+		rave.hud = hud
+		rave.dialogue = dialogue
+		rave.phase = Rave.Phase.RUN
+		rave.wallet = shop.wallet
+		rave._hood = Node3D.new()
+		rave.add_child(rave._hood)
+		rave.enter_club = func(pl: String, _en: String) -> void: entries.append(pl)
+		var buy := func() -> void:
+			rave.stage = Rave.Stage.RESULT
+			rave.kind = "smola" if film else "rave"
+			rave.last_pay = {"zl": 10, "respect": 1, "result": "in"}
+			if film:
+				rave._into_club()
+			else:
+				rave._card_pressed(0)
+		shop.block()
+		buy.call()
+		_ok(shop.failed() and shop.wallet.zl == Rave.ENTRY + 10 and entries.is_empty()
+				and not rave._in_club and not rave._been_in, label + ": failed ticket leaves the player outside")
+		shop.unblock()
+		rave._card_pressed(0)  # take the ticket from the reopened card
+		_ok(shop.committed(10, -Rave.ENTRY) and entries.size() == 1 and rave._in_club == film,
+				label + ": retry takes one ticket and preserves the club exit path")
+		rave.free()
+		hud.free()
+		dialogue.free()
+		shop.close()
 
 
 ## A lost teaser still needs a boarding caption. Drive the real radio and HUD through placement.

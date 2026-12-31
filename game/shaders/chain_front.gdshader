@@ -70,10 +70,16 @@ void fragment() {
 #endif
 		discard;
 	}
+#ifdef BLOCKS_FRONT
+	vec3 n = normalize(world_normal);
+	if (block_wall_ghost(VERTEX.xy, world_pos.xz, n.y, false, dither)) {
+		discard;
+	}
+#endif
 	// Nothing glows inside the ghost (building.gdshader's rule): the pixels it keeps stay unlit.
 	float lit = lights_on * (1.0 - step(0.01, fade));
 #ifdef BLOCKS_FRONT
-	ALBEDO = tint * block_light(normalize(world_normal)) + glow * lit;
+	ALBEDO = tint * block_light(n) + glow * lit;
 #else
 	ALBEDO = tint * cloud_shade(world_pos.xz, TIME, clouds, daylight, rain);
 	ROUGHNESS = 0.7;

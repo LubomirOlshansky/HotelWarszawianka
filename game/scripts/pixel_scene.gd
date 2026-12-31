@@ -26,7 +26,8 @@ const TINTS := {"vika": Color("#ff8fc0"), "pyza": Color("#ffc72e"), "mucka": Col
 		"tourist": Color("#ffd9a0"), "director": Color("#c9b8ff"), "kasia": Color("#ffc48a"),
 		"neighbour": Color("#78d7f0"), "boar": Color("#d6966e"), "tram_fan": Color("#ff82aa"),
 		"wola_fan": Color("#50aa96"), "kebab_fan": Color("#7878dc"),
-		"borys": Color("#c58cff"), "expert": Color("#7ad7ff"), "zdzich": Color("#ffc72e")}
+		"borys": Color("#c58cff"), "expert": Color("#7ad7ff"), "zdzich": Color("#ffc72e"),
+		"halina": Color("#7dffa8"), "oskar": Color("#ffc23a")}
 ## A comment under a video: paper, as in the phones people read it on.
 const COMMENT := Color("#faf6ee")
 const COMMENT_WHO := Color("#786e8c")

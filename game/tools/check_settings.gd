@@ -1,6 +1,6 @@
 extends SceneTree
 ## Loop 2a: settings.gd round trip. Saves every setting to a scratch file in user://, loads
-## it into a fresh copy and compares; a missing file gives the defaults (Classic since 2026-11-04, Low
+## it into a fresh copy and compares; a missing file gives the defaults (Behind, Low
 ## traffic, High, full volumes, overlay off, 60 fps; loop 2e: Classic's camera following, the
 ## Sharp style, no VHS; loop G1: quality Auto instead of High); with persistent = false (--nosave)
 ## nothing is written. Loop G1: a file saved before G1 (no `tiers` key) that says High loads as
@@ -43,7 +43,7 @@ func _initialize() -> void:
 			and fresh.master == 1.0 and fresh.music == 1.0 and fresh.effects == 1.0 and not fresh.perf and fresh.classic_follow \
 			and fresh.fps == 60 and fresh.style == 0 and not fresh.zone_cap and fresh.handling == 1 and is_equal_approx(fresh.character, Settings.CHARACTER_DEFAULT) \
 			and not fresh.text_large and not fresh.calm and not fresh.color_safe and fresh.vibration and fresh.stop_assist \
-			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == Main.FollowCamera.START_VIEW and fresh.pitch == 30.0 and fresh.camera_view == Main.FollowCamera.VIEW_NORMAL \
+			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == Main.FollowCamera.START_VIEW and fresh.pitch == 30.0 and fresh.camera_view == Main.FollowCamera.VIEW_HIGH \
 			and fresh.collide == Settings.DEFAULT_COLLIDE and fresh.soft_fences == Settings.DEFAULT_SOFT and fresh.arrow == 0 \
 			and fresh.rivals == 1 and int(fresh.player_defaults()["rivals"]) == 1 \
 			and fresh.nav_hints == Access.Hints.BALANCED
@@ -156,8 +156,9 @@ func _initialize() -> void:
 	if br.rivals != Settings.RIVALS_LEVELS - 1:
 		print("check_settings: a saved rivals 9 loads as %d" % br.rivals)
 		same = false
-	if Main.FollowCamera.camera_row(br.camera_view, br.pitch) != 0 or br.camera_above != Main.FollowCamera.VIEW_NORMAL:
-		print("check_settings: an invalid camera ID should load as Classic")
+	if br.camera_view != Main.FollowCamera.VIEW_HIGH or br.pitch != Main.FollowCamera.DEFAULT_PITCH \
+			or br.camera_above != Main.FollowCamera.VIEW_NORMAL or br.camera_offer_pending:
+		print("check_settings: an invalid camera ID should load as Behind without the question")
 		same = false
 	for mode: int in [Main.FollowCamera.VIEW_HIGH, Main.FollowCamera.VIEW_CABIN]:
 		a.camera_above = Main.FollowCamera.VIEW_RISING
@@ -312,6 +313,7 @@ func _initialize() -> void:
 	ok = _check_emergency_lenses() and ok
 	ok = _check_beacons() and ok
 	await process_frame
+	ok = _camera_launch() and ok
 	ok = _restore_defaults() and ok
 	ok = await _check_retap() and ok
 	ok = await _check_confirms() and ok
@@ -510,6 +512,8 @@ func _restore_defaults() -> bool:
 	game.top_down = game.fcam.set_mode(Main.FollowCamera.VIEW_CABIN)
 	settings.camera_above = Main.FollowCamera.VIEW_RISING
 	settings.camera_view = Main.FollowCamera.VIEW_CABIN
+	settings.pitch = 50.0
+	settings.camera_offer_pending = true
 	game._started = true
 	game.car = Main.Car.new()
 	root.add_child(game.car)
@@ -525,7 +529,8 @@ func _restore_defaults() -> bool:
 	game._on_setting("night_look", Grades.DEV_NIGHT.find("moon"), true)
 	game._on_setting("defaults", 1)
 	var ok := settings.camera_above == Main.FollowCamera.VIEW_NORMAL and settings.writes == 1 and game.blips == 1 and settings.quality == Settings.AUTO \
-			and game.fcam.mode == Main.FollowCamera.VIEW_NORMAL and settings.camera_view == Settings.new().camera_view \
+			and game.fcam.mode == Main.FollowCamera.VIEW_HIGH and settings.camera_view == Main.FollowCamera.VIEW_HIGH \
+			and settings.pitch == Main.FollowCamera.DEFAULT_PITCH and not settings.camera_offer_pending \
 			and is_equal_approx(settings.character, Settings.CHARACTER_DEFAULT) \
 			and settings.nav_hints == Access.Hints.BALANCED and Access.nav_hints == Access.Hints.BALANCED
 	if not ok:
@@ -534,8 +539,16 @@ func _restore_defaults() -> bool:
 		print("Restore Defaults should reset Colours and keep the session's Moon override")
 		ok = false
 	var writes := settings.writes
+	settings.camera_offer_pending = true
 	game._on_setting("angle", 1)
+	if settings.camera_offer_pending:
+		print("A camera pick in Settings should resolve the question")
+		ok = false
+	settings.camera_offer_pending = true
 	game._set_view(Main.FollowCamera.VIEW_HIGH, true, true, "hud")
+	if settings.camera_offer_pending:
+		print("A camera pick from the view button should resolve the question")
+		ok = false
 	game._set_view(Main.FollowCamera.VIEW_CABIN, true, true, "hud")
 	if settings.writes != writes + 3 or settings.camera_above != Main.FollowCamera.VIEW_RISING or settings.camera_view != Main.FollowCamera.VIEW_CABIN:
 		print("Each camera choice should save once and remember the last overhead mode")
@@ -544,6 +557,42 @@ func _restore_defaults() -> bool:
 	ok = _check_collision_picker(game) and ok
 	for node: Node in [game.car, game.hud, game.sv, game.weather, game.tod.sun, game.tod, game]:
 		node.free()
+	return ok
+
+
+## Run the early language save and the game's real launch settings, with the tool flag variants.
+func _camera_launch() -> bool:
+	var boot := Main.Boot.new()
+	boot._settings = Settings.new()
+	boot._settings.path = SCRATCH_OLD
+	boot._settings.load_file()
+	boot._on_language_chosen("en")
+	var ok := boot._settings.last_save_ok
+	boot.free()
+	var player := Main.new()
+	player.settings.path = SCRATCH_OLD
+	player._load_settings()
+	ok = (player.settings.lang == "en" and not player.settings.camera_offer_pending
+			and player.fcam.mode == Main.FollowCamera.VIEW_HIGH and ok)
+	player.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_OLD))
+	for row: Array in [
+		[["--collide=mid", "--soft", "--quality=low", "--governor=off"], Main.FollowCamera.VIEW_HIGH],
+		[["--notitle"], Main.FollowCamera.VIEW_NORMAL],
+		[["--bench"], Main.FollowCamera.VIEW_NORMAL],
+		[["--notitle", "--camview=6"], Main.FollowCamera.VIEW_CABIN],
+		[["--notitle", "--view-bench=behind"], Main.FollowCamera.VIEW_HIGH],
+		[["--view-bench=classic"], Main.FollowCamera.VIEW_NORMAL],
+	]:
+		var run := Main.new()
+		run.flags.m = run
+		run.flags.parse_with(PackedStringArray(["--nosave"] + row[0]))
+		run._load_settings()
+		if run.fcam.mode != row[1] or run.settings.camera_offer_pending:
+			print("Unexpected launch camera %d for %s" % [run.fcam.mode, row[0]])
+			ok = false
+		run.free()
+	print("camera launch and early language save: %s" % ("OK" if ok else "WRONG"))
 	return ok
 
 
@@ -613,6 +662,12 @@ func _check_retap() -> bool:
 	good = good and SettingsPanel.UiKit.pill_text(third) == Lang.pick("Śnieg", "Snow").to_upper()
 	tap.call("season", 0)
 	good = good and SettingsPanel.UiKit.pill_text(third) == Lang.pick("Deszcz", "Rain").to_upper()
+	asked.clear()
+	panel.sync({"angle": 0, "camera_offer_pending": true})
+	tap.call("angle", 0)
+	panel.sync({"angle": 0, "camera_offer_pending": false})
+	tap.call("angle", 0)
+	good = good and asked == [["angle", 0]]
 	# A test's button past the panel's edge can't be tapped (the boar round-up's, 2026-12-26).
 	panel.set_page("dev")
 	panel.show_dev_group(3)

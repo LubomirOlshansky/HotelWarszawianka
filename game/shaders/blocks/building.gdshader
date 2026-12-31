@@ -48,7 +48,7 @@ void fragment() {
 		discard;
 	}
 	// inside the hole: no backs of walls, and no block a step proud of its house round the car
-	if (kind < 3.5 && ghost_region(VERTEX.xy) > dither && (!FRONT_FACING || (n.y < 0.5 && distance(world_pos.xz, occluder.xy) < 2.5))) {
+	if (kind < 3.5 && block_wall_ghost(VERTEX.xy, world_pos.xz, n.y, !FRONT_FACING, dither)) {
 		discard;
 	}
 	if (tunnel_cut.z > 0.0 && tunnel_test(world_pos).x < 0.0 && world_pos.y > tunnel_cut.w - 1.0) {

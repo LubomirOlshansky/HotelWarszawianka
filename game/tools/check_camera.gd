@@ -1053,9 +1053,44 @@ func _street_views() -> void:
 	_expect(eyes.pick(1, FollowCamera.VIEW_NORMAL) == FollowCamera.VIEW_CHASE and eyes.pick(2, FollowCamera.VIEW_CHASE) == FollowCamera.VIEW_CABIN
 			and eyes.pick(3, FollowCamera.VIEW_CABIN) == FollowCamera.VIEW_HIGH and eyes.pick(0, FollowCamera.VIEW_HIGH) == FollowCamera.VIEW_NORMAL, "the DEV row switches, and off gives the old view back")
 	await _street_shaders(eyes, cam, sun, car)
+	_cabin_weather(eyes, cam, sun, car)
 	_clean_hole()
 	await _no_stop(cam, sun, car)
 	world.free()
+
+
+## Use the fast Mjata lens to project a dashboard point and the road beside the bonnet.
+## Headless uses the uniforms supplied to the real shader and evaluates its depth/bounds test.
+func _cabin_weather(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car: Car) -> void:
+	cam.get_viewport().size = Vector2i(1280, 720)
+	car.set_model("mjata")
+	car.forward_speed = car.max_speed * car.top_mult
+	eyes.place(cam, sun, car, FollowCamera.VIEW_CABIN, 0.0, Tiers.LOW, 0.0)
+	var post := ShaderMaterial.new()
+	post.shader = load("res://shaders/post.gdshader")
+	eyes.finish_frame(post)
+	var screen := Vector2(cam.get_viewport().size)
+	var road: Vector3 = Plane(Vector3.UP, 0.0).intersects_ray(cam.global_position, cam.project_ray_normal(screen * Vector2(0.015, 0.985)))
+	var dash := eyes._cabin.to_global(eyes._cabin.gauge_face.get_center())
+	var view := cam.global_transform.affine_inverse()
+	var road_view := view * road
+	var dash_view := view * dash
+	_expect(is_equal_approx(cam.fov, 64.0) and -road_view.z < 1.7, "Inside sees adjacent road at %.2f m depth" % -road_view.z)
+	_expect(Rect2(Vector2.ZERO, screen).has_point(cam.unproject_position(dash)), "Inside sees the sampled dashboard")
+	_expect(_weather_sheltered(post, dash_view), "Inside shelters the dashboard from rain and snow")
+	_expect(not _weather_sheltered(post, road_view), "Inside shelters adjacent road at %.2f m depth from rain and snow" % -road_view.z)
+	eyes.release(cam, sun)
+	_expect(not _weather_sheltered(post, dash_view), "Leaving Inside removes the precipitation shelter")
+
+
+func _weather_sheltered(post: ShaderMaterial, point: Vector3) -> bool:
+	if not post.get_shader_parameter("cabin_active") or -point.z >= 1.7:
+		return false
+	if not post.shader.code.contains("lessThanEqual(abs((view_to_cabin * vec4(vc, 1.0)).xyz), cabin_half_size)"):
+		return true  # Depth alone, the original shelter test.
+	var to_cabin: Transform3D = post.get_shader_parameter("view_to_cabin")
+	var half_size: Vector3 = post.get_shader_parameter("cabin_half_size")
+	return AABB(-half_size, half_size * 2.0).has_point(to_cabin * point)
 
 
 ## Actual mesh intersections catch a hand hidden behind a wheel even when
@@ -1076,6 +1111,8 @@ func _sightlines(c: EyeView.Cabin, id: String) -> void:
 		_expect(_blocked(c._shell, eye, eye + Vector3.UP) == (id != "mjata"), id + ": roof over the seat")
 		for point: Vector3 in [Vector3(0, 3, -12), Vector3(1.4, 0, -9), Vector3(eye.x, 0, -15)]:
 			for part: MeshInstance3D in c.get_children():
+				if part is EyeView.Windscreen:
+					continue  # clear glass: check_windscreen.gd holds its place
 				_expect(not _blocked(part, eye, point), "%s: cabin blocks road, kerb or signal %s" % [id, point])
 		# The projected mascot can be inside the screen yet behind a
 		# binnacle. Test its eyes and snout through the full wheel sweep.
@@ -1241,27 +1278,33 @@ func _without_guarded(code: String) -> String:
 	return "\n".join(out)
 
 
-## Saves (F 2026-12-22, the rising chase is no longer the start): a new install and every older save
-## without a chosen view stay on the fixed view, at the angle they had; a saved Wznosząca stays.
+## A fresh install starts Behind. Loading an existing file preserves its view, pitch and bytes.
 func _saves() -> void:
 	var dir := OS.get_user_data_dir().path_join("check_camera")
 	DirAccess.make_dir_recursive_absolute(dir)
-	for c: Array in [[40.0, FollowCamera.VIEW_NORMAL], [50.0, FollowCamera.VIEW_NORMAL], [30.0, FollowCamera.VIEW_NORMAL],
-			[45.0, FollowCamera.VIEW_NORMAL], [30.0, FollowCamera.VIEW_RISING]]:
+	var cases: Array = [[40.0, FollowCamera.VIEW_NORMAL], [50.0, FollowCamera.VIEW_NORMAL], [45.0, FollowCamera.VIEW_NORMAL]]
+	for mode: int in range(FollowCamera.VIEW_NORMAL, FollowCamera.VIEW_HIGH + 1):
+		cases.append([FollowCamera.DEFAULT_PITCH, mode])
+	for c: Array in cases:
 		var path := dir.path_join("settings.cfg")
 		var cfg := ConfigFile.new()
 		cfg.set_value("display", "pitch", c[0])
 		cfg.set_value("display", "camera_view", c[1])
+		cfg.set_value("display", "camera_above", FollowCamera.VIEW_RISING)
 		cfg.save(path)
+		var before := FileAccess.get_file_as_bytes(path)
 		var s := Settings.new()
 		s.path = path
 		s.load_file()
-		_expect(s.camera_view == c[1] and s.camera_above == c[1] and is_equal_approx(s.pitch, c[0]),
+		var above: int = FollowCamera.VIEW_NORMAL if c[1] == FollowCamera.VIEW_NORMAL else FollowCamera.VIEW_RISING
+		_expect(s.camera_view == c[1] and s.camera_above == above and is_equal_approx(s.pitch, c[0]),
 				"a save with view %d at %.0f degrees keeps it (got %d at %.0f)" % [c[1], c[0], s.camera_view, s.pitch])
+		_expect(s.camera_offer_pending == (c[1] == FollowCamera.VIEW_NORMAL and c[0] == FollowCamera.DEFAULT_PITCH)
+				and FileAccess.get_file_as_bytes(path) == before, "only a file at standard Classic is asked, and load writes nothing")
 		DirAccess.remove_absolute(path)
 	var fresh := Settings.new()
-	_expect(fresh.camera_view == FollowCamera.VIEW_NORMAL and FollowCamera.camera_row(fresh.camera_view, fresh.pitch) == 0,
-			"a fresh install starts on Klasyczna, the fixed view (F 2026-12-22)")
+	_expect(fresh.camera_view == FollowCamera.VIEW_HIGH and FollowCamera.camera_row(fresh.camera_view, fresh.pitch) == 2
+			and not fresh.camera_offer_pending, "a fresh install starts Behind without the migration question")
 	_expect(is_equal_approx(fresh.view, FollowCamera.START_VIEW), "a fresh install starts at the start zoom")
 	# A save still on the old 40 m start moves to the new one once; a zoom picked since then stays.
 	for c: Array in [[40.0, 0, FollowCamera.START_VIEW], [40.0, Settings.VIEW_DEFAULT, 40.0], [35.0, 0, 35.0], [20.0, 0, 20.0]]:
@@ -1285,7 +1328,8 @@ func _saves() -> void:
 	var old := Settings.new()
 	old.path = path0
 	old.load_file()
-	_expect(old.camera_view == FollowCamera.VIEW_NORMAL and is_equal_approx(old.view, 65.0), "an old save keeps classic at 65 m (got %d at %.0f)" % [old.camera_view, old.view])
+	_expect(old.camera_view == FollowCamera.VIEW_NORMAL and is_equal_approx(old.view, 65.0) and old.camera_offer_pending,
+			"an old save with no camera key keeps Classic at 65 m until answered")
 	cfg0.set_value("display", "view", 125.0)
 	cfg0.save(path0)
 	old.load_file()
