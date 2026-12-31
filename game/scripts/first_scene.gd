@@ -52,11 +52,10 @@ const ITEMS := [
 	["bench", 176.0, -17.2, ""],
 	["lamp", 92.0, -16.2, ""], ["lamp", 122.0, -16.2, ""], ["lamp", 163.0, -16.2, ""],
 	# The start area as real Warsaw (R7, docs/design/start-area-real.md, 2026-11-01): the street
-	# name plates at the crossings (Widok by Wars, Sienkiewicza by Junior, Fangora by the museum),
+	# name plates at the crossings (Widok by Wars, Fangora by the museum; Sienkiewicza's are street_plates.gd's),
 	# the tram stop on Marszałkowska's island north of the museum (the map has its platform but no
 	# shelter), a city bike dock and bollard rows on Plac Centralny's edge.
 	["plates", -171.0, 23.4, "MARSZAŁKOWSKA|WIDOK"],
-	["plates", 168.5, 23.4, "MARSZAŁKOWSKA|SIENKIEWICZA"],
 	["plates", 192.0, -16.6, "MARSZAŁKOWSKA|FANGORA"],
 	["shelter", 272.0, 13.6, ""], ["shelter", 306.0, 13.6, ""],
 	["stop", 254.0, 12.3, ""], ["ticket", 288.0, 14.4, ""],

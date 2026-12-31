@@ -23,6 +23,9 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_tamka.gd
 
 const Tamka := preload("res://scripts/tamka.gd")
+const StreetPlates := preload("res://scripts/street_plates.gd")
+const PixelFont := preload("res://scripts/pixel_font.gd")
+const Props := preload("res://scripts/props.gd")
 const PowisleHouses := preload("res://scripts/powisle_houses.gd")
 
 var problems: Array[String] = []
@@ -254,6 +257,21 @@ func _plates(data: Dictionary) -> int:
 	var spots := Tamka.plate_spots(data)
 	if spots.size() < 25:
 		problems.append("only %d street name plates (25 or more)" % spots.size())
+	# The main junctions' plates (street_plates.gd) keep the same rules, and apart from Tamka's.
+	var main_junctions := StreetPlates.rows()
+	if main_junctions.is_empty():
+		problems.append("no plates at the main junctions (%s)" % StreetPlates.PATH)
+	for r: Dictionary in main_junctions:
+		spots.append({"at": Vector2(float(r["at"][0]), float(r["at"][1])), "along": r["along"], "across": r["across"]})
+	# Every letter of every name is drawn: the map writes mixed case, the font has capitals only and
+	# skips what it lacks, so "Tamka" once stood on the pole as "T".
+	for sp: Dictionary in spots:
+		for name: String in [str(sp["along"]), str(sp["across"])]:
+			var lost := PixelFont.missing(name.to_upper())
+			if lost != "":
+				problems.append("the plate %s has letters the font lacks: %s" % [name, lost])
+	if _plate_vertices("Tamka") != _plate_vertices("TAMKA"):
+		problems.append("a plate written in mixed case is not drawn whole")
 	for a in spots.size():
 		var sp: Dictionary = spots[a]
 		if str(sp["along"]) == "" or str(sp["across"]) == "" or sp["along"] == sp["across"]:
@@ -277,6 +295,13 @@ func _plates(data: Dictionary) -> int:
 				problems.append("plate %d stands inside a house" % a)
 				break
 	return spots.size()
+
+
+func _plate_vertices(name: String) -> int:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	Props.add_street_plates(st, Transform3D.IDENTITY, name, "")
+	return (st.commit_to_arrays()[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 
 
 func _ateneum(data: Dictionary) -> void:

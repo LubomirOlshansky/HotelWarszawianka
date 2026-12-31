@@ -1971,32 +1971,52 @@ static func add_ball_top_bollard(st: SurfaceTool, xf: Transform3D, variant := ""
 				tri(st, a, c, d, normal, iron)
 
 
-## The start area as real Warsaw (R7, docs/design/start-area-real.md): Warsaw's street name plate
-## (the city information system's: a navy plate, the name in white, a red strip along the foot for
-## the district) on a grey pole at a crossing. `along` is the street the plate runs along (its faces
-## look at -z and +z), `across` the side street's, a plate lower down turned a quarter. Both faces
-## carry the name, so the camera reads one of them either way. ~400 triangles with the letters.
+## Warsaw's street name plate (the city information system's: a navy plate, brown in the Old Town
+## and on the Royal Route, the name in white capitals, a red strip along the foot) on a grey pole at
+## a crossing. `along` is the street the plate runs along (its faces look at -z and +z), `across`
+## the side street's, a plate lower down turned a quarter: a driver on `along` reads `across` face
+## on. Sized to be read from the camera behind the car. Both faces carry the name.
 static func add_street_plates(st: SurfaceTool, xf: Transform3D, along: String, across: String) -> void:
-	_xbox(st, xf, Vector3(0, 1.6, 0), Vector3(0.08, 3.2, 0.08), Color("#8d939a"))
-	_street_plate(st, xf, Vector3(0, 3.0, 0), along)
+	_xbox(st, xf, Vector3(0, 2.05, 0), Vector3(0.08, 4.1, 0.08), Color("#8d939a"))
+	_street_plate(st, xf, Vector3(0, 3.8, 0), along)
 	if across != "":
 		var turned := Transform3D(xf.basis * Basis(Vector3.UP, PI * 0.5), xf.origin)
-		_street_plate(st, turned, Vector3(0, 2.55, 0), across)
+		_street_plate(st, turned, Vector3(0, 3.0, 0), across)
 
 
-## One plate at `centre` (local to `xf`), its faces looking at -z and +z.
+## A plate is this tall, its red strip this much of it; a letter's pixel is this high and, the
+## letters condensed, this wide.
+const PLATE_HIGH := 0.72
+const PLATE_STRIP := 0.16
+const PLATE_PX := 0.056
+const PLATE_PX_WIDE := 0.048
+## The plate is this thick, round its pole; its letters stand clear of the face, or they flicker.
+const PLATE_DEEP := 0.13
+const PLATE_NAVY := Color("#1d2f5c")
+const PLATE_BROWN := Color("#5b3a24")
+## The streets of the Old Town and the Royal Route, whose plates are brown.
+const PLATE_BROWN_STREETS: Array[String] = ["KRAKOWSKIE PRZEDMIEŚCIE", "NOWY ŚWIAT",
+		"AL. UJAZDOWSKIE", "PL. ZAMKOWY", "ŚWIĘTOJAŃSKA", "PIWNA", "PIEKARSKA", "PODWALE"]
+
+
+## One plate at `centre` (local to `xf`), its faces looking at -z and +z. The name may come as the
+## map writes it: it is drawn in capitals, the only letters the font has.
 static func _street_plate(st: SurfaceTool, xf: Transform3D, centre: Vector3, name: String) -> void:
-	var px := 0.03
-	var w := PixelFont.width(name) * px + 0.16
-	_xbox(st, xf, centre, Vector3(w, 0.36, 0.04), Color("#1d2f5c"))
-	_xbox(st, xf, centre + Vector3(0, -0.15, 0), Vector3(w + 0.005, 0.07, 0.045), Color("#c8282a"))
+	var text := name.to_upper()
+	var letters := PixelFont.width(text) * PLATE_PX_WIDE
+	var w := letters + 0.3
+	var ground := PLATE_BROWN if PLATE_BROWN_STREETS.has(text) else PLATE_NAVY
+	var foot := centre.y - PLATE_HIGH * 0.5
+	# The navy above and the red strip under it, edge to edge: no face of one lies on the other's.
+	_xbox(st, xf, Vector3(centre.x, foot + (PLATE_HIGH + PLATE_STRIP) * 0.5, centre.z), Vector3(w, PLATE_HIGH - PLATE_STRIP, PLATE_DEEP), ground)
+	_xbox(st, xf, Vector3(centre.x, foot + PLATE_STRIP * 0.5, centre.z), Vector3(w, PLATE_STRIP, PLATE_DEEP), Color("#c8282a"))
 	var b := xf.basis.orthonormalized()
-	var top := centre.y + 0.15
+	var top := centre.y + PLATE_HIGH * 0.5
 	for side in [-1.0, 1.0]:
 		# A reader on the `side` face: their right is -X on the -z face and +X on the +z one.
 		var right: Vector3 = b * Vector3(side, 0, 0)
-		var at: Vector3 = xf * Vector3(centre.x + side * -0.5 * (w - 0.16), top, centre.z + side * 0.025)
-		PixelFont.add_quads(st, name, at, right, Vector3.DOWN, px, Color("#f2f2ee"), FIXED)
+		var at: Vector3 = xf * Vector3(centre.x + side * -0.5 * letters, top, centre.z + side * (PLATE_DEEP * 0.5 + 0.015))
+		PixelFont.add_merged_quads(st, text, at, right * (PLATE_PX_WIDE / PLATE_PX), Vector3.DOWN, PLATE_PX, Color("#f2f2ee"), FIXED)
 
 
 ## Krajobraz K2 (ul. Chmielna, 2026-11-02): a memorial stone, a rough grey granite boulder about

@@ -205,3 +205,49 @@ static func add_quads(st: SurfaceTool, text: String, origin: Vector3, right: Vec
 			st.set_normal(n)
 			st.set_uv(Vector2(part, 0.0))
 			st.add_vertex(q[k] + n * 0.01))
+
+
+## `add_quads` with neighbouring lit pixels joined into rectangles, for lettering many copies of
+## which stand in the streets (the name plates): about a third of the triangles for the same
+## picture. `right` may be shorter than a unit (condensed letters).
+static func add_merged_quads(st: SurfaceTool, text: String, origin: Vector3, right: Vector3, down: Vector3,
+		px: float, colour: Color, part: float) -> void:
+	var n := down.cross(right).normalized()
+	if px < FineParts.THIN and FineParts.splits(st):
+		st = FineParts.cell(origin)
+	for r in rects(text):
+		var a := origin + right * (r.position.x * px) + down * (r.position.y * px)
+		var w := right * (r.size.x * px)
+		var h := down * (r.size.y * px)
+		var q := [a, a + w, a + w + h, a + h]
+		if ((q[1] as Vector3) - q[0]).cross((q[2] as Vector3) - q[0]).dot(n) > 0.0:
+			q = [q[0], q[3], q[2], q[1]]
+		for k in [0, 1, 2, 0, 2, 3]:
+			st.set_color(colour)
+			st.set_normal(n)
+			st.set_uv(Vector2(part, 0.0))
+			st.add_vertex(q[k] + n * 0.01)
+
+
+## The lit pixels of a line as rectangles that don't overlap: each run along a row, stretched down
+## while the rows below have it too.
+static func rects(text: String) -> Array[Rect2i]:
+	var lit: Dictionary[Vector2i, bool] = {}
+	each_pixel(text, 0, func(x: int, row: int) -> void: lit[Vector2i(x, row)] = true)
+	var order := lit.keys()
+	order.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x))
+	var out: Array[Rect2i] = []
+	for p: Vector2i in order:
+		if not lit.has(p):
+			continue
+		var w := 1
+		while lit.has(p + Vector2i(w, 0)):
+			w += 1
+		var h := 1
+		while range(w).all(func(x: int) -> bool: return lit.has(p + Vector2i(x, h))):
+			h += 1
+		for y in h:
+			for x in w:
+				lit.erase(p + Vector2i(x, y))
+		out.append(Rect2i(p, Vector2i(w, h)))
+	return out

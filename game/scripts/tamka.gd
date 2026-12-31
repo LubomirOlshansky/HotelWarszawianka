@@ -115,6 +115,7 @@ const RALLY_POSTS := Rect2(-420.0, -1150.0, 260.0, 280.0)
 ## Street name plates: the box they are looked for in and how far past the kerb the pole stands.
 const PLATE_AREA := Rect2(-300.0, -1150.0, 1150.0, 1000.0)
 const PLATE_OUT := 0.9
+const PLATE_WHOLE: Array[String] = ["Nowy Świat", "Krakowskie Przedmieście", "Nowy Zjazd"]
 ## Teatr Ateneum's portico: the middle of its east wall on Jaracza and the wall's outward direction.
 const ATENEUM_AT := Vector2(586.0, -378.35)
 const ATENEUM_OUT := Vector2(0.789, 0.614)
@@ -367,10 +368,11 @@ func _plates(cells: Dictionary) -> void:
 
 
 ## The name a plate carries: the street without the first names OpenStreetMap gives some, "al."
-## and "pl." for avenues and squares, "Wyb." for the embankment.
+## and "pl." for avenues and squares, "Wyb." for the embankment; names whose first word is part of
+## them (PLATE_WHOLE) stay whole.
 static func plate_name(name: String) -> String:
 	var parts := name.split(" ")
-	if parts.size() < 2:
+	if parts.size() < 2 or PLATE_WHOLE.has(name):
 		return name
 	var last: String = parts[parts.size() - 1]
 	match parts[0]:
