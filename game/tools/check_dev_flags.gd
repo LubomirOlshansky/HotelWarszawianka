@@ -293,8 +293,8 @@ func _street_sample() -> void:
 	var empty := DevFlags.new()
 	empty.m = game
 	empty.parse_with(PackedStringArray(["--view-bench="]))
-	if not empty.no_save or not empty.view_bench_requested or empty.wants_harness():
-		_fails.append("empty --view-bench= must disable saves without starting a drive")
+	if not empty.no_save or empty.view_bench != "missing":
+		_fails.append("empty --view-bench= must disable saves and reach the harness's rejection")
 	var place := DevFlags.new()
 	place.m = game
 	place.parse_with(PackedStringArray(["--street-sample", "--place-pass=03a", "--title", "--place-clock-hold",

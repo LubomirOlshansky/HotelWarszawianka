@@ -739,10 +739,6 @@ func _ready() -> void:
 	_pause.city_drawn_changed.connect(_draw_city)
 	flags.m = self
 	flags.parse()
-	if flags.view_bench_requested and flags.view_bench.is_empty():
-		push_error("view bench: --view-bench= requires a mode")
-		get_tree().quit(1)
-		return
 	barrier_cull = CityBarriers.from_flags(flags) as BarrierCull
 	_trap_start()  # the error trap (TD-14): before anything else can fail
 	Gamepad.install()  # the gamepad loop: the pad's stick and trigger actions
@@ -1130,9 +1126,7 @@ func _remember_frame(dt: float, now := false) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(wet_streaks) and wet_streaks.get_parent() == null:
 		wet_streaks.free()  # a check's main.gd that never built the world (no tree owns it)
-	if what == NOTIFICATION_PAUSED or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_RESUMED:
-		if flags.view_bench == "live" and _stats != null:
-			_stats.interrupt_live()
+	if _stats != null and what in [NOTIFICATION_PAUSED, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_RESUMED]: _stats.interrupt_live()
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
 		if is_instance_valid(hud):
 			hud.release_all()
