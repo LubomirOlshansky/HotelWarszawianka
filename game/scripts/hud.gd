@@ -90,6 +90,8 @@ const ROUTE_OUTLINE := UiKit.NAV_OUTLINE
 const TURN_WHITE := UiKit.NAV_WHITE
 const TURN_OFFSET := 32.0
 const LENS_CUE_SCALE := 1.35
+## From the driver's seat the road ends here (a share of the safe height); the gauges start below.
+const CABIN_ROAD_END := 0.55
 const TURN_HIDE_M := 10.0
 ## How solid the plate under the metres is (`_word_plate`): the road still shows a little.
 const WORD_PLATE_A := 0.86
@@ -8866,6 +8868,8 @@ func turn_entrance_layout(reserve := false) -> Dictionary:
 		if panel.visible and panel.get_global_rect().intersects(box):
 			return {}
 	if _nav_car_box(Vector2(25.0, 14.0)).intersects(box):
+		return {}
+	if _nav_inside and tip.y > _safe.position.y + _safe.size.y * CABIN_ROAD_END:
 		return {}
 	if _turn_alpha > 0.0 and (turn_cue_layout(1.0).get("box", Rect2()) as Rect2).intersects(box):
 		return {}

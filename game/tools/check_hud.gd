@@ -4851,6 +4851,10 @@ func _check_turn_cue(hud: CanvasLayer, tag: String) -> void:
 	if not box.has_area() or not is_equal_approx(box.get_center().x, safe.get_center().x) \
 			or not is_equal_approx(box.position.y, float(hud._top_y)):
 		problems.append("%s: the cabin cue missed the top-centre slot with the car behind the lens" % tag)
+	hud.set_turn_entrance(safe.position + safe.size * Vector2(0.45, 0.62), "Żelazna", 1.0)
+	if not hud.turn_entrance_layout().is_empty():
+		problems.append("%s: from the driver's seat the street name sits on the gauges" % tag)
+	hud.set_turn_entrance(Vector2.INF, "", 0.0)
 	guide.call(-1.0, 0.25)
 	guide.call(-1.0, 0.01, false)
 	if hud.edge_pointer().is_empty():

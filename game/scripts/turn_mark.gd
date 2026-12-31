@@ -6,15 +6,16 @@ const Beacon := preload("res://scripts/beacon.gd")
 const RouteTrack := preload("res://scripts/route_track.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 
-const BEFORE := 28.0
+const BEFORE := 22.0
 const AFTER := 16.0
 const STEP := 1.5
-const WIDTH := 1.5
+const WIDTH := 1.3
 const HEAD_LENGTH := 5.0
-const HEAD_WIDTH := 4.4
+const HEAD_WIDTH := 3.8
 const ROAD_LIFT := 0.25
 const SOFT_START := 10.0
-const ALPHA := 0.55
+## Quiet: it helps, it does not command (the road and its own markings show through).
+const ALPHA := 0.42
 const FADE_IN := 0.25
 const FADE_OUT := 0.20
 ## A bell-shaped average rounds a right angle to about an 8 m radius. Sample symmetrically
