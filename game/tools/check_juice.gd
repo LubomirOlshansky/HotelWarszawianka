@@ -35,6 +35,7 @@ const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Feedback := CollideRules.Feedback
 const DT := 1.0 / 60.0
 const RailFeel := preload("res://scripts/rail_feel.gd")
+const Fakes := preload("res://tools/fakes.gd")
 
 
 ## J9's car: what rail_feel.gd reads of car.gd, and the rocks it was given.
@@ -46,16 +47,10 @@ class RailCar extends CharacterBody3D:
 		rocks += 1
 
 
-## J9's map: every track lies at height 0.
-class RailMap extends Node3D:
-	func deck_height(_g: int, _x: float, _z: float, _lanes := false) -> float:
-		return 0.0
-
-
 ## J9: drives a car from `from` to `to` at `v` m/s over `tracks`, -> [knocks, touches, trembles, rocks, buzzes].
 func _over_rails(tracks: Array, from: Vector2, to: Vector2, v: float, y := 0.0, parked := false) -> Array:
 	var car := RailCar.new()
-	var map := RailMap.new()
+	var map := Fakes.FlatMap.new()
 	root.add_child(map)
 	root.add_child(car)
 	car.parked = parked
