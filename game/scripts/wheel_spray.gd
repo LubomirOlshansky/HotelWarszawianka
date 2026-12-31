@@ -236,7 +236,7 @@ func _reflections(pose: Transform3D, lamps: Array[Vector3], light: float, brakin
 			_reflecting = false
 		return
 	var reach := 2.4 if braking else 1.7
-	var gain := light * (0.30 if braking else 0.16)
+	var gain := light * (0.46 if braking else 0.16)
 	var rear := pose.basis.z
 	if way.length_squared() > 0.0001:
 		var direction := way.normalized()

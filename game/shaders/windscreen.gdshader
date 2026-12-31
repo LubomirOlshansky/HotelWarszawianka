@@ -134,10 +134,12 @@ void fragment() {
 		vec2 pixel_uv = max(vec2(length(vec2(dx.x, dy.x)), length(vec2(dx.y, dy.y))), vec2(0.0001));
 		float radius_px = mix(1.3, 3.5, growth) * mix(0.72, 1.0, h.y);
 		vec2 radii = min(radius_px * pixel_uv, cell * 0.24);
-		vec2 form = (fract(grid) - 0.5 - (h.yz - 0.5) * 0.5) * cell / radii;
+		vec2 form = (fract(grid) - 0.5 - (h.yz - 0.5) * 0.42) * cell / radii;
+		// Taller than wide and heavier at the foot: round ones read as bubbles on the phone.
+		form = vec2(form.x * (1.22 + 0.42 * form.y), form.y * 0.84);
 		float edge = min(0.55 / radius_px, 0.46);
 		float cover = 1.0 - smoothstep(1.0 - edge, 1.0 + edge, length(form));
-		float glint = 1.0 - smoothstep(0.14, 0.76, length((form - vec2(-0.18, 0.46)) * vec2(0.82, 1.2)));
+		float glint = 1.0 - smoothstep(0.10, 0.62, length((form - vec2(-0.16, 0.40)) * vec2(1.0, 0.95)));
 		float rim = smoothstep(0.03, 0.70, -form.y);
 		vec3 water_colour = mix(vec3(0.35, 0.43, 0.51), vec3(0.012, 0.019, 0.028), rim);
 		water_colour = (water_colour + glint * vec3(0.63, 0.64, 0.65)) * mix(0.43, 1.0, daylight);
