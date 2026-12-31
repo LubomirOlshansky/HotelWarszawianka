@@ -638,6 +638,7 @@ const ENTRY_DESCENT := 0.64
 const ENTRY_REACH_EASE := 1.6
 const ENTRY_CLEAR := 0.35
 const ENTRY_NEAR := 0.06
+const ENTRY_SEAT := 0.2  ## how far behind the eye (m) the cabin is first seen
 const HANDOFF := 0.24
 ## A failed sector may keep returning to the worker queue. Bound the
 ## flight without treating a proxy as a safe destination.
@@ -731,9 +732,13 @@ func enter(cam: Camera3D, high: Transform3D, seat: Transform3D, body: Transform3
 	var inside := at.z <= entry.z and t >= ENTRY_DESCENT
 	var blend := 1.0 - smoothstep(eye.z, entry.z, at.z) if inside else 0.0
 	if inside:
+		# The pane fills the picture at the swap, so go on from close behind the seat. A cabin has no floor and
+		# no rear seats: drawn from the glass it hung in the street for three frames.
+		at.z = eye.z + (at.z - eye.z) * minf(ENTRY_SEAT / maxf(entry.z - eye.z, ENTRY_SEAT), 1.0)
 		at += (local * seat.origin - eye) * blend
 	var ease := smoothstep(0.0, 1.0, t)
-	cam.global_transform = Transform3D(high.basis.slerp(seat.basis, ease), body * at)
+	# Between two physics ticks a car thrown off a wall has a basis that is not quite a rotation: slerp gives up on it.
+	cam.global_transform = Transform3D(high.basis.orthonormalized().slerp(seat.basis.orthonormalized(), ease), body * at)
 	cam.fov = lerpf(50.0, fov, smoothstep(0.0, ENTRY_DESCENT, t))
 	cam.near = lerpf(near, ENTRY_NEAR, smoothstep(0.0, ENTRY_ALIGN, t))
 	return inside

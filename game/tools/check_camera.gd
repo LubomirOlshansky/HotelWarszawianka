@@ -790,6 +790,16 @@ func _rear_pane(mesh: Mesh, eye: Vector3) -> Plane:
 	return pane if pane.normal.z >= 0.0 else -pane
 
 
+## An interpolated basis between two ticks of a kick is no clean rotation; the flight still has to look at the road.
+func _entry_tilted(cam: Camera3D) -> void:
+	var f := FollowCamera.new()
+	f.travel = (f.BEHIND + f.INSIDE) * 0.5
+	var turn := Basis(Vector3.UP, 0.4)
+	var bent := Transform3D(Basis(turn.x * 0.98, turn.y, (turn.z + turn.x * 0.03) * 0.97), Vector3.ZERO)
+	f.enter(cam, Transform3D(turn, Vector3(0.0, 6.5, 11.5)), bent, bent, Vector3(-0.3, 1.1, 0.3), Vector3(1.4, 2.1, 1.4), 60.0, 2.5)
+	_expect(cam.global_basis.is_conformal() and cam.global_basis.z.angle_to(turn.z) < 0.1, "the flight keeps its aim on a car thrown by a hit")
+
+
 ## Whether an upper or lower edge of the lens's near plane is on the seats' side of the glass.
 func _through(cam: Camera3D, body: Node3D, pane: Plane) -> bool:
 	var local := body.global_transform.affine_inverse() * cam.global_transform
@@ -809,6 +819,7 @@ func _steady_flights(car: Car, cam: Camera3D, sun: DirectionalLight3D, town: Dec
 	var total := 0
 	var outside := 0
 	var hollow := 0
+	var floating := 0
 	var reverse_error := 0.0
 	var repeats := 0
 	var elapsed := 0.0
@@ -855,6 +866,8 @@ func _steady_flights(car: Car, cam: Camera3D, sun: DirectionalLight3D, town: Dec
 								outside += 1
 							at_glass = at_glass or (not inside and absf(point.y - seat.y) < 0.03)
 							in_window = in_window or inside
+							if inside and point.z > seat.z + FollowCamera.ENTRY_SEAT + 0.01:
+								floating += 1
 							var key := roundi(f.travel * fps * 100.0)
 							if poses.has(key):
 								repeats += 1
@@ -881,6 +894,8 @@ func _steady_flights(car: Car, cam: Camera3D, sun: DirectionalLight3D, town: Dec
 				eyes.release(cam, sun)
 		Models.rich_road = old_rich
 	print("flight: %d frames, %d cabin outside frames, reversal error %.3f mm, full leg %.3f s" % [total, outside, reverse_error * 1000.0, elapsed])
+	_expect(floating == 0, "the cabin is never seen from the rear seats, where its floor is missing (%d frames)" % floating)
+	_entry_tilted(cam)
 	_expect(hollow == 0, "the car is never drawn once the picture's edge is through its rear glass (%d frames)" % hollow)
 	_expect(outside == 0 and repeats > 0 and reverse_error < 0.001 and elapsed <= 0.45 + 1.0 / 30.0,
 			"flights stay below the roof and reverse on the same path")
