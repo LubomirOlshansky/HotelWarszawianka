@@ -15,6 +15,7 @@ the job. The other half is F's usual ask: how to make it cooler, funnier, cleare
 | Plan or design document | agent `critic` | section 3 here |
 | Built feature, quest, mini-game | agent `critic`, after `play-tester` has played it | section 4 here |
 | Screen, HUD, menu, the site | agent `critic` | `impeccable` (its `reference/critique.md`) |
+| Anything visible: is something crooked? | agent `crooked-check`, always, before the merge | `docs/QUALITY-GATES.md` |
 | Look of the game, 2D art | agent `art-director` | `screenshot-review` |
 | Rebuilt place, houses | the thread | `place-match` |
 | Race street | agent `street-critic` | `race-street` |
@@ -36,7 +37,7 @@ The reviewer did not make the thing. Give them:
 Never give them your opinion, your worries or how hard it was. A reviewer who is told what to think finds it.
 
 For a built thing or a picture, bring **fresh** pictures of its **weakest** places, not the best angle: the busiest frame, the far end, night, the smallest
-phone, the first second, the worst wording. Put the reference (the real street, the game F named) beside it.
+phone, the first second, the worst wording. Put the version of its kind that F accepted (`docs/QUALITY-GATES.md`) beside it, and ask for a verdict: level, better or weaker, and where. Put the reference (the real street, the game F named) beside it.
 
 ## 3. A plan
 
