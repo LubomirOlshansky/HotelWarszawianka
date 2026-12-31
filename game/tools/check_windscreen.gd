@@ -76,8 +76,8 @@ func _shader_contract() -> void:
 		_expect(code.contains(expression), "shader twin changed: " + expression)
 	_expect(code.contains("depth_draw_never") and not code.contains("depth_test_disabled"),
 			"the pane receives opaque depth without writing depth")
-	_expect(code.count("textureLod(scene_colour,") == 2 and code.count("textureLod(scene_depth,") == 1,
-			"the full glass's screen taps stay bounded")
+	_expect(code.count("textureLod(scene_colour,") == 1 and not code.contains("hint_depth_texture"),
+			"the full glass reads the screen once and never the depth (three reads cost 0.36 ms on the A56)")
 
 
 func _last(p: Vector2, blade: Vector4, angles: Vector3, time: float, stroke: Vector4, width: float) -> float:
