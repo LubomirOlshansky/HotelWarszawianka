@@ -36,6 +36,7 @@ extends Node3D
 ## (walkers, runners and far riders at 7.5 Hz) only while something is near the view; far from
 ## all of it nothing but the tick runs. The rules are static functions (check_city_life.gd runs them on synthetic clocks and dates).
 
+const TickTurns := preload("res://scripts/tick_turns.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const Rules := preload("res://scripts/road_rules.gd")
 const Models := preload("res://scripts/models.gd")
@@ -2158,7 +2159,7 @@ func _process(dt: float) -> void:
 		force_gang(Vector2(gang_at.x, gang_at.y), GANG_TEASER_N, gang_dir)
 		gang_at.z = -1.0
 	_tick_t += dt
-	if _tick_t >= TICK:
+	if _tick_t + 0.000001 >= TICK and TickTurns.mine(self, _tick_t - TICK):
 		var step := _tick_t
 		_tick_t = 0.0
 		tick(step)
