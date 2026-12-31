@@ -2292,6 +2292,8 @@ for s in $want; do
 		ghostgate) check ghostgate '^check_ghost_gate:' --script res://tools/check_ghost_gate.gd ;;
 		# The rising chase (camera rework 2026-12-05): the angle's curve, the sight rule, rates, Obraz's row, old saves, main.gd's wiring.
 		camera) check camera '^check_camera:' --script res://tools/check_camera.gd ;;
+		# Fitted cabins at both detail levels: night emission, wide roof, door coverage and steering rim.
+		cabin) check cabin '^check_cabin:' --script res://tools/check_cabin.gd --quit-after 3600 -- --nosave ;;
 		# Car balance (camera rework PR 4): launch, reach, knee, engine stages, pinned classes, sight at top and in nitro.
 		carbalance) check carbalance '^check_car_balance:' --script res://tools/check_car_balance.gd ;;
 		riverrace)
