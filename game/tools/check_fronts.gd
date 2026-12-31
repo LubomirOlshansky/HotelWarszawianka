@@ -440,10 +440,13 @@ func _holes(polys: Array[PackedVector2Array], tops: Array[float], look: Dictiona
 						if not _blocked(from, target):
 							var deep := _deep_opening(target)
 							if deep > 0.0:
-								# Two rays a few centimetres apart: one alone can run along an arch's own seam.
+								# A hand's width aside: through the middle a ray runs along an arch's own seam.
+								# Two places, because the shift itself can land on a seam of the back wall.
 								var back := target - Vector3(out.x, 0.0, out.y) * (deep - INSIDE)
-								var aside := Vector3(along.x, 0.0, along.y) * 0.04
-								if [back, back + aside].any(func(p: Vector3) -> bool: return _blocked(p + dir * (4.0 + deep), p)):
+								var side := Vector3(along.x, 0.0, along.y)
+								if [0.05, -0.07].any(func(shift: float) -> bool:
+										var p := back + side * shift
+										return _blocked(p + dir * (4.0 + deep), p)):
 									continue
 							found.append(target)
 							break

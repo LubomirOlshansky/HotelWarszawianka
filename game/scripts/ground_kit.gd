@@ -1672,7 +1672,8 @@ func _gf_bay(row: GroundRow, l: float, r: float, g: float, unit: Dictionary, hea
 			_kquad(l - 0.14, r + 0.14, sill - 0.14, sill - 0.1, v, row.trim)
 	_gf_inscriptions(row, l, r, spring, h, unit)
 	if unit.has("garland"):
-		_gf_balloons(row, l, r, sill, spring, rise, Color(unit.garland))
+		# On a gate the leaves start over the corner guards, which stand as far out as the petals.
+		_gf_balloons(row, l, r, sill + (0.66 if gate else 0.0), spring, rise, Color(unit.garland))
 	if unit.get("bulbs", false):
 		_gf_bulbs(row, l, r, sill, spring, rise)
 	if unit.has("roundel"):

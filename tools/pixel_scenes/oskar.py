@@ -1,13 +1,13 @@
-"""The late striker's two films (striker_lift.gd), drawn point by point with draw.py: `oskar_pickup`, off the club's roof
-on his sofa, and `oskar_goal`.
+"""The late striker's opening, pickup and three endings, drawn point by point with draw.py.
 
-usage: python3 oskar.py FRAMES.npz   (then pack.py FRAMES.npz NAME DIR --fps=12, and pack.gd)
+usage: python3 oskar.py FRAMES.npz [SHEETS_DIR]   (then pack.py FRAMES.npz NAME DIR --fps=12, and pack.gd)
 """
 
 import math
 import sys
+from functools import partial
+from pathlib import Path
 
-import numpy as np
 from PIL import Image, ImageDraw
 
 from draw import *
@@ -21,6 +21,11 @@ MATE = {"top": GREEN, "top2": GREEN2, "shorts": WHITE, "sock": GREEN, "boot": IN
 BALD = MATE | {"hair": (232, 190, 96), "hair2": (188, 140, 62)}
 FOE = {"top": RED, "top2": RED2, "shorts": INK, "sock": RED, "boot": WHITE, "hair": (52, 40, 44), "hair2": (34, 28, 34)}
 KEEPER = {"top": BLUE, "top2": BLUE2, "shorts": (44, 52, 92), "sock": BLUE, "boot": GOLD, "hair": (232, 190, 96), "hair2": (188, 140, 62)}
+MINUTES = ("1'", "60'", "90+3'")
+MINUTE_GLYPHS = FONT | {
+    "3": "110001010001110", "6": "011100110101010",
+    "9": "010101011001110", "+": "000010111010000",
+}
 
 # --- Stadion Leguminy ---------------------------------------------------------------------------
 
@@ -57,7 +62,7 @@ def stands(d, top, low, cam, t, joy, rows=4, step=7):
             fan(d, x, y - hop, n, r, up, 0.62 + 0.38 * (r + 1) / rows)
 
 
-def far_view(im, t, cam, score, joy):
+def far_view(im, t, cam, score, joy, minute=""):
     """The sky, the Palace over the roof, the folded roof, the stand, the boards, the grass."""
     d = ImageDraw.Draw(im)
     edges = [0, 5, 10, 15, 19]
@@ -95,6 +100,13 @@ def far_view(im, t, cam, score, joy):
     small(d, x + 43, 28, str(score), GOLD if joy and int(t * 6) % 2 else WHITE)
     small(d, x + 3, 35, "KISIEL", (255, 132, 160))
     small(d, x + 43, 35, "0", WHITE)
+    if minute:
+        d.rectangle((x - 1, 42, x + 49, 47), GREY2)
+        d.rectangle((x, 41, x + 48, 46), INK)
+        for j, ch in enumerate(minute):
+            for i, pixel in enumerate(MINUTE_GLYPHS[ch]):
+                if pixel == "1":
+                    d.point((x + 3 + j * 4 + i % 3, 42 + i // 3), GOLD)
     # The boards.
     d.rectangle((0, 48, W, 55), INK)
     x = -(int(cam) % 212)
@@ -144,12 +156,12 @@ def sofa(im, x, y, tilt, lying):
 TURF = 80
 
 
-def arrives():
+def arrives(minute):
     """The sofa swings in on the rope; he is off it before the rope is slack."""
     for f in range(26):
         t = f / FPS
         im = picture()
-        far_view(im, t, 0, 0, False)
+        far_view(im, t, 0, 0, False, minute)
         k = min(1.0, t / 1.15)
         k = 1 - (1 - k) ** 2
         sw = math.sin(t * 5.2) * (1 - k)
@@ -181,14 +193,14 @@ def arrives():
         yield im
 
 
-def runs():
+def runs(minute):
     """Past one who slides under him and one who is left turning; the camera runs along."""
     n_ = 25
     for f in range(n_):
         t = f / FPS
         im = picture()
         cam = 30 + 118 * t
-        far_view(im, t + 2.2, cam, 0, False)
+        far_view(im, t + 2.2, cam, 0, False, minute)
         ox = 66 + 8 * t
         jump = 0.0
         if 0.42 < t < 1.0:
@@ -393,9 +405,9 @@ def saves_nothing():
         yield im
 
 
-def crowd():
+def crowd(stoppage):
     """The stand from close by: scarves, arms, a drum, and the word."""
-    for f in range(16):
+    for f in range(22 if stoppage else 16):
         t = f / FPS
         im = picture()
         d = ImageDraw.Draw(im)
@@ -406,7 +418,7 @@ def crowd():
         for r in range(2):
             for i in range(9 - r):
                 x = 2 + i * 24 + r * 12 - 6
-                y = 46 + r * 22 - round(6 * abs(math.sin(t * 8.2 + i * 1.9 + r * 2.4)))
+                y = 46 + r * 22 - round((10 if stoppage else 6) * abs(math.sin(t * 8.2 + i * 1.9 + r * 2.4)))
                 n = i * 3 + r * 5
                 top = [GREEN, WHITE, GREEN, GREEN2, GOLD][n % 5]
                 skin = [SKIN, SKIN2, (150, 98, 74)][n % 3]
@@ -424,20 +436,28 @@ def crowd():
                 elif n % 3 == 1:
                     s.box(x - 6, y + 5, 13, 3, GREEN if top != GREEN else WHITE)
                 s.put(im)
-        confetti(im, t)
+        if stoppage:  # the end of the match: flags over both aisles
+            for x, sign in ((29, 1), (163, -1)):
+                s = Sprite()
+                y = 15 + round(4 * math.sin(8 * t + sign))
+                s.limb((x - sign * 6, 47), (x, y), 1, GREY)
+                for j in range(18):
+                    s.box(x + j * sign, y + round(2 * math.sin(j * 0.4 - t * 9)), 1, 8, GREEN if j < 9 else WHITE)
+                s.put(im)
+        confetti(im, t, 90 if stoppage else 54)
         if f >= 2:
             word(im, 14, 22, "GOOOL!", 5, GOLD if f % 6 < 4 else WHITE, lambda n: -round(4 * abs(math.sin(t * 7 - n * 0.6))) - (6 if f == 2 else 0))
         yield im
 
 
-def cheers():
+def cheers(minute, stoppage):
     """To the corner on his knees, and the others on top of him. 1:0 on the board."""
     for f in range(34):
         t = f / FPS
         im = picture()
         k = 1 - math.exp(-3.0 * t)
         cam = 40 + 34 * k
-        far_view(im, t + 6, cam, 1, True)
+        far_view(im, t + 6, cam, 1, True, minute)
         ox = 30 + 62 * k
         d = ImageDraw.Draw(im)
         if t < 0.9:
@@ -460,7 +480,143 @@ def cheers():
                 up = 8 * abs(math.sin(t * 7.5 + i * 1.3))
                 facing(im, round(x), round(TURF - up), MATE if i < 2 else BALD, 24 + 8 * math.sin(t * 9 + i), tuck=up / 8)
         facing(im, round(ox), TURF + 3, OSKAR, 38 + 14 * math.sin(t * 9), kneel=True, oskar=True)
-        confetti(im, t + 1.4)
+        confetti(im, t + 1.4, 78 if stoppage else 54)
+        yield im
+
+
+def halina(im, x, y, look, hands, smile=False, blink=False):
+    """The manager in her sideline jacket. Hands are relative to her shoulders."""
+    s = Sprite()
+    jacket, shade_ = (66, 58, 94), (44, 40, 70)
+    hair, hair_light = (53, 33, 43), (97, 54, 53)
+
+    def profile(points):
+        return [(x + look * dx, y + dy) for dx, dy in points]
+
+    s.poly([(x - 13, y + 2), (x - 6, y - 4), (x + 8, y - 4), (x + 15, y + 4),
+            (x + 12, y + 25), (x + 16, y + 42), (x - 16, y + 42), (x - 12, y + 25)], jacket)
+    s.limb((x - 11, y + 9), (x - 10, y + 26), 3, shade_)
+    s.limb((x - 10, y + 26), (x - 13, y + 41), 3, shade_)
+    s.box(x - 4, y - 12, 8, 10, SKIN2)
+    s.poly([(x - 9, y - 3), (x - 3, y - 5), (x + 1, y + 3), (x - 7, y + 1)], GREEN2)
+    s.poly([(x + 3, y - 5), (x + 9, y - 3), (x + 8, y + 1), (x + 1, y + 3)], GREEN2)
+    s.limb((x + 1, y + 4), (x + 1, y + 39), 1, GREY2)
+    s.limb((x - 6, y - 1), (x + 1, y + 13), 1, GREY)
+    s.limb((x + 6, y - 1), (x + 1, y + 13), 1, GREY)
+    s.box(x - 1, y + 13, 6, 3, GOLD)  # whistle
+    s.box(x + 2, y + 13, 2, 1, INK)
+    for sign, (dx, dy) in zip((-1, 1), hands):
+        shoulder = (x + sign * 12, y + 4)
+        elbow = (x + sign * 18, y + 13)
+        s.limb(shoulder, elbow, 6, shade_)
+        s.limb(elbow, (x + dx, y + dy), 5, jacket)
+        s.box(x + dx - 2, y + dy - 2, 5, 5, SKIN)
+    # The tied hair sits clear of the shoulder and reaches below it.
+    s.poly(profile([(-8, -23), (-16, -21), (-20, -14), (-20, -4), (-25, 13),
+                    (-20, 12), (-14, 5), (-12, -9), (-8, -15)]), hair)
+    s.limb(*profile([(-15, -19), (-18, -5)]), 2, hair_light)
+    s.limb(*profile([(-10, -22), (-9, -17)]), 2, GREEN)
+    s.poly(profile([(-8, -24), (4, -25), (8, -22), (9, -17), (12, -14),
+                    (9, -12), (8, -8), (4, -6), (-3, -7), (-8, -13)]), SKIN)
+    s.poly(profile([(-10, -16), (-11, -23), (-7, -28), (4, -28), (9, -24),
+                    (7, -21), (2, -23), (-3, -19), (-6, -13)]), hair)
+    s.limb(*profile([(-7, -25), (3, -26)]), 2, hair_light)
+    s.limb(*profile([(4, -18), (7, -18)]), 1, hair)
+    if not blink:
+        s.limb(*profile([(6, -17), (6, -16)]), 1, INK)
+    s.limb(*profile([(5, -10 + int(smile)), (8, -10)]), 1, HAIR2)
+    s.box(x - look * 4, y - 12, 2, 2, GOLD)
+    s.put(im)
+
+
+def warmup():
+    """0–2 s. Halina turns toward the conspicuously empty station in the warm-up line."""
+    for f in range(24):
+        t = f / FPS
+        im = picture()
+        far_view(im, t, 0, 0, False)
+        d = ImageDraw.Draw(im)
+        # The line of cones leaves a whole station of open grass here.
+        for x in (56, 71, 86, 110, 134, 149, 164):
+            d.polygon([(x - 4, 64), (x - 2, 59), (x + 2, 59), (x + 4, 64)], ORANGE)
+        d.line([(100, 62), (100, 66), (105, 66)], WHITE)
+        d.line([(115, 66), (120, 66), (120, 62)], WHITE)
+        for i, x in enumerate((56, 71, 86, 134, 149, 164)):
+            step = math.sin(t * 8.5 + i * 0.37)
+            shadow(im, x, 66, 6)
+            a, b = round(60 * max(0, step)), round(60 * max(0, -step))
+            man(im, (x - 1, 54 - abs(step)), MATE if i % 2 else BALD, 1,
+                (a, -a // 3), (b, -b // 3), (b - 21, 40), (a - 21, 58))
+        reach = min(1.0, max(0.0, (f - 8) / 6))
+        halina(im, 32, 72, -1 if f < 5 else 1, ((-15, 23), (19 + round(14 * reach), 14 - round(12 * reach))),
+               blink=f in (5, 17))
+        yield im
+
+
+def stadium_clock():
+    """2–3.42 s. A close cut to the stadium clock as its second hand reaches twelve."""
+    for f in range(17):
+        im = picture()
+        far_view(im, 2 + f / FPS, 40, 0, False)
+        d = ImageDraw.Draw(im)
+        d.rectangle((41, 0, 151, 66), STAND2)
+        d.rectangle((43, 0, 149, 64), (66, 58, 94))
+        d.rectangle((43, 63, 149, 64), GREY2)
+        center = (96, 34)
+        d.ellipse((66, 4, 126, 64), STAND2)
+        d.ellipse((69, 7, 123, 61), WHITE)
+        for j in range(12):
+            a = j * math.tau / 12
+            d.line([turn(center, math.degrees(a), r) for r in (22, 25)], GREY2, 2 if j % 3 == 0 else 1)
+        d.line([center, turn(center, 67, 13)], STAND2, 3)
+        d.line([center, turn(center, 175, 20)], STAND2, 2)
+        d.line([center, turn(center, 150 + 6 * (f // 3), 21)], RED, 2)
+        d.rectangle((95, 33, 97, 35), STAND2)
+        yield im
+
+
+def bench():
+    """At the touchline, the orange-haired substitute gets the signal and rises from the dugout."""
+    for f in range(20):
+        t = f / FPS
+        im = picture()
+        far_view(im, t, 0, 0, False, MINUTES[1])
+        d = ImageDraw.Draw(im)
+        d.polygon([(17, 75), (17, 46), (29, 36), (94, 36), (106, 46), (106, 75)], STAND2)
+        d.polygon([(21, 73), (21, 48), (31, 40), (91, 40), (102, 48), (102, 73)], (112, 158, 196))
+        d.rectangle((24, 64, 100, 67), WHITE)
+        d.rectangle((25, 68, 99, 70), GREY2)
+        for x in (36, 56):
+            man(im, (x, 63), BALD if x == 36 else MATE, -7, (83, 0), (69, 1), (20, 76), (31, 80))
+        if f < 8:
+            man(im, (78, 63), OSKAR, 4 + f, (82, 2), (72, 0), (33, 78), (17, 76), band=True)
+        elif f < 12:
+            man(im, (78 + (f - 8) * 2, 63 - (f - 8)), OSKAR, 24, (27, 22), (-8, -21), (34, 78), (-25, -40), band=True)
+        else:
+            a, b, c, e, up = running((t - 1) * 2.7)
+            man(im, (85 + (f - 12) * 12, 63 - up), OSKAR, 17, a, b, c, e, band=True)
+        signal = min(1.0, f / 5)
+        halina(im, 137, 64, -1 if f < 9 else 1, ((-17, 22), (19 + round(17 * signal), 18 - round(18 * signal))))
+        yield im
+
+
+def relief(entry):
+    """Halina sees it go in. A nod, a breath of relief, or both hands up in stoppage time."""
+    for f in range(14):
+        t = f / FPS
+        im = picture()
+        far_view(im, t + 6, 18, 1, True, MINUTES[entry])
+        k = min(1.0, f / 6)
+        if entry == 2:
+            hands = ((-26, 18 - round(34 * k)), (26, 18 - round(34 * k)))
+            y = 56 - round(4 * abs(math.sin(t * 8)))
+        elif entry == 1:
+            hands = ((-13, 18), (6 + round(6 * k), -3 + round(12 * k)))
+            y = 54 + round(4 * k)
+        else:
+            hands = ((-19, 22), (15, 5 + round(15 * k)))
+            y = 55 + round(3 * math.sin(math.pi * k))
+        halina(im, 84, y, 1, hands, smile=f > 5, blink=f in (3, 4))
         yield im
 
 
@@ -634,13 +790,143 @@ def dj(im, x, y, t):
     small(ImageDraw.Draw(im), x - 13, y - 5, "THE WJU", PINK if int(t * 5) % 4 else WHITE)
 
 
-def party(im, y, t, wind=0.0, wild=False):
+def party(im, y, t, wind):
     """The guests behind the sofa, dancing; `wind`: the helicopter is over them."""
     for i, (x, dy) in enumerate(((33, 13), (100, 11), (111, 31), (177, 28))):
-        up = (7 if wild else 3) * abs(math.sin(t * 7 + i * 1.4))
+        up = 3 * abs(math.sin(t * 7 + i * 1.4))
         sway = round(2 * math.sin(t * 7 + i) + wind)
         shadow(im, x, round(y + dy), 7, DECK[1])
-        facing(im, x + sway, round(y + dy - up), DANCERS[i], (36 if wild else 54) + (14 if wild else 24) * math.sin(t * 7 + i * 2), tuck=up / 9)
+        facing(im, x + sway, round(y + dy - up), DANCERS[i], 54 + 24 * math.sin(t * 7 + i * 2), tuck=up / 9)
+
+
+def lounge_close(im, t, gaze):
+    """Oskar reclines on the terrace with the armrest clear on the right."""
+    skyline(im, -18, 43)
+    deck(im, 44, t)
+    dj(im, 154, 48, t)
+    shadow(im, 94, 78, 76, DECK[1])
+    s = Sprite()
+    s.poly([(25, 68), (32, 53), (42, 44), (144, 44), (159, 51), (167, 66), (164, 74), (28, 74)], WHITE)
+    s.box(27, 70, 137, 5, GREY)
+    for x in (33, 152):
+        s.box(x, 75, 6, 3, GOLD)
+    for x in (81, 119):
+        s.box(x, 46, 1, 15, GREY)
+    s.poly([(37, 56), (69, 44), (80, 57), (64, 67), (39, 65)], (134, 82, 196))
+    s.put(im)
+
+    s = Sprite()
+    s.limb((98, 66), (120, 60), 8, SKIN2)
+    s.limb((120, 60), (145, 63), 6, GREEN2)
+    s.limb((101, 65), (122, 65), 7, SKIN)
+    s.limb((122, 65), (147, 68), 5, GREEN)
+    s.box(144, 63, 9, 7, ORANGE)
+    s.poly([(92, 57), (105, 57), (112, 66), (103, 69), (91, 67)], WHITE)
+    s.poly([(66, 48), (79, 46), (94, 54), (102, 57), (95, 67), (77, 63), (63, 55)], GREEN)
+    s.limb((66, 56), (96, 65), 3, GREEN2)
+    y = 24 - round(2 * gaze)
+    s.box(61, y + 22, 12, 11, SKIN2)
+    s.poly([(47, y + 5), (53, y), (71, y + 1), (77, y + 7), (77, y + 20),
+            (70, y + 26), (55, y + 23), (48, y + 16)], SKIN)
+    s.poly([(45, y + 15), (43, y + 6), (47, y + 1), (52, y - 2), (65, y - 3),
+            (75, y), (77, y + 5), (48, y + 10), (50, y + 18)], HAIR2)
+    s.limb((48, y + 4), (69, y), 4, HAIR)
+    s.limb((48, y + 9), (76, y + 6), 2, WHITE)
+    s.box(53, y + 11, 10, 7, GOLD)
+    s.box(66, y + 11, 10, 7, GOLD)
+    s.box(63, y + 12, 3, 2, ORANGE)
+    for x in (55, 68):
+        s.box(x, y + 12, 6, 4, WHITE)
+        s.box(x + round(3 * gaze), y + 12, 2, 4, INK)
+    s.box(69, y + 21, 5, 1, HAIR2)
+    s.put(im)
+
+    s = Sprite()
+    for x in (22, 140):
+        s.poly([(x, 72), (x, 60), (x + 5, 55), (x + 23, 55), (x + 28, 60), (x + 28, 72)], WHITE)
+        s.box(x + 2, 68, 25, 5, GREY)
+    s.put(im)
+
+
+def checks_watch():
+    """3.42–5.17 s. Oskar raises the watch into view and his eyes follow the dial."""
+    for f in range(21):
+        im = picture()
+        up = min(1.0, max(0.0, (f - 3) / 7))
+        up = up * up * (3 - 2 * up)
+        lounge_close(im, f / FPS, up)
+        wx, wy = 118 - round(8 * up), 62 - round(29 * up)
+        s = Sprite()
+        s.limb((77, 52), (94, 64), 8, GREEN)
+        s.limb((94, 64), (wx, wy), 6, SKIN)
+        s.limb((wx, wy), (wx + 5, wy - 6), 7, SKIN)
+        s.limb((wx - 6, wy + 4), (wx + 5, wy + 5), 6, HAIR2)
+        s.poly([(wx - 7, wy - 5), (wx - 3, wy - 8), (wx + 4, wy - 8), (wx + 8, wy - 4),
+                (wx + 8, wy + 4), (wx + 4, wy + 8), (wx - 3, wy + 8), (wx - 7, wy + 5)], GOLD)
+        s.box(wx - 4, wy - 5, 10, 11, WHITE)
+        s.limb((wx, wy - 3), (wx, wy), 1, INK)
+        s.limb((wx, wy), (wx + 3, wy + 2), 1, INK)
+        s.put(im)
+        if 10 <= f < 14:
+            d = ImageDraw.Draw(im)
+            d.line((wx + 10, wy - 8, wx + 13, wy - 11), GOLD)
+            d.line((wx + 12, wy - 4, wx + 16, wy - 5), WHITE)
+        yield im
+
+
+def sofa_thought(im, f):
+    """The request, pictured as a red helicopter with the same white sofa on its sling."""
+    s = Sprite()
+    lilac = (214, 210, 237)
+    for x, y, rx, ry in ((151, 24, 33, 19), (128, 22, 12, 13), (171, 23, 14, 12),
+                          (146, 14, 21, 10), (158, 33, 21, 11), (114, 39, 5, 4), (103, 43, 3, 3)):
+        s.d.ellipse((x - rx + 20, y - ry + 20, x + rx + 20, y + ry + 20), lilac)
+    s.put(im)
+    s = Sprite()
+    s.box(129, 15, 19, 3, RED2)
+    s.box(127, 12, 4, 7, RED)
+    s.poly([(143, 12), (162, 12), (168, 17), (168, 22), (145, 22)], RED)
+    s.poly([(157, 13), (162, 13), (166, 17), (157, 17)], BLUE)
+    s.box(150, 10, 2, 3, GREY2)
+    r = (15, 10, 6)[f % 3]
+    s.box(151 - r, 8, r * 2 + 1, 1, GREY2)
+    s.box(146, 24, 20, 1, GREY2)
+    s.limb((154, 24), (154, 30), 1, GREEN2)
+    for x in (143, 165):
+        s.limb((154, 30), (x, 35), 1, ORANGE)
+    s.box(143, 34, 23, 6, WHITE)
+    for x in (139, 165):
+        s.box(x, 36, 5, 6, WHITE)
+    s.box(141, 40, 28, 2, GREY)
+    s.put(im)
+
+
+def pats_sofa():
+    """5.17–7 s. Two open-palm pats, a long downward point, and a picture of the plan."""
+    for f in range(22):
+        im = picture()
+        lounge_close(im, 1.75 + f / FPS, 1.0)
+        # Two clear contacts on the white armrest, then a held index finger.
+        pointing = f >= 10
+        hy = 38 + [0, 4, 10, 17, 10, 2, 8, 17, 10, 3][f] if not pointing else 44 + min(f - 10, 2)
+        if pointing:
+            sofa_thought(im, f)
+        s = Sprite()
+        s.limb((78, 50), (106, 51), 8, GREEN)
+        s.limb((106, 51), (143, hy + 2), 6, SKIN)
+        s.box(135, hy, 4, 5, GOLD)
+        s.box(141, hy, 11, 5, SKIN)
+        if pointing:
+            s.box(151, hy + 3, 4, 10, SKIN)
+            s.box(145, hy + 4, 5, 3, SKIN2)
+        else:
+            s.box(150, hy + 1, 10, 3, SKIN)
+        s.put(im)
+        if f in (3, 7):
+            d = ImageDraw.Draw(im)
+            d.line((163, 54, 168, 50), GOLD)
+            d.line((165, 57, 170, 56), WHITE)
+        yield im
 
 
 def comes():
@@ -787,63 +1073,53 @@ def sips():
         yield im
 
 
-def lifts():
-    """Up goes the sofa; the roof and everyone waving sink under it."""
-    for f in range(24):
-        t = f / FPS
-        im = picture()
-        k = max(0.0, t - 0.15)
-        rise = 34 * k * k
-        roof = 48 + round(min(60, 15 * k * k))
-        skyline(im, 6 * k, 46 + round(3 * k * k))
-        if roof < H + 30:
-            deck(im, roof, t + 3)
-            dj(im, 143, roof + 14, t + 3)
-            party(im, roof, t + 3, 1, True)
-            shadow(im, 68, roof + 33, round(max(8, 20 - 6 * k)), DECK[1])
-        sw = 0.07 * math.sin(t * 5)
-        x, y = 68 + 9 * k * k + 40 * sw, 80 - rise + (roof - 48)
-        ring = (x - 60 * sw, y - 33)
-        hx, hy = 70 + 10 * k * k, 15 - rise * 0.35
-        rope(im, (hx - 2, hy + 9), (ring[0], ring[1] - 2))
-        straps(im, x, y, ring, sw)
-        helicopter(im, hx, hy, f, 0.05 * k)
-        sofa(im, round(x), round(y), sw, True)
-        confetti(im, t * 1.7 + 4, 40)
-        yield im
+def ending(entry):
+    minute = MINUTES[entry]
+    stoppage = entry == 2
+    shots = [partial(arrives, minute)]
+    if entry == 1:
+        shots.append(bench)
+    return shots + [
+        partial(runs, minute), boot, saves_nothing, partial(relief, entry),
+        partial(crowd, stoppage), partial(cheers, minute, stoppage),
+    ]
 
 
-def flies():
-    """Over the centre, past the Palace, his smoothie in the air again."""
-    for f in range(34):
-        t = f / FPS
-        im = picture()
-        cam = 24 + 66 * t
-        low = 62
-        skyline(im, cam, low)
-        d = ImageDraw.Draw(im)
-        for i in range(-1, 16):  # the roofs just below, and the street lamps
-            n = i + int(cam * 1.4) // 16
-            x = i * 16 - int(cam * 1.4) % 16
-            h = 8 + n * 7919 % 9
-            d.rectangle((x, 84 - h, x + 14, H), (40, 28, 70)), d.rectangle((x, 84 - h, x + 14, 84 - h), (84, 58, 118))
-            windows(d, x + 2, 87 - h, x + 12, H, n)
-        bob = 1.5 * math.sin(t * 4)
-        hx, hy = 92 + 7 * t, 15 + bob
-        sw = -0.16 + 0.1 * math.sin(t * 3.4)
-        x, y = hx - 14 + 55 * sw, 74 + bob
-        ring = (hx - 9 + 26 * sw, y - 33)
-        rope(im, (hx - 2, hy + 9), (ring[0], ring[1] - 2))
-        straps(im, x, y, ring, -sw)
-        helicopter(im, hx, hy, f, 0.13)
-        sofa(im, round(x), round(y), -sw, True)
-        for i in range(5):  # the air rushing by
-            yy = 20 + i * 13
-            xx = 190 - (f * 13 + i * 71) % 230
-            d.line((xx, yy, xx + 9, yy), (255, 226, 200))
-        yield im
+def contact_sheets(folder, films):
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, shots in films.items():
+        stills = []
+        start = 0
+        for shot in shots:
+            frames = list(shot())
+            draw = shot.func if isinstance(shot, partial) else shot
+            label = draw.__name__.replace("_", " ")
+            if draw is pats_sofa:
+                stills.append((start + 3, "pats the armrest", frames[3]))
+            frame = min(len(frames) - 1, round(len(frames) * 0.65))
+            stills.append((start + frame, label, frames[frame]))
+            start += len(frames)
+        columns = min(3, len(stills))
+        rows = math.ceil(len(stills) / columns)
+        width, height = 2 * W + 12, 2 * H + 30
+        sheet = Image.new("RGB", (columns * width + 12, rows * height + 12), INK)
+        d = ImageDraw.Draw(sheet)
+        for i, (frame, label, picture) in enumerate(stills):
+            still = picture.convert("RGB").resize((2 * W, 2 * H), Image.Resampling.NEAREST)
+            x, y = 12 + i % columns * width, 12 + i // columns * height
+            sheet.paste(still, (x, y))
+            d.text((x, y + 2 * H + 5), f"{frame / FPS:.2f} s   {label}", fill=WHITE)
+        sheet.save(folder / f"{name}.png")
 
 
 if __name__ == "__main__":
-    pickup = [comes, hooks, sips, lifts, flies]
-    save(sys.argv[1], {"oskar_pickup": pickup, "oskar_goal": [arrives, runs, boot, saves_nothing, crowd, cheers]})
+    films = {
+        "oskar_intro": [warmup, stadium_clock, checks_watch, pats_sofa],
+        "oskar_pickup": [comes, hooks, sips],
+        "oskar_goal": ending(0),
+        "oskar_goal_bench": ending(1),
+        "oskar_goal_stoppage": ending(2),
+    }
+    save(sys.argv[1], films)
+    if len(sys.argv) > 2:
+        contact_sheets(Path(sys.argv[2]), films)

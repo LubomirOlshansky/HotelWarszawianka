@@ -1,4 +1,4 @@
-- Northern Nowy Świat has real shops now: 18 houses from Świętokrzyska's side to Ordynacka get their own doors, windows with goods, awnings and signs you can read from the car, by day and at night. Kamienica Mikulskiego gets its columns.
+- Northern Nowy Świat has real shops now: the 18 houses from number 47 to 68 get their own doors, windows with goods, awnings and signs you can read from the car, by day and at night. Kamienica Mikulskiego gets its columns.
 
 ## Backlog
 - fixed: every shop on northern Nowy Świat was the same blue glass with an empty sign and no door
