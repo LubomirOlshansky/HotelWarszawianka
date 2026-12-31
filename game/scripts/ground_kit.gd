@@ -1826,7 +1826,7 @@ func _gf_balloons(row: GroundRow, l: float, r: float, y: float, spring: float, r
 		while along <= length:
 			var p := path[leg].lerp(path[leg + 1], along / length)
 			var size := 0.25 if i % 3 == 0 else 0.2
-			var v := row.face + (0.1 if i % 2 else 0.15)
+			var v := row.face + (0.13 if i % 2 else 0.17)   # clear of the hours plate and small letters at 0.08 to 0.095
 			var shade := col.lightened(0.12 if i % 2 else 0.5)
 			if leaves:
 				shade = col.darkened(0.42 if i % 2 else 0.15)

@@ -13,7 +13,9 @@ extends SceneTree
 ##   - the save: paint and owned paints survive a save and a load (a scratch file);
 ##   - the car: `set_paint` recolours the body (its vertex colours), keeps its material and its
 ##     node count;
-##   - the shop meshes at both detail levels, with and without the GT wing;
+##   - the shop meshes at every quality, with and without the GT wing. Check the five
+##     Behind rears for plate detail and budget, the starter's visible tread, and all seven reversing overlays;
+##   - the reversing draw follows the model and speed, and the brake lights work in daylight;
 ##   - Mirek's lines (dialogue.json "garage"): every tag the card asks for, Polish and English,
 ##     at most 70 characters;
 ##   - E01 (crowds.gd `door_egg` at Lusterko, egg_book.gd `fire` with its conditions: black, a
@@ -65,10 +67,10 @@ const GameCtx := preload("res://scripts/game_ctx.gd")
 const OfferSlot := preload("res://scripts/offer_slot.gd")
 
 
-## Stock triangle counts before the detailed bodies, including both lamp surfaces.
+## Stock triangle counts for cars that still use a simpler body, including both lamp surfaces.
 ## Keep the baseline independent of the builder so a change at both tiers is visible.
 const STOCK_TRIANGLES := {
-	"hatch": 292, "tt": 540, "bolonez": 564, "paszat": 564, "mjata": 548,
+	"tt": 540, "bolonez": 564, "paszat": 564, "mjata": 548,
 	"kadilak": 610, "gr86": 496, "porsza": 530, "bawarka": 790, "mruczelago": 566,
 }
 
@@ -895,7 +897,12 @@ func _check_room_budget() -> void:
 			faces += mesh.get_faces().size() / 3
 		if rich:
 			faces += Room.mirror_cover().get_faces().size() / 3
-		_expect("room geometry has %d triangles, within budget" % faces, faces <= 15000, true)
+		# The parked Kadilak shares the room's three batches. Check the room
+		# against its original allowance and check the car on its own.
+		var car := Models.player_meshes(Models.fin(Color("#8ea6c8")), Models.fin(Color("#c9ccd1")),
+				"player_kadilak", false, false)
+		var parked_triangles := _triangles("parked Kadilak", car)
+		_expect("room geometry has %d triangles, within budget" % faces, faces - parked_triangles <= 15000 - 610, true)
 	var was := Models.rich_road
 	Models.rich_road = false
 	var stage := Stage.new()
@@ -1014,9 +1021,10 @@ func _check_save() -> void:
 
 
 func _check_car() -> void:
-	var car: CharacterBody3D = Car.new()
+	var car := Car.new()
 	root.add_child(car)
 	await process_frame
+	_check_rear_lights(car)
 	var body: MeshInstance3D = car.get("_body_mesh")
 	if body == null:
 		problems.append("car: no body mesh")
@@ -1046,6 +1054,60 @@ func _check_car() -> void:
 	g.free()
 	w.free()
 	car.free()
+
+
+## Put the existing drive step on a flat road and check both the pedal's
+## brake output and the signed-speed switches that control the reversing draw.
+func _check_rear_lights(car: Car) -> void:
+	var reverse := car._body.get_node_or_null("Reversing") as MeshInstance3D
+	_expect("reversing node on the body", reverse != null, true)
+	if reverse == null:
+		return
+	var tail := car._tails[0]
+	_expect("reversing dark at rest", reverse.visible, false)
+	car.lights = 0.0
+	for speed: float in [8.0, -1.0, -0.2, 0.0]:
+		car.forward_speed = speed
+		car._sync_reversing()
+		_expect("reversing at %.1f m/s" % speed, reverse.visible, speed < 0.0)
+	car.forward_speed = -0.2
+	car._sync_reversing()
+	_expect("reversing does not switch back on in the dead band", reverse.visible, false)
+	car.vel = Vector3.FORWARD * 5.0
+	car.braking = true
+	car._physics_process(1.0 / 60.0)
+	_expect("pedal brakes a forward car", car.brakes_on, true)
+	_expect("day brake emission", tail.emission_energy_multiplier, 2.5)
+	car.lights = 1.0
+	_expect("night brake emission", tail.emission_energy_multiplier, 5.0)
+	car.braking = false
+	car._physics_process(1.0 / 60.0)
+	_expect("night released tail emission", tail.emission_energy_multiplier, 3.0)
+	car.lights = 0.0
+	_expect("day released tail emission", tail.emission_energy_multiplier, 0.0)
+	for handling: int in Car.PROFILES:
+		car.set_handling(handling)
+		car.vel = Vector3.BACK
+		car.braking = true
+		car._physics_process(1.0 / 60.0)
+		_expect("held pedal backs up in profile %s" % handling, car.forward_speed < -0.3, true)
+		_expect("held pedal reports no braking in reverse in profile %s" % handling, car.brakes_on, false)
+		_expect("reversing shows in profile %s" % handling, reverse.visible, true)
+		_expect("day tail stays dark in reverse in profile %s" % handling, tail.emission_energy_multiplier, 0.0)
+	car.parked = true
+	_expect("reversing hides on park", reverse.visible, false)
+	car.parked = false
+	car.braking = false
+	car.vel = Vector3.ZERO
+	car.forward_speed = 0.0
+	car._sync_reversing()
+	var hatch_mesh := reverse.mesh
+	car.set_model("paszat")
+	_expect("model swap refits the existing reverse node", reverse.mesh != null and reverse.mesh != hatch_mesh, true)
+	car.set_model("bike")
+	_expect("bike has no reverse mesh", reverse.mesh, null)
+	car.set_model("hatch")
+	car.set_handling(Car.Handling.CRUISE)
 
 
 func _check_lines() -> void:
@@ -1885,10 +1947,10 @@ func _check_looks() -> void:
 	if pad != null and not pad.visible:
 		problems.append("looks: the underglow did not come back off the bike")
 	# Audit 18 Dec (PR #1687): a quality change that crosses High swaps the body only when the car
-	# stands still, never mid-drive.
+	# stands still, never mid-drive. Use a car that still has two bodies.
 	Tiers.level = Tiers.MEDIUM
 	Models.rich_road = Tiers.level >= Tiers.HIGH
-	car.set_model("hatch")
+	car.set_model("bawarka")
 	var plain: Mesh = (car.get("_body_mesh") as MeshInstance3D).mesh
 	Tiers.level = Tiers.HIGH
 	Models.rich_road = Tiers.level >= Tiers.HIGH
@@ -2350,12 +2412,17 @@ func _check_finishes(id: String, surface: Array) -> void:
 	var wing := false
 	var striped := {}
 	for i in positions.size():
-		if uv[i] != Vector2(Models.HERO, 0.25) or colours[i] != Color.YELLOW:
-			continue
 		var p := positions[i]
+		var glow := 0.25
+		if id == "hatch" and p.z > 1.7 and p.y < 1.05:
+			glow *= 0.5
+		if not uv[i].is_equal_approx(Vector2(Models.HERO, glow)) or colours[i] != Color.YELLOW:
+			continue
 		var side := "left" if p.x < 0 else "right"
 		if id != "hatch" or p.y > 1.55:
 			wing = true
+		elif p.y > 1.35 and p.z > 1.3:
+			striped[side + " spoiler"] = true
 		elif p.y > 1.35:
 			striped[side + " roof"] = true
 		elif p.z < -1.8 and p.y < 0.75:
@@ -2366,7 +2433,7 @@ func _check_finishes(id: String, surface: Array) -> void:
 			striped[side + " tailgate"] = true
 	_expect(id + " GT wing colour and glow", wing, id not in ["bawarka", "mruczelago"])
 	if id == "hatch":
-		_expect("twin stripes across four panels", striped.size(), 8)
+		_expect("twin stripes across five panels", striped.size(), 10)
 
 
 ## The card is kept between visits, including when the language changes between them.
@@ -2419,15 +2486,157 @@ const RICH_LENGTHS := {"hatch": 4.0, "bolonez": 4.34, "paszat": 4.67, "mjata": 3
 		"kadilak": 5.6, "bawarka": 4.5, "mruczelago": 4.58}
 
 
+## Required on every road tier, independently of the models' quality switch.
+const REAR_PLATES := {"hatch": "WWA 0873", "bolonez": "WWF 1989", "paszat": "W0 TEDEI",
+		"mjata": "W0 MJATA", "kadilak": "W0 SOFA"}
+const BEHIND_EYE := Vector3(0, 6.5, 11.5)
+
+
+## Measure visible tread from Behind on the rear bumper plane. Follow the
+## road contact and the bottom of the silhouette on each side of the car.
+func _check_rear_tyres(body: ArrayMesh) -> void:
+	var faces := body.get_faces()
+	var plane := body.get_aabb().end.z
+	var tyre := Models.HeroBody.AXLE_Y
+	const REQUIRED := 6
+	for side: float in [-1.0, 1.0]:
+		var contact := AABB()
+		for p in faces:
+			if p.x * side > 0.5 and p.z > 0.9 and absf(p.y) < 0.001:
+				contact = AABB(p, Vector3.ZERO) if contact == AABB() else contact.expand(p)
+		_expect("hatch rear tyre %d on road" % side, contact.size.x > 0.06, true)
+		var patch := contact.get_center()
+		var start := BEHIND_EYE.lerp(patch, (BEHIND_EYE.z - plane) / (BEHIND_EYE.z - patch.z))
+		for p in faces:
+			if p.y < 0.12 and absf(p.x - patch.x) < 0.11 and absf(p.z - patch.z) < 0.3:
+				start.y = minf(start.y, BEHIND_EYE.lerp(p, (BEHIND_EYE.z - plane) / (BEHIND_EYE.z - p.z)).y)
+		var visible := 0
+		for cm in range(REQUIRED + 1):
+			var closest := _rear_hit(faces, BEHIND_EYE, start + Vector3.UP * (cm * 0.01 + 0.001) - BEHIND_EYE)
+			var axle := Vector2(patch.z, tyre)
+			var radius := Vector2(closest.z, closest.y).distance_to(axle)
+			if closest.z < patch.z or absf(radius - tyre) > 0.01:
+				break
+			visible = cm
+		_expect("hatch rear tyre %d visible for at least %d cm (%d cm)" % [side, REQUIRED, visible], visible >= REQUIRED, true)
+
+
+## Sample low and mid-height on the outer corners from behind. The raised
+## cutaways left these rays looking straight through the rear overhang.
+func _check_rear_bumper(id: String, body: ArrayMesh) -> void:
+	const CORNERS := {"bolonez": Vector3(0.74, 0.28, 0.42), "paszat": Vector3(0.75, 0.23, 0.39),
+			"mjata": Vector3(0.72, 0.26, 0.418), "kadilak": Vector3(0.77, 0.328, 0.43)}
+	var corner: Vector3 = CORNERS[id]
+	var faces := body.get_faces()
+	var end := body.get_aabb().end.z
+	for side: float in [-1.0, 1.0]:
+		for y: float in [corner.y, corner.z]:
+			var hit := _rear_hit(faces, Vector3(side * corner.x, y, end + 0.3), Vector3.FORWARD)
+			_expect("%s rear bumper reaches side %d at %.3f m" % [id, side, y], hit.z >= end - 0.15, true)
+
+
+## Nearest triangle on a ray towards the back of the car.
+func _rear_hit(faces: PackedVector3Array, eye: Vector3, direction: Vector3) -> Vector3:
+	var closest := Vector3(0.0, 0.0, -INF)
+	for i in range(0, faces.size(), 3):
+		var hit: Variant = Geometry3D.ray_intersects_triangle(eye, direction, faces[i], faces[i + 1], faces[i + 2])
+		if hit != null and (hit as Vector3).z > closest.z:
+			closest = hit
+	return closest
+
+
+## The strip locates the plate. Each glyph rectangle must be actual dark
+## geometry above the plate and visible from the Behind lens.
+func _check_rear_plate(id: String, body: ArrayMesh) -> void:
+	var surface := body.surface_get_arrays(0)
+	var colours: PackedColorArray = surface[Mesh.ARRAY_COLOR]
+	var vertices: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
+	var strip := Rect2()
+	var z := 0.0
+	for i in vertices.size():
+		var v := vertices[i]
+		if v.z > 1.7 and colours[i].is_equal_approx(Color("#21549b")):
+			var point := Vector2(v.x, v.y)
+			strip = Rect2(point, Vector2.ZERO) if z == 0.0 else strip.expand(point)
+			z = v.z
+	_expect(id + " rear plate has a blue strip", strip.size.x > 0.035 and strip.size.y > 0.10, true)
+	if not strip.has_area():
+		return
+	var label: String = REAR_PLATES[id]
+	var px := 0.475 / Models.PixelFont.width(label)
+	var faces := body.get_faces()
+	for r in Models._text_rects(label):
+		var x := strip.end.x + 0.019 + px * r.position.x
+		var y := strip.end.y - 0.019 - 0.012 * (r.position.y - Models.PixelFont.BODY)
+		var sample := Vector3(x + px * r.size.x * 0.37, y - 0.012 * r.size.y * 0.43, z)
+		var dark := false
+		for i in vertices.size():
+			var p := vertices[i]
+			if is_equal_approx(p.z, z) and is_equal_approx(p.x, x) \
+					and (is_equal_approx(p.y, y - 0.012 * r.size.y) or is_equal_approx(p.y, y)) \
+					and colours[i].is_equal_approx(Color("#101117")):
+				dark = true
+				break
+		var hit := _rear_hit(faces, BEHIND_EYE, sample - BEHIND_EYE)
+		if not dark or not is_equal_approx(hit.z, z):
+			problems.append("%s rear plate %s: a glyph is missing or covered at %s" % [id, label, r.position])
+			break
+
+
+## All seven lamp pairs stay within the coachwork. The separate draw also
+## contains the full fan, whose vertices stay on the road and fade independently.
+func _check_reverse_mesh(id: String, kind: String, body: ArrayMesh, bounds: AABB) -> void:
+	var night := Models.reversing_mesh(kind, bounds.end.z)
+	var day := Models.reversing_mesh(kind, bounds.end.z, 0)
+	_expect(id + " reverse mesh cached", night == Models.reversing_mesh(kind, bounds.end.z), true)
+	_expect(id + " reverse lamp and fan use one surface", night != null and night.get_surface_count() == 1, true)
+	if night == null or night.get_surface_count() != 1 or day == null or day.get_surface_count() != 1:
+		return
+	var surface := night.surface_get_arrays(0)
+	var vertices: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
+	var colours: PackedColorArray = surface[Mesh.ARRAY_COLOR]
+	var day_colours: PackedColorArray = day.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var left := false
+	var right := false
+	var fan := 0.0
+	var fade := 0.0
+	for i in vertices.size():
+		var p := vertices[i]
+		if colours[i].a == 1.0:
+			var fits := p.x >= bounds.position.x and p.x <= bounds.end.x and p.z >= bounds.end.z - 0.35 and p.z <= bounds.end.z + 0.02
+			_expect(id + " reversing pane fits coachwork", fits and day_colours[i].a == 1.0, true)
+			left = left or p.x < 0.0
+			right = right or p.x > 0.0
+		else:
+			_expect(id + " reverse fan clears the road and disappears by day", is_equal_approx(p.y, Models.REVERSE_FAN_UP) and day_colours[i].a == 0.0, true)
+			fan = maxf(fan, p.z - bounds.end.z)
+			fade = maxf(fade, colours[i].a)
+	_expect(id + " has two reversing panes", left and right, true)
+	var opaque := body.get_faces()
+	var indices: PackedInt32Array = surface[Mesh.ARRAY_INDEX]
+	for i in range(0, indices.size(), 3):
+		if colours[indices[i]].a < 1.0:
+			continue
+		var pane := (vertices[indices[i]] + vertices[indices[i + 1]] + vertices[indices[i + 2]]) / 3.0
+		var lens := _rear_hit(opaque, pane + Vector3.BACK * 0.1, Vector3.FORWARD)
+		var clearance := pane.z - lens.z
+		_expect(id + " white pane 1 to 1.5 cm in front of its clear block", clearance >= 0.01 and clearance <= 0.015, true)
+	_expect(id + " fan reaches about 4.5 m and has a translucent peak", fan > 4.4 and fan < 4.7 and fade > 0.0, true)
+
+
 ## Exercise the road default on either side of the quality cut and the car sheet
 ## override while on Medium. Include the bought wing in the budget.
 func _check_meshes() -> void:
 	var before := Tiers.level
+	var was_blocks := Tiers.blocks
+	Tiers.blocks = false
 	var paint := Models.fin(Color.RED, Models.HERO, 1.0)
 	var stripe := Models.fin(Color.WHITE, Models.HERO, 0.3)
 	for item: Dictionary in Upgrades.CARS:
 		var id := str(item["id"])
 		var kind := str(Models.PLAYER_BODIES.get(id, ""))
+		var always := REAR_PLATES.has(id)
+		_expect(id + " detailed road tiers", kind in Models.ALWAYS_RICH, always)
 		var own_wing: Array = []
 		for wing: bool in [false, true]:
 			var label := id + (" with wing" if wing else "")
@@ -2435,7 +2644,7 @@ func _check_meshes() -> void:
 			Models.rich_road = Tiers.level >= Tiers.HIGH
 			var low := Models.player_meshes(paint, stripe, kind, wing)
 			var stock := _triangles(label + " Medium", low)
-			if not wing:
+			if not wing and not always:
 				_expect(label + " stock triangles", stock, STOCK_TRIANGLES.get(id, -1))
 			var sheet := Models.player_meshes(paint, stripe, kind, wing, true)
 			var preview := _triangles(label + " car sheet", sheet)
@@ -2446,31 +2655,52 @@ func _check_meshes() -> void:
 			_expect(label + " car sheet detail", preview, rich)
 			if Models.has_rich_body(kind):
 				_expect(label + " rich body built once", Models.player_meshes(paint, stripe, kind, wing)[0] == high[0], true)
-			if rich > 10000:
-				problems.append("%s: %d triangles at High (budget 10000)" % [label, rich])
+			var budget := 6500 if always else 10000
+			if rich > budget:
+				problems.append("%s: %d triangles at High (budget %d)" % [label, rich, budget])
 			var detailed := RICH_LENGTHS.has(id)
 			_expect(label + " detailed body registered", Models.has_rich_body(kind), detailed)
 			if detailed:
-				_expect(label + " has a detailed body", rich > stock, true)
+				if always:
+					_expect(label + " detailed on Medium", low == high, true)
+				else:
+					_expect(label + " has a detailed body", rich > stock, true)
 				if not high.is_empty() and high[0] != null:
+					if always and not wing:
+						if id == "hatch":
+							_check_rear_tyres(high[0])
+						else:
+							_check_rear_bumper(id, high[0])
+						_check_rear_plate(id, high[0])
 					var bounds := high[0].get_aabb()
 					for m in high:
 						if m != null:
 							bounds = bounds.merge(m.get_aabb())
 					_expect(label + " bumper length", is_equal_approx(bounds.size.z, float(RICH_LENGTHS[id])), true)
 					_expect(label + " width", bounds.position.x >= -0.9 and bounds.end.x <= 0.9, true)
+					if not wing:
+						_check_reverse_mesh(id, kind, high[0], bounds)
+						var starts: Array[Vector3] = []
+						Models.headlight_pools(2.0, 0.58, 17.0, true, 0.4, high[2], false, false, starts)
+						_expect(label + " tail streaks start at the outer lamps", starts.size() == 2 and absf(starts[0].x) > 0.4 and absf(starts[1].x) > 0.4, true)
 				if id in ["mruczelago", "bawarka"] and not high.is_empty() and high[0] != null:
 					if wing:
 						_expect(label + " retains its own wing", high[0].surface_get_arrays(0) == own_wing, true)
 					else:
 						own_wing = high[0].surface_get_arrays(0)
-				print("%s triangles: %d stock, %d detailed" % [label, stock, rich])
+				print("%s triangles: %d Medium, %d detailed" % [label, stock, rich])
 				for level: int in [Tiers.LOW, Tiers.ULTRA, Tiers.EXPERIMENTAL]:
 					Tiers.level = level
 					Models.rich_road = Tiers.level >= Tiers.HIGH
 					var meshes := Models.player_meshes(paint, stripe, kind, wing)
 					var count := _triangles(label + " " + Tiers.NAMES[level], meshes)
-					_expect(label + " " + Tiers.NAMES[level], count, stock if level == Tiers.LOW else rich)
+					_expect(label + " " + Tiers.NAMES[level], count, stock if level == Tiers.LOW and not always else rich)
+					if always and level == Tiers.LOW:
+						_expect(label + " detailed on Low", meshes == high, true)
+						Tiers.blocks = true
+						var blocks := Models.player_meshes(paint, stripe, kind, wing)
+						Tiers.blocks = false
+						_expect(label + " Blocks simplifies the car", _triangles(label + " Blocks", blocks) < rich, true)
 			else:
 				_expect(label + " unchanged triangles", rich, stock)
 				for i in mini(high.size(), low.size()):
@@ -2478,5 +2708,8 @@ func _check_meshes() -> void:
 					var b := high[i]
 					if a != null and b != null and a.get_surface_count() == 1 and b.get_surface_count() == 1:
 						_expect(label + " same surface %d" % i, a.surface_get_arrays(0) == b.surface_get_arrays(0), true)
+	for kind: String in ["player_bike", "player_ogorek", "player_tt", "player_rajdowka", "player_toilet_truck"]:
+		_expect(kind + " has no reversing mesh", Models.reversing_mesh(kind, 2.0), null)
 	Tiers.level = before
+	Tiers.blocks = was_blocks
 	Models.rich_road = Tiers.level >= Tiers.HIGH
