@@ -996,6 +996,11 @@ func grounded() -> Array:
 
 # --- the run --------------------------------------------------------------------------------------
 
+## Why he needs somebody nobody knows: with a new order only, never when a job goes on.
+func _intro_film() -> String:
+	return "tajny_intro" if pays_advance(saved) else ""
+
+
 func _begin() -> void:
 	_beat("accepted", str(declines))
 	var new_order := replay_run or pays_advance(saved)

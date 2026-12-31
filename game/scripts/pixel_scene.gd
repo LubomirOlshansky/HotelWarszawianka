@@ -13,6 +13,7 @@ signal finished
 const UiKit := preload("res://scripts/ui_kit.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
 const Lang := preload("res://scripts/lang.gd")
+const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const DATA := "res://data/pixel_scenes.json"
 const ART := "res://art/scenes/%s.res"
 const WORDS := "pixel_scenes"
@@ -26,14 +27,22 @@ const TINTS := {"vika": Color("#ff8fc0"), "pyza": Color("#ffc72e"), "mucka": Col
 		"tourist": Color("#ffd9a0"), "director": Color("#c9b8ff"), "kasia": Color("#ffc48a"),
 		"neighbour": Color("#78d7f0"), "boar": Color("#d6966e"), "tram_fan": Color("#ff82aa"),
 		"wola_fan": Color("#50aa96"), "kebab_fan": Color("#7878dc"),
-		"borys": Color("#c58cff"), "expert": Color("#7ad7ff"), "zdzich": Color("#ffc72e"),
-		"halina": Color("#7dffa8"), "oskar": Color("#ffc23a")}
+		"borys": Color("#c58cff"), "zdzich": Color("#ffc72e"),
+		"halina": Color("#7dffa8"), "oskar": Color("#ffc23a"),
+		"kebabulo": Color("#ff9d4d"), "courier": Color("#a8d86a"), "teacher": Color("#ffd9e6"),
+		"keeper": Color("#8fd6a0"),
+		"hero": Color("#ff9a3c"), "laptop": Color("#8fbeec"), "luber": Color("#2fb8a6")}
 ## A comment under a video: paper, as in the phones people read it on.
 const COMMENT := Color("#faf6ee")
 const COMMENT_WHO := Color("#786e8c")
 const COMMENT_INK := Color("#1c1628")
 
+## (scene id, how, ms seen): what players do with the films (play_stats.gd `film`).
+static var report: Callable
+
 var dialogue: Node
+## A tap ended it, not its last picture.
+var skipped := false
 ## The scene on the screen, its frame, and seconds since it began.
 var id := ""
 var frame := -1
@@ -66,6 +75,22 @@ static func ready_of(ids: Array[String]) -> Array[String]:
 		if ResourceLoader.exists(ART % i):
 			out.append(i)
 	return out
+
+
+## A film that belongs to no quest (the opening's `hero_fired`, main.gd): over the stopped game under `host`, then
+## `then(skipped)` once; at once when there is no picture to show.
+static func play(host: Node, ids: Array, talk: Node, pause: PauseReasons, then: Callable) -> void:
+	var there := ready_of(Array(ids, TYPE_STRING, "", null))
+	if there.is_empty():
+		then.call(false)
+		return
+	var scene := PixelScene.new(there, talk)
+	pause.hold(PauseReasons.SCENE)
+	scene.finished.connect(func() -> void:
+		pause.release(PauseReasons.SCENE)
+		then.call(scene.skipped))
+	host.add_child(scene)
+	print("scenes: %s" % ", ".join(there))
 
 
 func _init(ids: Array[String] = [], talk: Node = null) -> void:
@@ -103,6 +128,8 @@ func _ready() -> void:
 	_skip.add_theme_color_override("font_outline_color", BARS)
 	get_viewport().size_changed.connect(_lay_out)
 	_next()
+	if report.is_valid() and not _over:
+		report.call_deferred(id, "shown", 0)  # the opening's film starts a moment before the session does
 
 
 func _label(parent: Node, weight: int) -> Label:
@@ -305,6 +332,7 @@ func _notification(what: int) -> void:
 ## The player has seen enough: all the scenes end.
 func skip() -> void:
 	if _age >= GRACE:
+		skipped = true
 		_end()
 
 
@@ -312,5 +340,7 @@ func _end() -> void:
 	if _over:
 		return
 	_over = true
+	if report.is_valid():
+		report.call(id, "skipped" if skipped else "done", roundi(_age * 1000.0))
 	finished.emit()
 	queue_free()

@@ -1251,9 +1251,12 @@ func start() -> void:
 	_card_up = false
 	if on_start.is_valid():
 		on_start.call()
+	var film := _intro_film()
 	_begin()
 	if hold_story:
 		wallet.release_save()
+	if film != "" and phase == Phase.RUN:
+		play_scenes([film], func() -> void: pass)
 
 
 # --- the pixel scenes ----------------------------------------------------------------------------
@@ -1273,6 +1276,13 @@ func play_scenes(ids: Array[String], then: Callable) -> void:
 		return
 	_raise(PixelScene.new(there, dialogue), then)
 	_log("scenes: %s" % ", ".join(there))
+
+
+## The short film of what this quest is about (art/scenes/, pixel_scenes.json), "" for none: `start` asks before
+## `_begin` and plays it over the run's first moment, so it covers the jump there and a closed app loses nothing.
+## Only for a run that is new to the player: whoever plays it again knows.
+func _intro_film() -> String:
+	return ""
 
 
 ## Somebody talks to the player face to face (pixel_talk.gd): its `ask` and `answered` are the caller's, `then`

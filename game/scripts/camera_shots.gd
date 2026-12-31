@@ -15,8 +15,6 @@ extends Node
 ## camera's turn, so the stick means the same direction on screen during a moment.
 ## Between moments the host isn't run at all (main.gd moves the camera itself): no cost.
 
-const SectorStreamer := preload("res://scripts/sector_streamer.gd")
-const Lang := preload("res://scripts/lang.gd")
 const PCamHost := preload("res://addons/phantom_camera/scripts/phantom_camera_host/phantom_camera_host.gd")
 const PCam := preload("res://addons/phantom_camera/scripts/phantom_camera/phantom_camera_3d.gd")
 const PCamTween := preload("res://addons/phantom_camera/scripts/resources/tween_resource.gd")
@@ -42,28 +40,23 @@ const MARGIN := 18.0
 ## dismissed the title screen comes again as the click Godot makes from it.
 const SKIP_TIME := 0.3
 const SKIP_GRACE := 0.25
-## The opening flyover (first launch only, docs/design/opening-flyover.md): OPEN_TIME s from a
-## wide view of the Palace of Culture, round it and the museum, down to the car's follow view,
-## one eased curve through OPEN_KEYS (a ground point x/z, its height above the car's ground, the
-## view's size in m, the turn from the follow camera's in degrees, the pitch). The last key is the
-## follow camera itself, so the hand-off has no cut. The caption (WARSZAWA, the place) is up from
-## CAPTION_IN to CAPTION_OUT s.
-## The morning (F, 2026-11-16): the flight is as long as the host's opening line (opening_audio.gd,
-## 13.4 s; her last sentence ends after the landing), and the city goes from night to day on the
-## way (time_of_day.gd `wake`). The first key is higher and wider than the Palace's, so the
-## sleeping city is seen whole before the camera turns round the Palace; the caption comes with
-## the sunrise.
-## The first key is lower and narrower again (F, 2026-11-19: the models popped in at the start of the
-## flight, it was smoother before the morning): 100 m up, a 400 m view, as the old flight began.
-const OPEN_TIME := 12.0
-const OPEN_KEYS: Array[Dictionary] = [
-	{"at": Vector2(-1214.0, 247.0), "up": 100.0, "size": 400.0, "turn": 135.0, "pitch": -39.0},
-	{"at": Vector2(-1214.0, 247.0), "up": 95.0, "size": 360.0, "turn": 115.0, "pitch": -38.0},
-	{"at": Vector2(-1095.0, 165.0), "up": 30.0, "size": 230.0, "turn": 40.0, "pitch": -33.0},
-]
-const CAPTION_IN := 5.4
-const CAPTION_OUT := 9.6
-const CAPTION_FADE := 0.6
+## The opening (first launch only, docs/design/opening-flyover.md): OPEN_TIME s close to the car, after the film of who
+## drives it, then home to the driver's own view in one eased move, with no cut at the hand-off. It took the place of a
+## 12 s flight over the city (F, 2026-12-31): the player sees his car and has it, and nothing far away has to load.
+## Two ways home: `street_view` for a driver behind the car (a perspective lens that goes round it), `open_view` for
+## one who drives from above.
+const OPEN_TIME := 2.0
+## The first picture from above: the view's size in m, the turn from the follow camera's in degrees, the pitch.
+const OPEN_SIZE := 17.0
+const OPEN_TURN := 40.0
+const OPEN_PITCH := -20.0
+## The first picture from the street: how far the lens stands from the car, how high, how far round from right behind it
+## (degrees, to the driver's right), and the height on the car it looks at.
+const STREET_BACK := 6.0
+const STREET_UP := 1.3
+const STREET_TURN := 62.0
+const STREET_AIM := 0.9
+const STREET_NEAR := 0.3
 
 ## The 11 listopada video (--cinematic=event, docs/design/event-11-listopad-15s.md): one take of
 ## EVENT_TIME s, no cuts, through EVENT_KEYS. Each key: t (s), a ground point x/z, its height above
@@ -119,6 +112,8 @@ var _yaw := 0.0
 var _pitch := -30.0
 var _aspect := 2.0
 var _follow_size := 80.0
+## The opening ends behind the car, on the driver's own camera.
+var street := false
 
 
 ## The host under `cam` (main.gd's camera) and the three views in `world`.
@@ -177,26 +172,21 @@ func fly_in(focus: Vector3, ahead: Vector3, yaw: float, pitch: float, size: floa
 		print("camera: fly-in, %.0f m → %.0f m in %.1f s" % [FLY_SIZE, size, FLY_TIME])
 
 
-## The opening flyover: the keys above, then the follow view of the car at `car`. `yaw` and
-## `pitch` are the follow camera's (degrees). The camera starts on the first key at once (the
-## title screen, if any, still covers it). `caption` (PL, EN) is shown on the way.
-func opening(car: Vector3, yaw: float, pitch: float, caption: PackedStringArray = PackedStringArray()) -> void:
+## The opening of the car at `car`. `yaw` and `pitch` are the follow camera's (degrees). `behind`: the driver's own view
+## stands behind the car, so `frame` leaves the camera to it and `street_frame` moves it. The camera starts close at once
+## (the film or the title still covers it); `seen`: the player tapped the film away, so the car is his at once.
+func opening(car: Vector3, yaw: float, pitch: float, behind := false, seen := false) -> void:
 	_age = 0.0
 	_car = car
 	_yaw = yaw
 	_pitch = pitch
+	street = behind
 	_pending = func() -> void:
 		moment = "opening"
 		state = OPEN
-		_leg = 0.0
+		_leg = OPEN_TIME if seen else 0.0
 		_leg_time = OPEN_TIME
-		var cam: Camera3D = host.get_parent()
-		var v := open_view(0.0, _car.y, _yaw, follow_pcam.global_transform, _follow_size)
-		cam.global_transform = v["xf"]
-		cam.size = v["size"]
-		if caption.size() >= 1:
-			_make_caption(caption)
-		print("camera: opening, %.0f m over the Palace → the car in %.1f s" % [v["size"], OPEN_TIME])
+		print("camera: opening, the car in %.1f s%s" % [OPEN_TIME - _leg, " (behind)" if street else ""])
 
 
 ## The 11 listopada video: the take from t = 0 (or frozen at `freeze` s for a still). The HUD
@@ -275,8 +265,9 @@ func skip() -> void:
 	if state == IDLE or _skipped or state == EVENT:
 		return
 	_skipped = true
-	_caption_out()
 	print("camera: %s skipped" % moment)
+	if state == OPEN:
+		return  # `_open_frame` hurries home
 	# Whatever was tweening, a fresh tween from where the camera is now: SHOT is put exactly
 	# there and made the view at once, then FOLLOW is tweened to.
 	var cam: Camera3D = host.get_parent()
@@ -324,8 +315,7 @@ func frame(follow_xf: Transform3D, follow_size: float, dt: float) -> bool:
 	follow_pcam.global_transform = follow_xf
 	follow_pcam.set_size(follow_size)
 	if state == OPEN:
-		_open_frame(follow_xf, follow_size, dt)
-		return true
+		return _open_frame(follow_xf, follow_size, dt)
 	if state == EVENT:
 		_event_frame(dt)
 		return true
@@ -432,107 +422,70 @@ static func _distance(size: float) -> float:
 
 # --- the opening flyover -----------------------------------------------------------------------
 
-## The flyover's view at `e` (0..1 of OPEN_TIME) for a car on ground height `ground`, the follow
-## camera's `yaw` at the start, and the follow view now (`follow_xf`, `follow_size`): one eased
-## parameter over the whole flight, a Catmull-Rom curve through the keys and the follow view (so it
-## never stops halfway), the size eased in log space (a zoom that feels even). At e = 1 it is the
-## follow view itself. Static and pure: check_opening.gd samples it without a scene.
-static func open_view(e: float, ground: float, yaw: float, follow_xf: Transform3D, follow_size: float) -> Dictionary:
-	e = clampf(e, 0.0, 1.0)
-	# Still only at the end (F, 2026-11-20: a still camera under the Palace at the start): half
-	# smootherstep, half a sine that moves from the first frame.
-	var u := 0.5 * (e * e * e * (e * (e * 6.0 - 15.0) + 10.0)) + 0.5 * sin(e * PI * 0.5)
-	var keys: Array[Dictionary] = []
-	for k: Dictionary in OPEN_KEYS:
-		var at: Vector2 = k["at"]
-		keys.append({"focus": Vector3(at.x, ground + float(k["up"]), at.y), "size": float(k["size"]),
-				"yaw": yaw + float(k["turn"]), "pitch": float(k["pitch"])})
+## The opening's share done at `t` s: still for a moment, so the first picture is seen, then one eased move.
+static func open_share(t: float) -> float:
+	var e := clampf((t / OPEN_TIME - 0.15) / 0.85, 0.0, 1.0)
+	return e * e * e * (e * (e * 6.0 - 15.0) + 10.0)
+
+
+## The opening from above at `u` (0..1, `open_share`) for a car at `car`: from OPEN_SIZE round it to the follow view now
+## (`follow_xf`, `follow_size`), the size eased in log space (a zoom that feels even). At u = 1 it is the follow view.
+static func open_view(u: float, car: Vector3, follow_xf: Transform3D, follow_size: float) -> Dictionary:
 	var euler := follow_xf.basis.get_euler()
-	keys.append({"focus": follow_xf.origin - follow_xf.basis.z * _distance(follow_size),
-			"size": follow_size, "yaw": _near_angle(rad_to_deg(euler.y), yaw), "pitch": rad_to_deg(euler.x)})
-	var n := keys.size() - 1
-	var f := u * n
-	var seg := mini(int(f), n - 1)
-	var t := f - seg
-	var k0: Dictionary = keys[maxi(seg - 1, 0)]
-	var k1: Dictionary = keys[seg]
-	var k2: Dictionary = keys[seg + 1]
-	var k3: Dictionary = keys[mini(seg + 2, n)]
-	var focus := _cr3(k0["focus"], k1["focus"], k2["focus"], k3["focus"], t)
-	var size := exp(_cr(log(k0["size"]), log(k1["size"]), log(k2["size"]), log(k3["size"]), t))
-	var turn := _cr(k0["yaw"], k1["yaw"], k2["yaw"], k3["yaw"], t)
-	var pitch := _cr(k0["pitch"], k1["pitch"], k2["pitch"], k3["pitch"], t)
-	return {"xf": _view(focus, size, turn, pitch), "size": size, "focus": focus, "yaw": turn, "pitch": pitch}
+	var home := follow_xf.origin - follow_xf.basis.z * _distance(follow_size)
+	var size := exp(lerpf(log(OPEN_SIZE), log(follow_size), u))
+	return {"xf": _view((car + Vector3.UP).lerp(home, u), size, rad_to_deg(euler.y) + OPEN_TURN * (1.0 - u),
+			lerpf(OPEN_PITCH, rad_to_deg(euler.x), u)), "size": size}
 
 
-## The flyover's views, `n` + 1 of them along the flight: [focus, size, yaw, pitch] each, for the
-## streamer to load before the flight starts (main.gd `_preload_opening`).
-static func open_samples(ground: float, yaw: float, follow_xf: Transform3D, follow_size: float, n: int) -> Array:
-	var out: Array = []
-	for i in n + 1:
-		var v := open_view(float(i) / float(n), ground, yaw, follow_xf, follow_size)
-		out.append([v["focus"], v["size"], v["yaw"], v["pitch"]])
-	return out
+## The opening from the street at `u`: the lens goes round the car from its side to `behind`, the driver's own pose, and
+## looks at the car all the way. At u = 1 it is `behind`.
+static func street_view(u: float, car: Vector3, behind: Transform3D) -> Transform3D:
+	var flat := Vector2(behind.origin.x - car.x, behind.origin.z - car.z)
+	var yaw := atan2(flat.x, flat.y) + deg_to_rad(STREET_TURN) * (1.0 - u)
+	var back := lerpf(STREET_BACK, flat.length(), u)
+	var from := Vector3(car.x + sin(yaw) * back, lerpf(car.y + STREET_UP, behind.origin.y, u), car.z + cos(yaw) * back)
+	var home := behind.origin - behind.basis.z * flat.length()
+	return Transform3D(Basis.looking_at((car + Vector3.UP * STREET_AIM).lerp(home, u) - from), from)
 
 
-## The opening's models (F, 2026-11-19: "I see the models not loaded" at the flight's start): when
-## the opening is `due`, the streamer is asked for every sector the flight's views show, so the
-## title (which waits for the streamer) offers "tap to drive" with no proxies in the first frame.
-## The sectors stay wanted for the title's wait (8 s) and the flight. Returns the sectors still to
-## come (the loading bar's count), 0 without a streamer. The requests are kept (`opening_requests`)
-## so the flight's end lets them go (`drop_opening`; hunt B-22, build 20 T5: a skip left them wanted
-## for up to 8 + OPEN_TIME + 3 s, loading sectors the player had driven away from in the first
-## seconds of steering).
-static func preload_opening(streamer: SectorStreamer, due: bool, screen: Vector2, ground: float, yaw: float, follow_xf: Transform3D, follow_size: float) -> int:
-	if streamer == null:
-		return 0
-	if due:
-		var aspect := screen.x / maxf(screen.y, 1.0)
-		for v: Array in open_samples(ground, yaw, follow_xf, follow_size, 10):
-			opening_requests.append(streamer.expect_shot([[v[0], v[1]]], v[2], v[3], aspect, 8.0 + OPEN_TIME + 3.0))
-	return streamer.pending()
+## Moves the driver's own camera, just placed behind the car, along the opening's way there. Nothing without one.
+func street_frame(cam: Camera3D, car: Vector3) -> void:
+	if state == OPEN and street:
+		cam.near = STREET_NEAR
+		cam.global_transform = street_view(open_share(_leg), car, cam.global_transform)
 
 
-## The opening's view requests still with the streamer (preload_opening).
-static var opening_requests: Array[Array] = []
+## The opening's picture is the driver's own camera (behind the car), not a cinematic one.
+func on_street() -> bool:
+	return street and (state == OPEN or state == IDLE)
 
 
-## The opening is over (played or skipped): its views are no longer wanted; other views keep theirs.
-static func drop_opening(streamer: SectorStreamer) -> void:
-	if streamer != null and not opening_requests.is_empty():
-		streamer.drop_expected(opening_requests)
-	opening_requests.clear()
-
-
-## One frame of the flyover (the camera is placed here, not by the host).
-func _open_frame(follow_xf: Transform3D, follow_size: float, dt: float) -> void:
-	_leg += dt
-	var v := open_view(_leg / OPEN_TIME, _car.y, _yaw, follow_xf, follow_size)
+## One frame of the opening. False when the driver's own camera makes it (`street_frame`).
+func _open_frame(follow_xf: Transform3D, follow_size: float, dt: float) -> bool:
+	# A skip goes the rest of the way in SKIP_TIME s.
+	_leg += dt * (OPEN_TIME / SKIP_TIME if _skipped else 1.0)
 	var cam: Camera3D = host.get_parent()
-	cam.size = v["size"]
-	cam.global_transform = v["xf"]
-	_caption_frame()
-	if _leg >= OPEN_TIME:
-		# Home: the follow view itself; FOLLOW is the host's view already (nothing else raised).
+	if not street:
+		var v := open_view(open_share(_leg), _car, follow_xf, follow_size)
+		cam.size = v["size"]
+		cam.global_transform = v["xf"]
+	if _leg < OPEN_TIME:
+		return not street
+	if not street:  # home: the follow view itself; FOLLOW is the host's view already (nothing else raised)
 		cam.global_transform = follow_xf
 		cam.size = follow_size
-		state = IDLE
-		print("camera: opening done")
-		_caption_free()
-		moment = ""
-		_skipped = false
-		ended.emit("opening")
+	state = IDLE
+	print("camera: opening done")
+	moment = ""
+	_skipped = false
+	ended.emit("opening")
+	return not street
 
 
-## A view centred on `focus`, `size` m tall, turned `yaw` and tipped `pitch` (degrees).
 static func _view(focus: Vector3, size: float, yaw: float, pitch: float) -> Transform3D:
 	var b := Basis.from_euler(Vector3(deg_to_rad(pitch), deg_to_rad(yaw), 0.0))
 	return Transform3D(b, focus + b.z * _distance(size))
-
-
-## `a` (degrees) moved by whole turns to within 180° of `near`.
-static func _near_angle(a: float, near: float) -> float:
-	return near + wrapf(a - near, -180.0, 180.0)
 
 
 static func _cr(p0: float, p1: float, p2: float, p3: float, t: float) -> float:
@@ -616,35 +569,10 @@ func _make_event_card(lines: PackedStringArray) -> void:
 	_caption_box.add_child(sub)
 
 
-# --- the caption -------------------------------------------------------------------------------
+# --- the title card -------------------------------------------------------------------------------
 
 var _caption: CanvasLayer
 var _caption_box: VBoxContainer
-
-
-## WARSZAWA in big letters at the lower left, the place in Polish and English under it.
-func _make_caption(lines: PackedStringArray) -> void:
-	_caption_free()
-	_caption = CanvasLayer.new()
-	_caption.layer = 5
-	add_child(_caption)
-	var h := get_viewport().get_visible_rect().size.y
-	_caption_box = VBoxContainer.new()
-	_caption_box.add_theme_constant_override("separation", int(h * 0.004))
-	_caption_box.position = Vector2(h * 0.07, h * 0.66)
-	_caption_box.modulate.a = 0.0
-	_caption.add_child(_caption_box)
-	var big := FontVariation.new()
-	big.base_font = ThemeDB.fallback_font
-	big.variation_embolden = 1.1
-	big.variation_transform = Transform2D(Vector2(1.0, 0.0), Vector2(-0.2, 1.0), Vector2.ZERO)
-	big.spacing_glyph = int(h * 0.006)
-	_caption_box.add_child(_caption_label(Lang.pick("WARSZAWA", "WARSAW"), big, h * 0.095, Color.WHITE))
-	var colours := [Color("#ffd23f"), Color("#c9c2d8")]
-	if lines.size() >= 1:
-		# One language: the place in Polish or in English (lang.gd).
-		var shown := Lang.pick(lines[0], lines[1] if lines.size() > 1 else "")
-		_caption_box.add_child(_caption_label(shown, ThemeDB.fallback_font, h * 0.05, colours[0]))
 
 
 func _caption_label(text: String, font: Font, px: float, colour: Color) -> Label:
@@ -656,22 +584,6 @@ func _caption_label(text: String, font: Font, px: float, colour: Color) -> Label
 	l.add_theme_color_override("font_outline_color", Color("#1a0626"))
 	l.add_theme_constant_override("outline_size", maxi(int(px * 0.22), 3))
 	return l
-
-
-## The caption's fade in and out by the flight's clock (or its fade out after a skip).
-func _caption_frame() -> void:
-	if _caption_box == null:
-		return
-	var a := clampf((_leg - CAPTION_IN) / CAPTION_FADE, 0.0, 1.0) * clampf((CAPTION_OUT - _leg) / CAPTION_FADE, 0.0, 1.0)
-	_caption_box.modulate.a = a
-
-
-## A skip: the caption goes with a quick fade.
-func _caption_out() -> void:
-	if _caption_box == null:
-		return
-	var tw := _caption_box.create_tween()
-	tw.tween_property(_caption_box, "modulate:a", 0.0, SKIP_TIME)
 
 
 func _caption_free() -> void:

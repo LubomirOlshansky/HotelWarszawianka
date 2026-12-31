@@ -7,6 +7,8 @@ extends SceneTree
 ##  3. a tap: nothing in the first moment, then it ends them all; what goes up is never swallowed,
 ##     what goes down is; a pedal held into a scene is let go;
 ##  4. `then` still comes when there is nothing to show or nobody to show it to.
+##  5. a quest's own film (activity.gd `_intro_film`) comes once the run has begun, and never in a run played again; the
+##     opening's (`PixelScene.play`) holds the game and lets go of it, and goes straight on without a picture.
 ##   godot --headless --path game --script res://tools/check_pixel_scenes.gd -- --nosave
 const Fakes := preload("res://tools/fakes.gd")
 const Activity := preload("res://scripts/activity.gd")
@@ -52,6 +54,9 @@ func _run() -> void:
 	_taps(ids)
 	await process_frame
 	_nothing(ids)
+	await process_frame
+	_quest()
+	_opening()
 	if bad.is_empty():
 		print("check_pixel_scenes: OK (%d scenes)" % ids.size())
 	for b in bad:
@@ -181,6 +186,55 @@ func _nothing(ids: Array[String]) -> void:
 	_job.set("_scene_up", Callable())
 	_show(ids)
 	_back_to_the_game("a game without the hold")
+
+
+func _quest() -> void:
+	for again: bool in [false, true]:
+		var q := Quest.new()
+		q.hud = _hud
+		q.set("_scene_up", func(_on: bool) -> void: pass)
+		q.intent = "replay" if again else ""
+		root.add_child(q)
+		q.set_process(false)
+		q.start()
+		_ok(q.begun == 1, "a quest with a film did not begin")
+		_ok((q.pixel_scenes != null) == (not again), "a quest's film: %s" % ("a run played again has it too" if again else "a new run has none"))
+		if q.pixel_scenes != null:
+			_ok(q.pixel_scenes.id == "tajny_intro", "a quest plays another's film: %s" % q.pixel_scenes.id)
+			q.pixel_scenes._age = 1.0
+			q.pixel_scenes.skip()
+			_ok(q.pixel_scenes == null and q.phase == Activity.Phase.RUN and q.begun == 1, "after its film the quest is not on, or began twice")
+		q.free()
+
+
+func _opening() -> void:
+	var after := [0, false]
+	var then := func(skipped: bool) -> void:
+		after[0] += 1
+		after[1] = skipped
+	var rows: Array[Array] = []
+	PixelScene.report = func(id: String, how: String, ms: int) -> void: rows.append([id, how, ms])
+	PixelScene.play(root, ["no_such_scene"], null, _pause, then)
+	_ok(after[0] == 1 and not after[1] and not paused, "the opening without a picture does not go on")
+	PixelScene.play(root, ["hero_fired"], null, _pause, then)
+	var film := root.get_child(-1) as PixelScene
+	_ok(film != null and film.id == "hero_fired" and paused and after[0] == 1, "the opening's film is not up over a stopped game")
+	if film != null:
+		film._age = 1.0
+		film.skip()
+	PixelScene.report = Callable()
+	_ok(rows.size() == 1 and rows[0] == ["hero_fired", "skipped", 1000], "the stats of a skipped film: %s" % [rows])
+	_ok(after[0] == 2 and after[1] and not paused, "the opening's film ended: %d times on, paused %s" % [after[0], paused])
+
+
+class Quest extends Activity:
+	var begun := 0
+
+	func _intro_film() -> String:
+		return "tajny_intro" if begun == 0 else ""
+
+	func _begin() -> void:
+		begun += 1
 
 
 ## What the game under a scene hears of the fingers.

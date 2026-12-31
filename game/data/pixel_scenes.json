@@ -19,6 +19,10 @@
 	"kasia_good": {"hold": 0.0, "says": []},
 	"kasia_bad": {"hold": 0.0, "says": []},
 	"chairs_back": {"hold": 0.6, "says": [[2.8, "director", "chairs_taken"], [4.5, "", ""], [5.9, "kasia", "chairs_yours"], [9.1, "", ""], [10.2, "kasia", "chairs_have"], [12.6, "", ""]]},
-	"first_order": {"hold": 0.0, "says": [[0.25, "borys", "first_museum"], [2.67, "", ""], [2.75, "zdzich", "first_wall"], [5.25, "", ""], [5.42, "borys", "first_onwall"], [6.67, "", ""]]},
-	"first_eaten": {"hold": 0.1, "says": [[5.42, "expert", "first_bold"], [6.5, "", ""], [7.83, "borys", "first_same"]]}
+	"hero_fired": {"hold": 0.0, "says": [[0.1, "director", "hero_topic"], [2.6, "", ""], [2.75, "laptop", "hero_files"], [4.67, "", ""], [6.2, "hero", "hero_office"]],
+		"notes": [[4.9, 6.08, "luber", "hero_offer"], [6.08, 7.2, "", "hero_morning"]]},
+	"first_order": {"hold": 0.0, "says": [[0.0, "zdzich", "first_wall"], [2.0, "borys", "first_onwall"]]},
+	"first_hung": {"hold": 0.0, "says": [[2.25, "borys", "first_rule"]]},
+	"tajny_intro": {"hold": 0.0, "says": [[0.6, "courier", "tajny_known"], [1.5, "", ""], [1.7, "kebabulo", "tajny_nobody"], [3.67, "kebabulo", "tajny_job"]]},
+	"boars_intro": {"hold": 0.0, "says": [[0.1, "teacher", "boars_breathe", "right"], [2.0, "", ""], [3.4, "keeper", "boars_grab"]]}
 }

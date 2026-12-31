@@ -4792,11 +4792,11 @@ func _s_o_films() -> void:
 		owed.append(r.wallet.payments.size())
 		return {}
 	_deliver()
-	_ok(q.pixel_scenes != null and q.pixel_scenes.id == "first_eaten" and r.hud.card == "", "G: at the door the second scene comes before the receipt")
+	_ok(q.pixel_scenes != null and q.pixel_scenes.id == "first_hung" and r.hud.card == "", "G: at the door the second scene comes before the receipt")
 	_ok(r.wallet.payments.size() == 1 and owed == [1], "G: an app closed during the scene keeps the pay and the owed call (%d payments, %s)" % [r.wallet.payments.size(), owed])
 	_skip_film(q)
 	_ok(_stage() == 3 and r.wallet.payments.size() == 1 and owed == [1] and r.hud.card != "", "G: then the receipt, with nothing paid twice")
-	_ok(r.hud.body_en.begins_with("KEBAB, 2026. Delivery: 0:"), "G: the receipt is the exhibit's label with the player's time (%s)" % r.hud.body_en)
+	_ok(r.hud.body_en.begins_with("KEBAB, 2026. Foil, sauce, tape. Delivery: 0:"), "G: the receipt is the exhibit's label with the player's time (%s)" % r.hud.body_en)
 	_ok(up == [true, false, true, false], "G: the game is held and let go once for each scene: %s" % [up])
 	_ok(not bool(q._make_kebab_order(fs, 1).get("filmed", false)), "G: an ordinary order has no scene")
 

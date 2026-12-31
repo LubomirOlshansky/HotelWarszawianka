@@ -927,7 +927,7 @@ func _safe_frame(cam: Camera3D, car: Node3D, map: Object, at: Vector3, stream: N
 ## Resolve the same final shot, tilt and yaw for the button, lens and statistics.
 ## A bidirectional tunnel probe also protects an Above driver about to tap.
 func owner(m: Node, aim: Vector3, shot: Vector4, base: float, pitch: float, yaw: float, dt: float) -> String:
-	if m._opening_on or (m.moments != null and m.moments.playing()):
+	if (m._opening_on or (m.moments != null and m.moments.playing())) and not (m.moments != null and m.moments.on_street()):
 		return "mission"
 	if m.flying or (m.boat_race != null and m.boat_race.boating()):
 		reset_tunnel()
