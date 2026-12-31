@@ -3386,42 +3386,42 @@
    "chain": "frogs",
    "state": "placed",
    "a": [
-    -347.33,
-    5.15
+    -338.48,
+    31.5
    ],
    "b": [
-    -345.06,
-    11.78
+    -336.2,
+    38.12
    ],
    "n": [
-    0.946,
-    -0.325
+    0.945,
+    -0.327
    ],
-   "proud": -0.19,
+   "proud": 0.0,
    "sector": [
     -1,
     0
    ],
    "door": [
-    -345.4,
-    8.2
+    -336.4,
+    34.5
    ],
    "fit": {
     "dress": true,
     "h": 10.9,
-    "parking": 14.4,
+    "parking": 14.3,
     "pavilion": false,
     "room": 2.0,
-    "top": 3.4
+    "top": 2.7
    },
    "drawn": {
     "kind": "wall",
-    "walk": -0.19,
-    "upper": 0.02,
-    "glass_top": 3.4
+    "walk": 0.0,
+    "upper": 0.11,
+    "glass_top": 2.7
    },
    "host": 145,
-   "card": "likely built-in in a pale Nowy Świat tenement beside the black café awning, small separate green signs and green awnings over narrow openings, lettering washed out"
+   "card": "built-in in the north wing of the pale tenement at Nowy Świat 35, right of the ice-cream café's black awning: a window, the door and a window, each its own opening with a small green sign and a short green awning (street panorama, June 2026)"
   },
   {
    "id": "n3985025970",
