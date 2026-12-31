@@ -13,6 +13,20 @@ const NECK := Vector3(0, 0.054, 0)
 const INK := Color("#171923")
 const SILVER := Color("#c3ccd2")
 const RED := Color("#ff533a")
+const LINING_GLOW := 0.10
+const PAINT_GLOW := 0.10
+const TRIM_GLOW := 0.10
+const MIRROR_GLOW := 0.05
+const PALE_DIAL_GLOW := 0.14
+const TOY_FUR_GLOW := 0.25
+const TOY_IVORY_GLOW := 0.24
+const TOY_NOSE_GLOW := 0.40
+const FINISH_LUMA_LIMIT := 0.080
+const FINISH_CHANNEL_LIMIT := 0.090
+const HEADER_REACH := 1.72
+const ROOF_JOIN := 0.018
+const DOOR_WIDTH := 0.068
+const LEFT_PILLARS := {"tt": 0.042, "mruczelago": 0.045}
 ## Spoke angles run counterclockwise from the right, in degrees.
 enum { PAD, TRIM, LIGHT, PILLAR, RADIUS, GRIP, SPOKES }
 const PROFILES := {
@@ -159,33 +173,49 @@ func _glasshouse(s: Models.Shape, model: String, paint: Color, stripe: Color, st
 	var height := minf(0.245, (high.y - low.y) * 0.54) + (0.032 if model == "kadilak" else 0.0)
 	eye = Vector3(-low.x * 0.42, low.y + height, maxf(low.z + 0.99, high.z + 0.34))
 	_bonnet(s, sections, model, paint, stripe)
-	var lining := Models.fin(style[PAD], Models.HERO, 0.2)
-	var colour := Models.fin(paint, Models.HERO, 0.45)
+	var lining := _finish(style[PAD])
+	var colour := _finish(paint, PAINT_GLOW)
 	var open := model == "mjata"
+	var low_door := model in LEFT_PILLARS
 	for side: float in [-1.0, 1.0]:
 		var foot := Vector3(side * low.x, low.y, low.z)
 		var edge := Vector3(side * high.x, high.y, high.z)
-		_beam(s, foot, edge, style[PILLAR], colour if open else lining)
+		var pillar: float = LEFT_PILLARS[model] if low_door and side < 0 else style[PILLAR]
+		_beam(s, foot, edge, pillar, colour if open else lining)
 		if model in ["bolonez", "paszat", "kadilak", "hatch"]:
 			var offset := Vector3(-side * 0.024, 0, 0.013)
-			_beam(s, foot + offset, edge + offset, 0.014, Models.fin(SILVER if model == "kadilak" else style[TRIM]))
+			_beam(s, foot + offset, edge + offset, 0.014, _finish(SILVER if model == "kadilak" else style[TRIM], TRIM_GLOW))
 		if model in ["bolonez", "paszat"]:
 			# Quarter-light divider at the forward corner of the door.
 			_beam(s, foot + Vector3.BACK * (0.24 if model == "bolonez" else 0.38), edge, 0.024, lining)
-		_beam(s, foot, Vector3(foot.x, foot.y + 0.025, eye.z + 0.1), 0.068, colour if open else lining)
+		var door_end := Vector3(foot.x, foot.y + (-0.055 if low_door and side < 0 else 0.025), eye.z + 0.1)
+		_beam(s, foot, door_end, DOOR_WIDTH, colour if open else lining)
+		if side < 0:
+			_door_panel(s, foot, door_end, lining)
 		if not open:
 			_beam(s, edge, edge + Vector3.BACK, 0.054, lining)
 		elif _rich:
-			_beam(s, foot + Vector3.UP * 0.032, edge, 0.015, Models.fin(INK))
+			_beam(s, foot + Vector3.UP * 0.032, edge, 0.015, _finish(INK))
 	if open:
 		s.box(Vector3(0, high.y + 0.01, high.z), Vector3(1.44, 0.03, 0.035), colour, true)
 	else:
-		s.box(Vector3(0, high.y + 0.005, high.z + 0.44), Vector3(high.x * 2, 0.034, 0.88), lining, true)
+		var overlap := ROOF_JOIN + 0.002
+		s.box(Vector3(0, high.y + 0.005, high.z + 0.44 - overlap * 0.5),
+				Vector3(high.x * 2, 0.034, 0.88 + overlap), lining, true)
 		_header(s, model, high, lining)
 	# Rear view mirror kept to the passenger side, tucked against the header.
 	var mirror := Vector3(0.012, high.y - 0.044, high.z + 0.02)
-	s.box(mirror, Vector3(0.155, 0.048, 0.023), Models.fin(INK), true)
-	_panel(s, mirror + Vector3.BACK * 0.012, 0.139, 0.034, Color("#8298ab"))
+	s.box(mirror, Vector3(0.155, 0.048, 0.023), _finish(INK), true)
+	_panel(s, mirror + Vector3.BACK * 0.012, 0.139, 0.034, _finish(Color("#8298ab"), MIRROR_GLOW))
+
+
+## Start inside the beam and overlap the fascia at the foot. The panel fills only the view below the sill.
+func _door_panel(s: Models.Shape, foot: Vector3, door_end: Vector3, lining: Array) -> void:
+	var inset := Vector3.RIGHT * (DOOR_WIDTH * 0.5 - 0.001)
+	var a := foot + inset
+	var b := door_end + inset
+	var bottom := eye.y - 0.85
+	s.quad(a, b, Vector3(b.x, bottom, b.z), Vector3(a.x, bottom, a.z), lining, Vector3.RIGHT)
 
 
 ## Windscreen surrounds run from the roof to a model-specific lower edge.
@@ -204,28 +234,34 @@ const HEADERS := {
 
 
 func _header(s: Models.Shape, model: String, high: Vector3, lining: Array) -> void:
-	var depth := eye.z - high.z + 0.018
-	var prior := Vector3.ZERO
-	var shade := Models.fin(INK if model in ["gr86", "tt", "mruczelago"] else PROFILES[model][PAD], Models.HERO, 0.38)
+	var depth := eye.z - high.z + ROOF_JOIN
+	var edges: Array[Vector3] = []
+	var shade := _finish(INK if model in ["gr86", "tt", "mruczelago"] else PROFILES[model][PAD])
 	for i in 5:
 		var x: float = [-1.18, -0.47, 0.0, 0.47, 1.18][i]
-		var edge := eye + Vector3(x, minf(HEADERS[model][i], (high.y - eye.y) / depth), -1) * depth
-		if i > 0:
-			var rise := Vector3.UP * depth * 0.62
-			s.quad(prior, edge, edge + rise, prior + rise, shade, Vector3.BACK)
-			var trim := lining
-			if model in ["kadilak", "tt"]:
-				trim = Models.fin(SILVER)
-			elif model in ["gr86", "mruczelago", "bawarka"]:
-				trim = Models.fin(PROFILES[model][TRIM], Models.HERO, 0.46)
-			_beam(s, prior, edge, depth * 0.021, trim)
-		prior = edge
+		edges.append(eye + Vector3(x, minf(HEADERS[model][i], (high.y - eye.y) / depth), -1) * depth)
+	## Continue level past the picture and reach the roof rails even when the driver is off centre.
+	var left := minf(eye.x - depth * HEADER_REACH, -high.x)
+	var right := maxf(eye.x + depth * HEADER_REACH, high.x)
+	edges.push_front(Vector3(left, edges[0].y, edges[0].z))
+	edges.append(Vector3(right, edges[-1].y, edges[-1].z))
+	var rise := Vector3.UP * depth * 0.62
+	var trim := lining
+	if model in ["kadilak", "tt"]:
+		trim = _finish(SILVER, TRIM_GLOW)
+	elif model in ["gr86", "mruczelago", "bawarka"]:
+		trim = _finish(PROFILES[model][TRIM], TRIM_GLOW)
+	for i in range(1, edges.size()):
+		var prior := edges[i - 1]
+		var edge := edges[i]
+		s.quad(prior, edge, edge + rise, prior + rise, shade, Vector3.BACK)
+		_beam(s, prior, edge, depth * 0.021, trim)
 
 
 func _bonnet(s: Models.Shape, rows: Array, model: String, paint: Color, stripe: Color) -> void:
-	var body := Models.fin(Color("#a3abb6") if model == "bawarka" else paint, Models.HERO, 0.48)
+	var body := _finish(Color("#a3abb6") if model == "bawarka" else paint, PAINT_GLOW)
 	var across := [-0.92, -0.66, -0.46, -0.42, -0.36, 0.0, 0.92] if model == "bawarka" else [-1.0, -0.84, -0.47, -0.12, 0.12, 0.47, 0.84, 1.0]
-	var bands := Models.fin(stripe, Models.HERO, 0.32)
+	var bands := _finish(stripe, PAINT_GLOW)
 	var prev: Array[Vector3] = []
 	for row: Array in rows:
 		var line: Array[Vector3] = []
@@ -243,16 +279,26 @@ func _bonnet(s: Models.Shape, rows: Array, model: String, paint: Color, stripe: 
 			for i in line.size() - 1:
 				var finish := bands if model in ["hatch", "tt"] and i in [2, 4] else body
 				if model == "bawarka" and i in [1, 3]:
-					finish = Models.fin(Color("#1d3f8f") if i == 1 else Color("#5aa8e6"), Models.HERO, 0.5)
+					finish = _finish(Color("#1d3f8f") if i == 1 else Color("#5aa8e6"), PAINT_GLOW)
 				s.quad_flat(prev[i], prev[i + 1], line[i + 1], line[i], finish, Vector3.UP)
 		prev = line
 
 
-## The fascia sits behind the dials. Flat inlays face the seat and cost two triangles.
-static func _panel(s: Models.Shape, at: Vector3, w: float, h: float, color: Color, light := 0.24) -> void:
+## Match the actor shader's HERO colour at full night, before its upward-face dimming.
+## Both limits matter: a red frame can glare through a single channel while chrome raises the whole image.
+static func _finish(colour: Color, glow := LINING_GLOW) -> Array:
+	var linear := colour.srgb_to_linear()
+	var tint := Vector3(linear.r, linear.g + 0.028, linear.b + 0.008)
+	var luma := tint.dot(Vector3(0.2126, 0.7152, 0.0722))
+	var peak := maxf(tint.x, maxf(tint.y, tint.z))
+	return Models.fin(colour, Models.HERO, minf(glow, minf(FINISH_LUMA_LIMIT / luma, FINISH_CHANNEL_LIMIT / peak)))
+
+
+## Flat inlays face the seat and cost two triangles.
+static func _panel(s: Models.Shape, at: Vector3, w: float, h: float, finish: Array) -> void:
 	var x := Vector3.RIGHT * w * 0.5
 	var y := Vector3.UP * h * 0.5
-	s.quad(at - x - y, at + x - y, at + x + y, at - x + y, Models.fin(color, Models.HERO, light), Vector3.BACK)
+	s.quad(at - x - y, at + x - y, at + x + y, at - x + y, finish, Vector3.BACK)
 
 
 static func _circle(a: float) -> Vector3:
@@ -260,14 +306,14 @@ static func _circle(a: float) -> Vector3:
 
 
 ## A recessed face with a faceted bezel, also used for eyeball vents.
-func _pod(s: Models.Shape, at: Vector3, r: float, edge: Color, face: Color, n := 12) -> void:
+func _pod(s: Models.Shape, at: Vector3, r: float, edge: Color, face: Array, n := 12) -> void:
 	var sides := n * 2 if _rich and n != 6 else n
 	for i in sides:
 		var a := _circle(TAU * i / sides) * r
 		var b := _circle(TAU * (i + 1) / sides) * r
 		var c := at + Vector3.BACK * 0.004
-		s.quad(at + a, at + b, c + b * 0.83, c + a * 0.83, Models.fin(edge, Models.HERO, 0.38), Vector3.BACK)
-		s.tri(c, c + a * 0.83, c + b * 0.83, Models.fin(face, Models.HERO, 0.42), Vector3.BACK)
+		s.quad(at + a, at + b, c + b * 0.83, c + a * 0.83, _finish(edge, TRIM_GLOW), Vector3.BACK)
+		s.tri(c, c + a * 0.83, c + b * 0.83, face, Vector3.BACK)
 
 
 func _clock(s: Models.Shape, at: Vector3, r: float, light: Color, live: bool, sides := 12) -> void:
@@ -275,9 +321,10 @@ func _clock(s: Models.Shape, at: Vector3, r: float, light: Color, live: bool, si
 	for i in sides:
 		var a := _circle(TAU * i / sides) * r
 		var b := _circle(TAU * (i + 1) / sides) * r
-		s.quad(at + a, at + b, at + b + Vector3.FORWARD * 0.066, at + a + Vector3.FORWARD * 0.066, Models.fin(INK), a + b)
+		s.quad(at + a, at + b, at + b + Vector3.FORWARD * 0.066, at + a + Vector3.FORWARD * 0.066, _finish(INK), a + b)
 	var pale: bool = _worn[0] == "hatch" or (live and _worn[0] == "gr86")
-	_pod(s, at, r, SILVER if pale else light.darkened(0.4), light if pale else INK, sides)
+	var face := Models.fin(light, Models.HERO, PALE_DIAL_GLOW) if pale else _finish(INK)
+	_pod(s, at, r, SILVER if pale else light.darkened(0.4), face, sides)
 	var front := at + Vector3.BACK * 0.006
 	var count := 16 if _rich else 8
 	for i in count + 1:
@@ -294,8 +341,8 @@ func _clock(s: Models.Shape, at: Vector3, r: float, light: Color, live: bool, si
 
 func _hand(at: Vector3, length: float) -> void:
 	var shape := Models.Shape.new()
-	_panel(shape, Vector3.UP * length * 0.38, 0.011, length * 1.24, RED, 1.5)
-	_panel(shape, Vector3.BACK * 0.001, 0.014, 0.012, SILVER, 0.7)
+	_panel(shape, Vector3.UP * length * 0.38, 0.011, length * 1.24, Models.fin(RED, Models.HERO, 1.5))
+	_panel(shape, Vector3.BACK * 0.001, 0.014, 0.012, Models.fin(SILVER, Models.HERO, 0.7))
 	_needle.mesh = shape.mesh()
 	_dial = at
 	_needle.position = at
@@ -326,10 +373,12 @@ func _fascia(s: Models.Shape, model: String, paint: Color, style: Array) -> void
 	if model in ["mjata", "hatch"]:
 		accent = paint.lightened(0.13)
 	var previous: Array[Vector3] = []
-	var surfaces := [Models.fin(INK), Models.fin(pad, Models.HERO, 0.35), Models.fin(pad),
-			Models.fin(accent, Models.HERO, 0.42), Models.fin(pad.darkened(0.26))]
+	var surfaces := [_finish(INK), _finish(pad), _finish(pad),
+			_finish(accent, TRIM_GLOW), _finish(pad.darkened(0.26))]
 	for i in 5:
-		var x: float = [-0.64, -0.225, 0.0, 0.33, 1.15][i]
+		# The dash ends inside the door's beam (_glasshouse stands it at eye.x / 0.42): past it a scrap of
+		# shelf and trim hung in the side window over a low door.
+		var x := maxf([-0.64, -0.225, 0.0, 0.33, 1.15][i], eye.x / 0.42 + 0.02 - eye.x)
 		var section: Array = FASCIA[model][i]
 		var front := eye + Vector3(x, -section[0] * 0.01, -section[1] * 0.01)
 		var row: Array[Vector3] = [
@@ -349,9 +398,9 @@ func _fascia(s: Models.Shape, model: String, paint: Color, style: Array) -> void
 	elif model in ["bolonez", "paszat", "bawarka"]:
 		_slats(s, left, 0.105, accent)
 	elif model == "mruczelago":
-		_pod(s, left, 0.058, accent, INK, 6)
+		_pod(s, left, 0.058, accent, _finish(INK), 6)
 	elif model == "hatch":
-		_pod(s, left, 0.04, SILVER, INK, 8)
+		_pod(s, left, 0.04, SILVER, _finish(INK), 8)
 	elif model == "porsza":
 		_slats(s, left, 0.114, SILVER)
 
@@ -372,68 +421,68 @@ func _dashboard(s: Models.Shape, model: String, paint: Color, style: Array) -> v
 			var width := _span * 2.0 + 0.05
 			# A low surround on the long Kadilak dial clears the passenger-side kerb.
 			var height := 0.118 if model == "kadilak" else 0.124
-			s.box(at + Vector3(0, height * 0.5 - 0.095, -0.033), Vector3(width + 0.032, height, 0.13), Models.fin(pad.darkened(0.28), Models.HERO, 0.32))
+			s.box(at + Vector3(0, height * 0.5 - 0.095, -0.033), Vector3(width + 0.032, height, 0.13), _finish(pad.darkened(0.28)))
 			var front := at + Vector3(0, -0.012, 0.034)
 			gauge_face = AABB(front - Vector3(width * 0.5, 0.041, 0), Vector3(width, 0.082, 0.005))
-			_panel(s, front, width, 0.082, INK)
+			_panel(s, front, width, 0.082, _finish(INK))
 			if model == "bolonez":
 				# Folded brown visor and the amber telltales under its lip.
 				var top := front + Vector3(0, 0.046, -0.009)
 				var lip := Vector3.RIGHT * (width * 0.5 + 0.017)
 				var back := Vector3(0, -0.047, -0.102)
-				s.quad(top - lip, top + lip, top + lip + back, top - lip + back, Models.fin(pad), Vector3.UP)
-				_beam(s, top - lip, top + lip, 0.011, Models.fin(trim, Models.HERO, 0.35))
+				s.quad(top - lip, top + lip, top + lip + back, top - lip + back, _finish(pad), Vector3.UP)
+				_beam(s, top - lip, top + lip, 0.011, _finish(trim, TRIM_GLOW))
 				for i in 4:
-					_panel(s, front + Vector3(0.016 * i - 0.024, -0.031, 0.001), 0.01, 0.007, trim if i != 2 else RED, 0.7)
+					_panel(s, front + Vector3(0.016 * i - 0.024, -0.031, 0.001), 0.01, 0.007, Models.fin(trim if i != 2 else RED, Models.HERO, 0.7))
 			var n := 24 if _rich else 12
 			for i in n + 1:
 				var x := lerpf(-_span, _span, float(i) / n)
-				_panel(s, front + Vector3(x, 0.006, 0.002), 0.004, 0.026 if i % 3 == 0 else 0.012, lit, 1.1)
-			_panel(s, front + Vector3(0, -0.018, 0.002), width - 0.035, 0.004, lit, 0.9)
+				_panel(s, front + Vector3(x, 0.006, 0.002), 0.004, 0.026 if i % 3 == 0 else 0.012, Models.fin(lit, Models.HERO, 1.1))
+			_panel(s, front + Vector3(0, -0.018, 0.002), width - 0.035, 0.004, Models.fin(lit, Models.HERO, 0.9))
 			_hand(front + Vector3(0, -0.019, 0.004), 0.048)
 			if model == "kadilak":
-				_panel(s, centre + Vector3(0, 0.012, -0.005), 0.67, 0.094, trim)
+				_panel(s, centre + Vector3(0, 0.012, -0.005), 0.67, 0.094, _finish(trim, TRIM_GLOW))
 				for i in 4:
-					_panel(s, centre + Vector3(0, i * 0.015 - 0.009, -0.004), 0.67, 0.003, trim.lightened(0.23))
+					_panel(s, centre + Vector3(0, i * 0.015 - 0.009, -0.004), 0.67, 0.003, _finish(trim.lightened(0.23), TRIM_GLOW))
 				_slats(s, centre + Vector3(0.048, 0.01, 0), 0.245, SILVER)
 				return
-			s.box(centre, Vector3(0.225, 0.11, 0.036), Models.fin(INK))
-			_panel(s, centre + Vector3(0, 0.02, 0.02), 0.134, 0.015, Color("#070608"))
+			s.box(centre, Vector3(0.225, 0.11, 0.036), _finish(INK))
+			_panel(s, centre + Vector3(0, 0.02, 0.02), 0.134, 0.015, _finish(Color("#070608")))
 			for side: float in [-1.0, 1.0]:
-				_pod(s, centre + Vector3(side * 0.09, 0.02, 0.02), 0.014, trim, INK, 8)
-			_panel(s, centre + Vector3(0, -0.018, 0.02), 0.11, 0.013, lit, 0.85)
+				_pod(s, centre + Vector3(side * 0.09, 0.02, 0.02), 0.014, trim, _finish(INK), 8)
+			_panel(s, centre + Vector3(0, -0.018, 0.02), 0.11, 0.013, Models.fin(lit, Models.HERO, 0.85))
 		"mjata":
 			# A painted fascia and a curved instrument hood around the two clocks.
-			s.box(centre + Vector3(0, 0.072, -0.009), Vector3(0.28, 0.024, 0.014), Models.fin(paint, Models.HERO, 0.52))
-			_panel(s, centre + Vector3(0, 0.017, 0.01), 0.024, 0.022, RED, 0.62)
+			s.box(centre + Vector3(0, 0.072, -0.009), Vector3(0.28, 0.024, 0.014), _finish(paint, PAINT_GLOW))
+			_panel(s, centre + Vector3(0, 0.017, 0.01), 0.024, 0.022, Models.fin(RED, Models.HERO, 0.62))
 			for i in 10:
 				var a := _circle(PI * (i * 0.1 - 0.5)) * Vector3(0.142, 0.074, 0)
 				var b := _circle(PI * ((i + 1) * 0.1 - 0.5)) * Vector3(0.142, 0.074, 0)
 				var hood := at + Vector3(0, -0.018, 0.012)
 				var back := Vector3.FORWARD * 0.1
-				s.quad(hood + a, hood + b, hood + b + back, hood + a + back, Models.fin(INK), a + b)
-				s.tri(hood, hood + a, hood + b, Models.fin(pad), Vector3.BACK)
+				s.quad(hood + a, hood + b, hood + b + back, hood + a + back, _finish(INK), a + b)
+				s.tri(hood, hood + a, hood + b, _finish(pad), Vector3.BACK)
 			for side: float in [-1.0, 1.0]:
 				_clock(s, at + Vector3(0.063 * side, -0.018, 0.032), 0.061, lit, side < 0)
 				_vent(s, centre + Vector3(0.07 * side, 0.019, 0), trim)
 
 		"hatch":
-			s.box(centre + Vector3(0.032, 0.046, 0), Vector3(0.29, 0.045, 0.037), Models.fin(paint, Models.HERO, 0.52))
+			s.box(centre + Vector3(0.032, 0.046, 0), Vector3(0.29, 0.045, 0.037), _finish(paint, PAINT_GLOW))
 			for side: float in [-1.0, 1.0]:
 				_clock(s, at + Vector3(side * 0.067, -0.016, 0.034), 0.066, lit, side > 0)
-			_panel(s, centre, 0.207, 0.067, INK)
-			_panel(s, centre + Vector3(0, 0, 0.003), 0.13, 0.027, Color("#66df85"), 0.9)
+			_panel(s, centre, 0.207, 0.067, _finish(INK))
+			_panel(s, centre + Vector3(0, 0, 0.003), 0.13, 0.027, Models.fin(Color("#66df85"), Models.HERO, 0.9))
 			for i in 9:
-				_panel(s, centre + Vector3((i - 4) * 0.013, 0, 0.004), 0.004, 0.016, INK)
+				_panel(s, centre + Vector3((i - 4) * 0.013, 0, 0.004), 0.004, 0.016, _finish(INK))
 		"paszat", "bawarka", "tt":
 			if model == "paszat":
-				s.box(at + Vector3(0, -0.049, -0.043), Vector3(0.33, 0.147, 0.12), Models.fin(INK))
+				s.box(at + Vector3(0, -0.049, -0.043), Vector3(0.33, 0.147, 0.12), _finish(INK))
 				_slats(s, centre + Vector3(0.04, 0.024, 0), 0.313, trim)
 			elif model == "bawarka":
 				s.xform = Transform3D(Basis(Vector3.UP, -0.29), centre + Vector3(0, 0, 0.036))
-				s.box(Vector3.FORWARD * 0.05, Vector3(0.24, 0.16, 0.1), Models.fin(pad))
+				s.box(Vector3.FORWARD * 0.05, Vector3(0.24, 0.16, 0.1), _finish(pad))
 				_slats(s, Vector3(0, 0.029, 0.003), 0.213, lit)
-				_panel(s, Vector3(0, -0.026, 0.004), 0.115, 0.021, lit, 0.85)
+				_panel(s, Vector3(0, -0.026, 0.004), 0.115, 0.021, Models.fin(lit, Models.HERO, 0.85))
 				s.xform = Transform3D.IDENTITY
 			else:
 				for i in range(-1, 2):
@@ -441,15 +490,15 @@ func _dashboard(s: Models.Shape, model: String, paint: Color, style: Array) -> v
 			for side: float in [-1.0, 1.0]:
 				var dial := at + Vector3(side * 0.071, -0.013 if model == "tt" else -0.016, 0.038)
 				if model == "tt":
-					_pod(s, dial + Vector3.FORWARD * 0.012, 0.074, SILVER, INK)
+					_pod(s, dial + Vector3.FORWARD * 0.012, 0.074, SILVER, _finish(INK))
 				var radius := 0.066
 				if model == "bawarka":
 					radius = 0.076 if side < 0 else 0.05
 					dial += Vector3(0.009, 0.005 if side < 0 else -0.015, 0)
 				if model == "paszat":
 					# Blue rectangular instrument pockets in a wide estate binnacle.
-					_panel(s, dial + Vector3.FORWARD * 0.008, 0.138, 0.108, lit.darkened(0.3))
-					_panel(s, dial + Vector3.FORWARD * 0.006, 0.126, 0.096, INK)
+					_panel(s, dial + Vector3.FORWARD * 0.008, 0.138, 0.108, _finish(lit.darkened(0.3), TRIM_GLOW))
+					_panel(s, dial + Vector3.FORWARD * 0.006, 0.126, 0.096, _finish(INK))
 					radius = 0.057
 				_clock(s, dial, radius, lit, side < 0)
 		"gr86", "porsza", "mruczelago":
@@ -457,33 +506,33 @@ func _dashboard(s: Models.Shape, model: String, paint: Color, style: Array) -> v
 				for side: float in [-1.0, 1.0]:
 					_clock(s, at + Vector3(side * 0.156, -0.037, 0.012), 0.041, lit, false)
 			else:
-				_panel(s, centre + Vector3(0.04, 0.025, 0), 0.26, 0.06, INK)
+				_panel(s, centre + Vector3(0.04, 0.025, 0), 0.26, 0.06, _finish(INK))
 				for i in 5:
 					var key := centre + Vector3(i * 0.043 - 0.045, 0.027, 0.013)
-					s.box(key, Vector3(0.019, 0.035, 0.02), Models.fin(trim if i % 2 == 0 else SILVER, Models.HERO, 0.6))
+					s.box(key, Vector3(0.019, 0.035, 0.02), _finish(trim if i % 2 == 0 else SILVER, TRIM_GLOW))
 			var sides := 6 if model == "mruczelago" else 12
 			for side: float in [-1.0, 1.0]:
 				var flank := at + Vector3(side * 0.094, -0.026, 0.032)
 				if model == "gr86":
-					_panel(s, flank, 0.112, 0.077, INK)
+					_panel(s, flank, 0.112, 0.077, _finish(INK))
 					for i in 4:
-						_panel(s, flank + Vector3(side * 0.012, i * 0.014 - 0.021, 0.003), 0.058 - i * 0.009, 0.008, trim, 0.84)
+						_panel(s, flank + Vector3(side * 0.012, i * 0.014 - 0.021, 0.003), 0.058 - i * 0.009, 0.008, Models.fin(trim, Models.HERO, 0.84))
 				else:
 					_clock(s, flank, 0.052, lit, false, sides)
 			_clock(s, at + Vector3(0, -0.005, 0.052), 0.075, lit, true, sides)
 
 
 func _slats(s: Models.Shape, at: Vector3, width: float, trim: Color) -> void:
-	_panel(s, at, width, 0.062, INK)
+	_panel(s, at, width, 0.062, _finish(INK))
 	for i in range(-1, 2):
-		_panel(s, at + Vector3(0, 0.014 * i, 0.002), width - 0.02, 0.004, trim)
-	_panel(s, at + Vector3.BACK * 0.004, 0.009, 0.062, INK)
+		_panel(s, at + Vector3(0, 0.014 * i, 0.002), width - 0.02, 0.004, _finish(trim, TRIM_GLOW))
+	_panel(s, at + Vector3.BACK * 0.004, 0.009, 0.062, _finish(INK))
 
 
 func _vent(s: Models.Shape, at: Vector3, trim: Color) -> void:
-	_pod(s, at, 0.044, trim, INK)
+	_pod(s, at, 0.044, trim, _finish(INK))
 	for i in range(-1, 2):
-		_panel(s, at + Vector3(0, 0.012 * i, 0.006), 0.054, 0.005, SILVER.darkened(0.42))
+		_panel(s, at + Vector3(0, 0.012 * i, 0.006), 0.054, 0.005, _finish(SILVER.darkened(0.42), TRIM_GLOW))
 
 
 ## A continuous folded rim. The back is never seen from the driver's seat.
@@ -492,79 +541,103 @@ func _steering(model: String, style: Array) -> ArrayMesh:
 	var r: float = style[RADIUS]
 	var grip: float = style[GRIP]
 	var steel := model in ["tt", "kadilak"]
-	var rim := Models.fin(SILVER if model == "kadilak" else Color("#743e25") if model == "porsza" else INK, Models.HERO, 0.38)
-	var spoke := Models.fin(SILVER if steel else style[PAD].lightened(0.16), Models.HERO, 0.43)
+	var rim := _finish(SILVER if model == "kadilak" else Color("#743e25") if model == "porsza" else INK, TRIM_GLOW)
+	var spoke := _finish(SILVER if steel else style[PAD].lightened(0.16), TRIM_GLOW)
 	var n := 36 if _rich else 24
 	if model == "mruczelago":
 		n = 8
 	elif model == "bolonez":
 		n = 16
+	var ring: Array[Vector3] = []
+	var outline := PackedVector3Array()
+	var crest := Vector3.BACK * grip * 0.55
 	for i in n:
 		var a := _circle(TAU * i / n)
-		var b := _circle(TAU * (i + 1) / n)
 		if model == "mruczelago":
 			a.y = clampf(a.y, -0.6, 0.72)
-			b.y = clampf(b.y, -0.6, 0.72)
 		elif model == "gr86":
 			a.y = clampf(a.y, -0.68, 0.87)
-			b.y = clampf(b.y, -0.68, 0.87)
 		elif model == "bolonez":
 			a.x = clampf(a.x, -0.9, 0.9)
-			b.x = clampf(b.x, -0.9, 0.9)
+		ring.append(a)
+		outline.append(a * r + crest)
+	for i in n:
+		var a := ring[i]
+		var b := ring[(i + 1) % n]
+		# A rim mark is a finish on the same folded faces, including the flattened top.
 		var stripe := model in ["gr86", "bawarka", "mruczelago"] and i in [0, n - 1]
-		var material := Models.fin(style[TRIM], Models.HERO, 0.65) if stripe else rim
-		var edge := a * r + Vector3.BACK * grip * 0.55
-		var end := b * r + Vector3.BACK * grip * 0.55
+		var material := _finish(style[TRIM], TRIM_GLOW) if stripe else rim
+		var edge := outline[i]
+		var end := outline[(i + 1) % n]
 		for side: float in [-1.0, 1.0]:
 			var outer := r + grip * side * 0.5
 			w.quad(a * outer, b * outer, end, edge, material, Vector3.BACK + (a + b) * side)
 	for angle: float in style[SPOKES]:
-		var to := _circle(deg_to_rad(90.0 - angle)) * r
-		if model == "bolonez":
-			to.x *= 0.93
-		_beam(w, Vector3.ZERO, to, grip * (1.7 if model in ["bolonez", "gr86"] else 1.1), spoke)
+		var to := _circle(deg_to_rad(90.0 - angle)) * (r * 2.0)
+		_beam(w, Vector3.ZERO, to, grip * (1.7 if model in ["bolonez", "gr86"] else 1.1), spoke, outline)
 		if model in ["mjata", "hatch", "porsza", "gr86"]:
-			_beam(w, Vector3.BACK * grip * 0.68, to * 0.83 + Vector3.BACK * grip * 0.68, grip * 0.48, Models.fin(style[TRIM], Models.HERO, 0.42))
+			var inset := Vector3.BACK * grip * 0.68
+			_beam(w, inset, to + inset, grip * 0.48, _finish(style[TRIM], TRIM_GLOW), outline, 0.83)
 	if model in ["mjata", "hatch", "tt", "porsza"]:
 		var boss := Vector3.BACK * 0.036
-		_pod(w, boss, 0.062 if model == "tt" else 0.046, SILVER if steel else style[TRIM], INK, 8)
-		_panel(w, boss + Vector3.BACK * 0.006, 0.026, 0.016, style[PAD].lightened(0.35))
+		_pod(w, boss, 0.062 if model == "tt" else 0.046, SILVER if steel else style[TRIM], _finish(INK), 8)
+		_panel(w, boss + Vector3.BACK * 0.006, 0.026, 0.016, _finish(style[PAD].lightened(0.35), TRIM_GLOW))
 	else:
 		var wide := model in ["bolonez", "paszat", "kadilak"]
 		var width := 0.182 if wide else 0.105
-		w.box(Vector3.ZERO, Vector3(width, 0.086, 0.06), Models.fin(style[PAD], Models.HERO, 0.45))
-		_panel(w, Vector3(0, 0.005, 0.032), width * 0.72, 0.026, style[TRIM])
+		w.box(Vector3.ZERO, Vector3(width, 0.086, 0.06), _finish(style[PAD]))
+		_panel(w, Vector3(0, 0.005, 0.032), width * 0.72, 0.026, _finish(style[TRIM], TRIM_GLOW))
 		if model in ["gr86", "bawarka", "mruczelago"]:
 			for side: float in [-1, 1]:
 				var at := Vector3(side * 0.081, 0.017, 0.036)
-				_panel(w, at, 0.034, 0.046, INK)
-				_panel(w, at + Vector3.BACK * 0.002, 0.017, 0.021, style[TRIM])
+				_panel(w, at, 0.034, 0.046, _finish(INK))
+				_panel(w, at + Vector3.BACK * 0.002, 0.017, 0.021, _finish(style[TRIM], TRIM_GLOW))
 	return w.mesh()
 
 
-## A square bar from `a` to `b`, `thick` metres across.
-static func _beam(s: Models.Shape, a: Vector3, b: Vector3, thick: float, f: Array) -> void:
+## A square bar. Wheel spokes end each corner on the actual rim crest, including between its stations.
+## The narrower inlays stop short of that joint to leave the grip visible.
+static func _beam(s: Models.Shape, a: Vector3, b: Vector3, thick: float, f: Array,
+		rim := PackedVector3Array(), reach := 1.0) -> void:
 	var way := (b - a).normalized()
 	var u := way.cross(Vector3.UP if absf(way.y) < 0.9 else Vector3.RIGHT).normalized() * thick * 0.5
 	var v := way.cross(u).normalized() * thick * 0.5
 	var ring: Array[Vector3] = [u + v, v - u, -u - v, u - v]
+	var ends: Array[Vector3] = []
+	for corner: Vector3 in ring:
+		ends.append(b + corner if rim.is_empty() else _spoke_end(a + corner, b + corner, rim, reach))
 	for i in 4:
 		var c := ring[i]
-		var d := ring[(i + 1) % 4]
-		s.quad(a + c, a + d, b + d, b + c, f, c + d)
+		var j := (i + 1) % 4
+		var d := ring[j]
+		s.quad(a + c, a + d, ends[j], ends[i], f, c + d)
+
+
+static func _spoke_end(start: Vector3, end: Vector3, rim: PackedVector3Array, reach: float) -> Vector3:
+	var a := Vector2(start.x, start.y)
+	var b := Vector2(end.x, end.y)
+	for i in rim.size():
+		var u := rim[i]
+		var v := rim[(i + 1) % rim.size()]
+		var hit: Variant = Geometry2D.segment_intersects_segment(a, b, Vector2(u.x, u.y), Vector2(v.x, v.y))
+		if hit is Vector2:
+			var at := a.lerp(hit, reach)
+			var z := minf(end.z, u.z - 0.001) if reach == 1.0 else end.z
+			return Vector3(at.x, at.y, z)
+	return start
 
 
 ## The boar family's palette on a palm-sized toy. The flared foot, haunches
 ## and spring join the dash. The head's origin is at the top of the spring.
 static func mascot(base: Models.Shape, head: Models.Shape, at: Vector3, rich: bool) -> void:
-	base.box(at + Vector3.UP * 0.006, Vector3(0.089, 0.012, 0.073), Models.fin(Boar.HOOF))
-	base.box(at + Vector3.UP * 0.025, Vector3(0.061, 0.028, 0.051), Models.fin(Boar.COAT, Models.HERO, 0.5))
-	base.box(at + Vector3.UP * 0.047, Vector3(0.016, 0.019, 0.016), Models.fin(SILVER))
+	base.box(at + Vector3.UP * 0.006, Vector3(0.089, 0.012, 0.073), _finish(Boar.HOOF))
+	base.box(at + Vector3.UP * 0.025, Vector3(0.061, 0.028, 0.051), Models.fin(Boar.COAT, Models.HERO, TOY_FUR_GLOW))
+	base.box(at + Vector3.UP * 0.047, Vector3(0.016, 0.019, 0.016), _finish(SILVER, TRIM_GLOW))
 	if rich:
 		for i in 3:
-			base.box(at + Vector3.UP * (0.041 + i * 0.005), Vector3(0.024, 0.003, 0.024), Models.fin(Boar.MANE))
-	var fur := Models.fin(Boar.COAT_LIGHT, Models.HERO, 0.68)
-	var ivory := Models.fin(Boar.IVORY, Models.HERO, 0.64)
+			base.box(at + Vector3.UP * (0.041 + i * 0.005), Vector3(0.024, 0.003, 0.024), _finish(Boar.MANE))
+	var fur := Models.fin(Boar.COAT_LIGHT, Models.HERO, TOY_FUR_GLOW)
+	var ivory := Models.fin(Boar.IVORY, Models.HERO, TOY_IVORY_GLOW)
 	# Wide cheeks narrowing to the pink disc.
 	var prev: Array[Vector3] = []
 	for ring: Vector4 in [Vector4(0.033, 0.028, 0.031, -0.032), Vector4(0.047, 0.036, 0.035, 0.009),
@@ -578,26 +651,26 @@ static func mascot(base: Models.Shape, head: Models.Shape, at: Vector3, rich: bo
 				var j := (i + 1) % 8
 				head.quad(prev[i], prev[j], line[j], line[i], fur, _circle(TAU * (i + 1) / 8.0))
 		prev = line
-	head.box(Vector3(0, 0.022, 0.05), Vector3(0.048, 0.032, 0.011), Models.fin(Boar.NOSE, Models.HERO, 0.95), true)
+	head.box(Vector3(0, 0.022, 0.05), Vector3(0.048, 0.032, 0.011), Models.fin(Boar.NOSE, Models.HERO, TOY_NOSE_GLOW), true)
 	for side: float in [-1.0, 1.0]:
 		var ear := Vector3(side * 0.048, 0.083, -0.003)
 		var tip := Vector3(side * 0.035, 0.034, 0.052)
 		_spike(head, ear, Vector3(side * 0.031, 0.052, 0), 0.013, fur)
 		_spike(head, tip, Vector3(side * 0.021, 0.01, 0.038), 0.007, ivory)
 		head.tri(ear + Vector3(0, -0.005, 0.004), Vector3(side * 0.041, 0.059, 0.012),
-				Vector3(side * 0.03, 0.063, 0.012), Models.fin(Boar.EAR_IN), Vector3.BACK)
+				Vector3(side * 0.03, 0.063, 0.012), _finish(Boar.EAR_IN), Vector3.BACK)
 		var eye_at := Vector3(side * 0.023, 0.047, 0.031)
 		head.box(eye_at, Vector3(0.018, 0.018, 0.012), ivory)
-		_panel(head, eye_at + Vector3(-side * 0.002, 0, 0.007), 0.01, 0.012, Boar.EYE)
-		_panel(head, Vector3(side * 0.009, 0.023, 0.056), 0.008, 0.012, Boar.NOSTRIL)
+		_panel(head, eye_at + Vector3(-side * 0.002, 0, 0.007), 0.01, 0.012, _finish(Boar.EYE))
+		_panel(head, Vector3(side * 0.009, 0.023, 0.056), 0.008, 0.012, _finish(Boar.NOSTRIL))
 		if rich:
-			_panel(head, eye_at + Vector3(-0.002, 0.003, 0.008), 0.004, 0.004, Color.WHITE, 0.8)
-			_panel(head, Vector3(side * 0.028, 0.033, 0.036), 0.01, 0.004, Boar.BLUSH)
+			_panel(head, eye_at + Vector3(-0.002, 0.003, 0.008), 0.004, 0.004, Models.fin(Color.WHITE, Models.HERO, 0.8))
+			_panel(head, Vector3(side * 0.028, 0.033, 0.036), 0.01, 0.004, _finish(Boar.BLUSH))
 	for i in 3:
 		var crest := Vector3((i - 1) * 0.013, 0.062, 0.005)
-		_spike(head, crest + Vector3(-0.005, 0.031 if i == 1 else 0.022, -0.01), crest, 0.009, Models.fin(Boar.MANE))
+		_spike(head, crest + Vector3(-0.005, 0.031 if i == 1 else 0.022, -0.01), crest, 0.009, _finish(Boar.MANE))
 		if rich:
-			_panel(head, crest + Vector3(0, 0.01, 0.006), 0.005, 0.004, Boar.MANE_TIP)
+			_panel(head, crest + Vector3(0, 0.01, 0.006), 0.005, 0.004, _finish(Boar.MANE_TIP))
 
 
 static func _spike(s: Models.Shape, tip: Vector3, foot: Vector3, r: float, f: Array) -> void:
