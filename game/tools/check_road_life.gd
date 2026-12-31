@@ -1577,6 +1577,16 @@ func _check_boar_crossing(map: Node3D, digest: PackedStringArray) -> void:
 	_pursuit_frame(bits, 0.0)
 	_want(life.crossing._site(0, 402.0).is_empty(), "boars: staged on a zebra")
 	_want(life.crossing._site(0, 437.0).is_empty(), "boars: staged on the rails")
+	# A tree by either kerb would stand where the family turns: refused, and taken again without the tree.
+	var place := life.crossing._site(0, 370.0)
+	_want(not place.is_empty(), "boars: no open place to try a tree at")
+	for end: String in ["start", "finish"]:
+		if place.is_empty():
+			break
+		map.tree_at = Vector2(place[end].x + 1.5, place[end].z)
+		map.tree_m = 1.0
+		_want(life.crossing._site(0, 370.0).is_empty(), "boars: they step up into a tree at the %s" % end)
+		map.tree_m = 0.0
 	var v: Array = life.vehicle.call()
 	life.hushed = func() -> bool: return true
 	life._boar_now = true

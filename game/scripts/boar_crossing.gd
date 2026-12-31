@@ -43,6 +43,8 @@ const ASIDE: Array[float] = [0.0, 0.7, 1.4, 2.1, 2.8, 3.5]
 const SWING := 4.0
 const WIDE := 0.85
 const SCAN := 2400
+## Metres either way along the kerb that the family needs free of trees for its corner.
+const TURN_ROOM := 2.0
 const TURN_BACK := 0.38
 const SOW_SCALE := 1.15
 const PIGLET_SCALE := 1.25
@@ -238,6 +240,8 @@ func _site(e: int, s: float, lane := 0) -> Dictionary:
 	var span := start.distance_to(finish)
 	if span > 19.0 or _rails_cross(start, finish) or not traffic.crossing_clear(lines, true):
 		return {}
+	if _under_tree(start, direction) or _under_tree(finish, direction):
+		return {}
 	var y := g.height(e, s)
 	var from := _verge(start, -side, y, lines)
 	var to := _verge(finish, side, y, lines)
@@ -259,6 +263,18 @@ func _site(e: int, s: float, lane := 0) -> Dictionary:
 		if not world.direct_space_state.intersect_ray(ray).is_empty():
 			return {}
 	return {"start": a, "finish": b, "mid": Vector3(mid.x, y, mid.y), "span": span, "wait": to_lane, "lines": lines, "verge": maxi(from, to)}
+
+
+## A trunk may stand where the family steps up or turns along the pavement: it would walk through it.
+func _under_tree(kerb: Vector2, along: Vector2) -> bool:
+	var map: Node3D = life.traffic.map
+	if map == null or not map.has_method("crown_over"):
+		return false
+	for metres: float in [0.0, -TURN_ROOM, TURN_ROOM]:
+		var p := kerb + along * metres
+		if map.crown_over(p.x, p.y):
+			return true
+	return false
 
 
 func _rails_cross(from: Vector2, to: Vector2) -> bool:

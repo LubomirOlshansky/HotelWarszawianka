@@ -1006,9 +1006,12 @@ class FlatMap extends Node3D:
 
 	## map_builder.gd's crown grid, for the stages that keep off the trees.
 	var under_crown := false
+	## One tree on the flat city: its middle, and the radius of its crown (0: no tree).
+	var tree_at := Vector2.ZERO
+	var tree_m := 0.0
 
-	func crown_over(_x: float, _z: float) -> bool:
-		return under_crown
+	func crown_over(x: float, z: float) -> bool:
+		return under_crown or tree_at.distance_to(Vector2(x, z)) < tree_m
 
 
 class Car extends Node3D:
