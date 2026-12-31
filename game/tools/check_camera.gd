@@ -624,8 +624,42 @@ func _camera_handoffs() -> void:
 	_expect(game._camera_for_stats() == ["cabin", "player", false] and game.settings.camera_view == FollowCamera.VIEW_CABIN,
 			"the saved Inside choice returns after Fotka")
 	_flights(game, town)
+	_landing(game, world)
 	_bus_stop_yaw(game, town)
 	game.free()
+
+
+## A cinematic flight ends in the view from above. A street-level driver swings down from there on
+## the button's path; Calm motion, and a driver who plays from above, see no second movement.
+func _landing(game: LookGame, world: Node3D) -> void:
+	var f := game.fcam
+	var saved := Main.Access.calm
+	game.moments = Main.CameraShots.new()
+	game.add_child(game.moments)
+	game.moments.setup(game.cam, world)
+	for row: Array in [[f.VIEW_HIGH, false], [f.VIEW_CABIN, false], [f.VIEW_NORMAL, false], [f.VIEW_HIGH, true]]:
+		var tag := "landing in view %d%s" % [row[0], ", calm" if row[1] else ""]
+		Main.Access.calm = row[1]
+		game._set_view(row[0], false)
+		game._update_camera(0.016)
+		game.moments.opening(game.car.position, game.cam_yaw, -40.0)
+		var steps := 0
+		while game.moments.playing() and steps < 400:
+			game._update_camera(0.05)
+			_expect(not game.moments.playing() or not game.eyes.on, tag + ": the flight keeps its own picture")
+			steps += 1
+		var swings: bool = row[0] != f.VIEW_NORMAL and not row[1]
+		_expect(not game.moments.playing() and f.switching == swings, tag + ": the swing down follows the flight")
+		steps = 0
+		while f.switching and steps < 200:
+			game._update_camera(0.016)
+			steps += 1
+		_expect((steps > 20) == swings, tag + ": took %d frames" % steps)
+		game._update_camera(0.016)
+		_expect(f.mode == row[0] and game.eyes.on == (row[0] != f.VIEW_NORMAL), tag + ": ends in the driver's own view")
+	game.moments.free()
+	game.moments = null
+	Main.Access.calm = saved
 
 
 ## Follow the moving car through both projections at low and high refresh.
