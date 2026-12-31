@@ -53,7 +53,6 @@ const PedZones := preload("res://scripts/ped_zones.gd")
 const ScooterZones := preload("res://scripts/scooter_zones.gd")
 const LaneAssist := preload("res://scripts/lane_assist.gd")
 const Heli := preload("res://scripts/heli.gd")
-const Hud := preload("res://scripts/hud.gd")
 const Missions := preload("res://scripts/missions.gd")
 const Skids := preload("res://scripts/skids.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
@@ -919,13 +918,15 @@ const LOAD_MARKS: Array[float] = [0.1, 0.26, 0.53, 0.66, 0.67, 0.85, 0.99, 1.0]
 ## The threaded requests' paths, and what they loaded (held until the build has used them, so the
 ## streamer's own `load` takes them from the cache).
 var _preload_paths: PackedStringArray = []
+## With them, not a `preload`: its 10,000 lines were held beside all the others' at the launch's peak (34 MB, check_load_memory.gd).
+const HUD := "res://scripts/hud.gd"
 var _preloaded: Array[Resource] = []
 
 
 func _start_preloads() -> void:
 	if title == null or flags.monolithic or not ((flags.prebuilt or not OS.has_feature("editor")) and flags.solo_site == ""):
 		return
-	for path in [SectorStreamer.INDEX_SCENE, SectorStreamer.PROXY_SCENE]:
+	for path in [SectorStreamer.INDEX_SCENE, SectorStreamer.PROXY_SCENE, HUD]:
 		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path, "", true) == OK:
 			_preload_paths.append(path)
 	LoadYield.late_start()
@@ -1649,7 +1650,7 @@ func _build_world() -> void:
 	weather.spray_world = world
 	add_child(weather)
 
-	hud = Hud.new()
+	hud = (load(HUD) as GDScript).new()
 	# Loop 2a: the HUD (and the settings panel in it) works while the game is paused.
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(hud)
