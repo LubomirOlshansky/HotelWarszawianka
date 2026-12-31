@@ -354,7 +354,7 @@ func _words() -> void:
 	for m in re.search_all(src):
 		asked += 1
 		_expect(tags.has(m.get_string(1)), "dialogue.json \"%s\" has no line \"%s\"" % [Tajny.WORDS, m.get_string(1)])
-	for t: String in ["dare_knock", "dare_won", "dare_count"]:
+	for t: String in ["way_dare", "dare_knock", "dare_won", "dare_count"]:
 		_expect(tags.has(t), "dialogue.json \"%s\" has no line \"%s\" (his dare)" % [Tajny.WORDS, t])
 	for t: String in ["roast_perfect", "roast_bumps", "roast_cold", "roast_dry", "roast_jacket", "roast_cam", "roast_fine"]:
 		_expect(tags.has(t), "dialogue.json \"%s\" has no line \"%s\" (built by name)" % [Tajny.WORDS, t])
@@ -1370,11 +1370,13 @@ func _dare() -> void:
 	var hit := func(closing: float, own: float) -> void:
 		car.last_hit_own = own
 		t._on_impact(null, closing)
+	t._dare_reset()
 	t._run_tick(1.0)
-	_expect(said.is_empty() and not t._dare and hud.count == "", "no dare, and no metres, before he has said it")
-	v[0] = Vector3(1200, 0, 0)
-	t._run_tick(0.1)
-	_expect(said == ["way_dare"] and t._dare, "his dare is the first line on the way: %s" % [said])
+	hit.call(9.0, 9.0)
+	_expect(said.is_empty() and not t._dare and t._dare_knocks == 0 and hud.count == "", "no dare, no metres and no knocks before he has said it")
+	for i in 4:
+		t._run_tick(1.0)
+	_expect(said == ["way_dare"] and t._dare and t._dare_m == 0.0, "his dare is the first line on the way: %s" % [said])
 	for i in 6:
 		t._run_tick(1.0)
 	_expect(is_equal_approx(t._dare_m, 100.0) and hud.count.contains("100/300") and is_equal_approx(hud.progress, 1.0 / 3.0),
@@ -1403,10 +1405,11 @@ func _dare() -> void:
 	_expect(hud.count == "" and is_zero_approx(hud.progress), "the count leaves the mission line")
 	_expect(w.saved.is_empty() and w.zl == 0 and t.bumps == 0 and t.stage == Tajny.Stage.TO_SHOP and hud.hint_en.contains("ring"),
 			"the dare saves nothing, pays nothing, leaves the grade and the way to Kemal's alone")
-	for key: String in ["dare_knock", "dare_won"]:
+	for key: String in ["way_dare", "dare_knock", "dare_won"]:
 		_expect(str(t.w(key)[0]).length() <= 70 and str(t.w(key)[1]).length() <= 70, "the line %s is short" % key)
 	# Unfinished at the door: the stop counts as always. Too short a way: no dare.
 	t._dare_reset()
+	t._dare_due = false
 	t._dare = true
 	v[0] = Vector3.ZERO
 	v[1] = 0.0
@@ -1416,8 +1419,7 @@ func _dare() -> void:
 	_expect(t._dare_knocks == 0, "a knock past the door is nobody's business")
 	said.clear()
 	t._dare_reset()
-	t._shop_said = 0
-	t._shop_from = 390.0
+	t._dare_m = Tajny.DARE_AFTER
 	t._dare_lines(300.0)
 	_expect(not t._dare and not "way_dare" in said, "no dare where the way left has no room for it")
 	t.queue_free()

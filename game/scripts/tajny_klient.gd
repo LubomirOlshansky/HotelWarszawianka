@@ -1290,7 +1290,7 @@ func _run_tick(dt: float) -> void:
 
 
 ## Say the asides at intervals along the leg, with room for the instructions at each end.
-const SHOP_LINES := ["way_dare", "way_quiet", "way_queue", "way_sauce", "way_camera"]
+const SHOP_LINES := ["way_quiet", "way_queue", "way_sauce", "way_camera"]
 const PALM_LINES := ["palm_bag", "palm_guest"]
 const TRAVEL_LINE_FROM := 110.0
 const TRAVEL_LINE_END := 45.0
@@ -1310,15 +1310,19 @@ func _drive_lines(lines: Array, said: int, from: float, left: float) -> int:
 	return said + 1 if left <= at and _travel_say(lines[said], car) else said
 
 
-## His dare on the way to Kemal's, the longest quiet drive of the opening: DARE_GOAL m without a hit. It starts
-## with his first line, only while the way left has room for it (DARE_ROOM, straight line). A knock of BUMP_SPEED
+## His dare on the way to Kemal's, the longest quiet drive of the opening: DARE_GOAL m without a hit. He says it once
+## the player has driven DARE_AFTER m, only while the way left has room for it (DARE_ROOM, straight line), and his
+## saying it starts the count. A knock of BUMP_SPEED
 ## of the player's own (`_on_impact`) starts the metres again. For fun only: no money, no save, no part in the
 ## grade, and nothing waits for it.
 const DARE_GOAL := 300.0
+const DARE_AFTER := 80.0
 const DARE_ROOM := 400.0
 ## How long he may take to remark on a hit before it is old news, and how long the full count stays up (s).
 const DARE_KNOCK_LIFE := 4.0
 const DARE_SHOWN := 5.0
+## Not said yet: `_dare_m` is then the way driven so far.
+var _dare_due := false
 var _dare := false
 var _dare_m := 0.0
 var _dare_knocks := 0
@@ -1328,6 +1332,7 @@ var _dare_shown := 0.0
 
 
 func _dare_reset() -> void:
+	_dare_due = true
 	_dare = false
 	_dare_m = 0.0
 	_dare_knocks = 0
@@ -1340,10 +1345,10 @@ func _dare_tick(dt: float, kmh: float, flying: bool) -> void:
 	_dare_say_t -= dt
 	if _dare_say != "" and (_dare_say_t <= 0.0 or _travel_say(_dare_say, car)):
 		_dare_say = ""
-	if not _dare or flying:
+	if flying or not (_dare or _dare_due):
 		return
 	_dare_m += absf(kmh) / 3.6 * dt  # by speed, so a tow or a respawn adds nothing
-	if _dare_m < DARE_GOAL:
+	if _dare_due or _dare_m < DARE_GOAL:
 		return
 	_dare = false
 	_dare_m = DARE_GOAL
@@ -1366,16 +1371,15 @@ func _dare_knock() -> void:
 		_dare_say_t = DARE_KNOCK_LIFE
 
 
-## The lines on the way with the dare in them: his word on it goes before the next aside, and saying it starts the count.
+## The lines on the way with the dare among them: his word on a knock or the win goes before the next aside.
 func _dare_lines(left: float) -> void:
 	if _dare_say != "":
 		return
-	if _shop_said == 0 and left < DARE_ROOM:
-		_shop_said = 1
-	var before := _shop_said
 	_shop_lines(left)
-	if before == 0 and _shop_said == 1:
+	if _dare_due and _dare_m >= DARE_AFTER and left >= DARE_ROOM and _travel_say("way_dare", car):
+		_dare_due = false
 		_dare = true
+		_dare_m = 0.0
 
 
 func _status(t: String, goal: Vector3, at: Vector3, heat: float) -> void:
