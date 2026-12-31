@@ -1470,7 +1470,7 @@ func _gf_inscriptions(row: GroundRow, l: float, r: float, spring: float, h: floa
 					_gf_word(strip[1], u, spring - 0.26, v, r - l - 0.23, 0.21, col, M_LAMP)
 		else:
 			kit_face(v)
-			kit_shop_sign(l + 0.08, r - 0.08, spring - 0.45, spring - 0.07, strip[1], "band", col, _gf_contrast(col), false)
+			kit_shop_sign(l + 0.08, r - 0.08, spring - 0.45, spring - 0.07, strip[1], "band", col, _gf_contrast(col), not unit.get("dark", false))
 			kit_face(row.face)
 	if unit.has("letters"):
 		_gf_word(unit.letters[1], u, h + 0.27, row.face + 0.05, r - l, 0.28, Color(unit.letters[0]))
@@ -1487,10 +1487,13 @@ func _gf_canvas(row: GroundRow, x: float, awning: Dictionary, y: float, ground: 
 	var cloth := Color(awning.color)
 	_gf_shelf(l, r, f, v, y, -drop, cloth)
 	_gf_shelf(l, r, f, v, y - 0.035, -drop, cloth.darkened(0.22), false)
+	# Pale letters are lit at night, or they sink into dark cloth.
+	var ink := _gf_contrast(cloth)
 	# The valance is as deep as the headroom allows, so that its name reads from the road.
 	var deep := clampf(y - drop - ground - 2.12, 0.28, 0.46)
 	_kquad(l, r, y - drop - deep, y - drop, v, cloth.darkened(0.1))
-	_gf_word(awning.get("text", ""), (l + r) * 0.5, y - drop - deep * 0.5, v, r - l - 0.24, deep * 0.78, _gf_contrast(cloth))
+	_gf_word(awning.get("text", ""), (l + r) * 0.5, y - drop - deep * 0.5, v, r - l - 0.24, deep * 0.78, ink,
+			M_LAMP if ink.get_luminance() > 0.4 else M_STONE)
 	for end: float in [l, r]:
 		var n := _a if end == r else -_a
 		_quad(_gf_point(end, y, f), _gf_point(end, y - drop, v),
@@ -1570,11 +1573,11 @@ func _gf_boards(row: GroundRow, l: float, r: float, spec: Dictionary, records: A
 		if "second " in words and " " in word:
 			var cut := lerpf(u - half, u + half, float(word.find(" ")) / word.length())
 			var second := _gf_colour(words.substr(words.find("second ")), ink)
-			kit_shop_sign(u - half, cut, y - h, y, word.get_slice(" ", 0), style, paint, ink, false, wall)
-			kit_shop_sign(cut, u + half, y - h, y, word.substr(word.find(" ") + 1), style, paint, second, false, wall)
+			kit_shop_sign(u - half, cut, y - h, y, word.get_slice(" ", 0), style, paint, ink, true, wall)
+			kit_shop_sign(cut, u + half, y - h, y, word.substr(word.find(" ") + 1), style, paint, second, true, wall)
 		else:
 			kit_shop_sign(u - half, u + half, y - h, y, word, style, paint, ink,
-					style in ["box", "neon"] or "lit" in words, wall)
+					style != "letters" or "lit" in words, wall)
 		kit_face(row.face)
 		if "green cross" in words:
 			for x: float in [u - half - 0.34, u + half + 0.34]:
