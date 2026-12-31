@@ -38,7 +38,6 @@ filharmonia.md
 foksal.md
 forest.md
 franciszkanki_piwna.md
-generation_park_xz.md
 harczyk.md
 jablkowscy.md
 jacek.md

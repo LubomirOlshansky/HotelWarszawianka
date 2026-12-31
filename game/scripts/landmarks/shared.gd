@@ -20,6 +20,23 @@ var fp_openings: Array[Dictionary] = []
 ## The first storey datum and full storey count on each automatically graded face.
 var fp_storeys: Array[Dictionary] = []
 
+## The mapped Generation Park shutter whose mesh and collision are built by gpxz.
+const GPXZ_GARAGE_AT := Vector2(-2641.7, 260.0)
+
+## The backing and the Plac Europejski shopfront use the same Wronia 31 plinth and lobby bay.
+func _wronia31_plinth(outline: PackedVector2Array) -> PackedVector2Array:
+	var ring := PackedVector2Array()
+	for q in outline:
+		if ring.is_empty() or (q.distance_to(ring[-1]) > 1.2 and q.distance_to(ring[0]) > 1.2):
+			ring.append(q)
+	return ring
+
+
+func _wronia31_lobby_span(width: float) -> Vector2:
+	if _w(0.0, 0.0).x > _w(width, 0.0).x:
+		return Vector2(0.06, 5.25)
+	return Vector2(width - 5.204, width - 0.06)
+
 
 ## Hotel Warszawa's street frame and porch opening, shared with the Blocks conversion.
 const HW_O := Vector2(-770.5, -190.0)
