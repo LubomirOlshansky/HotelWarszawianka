@@ -325,6 +325,11 @@ func eyed() -> bool:
 	return mode == VIEW_CHASE or mode == VIEW_CABIN or mode == VIEW_HIGH
 
 
+## The driver's view stands behind the car in the street.
+func behind() -> bool:
+	return mode == VIEW_CHASE or mode == VIEW_HIGH
+
+
 ## The camera's pitch this frame (main.gd's sign: minus degrees over the ground): the rising
 ## chase's angle, DEV's top that follows, or `classic` (the player's Obraz/DEV angle).
 func pitch_now(classic: float) -> float:

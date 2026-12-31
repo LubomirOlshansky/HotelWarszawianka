@@ -298,6 +298,10 @@ const GAME_RULE_Y := 7.0
 const GAME_HINT_H := 20.0
 const GAME_WIDE := 800.0
 const GAME_SCRIM := Color("#05030d", 0.72)
+## The paper bubble of people in the street (bubbles.gd, Behind and Inside): paper, ink, and the edge of a shout.
+const STREET_PAPER := Color("#fff6dff5")
+const STREET_PAPER_INK := Color("#241f29")
+const STREET_PAPER_EDGE := Color("#c03b29")
 const TITLE_TRACKING := 1.0
 const TAB_TRACKING := 0.9
 const GAME_STEP_LABEL := 18.0

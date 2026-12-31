@@ -1,3 +1,5 @@
+Replaced by street front `powisle_kopernika_851` (Oboźna 11 at Karasia).
+
 # Kopernika 11 apartment block
 
 Kopernika 11, south side of the street at x −356…−317, z −507…−472. Its square-facing end looks west. The blue number plate appears in Street View x345_z505 h150 and h200, August 2024.
