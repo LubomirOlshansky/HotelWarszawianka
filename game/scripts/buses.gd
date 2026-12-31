@@ -108,7 +108,7 @@ const SERVE_PULL := 0.9
 const BOARDED_BACK := 40.0
 ## A session's figures: the pedestrian slots (the first WAIT_SLOTS wait, the rest are passengers
 ## stepping off), how many step off, how many board, the walking pace (m/s), how far they walk.
-const WAIT_SLOTS := 10
+const WAIT_SLOTS := Pedestrians.SHELTERED
 const ALIGHT := Vector2i(1, 3)
 const BOARD_MAX := 2
 const WALK_PACE := 1.5

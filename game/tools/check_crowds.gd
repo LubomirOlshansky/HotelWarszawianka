@@ -592,6 +592,9 @@ func _check_sites(c: Crowds) -> void:
 				_expect(Crowds.stop_spot_ok(slot["p"], ss["poly"], taken, Crowds.STOP_EDGE * 0.5),
 						"%s: somebody stands on the platform's edge or in another person at %s" % [ss["id"], slot["p"]])
 				taken.append(slot)
+	var square := PackedVector2Array([Vector2(0, 0), Vector2(8, 0), Vector2(8, 8), Vector2(0, 8)])
+	_expect(not Crowds.stop_spot_ok(Vector2(4, 4), square, [], Crowds.STOP_EDGE, PackedVector2Array([Vector2(4.2, 4)])),
+			"a tram platform's person may stand in a lamp post")
 	_expect(stops >= 4, "Marszałkowska: only %d tram platforms with a crowd" % stops)
 	# F's LIM photos (2026-11-06): the Dworzec Centralny stop in front of Centrum LIM, busy at night too.
 	var centralny := c.sites.filter(func(ss: Dictionary) -> bool: return str(ss["id"]).begins_with("stop_centralny"))
@@ -1318,6 +1321,21 @@ func _check_pedestrian_umbrellas() -> void:
 	people._process(1.0 / 60.0)
 	var last_wet := twin.buffer
 	_expect(last_wet == people._mm.buffer, "S4-25 umbrellas follow the pedestrians during rain")
+	# Under a bus shelter's roof nobody holds one up; somebody walking to the bus does.
+	people.set_stop(0, Vector3(4.0, 0.0, 0.0), 0.0, Color.RED, 0.5)
+	people.set_stop(Pedestrians.SHELTERED, Vector3(5.0, 0.0, 0.0), 0.0, Color.RED, 0.5)
+	people._process(1.0 / 60.0)
+	var under := {4.0: -1.0, 5.0: -1.0}
+	for k in people._mm.visible_instance_count:
+		var x := snappedf(people._mm.buffer[k * 16 + 3], 0.1)
+		if under.has(x):
+			under[x] = absf(twin.buffer[k * 16]) + absf(twin.buffer[k * 16 + 2])
+	_expect(under[4.0] == 0.0 and under[5.0] > 0.5,
+			"rain at a bus stop: an umbrella under the shelter's roof, or none on the way to the bus")
+	people.clear_stop(0)
+	people.clear_stop(Pedestrians.SHELTERED)
+	people._process(1.0 / 60.0)
+	last_wet = twin.buffer
 	weather.state = Weather.CLEAR
 	people.set_fixed(0, Vector3(3.0, 0.0, 0.0), 0.0, Color.RED, 0.5)
 	people._process(1.0 / 60.0)
