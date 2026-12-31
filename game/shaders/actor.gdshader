@@ -368,8 +368,8 @@ void fragment() {
 		}
 		// Under a lamp a near-white jacket or coat glowed like a lamp itself (31 Dec 2026): what the
 		// street lamps light up is held to LAMP_LUMA.
-		vec3 lit_by_lamps = lens * min(1.0, LAMP_LUMA / max(dot(lens, vec3(0.299, 0.587, 0.114)), 0.001));
-		em += (g + lit_by_lamps * lamp_light(world_pos.xz) * (siren.z < -0.5 ? INDOOR_LAMPS : 1.4)) * lights_on;
+		float cap = min(1.0, LAMP_LUMA / max(dot(lens, vec3(0.299, 0.587, 0.114)), 0.001));
+		em += (g + lens * lamp_light(world_pos.xz) * cap * (siren.z < -0.5 ? INDOOR_LAMPS : 1.4)) * lights_on;
 	}
 	EMISSION = em;
 }
