@@ -9697,7 +9697,7 @@
     ["THE TAPCZAN", "THE TAPCZAN", {"only": "beer_place"}],
     ["Dobra", "Sure", {"only": "beer_yes"}],
     ["Na stadion", "To the stadium", {"only": "beer_no"}],
-    ["Zawiśnij nad kręgiem na pułapie przelotowym lub wyżej.", "Hover over the ring at cruise height or higher.", {"only": "beer_hover"}],
+    ["Zawiśnij wysoko nad kręgiem", "Hover high over the ring", {"only": "beer_hover"}],
     ["Lecimy na stadion.", "On to the stadium.", {"only": "beer_skipped"}],
     ["Buja! Prosto i bez szarpania", "He's swinging! Fly straight, no jerks", {"only": "hint_swing"}],
     ["Zatrzymaj się nad środkiem boiska", "Stop over the middle of the pitch", {"only": "hint_ring"}],

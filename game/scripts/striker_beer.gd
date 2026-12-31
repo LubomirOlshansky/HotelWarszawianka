@@ -185,12 +185,12 @@ func _can_hoist(lift: Activity, seat: Vector3) -> bool:
 func _start_hoist(lift: Activity) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	Models.box(st, Vector3.ZERO, Vector3(0.68, 0.52, 0.55), TINT)
-	Models.box(st, Vector3(0.0, 0.25, 0.0), Vector3(0.69, 0.12, 0.56), TINT.darkened(0.4))
+	Models.box(st, Vector3.ZERO, Vector3(0.68, 0.52, 0.55) * Striker.SIZE, TINT)
+	Models.box(st, Vector3(0.0, 0.25, 0.0) * Striker.SIZE, Vector3(0.69, 0.12, 0.56) * Striker.SIZE, TINT.darkened(0.4))
 	_crate = MeshInstance3D.new()
 	_crate.mesh = st.commit()
 	var wire := BoxMesh.new()
-	wire.size = Vector3(0.08, 1.0, 0.08)
+	wire.size = Vector3(0.14, 1.0, 0.14)
 	_line = MeshInstance3D.new()
 	_line.mesh = wire
 	var world: Node = lift._beacon.get_parent()
