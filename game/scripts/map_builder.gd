@@ -2557,7 +2557,10 @@ func _add_kerb_line(poly: PackedVector2Array) -> void:
 ## The amount a raised surface stands above the road at (x, z).
 func raise_at(x: float, z: float) -> float:
 	var p := Vector2(x, z)
-	for id: int in _raise_cells.get(Vector2i(floori(x / RAISE_CELL), floori(z / RAISE_CELL)), PackedInt32Array()):
+	var ids: Variant = _raise_cells.get(Vector2i(floori(x / RAISE_CELL), floori(z / RAISE_CELL)))
+	if ids == null:
+		return 0.0
+	for id: int in ids:
 		if Geometry2D.is_point_in_polygon(p, _raise_polys[id]):
 			return _raise_heights[id] if id < _raise_heights.size() else KERB_UP
 	return 0.0

@@ -23,6 +23,7 @@ const Car := preload("res://scripts/car.gd")
 const Models := preload("res://scripts/models.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const BusTour := preload("res://scripts/bus_tour.gd")
+const Weather := preload("res://scripts/weather.gd")
 
 
 ## Hold the worker so the asynchronous request spans two jump-window frames.
@@ -580,6 +581,7 @@ func _finish(size: float) -> void:
 	_shared_shot()
 	await _cancel_look()
 	await _street_views()
+	_rain_motion()
 	_camera_handoffs()
 	if _problems == 0:
 		print("check_camera: OK (30-50 degrees, %.0f m wide at 100 km/h, sight rule, rates, Obraz row, saves, street views)" % size)
@@ -939,6 +941,42 @@ func _steady_cuts(car: Car, cam: Camera3D, sun: DirectionalLight3D, town: Decks)
 
 
 ## Exercise the live camera owner with the same saved preference through temporary pictures.
+## Street rain velocity is integrated from the last phase and cleared as the camera rises.
+func _rain_motion() -> void:
+	var weather := Weather.new()
+	weather.post = ShaderMaterial.new()
+	weather.post.shader = preload("res://shaders/post.gdshader")
+	weather.amount = 1.0
+	var dt := 1.0 / 120.0
+	for i in 120:
+		weather._step_lens_rain(dt, Basis.IDENTITY, Vector3.ZERO, true)
+	var stopped := weather._lens_shift
+	weather._step_lens_rain(dt, Basis.IDENTITY, Vector3.FORWARD * 28.0, true)
+	var advance := weather._lens_shift.y - stopped.y
+	_expect(advance >= Weather.LENS_FALL * dt and advance <= (Weather.LENS_FALL + Weather.LENS_DRIFT.y) * dt,
+			"street streak phase advances by a single frame on acceleration")
+	for i in 120:
+		weather._step_lens_rain(dt, Basis.IDENTITY, Vector3.FORWARD * 28.0, true)
+	var pace := weather._lens_shift.y
+	weather._step_lens_rain(dt, Basis.IDENTITY, Vector3.FORWARD * 28.0, true)
+	_expect(weather._lens_shift.y - pace > advance, "streaks move faster at road speed")
+	var brake := weather._lens_shift.y
+	weather._step_lens_rain(dt, Basis.IDENTITY, Vector3.ZERO, true)
+	_expect(weather._lens_shift.y > brake, "releasing speed keeps the streaks moving forward from their old phase")
+	for i in 120:
+		weather._step_lens_rain(dt, Basis(Vector3.UP, PI / 2.0), Vector3.FORWARD * 28.0, true)
+	_expect(weather._lens_flow.x < -0.9, "turning the lens rotates the streak flow into screen space")
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	weather.drive_view(dt, cam, Vector3.ZERO, false, false, null, null, null, false)
+	_expect(weather.post.get_shader_parameter(&"rain_lens_shift") == Vector2.ZERO and
+			weather.post.get_shader_parameter(&"rain_lens_flow") == Vector3.ZERO and
+			weather.post.get_shader_parameter(&"rain_lens") == false, "no street-motion offset from above")
+	cam.free()
+	weather.free()
+
+
 func _camera_handoffs() -> void:
 	var game := LookGame.new()
 	game.process_mode = Node.PROCESS_MODE_DISABLED
@@ -1050,8 +1088,42 @@ func _camera_handoffs() -> void:
 	_expect(game._camera_for_stats() == ["cabin", "player", false] and game.settings.camera_view == FollowCamera.VIEW_CABIN,
 			"the saved Inside choice returns after Fotka")
 	_flights(game, town)
+	_landing(game, world)
 	_bus_stop_yaw(game, town)
 	game.free()
+
+
+## A cinematic flight ends in the view from above. A street-level driver swings down from there on
+## the button's path; Calm motion, and a driver who plays from above, see no second movement.
+func _landing(game: LookGame, world: Node3D) -> void:
+	var f := game.fcam
+	var saved := Main.Access.calm
+	game.moments = Main.CameraShots.new()
+	game.add_child(game.moments)
+	game.moments.setup(game.cam, world)
+	for row: Array in [[f.VIEW_HIGH, false], [f.VIEW_CABIN, false], [f.VIEW_NORMAL, false], [f.VIEW_HIGH, true]]:
+		var tag := "landing in view %d%s" % [row[0], ", calm" if row[1] else ""]
+		Main.Access.calm = row[1]
+		game._set_view(row[0], false)
+		game._update_camera(0.016)
+		game.moments.opening(game.car.position, game.cam_yaw, -40.0)
+		var steps := 0
+		while game.moments.playing() and steps < 400:
+			game._update_camera(0.05)
+			_expect(not game.moments.playing() or not game.eyes.on, tag + ": the flight keeps its own picture")
+			steps += 1
+		var swings: bool = row[0] != f.VIEW_NORMAL and not row[1]
+		_expect(not game.moments.playing() and f.switching == swings, tag + ": the swing down follows the flight")
+		steps = 0
+		while f.switching and steps < 200:
+			game._update_camera(0.016)
+			steps += 1
+		_expect((steps > 20) == swings, tag + ": took %d frames" % steps)
+		game._update_camera(0.016)
+		_expect(f.mode == row[0] and game.eyes.on == (row[0] != f.VIEW_NORMAL), tag + ": ends in the driver's own view")
+	game.moments.free()
+	game.moments = null
+	Main.Access.calm = saved
 
 
 ## Follow the moving car through both projections at low and high refresh.
