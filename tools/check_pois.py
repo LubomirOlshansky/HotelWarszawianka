@@ -165,10 +165,9 @@ def main(argv):
             rep.add("Q5", x, z, "bench scooter away from a bench")
     # The benches and bollards put on empty pavements (tools/bake_street_seats.py) keep clear too.
     for what, path in seats.OUT.items():
-        with open(path, encoding="utf-8") as f:
-            for line in seats.faults(data, what, json.load(f)["rows"]):
-                print("  " + line)
-                rep.add("Q3", 0.0, 0.0, line)
+        for line in seats.faults(data, what, seats.saved_rows(path)):
+            print("  " + line)
+            rep.add("Q3", 0.0, 0.0, line)
     # Q6: the rules.
     cells = {}
     for s in scooters:

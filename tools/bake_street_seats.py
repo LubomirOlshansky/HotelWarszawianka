@@ -372,6 +372,13 @@ def bake(m):
     return out
 
 
+def saved_rows(path):
+    """A saved list as x, z, yaw in a row (the bollards are saved as one list for each)."""
+    with open(path, encoding="utf-8") as f:
+        saved = json.load(f)
+    return saved["rows"] if "rows" in saved else [v for item in saved["items"] for v in item]
+
+
 def faults(m, name, rows):
     """Rows that stand on something they must keep clear of."""
     keep = keep_out(m)
@@ -385,9 +392,7 @@ def main():
     if "--check" in sys.argv:
         bad = []
         for name, path in OUT.items():
-            with open(path, encoding="utf-8") as f:
-                saved = json.load(f)
-            bad += faults(m, name, saved.get("rows") or [v for item in saved["items"] for v in item])
+            bad += faults(m, name, saved_rows(path))
         print("\n".join(bad[:20]))
         print("bake_street_seats: %s" % ("%d rows in the way" % len(bad) if bad else "OK"))
         sys.exit(1 if bad else 0)
