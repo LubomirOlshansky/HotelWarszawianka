@@ -9590,6 +9590,7 @@
     ["Leć na plażę Poniatówka", "Fly to the Poniatówka beach", {"only": "hint_beach"}],
     ["Zniż się nad Mućkę (▼)", "Come down over Mućka (▼)", {"only": "hint_down"}],
     ["Weź helikopter", "Take the helicopter", {"only": "hint_heli"}],
+    ["Zaczepiona. Lina się napina.", "Hooked. Taking up slack.", {"only": "hint_tension"}],
     ["Leć płynnie na dach wieżowca", "Fly smoothly to the tower's roof", {"only": "hint_roof"}],
     ["Buja! Leć prosto", "She's swinging! Fly straight", {"only": "hint_swing"}],
     ["Zatrzymaj się nad kręgiem", "Stop over the ring", {"only": "hint_ring"}],
@@ -10497,7 +10498,6 @@
     ["A ona gdzie?", "So where is she?", {"only": "roof_where"}],
     ["Na plaży. Nie odbiera.", "At the beach. Not picking up.", {"only": "roof_beach"}],
     ["Muu. Mam wolne.", "Moo. Day off.", {"only": "beach_off"}],
-    ["Muu. Miałam wolne.", "Moo. I had a day off.", {"only": "beach_was"}],
     ["Krowa na dachu, stolica w strachu!", "Cow on the roof, and here is the proof!", {"only": "clip_rap"}],
     ["Pyza, przesuń się. Zasłaniasz krowę.", "Pyza, move. You're blocking the cow.", {"only": "clip_move"}],
     ["Muu.", "Moo.", {"only": "clip_muu"}],
@@ -10542,7 +10542,11 @@
     ["Zdzichu, kebab do muzeum.", "Zdzich, a kebab for the museum.", {"only": "first_museum"}],
     ["Na miejscu, na wynos czy na ścianę?", "Eat in, take away, or on the wall?", {"only": "first_wall"}],
     ["Na ścianę.", "On the wall.", {"only": "first_onwall"}],
-    ["Zdzichu? To samo.", "Zdzich? Same again.", {"only": "first_same"}]
+    ["Zdzichu? To samo.", "Zdzich? Same again.", {"only": "first_same"}],
+    ["Halina", "Halina", {"only": "who_halina"}],
+    ["Oskar", "Oskar", {"only": "who_oskar"}],
+    ["Gdzie mój napastnik?", "Where's my striker?", {"only": "oskar_where"}],
+    ["Przyleć po mnie. Z kanapą.", "Come get me. Sofa and all.", {"only": "oskar_sofa"}]
   ],
   "delivery_choice": [
     ["CO TERAZ?", "WHAT NEXT?", {"only": "title"}],
