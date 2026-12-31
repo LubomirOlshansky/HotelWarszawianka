@@ -48,6 +48,7 @@ const CoffeeRun := preload("res://scripts/coffee_run.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const KebabStand := preload("res://scripts/kebab_stand.gd")
 const KebabStandUi := preload("res://scripts/kebab_stand_ui.gd")
+const Lines := preload("res://scripts/quest_lines.gd")
 ## Story PR 2 (fix-plan v2 "the next chapter rings early and first"): while padel is the story's next
 ## chapter, Kuba's call comes this many seconds of play into a session, or after the run that
 ## finished the chapter before it (the opening), instead of DESKI_FIRST.
@@ -84,6 +85,7 @@ const DROP_FROM := 500.0
 const DROP_TO := 1800.0
 const DROP_COLOUR := Color("#8fc46a")
 const DROP_FRIENDS := ["Zuzia", "Bartek", "Magda", "Kuba", "Iga", "Olek"]
+const DROP_SOLD_OUT := ["Wyprzedane! Drop się skończył.", "Sold out! The drop is over."]
 ## "Czwarty" (docs/design/padel.md): PADELNIA's fourth player. Fetch a player from a door 400-1500 m
 ## away and bring them to the court's door in 7 minutes. 45 zł + 8 zł a km (there and back), +14
 ## respect, a 15 zł tip *guess*; late: half, no tip, no respect.
@@ -282,6 +284,7 @@ var hour_now: Callable
 var force_drop := false
 var _keep_games := false
 var last_usec := 0
+var _fare_pin := {}
 ## The order: {slot, word, day, kerb, ring (pickup), door ring, road, customer, name}.
 var order := {}
 ## The jobs done (the check, the log).
@@ -628,9 +631,12 @@ func _run_tick(dt: float) -> void:
 
 ## Twice a second: an open slot within 60 m offers the job.
 func _look() -> void:
+	var p := Vector2(car.global_position.x, car.global_position.z)
+	if not _fare_pin.is_empty() and p.distance_to(_fare_pin["at"]) <= Lines.PIN_REACH:
+		_arrive_at_fare()
+		return
 	if not _free() or life.slots_now.is_empty() or _dest == Vector2.INF:
 		return
-	var p := Vector2(car.global_position.x, car.global_position.z)
 	var hour: float = life.hour_now()
 	_van_tick(hour, life.weekday_now())
 	var fares_wait := fares_outranked()
@@ -684,10 +690,46 @@ func _look() -> void:
 			return
 
 
+func pin_changed(_was: Dictionary, pin: Dictionary) -> void:
+	_fare_pin = pin if str(pin.get("group", "")) in Lines.FARE_STARTS else {}
+
+
+## Show the request for this door when the player arrives. A fare taken with START uses the player's own gate,
+## since the quiet time on arrival holds the automatic requests.
+func _arrive_at_fare() -> void:
+	var taken := bool(_fare_pin.get("taken", false))
+	if flying or (str(start_blocker.call()) != "" if taken else not _free()):
+		return
+	var hour: float = life.hour_now()
+	var shown := false
+	match str(_fare_pin["group"]):
+		"mlask":
+			_van_tick(hour, life.weekday_now())
+			if van_out(hour) and not van.is_empty():
+				var ring: Vector3 = van["ring"]
+				if Vector2(ring.x, ring.z) == _fare_pin["at"]:
+					shown = offer_mlask()
+					_cool[-3] = _played + ML_COOL
+		"drop":
+			if Crowds.pistacja_drop(hour, life.weekday_now()):
+				shown = offer_drop()
+				_cool[-1] = _played + SLOT_COOL
+		"trend":
+			var slot: int = life.slot_doors.find(_fare_pin["at"])
+			if slot >= 0 and slot < life.slots_now.size() and _fare_pin.get("trend_cycle") == life.slots_now[slot]["cycle"] \
+					and offers(life.slots_now[slot], hour):
+				shown = offer(slot)
+				_cool[slot] = _played + SLOT_COOL
+	drop_pin.call()
+	if not shown:
+		hud.toast("To zlecenie nie jest już dostępne", "This job is no longer available")
+
+
 ## G12c: the places for the full map's ZADANIA list while nothing is on: the open Wiralek
 ## slots ("Na czasie", only those not cooling down, so driving there brings the request), Kebabulo's
 ## van while it is out (Mlask) and PISTACJA's door during its Friday drop (Limitka). Each:
-## {group, at (map x, z), colour, name [pl, en]}, as jobs.gd `offer_places`.
+## {group, at (map x, z), colour, name [pl, en]}, as jobs.gd `offer_places`. A trend pin also
+## names its cycle so a new trend at the same door cannot take over, including after a restore.
 func offer_places() -> Array:
 	var out: Array = []
 	if not idle() or life == null or _dest == Vector2.INF:
@@ -699,7 +741,7 @@ func offer_places() -> Array:
 			continue
 		var st: Dictionary = life.slots_now[i]
 		if offers(st, hour):
-			out.append({"group": "trend", "at": door, "colour": COLOUR,
+			out.append({"group": "trend", "at": door, "colour": COLOUR, "trend_cycle": int(st["cycle"]),
 					"name": ["Na czasie · %s" % st["word"], "On trend · %s" % st["word"]]})
 	if not van.is_empty() and van_out(hour) and _played >= float(_cool.get(-3, 0.0)):
 		out.append({"group": "mlask", "at": Vector2(van["ring"].x, van["ring"].z), "colour": ML_COLOUR,
@@ -1571,6 +1613,20 @@ func _is_drop() -> bool:
 	return str(order.get("kind", "")) == "drop"
 
 
+func _drop_closed() -> bool:
+	return not force_drop and life != null and not Crowds.pistacja_drop(life.hour_now(), life.weekday_now())
+
+
+## The city clock can pass the cutoff with the offer still on screen.
+func card_pressed(index: int) -> void:
+	if phase == Phase.OFFER and index == 0 and _is_drop() and _drop_closed():
+		close_offer("expired", "timer")
+		withdraw()
+		hud.toast(DROP_SOLD_OUT[0], DROP_SOLD_OUT[1])
+		return
+	super.card_pressed(index)
+
+
 ## A call or a request turned down (the old `_on_card`'s `else` branch): the kit takes the card down
 ## and ends; only the log line is kept here.
 func _refused(timed_out: bool) -> void:
@@ -1675,8 +1731,8 @@ func _accept_call() -> void:
 func _pickup_tick(dt: float) -> void:
 	var d := _flat(car.global_position, order["ring"])
 	var is_drop := _is_drop()
-	if is_drop and not force_drop and crowds != null and life != null and not Crowds.pistacja_drop(life.hour_now(), life.weekday_now()):
-		_fail(["Wyprzedane! Drop się skończył.", "Sold out! The drop is over."])
+	if is_drop and _drop_closed():
+		_fail(DROP_SOLD_OUT)
 		return
 	var hold_for := DROP_HOLD if is_drop else PICKUP_HOLD
 	if d < PICKUP and car.vel.length() < PICKUP_SPEED and not flying:
@@ -1744,6 +1800,11 @@ func _deliver_tick(dt: float) -> void:
 	var tint := DROP_COLOUR if is_drop else (CZ_COLOUR if cz else COLOUR)
 	var left := limit - _clock
 	var clk := ("%d:%02d" % [int(left) / 60, int(left) % 60]) if left > 0.0 else "+%d:%02d" % [int(-left) / 60, int(-left) % 60]
+	if is_call and flying:
+		var key := "flight_deska_go" if d >= DESKI_FLY_R else ("flight_deska_down" if _above_court() > DESKI_FLY_H else "flight_deska_stop")
+		flight_status(QuestBook.words("flight_deska"), clk, "%d m" % roundi(d), QuestBook.words(key),
+				clampf(_clock / limit, 0.0, 1.0), tint if left > 0.0 else FAIL_COLOUR)
+		return
 	var hint := (["Jedź lub leć do turkusowego światła", "Drive or fly to the teal beacon"] if is_call else ["Jedź do turkusowego światła", "Head for the teal beacon"] if cz else ["Jedź do zielonego światła", "Head for the green beacon"] if is_drop else ["Jedź do różowego światła", "Head for the pink beacon"]) if d > 40.0 else ["Stań pod drzwiami", "Stop at the door"]
 	if left <= 0.0:
 		hint = ["Spóźnione, ale dowieź", "Late, but deliver it"]
@@ -1753,12 +1814,16 @@ func _deliver_tick(dt: float) -> void:
 
 ## The helicopter is low over the DESKA gate and slow (a landing approach, not a fly-over).
 func _low_and_slow() -> bool:
-	var gy: float = map.terrain_height(player_pos.x, player_pos.z) if map != null else 0.0
 	var kmh := 0.0
 	if vehicle.is_valid():
 		var v: Array = vehicle.call()
 		kmh = float(v[1])
-	return player_pos.y - gy <= DESKI_FLY_H and kmh <= DESKI_FLY_KMH
+	return _above_court() <= DESKI_FLY_H and kmh <= DESKI_FLY_KMH
+
+
+func _above_court() -> float:
+	var ground: float = map.terrain_height(player_pos.x, player_pos.z) if map != null else 0.0
+	return player_pos.y - ground
 
 
 func _ml_status(d: float) -> void:
@@ -1878,8 +1943,7 @@ func _start_match() -> void:
 				"seed": int(order.get("seed", done)), "hour": float(hour_now.call()) if hour_now.is_valid() else 12.0,
 				"on_game": _padel_game, "indoor": _at_palety(), "story": not _at_palety() and _padel_story()}
 		# The result screen says what the match is worth, by the same sum `_end_match` banks.
-		var flew := bool(order.get("flew", false))
-		info["reward"] = func(us: int, them: int) -> Dictionary: return match_pay(arcade_tier(us, them), flew)
+		info["reward"] = func(us: int, them: int) -> Dictionary: return visit_pay(arcade_tier(us, them))
 		var nid := handoff_id() if run_story == "padel" else ""
 		if nid != "":
 			info["next"] = QuestBook.StoryArc.chapter(nid).get("friend", ["", ""])
@@ -1963,7 +2027,8 @@ func arcade_done(g_us: int, g_them: int, stats: Dictionary) -> void:
 		# result, the chapter stays open for a manual callback.
 		if log_on:
 			print("trend job: DESKA arcade match left at games %d:%d, nothing paid" % [g_us, g_them])
-		_fail(PADEL_LEFT, "quit")
+		# Only Kuba's chapter waits in STORY; any other match is simply there next time.
+		_fail(PADEL_LEFT if run_story == "padel" or dialogue == null else _padel_words("back"), "quit")
 		return
 	var tier := arcade_tier(g_us, g_them)
 	order["won"] = tier
@@ -2021,19 +2086,29 @@ func _match_answer(index: int) -> void:
 	_end_match()
 
 
-## The match's end: the call's pay (on time) and the match's, the score on a card.
+## What the whole visit pays for a match of this tier: the call's pay (on time) and the match's. The court's own
+## result card shows this sum, the same one that is banked.
+func visit_pay(won: int) -> Dictionary:
+	var r := cz_pay(float(order["road"]), true)
+	if bool(order.get("late", false)):
+		r["zl"] = int(r["zl"]) - int(r["tip"])  # late: the friends waited, the tip is gone
+		r["tip"] = 0
+	var m := match_pay(won, bool(order["flew"]))
+	r["points"] = int(m["zl"])
+	r["zl"] = int(r["zl"]) + int(m["zl"])
+	r["respect"] = int(r["respect"]) + int(m["respect"])
+	return r
+
+
+## The match's end: the visit's pay, the score on a card.
 func _end_match() -> void:
 	order["stage"] = "done"
 	var won: int = order["won"]
 	var flew := bool(order["flew"])
 	result = Result.GOLD if won >= 2 else Result.SILVER  # Kuba's chapter: a won match is gold, a lost one silver
-	var r := cz_pay(float(order["road"]), true)
-	if bool(order.get("late", false)):
-		r["zl"] = int(r["zl"]) - int(r["tip"])  # late: the friends waited, the tip is gone
-		r["tip"] = 0
-	var m := match_pay(won, flew)
-	var zl := int(r["zl"]) + int(m["zl"])
-	var respect := int(r["respect"]) + int(m["respect"])
+	var r := visit_pay(won)
+	var zl := int(r["zl"])
+	var respect := int(r["respect"])
 	pay_and_bank(zl, respect, "trend")  # paid: the chapter's result now, one write (S1-1, A03)
 	done += 1
 	var score: Array = order.get("score", MATCH_SCORES[won])
@@ -2042,8 +2117,8 @@ func _end_match() -> void:
 			["Wygrane w tie-breaku! %s stuka gipsem w ławkę." % order["hurt"], "Won in the tie-break! %s bangs the cast on the bench." % order["hurt"]],
 			["Wygrane! Bluza klubowa twoja. Od poniedziałku grasz z nami na stałe.", "We won! The club hoodie is yours. From Monday you're our regular fourth."]][won]
 	_t = 0.0
-	var body := ["%s\n„%s” · %s\n+%d zł (napiwek %d zł, punkty %d zł), +%d szacunku" % [order["said"], line[0], order["customer"], zl, int(r["tip"]), int(m["zl"]), respect],
-			"%s\n\"%s\"\n+%d zł (tip %d zł, points %d zł), +%d respect" % [order["said_en"], line[1], zl, int(r["tip"]), int(m["zl"]), respect]]
+	var body := ["%s\n„%s” · %s\n+%d zł (napiwek %d zł, punkty %d zł), +%d szacunku" % [order["said"], line[0], order["customer"], zl, int(r["tip"]), int(r["points"]), respect],
+			"%s\n\"%s\"\n+%d zł (tip %d zł, points %d zł), +%d respect" % [order["said_en"], line[1], zl, int(r["tip"]), int(r["points"]), respect]]
 	# The story's handoff (build 20 plan T2, F's B20-37): won or lost, the chapter counts, and the card
 	# says what comes next with one GRAJ that starts it (since 2026-12-10 Aga's chair race at 18:00).
 	var nid := handoff_id() if run_story == "padel" else ""
@@ -2058,7 +2133,7 @@ func _end_match() -> void:
 	show_card(["PADEL · %s · +%d zł" % [score[0], zl], "Padel · %s · +%d zł" % [score[1], zl]], body, buttons,
 			HANDOFF_LIFE if nid != "" else RESULT_LIFE)
 	print("trend job: DESKA match %d/%d (%s), %s: +%d zł (base %d, tip %d, points %d), +%d respect" % [won, DESKI_POINTS, score[1],
-			"landed by helicopter" if flew else "by car", zl, int(r["base"]), int(r["tip"]), int(m["zl"]), respect])
+			"landed by helicopter" if flew else "by car", zl, int(r["base"]), int(r["tip"]), int(r["points"]), respect])
 
 
 func _arrive_drop() -> void:
@@ -2322,10 +2397,10 @@ func _kawa_tick(dt: float) -> void:
 	_kawa_joke_t = maxf(0.0, _kawa_joke_t - dt)
 	var d := _flat(car.global_position, order["door_ring"])
 	var still: bool = d < ARRIVE and car.vel.length() < ARRIVE_SPEED and not flying
-	if still:
-		_hold += dt
-	else:
+	if not still:
 		_hold = 0.0
+	elif _hold >= 0.0:
+		_hold += dt
 	var need := CoffeeRun.STAMP_HOLD if sub == "stop" else 0.5
 	if still and _hold >= need:
 		_hold = 0.0
@@ -2399,7 +2474,11 @@ func _kawa_stamp() -> void:
 	var i := int(order["i"])
 	var st: Dictionary = CoffeeRun.STOPS[i]
 	var price := int(st["price"])
-	var own: bool = wallet.spend(price)
+	var refusal: String = wallet.commit_shop(price)
+	if refusal == "failed":
+		_hold = -1.0  # retry on a fresh stop, without writing continuously while parked
+		return
+	var own := refusal == ""
 	if own:
 		order["paid"] = int(order["paid"]) + price
 	var line: Array = st["line"]

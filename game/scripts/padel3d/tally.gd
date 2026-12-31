@@ -79,7 +79,7 @@ func take(e: Dictionary, practice: bool, rally_hits: int) -> void:
 			_off_glass = false
 			_dead = true
 		&"call":
-			if e.get("reason") == &"let":
+			if e.get("reason") == &"let" or e.get("reason") == &"boar":
 				_off_glass = false
 				_dead = true
 		&"point":

@@ -35,16 +35,147 @@ var _car: Car
 var _prev := Vector3.ZERO
 var _yaw0 := 0.0
 var _frames := 0
+var _measuring_contacts := true
 
 
 func _initialize() -> void:
 	preload("res://tools/fakes.gd").require_fixed_fps(self, "check_collide_rules")
+	_measure()
 	_table()
+	_mid2()
 	_numbers()
-	for preset: StringName in [CollideRules.V1, CollideRules.MID]:
+	for mover: Script in [preload("res://scripts/trams.gd"), preload("res://scripts/trains.gd")]:
+		if mover.get_script_constant_map().get("CONTACT_VELOCITY") != CollideRules.CONTACT_VELOCITY:
+			_problems.append("%s: its CONTACT_VELOCITY meta name is not collide_rules.gd's" % mover.resource_path)
+	for preset: StringName in [CollideRules.V1, CollideRules.MID, CollideRules.MID2]:
 		for a in ANGLES:
 			for s in SPEEDS:
 				_cases.append({"preset": preset, "angle": a, "speed": s})
+	_check_multiple_contacts()
+
+
+## Mid2 cases for player velocity, class limits and the yaw envelope.
+func _mid2() -> void:
+	var rules := CollideRules
+	var axis := Vector3.FORWARD
+	var n := Vector3.BACK
+	var player := axis * 20.0
+	var follow := rules.mover_velocity(player, axis * 19.0, n, axis, 1.2)
+	var stopped := rules.mover_velocity(player, Vector3.ZERO, n, axis, rules.stopped_mover_push(true, 20.0))
+	var mid := 20.0 * rules.car_keep(rules.MID, 90.0, 0.0) - 1.2
+	if not follow.is_equal_approx(axis * 19.75) or not stopped.is_equal_approx(axis * mid):
+		_problems.append("Mid2 follow %s or stopped %s differs from 19.75 / %.2f m/s" % [follow, stopped, mid])
+	var cap := rules.mover_velocity(axis * 12.0, -axis * 100.0, n, axis, 0.0)
+	var shove := rules.mover_velocity(axis, -axis * 100.0, n, axis, 0.0)
+	var swipe := rules.mover_velocity(Vector3(3.0, 0.0, -20.0), axis * 19.0, Vector3.LEFT, axis, 0.0)
+	if not cap.is_equal_approx(-axis * 2.0) or not shove.is_equal_approx(-axis) or not is_equal_approx(swipe.z, -20.0):
+		_problems.append("Mid2 reversal, total speed or tangent cap failed")
+	var size := Vector3(1.8, 1.5, 4.2)
+	var side := Vector3.RIGHT * 20.0
+	var off_centre := Vector3.FORWARD
+	var hit := rules.traffic_hit(20.0, rules.Vehicle.CAR, side, Vector3.LEFT, off_centre, Basis.IDENTITY, size)
+	var heavy := rules.traffic_hit(20.0, rules.Vehicle.HEAVY, side, Vector3.LEFT, off_centre, Basis.IDENTITY, size)
+	var centre := rules.traffic_hit(20.0, rules.Vehicle.CAR, side, Vector3.LEFT, Vector3.ZERO, Basis.IDENTITY, size)
+	var mirror := rules.traffic_hit(20.0, rules.Vehicle.CAR, side, Vector3.LEFT, -off_centre, Basis.IDENTITY, size)
+	if heavy != Vector4.ZERO or centre.z != 0.0 or hit.z == 0.0 or hit.z != -mirror.z or absf(hit.y) != 4.0:
+		_problems.append("Mid2 heavy, centred hit, signed lever or 4 m/s shove limit failed")
+	for trial: Vector2 in [Vector2(1.99, 0.0), Vector2(2.0, 0.20), Vector2(5.0, 0.45),
+			Vector2(10.5, 0.85), Vector2(18.0, 1.4), Vector2(40.0, 2.0)]:
+		var got := rules.traffic_hit(trial.x, rules.Vehicle.CAR, side, Vector3.LEFT, off_centre, Basis.IDENTITY, size)
+		if not is_equal_approx(got.w, trial.y):
+			_problems.append("Mid2 daze at %.2f m/s: %.2f s, expected %.2f s" % [trial.x, got.w, trial.y])
+	var police := rules.traffic_hit(40.0, rules.Vehicle.POLICE, side, Vector3.LEFT, off_centre, Basis.IDENTITY, size)
+	var racer := rules.traffic_hit(40.0, rules.Vehicle.RACER, side, Vector3.LEFT, off_centre, Basis.IDENTITY, size)
+	if not is_equal_approx(police.w, 1.0) or not is_equal_approx(racer.w, 0.9) \
+			or not is_equal_approx(rules.hit_offset_cap(40.0, rules.Vehicle.VAN), 1.4) \
+			or not is_equal_approx(rules.hit_offset_cap(40.0, rules.Vehicle.POLICE), 1.3) \
+			or not is_equal_approx(rules.hit_offset_cap(40.0, rules.Vehicle.RACER), 1.6):
+		_problems.append("Mid2 police/racer daze caps or class displacement limits failed")
+	var yaw := Vector2.ZERO
+	for tick in 180:
+		if tick < 60:
+			yaw.y = rules.HIT_YAW_SPEED
+		yaw = rules.hit_yaw_step(yaw.x, yaw.y, 1.0 / 60.0, tick < 60)
+		if absf(yaw.x) > deg_to_rad(30.001):
+			_problems.append("Mid2 yaw exceeded 30 degrees")
+			break
+	if absf(yaw.x) > rules.HIT_SETTLED:
+		_problems.append("Mid2 yaw failed to settle")
+	print("  Mid2 table: follow %.2f m/s, stopped %.2f m/s, head-on %.2f m/s reverse" % [
+		follow.length(), stopped.length(), cap.length()])
+
+
+## Relative closing, own approach and incidence, including a strong hit with no player fault.
+func _measure() -> void:
+	var cases := {
+		"follow 20 into 19": [20.0, 19.0, 1.0, 1.0],
+		"20 into stopped": [20.0, 0.0, 20.0, 20.0],
+		"head-on 12/-12": [12.0, -12.0, 24.0, 12.0],
+		"rear-ended while stopped": [0.0, -12.0, 12.0, 0.0],
+		"pulling away": [19.0, 20.0, 0.0, 0.0],
+	}
+	for label: String in cases:
+		var c: Array = cases[label]
+		var got := CollideRules.measure(Vector3(0.0, 5.0, -c[0]), Vector3(0.0, -3.0, -c[1]), Vector3.BACK)
+		var want := Vector3(c[2], c[3], PI * 0.5 if c[2] > 0.0 else 0.0)
+		if not got.is_equal_approx(want):
+			_problems.append("%s: measured %s, expected %s" % [label, got, want])
+	var wall := CollideRules.measure(Vector3(12.0, 0.0, -9.0), Vector3.ZERO, Vector3.BACK)
+	if not wall.is_equal_approx(Vector3(9.0, 9.0, atan2(9.0, 12.0))):
+		_problems.append("wall: expected the same 9 m/s normal approach and a glancing angle")
+	if CollideRules.measure(Vector3.FORWARD, Vector3.ZERO, Vector3.UP) != Vector3.ZERO:
+		_problems.append("vertical contact should have no horizontal impact")
+	print("  measure: following, stopped, head-on, rear-ended, separating, wall and vertical normal")
+
+
+## Two movers on different normals, one pressure and bump each, one impact for the stronger hit.
+func _check_multiple_contacts() -> void:
+	await physics_frame
+	var world := Node3D.new()
+	root.add_child(world)
+	var car := Car.new()
+	world.add_child(car)
+	car.set_physics_process(false)
+	var front := _moving_box(world, Vector3(0, 0.75, -4.03), Vector3(1.8, 1.5, 4.0), Vector3(0.0, 0.0, -6.0))
+	var side := _moving_box(world, Vector3(1.94, 0.75, 0), Vector3(2.0, 1.5, 4.0), Vector3(-3.0, 0.0, 0.0))
+	var pressure: Dictionary[Object, float] = {}
+	var bumps: Array[Object] = []
+	var impacts: Array[Object] = []
+	var feedback: Array[Object] = []
+	car.bump_pressure.connect(func(body: Object, closing: float) -> void:
+		if pressure.has(body):
+			_problems.append("C05: duplicate pressure for one collider in the same step")
+		pressure[body] = closing)
+	car.bumped.connect(func(body: Object, _closing: float) -> void: bumps.append(body))
+	car.impact.connect(func(body: Object, _closing: float) -> void: impacts.append(body))
+	car.collision_feedback.connect(func(body: Object, _tier: CollideRules.Feedback, _point: Vector3,
+			_normal: Vector3, _incoming: Vector3) -> void: feedback.append(body))
+	await physics_frame
+	car.vel = Vector3(8.0, 0.0, -12.0)
+	car._step(1.0 / 60.0)
+	if pressure.size() != 2 or bumps.size() != 2 or not pressure.has_all([front, side]) or impacts != [side]:
+		_problems.append("C05: expected two movers with one stronger impact, got %d pressure, %d bumps, %d impacts" % [
+				pressure.size(), bumps.size(), impacts.size()])
+	else:
+		print("  C05: two movers in one tick, closing %.2f / %.2f m/s, strongest side" % [pressure[front], pressure[side]])
+	if feedback != [side]:
+		_problems.append("C05: simultaneous episodes should play one burst for the strongest hit, got %d" % feedback.size())
+	world.free()
+	_measuring_contacts = false
+
+
+func _moving_box(world: Node3D, at: Vector3, size: Vector3, v: Vector3) -> AnimatableBody3D:
+	var body := AnimatableBody3D.new()
+	body.sync_to_physics = false
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	body.position = at
+	body.set_meta(CollideRules.CONTACT_VELOCITY, func() -> Vector3: return v)
+	world.add_child(body)
+	return body
 
 
 func _table() -> void:
@@ -143,6 +274,8 @@ func _numbers() -> void:
 
 
 func _physics_process(dt: float) -> bool:
+	if _measuring_contacts:
+		return false
 	if _i < 0:
 		_next()
 		return false
@@ -247,7 +380,7 @@ func _judge(dt: float) -> void:
 	var want_off := s * float(ans["bounce"])
 	var ok := absf(absf(along) - want_along) <= TOL and absf(off - want_off) <= TOL and out.length() <= s + TOL
 	var note := ""
-	if preset == CollideRules.MID and float(ans["kick_deg"]) > 0.0:
+	if CollideRules.is_v2(preset) and float(ans["kick_deg"]) > 0.0:
 		var turned := rad_to_deg(absf(angle_difference(_yaw0, _car.rotation.y)))
 		note = ", the nose turned %.0f deg" % turned
 		ok = ok and turned >= float(ans["kick_deg"]) - 0.5
@@ -263,7 +396,7 @@ func _finish() -> bool:
 		_world.free()
 		_world = null
 	if _problems.is_empty():
-		print("check_collide_rules: OK (%d wall cases, v1 and mid)" % _cases.size())
+		print("check_collide_rules: OK (%d wall cases, v1, mid and mid2)" % _cases.size())
 		quit(0)
 	else:
 		for p in _problems:

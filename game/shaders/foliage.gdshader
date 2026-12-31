@@ -26,7 +26,7 @@ uniform vec3 wash = vec3(0.0);
 // Christmas 2026 (F 12 Dec, the city's photos): every tree along Krakowskie Przedmieście wrapped
 // in warm fairy lights, crowns and trunks, Plac Zamkowy to Świętokrzyska. The street's middle as
 // a polyline (centrum.json roads "Krakowskie Przedmieście", binned every 90 m) and how far out
-// its trees stand; `fairy_lights` 0 turns it off (the seasons switch, S0).
+// its trees stand; `fairy_lights` 0 turns it off (map_builder.gd show_xmas).
 const int KP_N = 11;
 const vec2 KP_LINE[11] = vec2[](vec2(-712.0, -1420.0), vec2(-703.7, -1302.9), vec2(-681.1, -1213.2),
 		vec2(-663.8, -1091.0), vec2(-646.4, -1031.2), vec2(-604.1, -932.6), vec2(-567.2, -842.0),
@@ -272,8 +272,11 @@ void fragment() {
 		col *= mix(0.88, 1.06, smoothstep(2.0, 6.5, lift_h));
 	}
 	// Winter (tree_season.w): white on the upper side of each facet,
-	// limb and conifer tier; a bare crown's twig haze greys towards the snow.
-	if (tree_season.w > 0.001) {
+	// limb and conifer tier; a bare crown's twig haze greys towards the snow. Trees and trunks only
+	// (the same rule as the fairy lights above): a parked car (sway 0, tint 1) keeps its paint. The
+	// 0.35 m snow cells are a few pixels on a 1.4 m roof and reshuffled every frame in the
+	// helicopter view, the parked car's black-and-white flicker (F, 2026-12-20, build 21).
+	if (tree_season.w > 0.001 && (sway > 0.0 || distance(tint, vec3(1.0)) > 0.001)) {
 		// Powiśle snow reel (F 12 Dec): no crown stays summer green under the snow; evergreen
 		// kinds fade to a dull, frosted tone like the rest.
 		float lum = dot(col, vec3(0.3, 0.59, 0.11));

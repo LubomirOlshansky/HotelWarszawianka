@@ -57,6 +57,9 @@ const CLUB_CLEAR := 60.0
 ## The ring on the pitch: its middle circle.
 const DROP_R := 9.0
 const DROP_HOLD := 0.8
+## The stadium becomes the target this long after the hook: a new target in a hands-off hover sends the camera
+## off to look at it (main.gd `_new_target`), right over the lift.
+const AIM_AFTER := 3.5
 ## How he hangs over the ring: across the pitch's length, facing the goal he will score in.
 const PITCH_YAW := -0.09
 
@@ -66,6 +69,7 @@ const BENCH := 60.0
 const PAY: Array[int] = [320, 270, 220]
 const CAREFUL_PAY := 60
 const RESPECT := 30
+const GOAL_FILMS: Array[String] = ["oskar_goal", "oskar_goal_bench", "oskar_goal_stoppage"]
 
 ## Near a ring the view looks this much lower (cow_lift.gd), and over the club and the stadium it tilts down to
 ## TILT degrees: at the usual angle the stadium's near roof hides the middle of the pitch.
@@ -126,12 +130,15 @@ var _clock := 0.0
 var _slow := 0.0
 var _hook_t := 0.0
 var _drop_t := 0.0
+var _aim_t := 0.0
 var _talk_t := 0.0
 var _swing_t := 0.0
 var _show_t := 0.0
 var _show_from := Vector3.ZERO
 var _dizzy := 0.0
 var _scored := false
+## Read the old run mark before Activity.start records the new one.
+var _opening := false
 ## The goal was shown as a pixel scene, so the pitch starts at the cheering.
 var _filmed := false
 var _linger := 0.0
@@ -151,10 +158,12 @@ func install(ctx: GameCtx) -> bool:
 	colour = COLOUR
 	dark = Color("#1d2b24")
 	hours = HOURS
+	run_hours = HOURS
 	first_call = randf_range(FIRST_CALL.x, FIRST_CALL.y)
 	call_cool = CALL_COOL
 	rescue_calls = RescueCalls.HOLD
 	flown = true
+	early_call = true
 	log_on = bool(ctx.flags.striker_log)
 	vehicle = ctx.vehicle
 	clock = ctx.hour
@@ -192,7 +201,7 @@ func _test_start(focus_at: Callable) -> void:
 	if _flag == "film":
 		play_scenes(["oskar_pickup", "oskar_goal"], func() -> void: _log("the film is over"))
 		return
-	start()
+	super.start()
 	var at := club_at + Vector3(0, Sling.ROPE + Striker.TALL - 0.5, 0)
 	if _flag == "fly":
 		at += Vector3(-50.0, 0.0, -10.0)
@@ -216,8 +225,9 @@ func _test_start(focus_at: Callable) -> void:
 
 func story_def() -> Dictionary:
 	return {"id": STORY, "pl": _w("name")[0], "en": _w("name")[1], "who": [HALINA, HALINA],
-			"hello": ["", ""], "closed": _w("closed"), "blurb": _w("blurb"), "at": Vector2.INF, "colour": colour, "hours": hours,
-			"days": [], "shown": open, "ready": open, "call": ring, "meet": func() -> bool: return false, "busy": busy, "idle": idle}
+			"hello": ["", ""], "closed": _w("closed"), "blurb": _w("blurb"), "at": Vector2.INF, "map_at": CLUB, "colour": colour, "hours": hours,
+			"days": [], "shown": open, "ready": open, "unlock": QuestBook.words.bind("unlock_heli_after_opening"),
+			"call": ring, "meet": func() -> bool: return false, "busy": busy, "idle": idle}
 
 
 ## The helicopter is the player's and the first minutes are over, as for Bartek's chapter.
@@ -228,6 +238,10 @@ func open() -> bool:
 
 func ring() -> bool:
 	return open() and super()
+
+
+func can_call() -> bool:
+	return open()
 
 
 ## The words of tag `t` (dialogue.json group `striker_lift`), kept once read; `args` fill its {0}, {1}...
@@ -245,6 +259,10 @@ func _oskar() -> String:
 
 func _call_card() -> Dictionary:
 	return {"who": HALINA, "about": _w("call")}
+
+
+func _reward() -> Array:
+	return up_to(PAY.max() + CAREFUL_PAY)
 
 
 func _offer_card() -> Dictionary:
@@ -317,13 +335,19 @@ func close_shot(focus: Vector3) -> Vector4:
 	return Vector4(mid.x, focus.y + CLUB_UP, mid.z, CLUB_NEAR)
 
 
-func tilt() -> Vector2:
+func tilt() -> Vector3:
 	if stage == Stage.NONE or phase == Phase.IDLE or not bool(vehicle.call()[2]):
-		return Vector2.ZERO
-	return Vector2(TILT, smoothstep(TILT_FAR, TILT_NEAR, _flat(vehicle.call()[0], _ring_at())))
+		return Vector3.ZERO
+	return Vector3(TILT, smoothstep(TILT_FAR, TILT_NEAR, _flat(vehicle.call()[0], _ring_at())), 0.0)
 
 
 # --- the run --------------------------------------------------------------------------------------
+
+func start() -> void:
+	_opening = not _restoring and not cut_short()
+	super.start()
+	_opening = false
+
 
 func _begin() -> void:
 	_put_away()
@@ -343,6 +367,7 @@ func _begin() -> void:
 	stage = Stage.FLY
 	last = {}
 	_hook_t = 0.0
+	sling.uncoach()
 	_drop_t = 0.0
 	_talk_t = 0.0
 	_entry = Entry.STARTS
@@ -352,8 +377,16 @@ func _begin() -> void:
 	_beacon.recolour(PICK_COLOUR)
 	set_target(CLUB, false, club_at, PICK_R)
 	_target.y = club_at.y + 9.0  # the arrow stands over the sofa, not in the street under the tower
+	if _opening:
+		play_scenes(["oskar_intro"], _depart)
+	else:
+		_depart()
+
+
+func _depart() -> void:
 	if not bool(vehicle.call()[2]) and take_off.is_valid():
 		take_off.call()
+	_fly(0.0)
 	_log("to the club")
 	var t := _w("go")
 	hud.toast(str(t[0]), str(t[1]))
@@ -413,9 +446,11 @@ func _fly(dt: float) -> void:
 	var at: Vector3 = v[0]
 	var d := _flat(at, club_at)
 	var hint := _w("hint_down" if d < 60.0 else "hint_club")
+	var cue := []
 	if not bool(v[2]):
 		hint = _w("hint_heli")
 		_hook_t = 0.0
+		sling.uncoach()
 	elif Sling.can_hook(d, at.y - club_at.y - Striker.TALL, heli.speed()):
 		_hook_t += dt
 		if _hook_t >= Sling.HOOK_HOLD:
@@ -427,7 +462,13 @@ func _fly(dt: float) -> void:
 		if d < 70.0 and not _seen.has("hello"):
 			_seen["hello"] = true
 			_say(_oskar(), "hello")
-	status(Lang.pick(_w("title")[0], _w("title")[1]), "", _metres(d), hint, _hook_t / Sling.HOOK_HOLD, PICK_COLOUR)
+	if bool(v[2]):
+		sling.coach(dt, at, heli.vel, club_at + Vector3(0, Striker.TALL, 0))
+		cue = sling.cue_words(dialogue)
+		# The roof can be straight ahead while the helicopter is still below its deck.
+		if d < LOOK_NEAR and at.y < club_at.y + Striker.TALL + 0.5:
+			cue = _w("hint_up")
+	flight_status(_w("title"), "", _metres(d), hint if cue.is_empty() else cue, _hook_t / Sling.HOOK_HOLD, PICK_COLOUR)
 
 
 ## The straps are on: straight up off the deck, and the clock runs. The helicopter is back at its cruise height
@@ -438,21 +479,29 @@ func _hook() -> void:
 	heli.sling = 1.0
 	sling.hook(club_at, Striker.TALL)
 	stage = Stage.CARRY
+	party.wave()
 	_talk_t = HOOKED_HINT
 	_swing_t = HOOKED_HINT
 	_beacon.pattern = Beacon.Pattern.SOLID
 	_beacon.recolour(COLOUR)
-	set_target(StadiumMatch.CENTRE, false, Vector3(pitch_at.x, _grass() + 0.05, pitch_at.z), DROP_R)
+	clear_target()
+	_aim_t = AIM_AFTER
+	flight_status(_w("carrying"), clock_text(0.0), _metres(_flat(heli.global_position, pitch_at)), _w("hint_pitch"), 1.0)
 	Access.buzz(30, 0.4)
 	_log("hooked on")
 
 
 func _carry(dt: float) -> void:
+	if _aim_t > 0.0:
+		_aim_t -= dt
+		if _aim_t <= 0.0:
+			set_target(StadiumMatch.CENTRE, false, Vector3(pitch_at.x, _grass() + 0.05, pitch_at.z), DROP_R)
 	var d := _flat(heli.global_position, pitch_at)
-	if not _seen.has("clear") and _flat(heli.global_position, club_at) > CLUB_CLEAR:
+	var from_club := _flat(heli.global_position, club_at)
+	if not _seen.has("clear") and from_club > CLUB_CLEAR:
 		_seen["clear"] = true
 		heli.alt_target = Heli.CRUISE
-	if party != null and _flat(heli.global_position, club_at) > MATCH_R:
+	if party != null and from_club > MATCH_R:
 		party.queue_free()
 		party = null
 	if match_scene == null and d < MATCH_R:
@@ -474,18 +523,16 @@ func _carry(dt: float) -> void:
 			match_scene.act = StadiumMatch.Act.PLAY
 	hud.tick_clock(KICKOFF - sling.secs)
 	var hint := _w("hooked" if sling.secs < HOOKED_HINT else "hint_pitch")
-	if sling.lowering:
+	if sling.needs_reposition(pitch_at, DROP_R):
+		hint = QuestBook.words("flight_clear_load")
+	elif sling.lowering:
 		hint = _w("hint_lower" if sling.too_high(Sling.anchor_of(heli), pitch_at) else "hint_hold")
 	elif sling.swing == Sling.Swing.WILD:
 		hint = _w("hint_swing")
 	elif d < 90.0:
 		hint = _w("hint_ring")
 	var left := KICKOFF - sling.secs
-	var word := _w("until" if now == Entry.STARTS else "entry_%d" % now)
-	var title := "%s · %s" % [_oskar().to_upper(), Lang.pick(word[0], word[1])]
-	if sling.lowering and sling.too_high(Sling.anchor_of(heli), pitch_at):  # the hint goes after a while, this stays
-		title = Lang.pick(_w("lower")[0], _w("lower")[1])
-	status(title, clock_text(sling.secs), _metres(d), hint,
+	flight_status(_w("carrying"), clock_text(sling.secs), _metres(d), hint,
 			clampf(left / KICKOFF, 0.0, 1.0) if left > 0.0 else clampf(1.0 + left / BENCH, 0.0, 1.0), TINTS[now])
 	_chat(dt)
 
@@ -554,7 +601,7 @@ func _set_down() -> void:
 	sling.release()
 	heli.sling = 0.0
 	clear_target()
-	hide_status()
+	flight_status(_w("title"), "", "", _w("landed"))
 	if match_scene == null:
 		_kick_up()
 	_at = Vector3(sling.p.x, _grass(), sling.p.z)
@@ -570,11 +617,13 @@ func _set_down() -> void:
 	match_scene.act = StadiumMatch.Act.WARM_UP
 	_sound("whistle", 6.0)
 	_log("set down: %s, churn %.1f, %.0f s, %d stars, pay %d" % [Entry.keys()[last["entry"]], churn, secs, p[2], p[0]])
-	# The goal as a pixel film; where it isn't played (the autopilot, a replay), Oskar shows it on the pitch (`_show`).
-	play_scenes(["oskar_goal"], func() -> void:
+	# Use the same settled entry for the film, pay and result card.
+	var before := pixel_scenes
+	play_scenes([GOAL_FILMS[last["entry"]]], func() -> void:
 		if _filmed:
-			_show_t = UP + DIZZY * _dizzy + DASH + SHOT)
-	_filmed = pixel_scenes != null
+			_show_t = UP + DIZZY * _dizzy + DASH + SHOT
+			_show(0.0))
+	_filmed = pixel_scenes != before
 
 
 ## Up from the sofa (swaying if the flight was wild), a run to the ball, a shot, a goal, and everyone on him.
@@ -600,7 +649,7 @@ func _show(dt: float) -> void:
 	var fly := clampf((_show_t - kick) / SHOT, 0.0, 1.0)
 	match_scene.ball_at = (match_scene.ball_at.lerp(BALL_AT, 1.0 - exp(-6.0 * dt)) if fly <= 0.0
 			else BALL_AT.lerp(TOP_CORNER, fly) + Vector3(0, 7.0 * fly * (1.0 - fly), 0))
-	if fly >= 1.0 and not _scored:
+	if _show_t >= kick + SHOT and not _scored:
 		_scored = true
 		match_scene.hero = BALL_AT
 		match_scene.clear_of = Vector3.INF

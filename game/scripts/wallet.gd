@@ -3,7 +3,7 @@ extends Node
 ## sessions in user://save.cfg (a ConfigFile): złoty and respect, jobs done by kind,
 ## best times, and the easter eggs found. Races pay the rival's stake, rescues and
 ## side jobs pay their fares and tips. The garage loop: the złoty buy paint jobs at Warsztat u
-## Mirka (garage.gd: `spend`, `paint`, `paints`; the save's [garage] section).
+## Mirka (garage.gd: `commit_shop`, `paint`, `paints`; the save's [garage] section).
 ##
 ## The file carries `[save] version` (VERSION). A file without it is
 ## version 1 (every save before loop 3h): `migrate` brings it up to date in memory, a copy of the
@@ -64,6 +64,8 @@ const OWED_LATER_KEY := "qowed_later"
 const OWED_TIME_KEY := "qowed_time"
 ## Loop 3h slice 1: the save's format version (1: before loop 3h, no `[save]` section).
 const VERSION := 4
+## First10 owns the values. A missing key identifies a career from before the choice.
+const DELIVERY_CHOICE_KEY := "delivery_choice"
 const FIRST_WIN_KEY := "first_win"
 const FIRST_WIN_PAID := 1
 const FIRST_WIN_SKIPPED := 2
@@ -951,7 +953,8 @@ func _finish_restore() -> void:
 func has_progress() -> bool:
 	# Astra bug hunt 2026-12-07 S2-9 (A16): opening setup can be saved before any play.
 	var setup_marks := int(intro.has(StoryArc.TAJNY_OWED)) + int(intro.has("opened")) + int(intro.has(StoryArc.OPENING_RULES)) \
-			+ int(intro.has(LessonSteps.DONE_KEY)) + int(intro.has(LessonSteps.STEP_KEY))
+			+ int(intro.has(LessonSteps.DONE_KEY)) + int(intro.has(LessonSteps.STEP_KEY)) \
+			+ int(int(intro.get(DELIVERY_CHOICE_KEY, -1)) == 0)
 	return zl != 0 or respect != 0 or not (jobs.is_empty() and eggs.is_empty() and notes.is_empty()
 			and districts.is_empty() and syrenki.is_empty() and ladder.is_empty() and intro.size() == setup_marks
 			and paints.is_empty() and cars.is_empty() and tune.is_empty() and not nitro and kadr.is_empty() and tapes.is_empty() and (session.is_empty() or session.keys() == [SEEN_AT]))  # the stamp alone is no progress
@@ -973,12 +976,14 @@ func start_over() -> bool:
 	if persistent:
 		var fresh := new()
 		fresh._extra = _extra
+		fresh.intro[DELIVERY_CHOICE_KEY] = 0
 		var cfg: ConfigFile = fresh._save_config()
 		fresh.free()
 		_write_config(cfg)
 		if save_error != OK:
 			return false
 	reset(false)
+	intro[DELIVERY_CHOICE_KEY] = 0
 	_previous = -1
 	print("wallet: a new game%s" % (" (the old save kept as %s)" % previous_path() if persistent else " (not saved)"))
 	return true
@@ -1229,16 +1234,77 @@ static func is_success_kind(kind: String) -> bool:
 	return kind == "race" or not kind in NOT_JOBS
 
 
-## Pays `amount` złoty out of the wallet (the garage loop's paint job, car or part; THE TAPCZAN's beer) and saves;
-## false (nothing paid) when there are not that many.
+## A charge with no other saved facts.
 func spend(amount: int) -> bool:
-	if amount < 0 or amount > zl:
-		return false
-	zl -= amount
+	return commit_shop(amount) == ""
+
+
+## Applies a purchase and its price in one save. The callback stages only the fields backed up here.
+## Returns "" on success (also in --nosave), "short" if unaffordable, or "failed" if it cannot be saved.
+func commit_shop(price: int, apply := Callable()) -> String:
+	if newer or blocked or _held > 0:
+		return "failed"
+	if price < 0 or (price > 0 and price > zl):
+		return "short"
+	var old_zl := zl
+	var old_paint := paint
+	var old_paints := paints.duplicate()
+	var old_car := car
+	var old_cars := cars.duplicate()
+	var old_nitro := nitro
+	var old_tune := tune.duplicate()
+	var old_keep := keep.duplicate(true)
+	var old_respect := respect
+	var old_intro := intro.duplicate()
+	var old_napkin := napkin.duplicate()
+	var old_tracks := tracks.duplicate()
+	zl -= price
+	if apply.is_valid():
+		apply.call()
 	save()
-	changed.emit(zl, respect, -amount)
-	print("wallet: -%d zł (spent) -> %d zł, respect %d" % [amount, zl, respect])
-	return true
+	if persistent and save_error != OK:
+		zl = old_zl
+		paint = old_paint
+		paints.assign(old_paints)
+		car = old_car
+		cars.assign(old_cars)
+		nitro = old_nitro
+		tune.assign(old_tune)
+		keep.assign(old_keep)
+		respect = old_respect
+		intro.assign(old_intro)
+		napkin.assign(old_napkin)
+		tracks.assign(old_tracks)
+		return "failed"
+	if price > 0 or respect != old_respect:
+		changed.emit(zl, respect, -price)
+	return ""
+
+
+## Stages a chapter checkpoint for the caller's write.
+func stage_intro(facts: Dictionary) -> void:
+	intro.merge(facts, true)
+
+
+## Stages a napkin line and its reward for the purchase write.
+func stage_napkin(id: String, date: int, gain: int) -> void:
+	napkin[id] = date
+	respect += gain
+
+
+## Stages a PÓŁNOC FM unlock for the caller's write.
+func stage_track(n: int, date: int) -> void:
+	tracks[n] = date
+
+
+## A traffic fine and its respect loss land together. Returns the respect taken, or -1 on failure.
+func commit_fine(price: int, loss: int, least: int) -> int:
+	var taken := clampi(respect - least, 0, maxi(loss, 0))
+	if price == 0 and taken == 0:
+		return 0
+	if commit_shop(price, func() -> void: respect -= taken) != "":
+		return -1
+	return taken
 
 
 ## Loop 3g-1: respect only (an escape from the police, +15); the złoty are never touched.
@@ -1312,6 +1378,11 @@ func keep_set(key: String, value: Variant) -> void:
 	save()
 
 
+## An equipment toggle is accepted only after a standalone write succeeds.
+func try_keep_toggle(key: String, on: bool) -> bool:
+	return commit_shop(0, func() -> void: keep_progress(key, on)) == ""
+
+
 ## A running clock updates the next snapshot without writing the file on each tick.
 func keep_progress(key: String, value: Variant) -> void:
 	keep[key] = value
@@ -1321,6 +1392,19 @@ func keep_progress(key: String, value: Variant) -> void:
 ## held with `hold_save`, trend_job.gd's padel games, Astra hunt A14).
 func keep_unset(key: String) -> void:
 	keep.erase(key)
+
+
+## Owns the look or roof load `id` for nothing, with the values in `kept` that go with it (null erases one), all
+## in one write (garage.gd `take_gift`). False, and nothing changed, when it could not be written.
+func take_free(id: String, kept: Dictionary) -> bool:
+	return commit_shop(0, func() -> void:
+		tune[id] = 1
+		for key: String in kept:
+			if kept[key] == null:
+				keep_unset(key)
+			else:
+				keep_progress(key, kept[key])
+	) == ""
 
 
 ## Marks an easter egg found (loop MW-6: on day `date`, yyyymmdd); true the first time.

@@ -84,6 +84,7 @@ const WORD_KEYS := {
 	"mark_bumped": [],
 	"quit": [],
 	"no_fly": [],
+	"busy": [],
 }
 const WORDS_NEEDED := ["status_shot", "status_got", "got", "bump", "end", "quit", "no_fly"]
 
@@ -316,7 +317,7 @@ func _run(a: Node, seconds: float) -> void:
 func _focus_wiring() -> void:
 	const MOVED := " (moved on purpose? update the expected line in check_activity.gd _focus_wiring)"
 	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
-	_expect(src.contains("hud.quest_on = func() -> bool: return activities.focus(_quest_running() or tracking.order_on(quest_pin), missions)"),
+	_expect(src.contains("hud.quest_on = func() -> bool: return activities.focus(_quest_running() or tracking.order_on(quest_pin) or activities.awaited() != null, missions)"),
 			"main.gd: hud.quest_on is the director's focus (PT-79)" + MOVED)
 	# R17-G3: a roadside kebab asks the director's blockers AND Tajny klient's run (not in stories.defs).
 	_expect(src.contains("jobs.others_busy = _jobs_blocked") and src.contains("return _quest_running() or (tajny != null and tajny.busy())"),
@@ -585,6 +586,11 @@ func _resume() -> void:
 	a.drop(true)
 	_expect(intro.is_empty(), "a dropped run clears its mark too: %s" % [intro])
 	_expect(not QuestBook.mark_run(intro, "tajny", true) and intro.is_empty(), "the opening never marks")
+	for id: String in QuestBook.HELI_LINES:
+		_expect(QuestBook.mark_run(intro, id, true) and QuestBook.cut_short(intro, id),
+				"closing during %s leaves its pickup due" % id)
+		_expect(QuestBook.mark_run(intro, id, false) and not QuestBook.cut_short(intro, id),
+				"quitting %s clears its pickup" % id)
 	# Astra bug hunt 2026-12-07 S1-1, S2-1: the chapter's payout banks its result and drops the run mark
 	# at once, so an app closed on the result card neither resumes the chapter nor pays it again, and
 	# a gold stays gold. `finish` after it changes nothing.
@@ -1729,6 +1735,66 @@ func _opening_admission() -> void:
 	w.free()
 
 
+## F 2026-12-26 ("why offer some rescue when we have missions with cows"): 112's turn goes to a friend's
+## fuller mission not played yet (`better_first`), which rings in the air too when it is flown.
+func _better_first(d: Activities, a: Activity, r: Activity) -> void:
+	var was := [a.invites, a.flown, a.early_call, a.first_call, a._next_call, a._session, a._waited, a.story_closed, _fly]
+	a.invites = {"cow": ["Krowa", "The cow"]}
+	a.flown = true
+	a.early_call = true
+	a.first_call = 500.0
+	a._next_call = 500.0
+	a._session = 60.0
+	a._waited = -INF
+	a.story_closed = func(_id: String) -> bool: return true
+	_expect(not r.better_first.call() and a._next_call == 500.0, "better first: a mission already played leaves 112 its turn")
+	a.story_closed = func(_id: String) -> bool: return false
+	_hour = 3.0
+	a.hours = Vector2(8.0, 18.0)
+	_expect(not r.better_first.call(), "better first: one closed at this hour leaves 112 its turn")
+	_hour = 12.0
+	a.hours = Vector2(0.0, 24.0)
+	a.invites = {"kebab": ["Kebab", "Kebab"]}
+	_expect(not r.better_first.call(), "better first: a plainer mission leaves 112 its turn")
+	a.invites = {"cow": ["Krowa", "The cow"]}
+	var free := a.free_now
+	a.free_now = func() -> bool: return false
+	_expect(not r.better_first.call() and not a.came_forward, "better first: a busy moment leaves 112 its turn")
+	a.free_now = func() -> bool: return a.came_forward and bool(free.call())  # main.gd `_ev_free` under the guide
+	_expect(r.better_first.call() and not r.better_first.call(), "better first: the cow takes 112's turn, once, also while the guide spaces new friends")
+	_fly = true
+	a.flown = false
+	_run(a, 1.1)
+	_expect(a.idle(), "in the air a driver's call waits for the ground")
+	a.flown = true
+	_run(a, 1.1)
+	_expect(a.phase == Activity.Phase.RING and not a.came_forward, "in the air a flown mission's friend rings")
+	a.free_now = free
+	_fly = false
+	a.hud.press(1)
+	_expect(a.idle() and not r.better_first.call(), "better first: turned down, she waits her own time and 112 may ring")
+	# A second great mission, ready to come early, does not take 112's turn right after the first one's.
+	var mine := a.came_forward
+	a.came_forward = true
+	d._last = null
+	_expect(not r.better_first.call(), "better first: one friend already waits to ring, no other comes forward")
+	a.came_forward = mine
+	a._next_call = a.first_call
+	d._last = a
+	_expect(not r.better_first.call() and a._next_call == a.first_call, "better first: a great mission rang last, so 112 is not put off again")
+	d._last = r
+	a.invites = was[0]
+	a.flown = was[1]
+	a.early_call = was[2]
+	a.first_call = was[3]
+	a._next_call = was[4]
+	a._session = was[5]
+	a._waited = was[6]
+	a.story_closed = was[7]
+	_fly = was[8]
+	d._last = null
+
+
 func _offer_slot() -> void:
 	var hud := _hud()
 	var d := Activities.new()
@@ -1786,8 +1852,14 @@ func _offer_slot() -> void:
 	c.kind = ""
 	d._last = null
 	_expect(not d.outranked(b), "slot: nothing waits, nothing outranks the road")
+	_better_first(d, a, r)
 	# One offer in the slot: a call ringing holds every other activity, its own world test or not.
-	_expect(d.may_start(b), "slot: nothing up, the job may start")
+	_expect(d.may_start(b) and d.passive_admitted(), "slot: nothing up, the job and passive scoring may start")
+	b.offer_busy = false
+	b.phase = Activity.Phase.OFFER
+	_expect(not d.passive_admitted(), "a roadside request suppresses passive scoring")
+	b.phase = Activity.Phase.IDLE
+	b.offer_busy = true
 	a.ring()
 	_expect(not d.may_start(b) and not d.may_start(c), "slot: a call rings: nobody else starts or phones")
 	_expect(d.may_start(a), "slot: the call that rings is not held by itself")
@@ -1892,9 +1964,10 @@ func _offer_slot() -> void:
 	# offer buttons; Kebabulo's opening card is the guide's (tajny_klient.gd, the first-minutes thread's).
 	# Every script whose base chain reaches the kit counts (drift_event.gd extends another activity;
 	# Codex review of PR 6), and no offer names buttons at all (the kit's `_offer` gives the one answer).
+	# Mirek's invitation (mirek_call.gd) is no job to take: SHOW ME opens a screen, LATER leaves it.
 	var kit_n := 0
 	for f: String in DirAccess.get_files_at("res://scripts"):
-		if not f.ends_with(".gd") or f == "tajny_klient.gd":
+		if not f.ends_with(".gd") or f in ["tajny_klient.gd", "mirek_call.gd"]:
 			continue
 		var scr: Script = load("res://scripts/" + f)
 		var base := scr
@@ -1934,12 +2007,18 @@ func _tap(hud: CanvasLayer, index: int) -> bool:
 	return true
 
 
+## Kebabulo's chapter in a fixture without streets: the drive to Kemal's needs no kerb there.
+class TajnyNoCity extends "res://scripts/tajny_klient.gd":
+	func _to_shop() -> void:
+		stage = Stage.TO_SHOP
+
+
 ## A competing ring closes Kebabulo's offer and leaves his chapter available in STORY.
 func _displaced_offer() -> void:
 	var hud := _hud()
 	var d := Activities.new()
 	var other := _probe(hud, "other")
-	var tajny := Tajny.new()
+	var tajny := TajnyNoCity.new()
 	tajny.hud = hud
 	tajny.dialogue_node = Dialogue.new()
 	root.add_child(tajny.dialogue_node)
@@ -1957,7 +2036,7 @@ func _displaced_offer() -> void:
 	d.add(tajny)
 	d.add(other)
 	tajny.ring()
-	hud.press(0)
+	tajny.open_offer_now()
 	_expect(tajny.phase == Activity.Phase.OFFER and hud.card_is(tajny), "slot: Kebabulo's offer is up")
 	other.ring()
 	_expect(tajny.idle() and hud.card_is(other), "slot: the new ring takes over Kebabulo's offer")
@@ -1976,7 +2055,7 @@ func _displaced_offer() -> void:
 	_expect(ringing, "slot: calling from STORY shows Kebabulo's ring card")
 	if ringing:
 		hud.press(0)
-	_expect(ringing and tajny.phase == Activity.Phase.OFFER, "slot: ANSWER opens Kebabulo's offer")
+	_expect(ringing and tajny.phase == Activity.Phase.RUN and tajny.wallet.zl == Tajny.ADVANCE and not hud.card_is(tajny), "slot: one press on his invite takes the chapter, no second card")
 	stories.free()
 	tajny.dialogue_node.free()
 	tajny.free()
@@ -2271,13 +2350,26 @@ func _tour_shape(id: String, d: Dictionary, lines: Dictionary) -> void:
 	_expect(stops.size() >= 2, w + "a tour needs two stops or more")
 	var seen := {}
 	var bare_leg := false
+	var own_lines: Array[String] = []
 	for s: Dictionary in stops:
 		var sid := str(s.get("id", ""))
 		_expect(sid != "" and not seen.has(sid), w + "stop `%s`: the id is missing or used twice" % sid)
 		seen[sid] = true
 		_expect(s.get("at") is Array and s["at"].size() == 2 and str(s.get("name", "")) != "", w + "stop %s needs at [x, z] and a name" % sid)
-		_expect(_pair(s.get("title")) and _pair(s.get("body")), w + "stop %s needs a title and a body in two languages" % sid)
-		var shot := str(s.get("shot", ""))
+		var task := str(s.get("task", ""))
+		_expect(task != "" or (_pair(s.get("title")) and _pair(s.get("body"))), w + "stop %s needs a title and a body in two languages" % sid)
+		var shot := str(s.get("shot", task))
+		if task != "":
+			_expect(shots.has(task) and str(shots[task]["kind"]) in Tour.AT_PLACE and s != stops[-1], w + "stop %s: `task` is a shot done at the place, never the last stop's" % sid)
+			_expect(_pair(shots.get(task, {}).get("do")), w + "shot %s needs `do`, the few words of the panel" % task)
+			for k: String in {"slow": ["out"], "laps": ["round", "ring"]}.get(str(shots.get(task, {}).get("kind", "")), []):
+				_expect(s.has(k), w + "stop %s: its task needs `%s`" % [sid, k])
+			own_lines.append(str(s.get("near", "hello")))
+		for l: Dictionary in s.get("says", []):
+			own_lines.append(str(l["tag"]))
+		for l: Array in s.get("talk", []):
+			if str(l[1]) != "":
+				own_lines.append(str(l[1]))
 		_expect(shot == "" or shots.has(shot), w + "stop %s: unknown shot `%s`" % [sid, shot])
 		bare_leg = bare_leg or shot == ""
 	# The question at the last stop.
@@ -2319,6 +2411,12 @@ func _tour_shape(id: String, d: Dictionary, lines: Dictionary) -> void:
 			general += 1
 	_expect(general >= 1, w + "no general lines in dialogue.json `%s` (the banter)" % group)
 	var want: Array[String] = ["hello", "bump"]
+	want.append_array(own_lines)
+	for t: String in d.get("again", []):
+		want.append(t + "_again")
+	_expect(not d.has("again") or int(pay.get("again", 0)) > 0, w + "`again` needs `pay.again`")
+	if words.has("missed_tag"):
+		want.append(str(words["missed_tag"]))
 	if words.has("bump_last_tag"):
 		want.append(str(words["bump_last_tag"]))
 	for sid: String in shots:
@@ -2385,7 +2483,7 @@ func _tour_plays(id: String, d: Dictionary) -> void:
 		wal.free()
 		return
 	# The call, the offer, a card at each stop, and the end card after a question.
-	var want_cards := 2 + stops.size() + (1 if d.has("answers") else 0)
+	var want_cards := 2 + stops.filter(func(s: Dictionary) -> bool: return not s.has("task")).size() + (1 if d.has("answers") else 0)
 	_expect(cards == want_cards, w + "%d cards on the way (want %d)" % [cards, want_cards])
 	_expect(wal.jobs == {str(d["pay_kind"]): 1} and wal.write_count() == 1,
 			w + "paid and banked together as `%s` (%s)" % [d["pay_kind"], wal.jobs])

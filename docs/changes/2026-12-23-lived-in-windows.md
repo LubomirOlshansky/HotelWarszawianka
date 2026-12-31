@@ -9,7 +9,7 @@ Samsung A56, High, night, view of an old street, GPU ms against main's shader (1
 
 | Wall shader | Difference |
 | --- | --- |
-| Room code compiled out (High here) | +0.08 |
+| Room code compiled out (Low, Medium and High here) | +0.08 |
 | Rooms, first version | +1.98 |
 | Only the extra maths, no room drawn | +1.11 |
 | Rooms only in lit windows | +1.71 |

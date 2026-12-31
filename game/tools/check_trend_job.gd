@@ -31,6 +31,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_trend_job.gd
 
 const Trend := preload("res://scripts/trend_job.gd")
+const MapTrack := preload("res://scripts/map_track.gd")
 const OfferSlot := preload("res://scripts/offer_slot.gd")
 const Activity := preload("res://scripts/activity.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
@@ -336,6 +337,7 @@ func _run() -> void:
 	_sec("I. dzemini")
 	_i_dzemini()
 	_sec("J. the coffee run")
+	_check_failed_coffee()
 	_j_kawa()
 	_sec("K. one order over another")
 	_k_over()
@@ -631,10 +633,6 @@ func _press(i: int) -> void:
 
 func _abort() -> void:
 	hud.abort_pressed.emit()
-
-
-func _ph() -> int:
-	return tj.phase
 
 
 func _is_phase(ph: int) -> bool:
@@ -962,12 +960,112 @@ func _b_look() -> void:
 	pl = tj.offer_places()
 	_ok(pl.size() == 4 and pl[3]["group"] == "drop" and pl[3]["at"] == PISTACJA and pl[3]["colour"] == GREEN \
 			and pl[3]["name"] == ["Limitka · PISTACJA DO KOŃCA", "Limited drop · PISTACJA DO KOŃCA"], "on Friday 17:00 the drop is listed too")
+	_pinned_fares(pl)
+	_saved_trend_cycle()
 	_hour(12.0, 1)
 	_ok(tj.offer(0) and tj.offer_places().is_empty(), "empty while a request is up")
 	_press(0)
 	_ok(_in_stage(Trend.Stage.PICKUP) and tj.offer_places().is_empty(), "empty during a run")
 	_abort()
 	_mark("B")
+
+
+func _pinned_fares(places: Array) -> void:
+	var player_gate: Callable = tj.start_blocker
+	var drop: Callable = tj.drop_pin
+	var van_offers: int = tj._ml_n
+	var used := [false]
+	tj.start_blocker = func() -> String: return ""
+	tj.drop_pin = func() -> void:
+		used[0] = true
+		tj.pin_changed({}, {})
+	tj.quiet = true
+	for place: Dictionary in places.slice(1):
+		var pin := Trend.Lines.place_entry(place).merged({"taken": true})
+		var group := str(place["group"])
+		tj.pin_changed({}, pin)
+		used[0] = false
+		_at(HOME)
+		tj._look()
+		_ok(_idle() and not used[0], "%s START waits for arrival" % group)
+		_at(place["at"])
+		tj._look()
+		_ok(_is_phase(Activity.Phase.OFFER) and used[0] and str(tj.order.get("kind", "trend")) == group,
+				"%s START uses the pin and opens its own request during quiet time" % group)
+		if _is_phase(Activity.Phase.OFFER):
+			_press(1)
+	for place: Dictionary in places:
+		var group := str(place["group"])
+		var cutoff: float = {"drop": 18.5, "trend": 20.0, "mlask": 21.0}[group]
+		var pin := Trend.Lines.place_entry(place).merged({"taken": true})
+		_hour(cutoff - 0.01, 5)
+		tj.pin_changed({}, pin)
+		_at(HOME)
+		tj._look()
+		_ok(_idle() and not hud.card_showing(), "%s waits for arrival before the cutoff" % group)
+		_hour(cutoff + 0.01, 5)
+		used[0] = false
+		_at(place["at"])
+		tj._look()
+		_ok(used[0] and _idle() and not hud.card_showing() and hud.toasts_en.back() == "This job is no longer available",
+				"%s clears its pin without an offer when it closes en route" % group)
+		if _is_phase(Activity.Phase.OFFER):
+			_press(1)
+		if group == "mlask":
+			_hour(17.0, 4)  # The van is at a different stop today.
+			tj.pin_changed({}, pin)
+			used[0] = false
+			tj._look()
+			_ok(used[0] and _idle() and not hud.card_showing() and hud.toasts_en.back() == "This job is no longer available",
+					"Mlask clears its pin without an offer when the van has moved")
+			if _is_phase(Activity.Phase.OFFER):
+				_press(1)
+			_at(HOME)
+			_hour(17.0, 5)
+			tj._look()
+	tj.quiet = false
+	tj.start_blocker = player_gate
+	tj.drop_pin = drop
+	tj._ml_n = van_offers
+	_rested()
+
+
+## START follows the selected trend through a save, even when a new cycle opens at the same door.
+func _saved_trend_cycle() -> void:
+	_hour(12.0, 1)
+	_at(HOME)
+	var offer := Trend.Lines.place_entry(tj.offer_places()[0])
+	var pin := MapTrack.start_pin(offer)
+	var intro := {}
+	var track := MapTrack.new()
+	track.pin(pin)
+	track.save_to(intro)
+	track.load_from(intro)
+	_ok(track.resolve([[offer]]) == pin, "a START for the same Na czasie cycle survives a save")
+	var old: Dictionary = life.slots_now[0]
+	life.slots_now[0] = _slot(1, int(old["cycle"]) + 1, "NOWY TREND")
+	var replacement := Trend.Lines.place_entry(tj.offer_places()[0])
+	_ok(replacement["at"] == offer["at"] and replacement["pl"] != offer["pl"], "the new trend is open at the same door")
+	track.load_from(intro)
+	_ok(track.resolve([[replacement]]).is_empty(), "a saved Na czasie START cannot resolve to a newer cycle")
+	track.load_from({"track_trend_%.0f_%.0f" % [SLOT_A.x, SLOT_A.y]: MapTrack.START_PIN})
+	_ok(track.resolve([[replacement]]).is_empty(), "a legacy START without a cycle cannot reserve the replacement")
+	var player_gate: Callable = tj.start_blocker
+	var drop: Callable = tj.drop_pin
+	tj.start_blocker = func() -> String: return ""
+	tj.drop_pin = func() -> void: tj.pin_changed({}, {})
+	tj.pin_changed({}, pin)
+	_at(SLOT_A)
+	tj._look()
+	_ok(_idle() and not hud.card_showing() and tj._fare_pin.is_empty()
+			and hud.toasts_en.back() == "This job is no longer available", "Na czasie START expires at arrival if the cycle changed en route")
+	if _is_phase(Activity.Phase.OFFER):
+		_press(1)
+	tj.start_blocker = player_gate
+	tj.drop_pin = drop
+	life.slots_now[0] = old
+	_at(HOME)
+	_rested()
 
 
 # --- C. the request ---------------------------------------------------------------------------------
@@ -1259,6 +1357,25 @@ func _e_limitka() -> void:
 	_hour(18.6, 5)
 	_frame()
 	_ok(_idle() and _toast("Wyprzedane! Drop się skończył.", "Sold out! The drop is over.") and wallet.money == m0, "the hour at 18.6 in the queue: idle, sold out, no pay")
+	# A START pin arrives just before closing, and the clock advances while its offer is up.
+	_rig()
+	_hour(18.49, 5)
+	for place: Dictionary in tj.offer_places():
+		if place["group"] == "drop":
+			tj.pin_changed({}, MapTrack.start_pin(Trend.Lines.place_entry(place)))
+			break
+	tj.start_blocker = func() -> String: return ""
+	tj.drop_pin = func() -> void: tj.pin_changed({}, {})
+	_at(PISTACJA)
+	tj._look()
+	_ok(_is_phase(Activity.Phase.OFFER) and tj._is_drop(), "the pinned drop opens its offer before 18:30")
+	var serial := tj.run_serial
+	_hour(18.5, 5)
+	_press(0)
+	_ok(_idle() and tj.run_serial == serial and not hud.card_showing()
+			and _toast("Wyprzedane! Drop się skończył.", "Sold out! The drop is over."), "accepting the closed drop shows sold out without entering RUN")
+	if not _idle():
+		_abort()
 	# With the test flag the drop goes on.
 	_take_drop()
 	tj.force_drop = true
@@ -2271,6 +2388,30 @@ func _kawa_ride(late: bool, glow_after_wall: bool) -> void:
 			and hud.body_en == "\"%s\"\nCOFFEE PASSPORT in %d:%02d\n+%d zł by BLIK (%d zł back), +%d respect" % [line_en, int(t) / 60, int(t) % 60, zl, back, resp], "the result's body: the passport, the time, the BLIK")
 	_press(0)
 	_ok(_idle(), "OK closes the coffee run")
+
+
+func _check_failed_coffee() -> void:
+	_rig()
+	var shop := Fakes.ShopWrite.new("coffee", 100)
+	tj.wallet = shop.wallet
+	var price := int(CoffeeRun.STOPS[0]["price"])
+	tj.order = {"stage": "stop", "i": 0, "paid": 0, "door_ring": Vector3.ZERO}
+	var toasts := hud.toasts.size()
+	_at(Vector2.ZERO)
+	shop.block()
+	tj._kawa_tick(CoffeeRun.STAMP_HOLD)
+	tj._kawa_tick(CoffeeRun.STAMP_HOLD)
+	_ok(shop.failed() and shop.wallet.zl == 100 and tj.order.i == 0 and tj.order.paid == 0
+			and hud.toasts.size() == toasts, "failed coffee: no stamp, debit or parked retry loop")
+	shop.unblock()
+	_at(Vector2(30, 0))
+	tj._kawa_tick(DT)
+	_at(Vector2.ZERO)
+	tj._kawa_tick(CoffeeRun.STAMP_HOLD)
+	_ok(shop.committed(100 - price, -price) and tj.order.i == 1 and tj.order.paid == price,
+			"coffee retry advances by one stamp and debit")
+	tj.wallet = wallet
+	shop.close()
 
 
 func _j_kawa() -> void:
@@ -3506,7 +3647,8 @@ func _q_padel_story() -> void:
 	tj.invites["padel"] = ["Padel na Desce", "Padel at the Deck"]
 	tj.invites["kawa"] = ["Kawowy rajd", "Coffee run"]
 	tj.story_finished = func(id: String) -> void: finished.append(id)
-	tj.enter_padel = func(_d: Dictionary) -> void: pass
+	var court := {}
+	tj.enter_padel = func(d: Dictionary) -> void: court.merge(d, true)
 	_hour(18.25, 1)
 	_deska_go()
 	_ok(tj.run_story == "padel", "the DESKA call is Kuba's chapter (run_story '%s')" % tj.run_story)
@@ -3537,7 +3679,13 @@ func _q_padel_story() -> void:
 	_frame()
 	# Build 20 plan T2: late to Kuba's chapter, the match is still played (it was a card and no match).
 	_ok(_in_stage(Trend.Stage.RESULT) and _sub() == "arcade", "late to Kuba's chapter: the match is still played")
+	# The court's result card said +0 zł and the city paid 61 (play test, 2026-12-24): one sum for both.
+	var told: Dictionary = court["reward"].call(1, 2)
+	var z0 := wallet.money
+	var r0 := wallet.respect
 	tj.arcade_done(1, 2, {})
+	_ok(int(told["zl"]) > 0 and int(told["zl"]) == wallet.money - z0 and int(told["respect"]) == wallet.respect - r0,
+			"the court's card says %s, the wallet got %d zł and %d respect" % [told, wallet.money - z0, wallet.respect - r0])
 	_ok(finished == ["padel"] and tj.ended_result != Activity.Result.NONE or (_in_stage(Trend.Stage.RESULT) and tj.result == Activity.Result.SILVER),
 			"late, lost 1:2: the chapter counts (silver; finished %s)" % [finished])
 	_press(0)

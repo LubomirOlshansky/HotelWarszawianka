@@ -16,7 +16,7 @@ const MAX := 60
 ## officers, 3 the first contact's officer, 4-11 the city guards (police/guards.gd).
 const FIXED := 12
 ## Loop MW-4: guests (city_life.gd: the dog walkers, runners, Kolka, the Hyrax loop, the dog's
-## photographers) after the fixed people, written by their owner (`set_guest`): +0 draw calls.
+## photographers) after the fixed people, written by their owner: +0 draw calls.
 const GUESTS := 48
 ## The night-buses loop: people waiting at the bus stops (buses.gd `set_stop`), after the guests:
 ## +0 draw calls.
@@ -158,6 +158,8 @@ var _alive_count := 0
 var _filled := false
 var _full_time := 0.0
 var _mm: MultiMesh
+## Which row of `_buf` each drawn place holds (instance_buffers.gd `living`): 143 slots, about 40 people.
+var _order := PackedInt32Array()
 var _mmi: MultiMeshInstance3D
 ## The people's umbrellas (+1 draw call while it rains).
 var _umb: MultiMeshInstance3D
@@ -223,6 +225,7 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 			water.append(ring)
 			water_box.append(MapBuilderStatic._poly_box(ring).grow(0.01))
 	var ends := {}
+	var crossings := {}
 	for p in data.get("paths", []):
 		await LoadYield.tick("pedestrian footways")  # the loading bar
 		if p["k"] != "foot":
@@ -244,6 +247,17 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 		if wet:
 			continue
 		var i := _first.size()
+		if _street and dk == -1 and Rect2(-976, -1840, 48, 63).has_point(line[0]):
+			# The Freta and court ways stop at opposite jambs of the mapped
+			# building. Join their local copies through the new passage.
+			if line[-1].distance_to(Vector2(-955.7, -1835.2)) < 0.1:
+				line.append(Vector2(-952.7, -1836.0))
+			if line[0] in [Vector2(-962.7, -1833.4), Vector2(-959.8, -1834.1), Vector2(-959.3, -1834.3),
+					Vector2(-952.7, -1836.0), Vector2(-931.5, -1829.4), Vector2(-931.8, -1834.0)]:
+				if line[0] != Vector2(-959.8, -1834.1) or line[-1] == Vector2(-959.3, -1834.3):
+					crossings[i] = MapBuilderStatic.Landmarks.BARB_STREET
+			elif line[0] in [MapBuilderStatic.CityBarriers.PODWALE_BRIDGE, Vector2(-965.4, -1781.4), Vector2(-964.2, -1780.4)]:
+				crossings[i] = MapBuilderStatic.CityBarriers.PODWALE_LEVEL
 		_first.append(_pts.size())
 		_count.append(line.size())
 		var run := 0.0
@@ -276,6 +290,16 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 			s += CELL * 0.5
 		_index_ahead_segments(i)
 	_carry_lids()
+	# Reuse the sampled height cache. Beyond each landing the path rises
+	# onto terrain again. Keep the walking line between the stone stops.
+	for i: int in crossings:
+		var samples := PackedFloat32Array()
+		var n := maxi(2, ceili(_len[i] / LID_STEP) + 1)
+		for k in n:
+			var p := _at(i, _len[i] * k / (n - 1))
+			samples.append(maxf(crossings[i], map.deck_height(-1, p.x, p.y)))
+		_lid_h[i] = samples
+		_width[i] = minf(_width[i], 1.25)
 	# The underpasses' ways in: a footway each, joined at its street end like the mapped ones.
 	for e: Dictionary in MapBuilderStatic.SUNKEN:
 		var walk := PackedVector2Array(e.get("walk", []))
@@ -585,16 +609,6 @@ func clear_fixed(i: int) -> void:
 		_buf[(MAX + i) * 16 + k] = 0.0
 
 
-## Loop MW-4: guest `i` (0..GUESTS-1) at `at` facing `yaw` (as set_fixed); it walks as the rest
-## do (the legs swing).
-func set_guest(i: int, at: Vector3, yaw: float, shirt: Color, trousers: float) -> void:
-	set_fixed(FIXED + i, at, yaw, shirt, trousers)
-
-
-func clear_guest(i: int) -> void:
-	clear_fixed(FIXED + i)
-
-
 ## Loop MW-4 (the cost cut): all the guests at once, `buf` in this buffer's layout (GUESTS × 16
 ## floats, as set_fixed writes them), put in before the next send; city_life.gd's writes.
 func take_guests(buf: PackedFloat32Array) -> void:
@@ -637,28 +651,35 @@ func clear_scene(i: int) -> void:
 	_stops_new = true
 
 
+signal person_disturbed
+
+
 ## The night-buses loop (the player's horn): walkers within `r` m of `at` walking towards it turn
-## round. Returns how many did.
-func startle(at: Vector2, r: float) -> int:
+## round. Returns how many did. With `run` (m/s) all of them take to their heels, for as long as they are there.
+## A finite `level` leaves out walkers on another deck.
+func startle(at: Vector2, r: float, run := 0.0, level := INF) -> int:
 	var n := 0
 	for k in MAX:
 		if _alive[k] == 0:
 			continue
 		var q := Vector2(_pos[k].x, _pos[k].z)
-		if q.distance_squared_to(at) > r * r:
+		if (is_finite(level) and absf(_pos[k].y - level) > DIVE_LEVEL) or q.distance_squared_to(at) > r * r:
 			continue
 		var i := _path[k]
+		_speed[k] = maxf(_speed[k], run)
 		var ahead := _at(i, clampf(_s[k] + _dir[k], _lo[i], _hi[i]))
 		if ahead.distance_squared_to(at) < q.distance_squared_to(at):
 			_dir[k] = -_dir[k]
 			n += 1
+	if n > 0:
+		person_disturbed.emit()
 	return n
 
 
 ## F's scooter chaos (2026-11-19): walkers within `r` m of a Kukuryźnik at `at` heading `dir` (unit)
 ## and ahead of it leap to the far side of their footway (a hop of JUMP_H, JUMP_T s), and the ones
 ## walking into it turn round. Returns how many leapt (the shout's chance is the caller's).
-func leap(at: Vector2, dir: Vector2, r: float) -> int:
+func leap(at: Vector2, dir: Vector2, r: float, related := false, level := INF) -> int:
 	var n := 0
 	var side := Vector2(-dir.y, dir.x)
 	for k in MAX:
@@ -666,7 +687,7 @@ func leap(at: Vector2, dir: Vector2, r: float) -> int:
 			continue
 		var q := Vector2(_pos[k].x, _pos[k].z)
 		var d := q - at
-		if d.length_squared() > r * r or d.dot(dir) < -0.5:
+		if d.length_squared() > r * r or d.dot(dir) < -0.5 or (is_finite(level) and absf(_pos[k].y - level) > DIVE_LEVEL):
 			continue
 		var i := _path[k]
 		var w := _width[i] * 0.45
@@ -680,6 +701,8 @@ func leap(at: Vector2, dir: Vector2, r: float) -> int:
 		if ahead.distance_squared_to(at) < q.distance_squared_to(at):
 			_dir[k] = -_dir[k]
 		n += 1
+	if related and n > 0:
+		person_disturbed.emit()
 	return n
 
 
@@ -709,6 +732,8 @@ func dive(car: Vector3, vel: Vector2, half_w := 0.9) -> Array[Vector3]:
 			out.append(p)
 			if Exposure.active != null:
 				_report_dive(k)
+	if not out.is_empty():
+		person_disturbed.emit()
 	return out
 
 
@@ -900,7 +925,8 @@ func _process(dt: float) -> void:
 	var right: Vector2 = traffic.view_right
 	var ahead: Vector2 = traffic.view_ahead
 	var half: Vector2 = traffic.view_half + Vector2.ONE * MARGIN
-	_cull_far(centre, right, ahead, half)
+	if not traffic.view_switch:
+		_cull_far(centre, right, ahead, half)
 	# Advance existing walkers before placing births. Each birth writes its validated pose directly
 	# to this frame's buffer, even at a join where walking can change the offset and elevation.
 	# Births join the people index on their next frame (the cut look covers the gap).
@@ -931,7 +957,7 @@ func _process(dt: float) -> void:
 	else:
 		_full_time = 0.0
 	var recycle := _full_time + 0.000001 >= RECYCLE_WAIT
-	if _alive_count != target or recycle:
+	if not traffic.view_switch and (_alive_count != target or recycle):
 		var player: Vector3 = traffic.player_pos
 		var car := Vector2(player.x, player.z)
 		var vel3: Vector3 = traffic.player_vel
@@ -969,10 +995,12 @@ func _process(dt: float) -> void:
 		_buf.append_array(_guest_buf)
 		_buf.append_array(_stop_buf)
 		_buf.append_array(_scene_buf)
-	InstanceBuffers.send(_mm.get_rid(), _buf)
+	var drawn := InstanceBuffers.living(_buf, _order)
+	InstanceBuffers.send(_mm.get_rid(), drawn)
+	_mm.visible_instance_count = _order.size()
 	var wet := weather != null and bool(weather.raining())
 	if wet:
-		Models.rain_sync(_umb, _mmi, true, _buf)
+		Models.rain_sync(_umb, _mmi, true, drawn)
 	elif _umb.visible:
 		Models.rain_sync(_umb, _mmi, false)
 	last_usec = Time.get_ticks_usec() - t0

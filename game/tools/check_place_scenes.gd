@@ -112,7 +112,8 @@ func _file(e: Dictionary, lines: Dictionary) -> void:
 				_expect(float(k[0]) > last, "%s: %s's %s goes back in time at %s" % [id, row["id"], key, k[0]])
 				_expect(k.size() < 5 or k[4] in ["", "gone"] or Props.POSES.has(k[4]), "%s: %s has no pose %s" % [id, row["id"], k])
 				last = float(k[0])
-			_expect(last <= {"loop": float(e["loop"]), "act": float(e["act"]), "after": Cast.AFTER_LOOP}[key], "%s: %s's %s is too long" % [id, row["id"], key])
+			# Nobody says goodbye in a place's scene (place_scenes.gd plays no "leave"): any keys there are too long.
+			_expect(last <= {"loop": float(e["loop"]), "act": float(e["act"]), "after": Cast.AFTER_LOOP, "leave": 0.0}[key], "%s: %s's %s is too long" % [id, row["id"], key])
 		_expect(not row.has("held") or row["held"] in ids, "%s: %s is held by nobody before it" % [id, row["id"]])
 		ids.append(row["id"])
 	var said: Array = [[e["talk"][0][0], "honk"], [e["talk"][0][0], "spoiled"]] + e["talk"] + e["talk_after"]

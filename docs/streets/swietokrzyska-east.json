@@ -1,13 +1,12 @@
 {
  "slug": "swietokrzyska-east",
  "title": "Świętokrzyska: Metro Świętokrzyska to Emilii Plater",
- "updated": "2026-12-23",
+ "updated": "2026-12-24",
  "stage": "baseline",
- "score": 95,
+ "score": 96,
  "counts": {
   "L1": 3,
-  "L2": 5,
-  "O1": 1
+  "L2": 5
  },
  "blocks": [
   {
@@ -15,10 +14,9 @@
    "title": "Marszałkowska to Wallenberga",
    "counts": {
     "L1": 1,
-    "L2": 2,
-    "O1": 1
+    "L2": 2
    },
-   "score": 94
+   "score": 95
   },
   {
    "id": "B",
@@ -113,6 +111,18 @@
     "A": 94,
     "B": 96
    }
+  },
+  {
+   "date": "2026-12-24",
+   "score": 96,
+   "counts": {
+    "L1": 3,
+    "L2": 5
+   },
+   "blocks": {
+    "A": 95,
+    "B": 96
+   }
   }
  ],
  "baseline": {
@@ -197,16 +207,6 @@
    "status": "open"
   },
   {
-   "check": "O1",
-   "x": -1147.3,
-   "z": -95.8,
-   "s": 90.1,
-   "t": -7.1,
-   "note": "shelter/shelter 0.8 m from a lane's edge",
-   "block": "A",
-   "status": "open"
-  },
-  {
    "check": "L1",
    "x": -1482.3,
    "z": 11.8,
@@ -252,7 +252,7 @@
    "id": "barrier:wall:-1448:82",
    "cls": "barrier",
    "kind": "wall",
-   "gap": 2.09,
+   "gap": 2.03,
    "len": 101.0,
    "angle": 87,
    "s": 435,
@@ -292,7 +292,7 @@
    "id": "shelter:shelter:-1150:-94",
    "cls": "shelter",
    "kind": "shelter",
-   "gap": 0.85,
+   "gap": 1.55,
    "len": 10.0,
    "angle": 90,
    "s": 90,

@@ -5,7 +5,8 @@ extends "res://scripts/landmarks/shared.gd"
 ## emergency wing. Specs docs/landmarks/specs/florianska_houses.md and centrum_praha.md.
 ## Every house is a list of masses: a ring, its heights, a look (FK_LOOKS) and one letter a side.
 
-## Outline first points (OSM) of each site's buildings: they are what the site replaces.
+## Outline first points (OSM) of each site's buildings: they are what the site replaces. Two buildings
+## that start at one point (36 and 38 at their shared wall) are listed twice: each entry takes the next.
 const FK_SITES := {
 	"florianska_6": [Vector2(621.1, -2024.0)],
 	"florianska_8": [Vector2(544.6, -2024.3)],
@@ -14,7 +15,7 @@ const FK_SITES := {
 	"florianska_2a": [Vector2(698.2, -2010.8), Vector2(687.7, -2024.4), Vector2(666.4, -1998.8)],
 	"weteranow_1": [Vector2(445.8, -2041.0), Vector2(457.1, -2041.2)],
 	"weteranow_tyl": [Vector2(481.5, -2043.2), Vector2(502.7, -2054.8), Vector2(509.7, -2059.5), Vector2(469.8, -2073.5)],
-	"klopotowskiego_36": [Vector2(839.1, -2011.9), Vector2(854.5, -1992.2), Vector2(825.8, -1987.5)],
+	"klopotowskiego_36": [Vector2(839.1, -2011.9), Vector2(839.1, -2011.9), Vector2(854.5, -1992.2), Vector2(825.8, -1987.5)],
 	"klopotowskiego_school": [Vector2(742.1, -2076.7), Vector2(709.9, -2054.6), Vector2(728.6, -2042.2),
 			Vector2(722.0, -2035.3), Vector2(707.7, -2043.5), Vector2(696.7, -2072.1)],
 	"klopotowskiego_manor": [Vector2(793.1, -2009.5), Vector2(791.9, -2044.8), Vector2(786.6, -2030.6), Vector2(781.8, -2037.8)],
@@ -55,11 +56,14 @@ const FK_LOOKS := {
 func _find_florianska() -> void:
 	for key: String in FK_SITES:
 		var rings: Array = []
+		var taken: Array[Dictionary] = []
 		for first: Vector2 in FK_SITES[key]:
 			for building: Dictionary in data.get("buildings", []):
 				var p: Array = building["p"]
-				if p.size() >= 6 and Vector2(p[0], p[1]).distance_to(first) < 0.15:
+				if p.size() >= 6 and Vector2(p[0], p[1]).distance_to(first) < 0.15 \
+						and not taken.any(func(b: Dictionary) -> bool: return is_same(b, building)):
 					rings.append(_pts(p))
+					taken.append(building)
 					break
 		if rings.is_empty() and key == "centrum_praha":
 			rings.append(_landmark("Centrum Praha"))   # a named outline: the sectors keep it with the landmarks
@@ -76,13 +80,16 @@ func _find_florianska() -> void:
 
 # --- the houses' shared masses ---
 
-func _fk_begin(site: Dictionary) -> Array:
+## The mapped outlines are the car's walls, unless the house stands on open columns (`walls` false: it
+## then places its own at street level).
+func _fk_begin(site: Dictionary, walls := true) -> Array:
 	var parts: Array = site["parts"]
 	_g = _ground_under(parts[0])
 	_mode = M_STONE
 	_face = 0.0
-	for ring: PackedVector2Array in parts:
-		_collide(ring)
+	if walls:
+		for ring: PackedVector2Array in parts:
+			_collide(ring)
 	return parts
 
 
@@ -415,17 +422,22 @@ func _build_florianska_10(site: Dictionary) -> void:
 		_fk_box(h, Vector2(0.165, 0.986), 1.0, 0.4, 14.6, 20.4 if h.x < 498.0 else 17.8, Color("#dcdad2"), FK_SLATE)
 
 
+## The slab on columns at Plac Weteranów: its outline (side 3, last point to first, looks at the square), and
+## how far the ground floor stands back under it (m).
+const WETERANOW_RING := [438.4, -2051.6, 446.6, -2057.8, 459.4, -2042.9, 450.4, -2036.3]
+const WETERANOW_DEEP := 2.6
 ## Plac Weteranów 1863 roku: the white eleven-storey slab with its peach end on open columns, and the low
 ## glazed pavilion beside it.
 func _build_weteranow_1(site: Dictionary) -> void:
-	_fk_begin(site)
-	var ring := _fk_ring([438.4, -2051.6, 446.6, -2057.8, 459.4, -2042.9, 450.4, -2036.3])
+	_fk_begin(site, false)
+	var ring := _fk_ring(WETERANOW_RING)
 	var peach := Color("#e2bfa8")
 	_fk_mass(ring, 36.6, "tower", "wwbb", 3.7)
 	_mode = M_STONE
 	_soffit(ring, _g + 3.7, Color("#b9b4a8"))
-	var core := _ring_out(ring, -2.6)
+	var core := _ring_out(ring, -WETERANOW_DEEP)
 	_prism(core, _g - 0.8, _g + 3.7, Color("#6e7478"), Color(0, 0, 0, 0))
+	_collide(core)   # under the slab the car drives in between the columns, as far as the core
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
@@ -433,6 +445,7 @@ func _build_weteranow_1(site: Dictionary) -> void:
 		for k in 4:
 			var u := 0.4 + (w - 0.8) * k / 3.0
 			_kbox(u - 0.3, u + 0.3, -0.9, -0.3, _g - 0.8, _g + 3.7, FK_WHITE)
+			_collide(_rect(u, -0.6, 0.3, 0.3))
 	# the front to the square: three columns of three-light windows, a thin peach edge at its south corner
 	var w3 := kit_front_out(ring[3], ring[0], _out(ring, ring[3], ring[0]))
 	var flip := _o.distance_to(ring[3]) > 1.0
@@ -454,6 +467,7 @@ func _build_weteranow_1(site: Dictionary) -> void:
 	var low := _fk_ring([446.2, -2025.0, 464.0, -2021.9, 465.6, -2032.1, 458.1, -2033.3, 457.1, -2041.2, 450.4, -2036.3, 447.0, -2033.9])
 	_mode = M_STONE
 	_prism(low, _g - 0.8, _g + 4.3, Color("#b7b5ac"), FK_SLATE.lightened(0.05))
+	_collide(low)
 	for i: int in [0, 5, 6]:
 		var a := low[i]
 		var b := low[(i + 1) % low.size()]
@@ -713,14 +727,25 @@ func _build_sor_praski(site: Dictionary) -> void:
 	_fk_flat(tail, 14.0, FK_WHITE, 0.6)
 
 
+## The stretch u0 to u1 measured from a front's near corner, on a front `w` m wide whose u runs from the
+## other corner when `flip`.
+static func _fk_span(u0: float, u1: float, w: float, flip: bool) -> Vector2:
+	return Vector2(w - u1, w - u0) if flip else Vector2(u0, u1)
+
+
+## Centrum Praha's corner to the crossing, its south corner, and how far from the first the stone grid
+## starts: the corner before it is glass.
+const CP_CORNER := Vector2(769.3, -1962.2)
+const CP_SOUTH := Vector2(796.6, -1930.6)
+const CP_GRID_AT := 6.6
 ## Centrum Praha: the old Praga department store after its rebuild. A glass corner tower to the
 ## crossing, on ul. Targowa's side a pale stone grid of paired windows over two glass storeys with a
 ## loggia storey on top, on Kłopotowskiego the kept 1960s relief frame hung in dark glass, and a
 ## white attic block set back on the roof.
 func _build_centrum_praha(site: Dictionary) -> void:
 	_fk_begin(site)
-	var c := Vector2(769.3, -1962.2)
-	var south := Vector2(796.6, -1930.6)
+	var c := CP_CORNER
+	var south := CP_SOUTH
 	var north := Vector2(803.6, -1988.1)
 	var far := Vector2(829.2, -1957.0)
 	var ring := PackedVector2Array([c, north, far, south])
@@ -732,10 +757,9 @@ func _build_centrum_praha(site: Dictionary) -> void:
 	kit_night("office_rows", 24.4)
 	# Kłopotowskiego: dark glass with the relief frame proud of it
 	var w := kit_front_out(c, north, _out(ring, c, north))
-	var flip := _o.distance_to(c) > 1.0   # u runs from the far end: mirror the layout
-	var span := func(u0: float, u1: float) -> Vector2: return Vector2(w - u1, w - u0) if flip else Vector2(u0, u1)
+	var flip := _o.distance_to(c) > 1.0
 	kit_curtain(0.2, w - 0.2, _g + 0.3, _g + 24.2, 2.2, 3.45, glass, dark, frame)
-	var s: Vector2 = span.call(9.0, 37.0)
+	var s: Vector2 = _fk_span(9.0, 37.0, w, flip)
 	var stone := Color("#cdc8bb")
 	_kbox(s.x, s.y, 0.0, 0.5, _g + 3.6, _g + 17.8, stone.darkened(0.35))
 	_kbox(s.x, s.y, 0.0, 1.6, _g + 3.6, _g + 5.6, stone)
@@ -752,13 +776,13 @@ func _build_centrum_praha(site: Dictionary) -> void:
 			var u := lerpf(u0, u1, (r + 0.5) / 4.0)
 			_kbox(u - 0.28, u + 0.28, 0.5, 1.15, _g + 6.4, _g + 13.7, stone.lightened(0.06))
 	for k in 5:
-		var t: Vector2 = span.call(11.0 + 5.4 * k, 11.3 + 5.4 * k)
+		var t: Vector2 = _fk_span(11.0 + 5.4 * k, 11.3 + 5.4 * k, w, flip)
 		_kbox(t.x, t.y, 0.0, 0.5, _g + 17.8, _g + 24.0, FK_WHITE)
 	# ul. Kłopotowskiego's crossing side: the glass corner, then the stone grid
 	w = kit_front_out(south, c, _out(ring, south, c))
 	flip = _o.distance_to(c) > 1.0
 	kit_curtain(0.2, w - 0.2, _g + 3.5, _g + 24.2, 2.3, 3.45, glass, dark, frame)
-	s = span.call(6.6, w)
+	s = _fk_span(CP_GRID_AT, w, w, flip)
 	var cream := FK_STONE
 	_kbox(s.x, s.y, 0.0, 0.9, _g + 7.6, _g + 8.6, cream)
 	var bays := 6

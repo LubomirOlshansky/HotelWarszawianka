@@ -21,6 +21,7 @@ One node (the rope's mesh) an activity adds and calls `step(dt, hook, hook veloc
 | Churn | seconds of swinging: 0 at the yellow line, 1 a second at the red one, at most 2; dragging along the ground counts 1. Not counted: the first 4 s after moving off, braking the helicopter does by itself for a tower (and 3 s after), the lowering. Under 12 is a careful flight. |
 | Lowering | with the helicopter over the mission's own ring under 5 m/s, the ROPE pays out until the load stands in the ring's middle (up to 12 m/s, easing off over the ground, to 70 m). The helicopter keeps its height: F's build 21 complaint was "it keeps wanting to land", and this cannot do it. Flying off winds the rope in at 24 m/s. ▼ works as before. |
 | Set-down | the load stands inside the ring on the ring's own surface (`stands_on`), so a roof inside the ring is not a delivery. |
+| The pickup's word | within 40 m of the load the status line's title says the one thing still missing, first of: RELEASE TO HOVER (letting go now glides it over the ring), CENTRE, LOWER or HIGHER, and HOLD while the hook's own rule is met (`missing`, `coach`). The hook's limits did not change. The cow, the tow and the footballer use it. |
 | Stars | finish (always) + careful + quick, "★★☆" on the result card. |
 
 After the hook the helicopter goes up to its cruise height by itself, so nobody drags the load along the
@@ -37,7 +38,8 @@ has the first one: Sylwia of KROWA 2.0, an inspector, milk, cream and butter, a 
    2026-12-23): a friend's side mission, not a story chapter, in the HELIKOPTER group of QUESTS (`HELI_LINES`),
    between ZLECENIA and WYŚCIGI, where every mission flown with a load stands. The group comes with the first one open.
 2. **The ask.** Everything for his video "Krowa na dachu" is set up on a roof except the star: Mućka is on the
-   Poniatówka beach. She has the day off. Two pixel scenes tell it (`play_scenes`: `cow_roof`, `cow_beach`; a tap skips them).
+   Poniatówka beach. She has the day off, and a boar with paper horns taped on
+   stands in for her. Two pixel scenes tell it (`play_scenes`: `cow_roof`, `cow_beach`; a tap skips them).
 3. **Pickup.** The helicopter takes off, the ring is on the open sand (1204, -322), Mućka lies on a towel with
    sunglasses. The tow's own hook rule: low and slow over her for 0.8 s.
 4. **The flight**, 2.8 km over the river and the centre, about 2 minutes. She hangs in a padded harness, legs
@@ -46,7 +48,8 @@ has the first one: Sylwia of KROWA 2.0, an inspector, milk, cream and butter, a 
 5. **Set-down** on the roof of Chałubińskiego 8 (-1358, 857), 140 m up: flat and bare for 28 m across, nothing taller
    within 125 m, the Palace behind it. The helicopter's own auto-lift takes it over the roof with the load. The crew
    (`clip_crew.gd`: Pyza, Vika with the camera, the set) waves; the view comes in; for 2.5 s
-   they film, the finished video plays (`cow_clip`), then the card.
+   they film, the finished video plays (`cow_clip`: she steals it, the comments ask who the guy beside her is, the boar
+   has taken her towel), then the card.
 6. **Result.** Chilled 320 zł, dizzy 270, wild 220, +60 under 140 s, 30 respect. Three stars = gold.
    Nothing new is saved (the later hard version can add it).
 

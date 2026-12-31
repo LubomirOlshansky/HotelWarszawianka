@@ -2,7 +2,7 @@
 """Karowa's two roads at Wiadukt Markiewicza at their real width (F, 2026-12-22: "make the bridge more exact").
 
     python3 -I tools/karowa_road.py [MAP_DIR]            applies the pass to MAP_DIR/centrum.json (stamp-guarded)
-    python3 -I tools/karowa_road.py --check [MAP_DIR]    verify step `karowaroad`
+    python3 -I tools/karowa_road.py --check [MAP_DIR]    verify step `karowaroad` (with karowa_heights.py's)
 
 Why. OpenStreetMap gives these ways no width, so the bake drew the loop and the viaduct 5.5 m wide and
 the lower road 7 m. The survey (Marecki) has an 11.20 m roadway between two pavements on the viaduct, and
@@ -764,7 +764,9 @@ def main(argv):
         print(setts_glsl(out))
         return 0
     if "--check" in argv:
-        bad = check(out)
+        sys.path.insert(0, HERE)
+        import karowa_heights  # the same street's heights, and that their corridors are wider than these roadways
+        bad = check(out) + karowa_heights.check(out)
         for b in bad:
             print("  " + b)
         print("karowa_road: " + ("OK" if not bad else "FAIL (%d)" % len(bad)))

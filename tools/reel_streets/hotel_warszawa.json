@@ -1,0 +1,14 @@
+{
+ "checked": "2026-12-24",
+ "source": "OpenStreetMap, 2026-12-24 (bus and tram route relations, one-way, weight and access tags)",
+ "streets": {
+  "Plac Powstańców Warszawy": {"bus": ["107"], "contraflow": ["bike", "scooter"], "note": "Line 107 uses only the east side of the square. The west side, in front of the hotel, is one-way towards Moniuszki (south) and has no line."},
+  "Świętokrzyska": {"bus": ["178"], "night": ["N14", "N16", "N44", "N64"]},
+  "Mazowiecka": {"bus": [], "note": "two-way between the square and Kredytowa (the map's OpenStreetMap tags, 2026-12-26); its bus lines were not looked up, so none drives here"},
+  "Jasna": {"bus": []},
+  "Szkolna": {"bus": [], "contraflow": ["bike", "scooter"]},
+  "Stanisława Moniuszki": {"bus": [], "contraflow": ["bike", "scooter"]},
+  "Warecka": {"bus": []},
+  "Plac Jana Henryka Dąbrowskiego": {"bus": []}
+ }
+}

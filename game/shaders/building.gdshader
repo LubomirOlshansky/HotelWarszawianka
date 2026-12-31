@@ -11,7 +11,7 @@ render_mode cull_disabled;
 // shop fronts on the ground floor, a cornice, and curtain walls on glass towers.
 // It also opens a dithered hole wherever a building stands between camera and car,
 // and (v0.8, reworked in loop 1) turns everything on the camera's side of the car that
-// covers the car's surroundings on screen into a thin dithered ghost (ghost.gdshaderinc).
+// covers the car's surroundings on screen away: a clean hole with a dithered rim (ghost.gdshaderinc).
 //
 // v0.8 landmarks (landmarks.gd) carry a material code in UV2.x (2 and up; ordinary
 // buildings keep their 0..1 style seed there): the Palace of Culture's stone with tall
@@ -44,9 +44,10 @@ global uniform int glass_mode;
 #endif
 uniform float clouds = 0.18;
 uniform float fade_radius = 7.5;
-// The share of the ghost's pixels that stay in its core (a thin ghost keeps the tower's
-// shape; the rim is a soft dither out to the whole wall).
-uniform float ghost_keep = 0.19;
+// The share of the ghost's pixels that stay in its core: none (F, 2026-12-27). It was 0.19 to keep
+// the tower's shape, but 3 pixels of each 4 x 4 read as stripes and dots over the street; the rim is
+// a soft dither out to the whole wall. check_camera.gd holds every copy at 0.
+uniform float ghost_keep = 0.0;
 // --ghost-debug (main.gd): 1 paints the ghost magenta and the other buildings green,
 // 2 cuts the ghost fully.
 uniform int ghost_debug = 0;
@@ -57,7 +58,7 @@ uniform float windows = 1.0;
 // Lived-in windows (F, 2026-12-22: "stop looking default, look like a real city"): 1 draws the room
 // behind every window of the ordinary houses, offices and towers (lived_in_room, office_room), 0 the flat lit pane
 // (tiers.gd `lived_in`). It changes no window's state, only what is painted in it.
-uniform float lived_in = 0.0;
+const float lived_in = 0.0;
 // House types 2b: balcony and window clutter on the ordinary houses (tiers.gd house_clutter; Low 0).
 uniform float clutter = 1.0;
 // Night build plan B3 / C3: a faint lift of the night sky on walls above the street lamps' wash, so
@@ -75,6 +76,10 @@ uniform int flood_mode = 0;
 uniform vec3 flood_a : source_color = vec3(1.0, 0.7, 0.3);
 uniform vec3 flood_b : source_color = vec3(1.0, 0.7, 0.3);
 uniform float flood_cycle = 0.0;
+// How strong a coloured gel is beside the gold lamps (their luminance), and the colour's share on
+// stone the lamps barely reach. Both together stay under full strength at the brightest pool.
+const float EVENT_GAIN = 1.6;
+const float EVENT_FLOOR = 0.1;
 varying vec3 world_pos;
 varying vec2 style;
 // UV2.x unblended (2026-12-08, the castle's street-level shot): it is the same on a triangle's three
@@ -127,7 +132,7 @@ void vertex() {
 	float lens = 1.0 - PROJECTION_MATRIX[3].w;
 	view.z += bias * (1.0 - lens);
 	POSITION = PROJECTION_MATRIX * view;
-	POSITION.z *= 1.0 + 0.18 * bias * lens;
+	POSITION.z *= 1.0 + min(0.18 * bias, 0.14 * (1.0 - exp(-5.0 * bias)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;  // ground.gdshader LENS_LIFT
 }
 
 // Stable floor and run ranks. Taking the lower threshold gives the union
@@ -1248,7 +1253,7 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 	if (s == S_SAIL) {
 		// Złota 44 (3D Tiles rebuild 2026-11-28): two skins in one code, picked by the wall colour
 		// (like S_TILE): blue - red > 0.10 = the straight back block (mid sky-reflecting blue-grey
-		// glass with irregular vertical white aluminium strips 2-8 floors tall covering ~55 % on a
+		// glass with irregular vertical white aluminium strips 2-8 floors tall covering ~45 % on a
 		// 1.5 m module); neutral pale silver = the curved sail (crisp continuous horizontal white
 		// bands ~52 % of every 3.55 m floor over mid grey-blue sky-reflecting glass). At night the
 		// sail's bands glow densely along u measured from the SE tip edge: pale pink-white (0-8 %),
@@ -1264,11 +1269,11 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 		float mull = step(fract(u / 1.5), 0.055);
 		float bridge = step(0.92, hash12(vec2(floor(u / 4.5) + 11.0, level)));
 		float h_white = max(band, max(mull, bridge));
-		vec3 sail_base_glass = srgb_to_linear(vec3(0.48, 0.56, 0.64)) * mix(0.32, 1.0, daylight);
-		vec3 glass_sail = mix(sail_base_glass, sky * mix(0.4, 1.0, daylight), 0.36 + refl * 0.65);
+		vec3 sail_base_glass = srgb_to_linear(vec3(0.30, 0.37, 0.44)) * mix(0.32, 1.0, daylight);
+		vec3 glass_sail = mix(sail_base_glass, sky * mix(0.4, 1.0, daylight), 0.22 + refl * 0.65);
 		vec3 cass_h = sail_white * (0.95 + 0.06 * hash12(vec2(floor(u / 3.0), level)));
 		vec3 albedo_sail = mix(glass_sail, cass_h, h_white);
-		// Back block: irregular vertical white strips (~55 % white, 2-8 floors) on mid blue-grey glass.
+		// Back block: irregular vertical white strips (~45 % white, 2-8 floors) on mid blue-grey glass.
 		float col_i = floor(u / 1.5);
 		float fx = fract(u / 1.5);
 		float len_f = floor(5.0 + 7.0 * hash12(vec2(col_i, 1.7)));
@@ -1276,7 +1281,7 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 		float v_idx = level + ph;
 		float seg = floor(v_idx / len_f);
 		float seg_pos = mod(v_idx, len_f) / len_f;
-		float strip_on = step(seg_pos, 0.48 + 0.42 * hash12(vec2(col_i, seg + 3.1))) * step(hash12(vec2(col_i, seg + 9.7)), 0.90);
+		float strip_on = step(seg_pos, 0.34 + 0.34 * hash12(vec2(col_i, seg + 3.1))) * step(hash12(vec2(col_i, seg + 9.7)), 0.90);
 		float in_strip = strip_on * step(0.06, fx) * step(fx, 0.94);
 		float glass_grid = max(step(fx, 0.07), step(fy, 0.08));
 		vec3 glass_back = mix(mix(c, sky * mix(0.45, 1.0, daylight), 0.28), silver * 0.92, glass_grid * 0.35);
@@ -1338,9 +1343,11 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 		float mirror_refl = refl_height * 0.11 + 0.05 * refl_noise;
 		c = mix(col * mix(0.35, 1.0, daylight), mirror_sky, mirror_refl);
 		frame = any(bvec2(fract(h / fh) < 0.07, fract(u / 2.4) < 0.04));
-		frame_col = mix(c * 1.5, mix(silver, white, 0.3) * 0.92, tint);
+		// The slab edges of dark glass are pale metal too, half drowned in the glass: at 1.5 times the
+		// pane alone a 150 m wall read as one flat sheet from the air (Rondo Daszyńskiego, 2026-12-24).
+		frame_col = mix(mix(c * 1.5, silver * 0.62, 0.45), mix(silver, white, 0.3) * 0.92, tint);
 		c = mix(c, mirror_sky, 0.16 * mix(0.5, 1.0, tint));
-		c *= 0.9 + 0.2 * value_noise(vec2(u * 0.11, h * 0.025));
+		c *= 0.82 + 0.36 * value_noise(vec2(u * 0.11, h * 0.025));
 	} else if (s == S_TILE) {
 		// White tiled panels, floodlit at night. The wall colour picks the face:
 		// warm (red over blue: the HUB's hotel, the Rondo photos' first Novotel, 2026-10-31): a
@@ -1620,9 +1627,15 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 		// blue at the same luminance so even the unreflected pane reads blue-grey.
 		float blue_shift = charcoal_bands * max(1.03 * c.g - c.b, 0.0) / (LUMA.g + 1.03 * LUMA.b);
 		c += blue_shift * vec3(0.0, -LUMA.b, LUMA.g);
-		c *= 1.0 + mix(0.015, 0.03, detail) * pane_detail * variation;
 		// Leave headroom for the added reflection while keeping navy panes in their value band.
 		c *= mix(1.0, min(1.0, GLASS_NAVY_BASE_Y / max(dot(c, LUMA), 0.001)), navy);
+		// Panes differ a little, and here and there a pair on one floor has its blinds down (paler and
+		// greyer) or stands open and dark. After the navy cap, which would flatten them again.
+		c *= 1.0 + mix(0.03, 0.07, detail) * pane_detail * variation;
+		float blinds = hash12(floor(vec2(pane_x * 0.5, floor_y)) + seed * 1.7);
+		float pair_seen = detail * smoothstep(1.5, 3.0, 2.0 * module.x / max(pixel.x, 0.001));
+		c = mix(c, vec3(dot(c, LUMA)) * 1.35, 0.7 * pair_seen * step(0.86, blinds));
+		c *= 1.0 - 0.16 * pair_seen * step(blinds, 0.16);
 		vec3 reflection = glass_reflection(profile, wn, eye, h, detail);
 		// A smooth shoulder caps both the reflection and the finished pane against pre-A2
 		// luminance. Keep the sky and silhouette changes visible as they approach the cap.
@@ -1836,39 +1849,23 @@ vec3 glass_wall(vec3 col, float u, float h, float top, vec4 module, vec2 bars,
 	return mix(c, c * 0.6 + srgb_to_linear(vec3(0.75, 0.77, 0.8)) * 0.25 * daylight, float(frame));
 }
 
-// Stadion Narodowy's skin: panels of mesh in staggered rows (3.2 x 1.6 m, each row shifted
-// by half a panel), thin dark joints between them. Each panel is red or light silver, silver
-// more often the higher it is (the Mac photo check, 2026-11-01: about 17 % at the foot, half
-// at 60 % of the height, 88 % at the top, never all of one colour), so the flag's colours
-// blend up the basket. `top` is the skin's top over the street.
-vec3 weave(float u, float h, float top, out vec3 glow) {
-	glow = vec3(0.0);
-	float pw = 3.2;
-	float ph = 1.6;
-	float row = floor(h / ph);
-	float x = u / pw + 0.5 * mod(row, 2.0);
-	float col_i = floor(x);
-	float fx = fract(x);
-	float fy = fract(h / ph);
-	vec3 red = srgb_to_linear(vec3(0.78, 0.12, 0.16));
-	vec3 silver = srgb_to_linear(vec3(0.81, 0.82, 0.816));
-	vec3 gap = srgb_to_linear(vec3(0.16, 0.15, 0.17));
-	float f = clamp(((row + 0.5) * ph / max(top, 1.0) - 0.15) / 0.85, 0.0, 1.0);
-	float p_silver = mix(0.17, 0.88, f);
-	// F's night photos (2026-11-21): the colours run in blocks of two panels side by side.
-	float n = hash12(vec2(floor(col_i * 0.5), row) + 0.37);
-	vec3 c = n < p_silver ? silver : red;
-	// The mesh catches the light unevenly: panel by panel, and darker at its lower edge.
-	c *= (0.88 + 0.16 * hash12(vec2(col_i, row) + 5.11)) * (0.9 + 0.1 * fy);
-	if (any(bvec2(fx < 0.04, fy < 0.07))) {
-		c = gap;
-	}
-	if (lights_on > 0.001) {
-		// Lit from inside at night: the red panels glow, the silver ones catch the light.
-		// F's night photos (2026-11-21): the white panels glow a cool bright white, the red ones a deep red.
-		glow = (c == gap ? vec3(0.0) : (c.r > c.g * 2.0 ? c * 1.7 : c * vec3(1.2, 1.3, 1.45))) * 0.8;
-	}
-	return c;
+// Stadion Narodowy. Work in panels, stagger alternate courses and wrap at 72 bays.
+// Count a silver panel each time the accumulator wraps. On courses 4–8 the
+// stride is 51–95 of 144, so every three panels contain both colours, even
+// across the last mast. The outer rows have a much stronger colour bias.
+vec3 weave(vec2 encoded, out vec3 glow) {
+	vec2 uv = encoded * vec2(0.3125, 0.625);
+	float row = min(floor(uv.y), 9.0);
+	float x = uv.x + fract(row * 0.5);
+	float panel = mod(floor(x), 144.0);
+	float stride = 11.0 * row + 18.0 - 15.0 * step(row, 2.0) + 22.0 * step(8.0, row);
+	float silver = step(144.0 - stride, mod(panel * stride + row * 37.0, 144.0));
+	float joint = mix(0.84, 1.0, step(0.023, fract(x)) * step(0.045, fract(uv.y)));
+	// Four levels of transmitted light, independent of the colour sequence.
+	float seed = panel + row * 17.0;
+	float level = floor(4.0 * fract(seed * seed * 0.01373));
+	glow = mix(vec3(0.58, 0.040, 0.034), vec3(0.64, 0.70, 0.74), silver) * ((0.55 + 0.15 * level) * joint);
+	return mix(vec3(0.52, 0.015, 0.024), vec3(0.65, 0.63, 0.57), silver) * joint;
 }
 
 // Glass roofs: param 0, a lattice of diamonds in plan over the glass, the sky in it by day, the
@@ -2028,6 +2025,11 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 			spread = mix(spread, 1.0, 0.60 * t);
 			float vertical = 0.23 + 0.35 * exp(-2.8 * t);
 			glow = col * vec3(0.90, 1.00, 1.09) * vertical * spread * mix(1.0, 0.64, narrow) * step(0.001, top);
+		} else if (param > 0.2 && param < 0.3) {
+			// M_STATUE_LIT (fraction 0.25): a statue in a white floodlight, its facets still told apart.
+			// The floods stand on the square and the bridge side; from the river she is nearly a silhouette.
+			float facing = 0.3 + 0.85 * max(dot(wn, vec3(-0.9, 0.35, -0.28)), 0.0);
+			glow = mix(col, vec3(dot(col, LUMA)) * vec3(1.0, 0.93, 0.78), 0.55) * facing * 2.0;
 		} else {
 			glow = col * vec3(1.0, 0.8, 0.56) * step(0.25, param) * 0.55;
 		}
@@ -2071,7 +2073,7 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 		}
 		return col;
 	} else if (mode == M_WEAVE) {
-		return wall ? weave(uv.x, uv.y, top, glow) : col;
+		return wall ? weave(uv, glow) : col;
 	} else if (mode == M_GLASS_ROOF) {
 		return glass_roof(col, wp.xz, uv, param, glow);
 	} else if (any(bvec2(mode == M_GLASS, mode == M_PAVILION))) {
@@ -2171,7 +2173,7 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 		float scratch = smoothstep(0.62, 0.9, value_noise(vec2(q.x * 0.35, q.y * 9.0)));
 		float wet = value_noise(wp.xz * 0.6 + 4.2);
 		vec3 sky = srgb_to_linear(sky_colour);
-		vec3 ice = mix(col * vec3(0.72, 0.84, 1.0), sky, 0.22 + 0.16 * wet) * 0.8;
+		vec3 ice = mix(col * vec3(0.93, 0.97, 1.0), sky, 0.08 + 0.10 * wet) * 0.88;  // white under the skates' dust, not a pond (2026-12-23)
 		ice = mix(ice, vec3(0.9, 0.94, 1.0), scratch * 0.5);
 		// at night the rink's floodlights throw slow coloured pools on it (F 12 Dec photo:
 		// violet, blue, green, pink)
@@ -2244,6 +2246,13 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 		if (lights_on > 0.001) {
 			// param 0.5: a floodlit painted wall (the Novotel car park's mural), lit well up the facade.
 			glow = col * vec3(1.0, 0.95, 0.9) * mix(0.18, 0.7, float(param > 0.25));
+			// Only the stadium textile (0.125) sees the dark blue sky in the
+			// drone view. The normal membrane light made it the brightest thing in the frame.
+			float canopy = 1.0 - step(0.01, abs(param - 0.125));
+			// The floodlit bowl shines up through the cloth: warm by the opening, sky blue at the masts.
+			float inner = exp(-max(distance(wp.xz, vec2(1482.0, -609.0)) - 55.0, 0.0) * 0.045);
+			glow = mix(glow, col * (vec3(0.014, 0.024, 0.044) + vec3(0.50, 0.48, 0.41) * inner), canopy);
+			col *= mix(vec3(1.0), vec3(0.11, 0.15, 0.24), canopy * lights_on);
 			// Świętokrzyski stays, from the deck (UV.y = -1) to the shaft (-2).
 			float t = clamp(-uv.y - 1.0, 0.0, 1.0);
 			float gain = 0.105 + 0.105 * (1.0 - smoothstep(0.0, 0.95, t))
@@ -2311,9 +2320,27 @@ vec3 palace_night(vec3 col, float h, float lamp) {
 // Preserve the code model's fallback and the calendar's event colours.
 vec3 floodlight(vec3 col, float h, float top, float lamp_a) {
 	float lamp = (lamp_a - 0.75) * 1024.0;
+	// The calendar's colour at this height: one gel, the two-colour split, or the drifting rainbow.
+	vec3 tint = flood_a;
+	if (flood_mode == 2) {
+		tint = mix(flood_a, flood_b, smoothstep(40.0, 52.0, h));
+	} else if (flood_mode == 3) {
+		vec2 d = world_pos.xz - floodlit.xy;
+		float across = dot(d, vec2(0.9403, -0.3404)) + dot(d, vec2(0.3404, 0.9403)) * 0.35;
+		float hue = fract(across / 150.0 + 0.5 + TIME * flood_cycle / 60.0);
+		tint = clamp(abs(fract(hue + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+		tint = mix(tint, vec3(1.0), 0.22);
+	}
 	// Allow for 8-bit vertex colour rounding at the ground and 188 m tags.
-	if (all(bvec3(flood_mode == 0, lamp_a > 0.74, lamp_a < 0.94))) {
-		return palace_night(col, h, lamp);
+	if (all(bvec2(lamp_a > 0.74, lamp_a < 0.94))) {
+		// An event night is the same lamps, pools and ribs through a coloured gel: the light's
+		// strength is the gold night's, so the colour never fills its channel and the stone keeps
+		// its shape (F, 2026-12-27: a flat green and red Palace). The gilt spire stays gold.
+		// No branch of its own: this shader's control flow is at the old Adrenos' link limit.
+		vec3 night = palace_night(col, h, lamp);
+		float strength = dot(night, vec3(0.3, 0.59, 0.11));
+		float keep_gold = max(step(float(flood_mode), 0.5), smoothstep(195.0, 204.0, h));
+		return mix(tint * (EVENT_FLOOR + strength * EVENT_GAIN), night, keep_gold);
 	}
 	vec3 gold = vec3(1.0, 0.82, 0.56);
 	float pool = smoothstep(0.0, 34.0, top - h);
@@ -2326,19 +2353,9 @@ vec3 floodlight(vec3 col, float h, float top, float lamp_a) {
 	}
 	// Event colours (F's photos): LED washes read as the light's own colour on the pale stone,
 	// so the sandstone's warmth is mostly taken out before tinting.
-	vec3 tint = flood_a;
-	if (flood_mode == 2) {
-		tint = mix(flood_a, flood_b, smoothstep(40.0, 52.0, h));
-	} else if (flood_mode == 3) {
-		vec2 d = world_pos.xz - floodlit.xy;
-		float across = dot(d, vec2(0.9403, -0.3404)) + dot(d, vec2(0.3404, 0.9403)) * 0.35;
-		float hue = fract(across / 150.0 + 0.5 + TIME * flood_cycle / 60.0);
-		tint = clamp(abs(fract(hue + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
-		tint = mix(tint, vec3(1.0), 0.22);
-	}
 	float l = dot(col, vec3(0.3, 0.59, 0.11));
 	vec3 stone = mix(col, vec3(l), 0.75);
-	return stone * tint * (shape * 1.25 + edge) * 2.4;
+	return stone * tint * (shape * 1.25 + edge);
 }
 
 // The roofs lane (docs/design/roofs.md, RF1): a thin line every `period` metres along x,
@@ -2496,9 +2513,11 @@ void fragment() {
 		bool cut;
 		col = landmark(mode, param, profile, col, UV, style.y, walls, world_pos,
 				pixel, wn, eye, reflection_emission, behind, glow, cut);
+#ifndef STREET_LENS_SOLID
 		if (cut) {
 			discard;
 		}
+#endif
 	} else if (!walls) {
 		// Roofs: their material (RF1, docs/design/roofs.md).
 		col = roof_surface(col, COLOR.rgb, normalize(world_n), style_x);
@@ -2547,11 +2566,15 @@ void fragment() {
 		// or spruce a dark frosted green. The dulling comes with the first snow (not its amount), so a
 		// thin cover never shows a summer colour. Teal copper roofs (blue near green) are not hedges.
 		float s_green = step(col.r * 1.3 + 0.02, col.g) * step(col.b * 1.3, col.g);
+		// The dressed city tree (M_LAMP "points", old_town.gd _zamkowy_choinka) keeps its spruce green under a
+		// dusting: its steep tiers count as "up", and the hedge rule turned the whole tree grey.
+		float s_tree = float(all(bvec2(mode == M_LAMP, abs(fract(style_x) - 0.9) < 0.03)));
 		float s_cold = smoothstep(0.0, 0.3, snow_cover) * (1.0 - float(mode == M_ICE));
 		float s_lum = dot(col, vec3(0.3, 0.59, 0.11));
 		col = mix(col, vec3(s_lum) * vec3(1.0, 0.95, 0.9) * 0.85, s_up * s_cold * 0.65 * step(col.g * 1.12, col.r));  // tile red
-		col = mix(col, vec3(s_lum) * vec3(0.86, 0.94, 0.84) * 0.72, s_green * s_cold * 0.8);
+		col = mix(col, vec3(s_lum) * vec3(0.86, 0.94, 0.84) * 0.72, s_green * s_cold * (0.8 - 0.7 * s_tree));
 		s_on *= 1.0 - 0.45 * s_green;  // a dusting on a hedge's top, not a white wall
+		s_on *= 1.0 - 0.75 * s_tree;
 		col = mix(col, vec3(0.80, 0.84, 0.90) * mix(0.9, 1.0, s_patch), s_on);
 	}
 	ALBEDO = col * cloud_shade(world_pos.xz, TIME, clouds, daylight, rain);
@@ -2588,6 +2611,7 @@ void fragment() {
 #endif
 
 	if (!IN_SHADOW_PASS) {
+#ifndef STREET_LENS
 		if (ghost_debug == 1) {
 			ALBEDO = vec3(0.0);
 			EMISSION = vec3(0.0, 0.6, 0.0);
@@ -2604,9 +2628,8 @@ void fragment() {
 			}
 		}
 		// Occlusion ghost (ghost.gdshaderinc): whatever stands on the camera's side of the
-		// car and covers its surroundings on screen keeps only a thin dither of its pixels
-		// (ghost_keep) in the core, more towards a soft rim, so the street shows through,
-		// a tower keeps its shape and nothing above the cut floats. Every fragment goes,
+		// car and covers its surroundings on screen keeps none of its pixels
+		// (ghost_keep) in the core and more towards a soft rim, so the street shows clean. Every fragment goes,
 		// near walls, far walls and roofs alike; looking into a cut building, its inner
 		// faces go too (a little past the car, where the building runs on beyond it).
 		// The tunnel cutaway (tunnel_cut.gdshaderinc): whatever of a building stands in the
@@ -2640,5 +2663,6 @@ void fragment() {
 			SPECULAR = 0.0;
 			EMISSION = srgb_to_linear(mix(INNER_NIGHT, INNER_DAY, daylight));
 		}
+#endif
 	}
 }

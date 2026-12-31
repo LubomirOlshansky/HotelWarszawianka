@@ -30,7 +30,6 @@ extends SceneTree
 const Boot := preload("res://scripts/boot.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Settings := preload("res://scripts/settings.gd")
-const ErrorTrap := preload("res://scripts/error_trap.gd")
 const STUB := "user://check_boot_stub.tscn"
 const SETTINGS := "user://check_boot_settings.cfg"
 const SESSION := "user://check_boot_session.log"
@@ -61,6 +60,8 @@ func _initialize() -> void:
 	_prompt(true)
 	_prompt(false)
 	await _run_with_flags()
+	await _bench_launch()
+	await _bench_launch("")
 	await _release_build()
 	Lang.set_code(lang_before)
 	_clean()
@@ -250,6 +251,32 @@ func _player_launch() -> void:
 	current_scene.free()
 
 
+func _bench_launch(mode := "behind") -> void:
+	_clean_session()
+	var boot := _boot(["--boot", "--view-bench=" + mode])
+	_expect(not boot._settings.persistent and not Boot.LaunchMark.on and Boot.trap.path == "" and not FileAccess.file_exists(SESSION),
+			"the view bench implies no-save before the title and debug log")
+	var game: Node = load("res://scripts/main.gd").new()
+	game.flags.m = game
+	game.flags.parse_with(boot.args)
+	_expect(game.flags.no_save == not boot._settings.persistent,
+			"--view-bench=%s must keep the same no-save policy when Boot hands off to Main" % mode)
+	game.free()
+	for i in 600:
+		if current_scene != boot:
+			break
+		await process_frame
+	_expect(current_scene != boot, "the bench title reached the game")
+	var title := Boot.take_title()
+	if title != null:
+		title.free()
+	var trap := Boot.take_trap()
+	if trap != null:
+		OS.remove_logger(trap)
+	if current_scene != null:
+		current_scene.free()
+
+
 func _run_with_flags() -> void:
 	_clean_session()
 	Lang.set_code(Lang.PL)
@@ -363,6 +390,17 @@ func _loading_bar() -> void:
 	t1.took = {"scripts": 3000}
 	t1._keep_plan()
 	_expect(int(st.load_bar["scripts"]) == 2000 and int(st.load_bar["files"]) == 2000, "the next launch's are kept half and half (%s)" % [st.load_bar])
+	# The first launch (no kept times) opens with the tip that says why it is slow; a later one doesn't.
+	for later: bool in [false, true]:
+		var t3 := Title.new()
+		var st3 := Settings.new()
+		st3.load_bar = {"scripts": 1000} if later else {}
+		t3.plan_settings = st3
+		t3.phase("scripts")  # as boot.gd does: before the title is in the tree
+		var slow: Variant = t3._bar_words.get("first")
+		_expect(slow is Dictionary and (t3.tips[0] == slow) != later and t3.tips.count(slow) == (0 if later else 1),
+				"the slow-start tip opens the first launch only (later %s: %s)" % [later, t3.tips[0]])
+		t3.free()
 	t1.phase("files")
 	var span_files: Array = Title.bar_shares(Title.load_plan(st.load_bar))["files"]
 	_expect(t1.phase_name == "files" and is_equal_approx(t1.progress, float(span_files[0])), "a phase starts the bar at its share")

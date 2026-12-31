@@ -892,10 +892,13 @@ func _begin() -> void:
 	set_target(Vector2(car_at.x, car_at.z), true, car_at + Vector3(-1.6, 0, 1.2).rotated(Vector3.UP, float(job["yaw"])), Sling.HOOK_R)
 	stage = Stage.FLY
 	_hook_t = 0.0
+	sling.uncoach()
 	_said_low = false
 	var v: Array = vehicle.call() if vehicle.is_valid() else [Vector3.ZERO, 0.0, false]
 	if not bool(v[2]) and take_off.is_valid():
 		take_off.call()
+	v = vehicle.call() if vehicle.is_valid() else v
+	_fly(0.0, v[0], bool(v[2]))
 	# Onboarding pass 19 Dec: LECĘ! has just put the player in the air (above), so the old "Do
 	# śmigłowca!" told a player already flying, often for the first time, to go and find it. A player
 	# who lands again gets that from the status line (`_fly`).
@@ -915,6 +918,7 @@ func _fly(dt: float, at: Vector3, flying: bool) -> void:
 		hint = "Do śmigłowca! (przycisk pojazdu)"
 		hint_en = "Take the helicopter (the vehicle button)"
 		_hook_t = 0.0
+		sling.uncoach()
 	elif Sling.can_hook(flat, above, heli.speed()):
 		_hook_t += dt
 		if _hook_t >= Sling.HOOK_HOLD:
@@ -925,7 +929,12 @@ func _fly(dt: float, at: Vector3, flying: bool) -> void:
 		if flat < 40.0 and not _said_low:
 			_said_low = true
 			_say("hello")
-	status("%s %s · 0%%" % [NAME, MODEL], "", "%d m" % roundi(flat), [hint, hint_en], _hook_t / Sling.HOOK_HOLD, PICK_COLOUR)
+	var cue := []
+	if flying:
+		sling.coach(dt, at, heli.vel, car_at + Vector3(0, SIZE.y, 0))
+		cue = sling.cue_words(dialogue)
+	flight_status(QuestBook.words("flight_tesla"), "", "%d m" % roundi(flat), [hint, hint_en] if cue.is_empty() else cue,
+			_hook_t / Sling.HOOK_HOLD, PICK_COLOUR)
 
 
 func _hook() -> void:
@@ -960,6 +969,7 @@ func _hook() -> void:
 	_beacon.waving = false
 	_beacon.recolour(COLOUR)
 	set_target(Vector2(bay.x, bay.z), false, bay, DROP_R)
+	flight_status(QuestBook.words("flight_tow"), "0:00", "%d m" % roundi(_flat_to(bay)), _charger_words(c))
 	_say("elektrownia" if c["id"] == "elektrownia" and not bool(job["stranger"]) else "hook", true)
 	Access.buzz(30, 0.4)
 	_log("hooked (%s) -> %s" % ["a stranger's car" if job["stranger"] else "Bartek's car", c["id"]])
@@ -1020,8 +1030,8 @@ func _roof_hint(dt: float) -> void:
 
 func _carry_status() -> void:
 	var c: Dictionary = chargers[target]
-	var car_at: Vector3 = job["at"]
-	var flat := Vector2(car_at.x, car_at.z).distance_to(Vector2(c["at"].x, c["at"].z))
+	var bay: Vector3 = c["at"]
+	var flat := _flat_to(bay)
 	if sling.stands_on(c["at"], DROP_R):
 		_drop_t += TICK
 		if _drop_t >= DROP_HOLD:
@@ -1030,12 +1040,16 @@ func _carry_status() -> void:
 	else:
 		_drop_t = 0.0
 	var dist := "%d m" % roundi(flat) if flat < 1000.0 else "%.1f km" % (flat / 1000.0)
-	var hint := "Ładowarka przy: %s" % c["place"]
-	var hint_en := "Charger by %s" % c["place"]
+	var hint := _charger_words(c)
 	if flat < 60.0:
-		hint = "Zostań nad kręgiem, %s zjeżdża na dół" % NAME
-		hint_en = "Stay over the ring, the %s goes down by itself" % NAME
-	status("%s %s · 0%%" % [NAME, MODEL], "%d:%02d" % [int(sling.secs) / 60, int(sling.secs) % 60], dist, [hint, hint_en],
+		hint = QuestBook.words("flight_tow_hold" if sling.lowering else "flight_tow_ring")
+	if sling.needs_reposition(bay, DROP_R):
+		hint = QuestBook.words("flight_clear_load")
+	elif sling.too_high(Sling.anchor_of(heli), bay):
+		hint = QuestBook.words("flight_tow_lower")
+	elif heli.blocked:
+		hint = QuestBook.words("flight_climb")
+	flight_status(QuestBook.words("flight_tow"), "%d:%02d" % [int(sling.secs) / 60, int(sling.secs) % 60], dist, hint,
 			_drop_t / DROP_HOLD)
 	# Bartek talks; a wild swing gets its own line.
 	_swing_t -= TICK
@@ -1047,6 +1061,15 @@ func _carry_status() -> void:
 	if _talk_t <= 0.0:
 		_talk_t = _rng.randf_range(TALK_GAP.x, TALK_GAP.y)
 		_say("carry")
+
+
+func _flat_to(to: Vector3) -> float:
+	var at: Vector3 = heli.global_position
+	return Vector2(at.x - to.x, at.z - to.z).length()
+
+
+func _charger_words(charger: Dictionary) -> Array:
+	return QuestBook.fmt("flight_charger", [str(charger["place"])])
 
 
 ## On the bay: the car eases onto its middle, plugged in; the pay and the card.
@@ -1122,6 +1145,8 @@ func _card_pressed(index: int) -> void:
 	if stage == Stage.RESULT and nid != "":
 		job["next"] = ""
 		hand_off(nid, index == 0)
+	elif stage == Stage.RESULT:
+		flight_status(QuestBook.words("flight_tesla"), "", "", QuestBook.words("flight_tow_done"))
 
 
 ## A handoff nobody answered is PÓŹNIEJ (a chapter never starts by itself), anything else its OK.
@@ -1134,12 +1159,16 @@ func _can_abort() -> bool:
 	return stage == Stage.FLY or stage == Stage.CARRY
 
 
-## ✕: the car is set down where it is (on the ground under it), no pay; Bartek sighs.
+## ✕ clears the tow and its rig without paying. Tell the pilot how to find another tow.
 func drop(by_player: bool) -> void:
 	if stage == Stage.CARRY:
 		_say("drop", true)
+	var stranger := bool(job.get("stranger", false))
 	_log("given up")
 	super.drop(by_player)
+	if by_player:
+		var words := QuestBook.words("flight_tow_other" if stranger else "flight_tow_retry")
+		hud.toast(words[0], words[1], MessagesScript.QUEST_LINE)
 
 
 ## Back to idle (the kit's `_end` has taken down the status line, the card and the ring): after

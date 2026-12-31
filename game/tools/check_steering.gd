@@ -88,6 +88,20 @@ func _initialize() -> void:
 			only = a.trim_prefix("--only=")
 		elif a.begins_with("--collide="):
 			extra_preset = CollideRules.parse(a.trim_prefix("--collide="))
+	var car := Car.new()
+	for scheme: int in [Controls.POINT, Controls.FIXED]:
+		var controls := Controls.new()
+		controls.scheme = scheme
+		for yaw: float in [0.0, 45.0, 150.0]:
+			controls.drive(car, Vector2.UP, true, {}, false, false, yaw, 0.016)
+			if not car.target_dir.is_equal_approx(Vector3.FORWARD):
+				_problems += 1
+				push_error("held aim turned with the camera")
+		controls.drive(car, Vector2.RIGHT, true, {}, false, false, 90.0, 0.016)
+		if not car.target_dir.is_equal_approx(Controls.screen_to_world(Vector2.RIGHT, 90.0)):
+			_problems += 1
+			push_error("deliberate re-aim missed the displayed yaw")
+	car.free()
 	_plan()
 	print("check_steering: %s, %d runs" % ["BEFORE loop 2a (legacy car, mapping and camera)" if legacy
 			else "loop 2a car and controls, loop 2a camera (before the camera loop)" if camera_2a
@@ -466,7 +480,7 @@ func _camera_step(pos: Vector3, vel: Vector3, heading: float, speed: float, dt: 
 		_fc.stop_turning()
 		_cam["yaw"] = lerpf(_cam["yaw"], _cam["yaw_target"], 1.0 - exp(-8.0 * dt))
 	var basis := Basis.from_euler(Vector3(deg_to_rad(PITCH), deg_to_rad(_cam["yaw"]), 0.0))
-	var base: float = _cam["base"]
+	var base: float = _fc.start_from(_cam["base"], false, false)
 	_cam["size"] = _fc.zoom_step(_cam["size"], base, _fc.speed_zoom(base, speed, _car.max_speed, false, dt), dt)
 	var forward := Vector3(-basis.z.x, 0.0, -basis.z.z).normalized() if _cam["follow"] and _ctl.scheme == Controls.CLASSIC \
 			else Vector3.ZERO

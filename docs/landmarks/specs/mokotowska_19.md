@@ -31,7 +31,7 @@ Photos of September 2026. Graffiti, flags and real shop names are left out.
 
 ## 4. Roof
 
-Dark flat roof over the glass storey with a wide thin edge.
+Pale sheet slopes over the glass storey up to a kerb, a sunken dark deck with two big fan units, ducts and a stair head (3D view, 2026-12-24).
 
 ## 5. Colour and material
 

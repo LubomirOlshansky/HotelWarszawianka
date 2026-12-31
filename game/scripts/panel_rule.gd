@@ -41,8 +41,6 @@ const LIFT := 0.04
 const BOUNDS_TOLERANCE := 0.05
 const UNIT_BOX := AABB(Vector3(0.0, 0.0, -0.5), Vector3.ONE)
 
-## The panels' box: 10 triangles (four sides and the top), one panel piece a unit of it.
-const BOX_TRIANGLES := 10
 
 ## The rows texture: texels a row and rows at most (64 x 8 RGBA floats, 8 KB).
 const ROW_TEXELS := 8

@@ -66,7 +66,6 @@ var _state := "race"
 var props: Array[Node3D] = []
 var _pulse := 0.0
 var _lift := 0.0
-var _bounce := 0.0
 var _base_fov := FOV
 var _target := Vector3.ZERO
 var _mode := ""

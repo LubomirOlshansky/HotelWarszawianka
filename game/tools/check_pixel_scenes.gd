@@ -1,7 +1,7 @@
 extends SceneTree
 ## The pixel-art scenes of the quests (pixel_scene.gd, activity.gd `play_scenes`):
 ##  1. what is stored: every scene of data/pixel_scenes.json has its pictures, they all unpack inside the
-##     frame, its words are in both languages and fit one line on the narrowest phone, and it is small;
+##     frame, its words (and the cards of `notes`) are in both languages and fit one line on the narrowest phone, and it is small;
 ##  2. playing: the game is paused, the city not drawn and the HUD away while a scene is up; the scenes
 ##     follow each other to the end, then `then` comes once and all three are back, the HUD as it was;
 ##  3. a tap: nothing in the first moment, then it ends them all; what goes up is never swallowed,
@@ -88,6 +88,13 @@ func _stored(id: String, row: Dictionary) -> void:
 			_ok(l.size() >= 2 and str(l[0]) != "" and str(l[1]) != "", "%s: no words for '%s'" % [id, tag])
 			for text: String in l.slice(0, 2):
 				_ok(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, CAPTION).x <= ROOM, "%s: '%s' is too long for a small phone" % [id, text])
+	for n: Array in row.get("notes", []):
+		_ok(0.0 <= float(n[0]) and float(n[0]) < float(n[1]) and float(n[1]) <= reel.frames.size() / reel.fps, "%s: the card '%s' has no time of its own in the scene" % [id, n[3]])
+		for tag: String in ([n[3]] if n[2] == "" else [n[3], "who_" + str(n[2])]):
+			var l: Array = talk.line(PixelScene.WORDS, tag, true)
+			_ok(l.size() >= 2 and str(l[0]) != "" and str(l[1]) != "", "%s: no words for '%s'" % [id, tag])
+			for text: String in l.slice(0, 2):
+				_ok(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, CAPTION).x <= ROOM, "%s: '%s' is too long for a small phone" % [id, text])
 	talk.free()
 
 
@@ -101,7 +108,10 @@ func _make() -> void:
 	_job = Activity.new()
 	_job.hud = _hud
 	_job.set("_scene_up", ctx.scene_up)
-	root.add_child(_job)
+	# In a viewport of its own that nobody sees, as main.gd's city is under a scene: an activity may live there.
+	var city := SubViewport.new()
+	root.add_child(city)
+	city.add_child(_job)
 	_job.set_process(false)
 
 
@@ -123,8 +133,9 @@ func _plays(ids: Array[String]) -> void:
 	var s := _show(ids)
 	_ok(not _hud.held, "a pedal held into a scene stays pressed: the HUD hears no finger go up under the pause")
 	_ok(s != null and paused and not _drawn and not _hud.visible, "a scene is up, but the game runs, the city is drawn or the HUD shows")
+	_ok(s != null and s.get_viewport() == _hud.get_viewport(), "the scene is drawn into the city's hidden viewport: a grey screen")
 	var seen: Array[String] = []
-	for i in 3000:
+	for i in ids.size() * 1200:  # a minute a scene: a stuck one still ends the check, more scenes don't
 		if _thens > 0:
 			break
 		if s.id not in seen:

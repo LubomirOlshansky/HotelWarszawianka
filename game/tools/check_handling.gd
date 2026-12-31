@@ -41,6 +41,8 @@ var _tcase := -1
 var _tprev := Vector3.ZERO
 var _tfirst := {}
 var _tend := {}
+const WALL_CASE := {"name": "fixed wall", "at": Vector3(0, 0.85, -8.0), "yaw": 90.0,
+	"kmh": 40.0, "heading": 0.0, "gas": 0.37, "dur": 1.5, "heavy": true}
 
 ## Step 6: name, the other car's place and yaw (deg, 0 facing north like ours), our speed (km/h)
 ## and heading (compass deg), the gas (share of top speed; 0 off), how long (s), and the hit's kind
@@ -154,20 +156,31 @@ func _physics_process(dt: float) -> bool:
 	return false
 
 
-## Step 6: the next traffic case (every case with v1, then with mid); false when they are done.
+## Traffic cases with V1 and Mid, followed by the same fixed wall with Mid and Mid2.
 func _next_traffic() -> bool:
 	_tcase += 1
-	if _tcase >= TRAFFIC.size() * 2:
+	if _tcase >= TRAFFIC.size() * 2 + 2:
 		_judge_traffic()
+		if not _tfirst.has("mid/fixed wall") or _tfirst["mid/fixed wall"] != _tfirst.get("mid2/fixed wall") \
+				or _tend["mid/fixed wall"] != _tend["mid2/fixed wall"]:
+			_problems.append("the fixed wall changed between Mid and Mid2")
+		else:
+			print("  fixed wall: Mid and Mid2 match on first contact and at the end")
 		_finish()
 		return false
-	var tc: Dictionary = TRAFFIC[_tcase % TRAFFIC.size()]
+	var wall := _tcase >= TRAFFIC.size() * 2
+	var tc: Dictionary = WALL_CASE if wall else TRAFFIC[_tcase % TRAFFIC.size()]
 	if _world != null:
 		_world.free()
 	_world = Node3D.new()
 	root.add_child(_world)
-	var other := AnimatableBody3D.new()
-	other.sync_to_physics = false
+	var other: StaticBody3D
+	if wall:
+		other = StaticBody3D.new()
+	else:
+		var mover := AnimatableBody3D.new()
+		mover.sync_to_physics = false
+		other = mover
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(1.8, 1.5, 4.2)
@@ -180,6 +193,8 @@ func _next_traffic() -> bool:
 	_world.add_child(other)
 	_car = Car.new()
 	_car.collide = CollideRules.V1 if _tcase < TRAFFIC.size() else CollideRules.MID
+	if wall and _tcase % 2 == 1:
+		_car.collide = CollideRules.MID2
 	_world.add_child(_car)
 	var h := deg_to_rad(float(tc["heading"]))
 	_car.rotation.y = -h
@@ -192,7 +207,7 @@ func _next_traffic() -> bool:
 
 
 func _traffic_step(dt: float) -> bool:
-	var tc: Dictionary = TRAFFIC[_tcase % TRAFFIC.size()]
+	var tc: Dictionary = WALL_CASE if _tcase >= TRAFFIC.size() * 2 else TRAFFIC[_tcase % TRAFFIC.size()]
 	var key := "%s/%s" % [_car.collide, tc["name"]]
 	_frames += 1
 	if _car.get_slide_collision_count() > 0 and not _tfirst.has(key):
@@ -224,7 +239,8 @@ func _traffic_step(dt: float) -> bool:
 	_car.braking = false
 	if _frames * dt < float(tc["dur"]):
 		return false
-	_tend[key] = {"z": _car.global_position.z, "ghost": not _car._ghosted.is_empty(), "speed": _car.vel.length()}
+	_tend[key] = {"z": _car.global_position.z, "ghost": not _car._ghosted.is_empty(), "speed": _car.vel.length(),
+		"pose": _car.global_transform, "velocity": _car.vel}
 	return not _next_traffic()
 
 
@@ -255,6 +271,43 @@ func _judge_traffic() -> void:
 			if absf(a - b) > 0.1:
 				_problems.append("the queue (%s) moved with mid: z %.2f, v1 %.2f" % [name, b, a])
 		print(line)
+
+
+## Realnie answers the thumb (F 2026-12-25, "the steering is heavy"): the slider pushed to its end in 80 ms
+## at 50 and 90 km/h with the gas held: after 0.3 s it has turned at least TURN_IN_SHARE of what the arcade
+## car has, and the yaw is at 90 % of its most within TURN_IN_S.
+const TURN_IN_SHARE := 0.7
+const TURN_IN_S := 0.27
+
+func _turn_in() -> void:
+	for kmh: float in [50.0, 90.0]:
+		var turned := {}
+		var late := 0.0
+		for realnie: bool in [false, true]:
+			var c := Car.new()
+			c.set_character(Settings.CHARACTER_DEFAULT, realnie)
+			root.add_child(c)
+			c.set_physics_process(false)
+			c.vel = Vector3(0, 0, -kmh * KMH)
+			c.forward_speed = kmh * KMH
+			var ctl := Controls.new()
+			var rates := PackedFloat32Array()
+			for i in 60:
+				ctl.drive(c, Vector2(minf((i + 1) / 60.0 / 0.08, 1.0), 0.0), true, {}, true, false, 0.0, 1.0 / 60.0)
+				c._physics_process(1.0 / 60.0)
+				rates.append(absf(c.yaw_rate))
+				if i == 17:
+					turned[realnie] = absf(rad_to_deg(c.rotation.y))
+			var most: float = Array(rates).max()
+			for i in rates.size():
+				if rates[i] >= 0.9 * most:
+					late = (i + 1) / 60.0
+					break
+			root.remove_child(c)
+			c.free()
+		print("  turn-in at %.0f km/h: after 0.3 s Realnie has turned %.1f°, the arcade car %.1f°; 90 %% of the turn in %.0f ms" % [kmh, turned[true], turned[false], late * 1000.0])
+		if turned[true] < TURN_IN_SHARE * turned[false] or late > TURN_IN_S:
+			_problems.append("Realnie turns in late at %.0f km/h: %.1f° in 0.3 s (arcade %.1f°), 90 %% after %.0f ms" % [kmh, turned[true], turned[false], late * 1000.0])
 
 
 func _finish() -> bool:
@@ -316,6 +369,7 @@ func _finish() -> bool:
 		if rturns[i] <= rturns[i - 1] + 0.001:
 			_problems.append("Realnie: the slider step %d does not sharpen the steering (%s)" % [i, rturns])
 			break
+	_turn_in()
 	# The controls plan PR 2: BRAKE held from forward travel holds the car still REVERSE_PAUSE s
 	# before it backs up; a fresh press at a standstill reverses at once.
 	# The controls plan PR 2: the slider's curve: half travel gives about 35 % of the lock (31 %

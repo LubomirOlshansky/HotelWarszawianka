@@ -74,6 +74,14 @@ const DEFAULT := "red"
 ## The goal's id in wallet.gd `keep`, and whether its toast has been on the screen.
 const SAVING := "saving_for"
 const SAVING_TOLD := "saving_told"
+## Mirek's one free roof load, in wallet.gd `keep`: GIFT_WAITING once earned, GIFT_TAKEN after.
+const GIFT := "roof_gift"
+const GIFT_WAITING := "waiting"
+const GIFT_TAKEN := "taken"
+## His one invitation (mirek_call.gd), in `keep` too: INVITE_PENDING until it has its answer.
+const INVITE := "mirek_invite"
+const INVITE_PENDING := "pending"
+const INVITE_DONE := "done"
 ## Seconds the toast has to stand to count as read (under messages.gd `moving_time`'s least, 2.5 s).
 const TOLD_AFTER := 2.0
 ## id, name [pl, en], the body's colour and glow (car.gd HERO_PAINT is 1.4), the stripes' colour
@@ -131,7 +139,7 @@ var story_pending: Callable
 ## A friend's story call is owed (story_quests.gd `owes`): the goal's toast waits for it.
 var story_owed: Callable
 ## --garage=parts: the card opens on the parts tab (G13).
-var start_tab := "paint"
+var start_tab := GarageCard.HUB
 ## --garage-log: the card, the buys and the paints.
 var log_on := false
 ## Time spent in this script since the bench last read it (µs).
@@ -150,6 +158,8 @@ var _cool := false
 var _telling := 0.0
 var _t := 0.0
 var _open := false
+## Keep the cover up through the equipped cabin's actual draw, even on a fast exit.
+var cabin_pending := false
 
 
 # --- the rules (static: check_garage.gd) -----------------------------------------------------
@@ -254,36 +264,27 @@ func rule_now(id: String) -> String:
 ## the car, saved. Returns the rule that applied ("buy", "switch"), or why not.
 func choose(id: String) -> String:
 	var r := rule_now(id)
-	match r:
-		"buy":
-			var price := int(find(id)["price"])
-			var bought: bool = wallet.settle(func() -> bool:
-				if not wallet.spend(price):
-					return false
-				wallet.paints[id] = today()
-				_goal_bought(id)
-				_put_on(id)
-				return true
-			)
-			if not bought:
-				return "short"
-			shop_action.emit("paint", id, price)
-			print("garage: bought %s for %d zł -> %d zł left" % [id, price, wallet.zl])
-		"switch":
-			if id != DEFAULT and not wallet.paints.has(id):
-				wallet.paints[id] = today()  # the gold paint, opened by the eggs
-			_put_on(id)
-			shop_action.emit("paint", id, 0)
-			print("garage: switched to %s (owned, free)" % id)
-	return r
-
-
-func _put_on(id: String) -> void:
-	wallet.paint = id
-	wallet.save()
+	if r not in ["buy", "switch"]:
+		return r
+	var price := int(find(id)["price"]) if r == "buy" else 0
+	var refusal: String = wallet.commit_shop(price, func() -> void:
+		if id != DEFAULT and not wallet.paints.has(id):
+			wallet.paints[id] = today()
+		if r == "buy":
+			_goal_bought(id)
+		wallet.paint = id
+	)
+	if refusal != "":
+		return refusal
 	paint_car(id)
 	painted.emit(id)
 	_refresh(true)
+	shop_action.emit("paint", id, price)
+	if r == "buy":
+		print("garage: bought %s for %d zł -> %d zł left" % [id, price, wallet.zl])
+	else:
+		print("garage: switched to %s (owned, free)" % id)
+	return r
 
 
 ## The car wears paint `id` (car.gd `set_paint`: the body mesh made again once).
@@ -338,7 +339,8 @@ func shop_state() -> Dictionary:
 		if c.has("open") and bool(wallet.keep.get(Upgrades.OPEN_KEY + str(c["id"]), false)):
 			open.append(str(c["id"]))
 	return {"car": wallet.car, "cars": wallet.cars, "nitro": wallet.nitro, "tune": wallet.tune, "open": open, "respect": wallet.respect,
-			"roof": Upgrades.roof_worn(wallet.keep, wallet.tune)}
+			"roof": Upgrades.roof_worn(wallet.keep, wallet.tune), "gift": gift_waiting(),
+			Upgrades.BOAR: Upgrades.boar_worn(wallet.keep)}
 
 
 ## Something at Mirek's the wallet pays for now (KEBAB FM's ad, dialogue.gd `garage_ad`).
@@ -395,45 +397,117 @@ func item_rule_now(id: String) -> String:
 ## the car. Returns the rule that applied ("buy", "switch", "worn") or why not.
 func choose_item(id: String) -> String:
 	var r := item_rule_now(id)
-	var price := 0
-	if r == "buy":
-		price = Upgrades.price(id, wallet.tune)
-		var bought: bool = wallet.settle(func() -> bool:
-			if not wallet.spend(price):
-				return false
-			match Upgrades.kind(id):
+	if r == "gift":
+		return take_gift(id)
+	if r not in ["buy", "switch", "worn"]:
+		return r
+	var kind := Upgrades.kind(id)
+	var price := Upgrades.price(id, wallet.tune) if r == "buy" else 0
+	if kind == "dashboard":
+		if not wallet.try_keep_toggle(Upgrades.BOAR, r == "switch"):
+			return "failed"
+	else:
+		var refusal: String = wallet.commit_shop(price, func() -> void:
+			match kind:
 				"car":
-					wallet.cars[id] = today()
+					if r == "buy":
+						wallet.cars[id] = today()
 					wallet.car = id
 				"nitro":
 					wallet.nitro = true
-				"look", "gear", "roof":
+				"look", "gear":
 					wallet.tune[id] = 1
-					if Upgrades.kind(id) == "roof":
+				"roof":
+					if r == "buy":
+						wallet.tune[id] = 1
+					if r == "worn":
+						wallet.keep_unset(Upgrades.ROOF_ON)
+					else:
 						wallet.keep_progress(Upgrades.ROOF_ON, id)
 				"part":
 					wallet.tune[id] = Upgrades.level(wallet.tune, id) + 1
-			_goal_bought(id)
-			wallet.save()
-			return true
+			if r == "buy":
+				_goal_bought(id)
 		)
-		if not bought:
-			return "short"
+		if refusal != "":
+			return refusal
+	if r == "buy":
 		print("garage: bought %s for %d zł -> %d zł left" % [id, price, wallet.zl])
-	elif Upgrades.kind(id) == "roof" and r in ["switch", "worn"]:
-		# Never the car's branch: that would write the load as the car.
-		wallet.keep_set(Upgrades.ROOF_ON, id if r == "switch" else null)
+	elif kind == "roof":
 		print("garage: %s %s the roof" % [id, "on" if r == "switch" else "off"])
-	elif r == "switch":
-		wallet.car = id
+	elif kind == "car":
 		print("garage: switched to the %s (owned, free)" % id)
-		wallet.save()
-	else:
-		return r
 	apply_car()
 	upgraded.emit(id)
 	shop_action.emit({"buy": "upgrade", "worn": "take_off"}.get(r, "switch"), id, price)
 	return r
+
+
+# --- Mirek's gift: one roof load free --------------------------------------------------------------
+
+func gift_waiting() -> bool:
+	return wallet != null and str(wallet.keep.get(GIFT, "")) == GIFT_WAITING
+
+
+## The first mission is over: the gift waits and Mirek may call, once per save. A save with both starters
+## already gets neither; one whose player met or refused Mirek before `quiet`ly keeps the gift in MY CAR.
+func earn_gift(quiet := false) -> void:
+	if wallet == null or wallet.keep.has(INVITE) or wallet.keep.has(GIFT):
+		return
+	var both := Upgrades.STARTERS.all(func(id: String) -> bool: return Upgrades.has_look(wallet.tune, id))
+	if not both:
+		wallet.keep_progress(GIFT, GIFT_WAITING)
+	wallet.keep_set(INVITE, INVITE_DONE if both or quiet else INVITE_PENDING)
+
+
+## Mirek has had his answer: he never asks again.
+func settle_invite() -> void:
+	if wallet != null and str(wallet.keep.get(INVITE, "")) == INVITE_PENDING:
+		wallet.keep_set(INVITE, INVITE_DONE)
+
+
+## The invitation shown or answered, for the play stats (play_stats.gd "garage").
+func invite_said(action: String) -> void:
+	mode = "remote"
+	shop_action.emit(action, "", 0)
+
+
+## Takes starter `id` as the gift: owned, on the roof and the gift gone in one write. Returns "gift", or
+## "failed" with everything as it was when the save could not be written.
+func take_gift(id: String) -> String:
+	if item_rule_now(id) != "gift":
+		return ""
+	var kept := {Upgrades.ROOF_ON: id, GIFT: GIFT_TAKEN, INVITE: INVITE_DONE}
+	if str(wallet.keep.get(SAVING, "")) == id:
+		kept.merge({SAVING: null, SAVING_TOLD: null})
+	if not wallet.take_free(id, kept):
+		return "failed"
+	print("garage: %s taken as Mirek's gift" % id)
+	apply_car()
+	upgraded.emit(id)
+	shop_action.emit("gift", id, 0)
+	return "gift"
+
+
+## The roof loads owned and all there are: the shelf's count.
+func roof_count() -> Vector2i:
+	var n := 0
+	for r: Dictionary in Upgrades.ROOFS:
+		n += 1 if wallet != null and Upgrades.has_look(wallet.tune, str(r["id"])) else 0
+	return Vector2i(n, Upgrades.ROOFS.size())
+
+
+## What the map's MOJE AUTO button adds to its name while the gift waits (full_map.gd `my_car_gift`), else [].
+func my_car_gift() -> Array:
+	return line("my_car_gift") if gift_waiting() else []
+
+
+## MOJE AUTO from the map: Mirek's roof screen while his gift waits, else the player's own things.
+func open_my_car() -> void:
+	if gift_waiting():
+		open_card(GarageCard.ROOF, "remote")
+	else:
+		open_card(GarageCard.HUB, "mine")
 
 
 ## The car wears the wallet's model, tuning and nitro (at the start, and after every purchase).
@@ -447,6 +521,8 @@ func apply_car() -> void:
 	car.nitro_owned = bool(wallet.nitro)
 	if str(wallet.car) != car.model:
 		car.set_model(str(wallet.car))
+	if car.has_method("set_dashboard_boar"):
+		car.set_dashboard_boar(Upgrades.boar_worn(wallet.keep))
 	if car.has_method("set_looks"):
 		car.set_looks(Upgrades.has_look(wallet.tune, "wing"), Upgrades.has_look(wallet.tune, "neon"),
 				Upgrades.roof_worn(wallet.keep, wallet.tune))
@@ -459,6 +535,9 @@ func apply_car() -> void:
 func preset_upgrades(what: String) -> void:
 	if wallet == null:
 		return
+	if what.ends_with("+boar"):
+		wallet.keep_progress(Upgrades.BOAR, true)
+		what = what.trim_suffix("+boar")
 	if what in ["all", "tt"]:
 		wallet.cars["tt"] = today()
 		wallet.car = "tt"
@@ -569,7 +648,7 @@ func is_open() -> bool:
 	return _open
 
 
-## Mirek's one call says where (mirek_call.gd, joined beside the garage): no first-earnings toast then.
+## Mirek's one invitation tells of him (mirek_call.gd, joined beside the garage): no first-earnings toast then.
 var call_tells := false
 
 
@@ -662,10 +741,6 @@ func _drop_question() -> void:
 		hud.hide_card()
 
 
-func is_asking() -> bool:
-	return _asking
-
-
 ## A button of the question: 0 drives in (the card opens), 1 not now (asked again once the car
 ## has left the forecourt).
 func card_pressed(index: int) -> void:
@@ -688,12 +763,19 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 ## The card opens (main.gd pauses the game under it: `opened`).
 ## G2: "garage" at Mirek's (buy, tune, paint), "mine" from the full map's MOJE AUTO (look and
-## switch what is owned; buying waits for the workshop), "lot" for the car lot (later).
+## switch what is owned; buying waits for the workshop), "remote" for Mirek's roof screen opened from the
+## street (his invitation, or MOJE AUTO while the gift waits), "lot" for the car lot (later).
 var mode := "garage"
 var _card_language := ""
 
 
-func open_card(start_tab := "paint", how := "garage") -> void:
+## The player's car belongs to a race for now: a drag has its tuning, a rally has lent another one, a closed race is under way.
+## The sightseeing bus and every other lent vehicle count too: a switch mid-run would finish the job in the wrong one.
+static func car_races(player: Node, meet: Node) -> bool:
+	return (player.has_method("borrowed") and player.borrowed()) or (meet != null and meet.tuned()) or player.get("rally") != null or not player.get_tree().get_nodes_in_group(&"town_closed").is_empty()
+
+
+func open_card(start_tab := GarageCard.HUB, how := "garage") -> void:
 	if _open or hud == null:
 		return
 	_open = true
@@ -719,6 +801,8 @@ func open_card(start_tab := "paint", how := "garage") -> void:
 	card.pt = hud.pt
 	card.safe = hud.menu_rect()
 	mode = how
+	if how == "garage" and gift_waiting():
+		start_tab = GarageCard.ROOF  # the gift first; the shop is one tap away
 	card.open(start_tab, how)
 	if hud.has_method("stand_alone"):
 		hud.stand_alone(card)  # screens v3 (mock 9): the card and its stage alone, no HUD over the box
@@ -740,6 +824,8 @@ func turn_out() -> void:
 
 
 func close_card() -> void:
+	while cabin_pending and _open:
+		await get_tree().process_frame
 	if not _open:
 		return
 	_open = false
@@ -748,6 +834,8 @@ func close_card() -> void:
 		turn_out()
 	if card != null and card.is_open():
 		card.close()
+	if mode != "mine":
+		settle_invite()  # he showed what he has; the gift waits on if it was not taken
 	if log_on:
 		print("garage: the card closed (paint %s)" % current())
 	closed.emit()

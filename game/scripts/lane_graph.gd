@@ -73,6 +73,9 @@ var e_lw := PackedFloat32Array()
 var e_speed := PackedFloat32Array()
 ## 0 primary/secondary, 1 tertiary and links, 2 residential, 3 living street.
 var e_class := PackedInt32Array()
+## 1 a primary road (the through roads: Wisłostrada, Trasa Łazienkowska), 2 a slip road, 0 any
+## other (lorries.gd: where long-haul lorries drive).
+var e_through := PackedByteArray()
 ## PT-63: 1 on a service way baked into the graph (bake_osm GRAPH_SERVICE: the stadium gate,
 ## the port spit, Zaruskiego). The route, the arrow and the player use them; town traffic doesn't.
 var e_access := PackedByteArray()
@@ -241,7 +244,9 @@ func _init(graph: Dictionary, map: Node3D, city: Dictionary = {}) -> void:
 		e_off0.append(float(e["o"]))
 		e_lw.append(float(e["lw"]))
 		e_speed.append(float(e["v"]))
-		e_class.append(_class_of(String(e["k"])))
+		var road := String(e["k"])
+		e_class.append(_class_of(road))
+		e_through.append(2 if road.ends_with("_link") else (1 if road in ["primary", "trunk", "motorway"] else 0))
 		e_access.append(1 if String(e["k"]) == "service" else 0)
 		e_bridge.append(int(e.get("br", 0)))
 		e_name.append(String(e.get("name", "")))
@@ -743,6 +748,22 @@ func snap(p: Vector2, reach: float, heading := Vector2.ZERO, scc_only := false, 
 	return best
 
 
+## `snap` for a place far from every road (the boars' meadow): the lane at the road point nearest to `p`, however far.
+## Walks the whole graph, so only for a new goal, never every frame.
+func snap_far(p: Vector2, height_at := INF) -> Array:
+	var near := Vector2.INF
+	var near_d := INF
+	for e in e_first.size():
+		if e_tn[e] >= 0 or node_scc[e_a[e]] == 0 or node_scc[e_b[e]] == 0:
+			continue
+		for i in range(e_first[e], e_first[e] + e_count[e]):
+			var d := p.distance_squared_to(pts[i])
+			if d < near_d and (height_at == INF or absf(height(e, cum[i]) - height_at) <= ROAD_LEVEL_GAP):
+				near_d = d
+				near = pts[i]
+	return snap(near, CELL * 0.5, Vector2.ZERO, true, false, true, false, height_at) if near.is_finite() else []
+
+
 ## A clear start (F 2026-12-14, build 21: "a car was already stuck right behind me, waiting"):
 ## the lane point by the kerb (the right-hand lane) of the road nearest to p going `heading`'s way,
 ## within `reach` m: [point, edge, s] or []. A start put down between two lanes blocks both, and
@@ -984,6 +1005,13 @@ func _opposing_side_ok(e: int) -> bool:
 			and e_shut[e] == INF and e_open[e] == -INF
 
 
+## The game has its graph: drop the city's lists it was made from. Everything in them has a packed copy
+## here and nothing in the game reads them again (about 6 MB of small dictionaries, 2026-12-27).
+static func let_go(city: Dictionary) -> void:
+	city.erase("graph")
+	city.erase("road_rule_marks")
+
+
 ## Reserve per-edge slots for the cache without computing exclusions or merges.
 func _init_road_cache(edges: Array) -> void:
 	_move_first.resize(edges.size())
@@ -1060,12 +1088,6 @@ static func _road_cell_rect(lo: Vector2, hi: Vector2, margin: float) -> Rect2i:
 	var first := Vector2i(((lo - padding) / CELL).floor())
 	var last := Vector2i(((hi + padding) / CELL).floor())
 	return Rect2i(first, last - first + Vector2i.ONE)
-
-
-static func _rule_half_width(feature: Dictionary, kind: Restriction) -> float:
-	if kind == Restriction.ZEBRA or kind == Restriction.CYCLE_CROSSING:
-		return float(feature.get("w", 0.0)) * 0.5
-	return 0.0
 
 
 func _road_radius(e: int) -> float:

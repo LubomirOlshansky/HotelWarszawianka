@@ -85,6 +85,7 @@ func _run() -> void:
 	_check_curated_moments()
 	_check_hazard_lines()
 	_check_hazard_geometry()
+	_check_failed_fine()
 	_check_spots(g, digest)
 	await _check_startup(map)
 	await _check_minor(map, digest)
@@ -105,6 +106,36 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_crash_scenes: %d problems" % problems.size())
 		quit(1)
+
+
+func _check_failed_fine() -> void:
+	var shop := Fakes.ShopWrite.new("breath_test", 100, 80)
+	var scene := CrashScenes.new()
+	var hud := Fakes.Hud.new()
+	var dialogue := Fakes.Dialogue.new()
+	dialogue.line_words = ["MANDAT {zl}", "FINE {zl}"]
+	scene.wallet = shop.wallet
+	scene.hud = hud
+	scene.dialogue = dialogue
+	scene.tipsy = func() -> float: return 2.0
+	var test := func() -> void:
+		scene.scene = {"kind": "sober", "sober": 2, "talk": 0.0, "people": [[Vector3.ZERO]]}
+		scene._sober_result()
+	shop.block()
+	test.call()
+	if not shop.failed() or shop.wallet.zl != 100 or shop.wallet.respect != 80 or scene.scene.sober != 3 \
+			or not hud.toasts.is_empty() or not dialogue.said.is_empty():
+		problems.append("failed breath-test fine: ends without taking cash, respect or announcing a fine")
+	shop.unblock()
+	test.call()
+	var fine := mini(CrashScenes.SOBER_FINE, 100)
+	if not shop.committed(100 - fine, -fine) or hud.toasts_en != ["FINE %d" % fine] \
+			or shop.receipt.get_value("wallet", "respect", -1) != shop.wallet.respect or shop.wallet.respect >= 80:
+		problems.append("next breath test: fine and respect loss land in one write")
+	scene.free()
+	hud.free()
+	dialogue.free()
+	shop.close()
 
 
 func _check_exposure(digest: PackedStringArray) -> void:
@@ -544,6 +575,22 @@ func _check_spots(g: LaneGraph, digest: PackedStringArray) -> void:
 	if found < tries * 0.6:
 		problems.append("spots: %d of %d tries found one (want 60 %%+)" % [found, tries])
 	digest.append("spots %d/%d on the real graph" % [found, tries])
+	_check_spans(g)
+
+
+## A big scene and the van stand inside the length of road they ask for, or the queue has no room to go round.
+func _check_spans(g: LaneGraph) -> void:
+	var e := 0
+	while not CrashScenes.fits(g, e):
+		e += 1
+	var s0 := g.e_s0[e] + CrashScenes.END_ROOM
+	for kind: String in ["crash", "crash_tow", "taxi", "caught", "tow", "sober", "delivery", "minor_crash"]:
+		var span := CrashScenes.scene_span(kind)
+		for c: Array in CrashScenes.layout(g, {"e": e, "lane": g.e_lanes[e] - 1, "s0": s0}, kind)["cars"]:
+			var at := g.project(e, Vector2(c[1].x, c[1].z)) - s0
+			var half := 3.3 if c[0] in ["tow", "van"] else 2.6 if c[0] == "ambulance" else 2.35
+			if at - half < -0.6 or at + half > span + 0.6:
+				problems.append("%s: the %s stands at %.1f m of the %.0f m it asks for" % [kind, c[0], at, span])
 
 
 ## The vehicles' footprints don't overlap (the two wrecks may touch: 0.4 m), nobody inside one.
@@ -813,7 +860,7 @@ func _check_startup(map: Node3D) -> void:
 		if test[4] and not cs.scene.is_empty():
 			if flag.begins_with("taxi") and cs.scene["kind"] != "taxi":
 				problems.append("N01 %s launch: requested taxi check, got %s" % [test[0], cs.scene["kind"]])
-			if flag.contains(",") and absf(float(cs.scene["s0"]) + CrashScenes.SPAN * 0.5 - 400.0) > 1.0:
+			if flag.contains(",") and absf(float(cs.scene["s0"]) + CrashScenes.scene_span(cs.scene["kind"]) * 0.5 - 400.0) > 1.0:
 				problems.append("N01 %s launch: ignored requested position" % test[0])
 		cs.clear()
 	cs.queue_free()
@@ -1108,7 +1155,7 @@ func _check_minor(map: Node3D, digest: PackedStringArray) -> void:
 
 
 func _check_minor_pass(traffic: Traffic, wrecks: Array, digest: PackedStringArray) -> void:
-	var hint := traffic.scene_hint
+	var hint: Manners.SceneHint = traffic.scene_hint
 	traffic.player_on_road = true
 	traffic.player_pos = Vector3(hint.span.x, 0.0, -12.0)
 	var d := traffic.add_car(hint.edge, hint.lane, hint.span.x - 38.0, 0, Color.WHITE)
@@ -1149,7 +1196,7 @@ func _check_minor_pass(traffic: Traffic, wrecks: Array, digest: PackedStringArra
 ## squeezes only the ladder grants, changes lane and drives out past the wrecks within RACER_PAST_MOST s.
 func _check_racer_squeeze(traffic: Traffic) -> void:
 	const RACER_PAST_MOST := 45.0
-	var hint := traffic.scene_hint
+	var hint: Manners.SceneHint = traffic.scene_hint
 	var g := traffic.graph
 	traffic.player_pos = Vector3(hint.span.x, 0.0, -12.0)
 	traffic.player_on_road = true
@@ -1953,11 +2000,32 @@ func _check_van_countdown(cs: CrashScenes, pos: Array, digest: PackedStringArray
 	if not cs.scene.is_empty():
 		var original := cs.placed
 		var leg_id := cs._van_leg
+		# Measured again, the way still passes the van: it stays, on the new route.
+		var before := int(cs.scene["route_revision"])
 		hud.set_minimap_route(PackedVector2Array([start, Vector2(225.0, 5.0), goal]), Color.WHITE, "jobs")
+		_van_steps(cs, guide, hud, pos, 1)
+		if cs.scene.is_empty() or int(cs.scene["route_revision"]) == before or cs._van_stage != CrashScenes.VanStage.PLACED:
+			problems.append("a reroute along the same street took an unseen van away")
+		var guided := cs.guide
+		cs.guide = null
+		if not cs.scene.is_empty() and cs._off_route(cs.scene):
+			problems.append("an unseen scene went while no route was measured")
+		cs.guide = guided
+		if not cs.scene.is_empty():
+			var middle: Vector2 = cs.scene["mid"]
+			cs.scene["route_revision"] = before
+			hud.markers.destination = middle + Vector2(5.0, 0.0)
+			guide._measured_goal = hud.markers.destination
+			if not cs._off_route(cs.scene):
+				problems.append("an unseen scene stayed on the new destination")
+			hud.markers.destination = goal
+			guide._measured_goal = goal
+		hud.set_minimap_route(PackedVector2Array([start, start + Vector2(0.0, 150.0), goal + Vector2(0.0, 150.0), goal]), Color.WHITE, "jobs")
 		_van_steps(cs, guide, hud, pos, 1)
 		if not cs.scene.is_empty() or cs._van_stage != CrashScenes.VanStage.ELIGIBLE:
 			problems.append("a placed offscreen van stayed on an invalidated route (stage %d, saved %d, current %d, seen %s)" %
 					[cs._van_stage, cs.scene.get("route_revision", -1), guide.leg().get("revision", -1), cs.seen()])
+		hud.set_minimap_route(PackedVector2Array([start, Vector2(225.0, 5.0), goal]), Color.WHITE, "jobs")
 		_van_steps(cs, guide, hud, pos, ceili(CrashScenes.UNSEEN_RETRY.y / CrashScenes.TICK) + 2)
 		if cs._van_leg != leg_id or cs.placed != original + 1 or cs._van_stage != CrashScenes.VanStage.PLACED:
 			problems.append("a placed offscreen van did not retry on the same leg")

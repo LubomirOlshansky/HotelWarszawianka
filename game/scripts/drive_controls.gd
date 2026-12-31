@@ -90,7 +90,7 @@ static func arrow_share(t: float, trial := false, flip := false) -> float:
 
 ## Sets the car's controls from the stick (screen space, -1..1, y down; `stick_on` while its
 ## finger is down), the keys {left, right, up, down, brake}, the on-screen GAS and BRAKE
-## pedals, and the camera's yaw in degrees (main.gd's cam_yaw).
+## pedals, and the camera's yaw in degrees (main.gd's _view_yaw).
 func drive(car: Node, stick: Vector2, stick_on: bool, keys: Dictionary, gas: bool, brake: bool, cam_yaw: float,
 		dt: float) -> void:
 	var left: bool = keys.get("left", false)
@@ -99,6 +99,7 @@ func drive(car: Node, stick: Vector2, stick_on: bool, keys: Dictionary, gas: boo
 	var down: bool = keys.get("down", false)
 	var brake_key: bool = keys.get("brake", false)
 	if scheme == CLASSIC:
+		_set_aim = Vector2.ZERO
 		# The on-screen arrows and the keyboard's A / D (or ← / →) are both all or nothing, so both
 		# ramp the same way. Before 2026-12-03 a key gave full lock in the first frame: on the Mac
 		# (the iPhone app on a MacBook, mac_mode.gd) every tap of A or D threw the car across the lane.
@@ -149,7 +150,7 @@ func drive(car: Node, stick: Vector2, stick_on: bool, keys: Dictionary, gas: boo
 				aim = k.normalized()
 				amount = 1.0
 		var yaw := cam_yaw
-		if scheme == POINT and FOLLOW_HELD:
+		if scheme == FIXED or (scheme == POINT and FOLLOW_HELD):
 			if aim == Vector2.ZERO:
 				_set_aim = Vector2.ZERO
 			else:
@@ -160,6 +161,10 @@ func drive(car: Node, stick: Vector2, stick_on: bool, keys: Dictionary, gas: boo
 		car.target_dir = screen_to_world(aim, yaw) if aim != Vector2.ZERO else Vector3.ZERO
 		car.throttle = amount
 		car.steer = 0.0
+		if car.get("rally") != null:
+			# A slide is steered, not aimed: how far to the side the stick leans is the wheel, how far at all the gas.
+			car.target_dir = Vector3.ZERO
+			car.steer = -aim.x * amount
 		if "quick_release" in car:
 			car.quick_release = false
 		car.braking = brake or brake_key

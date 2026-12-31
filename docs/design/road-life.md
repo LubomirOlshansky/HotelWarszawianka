@@ -6,10 +6,11 @@ Plan with the fun/cost table and the critique: https://claude.ai/artifact/SrDXMW
 
 ## Stage 1 (built)
 
-- **Karetka na sygnale** (`game/scripts/road_life.gd`, rules in `road_rules.gd`). Every 2.5-5 min,
-  then every 3.5-6.5 min, an ambulance comes up behind the player on the road they drive, out of
+- **Karetka na sygnale** (`game/scripts/road_life.gd`, rules in `road_rules.gd`). After 1.5-3 min,
+  then every 2.5-4.7 min, an ambulance comes up behind the player on the road they drive, out of
   sight, blue lamps on, its own yelp (`ambulance_siren`), racing to a hospital at least 500 m away
-  by the racers' driver (`traffic.race_to`). Traffic pulls over for it like for any light bar.
+  by the racers' driver (`traffic.race_to`). Only a hospital whose way runs past the player counts
+  (`road_life.passes`, shared with the fire engine and the Pościg): otherwise it turned off unseen. Traffic pulls over for it like for any light bar.
   It is the police pool's shape 2 (`police.ambulance_car`, role `ambulance`): +0 draw calls, and a
   bump into it never starts a chase. KEBAB FM reads it out.
 - **Respect** (F chose "−10, але чесно"):

@@ -42,28 +42,41 @@ extends SceneTree
 ## Prints the counts per class and kind and `check_colliders: OK (...)` (exit 0), or the findings
 ## and exit 1. Default: the SECTORS (check_solids.gd's six and eight more), about 1.5 min; --all
 ## every sector and the `same` sites too (~11 min in the cloud). --through: kind T alone on every sector;
-## --part=K/N the Kth of N shares of them (verify.sh's through-1 to through-4, nightly).
+## --part=K/N the Kth of N shares of them (verify.sh's through-1 to through-4).
 ##   godot --headless --path game --script res://tools/check_colliders.gd [-- --all --through --part=K/N --sectors=i,j;i,j
-##       --verbose --review=DIR --prebuilt]
-## --prebuilt runs the local landmark sweeps on the saved sectors too.
+##       --verbose --review=DIR --prebuilt --hotel-porch-only]
+## The Hotel Warszawa sweep includes its saved sector when available. --prebuilt requires saved
+## sectors for all the local landmark sweeps. --hotel-porch-only runs the visual probes alone.
 ## --review=DIR writes pockets.tsv (every pocket wall: sector, x, z, kind, length, ends' gaps,
 ## verdict), findings.tsv (every finding, allowed or not) and through.tsv (kind T's in the known list's
 ## columns) there.
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const LandmarksShared := preload("res://scripts/landmarks/shared.gd")
+const BlockCity := preload("res://scripts/block_city.gd")
+const SectorStreamer := preload("res://scripts/sector_streamer.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const Railway := preload("res://scripts/landmarks/railway.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const Praga2 := preload("res://scripts/landmarks/praga2.gd")
 const Muranow := preload("res://scripts/landmarks/muranow.gd")
+const Florianska := preload("res://scripts/landmarks/florianska.gd")
+const FlorianSquare := preload("res://scripts/florian_square.gd")
 const BarrierRules := preload("res://scripts/barrier_rules.gd")
 const Solidity := preload("res://scripts/solidity.gd")
 const Places := preload("res://scripts/places.gd")
 const DriveThrough := preload("res://tools/drive_through.gd")
+const Powstancow := preload("res://scripts/landmarks/powstancow.gd")
 
 ## check_solids.gd's six (the stadium's grounds, Marszałkowska and the spawn, Poniatowski's
 ## viaduct and the river) and four more: the Old Town (-2,-3), Powiśle and Tamka (0,-1),
 ## Centralna's cutting and the tram stops on Aleje (-3,0), Praga by Most Śląsko-Dąbrowski (0,-2).
 ## The extra sectors cover the local landmark sweeps.
+## Stair flights that a site draws over the bank itself, not the map's `steps` (kind T: a car rides steps):
+## [one end, the other end, half the width].
+const SITE_FLIGHTS := [
+	[Vector2(2.1, -1255.4), Vector2(72.2, -1196.7), 7.4],  # bulwar_plac.gd BP_STEPS
+]
 const WKD_OCHOTA_SECTOR := Vector2i(-5, 1)
 const RESORT_SECTOR := Vector2i(-3, -3)
 const VARSO_SECTOR := Vector2i(-4, 1)
@@ -73,16 +86,20 @@ const RINK_SECTOR := Vector2i(-2, -4)  # the Rynek's ice rink (old_town_xmas.gd)
 const TARGOWA_SECTOR := Vector2i(1, -5)  # Targowa 74's portico gates (praga2.gd), R20-M1
 const MURANOW_SECTOR := Vector2i(-4, -3)  # Kino Muranów's granite stairs (muranow.gd), R20-M2
 const GIELDA_SECTOR := Vector2i(-3, -2)  # the Giełda rotunda (old_town.gd BANK_ROT), R17-M1
+const FLORIAN_SECTOR := Vector2i(0, -4)  # Plac Weteranów's slab on columns and the Skorupka statue (florianska.gd)
 ## The Kruczkowskiego gate towers by Poniatowski's viaduct (river.gd kruczk_towers): the street
 ## doors at the south-east tower's foot are drawn on whole stone (Street View: no passage
 ## through it), so the collider is whole where the footway meets the base.
+const WIDOK_SECTOR := Vector2i(-2, 0)  # Widok under Krucza 51 (aleje_mid.gd)
+const LESZCZYNSKA_SECTOR := Vector2i(0, -2)  # Leszczyńska's north lane (leszczynska.gd)
+const HOTEL_SECTOR := Vector2i(-2, -1)  # Hotel Warszawa's porch (powstancow.gd)
 const KRT_SECTOR := Vector2i(0, 0)
 const KRT_DOOR := Vector2(465.91, 33.92)      # in the south-west house's block, behind the café door
 const KRT_STONE := Vector2(464.83, 30.64)     # the same block on the deck side
 const KRT_ALONG := Vector2(0.9493, -0.3144)   # river.gd KRT_AXIS, along the deck
 const SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2, 0), Vector2i(-2, 1),
 		Vector2i(0, 0), Vector2i(1, -1), Vector2i(-2, -3), Vector2i(0, -1), Vector2i(-3, 0), Vector2i(0, -2),
-		WKD_OCHOTA_SECTOR, RESORT_SECTOR, VARSO_SECTOR, PATTON_SECTOR, RINK_SECTOR, GIELDA_SECTOR]
+		WKD_OCHOTA_SECTOR, RESORT_SECTOR, VARSO_SECTOR, PATTON_SECTOR, RINK_SECTOR, GIELDA_SECTOR, FLORIAN_SECTOR]
 ## A drawing under this is no drawing for a hard class (m; PT-47's planter kerbs drew 0.2 m).
 const R2_LOW := 0.3
 ## R2: no collider more than this outside its drawing in plan (m).
@@ -190,12 +207,85 @@ var probe := Vector2(INF, INF)
 const PROBE_R := 3.0
 
 
+## The red carpet stays open at bumper height from the square to the recessed lobby wall on Blocks
+## (here, not in check_tiers: it needs the sector split, which the quick tier does not make).
+func _check_block_hotel_porch(sector: Node3D, building: Material, source: String) -> void:
+	var origin := LandmarksShared.HW_O
+	var axis := LandmarksShared.HW_A
+	var out := Vector2(-axis.y, axis.x)
+	var centre := origin + axis * (LandmarksShared.HW_PORCH.x + LandmarksShared.HW_PORCH.y) * 0.5
+	var start := centre + out * (LandmarksShared.HW_PORCH_DEPTH + 1.8)
+	var end := centre + out * (LandmarksShared.HW_PORCH_BACK + 0.3)
+	var y: float = runtime.terrain_height(start.x, start.y) + 0.65
+	var from := Vector3(start.x, y, start.y)
+	var to := Vector3(end.x, y, end.y)
+	var under := centre + out * (LandmarksShared.HW_PORCH_DEPTH - 0.45)
+	var lintel_low := Vector3(under.x, y + 1.0, under.y)
+	var lintel_high := lintel_low + Vector3.UP * 5.0
+	var has_lintel := false
+	var before := problems.size()
+	for child in sector.get_children():
+		var node := child as MeshInstance3D
+		if not BlockCity.is_building(node, building):
+			continue
+		var box := node.mesh.get_aabb()
+		if box.intersects_segment(from, to) == null and box.intersects_segment(lintel_low, lintel_high) == null:
+			continue
+		if source == "prebuilt Blocks" and not node.mesh.has_meta(BlockCity.BUILT):
+			problems.append("blocks: Hotel Warszawa porch is missing its saved Blocks piece")
+			continue
+		var faces := node.mesh.get_faces()
+		if _block_mesh_hit(faces, from, to):
+			problems.append("blocks: %s Hotel Warszawa mesh closes the centre porch bay" % source)
+		has_lintel = has_lintel or _block_mesh_hit(faces, lintel_low, lintel_high)
+	if not has_lintel:
+		problems.append("blocks: %s Hotel Warszawa mesh loses the porch lintel" % source)
+	if problems.size() == before:
+		print("check_colliders: %s Hotel Warszawa porch open, lintel present" % source)
+
+
+## Read the saved piece through the production loader, before the handoff can convert a missing piece.
+func _check_saved_hotel_porch() -> void:
+	if not ResourceLoader.exists(SectorStreamer.INDEX_SCENE):
+		if test_prebuilt:
+			problems.append("blocks: no prebuilt city for Hotel Warszawa porch (run bake_city.gd)")
+		return
+	var index := load(SectorStreamer.INDEX_SCENE) as PackedScene
+	if index == null:
+		problems.append("blocks: cannot load the prebuilt city index for Hotel Warszawa")
+		return
+	var saved := index.instantiate() as MapBuilder
+	var streamer := SectorStreamer.new()
+	streamer.prebuilt = true
+	streamer.map = saved
+	var before := Tiers.blocks
+	Tiers.blocks = true
+	streamer._make(HOTEL_SECTOR)
+	Tiers.blocks = before
+	if streamer._task_root == null:
+		problems.append("blocks: cannot load the saved Hotel Warszawa sector")
+	else:
+		_check_block_hotel_porch(streamer._task_root, saved.building_material, "prebuilt Blocks")
+		streamer._task_root.free()
+		streamer._task_root = null
+	streamer.free()
+	saved.free()
+
+
+func _block_mesh_hit(faces: PackedVector3Array, from: Vector3, to: Vector3) -> bool:
+	for i in range(0, faces.size(), 3):
+		if Geometry3D.segment_intersects_triangle(from, to, faces[i], faces[i + 1], faces[i + 2]) != null:
+			return true
+	return false
+
+
 func _initialize() -> void:
 	# W2 of the walls look: --barriers=classic|typed builds the city in that look (the palette's by default).
 	Solidity.barrier_look_from(OS.get_cmdline_user_args())
 	CityBarriers.fence_v2 = "--fence-v2" in OS.get_cmdline_user_args()
 	CityBarriers.soft_off = "--no-soft" in OS.get_cmdline_user_args()
 	var only := ""
+	var porch_only := "--hotel-porch-only" in OS.get_cmdline_user_args()
 	for a in OS.get_cmdline_user_args():
 		if a == "--verbose":
 			verbose = true
@@ -245,6 +335,22 @@ func _initialize() -> void:
 	runtime.name = "City"
 	root.add_child(runtime)
 	runtime.setup_streamed(index, ShaderMaterial.new(), ShaderMaterial.new())
+	if porch_only or (only == "" and not test_all and not only_through):
+		var hotel: Node3D = runtime.build_sector(HOTEL_SECTOR)
+		if not porch_only:
+			_check_landmark_sweeps(hotel, HOTEL_SECTOR)
+		_check_block_hotel_porch(hotel, runtime.building_material, "detailed")
+		BlockCity.convert(hotel, runtime.building_material)
+		_check_block_hotel_porch(hotel, runtime.building_material, "runtime Blocks")
+		hotel.free()
+		_check_saved_hotel_porch()
+	if porch_only:
+		for problem in problems:
+			print("  " + problem)
+		print("check_colliders: " + ("OK (Hotel Warszawa porch)" if problems.is_empty() else "FAIL (Hotel Warszawa porch)"))
+		runtime.free()
+		quit(0 if problems.is_empty() else 1)
+		return
 	runtime.note_solids = true
 	runtime.note_reach = 1
 	_q.shape = _cyl
@@ -258,6 +364,8 @@ func _initialize() -> void:
 
 
 func _physics_process(_delta: float) -> bool:
+	if not is_instance_valid(runtime):
+		return true
 	if _phase == 0:
 		_i += 1
 		if _i >= keys.size():
@@ -267,7 +375,7 @@ func _physics_process(_delta: float) -> bool:
 		runtime.solid_notes.clear()
 		_built = runtime.build_sector(keys[_i])
 		if not only_through:
-			_check_landmark_sweeps(keys[_i])
+			_check_landmark_sweeps(_built, keys[_i])
 		_drawing = _draw_body(_built)
 		_wall_body(_drawing, runtime.solid_notes)
 		root.add_child(_drawing)
@@ -308,16 +416,17 @@ func _physics_process(_delta: float) -> bool:
 
 
 ## Sweep the actual landmark collision faces in the runtime sector and its saved counterpart.
-func _check_landmark_sweeps(key: Vector2i) -> void:
-	if key not in [WKD_OCHOTA_SECTOR, RESORT_SECTOR, KRT_SECTOR, VARSO_SECTOR, PATTON_SECTOR, RINK_SECTOR, ANNEX_SECTOR, GIELDA_SECTOR, TARGOWA_SECTOR, MURANOW_SECTOR]:
+func _check_landmark_sweeps(sector: Node3D, key: Vector2i) -> void:
+	if key not in [WKD_OCHOTA_SECTOR, RESORT_SECTOR, KRT_SECTOR, VARSO_SECTOR, PATTON_SECTOR, RINK_SECTOR, ANNEX_SECTOR, GIELDA_SECTOR, TARGOWA_SECTOR, MURANOW_SECTOR, FLORIAN_SECTOR, WIDOK_SECTOR, LESZCZYNSKA_SECTOR, HOTEL_SECTOR]:
 		return
-	_landmark_sweeps(_built, key, "runtime")
-	if not test_prebuilt:
+	_landmark_sweeps(sector, key, "runtime")
+	if not test_prebuilt and key != HOTEL_SECTOR:
 		return
 	var path := MapBuilder.SECTOR_DIR + MapBuilder.sector_name(key) + ".scn"
 	var scene := load(path) as PackedScene if ResourceLoader.exists(path) else null
 	if scene == null:
-		problems.append("%s: no prebuilt sector for landmark sweeps (tools/setup_map.sh)" % key)
+		if test_prebuilt:
+			problems.append("%s: no prebuilt sector for landmark sweeps (tools/setup_map.sh)" % key)
 		return
 	var saved := scene.instantiate() as Node3D
 	_landmark_sweeps(saved, key, "prebuilt")
@@ -338,6 +447,31 @@ func _landmark_sweeps(sector: Node3D, key: Vector2i, source: String) -> void:
 			problems.append("%s WKD Ochota: landmark blocks the track under the kiosks" % source)
 		if not _landmark_hit(sector, mid, axis, high):
 			problems.append("%s WKD Ochota: no collision at kiosk level" % source)
+	elif key == HOTEL_SECTOR:
+		var axis := Powstancow.HW_A
+		var out := Vector2(-axis.y, axis.x)
+		var mid := Powstancow.HW_O + axis * 0.35 + out * 2.6
+		var y: float = runtime.ground_height(mid.x, mid.y) + 0.65
+		if _landmark_hit(sector, mid, out * 1.65, y):
+			problems.append("%s Hotel Warszawa: a wall across the centre porch bay" % source)
+		if not _landmark_hit(sector, mid - out * 2.6, out * 0.5, y):
+			problems.append("%s Hotel Warszawa: no collision at the back of the porch" % source)
+		for u: float in [-1.8, 1.8]:
+			# Between the back wall and the tubs, so only the pier can stop the probe.
+			if not _landmark_hit(sector, mid + axis * u - out * 0.85, out * 0.55, y):
+				problems.append("%s Hotel Warszawa: no collision at the porch pier (%.1f)" % [source, u])
+	elif key == WIDOK_SECTOR:
+		var mid := Vector2(-569.0, 271.35)
+		var y: float = runtime.terrain_height(mid.x, mid.y) + 1.0
+		var along := Vector2(0.947, -0.321)
+		if _landmark_hit(sector, mid, along * 7.0, y):
+			problems.append("%s Widok: a wall across the lane under Krucza 51" % source)
+		if not _landmark_hit(sector, mid, along.orthogonal() * 5.0, y):
+			problems.append("%s Widok: no walls along the passage under Krucza 51" % source)
+	elif key == LESZCZYNSKA_SECTOR:
+		var lane := Vector2(230.0, -798.8)
+		if _landmark_hit(sector, lane, Vector2(0.8, 0.6), runtime.terrain_height(lane.x, lane.y) + 0.35):
+			problems.append("%s Leszczyńska: something solid in the lane at %s" % [source, lane])
 	elif key == KRT_SECTOR:
 		var y: float = runtime.terrain_height(KRT_DOOR.x, KRT_DOOR.y) + 1.0
 		# 4 m either way: the block is 6.2 m wide, so the sweep reaches its walls from inside
@@ -370,11 +504,15 @@ func _landmark_sweeps(sector: Node3D, key: Vector2i, source: String) -> void:
 		var u := Vector2(cos(0.853), sin(0.853))
 		var y: float = runtime.terrain_height(o.x, o.y) + 1.0
 		var gap := o - u * 15.0
-		if _landmark_hit(sector, gap, -u * 1.0, y):
+		# The rink stands at Christmas only: its walls are the set's body, never the square's own.
+		var xmas := NodePath(MapBuilder.XMAS_BODY + "landmark")
+		if _landmark_hit(sector, gap, -u * 1.0, y, xmas):
 			problems.append("%s Rynek rink: an invisible wall across the way in" % source)
 		var board := o + u * 15.0
-		if not _landmark_hit(sector, board, u * 1.0, y):
+		if not _landmark_hit(sector, board, u * 1.0, y, xmas):
 			problems.append("%s Rynek rink: no collision at the boards" % source)
+		if _landmark_hit(sector, board, u * 1.0, y):
+			problems.append("%s Rynek rink: the boards stay solid once Christmas is over" % source)
 	elif key == GIELDA_SECTOR:
 		# R17-M1: the rotunda's drum is a solid at street level all round, not only its two wings.
 		var c := Vector2(-1479.7, -894.85)
@@ -421,6 +559,8 @@ func _landmark_sweeps(sector: Node3D, key: Vector2i, source: String) -> void:
 		var my: float = runtime.terrain_height(foot.x, foot.y) + 1.0
 		if not _landmark_hit(sector, foot, Muranow.KM_U * 1.0, my):
 			problems.append("%s Muranów: no collision at the foot of the south stairs" % source)
+	elif key == FLORIAN_SECTOR:
+		_florian_sweeps(sector, source)
 	elif key == VARSO_SECTOR:
 		var post := Vector2(-1561.2, 683.6)
 		var bay := Vector2(-1562.4, 683.0)
@@ -440,6 +580,56 @@ func _landmark_sweeps(sector: Node3D, key: Vector2i, source: String) -> void:
 			problems.append("%s Resort: no collision at the pergola post" % source)
 		if _landmark_hit(sector, bay, across, y):
 			problems.append("%s Resort: landmark blocks the open pergola bay" % source)
+
+
+## Plac Weteranów's slab stands on open columns: from outside, a car gets in between two of them as far as
+## the core, and a column stops it (the whole outline was a wall, half a metre before the columns). The
+## Skorupka statue's bottom step stops a car on every side where it is drawn.
+func _florian_sweeps(sector: Node3D, source: String) -> void:
+	var ring := PackedVector2Array()
+	for k in range(0, Florianska.WETERANOW_RING.size(), 2):
+		ring.append(Vector2(Florianska.WETERANOW_RING[k], Florianska.WETERANOW_RING[k + 1]))
+	var deep: float = Florianska.WETERANOW_DEEP
+	# The front to the square; the slab's other sides lie in the next sector.
+	var a := ring[3]
+	var b := ring[0]
+	var into := (b - a).normalized().orthogonal()
+	var mid := (a + b) * 0.5
+	if into.dot((ring[0] + ring[1] + ring[2] + ring[3]) / 4.0 - mid) < 0.0:
+		into = -into
+	var y: float = runtime.terrain_height(mid.x, mid.y) + 0.9
+	# From 1.5 m before the front to 0.3 m before the core, then on into it.
+	var reach := (1.5 + deep - 0.3) * 0.5
+	for body: NodePath in [^"Solid_landmark", ^"Solid_building", ^"Solid_lod2"]:
+		if _landmark_hit(sector, mid + into * (reach - 1.5), into * reach, y, body):
+			problems.append("%s Plac Weteranów: an invisible wall between the slab's columns (%s)" % [source, body])
+	if not _landmark_hit(sector, mid + into * deep, into * 0.5, y):
+		problems.append("%s Plac Weteranów: no collision at the core behind the columns" % source)
+	var post := a.move_toward(b, 0.4 + (a.distance_to(b) - 0.8) / 3.0) + into * 0.6
+	if not _landmark_hit(sector, post, into, y):
+		problems.append("%s Plac Weteranów: no collision at a column" % source)
+	if source != "runtime":
+		return  # the statue is a place script's: built the same over both cities
+	var at := FlorianSquare.STATUE
+	var step: Vector3 = FlorianSquare.STATUE_STEPS[0]
+	var ahead := FlorianSquare.WALK_DIR.normalized()
+	for turn in 4:
+		var edge := at + ahead.rotated(turn * PI / 2.0) * (step.x * 0.5 - 0.1)
+		for up: float in [0.3, 0.9]:  # the car's box starts 0.2 m over the ground
+			if not _place_solid_at(Vector3(edge.x, runtime.ground_height(edge.x, edge.y) + up, edge.y)):
+				problems.append("Skorupka statue: a car drives into the bottom step (side %d, %.1f m up)" % [turn, up])
+
+
+## Whether a place script's box collider holds the point.
+func _place_solid_at(p: Vector3) -> bool:
+	for body: StaticBody3D in _places.find_children("*", "StaticBody3D", true, false):
+		if body.position.distance_squared_to(p) > 400.0:
+			continue
+		for cs: CollisionShape3D in body.find_children("*", "CollisionShape3D", true, false):
+			var box := cs.shape as BoxShape3D
+			if box != null and AABB(box.size * -0.5, box.size).has_point((body.transform * cs.transform).affine_inverse() * p):
+				return true
+	return false
 
 
 ## A horizontal sweep through `p` against the chosen class's double-sided triangles.
@@ -470,7 +660,7 @@ func _build_places() -> void:
 	var firm := StaticBody3D.new()
 	firm.collision_layer = THROUGH_LAYER
 	firm.collision_mask = 0
-	for mi: MeshInstance3D in _places.sector_meshes + _places.summer_meshes:
+	for mi: MeshInstance3D in _places.sector_meshes + _places.summer_meshes + _places.winter_meshes + _places.xmas_meshes:
 		var shape := ConcavePolygonShape3D.new()
 		shape.backface_collision = true
 		shape.set_faces(mi.mesh.get_faces())
@@ -631,6 +821,11 @@ func _check_through(key: Vector2i) -> void:
 		var p: Array = f["p"]
 		for i in range(0, p.size() - 3, 2):
 			drive.rides.append([Vector2(p[i], p[i + 1]), Vector2(p[i + 2], p[i + 3]), clampf(float(f.get("w", 2.4)), 1.0, 30.0) * 0.5])
+	for flight: Array in SITE_FLIGHTS:
+		drive.rides.append(flight)
+	for sk: Dictionary in runtime._sunk:
+		if sk.get("style") in ["stair", "seats"]:
+			drive.ride_rings.append(sk["ring"])
 	for g: Dictionary in drive.find(key, file.get("roads", [])):
 		var at: Vector2 = g["at"]
 		var box: Rect2 = g["box"]

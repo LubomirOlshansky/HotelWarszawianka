@@ -25,7 +25,12 @@ Usage: python3 -I tools/check_architecture.py [--root=DIR | --selftest]
    Android). The landmark parts (every game/scripts/landmarks/*.gd but LANDMARK_BASES) each extend
    landmarks/shared.gd, are listed in landmarks.gd's PARTS (it loads them one at a time and calls
    into them with `_run`), define no function another part defines, and are never preloaded by
-   landmarks.gd, the bases or another part. game/tools/check_load_memory.gd measures the result.
+   any script under game/scripts/ (it would be compiled with main.tscn at the start; since 2026-12-26
+   not only landmarks.gd, the bases and the parts are held to it). And the start reaches none of the
+   side scenes of OPENED_LATER: no chain of `preload`s and `extends` leads from main.gd or a landmark
+   part to one (since 2026-12-27 the whole chain is followed, so a scene may preload its own pieces).
+   Neither is a race street's kit preloaded outside its own users (RACE_ONLY).
+   game/tools/check_load_memory.gd measures the result.
 6. Android ids (2026-12-21, Play updates failing on the Nothing phone): the Android preset keeps the
    Play package id, and `tools/export_android.sh --apk` (debug key, for adb) builds under its own
    DEV_PACKAGE, never the Play id (a debug-signed install blocks Play's updates).
@@ -57,7 +62,9 @@ POLISH = re.compile("[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]")
 # and anything under landmarks/ count as signs too.
 SIGN_SCRIPTS = {"landmarks.gd", "storefronts.gd", "neon_signs.gd", "map_builder.gd", "map_icons.gd", "pixel_font.gd",
         # The 3D padel clubs' painted boards (WTS DESKA, PALETY PADEL · BŁONIA): signs on walls, not words said.
-        "padel3d/venue.gd", "padel3d/venue_deska.gd", "padel3d/venue_palety.gd"}
+        "padel3d/venue.gd", "padel3d/venue_deska.gd", "padel3d/venue_palety.gd",
+        # Lettering built into the quay plaque and the starter's pontoon.
+        "river/river_bank.gd", "river/river_model_fleet.gd"}
 
 # Boundaries at zero: (name, regex, whether the regex reads the strings, the scripts allowed). The
 # regex reads the code with comments and strings blanked, or with comments only blanked when the
@@ -86,6 +93,17 @@ WORKER_LIST = "game/tools/worker_main_thread.json"
 MAX_EXTENDS_DEPTH = 4
 MAX_CHAIN_LINES = 30000
 LANDMARK_BASES = {"landmarks/common.gd", "landmarks/shared.gd", "landmarks/jarmark_kit.gd"}
+# Side scenes `load()`ed when the player first opens them, so the start never compiles them.
+OPENED_LATER = ("padel_match.gd", "dawn_match.gd", "palm_tasting_ui.gd", "kemal_window_ui.gd", "lounge.gd",
+        # 2026-12-27 (TD-55): the chair race, the drift stadium, the beer pong and THE TAPCZAN's room.
+        "chair_match.gd", "chair_lobby.gd", "chair_art.gd", "chair_sim.gd",
+        "drift_venue.gd", "drift_dress.gd", "drift_paddock.gd", "drift_yard.gd", "drift_drive.gd", "drift_ui.gd",
+        "drift_picker.gd", "drift_pad.gd", "drift_tandem.gd", "drift_points.gd", "drift_body.gd", "drift_pilot.gd",
+        "tapczan_room.gd", "tapczan_ui.gd", "pong_match.gd", "pong_sim.gd")
+# The race streets' house kit (2,400 lines, 23 MB of the start's peak) loads with a race: only these may preload it.
+# A place took it for one tree crown (2026-12-27); what the city shares goes to props.gd or place_kit.gd.
+# The film streets take it too: promo_mode.gd loads them for a reel take only, and no store build has them.
+RACE_ONLY = {"street_parts.gd": {"street_level.gd", "film_street.gd", "film_street_parts.gd", "film_street_rondo.gd"}}
 # TD-31 (docs/design/heights.md 4.2): the height readers only read. Every store they use is made at
 # setup (`_freeze_heights`) and saved in the prebuilt index, so a read on the streamer's worker and one
 # on the main thread never race (the NaN car, #880) and the phone reads what the bake made (#824).
@@ -197,7 +215,9 @@ RATCHETS = {
     # on 38754de; with plain fields (`wallet.zl +=`, 25) and in-place calls (`.erase(`, 9): 110 on 54d0e72.
     # A section with get/set/bump (wave 3) lowers it. 104 on 2026-12-04 (Astra S1 #3: tajny_klient.gd
     # writes its run's keys in one merge). 103 on 2026-12-07 (#1434: first10 marks through one `_keep`). 102 on 2026-12-10 (the beta card's beta_pick write retired).
-    "wallet writes outside wallet.gd": (102, "exact"),
+    # 99 on 2026-12-24 (Za deckami gone; its follower in Smoła keeps two values, not five).
+    # The napkin tick, radio unlock and Tajny checkpoint now stage through wallet.gd.
+    "wallet writes outside wallet.gd": (94, "exact"),
     "wallet.gd public vars": (43, "exact"),  # top-level `var` without `_` (45 with _extra and _saved_frame)
 }
 
@@ -365,15 +385,37 @@ def chain_problems(scripts_dir: pathlib.Path, scripts: list[str]) -> list[str]:
     for name in listed:
         if f"landmarks/{name}.gd" not in texts:
             problems.append(f"landmarks.gd's PARTS names {name}, and there is no game/scripts/landmarks/{name}.gd (rule 5)")
-    for rel in ["landmarks.gd", "facade_kit.gd"] + sorted(LANDMARK_BASES) + parts:
-        if rel not in texts:
-            continue
+    # Every script of the game, not only the landmarks' own (2026-12-26): seven small ones preloaded a part
+    # for a constant or two, and each part was compiled with main.tscn at the start.
+    for rel in sorted(texts):
         # A preload line outside a comment (the code lines only: blanking every part is slow).
         code = "\n".join(ln.split("#", 1)[0] for ln in texts[rel].split("\n") if "preload" in ln)
         for part in parts:
             if re.search(r'\bpreload\s*\(\s*"res://scripts/' + re.escape(part) + '"', code):
                 problems.append(f"game/scripts/{rel} preloads the part {part}: landmarks.gd loads the parts one at a "
-                        "time (part_scripts), and what two parts share goes to landmarks/shared.gd (rule 5)")
+                        "time (part_scripts), and what two parts or the game share goes to landmarks/shared.gd (rule 5)")
+        for kit, users in RACE_ONLY.items():
+            if rel not in users and f'"res://scripts/{kit}"' in code:
+                problems.append(f"game/scripts/{rel} preloads {kit}, a race street's kit that loads with the race: "
+                        "what a place shares with it goes to props.gd or place_kit.gd (rule 5, RACE_ONLY)")
+    came = {rel: "" for rel in ["main.gd", *parts] if rel in texts}  # each script the start compiles: who brought it
+    todo = list(came)
+    while todo:
+        rel = todo.pop()
+        lines = "\n".join(ln.split("#", 1)[0] for ln in texts[rel].split("\n") if "preload" in ln or ln.startswith("extends"))
+        for got in re.findall(r'\b(?:preload\s*\(\s*|extends\s+)"res://scripts/([^"]+\.gd)"', lines):
+            if got in texts and got not in came:
+                came[got] = rel
+                todo.append(got)
+    for late in OPENED_LATER:
+        if late in came:
+            chain = [late]
+            while came[chain[-1]]:
+                chain.append(came[chain[-1]])
+            problems.append(f"game/scripts/{chain[1]} preloads {late}, and the start loads it ({' -> '.join(chain[::-1])}): "
+                    "it loads when the player first opens it (rule 5, OPENED_LATER)")
+        elif late not in texts:
+            problems.append(f"OPENED_LATER names {late}, and there is no game/scripts/{late} (rule 5)")
     return problems
 
 
@@ -618,6 +660,13 @@ def selftest() -> int:
             ("landmarks/row_237.gd", "\nfunc _build_kemal(_s: Dictionary) -> void:\n\tpass\n", "func _build_kemal is in both"),
             ("landmarks/row_237.gd", "\nconst _SELFTEST_PART := preload(\"res://scripts/landmarks/centre.gd\")\n",
                 "game/scripts/landmarks/row_237.gd preloads the part landmarks/centre.gd"),
+            ("eggs.gd", "\nconst _SELFTEST_PART := preload(\"res://scripts/landmarks/river.gd\")\n",
+                "game/scripts/eggs.gd preloads the part landmarks/river.gd"),
+            ("main.gd", "\nconst _SELFTEST_LATE := preload(\"res://scripts/lounge.gd\")\n", "any:game/scripts/main.gd preloads lounge.gd"),
+            ("lang.gd", "\nconst _SELFTEST_LATE := preload(\"res://scripts/chair_match.gd\")\n",
+                "any:game/scripts/lang.gd preloads chair_match.gd, and the start loads it (main.gd -> "),
+            ("chair_match.gd", "\nconst _SELFTEST_LATE := preload(\"res://scripts/pong_match.gd\")\n", ""),
+            ("main.gd", "\nconst _SELFTEST_RACE := preload(\"res://scripts/street_parts.gd\")\n", "any:game/scripts/main.gd preloads street_parts.gd"),
             ("landmarks/row_237.gd", "\n# preload(\"res://scripts/landmarks/centre.gd\") in a comment\n", ""),
         ]
         for rel, change, want in cases:

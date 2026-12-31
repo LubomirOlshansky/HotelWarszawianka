@@ -576,7 +576,6 @@ var _gentle_was := false
 var _rival_s := 0.0
 var _player_s := 0.0
 var _rival_done := -1.0
-var _clear_t := 0.0
 var spent_usec := 0
 
 
@@ -2787,12 +2786,6 @@ func _approach_drag() -> void:
 
 
 # --- the racers -------------------------------------------------------------------------------
-
-func _racer_by(name: String) -> Dictionary:
-	for r in _racers:
-		if String(r["name"]) == name:
-			return r
-	return {}
 
 
 ## Every racer glides off the plaza to the road (STAGGER s apart), then drives away fast.

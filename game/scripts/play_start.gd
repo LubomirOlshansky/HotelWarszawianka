@@ -1,0 +1,90 @@
+extends RefCounted
+## PLAY NOW's START (play_now.gd, the full map): takes the mission. One with a place on the map becomes the pin and the
+## player drives there (F 2026-12-27; it used to set the car down at the place itself, for the pub among its terrace
+## tables, where it could not get out); one that begins by a call or a card begins where the player is.
+## Statics over main.gd (`m`), which owns the quest pin.
+
+const Messages := preload("res://scripts/messages.gd")
+const MapTrack := preload("res://scripts/map_track.gd")
+
+
+## Joins the map's signals to the game (main.gd `_wire_full_map`, once).
+static func wire(m: Node) -> void:
+	m.hud.full_map.play_started.connect(func(o: Dictionary) -> void: go(m, o))
+	m.hud.full_map.posters.can_ask = _can_ask.bind(m)
+	m.activities.run_started.connect(m.hud.full_map.posters.running)
+	if m.play_stats != null:
+		m.hud.full_map.play_noted.connect(m.play_stats.play_now)
+	if m.garage != null:
+		m.hud.full_map.my_car_gift = m.garage.my_car_gift  # beside the posters too
+
+
+## A QUESTS button can exist before the driver, equipment or caller is available.
+static func _can_ask(e: Dictionary, m: Node) -> bool:
+	if e.has("rung"):
+		return m.rivals != null and m.rivals.can_post(e["rung"])
+	if e.get("action") != "story":
+		return true
+	if m.stories == null:
+		return false
+	var id := str(e["story"])
+	if id == "tajny":
+		return m.tajny != null and (m.tajny.active or m.stories.admitted(id, true)) and (not m.stories.opening_available.is_valid() or m.stories.opening_available.call())
+	var i: int = m.stories.find(id)
+	if i < 0:
+		return false
+	var ready: Callable = m.stories.defs[i].get("ready", Callable())
+	return not ready.is_valid() or bool(ready.call())
+
+
+## The friend picked with START greets on arrival (main.gd `_build_stories`, once).
+static func wire_stories(m: Node) -> void:
+	m.stories.start_wish = func() -> String: return str(m.quest_pin.get("start_story", ""))
+
+
+## The first receipt's choice (tajny_klient.gd `receipt_answer`; F 2026-12-26, "the map opens with three missions"): the
+## full map with the posters and one line that says what to do. False when the map can't open now.
+static func first_choice(m: Node) -> bool:
+	m._open_full_map()
+	if not m.hud.full_map_open():
+		return false
+	var map: Control = m.hud.full_map
+	map.closed.connect(func() -> void: m.tajny.map_closed.call_deferred(), CONNECT_ONE_SHOT)  # after START has begun its mission
+	map.first_choice()
+	return true
+
+
+## Offer `o` starts: one with a place shows the way there, by car or from the air, and the car stays where it is; a
+## friend's by their offer card, with no phone to answer first (START was the yes); another request by its own.
+static func go(m: Node, o: Dictionary) -> void:
+	if m.first10 != null:
+		m.first10.yield_road()
+	if m.rivals != null:
+		m.rivals.drop_prompt()
+	var e: Dictionary = o["place"]
+	if e.is_empty():
+		if m.quest_pin.has("start_story"):
+			m.quest_pin = {}
+		print("play now: %s asked for" % o["id"])
+		if str(o["ask"].get("action", "")) == "story":
+			story(m, str(o["ask"]["story"]), func(id: String) -> bool: return m.stories.play_now(id, int(o["stage"]) > 0))
+		elif str(o["key"]) == "race":
+			m._call_rival_out(int(o["ask"].get("rung", -1)))
+		else:
+			m._on_quest_picked(o["ask"])
+		return
+	if m.jobs != null and str(e["group"]) in ["kebab", "sloik"]:
+		m.jobs.warm(e["at"])
+	m._on_quest_picked(MapTrack.start_pin(e))
+	print("play now: %s, the way to %s" % [o["id"], e["at"]])
+
+
+## Questline `id` begins by `how` (stories.start: QUESTS' CALL; stories.play_now: START), or a toast says why not.
+static func story(m: Node, id: String, how: Callable) -> void:
+	if m.first10 != null:
+		m.first10.yield_road()
+	var replaying: bool = m.stories.admitted(id, true)
+	if not bool(how.call(id)):
+		m.hud.toast("Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first", Messages.ALERT)
+	elif not replaying or m.quest_pin.has("start_story"):
+		m.quest_pin = {}

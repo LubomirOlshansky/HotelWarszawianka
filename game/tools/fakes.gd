@@ -38,9 +38,11 @@ extends RefCounted
 
 const Chatter := preload("res://scripts/chatter.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
+const GameSfx := preload("res://scripts/sfx.gd")
 
 
 class Hud extends CanvasLayer:
+	signal vehicle_pressed
 	signal card_pressed(index: int)
 	signal abort_pressed
 	signal challenge_pressed
@@ -53,8 +55,11 @@ class Hud extends CanvasLayer:
 	## The card that is up: its title ("" when none), its text, how many buttons, and the words on
 	## them in order.
 	var card := ""
+	## hud.gd `quest_on`: something the player took is on (main.gd).
+	var quest_on: Callable
 	## hud.gd `vehicle_shown`: HELI unlocked (jobs.gd says the unlock on the first receipt when not).
 	var vehicle_shown := true
+	var race_view := false
 	var body := ""
 	var buttons := 0
 	var button_words := PackedStringArray()
@@ -140,6 +145,10 @@ class Hud extends CanvasLayer:
 	## What the player holds (hud.gd `release_all`): a check sets it, whoever pauses the game lets go of it.
 	var held := false
 
+	## Whether an activity has put the zoom buttons away (hud.gd `hold_zoom`).
+	var zoom_held := false
+	func hold_zoom(on: bool) -> void:
+		zoom_held = on
 	func release_all() -> void:
 		held = false
 
@@ -178,6 +187,21 @@ class Hud extends CanvasLayer:
 		side = true
 		face = f
 		body_en = be
+
+	## A quest's invite: its start buttons, then the ×.
+	func show_invite(what: Dictionary, _origin := 0) -> void:
+		var btn := PackedStringArray()
+		for g: Array in what["go"]:
+			btn.append("%s|%s" % g)
+		btn.append("×")
+		var says: Array[String] = []
+		for k in 2:
+			var tag: Array = what["tag"]
+			says.append(" ".join([str(tag[k]) if not tag.is_empty() else "", str(what["line"][k]), str(what["reward"][k])]).strip_edges())
+		_up(str(what["head"][0]).replace("\n", " "), says[0], btn)
+		side = true
+		card_en = str(what["head"][1]).replace("\n", " ")
+		body_en = says[1]
 
 	func _up(title: String, text: String, btn: PackedStringArray) -> void:
 		_owner = null
@@ -234,6 +258,8 @@ class Hud extends CanvasLayer:
 	var card_ticket := {}
 	func set_card_ticket(parts: Dictionary) -> void:
 		card_ticket = parts
+		if int(parts.get("close", -1)) >= 0:
+			close_as = int(parts["close"])
 
 	## As hud.gd: whether the HELI chip is locked (it toasts then). A check sets `vehicle_locked`.
 	var vehicle_locked := false
@@ -284,6 +310,11 @@ class Hud extends CanvasLayer:
 	var nitro_taps := 0
 	var nitro_display: Array = []
 
+	## A finger on the nitro's place, or on the horn that has it: the real one counts it only for an owner that asked.
+	func tap_nitro() -> void:
+		if capture_nitro_taps:
+			nitro_taps += 1
+
 	func consume_nitro_taps() -> int:
 		var taps := nitro_taps
 		nitro_taps = 0
@@ -291,6 +322,16 @@ class Hud extends CanvasLayer:
 
 	func set_nitro(owned: bool, charge: float, bottles := 2, burning := false) -> void:
 		nitro_display = [owned, charge, bottles, burning]
+
+	var horn: Array = [false, 1.0, false]
+
+	## The pedals are off the screen while the car is held.
+	var pedals_hidden := false
+	func set_pedals_hidden(on: bool) -> void:
+		pedals_hidden = on
+
+	func set_horn(on: bool, ready: float, lit: bool) -> void:
+		horn = [on, ready, lit]
 
 	func set_minimap_dots(points: PackedVector2Array, _colours: PackedColorArray) -> void:
 		mini_dots = points.size()
@@ -468,6 +509,8 @@ class Hud extends CanvasLayer:
 	var _tick_at := -1
 
 	func cue(n: String) -> void:
+		if not GameSfx.UI.has(n):
+			push_error("no interface sound named \"%s\": the game plays nothing (sfx.gd UI)" % n)
 		cues.append(n)
 
 	func tick_clock(left: float) -> void:
@@ -494,6 +537,11 @@ class Hud extends CanvasLayer:
 
 	func set_quest_dots(points: PackedVector2Array, _colours: PackedColorArray) -> void:
 		dots = points.size()
+
+	## As hud.gd: a guided flight keeps the ▲ ▼ pads away.
+	var guided := false
+	func set_guided(on: bool) -> void:
+		guided = on
 
 	func set_hush(on: bool) -> void:
 		hush = on
@@ -524,6 +572,9 @@ class Hud extends CanvasLayer:
 	var calls_ok := true
 
 	func call_ok() -> bool:
+		return calls_ok
+
+	func offer_ok() -> bool:
 		return calls_ok
 
 	## What `ring_ok` answers (hud.gd: a ringing card may come up now, the owed chapter call's and the
@@ -755,6 +806,51 @@ class Calls extends "res://scripts/activity.gd":
 		_aim = aim
 
 
+## A real save with its atomic temporary file obstructed, as in check_garage.gd.
+class ShopWrite extends RefCounted:
+	var wallet := preload("res://scripts/wallet.gd").new()
+	var receipt := ConfigFile.new()
+	var changes: Array = []
+	var _before: PackedByteArray
+	var _writes: int
+
+	func _init(name: String, balance: int, respect := 0) -> void:
+		wallet.path = "user://check_shop_%s_%d.cfg" % [name, OS.get_process_id()]
+		wallet.zl = balance
+		wallet.respect = respect
+		wallet.changed.connect(_changed)
+
+	func block() -> void:
+		wallet.save()
+		assert(wallet.save_error == OK)
+		_before = FileAccess.get_file_as_bytes(wallet.path)
+		_writes = wallet.write_count()
+		var err := DirAccess.make_dir_absolute(wallet.path + ".tmp")
+		assert(err == OK)
+
+	func failed() -> bool:
+		return wallet.save_error != OK and wallet.write_count() == _writes + 1 \
+				and changes.is_empty() and FileAccess.get_file_as_bytes(wallet.path) == _before
+
+	func unblock() -> void:
+		var err := DirAccess.remove_absolute(wallet.path + ".tmp")
+		assert(err == OK)
+
+	func committed(balance: int, delta: int, publishes := true) -> bool:
+		var writes_ok: bool = wallet.save_error == OK and wallet.write_count() == _writes + 2 and wallet.zl == balance
+		if publishes:
+			return writes_ok and changes == [[balance, delta, balance]]
+		return writes_ok and changes.is_empty() and receipt.load(wallet.path) == OK
+
+	func close() -> void:
+		DirAccess.remove_absolute(wallet.path)
+		wallet.free()
+
+	func _changed(balance: int, _respect: int, delta: int) -> void:
+		var err := receipt.load(wallet.path)
+		changes.append([balance, delta, receipt.get_value("wallet", "zl", -1) if err == OK else -1])
+
+
 class Wallet extends Node:
 	## wallet.gd's: a job paid, inside the pay (first10.gd opens HELI on it).
 	signal job_paid(kind: String)
@@ -789,12 +885,24 @@ class Wallet extends Node:
 		payments.append([amount, gain, kind])
 		job_paid.emit(kind)
 
-	## wallet.gd's `spend`: false (and nothing taken) when there is not enough.
-	func spend(amount: int) -> bool:
-		if amount < 0 or amount > money:
-			return false
-		money -= amount
-		return true
+	## The in-memory purchase, as with a --nosave wallet.
+	func commit_shop(price: int, apply := Callable()) -> String:
+		if price < 0 or (price > 0 and price > money):
+			return "short"
+		money -= price
+		if apply.is_valid():
+			apply.call()
+		saves += 1
+		return ""
+
+	func commit_fine(price: int, loss: int, least: int) -> int:
+		var taken := clampi(respect - least, 0, maxi(loss, 0))
+		if price == 0 and taken == 0:
+			return 0
+		return taken if commit_shop(price, func() -> void: respect -= taken) == "" else -1
+
+	func keep_progress(key: String, value: Variant) -> void:
+		keep[key] = value
 
 	## wallet.gd's `best_time`: the best time under the key, -1.0 when there is none.
 	func best_time(key: String) -> float:
@@ -837,8 +945,28 @@ class Wallet extends Node:
 	## wallet.gd's `save`: how often it was asked for.
 	var saves := 0
 
+	func hold_save() -> void:
+		pass
+
+	func release_save() -> void:
+		pass
+
 	func save() -> void:
 		saves += 1
+
+
+## Records a game's time change without rendering the new sky.
+class Clock extends Node:
+	var hour := 23.0
+
+	func local_clock() -> Dictionary:
+		return {"hour": hour, "weekday": 3}
+
+	func set_hour(value: float, _instant := false) -> void:
+		hour = value
+
+	func lit() -> bool:
+		return hour < 7.0 or hour >= 18.0
 
 
 ## map_builder.gd's heights for a check with no city: the ground, the terrain, every deck and tunnel floor and
@@ -848,6 +976,9 @@ class Wallet extends Node:
 ## play something else. A check that needs a slope, a shore or its own roofs writes a class that extends
 ## this one with those functions only; they must take the game's arguments (check_fakes.gd A and B).
 class FlatMap extends Node3D:
+	## The ground's material, which main.gd hands to what paints on it.
+	var flat_material: ShaderMaterial
+
 	## What `roof_height` answers: far under everything, so no point is under a roof (-INF for a check whose
 	## map said so).
 	var roof_level := -1000.0
@@ -904,10 +1035,26 @@ class BuilderMap extends Node3D:
 	var _wall_faces := PackedVector3Array()
 	var data: Dictionary = {}
 	var _terrain := {"step": 10.0}
+	var flat := 0.0  # the height of the flat ground (export_sites.gd --ground=)
+	var hills := {}  # or the real ground, terrain.json as read (export_sites.gd --ground=map)
 	## How many triangles the builders laid on the roof grid (`_roof_triangle`).
 	var roof_tris := 0
 	## The sunken places (map_builder SUNKEN) on the flat ground: tops at 0, floors 3.4 m under it.
 	var _sunk: Array[Dictionary] = []
+	## The Christmas set's nodes (Place.pour_xmas, part_xmas), shown and hidden by the map's own rule.
+	var xmas_shown := true
+	var _xmas_nodes: Array[Node] = []
+
+	func join_xmas(n: Node) -> void:
+		n.add_to_group(&"xmas_set")
+		_xmas_nodes.append(n)
+
+	func show_xmas(on: bool) -> void:
+		xmas_shown = on
+		var mb: GDScript = load("res://scripts/map_builder.gd")
+		for n in _xmas_nodes:
+			if is_instance_valid(n):
+				mb.show_xmas_node(n, on)
 
 	func _init() -> void:
 		# Loaded here, not preloaded at the top: every check takes fakes.gd, and only these build.
@@ -944,8 +1091,13 @@ class BuilderMap extends Node3D:
 				return true
 		return false
 
-	func terrain_height(_x: float, _z: float) -> float:
-		return 0.0
+	func terrain_height(x: float, z: float) -> float:
+		if hills.is_empty():
+			return flat
+		var i := clampi(roundi((x - float(hills["x0"])) / float(hills["step"])), 0, int(hills["nx"]) - 1)
+		var j := maxi(roundi((z - float(hills["z0"])) / float(hills["step"])), 0)
+		var h: Array = hills["h"]
+		return float(h[mini(j * int(hills["nx"]) + i, h.size() - 1)])
 
 	func ground_height(_x: float, _z: float) -> float:
 		return 0.0
@@ -1134,6 +1286,9 @@ class Sfx extends Node3D:
 	## Every `play_at`'s [name, where], in order.
 	var played: Array = []
 	var softened := 0
+	## The rig's load (toilet_run.gd): the knocking cabins and the runners' feet.
+	var rattle := 0.0
+	var feet := 0.0
 
 	## THE TAPCZAN's room bed (sfx.gd `pub_bed`): on while the player is inside.
 	var pub_on := false
@@ -1142,8 +1297,12 @@ class Sfx extends Node3D:
 		played.append([n, at])
 
 	## A one-shot with no place (sfx.gd `play`): kept as [name, Vector3.INF].
-	func play(n: String, _gain_db := 0.0, _pitch := 1.0, _bus := &"SFX") -> void:
+	func play(n: String, _gain_db := 0.0, _pitch := 1.0, _bus := &"SFX") -> int:
 		played.append([n, Vector3.INF])
+		return -1
+
+	func horn_player() -> void:
+		play("horn_player")
 
 	func pub_bed(on: bool) -> void:
 		pub_on = on
@@ -1207,7 +1366,7 @@ class Walkers extends Node3D:
 		return footway
 
 	## How many walkers it startled: none here.
-	func startle(_at: Vector2, _r: float) -> int:
+	func startle(_at: Vector2, _r: float, _run := 0.0, _level := INF) -> int:
 		startled += 1
 		return 0
 
@@ -1215,7 +1374,7 @@ class Walkers extends Node3D:
 	var leaps := 0
 	var leap_answer := 0
 
-	func leap(_at: Vector2, _dir: Vector2, _r: float) -> int:
+	func leap(_at: Vector2, _dir: Vector2, _r: float, _related := false, _level := INF) -> int:
 		leaps += 1
 		return leap_answer
 

@@ -6,6 +6,9 @@
     python3 -I tools/open_passages.py --check [MAP_DIR]  exit 1 unless every one can be driven through
                                                          (verify.sh step `openpassages`)
     python3 -I tools/open_passages.py --list [MAP_DIR]   the streets still cut under a building
+    python3 -I tools/open_passages.py --selftest [MAP_DIR]   breaks a copy of the map in memory (a pavement
+                                                         gone, the street round the hole cut off, a stale
+                                                         `scc`) and proves --check sees each one
 
 OpenStreetMap maps the stretch of a street under a building as its own way, `tunnel=building_passage`.
 bake_osm.py leaves every such way out (check_roads C7), because most lead through a gate or a wall the
@@ -21,7 +24,11 @@ For each place, between the two road ends `a` and `b`:
   used to end there set as at any plain join of two ways; `scc` worked out again;
 - `kerbs` and `markings`: the lines that stop at `b` run on to `a`: onto the line that waits there,
   or, for lane and cycle paint with nothing to meet, PAINT_SHORT before the end;
-- `paths`: the pavements either side, cut by the same rule (`walks`: their two ends each).
+- `paths`: the pavements either side, cut by the same rule (`walks`: their two ends each). They are
+  looked for and joined on their own: a map with the street through and a pavement missing is not done.
+
+--check works the lane graph's connectivity out again from its edges: the stored `scc` flags are what a
+broken map would still claim.
 
 Deterministic, standard library only. After it: tools/bake_sectors.py, bake_city.gd.
 """
@@ -90,6 +97,13 @@ def joined(out, place):
     return road and na >= 0 and nb >= 0 and (na, nb) in ends and (nb, na) in ends
 
 
+def missing_walks(out, place):
+    """The place's pavements that no path runs along from end to end."""
+    have = [(p[0], p[-1]) for p in (_pts(w["p"]) for w in out["paths"]) if len(p) > 1]
+    return [(p, q) for p, q in place["walks"]
+            if not any((_at(a, p) and _at(b, q)) or (_at(a, q) and _at(b, p)) for a, b in have)]
+
+
 def _lanes(out, place):
     """The two new edges, each with the lanes of the edge it continues, and the trims at the joins."""
     graph = out["graph"]
@@ -156,6 +170,12 @@ def _lines(out, place, width):
     return notes
 
 
+def connected(graph):
+    """Per node, 1 when it is in the city's one big connected part, from the edges as they are."""
+    import graft_graph
+    return graft_graph.scc_of(len(graph["nodes"]) // 2, graph["edges"], graph["portals"])
+
+
 def _covers(out, place):
     """Whether this map has any road near the place: a bake of another box (tools/corner_rules_test.py's
     small street) has nothing to join there. A street that only moved still stops the bake."""
@@ -165,13 +185,19 @@ def _covers(out, place):
 
 def apply(out):
     """Joins every PASSAGES place the map still has open; returns one line for the bake log."""
-    import graft_graph
     done = []
+    street = False
     for place in PASSAGES:
-        if joined(out, place):
-            continue
         if not _covers(out, place):
             continue
+        walks = missing_walks(out, place)
+        for p, q in walks:
+            out["paths"].append({"p": [*p, *q], "w": 2.2, "k": "foot"})
+        if joined(out, place):
+            if walks:
+                done.append(f"{place['id']} ({len(walks)} pavement)")
+            continue
+        street = True
         ra, rb = _road_at(out, place["a"]), _road_at(out, place["b"])
         if ra is None or rb is None or ra is rb:
             raise SystemExit(f"open_passages: {place['id']}: no two road ends at the hole (the street moved: measure it again)")
@@ -180,12 +206,10 @@ def apply(out):
         notes = _lines(out, place, rb["w"])
         out["roads"].append({"p": [*place["a"], *place["b"]], **{k: rb[k] for k in ("w", "k", "oneway", "lanes", "name", "bridge")}})
         _lanes(out, place)
-        for p, q in place["walks"]:
-            out["paths"].append({"p": [*p, *q], "w": 2.2, "k": "foot"})
         done.append("%s (%.1f m, %s)" % (place["id"], math.dist(place["a"], place["b"]),
                                        ", ".join(f"{n} {k}" for k, n in sorted(notes.items()))))
-    if done:
-        out["graph"]["scc"] = graft_graph.scc_of(len(out["graph"]["nodes"]) // 2, out["graph"]["edges"], out["graph"]["portals"])
+    if street:
+        out["graph"]["scc"] = connected(out["graph"])
     return ("joined " + "; ".join(done)) if done else "nothing to join"
 
 
@@ -229,18 +253,69 @@ def cut_streets(out):
 
 
 def check(out):
-    bad = [p["id"] for p in PASSAGES if not joined(out, p)]
-    scc = out["graph"]["scc"]
+    bad = []
+    graph = out["graph"]
+    scc = connected(graph)
     for p in PASSAGES:
-        if p["id"] not in bad and not all(scc[_node(out["graph"], p[e])] for e in "ab"):
+        walks = len(missing_walks(out, p))
+        if walks:
+            bad.append(f"{p['id']} ({walks} of {len(p['walks'])} pavements missing)")
+        if not joined(out, p):
+            bad.append(p["id"] + " (the street)")
+            continue
+        ends = [_node(graph, p[e]) for e in "ab"]
+        if not all(scc[i] for i in ends):
             bad.append(p["id"] + " (cut off from the city)")
+        elif not all(graph["scc"][i] for i in ends):
+            bad.append(p["id"] + " (the stored scc says it is cut off)")
     return bad
+
+
+def selftest(out):
+    """Problems found by breaking copies of a good map; the map itself is left as it was."""
+    import copy
+    problems = []
+
+    def expect(what, m, word):
+        found = check(m)
+        if (word not in "; ".join(found)) if word else found:
+            problems.append(f"{what}: --check says {found or 'OK'}, expected {word or 'OK'}")
+
+    def part():
+        # Only what a check or a repair touches is copied: the whole map is 20 MB.
+        return {**out, "paths": list(out["paths"]), "graph": copy.deepcopy(out["graph"])}
+
+    expect("the map as it is", out, "")
+    place = PASSAGES[0]
+    for gone in (place["walks"], place["walks"][:1]):
+        m = part()
+        m["paths"] = [w for w in m["paths"] if not any(
+            {True} == {_at(_pts(w["p"])[k], e) for k, e in ((0, p), (-1, q))} for p, q in gone)]
+        expect(f"{len(gone)} pavements gone", m, "pavements missing")
+        apply(m)
+        expect(f"{len(gone)} pavements gone, then joined again", m, "")
+        if len(m["paths"]) != len(out["paths"]):
+            problems.append(f"{len(gone)} pavements gone: the repair left {len(m['paths'])} paths of {len(out['paths'])}")
+    m = part()
+    ends = {_node(m["graph"], place[e]) for e in "ab"}
+    for e in m["graph"]["edges"]:   # turned back on themselves: the portals name edges by their index
+        if (e["a"] in ends) != (e["b"] in ends):
+            e["a"] = e["b"] = e["b"] if e["a"] in ends else e["a"]
+    expect("the street cut on both sides, scc as stored", m, "cut off from the city")
+    m = part()
+    m["graph"]["edges"] = [e for e in m["graph"]["edges"] if not (e["a"] in ends and e["b"] in ends)]
+    expect("the lanes under the building gone", m, "the street")
+    m = part()
+    for i in ends:
+        m["graph"]["scc"][i] = 0
+    expect("a stale scc", m, "stored scc")
+    return problems
 
 
 def main(argv):
     flags = {a for a in argv if a.startswith("--")}
     args = [a for a in argv if not a.startswith("--")]
-    if flags - {"--dry", "--check", "--list"}:
+    if flags - {"--dry", "--check", "--list", "--selftest"}:
         print(__doc__)
         return 2
     path = os.path.join(args[0] if args else os.path.join(HERE, "..", "game", "map"), "centrum.json")
@@ -252,9 +327,15 @@ def main(argv):
             print(f"  {name}: {d} m, --at={a[0]},{a[1]} to {b[0]},{b[1]}")
         print(f"open_passages: {len(rows)} streets are still cut under a building")
         return 0
+    if "--selftest" in flags:
+        problems = selftest(out)
+        for p in problems:
+            print("  " + p)
+        print("open_passages selftest: " + ("FAIL" if problems else "OK"))
+        return 1 if problems else 0
     if "--check" in flags:
         bad = check(out)
-        print("open_passages: " + ("FAIL, not joined: " + ", ".join(bad) if bad else f"OK ({len(PASSAGES)} joined)"))
+        print("open_passages: " + ("FAIL, not joined: " + ", ".join(bad) if bad else f"OK ({len(PASSAGES)} joined, pavements and all)"))
         return 1 if bad else 0
     before = json.dumps(out)
     print("open_passages: " + apply(out))

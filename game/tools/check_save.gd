@@ -40,10 +40,12 @@ extends SceneTree
 ## Never touches the real user://save.cfg or settings.cfg; deletes its scratch files.
 ##   godot --headless --path game --script res://tools/check_save.gd
 
+const DriftStars := preload("res://scripts/drift_stars.gd")
 const Floor := preload("res://scripts/chair3d/floor.gd")
 const ChairRace := preload("res://scripts/chair_race.gd")
 const ErrorTrap := preload("res://scripts/error_trap.gd")
 const Ghost := preload("res://scripts/chair_ghost.gd")
+const Upgrades := preload("res://scripts/upgrades.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const JobPlaces := preload("res://scripts/job_places.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
@@ -53,6 +55,8 @@ const Settings := preload("res://scripts/settings.gd")
 const First10 := preload("res://scripts/first10.gd")
 const LessonSteps := preload("res://scripts/lesson_steps.gd")
 const Activities := preload("res://scripts/activities.gd")
+const ClosedRace := preload("res://scripts/closed_race.gd")
+const Rally := preload("res://scripts/rally.gd")
 const Title := preload("res://scripts/title.gd")
 const Fakes := preload("res://tools/fakes.gd")
 var _scratch_dir := "res://.godot/check-save-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
@@ -81,6 +85,8 @@ func _initialize() -> void:
 	_malformed_intro_value()
 	_malformed_every_section()
 	_round_trip()
+	_upgrade_profile()
+	_malformed_rally_record()
 	_seen_after_downgrade()
 	_chairs()
 	_cup_saves()
@@ -131,6 +137,8 @@ func _v1_fixture() -> ConfigFile:
 	cfg.set_value("police", "escapes_total", 3)
 	cfg.set_value("keep", "podwozka_ratings", [5, 4, 5])
 	cfg.set_value("keep", "podwozka_streak", 2)
+	cfg.set_value("keep", "bokiem_run_wisla", 4210)
+	cfg.set_value("keep", "bokiem_stars_wisla", 5)
 	cfg.set_value("notes", "patelnia", 20261029)
 	cfg.set_value("notes", "bulwary", 20261030)
 	cfg.set_value("notes_chapters", "schodki", 20261030)
@@ -153,6 +161,7 @@ func _check_v1_values(w: Node, label: String) -> void:
 	_expect(w.cautions_today == 2 and w.cautions_day == 20261031 and w.escapes_total == 3, "%s: police %d %d %d" % [label,
 			w.cautions_today, w.cautions_day, w.escapes_total])
 	_expect(w.keep.get("podwozka_ratings") == [5, 4, 5] and int(w.keep.get("podwozka_streak", 0)) == 2, "%s: keep %s" % [label, w.keep])
+	_expect(DriftStars.kept(w.keep, "wisla") == 5 and int(w.keep.get(DriftStars.run_key("wisla"), 0)) == 4210, "%s: the drift stars %s" % [label, w.keep])
 	_expect(w.notes == {"patelnia": 20261029, "bulwary": 20261030}, "%s: notes %s" % [label, w.notes])
 	_expect(w.chapters_done == {"schodki": 20261030}, "%s: chapters %s" % [label, w.chapters_done])
 	_expect(w.tracks == {3: 20261030} and w.track_chapters == 1, "%s: polnoc %s %d" % [label, w.tracks, w.track_chapters])
@@ -360,6 +369,22 @@ func _round_trip() -> void:
 	w.set_run_origin("padel", 12, 7)
 	w.set_run_origin("chairs", 10, 9)
 	w.set_meet_rematch(50, true)
+	_expect(not Upgrades.boar_worn(w.keep), "a missing dashboard choice is off")
+	for bad: Variant in [1, "true", [], {}, null]:
+		_expect(not Upgrades.boar_worn({Upgrades.BOAR: bad}), "invalid dashboard choice %s is off" % [bad])
+	_expect(w.try_keep_toggle(Upgrades.BOAR, true), "dashboard equipment saves immediately")
+	w.keep_set("view_button_drives_v1", 2)
+	preload("res://scripts/hints.gd").new().acknowledge_view(w)
+	w.keep_set("street_pb_v1", {"Tamka":{"ms":16230,"cm":16282}})
+	w.keep_set("radar_pb_v1", {"tamka_e":48})
+	w.keep_set(ClosedRace.KOSZYKI_DRIVEN, true)
+	var rally := Rally.new()
+	rally._course_id = "karowa"
+	rally.wallet = w
+	rally._keep_best(78.1)
+	rally._from_above = true
+	rally._keep_best(82.4)
+	rally.free()
 	w.set_meet_night(3, 2, 160)
 	w.districts = {"powisle": 20261031, "srodmiescie": 20261030}
 	w.syrenki = {"s01": 20261031}
@@ -385,6 +410,16 @@ func _round_trip() -> void:
 	var b := Wallet.new()
 	b.path = _scratch
 	b.load_save()
+	_expect(b.keep.get("view_button_v1", false) and b.keep.get("view_button_drives_v1") == 2, "the camera introduction and its drive count survive a reload")
+	_expect(b.keep.get("street_pb_v1") == {"Tamka":{"ms":16230,"cm":16282}} and b.keep.get("radar_pb_v1") == {"tamka_e":48}, "road records round-trip")
+	_expect(b.keep.get(ClosedRace.KOSZYKI_DRIVEN) == true, "Koszyki's first finish survives a restart")
+	var reopened := Rally.new()
+	reopened._course_id = "karowa"
+	reopened.wallet = b
+	_expect(is_equal_approx(reopened.best(false), 78.1) and is_equal_approx(reopened.best(true), 82.4)
+			and reopened.idle(), "Karowa reopens with both records and no active run")
+	reopened.free()
+	_expect(Upgrades.boar_worn(b.keep), "dashboard boar survives a restart")
 	_expect(b.meet_rematch() == {"stake": 50, "earned": true}, "a rematch stake survives a restart")
 	_expect(b.meet_night() == {"tier": 3, "place": 2, "stake": 160}, "a paid race's tier, place and stake survive a restart")
 	_expect(b.run_origin("padel") == {"origin_launch": 12, "origin_run": 7} and b.run_origin("tajny").is_empty(),
@@ -638,6 +673,54 @@ func _chairs() -> void:
 	_chairs_3b()
 
 
+## A broken Karowa record must let QUESTS open and be replaceable at the next finish.
+func _malformed_rally_record() -> void:
+	var stage: Dictionary = Rally.RallyStage.stage_table()[0]
+	var id := str(stage["id"])
+	var version := int(stage["version"])
+	var trap := ErrorTrap.new()
+	OS.add_logger(trap)
+	for record: Dictionary in [{"v": version, "behind": [], "above": 82.4}, {"v": [], "behind": 78.1}]:
+		var cfg := ConfigFile.new()
+		cfg.set_value("wallet", "zl", 20)
+		cfg.set_value("keep", Rally.KEEP, {id: record})
+		_expect(cfg.save(_scratch_bad) == OK, "Karowa malformed record fixture saves")
+		var w := Wallet.new()
+		w.path = _scratch_bad
+		w.load_save()
+		var errors := trap.total
+		var facts := QuestBook.rally_facts(w)
+		var tabs := QuestBook.tabs({"rally": facts, "entries": [{"group": "rally", "pl": "Karowa", "en": "Karowa"}]})
+		var rivals: Array[Dictionary] = tabs.filter(func(tab: Dictionary) -> bool: return tab["key"] == "rivals")
+		_expect(trap.total == errors and not rivals.is_empty() and not rivals[0]["items"].is_empty()
+				and facts["records"].size() == int(record.has("above")), "QUESTS omits the bad Karowa record without a conversion error")
+		var rally := Rally.new()
+		rally.wallet = w
+		rally.hud = Fakes.Hud.new()
+		rally._sign = Rally.RallySign.new()
+		rally._scene = preload("res://scripts/rally_scene.gd").new()
+		rally.word_group = "rally"
+		rally._course_id = id
+		rally.way = Rally.RallyStage.new()
+		rally.way.medals = stage["medals"]
+		rally.race_t = 80.0
+		rally._over_line()
+		var back := Wallet.new()
+		back.path = _scratch_bad
+		back.load_save()
+		rally.wallet = back
+		_expect(trap.total == errors and is_equal_approx(rally.best(false), 80.0)
+				and (not record.has("above") or is_equal_approx(rally.best(true), 82.4)),
+				"the next Karowa finish repairs the bad record and preserves the other valid view")
+		rally._sign.free()
+		rally._scene.free()
+		rally.hud.free()
+		rally.free()
+		back.free()
+		w.free()
+	OS.remove_logger(trap)
+
+
 ## Both builds share the same wallet version. Opening the new UI leaves the archived data untouched.
 func _cup_saves() -> void:
 	_drop(_scratch)
@@ -814,6 +897,7 @@ func _newer() -> void:
 	cfg.set_value("intro", "tajny_no", 1)
 	cfg.set_value("intro", "janusz_retry", 1)
 	cfg.set_value("keep", "run_origin", {"padel": {"launch": 4, "run": 3}})
+	cfg.set_value("keep", "radar_pb_v1", {"tamka_e":48})
 	cfg.save(_scratch_new)
 	var before := FileAccess.get_file_as_string(_scratch_new)
 	var w := Wallet.new()
@@ -826,6 +910,8 @@ func _newer() -> void:
 	var notes: Dictionary = main.get_script_constant_map().get("SAVE_NOTES", {})
 	_expect(notes.has(w.load_note) and str(notes[w.load_note][3]).contains("will not be saved"),
 			"a newer save supplies the player with a read-only session warning")
+	_expect(w.keep.get("radar_pb_v1") == {"tamka_e":48}, "a road PB is readable in a newer save")
+	w.keep_set("radar_pb_v1", {"tamka_e":56})
 	w.pay(100, 1, "kebab")
 	_expect(FileAccess.get_file_as_string(_scratch_new) == before, "a newer save was overwritten")
 	_expect(not FileAccess.file_exists(w.backup_path(Wallet.VERSION + 1)), "a newer save got a backup")
@@ -838,6 +924,7 @@ func _nosave() -> void:
 	w.path = _scratch_off
 	w.load_save()
 	w.district = "praga"
+	w.keep_set("radar_pb_v1", {"tamka_e":48})
 	w.pay(50, 2, "race")
 	w.find_egg("palma", 20261031)
 	w.districts["praga"] = 20261031
@@ -862,6 +949,63 @@ func _missing() -> void:
 	_expect(w.zl == 0 and w.loaded_version == 0 and w.migrated_from == 0 and w.paint == "red" and w.districts.is_empty(),
 			"a missing file: %s" % w.summary())
 	w.free()
+
+
+## Freeze the profile fields written by the build before the shop write fix.
+func _upgrade_profile() -> void:
+	var profile_path := _scratch_dir.path_join("upgrade-profile.cfg")
+	var settings_path := _scratch_dir.path_join("upgrade-settings.cfg")
+	var career := ConfigFile.new()
+	var paints := {"green": 20261220, "black": 20261224}
+	var cars := {"bolonez": 20261221, "mjata": 20261224}
+	var tune := {"engine": 2, "tyres": 3, "roof_tree": 1}
+	var jobs := {"kebab": 13, "podwozka": 7}
+	var best := {"race_0": 61.4, "race_1": 54.7}
+	var story := {"lesson_done": 1, "opening_rules": 1, "tajny": 3, "tajny_won": 1,
+			"qinvite_tajny": 1, "qtried_tajny": 1, "qdone_tajny": 1, "qgold_tajny": 1}
+	var kept := {"roof_on": "roof_tree", "saving_for": "wing"}
+	career.set_value("save", "sealed", true)
+	career.set_value("save", "version", 4)
+	career.set_value("wallet", "zl", 1200)
+	career.set_value("wallet", "respect", 86)
+	for section: String in ["jobs", "best", "intro", "keep"]:
+		var values: Dictionary = {"jobs": jobs, "best": best, "intro": story, "keep": kept}[section]
+		for key: String in values:
+			career.set_value(section, key, values[key])
+	career.set_value("garage", "paint", "black")
+	career.set_value("garage", "car", "mjata")
+	career.set_value("garage", "nitro", true)
+	for key: String in paints:
+		career.set_value("garage", "own_" + key, paints[key])
+	for key: String in cars:
+		career.set_value("garage", "ownc_" + key, cars[key])
+	for key: String in tune:
+		career.set_value("garage", "tune_" + key, tune[key])
+	career.set_value("end", "ok", true)
+	var camera := ConfigFile.new()
+	camera.set_value("meta", "version", 2)
+	camera.set_value("display", "camera_view", 3)  # Rising
+	_expect(career.save(profile_path) == OK and camera.save(settings_path) == OK, "upgrade fixtures written")
+	for stage: String in ["load", "reload"]:
+		var w := Wallet.new()
+		w.path = profile_path
+		w.load_save()
+		var s := Settings.new()
+		s.path = settings_path
+		s.device = ""
+		s.load_file()
+		_expect(w.load_note == "" and w.loaded_version == 4 and w.zl == 1200 and w.respect == 86,
+				"upgrade %s: the same career and wallet" % stage)
+		_expect(w.jobs == jobs and w.jobs_done() == 20 and w.best == best and w.intro == story and w.keep == kept,
+				"upgrade %s: jobs, records, story and kept progress" % stage)
+		_expect(w.car == "mjata" and w.cars == cars and w.paint == "black" and w.paints == paints
+				and w.tune == tune and w.nitro, "upgrade %s: cars, paints, tuning and nitro" % stage)
+		_expect(s.loaded_version == 2 and s.camera_view == 3, "upgrade %s: Rising camera view" % stage)
+		if stage == "load":
+			w.save()
+			s.save()
+			_expect(w.save_error == OK and s.last_save_ok, "upgrade: career and settings were written")
+		w.free()
 
 
 func _settings() -> void:
@@ -992,14 +1136,19 @@ func _resume() -> void:
 	c.path = _scratch
 	c.load_save()
 	_expect(c.zl == 40 and c.has_progress() and c.intro.has(LessonSteps.STEP_KEY), "before the new game: %s" % c.summary())
+	c.keep_set("street_pb_v1", {"Tamka":{"ms":15000,"cm":15000}})
+	c.keep_set("radar_pb_v1", {"tamka_e":42})
+	before = FileAccess.get_file_as_string(_scratch)
 	_expect(c.start_over(), "start_over refused")
 	_expect(FileAccess.get_file_as_string(c.previous_path()) == before, "the old save not kept as %s" % c.previous_path())
 	_expect(c.zl == 0 and not c.has_progress(), "start_over left %s" % c.summary())
 	var d := Wallet.new()
 	d.path = _scratch
 	d.load_save()
-	_expect(d.zl == 0 and d.resume_spot().is_empty() and d.jobs.is_empty() and d.intro.is_empty(),
-			"after a new game the file has %s" % d.summary())
+	_expect(not d.keep.has("street_pb_v1") and not d.keep.has("radar_pb_v1"), "New Game clears old road records")
+	_expect(d.zl == 0 and d.resume_spot().is_empty() and d.jobs.is_empty() and not d.has_progress()
+			and d.intro.get(Wallet.DELIVERY_CHOICE_KEY) == First10.DeliveryPick.WAITING,
+			"a new game arms the first-delivery choice and keeps no old progress: %s" % d.summary())
 	c.free()
 	d.free()
 	# A newer build's file: never wiped.
@@ -1513,17 +1662,17 @@ func _settlement() -> void:
 	w.pay(100, 0)
 	var before := w.write_count()
 	var old := _bytes(_scratch)
-	var bought: bool = w.settle(func() -> bool:
-		var paid := w.spend(30)
-		w.keep_set("settled_purchase", true)
+	var result: String = w.settle(func() -> String:
+		w.pay(30)
+		w.keep_set("settled_reward", true)
 		_expect(_bytes(_scratch) == old, "a settlement changed the disk before its callback returned")
-		return paid
+		return "paid"
 	)
-	_expect(bought and w.write_count() == before + 1, "a settlement returns its result and writes once")
+	_expect(result == "paid" and w.write_count() == before + 1, "a settlement returns its result and writes once")
 	var back := Wallet.new()
 	back.path = _scratch
 	back.load_save()
-	_expect(back.zl == 70 and back.keep.get("settled_purchase") == true, "the settlement reloads with both changes")
+	_expect(back.zl == 130 and back.keep.get("settled_reward") == true, "the settlement reloads with both changes")
 	back.free()
 	w.free()
 

@@ -72,7 +72,6 @@ var _pts := PackedVector2Array()
 var _cum := PackedFloat32Array()
 var _len := 0.0
 var _pause_s := 0.0
-var _passed_pause := false
 var _t := 0.0
 var _quiet := 0.0
 var _blocked := false

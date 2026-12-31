@@ -42,6 +42,7 @@ class FakeDriver extends RefCounted:
 	var ghost := false
 	var active := true
 	var slot := 3
+	var lorry := false
 	var kind := 0
 	var pos := Vector3(4, 0, 0)
 	var size := Vector3(1.8, 1.5, 4.2)

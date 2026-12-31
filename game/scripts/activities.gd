@@ -50,6 +50,7 @@ const StoryArc := preload("res://scripts/story_arc.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Messages := preload("res://scripts/messages.gd")
 const Pacer := preload("res://scripts/pacer.gd")
+const Appeal := preload("res://scripts/quest_appeal.gd")
 
 enum Callback { EXPIRED, BLOCKED, RINGING }
 
@@ -73,6 +74,8 @@ signal inbox_changed(count: int)
 var world_free: Callable = func() -> bool: return true
 ## A hold shared by automatic offers, including activities with their own world tests.
 var _automatic_hold: Callable
+var _road_taken: Callable
+var _drop_pin: Callable
 ## A reservation can own the status only when no activity owns the run.
 var abort_fallback: Callable
 ## (closing: Activity, air_ok: bool) -> String. Skips automatic-offer pacing for a player request.
@@ -86,6 +89,8 @@ var rang: Callable
 ## () -> bool, story_quests.gd `owes`: a story chapter just ended and its next chapter's friend has
 ## not called yet, so no activity rings by its own clock (`my_turn`; F 2026-12-03).
 var story_owed: Callable
+## Optional world gate for an automatic caller to participate in the offer slot.
+var caller_admitted: Callable
 ## (Activity) -> String: the due, exposed chapter this activity can re-ring for.
 var story_retry: Callable
 ## The opening receives the first automatic invitation. Manual side work still uses the start gate.
@@ -119,14 +124,37 @@ var _last: Activity = null
 var _holds := {}
 
 
-func _init(automatic_hold := Callable(), fallback := Callable()) -> void:
+## `road_taken`: told as any run but the order's own starts (main.gd drops the GŁODNO pickup). `drop_pin`: main.gd's pin goes.
+func _init(automatic_hold := Callable(), fallback := Callable(), road_taken := Callable(), drop_pin := Callable()) -> void:
 	_automatic_hold = automatic_hold
 	abort_fallback = fallback
+	_road_taken = road_taken
+	_drop_pin = drop_pin
 
 
-## A taken food order holds offers until its tracked route is reached or expires.
-func automatic_offers_held() -> bool:
-	return _automatic_hold.is_valid() and bool(_automatic_hold.call())
+## The player is on the way to something they took: a food order until its tracked route is reached or expires, or an
+## activity other than `a` that waits at its start (`awaited`).
+func automatic_offers_held(a: Activity = null) -> bool:
+	return awaited(a) != null or (_automatic_hold.is_valid() and bool(_automatic_hold.call()))
+
+
+## The activity (other than `a`) that waits for the player at its start, or null. F 2026-12-27: on the way to Janusz's
+## ring the kebab stands still glowed and took the car, because only a run counted as "something is on".
+func awaited(a: Activity = null) -> Activity:
+	for o in list:
+		if o != a and o.awaits_player():
+			return o
+	return null
+
+
+func road_held(a: Activity) -> bool:
+	return awaited(a) != null
+
+
+## The map's pin went from `was` to `v`: whoever waits at a pinned start hears it.
+func pin_changed(was: Dictionary, v: Dictionary) -> void:
+	for a in list:
+		a.pin_changed(was, v)
 
 
 ## An activity joins: from now on it asks the director whether it may phone. `world`: its own
@@ -139,11 +167,15 @@ func add(a: Activity, world := Callable()) -> void:
 	a.free_now = may_start.bind(a)
 	a.start_blocker = start_blocker.bind(a)
 	a.request_up = offering.bind(a)
-	a.order_holds_offers = automatic_offers_held
+	a.order_holds_offers = automatic_offers_held.bind(a)
+	a.road_held = road_held.bind(a)
+	if _drop_pin.is_valid():
+		a.drop_pin = _drop_pin
 	a.calls_held = holds_calls.bind(a)
 	a.call_waiting = call_on_pill.bind(a)
 	a.rescue_busy = rescue_busy.bind(a)
 	a.my_turn = my_turn.bind(a)
+	a.better_first = better_first.bind(a)
 	a.auto_admitted = automatic_admitted.bind(a)
 	a.opening_settled = opening_settled
 	a.outranked = _outranked_as.bind(a)
@@ -208,6 +240,12 @@ func current() -> Activity:
 	return null
 
 
+## The activity that is on names its own run in QUESTS (a closed race, the boar round-up), so it has a QUIT there.
+func names_run() -> bool:
+	var on := current()
+	return on != null and not on.quest_name().is_empty()
+
+
 func busy() -> bool:
 	return current() != null
 
@@ -248,12 +286,18 @@ func busy_tag() -> String:
 ## others through their own tests). Nor while another one's offer waits on the road (`holds_road`:
 ## Janusz z Paszatem rolling up for the first race).
 func may_start(a: Activity, retry := false) -> bool:
-	if automatic_offers_held() or slot_blocker(a) != null:
+	if automatic_offers_held(a) or slot_blocker(a) != null:
 		return false
 	if retry:
 		return automatic_admitted(a) and (not player_world_block.is_valid() or str(player_world_block.call(null, false)) == "")
 	var world: Callable = _own_world.get(a, world_free)
 	return bool(world.call())
+
+
+## Passive challenges share offer protection without reserving the slot.
+func passive_admitted() -> bool:
+	return opening_settled() and not automatic_offers_held() and slot_blocker() == null \
+			and not offering() and bool(world_free.call())
 
 
 ## PT-72: the player-start gate returns the blocker for queue feedback, or "" when free.
@@ -335,6 +379,26 @@ func my_turn(a: Activity, retry_id := "") -> bool:
 	return true
 
 
+## The rescue line `a` is due: a friend's mission where more happens (quest_appeal.gd), not played yet and
+## open now, rings in its place (F 2026-12-26). The kinds' order alone could not do it: 112's clock is a
+## minute, the cow's seven to eleven, so the cow was never due when 112 was, and no player ever heard her call.
+## One friend's turn at a time: none while one already waits to ring so, nor right after one rang. Otherwise
+## each great mission took 112's turn after the other, a whole call gap each, and in 15 minutes of unanswered
+## calls the dispatcher never rang (nightly calls soak, 2026-12-28).
+func better_first(a: Activity) -> bool:
+	if (_last != null and _last.early_call) or list.any(func(o: Activity) -> bool: return o.came_forward):
+		return false
+	var due: Array[Activity] = []
+	for o in list:
+		if o != a and o.early_call and Appeal.stars(o.invite_id()) > Appeal.stars("call") and automatic_admitted(o):
+			due.append(o)
+	due.sort_custom(func(x: Activity, y: Activity) -> bool: return Appeal.stars(x.invite_id()) > Appeal.stars(y.invite_id()))
+	for o in due:
+		if o.come_forward():
+			return true
+	return false
+
+
 ## Another activity's call of a kind before `a`'s (offer_slot.gd's order) is due and waits: a roadside
 ## offer of `a` (a rival's challenge, a trend fare) gives way to it (Codex review 2026-12-10: those
 ## offers came by their own moment, outside the slot's order).
@@ -402,6 +466,8 @@ func chapter_run() -> bool:
 
 
 func automatic_admitted(a: Activity) -> bool:
+	if caller_admitted.is_valid() and not bool(caller_admitted.call(a)):
+		return false
 	if not _opening_career() or (a != null and a == opening_caller):
 		return true
 	var settled := opening_settled()
@@ -451,19 +517,32 @@ func close_shot(focus: Vector3) -> Vector4:
 
 
 ## The follow camera's `yaw` (degrees) with what an activity asks for (activity.gd `turn_view`).
-func turned(yaw: float) -> float:
+func turned(yaw: float, from_above := false) -> float:
 	for a in list:
-		yaw = a.turn_view(yaw)
+		yaw = a.turn_view(yaw, from_above)
 	return yaw
 
 
+## Whether an activity takes this tap on the city for its own (activity.gd `tapped`).
+func tapped(origin: Vector3, dir: Vector3, info: Dictionary) -> bool:
+	return list.any(func(a: Node) -> bool: return a.tapped(origin, dir, info))
+
+
+## What the see-through window opens on: the vehicle at `pos`, or what an activity shows (activity.gd `shows`).
+func shown(pos: Vector3) -> Vector3:
+	for a in list:
+		pos = a.shows(pos)
+	return pos
+
+
 ## The camera's `pitch` (main.gd's sign: minus degrees over the ground) with what a mission asks for (activity.gd
-## `tilt`: a stadium is looked down into): never less steep than it came.
+## `tilt`: a stadium is looked down into, a picture has its own angle).
 func tilted(pitch: float) -> float:
 	for a in list:
 		var down := a.tilt()
 		if down.y > 0.0:
-			return minf(pitch, lerpf(pitch, -down.x, down.y))
+			var to := lerpf(pitch, -down.x, down.y)
+			return to if down.z > 0.0 else minf(pitch, to)
 	return pitch
 
 
@@ -480,6 +559,12 @@ func grounded() -> Array:
 			if not words.is_empty():
 				return words
 	return []
+
+
+## The pause menu's tow truck: true when the run that is on has put the player back its own way.
+func recover_player() -> bool:
+	var a := current()
+	return a != null and a.recover_player()
 
 
 ## Why the helicopter may not land: [Polish, English] from the run whose load hangs under it, [] with none.
@@ -547,7 +632,13 @@ func abort() -> bool:
 		if a.takes_abort():
 			a.abort()
 			return true
-	return abort_fallback.is_valid() and not busy() and bool(abort_fallback.call())
+	if busy():
+		return false
+	var waits := awaited()
+	if waits != null:
+		waits.let_go()
+		return true
+	return abort_fallback.is_valid() and bool(abort_fallback.call())
 
 
 ## `a` hears the ✕ through the director from now on: its own line to the signal (activity.gd `setup`,
@@ -675,6 +766,13 @@ func _take_offer_slot(keep: Activity) -> void:
 ## them off.
 func _started(a: Activity) -> void:
 	_take_offer_slot(a)
+	# A GŁODNO pickup's card only borrows the idle status line, so a run that took the road made it
+	# vanish without a word (build 22 play-test): let the order go out loud instead.
+	if _road_taken.is_valid() and not a.keeps_pickup():
+		_road_taken.call()
+	var waits := awaited(a)
+	if waits != null:
+		waits.let_go()
 	run_started.emit(a)
 	clear_miss(a)
 	for o in list:

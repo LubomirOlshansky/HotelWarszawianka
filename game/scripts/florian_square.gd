@@ -32,6 +32,12 @@ const CELL := 2.3
 const GRANITE := Color("#8d8b87")
 const FIGURE := Color("#c9c6bd")
 const STATUE := Vector2(414.41, -2006.28)
+## The statue's two granite steps and its pedestal, each from the ground up (m): drawn and solid at one
+## width. The bottom step stops a car, so its wall is as tall as a bumper: the car's box starts 0.2 m up,
+## and a wall only as tall as the 0.4 m step would catch no more than its lower edge.
+const STATUE_STEPS: Array[Vector3] = [Vector3(4.2, 0.4, 4.2), Vector3(3.2, 0.75, 3.2)]
+const STATUE_PEDESTAL := Vector3(1.9, 4.74, 1.9)
+const STATUE_STOP := 1.0
 
 ## [centre, half length along the walk, half width, flower colours]
 const BEDS: Array = [
@@ -116,7 +122,8 @@ func build() -> void:
 		Props.add_cafe_set(summer, _xf(at, Vector2(0.8, 0.6)), Color(SHADES[k]))
 		_person(summer, at + Vector2(0.9, 1.5), Vector2(-0.5, -0.8), Color(PEOPLE[k * 3][2]), Color("#3b3f48"))
 	pour_summer(summer, true, "FlorianSquareSummer", STATUE)
-	_solid(STATUE, Vector3(2.6, 5.0, 2.6))
+	_solid(STATUE, Vector3(STATUE_STEPS[0].x, STATUE_STOP, STATUE_STEPS[0].z))
+	_solid(STATUE, STATUE_PEDESTAL)
 
 
 ## The ground point `at`, its -z looking along `face`.
@@ -193,10 +200,10 @@ func _shrub(st: SurfaceTool, at: Vector2, r: float, colour: Color) -> void:
 ## Father Ignacy Skorupka: a pale stone figure in a cassock, the right arm raised with a cross, on a
 ## tall granite pedestal that narrows upwards, on two steps.
 func _statue(st: SurfaceTool, xf: Transform3D) -> void:
-	Props._xbox(st, xf, Vector3(0, 0.2, 0), Vector3(4.2, 0.4, 4.2), GRANITE.lightened(0.12))
-	Props._xbox(st, xf, Vector3(0, 0.55, 0), Vector3(3.2, 0.4, 3.2), GRANITE.lightened(0.06))
+	Props._xbox(st, xf, Vector3(0, STATUE_STEPS[0].y * 0.5, 0), STATUE_STEPS[0], GRANITE.lightened(0.12))
+	Props._xbox(st, xf, Vector3(0, STATUE_STEPS[1].y - 0.2, 0), Vector3(STATUE_STEPS[1].x, 0.4, STATUE_STEPS[1].z), GRANITE.lightened(0.06))
 	for k in 4:
-		var w := 1.9 - 0.16 * k
+		var w := STATUE_PEDESTAL.x - 0.16 * k
 		Props._xbox(st, xf, Vector3(0, 1.3 + 0.98 * k, 0), Vector3(w, 1.0, w), GRANITE.darkened(0.03 * (k % 2)))
 	Props._xbox(st, xf, Vector3(0, 1.9, -0.95), Vector3(1.0, 0.9, 0.06), Color("#5a5650"))
 	Props._xbox(st, xf, Vector3(0, 4.82, 0), Vector3(1.6, 0.16, 1.6), GRANITE.lightened(0.1))

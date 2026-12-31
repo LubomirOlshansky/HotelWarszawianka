@@ -1,0 +1,9 @@
+{
+ "checked": "2026-12-24",
+ "source": "pik.warszawa.pl, Parada Syrenki, 6 June 2026: 13:00 from Rondo de Gaulle'a along Nowy Świat and Krakowskie Przedmieście, ends on Plac Zamkowy; centrum.json for one-way and widths",
+ "closed": {"why": "Parada Syrenki, the mermaid parade: no traffic, only the parade and its platforms", "whole": true, "allow": []},
+ "streets": {
+  "Krakowskie Przedmieście": {"bus": [], "note": "Closed for the parade. On other days lines 116, 128, 175, 178, 180 and 503 use it south of Miodowa."},
+  "Miodowa": {"bus": [], "note": "Outside the parade."}
+ }
+}

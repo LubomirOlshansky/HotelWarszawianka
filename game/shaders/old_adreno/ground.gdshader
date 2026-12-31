@@ -71,11 +71,13 @@ const vec3 DAY_WATER = vec3(0.41, 0.6, 0.6);
 // The deck ghost: a deck's surface this far over the car's ground or more is cut (a car on the
 // deck itself, or on a ramp beside it, keeps its road), keeping building.gdshader's ghost_keep.
 const float DECK_GHOST_OVER = 2.5;
-const float DECK_GHOST_KEEP = 0.19;
+const float DECK_GHOST_KEEP = 0.0;
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 // Lot paint drapes onto the terrain with the fill. Its depth bias clears both
 // MINOR_ROAD_BIAS and the higher, more coarsely draped road surface inside a lot.
 const float LOT_PAINT_BIAS = 0.46;
+// ground.gdshader's: no layer lies higher than this under a street-level lens (m)
+const float LENS_LIFT = 0.14;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -88,7 +90,7 @@ void vertex() {
 	float lens = 1.0 - PROJECTION_MATRIX[3].w;
 	view.z += bias * (1.0 - lens);
 	POSITION = PROJECTION_MATRIX * view;
-	POSITION.z *= 1.0 + 0.18 * bias * lens;
+	POSITION.z *= 1.0 + min(0.18 * bias, LENS_LIFT * (1.0 - exp(-5.0 * bias)) / max(CAMERA_POSITION_WORLD.y - world_pos.y, 0.5)) * lens;
 }
 
 // The lamps on the river (F, 2026-11-15: "the lighting of the bridge and the water"): each lamp
@@ -449,8 +451,9 @@ void fragment() {
 	// A bridge deck over this point, and whether this fragment lies under it.
 	float deck_y = surf.a > 0.0 ? surf.a * 255.0 / 4.0 - 32.0 : -1e4;
 	bool under_deck = world_pos.y < deck_y - 1.5;
+#ifndef STREET_LENS
 	// The deck ghost (F, 2026-11-07): a deck's road, walks and markings between the car under it
-	// and the camera keep only the ghost's thin dither, as a building's walls do; the ground under
+	// and the camera go in the ghost, as a building's walls do; the ground under
 	// the deck (under_deck) and everything near the car's own height stay whole.
 	if (all(bvec3(surf.a > 0.0, !under_deck, world_pos.y > ghost_car_y + DECK_GHOST_OVER))) {
 		float cut = ghost_fade(VERTEX.xy, wp);
@@ -464,6 +467,7 @@ void fragment() {
 	if (all(bvec2(tunnel_test(world_pos).x < 0.0, world_pos.y > tunnel_cut.w + TUNNEL_CUT_OVER))) {
 		discard;
 	}
+#endif
 	vec3 emit = vec3(0.0);
 	float puddle = 0.0;
 	float sheen = 0.0;
@@ -852,7 +856,11 @@ void fragment() {
 		base = mix(base, s_dead, s_soft * smoothstep(0.0, 0.3, snow_cover) * 0.9);
 		base = mix(base, s_white, s_on);
 	}
+#ifdef STREET_LENS
+	float ghost = 0.0;
+#else
 	float ghost = ghost_fade(VERTEX.xy, wp);
+#endif
 	float ao = mix(1.0, mix(aom.r, 1.0, ghost) * aom.g, ao_strength);
 	ALBEDO = base * shade * ao * (1.0 - clouds * daylight * (1.0 - rain) * cloud_shadow(wp, TIME));
 	if (ghost > 0.0) {

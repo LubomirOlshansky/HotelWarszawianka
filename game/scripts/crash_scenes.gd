@@ -79,6 +79,7 @@ const RouteAhead := preload("res://scripts/route_ahead.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Manners := preload("res://scripts/traffic_manners.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Models := preload("res://scripts/models.gd")
 const Rules := preload("res://scripts/road_rules.gd")
@@ -195,6 +196,8 @@ const AT_HITTER := 9.6
 const AT_HIT := 14.8
 const AT_AMBULANCE := 22.4
 const SPAN := 25.0
+## The big scenes shorter than SPAN ask for no more road than they stand on (m), so more blocks have room for one.
+const SPANS := {"taxi": 15.0, CAUGHT: 15.0, "tow": 17.0, "sober": 20.0}
 const HITTER_TURN := 0.32
 const HITTER_OFF := -0.35
 const HIT_TURN := -0.14
@@ -207,6 +210,8 @@ const TALK_REACH := 50.0
 const TALK_GAP := Vector2(2.6, 4.2)
 ## Past FAR m (and out of sight) the scene goes early.
 const PASSED_DISTANCE := 65.0
+## A scene's middle this near (m) to the route's line is on the player's way.
+const ON_ROUTE := 14.0
 const UNSEEN_RETRY := Vector2(3.0, 6.0)
 const MINOR_SHARE := 0.25
 const PARCELS_SHARE := 0.25
@@ -546,7 +551,7 @@ func step(dt: float) -> void:
 	var dist := away.length()
 	var passed := dist > PASSED_DISTANCE and away.dot(_heading) > 0.0
 	var expired: bool = float(scene["age"]) >= float(scene["life"]) and scene.get("van") == null
-	var missed := _recency.needs_observation() and (_stale_route(scene) \
+	var missed := _recency.needs_observation() and (_off_route(scene) \
 			or (bool(scene.get("promised", false)) and (not promised or _van_stage == VanStage.ENDED)))
 	var tow_stage: int = scene.get("tow_stage", 0)
 	var leaving := scene.has("release_at") or tow_stage == 1 or tow_stage == 2
@@ -692,6 +697,29 @@ func _stale_route(spot: Dictionary) -> bool:
 			or not guide.route_snapshot_valid(spot["route_generation"], spot["route_revision"]))
 
 
+## The way changed after the scene was put there and doesn't pass it any more. A target that moves, or a turn
+## missed, measures the same street again: a scene still on it stays, and belongs to the new route. So does one
+## while the new way is still being measured or the target is gone: age and distance end it. One where the new
+## target is goes.
+func _off_route(placed_scene: Dictionary) -> bool:
+	if not _stale_route(placed_scene):
+		return false
+	var snapshot := guide.route_snapshot() if guide != null else {}
+	if snapshot.is_empty():
+		return false
+	var mid: Vector2 = placed_scene["mid"]
+	var goal: Vector2 = guide.hud.markers.destination
+	if mid.distance_to(goal) < ENTRANCE_CLEAR or not _off_entrances(Vector3(mid.x, 0.0, mid.y)):
+		return true
+	var points: PackedVector2Array = snapshot["points"]
+	for i in points.size() - 1:
+		if Geometry2D.get_closest_point_to_segment(mid, points[i], points[i + 1]).distance_to(mid) <= ON_ROUTE:
+			placed_scene["route_generation"] = snapshot["generation"]
+			placed_scene["route_revision"] = snapshot["revision"]
+			return false
+	return true
+
+
 func _retry(van: bool, major := true) -> void:
 	var delay := _rng.randf_range(UNSEEN_RETRY.x, UNSEEN_RETRY.y)
 	if van:
@@ -721,7 +749,9 @@ static func _is_major(kind: String) -> bool:
 
 
 static func scene_span(kind: String) -> float:
-	return MINOR_SPAN if kind == "minor_crash" else Pavement.ALONG * 2.0 if kind in Pavement.KINDS else SPAN
+	if kind == "minor_crash" or kind == "delivery":
+		return MINOR_SPAN
+	return Pavement.ALONG * 2.0 if kind in Pavement.KINDS else float(SPANS.get(kind, SPAN))
 
 
 ## A spot for a scene: an edge of a main or secondary road (class 0-1) with 2+ lanes, not on a
@@ -1378,7 +1408,7 @@ func _place_prepared(spot: Dictionary, from: Vector2, kind: String) -> bool:
 		scene["tow_car"] = load_car
 		scene["tow_truck"] = tow_truck
 	placed += 1
-	var hint: Traffic.Manners.SceneHint = traffic.scene_hint
+	var hint: Manners.SceneHint = traffic.scene_hint
 	hint.edge = -1 if kind in Pavement.KINDS else e  # nothing stands in the lane there
 	hint.lane = lane
 	hint.span = Vector2(s0, s0 + scene_span(kind))
@@ -1837,14 +1867,13 @@ func _sober_result() -> void:
 		_toast("sober", Rules.SOBER_GAIN)
 		_log("blew 0,00: +%d respect" % Rules.SOBER_GAIN)
 		return
-	sober_fines += 1
-	var fine := 0
+	var fine := clampi(int(wallet.zl), 0, SOBER_FINE) if wallet != null else 0
 	var took := 0
 	if wallet != null:
-		fine = mini(SOBER_FINE, int(wallet.zl))
-		if fine > 0:
-			wallet.spend(fine)
-		took = wallet.lose_respect(Rules.SOBER_DRUNK_LOSS, Rules.respect_floor(int(wallet.respect)))
+		took = wallet.commit_fine(fine, Rules.SOBER_DRUNK_LOSS, Rules.respect_floor(int(wallet.respect)))
+	if took < 0:
+		return  # the stop is over, with the wallet and respect as they were
+	sober_fines += 1
 	_say(0, "drunk")
 	_toast("drunk", took, fine, promil)
 	_log("blew %.2f per mille: -%d zl, -%d respect" % [promil, fine, took])

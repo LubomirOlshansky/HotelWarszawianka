@@ -356,7 +356,7 @@ static func _build_name() -> String:
 ## The level drawn (Tiers.level, set by main.gd _set_quality), the frames per second now and the GPU.
 static func look() -> Dictionary:
 	var lv := Tiers.level
-	return {"quality": Tiers.NAMES[lv] if lv >= 0 and lv < Tiers.NAMES.size() else str(lv),
+	return {"quality": Tiers.name_of(lv) if lv >= 0 and lv < Tiers.NAMES.size() else str(lv),
 			"fps": roundi(Engine.get_frames_per_second()),
 			"gpu": PlayStats.gpu_slug(RenderingServer.get_video_adapter_name())}
 

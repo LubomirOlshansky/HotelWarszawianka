@@ -127,7 +127,6 @@ const RIVALS := [
 const STUNT_TIME := 1.0   # was 1.8; the boats are 1.9x faster (2026-11-10), a long show-off runs him out of the course
 const STUNT_MAX := 3
 const PLAYER_PAINT := Color("#ff8a1a")
-const RUBBER := 0.08
 const RUBBER_GAP := 45.0
 ## F 2026-11-26 ("the other boat is far ahead"): the pack waits for a slow player. A rival ahead
 ## eases off by up to RUBBER_AHEAD (off screen) or RUBBER_AHEAD_SEEN (in view) from RUBBER_NEAR m
@@ -609,6 +608,11 @@ func target_arrow() -> bool:
 	return not boating()
 
 
+## The player can take the helicopter as far as the marina, even though boarding is on the ground.
+func flies_to_target() -> bool:
+	return stage == Stage.TO_PIER or super()
+
+
 ## No stop assist at the pontoon's ring (there was none before the kit).
 func stop_spot() -> Vector3:
 	return Vector3.INF
@@ -902,10 +906,14 @@ func _pier_tick() -> void:
 	var v: Array = vehicle.call()
 	var p: Vector3 = v[0]
 	var d := Vector2(p.x, p.z).distance_to(CAR_SPOT)
-	if not bool(v[2]) and d < ARRIVE and float(v[1]) < 12.0:
+	var flying := bool(v[2])
+	if not flying and d < ARRIVE and float(v[1]) < 12.0:
 		_board()
 	elif _stage_t > PLAY_LIMIT:
 		drop(false)
+	elif flying or _status_up:
+		flight_status(QuestBook.words("flight_marina"), "", "%d m" % roundi(d),
+				QuestBook.words("flight_marina_land" if flying else "flight_marina_drive"))
 
 
 ## The car stays on the bank; the boats go on the grid.
@@ -2094,7 +2102,7 @@ func shake_cam(cam: Camera3D, vsize: float) -> void:
 		return
 	var t := Time.get_ticks_msec() * 0.001
 	var amp := shake * shake * vsize * (0.006 * Access.shake() if v2_camera() else 0.018)
-	cam.global_translate(cam.global_transform.basis.x * sin(t * 61.0) * amp + cam.global_transform.basis.y * cos(t * 53.0) * amp)
+	FollowCamera.translate_view(cam, Vector2(sin(t * 61.0), cos(t * 53.0)) * amp)
 
 
 ## The camera's share of its size now (1.0 off the water): NITRO_VIEW while the nitro burns, eased.

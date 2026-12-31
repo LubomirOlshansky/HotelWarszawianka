@@ -97,6 +97,7 @@ var _traffic: Traffic
 var _dist := PackedFloat32Array()
 var _stop_left := 0.0
 var _most := INF
+var _density := 1.0
 var _tick := 0.0
 var _road: Array = []
 var _my_left := INF
@@ -198,6 +199,7 @@ func start(dice := 0, gather := false) -> bool:
 			d.accel_factor = GUEST_PULL
 			guests.append(d)
 	_most = _traffic.density_most
+	_density = _traffic.density
 	_traffic.density_most = minf(_most, TRAFFIC_MOST)
 	_traffic.density = minf(_traffic.density, TRAFFIC_MOST)
 	_lead_was = _traffic.remaining(lead)
@@ -252,12 +254,14 @@ func _car(spot: Array, shape: int, paint: Color) -> Traffic.Driver:
 	var d := _traffic.add_car(spot[0], spot[1], spot[2], shape, paint, Traffic.DRESS_WEDDING)
 	if d == null:
 		return null
-	d.slips_lights = true
 	_send(d)
 	return d
 
 
+## On its way, dressed: a car put somewhere else (`_put`) starts as a plain one (traffic.gd `_start`).
 func _send(d: Traffic.Driver) -> void:
+	d.dress = Traffic.DRESS_WEDDING
+	d.slips_lights = true
 	_traffic.race_to(d, _graph_end(), _dist)
 
 
@@ -460,6 +464,9 @@ func end() -> void:
 		return
 	state = State.OFF
 	_traffic.density_most = _most
+	# main.gd sets the density only when a setting changes: one lowered meanwhile stays.
+	if is_equal_approx(_traffic.density, minf(_density, TRAFFIC_MOST)):
+		_traffic.density = _density
 	for d: Traffic.Driver in [lead] + guests:
 		if not d.active:
 			continue
@@ -485,7 +492,7 @@ func test_driver(speed: float) -> Traffic.Driver:
 	var d := _traffic.add_ghost(_road[0], _road[1], _road[2])
 	d.speed_factor = speed
 	d.accel_factor = 2.2
-	_send(d)
+	_traffic.race_to(d, _graph_end(), _dist)
 	return d
 
 

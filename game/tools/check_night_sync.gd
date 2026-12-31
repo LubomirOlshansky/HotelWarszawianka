@@ -93,13 +93,13 @@ func _init() -> void:
 	for f in _files("res://shaders", ".gdshader"):
 		if f.begins_with(OLD_ADRENO):
 			continue  # frozen copies of the same file names (gpu_quirks.gd): not today's night look
-		shaders[f.get_file()] = FileAccess.get_file_as_string(f)
+		shaders[f.trim_prefix("res://shaders/")] = FileAccess.get_file_as_string(f)  # blocks/building.gdshader is another shader than building.gdshader
 	var incs := {}
 	for f in _files("res://shaders", ".gdshaderinc"):
 		incs[f] = FileAccess.get_file_as_string(f)
 	var all_shaders := shaders.duplicate()
 	for f: String in incs:
-		all_shaders[f.get_file()] = incs[f]
+		all_shaders[f.trim_prefix("res://shaders/")] = incs[f]
 	_fails.append_array(evening_problems(phases[NightLook.EVENING], all_shaders, project_share,
 			project_hours, FileAccess.get_file_as_string(TOD_PATH)))
 	# c

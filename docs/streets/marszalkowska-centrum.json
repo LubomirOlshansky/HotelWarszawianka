@@ -1,13 +1,13 @@
 {
  "slug": "marszalkowska-centrum",
  "title": "Marszałkowska: Rondo Dmowskiego to Świętokrzyska",
- "updated": "2026-12-23",
+ "updated": "2026-12-24",
  "stage": "evidence",
- "score": 79,
+ "score": 80,
  "counts": {
   "F1": 7,
   "L1": 3,
-  "L2": 19,
+  "L2": 15,
   "O1": 14
  },
  "blocks": [
@@ -17,10 +17,10 @@
    "counts": {
     "F1": 5,
     "L1": 1,
-    "L2": 7,
+    "L2": 4,
     "O1": 7
    },
-   "score": 68
+   "score": 71
   },
   {
    "id": "B",
@@ -28,10 +28,10 @@
    "counts": {
     "F1": 1,
     "L1": 1,
-    "L2": 4,
+    "L2": 3,
     "O1": 6
    },
-   "score": 84
+   "score": 85
   },
   {
    "id": "C",
@@ -327,6 +327,21 @@
     "B": 84,
     "C": 85
    }
+  },
+  {
+   "date": "2026-12-24",
+   "score": 80,
+   "counts": {
+    "F1": 7,
+    "L1": 3,
+    "L2": 15,
+    "O1": 14
+   },
+   "blocks": {
+    "A": 71,
+    "B": 85,
+    "C": 85
+   }
   }
  ],
  "baseline": {
@@ -492,26 +507,6 @@
   },
   {
    "check": "L2",
-   "x": -933.4,
-   "z": 216.5,
-   "s": -7.2,
-   "t": 1.2,
-   "note": "lane line ends mid-block",
-   "block": "A",
-   "status": "open"
-  },
-  {
-   "check": "L2",
-   "x": -941.0,
-   "z": 201.3,
-   "s": 9.6,
-   "t": -0.7,
-   "note": "lane line ends mid-block",
-   "block": "A",
-   "status": "open"
-  },
-  {
-   "check": "L2",
    "x": -932.5,
    "z": 173.2,
    "s": 33.0,
@@ -526,16 +521,6 @@
    "z": 172.0,
    "s": 33.2,
    "t": 20.1,
-   "note": "lane line ends mid-block [changed since the data: Skwer Linearny na Złotej (car-free since 2026-08) and its crossing to Plac Centralny]",
-   "block": "A",
-   "status": "changed"
-  },
-  {
-   "check": "L2",
-   "x": -950.0,
-   "z": 179.2,
-   "s": 33.5,
-   "t": -1.4,
    "note": "lane line ends mid-block [changed since the data: Skwer Linearny na Złotej (car-free since 2026-08) and its crossing to Plac Centralny]",
    "block": "A",
    "status": "changed"
@@ -629,16 +614,6 @@
    "note": "3 -> 2 lanes, 9.8 -> 6.5 m wide where two ways meet",
    "block": "B",
    "status": "open"
-  },
-  {
-   "check": "L2",
-   "x": -951.9,
-   "z": 176.0,
-   "s": 37.2,
-   "t": -2.0,
-   "note": "lane line ends mid-block [changed since the data: Skwer Linearny na Złotej (car-free since 2026-08) and its crossing to Plac Centralny]",
-   "block": "B",
-   "status": "changed"
   },
   {
    "check": "L2",
@@ -906,13 +881,13 @@
    "id": "shelter:shelter:-878:296",
    "cls": "shelter",
    "kind": "shelter",
-   "gap": 2.1,
+   "gap": 1.8,
    "len": 10.0,
    "angle": 90,
-   "s": -103,
+   "s": -99,
    "t": 24,
-   "x": -878.7,
-   "z": 298.6,
+   "x": -880.1,
+   "z": 294.8,
    "street": "Marszałkowska",
    "jn": 0,
    "rule": "B13",
@@ -1186,7 +1161,7 @@
    "id": "barrier:wall:-916:190",
    "cls": "barrier",
    "kind": "wall",
-   "gap": 1.05,
+   "gap": 1.04,
    "len": 23.2,
    "angle": 90,
    "s": 15,

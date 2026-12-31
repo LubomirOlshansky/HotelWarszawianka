@@ -82,7 +82,10 @@ python3 -I tools/playtest.py quit
   tell you that a card is covered, cut off or ugly, and it leaves out what is drawn in the world and
   on the minimap (the arrow with "KEBAB 38 m", rings, marks): look at a shot before you say
   "nothing is offered".
-- Kemal's counter, the tasting at the Palm and other full-screen scenes are **drawn**: the list is
+- **Camera claims.** Before the drive and after each scene, map, flight, garage or race, read `camera` and
+  `camera_owner` in `game:`. A view that didn't come back is a FAIL of a claim about that view. For movement,
+  drive in short moves with `--shot` through a bend, a kerb and a hard brake; what a phone's uneven frames do stays "not tested".
+- The tasting at the Palm and some other full-screen scenes are **drawn** (Kemal's counter no longer is): the list is
   empty there and `drive` ends with "the pedals are gone". Take a shot, tap the button's middle by its
   x,y (`tap 425 531`), hold with `hold 640 300 1.2`.
 - Places for `--to=X,Z` and `--at=`: +x is east, +z is south. `game:` gives where the car and the goal
@@ -92,7 +95,7 @@ python3 -I tools/playtest.py quit
 - Start from the title. A start flag (`-- --ride=2`, `-- --at=X,Z --heading=H`) is allowed only to
   reach something more than about 5 minutes in, and only if it doesn't do the thing under test.
   Name it in the report. `-- --heli` starts in the air with the lesson card still up, which holds the
-  helicopter: tap "SKIP LESSON" first (a player never meets that pair, so it is not a finding).
+  helicopter: tap "LET'S GO" first (a player never meets that pair, so it is not a finding).
 - `STUCK` lines give the place and the `--at=` to return there. A bump from a traffic car is not a
   bug: play it again before you report it.
 - Something failed: play it **once more from the start**. Then play the same steps on main (or on

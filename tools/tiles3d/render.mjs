@@ -136,9 +136,12 @@ const launch = { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"
 if (process.env.CHROME) launch.executablePath = process.env.CHROME;
 const browser = await chromium.launch(launch);
 let failed = false;
+const bad = {};   // refused or failed requests, by status and host: they leave parts of a view coarse
 try {
 	const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
 	page.on("pageerror", (e) => console.error(`tiles3d_render: page: ${String(e.message).replaceAll(key, "KEY")}`));
+	page.on("response", (r) => { if (r.status() >= 400) { const u = new URL(r.url()); const k = `${r.status()} ${u.hostname}`; bad[k] = (bad[k] || 0) + 1; } });
+	page.on("requestfailed", (r) => { const k = `${r.failure()?.errorText} ${new URL(r.url()).hostname}`; bad[k] = (bad[k] || 0) + 1; });
 	// The key rides in the fragment, which browsers never send to the server.
 	await page.goto(`http://127.0.0.1:${port}/#${ion ? "ion" : "key"}=${encodeURIComponent(key)}`);
 	await page.waitForFunction(() => window.status_ && (window.status_.ready || window.status_.error), null, { timeout: 60000 });
@@ -205,7 +208,7 @@ try {
 		const res = await page.evaluate(([la, lo, h, hd, p, r, l, t, f]) => window.shoot(la, lo, h, hd, p, r, l, t, f),
 			[lat, lon, v.aim ?? aim, v.heading, v.pitch, v.range, label, timeoutMs, v.far ?? 0]);
 		const file = join(out, `${slug}_${v.name}.png`);
-		await page.screenshot({ path: file });
+		await page.screenshot({ path: file, timeout: 180000 });
 		appendFileSync(join(out, "SOURCES.md"), `- ${day} ${slug}_${v.name}.png: Google Photorealistic 3D Tiles (Map Tiles API), live render, `
 			+ `target ${lat.toFixed(6)},${lon.toFixed(6)} ground ${ground.toFixed(1)} m, heading ${v.heading.toFixed(0)}, pitch ${v.pitch}, range ${v.range.toFixed(0)} m`
 			+ `${res.settled ? "" : ", TIMED OUT (partly loaded)"}. Reference only: not committed, shipped, traced or textured.\n`);
@@ -213,6 +216,7 @@ try {
 		if (!res.settled) failed = true;
 	}
 } finally {
+	if (Object.keys(bad).length) console.warn(`tiles3d_render: failed requests: ${JSON.stringify(bad)}`);
 	await browser.close();
 	server.close();
 }

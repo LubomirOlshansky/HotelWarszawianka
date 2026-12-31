@@ -9,7 +9,7 @@ extends SceneTree
 ##   key       the token file: none, a broken one or one without a "phc_" token is no token
 ##   log       a LOG run: `begin` says session_start, a setting change on the list is counted (one
 ##             off the list, a slider's step, is not), `pause` says session_end once, off says
-##             stats_off and then nothing more is tracked
+##             nothing more: the queue is dropped at once
 ##   signals   the director passes each run's start and end on (activities.gd run_started,
 ##             run_ended) and an activity keeps how its run ended (activity.gd end_how); the
 ##             story funnel: `call` answers, `chapter_start`, `chapter_done` with silver or gold
@@ -195,13 +195,13 @@ func _consent() -> void:
 		s._sdk.opt_in()
 		s._setting_on = true
 		s.mode = PlayStats.Mode.SEND
-		s.set_enabled(false, settings.last_save_ok)
+		s.set_enabled(false)
 		var stale := Settings.new()
 		stale.path = settings.path
 		stale.load_file()
 		var persisted: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(state))
 		_expect(stale.stats and s.mode == PlayStats.Mode.OFF and persisted["data"]["opted_out"],
-				"a failed settings write persists the SDK opt-out before the flush grace period")
+				"a failed settings write persists the SDK opt-out at once")
 		DirAccess.remove_absolute(tmp)
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(settings.path))
 	s.free()
@@ -272,6 +272,8 @@ func _log() -> void:
 	s.quality_now = func() -> String: return level[0]
 	s.image_scale = func() -> int: return 2
 	s.frame_cap = func() -> int: return 60
+	var picture := ["high", "race", false]
+	s.camera_now = func() -> Array: return picture
 	# Fix 3e (2026-12-10): the governor's CPU ms per frame, its levels and the frame's triangles.
 	var gov: RefCounted = load("res://scripts/governor.gd").new()
 	gov.cpu_ms = 7.2
@@ -290,6 +292,9 @@ func _log() -> void:
 				and int(p0["scale"]) == 2 and int(p0["frame_cap"]) == 60 and p0["choice"] == "auto", "fps_sample's props: %s" % p0)
 		_expect(is_equal_approx(float(p0.get("cpu_ms", -1.0)), 7.2) and p0.get("governor") == "g1_c%d_held" % gov.cpu
 				and p0.has("tris"), "fps_sample's cpu_ms, governor and tris: %s" % p0)
+		_expect(p0.get("vehicle") == "car", "fps_sample's place: %s" % p0)
+		_expect(p0.get("camera") == "high" and p0.get("camera_source") == "race" and p0.get("lens_lean") == false,
+				"fps_sample's camera: %s" % p0)
 		_expect(p0.has("worst_ms") and p0.has("hitches") and int(p0.get("heat", 99)) == -1, "fps_sample's worst_ms, hitches and heat (-1 off Android): %s" % p0)
 	# Plan row 10 (2026-12-10): still_playing at 2, 5 and 10 minutes of play, once each.
 	var playing := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "still_playing").map(
@@ -304,6 +309,13 @@ func _log() -> void:
 	_expect(changes.size() == 1 and changes[0]["props"]["from"] == "high" and changes[0]["props"]["to"] == "low"
 			and changes[0]["props"]["choice"] == "auto" and changes[0]["props"].get("why") == "auto", "quality_change: %s" % [changes])
 	_expect(s._fps.size() == 2, "a new level starts a new fps window (two seconds since) (%d seconds in it)" % s._fps.size())
+	for i in picture.size():
+		picture[i] = ["cabin", "player", true][i]
+		s._second()
+		_expect(s._fps.size() == 1, "changing FPS camera field %d starts a new window" % i)
+	s.camera_cut()
+	s._second()
+	_expect(s._fps.is_empty(), "a brief camera handoff between samples discards the mixed second")
 	# Build 20 T5: a hitch in the window is named by its real frame time.
 	s._process(0.25)
 	s._tick = PlayStats.TICK
@@ -346,9 +358,8 @@ func _log() -> void:
 	changes = s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "quality_change")
 	_expect(changes.size() == 4 and changes[3]["props"]["from"] == "low" and changes[3]["props"]["to"] == "medium",
 			"a level taken on the resume is a quality_change (%s)" % [changes.back() if not changes.is_empty() else {}])
-	s.set_enabled(false)
-	_expect(_names(s).back() == "stats_off", "turning off did not say stats_off")
 	var n := s.tracked.size()
+	s.set_enabled(false)
 	s.track("radio", {"station": "nocna_fm"})
 	s.pause()
 	_expect(s.tracked.size() == n and s.mode == PlayStats.Mode.OFF, "events tracked after the setting went off")
@@ -495,7 +506,7 @@ func _attempt_log() -> void:
 	s.state_path = ""
 	s.mode = PlayStats.Mode.LOG
 	s.watch({"wallet": w, "activities": d})
-	var directions := preload("res://scripts/mirek_call.gd").new()
+	var directions := Activity.new()
 	directions.hud = hud
 	directions.wallet = w
 	directions.setup(world)
@@ -650,6 +661,9 @@ func _first_minutes() -> void:
 	hints.tick(0.0, f, null)
 	var rows := s.tracked.filter(func(e: Dictionary) -> bool: return e.event == "hint").map(
 			func(e: Dictionary) -> String: return "%s:%s" % [e.props.id, e.props.how])
+	s.play_now("start", {"id": "story_kino", "slot": "near", "place": {}})
+	_expect(s.tracked.back().event == "play_now" and s.tracked.back().props.id == "story_kino" and s.tracked.back().props.slot == "near"
+			and s.tracked.back().props.how == "start", "play_now row %s" % [s.tracked.back()])
 	_expect(rows.slice(0, 2) == ["reverse:shown", "reverse:timeout"], "hint rows %s" % [rows])
 	_expect(PlayStats.clean("ui_tap", {"what": "map", "locked": true, "t_play_s": 3, "x": 1}).get("props")
 			== {"what": "map", "locked": true, "t_play_s": 3}, "ui_tap schema")
@@ -686,6 +700,15 @@ func _chapters() -> void:
 	s._leg_s = 95.0
 	s._leg_m = 1800.0
 	s._leg_fly = 20.0
+	s._road_exposure("candidate", {})
+	s._road_exposure("moving", {"dt":4.0, "eligible":true})
+	s._raw_gap = 8.0
+	s._road_exposure("shown", {})
+	s._road_exposure("completed", {"kind":"street", "band":"short", "pb":true, "repeat":true})
+	s._road_exposure("candidate", {})
+	s._road_exposure("suppressed", {})
+	s._road_exposure("moving", {"dt":6.0, "eligible":true})
+	s._raw_gap = 7.0
 	var b := Activity.new()
 	b.tag = "next job"
 	s._on_run_started(b)
@@ -693,6 +716,14 @@ func _chapters() -> void:
 	_expect(lg.size() == 1 and lg[0]["props"]["from"] == "trend_job" and lg[0]["props"]["to"] == "next_job"
 			and int(lg[0]["props"]["seconds"]) == 95 and absf(float(lg[0]["props"]["km"]) - 1.8) < 0.01
 			and int(lg[0]["props"]["fly_s"]) == 20, "leg_end: %s" % [lg])
+	var props: Dictionary = lg[0].props if not lg.is_empty() else {}
+	_expect(props.get("eligible_s") == 10.0 and props.get("max_gap_s") == 6.0 and props.get("raw_max_gap_s") == 8.0,
+			"exposure includes leading and trailing moving gaps")
+	_expect(props.get("candidate_n") == 2 and props.get("shown_n") == 1 and props.get("completed_n") == 1
+			and props.get("repeat_n") == 1 and props.get("suppressed_n") == 1, "leg exposure counters")
+	s._road_exposure("completed", {"kind":"street", "band":"short"})
+	_expect(_events(s, "street_result").size() == 1 and PlayStats.clean("street_result", {"kind":"Tamka", "band":"short"}).is_empty(),
+			"closed legs stay closed and the result schema accepts only defined kinds and bands")
 	s._on_run_started(b)
 	_expect(s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "leg_end").size() == 1, "a second start with no leg between logged leg_end")
 	s._on_run_ended(b, "done", 5.0)
@@ -733,6 +764,13 @@ func _garage_actions() -> void:
 		_expect(events[0].mode == "mine" and events[1].mode == "mine" and events[1].id == "tt" and events[1].price == 0
 				and events[2].mode == "garage" and events[3].mode == "garage" and events[3].price == before - w.zl,
 				"garage stats carry the mode, chosen item and actual price: %s" % [events])
+	garage.open_card("style", "mine")
+	garage.choose_item("dashboard_boar")
+	garage.choose_item("dashboard_boar")
+	garage.close_card()
+	var toy := _events(s, "garage").filter(func(e: Dictionary) -> bool: return e.get("id") == "dashboard_boar")
+	_expect(toy.size() == 2 and toy[0].action == "switch" and toy[1].action == "take_off"
+			and toy[0].price == 0 and toy[1].price == 0 and toy[0].mode == "mine", "one free dashboard event per accepted change")
 	s.free()
 	garage.free()
 	hud.free()
@@ -750,11 +788,19 @@ func _resumed_legs() -> void:
 		s.tracked.clear()
 		for second in before:
 			s._process(1.0)
+		s._road_exposure("moving", {"dt":3.0, "eligible":true})
 		s.pause()
+		s._road_exposure("candidate", {})
 		s.pause()
 		_expect(_names(s).count("leg_end") == (1 if before >= 10 else 0),
 				"a %d s free drive only logs left when it reaches 10 s" % before)
 		s.resume()
+		_expect(s._exposure.eligible_s == 0.0 and s._exposure.candidate_n == 0, "a resumed leg resets its exposure counters")
+		var old_mode := s.mode
+		s.mode = PlayStats.Mode.OFF
+		s._road_exposure("moving", {"dt":3.0, "eligible":true})
+		s.mode = old_mode
+		_expect(s._exposure.eligible_s == 0.0, "disabled stats ignore road exposure")
 		for second in 30:
 			s._process(1.0)
 		s._on_run_started(a)
@@ -913,7 +959,8 @@ func _zoom() -> void:
 	root.add_child(car)
 	var fcam := PlayStats.FollowCamera.new()
 	var choice := FakeZoom.new()
-	s.watch({"car": car, "fcam": fcam, "settings": choice})
+	var picture := ["classic", "player", false]
+	s.watch({"car": car, "fcam": fcam, "settings": choice, "camera_now": func() -> Array: return picture})
 	s.begin()
 	var drive := func(seconds: int, metres: float) -> void:
 		for i in seconds:
@@ -929,19 +976,49 @@ func _zoom() -> void:
 	fcam.ask_zoom(choice.view, -1)
 	drive.call(7, 8.0)
 	choice.camera_view = PlayStats.FollowCamera.VIEW_HIGH
+	picture[0] = "high"
 	drive.call(2, 8.0)
+	fcam.ask_zoom(choice.view, 1)  # an overhead input has no analytics in a lens
+	picture[0] = "cabin"
+	drive.call(3, 8.0)
+	drive.call(1, 0.0)
+	picture[0] = "classic"
+	picture[1] = "race"  # a race's Above choice is borrowed too
+	drive.call(4, 8.0)
+	for i in 4:
+		s._on_setting("angle", i)  # panel echo is ignored
+		s.choose_view(PlayStats.FollowCamera.camera_choice(i), "settings" if i == 0 else "hud")
+	s.choose_view(PlayStats.FollowCamera.VIEW_HIGH, "race")
+	var angles := _events(s, "setting")
+	_expect(angles.size() == 4 and angles[0].source == "settings" and angles[1].source == "hud"
+			and angles[0].view_s > 0 and angles[1].view_s == 0, "only intentional selections, with voluntary elapsed time")
+	_expect(angles.map(func(e: Dictionary) -> Variant: return e.get("value")) == ["0", "1", "2", "3"]
+			and angles.map(func(e: Dictionary) -> Variant: return e.get("camera")) == ["classic", "rising", "high", "cabin"],
+			"Camera choice event values and slugs: %s" % [angles])
+	s._write_checkpoint()
+	var recovered := PlayStats.new()
+	recovered.state_path = ""
+	recovered.setup(true, false, true, "log", {})
+	recovered.begin()
+	var lost: Dictionary = _events(recovered, "session_end").front()
+	recovered.pause()
+	recovered.free()
 	s.pause()
 	var p: Dictionary = _events(s, "session_end").front()
 	p = p.get("props", p)
 	var steps := PlayStats.FollowCamera.VIEWS.find(PlayStats.FollowCamera.START_VIEW)
-	_expect(p.get("zoom_40_s") == 4 and p.get("zoom_20_s") == 7 and p.get("zoom_28_s") == 0, "the seconds by zoom: %s" % p)
+	_expect(p.get("zoom_28_s") == 4 and p.get("zoom_15_s") == 7 and p.get("zoom_20_s") == 0, "the seconds by zoom: %s" % p)
 	_expect(p.get("zoom_moves") == steps and p.get("zoom_wants") == 1, "the changes and the wishes for closer: %s" % p)
+	for e: Dictionary in [lost, p]:
+		_expect(e.get("camera_high_s") == 2 and e.get("camera_cabin_s") == 3 and e.get("camera_borrowed_s") == 4,
+				"effective camera seconds survive session end and recovery: %s" % e)
 	s.resume()
 	s.pause()
 	var again: Dictionary = _events(s, "session_end").back()
 	again = again.get("props", again)
-	_expect(again.get("zoom_20_s") == 0 and again.get("zoom_moves") == 0 and again.get("zoom_wants") == 0,
-			"a new stretch kept the last one's zoom: %s" % again)
+	_expect(again.get("zoom_15_s") == 0 and again.get("zoom_moves") == 0 and again.get("zoom_wants") == 0
+			and again.get("camera_high_s") == 0 and again.get("camera_cabin_s") == 0 and again.get("camera_borrowed_s") == 0,
+			"a new stretch kept the last one's camera or zoom: %s" % again)
 	s.free()
 	car.free()
 

@@ -137,14 +137,15 @@ func _run() -> void:
 	var setup_ms := (Time.get_ticks_usec() - t0) / 1000.0
 	_check_picks(sf, data, book, graph)
 	_check_words(lines)
+	_check_fields(lines)
 	_check_glow()
 	var wall := await _check_wall(sf)
 	var tick_us := _check_hooks(sf, dlg, hud, wallet, eggs)
 	var tris := _check_meshes()
 	if problems.is_empty():
-		print("check_parodies: OK (stamp card, detour once, couriers; %d Frogs, %d at 2 triple corners, %d venues, %d Leżaks in %d zones, %d metro entrances, %d Rowerilo docks; no brand, lines ≤ 70, font; wall %.2f m; stamps, free hot dog once, knock, eggs easter_rechotka easter_lezak once; setup %.0f ms, hook %.1f µs a frame; Frogs %d, Leżak %d, Pędzik %d triangles)" % [
+		print("check_parodies: OK (stamp card, detour once, couriers; %d Frogs, %d at 2 triple corners, %d venues, %d Leżaks in %d zones, %d metro entrances, %d Rowerilo docks; no brand, lines ≤ 70, font; wall %.2f m; stamps, free hot dog once, knock, eggs easter_rechotka easter_lezak once; setup %.0f ms, hook %.1f µs a frame; Frogs %d, Leżak %d, Pędzik %d, wedge %d triangles)" % [
 				sf.shops.size(), _triple_n, sf.venues.size(), sf.scooters.size(), sf.zones.size(), sf.metros.size(), sf.docks.size(), wall,
-				setup_ms, tick_us, tris[0], tris[1], tris[2]])
+				setup_ms, tick_us, tris[0], tris[1], tris[2], tris[6]])
 		quit(0)
 	else:
 		for p in problems:
@@ -345,6 +346,12 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 	_expect(roofs == 13, "Leżaks: %d on a shelter roof (want 13)" % roofs)
 	for m in sf.metros:
 		_expect(str(m["station"]) != "", "a metro entrance without a station")
+		if m["station"] == Storefronts.GDANSKA and m["ref"] in Storefronts.GDANSKA_FLIGHTS:
+			_expect(m["form"] == "wedge" and not m["lift"], "Dworzec Gdański ref %s: wrong canopy" % m["ref"])
+			var down := Vector2(sin(m["yaw"]), cos(m["yaw"]))
+			for offset: float in [-5.5, 0.0, 5.5]:
+				var centre := Vector2(m["at"].x, m["at"].z) + offset * down
+				_expect(_to_road(data["roads"], centre) >= 2.45, "Dworzec Gdański ref %s: wedge in road" % m["ref"])
 		# Dworzec Wileński's glass stands over a mapped stair (centrum.json `steps`), its deep end at the
 		# entrance point's end of the flight; "canopy" or "steps" is the fallback of a ref without a row.
 		if str(m["station"]) == Storefronts.WILENSKI:
@@ -483,7 +490,28 @@ func _check_glow() -> void:
 		_expect(not tube.is_empty() and px == img.get_data(), "a sign line's %s differs from the plain drawing" % ("glow" if glow else "sharp letters"))
 
 
+## In every group of the file, a line's Polish and English take the same number of values (%s, %d), and so do all
+## lines with the same {"only": key}. A wedding shout filed among the closed race's words broke its "AHEAD %s %s s".
+func _check_fields(lines: Dictionary) -> void:
+	var field := RegEx.create_from_string("%[+\\-0-9.]*[sdf]")
+	for g: String in lines:
+		if not lines[g] is Array:
+			continue
+		var by_key := {}
+		for l: Variant in lines[g]:
+			if not l is Array or (l as Array).size() < 2 or not l[0] is String or not l[1] is String:
+				continue
+			var n := field.search_all(str(l[0]).replace("%%", "")).size()
+			_expect(field.search_all(str(l[1]).replace("%%", "")).size() == n, "%s: PL and EN take different values: %s" % [g, l])
+			if (l as Array).size() < 3 or not l[2] is Dictionary or not (l[2] as Dictionary).has("only"):
+				continue
+			var key := str(l[2]["only"])
+			_expect(int(by_key.get_or_add(key, n)) == n, "%s: a line for \"%s\" takes other values than its first: %s" % [g, key, l[0]])
+
+
 func _check_words(lines: Dictionary) -> void:
+	var sign: Array = preload("res://scripts/dialogue.gd").words("street_records", "sign")
+	_expect(sign == ["FOTORADAR", "SPEED CAMERA"], "the lens sign uses a generic bilingual parody label")
 	var deny := _denylist()
 	var world: Array[String] = ["FROGS", "24", "M", "HOT DOG GRATIS! · FREE HOT DOG!"]
 	for id: String in Storefronts.VENUES:
@@ -702,12 +730,17 @@ func _frames(sf: Storefronts, seconds: float) -> void:
 func _check_meshes() -> Array[int]:
 	var out: Array[int] = []
 	var rows: Array = [[Props.frogs_shop(), 600, "Frogs shop"], [Props.lezak(), 120, "Leżak"], [Props.pedzik_rider(), 300, "Pędzik rider"]]
-	# The metro entrances: the three forms with a lift, each into a mesh of its own (≤ 900 triangles).
-	for form: String in ["canopy", "steps", "footway"]:
+	# Exercise the whole prop including any common treads, lift and post.
+	for form: String in ["canopy", "steps", "footway", "wedge"]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		Props.add_metro_entrance(st, Transform3D.IDENTITY, form, true)
-		rows.append([st.commit(), 900, "metro entrance " + form])
+		var entrance := st.commit()
+		if form == "wedge":
+			var size := entrance.get_aabb().size
+			_expect(entrance.get_surface_count() == 1 and size.z >= 11.0 and size.x >= 4.8 and size.y >= 4.5,
+					"Dworzec Gdański: expected one long, tall wedge")
+		rows.append([entrance, 250 if form == "wedge" else 900, "metro entrance " + form])
 	for row: Array in rows:
 		var m: ArrayMesh = row[0]
 		var n := 0

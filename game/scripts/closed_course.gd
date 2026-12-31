@@ -59,6 +59,12 @@ var rail_right := PackedVector2Array()
 ## town's traffic is on the course.
 var view := -1
 var town := true
+## Nobody walks or stands about by the course while it is shut, and its kerbs don't brake (between rails; a rally stage).
+var quiet := false
+## A way from a start to a finish, not a lap (rally_stage.gd).
+var open_way := false
+## Who races there (race_cast.gd ids), the front of the grid first.
+var field: Array = []
 ## Why the course could not be laid ("" when it is good).
 var error := ""
 
@@ -90,6 +96,7 @@ func _lay(lane_graph: LaneGraph, row: Dictionary) -> void:
 	laps = int(row["laps"])
 	view = int(row.get("view", -1))
 	town = bool(row.get("town", true))
+	field = row.get("field", [])
 	line_node = _anchor(row["line"])
 	for g: Array in row["gates"]:
 		gate_nodes.append(_anchor(g))
@@ -116,6 +123,7 @@ func _read_rails() -> void:
 		return
 	rail_left = _points(mine["left"])
 	rail_right = _points(mine["right"])
+	quiet = true
 
 
 static func _points(flat: Array) -> PackedVector2Array:

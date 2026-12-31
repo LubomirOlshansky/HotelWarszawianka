@@ -1,6 +1,6 @@
 extends SceneTree
 ## Loop 2a: settings.gd round trip. Saves every setting to a scratch file in user://, loads
-## it into a fresh copy and compares; a missing file gives the defaults (Classic since 2026-11-04, Low
+## it into a fresh copy and compares; a missing file gives the defaults (Behind, Low
 ## traffic, High, full volumes, overlay off, 60 fps; loop 2e: Classic's camera following, the
 ## Sharp style, no VHS; loop G1: quality Auto instead of High); with persistent = false (--nosave)
 ## nothing is written. Loop G1: a file saved before G1 (no `tiers` key) that says High loads as
@@ -43,7 +43,7 @@ func _initialize() -> void:
 			and fresh.master == 1.0 and fresh.music == 1.0 and fresh.effects == 1.0 and not fresh.perf and fresh.classic_follow \
 			and fresh.fps == 60 and fresh.style == 0 and not fresh.zone_cap and fresh.handling == 1 and is_equal_approx(fresh.character, Settings.CHARACTER_DEFAULT) \
 			and not fresh.text_large and not fresh.calm and not fresh.color_safe and fresh.vibration and fresh.stop_assist \
-			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == Main.FollowCamera.START_VIEW and fresh.pitch == 30.0 and fresh.camera_view == Main.FollowCamera.VIEW_NORMAL \
+			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == Main.FollowCamera.START_VIEW and fresh.pitch == 30.0 and fresh.camera_view == Main.FollowCamera.VIEW_HIGH \
 			and fresh.collide == Settings.DEFAULT_COLLIDE and fresh.soft_fences == Settings.DEFAULT_SOFT and fresh.arrow == 0 \
 			and fresh.rivals == 1 and int(fresh.player_defaults()["rivals"]) == 1 \
 			and fresh.nav_hints == Access.Hints.BALANCED
@@ -146,6 +146,9 @@ func _initialize() -> void:
 	# The rivals level (race-difficulty.md): a value out of range loads clamped.
 	var bad := ConfigFile.new()
 	bad.set_value("game", "rivals", 9)
+	bad.set_value("display", "camera_view", 99)
+	bad.set_value("display", "camera_above", Main.FollowCamera.VIEW_CABIN)
+	bad.set_value("display", "pitch", 50.0)
 	bad.save(SCRATCH_OLD)
 	var br := Settings.new()
 	br.path = SCRATCH_OLD
@@ -153,6 +156,18 @@ func _initialize() -> void:
 	if br.rivals != Settings.RIVALS_LEVELS - 1:
 		print("check_settings: a saved rivals 9 loads as %d" % br.rivals)
 		same = false
+	if br.camera_view != Main.FollowCamera.VIEW_HIGH or br.pitch != Main.FollowCamera.DEFAULT_PITCH \
+			or br.camera_above != Main.FollowCamera.VIEW_NORMAL or br.camera_offer_pending:
+		print("check_settings: an invalid camera ID should load as Behind without the question")
+		same = false
+	for mode: int in [Main.FollowCamera.VIEW_HIGH, Main.FollowCamera.VIEW_CABIN]:
+		a.camera_above = Main.FollowCamera.VIEW_RISING
+		a.camera_view = mode
+		a.save()
+		b.load_file()
+		if b.camera_view != mode or b.camera_above != Main.FollowCamera.VIEW_RISING or b.view != 40.0:
+			print("check_settings: camera view %d and the overhead zoom should survive a save" % mode)
+			same = false
 	# H1: saves from before the „Charakter jazdy" slider: Sport is its right end, Cruise the new
 	# default, Grounded Realnie, and a moved sensitivity shifts it by half its offset.
 	for row: Array in [[1, 0.5, 1.0, 1], [0, 0.5, Settings.CHARACTER_DEFAULT, 1], [2, 0.5, Settings.CHARACTER_DEFAULT, 1], [0, 0.9, Settings.CHARACTER_DEFAULT + 0.2, 1]]:
@@ -238,10 +253,12 @@ func _initialize() -> void:
 	var sc := Settings.new()
 	sc.path = SCRATCH_OLD
 	sc.load_file()
-	# The row's choices are collide_rules.gd's presets, v1 first (the panel's COLLIDE, main.gd's index).
+	# The DEV row appends the session-only trial after the saved choices.
 	var collide_ok := sc.collide == Settings.COLLIDE_PRESETS - 1 and not sc.soft_fences \
-			and CollideRules.PRESETS.size() == Settings.COLLIDE_PRESETS and CollideRules.PRESETS[0] == CollideRules.V1 \
-			and SettingsPanel.COLLIDE.size() == Settings.COLLIDE_PRESETS
+			and CollideRules.PRESETS[0] == CollideRules.V1 \
+			and CollideRules.PRESETS.find(CollideRules.MID2) == Settings.COLLIDE_PRESETS \
+			and SettingsPanel.COLLIDE.size() == CollideRules.PRESETS.size() \
+			and CollideRules.PRESETS[Settings.DEFAULT_COLLIDE] == CollideRules.MID
 	print("collision preset from a hand-edited file: %s (%d, fences %s)" % ["OK" if collide_ok else "WRONG", sc.collide,
 			"breakable" if sc.soft_fences else "hard"])
 	ok = ok and collide_ok
@@ -296,11 +313,13 @@ func _initialize() -> void:
 	ok = _check_emergency_lenses() and ok
 	ok = _check_beacons() and ok
 	await process_frame
+	ok = _camera_launch() and ok
 	ok = _restore_defaults() and ok
 	ok = await _check_retap() and ok
 	ok = await _check_confirms() and ok
 	ok = await _check_howto() and ok
 	ok = _check_padel_3d() and ok
+	ok = _check_tasting_default() and ok
 	print("settings: %s" % ("OK" if ok else "PROBLEM"))
 	quit(0 if ok else 1)
 
@@ -490,8 +509,11 @@ func _restore_defaults() -> bool:
 	settings.character = 1.0
 	settings.nav_hints = Access.Hints.QUIET
 	game.settings = settings
-	game.top_down = game.fcam.set_mode(Main.FollowCamera.VIEW_TOP_DOWN)
-	settings.camera_view = Main.FollowCamera.VIEW_TOP_DOWN
+	game.top_down = game.fcam.set_mode(Main.FollowCamera.VIEW_CABIN)
+	settings.camera_above = Main.FollowCamera.VIEW_RISING
+	settings.camera_view = Main.FollowCamera.VIEW_CABIN
+	settings.pitch = 50.0
+	settings.camera_offer_pending = true
 	game._started = true
 	game.car = Main.Car.new()
 	root.add_child(game.car)
@@ -506,8 +528,9 @@ func _restore_defaults() -> bool:
 	settings.grade = Grades.SETTING.find("neon")
 	game._on_setting("night_look", Grades.DEV_NIGHT.find("moon"), true)
 	game._on_setting("defaults", 1)
-	var ok := settings.writes == 1 and game.blips == 1 and settings.quality == Settings.AUTO \
-			and not game.top_down and settings.camera_view == Settings.new().camera_view \
+	var ok := settings.camera_above == Main.FollowCamera.VIEW_NORMAL and settings.writes == 1 and game.blips == 1 and settings.quality == Settings.AUTO \
+			and game.fcam.mode == Main.FollowCamera.VIEW_HIGH and settings.camera_view == Main.FollowCamera.VIEW_HIGH \
+			and settings.pitch == Main.FollowCamera.DEFAULT_PITCH and not settings.camera_offer_pending \
 			and is_equal_approx(settings.character, Settings.CHARACTER_DEFAULT) \
 			and settings.nav_hints == Access.Hints.BALANCED and Access.nav_hints == Access.Hints.BALANCED
 	if not ok:
@@ -515,9 +538,76 @@ func _restore_defaults() -> bool:
 	if settings.grade != Settings.new().grade or game.tod.grade != "moon":
 		print("Restore Defaults should reset Colours and keep the session's Moon override")
 		ok = false
+	var writes := settings.writes
+	settings.camera_offer_pending = true
+	game._on_setting("angle", 1)
+	if settings.camera_offer_pending:
+		print("A camera pick in Settings should resolve the question")
+		ok = false
+	settings.camera_offer_pending = true
+	game._set_view(Main.FollowCamera.VIEW_HIGH, true, true, "hud")
+	if settings.camera_offer_pending:
+		print("A camera pick from the view button should resolve the question")
+		ok = false
+	game._set_view(Main.FollowCamera.VIEW_CABIN, true, true, "hud")
+	if settings.writes != writes + 3 or settings.camera_above != Main.FollowCamera.VIEW_RISING or settings.camera_view != Main.FollowCamera.VIEW_CABIN:
+		print("Each camera choice should save once and remember the last overhead mode")
+		ok = false
 	ok = _check_night_picker(game) and ok
+	ok = _check_collision_picker(game) and ok
 	for node: Node in [game.car, game.hud, game.sv, game.weather, game.tod.sun, game.tod, game]:
 		node.free()
+	return ok
+
+
+## Run the early language save and the game's real launch settings, with the tool flag variants.
+func _camera_launch() -> bool:
+	var boot := Main.Boot.new()
+	boot._settings = Settings.new()
+	boot._settings.path = SCRATCH_OLD
+	boot._settings.load_file()
+	boot._on_language_chosen("en")
+	var ok := boot._settings.last_save_ok
+	boot.free()
+	var player := Main.new()
+	player.settings.path = SCRATCH_OLD
+	player._load_settings()
+	ok = (player.settings.lang == "en" and not player.settings.camera_offer_pending
+			and player.fcam.mode == Main.FollowCamera.VIEW_HIGH and ok)
+	player.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_OLD))
+	for row: Array in [
+		[["--collide=mid", "--soft", "--quality=low", "--governor=off"], Main.FollowCamera.VIEW_HIGH],
+		[["--notitle"], Main.FollowCamera.VIEW_NORMAL],
+		[["--bench"], Main.FollowCamera.VIEW_NORMAL],
+		[["--notitle", "--camview=6"], Main.FollowCamera.VIEW_CABIN],
+		[["--notitle", "--view-bench=behind"], Main.FollowCamera.VIEW_HIGH],
+		[["--view-bench=classic"], Main.FollowCamera.VIEW_NORMAL],
+	]:
+		var run := Main.new()
+		run.flags.m = run
+		run.flags.parse_with(PackedStringArray(["--nosave"] + row[0]))
+		run._load_settings()
+		if run.fcam.mode != row[1] or run.settings.camera_offer_pending:
+			print("Unexpected launch camera %d for %s" % [run.fcam.mode, row[0]])
+			ok = false
+		run.free()
+	print("camera launch and early language save: %s" % ("OK" if ok else "WRONG"))
+	return ok
+
+
+## The DEV trial changes the live car and leaves the saved chooser index on Medium.
+func _check_collision_picker(game: DefaultsGame) -> bool:
+	var panel: Control = game.hud.settings_panel
+	panel.set_page("dev")
+	panel.show_dev_group(0)
+	var trial := CollideRules.PRESETS.find(CollideRules.MID2)
+	panel._groups["collide"][trial].pressed.emit()
+	var ok: bool = game.car.collide == CollideRules.MID2 and game.settings.collide == Settings.DEFAULT_COLLIDE \
+			and game._collide_preset() == CollideRules.MID
+	panel._groups["collide"][Settings.DEFAULT_COLLIDE].pressed.emit()
+	ok = ok and game.car.collide == CollideRules.MID
+	print("DEV collision picker: %s" % ("Mid2 live, Medium saved and selectable" if ok else "WRONG"))
 	return ok
 
 
@@ -573,6 +663,21 @@ func _check_retap() -> bool:
 	tap.call("season", 0)
 	good = good and SettingsPanel.UiKit.pill_text(third) == Lang.pick("Deszcz", "Rain").to_upper()
 	asked.clear()
+	panel.sync({"angle": 0, "camera_offer_pending": true})
+	tap.call("angle", 0)
+	panel.sync({"angle": 0, "camera_offer_pending": false})
+	tap.call("angle", 0)
+	good = good and asked == [["angle", 0]]
+	# A test's button past the panel's edge can't be tapped (the boar round-up's, 2026-12-26).
+	panel.set_page("dev")
+	panel.show_dev_group(3)
+	await process_frame
+	await process_frame
+	for b: Control in panel.find_child("dev_tests", true, false).get_children():
+		if b.get_global_rect().end.x > vp.size.x:
+			print("DEV, TESTS: %s ends at %d of %d px" % [b, b.get_global_rect().end.x, vp.size.x])
+			good = false
+	asked.clear()
 	var stats: Node = load("res://scripts/play_stats.gd").new()
 	stats.mode = 1  # PlayStats.Mode.LOG: tracked, not sent
 	stats._on_setting("quality", 2)
@@ -602,6 +707,7 @@ func _check_howto() -> bool:
 				good = good and line.size() == 2 and str(line[0]) != "" and str(line[1]) != "" and str(line[1]).length() <= 90
 				all += str(line[1]) + " "
 		good = good and secs.size() == 4 and all.contains(str(c[5])) and all.contains("QUESTS") and all.contains("HELI")
+		good = good and not all.to_lower().contains("skip")  # the controls lesson can't be skipped
 	var vp := SubViewport.new()
 	vp.size = Vector2i(2532, 1170)
 	vp.disable_3d = true
@@ -666,6 +772,8 @@ func _check_howto() -> bool:
 	small.add_child(small_hud)
 	var little: Control = small_hud.settings_panel
 	little.open({"controls": 1, "pads": 1})
+	var old_scale := Access.text_scale
+	Access.text_scale = Access.LARGE_TEXT
 	for code: String in [Lang.PL, Lang.EN]:
 		Lang.code = code
 		await process_frame
@@ -679,6 +787,15 @@ func _check_howto() -> bool:
 			if tall > body.size.y + 0.5:
 				good = false
 				print("settings %s %s: %.0f px of rows in %.0f px" % [page, code, tall, body.size.y])
+			if page == "picture":
+				for i in SettingsPanel.ANGLE.size():
+					var button := little.find_child("angle_%d" % i, true, false) as Button
+					var words: Array = SettingsPanel.ANGLE[i]
+					if button == null or not button.is_visible_in_tree() or (button.get_child(0) as Label).text != Lang.pick(words[0], words[1]) \
+							or button.get_global_rect().end.x > body.get_global_rect().end.x + 0.5:
+						good = false
+						print("settings: Camera choice %d should fit in Picture in %s" % [i, code])
+	Access.text_scale = old_scale
 	small.queue_free()
 	Lang.code = old_lang
 	print("how to play: %s (page %s, asked %s)" % ["OK" if good else "WRONG", panel.page(), asked])
@@ -814,3 +931,23 @@ func _check_padel_3d() -> bool:
 		print("  padel 3D: the switch is not Auto, Off, On")
 		good = false
 	return good
+
+func _check_tasting_default() -> bool:
+	var cfg := ConfigFile.new()
+	cfg.set_value("debug", "tasting2", false)
+	cfg.save(SCRATCH_OLD)
+	var s := Settings.new()
+	s.path = SCRATCH_OLD
+	s.load_file()
+	var upgraded := s.tasting2
+	s.tasting2 = false
+	s.device = ""
+	s.save()
+	var reloaded := Settings.new()
+	reloaded.path = SCRATCH_OLD
+	reloaded.load_file()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_OLD))
+	var ok := Settings.new().tasting2 and upgraded and not reloaded.tasting2
+	if not ok:
+		print("tasting2: new and upgraded players should get 2.0, and the current DEV override should survive reload")
+	return ok

@@ -723,11 +723,18 @@ func _check_camera_guards(p: Packs, c: Dictionary) -> void:
 	var basis := Basis.from_euler(Vector3(deg_to_rad(-FollowCamera.DEFAULT_PITCH), 0.0, 0.0))
 	var head := Vector3(100.0, 0.0, 8.0)
 	var n := Packs.club_count(Packs.RUN_CLUBS[c["id"]], 13.0, 5)
+	var back: PackedFloat32Array = c["back"].duplicate()
 	for size in [Vector2i(1170, 2532), Vector2i(2532, 1170)]:
 		view.size = size
 		for zoom in [FollowCamera.VIEWS.front(), FollowCamera.VIEWS.back()]:
 			cam.size = zoom
-			var focus := head - Vector3.RIGHT * (cam.size * (0.5 * Vector2(size).aspect() + 0.06) + 1.0)
+			var past := cam.size * (0.5 * Vector2(size).aspect() + 0.06) + 1.0
+			var focus := head - Vector3.RIGHT * past
+			# The gaps between bunches are random and can be wider than the closest view (7 m upright), so
+			# the last member runs in the middle of it: the guard has to see one straggler at any zoom.
+			var tail := back.duplicate()
+			tail[n - 1] = past
+			c["back"] = tail
 			cam.transform = Transform3D(basis, focus + basis.z * 120.0)
 			var blocked := _placement_blocked(p, c, head.x)
 			var label := "%s at %.0f m" % [size, zoom]
@@ -740,6 +747,7 @@ func _check_camera_guards(p: Packs, c: Dictionary) -> void:
 					"%s failed to protect the members in view (viewport %s, head %s)" % [
 						label, view.get_visible_rect(), cam.unproject_position(head + Vector3.UP)])
 			_expect(blocked, "%s relocated a formation while some of it was in view" % label)
+	c["back"] = back
 	# The wide view can see the proposed new formation before it starts, with the old one far away.
 	cam.transform = Transform3D(basis, Vector3(85.0, 0.0, 8.0) + basis.z * 120.0)
 	_expect(_placement_blocked(p, c), "the wide driving camera accepted a visible placement")

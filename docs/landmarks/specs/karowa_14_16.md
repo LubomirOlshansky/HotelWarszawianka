@@ -42,8 +42,8 @@ slope along its east edge.
 
 ## 5. Colour and material
 
-Wall stone `#c3bcab` (M_STONE), ground floor `#a49d8f`, frames `#eceae2`, rails `#343438`, glass
-`#54626b`, roof `#515257`, terrace `#97684c`, glazing `#8fa4ad`.
+Wall stone `#cbcbc6` (M_STONE, pale grey-white on the June 2026 panorama), ground floor `#a7a6a1`, frames `#eceae2`, rails `#343438`, glass
+`#54626b`, roof `#76787d`, terrace `#97684c`, glazing `#8fa4ad`.
 
 ## 6. Ground
 

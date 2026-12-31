@@ -131,6 +131,9 @@ func _lies(id: String) -> void:
 	for i in cars.size():
 		for j in i:
 			_expect(cars[i].pos.distance_to(cars[j].pos) > 5.0, "W2 %s: cars %d and %d stand in one another" % [id, j, i])
+	for d: Traffic.Driver in [convoy.lead, convoy.guests[0]]:
+		convoy._put(d, convoy.stop)
+		_expect(d.dress == Traffic.DRESS_WEDDING and d.slips_lights, "W2 %s: a car put back in line loses its ribbons" % id)
 	convoy.end()
 	world[0].free()
 	world[1].free()
@@ -145,6 +148,7 @@ func _drive(id: String, kind: String, level: int, draw: int) -> Dictionary:
 	var traffic: Traffic = world[0]
 	var cam: Camera3D = world[1]
 	var most := traffic.density_most
+	var density := traffic.density
 	var convoy := Convoy.new()
 	convoy.setup(graph, traffic)
 	convoy.lay(leg)
@@ -217,7 +221,7 @@ func _drive(id: String, kind: String, level: int, draw: int) -> Dictionary:
 	r["last"] = [convoy.lead.pos, convoy.lead.v, convoy.gap, convoy.state]
 	convoy.end()
 	r["cars"] = there
-	r["given_back"] = traffic.density_most == most
+	r["given_back"] = traffic.density_most == most and traffic.density == density
 	traffic.free()
 	cam.free()
 	return r

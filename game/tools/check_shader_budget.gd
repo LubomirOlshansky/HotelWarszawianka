@@ -9,8 +9,8 @@ extends SceneTree
 ## lite copy (no specular lobe) more than ground.gdshader.
 ##
 ## This estimates that cost from the source (includes resolved, comments dropped). The estimate
-## also counts ternaries. It checks every spatial shader in res://shaders and the generated lite
-## building shader. The budgets sit a little under the first count that failed on the phone:
+## also counts ternaries. It checks the spatial shaders in res://shaders and its Blocks directory,
+## plus the generated lite building shader. The budgets sit a little under the first count that failed on the phone:
 ## ground.gdshader passed at 275 and failed at 285 (lit), building's lite copy passed at 508 and
 ## failed at 518, led_screen.gdshader (unshaded) passes at 309.
 ## Prints each shader's cost and `check_shader_budget: OK`, else the shaders over and exit 1.
@@ -18,6 +18,7 @@ extends SceneTree
 
 const DIR := "res://shaders/"
 const GPU_QUIRKS := preload("res://scripts/gpu_quirks.gd")
+const BLOCKS_SHADERS := [GPU_QUIRKS.BLOCKS_BUILDING, GPU_QUIRKS.BLOCKS_GROUND, "res://shaders/blocks/foliage.gdshader"]
 const OLD_COSTS := {GPU_QUIRKS.OLD_GROUND: 252, GPU_QUIRKS.OLD_BUILDING: 418}
 const LIT_BUDGET := 260
 const UNSHADED_BUDGET := 320
@@ -29,9 +30,9 @@ const BUILDING_SINGLE_CALLS := ["ghost_fade", "glass_wall"]
 ## Świętokrzyski's profile uses the branch freed by the membrane gain. Keep the 418 baseline.
 ## Shaders for filming from the project, which no exported game carries: each must be in the
 ## exclude_filter of every export preset, and then no phone ever links it.
-const FILM_ONLY := ["film_car.gdshader"]
+const FILM_ONLY := ["film_car.gdshader", "promo_glow.gdshader", "promo_mist.gdshader", "promo_pane.gdshader"]
 ## The scripts of the same kind.
-const FILM_SCRIPTS := ["film_car.gd", "film_riders.gd"]
+const FILM_SCRIPTS := ["film_car.gd", "film_riders.gd", "promo_reel_mlotek.gd", "promo_dance.gd", "promo_mist.gd"]
 ## The largest const table either building shader may hold (build 21 shipped 16-row ones). The 64-row
 ## glass tables cost 0.88 ms of GPU on the Galaxy A56 (2026-12-23).
 const TABLE_ROWS := 16
@@ -46,15 +47,31 @@ var _call := RegEx.create_from_string("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*\\(")
 func _init() -> void:
 	var over: PackedStringArray = []
 	var files := DirAccess.get_files_at(DIR)
+	for file in DirAccess.get_files_at(DIR.path_join("blocks")):
+		files.append("blocks/" + file)
 	var building_file := GPU_QUIRKS.BUILDING.get_file()
 	if not files.has(building_file):
 		over.append("%s is missing" % building_file)
+	for path: String in BLOCKS_SHADERS:
+		if not files.has(path.trim_prefix(DIR)):
+			over.append("%s is missing from the shader budget" % path.trim_prefix(DIR))
 	for f in files:
 		if not f.ends_with(".gdshader"):
 			continue
 		var code := _strip(_resolve(DIR + f, {}))
 		# The source as the compiler sees it: blocks its defines switch off are not in it.
 		var variants := {f: preprocess(code)}
+		if DIR + f == GPU_QUIRKS.CHAIN_FRONT:
+			var blocks := preprocess(GPU_QUIRKS.BLOCKS_FRONT_DEFINE + "\n" + code)
+			variants[f + " (Blocks)"] = blocks
+			if not blocks.contains("render_mode unshaded") or blocks.contains("BAYER["):
+				over.append("chain_front.gdshader (Blocks) needs unshaded lighting and arithmetic dither")
+			var wall := preprocess(_strip(_resolve(GPU_QUIRKS.BLOCKS_BUILDING, {})))
+			var threshold := "if (dither < BLOCK_GHOST_THRESHOLD(fade, ghost_keep))"
+			var definition := "#define BLOCK_GHOST_THRESHOLD(fade, keep)"
+			if not blocks.contains(threshold) or not wall.contains(threshold) \
+					or not blocks.contains(definition) or not wall.contains(definition):
+				over.append("Blocks walls and storefronts must use the shared ghost discard threshold")
 		if f == building_file:
 			if code.count(GPU_QUIRKS.BUILDING_MODE) != 1:
 				over.append("%s must have exactly one lite anchor \"%s\"" % [f, GPU_QUIRKS.BUILDING_MODE])
@@ -64,11 +81,10 @@ func _init() -> void:
 					over.append("gpu_quirks.gd did not apply the lite render mode to %s" % f)
 				variants[f + " (lite)"] = preprocess(lite)
 				over.append_array(_glass_variant_problems(code, variants[f], variants[f + " (lite)"]))
-				# Low's and Medium's copies: a renamed or reworded switch would quietly bring its cost back.
-				for line: String in GPU_QUIRKS.BUILDING_PLAIN:
-					if code.count(line) != 1:
-						over.append("%s must have exactly one \"%s\" (gpu_quirks.gd BUILDING_PLAIN)" % [f, line])
-				variants[f + " (plain)"] = preprocess(GPU_QUIRKS.walls_code(code, GPU_QUIRKS.Walls.PLAIN))
+				# The rooms must cost the levels without them nothing: off is a constant.
+				if code.count(GPU_QUIRKS.ROOMS_OFF) != 1:
+					over.append("%s must have exactly one \"%s\" (gpu_quirks.gd)" % [f, GPU_QUIRKS.ROOMS_OFF])
+				variants[f + " (rooms)"] = preprocess(GPU_QUIRKS.rooms_code(code))
 		for label: String in variants:
 			var source: String = variants[label]
 			# Check the A13 sampler rule on both source variants.

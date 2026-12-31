@@ -21,22 +21,24 @@ const BUILDING_MODE := "render_mode cull_disabled;"
 ## tables come as uniforms (`give_building`): indexed const tables link there and draw no house.
 const OLD_GROUND := "res://shaders/old_adreno/ground.gdshader"
 const OLD_BUILDING := "res://shaders/old_adreno/building.gdshader"
+## The Blocks level's (tiers.gd `blocks`), on any GPU.
+const BLOCKS_BUILDING := "res://shaders/blocks/building.gdshader"
+const BLOCKS_GROUND := "res://shaders/blocks/ground.gdshader"
+const CHAIN_FRONT := "res://shaders/chain_front.gdshader"
+const BLOCKS_FRONT_DEFINE := "#define BLOCKS_FRONT"
+const Tiers := preload("res://scripts/tiers.gd")
 const GROUND := "res://shaders/ground.gdshader"
 const BUILDING_LITE_MODE := "render_mode cull_disabled, specular_disabled;"
-## The copies for levels that don't use a switch (A56 at Low, 2026-12-23: the rooms' code cost about
-## 0.7 ms of GPU with the rooms switched off): the switch becomes the constant it would have been set
-## to, so the driver drops the code behind it. Same picture. tiers.gd `walls` picks one by level.
-enum Walls { FULL, NO_ROOMS, PLAIN }
-const BUILDING_NO_ROOMS := {"uniform float lived_in = 0.0;": "const float lived_in = 0.0;"}
-const BUILDING_PLAIN := {
-	"uniform float lived_in = 0.0;": "const float lived_in = 0.0;",
-	"global uniform int glass_mode;": "const int glass_mode = 0;",
-	"uniform float clutter = 1.0;": "const float clutter = 0.0;",
-}
+## The rooms behind the city's windows (Ultra and Max, tiers.gd `lived_in`). building.gdshader holds the switch as
+## the constant 0, so the driver drops the rooms' code: on the A56 it cost 0.7 to 2 ms at High even where no room was
+## drawn (2026-12-23). The levels with rooms take a copy with the switch as an input; the others compile nothing new.
+const ROOMS_OFF := "const float lived_in = 0.0;"
+const ROOMS_ON := "uniform float lived_in = 0.0;"
 
 static var forced := false   ## --lite-shaders: the lite copies on any GPU (Mac shots of the look)
 static var _lite := -1
-static var _buildings := {}   ## the made copies: Walls -> Shader
+static var _rooms: Shader   ## the copy with the rooms
+static var _blocks_front: Shader
 
 
 ## Whether this GPU needs the lite shaders: an Adreno numbered below 700 (5xx and 6xx share the
@@ -68,57 +70,87 @@ static func is_old_adreno(adapter: String) -> bool:
 
 ## The prebuilt city's baked materials keep their surfaces; only their shaders follow the adapter
 ## (the old copies on the GPUs that need them). main.gd calls this when it opens the streamed city.
-static func apply_prebuilt_shaders(building: ShaderMaterial, ground: ShaderMaterial = null) -> void:
+static func apply_prebuilt_shaders(building: ShaderMaterial, ground: ShaderMaterial = null, fronts: ShaderMaterial = null) -> void:
+	if fronts != null:
+		fronts.shader = chain_front_shader()
+	if Tiers.blocks:
+		give_building(building)
+		if ground != null:
+			ground.shader = ground_shader()
+		return
 	if lite() and building.shader != null and building.shader.resource_path == BUILDING:
 		give_building(building)
 	if lite() and ground != null and ground.shader != null and ground.shader.resource_path == GROUND:
 		ground.shader = ground_shader()
 
 
+## The same tier shader for freshly built and packed storefronts and their carts.
+static func chain_front_shader() -> Shader:
+	var shader := load(CHAIN_FRONT) as Shader
+	if not Tiers.blocks:
+		return shader
+	if _blocks_front == null:
+		_blocks_front = Shader.new()
+		_blocks_front.code = shader.code.replace(SPATIAL, SPATIAL + "\n" + BLOCKS_FRONT_DEFINE)
+	return _blocks_front
+
+
 ## The ground's shader for this GPU.
 static func ground_shader() -> Shader:
-	return load(OLD_GROUND if lite() else GROUND) as Shader
+	return load(BLOCKS_GROUND if Tiers.blocks else (OLD_GROUND if lite() else GROUND)) as Shader
 
 
-## The buildings' shader for this GPU and level: the frozen copy on an old Adreno, whatever the level, and
-## elsewhere building.gdshader or a copy made once from the same code without a level's unused switches.
-static func building_shader(walls := Walls.FULL) -> Shader:
-	if lite():
-		return load(OLD_BUILDING) as Shader
-	var full := load(BUILDING) as Shader
-	if walls == Walls.FULL:
-		return full
-	if not _buildings.has(walls):
+## The buildings' shader for this GPU, or its copy with the rooms (`rooms`); an old Adreno and Blocks draw none.
+static func building_shader(rooms := false) -> Shader:
+	if Tiers.blocks or lite() or not rooms:
+		return load(BLOCKS_BUILDING if Tiers.blocks else (OLD_BUILDING if lite() else BUILDING)) as Shader
+	if _rooms == null:
+		_rooms = Shader.new()
+		_rooms.code = rooms_code((load(BUILDING) as Shader).code)
+	return _rooms
+
+
+static func rooms_code(code: String) -> String:
+	return code.replace(ROOMS_OFF, ROOMS_ON)
+
+
+## Gives the city's walls the shader with or without the rooms, on the prebuilt city's material and when the level
+## changes (tiers.gd apply_walls). `keep`: a step of Auto's in the middle of a drive leaves the rooms' copy in place
+## (their switch is 0 then), because compiling another stops the picture. Any other shader (the solo looks) stays.
+static func apply_rooms(material: ShaderMaterial, rooms: bool, keep := false) -> void:
+	if Tiers.blocks or lite() or material.shader == null:
+		return
+	var now: Shader = _street_of.get(material.shader, material.shader)
+	var has := now == _rooms and _rooms != null
+	if has == rooms or (has and keep) or not (has or now.resource_path == BUILDING):
+		return
+	material.shader = building_shader(rooms)  # behind the car too: that view's copy of it isn't compiled
+
+
+## `shader` (the ground's or the buildings', either GPU's) for the camera behind the car: without the see-through
+## holes, the ghost and the tunnel's cut, which that view never opens but every pixel of the city paid for.
+## `solid` (a test): without the landmarks' openings either, so nothing in it discards.
+static func street_shader(shader: Shader, solid := false) -> Shader:
+	# The copy with the rooms has no path.
+	var key := (shader.resource_path if shader.resource_path != "" else str(shader.get_instance_id())) + ("+" if solid else "")
+	if not _street.has(key):
 		var made := Shader.new()
-		made.code = walls_code(full.code, walls)
-		_buildings[walls] = made
-	return _buildings[walls]
+		made.code = shader.code.replace(SPATIAL, SPATIAL + "\n#define STREET_LENS" + ("\n#define STREET_LENS_SOLID" if solid else ""))
+		_street[key] = made
+		_street_of[made] = shader
+	return _street[key]
 
 
-## Give the city's walls their shader for the level, on the prebuilt city's baked material and when the
-## level changes (tiers.gd apply_walls). A material with another shader (the solo looks) is left alone.
-static func apply_building_shader(material: ShaderMaterial, walls := Walls.FULL) -> void:
-	if material == null or material.shader == null:
-		return
-	if material.shader.resource_path not in [BUILDING, OLD_BUILDING] and not _buildings.values().has(material.shader):
-		return
-	if material.shader != building_shader(walls):
-		give_building(material, walls)
-
-
-## The unused switches as constants.
-static func walls_code(code: String, walls: Walls) -> String:
-	var lines: Dictionary = {} if walls == Walls.FULL else BUILDING_NO_ROOMS if walls == Walls.NO_ROOMS else BUILDING_PLAIN
-	for line: String in lines:
-		code = code.replace(line, lines[line])
-	return code
+const SPATIAL := "shader_type spatial;"
+static var _street := {}
+static var _street_of := {}   ## a street copy -> the shader it was made from
 
 
 ## Gives `material` the buildings' shader for this GPU, and the old copy its house rows: that one takes
 ## them as uniforms, because the driver draws nothing when a pixel indexes a const table (2026-12-24).
-static func give_building(material: ShaderMaterial, walls := Walls.FULL) -> void:
-	material.shader = building_shader(walls)
-	if lite():
+static func give_building(material: ShaderMaterial, rooms := false) -> void:
+	material.shader = building_shader(rooms)
+	if lite() and not Tiers.blocks:
 		var rows := house_rows((load(BUILDING) as Shader).code)
 		for table: String in rows:
 			material.set_shader_parameter(table, rows[table])

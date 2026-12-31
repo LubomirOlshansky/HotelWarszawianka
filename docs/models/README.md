@@ -49,7 +49,10 @@ cd build/models && python3 -m http.server 8000                   # then open htt
 ```
 
 It runs Godot (`GODOT`, default `godot`) to build every site alone on flat ground
-(`game/tools/export_sites.gd --dump`, about a minute), turns each into a GLB (welded, quantized
+(`game/tools/export_sites.gd --dump`, about two minutes) with the LoD2 buildings the city shows for it
+(a kept skin's buildings recoloured by the city's own `_skin_run`, the buildings a site keeps in its zone,
+the measured roofs a block keeps; each on the flat ground at its lowest point, so `game/map/lod2.bin`
+must be there: `tools/setup_map.sh`), turns each into a GLB (welded, quantized
 positions, vertex colours with the glass flag in alpha, the game's wall UV in `TEXCOORD_0` and UV2, the
 material code or style seed and the wall's top, in `TEXCOORD_1`) and packs them into
 files of about 1 MB (`glb/pN-HASH.bin`, named by content so a cached pack never mixes with a newer list; an artifact holds at most 511 files). Street blocks get GLBs only
@@ -67,7 +70,8 @@ compiled as WebGL2 with `glslangValidator` (apt `glslang-tools`) at every build,
 when they don't compile or when the game adds a varying the port does not know (8 Dec: a new
 argument to `facade()` emptied every model on the live site). Fine window patterns shimmer a
 little zoomed out on a low-DPI screen (the game fades them through its own lighting); accepted. The GLB
-packs have a ceiling, `MAX_GLB_BYTES` (140 MB; 123 MB on 7 Dec): the build fails over it. The
+packs have a ceiling, `MAX_GLB_BYTES` (220 MB; 154.5 MB on 24 Dec): the build fails over it, and
+the site then stays on its last good build. The
 turntable (`tools/turntable.sh KEY`) is still the check for a model.
 
 ## When you add or change a model

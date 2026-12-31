@@ -1,10 +1,10 @@
 extends Node
 ## The people, bikes, scooters and mopeds by the quality level (F 2026-12-23: detailed, but low-poly and
-## the same in the reels as in the game): from Ultra up (tiers.gd `fine_people`) every MultiMesh that
-## draws one of models.gd `figure`'s light meshes draws the figure of that name from rider_models.gd,
-## people_models.gd or moto_models.gd instead; below Ultra the light mesh comes back. Only the mesh and,
-## for those who run or pedal, the material change: no draw call, node or per-instance work is added,
-## and whoever fills the MultiMesh goes on as before.
+## the same in the reels as in the game): from Ultra up, and on High on the newer iPhones (tiers.gd
+## `draws_fine_people`), every MultiMesh that draws one of models.gd `figure`'s light meshes draws the
+## figure of that name from rider_models.gd, people_models.gd or moto_models.gd instead; below that the
+## light mesh comes back. Only the mesh and, for those who run or pedal, the material change: no draw
+## call, node or per-instance work is added, and whoever fills the MultiMesh goes on as before.
 ##
 ## The figures are worked out on a worker thread and reach the renderer one a frame. city_life.gd makes
 ## the one node of the game.
@@ -26,6 +26,8 @@ var _drawn: Array[MultiMeshInstance3D] = []
 var _fresh: Array[MultiMeshInstance3D] = []
 var _light := {}
 var _fine := false
+## The phone's model id: High draws these on some phones only (tiers.gd draws_fine_people).
+var _model := OS.get_model_name()
 
 
 ## Draws `mm` the detailed figure now? Its owner then writes the looks only that one has.
@@ -57,7 +59,7 @@ func _finish() -> void:
 
 
 func _process(_dt: float) -> void:
-	var fine := bool(Tiers.value(Tiers.level, "fine_people", false))
+	var fine := Tiers.draws_fine_people(Tiers.level, _model)
 	if fine and not _fine and not _made():
 		return
 	if fine != _fine:

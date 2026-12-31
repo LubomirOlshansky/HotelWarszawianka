@@ -49,7 +49,7 @@ const RUN_DECISIONS := ["_governor_on", "_crash_auto", "_rave_auto", "_shisha_au
 ## The lists that must play with no harness: a tester's launch and the whole-game runs of the
 ## proofs and of Autopilot (their flags without a test flag).
 const NO_HARNESS_LISTS := [
-	["--nosave"], ["--nosave", "--place-clock-hold", "--place-seed=17"],
+	["--nosave"], ["--nosave", "--street-records=off"], ["--nosave", "--street-records=log"], ["--nosave", "--record-drive=unknown"], ["--nosave", "--place-clock-hold", "--place-seed=17"],
 	["--nosave", "--notitle", "--prebuilt", "--gps-in=100000", "--parody-log", "--crawl-log", "--rave-log",
 		"--shisha-log", "--padel-log", "--trend-log", "--meet-log", "--boat-log", "--dekalog-log", "--kino-log",
 		"--ev-log", "--stories-log", "--clock=20:30", "--date=20261114", "--call-in=100000"],
@@ -70,7 +70,7 @@ const HARNESS_LISTS := [
 	["--nosave", "--traffic-census"],
 	["--nosave", "--traffic-lamps"], ["--nosave", "--traffic-lamps=steady"],
 	["--nosave", "--street-sample"], ["--nosave", "--street-route=hoza"],
-	["--nosave", "--opening-drive"],
+	["--nosave", "--opening-drive"], ["--nosave", "--record-drive=tamka"],
 	["--nosave", "--fleet=emergency"], ["--nosave", "--bar-test=blue"],
 	["--nosave", "--fleet-access=calm"], ["--nosave", "--fleet-motion=hold"],
 	["--nosave", "--place-pass=03a"],
@@ -78,7 +78,7 @@ const HARNESS_LISTS := [
 ## The harness calls with no test of a value `wants_harness()` reads above them: each reads its
 ## flags itself and does nothing when they are empty (callee -> those flag values, read as
 ## `m.flags.NAME` in its body in dev_harness.gd).
-const TESTS_ITSELF := {"_inject_clicks": ["clicks", "drags"], "_stop_step": ["stops"], "_frame": ["street_report", "traffic_census"],
+const TESTS_ITSELF := {"_before_camera": ["view_bench"], "_inject_clicks": ["clicks", "drags"], "_stop_step": ["stops"], "_frame": ["street_report", "traffic_census", "record_drive"],
 		"seed_street_traffic": ["street_report"], "street_geometry_only": ["street_report"],
 		"_place_start_callback": ["place_pass"], "_place_start": ["place_pass"], "_place_environment": ["place_pass"], "_build_furniture_specimen": ["solo_site"],
 		"_build_traffic_lamps": ["traffic_lamps"]}
@@ -112,7 +112,16 @@ func _go() -> void:
 	var lists := _wants_runs()
 	var calls := _harness(main_src, wants)
 	_street_sample()
+	_view_bench_config()
+	_live_switch(main_src)
 	_opening_drive()
+	var street_game: Node = load("res://scripts/main.gd").new()
+	var street_flags := DevFlags.new()
+	street_flags.m = street_game
+	street_flags.parse_with(PackedStringArray(["--street-records=log"]))
+	if not street_flags.street_records or not street_flags.street_records_log or street_flags.wants_harness():
+		_fails.append("street-records=log must log placement with the feature on, without a drive harness")
+	street_game.free()
 	_barrier_flags()
 	_race_flags_skip_title()
 	_reel_builds_at_runtime()
@@ -211,6 +220,40 @@ func _opening_drive() -> void:
 	game.free()
 
 
+## Split a live frame across the real snapshot and switch arming calls.
+func _live_switch(main_src: String) -> void:
+	var before := main_src.find("harness._before_camera()")
+	var update := main_src.find("_update_camera(dt)", main_src.find("func _process("))
+	if before < 0 or before > update or before < main_src.find("func _process("):
+		_fails.append("live switch must snapshot before camera and sector work")
+	var game: Node = load(MAIN).new()
+	game.flags.m = game
+	game.flags.parse_with(PackedStringArray(["--view-bench=live"]))
+	var run: RefCounted = load(HARNESS).new()
+	run.m = game
+	game.streamer = preload("res://scripts/sector_streamer.gd").new()
+	run._street_started = true
+	game.streamer.forced = 2
+	run._before_camera()
+	var start: int = run._before_at
+	if start <= 0 or run._before_pipes.is_empty():
+		_fails.append("live switch did not capture the start of the frame")
+	else:
+		game.streamer.forced += 1
+		run._before_pipes[0] -= 1  # stand in for a pipeline compiled on the cut
+		run._watch_switch(true)
+		if run._switch_at != start or run._switch_forced != 2 or run._pipe_growth(run._switch_pipes).mesh < 1:
+			_fails.append("live switch lost the first frame's work")
+		run._live_camera = game._camera_name
+		run._live_owner = game._camera_source
+		run._before_at = start + 125000
+		run._live_switch()
+		if run._switch_ms != 125.0:
+			_fails.append("live switch missed a first-frame hitch")
+	game.streamer.free()
+	game.free()
+
+
 ## The preset goes through the same parsers, including the switches needed by a test run.
 func _street_sample() -> void:
 	var game: Node = load(MAIN).new()
@@ -237,6 +280,21 @@ func _street_sample() -> void:
 	f.parse_with(PackedStringArray(["--street-sample", "--street-route=aleje", "--street-seconds=300", "--traffic=busy"]))
 	if f.street_seconds != 300 or f.street_route != "aleje" or f._flag_traffic != 3:
 		_fails.append("street sample lost the long Busy Aleje override")
+	for mode: String in ["switch", "behind", "inside", "live"]:
+		var drive := DevFlags.new()
+		drive.m = game
+		drive.parse_with(PackedStringArray(["--view-bench=" + mode]))
+		if not drive.show_title or not drive.no_save or drive.title_choice != "continue" or drive.street_report or not drive.wants_harness():
+			_fails.append("view bench missed title or started exposure sampling")
+		if (mode == "live") != drive.street_route.is_empty() or (mode != "live" and (drive.street_seed != 17 or drive.cinematic_flyin)):
+			_fails.append("view bench mixed the controlled route with live driving")
+		if drive.camera_view != {"switch": 0, "behind": 7, "inside": 6, "live": 7}[mode]:
+			_fails.append("view bench lost the requested initial camera")
+	var empty := DevFlags.new()
+	empty.m = game
+	empty.parse_with(PackedStringArray(["--view-bench="]))
+	if not empty.no_save or empty.view_bench != "missing":
+		_fails.append("empty --view-bench= must disable saves and reach the harness's rejection")
 	var place := DevFlags.new()
 	place.m = game
 	place.parse_with(PackedStringArray(["--street-sample", "--place-pass=03a", "--title", "--place-clock-hold",
@@ -263,6 +321,39 @@ func _street_sample() -> void:
 					"n": 1, "o": 0, "lw": 3, "v": 30, "k": "residential"}]}, null)
 	if harness._place_track_from(graph, 0, 5.0, Vector2(0, 5)) != null or harness._place_edge_ok(graph, graph.e_reverse[0]):
 		_fails.append("short or reversed one-way place route did not fail closed")
+	game.free()
+
+
+class ViewGame extends "res://scripts/main.gd":
+	func _ready() -> void:
+		set_process(false)
+		set_physics_process(false)
+
+
+func _view_bench_config() -> void:
+	var game := ViewGame.new()
+	game.flags.m = game
+	var previous := DevFlags.Tiers.overrides
+	game.flags.parse_with(PackedStringArray(["--view-bench=behind", "--gfx= shadows =ON,msaa=4"]))
+	game.car = ViewGame.Car.new()
+	game.traffic = ViewGame.Traffic.new()
+	game.weather = ViewGame.Weather.new()
+	game.tod = ViewGame.TimeOfDay.new()
+	game.view = SubViewportContainer.new()
+	game.sv = SubViewport.new()
+	for child: Node in [game.car, game.traffic, game.weather, game.tod, game.view, game.sv]:
+		game.add_child(child)
+	root.add_child(game)
+	var run: RefCounted = load(HARNESS).new()
+	run.m = game
+	var start: Dictionary = run._view_config()
+	if start.get("gfx") != {"shadows": true, "msaa": Viewport.MSAA_4X}:
+		_fails.append("view benchmark config must report normalized --gfx overrides")
+	game.flags.parse_with(PackedStringArray(["--gfx=msaa=4,shadows=false"]))
+	var end: Dictionary = run._view_config()
+	if start.get("gfx", {}).get("shadows") != true or end.get("gfx", {}).get("shadows") != false:
+		_fails.append("view benchmark config must capture the overrides at each snapshot")
+	DevFlags.Tiers.overrides = previous
 	game.free()
 
 

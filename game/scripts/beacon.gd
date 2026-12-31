@@ -44,6 +44,8 @@ enum Pattern { SOLID, DASHED, CHEQUER }
 ## The circle itself, without a person: `draw` it once, `refresh` it when colour-safe may have changed.
 class Circle:
 	extends MeshInstance3D
+	## No circle is drawn, nor the person waiting in it (`--no-circles`: stills and reels of the plain street).
+	static var off := false
 	static var _material: ShaderMaterial
 	var colour := Color.WHITE
 	var radius := 0.0
@@ -52,14 +54,20 @@ class Circle:
 	var _safe := false
 
 	func _init() -> void:
+		if off:
+			layers = 0  # never drawn, whoever shows it
+		material_override = shared_material()
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	## Ground marks share the warmed circle material and its transparent pass.
+	static func shared_material() -> ShaderMaterial:
 		if _material == null:
 			_material = ShaderMaterial.new()
 			_material.shader = CIRCLE_SHADER
 			# After the post-process quad, which repaints the screen from a copy taken before the
 			# transparent pass (see heli.gd).
 			_material.render_priority = 1
-		material_override = _material
-		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return _material
 
 	func draw(tint: Color, r: float, shape := Pattern.SOLID, high := false) -> void:
 		colour = tint
@@ -191,7 +199,7 @@ func place(at: Vector3, radius: float, circle := true, person := true) -> void:
 		_ring_radius = radius
 		_refresh()
 	_ring.visible = circle
-	_person.visible = person
+	_person.visible = person and not Circle.off
 	visible = true
 
 

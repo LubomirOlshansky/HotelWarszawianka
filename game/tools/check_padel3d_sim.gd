@@ -9,6 +9,8 @@ const Player := preload("res://scripts/padel3d/player.gd")
 const Tally := preload("res://scripts/padel3d/tally.gd")
 const Stroke := preload("res://scripts/padel3d/stroke.gd")
 const Ball := preload("res://scripts/padel3d/ball.gd")
+const Yardstick := preload("res://tools/yardstick.gd")
+const Guest := preload("res://scripts/padel3d/guest3d.gd")
 ## The original's recorded shots, packed by tools/padel3d_fixtures.py; a missing one fails the check.
 const TRACES: String = "res://tools/fixtures/padel3d_traces/"
 const AI_ERROR_REASONS: Array[StringName] = [&"Net", &"Out of court", &"Long", &"Glass first", &"Fence first"]
@@ -17,6 +19,9 @@ const AI_ERROR_REASONS: Array[StringName] = [&"Net", &"Out of court", &"Long", &
 const PLAY: Array[Array] = [[0.270, 0.504, 0.97, 1.19], [0.262, 0.542, 0.97, 1.14], [0.265, 0.582, 0.97, 1.08]]
 ## From the same 600 points a level (a first sample of about 200 said 80.8, 84.5 and 87.0).
 const REFERENCE_DOUBLE_BOUNCE: Array[float] = [80.1, 84.0, 83.2]
+## What p99.9 of one step with its forecast may cost, in yardsticks (yardstick.gd); it was 4 ms on the
+## clock until 2026-12-23. Measured: 4.4 on every level after six passes.
+const COST_YARDS: float = 6.0
 var failures: PackedStringArray = []
 
 
@@ -31,8 +36,10 @@ func _initialize() -> void:
 	_interception_intent()
 	_service_drop()
 	_point_breaks()
+	_boar_visit()
 	_serve_returns()
 	_missed_serves()
+	_power_and_pairs()
 	_presentation_predictions()
 	_forecast_and_cost()
 	_replay()
@@ -843,6 +850,45 @@ func _point_breaks() -> void:
 
 
 ## Replay the recorded power, aim and depth grid through the human release path.
+## The boar (guest3d.gd): she comes only into a rally that counts for one plain point, a ball she stops costs
+## nobody anything and the same server opens again, and she always goes home.
+func _boar_visit() -> void:
+	var idle: Match = Match.new(&"quick", 5, 1, [false, false, false, false])
+	_expect(not idle.let_again() and idle.phase == &"ready", "A let was given with no ball in play")
+	for golden: bool in [false, true]:
+		var sim: Match = Match.new(&"quick", 5, 1, [false, false, false, false])
+		var points: Vector2i = Vector2i(3, 3) if golden else Vector2i(1, 2)
+		sim.score.points = points
+		var server: int = sim.score.server()
+		var ball: MeshInstance3D = MeshInstance3D.new()
+		var boar: Guest = Guest.new(ball)
+		boar.reset(5)
+		for i: int in 3:
+			boar.point()
+		_fixture(sim, Vector3(1.0, 0.4, 3.0), Vector3(0.0, 0.0, 0.1))
+		sim.rally_hits = Guest.HITS
+		var news: PackedStringArray = []
+		for tick: int in 120 * 20:
+			boar.step(1.0 / 120.0, sim)
+			if boar.news != "":
+				news.append(boar.news)
+			if boar.news == "take":
+				_expect(sim.let_again(), "The boar's let was refused in a rally")
+				_expect(sim.phase == &"point" and sim.score.points == points and sim.score.server() == server and sim.serve_attempt == 1,
+					"The boar's let changed the score, the server or the serve")
+			if not boar.here() and not news.is_empty():
+				break
+		if golden:
+			_expect(news.is_empty(), "The boar came into a deciding point")
+		else:
+			_expect(news == PackedStringArray(["in", "take"]) and not boar.here(), "The boar's visit went %s, still here %s" % [news, boar.here()])
+			for tick: int in Match.STOLEN_TICKS + 2:
+				sim.step()
+			_expect(sim.phase == &"ready" or sim.phase == &"serve", "No serve after the boar's let")
+		boar.free()
+		ball.free()
+
+
 func _serve_returns() -> void:
 	const TARGET: Array[float] = [78.0, 94.0, 98.0]
 	var trace: Variant = _trace_json("serves")
@@ -939,6 +985,51 @@ func _missed_serves() -> void:
 		prior = rates[0]
 
 
+## The flame fills on clean hits only, is spent by one PETARDA that flies faster than the same stroke, and
+## is not there at all when it is off; a pair of the cup changes what it is asked to and no more.
+func _power_and_pairs() -> void:
+	const Power := preload("res://scripts/padel_power.gd")
+	const Pairs := preload("res://scripts/padel_pairs.gd")
+	const Hand := preload("res://tools/padel3d_bench_input.gd")
+	_expect(Power.fill(0.5, 0.9, Stroke.CLEAN, true, true) == 0.5, "a late ball filled the flame")
+	_expect(Power.fill(0.0, 0.05, Stroke.CLEAN, false, false) > Power.fill(0.0, Stroke.CLEAN * 0.9, Stroke.CLEAN, false, false),
+		"a sweet hit fills no more than a clean one")
+	_expect(Power.fill(0.95, 0.0, Stroke.CLEAN, true, true) == 1.0, "the flame runs over")
+	var fired: int = 0
+	var fastest := [0.0, 0.0]
+	for on: bool in [true, false]:
+		for seed_value: int in [3, 11, 27]:
+			var sim := Match.new(&"quick", seed_value, 1, [true, false, false, false])
+			sim.power_on = on
+			var hand := Hand.new("timed", seed_value)
+			while sim.phase != &"over" and sim.tick < 60000:
+				var before: Array[float] = sim.bars.duplicate()
+				for event: Dictionary in sim.step(hand.next(sim)):
+					if event.type != &"hit":
+						continue
+					var team: int = int(event.player) / 2
+					var speed: float = (event.velocity as Vector3).length()
+					if event.get("petarda", false):
+						fired += 1
+						_expect(on and Power.ready(before[team]) and sim.bars[team] == 0.0, "a PETARDA without a full flame, or one that left it full")
+						_expect(event.stroke in Match.PETARDA_KINDS, "a %s was a PETARDA" % event.stroke)
+						fastest[0] = maxf(fastest[0], speed)
+					elif event.player == 0:
+						fastest[1] = maxf(fastest[1], speed)
+			_expect(on or sim.bars == ([0.0, 0.0] as Array[float]), "the flame filled while it was off")
+	_expect(fired >= 6, "only %d PETARDA in three matches" % fired)
+	_expect(fastest[0] > fastest[1], "a PETARDA (%.1f m/s) is no faster than a hit (%.1f)" % fastest)
+	var base := Match.new(&"quick", 3, 1, [true, false, false, false])
+	for index: int in Pairs.PAIRS.size():
+		var sim := Match.new(&"quick", 3, 1, [true, false, false, false])
+		sim.set_rivals(Pairs.pair(index).d3)
+		_expect(sim._profiles[1] == base._profiles[1], "%s changed your partner" % Pairs.pair(index).id)
+		for key: String in Pairs.pair(index).d3.profile:
+			_expect(is_equal_approx(sim._profiles[2][key], base._profiles[2][key] * Pairs.pair(index).d3.profile[key]), "%s lost its %s" % [Pairs.pair(index).id, key])
+	_expect(Pairs.after({}, true) == {"round": 1, "titles": 0} and Pairs.after({"round": 3}, false) == {"round": 3, "titles": 0}
+		and Pairs.after({"round": Pairs.FINAL, "titles": 2}, true) == {"round": 0, "titles": 3}, "the cup counts its rounds wrong")
+
+
 func _presentation_predictions() -> void:
 	for height: float in [1.0, 2.0]:
 		var sim := Match.new(&"quick", 7, 1, [true, true, true, true])
@@ -992,6 +1083,22 @@ func _presentation_predictions() -> void:
 		"Landing forecast did not follow a legal glass rebound")
 
 
+## The match `_forecast_and_cost` plays, afresh: the Callable plays one frame and returns its µs.
+func _cost_match(level: int) -> Callable:
+	var sim := Match.new(&"full", 7, level)
+	# A captured int would stay the closure's own copy; an array is shared.
+	var sequence: Array[int] = [0]
+	return func(frame: int) -> int:
+		if frame % 36 == 0 or (sim.phase == &"ready" and sim.score.server() == 0):
+			sequence[0] += 1
+		var command: Dictionary = {0: {"seq": sequence[0], "shot": &"drive", "power": 0.62, "depth": 0.69}}
+		var start: int = Time.get_ticks_usec()
+		sim.step(command)
+		sim.contact_eta(0)
+		sim.landing()
+		return Time.get_ticks_usec() - start
+
+
 ## Measure the step and HUD queries together and compare against an unqueried
 ## branch. Keep a release buffered independently of the ETA being validated.
 func _forecast_and_cost() -> void:
@@ -1001,8 +1108,6 @@ func _forecast_and_cost() -> void:
 	for level: int in range(3):
 		var sim := Match.new(&"full", 7, level)
 		var unqueried: Match = sim.copy()
-		var costs: Array[float] = []
-		var total: int = 0
 		var sequence: int = 0
 		var flight_start: int = 0
 		var offers: PackedInt32Array = []
@@ -1013,13 +1118,9 @@ func _forecast_and_cost() -> void:
 			if frame % 36 == 0 or (sim.phase == &"ready" and sim.score.server() == 0):
 				sequence += 1
 			var command: Dictionary = {0: {"seq": sequence, "shot": &"drive", "power": 0.62, "depth": 0.69}}
-			var start: int = Time.get_ticks_usec()
 			var events: Array[Dictionary] = sim.step(command)
 			var eta: int = sim.contact_eta(0)
 			var mark: Vector3 = sim.landing()
-			var cost: int = Time.get_ticks_usec() - start
-			costs.append(float(cost))
-			total += cost
 			# Vary the number of reads without giving the replay branch any reads.
 			if frame % 3 == 0:
 				same = same and sim.landing() == mark and sim.contact_eta(0) == eta
@@ -1050,11 +1151,10 @@ func _forecast_and_cost() -> void:
 				offers.append(eta)
 			if sim.phase == &"over":
 				break
-		var tail: float = _percentile(costs, 0.999)
-		print("Combined cost, level %d: n=%d mean %.3f ms p99.9 %.3f ms max %.3f ms" %
-			[level, costs.size(), total / float(costs.size()) / 1000.0, tail / 1000.0,
-			costs.max() / 1000.0])
-		_expect(tail <= 4000.0, "Level %d combined step, ETA and landing p99.9 exceeded 4 ms" % level)
+		var cost := Yardstick.new().measure("Level %d combined step, ETA and landing" % level,
+			_cost_match.bind(level), 16000, INF, COST_YARDS)
+		print("Combined cost: " + cost.text)
+		_expect(cost.fault == "", cost.fault)
 		_expect(same, "Level %d diverged when one replay branch queried the forecast" % level)
 	var worst: float = 0.0 if errors.is_empty() else errors.max()
 	print("Forecast: %d samples, %d from 60 ticks, %d missing, max error %.0f ticks" %

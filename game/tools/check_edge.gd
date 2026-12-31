@@ -9,6 +9,7 @@ extends SceneTree
 ##      along it; a point inside the part (a teleport) goes out by the nearest inner side.
 ##   E2 the rescue spots (rescue_places.gd: streets, parks, the river, the hospitals) are all
 ##      `in_map(p, -EDGE_PAD)` (the jobs' TARGET_PAD, 80 m); the count the old rectangle would have let into the corner is printed.
+##      Every hospital's ring reaches a lane a car can drive to (the hand-over of a 112 call).
 ##   E3 the minimap's mesh (hud.gd `_minimap_mesh`, the full map draws the same): no park, street or
 ##      tunnel triangle in a part left outside; the off-map ground covers each part whole; the
 ##      edge line has a vertex at the inner corner.
@@ -21,6 +22,8 @@ extends SceneTree
 ## Prints `check_edge: OK (...)` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_edge.gd
 
+const Roads := preload("res://scripts/street_records.gd")
+const Zones := preload("res://scripts/ped_zones.gd")
 const Heli := preload("res://scripts/heli.gd")
 const RescuePlaces := preload("res://scripts/rescue_places.gd")
 const Hud := preload("res://scripts/hud.gd")
@@ -28,6 +31,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const EvTow := preload("res://scripts/ev_tow.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
+const StopAssist := preload("res://scripts/stop_assist.gd")
 
 ## The map's shape without a city: map_builder.gd's `in_map` and `map_outline` on the committed
 ## bounds and outside parts, a flat world with no roofs.
@@ -71,6 +75,7 @@ func _run() -> void:
 	var e2 := _missions(map, data)
 	var e3 := await _minimap(map, data)
 	var e4 := _jobs(map, data)
+	_street_records(data)
 	map.free()
 	if problems.is_empty():
 		print("check_edge: OK (E1 %s; E2 %s; E3 %s; E4 %s)" % [e1, e2, e3, e4])
@@ -80,6 +85,80 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_edge: %d problems" % problems.size())
 		quit(1)
+
+
+func _street_records(data: Dictionary) -> void:
+	var map := preload("res://scripts/map_builder.gd").new()
+	root.add_child(map)
+	map._setup(data, ShaderMaterial.new(), ShaderMaterial.new())
+	map._index_decks()
+	map._mark_crowns()
+	var config: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/street_records.json"))
+	var seeds: Array[Vector2] = []
+	for camera: Dictionary in config.cameras:
+		seeds.append(Vector2(camera.near[0], camera.near[1]))
+	# Use the same roof cells as the city without building a world mesh in this check.
+	for building: Dictionary in data.buildings:
+		var raw: Array = building.p
+		var ring := PackedVector2Array()
+		for i in range(0, raw.size() - 1, 2):
+			ring.append(Vector2(raw[i], raw[i + 1]))
+		if ring.size() < 3:
+			continue
+		var box := Rect2(ring[0], Vector2.ZERO)
+		for p: Vector2 in ring:
+			box = box.expand(p)
+		var near := box.grow(180.0)
+		if seeds.any(func(p: Vector2) -> bool: return near.has_point(p)):
+			map._roof_polygon(ring, map.terrain_height(box.get_center().x, box.get_center().y) + float(building.get("h", 4.0)))
+	var roads := Roads.new()
+	roads.graph = LaneGraph.new(data.graph, map)
+	roads.map = map
+	roads.zones = Zones.new(data.ped_zones)
+	roads._index_edges()
+	roads.resolve_cameras(config.cameras, data)
+	var validated := roads.cameras.size()
+	if validated != config.cameras.size() or roads.eligible_edges.size() < 450:
+		problems.append("street records: only %d validated cameras and %d eligible directed blocks" % [validated, roads.eligible_edges.size()])
+	var mesh := Roads.Props.speed_camera("FOTORADAR")
+	if mesh.get_surface_count() != 1 or mesh.get_aabb().size.x < 2.0 or mesh.surface_get_array_len(0) > 1500:
+		problems.append("street records: the tall camera should fit in one low-triangle surface")
+	if roads.cameras.has("tamka_e"):
+		var old: Dictionary = roads.cameras.tamka_e
+		var at: Vector3 = old.at
+		var p := Vector2(at.x, at.z)
+		var views := roads._approach_views(old.edge, old.s)
+		if not roads._approach_clear(old.pose, views):
+			problems.append("street records: the cabinet and plate should be clear on approach")
+		var pose: Transform3D = old.pose
+		var shelter := [p.x, p.y, 0.5]
+		if roads._sign_clear(pose, data, shelter):
+			problems.append("street records: a bus shelter must block its footprint")
+		var next := roads._roadside_camera(old.id, old.edge, old.s, data, shelter)
+		if next.is_empty() or (next.at as Vector3).distance_to(at) < 1.0:
+			problems.append("street records: search for another site when the kerb is blocked")
+		var cell: int = map._crown_cell(at.x, at.z)
+		var before := Vector2i(map._crown[cell], map._crown[cell + 1])
+		map._crown[cell] = clampi(roundi((at.y + 8.0 - map.CROWN_Y0) / map.CROWN_STEP), 1, 254)
+		map._crown[cell + 1] = 255
+		if map.crown_covers(at.x, at.y + 4.0, at.z) or roads._sign_clear(pose, data, []):
+			problems.append("street records: a camera must stay out from under a higher canopy")
+		map._crown[cell] = before.x
+		map._crown[cell + 1] = before.y
+		var plate_ray := pose * Roads.Props.RADAR_PLATE + (views[1] as Transform3D).basis.z * 15.0
+		_roof_square(map, Vector2(plate_ray.x, plate_ray.z), plate_ray.y + 0.25)
+		if not roads._sign_clear(pose, data, []) or roads._approach_clear(pose, views):
+			problems.append("street records: a roof off the footprint should block the plate in the driving view")
+		_roof_square(map, p, at.y + 20.0)
+		if roads._sign_clear(pose, data, []):
+			problems.append("street records: a building must block its footprint")
+	print("check_edge: road graph %d cameras, %d eligible directed blocks" % [validated, roads.eligible_edges.size()])
+	roads.free()
+	map.free()
+
+
+func _roof_square(map: Node3D, p: Vector2, height: float) -> void:
+	map._roof_polygon(PackedVector2Array([p - Vector2.ONE, p + Vector2(1, -1), p + Vector2.ONE, p + Vector2(-1, 1)]), height)
 
 
 # --- E1 the helicopter -------------------------------------------------------------------------
@@ -216,6 +295,15 @@ func _missions(map: Node3D, data: Dictionary) -> String:
 			bad += 1
 			if bad <= 3:
 				problems.append("E2 a rescue spot at %s is off the map's outline (%d m in)" % [q.round(), roundi(RescuePlaces.EDGE_PAD)])
+	# The hand-over by car (2026-12-26): a ring in a closed hospital yard can't be driven into, and the
+	# arrow ends on the street behind the building.
+	var g := LaneGraph.new(data["graph"], map)
+	for h: Dictionary in m.hospitals:
+		var q := Vector2(h["pos"].x, h["pos"].z)
+		if g.snap(q, StopAssist.RING * 0.5, Vector2.ZERO, true, true).is_empty():
+			problems.append("E2 the ring of %s at %s touches no lane a car can drive to" % [h["name"], q.round()])
+	if m.hospitals.is_empty():
+		problems.append("E2 no hospitals found")
 	# What the bounding rectangle let in (the outline's corner, EDGE_PAD in): as a control.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
@@ -357,5 +445,26 @@ func _minimap(map: Node3D, data: Dictionary) -> String:
 			problems.append("E3 the off-map ground covers %.0f m² of the outside part's %.0f m²" % [area, o.get_area()])
 	if not corner_vertex and not map.outside.is_empty():
 		problems.append("E3 the minimap's edge line has no vertex at the inner corner %s" % corner)
+	# The cut drawn round the car keeps a byte for each triangle's colour: the same triangles, the same paint.
+	hud.call("_wait_minimap")
+	(hud.get("_mini_cells") as Dictionary).clear()
+	hud.set("_mini_colours", PackedByteArray())
+	hud.set("_mini_palette", PackedColorArray())
+	hud.call("_index_minimap", verts, cols)
+	var painted := {}
+	for t in range(0, verts.size() - 2, 3):
+		painted[[verts[t], verts[t + 1], verts[t + 2], cols[t]]] = true
+	var cut_drawn := 0
+	for at: Vector2 in [Vector2.ZERO, map.bounds.get_center(), map.bounds.position, Vector2(1500.0, 0.0)]:
+		var cut: Array = hud.call("_cut_minimap", at)
+		if cut.is_empty():
+			continue
+		for t in range(0, cut[0].size(), 3):
+			cut_drawn += 1
+			if not painted.has([cut[0][t], cut[0][t + 1], cut[0][t + 2], cut[1][t]]):
+				problems.append("E3 the minimap's cut round %s paints a triangle the whole map doesn't have" % at)
+				break
+	if cut_drawn < 1000:
+		problems.append("E3 the minimap's cuts hold only %d triangles" % cut_drawn)
 	vp.free()
 	return "%d triangles, 0 drawn in the corner left outside, the off-map ground over it whole" % (verts.size() / 3)

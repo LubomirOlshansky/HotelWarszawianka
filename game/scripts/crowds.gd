@@ -95,7 +95,10 @@ const FOOT_REACH := 40.0
 const STEPS_MAX := 180
 ## Punkt widokowy's seat flights and the Patton quay steps (2026-12-11, F: people sitting on the stairs)
 ## share the band's sitters.
-const STEPS_KEYS := ["schodki_wisla", "schodki_wisla_w", "pw_steps", "pw_steps_se", "pw_steps_k", "pw_quay_steps", "pw_quay_low"]
+const STEPS_KEYS := ["schodki_wisla", "schodki_wisla_w", "pw_steps", "pw_steps_se", "pw_steps_k", "pw_quay_steps", "pw_quay_low",
+		"bs_w_rows", "bs_m_rows", "bs_s_rows", "stone_a_garden", "stone_a_garden_e", "stone_b_garden", "stone_b_garden_e",
+		"bk_low_w", "bk_low", "bk_low_e", "bk_rows", "bk_rows_e",
+		"solec_rows_0", "solec_rows_1", "solec_rows_2", "solec_rows_3"]
 ## Kładka Abakanowicz (F, 2026-11-20: "people sit there like on the steps"): the footbridge's seated
 ## bays and its railing (Landmarks.kladka_plan), kind `kladka`, two sites (the Powiśle half and the Praga
 ## half: the bridge is 450 m long, so each half comes up within ACTIVE_R of its own middle). The most each half shows at its peak, on
@@ -542,7 +545,7 @@ const COATS := ["#1f1f22", "#1c2230", "#2b2c2f", "#3a3b3f", "#c9a23a", "#e8e4d8"
 const ZAKWAS_TAG := "zag_rozen"
 const ZAKWAS_ID := "trend_zakwas"
 const ZAKWAS_MAX := 18
-## SYRENKA, the ice-cream café in the Wybrzeże block (F, 2026-12-11, v4 pin 4; powisle3.gd
+## SYRENKA, the ice-cream café in the Wybrzeże block (F, 2026-12-11, v4 pin 4; leszczynska.gd
 ## `_wk_a_lodziarnia`): a trend-style queue along the block's front from its hatch (shared.gd
 ## WK_LODY_GATE), under the awning (WK_LODY_OUT_M out from the wall). Open 11:00-22:00; a summer evening
 ## is its busiest (WK_LODY_MAX at 17-21), a winter one 2 and nobody in the rain.
@@ -2121,9 +2124,13 @@ func _place_steps(s: Dictionary) -> void:
 	var guitar := centre
 	var guitar_y := NAN
 	var first := true
+	# The bands share a pool of people, but the bridge gardens are over a kilometre
+	# from the guitarist. Each band needs to wake the pool within sight of its own seats.
+	var centres: Array[Vector2] = []
 	for key: String in STEPS_KEYS:
 		var spec := MapBuilderData.sunk_spec(key)
 		var plan := Landmarks.schodki_plan(spec)
+		centres.append(plan["centre"])
 		var stair: Dictionary = _sunk_live(key)
 		var n := int(plan["n"])
 		var by_group := {}
@@ -2139,8 +2146,13 @@ func _place_steps(s: Dictionary) -> void:
 			if not by_group.has(gid):
 				by_group[gid] = []
 			(by_group[gid] as Array).append(slot)
+		# Reserve one early group per small garden. In the full seeded shuffle the
+		# eastern terrace otherwise gets no sitters even at the summer cap of 180.
+		var garden := key in ["stone_a_garden", "stone_b_garden"]
 		for gid: int in by_group:
-			groups.append([rng.randf(), by_group[gid]])
+			var order := rng.randf()
+			groups.append([order * 0.01 if garden else order, by_group[gid]])
+			garden = false
 		for st: Array in plan["standing"]:
 			var slot := {"p": st[0], "pose": STAND, "yaw": float(st[1]), "shirt": BRIGHT[rng.randi() % BRIGHT.size()]}
 			if not stair.is_empty():
@@ -2182,6 +2194,7 @@ func _place_steps(s: Dictionary) -> void:
 	s["face"] = face
 	s["guitar"] = guitar
 	s["guitar_y"] = guitar_y
+	s["step_centres"] = centres
 	s["at"] = centre
 	s["door"] = centre + face * 8.0
 
@@ -2694,11 +2707,6 @@ static func _ring_len(ring: Array) -> float:
 	return l
 
 
-## F's asks: whether the band is shown now (for check_crowds and the log).
-func ring_on() -> bool:
-	return _ring != null and _ring.visible
-
-
 # --- drawing -------------------------------------------------------------------------------
 
 func _build_drawing() -> void:
@@ -3050,6 +3058,7 @@ func tick(step: float) -> void:
 	var steps_lvl := 0.0
 	var plan_lvl := 0.0
 	var any_held := not _held_sites.is_empty()
+	var xmas: bool = map == null or map.get(&"xmas_shown") != false  # the markets' shoppers go with them
 	for s in sites:
 		var kind := str(s["kind"])
 		var want := 0
@@ -3070,9 +3079,9 @@ func tick(step: float) -> void:
 			"kladka":
 				want = roundi(int(s["max"]) * k * steps_level(hour, month, rain, sunset))
 			"jarmark":
-				want = roundi(int(s["max"]) * k * jarmark_level(hour, rain))
+				want = roundi(int(s["max"]) * k * jarmark_level(hour, rain)) if xmas else 0
 			"wiecha":
-				want = roundi(int(s["max"]) * k * wiecha_level(hour, rain))
+				want = roundi(int(s["max"]) * k * wiecha_level(hour, rain)) if xmas else 0
 			"fontann":
 				want = roundi(int(s["max"]) * k * fontann_level(hour, month, rain))
 			"plan_c":
@@ -3164,6 +3173,11 @@ func tick(step: float) -> void:
 				s["guitar_on"] = g
 				s["dirty"] = true
 		var near := eye2.distance_to(s["at"]) <= ACTIVE_R
+		if kind == "steps" and not near:
+			for centre: Vector2 in s.get("step_centres", []):
+				if eye2.distance_to(centre) <= ACTIVE_R:
+					near = true
+					break
 		if near != bool(s["active"]):
 			s["active"] = near
 			s["dirty"] = true
@@ -3374,6 +3388,25 @@ func _office_talk(s: Dictionary, step: float, hour: float, rain: bool) -> void:
 	s["chat_t"] = _rng.randf_range(OFFICE_GAP.x, OFFICE_GAP.y)
 	office_lines += 1
 	_say(_anchor(s, _rng.randi() % maxi(int(s["n"]), 1)), "", "office", office_tag(hour, rain), BUBBLE)
+
+
+## Where the standing person nearest to `p` within `reach` m speaks from, on screen and on its level (the
+## crowds on roofs and decks are over it); an empty Callable when there is none (roof_tricks.gd's sofa).
+func standing_by(p: Vector3, reach: float) -> Callable:
+	var best := reach
+	var who := Vector3.INF
+	for s in sites:
+		for f: Array in s["inst"]:
+			var at: Vector3 = f[0]
+			if int(f[2]) == SIT or absf(at.y - p.y) > 3.0:
+				continue
+			var d := Vector2(at.x - p.x, at.z - p.z).length()
+			if d < best:
+				best = d
+				who = at
+	if who == Vector3.INF or (on_screen.is_valid() and not on_screen.call(who, 2.0)):
+		return Callable()
+	return func() -> Vector3: return who + Vector3(0, 2.0, 0)
 
 
 ## A bubble anchor on figure `i` of site `s` (0: the bouncer at a queue).

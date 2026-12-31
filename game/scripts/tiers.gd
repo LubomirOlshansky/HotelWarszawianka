@@ -69,19 +69,20 @@ static func floor38_flag(tier: String) -> int:
 ## signals, parked cars, columns, shelters) cast sun shadows. Ultra (A17 Pro and newer by
 ## Auto) is High plus the 4096 map and 16 reflection steps, with a budget that keeps a
 ## 1.48 MP ×1 image (the iPhone 11's look before G1, for anyone who picks it).
+## `lens_windscreen_full` lets Inside use the opaque screen copy and a second layer of drops. Missing means true.
 const QUALITY := [
-	{"name": "Low", "glass_mode": 0, "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
+	{"name": "Low", "lens_budget": 0.26, "lens_weather": true, "lens_windscreen_full": false, "lens_benches": 40.0, "lens_sight": 140.0, "lens_shadow": 110.0, "lens_fine": 40.0, "lens_street": 140.0, "lens_people": 90.0, "lens_parked": 110.0, "glass_mode": 0, "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
 		"reflect": 0, "reflect_refine": 0, "streaks": 64, "traffic": 0.55, "people": 24, "small_shadows": false, "tree_limbs": false, "panel_holes": true,
 		"street_props": 2, "simple_snow": true, "cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4, "boars": 3},
-	{"name": "Medium", "glass_mode": 1, "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
+	{"name": "Medium", "lens_sight": 170.0, "lens_shadow": 70.0, "lens_fine": 50.0, "lens_street": 170.0, "lens_people": 110.0, "lens_parked": 130.0, "glass_mode": 1, "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
 		"reflect": 6, "reflect_refine": 0, "streaks": 160, "traffic": 0.8, "people": 40, "small_shadows": false, "panel_holes": true,
 		"simple_snow": true, "drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8, "boars": 4},
-	{"name": "High", "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0,
+	{"name": "High", "lens_sight": 300.0, "lens_shadow": 110.0, "lens_shadow_size": 1024, "lens_fine": 70.0, "lens_street": 190.0, "lens_people": 110.0, "lens_parked": 130.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0,
 		"reflect": 10, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true},
-	{"name": "Ultra", "glass_mode": 2, "lived_in": true, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0, "fine_people": true,
+	{"name": "Ultra", "lens_sight": 380.0, "lens_shadow": 110.0, "lens_fine": 110.0, "lens_street": 230.0, "lens_people": 140.0, "lens_parked": 170.0, "glass_mode": 2, "lived_in": true, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0, "fine_people": true,
 		"reflect": 16, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true,
 		"msaa": Viewport.MSAA_4X, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "boars": 7},
-	{"name": "Max", "glass_mode": 2, "lived_in": true, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 8192, "glow": true, "rain": 1.0, "fine_people": true,
+	{"name": "Max", "lens_sight": 440.0, "lens_shadow": 110.0, "lens_fine": 440.0, "lens_street": 340.0, "lens_people": 200.0, "lens_parked": 260.0, "glass_mode": 2, "lived_in": true, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 8192, "glow": true, "rain": 1.0, "fine_people": true,
 		"reflect": 16, "reflect_refine": 3, "streaks": 512, "traffic": 1.0, "people": 60, "small_shadows": true,
 		"fine_trees": true, "msaa": Viewport.MSAA_4X, "aniso": Viewport.ANISOTROPY_16X, "lod": 0.0,
 		"soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH, "boars": 7},
@@ -100,8 +101,9 @@ const QUALITY := [
 ## keys take EXTRA_DEFAULTS.
 ## Perf thread (2026-11-19): `fine_trees` true (Max only; missing means false) draws the cut
 ## 80-face crowns (map_builder.gd set_tree_detail), the others the 20-face crown.
-## `fine_people` true (Ultra up: on High it cost the Galaxy A56 1.5 ms of GPU, 2026-12-23): figure_detail.gd draws the low-poly people, bikes and mopeds with joints
-## and round wheels; missing means the box ones.
+## `fine_people` true (Ultra up; High has it on the newer iPhones only, see draws_fine_people: it cost
+## the Galaxy A56 1.5 ms of GPU there, 2026-12-23): figure_detail.gd draws the low-poly people, bikes and
+## mopeds with joints and round wheels; missing means the box ones.
 ## THE TAPCZAN (2026-11-24, perf audit): `screen_fx` false (Low, so also Auto's Low on an old Adreno)
 ## skips the full-screen passes that read the screen back (tipsy.gdshader's hint_screen_texture: on
 ## a tile-based GPU it ends the pass and copies the frame); the effect keeps what costs nothing
@@ -132,7 +134,7 @@ const QUALITY := [
 ## to Ultra with a toast (main.gd _govern). Every other level leaves the extras at the engine's
 ## defaults (EXTRA_DEFAULTS).
 ## Bokiem na Narodowym, PR 2 (2026-11-27, drift-narodowy.md 0b.4): the drift stadium's tiers, read by
-## drift_stadium.gd on each run: `drift_smoke` the most smoke puffs alive (64 / 40 / 24), `drift_crowd`
+## drift_stadium.gd on each run: `drift_smoke` the most smoke puffs alive (64 a car / 40 / 24 in all), `drift_crowd`
 ## the figures in the stands (1,500 / 900 / 400), `drift_flames` the flame jets' instances (16 / 8 / 4:
 ## two a jet). Missing means High's (DRIFT).
 ## Wild boars (dziki.gd, 2026-12-20): `boars` the most animals in the family out (a sow and her
@@ -142,6 +144,65 @@ const DRIFT := {"drift_smoke": 64, "drift_crowd": 1500, "drift_flames": 16}
 ## The level main.gd applies now (`_set_quality`), for what reads its tier on its own time (the drift
 ## stadium builds on its first visit, long after the level was set).
 static var level := HIGH
+## Blocks (F 2026-12-25, docs/design/blocks-level.md): the level under Low, for phones that run Low at a
+## few frames a second. It is Low with this row over it, a city of blocks (block_city.gd) and unlit
+## shaders (shaders/blocks/), so everything that asks for a level still gets LOW.
+static var blocks := false
+## The player's choice of it (settings.gd `quality`), one past Max, so the settings' row and the saved number stay
+## in step. No level of its own: `drawn` says LOW for it.
+const BLOCKS := 5
+const BLOCKS_NAME := "Blocks"
+const BLOCKS_ROW := {"lens_benches": 25.0, "budget": 0.12, "rain": 0.25, "streaks": 0, "traffic": 0.4, "people": 12, "street_props": 1,
+		"drift_smoke": 12, "drift_crowd": 200, "drift_flames": 2, "boars": 2}
+
+## A check can stand in for another platform. The iOS export ships without the baked Blocks pieces.
+static var blocks_platform_override := ""
+
+
+static func blocks_available() -> bool:
+	var platform := OS.get_name() if blocks_platform_override.is_empty() else blocks_platform_override
+	return platform != "iOS"
+
+
+## Keep unsupported Blocks choices in the range of the settings row, with Low as their fallback.
+static func clamp_choice(choice: int) -> int:
+	choice = clampi(choice, AUTO, BLOCKS)
+	return LOW if choice == BLOCKS and not blocks_available() else choice
+
+
+## The level drawn for a choice, `auto` being what Auto picked.
+static func drawn(choice: int, auto: int) -> int:
+	if choice == BLOCKS or (blocks_available() and blocks):
+		return LOW
+	return auto if choice == AUTO else choice
+
+
+## Whether a choice draws blocks: picked by hand, or Auto at Low on a GPU that can't hold Low
+## (`blocks_gpu`), or on a phone whose last session at Low was unplayable (`earned`, quality_keep.gd).
+static func wants_blocks(choice: int, auto: int, adapter: String, earned: bool) -> bool:
+	return blocks_available() and (choice == BLOCKS or (choice == AUTO and auto == LOW and (earned or blocks_gpu(adapter))))
+
+
+## The GPUs that ran Low under about 12 fps on players' phones (PostHog, builds 20 to 23: Adreno 505, 610, 618
+## and 619), and those no faster on paper: older Adreno, Mali-T and G31 to G52, PowerVR GE8.
+static func blocks_gpu(adapter: String) -> bool:
+	var g := gpu_id(adapter)
+	var model: String = g["model"]
+	match str(g["family"]):
+		"adreno":
+			return int(model) > 0 and int(model) < 620
+		"mali":
+			return model.begins_with("t") or model in ["g31", "g51", "g52"]
+		"powervr":
+			return model.begins_with("ge8")
+	return false
+
+
+## A level's name for the stats and the log.
+static func name_of(quality: int) -> String:
+	return BLOCKS_NAME if blocks and quality == LOW else NAMES[clampi(quality, LOW, EXPERIMENTAL)]
+
+
 const EXTRA_DEFAULTS := {"full": false, "msaa": Viewport.MSAA_DISABLED, "lod": 1.0,
 		"soft": RenderingServer.SHADOW_QUALITY_HARD}
 
@@ -201,6 +262,10 @@ static func set_soft_filter(want: int) -> bool:
 ## option can be measured or set on its own; missing keys fall back to the level's row, then to
 ## `fallback`. Keys are QUALITY's (shadows, shadow_size, glow, rain, reflect, reflect_refine, traffic, people,
 ## small_shadows, tree_limbs, panel_holes, fine_trees, step, budget, full, msaa, aniso, lod, soft)
+## `lens_sight` and `lens_shadow` (how far the view from behind the car sees and its shadows reach, m, eye_view.gd),
+## `lens_shadow_size` (that view's own shadow map, time_of_day.gd; not there: `shadow_size`),
+## `lens_fine`, `lens_street`, `lens_people` and `lens_parked` (how far that view draws a race set's thin parts (fine_parts.gd), its
+## houses and stands, its spectators and its parked cars, m, closed_course_scene.gd and rally_scene.gd),
 ## plus `scale`: the image's whole screen pixels per image pixel, exact (no style, step or budget).
 static var overrides: Dictionary = {}
 
@@ -208,8 +273,19 @@ static var overrides: Dictionary = {}
 static func value(quality: int, key: String, fallback: Variant = null) -> Variant:
 	if overrides.has(key):
 		return overrides[key]
+	if blocks and quality == LOW and BLOCKS_ROW.has(key):
+		return BLOCKS_ROW[key]
 	var q: Dictionary = QUALITY[clampi(quality, 0, QUALITY.size() - 1)]
 	return q.get(key, fallback)
+
+
+## Whether this phone draws the low-poly people and bikes at a level: where the row says so, and on
+## High on an iPhone 11 or newer (`iPhone12,x` up), which held 60 fps with them at High and Ultra
+## (2026-12-25). Older iPhones, iPads and Android weren't measured or were too slow. An override wins.
+static func draws_fine_people(quality: int, model: String) -> bool:
+	if quality == HIGH and not overrides.has("fine_people"):
+		return model.begins_with("iPhone") and int(model.trim_prefix("iPhone").get_slice(",", 0)) >= 12
+	return bool(value(quality, "fine_people", false))
 
 
 ## Profile modes follow the effective tier. Low and lite always use the original skin.
@@ -219,25 +295,19 @@ static func glass_mode(quality: int) -> int:
 	return clampi(int(value(quality, "glass_mode")), 0, 2)
 
 
-## Which copy of the buildings' shader a level takes (gpu_quirks.gd Walls): full with the rooms
-## (Ultra, Max), without their code (Medium, High: on the A56 it costs 0.7 to 2 ms at High even where no
-## room is drawn), or plain, with no profile glass, rooms or clutter (Low).
-static func walls(quality: int) -> GpuQuirks.Walls:
-	if value(quality, "lived_in", false):
-		return GpuQuirks.Walls.FULL
-	if glass_mode(quality) == 0 and not value(quality, "house_clutter", true):
-		return GpuQuirks.Walls.PLAIN
-	return GpuQuirks.Walls.NO_ROOMS
+## Whether a level draws rooms behind the city's windows (gpu_quirks.gd ROOMS_ON): Ultra and Max.
+static func rooms(quality: int) -> bool:
+	return bool(value(quality, "lived_in", false))
 
 
-## The buildings' material on a level: its shader copy and its switches (main.gd, at launch on the
-## prebuilt city's material and on every level change).
-static func apply_walls(material: ShaderMaterial, quality: int) -> void:
+## The buildings' material on a level: its shader and its switches (main.gd, at launch on the prebuilt city's
+## material and on every level change; `keep` for Auto's steps during a drive, gpu_quirks.gd apply_rooms).
+static func apply_walls(material: ShaderMaterial, quality: int, keep := false) -> void:
 	if material == null:
 		return
-	GpuQuirks.apply_building_shader(material, walls(quality))
+	GpuQuirks.apply_rooms(material, rooms(quality), keep)
 	material.set_shader_parameter("clutter", 1.0 if value(quality, "house_clutter", true) else 0.0)
-	material.set_shader_parameter("lived_in", 1.0 if value(quality, "lived_in", false) else 0.0)
+	material.set_shader_parameter("lived_in", 1.0 if rooms(quality) else 0.0)
 
 
 ## The --gfx= flag's text, "key=value,key=value", as overrides: true/false/on/off as bools,
@@ -330,6 +400,12 @@ const WEAK_MODELS := ["23108RN04Y", "RMX3710", "SM-A165F", "23117RA68G"]
 const LOW_RAM_GIB := 4.0
 ## A Mali with this many cores or fewer, whatever its generation, starts at Low (android_gpu_level).
 const SMALL_MALI := 3
+## The newest Malis (G925, G1) with this many cores or more are flagships: High (a G1 MC12 held 52 fps at a hand-picked Ultra on build 21).
+const BIG_MALI := 10
+## An Adreno 6xx from this number up (650 S20, 660 S21 FE, 680, 690) starts at Medium: it holds Low's 30
+## fps cap with time to spare (S21 FE on build 21), and Medium draws whole with the lite shaders (Nothing
+## Phone 1, a 642L: 12 bench runs on 2026-12-25 with no link error, though only 30 fps, so that one stays Low).
+const FAST_OLD_ADRENO := 650
 
 
 ## The phone's physical memory in GiB (OS.get_memory_info), 0 when the OS doesn't say. Android
@@ -423,14 +499,14 @@ static func gpu_id(adapter: String) -> Dictionary:
 
 
 ## Quality audit (2026-12-04): an Android GPU's level, -1 for one this doesn't know. Low: Adreno
-## 3xx-6xx, Mali-G31/G51/G52/G57 (the entry GPUs: 7-16 fps on Medium in the beta), Mali-T, every
+## 3xx-644 (FAST_OLD_ADRENO), Mali-G31/G51/G52/G57 (the entry GPUs: 7-16 fps on Medium in the beta), Mali-T, every
 ## G68 (it never has more than 5 cores and its driver says only "Mali-G68": the Galaxy A16 5G ran 14
 ## fps on Medium, the A54 25 there and 28.5 on Low's 30 cap), any Mali with SMALL_MALI cores or fewer
-## (G610 MC3 17 fps, G615 MC2 22-29 on Medium), PowerVR GE8xxx. Medium: Adreno 7xx under 740 and 8xx under 825 (Adreno 810
+## (G610 MC3 17 fps, G615 MC2 22-29 on Medium), PowerVR GE8xxx. Medium: Adreno 650-690, 7xx under 740 and 8xx under 825 (Adreno 810
 ## 28.8 fps and the OnePlus 10T's 730 42-44 fps at High), the other Malis (G77 MC9 27 fps at High;
 ## Pixel 9's G715 59.9 at Medium), the other PowerVR (Pixel 10 Pro's DXT, BXM), Maleoon, Xclipse
-## under 540 and the Xclipse 9xx (fix 3c, 2026-12-10: the S22 Ultra's 920 32 fps at High). High: Adreno
-## 740 and up (S23, S25+), 825 and up, Xclipse 540-899 (Galaxy A56's 540 58.6 fps), Immortalis. Every level can still step down after a session that
+## under 540 and the Xclipse 920 and 930 (fix 3c, 2026-12-10: the S22 Ultra's 920 32 fps at High). High: Adreno
+## 740 and up (S23, S25+), 825 and up, Xclipse 540-899 (Galaxy A56's 540 58.6 fps) and 940 up (S24, S26), Mali G925 and G1 with BIG_MALI cores, Immortalis. Every level can still step down after a session that
 ## struggled (quality_keep.gd).
 static func android_gpu_level(adapter: String) -> int:
 	var g := gpu_id(adapter)
@@ -440,7 +516,7 @@ static func android_gpu_level(adapter: String) -> int:
 		"adreno":
 			var n := int(model)
 			if n < 700:
-				return LOW
+				return MEDIUM if n >= FAST_OLD_ADRENO else LOW
 			if n < 800:
 				return HIGH if n >= 740 else MEDIUM
 			if n < 900:
@@ -451,14 +527,17 @@ static func android_gpu_level(adapter: String) -> int:
 				return LOW
 			if int(g["cores"]) > 0 and int(g["cores"]) <= SMALL_MALI:
 				return LOW
+			if model in ["g1", "g925"] and int(g["cores"]) >= BIG_MALI:
+				return HIGH
 			return MEDIUM
 		"immortalis":
 			return HIGH
 		"xclipse":
 			# Fix 3c (2026-12-10): the flagship 9xx (920 Exynos 2200, S22 family: the S22 Ultra 32 fps at
-			# High in PostHog; 930, 940, 960 with them) Medium; the 540 (Galaxy A56, 58.6 fps) High.
+			# High in PostHog) Medium; the 540 (Galaxy A56, 58.6 fps) High. Graphics settings review
+			# (2026-12-24): the 940 and newer are High again, build 20 ran them there at 48-56 fps.
 			var x := int(model)
-			if x >= 900:
+			if x >= 900 and x < 940:
 				return MEDIUM
 			return HIGH if x >= 540 else MEDIUM
 		"powervr":
@@ -523,7 +602,7 @@ static func mac_scale(size: Vector2) -> int:
 static var full_image := false
 
 
-static func image_scale(size: Vector2, lines: float, quality: int) -> int:
+static func image_scale(size: Vector2, lines: float, quality: int, street := false) -> int:
 	if (full_image or bool(value(quality, "full", false))) and not overrides.has("scale"):
 		return 1  # the screen's own pixels: no budget (Settings' Full, or --gfx=full=true)
 	if overrides.has("scale"):
@@ -532,6 +611,9 @@ static func image_scale(size: Vector2, lines: float, quality: int) -> int:
 	if mac:
 		return k  # the Mac's own budget (mac_scale)
 	var budget := float(value(quality, "budget")) * 1e6
+	# Keep Blocks' smaller budget. An explicit budget pins a controlled pair.
+	if street and not overrides.has("budget"):
+		budget = minf(budget, float(value(quality, "lens_budget", INF)) * 1e6)
 	while k < 64 and floorf(size.x / k) * floorf(size.y / k) > budget:
 		k += 1
 	return k
@@ -558,9 +640,10 @@ static func parse(text: String) -> int:
 	var t := text.to_lower()
 	# Max (was Experimental) by name only: a number still stops at Ultra.
 	var named := {"auto": AUTO, "low": LOW, "medium": MEDIUM, "med": MEDIUM, "high": HIGH, "ultra": ULTRA,
-			"experimental": EXPERIMENTAL, "exp": EXPERIMENTAL, "max": EXPERIMENTAL}
+			"experimental": EXPERIMENTAL, "exp": EXPERIMENTAL, "max": EXPERIMENTAL,
+			"blocks": BLOCKS, "potato": BLOCKS}
 	if named.has(t):
-		return named[t]
+		return clamp_choice(named[t])
 	if t.is_valid_int():
 		return clampi(int(t), LOW, ULTRA)
 	return -2
@@ -571,5 +654,10 @@ static func parse(text: String) -> int:
 static func describe(choice: int, level: int, model: String, scale := 0) -> String:
 	var tail := " ×%d" % scale if scale > 0 else ""
 	if choice == AUTO:
-		return "Auto→%s%s (%s)" % [NAMES[level], tail, model]
-	return NAMES[clampi(choice, LOW, EXPERIMENTAL)] + tail
+		return "Auto→%s%s (%s)" % [name_of(level), tail, model]
+	return (BLOCKS_NAME if choice == BLOCKS else NAMES[clampi(choice, LOW, EXPERIMENTAL)]) + tail
+
+
+## The share of the crowds and of everyday life (crowds.gd, city_life.gd) that a level draws.
+static func people(level: int) -> float:
+	return 0.25 if blocks else (0.5 if level == LOW else 1.0)

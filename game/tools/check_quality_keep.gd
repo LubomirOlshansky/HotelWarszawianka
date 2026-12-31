@@ -11,7 +11,7 @@ extends SceneTree
 ## - a manual Low is never named heavy (nothing is lower), also after a fresh pick, and does not
 ##   hold the governor (QualityKeep.holds_governor: only a manual level above Low does; fix 3d);
 ## - a struggle at Low resets the calm count (it can't climb back on the calm sessions around it);
-## - three calm sessions take a step back, as before.
+## - three calm sessions take a step back, as before; from the Blocks level the way up is Low first.
 ## Build 20 T5 (F 2026-12-10), Auto's live steps (quality_keep.gd `_live_frame`), on real frame counts:
 ## - a steady 12 fps on Auto Medium steps down to Low in the session, choice still Auto, nothing saved
 ##   as the player's and no auto_drop from the live step itself;
@@ -24,6 +24,14 @@ extends SceneTree
 ## - a manual level and a held governor never step;
 ## - the session verdict remembers a live drop to Low and uses only cool city frames;
 ## - switching between Auto and manual starts fresh, and New Game preserves Experimental.
+## Graphics settings review (2026-12-24):
+## - Medium at 34-50 fps is kept (Low caps at 30) but earns no calm session; under 33 it still drops;
+## - steps down measured on another level of the phone's are forgotten, a new build needs one calm session;
+## - three smooth sessions rise one level at the next launch, never past Ultra; too slow there, driving or in
+##   the air, steps back live and stays back; so does a session that died, however late; no Ultra under 5 GiB; a heavy flight or a
+##   slow session starts the count again.
+## The Blocks level (2026-12-25): earned by a cool struggle at Low, left through Low, saved as Low for older builds;
+## and the switch to it in play (block_swap.gd) keeps the record, the story and the car's place.
 ## Prints `check_quality_keep: OK` and exits 0, else the problems and exits 1. No map, ~1 s.
 
 const QualityKeep := preload("res://scripts/quality_keep.gd")
@@ -33,8 +41,12 @@ const Main := preload("res://scripts/main.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const Thermal := preload("res://scripts/thermal.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const BlockSwap := preload("res://scripts/block_swap.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 
 const PATH := "user://check_quality_keep.cfg"
+const SAVE := "user://check_quality_keep_save.cfg"
+const SCENE := "user://check_quality_keep.tscn"
 
 var problems: PackedStringArray = []
 
@@ -47,7 +59,7 @@ class FakeMain:
 	var quality := Tiers.MEDIUM
 	var quality_choice := Tiers.AUTO
 	var auto_quality := Tiers.MEDIUM
-	var governor := {"late_share": 0.0, "held": false, "gpu": 2, "cpu": 2}
+	var governor := {"late_share": 0.0, "held": false, "gpu": 2, "cpu": 2, "interval_ms": 1000.0 / 60.0}
 	var _wide := false
 	var flying := false
 	var title: Object = null
@@ -64,6 +76,49 @@ class FakeMain:
 		quality = auto_quality if choice == Tiers.AUTO else choice
 		keep.applied(quality)
 		applied += 1
+
+
+## What block_swap.gd reads and calls of main.gd, with the real wallet, settings and QualityKeep on scratch files.
+class SwapMain:
+	extends Node
+	var flags := {"_flag_model": ""}
+	var settings: Object
+	var wallet: Node
+	var _keep := QualityKeep.new()
+	var _pause: Object
+	var play_stats: Object = null
+	var missions: Object = null
+	var _phone_bench := false
+	var quality := Tiers.LOW
+	var quality_choice := Tiers.AUTO
+	var auto_quality := Tiers.LOW
+	var flying := false
+	var on_quest := false
+	var held := false
+	var short := false
+	var jobs: Object = self
+	var car := Node3D.new()
+	var hud := Fakes.Hud.new()
+	var map := Fakes.FlatMap.new()
+	var activities: Object = self
+	var start_at := Vector3.ZERO
+	var _resume_yaw := 0.0
+	var start_in_tunnel := false
+
+	func _quest_running() -> bool:
+		return on_quest
+
+	func focus(running: bool, _missions: Object) -> bool:
+		return running
+
+	func automatic_offers_held() -> bool:
+		return held
+
+	func short_on() -> bool:
+		return short
+
+	func _remember_frame(_dt: float, _now: bool) -> void:
+		wallet.remember_spot(car.global_position, car.rotation.y, false, 1000, 1.0)
 
 
 ## Main's real viewport and New Game handlers, with no city to load.
@@ -103,6 +158,7 @@ func _launch(base: int, choice := Tiers.AUTO) -> Array:
 	m.auto_quality = keep.auto_level(m, base)
 	m.quality_choice = choice
 	m.quality = m.auto_quality if choice == Tiers.AUTO else choice
+	Tiers.blocks = Tiers.wants_blocks(choice, m.auto_quality, "", int(m.settings.auto_blocks) > 0)  # block_swap.gd launch
 	keep.applied(m.quality)
 	return [m, keep]
 
@@ -224,9 +280,49 @@ func _city_sampling() -> void:
 	main._govern()
 	_expect(is_equal_approx(main._keep._auto_s, sampled + 0.05) and main._keep._sec_t == 0.0,
 			"a short stale sample across a long tick gap earns no verdict time")
+	_live_bench_pause(main)
 	_blocking_load(main)
 	await _population_drop(main)
 	main.free()
+
+
+func _live_bench_pause(main: TestGame) -> void:
+	var previous_flags := main.flags
+	var previous_stats := main._stats
+	main.flags = Main.DevFlags.new()
+	main.flags.m = main
+	main.flags.parse_with(PackedStringArray(["--view-bench=live"]))
+	var stats := Main.BenchStats.new()
+	main._stats = stats
+	stats.view_rid = main.sv.get_viewport_rid()
+	stats.screen_rid = root.get_viewport_rid()
+	stats.profile = true
+	stats.start()
+	var speed := Main.BenchStats.LIVE_SPEED + 1.0
+	var cap := Main.BenchStats.LIVE_CAP
+	for interruption in ["map pause", "background"]:
+		stats._last_usec -= 600_000_000
+		stats._ticks_at -= 1200
+		if interruption == "map pause":
+			main._pause.hold(Main.PauseReasons.MAP)
+			main._pause.release(Main.PauseReasons.MAP)
+		else:
+			var choice := main.quality_choice
+			main.quality_choice = Tiers.LOW
+			main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+			main.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+			main.quality_choice = choice
+		var ticks_before := stats._ticks
+		var frames_before := stats.frames.size()
+		var moving := stats.sample_live(cap, speed)
+		_expect(moving == 0.0 and stats.frames.size() == frames_before and stats._ticks == ticks_before
+				and stats._ticks_at == Engine.get_physics_frames(), "%s: live view bench discards the gap while the car keeps its speed" % interruption)
+		frames_before = stats.frames.size()
+		stats._last_usec -= 33_333
+		_expect(stats.sample_live(cap, speed) > 0.0 and stats.frames.size() == frames_before + 1,
+				"%s: the next moving frame is scored" % interruption)
+	main.flags = previous_flags
+	main._stats = previous_stats
 
 
 func _blocking_load(main: TestGame) -> void:
@@ -246,7 +342,10 @@ func _blocking_load(main: TestGame) -> void:
 	main.governor.reset(main._clock_s())
 	var played: float = main._keep._auto_s
 	var settle: float = main._keep._live_settle
+	stats.profile = true
+	stats.start()
 	stats._last_post = 1000000
+	stats._phys0 = 1005000
 	stats._proc0 = 1012000
 	stats._pre = 1014000
 	stats._record_post_draw(1016000)
@@ -270,6 +369,47 @@ func _blocking_load(main: TestGame) -> void:
 	_expect(main.governor.sample_ms == 16.0 and is_equal_approx(main._keep._auto_s, played + 0.016)
 			and is_equal_approx(main._keep._live_settle, settle - 0.016),
 			"the next clean draw resumes Auto sampling")
+	var samples := stats._samples
+	_expect(samples.physics_ms[0] == 7.0 and samples.submit_ms[0] == 2.0
+			and Main.BenchStats.distribution(samples.process_ms).p95 == 384.0,
+			"the moving diagnostic still records the process spike and separates physics and submission")
+	var old_mode := main.fcam.mode
+	main.fcam.set_mode(Main.FollowCamera.VIEW_HIGH)
+	main._camera_source = "vehicle"
+	stats.last_ms = 50.0
+	main._govern()
+	_expect(is_equal_approx(main._keep._auto_s, played + 0.016), "a temporary tunnel camera earns no Auto verdict time")
+	main.settings.quality_pending = true
+	main._keep._pending_s = QualityKeep.PENDING_CLEAR_S - 0.04
+	var air := main._keep._air_s
+	main.flying = true
+	main._wide = true
+	main.governor.tick(main._clock_s(), true)  # the take-off boundary discards one sample
+	stats.last_ms = 50.0
+	main._govern()
+	_expect(is_equal_approx(main._keep._air_s, air + 0.05) and not main.settings.quality_pending,
+			"flight with Behind selected still counts air time and clears pending quality")
+	main.flying = false
+	main._wide = false
+	main.governor.tick(main._clock_s(), false)
+	main.fcam.set_mode(old_mode)
+	main._camera_source = "player"
+	# The fixture has no city owners (sky, traffic, etc.) to profile.
+	stats = Main.BenchStats.new()
+	stats.view_rid = main.sv.get_viewport_rid()
+	stats.screen_rid = root.get_viewport_rid()
+	stats.profile = true
+	stats.start()
+	stats._last_usec -= 600000000
+	_expect(stats.sample_live(30, 0.0) == 0.0 and stats.frames.is_empty(),
+			"ten minutes parked cannot complete a live drive")
+	_expect(stats.sample_live(30, 8.0) == 0.0 and stats.frames.is_empty(),
+			"moving again starts a fresh interval")
+	stats._last_usec -= 33000
+	_expect(stats.sample_live(30, 8.0) >= 0.033 and stats.frames.size() == 1,
+			"live time counts the moving wall interval")
+	_expect(stats.sample_live(60, 8.0) < 0 and stats.frames.size() == 1,
+			"a changed cap invalidates live scoring before the next sample")
 	main.streamer = null
 	streamer.free()
 
@@ -300,6 +440,12 @@ func _population_drop(main: TestGame) -> void:
 			"trimmed Medium to Low decreases both actual populations")
 	main._set_quality(Tiers.LOW, false)
 	_expect(main.governor.cpu == 0, "switching to manual Low keeps the active governor trims")
+	var platform := Tiers.blocks_platform_override
+	Tiers.blocks_platform_override = "iOS"
+	main._set_quality(Tiers.BLOCKS, false)
+	Tiers.blocks_platform_override = platform
+	_expect(main.quality_choice == Tiers.LOW and main.quality == Tiers.LOW,
+			"an in-session Blocks choice on iOS applies and keeps Low")
 	main._set_quality(Tiers.HIGH, false)
 	_expect(main.governor.cpu == Main.Governor.TOP and main.governor.gpu == Main.Governor.TOP,
 			"a manual High choice restores its own extras")
@@ -475,11 +621,15 @@ func _initialize() -> void:
 	var c: FakeMain = cold[0]
 	c.settings.auto_calm = 2
 	c.settings.save()
-	_play(c, cold[1], 200.0, 0.5)
+	_play(c, cold[1], 200.0, 0.83)
 	_expect(int(c.settings.auto_calm) == 0 and int(c.settings.auto_drop) == 1,
 			"resets the calm count, no deeper than Low (calm %d, drop %d)" % [c.settings.auto_calm, c.settings.auto_drop])
 
 	print("calm sessions:")
+	for i in 3:
+		var b := _launch(Tiers.MEDIUM)
+		_play(b[0], b[1], 200.0, 0.0)
+	_expect(int(_settings().auto_drop) == 1, "that struggle earned blocks: calm there leads to Low, not past it (drop %d)" % _settings().auto_drop)
 	for i in 3:
 		var k := _launch(Tiers.MEDIUM)
 		_play(k[0], k[1], 200.0, 0.0)
@@ -542,10 +692,15 @@ func _initialize() -> void:
 	_wall_windows()
 	_live_boundaries()
 	_live_steps()
+	_race_view()
 	_verdict_samples()
 	_choice_changes()
 	_live_steps_kept()
 	_auto_edges()
+	_medium_floor()
+	_old_steps()
+	_rises()
+	await _block_switch()
 	await _city_sampling()
 	Thermal.forced = -2
 	_fresh()
@@ -654,6 +809,51 @@ func _live_steps() -> void:
 	(r[0] as FakeMain).governor["held"] = false
 	_play(r[0], r[1], 100.0, 0.0)
 	_expect(not r[1]._auto_done, "released Auto needs its own full sample")
+
+
+## F 2026-12-26, an iPhone 16 Pro Max at Medium: a slow race seen from behind took Auto's level down for the city too.
+func _race_view() -> void:
+	print("a race with a camera of its own:")
+	Thermal.forced = Thermal.NONE
+	_fresh()
+	var r := _launch(Tiers.ULTRA)
+	var m: FakeMain = r[0]
+	var keep: RefCounted = r[1]
+	keep.borrowed = true
+	_live(m, keep, 120.0, 12.0, 0.8)
+	_expect(m.quality <= Tiers.HIGH, "a slow race still steps down (%s)" % Tiers.NAMES[m.quality])
+	_live(m, keep, 240.0, 12.0, 0.8)
+	_expect(keep._auto_s == 0.0 and not keep._auto_done and int(m.settings.auto_drop) == 0,
+			"the race's slow minutes count for no verdict (%.0f s, drop %d)" % [keep._auto_s, m.settings.auto_drop])
+	keep.borrowed = false
+	_live(m, keep, 1.0, 60.0)
+	_expect(m.quality == Tiers.ULTRA and keep.live_steps == 0 and not keep._up_locked,
+			"with the race over the phone's level is back at once (%s)" % Tiers.NAMES[m.quality])
+	_live(m, keep, 90.0, 12.0, 0.8)
+	_expect(m.quality < Tiers.ULTRA and keep.live_steps > 0, "a slow city steps down as before (%s)" % Tiers.NAMES[m.quality])
+	_live(m, keep, 1.0, 60.0)
+	var city := m.quality
+	keep.borrowed = true
+	_live(m, keep, 5.0, 60.0)
+	keep.borrowed = false
+	_live(m, keep, 5.0, 60.0)
+	_expect(m.quality == city, "a race gives back only its own steps (%s, was %s)" % [Tiers.NAMES[m.quality], Tiers.NAMES[city]])
+
+	_fresh()
+	r = _launch(Tiers.HIGH)
+	m = r[0]
+	keep = r[1]
+	keep.borrowed = true
+	_live(m, keep, 60.0, 12.0, 0.8)
+	Thermal.forced = Thermal.SEVERE
+	keep.heat = Thermal.SEVERE
+	keep.borrowed = false
+	_live(m, keep, 5.0, 60.0)
+	_expect(m.quality == Tiers.MEDIUM and keep.live_steps == 1, "a hot phone keeps the step (%s)" % Tiers.NAMES[m.quality])
+	Thermal.forced = Thermal.NONE
+
+	var src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	_expect(src.contains("_keep.borrowed = _view_lent and fcam.eyed()"), "main.gd says when a race has a camera of its own")
 
 
 func _live_boundaries() -> void:
@@ -805,6 +1005,268 @@ func _choice_changes() -> void:
 	_expect(m.quality == Tiers.MEDIUM and not keep._live_fps.is_empty() and keep._live_settle == 0.0
 			and is_equal_approx(keep._auto_s, 10.0),
 			"S4-18 rejoining Auto at the same tier starts a fresh window and tally without settling again")
+
+
+func _medium_floor() -> void:
+	print("Medium above Low's cap:")
+	Thermal.forced = Thermal.NONE
+	_fresh()
+	var r := _launch(Tiers.MEDIUM)
+	(r[0] as FakeMain).settings.auto_calm = 2
+	_play(r[0], r[1], 200.0, 0.35)
+	_expect(int(r[0].settings.auto_drop) == 0 and int(r[0].settings.auto_calm) == 0, "39 fps on Medium is kept, and is not calm")
+	_play(r[0], _launch(Tiers.MEDIUM)[1], 200.0, 0.5)
+	_expect(int(r[0].settings.auto_drop) == 1, "30 fps on Medium steps down")
+	_expect(QualityKeep.struggle_late(Tiers.MEDIUM, 1000.0 / 30.0) == QualityKeep.HEAVY_SHARE
+			and QualityKeep.struggle_late(Tiers.HIGH, 1000.0 / 60.0) == QualityKeep.HEAVY_SHARE, "the player's 30 cap and High keep the old limit")
+
+
+func _old_steps() -> void:
+	print("steps from another level or build:")
+	_fresh()
+	var r := _launch(Tiers.HIGH)
+	_play(r[0], r[1], 200.0, 0.5)
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.MEDIUM, "a struggle at High starts the next launch at Medium")
+	_expect((_launch(Tiers.MEDIUM)[0] as FakeMain).quality == Tiers.MEDIUM, "the phone's own level now Medium: not one lower again")
+	_fresh()
+	r = _launch(Tiers.HIGH)
+	r[0].settings.auto_drop = 1
+	r[0].settings.auto_build = "an older build"
+	r[0].settings.save()
+	r = _launch(Tiers.HIGH)
+	_expect((r[0] as FakeMain).quality == Tiers.MEDIUM, "a new build keeps the step at first")
+	_play(r[0], r[1], 200.0, 0.0)
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH, "one calm session on the new build takes it back")
+	# The Blocks level (F 2026-12-25): nothing is lower than Low but the blocks, and only an unplayable session there earns them.
+	_fresh()
+	r = _launch(Tiers.LOW)
+	_play(r[0], r[1], 200.0, 0.0)
+	_expect(int(_settings().auto_blocks) == 0, "a calm session at Low keeps the usual city")
+	r = _launch(Tiers.LOW)
+	_play(r[0], r[1], 200.0, 0.83)
+	_launch(Tiers.LOW)
+	_expect(Tiers.blocks, "a struggle at Low is saved: the next launch draws blocks")
+	r = _launch(Tiers.MEDIUM)
+	_expect(int(r[0].settings.auto_blocks) == 0, "another level of the phone's own forgets it")
+	_fresh()
+	# Slow but playable keeps the usual city (F 2026-12-25): only a phone under BLOCKS_FLOOR gets blocks.
+	for fps: float in [20.0, 16.0, 12.0]:
+		r = _launch(Tiers.LOW)
+		r[0].governor["interval_ms"] = 1000.0 / 30.0  # Low's cap
+		_play(r[0], r[1], 200.0, 1.0 - fps / 30.0)
+		_launch(Tiers.LOW)
+		_expect(Tiers.blocks == (fps < QualityKeep.BLOCKS_FLOOR), "%d fps at Low draws blocks: %s" % [fps, Tiers.blocks])
+	_fresh()
+	Thermal.forced = Thermal.MODERATE
+	r = _launch(Tiers.LOW)
+	_play(r[0], r[1], 400.0, 0.83)
+	_launch(Tiers.LOW)
+	_expect(not Tiers.blocks, "a hot phone's struggle at Low earns no blocks")
+	Thermal.forced = Thermal.NONE
+	_blocks_way_back()
+	Tiers.blocks = false
+	_fresh()
+
+
+func _swap_main() -> SwapMain:
+	var m := SwapMain.new()
+	m.settings = _settings()
+	m.wallet = Wallet.new()
+	m.wallet.path = SAVE
+	m.add_child(m.wallet)
+	m.add_child(m.car)
+	m.add_child(m.hud)
+	m.add_child(m.map)
+	m._pause = Main.PauseReasons.new(self)
+	m.quality_choice = m.settings.quality
+	root.add_child(m)
+	BlockSwap.launch(m)
+	return m
+
+
+## To the blocks and back in the middle of play: the record, the story and the car's place come through the load,
+## and it waits while a run is on, before the first delivery and in the air.
+func _block_switch() -> void:
+	_fresh()
+	for f: String in [SAVE, SAVE.replace(".cfg", ".bak.cfg")]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+	var pack := PackedScene.new()
+	var blank := Node.new()
+	pack.pack(blank)
+	blank.free()
+	ResourceSaver.save(pack, SCENE)
+	change_scene_to_file(SCENE)
+	await process_frame
+	await process_frame
+	var m := _swap_main()
+	m.quality_choice = Tiers.BLOCKS
+	_expect(not BlockSwap.picked(m, true) and m.hud.toasts.size() == 1, "before the first delivery the blocks wait for the next launch")
+	m.wallet.zl = 1234
+	m.wallet.respect = 56
+	m.wallet.jobs["courier"] = 7
+	m.wallet.intro[Wallet.StoryArc.TAJNY_KEY] = 1
+	m.wallet.keep["smash_fence"] = 9  # one of those that only wait for the next save
+	m.on_quest = true
+	_expect(not BlockSwap.picked(m, true) and m.hud.toasts.size() == 2, "so they do with a run on")
+	m.on_quest = false
+	m.flying = true
+	_expect(not BlockSwap.picked(m, true) and m.hud.toasts.size() == 3, "and in the air")
+	m.flying = false
+	m.activities.held = true
+	_expect(not BlockSwap.picked(m, true) and m.hud.toasts.size() == 4, "and with an order taken on its way to the stand")
+	m.activities.held = false
+	m.jobs.short = true
+	_expect(not BlockSwap.picked(m, true) and m.hud.toasts.size() == 5, "a short one too")
+	m.jobs.short = false
+	var file: String = m.wallet.path
+	m.wallet.path = "user://no_such_folder/wallet.cfg"
+	_expect(not BlockSwap.picked(m, true) and m.hud.toasts.size() == 6 and int(m.settings.quality) != Tiers.BLOCKS, "and when the career can't be written")
+	m.wallet.path = file
+	m.car.position = Vector3(-882.0, 1.0, 363.0)
+	m.car.rotation.y = 1.25
+	for to: int in [Tiers.BLOCKS, Tiers.LOW, Tiers.AUTO]:
+		if to == Tiers.AUTO:
+			_expect(not BlockSwap.picked(m, true), "Low to Auto at Low is no load")
+			break
+		var was := current_scene
+		m.quality_choice = to
+		_expect(BlockSwap.picked(m, true), "free on the ground: the city loads again")
+		await process_frame
+		await process_frame
+		_expect(current_scene != was, "the scene was loaded again")
+		m.free()
+		m = _swap_main()
+		_expect(Tiers.blocks == (to == Tiers.BLOCKS) and m.quality_choice == to and int(m.settings.quality) == to,
+				"the choice came through (%d, blocks %s)" % [m.quality_choice, Tiers.blocks])
+		_expect(m.wallet.zl == 1234 and m.wallet.respect == 56 and int(m.wallet.jobs.get("courier", 0)) == 7
+				and m.wallet.intro.has(Wallet.StoryArc.TAJNY_KEY) and int(m.wallet.keep.get("smash_fence", 0)) == 9,
+				"money, respect, jobs, story and what waited for a save came through")
+		_expect(BlockSwap.resume(m) and m.start_at.is_equal_approx(Vector3(-882.0, 1.0, 363.0)) and is_equal_approx(m._resume_yaw, 1.25),
+				"the car starts where it stood")
+		_expect(BlockSwap.auto_go() and not BlockSwap.auto_go(), "past the title, once")
+		m.car.position = m.start_at
+		m.car.rotation.y = m._resume_yaw
+	m.free()
+	Tiers.blocks = false
+	for f: String in [SAVE, SAVE.replace(".cfg", ".bak.cfg"), SCENE]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+	_fresh()
+
+
+## The way up from the blocks is Low, never past it, and one second try a build.
+func _blocks_way_back() -> void:
+	_fresh()
+	var r := _launch(Tiers.MEDIUM)
+	r[0].settings.auto_drop = 1
+	r[0].settings.save()
+	r = _launch(Tiers.MEDIUM)
+	_play(r[0], r[1], 200.0, 0.83)
+	for i in 3:
+		r = _launch(Tiers.MEDIUM)
+		_expect(Tiers.blocks, "blocks for calm session %d" % (i + 1))
+		_play(r[0], r[1], 200.0, 0.0)
+	r = _launch(Tiers.MEDIUM)
+	_expect(not Tiers.blocks and (r[0] as FakeMain).quality == Tiers.LOW, "three calm sessions on blocks try Low, not Medium (%s)" % Tiers.NAMES[r[0].quality])
+	_expect(int(r[0].settings.auto_rise) == 0 and int(r[0].settings.auto_smooth) == 0, "nor count towards the level above")
+	_play(r[0], r[1], 200.0, 0.83)
+	for i in 5:
+		r = _launch(Tiers.MEDIUM)
+		_play(r[0], r[1], 200.0, 0.0)
+	_launch(Tiers.MEDIUM)
+	_expect(Tiers.blocks, "Low struggled again: blocks for the rest of this build")
+	r[0].settings.auto_build = "an older build"
+	r[0].settings.save()
+	r = _launch(Tiers.MEDIUM)
+	_expect(Tiers.blocks, "a new build keeps the blocks at first")
+	_play(r[0], r[1], 200.0, 0.0)
+	r = _launch(Tiers.MEDIUM)
+	_expect(not Tiers.blocks and (r[0] as FakeMain).quality == Tiers.LOW, "one calm session on it tries Low again")
+	_play(r[0], r[1], 200.0, 0.83)
+	_launch(Tiers.MEDIUM)
+	_expect(Tiers.blocks, "and a struggle there brings the blocks back")
+	# A build without the level reads the choice as Low.
+	_fresh()
+	var s := _settings()
+	s.quality = Settings.BLOCKS
+	s.save()
+	var cfg := ConfigFile.new()
+	cfg.load(PATH)
+	_expect(int(cfg.get_value("world", "quality")) == Tiers.LOW, "Blocks picked by hand is Low to an older build")
+	_expect(int(_settings().quality) == Settings.BLOCKS, "and Blocks to this one")
+	s.quality = Tiers.LOW
+	s.save()
+	_expect(int(_settings().quality) == Tiers.LOW, "Low picked after it is Low")
+
+
+## Three smooth sessions from `base`; returns the fourth launch.
+func _risen(base: int) -> Array:
+	_fresh()
+	for i in 3:
+		var r := _launch(base)
+		_play(r[0], r[1], 200.0, 0.04)
+	var up := _launch(base)
+	up[1].launch(up[0])
+	return up
+
+
+func _rises() -> void:
+	print("the level above:")
+	Thermal.forced = Thermal.NONE
+	var r := _risen(Tiers.HIGH)
+	var m: FakeMain = r[0]
+	_expect(m.quality == Tiers.ULTRA and int(m.settings.quality) == Tiers.AUTO, "three smooth sessions on High launch at Ultra (%s)" % Tiers.NAMES[m.quality])
+	_expect(bool(_settings().auto_rise_pending), "the launch is guarded")
+	_play(m, r[1], 600.0, 0.04)
+	_expect(m.quality == Tiers.ULTRA and _settings().auto_rise_pending, "it holds Ultra while it is smooth, still guarded after ten minutes")
+	Thermal.forced = Thermal.MODERATE
+	_play(m, r[1], 60.0, 0.3)
+	_expect(m.quality == Tiers.HIGH and int(m.settings.auto_drop) == 0, "too slow later, also when hot: back to High at once, no step below it")
+	Thermal.forced = Thermal.NONE
+	for i in 4:
+		r = _launch(Tiers.HIGH)
+		_play(r[0], r[1], 200.0, 0.0)
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH, "it doesn't try again on this build")
+
+	r = _risen(Tiers.HIGH)
+	m = r[0]
+	m.flying = true
+	_play(m, r[1], 40.0, 0.4)
+	_expect(m.quality == Tiers.HIGH, "slow in the air: back to High")
+	r = _risen(Tiers.HIGH)
+	m = r[0]
+	_live(m, r[1], 70.0, 12.0, 0.0)
+	_expect(m.quality == Tiers.HIGH and int(m.settings.auto_drop) == 0, "a collapse steps back one level, with no saved step (%s)" % Tiers.NAMES[m.quality])
+	r = _risen(Tiers.HIGH)
+	_play(r[0], r[1], 300.0, 0.0)
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH, "a session at Ultra killed after five minutes isn't repeated")
+	r = _risen(Tiers.HIGH)
+	r[1].paused(r[0])
+	r[1].resumed(r[0])
+	_expect((r[0] as FakeMain).quality == Tiers.ULTRA and (_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH,
+			"back from the background it stays at Ultra and is guarded again")
+	for row: Array in [["iOS", 3.7, false], ["iOS", 5.5, true], ["iOS", 0.0, false], ["Android", 3.6, false],
+			["Android", 7.3, true], ["Android", 0.0, false], ["Linux", 0.0, true]]:
+		_expect(QualityKeep.has_ultra_memory(row[0], row[1]) == row[2], "Ultra on %s with %.1f GiB: %s" % row)
+	r = _risen(Tiers.HIGH)
+	r[1].paused(r[0])
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.ULTRA, "leaving early is no crash")
+	_expect((_risen(Tiers.ULTRA)[0] as FakeMain).quality == Tiers.ULTRA, "never past Ultra")
+	r = _risen(Tiers.LOW)
+	_play(r[0], r[1], 400.0, 0.35)
+	_expect((r[0] as FakeMain).quality == Tiers.MEDIUM, "Low to Medium holds at 39 fps, over Low's 30")
+
+	_fresh()
+	for i in 6:
+		r = _launch(Tiers.HIGH)
+		_play(r[0], r[1], 200.0, 0.15 if i % 3 == 2 else 0.0)
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH, "sessions that aren't smooth in a row earn nothing")
+	_fresh()
+	for i in 3:
+		r = _launch(Tiers.HIGH)
+		_play(r[0], r[1], 200.0, 0.0)
+	r[0].flying = true
+	_play(r[0], r[1], 40.0, 0.4)
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH, "a heavy flight takes the earned step back")
 
 
 func LIVE_SETTLE() -> float:

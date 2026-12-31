@@ -26,9 +26,11 @@ const MDM_SHOPS := {
 }
 ## The landmarks loop: words only the landmarks wear (never a shop's), after WORDS in the atlas:
 ## the parody of the brand on Warsaw Spire's crown, the mall by Rondo Radosława's.
-const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA", "CHILTON", "INTERKONTI", "N", "O", "W", "T", "E", "L", "BANK POLSKA", "PEPEO ŻUBR", "ŻUBR", "ERZATZ",
+const LANDMARK_WORDS := ["GROSIK", "NIKS", "SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA", "CHILTON", "INTERKONTI", "N", "O", "W", "T", "E", "L", "BANK POLSKA", "PEPEO ŻUBR", "ŻUBR", "ERZATZ",
 		# BGK's roof (F, 2026-11-20): the energy group as the parody PEGE, its name in two words.
 		"PEGE", "POLSKA GRUPA", "ENERGICZNA",
+		# Elektrownia's two kiosks (works.gd), 2026-12-23.
+		"PALCE LIZAĆ", "ZUPA MOC",
 		"METROPOLKA", "MAJAMI", "HOTEL AHOJ", "PORT PRASKI", "STATKI WKRÓTCE", "ENELMEDIK", "ACORN", "HOTELS", "--",
 		# First scene item 3: the Eastern Wall's stores (parodies of their roof names).
 		"JUNIOREK", "SAWKA", "WARSIK", "WARSIK SAWKA", "ATOMIK 24H",
@@ -36,6 +38,8 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		"JUNIOR", "CITY",
 		# The stores' printed ad banners (the Mac photo check, 2026-11-01).
 		"PROMOCJA", "LODY",
+		# Aleje Jerozolimskie between the Rotunda and the Palm (aleje_mid.gd, 2026-12-25).
+		"BULDOŻEK", "BUŁA", "CHEMIA", "CYGARA", "DELIKATESY", "FARAON", "FRYTKI", "KREDYCIK", "KSIĘGI", "KURAK", "MASAŻ", "MECZE", "PIEROGI", "PĄCZEK", "RYBA", "ZEGARY",
 		# The tower and the slab behind the stores (specs C and D): a parody and a drink.
 		"KOKA-KOLKA", "ORANŻADA",
 		# The tower75 crown from F's photos (2026-11-05): the appliance maker as a parody.
@@ -143,9 +147,8 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		# Phase C (2026-11-19): the kiosk row before Pawilon Tańca, Palomka (a parody of Paloma)
 		# and the bar barges' parody names (the pavilion's TANIEC and Zachodni Brzeżek's letters are geometry).
 		"GOFRY", "KAWA", "PALOMKA", "NOWA FALKA", "ZANURZENIE", "WIREK", "KALMAR", "BARKAS", "POMOST 411", "FALKA", "WODNIK",
-		# Towarowa 22 built as finished (2026-11-03): the drone port, the superblock's name and the
-		# gilded last crane's plaque (the "Warsaw of the future" jokes).
-		"WARSZAWA 2050", "DRONOPORT", "TOWAROWA 22", "OSTATNI ŻURAW WOLI",
+		# Towarowa 22 built as finished (2026-11-03): the address and the gilded last crane's plaque.
+		"TOWAROWA 22", "OSTATNI ŻURAW WOLI",
 		# Wola's 19. Dzielnica (F's photos, 2026-11-07): parodies of the building site's name on its
 		# hoarding, the contractor's on its cabins and the developer's on the towers' crown.
 		"OHO ONE", "ATLAS WIATR", "ASBUDKA",
@@ -215,7 +218,13 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		# Bielańska 1 modernist bar pavilion: parody sign on its corner roof pylon.
 		"RESORTO",
 		# Padel hall on the Błonia north of Stadion Narodowy: clubhouse sign and parody name.
-		"PALETY", "PADEL", "KORTY DO PADLA"]
+		"PALETY", "PADEL", "KORTY DO PADLA",
+		# The game's own radio station on the roof beside Hotel Warszawa (powstancow.gd).
+		"KEBAB FM 87,3",
+		# Świętokrzyska 30, the shops behind the first customer (first_route.gd): parodies of the photos' shops.
+		"KANTYNA", "NAPOLI Z WOLI", "VELVET RYJ", "JAMNIK",
+		# The two northern towers' roof names (28 November 2026 photos), parodies.
+		"HAJSENSE", "WACZEK"]
 ## Landmark sign variant for a backlit glass panel. Its anchor sits on the panel face.
 const LANTERN_PANEL := 3.0
 ## Tube colours (linear, bright): pink, cyan, violet, and a few words' usual colours.

@@ -49,15 +49,28 @@ func _find_towers() -> void:
 const POWISLE_SAND := Color("#cdb48a")
 const POWISLE_SAND_HI := Color("#dcc8a2")
 const POWISLE_SAND_LO := Color("#b39a73")
-const POWISLE_JOINT := Color("#9a8462")
-const POWISLE_SETTS := Color("#5d5f63")
-const POWISLE_WATER := Color("#3f6f86")
-const POWISLE_SPILL := Color("#bfe6f2")
-## The basin (u from the back to the front wall's face, v half width) and the wall's foot.
-const POWISLE_BASIN_U0 := -2.45
-const POWISLE_BASIN_U1 := 2.45
-const POWISLE_HALF_V := 5.15
-const POWISLE_FRONT_U := 3.7
+const POWISLE_ROUGH: Array[Color] = [Color("#c2a26c"), Color("#a58a5e"), Color("#8d8069"), Color("#cdb48a")]
+const POWISLE_JOINT := Color("#5f5140")
+const POWISLE_SETTS: Array[Color] = [Color("#8a8782"), Color("#6a6b6d"), Color("#9a827c"), Color("#7b706b")]
+const POWISLE_GRANITE := Color("#7f8186")
+const POWISLE_WATER := Color("#3f6c86")
+const POWISLE_SPILL := Color("#a9c6cf")
+const POWISLE_IRON := Color("#24272a")
+const POWISLE_BRONZE := Color("#55806f")
+const POWISLE_BRONZE_LO := Color("#3b5f53")
+const POWISLE_BRONZE_HI := Color("#7fae9a")
+## The basin (u from the square to the wall over the plaza, v half width), the wall's base in front of it.
+## Where the figure stands: shared.gd POWISLE_FIGURE_U, _V.
+const POWISLE_BASIN_U0 := -2.75
+const POWISLE_BASIN_U1 := 1.9
+const POWISLE_BASE_U := 2.45
+const POWISLE_HALF_V := 5.0
+## The sett slopes: the north one runs along the edge to POWISLE_SLOPE_V, the corner by the metro to POWISLE_CORNER_V
+## and down to POWISLE_SLOPE_U (map_builder.gd SUNKEN `sy_*` holds the same lines).
+const POWISLE_SLOPE_TOP := -1.3
+const POWISLE_SLOPE_V := 19.0
+const POWISLE_CORNER_V := 10.0
+const POWISLE_SLOPE_U := 8.0
 const WODNY_REACH := 60.0
 const WODNY_AT := Vector2(632.0, -680.0)
 const BOAT_TIMBER := Color("#8e6b47")
@@ -69,8 +82,8 @@ func _find_bulwary() -> void:
 	_o = POWISLE_SYRENKA
 	_a = POWISLE_SYRENKA_FWD
 	_b = Vector2(-_a.y, _a.x)
-	_add_site("syrenka_powisle", [_rect((POWISLE_BASIN_U0 + POWISLE_FRONT_U + 2.6) * 0.5, 0.0,
-			(POWISLE_FRONT_U + 2.6 - POWISLE_BASIN_U0) * 0.5, POWISLE_HALF_V + 3.6)])
+	_add_site("syrenka_powisle", [_rect((POWISLE_BASIN_U0 + POWISLE_BASE_U + 2.6) * 0.5, 0.0,
+			(POWISLE_BASE_U + 2.6 - POWISLE_BASIN_U0) * 0.5, POWISLE_HALF_V + 3.6)])
 	var wodny := _landmark_near("Dworzec Wodny", WODNY_AT, WODNY_REACH)
 	if wodny.size() >= 3:
 		_add_site("dworzec_wodny", [wodny])
@@ -78,9 +91,10 @@ func _find_bulwary() -> void:
 	# in the same outline as the concert barge `barka_kaskada` (spec barki.md), which is the one kept.
 
 
-## The monument: the basin on the upper level (sandstone rim, water lit cool at night), the three
-## pedestal blocks and the bronze, the front wall down to the lower ground with its spouts and
-## the water strip, and the cobbled slopes either side draped on the ground.
+## The monument (spec syrenka_powisle.md, re-measured 2026-12-23 on street photos of 2019-2026 and the aerial): on
+## the upper level only a low stepped sandstone basin, the pedestal and the bronze show; towards the river the same
+## body is a tall wall of rough sandstone on a base with three wide arches, water at its foot. Setts slope down
+## either side of it from a clipped hedge to the plaza (SUNKEN `sy_*` make that drop; the 10 m grid had a ramp).
 func _build_syrenka_powisle(_site: Dictionary) -> void:
 	_o = POWISLE_SYRENKA
 	_a = POWISLE_SYRENKA_FWD
@@ -90,82 +104,307 @@ func _build_syrenka_powisle(_site: Dictionary) -> void:
 	var at := func(u: float, v: float) -> float:
 		var p := _w(u, v)
 		return map.terrain_height(p.x, p.y)
-	# The upper boulevard's height behind the basin, the lower one at the wall's foot.
-	var g: float = maxf(at.call(POWISLE_BASIN_U0 - 0.6, 0.0), at.call(0.0, 0.0))
-	var foot: float = minf(at.call(POWISLE_FRONT_U + 0.4, 0.0), g - 0.9)
+	# The upper level behind the basin, the plaza at the wall's foot.
+	var g: float = at.call(POWISLE_BASIN_U0 - 0.6, 0.0)
+	var foot: float = minf(at.call(POWISLE_BASE_U + 0.6, 0.0), g - 0.9)
 	_g = g
-	var hv := POWISLE_HALF_V
-	var water := g + 0.18
-	var rim := g + 0.5
 	_mode = M_STONE
-	# The basin: a sandstone body under the water (it hides the ground's slope), the rim round it.
-	var bu0 := POWISLE_BASIN_U0
-	var bu1 := POWISLE_BASIN_U1
-	var bc := (bu0 + bu1) * 0.5
-	var bh := (bu1 - bu0) * 0.5
-	_lbox(bc, 0.0, bh, hv, foot - 0.3, water, POWISLE_SAND_LO, M_STONE, POWISLE_WATER)
-	_lbox(bu0 + 0.2, 0.0, 0.2, hv, water - 0.05, rim, POWISLE_SAND, M_STONE, POWISLE_SAND_HI)
+	var hv := POWISLE_HALF_V
+	var u0 := POWISLE_BASIN_U0
+	var u1 := POWISLE_BASIN_U1
+	var mid := (u0 + u1) * 0.5
+	var half := (u1 - u0) * 0.5
+	var rim := g + 0.5
+	# The body under it all, then the floor of the basin, the rim round it and the raised floor she stands on.
+	_lbox(mid, 0.0, half, hv, foot - 0.3, g + 0.12, POWISLE_SAND_LO, M_STONE, POWISLE_WATER)
+	_powisle_block(u0 + 0.22, 0.0, 0.22, hv, g + 0.1, rim, POWISLE_SAND, POWISLE_SAND_HI)
 	for s: float in [-1.0, 1.0]:
-		_lbox(bc, s * (hv - 0.2), bh - 0.4, 0.2, water - 0.05, rim, POWISLE_SAND, M_STONE, POWISLE_SAND_HI)
-	# The front: a lower sandstone ledge (the basin spills over it), then the wall down to the foot.
-	var fu := POWISLE_FRONT_U
-	var ledge := g - 0.35
-	_lbox((bu1 + fu) * 0.5, 0.0, (fu - bu1) * 0.5, hv, foot - 0.3, ledge, POWISLE_SAND, M_STONE, POWISLE_SAND_HI)
-	_lbox(bu1 + 0.15, 0.0, 0.15, hv, ledge, rim - 0.12, POWISLE_SAND, M_STONE, POWISLE_SAND_HI)
-	# The ashlar courses on the wall's face, a hair proud of it.
-	var face := Vector2(_a.x, _a.y)
-	var y := foot + 0.45
-	var course := 0
-	while y < ledge - 0.1:
-		var off := 0.0 if course % 2 == 0 else 0.6
-		_wall(_w(fu + 0.012, -hv), _w(fu + 0.012, hv), y - 0.025, y + 0.025, face, POWISLE_JOINT)
-		for k in range(0, 10):
-			var vv := -hv + 0.6 + off + k * 1.2
-			if vv < hv - 0.1:
-				_wall(_w(fu + 0.012, vv - 0.02), _w(fu + 0.012, vv + 0.02), y + 0.025, minf(y + 0.45, ledge), face, POWISLE_JOINT)
-		y += 0.47
-		course += 1
-	# Three arched niches with a bronze spout each, the water pouring into the strip below (lit at
-	# night, as the spouts are). A thin sill caps the wall.
-	_lbox(fu + 0.06, 0.0, 0.08, hv + 0.06, ledge - 0.1, ledge + 0.02, POWISLE_SAND_HI)
-	for k in 3:
-		var vv := -2.6 + k * 2.6
-		var n0 := foot + 0.1
-		var n1 := minf(foot + 1.0, ledge - 0.2)
-		_wall(_w(fu + 0.02, vv - 0.32), _w(fu + 0.02, vv + 0.32), n0, n1, face, POWISLE_SAND_LO.darkened(0.45))
-		_wall(_w(fu + 0.02, vv - 0.22), _w(fu + 0.02, vv + 0.22), n1, n1 + 0.14, face, POWISLE_SAND_LO.darkened(0.45))
-		var lip := n1 - 0.12
-		_beam(Vector3(_w(fu, vv).x, lip, _w(fu, vv).y), Vector3(_w(fu + 0.3, vv).x, lip - 0.03, _w(fu + 0.3, vv).y), 0.1, RYNEK_BRONZE_SHADE)
-		var spill := _w(fu + 0.42, vv)
-		_beam(Vector3(spill.x, lip - 0.05, spill.y), Vector3(_w(fu + 0.55, vv).x, foot + 0.06, _w(fu + 0.55, vv).y), 0.12, POWISLE_SPILL, false, M_LAMP)
-	# The water strip at the foot: dark wet granite with a cool sheen, draped on the ground.
+		_powisle_block(mid, s * (hv - 0.22), half - 0.44, 0.22, g + 0.1, rim, POWISLE_SAND, POWISLE_SAND_HI)
+	# The river side's parapet of dressed blocks, a taller block at each end of her platform.
+	_powisle_block(u1 - 0.22, 0.0, 0.22, hv, g + 0.1, rim + 0.06, POWISLE_SAND, POWISLE_SAND_HI)
+	for v: float in [-3.0, 2.4]:
+		_powisle_block(u1 - 0.24, v, 0.32, 0.34, g + 0.1, rim + 0.3, POWISLE_SAND_HI, POWISLE_SAND_HI.lightened(0.05))
+	var pu := POWISLE_FIGURE_U
+	var pv := POWISLE_FIGURE_V
+	_powisle_block(pu, pv, 1.75, 2.45, g + 0.1, g + 0.78, POWISLE_SAND, POWISLE_SAND_HI)
+	# The pedestal: a tapering block and the slab over it.
+	_frustum(_rect(pu, pv, 0.78, 1.3), g + 0.78, _rect(pu, pv, 0.7, 1.2), g + 1.42, POWISLE_SAND_HI)
+	_powisle_block(pu, pv, 0.86, 1.42, g + 1.42, g + 1.76, POWISLE_SAND, POWISLE_SAND_HI.lightened(0.05))
+	_powisle_wall(foot, g + 0.12)
+	# Low jets in the basin either side of her, lit at night as the falls are.
+	for k in 6:
+		var jp := _w(pu + (0.9 if k % 3 == 1 else -0.5), 2.7 + 0.7 * k if k < 3 else -3.2 - 0.6 * (k - 3))
+		_beam(Vector3(jp.x, g + 0.1, jp.y), Vector3(jp.x, g + 0.32 + 0.07 * float(k % 3), jp.y), 0.11, POWISLE_SPILL, false, M_STONE_LIT)
+		_beam(Vector3(jp.x, g + 0.3, jp.y), Vector3(jp.x, g + 0.52 + 0.14 * float(k % 3), jp.y), 0.05, POWISLE_SPILL, false, M_STONE_LIT)
+	_powisle_slopes(at)
+	_syrenka_powisle_figure(_w(pu, pv), g + 1.76)
+	_collide(_rect((u0 + POWISLE_BASE_U) * 0.5, 0.0, (POWISLE_BASE_U - u0) * 0.5, hv))
+
+
+## A block of dressed stone whose top catches the floodlight at night.
+func _powisle_block(u: float, v: float, hu: float, hv: float, y0: float, y1: float, col: Color, cap: Color) -> void:
+	_prism(_rect(u, v, hu, hv), y0, y1, col, cap, M_STONE, M_STONE_LIT)
+
+
+## The wall down to the plaza: rough sandstone in uneven stones, a ledge, the base with its three wide arches, a
+## film of water falling from each into the strip at the foot.
+func _powisle_wall(foot: float, top: float) -> void:
+	var hv := POWISLE_HALF_V
+	var u1 := POWISLE_BASIN_U1
+	var ub := POWISLE_BASE_U
+	var face := _a
+	var ledge := foot + 1.15
+	_lbox((u1 + ub) * 0.5, 0.0, (ub - u1) * 0.5, hv, foot - 0.3, ledge - 0.14, POWISLE_SAND, M_STONE, POWISLE_SAND_HI)
+	_lbox((u1 + ub) * 0.5 + 0.05, 0.0, (ub - u1) * 0.5 + 0.05, hv + 0.06, ledge - 0.14, ledge, POWISLE_SAND_HI)
+	# The rough stones: courses of uneven height, joints staggered, four tones (a fixed series, not random), standing
+	# out of dark mortar.
+	var mortar := _w(u1 + 0.02, 0.0)
+	_wall(mortar - _b * hv, mortar + _b * hv, ledge, top, face, POWISLE_JOINT)
+	var y := ledge
+	var c := 0
+	while y < top - 0.08:
+		var h := minf([0.34, 0.48, 0.4, 0.3][c % 4], top - y)
+		if top - y - h < 0.15:
+			h = top - y
+		var v := -hv
+		var k := c * 3
+		while v < hv - 0.05:
+			var w := minf([0.62, 0.9, 0.5, 0.78, 0.56][k % 5], hv - v)
+			_wall(_w(u1 + 0.07, v + 0.04), _w(u1 + 0.07, v + w - 0.04), y + 0.04, y + h - 0.035, face, POWISLE_ROUGH[(k * 3 + c) % 4])
+			v += w
+			k += 1
+		y += h
+		c += 1
+	for i in 3:
+		var v := -3.35 + 3.35 * i
+		# A wide low arch: a dark mouth of five strips under a pale ring of stones.
+		var spring := foot + 0.42
+		for k in 6:
+			var t0 := PI * k / 6.0
+			var t1 := PI * (k + 1) / 6.0
+			var a0 := _w(ub + 0.02, v - cos(t0) * 1.2)
+			var a1 := _w(ub + 0.02, v - cos(t1) * 1.2)
+			var h0 := spring + sin(t0) * 0.42
+			var h1 := spring + sin(t1) * 0.42
+			var n := Vector3(face.x, 0.0, face.y)
+			_quad(Vector3(a0.x, foot, a0.y), Vector3(a1.x, foot, a1.y), Vector3(a1.x, h1, a1.y), Vector3(a0.x, h0, a0.y), n, POWISLE_SAND_LO.darkened(0.5))
+			_beam(Vector3(a0.x, h0, a0.y), Vector3(a1.x, h1, a1.y), 0.13, POWISLE_SAND_HI, false)
+		# A film of water out of each, in strips of two tones, leaning off the wall into its foam.
+		var up := Vector3(face.x, 0.5, face.y).normalized()
+		_mode = M_STONE_LIT
+		for k in 6:
+			var c0 := _w(ub + 0.05, v - 0.75 + 0.25 * k)
+			var c1 := _w(ub + 0.05, v - 0.5 + 0.25 * k)
+			var out := face * (0.26 + 0.05 * float(k % 3))
+			var lip: float = spring + [0.1, 0.2, 0.26, 0.27, 0.19, 0.08][k]
+			_quad(Vector3(c0.x, lip, c0.y), Vector3(c1.x, lip, c1.y), Vector3(c1.x + out.x, foot + 0.05, c1.y + out.y),
+					Vector3(c0.x + out.x, foot + 0.05, c0.y + out.y), up, POWISLE_SPILL if k % 2 == 0 else POWISLE_SPILL.darkened(0.28))
+		_drape(ub + 0.28, ub + 0.55, v - 0.85, v + 0.85, 0.07, POWISLE_SPILL, 3.0, 0.0)
+		_mode = M_STONE
+	# The water at the foot, held by a low stone kerb.
 	_no_roof = true
-	_drape(fu, fu + 2.4, -hv, hv, 0.035, POWISLE_WATER.darkened(0.35), 0.6, 0.0)
-	# The cobbled slopes either side of the wall, from the hedges at the basin's ends down to the lower boulevard.
-	for s: float in [-1.0, 1.0]:
-		_drape(-0.8, fu + 2.4, s * hv, s * (hv + 3.4), 0.05, POWISLE_SETTS, 0.5, 0.08)
+	_drape(ub, ub + 2.6, -hv, hv, 0.045, POWISLE_WATER, 2.6, 0.06)
 	_no_roof = false
-	# The pedestal: a footing, the tall block, the cap; then the bronze rock with its waves.
-	var pu := -0.3
-	_lbox(pu, 0.0, 1.4, 1.2, water - 0.05, g + 1.0, POWISLE_SAND, M_STONE, POWISLE_SAND_HI)
-	_lbox(pu, 0.0, 0.95, 0.8, g + 1.0, g + 2.55, POWISLE_SAND_HI, M_STONE, POWISLE_SAND_HI)
-	_lbox(pu, 0.0, 1.1, 0.95, g + 2.55, g + 2.85, POWISLE_SAND, M_STONE, POWISLE_SAND_HI.lightened(0.04))
-	_lbox(pu, 0.0, 0.88, 0.68, g + 2.85, g + 3.3, RYNEK_BRONZE_SHADE, M_STONE, RYNEK_BRONZE)
-	for k in 3:
-		var wu := pu + 0.89
-		_beam(Vector3(_w(wu, -0.6 + k * 0.6).x, g + 2.95 + k * 0.08, _w(wu, -0.6 + k * 0.6).y),
-				Vector3(_w(wu, -0.3 + k * 0.6).x, g + 3.12, _w(wu, -0.3 + k * 0.6).y), 0.05, RYNEK_BRONZE_HI)
-	# The basin's ring of small jets round the footing (Google Maps photo at dusk, 2023): short
-	# white plumes out of the water, lit at night as the spouts are.
-	for k in 12:
-		var ang := TAU * float(k) / 12.0
-		var jp := _w(pu + 1.9 * cos(ang), 3.4 * sin(ang))
-		_beam(Vector3(jp.x, water, jp.y), Vector3(jp.x, water + 0.45 + 0.15 * float(k % 2), jp.y), 0.07, POWISLE_SPILL, false, M_LAMP)
-	var keep_o := _o
-	_o = _w(pu, 0.0)
-	_syrenka_powisle_figure(g + 3.3)
-	_o = keep_o
-	_collide(_rect((bu0 + fu) * 0.5, 0.0, (fu - bu0) * 0.5, hv))
+	_lbox(ub + 2.68, 0.0, 0.1, hv, foot - 0.2, foot + 0.09, POWISLE_SAND_LO)
+
+
+## The sett slopes either side (the hedges along their tops are the map's own) and the stone cheek with a black
+## railing down the north one's far edge.
+func _powisle_slopes(at: Callable) -> void:
+	var hv := POWISLE_HALF_V
+	var u0 := POWISLE_SLOPE_TOP
+	var u1 := POWISLE_BASE_U
+	_no_roof = true
+	_powisle_setts(u0, u1, -POWISLE_SLOPE_V, -hv)
+	_powisle_setts(-1.7, POWISLE_SLOPE_U, hv, POWISLE_CORNER_V)
+	_no_roof = false
+	# The north slope's end: a low stone cheek down its edge with the railing on it.
+	var n := 5
+	for k in n:
+		var ua := lerpf(u0, u1, float(k) / n)
+		var ub := lerpf(u0, u1, float(k + 1) / n)
+		var ga: float = maxf(at.call(ua, -POWISLE_SLOPE_V - 0.4), at.call(ua, -POWISLE_SLOPE_V + 0.1)) + 0.12
+		var gb: float = maxf(at.call(ub, -POWISLE_SLOPE_V - 0.4), at.call(ub, -POWISLE_SLOPE_V + 0.1)) + 0.12
+		var a := _w(ua, -POWISLE_SLOPE_V)
+		var b := _w(ub, -POWISLE_SLOPE_V)
+		var low: float = minf(at.call(ua, -POWISLE_SLOPE_V + 0.1), at.call(ub, -POWISLE_SLOPE_V + 0.1)) - 0.3
+		_lbox((ua + ub) * 0.5, -POWISLE_SLOPE_V, (ub - ua) * 0.5, 0.14, low, maxf(ga, gb), POWISLE_SAND_LO.darkened(0.15), M_STONE, POWISLE_SAND_LO)
+		_beam(Vector3(a.x, ga - 0.05, a.y), Vector3(a.x, ga + 0.95, a.y), 0.07, POWISLE_IRON, false)
+		_beam(Vector3(a.x, ga + 0.95, a.y), Vector3(b.x, gb + 0.95, b.y), 0.07, POWISLE_IRON, false)
+	# Setts at 36 degrees are not a road: the north slope stops a car at its foot, at the hedge along its top
+	# and at the railing down its end.
+	var foot: float = at.call(u1 + 0.4, -12.0)
+	_bs_face(_w(u1 + 0.05, -POWISLE_SLOPE_V), _w(u1 + 0.05, -hv), foot - 0.5, foot + 1.1, foot + 1.1)
+	_bs_face(_w(u0 - 0.1, -POWISLE_SLOPE_V), _w(u0 - 0.1, -hv), _g - 1.0, _g + 1.0, _g + 1.0)
+	_bs_face(_w(u0 - 0.1, -POWISLE_SLOPE_V), _w(u1 + 0.05, -POWISLE_SLOPE_V), foot - 0.5, _g + 1.0, foot + 1.1)
+	# The corner slope by the metro the same way: along the water, across its far end and along the lawn above it.
+	var edge := [Vector2(POWISLE_BASE_U, hv + 0.05), Vector2(POWISLE_SLOPE_U + 0.1, hv + 0.05), Vector2(POWISLE_SLOPE_U + 0.1, POWISLE_CORNER_V + 0.1),
+			Vector2(3.2, POWISLE_CORNER_V - 0.2), Vector2(-1.7, 7.9)]
+	for k in edge.size() - 1:
+		var p: Vector2 = edge[k]
+		var q: Vector2 = edge[k + 1]
+		_bs_face(_w(p.x, p.y), _w(q.x, q.y), foot - 0.5, at.call(p.x, p.y) + 1.1, at.call(q.x, q.y) + 1.1)
+	# Low stone blocks where the slopes meet the wall.
+	for s: float in [-1.0, 1.0]:
+		for e: Array in [[-1.3, 0.0, 0.05], [0.0, 1.2, 0.95], [1.2, 2.9, 1.85]]:
+			_lbox((e[0] + e[1]) * 0.5, s * 5.32, (e[1] - e[0]) * 0.5, 0.3, _g - 3.3, _g - float(e[2]), POWISLE_SAND_LO, M_STONE, POWISLE_SAND)
+	# The bronze plaque with the Virtuti Militari on its granite block on the paving behind her.
+	_lbox(POWISLE_BASIN_U0 - 4.6, -1.6, 0.44, 0.7, _g - 0.1, _g + 0.3, POWISLE_GRANITE, M_STONE, POWISLE_GRANITE.lightened(0.08))
+	_lbox(POWISLE_BASIN_U0 - 4.6, -1.6, 0.36, 0.6, _g + 0.28, _g + 0.35, POWISLE_BRONZE_LO, M_STONE, POWISLE_BRONZE)
+
+
+## Setts laid on the ground over a local box: rows across the slope of uneven stones in close greys and browns.
+func _powisle_setts(u0: float, u1: float, v0: float, v1: float) -> void:
+	var rows := maxi(1, roundi((u1 - u0) / 0.42))
+	for i in rows:
+		var ua := lerpf(u0, u1, float(i) / rows)
+		var ub := lerpf(u0, u1, float(i + 1) / rows)
+		var v := v0
+		var k := i * 5
+		while v < v1 - 0.05:
+			var w := minf([0.52, 0.66, 0.44, 0.58, 0.7][k % 5] - (0.26 if i % 2 == 1 and v == v0 else 0.0), v1 - v)
+			if v1 - v - w < 0.3:
+				w = v1 - v
+			_sett(ua, ub, v, v + w, 0.06, POWISLE_SETTS[(k * 37 + i * 101) % 17 % 4])
+			v += w
+			k += 1
+
+
+## One flat stone on the ground over a local box, `up` m over it.
+func _sett(u0: float, u1: float, v0: float, v1: float, up: float, col: Color) -> void:
+	var q: Array[Vector3] = []
+	for uv: Vector2 in [Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1)]:
+		var p := _w(uv.x, uv.y)
+		q.append(Vector3(p.x, map.terrain_height(p.x, p.y) + up, p.y))
+	var n := (q[1] - q[0]).cross(q[3] - q[0]).normalized()
+	_quad(q[0], q[1], q[2], q[3], n if n.y > 0.0 else -n, col)
+
+
+## A round body through `rings` ([centre, half width across, half depth along], the axes `x` and `z` level with the
+## ground): `sides` flat facets between each two rings, the last ring closed. For the bronze, which square beams
+## made a robot of.
+func _loft(rings: Array, x: Vector3, z: Vector3, sides: int, col: Color) -> void:
+	for r in rings.size() - 1:
+		var p: Array = rings[r]
+		var q: Array = rings[r + 1]
+		for k in sides:
+			var a0 := TAU * k / sides
+			var a1 := TAU * (k + 1) / sides
+			var d0 := x * cos(a0)
+			var e0 := z * sin(a0)
+			var d1 := x * cos(a1)
+			var e1 := z * sin(a1)
+			var a: Vector3 = p[0] + d0 * p[1] + e0 * p[2]
+			var b: Vector3 = p[0] + d1 * p[1] + e1 * p[2]
+			var c: Vector3 = q[0] + d1 * q[1] + e1 * q[2]
+			var d: Vector3 = q[0] + d0 * q[1] + e0 * q[2]
+			var n := (c - a).cross(d - b)
+			if n.length_squared() < 1e-9:
+				continue
+			n = n.normalized()
+			if n.dot((a + b + c + d) * 0.25 - (p[0] + q[0]) * 0.5) < 0.0:
+				n = -n
+			_quad(a, b, c, d, n, col)
+	var last: Array = rings[-1]
+	for k in range(1, sides - 1):
+		var ang := [0.0, TAU * k / sides, TAU * (k + 1) / sides]
+		var v: Array[Vector3] = []
+		for t: float in ang:
+			v.append(last[0] + x * cos(t) * last[1] + z * sin(t) * last[2])
+		_tri(v[0], v[1], v[2], Vector3.UP, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+
+
+## The bronze, 2.75 m as cast with its wave base, drawn 1.15 times so she reads from the camera. She kneels upright
+## on her scaled tail and looks along the river to Most Świętokrzyski (north-west), the tail curling up behind her
+## into a fluke; the round shield on her left arm faces the square, the right arm is up with the fist by her head
+## and the broad sword level over it, pointing back. Measured on a side photo from the square (2019): `f` metres
+## forward, `l` to her left, `h` over the pedestal.
+func _syrenka_powisle_figure(at: Vector2, y: float) -> void:
+	var k := 1.15
+	var fw := -Vector3(_b.x, 0.0, _b.y)
+	var lf := -Vector3(_a.x, 0.0, _a.y)
+	var o := Vector3(at.x, y, at.y)
+	var pt := func(f: float, l: float, h: float) -> Vector3:
+		return o + (fw * f + lf * l + Vector3.UP * h) * k
+	var ring := func(f: float, l: float, h: float, side: float, deep: float) -> Array:
+		return [pt.call(f, l, h), side * k, deep * k]
+	var bz := POWISLE_BRONZE
+	var lo := POWISLE_BRONZE_LO
+	var hi := POWISLE_BRONZE_HI
+	_mode = M_STATUE_LIT
+	# The wave base: a slab, the swell over it.
+	_prism(PackedVector2Array([_syr_plan(pt.call(0.86, -0.5, 0)), _syr_plan(pt.call(0.86, 0.5, 0)), _syr_plan(pt.call(-0.92, 0.5, 0)), _syr_plan(pt.call(-0.92, -0.5, 0))]),
+			y, y + 0.16 * k, lo, bz)
+	_loft([ring.call(-0.03, 0.0, 0.14, 0.46, 0.84), ring.call(0.0, 0.0, 0.3, 0.38, 0.7), ring.call(0.02, 0.0, 0.36, 0.2, 0.4)], lf, fw, 8, lo)
+	# The scaled tail she kneels on: wide at the knees, narrowing up to the hips.
+	_loft([ring.call(0.12, 0.0, 0.2, 0.36, 0.52), ring.call(0.16, 0.0, 0.5, 0.35, 0.44), ring.call(0.13, 0.0, 0.88, 0.34, 0.37),
+			ring.call(0.06, 0.0, 0.98, 0.29, 0.28), ring.call(0.05, 0.0, 1.12, 0.29, 0.25), ring.call(0.03, 0.0, 1.24, 0.27, 0.22)], lf, fw, 8, bz)
+	for s in 4:
+		var h := 0.42 + 0.17 * s
+		_beam(pt.call(0.62 - 0.1 * s, -0.2, h), pt.call(0.62 - 0.1 * s, 0.2, h - 0.04), 0.05 * k, hi, false, M_STATUE_LIT)
+	# Hips, waist, chest, shoulders.
+	_loft([ring.call(0.03, 0.0, 1.22, 0.27, 0.22), ring.call(0.04, 0.0, 1.45, 0.205, 0.16), ring.call(0.06, 0.0, 1.66, 0.2, 0.16),
+			ring.call(0.06, 0.0, 1.86, 0.24, 0.17), ring.call(0.03, 0.0, 2.02, 0.23, 0.12), ring.call(0.02, 0.0, 2.08, 0.1, 0.08)], lf, fw, 8, bz.lightened(0.05))
+	for s: float in [-0.1, 0.1]:
+		_loft([ring.call(0.17, s, 1.66, 0.07, 0.05), ring.call(0.2, s, 1.74, 0.09, 0.09), ring.call(0.16, s, 1.84, 0.06, 0.05)], lf, fw, 6, hi.darkened(0.08))
+	# Neck and head, the hair swept back into a knot.
+	_loft([ring.call(0.02, 0.0, 2.04, 0.07, 0.07), ring.call(0.02, 0.0, 2.16, 0.065, 0.065)], lf, fw, 6, bz)
+	_loft([ring.call(0.04, 0.0, 2.13, 0.06, 0.08), ring.call(0.04, 0.0, 2.24, 0.1, 0.12), ring.call(0.02, 0.0, 2.38, 0.11, 0.13), ring.call(0.0, 0.0, 2.47, 0.06, 0.08)], lf, fw, 8, hi)
+	_loft([ring.call(-0.05, 0.0, 2.2, 0.1, 0.09), ring.call(-0.05, 0.0, 2.36, 0.12, 0.12), ring.call(-0.03, 0.0, 2.5, 0.08, 0.1)], lf, fw, 6, lo)
+	_beam(pt.call(-0.14, 0.0, 2.2), pt.call(-0.24, 0.0, 2.24), 0.12 * k, lo, false, M_STATUE_LIT)
+	# The tail behind: one thick stem off the hips that fills the bronze to her thighs, up into a blunt ridged fan.
+	_loft([ring.call(-0.36, 0.0, 0.14, 0.34, 0.5), ring.call(-0.42, 0.0, 0.42, 0.31, 0.45), ring.call(-0.52, 0.0, 0.68, 0.27, 0.36),
+			ring.call(-0.64, 0.0, 0.9, 0.21, 0.24), ring.call(-0.7, 0.0, 1.08, 0.15, 0.16), ring.call(-0.7, 0.0, 1.2, 0.09, 0.12)], lf, fw, 8, bz)
+	for s in 3:
+		_beam(pt.call(-0.83 - 0.04 * s, -0.16, 0.42 + 0.2 * s), pt.call(-0.83 - 0.04 * s, 0.16, 0.42 + 0.2 * s), 0.05 * k, hi, false, M_STATUE_LIT)
+	var root: Vector3 = pt.call(-0.7, 0.0, 1.08)
+	var fan: Array[Vector2] = [Vector2(-1.02, 1.3), Vector2(-0.92, 1.47), Vector2(-0.72, 1.54), Vector2(-0.52, 1.48), Vector2(-0.4, 1.32)]
+	for i in fan.size() - 1:
+		var p: Vector3 = pt.call(fan[i].x, 0.0, fan[i].y)
+		var q: Vector3 = pt.call(fan[i + 1].x, 0.0, fan[i + 1].y)
+		for s: float in [-1.0, 1.0]:
+			var off := lf * s * 0.06 * k
+			_tri(root + off, p + off * 0.5, q + off * 0.5, lf * s, bz if i % 2 == 0 else hi, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+		_beam(p, q, 0.07 * k, hi, false, M_STATUE_LIT)
+		if i > 0:
+			_beam(root, p, 0.08 * k, lo, false, M_STATUE_LIT)
+	# The right arm: out and forward to the elbow, back to the fist by her head; the sword over it.
+	var elbow: Vector3 = pt.call(0.36, -0.36, 2.24)
+	var fist: Vector3 = pt.call(0.1, -0.2, 2.64)
+	_beam(pt.call(0.04, -0.22, 1.97), elbow, 0.13 * k, bz.lightened(0.05), false, M_STATUE_LIT)
+	_beam(elbow, fist, 0.11 * k, bz.lightened(0.05), false, M_STATUE_LIT)
+	_beam(pt.call(0.18, -0.2, 2.67), pt.call(-0.05, -0.2, 2.65), 0.06 * k, lo, false, M_STATUE_LIT)
+	_beam(pt.call(-0.02, -0.28, 2.65), pt.call(-0.02, -0.12, 2.65), 0.07 * k, hi, false, M_STATUE_LIT)
+	var blade: Array[Vector3] = [pt.call(-0.02, -0.2, 2.71), pt.call(-0.88, -0.2, 2.58), pt.call(-1.02, -0.2, 2.445), pt.call(-0.02, -0.2, 2.595)]
+	for s: float in [-1.0, 1.0]:
+		var off := lf * s * 0.02 * k
+		_quad(blade[0] + off, blade[1] + off, blade[2] + off, blade[3] + off, lf * s, hi)
+	_quad(blade[0] - lf * 0.023, blade[1] - lf * 0.023, blade[1] + lf * 0.023, blade[0] + lf * 0.023, Vector3.UP, hi.lightened(0.1))
+	# The left arm bent under the shield; the shield's domed face to the square.
+	_beam(pt.call(0.04, 0.22, 1.97), pt.call(0.1, 0.36, 1.66), 0.13 * k, bz, false, M_STATUE_LIT)
+	_beam(pt.call(0.1, 0.36, 1.66), pt.call(0.24, 0.3, 1.7), 0.11 * k, bz, false, M_STATUE_LIT)
+	var c: Vector3 = pt.call(0.1, 0.44, 1.6)
+	var out := (lf + fw * 0.25).normalized()
+	var across := Vector3.UP.cross(out).normalized()
+	_shield(c, out, across, 0.42 * k, bz, hi, lo)
+
+
+## A round domed shield at `c` facing `out`: a rim, a cone-shallow face, a boss, and its flat back.
+func _shield(c: Vector3, out: Vector3, across: Vector3, r: float, face: Color, rim: Color, back: Color) -> void:
+	var n := 14
+	for k in n:
+		var d0 := across * cos(TAU * k / n) + Vector3.UP * sin(TAU * k / n)
+		var d1 := across * cos(TAU * (k + 1) / n) + Vector3.UP * sin(TAU * (k + 1) / n)
+		var m := (d0 + d1).normalized()
+		var none := Vector2(-1, -1)
+		_quad(c + d0 * r, c + d1 * r, c + d1 * r * 0.86 + out * 0.05, c + d0 * r * 0.86 + out * 0.05, (out + m * 0.5).normalized(), rim)
+		_quad(c + d0 * r * 0.86 + out * 0.05, c + d1 * r * 0.86 + out * 0.05, c + d1 * r * 0.24 + out * 0.11, c + d0 * r * 0.24 + out * 0.11, (out + m * 0.12).normalized(), face)
+		_tri(c + d0 * r * 0.24 + out * 0.11, c + d1 * r * 0.24 + out * 0.11, c + out * 0.16, out, rim, none, none, none, -1.0)
+		_tri(c + d0 * r, c + d1 * r, c - out * 0.02, -out, back, none, none, none, -1.0)
+
+
+static func _syr_plan(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z)
 
 
 ## A sheet laid on the ground over the local box u0..u1 x v0..v1, `lift` m over it, in 1 m cells:
@@ -192,67 +431,6 @@ func _drape(u0: float, u1: float, v0: float, v1: float, lift: float, col: Color,
 				n = -n
 			_quad(q[0], q[1], q[2], q[3], n, shade)
 	_mode = keep
-
-
-## The bronze, 2.75 m as cast, drawn 1.15 times so she reads from the camera: kneeling on her
-## scaled tail on the wave rock, the tail sweeping round to her left and up behind into a broad
-## fan; the round shield (the eagle in its face) on her left forearm before her hip; the right arm
-## raised with the broad straight sword held level over her head, the blade to her left; the hair
-## in a bun at the nape. `y` is the rock's top; the frame is _o/_a/_b (u forward, v her right).
-func _syrenka_powisle_figure(y: float) -> void:
-	var bz := RYNEK_BRONZE
-	var sh := RYNEK_BRONZE_SHADE
-	var dp := RYNEK_BRONZE_DEEP
-	var hi := RYNEK_BRONZE_HI
-	var none := Color(0, 0, 0, 0)
-	var k := 1.15
-	var pt := func(u: float, v: float, h: float) -> Vector3:
-		var w := _w(u * k, v * k)
-		return Vector3(w.x, y + h * k, w.y)
-	# The fish body: from the hips down and forward onto the rock, then round her left side and
-	# up behind her into the fan.
-	_beam(pt.call(0.0, 0.0, 0.95), pt.call(0.18, 0.05, 0.45), 0.5 * k, sh)
-	_beam(pt.call(0.18, 0.05, 0.45), pt.call(0.12, -0.15, 0.12), 0.46 * k, bz)
-	_beam(pt.call(0.12, -0.15, 0.12), pt.call(-0.25, -0.45, 0.12), 0.38 * k, sh)
-	_beam(pt.call(-0.25, -0.45, 0.12), pt.call(-0.5, -0.45, 0.55), 0.3 * k, bz)
-	_beam(pt.call(-0.5, -0.45, 0.55), pt.call(-0.55, -0.35, 1.0), 0.22 * k, sh)
-	# The fan: ribbed fins spread up and out from the tail's end.
-	var root: Vector3 = pt.call(-0.55, -0.35, 1.0)
-	for f in 5:
-		var t := float(f) / 4.0
-		_beam(root, pt.call(-0.75 + 0.1 * t, -0.75 + 0.7 * t, 1.55 - 0.15 * absf(t - 0.5)), 0.1 * k, hi if f % 2 == 0 else bz)
-	# Scales: a few lighter bands across the fish body.
-	for s in 3:
-		var hs := 0.3 + s * 0.2
-		_beam(pt.call(0.08, -0.3, hs), pt.call(0.08, 0.28, hs), 0.04 * k, hi)
-	# Hips, waist, chest and shoulders.
-	_mode = M_STONE
-	var fr := func(cu: float, cv: float, hu: float, hv: float) -> PackedVector2Array:
-		return _rect(cu * k, cv * k, hu * k, hv * k)
-	_frustum(fr.call(0.0, 0.0, 0.17, 0.24), y + 0.9 * k, fr.call(0.0, 0.0, 0.14, 0.19), y + 1.3 * k, bz)
-	_frustum(fr.call(0.0, 0.0, 0.14, 0.19), y + 1.3 * k, fr.call(0.01, 0.0, 0.16, 0.23), y + 1.72 * k, bz.lightened(0.04), bz)
-	_frustum(fr.call(0.01, 0.0, 0.16, 0.23), y + 1.72 * k, fr.call(0.0, 0.0, 0.12, 0.26), y + 1.88 * k, bz, bz)
-	# Breasts, a touch of shade under them.
-	for s: float in [-0.1, 0.1]:
-		_beam(pt.call(0.12, s, 1.6), pt.call(0.2, s, 1.58), 0.11 * k, bz.lightened(0.06))
-	# Neck, head, the bun at her nape.
-	_prism(fr.call(0.0, 0.0, 0.05, 0.05), y + 1.88 * k, y + 1.98 * k, bz, none, M_STONE)
-	_prism(fr.call(0.02, 0.0, 0.1, 0.09), y + 1.98 * k, y + 2.24 * k, bz.lightened(0.05), dp, M_STONE, M_STONE)
-	_beam(pt.call(-0.1, 0.0, 2.04), pt.call(-0.16, 0.0, 2.16), 0.13 * k, dp)
-	# The right arm: up past her head to the fist; the sword level over her head, blade to her left.
-	var fist: Vector3 = pt.call(-0.02, 0.12, 2.62)
-	_beam(pt.call(0.0, 0.26, 1.84), pt.call(-0.04, 0.36, 2.2), 0.1 * k, bz)
-	_beam(pt.call(-0.04, 0.36, 2.2), fist, 0.09 * k, bz)
-	_beam(fist + Vector3.UP * 0.02, pt.call(-0.02, -0.95, 2.66), 0.1 * k, hi)
-	_beam(fist, pt.call(-0.02, 0.28, 2.6), 0.05 * k, sh)
-	# The left arm down to the shield, held before her left hip, the face turned out.
-	var hand: Vector3 = pt.call(0.22, -0.3, 1.3)
-	_beam(pt.call(0.0, -0.26, 1.84), pt.call(0.08, -0.36, 1.5), 0.1 * k, bz)
-	_beam(pt.call(0.08, -0.36, 1.5), hand, 0.09 * k, bz)
-	var out := (Vector3(_a.x, 0.0, _a.y) * 0.9 - Vector3(_b.x, 0.0, _b.y) * 0.35).normalized()
-	_disc(hand + out * 0.04, out, 0.46 * k, 14, sh)
-	_disc(hand + out * 0.07, out, 0.38 * k, 14, bz)
-	_disc(hand + out * 0.09, out, 0.14 * k, 8, hi)
 
 
 ## A mapped outline's long axis: the local frame (_o centre, _a along the long side, _b across)
@@ -470,44 +648,37 @@ func _build_swieto(_site: Dictionary) -> void:
 
 # --- Most Poniatowskiego's towers ---------------------------------------------------------------
 
-## Built from the Mac photo set (refs/poniatowski, report docs/landmarks/photo-reports/
-## poniatowski.md; spec docs/landmarks/specs/poniatowski.md). Each of the four groups on the
-## abutments: a crenellated arcaded pavilion along the deck's outer edge (the bake's seat, ~15 x
-## 4-5 m), a square shaft at its land end standing out over the lower road, and on the south
-## groups a stair turret. Heights over the deck walk: the pavilion's merlons 7.5 m, the shaft's
-## cornice 16 m, the belfry's crown 19 m, the corner balls 20 m; below the deck the stone base
-## runs down to the boulevard (~9.6 m).
-const PT_CREAM := Color("#e8dfc8")
-const PT_SHADE := Color("#cfc4a8")
-const PT_BASE := Color("#b9b2a2")
-const PT_DARK := Color("#3a3640")
-const PT_GLASS := Color("#4a5560")
-const PT_ROOF := Color("#8f8a80")
-## F (2026-11-21, a night photo of the Praga-side tower): the towers' cream walls floodlit warm
-## at night (the floodlit-wall mode: lit well up the facade), plain cream by day.
-const PT_LIT := M_MEMBRANE + 0.5
-## The shaft: half size, and how far its centre stands landwards past the pavilion's land end
-## (along) and out from its deck-side face (across). check_roads.py C10 mirrors these.
+## The river gate rises out of grey granite. The nearly white stone, dark iron and flat grey roof
+## are the three values that separate its silhouette in the 2026 street views and photos 11, 24–27.
+const PT_CREAM := PAL_WHITE_STONE
+const PT_SHADE := Color("#cbc4b2")
+const PT_BASE := Color("#85827d")
+const PT_GLASS := Color("#3a3329")
+const PT_ROOF := Color("#807e75")
+const PT_DOOR := Color("#6e3b2c")
+const PT_AMBER := Color("#ad692d")
+const PT_STAIR := Color("#885528")
+const PT_LAMP := Color("#ffe090")
+const PT_BODY := 2.86
+var _pt_id := ""
+## The shaft's collision half size and the offset of its centre from the seat. C10 mirrors the
+## envelope even though the visible tower above the granite foot is slimmer.
 const PT_SHAFT := 3.5
 const PT_SHAFT_U := 0.5
 const PT_SHAFT_V := 3.5
-## The south groups' stair turret: centre in the seat's frame (land +u, out +v), radius.
-const PT_TURRET := Vector3(3.5, 9.5, 2.5)
-## The north groups' switchback stair down to the boulevard (OpenStreetMap maps it on both:
-## the steps out from the walk, the walls round the stair with their rounded end at v ~11.5,
-## the steps back to the shaft's foot; the report's "curved ramp/stair"): a straight flight from
-## the pavilion's outer face out to PT_RAMP_C.y, a ramp turning round a half circle (centre
-## PT_RAMP_C, radii PT_RAMP_R, the flights as wide as the ring) and a short flight back to
-## v = PT_RAMP_END by the shaft, inside parapets PT_RAMP_WALL thick that take in the mapped
-## walls. check_roads.py C10 mirrors its collider (PT_RAMP_BOX: u0, u1, v1; v0 = hv).
-const PT_RAMP_C := Vector2(3.0, 8.2)
-const PT_RAMP_R := Vector2(0.3, 2.95)
-const PT_RAMP_WALL := 0.6
-const PT_RAMP_END := 5.6
-const PT_RAMP_BOX := Vector3(-0.6, 6.6, 11.8)
+## Stair nose centres and radii in the fixed seat frames, measured on the GUGiK orthos.
+## The straight sides run back to the pavilion. Check_roads.py C10 uses the same outline.
+const PT_STAIR_W := Vector3(3.10, 8.03, 3.04)
+const PT_STAIR_E := Vector3(4.75, 8.88, 2.98)
+const PT_STAIR_WN := Vector3(2.80, 7.85, 2.95)
+const PT_STAIR_EN := Vector3(4.63, 7.86, 2.98)
+const PT_LAMP_BASE := 0.34
+const PT_VAULT := Color("#555049")
 
 
 func _build_towers(site: Dictionary) -> void:
+	kit_lights_reset("poniatowski")
+	kit_night("public_dark")
 	var seats: Array = site.get("towers", [])
 	var count: int = seats.size() if not seats.is_empty() else (site["zone"] as Array).size()
 	var cs: Array[Vector2] = []
@@ -568,166 +739,291 @@ func _build_towers(site: Dictionary) -> void:
 			_b = -_b
 		_o = c
 		_g = gs[n]
-		_pt_group(hus[n], hvs[n], gs[n], decks[n], c.y > pair.y)
+		var south := c.y > pair.y
+		var west := c.x < mid.x
+		_pt_id = ("W" if west else "E") + ("S" if south else "N")
+		_pt_group(hus[n], hvs[n], gs[n], decks[n], south, west)
 
 
-## One tower group in the frame _pt_group's caller set: the pavilion u -hu..hu, v -hv..hv
-## (v = -hv the deck side), the shaft and, on a south group, the stair turret.
-func _pt_group(hu: float, hv: float, g: float, deck: float, south: bool) -> void:
-	var d := deck
-	# The pavilion: grey stone base to the deck, cream walls, a string course, merlons to 7.5 m.
-	_lbox(0.0, 0.0, hu + 0.3, hv + 0.3, g - 0.5, d, PT_BASE, M_STONE)
-	_lbox(0.0, 0.0, hu, hv, d, d + 5.6, PT_CREAM, PT_LIT, PT_ROOF)
-	_lbox(0.0, 0.0, hu + 0.15, hv + 0.15, d + 4.5, d + 4.9, PT_SHADE, PT_LIT)
-	_attic(_rect(0.0, 0.0, hu, hv), d + 5.6, 1.9, PT_CREAM)
-	# The arcade: round arches on short columns open to the walk; glazed arched windows to the river.
-	# F's look check (2026-11-03): "strengthen the pavilion arcades": the bays read flat, so each
-	# bay now stands between piers 0.35 m proud on both faces (photo 14's square piers), the walk's
-	# arches open taller and wider with a keystone, and an impost band and a plinth run along.
-	var bays := maxi(3, roundi(2.0 * hu / 3.0))
-	var bay := 2.0 * hu / bays
-	for k in bays:
-		var u := -hu + (k + 0.5) * bay
-		_arch_panel(_w(u, -hv), _a, -_b, bay * 0.4, d, d + 3.7 - bay * 0.4, PT_DARK, 0.04, M_STONE)
-		_arch_panel(_w(u, hv), _a, _b, bay * 0.32, d + 0.9, d + 3.5 - bay * 0.32, PT_GLASS, 0.04, M_PAVILION)
-		for side: float in [-1.0, 1.0]:
-			_lbox(u, side * (hv + 0.12), 0.18, 0.12, d + 3.55, d + 4.15, PT_SHADE, PT_LIT)
-	for k in bays + 1:
-		var u := -hu + k * bay
-		for side: float in [-1.0, 1.0]:
-			_lbox(u, side * (hv + 0.17), 0.3, 0.17, d, d + 4.5, PT_SHADE, PT_LIT)
-	_lbox(0.0, 0.0, hu + 0.12, hv + 0.12, d, d + 0.45, PT_BASE, M_STONE)
-	_lbox(0.0, 0.0, hu + 0.08, hv + 0.08, d + 2.95, d + 3.15, PT_SHADE, PT_LIT)
-	for k in 2:
-		var u := hu * (1.0 if k == 0 else -1.0)
-		var o := _a * (1.0 if k == 0 else -1.0)
-		_arch_panel(_w(u, 0.0), _b, o, minf(hv * 0.5, 1.2), d + 0.9, d + 2.8, PT_GLASS, 0.04, M_PAVILION)
-	# The shaft at the land end: stone base with an arched portal to the lower road, the cream
-	# shaft with small arched windows and a cornice at 16 m, the belfry with three slits a face,
-	# its merlon crown to 19 m and corner balls to 20 m.
-	var su := hu + PT_SHAFT_U
-	var sv := -hv + PT_SHAFT_V
-	var r := PT_SHAFT
-	_lbox(su, sv, r + 0.3, r + 0.3, g - 0.5, d + 0.4, PT_BASE, M_STONE)
-	_lbox(su, sv, r, r, d + 0.4, d + 15.3, PT_CREAM, PT_LIT)
-	# F's look check (2026-11-03): "strengthen the shafts". Corner piers 0.25 m proud the whole
-	# height, two string courses, a corbel table under the cornice, a taller belfry and crown.
-	for cu: float in [-1.0, 1.0]:
-		for cv: float in [-1.0, 1.0]:
-			_lbox(su + cu * (r - 0.3), sv + cv * (r - 0.3), 0.55, 0.55, d + 0.4, d + 15.3, PT_SHADE, PT_LIT)
-	for y: float in [d + 6.6, d + 10.9]:
-		_lbox(su, sv, r + 0.32, r + 0.32, y, y + 0.35, PT_SHADE, PT_LIT)
-	for f in 4:
-		var nu: float = [1.0, -1.0, 0.0, 0.0][f]
-		var nv: float = [0.0, 0.0, 1.0, -1.0][f]
-		for k in 4:
-			var a := -r + 1.3 + k * (2.0 * r - 2.6) / 3.0
-			var cu := su + nu * (r + 0.18) + absf(nv) * a
-			var cv := sv + nv * (r + 0.18) + absf(nu) * a
-			_lbox(cu, cv, 0.3, 0.3, d + 14.55, d + 15.3, PT_SHADE, PT_LIT)
-	_lbox(su, sv, r + 0.45, r + 0.45, d + 15.3, d + 16.0, PT_SHADE, PT_LIT, PT_ROOF)
-	_lbox(su, sv, r - 0.5, r - 0.5, d + 16.0, d + 18.3, PT_CREAM, PT_LIT, PT_ROOF)
-	_attic(_rect(su, sv, r - 0.5, r - 0.5), d + 18.3, 1.3, PT_CREAM)
-	for f in 4:
-		var nu: float = [1.0, -1.0, 0.0, 0.0][f]
-		var nv: float = [0.0, 0.0, 1.0, -1.0][f]
-		var out := _a * nu + _b * nv
-		var along := Vector2(-out.y, out.x)
-		var face := _w(su + nu * r, sv + nv * r)
-		var belfry := _w(su + nu * (r - 0.5), sv + nv * (r - 0.5))
-		for k in 3:
-			_arch_panel(belfry + along * (k - 1) * 1.6, along, out, 0.36, d + 16.25, d + 17.6, PT_DARK, 0.04, M_STONE)
-		_arch_panel(face, along, out, 0.7, d + 7.4, d + 9.8, PT_DARK, 0.04, M_STONE)
-		for k in [-1.0, 1.0]:
-			_arch_panel(face + along * k * 0.85, along, out, 0.36, d + 11.6, d + 13.0, PT_DARK, 0.04, M_STONE)
-		if nv >= 0.0 and nu >= 0.0:
-			_arch_panel(face, along, out, 0.42, d + 3.0, d + 4.6, PT_DARK, 0.04, M_STONE)
-		if nv > 0.0 or nu > 0.0:
-			# The portals under the deck, to the boulevard.
-			_arch_panel(_w(su + nu * (r + 0.3), sv + nv * (r + 0.3)), along, out, 1.5, g, g + 3.0, PT_DARK, 0.04, M_STONE)
-		for side in [-1.0, 1.0]:
-			if f < 2:
-				var ball := _w(su + nu * (r - 0.5), sv + side * (r - 0.5))
-				_prism(_circle(ball, 0.32, 4), d + 19.3, d + 19.8, PT_CREAM, PT_CREAM, PT_LIT, M_STONE)
-				_mode = M_STONE
-				_pyramid(_circle(ball, 0.32, 4), d + 19.8, d + 20.4, PT_CREAM)
-	# The iron lantern on the shaft's walk-side face.
-	var lamp := _w(su, sv - r - 0.4)
-	_prism(_circle(lamp, 0.22, 4), d + 3.2, d + 3.8, Color("#ffd27a"), Color("#1e1e22"), M_LAMP, M_STONE)
-	if south:
-		# The stair turret at the foot of the flight down to the lower road.
-		var tc := _w(PT_TURRET.x, PT_TURRET.y)
-		_prism(_circle(tc, PT_TURRET.z, 8), g - 0.5, d + 2.0, PT_CREAM, PT_ROOF, M_STONE, M_STONE)
-		_attic(_circle(tc, PT_TURRET.z, 8), d + 2.0, 1.0, PT_CREAM)
-		# An iron lantern on a post on the turret's crown, over the stair's turn.
-		_prism(_circle(tc, 0.1, 4), d + 2.0, d + 3.6, Color("#1e1e22"), Color("#1e1e22"), M_STONE, M_STONE)
-		_prism(_circle(tc, 0.24, 4), d + 3.6, d + 4.2, Color("#ffd27a"), Color("#1e1e22"), M_LAMP, M_STONE)
-		# The flight from the pavilion's outer face out to the turret (its walls and landing).
-		_prism(_rect(PT_TURRET.x, (hv + PT_TURRET.y - PT_TURRET.z) * 0.5, 2.5,
-				(PT_TURRET.y - PT_TURRET.z - hv) * 0.5), g - 0.5, d - 0.4, PT_BASE, PT_SHADE, M_STONE, M_STONE)
+## One group in the seat frame: u goes landwards and v away from the walk. The granite foot
+## keeps the baked collision envelope while the upper shaft pulls in to the photo's proportions.
+func _pt_group(hu: float, hv: float, g: float, d: float, south: bool, west: bool) -> void:
+	var origin := _o
+	var land := _a
+	var outer := _b
+	var shaft := _w(hu + PT_SHAFT_U, -hv + PT_SHAFT_V)
+	var pavilion := _rect(0.0, 0.0, hu + 0.30, hv + 0.30)
+	var foot := _rect(hu + PT_SHAFT_U, -hv + PT_SHAFT_V, PT_SHAFT + 0.30, PT_SHAFT + 0.30)
+	_flood = false
+	var granite := _rect(hu + PT_SHAFT_U, -hv + PT_SHAFT_V, PT_SHAFT + 0.20, PT_SHAFT + 0.20)
+	_pt_plinth(granite, shaft, g, d - 0.04, land, outer)
+	_pt_plinth(pavilion, origin, g, d - 0.08, Vector2.ZERO, Vector2.ZERO)
+	_o = origin
+	_a = land
+	_b = outer
+	var end := hu + PT_SHAFT_U - PT_BODY + 0.06
+	_pt_pavilion(kit_ccw(_rect((end - hu) * 0.5, 0.0, (end + hu) * 0.5, hv)), land, outer, d)
+	_pt_shaft(shaft, land, outer, d, west and not south, south or not west)
+	_o = origin
+	_a = land
+	_b = outer
+	_face = 0.0
+	_flood = false
+	kit_flood_wall(0.0)
+	var nose := PT_STAIR_W if west else PT_STAIR_E
 	if not south:
-		_pt_ramp(hv, g, d)
-	# Solid from the boulevard to over the deck (a car on either level stops at it).
+		nose = PT_STAIR_WN if west else PT_STAIR_EN
+	var drum := _pt_drum(hu, hv, g, d, nose, south or not west, not south)
+	_o = origin
+	_a = land
+	_b = outer
+	_collide_span(drum, g - 1.0, d + (3.0 if south else 1.2))
 	_collide_span(_rect(0.0, 0.0, hu + 0.6, hv + 0.6), g - 1.0, d + 6.0)
-	_collide_span(_rect(su, sv, r + 0.3, r + 0.3), g - 1.0, d + 6.0)
-	if south:
-		_collide_span(_circle(_w(PT_TURRET.x, PT_TURRET.y), PT_TURRET.z, 8), g - 1.0, d + 3.0)
+	_collide_span(foot, g - 1.0, d + 6.0)
 
 
-## A north group's switchback stair (PT_RAMP_*), in the frame _pt_group's caller set: grey stone
-## treads stepping down from the walk (d) to the boulevard (g) evenly along the way, cream
-## parapets a metre over them on the outer sides and a cream wall between the two flights, solid.
-func _pt_ramp(hv: float, g: float, d: float) -> void:
-	var c := PT_RAMP_C
-	var r0 := PT_RAMP_R.x
-	var r1 := PT_RAMP_R.y
-	var pw := PT_RAMP_WALL * 0.5
-	var w := (r1 - r0) * 0.5
-	var first := c.y - hv
-	var turn := PI * (r0 + r1) * 0.5
-	var last := c.y - PT_RAMP_END
-	var total := first + turn + last
-	var drop := d - g
-	# The first flight, out from the walk.
-	var n1 := 8
-	for k in n1:
-		var v0 := hv + first * k / n1
-		var v1 := hv + first * (k + 1) / n1
-		var top := d - drop * (first * (k + 0.5) / n1) / total
-		_prism(_rect(c.x - r0 - w, (v0 + v1) * 0.5, w, (v1 - v0) * 0.5), g - 0.5, top, PT_BASE, PT_SHADE, M_STONE, M_STONE)
-		_prism(_rect(c.x - r1 - pw, (v0 + v1) * 0.5, pw, (v1 - v0) * 0.5), g - 0.5, top + 1.0, PT_CREAM, PT_SHADE, M_STONE, M_STONE)
-	# The turn: a ramp round the half circle, its outer parapet following it.
-	var n2 := 10
-	for k in n2:
-		var a0 := PI * (1.0 - float(k) / n2)
-		var a1 := PI * (1.0 - float(k + 1) / n2)
-		var top := d - drop * (first + turn * (k + 0.5) / n2) / total
-		for ring in [[r0, r1, top, PT_BASE], [r1, r1 + PT_RAMP_WALL, top + 1.0, PT_CREAM]]:
-			var ri: float = ring[0]
-			var ro: float = ring[1]
-			_prism(PackedVector2Array([_w(c.x + cos(a0) * ri, c.y + sin(a0) * ri), _w(c.x + cos(a0) * ro, c.y + sin(a0) * ro),
-					_w(c.x + cos(a1) * ro, c.y + sin(a1) * ro), _w(c.x + cos(a1) * ri, c.y + sin(a1) * ri)]),
-					g - 0.5, ring[2], ring[3], PT_SHADE, M_STONE, M_STONE)
-	# The last flight, back towards the shaft's foot.
-	var n3 := 4
-	for k in n3:
-		var v0 := c.y - last * k / n3
-		var v1 := c.y - last * (k + 1) / n3
-		var top := d - drop * (first + turn + last * (k + 0.5) / n3) / total
-		_prism(_rect(c.x + r0 + w, (v0 + v1) * 0.5, w, (v0 - v1) * 0.5), g - 0.5, top, PT_BASE, PT_SHADE, M_STONE, M_STONE)
-		_prism(_rect(c.x + r1 + pw, (v0 + v1) * 0.5, pw, (v0 - v1) * 0.5), g - 0.5, top + 1.0, PT_CREAM, PT_SHADE, M_STONE, M_STONE)
-	# The wall between the flights, from the walk's height down to the turn.
-	_prism(_rect(c.x, (hv + c.y) * 0.5, r0, (c.y - hv) * 0.5), g - 0.5, d - drop * first / total + 1.0, PT_CREAM, PT_SHADE, M_STONE, M_STONE)
-	# Two iron lanterns light the way down (photos 14, 25: black bracket lamps on the stonework):
-	# on posts on the parapet at the turn's outermost point and at the foot of the last flight.
-	var apex := d - drop * (first + turn * 0.5) / total + 1.0
-	var foot := d - drop * (first + turn + last) / total + 1.0
-	for at in [Vector3(c.x, c.y + r1 + pw, apex), Vector3(c.x + r1 + pw, PT_RAMP_END + 0.3, foot)]:
-		var lp := _w(at.x, at.y)
-		_prism(_circle(lp, 0.08, 4), at.z, at.z + 1.6, Color("#1e1e22"), Color("#1e1e22"), M_STONE, M_STONE)
-		_prism(_circle(lp, 0.2, 4), at.z + 1.6, at.z + 2.1, Color("#ffd27a"), Color("#1e1e22"), M_LAMP, M_STONE)
-	_collide_span(_rect((PT_RAMP_BOX.x + PT_RAMP_BOX.y) * 0.5, (hv + PT_RAMP_BOX.z) * 0.5,
-			(PT_RAMP_BOX.y - PT_RAMP_BOX.x) * 0.5, (PT_RAMP_BOX.z - hv) * 0.5), g - 1.0, d + 1.2)
+## The dark stone meets the ground, with coursing on the exposed faces. The lower shaft doorways
+## belong to the granite stage. Keeping their heads below the deck lets the shaft read separately.
+func _pt_plinth(ring: PackedVector2Array, centre: Vector2, g: float, top: float,
+		land: Vector2, outer: Vector2) -> void:
+	var plan := kit_ccw(ring)
+	_prism(plan, g - 0.5, top, PT_BASE, PT_BASE, M_STONE, M_STONE)
+	for f in plan.size():
+		var a := plan[f]
+		var b := plan[(f + 1) % plan.size()]
+		var out := ((a + b) * 0.5 - centre).normalized()
+		var w := kit_front_out(a, b, out)
+		kit_bands(0.15, w - 0.15, g, top - 0.20, 1.36, PT_BASE, true)
+		if out.dot(land) > 0.9 or out.dot(outer) > 0.9:
+			kit_face(0.07)
+			kit_door(w * 0.5, g, 3.4, 1.04, PT_BASE.lightened(0.24), PAL_DARK_DOOR, true)
+
+
+## Photo rhythm from the river end: blind corner bay, then three arches. The walk and outer
+## openings have different sills and backs, leaving the walk-side arcade open into the hall.
+func _pt_pavilion(ring: PackedVector2Array, land: Vector2, outer: Vector2, d: float) -> void:
+	kit_flood(FLOOD_CREAM)
+	kit_flood_wall(d + 6.65 - _g)
+	kit_moulded_cornice_ring(ring, d + 5.25, 0.5, 0.24, PT_SHADE, PT_CREAM, PT_ROOF)
+	_mode = M_STONE
+	_cap(_ring_out(ring, -0.05), d + 5.75, PT_ROOF)
+	_soffit(ring, d + 5.25, PT_VAULT)
+	for f in ring.size():
+		var a := ring[f]
+		var b := ring[(f + 1) % ring.size()]
+		var along := (b - a).normalized()
+		var out := Vector2(along.y, -along.x)
+		var w := kit_front_out(a, b, out)
+		var river_first := _a.dot(land) > 0.0
+		if absf(out.dot(outer)) > 0.9:
+			_pt_arcade(w, d, out.dot(outer) > 0.0, river_first)
+			kit_face(0.08)
+			kit_scroll_crest(0.28, w - 0.28, d + 5.72, 5, 0.95, 0.33, PT_CREAM, PT_SHADE, 3)
+		else:
+			_kquad(0.0, w, d - 0.08, d + 5.25, 0.0, PT_CREAM)
+			kit_face(0.08)
+			if out.dot(land) < -0.9:
+				kit_door(w * 0.5, d, 3.45, 0.72, PT_SHADE, PAL_DARK_DOOR, true)
+				kit_silhouette([Vector2(0.30, d + 6.13), Vector2(w * 0.23, d + 6.25),
+						Vector2(w * 0.37, d + 6.99), Vector2(w * 0.44, d + 7.19),
+						Vector2(w * 0.56, d + 7.19), Vector2(w * 0.63, d + 6.99),
+						Vector2(w * 0.77, d + 6.25), Vector2(w - 0.30, d + 6.13)],
+						d + 5.72, 0.34, PT_CREAM, PT_SHADE)
+				kit_finial_ball(w * 0.5, -0.08, d + 7.19, 0.24, PT_CREAM)
+				for c: float in [0.30, w - 0.30]:
+					_kbox(c - 0.18, c + 0.18, -0.34, 0.03, d + 5.72, d + 6.34, PT_SHADE)
+					kit_finial_ball(c, -0.14, d + 6.34, 0.22, PT_CREAM)
+			else:
+				_kbox(0.33, w - 0.33, -0.29, 0.025, d + 5.72, d + 6.11, PT_CREAM)
+
+
+## The outer loggia has two engaged columns between three leaded bays. Its backing is amber
+## pavilion glass, set deeper than the diamond lattice. The walk arches keep their lower opening.
+func _pt_arcade(w: float, d: float, glazed: bool, river_first: bool) -> void:
+	kit_flat(6.0)  # Profile: public_dark
+	var centres := kit_rhythm(0.30, w - 0.30, [0.82, 1.0, 1.0, 1.0] if river_first else [1.0, 1.0, 1.0, 0.82])
+	var corner: float = centres.pop_front() if river_first else centres.pop_back()
+	var rad := minf(0.98, w * 0.082)
+	var sill := d + 1.05 if glazed else d
+	var spring := d + (3.30 if glazed else 3.12)
+	var depth := 0.34
+	kit_arch_wall(centres, 0.0, w, spring, d + 5.25, rad, depth, PT_CREAM, PT_SHADE, 4, not glazed)
+	_kquad(0.0, w, d - 0.08, sill, 0.0, PT_CREAM)
+	var left := 0.0
+	for c: float in centres:
+		_kquad(left, c - rad, sill, spring, 0.0, PT_CREAM)
+		kit_arch_jambs(c, rad, sill, spring, depth, PT_SHADE)
+		kit_archivolt(c, spring, spring, rad, 0.15, 0.05, PT_SHADE, 4)
+		_kbox(c - 0.12, c + 0.12, 0.035, 0.20, spring + rad - 0.04, spring + rad + 0.28, PT_SHADE)
+		if glazed:
+			kit_arch_glass(c, sill, spring, rad, -0.31, PT_GLASS, M_STONE if lights_out else M_PAVILION + 0.75)
+			kit_arch_lattice(c, sill + 0.035, spring, rad - 0.025, 0.38, 1.06, 0.039, -0.24, PAL_IRON)
+			kit_light("poniatowski/%s/lobby/outer" % _pt_id, c, sill, spring + rad, rad, -0.31, true)
+		left = c + rad
+	_kquad(left, w, sill, spring, 0.0, PT_CREAM)
+	if glazed:
+		# The back of the outer wall encloses the hall. Its shaded side faces the walk
+		# across the full depth of the wing, behind the cut arcade and the leaded glass.
+		_flood = false
+		_ktrap(0.03, d - 0.04, d + 5.24, w - 0.03, d - 0.04, d + 5.24, -0.43, PT_VAULT, false)
+		kit_flood(FLOOD_CREAM)
+		kit_ledge(0.08, w - 0.08, d + 0.38, 0.21, PT_SHADE, 0.17)
+		kit_ledge(0.12, w - 0.12, sill - 0.19, 0.16, PT_SHADE, 0.20)
+		for i in 2:
+			var col := (centres[i] + centres[i + 1]) * 0.5
+			kit_column(col, 0.04, sill - 0.03, spring, PT_SHADE, 0.23, Order.CORINTHIAN)
+	kit_round_window(_w(corner, 0.0), _a, _b, d + 1.30, d + 3.10, 0.39, PT_SHADE,
+			PT_CREAM.darkened(0.22) if glazed else PT_GLASS, 0.11, M_STONE)
+
+
+## The shaft has a slim square body, an inset bell stage and scrolled crests which hide the flat
+## roof. A portal cuts through the documented west approach face, where it is seen from the walk.
+func _pt_shaft(c: Vector2, land: Vector2, outer: Vector2, d: float, portal: bool, low_slit: bool) -> void:
+	var r := PT_BODY
+	var rb := 2.60
+	var head := d + 15.73
+	var roof := d + 18.45
+	kit_front(c, c + land)
+	var plan := kit_ccw(_rect(0.0, 0.0, r, r))
+	var bell := kit_ccw(_rect(0.0, 0.0, rb, rb))
+	kit_flood(FLOOD_WARM)
+	kit_flood_wall(roof - _g)
+	kit_moulded_cornice_ring(plan, d + 14.87, 0.86, 0.42, PT_SHADE, PT_CREAM, PT_ROOF, 0.36)
+	var faces: Array = [[land, "land"], [-land, "river"], [outer, "out"], [-outer, "walk"]]
+	for face: Array in faces:
+		var out: Vector2 = face[0]
+		var side: String = face[1]
+		var along := Vector2(out.y, -out.x)
+		var at := c + out * r
+		var w := kit_front(at - along * r, at + along * r)
+		kit_light("poniatowski/%s/flood/%s" % [_pt_id, side], r, d + 0.38, head, r, 0.0)
+		if portal and side == "land":
+			var spring := d + 3.35
+			var hw := 0.84
+			_kquad(0.0, r - hw, d, spring, 0.0, PT_CREAM)
+			_kquad(r + hw, w, d, spring, 0.0, PT_CREAM)
+			kit_arch_wall([r], 0.0, w, spring, d + 14.87, hw, 0.44, PT_CREAM, PT_SHADE)
+			kit_arch_jambs(r, hw, d, spring, 0.44, PT_SHADE)
+			kit_arch_glass(r, d + 0.02, spring, hw, -0.39, PT_GLASS)
+			kit_arch_lattice(r, d + 0.04, spring, hw - 0.02, 0.36, 1.14, 0.05, -0.22, PAL_IRON)
+			kit_archivolt(r, d, spring, hw + 0.02, 0.18, 0.06, PT_SHADE)
+		else:
+			_kquad(0.0, w, d - 0.04, d + 14.87, 0.0, PT_CREAM)
+		kit_hex_oculus(r, d + 12.9, 0.23, PT_SHADE, PT_GLASS)
+		if side == "river":
+			# Above the wing, the riverward face shows a square-headed opening below the oculus.
+			kit_slot_window(r, d + 7.55, d + 9.15, 0.45, PT_SHADE, PT_GLASS)
+		else:
+			var sill := d + 7.9
+			var spring := d + 8.92
+			kit_round_window(at, _a, _b, sill, spring, 0.26, PT_SHADE, PT_GLASS, 0.09, M_STONE)
+			_pt_glow("stairwell", side, r, sill + 0.025, spring, 0.235, 0.127, PT_STAIR)
+			if low_slit and side in ["out", "land"]:
+				kit_round_window(at, _a, _b, d + 3.5, d + 4.45, 0.20, PT_SHADE, PT_GLASS, 0.08, M_STONE)
+	# Carry the cream wash up the bell stage without an abrupt reduction at the belt.
+	kit_flood(FLOOD_CREAM)
+	kit_moulded_cornice_ring(bell, d + 18.02, 0.43, 0.52, PT_SHADE, PT_CREAM, PT_ROOF)
+	_mode = M_STONE
+	_cap(_ring_out(bell, -0.05), roof, PT_ROOF)
+	for face: Array in faces:
+		var out: Vector2 = face[0]
+		var side: String = face[1]
+		var along := Vector2(out.y, -out.x)
+		var at := c + out * rb
+		var w := kit_front(at - along * rb, at + along * rb)
+		var centres: Array[float] = [rb - 1.32, rb, rb + 1.32]
+		var sill := d + 16.0
+		var spring := d + 17.39
+		_kquad(0.0, w, head, sill, 0.0, PT_CREAM)
+		kit_arch_wall(centres, 0.0, w, spring, d + 18.02, 0.36, 0.21, PT_CREAM, PT_SHADE)
+		var left := 0.0
+		for u: float in centres:
+			_kquad(left, u - 0.36, sill, spring, 0.0, PT_CREAM)
+			kit_arch_jambs(u, 0.36, sill, spring, 0.21, PT_SHADE)
+			kit_arch_glass(u, sill, spring, 0.36, -0.18, PT_GLASS)
+			_pt_glow("belfry", side, u, sill + 0.03, spring, 0.32, -0.14, PT_AMBER)
+			left = u + 0.36
+		_kquad(left, w, sill, spring, 0.0, PT_CREAM)
+		kit_face(0.075)
+		kit_scroll_crest(0.37, w - 0.37, roof - 0.04, 2, 0.94, 0.36, PT_CREAM, PT_SHADE)
+	kit_front(c, c + land)
+	var pos := rb - 0.09
+	for u: float in [-pos, pos]:
+		for v: float in [-pos, pos]:
+			_kbox(u - 0.24, u + 0.24, v - 0.24, v + 0.24, roof - 0.08, roof + 0.98, PT_CREAM)
+			kit_finial_ball(u, v, roof + 0.98, 0.27, PT_CREAM)
+	# The wax-coloured lamp glass is the brightest accent. Iron keeps its own tone in the wash.
+	_flood = false
+	var y := d + 10.2
+	var bracket := c - outer * r + land * (r - 0.33)
+	kit_bracket_lantern(bracket, -outer, y, PT_LAMP, PT_LAMP_BASE)
+	var lamp := _w(1.45, 0.0)
+	kit_front_out(lamp - land, lamp + land, -outer)
+	kit_light("poniatowski/%s/lantern/walk" % _pt_id, 1.0, y + PT_LAMP_BASE, y + 0.86, 0.19, 0.0)
+
+
+## The warm apertures sit ahead of their dark daytime backing but behind the stone surround.
+func _pt_glow(kind: String, side: String, u: float, sill: float, spring: float, hw: float, proud: float, col: Color) -> void:
+	kit_light("poniatowski/%s/%s/%s" % [_pt_id, kind, side], u, sill, spring + hw, hw, proud, true)
+	if not lights_out:
+		kit_night_pane(u, sill, spring, hw, proud, col)
+
+
+## A round-ended stair enclosure, with the flight and the side terrace visible from above.
+## The two orthos show the flight on the riverward half and a deep shadow behind the curved coping.
+func _pt_drum(hu: float, hv: float, g: float, d: float, nose: Vector3, door: bool, lamps: bool) -> PackedVector2Array:
+	var r := nose.z
+	var back := hv + 0.075
+	var top := d - 1.23
+	var landing := d - 4.09
+	var ring := PackedVector2Array([_w(nose.x + r, back)])
+	for k in 8:
+		var t := PI * k / 7.0
+		ring.append(_w(nose.x + cos(t) * r, nose.y + sin(t) * r))
+	ring.append(_w(nose.x - r, back))
+	_prism(ring, g - 0.5, top - 0.27, PT_CREAM, Color.TRANSPARENT, M_STONE, M_STONE)
+	kit_moulded_cornice_ring(ring, top - 0.27, 0.27, 0.13, PT_SHADE, PT_CREAM, PT_ROOF, 0.13)
+	var inner := _ring_out(ring, -0.13)
+	_mode = M_STONE
+	_cap(inner, landing, PT_ROOF)
+	for i in inner.size() - 1:
+		_wall(inner[i], inner[i + 1], landing, top, -_out(inner, inner[i], inner[i + 1]), PT_SHADE)
+	var upper := top - 0.035
+	var apron := back + 0.69
+	var stair_edge := nose.x - r + 0.21
+	var shaft_edge := hu + PT_SHAFT_U - PT_SHAFT - 0.20
+	var width := minf(r * 0.88, shaft_edge - stair_edge - 0.07)
+	var cm := stair_edge + width * 0.5
+	var foot := _w(cm, nose.y - 0.32)
+	var head := _w(cm, apron)
+	# The pad joins the flight to the level strip beside it. Both stops are kept above the
+	# drum floor, while the ball and outer door sit on the apex facet of the rounded wall.
+	_prism(_rect(nose.x, (back + apron) * 0.5, r - 0.157, (apron - back) * 0.5),
+			landing, upper, PT_SHADE, PT_ROOF, M_STONE, M_STONE)
+	var terrace_left := cm + width * 0.5 + 0.065
+	var terrace_right := nose.x + r - 0.157
+	var terrace_end := nose.y - 0.27
+	_prism(_rect((terrace_left + terrace_right) * 0.5, (apron + terrace_end) * 0.5,
+			(terrace_right - terrace_left) * 0.5, (terrace_end - apron) * 0.5),
+			landing, upper, PT_SHADE, PT_ROOF, M_STONE, M_STONE)
+	kit_stair_flight(foot, head, landing, upper, width, 16, PT_BASE,
+			StairSide.CLOSED, StairSide.CLOSED, 0.9, PT_SHADE, landing - 0.08)
+	if lamps:
+		# The north approach lamps stand on the coping and the high side terrace.
+		for at: Vector3 in [Vector3(nose.x - r * 0.71, nose.y + r * 0.66, top),
+				Vector3(nose.x + r * 0.65, apron + 0.35, upper)]:
+			var lamp := _w(at.x, at.y)
+			_prism(_circle(lamp, 0.08, 4), at.z, at.z + 1.6, PAL_IRON, PAL_IRON, M_STONE, M_STONE)
+			_prism(_circle(lamp, 0.20, 4), at.z + 1.6, at.z + 2.1, PT_LAMP, PAL_IRON,
+					M_STONE if lights_out else M_LAMP, M_STONE)
+			kit_face(at.y)
+			kit_light("poniatowski/%s/lantern/stair" % _pt_id, at.x, at.z + 1.6, at.z + 2.1, 0.20, 0.0)
+		kit_face(0.0)
+	var w := kit_front_out(ring[4], ring[5], _b)
+	if door:
+		kit_door(w * 0.5, g, 2.85, 0.49, PT_SHADE, PT_DOOR, true)
+	kit_finial_ball(w * 0.5, 0.00, top, 0.23, PT_CREAM)
+	return ring
 
 
 # --- Most Poniatowskiego's towers over the railway at Warszawa Powiśle -------------------------
@@ -759,6 +1055,7 @@ const PWT_NEON := Color(1.0, 0.3, 0.75)   # the club's sign on the south tower (
 const PWT_STONE := Color("#ece7dc")    # the pale limestone render (Street View 2026-08)
 const PWT_TRIM := Color("#d9d2c3")     # cornices, surrounds, copings
 const PWT_SOFFIT := Color("#b9b1a2")   # what an arch keeps in shade
+const PWT_ROOF := Color("#8f8a80")     # the gate's weathered flat roofs
 const PWT_HOOD := Color("#74797c")     # the turrets' sheet-metal hoods
 const PWT_GATE := Color("#5b5a52")     # the portals' lattice, light enough to read by day
 const PWT_DOOR := Color("#6e3b2c")     # red-brown doors
@@ -1379,34 +1676,6 @@ func _build_powisle_towers(_site: Dictionary) -> void:
 	_pwt_kiosk()
 
 
-## A flat raised band round an arch from its foot y0, over the springing: `rad` the opening's
-## radius, `w` the band's width, `proud` out of the face.
-func _pwt_archivolt(u: float, y0: float, spring: float, rad: float, w: float, proud: float, col: Color, segs := 6) -> void:
-	var v := _face + proud
-	for s: float in [-1.0, 1.0]:
-		_kquad(u + s * (rad + w * 0.5) - w * 0.5, u + s * (rad + w * 0.5) + w * 0.5, y0, spring, v, col)
-	for k in segs:
-		var a0 := PI * k / segs
-		var a1 := PI * (k + 1) / segs
-		var i0 := Vector2(u + cos(a0) * rad, spring + sin(a0) * rad)
-		var i1 := Vector2(u + cos(a1) * rad, spring + sin(a1) * rad)
-		var o0 := Vector2(u + cos(a0) * (rad + w), spring + sin(a0) * (rad + w))
-		var o1 := Vector2(u + cos(a1) * (rad + w), spring + sin(a1) * (rad + w))
-		_ktri(i0.x, i0.y, o0.x, o0.y, o1.x, o1.y, v, col)
-		_ktri(i0.x, i0.y, o1.x, o1.y, i1.x, i1.y, v, col)
-
-
-## The two cheeks of an opening from y0 to y1, `depth` back from the face.
-func _pwt_jambs(u: float, hw: float, y0: float, y1: float, depth: float, col: Color) -> void:
-	_mode = M_STONE
-	for s: float in [-1.0, 1.0]:
-		var f := _w(u + s * hw, _face)
-		var b := _w(u + s * hw, _face - depth)
-		_quad(Vector3(f.x, y0, f.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(f.x, y1, f.y),
-				Vector3(_a.x, 0.0, _a.y) * -s, col,
-				Vector2(0.0, y0 - _g), Vector2(depth, y0 - _g), Vector2(depth, y1 - _g), Vector2(0.0, y1 - _g), y1 - _g)
-
-
 ## A stair window (`kit_slot_window`) on the light list, lit with `on`; a dark one is still listed,
 ## for a reel to wake.
 func _pwt_stair_light(u: float, y0: float, y1: float, hw: float, on := true) -> void:
@@ -1419,12 +1688,7 @@ func _pwt_stair_light(u: float, y0: float, y1: float, hw: float, on := true) -> 
 
 ## A round window: a stone ring and dark glass (6 sides).
 func _pwt_oculus(u: float, y: float, r: float) -> void:
-	for ring: Array in [[r + 0.13, 0.04, PWT_TRIM], [r, 0.07, KRT_WIN]]:
-		for k in 6:
-			var a0 := TAU * k / 6.0
-			var a1 := TAU * (k + 1) / 6.0
-			_ktri(u, y, u + cos(a0) * float(ring[0]), y + sin(a0) * float(ring[0]),
-					u + cos(a1) * float(ring[0]), y + sin(a1) * float(ring[0]), _face + float(ring[1]), ring[2])
+	kit_hex_oculus(u, y, r, PWT_TRIM, KRT_WIN)
 	_pwt_light("oculus", u, y - r, y + r, r, 0.1)
 
 
@@ -1449,12 +1713,12 @@ func _pwt_portal(w: float, d: float, top: float) -> void:
 	_kquad(m + hw, w, d, spring, 0.0, PWT_STONE)
 	kit_arch_wall([m], 0.0, w, spring, arch, hw, 0.55, PWT_STONE, PWT_SOFFIT, 6)
 	_kquad(0.0, w, arch, top, 0.0, PWT_STONE)
-	_pwt_jambs(m, hw, d, spring, 0.55, PWT_SOFFIT)
+	kit_arch_jambs(m, hw, d, spring, 0.55, PWT_SOFFIT)
 	_arch_panel(_w(m, 0.0), _a, _b, hw, d, spring, KRT_SHADOW, -0.55, M_STONE)
 	_pwt_glow("portal", m, d + 0.02, spring, hw - 0.02, -0.45, PWT_PORTAL)
 	kit_arch_lattice(m, d + 0.05, spring, hw, 0.46, 1.25, 0.05, -0.2, PWT_GATE)
 	_kquad(m - hw, m + hw, d + 1.05, d + 1.15, -0.17, PWT_GATE)
-	_pwt_archivolt(m, d + 0.9, spring, hw + 0.02, 0.24, 0.05, PWT_TRIM)
+	kit_archivolt(m, d + 0.9, spring, hw + 0.02, 0.24, 0.05, PWT_TRIM)
 	_kbox(m - 0.19, m + 0.19, -0.02, 0.24, spring + hw - 0.1, d + 5.6, PWT_TRIM)
 	_kbox(m - 0.26, m + 0.26, -0.02, 0.3, d + 5.6, d + 5.72, PWT_TRIM)
 	kit_finial_ball(m, 0.17, d + 5.72, 0.2, PWT_STONE)
@@ -1517,7 +1781,7 @@ func _pwt_tower(c: Vector2, r: float, g: float, d: float, south: bool) -> void:
 			_pwt_stair_light(m, d + 7.5, d + 8.75, 0.3)
 			_pwt_oculus(m, d + 10.6, 0.24)
 	_pwt_home(c)
-	kit_moulded_cornice_ring(_rect(0.0, 0.0, r, r), d + 11.55, 0.9, 0.44, PWT_TRIM, PWT_STONE, PT_ROOF, 0.3)
+	kit_moulded_cornice_ring(_rect(0.0, 0.0, r, r), d + 11.55, 0.9, 0.44, PWT_TRIM, PWT_STONE, PWT_ROOF, 0.3)
 	# The belfry.
 	var rb := r - 0.2
 	var foot := d + 12.4
@@ -1526,7 +1790,7 @@ func _pwt_tower(c: Vector2, r: float, g: float, d: float, south: bool) -> void:
 	for side: String in ["N", "E", "S", "W"]:
 		_pwt_belfry_side(_pwt_front(c, side, rb, rb), foot, d + 15.35)
 	_pwt_home(c)
-	kit_moulded_cornice_ring(_rect(0.0, 0.0, rb, rb), d + 15.3, 0.75, 0.38, PWT_TRIM, PWT_STONE, PT_ROOF)
+	kit_moulded_cornice_ring(_rect(0.0, 0.0, rb, rb), d + 15.3, 0.75, 0.38, PWT_TRIM, PWT_STONE, PWT_ROOF)
 	_pwt_crown(c, rb + 0.08, d + 16.0)
 	if south:
 		# The club in the tower: its pink sign over the walk's portal.
@@ -1565,7 +1829,7 @@ func _pwt_belfry_side(w: float, y0: float, y1: float) -> void:
 			left = at[k] + rad
 	kit_arch_wall(at, 0.0, w, spring, y1, rad, 0.22, PWT_STONE, PWT_SOFFIT, 4)
 	for u: float in at:
-		_pwt_jambs(u, rad, sill, spring, 0.22, PWT_SOFFIT)
+		kit_arch_jambs(u, rad, sill, spring, 0.22, PWT_SOFFIT)
 		_kquad(u - 0.09, u + 0.09, spring + rad - 0.02, y1 - 0.1, 0.04, PWT_TRIM)
 		_face = -0.22
 		_pwt_slit(u, sill + 0.28, spring + 0.08, 0.18)
@@ -1617,7 +1881,7 @@ func _pwt_turret(m: float, d: float, g: float) -> void:
 	if hangs:
 		_frustum(low, d - 2.6, bay, foot, PWT_TRIM)
 		_soffit(low, d - 2.6, PWT_SOFFIT)
-	kit_moulded_cornice_ring(ring, d + 9.45, 0.7, 0.3, PWT_TRIM, PWT_STONE, PT_ROOF)
+	kit_moulded_cornice_ring(ring, d + 9.45, 0.7, 0.3, PWT_TRIM, PWT_STONE, PWT_ROOF)
 	var eave := kit_ccw(_lpoly([[m - 2.35, 0.0], [m - 1.42, 1.42], [m + 1.42, 1.42], [m + 2.35, 0.0]]))
 	var knee := kit_ccw(_lpoly([[m - 1.75, 0.0], [m - 1.05, 0.85], [m + 1.05, 0.85], [m + 1.75, 0.0]]))
 	var ridge := kit_ccw(_lpoly([[m - 1.0, 0.0], [m - 0.75, 0.1], [m + 0.75, 0.1], [m + 1.0, 0.0]]))
@@ -1646,36 +1910,10 @@ func _pwt_stair_light_on(a: Vector2, b: Vector2, y0: float, y1: float, hw: float
 	_pwt_stair_light(kit_front(a, b) * 0.5, y0, y1, hw)
 
 
-## A wrought-iron lantern on a tower's corner `at`, reaching out along `out` over the walk: the
-## wall rod with its ties, the arm that rises and curls over, two scrolls in the bracket's plane, and
-## the hanging lamp under its iron hood.
+## Register the gate's bracket after the kit sets its frame in the bracket's plane.
 func _pwt_lantern(at: Vector2, out: Vector2, d: float) -> void:
 	var y := d + 9.2
-	kit_front(at + out * 0.02, at + out * 2.0)
-	var p := func(u: float, h: float) -> Vector3:
-		var q := _w(u, 0.0)
-		return Vector3(q.x, y + h, q.y)
-	_beam(p.call(0.1, -0.15), p.call(0.1, 1.95), 0.07, PAL_IRON)
-	for h: float in [0.15, 1.45]:
-		_beam(p.call(-0.06, h), p.call(0.16, h), 0.12, PAL_IRON)
-	var arm := [Vector2(0.1, 0.2), Vector2(0.5, 0.62), Vector2(0.85, 1.22), Vector2(1.25, 1.45), Vector2(1.45, 1.12)]
-	for i in arm.size() - 1:
-		_beam(p.call(arm[i].x, arm[i].y), p.call(arm[i + 1].x, arm[i + 1].y), 0.065, PAL_IRON)
-	# Scrolls: the big one inside the arm, a small one on the wall rod.
-	for s: Array in [[0.48, 1.18, 0.3, 9], [0.3, 1.72, 0.17, 7]]:
-		for k in int(s[3]):
-			var a0 := TAU * 1.2 * k / float(s[3])
-			var a1 := TAU * 1.2 * (k + 1) / float(s[3])
-			var r0 := float(s[2]) * (1.0 - 0.55 * k / float(s[3]))
-			var r1 := float(s[2]) * (1.0 - 0.55 * (k + 1) / float(s[3]))
-			_kdiag(float(s[0]) + cos(a0) * r0, y + float(s[1]) + sin(a0) * r0, float(s[0]) + cos(a1) * r1, y + float(s[1]) + sin(a1) * r1, 0.024, 0.0, PAL_IRON)
-	var lamp := _w(1.45, 0.0)
-	_frustum(_circle(lamp, 0.27, 5), y + 0.86, _circle(lamp, 0.07, 5), y + 1.14, PAL_IRON)
-	var keep := _mode
-	_mode = M_STONE if lights_out else M_LAMP
-	_frustum(_circle(lamp, 0.1, 5), y + 0.6, _circle(lamp, 0.19, 5), y + 0.86, KRT_LAMP, Color(0, 0, 0, 0))
-	_soffit(_circle(lamp, 0.1, 5), y + 0.6, KRT_LAMP)
-	_mode = keep
+	kit_bracket_lantern(at, out, y, KRT_LAMP)
 	_pwt_light("lantern", 1.45, y + 0.6, y + 0.86, 0.19, 0.0, false)
 
 
@@ -1718,7 +1956,7 @@ func _pwt_arcade(d: float) -> void:
 		_kbox(at[0] - 1.05, at[4] + 1.05, -0.02, 0.16, sill - 0.14, sill, PWT_TRIM)
 		for k in 5:
 			var u: float = at[k]
-			_pwt_jambs(u, rad, sill, spring, 0.32, PWT_SOFFIT)
+			kit_arch_jambs(u, rad, sill, spring, 0.32, PWT_SOFFIT)
 			_arch_panel(_w(u, 0.0), _a, _b, rad, sill, spring, KRT_WIN, -0.32, M_STONE)
 			_pwt_glow("window", u, sill, spring, rad - 0.01, -0.27, PWT_HALL)
 			if side == "N":
@@ -1726,7 +1964,7 @@ func _pwt_arcade(d: float) -> void:
 			else:
 				_kquad(u - 0.03, u + 0.03, sill, spring + rad - 0.03, -0.2, KRT_FRAME.darkened(0.35))
 				_kquad(u - rad, u + rad, spring - 0.03, spring + 0.03, -0.17, KRT_FRAME.darkened(0.35))
-			_pwt_archivolt(u, spring, spring, rad, 0.14, 0.04, PWT_TRIM, 4)
+			kit_archivolt(u, spring, spring, rad, 0.14, 0.04, PWT_TRIM, 4)
 		for k in 6:
 			var u: float = at[0] - 0.975 + k * 1.95
 			if side == "S":
@@ -1744,11 +1982,11 @@ func _pwt_arcade(d: float) -> void:
 	_pwt_glow("lunette", m, d + 2.75, d + 3.3, 0.8, 0.18, PWT_HALL)
 	_kquad(m - 0.8, m + 0.8, d, d + 2.55, 0.18, PWT_DOOR.lerp(KRT_WIN, 0.75))
 	_kquad(m - 0.85, m + 0.85, d + 2.55, d + 2.75, 0.19, PWT_TRIM)
-	_pwt_archivolt(m, d, d + 3.3, 0.86, 0.24, 0.19, PWT_TRIM)
+	kit_archivolt(m, d, d + 3.3, 0.86, 0.24, 0.19, PWT_TRIM)
 	_kbox(m - 0.16, m + 0.16, -0.02, 0.28, d + 4.15, d + 4.8, PWT_TRIM)
 	_pwt_home(c)
-	kit_moulded_cornice_ring(ring, d + 5.6, 0.7, 0.36, PWT_TRIM, PWT_STONE, PT_ROOF)
-	_cap(kit_ccw(ring), d + 6.26, PT_ROOF)
+	kit_moulded_cornice_ring(ring, d + 5.6, 0.7, 0.36, PWT_TRIM, PWT_STONE, PWT_ROOF)
+	_cap(kit_ccw(ring), d + 6.26, PWT_ROOF)
 	_pwt_arcade_top(c, x0, x1, hv, d + 6.24)
 	_pwt_home(c)
 	_collide_span(_rect((x0 + x1) * 0.5, 0.0, (x1 - x0) * 0.5 + 0.2, hv + 0.2), g - 1.0, d + 6.0)
@@ -1844,7 +2082,7 @@ func _pwt_gallery(d: float) -> void:
 		for k in range(1, n):
 			kit_column(pier + k * bay, -0.22, d, spring, PWT_STONE, 0.27, Order.CORINTHIAN)
 		for k in n:
-			_pwt_archivolt(at[k], spring, spring, rad, 0.13, 0.04, PWT_TRIM, 5)
+			kit_archivolt(at[k], spring, spring, rad, 0.13, 0.04, PWT_TRIM, 5)
 			_kquad(at[k] - 0.1, at[k] + 0.1, spring + rad - 0.05, d + 5.5, 0.07, PWT_TRIM)
 			if river:
 				# The balustrade between the columns.
@@ -1876,8 +2114,8 @@ func _pwt_gallery(d: float) -> void:
 				Vector3(p[3].x, d + 0.05, p[3].y), Vector3.UP, PWT_POOL)
 		_mode = keep
 	_flood = true
-	kit_moulded_cornice_ring(body, d + 5.6, 0.7, 0.36, PWT_TRIM, PWT_STONE, PT_ROOF)
-	_cap(kit_ccw(body), d + 6.26, PT_ROOF)
+	kit_moulded_cornice_ring(body, d + 5.6, 0.7, 0.36, PWT_TRIM, PWT_STONE, PWT_ROOF)
+	_cap(kit_ccw(body), d + 6.26, PWT_ROOF)
 	kit_flood_wall(8.0)
 	for side: String in ["E", "W"]:
 		var river := side == "E"
@@ -1912,7 +2150,7 @@ func _pwt_rubble(o: Vector2, u0: float, ue: float, ve: float, g: float, d: float
 		var y0: float = g + float(hole[2])
 		var y1: float = minf(g + float(hole[3]), d - 1.5 - hw)
 		_arch_panel(_w(u, 0.0), _a, _b, hw, y0, y1, KRT_WIN, 0.09, M_STONE)
-		_pwt_archivolt(u, y0, y1, hw - 0.01, 0.26, 0.12, PWT_STONE, 6)
+		kit_archivolt(u, y0, y1, hw - 0.01, 0.26, 0.12, PWT_STONE, 6)
 		_kquad(u - hw - 0.3, u + hw + 0.3, y0 - 0.2, y0, 0.14, PWT_TRIM)
 		for q in 4:
 			for e: float in [-1.0, 1.0]:
@@ -1934,9 +2172,9 @@ func _pwt_pavilion(d: float) -> void:
 	_g = d
 	kit_flood_wall(9.0)
 	_prism(ring, d, d + 8.75, PWT_STONE, Color(0, 0, 0, 0), M_STONE)
-	kit_moulded_cornice_ring(ring, d + 5.6, 0.7, 0.32, PWT_TRIM, PWT_STONE, PT_ROOF)
-	kit_moulded_cornice_ring(ring, d + 8.55, 0.7, 0.34, PWT_TRIM, PWT_STONE, PT_ROOF)
-	_cap(ring, d + 9.2, PT_ROOF)
+	kit_moulded_cornice_ring(ring, d + 5.6, 0.7, 0.32, PWT_TRIM, PWT_STONE, PWT_ROOF)
+	kit_moulded_cornice_ring(ring, d + 8.55, 0.7, 0.34, PWT_TRIM, PWT_STONE, PWT_ROOF)
+	_cap(ring, d + 9.2, PWT_ROOF)
 	var o := _o
 	var a := _a
 	var b := _b
@@ -1968,7 +2206,7 @@ func _pwt_pavilion(d: float) -> void:
 		if e[2] == "E" and d - g > 5.0:
 			# The yard's entrance: a door under a fanlight in one arch, with its keystone.
 			_arch_panel(_w(w * 0.5, 0.0), _a, _b, 0.95, g, g + 3.2, KRT_WIN, 0.07, M_STONE)
-			_pwt_archivolt(w * 0.5, g, g + 3.2, 0.94, 0.26, 0.1, PWT_TRIM)
+			kit_archivolt(w * 0.5, g, g + 3.2, 0.94, 0.26, 0.1, PWT_TRIM)
 			_kquad(w * 0.5 - 0.93, w * 0.5 + 0.93, g, g + 2.6, 0.12, PWT_DOOR)
 			_kbox(w * 0.5 - 0.17, w * 0.5 + 0.17, -0.02, 0.28, g + 4.05, g + 4.7, PWT_TRIM)
 			_pwt_glow("lunette", w * 0.5, g + 2.75, g + 3.2, 0.91, 0.12, PWT_STAIR)
@@ -2278,6 +2516,12 @@ func _barge_gangway(u: float, s: float, hv: float, deck: float) -> void:
 	var p1 := Vector3(a1.x, deck + 0.05, a1.y)
 	var q0 := Vector3(b0.x, bank, b0.y)
 	var q1 := Vector3(b1.x, bank, b1.y)
+	# Solid from below and from the side: where the bank is low a car drove through the ramp (check_colliders.gd kind T).
+	if map.has_method("_solid"):
+		for e: Array in [[p0, q0], [p1, q1], [q0, q1]]:
+			var lo0 := Vector3(e[0].x, deck - 3.0, e[0].z)
+			var lo1 := Vector3(e[1].x, deck - 3.0, e[1].z)
+			map._solid(&"landmark", [lo0, lo1, e[1], lo0, e[1], e[0]], _r2)
 	var up := (q0 - p0).cross(p1 - p0).normalized()
 	if up.y < 0.0:
 		up = -up
@@ -3383,30 +3627,37 @@ const BULWAR_DECKS := [
 	[-457.4, -1814.1, -0.532, -0.847], [-427.2, -1766.0, -0.532, -0.847], [-349.3, -1645.1, -0.552, -0.834],
 	[-315.1, -1596.7, -0.579, -0.815], [28.2, -1237.2, -0.772, -0.635],
 	[84.1, -1191.1, -0.762, -0.647], [127.1, -1154.6, -0.762, -0.647], [206.9, -1086.5, -0.749, -0.662],
-	[283.7, -1018.6, -0.742, -0.671], [339.4, -968.2, -0.742, -0.671], [388.0, -921.8, -0.680, -0.733],
-	[640.1, -645.1, -0.621, -0.784], [696.9, -572.0, -0.593, -0.805], [761.4, -483.3, -0.582, -0.814],
-	[808.8, -416.6, -0.575, -0.818], [840.4, -369.3, -0.583, -0.812], [880.5, -308.8, -0.573, -0.819],
+	# The two strips on either side of flight 679 would now straddle the new lower rows and stone slope.
+	[388.0, -921.8, -0.680, -0.733],
+	# The banks by the Syrenka and on Solec have their own rows and landings.
 ]
 const BULWAR_DECK_HU := 5.0    # a strip's half length along the shore
 const BULWAR_DECK_HV := 1.6    # its half depth
 const BULWAR_DECK_H := 0.25    # its top over the ground
-const BULWAR_CONCRETE := Color("#c3c0b8")
 const BULWAR_TIMBER := Color("#a37a52")
-const BULWAR_GREEN := Color("#6d8b4b")
-const BULWAR_GLASS := Color("#6f8c96")
-const BULWAR_PAW_H := 3.6
-## Per pavilion, north-west to south-east: its neon word ("" none), the umbrellas' canvas, and
-## whether it is open (a lit glass front and a terrace) or shuttered for the season.
+## The concrete, metal and fabric shared by the pavilion row (refs/blvd/sheet_00–02.jpg).
+const BULWAR_PLINTH := Color("#45484d")
+const BULWAR_ROOF := Color("#2e3238")
+const BULWAR_RAIL := Color("#666a6b")
+const BULWAR_CREAM := Color("#eee2c8")
+const BULWAR_PLINTH_H := 1.10
+const BULWAR_LEAN := 0.42
+const BULWAR_GLASS := Color("#434f55")
+const BULWAR_PAW_H := 3.94
+## Per pavilion, north-west to south-east: the end the pergola stands on (+1 the south-east one).
+const BULWAR_PERGOLA_ENDS: Array[float] = [1.0, -1.0, 1.0, -1.0, -1.0, 1.0]
+## Per pavilion, north-west to south-east: parody word, fin stain, umbrella canvas, river deck depth.
 const BULWAR_PAWS := [
-	["CUDAK", Color("#f2efe6"), true],
-	["", Color("#2f6fb0"), true],
-	["POMOSTEK", Color("#e9b23c"), true],
-	["", Color("#d9483b"), false],
-	["RZECZKA", Color("#3f9a76"), true],
-	["BAR", Color("#efe6cf"), true],
+	["CUDAK", Color("#9b5435"), Color("#f2efe6"), 3.2],
+	["", Color("#8b593b"), Color("#b5b6b4"), 2.8],
+	["POMOSTEK", Color("#a66a43"), Color("#eae0c9"), 3.3],
+	["", Color("#b7804b"), Color("#c2c2bd"), 2.9],
+	["RZECZKA", Color("#7f5036"), Color("#d8d4c8"), 3.2],
+	["BAR", Color("#a26c43"), Color("#efe6cf"), 3.0],
 ]
-## The containers' paint, in turn.
-const BULWAR_BOXES := [Color("#2f6f8f"), Color("#c8452f"), Color("#e2b23a"), Color("#3f7a4f"), Color("#e8e4da"), Color("#38404a")]
+## The first three older containers keep their paint. The modular kiosks use near-black panels.
+const BULWAR_BOXES := [Color("#2f6f8f"), Color("#c8452f"), Color("#e2b23a")]
+const BULWAR_KIOSK := Color("#27292b")
 ## Per group (BULWAR_BAR_BOXES order): the neon word on its first box.
 ## Groups 3 to 7 are the extra kiosks of the row before Pawilon Tańca (TN_KIOSK_WORDS).
 const BULWAR_BAR_WORDS := ["PIWO", "LEMONIADA", "ZAPIEKANKI", "GOFRY", "LODY", "PIWO", "ZAPIEKANKI", "KAWA"]
@@ -3428,6 +3679,9 @@ func _find_bulwar_dress() -> void:
 		var kind := str(bld.get("kind", ""))
 		if kind == "pavilion" and BULWAR_PAW_BOX.has_point(c):
 			paws.append(q)
+			continue
+		# The four bars on the boulevard's lawn are `bulwar_syrenka_bary`'s, not containers as well.
+		if BS_BARS.any(func(b: Array) -> bool: return Geometry2D.is_point_in_polygon(b[0], q)):
 			continue
 		for i in BULWAR_BAR_BOXES.size():
 			if (BULWAR_BAR_BOXES[i] as Rect2).has_point(c) and kind in ["pavilion", "service", "yes"]:
@@ -3496,74 +3750,274 @@ func _bulwar_set(f: Array) -> float:
 	return _g
 
 
+## Six summer bars share the same section, with the canopy taking one end of each mapped footprint.
 func _build_bulwar_pavilions(site: Dictionary) -> void:
-	var i := 0
-	for f: Array in site["frames"]:
-		var g := _bulwar_set(f)
+	for i: int in site["frames"].size():
+		var f: Array = site["frames"][i]
+		_bulwar_set(f)
 		_walls.clear()
 		_caps.clear()
+		_mode = M_STONE
 		var sty: Array = BULWAR_PAWS[i % BULWAR_PAWS.size()]
-		i += 1
+		var open_end := BULWAR_PERGOLA_ENDS[i % BULWAR_PERGOLA_ENDS.size()] * signf(_a.dot(BULWARY_AXIS))
 		var hu: float = f[3]
 		var hv: float = f[4]
-		var top := g + BULWAR_PAW_H
-		var body := _rect(0.0, 0.0, hu, hv)
-		# The concrete box, its roof a lawn behind a low concrete rim.
-		_prism(body, g, top, BULWAR_CONCRETE, BULWAR_GREEN, M_STONE, M_STONE)
-		_collide(body)
-		_barge_rail(-hu, hu, -hv, hv, top, 0.35, 0.25, BULWAR_CONCRETE.lightened(0.05))
-		# The river front: a glass band between concrete ends, mullions every 2.4 m; lit warm
-		# at night when the bar is open, dark grey shutters when it is not.
-		var open: bool = sty[2]
-		var gu := hu - 1.2
-		var fy0 := g + 0.3
-		var fy1 := top - 0.45
-		var fv := hv + 0.04
-		var a0 := _w(-gu, fv)
-		var a1 := _w(gu, fv)
-		var nr := Vector3(_b.x, 0.0, _b.y)
-		_mode = M_PAVILION if open else M_STONE
-		_quad(Vector3(a0.x, fy0, a0.y), Vector3(a1.x, fy0, a1.y), Vector3(a1.x, fy1, a1.y), Vector3(a0.x, fy1, a0.y), nr,
-				BULWAR_GLASS if open else Color("#5d6166"))
-		_mode = M_STONE
-		var n := maxi(2, roundi(2.0 * gu / 2.4))
-		for k in range(0, n + 1):
-			var m0 := _w(-gu + 2.0 * gu * k / n - 0.06, fv + 0.05)
-			var m1 := _w(-gu + 2.0 * gu * k / n + 0.06, fv + 0.05)
-			_quad(Vector3(m0.x, fy0, m0.y), Vector3(m1.x, fy0, m1.y), Vector3(m1.x, fy1, m1.y), Vector3(m0.x, fy1, m0.y), nr, Color("#3b3f44"))
-		# The back (the embankment's side): timber slats over the concrete, a dark door.
-		var b0 := _w(-gu, -hv - 0.04)
-		var b1 := _w(gu, -hv - 0.04)
-		_quad(Vector3(b0.x, fy0, b0.y), Vector3(b1.x, fy0, b1.y), Vector3(b1.x, fy1, b1.y), Vector3(b0.x, fy1, b0.y), -nr, BULWAR_TIMBER)
-		_lbox(gu * 0.5, -hv - 0.1, 0.6, 0.05, g, g + 2.3, Color("#2e2f31"))
-		if not open:
-			continue
-		# The terrace before the glass: a timber deck, tables under umbrellas, deck chairs at
-		# its ends, bulbs strung along the eave.
-		var dv := 1.6
-		_lbox(0.0, hv + dv, gu, dv - 0.05, g, g + 0.2, BULWAR_TIMBER, M_STONE, BULWAR_TIMBER.lightened(0.08))
-		var u := -gu + 2.4
-		var k := 0
-		while u <= gu - 2.4:
-			if k % 3 == 2:
-				_bulwar_lezak(u - 0.4, hv + dv, g + 0.2, BULWAR_CANVAS[(i + k) % BULWAR_CANVAS.size()])
-				_bulwar_lezak(u + 0.4, hv + dv, g + 0.2, BULWAR_CANVAS[(i + k + 1) % BULWAR_CANVAS.size()])
-			else:
-				_barge_umbrella(u, hv + dv, g + 0.2, 1.2, sty[1])
-			u += 3.8
-			k += 1
-		var e0 := _w(-gu, hv + 0.15)
-		var e1 := _w(gu, hv + 0.15)
-		var pieces := maxi(1, roundi(2.0 * gu / 12.0))
-		for p in pieces:
-			var t0 := float(p) / pieces
-			var t1 := float(p + 1) / pieces
-			_barge_festoon(Vector3(lerpf(e0.x, e1.x, t0), top - 0.3, lerpf(e0.y, e1.y, t0)),
-					Vector3(lerpf(e0.x, e1.x, t1), top - 0.3, lerpf(e0.y, e1.y, t1)), 0.35, 5)
-		# The bar's name in neon on its rim, on the face the game's camera sees most.
+		var canopy := minf(9.4, hu * 0.55)
+		var u0 := -hu + canopy if open_end < 0.0 else -hu
+		var u1 := hu - canopy if open_end > 0.0 else hu
+		var house := Vector2(u0, u1)
+		var plinth := _bulwar_chamfer(-hu, hu, hv, 0.68)
+		_g = _ground_under(plinth)
+		var base := _g + BULWAR_PLINTH_H
+		var top := _g + BULWAR_PAW_H
+		_prism(plinth, _g - 0.15, base, BULWAR_PLINTH, BULWAR_PLINTH.lightened(0.13), M_STONE, M_STONE)
+		_collide(plinth)
+		_bulwar_paw_shell(house, hv, base, top, sty[1], i)
+		_bulwar_paw_ramp(house, hv, base, open_end)
+		var pergola := Vector2(hu - canopy, hu) if open_end > 0.0 else Vector2(-hu, -hu + canopy)
+		_bulwar_paw_pergola(pergola, hv, base, top, sty[1], 6 + i % 3)
+		_bulwar_paw_patio(hu, hv, sty[3], sty[2], i, open_end)
 		var word: String = sty[0]
 		if word != "":
-			_bulwar_sign(word, hu, hv, top + 0.35, Neon.colour_for(word, float(i) / 7.0))
+			var origin := _o
+			_o = _w((u0 + u1) * 0.5, 0.0)
+			_bulwar_sign(word, (u1 - u0) * 0.5 - 0.28, hv - 0.52, top + 0.14, Neon.colour_for(word, float(i + 1) / 7.0))
+			_o = origin
+
+
+## A chamfered ring in the pavilion frame. The long edges stay at indices 1 and 5.
+func _bulwar_chamfer(u0: float, u1: float, hv: float, cut: float) -> PackedVector2Array:
+	return PackedVector2Array([_w(u0, -hv + cut), _w(u0 + cut, -hv), _w(u1 - cut, -hv), _w(u1, -hv + cut),
+			_w(u1, hv - cut), _w(u1 - cut, hv), _w(u0 + cut, hv), _w(u0, hv - cut)])
+
+
+func _bulwar_point(u: float, v: float, y: float) -> Vector3:
+	var p := _w(u, v)
+	return Vector3(p.x, y, p.y)
+
+
+## Draw the raked glazing behind the fins. The inland face has a recessed service bay.
+func _bulwar_paw_shell(house: Vector2, hv: float, base: float, top: float, wood: Color, index: int) -> void:
+	var eave := top - 0.52
+	var mid := (house.x + house.y) * 0.5
+	var pane_v := hv - 0.39
+	var bottom := _bulwar_chamfer(house.x + 0.10, house.y - 0.10, pane_v, 0.62)
+	var upper := _bulwar_chamfer(house.x + 0.10 + BULWAR_LEAN, house.y - 0.10 - BULWAR_LEAN, pane_v - BULWAR_LEAN, 0.62)
+	_mode = M_PAVILION + 0.75
+	for k in bottom.size():
+		if k == 1:
+			continue
+		var j := (k + 1) % bottom.size()
+		kit_raked_pane(bottom[k], bottom[j], upper[j], upper[k], base, eave, _out(bottom, bottom[k], bottom[j]), BULWAR_GLASS)
+	for door_side: float in [-1.0, 1.0]:
+		var corner := 1 if door_side < 0.0 else 2
+		var u := mid + door_side * 1.55
+		var a := _w(u, -pane_v)
+		var b := _w(u, -pane_v + BULWAR_LEAN)
+		_mode = M_PAVILION + 0.75
+		kit_raked_pane(bottom[corner], a, b, upper[corner], base, eave, -_b, BULWAR_GLASS.darkened(0.12))
+		_mode = M_STONE
+		kit_raked_pane(a, a + _b * 0.74, b + _b * 0.74, b, base, eave, -_a * door_side, BULWAR_ROOF)
+	kit_raked_pane(_w(mid - 1.55, -pane_v + 0.74), _w(mid + 1.55, -pane_v + 0.74),
+			_w(mid + 1.55, -pane_v + BULWAR_LEAN + 0.74), _w(mid - 1.55, -pane_v + BULWAR_LEAN + 0.74),
+			base, eave, -_b, BULWAR_ROOF.darkened(0.33))
+	## The round of chamfers leaves the long screens a clear run. Each pair leans together,
+	## and the shorter timber screens mix closely spaced upright slats into the same frame.
+	var left := house.x + 1.3
+	var right := house.y - 1.3
+	var pairs := maxi(1, roundi((right - left) / 2.2))
+	for side: float in [-1.0, 1.0]:
+		var screen := lerpf(left, right, 0.73 if index % 2 == 0 else 0.25)
+		for k in pairs:
+			var c := lerpf(left, right, (float(k) + 0.5) / pairs)
+			if side < 0.0 and absf(c - mid) < 2.5:
+				continue
+			if side < 0.0 and absf(c - screen) < 2.4:
+				for j in 4:
+					var u := c + (float(j) - 1.5) * 0.46
+					_beam(_bulwar_point(u, side * (hv - 0.19), base),
+							_bulwar_point(u, side * (hv - 0.19 - BULWAR_LEAN), eave), 0.13, wood.darkened(0.10), false)
+			else:
+				for lean: float in [-1.0, 1.0]:
+					_beam(_bulwar_point(c + lean * 0.55, side * (hv - 0.19), base),
+							_bulwar_point(c + lean * 0.23, side * (hv - 0.19 - BULWAR_LEAN), eave),
+							0.21, wood.lightened(0.055 * float(k % 3)), false)
+	## Roof fascia set back from the bottom of the fins, with separate pale decking inside the rail.
+	var rim := _bulwar_chamfer(house.x + 0.31, house.y - 0.31, hv - 0.52, 0.62)
+	_prism(rim, eave, top, BULWAR_ROOF, BULWAR_ROOF, M_STONE, M_STONE)
+	_soffit(rim, eave, BULWAR_ROOF.darkened(0.12))
+	_bulwar_boards(mid, 0.0, (house.y - house.x) * 0.5 - 0.94, hv - 0.76, top, top + 0.065, Color("#aeaeaa"))
+	var rail := _bulwar_chamfer(house.x + 0.44, house.y - 0.44, hv - 0.65, 0.62)
+	for k in rail.size():
+		_bulwar_paw_rail(rail[k], rail[(k + 1) % rail.size()], top, top)
+	if index % 2 == 0:
+		_lbox(mid + 1.2, 0.2, 1.25, 0.66, top + 0.065, top + 0.40, BULWAR_ROOF, M_STONE, Color("#60747c"))
+	else:
+		_bulwar_planter(mid - 1.0, 0.35, top + 0.065, 1.15)
+
+
+## The skirt closes the decking below flush boards. Seams are colour changes on shared edges.
+func _bulwar_boards(u: float, v: float, hu: float, hv: float, bottom: float, y: float, col: Color) -> void:
+	_prism(_rect(u, v, hu, hv), bottom, y, col.darkened(0.24), Color.TRANSPARENT, M_STONE)
+	var boards := maxi(1, roundi(2.0 * hv / 0.34))
+	_mode = M_STONE
+	for j in boards:
+		var v0 := v - hv + 2.0 * hv * float(j) / boards
+		var v1 := v - hv + 2.0 * hv * float(j + 1) / boards
+		var shade := col.darkened(0.045 * float(j % 4))
+		_quad(_bulwar_point(u - hu, v0, y), _bulwar_point(u + hu, v0, y),
+				_bulwar_point(u + hu, v1, y), _bulwar_point(u - hu, v1, y), Vector3.UP, shade)
+
+
+## Slim posts and an open handrail follow the roof, the covered deck or a sloping access ramp.
+func _bulwar_paw_rail(a: Vector2, b: Vector2, y0: float, y1: float) -> void:
+	var length := a.distance_to(b)
+	var inset := 0.075 / length
+	var p := Vector3(a.x, y0, a.y)
+	var q := Vector3(b.x, y1, b.y)
+	var h := Vector3.UP * 0.97
+	_beam(p.lerp(q, inset) + h, p.lerp(q, 1.0 - inset) + h, 0.08, BULWAR_RAIL, false)
+	var posts := maxi(1, ceili(length / 3.6))
+	for j in posts:
+		var foot := p.lerp(q, (float(j) + 0.5) / posts)
+		_beam(foot, foot + h, 0.075, BULWAR_RAIL, false)
+
+
+## The service landing and ramp run lengthwise beside the cycle path. The foot takes its level
+## from its own patch of ground while the top meets the plinth.
+func _bulwar_paw_ramp(house: Vector2, hv: float, base: float, end: float) -> void:
+	var mid := (house.x + house.y) * 0.5
+	var pitch := minf(7.4, (house.y - house.x) * 0.5 - 2.4)
+	var u0 := mid - end * 1.55
+	var u1 := u0 - end * pitch
+	var v0 := -hv - 1.46
+	var v1 := -hv - 0.065
+	var landing := _rect(mid, -hv - 0.70, 1.55, 0.76)
+	var y0 := base + 0.065
+	_prism(landing, _ground_under(landing) - 0.12, y0, BULWAR_PLINTH, BULWAR_PLINTH.lightened(0.13), M_STONE, M_STONE)
+	var ring := _rect((u0 + u1) * 0.5, (v0 + v1) * 0.5, absf(u1 - u0) * 0.5, (v1 - v0) * 0.5)
+	var g := _ground_under(ring) - 0.10
+	var toe := _rect(u1, (v0 + v1) * 0.5, 0.16, (v1 - v0) * 0.5)
+	var y1 := minf(y0, _ground_under(toe) + 0.085)
+	var a := _bulwar_point(u0, v0, y0)
+	var b := _bulwar_point(u1, v0, y1)
+	var c := _bulwar_point(u1, v1, y1)
+	var d := _bulwar_point(u0, v1, y0)
+	var n := (b - a).cross(d - a).normalized()
+	_quad(a, b, c, d, n if n.y > 0.0 else -n, BULWAR_PLINTH.lightened(0.15))
+	_bulwar_ramp_edge(a, b, g, -_b)
+	_bulwar_ramp_edge(c, d, g, _b)
+	_bulwar_ramp_edge(b, c, g, -_a * end)
+	_bulwar_paw_rail(_w(u0, v0 + 0.075), _w(u1, v0 + 0.075), y0, y1)
+	# The ramp and its landing are one low block to a car.
+	_collide_low(_rect((mid + end * 1.55 + u1) * 0.5, (v0 + v1) * 0.5, absf(mid + end * 1.55 - u1) * 0.5, (v1 - v0) * 0.5), BULWAR_PLINTH_H)
+	_bulwar_paw_rail(_w(mid - 1.55, v0 + 0.075), _w(mid + 1.55, v0 + 0.075), y0, y0)
+
+
+func _bulwar_ramp_edge(a: Vector3, b: Vector3, g: float, out: Vector2) -> void:
+	_quad(Vector3(a.x, g, a.z), Vector3(b.x, g, b.z), b, a, Vector3(out.x, 0.0, out.y), BULWAR_PLINTH)
+
+
+## Rust trestles carry the pleated cream fabric. Two planes per bay make the fold visible
+## from overhead and from below; the fabric lies over the cross beams, so that from the game's view it reads
+## as one pale roof and the beams do not flicker through it.
+func _bulwar_paw_pergola(span: Vector2, hv: float, base: float, top: float, wood: Color, bays: int) -> void:
+	var length := span.y - span.x
+	var mid := (span.x + span.y) * 0.5
+	var y := top - 0.43
+	var half_v := hv - 0.60
+	var edge := wood.darkened(0.26)
+	_bulwar_boards(mid, 0.0, length * 0.5 - 0.16, hv - 0.55, base, base + 0.065, BULWAR_TIMBER)
+	for side: float in [-1.0, 1.0]:
+		var v := side * half_v
+		_beam(_bulwar_point(span.x + 0.12, v, y), _bulwar_point(span.y - 0.16, v, y), 0.20, edge, false)
+		for t in 2:
+			var centre := lerpf(span.x, span.y, 0.18 + 0.64 * t)
+			for leg: float in [-1.0, 1.0]:
+				_beam(_bulwar_point(centre + leg * 0.88, v + side * 0.23, base),
+						_bulwar_point(centre + leg * 0.14, v, y), 0.20, wood, false)
+		var rail_v := side * (hv - 0.12)
+		_bulwar_paw_rail(_w(span.x + 0.70, rail_v), _w(span.y - 0.70, rail_v), base, base)
+	for j in bays + 1:
+		var u := lerpf(span.x + 0.18, span.y - 0.22, float(j) / bays)
+		_beam(_bulwar_point(u, -half_v + 0.09, y + 0.14), _bulwar_point(u, half_v - 0.09, y + 0.14),
+				0.14, edge, false)
+		if j == bays:
+			continue
+		var next := lerpf(span.x + 0.18, span.y - 0.22, float(j + 1) / bays)
+		var fold := (u + next) * 0.5
+		_bulwar_cloth(u + 0.065, fold, half_v, y + 0.36, y + 0.29, BULWAR_CREAM)
+		_bulwar_cloth(fold, next - 0.065, half_v, y + 0.29, y + 0.36, BULWAR_CREAM.darkened(0.105))
+
+
+func _bulwar_cloth(u0: float, u1: float, hv: float, y0: float, y1: float, col: Color) -> void:
+	var a := _bulwar_point(u0, -hv, y0)
+	var b := _bulwar_point(u1, -hv, y1)
+	var c := _bulwar_point(u1, hv, y1)
+	var d := _bulwar_point(u0, hv, y0)
+	var n := (b - a).cross(d - a).normalized()
+	if n.y < 0.0:
+		n = -n
+	var down := Vector3.DOWN * 0.065
+	_quad(a, b, c, d, n, col)
+	_quad(a + down, b + down, c + down, d + down, -n, col.darkened(0.16))
+
+
+## Each river terrace has its own timber platform, summer tables, planters and a serving counter.
+func _bulwar_paw_patio(hu: float, hv: float, depth: float, canvas: Color, index: int, end: float) -> void:
+	var half := minf(hu - 1.4, hu * (0.55 + 0.10 * float(index % 3)))
+	var u := (hu - half - 1.1) * end * 0.55
+	var v := hv + 0.15 + depth * 0.5
+	var deck := _bulwar_patio_deck(u, v, half, depth * 0.5)
+	var tables := mini(4, maxi(2, roundi(2.0 * half / 4.8)))
+	for k in tables:
+		var at := u + end * lerpf(-half + 1.7, half - 1.6, float(k) / (tables - 1))
+		if k == tables - 1:
+			_barge_bar(at, v - 0.12, 0.95, 0.38, deck, BULWAR_TIMBER)
+			_collide_low(_rect(at, v - 0.12, 0.95, 0.38), 1.2)
+		else:
+			_barge_umbrella(at, v + 0.08 * (k % 2), deck, 1.7, canvas)
+	for side: float in [-1.0, 1.0]:
+		_bulwar_planter(u + side * (half - 0.63), v + depth * 0.32, deck, 0.52)
+		_collide_low(_rect(u + side * (half - 0.63), v + depth * 0.32, 0.52, 0.28), 0.75)
+	var run := minf(half - 0.45, 5.0)
+	var wire_v := v - depth * 0.5 + 0.29
+	var head := deck + 2.55
+	for side: float in [-1.0, 1.0]:
+		_beam(_bulwar_point(u + side * run, wire_v, deck), _bulwar_point(u + side * run, wire_v, head),
+				0.10, BULWAR_RAIL, false)
+	var prev := _bulwar_point(u - run, wire_v, head)
+	for k in range(1, 7):
+		var t := float(k) / 6.0
+		var at := _bulwar_point(u + lerpf(-run, run, t), wire_v, head - 1.0 * t * (1.0 - t))
+		_beam(prev, at, 0.06, BULWAR_RAIL.darkened(0.26), false)
+		if k < 6:
+			_lbox(u + lerpf(-run, run, t), wire_v, 0.056, 0.056, at.y - 0.11, at.y, Color("#ffd18a"), M_LAMP)
+		prev = at
+
+
+## Deck boards and the edge share the top level. Sink the skirt to the lowest sample and
+## keep the deck clear of the highest one where the terrain grid slopes across its footprint.
+func _bulwar_patio_deck(u: float, v: float, hu: float, hv: float) -> float:
+	var ring := _rect(u, v, hu, hv)
+	var samples := ring.duplicate()
+	var steps := ceili(2.0 * hu / 2.0)
+	for k in range(steps + 1):
+		var at := lerpf(u - hu, u + hu, float(k) / steps)
+		for across: float in [-hv, 0.0, hv]:
+			samples.append(_w(at, v + across))
+	var g := _ground_under(samples)
+	var high := g
+	for p in samples:
+		high = maxf(high, map.terrain_height(p.x, p.y))
+	var y := high + 0.24
+	_bulwar_boards(u, v, hu, hv, g - 0.12, y, BULWAR_TIMBER.lightened(0.09))
+	return y
+
+
+func _bulwar_planter(u: float, v: float, y: float, hu: float) -> void:
+	_lbox(u, v, hu, 0.28, y, y + 0.35, BULWAR_ROOF)
+	_lbox(u, v, hu - 0.08, 0.20, y + 0.28, y + 0.53, Color("#65734a"), M_STONE, Color("#7e8a5a"))
 
 
 ## A neon word standing on a box's top edge (half sizes hu, hv in the current frame), on the
@@ -3585,77 +4039,130 @@ func _bulwar_sign(word: String, hu: float, hv: float, y: float, tube: Color) -> 
 	signs.append([word, Vector3(at.x, y + 0.02, at.y), Vector3(out.x, 0.0, out.y), k, tube])
 
 
+## Open modular bars face their own timber decks. Reskin the older containers in their existing
+## parade of colours, with the rest picking up the black panel modules in sheets 08–09.
 func _build_bulwar_bars(site: Dictionary) -> void:
-	var i := 0
 	var signed := {}
-	for e: Array in site["items"]:
+	for i: int in site["items"].size():
+		var e: Array = site["items"][i]
 		var grp: int = e[0]
 		var f: Array = e[1]
 		var g := _bulwar_set(f)
 		_walls.clear()
 		_caps.clear()
+		_mode = M_STONE
 		var hu: float = f[3]
 		var hv: float = f[4]
-		var col: Color = BULWAR_BOXES[i % BULWAR_BOXES.size()] if grp < 3 else TN_KIOSK_COLS[(grp - 3) % TN_KIOSK_COLS.size()]
-		i += 1
+		## The mapped near-square kiosks have their longer edge across the promenade;
+		## their service faces and decks still line up along the river.
+		if grp == 1 and absf(_a.dot(BULWAR_RIVER)) > _b.dot(BULWAR_RIVER):
+			var along := _b
+			var river := _a * signf(_a.dot(BULWAR_RIVER))
+			_a = along if along.cross(river) > 0.0 else -along
+			_b = river
+			hu = f[4]
+			hv = f[3]
+		var front: float = BULWAR_BAR_FRONT[grp]
+		var old := grp == 0 and i < BULWAR_BOXES.size()
+		var col: Color = BULWAR_BOXES[i] if old else BULWAR_KIOSK.lightened(0.025 * (i % 3))
+		var roof := g + (2.60 if old else 2.72) + 0.065 * (i % 2)
 		var body := _rect(0.0, 0.0, hu, hv)
-		var shipping := hv < 1.6
-		# Neighbours side by side sit 6 cm apart in height so their roofs never share a plane.
-		var top := g + (2.6 if shipping else 2.8) + 0.06 * (i % 2)
-		if shipping:
-			# A shipping container: corrugated sides (ribs every 0.45 m), a darker top rail.
-			_prism(body, g, top, col, col.darkened(0.15), M_STONE, M_STONE)
-			_mullions(body, g + 0.12, top - 0.12, 0.45, 0.04, col.darkened(0.2))
-		else:
-			# A timber kiosk under a flat roof on a small overhang.
-			_prism(body, g, top, BULWAR_TIMBER.darkened(0.1), Color(0, 0, 0, 0), M_STONE)
-			_prism(_rect(0.0, 0.0, hu + 0.3, hv + 0.3), top, top + 0.2, col, col.darkened(0.1), M_STONE, M_STONE)
+		var back := -front * hv
+		_bulwar_kiosk_panel(_w(-hu, back), _w(hu, back), -_b * front, g - 0.15, roof, col)
+		var glass_end := -1.0 if _a.dot(BEHIND_FACE) < 0.0 else 1.0
+		for side: float in [-1.0, 1.0]:
+			var u := side * hu
+			if side == glass_end:
+				_bulwar_kiosk_glass(u, hv, g, roof, col)
+			else:
+				_bulwar_kiosk_panel(_w(u, -hv), _w(u, hv), _a * side, g - 0.15, roof, col)
+		if old:
+			var ribs := roundi((2.0 * hu - 0.36) / 0.46)
+			var v := back - front * 0.07
+			for j in ribs:
+				var u := lerpf(-hu + 0.18, hu - 0.18, (float(j) + 0.5) / ribs)
+				_beam(_bulwar_point(u, v, g), _bulwar_point(u, v, roof), 0.08, col.darkened(0.19), false)
+		var lid := _rect(0.0, 0.0, hu + 0.12, hv + 0.12)
+		_prism(lid, roof, roof + 0.14, col.darkened(0.24), col.darkened(0.08), M_STONE, M_STONE)
+		_soffit(lid, roof, col.darkened(0.25))
+		_bulwar_kiosk_hatch(hu, hv, front, g, roof, col)
 		_collide(body)
-		# The hatch on the long face the camera sees most: lit inside, a flap propped over it, a
-		# counter under it, a stool or two; deck chairs and an umbrella out in front.
-		var s := 1.0 if _b.dot(BEHIND_FACE) >= 0.0 else -1.0
-		var long_u := hu >= hv
-		var hw := (hu if long_u else hv) * 0.6
-		var depth := hv if long_u else hu
-		var fn := (_b if long_u else _a) * s
-		var side := (_a if long_u else _b)
-		var c := _o + fn * (depth + 0.08)
-		var h0 := c - side * hw
-		var h1 := c + side * hw
-		var nrm := Vector3(fn.x, 0.0, fn.y)
-		_mode = M_LAMP
-		_quad(Vector3(h0.x, g + 1.05, h0.y), Vector3(h1.x, g + 1.05, h1.y), Vector3(h1.x, g + 2.0, h1.y), Vector3(h0.x, g + 2.0, h0.y),
-				nrm, Color(1.0, 0.82, 0.55))
-		_mode = M_STONE
-		var f0 := h0 + fn * 0.9
-		var f1 := h1 + fn * 0.9
-		_two_sided(Vector3(h0.x, g + 2.1, h0.y), Vector3(h1.x, g + 2.1, h1.y), Vector3(f1.x, g + 2.45, f1.y), Vector3(f0.x, g + 2.45, f0.y),
-				col.lightened(0.1))
-		var cc := _o + fn * (depth + 0.18)
-		_prism(PackedVector2Array([cc - side * hw - fn * 0.15, cc + side * hw - fn * 0.15, cc + side * hw + fn * 0.15, cc - side * hw + fn * 0.15]),
-				g, g + 1.0, col.darkened(0.3), BULWAR_TIMBER.lightened(0.1), M_STONE, M_STONE)
-		# Out on the promenade's side (BULWAR_BAR_FRONT: the river's side or the park's, away
-		# from the roads), at every other box: one umbrella and two deck chairs facing the box
-		# (side by side boxes would share the spot).
-		var sign_now := not signed.has(grp)
-		if i % 2 == 0 and not sign_now:
-			continue
-		var ps: float = BULWAR_BAR_FRONT[grp]
-		var fr := f[0] as Vector2 + _b * ps * (hv + 2.8)
-		var keep_a := _a
-		var keep_b := _b
-		_o = fr
-		_b = keep_b * ps
-		_a = Vector2(-_b.y, _b.x)
-		_barge_umbrella(-1.2, 0.0, g, 1.1, BULWAR_CANVAS[i % BULWAR_CANVAS.size()])
-		_bulwar_lezak(0.5, 0.2, g, BULWAR_CANVAS[(i + 1) % BULWAR_CANVAS.size()], -1.0)
-		_bulwar_lezak(1.3, 0.2, g, BULWAR_CANVAS[(i + 2) % BULWAR_CANVAS.size()], -1.0)
-		_o = f[0]
-		_a = keep_a
-		_b = keep_b
-		if sign_now:
+		var depth := 2.55
+		var deck_hu := maxf(1.18, hu - 0.10)
+		var v := front * (hv + 0.48 + depth * 0.5)
+		var deck := _bulwar_patio_deck(0.0, v, deck_hu, depth * 0.5)
+		var terrace := _rect(0.0, v, deck_hu, depth * 0.5)
+		_collide_span(terrace, _ground_under(terrace) - 1.0, deck + 0.7)
+		var umbrellas := 2 if hu > 3.5 else 1
+		for k in umbrellas:
+			var u := 0.0 if umbrellas == 1 else deck_hu * 0.53 * (2.0 * k - 1.0)
+			_barge_umbrella(u, v + front * 0.10, deck, 1.04, Color("#f2efe7"))
+		if not signed.has(grp):
 			signed[grp] = true
-			_bulwar_sign(BULWAR_BAR_WORDS[grp], hu, hv, top + (0.0 if shipping else 0.2), Neon.colour_for(BULWAR_BAR_WORDS[grp], float(grp) / 3.0))
+			var word: String = BULWAR_BAR_WORDS[grp]
+			_bulwar_sign(word, hu, hv, roof + 0.14, Neon.colour_for(word, float(grp) / 3.0))
+
+
+## Wide horizontal cladding courses share edges with the near-black panel joints.
+func _bulwar_kiosk_panel(a: Vector2, b: Vector2, out: Vector2, low: float, high: float, col: Color) -> void:
+	var count := maxi(1, roundi((high - low) / 0.62))
+	for k in count:
+		var y0 := lerpf(low, high, float(k) / count)
+		var y1 := lerpf(low, high, float(k + 1) / count)
+		_wall(a, b, y0, y1 - 0.065, out, col.lightened(0.012 * (k % 2)))
+		_wall(a, b, y1 - 0.065, y1, out, col.darkened(0.47))
+
+
+## A framed window wraps one end of the kiosk, with the same warm night glass as the pavilions.
+func _bulwar_kiosk_glass(u: float, hv: float, g: float, roof: float, col: Color) -> void:
+	var sill := g + 0.34
+	var head := roof - 0.22
+	var post := 0.18
+	var out := _a * signf(u)
+	_wall(_w(u, -hv), _w(u, hv), g - 0.15, sill, out, col)
+	_wall(_w(u, -hv), _w(u, hv), head, roof, out, col)
+	for s: float in [-1.0, 1.0]:
+		_wall(_w(u, s * hv), _w(u, s * (hv - post)), sill, head, out, col)
+	_mode = M_PAVILION + 0.75
+	_wall(_w(u, -hv + post), _w(u, hv - post), sill, head, out, BULWAR_GLASS)
+	_mode = M_STONE
+	_lbox(u + signf(u) * 0.041, 0.0, 0.041, 0.045, sill, head, col.darkened(0.25))
+
+
+## The hatch is cut into the serving face. Dark returns lead back to warm shelves under a propped flap.
+func _bulwar_kiosk_hatch(hu: float, hv: float, front: float, g: float, roof: float, col: Color) -> void:
+	var v := hv * front
+	var inset := v - front * 0.38
+	var width := hu * 0.68
+	var sill := g + 1.04
+	var head := g + 2.09
+	var out := _b * front
+	_bulwar_kiosk_panel(_w(-hu, v), _w(-width, v), out, g - 0.15, roof, col)
+	_bulwar_kiosk_panel(_w(width, v), _w(hu, v), out, g - 0.15, roof, col)
+	_wall(_w(-width, v), _w(width, v), g - 0.15, sill, out, col)
+	_wall(_w(-width, v), _w(width, v), head, roof, out, col)
+	for s: float in [-1.0, 1.0]:
+		_wall(_w(s * width, v), _w(s * width, inset), sill, head, -_a * s, col.darkened(0.22))
+	_mode = M_PAVILION + 0.75
+	_wall(_w(-width, inset), _w(width, inset), sill, head, out, Color("#635348"))
+	_mode = M_STONE
+	_lbox(0.0, v + front * 0.04, width + 0.06, 0.33, sill - 0.08, sill, col, M_STONE, BULWAR_TIMBER.lightened(0.14))
+	_lbox(0.0, inset + front * 0.07, width - 0.10, 0.10, sill + 0.44, sill + 0.52, col.darkened(0.15))
+	_lbox(0.0, inset + front * 0.11, width - 0.14, 0.06, head - 0.17, head - 0.095, Color("#ffcf89"), M_LAMP)
+	var lip := v + front * 0.77
+	var a := _bulwar_point(-width, v, head + 0.13)
+	var b := _bulwar_point(width, v, head + 0.13)
+	var c := _bulwar_point(width, lip, head + 0.34)
+	var d := _bulwar_point(-width, lip, head + 0.34)
+	var n := (b - a).cross(d - a).normalized()
+	if n.y < 0.0:
+		n = -n
+	var down := Vector3.DOWN * 0.075
+	_quad(a, b, c, d, n, col)
+	_quad(a + down, b + down, c + down, d + down, -n, col.darkened(0.18))
+	for s: float in [-1.0, 1.0]:
+		_beam(_bulwar_point(s * width, v, head - 0.23),
+				_bulwar_point(s * width, lip - front * 0.08, head + 0.24), 0.065, BULWAR_RAIL, false)
 
 
 ## The deck strips: a low timber platform on the boulevard's edge, leżaki in a row facing the
@@ -3679,6 +4186,9 @@ func _build_bulwar_decks(site: Dictionary) -> void:
 		for c in n:
 			var u := -BULWAR_DECK_HU + 1.2 + c * 1.5
 			_bulwar_lezak(u, 0.05, y, BULWAR_CANVAS[(k + c) % BULWAR_CANVAS.size()])
+		# The row stops a car: a drawn chair is not driven through.
+		var row := 0.75 * (n - 1)
+		_collide_low(_rect(-BULWAR_DECK_HU + 1.2 + row, 0.05, row + 0.4, 0.7), BULWAR_DECK_H + 0.9)
 		if k % 2 == 0:
 			_barge_umbrella(BULWAR_DECK_HU - 1.6, 0.0, y, 1.2, BULWAR_CANVAS[(k + 3) % BULWAR_CANVAS.size()])
 		k += 1
@@ -3697,7 +4207,7 @@ const BULWARY_POOL := Vector2(-124.0, -1365.0)
 const BULWARY_AXIS := Vector2(0.665, 0.747)  # along the boulevard there
 const BULWARY_POOL_HALF := Vector2(4.2, 2.6)
 const BULWARY_STONE := Color("#8d8f8c")
-const BULWARY_WATER := Color("#2fb3dd")
+const BULWARY_WATER := Color("#87979c")  # a film of water on grey slabs (panoramas of June 2026; toy blue until 2026-12-26)
 const BULWARY_JET := Color("#e3f6fa")
 const BULWARY_PAVING := Color("#cfc7b2")
 const BULWARY_FISH := [Color("#a97a45"), Color("#8fa2ab"), Color("#6f9a8a")]
@@ -3751,6 +4261,7 @@ func _build_bulwary_pool(_site: Dictionary) -> void:
 ## (0 is local +u), the arc rising over its first half and falling.
 func _bulwary_fish(u: float, v: float, flen: float, yaw: float, col: Color, g: float) -> void:
 	_lbox(u, v, 0.45, 0.45, g - 0.2, g + 0.55, BULWARY_STONE, M_STONE, BULWARY_STONE.lightened(0.1))
+	_collide_low(_rect(u, v, 0.45, 0.45), 1.2)
 	var dir := _a * cos(yaw) + _b * sin(yaw)
 	var pt := func(t: float) -> Vector3:
 		var w := _w(u, v) + dir * (t - 0.5) * flen
@@ -3888,7 +4399,7 @@ func _schodki_band(sk: Dictionary, cuts: Array[PackedVector2Array]) -> void:
 		for poly in _schodki_meet(_schodki_strip(f, s0, s1), ring):
 			for piece in _schodki_minus(poly, cuts):
 				_schodki_row(piece, f, top, s1)
-				if k in [2, 3, 5, 6] and count % 3 == 0:
+				if k in [2, 3, 5, 6] and count % 3 == 0 and str(sk.get("site", "")) != "bulwar_syrenka":
 					_schodki_boards(piece, f, top, s1, count)
 				count += 1
 	# The walking stairs: small steps over the same depth, a shade darker.
@@ -3901,7 +4412,7 @@ func _schodki_band(sk: Dictionary, cuts: Array[PackedVector2Array]) -> void:
 				var y0 := lerpf(ha, hb, float(j) / m)
 				var y1 := lerpf(ha, hb, float(j + 1) / m)
 				for tp in _schodki_meet(_schodki_strip(f, s0, s1), cp):
-					_cap_piece(tp, y0, SCHODKI_CUT)
+					_cap_piece(tp, y0, SCHODKI_CUT, LAMPLIT)
 				var line := PackedVector2Array([a + d * s1 + side * float(f["lo"]), a + d * s1 + side * float(f["hi"])])
 				for h: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(line, cp):
 					if h.size() >= 2:
@@ -3918,9 +4429,9 @@ func _schodki_row(piece: PackedVector2Array, f: Dictionary, top: float, s_front:
 	var g := minf(_ground_under(piece), map.terrain_height(c.x, c.y))
 	_schodki_slab(piece, minf(top - 0.5, g - 0.05), top, SCHODKI_RISER, Color(0, 0, 0, 0))
 	for q in _schodki_meet(piece, _schodki_strip(f, s_front - 0.14, s_front + 2.0)):
-		_cap_piece(q, top, SCHODKI_NOSE)
+		_cap_piece(q, top, SCHODKI_NOSE, LAMPLIT)
 	for q in _schodki_meet(piece, _schodki_strip(f, s_front - 40.0, s_front - 0.14)):
-		_cap_piece(q, top, SCHODKI_SEAT)
+		_cap_piece(q, top, SCHODKI_SEAT, LAMPLIT)
 
 
 ## A timber seat board, 0.45 m deep and 0.06 m thick, along 6-8 m of the tread's front.
@@ -3997,7 +4508,6 @@ const BBC_BASE := Color("#b9b5ab")
 const BBC_TIMBER_DARK := Color("#5a4535")
 const BBC_LEAF := Color("#4f8a46")
 const BBC_BARREL := Color("#7a583a")
-const BBC_SAIL := Color("#f8f6ee")
 const BBC_CHAIR := Color("#f1efe8")
 
 ## Pawilon Tańca i Innych Sztuk Performatywnych (Wybrzeże Kościuszkowskie 22): OSM's `Pawilon
@@ -4007,15 +4517,13 @@ const TN_BODY := Color("#f2f1ec")
 const TN_UNITS := [[-8.0, -2.0, 3.0, 1.6, 1.3], [4.0, 2.5, 2.2, 1.5, 1.8], [15.0, -3.0, 1.4, 1.1, 2.4],
 		[-20.0, 3.0, 1.6, 1.0, 1.1], [22.0, 2.0, 1.2, 1.2, 1.6]]
 ## The extra kiosks of the row before the pavilion, from the last mapped one (group 2 of
-## BULWAR_BAR_BOXES) on, along the boulevard: their words, and their dark paint.
+## BULWAR_BAR_BOXES) on, along the boulevard.
 const TN_KIOSK_FROM := Vector2(236.0, -1033.0)
 const TN_KIOSK_DIR := Vector2(0.783, 0.622)
 const TN_KIOSK_STEP := 9.0
 const TN_KIOSK_HU := 4.0
 const TN_KIOSK_HV := 1.3
 const TN_KIOSK_WORDS := ["GOFRY", "LODY", "PIWO", "ZAPIEKANKI", "KAWA"]
-## Black boxes and timber-clad ones with closed shutters, alternating (F's photo of the row).
-const TN_KIOSK_COLS := [Color("#1d1f22"), Color("#8b6140"), Color("#25282c"), Color("#7f5736"), Color("#1b1d20")]
 
 var _bbc_ring := PackedVector2Array()
 
@@ -4467,15 +4975,6 @@ func _bbc_dark_quad(u0: float, u1: float, y0: float, y1: float, v: float, side: 
 	var p1 := _w(u1, v)
 	_quad(Vector3(p0.x, y0, p0.y), Vector3(p1.x, y0, p1.y), Vector3(p1.x, y1, p1.y), Vector3(p0.x, y1, p0.y),
 			Vector3(_b.x, 0.0, _b.y) * side, col)
-
-
-## A glazed door on the river face: a dark frame and a pane of glass in it.
-func _bbc_door(u: float, hv: float, side: float, g: float) -> void:
-	_lbox(u, hv + 0.03, 1.0, 0.03, g, g + 2.8, PAL_IRON)
-	_mode = M_PAVILION
-	_bbc_dark_quad(u - 0.8, u + 0.8, g + 0.1, g + 2.65, hv + 0.10, side, PAL_GLASS_NAVY)
-	_mode = M_STONE
-	_lbox(u, hv + 0.12, 0.04, 0.02, g + 0.1, g + 2.65, PAL_IRON)
 
 
 ## A white metal chair: a seat block and a thin back on the side away from the table.
@@ -5465,7 +5964,7 @@ func _pw_landing(sk: Dictionary) -> void:
 			var strip := PackedVector2Array([PW_O + across * s0 - dir * 400.0, PW_O + across * s0 + dir * 400.0,
 					PW_O + across * s1 + dir * 400.0, PW_O + across * s1 - dir * 400.0])
 			for piece in _schodki_meet(strip, ring):
-				_cap_piece(piece, top, PW_PAVE[int(bd[2])])
+				_cap_piece(piece, top, PW_PAVE[int(bd[2])], LAMPLIT)
 		p += PW_BAND_PERIOD
 	# The drop to the plaza: the ring's edge whose outside is the plaza's floor, well under the landing.
 	for i in ring.size():
@@ -5706,6 +6205,505 @@ func _pw_dress(floor_y: float) -> void:
 				q - PW_U * 0.3 + PW_V * 0.07])
 		_cap_piece(dot, y, PW_LED)
 	_mode = M_STONE
+
+
+# --- The boulevard from Most Świętokrzyski to the railway bridge (F, 2026-12-23) -------------------
+
+## Spec docs/landmarks/specs/bulwar_syrenka.md, truth map docs/areas/bulwar_syrenka.md (GUGiK's current orthophoto
+## and 1 m terrain, Mapillary panoramas of 2025-12 and 2026-08, all in refs/bulwar_syrenka: the 3D Tiles there
+## are older than the 2019 rebuild). The ground is map_builder.gd's SUNKEN `bs_*`, the paving, lawns and the
+## river's edge tools/bulwar_syrenka_ground.py's. This site draws what stands on them, in the city's one surface:
+## the seat rows, the river wall with its railing, the terrace by the water station with its stair and ramp, the
+## plaza's masts, bench and light slits, the skate spot with the neon under the bridge, and two moored barges.
+## The four bar cabins on the lawn are their own site (`bulwar_syrenka_bary`), on OSM's outlines.
+const BS_BOX := [Vector2(536.9, -767.0), Vector2(640.0, -640.0), Vector2(716.0, -536.0), Vector2(780.6, -446.0), Vector2(790.6, -451.6),
+	Vector2(516.0, -731.0), Vector2(706.0, -608.0)]
+## The two banks' frames: W along the river wall from under the bridge, S along the long steps' top; the second
+## axis of each points into the river.
+const BS_W_O := Vector2(536.45, -767.64)
+const BS_W_U := Vector2(0.6564, 0.7545)
+const BS_W_N := Vector2(0.7545, -0.6564)
+const BS_S_O := Vector2(656.0, -616.5)
+const BS_S_U := Vector2(0.5899, 0.8075)
+const BS_S_N := Vector2(0.8075, -0.5899)
+const BS_LIFT := 0.16                     # floors over the ground layers and the footways (as PW_PAVE_LIFT)
+const BS_LOW := -20.3                     # the walkway and the terrace (SUNKEN `bs_w_walk`, `bs_m_terrace`)
+const BS_TOP := -16.86                    # the walls' coping, a kerb over the plaza
+const BS_WALL := Color("#cdc9bf")
+const BS_FLOOR := Color("#bdbab2")
+const BS_RAIL := Color("#7b8086")
+const BS_SLIT := Color("#ffe6b8")
+const BS_BENCH := Color("#4b4d52")
+## The walls, each point [x, z, the coping's height]: the river wall down to the terrace stair, the terrace's back
+## wall with the ramp's inner side, the ramp's outer wall up to the plaza and round to the long steps' top.
+const BS_WALLS := [
+	[[536.45, -767.64, BS_TOP], [602.0, -692.3, BS_TOP], [606.27, -687.4, -19.3]],
+	[[599.9, -690.5, BS_TOP], [606.1, -683.0, BS_TOP], [609.0, -679.4, BS_TOP], [610.9, -680.9, BS_TOP], [614.4, -676.6, BS_TOP],
+		[618.5, -671.6, BS_TOP], [616.6, -670.1, BS_TOP], [641.5, -639.6, BS_TOP]],
+	[[618.9, -670.7, -19.6], [642.9, -640.8, BS_TOP], [646.2, -636.4, BS_TOP], [643.4, -633.7, BS_TOP]],
+]
+## The plaza's rust-steel masts [x, z, height], a flood lamp on each; hammock beams run between their feet.
+const BS_MASTS := [[567.6, -708.2, 10.5], [572.9, -710.6, 12.0], [583.4, -703.2, 11.0], [579.6, -694.4, 12.0]]
+const BS_MAST := Color("#7a4a31")
+const BS_NEON := [Color("#20e0a0"), Color("#e03cd8"), Color("#3a6cff"), Color("#20c8e8")]
+const BS_MURAL := [Color("#e8e4da"), Color("#4f8f8a"), Color("#d9783c"), Color("#5a5f86"), Color("#c94f58"), Color("#e2c14e")]
+## The bar cabins: a point in each OSM outline, the wall colour.
+const BS_BARS := [[Vector2(678.3, -567.3), Color("#b8462f")], [Vector2(686.2, -550.8), Color("#c9682f")],
+	[Vector2(704.0, -540.4), Color("#a83f2c")], [Vector2(704.2, -531.8), Color("#8f3a2d")]]
+## Their timber decks, and the string lights' posts round each (a line of bulbs from post to post).
+const BS_DECKS := [
+	[Vector2(669.8, -569.2), Vector2(679.5, -577.6), Vector2(688.0, -566.0), Vector2(683.4, -563.0), Vector2(685.2, -558.4),
+		Vector2(679.6, -554.4), Vector2(671.8, -563.6)],
+	[Vector2(680.8, -553.6), Vector2(686.6, -557.2), Vector2(694.6, -552.2), Vector2(692.4, -546.2), Vector2(697.6, -543.6),
+		Vector2(709.4, -547.0), Vector2(709.8, -530.6), Vector2(703.2, -526.6), Vector2(694.0, -537.4)]]
+const BS_TIMBER := Color("#a98763")
+const BS_BULB := Color("#ffd58a")
+const BS_PARASOLS := [Color("#f1efe8"), Color("#e2b93c"), Color("#3f9a86"), Color("#c8503c")]
+
+
+static func _bs_w(s: float, o: float) -> Vector2:
+	return BS_W_O + BS_W_U * s + BS_W_N * o
+
+
+static func _bs_s(s: float, o: float) -> Vector2:
+	return BS_S_O + BS_S_U * s + BS_S_N * o
+
+
+func _find_bulwar_syrenka() -> void:
+	if map._sunk.is_empty():
+		return
+	var zone: Array = []
+	for a: Vector2 in BS_BOX:
+		zone.append(PackedVector2Array([a, a + Vector2(0.2, 0), a + Vector2(0.2, 0.2), a + Vector2(0, 0.2)]))
+	_add_site("bulwar_syrenka", zone)
+	var bars: Array = []
+	for b: Array in BS_BARS:
+		var ring := _outline_at(b[0])
+		if ring.size() >= 3:
+			bars.append(ring)
+	if bars.size() == BS_BARS.size():
+		_add_site("bulwar_syrenka_bary", bars)
+
+
+func _build_bulwar_syrenka(_site: Dictionary) -> void:
+	var own: Dictionary = {}
+	for sk: Dictionary in map._sunk:
+		if str(sk.get("site", "")) == "bulwar_syrenka":
+			own[str(sk["key"])] = sk
+	if not own.has("bs_s_rows"):
+		return
+	_no_roof = true
+	_mode = M_STONE
+	var cuts := schodki_cuts()
+	var rows: Array[PackedVector2Array] = []
+	for key: String in ["bs_w_rows", "bs_m_rows", "bs_s_rows"]:
+		_schodki_band(own[key], cuts)
+		rows.append((own[key] as Dictionary)["ring"])
+	for key: String in ["bs_w_rows", "bs_m_rows", "bs_s_rows"]:
+		_pw_cheeks(own[key], rows)
+	# The walkway and the terrace, their quay face down into the river.
+	for key: String in ["bs_w_walk", "bs_m_terrace"]:
+		for piece in _schodki_minus((own[key] as Dictionary)["ring"], [rows[1]] as Array[PackedVector2Array]):
+			_schodki_slab(piece, -23.3 if key == "bs_m_terrace" else BS_LOW - 0.3, BS_LOW + BS_LIFT, BS_WALL, BS_FLOOR)
+	_pw_stair(own["bs_m_stair"])
+	_bs_ramp(own["bs_m_ramp"])
+	for w in BS_WALLS.size():
+		_bs_wall(BS_WALLS[w], 0.023 * w)
+	# Steps and a foot ramp, too narrow for a car, which could get down them and not back up (play test, 2026-12-23).
+	_bs_bollards(Vector2(599.3, -691.0), Vector2(601.6, -692.9))
+	_bs_bollards(Vector2(641.0, -639.0), Vector2(643.0, -633.6))
+	# The long steps' two ends are raised cheeks, and the terrace stands over the green bank: a car stops at both.
+	for e: Array in [[Vector2(643.44, -633.7), Vector2(652.88, -640.6), -1.0], [Vector2(782.0, -444.0), Vector2(791.45, -450.9), 1.0]]:
+		for off: float in [0.0, PW_CHEEK_OUT]:
+			_bs_face(e[0] + BS_S_U * off * float(e[2]), e[1] + BS_S_U * off * float(e[2]), BS_LOW - 1.0, -16.3, BS_LOW + 0.8)
+	_bs_face(Vector2(638.6, -654.2), Vector2(652.88, -640.6), -24.0, BS_LOW, BS_LOW)
+	_bs_face(Vector2(638.6, -654.2), Vector2(641.5, -656.6), -24.0, BS_LOW, BS_LOW)
+	# The rows' bridge end, over the lower quay there.
+	_bs_face(Vector2(537.67, -768.7), Vector2(544.7, -770.9), -24.0, BS_LOW, -21.5)
+	_bs_face(Vector2(537.67, -768.7) - BS_W_U * PW_CHEEK_OUT, Vector2(544.7, -770.9) - BS_W_U * PW_CHEEK_OUT, -24.0, BS_LOW + 0.1, -21.4)
+	# Nor up the steps' foot from the bank below them (down is open: the last row's lip is lower than the car's floor).
+	_bs_face(Vector2(652.88, -640.6), Vector2(791.45, -450.9), -24.0, BS_LOW + 0.2, BS_LOW + 0.2)
+	_bs_plaza()
+	_bs_stones()
+	_bs_underpass()
+	_bs_boats()
+	_mode = M_STONE
+	_no_roof = false
+
+
+## The ramp's floor: from the terrace up to the plaza, over the sunken ring's slope.
+func _bs_ramp(sk: Dictionary) -> void:
+	var ring: PackedVector2Array = sk["ring"]
+	var n := 8
+	for k in n:
+		var q: Array[Vector3] = []
+		for e: Array in [[0, 3, k], [1, 2, k], [1, 2, k + 1], [0, 3, k + 1]]:
+			var p := ring[e[0]].lerp(ring[e[1]], float(e[2]) / n)
+			# The ramp's own height: the drawn ground beside it is already the terrace's, 3 m lower.
+			q.append(Vector3(p.x, map.sunk_level(sk, p) + BS_LIFT, p.y))
+		_quad(q[0], q[1], q[2], q[3], Vector3.UP, BS_FLOOR if k % 2 == 0 else BS_FLOOR.darkened(0.05))
+
+
+## A concrete wall along `line` ([x, z, top] points) from under the lower floor up to its coping, 0.34 m thick,
+## with a dark steel railing on it; the car is stopped at the drop.
+func _bs_wall(line: Array, lift: float) -> void:
+	for i in line.size() - 1:
+		var a := Vector2(line[i][0], line[i][1])
+		var b := Vector2(line[i + 1][0], line[i + 1][1])
+		# Each piece a hair over the one before: their copings overlap at the corners.
+		var ya := float(line[i][2]) + lift + 0.035 * (i % 2)
+		var yb := float(line[i + 1][2]) + lift + 0.035 * (i % 2)
+		var d := (b - a).normalized()
+		var o := Vector2(-d.y, d.x) * 0.17
+		var y0 := BS_LOW - 0.4
+		a -= d * 0.17
+		b += d * 0.17
+		for sd: float in [-1.0, 1.0]:
+			var p := a + o * sd
+			var q := b + o * sd
+			_quad(Vector3(p.x, y0, p.y), Vector3(q.x, y0, q.y), Vector3(q.x, yb, q.y), Vector3(p.x, ya, p.y),
+					Vector3(o.x * sd, 0.0, o.y * sd).normalized(), BS_WALL)
+		_quad(Vector3(a.x + o.x, ya, a.y + o.y), Vector3(b.x + o.x, yb, b.y + o.y), Vector3(b.x - o.x, yb, b.y - o.y),
+				Vector3(a.x - o.x, ya, a.y - o.y), Vector3.UP, SCHODKI_COPING)
+		for e: Array in [[a, ya, -1.0], [b, yb, 1.0]]:
+			var c: Vector2 = e[0]
+			_quad(Vector3(c.x + o.x, y0, c.y + o.y), Vector3(c.x - o.x, y0, c.y - o.y), Vector3(c.x - o.x, e[1], c.y - o.y),
+					Vector3(c.x + o.x, e[1], c.y + o.y), Vector3(d.x, 0.0, d.y) * float(e[2]), BS_WALL)
+		var posts := maxi(1, roundi(a.distance_to(b) / 2.4))
+		for k in posts + 1:
+			var t := float(k) / posts
+			var q := a.lerp(b, t)
+			var y := lerpf(ya, yb, t)
+			_beam(Vector3(q.x, y - 0.06, q.y), Vector3(q.x, y + 0.95, q.y), 0.06, BS_RAIL, false)
+		for h: float in [0.5, 0.95]:
+			_beam(Vector3(a.x, ya + h, a.y), Vector3(b.x, yb + h, b.y), 0.06, BS_RAIL, false)
+		map._solid(&"landmark", [Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, yb + 1.0, b.y),
+				Vector3(a.x, y0, a.y), Vector3(b.x, yb + 1.0, b.y), Vector3(a.x, ya + 1.0, a.y)], _r2)
+
+
+static func _bs_xz(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z)
+
+
+## A row of steel posts from `a` to `b` that people walk through and a car can't.
+func _bs_bollards(a: Vector2, b: Vector2) -> void:
+	var n := maxi(1, ceili(a.distance_to(b) / 1.4))
+	for k in n + 1:
+		var p := a.lerp(b, float(k) / n)
+		var y: float = map.terrain_height(p.x, p.y)
+		_prism(_circle(p, 0.1, 6), y - 0.1, y + 0.9, BS_RAIL, BS_WALL)
+	_bs_stop(a, b, 0.9)
+
+
+## Car collision along the plan line `a`-`b`, `h` m over the ground.
+func _bs_stop(a: Vector2, b: Vector2, h: float) -> void:
+	var y: float = minf(map.terrain_height(a.x, a.y), map.terrain_height(b.x, b.y))
+	var a0 := Vector3(a.x, y - 0.5, a.y)
+	var b0 := Vector3(b.x, y - 0.5, b.y)
+	var up := Vector3.UP * (h + 0.5)
+	map._solid(&"landmark", [a0, b0, b0 + up, a0, b0 + up, a0 + up], _r2)
+
+
+## Car collision round a drawn thing standing on plan ring `ring`, from y0 to y1 (absolute).
+func _bs_solid(ring: PackedVector2Array, y0: float, y1: float) -> void:
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		_bs_face(a, b, y0, y1, y1)
+
+
+## One upright collision face along `a`-`b` from y0 up to ya at `a` and yb at `b`.
+func _bs_face(a: Vector2, b: Vector2, y0: float, ya: float, yb: float) -> void:
+	var a0 := Vector3(a.x, y0, a.y)
+	var b0 := Vector3(b.x, y0, b.y)
+	var a1 := Vector3(a.x, ya, a.y)
+	var b1 := Vector3(b.x, yb, b.y)
+	map._solid(&"landmark", [a0, b0, b1, a0, b1, a1], _r2)
+
+
+## The plaza's dressing: the masts with their floods and hammocks, the dark U-shaped bench, the slanted light bars
+## set in the grey slab before the Syrenka's wall.
+func _bs_plaza() -> void:
+	var feet: Array[Vector3] = []
+	for m: Array in BS_MASTS:
+		var y: float = map.terrain_height(m[0], m[1])
+		var foot := Vector3(m[0], y - 0.1, m[1])
+		var top := foot + Vector3(0.0, float(m[2]), 0.0) + Vector3(BS_W_N.x, 0.0, BS_W_N.y) * 0.7
+		feet.append(foot)
+		_beam(foot, top, 0.26, BS_MAST)
+		var arm := top + Vector3(BS_W_N.x, 0.0, BS_W_N.y) * 0.9
+		_beam(top, arm, 0.12, BS_RAIL, false)
+		_prism(_square(Vector2(arm.x, arm.z), 0.3), arm.y - 0.2, arm.y + 0.09, Color("#fff0c8") if feet.size() % 2 == 0 else Color("#b9f7c4"), BS_RAIL, M_LAMP, M_STONE)
+	# Two separate frames (masts 0-1 and 2-3), and a short arm off each of two masts another way.
+	for arm: Array in [[1, Vector2(2.6, 1.5), 3.4], [2, Vector2(-0.8, -3.2), 3.0]]:
+		var from: Vector3 = feet[arm[0]] + Vector3.UP * float(arm[2])
+		var out: Vector2 = arm[1]
+		_beam(from, from + Vector3(out.x, -0.5, out.y), 0.12, BS_MAST, false)
+	for i: int in [0, 2]:
+		var a := feet[i] + Vector3.UP * 2.3
+		var b := feet[i + 1] + Vector3.UP * 2.3
+		_beam(a, b, 0.12, BS_MAST, false)
+		_bs_stop(_bs_xz(a), _bs_xz(b), 1.4)
+		# Two hammocks a side: a sagging cloth on its ropes.
+		for t: float in [0.27, 0.68]:
+			var span := 1.7 / a.distance_to(b)
+			var p := a.lerp(b, t - span * 0.5) + Vector3.DOWN * 1.15
+			var q := a.lerp(b, t + span * 0.5) + Vector3.DOWN * 1.15
+			var m := (p + q) * 0.5 + Vector3.DOWN * 0.3
+			var cloth := Color("#e9e4d6") if t < 0.5 else Color("#d98b45")
+			_beam(p, m, 0.34, cloth, false)
+			_beam(m, q, 0.34, cloth, false)
+			_beam(p, a.lerp(b, t - span), 0.04, BS_RAIL, false)
+			_beam(q, a.lerp(b, t + span), 0.04, BS_RAIL, false)
+	var bench := [Vector2(561.0, -723.6), Vector2(566.0, -716.8), Vector2(561.8, -712.9), Vector2(558.6, -716.6)]
+	for i in 3:
+		var a: Vector2 = bench[i]
+		var b: Vector2 = bench[i + 1]
+		var d := (b - a).normalized() * 0.95
+		var o := Vector2(-d.y, d.x)
+		var g: float = map.terrain_height(a.x, a.y)
+		_prism(PackedVector2Array([a - d - o, b + d - o, b + d + o, a - d + o]), g - 0.1, g + 0.5 + i * 0.01, BS_BENCH, BS_BENCH.lightened(0.12))
+		_bs_solid(PackedVector2Array([a - d - o, b + d - o, b + d + o, a - d + o]), g - 0.5, g + 0.5)
+	_bs_stair()
+	var fwd := POWISLE_SYRENKA_FWD
+	var side := Vector2(-fwd.y, fwd.x)
+	var c := POWISLE_SYRENKA + fwd * 11.5
+	var y: float = map.terrain_height(c.x, c.y) + 0.13
+	_mode = M_LAMP
+	for k in 10:
+		var q := c + fwd * (-4.8 + 3.2 * (k % 4)) + side * (-4.9 + 3.3 * float(k / 4) + 1.1 * (k % 4))
+		var e := (fwd * 0.5 + side * 0.86) * 0.75
+		var w := Vector2(-e.y, e.x) * 0.14
+		_cap_piece(PackedVector2Array([q - e - w, q + e - w, q + e + w, q - e + w]), y + 0.03, BS_SLIT)
+	_mode = M_STONE
+
+
+## Pale stones along the green bank's foot, sizes and gaps from a fixed series.
+func _bs_stones() -> void:
+	for i in 78:
+		var t := (i + 0.5 * sin(i * 2.4)) / 78.0
+		var c := Vector2(664.6, -640.4).lerp(Vector2(796.0, -454.6), t) + BS_S_N * (0.45 * sin(i * 5.1) - 1.7)
+		var r := 0.45 + 0.3 * absf(sin(i * 1.7))
+		var g: float = map.terrain_height(c.x, c.y)
+		_bs_solid(_circle(c, r, 5), g - 0.6, g + 0.2 + 0.22 * r)
+		_prism(_circle(c, r, 5), g - 0.3, g + 0.2 + 0.22 * r, Color("#a8a294").darkened(0.12 * absf(sin(i * 3.3))), Color("#c4beb0"))
+
+
+## The wide stone stair from the upper level down to the plaza, between the bridge and OSM's narrow flight 556
+## (OSM has no line for it): treads over the grid's slope, from its foot to where the ground levels off.
+func _bs_stair() -> void:
+	var b0 := Vector2(522.5, -727.0)
+	var b1 := Vector2(535.3, -709.8)
+	var back := Vector2(-0.802, 0.597)
+	var depth := 9.6
+	var n := 18
+	var y0: float = map.terrain_height((b0.x + b1.x) * 0.5, (b0.y + b1.y) * 0.5)
+	var t0 := b0 + back * depth
+	var t1 := b1 + back * depth
+	var y1: float = maxf(map.terrain_height(t0.x, t0.y), map.terrain_height(t1.x, t1.y)) + 0.1
+	for k in n:
+		var p := b0 + back * (depth * k / n)
+		var q := b1 + back * (depth * k / n)
+		var w := back * (depth / n)
+		var top := lerpf(y0, y1, float(k + 1) / n)
+		_schodki_slab(PackedVector2Array([p, q, q + w, p + w]), y0 - 0.4, top, SCHODKI_RISER.darkened(0.08), SCHODKI_SEAT)
+	# No car on it: its treads stand over the grid's slope. Posts along the top, its own foot and sides below.
+	_bs_bollards(t0 + back * 0.5, t1 + back * 0.5)
+	_bs_face(b0, b1, y0 - 0.5, y0 + 1.0, y0 + 1.0)
+	_bs_face(b0, t0 + back * 0.5, y0 - 0.5, y0 + 1.0, y1 + 0.9)
+	_bs_face(b1, t1 + back * 0.5, y0 - 0.5, y0 + 1.0, y1 + 0.9)
+
+
+## Under the bridge: the mural wall at the skate spot's back, neon tubes along its top, concrete ledges, and the
+## pale stone blocks between it and the promenade.
+func _bs_underpass() -> void:
+	var a := Vector2(522.4, -727.4)
+	var b := Vector2(507.4, -744.6)
+	var d := (b - a).normalized()
+	var river := BS_W_N
+	var n := 11
+	var g := INF
+	for k in n + 1:
+		var q := a.lerp(b, float(k) / n)
+		g = minf(g, map.terrain_height(q.x, q.y))
+	for k in n:
+		var p := a.lerp(b, float(k) / n)
+		var q := a.lerp(b, float(k + 1) / n)
+		_schodki_slab(PackedVector2Array([p, q, q - river * 0.4, p - river * 0.4]), g - 0.3, g + 3.3, BS_MURAL[(k * 5 + 1) % BS_MURAL.size()], BS_WALL)
+		_mode = M_NIGHT_LAMP
+		_beam(Vector3(p.x + river.x * 0.12, g + 3.45, p.y + river.y * 0.12), Vector3(q.x + river.x * 0.12, g + 3.45, q.y + river.y * 0.12), 0.2,
+				BS_NEON[(k / 3) % BS_NEON.size()], false, M_NIGHT_LAMP)
+		_mode = M_STONE
+	_bs_stop(a, b, 3.3)
+	for l: Array in [[3.0, 5.0, 8.0, 0.35], [6.5, 11.0, 6.0, 0.5], [10.0, 3.5, 5.0, 0.3]]:
+		var c := a + d * float(l[1]) + river * float(l[0])
+		var h: float = map.terrain_height(c.x, c.y)
+		var ledge := PackedVector2Array([c, c + d * float(l[2]), c + d * float(l[2]) + river * 0.9, c + river * 0.9])
+		_prism(ledge, h - 0.3, h + float(l[3]), BS_WALL, BS_FLOOR)
+		_bs_solid(ledge, h - 0.5, h + float(l[3]))
+	for k in 8:
+		var c := a + d * (1.5 + 2.6 * k) + river * 13.0
+		var h: float = map.terrain_height(c.x, c.y)
+		var block := PackedVector2Array([c, c + d * 1.9, c + d * 1.9 + river * 0.8, c + river * 0.8])
+		_prism(block, h - 0.2, h + 0.5, SCHODKI_COPING, SCHODKI_COPING.lightened(0.05))
+		_bs_solid(block, h - 0.5, h + 0.5)
+
+
+## A pointed parasol or tent roof: a square of half size r at y, its peak h higher (its top only: a second,
+## down-facing sheet in the same place threw its shadow on the first).
+func _bs_tent(c: Vector2, along: Vector2, r: float, y: float, h: float, col: Color) -> void:
+	var o := Vector2(-along.y, along.x)
+	var ring := [c - along * r - o * r, c + along * r - o * r, c + along * r + o * r, c - along * r + o * r]
+	for i in 4:
+		var p: Vector2 = ring[i]
+		var q: Vector2 = ring[(i + 1) % 4]
+		var out := (p + q) * 0.5 - c
+		var n := Vector3(out.x * h / (r * r), 1.0, out.y * h / (r * r)).normalized()
+		_tri(Vector3(p.x, y, p.y), Vector3(q.x, y, q.y), Vector3(c.x, y + h, c.y), n, col if i % 2 == 0 else col.darkened(0.08),
+				Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+
+
+## A moored hull: `c` its middle, `along` its length, half sizes, freeboard `up` over the river, a pale rail.
+func _bs_hull(c: Vector2, along: Vector2, hu: float, hv: float, up: float, hull: Color, deck: Color) -> void:
+	_o = c
+	_a = along
+	_b = Vector2(-along.y, along.x)
+	_lbox(0.0, 0.0, hu, hv, -23.6, -23.1 + up, hull, M_STONE, deck)
+	_bs_solid(_rect(0.0, 0.0, hu, hv), -24.0, -22.2 + up)
+	for sd: float in [-1.0, 1.0]:
+		_lbox(0.0, sd * (hv - 0.08), hu, 0.05, -22.3 + up, -22.2 + up, Color("#e6e6e2"), M_STONE)
+		_lbox(sd * (hu - 0.08), 0.0, 0.05, hv, -22.3 + up, -22.2 + up, Color("#e6e6e2"), M_STONE)
+
+
+## A railed gangway from the quay at `a` to a deck at `b`.
+func _bs_gangway(a: Vector2, ya: float, b: Vector2, yb: float) -> void:
+	var p := Vector3(a.x, ya, a.y)
+	var q := Vector3(b.x, yb, b.y)
+	var o := Vector3(p.z - q.z, 0.0, q.x - p.x).normalized() * 0.7
+	_beam(p, q, 0.14, BS_RAIL, false)
+	for sd: float in [-1.0, 1.0]:
+		_bs_face(a + _bs_xz(o) * sd, b + _bs_xz(o) * sd, -24.0, ya + 1.0, yb + 1.0)
+	_bs_face(a - _bs_xz(o), a + _bs_xz(o), -24.0, ya + 1.0, ya + 1.0)
+	_quad(p - o + Vector3.UP * 0.12, q - o + Vector3.UP * 0.12, q + o + Vector3.UP * 0.12, p + o + Vector3.UP * 0.12, Vector3.UP, Color("#8d9396"))
+	for sd: float in [-1.0, 1.0]:
+		_beam(p + o * sd + Vector3.UP, q + o * sd + Vector3.UP, 0.07, Color("#d8dad8"), false)
+		for k in 4:
+			var m := (p + o * sd).lerp(q + o * sd, k / 3.0)
+			_beam(m, m + Vector3.UP, 0.05, Color("#d8dad8"), false)
+
+
+## The barge the orthophoto shows and OSM doesn't: the white tent barge by the long steps with its working hull
+## outside it; the gangways, and small boats beside the bar barges (BBC_BARGES `barka_kalmar`, Kaskada).
+func _bs_boats() -> void:
+	_mode = M_STONE
+	var white := Color("#efede6")
+	_bs_hull(_bs_s(33.8, 32.6), BS_S_U, 10.0, 2.5, 1.0, Color("#d8d6cd"), Color("#cfc7b2"))
+	_lbox(-5.5, 0.0, 3.0, 1.9, -22.1, -19.9, white, M_STONE, white)
+	_bs_hull(_bs_s(33.8, 24.3), BS_S_U, 9.8, 5.3, 1.1, white, Color("#c9b28e"))
+	_lbox(-1.4, 0.0, 7.6, 4.2, -22.0, -20.0, Color("#ffd9a0"), M_PAVILION, Color(0, 0, 0, 0))
+	for i in 3:
+		for j in 2:
+			_bs_tent(_w(-6.2 + 5.1 * i, -2.55 + 5.1 * j), BS_S_U, 2.5, -20.1, 2.6 if i == 1 else 2.0, white)
+	_bs_gangway(Vector2(679.9, -598.3), BS_LOW + 0.1, _bs_s(29.0, 19.6), -21.9)
+	_bs_gangway(Vector2(688.4, -586.8), BS_LOW + 0.1, _bs_s(41.6, 19.6), -21.9)
+	_bs_gangway(Vector2(604.8, -698.4), -21.9, _bs_w(97.0, 11.0), -22.1)
+	for bt: Array in [[_bs_w(83.0, 23.2), BS_W_U, 2.9, Color("#3c5a78")], [_bs_w(101.0, 23.0), BS_W_U, 2.4, Color("#8a5a3a")],
+			[_bs_s(94.0, 26.0), BS_S_U, 6.4, Color("#dfe0da")], [_bs_s(93.0, 21.8), BS_S_U, 2.6, Color("#2f5d57")]]:
+		_bs_boat(bt[0], bt[1], bt[2], bt[3])
+
+
+## A small moored boat: a pointed hull, a light deck and a low cabin.
+func _bs_boat(c: Vector2, along: Vector2, hu: float, col: Color) -> void:
+	_o = c
+	_a = along
+	_b = Vector2(-along.y, along.x)
+	var hv := hu * 0.34
+	_prism(_lpoly([[-hu, -hv * 0.8], [hu * 0.45, -hv], [hu, 0.0], [hu * 0.45, hv], [-hu, hv * 0.8]]), -23.5, -22.6, col, Color("#d9d2c2"))
+	_bs_solid(_rect(0.0, 0.0, hu, hv), -24.0, -22.0)
+	_lbox(-hu * 0.2, 0.0, hu * 0.36, hv * 0.62, -22.6, -21.9, Color("#e8e8e4"), M_STONE)
+
+
+## The bars on the lawn: low red and orange cabins with grey gable roofs and a lit hatch, timber decks round them,
+## tables under parasols, and strings of warm bulbs from post to post over it all.
+func _build_bulwar_syrenka_bary(site: Dictionary) -> void:
+	_no_roof = true
+	_mode = M_STONE
+	for deck: Array in BS_DECKS:
+		var poly := PackedVector2Array(deck)
+		var g := -INF
+		for q in poly:
+			g = maxf(g, map.terrain_height(q.x, q.y))
+		_schodki_slab(poly, g - 0.8, g + 0.2, BS_TIMBER.darkened(0.25), BS_TIMBER)
+		# The lawn falls away under a deck: its high edges stop a car, its low ones are a kerb to ride over.
+		for i in poly.size():
+			var p := poly[i]
+			var q := poly[(i + 1) % poly.size()]
+			if minf(map.terrain_height(p.x, p.y), map.terrain_height(q.x, q.y)) < g - 0.12:
+				_bs_face(p, q, g - 0.8, g + 0.2, g + 0.2)
+	var zone: Array = site["zone"]
+	for i in zone.size():
+		var f := _barge_frame(zone[i])
+		_o = f[0]
+		_a = f[1]
+		_b = f[2]
+		var hu := float(f[3])
+		var hv := float(f[4])
+		var g: float = map.terrain_height(_o.x, _o.y) + 0.2
+		var col: Color = BS_BARS[i][1]
+		_lbox(0.0, 0.0, hu, hv, g - 0.9, g + 2.6, col, M_STONE, Color(0, 0, 0, 0))
+		var ridge := g + 3.9
+		for sd: float in [-1.0, 1.0]:
+			var e0 := _w(-hu - 0.35, sd * (hv + 0.4))
+			var e1 := _w(hu + 0.35, sd * (hv + 0.4))
+			var r0 := _w(-hu - 0.35, 0.0)
+			var r1 := _w(hu + 0.35, 0.0)
+			var up := (Vector3(_b.x, 0.0, _b.y) * sd * 1.3 + Vector3.UP * hv).normalized()
+			_quad(Vector3(e0.x, g + 2.5, e0.y), Vector3(e1.x, g + 2.5, e1.y), Vector3(r1.x, ridge, r1.y), Vector3(r0.x, ridge, r0.y), up, Color("#6f757a"))
+			_quad(Vector3(e0.x, g + 2.4, e0.y), Vector3(e1.x, g + 2.4, e1.y), Vector3(r1.x, ridge - 0.1, r1.y), Vector3(r0.x, ridge - 0.1, r0.y), -up, Color("#51565a"))
+			var w0 := _w(sd * hu, -hv)
+			var w1 := _w(sd * hu, hv)
+			var w2 := _w(sd * hu, 0.0)
+			_bbc_tri(Vector3(w0.x, g + 2.6, w0.y), Vector3(w1.x, g + 2.6, w1.y), Vector3(w2.x, ridge - 0.12, w2.y), col.lightened(0.06))
+			# The lit serving hatch, a dark counter under it.
+			_lbox(0.0, sd * (hv + 0.03), hu * 0.55, 0.05, g + 1.05, g + 2.1, Color("#ffd08a"), M_PAVILION)
+			_lbox(0.0, sd * (hv + 0.2), hu * 0.6, 0.22, g + 0.9, g + 1.02, Color("#3c2f28"), M_STONE)
+		# The drawn cabin, not OSM's outline: two of the outlines have notches a car's nose went into.
+		_collide(_rect(0.0, 0.0, hu, hv))
+	var k := 0
+	for t: Vector2 in [Vector2(680.4, -561.6), Vector2(677.6, -558.8), Vector2(682.6, -558.4), Vector2(674.6, -574.0), Vector2(684.6, -570.6),
+			Vector2(690.8, -549.6), Vector2(694.6, -541.2), Vector2(697.6, -538.0), Vector2(698.8, -541.6), Vector2(707.8, -545.4)]:
+		_o = t
+		_a = BS_S_U
+		_b = BS_S_N
+		var g: float = map.terrain_height(t.x, t.y) + 0.2
+		_lbox(0.0, 0.0, 0.75, 0.4, g + 0.66, g + 0.74, BS_TIMBER.lightened(0.15), M_STONE)
+		for sd: float in [-1.0, 1.0]:
+			_lbox(0.0, sd * 0.72, 0.75, 0.16, g, g + 0.42, BS_TIMBER.darkened(0.1), M_STONE)
+		_lbox(0.0, 0.0, 0.04, 0.04, g, g + 2.6, Color("#e8e6df"), M_STONE)
+		_bs_solid(_rect(0.0, 0.0, 0.75, 0.88), g - 0.7, g + 0.75)
+		_bs_tent(t, BS_S_U, 1.5, g + 2.2, 0.7, BS_PARASOLS[k % BS_PARASOLS.size()])
+		k += 1
+	for deck: Array in BS_DECKS:
+		for i in deck.size():
+			_bs_bulbs(deck[i], deck[(i + 1) % deck.size()])
+		_bs_bulbs(deck[0], deck[deck.size() / 2], false)
+		_bs_bulbs(deck[1], deck[deck.size() - 2], false)
+	_mode = M_STONE
+	_no_roof = false
+
+
+## A post at `a` (not `post`: one stands there already) and a sagging line of warm bulbs to `b`, 4 m up.
+func _bs_bulbs(a: Vector2, b: Vector2, post := true) -> void:
+	var ga: float = map.terrain_height(a.x, a.y)
+	var gb: float = map.terrain_height(b.x, b.y)
+	if post:
+		_beam(Vector3(a.x, ga, a.y), Vector3(a.x, ga + 4.2, a.y), 0.1, Color("#d8d4c8"), false)
+	var n := maxi(2, roundi(a.distance_to(b) / 1.3))
+	for i in range(1, n):
+		var t := float(i) / n
+		var q := a.lerp(b, t)
+		var y := lerpf(ga, gb, t) + 4.1 - sin(t * PI) * 0.6
+		_prism(_circle(q, 0.13, 4), y - 0.12, y + 0.12, BS_BULB, BS_BULB, M_LAMP, M_LAMP)
 
 
 # --- Pawilon 512 (Centrum Nauki Kopernik, Bulwary Wiślane; 2026-12-18) ---------------------------

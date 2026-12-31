@@ -16,6 +16,7 @@ extends RefCounted
 const Governor := preload("res://scripts/governor.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const Thermal := preload("res://scripts/thermal.gd")
+const PlayStats := preload("res://scripts/play_stats.gd")
 
 ## Perf thread (2026-11-23): 0.25, not 0.1: at 0.1 a phone at 55 fps (the Samsung A56 at High) read
 ## as heavy all the time and Auto stepped it down; a quarter of the refreshes missed is about 45 fps.
@@ -32,8 +33,44 @@ var _heavy_said := false
 const AUTO_TALLY := 180.0
 const STRUGGLE_SHARE := 0.25
 const DROP_CALM := 3
+## Auto's blocks are for phones that can't play Low at all (F 2026-12-25): the session must also have spent
+## STRUGGLE_SHARE of its counted seconds under this many fps at Low. At 15 to 30 fps the usual city stays.
+const BLOCKS_FLOOR := 15.0
 var _auto_s := 0.0
 var _auto_heavy := 0.0
+var _auto_floor := 0.0  # seconds under BLOCKS_FLOOR, drawn at Low
+## Graphics settings review (2026-12-24, build 21's stats). Three things kept phones under what they can hold:
+## - Medium steps down to Low only when it runs under MEDIUM_FLOOR fps: Low is capped at 30, so a phone
+##   at 40-56 fps on Medium lost the shadows, the glow and the frames (a Pixel 9, a Galaxy S24+). The
+##   seconds over HEAVY_SHARE still count (`_auto_slow`): such a session is not calm either.
+## - The steps are kept with the level and the build they were measured on (`_forget_old`): the S24+'s
+##   step below High still applied when its own level became Medium, so it sat at Low, a steady 30.
+## - Auto can go one level ABOVE the device's (never past Ultra, never on the GPUs with the lite shaders):
+##   after RISE_CALM sessions in a row that were smooth (SMOOTH_PART of the counted play missed at most
+##   SMOOTH_LATE of the refreshes with the GPU's extras untouched, and no heavy flight), from the
+##   next launch. There it is watched all the time, hot or cool, driving and flying: RISE_BAD seconds of
+##   AUTO_TALLY too slow, or a heavy flight, and it steps back live and stays back for this build.
+##   A session at it that died in the foreground (a crash, a memory kill: `auto_rise_pending` is set until the
+##   game leaves in order) does the same.
+const MEDIUM_FLOOR := 33.0
+const RISE_CALM := 3
+const SMOOTH_LATE := 0.08
+const SMOOTH_PART := 0.8
+const RISE_BAD := 45.0
+## The late share that is too slow at a level risen to: about 51 fps at High and Ultra; Medium is above Low's
+## 30 cap from 36 on.
+const RISE_LATE := 0.15
+const RISE_LATE_MEDIUM := 0.4
+const AIR_TALLY := 30.0
+## Ultra's 4096 shadow map and MSAA need memory: no rise to it on a phone with less, iPhone or Android (GiB).
+const ULTRA_RAM_GIB := 5.0
+var _auto_slow := 0.0
+var _auto_smooth := 0.0
+var _rise_on := false
+var _rise_s := 0.0
+var _rise_bad := 0.0
+var _air_s := 0.0
+var _air_heavy := 0.0
 var _auto_done := false
 var _auto_start_level := Tiers.LOW
 var _pending_s := -1.0
@@ -72,6 +109,16 @@ const LIVE_SETTLE := 30.0
 const LIVE_UP_AFTER := 120.0
 const LIVE_UP_LATE := 0.02
 var live_steps := 0
+## A race that drives with a camera of its own (closed_race.gd `lend_view`, set by main.gd) is a few minutes in another
+## picture, dearer than the city's: what is slow there says nothing about the level the rest of the game can hold (F
+## 2026-12-26: an iPhone 16 Pro Max sat at Medium). So a live step taken there is given back with the view, and its
+## seconds count for no verdict: not the session's, not the level above's.
+var borrowed := false:
+	set(on):
+		if on != borrowed:
+			borrowed = on
+			_live_reset()
+var _borrowed_steps := 0
 var _live_fps: Array[float] = []
 var _sec_t := 0.0
 var _sec_frames := 0
@@ -88,20 +135,149 @@ func launch(m: Object) -> void:
 	if m.settings.quality_guarded:
 		print("quality: the last launch at Experimental never got going · Ultra this time (settings.gd quality_pending)")
 	_arm(m)
-	if _pending_s >= 0.0:
+	m.settings.auto_rise_pending = _rise_on and m.quality_choice == Tiers.AUTO and m.settings.persistent
+	if _pending_s >= 0.0 or m.settings.auto_rise_pending:
 		m.settings.save()
 
 
-## Auto's level for this launch: the device's (`base`), less the steps the last sessions earned.
-func auto_level(m: Object, base: int) -> int:
+## Auto's level for this launch: the device's (`base`), less the steps the last sessions earned, or the one
+## above it they earned. Back from the background (`launching` false) only a level already risen to stays.
+func auto_level(m: Object, base: int, launching := true) -> int:
 	_base = base
-	var level := maxi(Tiers.LOW, base - int(m.settings.auto_drop))
+	if launching:
+		_forget_old(m.settings, base)
+	_rise_on = int(m.settings.auto_rise) > 0 and int(m.settings.auto_drop) == 0 and can_rise(base) and (launching or _rise_on)
+	var level := _saved_level(m)
 	_auto_reset(level)
-	if level != base:
+	if level > base:
+		print("quality: Auto rises %s to %s (%d smooth sessions)" % [Tiers.NAMES[base], Tiers.NAMES[level], RISE_CALM])
+	elif level != base:
 		print("quality: Auto steps %s down to %s (%d struggling session%s ago, %d of %d calm since)" % [
 				Tiers.NAMES[base], Tiers.NAMES[level], m.settings.auto_drop, "" if m.settings.auto_drop == 1 else "s",
 				m.settings.auto_calm, DROP_CALM])
 	return level
+
+
+## The device's level less the saved steps, or the one above it.
+func _saved_level(m: Object) -> int:
+	return _base + 1 if _rise_on else maxi(Tiers.LOW, _base - int(m.settings.auto_drop))
+
+
+## Whether Auto may try the level above `base` on this phone.
+static func can_rise(base: int) -> bool:
+	return base < Tiers.ULTRA and not Tiers.mac and not GpuQuirks.lite() \
+			and (base < Tiers.HIGH or has_ultra_memory(OS.get_name(), Tiers.ram_gib()))
+
+
+## Ultra on a phone needs ULTRA_RAM_GIB; one that doesn't say how much it has doesn't get it.
+static func has_ultra_memory(os_name: String, ram: float) -> bool:
+	return ram >= ULTRA_RAM_GIB or not os_name in ["iOS", "Android"]
+
+
+## What was measured on another level of this phone's, or before these were kept, says nothing now: gone.
+## A new build keeps the step down until one calm session (it may be lighter) and may try the level above again.
+func _forget_old(s: Object, base: int) -> void:
+	var build := PlayStats.build_name(PlayStats.BUILD_STAMP, false)
+	if int(s.auto_base) != base:
+		if int(s.auto_drop) > 0:
+			print("quality: Auto forgets %d step%s down, measured on another level" % [s.auto_drop, "" if s.auto_drop == 1 else "s"])
+		s.auto_drop = 0
+		s.auto_calm = 0
+		s.auto_blocks = 0
+		_forget_rise(s)
+	elif str(s.auto_build) != build:
+		s.auto_calm = maxi(int(s.auto_calm), DROP_CALM - 1)
+		s.auto_blocks = 1 if int(s.auto_blocks) > 0 else 0  # one calm session on the new build, then Low once more
+		_forget_rise(s)
+	elif bool(s.auto_rise_pending):
+		print("quality: the last session at the level above died, back to the phone's own")
+		s.auto_rise = 0
+		s.auto_rise_no = true
+	s.auto_rise_pending = false
+	s.auto_base = base
+	s.auto_build = build
+
+
+func _forget_rise(s: Object) -> void:
+	s.auto_rise = 0
+	s.auto_smooth = 0
+	s.auto_rise_no = false
+
+
+## Counts a session towards the level above, or starts the count again.
+func _count_smooth(s: Object, smooth: bool) -> void:
+	if Tiers.blocks or not smooth or int(s.auto_drop) > 0 or live_steps > 0 or bool(s.auto_rise_no) or not can_rise(_base):
+		s.auto_smooth = 0
+		return
+	s.auto_smooth = int(s.auto_smooth) + 1
+	if int(s.auto_smooth) >= RISE_CALM:
+		s.auto_smooth = 0
+		s.auto_rise = 1
+		print("quality: %d smooth sessions, the next launch tries %s" % [RISE_CALM, Tiers.NAMES[_base + 1]])
+
+
+## The level above could not be held: back to the phone's own now, for this build.
+func _rise_down(m: Object, why: String) -> void:
+	_rise_on = false
+	m.settings.auto_rise = 0
+	m.settings.auto_rise_no = true
+	m.settings.auto_rise_pending = false
+	if m.settings.persistent:
+		m.settings.save()
+	print("quality: Auto could not hold %s (%s), back to %s" % [Tiers.NAMES[_base + 1], why, Tiers.NAMES[_base]])
+	var stats: Object = m.get("play_stats")
+	if stats != null:
+		stats.change_why = "rise_down"
+	m.auto_quality = _base
+	m._set_quality(Tiers.AUTO)
+	_auto_reset(_base)
+
+
+## One driving frame at the level above, hot or cool.
+func _rise_frame(m: Object, dt: float) -> void:
+	if _live_settle > 0.0:
+		return
+	_rise_s += dt
+	if float(m.governor.late_share) > (RISE_LATE_MEDIUM if int(m.quality) == Tiers.MEDIUM else RISE_LATE):
+		_rise_bad += dt
+	if _rise_bad >= RISE_BAD:
+		_rise_down(m, "%.0f of %.0f s too slow" % [_rise_bad, _rise_s])
+	elif _rise_s >= AUTO_TALLY:
+		_rise_s = 0.0
+		_rise_bad = 0.0
+
+
+## One frame of flight or a wide view on Auto: AIR_TALLY seconds with over STRUGGLE_SHARE of them heavy take
+## the level above away, or the smooth sessions towards it.
+func _air_frame(m: Object, dt: float) -> void:
+	_air_s += dt
+	if float(m.governor.late_share) > HEAVY_SHARE:
+		_air_heavy += dt
+	if _air_s < AIR_TALLY:
+		return
+	var bad := _air_heavy > _air_s * STRUGGLE_SHARE
+	_air_s = 0.0
+	_air_heavy = 0.0
+	if not bad:
+		return
+	if _rise_on:
+		_rise_down(m, "slow in the air")
+	elif int(m.settings.auto_rise) > 0 or int(m.settings.auto_smooth) > 0:
+		m.settings.auto_rise = 0
+		m.settings.auto_smooth = 0
+		if m.settings.persistent:
+			m.settings.save()
+
+
+## The share of missed refreshes over which a second counts against `level`: HEAVY_SHARE, and at Medium the
+## one of MEDIUM_FLOOR fps (the player's 30 fps cap keeps HEAVY_SHARE of its own refreshes).
+static func struggle_late(level: int, interval_ms: float) -> float:
+	return maxf(HEAVY_SHARE, 1.0 - MEDIUM_FLOOR * interval_ms / 1000.0) if level == Tiers.MEDIUM else HEAVY_SHARE
+
+
+## The share of missed refreshes that means under BLOCKS_FLOOR fps.
+static func floor_late(interval_ms: float) -> float:
+	return maxf(HEAVY_SHARE, 1.0 - BLOCKS_FLOOR * interval_ms / 1000.0)
 
 
 ## The session's verdict on Auto's level, once AUTO_TALLY cool seconds are counted.
@@ -117,16 +293,33 @@ func _auto_verdict(m: Object) -> void:
 			# Code review 13 Dec: the cool steps taken live count too (High to Low is two, not one), so the next
 			# launch starts where this session ended; a hot drop earns nothing.
 			s.auto_drop = mini(int(s.auto_drop) + maxi(1, _cool_steps), 3)
+		elif Tiers.blocks_available() and not Tiers.blocks and not Tiers.mac and _auto_floor > _auto_s * STRUGGLE_SHARE:
+			# Nothing lower but the blocks: from the next launch (tiers.gd wants_blocks). A second time on one build
+			# keeps them until the next build: the city must not change its look every few launches.
+			s.auto_blocks = 2 if int(s.auto_blocks) < 0 else 1
+			print("quality: Auto under %.0f fps at Low, the next launch draws blocks" % BLOCKS_FLOOR)
 		s.auto_calm = 0
+	elif _auto_slow > _auto_s * STRUGGLE_SHARE:
+		s.auto_calm = 0  # Medium between its floor and smooth: kept, and no reason to go up
+	elif Tiers.blocks:
+		# Smooth on blocks says nothing about Medium: the way up is blocks, Low, and only then a saved step.
+		if int(s.auto_blocks) == 1:
+			s.auto_calm = int(s.auto_calm) + 1
+			if int(s.auto_calm) >= DROP_CALM:
+				s.auto_calm = 0
+				s.auto_blocks = -1
+				print("quality: calm on blocks, the next launch tries Low again")
 	else:
 		s.auto_calm = int(s.auto_calm) + 1
 		if int(s.auto_calm) >= DROP_CALM and int(s.auto_drop) > 0:
 			s.auto_drop = int(s.auto_drop) - 1
 			s.auto_calm = 0
+	if not _rise_on:
+		_count_smooth(s, _auto_smooth >= _auto_s * SMOOTH_PART)
 	if s.persistent:
 		s.save()
 	print("quality: Auto at %s %s (%.0f of %.0f s heavy) · the next launch steps down %d%s" % [Tiers.NAMES[m.quality],
-			"struggled" if struggled else "was calm", _auto_heavy, _auto_s, s.auto_drop,
+			"struggled" if struggled else ("was slow but held" if _auto_slow > _auto_s * STRUGGLE_SHARE else "was calm"), _auto_heavy, _auto_s, s.auto_drop,
 			"" if s.last_save_ok else " · NOT SAVED (no save, a newer file, or the write failed)"])
 
 
@@ -140,8 +333,12 @@ func resumed(m: Object) -> void:
 		m.settings.save()
 	if _base < 0 or m.quality_choice != Tiers.AUTO:
 		return
-	var level := auto_level(m, _base)
+	var level := auto_level(m, _base, false)
+	if _rise_on and m.settings.persistent:
+		m.settings.auto_rise_pending = true
+		m.settings.save()
 	live_steps = 0  # the earned level replaces the live steps of the stretch before the background
+	_borrowed_steps = 0
 	_up_locked = false
 	_stepped_up = false
 	_cool_steps = 0  # steps counted before the background are not credited to the next verdict
@@ -158,8 +355,9 @@ func resumed(m: Object) -> void:
 
 ## Astra bug hunt 2026-12-07 D06: backgrounding cleanly is not an Experimental startup crash.
 func paused(m: Object) -> void:
-	if m.settings.quality_pending:
+	if m.settings.quality_pending or m.settings.auto_rise_pending:
 		m.settings.quality_pending = false
+		m.settings.auto_rise_pending = false
 		m.settings.save()
 
 
@@ -172,6 +370,7 @@ func chosen(m: Object, save_now := true) -> void:
 		# Code review 13 Dec: a new Auto stretch starts clean, as after the background (`resumed`): the steps and the
 		# step-up lock of the stretch before the switch must not charge or hold this one.
 		live_steps = 0
+		_borrowed_steps = 0
 		_up_locked = false
 		_stepped_up = false
 	m.settings.quality = m.quality_choice
@@ -201,7 +400,7 @@ func applied(level: int) -> void:
 
 
 ## Once a frame, from main.gd `_govern`: the guard's clearing and the heavy level's one note.
-func frame(m: Object, dt: float) -> void:
+func frame(m: Object, dt: float, temporary_camera := false) -> void:
 	# The bench clock can span a load or a suspended app. Never score that as slow play.
 	if dt <= 0.0 or dt >= Governor.GAP:
 		_live_reset()
@@ -216,15 +415,33 @@ func frame(m: Object, dt: float) -> void:
 	if m.title == null and not m._opening_on:
 		heat = Thermal.status()
 	# A manual High governor also counts while held for the heavy note below.
-	if m._wide or m.flying or m.title != null or m._opening_on or (m.quality_choice == Tiers.AUTO and m.governor.held):
+	# A borrowed ground picture cannot teach Auto. Flights still have their own tally.
+	if temporary_camera or m._wide or m.flying or m.title != null or m._opening_on or (m.quality_choice == Tiers.AUTO and m.governor.held):
 		_live_reset()
+		if m.quality_choice == Tiers.AUTO and (m._wide or m.flying) and m.title == null and not m._opening_on and not m.governor.held:
+			_air_frame(m, dt)
 		return
 	if m.quality_choice == Tiers.AUTO:
+		if _borrowed_steps > 0 and not borrowed:
+			_give_back(m)
+			return
 		_live_frame(m, dt)
+		if borrowed:
+			return
+		if _rise_on:
+			_rise_frame(m, dt)
+			return
 		if not _auto_done and not Thermal.hot(heat):
 			_auto_s += dt
-			if float(m.governor.late_share) > HEAVY_SHARE:
+			var late := float(m.governor.late_share)
+			if late > struggle_late(int(m.quality), float(m.governor.get("interval_ms"))):
 				_auto_heavy += dt
+			if int(m.quality) == Tiers.LOW and late > floor_late(float(m.governor.get("interval_ms"))):
+				_auto_floor += dt
+			if late > HEAVY_SHARE:
+				_auto_slow += dt
+			if late <= SMOOTH_LATE and int(m.governor.get("gpu")) >= Governor.TOP:
+				_auto_smooth += dt
 			if _auto_s >= AUTO_TALLY:
 				_auto_verdict(m)
 		return
@@ -287,6 +504,9 @@ func _live_frame(m: Object, dt: float) -> void:
 
 
 func _live_step(m: Object, by: int, why: String) -> void:
+	if by < 0 and _rise_on and not borrowed:
+		_rise_down(m, why)
+		return
 	var was := int(m.auto_quality)
 	var level := clampi(was + by, Tiers.LOW, maxi(_base, was) if by > 0 else was)
 	if by > 0 and _base >= 0:
@@ -296,17 +516,20 @@ func _live_step(m: Object, by: int, why: String) -> void:
 		return
 	if by < 0:
 		live_steps += 1
-		if not Thermal.hot(heat):
+		if borrowed:
+			_borrowed_steps += 1
+		elif not Thermal.hot(heat):
 			_cool_steps += 1
 			var s: Object = m.settings
 			if _auto_done and _struggled and int(s.auto_drop) < 3:  # after the verdict: the deeper cool drop is saved now
 				s.auto_drop = int(s.auto_drop) + 1
 				if s.persistent:
 					s.save()
-		if _stepped_up:
+		if _stepped_up and not borrowed:
 			_up_locked = true  # it was stepped up and could not hold it: down for the session
 	else:
 		live_steps -= 1
+		_borrowed_steps = maxi(0, _borrowed_steps - 1)
 		_cool_steps = maxi(0, _cool_steps - 1)
 		_stepped_up = true
 	print("quality: Auto steps %s live, %s to %s (%s)%s" % ["down" if by < 0 else "up", Tiers.NAMES[was], Tiers.NAMES[level], why,
@@ -314,6 +537,26 @@ func _live_step(m: Object, by: int, why: String) -> void:
 	var stats: Object = m.get("play_stats")
 	if stats != null:
 		stats.change_why = "live_down" if by < 0 else "live_up"
+	m.auto_quality = level
+	m._set_quality(Tiers.AUTO)
+
+
+## The race's camera is gone: the level it was started at comes back at once. A hot phone keeps the steps and climbs by
+## the calm minutes, as after any other step.
+func _give_back(m: Object) -> void:
+	var steps := _borrowed_steps
+	_borrowed_steps = 0
+	if Thermal.hot(heat):
+		return
+	var was := int(m.auto_quality)
+	var level := mini(was + steps, maxi(was, _base + int(_rise_on)))
+	live_steps = maxi(0, live_steps - steps)
+	if level == was:
+		return
+	print("quality: Auto back from the race's view, %s to %s" % [Tiers.NAMES[was], Tiers.NAMES[level]])
+	var stats: Object = m.get("play_stats")
+	if stats != null:
+		stats.change_why = "view_back"
 	m.auto_quality = level
 	m._set_quality(Tiers.AUTO)
 
@@ -330,7 +573,7 @@ func _live_reset() -> void:
 ## device's less the saved steps, not the tier a stretch before the switch had reached.
 func rejoin(m: Object) -> void:
 	if _base >= 0:
-		m.auto_quality = maxi(Tiers.LOW, _base - int(m.settings.auto_drop))
+		m.auto_quality = _saved_level(m)
 
 
 ## Each foreground session and each switch between Auto and manual gets a fresh verdict.
@@ -340,7 +583,14 @@ func _auto_reset(level: int) -> void:
 	_struggled = false
 	_auto_s = 0.0
 	_auto_heavy = 0.0
+	_auto_floor = 0.0
+	_auto_slow = 0.0
+	_auto_smooth = 0.0
 	_auto_done = false
+	_rise_s = 0.0
+	_rise_bad = 0.0
+	_air_s = 0.0
+	_air_heavy = 0.0
 
 
 func _arm(m: Object) -> void:

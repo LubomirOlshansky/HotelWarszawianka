@@ -27,6 +27,8 @@ const IndexPack := preload("res://scripts/index_pack.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const BarrierRules := preload("res://scripts/barrier_rules.gd")
 const Solidity := preload("res://scripts/solidity.gd")
+const BlockCity := preload("res://scripts/block_city.gd")
+const CityPack := preload("res://tools/city_pack.gd")
 const SHARED := "res://map/shared/"
 ## index.json keys used by the builder. The FurnitureDressing Place still reads
 ## furniture_signs, furniture_payloads and furniture_kinds from the exported index.
@@ -35,17 +37,17 @@ const BUILDER_ONLY := ["site_parts", "kerbs", "medians", "islands", "shore", "fi
 
 ## Loop 3d-1: what the prebuilt sectors are built from besides the split (index.json and the
 ## sector files, covered by split.stamp's digest): the baked maps and the scripts the builder
-## runs (shaders are referenced by path and need no rebuild). tools/check_map_data.py
-## CITY_INPUTS is the same list, in the same order (check_map_data.py --inputs checks both).
+## runs. The tangent pass records the shader sources it inspects in the stamp separately.
+## tools/check_map_data.py CITY_INPUTS is the same list, in the same order (--inputs checks both).
 const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bin", "map/lots.json", "map/lights.bin", "map/water.bin",
 		"scripts/map_builder.gd", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/furniture_dressing.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd", "scripts/landmarks.gd",
-		"scripts/sector_proxies.gd", "scripts/models.gd", "scripts/fleet_looks.gd", "scripts/roof_loads.gd", "scripts/pixel_font.gd", "scripts/index_pack.gd",
-		"scripts/city_maps.gd", "tools/bake_city.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
-		"scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd", "scripts/house_types.gd", "scripts/block_fit.gd",
+		"scripts/sector_proxies.gd", "scripts/models.gd", "scripts/ogorek.gd", "scripts/fleet_looks.gd", "scripts/lorry_model.gd", "scripts/roof_loads.gd", "scripts/pixel_font.gd", "scripts/fine_parts.gd", "scripts/index_pack.gd",
+		"scripts/city_maps.gd", "tools/bake_city.gd", "tools/city_pack.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
+		"scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/mlotek_lights.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd", "scripts/house_types.gd", "scripts/block_fit.gd", "scripts/block_city.gd", "scripts/tiers.gd",
 		"data/house_types.json", "scripts/glass_profiles.gd", "data/glass_profiles.json",
 		# 2026-12-01: the scripts the bake reaches that the list missed, and the data files they
 		# read (tools/check_map_data.py --inputs fails when another one is missing).
-		"scripts/edge_roadworks.gd", "scripts/first_scene.gd", "scripts/fountain_jets.gd", "scripts/gpu_quirks.gd", "scripts/instance_buffers.gd",
+		"scripts/edge_roadworks.gd", "scripts/first_scene.gd", "scripts/fountain_jets.gd", "scripts/palace_basins.gd", "scripts/gpu_quirks.gd", "scripts/instance_buffers.gd",
 		"scripts/access.gd", "scripts/gamepad.gd", "scripts/haptics.gd",
 		"scripts/lang.gd", "scripts/load_yield.gd", "scripts/map_edge.gd", "scripts/night_look.gd",
 		"scripts/old_town_roofs.gd", "scripts/osm_roofs.gd", "scripts/place.gd", "scripts/powisle_houses.gd",
@@ -64,6 +66,8 @@ const CITY_INPUT_DIRS := ["scripts/landmarks", "data/street_fronts", "data/stree
 ## with its default return value, 0, which reads as OK; without this the bake reported OK in
 ## 49 ms having written nothing (found merging loop 3c).
 var _finished := false
+var _tangent_shaders := {}
+const SHADER_VARIANTS := ["old_adreno", "blocks"]
 
 
 func _initialize() -> void:
@@ -100,6 +104,13 @@ func _bake() -> Error:
 	if not _same_sites(map):
 		map.free()
 		return ERR_INVALID_DATA
+	# A failed or interrupted bake must leave no stamp for partially replaced files.
+	const STAMP := "res://map/sectors/city.stamp"
+	if FileAccess.file_exists(STAMP):
+		var remove_err := DirAccess.remove_absolute(STAMP)
+		if remove_err != OK:
+			map.free()
+			return remove_err
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SHARED))
 	var err := _save_shared(map)
 	if err != OK:
@@ -118,6 +129,7 @@ func _bake() -> Error:
 	var panel_total := 0
 	# PR-E (sector weight ratchet): the numbers of each sector's line below, also as
 	# map/sectors/weights.json for tools/check_sector_weight.py (derived, cached with the sectors).
+	# The byte counts are from ResourceSaver's 4 KiB blocks, before the final packing pass.
 	var weights := {}
 	# The loading fix: the sectors' builds note each roof-grid cell's roof and wall colours, for the
 	# proxies (sector_proxies.gd); the grids aren't saved.
@@ -135,7 +147,7 @@ func _bake() -> Error:
 				root.free()
 				map.free()
 				return FAILED
-		var pieces := _save_pieces(root, key)
+		var pieces := _save_pieces(root, key, map.building_material)
 		if pieces < 0:
 			root.free()
 			map.free()
@@ -163,6 +175,7 @@ func _bake() -> Error:
 	map.measure_sectors()
 	var proxies := Proxies.build_all(map, keys)
 	_own(proxies, proxies)
+	_strip_city_tangents(proxies, _tangent_shaders)
 	var packed_proxies := PackedScene.new()
 	err = packed_proxies.pack(proxies)
 	if err == OK:
@@ -203,6 +216,8 @@ func _bake() -> Error:
 	if err == OK:
 		err = _write_weights(weights)
 	if err == OK:
+		err = CityPack.pack_files(CityPack.city_files())
+	if err == OK:
 		err = _write_stamp()
 	_finished = true
 	return err
@@ -214,8 +229,10 @@ func _bake() -> Error:
 ## their GPU buffers and the physics server their shapes a piece a frame instead of all of them
 ## in the frame the sector's load ends (BACKLOG "From loop G0+": 25-65 ms on the iPhone 11, one
 ## frame per load; on the Mac the collider, built on the main thread, was most of it). The number
-## saved, or -1 on an error.
-func _save_pieces(root: Node3D, key: Vector2i) -> int:
+## saved, or -1 on an error. The houses' meshes are saved a second time as blocks, for the Blocks level
+## (block_city.gd); the scene doesn't refer to those.
+func _save_pieces(root: Node3D, key: Vector2i, building: Material) -> int:
+	_strip_city_tangents(root, _tangent_shaders)
 	var dir := "res://map/sectors/%s/" % MapBuilder.sector_name(key)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
 	var n := 0
@@ -235,14 +252,126 @@ func _save_pieces(root: Node3D, key: Vector2i) -> int:
 			push_error("bake_city: %s: %s" % [path, error_string(err)])
 			return -1
 		res.take_over_path(path)
+		if node is MeshInstance3D and BlockCity.is_building(node as MeshInstance3D, building):
+			var blocks := BlockCity.pack(res as Mesh)
+			if blocks != null:
+				err = ResourceSaver.save(blocks, BlockCity.piece_path(path), ResourceSaver.FLAG_COMPRESS)
+				if err != OK:
+					push_error("bake_city: %s: %s" % [BlockCity.piece_path(path), error_string(err)])
+					return -1
 		n += 1
 	return n
+
+
+## Collect all draws of each city-owned mesh before changing it. A mesh can be used by
+## several nodes with different overrides, including as the mesh inside a MultiMesh.
+static func mesh_tangent_uses(root: Node3D, shaders: Dictionary = {}) -> Dictionary:
+	var uses := {}
+	for node in root.find_children("*", "GeometryInstance3D", true, false):
+		var geometry := node as GeometryInstance3D
+		var mesh: ArrayMesh
+		if geometry is MeshInstance3D:
+			mesh = geometry.mesh as ArrayMesh
+		elif geometry is MultiMeshInstance3D and geometry.multimesh != null:
+			mesh = geometry.multimesh.mesh as ArrayMesh
+		if mesh == null:
+			continue
+		var path := mesh.resource_path
+		if not (path.is_empty() or path.begins_with("res://map/sectors/") or path.begins_with("res://map/proxies.scn::")):
+			continue
+		var keep: PackedByteArray = uses.get(mesh, PackedByteArray())
+		keep.resize(mesh.get_surface_count())
+		var overlay := _material_needs_tangents(geometry.material_overlay, shaders)
+		for i in mesh.get_surface_count():
+			var active := geometry.material_override
+			if active == null:
+				active = geometry.get_active_material(i) if geometry is MeshInstance3D else mesh.surface_get_material(i)
+			if overlay or _material_needs_tangents(active, shaders):
+				keep[i] = 1
+		uses[mesh] = keep
+	return uses
+
+
+static func _material_needs_tangents(material: Material, shaders: Dictionary) -> bool:
+	while material != null:
+		if material is BaseMaterial3D and (material.normal_enabled or material.anisotropy_enabled):
+			return true
+		if material is ShaderMaterial and material.shader != null:
+			var shader: Shader = material.shader
+			if _shader_needs_tangents(shader.resource_path, shader.code, shaders):
+				return true
+			# What the game swaps the city's shaders for on some phones (gpu_quirks.gd).
+			for folder: String in SHADER_VARIANTS:
+				var other := shader.resource_path.get_base_dir().path_join(folder).path_join(shader.resource_path.get_file())
+				if FileAccess.file_exists(other) and _shader_needs_tangents(other, FileAccess.get_file_as_string(other), shaders):
+					return true
+		material = material.next_pass
+	return false
+
+
+## The cached result and source digest also cover includes. A shader edit can change the
+## saved vertex layout even though the scene refers to the shader by path.
+static func _shader_needs_tangents(path: String, code: String, shaders: Dictionary) -> bool:
+	if shaders.has(path):
+		return shaders[path][0]
+	var needs := code.contains("NORMAL_MAP") or code.contains("TANGENT") or code.contains("BINORMAL")
+	if not path.is_empty():
+		# Enter before following includes so a repeated include cannot recurse indefinitely.
+		shaders[path] = [needs, FileAccess.get_sha256(path) if FileAccess.file_exists(path) else ""]
+	if not needs and code.contains("#include"):
+		for line in code.split("\n"):
+			if not line.strip_edges().begins_with("#include"):
+				continue
+			var include := line.get_slice("\"", 1)
+			if not include.begins_with("res://"):
+				include = path.get_base_dir().path_join(include).simplify_path()
+			if not FileAccess.file_exists(include) or _shader_needs_tangents(include, FileAccess.get_file_as_string(include), shaders):
+				needs = true
+				break
+	if not path.is_empty():
+		shaders[path][0] = needs
+	return needs
+
+
+## The uncompressed 3D layout is 12 bytes per position, then 4 bytes each for the
+## interleaved normals and tangents. Keep the rest of each serialized surface intact.
+static func _strip_city_tangents(root: Node3D, shaders: Dictionary = {}) -> void:
+	var uses := mesh_tangent_uses(root, shaders)
+	for mesh: ArrayMesh in uses:
+		if not mesh.resource_path.is_empty() or mesh.get_blend_shape_count() > 0:
+			continue
+		var keep: PackedByteArray = uses[mesh]
+		var surfaces: Array = mesh.get("_surfaces")
+		var changed := false
+		for i in surfaces.size():
+			var surface: Dictionary = surfaces[i]
+			var format := int(surface.format)
+			var required := Mesh.ARRAY_FORMAT_VERTEX | Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_TANGENT
+			var unsupported := Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES | Mesh.ARRAY_FLAG_USE_2D_VERTICES
+			if keep[i] or (format & required) != required or (format & unsupported) != 0 or surface.has("blend_shapes"):
+				continue
+			var vertices := int(surface.vertex_count)
+			var data: PackedByteArray = surface.vertex_data
+			if data.size() != vertices * 20:
+				continue
+			var positions_end := vertices * 12
+			var slim := data.slice(0, positions_end)
+			slim.resize(vertices * 16)
+			for v in vertices:
+				slim.encode_u32(positions_end + v * 4, data.decode_u32(positions_end + v * 8))
+			surface.vertex_data = slim
+			surface.format = format & ~Mesh.ARRAY_FORMAT_TANGENT
+			changed = true
+		if changed:
+			mesh.set("_surfaces", surfaces)
 
 
 func _dir_bytes(dir: String) -> int:
 	var total := 0
 	if DirAccess.dir_exists_absolute(dir):
 		for f in DirAccess.get_files_at(dir):
+			if f.ends_with("b.res"):
+				continue  # a house mesh's blocks: read in its place, never with it
 			total += FileAccess.get_file_as_bytes(dir + f).size()
 	return total
 
@@ -273,8 +402,13 @@ func _write_stamp() -> Error:
 	var inputs := {}
 	for p: String in city_inputs():
 		inputs[p] = FileAccess.get_sha256("res://" + p) if FileAccess.file_exists("res://" + p) else ""
+	var shaders := {}
+	for path: String in _tangent_shaders:
+		var digest: String = _tangent_shaders[path][1]
+		if not digest.is_empty():
+			shaders[path.trim_prefix("res://")] = digest
 	var stamp := {"split": (split as Dictionary).get("digest", "") if split is Dictionary else "", "inputs": inputs,
-			"barrier_look": str(Solidity.barrier_look()),
+			"barrier_look": str(Solidity.barrier_look()), "tangent_shaders": shaders,
 			BarrierRules.STAMP_KEY: BarrierRules.version(CityBarriers.fence_v2)}
 	if CityBarriers.fence_v2:
 		stamp[CityBarriers.HARD_LOOK_STAMP] = CityBarriers.HARD_LOOK_VERSION

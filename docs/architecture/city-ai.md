@@ -22,6 +22,7 @@ traffic.gd      every AI car: one Driver per car on the graph, drawn as one Mult
      ├─ buses.gd         buses on traffic's BUS pool, sent to stops (send_to_stop / let_go)
      ├─ bike_riders.gd   mopeds and motorbikes (traffic's BIKE kind): their meshes, and the thrown
      │                   rider and sliding bike when the player's car hits one (a pool of 4 crashes)
+     ├─ lorries.gd       long-haul lorries: their roads, the trailer that follows, their looks
      ├─ crazy_drivers.gd voices for traffic's crazy racer-mode cars
      │    └─ crazy_route.gd  their fares: a RaceSession each, the racers' driver to a junction 0.6-1.5 km off
      ├─ crash_scenes.gd  two parked cars and a police car on a main road ahead, a taxi check, or a
@@ -65,6 +66,9 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
 | `street_exposure.gd` | Debug registry owned by `dev_harness.gd`. Crash scenes, road life, city life, pedestrians, crowds, packs and police report their own lifecycle transitions. The report polls physical actions at up to 5 Hz against the HUD-inset camera view and road level. A club action needs three runners or two cyclists visible together. Dialogue exposure follows the bubble owner’s displayed layout. A0 uses the same registry for the [destination census](../design/place-census.md). See [the street plan](../design/chases-and-living-street.md). |
 | `traffic_census.gd` | [T0 minute census](#t0-census) owned by `dev_harness.gd`. Samples the traffic view at 2 Hz and records manoeuvre starts, lateral steps, lane commits and horn requests from their owners. |
 | `traffic_manners.gd` | Town driver profiles, headway, obstruction episodes and lateral manoeuvres. Traffic supplies the lane cursor, driving gaps and reservation hooks. Crash scenes publish a directed lane span for early slowing, a safe return and occasional glances. |
+| `lane_move.gd` | What a lane move is doing and why (`Move`, `MoveReason`), named by traffic.gd's Driver and traffic_manners.gd alike, so neither holds the other ([ADR-0054](decisions/0054-no-script-rings.md)). |
+| `racer.gd`, `race_pace.gd` | One car in a race and its pace memory: the records race_session.gd keeps. |
+| `lap_sketch.gd` | The lap drawn on a closed race's offer card (closed_race.gd). |
 
 ## 2. Traffic (`traffic.gd`, `lane_graph.gd`)
 
@@ -86,6 +90,11 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
   (`on_player_bump`, `_shove`), then drifts back into its lane.
 - **Kinds**: CAR, TAXI, VAN, BUS, POLICE, NODE (a car drawn by its own node, like a rival). Each
   kind's MultiMesh draws a family of shapes picked in the instance's custom data.
+- **Street views** keep each driver's pool slot for simulation and collision. On Low and
+  Blocks without shadows, `traffic.gd` writes a dense prefix per family through the lens.
+  A driver outside the picture has row −1. Lorries keep their trailer, and the night fan
+  extends the visibility test. Beam copies use the flat rows before brake pitch. Empty
+  families skip the upload. Above returns to stable slots and clears the old packing.
 - **The API other systems use** (never move a Driver's fields by hand): `add_node_driver`,
   `add_ghost`, `remove`, `teleport`, `race_to(d, finish, dist, plan)`, `stop_racing`, `reroute`,
   `turn_next`, `remaining`, `add_police`, `park` / `unpark`, `add_parked_car`, `lane_free`,
@@ -334,7 +343,7 @@ traffic Driver because the campus paths are not in the lane graph.
 
 - **One MultiMesh, about 60 walkers** (`MAX`, scaled by quality), legs swung in `actor.gdshader`.
 - **Fixed slots in the same MultiMesh** are rented by other systems for +0 draw calls:
-  `set_fixed` (trap officers, guards), `set_guest` (city life), `set_stop` (bus stops),
+  `set_fixed` (trap officers, guards), city life's guests, `set_stop` (bus stops),
   `set_scene` (crash scenes). The slot ranges are agreed by hand today (tech-debt TD-6).
 - **Crowds, packs, fans, wellness** draw still or looping figures in the same person mesh and
   material. They switch on by the game clock and place (`hours`, weekdays).

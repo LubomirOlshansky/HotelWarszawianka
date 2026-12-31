@@ -406,24 +406,9 @@ func race_at() -> Vector2:
 	return _race_rect.get_center()
 
 
-func leave_at() -> Vector2:
-	return _leave_rect.get_center()
-
-
 func chip_at(league: String) -> Vector2:
 	var i := CHIPS.find(league)
 	return _chip_rects[i].get_center() if i >= 0 and i < _chip_rects.size() else Vector2.INF
-
-
-## Button rects in screen px (the HUD check's 44 pt rule), from the layout of the last draw.
-func button_px() -> Array[Rect2]:
-	var out: Array[Rect2] = []
-	var s := _screen()
-	var k := maxf(s.y / float(H), s.x / float(W))
-	var o := (s - Vector2(W, H) * k) * 0.5
-	for r: Rect2 in [_race_rect, _leave_rect]:
-		out.append(Rect2(r.position * k + o, r.size * k))
-	return out
 
 
 # --- drawing ------------------------------------------------------------------------------------

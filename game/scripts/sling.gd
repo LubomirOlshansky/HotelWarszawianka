@@ -9,16 +9,27 @@ extends MeshInstance3D
 ##   - the winch: hovering over the mission's own drop ring pays the rope out until the load stands on
 ##     the ground, guided to the ring's middle. The helicopter keeps its height and its controls (F,
 ##     build 21: "it keeps wanting to land"); flying off winds the rope back in. Never outside a ring
-##     the mission passes in.
+##     the mission passes in;
+##   - the pickup's word (`coach`): the one thing still missing before the rope hooks on.
 ## The node is the rope's mesh. Cost: idle nothing (no _process: the activity calls `step`).
 
 const Models := preload("res://scripts/models.gd")
 const Access := preload("res://scripts/access.gd")
+const Heli := preload("res://scripts/heli.gd")
 
 const ROPE := 10.0
 const HOOK_R := 7.0
 const HOOK_SPEED := 8.0       ## m/s, the helicopter no faster than this over the pickup
 const HOOK_HOLD := 0.8        ## s over the pickup before it hooks on
+## `coach` speaks from COACH_R m to the load until COACH_OUT.
+const COACH_R := 40.0
+const COACH_OUT := 50.0
+## "Release" comes this long (s) before the helicopter must be let go, for the thumb to answer; let go, it
+## glides on for its speed / Heli.EASE_BRAKE metres.
+const COACH_REACT := 0.4
+## A word gives way only this far inside its limit (m, m/s), and after WORD_LEAST s; "hold" comes at once.
+const COACH_EDGE := 1.0
+const WORD_LEAST := 0.5
 ## The swing (1/s): the air's drag on the load, and the damping towards the helicopter's own motion.
 ## Together they keep the rope short of SWING_WILD on a smooth flight, past it after a hard stop.
 const AIR_DRAG := 0.15
@@ -41,6 +52,8 @@ const CAREFUL := 12.0
 ## rope: enough from the cruise height and over a tenement's roof.
 const WINCH := 12.0
 const WINCH_IN := 24.0
+const PICKUP_REEL := 6.0       ## m/s when a taut pickup leaves extra line
+const PICKUP_PAY_OUT := 2.0    ## leave the ground as the helicopter climbs on a short line
 const WINCH_TOUCH := 2.0
 const GUIDE := 0.6            ## 1/s, how fast the guide line takes the load to the ring's middle
 const GUIDE_SECS := 0.9       ## s from the winch's start until the guide line pulls with all of it
@@ -67,6 +80,10 @@ const DOTS := 2.0
 const WIDEST := 0.7
 
 enum Swing { CALM, SWINGS, WILD }
+## What the pickup still misses: nothing to say, over the load, slower, down, up, or only the wait.
+enum Cue { NONE, CENTRE, RELEASE, LOWER, HIGHER, HOLD }
+## Their words in dialogue.json, group "sling".
+const CUE_TAGS: Array[String] = ["", "centre", "release", "lower", "higher", "hold"]
 const COLOURS: Array[Color] = [Access.GREEN, Color("#ffc23a"), Access.RED]
 
 ## map_builder.gd (heights), null in a check without a map.
@@ -81,6 +98,11 @@ var resting := false
 var length := ROPE
 var lowering := false
 var _guide := 0.0
+var _winding_pickup := false
+## The pickup's word on the screen now, and how long it has stood (s).
+var cue := Cue.NONE
+var _cue_t := 0.0
+var _said := {}
 ## The angle now (rad), the seconds since the hook, and the shaking so far.
 var angle := 0.0
 var secs := 0.0
@@ -145,6 +167,30 @@ static func can_hook(flat: float, above: float, speed: float) -> bool:
 	return flat <= HOOK_R and above >= 0.5 and above <= ROPE + 2.0 and speed <= HOOK_SPEED
 
 
+## The word for a helicopter at `at` flying `vel` (m/s) over a load whose top is `top`, coming from word `was`.
+## HOLD exactly while `can_hook`; before that the first thing to put right: speed, then place, then height.
+static func missing(at: Vector3, vel: Vector3, top: Vector3, was := Cue.NONE) -> Cue:
+	var to := Vector2(top.x - at.x, top.z - at.z)
+	var flat := to.length()
+	var above := at.y - top.y
+	var go := Vector2(vel.x, vel.z)
+	var speed := go.length()
+	if flat > (COACH_R if was == Cue.NONE else COACH_OUT):
+		return Cue.NONE
+	if can_hook(flat, above, speed):
+		return Cue.HOLD
+	# Where it would glide to, let go in a moment: "release" when that path meets the ring. Let go in time it
+	# keeps saying so while it glides in, instead of asking for the centre it is already coming to.
+	var fast := speed > HOOK_SPEED - (COACH_EDGE if was == Cue.RELEASE else 0.0)
+	var glide := go * (1.0 / Heli.EASE_BRAKE + (COACH_REACT if speed > HOOK_SPEED else 0.0))
+	var gliding := was == Cue.RELEASE and flat > HOOK_R and speed > 1.0
+	if (fast or gliding) and to.distance_to(Geometry2D.get_closest_point_to_segment(to, Vector2.ZERO, glide)) <= HOOK_R:
+		return Cue.RELEASE
+	if flat > HOOK_R - (COACH_EDGE if was == Cue.CENTRE else 0.0):
+		return Cue.CENTRE
+	return Cue.HIGHER if above < 0.5 else Cue.LOWER
+
+
 ## A surface `top` high is a wall for a load whose foot is at `foot`, not a floor it can slide onto.
 static func is_wall(top: float, foot: float) -> bool:
 	return top > foot + WALL
@@ -174,10 +220,39 @@ static func star_text(n: int) -> String:
 	return "★".repeat(clampi(n, 0, 3)) + "☆".repeat(3 - clampi(n, 0, 3))
 
 
+# --- the pickup ---------------------------------------------------------------------------------
+
+## The word to show now, `dt` s after the last call (see `missing`); no word flickers.
+func coach(dt: float, at: Vector3, vel: Vector3, top: Vector3) -> Cue:
+	_cue_t += dt
+	var now := missing(at, vel, top, cue)
+	if now != cue and (now in [Cue.NONE, Cue.HOLD] or cue == Cue.NONE or _cue_t >= WORD_LEAST):
+		cue = now
+		_cue_t = 0.0
+	return cue
+
+
+## [Polish, English] of the word on the screen; [] when there is none.
+func cue_words(dialogue: Node) -> Array:
+	if cue == Cue.NONE or dialogue == null:
+		return []
+	if not _said.has(cue):
+		var l: Array = dialogue.line("sling", CUE_TAGS[cue], true)
+		_said[cue] = [str(l[0]), str(l[1])] if l.size() >= 2 else []
+	return _said[cue]
+
+
+## The pickup starts again: no word yet.
+func uncoach() -> void:
+	cue = Cue.NONE
+	_cue_t = 0.0
+
+
 # --- the carry ----------------------------------------------------------------------------------
 
 ## Ties the load on: `at` its foot, `height` how tall it is.
 func hook(at: Vector3, height: float) -> void:
+	uncoach()
 	tall = height
 	p = at + Vector3(0, height, 0)
 	v = Vector3.ZERO
@@ -191,8 +266,24 @@ func hook(at: Vector3, height: float) -> void:
 	resting = true
 	lowering = false
 	_guide = 0.0
+	_winding_pickup = false
 	_paint()
 	visible = true
+
+
+## The rope on its way down to a load that is not on it yet: from the hook at `anchor` to `to`.
+func reach(anchor: Vector3, to: Vector3) -> void:
+	p = to
+	if mesh == null:
+		_paint()
+	visible = true
+	_draw(anchor)
+
+
+## Start a supported pickup's swing at the length already drawn on screen.
+func pull_taut(anchor: Vector3) -> void:
+	length = anchor.distance_to(p)
+	_winding_pickup = true
 
 
 func release() -> void:
@@ -219,8 +310,8 @@ func fly(dt: float, heli: Node3D, ring := Vector3.INF, ring_r := 0.0) -> void:
 func step(dt: float, anchor: Vector3, anchor_v: Vector3, ring := Vector3.INF, ring_r := 0.0, excused := false) -> void:
 	if not attached:
 		return
-	dt = minf(dt, 0.05)
-	secs += dt
+	secs += dt  # the missions' clock is real time: a slow frame must not stretch it
+	dt = minf(dt, 0.05)  # only the swing and the winch are clamped, so they stay stable
 	_winch(dt, anchor, anchor_v, ring, ring_r)
 	var from := anchor
 	if lowering:
@@ -268,6 +359,11 @@ func _count(dt: float, speed: float, excused: bool) -> void:
 	churn += dt if resting and Vector2(v.x, v.z).length() > MOVES else shake(angle, dt)
 
 
+## The swing now is the pilot's own: not the first yank, nor what the helicopter did by itself.
+func counts() -> bool:
+	return attached and _grace <= 0.0 and not lowering and length <= ROPE
+
+
 ## Pays the rope out over the ring, winds it in anywhere else.
 func _winch(dt: float, anchor: Vector3, anchor_v: Vector3, ring: Vector3, ring_r: float) -> void:
 	var speed := Vector2(anchor_v.x, anchor_v.z).length()
@@ -275,7 +371,12 @@ func _winch(dt: float, anchor: Vector3, anchor_v: Vector3, ring: Vector3, ring_r
 	lowering = off <= ring_r * (WINCH_KEEP if lowering else 1.0) and speed <= (WINCH_GONE if lowering else WINCH_SPEED)
 	_guide = clampf(_guide + (dt if lowering else -dt) / GUIDE_SECS, 0.0, 1.0)
 	if not lowering:
-		length = maxf(ROPE, length - WINCH_IN * dt)
+		if _winding_pickup:
+			var rate := PICKUP_REEL if length > ROPE else PICKUP_PAY_OUT
+			length = move_toward(length, ROPE, rate * dt)
+			_winding_pickup = length != ROPE
+		else:
+			length = maxf(ROPE, length - WINCH_IN * dt)
 	elif not resting:
 		# Never more rope than the load pulls: a slack rope would drop it straight down, past the guide line.
 		var foot := p.y - tall - ring.y
@@ -293,6 +394,12 @@ func stands_on(ring: Vector3, ring_r: float) -> bool:
 ## Lowering, but even the whole rope does not reach the ring: the player must come down.
 func too_high(anchor: Vector3, ring: Vector3) -> bool:
 	return lowering and anchor.y - ring.y - tall > ROPE_MOST
+
+
+## The load is planted short of the ring or on a surface above it. The winch can't pull it sideways
+## while it rests. Raise it clear and hover back over the marked set-down.
+func needs_reposition(ring: Vector3, ring_r: float) -> bool:
+	return lowering and resting and not stands_on(ring, ring_r)
 
 
 ## The top of whatever is under the load at `at`.

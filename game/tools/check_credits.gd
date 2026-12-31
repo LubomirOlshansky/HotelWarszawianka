@@ -8,6 +8,10 @@ extends SceneTree
 ##   - credits.gd names OpenStreetMap with ODbL 1.0, GUGiK, the trees' CC BY 4.0, the add-ons' MIT licences
 ##     and Godot; every add-on folder that ships (addons/*, minus the export's exclude filter) is
 ##     in credits.gd ADDONS and named on the page, and nothing in ADDONS is missing from addons/;
+##   - nothing that ships needs a file the export presets leave out: a `preload`, an `extends` path, a scene's or
+##     resource's file or a shader's include of one stops the script that names it, and all that preloads that, only
+##     in the exported game (2026-12-27: main.gd -> toilet_run.gd -> toilet_crew.gd -> cast_models.gd, a store build
+##     that stayed on the title). `load()` at run time is the film's way and passes;
 ##   - every radio track in data/radio.json is on the page, with a licence that is not "unknown";
 ##   - CREDITS.md (the repo's list) names the same data licences and add-ons;
 ##   - the settings card's DŹWIĘK → LICENCJE opens the page (6), its title says O GRZE, every tab
@@ -26,6 +30,7 @@ func _initialize() -> void:
 	_check_release()
 	_check_text()
 	_check_addons()
+	_check_left_out()
 	_check_radio()
 	_check_repo_credits()
 	await _check_panel()
@@ -43,11 +48,13 @@ func _check_release() -> void:
 	var user := PackedStringArray(["--at=1,2", "--nosave"])
 	var all := PackedStringArray(["--path", "game", "--at=1,2", "--nosave"])
 	var none := PackedStringArray()
+	var boat_v2 := PackedStringArray(["--boat-race=v2"])
 	var cases := [
 		[user, all, true, user, "debug, after --"],
 		[none, all, true, all, "debug, -- swallowed"],
 		[user, all, false, none, "release, after --"],
 		[none, all, false, none, "release, -- swallowed"],
+		[boat_v2, boat_v2, false, none, "release, experimental boat requested"],
 		[user, all, false, user, "release smoke, after --", true],
 	]
 	for c in cases:
@@ -115,6 +122,57 @@ func _export_excludes() -> PackedStringArray:
 			for f in String(cfg.get_value(s, "exclude_filter")).split(","):
 				out.append(f.strip_edges())
 	return out
+
+
+## The files that ship and need one that doesn't, per preset. An add-on's own editor code is never loaded in the game.
+func _check_left_out() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load("res://export_presets.cfg") != OK:
+		problems.append("export_presets.cfg not readable")
+		return
+	var needs := {}  # file -> the res:// paths it can't load without
+	_read_needs("res://", needs)
+	var presets := 0
+	for s in cfg.get_sections():
+		if not cfg.has_section_key(s, "exclude_filter"):
+			continue
+		presets += 1
+		var masks := String(cfg.get_value(s, "exclude_filter")).split(",", false)
+		for f: String in needs:
+			if _left_out(f, masks):
+				continue
+			for need: String in needs[f]:
+				if _left_out(need, masks):
+					problems.append("preset %s leaves out %s, which %s can't load without" % [cfg.get_value(s, "name", s), need, f])
+	if presets == 0 or needs.size() < 100:
+		problems.append("only %d presets and %d files read for what the export leaves out" % [presets, needs.size()])
+	print("left out of the export: %d files that need another, in %d presets" % [needs.size(), presets])
+
+
+func _left_out(path: String, masks: PackedStringArray) -> bool:
+	for m in masks:
+		if path.matchn(m.strip_edges()) or path.trim_prefix("res://").matchn(m.strip_edges()):
+			return true
+	return false
+
+
+func _read_needs(dir: String, out: Dictionary) -> void:
+	var hard := RegEx.create_from_string("(?:\\bpreload\\(\\s*|^\\s*extends\\s+|^\\[ext_resource .*path=|^\\s*#include\\s+)\"(res://[^\"]+)\"")
+	for d in DirAccess.get_directories_at(dir):
+		if not d.begins_with(".") and not (dir == "res://" and d == "addons"):
+			_read_needs(dir.path_join(d), out)
+	for f in DirAccess.get_files_at(dir):
+		if not f.get_extension() in ["gd", "tscn", "tres", "gdshader", "gdshaderinc"]:
+			continue
+		var path := dir.path_join(f)
+		var found := {}
+		for line in FileAccess.get_file_as_string(path).split("\n"):
+			if f.get_extension() == "gd" and line.strip_edges().begins_with("#"):
+				continue
+			for m in hard.search_all(line):
+				found[m.get_string(1)] = true
+		if not found.is_empty():
+			out[path] = found.keys()
 
 
 func _check_radio() -> void:

@@ -30,31 +30,370 @@ static var warm_view: SubViewport
 ## build goes on, seldom enough that the city is not drawn hundreds of times unseen.
 const WARM_EVERY_MS := 500
 static var _warm_at_ms := 0
+## A first launch only (`_first`): until the build's last steps (`warm_look`), the warm-up draws through this
+## camera, which stands AWAY m off the map and sees nothing. The engine asks its worker threads for the
+## pipelines of every new surface when a view is about to be drawn, seen or not, but a surface that IS
+## seen makes the frame wait for them: the first one stood still for 10 s on the Samsung A56's first
+## launch while the build could have gone on beside the workers (4.6 s this way, 2026-12-23).
+const AWAY := 1.0e5
+static var _away: Camera3D
+## The step whose own frame is the first to draw the city itself: the last but one.
+const LOOK_AFTER := "build7"
+## Nothing is compiled yet on this phone (`first_launch`, read as the build begins). With the pipelines
+## kept, the empty view cost the same phone 5.5 s a launch, so later launches draw the city itself.
+static var _first := false
+
+
+## Whether the engine started with no saved pipelines: `driver` is the rendering driver, `noted` whether
+## the last launch left a file the engine takes (`KEPT_NOTE`). Vulkan only: Metal's are kept by the
+## system, where the game can't see them.
+static func first_launch(driver: String, noted: bool) -> bool:
+	return driver == "vulkan" and not noted
+
+
+## The warm-up may start: `view` is the hidden 3D view, its camera, level and light as at play.
+static func warm_start(view: SubViewport) -> void:
+	warm_view = view
+	if not _first:
+		return
+	_away = Camera3D.new()
+	_away.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_away.size = 1.0
+	_away.far = 10.0
+	view.add_child(_away)
+	_away.position = Vector3(AWAY, AWAY, AWAY)
+
+
+## The build is nearly done: from here the warm-up draws the city itself, so what only a real draw
+## compiles (the specializations) is made under the title too.
+static func warm_look() -> void:
+	if _away != null:
+		_away.queue_free()
+	_away = null
+
+
 ## The frames this build let through and the time they took: the loading bar's own price (main.gd
 ## prints it, so a phone's log says how much of the wait was work and how much was drawing).
 static var frames := 0
 static var waited_ms := 0
 
 
-## The engine's saved pipelines (Vulkan only; none on Metal, where the system keeps them), in bytes.
+## The engine's saved pipelines (Vulkan only; none on Metal, where the system keeps them), in bytes: what
+## the engine can load, so a file it turns away (`left_over` not 0) counts as none.
 ## The engine writes them when they have grown by the project's `save_chunk_size_mb`, else only when the
 ## game quits, and a phone's app never quits, it is killed: at the engine's 3 MB the Samsung A56 built
 ## the same 68 in an 8.5 s frame on every launch (2026-12-22). project.godot sets 0.25 MB.
-static func kept_bytes() -> int:
+const PIPES_DIR := "user://vulkan"
+static func kept_bytes(dir: String = PIPES_DIR) -> int:
 	var total := 0
-	if not DirAccess.dir_exists_absolute("user://vulkan"):
-		return 0
-	for f in DirAccess.get_files_at("user://vulkan"):
-		var file := FileAccess.open("user://vulkan/" + f, FileAccess.READ)
-		if file != null:
+	for path: String in _pipe_files(dir):
+		var file := FileAccess.open(path, FileAccess.READ)
+		if file != null and left_over(file) == 0:
 			total += file.get_length()
 	return total
+
+
+static func _pipe_files(dir: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	if DirAccess.dir_exists_absolute(dir):
+		for f: String in DirAccess.get_files_at(dir):
+			if f.ends_with(".cache"):
+				out.append(dir.path_join(f))
+	return out
+
+
+## The engine's own header in that file (4.7.2, rendering_device_driver_vulkan.h `PipelineCacheHeader`):
+## its size, and the mark it starts with; the length of the data follows the mark.
+const PIPES_HEADER := 48
+const PIPES_MAGIC := 869
+
+
+## Bytes at the end of a saved pipelines file that its header doesn't count. The engine asks the driver
+## for the size, then for the data; when a worker adds a pipeline in between, the data comes out shorter
+## than the file made for it, and the next launch turns the whole file away for that ("data_size" is not
+## the file's) and compiles everything again (the A56's second launch, 9.8 s in one frame, 2026-12-23).
+## Below 0: the bytes still missing of a file the engine is just writing.
+static func left_over(file: FileAccess) -> int:
+	if file.get_length() <= PIPES_HEADER:
+		return -1
+	file.seek(0)
+	if file.get_32() != PIPES_MAGIC:
+		return 0
+	return int(file.get_length()) - PIPES_HEADER - int(file.get_32())
+
+
+## Mend a file with such an end. Cutting it off is not enough: when the driver finds its data grown since
+## it was asked for the size, it may hand over next to none (the Samsung A56, 2026-12-25: 1.97 MB of
+## 1.98 MB missing, and the next launch had all its pipelines to compile). So the last whole save is put back
+## (`GOOD_COPY`); without one the cut file stays if it holds the larger part, else it goes. A file
+## shorter than its header says is one the engine is just writing, or, SETTLED_S later, one it never finished.
+## The engine's file is never changed in place, only replaced: a save under way then writes on into the
+## file that is gone, and the whole one stays.
+const SETTLED_S := 5
+static func mend_pipelines(dir: String = PIPES_DIR) -> void:
+	for path: String in _pipe_files(dir):
+		var file := FileAccess.open(path, FileAccess.READ)
+		if file == null:
+			continue
+		var extra := left_over(file)
+		if extra == 0 or (extra < 0 and int(Time.get_unix_time_from_system()) - FileAccess.get_modified_time(path) < SETTLED_S):
+			continue
+		_save_owed = true
+		var whole := maxi(file.get_length() - extra, 0) if extra > 0 else 0
+		var how := "thrown away"
+		var good := path + GOOD_COPY
+		if _size(good) > whole and (file.get_length() < PIPES_HEADER or _same_driver(file, good)):
+			how = "the last whole save put back (%s)" % error_string(_copy(good, path))
+		elif whole > extra:
+			how = "cut off (%s)" % error_string(_copy(path, path, whole))
+		else:
+			DirAccess.remove_absolute(path)
+		print("pipelines: %d bytes too many in the saved file, %d good ones: %s" % [extra, whole, how])
+
+
+## The last whole save of a file, beside it.
+const GOOD_COPY := ".good"
+## Where the header names the driver (vendor, device, version, UUID): behind mark, length and hash.
+const PIPES_DRIVER_AT := 16
+
+
+static func _same_driver(file: FileAccess, other: String) -> bool:
+	var good := FileAccess.open(other, FileAccess.READ)
+	if good == null:
+		return false
+	file.seek(PIPES_DRIVER_AT)
+	good.seek(PIPES_DRIVER_AT)
+	return file.get_buffer(PIPES_HEADER - PIPES_DRIVER_AT) == good.get_buffer(PIPES_HEADER - PIPES_DRIVER_AT)
+
+
+## The first `size` bytes (all, below 0) of a file, written beside and renamed once they are whole, so
+## that neither an app killed in the middle nor a save under way leaves half a file.
+static func _copy(from: String, to: String, size: int = -1) -> Error:
+	var data := FileAccess.get_file_as_bytes(from)
+	if size >= 0:
+		data = data.slice(0, size)
+	var part := to + ".part"
+	var file := FileAccess.open(part, FileAccess.WRITE)
+	if file == null:
+		return FileAccess.get_open_error()
+	file.store_buffer(data)
+	file.close()
+	file = FileAccess.open(part, FileAccess.READ)
+	if file == null or file.get_length() != data.size() or left_over(file) != 0:
+		if file != null:
+			file.close()
+		DirAccess.remove_absolute(part)
+		return ERR_FILE_CORRUPT
+	file.close()
+	return DirAccess.rename_absolute(part, to)
+
+
+## A file beside the engine's, there while the engine's last save is one the next start takes. The build
+## can't ask the engine's file itself: the engine reads it as the app starts and may write it again before
+## the build begins, so what lies there then says little of what was loaded.
+const KEPT_NOTE := "kept"
+## How often the engine's file is looked over: a phone kills the app without a word, so this is how long
+## a save that needs mending can lie there.
+const LOOK_EVERY_S := 1.0
+## The engine's files as they were last looked over: size and time of each.
+static var _looked := ""
+## The look at work on a worker thread, -1 for none: a copy of 2 MB would show in a frame.
+static var _look_task := -1
+## The looks go on for as long as the app runs, one chain of them: a scene loaded again builds again.
+static var _looking := false
+
+
+static func _size(path: String) -> int:
+	return FileAccess.get_size(path) if FileAccess.file_exists(path) else 0
+
+
+static func noted(dir: String = PIPES_DIR) -> bool:
+	return FileAccess.file_exists(dir.path_join(KEPT_NOTE))
+
+
+## Whether the engine turned its file away at this start: not whole, and not written since.
+static func turned_away(before_start_s: int, extra: int) -> bool:
+	return before_start_s > 1 and extra != 0
+
+
+## The engine's files changed since the last look (their size and time only: cheap enough for a frame).
+static func _changed(dir: String) -> bool:
+	var now := int(Time.get_unix_time_from_system())
+	var seen := ""
+	var fresh := false
+	for path: String in _pipe_files(dir):
+		var at := FileAccess.get_modified_time(path)
+		seen += "%d %d " % [at, FileAccess.get_size(path)]
+		fresh = fresh or now - at <= SETTLED_S + 1  # it may be written again in the same second, or never be finished
+	var changed := seen != _looked or fresh
+	_looked = seen
+	return changed
+
+
+## Mend what the engine saved since the last look, keep a copy of a whole save, and leave the note right
+## for the next start.
+static func look_over(dir: String = PIPES_DIR) -> void:
+	_files.lock()
+	_look(dir)
+	_files.unlock()
+
+
+## One look at a time: the app can go to the background in the middle of one.
+static var _files := Mutex.new()
+static func _look(dir: String) -> void:
+	mend_pipelines(dir)
+	for path: String in _pipe_files(dir):
+		var file := FileAccess.open(path, FileAccess.READ)
+		var good := path + GOOD_COPY
+		if file != null and left_over(file) == 0 \
+				and (_size(good) != file.get_length() or FileAccess.get_modified_time(good) < FileAccess.get_modified_time(path)):
+			file.close()
+			_copy(path, good)
+	var note := dir.path_join(KEPT_NOTE)
+	if kept_bytes(dir) == 0:
+		DirAccess.remove_absolute(note)
+	elif not noted(dir):
+		FileAccess.open(note, FileAccess.WRITE)
+
+
+static func _keep_looking() -> void:
+	if _look_task >= 0 and WorkerThreadPool.is_task_completed(_look_task):
+		WorkerThreadPool.wait_for_task_completion(_look_task)
+		_look_task = -1
+	var counts := pipeline_counts()
+	_quiet = _quiet + 1 if counts == _counts and not on else 0
+	_counts = counts
+	if _look_task < 0:
+		# First the save: a file just written counts as changed for some seconds, and it is replaced here anyway.
+		if save_now(_save_owed, _quiet, _saves):
+			_saves += 1
+			_saved_counts = counts
+			_save_owed = false  # the next looks tell whether it came out whole
+			_look_task = WorkerThreadPool.add_task(_save_pipelines.bind("all quiet"), false, "pipelines save")
+		elif _changed(PIPES_DIR):
+			_look_task = WorkerThreadPool.add_task(look_over.bind(PIPES_DIR), false, "pipelines file")
+	(Engine.get_main_loop() as SceneTree).create_timer(LOOK_EVERY_S).timeout.connect(_keep_looking)
+
+
+## The engine saves only while it compiles, just when a save can come out short, and then not again until
+## there are another 0.25 MB: on the A56 the last whole save of a first launch was once 1.0 of 1.8 MB, and
+## the next launch compiled the rest in a frame of 5 s (2026-12-26). So after a first build or a short save
+## the game has the engine save everything: once nothing has been compiled for QUIET_LOOKS looks, again
+## when that came out short too, and when the app goes to the background (`Watch`), as a player may leave
+## before a quiet moment comes (16 s after the city, the same day).
+const QUIET_LOOKS := 1
+## At most so many in one run, should a driver never hand over a whole one.
+const SAVES_MAX := 10
+## How long to wait at most for the file the engine was asked for, before it is looked over.
+const WRITE_MS := 2000
+static var _save_owed := false
+static var _saves := 0
+static var _quiet := 0
+static var _counts := PackedInt32Array()
+## What was compiled as the last save was asked for.
+static var _saved_counts := PackedInt32Array()
+
+
+static func save_now(owed: bool, quiet: int, saves: int) -> bool:
+	return owed and quiet >= QUIET_LOOKS and saves < SAVES_MAX
+
+
+## Have the engine save everything and look the file over, up to `tries` times until it is whole and
+## bigger (a save of the engine's own under way swallows the request). It waits for the pool, so
+## it must not run in it.
+static func _save_whole(why: String, tries: int) -> void:
+	for i: int in tries:
+		_save_owed = false
+		var before := _stamp()
+		var had := kept_bytes()
+		_save_pipelines(why)
+		var until := Time.get_ticks_msec() + WRITE_MS
+		while Time.get_ticks_msec() < until and _stamp() == before:
+			OS.delay_msec(50)
+		OS.delay_msec(100)  # the rest of the file
+		look_over(PIPES_DIR)
+		if not _save_owed and kept_bytes() > had:
+			return
+	_save_owed = true  # none came: the looks try again once the app is back
+
+
+## Size and time of the engine's files, to see a new save by.
+static func _stamp() -> String:
+	var out := ""
+	for path: String in _pipe_files(PIPES_DIR):
+		out += "%d %d " % [FileAccess.get_modified_time(path), FileAccess.get_size(path)]
+	return out
+
+
+## The app goes to the background: Android may kill it there without a word, and nothing new is compiled
+## meanwhile, so what the last save doesn't have is saved now.
+## Several tries: soon after the build the pool still works at the crowd's routes and the minimap, and the
+## shaders begun before must finish. A thread of its own, as this waits for work in the pool.
+const LEAVE_TRIES := 8
+static var _leaving: Thread
+static func leave() -> void:
+	if (_save_owed or pipeline_counts() != _saved_counts) and (_leaving == null or not _leaving.is_alive()):
+		_saved_counts = pipeline_counts()
+		if _leaving != null:
+			_leaving.wait_to_finish()
+		_leaving = Thread.new()
+		_leaving.start(_save_whole.bind("the app is left", LEAVE_TRIES))
+
+
+## Tells `leave` of it: a static script gets no notifications.
+class Watch extends Node:
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_APPLICATION_PAUSED:
+			LoadYield.leave()
+
+
+## The engine looks whether to save as it makes a pipeline, so it is given a tiny one to make, a new one
+## each time (one it knows from an earlier launch would not make the cache grow), with the size it waits
+## for at nothing. On a worker thread, as the driver's compiler would show in a frame: only the freeing has
+## to be on the render thread.
+const SAVE_SIZE := "rendering/rendering_device/pipeline_cache/save_chunk_size_mb"
+## The project's own size, read once before any save starts: two saves can overlap (a quiet one and the one
+## on leaving), and one that read it in between would put the other's nothing back for good.
+static var _save_size := 0.25
+static func _save_pipelines(why: String) -> void:
+	var rd := RenderingServer.get_rendering_device()
+	if rd == null:
+		return
+	var source := RDShaderSource.new()
+	source.source_compute = "#version 450\nlayout(local_size_x = 1) in;\nlayout(set = 0, binding = 0, std430) buffer B { uint n; } b;\nvoid main() { b.n += %du; }\n" % (Time.get_ticks_usec() + int(Time.get_unix_time_from_system()) * 1000 & 0x7fffffff)
+	var shader := rd.shader_create_from_spirv(rd.shader_compile_spirv_from_source(source))
+	if not shader.is_valid():
+		return
+	ProjectSettings.set_setting(SAVE_SIZE, 0.0)
+	var pipe := rd.compute_pipeline_create(shader)
+	ProjectSettings.set_setting(SAVE_SIZE, _save_size)
+	print("pipelines: %s, the engine asked to save them" % why)
+	for rid: RID in [pipe, shader]:
+		if rid.is_valid():
+			RenderingServer.call_on_render_thread(rd.free_rid.bind(rid))
 
 
 ## Start the clock of a build under the title.
 static func begin() -> void:
 	on = true
-	print("pipelines: %d KB kept from earlier launches" % (kept_bytes() / 1024))
+	var driver := RenderingServer.get_current_rendering_driver_name()
+	var start := int(Time.get_unix_time_from_system() - Time.get_ticks_msec() / 1000.0)
+	var written := ""
+	var away := false
+	for path: String in _pipe_files(PIPES_DIR):
+		var file := FileAccess.open(path, FileAccess.READ)
+		var before := start - FileAccess.get_modified_time(path)
+		away = away or file == null or turned_away(before, left_over(file))
+		written = " (written %d s %s this start)" % [absi(before), "before" if before > 0 else "after"]
+	_first = first_launch(driver, noted() and not away)
+	print("pipelines: %d KB kept from earlier launches%s%s" % [kept_bytes() / 1024, written,
+			", the first launch: compiled beside the build" if _first else ""])
+	_save_owed = _save_owed or _first
+	if driver == "vulkan" and not _looking:
+		_looking = true
+		_save_size = ProjectSettings.get_setting(SAVE_SIZE)
+		(Engine.get_main_loop() as SceneTree).root.add_child.call_deferred(Watch.new())
+		_keep_looking()
 	frames = 0
 	waited_ms = 0
 	_gap_ms = GAP_MS
@@ -86,16 +425,24 @@ static func tick(what: String = "") -> void:
 ## A frame at the end of one of main.gd's own steps: always shown, and the hidden city is drawn in
 ## it, so each step ends with its parts seen.
 static func step(what: String) -> void:
+	if what == LOOK_AFTER:
+		warm_look()
 	await _frame(Engine.get_main_loop() as SceneTree, what, true)
 
 
 static func _frame(tree: SceneTree, what: String, draw_city: bool) -> void:
 	var t0 := Time.get_ticks_msec()
+	var cam: Camera3D = null
 	if draw_city and warm_view != null:
 		_warm_at_ms = t0
 		warm_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		if _away != null:
+			cam = warm_view.get_camera_3d()
+			_away.make_current()
 	var pipes := pipeline_counts()
 	await tree.process_frame
+	if cam != null:
+		cam.make_current()  # the build's own steps read the view's camera
 	_last_ms = Time.get_ticks_msec()
 	frames += 1
 	waited_ms += _last_ms - t0

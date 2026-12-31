@@ -102,7 +102,7 @@ func setup(places: Dictionary) -> bool:
 			s["at"] = places[str(s["place"])]
 			placed += 1
 	_mat = ShaderMaterial.new()
-	GpuQuirks.give_building(_mat, Tiers.walls(Tiers.level))  # the city's own copy, so no new shader is compiled
+	GpuQuirks.give_building(_mat, Tiers.rooms(Tiers.level))  # the city's own, so no new shader is compiled
 	_mat.set_shader_parameter("fade_radius", 0.0)
 	_mat.set_shader_parameter("occlusion_radius", 100000.0)
 	_mat.set_shader_parameter("ghost_keep", 0.0)
@@ -479,13 +479,6 @@ func _play_frame(dt: float) -> void:
 
 func playing() -> bool:
 	return _playing >= 0
-
-
-func played_total() -> int:
-	var n := 0
-	for s in spots:
-		n += int(wallet != null and wallet.tapes.has(str(s["id"])))
-	return n
 
 
 ## The tape-rewind sound, made once: 1.3 s of a fast warbling whir rising in pitch with tape

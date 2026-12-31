@@ -553,6 +553,8 @@ func _check_dodge(data: Dictionary, digest: PackedStringArray) -> void:
 			break
 	_expect(w >= 0, "no walker to drive at")
 	var closest := 99.0
+	var reactions := [0]
+	f.person_disturbed.connect(func(): reactions[0] += 1)
 	if w >= 0:
 		var p0: Vector3 = f.walker_at(w)
 		var fwd := Vector2(-sin(f.w_yaw[w]), -cos(f.w_yaw[w]))
@@ -566,7 +568,7 @@ func _check_dodge(data: Dictionary, digest: PackedStringArray) -> void:
 			var shown := Vector2(b.x, b.z) + f.w_off[w]
 			closest = minf(closest, shown.distance_to(c))
 		_expect(closest >= Fans.DODGE_MISS - 0.4, "a walker let the car come within %.1f m" % closest)
-		_expect(f.dodges >= 1, "no dodge counted")
+		_expect(f.dodges >= 1 and reactions[0] == f.dodges, "actual fan dodge reaches the safety observer once")
 		# The car gone: back on the footway.
 		car_at = Vector3.INF
 		for k in 60:

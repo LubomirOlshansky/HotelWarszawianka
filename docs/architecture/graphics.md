@@ -27,7 +27,7 @@ after the scale-up, so they stay sharp and need no 3D transparency.
 | Shader | Draws |
 | --- | --- |
 | `ground.gdshader` | Ground, parks, paths, roads, markings, rails (layers in UV.x) |
-| `building.gdshader` | LoD2 and OSM buildings and landmarks; a frozen copy on Adreno 6xx (`old_adreno/`) and copies for Low, Medium and High with the switches they do not use as constants (`gpu_quirks.gd` `Walls`) |
+| `building.gdshader` | LoD2 and OSM buildings and landmarks; a frozen copy on Adreno 6xx (`old_adreno/`) and a copy with the rooms behind the windows for Ultra and Max (`gpu_quirks.gd` `ROOMS_ON`) |
 | `actor.gdshader` | Everything that moves: cars, trams, people (legs swing in the shader) |
 | `foliage.gdshader` | Tree crowns and the parked cars' paint. Trees: the kind (instance custom r, `map_builder.gd` TreeKind) bends the crown into its silhouette; the leaves left come from the shader global `tree_season` and the kind's row of `tree_look` (`map_builder.gd` TREE_LOOK): full, thin (the whole crown fading evenly towards twig brown, no patches, no discard) or bare (a warm brown twig crown keeping 18 % of its leaf tint, short limbs, UV 1, 1, width in world metres from CUSTOM0); nothing seasonal in the instance data; `limbs` 0 on Low (`tiers.gd` tree_limbs) |
 | `fixture.gdshader`, `glow.gdshader`, `neon.gdshader` | Lamps, additive light cones, neon signs (night only); a billboard halo keeps its instance's scale (the towers' red aviation lamps, map_builder.gd `_aviation_lamps`, ride in the street lamps' halo MultiMesh at 0.42 size) |
@@ -82,6 +82,11 @@ Physical `M_PANE` retains its class, rank and tone fields.
 
 - `tiers.gd` defines Low, Medium, High, Ultra and Max. Auto starts from the device class and
   saved drops. Max is manual. Each level budgets pixels, shadows, reflections, glow and population.
+- `Tiers.image_scale` caps the effective Low Behind and Inside image at 0.26 MP.
+  Blocks keeps 0.12 MP. Full, explicit lines and the HUD retain their sizes. The Low
+  and Blocks lens draws one precipitation layer. Ordinary bench batches go out at
+  40 m on Low or 25 m on Blocks and return inside 90% of the range. Governor and
+  zoom cuts still apply. The overhead camera restores the usual rules.
 - `governor.gd` trims traffic, walkers, reflection steps, decorative batches or small casters
   under pressure. It skips inactive cuts and restores the most recent effective cut first.
   Flight and wide views can temporarily trim further. The governor keeps the pixel scale, shadow

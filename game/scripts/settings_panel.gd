@@ -13,7 +13,7 @@ extends Control
 ##     "Kamera za autem · Camera follows the car" On / Off (the old CAM button, now with its
 ##     state in view; Point with the camera off is the Fixed camera scheme);
 ##   Świat · World: Time of day (the old TIME button), Weather (RAIN), Traffic;
-##   Obraz · Picture: the camera (Klasyczna or Wznosząca, 2026-12-05), Quality (loop G1: Auto, the default, then Low, Medium,
+##   Obraz · Picture: camera, Quality (loop G1: Auto, the default, then Low, Medium,
 ##     High, Ultra, Experimental; Auto's English line names the level it picked here), Frame
 ##     rate, the performance overlay and the TEST bench;
 ##   Dźwięk · Sound: volume, radio, effects (− and + in tenths, or drag along the bar).
@@ -30,6 +30,7 @@ extends Control
 ## 2026-11-01: Jazda's first column ends with "Utknąłeś? · Stuck?" and POMOC DROGOWA (closes the
 ## card and tows the car onto the nearest road: main.gd `_unstuck`, key "unstuck").
 
+signal river_race_requested
 signal changed(key: String, value: Variant)
 signal closed
 
@@ -39,14 +40,12 @@ const Lang := preload("res://scripts/lang.gd")  # one language at a time
 const KebabStand := preload("res://scripts/kebab_stand.gd")  # the auto-pour heading's words
 const FollowCamera := preload("res://scripts/follow_camera.gd")  # DEV's test sliders' steps
 const FeelTune := preload("res://scripts/feel_tune.gd")  # DEV's „Strojenie jazdy" steps
+const Tiers := preload("res://scripts/tiers.gd")
 const ACCENT := UiKit.GOLD
 const INK := UiKit.INK
 const SUB := UiKit.SECONDARY_INK
 const DIM := UiKit.DIM
-## The HUD's card recipe (hud.gd CARD_BG).
-const CARD_BG := UiKit.CARD
 ## Type sizes in points (hud.gd's scale).
-const T_HEAD := UiKit.T_CLOCK
 const T_BODY := UiKit.T_BODY
 const T_SUB := UiKit.T_SUB
 const T_LABEL := UiKit.T_LABEL
@@ -85,7 +84,6 @@ const ACCESS_GAP := 3.0
 ## Names from before (old --settings-tab values, saved shot lists).
 const PAGE_ALIAS := {"driving": "controls", "world": "game", "sound": "picture"}
 static var NOTEBOOK_TAB: int = PAGES.find("notebook")
-static var ACCESS_TAB: int = PAGES.find("access")
 static var CREDITS_PAGE: int = PAGES.find("credits")
 static var TIPS_PAGE: int = PAGES.find("tips")
 static var HOWTO_PAGE: int = PAGES.find("howto")
@@ -118,9 +116,10 @@ const SEASON := [["Lato", "Summer"], ["Zima", "Winter"]]
 const TRAFFIC := [["Pustawo", "Almost empty"], ["Mało", "Low"], ["Normalnie", "Normal"], ["Tłoczno", "Busy"]]
 ## Loop G1: index 0 is Auto (settings.gd AUTO), then the levels (tiers.gd LOW..ULTRA) one up.
 ## F 2026-11-10: Experimental after Ultra (tiers.gd: Ultra plus the trailer's extras, to test on the
-## phone; this session only, never saved).
+## phone; this session only, never saved). F 2026-12-25: Klocki, the city as blocks for the weakest phones, last
+## because it is another look, not a step above Max (tiers.gd BLOCKS).
 const QUALITY := [["Auto", "auto"], ["Niska", "Low"], ["Średnia", "Medium"], ["Wysoka", "High"], ["Ultra", "Ultra"],
-		["Maks", "Max"]]
+		["Maks", "Max"], ["Klocki", "Blocks"]]
 ## Perf thread (F 2026-11-20): the 3D image, the pixel look's own (x2 on a phone) or the screen's own
 ## pixels (settings.gd image_full, tiers.gd full_image).
 const IMAGE := [["Piksel", "Pixel"], ["Pełny", "Full"]]
@@ -142,11 +141,8 @@ const CAMERA_VIEW := [["Normalny", "Normal"], ["Z góry", "Top"], ["Z lotu", "Ae
 const STREET_CAM := [ON_OFF[0], ["Za autem", "Behind"], ["Z kabiny", "Inside"], ["Wysoko", "High"]]
 ## grades.gd SETTING, in its order.
 const GRADE := [["Natura", "Natural"], ["Neon", "Neon"], ["Klasyk", "Classic"], ["Taco", "Taco"]]
-## F (2026-11-07): the camera's angle over the ground (30° the default); 2026-11-24 a fourth choice,
-## straight down. Camera rework (F 2026-12-05): Klasyczna (the 30° view) or Wznosząca, the rising
-## chase (follow_camera.gd VIEW_RISING: steeper and wider as the car speeds up); the other angles
-## and the north-up top (0 of 7 players who tried it kept it) are DEV's.
-const ANGLE := [["Klasyczna", "Classic"], ["Wznosząca", "Rising"]]
+## Camera choices in FollowCamera.CAMERA_CHOICES order. The `angle` key keeps its saved stats meaning.
+const ANGLE := [["Klasyczna", "Classic"], ["Wznosząca", "Rising"], ["Za autem", "Behind"], ["Z kabiny", "Inside"]]
 ## Loop 2b: frames per second (settings.gd FPS: 60, 30) and the benchmark button.
 const FPS := [["60 płynnie", "60 smooth"], ["30 bateria", "30 battery"]]
 ## H1: the Realnie switch on the DEV page (settings.gd `handling`: 0 off, 1 the car with weight);
@@ -156,7 +152,7 @@ const HANDLING := [["Zwykle", "Arcade"], ["Realnie", "Grounded"]]
 const CHATTER := [["Mało", "Quiet"], ["Średnio", "Some"], ["Dużo", "Lots"]]
 ## Settings rows (F 2026-11-14): the car's collision answer (settings.gd `collide`, collide_rules.gd
 ## PRESETS: v1, soft, mid, firm), short words like the handling's.
-const COLLIDE := [["Klasyka", "Classic"], ["Miękko", "Soft"], ["Średnio", "Medium"], ["Twardo", "Firm"]]
+const COLLIDE := [["Klasyka", "Classic"], ["Miękko", "Soft"], ["Średnio", "Medium"], ["Twardo", "Firm"], ["Mid2", "Mid2"]]
 ## The mission arrow (F 2026-12-03, settings.gd `arrow`, access.gd ARROW_*): the road route, straight
 ## at the target, none (the third option is ON_OFF's "Wył." / "Off", added where the row is built, so
 ## the Polish words stay inside the architecture check's band).
@@ -399,16 +395,16 @@ func _build() -> void:
 		_steps(world[1], row[2], row[3], 100.0)
 	# Obraz · Picture: the camera angle and colours; Quality; the photo mode. (Frame rate and
 	# Piksel/Pełny went to DEV in step 3.) 2026-11-01 (F): the Style picker is gone; 2026-11-22 (F):
-	# the Retro filter too. Camera: Klasyczna or Wznosząca (follow_camera.gd angle_of), key "angle".
+	# the Retro filter too. The Camera row uses FollowCamera.CAMERA_CHOICES, key "angle".
 	# Screens v3: one setting a row (a name, its pill on the right); two in a row overflowed a 667 pt phone.
 	# Each button stands by the row it belongs to and the three volumes share the last: a fifth row ran off
 	# the foot of a small phone.
-	var picture := _rows(body, [2, 1, 2, 3])
+	var picture := _rows(body, [1, 2, 2, 3])
 	_heading(picture[0], "Kamera", "Camera")
 	_segments(picture[0], "angle", ANGLE)
 	# F (2026-11-15): the colour look (grades.gd SETTING, key "grade"), under it.
-	_heading(picture[2], "Kolory", "Colours")
-	_segments(picture[2], "grade", GRADE)
+	_heading(picture[1], "Kolory", "Colours")
+	_segments(picture[1], "grade", GRADE)
 	# Two pickers in one row: narrower buttons (still over 44 pt) keep the card's width.
 	# Step 4: the preset (Auto, Battery, Best, or Custom) and WIĘCEJ for the level, the frame
 	# rate and Piksel/Pełny (the advanced page, built below).
@@ -433,7 +429,7 @@ func _build() -> void:
 	photo.pressed.connect(func():
 		close()
 		changed.emit("fotka", 1))
-	picture[1].add_child(photo)
+	picture[2].add_child(photo)
 	# The volumes: a bar each, tapped or dragged (the pad steps it), no − and + (three share the row).
 	for i in LEVELS.size():
 		var cell := picture[5 + i]
@@ -917,8 +913,11 @@ func _dev_page(body: Control) -> Control:
 	# TESTY
 	var tests := _cells(_dev_sections[3], [1, 2, 2])
 	_heading(tests[0], "Licznik wydajności", "Performance overlay")
-	var perf_row := HBoxContainer.new()
-	perf_row.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
+	var perf_row := HFlowContainer.new()  # the tests wrap: in one row the last ones stood off a phone's screen
+	for gap: String in ["h_separation", "v_separation"]:
+		perf_row.add_theme_constant_override(gap, ceili(UiKit.GAP * pt))
+	tests[0].size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	perf_row.name = "dev_tests"
 	tests[0].add_child(perf_row)
 	_segments(perf_row, "perf", ON_OFF)
 	# Loop 2b: a minute on the bench route, then a result card to copy (main.gd).
@@ -928,8 +927,7 @@ func _dev_page(body: Control) -> Control:
 		close()
 		changed.emit("bench", 1))
 	perf_row.add_child(bench)
-	# Bokiem na Narodowym's grey box (drift_stadium.gd, critique-drift.md 4): the drift practice on
-	# the stadium floor, so F can hold it on the phone before the quest exists.
+	# Bokiem na Narodowym's practice (drift_stadium.gd) without the quest, to try the car on a phone.
 	var drift := _word_button("BOKIEM", "DRIFT")
 	drift.name = "drift"
 	drift.pressed.connect(func():
@@ -951,6 +949,14 @@ func _dev_page(body: Control) -> Control:
 		close()
 		changed.emit("closed_race", 1))
 	perf_row.add_child(track)
+	var river_words := Dialogue.words("settings", "river_race")
+	var river := _word_button(river_words[0], river_words[1])
+	river.name = "river_race"
+	river.pressed.connect(func() -> void:
+		close()
+		river_race_requested.emit())
+	perf_row.add_child(river)
+
 	# ... and its pilot from behind the car: a lap past Hala Koszyki between barriers, and the same lap
 	# from above, to compare (F 2026-12-23).
 	var koszyki := _word_button("KOSZYKI", "KOSZYKI")
@@ -965,6 +971,35 @@ func _dev_page(body: Control) -> Control:
 		close()
 		changed.emit("closed_race", 3))
 	perf_row.add_child(koszyki_above)
+	# The rally stage on Karowa (rally.gd), from behind the car and from above, to compare (F 2026-12-25).
+	for v: Array in [[1, "RAJD", "RALLY"], [2, "RAJD KAMERA MIASTA", "RALLY CITY CAMERA"]]:
+		var stage := _word_button(v[1], v[2])
+		stage.name = "rally_%d" % v[0]
+		stage.pressed.connect(func():
+			close()
+			changed.emit("rally", v[0]))
+		perf_row.add_child(stage)
+	# The timed boar round-up by the Palace (boar_rush.gd), for F to try (2026-12-26).
+	var boars := _word_button("DZIKI", "BOARS")
+	boars.name = "boar_rush"
+	boars.pressed.connect(func():
+		close()
+		changed.emit("boar_rush", 1))
+	perf_row.add_child(boars)
+	# The portable toilets on Wisłostrada (toilet_run.gd), the test: F drives it before the whole mission is built (2026-12-26).
+	var toilets := _word_button("KIBELKI", "TOILETS")
+	toilets.name = "toilets"
+	toilets.pressed.connect(func():
+		close()
+		changed.emit("toilets", 1))
+	perf_row.add_child(toilets)
+	# Latarnik's rainy night drive (tour.gd, data/night_tour.json), part 1: F drives it before the ending is built (2026-12-26).
+	var night := _word_button("NOCNA TRASA", "NIGHT TOUR")
+	night.name = "night_tour"
+	night.pressed.connect(func():
+		close()
+		changed.emit("night_tour", 1))
+	perf_row.add_child(night)
 	_heading(tests[1], "Gadatliwość miasta", "City chattiness")
 	_segments(tests[1], "chatter", CHATTER)
 	# Circle Back (chair_race.gd, scripts/chair3d/): the Spire's lift offers floor 38, the 3D race, beside 45.
@@ -972,6 +1007,9 @@ func _dev_page(body: Control) -> Control:
 	_segments(tests[1], "chairs_3d", ON_OFF)
 	for b: Button in _groups["chairs_3d"]:
 		b.custom_minimum_size.x = touch * 1.05
+	# The street races' starts (closed_race.gd): off for everybody until F says otherwise (2026-12-24).
+	_heading(tests[1], "Dodatkowe wyścigi na mapie", "Extra races on the map")
+	_segments(tests[1], "race_spots", ON_OFF)
 	# Stats thread 2026-11-21: the tester's own phone, so the anonymous stats can leave it out.
 	_heading(tests[2], "Urządzenie testowe", "Test device (stats)")
 	_segments(tests[2], "test_device", ON_OFF)
@@ -980,7 +1018,19 @@ func _dev_page(body: Control) -> Control:
 	_segments(tests[3], "tajny", ON_OFF)
 	_heading(tests[4], "Padel 3D", "3D padel")
 	_segments(tests[4], "padel_3d", AUTO_OFF_ON)
-	for key: String in ["camera", "zones", "soft_fences", "perf", "promo", "test_device", "tajny", "padel_3d"]:
+	# Turning it off previews the old tasting in the mission. GRAJ previews 2.0 at once.
+	_heading(tests[4], "Degustacja 2.0", "Tasting 2.0")
+	var tasting_row := HBoxContainer.new()
+	tasting_row.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
+	tests[4].add_child(tasting_row)
+	_segments(tasting_row, "tasting2", ON_OFF)
+	var taste := _word_button("GRAJ", "PLAY")
+	taste.name = "tasting2_play"
+	taste.pressed.connect(func():
+		close()
+		changed.emit("tasting2_play", 1))
+	tasting_row.add_child(taste)
+	for key: String in ["camera", "zones", "soft_fences", "perf", "promo", "test_device", "tajny", "tasting2", "padel_3d"]:
 		for b: Button in _groups[key]:
 			b.custom_minimum_size.x = touch * 1.05
 	show_dev_group(dev_group)
@@ -1009,6 +1059,8 @@ func _advanced_page(body: Control) -> void:
 	page.name = "advanced_page"
 	_heading(adv[0], "Poziom grafiki", "Graphics level")
 	var quality := QUALITY.duplicate(true)
+	if not Tiers.blocks_available():
+		quality.pop_back()
 	quality[0] = _auto_words()
 	_segments(adv[0], "quality", quality)
 	_heading(adv[1], "Klatki na sekundę", "Frame rate")
@@ -1662,17 +1714,6 @@ func _fit_words(b: Button, pl: String, en: String) -> void:
 	b.custom_minimum_size.x = maxf(touch * 1.45, w)
 
 
-## The six tabs share one row: their buttons are as wide as their words need plus a little, not
-## the 1.45 x 44 pt of the option buttons (still 44 pt tall, and never narrower than 44 pt).
-func _tighten(b: Button, pl: String, en: String) -> void:
-	pl = Lang.pick(pl, en)
-	en = ""
-	var font := ThemeDB.fallback_font
-	var w := maxf(font.get_string_size(pl, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_BODY)).x,
-			font.get_string_size(en, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_LABEL)).x) + 12.0 * pt
-	b.custom_minimum_size.x = maxf(touch, w)
-
-
 ## The live Auto tier uses the same names as the manual quality options.
 func _auto_words() -> Array:
 	for tier: Array in QUALITY:
@@ -1751,8 +1792,9 @@ func _segments(parent: Node, key: String, options: Array) -> void:
 			# Fix 3b (2026-12-10): a tap on the option already lit keeps it lit and says nothing (a
 			# re-tap of the quality re-applied the shadow atlas, crowds and the governor, and saved).
 			var again: bool = _lit.get(key, -1) == i
+			var confirms_camera := key in ["angle", "camera_view", "street_cam"] and bool(_state.get("camera_offer_pending", false))
 			_select(key, i)
-			if not again:
+			if not again or confirms_camera:
 				changed.emit("tips" if key == "tips_row" else key, i)  # OGÓLNE's tips row is first10's "tips"
 				if key == "grade" and _groups.has("night_look"):
 					_select("night_look", 0))  # a Colours change clears the DEV night override

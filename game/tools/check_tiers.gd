@@ -31,6 +31,9 @@ extends SceneTree
 const Tiers := preload("res://scripts/tiers.gd")
 const MacMode := preload("res://scripts/mac_mode.gd")
 const Main := preload("res://scripts/main.gd")
+const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
+const BlockCity := preload("res://scripts/block_city.gd")
+const SettingsPanel := preload("res://scripts/settings_panel.gd")
 
 ## Model id -> the level Auto picks.
 const MODELS := {
@@ -60,7 +63,7 @@ const LINES := [480.0, 360.0, 240.0, 170.0]
 ## The only lines main.gd may set the 3D image's scale with: the exact --lines= test flag, and
 ## Tiers.image_scale for Auto and every level alike (iPhone 11 slowdown, 2026-12-06).
 const ALLOWED_SCALE_LINES := ["view.stretch_shrink = maxi(1, floori(screen.y / flags.lines_override))",
-		"view.stretch_shrink = Tiers.image_scale(screen, style[\"lines\"], quality)"]
+		"view.stretch_shrink = Tiers.image_scale(screen, style[\"lines\"], quality, _street_style)"]
 ## Every iPhone id the game can meet and its screen (landscape pixels).
 const SCREENS := {
 	"iPhone10,1": Vector2i(1334, 750), "iPhone10,2": Vector2i(1920, 1080), "iPhone10,3": Vector2i(2436, 1125),
@@ -145,12 +148,16 @@ func _initialize() -> void:
 	_check_auto_budget()
 	_check_experimental()
 	_check_overrides()
+	_check_fine_people()
 	_check_shadow_trial()
 	_check_android()
 	_check_mac()
 	_check_road_detail()
 	_check_glass_mode()
 	_check_boars()
+	_check_blocks()
+	_check_blocks_platforms()
+	_check_block_houses()
 	_check_render_extras()
 
 	if problems.is_empty():
@@ -184,6 +191,7 @@ func _check_road_detail() -> void:
 		cfg.set_value("world", "quality", c[0])
 		cfg.set_value("world", "tiers", 1)
 		cfg.set_value("world", "auto_drop", c[1])
+		cfg.set_value("world", "auto_base", Tiers.HIGH)  # measured on this level (quality_keep.gd _forget_old)
 		if cfg.save(PATH) != OK:
 			problems.append("cold road detail: could not write the settings fixture")
 			return
@@ -237,6 +245,23 @@ func _check_floor38() -> void:
 
 ## iPhone 11 slowdown (2026-12-06): Auto draws the level's own image on every phone, inside its budget.
 func _check_auto_budget() -> void:
+	var phone := Vector2(2400, 1080)
+	var small := Vector2(1280, 576)
+	for q in Tiers.QUALITY.size():
+		var above := Tiers.image_scale(phone, LINES[0], q)
+		var lens := Tiers.image_scale(phone, LINES[0], q, true)
+		if (q == Tiers.LOW and (above != 3 or lens != 4)) or (q != Tiers.LOW and lens != above):
+			problems.append("street scale changed the wrong tier or Above at %d" % q)
+	if Tiers.image_scale(small, 480, Tiers.LOW) != Tiers.image_scale(small, 480, Tiers.LOW, true):
+		problems.append("a Low image already under budget lost a step")
+	Tiers.blocks = true
+	if Tiers.image_scale(phone, 480, Tiers.LOW, true) != Tiers.image_scale(phone, 480, Tiers.LOW):
+		problems.append("the street budget overrode Blocks")
+	Tiers.blocks = false
+	Tiers.full_image = true
+	if Tiers.image_scale(phone, 480, Tiers.LOW, true) != 1:
+		problems.append("Inside ignored Full")
+	Tiers.full_image = false
 	for model: String in SCREENS:
 		var level := Tiers.for_model(model)
 		var screen := Vector2(SCREENS[model])
@@ -354,6 +379,22 @@ func _check_shadow_trial() -> void:
 ## Perf thread (2026-11-19): --gfx= overrides win over the level's row at every level, parse
 ## their values, set the image's scale exactly, and leave the tables alone when cleared; Auto on an
 ## Adreno 5xx/6xx is Low.
+## The low-poly people on High: only where a phone held its frame rate with them; the test flag wins.
+func _check_fine_people() -> void:
+	var kept := Tiers.overrides
+	Tiers.overrides = {}
+	for c: Array in [["iPhone12,1", true], ["iPhone18,1", true], ["iPhone11,8", false], ["iPhone10,3", false],
+			["iPad8,6", false], ["SM-A566B", false], ["", false], ["iPhone", false]]:
+		if Tiers.draws_fine_people(Tiers.HIGH, c[0]) != c[1]:
+			problems.append("the low-poly people on High on '%s': wanted %s" % c)
+		if Tiers.draws_fine_people(Tiers.MEDIUM, c[0]) or not Tiers.draws_fine_people(Tiers.ULTRA, c[0]):
+			problems.append("'%s' has the low-poly people on Medium or not on Ultra" % c[0])
+	Tiers.overrides = {"fine_people": false}
+	if Tiers.draws_fine_people(Tiers.HIGH, "iPhone12,1"):
+		problems.append("--gfx=fine_people=off leaves the low-poly people on High")
+	Tiers.overrides = kept
+
+
 func _check_overrides() -> void:
 	var o := Tiers.parse_overrides("scale=2,msaa=4,shadow_size=2048,small_shadows=off,soft=0,rain=0.5,aniso=16,bad")
 	var want := {"scale": 2, "msaa": Viewport.MSAA_4X, "shadow_size": 2048, "small_shadows": false, "soft": 0,
@@ -395,9 +436,11 @@ func _check_android() -> void:
 		["SM-A165F", "Mali-G57 MC2", 0.0, Tiers.LOW], ["23117RA68G", "Mali-G57", 0.0, Tiers.LOW],
 		["X", "mali-g52", 0.0, Tiers.LOW], ["X", "Mali G31 MP2", 0.0, Tiers.LOW], ["X", "Mali-T830 MP1", 0.0, Tiers.LOW],
 		["A063", "Adreno (TM) 642L", 0.0, Tiers.LOW], ["A063", "adreno (tm) 642l", 0.0, Tiers.LOW],
-		["X", "Adreno (TM) 530", 0.0, Tiers.LOW], ["X", "Adreno 610", 0.0, Tiers.LOW],
+		["X", "Adreno (TM) 530", 0.0, Tiers.LOW], ["X", "Adreno 610", 0.0, Tiers.LOW], ["SM-M556E", "Adreno (TM) 644", 0.0, Tiers.LOW],
 		["X", "Mali-G68 MC4", 0.0, Tiers.LOW], ["SM-A546B", "Mali-G68", 0.0, Tiers.LOW], ["SM-A166B", "Mali-G68", 0.0, Tiers.LOW],
 		["motorola edge 40 neo", "Mali-G610 MC3", 0.0, Tiers.LOW], ["RMX5056", "Mali-G615 MC2", 0.0, Tiers.LOW], ["X", "PowerVR Rogue GE8320", 0.0, Tiers.LOW],
+		# 2026-12-25: the fast 6xx (S20, S21 FE) Medium; the Nothing Phone 1 did 30 fps there and stays Low.
+		["SM-G981B", "Adreno (TM) 650", 0.0, Tiers.MEDIUM], ["SM-G990B2", "Adreno (TM) 660", 0.0, Tiers.MEDIUM],
 		# Medium: the mid GPUs (27-44 fps at High) and the other Malis and PowerVRs.
 		["motorola edge 40", "Mali-G77 MC9", 0.0, Tiers.MEDIUM], ["motorola edge 60 pro", "Mali-G615 MC6", 0.0, Tiers.MEDIUM],
 		["Pixel 9", "Mali-G715", 0.0, Tiers.MEDIUM], ["X", "Mali-G610 MC6", 0.0, Tiers.MEDIUM],
@@ -406,8 +449,10 @@ func _check_android() -> void:
 		["X", "IMG BXM-8-256", 0.0, Tiers.MEDIUM], ["X", "Maleoon 910", 0.0, Tiers.MEDIUM], ["X", "Samsung Xclipse 530", 0.0, Tiers.MEDIUM],
 		# Fix 3c (2026-12-10): the Xclipse 9xx (S22 Ultra's 920: 32 fps at High) Medium, 540 stays High.
 		["SM-S908B", "Samsung Xclipse 920", 0.0, Tiers.MEDIUM], ["SM-S901B", "Xclipse 920", 0.0, Tiers.MEDIUM],
-		["X", "Samsung Xclipse 930", 0.0, Tiers.MEDIUM], ["SM-S921B", "Samsung Xclipse 940", 0.0, Tiers.MEDIUM],
-		["SM-S942B", "Samsung Xclipse 960", 0.0, Tiers.MEDIUM],
+		["X", "Samsung Xclipse 930", 0.0, Tiers.MEDIUM],
+		# 2026-12-24: 48-56 fps at High on build 20 (S24, S24+, S26, S26+), so High again.
+		["SM-S921B", "Samsung Xclipse 940", 0.0, Tiers.HIGH], ["SM-S942B", "Samsung Xclipse 960", 0.0, Tiers.HIGH],
+		["2602EPTC0G", "Mali-G1-Ultra MC12", 0.0, Tiers.HIGH], ["X", "Mali-G925 MC12", 0.0, Tiers.HIGH], ["X", "Mali-G1 MC6", 0.0, Tiers.MEDIUM],
 		# High: the flagship GPUs (54-60 fps at High) and the Galaxy A56.
 		["SM-S911B", "Adreno (TM) 740", 0.0, Tiers.HIGH], ["CPH2645", "Adreno (TM) 750", 0.0, Tiers.HIGH],
 		["SM-S936B", "Adreno (TM) 830", 0.0, Tiers.HIGH], ["2512BPNDAG", "Adreno (TM) 840", 0.0, Tiers.HIGH],
@@ -521,18 +566,10 @@ func _check_glass_mode() -> void:
 		var want: int = 0 if GpuQuirks.lite() else expected[quality]
 		if Tiers.glass_mode(quality) != want:
 			problems.append("wrong glass_mode at %s" % Tiers.NAMES[quality])
-	# Low takes the walls' plain shader, Medium and High the one without rooms, Ultra and Max the full one.
-	for quality in expected.size():
-		var want := GpuQuirks.Walls.PLAIN if quality == Tiers.LOW else GpuQuirks.Walls.NO_ROOMS if quality <= Tiers.HIGH else GpuQuirks.Walls.FULL
-		if Tiers.walls(quality) != want:
-			problems.append("wrong walls shader at %s" % Tiers.NAMES[quality])
 		# The rooms behind the windows are for Ultra and Max: too slow at High on the A56 (2026-12-23).
-		if bool(Tiers.value(quality, "lived_in", false)) != (quality > Tiers.HIGH):
+		if Tiers.rooms(quality) != (quality > Tiers.HIGH):
 			problems.append("wrong lived_in at %s" % Tiers.NAMES[quality])
-	Tiers.overrides = {"lived_in": true}
-	if Tiers.walls(Tiers.LOW) != GpuQuirks.Walls.FULL:
-		problems.append("a walls' shader without rooms was picked with the rooms switched on")
-	if main_src.count("Tiers.apply_walls(building_mat, quality)") < 2 or not main_src.contains("GpuQuirks.give_building(building_mat, Tiers.walls(quality))"):
+	if main_src.count("Tiers.apply_walls(building_mat, quality") < 2 or not main_src.contains("GpuQuirks.give_building(building_mat, Tiers.rooms(quality))"):
 		problems.append("main.gd must pick the walls' shader by level at launch, on the prebuilt city and in _set_quality")
 	Tiers.overrides = {"glass_mode": 2}
 	if Tiers.glass_mode(Tiers.LOW) != 0:
@@ -636,15 +673,338 @@ func _check_render_extras() -> void:
 	# The warm-up starts in the light the city will have (ADR-0028, 2026-12-21): the level and the hour are
 	# on, and the camera placed, before the view is handed over; and its frames take a bounded share.
 	var light := build.find("tod.warm(quality, flags)")
-	var hand := build.find("LoadYield.warm_view = sv")
+	var hand := build.find("LoadYield.warm_start(sv)")
 	if light < 0 or hand < light or hand > build.find("_load_mark(0.26)"):
 		problems.append("render extras: main.gd _build_world does not set the launch's light before it hands the view to the warm-up")
+	_check_first_launch()
+	if not main_src.contains('LoadYield.step("build%d" % (i + 1))') or LoadYield.LOOK_AFTER != "build%d" % (Main.LOAD_MARKS.size() - 1):
+		problems.append("loading bar: the city is not drawn for real from the build's last but one step on (%s)" % LoadYield.LOOK_AFTER)
 	for ms: int in [0, 5, 17, 40, 200, 5000]:
 		var gap := LoadYield.gap_after(ms)
 		if gap < LoadYield.GAP_MS or gap > LoadYield.GAP_MAX_MS or (ms * LoadYield.WORK_SHARE < LoadYield.GAP_MAX_MS and gap < ms * LoadYield.WORK_SHARE):
 			problems.append("loading bar: %d ms of work after a frame of %d ms" % [gap, ms])
 	print("render extras: no pipeline-clearing call on a level applied twice (%d levels x 4 override sets, phone and Mac), %d genuine filter changes, one owner in %d scripts, applied before the warm-up" % [
 			Tiers.QUALITY.size(), applied, scripts.size()])
+
+
+## The empty warm-up view (load_yield.gd `_away`, 2026-12-23) is for a launch with no saved pipelines
+## only: with them kept it cost the Samsung A56 5.5 s a launch. It is gone once the city is looked at.
+func _check_first_launch() -> void:
+	if not LoadYield.first_launch("vulkan", false) or LoadYield.first_launch("vulkan", true) or LoadYield.first_launch("metal", false):
+		problems.append("loading bar: the empty warm-up view is not for a launch without saved Vulkan pipelines alone")
+	for first: bool in [true, false]:
+		var hidden := SubViewport.new()
+		LoadYield._first = first
+		LoadYield.warm_start(hidden)
+		if hidden.get_child_count() != (1 if first else 0) or LoadYield.warm_view != hidden:
+			problems.append("loading bar: %s launch's warm-up has %d empty cameras" % ["the first" if first else "a later", hidden.get_child_count()])
+		LoadYield.warm_look()
+		if LoadYield._away != null:
+			problems.append("loading bar: the warm-up still looks at nothing after warm_look")
+		LoadYield.warm_view = null
+		hidden.free()
+	LoadYield._first = false
+	# A saved pipelines file with bytes its header doesn't count is no file to the engine: it counts as none.
+	# Mending puts the last whole save back; without one it cuts the file, or drops it when most is missing
+	# (the A56, 2026-12-25). A whole, a half-written and a strange file stay. The note for the next start is
+	# there exactly while the file is one the engine takes.
+	var dir := "user://check_tiers_pipes"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var path := dir.path_join("pipelines.cache")
+	var good := path + LoadYield.GOOD_COPY
+	# [mark, length told, bytes more or less than told, driver, whole save kept before (0 none), counted before, after]
+	for row: Array in [[869, 100, 0, 1, 0, 148, 148], [869, 100, 37, 1, 0, 0, 148], [869, 100, 900, 1, 0, 0, 0],
+			[869, 100, 900, 1, 700, 0, 748], [869, 100, 37, 1, 50, 0, 148], [869, 100, 900, 2, 700, 0, 0],
+			[869, 100, -60, 1, 0, 0, 0], [7, 100, 37, 1, 0, 185, 185]]:
+		DirAccess.remove_absolute(good)
+		if row[4] > 0:
+			_save_pipes(path, 869, row[4], 0, 1)
+			LoadYield.look_over(dir)
+			if FileAccess.get_size(good) != LoadYield.PIPES_HEADER + int(row[4]):
+				problems.append("loading bar: a whole save of the pipelines is not copied")
+		_save_pipes(path, row[0], row[1], row[2], row[3])
+		var before := LoadYield.kept_bytes(dir)
+		LoadYield.look_over(dir)
+		var after := LoadYield.kept_bytes(dir)
+		if before != row[5] or after != row[6]:
+			problems.append("loading bar: a saved pipelines file %s counts %d bytes, %d once mended" % [row, before, after])
+		if LoadYield.noted(dir) != (after > 0):
+			problems.append("loading bar: a saved pipelines file %s leaves %s for the next start" % [row, "a note" if LoadYield.noted(dir) else "no note"])
+	# A save cut short by a kill: too short for its header long after, so the whole one comes back. The copy
+	# of a file that is not whole is refused, and leaves the good one as it was.
+	_save_pipes(path, 869, 700, 0, 1)
+	LoadYield.look_over(dir)
+	_save_pipes(path, 869, 700, -300, 1)
+	if LoadYield._copy(path, good) == OK or FileAccess.get_size(good) != LoadYield.PIPES_HEADER + 700:
+		problems.append("loading bar: half a pipelines file replaces the whole copy")
+	OS.delay_msec((LoadYield.SETTLED_S + 1) * 1000)
+	LoadYield.look_over(dir)
+	if LoadYield.kept_bytes(dir) != LoadYield.PIPES_HEADER + 700:
+		problems.append("loading bar: a pipelines file never finished is not put right")
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(good)
+	LoadYield.look_over(dir)
+	if LoadYield.noted(dir):
+		problems.append("loading bar: the note outlives the saved pipelines")
+	for f: String in DirAccess.get_files_at(dir):
+		problems.append("loading bar: the look at the saved pipelines leaves %s behind" % f)
+	DirAccess.remove_absolute(dir)
+	if not LoadYield.turned_away(49, 900) or not LoadYield.turned_away(49, -60) or LoadYield.turned_away(49, 0) or LoadYield.turned_away(-3, 900):
+		problems.append("loading bar: a pipelines file the engine turned away at this start is not told from one written since")
+	if not LoadYield._save_owed:
+		problems.append("loading bar: a short save of the pipelines owes no whole one")
+	LoadYield._save_owed = false
+	if not LoadYield.save_now(true, LoadYield.QUIET_LOOKS, 0) or LoadYield.save_now(false, 99, 0) \
+			or LoadYield.save_now(true, LoadYield.QUIET_LOOKS - 1, 0) or LoadYield.save_now(true, 99, LoadYield.SAVES_MAX):
+		problems.append("loading bar: the engine is asked to save its pipelines at the wrong time")
+	if not ProjectSettings.has_setting(LoadYield.SAVE_SIZE):
+		problems.append("loading bar: no project setting %s" % LoadYield.SAVE_SIZE)
+	var src := FileAccess.get_file_as_string("res://scripts/load_yield.gd")
+	if src.contains("READ_WRITE") or src.count("_keep_looking()") != 2 or not src.contains("not _looking:"):
+		problems.append("loading bar: the engine's file is changed in place, or a second build starts a second chain of looks")
+	if src.contains("rd.free_rid(") or not src.contains("call_on_render_thread(rd.free_rid"):
+		problems.append("loading bar: the save's shader is freed off the render thread, which the engine refuses")
+	if src.count("get_setting(SAVE_SIZE)") != 1 or src.find("get_setting(SAVE_SIZE)") < src.find("static func begin()"):
+		problems.append("loading bar: the size the engine saves its pipelines at is read during a save, so two at once can leave it at nothing")
+	if src.find("if save_now(") > src.find("elif _changed(PIPES_DIR)") or not src.contains("add_child.call_deferred(Watch.new())"):
+		problems.append("loading bar: a player who leaves soon after the first launch loses its last shaders")
+	if not src.contains("first_launch(driver, noted() and not away)"):
+		problems.append("loading bar: a first launch is not told by the note and the turned-away file")
+
+
+func _save_pipes(path: String, mark: int, told: int, more: int, driver: int) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_32(mark)
+	file.store_32(told)
+	file.store_64(0)
+	file.store_32(driver)
+	file.store_buffer(_zeros(LoadYield.PIPES_HEADER - 20 + told + more))
+	file.close()
+
+
+func _zeros(n: int) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(n)
+	return out
+
+
+## The Blocks level (F 2026-12-25): who gets it, that it is Low underneath and lighter than Low on every number
+## it changes, and that a crowd's empty slots are not drawn (instance_buffers.gd `living`).
+func _check_blocks() -> void:
+	var old_platform := Tiers.blocks_platform_override
+	Tiers.blocks_platform_override = "Android"
+	var weak := ["Adreno (TM) 505", "Adreno (TM) 610", "Adreno (TM) 619", "Mali-T830", "Mali-G52 MC2", "PowerVR Rogue GE8320"]
+	var strong := ["Adreno (TM) 620", "Adreno (TM) 642L", "Adreno (TM) 740", "Mali-G57 MC2", "Mali-G68", "Apple A13 GPU", "", "GenericDevice"]
+	for gpu: String in weak + strong:
+		if Tiers.wants_blocks(Tiers.AUTO, Tiers.LOW, gpu, false) != (gpu in weak):
+			problems.append("blocks: Auto at Low on '%s' should%s draw blocks" % [gpu, "" if gpu in weak else " not"])
+		if Tiers.wants_blocks(Tiers.LOW, Tiers.LOW, gpu, true):
+			problems.append("blocks: Low picked by hand on '%s' draws blocks" % gpu)
+		if not Tiers.wants_blocks(Tiers.BLOCKS, Tiers.HIGH, gpu, false):
+			problems.append("blocks: picked by hand on '%s', not drawn" % gpu)
+	if not Tiers.wants_blocks(Tiers.AUTO, Tiers.LOW, strong[1], true) or Tiers.wants_blocks(Tiers.AUTO, Tiers.MEDIUM, strong[1], true):
+		problems.append("blocks: a phone that struggled at Low gets them at Low only")
+	if Tiers.parse("blocks") != Tiers.BLOCKS or Tiers.parse("5") == Tiers.BLOCKS:
+		problems.append("blocks: --quality= takes them by name only")
+	var low := {}
+	for k: String in Tiers.BLOCKS_ROW:
+		low[k] = Tiers.value(Tiers.LOW, k)
+	var people := Tiers.people(Tiers.LOW)
+	Tiers.blocks = true
+	for k: String in low:
+		if low[k] != null and float(Tiers.value(Tiers.LOW, k)) > float(low[k]):
+			problems.append("blocks: %s is %s, Low has %s" % [k, Tiers.value(Tiers.LOW, k), low[k]])
+	if Tiers.drawn(Tiers.BLOCKS, Tiers.HIGH) != Tiers.LOW or Tiers.people(Tiers.LOW) >= people or Tiers.name_of(Tiers.LOW) != "Blocks":
+		problems.append("blocks: not Low with less on it")
+	Tiers.blocks = false
+	var buf := PackedFloat32Array()
+	buf.resize(16 * 8)
+	var order := PackedInt32Array()
+	for alive: Array in [[1, 4, 6], [1, 6], [1, 6, 7], [0, 1, 6, 7], [1], []]:
+		for row in 8:
+			for i in 16:
+				buf[row * 16 + i] = row * 100.0 + i + 1.0 if row in alive else 0.0
+		var before := order.duplicate()
+		var sent := InstanceBuffers.living(buf, order)
+		if sent.size() != buf.size() or order.size() - order.count(-1) != alive.size() or (not order.is_empty() and order[-1] < 0):
+			problems.append("living rows: %d drawn of %d" % [order.size(), alive.size()])
+		for at in order.size():
+			var row := order[at]
+			if row < 0:
+				if sent.slice(at * 16, at * 16 + 16).count(0.0) != 16:
+					problems.append("living rows: the hole at %d draws something" % at)
+			elif row not in alive or sent.slice(at * 16, at * 16 + 16) != buf.slice(row * 16, row * 16 + 16):
+				problems.append("living rows: place %d holds the wrong row" % at)
+			if at < before.size() and before[at] in alive and before[at] != order[at]:
+				problems.append("living rows: row %d lost its place while it lived" % before[at])
+		if alive == [1, 6, 7] and order != PackedInt32Array([1, 7, 6]):
+			problems.append("living rows: a new row did not fill the hole (%s)" % order)
+	print("blocks: %d chips, Low underneath, only living rows drawn" % (weak.size() + strong.size()))
+	Tiers.blocks_platform_override = old_platform
+
+
+## The real session verdict only needs the settings and the drawn level.
+class LowSession extends RefCounted:
+	var settings := Main.Settings.new()
+	var quality := Tiers.LOW
+
+
+func _check_blocks_platforms() -> void:
+	const PATH := "user://check_tiers_blocks.cfg"
+	var cfg := ConfigFile.new()
+	cfg.set_value("world", "quality", Tiers.LOW)
+	cfg.set_value("world", "blocks", true)
+	if cfg.save(PATH) != OK:
+		problems.append("blocks: cannot write saved quality fixture")
+		return
+	var old_platform := Tiers.blocks_platform_override
+	var old_mac := Tiers.mac
+	Tiers.mac = false
+	for platform: String in ["iOS", "Android", "Linux"]:
+		Tiers.blocks_platform_override = platform
+		var available := platform != "iOS"
+		var choice := Tiers.BLOCKS if available else Tiers.LOW
+		if Tiers.blocks_available() != available or Tiers.clamp_choice(Tiers.BLOCKS) != choice \
+				or Tiers.wants_blocks(Tiers.BLOCKS, Tiers.HIGH, "", false) != available \
+				or Tiers.wants_blocks(Tiers.AUTO, Tiers.LOW, "Adreno (TM) 505", false) != available \
+				or Tiers.wants_blocks(Tiers.AUTO, Tiers.LOW, "", true) != available:
+			problems.append("blocks: manual, weak GPU or earned choice on " + platform)
+		Tiers.blocks = true
+		if Tiers.drawn(Tiers.BLOCKS, Tiers.HIGH) != Tiers.LOW \
+				or Tiers.drawn(Tiers.AUTO, Tiers.HIGH) != (Tiers.LOW if available else Tiers.HIGH):
+			problems.append("blocks: drawn level on " + platform)
+		Tiers.blocks = false
+		var main := Main.new()
+		main.flags.m = main
+		main.flags.parse_with(PackedStringArray(["--nosave", "--quality=blocks"]))
+		main._load_settings()
+		if main.quality_choice != choice or main.quality != Tiers.LOW or Tiers.blocks != available or Tiers.parse("potato") != choice:
+			problems.append("blocks: quality flag on " + platform)
+		main.wet_streaks.free()
+		main.free()
+		Tiers.blocks = false
+		var session := LowSession.new()
+		session.settings.path = PATH
+		session.settings.load_file()
+		var panel := SettingsPanel.new()
+		var body := Control.new()
+		panel.add_child(body)
+		panel._advanced_page(body)
+		var buttons: Array = panel._groups["quality"]
+		var slot := int(session.settings.player_defaults()["quality"])
+		if session.settings.quality != choice or slot < 0 or slot >= buttons.size():
+			problems.append("blocks: saved choice does not fit the settings row on " + platform)
+		if (buttons.size() > Tiers.BLOCKS + 1) != available:
+			problems.append("blocks: settings row on " + platform)
+		panel.free()
+		session.settings.persistent = false
+		var keep := Main.QualityKeep.new()
+		keep._auto_start_level = Tiers.LOW
+		keep._auto_s = Main.QualityKeep.AUTO_TALLY
+		keep._auto_heavy = keep._auto_s
+		keep._auto_floor = keep._auto_s
+		keep._auto_verdict(session)
+		if (session.settings.auto_blocks > 0) != available:
+			problems.append("blocks: a struggle at Low earned the wrong level on " + platform)
+	Tiers.mac = old_mac
+	Tiers.blocks_platform_override = old_platform
+	DirAccess.remove_absolute(PATH)
+	_check_blocks_export_filters()
+
+
+func _check_blocks_export_filters() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load("res://export_presets.cfg") != OK:
+		problems.append("blocks: cannot read export presets")
+		return
+	var platforms: Array[String] = []
+	for section in cfg.get_sections():
+		var platform := str(cfg.get_value(section, "platform", ""))
+		if platform not in ["iOS", "Android", "Linux"]:
+			continue
+		platforms.append(platform)
+		var filters := str(cfg.get_value(section, "exclude_filter", "")).split(",", false)
+		for path: String in ["map/sectors/s_-1_2/12b.res", "map/sectors/s_-1_2/12.res"]:
+			var excluded := false
+			for filter in filters:
+				# Godot 4.8 applies matchn to the full path both with and without res://.
+				var glob := filter.strip_edges()
+				if path.matchn(glob) or ("res://" + path).matchn(glob):
+					excluded = true
+			if excluded != (platform == "iOS" and path.ends_with("b.res")):
+				problems.append("blocks: %s export filter for %s" % [platform, path])
+	if "iOS" not in platforms or "Android" not in platforms:
+		problems.append("blocks: missing iOS or Android export preset")
+
+
+## What makes a house of blocks look built (F's critique, 2026-12-25): a house along the centre's streets keeps flat walls,
+## one colour a wall kind though its mesh has several shades, and no windows on the steps of a pitched
+## roof; the shaders' grid is the converter's; the saved form gives the same mesh.
+func _check_block_houses() -> void:
+	var inc := FileAccess.get_file_as_string("res://shaders/blocks/blocks.gdshaderinc")
+	var at := inc.find("const vec2 GRID = vec2(")
+	var pair := inc.substr(at + 23, inc.find(")", at) - at - 23).split(",")
+	if at < 0 or pair.size() != 2 or not Vector2(float(pair[0]), float(pair[1])).is_equal_approx(Vector2(cos(BlockCity.TURN), sin(BlockCity.TURN))):
+		problems.append("blocks: blocks.gdshaderinc GRID is not block_city.gd TURN")
+	# 24 x 12 m, eaves at 10 m, ridge at 16 m, set along the grid, its walls in four near shades
+	var c: Array[Vector3] = [Vector3(0, 0, 0), Vector3(24, 0, 0), Vector3(24, 0, 12), Vector3(0, 0, 12)]
+	var tris: Array[Array] = []
+	for i in 4:
+		var a := c[i]
+		var b := c[(i + 1) % 4]
+		var shade := Color(0.60 + 0.02 * i, 0.50, 0.40)
+		tris.append([a, b, b + Vector3(0, 10, 0), shade])
+		tris.append([a, b + Vector3(0, 10, 0), a + Vector3(0, 10, 0), shade])
+	var ridge: Array[Vector3] = [Vector3(0, 16, 6), Vector3(24, 16, 6)]
+	var up := Vector3(0, 10, 0)
+	for t: Array in [[c[0] + up, c[1] + up, ridge[1]], [c[0] + up, ridge[1], ridge[0]], [c[3] + up, c[2] + up, ridge[1]], [c[3] + up, ridge[1], ridge[0]]]:
+		tris.append(t + [Color(0.7, 0.2, 0.1)])
+	var pos := PackedVector3Array()
+	var col := PackedColorArray()
+	var uv := PackedVector2Array()
+	for t in tris:
+		for e in 3:
+			pos.append(BlockCity.grid().inverse() * (t[e] as Vector3))
+			col.append(t[3])
+			uv.append(Vector2.ZERO)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pos
+	arrays[Mesh.ARRAY_COLOR] = col
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var built := BlockCity.build(mesh)
+	if built == null:
+		problems.append("blocks: a plain house makes none")
+		return
+	var out := built.surface_get_arrays(0)
+	var o_pos: PackedVector3Array = Transform3D(BlockCity.grid(), Vector3.ZERO) * (out[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	var o_nrm: PackedVector3Array = out[Mesh.ARRAY_NORMAL]
+	var o_uv: PackedVector2Array = out[Mesh.ARRAY_TEX_UV]
+	var o_col: PackedColorArray = out[Mesh.ARRAY_COLOR]
+	var colours := {}
+	var fronts := {}
+	for i in o_pos.size():
+		if absf(o_nrm[i].y) > 0.5:
+			continue
+		var kind := roundi(BlockCity.TAG - o_uv[i].x)
+		if kind == BlockCity.KIND_BLANK:
+			continue
+		if o_uv[i].y > 9.0:
+			problems.append("blocks: windows on a step of the roof, %.0f m up" % o_uv[i].y)
+			break
+		colours[Color(o_col[i], 1.0).to_html()] = true
+		var n := BlockCity.grid() * o_nrm[i]
+		if absf(n.z) > 0.5:
+			fronts[snappedf(o_pos[i].z, 0.1)] = true
+	if colours.size() != 1:
+		problems.append("blocks: one house's walls in %d colours" % colours.size())
+	if fronts.size() != 2:
+		problems.append("blocks: a house along the grid has its two long walls on %d lines" % fronts.size())
+	if BlockCity.unpack(BlockCity.pack(mesh)).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] != out[Mesh.ARRAY_VERTEX]:
+		problems.append("blocks: the saved form is another mesh")
+	print("blocks: a pitched house on the grid, %d vertices, walls flat and of one colour" % o_pos.size())
 
 
 func _gd_files(dir: String, out: Array[String]) -> void:
