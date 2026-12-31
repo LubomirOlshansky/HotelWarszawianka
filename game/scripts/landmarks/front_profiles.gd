@@ -18,7 +18,8 @@ var _fp_shift := 0.0
 ## Find one level through the whole house before drawing any of its faces. Only the dressed
 ## ground-level faces contribute to it. The roof, wall foot and terrain-relative UVs keep _g.
 func _mf_begin_faces(site: Dictionary, look: Dictionary, masses: Array[Array]) -> void:
-	_fp_auto = str(site["key"]).begins_with("sf_") and look.has("profiled") and not look.has("openings")
+	_fp_auto = str(site["key"]).begins_with("sf_") and look.has("profiled") \
+			and not look.has("openings") and not look.has("own")
 	for row: Dictionary in look.get("facades", []):
 		_fp_auto = _fp_auto and not row.has("openings") and not row.has("ground_row")
 	_fp_first = NAN
@@ -1040,14 +1041,16 @@ func _fp_shop_band(u0: float, u1: float, sill: float, head: float, step: float, 
 func _fp_gateway(mid: float, g: float, spring: float, half: float, bottom: float, first: float,
 		top: float, arched := true) -> Array[float]:
 	var threshold := g
+	# A walker passes under the middle half of an arch, which stands this far over its springing.
+	var crown := half * 0.866 if arched else 0.0
 	if _fp_face_auto:
 		var span := Vector2(mid - half, mid + half)
 		var samples := _fp_pavement(span)
 		if _fp_on_grade():
 			threshold = samples.max()
-			spring = minf(top - (half + 0.35 if arched else 0.31), maxf(spring, threshold + 2.05))
+			spring = minf(top - (half + 0.35 if arched else 0.31), maxf(spring, threshold + 2.05 - crown))
 			_fp_threshold_step(span, bottom, threshold, samples.min())
-		_fp_record(span, "portal", samples, threshold, threshold, spring + (half if arched else 0.0), spring, first)
+		_fp_record(span, "portal", samples, threshold, threshold, spring + (half if arched else 0.0), spring + crown, first)
 	return [threshold, spring]
 
 
@@ -1509,6 +1512,8 @@ func _mf_part_top(poly: PackedVector2Array, street: Array[bool], g: float, y0: f
 	if look.has("wrap"):
 		var band: Array = look["wrap"]
 		var y := top - float(band[0])
+		if not is_nan(_fp_first) and y - g < float(look["ground"]) + 1.0:
+			y += _fp_first - (g + maxf(0.6, float(look["ground"])))   # a canopy over the shops rises with them
 		var step := float(band[4]) if band.size() > 4 else top - g
 		while y > g + 1.5:
 			_ring_slab(poly, y - float(band[1]), y, float(band[2]), Color(band[3]))

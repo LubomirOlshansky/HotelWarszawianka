@@ -1,6 +1,8 @@
 {
  "_doc": "Sites that left the code on purpose: key -> why (replaced by KEY, or removed and who decided). game/tools/check_sites.gd fails when a key in site_keys.txt is gone and not listed here.",
  "retired": {
+  "kopernika_block": "replaced by sf_powisle_kopernika_851: Oboźna 11 is built whole from photos as a street front (2026-12-31)",
+  "pf_b850": "replaced by sf_powisle_kopernika_850: the house beside Oboźna 11 is built whole in the same street set (2026-12-31)",
   "pf_b6148": "replaced by kapitulna: Miodowa 12 is built whole as three houses in the Old Town's street set (2026-12-26)",
   "pf_b1853": "replaced by senatorska_srebrny, the whole office at Miodowa and Senatorska",
   "blk_34627283": "replaced by sf_mirowska_787: Plac Mirowski 14 is built whole in the market's street set (2026-12-24)",
