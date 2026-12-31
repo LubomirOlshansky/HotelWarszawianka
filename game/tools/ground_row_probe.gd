@@ -9,6 +9,7 @@ extends RefCounted
 ##   - TRADE: every trade of shopfronts.json has goods, a hanging sign and names that the letters can write and no brand owns.
 
 const GroundKit := preload("res://scripts/ground_kit.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const MeshProbe := preload("res://tools/mesh_probe.gd")
 const KINDS := ["kamienica", "interwar", "mdm", "pawilon", "blok", "biuro"]
 const SEEDS := [3, 11, 42]
@@ -17,11 +18,12 @@ const STEP := 0.35   ## the sight lines' grid on the wall
 const EDGE := 1.0    ## and how far from the row's ends they start: the neighbour's wall closes those
 const SIGHTS := [Vector2(0, 0), Vector2(1, 0), Vector2(-1, 0), Vector2(0.4, -0.6), Vector2(-0.4, 0.5)]   ## (along, up) for each metre in
 
-class Slope:
+class Slope extends Fakes.BuilderMap:
 	var grade := 0.0
 	func terrain_height(x: float, _z: float) -> float: return x * grade
 	func ground_height(x: float, _z: float) -> float: return x * grade
-	func _roof_triangle(_a: Vector3, _b: Vector3, _c: Vector3, _up: bool) -> void: pass
+
+var map := Slope.new()   ## under every row; only its grade changes
 
 var problems: Array[String] = []
 var rows := 0
@@ -39,6 +41,7 @@ func run(probe: MeshProbe) -> void:
 		_row(probe, "measured/%d%%" % roundi(grade * 100), _measured(), 19.0, grade)
 	_trades()
 	_selftest(probe)
+	map.free()
 
 
 ## The probe must see what it is for: a sound row is broken in four ways, and each break must be found.
@@ -93,8 +96,8 @@ func _measured() -> Dictionary:
 
 func _build(spec: Dictionary, w: float, top: float, grade: float) -> Dictionary:
 	var host := GroundKit.new()
-	host.map = Slope.new()
-	host.map.grade = grade
+	map.grade = grade
+	host.map = map
 	host.st = MeshProbe.Recorder.new()
 	host._night_site = Vector2.ZERO
 	host.kit_night("flats_warm", 20.0)
@@ -207,7 +210,8 @@ func _trades() -> void:
 					problems.append("shopfronts.json %s: no letter for '%s' in %s" % [trade, ch, word])
 		for part: String in ["goods", "blade"]:
 			var rec := MeshProbe.Recorder.new()
-			kit.map = Slope.new()
+			map.grade = 0.0
+			kit.map = map
 			kit.st = rec
 			kit.kit_front_out(Vector2.ZERO, Vector2(6.0, 0.0), Vector2(0.0, 1.0))
 			if part == "goods":
