@@ -452,11 +452,11 @@ func _step_duck(low: bool, dt: float, fresh: bool) -> void:
 	_duck_speed = travel * 6.0 * t * (1.0 - t) / _duck_span + _duck_initial_speed * (1.0 - t) * (1.0 - 3.0 * t)
 
 
-func _update_duck(map: Object, at: Vector3, yaw: float, rate: float, velocity: Vector3, dt: float, fresh: bool) -> void:
+func _update_duck(map: Object, at: Vector3, yaw: float, turn: float, velocity: Vector3, dt: float, fresh: bool) -> void:
 	_deck_due -= dt
 	_deck_hold = 0.0 if fresh else maxf(_deck_hold - dt, 0.0)
 	if map != null and (_deck_due <= dt or fresh):
-		if _low_deck(map, at, yaw) or _low_deck(map, at + velocity * DECK_LOOK, yaw + rate * DECK_LOOK):
+		if _low_deck(map, at, yaw) or _low_deck(map, at + velocity * DECK_LOOK, yaw + turn):
 			_deck_hold = DECK_HOLD
 		_deck_due = DECK_PROBE
 	_step_duck(_deck_hold > 0.0, dt, fresh)
@@ -470,8 +470,12 @@ func _behind_pose(cam: Camera3D, car: Car, yaw: float, dt: float, high: bool, ma
 	var fresh := _last_yaw == INF
 	var rate := rad_to_deg(angle_difference(deg_to_rad(_last_yaw), deg_to_rad(yaw))) / dt if not fresh and dt > 0.0 else 0.0
 	_last_yaw = yaw
+	# The chase turns towards the car's heading and stops there. A turn drawn on past it met walls the lens
+	# never reaches: after every crash the picture drew in half a metre and let go again.
+	var left := rad_to_deg(angle_difference(deg_to_rad(yaw), car.get_global_transform_interpolated().basis.get_euler().y))
+	var spin := rad_to_deg(car.yaw_rate)
 	if high:
-		_update_duck(map, at, yaw, rate, car.vel, dt, fresh)
+		_update_duck(map, at, yaw, _turn_ahead(rate, left, spin, DECK_LOOK), car.vel, dt, fresh)
 	else:
 		_duck = 1.0
 	_y = at.y if fresh else lerpf(_y, at.y, 1.0 - exp(-HEIGHT_RATE * dt))
@@ -487,7 +491,7 @@ func _behind_pose(cam: Camera3D, car: Car, yaw: float, dt: float, high: bool, ma
 		var need := 0.0
 		if car.forward_speed < 0.0 or absf(rate) > TURN_PROBE:
 			for time: float in WALL_LOOK:
-				var future := _room(cam, car, from + car.vel * time, _chase_reach(yaw + rate * time, back, lift), back)
+				var future := _room(cam, car, from + car.vel * time, _chase_reach(yaw + _turn_ahead(rate, left, spin, time), back, lift), back)
 				if future < _back and _wall_plane.normal != Vector3.ZERO:
 					# A face that already covers the current ray closes room
 					# continuously. Only a face newly entering the ray needs lead.
@@ -519,6 +523,13 @@ func _behind_pose(cam: Camera3D, car: Car, yaw: float, dt: float, high: bool, ma
 	_high_near = clampf(lens.distance_to(from) - HIGH_CLEAR, 0.3, HIGH_NEAR)
 	var basis := Basis.from_euler(Vector3(deg_to_rad(-lerpf(HIGH_DOWN, DOWN, _duck)), deg_to_rad(yaw), 0.0))
 	return Transform3D(basis, lens)
+
+
+## Degrees the chase turns in `time` s at its `rate`: never past the car's own heading, `left` away now and
+## turning at `spin`.
+static func _turn_ahead(rate: float, left: float, spin: float, time: float) -> float:
+	var stop := left + spin * time
+	return clampf(rate * time, minf(stop, 0.0), maxf(stop, 0.0))
 
 
 static func _chase_reach(yaw: float, back: float, lift: float) -> Vector3:

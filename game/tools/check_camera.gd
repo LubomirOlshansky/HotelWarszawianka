@@ -803,6 +803,9 @@ func _through(cam: Camera3D, body: Node3D, pane: Plane) -> bool:
 ## Check actual visibility and the path in the moving body's local frame,
 ## including short reversals outside and inside the glass.
 func _steady_flights(car: Car, cam: Camera3D, sun: DirectionalLight3D, town: Decks) -> void:
+	# A turn drawn on past the car's heading found walls the lens never meets, and the picture dipped after each crash.
+	_expect(is_equal_approx(EyeView._turn_ahead(60.0, 10.0, 0.0, 0.6), 10.0) and is_equal_approx(EyeView._turn_ahead(-60.0, -50.0, 0.0, 0.6), -36.0)
+			and is_equal_approx(EyeView._turn_ahead(40.0, 1.0, 40.0, 0.5), 20.0), "the chase looks ahead to the car's heading and no farther")
 	var total := 0
 	var outside := 0
 	var hollow := 0
