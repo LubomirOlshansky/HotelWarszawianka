@@ -967,6 +967,9 @@ func parse_with(args: PackedStringArray) -> void:
 			no_ao = true
 		elif arg == "--lite-shaders":
 			GpuQuirks.forced = true  # the Adreno 6xx shaders on any GPU (gpu_quirks.gd)
+		elif arg.begins_with("--street-off="):
+			for part in arg.trim_prefix("--street-off=").split(",", false):
+				GpuQuirks.street_off += "\n#define NO_" + part.to_upper()
 		elif arg == "--nohud":
 			hide_hud = true
 		elif arg == "--no-circles":

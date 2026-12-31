@@ -374,6 +374,9 @@ vec3 old_town_facade(vec3 col, float u, float h, float seed, float top, out vec3
 // `slant`: metres the sight line moves along the wall (x) and up it (y) for each metre it goes in. An opening
 // is drawn as a real hole of depth `deep`: the pane stands back by slant * deep, and what the eye meets
 // before it is the jamb, the soffit or the sill. Masks only, no branches (the Adreno budget).
+// Metres of wall per pixel where the near form of a window (hole, casement, clutter) turns into the plain pane.
+const vec2 NEAR_PX = vec2(0.13, 0.2);
+
 vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, float px, float sf, vec2 slant, out vec3 glow) {
 	vec4 pa = HOUSE_A[t];
 	vec4 pb = HOUSE_B[t];
@@ -406,23 +409,26 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	float room_on = on * step(hash12(cell * 1.37 + s * 59.0 + 7.7), HOUSE_N[t].y * mix(night_share.x, night_share.y, HOUSE_N[t].x) * mix(1.0, 0.35 + 1.3 * fract(s * 17.31), smoothstep(0.1, 0.4, night_share.x)) * lights_on);
 	float dim = mix(1.0, mix(0.45, 1.0, daylight), on);
 	glass_col *= dim;
-	float room_pick = hash12(cell + s * 13.0);
 	float office = step(1.5, pd.w);
-	vec3 room_col = mix(mix(WARM, WARM_PALE, step(0.62, room_pick)), COOL, step(0.76, room_pick));
+	vec3 room_col = vec3(0.0);
+	vec3 pane_glow = vec3(0.0);
+	if (lights_on > 0.001) {
+	float room_pick = hash12(cell + s * 13.0);
+	room_col = mix(mix(WARM, WARM_PALE, step(0.62, room_pick)), COOL, step(0.76, room_pick));
 	room_col = mix(room_col, mix(COOL, WARM_PALE, step(0.7, room_pick)), office);
 	// A television in one home room of ten: blue, flickering.
 	float tv = (1.0 - office) * step(0.9, room_pick);
 	room_col = mix(room_col, TV * (0.65 + 0.35 * value_noise(vec2(TIME * 3.1 + cell.x * 7.0, cell.y * 3.0))), tv);
-	vec3 pane_glow = room_col * (1.05 + 0.5 * hash12(cell + 2.2)) * room_on;
-	if (all(bvec2(office > 0.0, on > 0.0))) {
+	pane_glow = room_col * (1.05 + 0.5 * hash12(cell + 2.2)) * room_on;
+	if (office > 0.0) {
 		vec2 grid = vec2(u / sp, cell.y);
 		vec3 occupied = occupied_room(grid, s, night_share.y * lights_on, 1.0, 0.0);
 		room_on = occupied.x;
 		room_col = occupied_colour(occupied.y, occupied.z, 1.0, 1.0, 0.0);
 		pane_glow = room_col * room_on * mix(0.6, 1.0, smoothstep(wb, wt, wy));
 	}
+	}
 	vec3 glass = mix(mix(col * 0.45, glass_col, 0.7), mix(col * 0.5, glass_col, 0.66) * 0.35, room_on);
-	// The upper floors.
 	// The stairwells: one door in four axes on an old street (measured on Nowy Świat: one in about 10 m), one
 	// in six on a post-war block, where the stair's own windows stand over it.
 	float postwar = step(0.5, pd.w) * (1.0 - office);
@@ -430,6 +436,23 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	float run_n = mix(4.0, 6.0, postwar);
 	float run_i = floor(bay / run_n);
 	float door_axis = step(abs(bay - run_i * run_n - floor(hash12(vec2(run_i, s * 53.0)) * run_n)), 0.5);
+	// The hole: a deep one in a brick tenement, a shallow one in a panel or an office wall.
+	float deep = mix(mix(0.26, 0.14, step(0.5, pd.w)), 0.08, max(office, pc.y));
+	// Farther off, where a jamb is under a pixel wide, a window is its plain pane: the hole closes and the bars go.
+	float near = 1.0 - smoothstep(NEAR_PX.x, NEAR_PX.y, px);
+#ifndef NO_DEPTH
+	deep *= near;
+#else
+	deep = 0.0;
+#endif
+	float bar_w = 0.045;
+	vec3 bar_col = mix(mix(WHITE_FRAME, srgb_to_linear(vec3(0.36, 0.25, 0.18)), step(0.72, fract(s * 9.7)) * step(0.5, pa.w)), srgb_to_linear(vec3(0.2, 0.23, 0.26)), office);
+	float tall = step(6.0, top);
+	float has_cornice = step(0.01, pa.w);
+	vec3 c;
+	// A wall works out only the half this pixel is in: the ground floor or the floors over it. Together, for every
+	// pixel, they cost the A56 0.4 ms a frame (2026-12-31).
+	if (h > g) {
 	float loggia = step(hash12(vec2(bay, s * 19.0)), pc.w) * (1.0 - postwar * door_axis);
 	// A post-war block's stairwell: small panes half a floor up, lit most nights.
 	float stair = postwar * door_axis;
@@ -437,20 +460,23 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	float stair_lit = on * stair_win * step(hash12(vec2(bay, s * 5.0 + 1.3)), 0.85 * lights_on);
 	float win = step(ax, hw) * step(wb, wy) * step(wy, wt) * (1.0 - loggia * step(wy, 0.95)) * (1.0 - stair);
 	float mullion = win * pc.y * step(sp * 0.5 - 0.06, ax);
-	// The hole: a deep one in a brick tenement, a shallow one in a panel or an office wall.
-	float deep = mix(mix(0.26, 0.14, step(0.5, pd.w)), 0.08, max(office, pc.y));
-	vec2 in_wall = vec2(dx, wy) - clamp(slant * deep, -0.7 * vec2(hw, 0.5 * pb.y), 0.7 * vec2(hw, 0.5 * pb.y));
-	float opening = win;
-	win *= step(abs(in_wall.x), hw) * step(wb, in_wall.y) * step(in_wall.y, wt);
-	float reveal = opening - win;
-	vec3 reveal_col = col * mix(mix(0.74, 0.46, step(wt, in_wall.y)), 1.12, step(in_wall.y, wb));
-	// The casement: a frame round the pane, a bar down the middle, a transom in the tall old ones.
-	float bar_w = 0.045;
-	float edge = min(hw - abs(in_wall.x), min(in_wall.y - wb, wt - in_wall.y));
-	float cross_at = min(abs(in_wall.x), mix(9.0, abs(in_wall.y - mix(wb, wt, 0.68)), step(1.55, pb.y)));
-	float bars = win * (1.0 - pc.y) * clamp((bar_w - min(edge - 0.02, cross_at)) / max(px, 0.004) + 0.5, 0.0, 1.0)
-			* clamp(1.6 * bar_w / max(px, 0.004), 0.0, 1.0);
-	vec3 bar_col = mix(mix(WHITE_FRAME, srgb_to_linear(vec3(0.36, 0.25, 0.18)), step(0.72, fract(s * 9.7)) * step(0.5, pa.w)), srgb_to_linear(vec3(0.2, 0.23, 0.26)), office);
+	float reveal = 0.0;
+	float bars = 0.0;
+	vec3 reveal_col = col;
+	if (near * win > 0.0) {
+		vec2 in_wall = vec2(dx, wy) - clamp(slant * deep, -0.7 * vec2(hw, 0.5 * pb.y), 0.7 * vec2(hw, 0.5 * pb.y));
+		float opening = win;
+		win *= step(abs(in_wall.x), hw) * step(wb, in_wall.y) * step(in_wall.y, wt);
+		reveal = opening - win;
+		reveal_col = col * mix(mix(0.74, 0.46, step(wt, in_wall.y)), 1.12, step(in_wall.y, wb));
+#ifndef NO_FRAMES
+		// The casement: a frame round the pane, a bar down the middle, a transom in the tall old ones.
+		float edge = min(hw - abs(in_wall.x), min(in_wall.y - wb, wt - in_wall.y));
+		float cross_at = min(abs(in_wall.x), mix(9.0, abs(in_wall.y - mix(wb, wt, 0.68)), step(1.55, pb.y)));
+		bars = win * near * (1.0 - pc.y) * clamp((bar_w - min(edge - 0.02, cross_at)) / max(px, 0.004) + 0.5, 0.0, 1.0)
+				* clamp(1.6 * bar_w / max(px, 0.004), 0.0, 1.0);
+#endif
+	}
 	vec3 upper = col * (1.0 - 0.45 * float(t == T_MODERN_OFFICE));                             // dark office spandrels
 	float joint = max(step(wy, 0.05), step(sp * 0.5 - 0.04, ax));
 	upper = mix(upper, col * 0.72, joint * pc.z);                                              // panel joints
@@ -466,6 +492,7 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	upper = mix(upper, mix(glass, WARM_PALE * 0.9, step(0.5, stair_lit)), stair_win);
 	// Clutter (2b): an air conditioner beside a window, flower boxes on the pre-war sills,
 	// laundry and a dish on a loggia.
+	if (clutter * step(px, 0.3) > 0.0) {
 	float ac = clutter * step(hash12(cell + 4.4), 0.07) * step(hw + 0.12, dx) * step(dx, hw + 0.72) * step(abs(wy - wb - 0.3), 0.24);
 	upper = mix(upper, srgb_to_linear(vec3(0.8, 0.8, 0.78)), ac);
 	float flowers = clutter * step(0.5, pa.w) * step(hash12(cell + 8.8), 0.18) * win * step(wy, wb + 0.26);
@@ -476,104 +503,114 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	upper = mix(upper, cloth * dim, wash);
 	float dish = clutter * postwar * recess * step(hash12(cell + 2.9), 0.1) * step(length(vec2(dx - sp * 0.25, wy - 1.7)), 0.3);
 	upper = mix(upper, srgb_to_linear(vec3(0.85, 0.85, 0.83)), dish);
-	// The ground floor: shop windows under a fascia on some axes, a door or a window on the rest.
-	vec2 unit = vec2(room_x, s * 77.0);
-	vec2 axis = vec2(bay, s * 77.0);
-	// On a lit high street (sf, the shop fronts' spill in the lamp-light map) every shop is lit; what is a shop
-	// never changes with the hour.
-	float shop = step(hash12(axis + 3.7), pc.x);
-	float shop_win = shop * step(ax, 0.38 * sp) * step(0.4, h) * step(h, g - 0.7);
-	float lit = on * shop_win * max(step(hash12(unit), 0.72 * HOUR_SHARE.z * lights_on), step(0.5, sf));
-	vec3 window_col = mix(col * 0.45, srgb_to_linear(vec3(0.2, 0.24, 0.28)), 0.75);
-	vec3 ground = mix(col, col * 0.84, pd.x * step(fract(h / 0.42), 0.12));                    // rustication
-	ground = mix(ground, ground * 0.8, step(h, 0.45));                                        // the plinth
-	ground = mix(ground, col * 0.8, shop * step(g - 0.62, h) * step(h, g - 0.32));             // the fascia
-	// No carriage gates here: the shader can't tell where a wall ends, and half an arch at a corner shows.
-	float door_bay = home * door_axis;
-	shop *= 1.0 - door_bay;
-	shop_win = shop * step(ax, 0.42 * sp) * step(0.45, h) * step(h, g - 0.72);
-	// A shop's own door fills one side of every other bay, down to the pavement.
-	float leaf_side = shop * step(1.0, mod(bay, 2.0));
-	float leaf = leaf_side * step(-0.42 * sp, dx) * step(dx, -0.42 * sp + 0.95) * step(0.08, h) * step(h, g - 0.72);
-	float shop_open = max(shop_win, leaf);
-	float shop_deep = mix(0.22, 0.5, leaf);
-	vec2 in_shop = vec2(dx, h) - clamp(slant * shop_deep, vec2(-0.6), vec2(0.6));
-	float shop_l = mix(-0.42 * sp + 0.95 * leaf_side, -0.42 * sp, leaf);
-	float shop_r = mix(0.42 * sp, -0.42 * sp + 0.95, leaf);
-	float shop_b = mix(0.45, 0.08, leaf);
-	float shop_pane = shop_open * step(shop_l, in_shop.x) * step(in_shop.x, shop_r) * step(shop_b, in_shop.y) * step(in_shop.y, g - 0.72);
-	float shop_edge = min(min(in_shop.x - shop_l, shop_r - in_shop.x), min(in_shop.y - shop_b, g - 0.72 - in_shop.y));
-	shop_edge = min(shop_edge, mix(abs(in_shop.y - (g - 1.3)), abs(in_shop.y - 2.15), leaf));
-	float shop_bars = shop_pane * clamp((0.05 - shop_edge) / max(px, 0.004) + 0.5, 0.0, 1.0) * clamp(0.1 / max(px, 0.004), 0.0, 1.0);
-	float lit_board = 1.8 * shop * step(ax, 0.46 * sp) * step(g - 0.62, h) * step(h, g - 0.2) * step(hash12(vec2(floor(bay * 0.5), s * 41.0)), 0.6);
-	float dye = hash12(vec2(floor(bay * 0.5), s * 77.0) + 11.3);  // two bays are one shop
-	vec3 paint = mix(mix(srgb_to_linear(vec3(0.20, 0.42, 0.40)), srgb_to_linear(vec3(0.58, 0.22, 0.19)), step(0.25, dye)),
-			mix(srgb_to_linear(vec3(0.78, 0.60, 0.28)), srgb_to_linear(vec3(0.24, 0.33, 0.47)), step(0.72, dye)), step(0.5, dye));
-	paint = mix(paint, srgb_to_linear(vec3(0.88, 0.84, 0.74)), step(0.86, dye));
-	// Goods in the window: dark blocks of uneven height on the sill, a step behind the glass.
-	float item = floor(in_shop.x / 0.42);
-	float goods = shop_pane * (1.0 - leaf) * step(in_shop.y, 0.5 + 0.95 * hash12(vec2(item, bay + s * 31.0))) * step(0.35, hash12(vec2(item + 3.0, bay + s * 17.0)));
-	lit = on * shop_pane * max(step(hash12(unit), 0.72 * HOUR_SHARE.z * lights_on), step(0.5, sf));
-	// The stairwell door: a pale surround, a leaf set well back, a light over it.
-	float door_w = mix(0.62, 0.75, step(0.5, pa.w));
-	float door_t = mix(2.35, 2.75, step(0.5, pa.w));
-	float portal = door_bay * step(ax, door_w + 0.24) * step(h, door_t + 0.26);
-	float door = door_bay * step(ax, door_w) * step(h, door_t);
-	vec2 in_door = vec2(dx, h) - clamp(slant * 0.4, vec2(-0.55), vec2(0.55));
-	float door_leaf = door * step(abs(in_door.x), door_w) * step(in_door.y, door_t);
-	float fanlight = door_leaf * step(2.08, in_door.y);
-	float door_glass = door_leaf * step(abs(abs(in_door.x) - door_w * 0.5), door_w * 0.24) * step(0.95, in_door.y) * step(in_door.y, 1.85);
-	vec3 door_col = mix(mix(srgb_to_linear(vec3(0.3, 0.18, 0.12)), srgb_to_linear(vec3(0.14, 0.27, 0.22)), step(0.4, fract(s * 6.3))),
-			srgb_to_linear(vec3(0.24, 0.27, 0.3)), step(0.5, pd.w));
-	door_col *= 1.0 - 0.45 * step(abs(in_door.x), 0.025);
-	float plain_bay = (1.0 - shop) * (1.0 - door_bay);
-	float gb = max(wb, 0.9);
-	float gt = min(wt, g - 0.4);
-	float gopen = plain_bay * step(ax, hw) * step(gb, h) * step(h, gt);
-	vec2 in_g = vec2(dx, h) - clamp(slant * deep, vec2(-0.7 * hw), vec2(0.7 * hw));
-	float gwin = gopen * step(abs(in_g.x), hw) * step(gb, in_g.y) * step(in_g.y, gt);
-	float gedge = min(min(hw - abs(in_g.x), min(in_g.y - gb, gt - in_g.y)) - 0.02, abs(in_g.x));
-	float gbar = gwin * clamp((bar_w - gedge) / max(px, 0.004) + 0.5, 0.0, 1.0) * clamp(1.6 * bar_w / max(px, 0.004), 0.0, 1.0);
-	float gframe = step(0.01, pb.w + white) * plain_bay * step(ax, hw + 0.12) * step(gb - 0.12, h) * step(h, gt + 0.12);
-	ground = mix(ground, paint, shop * step(ax, 0.46 * sp) * step(h, g - 0.66));
-	ground = mix(ground, paint * 1.25, shop * step(ax, 0.46 * sp) * step(g - 0.66, h) * step(h, g - 0.16));
-	ground = mix(ground, paint * 0.5, shop_open);
-	ground = mix(ground, window_col * mix(1.0, 0.6, lit), shop_pane);
-	ground = mix(ground, window_col * 0.45, goods);
-	ground = mix(ground, mix(paint * 1.6, WHITE_FRAME * 0.8, 0.3), shop_bars);
-	ground = mix(ground, mix(col * 1.16, WHITE_FRAME, white), portal);
-	ground = mix(ground, col * mix(0.62, 0.36, step(door_t, in_door.y)), door);
-	ground = mix(ground, door_col * mix(0.5, 1.0, max(daylight, 0.3)), door_leaf);
-	ground = mix(ground, window_col, max(fanlight, door_glass));
-	ground = mix(ground, mix(col * 1.14, WHITE_FRAME, white), gframe);
-	ground = mix(ground, reveal_col * 0.9, gopen);
-	ground = mix(ground, glass, gwin);
-	ground = mix(ground, bar_col, gbar);
-	vec3 shop_glow = mix(vec3(0.9, 0.92, 1.0), WARM_PALE, max(step(hash12(unit + 5.1), 0.65), step(0.5, sf) * step(hash12(unit + 2.3), 0.8))) * 1.35 * (1.0 + SHOP_FRONT_GAIN * sf);
+	}
 	// Far away a window is a pixel or two: fade the pattern (and its lit rooms) to their average.
 	float detail = 1.0 - smoothstep(1.0 * hw, 3.0 * hw, px);
 	float cover = clamp(2.0 * hw * pb.y / (sp * fh), 0.0, 0.9);
 	vec3 far_glass = mix(col * 0.45, mix(glass_dark, glass_light, 0.33) * dim, 0.7);
 	upper = mix(mix(col, far_glass, cover * 0.8), upper, detail);
-	// Stack them: ground floor, string course, upper floors, the cornice and its shadow (or a
-	// flat attic band); nothing glows under them.
-	float is_ground = step(h, g);
-	float is_upper = step(g + 0.3 * pd.x, h);
-	vec3 c = mix(mix(col * 1.12, upper, is_upper), ground, is_ground);
-	float tall = step(6.0, top);
-	float has_cornice = step(0.01, pa.w);
+	c = mix(col * 1.12, upper, step(g + 0.3 * pd.x, h));  // the string course under the upper floors
+	vec3 up_glow = mix(room_col * room_on * cover, pane_glow * win * (1.0 - mullion) + WARM_PALE * 0.8 * stair_lit, detail);
+	up_glow += room_col * room_on * (0.14 * reveal - 0.85 * bars * pane_glow / max(room_col * 1.3, vec3(0.01))) * detail;
+	glow = max(up_glow, vec3(0.0)) * step(g + 0.3 * pd.x, h);
+	} else {
+	// The ground floor: shop windows under a fascia on some axes, a stairwell's door or a window on the rest.
+	// No carriage gates here: the shader can't tell where a wall ends, and half an arch at a corner shows.
+	vec2 unit = vec2(room_x, s * 77.0);
+	vec2 axis = vec2(bay, s * 77.0);
+	vec3 window_col = mix(col * 0.45, srgb_to_linear(vec3(0.2, 0.24, 0.28)), 0.75);
+	vec3 ground = mix(col, col * 0.84, pd.x * step(fract(h / 0.42), 0.12));                    // rustication
+	ground = mix(ground, ground * 0.8, step(h, 0.45));                                        // the plinth
+	float door_bay = home * door_axis;
+	if (door_bay > 0.5) {
+#ifndef NO_DOORS
+		// The stairwell door: a pale surround, a leaf set well back, a light over it.
+		float door_w = mix(0.62, 0.75, step(0.5, pa.w));
+		float door_t = mix(2.35, 2.75, step(0.5, pa.w));
+		float portal = step(ax, door_w + 0.24) * step(h, door_t + 0.26);
+		float door = step(ax, door_w) * step(h, door_t);
+		vec2 in_door = vec2(dx, h) - clamp(slant * (0.4 * near), vec2(-0.55), vec2(0.55));
+		float door_leaf = door * step(abs(in_door.x), door_w) * step(in_door.y, door_t);
+		float fanlight = door_leaf * step(2.08, in_door.y);
+		float door_glass = door_leaf * step(abs(abs(in_door.x) - door_w * 0.5), door_w * 0.24) * step(0.95, in_door.y) * step(in_door.y, 1.85);
+		vec3 door_col = mix(mix(srgb_to_linear(vec3(0.3, 0.18, 0.12)), srgb_to_linear(vec3(0.14, 0.27, 0.22)), step(0.4, fract(s * 6.3))),
+				srgb_to_linear(vec3(0.24, 0.27, 0.3)), step(0.5, pd.w));
+		door_col *= 1.0 - 0.45 * step(abs(in_door.x), 0.025);
+		ground = mix(ground, mix(col * 1.16, WHITE_FRAME, white), portal);
+		ground = mix(ground, col * mix(0.62, 0.36, step(door_t, in_door.y)), door);
+		ground = mix(ground, door_col * mix(0.5, 1.0, max(daylight, 0.3)), door_leaf);
+		ground = mix(ground, window_col, max(fanlight, door_glass));
+		glow = WARM_PALE * on * (0.95 * max(fanlight, door_glass) + 0.16 * (door - door_leaf) + 0.1 * portal * (1.0 - door));
+#else
+		ground = mix(ground, col * 0.42, step(ax, 0.45) * step(h, 2.2));
+#endif
+	} else if (hash12(axis + 3.7) <= pc.x) {
+		// On a lit high street (sf, the shop fronts' spill in the lamp-light map) every shop is lit; what is a shop
+		// never changes with the hour.
+		vec3 shop_glow = mix(vec3(0.9, 0.92, 1.0), WARM_PALE, max(step(hash12(unit + 5.1), 0.65), step(0.5, sf) * step(hash12(unit + 2.3), 0.8))) * 1.35 * (1.0 + SHOP_FRONT_GAIN * sf);
+		float lit = on * max(step(hash12(unit), 0.72 * HOUR_SHARE.z * lights_on), step(0.5, sf));
+#ifndef NO_SHOPS
+		// A shop's own door fills one side of every other bay, down to the pavement.
+		float leaf_side = step(1.0, mod(bay, 2.0));
+		float leaf = leaf_side * step(-0.42 * sp, dx) * step(dx, -0.42 * sp + 0.95) * step(0.08, h) * step(h, g - 0.72);
+		float shop_open = max(step(ax, 0.42 * sp) * step(0.45, h) * step(h, g - 0.72), leaf);
+		float dye = hash12(vec2(floor(bay * 0.5), s * 77.0) + 11.3);  // two bays are one shop
+		vec3 paint = mix(mix(srgb_to_linear(vec3(0.20, 0.42, 0.40)), srgb_to_linear(vec3(0.58, 0.22, 0.19)), step(0.25, dye)),
+				mix(srgb_to_linear(vec3(0.78, 0.60, 0.28)), srgb_to_linear(vec3(0.24, 0.33, 0.47)), step(0.72, dye)), step(0.5, dye));
+		paint = mix(paint, srgb_to_linear(vec3(0.88, 0.84, 0.74)), step(0.86, dye));
+		float front = step(ax, 0.46 * sp);
+		ground = mix(ground, paint * mix(1.0, 1.25, step(g - 0.66, h)), front * step(h, g - 0.16));
+		float board = front * step(g - 0.62, h) * step(h, g - 0.2);
+		glow = paint * (1.8 * on * board * step(hash12(vec2(floor(bay * 0.5), s * 41.0)), 0.6));
+		if (shop_open > 0.5) {
+			vec2 in_shop = vec2(dx, h) - clamp(slant * (mix(0.22, 0.5, leaf) * near), vec2(-0.6), vec2(0.6));
+			float shop_l = mix(-0.42 * sp + 0.95 * leaf_side, -0.42 * sp, leaf);
+			float shop_r = mix(0.42 * sp, -0.42 * sp + 0.95, leaf);
+			float shop_b = mix(0.45, 0.08, leaf);
+			float shop_pane = step(shop_l, in_shop.x) * step(in_shop.x, shop_r) * step(shop_b, in_shop.y) * step(in_shop.y, g - 0.72);
+			float shop_edge = min(min(in_shop.x - shop_l, shop_r - in_shop.x), min(in_shop.y - shop_b, g - 0.72 - in_shop.y));
+			shop_edge = min(shop_edge, mix(abs(in_shop.y - (g - 1.3)), abs(in_shop.y - 2.15), leaf));
+			float shop_bars = shop_pane * clamp((0.05 - shop_edge) / max(px, 0.004) + 0.5, 0.0, 1.0) * clamp(0.1 / max(px, 0.004), 0.0, 1.0);
+			// Goods in the window: dark blocks of uneven height on the sill, a step behind the glass.
+			float item = floor(in_shop.x / 0.42);
+			float goods = shop_pane * (1.0 - leaf) * step(in_shop.y, 0.5 + 0.95 * hash12(vec2(item, bay + s * 31.0))) * step(0.35, hash12(vec2(item + 3.0, bay + s * 17.0)));
+			ground = mix(paint * 0.5, window_col * mix(1.0, 0.6, lit) * mix(1.0, 0.45, goods), shop_pane);
+			ground = mix(ground, mix(paint * 1.6, WHITE_FRAME * 0.8, 0.3), shop_bars);
+			glow = shop_glow * (lit * shop_pane * (1.0 - 0.8 * goods) * (1.0 - 0.8 * shop_bars));
+		}
+#else
+		float shop_win = step(ax, 0.38 * sp) * step(0.4, h) * step(h, g - 0.7);
+		ground = mix(ground, col * 0.8, step(g - 0.62, h) * step(h, g - 0.32));
+		ground = mix(ground, window_col * mix(1.0, 0.6, lit), shop_win);
+		glow = shop_glow * (lit * shop_win);
+#endif
+	} else {
+		float gb = max(wb, 0.9);
+		float gt = min(wt, g - 0.4);
+		float gopen = step(ax, hw) * step(gb, h) * step(h, gt);
+		vec2 in_g = vec2(dx, h) - clamp(slant * deep, vec2(-0.7 * hw), vec2(0.7 * hw));
+		float gwin = gopen * step(abs(in_g.x), hw) * step(gb, in_g.y) * step(in_g.y, gt);
+		float gbar = 0.0;
+#ifndef NO_FRAMES
+		float gedge = min(min(hw - abs(in_g.x), min(in_g.y - gb, gt - in_g.y)) - 0.02, abs(in_g.x));
+		gbar = gwin * clamp((bar_w - gedge) / max(px, 0.004) + 0.5, 0.0, 1.0) * clamp(1.6 * bar_w / max(px, 0.004), 0.0, 1.0);
+#endif
+		float gframe = step(0.01, pb.w + white) * step(ax, hw + 0.12) * step(gb - 0.12, h) * step(h, gt + 0.12);
+		ground = mix(ground, mix(col * 1.14, WHITE_FRAME, white), gframe);
+		ground = mix(ground, col * mix(mix(0.74, 0.46, step(gt, in_g.y)), 1.12, step(in_g.y, gb)) * 0.9, gopen);
+		ground = mix(ground, glass, gwin);
+		ground = mix(ground, bar_col, gbar);
+		glow = pane_glow * (gwin * (1.0 - gbar));
+	}
+	c = ground;
+	// Close by a lit pane stays under the tone map's white, so its bars and goods still show.
+	glow *= mix(0.65, 1.0, smoothstep(0.03, 0.2, px));
+	}
+	// The cornice and its shadow, or a flat attic band; nothing glows under them.
 	c = mix(c, col * 0.66, tall * has_cornice * step(top - pa.w - 0.25, h));
 	c = mix(c, col * 1.15, tall * has_cornice * step(top - pa.w, h));
-	c = mix(c, col * 0.93, tall * (1.0 - has_cornice) * step(top - 0.5, h));                 // a flat attic band
-	float under = 1.0 - tall * step(top - mix(0.5, pa.w + 0.25, has_cornice), h);
-	float lit_share = room_on * cover;
-	vec3 up_glow = mix(room_col * lit_share, pane_glow * win * (1.0 - mullion) + WARM_PALE * 0.8 * stair_lit, detail);
-	vec3 door_glow = WARM_PALE * on * (0.95 * max(fanlight, door_glass) + 0.16 * (door - door_leaf) + 0.1 * portal * (1.0 - door));
-	door_glow += paint * on * lit_board;
-	vec3 ground_glow = shop_glow * (lit * (1.0 - 0.8 * goods) * (1.0 - 0.8 * shop_bars)) + pane_glow * gwin * (1.0 - gbar) + door_glow;
-	up_glow += room_col * room_on * (0.14 * reveal - 0.85 * bars * pane_glow / max(room_col * 1.3, vec3(0.01))) * detail;
-	// Close by a lit pane stays under the tone map's white, so its bars and goods still show.
-	glow = (ground_glow * is_ground * mix(0.65, 1.0, smoothstep(0.03, 0.2, px)) + max(up_glow, vec3(0.0)) * is_upper) * under * mix(0.6, 1.0, smoothstep(0.03, 0.12, px));
+	c = mix(c, col * 0.93, tall * (1.0 - has_cornice) * step(top - 0.5, h));
+	glow *= (1.0 - tall * step(top - mix(0.5, pa.w + 0.25, has_cornice), h)) * mix(0.6, 1.0, smoothstep(0.03, 0.12, px));
 	return c;
 }
 
@@ -2421,21 +2458,19 @@ void fragment() {
 	int mode = style_x >= 2.0 ? int(style_x) : 0;
 	// How far the sight line slides along the wall and up it for a metre into it (house_facade's holes).
 	// UV.x runs either way along a wall, so its direction comes from the derivatives.
-	vec3 side_n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
-	vec3 side_t = normalize(vec3(-side_n.z, 0.0001, side_n.x));
+	vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	vec3 side_t = normalize(vec3(-wn.z, 0.0001, wn.x));
 	vec3 to_eye = mix((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, INV_VIEW_MATRIX[2].xyz, step(0.5, abs(PROJECTION_MATRIX[3].w)));
 	float along = dot(dFdx(world_pos), side_t) * dFdx(UV.x) + dot(dFdy(world_pos), side_t) * dFdy(UV.x);
-	vec2 slant = clamp(vec2(dot(to_eye, side_t) * sign(along), to_eye.y) / max(dot(to_eye, side_n), 0.12), vec2(-3.5), vec2(3.5));
+	vec2 slant = clamp(vec2(dot(to_eye, side_t) * sign(along), to_eye.y) / max(dot(to_eye, wn), 0.12), vec2(-3.5), vec2(3.5));
 	// The lamp-light map a step out from the wall, read once for the lamp wash below and the lit
 	// shop fronts: tools/bake_lights.py SHOP_STREETS bakes the shop windows' spill on the high
 	// streets' pavements, so a ground floor standing in it lights every shop window (night only).
-	vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	vec3 reflection_emission = vec3(0.0);
 	vec3 eye = vec3(0.0);
 #ifndef BUILDING_LITE
 	// Parallel rays for the game camera, per-fragment rays for perspective tool cameras.
-	eye = mix((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, INV_VIEW_MATRIX[2].xyz,
-			step(0.5, abs(PROJECTION_MATRIX[3].w)));
+	eye = to_eye;
 #endif
 	vec2 out_dir = wn.xz / max(length(wn.xz), 0.001);
 	vec2 lm = vec2(0.0);
