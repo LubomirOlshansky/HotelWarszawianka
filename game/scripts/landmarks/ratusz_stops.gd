@@ -167,7 +167,7 @@ func _rs_vault_bay(a: PackedVector3Array, b: PackedVector3Array, first: bool, la
 		var rise := face * 0.026 if k == 1 or k == 3 else Vector3.ZERO
 		kit_stay(mid0 + rise, mid1 + rise, face, 0.03, RS_JOINT)
 	if glint:
-		_rs_glint(a[3], b[3], b[4], a[4], 0.10)
+		_rs_glint(a[2], b[2], b[3], a[3], 0.10)  # only this band has glass
 	_rs_shade(a[0], b[0], b[6], a[6])
 
 	var lamp_a := a[4] - Vector3.UP * 0.10
