@@ -10,6 +10,7 @@ shader_type spatial;
 // under it), a little brighter on the faces that look up. UV.y = +1 / -1 marks the left /
 // right leg of a pedestrian, which swing as they walk (not when INSTANCE_CUSTOM.a >= 2: standing). Under the street lamps (night.gdshaderinc; main.gd
 // hands this material the baked light map) they catch the light at night.
+// A part of 8.25 (cabin.gd) is that same paint indoors, under the car's roof: the street lamps hardly reach it.
 //
 // Loop 2c (car models): a traffic family's mesh (models.gd family()) holds up to four shapes of
 // the same parts, a hatch, a saloon, an estate and an SUV in one MultiMesh: its vertices have
@@ -56,7 +57,7 @@ varying vec3 world_pos;
 varying vec3 tint;
 varying vec3 glow;
 varying float blink;
-// x mode, y shared gain, z lens type (1.4 hazard, 1.5 lens, 1.75 auxiliary, 2 upper core).
+// x mode, y shared gain, z lens type (-1 no lens: a part indoors, 1.4 hazard, 1.5 lens, 1.75 auxiliary, 2 upper core).
 varying flat vec3 siren;
 varying float fixed_part;
 varying vec3 world_n;
@@ -71,6 +72,9 @@ uniform vec4 lorry_cabs[8] : source_color;
 // A flank's name plate: xy its place in the text, z the livery (0: not a plate).
 varying vec3 name_at;
 const float NAME_ROWS = 12.0;
+// Street-lamp light inside a car, against 1.4 on everything in the open: a trace, so the dash still brightens
+// under each lamp. The full share lit the trim over the road itself.
+const float INDOOR_LAMPS = 0.12;
 const vec3 TROUSERS[4] = vec3[](vec3(0.18, 0.22, 0.33), vec3(0.12, 0.12, 0.13), vec3(0.42, 0.40, 0.37), vec3(0.55, 0.45, 0.32));
 
 void vertex() {
@@ -244,6 +248,9 @@ void vertex() {
 		// the glow needs some green to climb clear of the road (kept red-orange, hue ~13
 		// degrees: the jobs' beacon is orange, 24).
 		glow = (c + vec3(0.0, 0.028, 0.008)) * UV.y * (0.75 + 0.25 * max(NORMAL.y, 0.0));
+		if (code > 8.1) {
+			siren.z = -1.0;
+		}
 	} else if (part == 11) {
 		// A painted chain-store fascia. Keep the saturated colour under the white lettering.
 		c *= srgb_to_linear(INSTANCE_CUSTOM.rgb);
@@ -366,7 +373,7 @@ void fragment() {
 			// On a little over half the time, about once a second.
 			g *= step(0.42, fract(TIME * 1.15 + blink - 1.0));
 		}
-		em += (g + lens * lamp_light(world_pos.xz) * 1.4) * lights_on;
+		em += (g + lens * lamp_light(world_pos.xz) * (siren.z < -0.5 ? INDOOR_LAMPS : 1.4)) * lights_on;
 	}
 	EMISSION = em;
 }
