@@ -1,4 +1,4 @@
-extends "res://scripts/facade_kit.gd"
+extends "res://scripts/ground_kit.gd"
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, what two or more areas share
 ## (and the core's site helpers): the site list and the map data, the ground, the colliders and the
 ## small parts every area calls. Moved as it was from the one big file. Since 2026-12-06 (the
