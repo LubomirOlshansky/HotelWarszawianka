@@ -1,4 +1,10 @@
 {
+  "camera_offer": [
+    ["Widok kamery", "Camera view", {"only": "title"}],
+    ["Teraz domyślny widok jest za autem. Chcesz go włączyć?", "Behind is now the default camera. Switch to it?", {"only": "body"}],
+    ["WŁĄCZ ZA AUTEM", "SWITCH TO BEHIND", {"only": "switch"}],
+    ["ZOSTAW JAK JEST", "KEEP AS IS", {"only": "keep"}]
+  ],
   "river_race": [
     ["Puchar Wisły", "Vistula Cup", {"only": "name"}],
     ["JESZCZE RAZ", "AGAIN", {"only": "again"}],

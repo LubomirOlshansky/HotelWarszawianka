@@ -1,0 +1,1 @@
+- New players start with the camera behind the car. If you have the Classic view, the game offers to switch once during a quiet drive.
