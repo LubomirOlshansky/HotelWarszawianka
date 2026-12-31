@@ -219,6 +219,23 @@ func _measured_shop_row(left: float, right: float, foot: float, top: float, leve
 	_collide(wall, false)
 
 
+## Set each modern bay's threshold at its own pavement sample in the current facade frame.
+func _pavement_shop_row(left: float, right: float, top: float, spec: Dictionary) -> Array[Dictionary]:
+	var kit := MeasuredGroundKit.on(self)
+	var units: Array[Dictionary] = kit.kit_ground_units(right - left, spec)
+	var levels: Array[float] = []
+	var x := left
+	var foot := _ground_under(PackedVector2Array([_w(left, _face), _w(right, _face)]))
+	for unit: Dictionary in units:
+		var width := float(unit.w)
+		var at := _w(x + width * 0.5, _face)
+		var y: float = map.terrain_height(at.x, at.y)
+		levels.append(y)
+		foot = minf(foot, y)
+		x += width
+	return kit.kit_ground_row(left, right, foot - 0.4, top, levels, spec.merged({"units": units}, true))
+
+
 ## The foot of a landmark's collision ring: a metre under the ground, but never down into a
 ## tunnel's traffic (the Copernicus Science Centre stands over Tunel Wisłostrady: its ring's
 ## edges from the river side's lower ground reached the buses' roofs, check_drive 2026-11-01).

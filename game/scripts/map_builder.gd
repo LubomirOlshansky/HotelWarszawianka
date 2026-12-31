@@ -8420,7 +8420,7 @@ func _build_garage_doors(st) -> void:
 		var c := Vector2(float(g["c"][0]), float(g["c"][1]))
 		# a shutter R9 put half way down a ramp the map now sinks (SUNKEN style "ramp"): its site
 		# and GARAGE_MOUTHS draw the mouth at the ramp's foot instead
-		if _in_ramp_ring(c):
+		if _in_ramp_ring(c) or c.distance_squared_to(Landmarks.GPXZ_GARAGE_AT) < 0.01:
 			continue
 		var d := Vector2(float(g["d"][0]), float(g["d"][1])).normalized()
 		var side := Vector2(-d.y, d.x)

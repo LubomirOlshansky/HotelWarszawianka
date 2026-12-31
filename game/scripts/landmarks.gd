@@ -2523,6 +2523,7 @@ var info: Array[Dictionary] = []
 ## all three).
 const PARTS: Array[String] = [
 	"bar_a_boo",
+	"europejski_fronts",
 	"ratusz_stops",
 	"bulwar_stone",
 	"bulwar_kopernik",
@@ -3739,6 +3740,7 @@ func _find_sites() -> void:
 	_run(&"_find_powstancow_pavilion", [])
 	_run(&"_find_swietokrzyska14", [])
 	_run(&"_find_klopotowskiego_2", [])
+	_run(&"_find_europejski_fronts", [])
 	_run(&"_find_okrzei_1a", [])
 	_run(&"_find_karowa_corner_pavilions", [])
 	_run(&"_find_kp_obozna", [])
@@ -4235,6 +4237,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_towarowa25", [s])
 			"wronia31":
 				_run(&"_build_wronia31", [s])
+			"europejski_fronts":
+				_run(&"_build_europejski_fronts", [s])
 			"kaskada_biuro":
 				_run(&"_build_kaskada", [s])
 			"jp2_13":
