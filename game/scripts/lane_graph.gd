@@ -159,6 +159,8 @@ var e_portals: Array[PackedInt32Array] = []
 ## in from the edge starts (-INF: everywhere). The traffic stops, spawns and comes back through a
 ## portal by them, so no car drives through the barriers.
 var e_shut := PackedFloat32Array()
+## Works on part of a lane (`close_lane`), keyed by edge. Each interval is (lane, first, last) in metres.
+var _lane_closures: Dictionary[int, Array] = {}
 var e_open := PackedFloat32Array()
 ## Per edge: 1 for a street the town's cars can only vanish from: inside the map, one way, into a
 ## street closed to them (Ossolińskich into Krakowskie Przedmieście), or leading only into such
@@ -168,6 +170,13 @@ var e_stub := PackedByteArray()
 ## Some streets were shut or opened again (`close_streets`, `open_streets`): road distances kept from
 ## before are another town's, and every keeper of a cache of them clears it (check_closed_race C6).
 signal streets_changed
+## Passing works keep this far from a junction, so the cars that turn in have room to merge, and this far
+## behind a crossing, where nobody changes lanes. The lanes they may take are about a lane wide.
+const WORKS_CLEAR := 30.0
+const WORKS_RUNWAY := 25.0
+## No car may stand in the lane this near (its middle) before works that appear: a bus needs it to steer out.
+const WORKS_ROOM := 20.0
+const WORKS_LANE := Vector2(2.9, 4.6)
 ## The streets a closed course (closed_course.gd) has shut for now, edge -> its own `e_shut` from
 ## before. `close_streets` sets `e_shut` to 0 on them, so every reader of the edge roadworks
 ## already keeps off (the racers' plans, the spawns); the town's cars never turn into one and
@@ -510,6 +519,141 @@ func closed_at(e: int, s: float) -> bool:
 	return s > e_shut[e] or s < e_open[e]
 
 
+## Works close lane `lane` of `edge` between two stations (endpoints included), for good or until
+## `reopen_lane`. The traffic merges out before it, nothing spawns, parks or snaps to a target in it.
+## False, and nothing closed, where no lane would be left open along the whole edge. While cars drive,
+## the caller first asks traffic.gd `lane_free` from WORKS_ROOM before the works and stays out of the player's sight; buses do not know
+## of it, so never across a bus stop.
+func close_lane(edge: int, lane: int, from_s: float, to_s: float) -> bool:
+	if edge < 0 or edge >= e_lanes.size() or e_lanes[edge] < 2 or lane < 0 or lane >= e_lanes[edge] \
+			or not is_finite(from_s) or not is_finite(to_s) or from_s < e_s0[edge] \
+			or to_s > e_s1[edge] or from_s >= to_s:
+		return false
+	var spans: Array = _lane_closures.get(edge, [])
+	# Keeping one through lane for the whole edge also keeps its junction movements connected.
+	var used := 1 << lane
+	for span: Vector3 in spans:
+		used |= 1 << int(span.x)
+	var through := false
+	for k in e_lanes[edge]:
+		through = through or ((used & (1 << k)) == 0 and lane_available_for(edge, k, VehicleClass.ORDINARY))
+	if not through:
+		return false
+	spans.append(Vector3(lane, from_s, to_s))
+	_lane_closures[edge] = spans
+	return true
+
+
+## The works are gone: opens what `close_lane` closed with the same numbers. False if there was none.
+func reopen_lane(edge: int, lane: int, from_s: float, to_s: float) -> bool:
+	if not _lane_closures.has(edge):
+		return false
+	var spans: Array = _lane_closures[edge]
+	var at := spans.find(Vector3(lane, from_s, to_s))
+	if at < 0:
+		return false
+	spans.remove_at(at)
+	if spans.is_empty():
+		_lane_closures.erase(edge)
+	return true
+
+
+## Whether passing works may take the kerb lane of `e` between two stations: an ordinary street on the
+## ground with another lane the same way, WORKS_CLEAR m from both junctions, off the crossings, open and
+## without works yet.
+func works_fit(e: int, from_s: float, to_s: float) -> bool:
+	if not _works_street(e, from_s, to_s):
+		return false
+	warm_road_rules(e)
+	if _move_first.is_empty():
+		return true
+	for i in range(_move_first[e], _move_first[e] + _move_count[e]):
+		if _move_type[i] != Restriction.SOLID_BOUNDARY and _move_type[i] != Restriction.JUNCTION_APPROACH \
+				and move_exclusions[2 * i] < to_s and move_exclusions[2 * i + 1] > from_s - WORKS_RUNWAY:
+			return false
+	return true
+
+
+func _works_street(e: int, from_s: float, to_s: float) -> bool:
+	return e_lw[e] >= WORKS_LANE.x and e_lw[e] <= WORKS_LANE.y and e_lanes[e] >= 2 and from_s >= e_s0[e] + WORKS_CLEAR and to_s <= e_s1[e] - WORKS_CLEAR and from_s < to_s \
+			and e_bridge[e] == 0 and e_tn[e] < 0 and e_dk[e] < 0 and e_access[e] == 0 and not has_lane_works(e) \
+			and not closed_at(e, from_s) and not closed_at(e, to_s) \
+			and lane_available_for(e, e_lanes[e] - 1, VehicleClass.ORDINARY) \
+			and lane_available_for(e, e_lanes[e] - 2, VehicleClass.ORDINARY)
+
+
+## Whether any part of the footprint in this lane meets works.
+func lane_closed(e: int, lane: int, from_s: float, to_s: float) -> bool:
+	if not _lane_closures.has(e):
+		return false
+	for span: Vector3 in _lane_closures[e]:
+		if lane == int(span.x) and from_s <= span.z and to_s >= span.y:
+			return true
+	return false
+
+
+## The next end of this lane, or INF. The lane opens again past the works.
+func lane_end(e: int, lane: int, s: float) -> float:
+	var end := INF
+	if _lane_closures.has(e):
+		for span: Vector3 in _lane_closures[e]:
+			if lane == int(span.x) and s <= span.z:
+				end = minf(end, span.y)
+	return end
+
+
+## Keep the requested lane where it runs through the span, otherwise use the nearest open one.
+## For junction entry, use the whole next edge so a turn doesn't land in a short merge pocket.
+func open_lane(e: int, preferred: int, from_s: float, to_s: float,
+		vehicle_class: VehicleClass = VehicleClass.ORDINARY) -> int:
+	if not lane_closed(e, preferred, from_s, to_s):
+		return preferred
+	for d in range(1, e_lanes[e]):
+		for lane in [preferred - d, preferred + d]:
+			if lane_available_for(e, lane, vehicle_class) and not lane_closed(e, lane, from_s, to_s):
+				return lane
+	return -1
+
+
+## Limit lateral avoidance against works while keeping the driver's through lane. Along
+## is the swept length, including the nose and tail at this station.
+func works_offset(e: int, lane: int, along: Vector2, off: float, half_width: float) -> float:
+	for span: Vector3 in _lane_closures[e]:
+		var shut := int(span.x)
+		if along.x > span.z or along.y < span.y or lane == shut:
+			continue
+		var boundary := lane_offset(e, shut)
+		var room := e_lw[e] * 0.5 + half_width
+		off = minf(off, boundary - room) if lane < shut else maxf(off, boundary + room)
+	return off
+
+
+func has_lane_works(e: int) -> bool:
+	return _lane_closures.has(e)
+
+
+## The charted road line may run through works on a middle lane. Keep it on a through lane.
+func guide_offset(e: int) -> float:
+	if not has_lane_works(e):
+		return 0.0
+	var lane := clampi(roundi(-e_off0[e] / e_lw[e]), 0, e_lanes[e] - 1)
+	var open := open_lane(e, lane, e_s0[e], e_s1[e])
+	return 0.0 if open == lane else lane_offset(e, open)
+
+
+## The lane footprint at a point, for parking (also catches bays right against a closed lane).
+func works_at(p: Vector2, room := 0.0) -> bool:
+	for e: int in _lane_closures:
+		var s := project(e, p)
+		for span: Vector3 in _lane_closures[e]:
+			if s + room < span.y or s - room > span.z:
+				continue
+			var q := point_at(e, s, lane_offset(e, int(span.x)))
+			if p.distance_to(q) <= e_lw[e] * 0.5 + room:
+				return true
+	return false
+
+
 ## Shuts `edges` until `open_streets` (one course at a time: an earlier one is opened first).
 ## Whoever keeps distances from one search to the next forgets them on `streets_changed`.
 func close_streets(edges: PackedInt32Array) -> void:
@@ -740,6 +884,8 @@ func snap(p: Vector2, reach: float, heading := Vector2.ZERO, scc_only := false, 
 					var s := cum[i0 + k] + t * sqrt(l2)
 					s = clampf(s, e_s0[e], e_s1[e])
 					for lane in e_lanes[e]:
+						if lane_closed(e, lane, s - 2.5, s + 2.5):
+							continue
 						var q := point(e, s, lane_offset(e, lane), seek(e, s, i0 + k))
 						var d := q.distance_to(p)
 						if d < best_d and (height_at == INF or absf(height(e, s) - height_at) <= ROAD_LEVEL_GAP):
@@ -779,10 +925,12 @@ func kerb_spot(p: Vector2, reach: float, heading: Vector2, no_tunnel := true) ->
 	var mid := point_at(e, s)
 	var best := Vector2.INF
 	for lane in e_lanes[e]:
+		if lane_end(e, lane, s - 3.0) < s + 20.0:
+			continue
 		var q := point_at(e, s, lane_offset(e, lane))
 		if best == Vector2.INF or (q - mid).dot(right) > (best - mid).dot(right):
 			best = q
-	return [best, e, s]
+	return [best, e, s] if best.is_finite() else []
 
 
 ## The curve across a junction from lane (e, k) to lane (f, j): cubic Bezier
@@ -830,6 +978,10 @@ static func bezier_length(c: PackedVector2Array) -> float:
 ## together side by side), else the old rule: right turns take the rightmost lane, left turns the
 ## leftmost, straight on keeps the position.
 func next_lane(e: int, k: int, f: int) -> int:
+	return open_lane(f, _linked_lane(e, k, f), e_s0[f], e_s1[f])
+
+
+func _linked_lane(e: int, k: int, f: int) -> int:
 	var n := e_lanes[f]
 	if n == 1:
 		return 0
@@ -881,12 +1033,14 @@ func lane_available_for(e: int, lane: int, vehicle_class: VehicleClass) -> bool:
 
 ## Whether the full swept footprint [s0, s1] may move between adjacent lanes of this edge.
 ## Supply the earliest tail and latest nose positions. Connectors have no edge, and the trimmed
-## ends of edges belong to the connector space. The default class is for ordinary traffic.
+## ends of edges belong to the connector space. The default class is for ordinary traffic. `works`: out
+## of a lane that ends at works, whose yellow lines stand over the white paint.
 func lateral_move_allowed(e: int, from_lane: int, to_lane: int, s0: float, s1: float,
 		vehicle_class: VehicleClass = VehicleClass.ORDINARY, open_start := false, open_end := false,
-		approach_speed := -1.0) -> bool:
+		approach_speed := -1.0, works := false) -> bool:
 	if not lane_available_for(e, to_lane, vehicle_class) or from_lane < 0 or from_lane >= e_lanes[e] \
-			or absi(to_lane - from_lane) != 1 or not is_finite(s0) or not is_finite(s1) or s0 > s1:
+			or absi(to_lane - from_lane) != 1 or not is_finite(s0) or not is_finite(s1) or s0 > s1 \
+			or lane_closed(e, to_lane, s0, s1):
 		return false
 	if s0 < 0.0 or s1 > e_len[e] or s0 < e_open[e] or s1 > e_shut[e] \
 			or (not open_start and s0 <= e_s0[e]) or (not open_end and s1 >= e_s1[e]):
@@ -900,6 +1054,8 @@ func lateral_move_allowed(e: int, from_lane: int, to_lane: int, s0: float, s1: f
 	for i in range(_move_first[e], _move_first[e] + _move_count[e]):
 		if move_exclusions[2 * i] > s1:
 			break
+		if works and (_move_type[i] == Restriction.SOLID_BOUNDARY or _move_type[i] == Restriction.JUNCTION_APPROACH):
+			continue
 		if _move_type[i] == Restriction.JUNCTION_APPROACH:
 			if approach_speed >= 0.0 or (open_start and move_exclusions[2 * i + 1] <= e_s0[e]) \
 					or (open_end and move_exclusions[2 * i] >= e_s1[e]) or (open_start and open_end):

@@ -2548,6 +2548,7 @@ func _try_spawn(anywhere: bool) -> bool:
 	var lane := _rng.randi() % graph.e_lanes[e]
 	var s := clampf(_slot_s[k] + _rng.randf_range(-SLOT, SLOT) * 0.5, graph.e_s0[e] + 4.0, graph.e_s1[e] - 6.0)
 	if graph.closed_at(e, s + SHUT_ROOM) or graph.closed_at(e, s - SHUT_ROOM) \
+			or graph.lane_closed(e, lane, s - SHUT_ROOM, graph.e_s1[e]) \
 			or (not crossing_lines.is_empty() and absf(s - crossing_lines.get(e, INF)) < 12.0):
 		return false
 	var q := graph.point_at(e, s, graph.lane_offset(e, lane))
@@ -3252,6 +3253,8 @@ func _try_spawn_police() -> Driver:
 		return null  # main and secondary roads only (police.md section 2)
 	var lane := _rng.randi() % graph.e_lanes[e]
 	var s := clampf(_slot_s[k], graph.e_s0[e] + 4.0, graph.e_s1[e] - 6.0)
+	if graph.lane_closed(e, lane, s - SHUT_ROOM, graph.e_s1[e]):
+		return null
 	var q := graph.point_at(e, s, graph.lane_offset(e, lane))
 	if on_screen(Vector3(q.x, graph.height(e, s), q.y), 1.6):
 		return null
@@ -3276,6 +3279,8 @@ func _try_spawn_police() -> Driver:
 
 ## True if lane (e, lane) has nobody within `room` metres of s, and nobody stands near q.
 func _lane_clear(e: int, lane: int, s: float, room: float, q: Vector2) -> bool:
+	if graph.lane_closed(e, lane, s - room, s + room):
+		return false
 	for o in _lane_cars[graph.e_lane0[e] + lane]:
 		if absf((o as Driver).ls - s) < room:
 			return false
@@ -3357,6 +3362,8 @@ func add_police(e: int, lane: int, s: float, shape := 0, reserved_scene := false
 ## never driven and keeps its body near the player (it is solid). It leaves every lane, or with
 ## `block_lane` (a lane of e) stands in that one at s, so the traffic there stops behind it.
 func park(d: Driver, e: int, s: float, at: Vector3, yaw: float, block_lane := -1) -> void:
+	if graph.works_at(Vector2(at.x, at.z), d.length * 0.5):
+		return
 	_lane_moves.detach(d)
 	if d.obstruction_reason != Manners.Obstruction.NONE:
 		Manners.clear_obstruction(d)
@@ -3396,6 +3403,8 @@ func park(d: Driver, e: int, s: float, at: Vector3, yaw: float, block_lane := -1
 ## `yaw` and standing in lane `block_lane` of edge e at s (as park()): a wreck, a stopped taxi.
 ## Kept until drop_parked(); null if the pool is out.
 func add_parked_car(e: int, s: float, at: Vector3, yaw: float, block_lane: int, shape: int, paint: Color, kind := Kind.CAR) -> Driver:
+	if graph.works_at(Vector2(at.x, at.z), 3.0):
+		return null
 	if not _ready_done or _free_slots[kind].is_empty() or _free.is_empty():
 		return null
 	var d: Driver = _free.pop_back()
@@ -3529,6 +3538,8 @@ func drop_parked(d: Driver) -> void:
 
 ## The crash scenes: true if lane (e, lane) has nobody from s0 to s1 (with `room` m either side).
 func lane_free(e: int, lane: int, s0: float, s1: float, room: float) -> bool:
+	if graph.lane_closed(e, lane, s0 - room, s1 + room):
+		return false
 	for o in _lane_cars[graph.e_lane0[e] + lane]:
 		var ls: float = (o as Driver).ls
 		if ls > s0 - room and ls < s1 + room:
@@ -3615,7 +3626,8 @@ func remove_near_occupant(slot: int) -> void:
 func lateral_occupancy_clear(d: Driver, lane: int, to: float, horizon: float, include_player := true) -> bool:
 	var half := d.length * 0.5 + Manners.LaneMoves.BODY
 	var span := Vector2(d.s - half, d.s + d.v * horizon + half)
-	return _lane_moves.claims_clear(d.edge, d.lane, lane, span, d) \
+	return not graph.lane_closed(d.edge, lane, span.x, graph.e_s1[d.edge]) \
+			and _lane_moves.claims_clear(d.edge, d.lane, lane, span, d) \
 			and _lane_moves.non_lane_clear(self, d, to, 0.0, horizon, horizon, include_player)
 
 
@@ -4047,6 +4059,10 @@ func _exit_tree() -> void:
 
 func _enter_edge(d: Driver, e: int, lane: int, s: float, replacing := false, keep_move := false) -> void:
 	RaceCommit.entered(self, d, e, s, replacing)
+	if not keep_move and lane >= 0:
+		var usable := graph.open_lane(e, lane, s - d.length * 0.5, graph.e_s1[e], Manners.LaneMoves.vehicle_class(d))
+		if usable >= 0:
+			lane = usable
 	if not keep_move and (d.move_request >= 0 or d.move_reservation >= 0 or d.near_occupant >= 0):
 		_lane_moves.detach(d)
 	if not keep_move and d.ovt_leader_id != 0:
@@ -5740,6 +5756,15 @@ func _drive(d: Driver, dt: float) -> void:
 	var boundary := INF
 	if d.persistent and not d.in_conn and d.next_edge < 0:
 		boundary = maxf(graph.e_s0[e], minf(graph.e_len[e], graph.e_shut[e] - 1.0) - d.length * 0.5)
+	# A works taper is a lane end even while the edge and its junction are open.
+	var works_room := INF
+	if not d.in_conn and graph.has_lane_works(e):
+		var half := d.length * 0.5
+		var end := graph.lane_end(e, d.lane, d.s - half)
+		if end < INF:
+			works_room = maxf(end - d.s - half - Manners.LaneMoves.works_gap(d), 0.0)
+			_lane_moves.offer_works_merge(self, d, end)
+			d.v = minf(d.v, sqrt(2.0 * DECEL * works_room))
 	# Open roads can end at an ordinary finish or a ghost's leg handoff.
 	if boundary < INF and (arrive_at > boundary or graph.e_shut[e] < INF):
 		var brake := d.race_brake if d.race_brake > 0.0 else DECEL
@@ -5846,7 +5871,7 @@ func _drive(d: Driver, dt: float) -> void:
 				_line_settle(d)
 			if (commit or left <= _cut_braking_distance(d) + HOP_DECIDE) and not _cut_look(d, commit):
 				along = minf(along, left)
-		along = minf(along, maxf(boundary - d.s, 0.0))
+		along = minf(minf(along, works_room), maxf(boundary - d.s, 0.0))
 		if d.move_state >= Manners.Move.SIGNAL_AND_CHECK and d.move_state < Manners.Move.DISPLACED:
 			along = _lane_moves.advance(self, d, along, dt)
 			d.v = minf(d.v, along / dt)
@@ -6005,7 +6030,8 @@ func _edge_on_screen(d: Driver, p: Vector3) -> bool:
 func _edge_landing(d: Driver, e: int) -> float:
 	var half := d.length * 0.5
 	var s := maxf(graph.e_s0[e], graph.e_open[e] + half)
-	if s > graph.e_s1[e] or s + half >= minf(graph.e_shut[e], graph.e_len[e]):
+	if s > graph.e_s1[e] or s + half >= minf(graph.e_shut[e], graph.e_len[e]) \
+			or graph.lane_closed(e, mini(d.lane, graph.e_lanes[e] - 1), s - half, graph.e_s1[e]):
 		return INF
 	if e == d.edge and s >= d.s - d.length:
 		return INF
@@ -7731,6 +7757,13 @@ func _place(d: Driver) -> void:
 		if graph.e_tn[e] >= 0 and graph.tunnel_depth(e, s) > LaneGraph.TUNNEL_HIDE:
 			d.clip = 0.0  # loop 3b: deep in a tunnel (simulated, not drawn)
 	p += d.line_carry
+	if not d.in_conn and graph.has_lane_works(e):
+		var axis := graph.direction(e, d.s)
+		var across := Vector2(-axis.y, axis.x)
+		var off := (p - graph.point_at(e, d.s)).dot(across)
+		var half := d.length * 0.5
+		var safe := graph.works_offset(e, d.lane, Vector2(d.s - half, d.s + half), off, d.size.x * 0.5 + 0.08)
+		p += across * (safe - off)
 	var moved := Vector2(p.x - d.pos.x, p.y - d.pos.z)
 	if d.back_v > 0.0:
 		moved = -moved  # backing up: the nose points against the motion

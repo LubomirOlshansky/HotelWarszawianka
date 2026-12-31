@@ -414,12 +414,13 @@ func lane_on(e: int, k: int, f: int) -> int:
 		if step < least:
 			least = step
 			best = j
-	return best
+	return g.open_lane(f, best, g.e_s0[f], g.e_s1[f])
 
 
 ## The lanes a racer takes along `edges` from lane `lane` of the first.
 func lanes_of(edges: PackedInt32Array, lane: int) -> PackedInt32Array:
-	var out := PackedInt32Array([lane])
+	var first := edges[0]
+	var out := PackedInt32Array([graph.open_lane(first, lane, graph.e_s0[first], graph.e_s1[first])])
 	for i in range(1, edges.size()):
 		out.append(lane_on(edges[i - 1], out[i - 1], edges[i]))
 	return out
