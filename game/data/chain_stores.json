@@ -6511,14 +6511,14 @@
     0.286,
     0.958
    ],
-   "proud": -0.03,
+   "proud": 0.12,
    "sector": [
     -4,
     0
    ],
    "door": [
     -1991.1,
-    378.3
+    378.4
    ],
    "fit": {
     "foil": true,
@@ -6529,8 +6529,8 @@
    },
    "drawn": {
     "kind": "wall",
-    "walk": -0.03,
-    "upper": -0.03,
+    "walk": 0.12,
+    "upper": 0.0,
     "glass_top": null
    },
    "host": 1475,
@@ -7759,29 +7759,30 @@
     -0.94,
     0.342
    ],
-   "proud": -0.16,
+   "proud": 0.05,
    "sector": [
     -3,
     -1
    ],
    "door": [
-    -1060.5,
-    -231.8
+    -1060.7,
+    -231.7
    ],
    "fit": {
+    "dress": true,
     "h": 27.4,
     "look": "green",
     "name": "SOS MIESZANY",
     "parking": 23.6,
     "pavilion": false,
     "room": 2.0,
-    "top": 3.0
+    "top": 2.6
    },
    "drawn": {
     "kind": "wall",
-    "walk": -0.16,
-    "upper": -0.16,
-    "glass_top": null
+    "walk": 0.05,
+    "upper": -0.01,
+    "glass_top": 2.2
    },
    "host": 202,
    "card": "ground floor of a big Marszałkowska block",
@@ -10054,14 +10055,14 @@
     -0.113,
     -0.994
    ],
-   "proud": -0.28,
+   "proud": -0.02,
    "sector": [
     -1,
     -1
    ],
    "door": [
-    -170.8,
-    -313.4
+    -170.9,
+    -313.7
    ],
    "fit": {
     "h": 7.6,
@@ -10071,8 +10072,8 @@
    },
    "drawn": {
     "kind": "wall",
-    "walk": -0.28,
-    "upper": -0.28,
+    "walk": -0.02,
+    "upper": -0.02,
     "glass_top": null
    },
    "host": 10240,
