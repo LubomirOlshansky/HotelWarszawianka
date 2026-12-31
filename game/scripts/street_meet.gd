@@ -73,6 +73,7 @@ extends "res://scripts/activity.gd"
 ## Flags (main.gd): --meet-call (Darek rings now), --meet=on (night rules at any hour), --meet=0,
 ## --meet-at=raid|race|meet2|drag|stage (jump to that beat), --meet-log.
 
+const Characters := preload("res://scripts/characters.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const DialogueTable := preload("res://scripts/dialogue.gd")
 const Models := preload("res://scripts/models.gd")
@@ -2159,7 +2160,7 @@ func ring() -> bool:
 
 func _call_card() -> Dictionary:
 	return {"who": "Darek „Bawarka”|Darek \"Bawarka\"",
-			"about": ["Kumpel od aut. O swojej Bawarce mówi „ona”.", "Car mate. Calls his Bawarka \"she\"."]}
+			"about": Characters.about("darek")}
 
 
 func _offer_card() -> Dictionary:

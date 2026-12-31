@@ -48,6 +48,7 @@ const HUB_GAP := 10.0
 const SHEET_NARROW := 330.0
 const BIG_ICON := 64.0
 const FACE := 56.0
+const CAST_FACE := 32.0  # each of the people IN THIS STORY (`_cast`)
 const T_TITLE := 17.0
 const T_SUB := 13.0
 const T_BIG := 20.0
@@ -643,6 +644,7 @@ func _fill_detail() -> void:
 		al.name = "about"
 		al.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_detail_box.add_child(al)
+	_cast(it.get("cast", []), col)
 	var facts: Array = it.get("facts", [])
 	if not facts.is_empty() and hub() and not it.get("fact_rows", false):
 		# v3: the facts as a row of chips (mock 4-zadania: "PALMA · 1,4 KM", "~6 MIN").
@@ -692,6 +694,35 @@ func _fill_detail() -> void:
 		_buttons.add_child(btn)
 		_detail_buttons.append(btn)
 	_buttons.visible = not _detail_buttons.is_empty()
+
+
+## Who is in this story (`people`: characters.gd rows): each one's face, name and who they are to the player.
+func _cast(people: Array, col: Color) -> void:
+	if people.is_empty():
+		return
+	var words := QuestBook.words("cast_head")
+	var head := _label(Lang.pick(str(words[0]), str(words[1])), T_SUB, MUTED)
+	head.name = "cast_head"
+	_detail_box.add_child(head)
+	for p: Dictionary in people:
+		var row := HBoxContainer.new()
+		row.name = "cast_" + str(p["face"])
+		row.add_theme_constant_override("separation", _px(8))
+		var who := Lang.pick(str(p["name"][0]), str(p["name"][1]))
+		var face := Portraits.badge(CAST_FACE * pt)
+		Portraits.set_badge(face, who, col)
+		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(face)
+		var texts := VBoxContainer.new()
+		texts.add_theme_constant_override("separation", 0)
+		texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		texts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(texts)
+		texts.add_child(_label(who, T_SUB, CREAM))
+		var role := _label(Lang.pick(str(p["role"][0]), str(p["role"][1])), T_SUB, MUTED)
+		role.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		texts.add_child(role)
+		_detail_box.add_child(row)
 
 
 ## The screen's parts inside the safe area: the top row (‹ MAP and the tabs), the NOW line under it,

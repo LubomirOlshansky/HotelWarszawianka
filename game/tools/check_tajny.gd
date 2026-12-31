@@ -1484,7 +1484,7 @@ func _receipt_job() -> void:
 			_expect(hud.buttons == 1 and hud.body_en.contains("The city is yours") and not hud.body_en.contains("secret customer") and beats.is_empty(),
 					at + "a chapter that can't start is not offered: %s" % hud.body_en)
 		else:
-			_expect(hud.button_words_en == PackedStringArray(["CHOOSE A MISSION"]) and hud.body_en.contains("Kebabulo and others")
+			_expect(hud.button_words_en == PackedStringArray(["CHOOSE A MISSION"]) and hud.body_en.contains(str(t.w("receipt_map")[1]))
 					and not hud.body_en.contains("The city is yours") and beats == ["tk_receipt:shown"], at + "it leads to the map: %s %s" % [hud.button_words_en, hud.body_en])
 		_expect(guide.invites(), at + "the map hint waits")
 		match how:

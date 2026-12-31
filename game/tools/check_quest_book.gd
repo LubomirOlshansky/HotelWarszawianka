@@ -18,6 +18,7 @@ extends SceneTree
 ## - a turned-down invite (`mark_invite`) marks only a questline of the list NEW, with the toast's
 ##   words naming it; an unknown id marks nothing and says nothing; `story_facts` opens each
 ##   questline by its hours and marks the NEW one;
+## - the people (characters.json, `_people`): who each one is, their own face, the cast of every chapter;
 ## - `find` and `first_tab`; every item has an icon key in ICONS, and every icon's file loads;
 ## - the chair race's row (PR 3b, under RACES since plan row 7): only once its entry is offered (the invite), with its icon, NEW until
 ##   looked at (the QUESTS count), the league, races and wins, the records, the after-hours medals and the
@@ -48,6 +49,8 @@ const SpeakerLift := preload("res://scripts/speaker_lift.gd")
 const First10 := preload("res://scripts/first10.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Characters := preload("res://scripts/characters.gd")
+const Portraits := preload("res://scripts/portraits.gd")
 
 ## The keys the code asks for besides the ones built from ids (tab_*, job_*, step_*_about ...).
 const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "quit", "quit_sure", "quit_blocked", "empty", "busy",
@@ -55,7 +58,7 @@ const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "qu
 		"b_details", "pad_map", "v_zl",
 		"steps_head", "stories_head", "friends_wait", "rivals_head", "final", "final_about", "rival_about",
 		"r_step", "r_step3", "r_step7", "v_step_done", "v_any", "v_hours", "v_closed", "hello_later", "call_night", "v_open", "v_times",
-		"v_not_yet", "v_no_start", "v_on_request", "v_found", "f_done", "f_reward", "f_where", "f_call_pickup", "f_with",
+		"v_not_yet", "v_no_start", "v_on_request", "v_found", "f_done", "f_reward", "f_where", "f_call_pickup", "f_with", "cast_head", "tajny_about",
 		"f_when", "f_nearest", "f_stake", "f_skill", "f_turf", "f_found", "v_rival_won", "v_rival_open",
 		"v_rival_locked", "col_districts", "col_districts_about", "col_syrenki", "col_syrenki_about",
 		"col_tapes", "col_tapes_about", "col_places", "col_places_about",
@@ -144,9 +147,41 @@ func _ride_entry() -> void:
 	game.free()
 
 
+## characters.json (F 2026-12-31): every person says who they are in both languages, short enough for a phone's
+## detail, with a face that loads and is nobody else's; the name on the screen finds that face (Kasia of the office
+## once had the ghost guide's); every chapter lists its friend first, and QUESTS shows the list for the open one only.
+func _people() -> void:
+	var owner := {}
+	var people := Characters.people()
+	for id: String in people:
+		var p: Dictionary = people[id]
+		for key: String in ["name", "role"]:
+			var said: Array = p.get(key, [])
+			_expect(said.size() == 2 and str(said[0]) != "" and str(said[1]) != "", "people: %s has no %s in both languages" % [id, key])
+		for said: String in p.get("role", []):
+			_expect(said.length() <= 36, "people: %s's role is over 36 letters: %s" % [id, said])
+		var face := str(p.get("face", ""))
+		if face == "":
+			continue
+		_expect(not owner.has(face), "people: %s and %s share the face %s" % [id, owner.get(face, ""), face])
+		owner[face] = id
+		for who: String in p["name"]:
+			_expect(Portraits.file_key(who) == face and Portraits.face(who) != null, "people: '%s' shows %s, not %s" % [who, Portraits.file_key(who), face])
+	for id: String in QuestBook.StoryArc.ids():
+		var cast := Characters.cast(id)
+		var friend: Array = QuestBook.StoryArc.chapter(id)["friend"]
+		_expect(not cast.is_empty() and cast[0]["name"] == friend, "people: chapter %s does not start with its friend %s" % [id, friend])
+	var g := _facts()
+	g["arc"] = QuestBook.StoryArc.rows({}, {})
+	var story: Array = _tab(QuestBook.tabs(g), "story")["items"]
+	_expect(story[0].get("cast", []) == Characters.cast("tajny"), "people: chapter 1 does not show who is in it")
+	_expect((story[1].get("cast", []) as Array).is_empty(), "people: a chapter that is still locked shows its people")
+
+
 func _initialize() -> void:
 	await process_frame
 	await _ride_entry()
+	_people()
 	_words()
 	var facts := {"street_records":{"title":["Rekord ulicy", "Street record"],
 			"rows":[[["Tamka","Tamka"],["Rekord · 15,0 s","Best · 15.0 s"]]]}}
