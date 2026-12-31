@@ -23,7 +23,6 @@ extends "res://scripts/place.gd"
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
-const Tiers := preload("res://scripts/tiers.gd")
 
 ## The houses from the photos: [x, z (the address point, inside the house), plaster, style].
 ## style: "balc" rail colour, "base" ground-floor facing, "shops" false for none, "crenel" attic.
@@ -364,7 +363,7 @@ func _plates(cells: Dictionary) -> void:
 		var g: float = map.ground_height(at.x, at.y)
 		var dx := Vector3(d.x, 0.0, d.y)
 		var xf := Transform3D(Basis(dx, Vector3.UP, dx.cross(Vector3.UP)), Vector3(at.x, g, at.y))
-		Props.add_street_plates(_cell(cells, at), xf, str(sp["along"]), str(sp["across"]), Tiers.level > Tiers.LOW)
+		Props.add_street_plates(_cell(cells, at), xf, str(sp["along"]), str(sp["across"]), not bool(ctx.get("low", false)))
 		plates += 1
 
 
