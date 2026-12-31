@@ -55,6 +55,7 @@ extends Node3D
 ## more than ACTIVE_R m from the view's focus have no figures at all. The logic ticks at 2 Hz.
 ## The rules are static functions (check_crowds.gd runs them on synthetic clocks).
 
+const TickTurns := preload("res://scripts/tick_turns.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const NorblinLife := preload("res://scripts/norblin_life.gd")
 const Models := preload("res://scripts/models.gd")
@@ -68,6 +69,8 @@ const LoudCars := preload("res://scripts/loud_cars.gd")
 
 ## Seconds between two ticks of the logic.
 const TICK := 0.5
+## One slice every 50 ms. Even at 20 fps a normal frame takes only one slice.
+const SITE_SLICES := 10
 ## The sector size: one still crowd MultiMesh per cell.
 const CELL := 512.0
 ## A crowd has figures only while the view's focus is this near its place (m).
@@ -717,10 +720,16 @@ var levels := {}
 var t := 0.0
 
 var _cells := {}
+var _dirty_cells: Dictionary[Vector2i, bool] = {}
 ## True once _build_drawing has made the cells: the sites tick only after it (PT-58).
 var _drawn := false
 var _rng := RandomNumberGenerator.new()
 var _tick_t := 0.0
+var _full_tick := false
+var _last_eye := Vector2.INF
+var _site_slice := SITE_SLICES
+var _round_finished_at := 0.0
+var _round: SiteRound
 var _walk_t := 0.0
 var _log_t := 0.0
 var _dawn_bubble := 0.0
@@ -1316,6 +1325,7 @@ func _init(powisle_reel := false) -> void:
 ## footways near them from the map data (`paths`), the dawn crowd's destinations (`pois` kebab,
 ## `platforms`). Builds no figures: they come with the first tick near each crowd.
 func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
+	add_to_group("map_focus_cuts")
 	var traffic := on_screen.get_object()
 	if traffic != null and "walker_index" in traffic:
 		_walker_index = traffic.get("walker_index") as WalkerIndex
@@ -1888,6 +1898,9 @@ func _add_site(s: Dictionary) -> void:
 	s["n"] = 0
 	s["want"] = 0
 	s["next"] = 0.0
+	s["sampled_at"] = t
+	if s["kind"] == "stop":
+		s["marsz"] = String(s["id"]).begins_with("stop_marsz")
 	s["door_t"] = _rng.randf_range(DOOR_GAP.x, DOOR_GAP.y)
 	s["chat_t"] = _rng.randf_range(CHAT_GAP.x, CHAT_GAP.y)
 	s["active"] = false
@@ -2716,9 +2729,13 @@ func _build_drawing() -> void:
 	_walk_mat = Models.material().duplicate() as ShaderMaterial
 	_walk_mat.set_shader_parameter("walk", 0.16)
 	var cap := {}
+	var cell_sites := {}
 	for s in sites:
 		var c: Vector2i = s["cell"]
 		cap[c] = int(cap.get(c, 0)) + ceili(int(s["max"]) * maxf(amount, 1.0)) + 3
+		if not cell_sites.has(c):
+			cell_sites[c] = []
+		cell_sites[c].append(s)
 	for c: Vector2i in cap:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -2738,7 +2755,8 @@ func _build_drawing() -> void:
 		var buf := PackedFloat32Array()
 		buf.resize(int(cap[c]) * 16)
 		buf.fill(0.0)
-		_cells[c] = {"mmi": mmi, "mm": mm, "buf": buf, "cap": int(cap[c]), "dirty": false, "umb": Models.umbrella_twin(mmi)}
+		_cells[c] = {"mmi": mmi, "mm": mm, "buf": buf, "cap": int(cap[c]), "sites": cell_sites[c],
+				"umb": Models.umbrella_twin(mmi)}
 	_props_mm = MultiMesh.new()
 	_props_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_props_mm.use_custom_data = true
@@ -2877,6 +2895,8 @@ func _figures(s: Dictionary) -> Array:
 
 ## Keep the slot open while a racer is committed to it. Retry it at the next site tick.
 func _place_site_figures(s: Dictionary, near: bool) -> void:
+	if not near and (s["inst"] as Array).is_empty() and not _held_sites.has(s["id"]):
+		return
 	var figures := _figures(s) if near else []
 	s["cut_held"] = false
 	_held_sites.erase(s["id"])
@@ -2884,7 +2904,7 @@ func _place_site_figures(s: Dictionary, near: bool) -> void:
 		# No racer out (Mac bench #1573): main's plain path, no corridor test, no array compare.
 		s["inst"] = figures
 		_site_index_dirty = true
-		(_cells[s["cell"]] as Dictionary)["dirty"] = true
+		_dirty_cells[s["cell"]] = true
 		return
 	for i in range(figures.size() - 1, -1, -1):
 		if _cut_corridor.call(figures[i][0]):
@@ -2894,7 +2914,7 @@ func _place_site_figures(s: Dictionary, near: bool) -> void:
 	if figures != s["inst"]:
 		s["inst"] = figures
 		_site_index_dirty = true
-		(_cells[s["cell"]] as Dictionary)["dirty"] = true
+		_dirty_cells[s["cell"]] = true
 
 
 func _publish_sites() -> void:
@@ -2970,16 +2990,13 @@ func _redraw_props(s: Dictionary, near: bool) -> void:
 
 ## Rewrites the cells whose crowds changed: each figure of each active site in the cell.
 func _redraw() -> void:
-	for c: Vector2i in _cells:
+	for c: Vector2i in _dirty_cells:
 		var cell: Dictionary = _cells[c]
-		if not bool(cell["dirty"]):
-			continue
-		cell["dirty"] = false
 		var buf: PackedFloat32Array = cell["buf"]
 		var n := 0
 		var box := AABB()
-		for s in sites:
-			if s["cell"] != c or not bool(s["active"]):
+		for s: Dictionary in cell["sites"]:
+			if not bool(s["active"]):
 				continue
 			for f: Array in s["inst"]:
 				if n >= int(cell["cap"]):
@@ -2994,14 +3011,21 @@ func _redraw() -> void:
 		mm.visible_instance_count = n
 		(cell["mmi"] as MultiMeshInstance3D).visible = n > 0
 		Models.rain_sync(cell["umb"], cell["mmi"], _raining(), buf if n > 0 else PackedFloat32Array())
+	_dirty_cells.clear()
 
 
 # --- the logic -----------------------------------------------------------------------------
 
-## Every crowd takes its size at the next tick (the look or the clock changed).
+## Refresh every site together on the next process frame after a look or quality change.
 func refresh() -> void:
+	focus_cut()
 	for s in sites:
 		s["next"] = 0.0
+
+
+## The full map can put a vehicle down nearby as well as across the city.
+func focus_cut() -> void:
+	_full_tick = true
 
 
 func _process(dt: float) -> void:
@@ -3019,11 +3043,31 @@ func _process(dt: float) -> void:
 		WorkerThreadPool.wait_for_task_completion(_route_task)
 		_route_task = -1
 		_finish_routes()
-	if _tick_t >= TICK:
-		var step := _tick_t
+	if _drawn:  # setup() awaits before _build_drawing makes the cells (PT-58)
+		var eye := _eye()
+		# Camera cuts after a map jump or a tow can cross the entire active band in one frame.
+		var jumped := _last_eye.is_finite() and eye.distance_to(_last_eye) > maxf(12.0, 120.0 * dt)
+		_last_eye = eye
+		if _full_tick or jumped:
+			var first_step := _tick_t if _round == null else -1.0
+			_begin_round()
+			_run_sites(0, sites.size(), eye, first_step)
+			_finish_round(eye, first_step)
+			_tick_t = 0.0
+		else:
+			_continue_round(eye)
+			if _tick_t + 0.000001 >= TICK and TickTurns.mine(self, _tick_t - TICK):
+				var first := _round == null
+				var step := _tick_t
+				_begin_round()
+				_tick_t = 0.0
+				if first:
+					_run_sites(0, sites.size(), eye, step)
+					_finish_round(eye, step)
+				else:
+					_continue_round(eye)
+	elif _tick_t >= TICK:
 		_tick_t = 0.0
-		if _drawn:  # setup() awaits before _build_drawing makes the cells (PT-58)
-			tick(step)
 	if (dawn_on or office_on or campus_on) and not walkers.is_empty():
 		_walk_t += dt
 		if _walk_t >= WALK_TICK:
@@ -3032,34 +3076,98 @@ func _process(dt: float) -> void:
 	spent_usec += Time.get_ticks_usec() - t0
 
 
-## One tick of the logic, `step` seconds after the last.
+## A single clock and set of shared levels for a round, even when it spans several frames.
+class SiteRound:
+	var started_at: float
+	var hour: float
+	var weekday: int
+	var live: bool
+	var month: int
+	var rain: bool
+	var look: String
+	var amount: float
+	var xmas: bool
+	var steps: float
+	var plan: float
+	var stop: float
+	var marsz_stop: float
+	var street: float
+	var chill: float
+	var trends: Dictionary
+
+
+func _eye() -> Vector2:
+	var eye: Vector3 = focus.call() if focus.is_valid() else Vector3.ZERO
+	return Vector2(eye.x, eye.z)
+
+
+## Run the whole tick together for direct callers that step the simulation by hand.
 func tick(step: float) -> void:
+	var eye := _eye()
+	_begin_round()
+	_run_sites(0, sites.size(), eye, step)
+	_finish_round(eye, step)
+
+
+func _begin_round() -> void:
 	var now: Dictionary = clock.call()
 	var cal: Dictionary = calendar.call() if calendar.is_valid() else {}
-	var hour := float(now["hour"])
-	var weekday := int(now["weekday"])
+	_round = SiteRound.new()
+	_round.started_at = t
+	_site_slice = 0
+	_full_tick = false
+	_round.hour = float(now["hour"])
+	_round.weekday = int(now["weekday"])
+	_round.live = bool(cal.get("live", false))
+	_round.month = int(cal.get("month", 7)) if _round.live else 7
+	_round.rain = bool(cal.get("rain", false))
+	_round.look = str(cal.get("look", "Day"))
+	_round.amount = amount
+	_round.xmas = map == null or map.get(&"xmas_shown") != false  # the markets' shoppers go with them
+	var hour := _round.hour
+	var weekday := _round.weekday
+	var month := _round.month
+	var rain := _round.rain
 	_weekday_now = weekday
-	var live := bool(cal.get("live", false))
-	var month := int(cal.get("month", 7)) if live else 7
 	_month_now = month
-	var rain := bool(cal.get("rain", false))
-	var look := str(cal.get("look", "Day"))
-	var sunset := float(cal.get("sunset", 19.5))
-	var eye: Vector3 = focus.call() if focus.is_valid() else Vector3.ZERO
-	var eye2 := Vector2(eye.x, eye.z)
-	var veh: Array = vehicle.call() if vehicle.is_valid() else [Vector3.INF, 0.0, false]
-	# Astra bug hunt 2026-12-07 D21: the door and patrol share the evening's key after midnight.
-	var night := night_day(hour, weekday)
-	if night != _night_key:
-		_night_key = night
 	_last_hour = hour
-	var k := amount
+	_night_key = night_day(hour, weekday)
 	police_on = police_time(hour, weekday)
-	var steps_lvl := 0.0
-	var plan_lvl := 0.0
-	var any_held := not _held_sites.is_empty()
-	var xmas: bool = map == null or map.get(&"xmas_shown") != false  # the markets' shoppers go with them
-	for s in sites:
+	_round.steps = steps_level(hour, month, rain, float(cal.get("sunset", 19.5)))
+	_round.plan = plan_c_level(hour, weekday, month, rain) if by_id.has(PLAN_C_ID) else 0.0
+	_round.stop = stop_level(hour, weekday, rain, false)
+	_round.marsz_stop = stop_level(hour, weekday, rain, true)
+	_round.street = street_level(hour, month, rain)
+	_round.chill = chill_level(hour, month, rain)
+
+
+## Give each slice the same offset in its half-second round. Catch up after a long frame.
+func _continue_round(eye: Vector2) -> void:
+	if _site_slice == SITE_SLICES:
+		return
+	var stop := mini(SITE_SLICES, 1 + floori((_tick_t + 0.000001) * SITE_SLICES / TICK))
+	if stop <= _site_slice:
+		return
+	var first := floori(float(sites.size() * _site_slice) / SITE_SLICES)
+	var end := floori(float(sites.size() * stop) / SITE_SLICES)
+	_run_sites(first, end, eye)
+	_site_slice = stop
+	if _site_slice == SITE_SLICES:
+		_finish_round(eye)
+
+
+func _run_sites(first: int, end: int, eye2: Vector2, manual_step := -1.0) -> void:
+	var hour := _round.hour
+	var weekday := _round.weekday
+	var month := _round.month
+	var rain := _round.rain
+	var live := _round.live
+	var k := _round.amount
+	var veh: Array = vehicle.call() if vehicle.is_valid() else [Vector3.INF, 0.0, false]
+	for i in range(first, end):
+		var s := sites[i]
+		var step := manual_step if manual_step >= 0.0 else t - float(s["sampled_at"])
+		s["sampled_at"] = t
 		var kind := str(s["kind"])
 		var want := 0
 		match kind:
@@ -3074,24 +3182,22 @@ func tick(step: float) -> void:
 				want = loretka_terrace(hour, weekday, month, rain, seats)
 				want = mini(2 * roundi(want * k * 0.5), seats)
 			"steps":
-				steps_lvl = steps_level(hour, month, rain, sunset)
-				want = roundi(STEPS_MAX * k * steps_lvl)
+				want = roundi(STEPS_MAX * k * _round.steps)
 			"kladka":
-				want = roundi(int(s["max"]) * k * steps_level(hour, month, rain, sunset))
+				want = roundi(int(s["max"]) * k * _round.steps)
 			"jarmark":
-				want = roundi(int(s["max"]) * k * jarmark_level(hour, rain)) if xmas else 0
+				want = roundi(int(s["max"]) * k * jarmark_level(hour, rain)) if _round.xmas else 0
 			"wiecha":
-				want = roundi(int(s["max"]) * k * wiecha_level(hour, rain)) if xmas else 0
+				want = roundi(int(s["max"]) * k * wiecha_level(hour, rain)) if _round.xmas else 0
 			"fontann":
 				want = roundi(int(s["max"]) * k * fontann_level(hour, month, rain))
 			"plan_c":
-				plan_lvl = plan_c_level(hour, weekday, month, rain)
-				want = roundi(PLAN_C_MAX * k * plan_lvl)
+				want = roundi(PLAN_C_MAX * k * _round.plan)
 			"deck":
 				want = 0 if (s["slots"] as Array).is_empty() else deck_count(int(s["max"]), hour, weekday, month, rain,
 						float(s["open"]), float(s["close"]), k)
 			"chill":
-				var lvl := street_level(hour, month, rain) if bool(s.get("street", false)) else chill_level(hour, month, rain)
+				var lvl := _round.street if bool(s.get("street", false)) else _round.chill
 				if bool(s.get("pub", false)):
 					lvl = pub_level(hour, weekday, month, rain)
 				if bool(s.get("club", false)):
@@ -3102,7 +3208,7 @@ func tick(step: float) -> void:
 					lvl = campus_level(hour, weekday, month if live else 0, rain)
 				want = roundi(int(s["max"]) * k * lvl)
 			"stop":
-				want = roundi(int(s["max"]) * k * maxf(stop_level(hour, weekday, rain, String(s["id"]).begins_with("stop_marsz")), float(s.get("floor", 0.0))))
+				want = roundi(int(s["max"]) * k * maxf(_round.marsz_stop if s["marsz"] else _round.stop, float(s.get("floor", 0.0))))
 			"office":
 				want = office_count(int(s["max"]), hour, weekday, rain, k)
 			"meet":
@@ -3160,8 +3266,8 @@ func tick(step: float) -> void:
 				want = mini(roundi(int(q[0]) * k), int(s["max"]) * 2)
 				s["tag"] = str(q[1])
 		s["want"] = want
-		if t >= float(s["next"]):
-			s["next"] = t + _rng.randf_range(REWRITE.x, REWRITE.y)
+		if _round.started_at >= float(s["next"]):
+			s["next"] = _round.started_at + _rng.randf_range(REWRITE.x, REWRITE.y)
 			if int(s["n"]) != want:
 				s["n"] = want
 				s["dirty"] = true
@@ -3181,8 +3287,8 @@ func tick(step: float) -> void:
 		if near != bool(s["active"]):
 			s["active"] = near
 			s["dirty"] = true
-		_police_site(s, eye2)
-		if bool(s["dirty"]) or (any_held and _held_sites.has(s["id"])):
+		_police_site(s, near, step, veh)
+		if bool(s["dirty"]) or _held_sites.has(s["id"]):
 			s["dirty"] = false
 			_place_site_figures(s, near)
 			if kind == "steps":
@@ -3206,13 +3312,23 @@ func tick(step: float) -> void:
 			_meet_talk(s, step)
 		elif near and kind == "chill" and s.has("talk"):
 			_site_talk(s, step)
+		if kind == "trend":
+			_round.trends[str(s["id"])] = float(s["n"]) / float(s["max"])
 	_publish_sites()
 	_redraw()
+
+
+func _finish_round(eye2: Vector2, manual_step := -1.0) -> void:
+	_site_slice = SITE_SLICES
+	var hour := _round.hour
+	var weekday := _round.weekday
+	var step := manual_step if manual_step >= 0.0 else t - _round_finished_at
+	_round_finished_at = t
 	var previous_count := walkers.size()
 	var previous_mode := walk_mode
-	_dawn(hour, weekday, live, look, step, eye2)
-	_office(hour, weekday, rain, step, eye2)
-	_campus(hour, weekday, month if live else 0, rain, step, eye2)
+	_dawn(hour, weekday, _round.live, _round.look, step, eye2)
+	_office(hour, weekday, _round.rain, step, eye2)
+	_campus(hour, weekday, _round.month if _round.live else 0, _round.rain, step, eye2)
 	if _walker_index != null and _walker_index.wanted and (walkers.size() != previous_count or walk_mode != previous_mode or _walkers_restarted):
 		_move_walkers()
 		_walk_t = 0.0
@@ -3220,11 +3336,10 @@ func tick(step: float) -> void:
 	levels = {"dawn": 1.0 if dawn_on and not walkers.is_empty() else 0.0,
 			"office": 1.0 if office_on and not walkers.is_empty() else 0.0, "police_club": 1.0 if police_on else 0.0,
 			"campus": 1.0 if campus_on and not walkers.is_empty() else 0.0,
-			"steps": steps_lvl, "guitar": 1.0 if by_id.has(STEPS_ID) and bool(sites[by_id[STEPS_ID]].get("guitar_on", false)) else 0.0,
-			"plan_c": plan_lvl}
-	for s in sites:
-		if s["kind"] == "trend":
-			levels[str(s["id"])] = float(s["n"]) / float(s["max"])
+			"steps": _round.steps if by_id.has(STEPS_ID) else 0.0,
+			"guitar": 1.0 if by_id.has(STEPS_ID) and bool(sites[by_id[STEPS_ID]].get("guitar_on", false)) else 0.0,
+			"plan_c": _round.plan}
+	levels.merge(_round.trends)
 	if log_on:
 		_log_t -= step
 		if _log_t <= 0.0:
@@ -3432,10 +3547,10 @@ func _say(anchor: Callable, speaker: String, group: String, tag: String, accent:
 
 ## The police by a club (Lusterko, Smoła), Fri/Sat 00:00-08:00: the parked car through police.gd,
 ## the officer standing by it in this crowd; their lines to a slow car.
-func _police_site(s: Dictionary, eye2: Vector2) -> void:
+func _police_site(s: Dictionary, near: bool, step: float, veh: Array) -> void:
 	if not bool(s.get("police", false)):
 		return
-	var want := police_on and eye2.distance_to(s["at"]) <= ACTIVE_R
+	var want := police_on and near
 	var has: bool = s["officer"] != Vector3.INF
 	if want and not has:
 		var spot := {}
@@ -3457,8 +3572,7 @@ func _police_site(s: Dictionary, eye2: Vector2) -> void:
 		s["dirty"] = true
 	if not want:
 		return
-	s["police_t"] = float(s["police_t"]) - TICK
-	var veh: Array = vehicle.call() if vehicle.is_valid() else [Vector3.INF, 0.0, false]
+	s["police_t"] = float(s["police_t"]) - step
 	var p: Vector3 = veh[0]
 	if p == Vector3.INF or bool(veh[2]):
 		return
