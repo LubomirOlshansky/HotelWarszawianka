@@ -63,21 +63,11 @@ const ARRIVE_SPEED := StopAssist.STOP_SPEED
 ## back to the customer still standing in the ring six times, and every beat of the guide waited.
 const RESULT_LIFE := 12.0
 const RESULT_OFF := 25.0
-## Discover jobs PR 2 (F 2026-12-10: "not 4 km through who knows what"): 600-1,800 m by road, about
-## 1.5-2.5 minutes (was 400-1,500 m, and 3.6 km across the river).
-const ORDER_MIN := 600.0
-const ORDER_MAX := 1800.0
 ## The order offered after LATER to Kebabulo's call: a short trip that ends near where it was offered.
-const SHORT_MIN := 350.0
-const SHORT_MAX := 1000.0
 const SHORT_HOME := 550.0
 ## The stand itself is no farther than this by road (the nearest is taken; one-way Marszałkowska north of
 ## Królewska, where a lost first delivery ends, has none within 900 m).
 const SHORT_STAND := 1600.0
-## Across the river it is "basically the centre": the customer's word, not the map's. At most
-## 2.2 km now, so only the stands near a bridge find a door over the river (was 3.6 km: Rondo
-## Dmowskiego to the Saska Kępa streets round by Rondo Waszyngtona).
-const ACROSS_MAX := 2200.0
 const JARS := 6
 ## Słoiki pay (the designer pass, 2026-11-01, docs/design/pay-tables.md): a fare plus a sum per
 ## jar that arrives whole (was 50 + 35 a jar: about twice a kebab's złoty a minute).
@@ -248,6 +238,17 @@ var _stations: Array[Dictionary] = []
 var _station: Dictionary = {}
 ## Addresses: {name, door: Vector2, at: Vector2, office, d}.
 var _addresses: Array[Dictionary] = []
+## Index the static address book in map order so a shortlist keeps the seeded shuffle.
+const ADDRESS_CELL := 250.0
+var _indexed_addresses: Array[Dictionary] = []
+var _indexed_count := -1
+var _address_cells: Dictionary = {}
+var _address_lanes: Dictionary = {}
+var _address_junctions: Dictionary = {}
+var _address_nodes: Dictionary = {}
+var _indexed_graph: LaneGraph
+var _from_anchor := PackedByteArray()
+var _to_anchor := PackedByteArray()
 var _first_customer: Dictionary = {}
 var _first_client: FirstClient
 var _order: Dictionary = {}
@@ -444,6 +445,7 @@ func setup(world: Node3D) -> void:
 				_add_first_customer(p)
 	if not _station_near(Vector2(GDANSKI["x"], GDANSKI["z"])):
 		_add_station(GDANSKI, world)
+	_index_addresses()
 	_world = world
 	_stand_mesh = stand_mesh
 	var tp := Time.get_ticks_usec()
@@ -786,8 +788,12 @@ func _kerb(door: Vector2, at: Vector2, half: float, offsets: Array) -> Dictionar
 		return {}
 	var e: int = hit[0]
 	for flip in [1.0, -1.0]:
+		var tried: Array[float] = []
 		for shift in [0.0, 8.0, -8.0, 16.0, -16.0, 24.0, -24.0, 32.0, -32.0, 40.0, -40.0]:
 			var s := clampf(float(hit[2]) + shift, graph.e_s0[e] + 2.0, graph.e_s1[e] - 2.0)
+			if tried.has(s):
+				continue
+			tried.append(s)
 			var centre := graph.point_at(e, s)
 			var dir := graph.direction(e, s)
 			var right := Vector2(-dir.y, dir.x)
@@ -797,7 +803,7 @@ func _kerb(door: Vector2, at: Vector2, half: float, offsets: Array) -> Dictionar
 				var p: Vector2 = centre + side * (half + float(off))
 				var ground: float = map.terrain_height(p.x, p.y)
 				# Free pavement: no roof, no bridge deck overhead, no lane.
-				if map.top_height(p.x, p.y, 1.8) > ground + 0.5 or not graph.snap(p, 3.0).is_empty():
+				if map.top_height(p.x, p.y, 1.8) > ground + 0.5 or JobPlaces.kerb_has_lane(graph, p):
 					continue
 				# Cars keep right: on the place's side they drive along `dir` if that side is the right.
 				return {"centre": centre, "side": side, "heading": dir if side == right else -dir, "edge": e, "s": s, "spot": p}
@@ -1516,15 +1522,9 @@ func stand_trips(from: Vector2, air := false, only := -1, suggest := false) -> A
 			if not is_finite(road):
 				continue
 			entry["road"] = road
-			if suggest:
-				# A stand beside the door will be cooling down as soon as the receipt closes.
-				if road > ORDER_MAX or from.distance_to(at) < COOL_NEAR:
-					continue
-				var share := places.edge_share(graph, e, hit[2], along) if e == hit[0] and along >= hit[2] else \
-						places.trip_share(graph, dist, hit[0], hit[2], graph.e_a[e], e, along)
-				if share < 0.0:
-					continue
-				entry["cost"] = road * (1.0 - JobPlaces.SHARE_W * share)
+			# A stand beside the delivery door will cool down when the receipt closes.
+			if suggest and not idle() and from.distance_to(at) < COOL_NEAR:
+				continue
 		out.append(entry)
 	return out
 
@@ -1533,8 +1533,7 @@ func _car_at() -> Vector2:
 	return Vector2(car.global_position.x, car.global_position.z)
 
 
-## An unexplored stand first, then a familiar one with a time to beat. Within a group a
-## short route through modelled streets wins. No new save keys.
+## The nearest road trip sets the window in which an unseen stand or a record can win.
 func preview_stand() -> Dictionary:
 	if car == null or flying or car.get("in_water") == true:
 		return {}
@@ -1543,13 +1542,22 @@ func preview_stand() -> Dictionary:
 		for key: String in wallet.best:
 			if key.begins_with("kebab:"):
 				records[int(key.get_slice(":", 1))] = true
+	var trips := stand_trips(_car_at(), false, -1, true)
+	var nearest := INF
+	for entry in trips:
+		nearest = minf(nearest, entry["road"])
+	var limit := nearest + JobPlaces.STAND_MARGIN
+	if nearest <= JobPlaces.PICKUP_MAX:
+		limit = minf(limit, JobPlaces.PICKUP_MAX)
 	var best := {}
 	var rank := 3
-	for entry in stand_trips(_car_at(), false, -1, true):
+	for entry in trips:
+		if float(entry["road"]) > limit:
+			continue
 		var cell := JobPlaces.seen_cell(entry["at"])
 		var seen: bool = wallet != null and wallet.has_method("seen") and wallet.seen(cell)
 		var group := 1 if records.has(entry["stand"]) else (2 if seen else 0)
-		if group < rank or (group == rank and entry["cost"] < best["cost"]):
+		if group < rank or (group == rank and entry["road"] < best["road"]):
 			rank = group
 			best = entry
 	return best
@@ -1625,10 +1633,15 @@ func _make_kebab_order(i: int, n: int, first := false) -> Dictionary:
 	var zag: String = s["zag"]
 	var lo := _least_road(zag)
 	if pick.is_empty():
-		pick = _pick_address(s["edge"], s["s"], from, lo, ACROSS_MAX if want_across else ORDER_MAX, rng,
-				func(a: Dictionary) -> bool: return want_across == ((a["d"] == "praga") != bool(s["across"])))
-	if pick.is_empty():
-		pick = _pick_address(s["edge"], s["s"], from, ORDER_MIN, ORDER_MAX, rng, func(_a: Dictionary) -> bool: return true)
+		var dist := graph.distances_from(graph.e_b[s["edge"]], false)
+		var bank := func(a: Dictionary) -> bool: return want_across == ((a["d"] == "praga") != bool(s["across"]))
+		pick = _pick_address(s["edge"], s["s"], from, lo, JobPlaces.DELIVERY_MAX, rng, bank, 0.0, false, true, true, dist)
+		if pick.is_empty():
+			pick = _pick_address(s["edge"], s["s"], from, lo, JobPlaces.DELIVERY_MAX, rng,
+					func(_a: Dictionary) -> bool: return true, 0.0, false, true, true, dist)
+		if pick.is_empty():
+			pick = _pick_address(s["edge"], s["s"], from, maxf(lo, JobPlaces.DELIVERY_MAX), _delivery_ceiling(lo), rng,
+					func(_a: Dictionary) -> bool: return true, 0.0, false, true, true, dist)
 	if pick.is_empty():
 		return {}
 	var across: bool = (pick["d"] == "praga") != bool(s["across"])
@@ -1654,9 +1667,83 @@ func _make_kebab_order(i: int, n: int, first := false) -> Dictionary:
 ## The short order's door: near the place where the player chose it ({}: the ordinary pick).
 func _short_pick(i: int, rng: RandomNumberGenerator) -> Dictionary:
 	var s := _stands[i]
-	return _pick_address(s["edge"], s["s"], Vector2(s["ring"].x, s["ring"].z), SHORT_MIN, SHORT_MAX, rng,
+	return _pick_address(s["edge"], s["s"], Vector2(s["ring"].x, s["ring"].z), JobPlaces.DELIVERY_MIN, JobPlaces.DELIVERY_MAX, rng,
 			func(a: Dictionary) -> bool: return a["d"] != "praga" and (a["door"] as Vector2).distance_to(_short_home) <= SHORT_HOME,
 			0.0, true)
+
+
+## Sort the doors into cells at setup; the dearer lookups wait for a pick. Checks can also supply their own address book before a pick.
+func _index_addresses() -> void:
+	if _indexed_graph != graph:
+		_indexed_graph = graph
+		_from_anchor.clear()
+		_to_anchor.clear()
+	_indexed_addresses = _addresses
+	_indexed_count = _addresses.size()
+	_address_cells.clear()
+	_address_lanes.clear()
+	_address_junctions.clear()
+	_address_nodes.clear()
+	for i in graph.node_pos.size():
+		if graph.node_scc[i] != 0 and graph.node_access[i] == 0:
+			var cell := Vector2i((graph.node_pos[i] / ADDRESS_CELL).floor())
+			(_address_nodes.get_or_add(cell, []) as Array).append(i)
+	for i in _addresses.size():
+		var door: Vector2 = _addresses[i]["door"]
+		if not graph.in_play(door):
+			continue
+		var cell := Vector2i((door / ADDRESS_CELL).floor())
+		(_address_cells.get_or_add(cell, []) as Array).append(i)
+
+
+## A door's lane, found on first use: snapping the whole address book would slow every map load.
+func _address_lane(door: Vector2) -> Array:
+	if not _address_lanes.has(door):
+		_address_lanes[door] = graph.snap(door, 30.0)
+	return _address_lanes[door]
+
+
+## The fallback junction must match nearest_node, including its tie-break in graph order.
+## A junction closer than one cell's width is guaranteed to be in this square.
+func _address_junction(door: Vector2) -> int:
+	if _address_junctions.has(door):
+		return _address_junctions[door]
+	var cell := Vector2i((door / ADDRESS_CELL).floor())
+	var best := -1
+	var distance := ADDRESS_CELL * ADDRESS_CELL
+	for y in range(cell.y - 1, cell.y + 2):
+		for x in range(cell.x - 1, cell.x + 2):
+			var nodes: Array = _address_nodes.get(Vector2i(x, y), [])
+			for n: int in nodes:
+				var d := door.distance_squared_to(graph.node_pos[n])
+				if d < distance or (d == distance and n < best):
+					best = n
+					distance = d
+	if best < 0:
+		best = graph.nearest_node(door)
+	_address_junctions[door] = best
+	return best
+
+
+## Doors in the query's bounding square, in address-book order. The picker does the exact checks.
+func _address_candidates(at: Vector2, radius: float) -> Array[Dictionary]:
+	if _indexed_graph != graph or _indexed_count != _addresses.size() or not is_same(_indexed_addresses, _addresses):
+		_index_addresses()
+	var low := Vector2i(((at - Vector2.ONE * radius) / ADDRESS_CELL).floor())
+	var high := Vector2i(((at + Vector2.ONE * radius) / ADDRESS_CELL).floor())
+	if (high.x - low.x + 1) * (high.y - low.y + 1) >= _address_cells.size():
+		return _addresses
+	var ids := PackedInt32Array()
+	for y in range(low.y, high.y + 1):
+		for x in range(low.x, high.x + 1):
+			var cell: Vector2i = Vector2i(x, y)
+			if _address_cells.has(cell):
+				ids.append_array(_address_cells[cell])
+	ids.sort()
+	var out: Array[Dictionary] = []
+	for i in ids:
+		out.append(_addresses[i])
+	return out
 
 
 ## An address `lo`-`hi` metres by road from lane point (e, s) that passes `test`,
@@ -1665,17 +1752,29 @@ func _short_pick(i: int, rng: RandomNumberGenerator) -> Dictionary:
 ## the one whose trip is nearest `aim` m (the guided first order).
 ## `reached_only`: only doors the lane graph reaches (a ŁUBER drop-off). `discover` false keeps the
 ## first fit (słoiki: their stations' own districts, not the discover rule).
+## `exhaustive` checks beyond the usual sample before ruling out an entire distance band.
+## `around` and `radius` can narrow the shortlist when the test already requires a local destination.
+## With bounded distances, `complete` can check whether an apparent off-lane fallback is actually
+## reachable by lane outside the band.
 func _pick_address(e: int, s: float, from: Vector2, lo: float, hi: float, rng: RandomNumberGenerator, test: Callable,
-		aim := 0.0, reached_only := false, discover := true) -> Dictionary:
+		aim := 0.0, reached_only := false, discover := true, exhaustive := false, distances := PackedFloat32Array(),
+		around := Vector2.INF, radius := 0.0, complete := Callable()) -> Dictionary:
+	if hi < lo:
+		return {}
 	# Beta values (2026-11-04): without the off-map links. The player can't drive them (the edge
 	# roadworks close every road out), yet ~1 order in 30 counted one: a "1,053 m" trip that was
 	# really much longer by the roads on the map, with a clock (and a heat) to match the short one.
-	var dist := graph.distances_from(graph.e_b[e], false)
+	var dist := distances if not distances.is_empty() else graph.distances_from(graph.e_b[e], false)
 	var list: Array[Dictionary] = []
-	for a in _addresses:
-		var d: float = (a["door"] as Vector2).distance_to(from)
+	var origin := graph.point_at(e, s) if exhaustive else from
+	var near := 0.0 if exhaustive else lo * 0.55
+	var far := hi + 30.0 if exhaustive else hi  # The door may be off its snapped lane.
+	var limited := around != Vector2.INF and radius < far
+	for a in _address_candidates(around if limited else origin, radius if limited else far):
+		var door: Vector2 = a["door"]
+		var d := door.distance_to(origin)
 		# 2026-11-22: never a door at the map's edge (lane_graph.gd `in_play`, TARGET_PAD m in).
-		if d >= lo * 0.55 and d <= hi and graph.in_play(a["door"]) and test.call(a):
+		if d >= near and d <= far and graph.in_play(door) and test.call(a):
 			list.append(a)
 	# Shuffle with the order's own random numbers.
 	if aim <= 0.0:
@@ -1691,10 +1790,13 @@ func _pick_address(e: int, s: float, from: Vector2, lo: float, hi: float, rng: R
 	var pool: Array = []
 	# PR 4: what the player has seen (the save's visited map) and the notebook's places not found yet.
 	var seen_fn: Callable = wallet.seen if wallet != null and wallet.has_method("seen") else Callable()
-	var novelty_w := places.novelty(seen_fn) if scored else 0.0
-	var unfound := _unfound_places() if scored else PackedVector2Array()
-	for a in list.slice(0, 400 if aim > 0.0 else 80):
-		var hit := graph.snap(a["door"], 30.0)
+	var novelty_w := 0.0
+	var unfound := PackedVector2Array()
+	var limit := list.size() if exhaustive else mini(list.size(), 400 if aim > 0.0 else 80)
+	for k in limit:
+		var a := list[k]
+		var door: Vector2 = a["door"]
+		var hit := _address_lane(door)
 		if hit.is_empty():
 			continue
 		var road := graph.trip(dist, e, s, hit[0], hit[2])
@@ -1705,14 +1807,28 @@ func _pick_address(e: int, s: float, from: Vector2, lo: float, hi: float, rng: R
 		if not reached:
 			# The little streets over the river join the network outside the map: drive
 			# to the connected junction nearest the door, then the last stretch.
-			last = graph.nearest_node(a["door"])
+			last = _address_junction(door)
 			if last < 0 or dist[last] >= INF:
 				continue
-			road = (graph.e_len[e] - s) + dist[last] + graph.node_pos[last].distance_to(a["door"]) * 1.3
+			road = (graph.e_len[e] - s) + dist[last] + graph.node_pos[last].distance_to(door) * 1.3
 		if road < lo or road > hi:
 			continue
+		if not reached and complete.is_valid():
+			var source := graph.e_b[e]
+			var target := graph.e_a[hit[0]]
+			if _to_anchor.is_empty():
+				var anchor := graph.nearest_node(Vector2.ZERO)
+				_from_anchor = JobPlaces.junction_reach(graph, anchor, false)
+				_to_anchor = JobPlaces.junction_reach(graph, anchor, true)
+			if _to_anchor[source] and _from_anchor[target]:
+				continue
+			# If the anchor can reach the source but cannot reach the target, the
+			# source cannot reach the target either. Only the undecided case needs a search.
+			if not _from_anchor[source] or _from_anchor[target]:
+				var full: PackedFloat32Array = complete.call()
+				if is_finite(full[target]):
+					continue
 		var out: Dictionary = a.duplicate()
-		var door: Vector2 = a["door"]
 		var side: Vector2 = ((a["at"] as Vector2) - door).normalized()
 		var ring2 := door + side * 2.0
 		out["ring"] = Vector3(ring2.x, _road_y(ring2, hit[0]), ring2.y)
@@ -1722,6 +1838,9 @@ func _pick_address(e: int, s: float, from: Vector2, lo: float, hi: float, rng: R
 		out["reached"] = reached
 		out["finish"] = last
 		if scored:
+			if pool.is_empty():
+				novelty_w = places.novelty(seen_fn)
+				unfound = _unfound_places()
 			var share := 0.0
 			var cells := {}
 			if reached and hit[0] == e and float(hit[2]) >= s:
@@ -1854,13 +1973,25 @@ func _hot_pay(road: float, zag := "") -> int:
 ## The least and the most a hot kebab from `stand` brings now, by that shop's own pay, tip and shortest trip,
 ## a customer across the river included: the address is only known at the stand.
 func hot_pay_range(stand: int) -> Array[int]:
-	var zag := String(_stands[stand].get("zag", ""))
-	return [_hot_pay(_least_road(zag), zag), _hot_pay(ACROSS_MAX, zag)]
+	var st := _stands[stand]
+	var zag := String(st.get("zag", ""))
+	var lo := _least_road(zag)
+	var hi := JobPlaces.DELIVERY_MAX
+	if lo > hi or (graph != null and _pick_address(st["edge"], st["s"], Vector2(st["ring"].x, st["ring"].z),
+			lo, hi, RandomNumberGenerator.new(), func(_a: Dictionary) -> bool: return true, 0.0, false, false, true).is_empty()):
+		hi = _delivery_ceiling(lo)
+		lo = maxf(lo, JobPlaces.DELIVERY_MAX)
+	return [_hot_pay(lo, zag), _hot_pay(hi, zag)]
+
+
+## A shop with its own minimum still gets the full width of the fallback band above it.
+static func _delivery_ceiling(lo: float) -> float:
+	return maxf(JobPlaces.DELIVERY_FALLBACK_MAX, lo + JobPlaces.DELIVERY_MAX - JobPlaces.DELIVERY_MIN)
 
 
 ## Zagłębie Kebabowe: a shop may send only longer trips (Zestaw Królewski).
 func _least_road(zag: String) -> float:
-	return maxf(ORDER_MIN, float(Zaglebie.shop(zag).get("min_road", 0.0)))
+	return maxf(JobPlaces.DELIVERY_MIN, float(Zaglebie.shop(zag).get("min_road", 0.0)))
 
 
 ## Screens v3 (mock 5-zamowienie): the order ticket's parts: the kebab, who and where, the pay if it
@@ -1869,8 +2000,8 @@ func _order_ticket(o: Dictionary, zag: Dictionary) -> Dictionary:
 	var road: float = o["road"]
 	var z := String(zag.get("tag", ""))
 	var pay := _hot_pay(road, z)
-	var km := ("%d m" % (roundi(road / 10.0) * 10)) if road < 950.0 else ("%.1f km" % (road / 1000.0))
-	var chips: Array = [[km.replace(".", ","), km], QuestBook.fmt("chip_minutes", [maxi(1, ceili(road / 8.3 / 60.0))])]
+	var chips: Array = [[JobPlaces.delivery_distance(road, true), JobPlaces.delivery_distance(road, false), road > JobPlaces.DELIVERY_MAX],
+			QuestBook.fmt("chip_minutes", [maxi(1, ceili(road / 8.3 / 60.0))])]
 	if bool(o.get("near_place", false)):
 		chips.append(QuestBook.words("chip_discover") + [true])
 	if _night():
@@ -2545,7 +2676,11 @@ func _begin_sloik(n: int) -> void:
 			return a["d"] == dest
 		var at: Vector2 = a["at"]
 		return at.x >= box[0] and at.y >= box[1] and at.x <= box[2] and at.y <= box[3]
-	var pick := _pick_address(_station["edge"], _station["s"], from, _station["lo"], _station["hi"], rng, fits, 0.0, false, false)
+	var pick := _pick_address(_station["edge"], _station["s"], from, JobPlaces.DELIVERY_MIN, JobPlaces.DELIVERY_MAX,
+			rng, fits, 0.0, false, false, true)
+	if pick.is_empty():
+		pick = _pick_address(_station["edge"], _station["s"], from, maxf(_station["lo"], JobPlaces.DELIVERY_MAX), _station["hi"],
+				rng, fits, 0.0, false, false, true)
 	if pick.is_empty():
 		hud.toast("Nikt nie potrzebuje podwózki", "Nobody needs a lift right now")
 		_station["cool"] = true
@@ -2563,10 +2698,14 @@ func _begin_sloik(n: int) -> void:
 	_claim()
 	var person: Node3D = _station["person"]
 	dialogue.say(person, _order["customer"], "sloik_start", _station["tag"], 4.0, SLOIK_COLOUR, 2.9)
+	var road: float = _order["road"]
+	var distance_pl := JobPlaces.delivery_distance(road, true)
+	var distance_en := JobPlaces.delivery_distance(road, false)
 	show_card(["SŁOIKI · NIEDZIELNY WIECZÓR", "The słoiki run · Sunday evening"],
-			["%s wraca od mamy z %d słoikami. Cel: %s, %s (%d m). Dziury, hamowanie i szybkie zakręty tłuką słoiki." % [
-			_order["customer"], JARS, _order["name"], _station["dest_pl"], roundi(_order["road"])],
-			"Back from home with %d of mum's jars, to a rented flat in %s. Bumps, braking and fast corners break jars." % [JARS, _station["dest_en"]]],
+			["%s wraca od mamy z %d słoikami. Cel: %s, %s (%s). Dziury, hamowanie i szybkie zakręty tłuką słoiki." % [
+			_order["customer"], JARS, _order["name"], _station["dest_pl"], distance_pl],
+			"Back from home with %d of mum's jars, to a rented flat in %s (%s). Bumps, braking and fast corners break jars." % [
+			JARS, _station["dest_en"], distance_en]],
 			PackedStringArray(OFFER_BUTTONS), 0.0, false, SLOIK_COLOUR)
 	offer_step("order", "shown", "world")
 	print("słoiki run %d: %s to %s, %d m by road" % [n, _order["customer"], _order["name"], roundi(_order["road"])])
