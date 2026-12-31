@@ -24,6 +24,7 @@ that one rule ends everywhere is worth more than a spot made perfect.
 |---|---|---|
 | A drawn ground floor starts at the pavement | see the shares in the check | `floorlevel` |
 | A door, window or shop with its own mesh is not under its pavement | none | `siteground`, `entrances` |
+| A hand-built house stands on its pavement | `stand_sites.json` is chosen by measuring both ways | `entrances --dump`, `tools/pick_stand_sites.py` |
 | Benches, bollards and kerbside cars clear of doors' drives, crossings, stops, lamps and trees | none in the way | `pois` (`bake_street_seats.py --check`) |
 | A photo front is not behind its own house's wall | none | `pois` (`photo_fronts_party.py --check`) |
 | Lamps, benches, bins, stops outside the houses | none | `pois` |

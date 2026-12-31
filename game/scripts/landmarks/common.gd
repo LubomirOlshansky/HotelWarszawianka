@@ -299,6 +299,16 @@ static func stand_sites() -> Dictionary:
 	return _stand_sites
 
 
+## Raises every hand-built site: how tools/pick_stand_sites.py finds out which of them it helps. The rows of
+## street_fronts.json and the photo fronts have their own rule (`_mf_site`, fronts.gd).
+static func stand_every_site(all: Array) -> void:
+	stand_sites()
+	for site: Dictionary in all:
+		var key := str(site["key"])
+		if not (key.begins_with("sf_") or key.begins_with("blk_") or key.begins_with("pf_")):
+			_stand_sites[key] = true
+
+
 ## A stone foot under every raised outline of the site just built, a hand's breadth inside its walls.
 func _build_plinths() -> void:
 	var done := {}
