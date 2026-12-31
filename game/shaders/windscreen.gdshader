@@ -5,7 +5,6 @@ render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, blend_mix, 
 
 #ifndef SIMPLE_GLASS
 uniform sampler2D scene_colour : hint_screen_texture, filter_nearest, repeat_disable;
-uniform sampler2D scene_depth : hint_depth_texture, filter_nearest, repeat_disable;
 #else
 uniform bool blocks = false;
 #endif
@@ -39,18 +38,25 @@ float inverse_stroke(float x) {
 vec2 wipe(vec2 p, vec4 blade, vec3 angles, float width, float pixel) {
 	vec2 d = p - blade.xy;
 	float r = length(d);
+	float radial = min(r - blade.z, blade.w - r);
+	// Outside the swept ring there is only the arm, inside its own reach: skip the angles there.
+	if (radial < -pixel && r > blade.w * 0.66) {
+		return vec2(-1000000.0, 0.0);
+	}
 	float middle = (angles.x + angles.y) * 0.5;
 	float phi = mod(atan(d.y, d.x + 0.000001) - middle + PI, TAU) - PI + middle;
 	float span = angles.y - angles.x;
 	float band = asin(min(1.0, width / max(r, 0.000001)));
 	float x = (phi - angles.x) / span;
 	float h = band / abs(span);
+	if (abs(x - 0.5) > 0.5 + h + 0.03 / max(r * abs(span), 0.0001)) {
+		return vec2(-1000000.0, 0.0);
+	}
 	float a = inverse_stroke(x - h);
 	float b = inverse_stroke(x + h);
 	float enter = stroke.x + stroke.y * a;
 	float previous = mix(-1000000.0, stroke.z - stroke.w * a, step(0.001, stroke.w));
 	float last = mix(previous, min(rain.x, stroke.x + stroke.y * b), step(enter, rain.x));
-	float radial = min(r - blade.z, blade.w - r);
 	float contact = step(0.0, radial) * step(x - h, 1.0) * step(0.0, x + h);
 	float across = (band - abs(phi - angles.z)) * r;
 	float rubber = smoothstep(-pixel, pixel, min(radial, across));
@@ -74,14 +80,17 @@ vec4 drop(vec2 p, vec2 cell, vec2 radii, vec2 flow, float tail, float density, f
 	vec2 grid = p / cell;
 	grid.y += fract(floor(grid.x) * 0.618);  // Staggered columns: level rows read as a printed pattern.
 	vec3 h = seed(floor(grid));
+	if (h.x > density) {
+		return vec4(10.0, 10.0, 0.0, 0.0);
+	}
 	float growth = smoothstep(0.0, 0.63, fract(h.z + rain.y * 0.34));
 	float radius = max(1.25 * pixel, mix(radii.x, radii.y, growth) * mix(0.65, 1.2, h.y));
 	vec2 d = (fract(grid) - 0.5 - (h.yz - 0.5) * 0.5) * cell / radius;
 	float along = dot(d, flow);
 	vec2 form = d - flow * along * (tail / (1.0 + tail)) * step(along, 0.0);
 	float edge = min(0.65 * pixel / radius, 0.5);
-	float cover = (1.0 - smoothstep(1.0 - edge, 1.0 + edge, length(form))) * step(h.x, density);
-	return vec4(form, cover * mix(0.46, 1.0, growth), step(h.x, density) * growth);
+	float cover = (1.0 - smoothstep(1.0 - edge, 1.0 + edge, length(form)));
+	return vec4(form, cover * mix(0.46, 1.0, growth), growth);
 }
 
 void vertex() {
@@ -112,42 +121,56 @@ void fragment() {
 		float fresh = 1.0 - smoothstep(0.0, 0.20, rain.x - last);
 		float water = smoothstep(0.04, rewet, max(0.0, rain.y - last));
 		vec2 shift = motion.xy * vec2(sign(UV.x), 1.0);
-		vec2 flow = normalize(motion.zw * vec2(sign(UV.x), 1.0) + vec2(0.0001, 0.0));
 		float density = mix(0.32, 0.74, rain.z);
 #ifdef SIMPLE_GLASS
 		float sparse = float(blocks);
-		vec4 bead = drop(UV - shift * 0.28 * (1.0 - sparse), vec2(mix(0.034, 0.066, sparse)),
-				vec2(mix(0.003, 0.004, sparse), 0.0058), flow, stretch * 0.56 * (1.0 - sparse),
-				density * mix(1.0, 0.67, sparse), pixel);
+		// Count pixels in both pane axes: a raked screen foreshortens its
+		// vertical axis. Leave enough cell margin for jitter and soft edges.
+		vec2 cell = mix(vec2(0.050, 0.070), vec2(0.066, 0.092), sparse);
+		vec2 grid = (UV - shift * 0.18 * (1.0 - sparse)) / cell;
+		grid.y += fract(floor(grid.x) * 0.618);
+		vec3 h = seed(floor(grid));
+		float growth = smoothstep(0.0, 0.63, fract(h.z + rain.y * 0.34));
+		vec2 pixel_uv = max(vec2(length(vec2(dx.x, dy.x)), length(vec2(dx.y, dy.y))), vec2(0.0001));
+		float radius_px = mix(1.3, 3.5, growth) * mix(0.72, 1.0, h.y);
+		vec2 radii = min(radius_px * pixel_uv, cell * 0.24);
+		vec2 form = (fract(grid) - 0.5 - (h.yz - 0.5) * 0.42) * cell / radii;
+		// Taller than wide and heavier at the foot: round ones read as bubbles on the phone.
+		form = vec2(form.x * (1.22 + 0.42 * form.y), form.y * 0.84);
+		float edge = min(0.55 / radius_px, 0.46);
+		float cover = 1.0 - smoothstep(1.0 - edge, 1.0 + edge, length(form));
+		float glint = 1.0 - smoothstep(0.10, 0.62, length((form - vec2(-0.16, 0.40)) * vec2(1.0, 0.95)));
+		float rim = smoothstep(0.03, 0.70, -form.y);
+		vec3 water_colour = mix(vec3(0.35, 0.43, 0.51), vec3(0.012, 0.019, 0.028), rim);
+		water_colour = (water_colour + glint * vec3(0.63, 0.64, 0.65)) * mix(0.43, 1.0, daylight);
+		float water_alpha = cover * step(h.x, density * mix(0.90, 0.72, sparse)) * water
+				* mix(0.6, 1.0, growth) * mix(0.26, 0.82, max(glint, rim));
 #else
-		vec4 bead = drop(UV, vec2(0.032), vec2(0.0026, 0.0057), flow, stretch * 0.65, density, pixel);
-		vec4 runner = drop(UV - shift, vec2(0.075, 0.140), vec2(0.0048, 0.0092), flow, mix(0.90, 2.7, stretch), density, pixel);
-		// Fade beads beside a growing runner to suggest it is gathering them.
-		float gather = (1.0 - smoothstep(0.65, 2.2, length(runner.xy))) * runner.w;
-		bead.z *= 1.0 - 0.68 * gather;
-		runner.z *= smoothstep(0.0, 0.015, abs(UV.x));
-		bead = mix(bead, runner, step(bead.z, runner.z));
-#endif
-		float glint = 1.0 - smoothstep(0.08, 0.62, length(bead.xy - vec2(-0.32, 0.47)));
-		float rim = smoothstep(0.30, 0.76, -bead.y);
-		vec3 water_colour = mix(vec3(0.42, 0.50, 0.58), vec3(0.05, 0.07, 0.09), rim);
-		water_colour = (water_colour + glint * vec3(0.40, 0.42, 0.44)) * mix(0.24, 1.0, daylight);
-		float water_alpha = bead.z * water * mix(0.16, 0.46, max(glint, rim));
-#ifndef SIMPLE_GLASS
-		float pane_depth = FRAGCOORD.z;
-		vec2 depth_slope = vec2(dFdx(pane_depth), dFdy(pane_depth));
-		if (water_alpha > 0.0) {
-			vec2 bend = vec2(dot(bead.xy, dx), dot(bead.xy, dy)) / pixel;
-			bend *= 1.6 / max(1.0, length(bend));
-			vec2 uv = SCREEN_UV + bend / VIEWPORT_SIZE;
-			float depth = textureLod(scene_depth, uv, 0.0).r;
-			// Reverse Z. Exclude a displaced tap that lands on the near cabin.
-			float clear = step(depth, (pane_depth + dot(depth_slope, bend)) * 0.88);
-			vec3 centre = textureLod(scene_colour, SCREEN_UV, 0.0).rgb;
-			vec3 displaced = textureLod(scene_colour, uv, 0.0).rgb;
-			vec3 lens = clamp(displaced - centre, vec3(-0.16), vec3(0.26));
-			vec3 light = clamp(displaced, vec3(0.0), vec3(0.6));
-			water_colour += clear * (lens * 0.55 + light * glint * 0.6);
+		// Freshly wiped glass has no drops yet, so it does none of their work.
+		vec3 water_colour = vec3(0.0);
+		float water_alpha = 0.0;
+		if (water > 0.0) {
+			vec2 flow = normalize(motion.zw * vec2(sign(UV.x), 1.0) + vec2(0.0001, 0.0));
+			vec4 bead = drop(UV, vec2(0.032), vec2(0.0026, 0.0057), flow, stretch * 0.65, density, pixel);
+			vec4 runner = drop(UV - shift, vec2(0.075, 0.140), vec2(0.0048, 0.0092), flow, mix(0.90, 2.7, stretch), density, pixel);
+			// Fade beads beside a growing runner to suggest it is gathering them.
+			float gather = (1.0 - smoothstep(0.65, 2.2, length(runner.xy))) * runner.w;
+			bead.z *= 1.0 - 0.68 * gather;
+			runner.z *= smoothstep(0.0, 0.015, abs(UV.x));
+			bead = mix(bead, runner, step(bead.z, runner.z));
+			float glint = 1.0 - smoothstep(0.08, 0.62, length(bead.xy - vec2(-0.32, 0.47)));
+			float rim = smoothstep(0.30, 0.76, -bead.y);
+			water_colour = mix(vec3(0.42, 0.50, 0.58), vec3(0.05, 0.07, 0.09), rim);
+			water_colour = (water_colour + glint * vec3(0.40, 0.42, 0.44)) * mix(0.24, 1.0, daylight);
+			water_alpha = bead.z * water * mix(0.16, 0.46, max(glint, rim));
+			if (water_alpha > 0.0) {
+				// The street behind the drop, shifted by up to two pixels: one read, and only inside a drop.
+				// Reading so close to the drop keeps the near cabin out without a depth test.
+				vec2 bend = vec2(dot(bead.xy, dx), dot(bead.xy, dy)) / pixel;
+				bend *= 1.6 / max(1.0, length(bend));
+				vec3 behind = min(textureLod(scene_colour, SCREEN_UV + bend / VIEWPORT_SIZE, 0.0).rgb, vec3(0.6));
+				water_colour += behind * (0.22 + glint * 0.6);
+			}
 		}
 #endif
 		// Only the droplet tint and a faint damp band cover the graded scene.

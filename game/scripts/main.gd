@@ -84,7 +84,6 @@ const Jobs := preload("res://scripts/jobs.gd")
 ## Loop 2d-1: Łuber, the app-taxi side job.
 const Rides := preload("res://scripts/rides.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
-const Eggs := preload("res://scripts/eggs.gd")
 const PlacZamkowyLife := preload("res://scripts/plac_zamkowy_life.gd")
 ## Loop MW-1: MOJA WARSZAWA, the city notebook.
 const Notebook := preload("res://scripts/notebook.gd")
@@ -138,7 +137,6 @@ const Police := preload("res://scripts/police.gd")
 const Buses := preload("res://scripts/buses.gd")
 const OldTram := preload("res://scripts/old_tram.gd")
 const CampusCart := preload("res://scripts/campus_cart.gd")
-const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const PlaceScenes := preload("res://scripts/place_scenes.gd")
 const RoadLife := preload("res://scripts/road_life.gd")
 const Rules := preload("res://scripts/road_rules.gd")
@@ -360,7 +358,7 @@ var sun: DirectionalLight3D
 var wallet: Wallet
 var dialogue: Dialogue
 var jobs: Jobs
-var eggs: Eggs
+var eggs: Node3D
 ## 2026-11-10: Plac Zamkowy's tourists and pigeons (plac_zamkowy_life.gd), asleep unless the player is near.
 var zamkowy_life: PlacZamkowyLife
 ## Loop MW-1: the notebook and its flags: --notebook[=chapter|place id] (open it; "" none),
@@ -448,7 +446,7 @@ var campus_cart: CampusCart
 ## now and then on a road ahead; in a normal launch only (test runs repeat). Flags --crash=now (a
 ## scene 45-80 m ahead at the start, for shots), --crash=X,Z (one on the fitting road nearest that
 ## point), --crash=on (the timer in a test run too), --crash=0 (none), --crash-log.
-var crash_scenes: CrashScenes
+var crash_scenes: Node
 var place_scenes: PlaceScenes  ## The scenes that belong to a place. Null when off.
 var target_route: TargetRoute
 ## Road life (road_life.gd, F 2026-11-23): the ambulance on a call, the honk at a green.
@@ -1416,6 +1414,10 @@ func _on_opening_ended(_what: String) -> void:
 	tod.end_wake()  # a skip: the day comes in over a second
 	if _opening_audio != null:
 		_opening_audio.flight_ended()
+	if fcam.eyed() and not Access.calm:  # `land`: the swing down behind the car, then the first card over that view
+		await get_tree().process_frame
+		while fcam.travelling():
+			await get_tree().process_frame
 	hud.visible = not flags.hide_hud
 	if first10 != null: first10.begin()
 	play_stats.opening_ended()
@@ -1650,6 +1652,7 @@ func _build_world() -> void:
 	weather = Weather.new()
 	weather.tod = tod
 	weather.post = post_mat
+	weather.spray_world = world
 	add_child(weather)
 
 	hud = Hud.new()
@@ -2178,7 +2181,7 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 	sfx.radio = radio
 	sfx.square_box = FIRST_SCENE  # first scene item 7: the square's talk at the start
 	world.add_child(sfx)
-	sfx.setup(data)
+	sfx.setup(data, eyes.effective.bind(fcam), eyes.wiper_motion)
 	# G13b: the nitro lights with a whoosh and a short strong buzz.
 	car.nitro_started.connect(func() -> void:
 		sfx.play_at("nitro_whoosh", car.global_position)
@@ -2585,7 +2588,7 @@ func _build_side_jobs(data: Dictionary, world: Node3D) -> void:
 	var nodes := {"hud": hud, "bubbles": bubbles, "dialogue": dialogue, "wallet": wallet, "missions": missions,
 			"rivals": rivals, "graph": graph, "traffic": traffic, "map": map, "car": car, "tod": tod,
 			"jobs": jobs, "weather": weather}
-	eggs = Eggs.new()
+	eggs = load("res://scripts/eggs.gd").new()  # loaded here, not with the start (TD-55)
 	eggs.day = flags.barrier_day
 	eggs.force_street = flags.barrier_force
 	world.add_child(eggs)
@@ -3075,7 +3078,7 @@ func _build_crash_scenes() -> void:
 	place_scenes = PlaceScenes.make(_build_ctx(), self, walkers, _driver_sees) as PlaceScenes
 	if traffic == null or flags.crash_flag == "0":
 		return
-	crash_scenes = CrashScenes.new()
+	crash_scenes = load("res://scripts/crash_scenes.gd").new()  # the same
 	crash_scenes.install(_build_ctx())
 	crash_scenes.guide = target_route
 	crash_scenes.walkers = walkers
@@ -5976,11 +5979,7 @@ func _process(dt: float) -> void:
 		sfx.mode = _sound_mode()
 		sfx.focus = cam_focus
 		sfx.yaw = _view_yaw
-	if weather.amount > 0.0:
-		# The rain streaks drift with the view a little (parallax), in image pixels.
-		var px := 0.0 if eyes.on else float(maxi(sv.size.y, 1)) / cam.size
-		var b := cam.global_transform.basis
-		post_mat.set_shader_parameter("rain_shift", Vector2(cam_focus.dot(b.x), -cam_focus.dot(b.y)) * px)
+	weather.drive_view(dt, cam, cam_focus, eyes.on, eyes.street(), car, traffic, map, not flying and not boating)
 	var minute := int(tod.now_utc() / 60.0)
 	if minute != _clock_minute:
 		_clock_minute = minute
@@ -6986,11 +6985,13 @@ func _note_pad(event: InputEvent) -> void:
 
 func _update_camera(dt: float) -> void:
 	eyes.release(cam, sun, true)
+	var flown := moments != null and moments.playing()
 	_pose_camera(dt)
 	if _camera_source in ["mission", "venue"]:
 		eyes.recheck_tunnel()
 	if _camera_source != "player" and fcam.switching:
 		fcam.cancel()
+	if flown and not moments.playing() and not Access.calm and not flying: fcam.land(car.model)
 	eyes.finish_frame(post_mat, weather)
 	if hud != null:
 		hud.allow_view(_camera_source == "player" and _started and title == null and not _view_lent and not car.in_water)

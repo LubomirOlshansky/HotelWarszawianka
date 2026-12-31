@@ -46,6 +46,22 @@ The optional `night` key selects a kit room-lighting profile. Shop glass uses th
 Set `recess` on a balcony stack to use the lean loggia. A shop row with `flush` uses lean glazing
 over the plinth. With `mesh_signs`, the words are kit letters on the shared building surface.
 
+On a sloping street, a facade can use `openings` in place of its ordinary ground-floor bays.
+Each row has `at` (fraction from the kit face's start), `half` (half width in metres), `kind`
+(`shop`, `door`, `window` or `vent`), `sill` (metres above its pavement threshold, zero for
+doors) and `head` (metres below the level first-floor line, or above the threshold for a vent).
+Rows can share a bay at different heights. Optional fields include `transom`, `barred` (windows),
+`hood` (doors), `plate` (blue address plaque), and `sign: {text, panel, letters}` with hex colours
+(`tall` and `half` set the panel's height and half width when it is larger than its bay).
+A face can set `opening_frame`, `base_color` and `plinth: [height, colour]`.
+The threshold uses the highest terrain sample 0.5 m outside the left edge, centre and right edge.
+Low pavement at a shop or door gets a dark stone tread. The plinth follows the pavement between
+bays, and `check_site_ground` checks the recorded levels on the real terrain.
+
+Use ordered face fractions in `axes` for measured upper window positions. A stack with `french: true`
+uses a French window on its matching axis. A `loggias` row can set `french` to the number of French
+windows behind its picket rail.
+
 For a corner with its own windows and balconies, `corners: [[x, z, tangent, "chamfer"]]`
 clips a mapped corner to one straight face. Anchor a `facades` row to that face and give it
 its own rhythm and stacks. A facade can carry a rusticated base (`grooves: [spacing, height]`)
@@ -102,8 +118,8 @@ at fractions along the roof face and up its pitch.
    inside ours (their box centre lies in a court or on a neighbour's plot; eight of 38 on Nowogrodzka).
 5. **Build + budget**: `check_fronts.gd --set=NAME` once, then `front_set.py budget --set=NAME
    --log=LOG` sets each budget to the measured count + 20 %; later changes must fit it.
-6. **Check**: `godot --headless --path game --script res://tools/check_fronts.gd` (verify step
-   `fronts`). Must print `fronts: OK`.
+6. Run the full check with `tools/verify.sh --only=fronts1,fronts2,fronts3`. Each part must print
+   `fronts: OK`. Part 1 runs the probe selftest.
 7. **See**: `tools/closeups.sh sf_ID --rows=day,night` beside the street photo; a contact sheet
    for the set goes to the PR (our renders only, never the Google image).
 8. **Land**: one PR per set, change note, phone check, audit GO.
