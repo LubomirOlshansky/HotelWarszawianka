@@ -128,8 +128,8 @@ func _ready() -> void:
 	_skip.add_theme_color_override("font_outline_color", BARS)
 	get_viewport().size_changed.connect(_lay_out)
 	_next()
-	if report.is_valid() and not _over:
-		report.call_deferred(id, "shown", 0)  # the opening's film starts a moment before the session does
+	if not _over:
+		_tell.call_deferred(id)  # the opening's film starts a moment before the session sets `report`
 
 
 func _label(parent: Node, weight: int) -> Label:
@@ -278,6 +278,12 @@ func _lay_out() -> void:
 ## Where the words on the screen stand: the line's own side, else the scene's.
 func _corner_now() -> String:
 	return str(_says[_said][3]) if _said >= 0 and _says[_said].size() > 3 else _corner
+
+
+## Says that a scene is up, once whoever counts it is listening.
+static func _tell(shown: String) -> void:
+	if report.is_valid():
+		report.call(shown, "shown", 0)
 
 
 ## Plays the changes up to picture `n` onto the one on the screen.

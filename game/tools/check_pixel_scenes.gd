@@ -56,7 +56,8 @@ func _run() -> void:
 	_nothing(ids)
 	await process_frame
 	_quest()
-	_opening()
+	await process_frame
+	await _opening()
 	if bad.is_empty():
 		print("check_pixel_scenes: OK (%d scenes)" % ids.size())
 	for b in bad:
@@ -213,17 +214,19 @@ func _opening() -> void:
 		after[0] += 1
 		after[1] = skipped
 	var rows: Array[Array] = []
-	PixelScene.report = func(id: String, how: String, ms: int) -> void: rows.append([id, how, ms])
 	PixelScene.play(root, ["no_such_scene"], null, _pause, then)
 	_ok(after[0] == 1 and not after[1] and not paused, "the opening without a picture does not go on")
 	PixelScene.play(root, ["hero_fired"], null, _pause, then)
 	var film := root.get_child(-1) as PixelScene
+	# As in the game: the session, and with it `report`, begins after the film is up.
+	PixelScene.report = func(id: String, how: String, ms: int) -> void: rows.append([id, how, ms])
+	await process_frame
 	_ok(film != null and film.id == "hero_fired" and paused and after[0] == 1, "the opening's film is not up over a stopped game")
 	if film != null:
 		film._age = 1.0
 		film.skip()
 	PixelScene.report = Callable()
-	_ok(rows.size() == 1 and rows[0] == ["hero_fired", "skipped", 1000], "the stats of a skipped film: %s" % [rows])
+	_ok(rows == [["hero_fired", "shown", 0], ["hero_fired", "skipped", 1000]], "the stats of a skipped film: %s" % [rows])
 	_ok(after[0] == 2 and after[1] and not paused, "the opening's film ended: %d times on, paused %s" % [after[0], paused])
 
 
