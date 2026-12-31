@@ -20,6 +20,9 @@ const Windscreen := preload("res://scripts/windscreen.gd")
 const Weather := preload("res://scripts/weather.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 
+## Relay the winning pane's motion even when the driver's car changes.
+signal wiper_motion(duration: float, elapsed: float, knock: bool)
+
 ## The chase camera: metres behind the car and over it, degrees down, the lens (vertical degrees) at a
 ## crawl and flat out.
 const BACK := 7.2
@@ -282,11 +285,12 @@ func _fit_pane() -> void:
 		return
 	_pane_model = model
 	if is_instance_valid(_pane):
-		_pane.hide()
+		_pane.leave()
 		_pane.queue_free()
 		_pane = null
 	if glass_mode != "off" and Windscreen.FITS.has(model):
 		_pane = Windscreen.new()
+		_pane.wiper_motion.connect(wiper_motion.emit)
 		_pane.fit(_cabin, model)
 		_cabin.add_child(_pane)
 

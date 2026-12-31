@@ -1647,6 +1647,7 @@ func _build_world() -> void:
 	weather = Weather.new()
 	weather.tod = tod
 	weather.post = post_mat
+	weather.spray_world = world
 	add_child(weather)
 
 	hud = Hud.new()
@@ -2175,7 +2176,7 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 	sfx.radio = radio
 	sfx.square_box = FIRST_SCENE  # first scene item 7: the square's talk at the start
 	world.add_child(sfx)
-	sfx.setup(data)
+	sfx.setup(data, eyes.effective.bind(fcam), eyes.wiper_motion)
 	# G13b: the nitro lights with a whoosh and a short strong buzz.
 	car.nitro_started.connect(func() -> void:
 		sfx.play_at("nitro_whoosh", car.global_position)
@@ -5973,11 +5974,7 @@ func _process(dt: float) -> void:
 		sfx.mode = _sound_mode()
 		sfx.focus = cam_focus
 		sfx.yaw = _view_yaw
-	if weather.amount > 0.0:
-		# The rain streaks drift with the view a little (parallax), in image pixels.
-		var px := 0.0 if eyes.on else float(maxi(sv.size.y, 1)) / cam.size
-		var b := cam.global_transform.basis
-		post_mat.set_shader_parameter("rain_shift", Vector2(cam_focus.dot(b.x), -cam_focus.dot(b.y)) * px)
+	weather.drive_view(dt, cam, cam_focus, eyes.on, eyes.street(), car, traffic, map, not flying and not boating)
 	var minute := int(tod.now_utc() / 60.0)
 	if minute != _clock_minute:
 		_clock_minute = minute

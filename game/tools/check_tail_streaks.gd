@@ -78,6 +78,12 @@ func _run() -> void:
 func _check_player_headlights() -> void:
 	var car := Car.new()
 	root.add_child(car)
+	var beam_verts: PackedVector3Array = car._night_beams.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	if car.tail_starts.size() != 2 or car.tail_starts[0].x >= 0.0 or car.tail_starts[1].x <= 0.0:
+		_fail("car.gd: the player must expose a wet mark anchor under each tail light")
+	for at in car.tail_starts:
+		if not beam_verts.has(at):
+			_fail("car.gd: a wet mark anchor must match the fitted tail streak's root")
 	var spot := car._spot
 	var lamp := car._headlights[0]
 	var spot_day := spot.light_energy
@@ -116,7 +122,8 @@ func _check_callers(dir: String) -> void:
 	var calls := RegEx.create_from_string(
 		"(?:(\\w+)\\.mesh\\s*=\\s*)?\\b\\w+\\.headlight_pools\\s*\\((?<args>(?:[^()]++|\\((?&args)\\))*)\\)")
 	var twin := RegEx.create_from_string(",\\s*true\\s*,[^,]+,\\s*null\\s*,\\s*true\\s*$")
-	var player := RegEx.create_from_string(",\\s*true\\s*,[^,]+,\\s*(?!null\\b)\\w+\\s*(,\\s*false\\s*,[^,]+)?$")  # the last: one fan for a lens behind the car
+	# A player beam can choose the single fan and expose the fitted anchors to wet marks.
+	var player := RegEx.create_from_string(",\\s*true\\s*,[^,]+,\\s*(?!null\\b)\\w+\\s*(,\\s*false\\s*,[^,]+(,\\s*\\w+)?\\s*)?$")
 	for file: String in DirAccess.get_files_at(dir):
 		if not file.ends_with(".gd") or file == "trams.gd":
 			continue

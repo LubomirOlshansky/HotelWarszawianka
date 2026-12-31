@@ -629,7 +629,8 @@ static func glow_material() -> ShaderMaterial:
 ## Without `lobes` it is one fan that swells slowly, for a lens behind the car.
 ## The shader lifts the mesh over the road layers.
 static func headlight_pools(half_length: float, spread := 0.6, reach := 13.0, tail := true,
-		peak := 0.42, player_lamps: Mesh = null, twin := false, lobes := true) -> ArrayMesh:
+		peak := 0.42, player_lamps: Mesh = null, twin := false, lobes := true,
+		tail_starts: Array[Vector3] = []) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	if player_lamps != null or twin:
@@ -666,7 +667,7 @@ static func headlight_pools(half_length: float, spread := 0.6, reach := 13.0, ta
 			for v in [a, b, c, a, c, d]:
 				_glow_vertex(st, v[0], Color(warm, v[1]))
 	if tail and player_lamps != null:
-		_tail_streaks(st, player_lamps, y)
+		_tail_streaks(st, player_lamps, y, tail_starts)
 	elif tail and twin:
 		# Rear lamps sit about 0.15 m inside the body's side; a bus is wider.
 		var lamp_x := 1.05 if spread > 0.7 else 0.68
@@ -684,13 +685,12 @@ static func headlight_pools(half_length: float, spread := 0.6, reach := 13.0, ta
 	return st.commit()
 
 
-## Each streak runs behind its lamp at full brake length. UV.y is the fraction along it,
-## so glow.gdshader can shorten it from the lamp while cruising.
-static func _tail_streaks(st: SurfaceTool, lamps: Mesh, y: float) -> void:
+## Fit the anchors once from the lamp mesh. The player's wet marks reuse the same anchors.
+static func _tail_streaks(st: SurfaceTool, lamps: Mesh, y: float, starts: Array[Vector3]) -> void:
+	starts.clear()
 	if lamps.get_surface_count() == 0:
 		return
 	var vertices: PackedVector3Array = lamps.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	var starts: Array[Vector3] = []
 	for side: float in [-1.0, 1.0]:
 		var inner := INF
 		var outer := 0.0
