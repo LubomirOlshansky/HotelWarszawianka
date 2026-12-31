@@ -34,6 +34,7 @@ const PLACES_PATH := "res://data/places.json"
 const M_PER_DEG_LAT := 110574.0
 const M_PER_DEG_LON_EQUATOR := 111320.0
 ## Seconds between two finding checks (2 Hz).
+const TickTurns := preload("res://scripts/tick_turns.gd")
 const CHECK_EVERY := 0.5
 ## The finding grid's cell, metres.
 const CELL := 100.0
@@ -87,6 +88,7 @@ var ready_ok := false
 
 var _grid := {}
 var _t := 0.0
+var _marks_t := 0.0
 var _still := {}
 var _unknown := PackedVector2Array()
 ## Loop 3h slice 1: more "?" marks (map points) beyond MINI_REACH: districts.gd `marks`, the
@@ -323,22 +325,41 @@ func _process(dt: float) -> void:
 	if not ready_ok or not probe.is_valid():
 		return
 	_t += dt
-	if _t < CHECK_EVERY:
-		return
-	var step := _t
-	_t = 0.0
-	var t0 := Time.get_ticks_usec()
-	var s: Array = probe.call()
-	tick(s[0], float(s[1]), bool(s[2]), float(s[3]), bool(s[4]), step)
-	spent_usec += Time.get_ticks_usec() - t0
+	_marks_t += dt
+	var s: Array
+	var found := false
+	if _t >= CHECK_EVERY:
+		var t0 := Time.get_ticks_usec()
+		s = probe.call()
+		if not bool(s[4]):
+			found = _find_places(s[0], float(s[1]), bool(s[2]), float(s[3]), _t)
+		_t = 0.0
+		spent_usec += Time.get_ticks_usec() - t0
+	# The question mark goes away with the discovery toast.
+	if hud != null and (found or (_marks_t + 0.000001 >= CHECK_EVERY and TickTurns.mine(self, _marks_t - CHECK_EVERY))):
+		var t0 := Time.get_ticks_usec()
+		if s.is_empty():
+			s = probe.call()
+		if not bool(s[4]):
+			var pos: Vector3 = s[0]
+			_update_minimap(Vector2(pos.x, pos.z))
+		_marks_t = 0.0
+		spent_usec += Time.get_ticks_usec() - t0
 
 
 ## One check: `pos` the vehicle, `kmh` its speed, `step` seconds since the last check.
 func tick(pos: Vector3, kmh: float, flying: bool, altitude: float, away: bool, step: float) -> void:
 	if away:
 		return
+	_find_places(pos, kmh, flying, altitude, step)
+	_update_minimap(Vector2(pos.x, pos.z))
+
+
+## Keep the discovery sample on its own clock: a helicopter can fly through the range between ticks.
+func _find_places(pos: Vector3, kmh: float, flying: bool, altitude: float, step: float) -> bool:
 	var p := Vector2(pos.x, pos.z)
 	var cell := _cell(p)
+	var found := false
 	if _grid.has(cell):
 		for i: int in _grid[cell]:
 			var place := places[i]
@@ -351,9 +372,9 @@ func tick(pos: Vector3, kmh: float, flying: bool, altitude: float, away: bool, s
 				_still[id] = float(_still.get(id, 0.0)) + step
 			else:
 				_still.erase(id)
-			if finds(d, kmh, float(_still.get(id, 0.0)), flying, altitude, radius, float(place.get("heli_radius", 0.0))):
-				record(id)
-	_update_minimap(p)
+			if finds(d, kmh, float(_still.get(id, 0.0)), flying, altitude, radius, float(place.get("heli_radius", 0.0))) and record(id):
+				found = true
+	return found
 
 
 ## The "?" marks: places not found yet within MINI_REACH m (72 distance checks, 2 Hz).

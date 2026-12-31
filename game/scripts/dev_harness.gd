@@ -1108,6 +1108,9 @@ func _view_frame(dt: float) -> void:
 	if m.streamer != null:
 		report["stream"] = m.streamer.stats()
 	print("view result ", JSON.stringify(report))
+	print("view slow ", JSON.stringify(m._stats.slow_frames()))
+	for row: String in m._stats.frame_rows(800):
+		print("view frames ", row)
 	m.get_tree().quit()
 
 

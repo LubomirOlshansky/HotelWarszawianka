@@ -13,6 +13,7 @@ const Models := preload("res://scripts/models.gd")
 const PeopleModels := preload("res://scripts/people_models.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Walkers := preload("res://scripts/pedestrians.gd")
+const TickTurns := preload("res://scripts/tick_turns.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 
 ## At most this many people (the Low tier halves it), on benches this near the view (m).
@@ -203,7 +204,7 @@ func _process(dt: float) -> void:
 	var eye: Vector3 = focus.call() if focus.is_valid() else Vector3.ZERO
 	var eye2 := Vector2(eye.x, eye.z)
 	_scan_t -= dt
-	if _scan_t <= 0.0 or eye2.distance_squared_to(_scan_at) > SCAN_MOVE * SCAN_MOVE:
+	if (_scan_t <= 0.0 or eye2.distance_squared_to(_scan_at) > SCAN_MOVE * SCAN_MOVE) and TickTurns.mine(self, -_scan_t):
 		_scan_t = SCAN
 		_scan_at = eye2
 		var t1 := Time.get_ticks_usec()
