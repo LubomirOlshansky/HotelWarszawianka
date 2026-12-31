@@ -285,6 +285,8 @@ var _paint := Color.WHITE
 var _clamp_side := -1.0
 ## The lizak's disc is turned to the camera: edge on it is a line.
 var _viewer_yaw := 0.0
+## The manhole crew as last drawn: the rise out of the hole (m) and the yaw.
+var _crew_was: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 ## The digger's body for the player's car, its box off while there is no dig; the cones' mesh.
 var _solid: StaticBody3D
 var _solid_box: CollisionShape3D
@@ -1009,17 +1011,21 @@ func _play_manhole(watched: bool) -> void:
 		var slot := i * 4
 		_round_prop(slot, at, yaw, Vector3(1.2, 1.29, 1.2), Color("#cbc4b4"))
 		_round_prop(slot + 1, at + Vector3.UP * (MANHOLE_RING - 0.03), yaw, Vector3(0.8, 0.3, 0.8), Color("#222129"))
-		var lid := at + Vector3.UP * (MANHOLE_RING + 0.05 + up * MANHOLE_HAT)
+		# The walkers draw a figure one frame after this, so what sits on its head follows the last frame's rise.
+		var seen := _crew_was[i]
+		_crew_was[i] = Vector2(MANHOLE_RISE * up + bob, face)
+		var lid := at + Vector3.UP * (MANHOLE_RING + 0.05 + seen.x * MANHOLE_HAT / MANHOLE_RISE)
 		var tilt := 0.1 * up  # worn like a hat: the arms-up pose throws the legs out through the ring
 		if beat == Beat.AFTER:
 			# Leans on the ring's kerb side, where the driver sees it.
 			lid = at - Vector3(_out().x, 0.0, _out().y) * 0.7 + Vector3.UP * 0.38
 			tilt = -1.15
-		_round_prop(slot + 2, lid, yaw if beat == Beat.AFTER else face, Vector3(0.84, 0.34, 0.84), Color("#848b95"), tilt)
+		_round_prop(slot + 2, lid, yaw if beat == Beat.AFTER else seen.y, Vector3(0.84, 0.34, 0.84), Color("#848b95"), tilt)
 		_where[i] = at
-		loot_bob = bob
+		loot_bob = seen.x - MANHOLE_RISE
 		if up > 0.01:
-			_work_figure(i, at + Vector3.UP * (MANHOLE_DOWN + MANHOLE_RISE * up + bob), face, 0.0, false, slot + 3)
+			_figure(i, at + Vector3.UP * (MANHOLE_DOWN + MANHOLE_RISE * up + bob), face, 0.0, Pedestrians.POSE_STILL)
+			_round_prop(slot + 3, at + Vector3.UP * (MANHOLE_DOWN + seen.x + 1.77), seen.y, Vector3(0.41, 0.59, 0.41), _helmets[i])
 			_where[i] = at
 		else:
 			walkers.clear_scene(i)
