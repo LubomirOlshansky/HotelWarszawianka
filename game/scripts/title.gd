@@ -49,6 +49,14 @@ const TIP_FADE_IN := 0.45
 const TIP_FADE_OUT := 0.3
 ## The reel logo (tools/reel/render.mjs, the stacked wordmark), a texture: no script for the boot scene.
 const LOGO := "res://art/ui/logo_stacked.png"
+## The loading pictures (F 2026-12-31, "show the player what awaits them"): a tip with "img" in
+## tips.json puts that picture of the game behind the title, its words the caption; a tip without one
+## keeps the last picture. Pictures load on a thread, one at a time, and at most two are held (the
+## one shown and the one fading out), so the launch neither waits for them nor keeps them.
+const PICTURES := "res://art/loading/%s.webp"
+const PICTURE_FADE := 0.6
+## The share the picture grows over one tip's time: a slow push in, so a still picture is not dead.
+const PICTURE_ZOOM := 0.035
 
 ## Design system v2 (F 2026-12-13: "make it like the screens in great games, more hints"): the tip
 ## is a ticket card with the topic's picture (tips.json `icon`, `kind`), a tap on it shows the next;
@@ -69,6 +77,13 @@ var _bar_words: Dictionary = {}
 ## The bar is the gold button now (ready, or the question's answer to come).
 var _gold := false
 var _logo: TextureRect
+## The loading pictures: the holder over the drawn sunset, the shade that keeps the words readable,
+## the picture's name up now and the one being read.
+var _pictures: Control
+var _shade: Control
+var picture := ""
+var _coming := ""
+var _picture_t := 0.0
 
 ## The player picked a language here (POLSKI / ENGLISH, top right): main.gd keeps it (settings.gd `lang`).
 signal language_chosen(code: String)
@@ -188,6 +203,19 @@ func _ready() -> void:
 	_palm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_palm.draw.connect(_draw_palm)
 	_root.add_child(_palm)
+
+	_pictures = Control.new()
+	_pictures.name = "pictures"
+	_pictures.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pictures.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pictures.clip_contents = true
+	_root.add_child(_pictures)
+	_shade = Control.new()
+	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shade.visible = false
+	_shade.draw.connect(_draw_shade)
+	_root.add_child(_shade)
 
 	_logo = TextureRect.new()
 	_logo.name = "logo"
@@ -354,8 +382,14 @@ func _layout() -> void:
 	var lw := minf(262.0 * pt, minf(_safe.size.x * 0.5, h * 0.3 * 2.285))
 	_logo.size = Vector2(lw, lw / 2.285)
 	_logo.position = Vector2(size.x * 0.5 - lw * 0.5, _safe.position.y + 6.0 * pt)
-	if _logo.position.x + lw + header_gap > lang_x:
+	if picture != "":
+		# Over a picture the logo is small and in the corner: the middle is the picture's.
+		lw = minf(150.0 * pt, lang_x - _safe.position.x - header_gap)
+		_logo.size = Vector2(lw, lw / 2.285)
+		_logo.position = Vector2(_safe.position.x, _safe.position.y + 6.0 * pt)
+	elif _logo.position.x + lw + header_gap > lang_x:
 		_logo.position.y = lang_bottom + header_gap
+	_tag_pl.visible = picture == ""
 	var ts := UiKit.px(UiKit.T_META, pt)
 	_tag_pl.add_theme_font_size_override("font_size", ts)
 	_tag_pl.add_theme_color_override("font_color", Color("#7ff6ff"))
@@ -365,7 +399,82 @@ func _layout() -> void:
 	_tag_pl.size = Vector2(_safe.size.x, ts * 1.4)
 	_tag_en.text = ""  # one language (lang.gd)
 	_tag_en.size = Vector2.ZERO
+	_shade.queue_redraw()
 	_palm.queue_redraw()
+
+
+## Over a picture: night shade under the logo and buttons and, deeper, under the caption and bar.
+func _draw_shade() -> void:
+	var s := _shade.size
+	for band: Array in [[0.0, s.y * 0.26, 0.6, 0.0], [s.y * 0.55, s.y, 0.0, 0.85]]:
+		var top := Color(NIGHT, float(band[2]))
+		var bottom := Color(NIGHT, float(band[3]))
+		_shade.draw_polygon(PackedVector2Array([Vector2(0, float(band[0])), Vector2(s.x, float(band[0])),
+				Vector2(s.x, float(band[1])), Vector2(0, float(band[1]))]), PackedColorArray([top, top, bottom, bottom]))
+
+
+## Asks for the current tip's picture, if it has one that is not up. One read at a time: a picture
+## asked for while another is read is asked again when that one is in (`_picture_frame`).
+func _want_picture() -> void:
+	if _pictures == null or _coming != "" or tips.is_empty():
+		return
+	var name := str((tips[_tip_i % tips.size()] as Dictionary).get("img", ""))
+	if name == "" or name == picture or not ResourceLoader.exists(PICTURES % name):
+		return
+	if ResourceLoader.load_threaded_request(PICTURES % name, "Texture2D") == OK:
+		_coming = name
+
+
+## The picture read on its thread comes up over the one before, which goes once it is covered.
+func _picture_frame(dt: float) -> void:
+	if _coming != "" and ResourceLoader.load_threaded_get_status(PICTURES % _coming) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		var texture := ResourceLoader.load_threaded_get(PICTURES % _coming) as Texture2D
+		var name := _coming
+		_coming = ""
+		if texture != null:
+			while _pictures.get_child_count() > 1:
+				var old := _pictures.get_child(0)
+				_pictures.remove_child(old)
+				old.queue_free()
+			var shot := TextureRect.new()
+			shot.texture = texture
+			shot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			shot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			shot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			shot.modulate.a = 0.0
+			_pictures.add_child(shot)
+			var first := picture == ""
+			picture = name
+			_picture_t = 0.0
+			if first:
+				_shade.visible = true
+				_layout()
+		_want_picture()  # the tip may have moved on while this one was read
+	var count := _pictures.get_child_count()
+	if count == 0:
+		return
+	_picture_t += dt
+	var size := get_viewport().get_visible_rect().size
+	var front := _pictures.get_child(count - 1) as TextureRect
+	front.modulate.a = minf(front.modulate.a + dt / PICTURE_FADE, 1.0)
+	front.size = size
+	front.pivot_offset = size * 0.5
+	front.scale = Vector2.ONE * (1.0 + PICTURE_ZOOM * minf(_picture_t / TIP_EVERY, 1.0))
+	if front.modulate.a >= 1.0:
+		# Covered: the one before goes, and the drawn sunset under them stops being drawn.
+		if count > 1:
+			var under := _pictures.get_child(0)
+			_pictures.remove_child(under)
+			under.queue_free()
+		_backdrop.visible = false
+		_palm.visible = false
+
+
+## A title freed while a picture is still being read takes it, so no load is left behind.
+func _exit_tree() -> void:
+	if _coming != "":
+		ResourceLoader.load_threaded_get(PICTURES % _coming)
+		_coming = ""
 
 
 ## Neon text (F 13 Dec "the tips should glow"): a thin dark rim keeps the words readable on the
@@ -588,6 +697,7 @@ func _set_tip() -> void:
 		fs -= 1
 	_tip.add_theme_font_size_override("font_size", fs)
 	_card.queue_redraw()
+	_want_picture()
 
 
 ## The bar shows the share now (`_draw_go`).
@@ -614,6 +724,8 @@ func phase(name: String) -> void:
 		if plan_settings != null and kept.is_empty() and _bar_words.has("first"):
 			# No kept times: the first start on this phone, the slow one. The first tip says so.
 			tips = [_bar_words["first"]] + tips
+		elif not kept.is_empty():
+			_shuffle_pictures()
 	var span: Array = bar_shares(_plan).get(name, [])
 	if span.is_empty():
 		push_warning("title: no load phase %s" % name)
@@ -627,6 +739,17 @@ func phase(name: String) -> void:
 	progress = maxf(progress, _ph_from)
 	if _go != null:
 		_set_prompt()
+
+
+## A later start is short and shows two or three pictures: it begins at any of them, so a player
+## who comes back sees others. The picture tips stand first in tips.json, in the order a first start shows.
+func _shuffle_pictures() -> void:
+	var n := 0
+	while n < tips.size() and (tips[n] as Dictionary).has("img"):
+		n += 1
+	if n > 1:
+		var k := randi() % n
+		tips = tips.slice(k, n) + tips.slice(0, k) + tips.slice(n)
 
 
 ## A report inside the phase: `f` (0..1) of it is done (the threaded files, the sectors in).
@@ -731,6 +854,7 @@ func set_ready(cap_hit := false) -> void:
 
 
 func _process(dt: float) -> void:
+	_picture_frame(dt)
 	_t += dt
 	_tip_t += dt
 	if not ready_to_drive and not _gone and _tip_t >= TIP_EVERY:
