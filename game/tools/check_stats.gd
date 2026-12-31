@@ -1216,11 +1216,21 @@ func _handoff(path: String) -> void:
 			s.pause()
 			s.resume()
 			_expect(not _names(s).has("control_ready"), "background during opening granted control")
-		for frame in 4:
-			m.moments.frame(Transform3D.IDENTITY, 80.0, 0.2)
+		# The film of who the player is, then the shot of the car: a tap on the film ends both.
+		var film: PixelScene = m.get_children().filter(func(n: Node) -> bool: return n is PixelScene)[0]
+		film._age = PixelScene.GRACE
 		if path == "skip":
+			film.skip()
+		else:
+			film._end()
+		_expect(s.tracked.back().event == "film"
+				and s.tracked.back().props.how == ("skipped" if path == "skip" else "done"), path + ": film row %s" % [s.tracked.back()])
+		for frame in 3:
+			m.moments.frame(Transform3D.IDENTITY, 80.0, 0.1)
+		_expect(m.moments.playing() == (path == "full"), path + ": the shot of the car after the film")
+		if path == "full":
 			m.moments.skip()
-			_expect(not _names(s).has("control_ready"), "skip tap granted control before the return blend")
+			_expect(not _names(s).has("control_ready"), "skip tap granted control before the way home")
 		m.moments.frame(Transform3D.IDENTITY, 80.0, LaunchGame.CameraShots.OPEN_TIME)
 	var stages := s.tracked.filter(func(e: Dictionary) -> bool: return e.event == "launch_stage")
 	var expected := ["boot_ready", "title_ready", "title_dismissed"]
