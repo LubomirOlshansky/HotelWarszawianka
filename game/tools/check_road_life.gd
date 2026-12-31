@@ -1695,6 +1695,7 @@ func _check_boar_approach(bits: Array, kmh: float) -> float:
 	var met := false
 	var sat := false
 	var doubled_back := false
+	var apart := INF
 	var bubbles: Fakes.Bubbles = life.dialogue.bubbles
 	var speech_before := bubbles.said.size()
 	var safe := true
@@ -1723,6 +1724,11 @@ func _check_boar_approach(bits: Array, kmh: float) -> float:
 		_want(speed <= 0.65 or bubbles.said.size() == speech_before, "boars: the driver spoke before the player stopped")
 		for p in crossing.positions:
 			safe = safe and (not p.is_finite() or p.distance_to(car.position) > 4.0)
+		for k in range(1, 5):
+			for j in k:
+				apart = minf(apart, crossing.positions[k].distance_to(crossing.positions[j]) if crossing.positions[k].is_finite()\
+						and crossing.positions[j].is_finite() else INF)
+	_want(apart > 0.6, "boars: two of the family %.2f m apart, one inside the other" % apart)
 	_want(met and sat and doubled_back and bubbles.said.size() == speech_before + 1 and safe and not crossing.fleeing,
 			"boars: %.0f km/h met %s, sat %s, doubled back %s, lines %d, safe %s, fled %s" % [
 				kmh, met, sat, doubled_back, bubbles.said.size() - speech_before, safe, crossing.fleeing])
@@ -1733,6 +1739,21 @@ func _check_boar_approach(bits: Array, kmh: float) -> float:
 	traffic.drop_parked(waiter)
 	if crossing.active():
 		crossing.end()
+	# Across and off the lanes, they run on along the pavement: nobody vanishes at the kerb.
+	var last := PackedVector3Array()
+	for i in 12:
+		crossing.run_off(dt)
+		var here := PackedVector3Array()
+		for k in crossing._mm.visible_instance_count:
+			here.append(Vector3(crossing._buf[k * 16 + 3], crossing._buf[k * 16 + 7], crossing._buf[k * 16 + 11]))
+		if here.size() != tail + 1:
+			problems.append("boars: %d of %d left on the pavement after the crossing" % [here.size(), tail + 1])
+			break
+		for k in last.size():
+			if here[k].distance_to(last[k]) > 0.2:
+				problems.append("boars: one jumped %.2f m on its way off" % here[k].distance_to(last[k]))
+				break
+		last = here
 	return release
 
 

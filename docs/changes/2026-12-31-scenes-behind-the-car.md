@@ -12,6 +12,7 @@
 - fixed: riders, couriers, runners and scooters could be created or removed in the middle of the picture (city_life.gd `_keep`)
 - fixed: the crew in the manholes looked sunk into the pavement from behind the car; each opening now has a pale concrete ring
 - fixed: the night column of scooters closed up into one lump from behind the car; four or five ride 8 m apart now
+- fixed: the boar family vanished at the far kerb and its piglets ran through each other; they trot in pairs and run off along the pavement now (guards in check_road_life)
 - found: the presidential column (motorcade.gd) is built but switched off (road_life.gd COLUMN_COMES): it queues behind a bus, so one car of its five is seen
 
 ## Roadmap

@@ -371,6 +371,8 @@ func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	if crossing.active():
 		crossing.frame(dt)
+	elif crossing.leaving():
+		crossing.run_off(dt)
 	_t += dt
 	if _t >= TICK:
 		step(_t)

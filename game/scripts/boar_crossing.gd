@@ -27,6 +27,16 @@ const WAIT_MAX := 6.0
 const LEAVE_TIME := 4.0
 const BOLT_NEAR := 12.0
 const BUNCH_GAP := 0.48
+## The piglets trot in pairs behind the sow: metres back to the first pair, between pairs, and to either side.
+const FIRST_PAIR := 1.35
+const PAIR_GAP := 0.98
+const PAIR_SIDE := 0.34
+## Once across they run on along the pavement, off the lanes, until nobody sees them: m/s, how far at most, and
+## the metres over which the last sight of them shrinks away (45 m on that is a few pixels).
+const RUN := 4.2
+const RUN_FAR := 45.0
+const RUN_LEAST := 20.0
+const FADE := 3.0
 const TURN_BACK := 0.38
 const SOW_SCALE := 1.15
 const PIGLET_SCALE := 1.25
@@ -50,6 +60,14 @@ var _family: Array[Dictionary] = []
 var _cursor := PackedFloat32Array()
 var _phases := PackedFloat32Array()
 var _escape := PackedFloat32Array()
+## Each animal's metres along the pavement after its crossing, the end it left by, and its coat.
+var _beyond := PackedFloat32Array()
+var _left_by := PackedInt32Array()
+var _tones := PackedFloat32Array()
+## Where the pavement run goes: the edge, its place, the way (1 or -1) and the metres of road there.
+var _run := {}
+var _leaving := false
+var _look_t := 0.0
 var _mm: MultiMesh
 var _instance: RID
 var _material: ShaderMaterial
@@ -94,6 +112,9 @@ func setup(world: World3D, data: Dictionary) -> void:
 	_cursor.resize(COUNT)
 	_phases.resize(COUNT)
 	_escape.resize(COUNT)
+	_beyond.resize(COUNT)
+	_left_by.resize(COUNT)
+	_tones.resize(COUNT)
 	positions.resize(COUNT)
 	_material = Models.material().duplicate() as ShaderMaterial
 	_material.set_shader_parameter(&"street_family", true)
@@ -125,6 +146,16 @@ static func _index_shape(flat: Array, shapes: Array[PackedVector2Array], bounds:
 
 func active() -> bool:
 	return not site.is_empty()
+
+
+## The lanes are free again, but the family is still running off beside them.
+func leaving() -> bool:
+	return _leaving
+
+
+## Metres behind the sow's place for animal `i`.
+static func _back(i: int) -> float:
+	return 0.0 if i == 0 else FIRST_PAIR + PAIR_GAP * float((i - 1) / 2)
 
 
 func rested() -> bool:
@@ -280,13 +311,18 @@ func _begin(chosen: Dictionary) -> void:
 	_honk_limit = rng.randi_range(2, 3)
 	positions.fill(Vector3.INF)
 	for i in _family.size():
-		_cursor[i] = -0.35 - float(i) * 0.69
+		_cursor[i] = -0.35 - _back(i)
+		_tones[i] = _family[i]["tone"]
 	_phases.fill(0.0)
+	_beyond.fill(0.0)
+	_left_by.fill(0)
+	_leaving = false
+	_run = _way_out()
 	var traffic: Traffic = life.traffic
 	traffic.crossing_lines = site["lines"]
 	life._recency.reset_action()
 	sent += 1
-	_mm.custom_aabb = AABB(site["start"], Vector3.ZERO).expand(site["finish"]).grow(2.5)
+	_mm.custom_aabb = AABB(site["start"], Vector3.ZERO).expand(site["finish"]).grow(float(_run["far"]) + 2.5)
 	if _instance.is_valid():
 		RenderingServer.instance_set_visible(_instance, true)
 	var serial := sent
@@ -294,6 +330,27 @@ func _begin(chosen: Dictionary) -> void:
 	_report(Exposure.Stage.ACTION, func() -> Array[Vector3]:
 		return [positions[0], positions[1]] if active() and sent == serial else [])
 	life._log("boars %d on %s, %s" % [sent, life.graph.e_name[traffic.crossing_lines.keys()[0]], str(site["mid"])])
+
+
+## Away from the player where the road goes on far enough, else past him: he is soon beyond them.
+func _way_out() -> Dictionary:
+	var g: LaneGraph = life.graph
+	var lines: Dictionary[int, float] = site["lines"]
+	var e: int = lines.keys()[0]
+	var s := lines[e]
+	var mid := _flat(site["mid"])
+	var away := 1.0 if g.direction(e, s).dot(mid - _flat(life.car.global_position)) >= 0.0 else -1.0
+	var ahead := g.e_s1[e] - s if away > 0.0 else s - g.e_s0[e]
+	var back := g.e_s1[e] - g.e_s0[e] - ahead
+	if ahead < RUN_LEAST and back > ahead:
+		away = -away
+		ahead = back
+	var ends: Array[Vector3] = [site["start"], site["finish"]]
+	var direction := g.direction(e, s)
+	var side := Vector2(-direction.y, direction.x)
+	return {"edge": e, "s": s, "way": away, "far": minf(ahead, RUN_FAR), "ends": ends,
+			"off": [(_flat(ends[0]) - mid).dot(side), (_flat(ends[1]) - mid).dot(side)],
+			"across": _flat(ends[1] - ends[0]).normalized()}
 
 
 ## The first horn holds the look for a beat, then another sends the family on. A horn in the
@@ -387,54 +444,147 @@ func frame(dt: float) -> void:
 	var dir := _flat(to - from).normalized()
 	var yaw := Boars.yaw_of(dir)
 	var drawn := 0
+	var crossing := 0
 	for i in _family.size():
 		var old := _cursor[i]
 		var t := _advance(i, old, hold_m, span, dt)
 		_cursor[i] = t
 		if t < 0.0 or t >= span or (fleeing and t <= 0.0):
 			positions[i] = Vector3.INF
+			if t >= span or old > 0.0 or _beyond[i] > 0.0:
+				_left_by[i] = 1 if t >= span else 0
+				drawn = _run_on(i, drawn, dt)
 			continue
-		var at := from.lerp(to, t / span)
-		if i > 0 and not fleeing:
-			var spread := 0.29 if i % 2 == 0 else -0.29
-			at += Vector3(-dir.y, 0.0, dir.x) * spread * sin(PI * t / span)
+		crossing += 1
+		var at := from.lerp(to, t / span) + _beside(i, dir)
 		positions[i] = at
 		var face := yaw + PI if t < old else yaw
 		var speed := absf(t - old) / dt
-		var kind := Models.SOW if i == 0 else Models.PIGLET
 		var size := SOW_SCALE if i == 0 else PIGLET_SCALE
 		var waiting := not fleeing and not is_finite(_leave_at) and is_finite(_pause_at)
 		var look := 0.0
 		if i == 0 and waiting:
 			var head := Boars.yaw_of((here - _flat(at)).normalized())
 			look = clampf(wrapf(head - yaw, -PI, PI), -1.38, 1.38) * clampf((age - _pause_at) * 5.0, 0.0, 1.0)
-		var gait := Models.gait(speed, size, kind)
-		if i == 0 and not fleeing:
-			gait = minf(gait, 1.0)
-		if speed > 0.02:
-			_phases[i] = fposmod(_phases[i] + absf(t - old) / Models.stride(gait, size, kind), 1.0)
-		else:
-			_phases[i] = Models.idle(_phases[i], dt)
-		var custom := Models.custom(kind, _phases[i], gait, 0.0, i > 0, _family[i]["tone"])
-		custom.b = look
-		if waiting and speed <= 0.02 and (i == _family.size() - 1 or (i == 0 and age < _honk_until)):
-			custom.a += 4.0
-		CityLife.put(_buf, drawn, at, face, Vector3.ONE * size, custom, custom.a)
+		var sits := waiting and speed <= 0.02 and (i == _family.size() - 1 or (i == 0 and age < _honk_until))
+		# They come out of the verge at 55 m or more: grown over the first step, not from one frame to the next.
+		_draw(i, drawn, at, face, size * clampf(0.3 + t * 1.4, 0.3, 1.0), speed, dt, look, sits, not fleeing)
 		drawn += 1
-	if drawn == 0:
-		# At the start they are still behind the verge. Leave the batch hidden until the sow steps out.
-		if fleeing or is_finite(_leave_at):
-			end()
+	if crossing == 0 and (fleeing or is_finite(_leave_at)):
+		end()
+		return
+	if drawn > 0:
+		_mm.visible_instance_count = drawn
+		Buffers.send(_mm.get_rid(), _buf)
+
+
+## Animal `i`'s step to its side of the pair, across the way `dir`.
+func _beside(i: int, dir: Vector2) -> Vector3:
+	if i == 0:
+		return Vector3.ZERO
+	return Vector3(-dir.y, 0.0, dir.x) * (PAIR_SIDE if i % 2 == 0 else -PAIR_SIDE)
+
+
+func _draw(i: int, slot: int, at: Vector3, face: float, size: float, speed: float, dt: float, look: float, sits: bool,
+		calm: bool) -> void:
+	var kind := Models.SOW if i == 0 else Models.PIGLET
+	var grown := SOW_SCALE if i == 0 else PIGLET_SCALE
+	var gait := Models.gait(speed, grown, kind)
+	if i == 0 and calm:
+		gait = minf(gait, 1.0)
+	if speed > 0.02:
+		_phases[i] = fposmod(_phases[i] + speed * dt / Models.stride(gait, grown, kind), 1.0)
+	else:
+		_phases[i] = Models.idle(_phases[i], dt)
+	var custom := Models.custom(kind, _phases[i], gait, 0.0, i > 0, _tones[i])
+	custom.b = look
+	if sits:
+		custom.a += 4.0
+	CityLife.put(_buf, slot, at, face, Vector3.ONE * size, custom, custom.a)
+
+
+## One step of animal `i` along the pavement, drawn at `slot`. Gives the next free slot.
+func _run_on(i: int, slot: int, dt: float) -> int:
+	var far: float = _run["far"]
+	_beyond[i] += RUN * dt
+	var out := _beyond[i]
+	if out >= far:
+		return slot
+	var g: LaneGraph = life.graph
+	var e: int = _run["edge"]
+	var s: float = _run["s"]
+	var way: float = _run["way"]
+	var corner: Vector3 = _run["ends"][_left_by[i]]
+	var along := g.direction(e, s + way * out) * way
+	var p := g.point_at(e, s + way * out, _run["off"][_left_by[i]])
+	# Round the corner: the pair turns with the run over its first steps.
+	var turn := clampf(out / 1.2, 0.0, 1.0)
+	var across: Vector2 = _run["across"] * (1.0 if _left_by[i] == 1 else -1.0)
+	var at := Vector3(p.x, corner.y, p.y) + _beside(i, across).lerp(_beside(i, along), turn)
+	at.y = _on_ground(_flat(at), corner.y).y if out < 6.0 else _ground(at, corner.y)
+	_draw(i, slot, at, lerp_angle(Boars.yaw_of(across), Boars.yaw_of(along), turn),
+			(SOW_SCALE if i == 0 else PIGLET_SCALE) * clampf((far - out) / FADE, 0.05, 1.0), RUN, dt, 0.0, false, false)
+	return slot + 1
+
+
+func _ground(at: Vector3, road_y: float) -> float:
+	var map: Node3D = life.traffic.map
+	return map.ground_height(at.x, at.z) + 0.04 if map != null else road_y
+
+
+## The family after end(): those still between the kerbs hurry over, then all run off along the pavement.
+func run_off(dt: float) -> void:
+	if dt <= 0.0 or not _leaving:
+		return
+	var from: Vector3 = _run["ends"][0]
+	var to: Vector3 = _run["ends"][1]
+	var span := from.distance_to(to)
+	var across: Vector2 = _run["across"]
+	var drawn := 0
+	for i in COUNT:
+		if _left_by[i] < 0:
+			continue
+		var t := _cursor[i]
+		var goal := span * float(_left_by[i])
+		if not is_equal_approx(t, goal):
+			_cursor[i] = move_toward(t, goal, Boars.SPEED[Boars.FLEE] * dt)
+			var face := Boars.yaw_of(across if _left_by[i] == 1 else -across)
+			_draw(i, drawn, from.lerp(to, _cursor[i] / span) + _beside(i, across), face, SOW_SCALE if i == 0 else PIGLET_SCALE,
+					Boars.SPEED[Boars.FLEE], dt, 0.0, false, false)
+			drawn += 1
+		else:
+			drawn = _run_on(i, drawn, dt)
+	_look_t += dt
+	if drawn == 0 or (_look_t >= 0.25 and not _in_view(drawn)):
+		_hide()
 		return
 	_mm.visible_instance_count = drawn
 	Buffers.send(_mm.get_rid(), _buf)
+
+
+func _in_view(drawn: int) -> bool:
+	_look_t = 0.0
+	var cam: Camera3D = life.traffic.cam
+	if cam == null or not cam.is_inside_tree():
+		return false
+	for k in drawn:
+		if cam.is_position_in_frustum(Vector3(_buf[k * 16 + 3], _buf[k * 16 + 7] + 0.4, _buf[k * 16 + 11])):
+			return true
+	return false
+
+
+func _hide() -> void:
+	_leaving = false
+	_mm.visible_instance_count = 0
+	if _instance.is_valid():
+		RenderingServer.instance_set_visible(_instance, false)
 
 
 func _advance(i: int, old: float, hold_m: float, span: float, dt: float) -> float:
 	if fleeing:
 		return old if old < 0.0 or old >= span else move_toward(old, _escape[i], Boars.SPEED[Boars.FLEE] * dt)
 	if not is_finite(_leave_at):
-		var target := maxf(0.05, hold_m - float(i) * BUNCH_GAP)
+		var target := maxf(0.05, hold_m - _back(i))
 		var pace := maxf(1.55, hold_m / 2.7) + (0.18 if i > 0 else 0.0)
 		var next := move_toward(old, target, pace * dt)
 		if i == 0 and next >= target and not is_finite(_pause_at):
@@ -481,12 +631,19 @@ func step(dt: float, v: Array) -> void:
 func end() -> void:
 	var traffic: Traffic = life.traffic
 	traffic.crossing_lines = {}
+	if active():
+		# Who never stepped out stays unseen; the rest leave by the nearer end.
+		for i in COUNT:
+			var t := _cursor[i]
+			if t <= 0.0 and _beyond[i] <= 0.0:
+				_left_by[i] = -1
+			elif t > 0.0 and t < float(site["span"]):
+				_left_by[i] = int(t >= float(site["span"]) * 0.5)
 	_family.clear()
 	site = {}
 	positions.fill(Vector3.INF)
-	_mm.visible_instance_count = 0
-	if _instance.is_valid():
-		RenderingServer.instance_set_visible(_instance, false)
+	_leaving = true
+	_look_t = 0.0
 	life._rest_crossing()
 	_report(Exposure.Stage.CLEARED)
 	life._log("boars clear in %.2f s" % age)
