@@ -17,6 +17,8 @@ extends "res://scripts/landmarks/common.gd"
 
 ## Ground openings emitted by profiled fronts, including their built levels and pavement samples.
 var fp_openings: Array[Dictionary] = []
+## The first storey datum and full storey count on each automatically graded face.
+var fp_storeys: Array[Dictionary] = []
 
 
 ## Hotel Warszawa's street frame and porch opening, shared with the Blocks conversion.

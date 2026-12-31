@@ -225,7 +225,8 @@ func tick(s: Dictionary, dt: float) -> void:
 			continue
 		if met(line, s, _mem, dt):
 			if int(line.get("price", 0)) <= 0:
-				record(id)
+				if not record(id):
+					_asked[id] = true
 			elif asking == "" and _can_card():
 				_ask(line, "buy")
 		elif asking == "" and skip_to.is_valid() and _met_any_hour(line, s, dt) and _can_card():
@@ -310,23 +311,6 @@ func _radio() -> Object:
 		return radio
 	var r: Variant = dialogue.get("radio") if dialogue != null else null
 	return r if r is Object else null
-
-
-## What a ticked line gives besides the respect (napkin.json `gives`): "track" opens PÓŁNOC FM's
-## lowest locked track (radio.gd `unlock_track`, whose toast names it; story plan v3 section E,
-## line 3: the record bought with no turntable plays on the radio instead). Returns the note's
-## extra words [pl, en] (`gives_note`), or [] when nothing was given (every track open already).
-func _give(line: Dictionary) -> Array:
-	if str(line.get("gives", "")) != "track":
-		return []
-	var r := _radio()
-	if r == null or not r.has_method("next_locked"):
-		return []
-	var n := int(r.call("next_locked"))
-	if n <= 0 or not bool(r.call("unlock_track", n, "napkin %s" % line["id"])):
-		return []
-	print("napkin: %s opens the POLNOC FM track %d" % [line["id"], n])
-	return line.get("gives_note", [])
 
 
 ## Every story chapter is done and the dawn dedication has not come yet.
@@ -464,9 +448,8 @@ func card_pressed(index: int) -> void:
 		return
 	if kind == "buy":
 		var price := int(line["price"])
-		var paid: bool = wallet != null and wallet.spend(price)
-		print("napkin: %s %s" % [id, "bought, -%d zl" % price if paid else "on the tab"])
-		record(id, 0, [] if paid else word("tab_note"))
+		var on_tab: bool = wallet != null and wallet.zl < price
+		record(id, 0, word("tab_note") if on_tab else [], 0 if on_tab else price)
 	elif skip_to.is_valid():
 		var ok := bool(skip_to.call(open_hour(line)))
 		print("napkin: %s: the clock jumps to %.2f (%s)" % [id, open_hour(line), "ok" if ok else "refused"])
@@ -497,20 +480,26 @@ static func met(line: Dictionary, s: Dictionary, mem: Dictionary, dt: float) -> 
 
 ## Line `id` ticked for the first time: the save, the respect, the note (and `extra`, [pl, en]: the
 ## tab's line), the blip. False if it was ticked already (or isn't a line).
-func record(id: String, date := 0, extra := []) -> bool:
+func record(id: String, date := 0, extra := [], price := 0) -> bool:
 	if wallet == null or not by_id.has(id) or is_done(id):
 		return false
 	var line := lines[by_id[id]]
-	wallet.napkin[id] = date if date > 0 else EggBook.today()
-	if respect > 0:
-		wallet.pay(0, respect)  # pay() saves
-	else:
-		wallet.save()
+	var r := _radio() if str(line.get("gives", "")) == "track" else null
+	var track := int(r.call("next_locked")) if r != null else 0
+	var staged: Array[bool] = [false]
+	var refusal: String = wallet.commit_shop(price, func() -> void:
+		wallet.stage_napkin(id, date if date > 0 else EggBook.today(), maxi(respect, 0))
+		if track > 0:
+			staged[0] = r.call("stage_unlock", track))
+	if refusal != "":
+		return false
 	var title: Array = line["title"]
 	var note: Array = (line.get("note", ["", ""]) as Array).duplicate()
-	var gift := _give(line)
-	if gift.size() == 2:
-		note = ["%s %s" % [note[0], gift[0]], "%s %s" % [note[1], gift[1]]]
+	if staged[0]:
+		r.call("announce_unlock", track, "napkin %s" % id)
+		var gift: Array = line.get("gives_note", [])
+		if gift.size() == 2:
+			note = ["%s %s" % [note[0], gift[0]], "%s %s" % [note[1], gift[1]]]
 	if extra.size() == 2:
 		note = ["%s %s" % [note[0], extra[0]], "%s %s" % [note[1], extra[1]]]
 	print("napkin: ticked %s %s (%d/%d): +%d respect" % [id, title[0], done_count(), lines.size(), respect])

@@ -85,6 +85,7 @@ func _run() -> void:
 	_check_curated_moments()
 	_check_hazard_lines()
 	_check_hazard_geometry()
+	_check_failed_fine()
 	_check_spots(g, digest)
 	await _check_startup(map)
 	await _check_minor(map, digest)
@@ -105,6 +106,36 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_crash_scenes: %d problems" % problems.size())
 		quit(1)
+
+
+func _check_failed_fine() -> void:
+	var shop := Fakes.ShopWrite.new("breath_test", 100, 80)
+	var scene := CrashScenes.new()
+	var hud := Fakes.Hud.new()
+	var dialogue := Fakes.Dialogue.new()
+	dialogue.line_words = ["MANDAT {zl}", "FINE {zl}"]
+	scene.wallet = shop.wallet
+	scene.hud = hud
+	scene.dialogue = dialogue
+	scene.tipsy = func() -> float: return 2.0
+	var test := func() -> void:
+		scene.scene = {"kind": "sober", "sober": 2, "talk": 0.0, "people": [[Vector3.ZERO]]}
+		scene._sober_result()
+	shop.block()
+	test.call()
+	if not shop.failed() or shop.wallet.zl != 100 or shop.wallet.respect != 80 or scene.scene.sober != 3 \
+			or not hud.toasts.is_empty() or not dialogue.said.is_empty():
+		problems.append("failed breath-test fine: ends without taking cash, respect or announcing a fine")
+	shop.unblock()
+	test.call()
+	var fine := mini(CrashScenes.SOBER_FINE, 100)
+	if not shop.committed(100 - fine, -fine) or hud.toasts_en != ["FINE %d" % fine] \
+			or shop.receipt.get_value("wallet", "respect", -1) != shop.wallet.respect or shop.wallet.respect >= 80:
+		problems.append("next breath test: fine and respect loss land in one write")
+	scene.free()
+	hud.free()
+	dialogue.free()
+	shop.close()
 
 
 func _check_exposure(digest: PackedStringArray) -> void:

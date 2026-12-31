@@ -1198,7 +1198,7 @@ func _obz_tenement_sign(u: float, y: float, size: Vector2, words: String, oval: 
 		kit_proud_block(u - size.x, u + size.x, face, y - size.y, y + size.y, blue, 1)
 	kit_face(face)
 	var h := 0.13 if words == "11" else 0.17
-	kit_letters(words, u, y - h * 0.5, h, PAL_WHITE_STONE)
+	kit_letters(words, u, y - h * 0.5, h, PAL_WHITE_STONE, M_LAMP)
 	kit_face(0.0)
 
 

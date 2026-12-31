@@ -57,6 +57,9 @@ A face can set `opening_frame`, `base_color` and `plinth: [height, colour]`.
 The threshold uses the highest terrain sample 0.5 m outside the left edge, centre and right edge.
 Low pavement at a shop or door gets a dark stone tread. The plinth follows the pavement between
 bays, and `check_site_ground` checks the recorded levels on the real terrain.
+Ordinary profiled fronts share a level floor line set by their highest dressed pavement sample.
+Shop sills and portal feet follow their own spans, and the lowest flat windows keep 0.45 m of clearance.
+The mapped eaves set the upper limit on full storeys, and the ground check covers automatic units too.
 
 Use ordered face fractions in `axes` for measured upper window positions. A stack with `french: true`
 uses a French window on its matching axis. A `loggias` row can set `french` to the number of French

@@ -49,6 +49,7 @@ func _initialize() -> void:
 	_data()
 	_pour()
 	_orders()
+	_check_failed_tip()
 	_words()
 	_view = StandUi.new()
 	_view.auto_play = true
@@ -79,6 +80,24 @@ func _process(_dt: float) -> bool:
 	print("check_kebab_stand: %s" % ("OK (%d checks, the auto order in %.1f s)" % [checks, _steps / 30.0] if problems.is_empty() else "%d problems" % problems.size()))
 	quit(0 if problems.is_empty() else 1)
 	return true
+
+
+func _check_failed_tip() -> void:
+	var shop := preload("res://tools/fakes.gd").ShopWrite.new("tip", 10)
+	var view := StandUi.new()
+	root.add_child(view)
+	view.wire(null, shop.wallet, false, false)
+	view.open("kemal", true)
+	shop.block()
+	view._play("tip")
+	_expect(shop.failed() and shop.wallet.zl == 10 and not view.stand.tipped and view.inside,
+			"failed tip: no debit or blessing and the counter stays open")
+	shop.unblock()
+	view._play("tip")
+	view._play("tip")
+	_expect(shop.committed(10 - Stand.TIP, -Stand.TIP) and view.stand.tipped, "tip retry: one debit and blessing")
+	view.free()
+	shop.close()
 
 
 ## Use only pad events to order, pour and leave, then check that a stand can be used again.
