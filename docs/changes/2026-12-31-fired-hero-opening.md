@@ -5,6 +5,7 @@
 ## Backlog
 - fixed: the first-minutes films looked jerky (42 to 65 % of the pictures were the same as the one before; now 0 to 10 %)
 - fixed: the choice of the first quest promised a helicopter without saying that a drive to Kemal comes first
+- fixed: the skill for drawn scenes asked for swapped poses and never for a look at the movement; it now asks for full movement sheets and a review beside the drawn cow film
 - found: the headline of the boar card and film doesn't say why there is only one minute
 
 ## Roadmap
