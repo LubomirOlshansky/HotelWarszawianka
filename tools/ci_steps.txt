@@ -352,6 +352,7 @@ storyarc             quick
 storygoals           quick
 storypins            quick
 streaming            local     slow
+streampick           quick
 streamquit           smoke
 streamrace           smoke
 streetdetails        quick

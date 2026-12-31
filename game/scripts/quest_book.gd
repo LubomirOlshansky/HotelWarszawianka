@@ -44,6 +44,7 @@ const Ladder := preload("res://scripts/ladder.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Appeal := preload("res://scripts/quest_appeal.gd")
+const Characters := preload("res://scripts/characters.gd")
 
 const DIALOGUE_PATH := "res://data/dialogue.json"
 const GROUP := "quest_book"
@@ -671,6 +672,7 @@ static func _story(arc: Array, stories_items: Array, opening := {}) -> Array:
 		it["sub"] = ["%s · %s" % [friend[0], state[0]], "%s · %s" % [friend[1], state[1]]]
 		var future: bool = not (bool(it["new"]) or bool(r.get("cleared", false)))
 		it["future"] = future
+		it["cast"] = [] if future else Characters.cast(id)  # who the player meets in it; a later chapter's people stay a surprise
 		if future:
 			it["sub"] = words("arc_prerequisite")
 		it["facts"] = [[words("f_with"), [str(friend[0]), str(friend[1])]], [words("f_arc_hour"), [at_hour[0], at_hour[0]]],
@@ -687,6 +689,7 @@ static func _story(arc: Array, stories_items: Array, opening := {}) -> Array:
 			var call := Lines.entry("story_" + id, "story", Lines.Line.STORY, str(title[0]), str(title[1]), Vector2.INF, GOLD, "story")
 			call["story"] = id
 			it["who"] = str(friend[1])
+			it["about"] = words("tajny_about")
 			it["opening"] = opening
 			if bool(opening.get("available", true)):
 				it["buttons"] = [{"key": "start", "words": fmt("b_phone", [[str(friend[0]).to_upper(), str(friend[1]).to_upper()]]),

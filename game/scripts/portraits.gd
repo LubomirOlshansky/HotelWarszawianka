@@ -29,7 +29,10 @@ const NO_FACE := ["ty", "you", "nawigacja", "start", "kebab", "podwozka", "winda
 
 ## Whole names whose first word alone would give another face ("DJ na patio" stays the club's DJ).
 ## The Tapczan's barman is "Kuba the barman" in English, and a bare "Kuba" is the padel coach.
-const FULL := {"dj espresso": "dj_espresso", "kuba the barman": "barman_kuba"}
+## Kasia of the office is not the ghost guide, the director not the rescued Marek, Kebabulo's cameraman not the padel player.
+const FULL := {"dj espresso": "dj_espresso", "kuba the barman": "barman_kuba",
+		"kasia z hr": "kasia_hr", "kasia from hr": "kasia_hr", "dyrektor": "dyrektor_marek", "marek, the director": "dyrektor_marek",
+		"the director": "dyrektor_marek", "kamerzysta zbyszek": "zbyszek_kamera", "zbyszek the cameraman": "zbyszek_kamera"}
 
 static var _cache := {}
 

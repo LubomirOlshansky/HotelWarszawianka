@@ -2402,6 +2402,8 @@ for s in $want; do
 		citynow) check citynow '^check_city_now:' --script res://tools/check_city_now.gd ;;
 		# The packing of the baked city's files, and no vertex data its materials don't read (2026-12-27).
 		citypack) check citypack '^check_city_pack:' --quit-after 600 --script res://tools/check_city_pack.gd -- --nosave ;;
+		# The streamer's kept sector list picks what a full scan picks, on a synthetic drive (ADR-0055's pull request, 2026-12-31).
+		streampick) check streampick '^check_streaming:' --quit-after 1000 --script res://tools/check_streaming.gd -- --nosave --only=oracle ;;
 		citytangents) skip_prebuilt citytangents || check citytangents '^check_streaming:' --script res://tools/check_streaming.gd -- --only=tangents ;;
 		# Wild boar families (dziki.gd, 2026-12-20): the rules, the owner on a fake park, the dog slots, the data.
 		dziki) check dziki '^check_dziki:' --script res://tools/check_dziki.gd ;;

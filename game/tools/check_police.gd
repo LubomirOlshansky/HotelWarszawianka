@@ -58,6 +58,7 @@ const Settings := preload("res://scripts/settings.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const SoftThings := preload("res://scripts/soft_things.gd")
+const TickTurns := preload("res://scripts/tick_turns.gd")
 const DIALOGUE_JSON := "res://data/dialogue.json"
 const FLOW := "res://dialogue/police.dialogue"
 const SOURCES := ["res://scripts/police.gd", "res://scripts/police/police_unit.gd", "res://scripts/police/police_talk.gd",
@@ -861,6 +862,22 @@ func _case(name: String, ok: bool, detail: String) -> void:
 
 
 func _machine() -> void:
+	# Another timer holding every frame delays a step (ADR-0055) but never loses one: the wrong-way
+	# and escape clocks count steps.
+	_fresh()
+	p.set_process(false)
+	p._tick_t = 0.0
+	var rival := RefCounted.new()
+	var steps := 0
+	for k in 120:
+		await process_frame
+		TickTurns.mine(rival, 0.0)
+		var before: float = p._tick_t
+		p._step(1.0 / 60.0)
+		if p._tick_t < before:
+			steps += 1
+	_case("turns", steps >= 9 and absf(p._tick_t + steps * Police.TICK - 2.0) < 0.001,
+			"%d steps in 2 s, %.3f s left over" % [steps, p._tick_t])
 	# The first minute: nothing; then the start grace: warnings, never a chase.
 	_fresh()
 	var u = _patrol(560.0)
