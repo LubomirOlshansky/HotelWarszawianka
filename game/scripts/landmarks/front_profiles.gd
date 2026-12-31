@@ -783,7 +783,7 @@ func _fp_opening_signs(row: Dictionary, span: Vector2, sill: float, head: float,
 		var label: String = sign["text"]
 		var h := minf(high - low - 0.10, (2.0 * reach - 0.10) * 7.0 / maxf(1.0, PixelFont.width(label)))
 		kit_face(0.04)
-		kit_letters(label, centre, (low + high - h) * 0.5, h, Color(sign["letters"]))
+		kit_letters(label, centre, (low + high - h) * 0.5, h, Color(sign["letters"]), M_LAMP)
 		kit_face(0.0)
 	if row.has("plate"):
 		var u := span.x - 0.29
