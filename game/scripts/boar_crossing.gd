@@ -35,11 +35,13 @@ const PAIR_SIDE := 0.34
 ## the metres over which the last sight of them shrinks away (45 m on that is a few pixels).
 const RUN := 4.2
 const RUN_FAR := 45.0
+## They leave the crossing on a quarter circle of this radius (m): round a sharp corner the pairs ran up on each other.
+const BEND := 1.4
 const RUN_LEAST := 20.0
 const FADE := 3.0
 ## They keep clear of trunks and posts: the run may lie this much further from the kerb (m), swung to over its first
 ## SWING metres. A pair is WIDE m from its middle to a flank. The trees are read SCAN a frame.
-const ASIDE: Array[float] = [0.0, 0.7, 1.4, 2.1, 2.8, 3.5]
+const ASIDE: Array[float] = [0.0, -1.2, 0.7, 1.4, 2.1, 2.8, 3.5]
 const SWING := 4.0
 const WIDE := 0.85
 const SCAN := 2400
@@ -261,7 +263,7 @@ func _site(e: int, s: float, lane := 0) -> Dictionary:
 	if world != null:
 		# As wide as the family: a ray down the middle let the piglets brush a lamp post.
 		var box := BoxShape3D.new()
-		box.size = Vector3(WIDE * 2.0, 0.3, a.distance_to(b))
+		box.size = Vector3(WIDE * 2.0, 0.3, a.distance_to(b) + BEND * 2.0)
 		var ask := PhysicsShapeQueryParameters3D.new()
 		ask.shape = box
 		ask.collision_mask = 1
@@ -457,14 +459,17 @@ func _in_the_way(end: int, more: float) -> int:
 	return hits
 
 
-## How far from the road's middle line the run lies `out` metres on.
-func _off(end: int, more: float, out: float) -> float:
+## How far from the road's middle line the run lies `along` metres down the road: round the bend, then to its line.
+func _off(end: int, more: float, along: float) -> float:
 	var off: float = _run["off"][end]
-	return off + signf(off) * more * smoothstep(0.0, SWING, out)
+	var left := maxf(BEND - along, 0.0)
+	return off + signf(off) * (sqrt(maxf(BEND * BEND - left * left, 0.0)) + more * smoothstep(BEND, BEND + SWING, along))
 
 
+## The point `out` metres of trotting from the end of the crossing.
 func _on_run(g: LaneGraph, end: int, more: float, out: float) -> Vector2:
-	return g.point_at(_run["edge"], float(_run["s"]) + float(_run["way"]) * out, _off(end, more, out))
+	var along := BEND * (1.0 - cos(minf(out / BEND, PI * 0.5))) + maxf(out - BEND * PI * 0.5, 0.0)
+	return g.point_at(_run["edge"], float(_run["s"]) + float(_run["way"]) * along, _off(end, more, along))
 
 
 ## The first horn holds the look for a beat, then another sends the family on. A horn in the
@@ -633,10 +638,9 @@ func _run_on(i: int, slot: int, dt: float) -> int:
 	var corner: Vector3 = _run["ends"][_left_by[i]]
 	var along := g.direction(e, s + way * out) * way
 	var p := _on_run(g, _left_by[i], _run["aside"][_left_by[i]], out)
-	# Round the corner: the pair turns with the run over its first steps.
-	var turn := clampf(out / 1.2, 0.0, 1.0)
+	var turn := clampf(out / (BEND * PI * 0.5), 0.0, 1.0)
 	var across: Vector2 = _run["across"] * (1.0 if _left_by[i] == 1 else -1.0)
-	var at := Vector3(p.x, corner.y, p.y) + _beside(i, across).lerp(_beside(i, along), turn)
+	var at := Vector3(p.x, corner.y, p.y) + _beside(i, across.slerp(along, turn))
 	at.y = _on_ground(_flat(at), corner.y).y if out < 6.0 else _ground(at, corner.y)
 	_draw(i, slot, at, lerp_angle(Boars.yaw_of(across), Boars.yaw_of(along), turn),
 			(SOW_SCALE if i == 0 else PIGLET_SCALE) * clampf((far - out) / FADE, 0.05, 1.0), RUN, dt, 0.0, false, false)

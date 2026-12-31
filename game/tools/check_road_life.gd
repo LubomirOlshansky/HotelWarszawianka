@@ -1669,7 +1669,7 @@ func _check_boar_crossing(map: Node3D, digest: PackedStringArray) -> void:
 		_want(_send_boars(bits, 0.0), "boars: no family for the tree test")
 		for i in 40:
 			c.frame(1.0 / 60.0)
-		_want(float(c._run["aside"][1]) > 0.0 and float(c._run["aside"][0]) == 0.0 and c._tree_i == -1,
+		_want(float(c._run["aside"][1]) != 0.0 and float(c._run["aside"][0]) == 0.0 and c._tree_i == -1,
 				"boars: the way off runs through a trunk: %s" % [c._run["aside"]])
 		c.end()
 		c._trees = PackedFloat32Array()
@@ -1766,7 +1766,10 @@ func _check_boar_approach(bits: Array, kmh: float) -> float:
 		crossing.end()
 	# Across and off the lanes, they run on along the pavement: nobody vanishes at the kerb.
 	var last := PackedVector3Array()
-	for i in 12:
+	var loose := INF
+	var behind_sow := INF
+	for i in 90:
+		crossing._look_t = 0.0  # there is no camera here: without this they are put away as unseen
 		crossing.run_off(dt)
 		var here := PackedVector3Array()
 		for k in crossing._mm.visible_instance_count:
@@ -1778,7 +1781,13 @@ func _check_boar_approach(bits: Array, kmh: float) -> float:
 			if here[k].distance_to(last[k]) > 0.2:
 				problems.append("boars: one jumped %.2f m on its way off" % here[k].distance_to(last[k]))
 				break
+		for k in range(1, here.size()):
+			behind_sow = minf(behind_sow, here[k].distance_to(here[0]))
+			for j in range(1, k):
+				loose = minf(loose, here[k].distance_to(here[j]))
 		last = here
+	_want(loose > 0.6 and behind_sow > 1.1, "boars: they ran up on each other round the bend: piglets %.2f m, sow %.2f m apart" % [
+			loose, behind_sow])
 	return release
 
 
