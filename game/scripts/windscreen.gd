@@ -5,7 +5,8 @@ extends MeshInstance3D
 const Cabin := preload("res://scripts/cabin.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const Access := preload("res://scripts/access.gd")
-const FULL := preload("res://shaders/windscreen.gdshader")
+## Loaded with the pane: a `preload` here leaves an engine load token at exit (TD-22).
+const FULL := "res://shaders/windscreen.gdshader"
 
 ## Pivot and rubber radii in pane metres, followed by parked and raised angles
 ## anticlockwise from the right. The two Bolonez blades sweep in tandem.
@@ -169,10 +170,11 @@ func fit(cabin: Cabin, id: String) -> void:
 			section = _clip(section, seam, true)
 		_add_section(builder, section)
 	mesh = builder.commit()
+	var full := load(FULL) as Shader
 	if _simple_shader == null:
 		_simple_shader = Shader.new()
-		_simple_shader.code = FULL.code.replace("shader_type spatial;", "shader_type spatial;\n#define SIMPLE_GLASS")
-	_full.shader = FULL
+		_simple_shader.code = full.code.replace("shader_type spatial;", "shader_type spatial;\n#define SIMPLE_GLASS")
+	_full.shader = full
 	_simple.shader = _simple_shader
 	for i in 2:
 		var blade: Array = FITS[id][i]
