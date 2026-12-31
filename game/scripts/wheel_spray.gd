@@ -70,6 +70,7 @@ func set_cap(cap: int) -> void:
 		_cap = next
 		if _cap > 0:
 			var both := 2.0 if _cap >= 48 else 1.0
+			_mat.set_shader_parameter(&"join", 0.32 / both)
 			_mat.set_shader_parameter(&"life_top", minf(LIFE, minf(_span(0) * TICK / both, _span(1) * TICK * 2.0)))
 
 
@@ -233,13 +234,13 @@ func _reflections(pose: Transform3D, lamps: Array[Vector3], light: float, brakin
 				multimesh.set_instance_custom_data(i, Color(0, 0, 0, 0))
 			_reflecting = false
 		return
-	var reach := 1.55 if braking else 0.95
+	var reach := 2.4 if braking else 1.7
 	var gain := light * (0.30 if braking else 0.16)
 	var rear := pose.basis.z
 	if way.length_squared() > 0.0001:
 		var direction := way.normalized()
 		rear.y = clampf(direction.dot(rear) * direction.y, -0.18, 0.18)
-	var basis := Basis(pose.basis.x * 0.62, Vector3.UP, rear * reach)
+	var basis := Basis(pose.basis.x * 0.8, Vector3.UP, rear * reach)
 	for i in REFLECTIONS:
 		if i >= lamps.size():
 			multimesh.set_instance_custom_data(i, Color(0, 0, 0, 0))

@@ -11,3 +11,8 @@
 - The seven new pairs of wipers share the pane fit and stroke clock. Low and Blocks use one painted layer with larger drops, sized in internal pixels.
 - The first phone run put the windscreen at +0.36 ms of GPU time on the Galaxy A56 at High, over the 0.25 ms limit. It now reads the screen once per drop instead of three times, never reads depth, and does no drop work on freshly wiped glass or outside the wipers' reach. `--glass=simple` and `--rain-look=nospray|flat` compare the costs on a phone.
 - The six original mono sounds add 238 KiB of WAV and 50 KiB of imported resources.
+
+## Backlog
+
+- found: rain falls inside Mirek's drive-in bay, under its frame.
+- found: the tail lights' painted marks behind a car that stands at night are two hard red triangles at Low (models.gd `_tail_streaks`).

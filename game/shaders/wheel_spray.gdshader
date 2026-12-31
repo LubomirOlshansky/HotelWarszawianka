@@ -6,6 +6,8 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, fog_disabled, 
 uniform float clock = 0.0;
 // The longest a puff lives: never longer than its ring takes to come round (wheel_spray.gd set_cap).
 uniform float life_top = 0.62;
+// How far a puff leans along the road, a share of its throw: fewer puffs reach further, so they join.
+uniform float join = 0.16;
 global uniform float daylight;
 
 varying flat float power;
@@ -27,8 +29,8 @@ void vertex() {
 			vec4 v = VIEW_MATRIX * vec4(p, 1.0);
 			POSITION = PROJECTION_MATRIX * v;
 			// Clear the asphalt's depth bias without drawing over an intervening opaque car.
-			float lift = 0.14 / max(CAMERA_POSITION_WORLD.y - p.y, 0.5);
-			POSITION.z *= 1.0 + min(0.04, lift);
+			float lift = 0.40 / max(CAMERA_POSITION_WORLD.y - p.y, 0.5);
+			POSITION.z *= 1.0 + min(0.09, lift);
 			power = data.y * smoothstep(1.2, 2.6, -v.z);
 		} else {
 			float t = clock - data.x;
@@ -38,6 +40,7 @@ void vertex() {
 				float drag = t * (1.0 - 0.7 * t);
 				vec3 p = at + (trail + side * mix(0.45, 1.15, data.w)) * drag;
 				p.y += t * (0.6 - 0.8 * t) - 0.08;
+				p += trail * VERTEX.y * join;
 				vec4 v = VIEW_MATRIX * vec4(p, 1.0);
 				power = data.y * smoothstep(0.0, 0.12, age) * (1.0 - age)
 						* smoothstep(1.3, 3.0, -v.z) * 0.42;
@@ -53,7 +56,7 @@ void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	if (mark > 0.0) {
 		float across = max(0.0, 1.0 - p.x * p.x);
-		float along = smoothstep(0.0, 0.18, UV.y) * (1.0 - UV.y);
+		float along = smoothstep(0.0, 0.25, UV.y) * (1.0 - UV.y) * (1.0 - UV.y) * 1.6;
 		ALBEDO = vec3(0.72, 0.07, 0.055);
 		ALPHA = power * across * across * along;
 	} else {
