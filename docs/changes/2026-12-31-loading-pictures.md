@@ -7,4 +7,4 @@
 ## Evidence
 - Cloud, player's launch, sum of the loading bar's phases: before 118.8 and 121.0 s, after 113.9 and 119.8 s.
 - One picture reads in 17 to 37 ms (cloud). Peak memory of a launch: 4,789 MB before, 4,824 MB after (software renderer, one run each).
-- The eight pictures are 0.8 MB in the download.
+- The eight pictures are 0.9 MB in the download.

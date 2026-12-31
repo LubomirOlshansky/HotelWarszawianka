@@ -49,14 +49,8 @@ const TIP_FADE_IN := 0.45
 const TIP_FADE_OUT := 0.3
 ## The reel logo (tools/reel/render.mjs, the stacked wordmark), a texture: no script for the boot scene.
 const LOGO := "res://art/ui/logo_stacked.png"
-## The loading pictures (F 2026-12-31, "show the player what awaits them"): a tip with "img" in
-## tips.json puts that picture of the game behind the title, its words the caption; a tip without one
-## keeps the last picture. At most two are held (the one shown and the one under it fading out), so
-## the launch keeps none of the rest.
-const PICTURES := "res://art/loading/%s.webp"
-const PICTURE_FADE := 0.6
-## The share the picture grows over one tip's time: a slow push in, so a still picture is not dead.
-const PICTURE_ZOOM := 0.035
+## The loading pictures behind the title, one for each tip with "img" (loading_pictures.gd).
+const LoadingPictures := preload("res://scripts/loading_pictures.gd")
 
 ## Design system v2 (F 2026-12-13: "make it like the screens in great games, more hints"): the tip
 ## is a ticket card with the topic's picture (tips.json `icon`, `kind`), a tap on it shows the next;
@@ -77,12 +71,11 @@ var _bar_words: Dictionary = {}
 ## The bar is the gold button now (ready, or the question's answer to come).
 var _gold := false
 var _logo: TextureRect
-## The loading pictures: the holder over the drawn sunset, the shade that keeps the words readable,
-## the picture's name up now and how long it has been.
-var _pictures: Control
-var _shade: Control
-var picture := ""
-var _picture_t := 0.0
+## The loading pictures over the drawn sunset, and the name of the one up now.
+var _pictures: LoadingPictures
+var picture: String:
+	get:
+		return _pictures.picture if _pictures != null else ""
 
 ## The player picked a language here (POLSKI / ENGLISH, top right): main.gd keeps it (settings.gd `lang`).
 signal language_chosen(code: String)
@@ -203,18 +196,10 @@ func _ready() -> void:
 	_palm.draw.connect(_draw_palm)
 	_root.add_child(_palm)
 
-	_pictures = Control.new()
-	_pictures.name = "pictures"
-	_pictures.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_pictures.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pictures.clip_contents = true
+	_pictures = LoadingPictures.new()
+	_pictures.zoom_s = TIP_EVERY
+	_pictures.night = NIGHT
 	_root.add_child(_pictures)
-	_shade = Control.new()
-	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_shade.visible = false
-	_shade.draw.connect(_draw_shade)
-	_root.add_child(_shade)
 
 	_logo = TextureRect.new()
 	_logo.name = "logo"
@@ -330,11 +315,17 @@ func _layout() -> void:
 
 	# The tip over the bar (F 13 Dec: no box, no picture): the topic in small neon caps, the tip in
 	# two lines at most, white with a dark rim and a pink glow, on a soft dark haze for contrast.
-	var ch := 66.0 * pt
-	_card.size = Vector2(go_w, ch)
-	_card.position = Vector2(_go.position.x, _go.position.y - 10.0 * pt - ch)
+	# Over a picture it is its caption, in the lower left and up to three lines: the middle, where
+	# the car or the scene is, stays clear.
+	var ch := (66.0 if picture == "" else 86.0) * pt
+	var cw := go_w if picture == "" else minf(270.0 * pt, _safe.size.x * 0.4)
+	_card.size = Vector2(cw, ch)
+	_card.position = Vector2(_go.position.x if picture == "" else _safe.position.x, _go.position.y - (10.0 if picture == "" else 7.0) * pt - ch)
 	_card.set_meta("y0", _card.position.y)
-	_tip_w = go_w - 24.0 * pt
+	_tip_w = cw - 24.0 * pt
+	var align := HORIZONTAL_ALIGNMENT_CENTER if picture == "" else HORIZONTAL_ALIGNMENT_LEFT
+	_tip_kind.horizontal_alignment = align
+	_tip.horizontal_alignment = align
 	var ks := UiKit.px(12.0, pt)
 	_tip_kind.add_theme_font_size_override("font_size", ks)
 	_tip_kind.add_theme_color_override("font_color", UiKit.NEON_CYAN)
@@ -357,7 +348,7 @@ func _layout() -> void:
 	var bw := minf(220.0 * pt, go_w * 0.6)
 	_yes_btn.size = Vector2(bw, UiKit.BUTTON_H * pt)
 	_no_btn.size = Vector2(go_w - bw - gap, UiKit.BUTTON_H * pt)
-	_yes_btn.position = Vector2(_go.position.x, _card.position.y + ch - _yes_btn.size.y)
+	_yes_btn.position = Vector2(_go.position.x, _go.position.y - 10.0 * pt - _yes_btn.size.y)
 	_no_btn.position = Vector2(_go.position.x + bw + gap, _yes_btn.position.y)
 	# The question's words over TAK / NIE.
 	_line.set_meta("ask_y", _yes_btn.position.y - 8.0 * pt)
@@ -398,80 +389,14 @@ func _layout() -> void:
 	_tag_pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if picture != "" else HORIZONTAL_ALIGNMENT_CENTER
 	_tag_en.text = ""  # one language (lang.gd)
 	_tag_en.size = Vector2.ZERO
-	_shade.queue_redraw()
+	_pictures.redraw()
 	_palm.queue_redraw()
 
 
-## Over a picture: night shade under the logo and buttons and, deeper, under the caption and bar.
-func _draw_shade() -> void:
-	var s := _shade.size
-	for band: Array in [[0.0, s.y * 0.26, 0.6, 0.0], [s.y * 0.55, s.y, 0.0, 0.85]]:
-		var top := Color(NIGHT, float(band[2]))
-		var bottom := Color(NIGHT, float(band[3]))
-		_shade.draw_polygon(PackedVector2Array([Vector2(0, float(band[0])), Vector2(s.x, float(band[0])),
-				Vector2(s.x, float(band[1])), Vector2(0, float(band[1]))]), PackedColorArray([top, top, bottom, bottom]))
-
-
-## Puts up the current tip's picture, if it has one that is not up, over the one before. Read at once
-## (`load`), not on a thread: a threaded request waits for the game's scripts to compile, so on the
-## boot scene no picture showed until they had (measured 31 Dec); one picture decodes in some tens
-## of ms, the logo's way.
+## Puts up the current tip's picture, if it has one that is not up.
 func _want_picture() -> void:
-	if _pictures == null or tips.is_empty():
-		return
-	var name := str((tips[_tip_i % tips.size()] as Dictionary).get("img", ""))
-	if name == "" or name == picture or not ResourceLoader.exists(PICTURES % name):
-		return
-	var t0 := Time.get_ticks_msec()
-	var texture := load(PICTURES % name) as Texture2D
-	if texture == null:
-		return
-	print("title: picture %s read in %d ms" % [name, Time.get_ticks_msec() - t0])
-	while _pictures.get_child_count() > 1:
-		var old := _pictures.get_child(0)
-		_pictures.remove_child(old)
-		old.queue_free()
-	var shot := TextureRect.new()
-	shot.texture = texture
-	shot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	shot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	shot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# The first is there at once; the ones after fade in over it.
-	shot.modulate.a = 1.0 if picture == "" else 0.0
-	_pictures.add_child(shot)
-	var first := picture == ""
-	picture = name
-	_picture_t = 0.0
-	_place_picture(shot)
-	if first:
-		_shade.visible = true
+	if _pictures != null and not tips.is_empty() and _pictures.put_up(str((tips[_tip_i % tips.size()] as Dictionary).get("img", ""))):
 		_layout()
-
-
-func _place_picture(shot: TextureRect) -> void:
-	var size := get_viewport().get_visible_rect().size
-	shot.size = size
-	shot.pivot_offset = size * 0.5
-	shot.scale = Vector2.ONE * (1.0 + PICTURE_ZOOM * minf(_picture_t / TIP_EVERY, 1.0))
-
-
-## The newest picture fades in and pushes in; once it covers, the one before goes.
-func _picture_frame(dt: float) -> void:
-	var count := _pictures.get_child_count() if _pictures != null else 0
-	if count == 0:
-		return
-	_picture_t += dt
-	var front := _pictures.get_child(count - 1) as TextureRect
-	front.modulate.a = minf(front.modulate.a + dt / PICTURE_FADE, 1.0)
-	_place_picture(front)
-	if front.modulate.a >= 1.0:
-		# Covered: the one before goes, and the drawn sunset under them stops being drawn.
-		if count > 1:
-			var under := _pictures.get_child(0)
-			_pictures.remove_child(under)
-			under.queue_free()
-		_backdrop.visible = false
-		_palm.visible = false
 
 
 ## Neon text (F 13 Dec "the tips should glow"): a thin dark rim keeps the words readable on the
@@ -852,7 +777,10 @@ func set_ready(cap_hit := false) -> void:
 
 
 func _process(dt: float) -> void:
-	_picture_frame(dt)
+	if _pictures != null and _pictures.frame(dt):
+		# Covered: the drawn sunset under the picture stops being drawn.
+		_backdrop.visible = false
+		_palm.visible = false
 	_t += dt
 	_tip_t += dt
 	if not ready_to_drive and not _gone and _tip_t >= TIP_EVERY:
