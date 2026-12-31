@@ -6,7 +6,8 @@ extends SceneTree
 ## Cases: the angle's curve, the sight rule at speed, the rate limits (no snap), a dab of the brake
 ## not dropping the view, the cap, classic's small pull-back at high speed (F 2026-12-27, `_pull_back`), the Obraz row's mapping, only
 ## the player's own choice turning the rising chase on (F 2026-12-22), and main.gd's wiring.
-##   godot --headless --path game --script res://tools/check_camera.gd
+##   godot --headless --path game --quit-after 6000 --script res://tools/check_camera.gd -- --nosave
+##   Add --steady-only for the street-view regressions, or --mount-only for the live physics mount.
 
 const Fakes := preload("res://tools/fakes.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
@@ -16,6 +17,7 @@ const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Hud := preload("res://scripts/hud.gd")
 const EyeView := preload("res://scripts/eye_view.gd")
+const ViewSteady := preload("res://scripts/view_steady.gd")
 const GpuQuirks := preload("res://scripts/gpu_quirks.gd")
 const Car := preload("res://scripts/car.gd")
 const Models := preload("res://scripts/models.gd")
@@ -45,6 +47,7 @@ class LookGame extends Main:
 ## The map's decks: one everywhere, its top at `top`.
 class Decks extends Fakes.FlatMap:
 	var top: float
+	var deck_from := -INF
 	var tunnel_z := -INF  ## a tunnel under everything north of it
 	var building_material := ShaderMaterial.new()
 	var leaf_material: ShaderMaterial
@@ -53,8 +56,8 @@ class Decks extends Fakes.FlatMap:
 	var marks_material: ShaderMaterial
 	func _init(at: float) -> void:
 		top = at
-	func _decks_at(_x: float, _z: float, _feet = null, _skip_rail := false) -> PackedFloat32Array:
-		return PackedFloat32Array([top])
+	func _decks_at(_x: float, z: float, _feet = null, _skip_rail := false) -> PackedFloat32Array:
+		return PackedFloat32Array([top]) if z >= deck_from else PackedFloat32Array()
 	func in_tunnel(_x: float, z: float, _y: float) -> bool:
 		return z < tunnel_z
 	func ghost_extras() -> Array:
@@ -109,6 +112,10 @@ func _drive(cam: FollowCamera, kmh: float, secs: float, top_down := false) -> fl
 
 
 func _init() -> void:
+	Engine.physics_ticks_per_second = PHYSICS_FPS
+	if "--steady-only" in OS.get_cmdline_user_args() or "--mount-only" in OS.get_cmdline_user_args():
+		_finish.call_deferred(0.0)
+		return
 	# The angle: 30° at a crawl, 50° flat out, never falling as the speed grows.
 	_expect(is_equal_approx(FollowCamera.rise_target(0.0), FollowCamera.RISE_LOW), "30 degrees at a standstill")
 	_expect(is_equal_approx(FollowCamera.rise_target(30.0), FollowCamera.RISE_LOW), "30 degrees in town traffic (30 km/h)")
@@ -447,21 +454,44 @@ func _shared_shot() -> void:
 	_expect(not FollowCamera.is_shared(false, 1.0) and FollowCamera.is_shared(true, 1.0), "the plain drive keeps the player's zoom, the bike doesn't")
 
 
-## Drive the real springs at physics rate, including a brake, a bend and one kerb.
+const PHYSICS_FPS := 60
+const KICK_TICK := 100
+const UNSTICK_TICK := 137
+const UP_TICK := 181
+const DOWN_TICK := 221
+const BOUNCE_TICK := 261
+const SLOPE_TICK := 300
+const STEADY_RATES := [[1.0 / 30.0], [1.0 / 60.0], [1.0 / 120.0], [0.005, 0.034, 0.012, 0.065, 0.008, 0.027]]
+
+
+## Use the real interpolation and sprung body, injecting repeatable single-tick
+## responses where collisions, a kerb or a throttle change would set them.
 class MountCar extends Car:
 	var ticks := 0
 
 	func _physics_process(dt: float) -> void:
 		ticks += 1
-		forward_speed = 18.0
+		forward_speed = 18.0 if ticks < KICK_TICK else -0.73
 		yaw_rate = 0.7 if ticks >= 30 and ticks < 75 else 0.0
+		if ticks >= KICK_TICK - 4 and ticks < KICK_TICK + 14:
+			yaw_rate = 0.12
 		rotate_y(yaw_rate * dt)
-		position -= basis.z * forward_speed * dt
-		position.y = 0.12 * sin(ticks * 0.1)
+		position -= basis.z * 18.0 * dt
+		position.y = 0.12 * sin(ticks * 0.1) if ticks < 76 else 0.12 * sin(7.5)
+		if ticks == KICK_TICK:
+			rotate_y(deg_to_rad(21.0))
+			kicks += 1
+		if ticks == UNSTICK_TICK:
+			rotate_y(deg_to_rad(-51.0))
+			unsticks += 1
+		if ticks >= UP_TICK and ticks < DOWN_TICK:
+			position.y += 0.14
+		if ticks in [UP_TICK, DOWN_TICK, BOUNCE_TICK]:
+			_bounce = KERB_BOUNCE
+		if ticks >= SLOPE_TICK:
+			position.y += 0.039 * (ticks - SLOPE_TICK)
 		nose_load = 0.8 if ticks >= 50 and ticks < 70 else 0.0
 		_body_spring(forward_speed, dt)
-		if ticks == 90:
-			_bounce = KERB_BOUNCE
 		_feel_kerbs(dt)
 
 
@@ -477,70 +507,114 @@ func _check_mount() -> void:
 	var sun := DirectionalLight3D.new()
 	for n: Node in [car, cam, sun]:
 		vp.add_child(n)
-	var eyes := EyeView.new()
+	# A dynamic call can measure the legacy camera's control yaw from its pose.
+	var eyes: Variant = EyeView.new()
 	var chase := EyeView.new()
 	var trail := FollowCamera.new()
 	trail.set_mode(trail.VIEW_HIGH, trail.VIEW_NORMAL)
 	var f := FollowCamera.new()
 	f.set_mode(f.VIEW_CABIN, f.VIEW_NORMAL)
-	var error := 0.0
-	var lean := 0.0
-	var pixels := 0.0
-	var body_error := 0.0
+	var mount_error := Vector3.ZERO
+	var clean_error := 0.0
+	var slope_error := 0.0
+	var height_error := 0.0
+	var control_error := 0.0
+	var clean_yaw := 0.0
 	var lag := 0.0
 	var behind := 0.0
 	var count := 0
-	var yaw_step := 0.0
-	var last_yaw := 0.0
-	var eye_body := 0.0
-	while car.ticks < 125:
+	var kick_rate := 0.0
+	var unstick_rate := 0.0
+	var kick_end := 0.0
+	var unstick_end := 0.0
+	var zoom_rate := 0.0
+	var kerb_rates := Vector3.ZERO
+	var before := Vector3.ZERO  # shown yaw, eye Y, FOV
+	while car.ticks < SLOPE_TICK + 40:
 		await process_frame
 		var dt := cam.get_process_delta_time()
 		var chassis := car.get_global_transform_interpolated()
 		var body := car.inside().get_global_transform_interpolated()
+		var raw := rad_to_deg(chassis.basis.get_euler().y)
 		eyes.release(cam, sun, true)
-		eyes.drive(f, cam, sun, car, Tiers.LOW, dt, null, null)
-		# The interpolation getter starts its own history even on a render-driven
-		# node. Only sample that history when interpolation is actually enabled.
-		var mesh := eyes._cabin._shell
-		var shell := mesh.get_global_transform_interpolated() if mesh.is_physics_interpolated_and_enabled() else mesh.global_transform
-		if car.ticks < 12:
-			continue
-		var seat := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-EyeView.CABIN_DOWN)), eyes._cabin.eye)
-		var target := shell * seat
+		var control: Variant = eyes.drive(f, cam, sun, car, Tiers.LOW, dt, null, null)
 		var picture := cam.global_transform
-		error = maxf(error, target.origin.distance_to(picture.origin))
-		lean = maxf(lean, rad_to_deg(target.basis.y.angle_to(picture.basis.y)))
-		body_error = maxf(body_error, body.origin.distance_to(shell.origin))
-		lean = maxf(lean, rad_to_deg(target.basis.z.angle_to(picture.basis.z)))
-		# A point fixed to the shell half a metre straight ahead must stay centred,
-		# even at low internal resolution and while the field of view changes.
+		var shown := rad_to_deg(picture.basis.get_euler().y)
+		var now := Vector3(shown, picture.origin.y, cam.fov)
+		if car.ticks < 12 or dt <= 0.0:
+			before = now
+			continue
+		var mesh: MeshInstance3D = eyes._cabin._shell
+		var eye: Vector3 = eyes._cabin.eye
+		var shell := mesh.get_global_transform_interpolated() if mesh.is_physics_interpolated_and_enabled() else mesh.global_transform
+		var target := shell * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-EyeView.CABIN_DOWN)), eye)
+		mount_error.x = maxf(mount_error.x, target.origin.distance_to(picture.origin))
+		mount_error.y = maxf(mount_error.y, rad_to_deg(target.basis.y.angle_to(picture.basis.y)))
+		mount_error.y = maxf(mount_error.y, rad_to_deg(target.basis.z.angle_to(picture.basis.z)))
 		var marker := target * Vector3(0, 0, -0.5)
-		pixels = maxf(pixels, cam.unproject_position(marker).distance_to(Vector2(vp.size) * 0.5))
+		mount_error.z = maxf(mount_error.z, cam.unproject_position(marker).distance_to(Vector2(vp.size) * 0.5))
+		var turn_error := absf(wrapf(shown - raw, -180.0, 180.0))
+		var body_yaw := rad_to_deg(shell.basis.get_euler().y)
+		if car.ticks < KICK_TICK:
+			clean_error = maxf(clean_error, body.origin.distance_to(shell.origin))
+			clean_yaw = maxf(clean_yaw, absf(wrapf(body_yaw - rad_to_deg(body.basis.get_euler().y), -180.0, 180.0)))
+		control_error = maxf(control_error, absf(wrapf(float(control if control != null else shown) - raw, -180.0, 180.0)))
+		height_error = maxf(height_error, absf(shell.origin.y - chassis.origin.y))
+		var yaw_rate := absf(wrapf(now.x - before.x, -180.0, 180.0)) / dt
+		if car.ticks >= KICK_TICK and car.ticks < UNSTICK_TICK:
+			kick_rate = maxf(kick_rate, yaw_rate)
+			if car.ticks >= KICK_TICK + 24:
+				kick_end = maxf(kick_end, turn_error)
+		elif car.ticks >= UNSTICK_TICK and car.ticks < UP_TICK:
+			unstick_rate = maxf(unstick_rate, yaw_rate)
+			if car.ticks >= UNSTICK_TICK + 31:
+				unstick_end = maxf(unstick_end, turn_error)
+		var rise := absf(now.y - before.y) / dt
+		if car.ticks >= UP_TICK and car.ticks < DOWN_TICK:
+			kerb_rates.x = maxf(kerb_rates.x, rise)
+		elif car.ticks >= DOWN_TICK and car.ticks < BOUNCE_TICK:
+			kerb_rates.y = maxf(kerb_rates.y, rise)
+		elif car.ticks >= BOUNCE_TICK and car.ticks < SLOPE_TICK:
+			kerb_rates.z = maxf(kerb_rates.z, rise)
+		if car.ticks >= SLOPE_TICK + 24:
+			slope_error = maxf(slope_error, absf(shell.origin.y - body.origin.y))
+		zoom_rate = maxf(zoom_rate, absf(now.z - before.z) / dt)
+		before = now
 		lag = maxf(lag, car.global_position.distance_to(chassis.origin))
-		eye_body = maxf(eye_body, picture.origin.distance_to(body * eyes._cabin.eye))
 		eyes.release(cam, sun, true)
 		chase.drive(trail, cam, sun, car, Tiers.LOW, dt, null, null)
 		var high := cam.global_transform
 		var away := Vector3(high.basis.z.x, 0, high.basis.z.z).normalized()
 		var offset := high.origin - chassis.origin - away * EyeView.HIGH_BACK
 		behind = maxf(behind, Vector2(offset.x, offset.z).length())
-		yaw_step = maxf(yaw_step, absf(trail.street_yaw - last_yaw))
-		last_yaw = trail.street_yaw
 		chase.release(cam, sun)
 		count += 1
-	print("mount %d frames: eye-shell %.4f mm %.4f deg %.4f px, shell-body %.4f mm, eye-body %.4f mm, raw-car %.4f mm, Behind XZ %.4f mm yaw step %.4f deg" % [
-			count, error * 1000, lean, pixels, body_error * 1000, eye_body * 1000, lag * 1000, behind * 1000, yaw_step])
+	print("mount %d frames: eye-shell %.4f mm %.4f deg %.4f px, clean %.4f mm %.4f deg, Behind XZ %.4f mm" % [
+			count, mount_error.x * 1000, mount_error.y, mount_error.z, clean_error * 1000, clean_yaw, behind * 1000])
+	print("Inside: kick %.2f deg/s, unstick %.2f deg/s, control error %.4f deg, kerb up/down/bounce %.3f/%.3f/%.3f m/s, slope %.3f mm, zoom %.2f deg/s" % [
+			kick_rate, unstick_rate, control_error, kerb_rates.x, kerb_rates.y, kerb_rates.z, slope_error * 1000, zoom_rate])
 	_expect(count > 0 and lag > 0.001, "mount: test needs physics interpolation and a moving car")
-	_expect(body_error < 0.0005 and eye_body < 0.0005, "mount: cabin and eyes must follow the sprung body")
-	_expect(error < 0.0005 and lean < 0.01 and pixels < 0.5, "mount: camera moved relative to cabin")
+	_expect(clean_error < 0.0005 and clean_yaw < 0.01, "mount: clean cabin follows the sprung body")
+	_expect(mount_error.x < 0.0005 and mount_error.y < 0.01 and mount_error.z < 0.5, "mount: camera moved relative to cabin")
 	_expect(behind < 0.0005, "mount: chase fell behind interpolated car")
+	_expect(kick_rate < 120.0 and kick_end < 0.5, "Inside kick: ease within 120 deg/s and settle within 0.4 s")
+	_expect(unstick_rate < 160.0 and unstick_end < 0.5, "Inside unstick: ease the larger turn within 0.5 s")
+	_expect(control_error < 0.001, "Inside control yaw is the interpolated chassis heading every frame")
+	_expect(kerb_rates.x < 1.6 and kerb_rates.y < 1.6 and kerb_rates.z < 1.6, "Inside kerb: up, down and bounce stay within 1.6 m/s")
+	_expect(slope_error < 0.02 and height_error < 0.16, "Inside height: bounded offset and no steady grade lag")
+	_expect(zoom_rate <= 18.01, "Inside zoom: 18 deg/s or less")
 	vp.free()
 
 
 func _finish(size: float) -> void:
 	await _check_mount()
 	if "--mount-only" in OS.get_cmdline_user_args():
+		quit(0 if _problems == 0 else 1)
+		return
+	await _check_steady()
+	if "--steady-only" in OS.get_cmdline_user_args():
+		if _problems == 0:
+			print("check_camera: OK (steady street views)")
 		quit(0 if _problems == 0 else 1)
 		return
 	_shared_shot()
@@ -550,6 +624,358 @@ func _finish(size: float) -> void:
 	if _problems == 0:
 		print("check_camera: OK (30-50 degrees, %.0f m wide at 100 km/h, sight rule, rates, Obraz row, saves, street views)" % size)
 	quit(0 if _problems == 0 else 1)
+
+
+## Step the same sprung car with exact uneven render deltas. The mount test
+## uses Godot's own interpolation, while this supplies the same tick fractions
+## directly so a desktop timer or scheduler cannot change the uneven case.
+func _uneven_seat(world: Node3D) -> void:
+	var car := MountCar.new()
+	car.collision_mask = 0
+	world.add_child(car)
+	car.set_physics_process(false)
+	var period := 1.0 / PHYSICS_FPS
+	var filter := ViewSteady.new()
+	var previous := car.global_transform
+	var body := car.inside().global_transform
+	var previous_body := body
+	var t := 0.0
+	var frame := 0
+	var steps: Array = STEADY_RATES[-1]
+	var peaks := Vector3.ZERO
+	filter.sample(0, previous, 0, 0, 0.0, 0.0, period)
+	var last := Vector3(0.0, body.origin.y, filter.zoom(60.0, 0.0))
+	while car.ticks < SLOPE_TICK + 40:
+		var dt: float = steps[frame % steps.size()]
+		frame += 1
+		t += dt
+		var tick := floori(t / period)
+		while car.ticks < tick:
+			previous = car.global_transform
+			previous_body = body
+			car._physics_process(period)
+			body = car.inside().global_transform
+			filter.sample(car.ticks, car.global_transform, car.kicks, car.unsticks, car._bounce, car.yaw_rate * period, period)
+		var fraction := t / period - tick
+		var chassis := previous.interpolate_with(car.global_transform, fraction)
+		var sprung := previous_body.interpolate_with(body, fraction)
+		var shown := filter.pose(sprung, chassis, sprung.origin.y - chassis.origin.y, fraction, period)
+		var fov := filter.zoom(60.0 if tick < KICK_TICK else 56.0, dt)
+		var sample := Vector3(rad_to_deg(shown.basis.get_euler().y), shown.origin.y, fov)
+		if tick >= KICK_TICK and tick < UNSTICK_TICK:
+			peaks.x = maxf(peaks.x, absf(sample.x - last.x) / dt)
+		if tick >= UP_TICK and tick < SLOPE_TICK:
+			peaks.y = maxf(peaks.y, absf(sample.y - last.y) / dt)
+		peaks.z = maxf(peaks.z, absf(sample.z - last.z) / dt)
+		last = sample
+	print("Inside exact uneven steps: kick %.2f deg/s, kerb %.3f m/s, zoom %.2f deg/s" % [peaks.x, peaks.y, peaks.z])
+	_expect(peaks.x < 120.0 and peaks.y < 1.6 and peaks.z <= 18.01, "Inside exact uneven kick, kerb and zoom rates")
+	car.free()
+
+
+## Count ray queries through the existing wall owner. A clear forward drive
+## needs only the current pose, even when the car has nonzero speed.
+class WallEyes extends EyeView:
+	var queries := 0
+
+	func _room(cam: Camera3D, car: Node3D, from: Vector3, reach: Vector3, back: float) -> float:
+		queries += 1
+		return super._room(cam, car, from, reach, back)
+
+
+func _wall(parent: Node3D, x: float, z: float, height: float) -> void:
+	var wall := StaticBody3D.new()
+	wall.position = Vector3(x, height * 0.5, z + 0.25)
+	wall.set_meta("solid", "building")
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(12.0, height, 0.5)
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	wall.add_child(collision)
+	parent.add_child(wall)
+
+
+func _check_steady() -> void:
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	root.add_child(vp)
+	var world := Node3D.new()
+	vp.add_child(world)
+	var car := Car.new()
+	car.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var cam := Camera3D.new()
+	var sun := DirectionalLight3D.new()
+	for node: Node3D in [car, cam, sun]:
+		world.add_child(node)
+	car.set_physics_process(false)
+	var town := _decks(world, INF)
+	_wall(world, 0.0, 15.4, 8.0)
+	_wall(world, 0.0, 12.3, 5.1)
+	_wall(world, 30.0, 18.0, 8.0)
+	_wall(world, 90.0, 18.0, 8.0)
+	await physics_frame
+	await process_frame
+	for steps: Array in STEADY_RATES:
+		_steady_behind(car, cam, sun, town, steps)
+	_uneven_seat(world)
+	_steady_flights(car, cam, sun, town)
+	_steady_cuts(car, cam, sun, town)
+	vp.free()
+
+
+## Run the same geometry at each picture cadence. The car is posed directly
+## so the ray and deck measurements see exactly the supplied elapsed time.
+func _steady_behind(car: Car, cam: Camera3D, sun: DirectionalLight3D, town: Decks, steps: Array) -> void:
+	var eyes := WallEyes.new()
+	var high := FollowCamera.VIEW_HIGH
+	var label := "%d Hz" % roundi(1.0 / float(steps[0])) if steps.size() == 1 else "uneven"
+	var index := 0
+	var contraction := 0.0
+	var early := 0.0
+	var penetration := 0.0
+	for lane: float in [0.0, 30.0]:
+		eyes.release(cam, sun)
+		eyes = WallEyes.new()
+		var t := 0.0
+		car.relocate(Transform3D(Basis.IDENTITY, Vector3(lane, 0.0, 0.0)))
+		car.vel = Vector3.BACK * 5.0
+		car.forward_speed = -5.0
+		eyes.place(cam, sun, car, high, 0.0, Tiers.LOW, 0.0, town)
+		var last := cam.global_position - car.position
+		while t < (2.0 if lane == 0.0 else 3.36):
+			var dt: float = steps[index % steps.size()]
+			index += 1
+			t += dt
+			car.position += car.vel * dt
+			eyes.release(cam, sun, true)
+			eyes.place(cam, sun, car, high, 0.0, Tiers.LOW, dt, town)
+			var offset := cam.global_position - car.position
+			if lane == 0.0:
+				contraction = maxf(contraction, last.distance_to(offset) / dt)
+			else:
+				var room := minf(EyeView.HIGH_BACK, 18.0 - car.position.z - EyeView.WALL_GAP)
+				early = maxf(early, room - offset.z)
+			last = offset
+	eyes.release(cam, sun, true)
+	car.position = Vector3(90.0, 0.0, 16.8)  # obstruction enters inside the lookahead in one frame
+	eyes.place(cam, sun, car, high, 0.0, Tiers.LOW, float(steps[0]), town)
+	penetration = maxf(0.0, cam.global_position.z - 18.0)
+	eyes.release(cam, sun, true)
+	car.relocate(Transform3D(Basis.IDENTITY, Vector3(60, 0, -5)))
+	car.vel = Vector3.FORWARD * 7.0
+	car.forward_speed = 7.0
+	eyes.place(cam, sun, car, high, 0.0, Tiers.LOW, 0.0, town)
+	eyes.queries = 0
+	eyes.place(cam, sun, car, high, 0.0, Tiers.LOW, float(steps[0]), town)
+	_expect(eyes.queries == 1, "%s straight forward casts only the current wall ray" % label)
+	eyes.queries = 0
+	eyes.place(cam, sun, car, high, 1.0, Tiers.LOW, float(steps[0]), town)
+	_expect(eyes.queries == 4, "%s turning checks the three future wall poses" % label)
+	car.relocate(Transform3D(Basis.IDENTITY, Vector3(60, 0, -5)))
+	eyes.place(cam, sun, car, high, 0.0, Tiers.LOW, 0.0, town)
+
+	town.top = 6.3
+	town.deck_from = 14.0
+	car.vel = Vector3.BACK * 7.0
+	car.forward_speed = -7.0
+	var first := Vector2.ZERO
+	var above := 0.0
+	var last_y := cam.global_position.y
+	for leg in 2:
+		var t := 0.0
+		while t < 3.3:
+			var dt: float = steps[index % steps.size()]
+			index += 1
+			t += dt
+			car.position += car.vel * dt
+			eyes.release(cam, sun, true)
+			eyes.place(cam, sun, car, high, 0.0, Tiers.LOW, dt, town)
+			var y := cam.global_position.y
+			if first[leg] == 0.0 and absf(y - last_y) > 0.00001:
+				first[leg] = absf(y - last_y)
+			if cam.global_position.z >= town.deck_from:
+				above = maxf(above, y - (town.top - EyeView.DECK_SLAB))
+			last_y = y
+		car.vel = -car.vel
+		car.forward_speed = -car.forward_speed
+	town.deck_from = -INF  # the slab is already directly over the lens
+	eyes.release(cam, sun, true)
+	eyes.place(cam, sun, car, high, 0.0, Tiers.LOW, float(steps[0]), town)
+	above = maxf(above, cam.global_position.y - (town.top - EyeView.DECK_SLAB))
+	eyes.release(cam, sun, true)
+	town.top = INF
+	car.relocate(Transform3D(Basis.IDENTITY, Vector3(60.0, 1.7, -5.0)))
+	eyes.place(cam, sun, car, high, 0.0, Tiers.LOW, float(steps[0]), town)
+	var reset := cam.global_position.distance_to(car.position + Vector3(0, EyeView.HIGH_UP, EyeView.HIGH_BACK))
+	print("Behind %s: wall %.2f m/s, plain early %.3f m, sudden penetration %.3f mm, deck first %.1f/%.1f mm, above %.1f mm, relocate %.1f mm" % [
+			label, contraction, early, penetration * 1000, first.x * 1000, first.y * 1000, above * 1000, reset * 1000])
+	_expect(contraction < 12.0 and early < 1.0 and penetration < 0.001, "%s reversing wall speed and clearance" % label)
+	var first_limit := 0.05 if steps.size() == 1 else 0.08
+	_expect(first.x > 0.0 and first.x < first_limit and first.y > 0.0 and first.y < first_limit, "%s deck eases in both directions" % label)
+	_expect(above <= 0.001, "%s lens stays under the slab" % label)
+	_expect(reset < 0.001, "%s relocation seeds the chase on its first frame" % label)
+	eyes.release(cam, sun)
+
+
+## The rear glass straight behind the driver's eye, in the body's own space; none on an open car.
+func _rear_pane(mesh: Mesh, eye: Vector3) -> Plane:
+	var faces := mesh.get_faces()
+	var best := INF
+	var pane := Plane()
+	for i in range(0, faces.size(), 3):
+		var hit: Variant = Geometry3D.segment_intersects_triangle(eye, eye + Vector3.BACK * 4.0, faces[i], faces[i + 1], faces[i + 2])
+		if hit != null and (hit as Vector3).z < best:
+			best = (hit as Vector3).z
+			pane = Plane(faces[i], faces[i + 1], faces[i + 2])
+	return pane if pane.normal.z >= 0.0 else -pane
+
+
+## An interpolated basis between two ticks of a kick is no clean rotation; the flight still has to look at the road.
+func _entry_tilted(cam: Camera3D) -> void:
+	var f := FollowCamera.new()
+	f.travel = (f.BEHIND + f.INSIDE) * 0.5
+	var turn := Basis(Vector3.UP, 0.4)
+	var bent := Transform3D(Basis(turn.x * 0.98, turn.y, (turn.z + turn.x * 0.03) * 0.97), Vector3.ZERO)
+	f.enter(cam, Transform3D(turn, Vector3(0.0, 6.5, 11.5)), bent, bent, Vector3(-0.3, 1.1, 0.3), Vector3(1.4, 2.1, 1.4), 60.0, 2.5)
+	_expect(cam.global_basis.is_conformal() and cam.global_basis.z.angle_to(turn.z) < 0.1, "the flight keeps its aim on a car thrown by a hit")
+
+
+## Whether an upper or lower edge of the lens's near plane is on the seats' side of the glass.
+func _through(cam: Camera3D, body: Node3D, pane: Plane) -> bool:
+	var local := body.global_transform.affine_inverse() * cam.global_transform
+	var tall := tan(deg_to_rad(cam.fov * 0.5)) * cam.near
+	for edge: float in [-tall, tall]:
+		if pane.distance_to(local * Vector3(0.0, edge, -cam.near)) < 0.0:
+			return true
+	return false
+
+
+## Check actual visibility and the path in the moving body's local frame,
+## including short reversals outside and inside the glass.
+func _steady_flights(car: Car, cam: Camera3D, sun: DirectionalLight3D, town: Decks) -> void:
+	# A turn drawn on past the car's heading found walls the lens never meets, and the picture dipped after each crash.
+	_expect(is_equal_approx(EyeView._turn_ahead(60.0, 10.0, 0.0, 0.6), 10.0) and is_equal_approx(EyeView._turn_ahead(-60.0, -50.0, 0.0, 0.6), -36.0)
+			and is_equal_approx(EyeView._turn_ahead(40.0, 1.0, 40.0, 0.5), 20.0), "the chase looks ahead to the car's heading and no farther")
+	var total := 0
+	var outside := 0
+	var hollow := 0
+	var floating := 0
+	var reverse_error := 0.0
+	var repeats := 0
+	var elapsed := 0.0
+	for rich: bool in [false, true]:
+		var old_rich := Models.rich_road
+		Models.rich_road = rich
+		for model: String in Models.PLAYER_BODIES:
+			car.set_model(model)
+			for fps: int in [30, 60, 120]:
+				var eyes := EyeView.new()
+				var f := FollowCamera.new()
+				f.set_mode(f.VIEW_HIGH)
+				car.relocate(Transform3D(Basis.from_euler(Vector3(0.0, 0.35, 0.0)), Vector3(60, 0, 0)))
+				var dt := 1.0 / fps
+				eyes.drive(f, cam, sun, car, Tiers.LOW, dt, town, null)
+				var pane := Plane()
+				for leg: Array in [[f.VIEW_CABIN, INF], [f.VIEW_HIGH, INF], [f.VIEW_CABIN, 0.20],
+						[f.VIEW_CABIN, (f.INSIDE - f.BEHIND) * 0.85], [f.VIEW_CABIN, INF], [f.VIEW_HIGH, 0.10], [f.VIEW_HIGH, INF]]:
+					var dest: int = leg[0]
+					var reverse_at: float = leg[1]
+					f.request(dest, false, model)
+					f.set_mode(dest)
+					var frames := 0
+					var reversed := false
+					var at_glass := false
+					var in_window := false
+					var poses: Dictionary[int, Vector3] = {}
+					while f.switching and frames < fps:
+						car.position.x += 2.0 * dt
+						eyes.release(cam, sun, true)
+						eyes.drive(f, cam, sun, car, Tiers.LOW, dt, town, null)
+						eyes.finish_frame(null)
+						if pane.normal == Vector3.ZERO and eyes._cabin != null:
+							pane = _rear_pane(car._body_mesh.mesh, eyes._cabin.eye)
+						var point := car.inside().global_transform.affine_inverse() * cam.global_position
+						var inside := eyes._cabin != null and eyes._cabin.visible
+						if f.switching and f.travel > f.BEHIND:
+							# At handoff the camera is already below the roof and
+							# inside the car's rear end in the body's own coordinates.
+							var seat := eyes._cabin.eye
+							var shape: Dictionary = Models.SCULPT.get(Models.PLAYER_BODIES[model], {})
+							var tail: float = float(shape.lower[-1][0]) if not shape.is_empty() else 2.0
+							if inside and (point.y > seat.y + 0.03 or point.z > tail):
+								outside += 1
+							at_glass = at_glass or (not inside and absf(point.y - seat.y) < 0.03)
+							in_window = in_window or inside
+							if inside and point.z > seat.z + FollowCamera.ENTRY_SEAT + 0.01:
+								floating += 1
+							var key := roundi(f.travel * fps * 100.0)
+							if poses.has(key):
+								repeats += 1
+								reverse_error = maxf(reverse_error, poses[key].distance_to(point))
+							else:
+								poses[key] = point
+						var exterior := car._body_mesh.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+						_expect(inside != exterior, "%s exterior and cabin hand off together" % model)
+						if exterior and f.switching and f.travel > f.BEHIND and pane.normal != Vector3.ZERO and _through(cam, car.inside(), pane):
+							hollow += 1
+						total += 1
+						frames += 1
+						if not reversed and f.switching and frames * dt >= reverse_at:
+							var reverse_to := f.VIEW_HIGH if dest == f.VIEW_CABIN else f.VIEW_CABIN
+							f.request(reverse_to, false, model)
+							f.set_mode(reverse_to)
+							reversed = true
+					_expect(not f.switching and frames < fps and (reverse_at == INF or reversed),
+							"%s %d Hz flight reaches its endpoint, including a retarget" % [model, fps])
+					if not reversed:
+						elapsed = maxf(elapsed, frames * dt)
+						_expect(at_glass and in_window, "%s %d Hz flight descends before swapping at the glass" % [model, fps])
+					_expect(eyes._cabin.visible == (f.mode == f.VIEW_CABIN), "%s flight lands at the chosen view" % model)
+				eyes.release(cam, sun)
+		Models.rich_road = old_rich
+	print("flight: %d frames, %d cabin outside frames, reversal error %.3f mm, full leg %.3f s" % [total, outside, reverse_error * 1000.0, elapsed])
+	_expect(floating == 0, "the cabin is never seen from the rear seats, where its floor is missing (%d frames)" % floating)
+	_entry_tilted(cam)
+	_expect(hollow == 0, "the car is never drawn once the picture's edge is through its rear glass (%d frames)" % hollow)
+	_expect(outside == 0 and repeats > 0 and reverse_error < 0.001 and elapsed <= 0.45 + 1.0 / 30.0,
+			"flights stay below the roof and reverse on the same path")
+
+
+## A cut seeds the complete picture, including zoom and the deck, even when
+## the new height is too small to look like a teleport to the old filter.
+func _steady_cuts(car: Car, cam: Camera3D, sun: DirectionalLight3D, town: Decks) -> void:
+	var eyes := EyeView.new()
+	var f := FollowCamera.new()
+	f.set_mode(f.VIEW_CABIN)
+	car.relocate(Transform3D(Basis.IDENTITY, Vector3(60, 0, 0)))
+	eyes.drive(f, cam, sun, car, Tiers.LOW, 0.016, town, null)
+	car.forward_speed = car.max_speed * car.top_mult
+	eyes.release(cam, sun, true)
+	eyes.drive(f, cam, sun, car, Tiers.LOW, 0.016, town, null)
+	_expect(cam.fov < EyeView.CABIN_FOV.y - 1.0, "cut fixture has an unfinished zoom")
+	eyes.release(cam, sun, true)
+	car.relocate(Transform3D(Basis(Vector3.UP, PI / 3.0), Vector3(60, 1.7, 0)))
+	eyes.drive(f, cam, sun, car, Tiers.LOW, 0.016, town, null)
+	var target := car.inside().global_transform * eyes._cabin.eye
+	_expect(cam.global_position.distance_to(target) < 0.0005 and is_equal_approx(cam.fov, EyeView.CABIN_FOV.x),
+			"Inside relocate immediately reseeds the eye and zoom")
+	eyes.release(cam, sun, true)
+	car.forward_speed = car.max_speed * car.top_mult
+	f.cut = true
+	eyes.drive(f, cam, sun, car, Tiers.LOW, 0.016, town, null)
+	_expect(is_equal_approx(cam.fov, EyeView.CABIN_FOV.y), "Inside cut starts at the target zoom")
+	eyes.release(cam, sun)
+	OS.delay_msec(220)
+	car.forward_speed = 0.0
+	eyes.drive(f, cam, sun, car, Tiers.LOW, 0.016, town, null)
+	_expect(is_equal_approx(cam.fov, EyeView.CABIN_FOV.x), "Inside returns from a long lens loan at the target zoom")
+	eyes.release(cam, sun)
+	f.set_mode(f.VIEW_HIGH)
+	town.top = 7.2
+	eyes.drive(f, cam, sun, car, Tiers.LOW, 0.016, town, null)
+	_expect(absf(cam.global_position.y - car.position.y - EyeView.UP) < 0.001, "Behind starts at the low lens height under a deck")
+	eyes.release(cam, sun)
+	town.top = INF
 
 
 ## Exercise the live camera owner with the same saved preference through temporary pictures.
@@ -1096,6 +1522,7 @@ func _street_views() -> void:
 	await _street_shaders(eyes, cam, sun, car)
 	_cabin_weather(eyes, cam, sun, car)
 	_clean_hole()
+	_clear_row()
 	await _no_stop(cam, sun, car)
 	world.free()
 
@@ -1251,6 +1678,18 @@ func _street_shaders(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car:
 	hidden.free()
 
 
+## Behind the car a tree in the way goes whole, crown and trunk by the same rule (lens_clear.gdshaderinc). Each part
+## once asked for its own width and faded in dots: a trunk stood as a dot screen under a whole crown, and beside a
+## standing car it stayed so.
+func _clear_row() -> void:
+	for file: String in ["res://shaders/foliage.gdshader", "res://shaders/blocks/foliage.gdshader"]:
+		var code := FileAccess.get_file_as_string(file)
+		_expect(code.count("lens_keep(") == 1 and code.contains("lens_clear.gdshaderinc"), "%s clears the lens's trees by the shared rule" % file)
+		var drawn := code.substr(code.find("void fragment()"))
+		_expect(drawn.count("lens_fade") == 1 and drawn.contains("lens_fade < 0.5 &&"), "%s draws no dots behind the car" % file)
+		_expect(code.count("PROJECTION_MATRIX[3][3] < 0.5") == 1, "%s keeps the shadow of a tree that is cleared" % file)
+
+
 ## The middle of the see-through hole is clean (F, 2026-12-27): no shader the ghost cuts keeps a share of its pixels
 ## there. A kept share (it was 0.19, 3 pixels of each 4 x 4) read as stripes and dots over the street, and one
 ## shader keeping its own would hang specks of a sign or a deck in the hole of its house.
@@ -1386,6 +1825,7 @@ func _wiring() -> void:
 	_expect(main.contains("fcam.speed_zoom(view, speed,"), "main.gd's speed zoom is fcam.speed_zoom")
 	_expect(main.contains("fcam.widest(base_size, top_down)"), "main.gd _camera_far knows the rising chase's widest view")
 	_expect(main.contains("fcam.fly_step(dt)"), "main.gd flies the rising chase's own angle")
+	_expect(main.contains("_view_yaw = eyes.drive("), "street steering reads the yaw returned by EyeView")
 	_expect(main.contains("top_down = fcam.set_mode(FollowCamera.VIEW_NORMAL)"), "the phone bench measures the classic view")
 	_expect(main.contains("func _update_camera(dt: float) -> void:\n\teyes.release(cam, sun, true)"),
 			"main.gd releases the street lens before any other camera places its picture")
