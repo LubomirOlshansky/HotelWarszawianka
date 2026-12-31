@@ -1402,7 +1402,8 @@ func _gf_display(row: GroundRow, l: float, r: float, y: float, h: float, unit: D
 	var transom: bool = unit.get("transom", s % 2 == 0) or unit.has("band") or unit.has("neon")
 	var rail := h - 0.49 if transom else h
 	if trade.is_empty() and unit.has("poster"):
-		_kquad(l, r, y, h, v, Color(unit.poster))
+		_kquad(l - 0.04, r + 0.04, y - 0.04, h + 0.04, v - 0.03, Color(unit.poster))
+		_gf_poster(l + 0.09, r - 0.09, y + 0.05, h - 0.09, v - 0.03, Color(unit.poster), s)
 	elif trade.is_empty() and unit.get("dark", false):
 		_kquad(l, r, y, h, v, Color("#1c191e"), GF_DARK)
 	elif trade.is_empty():
@@ -1417,7 +1418,8 @@ func _gf_display(row: GroundRow, l: float, r: float, y: float, h: float, unit: D
 		_gf_goods(l, r, y, rail, back, v, trade, s)
 		if unit.has("poster"):
 			# Paper inside the sash leaves a glimpse of merchandise along the bottom.
-			_kquad(l + 0.08, r - 0.08, y + 0.25, h - 0.08, v, Color(unit.poster))
+			_kquad(l + 0.08, r - 0.08, y + 0.25, h - 0.08, v - 0.03, Color(unit.poster))
+			_gf_poster(l + 0.09, r - 0.09, y + 0.27, h - 0.09, v - 0.03, Color(unit.poster), s)
 		elif transom and not unit.has("band") and not unit.has("neon"):
 			_kquad(l, r, rail, h, v, GF_GLASS.lightened(0.3), mode)
 	for x: float in [l, r - 0.075]:
@@ -1518,7 +1520,7 @@ func _gf_colour(words: String, fallback: Color) -> Color:
 	return fallback
 
 
-## Spans locate the centre. The word determines the board length, even over several shops.
+## The word fills its surveyed span, even over several shops.
 func _gf_boards(row: GroundRow, l: float, r: float, spec: Dictionary, records: Array[Dictionary], highest: float) -> void:
 	for signboard: Dictionary in spec.get("signs", []):
 		var words := str(signboard.get("style", "")).to_lower()
@@ -1547,7 +1549,9 @@ func _gf_boards(row: GroundRow, l: float, r: float, spec: Dictionary, records: A
 			if "letters" in words:
 				ink = _gf_colour(words.get_slice(",", 1), ink)
 		var wall: Color = row.second if u >= row.split else row.stone
-		var half := minf(minf(u - l, r - u) - 0.08, 0.24 + 0.19 * word.length())
+		# The surveyed span is the sign's width, but never too narrow to read from the road. A point only says where the middle is.
+		var span: float = (signboard.over[1] - signboard.over[0]) * 0.5
+		var half := minf(minf(u - l, r - u) - 0.08, maxf(span, 0.13 * word.length()) if span > 0.5 else 0.24 + 0.19 * word.length())
 		# Leave the next board its own half of the space between them.
 		for other: Dictionary in spec.get("signs", []):
 			if other.has("over"):
@@ -1669,7 +1673,7 @@ func _gf_bay(row: GroundRow, l: float, r: float, g: float, unit: Dictionary, hea
 	_gf_inscriptions(row, l, r, spring, h, unit)
 	if unit.has("garland"):
 		# On a gate the leaves start over the corner guards, which stand as far out as the petals.
-		_gf_garland(row, l, r, sill + (0.66 if gate else 0.0), h, Color(unit.garland), rise)
+		_gf_balloons(row, l, r, sill + (0.66 if gate else 0.0), spring, rise, Color(unit.garland))
 	if unit.get("bulbs", false):
 		_gf_bulbs(row, l, r, sill, spring, rise)
 	if unit.has("roundel"):
@@ -1703,7 +1707,7 @@ func _gf_measured(row: GroundRow, l: float, r: float, levels: Array[float], spec
 	var highest: float = levels.max() if not levels.is_empty() else _g
 	row.sign_top = row.top - 0.21
 	row.head = minf(row.top - 0.36, maxf(row.top - 0.94, highest + 2.56))
-	row.sign_h = clampf(row.sign_top - row.head - 0.02, 0.52, 0.7)
+	row.sign_h = clampf(row.sign_top - row.head - 0.02, 0.52, 0.69)
 	# Short of both ends, or the lip flickers against a neighbour that stands further out.
 	_gf_lip(l + 0.006, r - 0.006, row.face, row.face + 0.19, row.top - 0.135, row.top, row.stone.lightened(0.32))
 	# Carry the top bed across the lintels. The courses below break at each opening.
@@ -1741,8 +1745,6 @@ func _gf_measured(row: GroundRow, l: float, r: float, levels: Array[float], spec
 		last = b
 		last_g = g
 	_gf_ashlar(row, last, r, last_g, spec)
-	if r - last > 0.43 and posmod(seed, 3) == 0 and number.is_empty():
-		_gf_lip(r - 0.21, r - 0.08, row.face, row.face + 0.15, row.foot, row.top - 0.135, GF_IRON, false)
 	if not number.is_empty():
 		_gf_number(row, (last + r) * 0.5, last_g + 2.12, number, maxf(r - last - 0.05, 0.35))
 	_gf_boards(row, l, r, spec, records, highest)
@@ -1809,6 +1811,51 @@ func _gf_garland(row: GroundRow, l: float, r: float, y: float, h: float, col: Co
 			x = lerpf(l - 0.08, r + 0.08, (1.0 - cos(PI * t)) * 0.5)
 			top = spring + (rise + 0.08) * sin(PI * t)
 		_kquad(x - 0.11, x + 0.11, top - 0.11, top + 0.11, v + 0.11, col.lightened(0.31 * (i % 2)))
+
+
+## A balloon arch in two shades, or thick greenery where the colour is a green. Neighbours overlap on two depths, so no wall shows between them.
+func _gf_balloons(row: GroundRow, l: float, r: float, y: float, spring: float, rise: float, col: Color) -> void:
+	var path := PackedVector2Array([Vector2(l - 0.12, y + 0.2), Vector2(l - 0.12, spring + 0.12)])
+	for i in range(1, 6):
+		path.append(Vector2(lerpf(l - 0.12, r + 0.12, i / 6.0), spring + 0.12 + rise * sin(PI * i / 6.0)))
+	path.append_array(PackedVector2Array([Vector2(r + 0.12, spring + 0.12), Vector2(r + 0.12, y + 0.2)]))
+	var leaves := col.g > col.r and col.g > col.b
+	var along := 0.0
+	var i := 0
+	for leg in path.size() - 1:
+		var length := path[leg].distance_to(path[leg + 1])
+		while along <= length:
+			var p := path[leg].lerp(path[leg + 1], along / length)
+			var size := 0.25 if i % 3 == 0 else 0.2
+			var v := row.face + (0.1 if i % 2 else 0.15)
+			var shade := col.lightened(0.12 if i % 2 else 0.5)
+			if leaves:
+				shade = col.darkened(0.42 if i % 2 else 0.15)
+			# Six sides in two pieces: round enough from the road.
+			for side: float in [-1.0, 1.0]:
+				_quad(_gf_point(p.x - size, p.y, v), _gf_point(p.x + size, p.y, v),
+						_gf_point(p.x + size * 0.5, p.y + side * size * 0.87, v),
+						_gf_point(p.x - size * 0.5, p.y + side * size * 0.87, v), Vector3(_b.x, 0.0, _b.y), shade)
+			along += 0.31
+			i += 1
+		along -= length
+
+
+## Flat shapes that read as a printed poster: a picture, a sun or a plate on it, and two lines of text.
+func _gf_poster(l: float, r: float, y: float, h: float, v: float, paper: Color, s: int) -> void:
+	var inks := [Color("#c8452f"), Color("#1f5f74"), Color("#d99a2b"), Color("#3f6b45"), Color("#7b3f63")]
+	var ink: Color = inks[posmod(s, 5)]
+	if absf(ink.get_luminance() - paper.get_luminance()) < 0.12:
+		ink = GF_CREAM if paper.get_luminance() < 0.4 else GF_IRON
+	var w := r - l
+	var tall := h - y
+	var u := (l + r) * 0.5
+	var low := y + tall * 0.36
+	_kquad(l + w * 0.1, r - w * 0.1, low, h - tall * 0.08, v + 0.03, ink)
+	var size := minf(w * 0.24, tall * 0.17)
+	_kquad(u - size, u + size, low + tall * 0.12, low + tall * 0.12 + size * 2.0, v + 0.06, inks[posmod(s, 5) - 2].lightened(0.35))
+	for i in 2:
+		_kquad(l + w * 0.1, r - w * (0.1 + 0.25 * i), y + tall * (0.22 - 0.1 * i), y + tall * (0.27 - 0.1 * i), v + 0.03, _gf_contrast(paper))
 
 
 ## A string of warm bulbs round an opening: dots that stay lit, no leaves.
