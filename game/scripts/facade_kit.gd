@@ -5542,6 +5542,15 @@ func kit_display_window(u: float, y0: float, y1: float, hw: float, frame: Color,
 		_kquad(u - 0.04, u + 0.04, y0 + 0.11, transom - 0.043, v + 0.08, frame)
 
 
+## Two shelves with a box on each, seen through a kit_display_window's lower pane. `sill` is the
+## window's foot. Eight triangles.
+func kit_display_shelves(u: float, sill: float, hw: float, shelf: Color, goods: Color) -> void:
+	var v := _face + 0.084
+	for y: float in [0.47, 0.88]:
+		_kquad(u - hw + 0.21, u + hw - 0.21, sill + y, sill + y + 0.055, v, shelf)
+		_kquad(u - 0.37, u + 0.30, sill + y + 0.055, sill + y + 0.18, v, goods)
+
+
 ## One line of the shared sign font, centred at u. Each rectangle merges adjacent
 ## pixels into the facade mesh. Heavy lettering adds half a pixel to each stroke. A nonzero
 ## slope raises the baseline by that many metres for each metre to the right of the centre.
