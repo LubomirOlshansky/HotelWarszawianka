@@ -183,6 +183,7 @@ lanechanges          quick
 lanedrive            smokelong slow
 lanedrive-grounded   local     slow
 lanelines            quick
+laneworks            quick
 language             smoke
 life                 quick
 life-soak            local     slow
@@ -249,6 +250,8 @@ panelrule            quick
 panelstates          smoke
 parkdetails          quick
 parkedthin           quick
+parkingclear         smoke
+parkingmoves         quick
 parkmesh             quick
 parodies             quick
 pause                quick
@@ -412,6 +415,7 @@ wetstreaks           quick
 wheelspray           quick
 windscreen           quick
 workerbuild          smoke
+workskit             quick
 yardfinder           quick
 zaglebie             quick
 zamekramps           quick
