@@ -1201,6 +1201,7 @@ func _check_arguments(map: Node3D, digest: PackedStringArray) -> void:
 	traffic._update_view()
 	var pool := people._mm
 	var children := people.get_children()
+	var own := cs.get_child_count()  # the skits' one shared stage
 	var draws := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	for kind: String in ["minor_crash", "crash"]:
 		cs.test_flag("%s,500,3.2" % kind, Vector2(460.0, 1.6), Vector2.RIGHT)
@@ -1255,7 +1256,7 @@ func _check_arguments(map: Node3D, digest: PackedStringArray) -> void:
 				or updates < 45 or updates > 91 or float(arg["time"]) < CrashScenes.ARGUMENT_END:
 			problems.append("%s: argument moved %.2f m, jumped %s, turned away %s, hugged %s, %d poses" %
 					[kind, max_move, had_jump, had_back, close, updates])
-		if people._mm != pool or people.get_children() != children or cs.get_child_count() > 0 \
+		if people._mm != pool or people.get_children() != children or cs.get_child_count() > own \
 				or int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)) > draws:
 			problems.append("%s: the argument added a rendering object or draw call" % kind)
 		cs.clear()
