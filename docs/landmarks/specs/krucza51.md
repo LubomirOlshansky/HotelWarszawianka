@@ -44,14 +44,18 @@ No new material or draw call.
 
 Krucza has a polished grey granite base `#6e7278` up to the first-floor line,
 with deep display windows and a single step at the shop doors. OBIADEK and
-KAJZERKA occupy the corner arcade. Farther north are the fashion, shoe and
-lamp displays, KONICZYNA, NA OKRĄGŁO and TANIE TOMY. APTEKA has red letters
-and a green cross north of Widok. The granite passage jambs follow the
+KAJZERKA occupy the corner arcade, with recessed glass doors at pavement
+level. Farther north, plain dark or screened glazing leads to the TANIE TOMY
+board. APTEKA has red letters and a green cross north of Widok, next to the
+navy awning. The granite passage jambs follow the
 original car opening. On the avenue, the pub's arcade floor and entrance
 follow the local pavement.
 
 The ground-floor refit uses open Mapillary photos from 2020–2022 and field
 notes dated 31 Dec 2026.
+The correction removes the shoe shelf and boots, hedge planters, poster inserts,
+small signs and display goods in dark bays. On the yard side, it drops the base
+panes and bars and two balcony stacks on the long west wall.
 
 ## 7. Night and hours
 
@@ -70,6 +74,7 @@ By day and in rain: the columns stand white before dark recesses; the pub's boar
 ## 8. Detail level and budget
 
 L2, triangle budget 6400 (`check_mesh_quality.gd`). An exception to the level's range: two open tiers with real columns on two streets.
+The Krucza correction reduced the measured count from 7020 to 6072 triangles, under the 6300 target.
 
 ## 9. Parts table
 

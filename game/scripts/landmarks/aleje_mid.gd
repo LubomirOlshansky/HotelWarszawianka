@@ -14,6 +14,7 @@ const AJ_ROOF := Color("#5d6068")
 const AJ_IRON := Color("#3a3c3e")
 const AJ_GRANITE := Color("#55555a")
 const AJ_CANOPY := Color("#6f6a68")   # the roofing on the long canopies, seen from above
+const AJ_GROUND_KIT := preload("res://scripts/ground_kit.gd")
 ## The map's outlines (OSM building numbers of centrum.json at the time): x, z in turn. Kept here because the
 ## streamed city starts without the map's buildings.
 const AJ_RINGS := {
@@ -348,7 +349,6 @@ func _a42_yard(main: PackedVector2Array, wing: PackedVector2Array, g: float) -> 
 
 const K51_TOP := 27.4
 const K51_TIERS := [[5.3, 12.1], [12.1, 19.2]]
-const K51_GROUND_KIT := preload("res://scripts/ground_kit.gd")
 const K51_GRANITE := Color("#6e7278")
 ## Widok drives under the block's north end (the lane graph's edge): the ground floor leaves this strip open.
 const K51_WIDOK := [Vector2(-578.0, 274.4), Vector2(-560.0, 268.3)]
@@ -412,7 +412,7 @@ func _build_krucza51(site: Dictionary) -> void:
 	for k in 5:
 		var u := (k + 0.5) * w / 5.0
 		var half := w * 0.10 - 0.42
-		var level := _k51_pavement(u - half, u + half)
+		var level := _aj_pavement(u - half, u + half)
 		_k51_arcade_floor(maxf(0.4, u - w * 0.10), minf(w - 0.4, u + w * 0.10))
 		kit_face(-1.2)
 		kit_display_window(u, level, g + 3.2, half, AJ_IRON, PAL_GLASS_DARK, true, k == 2)
@@ -444,10 +444,10 @@ func _build_krucza51(site: Dictionary) -> void:
 	cols = _spread(0.4, w - 0.4, 6)
 	kit_casements(cols, [g + 6.2, g + 9.4, g + 13.1, g + 16.2], 1.65, 0.78, AJ_FRAME, AJ_GLASS, Bars.MULLION)
 	_k51_north_shops(w)
-	var rows: Array = [g + 1.6]
+	var rows: Array = []
 	for k in 8:
 		rows.append(g + 4.9 + k * 2.75)
-	_k51_yards(ring, rows, a, b)
+	_k51_yards(ring, rows)
 
 
 ## Put the storefront kit in the shell, with the same cut as collision at the passage jambs.
@@ -468,11 +468,8 @@ func _k51_ground_walls(ring: PackedVector2Array, fronts: Array[PackedVector2Arra
 			_wall(a, b, bottom, top, _out(ring, a, b), stone.darkened(0.38) if jamb else stone)
 
 
-## Yard panes normally follow the uncut outline. Keep that grid upstairs, and leave out the
-## ground-floor panes and bars that would span the clear western mouth of Widok.
-func _k51_yards(ring: PackedVector2Array, rows: Array, start: Vector2, end: Vector2) -> void:
-	var dir := (end - start).normalized()
-	var length := start.distance_to(end)
+## Keep the upstairs pane grid on the back walls. The yard base leaves the Widok mouth clear.
+func _k51_yards(ring: PackedVector2Array, rows: Array) -> void:
 	var rail := A42_PALE.darkened(0.08)
 	for i in ring.size():
 		var a := ring[i]
@@ -482,26 +479,16 @@ func _k51_yards(ring: PackedVector2Array, rows: Array, start: Vector2, end: Vect
 			continue
 		var width := kit_front_out(a, b, out)
 		var cols := _spread(0.3, width - 0.3, maxi(1, roundi(width / 3.2)))
-		var ground_cols: Array[float] = []
-		for u: float in cols:
-			var p := _w(u, 0.05) - start
-			if p.dot(dir) < -0.8 or p.dot(dir) > length + 0.8 or absf(p.cross(dir)) > K51_WIDOK_HALF + 0.8:
-				ground_cols.append(u)
-		if ground_cols.size() == cols.size():
-			_aj_yard(a, b, out, rows, 3.2, rail)
-			continue
-		var glass := AJ_GLASS.darkened(0.15)
-		kit_panes(cols, rows.slice(1), 1.5, 1.55, glass)
-		kit_panes(ground_cols, [rows[0]], 1.5, 1.55, glass)
-		for u: float in ground_cols:
-			_kquad(u - 0.04, u + 0.04, rows[0], rows[0] + 1.55, 0.08, AJ_FRAME)
-		for k in range(2, cols.size(), 4):
+		kit_panes(cols, rows, 1.5, 1.55, AJ_GLASS.darkened(0.15))
+		# The two stacks nearest Widok on the long west wall face into the yard.
+		var first := 10 if width > 40.0 else 2
+		for k in range(first, cols.size(), 4):
 			var u: float = cols[k]
-			for y: float in rows.slice(1):
+			for y: float in rows:
 				kit_balcony_run(u - 1.15, u + 1.15, y - 0.75, Rail.SOLID, rail, rail.darkened(0.2), 0.95)
 
 
-func _k51_pavement(a: float, b: float) -> float:
+func _aj_pavement(a: float, b: float) -> float:
 	var level := -INF
 	for u: float in [a, (a + b) * 0.5, b]:
 		var p := _w(u, 0.5)
@@ -511,95 +498,74 @@ func _k51_pavement(a: float, b: float) -> float:
 
 ## Carry the street grade across the covered walk to the threshold.
 func _k51_arcade_floor(a: float, b: float) -> void:
-	var ya := _k51_pavement(a, a) + 0.018
-	var yb := _k51_pavement(b, b) + 0.018
+	var ya := _aj_pavement(a, a) + 0.018
+	var yb := _aj_pavement(b, b) + 0.018
 	var plan := [_w(a, -1.2), _w(b, -1.2), _w(b, 0.0), _w(a, 0.0)]
 	_quad(Vector3(plan[0].x, ya, plan[0].y), Vector3(plan[1].x, yb, plan[1].y),
 			Vector3(plan[2].x, yb, plan[2].y), Vector3(plan[3].x, ya, plan[3].y), Vector3.UP, K51_GRANITE)
 
 
-## Survey widths are clear openings. Ordinates on the long front run from the south corner.
-func _k51_shop_row(a: float, b: float, units: Array[Dictionary], details := {}) -> void:
+## Survey widths are clear openings. Set each threshold from the pavement outside its own bay.
+func _aj_shop_row(a: float, b: float, units: Array[Dictionary], stone: Color, top: float, seed: int, details := {}) -> void:
 	var levels: Array[float] = []
 	for unit in units:
 		var u: float = a + unit.at
 		var half: float = unit.w * 0.5
-		levels.append(_k51_pavement(u - half, u + half))
-	var spec := {"kit": "mdm", "stone": K51_GRANITE, "plinth": K51_GRANITE.darkened(0.10),
-			"units": units, "seed": 52}
-	K51_GROUND_KIT.on(self).kit_ground_row(a, b, _g - 1.2, _g + (5.27 if _face < 0.0 else 5.3), levels, spec.merged(details))
+		levels.append(_aj_pavement(u - half, u + half))
+	var spec := {"kit": "mdm", "stone": stone, "plinth": stone.darkened(0.10), "units": units, "seed": seed}
+	AJ_GROUND_KIT.on(self).kit_ground_row(a, b, _g - 1.2, top, levels, spec.merged(details))
 
 
 func _k51_south_shops(width: float) -> void:
 	kit_face(-1.2)
 	_k51_arcade_floor(1.25, 10.4)
-	_k51_shop_row(0.4, 10.4, [
+	_aj_shop_row(0.4, 10.4, [
 		{"at": 2.28, "w": 3.45, "k": "door", "glazed": true, "paint": "#614133"},
 		{"at": 7.20, "w": 3.45, "k": "door", "glazed": true, "paint": "#2c4e78"},
-	])
-	_k51_shop_name("OBIADEK", 2.68, 3.7, Color("#f1deac"), Color("#694337"), -1.14)
-	_k51_shop_name("KAJZERKA", 7.6, 3.8, Color("#fff3cb"), Color("#244d82"), -1.14)
+	], K51_GRANITE, _g + 5.27, 52)
+	_aj_shop_name("OBIADEK", 2.68, 3.7, _g + 4.50, Color("#f1deac"), Color("#694337"), -1.14)
+	_aj_shop_name("KAJZERKA", 7.6, 3.8, _g + 4.50, Color("#fff3cb"), Color("#244d82"), -1.14)
 	kit_face(0.0)
-	_k51_shop_row(10.4, width, [
-		{"at": 2.5, "w": 3.5, "k": "shop", "poster": "#a29a82", "paint": "#536552"},
+	_aj_shop_row(10.4, width, [
+		{"at": 2.5, "w": 3.5, "k": "shop", "paint": "#536552"},
 		{"at": 6.95, "w": 2.0, "k": "door", "paint": "#52392f"},
-		{"at": 11.72, "w": 3.5, "k": "shop", "poster": "#8a9599", "paint": "#30424e"},
+		{"at": 11.72, "w": 3.5, "k": "shop", "dark": true, "paint": "#30424e"},
 		{"at": 16.8, "w": 3.5, "k": "shop", "dark": true, "paint": "#512f44"},
-		{"at": 21.2, "w": 3.5, "k": "shop", "trade": "moda", "paint": "#512f44"},
+		{"at": 21.2, "w": 3.5, "k": "shop", "dark": true, "paint": "#512f44"},
 		{"at": 25.6, "w": 3.5, "k": "shop", "dark": true, "paint": "#3a302a", "transom": true},
 		{"at": 30.0, "w": 3.5, "k": "shop", "dark": true, "paint": "#3a302a"},
-		{"at": 34.4, "w": 3.5, "k": "shop", "trade": "lampy", "paint": "#65563c"},
+		{"at": 34.4, "w": 3.5, "k": "shop", "dark": true, "paint": "#65563c"},
 		{"at": 38.5, "w": 2.6, "k": "door", "glazed": true, "dark": true, "paint": "#262820"},
-		{"at": 42.85, "w": 3.5, "k": "shop", "poster": "#c7b98b", "paint": "#626040"},
-		{"at": 46.5, "w": 3.49, "k": "shop", "poster": "#92502d", "paint": "#6f4737"},
+		{"at": 42.85, "w": 3.5, "k": "shop", "paint": "#626040"},
+		{"at": 46.5, "w": 3.49, "k": "shop", "dark": true, "paint": "#6f4737"},
 		{"at": 49.7, "w": 2.4, "k": "door", "glazed": true, "paint": "#6f4737"},
-		{"at": 52.9, "w": 2.3, "k": "shop", "poster": "#785e55", "paint": "#7c312b"},
+		{"at": 52.9, "w": 2.3, "k": "shop", "dark": true, "paint": "#7c312b"},
 		{"at": 55.5, "w": 1.8, "k": "door", "glazed": true, "paint": "#7c312b"},
-	], {"signs": [{"blade": 23.4, "style": "bronze", "text": ""}]})
-	# A shallow shelf and two ankle boots in the shoe display.
-	var shoe_sill := _k51_pavement(34.25, 37.75) + 0.93
-	_kquad(34.68, 37.25, shoe_sill - 0.07, shoe_sill, -0.24, Color("#847767"))
-	for u: float in [35.58, 36.39]:
-		_kquad(u - 0.30, u + 0.19, shoe_sill, shoe_sill + 0.17, -0.25, Color("#ae805d"))
-		_kquad(u - 0.01, u + 0.19, shoe_sill + 0.17, shoe_sill + 0.51, -0.25, Color("#ae805d"))
-	_k51_shop_name("KONICZYNA", 48.9, 4.8, Color("#e1d6a3"), Color.TRANSPARENT)
-	_k51_shop_name("NA OKRĄGŁO", 58.6, 5.4, Color("#fff1c5"), Color("#82412a"))
-	_k51_shop_name("TANIE TOMY", 64.55, 4.9, Color("#fff4dd"), Color("#a32c32"))
-	for u: float in [47.0, 50.8]:
-		kit_hedge_planter(u, 0.48, _k51_pavement(u - 0.32, u + 0.32), Vector2(0.60, 0.48),
-				Color("#514839"), Color("#4b5e37"))
-	_kquad(67.13, 68.24, _g + 2.55, _g + 2.96, 0.042, Color("#1b4c85"))
-	kit_face(0.081)
-	kit_letters("KRUCZA", 67.69, _g + 2.63, 0.20, Color.WHITE)
-	kit_face(0.0)
+	], K51_GRANITE, _g + 5.3, 52)
+	_aj_shop_name("TANIE TOMY", 64.55, 4.9, _g + 4.50, Color("#fff4dd"), Color("#a32c32"))
 
 
 func _k51_north_shops(width: float) -> void:
-	_k51_shop_row(0.0, width, [
+	_aj_shop_row(0.0, width, [
 		{"at": 2.95, "w": 2.9, "k": "shop", "dark": true, "paint": "#344462"},
 		{"at": 6.55, "w": 2.9, "k": "door", "glazed": true, "paint": "#315c4a"},
-		{"at": 10.3, "w": 3.0, "k": "shop", "poster": "#afc9b8", "paint": "#315c4a"},
-		{"at": 14.1, "w": 3.0, "k": "shop", "poster": "#c9bcaa", "paint": "#315c4a"},
+		{"at": 10.3, "w": 3.0, "k": "shop", "paint": "#315c4a"},
+		{"at": 14.1, "w": 3.0, "k": "shop", "paint": "#315c4a"},
 		{"at": 17.45, "w": 2.6, "k": "shop", "dark": true, "paint": "#66514a"},
-		{"at": 20.6, "w": 2.4, "k": "shop", "poster": "#9da28a", "paint": "#625643"},
-	], {"awnings": [{"span": [1.46, 4.43], "color": "#23385f", "short": true}]})
+		{"at": 20.6, "w": 2.4, "k": "shop", "dark": true, "paint": "#625643"},
+	], K51_GRANITE, _g + 5.3, 52, {"awnings": [{"span": [1.46, 4.43], "color": "#23385f", "short": true}]})
 	kit_face(0.074)
 	kit_letters("APTEKA", 10.35, _g + 4.42, 0.64, Color("#d53132"))
 	kit_face(0.0)
 	_kquad(13.15, 13.33, _g + 4.42, _g + 5.06, 0.10, Color("#29ad62"), M_LAMP)
 	_kquad(12.91, 13.57, _g + 4.65, _g + 4.83, 0.13, Color("#29ad62"), M_LAMP)
-	for u: float in [10.3, 14.1]:
-		var y := _k51_pavement(u - 1.5, u + 1.5) + 0.95
-		_kquad(u - 1.20, u - 0.47, y, y + 1.02, -0.20, Color("#f1ebd6"))
-		_kquad(u - 1.08, u - 0.59, y + 0.54, y + 0.89, -0.165, Color("#58a27b"))
 
 
 ## A flat enamel or painted fascia gives the short names a full-height letter at driving distance.
-func _k51_shop_name(word: String, u: float, width: float, ink: Color, board: Color, v := 0.042) -> void:
-	if board.a > 0.0:
-		_kquad(u - width * 0.5, u + width * 0.5, _g + 4.40, _g + 5.07, v, board)
+func _aj_shop_name(word: String, u: float, width: float, y: float, ink: Color, board: Color, v := 0.042) -> void:
+	_kquad(u - width * 0.5, u + width * 0.5, y - 0.10, y + 0.57, v, board)
 	kit_face(v + 0.034)
-	kit_letters(word, u, _g + 4.50, 0.45, ink)
+	kit_letters(word, u, y, 0.45, ink)
 	kit_face(0.0)
 
 
@@ -854,7 +820,9 @@ const A21_HOUSES := [
 	[Vector2(-579.6, 395.9), Vector2(-545.9, 385.1), "WBWBWBWWW", "#e4e2da", "#46444a", "#d9ccb0", "eave"],
 	[Vector2(-546.2, 384.2), Vector2(-528.5, 378.2), "WWWWW", "#9d8f7b", "#8f8471", "#d9ccb0", "stone"],
 ]
-const A21_FOOT := 7.0       # the shops are nearly two floors high
+const A21_FOOT := 7.0       # the avenue shops still span the full base
+const A21_KRUCZA_SHOP_TOP := 4.75
+const A21_KRUCZA_STONE := Color("#8f8471")
 const A21_FLOORS := 4
 const A21_FLOOR := 3.6
 const A21_EAVE := 21.9
@@ -878,6 +846,7 @@ func _build_aleje21_33(site: Dictionary) -> void:
 	var rings: Array[PackedVector2Array] = site["rings"]
 	var north := -AJ_SOUTH
 	var none := Color(0, 0, 0, 0)
+	_mode = M_STONE
 	kit_night("flats_warm")
 	for k in A21_HOUSES.size():
 		var h: Array = A21_HOUSES[k]
@@ -886,7 +855,6 @@ func _build_aleje21_33(site: Dictionary) -> void:
 		_g = g
 		var wall := Color(str(h[3]))
 		var kind := str(h[6])
-		_prism(ring, g - 0.4, g + A21_FOOT, Color(str(h[4])), none, M_STONE)
 		_prism(ring, g + A21_FOOT, g + A21_EAVE, wall, wall.darkened(0.2), M_STONE, M_STONE)
 		var back: Array = [north, -AJ_WEST] if k == 6 else [north]
 		var attic := _aj_setback(ring, back, 1.5 if kind != "stone" or k == 0 else 0.05)
@@ -900,7 +868,24 @@ func _build_aleje21_33(site: Dictionary) -> void:
 		front[1] = Vector2(h[1]) + step
 		var fw := kit_front_out(front[0], front[1], north)
 		var set_back := 0.0 if kind == "stone" and k != 0 else 1.45
-		_kbox(0.0, fw, -1.4, 0.0, g - 0.4, g + A21_FOOT, Color(str(h[4])))
+		var base_stone := Color(str(h[4]))
+		if k == 6:
+			# This box closes the avenue side of the corner. Its ring opens onto Krucza below.
+			_kbox(0.0, fw, -1.4, 0.0, g - 0.4, g + A21_FOOT, base_stone)
+		else:
+			# The avenue's stone skin and its backing share one perimeter, without buried walls.
+			var skin := kit_ccw(_lrect(Rect2(0.0, -1.4, fw, 1.4)))
+			# Keep mapped faces that already take precedence over the skin in the wall overlap check.
+			for i in ring.size():
+				var a := ring[i]
+				var b := ring[(i + 1) % ring.size()]
+				var out := _out(ring, a, b)
+				if out.dot(_b) > 0.9995 and absf(_local(a).y) <= 0.03 and absf(_local(b).y) <= 0.03:
+					_wall(a, b, g - 0.4, g + A21_FOOT, out, base_stone)
+			for outline: PackedVector2Array in Geometry2D.merge_polygons(ring, skin):
+				if not Geometry2D.is_polygon_clockwise(outline):
+					_prism(_simplify(outline, 0.02), g - 0.4, g + A21_FOOT, base_stone, none, M_STONE)
+			_cap(skin, g + A21_FOOT, base_stone.darkened(0.1))
 		_kbox(0.0, fw, -1.4, 0.0, g + A21_FOOT, g + A21_EAVE, wall)
 		_kbox(0.0, fw, -3.0, -set_back, g + A21_EAVE, g + A21_TOP, wall.lightened(0.06))
 		_a21_street(front, A21_SHOPS[k], g, k)
@@ -1020,34 +1005,103 @@ func _a21_krucza(corner: PackedVector2Array, wing: PackedVector2Array) -> void:
 	_g = g
 	var wall := Color("#9d8f7b")
 	var none := Color(0, 0, 0, 0)
-	_prism(wing, g - 0.4, g + A21_FOOT, Color("#8f8471"), none, M_STONE)
 	_prism(wing, g + A21_FOOT, g + 23.0, Color("#b7a88c"), AJ_ROOF, M_STONE, M_STONE)
 	_collide(wing)
 	var sills: Array = []
 	for r in A21_FLOORS:
 		sills.append(g + A21_FOOT + 0.9 + r * A21_FLOOR)
-	for f: Array in [[Vector2(-528.5, 378.2), Vector2(-519.0, 408.1), 9, 21.9], [Vector2(-518.0, 410.9), Vector2(-511.4, 431.6), 6, 23.0]]:
+	for f: Array in [[Vector2(-528.5, 378.2), Vector2(-519.0, 408.1), 9], [Vector2(-518.0, 410.9), Vector2(-511.4, 431.6), 6]]:
+		var on_corner := int(f[2]) == 9
+		var ring := corner if on_corner else wing
 		var out_n := (Vector2(f[1]) - Vector2(f[0])).orthogonal().normalized()
 		out_n = out_n if out_n.dot(east) > 0.0 else -out_n
-		var step := out_n * (_aj_bulge(corner if int(f[2]) == 9 else wing, f[0], f[1], out_n) + 0.01)
+		var step := out_n * (_aj_bulge(ring, f[0], f[1], out_n) + 0.01)
 		var w := kit_front_out(Vector2(f[0]) + step, Vector2(f[1]) + step, east)
-		var top := g + (A21_TOP if int(f[2]) == 9 else 23.0)
-		_kbox(0.0, w, -1.4, 0.0, g - 0.4, g + A21_FOOT, Color("#8f8471"))
-		_kbox(0.0, w, -1.4, 0.0, g + A21_FOOT, top, wall if int(f[2]) == 9 else Color("#b7a88c"))
+		var north_at_zero := _w(0.0, 0.0).distance_squared_to(f[0]) < _w(0.0, 0.0).distance_squared_to(f[1])
+		var top := g + (A21_TOP if on_corner else 23.0)
+		_a21_krucza_base(ring, w, g)
+		_kbox(0.0, w, -1.4, 0.0, g + A21_FOOT, top, wall if on_corner else Color("#b7a88c"))
 		var cols := _spread(0.4, w - 0.4, int(f[2]))
 		kit_casements(cols, sills, 1.65, 0.8, AJ_FRAME, AJ_GLASS, Bars.MULLION)
-		_aj_shops(0.0, w, g, A21_FOOT, 3.6, [])
+		_a21_krucza_shops(w, on_corner, north_at_zero)
+		kit_panes(cols, [g + 5.25], 1.6, 1.2, AJ_GLASS)
 		kit_ledge(0.0, w, g + A21_FOOT - 0.12, 0.25, wall.lightened(0.3), 0.3)
-		if int(f[2]) == 9:
+		if on_corner:
 			kit_casements(cols, [g + A21_EAVE + 1.1], 1.6, 0.72, AJ_FRAME, AJ_GLASS, Bars.MULLION, false)
-			var first: float = cols[0] if _w(0.0, 0.0).distance_to(f[0]) < 2.0 else cols[-1]   # the axis next to the avenue
+			var first: float = cols[0] if north_at_zero else cols[-1]
 			for y: float in [sills[0], sills[1], sills[2], sills[3]]:
 				kit_balcony_run(first - 1.25, first + 1.25, y - 0.6, Rail.IRON, AJ_IRON, wall.lightened(0.2), 0.9)
-		_aj_roof_row(w, 11.0, g + (A21_TOP if int(f[2]) == 9 else 23.0), 300)
+		_aj_roof_row(w, 11.0, top, 300)
 	var rows: Array = []
 	for r in 7:
 		rows.append(g + 1.7 + r * 3.05)
 	_aj_yards(wing, east, rows, 3.3)
+
+
+## The ground row supplies the front wall. Close the short returns and the stone above the row.
+func _a21_krucza_base(ring: PackedVector2Array, w: float, g: float) -> void:
+	var shop_top := g + A21_KRUCZA_SHOP_TOP
+	var foot := g + A21_FOOT
+	_mode = M_STONE
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var p := _local(a)
+		var q := _local(b)
+		if minf(p.x, q.x) >= -0.10 and maxf(p.x, q.x) <= w + 0.10 and minf(p.y, q.y) > -0.9:
+			continue
+		_wall(a, b, g - 0.4, foot, _out(ring, a, b), A21_KRUCZA_STONE)
+	_wall(_w(0.0, -1.4), _w(0.0, 0.0), g - 0.4, foot, -_a, A21_KRUCZA_STONE)
+	_wall(_w(w, 0.0), _w(w, -1.4), g - 0.4, foot, _a, A21_KRUCZA_STONE)
+	kit_wall(0.0, w, shop_top, foot, A21_KRUCZA_STONE, 0.0)
+
+
+## Shop centres are measured from the north end of each Krucza face, starting at the avenue.
+func _a21_krucza_shops(w: float, on_corner: bool, north_at_zero: bool) -> void:
+	var units: Array[Dictionary]
+	var names: Array
+	if on_corner:
+		units = [
+			{"at": 3.10, "w": 3.20, "k": "shop", "trade": "apteka", "transom": false, "paint": "#1f6b46"},
+			{"at": 7.00, "w": 3.30, "k": "shop", "paint": "#7a2a32"},
+			{"at": 10.90, "w": 3.20, "k": "shop", "trade": "szewc", "transom": false, "paint": "#e2b33c"},
+			{"at": 14.35, "w": 2.40, "k": "door", "glazed": true, "paint": "#614133"},
+			{"at": 17.83, "w": 3.25, "k": "shop", "paint": "#254b36"},
+			{"at": 21.77, "w": 3.30, "k": "shop", "dark": true, "paint": "#254b36"},
+		]
+		names = [
+			["ZIELARNIA", 3.10, 3.10, "#fff0cd", "#1f6b46"],
+			["GUZIK", 7.00, 2.50, "#fff0cd", "#7a2a32"],
+			["KLUCZE", 10.90, 2.85, "#191713", "#e2b33c"],
+			["OGÓREK", 19.80, 3.10, "#fff0cd", "#254b36"],
+		]
+	else:
+		units = [
+			{"at": 2.55, "w": 3.60, "k": "shop", "trade": "foto", "transom": false, "paint": "#28435e"},
+			{"at": 6.90, "w": 3.60, "k": "shop", "trade": "kwiaty", "transom": false, "paint": "#315e40"},
+			{"at": 11.25, "w": 3.60, "k": "shop", "paint": "#435f88"},
+			{"at": 15.225, "w": 2.85, "k": "door", "glazed": true, "paint": "#664738"},
+		]
+		names = [
+			["KSERO", 2.55, 2.50, "#fff0cd", "#28435e"],
+			["PRALNIA", 11.25, 3.20, "#28435e", "#fffdf6"],
+		]
+	if not north_at_zero:
+		for unit in units:
+			unit.at = w - float(unit.at)
+	var florist := 6.90 if north_at_zero else w - 6.90
+	var details := {} if on_corner else {
+		"awnings": [{"span": [florist - 1.94, florist + 1.94], "color": "#315e40", "short": true}],
+	}
+	_aj_shop_row(0.0, w, units, A21_KRUCZA_STONE, _g + A21_KRUCZA_SHOP_TOP, 301 if on_corner else 302, details)
+	for name: Array in names:
+		var u := float(name[1]) if north_at_zero else w - float(name[1])
+		var half := float(name[2]) * 0.5
+		_kquad(u - half, u + half, _g + 3.92, _g + 4.61, 0.042, Color(name[4]))
+		AJ_GROUND_KIT.on(self)._gf_word(name[0], u, _g + 4.245, 0.046, name[2], 0.45, Color(name[3]))
+	if on_corner:
+		var bar := 19.80 if north_at_zero else w - 19.80
+		kit_cafe_awning(bar, _g + 3.90, 6.0, Color("#254b36"))
 
 
 # --- Al. Jerozolimskie 11/19, the long block with the studios on the roof ------------------------------
@@ -1074,7 +1128,14 @@ func _build_aleje11_19(site: Dictionary) -> void:
 	var g := _ground_under(main)
 	_g = g
 	kit_night("flats_warm")
-	_prism(main, g - 0.4, g + A11_FOOT, Color("#a89c84"), none, M_STONE)
+	var end := PackedVector2Array([Vector2(-496.2, 371.3), Vector2(-492.2, 382.8)])
+	for i in main.size():
+		var a := main[i]
+		var b := main[(i + 1) % main.size()]
+		if Geometry2D.get_closest_point_to_segment((a + b) * 0.5, end[0], end[1]).distance_to((a + b) * 0.5) > 0.05:
+			_mode = M_STONE
+			_wall(a, b, g - 0.4, g + A11_FOOT, _out(main, a, b), Color("#a89c84"))
+	_a11_krucza(end, g)
 	_prism(main, g + A11_FOOT, g + A11_TOP, A11_YARD, AJ_ROOF, M_STONE, M_STONE)
 	_collide(main)
 	var w := kit_front_out(Vector2(-496.1, 369.2), Vector2(-394.8, 335.0), north)
@@ -1111,6 +1172,24 @@ func _build_aleje11_19(site: Dictionary) -> void:
 	_a11_posters(w, g)
 	_aj_roof_row(w, 14.0, g + A11_TOP, 11, Color("#c9bfa6"))
 	_a11_yard(g)
+
+
+## The short end on Krucza, beside the crossing: two shops and a door under three plain window axes.
+func _a11_krucza(end: PackedVector2Array, g: float) -> void:
+	var w := kit_front_out(end[0], end[1], AJ_WEST)
+	_aj_shop_row(0.0, w, [
+		{"at": 2.45, "w": 3.3, "k": "shop", "trade": "kwiaty", "transom": false, "paint": "#315e40"},
+		{"at": 6.09, "w": 2.2, "k": "door", "glazed": true, "paint": "#614133"},
+		{"at": 9.72, "w": 3.3, "k": "shop", "paint": "#28435e"},
+	], Color("#a89c84"), g + 4.75, 303)
+	kit_wall(0.0, w, g + 4.75, g + A11_FOOT, Color("#a89c84"), 0.0)
+	_aj_shop_name("BUKIET", 2.45, 3.1, g + 4.0, Color("#fff0cd"), Color("#315e40"))
+	_aj_shop_name("BILETY", 9.72, 3.1, g + 4.0, Color("#fff0cd"), Color("#28435e"))
+	kit_ledge(0.0, w, g + A11_FOOT - 0.12, 0.25, A11_LINE, 0.3)
+	var sills: Array = []
+	for r in 5:
+		sills.append(g + 7.9 + r * 3.2)
+	kit_casements(_spread(0.4, w - 0.4, 3), sills, 1.6, 0.75, AJ_FRAME, AJ_GLASS, Bars.MULLION, false)
 
 
 ## The glazed studios on the roof: one over every stack of balconies, three gridded windows each, and one

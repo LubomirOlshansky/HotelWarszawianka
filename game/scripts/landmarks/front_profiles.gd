@@ -2085,7 +2085,10 @@ func _fp_ground_row(width: float, bottom: float, g: float, first: float, spec: D
 	for unit: Dictionary in kit.kit_ground_units(width, spec):
 		var half := float(unit["w"]) * 0.5
 		var centre := float(unit.get("at", left + half))
-		levels.append(_fp_pavement(Vector2(centre - half, centre + half)).max())
+		if unit.has("at"):
+			levels.append(_fp_pavement(Vector2(centre - half, centre + half)).max())
+		else:   # the kit puts the clear glass off the unit's centre, so look at the ground more often
+			levels.append(_fp_pavement(Vector2(centre - half, centre + half), 8).max() + 0.002)
 		left += half * 2.0
 	for record: Dictionary in kit.kit_ground_row(0.0, width, bottom, line, levels, spec):
 		record.merge({"site": _r2["site"], "first": first, "face": PackedVector2Array([_o, _w(width, 0.0)]),

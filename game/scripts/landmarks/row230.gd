@@ -208,8 +208,7 @@ func _build_m5(site: Dictionary) -> void:
 	var deck := _rect(44.6, -7.75, 44.26, 7.43)
 	_strip(deck, body, _g + 27.5, M5_WALL.lightened(0.12))
 	_cap(deck, _g + 27.5, M5_ROOF)
-	for plant: Vector3 in [Vector3(11.6, -7.3, 1.2), Vector3(48.8, -6.1, 1.9),
-			Vector3(52.3, -9.3, 1.4), Vector3(77.5, -8.9, 1.35)]:
+	for plant: Vector3 in [Vector3(48.8, -6.1, 1.9)]:
 		_lbox(plant.x, plant.y, plant.z, 1.05, _g + 27.5, _g + 29.0,
 				Color("#747778"), M_STONE, M5_ROOF.lightened(0.2))
 	_collide(foot)
@@ -483,7 +482,7 @@ func _m5_ground(foot: PackedVector2Array) -> void:
 	for edge: int in [0, 1, 3, 5, 7]:
 		var a := foot[edge]
 		var b := foot[(edge + 1) % foot.size()]
-		_wall(a, b, bottom, top, _out(foot, a, b), M5_BASE)
+		_wall(a, b, bottom, top, _out(foot, a, b), stone if edge in [1, 7] else M5_BASE)
 	kit_front_out(foot[7] + foot[5] - foot[6], foot[2] + foot[4] - foot[3], Vector2.LEFT)
 	kit_night("public_dark")
 	var doors := [8.0, 29.8, 35.4, 40.9, 74.4]
@@ -516,11 +515,17 @@ func _m5_ground(foot: PackedVector2Array) -> void:
 		var pier := _lrect(Rect2(u - 0.36, -0.67, 0.72, 0.67))
 		_prism(pier, bottom, top, M5_WALL, Color.TRANSPARENT)
 		_collide(pier)
-	for u: float in [20.72, 62.36]:
-		var y := _m5_pavement(Vector2(u - 0.42, u + 0.42)) + 2.04
-		_kbox(u - 0.42, u + 0.42, 0.02, 0.34, y, y + 0.52, Color("#9d9e9a"))
-		_kquad(u - 0.34, u + 0.34, y + 0.14, y + 0.36, 0.38, Color("#696d6b"))
 	_m5_main_entry(40.9, _m5_pavement(Vector2(39.8, 42.0)), stone)
+	# The bronze openings go round both corners, flat in the wall: a car passes these ends at a crossing.
+	for edge: int in [1, 7]:
+		var width := kit_front_out(foot[edge], foot[(edge + 1) % foot.size()], _out(foot, foot[edge], foot[(edge + 1) % foot.size()]))
+		kit_night("public_dark")
+		for k in 4:
+			var u := width * (k + 0.5) / 4.0
+			var sill := _m5_pavement(Vector2(u - 1.1, u + 1.1)) + 0.6
+			_kquad(u - 1.35, u + 1.35, sill - 0.12, _g + 5.2, 0.03, stone.lightened(0.14))
+			_kquad(u - 1.1, u + 1.1, sill, _g + 4.95, 0.06, Color("#6a5232"))
+			_kquad(u - 0.98, u + 0.98, sill + 0.1, _g + 4.85, 0.09, Color("#606d65"), M_GLASS)
 
 
 func _m5_pavement(span: Vector2) -> float:
