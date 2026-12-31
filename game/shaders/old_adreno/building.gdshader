@@ -1,5 +1,5 @@
 shader_type spatial;
-// FROZEN COPY for old Adrenos (gpu_quirks.gd), the lite building shader as BUILD 21 shipped it (52e6d19f, 20 December 2026):
+// OWN COPY, kept in step with the city's data by hand (ADR-0056), for old Adrenos (gpu_quirks.gd), the lite building shader as BUILD 21 shipped it (52e6d19f, 20 December 2026):
 // the last one the Nothing Phone 1's driver links without an error. Changed since: windows with depth and frames, doors and painted shops, the shorter form of today's (2026-12-31), today's HOUSE_* rows as uniforms, their row 0, no const tables, and a skin's number read past the use bits (#1804). Every other GPU runs ../building.gdshader.
 // Double-sided: a few LoD2 walls are wound inside out, and Godot flips the normal for back faces.
 render_mode cull_disabled, specular_disabled;

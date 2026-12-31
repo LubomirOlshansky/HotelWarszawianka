@@ -1,5 +1,5 @@
 shader_type spatial;
-// FROZEN COPY for old Adrenos (gpu_quirks.gd), the ground as main had it at 7c27f613 (23 December 2026):
+// OWN COPY, kept in step with the city's data by hand (ADR-0056), for old Adrenos (gpu_quirks.gd), the ground as main had it at 7c27f613 (23 December 2026):
 // the last version the Nothing Phone 1's driver links. Every other GPU runs ../ground.gdshader.
 // Ground, parks, paths, roads, markings and rails. UV.x carries each layer's
 // depth bias: the vertex is pulled that many metres towards the camera in
