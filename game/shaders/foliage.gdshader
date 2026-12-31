@@ -209,7 +209,7 @@ void vertex() {
 			if (UV.y > 2.5) {
 				// Each branch thickens around its own centre line, only while its crown goes (below):
 				// earlier, single twigs pierce a full crown.
-				float branches = 1.0 - smoothstep(0.22, 0.30, leaves);
+				float branches = max(1.0 - smoothstep(0.22, 0.30, leaves), step(0.001, tree_season.w));
 				VERTEX = mix(c, VERTEX, branches);
 			} else if (UV.y < 1.5) {
 				VERTEX = mix(LIMB_FOOT, VERTEX, bare * limbs);
@@ -235,7 +235,7 @@ void vertex() {
 				// A thinning crown gets a little smaller and keeps its shape. The last leaves go in a
 				// short step: half way, a crown is a collar round a bare trunk. Then only branches show.
 				float hanging = 1.0 - smoothstep(0.38, 0.76, leaves);
-				float winter = 1.0 - smoothstep(0.22, 0.30, leaves);
+				float winter = max(1.0 - smoothstep(0.22, 0.30, leaves), step(0.001, tree_season.w));  // in the snow all are bare
 				vec3 fork = vec3(0.0, 2.58, 0.0);
 				float canopy = mix(mix(1.0, 0.80, hanging), 0.08, winter);
 				VERTEX = fork + (CROWN_MIDDLE + grown - fork) * vec3(canopy, mix(canopy, 0.07, winter), canopy);
@@ -326,7 +326,8 @@ void fragment() {
 	}
 
 	float d = length(VERTEX.xy - car_view.xy);
-	bool hole = lens_fade < 0.5 && VERTEX.z > car_view.z + 0.5 && d < fade_radius;
+	// The view from above only: a lens in the car has no car before it, and the hole dotted the trunks ahead.
+	bool hole = PROJECTION_MATRIX[3][3] > 0.5 && lens_fade < 0.5 && VERTEX.z > car_view.z + 0.5 && d < fade_radius;
 	if (hole) {
 		float fade = smoothstep(fade_radius, fade_radius * 0.5, d);
 		ivec2 p = ivec2(FRAGCOORD.xy) % 4;

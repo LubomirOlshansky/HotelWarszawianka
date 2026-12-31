@@ -60,7 +60,8 @@ void vertex() {
 
 void fragment() {
 	float d = length(VERTEX.xy - car_view.xy);
-	bool hole = lens_fade < 0.5 && VERTEX.z > car_view.z + 0.5 && d < fade_radius;
+	// The view from above only: a lens in the car has no car before it, and the hole dotted the trunks ahead.
+	bool hole = PROJECTION_MATRIX[3][3] > 0.5 && lens_fade < 0.5 && VERTEX.z > car_view.z + 0.5 && d < fade_radius;
 	if (hole && block_dither(FRAGCOORD.xy) < smoothstep(fade_radius, fade_radius * 0.5, d) * 0.92) {
 		discard;
 	}

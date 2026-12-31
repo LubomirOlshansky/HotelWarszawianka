@@ -1737,6 +1737,7 @@ func _clear_row() -> void:
 		_expect(code.count("lens_keep(") == 1 and code.contains("lens_clear.gdshaderinc"), "%s clears the lens's trees by the shared rule" % file)
 		var drawn := code.substr(code.find("void fragment()"))
 		_expect(drawn.count("lens_fade") == 1 and drawn.contains("lens_fade < 0.5 &&"), "%s draws no dots behind the car" % file)
+		_expect(drawn.contains("PROJECTION_MATRIX[3][3] > 0.5 && lens_fade < 0.5 &&"), "%s draws no dots from inside the car" % file)
 		_expect(code.count("PROJECTION_MATRIX[3][3] < 0.5") == 1, "%s keeps the shadow of a tree that is cleared" % file)
 
 
