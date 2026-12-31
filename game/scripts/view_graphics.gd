@@ -4,6 +4,7 @@ extends RefCounted
 
 const Tiers := preload("res://scripts/tiers.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
+const Weather := preload("res://scripts/weather.gd")
 const LoadYield := preload("res://scripts/load_yield.gd")
 
 enum View { CLASSIC, BEHIND, INSIDE }
@@ -24,6 +25,7 @@ class Profile:
 	var outline := 0.0
 	var lens_weather := false
 	var benches := 0.0
+	var trees := 0.0
 	var fine_visibility := Fine.BY_ZOOM
 	var enhanced := false
 
@@ -36,6 +38,8 @@ var _quality_line := ""
 var _sharp: ShaderMaterial
 var _vhs: ShaderMaterial
 var _vhs_on := false
+var _weather: Weather
+var _closed_course := false
 
 
 ## Behind and Inside have distinct keys even when their tier values agree.
@@ -62,6 +66,9 @@ static func resolve(level: int, blocks: bool, strong: bool, mode: View, projecti
 		profile.outline *= float(Tiers.value(level, "lens_outline", 1.0, blocks))
 		profile.lens_weather = bool(Tiers.value(level, "lens_weather", false, blocks))
 		profile.benches = float(Tiers.value(level, "lens_benches", 0.0, blocks))
+		profile.trees = float(Tiers.value(level, "lens_trees", 0.0, blocks))
+		if profile.trees > 0.0 and mode == View.INSIDE:
+			profile.trees += 5.0
 	return profile
 
 
@@ -76,6 +83,8 @@ static func wide_view(zoom: float, flying: bool, was_wide: bool, limit: float) -
 
 ## Resolve against the displayed camera. The photo camera can be current in the same viewport.
 func sync(m: Object, viewport: SubViewport, city: Camera3D, mode: int, switching: bool) -> void:
+	_weather = m.weather
+	_closed_course = m._view_lent
 	if _projection < 0:
 		return  # the early loading pose precedes the first style application
 	var camera := viewport.get_camera_3d()
@@ -145,6 +154,9 @@ func update_city(map: Node3D, camera: Camera3D) -> void:
 	if map == null:
 		return
 	map.lens_benches(camera.global_position, _profile.benches)
+	var street := _profile.view != View.CLASSIC and not _closed_course
+	var fall := _weather.trees_now.y if _weather != null else Weather.AUTUMN_TREES.y
+	map.lens_trees(camera.global_position, _profile.trees if street else 0.0, fall)
 	map.update_fine(0.0 if _profile.fine_visibility == Fine.SHOW else overhead_size(camera))
 
 

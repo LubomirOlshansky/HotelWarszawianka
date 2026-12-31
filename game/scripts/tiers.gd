@@ -71,18 +71,18 @@ static func floor38_flag(tier: String) -> int:
 ## 1.48 MP ×1 image (the iPhone 11's look before G1, for anyone who picks it).
 ## `lens_windscreen_full` lets Inside use the opaque screen copy and a second layer of drops. Missing means true.
 const QUALITY := [
-	{"name": "Low", "lens_upscale": 1, "lens_outline": 0.6, "lens_birth": 120.0, "lens_budget": 0.26, "lens_weather": true, "lens_windscreen_full": false, "lens_benches": 40.0, "lens_sight": 140.0, "lens_shadow": 110.0, "lens_fine": 40.0, "lens_street": 140.0, "lens_people": 90.0, "lens_parked": 110.0, "glass_mode": 0, "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
+	{"name": "Low", "lens_trees": 30.0, "lens_upscale": 1, "lens_outline": 0.6, "lens_birth": 120.0, "lens_budget": 0.26, "lens_weather": true, "lens_windscreen_full": false, "lens_benches": 40.0, "lens_sight": 140.0, "lens_shadow": 110.0, "lens_fine": 40.0, "lens_street": 140.0, "lens_people": 90.0, "lens_parked": 110.0, "glass_mode": 0, "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
 		"reflect": 0, "reflect_refine": 0, "streaks": 64, "traffic": 0.55, "people": 24, "small_shadows": false, "tree_limbs": false, "panel_holes": true,
 		"street_props": 2, "simple_snow": true, "cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4, "boars": 3},
-	{"name": "Medium", "lens_upscale": 1, "lens_outline": 0.64, "lens_birth": 140.0, "lens_benches": 55.0, "lens_sight": 170.0, "lens_shadow": 70.0, "lens_fine": 50.0, "lens_street": 170.0, "lens_people": 110.0, "lens_parked": 130.0, "glass_mode": 1, "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
+	{"name": "Medium", "lens_trees": 35.0, "lens_upscale": 1, "lens_outline": 0.64, "lens_birth": 140.0, "lens_benches": 55.0, "lens_sight": 170.0, "lens_shadow": 70.0, "lens_fine": 50.0, "lens_street": 170.0, "lens_people": 110.0, "lens_parked": 130.0, "glass_mode": 1, "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
 		"reflect": 6, "reflect_refine": 0, "streaks": 160, "traffic": 0.8, "people": 40, "small_shadows": false, "panel_holes": true,
 		"simple_snow": true, "drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8, "boars": 4},
-	{"name": "High", "lens_upscale": 2, "lens_outline": 0.7, "lens_birth": 180.0, "lens_benches": 80.0, "lens_sight": 300.0, "lens_shadow": 110.0, "lens_shadow_size": 1024, "lens_fine": 70.0, "lens_street": 190.0, "lens_people": 110.0, "lens_parked": 130.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0,
+	{"name": "High", "lens_trees": 45.0, "lens_upscale": 2, "lens_outline": 0.7, "lens_birth": 180.0, "lens_benches": 80.0, "lens_sight": 300.0, "lens_shadow": 110.0, "lens_shadow_size": 1024, "lens_fine": 70.0, "lens_street": 190.0, "lens_people": 110.0, "lens_parked": 130.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0,
 		"reflect": 10, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true},
-	{"name": "Ultra", "lens_upscale": 2, "lens_outline": 0.7, "lens_birth": 220.0, "lens_benches": 110.0, "lens_sight": 380.0, "lens_shadow": 110.0, "lens_fine": 110.0, "lens_street": 230.0, "lens_people": 140.0, "lens_parked": 170.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0, "fine_people": true,
+	{"name": "Ultra", "lens_trees": 60.0, "lens_upscale": 2, "lens_outline": 0.7, "lens_birth": 220.0, "lens_benches": 110.0, "lens_sight": 380.0, "lens_shadow": 110.0, "lens_fine": 110.0, "lens_street": 230.0, "lens_people": 140.0, "lens_parked": 170.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0, "fine_people": true,
 		"reflect": 16, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true,
 		"msaa": Viewport.MSAA_4X, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "boars": 7},
-	{"name": "Max", "lens_upscale": 2, "lens_outline": 0.7, "lens_birth": 260.0, "lens_benches": 140.0, "lens_sight": 440.0, "lens_shadow": 110.0, "lens_fine": 150.0, "lens_street": 340.0, "lens_people": 200.0, "lens_parked": 260.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 8192, "glow": true, "rain": 1.0, "fine_people": true,
+	{"name": "Max", "lens_trees": 80.0, "lens_upscale": 2, "lens_outline": 0.7, "lens_birth": 260.0, "lens_benches": 140.0, "lens_sight": 440.0, "lens_shadow": 110.0, "lens_fine": 150.0, "lens_street": 340.0, "lens_people": 200.0, "lens_parked": 260.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 8192, "glow": true, "rain": 1.0, "fine_people": true,
 		"reflect": 16, "reflect_refine": 3, "streaks": 512, "traffic": 1.0, "people": 60, "small_shadows": true,
 		"fine_trees": true, "msaa": Viewport.MSAA_4X, "aniso": Viewport.ANISOTROPY_16X, "lod": 0.0,
 		"soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH, "boars": 7},
@@ -152,7 +152,7 @@ static var blocks := false
 ## in step. No level of its own: `drawn` says LOW for it.
 const BLOCKS := 5
 const BLOCKS_NAME := "Blocks"
-const BLOCKS_ROW := {"lens_upscale": 0, "lens_outline": 0.7, "lens_birth": 120.0, "lens_benches": 25.0, "budget": 0.12, "rain": 0.25, "streaks": 0, "traffic": 0.4, "people": 12, "street_props": 1,
+const BLOCKS_ROW := {"lens_trees": 0.0, "lens_upscale": 0, "lens_outline": 0.7, "lens_birth": 120.0, "lens_benches": 25.0, "budget": 0.12, "rain": 0.25, "streaks": 0, "traffic": 0.4, "people": 12, "street_props": 1,
 		"drift_smoke": 12, "drift_crowd": 200, "drift_flames": 2, "boars": 2}
 
 ## A check can stand in for another platform. The iOS export ships without the baked Blocks pieces.

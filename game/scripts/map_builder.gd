@@ -69,6 +69,9 @@ const INSTANCE_PAD := 20.0  # stored on every tile, including prebuilt sectors
 ## Separate persistent groups for the three decorative batches, in increasing detail.
 ## Chopin benches and storefronts follow only FINE_GROUP, including on prebuilt sectors.
 const STREET_GROUPS: Array[StringName] = [&"ordinary_benches", &"bike_racks", &"bins"]
+const StreetTrees := preload("res://scripts/street_trees.gd")
+var _street_trees := StreetTrees.new()
+
 ## Static ordinary benches only. Keep the nearest distance to the next
 ## threshold so motion inside that radius costs no walk over loaded batches.
 var _bench_bounds: Dictionary[MultiMeshInstance3D, AABB] = {}
@@ -483,6 +486,9 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 		set_meta(&"wet_lamps", _wet_lamps)
 	if Tiers.blocks:
 		BlockCity.convert(self, building_material)
+	if is_inside_tree():
+		for child: Node in get_children():
+			_register_street_mesh(child as MultiMeshInstance3D)
 	return data
 
 
@@ -6660,7 +6666,16 @@ func _tram_pole_row(st, row: Array, tgrid: Dictionary, rgrid: Dictionary) -> voi
 ## A tubular steel tram pole at p, from `foot` to a little over the wire, on a concrete footing.
 func _tram_pole(st, p: Vector2, foot: float, wire: float) -> void:
 	var top := maxf(foot + TRAM_POLE_H, wire + 1.2)
-	_box_oriented(st, Vector3(p.x, (foot - 0.3 + top) * 0.5, p.y), Basis(), Vector3(0.24, top - foot + 0.3, 0.24), TRAM_POLE_COL)
+	var at := Vector3(p.x, foot, p.y)
+	var rim := at + FurnitureModels.fixture_rim(0, 6, 0.09, top - foot)
+	for i in 6:
+		var a := at + FurnitureModels.fixture_rim(i, 6, 0.13, -0.3)
+		var b := at + FurnitureModels.fixture_rim(i + 1, 6, 0.13, -0.3)
+		var c := at + FurnitureModels.fixture_rim(i + 1, 6, 0.09, top - foot)
+		var d := at + FurnitureModels.fixture_rim(i, 6, 0.09, top - foot)
+		_quad(st, a, b, c, d, (d - a).cross(b - a).normalized(), TRAM_POLE_COL)
+		if i > 0 and i < 5:
+			_tri(st, rim, c, d, Vector3.UP, TRAM_POLE_COL)
 	_box_oriented(st, Vector3(p.x, foot + 0.12, p.y), Basis(), Vector3(0.42, 0.24, 0.42), PORTAL_CONCRETE)
 
 
@@ -15479,8 +15494,10 @@ func _build_trees() -> void:
 		lifted.append(Transform3D(t.basis, t.origin + Vector3(0, 1.4 * t.basis.get_scale().y, 0)))
 	lifted.append_array(real_trunks)
 	var no_colours: Array[Color] = []
-	_tree_multimesh(_shared["trunk"], _shared["trunk_mat"], lifted, no_colours)
-	_tree_multimesh(_shared["broadleaf"], leaf_material, broad, broad_col, broad_kind, null, &"", _shared["broadleaf_shadow"])
+	for batch in _tree_multimesh(_shared["trunk"], _shared["trunk_mat"], lifted, no_colours):
+		batch.set_meta(StreetTrees.BATCH, &"trunk")
+	for batch in _tree_multimesh(_shared["broadleaf"], leaf_material, broad, broad_col, broad_kind, null, &"", _shared["broadleaf_shadow"]):
+		batch.set_meta(StreetTrees.BATCH, &"broadleaf")
 	_tree_multimesh(_shared["conifer"], leaf_material, needle, needle_col, needle_kind)
 	_tree_multimesh(_shared["leafy_trunk"], _shared["trunk_mat"], leafy_trunks, no_colours)
 	_tree_multimesh(_shared["leafy"], leaf_material, leafy, leafy_col, leafy_kind, null, &"", _shared["broadleaf_shadow"])
@@ -15533,14 +15550,7 @@ func _make_shared() -> void:
 	var fixture := FurnitureModels.fixture_material()
 	_shared["fixture"] = fixture
 	cut_materials = [leaf_material, trunk_mat, fixture]
-	var signal_mesh := SurfaceTool.new()
-	signal_mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var dark := Color("#26282b")
-	_box(signal_mesh, Vector3(0, 1.8, 0), Vector3(0.14, 3.6, 0.14), dark)
-	_box(signal_mesh, Vector3(0, 3.35, 0.2), Vector3(0.34, 1.0, 0.28), dark)
-	_box(signal_mesh, Vector3(0, 3.65, 0.35), Vector3(0.16, 0.16, 0.04), Color("#c8432f"))
-	_box(signal_mesh, Vector3(0, 3.05, 0.35), Vector3(0.16, 0.16, 0.04), Color("#4f9a52"))
-	_shared["signal"] = signal_mesh.commit()
+	_shared["signal"] = FurnitureModels.traffic_signal()
 	_shared["parked"] = Models.parked_mesh()
 	var car_paint := leaf_material.duplicate() as ShaderMaterial
 	car_paint.set_shader_parameter("sway", 0.0)
@@ -15852,7 +15862,7 @@ func _tree_multimesh(mesh: Mesh, material: Material, spots: Array[Transform3D], 
 ## A faceted crown: an icosahedron cut once (an icosphere), stretched a little, flat-shaded.
 ## Perf thread: `cut` false keeps the 20 faces (the simple crown, `set_tree_detail`); `limbs` false
 ## leaves the limbs out (with `cut` false: the crowns' shadow twins, `_tree_multimesh`'s shadow_mesh).
-func _broadleaf_mesh(cut := true, limbs := true) -> ArrayMesh:
+func _broadleaf_mesh(cut := true, limbs := true, street := false) -> ArrayMesh:
 	var t := (1.0 + sqrt(5.0)) / 2.0
 	var v := [Vector3(-1, t, 0), Vector3(1, t, 0), Vector3(-1, -t, 0), Vector3(1, -t, 0),
 			Vector3(0, -1, t), Vector3(0, 1, t), Vector3(0, -1, -t), Vector3(0, 1, -t),
@@ -15881,6 +15891,7 @@ func _broadleaf_mesh(cut := true, limbs := true) -> ArrayMesh:
 	# CUSTOM0: a limb vertex's centre line point and half width in world metres (none on the crown).
 	st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
 	st.set_custom(0, Color(0, 0, 0, 0))
+	var uv := Vector2(-1, -2 if street else -1)
 	for f: Array in tris:
 		var a: Vector3 = centre + (f[0] as Vector3) * stretch
 		var b: Vector3 = centre + (f[1] as Vector3) * stretch
@@ -15888,21 +15899,101 @@ func _broadleaf_mesh(cut := true, limbs := true) -> ArrayMesh:
 		var n := (b - a).cross(c - a).normalized()
 		if n.dot((a + b + c) / 3.0 - centre) < 0.0:
 			n = -n
-		_tri(st, a, b, c, n, Color.WHITE)
+		_tri(st, a, b, c, n, Color.WHITE, uv, uv, uv)
 	# Trees thread: the limbs inside the crown (UV 1, 1 marks them for foliage.gdshader): a leader
 	# and five limbs from the crown's foot (Fable's review: six rods, 36 triangles). The shader
 	# moves their centre lines into the kind's silhouette and gives them a width in world metres;
 	# hidden in a full crown, they show as it thins and are the whole of a bare tree.
-	if not limbs:
-		return st.commit()
+	if limbs:
+		_broadleaf_limbs(st, 3.0 if street else 1.0)
+	return st.commit()
+
+
+func _broadleaf_limbs(st: SurfaceTool, tag: float) -> void:
 	var foot := Vector3(0, 1.7, 0)
-	_limb(st, foot - Vector3(0, 0.4, 0), Vector3(0.1, 6.5, -0.05), 0.17, 0.06)
+	_limb(st, foot - Vector3(0, 0.4, 0), Vector3(0.1, 6.5, -0.05), 0.17, 0.06, tag)
 	for k in 5:
 		var yaw := TAU * (k / 5.0 + 0.07 * sin(k * 2.3))
 		var out := Vector3(cos(yaw), 0, sin(yaw))
 		var start := foot + Vector3(0, 0.25 + 0.3 * (k % 3), 0)
 		var tip := Vector3(0, 5.0 + 0.5 * (k % 2), 0) + out * 2.1
-		_limb(st, start, tip, 0.12, 0.04)
+		_limb(st, start, tip, 0.12, 0.04, tag)
+
+
+## Three overlapping masses share the crown's species deformation and instance data.
+## Their low rings give the underside large facets, while the taller off-centre mass
+## and the two uneven shoulders break up the outline from the road.
+func _near_broadleaf(high: bool) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
+	st.set_custom(0, Color(0, 0, 0, 0))
+	var masses := [
+		[Vector2(0.24, 0.16), 2.35, 6.9, 1.72, 4.10, 0.25, 6],
+		[Vector2(-0.94, 0.34), 2.15, 5.85, 1.27, 3.55, 0.66, 5],
+		[Vector2(0.62, -0.88), 2.05, 5.40, 1.22, 3.30, 0.42, 5],
+	]
+	for mass: Array in masses:
+		var offset: Vector2 = mass[0]
+		var low: float = mass[1]
+		var high_y: float = mass[2]
+		var radius: float = mass[3]
+		var skirt: float = mass[4]
+		var yaw: float = mass[5]
+		var sides: int = mass[6] if high else 5  # a ring above and below: one point alone reads as a spruce
+		var bottom := Vector3(offset.x * 0.7, low, offset.y * 0.7)
+		var top := Vector3(offset.x * 1.05, high_y, offset.y * 1.05)
+		var lower := PackedVector3Array()
+		var upper := PackedVector3Array()
+		for i in sides:
+			var angle := TAU * i / sides + yaw
+			var rim := Vector3(cos(angle), 0.0, sin(angle)) * (radius * (1.0 - 0.09 * sin(angle * 3.0)))
+			var y := skirt + 0.24 * cos(angle * 2.0 + yaw)
+			lower.append(Vector3(offset.x, y, offset.y) + rim)
+			upper.append(Vector3(top.x, lerpf(y, high_y, 0.74), top.z) + rim * 0.70)
+		var centre := (bottom + top) * 0.5
+		for i in sides:
+			var j := (i + 1) % sides
+			_canopy_face(st, bottom, lower[i], lower[j], centre)
+			_canopy_face(st, lower[i], upper[i], upper[j], centre)
+			_canopy_face(st, lower[i], upper[j], lower[j], centre)
+			_canopy_face(st, top, upper[i], upper[j], centre)
+	# The three short boughs remain in summer. Each one supports two longer seasonal
+	# branches with different reaches, plus a finer fork on the higher tier.
+	var fork := Vector3(0, 2.52, 0)
+	for i in masses.size():
+		var mass: Array = masses[i]
+		var offset: Vector2 = mass[0]
+		var skirt: float = mass[4]
+		var out := Vector3(offset.x, 0, offset.y).normalized()
+		var across := out.cross(Vector3.UP)
+		var elbow := Vector3(offset.x * 1.45, skirt + 0.72, offset.y * 1.45)
+		_limb(st, fork, elbow, 0.14, 0.082, 2.0)
+		_limb(st, elbow, out * 2.13 + Vector3.UP * (5.22 - 0.32 * i), 0.082, 0.028, 3.0)
+		_limb(st, elbow, out * 1.22 + across * 0.92 + Vector3.UP * (5.81 - 0.41 * i), 0.068, 0.023, 3.0)
+		if high:
+			_limb(st, elbow, out * 1.84 - across * 0.66 + Vector3.UP * (4.90 - 0.26 * i), 0.041, 0.012, 3.0)
+	_limb(st, fork, Vector3(0.44, 6.76, 0.18), 0.16, 0.029, 3.0)
+	return st.commit()
+
+
+func _canopy_face(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, centre: Vector3) -> void:
+	var n := (b - a).cross(c - a).normalized()
+	var uv := Vector2(-1, -2)
+	_tri(st, a, b, c, n if n.dot((a + b + c) / 3.0 - centre) > 0.0 else -n, Color.WHITE, uv, uv, uv)
+
+
+## A flared foot and a narrower six-sided shaft on the same axis and centred height
+## as the ordinary CylinderMesh. The original primitive still decides the batch split.
+func _near_trunk() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	FurnitureModels._fixture_course(st, Vector3.ZERO, -1.4, -1.12, 0.30, 0.255, 6, Color.WHITE)
+	FurnitureModels._fixture_course(st, Vector3.ZERO, -1.12, 1.4, 0.255, 0.20, 6, Color.WHITE, true)
+	var first := FurnitureModels.fixture_rim(0, 6, 0.30, -1.4)
+	for i in range(1, 5):
+		_tri(st, first, FurnitureModels.fixture_rim(i, 6, 0.30, -1.4),
+				FurnitureModels.fixture_rim(i + 1, 6, 0.30, -1.4), Vector3.DOWN, Color.WHITE)
 	return st.commit()
 
 
@@ -16113,9 +16204,9 @@ const BLOCK_TREES := 9
 
 
 ## Trees thread: a three-sided rod from a to b for the crown's limbs, its half width ra at a and rb
-## at b in world metres (the shader keeps them so whatever the tree's size). UV 1, 1 marks it; each
-## vertex carries its centre line point and half width in CUSTOM0.
-func _limb(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float) -> void:
+## at b in world metres (the shader keeps them so whatever the tree's size). UV.x marks bark;
+## UV.y selects the Classic limb, permanent street bough or seasonal street branch.
+func _limb(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float, tag: float) -> void:
 	var axis := (b - a).normalized()
 	var u := axis.cross(Vector3.FORWARD if absf(axis.z) < 0.9 else Vector3.RIGHT).normalized()
 	var w := axis.cross(u)
@@ -16141,7 +16232,7 @@ func _limb(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float) -> voi
 				st.set_custom(0, Color(centre.x, centre.y, centre.z, rb if at_b else ra))
 				st.set_color(Color.WHITE)
 				st.set_normal(n)
-				st.set_uv(Vector2(1, 1))
+				st.set_uv(Vector2(1, tag))
 				st.add_vertex(p)
 
 
@@ -18216,6 +18307,40 @@ func apply_sector_detail(root: Node3D) -> void:
 				_track_benches(node as MultiMeshInstance3D)
 			apply_fine(node)
 		_apply_geometry_experiments(node)
+		_register_street_mesh(node as MultiMeshInstance3D)
+
+
+func _register_street_mesh(batch: MultiMeshInstance3D) -> void:
+	if batch == null or batch.multimesh == null or batch.multimesh.mesh == null:
+		return
+	var kind: StringName = batch.get_meta(StreetTrees.BATCH, &"")
+	if kind == &"":
+		# Earlier bakes have these same shared resources, before the batches had names.
+		var path := batch.multimesh.mesh.resource_path
+		if path.begins_with("res://map/shared/") and path.get_file() in ["broadleaf.res", "trunk.res"]:
+			kind = StringName(path.get_file().get_basename())
+			batch.set_meta(StreetTrees.BATCH, kind)
+	if kind == &"":
+		return
+	if _street_trees.meshes.is_empty():
+		_prepare_street_meshes()
+	_street_trees.register(batch, kind)
+
+
+## Build on the main thread when the first city batches arrive. Travel only changes references.
+func _prepare_street_meshes() -> void:
+	_street_trees.meshes = {
+		&"near_low": _near_broadleaf(false), &"near_high": _near_broadleaf(true),
+		&"far": _broadleaf_mesh(false, false, true), &"far_limbs": _broadleaf_mesh(false, true, true),
+		&"near_trunk": _near_trunk(),
+	}
+
+
+## Lens distances apply to ordinary batches only. Summer has no bare kind even with the earliest seed.
+func lens_trees(at: Vector3, reach: float, fall: float) -> void:
+	var limbs := Tiers.level >= Tiers.HIGH or fall > 0.0
+	_street_trees.update(at, reach, Tiers.level, limbs)
+
 
 
 func _track_benches(batch: MultiMeshInstance3D) -> void:

@@ -16,12 +16,14 @@ extends SceneTree
 ##
 ## Prints the kinds' shares and `check_trees: OK`; else the problems and exit 1.
 ##   godot --headless --path game --quit-after 120 --script res://tools/check_trees.gd -- --nosave
-## Add --street-props after --nosave to require both the sector split and a fresh prebuilt bake.
+## Add --unit to skip real sectors, or --street-props to require fresh runtime and prebuilt sectors.
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const BlockCity := preload("res://scripts/block_city.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const Tiers := preload("res://scripts/tiers.gd")
+const StreetTrees := preload("res://scripts/street_trees.gd")
+const ViewGraphics := preload("res://scripts/view_graphics.gd")
 const MAP_PATH := "res://map/centrum.json"
 const POPLAR_MAX := 0.04
 const BIRCH_MAX := 0.08
@@ -121,16 +123,14 @@ func _initialize() -> void:
 			problems.append("%s: shared broadleaf no longer submits %d faces" % [Tiers.NAMES[q], faces])
 	map.free()
 	await process_frame
-	var require_props := "--street-props" in OS.get_cmdline_user_args()
-	for prebuilt in [false, true]:
-		var path := SectorStreamer.INDEX_SCENE if prebuilt else SectorStreamer.INDEX_JSON
-		var available := ResourceLoader.exists(path) if prebuilt else FileAccess.file_exists(path)
-		if available:
-			_check_props(prebuilt, problems)
-		elif require_props:
-			problems.append("street prop check needs " + path)
-		else:
-			print("check_trees: missing %s, skipping its street prop check" % path)
+	_check_street_profiles(problems)
+	_check_street_tree_batches(false, problems)
+	_check_street_tree_batches(true, problems)
+	var args := OS.get_cmdline_user_args()
+	if "--unit" in args:
+		print("check_trees: skipping real street prop sectors")
+	else:
+		_check_prop_sectors("--street-props" in args, problems)
 	for p in problems:
 		print("check_trees: PROBLEM " + p)
 	if problems.is_empty():
@@ -158,6 +158,179 @@ func _check_blocks_crown(problems: Array[String]) -> void:
 				area += face.y * 0.5
 	if indices.size() != 32 * 3 or not is_equal_approx(area, 25.0):
 		problems.append("Blocks crown needs its 5 × 5 m underside, facing down, within 32 triangles")
+
+
+## These thresholds belong to the actual camera handoff, including the extra reach inside.
+func _check_street_profiles(problems: Array[String]) -> void:
+	var screen := Vector2(2400, 1080)
+	var reaches := [30.0, 35.0, 45.0, 60.0, 80.0]
+	for q in reaches.size():
+		for mode: ViewGraphics.View in [ViewGraphics.View.BEHIND, ViewGraphics.View.INSIDE]:
+			var street := ViewGraphics.resolve(q, false, false, mode, Camera3D.PROJECTION_PERSPECTIVE, screen, 480.0, 0.5)
+			var classic := ViewGraphics.resolve(q, false, false, mode, Camera3D.PROJECTION_ORTHOGONAL, screen, 480.0, 0.5)
+			var blocks := ViewGraphics.resolve(Tiers.LOW, true, false, mode, Camera3D.PROJECTION_PERSPECTIVE, screen, 480.0, 0.5)
+			if street.trees != reaches[q] + (5.0 if mode == ViewGraphics.View.INSIDE else 0.0) \
+					or classic.trees != 0.0 or blocks.trees != 0.0:
+				problems.append("wrong street tree ranges on tier %d, view %s" % [q, ViewGraphics.View.keys()[mode]])
+
+
+## Inspect the same surfaces placed at runtime, including the markers the foliage shader reads.
+func _check_street_tree_meshes(meshes: Dictionary[StringName, Mesh], canonical: ArrayMesh, problems: Array[String]) -> void:
+	for key: StringName in [&"near_low", &"near_high", &"far", &"far_limbs"]:
+		var mesh := meshes[key] as ArrayMesh
+		var cap := {&"near_low": 125, &"near_high": 170, &"far": 20, &"far_limbs": 56}
+		if mesh.get_surface_count() != 1 or MapBuilder._triangles_of(mesh) > cap[key] \
+				or mesh.surface_get_format(0) != canonical.surface_get_format(0):
+			problems.append("%s lost its one-surface budget or canonical vertex format" % key)
+			continue
+		var arrays := mesh.surface_get_arrays(0)
+		var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var boughs := 0
+		var branches := 0
+		var low := INF
+		var high := -INF
+		for i in pos.size():
+			var p := pos[i]
+			if uv[i] == Vector2(1, 3):
+				branches += 1
+				if key == &"far_limbs":
+					continue  # the far leader reaches below the leaf envelope to the stem
+			elif uv[i] == Vector2(1, 2):
+				boughs += 1
+			else:
+				low = minf(low, p.y)
+				high = maxf(high, p.y)
+			if p.y < 1.699 or p.y > 6.901 or Vector2(p.x, p.z).length() > 2.401:
+				problems.append("%s escapes the crown envelope at %s" % [key, p])
+				break
+		var wanted := {&"near_low": 7, &"near_high": 10, &"far_limbs": 6, &"far": 0}
+		if branches != wanted[key] * 18:
+			problems.append("%s has the wrong number of seasonal branches" % key)
+		if String(key).begins_with("near") and (boughs != 3 * 18 or low > 2.1 or high < 6.899):
+			problems.append("%s lacks the three permanent boughs or full crown height" % key)
+	var trunk := meshes[&"near_trunk"] as ArrayMesh
+	if trunk.get_surface_count() != 1 or MapBuilder._triangles_of(trunk) > 40 \
+			or not is_equal_approx(trunk.get_aabb().position.y, -1.4) or not is_equal_approx(trunk.get_aabb().end.y, 1.4):
+		problems.append("near trunk must keep the cylinder's foot and top within 40 triangles")
+
+
+## Exercise arrival from both a fresh builder and a packed sector without a city bake.
+func _check_street_tree_batches(prebuilt: bool, problems: Array[String]) -> void:
+	var map := MapBuilder.new()
+	root.add_child(map)
+	var sector := Node3D.new()
+	map._out = sector
+	map.note_solids = true
+	map.data = {"trees": [10.0, 10.0, 1.0, 0, 100.0, 10.0, 1.0, 0, 50.0, 10.0, 1.0, 1]}
+	map._build_trees()
+	if prebuilt:
+		for node: Node in sector.get_children():
+			node.owner = sector
+		var packed := PackedScene.new()
+		if packed.pack(sector) != OK:
+			problems.append("could not pack the miniature street tree sector")
+		sector.free()
+		sector = packed.instantiate() as Node3D
+	var crown: MultiMeshInstance3D
+	var trunk: MultiMeshInstance3D
+	var unchanged: Dictionary[MultiMeshInstance3D, Mesh] = {}
+	for node: MultiMeshInstance3D in sector.get_children():
+		match node.get_meta(StreetTrees.BATCH, &""):
+			&"broadleaf": crown = node
+			&"trunk": trunk = node
+			_: unchanged[node] = node.multimesh.mesh
+	if crown == null or trunk == null or unchanged.size() != 2:
+		problems.append("street tree marks must identify only the ordinary crown and trunk, including after packing")
+		sector.free()
+		map.free()
+		return
+	var original := crown.multimesh
+	var canonical := original.mesh as ArrayMesh
+	var trunk_mesh := trunk.multimesh.mesh
+	var bounds := original.custom_aabb
+	var count := original.instance_count
+	var buffer := original.buffer
+	var nodes := sector.get_child_count()
+	sector.position = Vector3(180, 0, -100)
+	var edge := sector.position + Vector3(bounds.end.x, bounds.get_center().y, bounds.get_center().z)
+	var previous := Tiers.level
+	Tiers.level = Tiers.MEDIUM
+	map.lens_trees(edge + Vector3.RIGHT * 35.1, 35.0, 0.0)
+	map.add_child(sector)
+	map.apply_sector_detail(sector)
+	var meshes := map._street_trees.meshes
+	_check_street_tree_meshes(meshes, canonical, problems)
+	if original.mesh != meshes[&"far"]:
+		problems.append("Medium summer no longer arrives with a limb-free far crown")
+	map.lens_trees(edge + Vector3.RIGHT * 35.1, 35.0, 0.6)
+	if original.mesh != meshes[&"far_limbs"]:
+		problems.append("a season change failed to restore the far seasonal limbs")
+	map.lens_trees(edge + Vector3.RIGHT * 34.9, 35.0, 0.6)
+	if original.mesh != meshes[&"near_low"] or trunk.multimesh.mesh != meshes[&"near_trunk"]:
+		problems.append("Medium street batches did not promote at the near edge")
+	map.lens_trees(edge + Vector3.RIGHT * 43.6, 35.0, 0.6)
+	if original.mesh != meshes[&"near_low"]:
+		problems.append("a street crown dropped before the 1.25x exit distance")
+	map.lens_trees(edge + Vector3.RIGHT * 43.9, 35.0, 0.6)
+	if original.mesh != meshes[&"far_limbs"]:
+		problems.append("a street crown stayed near beyond the 1.25x exit distance")
+	Tiers.level = Tiers.HIGH
+	map.lens_trees(edge, 45.0, 0.6)
+	if original.mesh != meshes[&"near_high"]:
+		problems.append("High did not replace the nearby crown with the richer variant")
+	Tiers.level = Tiers.LOW
+	map.lens_trees(edge, 30.0, 0.6)
+	if original.mesh != meshes[&"near_low"] or trunk.multimesh.mesh != trunk_mesh:
+		problems.append("Low needs the small crown and the original trunk")
+	for node: MultiMeshInstance3D in unchanged:
+		if node.multimesh.mesh != unchanged[node]:
+			problems.append("a conifer crown or a shadow twin was swapped")
+	if crown.multimesh != original or original.custom_aabb != bounds or original.instance_count != count \
+			or original.buffer != buffer or sector.get_child_count() != nodes:
+		problems.append("street tree promotion changed the batch layout or scene node count")
+	# The fences owner replaces the live MultiMesh, so the next swap must follow
+	# the node's copy and a cached sector may still have the old promoted resource.
+	# The dummy renderer cannot duplicate its buffer; make the private resource
+	# using the same constructor the runtime builder uses.
+	var spots: Array[Transform3D] = crown.get_meta(&"r2_spots")
+	var colours: Array[Color] = []
+	var custom: Array[Color] = []
+	for spot in spots:
+		colours.append(Color.WHITE)
+		custom.append(map._tree_custom(MapBuilder.TreeKind.LIME, 0.5))
+	var knocked := map._tile_multimesh(original.mesh, spots, colours, custom, range(spots.size()))
+	crown.multimesh = knocked
+	map.lens_trees(edge + Vector3.RIGHT * 90.0, 30.0, 0.6)
+	if knocked.mesh != meshes[&"far_limbs"] or original.mesh != meshes[&"near_low"]:
+		problems.append("Low winter must keep distant branches and only swap the live MultiMesh")
+	map.lens_trees(edge, 0.0, 0.6)
+	if knocked.mesh != canonical or trunk.multimesh.mesh != trunk_mesh:
+		problems.append("Classic did not restore the canonical mesh references")
+	map.remove_child(sector)
+	crown.multimesh = original
+	map.add_child(sector)
+	map.apply_sector_detail(sector)
+	if original.mesh != canonical:
+		problems.append("sector registration retained a cached street mesh")
+	map.lens_trees(edge, 30.0, 0.6)
+	sector.free()
+	if not map._street_trees._batches.is_empty() or original.mesh != canonical:
+		problems.append("unloading a promoted sector left a registered batch or a promoted resource")
+	Tiers.level = previous
+	map.free()
+
+
+func _check_prop_sectors(required: bool, problems: Array[String]) -> void:
+	for prebuilt in [false, true]:
+		var path := SectorStreamer.INDEX_SCENE if prebuilt else SectorStreamer.INDEX_JSON
+		var available := ResourceLoader.exists(path) if prebuilt else FileAccess.file_exists(path)
+		if available:
+			_check_props(prebuilt, problems)
+		elif required:
+			problems.append("street prop check needs " + path)
+		else:
+			print("check_trees: missing %s, skipping its street prop check" % path)
 
 
 ## Build or deserialize the real sector through the streamer, after the view and budget
