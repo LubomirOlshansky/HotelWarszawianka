@@ -4905,6 +4905,19 @@ func _s_o_guided() -> void:
 				_f()
 	_ok(answers == [[0, true], [1, true], [-1, true], [-1, true]], "G: one answer each, after the run has ended: %s" % [answers])
 	q.opening_offer = Callable()
+	# 2026-12-31: with the full-screen WHAT NEXT? to follow, the receipt is short and goes sooner.
+	q.choice_receipt_due = func() -> bool: return true
+	q.job = Jobs.Job.KEBAB
+	q.phase = Activity.Phase.RUN
+	q._order = {"first": true, "stand": fs, "name": "Kępa", "customer": "Ania", "road": 900.0}
+	q._result_shown("done")
+	q._kebab_result()
+	_f(roundi((Jobs.FIRST_RECEIPT_LIFE - 1.0) * 60.0))
+	_ok(not q.idle() and not r.hud.body_en.contains("wallet") and not r.hud.body_en.contains("city is yours"),
+			"G: the receipt before WHAT NEXT? is short and stays long enough to read: %s" % r.hud.body_en)
+	_f(roundi(2.0 * 60.0))
+	_ok(q.idle(), "G: the receipt before WHAT NEXT? goes by itself after %.0f s" % Jobs.FIRST_RECEIPT_LIFE)
+	q.choice_receipt_due = Callable()
 	# Astra round 2 R14: an ordinary kebab delivered retires the kept short order's first-order handling.
 	var other: int = (fs + 1) % (q._stands as Array).size()
 	while not q.stand_open(other):
