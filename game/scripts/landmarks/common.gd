@@ -1260,12 +1260,32 @@ func _mf_site(site: Dictionary, look: Dictionary, build_part := Callable()) -> v
 	for bld in parts:
 		_g = minf(_g, _ground_under(_pts(bld["p"])))
 	var g := _g
-	for bld in parts:
+	var masses := _mf_masses(site, look)
+	_mf_begin_faces(site, look, masses)
+	for part: Array in masses:
+		var poly: PackedVector2Array = part[0]
+		var foot: float = part[1]
+		var y0 := g + (foot if foot > 6.0 else 0.0)
+		for vol: Array in part[2]:
+			if build_part.is_valid():
+				build_part.call(vol[0], g, y0, g + float(vol[1]), vol[2], vol[3])
+			else:
+				_mf_part(vol[0], g, y0, g + float(vol[1]), vol[2], vol[3])
+		_collide(poly)
+		if foot < 0.5:
+			pocket_rings.append(poly)  # its notches and the slits to its neighbours are closed for a sliding car (PT-7)
+	_mode = M_STONE
+
+
+## Resolve the same volumes for the facade survey and the build, including measured roof cuts.
+## Each part holds its outline, mapped foot and resolved volumes (ring, height, look and roof).
+func _mf_masses(site: Dictionary, look: Dictionary) -> Array[Array]:
+	var masses: Array[Array] = []
+	for bld: Dictionary in site["parts"]:
 		var poly := _mf_outline(bld, look)
 		if poly.size() < 3:
 			continue
 		var foot := float(bld.get("mh", 0.0))
-		var y0 := g + (foot if foot > 6.0 else 0.0)
 		var h := float(bld["h"])
 		var roof := {}
 		var rise := float(bld.get("ridge", 0.0)) - float(bld.get("eave", 0.0))
@@ -1278,6 +1298,7 @@ func _mf_site(site: Dictionary, look: Dictionary, build_part := Callable()) -> v
 		if bld.has("rondo") and site["key"].begins_with("sf_rondo_waszyngtona_"):
 			part_look = part_look.merged({"rondo": bld["rondo"]}, true)
 		var lower: Array = look.get("roof_under", [])
+		var volumes: Array[Array] = []
 		for vol: Array in _mf_volumes(poly, h, part_look):
 			var height := float(vol[1])
 			var finish := part_look if vol.size() < 3 else part_look.merged({"wall": vol[2]}, true)
@@ -1285,14 +1306,13 @@ func _mf_site(site: Dictionary, look: Dictionary, build_part := Callable()) -> v
 			if not lower.is_empty() and height <= float(lower[0]):
 				finish = finish.merged({"roof": lower[1], "roof_shape": "flat", "attic": {}}, true)
 				vol_roof = {}
-			if build_part.is_valid():
-				build_part.call(vol[0], g, y0, g + height, finish, vol_roof)
-			else:
-				_mf_part(vol[0], g, y0, g + height, finish, vol_roof)
-		_collide(poly)
-		if foot < 0.5:
-			pocket_rings.append(poly)  # its notches and the slits to its neighbours are closed for a sliding car (PT-7)
-	_mode = M_STONE
+			volumes.append([vol[0], height, finish, vol_roof])
+		masses.append([poly, foot, volumes])
+	return masses
+
+
+func _mf_begin_faces(_site: Dictionary, _look: Dictionary, _masses: Array[Array]) -> void:
+	pass
 
 
 func _mf_outline(part: Dictionary, look: Dictionary) -> PackedVector2Array:
@@ -1351,12 +1371,28 @@ func _mf_volumes(poly: PackedVector2Array, h: float, look: Dictionary) -> Array:
 	return out
 
 
+## The style and look the wall emitter and pavement survey use for the same edge.
+func _mf_face_look(a: Vector2, b: Vector2, out: Vector2, height: float, look: Dictionary, roof: Dictionary) -> Array:
+	var style := ""
+	var face_look := look
+	for f: Array in look["fronts"]:
+		if out.dot(f[0]) > 0.6:
+			style = f[1]
+			face_look = look.merged(f[2], true) if f.size() > 2 else look
+	if height >= float(look.get("skin_over", INF)) or height < float(look.get("skin_under", 0.0)):
+		style = ""   # a tower shaft stays all skin, and so does a low podium
+	var wall: Color = look["wall"]
+	if style == "" and look.has("party") and not roof.is_empty() and not _mf_open(a, b, roof["open"]):
+		style = "blank"
+		wall = look["party"]
+	return [style, face_look, wall]
+
+
 ## One part: walls from `y0` (over the ground `g` for a part that bridges a gate) to `top`, the
 ## faces dressed by `look`, a roof with a parapet and a plant room; or, with `roof` ({"rise": m,
 ## "open": [[x0, z0, x1, z1]] the outline edges that face a street or court, front_set.py roofs),
 ## LoD2's pitched roof: slopes up from the open edges, straight gables on the party walls.
 func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: Dictionary, roof := {}) -> void:
-	var wall: Color = look["wall"]
 	var bridged := y0 > g + 0.5
 	var n := poly.size()
 	var slope: Array[bool] = []   # per edge: a street front (a mansard slopes over it)
@@ -1372,20 +1408,12 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 			continue
 		var out := _out(poly, a, b)
 		var width := kit_front_out(a, b, out)
-		if not rondo.is_empty() and _mf_rondo_face(width, g, top, look, rondo):
+		if not rondo.is_empty() and _mf_rondo_face(width, g, top, look, rondo, bridged):
 			continue
-		var style := ""
-		var face_look := look
-		for f: Array in look["fronts"]:
-			if out.dot(f[0]) > 0.6:
-				style = f[1]
-				face_look = look.merged(f[2], true) if f.size() > 2 else look
-		if top - g >= float(look.get("skin_over", INF)) or top - g < float(look.get("skin_under", 0.0)):
-			style = ""   # a tower shaft stays all skin, and so does a low podium
-		var face_wall := wall
-		if style == "" and look.has("party") and not roof.is_empty() and not _mf_open(a, b, roof["open"]):
-			style = "blank"
-			face_wall = look["party"]
+		var dress := _mf_face_look(a, b, out, top - g, look, roof)
+		var style: String = dress[0]
+		var face_look: Dictionary = dress[1]
+		var face_wall: Color = dress[2]
 		slope[i] = style not in ["", "blank"]
 		if look.has("profiled") and _mf_profile_face(width, g, y0, top, face_look, style, bridged):
 			continue
@@ -1416,52 +1444,72 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 		_mf_rondo_crown(top + 0.2, rondo["crown"])
 
 
-## Rondo's five landmark parts can anchor a billboard or continuous facade treatment to a
-## mapped edge. The arc blocks have shops on the inner curve and flats on the outer curve.
-func _mf_rondo_face(width: float, g: float, top: float, look: Dictionary, details: Dictionary) -> bool:
+## Rondo's billboards and continuous fronts are anchored to an edge before ordinary facades.
+func _mf_rondo_row(width: float, details: Dictionary) -> Dictionary:
+	var end := _w(width, 0.0)
+	for row: Dictionary in details.get("faces", []):
+		var at: Array = row["at"]
+		var anchor := Vector2(at[0], at[1])
+		if anchor.distance_to(Geometry2D.get_closest_point_to_segment(anchor, _o, end)) <= 0.32:
+			return row
+	return {}
+
+
+func _mf_rondo_inner(arc: Dictionary) -> bool:
+	var street: Array = arc["street"]
+	return _b.dot(Vector2(street[0], street[1])) >= 0.0
+
+
+func _mf_rondo_grade(first: float, _pitch: float, floors: int, _top: float, _bridged: bool) -> Dictionary:
+	return {"first": first, "floors": floors}
+
+
+## The arc blocks have shops on the inner curve and flats over entrances on the outer curve.
+func _mf_rondo_face(width: float, g: float, top: float, look: Dictionary, details: Dictionary, bridged: bool) -> bool:
 	var end := _w(width, 0.0)
 	var wall: Color = look["wall"]
 	var frame: Color = look["frame"]
 	_mode = M_STONE
-	for row: Dictionary in details.get("faces", []):
-		var at: Array = row["at"]
-		var anchor := Vector2(at[0], at[1])
-		if anchor.distance_to(Geometry2D.get_closest_point_to_segment(anchor, _o, end)) > 0.32:
-			continue
+	var row := _mf_rondo_row(width, details)
+	if not row.is_empty():
 		if row.has("board"):
 			_wall(_o, end, g - 0.4, top, _b, Color(row.get("wall", wall)))
 			_mf_rondo_board(width, g, row["board"])
 		elif row.has("gallery"):
-			_mf_rondo_gallery(width, g, top, look, row["gallery"])
+			_mf_rondo_gallery(width, g, top, look, row["gallery"], bridged)
 		elif row.has("ribbon"):
-			_mf_rondo_slab(width, g, top, look, row["ribbon"])
+			_mf_rondo_slab(width, g, top, look, row["ribbon"], bridged)
 		elif row.has("return"):
 			_wall(_o, end, g - 0.4, top, _b, wall)
 			var side: Array = row["return"]
-			_mf_rondo_returns(g, top, look, float(side[0]), float(side[1]))
+			var grade := _mf_rondo_grade(g + 5.03, 2.73, 6, top, bridged)
+			_mf_rondo_returns(g + (float(grade["first"]) - (g + 5.03)), top, look, float(side[0]), float(side[1]))
 		else:
 			_wall(_o, end, g - 0.4, top, _b, Color(row.get("wall", wall)))
 		return true
 	if not details.has("arc"):
 		return false
 	var arc: Dictionary = details["arc"]
-	var street: Array = arc["street"]
-	if _b.dot(Vector2(street[0], street[1])) < 0.0:
-		_mf_rondo_arc_flats(width, g, top, look, arc)
+	if not _mf_rondo_inner(arc):
+		_mf_rondo_arc_flats(width, g, top, look, arc, bridged)
 		return true
-	var ground := g + float(look["ground"])
-	var pitch := (top - ground - 0.45) * 0.5
+	var original := g + float(look["ground"])
+	var pitch := (top - original - 0.45) * 0.5
+	var grade := _mf_rondo_grade(original, pitch, 2, top, bridged)
+	var ground: float = grade["first"]
 	var base := Color(arc["base"])
 	_wall(_o, end, g - 0.4, ground, _b, base)
 	if width > 0.6:
-		kit_shop_band(0.1, width - 0.1, g + 0.46, ground - 0.68, 3.6, PAL_GLASS_STEEL)
+		kit_shop_band(0.1, width - 0.1, g + 0.46, ground - 0.68, 3.6, PAL_GLASS_STEEL, -1.0,
+				grade.get("shop", Callable()))
+		var street: Array = arc["street"]
 		if width > 2.2 and _b.dot(Vector2(street[0], street[1])) > 0.25:
 			var awning := Color(arc["awning"]).lightened(fposmod(_o.x * 0.73, 0.14))
 			kit_ledge(0.23, width - 0.23, ground - 0.6, 0.19, awning, 0.76)
-			_collide_proud(0.23, width - 0.23, 0.76, ground - 0.6, ground - 0.41)
+			_collide_proud(0.23, width - 0.23, 0.76, original - 0.6, original - 0.41)
 	_mode = M_STONE
 	var foot := ground
-	for k in 2:
+	for k in int(grade["floors"]):
 		var sill := ground + k * pitch + 0.83
 		var head := sill + 1.54
 		_wall(_o, end, foot, sill, _b, Color(arc["band"]))
@@ -1477,11 +1525,14 @@ func _mf_rondo_face(width: float, g: float, top: float, look: Dictionary, detail
 
 
 ## The outer crescent's thin white piers and slab edges form a grid around the flats.
-func _mf_rondo_arc_flats(width: float, g: float, top: float, look: Dictionary, arc: Dictionary) -> void:
+func _mf_rondo_arc_flats(width: float, g: float, top: float, look: Dictionary, arc: Dictionary, bridged: bool) -> void:
 	var frame := Color(arc["grid"])
 	var panels: Array = arc["panels"]
-	var first := g + 2.66
-	var pitch := (top - first - 0.24) / 3.0
+	var original := g + 2.66
+	var pitch := (top - original - 0.24) / 3.0
+	var grade := _mf_rondo_grade(original, pitch, 3, top, bridged)
+	var first: float = grade["first"]
+	var door_levels: Callable = grade.get("door", Callable())
 	_wall(_o, _w(width, 0.0), g - 0.4, first, _b, Color(arc["back_base"]))
 	_wall(_o, _w(width, 0.0), first, top, _b, frame)
 	if width < 0.86:
@@ -1497,11 +1548,16 @@ func _mf_rondo_arc_flats(width: float, g: float, top: float, look: Dictionary, a
 		if pattern < 3 and step > 1.45:
 			var garage := pattern == 0 and step > 2.6
 			var door := minf(half - 0.08, 1.13 if garage else 0.49)
+			var sill := g + 0.08
 			var door_top := g + (2.13 if garage else 2.24)
-			_kquad(u - door - 0.08, u + door + 0.08, g + 0.07, door_top + 0.1, 0.033, frame.darkened(0.15))
-			_kquad(u - door, u + door, g + 0.08, door_top, 0.067, Color(arc["doors"]))
+			if door_levels.is_valid():
+				var opening: Array[float] = door_levels.call(Vector2(u - door, u + door), sill, door_top, g - 0.4)
+				sill = opening[0]
+				door_top = opening[1]
+			_kquad(u - door - 0.08, u + door + 0.08, sill - 0.01, door_top + 0.1, 0.033, frame.darkened(0.15))
+			_kquad(u - door, u + door, sill, door_top, 0.067, Color(arc["doors"]))
 		var reach := (0.74 if pattern < 3 else 0.42) if step > 1.7 else 0.0
-		for level in 3:
+		for level in int(grade["floors"]):
 			var y := first + level * pitch
 			var sill := y + 0.59
 			var head := y + pitch - 0.22
@@ -1514,7 +1570,7 @@ func _mf_rondo_arc_flats(width: float, g: float, top: float, look: Dictionary, a
 			var color := Color(panels[(seed + bay + (1 if level == 2 else 0)) % panels.size()])
 			if reach > 0.0:
 				kit_ledge(u - half, u + half, y + 0.18, 0.18, frame, reach)
-				_collide_proud(u - half, u + half, reach, y + 0.18, y + 1.03)
+				_collide_proud(u - half, u + half, reach, original + level * pitch + 0.18, original + level * pitch + 1.03)
 				_kbox(u - half + 0.04, u + half - 0.04, reach - 0.11, reach - 0.015,
 						y + 0.18, y + 1.03, color)
 			else:
@@ -1540,25 +1596,36 @@ func _mf_rondo_board(width: float, g: float, board: Array) -> void:
 
 
 ## Continuous balcony slabs with alternating solid and open panels, shifted by a bay each floor.
-func _mf_rondo_gallery(width: float, g: float, top: float, look: Dictionary, spec: Array) -> void:
+func _mf_rondo_gallery(width: float, g: float, top: float, look: Dictionary, spec: Array, bridged: bool) -> void:
 	var wall: Color = look["wall"]
 	var dark := wall.darkened(0.60)
 	var rail := Color("#414345")
-	_wall(_o, _w(width, 0), g - 0.4, g + 1.55, _b, wall.darkened(0.29))
-	_wall(_o, _w(width, 0), g + 1.55, top, _b, dark)
+	var grade := _mf_rondo_grade(g + 1.65, 2.73, 5, top, bridged)
+	var first: float = grade["first"]
+	var shift := first - (g + 1.65)
+	var ground_sill: Callable = grade.get("window", Callable())
+	_wall(_o, _w(width, 0), g - 0.4, g + 1.55 + shift, _b, wall.darkened(0.29))
+	_wall(_o, _w(width, 0), g + 1.55 + shift, top, _b, dark)
 	var count := int(spec[0])
 	var phase := int(spec[1])
 	var bay := (width - 0.44) / count
 	var edge := 1.23
 	kit_flat(6.0)
-	for k in 5:
-		var y := g + 1.65 + 2.73 * k
+	for k in int(grade["floors"]):
+		var y := first + 2.73 * k
 		_kbox(0.16, width - 0.16, -0.03, edge, y - 0.19, y, wall)
-		_collide_proud(0.16, width - 0.16, edge, y - 0.19, y + 0.92)
+		_collide_proud(0.16, width - 0.16, edge, y - shift - 0.19, y - shift + 0.92)
 		for i in count:
 			var left := 0.22 + i * bay
 			var right := left + bay
-			kit_casement((left + right) * 0.5, y + 0.21, 1.92, bay * 0.4, look["frame"], PAL_GLASS_DARK, Bars.THIRDS, false)
+			var centre := (left + right) * 0.5
+			var sill := y + 0.21
+			var height := 1.92
+			if k == 0 and ground_sill.is_valid():
+				var adjusted := float(ground_sill.call(Vector2(centre - bay * 0.4, centre + bay * 0.4), sill, sill + height))
+				height -= adjusted - sill
+				sill = adjusted
+			kit_casement(centre, sill, height, bay * 0.4, look["frame"], PAL_GLASS_DARK, Bars.THIRDS, false)
 			if (i + k + phase) % 2 == 0:
 				_kquad(left, right, y, y + 0.92, edge, wall)
 			else:
@@ -1573,19 +1640,23 @@ func _mf_rondo_gallery(width: float, g: float, top: float, look: Dictionary, spe
 
 
 ## Francuska's other slab has warm infill between wide windows and stacked concrete end balconies.
-func _mf_rondo_slab(width: float, g: float, top: float, look: Dictionary, spec: Array) -> void:
+func _mf_rondo_slab(width: float, g: float, top: float, look: Dictionary, spec: Array, bridged: bool) -> void:
 	var wall: Color = look["wall"]
 	var left := float(spec[0])
 	var right := float(spec[1])
 	var bays := int(spec[2])
-	_wall(_o, _w(width, 0), g - 0.4, g + 1.43, _b, Color("#505051"))
-	_wall(_o, _w(width, 0), g + 1.43, top, _b, wall)
+	var grade := _mf_rondo_grade(g + 5.03, 2.73, 6, top, bridged)
+	var first: float = grade["first"]
+	var shift := first - (g + 5.03)
+	_wall(_o, _w(width, 0), g - 0.4, g + 1.43 + shift, _b, Color("#505051"))
+	_wall(_o, _w(width, 0), g + 1.43 + shift, top, _b, wall)
 	if width > 4.0:
-		kit_shop_band(0.28, width - 0.28, g + 1.61, g + 4.47, 2.6, PAL_GLASS_STEEL)
-		kit_ledge(0.10, width - 0.10, g + 1.2, 0.21, Color("#535456"), 0.48)
+		kit_shop_band(0.28, width - 0.28, g + 1.61, g + 4.47 + shift, 2.6, PAL_GLASS_STEEL, -1.0,
+				grade.get("shop", Callable()))
+		kit_ledge(0.10, width - 0.10, g + 1.2 + shift, 0.21, Color("#535456"), 0.48)
 	kit_flat(6.0)
-	for k in 6:
-		var y := g + 5.03 + 2.73 * k
+	for k in int(grade["floors"]):
+		var y := first + 2.73 * k
 		var pitch := (right - left) / bays
 		_kquad(left, right, y + 0.67, y + 2.08, 0.045, look["accent"])
 		kit_face(0.065)
@@ -1594,9 +1665,9 @@ func _mf_rondo_slab(width: float, g: float, top: float, look: Dictionary, spec: 
 					look["frame"], PAL_GLASS_DARK, Bars.THIRDS, false)
 		kit_face(0.0)
 	if left > 1.6:
-		_mf_rondo_returns(g, top, look, 0.14, left - 0.14)
+		_mf_rondo_returns(g + shift, top, look, 0.14, left - 0.14)
 	if width - right > 1.6:
-		_mf_rondo_returns(g, top, look, right + 0.14, width - 0.14)
+		_mf_rondo_returns(g + shift, top, look, right + 0.14, width - 0.14)
 
 
 func _mf_rondo_returns(g: float, top: float, look: Dictionary, left: float, right: float) -> void:
