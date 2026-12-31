@@ -63,6 +63,20 @@ const Traffic := preload("res://scripts/traffic.gd")
 const Manners := preload("res://scripts/traffic_manners.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Pursuit := preload("res://scripts/street_pursuit.gd")
+const BoarCrossing := preload("res://scripts/boar_crossing.gd")
+const Motorcade := preload("res://scripts/motorcade.gd")
+const Pacer := preload("res://scripts/pacer.gd")
+const TimeOfDay := preload("res://scripts/time_of_day.gd")
+
+## Park both new moments, including their DEV starts, with one switch.
+const CROSSING_AND_COLUMN := true
+## The column by itself, off until it reads from behind the car: it queued behind a bus and one car of the five was
+## seen (31 Dec). `--motorcade=now` still sends it.
+const COLUMN_COMES := false
+static var BOAR_REST := Pacer.num("street_moments", "boar_rest")
+static var BOAR_TRY := Pacer.span("street_moments", "boar_try")
+static var BOAR_DUSK := Pacer.num("street_moments", "boar_dusk")
+static var COLUMN_REST := Pacer.num("street_moments", "motorcade_rest")
 
 const TICK := 0.25
 ## The big moments' kinds: the memory's (road_rules.gd Recency) and the exposure report's.
@@ -209,6 +223,16 @@ var wait := 0.0
 var run := {}
 ## The police after someone else, and its share of the emergency runs now (a check sets 0 or 1).
 var pursuit := Pursuit.new(self)
+var crossing := BoarCrossing.new(self)
+var motorcade := Motorcade.new(self)
+var _boar_now := false
+var _column_now := false
+var _column_loop := false
+var _boar_next := INF
+var _forced_try := 0.0
+var _street_ready: Callable
+var _look: Callable
+var _map_data := {}
 var pursuit_share := Pursuit.SHARE
 ## --pursuit=now: one from close behind, 2 s in; --pursuit=loop: one after another.
 var _pursuit_now := false
@@ -274,9 +298,22 @@ func install(ctx) -> bool:
 	car = ctx.car
 	vehicle = ctx.vehicle
 	hour = ctx.hour
+	crossing.on = CROSSING_AND_COLUMN
+	motorcade.on = CROSSING_AND_COLUMN and COLUMN_COMES
+	_map_data = ctx.data
+	if ctx.jobs != null:
+		motorcade.stands = ctx.jobs.stand_points()
+		_street_ready = ctx.jobs.free_now
+	if ctx.tod != null:
+		_look = ctx.tod.look_mode
 	if ctx.missions != null:
 		hospitals = ctx.missions.places.hospitals
 	# Its test flags (dev_flags.gd): off in a test run unless asked for, as the crash scenes.
+	var rescue: Node = ctx.missions
+	if rescue != null:
+		var may_start := _street_ready
+		_street_ready = func() -> bool:
+			return not rescue.has_target() and (not may_start.is_valid() or bool(may_start.call()))
 	var f = ctx.flags
 	if f != null:
 		_sample_seed = f.street_seed
@@ -289,6 +326,11 @@ func install(ctx) -> bool:
 		pursuit.on = f.pursuit_flag in ["on", "now"] or (f._crash_auto and Pursuit.ON and f.pursuit_flag != "0")
 		_pursuit_loop = f.pursuit_flag == "loop"
 		_pursuit_now = _pursuit_loop or f.pursuit_flag == "now"
+		_boar_now = CROSSING_AND_COLUMN and f.boar_crossing_flag == "now"
+		_column_loop = CROSSING_AND_COLUMN and f.motorcade_flag == "loop"
+		_column_now = _column_loop or (CROSSING_AND_COLUMN and f.motorcade_flag == "now")
+		crossing.on = CROSSING_AND_COLUMN and (_boar_now or (f._crash_auto and f.boar_crossing_flag.is_empty()))
+		motorcade.on = CROSSING_AND_COLUMN and (_column_now or (COLUMN_COMES and f._crash_auto and f.motorcade_flag != "0"))
 		wedding_on = f.wedding_flag != "0" and (f._crash_auto or f.wedding_flag != "")
 		_wed_now = f.wedding_flag == "now"
 		elka_on = f._crash_auto or f.elka_flag > 0.0 or f.elka_stall
@@ -307,6 +349,10 @@ func setup(seed_value := -1) -> void:
 	_recency.vary(posmod(_rng.state, 1000) / 999.0)
 	_honk_wait = 30.0
 	wed_wait = _rng.randf_range(WED_FIRST.x, WED_FIRST.y)
+	if crossing.on:
+		crossing.setup(traffic.get_world_3d(), _map_data)
+		_boar_next = _next_boar_try()
+	_map_data = {}
 	if traffic.has_signal("bumped_police"):
 		traffic.bumped_police.connect(_on_bumped)
 	if traffic.has_signal("bumped_siren"):
@@ -322,6 +368,8 @@ func _process(dt: float) -> void:
 	if dt <= 0.0:
 		return
 	var t0 := Time.get_ticks_usec()
+	if crossing.active():
+		crossing.frame(dt)
 	_t += dt
 	if _t >= TICK:
 		step(_t)
@@ -330,6 +378,11 @@ func _process(dt: float) -> void:
 
 
 func _exit_tree() -> void:
+	if crossing.active() and is_instance_valid(traffic):
+		crossing.end()
+	crossing.dispose()
+	if motorcade.active() and is_instance_valid(traffic):
+		motorcade.end()
 	if log_on:
 		_log("end (%d sent, %d of them fire engines, %d let through, %d blocked, %d hit, %d honks; %d convoys, %d guests, %d Elka lines, %d pursuits)" % [
 				sent, fires, thanked, blocked, hits, honks, convoys, guests, elka_lines, pursuit.sent])
@@ -342,7 +395,11 @@ func step(dt: float) -> void:
 	_recency.advance(dt, not bool(v[2]) and float(v[1]) > Rules.PACING_SPEED * 3.6)
 	if _big_out() and _quiet():
 		_leave_unseen()
-	if (ambulance_on or pursuit.on) and run.is_empty() and pursuit.out.is_empty():
+	if crossing.active():
+		crossing.step(dt, v)
+	if motorcade.active():
+		motorcade.step(dt, v)
+	if (ambulance_on or pursuit.on or motorcade.on) and run.is_empty() and pursuit.out.is_empty() and not motorcade.active():
 		wait -= dt
 	if not run.is_empty():
 		if _recency.needs_observation():
@@ -356,7 +413,9 @@ func step(dt: float) -> void:
 		else:
 			_convoy_step(dt, v)
 	if not _big_out() and stall.is_empty():
-		if _pursuit_now and not _quiet() and not _peer_active():
+		if _boar_now or _column_now:
+			_stage_now(v)
+		elif _pursuit_now and not _quiet() and not _peer_active():
 			if pursuit.send(true):
 				_pursuit_now = _pursuit_loop
 		else:
@@ -369,13 +428,14 @@ func step(dt: float) -> void:
 
 
 func moment_status() -> Dictionary:
-	return _recency.status(not convoy.is_empty() or pursuit.running() or not (run.is_empty() or bool(run["done"])),
+	return _recency.status(crossing.active() or motorcade.active() or not convoy.is_empty() or pursuit.running() \
+			or not (run.is_empty() or bool(run["done"])),
 			not stall.is_empty() and float(stall["t"]) >= 0.0, _prepared_near)
 
 
 ## A big moment of this owner's has its cars on the street.
 func _big_out() -> bool:
-	return not (run.is_empty() and convoy.is_empty() and pursuit.out.is_empty())
+	return crossing.active() or motorcade.active() or not (run.is_empty() and convoy.is_empty() and pursuit.out.is_empty())
 
 
 func _peer_active() -> bool:
@@ -387,6 +447,36 @@ func _peer_active() -> bool:
 
 func _quiet() -> bool:
 	return hushed.is_valid() and bool(hushed.call())
+
+
+## These two moments also keep clear of active drives and rescue targets through the activity kit.
+func _quiet_new(v: Array) -> bool:
+	return bool(v[2]) or _quiet() or (_street_ready.is_valid() and not bool(_street_ready.call()))
+
+
+func _stage_now(v: Array) -> void:
+	if _clock < _forced_try or _quiet_new(v) or _peer_active():
+		return
+	_forced_try = _clock + 1.0
+	if _boar_now and crossing.send(v, true, []):
+		_boar_now = false
+	elif _column_now and motorcade.send(v, true):
+		_column_now = _column_loop
+
+
+func _next_boar_try() -> float:
+	var dusk := _look.is_valid() and int(_look.call()) == TimeOfDay.DUSK
+	return _clock + _rng.randf_range(BOAR_TRY.x, BOAR_TRY.y) * (BOAR_DUSK if dusk else 1.0)
+
+
+func _rest_crossing() -> void:
+	crossing.ready_at = _clock + BOAR_REST
+	_boar_next = crossing.ready_at
+
+
+func _rest_motorcade() -> void:
+	motorcade.ready_at = _clock + (5.0 if _column_loop else COLUMN_REST)
+	wait = _rng.randf_range(GAP.x, GAP.y)
 
 
 ## A race, a chase, the first lesson or a story scene began: what the player can't see is over.
@@ -408,7 +498,9 @@ func _leave_unseen() -> void:
 func _schedule(v: Array) -> void:
 	var kind := _prepared_kind
 	if kind.is_empty():
-		if (ambulance_on or pursuit.on) and wait <= 0.0:
+		if crossing.on and _clock >= _boar_next and float(v[1]) >= 12.0:
+			kind = "boars"
+		elif (ambulance_on or pursuit.on or motorcade.on) and wait <= 0.0:
 			kind = "emergency"
 		elif wedding_on and wed_wait <= 0.0:
 			kind = "wedding"
@@ -433,8 +525,18 @@ func _schedule(v: Array) -> void:
 	var allowed := Rules.may_activate(_prepared_near, _recency, others)
 	_prepared_near = {}
 	_prepared_kind = ""
-	if allowed and (_send_emergency() if kind == "emergency" else send_convoy(false)):
-		return
+	if allowed:
+		match kind:
+			"emergency":
+				if _send_emergency(v):
+					return
+			"boars":
+				_boar_next = _next_boar_try()
+				if crossing.send(v, false, others):
+					return
+			"wedding":
+				if send_convoy(false):
+					return
 	if allowed:
 		Exposure.no_room(&"road_life", StringName(kind))
 	_defer(kind, RouteAhead.RETRY_SECONDS)
@@ -444,7 +546,10 @@ func _can_prepare(kind: String, v: Array) -> bool:
 	if bool(v[2]) or _quiet():
 		return false
 	if kind == "emergency":
-		return (ambulance_on and (_recency.rested(FIRE) or _recency.rested(AMBULANCE))) or _pursuit_rested()
+		return (ambulance_on and (_recency.rested(FIRE) or _recency.rested(AMBULANCE))) \
+				or _pursuit_rested() or _column_rested(v)
+	if kind == "boars":
+		return crossing.rested() and _recency.rested(BoarCrossing.KIND) and not _quiet_new(v)
 	if kind == "wedding":
 		if not _recency.rested(WEDDING):
 			return false
@@ -458,15 +563,21 @@ func _pursuit_rested() -> bool:
 
 
 ## The emergency slot's next run: the police after someone else, or an ambulance or a fire engine.
-func _send_emergency() -> bool:
-	if _pursuit_rested():
-		var crew_rests := not ambulance_on or not (_recency.rested(FIRE) or _recency.rested(AMBULANCE))
-		if (crew_rests or _rng.randf() < pursuit_share) and pursuit.send(false):
-			return true
-		if crew_rests:
-			return false
-	return send(false)
+func _column_rested(v: Array) -> bool:
+	return motorcade.on and motorcade.rested() and _recency.rested(Motorcade.KIND) and not _quiet_new(v)
 
+
+func _send_emergency(v: Array) -> bool:
+	var crew := ambulance_on and (_recency.rested(FIRE) or _recency.rested(AMBULANCE))
+	var chase := _pursuit_rested()
+	var column := _column_rested(v)
+	if column and (not (crew or chase) or _rng.randf() < Motorcade.SHARE):
+		if motorcade.send(v, false):
+			return true
+		column = false
+	if chase and (not crew or _rng.randf() < pursuit_share) and pursuit.send(false):
+		return true
+	return (crew and send(false)) or (column and motorcade.send(v, false))
 
 ## The pursuit's tick. One that ended early and unseen comes again soon; one stuck in traffic doesn't.
 func _pursuit_step(dt: float, v: Array) -> void:
@@ -481,6 +592,8 @@ func _defer(kind: String, retry: float) -> void:
 	_prepared_kind = ""
 	if kind == "emergency":
 		wait = retry
+	elif kind == "boars":
+		_boar_next = maxf(_boar_next, _clock + retry)
 	else:
 		wed_wait = retry
 
@@ -1134,6 +1247,7 @@ func _stall_over(why: String) -> void:
 ## The player's horn (main.gd `_honk`) at `at`: an Elka near ahead gets the instructor's word, a
 ## wedding convoy near makes the player a guest (once a convoy) and honks back.
 func honk(at: Vector3) -> void:
+	crossing.honk(at)
 	var me := Vector2(at.x, at.z)
 	if elka_on and _clock - _elka_honk_at > 6.0:
 		for o in traffic.drivers():
@@ -1313,6 +1427,16 @@ func _toast(tag: String, n: int) -> void:
 	if l.is_empty():
 		return
 	hud.toast(String(l[0]).replace("{n}", str(n)), String(l[1]).replace("{n}", str(n)), Messages.INFO)
+
+
+## A waiting driver's line follows the same generation-safe chatter rule as the other scenes.
+func _street_line(d: Traffic.Driver, group: String, colour: Color, tag := "") -> void:
+	if dialogue == null:
+		return
+	var at := d.pos
+	var generation := d.generation
+	var anchor := func() -> Vector3: return d.pos if d.active and d.generation == generation else at
+	dialogue.say_ambient(anchor, "", group, tag, 3.0, colour, 2.9, tag != "")
 
 
 ## A line over driver d (the paramedic, the firefighter, the driver behind, an Elka, a wedding

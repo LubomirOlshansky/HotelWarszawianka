@@ -304,6 +304,8 @@ var wedding_flag := ""
 ## Road life (street_pursuit.gd): --pursuit=now (the police after someone else, from close behind, then
 ## on the timer), =loop (one after another), =0 (none), =on (on the timer in a test run too).
 var pursuit_flag := ""
+var motorcade_flag := ""
+var boar_crossing_flag := ""
 var elka_flag := -1.0
 var elka_stall := false
 ## F 2026-12-20 (bike_riders.gd): --bikes=X, that share of the band's town cars are mopeds and
@@ -1526,6 +1528,8 @@ func parse_with(args: PackedStringArray) -> void:
 			wedding_flag = arg.trim_prefix("--wedding=")
 		elif arg.begins_with("--pursuit="):
 			pursuit_flag = arg.trim_prefix("--pursuit=")
+		elif arg.begins_with("--motorcade="):
+			motorcade_flag = arg.trim_prefix("--motorcade=")
 		elif arg == "--elka=stall":
 			elka_stall = true
 		elif arg.begins_with("--elka="):
@@ -1632,7 +1636,9 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--life-log":
 			life_log = true
 		elif arg.begins_with("--boars="):
-			boars_flag = {"off": 0, "auto": 1, "force": 2, "show": 3}.get(arg.trim_prefix("--boars="), 1)
+			var boars := arg.trim_prefix("--boars=")
+			boar_crossing_flag = boars if boars in ["now", "0", "off"] else ""
+			boars_flag = {"off": 0, "0": 0, "now": 0, "auto": 1, "force": 2, "show": 3}.get(boars, 1)
 		elif arg.begins_with("--boar-site="):
 			boar_site = arg.trim_prefix("--boar-site=")
 		elif arg == "--boar-log":

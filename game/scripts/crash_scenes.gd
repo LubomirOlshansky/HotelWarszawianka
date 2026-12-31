@@ -332,6 +332,8 @@ var manhole_share := MANHOLE_SHARE
 var pavement := Pavement.new()
 var skits := Skits.new()
 var _skit_search_at := 0
+## The longest single search for a place this drive (us), for --crash-log.
+var search_peak := 0
 ## The kinds beside the kerb still to be tried where the street has no room for another one.
 var _beside: Array[String] = []
 ## Which of Pavement.SLIDES the search for a place beside the kerb tries this tick.
@@ -498,7 +500,7 @@ func _process(dt: float) -> void:
 
 func _exit_tree() -> void:
 	if log_on:
-		_log("end (%d placed, %d cleared%s)" % [placed, cleared, ", 1 out" if not scene.is_empty() else ""])
+		_log("end (%d placed, %d cleared%s, longest search %d us)" % [placed, cleared, ", 1 out" if not scene.is_empty() else "", search_peak])
 
 
 ## A distinct long leg earns one delivery once the player has actually seen it.
@@ -713,7 +715,9 @@ func _schedule(v: Array, moving: bool) -> void:
 	var candidates := RouteAhead.candidates(graph, snapshot, player, heading, speed, _road_request)
 	if van_due:
 		_van_attempts += 1
+	var searched := Time.get_ticks_usec()
 	var spot := _select_spot(from, heading, false, Vector2.INF, kind, candidates, true)
+	search_peak = maxi(search_peak, Time.get_ticks_usec() - searched)
 	if spot.is_empty():
 		if _kerb_kind(kind):
 			_slide = (_slide + 1) % Pavement.SLIDES.size()

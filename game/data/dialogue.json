@@ -9281,6 +9281,28 @@
     ["{p} ‰ · MANDAT {zl} ZŁ · −{n} RESPEKTU", "{p} ‰ · {zl} ZŁ FINE · −{n} RESPECT", {"only": "toast_drunk"}],
     ["KONTROLA POMINIĘTA · −{n} RESPEKTU", "SKIPPED THE CHECK · −{n} RESPECT", {"only": "toast_passed"}]
   ],
+  "boar_crossing": [
+    ["Dziki mają pierwszeństwo.", "Boars have right of way."],
+    ["To nie korek. To rodzina.", "Family crossing. We wait."],
+    ["Mały, trzymaj się mamy.", "Stay with Mum, little one."],
+    ["Powiśle. Rodzinny spacer.", "Powiśle. Family outing."],
+    ["Pani dzikowa, proszę.", "After you, Mrs Boar."],
+    ["Maluch zamyka kolumnę.", "Tiny tail guard."],
+    ["Na Dmowskiego też stoją.", "Dmowskiego's backed up too."],
+    ["Przerwa na żołędzie.", "Acorn break."]
+  ],
+  "motorcade": [
+    ["Pewnie po kebaba.", "Probably off for a kebab."],
+    ["Ja też się spieszę, a nie wyję.", "I'm in a hurry too. You don't hear me howling."],
+    ["Kolumna. Na rondzie i tak się spotkamy.", "The convoy. I'll see them at the roundabout anyway."],
+    ["Drugi raz koło Palmy. Liczę.", "Second lap past the Palm. I'm counting."],
+    ["Pod Belwederem kiedyś autobus ich przytrzymał.", "A bus once held them up by Belweder."],
+    ["Na Marszałkowskiej i błękitne stoją.", "On Marszałkowska even blue lights wait."],
+    ["Kiedyś też tak wiozłem słoiki od mamy.", "I once escorted Mum's jars home like that."],
+    ["Jeszcze Syrenka im pomacha.", "Even the Warsaw Mermaid will wave them past."],
+    ["Ostry. Tylko cebuli nie dawaj.", "Hot sauce. Hold the onion.", {"only": "kebab"}],
+    ["Trzy mieszane. Do ostatniego auta.", "Three mixed. For the last car.", {"only": "kebab"}]
+  ],
   "road_life": [
     ["KARETKA Z TYŁU · ZJEDŹ NA BOK", "AMBULANCE BEHIND · PULL ASIDE", {"only": "amb_behind"}],
     ["KORYTARZ ŻYCIA! +{n} RESPEKTU", "RESCUE CORRIDOR! +{n} RESPECT", {"only": "amb_thanks"}],
