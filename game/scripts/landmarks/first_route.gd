@@ -600,7 +600,7 @@ func _s30_pavilion() -> void:
 
 ## Lit walls behind glazing. Leave the apertures clear, with a few blue-white reflections at the edges.
 func _s30_gallery(u0: float, u1: float, foot: float, posts: Array) -> void:
-	_kquad(u0, u1, foot + 0.19, foot + 4.43, 0.07, S30_ART_WALL, S30_FLOOD)
+	_kquad(u0, u1, foot + 0.19, foot + 4.43, 0.07, S30_ART_WALL, M_MEMBRANE)
 	_kquad(u0, u1, foot + 0.19, foot + 0.39, 0.13, Color("#7f9496"))
 	_kquad(u0, u1, foot + 4.16, foot + 4.34, 0.15, Color("#96928a"))
 	for u: float in posts:
@@ -730,7 +730,7 @@ func _s30_totem() -> void:
 	for side: float in [-1.0, 1.0]:
 		var across := right * side
 		kit_front(S30_TOTEM - across * 0.75, S30_TOTEM + across * 0.75)
-		_kquad(0.12, 1.38, foot + 0.45, foot + 5.24, 0.20, S30_ART_WALL, S30_FLOOD)
+		_kquad(0.12, 1.38, foot + 0.45, foot + 5.24, 0.20, S30_ART_WALL, M_MEMBRANE)   # a street lamp stands beside it: a low glow is enough
 		kit_face(0.21)
 		for i in 6:
 			kit_letters("MUZEUM"[i], 0.75, foot + 3.45 - i * 0.49, 0.37, S30_INK, M_STONE, true)
