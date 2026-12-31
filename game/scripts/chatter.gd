@@ -96,6 +96,9 @@ var _near_miss_at := -INF
 var _loud_at := -INF
 var _quiet_until := -INF
 var _hit_at := -INF
+## The car was already struggling when that hit came, so it is no news to anybody.
+var _hit_in_struggle := false
+var _struggling := false
 var _hit_kmh := 0.0
 
 
@@ -125,9 +128,17 @@ func loud(kind: int, key: String) -> bool:
 	return kind == REACTION and key in LOUD_KEYS and (passing() or context == 2)
 
 
-## Shared interruption rule for an attempt and the line already on screen.
-func street_open(kind: int, key: String) -> bool:
-	if street_blocked or new_player or cards or quiet() or kmh > MUTE_KMH or context >= 3:
+## A knock leaves the car slow, touching and on the gas, which is what struggling means here. In the street
+## views the driver still answers that first knock; pushing on into him stays silent.
+func _muted(key: String) -> bool:
+	return quiet() and not (street_view and key == "bump" and clock - _hit_at <= HIT_MEMORY and not _hit_in_struggle)
+
+
+## Shared interruption rule for an attempt and the line already on screen (`live`: an answer that has
+## begun is read to its end even when the car then struggles).
+func street_open(kind: int, key: String, live := false) -> bool:
+	if street_blocked or new_player or cards or kmh > MUTE_KMH or context >= 3 \
+			or (_muted(key) and not (live and key in LOUD_KEYS)):
 		return false
 	# A job runs most of the time: somebody beside the standing car still answers the player then, as from above.
 	return context == 0 or loud(kind, key) or (context == 1 and kind == REACTION and not passing())
@@ -157,6 +168,7 @@ func tick(dt: float, struggling := false, speed_kmh := 0.0, cards_up := false) -
 func sense(struggling: bool, speed_kmh: float, cards_up: bool) -> void:
 	kmh = speed_kmh
 	cards = cards_up
+	_struggling = struggling
 	if struggling:
 		_quiet_until = clock + QUIET_AFTER
 
@@ -168,6 +180,8 @@ func quiet() -> bool:
 
 ## The player's car hit something at `speed_kmh` (car.gd bumped).
 func hit(speed_kmh: float) -> void:
+	if clock - _hit_at > HIT_MEMORY:
+		_hit_in_struggle = _struggling
 	if clock - _hit_at > HIT_MEMORY or speed_kmh > _hit_kmh:
 		_hit_kmh = speed_kmh
 	_hit_at = clock
@@ -185,7 +199,7 @@ func allows(kind: int, on_screen := 0, key := "") -> bool:
 	if street_view and (not street_open(kind, key) or on_screen > 0):
 		return false
 	if loud(kind, key):
-		if context >= 3 or quiet() or clock - _loud_at < LOUD_GAP or on_screen >= MAX_ON_SCREEN \
+		if context >= 3 or _muted(key) or clock - _loud_at < LOUD_GAP or on_screen >= MAX_ON_SCREEN \
 				or clock - _last_new < GAPS[clampi(level, 0, GAPS.size() - 1)]:
 			return false  # the plain gap: a joke heard from the pavement must not swallow the answer to a hit
 		if key == "bump" and (clock - _hit_at > HIT_MEMORY or _hit_kmh < BUMP_MIN_KMH):
@@ -193,7 +207,7 @@ func allows(kind: int, on_screen := 0, key := "") -> bool:
 		return true
 	if (context >= 1 and kind == AMBIENT) or (context >= 2 and kind == REACTION):
 		return false
-	if quiet() or (not street_view and passing()) or on_screen >= max_on_screen():
+	if _muted(key) or (not street_view and passing()) or on_screen >= max_on_screen():
 		return false
 	if clock - _last_new < gap():
 		return false

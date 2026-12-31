@@ -504,8 +504,14 @@ func _frame(dt: float) -> void:
 			b.typing = 0.0
 		if b.has("paper"):
 			var paper: Dictionary = b.paper
-			if street_hud.street_speech_view() != paper.view or paper.language != Lang.code \
-					or (chatter.passing() and not paper.slim) or not chatter.street_open(b.kind, b.item.key) \
+			var now_view: int = street_hud.street_speech_view()
+			if now_view != paper.view and now_view != 0:
+				# Behind and Inside share the paper: the line goes on in the other view.
+				paper.view = now_view
+				b["crossed"] = true
+				_street_spot = -1
+			if now_view == 0 or paper.language != Lang.code \
+					or (chatter.passing() and not paper.slim) or not chatter.street_open(b.kind, b.item.key, true) \
 					or not (_street_holds(b) \
 							or _street_point(_where(b.anchor, b.height), b.anchor, b.item.key, false).is_finite()):
 				_drop_bubble(i)
@@ -637,7 +643,7 @@ func _prepare_street(anchor: Variant, height: float, speaker: String, pl: String
 
 ## A line that has followed its living speaker long enough may finish in its last place.
 func _street_holds(b: Dictionary) -> bool:
-	return b.has("last") and float(b.age) >= STREET_FOLLOW and _where(b.anchor, b.height).is_finite()
+	return b.has("last") and (float(b.age) >= STREET_FOLLOW or b.has("crossed")) and _where(b.anchor, b.height).is_finite()
 
 
 ## Whether the paper can follow its speaker for STREET_FOLLOW: he comes towards the car all that time, and one
@@ -651,7 +657,7 @@ func _street_stays(world: Vector3, anchor: Variant, size_: Vector2) -> bool:
 
 
 static func _emphatic(text: String) -> String:
-	return text if text.is_empty() or text.ends_with("!") else text.rstrip(".?!") + "!"
+	return text if text.is_empty() or text.right(1) in ["!", "?"] else text.rstrip(".") + "!"
 
 
 ## Both the body and a conservative bound round the drawn triangle must

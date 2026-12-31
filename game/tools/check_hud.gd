@@ -4251,11 +4251,15 @@ func _check_street_speech() -> void:
 			if not inside:
 				var car_box := hud.street_car_clear()
 				var slot := hud.line_slot()
-				if not car_box.has_area() or hud.line_slot_rect(Vector2(slot.size.x, 100.0 * hud.pt)).intersects(car_box):
-					problems.append("Behind: tall line covers the rear with no route")
+				for tall: float in [44.0, 64.0, 100.0]:
+					var line := hud.line_slot_rect(Vector2(slot.size.x, tall * hud.pt))
+					if not car_box.has_area() or line.position.y < car_box.get_center().y or line.end.y > hud._safe.end.y:
+						problems.append("Behind %s: a %.0f pt line covers the road or leaves the screen" % [phone, tall])
+					if tall < 70.0 and line.intersects(car_box.grow(-8.0 * hud.pt)):
+						problems.append("Behind %s: a two-row line (%.0f pt) touches the car" % [phone, tall])
 				bubbles.say(Vector3.ZERO, "Kebabulo", "Zawróć, jak tylko będziesz mógł.", "Turn back when you can.")
-				if not bubbles.panel_busy() or bubbles.dialogue_rect().grow(-4.0 * hud.pt).intersects(car_box):
-					problems.append("Behind: portrait unavailable or covers the rear with no route")
+				if not bubbles.panel_busy() or bubbles.dialogue_rect().position.y < car_box.get_center().y - 4.0 * hud.pt:
+					problems.append("Behind: portrait unavailable or over the road with no route")
 				bubbles.clear()
 		_check_street_variants(vp, hud, bubbles)
 		vp.free()

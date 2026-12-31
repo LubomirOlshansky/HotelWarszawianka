@@ -77,6 +77,7 @@ func _initialize() -> void:
 	_pinned()
 	_free_slow()
 	_fast()
+	_knock_then_struggle()
 	_cards()
 	_new_player()
 	_levels()
@@ -319,6 +320,26 @@ func _new_player() -> void:
 	bubbles.chatter.clock += 30.0
 	bubbles.chatter.hit(30.0)
 	_expect(bubbles.allows(Chatter.REACTION, "bump"), "past the new-player quiet: no shout")
+
+
+## A knock ends slow, touching and on the gas: that is "struggling", and it used to silence the very driver
+## who was hit. The first knock is answered and read to its end; pushing on is not.
+func _knock_then_struggle() -> void:
+	var c := Chatter.new()
+	c.street_view = true
+	c.clock = 100.0
+	c.hit(30.0)
+	c.sense(true, 3.0, false)
+	_expect(c.allows(Chatter.REACTION, 0, "bump"), "street view: a knock that left the car pressing drew no answer")
+	c.admitted(Chatter.REACTION, "bump")
+	c.clock += 2.5
+	c.sense(true, 0.0, false)
+	_expect(c.street_open(Chatter.REACTION, "bump", true), "street view: struggling cut an answer short")
+	_expect(not c.street_open(Chatter.AMBIENT, "", true), "street view: an ambient line spoke on over a struggling car")
+	c.clock += 60.0
+	c.sense(true, 0.0, false)
+	c.hit(30.0)
+	_expect(not c.allows(Chatter.REACTION, 0, "bump"), "street view: pushing on from a struggle drew a shout")
 
 
 func _cards() -> void:

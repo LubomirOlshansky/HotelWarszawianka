@@ -1742,14 +1742,19 @@ func line_slot() -> Rect2:
 
 
 ## Both the painted portrait and the line boxes use their measured heights.
-## A tall line that would touch the bumper takes the same slot above the roof.
+## A line that would touch the bumper goes lower, down to the safe edge. One too tall even for that covers a
+## strip of the car's back: never the road, where the next car is.
 func line_slot_rect(size_: Vector2) -> Rect2:
 	var slot := line_slot()
 	var box := Rect2(Vector2(slot.position.x, slot.position.y - size_.y), size_)
 	var car := street_car_clear()
 	if car.has_area() and box.intersects(car):
-		box.position.y = floorf(car.position.y - size_.y)
+		box.position.y = _under_car(car, size_.y)
 	return box
+
+
+func _under_car(car: Rect2, height: float) -> float:
+	return ceilf(minf(car.end.y, _safe.end.y - 4.0 * pt - height))
 
 
 ## Camera motion can move a visible line between the bumper and roof without
@@ -1758,7 +1763,7 @@ func _rear_line_moved(box: Control, car: Rect2) -> bool:
 	if not box.visible:
 		return false
 	var usual := Rect2(Vector2(box.position.x, _bottom_y - box.size.y), box.size)
-	var y := floorf(car.position.y - box.size.y) if usual.intersects(car) else usual.position.y
+	var y := _under_car(car, box.size.y) if usual.intersects(car) else usual.position.y
 	return not is_equal_approx(box.position.y, y)
 
 
