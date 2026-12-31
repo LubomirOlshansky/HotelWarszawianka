@@ -1,7 +1,6 @@
 extends RefCounted
 ## Discover jobs (F 2026-12-10, docs/design/discover-jobs.md): how well built the way to a job's
-## door is, so the kebab orders and the ŁUBER rides (both pick in jobs.gd `_pick_address`) send the
-## player through the parts of the city we modelled, not 4 km through plain blocks.
+## door is, and how far the jobs can send the player before the offer must say so.
 ##
 ## - **Well built.** A road counts as well built where it runs within REACH m of a modelled site:
 ##   the boxes of map_builder.gd `landmark_info` (every landmark, tower and skinned site; the plain
@@ -21,6 +20,141 @@ extends RefCounted
 ##
 ## Pure data and arithmetic, no nodes: check_delivery.gd builds it from the sites the way the game
 ## does and runs the orders. Cost: the build once at load (a few ms); a pick walks POOL short paths.
+
+const LaneGraph := preload("res://scripts/lane_graph.gd")
+
+enum Leg { PICKUP, DELIVERY, RIDE }
+
+## All offer distances are road metres, except a pickup the player can fly straight to.
+const PICKUP_MIN := 100.0
+const PICKUP_NEAR := 400.0
+const PICKUP_MAX := 600.0
+const STAND_MARGIN := 200.0
+const DELIVERY_MIN := 350.0
+const DELIVERY_MAX := 1000.0
+const DELIVERY_FALLBACK_MAX := 2200.0
+const RIDE_MIN := 600.0
+const RIDE_MAX := 1500.0
+const SPECIAL_RIDE_MAX := 6000.0
+const FAR := ["DALEKO", "Far"]
+const LONG_RIDE := ["DŁUGI KURS", "Long ride"]
+
+
+## Forward road distances within the drop-off band. Drop-offs have to be reached by lane, so
+## junctions beyond this budget can stay at INF. Reuse the lane graph's heap and directed edges.
+static func roads_within(graph: LaneGraph, source: int, limit: float) -> PackedFloat32Array:
+	var dist := PackedFloat32Array()
+	dist.resize(graph.node_pos.size())
+	dist.fill(INF)
+	dist[source] = 0.0
+	var heap_d := PackedFloat32Array([0.0])
+	var heap_n := PackedInt32Array([source])
+	while not heap_n.is_empty():
+		var d := heap_d[0]
+		var n := heap_n[0]
+		graph._heap_pop(heap_d, heap_n)
+		if d > dist[n]:
+			continue
+		for e in graph.node_out[n]:
+			var m := graph.e_b[e]
+			var nd := d + graph.e_len[e]
+			if nd <= limit and nd < dist[m]:
+				dist[m] = nd
+				graph._heap_push(heap_d, heap_n, nd, m)
+	return dist
+
+
+## Directed reachability without portals. A common junction can resolve most fallback
+## checks without a complete distance search.
+static func junction_reach(graph: LaneGraph, source: int, reverse: bool) -> PackedByteArray:
+	var reached := PackedByteArray()
+	reached.resize(graph.node_pos.size())
+	if source < 0:
+		return reached
+	var links := graph.node_in if reverse else graph.node_out
+	var ends := graph.e_a if reverse else graph.e_b
+	var pending := PackedInt32Array([source])
+	reached[source] = 1
+	while not pending.is_empty():
+		var n := pending[-1]
+		pending.resize(pending.size() - 1)
+		for e in links[n]:
+			var next := ends[e]
+			if reached[next] == 0:
+				reached[next] = 1
+				pending.append(next)
+	return reached
+
+
+## Pavement probes only need to know if a lane is within 3 m. Use the same grid,
+## centreline projection and lane geometry as snap, stopping at the first hit.
+static func kerb_has_lane(graph: LaneGraph, p: Vector2) -> bool:
+	const REACH := 3.0
+	var half_cell := Vector2.ONE * (LaneGraph.CELL * 0.5)
+	var low := Vector2i(((p - half_cell) / LaneGraph.CELL).floor())
+	var high := Vector2i(((p + half_cell) / LaneGraph.CELL).floor())
+	var seen := {}
+	for x in range(low.x, high.x + 1):
+		for y in range(low.y, high.y + 1):
+			var key := LaneGraph.cell_key(Vector2(x + 0.5, y + 0.5) * LaneGraph.CELL)
+			if not graph.grid.has(key):
+				continue
+			for e: int in graph.grid[key]:
+				if seen.has(e):
+					continue
+				seen[e] = true
+				var first := graph.e_first[e]
+				var lo := graph.e_s0[e]
+				var hi := graph.e_s1[e]
+				# A mitred lane offset can reach twice its nominal distance from the centre.
+				var margin := REACH + 2.0 * maxf(absf(graph.lane_offset(e, 0)), absf(graph.lane_offset(e, graph.e_lanes[e] - 1)))
+				var last_clamp := -INF
+				for i in range(first, first + graph.e_count[e] - 1):
+					var a := graph.pts[i]
+					var ab := graph.pts[i + 1] - a
+					var l2 := ab.length_squared()
+					if l2 < 0.0001:
+						continue
+					var t := clampf((p - a).dot(ab) / l2, 0.0, 1.0)
+					var along := graph.cum[i] + t * sqrt(l2)
+					var s := clampf(along, lo, hi)
+					if along != s:
+						if s == last_clamp:
+							continue
+						last_clamp = s
+					elif p.distance_squared_to(a + ab * t) > margin * margin:
+						continue
+					var segment := graph.seek(e, s, i)
+					for lane in graph.e_lanes[e]:
+						var q := graph.point(e, s, graph.lane_offset(e, lane), segment)
+						if q.distance_to(p) < REACH:
+							return true
+	return false
+
+## The same thresholds mark all offers, including the ones that allow a longer trip.
+static func distance_label(road: float, leg: Leg, polish: bool) -> String:
+	var lang := 0 if polish else 1
+	match leg:
+		Leg.PICKUP:
+			return FAR[lang] if road > PICKUP_MAX else ""
+		Leg.DELIVERY:
+			return FAR[lang] if road > DELIVERY_MAX else ""
+		Leg.RIDE:
+			return LONG_RIDE[lang] if road > RIDE_MAX else ""
+	return ""
+
+
+## Append the warning to a line that already gives the distance, or to a distance chip.
+static func mark_distance(line: String, road: float, leg: Leg, polish: bool) -> String:
+	var label := distance_label(road, leg, polish)
+	return line if label.is_empty() else "%s · %s" % [line, label]
+
+
+## For a delivery ticket, keep the distance and its warning on one chip.
+static func delivery_distance(road: float, polish: bool) -> String:
+	var line := "%d m" % (roundi(road / 10.0) * 10) if road < 950.0 else "%.1f km" % (road / 1000.0)
+	return mark_distance(line.replace(".", ",") if polish else line, road, Leg.DELIVERY, polish)
+
 
 const CELL := 10.0
 const REACH := 35.0

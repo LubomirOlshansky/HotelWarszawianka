@@ -21,6 +21,8 @@ const MARGIN := 2
 const SLOTS := 24
 const SECTOR := 512.0
 
+const Tiers := preload("res://scripts/tiers.gd")
+
 ## The maps' grids: x0, z0, metres a texel, the slice's texels a side (map_builder.gd map_grids).
 var fine := Vector4.ZERO
 var surface := Vector4.ZERO
@@ -33,6 +35,8 @@ var _table_tex: ImageTexture
 var _origin := Vector2i.ZERO
 var _free: Array[int] = []
 var _slot_of := {}  # sector key -> slot
+## Keep the uploaded surface slices for wheel contact tests on both city paths.
+var _surface_slices: Dictionary[Vector2i, Image] = {}
 
 
 ## The slice's side in texels for a map of `px` metres a texel.
@@ -117,6 +121,7 @@ func setup(keys: Array[Vector2i], fine_grid: Vector4, surface_grid: Vector4, cou
 	for s in range(slots - 1, -1, -1):
 		_free.append(s)
 	_slot_of.clear()
+	_surface_slices.clear()
 	var rs := RenderingServer
 	rs.global_shader_parameter_set("city_ao", _ao)
 	rs.global_shader_parameter_set("city_light", _light)
@@ -174,6 +179,8 @@ func attach(key: Vector2i, slices: Array, part := -1) -> bool:
 			push_warning("city maps: %s's slice %d doesn't fit (%s)" % [key, k, img])
 			continue
 		arrays[k].update_layer(img, slot)
+		if k == 2 and not Tiers.blocks:
+			_surface_slices[key] = img
 	return true
 
 
@@ -188,7 +195,20 @@ func detach(key: Vector2i) -> void:
 		return
 	_free.append(int(_slot_of[key]))
 	_slot_of.erase(key)
+	_surface_slices.erase(key)
 	_set_table(key, 0)
+
+
+## The blue byte is 128 on carriageways, including decks. Read the same texel on either side
+## of a seam by using the sector's slice origin, as city_slice_uv does in the shaders.
+func road_at(xz: Vector2) -> bool:
+	var key := Vector2i((xz / SECTOR).floor())
+	var img: Image = _surface_slices.get(key)
+	if img == null:
+		return false
+	var x := floori((xz.x - surface.x) / surface.z) - slice_start(key.x * SECTOR, surface.x, surface.z)
+	var z := floori((xz.y - surface.y) / surface.z) - slice_start(key.y * SECTOR, surface.y, surface.z)
+	return img.get_pixel(x, z).b8 == 128
 
 
 func _set_table(key: Vector2i, value: int) -> void:

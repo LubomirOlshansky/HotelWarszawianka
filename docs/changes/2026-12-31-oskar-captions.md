@@ -1,0 +1,1 @@
+- Halina and Oskar now speak in the film that opens his helicopter job.
