@@ -750,7 +750,9 @@ func _gf_blade(row: GroundRow, x: float, ground: float, unit: Dictionary) -> voi
 	var half := 0.5
 	if unit.blade == "board":
 		half = clampf(str(unit.name).length() * 0.36 + 0.23, 0.62, 2.2) * 0.5
-	var y := minf(row.top - 0.15 - half, ground + 3.33 + half)
+	# A drawn figure hangs a little higher than a board, clear of the name on a lower shop next door.
+	var board: bool = unit.blade == "board"
+	var y := minf(row.top - (0.15 if board else 0.0) - half, ground + (3.33 if board else 3.5) + half)
 	if y - half < ground + 2.5:
 		return
 	# Lane B builds the arm from local v = 0.
