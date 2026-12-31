@@ -724,6 +724,7 @@ func _district_examples() -> void:
 	_expect(HouseTypes.service_type({"kind": "yes"}, "3333", 4.3, false) == 0, "unknown stays unknown without yard evidence")
 	_expect(HouseTypes.service_type({"kind": "garage"}, "", 4.3, false) == 0, "garage classification stays in the district")
 	_closed_court()
+	_awnings()
 	_boundary_run()
 
 
@@ -793,6 +794,25 @@ func _boundary_run() -> void:
 		_expect(style.x == FacadeKit.M_COURT_GRID, "an exposed annex rear wall keeps the lit window grid")
 	HouseTypes._districts = districts
 	mb.free()
+
+
+## No awning hangs lower than 2.10 m over the pavement (house_entrances.gd): a panel block's low ground floor gets none,
+## an old house's shops keep some. Flat ground, every type, 200 walls each.
+func _awnings() -> void:
+	var with_cloth := {}
+	for type in HouseTypes.ROWS:
+		for i in 200:
+			var style := HouseTypes.encode(type, (i + 0.5) / 200.0)
+			var parts := HouseEntrances.wall(Vector2.ZERO, Vector2.RIGHT, 60.0, Vector2.DOWN, 0.0, Vector2(0.0, 1.0), style, 20.0,
+					func(_x: float, _z: float) -> float: return 0.0)
+			for at: int in (parts["pos"] as Array).size():
+				if not HouseEntrances.CLOTHS.has(parts["col"][at]):
+					continue
+				with_cloth[type] = true
+				_expect((parts["pos"][at] as Vector3).y >= HouseEntrances.AWNING_CLEAR, "type %d: an awning hangs at %.2f m" % [
+						type, (parts["pos"][at] as Vector3).y])
+	_expect(not with_cloth.has(8), "a panel block's low shops have awnings")
+	_expect(not with_cloth.is_empty(), "no type has an awning at all")
 
 
 func _lod2_wall_arrays() -> Array:

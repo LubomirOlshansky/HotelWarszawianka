@@ -8,7 +8,10 @@ extends RefCounted
 ## (a step is 0.12 m, the rest hangs over 2 m).
 
 const STEP_H := 0.12
-const AWNING_SHARE := 0.42      ## of the shops on a type with shops
+const AWNING_SHARE := 0.28      ## of the shops of an old house: more, and a street reads as one row of the same cloths
+const AWNING_SHARE_POSTWAR := 0.15
+const AWNING_DROP := 0.70       ## from the wall down to the hem
+const AWNING_CLEAR := 2.10      ## the hem hangs at least this over the pavement at both ends and the middle, or no awning
 const CLOTHS: Array[Color] = [Color("#9b3a32"), Color("#2f5a4c"), Color("#c9a24a"), Color("#35506e"), Color("#d8cfb8")]
 const EDGE := 0.002  ## a pick this near its limit may fall the other way in the shader's 32 bits: no canopy there
 const CONCRETE := Color("#a7a49d")
@@ -66,7 +69,7 @@ static func wall(a: Vector2, dir: Vector2, length: float, n: Vector2, level: flo
 			_door(out, at, dir, n, level, y, old, postwar)
 		elif _is_shop(bay, seed, row):
 			var pair := floorf(bay * 0.5)
-			if _axis_pick(pair + 21.7, seed * 77.0) > AWNING_SHARE:
+			if _axis_pick(pair + 21.7, seed * 77.0) > (AWNING_SHARE_POSTWAR if postwar else AWNING_SHARE):
 				continue
 			# Two axes are one shop: one awning over both, from its first axis.
 			var second := fposmod(bay, 2.0) > 0.5
@@ -75,7 +78,14 @@ static func wall(a: Vector2, dir: Vector2, length: float, n: Vector2, level: flo
 				continue
 			var half := pitch * (0.96 if both else 0.46)
 			var mid := at + dir * (pitch * 0.5 if both else 0.0)
-			_awning(out, mid, dir, n, half, level + grid.x - 0.68, CLOTHS[int(_axis_pick(pair + 5.3, seed * 77.0) * 4.999)])
+			var hem_at := level + grid.x - 0.68 - AWNING_DROP
+			var clear := INF
+			for side: float in [-1.0, 0.0, 1.0]:
+				var under := mid + dir * (half * side) + n * 0.95
+				clear = minf(clear, hem_at - float(ground.call(under.x, under.y)))
+			if clear < AWNING_CLEAR:
+				continue  # a low ground floor (the panel blocks): the cloth would hang at a walker's chest
+			_awning(out, mid, dir, n, half, hem_at + AWNING_DROP, CLOTHS[int(_axis_pick(pair + 5.3, seed * 77.0) * 4.999)])
 	return out
 
 
@@ -102,7 +112,7 @@ static func _awning(out: Dictionary, at: Vector2, dir: Vector2, n: Vector2, half
 	var drop := Vector3(n.x * 0.95, -0.5, n.y * 0.95)
 	var e0 := w0 + drop
 	var e1 := w1 + drop
-	var hem := Vector3.DOWN * 0.2
+	var hem := Vector3.DOWN * (AWNING_DROP - 0.5)
 	var shade := cloth.darkened(0.12)
 	_quad(out, w0, w1, e1, e0, cloth, inside)
 	_quad(out, e0, e1, e1 + hem, e0 + hem, cloth.lightened(0.12), inside)
