@@ -104,6 +104,27 @@ func _initialize() -> void:
 	_run()
 
 
+## The big speed's 5 must not read as an S (57 km/h read as S7): its top left corner is square, the S's is cut.
+func _check_speed_five() -> void:
+	var ts := TextServerManager.get_primary_interface()
+	var font := FontFile.new()  # on its own: the kit's font lists its fallback as well
+	font.data = (load(UiKit.TITLE_FONT) as FontFile).data
+	font.get_string_size("5S", HORIZONTAL_ALIGNMENT_LEFT, -1, 64)
+	var rid: RID = font.get_rids()[0]
+	var square := []
+	for letter: String in ["5", "S"]:
+		var glyph := ts.font_get_glyph_index(rid, 64, letter.unicode_at(0), 0)
+		var points: PackedVector3Array = ts.font_get_glyph_contours(rid, 64, glyph)["points"]
+		var box := Rect2(points[0].x, points[0].y, 0.0, 0.0)
+		for p in points:
+			box = box.expand(Vector2(p.x, p.y))
+		var tops := [box.position, Vector2(box.position.x, box.end.y)]
+		square.append(Array(points).any(func(p: Vector3) -> bool:
+			return tops.any(func(c: Vector2) -> bool: return c.distance_to(Vector2(p.x, p.y)) < 0.5)))
+	if square != [true, false]:
+		problems.append("the title font's 5 has the S's corners: the speed reads as a letter")
+
+
 ## Design system v2 phase 1: the UI font loads from the game's own folder (a phone build leaves
 ## addons/autopilot out), each weight is its own face, Polish and Ukrainian letters have their own
 ## glyphs, and measure_text agrees with the font a Label draws with.
@@ -354,6 +375,21 @@ func _check_radar_plate(hud: CanvasLayer, tag: String) -> void:
 	hud._frame(0.7)
 	if hud._speed_plate.border_color != normal:
 		problems.append(tag + ": photo border did not restore")
+
+
+## The brake's word, also while the car backs up, stays inside the pedal's rim in both languages.
+func _check_brake_words(hud: CanvasLayer, pt: float, tag: String) -> void:
+	var label: Label = hud._brake_label
+	var old_lang := Lang.code
+	for code: String in ["pl", "en"]:
+		Lang.code = code
+		for key: String in ["lesson_backing", "lesson_brake_title"]:
+			var word: String = (hud as Hud).HintWords.words_of(key)
+			var w := label.get_theme_font("font").get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1,
+					label.get_theme_font_size("font_size")).x
+			if w > hud._brake_plate_rect().size.x - 6.0 * pt:
+				problems.append("%s: the brake's word %s is wider than its pedal" % [tag, word])
+	Lang.code = old_lang
 
 
 ## The first delivery's payout, phone unlock and last line use the real 330 pt receipt.
@@ -1410,6 +1446,7 @@ func _run() -> void:
 	await _check_street_speech()
 	await _check_auto_tier()
 	_check_kit_font()
+	_check_speed_five()
 	_check_android_points()
 	_check_feedback_lines()
 	_check_flight_status()
@@ -2445,6 +2482,7 @@ func _check_screen(screen: Vector2i) -> int:
 		await _check_first_receipt(hud, safe, tag)
 		await _check_receipt_offer(hud, safe, tag)
 		_check_radar_plate(hud, tag)
+		_check_brake_words(hud, pt, tag)
 	await _check_lounge(hud, safe, pt, tag)
 	await _check_drift_numbers(hud, pt, tag)
 	# The settings panel, every tab, and the bench card.
