@@ -2628,11 +2628,7 @@ def quack(seed):
 
 
 # Loop MW-5: the city's sounds (city_sounds.gd), made on their own with --only=.
-<<<<<<< HEAD
-CITY = {"rail_knock": lambda: [rail_knock(1231)],
-=======
-CITY = {"jackhammer": lambda: [jackhammer(229)],
->>>>>>> origin/main
+CITY = {"rail_knock": lambda: [rail_knock(1231)], "jackhammer": lambda: [jackhammer(229)],
         "cabin_rain": lambda: [cabin_rain(152)], "wiper_rub": lambda: [wiper_rub(153)],
         "wiper_knock": lambda: [wiper_knock(154)],
         "club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chime(72)],
