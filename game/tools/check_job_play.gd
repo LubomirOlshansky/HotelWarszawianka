@@ -4790,6 +4790,13 @@ func _s_o_films() -> void:
 		_ok(display.get_surface_count() == 1 and tris < 400 and client.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
 				"G: Borys uses one shadowless actor surface (%d triangles)" % tris)
 		_near(at.y, _map.terrain_height(at.x, at.z), 0.01, "G: Borys stands on the pavement's own height")
+	if client != null:
+		# Stopped 20 m short in the inner lane, he used to come and stand in the lane beside the car.
+		var hit := _graph.snap(Vector2(ring.x, ring.z), 60.0)
+		var inner := _graph.point_at(hit[0], hit[2], _graph.lane_offset(hit[0], 0))
+		client.place(_map, Vector3(inner.x, ring.y, inner.y), _graph.direction(hit[0], hit[2]), false, _graph)
+		var stands := Vector2(client.global_position.x, client.global_position.z)
+		_ok(_graph.snap(stands, 2.5).is_empty(), "G: Borys comes to a car in the inner lane by the pavement, not in a lane")
 	_o_park(300.0, 46.0)
 	_ok(q._first_client == null and (not is_instance_valid(client) or client.is_queued_for_deletion()),
 			"G: dropping the delivery clears Borys")
@@ -5143,8 +5150,9 @@ func _first_helps() -> void:
 			var lane := _graph.direction(q._order["edge"], q._order["s"])
 			var side := Vector2(-lane.y, lane.x)
 			var offset := Vector2(spot.x - now.x, spot.z - now.z)
-			_ok(q._first_client == client and spot != old_spot and absf(offset.dot(side) - 3.2) < 0.002,
-					"H(%s): Borys follows the ring to the new right-hand kerb" % how)
+			_ok(q._first_client == client and spot != old_spot and offset.dot(side) > 3.0
+					and offset.length() < 20.0 and _graph.snap(Vector2(spot.x, spot.z), 2.5).is_empty(),
+					"H(%s): Borys follows the ring to the right-hand pavement, out of every lane" % how)
 		var left := q._route.road_left(Vector2(_car.x, _car.z), dir)
 		_ok(left >= Jobs.COME_NEAR - 5.0 and left <= Jobs.COME_FAR + 5.0, "H(%s): %d m ahead by road" % [how, roundi(left)])
 		if how == "still":

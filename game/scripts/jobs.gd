@@ -1986,7 +1986,7 @@ func _go(source := "tap") -> void:
 		_first_client = FirstClient.new()
 		_first_client.parking = _ctx_ref.soft_things if _ctx_ref != null else null
 		add_child(_first_client)
-		_first_client.place(map, ring3, FirstClient.APPROACH, true)
+		_first_client.place(map, ring3, FirstClient.APPROACH, true, graph)
 	# Beta values: the way there on the minimap (the edge arrow alone points through the blocks).
 	_route_to(int(_order["edge"]), float(_order["s"]), ring3, bool(_order["reached"]), int(_order["finish"]))
 	if job == Job.KEBAB:
@@ -2169,7 +2169,7 @@ func _come_closer() -> bool:
 			return false
 		_order["ring"] = car.global_position  # the car is in the ring now: the next look delivers
 		if _first_client != null:
-			_first_client.place(map, _order["ring"], heading)
+			_first_client.place(map, _order["ring"], heading, false, graph)
 		_comes += 1
 		_help_n += 1
 		first_helped.emit("closer")
@@ -2200,7 +2200,7 @@ func _come_closer() -> bool:
 	_stuck = 0.0
 	_beacon.place(_order["ring"], stop_reach() - 0.5, true, not bool(_order.get("filmed", false)))
 	if _first_client != null:
-		_first_client.place(map, _order["ring"], graph.direction(edge, spot["s"]))
+		_first_client.place(map, _order["ring"], graph.direction(edge, spot["s"]), false, graph)
 	_route_to(edge, float(spot["s"]), _order["ring"])
 	var line: Array = FirstSteps.words("fm_closer")
 	hud.toast(str(line[0]) % _order["customer"], str(line[1]) % _order["customer"], Messages.QUEST_LINE)

@@ -3,9 +3,15 @@ extends MeshInstance3D
 ## glove and sleeve turning at the elbow. Jobs owns the order and tells him when the ring moves.
 ## See docs/landmarks/specs/swieto30.md.
 
+const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Models := preload("res://scripts/models.gd")
 const PAVILION_SPOT := Vector2(-1200.4, -96.65)
 const APPROACH := Vector2(-0.951, 0.309)
+## Metres right of a moved ring where the search starts, and how many steps of a metre it goes out.
+const KERB_FIRST := 3.2
+const KERB_STEPS := 14
+## No lane's middle this near: half a lane and a step back from the kerb.
+const LANE_CLEAR := 2.6
 const ELBOW := Vector3(-0.296, 1.275, 0.095)
 const COAT := Color("#242229")
 const GLOVE := Color("#fff4dc")
@@ -39,27 +45,54 @@ func _ready() -> void:
 	scale = Vector3.ONE * 1.35
 
 
-## The original ring uses the surveyed gap in the bays. A moved ring uses the new road's right side.
-func place(map: Node3D, ring: Vector3, heading := APPROACH, original := false) -> void:
+## The original ring uses the surveyed gap in the bays. A moved ring takes the nearest free pavement
+## on the road's right: the car may have stopped in any lane, so he steps out until no lane is near.
+func place(map: Node3D, ring: Vector3, heading := APPROACH, original := false, graph: LaneGraph = null) -> void:
 	_home = ring
 	var right := Vector2(-heading.y, heading.x)
-	var at := PAVILION_SPOT if original else Vector2(ring.x, ring.z) + heading * 4.0 + right * 3.2
-	var pos := Vector3(at.x, map.terrain_height(at.x, at.y), at.y)
-	if parking != null:
-		# Try the original spot first, then the pavement immediately around it.
-		const BODY := Vector3(1.1, 2.4, 1.1)
-		for shift: Vector2 in [Vector2.ZERO, heading * 2.0, -heading * 2.0, right * 2.0, right * 3.5]:
-			var x := at + shift
-			var foot: float = map.terrain_height(x.x, x.y)
-			var centre := Vector3(x.x, foot + BODY.y * 0.5, x.y)
-			if parking.overlaps_car_box(Transform3D(Basis.IDENTITY, centre), BODY):
+	var kerb := Vector2(ring.x, ring.z) + heading * 4.0 + right * KERB_FIRST
+	var spots: Array[Vector2] = []
+	if original:
+		spots.append(PAVILION_SPOT)
+		kerb = PAVILION_SPOT
+	for out in KERB_STEPS:
+		for along: float in [0.0, 2.0, -2.0]:
+			spots.append(kerb + right * out + heading * along)
+	var at := spots[0]
+	var found := false
+	# The drawn road can be a lane wider than the graph's, so a spot past a kerb comes first. A street
+	# without one within reach takes the first spot clear of the lanes.
+	for past_kerb: bool in ([false] if original else [true, false]):
+		for spot in spots:
+			if past_kerb and not _past_kerb(map, ring, spot - right * 0.5):
 				continue
-			if shift != Vector2.ZERO and map.top_height(x.x, x.y, 0.5) > foot + 0.5:
-				continue
-			pos = Vector3(x.x, foot, x.y)
+			if _free(map, graph, spot):
+				at = spot
+				found = true
+				break
+		if found:
 			break
-	global_position = pos
+	global_position = Vector3(at.x, map.terrain_height(at.x, at.y), at.y)
 	rotation.y = atan2(-heading.x, -heading.y)
+
+
+func _past_kerb(map: Node3D, ring: Vector3, at: Vector2) -> bool:
+	if not map.has_method(&"kerb_feel"):
+		return false
+	var crossed: Vector2 = map.kerb_feel(Vector2(ring.x, ring.z), at, map.terrain_height(at.x, at.y))
+	return crossed.y > 0.0
+
+
+## Pavement a person can stand on: no lane, no parked car, no roof, wall or planter.
+func _free(map: Node3D, graph: LaneGraph, at: Vector2) -> bool:
+	const BODY := Vector3(1.1, 2.4, 1.1)
+	if graph != null and not graph.snap(at, LANE_CLEAR).is_empty():
+		return false
+	var foot: float = map.terrain_height(at.x, at.y)
+	if map.top_height(at.x, at.y, 0.5) > foot + 0.5:
+		return false
+	return parking == null or not parking.overlaps_car_box(
+			Transform3D(Basis.IDENTITY, Vector3(at.x, foot + BODY.y * 0.5, at.y)), BODY)
 
 
 ## True once the player has left the delivered exhibit behind. While at a distance, only check
