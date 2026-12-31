@@ -414,6 +414,9 @@ static func _free_stall(lead: Traffic.Driver) -> bool:
 
 ## The rolling approach and the stopped negotiation use the same intention.
 static func _try_bypass(traffic: Traffic, d: Traffic.Driver, gap: float, room: float) -> void:
+	# Everybody waits for the animals: nobody swings out round the car that stopped for them.
+	if traffic.crossing_ahead(d):
+		return
 	if traffic.graph.clock >= d.attempt_ready_at and d.route.is_empty():
 		traffic._lane_moves.request(traffic, d, MoveReason.OBSTACLE, -1, room, gap)
 

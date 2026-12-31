@@ -3538,6 +3538,14 @@ func crossing_waiter(except: Driver = null, near := Vector3.INF) -> Driver:
 	return driver
 
 
+## Whether `d` stands in the queue for a street crossing on its own road.
+func crossing_ahead(d: Driver) -> bool:
+	if crossing_lines.is_empty() or d.in_conn:
+		return false
+	var gap: float = crossing_lines.get(d.edge, -INF) - d.ls
+	return gap > 0.0 and gap < 60.0
+
+
 ## Clearance from the crossing plane to traffic bodies. Admission leaves braking room, and a
 ## displaced car entering the strip while the family is out makes the scene clear immediately.
 func crossing_clear(lines: Dictionary[int, float], approach: bool) -> bool:

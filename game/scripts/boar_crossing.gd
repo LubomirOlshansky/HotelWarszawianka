@@ -37,6 +37,12 @@ const RUN := 4.2
 const RUN_FAR := 45.0
 const RUN_LEAST := 20.0
 const FADE := 3.0
+## They keep clear of trunks and posts: the run may lie this much further from the kerb (m), swung to over its first
+## SWING metres. A pair is WIDE m from its middle to a flank. The trees are read SCAN a frame.
+const ASIDE: Array[float] = [0.0, 0.7, 1.4, 2.1, 2.8, 3.5]
+const SWING := 4.0
+const WIDE := 0.85
+const SCAN := 2400
 const TURN_BACK := 0.38
 const SOW_SCALE := 1.15
 const PIGLET_SCALE := 1.25
@@ -67,6 +73,13 @@ var _tones := PackedFloat32Array()
 ## Where the pavement run goes: the edge, its place, the way (1 or -1) and the metres of road there.
 var _run := {}
 var _leaving := false
+## The map's trees (six numbers each, shared with the map), the next one to read, those by this road as (s, off).
+var _trees := PackedFloat32Array()
+var _tree_i := -1
+var _trunks := PackedVector2Array()
+## The line being judged (both sides' lines in one row) and the fewest things in the way on this side so far.
+var _line_i := 0
+var _fewest := 0
 var _look_t := 0.0
 var _mm: MultiMesh
 var _instance: RID
@@ -101,6 +114,9 @@ func setup(world: World3D, data: Dictionary) -> void:
 	for row: Dictionary in data.get("areas", []):
 		if String(row.get("k", "")) in ["park", "grass", "wood"]:
 			_index_shape(row["p"], _parks, _park_bounds)
+	var trees: Variant = data.get("trees3d")
+	if trees is PackedFloat32Array:
+		_trees = trees
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_mm.use_custom_data = true
@@ -318,6 +334,9 @@ func _begin(chosen: Dictionary) -> void:
 	_left_by.fill(0)
 	_leaving = false
 	_run = _way_out()
+	_tree_i = 0
+	_line_i = 0
+	_trunks.clear()
 	var traffic: Traffic = life.traffic
 	traffic.crossing_lines = site["lines"]
 	life._recency.reset_action()
@@ -350,7 +369,80 @@ func _way_out() -> Dictionary:
 	var side := Vector2(-direction.y, direction.x)
 	return {"edge": e, "s": s, "way": away, "far": minf(ahead, RUN_FAR), "ends": ends,
 			"off": [(_flat(ends[0]) - mid).dot(side), (_flat(ends[1]) - mid).dot(side)],
-			"across": _flat(ends[1] - ends[0]).normalized()}
+			"across": _flat(ends[1] - ends[0]).normalized(), "aside": [0.0, 0.0]}
+
+
+## Read the trees by the road a slice a frame, then choose the clearest line on each side. Long done before
+## the first of them is across.
+func _look_for_trunks() -> void:
+	var mid := _flat(site["mid"])
+	var reach: float = float(_run["far"]) + 6.0
+	var stop := mini(_trees.size() - 5, _tree_i + SCAN * 6)
+	var g: LaneGraph = life.graph
+	var e: int = _run["edge"]
+	while _tree_i < stop:
+		var x := _trees[_tree_i] - mid.x
+		if absf(x) < reach and absf(_trees[_tree_i + 1] - mid.y) < reach:
+			var p := Vector2(_trees[_tree_i], _trees[_tree_i + 1])
+			var s := g.project(e, p)
+			var d := g.direction(e, s)
+			_trunks.append(Vector2(s, (p - g.point_at(e, s)).dot(Vector2(-d.y, d.x))))
+		_tree_i += 6
+	if _tree_i < _trees.size() - 5:
+		return
+	# One line a frame: each asks the physics some ten times.
+	var end := _line_i / ASIDE.size()
+	var more := ASIDE[_line_i % ASIDE.size()]
+	if more == 0.0:
+		_fewest = 1 << 20
+	var hits := _in_the_way(end, more)
+	if hits < _fewest:
+		_fewest = hits
+		_run["aside"][end] = more
+	_line_i = (end + 1) * ASIDE.size() if hits == 0 else _line_i + 1
+	if _line_i >= ASIDE.size() * 2:
+		_tree_i = -1
+
+
+## Trunks, posts and walls on the run from `end` with `more` metres aside.
+func _in_the_way(end: int, more: float) -> int:
+	var hits := 0
+	var far: float = _run["far"]
+	for t in _trunks:
+		var out: float = (t.x - float(_run["s"])) * float(_run["way"])
+		if out > -WIDE and out < far and absf(t.y - _off(end, more, out)) < WIDE:
+			hits += 1
+	var world: World3D = life.traffic.get_world_3d()
+	if world == null:
+		return hits
+	var box := BoxShape3D.new()
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = box
+	var g: LaneGraph = life.graph
+	var y: float = _run["ends"][end].y
+	var last := _on_run(g, end, more, 0.0)
+	var out := 0.0
+	while out < far:
+		out = minf(out + 5.0, far)
+		var here := _on_run(g, end, more, out)
+		var way := here - last
+		var middle := (here + last) * 0.5
+		box.size = Vector3(WIDE * 1.4, 0.5, way.length())
+		var ground: float = _ground(Vector3(middle.x, y, middle.y), y)
+		ask.transform = Transform3D(Basis(Vector3.UP, atan2(-way.x, -way.y)), Vector3(middle.x, ground + 0.7, middle.y))
+		hits += world.direct_space_state.intersect_shape(ask, 4).size()
+		last = here
+	return hits
+
+
+## How far from the road's middle line the run lies `out` metres on.
+func _off(end: int, more: float, out: float) -> float:
+	var off: float = _run["off"][end]
+	return off + signf(off) * more * smoothstep(0.0, SWING, out)
+
+
+func _on_run(g: LaneGraph, end: int, more: float, out: float) -> Vector2:
+	return g.point_at(_run["edge"], float(_run["s"]) + float(_run["way"]) * out, _off(end, more, out))
 
 
 ## The first horn holds the look for a beat, then another sends the family on. A horn in the
@@ -422,6 +514,8 @@ func frame(dt: float) -> void:
 	if dt <= 0.0:
 		return
 	age = minf(age + dt, HARD_END)
+	if _tree_i >= 0:
+		_look_for_trunks()
 	var traffic: Traffic = life.traffic
 	if age >= _clear_at or not traffic.crossing_clear(traffic.crossing_lines, false):
 		end()
@@ -516,7 +610,7 @@ func _run_on(i: int, slot: int, dt: float) -> int:
 	var way: float = _run["way"]
 	var corner: Vector3 = _run["ends"][_left_by[i]]
 	var along := g.direction(e, s + way * out) * way
-	var p := g.point_at(e, s + way * out, _run["off"][_left_by[i]])
+	var p := _on_run(g, _left_by[i], _run["aside"][_left_by[i]], out)
 	# Round the corner: the pair turns with the run over its first steps.
 	var turn := clampf(out / 1.2, 0.0, 1.0)
 	var across: Vector2 = _run["across"] * (1.0 if _left_by[i] == 1 else -1.0)

@@ -1617,6 +1617,8 @@ func _check_boar_crossing(map: Node3D, digest: PackedStringArray) -> void:
 		for lane in front.size():
 			var stop: float = stops.get(front[lane].edge, INF)
 			saw_stop[lane] = saw_stop[lane] or (front[lane].v < 0.45 and front[lane].s > stop - 12.0)
+			if front[lane].s < stop and stops.has(front[lane].edge) and not traffic.crossing_lines.is_empty() and stop - front[lane].s < 40.0:
+				safe = safe and traffic.crossing_ahead(front[lane])  # so nobody swings out round the queue
 			saw_queue[lane] = saw_queue[lane] or (saw_stop[lane] and back[lane].v < 0.8 and back[lane].s > stop - 26.0)
 		for p in life.crossing.positions:
 			if not p.is_finite():
@@ -1648,6 +1650,19 @@ func _check_boar_crossing(map: Node3D, digest: PackedStringArray) -> void:
 		_check_boar_bolt(bits, kmh)
 	_check_boar_horns(bits)
 	_check_boar_wait_limit(bits)
+	# A trunk on the line along the kerb: the run swings round it, on that side only.
+	if _send_boars(bits, 0.0):
+		var c: BoarCrossing = life.crossing
+		var hit := c._on_run(life.graph, 1, 0.0, 9.0)
+		c.end()
+		c._trees = PackedFloat32Array([hit.x, hit.y, 6.0, 2.0, 2.0, 0.0])
+		_want(_send_boars(bits, 0.0), "boars: no family for the tree test")
+		for i in 40:
+			c.frame(1.0 / 60.0)
+		_want(float(c._run["aside"][1]) > 0.0 and float(c._run["aside"][0]) == 0.0 and c._tree_i == -1,
+				"boars: the way off runs through a trunk: %s" % [c._run["aside"]])
+		c.end()
+		c._trees = PackedFloat32Array()
 	_want(_send_boars(bits, 0.0), "boars: no family for the hitch test")
 	life.crossing.frame(BoarCrossing.HARD_END)
 	_want(not life.crossing.active() and traffic.crossing_lines.is_empty(), "boars: stop plane survived the hard deadline")

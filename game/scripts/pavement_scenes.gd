@@ -1007,9 +1007,9 @@ func _play_manhole(watched: bool) -> void:
 		var slot := i * 4
 		_round_prop(slot, at, yaw, Vector3(1.2, 1.29, 1.2), Color("#cbc4b4"))
 		_round_prop(slot + 1, at + Vector3.UP * (MANHOLE_RING - 0.03), yaw, Vector3(0.8, 0.3, 0.8), Color("#222129"))
-		var lid := at + Vector3.UP * (MANHOLE_RING + 0.05 + up * 1.29)
+		var lid := at + Vector3.UP * (MANHOLE_RING + 0.05 + up * 1.09)
 		var tilt := 0.2 * up
-		lid += Vector3(-sin(face), 0.0, -cos(face)) * 0.20 * up
+		lid += Vector3(-sin(face), 0.0, -cos(face)) * 0.08 * up
 		if beat == Beat.AFTER:
 			# Leans on the ring's kerb side, where the driver sees it.
 			lid = at - Vector3(_out().x, 0.0, _out().y) * 0.7 + Vector3.UP * 0.38
@@ -1026,7 +1026,7 @@ func _play_manhole(watched: bool) -> void:
 		if watched:
 			_reveal_find()
 		if _shown_loot:
-			var at := _where[1] + Vector3.UP * (MANHOLE_RING + 1.46)
+			var at := _where[1] + Vector3.UP * (MANHOLE_RING + 1.2)
 			_draw_find(15, at, yaw)
 	props.send()
 

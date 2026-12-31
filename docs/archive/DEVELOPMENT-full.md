@@ -833,8 +833,8 @@ that the helicopter (heli.gd stepped by hand) flying at it at half its height is
 it and then lands on open ground beside it, the roof rescues on the replaced outlines and the
 cells round the Palace's spire.
 
-`godot --headless --path game --script res://tools/check_mesh_quality.gd` (verify step `meshq`, in the
-quick set and in CI; landmarks plan 0.1 and 0.2) builds EVERY landmark site alone (`landmarks.build(surface, near, only)`
+`check_mesh_quality.gd` (verify steps `meshq1` through `meshq6`, in the quick set and in CI)
+builds every landmark site alone (`landmarks.build(surface, near, only)`
 on a stub map, from the committed `centrum.json`) and checks its mesh: a triangle BUDGET per site (a
 site with none fails, so detail never goes in without a limit), every triangle in a landmark material code
 (no draw call of its own), z-fighting (same-facing triangles on one plane within 2 cm overlapping by
@@ -889,6 +889,12 @@ no samples). Buses: Master, **Music** (the radio, player at -9 dB), **SFX** (-3 
 - The city: a day bed (distant traffic, cars passing far off) and a quieter night one,
   stereo; birds every 7-16 s by day (not in rain); at night, every 45-110 s, a far siren or
   a dog. Rain has its own bed.
+- Cabin rain (2026-12-31): a three-second roof and glass loop follows liquid rain in Inside view.
+  Half-stroke events from `windscreen.gd` time four rubber takes and a linkage tap through the
+  shared SFX pool. The mixer fades the cabin sound and the street's attenuation over about half a
+  second. The Ambience bus filters the outside rain, city beds and rolling traffic, and the tyre
+  layers soften separately. Behind adds a little wet tyre hiss. The six original mono files from
+  `tools/make_sfx.py` add 238 KiB of WAV and 50 KiB of imported QOA resources.
 - Positional (AudioStreamPlayer3D, a pool of six: the cap on voices; heard within 85 m of a
   listener 12 m over the camera's focus): a tram's two-tone bell when it leaves a stop or
   brakes for your car on its track, a horn (sometimes) from a driver you hold up or hit, the
@@ -6263,7 +6269,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--no-ghost` | 2026-10-31, for the landing's screenshots: no occlusion ghost and no see-through hole round the car (the dither and the hole that open buildings between the camera and the car), so a wide framed shot (`--yaw` / `--pitch` / `--size`) centred on a spot behind a building keeps it whole. The landing's Palace shot: `--at=-1180,215 --yaw=225 --pitch=-38 --size=400 --time=live --clock=18:15 --date=20260915 --nohud --no-ghost` at 1920x1080 |
 | `--topdown` | 2026-11-07, F: road photos from height, like GTA: the camera looks straight down, north up, with no occlusion ghost, to check kerbs, asphalt and paint. T toggles the same road view in a running game (keyboard). Since 2026-11-17 it is also DEV → "Widok kamery · Camera view" → Top (saved; Aerial there is the 30° view 260 m tall, the website's shots): it follows the car north up, the look-ahead along the car's way, the view widening by half at top speed, the tunnel cut on. With `--at=X,Z --size=55 --nohud --no-traffic --shots=30 --out=DIR` it makes a road plan shot of any spot |
 | `--camview=N` | 2026-12-05, camera rework: the camera view for this run over the saved one (follow_camera.gd VIEW_*): 0 classic, 1 top-down, 2 aerial, 3 the rising chase (Obraz → Kamera "Wznosząca": 35° at a crawl rising to 50° and wider at speed by the sight rule), 4 DEV's top that turns with the car (72°). For camera shots and checks. Since 2026-12-22 also 5 the low chase view behind the car and 6 the driver's view from inside (eye_view.gd, DEV → "Street view (test)"), and since 2026-12-23 7 the high view behind the car |
-| `--glass=off\|noblades\|debug` | Inside windscreen checks on the cars in windscreen.gd FITS (hatch, Bolonez, Mjata). Off hides the pane, noblades keeps the cleaning without drawing the rubber, and debug fills the visible opening with solid magenta. |
+| `--glass=off\|noblades\|simple\|debug` | Inside windscreen checks on the cars in windscreen.gd FITS (all ten). Off hides the pane, simple takes Low's painted drops at any level (a cost comparison), noblades keeps the cleaning without drawing the rubber, and debug fills the visible opening with solid magenta. |
 | `--debug-ao` / `--no-ao` | show / switch off the baked ground shadows |
 | `--lite-shaders` | 2026-11-08: the Adreno 6xx shaders on any GPU (`gpu_quirks.gd`: building.gdshader without its specular lobe), to see on the Mac what the Nothing Phone 1 draws |
 | `--stats=log\|send\|off` | the beta's play stats (play_stats.gd, docs/STATS.md): `log` prints each event as `play_stats: <event> <json>` and sends none (check `stats`), `send` sends from a debug build when `game/data/stats_key.json` is there (a device test), `off` none. Without it a debug build sends nothing |
@@ -6386,6 +6392,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--night-share=h,w,s` | the night clock pinned: the share of homes, work and shops windows lit (`0.55,0.3,0.8` is the Evening, `0.125,0.0625,0.3` the Dead of night); for one-off experiments: the repo's scripts name a phase with `--night-phase=` instead (check_night_sync rule c). Without a pin a fixed look with no `--clock=` pins its own phase (Dusk the dusk, Dawn the dawn, Night and Day the Evening; night audit PR 4), Promo Mode the Evening, `--clock=` and the game clock follow the hour and the weekday (night build plan, B0) |
 | `--night-phase=NAME` | the same pin by the phase's name from `NightLook.NAMES` (`dusk`, `evening`, `late`, `dead`, `dawn`), that row of `NightLook.PHASES`; an unknown name is an error and pins nothing. `tools/closeups.sh` passes `dusk` on its dusk row and `dead` on its dead row (night audit PR 4) |
 | `--wet-hold=AMOUNT,WET` | the weather pinned for a reel take: rain AMOUNT and road wetness WET (0..1) for the whole run, no showers and no ramp (`0.2,0.8` = the rain easing on a soaked road; F's night reel, 2026-12-08) |
+| `--rain-look=nospray\|flat` | `nospray` hides wheel spray and wet tail-light marks while keeping the street lenses' moving rain. `flat` also restores the original streaks. |
 | `--film-rain[=AMOUNT[,PARTS]]` | the filming rain (film_rain.gd) for reel takes at Max: drops in the city's space instead of the flat streaks; AMOUNT 0..1 (0.45 when left out), PARTS any of `s` air, `l` lamps, `h` headlights, `p` splashes, `r` rings (all when left out). Use with `--wet-hold=0.45,1`; never on a phone (F 2026-12-22) |
 | `--reel=mlotek[,START][,WORDS]` | the Młotek light reel (promo_reel_mlotek.gd lists the words); the final take is `scratch/mlotek-reel/film.sh` |
 | `--mist=PERCENT[,day][,ground=Y][,depth=M][,loop=S][,back=N]` | a light low night mist over any filmed shot (promo_mist.gd) |
