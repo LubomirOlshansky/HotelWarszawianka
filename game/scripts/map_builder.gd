@@ -15663,37 +15663,45 @@ func _make_shared() -> void:
 		_box(shelter, Vector3(x, 0.06, 0.08), Vector3(0.06, 0.06, 1.72), red)
 		_box(shelter, Vector3(x, 2.38, -0.72), Vector3(0.06, 0.12, 0.14), red)
 		_box(shelter, Vector3(x, 2.38, 0.88), Vector3(0.06, 0.12, 0.14), red)
-	# The back: glass between silver posts, a silver rail at the foot.
-	_box(shelter, Vector3(0, 1.3, 0.92), Vector3(4.2, 2.0, 0.03), glass)
+	# The back and the -x end are clear glass (31 Dec 2026): from behind the car a pale pane was a
+	# white box by the road. What is seen of real glass is its frame and the frosted bands across it,
+	# so only those are drawn and the street shows through.
 	_box(shelter, Vector3(0, 0.15, 0.92), Vector3(4.2, 0.06, 0.06), silver)
+	_box(shelter, Vector3(0, 2.3, 0.92), Vector3(4.2, 0.05, 0.05), silver)
+	for y: float in [0.62, 1.42]:
+		_box(shelter, Vector3(0, y, 0.92), Vector3(4.2, 0.07, 0.02), glass)
+		_box(shelter, Vector3(-2.13, y, 0.08), Vector3(0.02, 0.07, 1.66), glass)
 	for x: float in [-0.7, 0.7]:
 		_box(shelter, Vector3(x, 1.26, 0.95), Vector3(0.07, 2.5, 0.07), silver)
-	# The -x end: glass. The +x end: the lit poster panel, a pale case, a poster on each face.
-	_box(shelter, Vector3(-2.13, 1.25, 0.08), Vector3(0.025, 2.0, 1.66), glass)
-	_box(shelter, Vector3(2.08, 1.22, 0.1), Vector3(0.14, 1.9, 1.32), Color("#d8dadc"))
-	for sx: float in [-0.075, 0.075]:
-		_box(shelter, Vector3(2.08 + sx, 1.32, 0.1), Vector3(0.02, 1.5, 1.14), SHELTER_POSTER[0])
-		_box(shelter, Vector3(2.08 + sx, 0.66, 0.1), Vector3(0.02, 0.18, 1.14), SHELTER_POSTER[1])
+	# The network map in the back's middle bay, and the lit case at the +x end with a poster on each
+	# face (one box through the case, seen on both sides): a dark frame, a sun over a two-tone ground.
+	var case := Color("#2b2f34")
+	_box(shelter, Vector3(1.36, 1.3, 0.93), Vector3(0.86, 1.24, 0.05), case)
+	_box(shelter, Vector3(1.36, 1.3, 0.93), Vector3(0.76, 1.12, 0.12), Color("#e7e4d6"))
+	_box(shelter, Vector3(1.36, 1.42, 0.93), Vector3(0.5, 0.05, 0.19), Color("#3f74b5"))
+	_box(shelter, Vector3(1.3, 1.36, 0.93), Vector3(0.05, 0.62, 0.19), red)
+	_box(shelter, Vector3(2.08, 1.22, 0.1), Vector3(0.14, 1.9, 1.32), case)
+	_box(shelter, Vector3(2.08, 1.3, 0.1), Vector3(0.21, 1.6, 1.14), SHELTER_POSTER[0])
+	_box(shelter, Vector3(2.08, 0.74, 0.1), Vector3(0.28, 0.44, 1.07), SHELTER_POSTER[2])
+	_box(shelter, Vector3(2.08, 1.56, 0.1), Vector3(0.28, 0.52, 0.52), SHELTER_POSTER[1])
+	_box(shelter, Vector3(2.08, 0.72, 0.1), Vector3(0.35, 0.1, 0.8), SHELTER_POSTER[1])
 	# The bench before the back glass.
 	_box(shelter, Vector3(-0.3, 0.46, 0.62), Vector3(2.4, 0.06, 0.38), Color("#5c6168"))
 	for x: float in [-1.3, 0.7]:
 		_box(shelter, Vector3(x, 0.22, 0.62), Vector3(0.06, 0.44, 0.3), silver)
 	# The stop's name plate under the roof's front edge: pale, a dark line of lettering.
 	_box(shelter, Vector3(-1.0, 2.3, -0.84), Vector3(1.4, 0.24, 0.04), Color("#eeeeea"))
-	for sz: float in [-0.025, 0.025]:
-		_box(shelter, Vector3(-1.05, 2.3, -0.84 + sz), Vector3(1.0, 0.07, 0.01), Color("#2b2e33"))
-		_box(shelter, Vector3(-0.42, 2.3, -0.84 + sz), Vector3(0.14, 0.12, 0.01), Color("#2b2e33"))
+	_box(shelter, Vector3(-1.05, 2.3, -0.84), Vector3(1.0, 0.07, 0.06), Color("#2b2e33"))
+	_box(shelter, Vector3(-0.42, 2.3, -0.84), Vector3(0.14, 0.12, 0.06), Color("#2b2e33"))
 	# The stop's pole at the kerb before the -x end: red, the blue D-15 square with a white bus on
 	# top, the timetable case (a pale frame round the white sheets) at eye height.
 	_box(shelter, Vector3(-2.55, 1.4, -0.72), Vector3(0.08, 2.8, 0.08), red)
 	_box(shelter, Vector3(-2.55, 2.55, -0.72), Vector3(0.58, 0.58, 0.05), Color("#1f5fae"))
-	for sz: float in [-0.03, 0.03]:
-		_box(shelter, Vector3(-2.55, 2.57, -0.72 + sz), Vector3(0.34, 0.2, 0.02), Color("#f2f2ee"))
-		_box(shelter, Vector3(-2.55, 2.44, -0.72 + sz), Vector3(0.3, 0.05, 0.02), Color("#f2f2ee"))
+	_box(shelter, Vector3(-2.55, 2.57, -0.72), Vector3(0.34, 0.2, 0.08), Color("#f2f2ee"))
+	_box(shelter, Vector3(-2.55, 2.44, -0.72), Vector3(0.3, 0.05, 0.08), Color("#f2f2ee"))
 	_box(shelter, Vector3(-2.55, 1.55, -0.72), Vector3(0.5, 0.72, 0.07), Color("#d2d4d6"))
-	for sz: float in [-0.04, 0.04]:
-		_box(shelter, Vector3(-2.55, 1.55, -0.72 + sz), Vector3(0.42, 0.62, 0.01), Color("#f6f4ec"))
-		_box(shelter, Vector3(-2.55, 1.8, -0.72 + sz), Vector3(0.42, 0.06, 0.012), Color("#f2c12e"))
+	_box(shelter, Vector3(-2.55, 1.55, -0.72), Vector3(0.42, 0.62, 0.09), Color("#f6f4ec"))
+	_box(shelter, Vector3(-2.55, 1.8, -0.72), Vector3(0.42, 0.06, 0.092), Color("#f2c12e"))
 	_shared["shelter"] = FurnitureModels.mark_glow(shelter.commit(), SHELTER_POSTER)
 
 
@@ -16524,7 +16532,7 @@ func _build_street_furniture() -> void:
 const SHELTER_FOOTPRINT := Rect2(-2.15, -0.90, 4.3, 1.95)
 ## The landmarks loop: the shelter's poster box faces (an orange poster over a cream band),
 ## lit at night in SHELTER_GLOW through the street lamps' fixture.gdshader.
-const SHELTER_POSTER := [Color("#e8603f"), Color("#f1e7cf")]
+const SHELTER_POSTER := [Color("#e8603f"), Color("#f1e7cf"), Color("#27566f")]
 const SHELTER_GLOW := Color(0.62, 0.66, 0.72)
 ## Night plan C2 (2026-11-29): the streets' warm-white LED heads (about 3000 K; sodium orange before).
 const WARM_GLOW := NightLook.WARM_GLOW
