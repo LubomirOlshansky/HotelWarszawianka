@@ -1465,6 +1465,7 @@ func _street_views() -> void:
 			and eyes.pick(3, FollowCamera.VIEW_CABIN) == FollowCamera.VIEW_HIGH and eyes.pick(0, FollowCamera.VIEW_HIGH) == FollowCamera.VIEW_NORMAL, "the DEV row switches, and off gives the old view back")
 	await _street_shaders(eyes, cam, sun, car)
 	_clean_hole()
+	_clear_row()
 	await _no_stop(cam, sun, car)
 	world.free()
 
@@ -1582,6 +1583,18 @@ func _street_shaders(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car:
 		_expect(town.building_material.shader == load(pair[0]) and town.flat_material.shader == load(pair[1]), "from above %s have their holes back" % [pair])
 	LoadYield.warm_view = null
 	hidden.free()
+
+
+## Behind the car a tree in the way goes whole, crown and trunk by the same rule (lens_clear.gdshaderinc). Each part
+## once asked for its own width and faded in dots: a trunk stood as a dot screen under a whole crown, and beside a
+## standing car it stayed so.
+func _clear_row() -> void:
+	for file: String in ["res://shaders/foliage.gdshader", "res://shaders/blocks/foliage.gdshader"]:
+		var code := FileAccess.get_file_as_string(file)
+		_expect(code.count("lens_keep(") == 1 and code.contains("lens_clear.gdshaderinc"), "%s clears the lens's trees by the shared rule" % file)
+		var drawn := code.substr(code.find("void fragment()"))
+		_expect(drawn.count("lens_fade") == 1 and drawn.contains("lens_fade < 0.5 &&"), "%s draws no dots behind the car" % file)
+		_expect(code.count("PROJECTION_MATRIX[3][3] < 0.5") == 1, "%s keeps the shadow of a tree that is cleared" % file)
 
 
 ## The middle of the see-through hole is clean (F, 2026-12-27): no shader the ghost cuts keeps a share of its pixels
