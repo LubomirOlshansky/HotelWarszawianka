@@ -50,6 +50,17 @@ class Layout extends RefCounted:
 		var reach := radius + ROAD_MARGIN
 		_road_cells(Rect2(at - Vector2.ONE * reach, Vector2.ONE * (reach * 2.0)).grow(PAD), Vector3(at.x, at.y, reach))
 
+	## Whether the drawn carriageway itself (not its margin) lies under `at`.
+	func on_road(at: Vector2) -> bool:
+		for piece: Variant in roads.get(Vector2i(floori(at.x / CELL), floori(at.y / CELL)), []):
+			if piece is Vector3:
+				if at.distance_to(Vector2(piece.x, piece.y)) < float(piece.z) - ROAD_MARGIN:
+					return true
+			elif Geometry2D.is_point_in_polygon(at, piece):
+				return true
+		return false
+
+
 	func _road_cells(bounds: Rect2, geometry: Variant) -> void:
 		for z in range(floori(bounds.position.y / CELL), floori(bounds.end.y / CELL) + 1):
 			for x in range(floori(bounds.position.x / CELL), floori(bounds.end.x / CELL) + 1):

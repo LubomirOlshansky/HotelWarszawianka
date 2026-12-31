@@ -2114,6 +2114,7 @@ for s in $want; do
 		# Roadside posts: sweep, restoration, six-body pool, city rows and physics timing.
 		roadposts) check roadposts '^check_road_posts:' --quit-after 18000 --script res://tools/check_road_posts.gd -- --nosave ;;
 		# No tree in a house: every drawn crown and trunk against the built sectors' walls (~2.5 min).
+		proproom) skip_prebuilt proproom || check proproom '^check_prop_room:' --quit-after 60000 --script res://tools/check_prop_room.gd -- --nosave ;;
 		treeroom) skip_prebuilt treeroom || check treeroom '^check_tree_room:' --quit-after 60000 --script res://tools/check_tree_room.gd -- --nosave ;;
 		softthings) skip_prebuilt softthings || check softthings '^check_soft_things:' --script res://tools/check_soft_things.gd ;;
 		panelstates) check panelstates '^check_panel_states:' --script res://tools/check_panel_states.gd ;;

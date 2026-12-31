@@ -19,6 +19,11 @@ const POLE_NEAR := TreeRoom.LAMP - 0.05
 const HOUSES := ["lod2", "building", "small_building", "landmark"]
 const WALLS := ["wall", "struct_wall", "pocket"]
 
+## A pole nearer to the crown's middle than this share of its reach comes out through the leaves.
+const DEEP := 0.7
+const POLES_LEFT := 60
+const RAILS_LEFT := 60
+
 var _space: PhysicsDirectSpaceState3D
 
 
@@ -40,6 +45,7 @@ func _run() -> void:
 	map._load_lights()  # its lamps are poles too
 	var trees := 0
 	var fitted := 0
+	var through := {}  # what stands in the crowns -> how many
 	var in_pole := 0
 	var rows: Array = []
 	for file in DirAccess.get_files_at(Map.SECTOR_DIR):
@@ -68,6 +74,18 @@ func _run() -> void:
 			if one.is_empty():
 				continue
 			trees += 1
+			var foot := Vector2(one[0], one[1])
+			if map._tree_room.off_rail(foot).length() > 0.1:
+				through["trunk in a fence"] = int(through.get("trunk in a fence", 0)) + 1
+			if float(one[3]) < TreeRoom.POLE_HIGH:
+				var middle := foot + _lean(map, one)
+				var pole := INF
+				for p in poles:
+					pole = minf(pole, p.distance_to(middle))
+				if pole < float(one[5]) * DEEP and pole < float(one[5]) - TreeRoom.LEAF:
+					through["pole in a crown"] = int(through.get("pole in a crown", 0)) + 1
+					if "--all" in args:
+						print("  pole %.1f m into the crown (%.1f m) at %.1f, %.1f" % [float(one[5]) - pole, one[5], foot.x, foot.y])
 			if poles.any(func(p: Vector2) -> bool: return p.distance_to(Vector2(one[0], one[1])) < POLE_NEAR):
 				in_pole += 1
 				rows.append([snappedf(real[i], 0.01), snappedf(real[i + 1], 0.01), 0.0])
@@ -86,6 +104,9 @@ func _run() -> void:
 				problems.append("tree at %.1f, %.1f: its crown of %.1f m has %.1f m to a %s" % [one[0], one[1], reach, room[0], room[1]])
 		built.free()
 	print("check_tree_room: %d trees, %d of them fitted to a wall, %d in a wall, %d in a pole" % [trees, fitted, rows.size() - in_pole, in_pole])
+	print("check_tree_room: %s" % through)
+	if int(through.get("pole in a crown", 0)) > POLES_LEFT or int(through.get("trunk in a fence", 0)) > RAILS_LEFT:
+		problems.append("more crowns with a pole through them (%d allowed) or trunks in a fence (%d): %s" % [POLES_LEFT, RAILS_LEFT, through])
 	if "--write" in args:
 		_write(rows)
 		problems = _rule()
@@ -105,6 +126,14 @@ func _poles(built: Node3D) -> Array[Vector2]:
 		if int(rows[r + 5]) in [RoadPosts.FALL_METAL, RoadPosts.HOLD_MAST]:
 			out.append(Vector2(rows[r], rows[r + 2]))
 	return out
+
+
+## How far the crown's middle stands off the foot (map_builder.gd `_real_crown`).
+func _lean(map: Map, one: Array) -> Vector2:
+	if one[6] == Map.TreeKind.POPLAR or one[6] == Map.TreeKind.SPRUCE:
+		return Vector2.ZERO
+	var off: Vector3 = map._tree_lean(one[7]) * Vector3(0, (float(one[3]) + float(one[4])) * 0.5, 0)
+	return Vector2(off.x, off.z)
 
 
 ## [metres from the crown's middle to the nearest solid wall within its reach, that wall's class].
@@ -149,6 +178,7 @@ func _rule() -> PackedStringArray:
 			bad.append("the tree at x %.1f by a lamp or a taller tree is wrong" % row[0])
 	if room.twin(18) or not room.twin(24):
 		bad.append("a tree listed twice doesn't grow once")
+	bad.append_array(_beside())
 	var far := room.fit(Vector2(20, 5), 4, 10, 3, Vector2.ZERO)
 	if far != [20.0, 5.0, 10.0, 3.0]:
 		bad.append("a tree in the open changed: %s" % [far])
@@ -163,6 +193,31 @@ func _rule() -> PackedStringArray:
 	var over := room.fit(Vector2(10.9, 5), 13, 20, 4, Vector2.ZERO)
 	if over.is_empty() or absf(over[0] - 10.9) > 0.01 or over[2] != 20.0 or over[3] != 4.0:
 		bad.append("a crown over the roof changed")
+	return bad
+
+
+## The rule by lamps, fences, stairwells and other trees.
+func _beside() -> PackedStringArray:
+	var bad := PackedStringArray()
+	var room := TreeRoom.new()
+	var pits: Array[PackedVector2Array] = [PackedVector2Array([Vector2(60, 0), Vector2(70, 0), Vector2(70, 10), Vector2(60, 10)])]
+	room.use([], [], [2.0, 0.0], PackedFloat32Array(), [30.0, 0.0, 14.0, 4.0, 5.0, 0, 32.0, 0.0, 9.0, 1.5, 2.0, 1, 40.0, 0.0, 8.0, 2.0, 3.0, 1],
+			[{"k": "fence", "p": [20, -5, 20, 5]}, {"k": "platform", "p": [25, -5, 25, 5]}], pits)
+	var lamp := room.fit(Vector2(0, 0), 3, 9, 3, Vector2.ZERO)
+	if lamp.is_empty() or lamp[0] > -0.1 or 2.0 - float(lamp[0]) < float(lamp[3]) + 0.3:
+		bad.append("a crown stays round a lamp 2 m from its trunk: %s" % [lamp])
+	var over := room.fit(Vector2(0, 0), 10, 16, 3, Vector2.ZERO)
+	if over != [0.0, 0.0, 16.0, 3.0]:
+		bad.append("a crown over the lamp changed: %s" % [over])
+	var rail := room.fit(Vector2(20.1, 0), 3, 9, 2, Vector2.ZERO)
+	if rail.is_empty() or absf(float(rail[0]) - 20.0) < TreeRoom.RAIL:
+		bad.append("a trunk stays in a fence: %s" % [rail])
+	if room.fit(Vector2(25.0, 0), 3, 9, 2, Vector2.ZERO) != [25.0, 0.0, 9.0, 2.0]:
+		bad.append("a tree on a platform's edge moved")
+	if not room.fit(Vector2(32, 0), 1, 9, 1.5, Vector2.ZERO).is_empty() or room.fit(Vector2(40, 0), 1, 8, 2, Vector2.ZERO).is_empty():
+		bad.append("a conifer inside a broad crown stays, or one on its own goes")
+	if not room.fit(Vector2(65, 5), 3, 9, 2, Vector2.ZERO).is_empty():
+		bad.append("a tree grows in a stairwell")
 	return bad
 
 

@@ -273,6 +273,7 @@ powislebollards      quick
 prebuilt             smoke
 prlists              quick
 promo                quick
+proproom             smoke
 qualitykeep          quick
 quaywalls            smoke
 questbook            quick
