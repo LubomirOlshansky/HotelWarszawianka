@@ -965,13 +965,12 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 		if str(p["id"]) == "plac_zbawiciela":
 			plac = p["at"]
 	eye = Vector3(plac.x, 0.0, plac.y)
-	# The index is built in a worker thread: wait for it (no clock: by the condition).
-	var waited := 0
-	while life.get("_index_task") >= 0 and waited < 6000:
+	# The index is built in a worker thread: wait for it. Not a count of frames: empty ones pass faster than it works.
+	var give_up := Time.get_ticks_msec() + 60000
+	while life.get("_index_task") >= 0 and Time.get_ticks_msec() < give_up:
 		if WorkerThreadPool.is_task_completed(life.get("_index_task")):
 			break
 		await process_frame
-		waited += 1
 	life._process(0.001)
 	_expect(bool(life.get("_ready")), "the index never finished")
 	var kolka: Dictionary = life.get("_kolka")
@@ -1011,6 +1010,25 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 		for k in 10:
 			life.call("_move", CityLife.MOVE_TICK)
 	var per_s := (Time.get_ticks_usec() - t0) / 10.0
+	# With the driver looking east every rider, courier, scooter and runner is born behind him, and one whose
+	# road ends in the picture stays there.
+	life.on_screen = func(p: Vector3, _h: float) -> bool: return p.x > eye.x
+	var movers := {}
+	for list_name: String in ["_riders", "_pedziks", "_kerbers", "_runners", "_scoots"]:
+		(life.get(list_name) as Array).clear()
+	for i in 12:
+		life.tick(0.5)
+	for list_name: String in ["_riders", "_pedziks", "_kerbers", "_runners", "_scoots"]:
+		for m: CityLife.Mover in life.get(list_name):
+			movers[list_name] = int(movers.get(list_name, 0)) + 1
+			_expect(m.p2.x <= eye.x, "%s: born in front of the driver" % list_name)
+	_expect(movers.has("_riders") and movers.has("_pedziks"), "nobody born out of view: %s" % movers)
+	if not (life.get("_riders") as Array).is_empty():
+		var ended: CityLife.Mover = life.get("_riders")[0]
+		ended.v = 0.0
+		life.on_screen = func(_p: Vector3, _h: float) -> bool: return true
+		life.tick(0.5)
+		_expect(ended in life.get("_riders"), "a rider vanished in front of the driver at his road's end")
 	# The afternoon and late shift thin out, then the walkers go home at 01:00.
 	now = {"hour": 15.0, "weekday": 5}
 	var ftest := func(_p: Vector3, _h: float) -> bool: return false

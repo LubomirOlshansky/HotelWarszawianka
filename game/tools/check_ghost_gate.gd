@@ -48,7 +48,7 @@ func _expect(ok: bool, what: String) -> void:
 		print("check_ghost_gate: FAIL · %s" % what)
 
 
-func _init() -> void:
+func _initialize() -> void:
 	# The camera looks north (-z) from the south, 30 degrees down: back to it is +z and up.
 	var pitch := deg_to_rad(30.0)
 	var back := Vector3(0.0, sin(pitch), cos(pitch))
@@ -165,20 +165,27 @@ func _init() -> void:
 	# `shows` (the pavement scenes wait for it): a street point behind a block is seen only inside the
 	# window round the car, in the open everywhere, and never under a crown.
 	var fs := FollowCamera.new()
+	var above := Camera3D.new()
+	above.projection = Camera3D.PROJECTION_ORTHOGONAL
+	above.size = 40.0
+	root.add_child(above)
+	await process_frame  # in the tree only from here
+	above.global_basis = basis
 	roofs.blocks = [[Rect2(-200.0, 8.0, 400.0, 34.0), 18.0]]
-	_expect(fs.shows(roofs, basis, 40.0, car, car + Vector3(9.0, 0.0, 0.0), 1.0), "shows: 9 m along the street, in the window")
-	_expect(not fs.shows(roofs, basis, 40.0, car, car + Vector3(24.0, 0.0, 0.0), 1.0), "shows: not 24 m along it, behind the roofs")
-	_expect(not fs.shows(roofs, basis, 40.0, car, car + Vector3(9.0, 0.0, 0.0), 0.0), "shows: not with the window switched off")
+	_expect(fs.shows(roofs, above, car, car + Vector3(9.0, 0.0, 0.0), 1.0), "shows: 9 m along the street, in the window")
+	_expect(not fs.shows(roofs, above, car, car + Vector3(24.0, 0.0, 0.0), 1.0), "shows: not 24 m along it, behind the roofs")
+	_expect(not fs.shows(roofs, above, car, car + Vector3(9.0, 0.0, 0.0), 0.0), "shows: not with the window switched off")
 	fs.peek_off = Vector3(12.0, 0.0, 0.0)
-	_expect(fs.shows(roofs, basis, 40.0, car, car + Vector3(24.0, 0.0, 0.0), 1.0), "shows: the forward peek reaches it")
+	_expect(fs.shows(roofs, above, car, car + Vector3(24.0, 0.0, 0.0), 1.0), "shows: the forward peek reaches it")
 	fs.peek_off = Vector3.ZERO
 	roofs.blocks = []
-	_expect(fs.shows(roofs, basis, 40.0, car, car + Vector3(24.0, 0.0, 0.0), 1.0), "shows: an open street is seen all along")
+	_expect(fs.shows(roofs, above, car, car + Vector3(24.0, 0.0, 0.0), 1.0), "shows: an open street is seen all along")
 	fs.request(FollowCamera.VIEW_HIGH, false, "")
-	_expect(not fs.shows(roofs, basis, 40.0, car, car, 1.0), "do not start pavement scenes on the flight path")
+	_expect(not fs.shows(roofs, above, car, car, 1.0), "do not start pavement scenes on the flight path")
 	fs.switching = false
 	roofs.crowns = [[Vector2(car.x + 24.0, car.z + 2.0), 7.0, 4.0, 16.0]]
-	_expect(not fs.shows(roofs, basis, 40.0, car, car + Vector3(24.0, 0.0, 0.0), 1.0), "shows: not under a crown")
+	_expect(not fs.shows(roofs, above, car, car + Vector3(24.0, 0.0, 0.0), 1.0), "shows: not under a crown")
+	above.queue_free()
 	roofs.crowns = []
 	for number: Array in [["0.74, 0.84", (0.74 + 0.84) * 0.5, FollowCamera.WINDOW_RIM], ["occlusion_lift = 0.2", 0.2, FollowCamera.WINDOW_LIFT],
 			["occlusion_up = 1.35", 1.35, FollowCamera.WINDOW_UP]]:
