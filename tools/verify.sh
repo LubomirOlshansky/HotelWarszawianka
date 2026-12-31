@@ -1240,7 +1240,9 @@ opening_play() {
 	local pick t0=$EPOCHREALTIME
 	local -a pids picks=(story boars)
 	for pick in $picks; do
-		GODOT=$(command -v $GODOT) limited $STEP_LIMIT python3 -I tools/opening_play.py --pick=$pick > $logs/opening-play-$pick.log 2>&1 &
+		# Each its own user folder: two games that start together make the same shader cache folder, and one fails.
+		mkdir -p $logs/opening-play-$pick-user
+		XDG_DATA_HOME=$logs/opening-play-$pick-user GODOT=$(command -v $GODOT) limited $STEP_LIMIT python3 -I tools/opening_play.py --pick=$pick > $logs/opening-play-$pick.log 2>&1 &
 		pids+=($!)
 	done
 	local i code

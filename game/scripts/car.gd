@@ -466,7 +466,11 @@ var braking := false
 ## Loop 2b: the game has parked the car (the title screen, the player flying): it holds
 ## still on the brake (a held brake at a standstill would reverse it into whatever is
 ## behind) and never counts as pinned. A player holding BRAKE to reverse is not parked.
-var parked := false
+var parked := false:
+	set(value):
+		parked = value
+		if parked and _reversing != null and _reversing.visible:
+			_reversing.hide()
 ## The quality crossed High (main.gd `_set_quality`): the body is swapped for its other level of
 ## detail when the car next stands still (below DETAIL_SWAP_SPEED m/s), never mid-drive.
 var detail_pending := false
@@ -622,6 +626,12 @@ var _beams: Node3D
 ## G13b: the nitro's flame behind the tail, shown while it burns.
 var _flame: Node3D
 var _night_beams: MeshInstance3D
+var _reversing: MeshInstance3D
+var _reverse_kind := ""
+var _reverse_half := 0.0
+var _reverse_rich := false
+var _reverse_blocks := false
+var _reverse_strength := -1
 ## The fitted tail-light anchors, reused to place the wet marks below the lamps.
 var tail_starts: Array[Vector3] = []
 var _spot: SpotLight3D
@@ -674,6 +684,18 @@ func _ready() -> void:
 	_fit_night_beams((_body.get_child(2) as MeshInstance3D).mesh)
 	_night_beams.set_instance_shader_parameter(&"player_beams", true)
 	_body.add_child(_night_beams)
+	_reversing = MeshInstance3D.new()
+	_reversing.name = "Reversing"
+	var reverse_material := StandardMaterial3D.new()
+	reverse_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	reverse_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	reverse_material.vertex_color_use_as_albedo = true
+	reverse_material.render_priority = 1
+	_reversing.material_override = reverse_material
+	_reversing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_reversing.hide()
+	_body.add_child(_reversing)
+	_fit_reversing()
 	# One real light, the player's own: it catches walls, cars and trees ahead.
 	_spot = SpotLight3D.new()
 	_spot.light_color = Color("#ffe6b8")
@@ -698,7 +720,7 @@ func lift_beams(on: bool) -> void:
 		_fit_night_beams((_body.get_child(2) as MeshInstance3D).mesh)
 
 
-## The tails and road-light mesh keep their existing night visibility.
+## Switch the existing night road lights and choose the matching brake energy.
 func _apply_lights() -> void:
 	_apply_brake_lights()
 	_night_beams.visible = lights > 0.001 and model != "bike"
@@ -711,6 +733,8 @@ func _apply_headlight_level() -> void:
 	_spot.visible = _headlight_level > 0.0
 	if not _beams.visible:
 		_apply_headlight_emission()
+	if _reversing.visible:
+		_fit_reverse_strength()
 
 
 ## Keep the lamp shader variant warm and let a manual flash override the ordinary glow.
@@ -722,7 +746,7 @@ func _apply_headlight_emission() -> void:
 
 ## Tail emission and streak length follow the player's brakes on the existing meshes.
 func _apply_brake_lights() -> void:
-	var energy := 0.0
+	var energy := 2.5 if brakes_on else 0.0
 	if lights > 0.001:
 		energy = 5.0 if brakes_on else 3.0
 	for m in _tails:
@@ -736,6 +760,36 @@ func _apply_brake_lights() -> void:
 func _fit_night_beams(lamps: Mesh) -> void:
 	_night_beams.mesh = Models.headlight_pools(half.y + 0.05, 0.58, 17.0, true, 0.4 if _low_lens else 0.52,
 			lamps, false, not _low_lens, tail_starts)
+
+
+## Fit to the visible shell at the same time as its night beams.
+func _fit_reversing() -> void:
+	_reverse_kind = _kind()
+	_reverse_half = _body_mesh.mesh.get_aabb().end.z
+	_reverse_rich = Models.rich_road
+	_reverse_blocks = Models.Tiers.blocks
+	_reverse_strength = -1
+	_fit_reverse_strength()
+	_sync_reversing()
+
+
+## Fade the road fan by swapping cached vertex alphas. The lamps stay white
+## through the clock change, and a hidden fan needs no updates.
+func _fit_reverse_strength() -> void:
+	var strength := roundi(clampf(lights, 0.0, 1.0) * 4.0)
+	if strength != _reverse_strength:
+		_reverse_strength = strength
+		_reversing.mesh = Models.reversing_mesh(_reverse_kind, _reverse_half, strength, _reverse_rich, _reverse_blocks)
+
+
+## Separate on and off thresholds stop the draw from blinking as the car settles.
+func _sync_reversing() -> void:
+	var was := _reversing.visible
+	var on := not parked and _reversing.mesh != null and (forward_speed <= -0.1 if was else forward_speed < -0.3)
+	if on != was:
+		if on:
+			_fit_reverse_strength()
+		_reversing.visible = on
 
 
 ## Two quick flashes of the headlights (none with the Calm setting, access.gd).
@@ -774,6 +828,7 @@ func _physics_process(dt: float) -> void:
 	_clean_inputs()
 	_step(dt)
 	_keep_finite()
+	_sync_reversing()
 	spent_usec += Time.get_ticks_usec() - t0
 
 
@@ -1010,7 +1065,6 @@ func _step(dt: float) -> void:
 	if speed > cap:
 		speed = move_toward(speed, cap, brake_decel * dt)
 		brake_now = true
-	brakes_on = brake_now
 
 	if weighty:
 		lateral = _grounded_grip(lateral, (speed - speed_in) / maxf(dt, 0.0001), dt)
@@ -1030,7 +1084,6 @@ func _step(dt: float) -> void:
 		speed = vel.dot(fwd)
 		lateral = vel - fwd * speed
 		slip = lateral.length()
-		brakes_on = braking
 
 	var incoming := vel
 	velocity = vel
@@ -1211,6 +1264,8 @@ func _step(dt: float) -> void:
 	global_position.y = road_contact_y
 	_feel_kerbs(dt)
 	forward_speed = vel.dot(_forward())
+	# Below zero the pedal drives in reverse, so its brake lamps and skid signal stay off.
+	brakes_on = (brake_now if rally == null else braking) and forward_speed >= 0.0
 	_fixed_contact -= dt
 	pose_pos = global_position
 	if not parked and collision_mask != 0 and water_at.call(pose_pos.x, pose_pos.z, pose_pos.y):
@@ -2277,6 +2332,7 @@ func set_model(id: String) -> void:
 		(_body.get_child(1) as MeshInstance3D).mesh = m[1]
 		(_body.get_child(2) as MeshInstance3D).mesh = m[2]
 		_fit_night_beams(m[2])
+		_fit_reversing()
 		_fit_spoiler(_body)
 		_fit_film()
 	if _neon_pad != null:
