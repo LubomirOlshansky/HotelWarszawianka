@@ -37,6 +37,7 @@ const STREET_SAMPLE_FLAGS := ["--game-clock", "--date=20261211", "--barriers=202
 
 ## Moving wall-clock diagnostic. "live" leaves input, physics and city events alone.
 var view_bench := ""
+var view_bench_requested := false
 var street_report := false
 var street_geometry_only := false
 var traffic_census := false
@@ -797,6 +798,8 @@ func parse_with(args: PackedStringArray) -> void:
 			if arg.begins_with("--street-report="):
 				street_report_file = arg.trim_prefix("--street-report=")
 		elif arg.begins_with("--view-bench="):
+			view_bench_requested = true
+			no_save = true
 			view_bench = arg.trim_prefix("--view-bench=")
 		elif arg.begins_with("--street-route="):
 			street_route = arg.trim_prefix("--street-route=")
@@ -1820,7 +1823,6 @@ func parse_with(args: PackedStringArray) -> void:
 		start_time = TimeOfDay.DUSK
 	_egg_moment()
 	if view_bench != "":
-		no_save = true
 		force_title = true
 		title_choice = "continue"
 		street_report = false

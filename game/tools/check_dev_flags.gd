@@ -112,6 +112,7 @@ func _go() -> void:
 	var lists := _wants_runs()
 	var calls := _harness(main_src, wants)
 	_street_sample()
+	_view_bench_config()
 	_live_switch(main_src)
 	_opening_drive()
 	var street_game: Node = load("res://scripts/main.gd").new()
@@ -289,6 +290,11 @@ func _street_sample() -> void:
 			_fails.append("view bench mixed the controlled route with live driving")
 		if drive.camera_view != {"switch": 0, "behind": 7, "inside": 6, "live": 7}[mode]:
 			_fails.append("view bench lost the requested initial camera")
+	var empty := DevFlags.new()
+	empty.m = game
+	empty.parse_with(PackedStringArray(["--view-bench="]))
+	if not empty.no_save or not empty.view_bench_requested or empty.wants_harness():
+		_fails.append("empty --view-bench= must disable saves without starting a drive")
 	var place := DevFlags.new()
 	place.m = game
 	place.parse_with(PackedStringArray(["--street-sample", "--place-pass=03a", "--title", "--place-clock-hold",
@@ -315,6 +321,39 @@ func _street_sample() -> void:
 					"n": 1, "o": 0, "lw": 3, "v": 30, "k": "residential"}]}, null)
 	if harness._place_track_from(graph, 0, 5.0, Vector2(0, 5)) != null or harness._place_edge_ok(graph, graph.e_reverse[0]):
 		_fails.append("short or reversed one-way place route did not fail closed")
+	game.free()
+
+
+class ViewGame extends "res://scripts/main.gd":
+	func _ready() -> void:
+		set_process(false)
+		set_physics_process(false)
+
+
+func _view_bench_config() -> void:
+	var game := ViewGame.new()
+	game.flags.m = game
+	var previous := DevFlags.Tiers.overrides
+	game.flags.parse_with(PackedStringArray(["--view-bench=behind", "--gfx= shadows =ON,msaa=4"]))
+	game.car = ViewGame.Car.new()
+	game.traffic = ViewGame.Traffic.new()
+	game.weather = ViewGame.Weather.new()
+	game.tod = ViewGame.TimeOfDay.new()
+	game.view = SubViewportContainer.new()
+	game.sv = SubViewport.new()
+	for child: Node in [game.car, game.traffic, game.weather, game.tod, game.view, game.sv]:
+		game.add_child(child)
+	root.add_child(game)
+	var run: RefCounted = load(HARNESS).new()
+	run.m = game
+	var start: Dictionary = run._view_config()
+	if start.get("gfx") != {"shadows": true, "msaa": Viewport.MSAA_4X}:
+		_fails.append("view benchmark config must report normalized --gfx overrides")
+	game.flags.parse_with(PackedStringArray(["--gfx=msaa=4,shadows=false"]))
+	var end: Dictionary = run._view_config()
+	if start.get("gfx", {}).get("shadows") != true or end.get("gfx", {}).get("shadows") != false:
+		_fails.append("view benchmark config must capture the overrides at each snapshot")
+	DevFlags.Tiers.overrides = previous
 	game.free()
 
 

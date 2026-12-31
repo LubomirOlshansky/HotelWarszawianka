@@ -31,7 +31,7 @@ extends SceneTree
 ##     distance from the view's centre and the most of the view's ground they covered.
 ## Needs a renderer (the pixels, and the meshes' data): a window opens.
 ##   godot --path game --resolution 1280x720 --script res://tools/check_streaming.gd
-##       [-- --only=stats,identity,parked,parked-legacy,tangents,pixels,soak,pass --passes=heli,car,... --soak=MINUTES --keep=DIR --size=WxH
+##       [-- --only=stats,identity,blocks,parked,parked-legacy,tangents,pixels,soak,pass --passes=heli,car,... --soak=MINUTES --keep=DIR --size=WxH
 ##       --barriers=classic|typed|panels (W2, W4: the whole city, the sectors and the game runs in that look; bake
 ##       the prebuilt city in it first)]
 ## Prints `check_streaming: OK` (exit 0) or the problems (exit 1). --soak=15 is the 15-minute
@@ -44,6 +44,8 @@ const Solidity := preload("res://scripts/solidity.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const SoftThings := preload("res://scripts/soft_things.gd")
 const BakeCity := preload("res://tools/bake_city.gd")
+const BlockCity := preload("res://scripts/block_city.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 ## x, z, heading (degrees: the camera looks that way): the spawn, then sector borders.
 const SPOTS := [
 	[-911.6, 278.6, 0.0],     # the spawn (Plac Defilad), inside sector -2,0
@@ -72,7 +74,7 @@ const SPOT_FRAMES := 150
 var problems: Array[String] = []
 ## What the OK line says (each part's result).
 var notes: Array[String] = []
-var only: PackedStringArray = ["identity", "parked", "tangents", "pixels", "soak", "pass"]
+var only: PackedStringArray = ["identity", "blocks", "parked", "tangents", "pixels", "soak", "pass"]
 ## The passes part (d) runs (--passes=): the strict ones (no frame may miss a sector in the view,
 ## none load at once) and the loading fix's (no proxy over PROXY_SHARE of the view's ground).
 var passes: PackedStringArray = ["heli", "car", "heli-low", "switch", "start", "look", "jump"]
@@ -106,6 +108,8 @@ func _run() -> void:
 	await _runtime_stats()
 	if "identity" in only:
 		_identity()
+	if "blocks" in only:
+		_blocks_whole()
 	if "parked" in only:
 		_parked_sectors(false)
 	if "parked-legacy" in only:
@@ -213,6 +217,30 @@ func _runtime_stats() -> void:
 
 
 # --- (c) identity ---------------------------------------------------------------------------
+
+## The monolithic diagnostic goes through the same Blocks conversion as the sectors.
+func _blocks_whole() -> void:
+	var before := Tiers.blocks
+	Tiers.blocks = true
+	var whole := MapBuilder.new()
+	whole.solo_site = "hotel_warszawa"  # Exercise the whole-map builder with one real landmark.
+	root.add_child(whole)
+	whole.build("res://map/centrum.json", ShaderMaterial.new(), ShaderMaterial.new())
+	var buildings := 0
+	var detailed := 0
+	for child in whole.get_children():
+		var node := child as MeshInstance3D
+		if BlockCity.is_building(node, whole.building_material):
+			buildings += 1
+			if not node.mesh.has_meta(BlockCity.BUILT):
+				detailed += 1
+	if buildings == 0 or detailed != 0:
+		problems.append("monolithic Blocks: %d buildings, %d still detailed" % [buildings, detailed])
+	else:
+		notes.append("monolithic Blocks: %d converted building meshes" % buildings)
+	whole.free()
+	Tiers.blocks = before
+
 
 func _identity() -> void:
 	var t0 := Time.get_ticks_msec()

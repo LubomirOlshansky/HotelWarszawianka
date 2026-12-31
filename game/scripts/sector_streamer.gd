@@ -863,8 +863,6 @@ func _make(key: Vector2i) -> void:
 		_task_t[2] = Time.get_ticks_usec()
 	else:
 		_task_root = map.build_sector(key, false, false)
-	if Tiers.blocks and _task_root != null:
-		BlockCity.convert(_task_root, map.building_material)
 
 
 ## The Blocks level (tiers.gd): the houses' baked blocks (block_city.gd `piece_path`) under the paths of the meshes
@@ -1031,6 +1029,10 @@ func _start_adding(key: Vector2i, root: Node3D, force := false) -> bool:
 			return false
 	_worked = true
 	root.visible = false
+	# Runtime meshes (and a prebuilt sector missing a Blocks piece) need renderer readback.
+	# Do it after the join, so a tow or quit can't wait on a worker waiting for this thread.
+	if Tiers.blocks:
+		BlockCity.convert(root, map.building_material)
 	map.show_xmas_in(root)
 	sector_ready.emit(root)
 	if root.has_meta("map_slices"):

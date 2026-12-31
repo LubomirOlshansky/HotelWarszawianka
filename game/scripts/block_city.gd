@@ -57,7 +57,7 @@ const GLASS_MODES := [6, 7, 8, 12, 13]
 const STONE_MODES := [2, 3, 9, 14]
 
 
-## The blocks of `mesh` (null when it has no triangles). Safe on a worker thread.
+## The blocks of `mesh` (null when it has no triangles). Reads the mesh on the main thread.
 static func build(mesh: Mesh) -> ArrayMesh:
 	if mesh == null or mesh.get_surface_count() == 0:
 		return null
@@ -95,7 +95,7 @@ static func piece_path(path: String) -> String:
 
 ## A sector's nodes as blocks: turn the building meshes and remove the painted wall slogans.
 ## Chain fronts are shop geometry, including the kebab stands that have no separate booth.
-## On the streamer's worker, before the nodes join the tree.
+## The streamer does this on the main thread before the nodes join the tree.
 static func convert(root: Node3D, building: Material) -> void:
 	for node in root.get_children():
 		var mi := node as MeshInstance3D

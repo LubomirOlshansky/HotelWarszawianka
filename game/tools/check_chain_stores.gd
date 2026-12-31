@@ -197,7 +197,7 @@ func _fronts(n: Node) -> Array[MeshInstance3D]:
 	return out
 
 
-## Use the shipping loader, including the saved block meshes and the conversion after instantiation.
+## Use the shipping loader, including the saved block meshes that come with the storefronts.
 func _blocks_fronts(by_sector: Dictionary) -> void:
 	if not ResourceLoader.exists(SectorStreamer.INDEX_SCENE):
 		return  # _index_material reports the missing bake.
@@ -426,12 +426,16 @@ func _cart_and_material_fixtures() -> void:
 		var where := "packed Blocks" if packed else "whole-city Blocks"
 		var front := map.get_node("ChainFronts") as MeshInstance3D
 		_check_blocks_material(front, where + " front")
+		_check_blocks_ghost(front, where)
 		var jobs := Jobs.new()
 		jobs.map = map
 		jobs._stands.append({"cart": Vector2.ZERO, "name": "PÓŁ NA PÓŁ", "look": "red"})
 		jobs._build_cart_tiles(map)
 		var cart := (jobs._cart_tiles[0] as Node).get_child(-1) as MeshInstance3D
 		_check_blocks_material(cart, where + " cart")
+		var cart_material := cart.material_override as ShaderMaterial
+		if float(cart_material.get_shader_parameter("occlusion_radius")) != 0.0:
+			problems.append(where + " cart opts in to the ghost")
 		if not packed:
 			_cart_lettering(cart.mesh)
 		jobs.free()
@@ -443,6 +447,27 @@ func _check_blocks_material(draw: MeshInstance3D, where: String) -> void:
 	var mat := draw.material_override as ShaderMaterial
 	if mat == null or mat.shader == null or not mat.shader.code.contains("\n" + GPU_QUIRKS.BLOCKS_FRONT_DEFINE + "\n"):
 		problems.append("%s has no unshaded Blocks storefront shader on the mesh" % where)
+
+
+## In the core, a storefront 1.5 m toward the camera gets half-depth fade. At that
+## depth the shared threshold alone leaves six Bayer positions that the wall cuts.
+func _check_blocks_ghost(draw: MeshInstance3D, where: String) -> void:
+	var material := draw.material_override as ShaderMaterial
+	var wall := FileAccess.get_file_as_string(GPU_QUIRKS.BLOCKS_BUILDING)
+	var shared := FileAccess.get_file_as_string("res://shaders/ghost.gdshaderinc")
+	var near_wall := shared.contains("(up < 0.5 && dot(delta, delta) < 6.25)) && ghost_region(view_xy) > dither")
+	var wall_cuts := near_wall and wall.contains("block_wall_ghost(VERTEX.xy, world_pos.xz, n.y, !FRONT_FACING, dither)")
+	var front_cuts := near_wall and material.shader.code.contains("block_wall_ghost(VERTEX.xy, world_pos.xz, n.y, false, dither)")
+	var mismatched := 0
+	for i in 16:
+		var dither := (i + 0.5) / 16.0
+		var depth_fade := smoothstep(1.0, 2.0, 1.5) * 1.2
+		if dither >= depth_fade and wall_cuts != front_cuts:
+			mismatched += 1
+	if not wall_cuts or mismatched != 0:
+		problems.append("%s front differs from its near wall at %d of 16 ghost dither positions" % [where, mismatched])
+	else:
+		print("check_chain_stores: %s wall and front clear all 16 near-wall dither positions" % where)
 
 
 ## Count only the visible, clockwise-wound glyph triangles. The spit uses LIT_SIGN too but sits

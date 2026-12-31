@@ -21,6 +21,11 @@ def read(path, city):
     row = rows[0]
     require_city(row, city)
     start = row["start"]
+    for phase in ("start", "end"):
+        if not isinstance(row[phase].get("gfx"), dict):
+            raise ValueError(f"{path} missing graphics overrides at {phase}")
+    if start["gfx"] != row["end"]["gfx"]:
+        raise ValueError(f"{path} gfx mismatch between start and end")
     if start["request"] == "live":
         raise ValueError("score capped live drives separately")
     expected = {"behind": "high", "switch": "high", "classic": "classic", "inside": "cabin"}
@@ -47,6 +52,16 @@ def read(path, city):
     return row
 
 
+def match_config(config, budget):
+    if not budget:
+        return config
+    comparable = config.copy()
+    comparable.pop("internal")
+    comparable.pop("scale")
+    comparable["gfx"] = {key: value for key, value in config["gfx"].items() if key not in ("budget", "scale")}
+    return comparable
+
+
 def compare(paths, budget, city):
     if len(paths) % 2:
         raise ValueError("supply one baseline and one candidate per pair")
@@ -55,15 +70,13 @@ def compare(paths, budget, city):
     for a, b in zip(paths[::2], paths[1::2]):
         before, after = read(a, city), read(b, city)
         for row in (before, after):
-            config = row["start"].copy()
-            if budget:
-                config.pop("internal")
-                config.pop("scale")
-            if set(config) - row["end"].keys():
+            config = match_config(row["start"], budget)
+            final = match_config(row["end"], budget)
+            if set(config) - final.keys():
                 raise ValueError("missing final configuration")
             if reference is None:
                 reference = config
-            for other in (reference, row["end"]):
+            for other in (reference, final):
                 for key, value in config.items():
                     if other[key] != value:
                         raise ValueError(f"{key} mismatch ({value} vs {other[key]})")
