@@ -75,6 +75,11 @@ func _check_glass_transport() -> PackedStringArray:
 			or not code.contains("float scaled = fract(style_x) * 128.0;") or not code.contains("int id = int(round(scaled));") \
 			or not code.contains("id > 0, id < GLASS_PROFILE_COUNT, scaled == float(id)"):
 		return ["building.gdshader: glass tags must decode from flat UV2.x in the valid ID range"]
+	# The modelled homes' rooms (M_PANE, Smolna 10) show on every level: the city's switch
+	# (gpu_quirks.gd ROOMS_OFF) must not take them away.
+	if not code.get_slice("mode == M_PANE) {", 1).get_slice("mode == M_ICE", 0).contains("behind = PACK_BEHIND(") \
+			or not code.contains("if (behind_zw.y > 0.0) {"):
+		return ["building.gdshader: a modelled home's room must not depend on lived_in"]
 	var surface := ChunkedSurface.new()
 	var kit := Kit.new()
 	kit.st = surface
@@ -132,6 +137,26 @@ func _check_glass_transport() -> PackedStringArray:
 		if not rows is PackedVector4Array or (rows as PackedVector4Array).size() != 16:
 			return ["an old Adreno's building material has no rows in %s (gpu_quirks.gd give_building)" % input["name"]]
 	loaded.free()
+	# The copy with the rooms compiles, with their switch as its one more input. The view behind the car has its own
+	# copy of each; a level change finds its way back from it, and Auto's steps in a drive compile nothing.
+	var plain := material.shader
+	var steps: Array = [[true, false, true], [false, true, true], [false, false, false]]  # rooms, keep, rooms' copy then
+	for behind in [false, true]:
+		for step: Array in steps:
+			if behind and not "#define STREET_LENS" in material.shader.code:
+				material.shader = GpuQuirks.street_shader(material.shader)
+			var before := material.shader
+			GpuQuirks.apply_rooms(material, step[0], step[1])
+			var want := GpuQuirks.building_shader(step[2])
+			if material.shader != want and not (step[1] and material.shader == before):
+				return ["a level change left the walls the wrong shader (gpu_quirks.gd apply_rooms %s, behind %s)" % [step, behind]]
+			if step[0]:
+				var names := material.shader.get_shader_uniform_list().map(func(u: Dictionary) -> String: return u.name)
+				names.erase("lived_in")
+				if names != full_uniforms.map(func(u: Dictionary) -> String: return u.name) or material.shader == plain:
+					return ["the building shader's copy with the rooms did not compile with the shader's own inputs"]
+	if GpuQuirks.street_shader(GpuQuirks.building_shader(true)) == GpuQuirks.street_shader(plain):
+		return ["the view behind the car draws the levels with and without rooms with one shader (gpu_quirks.gd street_shader)"]
 	if not old_paths or ground_uniforms.is_empty() or ground.shader.get_shader_uniform_list() != ground_uniforms:
 		return ["an old Adreno must draw shaders/old_adreno's ground and building, with today's material inputs (gpu_quirks.gd)"]
 	if lite_uniforms != Array(full_uniforms):

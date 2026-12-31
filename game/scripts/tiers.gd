@@ -79,10 +79,10 @@ const QUALITY := [
 		"simple_snow": true, "drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8, "boars": 4},
 	{"name": "High", "lens_sight": 300.0, "lens_shadow": 110.0, "lens_shadow_size": 1024, "lens_fine": 70.0, "lens_street": 190.0, "lens_people": 110.0, "lens_parked": 130.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0,
 		"reflect": 10, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true},
-	{"name": "Ultra", "lens_sight": 380.0, "lens_shadow": 110.0, "lens_fine": 110.0, "lens_street": 230.0, "lens_people": 140.0, "lens_parked": 170.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0, "fine_people": true,
+	{"name": "Ultra", "lens_sight": 380.0, "lens_shadow": 110.0, "lens_fine": 110.0, "lens_street": 230.0, "lens_people": 140.0, "lens_parked": 170.0, "glass_mode": 2, "lived_in": true, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0, "fine_people": true,
 		"reflect": 16, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true,
 		"msaa": Viewport.MSAA_4X, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "boars": 7},
-	{"name": "Max", "lens_sight": 440.0, "lens_shadow": 110.0, "lens_fine": 440.0, "lens_street": 340.0, "lens_people": 200.0, "lens_parked": 260.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 8192, "glow": true, "rain": 1.0, "fine_people": true,
+	{"name": "Max", "lens_sight": 440.0, "lens_shadow": 110.0, "lens_fine": 440.0, "lens_street": 340.0, "lens_people": 200.0, "lens_parked": 260.0, "glass_mode": 2, "lived_in": true, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 8192, "glow": true, "rain": 1.0, "fine_people": true,
 		"reflect": 16, "reflect_refine": 3, "streaks": 512, "traffic": 1.0, "people": 60, "small_shadows": true,
 		"fine_trees": true, "msaa": Viewport.MSAA_4X, "aniso": Viewport.ANISOTROPY_16X, "lod": 0.0,
 		"soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH, "boars": 7},
@@ -293,6 +293,21 @@ static func glass_mode(quality: int) -> int:
 	if quality <= LOW or GpuQuirks.lite():
 		return 0
 	return clampi(int(value(quality, "glass_mode")), 0, 2)
+
+
+## Whether a level draws rooms behind the city's windows (gpu_quirks.gd ROOMS_ON): Ultra and Max.
+static func rooms(quality: int) -> bool:
+	return bool(value(quality, "lived_in", false))
+
+
+## The buildings' material on a level: its shader and its switches (main.gd, at launch on the prebuilt city's
+## material and on every level change; `keep` for Auto's steps during a drive, gpu_quirks.gd apply_rooms).
+static func apply_walls(material: ShaderMaterial, quality: int, keep := false) -> void:
+	if material == null:
+		return
+	GpuQuirks.apply_rooms(material, rooms(quality), keep)
+	material.set_shader_parameter("clutter", 1.0 if value(quality, "house_clutter", true) else 0.0)
+	material.set_shader_parameter("lived_in", 1.0 if rooms(quality) else 0.0)
 
 
 ## The --gfx= flag's text, "key=value,key=value", as overrides: true/false/on/off as bools,

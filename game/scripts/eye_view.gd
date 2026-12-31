@@ -450,7 +450,8 @@ func _dress(map: Object) -> void:
 				m.shader = lean
 				changed += 1
 		elif _own.has(m):
-			m.shader = _own[m]
+			if m.shader == _prepared.get(_own[m]):  # else the level changed meanwhile and gave its own (tiers.gd apply_walls)
+				m.shader = _own[m]
 			_own.erase(m)
 	_lean = changed == 2
 

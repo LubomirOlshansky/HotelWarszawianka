@@ -29,9 +29,15 @@ const BLOCKS_FRONT_DEFINE := "#define BLOCKS_FRONT"
 const Tiers := preload("res://scripts/tiers.gd")
 const GROUND := "res://shaders/ground.gdshader"
 const BUILDING_LITE_MODE := "render_mode cull_disabled, specular_disabled;"
+## The rooms behind the city's windows (Ultra and Max, tiers.gd `lived_in`). building.gdshader holds the switch as
+## the constant 0, so the driver drops the rooms' code: on the A56 it cost 0.7 to 2 ms at High even where no room was
+## drawn (2026-12-23). The levels with rooms take a copy with the switch as an input; the others compile nothing new.
+const ROOMS_OFF := "const float lived_in = 0.0;"
+const ROOMS_ON := "uniform float lived_in = 0.0;"
 
 static var forced := false   ## --lite-shaders: the lite copies on any GPU (Mac shots of the look)
 static var _lite := -1
+static var _rooms: Shader   ## the copy with the rooms
 static var _blocks_front: Shader
 
 
@@ -94,31 +100,56 @@ static func ground_shader() -> Shader:
 	return load(BLOCKS_GROUND if Tiers.blocks else (OLD_GROUND if lite() else GROUND)) as Shader
 
 
-## The buildings' shader for this GPU.
-static func building_shader() -> Shader:
-	return load(BLOCKS_BUILDING if Tiers.blocks else (OLD_BUILDING if lite() else BUILDING)) as Shader
+## The buildings' shader for this GPU, or its copy with the rooms (`rooms`); an old Adreno and Blocks draw none.
+static func building_shader(rooms := false) -> Shader:
+	if Tiers.blocks or lite() or not rooms:
+		return load(BLOCKS_BUILDING if Tiers.blocks else (OLD_BUILDING if lite() else BUILDING)) as Shader
+	if _rooms == null:
+		_rooms = Shader.new()
+		_rooms.code = rooms_code((load(BUILDING) as Shader).code)
+	return _rooms
+
+
+static func rooms_code(code: String) -> String:
+	return code.replace(ROOMS_OFF, ROOMS_ON)
+
+
+## Gives the city's walls the shader with or without the rooms, on the prebuilt city's material and when the level
+## changes (tiers.gd apply_walls). `keep`: a step of Auto's in the middle of a drive leaves the rooms' copy in place
+## (their switch is 0 then), because compiling another stops the picture. Any other shader (the solo looks) stays.
+static func apply_rooms(material: ShaderMaterial, rooms: bool, keep := false) -> void:
+	if Tiers.blocks or lite() or material.shader == null:
+		return
+	var now: Shader = _street_of.get(material.shader, material.shader)
+	var has := now == _rooms and _rooms != null
+	if has == rooms or (has and keep) or not (has or now.resource_path == BUILDING):
+		return
+	material.shader = building_shader(rooms)  # behind the car too: that view's copy of it isn't compiled
 
 
 ## `shader` (the ground's or the buildings', either GPU's) for the camera behind the car: without the see-through
 ## holes, the ghost and the tunnel's cut, which that view never opens but every pixel of the city paid for.
 ## `solid` (a test): without the landmarks' openings either, so nothing in it discards.
 static func street_shader(shader: Shader, solid := false) -> Shader:
-	var key := shader.resource_path + ("+" if solid else "")
+	# The copy with the rooms has no path.
+	var key := (shader.resource_path if shader.resource_path != "" else str(shader.get_instance_id())) + ("+" if solid else "")
 	if not _street.has(key):
 		var made := Shader.new()
 		made.code = shader.code.replace(SPATIAL, SPATIAL + "\n#define STREET_LENS" + ("\n#define STREET_LENS_SOLID" if solid else ""))
 		_street[key] = made
+		_street_of[made] = shader
 	return _street[key]
 
 
 const SPATIAL := "shader_type spatial;"
 static var _street := {}
+static var _street_of := {}   ## a street copy -> the shader it was made from
 
 
 ## Gives `material` the buildings' shader for this GPU, and the old copy its house rows: that one takes
 ## them as uniforms, because the driver draws nothing when a pixel indexes a const table (2026-12-24).
-static func give_building(material: ShaderMaterial) -> void:
-	material.shader = building_shader()
+static func give_building(material: ShaderMaterial, rooms := false) -> void:
+	material.shader = building_shader(rooms)
 	if lite() and not Tiers.blocks:
 		var rows := house_rows((load(BUILDING) as Shader).code)
 		for table: String in rows:

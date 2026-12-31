@@ -566,6 +566,11 @@ func _check_glass_mode() -> void:
 		var want: int = 0 if GpuQuirks.lite() else expected[quality]
 		if Tiers.glass_mode(quality) != want:
 			problems.append("wrong glass_mode at %s" % Tiers.NAMES[quality])
+		# The rooms behind the windows are for Ultra and Max: too slow at High on the A56 (2026-12-23).
+		if Tiers.rooms(quality) != (quality > Tiers.HIGH):
+			problems.append("wrong lived_in at %s" % Tiers.NAMES[quality])
+	if main_src.count("Tiers.apply_walls(building_mat, quality") < 2 or not main_src.contains("GpuQuirks.give_building(building_mat, Tiers.rooms(quality))"):
+		problems.append("main.gd must pick the walls' shader by level at launch, on the prebuilt city and in _set_quality")
 	Tiers.overrides = {"glass_mode": 2}
 	if Tiers.glass_mode(Tiers.LOW) != 0:
 		problems.append("an override enabled profile glass at Low")
