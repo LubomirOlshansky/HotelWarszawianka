@@ -49,6 +49,9 @@ var tree_set: Array = []
 var parked_free: Array = []
 ## Plans ([ring, its box], world x, z) where mapped street furniture would be inside a new wall.
 var prop_free: Array = []
+## Mapped tram islands whose road-side railings belong to a landmark, keyed by the
+## first vertex of the unchanged platform outline.
+var platform_railings: Dictionary[Vector2, bool] = {}
 ## Plans ([ring, its box], world x, z) a landmark has taken over from a mapped building site or plot: no
 ## fence, wall or hedge line stands inside one (city_barriers.gd `_site_gaps` opens the line there) and no
 ## building-site dirt lies there (map_builder.gd `_build_surfaces`). Mirek's workshop stands on a plot

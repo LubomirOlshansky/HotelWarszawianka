@@ -29,7 +29,6 @@ const StationLines := preload("res://scripts/station_lines.gd")
 const SmallBuildings := preload("res://scripts/small_buildings.gd")
 const MapEdge := preload("res://scripts/map_edge.gd")
 const EdgeRoadworks := preload("res://scripts/edge_roadworks.gd")
-const RatuszHub := preload("res://scripts/ratusz_hub.gd")
 ## The city objects plan, step 1: the solid classes every collider face is filed under (`_solid`).
 const Solidity := preload("res://scripts/solidity.gd")
 ## Step 2: the wall builder (walls, fences, hedges, rails, guard rails; their looks are the
@@ -13078,8 +13077,9 @@ func _tram_island(st, a: Dictionary, poly: PackedVector2Array, top: float) -> vo
 		_strip(st, _inset_run(run, poly, TRAM_EDGE_BAND * 0.5), TRAM_EDGE_BAND, top + 0.006, TRAM_EDGE_COL, false)
 		_strip(st, _inset_run(run, poly, TRAM_TACTILE_IN + TRAM_TACTILE_W * 0.5), TRAM_TACTILE_W, top + 0.008,
 				TRAM_TACTILE_COL, false)
-	for flat: Array in a.get("re", []):
-		barriers.railing_along(st, _inset_run(_pts(flat), poly, 0.15), 1.1, 0.0, TRAM_RAILING_COL, TRAM_RAILING_COL, false, &"platform", 2.0, top)
+	if _marks == null or not _marks.platform_railings.has(poly[0]):
+		for flat: Array in a.get("re", []):
+			barriers.railing_along(st, _inset_run(_pts(flat), poly, 0.15), 1.1, 0.0, TRAM_RAILING_COL, TRAM_RAILING_COL, false, &"platform", 2.0, top)
 
 
 ## A run of a polygon's outline moved `d` m into the polygon (each point along its segments' mean
@@ -18361,14 +18361,7 @@ func _build_props() -> void:
 		list.append_array([columns[i], columns[i + 1], columns[i + 2]])
 		tints.append(Color(POSTER[int(absf(float(columns[i]) * 7.0 + float(columns[i + 1]) * 3.0)) % POSTER.size()]))
 	_props(_shared["column"], metal, list, 0.0, tints)
-	# The Ratusz Arsenał hub's platforms carry their own arched canopies (ratusz_hub.gd): no
-	# generic shelter there.
-	var hub := RatuszHub.hub_platforms(data)
-	var shelters: Array = []
-	var all_shelters := _open_prop_rows(data.get("shelters", []), plots)
-	for i in range(0, all_shelters.size() - 2, 3):
-		if not RatuszHub.covers(float(all_shelters[i]), float(all_shelters[i + 1]), hub):
-			shelters.append_array([all_shelters[i], all_shelters[i + 1], all_shelters[i + 2]])
+	var shelters := _open_prop_rows(data.get("shelters", []), plots)
 	var glows: Array[Color] = []
 	glows.resize(shelters.size() / 3)
 	glows.fill(SHELTER_GLOW)
