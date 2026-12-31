@@ -31,6 +31,8 @@ One item per thread: F's ask, a bug, or a backlog line.
    on the claim goes back to step 2; whatever else it finds goes to the area's owner. It runs beside
    CI, so it adds no wait.
 
+- **Quality gates** (F, 2026-12-31): `docs/QUALITY-GATES.md`, one page. A visible change is merged only with a PASS of agent
+  `crooked-check` on the pull request; it stands beside the best of its kind before F sees it; and what a rule repeats across the city starts with a sample.
 - **Roads and performance before content.** A feature that breaks the phone's budget or sits on
   a broken road is not done, however good it looks.
 - **The phone is the playtest.** Each report ends with what to try on the iPhone. Those notes
