@@ -346,6 +346,21 @@ func _check_experimental() -> void:
 				or (int(Tiers.extra(q, "soft")) != RenderingServer.SHADOW_QUALITY_HARD) != top \
 				or (float(Tiers.extra(q, "lod")) < 1.0) != mx or bool(Tiers.value(q, "fine_trees", false)) != mx:
 			problems.append("%s: the extras are not as the perf thread set them" % Tiers.NAMES[q])
+	# On Android no level draws the city with MSAA: its depth can come back empty, and then all of it turns to sky
+	# behind the car (Galaxy A56 at Ultra, 2026-12-31). A test flag may still ask for it.
+	var was_android := Tiers.android
+	Tiers.android = true
+	var city := SubViewport.new()
+	for q in Tiers.QUALITY.size():
+		Tiers.apply_render_extras(city, q, city.anisotropic_filtering_level)
+		if city.msaa_3d != Viewport.MSAA_DISABLED:
+			problems.append("%s on Android draws the city with MSAA: the phone may lose its depth" % Tiers.NAMES[q])
+	Tiers.overrides = {"msaa": Viewport.MSAA_4X}
+	if int(Tiers.extra(Tiers.HIGH, "msaa")) != Viewport.MSAA_4X:
+		problems.append("--gfx=msaa=4 is ignored on Android")
+	Tiers.overrides = {}
+	city.free()
+	Tiers.android = was_android
 	# Ultra keeps High's budget: x2 on the iPhone 11 (it was x1 at 41.8 fps).
 	if Tiers.image_scale(Vector2(1792, 828), 480.0, Tiers.ULTRA) != 2:
 		problems.append("Ultra on the iPhone 11: x%d, wanted x2" % Tiers.image_scale(Vector2(1792, 828), 480.0, Tiers.ULTRA))
