@@ -3178,6 +3178,14 @@
     ["Bulwar jest dla wszystkich. Ławki też.", "The boulevard is for everyone. Benches too.", {"only": "straz"}]
   ],
   "dog_walkers": [
+    ["Panie kierowniku, przerwę na trawnik już mieliśmy.", "Boss, we already took our lawn break.", {"only": "tiny"}],
+    ["On wybiera trasę. Ja jestem od noszenia kluczy.", "He picks the route. I carry the keys.", {"only": "tiny"}],
+    ["Kolego, na Marszałkowskiej obowiązuje też hamulec.", "Mate, we use the brakes on Marszałkowska too.", {"only": "pull"}],
+    ["Miał być spacer. Wyszło szkolenie z trzymania się.", "It was meant to be a walk. Now it's a lesson in hanging on.", {"only": "pull"}],
+    ["Panowie, kierunek ustalamy przed skrzyżowaniem.", "Gentlemen, pick a direction before the junction.", {"only": "pair"}],
+    ["Jeden chce nad Wisłę, drugi już wraca. Negocjuję.", "One wants the river, one's heading home. I'm in talks.", {"only": "pair"}],
+    ["Dobra, zespół. Kto dziś prowadzi odprawę przy drzewie?", "Right, team. Who's chairing the meeting by the tree?", {"only": "pack"}],
+    ["Cztery nosy, jeden grafik. Mokotów, damy radę.", "Four noses, one schedule. We've got this, Mokotów.", {"only": "pack"}],
     [
       "On nie gryzie. On tylko ocenia.",
       "He doesn't bite. He just judges."
@@ -4740,6 +4748,16 @@
       "Dziękuję! Podnoszę ceny, zanim fani dojadą.",
       "Thank you! Raising prices before the fans arrive."
     ]
+  ],
+  "crash_argument": [
+    ["Panie, ja panu zostawiłem miejsce. Na oddech!", "I left you room, mate. Enough to breathe!", {"only": "argue"}],
+    ["Ja hamowałem! Nawet radio przestało grać.", "I braked! Even the radio went quiet.", {"only": "argue"}],
+    ["Mój zderzak pana poznaje. Ja jeszcze nie.", "My bumper knows you. I don't think we've met.", {"only": "argue"}],
+    ["Dwie minuty do domu. Teraz obaj tu mieszkamy.", "Two minutes from home. Now we both live here.", {"only": "argue"}],
+    ["Pan tak macha, że zaraz nam tramwaj stanie.", "Keep waving like that and a tram will stop for us.", {"only": "argue"}],
+    ["To było puknięcie. Echo dorobiło resztę.", "It was a tap. The echo made it sound worse.", {"only": "argue"}],
+    ["Zderzaki się przywitały. To teraz my.", "The bumpers said hello. Our turn.", {"only": "hug"}],
+    ["No chodź pan. Mam herbatę w termosie.", "Come here, mate. I've got a flask of tea.", {"only": "hug"}]
   ],
   "crash_scene": [
     [
@@ -9215,15 +9233,20 @@
     ["Czekamy na papier. Papier czeka na nas.", "We're waiting for a permit. The permit is waiting for us.", {"only": "break"}],
     ["Kopać każdy umie. Patrzeć trzeba umieć.", "Anyone can dig. Watching takes skill.", {"only": "break"}],
     ["Kierownik jedzie! Kopać, kopać!", "The boss is coming! Dig, dig!", {"only": "boss"}],
-    ["Czterech ludzi, jedna koparka. Reszta to nadzór.", "Four people, one digger. The rest is supervision.", {"only": "boss"}],
+    ["Jedna koparka. Nadzór się nie zmieścił.", "One digger. No room in it for management.", {"only": "boss"}],
     ["Skończymy w terminie. Nie mówię, w którym.", "We'll finish on schedule. I'm not saying which one.", {"only": "boss"}],
     ["Lewiej! To drugie lewiej!", "Left a bit! The other left!", {"only": "adviser"}],
     ["Głębiej! Albo nie. Zasyp.", "Deeper! Or no. Fill it in.", {"only": "adviser"}],
     ["Ja bym to zrobił inaczej. Ale nie zrobię.", "I'd do it differently. But I won't.", {"only": "adviser"}],
     ["Tej rury nie ma w planach. Udajemy, że jej nie ma.", "That pipe isn't on the plans. We never saw it.", {"only": "adviser"}],
-    ["Trzech mówi, jeden kopie. Demokracja.", "Three talk, one digs. Democracy.", {"only": "operator"}],
+    ["Wy mówicie, ja kopię. Demokracja.", "You lot talk, I dig. Democracy.", {"only": "operator"}],
     ["Wczoraj to zasypałem. Dziś odkopuję.", "I filled this in yesterday. Today I'm digging it up.", {"only": "operator"}],
     ["Znalazłem! A nie, to moja wczorajsza łopata.", "Found it! Oh, no, it's my spade from yesterday.", {"only": "operator"}]
+  ],
+  "manhole_scene": [
+    ["Mówiłem: drugą studzienką!", "I said the other manhole!", {"only": "worker"}],
+    ["Tu jest wejście. Wyjście pan zajmuje.", "This is the way in. You're standing in the way out.", {"only": "worker"}],
+    ["Niech pan nie trzaska. Na dole się niesie.", "Easy on the lid. It echoes down there.", {"only": "worker"}]
   ],
   "caught_scene": [
     ["Lewy pas, sto dziesięć, zero kierunkowskazów. Zgadza się?", "Left lane, a hundred and ten, no indicators. Correct?", {"only": "officer"}],

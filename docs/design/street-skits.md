@@ -34,6 +34,10 @@ cast's format without `at` and `along`, plus
 
 New skits are then rows, a few props and lines in dialogue.json. Draw calls: 2 while one stands, 0 otherwise.
 
+Astra's critique (31 Dec) put the ones with one big movement first and dropped two; measured afterwards: a strip
+3.8 m deep fits 1.5 % of our street places, one 1.9 m deep and 6.4 m long fits 27 %. So every skit is built for the
+small strip, or nobody meets it.
+
 ## 3. The first set (all in Polish with English; parodies only)
 
 | # | Skit | Room | Loop, then surprise | Varies |
@@ -42,7 +46,6 @@ New skits are then rows, a few props and lines in dialogue.json. Draw calls: 2 w
 | 2 | Road works in the kerb lane: barriers with lamps, arrow board, sand, digger, cones | lane | three lean on spades; one sees the player and all dig like mad | hole, pipe, "found" bathtub, nap in the barrow |
 | 3 | Open manhole: cones round it, a helmeted head gives orders | kerb or lane | the head pops up and down like a mole, another head from the next cover | what he hands up |
 | 6 | Two drivers nose to nose after a bump (existing scene, given gestures) | lane | they throw caps down, then hug or start again | paints, props, ending |
-| 7 | Fight for one parking place: two cars nose to tail | kerb | both lie down on the place | |
 | 8 | Fruit stand run into, watermelons roll | kerb | melons roll, the seller chases one | melons, oranges, cabbages |
 | 16 | Sofa stuck in a gateway | kerb | third man sits down on it and directs | sofa, wardrobe, bath |
 | 17 | Stalled car pushed by two | lane | it starts and leaves without them | |

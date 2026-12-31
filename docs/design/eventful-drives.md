@@ -10,6 +10,9 @@ This plan picks and orders work from [chases-and-living-street.md](chases-and-li
 motorcade and the tram trouble. A Codex Sol review checked it against the code on 22 Dec (section 8).
 **Status: F approved pack 1 in this order on 22 Dec. Steps 1 to 7 are built** (measured in section 5). Packs 2 and 3 wait for F.
 
+**31 Dec:** Digs and compact manhole works each have twice the usual small-family weight and rest separately. They run into the evening and cycle through five finds.
+Drivers in minor and major crashes act out an argument as the player approaches, sometimes ending in a hug. Small scenes stay off the minimap.
+
 ## 1. F's list against the game today
 
 | F asked for | Today | This plan |

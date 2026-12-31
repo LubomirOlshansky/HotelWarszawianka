@@ -233,7 +233,7 @@ static func hidden(lay: Dictionary, cam: Camera3D, map: Node3D) -> bool:
 	if cam == null:
 		return true
 	var mid: Vector2 = lay["mid"]
-	var room_size: Vector2 = lay["room"]
+	var room_size: Vector2 = lay["skit_room"]
 	var axes_at := axes(lay, false)
 	var ground: float = map.ground_height(mid.x, mid.y)
 	var centre := Vector3(mid.x, ground, mid.y)

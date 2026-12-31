@@ -1,0 +1,10 @@
+- With the camera behind the car you now meet street scenes on straight streets too, and they start while you can still see them.
+
+## Backlog
+- fixed: with the camera behind the car street scenes almost never appeared, because their places were judged as if seen from above
+
+## Evidence
+Bot drives in Behind (`tools/street_sample.sh`, seed 17), moments a minute before and after: Hoża 0.5 and 1.0,
+Marszałkowska 1.0 and 1.25, Powiśle 1.0 and 1.0, Aleje 1.5 and 1.5. From above nothing changed (Marszałkowska 1.5 and
+1.5, the same scenes). One drive each, so the direction is sure and the size is not. A scene now counts as seen only
+within 70 m through this lens.

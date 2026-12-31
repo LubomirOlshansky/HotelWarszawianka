@@ -289,7 +289,7 @@ func _box(kind: String, id: String, bounds: AABB, from: Transform3D, lay: Dictio
 
 
 func _outside(p: Vector3, lay: Dictionary) -> bool:
-	var room: Vector2 = lay["room"]
+	var room: Vector2 = lay["skit_room"]
 	var middle: Vector2 = lay["mid"]
 	var rel := Vector2(p.x, p.z) - middle
 	return absf(rel.dot(lay["along"])) > room.x * .5 - .04 or absf(rel.dot(lay["out"])) > room.y * .5 - .04 \
