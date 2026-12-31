@@ -50,7 +50,7 @@ can hold the camera. A driving view is judged only when the run shows which one 
 - A timed run: `--view-bench=behind|inside|classic|switch` (one value a run). Its `view result` line holds
   `camera`, `owner` and `other_camera_frames`; `tools/view_pairs.py` refuses a pair where they are wrong.
 - A played run: `game:` in `tools/playtest.py` holds `camera` (drawn), `camera_owner` and `camera_set`
-  (the player's choice). `high` is Behind, `cabin` is Inside.
+  (the saved choice; `--camview=` changes only the drawn one). `high` is Behind, `cabin` is Inside.
 - **Motion needs frames in a row.** One still hides shaking, a jump between sectors and a camera
   passing through a wall. Take a drive with a bend, a kerb and hard braking, 2-3 s at
   `--fixed-fps 60`, and look at the frames in order. `--cam-log` prints the camera's turn rate.
