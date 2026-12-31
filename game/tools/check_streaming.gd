@@ -30,7 +30,7 @@ extends SceneTree
 ##     jump may load at once. Each prints the frames with a proxy in the view, the nearest's
 ##     distance from the view's centre and the most of the view's ground they covered.
 ## stats and oracle run headless. The pixel and mesh checks need a renderer.
-##   godot --headless --path game --fixed-fps 60 --script res://tools/check_streaming.gd --quit-after 1000 -- --nosave --only=oracle
+##   godot --headless --path game --script res://tools/check_streaming.gd --quit-after 1000 -- --nosave --only=oracle
 ##   godot --path game --resolution 1280x720 --script res://tools/check_streaming.gd
 ##       [-- --only=stats,oracle,identity,blocks,parked,parked-legacy,tangents,pixels,soak,pass --passes=heli,car,... --soak=MINUTES --keep=DIR --size=WxH
 ##       --barriers=classic|typed|panels (W2, W4: the whole city, the sectors and the game runs in that look; bake
