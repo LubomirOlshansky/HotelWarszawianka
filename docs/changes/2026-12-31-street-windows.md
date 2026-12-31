@@ -18,5 +18,6 @@
 - fixed: about half of the 392 stop platforms the map draws as lines lay up to a lane over the asphalt; they move behind the kerb (`_off_road`)
 - fixed: lane arrows were pixel shapes that read as crosses from a low eye (`_road_arrow`)
 - fixed: grass is a deeper green through the street lens; unchanged from above
+- fixed: parked cars stood level on slopes, one end in the pavement (1,218 of 18,913 by over 7 cm); they lean with the ground now (`_on_slope`)
 - found: two photo fronts (Solec 22, Bracka 16) have a wing over 1.5 m in front of them and stay hidden
 - found: `game/data/street_bollards.json` holds places for bollards; nothing draws them yet

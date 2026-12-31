@@ -16322,6 +16322,18 @@ static func parked_faces(t: Transform3D) -> PackedVector3Array:
 	return out
 
 
+## `t` leaned to the ground under its four wheels, `half` m to each side and `reach` m to the front and back.
+func _on_slope(t: Transform3D, half: float, reach: float) -> Transform3D:
+	var side := t.basis.x.normalized() * half
+	var fore := t.basis.z.normalized() * reach
+	var rise := func(d: Vector3) -> float:
+		return terrain_height(t.origin.x + d.x, t.origin.z + d.z) - terrain_height(t.origin.x - d.x, t.origin.z - d.z)
+	var x := (side * 2.0 + Vector3.UP * clampf(rise.call(side), -half, half)).normalized()
+	var z := (fore * 2.0 + Vector3.UP * clampf(rise.call(fore), -reach, reach)).normalized()
+	var up := z.cross(x).normalized()
+	return Transform3D(Basis(up.cross(z).normalized(), up, z), t.origin)
+
+
 ## Step 8a: the parked cars of the last build for a root's "soft_cars" meta ({} when there are none):
 ## "cars" the pushed ones, "guard" the ones kept hard by a landmark (each part only when it has any).
 func soft_cars_data() -> Dictionary:
@@ -16587,7 +16599,12 @@ func _build_street_furniture() -> void:
 		var paint := Models.parked_paint(x, z, int(list[i + 3]))
 		paint.a = (255.0 - paint.a) / 255.0
 		paints.append(paint)
-	for mmi in _tree_multimesh(_shared["parked"], _shared["car_paint"], spots, paints, [], null, PARKED_TILE):
+	# Drawn along the slope: level cars on a hill stood with one end in the pavement and the other in the air
+	# (Tamka, 2026-12-31). The colliders and the soft things keep the level box.
+	var drawn: Array[Transform3D] = []
+	for t: Transform3D in spots:
+		drawn.append(_on_slope(t, 0.7, 1.35))
+	for mmi in _tree_multimesh(_shared["parked"], _shared["car_paint"], drawn, paints, [], null, PARKED_TILE):
 		mmi.add_to_group(SMALL_CASTERS, true)
 	# Parked cars are obstacles too: their colliders filed as ever (`Solid_parked`), so with the soft
 	# things off (the default) the sector is exactly as before step 8a. Step 8a: their boxes also go
