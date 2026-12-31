@@ -509,7 +509,7 @@ func _check_near_rows(t: UploadTraffic, cam: Camera3D) -> void:
 	var slot := d.slot
 	var generation := d.generation
 	t._release(d)
-	if not _near_row(t._near_cars, d).is_empty() or t._near_cars.batches[2].visible_instance_count != 0:
+	if not _near_row(t._near_cars, d).is_empty() or t._near_cars.batches[2].visible_instance_count != 0 or t._near_cars._nodes[2].visible:
 		problems.append("street row: a removed driver kept a near body")
 	d = t.add_car(0, 0, t.graph.e_s0[0], 0, Color.WHITE)
 	d.pos = Vector3(0, 0, -23)
@@ -623,6 +623,17 @@ func _bench_near(t: Traffic, cam: Camera3D) -> void:
 	near.upload(4, t._active, cam, source.duplicate())
 	if near._size != 4:
 		problems.append("street bench: a level that asks for 4 cars drew %d" % near._size)
+	for i in near._size:
+		var at := near._draw_at[i]
+		var bank := at / NearCars.LIMIT
+		var index := at % NearCars.LIMIT
+		if at >= 0 and index < near.batches[bank].visible_instance_count - 1:
+			near.drop(near._selected[i])
+			for k in 12:
+				if near._buffers[bank][index * near._stride + k] != 0.0:
+					problems.append("street bench: a car freed in the middle of a batch still has its row")
+					break
+			break
 	for i in near._size:
 		if near._selected[i].pos.distance_squared_to(cam.position) > distances[3]:
 			problems.append("street bench: a level's 4 cars are not the nearest")

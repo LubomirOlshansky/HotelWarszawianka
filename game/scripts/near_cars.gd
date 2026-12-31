@@ -18,6 +18,8 @@ const LIMIT := 12
 const CAR := 0
 const ENTER_SQ := 55.0 * 55.0
 const KEEP_SQ := 62.0 * 62.0
+## Metres past the edge of the picture: a car half inside it must not keep the plain body and then swap.
+const EDGE := 2.6
 const PICK_EVERY := 6
 
 ## The render fields of a Traffic.Driver. This keeps the selection typed without a script cycle.
@@ -224,12 +226,18 @@ func drop(d: Row) -> void:
 		return
 	var at := _draw_at[i]
 	if at >= 0:
-		var mm := batches[at / LIMIT]
+		var bank := at / LIMIT
+		var mm := batches[bank]
 		var index := at % LIMIT
 		if index == mm.visible_instance_count - 1:
 			mm.visible_instance_count = index
+			_nodes[bank].visible = index > 0
 		else:
-			mm.set_instance_transform(index, Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO))
+			# Fold the row in our own copy: set_instance_transform would read the batch back from the GPU.
+			var buf := _buffers[bank]
+			for k in 12:
+				buf[index * _stride + k] = 0.0
+			RenderingServer.multimesh_set_buffer(_rids[bank], buf)
 	_size -= 1
 	_selected[i] = _selected[_size]
 	_generation[i] = _generation[_size]
@@ -265,7 +273,8 @@ func _pick(drivers: Array, camera: Camera3D) -> void:
 			continue
 		var lens := inverse * (offset + Vector3(0.0, 0.75, 0.0))
 		var depth := -lens.z
-		if depth < near or depth > far or absf(lens.x) > depth * slope_x or absf(lens.y) > depth * slope_y:
+		if depth < near - EDGE or depth > far or absf(lens.x) > maxf(depth, 0.0) * slope_x + EDGE \
+				or absf(lens.y) > maxf(depth, 0.0) * slope_y + EDGE:
 			continue
 		var index := _size if _size < _most else worst
 		_selected[index] = d
