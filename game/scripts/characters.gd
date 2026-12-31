@@ -1,7 +1,7 @@
 class_name Characters
 extends RefCounted
 ## Who is who (F 2026-12-31: "a base of characters, so that it is clear at the missions"): the people of
-## data/characters.json, pure. QUESTS shows a chapter's people under IN THIS STORY (quest_book.gd puts
+## data/characters.json, pure. QUESTS shows a chapter's people under its words (quest_book.gd puts
 ## `cast` on the row, quests_screen.gd draws it), and a friend's ringing phone says who they are with
 ## `about`. Their faces stay with portraits.gd, which finds them by the name on the screen.
 ## Checked by check_quest_book.gd (`_people`); the lore for writers is docs/design/characters.md.
