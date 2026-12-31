@@ -570,8 +570,10 @@ func _run_real(args: PackedStringArray) -> void:
 	for problem: String in _problems:
 		print("check_race_bench: FAIL %s" % problem)
 	var result := "OK" if _problems.is_empty() else "FAIL"
-	print("check_race_bench: %s (real-car %s, %d races, graph-only, %.1f s)" % [
-			result, "guard" if guard else "bench", rows.size(), (Time.get_ticks_msec() - wall0) / 1000.0])
+	# (The CI job log shows only this line, so it carries the first reason.)
+	print("check_race_bench: %s (real-car %s, %d races, graph-only, %.1f s)%s" % [
+			result, "guard" if guard else "bench", rows.size(), (Time.get_ticks_msec() - wall0) / 1000.0,
+			"" if _problems.is_empty() else " · " + _problems[0]])
 	quit(0 if _problems.is_empty() else 1)
 
 
