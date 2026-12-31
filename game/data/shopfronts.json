@@ -1,0 +1,29 @@
+{
+"_about": "What the ground-floor kit (game/scripts/ground_kit.gd, shop_dress.gd) deals to a shop: its names, what stands in the window, the sign that hangs over the pavement, its [paint, lettering] pairs and its night. Names are ours or plain words (warsaw-tone); none is a real brand. night: early = closed after 19 with one lamp left on, late = open till late, open = open all night.",
+"words": {"to_let": "DO WYNAJĘCIA"},
+"trades": {
+"piekarnia": {"names": ["PIEKARNIA", "CHLEB I SPOKÓJ", "ZAKALEC", "BUŁKA TARTA"], "goods": "bread", "blade": "pretzel", "paints": [["#6b3f24", "#f3dfb6"], ["#f0dcb0", "#7a3f1d"], ["#2f3f3a", "#f0c77e"]], "night": "early"},
+"cukiernia": {"names": ["CUKIERNIA", "WUZETKA", "PĄCZEK", "EKLER"], "goods": "cakes", "blade": "cone", "paints": [["#e7b7b4", "#6a2f35"], ["#f4ead8", "#a8434f"], ["#7fae9e", "#fbf4e4"]], "night": "late"},
+"kwiaty": {"names": ["KWIATY", "WIĄZANKA", "PRZEPRASZAM", "BADYL"], "goods": "flowers", "blade": "flower", "paints": [["#2f4a33", "#f4efdc"], ["#5b7f52", "#fdf6e0"], ["#e9e4d4", "#2f5a38"]], "night": "early"},
+"apteka": {"names": ["APTEKA", "POD PIJAWKĄ", "APTEKA POD KOTEM"], "goods": "shelves", "blade": "cross", "paints": [["#eef0ea", "#1f7a4a"], ["#1f6a45", "#f3f6ef"], ["#3b2a20", "#e4c98a"]], "night": "open"},
+"ksiazki": {"names": ["KSIĘGARNIA", "OŚLE USZY", "DRUGI TOM"], "goods": "books", "blade": "book", "paints": [["#24384f", "#efe4c8"], ["#6a2b2b", "#f1dfb8"], ["#2f4a3f", "#e9d8a6"]], "night": "early"},
+"antyki": {"names": ["ANTYKI", "STAROCIE", "SZAFA BABCI"], "goods": "antiques", "blade": "clock", "paints": [["#3a2a20", "#d9b56a"], ["#4b5a4a", "#ead9ae"]], "night": "early"},
+"kawa": {"names": ["KAWA", "MAŁA CZARNA", "KAWA I SPRAWA", "FUSY"], "goods": "cafe", "blade": "cup", "paints": [["#22262b", "#f0c76a"], ["#d9cdb8", "#33261d"], ["#2f5560", "#f4e6c4"], ["#a8472f", "#f7ead0"]], "night": "late"},
+"bar_mleczny": {"names": ["BAR MLECZNY", "BAR KOPYTKO", "POD KALAFIOREM"], "goods": "cafe", "blade": "bottle", "paints": [["#e9ecea", "#2f6b9a"], ["#3f7fa8", "#fbf6e8"]], "night": "early"},
+"pierogi": {"names": ["PIEROGI", "RUSKIE CZY NIE", "LEPIEJ LEPIĆ"], "goods": "cafe", "blade": "dumpling", "paints": [["#a83a2f", "#fbeed0"], ["#e8dcc0", "#8a2f28"]], "night": "late"},
+"szewc": {"names": ["SZEWC", "DRATWA", "KLUCZE SZEWC"], "goods": "workshop", "blade": "boot", "paints": [["#4a3425", "#e8c98c"], ["#2d4a5a", "#f2e2b8"], ["#8a2f28", "#f4e4c0"]], "night": "early"},
+"zegarmistrz": {"names": ["ZEGARMISTRZ", "PÓŁ DO", "KUKUŁKA"], "goods": "clocks", "blade": "clock", "paints": [["#1f2f3a", "#d9b56a"], ["#5a3a26", "#f0dcae"]], "night": "early"},
+"krawiec": {"names": ["KRAWIEC", "POPRAWKI", "NA MIARĘ"], "goods": "clothes", "blade": "scissors", "paints": [["#3a3f55", "#efe3cc"], ["#5f2f3f", "#f3dcc6"], ["#d8d0c0", "#33302c"]], "night": "early"},
+"fryzjer": {"names": ["FRYZJER", "GRZYWKA", "SALON HALINA"], "goods": "salon", "blade": "comb", "paints": [["#1d1f22", "#f1e9da"], ["#c99aa2", "#3a2228"], ["#e9e6df", "#2a2a2c"]], "night": "late"},
+"optyk": {"names": ["OPTYK", "DIOPTRIA", "WIDZI MI SIĘ"], "goods": "shelves", "blade": "glasses", "paints": [["#173a5a", "#f4f1e6"], ["#efece2", "#1d4a70"]], "night": "early"},
+"spozywczy": {"names": ["SPOŻYWCZY", "WARZYWA OWOCE", "DELIKATESY", "U SĄSIADA"], "goods": "grocery", "blade": "apple", "paints": [["#2f6a3f", "#fbf2cf"], ["#c9a23a", "#33261a"], ["#e6e2d6", "#a83226"]], "night": "open"},
+"plyty": {"names": ["PŁYTY", "STRONA B", "TRZESZCZY"], "goods": "records", "blade": "record", "paints": [["#1d1c22", "#e8a23a"], ["#7a2f4a", "#f4dcae"]], "night": "late"},
+"wino": {"names": ["WINO", "KORKOCIĄG", "DO OBIADU"], "goods": "bottles", "blade": "bottle", "paints": [["#4a1f2a", "#e9cf9a"], ["#2a2c2a", "#d9c08a"]], "night": "late"},
+"rowery": {"names": ["ROWERY", "SZPRYCHA", "DWA KÓŁKA"], "goods": "bikes", "blade": "wheel", "paints": [["#d9a02f", "#22262a"], ["#24505a", "#f3ead2"]], "night": "early"},
+"foto": {"names": ["FOTO", "ODBITKA", "KSERO"], "goods": "posters", "blade": "camera", "paints": [["#c7362e", "#fbf3df"], ["#22262a", "#f2c84b"]], "night": "early"},
+"pralnia": {"names": ["PRALNIA", "PLAMA", "NA SUCHO"], "goods": "washers", "blade": "shirt", "paints": [["#e6edf0", "#2a6a9a"], ["#3f8a94", "#f7f4e6"]], "night": "early"},
+"kantor": {"names": ["KANTOR", "GROSZ DO GROSZA"], "goods": "poster_blank", "blade": "coin", "paints": [["#f2c22f", "#1f2024"], ["#1f3f6a", "#f7e08a"]], "night": "open"},
+"lampy": {"names": ["LAMPY", "ŚWIATŁO", "OŚWIECENIE"], "goods": "lamps", "blade": "lamp", "paints": [["#2b2722", "#f3cf86"], ["#e8e0cf", "#4a3420"]], "night": "early"},
+"moda": {"names": ["MODA NA WOLI", "ŁADNA SUKIENKA", "SZAŁ", "KREACJA"], "goods": "fashion", "blade": "dress", "paints": [["#2b2b30", "#f3ead8"], ["#7a2f45", "#f6e6cf"], ["#e9e2d4", "#22303a"]], "night": "open"}
+}
+}
