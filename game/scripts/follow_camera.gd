@@ -632,7 +632,12 @@ static func cycle(view: int, overhead: int) -> int:
 ## A single reversible path, measured in seconds. A new tap changes only the target,
 ## so even a reversal at the projection boundary starts at the displayed framing.
 const BEHIND := 0.55
-const INSIDE := BEHIND + 0.35
+const INSIDE := BEHIND + 0.45
+const ENTRY_ALIGN := 0.34
+const ENTRY_DESCENT := 0.64
+const ENTRY_REACH_EASE := 1.6
+const ENTRY_CLEAR := 0.35
+const ENTRY_NEAR := 0.06
 const HANDOFF := 0.24
 ## A failed sector may keep returning to the worker queue. Bound the
 ## flight without treating a proxy as a safe destination.
@@ -706,16 +711,32 @@ func approach(cam: Camera3D, car: Vector3, high: Transform3D, high_fov: float, n
 	cam.global_transform = Transform3D(axes, centre + axes.z * depth)
 
 
-## The last leg arcs over the rear of the roof. Keep the camera high until
-## the exterior has given way to the fitted interior.
-func enter(cam: Camera3D, high: Transform3D, seat: Transform3D, fov: float, near: float) -> bool:
-	var t := smoothstep(BEHIND, INSIDE, travel)
-	var xf := high.interpolate_with(seat, t)
-	xf.origin.y += 0.95 * sin(PI * t)
-	cam.global_transform = xf
-	cam.fov = lerpf(50.0, fov, t)
-	cam.near = lerpf(near, 0.06, smoothstep(0.2, 0.8, t))
-	return t >= 0.86
+## Reach the space behind the tail before descending. At eye height the
+## lens goes straight through the rear glass and hands the picture to the cabin.
+## Both directions sample the same path in the moving body's own space.
+func enter(cam: Camera3D, high: Transform3D, seat: Transform3D, body: Transform3D,
+		eye: Vector3, entry: Vector3, fov: float, near: float) -> bool:
+	var t := inverse_lerp(BEHIND, INSIDE, travel)
+	var local := body.affine_inverse()
+	var start := local * high.origin
+	var rear := Vector3(eye.x, maxf(start.y, entry.x + ENTRY_CLEAR), entry.y + ENTRY_CLEAR)
+	var low := Vector3(rear.x, eye.y, rear.z)
+	var at := start.lerp(low, smoothstep(0.0, ENTRY_DESCENT, t))
+	if start.z < rear.z:
+		at = start.lerp(rear, smoothstep(0.0, ENTRY_ALIGN, t))
+		at = at.lerp(low, smoothstep(ENTRY_ALIGN, ENTRY_DESCENT, t))
+	# Settle the final centimetres into the eye after crossing the glass.
+	var slide := smoothstep(ENTRY_DESCENT, 1.0, t)
+	at = at.lerp(eye, 1.0 - (1.0 - slide) ** ENTRY_REACH_EASE)
+	var inside := at.z <= entry.z and t >= ENTRY_DESCENT
+	var blend := 1.0 - smoothstep(eye.z, entry.z, at.z) if inside else 0.0
+	if inside:
+		at += (local * seat.origin - eye) * blend
+	var ease := smoothstep(0.0, 1.0, t)
+	cam.global_transform = Transform3D(high.basis.slerp(seat.basis, ease), body * at)
+	cam.fov = lerpf(50.0, fov, smoothstep(0.0, ENTRY_DESCENT, t))
+	cam.near = lerpf(near, ENTRY_NEAR, smoothstep(0.0, ENTRY_ALIGN, t))
+	return inside
 
 
 ## Keep the driver's overhead heading separate from the lens, including Fixed and race loans.
