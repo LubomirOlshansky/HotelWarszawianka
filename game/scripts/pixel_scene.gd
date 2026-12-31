@@ -268,7 +268,10 @@ func _lay_out() -> void:
 		x = safe.position.x + 14.0 * pt
 	elif _corner_now() == "right":  # beside the word that skips, which has the corner
 		x = _skip.position.x - 14.0 * pt - _panel.size.x
-	_panel.position = Vector2(x, safe.end.y - _panel.size.y - 8.0 * pt)
+	var y := safe.end.y - _panel.size.y - 8.0 * pt
+	if _corner_now() == "top":  # what happens is on the ground
+		y = safe.position.y + 8.0 * pt
+	_panel.position = Vector2(x, y)
 	_lay_out_notes(screen, safe, pt)
 
 

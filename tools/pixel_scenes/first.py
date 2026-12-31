@@ -4,257 +4,253 @@ down to eat it any more).
 
 usage: python3 first.py FRAMES.npz [scene ...]   (then pack.py FRAMES.npz NAME DIR --fps=12, and pack.gd)
 
-The places are real: the Palace and the Złota towers over the park as seen from Świętokrzyska, and the Museum of Modern
-Art and the Palace across Marszałkowska from the first stand. The people are invented; art/first/ holds the sheets as they
-come out of snap.py.
+The Palace is seen across Marszałkowska from the stand and from the museum. The people are invented; art/first/ holds the
+sheets as they come out of snap.py. How the movement is made: act.py.
 """
 
-import pathlib
-import sys
+from act import *
+from act import cells as cut
+from chairs import write
 
-from PIL import Image, ImageDraw
-
-from chairs import lay, write
-from draw import *
-
-ART = pathlib.Path(__file__).parent / "art" / "first"
-## The wide gallery: where feet stand, and the middle of the kebab on the wall.
-FEET, WORK = 85, (78, 40)
-WALL, WALL2, POOL, LABEL = (244, 234, 218), (226, 214, 206), (255, 243, 208), (128, 116, 132)
-TAPE, TAPE_LIT, TAPE_LOW = (164, 166, 184), (196, 198, 212), (128, 128, 156)
-SKY, ROAD, ROAD2 = (92, 160, 246), (88, 86, 116), (76, 74, 104)
+A = ART / "first"
+LABEL = (128, 116, 132)
 
 
-def cells(name, cols, rows):
-    """The poses of a sheet, each cut to what is drawn of it."""
-    a = Image.open(ART / f"{name}.png").convert("RGBA")
-    w, h = a.width // cols, a.height // rows
-    out = [a.crop((c * w, r * h, c * w + w, r * h + h)) for r in range(rows) for c in range(cols)]
-    return [c.crop(c.getbbox()) for c in out]
+def cells(name, cols, rows=2):
+    return cut(A / f"{name}.png", cols, rows)
 
 
-VISIT, CURATOR = cells("visitors", 4, 2), cells("curator", 4, 1)
-FACE, SEEN = cells("face", 3, 2), cells("visface", 3, 2)
-WRAP, MINI, ZDZICH, CAR = cells("wrap", 3, 2), cells("wrap_small", 3, 2), cells("zdzich", 4, 1), cells("car", 1, 1)[0]
-## The park in the gallery's window came out in summer; the stand's trees are in autumn, so these are too.
-AUTUMN = {(79, 111, 83): (183, 104, 67), (74, 98, 86): (142, 78, 79), (106, 134, 81): (223, 123, 62), (132, 155, 71): (234, 148, 61), (159, 177, 61): (248, 180, 67)}
+ROLL = cells("roll", 3)
+ZDZICH, BORYS = cells("zdzich", 4), cells("borys", 4)
+FORK, VISIT = cells("fork", 4), [pin(c) for c in cells("visit", 4)]
+TAPE, WORK, SMALL = [mend(tidy(c, 60, 90)) for c in cells("tape", 4)], tidy(cells("tape_mid", 4)[7]), tidy(cells("tape_small", 4)[7])
+DRIP = cells("drop_small", 4, 1)
+STAND, ROOM = (Image.open(A / f"{n}.png").convert("RGBA") for n in ("stand", "museum"))
 
 
-def autumn(name):
-    im = Image.open(ART / f"{name}.png").convert("RGBA")
-    p = im.load()
-    for y in range(im.height):
-        for x in range(im.width):
-            p[x, y] = (*AUTUMN.get(p[x, y][:3], p[x, y][:3]), p[x, y][3])
-    return im
+def recoat(pose, k):
+    """The same cut of coat in another cloth, and other hair."""
+    a = np.array(pose[0])
+    v = a[..., :3].astype(int)
+    cloth = (v.sum(-1) > 90) & (v.sum(-1) < 260)
+    a[cloth, :3] = (v[cloth] * k).clip(0, 255)
+    return Image.fromarray(a), pose[1], pose[2]
 
 
-ROOM = autumn("gallery").crop((0, 32, W, 32 + H))
-NEAR = autumn("gallery_near")
-STREET = Image.open(ART / "street.png").convert("RGBA")
+OTHERS = [recoat(p, (0.62, 1.15, 1.2)) for p in VISIT]
 
 
-def stand(im, a, x, y=FEET, flip=False):
-    """`a` with its feet at `y`, its middle at `x`."""
-    if flip:
-        a = a.transpose(Image.FLIP_LEFT_RIGHT)
-    lay(im, a, x - a.width // 2, y - a.height)
-
-
-def under(im, x, w=6):
-    ImageDraw.Draw(im).rectangle((x - w, FEET - 1, x + w, FEET), (116, 108, 128))
-
-
-# --- the gallery, wide ----------------------------------------------------------------------------
-
-
-def room(work=True):
-    """The gallery, with the kebab on its wall, or only the tape that held it."""
-    im = ROOM.copy()
-    write(im, 98, 21, "KEBAB", LABEL)
-    write(im, 98, 31, "2026", LABEL)
-    hang(im, *WORK, work)
-    return im
-
-
-def hang(im, x, y, work=True):
-    """The work from afar: the tape is drawn here, on the sheet it melts into the foil."""
-    if work:
-        lay(im, MINI[2], x - MINI[2].width // 2, y - MINI[2].height // 2)
+def leaves(im, f, x0=0, n=6, top=0, low=90):
+    """The autumn passes through the picture."""
     d = ImageDraw.Draw(im)
-    for i in range(-10, 11):  # flat on the wall, so no ink line: with one it read as a wing
-        top = y + i // 2 - 2
-        d.line((x + i, top, x + i, top + 4), TAPE)
-        d.point((x + i, top), TAPE_LIT), d.point((x + i, top + 4), TAPE_LOW)
+    for i in range(n):
+        x = x0 + (i * 47 - f * (3 + i % 3)) % (W + 20 - x0)
+        y = top + (i * 31 + f * (2 + i % 2)) % (low - top)
+        d.rectangle((x, y, x + 1 + (f + i) // 2 % 2, y + 1), GOLD if i % 2 else (222, 122, 52))
 
 
-def crowd(im, f, nod=False):
-    """Four people in black look at art. One thing moves at a time."""
-    for x in (17, 36, 118, 138):
-        under(im, x)
-    stand(im, VISIT[1 if 8 <= f % 30 < 17 else 0], 17)
-    stand(im, VISIT[3 if f % 34 >= 20 else 2], 36)
-    stand(im, VISIT[5 if 12 <= f % 38 < 22 else 4], 118)
-    stand(im, VISIT[7 if nod and f % 12 < 6 else 6], 138)
+def empty_hand():
+    """Zdzich's stretched arm when the kebab is no longer in it."""
+    a = np.array(ZDZICH[7])
+    _, y0, x1, _ = ZDZICH[7].getbbox()
+    ys = np.where(a[:, x1 - 16 :, 3].any(1))[0]
+    a[ys.min() : ys.min() + 17, x1 - 20 :] = 0
+    grip = a[:, x1 - 20 :]  # what is left of the paper between his fingers
+    v = grip[..., :3].astype(int)
+    grip[(grip[..., 3] > 0) & (v.min(2) > 150) & (v.max(2) - v.min(2) < 40)] = (244, 178, 132, 255)
+    return tidy(Image.fromarray(a))
 
 
-def g_empty():
-    """The exhibition is open; the exhibit is on its way."""
-    for f in range(12):
-        im = room(False)
-        crowd(im, f + 6)
-        yield im
+SERVED = empty_hand()
 
 
-# --- the work, close ------------------------------------------------------------------------------
+TAKES = cells("takes", 3)
+_b = TAKES[3].getbbox()
+## Where the kebab is in his stretched hand.
+HAND_X, HAND_Y = _b[0] + 5, _b[1] + 47
 
 
-def wall(shake=0):
-    im = Image.new("RGBA", (W, H), WALL2)
-    d = ImageDraw.Draw(im)
-    for r, c in ((104, WALL), (72, POOL)):
-        d.ellipse((96 - r, 34 - r * 0.6 + shake, 96 + r, 34 + r * 0.6 + shake), c)
-    return im
+# --- the order ------------------------------------------------------------------------------------
 
 
-def rip(im, x, y, n):
-    """Three short lines and a few threads where the tape lets go."""
-    d = ImageDraw.Draw(im)
-    for i, (dx, dy) in enumerate(((-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0))):
-        a, b = 4 + n * 3, 8 + n * 4
-        d.line((x + dx * a, y + dy * a, x + dx * b, y + dy * b), GOLD if i % 2 else WHITE)
+def spit(im, f):
+    """The meat turns: its light and dark slices wander round the cone."""
+    a = np.array(im)
+    part = a[68:120, 10:41]
+    v = part.astype(int)
+    meat = (v[..., 0] > 150) & (v[..., 1] > 60) & (v[..., 2] < 90)
+    for y in range(part.shape[0]):
+        xs = np.where(meat[y])[0]
+        if len(xs) > 6:
+            part[y, xs] = np.roll(part[y, xs], f + y // 5 * 2, 0)
+    return Image.fromarray(a)
 
 
-def at(im, a, x, y):
-    lay(im, a, x - a.width // 2, y - a.height // 2)
-
-
-def c_tape():
-    """The kebab goes on the wall: two thumbs press the tape down."""
-    for f in range(13):
-        down = 5 <= f < 8
-        im = wall()
-        at(im, WRAP[2] if f < 4 else WRAP[0], 98, 40 + (1 if down else 0))
-        if f == 5 or f == 6:
-            rip(im, 98, 38, f - 5)
-        y = 78 - f * 6 if f < 4 else 48 if down else 53 if f < 9 else 53 + (f - 8) * 9
-        lay(im, WRAP[5], 98 - WRAP[5].width // 2, y)
-        yield im
-
-
-# --- faces ----------------------------------------------------------------------------------------
-
-
-def near(x, y):
-    return NEAR.crop((x, y, x + W, y + H))
-
-
-def bust(im, a, x, up=0):
-    lay(im, a, x, H - a.height + 1 - up)
-
-
-def phone(im, f, talk):
-    a = 4 if f % 30 in (26, 27) else 3 if f in talk and f // 2 % 2 == 0 else 2
-    bust(im, FACE[a], 24)
-
-
-# --- the stand on Marszałkowska -------------------------------------------------------------------
-
-
-def street_parts():
-    """The stand in front, and what is across the road: that stands higher here, so a car has room below it."""
-    top = 5
-    back = Image.new("RGBA", (W, H), SKY)
-    back.paste(STREET.crop((84, 18, W, 128)), (84, 18 - top - 13))
-    d = ImageDraw.Draw(back)
-    d.rectangle((84, 0, 91, 43 - 18), SKY)  # the awning's corner came along
-    d.rectangle((84, 79, W, H), ROAD), d.rectangle((84, 84, W, H), ROAD2)
-    front = STREET.crop((0, top, 92, top + H))
-    p = front.load()
-    for y in range(H):
-        for x in range(83, 92):
-            r, g, b, _ = p[x, y]
-            if y + top > 43 or y + top < 18 or b > r + 40:
-                p[x, y] = CLEAR
-    write(front, 24, 4, "KEBAB", GOLD)
-    return back, front
-
-
-BACK, STAND = street_parts()
-## His open mouth, from the pose that has one, for the pose with the phone.
-MOUTH, MOUTH_AT = ZDZICH[2].crop((21, 14, 29, 20)), (21, 14)
-
-
-def driver(im, x, y, back):
-    """The player at the wheel: the orange sleeve is the one from Kemal's counter. `back`: looks at the stand."""
-    d = ImageDraw.Draw(im)
-    d.rectangle((x, y + 6, x + 8, y + 8), ORANGE)
-    d.rectangle((x + 1, y, x + 6, y + 5), SKIN)
-    d.rectangle((x + 1, y, x + 6, y + 1), HAIR)
-    d.rectangle((x + 5, y, x + 6, y + 3) if back else (x + 1, y, x + 2, y + 3), HAIR)
-    d.point((x + 2 if back else x + 5, y + 3), INK)
-
-
-def arm(im, x, y, n):
-    """The driver's arm out of the window, `n` points long."""
-    s = Sprite()
-    s.limb((x, y), (x - n // 2, y), 3, ORANGE)
-    s.limb((x - n // 2, y), (x - n, y - 1), 3, SKIN)
-    s.put(im)
-
-
-def roll(im, x, y):
-    """The kebab in the driver's hand."""
-    s = Sprite()
-    s.box(x, y + 3, 5, 7, GREY), s.box(x + 3, y + 3, 2, 7, WHITE)
-    s.box(x - 1, y, 7, 4, (240, 190, 130)), s.box(x, y - 1, 5, 2, (186, 72, 52)), s.box(x, y - 1, 2, 1, (150, 170, 60))
-    s.put(im)
-
-
-def stall(im, x, y, z, back=True):
-    """The car at `x`, the stand before it with Zdzich `z` behind its counter."""
-    lay(im, CAR, x, y)
-    driver(im, x + 35, y + 7, back)
-    lay(im, STAND, 0, 0)
-    lay(im, z, 44, 83 - ZDZICH[0].height)
-    im.paste(STAND.crop((0, 82, 83, H)), (0, 82))
-
-
-def k_phone():
-    """An order like any other: Zdzich asks what he always asks. The red car waits."""
-    talking = ZDZICH[3].copy()
-    talking.paste(MOUTH, MOUTH_AT)
-    for f in range(24):
-        im = BACK.copy()
-        stall(im, 74, H - CAR.height + 1, talking if 2 <= f < 20 and f // 2 % 2 else ZDZICH[3])
-        yield im
+def o_order():
+    """Zdzich wraps without looking and asks what he always asks. The answer stops his hands. Then he shrugs and serves."""
+    wrap = ((0, 0), (4, 1), (7, 2), (10, 3), (12, 2), (14, 3), (16, 2))  # one kebab, then he only turns it in his hands
+    for g in range(48):
+        f = g * 18 // 22 if g < 22 else g - 4  # the question needs its time
+        cam = 4 + 26 * ease((f - 26) / 12) if f > 26 else 4 * f / 26
+        back = spit(STAND, f)
+        im = back.crop((round(cam), 34, round(cam) + W, 34 + H))
+        glow(im, ((30 - cam, 0), (52 - cam, 0), (74 - cam, 97), (12 - cam, 97)), (255, 190, 90, 26 + 8 * (f // 2 % 2)))
+        pose = at(wrap, f) if f < 19 else at(((19, 4), (31, 5), (34, 6), (36, 7)), f)
+        up = 1 if f < 19 and f % 4 < 2 else 2 if 31 <= f < 34 else 0
+        z = SERVED if f >= 38 else ZDZICH[pose]
+        b = z.getbbox()
+        x = 108 - cam + (-1 if f == 35 else 3 if f >= 36 else 0)
+        lay(im, z, x - 56, 97 - b[3] - up + {36: 1, 37: 3, 38: 3, 39: 2, 40: 1}.get(f, 0))
+        im.alpha_composite(back.crop((round(cam), 130, round(cam) + W, 145)), (0, 96))  # the counter before him
+        d = ImageDraw.Draw(im)
+        for i in range(4):  # steam from the grill
+            h = (f * 2 + i * 9) % 36
+            d.point((44 - cam + i * 4 + 2 * math.sin(h / 4 + i), 80 - h), (226, 210, 220))
+        leaves(im, f, 205 - round(cam), 4, 10, 84)
+        if f >= 30:  # the driver steps up to the window
+            n = at(((30, 0), (35, 1), (36, 2), (38, 3), (40, 4), (42, 5)), f)
+            dx = at(((30, 104), (31, 82), (32, 58), (33, 36), (34, 18), (35, 6), (36, 6), (37, 7), (39, 4), (38, 14), (39, 11), (40, 8), (41, 6), (43, 7)), f)
+            lay(im, TAKES[n], 152 - cam + dx - HAND_X, 53 - HAND_Y + {31: 1, 33: 1, 35: 1, 38: -3, 39: -2, 40: -1}.get(f, 0))
+        if 18 <= f < 33:  # who ordered it
+            edge = 116 + at(((18, 90), (19, 40), (20, 10), (21, 0), (30, 6), (31, 40), (32, 90)), f)
+            d = ImageDraw.Draw(im)
+            d.polygon(((edge + 14, 0), (W, 0), (W, H), (edge, H)), (232, 222, 214))
+            glow(im, ((edge + 40, 0), (W, 0), (W, 60), (edge + 30, 70)), (255, 243, 208, 150))
+            d = ImageDraw.Draw(im)
+            d.line((edge + 14, 0, edge, H), INK, 2), d.line((edge + 16, 0, edge + 2, H), PAPER, 1)
+            write(im, edge + 46, 3, "KEBAB 2026", LABEL)  # the title hangs already, the work does not
+            p = ROLL[at(((18, 0), (21, 1), (22, 2), (24, 3), (27, 4), (30, 5)), f)]
+            b = p.getbbox()
+            lay(im, p, edge + 66 - (b[0] + b[2]) // 2, H - b[3] + (0 if f % 6 < 3 else 1))
+        yield close(im)
 
 
 # --- after the delivery ---------------------------------------------------------------------------
 
 
-def g_hung():
-    """It hangs. The curator takes his hands off, steps aside and looks at it like everybody else."""
-    for f in range(14):
-        im = room()
-        crowd(im, f + 2, nod=f >= 12)
-        x = 78 if f < 5 else min(98, 78 + (f - 4) * 4)
-        under(im, x)
-        stand(im, CURATOR[2 if f < 5 else 0 if x < 98 else 3], x)
-        if f < 5:
-            hang(im, *WORK)
-        yield im
+def plaster(cx=120, cy=52):
+    im = Image.new("RGBA", (W, H), (226, 214, 206))
+    d = ImageDraw.Draw(im)
+    for r, c in ((134, (244, 234, 218)), (88, (255, 243, 208))):
+        d.ellipse((cx - r, cy - r * 0.6, cx + r, cy + r * 0.6), c)
+    return im
+
+
+def c_tape():
+    """White gloves, as for a Vermeer. One strip of tape."""
+    for f in range(15):
+        n = at(((0, 0), (2, 1), (4, 2), (6, 3), (7, 4), (9, 5), (12, 6), (13, 7)), f)
+        im = plaster(120 - f, 52)
+        im.alpha_composite(Image.new("RGBA", im.size, (90, 60, 110, 26)))
+        press = 1 if f in (7, 9, 10) else 0
+        a = TAPE[n]
+        x = 120 - a.width // 2 + (0, 0, 2, 1, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0)[f]
+        hands = (26, 8, 0)[f] if f < 3 else 0
+        low = 111 - a.height + 14 + hands + press + (2 if f == 13 else 1 if f == 14 else 0)
+        cast(im, TAPE[7], x + 6, low + 5)
+        lay(im, a, x, 111 - a.height + 14 + hands + press + (2 if f == 13 else 1 if f == 14 else 0))
+        if f >= 12:  # a drop gathers
+            q = TAPE[7].getbbox()
+            ImageDraw.Draw(im).rectangle((x + q[0] + 14, low + q[3] - 3, x + q[0] + 17, low + q[3] + f - 11), PAPER, INK)
+        if f in (7, 8, 9, 10):  # the tape holds
+            d = ImageDraw.Draw(im)
+            r = 8 + (f - 7) * 6
+            for deg in range(20, 380, 45):
+                c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+                d.line((120 + c * (40 + r), 50 + s * (30 + r), 120 + c * (46 + r), 50 + s * (35 + r)), GOLD if deg % 2 else PAPER)
+        yield close(im)
+
+
+def o_drop():
+    """Four people in black put their heads on one side. The work loses a drop, and the drop is the better work."""
+    who = ((34, 0, 0), (66, 4, 1), (146, 0, 4), (178, 4, 0))
+    for f in range(26):
+        cam = 12 * ease(f / 24)
+        im = ROOM.crop((round(cam), 60, round(cam) + W, 60 + H))
+        write(im, round(136 - cam), 20, "KEBAB", LABEL), write(im, round(136 - cam), 30, "2026", LABEL)
+        wx = 118 - cam
+        b = SMALL.getbbox()
+        cast(im, SMALL, wx - (b[0] + b[2]) // 2 + 2, 29 - (b[1] + b[3]) // 2)
+        lay(im, SMALL, wx - (b[0] + b[2]) // 2, 27 - (b[1] + b[3]) // 2 + (1 if f == 9 else 0))
+        ground = 96
+        if f < 10:  # it swells
+            ImageDraw.Draw(im).rectangle((wx - 7, 38, wx - 6, 39 + f // 3), PAPER)
+        elif 10 <= f < 13:
+            d, x, y = ImageDraw.Draw(im), round(wx - 6), (47, 60, 80)[f - 10]
+            d.polygon(((x, y - 8), (x - 4, y + 1), (x - 3, y + 4), (x + 3, y + 4), (x + 4, y + 1)), PAPER, INK)
+        elif f >= 13:
+            a = DRIP[1 if f == 13 else 2 if f == 14 else 3]
+            q = a.getbbox()
+            lay(im, a, wx - 6 - (q[0] + q[2]) // 2, ground - q[3])
+        for i, (x, kind, late) in enumerate(who):
+            t = f - late
+            if t < 11:
+                n = at(((-9, 0), (2, 1), (4, 2)), t)
+            elif i == 1:
+                n = 3 if t >= 14 else 0
+            elif kind == 0:
+                n = 3 if t >= 13 else 0
+            else:
+                n = at(((11, 1), (13, 0)), t)
+            if i == 3:  # one of them is still with the work
+                n = 1 if f > 14 else 0
+            pose = (OTHERS if i > 1 else VISIT)[kind + n]
+            step = 0
+            if i == 1 and t >= 13:
+                step = min(12, (t - 12) * 6)
+            put(im, pose, x - cam + step, 108 + (i % 2) * 2 + (1 if n == 2 and t % 6 < 3 else 0))
+            if i == 1 and f in (18, 19, 22):  # a picture of the drop
+                fx, fy, r = x - cam + step + 15, 74, 7 if f != 19 else 3
+                d = ImageDraw.Draw(im)
+                d.line((fx - r, fy, fx + r, fy), PAPER), d.line((fx, fy - r, fx, fy + r), PAPER)
+                d.rectangle((fx - 2, fy - 2, fx + 2, fy + 2), PAPER)
+                glow(im, ((fx, fy), (wx - 26, ground + 3), (wx + 16, ground + 3)), (255, 250, 230, 90))
+        yield close(im)
+
+
+def haired(im):
+    """The grey at his temple went with the sheet's background: it is put back."""
+    a = np.array(im)
+    top = im.getbbox()[1]
+    ys, lo, hi = [], [], []
+    for y in range(top, top + 34):
+        xs = np.where(a[y, :, 3] > 0)[0]
+        gap = np.zeros(im.width, bool)
+        gap[xs.min() : xs.max()] = True
+        hole = np.where(gap & (a[y, :, 3] == 0))[0]
+        if len(hole):
+            ys.append(y), lo.append(hole.min()), hi.append(hole.max())
+    if ys:  # with the dark ring that the line drew round it
+        part = a[min(ys) - 2 : max(ys) + 3, min(lo) - 1 : max(hi) + 3]
+        gone = (part[..., 3] == 0) | (part[..., :3].astype(int).sum(2) < 130)
+        part[gone] = (128, 96, 130, 255)
+    return Image.fromarray(a)
+
+
+HALT = [haired(c) for c in cells("halt", 4)]
 
 
 def f_rule():
-    """The curator has one rule. He has met people."""
-    for f in range(24):
-        im = near(214, 86)
-        bust(im, FACE[1 if f in (20, 21) else 5 if 2 <= f < 16 and f // 2 % 2 else 0], 24)
-        yield im
+    """The curator has one rule. He has met people, so he needn't look."""
+    for f in range(27):
+        drift = f / 9
+        im = plaster(70 - round(drift), 44)
+        b = WORK.getbbox()
+        cast(im, WORK, 50 - drift - (b[0] + b[2]) // 2, 48 - (b[1] + b[3]) // 2)
+        lay(im, WORK, 46 - drift - (b[0] + b[2]) // 2, 44 - (b[1] + b[3]) // 2)
+        n = at(((0, 0), (3, 1), (6, 2), (12, 3), (14, 4), (18, 5), (20, 6), (23, 7)), f)
+        x = at(((0, 74), (1, 52), (2, 34), (3, 22), (4, 14), (5, 8), (6, 4), (7, 0), (12, 12), (13, 12), (14, 18), (15, 24), (16, 25), (18, 26), (20, 27), (22, 28), (24, 30), (25, 40), (26, 54)), f)
+        man = FORK[n]
+        q = man.getbbox()
+        lay(im, man, 252 + x - q[2], H - q[3] + (1 if f % 4 < 2 else 0))
+        face, q = BORYS[5 if f in (2, 3, 6, 7) else 4], BORYS[4].getbbox()
+        if f >= 9:  # he needn't look to know; now he does
+            face, q = HALT[at(((9, 0), (11, 1), (12, 2), (13, 3), (14, 4), (16, 5), (18, 4), (20, 5), (21, 4), (23, 6)), f)], HALT[0].getbbox()
+        lay(im, face, 116 - (q[0] + q[2]) // 2 - (1 if f in (14, 15) else 0), H - face.getbbox()[3] + (1 if f in (15,) else 0))
+        yield close(im)
 
 
-FILMS = {"first_order": [k_phone, g_empty], "first_hung": [c_tape, g_hung, f_rule]}
+FILMS = {"first_order": [o_order], "first_hung": [c_tape, o_drop, f_rule]}
 
 if __name__ == "__main__":
-    save(sys.argv[1], {k: v for k, v in FILMS.items() if len(sys.argv) < 3 or k in sys.argv[2:]})
+    film(FILMS)

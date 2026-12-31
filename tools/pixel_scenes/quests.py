@@ -1,149 +1,176 @@
-"""What a quest is about, told in a few seconds before it begins (activity.gd `play_intro`, F 2026-12-31): who it is, what
+"""What a quest is about, told in five seconds before it begins (activity.gd `_intro_film`, F 2026-12-31): who it is, what
 is funny about them, what the player has to do. Then the drive.
 
 usage: python3 quests.py FRAMES.npz [scene ...]   (then pack.py FRAMES.npz NAME DIR --fps=12, and pack.gd)
 
-tajny_intro: Kebabulo goes to Kemal's in disguise and the whole pavement knows him, so he needs somebody nobody knows.
-boars_intro: the boars have their morning by the Palace, yoga and a coffee rave, and the zoo would like them back.
-The places are real: KEBAB U KEMALA in Aleje Jerozolimskie and the Palm (the game's own pictures of them), the square
-before the Palace from a street photo. The people are invented. A wide shot is 480 x 222 points, a close-up 240 x 111 at
-twice the size; art/quests/ holds the sheets as they come out of snap.py. What is said is the player's
-(data/pixel_scenes.json), in two languages.
+tajny_intro: Kebabulo sneaks past Kemal's in disguise with half the pavement filming him, so he needs somebody nobody knows.
+boars_intro: a yoga class and a coffee rave of boars by the Palace, and the zoo would like them back.
+The places are real: KEBAB U KEMALA in Aleje Jerozolimskie, the Palm, and the square before the Palace from a street photo.
+The people are invented. art/quests/ holds the sheets as they come out of snap.py. How the movement is made: act.py.
 """
 
-import pathlib
-import sys
-from itertools import islice
-
-import numpy as np
-from PIL import Image, ImageDraw
-
-HERE = pathlib.Path(__file__).parent
-ART, GAME = HERE / "art", HERE.parents[1] / "game" / "art"
-W, H = 480, 222
-PAPER, GOLD = (250, 246, 236), (255, 205, 60)
-
-
-def sheet(path, cols, rows):
-    """The poses of a sheet, each cut to what is drawn of it."""
-    a = Image.open(path).convert("RGBA")
-    w, h = a.width // cols, a.height // rows
-    out = []
-    for r in range(rows):
-        for c in range(cols):
-            p = np.array(a.crop((c * w, r * h, c * w + w, r * h + h)))
-            v = p.astype(int)
-            p[(v[..., 0] > 150) & (v[..., 2] > 150) & (v[..., 1] < 70)] = 0  # what is left of the magenta
-            im = Image.fromarray(p)
-            out.append(im.crop(im.getbbox()))
-    return out
-
+from act import *
+from act import cells as cut
+from chairs import write
 
 Q = ART / "quests"
-FANS, HIDDEN, MASK, HELI = sheet(Q / "fans.png", 4, 2), sheet(Q / "disguise.png", 4, 1), sheet(Q / "discbust.png", 3, 1), sheet(Q / "heli.png", 1, 1)[0]
-YOGA, RAVE, PEOPLE = sheet(Q / "yoga.png", 4, 2), sheet(Q / "rave.png", 4, 2), sheet(Q / "people.png", 4, 2)
-KEEPER, TOW, JUMP = sheet(Q / "keeper.png", 3, 2), sheet(Q / "trailer.png", 2, 2), sheet(Q / "jump.png", 3, 1)
-DRIVER = PEOPLE[2].crop((0, 0, 32, 29))
-KEBABULO = sheet(ART / "kebabulo" / "body.png", 4, 1)
-KEMAL, PALM, SQUARE = (Image.open(p).convert("RGBA") for p in (GAME / "kemal" / "outside.png", GAME / "tasting2" / "place.png", Q / "square.png"))
 
 
-def flip(im):
-    return im.transpose(Image.FLIP_LEFT_RIGHT)
+def cells(name, cols, rows=2):
+    return cut(Q / f"{name}.png", cols, rows)
 
 
-def lay(im, a, x, y):
-    """Any picture at any place, also partly outside."""
-    x, y = round(x), round(y)
-    box = (max(0, -x), max(0, -y), min(a.width, im.width - x), min(a.height, im.height - y))
-    if box[2] > box[0] and box[3] > box[1]:
-        im.alpha_composite(a.crop(box), (max(0, x), max(0, y)))
+def place(name):
+    return Image.open(Q / f"{name}.png").convert("RGBA")
 
 
-def stand(im, a, x, y, shadow=True, him=False):
-    """`a` with its feet at `y`, its middle at `x`."""
-    if shadow:
-        flat = Image.new("RGBA", im.size)
-        r = a.width * 0.42
-        ImageDraw.Draw(flat).ellipse((x - r, y - 5, x + r + 6, y + 3), fill=(40, 20, 70, 90))
-        im.alpha_composite(flat)
-    if him:  # the driver, seen through the car's open window
-        lay(im, DRIVER, x - a.width // 2 + 70, y - a.height + 10)
-    lay(im, a, x - a.width // 2, y - a.height)
+WALK, FANS = [level([pin(c, "head") for c in cells(n, 4)]) for n in ("kwalk", "fans")]
+STANDS = [pin(c) for c in cells("disguise", 4, 1)]
+MASK, WAITS = [tidy(c) for c in cells("kface", 4)], [pin(c) for c in cells("waits", 4)]
+HELI = cells("heli", 1, 1)[0]
+HELI = HELI.crop(HELI.getbbox())
+FALL, PIGLET, DJ = [level([pin(c) for c in cells(n, 4)]) for n in ("fall", "fall_small", "dj")]
+LEAP, HOP = [[pin(c) for c in cells(n, 4)] for n in ("leap", "leap_small")]
+PEOPLE, TOW = [pin(tidy(c, 80)) for c in cells("people", 4)], [c.crop(c.getbbox()) for c in cells("trailer", 2)]
+SMALL = tidy(cut(ART / "first" / "tape_small.png", 4)[7])
+KEMAL, PALM, SQUARE = place("kemal"), place("palm"), calm(calm(place("palace"), 1))
+FLOOR = 105
+write(KEMAL, 70, 133, "KEBAB U KEMALA", (246, 214, 120), 2)
 
 
-def close(im):
-    return im.resize((W, H), Image.NEAREST)
-
-
-def bust(im, a, x, up=0):
-    lay(im, a, x - a.width // 2, H // 2 - a.height + 2 - up)
+def flash(im, x, y, n):
+    """A phone's flash in three pictures."""
+    if 0 <= n < 3:
+        d = ImageDraw.Draw(im)
+        r = (9, 5, 2)[n]
+        d.line((x - r, y, x + r, y), PAPER), d.line((x, y - r, x, y + r), PAPER)
+        if n == 0:
+            d.rectangle((x - 2, y - 2, x + 2, y + 2), PAPER)
 
 
 # --- Kebabulo ------------------------------------------------------------------------------------
 
 
-def flash(im, x, y, n):
-    """A phone's flash in three pictures."""
-    d = ImageDraw.Draw(im)
-    r = (9, 5, 2)[n]
-    d.line((x - r, y, x + r, y), PAPER), d.line((x, y - r, x, y + r), PAPER)
-    if n == 0:
-        d.rectangle((x - 2, y - 2, x + 2, y + 2), PAPER)
-
-
-def k_door():
-    """He walks to Kemal's door in his disguise. Four strangers look, then four phones go up."""
-    crowd = ((222, 296, 1, 21), (290, 306, 0, 25), (356, 297, 3, 28), (424, 308, 2, 32))
-    for f in range(52):
-        im = KEMAL.copy()
-        x = min(142, -30 + f * 9)
-        walking = x < 142
-        for i, (cx, cy, who, up) in enumerate(crowd):
-            stand(im, FANS[who + (4 if f >= up else 0)], cx, cy)
-        him = HIDDEN[f // 4 % 2] if walking else HIDDEN[3 if 26 <= f < 42 else 2]
-        stand(im, him, x, 302 - (1 if walking and f % 4 < 2 else 0))
-        for i, (cx, cy, who, up) in enumerate(crowd):
-            for again in (up + 2, up + 13, up + 22):
-                if 0 <= f - again < 3:
-                    a = FANS[who + 4]
-                    flash(im, cx - a.width // 2 + 3, cy - a.height + (14 if who != 3 else 12), f - again)
-        yield im.crop((0, 98, W, 98 + H))
-
-
-def k_mask():
-    """Close: the false moustache gives up first, then he does."""
-    back = KEMAL.crop((240, 150, 480, 261)).convert("RGB").convert("RGBA")
-    shade = Image.new("RGBA", back.size, (30, 18, 60, 120))
-    back.alpha_composite(shade)
-    for f in range(64):
-        im = back.copy()
-        pose = 0 if f < 9 else 1 if f < 20 else 2
-        talks = 26 <= f < 58 and f % 6 < 2
-        bust(im, MASK[pose], 120, 1 if f in (9, 10, 20, 21) or talks else 0)
-        for at, x, y in ((2, 34, 30), (13, 206, 24), (30, 28, 44), (44, 212, 40)):
-            if 0 <= f - at < 3:
-                flash(im, x, y, f - at)
+def k_walk():
+    """He sneaks. Everybody sneaks with him, in step. He stops, they run into each other's backs."""
+    for f in range(21):
+        go = min(f, 13)
+        cam = go * 10 + (0 if f < 13 else round(6 * ease((f - 13) / 4)))
+        im = KEMAL.crop((min(160, cam), 124, min(160, cam) + W, 124 + H))
+        for i, (kind, x) in enumerate(((4, -14), (0, 38), (4, 96))):
+            if i == 0:
+                kind = 0
+            over = 0 if f < 13 else round(7 * ease((f - 13) / 2) - 3 * ease((f - 16) / 3)) + i
+            n = (f + (1 if i == 1 else 0)) % 8 if f < 14 else 3 if f < 15 else 0
+            a, ax, ay = FANS[kind + n % 4]
+            put(im, (a, ax, ay), x + over, FLOOR)
+            flash(im, x + over + 27, FLOOR - 74, f - (3, 8, 14)[i]), flash(im, x + over + 27, FLOOR - 74, f - (16, 17, 18)[i])
+        if f < 13:
+            put(im, WALK[f % 8], 166, FLOOR)
+        else:
+            put(im, STANDS[2 if f < 16 else 3], 168, FLOOR)
         yield close(im)
 
 
-def rotor(im, x, y, f, half=112):
-    """The blades turn slowly: a long pair, a short pair, a thin pair."""
-    d = ImageDraw.Draw(im)
-    r = (half, round(half * 0.62), round(half * 0.2), round(half * 0.62))[f // 2 % 4]
-    d.rectangle((x - r, y - 1, x + r, y + 2), (22, 24, 40)), d.rectangle((x - r + 1, y, x + r - 1, y + 1), (92, 84, 130))
+def shut():
+    """His speaking picture with the mouth of the silent one."""
+    im = MASK[6].copy()
+    x0, y0, _, _ = MASK[6].getbbox()
+    im.paste(MASK[7].crop((x0 + 40, y0 + 53, x0 + 62, y0 + 59)), (x0 + 40, y0 + 53))
+    return im
 
 
-def k_palm():
-    """The Palm, his helicopter, and he himself, who waits for the kebab and looks at the time."""
-    heli = HELI
-    for f in range(44):
-        im = PALM.copy()
-        x, y = 334, 244
-        stand(im, heli, x, y)
-        rotor(im, x - 28, y - heli.height + 3, f)
-        stand(im, KEBABULO[0 if f < 12 else 3 if f < 30 else 0], 132, 254)
-        yield im.crop((0, 36, W, 36 + H))
+SHUT = shut()
+
+
+def k_mask():
+    """Close: the false moustache gives up first, then he does. Then he looks at who is holding the telephone: you."""
+    for f in range(23):
+        im = KEMAL.crop((65, 116, 65 + W, 116 + H))
+        im.alpha_composite(Image.new("RGBA", im.size, (34, 18, 66, 132)))
+        for i, (when, x, y) in enumerate(((1, 26, 34), (4, 214, 28), (9, 60, 60), (13, 226, 48), (18, 22, 40), (22, 230, 36))):
+            flash(im, x, y, f - when)
+        n = at(((0, 0), (3, 1), (4, 2), (6, 3), (8, 4), (10, 5), (12, 6), (19, 7)), f)
+        a = MASK[n]
+        if n == 7:  # the same hand points
+            a = flip(a)
+        elif n == 6 and f % 4 >= 2:
+            a = SHUT
+        q = MASK[0].getbbox()
+        dy = {6: 1, 8: -2, 9: -1, 10: 1, 19: 3, 20: 1}.get(f, 0) + (1 if f % 8 < 4 else 0)
+        lay(im, a, 188 - (q[0] + q[2]) // 2 + (1 if f in (8, 9) else 0), H - a.getbbox()[3] + 2 + dy)
+        yield close(im)
+
+
+def rolled(im, by):
+    """The Palm stands beside the rotor, not on it."""
+    return Image.fromarray(np.roll(np.array(im), by, 1))
+
+
+PALM = rolled(PALM, 50)
+TASH = np.array(MASK[0].crop((46, 78, 88, 95)))
+TASH[TASH[..., :3].astype(int).sum(-1) > 130] = 0
+TASH = tidy(Image.fromarray(TASH), 12)
+
+
+def fronds(im, f):
+    """The Palm in the wind of the rotor."""
+    a = np.array(im)
+    for y in range(2, 52):
+        d = round(2.4 * math.sin(f * 1.1 + y * 0.32) * (1 - y / 70))
+        row = a[y, 128:216].copy()
+        a[y, 128:216] = np.roll(row, d, 0) if d else row
+    return Image.fromarray(a)
+
+
+def hatted(pose):
+    """The coat is off, the hat stays: he is still nobody."""
+    im, x, y = pose
+    im = im.copy()
+    b = im.getbbox()
+    head = im.crop((0, b[1], im.width, b[1] + 5)).getbbox()
+    hat = STANDS[2][0]
+    q = hat.getbbox()
+    hat = hat.crop((q[0], q[1], q[2], q[1] + 9))
+    q = hat.getbbox()
+    lay(im, hat, (head[0] + head[2]) // 2 - (q[0] + q[2]) // 2, b[1] - 3)
+    return im, x, y
+
+
+WAITS = [hatted(w) for w in WAITS]
+
+
+def k_waits():
+    """Under the Palm the table is laid: himself, a napkin, a helicopter."""
+    n_at = ((0, 0), (2, 1), (4, 2), (7, 3), (10, 4), (12, 5), (20, 6), (22, 7))
+    for f in range(27):
+        top = round(2 + 22 * ease(f / 12))
+        im = fronds(PALM, f).crop((0, top, W, top + H))
+        shake = f % 2
+        x, y = 10, 130 - top - HELI.height
+        shadow(im, x + 4, x + HELI.width - 60, 131 - top)
+        lay(im, HELI, x, y + shake)
+        tail = im.crop((x + 171, y + 43 + shake, x + 194, y + 66 + shake))
+        im.paste(tail.rotate(90 * (f % 4)), (x + 171, y + 43 + shake))
+        d = ImageDraw.Draw(im)
+        d.rectangle((x + 70, y + 40 + shake, x + 112, y + 84 + shake), (40, 26, 56)), d.rectangle((x + 70, y + 84 + shake, x + 114, y + 87 + shake), (92, 84, 130))
+        lay(im, TASH, x + 4, y + 66 + shake)  # nobody will know the helicopter
+        put(im, WAITS[at(n_at, f)], x + 92, 130 - top, dark=False)
+        r = (112, 74, 26, 74)[f % 4]  # the blades: long, shorter, end on
+        hx, hy = x + 88, y + 2
+        d.rectangle((hx - r, hy - 1, hx + r, hy + 1), INK), d.line((hx - r + 1, hy, hx + r - 1, hy), (146, 132, 168))
+        if f >= 9:  # what he thinks of
+            k = min(3, f - 8)
+            d.ellipse((74, 34 + 0, 78, 38), PAPER, INK), d.ellipse((66, 27, 72, 33), PAPER, INK)
+            d.rounded_rectangle((44 - 9 * k, 16 - 5 * k + (f // 4 % 2), 44 + 6 * k, 18 + 4 * k + (f // 4 % 2)), 5, PAPER, INK)
+            if k == 3:
+                b = SMALL.getbbox()
+                lay(im, SMALL, 40 - (b[0] + b[2]) // 2, 16 - (b[1] + b[3]) // 2 + (f // 4 % 2))
+        for i in range(9):  # what the wind takes along
+            px = (i * 41 + f * (9 + i % 4)) % 270 - 15
+            py = 40 + (i * 23 + f * 3) % 66
+            d.rectangle((px, py, px + 2, py), (96, 132, 62) if i % 2 else PAPER)
+        yield close(im)
 
 
 # --- the boars -----------------------------------------------------------------------------------
@@ -151,121 +178,129 @@ def k_palm():
 
 def water(im, f):
     """The fountain's jets move: every column of white slides by a point or two."""
-    x0, y0, x1, y1 = 338, 118, 442, 186
     a = np.array(im)
-    part = a[y0:y1, x0:x1].copy()
+    part = a[64:112, 196:262].copy()
     white = (part[..., 2] > 225) & (part[..., 1] > 185) & (part[..., 0] > 150)
-    hide = (np.indices(white.shape).sum(0) * 7 + f // 4 * 5) % 11 < 3
+    hide = (np.indices(white.shape).sum(0) * 7 + f * 3) % 11 < 3
     part[white & hide] = (176, 214, 255, 255)
-    a[y0:y1, x0:x1] = part
+    a[64:112, 196:262] = part
     return Image.fromarray(a)
 
 
+def dust(im, x, y, t):
+    if 0 <= t < 5:
+        d = ImageDraw.Draw(im)
+        for i in range(7):
+            px, py = x + (i - 3) * (4 + t * 3), y - (3 - abs(i - 3)) * t * 0.8
+            d.rectangle((px, py, px + 2 - t // 2, py + 1), (186, 160, 160))
+
+
+def teacher():
+    """She has a face, and nothing lies beside her mat."""
+    out = []
+    for (im, x, y), (ex, ey) in zip(PEOPLE[:2], ((51, 34), (49, 34))):
+        im = im.copy()
+        a = np.array(im)
+        a[96:107, 20:34] = 0
+        im = Image.fromarray(a)
+        d = ImageDraw.Draw(im)
+        d.rectangle((ex + 1, ey + 2, ex + 5, ey + 6), im.getpixel((ex + 2, ey + 1)))
+        for dx in (0, 5):
+            d.line((ex + dx, ey, ex + dx, ey + 1), INK)
+        d.line((ex + 2, ey + 5, ex + 4, ey + 5), (176, 84, 84))
+        out.append((im, x, y))
+    return out
+
+
+TEACHER = teacher()
+
+
 def b_yoga():
-    """From the spire down to the square: a yoga class, half of it boars. The piglet has a bad day."""
-    for f in range(54):
-        im = water(SQUARE, f)
-        breath = f // 14 % 2
-        stand(im, PEOPLE[1 if breath else 0], 420, 256)
-        stand(im, YOGA[breath], 92, 278)
-        stand(im, YOGA[2 + breath], 206, 290)
-        low = 4 if f < 30 else 5 if f < 35 else 6 if f < 44 else 7
-        stand(im, YOGA[low], 318, 286 - (3 if f == 35 else 0))
-        top = 0 if f < 7 else min(98, round((f - 6) ** 1.7 * 2.2))
-        yield im.crop((0, top, W, top + H))
+    """The tree pose. The piglet can't, and so nobody can."""
+    seq = ((-99, 0), (0, 3), (2, 4), (4, 5), (6, 6), (9, 7))
+    for f in range(25):
+        top = round(6 + 36 * ease(f / 10))
+        im = water(SQUARE, f).crop((22, top, 22 + W, top + H))
+        out = f >= 6
+        put(im, TEACHER[1 if 12 <= f < 22 else 0], 218, FLOOR - 4)
+        for i, (x, start) in reversed(list(enumerate(((26, 6), (66, 9), (112, 12), (158, 15))))):
+            t = f - start
+            who = PIGLET if i == 0 else FALL
+            n = at(seq, t) if t >= 0 else (0, 1, 1, 0, 2, 2)[(f // 2 + i) % 6]
+            if i == 0 and 2 <= f < 6:
+                n = (2, 1, 2, 3)[f - 2]
+            y = FLOOR + (3 if i % 2 else 0) - (3 if t == 5 else 1 if t == 6 else 0)
+            dust(im, x + 14, y - 3, t - 4)
+            put(im, who[n], x + (min(8, t * 2) if t > 0 else 0), y)
+        yield close(im)
+
+
+def turned(pose):
+    a, x, y = pose
+    return flip(a), a.width - x, y
+
+
+def no_mat(pose):
+    a = np.array(pose[0])
+    a[pose[2] - 6 :] = 0
+    return Image.fromarray(a), pose[1], pose[2] - 6
+
+
+HOPS = [no_mat(p) for p in PIGLET[:3]]
 
 
 def b_rave():
-    """The coffee rave: two of the dancers are people, and nobody minds."""
-    for f in range(42):
-        im = water(SQUARE, f + 3)
-        b = f // 3 % 2
-        o = (f + 2) // 3 % 2
-        stand(im, PEOPLE[2 + o], 54, 258), stand(im, PEOPLE[4 + b], 404, 256)
-        stand(im, RAVE[b], 232, 256)
-        stand(im, RAVE[2 + b], 130, 286), stand(im, RAVE[4 + o], 330, 288)
-        stand(im, RAVE[6 + b], 238, 295 - (5 if b else 0))
+    """The coffee rave, eight in the morning. The piglet has found its balance."""
+    colours = ((255, 108, 168), (255, 205, 60), (92, 206, 240))
+    for f in range(15):
+        im = water(SQUARE, f + 30).crop((30, 42, 30 + W, 42 + H))
+        im.alpha_composite(Image.new("RGBA", im.size, (60, 24, 110, 96)))
+        for i, c in enumerate(colours):  # lights
+            a = math.sin(f * 0.55 + i * 2.1) * 80
+            glow(im, ((120 + (i - 1) * 60, -4), (120 + (i - 1) * 60 + a + 24, H), (120 + (i - 1) * 60 + a - 24, H)), (*c, 58))
         d = ImageDraw.Draw(im)
-        for i in range(5):  # what the music sends up
-            y = 236 - (f * 3 + i * 17) % 70
-            x = 170 + i * 31 + (f + i) // 4 % 2 * 3
-            d.rectangle((x, y, x + 2, y + 2), ((255, 108, 168), GOLD, (92, 206, 240))[i % 3])
-        yield im.crop((0, 98, W, 98 + H))
-
-
-def b_keeper():
-    """The zoo keeper has seen worse."""
-    back = SQUARE.crop((100, 60, 340, 171))
-    for f in range(40):
-        im = back.copy()
-        talk = 8 <= f < 30 and f // 2 % 2
-        pose = 3 if f < 8 else 2 if f in (31, 32) else 1 if talk else 0 if f < 33 else 5
-        bust(im, KEEPER[pose], 120)
+        for i in range(12):
+            x, y = (i * 53 + f * 2) % W, (i * 37 + f * 6) % H
+            d.rectangle((x, y, x + 1, y + 1 + (f + i) % 2), colours[i % 3])
+        beat = (0, 1, 2, 2, 3, 0)[f % 6]
+        put(im, DJ[beat], 120, 88 + (1 if beat == 2 else 0))
+        put(im, DJ[4 + beat], 50, FLOOR + 2), put(im, turned(DJ[4 + (0, 1, 2, 2, 3, 0)[(f + 3) % 6]]), 194, FLOOR + 2)
+        ImageDraw.Draw(im).rectangle((104, FLOOR - 4, 136, FLOOR - 1), (92, 206, 240), INK)  # its mat stays where it is
+        put(im, HOPS[(0, 1, 1, 0, 2, 2)[f % 6]], 120, FLOOR + 3 - (0, 6, 9, 9, 6, 1)[f % 6], dark=False)
         yield close(im)
 
 
 def b_tow():
-    """The trailer is on. They know the car: it smells of kebab."""
-    sit = JUMP[1].resize((JUMP[1].width, JUMP[1].height))
-    jumps = ((6, 0, 178, 0), (16, 2, 128, 0), (26, 0, 98, 0))
-    for f in range(48):
-        im = water(SQUARE, f)
-        car, tow = TOW[1], TOW[0]
-        go = 0 if f < 40 else (f - 39) ** 2 * 3
-        y = 288
-        shake = 1 if f in (18, 19, 28, 29) else 0
-        stand(im, PEOPLE[6 if f < 14 else 7], 440, 252)
-        bed = 148 + go
-        for at, kind, x, _ in jumps:
-            t = (f - at) / 12
-            if t >= 1:
-                a = sit if kind == 0 else YOGA[4].crop((0, 0, YOGA[4].width, 46))
-                lay(im, a, x + go - a.width // 2, y - tow.height - a.height + (30 if kind == 0 else 12) + shake)
-        stand(im, tow, bed, y + shake), stand(im, car, 334 + go, y, him=True)
-        for at, kind, x, _ in jumps:
-            t = (f - at) / 12
-            if 0 <= t < 1:
-                a = JUMP[kind]
-                lay(im, a, -70 + (x + 40) * t, y - 60 - 110 * (1 - (2 * t - 1) ** 2) * 0.8 - 30 * t)
-        yield im.crop((0, 98, W, 98 + H))
+    """The trailer is on. They queue. The zoo keeper counts."""
+    kinds = ((LEAP, 0, 98), (LEAP, 6, 58), (HOP, 12, 78), (LEAP, 17, 22))
+    trailer, car = TOW[0], TOW[1]
+    for f in range(30):
+        im = water(SQUARE, f).crop((14 + f // 4, 42, 14 + f // 4 + W, 42 + H))
+        sink = sum(1.5 * ease((f - s - 9) / 2) + settle(f - s - 9, 3, 1.6, 2) for _, s, _ in kinds if f >= s + 9)
+        sink = round(sink)
+        ticks = any(s + 9 <= f < s + 12 for _, s, _ in kinds)
+        put(im, PEOPLE[7 if ticks or f % 9 < 4 else 6], 170, FLOOR - 8 + (1 if ticks and f % 2 else 0))
+        bed = FLOOR + 3 - trailer.height + 6
+        for who, s, x in kinds:  # who sits already
+            t = f - s
+            if t >= 9:
+                a, ax, ay = who[7]
+                n = who[6] if t < 11 else who[7]
+                lay(im, n[0], x - n[1], bed + (3 if who is HOP else 13) - n[2] + sink + (2 if t < 11 else 0))
+        shadow(im, -6, 176, FLOOR + 4), shadow(im, 180, 260, FLOOR + 4)
+        lay(im, trailer, -8, FLOOR + 3 - trailer.height + min(4, sink)), lay(im, car, 170, FLOOR + 3 - car.height + (1 if sink > 3 and f % 4 == 0 else 0))
+        for who, s, x in kinds:
+            t = f - s
+            if -1 <= t < 9:
+                u = max(0, t - 1) / 8
+                px = -46 + (x + 46) * u if t >= 0 else -56
+                py = FLOOR - 2 - (FLOOR - 15 - bed) * u - 40 * 4 * u * (1 - u)
+                n = (1, 1, 2, 3, 3, 4, 4, 5, 5, 6)[t + 1]
+                put(im, who[n], px, py, dark=False)
+        yield close(im)
 
 
-def fewer(shot, most=104):
-    """The sheets came from many drawings, each with its own browns: a shot's rarest colours become their nearest
-    neighbour until `most` are left, the same for all its pictures, so nothing flickers."""
-    a = np.stack([np.array(im.convert("RGB")) for im in shot]).astype(np.int64)
-    key = a[..., 0] << 16 | a[..., 1] << 8 | a[..., 2]
-    known, back, count = np.unique(key, return_inverse=True, return_counts=True)
-    rgb = np.stack([known >> 16, known >> 8 & 255, known & 255], 1).astype(float)
-    to, alive = np.arange(len(known)), np.ones(len(known), bool)
-    for _ in range(len(known) - most):
-        # the cheapest to lose: few points, and a neighbour close by
-        far = ((rgb[:, None] - rgb[None]) ** 2).sum(2)
-        far[~alive] = far[:, ~alive] = np.inf
-        np.fill_diagonal(far, np.inf)
-        cost = far.min(1) * np.maximum(count, 40)
-        i = int(np.argmin(np.where(alive, cost, np.inf)))
-        j = int(far[i].argmin())
-        to[to == i], alive[i] = j, False
-        count[j] += count[i]
-    return rgb[to][back.reshape(key.shape)].astype(np.uint8)
-
-
-def part(shot, start, end):
-    """The pictures `start` to `end` of a shot: an intro stands between a tap and the drive, so it keeps the joke only."""
-    cut = lambda: islice(shot(), start, end)
-    return cut
-
-
-FILMS = {"tajny_intro": [part(k_door, 11, 29), part(k_mask, 16, 42), part(k_palm, 10, 32)],
-         "boars_intro": [part(b_yoga, 18, 42), part(b_rave, 0, 16), part(b_tow, 4, 32)]}
+FILMS = {"tajny_intro": [k_walk, k_mask, k_waits], "boars_intro": [b_yoga, b_rave, b_tow]}
 
 if __name__ == "__main__":
-    want = sys.argv[2:]
-    out = {}
-    for name, shots in FILMS.items():
-        if want and name not in want:
-            continue
-        out[name] = np.concatenate([fewer(s()) for s in shots])
-        print(name, out[name].shape, [round(sum(1 for _ in s()) / 12, 2) for s in shots])
-    np.savez_compressed(sys.argv[1], **out)
+    film(FILMS)
