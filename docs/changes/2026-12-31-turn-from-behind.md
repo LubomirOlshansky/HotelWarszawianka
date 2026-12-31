@@ -3,6 +3,7 @@
 ## Backlog
 
 - fixed: the turn hint sat over the car from behind and disappeared from the driver's seat
+- found: at Rondo ONZ, coming from Świętokrzyska, straight on into Prosta is announced as "exit 1", although the right turn into al. Jana Pawła II comes before it
 
 ## Roadmap
 
