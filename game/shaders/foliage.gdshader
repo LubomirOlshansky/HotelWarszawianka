@@ -280,7 +280,7 @@ void fragment() {
 		float pick = hash12(cell.xz + cell.y * vec2(17.3, 31.7));
 		float clump = value_noise(world_pos.xz * 0.9 + world_pos.y * 0.7);
 		float dapple = (pick * 0.6 + clump * 0.4) < 0.42 ? mix(0.80, 0.90, holes) : 1.0;
-		if (UV.y < -1.5 && PROJECTION_MATRIX[3][3] < 0.5) {
+		if (UV.y < -1.5) {  // a street mesh: only a lens is given one
 			// A short transition at the lower third keeps the warm underside readable
 			// without adding a texture or noisy small facets close to either lens.
 			float top = smoothstep(3.34, 3.52, lift_h);
