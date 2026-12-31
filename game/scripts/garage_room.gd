@@ -1,6 +1,6 @@
 extends RefCounted
-## Mirek's room from the gift-view mock. The stage owns the camera and lighting. All fittings,
-## the street beyond the shutter and Mirek share one vertex-coloured surface; lit details share another.
+## Mirek's room from the gift-view mock. The stage owns the camera. The room's lamps are baked into
+## the vertex colours, so all fittings and the street beyond the shutter are one unshaded surface.
 
 const Models := preload("res://scripts/models.gd")
 const RoofLoads := preload("res://scripts/roof_loads.gd")
@@ -20,9 +20,37 @@ const FLOOR_HOLE := 3.2
 const PAD_COLOUR := Color("#5d6069")
 
 
+class Lamps:
+	## The shade between the lamps, the evening outside the door, and the lamps: place, colour (both linear), energy, reach in metres.
+	static var shade := Color("#8d86b8").srgb_to_linear() * 0.62
+	static var street := Color("#c9c4f2").srgb_to_linear() * 1.25
+	static var all: Array[Array] = [
+		[Vector3(1.6, 5.4, 3.6), Color("#ffdcae").srgb_to_linear(), 1.55, 11.0],  # over the car
+		[Vector3(0.15, 3.4, -3.0), Color("#ff4fd8").srgb_to_linear(), 1.0, 4.6],  # the neon
+		[Vector3(3.2, 2.7, -2.0), Color("#ffd9a8").srgb_to_linear(), 0.75, 4.4],  # the paint shelf
+		[Vector3(0.1, 2.3, -2.3), Color("#ffd9a8").srgb_to_linear(), 0.5, 3.6],  # the workbench
+		[Vector3(6.4, 3.0, -0.8), Color("#ffd9a8").srgb_to_linear(), 0.7, 4.6],  # the stand
+		[Vector3(-3.6, 1.8, -3.2), Color("#8f86ff").srgb_to_linear(), 0.6, 4.2],  # dusk from the door
+	]
+
+	## The colour `k` of a surface at `p` facing `n` under the room's lamps.
+	static func on(p: Vector3, n: Vector3, k: Color) -> Color:
+		var sum := shade if p.z > Z - 0.3 else street
+		for l: Array in all:
+			var to: Vector3 = l[0] - p
+			var d := to.length()
+			var near: float = 1.0 - (d * d) / (l[3] * l[3])
+			if near > 0.0:
+				sum += l[1] * (l[2] * near * sqrt(near) * maxf(0.0, n.dot(to) / d * 0.8 + 0.2))
+		var c := k.srgb_to_linear() * sum
+		return Color(minf(c.r, 1.0), minf(c.g, 1.0), minf(c.b, 1.0)).linear_to_srgb()
+
+
 class Batch:
 	var st := SurfaceTool.new()
 	var xf := Transform3D.IDENTITY
+	## The lamps are baked into the colours, so the room is drawn unshaded and costs no light.
+	var baked := false
 	func _init() -> void:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	func tri(a: Vector3, b: Vector3, c: Vector3, k: Color) -> void:
@@ -32,7 +60,7 @@ class Batch:
 		var n := -(b - a).cross(c - a).normalized()
 		for p: Vector3 in [a, b, c]:
 			st.set_normal(n)
-			st.set_color(k)
+			st.set_color(Lamps.on(p, n, k) if baked else k)
 			st.add_vertex(p)
 	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, k: Color) -> void:
 		tri(a, b, c, k)
@@ -89,14 +117,20 @@ class Batch:
 		var count := points.size() if indices.is_empty() else indices.size()
 		for i in count:
 			var j := i if indices.is_empty() else indices[i]
-			st.set_normal(transform.basis * normals[j])
-			st.set_color(colours[j] if not colours.is_empty() else Color.WHITE)
+			var n := (transform.basis * normals[j]).normalized()
+			var k := colours[j] if not colours.is_empty() else Color.WHITE
+			st.set_normal(n)
+			st.set_color(Lamps.on(transform * points[j], n, k) if baked else k)
 			st.add_vertex(transform * points[j])
 
 
-static func build(mirek: bool, mirror: bool) -> Array[ArrayMesh]:
+## The room, Mirek and his neon sign, apart so that one room serves both screens: MOJE AUTO has
+## neither, and Mirek steps aside while the cards are open. The lit details share the room's surface.
+static func build(mirror: bool) -> Array[ArrayMesh]:
 	var solid := Batch.new()
+	solid.baked = true
 	var lit := Batch.new()
+	lit.st = solid.st
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	_floor(solid, rng)
@@ -106,18 +140,23 @@ static func build(mirek: bool, mirror: bool) -> Array[ArrayMesh]:
 	_stand(solid)
 	_cat(solid)
 	_pad(solid, mirror)
-	if mirek:
-		_mirek(solid)
-		var sign_at := Vector3(-0.93, 3.68, Z + 0.21)
-		var px := 0.064
-		PixelFont.each_pixel("U MIRKA", 0, func(x: int, y: int) -> void:
-			var p := sign_at + Vector3(x, -y, 0) * px
-			lit.quad(p, p + Vector3.RIGHT * px, p + Vector3(1, -1, 0) * px,
-					p + Vector3.DOWN * px, UiKit.NEON_PINK.lightened(0.58)))
-		lit.box(Vector3(0.15, 3.08, Z + 0.16), Vector3(3.5, 0.035, 0.035), UiKit.NEON_PINK)
 	for x: float in [-2.6, 2.6]:
 		lit.box(Vector3(x, 4.15, -0.4), Vector3(0.18, 0.06, 2.6), Color("#fff1d8"))
-	return [solid.done(), lit.done()]
+	var man := Batch.new()
+	man.baked = true
+	_mirek(man)
+	var neon := Batch.new()
+	var sign_at := Vector3(-0.93, 3.68, Z + 0.21)
+	var px := 0.064
+	PixelFont.each_pixel("U MIRKA", 0, func(x: int, y: int) -> void:
+		var p := sign_at + Vector3(x, -y, 0) * px
+		neon.quad(p, p + Vector3.RIGHT * px, p + Vector3(1, -1, 0) * px,
+				p + Vector3.DOWN * px, UiKit.NEON_PINK.lightened(0.7))
+		var halo := p + Vector3(-0.35 * px, 0.35 * px, -0.02)
+		neon.quad(halo, halo + Vector3.RIGHT * px * 1.7, halo + Vector3(1.7, -1.7, 0) * px,
+				halo + Vector3.DOWN * px * 1.7, UiKit.NEON_PINK))
+	neon.box(Vector3(0.15, 3.08, Z + 0.16), Vector3(3.5, 0.035, 0.035), UiKit.NEON_PINK)
+	return [solid.done(), man.done(), neon.done()]
 
 
 static func _floor(b: Batch, rng: RandomNumberGenerator) -> void:
@@ -280,10 +319,13 @@ static func _outside(b: Batch, lit: Batch, rng: RandomNumberGenerator) -> void:
 
 static func _stand(b: Batch) -> void:
 	for part: Array in [["roof_kebab", Vector3(6.15, 1.5, -3.2), 1.25],
-			["roof_sofa", Vector3(6.05, 0.25, -2.2), PI - 0.25], ["roof_taxi", Vector3(5.3, 0.25, -1.45), 0.3]]:
+			["roof_sofa", Vector3(6.05, 0.25, -2.2), -0.25], ["roof_taxi", Vector3(5.3, 0.25, -1.45), 0.3]]:
 		var shape := Models.Shape.new()
 		RoofLoads.add(shape, part[0], "player", false)
-		b.append(shape.mesh(true), Transform3D(Basis(Vector3.UP, part[2]), part[1]))
+		# The load comes placed on the hatchback's roof: take that height and offset off first.
+		var roof: Dictionary = RoofLoads.AT["player"]
+		b.append(shape.mesh(true), Transform3D(Basis(Vector3.UP, part[2]), part[1])
+				* Transform3D(Basis(), -Vector3(0.0, roof["y"], roof["rack"])))
 	b.append(_wing(), Transform3D(Basis(Vector3.UP, -0.1), Vector3(6.1, 2.35, -3.4)))
 
 

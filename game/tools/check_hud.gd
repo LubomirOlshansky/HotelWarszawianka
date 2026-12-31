@@ -3896,7 +3896,10 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 				if how == "garage" and section == "cars":
 					w.zl = 100
 					g.card.pick_item("mjata")
-					await process_frame
+					for i in 3:
+						await process_frame
+					if not g.card.ui_rects().has("item_mjata"):
+						problems.append("%s: the picked car's card stays out of the tray's view" % where)
 					_check_room_layout(g, where + " AUTA short", pt, safe)
 					g.card._scroll.scroll_horizontal = int(g.card._scroll.get_h_scroll_bar().max_value)
 					await process_frame

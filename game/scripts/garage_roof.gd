@@ -100,24 +100,32 @@ func build() -> void:
 
 ## Mirek's words: a box over the tray's left end, his name on it and the brand's pink rail.
 func _build_say(hud: CanvasLayer) -> void:
-	_say_box = PanelContainer.new()
-	_say_box.name = "mirek"
+	_say_box = say_card(hud, pt)
+	add_child(_say_box)
+	_say_line = _say_box.find_child("line", true, false) as Label
+	hud._wrap(_say_line, SAY_W - 20.0)
+
+
+## A card with Mirek's name over an empty line: here and in the workshop's hub.
+static func say_card(hud: CanvasLayer, pt: float) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.name = "mirek"
 	var box := UiKit.box(UiKit.CARD, UiKit.NEON_PINK, pt, UiKit.R_CARD, 0.0, 10.0)
 	box.border_width_left = UiKit.px(3.0, pt)
-	_say_box.add_theme_stylebox_override("panel", box)
-	_say_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_say_box)
+	card.add_theme_stylebox_override("panel", box)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 0)
-	_say_box.add_child(col)
+	card.add_child(col)
 	var who: Label = hud._label(UiKit.T_FINE, UiKit.NEON_PINK)
 	who.text = "MIREK"
 	who.add_theme_font_override("font", UiKit.caps_font(700, 1.3, pt))
 	col.add_child(who)
-	_say_line = hud._label(UiKit.T_META, UiKit.INK)
-	_say_line.name = "line"
-	hud._wrap(_say_line, SAY_W - 20.0)
-	col.add_child(_say_line)
+	var line: Label = hud._label(UiKit.T_META, UiKit.INK)
+	line.name = "line"
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(line)
+	return card
 
 
 ## The bottom tray, shared by the gift and the room's sections.

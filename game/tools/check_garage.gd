@@ -779,7 +779,7 @@ func _check_room() -> void:
 	_expect("mine opens on the same room with owned sections only", [card.tab, card._signs["tune"].visible, card._purse.visible],
 			[GarageCard.HUB, false, false])
 	card._signs["cars"].pressed.emit()
-	_expect("mine says MASZ for owned cars", card._items["hatch"].find_child("price", true, false).text, card._words("yours").to_upper())
+	_expect("mine says MASZ for owned cars", card._items["hatch"].find_child("price", true, false).text, card._words("yours").to_lower())
 	card.pick_item("paszat")
 	_expect("mine ignores an unowned selection", card.picked_item, "bolonez")
 	g.blocked = true
@@ -825,16 +825,15 @@ func _check_room_budget() -> void:
 	const Room := preload("res://scripts/garage_room.gd")
 	const Stage := preload("res://scripts/car_stage.gd")
 	for rich: bool in [false, true]:
-		for mirek: bool in [false, true]:
-			var geometry := Room.build(mirek, rich)
-			_expect("room has a solid and a glow batch", geometry.size(), 2)
-			var faces := 0
-			for mesh: ArrayMesh in geometry:
-				_expect("room batch is one surface", mesh.get_surface_count(), 1)
-				faces += mesh.get_faces().size() / 3
-			if rich:
-				faces += Room.mirror_cover().get_faces().size() / 3
-			_expect("room geometry has %d triangles, within budget" % faces, faces <= 15000, true)
+		var geometry := Room.build(rich)
+		_expect("the room, Mirek and his neon", geometry.size(), 3)
+		var faces := 0
+		for mesh: ArrayMesh in geometry:
+			_expect("room batch is one surface", mesh.get_surface_count(), 1)
+			faces += mesh.get_faces().size() / 3
+		if rich:
+			faces += Room.mirror_cover().get_faces().size() / 3
+		_expect("room geometry has %d triangles, within budget" % faces, faces <= 15000, true)
 	var was := Models.rich_road
 	Models.rich_road = false
 	var stage := Stage.new()

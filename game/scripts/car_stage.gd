@@ -10,15 +10,15 @@ const CAM_EYE := Vector3(1.0, 2.25, 9.0)
 const CAM_AT := Vector3(0.75, 0.1, 0.0)
 const CAM_FOV := 33.0
 const START_YAW := PI + 0.85
+const WALL_TOP := Vector3(0.0, 5.1, Room.Z)
 const DRAG_TURN := 0.012
 
 var mode := "garage"
 var _cam: Camera3D
 var _vp: SubViewport
 var _world: Node3D
-var _room_mesh: MeshInstance3D
-var _room_lit: MeshInstance3D
-var _room_cache: Dictionary[bool, Array] = {}
+var _mirek: MeshInstance3D
+var _neon_sign: MeshInstance3D
 var _car_root: Node3D
 var _mirror_root: Node3D
 var _body: MeshInstance3D
@@ -32,6 +32,7 @@ var _touch := -1
 var _limit := INF
 var _min_x := 0.0
 var _top := 0.0
+var _low := false
 var _body_profile := PackedVector3Array()
 var _toy_profile := PackedVector3Array()
 var _kind := ""
@@ -75,16 +76,17 @@ func set_mode(value: String) -> void:
 	mode = value
 	if _rich != Models.rich_road:
 		_world.free()
-		_room_cache.clear()
 		_kind = ""
 		_build_world()
-	var with_mirek := mode != "mine"
-	if not _room_cache.has(with_mirek):
-		_room_cache[with_mirek] = Room.build(with_mirek, _rich)
-	_room_mesh.mesh = _room_cache[with_mirek][0]
-	_room_lit.mesh = _room_cache[with_mirek][1]
+	_neon_sign.visible = mode != "mine"
+	show_mirek(true)
 	_yaw = START_YAW
 	_turn()
+
+
+## Mirek stands by the door of his workshop, and steps aside when the car's numbers take his place.
+func show_mirek(on: bool) -> void:
+	_mirek.visible = on and mode != "mine"
 
 
 func _build_world() -> void:
@@ -97,7 +99,7 @@ func _build_world() -> void:
 	env.background_color = Color("#15131c")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#b3a9c9")
-	env.ambient_light_energy = 0.82
+	env.ambient_light_energy = 0.52
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -110,25 +112,18 @@ func _build_world() -> void:
 
 	var key := DirectionalLight3D.new()
 	key.light_color = Color("#ffe3bd")
-	key.light_energy = 2.3
+	key.light_energy = 1.25
 	key.light_specular = 0.35
 	key.rotation_degrees = Vector3(-50, -22, 0)
 	key.shadow_enabled = false
 	_world.add_child(key)
-	if _rich:
-		var fill := OmniLight3D.new()
-		fill.position = Vector3(0.15, 3.3, Room.Z + 1.0)
-		fill.light_color = UiKit.NEON_PINK
-		fill.light_energy = 0.65
-		fill.omni_range = 7.0
-		fill.shadow_enabled = false
-		_world.add_child(fill)
 
-	var concrete := _coloured(0.85, 0.25)
-	_room_mesh = _mesh(_world, null, concrete)
-	var lights := _coloured(1.0, 0.0)
-	lights.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_room_lit = _mesh(_world, null, lights)
+	var baked := _coloured(1.0, 0.0)
+	baked.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var room := Room.build(_rich)
+	_mesh(_world, room[0], baked)
+	_mirek = _mesh(_world, room[1], baked)
+	_neon_sign = _mesh(_world, room[2], baked)
 	_mirror_root = null
 	_mirror = null
 	if _rich:
@@ -238,7 +233,9 @@ func _gui_input(event: InputEvent) -> void:
 
 
 ## Limits in screen pixels. The camera stays on its mount while the lens frames the open area.
-func frame(top: float, bottom: float, left: float = 0.0) -> void:
+## `low` sets the car on the bottom limit, so that the wall with the things to pick shows over it.
+func frame(top: float, bottom: float, left: float = 0.0, low := false) -> void:
+	_low = low
 	_top = top
 	_limit = bottom
 	_min_x = left
@@ -249,7 +246,7 @@ func _frame_car() -> void:
 	if _body == null or _body.mesh == null or size.x < 2.0 or size.y < 2.0:
 		return
 	var points := _camera_points()
-	var lens := tan(deg_to_rad(CAM_FOV * 0.5)) * maxf(1.0, 1.65 * size.y / size.x)
+	var lens := tan(deg_to_rad(CAM_FOV * 0.5)) * maxf(1.0, (2.15 if _low else 1.65) * size.y / size.x)
 	var fit := Rect2(Vector2(_min_x, _top), Vector2(size.x - _min_x - 4.0, minf(size.y, _limit) - _top))
 	if fit.size.x < 1.0 or fit.size.y < 1.0:
 		return
@@ -269,7 +266,9 @@ func _frame_car() -> void:
 		if lo.x <= hi.x and lo.y <= hi.y:
 			_cam.fov = rad_to_deg(2.0 * atan(lens))
 			_cam.h_offset = clampf(0.0, lo.x, hi.x)
-			_cam.v_offset = clampf(0.0, lo.y, hi.y)
+			# Setting the car low must not lift the lens over the top of the wall, into the dark roof.
+			var wall := _cam.global_transform.affine_inverse() * WALL_TOP
+			_cam.v_offset = clampf(wall.y + wall.z * lens, lo.y, hi.y) if _low else clampf(0.0, lo.y, hi.y)
 			return
 		lens *= 1.12
 
@@ -309,8 +308,12 @@ func _camera_points() -> PackedVector3Array:
 	return out
 
 
+## Where a place in the room is on the screen. Worked out from the lens, because the viewport only
+## takes its real size a frame after the first opening.
 func project(at: Vector3) -> Vector2:
-	return _cam.unproject_position(at) * size / Vector2(_vp.size)
+	var p := _cam.global_transform.affine_inverse() * at
+	var scale_at := size.y * 0.5 / (-p.z * tan(deg_to_rad(_cam.fov * 0.5)))
+	return size * 0.5 + Vector2(p.x - _cam.h_offset, _cam.v_offset - p.y) * scale_at
 
 
 ## The projected outline bounds of the visible preview, used by layout and its guards.
