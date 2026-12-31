@@ -86,7 +86,7 @@ CONTENT_DATA = [
 # Rules and numbers of the gameplay: the same size of run as the script that reads them.
 CODE_DATA = [
     "chair_race", "dawn", "drift_tracks", "kebab_stand", "kebab_stands", "pacing",
-    "padel3d_motion", "story_arc", "tapczan", "turn_gaps",
+    "padel3d_motion", "pixel_scenes", "story_arc", "tapczan", "turn_gaps",
 ]
 CONTENT = ["game/dialogue/*", "game/audio/*", "game/art/*", "game/icon.png"] + [
     "game/data/%s.json" % name for name in CONTENT_DATA
@@ -682,6 +682,7 @@ def selftest() -> int:
         (["tools/check_ui_kit.py", "game/data/tips.json"], "content"),
         (["tools/spec_night_legacy.txt"], "docs"),
         (["game/data/pacing.json"], "code"),
+        (["game/data/pixel_scenes.json", "docs/changes/x.md"], "code"),
         (["game/data/chain_stores.json"], "full"),
         ([".claude/agents/scout.md"], "docs"),
         (["./docs/BACKLOG.md"], "docs"),
