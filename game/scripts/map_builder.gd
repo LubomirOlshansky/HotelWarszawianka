@@ -14539,16 +14539,19 @@ func _build_buildings(st, keep: Array, marks) -> void:
 		var use := str(bld.get("u", ""))
 		if use != "" and SmallBuildings.draws(use) and not bld.has("pil") and not bld.has("cut") and mh < 0.5:
 			# Thin towers (F, 2026-11-07): a researched small building drawn as what it is.
-			SmallBuildings.build(self, st, use, poly, ground, h, hsh, bld)
+			var stand := SmallBuildings.stand(self, use, poly, ground, h, bld)
+			h = stand.y
+			SmallBuildings.build(self, st, use, poly, stand.x, h, hsh, bld)
+			SmallBuildings.footing(self, st, use, poly, stand.x)
 			if SmallBuildings.solid(use):
 				for i in poly.size():
 					var a := poly[i]
 					var b := poly[(i + 1) % poly.size()]
 					if not _open_wall((a + b) * 0.5, open):
-						var g1 := ground + minf(5.0, h)
+						var g1 := stand.x + minf(5.0, h)
 						_solid(&"small_building", [Vector3(a.x, ground - 1.0, a.y), Vector3(b.x, ground - 1.0, b.y),
 								Vector3(b.x, g1, b.y), Vector3(a.x, ground - 1.0, a.y), Vector3(b.x, g1, b.y),
-								Vector3(a.x, g1, a.y)], {"same": true, "h": h if h > 0.5 else float(SmallBuildings.LOOK.get(use, SmallBuildings.LOOK["unknown"])[2])})
+								Vector3(a.x, g1, a.y)], {"same": true, "h": h})
 			continue
 		var glass := h > 55.0
 		var wall := _tall_wall_colour(bld["c"], hsh) if glass \

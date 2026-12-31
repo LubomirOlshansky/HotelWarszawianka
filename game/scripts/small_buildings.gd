@@ -92,6 +92,57 @@ static func solid(use: String) -> bool:
 	return not OPEN.has(use)
 
 
+## Where a small building stands on a slope, as (its floor's level, its height): the floor lies on
+## the pavement before its front, so no door is under the ground, and the roof is at least ROOF_CLEAR
+## above the ground at its highest corner, so no car drives up the bank onto it. `low` is the ground
+## at the lowest corner. The uses in LOW_STAND keep that (walls and boats on a bank).
+const LOW_STAND := ["historic", "boathouse", "houseboat", "pier", "monument_structure", "annex", "canopy", "bus_tram_shelter", "metro_entrance_roof"]
+const ROOF_CLEAR := 1.2
+const STAND_REACH := 0.8
+const CLIFF := 3.3
+static func stand(mb, use: String, poly: PackedVector2Array, low: float, h: float, bld: Dictionary) -> Vector2:
+	if h <= 0.5:
+		h = float((LOOK.get(use, LOOK["unknown"]) as Array)[2])
+	if use in LOW_STAND:
+		return Vector2(low, h)
+	var level := low
+	var front := int(bld.get("uf", -1))
+	if front >= 0 and front < poly.size():
+		var a := poly[front]
+		var b := poly[(front + 1) % poly.size()]
+		var out := (b - a).orthogonal().normalized() * STAND_REACH
+		var at := (a + b) * 0.5 + out
+		if Geometry2D.is_point_in_polygon(at, poly):
+			at -= out * 2.0
+		level = maxf(low, mb.terrain_height(at.x, at.y))
+	var high := low
+	for q in poly:
+		high = maxf(high, mb.terrain_height(q.x, q.y))
+	if high - level > CLIFF:
+		return Vector2(level, h)  # a wall or a deck beside it, not a bank a car climbs
+	return Vector2(level, maxf(h, high - level + ROOF_CLEAR))
+
+
+## The wall between the ground and the floor of a building that stands on a slope.
+static func footing(mb, st, use: String, poly: PackedVector2Array, level: float) -> void:
+	var saved: Vector2 = mb._uv2
+	mb._uv2 = Vector2(M_STONE, level)
+	var col: Color = (LOOK.get(use, LOOK["unknown"])[0] as Color).darkened(0.35)
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var ya: float = minf(mb.terrain_height(a.x, a.y), level) - 0.4
+		var yb: float = minf(mb.terrain_height(b.x, b.y), level) - 0.4
+		if minf(ya, yb) > level - 0.45:
+			continue
+		var n := Vector3(b.y - a.y, 0.0, a.x - b.x).normalized()
+		if Geometry2D.is_point_in_polygon((a + b) * 0.5 + Vector2(n.x, n.z) * 0.05, poly):
+			n = -n
+		var top := level - 0.38
+		mb._quad(st, Vector3(a.x, ya, a.y), Vector3(b.x, yb, b.y), Vector3(b.x, top, b.y), Vector3(a.x, top, a.y), n, col)
+	mb._uv2 = saved
+
+
 ## Builds the use's model on the footprint `poly` standing on `ground`, `h` metres tall (the
 ## researched height), into the map builder's buildings surface `st`. `hsh` varies colours; `bld`
 ## carries what the research saw: `uf` the edge that faces the street, `uc` the wall's colour, `ut`

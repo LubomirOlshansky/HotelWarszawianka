@@ -35,6 +35,11 @@ Photo pass (F, 2026-11-08): the 98 still unknown were checked again on the Mac w
 
 ## The street boxes (F, 2026-12-31)
 
+**On a slope** the floor lies on the pavement before the front (`uf`), a stone footing closes the
+downhill side, and the roof stays 1.2 m above the highest ground at the walls, so no door is buried and
+no car drives onto the roof (`SmallBuildings.stand`). Historic walls, piers and canopies keep the
+lowest corner.
+
 F, about a cream cube beside the road works on aleja Jana Pawła II: rebuild such cubes as what really stands there, or take them out. The first passes had only covered buildings without a height tag, so some 380 more small houses near a street, alone or in a little row, were still drawn as a plain block with a guessed 4.3 m.
 
 - Every one now has a row in `game/data/small_buildings.json`: about 80 were judged from street photos (Mapillary, Street View; `src`), the rest from their OpenStreetMap kind (`conf` low). Nine that are gone or drawn elsewhere are `none`.
