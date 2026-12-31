@@ -88,7 +88,7 @@ func _measured() -> Dictionary:
 	return {"kit": "kamienica", "seed": 63, "courses": 0.45, "number": "63", "white_frames": true, "units": [
 		{"k": "door", "at": 2.0, "w": 1.7, "glazed": true}, {"k": "shop", "at": 5.0, "w": 1.6, "trade": "kawa", "band": ["#a3202e", "KAWA"]},
 		{"k": "gate", "at": 8.4, "w": 2.4, "arch": true}, {"k": "shop", "at": 11.8, "w": 1.5, "trade": "moda", "arch": true, "bulbs": true},
-		{"k": "window", "at": 14.6, "w": 1.2}, {"k": "gate", "at": 17.3, "w": 2.2, "closed": true}],
+		{"k": "window", "at": 14.6, "w": 1.2, "poster": "#efe2c4", "garland": "#d23b8e"}, {"k": "gate", "at": 17.3, "w": 2.2, "closed": true}],
 		"signs": [{"over": [5.0, 5.0], "text": "KAWA", "style": "gold letters"},
 			{"over": [11.0, 12.6], "text": "WIĄZANKA", "style": "cream board"}],
 		"awnings": [{"span": [10.6, 13.0], "color": "#1f3a6e", "text": "MODA"}]}
