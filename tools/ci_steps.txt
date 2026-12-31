@@ -182,6 +182,7 @@ lanechanges          quick
 lanedrive            smokelong slow
 lanedrive-grounded   local     slow
 lanelines            quick
+laneworks            quick
 language             smoke
 life                 quick
 life-soak            local     slow
