@@ -580,16 +580,22 @@ func _run_real(args: PackedStringArray) -> void:
 ## Medium's guided finishes in physics ticks, in the order of the three guided guard draws.
 const MEDIUM_TICKS: Array[int] = [2454, 3533, 2454]
 ## A guided race is chaotic: 0.1 mm at the start moves its finish between 45 and 59 s, and two kinds of CPU
-## drive two different races. In 26 starts of one draw (2026-12-31) the car's own rescue kick came in 1 with
-## Mid2 and in 2 with Medium. So a kick or a slow finish counts only when it is there again from one of
-## these starts (m aside). A missed finish, a jump or a broken number fails at once.
+## drive two different races. So what one start may do by bad luck counts only when it is there again from one
+## of these starts (m aside). A missed finish, a jump or a broken number fails at once.
 const OTHER_STARTS: Array[float] = [0.001, -0.001]
+## The game kicks a car free that queued cars have wedged for 1.5 s (car.gd `_unstick`, nothing fixed near).
+## That is its job, and it came as often with Medium as with Mid2: in 1 of 32 races with other traffic each,
+## and in 4 and 2 of 50 starts of one race (2026-12-31). One draw of the guard may need it, once.
+const MOST_KICKS := 1
+const MOST_KICKED_DRAWS := 1
 
 
 ## The guard gates physical validity and the requested bench settings.
 func _guard_real(specs: Array[Dictionary], rows: Array[Dictionary], preset: StringName) -> void:
+	var kicked := 0
 	for k in rows.size():
 		var r := rows[k]
+		kicked += int(r["unsticks"] > 0)
 		var broken := _real_broken(r, preset)
 		if broken != "":
 			_problems.append("%s · %s" % [r["id"], broken])
@@ -609,6 +615,8 @@ func _guard_real(specs: Array[Dictionary], rows: Array[Dictionary], preset: Stri
 				again = _real_luck(o, k, preset)
 			if again != "":
 				_problems.append("%s · %s, and from %.3f m aside: %s" % [r["id"], luck, o["nudge"], again])
+	if kicked > MOST_KICKED_DRAWS:
+		_problems.append("a rescue kick in %d of %d draws, more than %d" % [kicked, rows.size(), MOST_KICKED_DRAWS])
 	if rows[3]["phone_s"] == null:
 		_problems.append("Mike's phone event did not fire")
 	_guard_final_finish()
@@ -635,7 +643,7 @@ func _real_broken(r: Dictionary, preset: StringName) -> String:
 
 ## What one unlucky start may do, but not every start ("" when it didn't).
 func _real_luck(r: Dictionary, k: int, preset: StringName) -> String:
-	if r["unsticks"] != 0:
+	if r["unsticks"] > MOST_KICKS:
 		return "%d rescue kicks" % r["unsticks"]
 	if preset == RealCarBench.Car.CollideRules.MID2 and k < MEDIUM_TICKS.size() \
 			and roundi(float(r["player_s"]) * 60.0) > MEDIUM_TICKS[k] + 60:

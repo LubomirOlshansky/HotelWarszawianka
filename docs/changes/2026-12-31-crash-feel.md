@@ -8,7 +8,7 @@
 - fixed: thrown back by a hit, the brake pedal read COFA (reversing) though nobody was reversing
 - fixed: seen from behind the car, the dust of a crash hung on the wall like stones; it is small there now and rises off the road
 - fixed: main stood at the launch memory limit (800 of 800 MB in check_load_memory); the easter eggs and 11 listopada now load as they are made, 7 MB less
-- fixed: the real-car race guard judged one chaotic start (0.1 mm aside moves its finish by up to 14 s), so with the new Medium it was red on the server and green elsewhere; a rescue kick or a slow time now has to come back from another start
+- fixed: the real-car race guard judged one chaotic start (0.1 mm aside moves its finish by up to 14 s), so with the new Medium it was red on the server and green elsewhere; a slow time now has to come back from another start, and one of the four races may need one rescue kick out of a queue, which old and new Medium need equally often
 - found: a car rammed next to another can slide into it for a moment, on every collision setting: the slide in traffic.gd `_swerve_away` never looks at the next lane
 - found: at the Palm's ring in Kebabulo's job the card reads 0 m a little before the car counts as in (seen standing 9.8 m from its middle)
 - found: with old Medium (the players' setting until now) check_stuck_spots failed 3 of 115 spots, one a stall in the W-Z tunnel, because the check drives with V1; it now takes `--collide=`. With the new Medium one is left, at Kino Muranów: the car leaves the stairs' foot for the lower middle of the forecourt, which the check reads as a fall
