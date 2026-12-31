@@ -336,6 +336,19 @@ func _check_people(digest: PackedStringArray) -> void:
 		by_day = maxi(by_day, w.stops.size())
 		if w.stops.size() > Buses.WAIT_SLOTS or w.stops.size() < b._near.size():
 			problems.append("stop figures at %.1f: %d for %d stops (cap %d)" % [h, w.stops.size(), b._near.size(), Buses.WAIT_SLOTS])
+	# Under the shelter, clear of its frame and of each other, whatever the crowd (F, 31 Dec 2026:
+	# people merged with one another and with the red posts). The frame: end posts 2.13 m either way
+	# along, front posts 0.78 m out; the bench 0.43 m back.
+	for full in range(1, 6):
+		var spots: Array[Vector2] = []
+		for k in full:
+			var q := Vector2(Buses.wait_along(k, full), Buses.wait_depth(k))
+			if absf(q.x) > 1.75 or q.y + 0.05 > 0.55 or q.y - 0.05 < -0.25:
+				problems.append("stop of %d: waiting person %d at %s is in the shelter's frame or bench" % [full, k, q])
+			for o in spots:
+				if o.distance_to(q) < 0.8:
+					problems.append("stop of %d: two waiting people %.2f m apart" % [full, o.distance_to(q)])
+			spots.append(q)
 	b._stop_figures(23.0)
 	if not w.stops.is_empty():
 		problems.append("stop figures at 23:00 with no ring: %d" % w.stops.size())

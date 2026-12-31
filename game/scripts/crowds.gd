@@ -228,6 +228,8 @@ const STOP_STREET := "Marszałkowska"
 const STOP_REACH := 25.0
 const STOP_AREA := 22.0
 const STOP_MAX := 12
+const STOP_EDGE := 0.9
+const STOP_APART := 0.75
 ## F's LIM photos (2026-11-06): the Dworzec Centralny tram stop on Aleje Jerozolimskie, in front
 ## of Centrum LIM, is full at all hours (the station across the street). Its platforms (centres
 ## within STOP_CENTRALNY_REACH m of the point) get `stop` sites too, up to STOP_CENTRALNY_MAX
@@ -2333,9 +2335,23 @@ func _place_square(s: Dictionary) -> void:
 	s["door"] = at
 
 
-## A tram platform: groups of 1-3 waiting people at seeded points inside the polygon (0.8 m from
-## its edge is not checked: the polygons are the mapped islands, narrower than they look), all
-## facing the platform's long axis' nearer side, as people watch for the tram.
+## Whether a tram platform's person may stand at `p`: inside `poly`, `edge` m from its outline and
+## STOP_APART m from everybody in `slots`.
+static func stop_spot_ok(p: Vector2, poly: PackedVector2Array, slots: Array, edge := STOP_EDGE) -> bool:
+	if not Geometry2D.is_point_in_polygon(p, poly):
+		return false
+	for i in poly.size():
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])) < edge:
+			return false
+	for o: Dictionary in slots:
+		if p.distance_to(o["p"]) < STOP_APART:
+			return false
+	return true
+
+
+## A tram platform: groups of 1-3 waiting people at seeded points inside the polygon, each
+## STOP_EDGE m in from its edge (the railing and the kerb stand on it) and STOP_APART m from the
+## next, so nobody waits inside a railing or in somebody else.
 func _place_stop(s: Dictionary) -> void:
 	var poly: PackedVector2Array = s["poly"]
 	var rng := RandomNumberGenerator.new()
@@ -2347,22 +2363,24 @@ func _place_stop(s: Dictionary) -> void:
 		hi = hi.max(v)
 	var slots: Array = []
 	var cap := int(s["max"])
-	var tries := 0
-	while slots.size() < cap and tries < 600:
-		tries += 1
-		var mid := Vector2(rng.randf_range(lo.x, hi.x), rng.randf_range(lo.y, hi.y))
-		if not Geometry2D.is_point_in_polygon(mid, poly):
-			continue
-		var g := rng.randi_range(1, 3)
-		var yaw := rng.randf() * TAU
-		for i in g:
-			var p := mid + Vector2.from_angle(TAU * i / g + yaw) * 0.5
-			if slots.size() < cap * 2 and Geometry2D.is_point_in_polygon(p, poly):
-				var slot := {"p": p, "yaw": yaw + rng.randf_range(-0.6, 0.6), "shirt": BRIGHT[rng.randi() % BRIGHT.size()]}
-				if s.has("top"):
-					slot["y"] = float(s["top"])
-				slots.append(slot)
-		if slots.size() >= cap * 2:
+	# An island too narrow for STOP_EDGE still gets its people, along its middle.
+	for edge: float in [STOP_EDGE, STOP_EDGE * 0.5]:
+		var tries := 0
+		while slots.size() < cap and tries < 600:
+			tries += 1
+			var mid := Vector2(rng.randf_range(lo.x, hi.x), rng.randf_range(lo.y, hi.y))
+			if not Geometry2D.is_point_in_polygon(mid, poly):
+				continue
+			var g := rng.randi_range(1, 3)
+			var yaw := rng.randf() * TAU
+			for i in g:
+				var p := mid + Vector2.from_angle(TAU * i / g + yaw) * 0.5
+				if slots.size() < cap * 2 and stop_spot_ok(p, poly, slots, edge):
+					var slot := {"p": p, "yaw": yaw + rng.randf_range(-0.6, 0.6), "shirt": BRIGHT[rng.randi() % BRIGHT.size()]}
+					if s.has("top"):
+						slot["y"] = float(s["top"])
+					slots.append(slot)
+		if not slots.is_empty():
 			break
 	s["slots"] = slots
 	s["door"] = s["at"]

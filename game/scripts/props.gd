@@ -1596,7 +1596,8 @@ static func _pedzik_pose(pose: int) -> Models.Shape:
 	elif pose == 3:
 		sh.xform = Transform3D(Basis(Vector3.BACK, 1.33), Vector3(0.0, 0.03, 0.0))
 	for z in [-0.52, 0.52]:
-		sh.box(Vector3(0, 0.33, z), Vector3(0.05, 0.64, 0.64), Models.fin(Models.TYRE))
+		for q: Array in Models.tyre_ring(Vector3(0, 0.33, z), 0.64, 0.05):
+			sh.box(q[0], q[1], Models.fin(Models.TYRE))
 	sh.box(Vector3(0, 0.62, 0), Vector3(0.05, 0.06, 0.98), dark)
 	sh.box(Vector3(0, 1.0, -0.46), Vector3(0.5, 0.04, 0.04), dark)
 	sh.box(Vector3(0, 0.88, 0.25), Vector3(0.12, 0.05, 0.2), dark)

@@ -40,6 +40,7 @@ const Wallet := preload("res://scripts/wallet.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
+const Models := preload("res://scripts/models.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Weather := preload("res://scripts/weather.gd")
 const TickTurns := preload("res://scripts/tick_turns.gd")
@@ -586,6 +587,11 @@ func _check_sites(c: Crowds) -> void:
 		if ss["kind"] == "stop":
 			stops += 1
 			_expect(not (ss["slots"] as Array).is_empty(), "%s: no slots on its platform" % ss["id"])
+			var taken: Array = []
+			for slot: Dictionary in ss["slots"]:
+				_expect(Crowds.stop_spot_ok(slot["p"], ss["poly"], taken, Crowds.STOP_EDGE * 0.5),
+						"%s: somebody stands on the platform's edge or in another person at %s" % [ss["id"], slot["p"]])
+				taken.append(slot)
 	_expect(stops >= 4, "Marszałkowska: only %d tram platforms with a crowd" % stops)
 	# F's LIM photos (2026-11-06): the Dworzec Centralny stop in front of Centrum LIM, busy at night too.
 	var centralny := c.sites.filter(func(ss: Dictionary) -> bool: return str(ss["id"]).begins_with("stop_centralny"))
@@ -1299,6 +1305,15 @@ func _check_pedestrian_umbrellas() -> void:
 			"census keeps fixed people separate from ordinary walkers when the rain twin is active")
 	_expect(twin.buffer == people._mm.buffer and twin.buffer != initial and people._umb.visible,
 			"S4-25 the first rainy frame uploads and shows the current umbrella transforms")
+	# F (31 Dec 2026): umbrellas stood on heads with no hand on the stick. The people raise the
+	# forearm in the rain, and the stick reaches down into it.
+	var hand := Models.umbrella_hand()
+	var reach := AABB(hand - Vector3(0.06, 0.15, 0.08), Vector3(0.12, 0.3, 0.16))
+	var held := false
+	for v: Vector3 in Models.umbrella_mesh().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		held = held or reach.has_point(v)
+	_expect(held and people._mmi.get_instance_shader_parameter("umbrella_up") == true,
+			"rain: the umbrella's stick is in nobody's hand")
 	people.set_fixed(0, Vector3(2.0, 0.0, 0.0), 0.0, Color.RED, 0.5)
 	people._process(1.0 / 60.0)
 	var last_wet := twin.buffer
@@ -1308,6 +1323,7 @@ func _check_pedestrian_umbrellas() -> void:
 	people._process(1.0 / 60.0)
 	_expect(twin.buffer == last_wet and twin.buffer != people._mm.buffer and not people._umb.visible,
 			"S4-25 rain ending hides the umbrellas without uploading the dry frame")
+	_expect(people._mmi.get_instance_shader_parameter("umbrella_up") == false, "rain over: the arm comes down")
 	people.free()
 	cam.free()
 	traffic.free()
