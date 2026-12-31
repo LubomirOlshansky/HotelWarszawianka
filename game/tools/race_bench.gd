@@ -36,6 +36,7 @@ const TrzyMosty := preload("res://scripts/trzy_mosty.gd")
 const StreetMeet := preload("res://scripts/street_meet.gd")
 const Settings := preload("res://scripts/settings.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
+const Hud := preload("res://scripts/hud.gd")
 ## Racer AI step 6b part 2: the police chase (police.gd's rules, police/chase_route.gd, the unit's
 ## arming in police_unit.gd).
 const Police := preload("res://scripts/police.gd")

@@ -51,6 +51,8 @@ CAR_ZEBRA = 4.0            # m kept from the edge of a zebra
 CAR_CORNER = 5.0           # m kept from the edge of every other street
 LANE_CAR = 1.2             # m kept from the middle of a lane: half a car (1.0) and a hand's width
 LANE_BUS = 1.4             # the same where buses drive (half a bus is 1.3)
+LANE_TURN = 8             # m at each end of a street, where a car that turns swings wide
+LANE_SWING = 0.4           # m more kept there (check_lane_drive's rival hit one at Dobra)
 CLEAR = {"trees3d": (6, 1.5), "lamps": (2, 1.5), "signals": (3, 1.5), "benches": (3, 2.5), "bins": (3, 1.2),
          "bikes": (3, 2.5), "columns": (3, 2.0), "shelters": (3, 6.0), "parked": (4, 2.4), "tram_halts": (2, 10.0)}
 
@@ -203,11 +205,12 @@ def car_keep_out(m):
         for k in range(e["n"]):
             off = e["o"] + e["lw"] * k
             q = [at for s in range(0, int(e["s1"]) + 4, 2) for at in [along(line, min(s, e["s1"]), off)]]
-            for a, b in zip(q, q[3 if long else 1:]):
+            for i, (a, b) in enumerate(zip(q, q[3 if long else 1:])):
                 n = math.dist(a, b)
                 if n > 0.01:
                     x, z = ((b[0] - a[0]) / n * 3.0, (b[1] - a[1]) / n * 3.0) if long else (0.0, 0.0)
-                    g.add((a[0] - x, a[1] - z), (b[0] + x, b[1] + z), LANE_BUS if long else LANE_CAR, "lane")
+                    turn = i < LANE_TURN // 2 or i > len(q) - LANE_TURN // 2
+                    g.add((a[0] - x, a[1] - z), (b[0] + x, b[1] + z), (LANE_BUS if long else LANE_CAR) + (LANE_SWING if turn else 0.0), "lane")
     return g
 
 
@@ -372,6 +375,11 @@ def bake(m):
     return out
 
 
+def rows_of(saved):
+    """A written file's places as one flat list, whichever of the two forms it has."""
+    return saved["rows"] if "rows" in saved else [v for item in saved["items"] for v in item]
+
+
 def faults(m, name, rows):
     """Rows that stand on something they must keep clear of."""
     keep = keep_out(m)
@@ -387,7 +395,7 @@ def main():
         for name, path in OUT.items():
             with open(path, encoding="utf-8") as f:
                 saved = json.load(f)
-            bad += faults(m, name, saved.get("rows") or [v for item in saved["items"] for v in item])
+            bad += faults(m, name, rows_of(saved))
         print("\n".join(bad[:20]))
         print("bake_street_seats: %s" % ("%d rows in the way" % len(bad) if bad else "OK"))
         sys.exit(1 if bad else 0)
