@@ -52,6 +52,9 @@ const WASH_R := 24.0
 const WASH_HEIGHT := 26.0
 const RISE_SECS := 0.65
 const PADDLE_IN := 0.35
+## The roof's target comes this long after she leaves the towel: a fresh target makes the camera look there
+## (main.gd `_new_target`), which took it off the lift.
+const AIM_AFTER := 3.5
 
 const PAY: Array[int] = [320, 270, 220]
 const QUICK := 140.0
@@ -109,6 +112,7 @@ var _clock := 0.0
 var _slow := 0.0
 var _hook_t := 0.0
 var _rise_t := 0.0
+var _aim_t := 0.0
 var _paddle := 0.0
 var _drop_t := 0.0
 var _show_t := 0.0
@@ -519,11 +523,16 @@ func _start_carry() -> void:
 	_swing_t = HOOKED_HINT
 	_beacon.pattern = Beacon.Pattern.SOLID
 	_beacon.recolour(COLOUR)
-	set_target(ROOF, false, roof_at, DROP_R)
+	clear_target()
+	_aim_t = AIM_AFTER
 	flight_status(_w("carrying"), "0:00", _metres(_flat(heli.global_position, roof_at)), _w("hint_roof"))
 
 
 func _carry(dt: float) -> void:
+	if _aim_t > 0.0:
+		_aim_t -= dt
+		if _aim_t <= 0.0:
+			set_target(ROOF, false, roof_at, DROP_R)
 	var d := _flat(heli.global_position, roof_at)
 	if sling.stands_on(roof_at, DROP_R):
 		_drop_t += dt

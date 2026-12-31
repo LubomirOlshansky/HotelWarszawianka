@@ -297,9 +297,13 @@ func _hook() -> void:
 			and is_equal_approx(_cow.sling.tall, Cow.TALL) and _cow._slack_span == null
 			and is_equal_approx(_cow.sling.length, Sling.anchor_of(_heli).distance_to(_cow.sling.p)),
 			"the standing pose did not hand off a taut line while still on the towel")
+	_ok(not _cow._beacon.visible, "the roof's target came with the lift: the camera looks away from her")
 	_ok(_fly(CowLift.BEACH, 3.0, 0.0, 0.0, func() -> bool:
 		return not _cow.sling.resting and _cow._cow_at.y > Cow.TOWEL_TOP and _cow._paddle > 0.1 and _cow.sling.angle > 0.005),
 			"she never lifted clear, paddled her legs and started to swing")
+	_fly(CowLift.BEACH, CowLift.AIM_AFTER + 0.5)
+	_ok(_cow._beacon.visible and Vector2(_cow._target.x, _cow._target.z).distance_to(CowLift.ROOF) < 1.0,
+			"the roof never becomes the target")
 
 
 func _whole_run() -> void:
