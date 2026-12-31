@@ -29,6 +29,7 @@ const StationLines := preload("res://scripts/station_lines.gd")
 const SmallBuildings := preload("res://scripts/small_buildings.gd")
 const MapEdge := preload("res://scripts/map_edge.gd")
 const EdgeRoadworks := preload("res://scripts/edge_roadworks.gd")
+const WorksSite := preload("res://scripts/works_site.gd")
 const RatuszHub := preload("res://scripts/ratusz_hub.gd")
 ## The city objects plan, step 1: the solid classes every collider face is filed under (`_solid`).
 const Solidity := preload("res://scripts/solidity.gd")
@@ -1968,6 +1969,13 @@ func _set_floodlit(material: Material) -> void:
 			reach = maxf(reach, q.distance_to(centre))
 		(material as ShaderMaterial).set_shader_parameter("floodlit", Vector4(centre.x, centre.y, reach + 12.0, 0.0))
 		return
+
+## Install permanent lane endings before traffic, route planning or player placement begins.
+func install_lane_closures(graph: RefCounted) -> void:
+	var e := WorksSite.find_edge(graph)
+	if e >= 0:
+		graph.close_lane(e, graph.e_lanes[e] - 1, WorksSite.START, WorksSite.END)
+
 
 # --- heights ------------------------------------------------------------------
 
@@ -15161,6 +15169,9 @@ func _tree_set_at(x: float, z: float) -> Array:
 ## A landmark keeps this spot clear of parked cars (landmarks.gd parked_free: the Christmas market
 ## on Plac Defilad's car park).
 func _parked_blocked(x: float, z: float) -> bool:
+	# The check also guards the parked rows because prebuilt sectors already contain them.
+	if WorksSite.keeps_clear(Vector2(x, z)):
+		return true
 	if _marks == null:
 		return false
 	for c: Array in _marks.parked_free:

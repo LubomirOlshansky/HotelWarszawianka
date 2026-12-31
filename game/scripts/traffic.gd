@@ -3339,8 +3339,6 @@ func add_police(e: int, lane: int, s: float, shape := 0, reserved_scene := false
 ## never driven and keeps its body near the player (it is solid). It leaves every lane, or with
 ## `block_lane` (a lane of e) stands in that one at s, so the traffic there stops behind it.
 func park(d: Driver, e: int, s: float, at: Vector3, yaw: float, block_lane := -1) -> void:
-	if graph.works_at(Vector2(at.x, at.z), d.length * 0.5):
-		return
 	_lane_moves.detach(d)
 	if d.obstruction_reason != Manners.Obstruction.NONE:
 		Manners.clear_obstruction(d)

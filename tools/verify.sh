@@ -128,6 +128,7 @@
 # rides, EV tow, crash scenes) 80 m inside the outline; centrum.json only (CI too).
 # `laneworks` runs game/tools/check_lane_works.gd: works that take one lane of a street, and cars and a bus
 # merging past them on four real streets.
+# The Femina works keep open lanes, live tracks and mission sites clear, and run busy traffic.
 # The edge roadworks (2026-11-02): `roadworks` runs game/tools/check_edge_roadworks.gd: every road
 # leaving the map closed by roadworks, the traffic shut there, rays through the barriers, the budget;
 # centrum.json only (CI too). `roadworks-prebuilt` runs game/tools/check_edge_prebuilt.gd: the prebuilt
@@ -2230,6 +2231,7 @@ for s in $want; do
 		# The edge roadworks (2026-11-02): every road leaving the map closed, traffic stopped there, solid.
 		roadworks) check roadworks '^check_edge_roadworks:' --script res://tools/check_edge_roadworks.gd ;;
 		laneworks) check laneworks '^check_lane_works:' --script res://tools/check_lane_works.gd -- --nosave ;;
+		workssite) check workssite '^check_works_site:' --quit-after 60000 --script res://tools/check_works_site.gd -- --nosave ;;
 		roadworks-prebuilt) skip_prebuilt roadworks-prebuilt || check roadworks-prebuilt '^check_edge_prebuilt:' --fixed-fps 60 --script res://tools/check_edge_prebuilt.gd ;;
 		# Loop MW-6: the egg cards and their triggers; KASETA's then cards and ghosts.
 		eggs) check eggs '^check_eggs:' --script res://tools/check_eggs.gd ;;
