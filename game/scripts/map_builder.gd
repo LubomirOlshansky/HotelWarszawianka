@@ -5881,9 +5881,7 @@ func _build_catenary(st) -> void:
 			continue  # the sector holding the piece's middle draws it
 		var y0 := float(w[2]) + CATENARY_H
 		var y1 := float(w[3]) + CATENARY_H
-		var wn: Vector2 = w[4] * 0.05
-		_quad(st, Vector3(p0.x - wn.x, y0, p0.y - wn.y), Vector3(p1.x - wn.x, y1, p1.y - wn.y),
-				Vector3(p1.x + wn.x, y1, p1.y + wn.y), Vector3(p0.x + wn.x, y0, p0.y + wn.y), Vector3.UP, WIRE_COL)
+		_wire(st, Vector3(p0.x, y0, p0.y), Vector3(p1.x, y1, p1.y), w[4] * 0.05)
 	for row: Array in plan["gantries"]:
 		_gantry(st, row)
 	for m: Array in plan["masts"]:
@@ -6461,6 +6459,22 @@ func _mast(st, p: Vector2, out: Vector2, d: Vector2, y: float) -> void:
 	_box_oriented(st, Vector3(p.x, y + CATENARY_H + 0.2, p.y), arm, Vector3(0.06, 0.4, 0.06), WIRE_COL)
 
 
+## A piece of contact wire from a to b, a flat strip `side` to each side: 10 to 12 cm wide, so that it shows
+## from above. Seen from a car that is a beam over the road, so each corner carries its own way to the middle as
+## UV = WIRE_UV + offset * WIRE_UV_SCALE (no other face has a UV.y near that), and the building shaders draw the
+## strip thinner the nearer it is to a street lens (`thin_wire`).
+const WIRE_UV := Vector2(-20.0, -9000.0)
+const WIRE_UV_SCALE := 100.0
+
+
+func _wire(st, a: Vector3, b: Vector3, side: Vector2) -> void:
+	var off := Vector3(side.x, 0.0, side.y)
+	var left := WIRE_UV - side * WIRE_UV_SCALE
+	var right := WIRE_UV + side * WIRE_UV_SCALE
+	_tri(st, a - off, b - off, b + off, Vector3.UP, WIRE_COL, left, left, right)
+	_tri(st, a - off, b + off, a + off, Vector3.UP, WIRE_COL, left, right, right)
+
+
 ## Tram stops and tracks (F, 2026-11-07): Warsaw's tram overhead line (sieć trakcyjna), which the
 ## tracks never had. The contact wire TRAM_WIRE_H m over every tram track; where a track crosses a
 ## TRAM_POLE_STEP grid line (so poles stand in step on both tracks of a pair, in every sector
@@ -6523,9 +6537,7 @@ func _build_tram_catenary(st) -> void:
 					continue
 				var y0 := deck_height(dk, p0.x, p0.y) + TRAM_WIRE_H
 				var y1 := deck_height(dk, p1.x, p1.y) + TRAM_WIRE_H
-				var w := n * 0.06
-				_quad(st, Vector3(p0.x - w.x, y0, p0.y - w.y), Vector3(p1.x - w.x, y1, p1.y - w.y),
-						Vector3(p1.x + w.x, y1, p1.y + w.y), Vector3(p0.x + w.x, y0, p0.y + w.y), Vector3.UP, WIRE_COL)
+				_wire(st, Vector3(p0.x, y0, p0.y), Vector3(p1.x, y1, p1.y), n * 0.06)
 			var axis := 0 if absf(d.x) >= absf(d.y) else 1
 			var u0 := a[axis]
 			var u1 := b[axis]

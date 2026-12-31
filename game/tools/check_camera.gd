@@ -14,6 +14,7 @@ const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Main := preload("res://scripts/main.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
+const BlockCity := preload("res://scripts/block_city.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Hud := preload("res://scripts/hud.gd")
 const EyeView := preload("res://scripts/eye_view.gd")
@@ -1482,6 +1483,7 @@ func _street_views() -> void:
 	_cabin_weather(eyes, cam, sun, car)
 	_clean_hole()
 	_clear_row()
+	_thin_wires()
 	await _no_stop(cam, sun, car)
 	world.free()
 
@@ -1647,6 +1649,43 @@ func _clear_row() -> void:
 		var drawn := code.substr(code.find("void fragment()"))
 		_expect(drawn.count("lens_fade") == 1 and drawn.contains("lens_fade < 0.5 &&"), "%s draws no dots behind the car" % file)
 		_expect(code.count("PROJECTION_MATRIX[3][3] < 0.5") == 1, "%s keeps the shadow of a tree that is cleared" % file)
+
+
+## A tram wire near the lens behind the car stays a line (F's picture by Kino Femina, 2026-12-31: a black beam from
+## the car to the horizon). The builder's strip tells each corner its way to the middle, the Blocks level keeps
+## that, and every shader the houses are drawn with uses it.
+func _thin_wires() -> void:
+	var map := MapBuilder.new()
+	for turn: float in [0.0, 0.7, 1.6, 2.5, 4.0]:
+		var along := Vector2.from_angle(turn)
+		var a := Vector3(40.0, 5.6, -30.0)
+		var b := a + Vector3(along.x, 0.0, along.y) * 10.0
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		map._wire(tool, a, b, along.orthogonal() * 0.06)
+		var drawn := tool.commit_to_arrays()
+		_expect(_off_middle(drawn, a, b) < 0.002, "a wire's corners know its middle (turned %.1f)" % turn)
+		drawn[Mesh.ARRAY_INDEX] = PackedInt32Array(range((drawn[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()))
+		var blocks := BlockCity.faces(drawn)
+		_expect(not blocks.is_empty(), "the Blocks level keeps a wire (turned %.1f)" % turn)
+		if not blocks.is_empty():
+			var off := _off_middle(BlockCity.mesh_of(blocks).surface_get_arrays(0), a, b)
+			_expect(off < 0.03, "and its corners still know the middle (turned %.1f: %.3f m off)" % [turn, off])
+	map.free()
+	for file: String in ["res://shaders/building.gdshader", "res://shaders/old_adreno/building.gdshader", "res://shaders/blocks/building.gdshader"]:
+		_expect(FileAccess.get_file_as_string(file).count("VERTEX = thin_wire(VERTEX, UV,") == 1, "%s thins the wires near a street lens" % file)
+
+
+## How far the corners of a drawn wire end from the line a-b when the shader takes them all the way in.
+func _off_middle(drawn: Array, a: Vector3, b: Vector3) -> float:
+	var points: PackedVector3Array = drawn[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = drawn[Mesh.ARRAY_TEX_UV]
+	var line := Vector2(b.x - a.x, b.z - a.z).normalized()
+	var worst := 0.0
+	for i in points.size():
+		var at := Vector2(points[i].x, points[i].z) - (uv[i] - MapBuilder.WIRE_UV) / MapBuilder.WIRE_UV_SCALE
+		worst = maxf(worst, absf((at - Vector2(a.x, a.z)).cross(line)))
+	return worst
 
 
 ## The middle of the see-through hole is clean (F, 2026-12-27): no shader the ghost cuts keeps a share of its pixels

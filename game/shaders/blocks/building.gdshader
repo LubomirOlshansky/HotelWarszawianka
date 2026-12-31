@@ -26,7 +26,17 @@ varying vec3 world_n;
 varying flat float kind;
 varying flat float foot;
 
+// A contact wire (map_builder.gd `_wire`) is a strip wide enough to show from above; its UV carries each corner's
+// way to the middle. Under a perspective lens it keeps the width on screen that it has THIN_FROM metres away.
+const float THIN_FROM = 25.0;
+vec3 thin_wire(vec3 at, vec2 uv, float away, float lens) {
+	vec2 off = (uv + vec2(20.0, 9000.0)) * 0.01 * float(uv.y < -8000.0);
+	at.xz -= off * (1.0 - min(away / THIN_FROM, 1.0)) * lens;
+	return at;
+}
+
 void vertex() {
+	VERTEX = thin_wire(VERTEX, UV, distance((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD), 1.0 - PROJECTION_MATRIX[3].w);
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_n = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	grid_pos = vec3(to_grid(world_pos.xz), world_pos.y).xzy;

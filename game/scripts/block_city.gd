@@ -37,6 +37,10 @@ const TAG := -4000.0
 const QUAD := 8            ## numbers a face (`faces`)
 const KEPT := 10          ## numbers a kept triangle
 const FINE := 32.0        ## a kept corner's steps in a metre
+const WIRE_UV := Vector2(-20.0, -9000.0)  ## a contact wire's corner carries its way from the middle round this (map_builder.gd WIRE_UV)
+const WIRE_UNDER := -8000.0  ## no other face has a UV.y under it
+const WIRE_HALF := 5.5    ## half a wire's width there, centimetres
+const WIRE_AT := 18       ## the bits of a kept triangle's colour that say so (`_pack_wire`)
 const FACES: Array[Vector3] = [Vector3.UP, Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]
 ## Whether a face's corners run counter-clockwise seen from outside, (size a) x (size b) along its normal.
 const TURNED: Array[bool] = [false, true, false, false, true]
@@ -389,7 +393,7 @@ static func faces(arrays: Array) -> Dictionary:
 			var p := pos[idx[t * 3 + e]] * FINE
 			kept.append_array([roundi(p.x), roundi(p.y), roundi(p.z)])
 		var c := col[idx[t * 3]]
-		kept.append(_pack(Vector3(c.r, c.g, c.b)))
+		kept.append(_pack(Vector3(c.r, c.g, c.b)) | _pack_wire(uv[idx[t * 3]], uv[idx[t * 3 + 1]], uv[idx[t * 3 + 2]]))
 	if quads.is_empty() and kept.is_empty():
 		return {}
 	return {"quads": _columns(quads, QUAD), "kept": _columns(kept, KEPT)}
@@ -483,7 +487,7 @@ static func mesh_of(f: Dictionary) -> ArrayMesh:
 		for k in 3:
 			o_nrm[at + k] = normal
 			o_col[at + k] = colour
-			o_uv[at + k] = kept_tag
+			o_uv[at + k] = kept_tag if (kept[m * 9 + i] >> WIRE_AT) == 0 else _wire_uv(kept[m * 9 + i], k)
 			o_idx[ix + k] = at + k
 		at += 3
 		ix += 3
@@ -533,6 +537,25 @@ static func _pack(c: Vector3) -> int:
 
 static func _unpack(p: int) -> Color:
 	return Color(((p >> 12) & 63) / 63.0, ((p >> 6) & 63) / 63.0, (p & 63) / 63.0)
+
+
+## A contact wire's corners (map_builder.gd `_wire`: UV = the way from the middle) in the bits over the colour:
+## its direction across in 256 steps of a turn, which corners lie that way, and a bit that says wire. 0 for the rest.
+static func _pack_wire(a: Vector2, b: Vector2, c: Vector2) -> int:
+	if a.y > WIRE_UNDER:
+		return 0
+	var across := a - WIRE_UV
+	var out := 1 | (roundi(fposmod(across.angle(), TAU) / TAU * 256.0) % 256) << 4
+	for k in 2:
+		if (([b, c][k] as Vector2) - WIRE_UV).dot(across) > 0.0:
+			out |= 2 << k
+	return out << WIRE_AT
+
+
+static func _wire_uv(packed: int, corner: int) -> Vector2:
+	var bits := packed >> WIRE_AT
+	var way := 1.0 if corner == 0 or bits & (1 << corner) else -1.0
+	return WIRE_UV + Vector2.from_angle((bits >> 4) / 256.0 * TAU) * WIRE_HALF * way
 
 
 ## A block's plain colour: a near-grey is grey (a big face of it reads as mint or lilac), anything else a step
