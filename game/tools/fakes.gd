@@ -1102,7 +1102,7 @@ class BuilderMap extends Node3D:
 	func ground_height(_x: float, _z: float) -> float:
 		return 0.0
 
-	func platform_top(_x: float, _z: float) -> float:
+	func platform_top(_x: float, _z: float, _raised_only := false, _group := -1) -> float:
 		return NAN
 
 	func tunnel_floor_under(_x: float, _z: float) -> float:

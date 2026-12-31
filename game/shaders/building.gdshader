@@ -116,7 +116,26 @@ const vec3 NEON[3] = vec3[3](vec3(1.0, 0.08, 0.5), vec3(0.05, 0.85, 1.0), vec3(0
 const vec3 INNER_DAY = vec3(0.3, 0.31, 0.34);
 const vec3 INNER_NIGHT = vec3(0.15, 0.15, 0.24);
 
+// A contact wire (map_builder.gd `_wire`) is a strip wide enough to show from above; its UV carries each corner's
+// way to the middle. A street lens gets it tilted, so that it has a thickness from the side too, and never thinner than
+// THIN_PIXELS (a thinner line is drawn as a row of dashes). It narrows from THIN_NEAR.y metres and is gone at THIN_NEAR.x
+// (never a beam over the car, nor a cable cut off in the air where the lens begins to see), and at THIN_FAR.y.
+// `pixel`: metres a pixel covers there. `gone`: no shadow, which was a chain of stains on the road.
+const vec2 THIN_NEAR = vec2(12.0, 18.0);
+const vec2 THIN_FAR = vec2(70.0, 100.0);
+const float THIN_PIXELS = 1.3;
+vec3 thin_wire(vec3 at, vec2 uv, float away, float pixel, float lens, float gone) {
+	vec2 off = (uv + vec2(20.0, 9000.0)) * 0.01 * float(uv.y < -8000.0);
+	float wide = clamp((away - THIN_NEAR.x) / (THIN_NEAR.y - THIN_NEAR.x), 0.0, 1.0) * clamp((THIN_FAR.y - away) / (THIN_FAR.y - THIN_FAR.x), 0.0, 1.0);
+	wide *= max(1.0, THIN_PIXELS * pixel / max(length(off), 0.001));
+	at.xz -= off * max((1.0 - wide) * lens, gone);
+	at.y += 0.5 * sign(off.x + 0.37 * off.y) * length(off) * wide * lens * (1.0 - gone);
+	return at;
+}
+
 void vertex() {
+	float away = distance((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD);
+	VERTEX = thin_wire(VERTEX, UV, away, 2.0 * away / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1].y)), 1.0 - PROJECTION_MATRIX[3].w, float(IN_SHADOW_PASS));
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_n = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	style = UV2;
@@ -377,6 +396,13 @@ vec3 old_town_facade(vec3 col, float u, float h, float seed, float top, out vec3
 // Metres of wall per pixel where the near form of a window (hole, casement, clutter) turns into the plain pane.
 const vec2 NEAR_PX = vec2(0.13, 0.2);
 
+// 0..1 for a door's or a shop's axis, from small numbers only: house_entrances.gd works out the same one, and hash12's
+// last bits differ between a phone and the bake by up to 0.01, which put a canopy one axis beside its door.
+float axis_pick(float axis, float k) {
+	float x = fract(axis * 0.7548777 + k);
+	return fract(x * (x + 3.0) * 5.0);
+}
+
 vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, float px, float sf, vec2 slant, out vec3 glow) {
 	vec4 pa = HOUSE_A[t];
 	vec4 pb = HOUSE_B[t];
@@ -435,7 +461,9 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	float home = step(pc.y, 0.5) * step(0.001, pc.x + white + postwar);
 	float run_n = mix(4.0, 6.0, postwar);
 	float run_i = floor(bay / run_n);
-	float door_axis = step(abs(bay - run_i * run_n - floor(hash12(vec2(run_i, s * 53.0)) * run_n)), 0.5);
+	// Doors and shops are picked with a rounded seed: house_entrances.gd puts their steps and awnings on the same axes.
+	float axis_s = (floor(s * 512.0) + 0.5) / 512.0;
+	float door_axis = step(abs(bay - run_i * run_n - floor(axis_pick(run_i, axis_s * 53.0) * run_n)), 0.5);
 	// The hole: a deep one in a brick tenement, a shallow one in a panel or an office wall.
 	float deep = mix(mix(0.26, 0.14, step(0.5, pd.w)), 0.08, max(office, pc.y));
 	// Farther off, where a jamb is under a pixel wide, a window is its plain pane: the hole closes and the bars go.
@@ -517,7 +545,6 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	// The ground floor: shop windows under a fascia on some axes, a stairwell's door or a window on the rest.
 	// No carriage gates here: the shader can't tell where a wall ends, and half an arch at a corner shows.
 	vec2 unit = vec2(room_x, s * 77.0);
-	vec2 axis = vec2(bay, s * 77.0);
 	vec3 window_col = mix(col * 0.45, srgb_to_linear(vec3(0.2, 0.24, 0.28)), 0.75);
 	vec3 ground = mix(col, col * 0.84, pd.x * step(fract(h / 0.42), 0.12));                    // rustication
 	ground = mix(ground, ground * 0.8, step(h, 0.45));                                        // the plinth
@@ -544,7 +571,7 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 #else
 		ground = mix(ground, col * 0.42, step(ax, 0.45) * step(h, 2.2));
 #endif
-	} else if (hash12(axis + 3.7) <= pc.x) {
+	} else if (axis_pick(bay, axis_s * 77.0) <= pc.x) {
 		// On a lit high street (sf, the shop fronts' spill in the lamp-light map) every shop is lit; what is a shop
 		// never changes with the hour.
 		vec3 shop_glow = mix(vec3(0.9, 0.92, 1.0), WARM_PALE, max(step(hash12(unit + 5.1), 0.65), step(0.5, sf) * step(hash12(unit + 2.3), 0.8))) * 1.35 * (1.0 + SHOP_FRONT_GAIN * sf);

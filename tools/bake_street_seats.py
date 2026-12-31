@@ -7,7 +7,7 @@ short rows of bollards between the driveways.
     --check   only tests the three files against the map (exit 1 when a row stands somewhere it must not)
 
 Reads game/map/centrum.json and game/data/street_details.json; writes game/data/street_cars.json, street_benches.json
-and street_bollards.json: {"rows": [x, z, yaw, ...]} (a sitter faces local -Z, as in the map's own
+and street_bollards.json: {"rows": [x, z, yaw, ...]}, the bollards as {"items": [[x, z, yaw], ...]} (a sitter faces local -Z, as in the map's own
 `benches`). The map's benches are OpenStreetMap's and stand mostly in parks; these fill streets, 2026-12-31.
 The cars stand wholly on the pavement, so no lane gets narrower: real side streets are lined with them, the map had
 them on a seventh of their length. They keep 5 m off every other street and leave CAR_WALK to walk past.
@@ -49,6 +49,8 @@ CAR_FULL = 0.78            # share of the free places taken
 CAR_BAY = 2.0              # m more kept from bays that stand across the street, for the way out
 CAR_ZEBRA = 4.0            # m kept from the edge of a zebra
 CAR_CORNER = 5.0           # m kept from the edge of every other street
+LANE_CAR = 1.2             # m kept from the middle of a lane: half a car (1.0) and a hand's width
+LANE_BUS = 1.4             # the same where buses drive (half a bus is 1.3)
 CLEAR = {"trees3d": (6, 1.5), "lamps": (2, 1.5), "signals": (3, 1.5), "benches": (3, 2.5), "bins": (3, 1.2),
          "bikes": (3, 2.5), "columns": (3, 2.0), "shelters": (3, 6.0), "parked": (4, 2.4), "tram_halts": (2, 10.0)}
 
@@ -166,6 +168,17 @@ def keep_out(m):
     return g
 
 
+def along(line, s, off):
+    """The point s metres along a polyline, `off` metres to its right."""
+    for i, (a, b) in enumerate(zip(line, line[1:])):
+        n = math.dist(a, b)
+        if (s <= n or i == len(line) - 2) and n > 0.01:
+            dx, dz = (b[0] - a[0]) / n, (b[1] - a[1]) / n
+            return a[0] + dx * s - dz * off, a[1] + dz * s + dx * off
+        s -= n
+    return line[-1]
+
+
 def car_keep_out(m):
     """What a parked car keeps clear of besides: the other streets' corners and the line people walk on."""
     g = Grid()
@@ -182,6 +195,19 @@ def car_keep_out(m):
     for i in range(0, len(v) - 3, 4):
         fx, fz = math.sin(v[i + 2]), math.cos(v[i + 2])
         g.add((v[i] - fx * 1.6, v[i + 1] - fz * 1.6), (v[i] + fx * 1.6, v[i + 1] + fz * 1.6), 1.5, "parked %.3f" % v[i + 2])
+    # The lanes as wide as what drives in them (check_drive.gd's car and bus boxes): a 3 m street with both ways
+    # has its lanes right at the kerb, and a car box there touched the parked ones (99 places, 2026-12-31).
+    for e in m["graph"]["edges"]:
+        line = list(zip(e["p"][0::2], e["p"][1::2]))
+        long = e["k"] in MAIN   # buses: the body as a straight 12 m over axles 6 m apart cuts the bends
+        for k in range(e["n"]):
+            off = e["o"] + e["lw"] * k
+            q = [at for s in range(0, int(e["s1"]) + 4, 2) for at in [along(line, min(s, e["s1"]), off)]]
+            for a, b in zip(q, q[3 if long else 1:]):
+                n = math.dist(a, b)
+                if n > 0.01:
+                    x, z = ((b[0] - a[0]) / n * 3.0, (b[1] - a[1]) / n * 3.0) if long else (0.0, 0.0)
+                    g.add((a[0] - x, a[1] - z), (b[0] + x, b[1] + z), LANE_BUS if long else LANE_CAR, "lane")
     return g
 
 
@@ -206,7 +232,7 @@ def car_fits(keep, also, x, z, yaw, street, more=0.3):
     for a in (-2.2, 2.2):
         for b in (-0.9, 0.9):
             px, pz = x + fx * a + fz * b, z + fz * a - fx * b
-            if also.near(px, pz, "walk", -0.3) or also.near(px, pz, "zebra") or also.near(px, pz, "parked"):
+            if also.near(px, pz, "lane") or also.near(px, pz, "walk", -0.3) or also.near(px, pz, "zebra") or also.near(px, pz, "parked"):
                 return False
             row = also.near(px, pz, "parked", CAR_BAY)
             if row and abs(math.sin(float(row[7:]) - yaw)) > 0.4:
@@ -360,14 +386,20 @@ def main():
         bad = []
         for name, path in OUT.items():
             with open(path, encoding="utf-8") as f:
-                bad += faults(m, name, json.load(f)["rows"])
+                saved = json.load(f)
+            bad += faults(m, name, saved.get("rows") or [v for item in saved["items"] for v in item])
         print("\n".join(bad[:20]))
         print("bake_street_seats: %s" % ("%d rows in the way" % len(bad) if bad else "OK"))
         sys.exit(1 if bad else 0)
     out = bake(m)
     for name, rows in out.items():
         with open(OUT[name], "w", encoding="utf-8") as f:
-            json.dump({"_about": "tools/bake_street_seats.py: x, z, yaw", "rows": rows}, f, separators=(",", ":"))
+            about = {"_about": "tools/bake_street_seats.py: x, z, yaw"}
+            if name == "bollards":  # the posts' own form: one list for each
+                about["items"] = [rows[i:i + 3] for i in range(0, len(rows), 3)]
+            else:
+                about["rows"] = rows
+            json.dump(about, f, separators=(",", ":"))
             f.write("\n")
         print("%s: %d" % (name, len(rows) // 3))
 

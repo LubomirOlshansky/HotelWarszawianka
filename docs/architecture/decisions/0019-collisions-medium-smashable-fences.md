@@ -17,10 +17,13 @@ flag with the old answer as default. F tried them on the phone for build 12.
 - The car knows classes, not objects (decisions.md); a new answer comes behind a flag first.
 
 ## Consequences
-- Race marks are measured with Medium; a change to the default re-records them in its own PR.
+- Race marks are measured with the old Medium (`mid`); a change to the default re-records them in its own PR.
 
 ## Revisit when
 Playtests show players stuck on a class the preset still treats as hard.
 
 ## History
-- 2026-11-16: default for build 12. 2026-12-06: written (backfilled).
+- 2026-11-16: default for build 12. 2026-12-06: written (backfilled). 2026-12-31: Medium for players is
+  `mid2` (its own wall table, narrow things by how squarely they are met, a relative answer to other cars), under
+  the same saved index; the Medium before it stays in DEV for a run ("Old medium", `--collide=mid`). The real-car
+  race guard runs with `mid2` and holds it to Medium's finish times.

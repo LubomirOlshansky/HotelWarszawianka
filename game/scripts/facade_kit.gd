@@ -3269,7 +3269,7 @@ func kit_shade(u0: float, u1: float, y: float, h: float, wall: Color, proud := 0
 ## A balcony run from u0 to u1 on the storey whose floor is at y (absolute), `depth` out of the
 ## face: one slab 0.18 thick with its soffit, the shade it throws on the wall under it, and one
 ## balustrade 1.05 high on the front and both ends: `GLASS` pale panels under a thin top rail,
-## `SOLID` a plaster or panel parapet with a coping line, `SCREEN` a veil of dark bars, or `PICKET`
+## `SOLID` a plaster or panel parapet with a coping line (bars when it is dark), `SCREEN` a row of dark bars, or `PICKET`
 ## open metalwork with individual uprights, or `STONE_BALUSTERS` with shaped stone supports.
 ## `rail` is the balustrade's colour, `slab` the slab's
 ## edge. 20 triangles, plus up to six and two per upright for `PICKET`. `PICKETS` is open bars
@@ -3286,6 +3286,11 @@ func kit_balcony_run(u0: float, u1: float, y: float, kind: Rail, rail: Color, sl
 		_kit_open_rail(u0, u1, y, vf, rail, kind == Rail.RAKED_WIRE)
 		return
 	var top := y + 1.05
+	# A dark balustrade is bars, never a plate: closed, it read as a black box on the wall by day and by night
+	# (F, 2026-12-31).
+	if kind == Rail.SCREEN or (kind == Rail.SOLID and rail.get_luminance() < RAIL_DARK):
+		_kit_veil(u0, u1, y, top, v0, vf, rail)
+		return
 	if kind == Rail.PICKETS:
 		var n := maxi(2, roundi((u1 - u0) / 0.25))
 		for k in n + 1:
@@ -3303,8 +3308,6 @@ func kit_balcony_run(u0: float, u1: float, y: float, kind: Rail, rail: Color, sl
 	var body := rail
 	if kind == Rail.GLASS:
 		body = rail.lerp(Color.WHITE, 0.25)
-	elif kind == Rail.SCREEN:
-		body = rail.lerp(slab, 0.35)
 	var keep := _mode
 	_mode = M_STONE
 	var a := _w(u0, vf)
@@ -3330,6 +3333,32 @@ func kit_balcony_run(u0: float, u1: float, y: float, kind: Rail, rail: Color, sl
 	# the top rail or coping: one bright or dark line that draws the balcony's edge
 	var line := PAL_ALUMINIUM if kind == Rail.GLASS else (rail.lightened(0.18) if kind == Rail.SOLID else rail.darkened(0.3))
 	_kquad(u0, u1, top - 0.07, top, vf + 0.03, line)
+
+
+## Below this luminance a `Rail.SOLID` balustrade is drawn as bars too.
+const RAIL_DARK := 0.36
+## m between the bars of a `SCREEN`, and half a bar's width: few and broad enough to stay bars from the street.
+const VEIL_STEP := 0.3
+const VEIL_HALF := 0.032
+
+
+## A `SCREEN`'s three sides: a handrail, a foot rail and upright bars with the wall and glass between them.
+func _kit_veil(u0: float, u1: float, y: float, top: float, v0: float, vf: float, rail: Color) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var corners := [_w(u0, v0), _w(u0, vf), _w(u1, vf), _w(u1, v0)]
+	var outs := [-_a, _b, _a]
+	for i in 3:
+		var a: Vector2 = corners[i]
+		var b: Vector2 = corners[i + 1]
+		_wall(a, b, top - 0.08, top, outs[i], rail)
+		_wall(a, b, y + 0.06, y + 0.12, outs[i], rail)
+		var count := maxi(1, roundi(a.distance_to(b) / VEIL_STEP))
+		var half := (b - a).normalized() * VEIL_HALF
+		for k in count:
+			var at := a.lerp(b, (k + 0.5) / count)
+			_wall(at - half, at + half, y + 0.12, top - 0.08, outs[i], rail)
+	_mode = keep
 
 
 ## Thin pickets and two rails keep the wall and glass visible behind an iron balcony.
@@ -3487,7 +3516,15 @@ func kit_loggia(u: float, y: float, h: float, hw: float, kind: Rail, rail: Color
 	var sill := float(sill_for_bay.call(span, y + 0.05, head)) if sill_for_bay.is_valid() else y + 0.05
 	_kquad(u - hw * 0.62, u + hw * 0.62, sill, head, f + 0.055, glass, pane)
 	_kquad(u - 0.03, u + 0.03, sill, head, f + 0.08, wall.darkened(0.55))
-	var body := rail.lerp(Color.WHITE, 0.25) if kind == Rail.GLASS else (rail.lerp(wall, 0.35) if kind == Rail.SCREEN else rail)
+	if kind == Rail.SCREEN or (kind == Rail.SOLID and rail.get_luminance() < RAIL_DARK):
+		# bars, never a dark plate (see kit_balcony_run)
+		var count := maxi(1, roundi(hw * 2.0 / VEIL_STEP))
+		for k in count:
+			var at := u - hw + hw * 2.0 * (k + 0.5) / count
+			_kquad(at - VEIL_HALF, at + VEIL_HALF, y, y + 0.94, f + 0.105, rail)
+		_kquad(u - hw, u + hw, y + 0.92, y + 1.0, f + 0.13, rail)
+		return
+	var body := rail.lerp(Color.WHITE, 0.25) if kind == Rail.GLASS else rail
 	_kquad(u - hw, u + hw, y, y + 1.0, f + 0.105, body)
 	_kquad(u - hw, u + hw, y + 0.94, y + 1.0, f + 0.13, PAL_ALUMINIUM if kind == Rail.GLASS else body.lightened(0.18))
 

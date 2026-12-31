@@ -356,6 +356,13 @@ func _build_plinths() -> void:
 		if foot.size() == 1:
 			_mode = M_STONE
 			_prism(kit_ccw(foot[0]), float(p[1]) - 0.8, float(p[2]) + 0.02, STAND_STONE, STAND_STONE)
+			# Under an arcade or a wall on posts the foot stands free: a car stops at it where it is higher than a kerb.
+			var ring: PackedVector2Array = foot[0]
+			for i in ring.size():
+				var edge := PackedVector2Array([ring[i], ring[(i + 1) % ring.size()]])
+				var ground := maxf(map.terrain_height(edge[0].x, edge[0].y), map.terrain_height(edge[1].x, edge[1].y))
+				if float(p[2]) - ground > 0.35:
+					_collide_span(edge, float(p[1]) - 0.8, float(p[2]) + 1.0, false)
 	_plinths.clear()
 
 

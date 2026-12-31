@@ -913,7 +913,10 @@ void fragment() {
 		// over but never ploughed. Hard-edged patches read as a camouflage pattern on so wide a surface.
 		float s_lot = float(any(bvec2(id == 22, id == 23)));
 		float s_road = float(any(bvec4(id == 6, id == 7, id == 19, id == 21))) + s_lot;
+		// The road's edge that the surface map calls ground (a texel is wider than a kerb) is bank too:
+		// left bare it showed as a row of grey wedges along the kerb.
 		float s_bank = smoothstep(0.1, 0.5, surf.g) * step(surf.r, 0.0) * step(0.2, surf.b) * step(surf.b, 0.6);
+		s_bank = max(s_bank, step(surf.r, 0.0) * step(surf.a, 0.0) * (1.0 - step(0.2, surf.b) * step(surf.b, 0.6)));
 		float keep = s_soft * 1.5 + s_walk * 1.05 + s_road * s_bank + float(id == 14) * 0.95 + float(id == 8) * 0.55;
 		float s_patch = value_noise(wp * 0.45 + 1.3);
 		if (simple_snow < 0.5) {

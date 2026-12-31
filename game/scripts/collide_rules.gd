@@ -61,7 +61,7 @@ const PARKED_SEARCH_TOLERANCE := 0.02
 ## it (`_wall_answer`) and `traffic.gd` asks it how hard a hit car is shoved; nothing here knows the
 ## map, an object or a node.
 ##
-## Presets (`--collide=`, main.gd; mid for players, V1 for `--nosave` runs):
+## Presets (`--collide=`, main.gd; mid2 for players, V1 for `--nosave` runs):
 ##   v1    today's answer, written down: the car keeps what slides along the wall (the projection),
 ##         less the scrape; a glancing nose turns along it at Car.WALL_TURN; the first frame pushes
 ##         back WALL_PUSH of the speed lost (at most 1.2 m/s); traffic keeps Car.CAR_KEEP of what
@@ -72,7 +72,9 @@ const PARKED_SEARCH_TOLERANCE := 0.02
 ##         `bounce` of it off the wall, the nose turning toward the new way at `yaw_rate`; head-on
 ##         (over HEADON_DEG and HEADON_SPEED) the nose is kicked `kick_deg` toward the freer side once
 ##         per contact episode. Traffic keeps a share by how it was hit (`car_keep`).
-##   mid2  DEV trial. Uses Medium's wall table and a relative response to other vehicles.
+##   mid2  Medium for players since 31 Dec 2026 (PRESETS): its own wall table (a head-on hit
+##         springs back, it doesn't skid sideways), narrow things by how squarely they are met, the
+##         nose turned over several steps, and a relative response to other vehicles.
 ## Classes (`solidity.gd`) reach `answer` so step 7 can add Smash; today every hard class answers
 ## the same, and anything not hard is not in the car's collider at all.
 
@@ -81,8 +83,9 @@ const SOFT := &"soft"
 const MID := &"mid"
 const FIRM := &"firm"
 const MID2 := &"mid2"
-## Keep the four saved chooser indices stable. The last choice is session-only.
-const PRESETS: Array[StringName] = [V1, SOFT, MID, FIRM, MID2]
+## Keep the four saved chooser indices stable: index 2, "Medium", is Mid2 since 31 Dec 2026. The last choice,
+## the Medium from before it, is DEV's and session-only.
+const PRESETS: Array[StringName] = [V1, SOFT, MID2, FIRM, MID]
 ## car.gd's Handling enum (CRUISE, SPORT, GROUNDED); check_collide_rules.gd holds them equal.
 const CRUISE := 0
 const SPORT := 1
@@ -106,11 +109,36 @@ const KEEP := {
 	SOFT: [1.0, 0.97, 0.88, 0.72, 0.64],
 	MID: [1.0, 0.90, 0.76, 0.58, 0.52],
 	FIRM: [1.0, 0.80, 0.62, 0.46, 0.43],
+	# The speed that went into the wall is gone, not turned sideways: Medium sent a head-on car off
+	# at half its speed along the wall with the nose still facing it (the sideways skid seen from behind).
+	MID2: [1.0, 0.92, 0.74, 0.36, 0.20],
 }
 ## The share of the speed sent back off the wall, at a head-on hit (× sin of the angle), and the
 ## most it may be (m/s): a little push out of the wall so the next frame is not pressed into it.
 const BOUNCE := {SOFT: 0.06, MID: 0.08, FIRM: 0.10}
 const BOUNCE_MOST := 1.5
+## Mid2: past 45 degrees the car springs back by a share that grows to BOUNCE_HARD straight on.
+const BOUNCE_HARD := 0.18
+const BOUNCE_HARD_MOST := 3.0
+## Mid2: a hit turns the nose over several steps, never in one: TURN_EASE of what is left a second, at
+## most TURN_FASTEST rad/s. As far as TURN_WALL off a wall, TURN_NARROW past a post or a trunk.
+const TURN_EASE := 8.0
+const TURN_FASTEST := 3.0
+const TURN_WALL := deg_to_rad(55.0)
+const TURN_NARROW := deg_to_rad(28.0)
+## Mid2, something narrow (a mast, a trunk, a wall's end) met nose on: how much of the car's width
+## it takes says what it costs. Up to CLIP_LIGHT m it is brushed past as before; to CLIP_SOLID the car
+## glances off, keeping CLIP_KEEP at the most; further in it is a head-on hit. Under CLIP_SPEED m/s
+## the car always eases round it, so nobody is held at one.
+const CLIP_LIGHT := 0.3
+const CLIP_SOLID := 0.8
+const CLIP_KEEP := 0.60
+const CLIP_SPEED := 6.0
+const CLIP_TURN := deg_to_rad(10.0)
+const CLIP_SLIDE := deg_to_rad(15.0)
+## Mid2: the body's rock on its springs, rad/s for each m/s of closing speed, and the most.
+const ROCK := 0.10
+const ROCK_MOST := 1.5
 ## The nose turns toward the new way at this rate (rad/s): 3.5 in Cruise, a little quicker in
 ## Sport, slower in Grounded (the body's inertia). The spec's 6 with a 35-50 deg kick swung the nose
 ## 55-75 deg in half a second, which Autopilot's tester read as a snap (Mac, 2026-11-14).
@@ -242,7 +270,11 @@ static func answer(preset: StringName, profile: int, speed: float, angle_deg: fl
 				"yaw_rate": V1_WALL_TURN if into > 0.05 and into < 0.9 else 0.0, "kick_deg": 0.0,
 				"scrape": V1_SCRAPE * clampf(speed * into / V1_SCRAPE_PRESS, V1_SCRAPE_MIN, 1.0)}
 	var keep := keep_along(preset, a, cls)
-	var b := minf(float(BOUNCE[MID if preset == MID2 else preset]) * into, BOUNCE_MOST / maxf(speed, 0.001))
+	var b := 0.0
+	if preset == MID2:
+		b = minf(lerpf(BOUNCE[MID] * into, BOUNCE_HARD, clampf((a - 45.0) / 45.0, 0.0, 1.0)), BOUNCE_HARD_MOST / maxf(speed, 0.001))
+	else:
+		b = minf(float(BOUNCE[preset]) * into, BOUNCE_MOST / maxf(speed, 0.001))
 	# Never more speed out than in.
 	b = minf(b, sqrt(maxf(1.0 - keep * keep, 0.0)))
 	var kick := 0.0
@@ -257,12 +289,29 @@ static func answer(preset: StringName, profile: int, speed: float, angle_deg: fl
 static func keep_along(preset: StringName, angle_deg: float, _cls: StringName = &"") -> float:
 	if not is_v2(preset):
 		return cos(deg_to_rad(clampf(angle_deg, 0.0, 90.0)))
-	var pts: Array = KEEP[MID if preset == MID2 else preset]
+	var pts: Array = KEEP[preset]
 	var a := clampf(angle_deg, 0.0, 90.0)
 	for i in range(1, KEEP_AT.size()):
 		if a <= KEEP_AT[i]:
 			return lerpf(float(pts[i - 1]), float(pts[i]), (a - KEEP_AT[i - 1]) / (KEEP_AT[i] - KEEP_AT[i - 1]))
 	return float(pts[pts.size() - 1])
+
+
+## Mid2: the end of a thin line (a low wall, a rail, a fence, a stop's shelter) is easy to miss from the car
+## and never a dead stop (PT-44): met in the middle it still glances off, as hard as LINE_END.
+const LINES: Array[StringName] = [&"wall", &"stair_wall", &"struct_wall", &"railing", &"guard_deck", &"guard_ground",
+		&"fence", &"hedge", &"platform", &"shelter", &"pocket"]
+const LINE_END := 0.8
+
+
+## Mid2: how much of a hit something narrow is, 0 a brush to 1 head-on, by the metres of the car's width it takes.
+static func clip_share(overlap: float, speed: float) -> float:
+	return clampf((overlap - CLIP_LIGHT) / (CLIP_SOLID - CLIP_LIGHT), 0.0, 1.0) if speed > CLIP_SPEED else 0.0
+
+
+## Mid2: how far the nose turns this step of the `left` radians a hit still owes it.
+static func turn_step(left: float, dt: float) -> float:
+	return signf(left) * minf(absf(left) * (1.0 - exp(-TURN_EASE * dt)), TURN_FASTEST * dt)
 
 
 ## Traffic: the share of the speed going into a car that gives way which is kept. `angle_deg` is

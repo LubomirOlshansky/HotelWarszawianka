@@ -104,7 +104,26 @@ const float SHOP_FRONT_GAIN = 0.7;
 const vec3 INNER_DAY = vec3(0.3, 0.31, 0.34);
 const vec3 INNER_NIGHT = vec3(0.15, 0.15, 0.24);
 
+// A contact wire (map_builder.gd `_wire`) is a strip wide enough to show from above; its UV carries each corner's
+// way to the middle. A street lens gets it tilted, so that it has a thickness from the side too, and never thinner than
+// THIN_PIXELS (a thinner line is drawn as a row of dashes). It narrows from THIN_NEAR.y metres and is gone at THIN_NEAR.x
+// (never a beam over the car, nor a cable cut off in the air where the lens begins to see), and at THIN_FAR.y.
+// `pixel`: metres a pixel covers there. `gone`: no shadow, which was a chain of stains on the road.
+const vec2 THIN_NEAR = vec2(12.0, 18.0);
+const vec2 THIN_FAR = vec2(70.0, 100.0);
+const float THIN_PIXELS = 1.3;
+vec3 thin_wire(vec3 at, vec2 uv, float away, float pixel, float lens, float gone) {
+	vec2 off = (uv + vec2(20.0, 9000.0)) * 0.01 * float(uv.y < -8000.0);
+	float wide = clamp((away - THIN_NEAR.x) / (THIN_NEAR.y - THIN_NEAR.x), 0.0, 1.0) * clamp((THIN_FAR.y - away) / (THIN_FAR.y - THIN_FAR.x), 0.0, 1.0);
+	wide *= max(1.0, THIN_PIXELS * pixel / max(length(off), 0.001));
+	at.xz -= off * max((1.0 - wide) * lens, gone);
+	at.y += 0.5 * sign(off.x + 0.37 * off.y) * length(off) * wide * lens * (1.0 - gone);
+	return at;
+}
+
 void vertex() {
+	float away = distance((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD);
+	VERTEX = thin_wire(VERTEX, UV, away, 2.0 * away / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1].y)), 1.0 - PROJECTION_MATRIX[3].w, float(IN_SHADOW_PASS));
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_n = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	style = UV2;
@@ -267,6 +286,13 @@ vec3 old_town_facade(vec3 col, float u, float h, float seed, float top, out vec3
 // shadow or a flat attic band. Written as masks with one return like old_town_facade (every if,
 // && and ternary counts against the Adreno budget). Far away, where a window is a pixel or two
 // wide, the pattern fades to its average colour (fwidth) so it does not shimmer.
+// 0..1 for a door's or a shop's axis, from small numbers only: house_entrances.gd works out the same one, and hash12's
+// last bits differ between a phone and the bake by up to 0.01, which put a canopy one axis beside its door.
+float axis_pick(float axis, float k) {
+	float x = fract(axis * 0.7548777 + k);
+	return fract(x * (x + 3.0) * 5.0);
+}
+
 vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, float px, float sf, vec2 slant, out vec3 glow) {
 	vec4 pa = HOUSE_A[t];
 	vec4 pb = HOUSE_B[t];
@@ -314,7 +340,9 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	float white = HOUSE_N[t].z;
 	float run_n = mix(4.0, 6.0, postwar);
 	float run_i = floor(bay / run_n);
-	float door_axis = step(abs(bay - run_i * run_n - floor(hash12(vec2(run_i, s * 53.0)) * run_n)), 0.5);
+	// Doors and shops are picked with a rounded seed: house_entrances.gd puts their steps and awnings on the same axes.
+	float axis_s = (floor(s * 512.0) + 0.5) / 512.0;
+	float door_axis = step(abs(bay - run_i * run_n - floor(axis_pick(run_i, axis_s * 53.0) * run_n)), 0.5);
 	float deep = mix(mix(0.26, 0.14, step(0.5, pd.w)), 0.08, max(office, pc.y));
 	float soft = 1.0 / max(px, 0.004);
 	vec3 frame_col = vec3(0.72, 0.71, 0.67);
@@ -376,10 +404,9 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	} else {
 	// The ground floor: shop windows under a fascia on some axes, a door or a window on the rest.
 	vec2 unit = vec2(room_x, s * 77.0);
-	vec2 axis = vec2(bay, s * 77.0);
 	// On a lit high street (sf, the shop fronts' spill in the lamp-light map) every shop is lit.
 	float door_bay = step(pc.y, 0.5) * step(0.001, pc.x + white + postwar) * door_axis;
-	float shop = step(hash12(axis + 3.7), pc.x) * (1.0 - door_bay);
+	float shop = step(axis_pick(bay, axis_s * 77.0), pc.x) * (1.0 - door_bay);
 	float plain_bay = (1.0 - shop) * (1.0 - door_bay);
 	float door_t = mix(2.35, 2.75, step(0.5, pa.w));
 	float gb = max(wb, 0.9);
