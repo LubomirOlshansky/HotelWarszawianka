@@ -225,6 +225,8 @@ const JUMPER := 5
 ## pale coats); a slow car near one gets his `tiny` line, at most once per TINY_GAP s.
 const BIG_SCALE := Vector3(1.32, 1.1, 1.25)
 const TINY_DOG := 0.42
+## The fluffy one's model is a big dog already: at the full scale he stood chest-high to people behind the car.
+const FLUFFY_DOG := 0.75
 const BIG_SHIRTS := ["#1c2230", "#2b2c2f", "#25272d", "#3a3b3f", "#1f2a44"]
 const TINY_COATS := ["#f7f5ef", "#efe6cf", "#e8d3c0", "#f4e4ea"]
 const TINY_NEAR := 12.0
@@ -2647,6 +2649,8 @@ func _dress_dog(m: Mover, room: int, has_pack: bool) -> void:
 	m.shape = LONG if coat == JUMPER else _rng.randi_range(LONG, FLUFFY)
 	m.coat = COATS[coat]
 	m.dog_scale = Vector3.ONE * DOG_SCALE * _rng.randf_range(0.82, 1.18)
+	if m.shape == FLUFFY:
+		m.dog_scale *= FLUFFY_DOG
 	if m.dog_cast == TINY:
 		m.person_scale = BIG_SCALE
 		m.dog_scale = Vector3.ONE * DOG_SCALE * TINY_DOG
@@ -2656,7 +2660,7 @@ func _dress_dog(m: Mover, room: int, has_pack: bool) -> void:
 	elif m.dog_cast == PULL:
 		m.person_scale = Vector3(0.88, 0.95, 0.88)  # a slight grown-up, never a child
 		m.shape = FLUFFY
-		m.dog_scale = Vector3(1.9, 1.65, 2.1)
+		m.dog_scale = Vector3(1.35, 1.2, 1.5)  # a big dog, not a cow: his back at the hip
 		m.v *= 1.45
 		if coat == JUMPER:
 			m.coat = COATS[2]

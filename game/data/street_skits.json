@@ -1095,7 +1095,7 @@
       "depth": 1.9,
       "height": 4.2,
       "hours": [7, 24],
-      "share": 0.24,
+      "share": 0,
       "look": [-1.62, 0, 0.27],
       "things": "skit_set",
       "loop": 4.0,

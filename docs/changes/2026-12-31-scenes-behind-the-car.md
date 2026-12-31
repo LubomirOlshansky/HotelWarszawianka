@@ -10,6 +10,8 @@
 - fixed: with the camera behind the car street scenes almost never appeared, because their places were judged as if seen from above
 - fixed: check_city_life counted 6,000 empty frames as its wait for the path index, so a quick machine failed it
 - fixed: riders, couriers, runners and scooters could be created or removed in the middle of the picture (city_life.gd `_keep`)
+- found: the scene with two drivers and a scooter's own parking bay (street_skits.json "scooter_spot") is built but switched off (share 0): both drivers stand on the bonnet, which reads as a fault from behind the car
+- fixed: fluffy dogs stood chest-high to their owners, the pulling one as big as a cow (city_life.gd `_dress_dog`)
 - found: the crew in the manholes (pavement_scenes.gd "manhole") is built but switched off (crash_scenes.gd MANHOLE_SHARE): from behind the car the lids read as slabs on their heads and the concrete ring as a plinth; a next try is the worker waist-deep in the hole with the lid lying beside it
 - fixed: the night column of scooters closed up into one lump from behind the car; four or five ride 8 m apart now
 - fixed: the boar family vanished at the far kerb and its piglets ran through each other; they trot in pairs and run off along the pavement now (guards in check_road_life)
