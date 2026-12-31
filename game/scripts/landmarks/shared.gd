@@ -16,6 +16,42 @@ extends "res://scripts/landmarks/common.gd"
 ## grouped by the part it came from.
 
 
+## Sample pavement at the current face, independently of the building's roof datum.
+func _street_pavement(u: float, depth := 0.5) -> float:
+	var at := _w(u, _face + depth)
+	return map.terrain_height(at.x, at.y)
+
+
+## The Marszałkowska 138 shop kit. Set the threshold and display sills from the pavement.
+func _street_shop(u: float, hw: float, label: String, frame: Color, letters: Color,
+		awning := Color.TRANSPARENT, draw_letters := Callable()) -> void:
+	var foot := _street_pavement(u)
+	var head := foot + 3.12
+	var door_hw := 0.69
+	var pane_hw := (hw - door_hw - 0.08) * 0.5
+	kit_display_window(u, foot, head, door_hw, frame, PAL_GLASS_DARK, true, true)
+	for s: float in [-1.0, 1.0]:
+		var centre := u + s * (hw - pane_hw)
+		kit_display_window(centre, _street_pavement(centre) + 0.19, head, pane_hw, frame, PAL_GLASS_DARK, true)
+	_street_fascia(u, hw, head + 0.05, label, frame, letters, draw_letters)
+	if awning.a > 0.0:
+		kit_shop_awning(u, head + 0.045, hw, awning)
+
+
+## A projecting sign band and its built letters, sized to clear both ends of the panel.
+func _street_fascia(u: float, hw: float, bottom: float, label: String, panel: Color, letters: Color,
+		draw_letters := Callable()) -> void:
+	var face := _face
+	_kbox(u - hw - 0.09, u + hw + 0.09, face + 0.01, face + 0.15, bottom, bottom + 0.56, panel)
+	kit_face(face + 0.15)
+	var letter_h := minf(0.35, (hw * 2.0 - 0.26) * 7.0 / float(PixelFont.width(label)))
+	if draw_letters.is_valid():
+		draw_letters.call(label, u, bottom + 0.11, letter_h, letters)
+	else:
+		kit_letters(label, u, bottom + 0.11, letter_h, letters)
+	kit_face(face)
+
+
 ## Hotel Warszawa's street frame and porch opening, shared with the Blocks conversion.
 const HW_O := Vector2(-770.5, -190.0)
 const HW_A := Vector2(-0.33035, -0.94386)  # along the front, south to north

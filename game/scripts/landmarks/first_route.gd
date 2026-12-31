@@ -23,6 +23,28 @@ const M136_LINE := Color("#8f8a7c")   # the dark string courses
 const M136_ROOF := Color("#686a6b")
 const M136_FRAME := Color("#e9e7df")
 const M136_IRON := Color("#3b3d3f")
+const M136_CLARET := Color("#a02630")
+const M136_PLINTH := Color("#969083")
+const M136_INK := Color("#313735")
+const M136_LETTERS := Color("#fff2dc")
+## Straight strokes replace the busiest stepped PixelFont glyphs on these small fascias.
+## Each stroke lists four corners in half-pixel units on the same 5 × 7 body.
+const M136_SIGN_STROKES := {
+	"C": [[0, 0, 2, 0, 2, 14, 0, 14], [2, 12, 10, 12, 10, 14, 2, 14], [2, 0, 10, 0, 10, 2, 2, 2]],
+	"I": [[2, 0, 4, 0, 4, 14, 2, 14]],
+	"J": [[0, 0, 8, 0, 8, 2, 0, 2], [0, 2, 2, 2, 2, 5, 0, 5], [6, 2, 8, 2, 8, 14, 6, 14]],
+	"K": [[0, 0, 2, 0, 2, 14, 0, 14], [2, 7, 4.6, 7, 10, 14, 7.4, 14], [7.4, 0, 10, 0, 4.6, 7, 2, 7]],
+	"M": [[0, 0, 2, 0, 2, 14, 0, 14], [8, 0, 10, 0, 10, 14, 8, 14],
+		[2, 10, 5, 4, 5, 8, 2, 14], [5, 4, 8, 10, 8, 14, 5, 8]],
+	"N": [[0, 0, 2, 0, 2, 14, 0, 14], [8, 0, 10, 0, 10, 14, 8, 14], [2, 10, 8, 0, 8, 4, 2, 14]],
+	"R": [[0, 0, 2, 0, 2, 14, 0, 14], [2, 12, 10, 12, 10, 14, 2, 14],
+		[8, 8, 10, 8, 10, 12, 8, 12], [2, 6, 10, 6, 10, 8, 2, 8], [7.5, 0, 10, 0, 7.4, 6, 4.9, 6]],
+	"W": [[0, 14, 2, 14, 3.1, 3.6, 2.1, 0], [2.1, 0, 3.1, 3.6, 5, 10, 5, 6.4],
+		[5, 6.4, 5, 10, 6.9, 3.6, 7.9, 0], [7.9, 0, 6.9, 3.6, 8, 14, 10, 14]],
+	"Y": [[4, 0, 6, 0, 6, 7, 4, 7], [4, 7, 6, 7, 2.3, 14, 0, 14], [6, 7, 10, 14, 7.7, 14, 5, 8.89]],
+	"Z": [[0, 12, 10, 12, 10, 14, 0, 14], [0, 0, 10, 0, 10, 2, 0, 2], [0, 2, 2.8, 2, 10, 12, 7.2, 12]],
+}
+
 ## Heights over the ground, read off the photo from the tram track and the 3D view's roof levels.
 const M136_FOOT := 8.0       # top of the two-storey base
 const M136_MID := 15.0       # the portico's middle slab
@@ -74,10 +96,8 @@ func _m136_portico(g: float) -> void:
 	var bw := (p1 - p0) / 3.0
 	var bays: Array = [p0 + bw * 0.5, p0 + bw * 1.5, p0 + bw * 2.5]
 	kit_face(1.37)
-	for u: float in bays:
-		kit_shopfront(u, g + 0.2, g + 3.1, bw * 0.36, M136_LINE, PAL_GLASS_DARK, Color("#a02630"))
 	kit_casements(bays, [g + 4.9], 1.7, 1.0, M136_FRAME)
-	for y: float in [1.2, 2.4, 4.2, 5.4, 6.8]:   # the base's rusticated courses, cut at the shops and windows
+	for y: float in [4.2, 5.4, 6.8]:   # rustication above the new shop piers
 		for k in 4:
 			_kquad(maxf(p0, p0 + (k - 0.1) * bw), minf(p1, p0 + (k + 0.1) * bw), g + y, g + y + 0.07, 1.39, M136_BASE.darkened(0.16))
 	for tier: Array in [[M136_FOOT, M136_MID], [M136_MID, M136_HEAD]]:
@@ -99,6 +119,55 @@ func _m136_portico(g: float) -> void:
 	var side := (p1 + w) * 0.5 if _w(w, 0.0).distance_to(M136_WALL[1]) < 1.0 else p0 * 0.5
 	kit_casements([side], _m136_sills(g), 1.6, 0.6, M136_FRAME)
 	kit_attic(0.0, w, g + M136_TOP, M136_PALE.darkened(0.06), 1.2)
+	_m136_portico_shops(g)
+
+
+## The ground-floor bay frame follows the projecting stone base, independently of the upper portico.
+func _m136_portico_shops(g: float) -> void:
+	var w := kit_front_out(M136_CORNER[2], M136_CORNER[3], Vector2(-0.94, 0.35))
+	var bay := w / 3.0
+	var house := bay * 0.5
+	var bank := bay * 1.5
+	var cash := bay * 2.5
+	_m136_house_door(house - 0.62)
+	var poster := house + 0.77
+	var foot := _street_pavement(poster)
+	kit_display_window(poster, foot + 0.48, foot + 2.79, 0.61, M136_LINE, PAL_GLASS_DARK)
+	_kquad(poster - 0.24, poster + 0.24, foot + 0.83, foot + 1.64, 0.085, Color("#3573ad"))
+	_kquad(poster - 0.17, poster + 0.17, foot + 1.32, foot + 1.46, 0.112, Color("#e5edf1"))
+
+	var bank_foot := _street_pavement(bank)
+	var head := bank_foot + 3.12
+	kit_display_window(bank, bank_foot, head, 0.77, M136_INK, PAL_GLASS_DARK, true, true)
+	for u: float in [bank - 1.12, bank + 1.12]:
+		kit_display_window(u, _street_pavement(u) + 0.22, head, 0.31, M136_INK, PAL_GLASS_DARK, true)
+	var niche := cash + 0.62
+	foot = _street_pavement(niche)
+	kit_display_window(cash - 0.62, _street_pavement(cash - 0.62) + 0.42, head, 0.82, M136_INK, PAL_GLASS_DARK, true)
+	# A lit reveal around the ATM, with a separate screen and cash slot.
+	_kquad(niche - 0.40, niche + 0.40, foot + 0.58, foot + 2.62, 0.085, Color("#716357"), M_PAVILION + 0.75)
+	_kquad(niche - 0.29, niche + 0.29, foot + 0.64, foot + 1.99, 0.12, Color("#aaaead"))
+	_kquad(niche - 0.21, niche + 0.21, foot + 1.46, foot + 1.81, 0.15, Color("#72b8cb"), M_LAMP)
+	_kquad(niche - 0.17, niche + 0.17, foot + 1.15, foot + 1.22, 0.15, M136_INK)
+	_street_fascia(bay * 2.0, bay - 0.17, head + 0.05, "MILIARDENIUM", M136_CLARET, M136_LETTERS, _m136_letters)
+
+	# The central door and the house opening interrupt the dark stone plinth.
+	for span: Vector2 in [Vector2(0.06, house - 1.40), Vector2(house + 0.15, bank - 0.81), Vector2(bank + 0.81, w - 0.06)]:
+		_kquad(span.x, span.y, g - 0.16, g + 0.18, 0.027, M136_PLINTH)
+	for u: float in [bay, 2.0 * bay]:
+		_kquad(u - 0.20, u + 0.20, g + 0.36, g + 3.11, 0.175, M136_BASE.lightened(0.13))
+		for course: float in [0.95, 1.59, 2.23, 2.87]:
+			_kquad(u - 0.20, u + 0.20, g + course, g + course + 0.045, 0.202, M136_PLINTH)
+	kit_ledge(0.06, w - 0.06, g + 4.18, 0.14, M136_LINE, 0.16)
+
+
+## Pale stone jambs, a glazed fanlight and a door tied to the local pavement.
+func _m136_house_door(u: float) -> void:
+	var foot := _street_pavement(u)
+	_kquad(u - 0.76, u + 0.76, foot, foot + 2.79, 0.027, M136_PALE)
+	kit_face(0.028)
+	kit_display_window(u, foot, foot + 2.57, 0.59, M136_INK, PAL_GLASS_DARK, false, true)
+	kit_face(0.0)
 
 
 ## Sill heights of the six floors over the base.
@@ -110,18 +179,15 @@ func _m136_sills(g: float) -> Array:
 
 
 ## Świętokrzyska's face: three window columns in the corner block, nine in the wing with a balcony
-## on every second floor of the third and seventh, shops with red fascias below.
+## on every second floor of the third and seventh. The shops follow their own stone bays.
 func _m136_side(g: float) -> void:
 	var out := Vector2(0.3, 0.95)
 	var w := kit_front_out(M136_WALL[0], M136_WALL[4], out)
 	var cols: Array = [w * 0.24, w * 0.55, w * 0.84]
 	kit_casements(cols, _m136_sills(g), 1.6, 0.8, M136_FRAME)
-	for u: float in cols:
-		kit_shopfront(u, g + 0.2, g + 3.1, 1.15, M136_LINE, PAL_GLASS_DARK, Color("#a02630"))
 	kit_casements(cols, [g + 5.0], 1.6, 1.0, M136_FRAME)
-	var at := _w(float(cols[1]), 0.1)
-	signs.append(["KAWA", Vector3(at.x, g + 3.18, at.y), Vector3(_b.x, 0.0, _b.y), 0.42, Color("#fff2dc")])
 	kit_attic(0.0, w, g + M136_TOP, M136_PALE.darkened(0.06), 1.2)
+	_m136_cafe(g, cols)
 	w = kit_front_out(M136_WING[0], M136_WING[5], out)
 	kit_ledge(0.0, w, g + 7.2, 0.18, M136_LINE, 0.12)
 	kit_ledge(0.0, w, g + 23.7, 0.18, M136_LINE, 0.12)
@@ -134,8 +200,145 @@ func _m136_side(g: float) -> void:
 	for c: int in [2, 6]:
 		for k: int in [0, 2]:
 			kit_balcony_run(float(cols[c]) - 1.5, float(cols[c]) + 1.5, float(sills[k]) - 0.7, Rail.SOLID, M136_STONE, M136_STONE.darkened(0.2), 0.9)
-	kit_shop_band(0.6, w - 0.6, g + 0.3, g + 3.2, 3.8, PAL_GLASS_DARK)
-	_kbox(0.8, w - 0.8, 0.0, 0.18, g + 3.4, g + 4.0, Color("#a02630"))
+	_m136_wing_shops(g, cols)
+
+
+## One café in three stone openings. Put the tables by the display windows, clear of the door.
+func _m136_cafe(g: float, cols: Array) -> void:
+	var middle: float = cols[1]
+	var cloth := Color("#e9d9b3")
+	_street_shop(middle, 1.40, "KAWA NA ROGU", Color("#504330"), M136_LETTERS, cloth, _m136_letters)
+	for i: int in [0, 2]:
+		var u: float = cols[i]
+		var foot := _street_pavement(u)
+		kit_display_window(u, foot + 0.31, foot + 3.12, 1.30, Color("#504330"), PAL_GLASS_DARK, true)
+		kit_shop_awning(u, foot + 3.165, 1.39, cloth)
+		# Counter and cake stands read inside the warmly lit lower pane.
+		_kquad(u - 0.96, u + 0.96, foot + 0.57, foot + 1.04, 0.086, Color("#664634"))
+		for dx: float in [-0.52, 0.50]:
+			_kquad(u + dx - 0.15, u + dx + 0.15, foot + 1.04, foot + 1.18, 0.086, Color("#e8c795"))
+		var table_y := _street_pavement(u, 1.50)
+		_mode = M_STONE
+		_prism(_circle(_w(u, 1.50), 0.079, 3), table_y, table_y + 0.73, M136_INK, Color.TRANSPARENT)
+		_cap(_circle(_w(u, 1.50), 0.34, 6), table_y + 0.73, Color("#986b47"))
+		var chair := u + (0.64 if i == 0 else -0.64)
+		var chair_y := _street_pavement(chair, 1.5)
+		_prism(_circle(_w(chair, 1.50), 0.10, 3), chair_y, chair_y + 0.44, M136_INK, Color.TRANSPARENT)
+		var seat := _rect(chair, 1.50, 0.18, 0.18)
+		_cap(seat, chair_y + 0.44, Color("#986b47"))
+		_wall(seat[3], seat[2], chair_y + 0.44, chair_y + 0.91, _b, M136_INK)
+	var board := middle + 1.87
+	var board_y := _street_pavement(board, 0.80)
+	_kquad(board - 0.26, board + 0.26, board_y, board_y + 1.07, 0.90, Color("#483929"))
+	_wall(_w(board + 0.26, 0.90), _w(board - 0.26, 0.90), board_y, board_y + 1.07, -_b, Color("#483929"))
+	_kquad(board - 0.21, board + 0.21, board_y + 0.22, board_y + 1.00, 0.93, M136_INK)
+	for y: float in [0.47, 0.59, 0.71, 0.88]:
+		_kquad(board - 0.15, board + 0.12, board_y + y, board_y + y + 0.027, 0.96, M136_LETTERS)
+	_m136_shop_stone(g, cols)
+
+
+## Separate tenants between stone piers across the nine axes below the mezzanine windows.
+func _m136_wing_shops(g: float, cols: Array) -> void:
+	var green := Color("#3d6447")
+	_street_shop(cols[0], 1.62, "KWIATY BEZ OKAZJI", green, M136_LETTERS, green, _m136_letters)
+	_m136_flower_buckets(cols[0])
+
+	var shoe: float = cols[1]
+	var foot := _street_pavement(shoe)
+	kit_display_window(shoe - 0.43, _street_pavement(shoe - 0.43), foot + 2.89, 0.54, M136_INK, PAL_GLASS_DARK, true, true)
+	kit_display_window(shoe + 0.67, foot + 0.68, foot + 2.89, 0.47, M136_INK, PAL_GLASS_DARK, true)
+	_street_fascia(shoe, 1.36, foot + 3.02, "SZEWC I KLUCZE", Color("#d6ab42"), M136_INK, _m136_letters)
+
+	var house: float = cols[2]
+	_m136_house_door(house)
+	var plate := house + 0.99
+	foot = _street_pavement(house)
+	_kquad(plate - 0.21, plate + 0.21, foot + 1.99, foot + 2.30, 0.055, Color("#295b83"))
+	kit_face(0.055)
+	kit_letters("136", plate, foot + 2.06, 0.14, Color("#f2eee2"))
+	kit_face(0.0)
+
+	_street_shop(cols[3], 1.46, "OKO W OKO", Color("#3e4543"), M136_LETTERS, Color.TRANSPARENT, _m136_letters)
+	_street_shop(cols[5], 1.57, "KANTOR WYMIANY ZDAŃ", Color("#343c57"), M136_LETTERS, Color.TRANSPARENT, _m136_letters)
+	for i: int in [4, 6, 7, 8]:
+		var u: float = cols[i]
+		foot = _street_pavement(u)
+		kit_slot_window(u, foot + 0.60, foot + 2.83, 1.12, M136_BASE)
+		if i >= 7:
+			var y := _street_pavement(u, 0.57)
+			_mode = M_STONE
+			_pyramid(_rect(u, 0.57, 0.73, 0.31), y + 0.04, y + 0.51, Color("#456347"))
+	_m136_shop_stone(g, cols)
+	_m136_glasses(float(cols[3]) + 1.55)
+
+
+## A sill course and dark plinth bind the stone bays while leaving the individual frames visible.
+func _m136_shop_stone(g: float, cols: Array) -> void:
+	kit_ledge(0.07, _front_w - 0.07, g + 4.13, 0.16, M136_LINE, 0.17)
+	for i in range(1, cols.size()):
+		var pier := (float(cols[i - 1]) + float(cols[i])) * 0.5
+		_kquad(pier - 0.18, pier + 0.18, g - 0.17, g + 4.13, 0.155, M136_BASE.lightened(0.14))
+		_kquad(pier - 0.21, pier + 0.21, g - 0.19, g + 0.42, 0.183, M136_PLINTH)
+
+
+## Buckets tucked between the florist's door and the neighbouring bay.
+func _m136_flower_buckets(u: float) -> void:
+	for i in 2:
+		var centre := _w(u + 0.87 + 0.46 * i, 0.76 + 0.17 * (i % 2))
+		var foot: float = map.terrain_height(centre.x, centre.y)
+		var rim := _circle(centre, 0.18, 4)
+		_mode = M_STONE
+		_frustum(_circle(centre, 0.12, 4), foot, rim, foot + 0.32, Color("#636f67"))
+		_pyramid(rim, foot + 0.31, foot + 0.58, Color("#567242"))
+		var flowers: Color = [Color("#d77487"), Color("#ebc960")][i]
+		_pyramid(_circle(centre, 0.15, 4), foot + 0.54, foot + 0.70, flowers)
+
+
+## Keep PixelFont's spacing and accents, but use straight strokes where its steps cost most.
+func _m136_letters(word: String, u: float, y: float, h: float, colour: Color) -> void:
+	var pixel := h / 7.0
+	var left := u - PixelFont.width(word) * pixel * 0.5
+	for ch: String in word:
+		var width := PixelFont.char_width(ch) * pixel
+		var strokes: Array = M136_SIGN_STROKES.get("N" if ch == "Ń" else ch, [])
+		if strokes.is_empty():
+			kit_letters(ch, left + width * 0.5, y, h, colour)
+		else:
+			for stroke: Array in strokes:
+				_m136_letter_stroke(stroke, left, y, pixel, colour)
+			if ch == "Ń":
+				_m136_letter_stroke([4, 15, 6, 15, 8, 18, 6, 18], left, y, pixel, colour)
+		left += width + pixel
+
+
+func _m136_letter_stroke(corners: Array, left: float, y: float, pixel: float, colour: Color) -> void:
+	var points := PackedVector2Array()
+	for i in range(0, corners.size(), 2):
+		points.append(Vector2(left, y) + Vector2(float(corners[i]), float(corners[i + 1])) * pixel * 0.5)
+	var v := _face + 0.04
+	_ktri(points[0].x, points[0].y, points[1].x, points[1].y, points[2].x, points[2].y, v, colour)
+	_ktri(points[0].x, points[0].y, points[2].x, points[2].y, points[3].x, points[3].y, v, colour)
+
+
+## Two hexagonal spectacle rims on a bracket perpendicular to the optician's fascia.
+func _m136_glasses(u: float) -> void:
+	var y := _street_pavement(u) + 3.75
+	var mount := _w(u, 0.0)
+	var tip := _w(u, 0.96)
+	_kbox(u - 0.037, u + 0.037, 0.0, 0.18, y - 0.038, y + 0.038, M136_INK)
+	for reverse in [false, true]:
+		if reverse:
+			kit_front(tip, mount)
+		else:
+			kit_front(mount, tip)
+		kit_face(-0.086)
+		var brass := Color("#ddd39f")
+		_kquad(0.445, 0.515, y - 0.025, y + 0.025, 0.044, brass)
+		for centre: float in [0.27, 0.69]:
+			for side in 6:
+				var a := Vector2(centre, y) + Vector2.from_angle(TAU * side / 6.0) * 0.19
+				var b := Vector2(centre, y) + Vector2.from_angle(TAU * (side + 1) / 6.0) * 0.19
+				kit_edge_line(a, b, brass, 0.046, M_STONE)
 
 
 ## The yard face and the east end: plain window columns. The corner block's north face is a party wall.

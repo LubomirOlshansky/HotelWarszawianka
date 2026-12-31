@@ -18,7 +18,7 @@ extends SceneTree
 ##     (`_stair_skipped`, so neither built nor painted) and is one the site builds (its middle on a
 ##     kit flight's plan); every kit flight the site builds lies in its footprints; a flight whose
 ##     foot (`ground_foot`) or top (`ground_top`) stands on the ground meets it within FLIGHT_TOL.
-## Marszałkowska 138 also checks its individual shop and theatre thresholds without floor rings.
+## Shops on the first turn and Marszałkowska 138 check their thresholds without floor rings.
 ## Invariants, no counts. ~40 s (the map's heights and the requested sites, no sectors).
 ##   godot --headless --path game --script res://tools/check_site_ground.gd [-- --without=km_]
 ## --without=PREFIX drops the SUNKEN floors whose key starts with it (the before picture: the grid alone).
@@ -28,6 +28,8 @@ const MapBuilder := preload("res://scripts/map_builder.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const Muranow := preload("res://scripts/landmarks/muranow.gd")
 const StreetSwietokrzyska := preload("res://scripts/landmarks/street_swietokrzyska.gd")
+const FirstRoute := preload("res://scripts/landmarks/first_route.gd")
+const TwardaHouses := preload("res://scripts/landmarks/twarda_houses.gd")
 const MeshProbe := preload("res://tools/mesh_probe.gd")
 const MeshQuality := preload("res://tools/check_mesh_quality.gd")  # the flights' riser and going ranges
 const MAP_PATH := "res://map/centrum.json"
@@ -98,6 +100,12 @@ func _process(_delta: float) -> bool:
 	if _only.is_empty() or _only == "marsz138":
 		_check_marsz138_sills(marks)
 		checked += 1
+	if _only.is_empty() or _only == "marsz136":
+		_check_marsz136_sills(marks)
+		checked += 1
+	if _only.is_empty() or _only == "swietokrzyska_32_34":
+		_check_s32_sills(marks)
+		checked += 1
 	if checked == 0 and problems.is_empty():
 		problems.append("no ground check for %s" % _only)
 	map.queue_free()
@@ -112,35 +120,84 @@ func _process(_delta: float) -> bool:
 	return true
 
 
-## Each frame has its own sill. Read the bottom edge from the built mesh and compare both
-## ends and the middle to the pavement half a metre out from the building line.
 func _check_marsz138_sills(marks: Landmarks) -> void:
-	var rec := MeshProbe.Recorder.new()
-	marks.build(rec, Rect2(), "marsz138")
 	var ring := StreetSwietokrzyska.M138_OUTLINE
+	var doors: Array = []
+	# Street edge, shop, distance south to north (negative for the centre), half width.
+	for row: Array in [
+		[1, "KURTYNA", 5.2, 0.69], [3, "link entry", -1.0, 0.68], [5, "theatre", -1.0, 1.20],
+		[7, "ANTRAKT", 5.3, 0.69], [7, "PRASA I LOTTO", 13.0, 0.69], [7, "WIELKI SZEF", 20.6, 0.69],
+		[7, "house entry", 27.9, 0.68], [9, "24H", -1.0, 0.69],
+	]:
+		var a := ring[int(row[0])]
+		var b := ring[int(row[0]) + 1]
+		var distance: float = row[2] if row[2] >= 0.0 else a.distance_to(b) * 0.5
+		# These outline edges run against the kit's text direction.
+		doors.append([row[1], b, a, a.distance_to(b) - distance, row[3], 0.03])
+	_check_street_sills(marks, "marsz138", doors)
+
+
+func _check_marsz136_sills(marks: Landmarks) -> void:
+	# The kit reads north to south on Marszałkowska, then west to east on Świętokrzyska.
+	var west := FirstRoute.M136_CORNER[3]
+	var corner := FirstRoute.M136_CORNER[2]
+	var bay := west.distance_to(corner) / 3.0
+	var south := FirstRoute.M136_WALL[0]
+	var wing := FirstRoute.M136_WING[0]
+	var end := FirstRoute.M136_WING[5]
+	var pitch := (wing.distance_to(end) - 1.2) / 9.0
+	_check_street_sills(marks, "marsz136", [
+		["portico house", west, corner, bay * 0.5 - 0.62, 0.59, 0.058],
+		["bank", west, corner, bay * 1.5, 0.77, 0.03],
+		["café", south, wing, south.distance_to(wing) * 0.55, 0.69, 0.03],
+		["florist", wing, end, 0.6 + pitch * 0.5, 0.69, 0.03],
+		["repair shop", wing, end, 0.6 + pitch * 1.5 - 0.43, 0.54, 0.03],
+		["136", wing, end, 0.6 + pitch * 2.5, 0.59, 0.058],
+		["optician", wing, end, 0.6 + pitch * 3.5, 0.69, 0.03],
+		["exchange", wing, end, 0.6 + pitch * 5.5, 0.69, 0.03],
+	])
+
+
+func _check_s32_sills(marks: Landmarks) -> void:
+	var a := TwardaHouses.TW_S32_BASE[0]
+	var b := TwardaHouses.TW_S32_BASE[2]
+	var w := a.distance_to(b)
+	var widths := TwardaHouses.TW_S32_SHOP_WIDTHS
+	var centres := marks.kit_rhythm(0.75, w - 0.8, widths)
+	# The salon frame is shorter on its east side than the original bay.
+	var step := (centres[24] - centres[23]) / ((float(widths[24]) + float(widths[23])) * 0.5)
+	var salon_left: float = centres[23] - float(widths[23]) * step * 0.5 + 0.22
+	_check_street_sills(marks, "swietokrzyska_32_34", [
+		["restaurant", a, b, centres[21], 0.69, 0.03],
+		["sushi", a, b, centres[22], 0.69, 0.03],
+		["salon", a, b, (salon_left + w - 8.21) * 0.5, 0.67, 0.03],
+		["pharmacy", a, b, w - 1.05, 0.73, 0.03],
+	])
+
+
+## Read the bottom edge from the mesh. Compare both ends and the middle against the
+## pavement half a metre out. Rows give the reading direction, centre, half width and frame face.
+func _check_street_sills(marks: Landmarks, key: String, doors: Array) -> void:
+	var rec := MeshProbe.Recorder.new()
+	marks.build(rec, Rect2(), key)
 	var worst := 0.0
 	var low := INF
 	var high := -INF
-	# Street edge index, name, distance south to north (negative for the centre), door half width.
-	for door: Array in [
-		[1, "KURTYNA", 5.2, 0.69], [3, "link entry", -1.0, 0.68], [5, "theatre", -1.0, 1.20],
-		[7, "ANTRAKT", 5.3, 0.69], [7, "PRASA I LOTTO", 13.0, 0.69],
-		[7, "WIELKI SZEF", 20.6, 0.69], [7, "house entry", 27.9, 0.68], [9, "24H", -1.0, 0.69],
-	]:
-		var a := ring[int(door[0])]
-		var b := ring[int(door[0]) + 1]
+	for door: Array in doors:
+		var a: Vector2 = door[1]
+		var b: Vector2 = door[2]
 		var along := a.direction_to(b)
-		var out := Vector2(along.y, -along.x)
-		var distance: float = door[2]
-		var centre := a + along * (a.distance_to(b) * 0.5 if distance < 0.0 else distance)
-		var hw: float = door[3]
+		var out := Vector2(-along.y, along.x)
+		var centre := a + along * float(door[3])
+		var hw: float = door[4]
+		var face: float = door[5]
 		var sill := INF
 		for vert: Vector3 in rec.pos:
 			var offset := Vector2(vert.x, vert.z) - centre
-			if absf(offset.dot(along)) <= hw + 0.004 and absf(offset.dot(out) - 0.03) < 0.002:
+			if absf(offset.dot(along)) <= hw + 0.004 and absf(offset.dot(out) - face) < 0.002:
 				sill = minf(sill, vert.y)
 		if is_inf(sill):
-			problems.append("marsz138: %s has no frame on the door line" % door[1])
+			problems.append("%s: %s has no frame on the door line" % [key, door[0]])
 			continue
 		low = minf(low, sill)
 		high = maxf(high, sill)
@@ -149,8 +206,8 @@ func _check_marsz138_sills(marks: Landmarks) -> void:
 			error = maxf(error, absf(_h(centre + along * u + out * 0.5) - sill))
 		worst = maxf(worst, error)
 		if error > SILL_TOL:
-			problems.append("marsz138: %s sill is %.3f m off the pavement" % [door[1], error])
-	print("check_site_ground: marsz138 sill heights %.2f–%.2f m, worst pavement difference %.3f m" % [low, high, worst])
+			problems.append("%s: %s sill is %.3f m off the pavement" % [key, door[0], error])
+	print("check_site_ground: %s sill heights %.2f–%.2f m, worst pavement difference %.3f m" % [key, low, high, worst])
 
 
 func _check_site(key: String, spec: Dictionary, site: Dictionary, rec, flights: Array, data: Dictionary) -> void:

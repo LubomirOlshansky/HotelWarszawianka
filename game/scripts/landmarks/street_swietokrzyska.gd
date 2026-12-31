@@ -77,7 +77,7 @@ func _build_marsz138(_site: Dictionary) -> void:
 	_m138_theatre()
 	var w := kit_front_out(outline[9], outline[10], M138_WEST)
 	_m138_mezzanine(w, _spread(0.0, w, 3))
-	_m138_shop(w * 0.5, w * 0.42, "24H", Color("#34383a"), Color("#ebe6ce"), Color.TRANSPARENT)
+	_street_shop(w * 0.5, w * 0.42, "24H", Color("#34383a"), Color("#ebe6ce"), Color.TRANSPARENT)
 
 
 ## A recessed wall between two stone cheeks, with the stair-height deck shared by both tiers.
@@ -206,7 +206,7 @@ func _m138_link_front() -> void:
 	_m138_mezzanine(w, cols)
 	_m138_flats(cols, [1])
 	kit_ledge(0.06, w - 0.06, _g + M138_LINK_TOP - 0.22, 0.22, M138_TRIM, 0.13)
-	_m138_shop(w - 5.2, 3.65, "KURTYNA", Color("#3b3431"), Color("#f4ddbd"), Color.TRANSPARENT)
+	_street_shop(w - 5.2, 3.65, "KURTYNA", Color("#3b3431"), Color("#f4ddbd"), Color.TRANSPARENT)
 
 	w = kit_front_out(M138_OUTLINE[3], M138_OUTLINE[4], M138_WEST)
 	_m138_mezzanine(w, [w * 0.5])
@@ -237,15 +237,15 @@ func _m138_main_front() -> void:
 	_m138_mezzanine(w, cols)
 	_m138_flats(cols, [1, 3, 5, 7])
 	kit_ledge(0.08, w - 0.08, _g + M138_MID - 0.19, 0.19, M138_TRIM, 0.13)
-	_m138_shop(w - 5.3, 4.64, "ANTRAKT", Color("#4b473b"), Color("#fff0cb"), Color.TRANSPARENT)
-	var awning_y := _m138_pavement(w - 5.3) + 2.68
+	_street_shop(w - 5.3, 4.64, "ANTRAKT", Color("#4b473b"), Color("#fff0cb"), Color.TRANSPARENT)
+	var awning_y := _street_pavement(w - 5.3) + 2.68
 	for u: float in [w - 3.15, w - 7.45]:
 		var cloth := _rect(u, 0.78, 1.88, 0.86)
 		_pyramid(cloth, awning_y, awning_y + 0.63, Color("#f4f1e7"))
 		_prism(cloth, awning_y - 0.12, awning_y, Color("#e4ded0"), Color.TRANSPARENT, M_STONE)
 		_soffit(cloth, awning_y - 0.12, Color("#d6d0c2"))
-	_m138_shop(w - 13.0, 2.74, "PRASA I LOTTO", Color("#2e4965"), Color("#f5f0dd"), Color("#3b6690"))
-	_m138_shop(w - 20.6, 3.70, "WIELKI SZEF", Color("#292625"), Color("#efdfc4"), Color.TRANSPARENT)
+	_street_shop(w - 13.0, 2.74, "PRASA I LOTTO", Color("#2e4965"), Color("#f5f0dd"), Color("#3b6690"))
+	_street_shop(w - 20.6, 3.70, "WIELKI SZEF", Color("#292625"), Color("#efdfc4"), Color.TRANSPARENT)
 	_m138_house_door(w - 27.9)
 
 
@@ -267,34 +267,9 @@ func _m138_ends_and_yard() -> void:
 					1.25, 1.38, PAL_GLASS_DARK)
 
 
-## Sample the pavement half a metre out at each entrance, independently of the roof datum.
-func _m138_pavement(u: float) -> float:
-	var at := _w(u, 0.5)
-	return map.terrain_height(at.x, at.y)
-
-
-## Shop glass and transoms in three framed bays around a door that starts at local grade.
-func _m138_shop(u: float, hw: float, label: String, frame: Color, letters: Color, awning: Color) -> void:
-	var foot := _m138_pavement(u)
-	var head := foot + 3.12
-	var door_hw := 0.69
-	var pane_hw := (hw - door_hw - 0.08) * 0.5
-	kit_display_window(u, foot, head, door_hw, frame, PAL_GLASS_DARK, true, true)
-	for s: float in [-1.0, 1.0]:
-		var centre := u + s * (hw - pane_hw)
-		kit_display_window(centre, _m138_pavement(centre) + 0.19, head, pane_hw, frame, PAL_GLASS_DARK, true)
-	_kbox(u - hw - 0.09, u + hw + 0.09, 0.01, 0.15, head + 0.05, head + 0.61, frame)
-	kit_face(0.15)
-	var letter_h := minf(0.35, (hw * 2.0 - 0.26) * 7.0 / float(PixelFont.width(label)))
-	kit_letters(label, u, head + 0.16, letter_h, letters)
-	kit_face(0.0)
-	if awning.a > 0.0:
-		kit_shop_awning(u, head + 0.045, hw, awning)
-
-
 ## Plain recessed residential door and fanlight, with the stone landing at pavement height.
 func _m138_house_door(u: float) -> void:
-	var foot := _m138_pavement(u)
+	var foot := _street_pavement(u)
 	var surround := M138_STONE.lightened(0.06)
 	for s: float in [-1.0, 1.0]:
 		var jamb := u + s * 0.79
@@ -308,12 +283,12 @@ func _m138_house_door(u: float) -> void:
 func _m138_theatre() -> void:
 	var w := kit_front_out(M138_OUTLINE[5], M138_OUTLINE[6], M138_WEST)
 	var u := w * 0.5
-	var foot := _m138_pavement(u)
+	var foot := _street_pavement(u)
 	_m138_mezzanine(w, _spread(0.0, w, 3))
 	kit_display_window(u, foot, foot + 3.10, 1.20, M138_IRON, Color("#677177"), true, true)
 	for side: int in [-1, 1]:
 		var at := u + side * 2.66
-		_m138_poster(at, _m138_pavement(at) + 0.73, side)
+		_m138_poster(at, _street_pavement(at) + 0.73, side)
 	_m138_marquee(u, foot + 3.3)
 	kit_face(0.83)
 	var name := "TEATR TRÓJKĄT"
