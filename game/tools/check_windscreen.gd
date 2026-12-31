@@ -56,7 +56,7 @@ func _expect(ok: bool, message: String) -> void:
 ## Hold the expressions of the shader twin in place. The same model-space
 ## pivots, radii, angles, widths and times come from the live pane uniforms.
 func _shader_contract() -> void:
-	var code := Windscreen.FULL.code
+	var code := (load(Windscreen.FULL) as Shader).code
 	for expression: String in [
 		"acos(1.0 - 2.0 * clamp(x, 0.0, 1.0)) / PI",
 		"mod(atan(d.y, d.x + 0.000001) - middle + PI, TAU) - PI + middle",
