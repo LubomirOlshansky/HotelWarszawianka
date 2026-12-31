@@ -1,5 +1,12 @@
 # The opening flyover and the first minute
 
+> **Since 31 December 2026 the twelve-second flight and its morning are gone.** The first launch now goes: the title, the
+> film `hero_fired` (about nine seconds, who the player is), a two-second shot at the car on Marszałkowska that ends as the
+> driver's own view (`camera_shots.gd` `street_view`, OPEN_TIME 2 s), then the wheel is the player's. One tap skips the film and
+> the shot together. Without the view behind the car the shot is a short drop from above (`OPEN_KEYS`). F asked for it: the
+> flight cost loading and time, and said nothing about who drives. What
+> follows is the history of the flight and why it was built; the research still holds.
+
 F (2026-10-31): the first launch should open with a short camera flight over the city that
 ends at the start, "not very long". First-scene plan item 2 (docs/design/first-scene.md). Built
 in `game/scripts/camera_shots.gd` (`opening`) and `main.gd` (`_fly_in`, `_opening_due`).

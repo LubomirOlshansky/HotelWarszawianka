@@ -42,7 +42,7 @@ def flash(im, x, y, n):
     """A phone's flash in three pictures."""
     if 0 <= n < 3:
         d = ImageDraw.Draw(im)
-        r = (9, 5, 2)[n]
+        r = (6, 3, 1)[n]
         d.line((x - r, y, x + r, y), PAPER), d.line((x, y - r, x, y + r), PAPER)
         if n == 0:
             d.rectangle((x - 2, y - 2, x + 2, y + 2), PAPER)
@@ -166,7 +166,7 @@ def k_waits():
             if k == 3:
                 b = SMALL.getbbox()
                 lay(im, SMALL, 40 - (b[0] + b[2]) // 2, 16 - (b[1] + b[3]) // 2 + (f // 4 % 2))
-        for i in range(9):  # what the wind takes along
+        for i in range(4):  # what the wind takes along
             px = (i * 41 + f * (9 + i % 4)) % 270 - 15
             py = 40 + (i * 23 + f * 3) % 66
             d.rectangle((px, py, px + 2, py), (96, 132, 62) if i % 2 else PAPER)
@@ -265,7 +265,7 @@ def b_rave():
         beat = (0, 1, 2, 2, 3, 0)[f % 6]
         put(im, DJ[beat], 120, 88 + (1 if beat == 2 else 0))
         put(im, DJ[4 + beat], 50, FLOOR + 2), put(im, turned(DJ[4 + (0, 1, 2, 2, 3, 0)[(f + 3) % 6]]), 194, FLOOR + 2)
-        ImageDraw.Draw(im).rectangle((104, FLOOR - 4, 136, FLOOR - 1), (92, 206, 240), INK)  # its mat stays where it is
+        ImageDraw.Draw(im).rectangle((104, FLOOR - 4, 136, FLOOR - 1), (74, 40, 104), INK)  # its mat stays where it is
         put(im, HOPS[(0, 1, 1, 0, 2, 2)[f % 6]], 120, FLOOR + 3 - (0, 6, 9, 9, 6, 1)[f % 6], dark=False)
         yield close(im)
 

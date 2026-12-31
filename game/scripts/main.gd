@@ -6983,7 +6983,7 @@ func _note_pad(event: InputEvent) -> void:
 
 func _update_camera(dt: float) -> void:
 	eyes.release(cam, sun, true)
-	var flown := moments != null and moments.playing()
+	var flown := moments != null and moments.playing() and not moments.on_street()
 	_pose_camera(dt)
 	if _camera_source in ["mission", "venue"]:
 		eyes.recheck_tunnel()
