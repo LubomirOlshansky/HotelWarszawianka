@@ -19,7 +19,7 @@ const TOUCH := 0.03
 const HALF := {&"bench": Vector2(0.9, 0.27), &"rack": Vector2(0.36, 0.95), &"bin": Vector2(0.25, 0.25),
 		&"car": Vector2(0.9, 2.1), &"column": Vector2(0.66, 0.66), &"shelter": Vector2(2.15, 0.95)}
 ## Half the thickness of what is drawn along a map line of this kind.
-const THICK := {"hedge": 0.4, "wall": 0.15}
+const THICK := {"hedge": 0.56, "wall": 0.15}
 const THIN := 0.05
 
 var moved := 0

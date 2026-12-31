@@ -1817,11 +1817,8 @@ func _load_water() -> void:
 ## side by side in one flower tub.
 static func _off_place_lamps(lamps: PackedFloat32Array) -> PackedFloat32Array:
 	var own := PackedVector2Array()
-	for part: Dictionary in (JSON.parse_string(FileAccess.get_file_as_string(PLACE_LAMPS)) as Dictionary)["parts"]:
-		var rows: Dictionary = (part["fixed"] as Dictionary).get("lamp", {})
-		for name: String in rows:
-			for row: Array in rows[name]:
-				own.append(Vector2(row[0], row[1]))
+	for piece: Vector3 in dressing(["lamp"]):
+		own.append(Vector2(piece.x, piece.y))
 	var out := PackedFloat32Array()
 	for i in range(0, lamps.size() - 2, 3):
 		var at := Vector2(lamps[i], lamps[i + 1])
@@ -1830,7 +1827,22 @@ static func _off_place_lamps(lamps: PackedFloat32Array) -> PackedFloat32Array:
 	return out
 
 
-const PLACE_LAMPS := "res://data/places/nowy_swiat_street.json"
+const DRESSING := "res://data/places/nowy_swiat_street.json"
+## What nowy_swiat_street.gd stands on the pavement -> the radius a parked car keeps out of.
+const DRESSING_ROOM := {"tub": 0.5, "lamp": 0.1, "bin": 0.25, "rack": 0.6, "bench": 0.5, "column": 0.6, "kiosk": 1.2, "bollard": 0.08, "cafe": 1.1}
+
+
+## Nowy Świat's hand-placed pieces of these kinds: x, z, radius.
+static func dressing(kinds: Array) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for part: Dictionary in (JSON.parse_string(FileAccess.get_file_as_string(DRESSING)) as Dictionary)["parts"]:
+		for season: String in ["fixed", "summer"]:
+			var pieces: Dictionary = part.get(season, {})
+			for kind: String in kinds:
+				for rows: Array in (pieces.get(kind, {}) as Dictionary).values():
+					for row: Array in rows:
+						out.append(Vector3(row[0], row[1], DRESSING_ROOM[kind]))
+	return out
 
 
 ## The baked street-lamp pools (tools/bake_lights.py): two bytes per metre, the streets' warm white
@@ -18216,6 +18228,9 @@ func _draw_post_lamps(kind: String, spots: Array[Transform3D], glows: Array[Colo
 ## (street_bollards.json, [x, z, yaw]). The poles of the stop, parking and D-6 signs are drawn by
 ## their own scripts in merged meshes, so they can only hold the car.
 func _build_street_posts(material: Material) -> void:
+	for piece in dressing(DRESSING_ROOM.keys()):
+		if not _in_sector or _sector_rect.grow(6.0).has_point(Vector2(piece.x, piece.y)):
+			_prop_room.post(Vector2(piece.x, piece.y), piece.z)
 	var spots: Array[Transform3D] = []
 	var slots := PackedInt32Array()
 	for r in range(0, _posts.rows.size(), RoadPosts.STRIDE):

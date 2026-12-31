@@ -3,7 +3,7 @@ extends SceneTree
 ## SLACK into a solid wall and no trunk stands in one. `map_builder.gd` `_real_crown` says what is
 ## drawn (tree_room.gd narrows and moves it by the houses' outlines); rays against the sectors'
 ## own colliders say what is there, landmark models included.
-##   godot --headless --path game --script res://tools/check_tree_room.gd -- --nosave [--write] [--sector=0_-1]
+##   godot --headless --path game --script res://tools/check_tree_room.gd -- --nosave [--write] [--sector=0_-1,1_0]
 ## `--write` puts the trees that only the built city shows (a model wider than its outline) into
 ## data/tree_room.json with the reach they have room for, 0 for none; then bake the sectors again.
 
@@ -50,7 +50,7 @@ func _run() -> void:
 	var rows: Array = []
 	for file in DirAccess.get_files_at(Map.SECTOR_DIR):
 		var key := file.trim_suffix(".json")
-		if not file.ends_with(".json") or (only != "" and only != key):
+		if not file.ends_with(".json") or (only != "" and not key in only.split(",")):
 			continue
 		var scene := Map.SECTOR_DIR + "s_%s.scn" % key
 		if not ResourceLoader.exists(scene):

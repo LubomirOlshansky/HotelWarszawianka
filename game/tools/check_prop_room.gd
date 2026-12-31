@@ -3,7 +3,7 @@ extends SceneTree
 ## bench, bike rack or bin overlaps another one, a trunk, a lamp, a mast or a bollard, or a fence, a wall, a stop or a
 ## parked car, and no bollard stands in a trunk, a pole or a lane. The rule is prop_room.gd; what is measured here is
 ## what the prebuilt sectors draw, so a source that goes round the rule is found too.
-##   godot --headless --path game --script res://tools/check_prop_room.gd -- --nosave [--sector=0_-1] [--all]
+##   godot --headless --path game --script res://tools/check_prop_room.gd -- --nosave [--sector=0_-1,1_0] [--all]
 ## `--all` lists every find.
 
 const Map := preload("res://scripts/map_builder.gd")
@@ -16,6 +16,8 @@ const SOLIDS := ["fence", "hedge", "wall", "struct_wall", "shelter", "parked"]
 const SLACK := 0.06
 const LANE := 0.6  # inside a lane's edge by more than this is on the road
 
+var _baked_lamps := PackedFloat32Array()  # lights.bin's
+var _cars := PackedFloat64Array()  # this sector's parked cars
 var _found := {}  # what in what -> how many
 var _rows := PackedStringArray()
 
@@ -32,9 +34,13 @@ func _run() -> void:
 		if a.begins_with("--sector="):
 			only = a.trim_prefix("--sector=")
 	var pieces := 0
+	var lit := Map.new()
+	lit._load_lights()
+	_baked_lamps = lit._extra_lamps
+	lit.free()
 	for file in DirAccess.get_files_at(Map.SECTOR_DIR):
 		var key := file.trim_suffix(".json")
-		if not file.ends_with(".json") or (only != "" and only != key):
+		if not file.ends_with(".json") or (only != "" and not key in only.split(",")):
 			continue
 		var scene := Map.SECTOR_DIR + "s_%s.scn" % key
 		if not ResourceLoader.exists(scene):
@@ -56,6 +62,7 @@ func _run() -> void:
 
 
 func _sector(built: Node3D, data: Dictionary) -> int:
+	_cars = (built.get_meta(&"soft_cars", {}) as Dictionary).get("cars", PackedFloat64Array())
 	var space := root.world_3d.direct_space_state
 	var room := PropRoom.new()
 	var posts: Array[Array] = []  # [spot, radius, is a bollard]
@@ -107,6 +114,37 @@ func _sector(built: Node3D, data: Dictionary) -> int:
 					if cls in SOLIDS:
 						_add(kind, "a " + cls, at)
 						break
+	return count + _dressing(data)
+
+
+## Nowy Świat's own dressing (nowy_swiat_street.gd) is placed by hand and drawn by a place, not by the sector: in
+## 2026-12 five bins, three racks and four tree grates stood in the lanes and nine tubs round a lamp's foot.
+func _dressing(data: Dictionary) -> int:
+	var own := Rect2(Vector2(int(data["sector"][0]), int(data["sector"][1])) * Map.SECTOR, Vector2.ONE * Map.SECTOR)
+	var poles := PropRoom.new()
+	var lamps: Array = data.get("lamps", [])
+	for i in range(0, lamps.size() - 1, 2):
+		poles.post(Vector2(lamps[i], lamps[i + 1]), 0.1)
+	for i in range(0, _baked_lamps.size() - 2, 3):
+		poles.post(Vector2(_baked_lamps[i], _baked_lamps[i + 1]), 0.1)
+	var streets: Array = data.get("roads", []).filter(func(road: Dictionary) -> bool: return road["k"] != "service")
+	var count := 0
+	var cars: Array[PackedVector2Array] = []
+	for i in range(0, _cars.size() - 7, 8):  # map_builder.gd _soft_cars: x, z, yaw first
+		cars.append(PropRoom.corners(Vector2(_cars[i], _cars[i + 1]), _cars[i + 2], Vector2(0.75, 1.9)))
+	for kind: String in Map.DRESSING_ROOM:
+		for piece in Map.dressing([kind]):
+			var at := Vector2(piece.x, piece.y)
+			if not own.has_point(at):
+				continue
+			count += 1
+			var shape := PropRoom.corners(at, 0.0, Vector2.ONE * piece.z * 0.7)
+			if kind != "cafe" and _in_lane(at, streets):
+				_add(kind, "a lane", at)
+			if kind != "lamp" and kind != "cafe" and poles.taken(shape):
+				_add(kind, "a lamp", at)
+			if cars.any(func(car: PackedVector2Array) -> bool: return PropRoom.crossed(car, shape)):
+				_add(kind, "a parked car", at)
 	return count
 
 

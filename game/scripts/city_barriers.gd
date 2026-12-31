@@ -3065,6 +3065,8 @@ func _pocket_hedges(st) -> void:
 			if map._in_sector and not map._sector_rect.has_point((a + b) * 0.5):
 				continue
 			wall_along(st, PackedVector2Array([a, b]), float(style[1]), float(style[2]), Color(style[0]), true, &"hedge")
+			if map.get("_prop_room") != null:
+				map._prop_room.line(PackedVector2Array([a, b]), "hedge")
 
 
 func _over_river(flat: Array) -> bool:
