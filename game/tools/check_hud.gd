@@ -4836,6 +4836,22 @@ func _check_turn_cue(hud: CanvasLayer, tag: String) -> void:
 	guide.call(-1.0, 0.101)
 	if not hud.turn_cue_layout().is_empty() or hud.messages.nav_turn_busy:
 		problems.append("%s: the turn cue or hold survived the turn" % tag)
+	var roof := car - Vector2.DOWN * 32.0 * pt
+	hud.set_guide(true, Vector2.RIGHT, true, 600.0, -1, 0, "Żelazna", 0, 0.15, false,
+			45.0, car, true, Vector2.ZERO, -1, roof)
+	var lens: Dictionary = hud.turn_cue_layout()
+	box = lens.get("box", Rect2())
+	if not box.has_area() or not is_equal_approx(box.get_center().x, roof.x) \
+			or not is_equal_approx(box.end.y, roof.y - 10.0 * pt) \
+			or not is_equal_approx(box.size.y, 27.0 * pt) or float(lens.get("glyph", 0.0)) <= 17.0 * pt:
+		problems.append("%s: the behind-the-car cue did not clear the roof with its larger chip" % tag)
+	hud.set_guide(true, Vector2.RIGHT, true, 600.0, -1, 0, "Żelazna", 0, 0.15, false,
+			45.0, offscreen, true, Vector2.ZERO, -1, Vector2.INF, true)
+	box = hud.turn_cue_layout().get("box", Rect2())
+	if not box.has_area() or not is_equal_approx(box.get_center().x, safe.get_center().x) \
+			or not is_equal_approx(box.position.y, float(hud._top_y)):
+		problems.append("%s: the cabin cue missed the top-centre slot with the car behind the lens" % tag)
+	guide.call(-1.0, 0.25)
 	guide.call(-1.0, 0.01, false)
 	if hud.edge_pointer().is_empty():
 		problems.append("%s: the edge arrow disappeared off road" % tag)

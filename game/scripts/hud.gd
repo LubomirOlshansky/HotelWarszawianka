@@ -89,6 +89,7 @@ const ROUTE_AMBER := UiKit.NAV_AMBER
 const ROUTE_OUTLINE := UiKit.NAV_OUTLINE
 const TURN_WHITE := UiKit.NAV_WHITE
 const TURN_OFFSET := 32.0
+const LENS_CUE_SCALE := 1.35
 const TURN_HIDE_M := 10.0
 ## How solid the plate under the metres is (`_word_plate`): the road still shows a little.
 const WORD_PLATE_A := 0.86
@@ -602,6 +603,8 @@ var _nav_metres := -1
 var _nav_mode := -1
 var _guide_on_road := false
 var _car_screen := Vector2.INF
+var _nav_roof := Vector2.INF
+var _nav_inside := false
 ## Last visible cue, kept while its ink fades. The radio hold follows the manoeuvre independently.
 var _turn_alpha := 0.0
 var _cue_junction := Vector2.INF
@@ -4715,7 +4718,7 @@ const GUIDE_QUIET_ALPHA := 0.8
 ## the route has cleared the turn, including when the hint itself has faded or the car is steering.
 func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int, _then: int, street: String, exit: int,
 		dt: float, jump := false, turn_m: float = -1.0, car_screen := Vector2.INF,
-		near_lane := false, junction := Vector2.INF, generation := -1) -> void:
+		near_lane := false, junction := Vector2.INF, generation := -1, roof := Vector2.INF, inside := false) -> void:
 	_guide_generation = _target_generation if generation < 0 else generation
 	_guide_goal = markers.destination
 	var want := dir.angle()
@@ -4728,26 +4731,32 @@ func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int,
 	_guide_road_m = road_m if is_finite(road_m) else -1.0
 	_refresh_nav_distance()
 	_guide_on_road = on_route and near_lane
+	var entered_cabin := inside and not _nav_inside
+	var left_lens := (_nav_inside or _nav_roof.is_finite()) and not inside and not roof.is_finite()
+	_nav_roof = roof
+	_nav_inside = inside
 	if car_screen.is_finite():
 		set_nav_car_screen(car_screen)
 	var route_look := _road_arrow()
 	var hide_m := 0.0 if Access.nav_hints == Access.Hints.CLEAR else TURN_HIDE_M
-	var has_turn := route_look and _target_visible and _guide_on_road and _safe.has_point(car_screen) \
+	var anchor := roof if roof.is_finite() else car_screen
+	var has_turn := route_look and _target_visible and _guide_on_road and (inside or _safe.has_point(anchor)) \
 			and turn_m >= 0.0 and (side != 0 or exit > 0)
 	var show_turn := has_turn and turn_m >= hide_m
 	# The cue by the car stands in for a hidden street name close to the turn, and all the way round a
 	# roundabout, whose distance stays 0 from entry to exit (F 2026-12-14: under the viaduct over
 	# Rondo Czterdziestolatka the deck hid the exit's name and nothing showed the way).
 	_turn_fallback = has_turn and (turn_m > 0.0 or exit > 0) and not show_turn
-	var same_turn := not jump and _cue_junction == junction
+	var same_turn := not jump and not left_lens and _cue_junction == junction
 	_cue_junction = junction if route_look and _target_visible and (show_turn or same_turn) else Vector2.INF
 	messages.set_nav_turn_busy(_cue_junction.is_finite())
 	var was_showing := _turn_alpha > 0.0
 	# Clear's cue sits in the top row where the radio caption shows: a caption up when the cue
 	# starts fades out (new ones already wait for the turn, messages.gd `hold_for_turn`).
-	if show_turn and not was_showing and Access.nav_hints == Access.Hints.CLEAR:
+	var top_cue := inside or (Access.nav_hints == Access.Hints.CLEAR and not roof.is_finite())
+	if show_turn and top_cue and (entered_cabin or not was_showing):
 		ticker_out()
-	if jump or flying or Access.arrow != Access.ARROW_ROUTE:
+	if jump or flying or Access.arrow != Access.ARROW_ROUTE or (left_lens and not has_turn):
 		_turn_alpha = 0.0
 	if has_turn:
 		_hint_side = side
@@ -4777,6 +4786,19 @@ func set_nav_car_screen(at: Vector2) -> void:
 		_mark()
 	elif _card_optional and _card.visible and _card.get_rect().grow(GAP * pt).intersects(_cue_car_zone()):
 		_mark()
+
+
+## A lens sees a larger car. Use its projected roof-to-origin span, or the dashboard inside.
+func _nav_car_box(overhead: Vector2) -> Rect2:
+	if _nav_inside:
+		return Rect2(_safe.position.x, _safe.end.y - 52.0 * pt, _safe.size.x, 52.0 * pt)
+	if not _car_screen.is_finite():
+		return Rect2()
+	if _nav_roof.is_finite():
+		var span := clampf(_nav_roof.distance_to(_car_screen), 18.0 * pt, _safe.size.y * 0.45)
+		return Rect2(_nav_roof - Vector2(span, 3.0 * pt), Vector2(span * 2.0, span * 1.65))
+	var size := overhead * pt
+	return Rect2(_car_screen - size * 0.5, size)
 
 
 ## Whether street guidance belongs in the current HUD view.
@@ -8693,11 +8715,13 @@ func turn_cue_layout(entrance_alpha := -1.0) -> Dictionary:
 	var cue_alpha := 1.0 if hidden_entrance and _turn_fallback else _turn_alpha
 	if cue_alpha <= 0.0:
 		return {}
-	var max_box := Vector2(156.0, 24.0) if clear else Vector2(68.0, 20.0)
-	var outline := _px(2.0 if clear else 1.5)
-	var halo := _px(3.0) if not clear else outline
-	var glyph := (20.0 if clear else (16.0 if quiet else 17.0)) * pt
-	var gap := (5.0 if clear else 3.0) * pt
+	var lens := _nav_inside or _nav_roof.is_finite()
+	var scale_ := LENS_CUE_SCALE if lens else 1.0
+	var max_box := (Vector2(156.0, 24.0) if clear else Vector2(68.0, 20.0)) * scale_
+	var outline := _px((2.0 if clear else 1.5) * scale_)
+	var halo := _px(3.0 * scale_) if not clear else outline
+	var glyph := (20.0 if clear else (16.0 if quiet else 17.0)) * pt * scale_
+	var gap := (5.0 if clear else 3.0) * pt * scale_
 	var words := ""
 	if _hint_exit > 0:
 		words = Lang.pick("zjazd %d", "exit %d") % _hint_exit
@@ -8706,8 +8730,8 @@ func turn_cue_layout(entrance_alpha := -1.0) -> Dictionary:
 	var font := ThemeDB.fallback_font
 	var room := minf(max_box.x * pt, _safe.size.x) - glyph - halo * 2.0
 	var text_height := maxf(1.0, max_box.y * pt - halo * 2.0)
-	var fs := mini(_px((15.0 if clear else 14.0) * Access.text_scale), floori(text_height))
-	var ns := mini(_px(16.0 * Access.text_scale), floori(text_height))
+	var fs := mini(_px((15.0 if clear else 14.0) * Access.text_scale * scale_), floori(text_height))
+	var ns := mini(_px(16.0 * Access.text_scale * scale_), floori(text_height))
 	var w := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if not words.is_empty() else 0.0
 	while w + gap > room and fs > 1:
 		fs -= 1
@@ -8727,11 +8751,19 @@ func turn_cue_layout(entrance_alpha := -1.0) -> Dictionary:
 	var size := Vector2(glyph + halo * 2.0 + (gap + w if w > 0.0 else 0.0) + nw, max_box.y * pt)
 	if size.x > max_box.x * pt or size.x > _safe.size.x:
 		return {}
-	var centre := Vector2(_safe.get_center().x, _top_y + size.y * 0.5) if clear else _car_screen - Vector2(0.0, TURN_OFFSET * pt)
+	var centre := _car_screen - Vector2(0.0, TURN_OFFSET * pt)
+	if _nav_inside or (clear and not lens):
+		centre = Vector2(_safe.get_center().x, _top_y + size.y * 0.5)
+	elif lens:
+		centre = _nav_roof - Vector2(0.0, size.y * 0.5 + 10.0 * pt)
 	centre.x = clampf(centre.x, _safe.position.x + size.x * 0.5, _safe.end.x - size.x * 0.5)
 	var box := Rect2(centre - size * 0.5, size)
 	if not _safe.encloses(box):
 		return {}
+	if lens:
+		for panel: Control in _placed:
+			if panel.visible and (_placed[panel] as Rect2).intersects(box):
+				return {}
 	var alpha := cue_alpha if clear else cue_alpha * (1.0 - 0.5 * entrance_alpha)
 	return {"box": box, "glyph": glyph, "gap": gap, "outline": outline, "halo": halo, "words": words,
 			"width": w, "font_size": fs, "street": name_, "street_size": ns, "alpha": alpha}
@@ -8751,7 +8783,7 @@ func _draw_turn_cue(entrance_alpha: float) -> void:
 	var dark := Color(ROUTE_OUTLINE, alpha)
 	var amber := Color(ROUTE_AMBER, alpha)
 	var glow := Color(ROUTE_OUTLINE, 0.35 * alpha)
-	var stroke := 2.4 * pt
+	var stroke := 2.4 * pt * (LENS_CUE_SCALE if _nav_inside or _nav_roof.is_finite() else 1.0)
 	_word_plate(box.grow_individual(-2.0 * pt, 1.0 * pt, -2.0 * pt, 1.0 * pt), alpha)
 	_tri_begin()
 	if _hint_exit > 0:
@@ -8833,8 +8865,7 @@ func turn_entrance_layout(reserve := false) -> Dictionary:
 	for panel: Control in [_status, _pill]:
 		if panel.visible and panel.get_global_rect().intersects(box):
 			return {}
-	var car_box := Rect2(_car_screen - Vector2(12.5, 7.0) * pt, Vector2(25.0, 14.0) * pt)
-	if _car_screen.is_finite() and car_box.intersects(box):
+	if _nav_car_box(Vector2(25.0, 14.0)).intersects(box):
 		return {}
 	if _turn_alpha > 0.0 and (turn_cue_layout(1.0).get("box", Rect2()) as Rect2).intersects(box):
 		return {}
@@ -8982,8 +9013,9 @@ func _blocks(banner_only: bool, with_speech := true, reserve_turn := false) -> A
 ## would overlap something, and prefer a position that can show both.
 func _edge_spot(tip: Vector2, inside: Rect2, label_size: Vector2, shape: Vector2) -> Dictionary:
 	var blocks := _blocks(false)  # Includes the pedal rects for both the arrow and its label.
-	if _car_screen.is_finite():
-		blocks.append(Rect2(_car_screen - Vector2(20.0, 16.0) * pt, Vector2(40.0, 32.0) * pt))  # PT-97
+	var car_box := _nav_car_box(Vector2(40.0, 32.0))  # PT-97
+	if car_box.has_area():
+		blocks.append(car_box)
 	var vertical := absf(tip.x - inside.position.x) < 0.5 or absf(tip.x - inside.end.x) < 0.5
 	var step := (Vector2.DOWN if vertical else Vector2.RIGHT) * 12.0 * pt
 	var label_outline := float(_px(2.5))
