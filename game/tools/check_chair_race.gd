@@ -2126,11 +2126,75 @@ func _kit() -> void:
 	print("chair_race: K the activity: in, a race of %d frames to its card, out" % frames)
 	a.free()  # its pill listener would answer the visit's GO IN too
 	_visit(world, hud, car)
+	_failed_chair_charges(world)
 	_fund38(world, hud, car)
 	vp.queue_free()
 
 
 # ---- C12 and K's visit: the staff door (PR 3a, chair-race.md 13.9) ----
+
+func _failed_chair_charges(world: Node3D) -> void:
+	var v := ChairRace.new()
+	v.phase = ChairRace.Phase.RUN
+	v._visit = true
+	v.clock = func() -> float: return 12.0
+	v.lobby = preload("res://scripts/chair_lobby.gd").new()
+	world.add_child(v.lobby)
+	var shop := Fakes.ShopWrite.new("chair45", 100)
+	v.wallet = shop.wallet
+	v._floor_no = 45
+	v.lobby.screen = v.lobby.Screen.LOBBY
+	shop.block()
+	v._on_race_pressed("staz")
+	if not shop.failed() or shop.wallet.zl != 100 or v._fund_paid or v._fund_due != 0 or v.lobby.screen != v.lobby.Screen.LOBBY:
+		_fail("failed Floor 45 coffee fund: no money, receipt or lift")
+	shop.unblock()
+	v._on_race_pressed("staz")
+	if not v._fund_paid or v.lobby.screen != v.lobby.Screen.LIFT or not shop.committed(100 - v._fund(), -v._fund()):
+		_fail("Floor 45 coffee fund retry: one debit and the lift")
+	shop.close()
+
+	shop = Fakes.ShopWrite.new("chair38", 100)
+	v.wallet = shop.wallet
+	v._floor_no = 38
+	v._fund_paid = false
+	v._fund_due = 0
+	var floor := Floor38.new()
+	v.floor3d = floor
+	floor.mode = "cup"
+	shop.block()
+	v._on_started(false)
+	if not shop.failed() or shop.wallet.zl != 100 or v._fund_paid or v._fund_due != 0 or v._race_open \
+			or ChairRace.slots_used(shop.wallet, ChairRace.today()) != 0:
+		_fail("failed Floor 38 coffee fund: no money, receipt, race or slot")
+	shop.unblock()
+	v._on_started(false)
+	if not v._fund_paid or not v._race_open or not shop.committed(100 - v._fund(), -v._fund()) \
+			or (shop.receipt.get_value("keep", "chair_paid", 0) != 1):
+		_fail("Floor 38 coffee fund retry: the price and slot land in one write")
+	shop.close()
+
+	shop = Fakes.ShopWrite.new("procurement", 100)
+	v.wallet = shop.wallet
+	floor.prefs = {"chair3d_balance": 3000}
+	shop.wallet.keep.merge(floor.prefs)
+	floor.buy_chair = v._floor38_buy
+	shop.block()
+	floor.equip(0, 3, 0, 2500)
+	if not shop.failed() or shop.wallet.keep.chair3d_balance != 3000 or shop.wallet.keep.has("chair3d_setup") \
+			or floor.prefs.chair3d_balance != 3000 or floor.prefs.has("chair3d_setup") or floor.chair == 3:
+		_fail("failed Procurement write: the credits, ownership and fitted chair stay put")
+	shop.unblock()
+	floor.equip(0, 3, 0, 2500)
+	if not shop.committed(100, 0, false) or floor.chair != 3 \
+			or shop.receipt.get_value("keep", "chair3d_balance", -1) != 500 \
+			or not 3 in shop.receipt.get_value("keep", "chair3d_setup", {}).get("owned", []):
+		_fail("Procurement retry: the credits and fitted chair land in one write")
+	shop.close()
+	floor.free()
+	v.lobby.free()
+	v.free()
+
 
 ## Floor 38's coffee fund (review R19-G3): the lift to 38 takes nothing; a Time Trial, an Appeal or a test
 ## drive starts unpaid; the visit's first Cup pays the fund once, a second Cup nothing more.

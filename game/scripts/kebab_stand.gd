@@ -13,7 +13,7 @@ extends RefCounted
 ## what he has a word about (`remark`: the DŻEMINI flyer, the note, the flat on the menu).
 ##
 ## Pure: no nodes, no drawing (kebab_stand_ui.gd draws it and passes the touch); the owner of the
-## run (tajny_klient.gd) reads `result()` at the end, spends the price and keeps the picks.
+## run (tajny_klient.gd) saves the price and picks together before the terminal confirms the order.
 ## check_kebab_stand.gd plays it.
 ##
 ## Words: dialogue.json group "kebab_stand", a stand's own tag ("kemal_hello") before the shared

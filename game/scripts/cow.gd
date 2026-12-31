@@ -18,6 +18,8 @@ const TIE := 2.75
 const TALL := TIE * SIZE
 ## How far she sinks lying down (as modelled).
 const LIE := 0.78
+const LIE_TALL := TALL - LIE * SIZE
+const TOWEL_TOP := 0.06 * SIZE
 
 const WHITE := Color("#f3eee4")
 const BLACK := Color("#2b282d")
@@ -72,9 +74,13 @@ static func _add(parent: Node3D, part: String, at: Vector3) -> MeshInstance3D:
 	return m
 
 
-## The rig at time `t` (s): sunbathing, hanging in the harness (`wild` 0..1 paddles faster) or standing. She
-## always chews.
-static func pose(rig: Dictionary, t: float, mood: Mood, wild := 0.0) -> void:
+## The harness ring rises with the body while her legs unfold on the towel.
+static func tie_height(rise: float) -> float:
+	return lerpf(LIE_TALL, TALL, rise)
+
+
+## The rig at time `t` (s). Blend STAND from the towel and HANG from standing. She always chews.
+static func pose(rig: Dictionary, t: float, mood: Mood, blend := 1.0, wild := 0.0) -> void:
 	var body: Node3D = rig["body"]
 	var head: Node3D = rig["head"]
 	var legs: Array[MeshInstance3D] = rig["legs"]
@@ -82,19 +88,26 @@ static func pose(rig: Dictionary, t: float, mood: Mood, wild := 0.0) -> void:
 	var chew := maxf(0.0, sin(t * 7.0)) if fmod(t, 4.0) < 3.0 else 0.0
 	(rig["jaw"] as Node3D).rotation = Vector3(0.22 * chew, 0.18 * sin(t * 3.5), 0.0)
 	(rig["tail"] as Node3D).rotation = Vector3(0.12, 0.0, 0.5 * sin(t * 2.1))
-	body.position.y = -LIE * SIZE if mood == Mood.LIE else 0.0
+	var rise := 0.0 if mood == Mood.LIE else blend if mood == Mood.STAND else 1.0
+	body.position.y = tie_height(rise) - TALL
 	head.rotation = Vector3(-0.05 + 0.05 * sin(t * 0.9), 0.3 * sin(t * 0.5), 0.0)
+	if mood == Mood.STAND and rise >= 1.0:
+		for leg: MeshInstance3D in legs:
+			leg.rotation = Vector3.ZERO
+		return
+	var fold := 1.0
+	if mood == Mood.STAND:
+		head.rotation.x -= 0.55 * sin(PI * rise)  # she looks up as the harness takes her weight
+		fold = sqrt(1.0 - rise)  # her chest rises ahead of hooves unfolding
 	for i in 4:
 		var front := i < 2
 		var side := 1.0 if i % 2 == 0 else -1.0
-		match mood:
-			Mood.LIE:
-				legs[i].rotation = Vector3(-1.45, 0.0, 0.0) if front else Vector3(-1.2, 0.35 * side, 0.55 * side)
-			Mood.HANG:
-				var swing := sin(t * lerpf(2.6, 7.0, wild) + (PI if (i == 0 or i == 3) else 0.0))
-				legs[i].rotation = Vector3(0.42 * swing + (-0.12 if front else 0.12), 0.0, 0.06 * side)
-			_:
-				legs[i].rotation = Vector3.ZERO
+		if mood == Mood.HANG:
+			var swing := sin(t * lerpf(2.6, 7.0, wild) + (PI if (i == 0 or i == 3) else 0.0))
+			legs[i].rotation = Vector3(0.42 * swing + (-0.12 if front else 0.12), 0.0, 0.06 * side) * blend
+		else:
+			var folded := Vector3(-1.45, 0.0, 0.0) if front else Vector3(-1.2, 0.35 * side, 0.55 * side)
+			legs[i].rotation = folded * fold
 
 
 # --- the parts ----------------------------------------------------------------------------------
@@ -259,4 +272,26 @@ static func beach_mesh() -> ArrayMesh:
 		s.tri(top + Vector3(0, 0.02, 0), p, q, Models.fin(Color("#b9b2a6")), Vector3.DOWN)
 	s.box(Vector3(-2.0, 0.3, 0.4), Vector3(0.6, 0.6, 0.9), Models.fin(Color("#3a6fd1")))
 	s.box(Vector3(-2.0, 0.65, 0.4), Vector3(0.66, 0.12, 0.96), Models.fin(WHITE), true)
+	return s.mesh()
+
+
+## Low sand streaks picked up by the rotor over Mućka's towel. One surface in the actor material.
+static func wash_mesh() -> ArrayMesh:
+	var s := Models.Shape.new()
+	for i in 18:
+		var dir := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 18.0)
+		var across := dir.cross(Vector3.UP)
+		var a := dir * (3.0 + float(i % 5) * 1.4) + Vector3.UP * (0.22 + 0.06 * (i % 3))
+		var b := a + dir * (1.1 + 0.3 * (i % 4)) + across * 0.42
+		var paint := Models.fin(Color("#f3d5a0") if i % 2 == 0 else Color("#c5a077"))
+		s.tri(a, b, a + across * 0.28, paint, Vector3.UP)
+	return s.mesh()
+
+
+## The steel hook at the end of the approaching line. Its throat is at the harness ring.
+static func hook_mesh() -> ArrayMesh:
+	var s := Models.Shape.new()
+	_strap(s, Vector3(0, 0.65, 0), Vector3(0, 0.05, 0), 0.21, STEEL)
+	_strap(s, Vector3(0, 0.05, 0), Vector3(0.23, -0.19, 0), 0.21, STEEL)
+	_strap(s, Vector3(0.23, -0.19, 0), Vector3(0.43, 0.08, 0), 0.18, STEEL)
 	return s.mesh()
