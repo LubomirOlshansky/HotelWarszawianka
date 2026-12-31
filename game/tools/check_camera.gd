@@ -1111,6 +1111,8 @@ func _sightlines(c: EyeView.Cabin, id: String) -> void:
 		_expect(_blocked(c._shell, eye, eye + Vector3.UP) == (id != "mjata"), id + ": roof over the seat")
 		for point: Vector3 in [Vector3(0, 3, -12), Vector3(1.4, 0, -9), Vector3(eye.x, 0, -15)]:
 			for part: MeshInstance3D in c.get_children():
+				if part is EyeView.Windscreen:
+					continue  # clear glass: check_windscreen.gd holds its place
 				_expect(not _blocked(part, eye, point), "%s: cabin blocks road, kerb or signal %s" % [id, point])
 		# The projected mascot can be inside the screen yet behind a
 		# binnacle. Test its eyes and snout through the full wheel sweep.
