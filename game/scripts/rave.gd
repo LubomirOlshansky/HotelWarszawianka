@@ -60,7 +60,6 @@ const Notebook := preload("res://scripts/notebook.gd")
 const Messages := preload("res://scripts/messages.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 
-const HOST := "LEKTI"
 const FRIEND := "Mati"
 const COLOUR := Color("#b44cff")        ## the quest's colour: rave violet
 const SMOLA_COLOUR := Color("#ff4c6a")  ## the Smoła night's badge: the gate's red (its own questline)

@@ -90,7 +90,6 @@ const CEN_SOFFIT := Color("#9a968c")    # the shells' underside: the ceiling, li
 const CEN_PILLAR := Color("#bdb8ad")
 ## The shells' grid (local metres): the pillars stand on every other node along u (10 m apart
 ## from -65.4) on the rows v -20.5 and 21.2; the ends are the shell tier's mapped edges.
-const CEN_SHELL_U0 := -65.4
 const CEN_SHELL_V := [-28.0, -20.5, -13.55, -6.6, 0.35, 7.3, 14.25, 21.2, 28.9]
 const CEN_SHELL_ENDS := Vector2(-68.5, 68.7)
 const CEN_LOW := 12.0    # the underside at the pillar rows: the pillars' heads (photo 1)

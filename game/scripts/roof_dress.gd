@@ -26,7 +26,6 @@ const COPING_METAL := Color("#aeb3b8")
 const BRICK := Color("#7d5446")
 const PLASTER := Color("#b9ab98")
 const SINK := 0.45              ## m, a chimney's foot under its roof
-const NO_UV := Vector2(-1.0, -1.0)
 
 ## Counts for the build's report: parapet edges, chimneys, triangles added.
 static var parapets := 0
