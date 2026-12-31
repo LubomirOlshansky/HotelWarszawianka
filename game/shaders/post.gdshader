@@ -80,6 +80,9 @@ uniform float rain = 0.0;
 // the daylight veil (it scaled the veil too, so Low's rain looked a third as grey as High's).
 uniform float rain_density = 1.0;
 uniform vec2 rain_shift = vec2(0.0);
+uniform bool rain_lens = false;
+uniform vec2 rain_lens_shift = vec2(0.0);
+uniform vec3 rain_lens_flow = vec3(0.0);
 global uniform float wetness;
 uniform float snowfall = 0.0;
 global uniform float simple_snow;
@@ -89,8 +92,11 @@ global uniform float lights_on;
 
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 
+varying float rain_lens_lean;
+
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
+	rain_lens_lean = rain_lens_flow.x + VERTEX.x * rain_lens_flow.z;
 }
 
 float linear_depth(vec2 uv, mat4 inv_projection) {
@@ -143,6 +149,32 @@ float rain_layer(vec2 frag, vec2 cell_size, float speed, float len, float slant,
 	float y0 = (cell.y + hash(cell + seed + 3.1) * (1.0 - len / cell_size.y)) * cell_size.y;
 	float on = step(abs(p.x - x0), 0.5) * step(y0, p.y) * step(p.y, y0 + len);
 	return on * (0.45 + 0.55 * (p.y - y0) / len);
+}
+
+// The phase is integrated on the CPU. Shear around each row so lens flow can bend the
+// streaks without dragging the lattice across the screen when the car changes speed.
+float street_rain(vec2 frag, vec2 size, float len, vec2 uv, float parallax, float density, float seed) {
+	vec2 p = frag / size - rain_lens_shift;
+	float row = floor(p.y);
+	float y = (p.y - row) * size.y;
+	float lean = clamp(rain_lens_lean * parallax + 0.04, -0.9, 0.9);
+	// Stagger the rows and reject the space between columns before hashing. The stagger
+	// has the same period as the phase, including when it wraps across zero.
+	p.x += fract(row * 0.3828125) - (y - size.y * 0.5) * lean / size.x;
+	if (abs(fract(p.x) - 0.5) * size.x > 0.5) {
+		return 0.0;
+	}
+	float h = hash(mod(vec2(floor(p.x), row), 256.0) + seed);
+	if (h > density) {
+		return 0.0;
+	}
+	vec2 edge_uv = uv * 2.0 - 1.0;
+	float down = rain_lens_flow.y + edge_uv.y * rain_lens_flow.z;
+	float edge = max(abs(edge_uv.x), abs(edge_uv.y)) * abs(rain_lens_flow.z);
+	len *= clamp(1.0 + parallax * (down * 0.27 + abs(rain_lens_lean) * 0.18 + edge * 0.58), 0.68, 1.72);
+	float along = (y - fract(h * 97.17) * (size.y - len)) / len;
+	float on = step(0.0, along) * step(along, 1.0);
+	return on * (0.45 + 0.55 * along);
 }
 
 // Snowflakes of one layer: in some cells a `size`-pixel dot, falling at `speed` px/s and
@@ -387,11 +419,20 @@ void fragment() {
 		col = mix(col, vec3(luma) * 0.92 + 0.02, 0.18 * rain * daylight);
 		vec2 f = FRAGCOORD.xy;
 		float s = 0.0;
-		if (!light_weather) {
-			s = rain_layer(f + rain_shift * 0.35, vec2(5.0, 34.0), 220.0, 5.0, 0.18, 0.55 * rain * rain_density, 1.0) * 0.45
-					+ rain_layer(f + rain_shift * 0.6, vec2(7.0, 48.0), 320.0, 8.0, 0.2, 0.5 * rain * rain_density, 7.0) * 0.7;
+		if (lens && rain_lens) {
+			// Forward travel spreads away from the centre of the lens, while sideways travel
+			// shifts the whole field. The nearer layer feels more of both.
+			s = street_rain(f, vec2(11.0, 70.0), 13.0, SCREEN_UV, 1.0, 0.4 * rain * rain_density, 13.0);
+			if (!light_weather) {
+				s += street_rain(f, vec2(5.0, 34.0), 5.0, SCREEN_UV, 0.35, 0.60 * rain * rain_density, 1.0) * 0.65;
+			}
+		} else {
+			if (!light_weather) {
+				s = rain_layer(f + rain_shift * 0.35, vec2(5.0, 34.0), 220.0, 5.0, 0.18, 0.55 * rain * rain_density, 1.0) * 0.45
+						+ rain_layer(f + rain_shift * 0.6, vec2(7.0, 48.0), 320.0, 8.0, 0.2, 0.5 * rain * rain_density, 7.0) * 0.7;
+			}
+			s += rain_layer(f + rain_shift, vec2(11.0, 70.0), 460.0, 13.0, 0.22, 0.4 * rain * rain_density, 13.0);
 		}
-		s += rain_layer(f + rain_shift, vec2(11.0, 70.0), 460.0, 13.0, 0.22, 0.4 * rain * rain_density, 13.0);
 		vec3 drop = mix(vec3(0.42, 0.46, 0.62), vec3(0.78, 0.82, 0.88), daylight);
 		col = mix(col, drop, clamp(s, 0.0, 1.0) * 0.55);
 	}
