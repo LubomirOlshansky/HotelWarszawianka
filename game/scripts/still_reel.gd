@@ -490,7 +490,7 @@ static func _boar_step(m: Dictionary, s: float) -> Color:
 ## the game; here every move closes with the loop.
 func _boar_pose(c: Dictionary, t: float) -> Transform3D:
 	var k := 0.55 if c["mesh"] == "piglet" else 1.0
-	var own := float(hash(str(c["id"])) % 100) * 0.01
+	var own := float(hash(str(c.get("on", c["id"]))) % 100) * 0.01
 	var sway := sin(TAU * (12.0 * t / span + own))
 	match str(c.get("pose", "")):
 		"yoga", "fall":
