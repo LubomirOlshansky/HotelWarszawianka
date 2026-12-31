@@ -1,0 +1,62 @@
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, skip_vertex_transform;
+
+// Per instance: origin at the wheel (or lamp), X outward, Z along the car's travel. Custom data is
+// birth time, opacity, tail tint, seed. A negative seed is a wet tail-light mark.
+uniform float clock = 0.0;
+global uniform float daylight;
+
+varying flat float power;
+varying flat float red;
+varying flat float mark;
+
+void vertex() {
+	vec4 data = INSTANCE_CUSTOM;
+	power = 0.0;
+	red = data.z;
+	mark = step(data.w, -0.5);
+	POSITION = vec4(2.0, 2.0, 0.0, 1.0);
+	if (data.y > 0.0) {
+		vec3 at = MODEL_MATRIX[3].xyz;
+		vec3 side = MODEL_MATRIX[0].xyz;
+		vec3 trail = MODEL_MATRIX[2].xyz;
+		if (mark > 0.0) {
+			vec3 p = at + side * VERTEX.x + trail * UV.y;
+			vec4 v = VIEW_MATRIX * vec4(p, 1.0);
+			POSITION = PROJECTION_MATRIX * v;
+			// Clear the asphalt's depth bias without drawing over an intervening opaque car.
+			float lift = 0.14 / max(CAMERA_POSITION_WORLD.y - p.y, 0.5);
+			POSITION.z *= 1.0 + min(0.04, lift);
+			power = data.y * smoothstep(1.2, 2.6, -v.z);
+		} else {
+			float t = clock - data.x;
+			float life = mix(0.20, 0.32, data.w);
+			if (t >= 0.0 && t < life) {
+				float age = t / life;
+				float drag = t * (1.0 - t);
+				vec3 p = at + (trail + side * mix(0.45, 1.15, data.w)) * drag;
+				p.y += t * (0.8 - 1.2 * t);
+				vec4 v = VIEW_MATRIX * vec4(p, 1.0);
+				power = data.y * smoothstep(0.0, 0.12, age) * (1.0 - age)
+						* smoothstep(1.3, 3.0, -v.z) * 0.22;
+				v.xy += VERTEX.xy * vec2(0.51, 0.25) * (0.65 + age + data.w * 0.35);
+				POSITION = PROJECTION_MATRIX * v;
+			}
+		}
+	}
+}
+
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	if (mark > 0.0) {
+		float across = max(0.0, 1.0 - p.x * p.x);
+		float along = smoothstep(0.0, 0.18, UV.y) * (1.0 - UV.y);
+		ALBEDO = vec3(0.72, 0.07, 0.055);
+		ALPHA = power * across * across * along;
+	} else {
+		float soft = max(0.0, 1.0 - dot(p, p));
+		vec3 water = mix(vec3(0.35, 0.40, 0.48), vec3(0.76, 0.81, 0.85), daylight);
+		ALBEDO = mix(water, vec3(0.65, 0.19, 0.17), red * 0.32);
+		ALPHA = power * soft * soft;
+	}
+}

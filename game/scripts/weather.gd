@@ -29,6 +29,16 @@ signal xmas_changed(on: bool)
 const Tiers := preload("res://scripts/tiers.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
+const WheelSpray := preload("res://scripts/wheel_spray.gd")
+const Car := preload("res://scripts/car.gd")
+const Traffic := preload("res://scripts/traffic.gd")
+
+## The street rain lattice repeats in cell units, so the phase can wrap without a cut.
+const LENS_RAIN_WRAP := 256.0
+const LENS_RAIN_SPEED := 28.0
+const LENS_RAIN_EASE := 9.0
+const LENS_FALL := 6.55
+const LENS_DRIFT := Vector2(4.0, 5.4)
 
 enum { CLEAR, RAIN }
 const NAMES := ["Clear", "Rain"]
@@ -84,6 +94,15 @@ var _set_shader_global := Callable(RenderingServer, &"global_shader_parameter_se
 var density := 1.0
 var tod: Node
 var post: ShaderMaterial
+var spray_world: Node3D
+var _spray: WheelSpray
+var _spray_cap := 0
+var _rain_look := ""
+var _film_splash := false
+var _lens_rain := false
+var _lens_shift := Vector2.ZERO
+var _lens_flow := Vector3.ZERO
+var _rain_shift := Vector2.ZERO
 ## Showers: true when random showers are scheduled (Changeable, in a normal launch or --showers=on).
 var showers := false
 ## Something the player took is on (activities.gd busy): no shower starts, one that is on fades.
@@ -174,6 +193,10 @@ static func parse(text: String) -> int:
 func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 	_settings = settings
 	hold = busy
+	var look: Variant = flags.get("rain_look")
+	_rain_look = str(look) if look != null else ""
+	var reel_splash: Variant = flags.get("film_splash")
+	_film_splash = reel_splash != null and str(reel_splash) != "-"
 	RenderingServer.global_shader_parameter_set(&"wet_streak_phase", _streak_phase)
 	var wc: Variant = flags.get("winter_cover")
 	if wc != null:
@@ -476,6 +499,56 @@ func rain_amount() -> float:
 	return 0.0 if season == SEASON_WINTER else amount
 
 
+## Camera pose and car travel arrive together. Keep the overhead parallax used by rain and snow.
+func drive_view(dt: float, cam: Camera3D, focus: Vector3, eyes_on: bool, street: bool, car: Car,
+		traffic: Traffic, map: Node3D, driving: bool) -> void:
+	var liquid := rain_amount()
+	var street_lens := street and cam.projection == Camera3D.PROJECTION_PERSPECTIVE
+	var flow_on := street_lens and liquid > 0.0 and not film and _rain_look != "flat"
+	if flow_on or _lens_rain:
+		_step_lens_rain(dt, cam.global_transform.basis, car.vel if driving else Vector3.ZERO, flow_on)
+	if amount > 0.0 and post != null:
+		var shift := Vector2.ZERO
+		if not eyes_on:
+			var b := cam.global_transform.basis
+			var px := float(maxi(int(cam.get_viewport().get_visible_rect().size.y), 1)) / cam.size
+			shift = Vector2(focus.dot(b.x), -focus.dot(b.y)) * px
+		if shift != _rain_shift:
+			_rain_shift = shift
+			post.set_shader_parameter(&"rain_shift", shift)
+	if _rain_look.is_empty() and not film and not _film_splash and snow <= 0.0 and driving and spray_world != null \
+			and WheelSpray.eligible(street_lens, liquid, wet, _spray_cap, car):
+		if _spray == null:
+			_spray = WheelSpray.new()
+			_spray.set_cap(_spray_cap)
+			spray_world.add_child(_spray)
+		_spray.drive(dt, car, traffic, map, wet, tod.lights_on)
+	elif _spray != null:
+		_spray.clear()
+
+
+## Project the apparent travel onto the lens, then integrate the eased velocity in cells.
+## A speed or heading change bends the streaks while their phase advances from where it was.
+func _step_lens_rain(dt: float, basis: Basis, velocity: Vector3, enabled: bool) -> void:
+	if enabled:
+		var view := basis.transposed() * Vector3(velocity.x, 0.0, velocity.z) / LENS_RAIN_SPEED
+		var target := Vector3(-view.x, view.y, -view.z).limit_length()
+		var previous := _lens_flow
+		_lens_flow = previous.lerp(target, 1.0 - exp(-LENS_RAIN_EASE * dt))
+		var flow := (previous + _lens_flow) * 0.5
+		var phase := _lens_shift + Vector2(flow.x * LENS_DRIFT.x, LENS_FALL + flow.length() * LENS_DRIFT.y) * dt
+		_lens_shift = phase.posmod(LENS_RAIN_WRAP)
+	else:
+		_lens_shift = Vector2.ZERO
+		_lens_flow = Vector3.ZERO
+	if post != null:
+		if enabled != _lens_rain:
+			post.set_shader_parameter(&"rain_lens", enabled)
+		post.set_shader_parameter(&"rain_lens_shift", _lens_shift)
+		post.set_shader_parameter(&"rain_lens_flow", _lens_flow)
+	_lens_rain = enabled
+
+
 ## `state` with its margin: Rain above RAIN_ON, Clear under RAIN_OFF.
 func _flip() -> void:
 	var s := state
@@ -521,6 +594,9 @@ func _apply(force := false) -> void:
 ## Only the rendering budget changes. The same cover, road grip and season survive a tier switch.
 func apply_level(quality: int) -> void:
 	density = float(Tiers.value(quality, "rain"))
+	_spray_cap = 0 if Tiers.blocks else int(Tiers.value(quality, "wheel_spray", 0))
+	if _spray != null:
+		_spray.set_cap(_spray_cap)
 	_set_shader_global.call(&"simple_snow", 1.0 if Tiers.value(quality, "simple_snow", false) else 0.0)
 	refresh()
 

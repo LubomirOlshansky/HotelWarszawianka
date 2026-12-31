@@ -2174,6 +2174,8 @@ for s in $want; do
 		# F 2026-12-10: wet-night tail streaks on every car, not only the player's (source + mesh; CI too).
 		tailstreaks) check tailstreaks '^check_tail_streaks:' --script res://tools/check_tail_streaks.gd ;;
 		wetstreaks) check wetstreaks '^check_wet_streaks:' --script res://tools/check_wet_streaks.gd ;;
+		# The street lenses' wheel water: dry, stop, sky, snow and road gates, caps and interpolated births.
+		wheelspray) check wheelspray '^check_wheel_spray:' --quit-after 600 --script res://tools/check_wheel_spray.gd -- --nosave ;;
 		# The two cabin panes: metre fit and opaque depth, timed rubber contact, dry and camera handoffs.
 		windscreen) check windscreen '^check_windscreen:' --quit-after 60000 --script res://tools/check_windscreen.gd -- --nosave ;;
 		nightkit) check nightkit '^check_night_kit:' --script res://tools/check_night_kit.gd ;;
