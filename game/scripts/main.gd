@@ -164,7 +164,6 @@ const PadelDoor := preload("res://scripts/padel_door.gd")
 ## Wątki (story_quests.gd, F's ask 2026-11-07): the questlines' starts on the map, the friend in
 ## person at the start, the beta list; quest focus (the map goes quiet while a quest runs).
 const StoryQuests := preload("res://scripts/story_quests.gd")
-const EvTow := preload("res://scripts/ev_tow.gd")
 ## THE TAPCZAN's door, room, beer pong and the tipsy drive after (tapczan.gd, F 2026-11-24).
 const Tapczan := preload("res://scripts/tapczan.gd")
 ## Bokiem na Narodowym's stadium (drift_stadium.gd) and the venue owner (venues.gd).
@@ -448,7 +447,7 @@ var road_life: RoadLife
 ## under the helicopter, and stranded ones in the kerb lane. Flags --ev-call (the call rings now),
 ## --ev-tow (accepted, the helicopter over his car), --ev-tow=carry (his car already on the rope),
 ## --ev-stranded (one about 30 m ahead now), --ev=0 (none), --ev-log.
-var ev_tow: EvTow
+var ev_tow: Activity
 ## Bar crawl (bar_crawl.gd): flags --crawl-call (the group rings a second in, any hour),
 ## --crawl-route=ID, --crawl-group=ID, --crawl=0 (none), --crawl-log.
 var crawl: Activity
@@ -864,7 +863,7 @@ func _ready() -> void:
 		title.auto_go = _new_game_pending or BlockSwap.auto_go()
 		_new_game_pending = false
 		_title_wait_t = Time.get_ticks_msec()
-		_title_pending = CameraShots.preload_opening(streamer, _opening_due(), get_viewport().get_visible_rect().size, car.global_position.y, cam_yaw, cam.global_transform, _view_size)
+		_title_pending = 0 if streamer == null else streamer.pending()
 	else:
 		radio.now_playing()
 		if first10 != null and not _opening_on: first10.begin()
@@ -1337,10 +1336,9 @@ func _on_title_dismissed() -> void:
 	play_stats.begin(false, _opening_on)
 
 
-## The opening flyover (docs/design/opening-flyover.md): the first launch's camera flight over
-## Plac Defilad down to the car, in place of the short fly-in. Due when the guide runs in a normal
-## launch (a fresh save), or forced by --cinematic=opening. While it plays the HUD is hidden and
-## the guide's clock waits; both start when it ends (done or skipped by a tap).
+## The opening (docs/design/opening-flyover.md): the first launch's film and the shot of the car after it, in place
+## of the short fly-in. Due when the guide runs in a normal launch (a fresh save), or the shot alone by
+## --cinematic=opening. While it plays the HUD is hidden and the guide's clock waits; both start when it ends.
 var _opening_on := false
 var _opening_audio: Node
 
@@ -1350,8 +1348,7 @@ func _opening_due() -> bool:
 	return flags.cinematic_flyin and not flying and flags._flag_cinematic == "" and first10 != null and first10.opening
 
 
-## Camera loop: the fly-in from over the city down to the car (camera_shots.gd), or the opening
-## flyover on a first launch.
+## Camera loop: the fly-in from over the city down to the car (camera_shots.gd), or the opening on a first launch.
 func _fly_in() -> void:
 	if flags._flag_cinematic == "event":
 		_event_take()
@@ -1362,18 +1359,15 @@ func _fly_in() -> void:
 	if _opening_due():
 		_opening_on = true
 		hud.visible = false
-		moments.ended.connect(_on_opening_ended, CONNECT_ONE_SHOT)
-		_opening_audio = OpeningAudio.new()
-		_opening_audio.sounds = sfx
-		add_child(_opening_audio)
-		_opening_audio.start(radio)
-		# The morning (F, 2026-11-16): the city wakes up while the camera flies in. It loaded in the
-		# Day look under the title (the shadows' pipelines are warm); the night comes at the tap.
-		# F, 2026-11-20: it stays, and ends on the game clock's 11:00 (no jump to 14:00 after it).
-		tod.wake(CameraShots.OPEN_TIME)
-		print("opening: the first launch's flyover over Plac Defilad (%.0f s)" % CameraShots.OPEN_TIME)
-		moments.opening(vehicle.global_position, cam_yaw, camera_pitch,
-				PackedStringArray(["Śródmieście · Plac Defilad", "the centre of Warsaw"]))
+		# Who the player is (F, 2026-12-31), then his car close up and home to his own view; a tap ends both.
+		var film := [] if flags._flag_cinematic == "opening" else ["hero_fired"]
+		PixelScene.play(self, film, dialogue, _pause, func(skipped: bool) -> void:
+			moments.ended.connect(_on_opening_ended, CONNECT_ONE_SHOT)
+			_opening_audio = OpeningAudio.new()
+			_opening_audio.sounds = sfx
+			add_child(_opening_audio)
+			_opening_audio.start(radio)
+			moments.opening(vehicle.global_position, cam_yaw, camera_pitch, fcam.behind(), skipped or Access.calm))
 		return
 	var ahead := -vehicle.global_transform.basis.z
 	moments.fly_in(vehicle.global_position, ahead, cam_yaw, camera_pitch, _view_size)
@@ -1403,8 +1397,6 @@ func _event_take() -> void:
 func _on_opening_ended(_what: String) -> void:
 	_opening_on = false
 	print("opening: ended (%s)" % _what)
-	CameraShots.drop_opening(streamer)  # hunt B-22: a skip no longer keeps the flight's sectors wanted
-	tod.end_wake()  # a skip: the day comes in over a second
 	if _opening_audio != null:
 		_opening_audio.flight_ended()
 	if fcam.eyed() and not Access.calm:  # `land`: the swing down behind the car, then the first card over that view
@@ -1907,7 +1899,7 @@ func _build_world() -> void:
 				lounge.auto_how = "terrace" if flags.shisha_flag == "terrace" else "smoke")
 	await LoadYield.tick("shisha")
 	# Bartek's call and the stranded TESŁO cars (none with --no-traffic or --ev=0); it may start from the air.
-	ev_tow = _join(EvTow.new(), self, _ev_free) as EvTow
+	ev_tow = _join(load("res://scripts/ev_tow.gd").new(), self, _ev_free)
 	# `load`, not `preload`, for most activities (TD-55): main.gd's own preloads are all parsed before map_builder.gd's
 	# chain compiles, and those trees together are the launch's memory peak (check_load_memory.gd).
 	for flown: GDScript in [load("res://scripts/striker_lift.gd"), load("res://scripts/cow_lift.gd"), load("res://scripts/speaker_lift.gd")]: (func(a: Activity) -> void: _join(a, self, _ev_free.bind(a))).call(flown.new())  # flown from the air too
@@ -3219,7 +3211,7 @@ func _build_stories(world: Node3D) -> void:
 	if ev_tow != null and not ev_tow.chargers.is_empty():
 		ev_tow.heli_available = func() -> bool: return First10.heli_available(wallet, hud.vehicle_shown)
 		stories.add({"id": "tesla", "pl": "Stanęło TESŁO", "en": "The dead TESŁO", "who": ["Bartek", "Bartek"],
-				"hello": ["", ""], "closed": ["", ""], "at": Vector2.INF, "colour": EvTow.COLOUR,
+				"hello": ["", ""], "closed": ["", ""], "at": Vector2.INF, "colour": ev_tow.COLOUR,
 				"hours": Vector2(-1.0, -1.0), "days": [],
 				"call": ev_tow.story_ring, "ready": ev_tow.story_ready, "meet": func() -> bool: return false, "busy": ev_tow.busy,
 				"idle": ev_tow.idle})
@@ -6978,7 +6970,7 @@ func _note_pad(event: InputEvent) -> void:
 
 func _update_camera(dt: float) -> void:
 	eyes.release(cam, sun, true)
-	var flown := moments != null and moments.playing()
+	var flown := moments != null and moments.playing() and not moments.on_street()
 	_pose_camera(dt)
 	if _camera_source in ["mission", "venue"]:
 		eyes.recheck_tunnel()
@@ -7111,6 +7103,7 @@ func _pose_camera(dt: float) -> void:
 		cam.far = _camera_far(maxf(FollowCamera.CAMERA_DISTANCE, cam.size * 1.6), size, driving, pitch)
 	if lens and (fcam.eyed() or fcam.switching):
 		_view_yaw = eyes.drive(fcam, cam, sun, car, quality, dt, map, streamer)
+		if moments != null: moments.street_frame(cam, car.get_global_transform_interpolated().origin)
 	else:
 		fcam.street_yaw = INF
 	var mode := FollowCamera.VIEW_TOP_DOWN if top_down else eyes.effective(fcam)

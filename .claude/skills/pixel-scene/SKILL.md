@@ -74,7 +74,9 @@ What makes the goal film work:
 
 ## 3. Draw it (look A)
 
-The pattern is `tools/pixel_scenes/smola.py` with its sheets in `art/smola/`; `draw.py` has the grid, palette, letters, `Sprite` and `save`.
+The pattern is `tools/pixel_scenes/hero.py` (`first.py`, `quests.py`) with its sheets in `art/hero/`: people who move and act, a camera that
+moves, close and wide shots. `act.py` is the kit for that (`cells`, `pin`, `put`, `lay`, `lean`, `ease`, `at`, `settle`, `glow`, `shadow`, `cast`, `calm`, `mend`, `film`);
+`draw.py` has the grid, palette, letters, `Sprite` and `save`. (`smola.py` is the older way: good places, but only a few poses.)
 
 1. **The real place is required.** Get a photo of the spot (`python3 -I tools/street_photos.py X Z --r=45 --slug=NAME`; Mapillary's `thumb_original_url` is
    far sharper than the 1024 px the tool saves) or a game shot from it. Photos stay in `refs/`, never in the repo. No photo, no game shot: no picture.
@@ -87,10 +89,25 @@ The pattern is `tools/pixel_scenes/smola.py` with its sheets in `art/smola/`; `d
    noses, no exaggerated muscles, no grimaces". Say that the first attached picture gives only the pixel size, the light and the palette, or its faces come along.
 4. **On the grid.** `snap.py RAW.png art/QUEST/NAME.png --scale=PX --cells=4x2` (`--scale` = the height of a figure in the raw picture / the points you want: people 36-40, a giant
    56, a face 90; `--cut` for busts; `--night` for a night street). View it at 8x: count the poses, a sheet can come with one too many or repeat itself.
-5. **The movement is code**: swap poses on the beat, lift the body a point, fly, shake, open. An action needs the wind-up pose, the hit pose and what follows. Don't slide parts
-   of a background: what stands behind them tears.
-6. Look at a sheet with a picture from every shot, then at the moving film. A shot where nothing moves for half a second gets something. Keep the raw pictures in
-   `/mnt/project-files/pixel-scenes/QUEST/raw/`; the snapped sheets go in the repo.
+5. **Movement: a full sheet for every person who acts.** This step is not optional. F turned down five films on 2026-12-31 ("weak", "jerky") that swapped two or three poses
+   on the beat. They had passed the style check and looked fine as stills: neither shows movement.
+   - One sheet is **one movement of one person in 8 neighbouring pictures**. The prompt that works: "ANIMATION sheet: consecutive frames of ONE movement, the same
+     person at exactly the same size and place in every cell, only what is named moves", then each cell by number: "1 the hand near the chin; 2 the forearm goes down, the hand
+     opens; ...". A walk is spelled out too: contact, down, passing, up, then the other leg.
+   - Name what must not happen: an arm that is one straight bar, a hand without an arm, a second prop. A person who stands goes down to the knees, not to the ribs.
+   - Attach the last sheet of the same person **and** the picture of the prop they hold. One prop has one drawing in all shots.
+   - Keep the sheet uncropped and `pin` it by the point on the ground, or the body jumps with every raised arm. View it at 8x first.
+   - The timing is a hand-made table, `at(((0, 0), (3, 1), (4, 2), ...), f)`: slow wind-up, one or two pictures for the act, a long settle. A gesture somebody has to
+     read stays 6 to 8 pictures; two pictures read as a twitch.
+   - The ground moves as fast as the feet: a step of 40 points in 4 pictures is 10 points a picture. Otherwise he skates.
+6. **Acting.** Each shot has one person who wants something and one who answers: he looks, stops, then acts. The eyes go first, then the head, then the hand. Whoever isn't
+   acting breathes, blinks or goes on with a small job.
+7. **The camera and the room.** Every shot has a slow push, pan or drift (`ease`), layers at their own speed, and something alive behind: steam, leaves, lights, water, a plant.
+   Figures fill at least half the height; show the hand, not the crowd. Nothing black goes past right before the camera: a post that sweeps by reads as a broken picture.
+   Two places at once (a call, a phone's screen) are a slanted split, not a cut.
+8. **Words.** A line stays at least 1.5 s, one of over 30 letters about 2, and never across a cut that changes who speaks. If the line covers what happens, move it (`"top"`, `"left"`, `"right"`).
+9. A shot where nothing moves for half a second gets something. How many pictures repeat the one before (`film` prints it) is **a hint where to look, never a limit**: the cow's films,
+   which F likes best, repeat 50 to 81 %. Keep the raw pictures in `/mnt/project-files/pixel-scenes/QUEST/raw/`; the snapped sheets go in the repo.
 
 Small things (a ball, a badge, sparks, a sticker) are quicker in code: `Sprite` draws the line round them. Letters of 3 x 5 mix up M and N, K and H.
 `pack.py --fps=12` takes the pictures as they are saved; about 100 of them take 0.3 MB. Go on with step 4 from there.
@@ -122,10 +139,22 @@ same picture: NAME_wait (breathes, blinks, looks you over), NAME_ask, NAME_good,
 The activity makes a `PixelTalk`, shows it with `show_talk(talk, then)` and calls `talk.ask(...)`; `answered` comes when the face has reacted. The card stays as the
 way for the autopilot and the checks.
 
-## 6. Done means
+## 6. Before F sees it, and before the merge
+
+The five films of the new opening went to F with the style check green and nobody had laid them beside a film he likes. So, in this order:
+
+1. **Look at every picture yourself**, at 2x, in the order they play: hands and props first (who holds what, where does it go), then feet, then edges.
+2. **Beside the drawn cow.** An agent that didn't build it (`critic`) gets the finished clips with words, F's own words, and `cow_roof` and `cow_clip` (drawn, F's pick of
+   2026-12-31), and looks at full speed, then picture by picture. It gives each film a mark next to the cow's and **names its weakest second**. Weaker than the cow: fix that second and
+   ask again, two rounds at most. A big or doubtful film goes to Astra as well, with our own pictures only.
+3. **`crooked-check`** on the final clip, without telling it what changed. Then fix what it calls a 1, and the 2s that are quick.
+4. Both verdicts, and what was left on purpose, go on the pull request (docs/QUALITY-GATES.md). F gets one short video, the old film above the new one when there was an old one.
+
+## 7. Done means
 
 - `python3 $P/style_check.py $W/frames.npz` passes.
 - `tools/verify.sh --only=pixelscenes`, plus the activity's own step.
-- An agent that didn't build it looks at stills of every beat at phone size (2532 x 1170 and 1334 x 750) and says what happens in them
+- An agent that didn't build it looks at every beat at phone size (2532 x 1170 and 1334 x 750) and says what happens in it
   without being told. If it can't, fix the story, not the pixels.
-- Played in the real game, once to the end and once skipped. F gets the scenes as one short video.
+- Section 6 is done and its verdicts are on the pull request.
+- Played in the real game, once to the end and once skipped.
