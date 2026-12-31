@@ -22,6 +22,13 @@ is about to start", with a time limit, short words and a clear place in the menu
 4. **The clock** starts at the hook: 2:30 to the kick-off. A straight flight takes about 2:06, so one mistake is
    allowed. The clock holds at 2:30 during the pickup film and resumes with the live lift. It counts the
    whole departure. Past zero the match has begun without him and the clock shows its minute.
+   **An optional stop.** Once clear of the club and back from the pickup film, Oskar asks “Jeszcze tylko po
+   jedno?” in a side card while the helicopter keeps flying. “Na stadion” and ten seconds without an
+   answer both keep the stadium route. “Dobra” marks THE TAPCZAN, the craft pub's parody on
+   Sienkiewicza 4. The marked point adds about 122 m to the straight route. Hover in its ring at
+   cruise height or higher for about a second. A crate comes up a separate line to the side of the
+   sofa in 1.5 seconds. “Bezalkoholowe. Mamy mecz.” The stadium becomes the only target again.
+   Fly past the pub towards the stadium to skip the stop. The brief toast confirms the route.
 5. **The stadium.** From 900 m the stands of Stadion Leguminy fill (about a thousand fans doing the wave), the two teams
    warm up (or play, if he is late), and near it the camera tilts to 52° so the pitch is not behind the roof.
    At the entrance off Łazienkowska, under the way in from the city, two police vans and a patrol car stand with
@@ -44,14 +51,23 @@ is about to start", with a time limit, short words and a clear place in the menu
 ## The words
 
 One line at the lift, one over the Palace, one at the stadium, one on a wild swing, the whistle and the last minutes
-from Halina. No small talk (F: "too much text"). check_striker_lift.gd holds the lengths.
+from Halina. Oskar has one question and one delivery line for the optional stop. check_striker_lift.gd holds the lengths.
 
 ## Where it plugs in
 
 - `club_party.gd` and `match_police.gd`: the party and the police, each only on a run.
 - `striker_lift.gd`, an activity of the kit; `striker.gd`, Oskar and the sofa; `stadium_match.gd`, the match.
+- `striker_beer.gd` owns the temporary detour. It projects the pub's coordinates from the map origin,
+  searches the street centreline, and checks the city's roof and crown grids and rail corridors.
+  The one offer waits for a free card slot, at least 45 seconds to kick-off, and a position still
+  farther from the stadium than the pub is. Autopilot and a missing clearance point skip the offer.
+  The activity's target owns the map pin and ring. The shared sling continues to carry the sofa and
+  handles set-down on the pitch. The handover uses the ordinary match clock and has no separate payout.
+  The headless flight check earns three stars with 6.53 s left at set-down. A resumed run starts at
+  the club pickup with a fresh offer.
 - `activity.gd tilt()`, asked through `activities.gd tilted()` by main.gd `_view_pitch`: a mission may ask the camera to look
   further down over a place that hides its own ground. It never looks up from the player's angle.
 - `pacing.json` "striker_lift", `dialogue.json` "striker_lift", "striker_lift_halina", "striker_lift_oskar", wallet job
-  `striker_lift`, flags `--striker=call|fly|carry|pitch|late|hold|dark|gate|film|0`, `--striker-log`.
+  `striker_lift`, flags `--striker=call|fly|carry|beer|pitch|late|hold|dark|gate|film|0`, `--striker-log`.
+  `--striker=beer` starts hooked on just past the club.
 - Everybody is drawn 1.8 times life: at life size a footballer is a dot from the helicopter.

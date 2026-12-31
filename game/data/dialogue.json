@@ -9709,6 +9709,12 @@
     ["Zawiśnij nad kanapą", "Hover over the sofa", {"only": "hint_down"}],
     ["Do helikoptera! (przycisk pojazdu)", "Take the helicopter (the vehicle button)", {"only": "hint_heli"}],
     ["Na Stadion Leguminy", "To Stadion Leguminy", {"only": "hint_pitch"}],
+    ["Jeszcze tylko po jedno?", "Time for one more?", {"only": "beer_ask"}],
+    ["THE TAPCZAN", "THE TAPCZAN", {"only": "beer_place"}],
+    ["Dobra", "Sure", {"only": "beer_yes"}],
+    ["Na stadion", "To the stadium", {"only": "beer_no"}],
+    ["Zawiśnij wysoko nad kręgiem", "Hover high over the ring", {"only": "beer_hover"}],
+    ["Lecimy na stadion.", "On to the stadium.", {"only": "beer_skipped"}],
     ["Buja! Prosto i bez szarpania", "He's swinging! Fly straight, no jerks", {"only": "hint_swing"}],
     ["Zatrzymaj się nad środkiem boiska", "Stop over the middle of the pitch", {"only": "hint_ring"}],
     ["Zostań nad kręgiem, zjeżdża", "Stay over the ring, he's going down", {"only": "hint_hold"}],
@@ -9738,7 +9744,8 @@
     ["To moja rozgrzewka.", "This is my warm-up.", {"only": "hook"}],
     ["Ej! Koktajl mi się wylewa!", "Hey! You're spilling my smoothie!", {"only": "swing"}],
     ["Pałac! Machałem, nikt nie odmachał.", "The Palace! I waved. Nobody waved back.", {"only": "palace"}],
-    ["O, przyszli. Wszyscy do mnie?", "Oh, they came. All for me?", {"only": "stadium"}]
+    ["O, przyszli. Wszyscy do mnie?", "Oh, they came. All for me?", {"only": "stadium"}],
+    ["Bezalkoholowe. Mamy mecz.", "Alcohol-free. We've got a match.", {"only": "beer_handover"}]
   ],
   "vipkac": [
     ["Personal shopperka. Zna każdą torebkę w Vipkacu po imieniu.", "A personal shopper. Knows every bag in Vipkac by its first name.", {"only": "call_shop"}],
