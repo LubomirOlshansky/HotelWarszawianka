@@ -6991,7 +6991,7 @@ func _update_camera(dt: float) -> void:
 		eyes.recheck_tunnel()
 	if _camera_source != "player" and fcam.switching:
 		fcam.cancel()
-	eyes.finish_frame(post_mat)
+	eyes.finish_frame(post_mat, weather)
 	if hud != null:
 		hud.allow_view(_camera_source == "player" and _started and title == null and not _view_lent and not car.in_water)
 
