@@ -10,6 +10,9 @@ extends SceneTree
 ##            default preset (car.gd's own block, untouched) leaves the first contact frame with
 ##            exactly the velocity the v1 table says (keep_along x exp(-scrape / 60) along the wall,
 ##            bounce off it), within 0.01 m/s
+##   hits     mid2 followed for 2.5 s, the gas held: straight on into a wall, and into a 0.4 m post at the
+##            car's middle and near its edge, at 8, 14 and 22 m/s. The nose never jumps; head-on it springs
+##            back and is under way again; the post at the edge is glanced off, never stopped at
 ##   mid      the same 12 cases with --collide=mid's answer: the velocity out is the table's
 ##            (keep_along along the wall, bounce off it), never more than went in, and the head-on
 ##            case's nose kicked off the wall
@@ -26,6 +29,8 @@ const SPEEDS: Array[float] = [8.0, 14.0, 22.0]
 const FACE := -9.5
 const GAP := 0.3
 const TOL := 0.01
+## Mid2: the most the nose may turn in one step (deg). More is a jump that the camera behind the car shows.
+const SNAP_MOST := 6.0
 
 var _problems: Array[String] = []
 var _cases: Array[Dictionary] = []
@@ -128,6 +133,66 @@ func _measure() -> void:
 	print("  measure: following, stopped, head-on, rear-ended, separating, wall and vertical normal")
 
 
+## Mid2 step by step: what a player sees from behind the car.
+func _check_hits() -> void:
+	for s in SPEEDS:
+		await _hit("wall", INF, s)
+		await _hit("post, middle", 0.0, s)
+		await _hit("post, edge", 0.75, s)
+
+
+func _hit(what: String, off: float, s: float) -> void:
+	var world := Node3D.new()
+	root.add_child(world)
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	if off == INF:
+		var box := BoxShape3D.new()
+		box.size = Vector3(400.0, 4.0, 0.4)
+		shape.shape = box
+	else:
+		var post := CylinderShape3D.new()
+		post.radius = 0.2
+		post.height = 4.0
+		shape.shape = post
+	body.add_child(shape)
+	body.position = Vector3(0.0 if off == INF else off, 2.0, -3.0)
+	world.add_child(body)
+	var car := Car.new()
+	car.collide = CollideRules.MID2
+	world.add_child(car)
+	car.set_physics_process(false)
+	car.vel = Vector3(0.0, 0.0, -s)
+	car.forward_speed = s
+	car.throttle = 0.6
+	var snap := 0.0
+	var back := 0.0
+	var least := s
+	var sideways := 0.0
+	for i in 150:
+		await physics_frame
+		var yaw := car.rotation.y
+		car._step(1.0 / 60.0)
+		snap = maxf(snap, absf(rad_to_deg(angle_difference(yaw, car.rotation.y))))
+		back = maxf(back, car.vel.z)
+		least = minf(least, car.vel.length())
+		if i < 30:
+			sideways = maxf(sideways, absf(car.vel.x))
+	var end := car.vel.length()
+	var ok := snap <= SNAP_MOST and car.unsticks == 0 and end >= 4.0
+	if off == INF or off == 0.0:
+		ok = ok and back >= 1.0 and sideways <= s * 0.5
+	else:
+		ok = ok and back <= 0.0 and least >= s * 0.55
+	if off != INF:
+		ok = ok and car.global_position.z < -5.0
+	if not ok:
+		_problems.append("hits: %s at %.0f m/s failed" % [what, s])
+	print("  hits %-12s %4.1f m/s: nose %.1f deg a step at most, back %.1f m/s, slowest %.1f, sideways %.1f, after 2.5 s %.1f m/s at z %.1f %s" % [
+			what, s, snap, back, least, sideways, end, car.global_position.z, "ok" if ok else "FAIL"])
+	world.free()
+
+
 ## Two movers on different normals, one pressure and bump each, one impact for the stronger hit.
 func _check_multiple_contacts() -> void:
 	await physics_frame
@@ -161,6 +226,7 @@ func _check_multiple_contacts() -> void:
 	if feedback != [side]:
 		_problems.append("C05: simultaneous episodes should play one burst for the strongest hit, got %d" % feedback.size())
 	world.free()
+	await _check_hits()
 	_measuring_contacts = false
 
 
@@ -383,7 +449,8 @@ func _judge(dt: float) -> void:
 	if CollideRules.is_v2(preset) and float(ans["kick_deg"]) > 0.0:
 		var turned := rad_to_deg(absf(angle_difference(_yaw0, _car.rotation.y)))
 		note = ", the nose turned %.0f deg" % turned
-		ok = ok and turned >= float(ans["kick_deg"]) - 0.5
+		# (Mid2 gives the turn over the next steps: `_check_hits`.)
+		ok = ok and (turned <= SNAP_MOST if preset == CollideRules.MID2 else turned >= float(ans["kick_deg"]) - 0.5)
 	if not ok:
 		_problems.append("%s %.0f deg %.0f m/s: out %.3f along, %.3f off; the table says %.3f, %.3f" % [preset, c["angle"], c["speed"],
 				absf(along), off, want_along, want_off])

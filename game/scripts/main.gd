@@ -5347,9 +5347,9 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			settings.handling = clampi(int(value), 0, 1)
 			car.set_character(settings.character, settings.handling == 1)
 		"collide":
-			var trial := int(value) == Settings.COLLIDE_PRESETS  # the DEV-only Mid2 trial row, never saved
+			var trial := int(value) == Settings.COLLIDE_PRESETS  # the DEV-only row, the old Medium, never saved
 			settings.collide = settings.collide if trial else clampi(int(value), 0, Settings.COLLIDE_PRESETS - 1)
-			_apply_collide(Car.CollideRules.MID2 if trial else Car.CollideRules.PRESETS[settings.collide])
+			_apply_collide(Car.CollideRules.PRESETS[Settings.COLLIDE_PRESETS if trial else settings.collide])
 		"soft_fences":
 			settings.soft_fences = int(value) == 1
 			_apply_soft_fences(settings.soft_fences)
@@ -5494,8 +5494,8 @@ func _soft_on() -> bool:
 	return settings.soft_fences if settings.persistent else false
 
 
-## Settings rows: the collision answer for the run (--collide=, else the setting; mid by default
-## since F 2026-11-16). A `--nosave` run keeps v1, the measured baseline, unless --collide= asks.
+## Settings rows: the collision answer for the run (--collide=, else the setting; mid2 by default
+## since 2026-12-31). A `--nosave` run keeps v1, the measured baseline, unless --collide= asks.
 func _collide_preset() -> StringName:
 	if flags._flag_collide != &"":
 		return flags._flag_collide
@@ -7117,6 +7117,7 @@ func _pose_camera(dt: float) -> void:
 		cam.far = _camera_far(maxf(FollowCamera.CAMERA_DISTANCE, cam.size * 1.6), size, driving, pitch)
 	if lens and (fcam.eyed() or fcam.switching):
 		eyes.drive(fcam, cam, sun, car, quality, dt, map, streamer)
+		if crash_fx != null: crash_fx.shake_lens(cam, eyes.inside())
 		_view_yaw = rad_to_deg(cam.global_basis.get_euler().y)
 	else:
 		fcam.street_yaw = INF

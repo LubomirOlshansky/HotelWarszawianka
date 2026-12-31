@@ -311,6 +311,7 @@ func start_impact(tier: CollideRules.Feedback, normal: Vector3) -> void:
 	if tier < CollideRules.Feedback.KNOCK or Access.shake() == 0.0:
 		return
 	_impact_tier = tier
+	_lens_tier = tier
 	_impact_normal = normal
 	_impact_usec = Time.get_ticks_usec()
 
@@ -326,6 +327,38 @@ func shake_cam(cam: Camera3D, view_size: float) -> void:
 	var basis := cam.global_transform.basis
 	var direction := Vector2(basis.x.dot(_impact_normal), basis.y.dot(_impact_normal))
 	FollowCamera.translate_view(cam, impact_share(_impact_tier, direction, age) * view_size)
+
+
+## Behind the car and inside it the lens is placed after `shake_cam`, which it then overwrites, so a crash
+## moved nothing there. The lens is thrown the way the car was going (against the hit's normal) by up to
+## LENS_THROW m, eases back over LENS_TIME s and trembles by a LENS_TREMBLE of that; inside, LENS_INSIDE
+## of it. Along the ground only, so it never dips into the road.
+const LENS_THROW: Array[float] = [0.0, 0.0, 0.10, 0.22, 0.38]
+const LENS_TIME: Array[float] = [0.0, 0.0, 0.25, 0.35, 0.45]
+const LENS_RISE := 0.04
+const LENS_TREMBLE := 0.12
+const LENS_INSIDE := 0.25
+var _lens_tier := CollideRules.Feedback.NONE
+
+
+func shake_lens(cam: Camera3D, inside: bool) -> void:
+	if _lens_tier == CollideRules.Feedback.NONE:
+		return
+	var age := (Time.get_ticks_usec() - _impact_usec) * 0.000001
+	if age >= LENS_TIME[_lens_tier]:
+		_lens_tier = CollideRules.Feedback.NONE
+		return
+	cam.global_position += lens_throw(_lens_tier, _impact_normal, age) * (LENS_INSIDE if inside else 1.0)
+
+
+## Where the hit throws the lens `age` seconds after it (m): out in LENS_RISE s, then eased home.
+static func lens_throw(tier: CollideRules.Feedback, normal: Vector3, age: float) -> Vector3:
+	var time := LENS_TIME[tier]
+	if age < 0.0 or age >= time:
+		return Vector3.ZERO
+	var out := smoothstep(0.0, LENS_RISE, age) * (1.0 - smoothstep(LENS_RISE, time, age))
+	var level := Vector3(normal.x, 0.0, normal.z).limit_length()
+	return -level * LENS_THROW[tier] * Access.shake() * out * (1.0 + LENS_TREMBLE * sin(TAU * 13.0 * age))
 
 
 ## Signed offset as a fraction of the view. The initial crash/big punch falls to zero in 40 ms.

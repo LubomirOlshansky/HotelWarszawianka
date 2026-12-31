@@ -272,8 +272,8 @@ func _street_sample() -> void:
 		_fails.append("street sample does not restore the street timers and Elka share")
 	if f.barrier_day != 20261211:
 		_fails.append("street sample does not pin the speed trap and roadworks day")
-	if not f._flag_soft or f._flag_collide != &"mid":
-		_fails.append("street sample does not use soft scenery and mid collisions")
+	if not f._flag_soft or f._flag_collide != &"mid2":
+		_fails.append("street sample does not use soft scenery and the players' collisions")
 	f.parse_with(PackedStringArray(["--street-clubs", "--clock=14:00"]))
 	if not f.street_clubs or not f.street_report or f.live_clock != "14:00" or f.street_seconds != 300:
 		_fails.append("five-minute club report does not keep its requested clock")
