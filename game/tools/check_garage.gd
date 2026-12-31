@@ -65,10 +65,10 @@ const GameCtx := preload("res://scripts/game_ctx.gd")
 const OfferSlot := preload("res://scripts/offer_slot.gd")
 
 
-## Stock triangle counts before the detailed bodies, including both lamp surfaces.
+## Stock triangle counts for cars that still use a simpler body, including both lamp surfaces.
 ## Keep the baseline independent of the builder so a change at both tiers is visible.
 const STOCK_TRIANGLES := {
-	"hatch": 292, "tt": 540, "bolonez": 564, "paszat": 564, "mjata": 548,
+	"tt": 540, "bolonez": 564, "paszat": 564, "mjata": 548,
 	"kadilak": 610, "gr86": 496, "porsza": 530, "bawarka": 790, "mruczelago": 566,
 }
 
@@ -1885,10 +1885,10 @@ func _check_looks() -> void:
 	if pad != null and not pad.visible:
 		problems.append("looks: the underglow did not come back off the bike")
 	# Audit 18 Dec (PR #1687): a quality change that crosses High swaps the body only when the car
-	# stands still, never mid-drive.
+	# stands still, never mid-drive. Use a car that still has two bodies.
 	Tiers.level = Tiers.MEDIUM
 	Models.rich_road = Tiers.level >= Tiers.HIGH
-	car.set_model("hatch")
+	car.set_model("bolonez")
 	var plain: Mesh = (car.get("_body_mesh") as MeshInstance3D).mesh
 	Tiers.level = Tiers.HIGH
 	Models.rich_road = Tiers.level >= Tiers.HIGH
@@ -2350,12 +2350,17 @@ func _check_finishes(id: String, surface: Array) -> void:
 	var wing := false
 	var striped := {}
 	for i in positions.size():
-		if uv[i] != Vector2(Models.HERO, 0.25) or colours[i] != Color.YELLOW:
-			continue
 		var p := positions[i]
+		var glow := 0.25
+		if id == "hatch" and p.z > 1.7 and p.y < 1.05:
+			glow *= 0.5
+		if not uv[i].is_equal_approx(Vector2(Models.HERO, glow)) or colours[i] != Color.YELLOW:
+			continue
 		var side := "left" if p.x < 0 else "right"
 		if id != "hatch" or p.y > 1.55:
 			wing = true
+		elif p.y > 1.35 and p.z > 1.3:
+			striped[side + " spoiler"] = true
 		elif p.y > 1.35:
 			striped[side + " roof"] = true
 		elif p.z < -1.8 and p.y < 0.75:
@@ -2366,7 +2371,7 @@ func _check_finishes(id: String, surface: Array) -> void:
 			striped[side + " tailgate"] = true
 	_expect(id + " GT wing colour and glow", wing, id not in ["bawarka", "mruczelago"])
 	if id == "hatch":
-		_expect("twin stripes across four panels", striped.size(), 8)
+		_expect("twin stripes across five panels", striped.size(), 10)
 
 
 ## The card is kept between visits, including when the language changes between them.
@@ -2419,15 +2424,53 @@ const RICH_LENGTHS := {"hatch": 4.0, "bolonez": 4.34, "paszat": 4.67, "mjata": 3
 		"kadilak": 5.6, "bawarka": 4.5, "mruczelago": 4.58}
 
 
+## Measure visible tread on the bumper plane from the Behind lens. A straight rear
+## elevation misses the occlusion by the overhang. Follow the actual contact patch
+## on each side and require a continuous 6 cm of tyre below or beside the bumper.
+func _check_rear_tyres(body: ArrayMesh) -> void:
+	const EYE := Vector3(0, 6.5, 11.5)
+	var faces := body.get_faces()
+	for side: float in [-1.0, 1.0]:
+		var contact := AABB()
+		for p in faces:
+			if p.x * side > 0.5 and p.z > 0.9 and absf(p.y) < 0.001:
+				contact = AABB(p, Vector3.ZERO) if contact == AABB() else contact.expand(p)
+		_expect("rear tyre %d on road" % side, contact.size.x > 0.06, true)
+		var patch := contact.get_center()
+		var start := EYE.lerp(patch, (EYE.z - 2.0) / (EYE.z - patch.z))
+		# From above, the bottom of the silhouette is on the curved tread
+		# behind the contact patch. Project it onto the same plane as the bumper.
+		for p in faces:
+			if p.y < 0.12 and absf(p.x - patch.x) < 0.11 and absf(p.z - patch.z) < 0.3:
+				start.y = minf(start.y, EYE.lerp(p, (EYE.z - 2.0) / (EYE.z - p.z)).y)
+		var visible := 0
+		for cm in range(7):
+			var ray := start + Vector3.UP * (cm * 0.01 + 0.001) - EYE
+			var closest := Vector3.ZERO
+			for i in range(0, faces.size(), 3):
+				var hit: Variant = Geometry3D.ray_intersects_triangle(EYE, ray, faces[i], faces[i + 1], faces[i + 2])
+				if hit != null and hit.z > closest.z:
+					closest = hit
+			var axle := Vector2(patch.z, Models.HeroBody.AXLE_Y)
+			var radius := Vector2(closest.z, closest.y).distance_to(axle)
+			if closest.z < patch.z or absf(radius - Models.HeroBody.AXLE_Y) > 0.01:
+				break
+			visible = cm
+		_expect("rear tyre %d visible for at least 6 cm (%d cm)" % [side, visible], visible >= 6, true)
+
+
 ## Exercise the road default on either side of the quality cut and the car sheet
 ## override while on Medium. Include the bought wing in the budget.
 func _check_meshes() -> void:
 	var before := Tiers.level
+	var was_blocks := Tiers.blocks
+	Tiers.blocks = false
 	var paint := Models.fin(Color.RED, Models.HERO, 1.0)
 	var stripe := Models.fin(Color.WHITE, Models.HERO, 0.3)
 	for item: Dictionary in Upgrades.CARS:
 		var id := str(item["id"])
 		var kind := str(Models.PLAYER_BODIES.get(id, ""))
+		var always := kind in Models.ALWAYS_RICH
 		var own_wing: Array = []
 		for wing: bool in [false, true]:
 			var label := id + (" with wing" if wing else "")
@@ -2435,7 +2478,7 @@ func _check_meshes() -> void:
 			Models.rich_road = Tiers.level >= Tiers.HIGH
 			var low := Models.player_meshes(paint, stripe, kind, wing)
 			var stock := _triangles(label + " Medium", low)
-			if not wing:
+			if not wing and not always:
 				_expect(label + " stock triangles", stock, STOCK_TRIANGLES.get(id, -1))
 			var sheet := Models.player_meshes(paint, stripe, kind, wing, true)
 			var preview := _triangles(label + " car sheet", sheet)
@@ -2446,13 +2489,19 @@ func _check_meshes() -> void:
 			_expect(label + " car sheet detail", preview, rich)
 			if Models.has_rich_body(kind):
 				_expect(label + " rich body built once", Models.player_meshes(paint, stripe, kind, wing)[0] == high[0], true)
-			if rich > 10000:
-				problems.append("%s: %d triangles at High (budget 10000)" % [label, rich])
+			var budget := 6500 if id == "hatch" else 10000
+			if rich > budget:
+				problems.append("%s: %d triangles at High (budget %d)" % [label, rich, budget])
 			var detailed := RICH_LENGTHS.has(id)
 			_expect(label + " detailed body registered", Models.has_rich_body(kind), detailed)
 			if detailed:
-				_expect(label + " has a detailed body", rich > stock, true)
+				if always:
+					_expect(label + " detailed on Medium", low == high, true)
+				else:
+					_expect(label + " has a detailed body", rich > stock, true)
 				if not high.is_empty() and high[0] != null:
+					if id == "hatch" and not wing:
+						_check_rear_tyres(high[0])
 					var bounds := high[0].get_aabb()
 					for m in high:
 						if m != null:
@@ -2464,13 +2513,19 @@ func _check_meshes() -> void:
 						_expect(label + " retains its own wing", high[0].surface_get_arrays(0) == own_wing, true)
 					else:
 						own_wing = high[0].surface_get_arrays(0)
-				print("%s triangles: %d stock, %d detailed" % [label, stock, rich])
+				print("%s triangles: %d Medium, %d detailed" % [label, stock, rich])
 				for level: int in [Tiers.LOW, Tiers.ULTRA, Tiers.EXPERIMENTAL]:
 					Tiers.level = level
 					Models.rich_road = Tiers.level >= Tiers.HIGH
 					var meshes := Models.player_meshes(paint, stripe, kind, wing)
 					var count := _triangles(label + " " + Tiers.NAMES[level], meshes)
-					_expect(label + " " + Tiers.NAMES[level], count, stock if level == Tiers.LOW else rich)
+					_expect(label + " " + Tiers.NAMES[level], count, stock if level == Tiers.LOW and not always else rich)
+					if always and level == Tiers.LOW:
+						_expect(label + " detailed on Low", meshes == high, true)
+						Tiers.blocks = true
+						var blocks := Models.player_meshes(paint, stripe, kind, wing)
+						Tiers.blocks = false
+						_expect(label + " Blocks simplifies the car", _triangles(label + " Blocks", blocks) < rich, true)
 			else:
 				_expect(label + " unchanged triangles", rich, stock)
 				for i in mini(high.size(), low.size()):
@@ -2479,4 +2534,5 @@ func _check_meshes() -> void:
 					if a != null and b != null and a.get_surface_count() == 1 and b.get_surface_count() == 1:
 						_expect(label + " same surface %d" % i, a.surface_get_arrays(0) == b.surface_get_arrays(0), true)
 	Tiers.level = before
+	Tiers.blocks = was_blocks
 	Models.rich_road = Tiers.level >= Tiers.HIGH
