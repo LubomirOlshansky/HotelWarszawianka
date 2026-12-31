@@ -100,7 +100,10 @@ func _build_ratusz_stops(site: Dictionary) -> void:
 		_o = p.origin
 		_a = p.axis
 		_b = p.inward
-		_g = _ground_under(p.poly) + float(p.h) + 0.1  # the top that _build_platforms draws
+		var at: Vector2 = (p.origin as Vector2) + (p.axis as Vector2) * 2.0 + (p.inward as Vector2) * 1.5
+		_g = map.platform_top(at.x, at.y)  # the slab as drawn: the outline touches the metro's stairwell
+		if is_nan(_g):
+			_g = _ground_under(p.poly) + float(p.h) + 0.1
 		var poly := PackedVector2Array()
 		for q: Vector2 in p.poly:
 			poly.append(Vector2((q - _o).dot(_a), (q - _o).dot(_b)))
