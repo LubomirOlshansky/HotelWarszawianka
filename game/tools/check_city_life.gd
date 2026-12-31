@@ -580,6 +580,7 @@ func _check_walkers_ahead() -> void:
 	var map := WalkerMap.new()
 	var view := WalkerView.new()
 	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL  # `size` is the overhead zoom only here
 	root.add_child(map)
 	root.add_child(view)
 	root.add_child(people)

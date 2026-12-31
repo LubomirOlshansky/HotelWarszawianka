@@ -376,12 +376,13 @@ func _check_street_look() -> void:
 	var screen := Vector2(2868, 1320)
 	var filters := [1, 1, 2, 2, 2]
 	var outlines := [0.30, 0.32, 0.35, 0.35, 0.35]
+	var benches := [40.0, 55.0, 80.0, 110.0, 140.0]
 	for q in Tiers.QUALITY.size():
 		for mode: ViewGraphics.View in [ViewGraphics.View.BEHIND, ViewGraphics.View.INSIDE]:
 			var lens := ViewGraphics.resolve(q, false, false, mode, Camera3D.PROJECTION_PERSPECTIVE, screen, 480.0, 0.5)
 			var classic := ViewGraphics.resolve(q, false, true, mode, Camera3D.PROJECTION_ORTHOGONAL, screen, 480.0, 0.5, 0, q)
 			if lens.view != mode or lens.upscale != filters[q] or not is_equal_approx(lens.outline, outlines[q]) \
-					or lens.lens_weather != (q == Tiers.LOW) or lens.benches != (40.0 if q == Tiers.LOW else 0.0) \
+					or lens.lens_weather != (q == Tiers.LOW) or lens.benches != benches[q] \
 					or lens.fine_visibility != ViewGraphics.Fine.SHOW:
 				problems.append("%s lost the street look for %s" % [Tiers.name_of(q), ViewGraphics.View.keys()[mode]])
 			if classic.scale != Tiers.image_scale(screen, 480.0, q) or classic.upscale != ViewGraphics.Filter.NEAREST \
