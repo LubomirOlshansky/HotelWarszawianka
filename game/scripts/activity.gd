@@ -1257,6 +1257,7 @@ func start() -> void:
 		wallet.release_save()
 	if film != "" and phase == Phase.RUN:
 		play_scenes([film], func() -> void: pass)
+		_intro_up = pixel_scenes
 
 
 # --- the pixel scenes ----------------------------------------------------------------------------
@@ -1264,6 +1265,8 @@ func start() -> void:
 ## GameCtx.scene_up, and the scenes on the screen now.
 var _scene_up: Callable
 var pixel_scenes: PixelScene
+## The film over this run's first moment (`_intro_film`): it goes with the run, or it would hold the game's pause after it.
+var _intro_up: PixelScene
 
 
 ## Plays pixel-art scenes (pixel_scene.gd) full screen, the game still under them, then calls `then`; a tap
@@ -1600,6 +1603,9 @@ func _call_said(choice: String) -> void:
 ## so a subclass can't leave a status line, a card or a beacon behind.
 ## A run that ends tells the director after `_ended` (a call or an offer turned down does not).
 func _end(cool: float) -> void:
+	if pixel_scenes != null and pixel_scenes == _intro_up:
+		pixel_scenes.drop()
+	_intro_up = null
 	close_offer("displaced", "world")
 	_asked_at = Vector2.INF
 	before_accept = Callable()

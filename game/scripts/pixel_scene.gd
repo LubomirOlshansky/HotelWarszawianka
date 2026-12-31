@@ -341,8 +341,13 @@ func _notification(what: int) -> void:
 ## The player has seen enough: all the scenes end.
 func skip() -> void:
 	if _age >= GRACE:
-		skipped = true
-		_end()
+		drop()
+
+
+## The scenes end now: what they were about is over.
+func drop() -> void:
+	skipped = true
+	_end()
 
 
 func _end() -> void:
