@@ -1268,7 +1268,7 @@ func _run_tick(dt: float) -> void:
 		Stage.TO_SHOP:
 			_dare_tick(dt, kmh, v[2])
 			_status("st_shop", _target, at, 0.0)
-			_shop_lines(Vector2(at.x, at.z).distance_to(Vector2(_target.x, _target.z)))
+			_dare_lines(Vector2(at.x, at.z).distance_to(Vector2(_target.x, _target.z)))
 			if _arrived(dt, at, kmh, v[2], _target, _shop_other, SHOP_R):
 				_counter()
 		Stage.TO_PALM:
@@ -1298,6 +1298,17 @@ var _shop_from := 0.0
 var _shop_said := 0
 var _palm_from := 0.0
 var _palm_said := 0
+
+func _shop_lines(left: float) -> void:
+	_shop_said = _drive_lines(SHOP_LINES, _shop_said, _shop_from, left)
+
+
+func _drive_lines(lines: Array, said: int, from: float, left: float) -> int:
+	if said >= lines.size() or from < TRAVEL_LINE_FROM or left < TRAVEL_LINE_END:
+		return said
+	var at := lerpf(from, TRAVEL_LINE_END, float(said + 1) / (lines.size() + 1))
+	return said + 1 if left <= at and _travel_say(lines[said], car) else said
+
 
 ## His dare on the way to Kemal's, the longest quiet drive of the opening: DARE_GOAL m without a hit. It starts
 ## with his first line, only while the way left has room for it (DARE_ROOM, straight line). A knock of BUMP_SPEED
@@ -1355,22 +1366,16 @@ func _dare_knock() -> void:
 		_dare_say_t = DARE_KNOCK_LIFE
 
 
-func _shop_lines(left: float) -> void:
+## The lines on the way with the dare in them: his word on it goes before the next aside, and saying it starts the count.
+func _dare_lines(left: float) -> void:
 	if _dare_say != "":
-		return  # his word on the dare goes before the next aside
+		return
 	if _shop_said == 0 and left < DARE_ROOM:
 		_shop_said = 1
 	var before := _shop_said
-	_shop_said = _drive_lines(SHOP_LINES, _shop_said, _shop_from, left)
+	_shop_lines(left)
 	if before == 0 and _shop_said == 1:
 		_dare = true
-
-
-func _drive_lines(lines: Array, said: int, from: float, left: float) -> int:
-	if said >= lines.size() or from < TRAVEL_LINE_FROM or left < TRAVEL_LINE_END:
-		return said
-	var at := lerpf(from, TRAVEL_LINE_END, float(said + 1) / (lines.size() + 1))
-	return said + 1 if left <= at and _travel_say(lines[said], car) else said
 
 
 func _status(t: String, goal: Vector3, at: Vector3, heat: float) -> void:

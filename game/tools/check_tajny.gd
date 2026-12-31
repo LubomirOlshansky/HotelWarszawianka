@@ -1328,7 +1328,7 @@ func _travel_lines() -> void:
 	t._clear_travel_lines()
 	_expect(not bubbles.panel_busy() and hud.messages.pending_dialogue() == 0,
 			"leaving a leg removes Kebabulo's spoken and queued lines")
-	var tags := Tajny.SHOP_LINES + Tajny.PALM_LINES + ["fly_down", "dare_knock", "dare_won"]
+	var tags := Tajny.SHOP_LINES + Tajny.PALM_LINES + ["fly_down"]
 	for cue: Array in Tajny.FLY_LINES:
 		tags.append(cue[1])
 	for key: String in tags:
@@ -1403,6 +1403,8 @@ func _dare() -> void:
 	_expect(hud.count == "" and is_zero_approx(hud.progress), "the count leaves the mission line")
 	_expect(w.saved.is_empty() and w.zl == 0 and t.bumps == 0 and t.stage == Tajny.Stage.TO_SHOP and hud.hint_en.contains("ring"),
 			"the dare saves nothing, pays nothing, leaves the grade and the way to Kemal's alone")
+	for key: String in ["dare_knock", "dare_won"]:
+		_expect(str(t.w(key)[0]).length() <= 70 and str(t.w(key)[1]).length() <= 70, "the line %s is short" % key)
 	# Unfinished at the door: the stop counts as always. Too short a way: no dare.
 	t._dare_reset()
 	t._dare = true
@@ -1416,7 +1418,7 @@ func _dare() -> void:
 	t._dare_reset()
 	t._shop_said = 0
 	t._shop_from = 390.0
-	t._shop_lines(300.0)
+	t._dare_lines(300.0)
 	_expect(not t._dare and not "way_dare" in said, "no dare where the way left has no room for it")
 	t.queue_free()
 	w.free()
