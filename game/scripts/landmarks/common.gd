@@ -11,6 +11,7 @@ const Neon := preload("res://scripts/neon_signs.gd")  # the dusk loop: sign size
 
 const GOLD := Color("#e8b632")
 
+const MeasuredGroundKit := preload("res://scripts/ground_kit.gd")
 var data: Dictionary
 ## Replaced zones: {"key", "zone": Array[PackedVector2Array] (drop what stands inside),
 ## "keep": Array[PackedVector2Array] (but not inside these), "box": Rect2}.
@@ -199,6 +200,20 @@ func _collide(ring: PackedVector2Array, closed := true) -> void:
 					Vector3(p0.x, g0, p0.y), Vector3(p1.x, g1 + 6.0, p1.y), Vector3(p0.x, g0 + 6.0, p0.y)], _r2)
 			p0 = p1
 			g0 = g1
+
+
+## Trace the measured retail row along the piers and the recessed glass.
+func _measured_shop_row(left: float, right: float, foot: float, top: float, levels: Array[float],
+		spec: Dictionary) -> void:
+	var kit := MeasuredGroundKit.on(self)
+	var records: Array[Dictionary] = kit.kit_ground_row(left, right, foot, top, levels, spec)
+	var wall := PackedVector2Array([_w(left, 0.0)])
+	for opening: Dictionary in records:
+		var span: Vector2 = opening.u
+		wall.append_array(PackedVector2Array([_w(span.x, 0.0), _w(span.x, -0.32),
+			_w(span.y, -0.32), _w(span.y, 0.0)]))
+	wall.append(_w(right, 0.0))
+	_collide(wall, false)
 
 
 ## The foot of a landmark's collision ring: a metre under the ground, but never down into a

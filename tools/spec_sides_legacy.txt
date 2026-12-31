@@ -499,7 +499,6 @@ zabkowska_north_targowa.md
 zabkowska_south_brzeska.md
 zabkowska_south_targowa.md
 zachodni_brzezek.md
-zaglebie_row.md
 zamek.md
 zegar.md
 zielonoswiatkowy.md

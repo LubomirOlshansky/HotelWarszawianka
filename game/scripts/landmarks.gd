@@ -2557,6 +2557,7 @@ const PARTS: Array[String] = [
 	"mlotek",
 	"moliera",
 	"muranow",
+	"femina",
 	"niecala",
 	"niecala_west",
 	"norblin",
@@ -3738,6 +3739,7 @@ func _find_sites() -> void:
 	_run(&"_find_fuel", [])
 	_run(&"_find_bank_marszalkowska", [])
 	_run(&"_find_urzad_miar", [])
+	_run(&"_find_femina_corner", [])
 
 
 # --- building -------------------------------------------------------------------------
@@ -3832,6 +3834,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_kp_wessel", [s])
 			_ when s.has("fuel"):
 				_run(&"_build_fuel", [s])  # every petrol station: its layout is its row of fuel_stations.json
+			"femina_corner":
+				_run(&"_build_femina_corner", [s])
 			"zaglebie_row":
 				_run(&"_build_zaglebie_row", [s])
 			"nowolipie17b":

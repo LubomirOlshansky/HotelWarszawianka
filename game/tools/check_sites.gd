@@ -123,7 +123,7 @@ const BUDGET := {
 		"port_majami": 4200,
 		"port_wtw": 1400,
 		"port_boatyard": 1800,
-		"zaglebie_row": 850, "nowolipie17b": 2250,
+		"zaglebie_row": 4800, "femina_corner": 7600, "nowolipie17b": 2250,
 		"dziennikarstwa": 1650, "artes_liberales": 1350,
 		"kamienica_muranow": 2600,
 		"pasaz_muranow": 1250,
@@ -3033,6 +3033,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._run(&"_build_inflancka_pools", [s])
 		"kino_muranow":
 			marks._run(&"_build_kino_muranow", [s])
+		"femina_corner":
+			marks._run(&"_build_femina_corner", [s])
 		"zaglebie_row":
 			marks._run(&"_build_zaglebie_row", [s])
 		"nowolipie17b":

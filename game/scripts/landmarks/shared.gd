@@ -933,7 +933,7 @@ const SKINS := [
 	{"key": "powszechny", "osm": "Teatr Powszechny", "model": true, "mode": M_STONE, "wall": "#ebe8df", "roof": "#b9babc"},
 	{"key": "mostowski", "osm": "Pałac Mostowskich", "model": true, "mode": M_STONE, "wall": "#eee3c9", "roof": "#9a9ba2"},
 	# The unnamed OSM retail partitions include the terrace behind the pavilion roofs.
-	{"key": "zaglebie_row", "model": true, "mode": M_STONE, "wall": "#663137", "roof": "#71917d",
+	{"key": "zaglebie_row", "model": true, "mode": M_STONE, "wall": "#8e4a3a", "roof": "#6f8f7c",
 			"photo_front": "b7134",
 			# The concave north outline's vertex mean sits outside its own ring.
 			"run": [-2117.55, -1032.12],
