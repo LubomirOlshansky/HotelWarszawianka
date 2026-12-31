@@ -1076,13 +1076,17 @@ func _procurement() -> void:
 			_fails.append("the Promotion List did not keep one fastest row per name: %s" % str(laps))
 	_damaged()
 	var kept := {}
-	var writes := [0]  # one per signal: the host saves once per remember or remember_all
+	var writes := [0]  # the host confirms a purchase with one write
+	var approve := [false]
 	_floor.remember.connect(func(k: String, v: Variant) -> void:
 		kept[k] = v
 		writes[0] += 1)
-	_floor.remember_all.connect(func(d: Dictionary) -> void:
-		kept.merge(d, true)
-		writes[0] += 1)
+	_floor.buy_chair = func(setup: Dictionary, balance: int) -> bool:
+		if not approve[0]:
+			return false
+		kept.merge({"chair3d_setup": setup, "chair3d_balance": balance}, true)
+		writes[0] += 1
+		return true
 	if (Garage.data().get("ratings", []) as Array).size() != 240 or Garage.ratings(8, 0, 0).size() != 4:
 		_fails.append("Procurement's ratings table is not 10 drivers x 6 chairs x 4 kits")
 	_floor.prefs = {"chair3d_balance": 3000}
@@ -1099,6 +1103,10 @@ func _procurement() -> void:
 	if kept.has("chair3d_setup"):
 		_fails.append("Procurement bought a chair without CONFIRM")
 	writes[0] = 0
+	g.press("equip")
+	if not g.visible or _floor.chair == 3 or _floor.prefs.get("chair3d_balance") != 3000:
+		_fails.append("a refused Procurement purchase must leave its confirmation available")
+	approve[0] = true
 	g.press("equip")
 	if writes[0] != 1:
 		_fails.append("a purchase and its debit reached the save in %d writes, not one (R19-G4)" % writes[0])
