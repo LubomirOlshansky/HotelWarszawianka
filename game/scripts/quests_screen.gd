@@ -714,7 +714,7 @@ func _words(key: String, text: String) -> void:
 func _fade_scroll(sc: ScrollContainer) -> void:
 	var ramp := Gradient.new()
 	ramp.set_color(0, Color.WHITE)
-	ramp.set_color(1, Color(1, 1, 1, 0))
+	ramp.set_color(1, Color.TRANSPARENT)  # white at no alpha
 	var fade := GradientTexture2D.new()
 	fade.gradient = ramp
 	fade.fill_to = Vector2(0, 1)
