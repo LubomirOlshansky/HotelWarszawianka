@@ -351,15 +351,22 @@ jobs:
   # `!cancelled()`, not `always()` (2026-12-22): a newer push cancels this run, and an `always()` gate
   # still waits for a runner, which holds the newer run back (#1887 lost an hour). It runs after a
   # failed job just the same.
+  # It runs on a draft too, and fails there (2026-12-31): GitHub counts a SKIPPED required check as
+  # passed, so a gate skipped on a draft let #2290 merge ten seconds after "ready", with no check run.
+  # No condition here may skip it; only a cancelled run leaves it unrun.
   gate:
     needs: [tier, quick, map-setup, map]
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft != true) }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Every job of the "${{ needs.tier.outputs.tier }}" tier passed
         run: |
           echo "tier=${{ needs.tier.result }} quick=${{ needs.quick.result }} map-setup=${{ needs.map-setup.result }} map=${{ needs.map.result }}"
+          if [ "${{ github.event.pull_request.draft }}" = "true" ]; then
+            echo "::error::a draft runs no checks, so its gate is red: mark it ready, and the full run starts"
+            exit 1
+          fi
           if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.tier.result != 'success' }}" = "true" ]; then
             echo "::error::a job of the ${{ needs.tier.outputs.tier }} tier did not pass"
             exit 1
