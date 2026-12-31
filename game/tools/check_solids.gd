@@ -364,7 +364,9 @@ const TOTAL := 43589
 ## 2026-12-31 (Marszałkowska's street fronts, #2292, in the map train #2284): +552 landmark faces, all in (-2, 0)
 ## (41405 → 41957): the walls of the shop fronts, the arcade's line, kiosk and columns, and the paths kept open
 ## round the banks. `--record` on the join; Tamka (#2284) and Świętokrzyska (#2291) move no face in SECTORS.
-const TOTAL_TYPED := 41957
+## 2026-12-31 (the street boxes): two little buildings that are gone north-east of Rondo Dmowskiego leave their walls'
+## faces, in (-2, 0): 41957 → 41941 (-16), `--record` on the branch.
+const TOTAL_TYPED := 41941
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).
@@ -436,7 +438,7 @@ func _initialize() -> void:
 	if not CityBarriers.fence_v2 and total != want:
 		problems.append("S1 the sectors' faces: %d, recorded %d (a re-bake or a collider change: record it in %s)" % [total, want, name])
 	# S6 (PR 1799 audit): the small uses LoD2 covers that map_builder.gd draws from OSM instead
-	# (SMALL_OVER_USES, 8 to 60 m2): in the kiosk's sector each override drops exactly one LoD2 run
+	# (SMALL_OVER_USES, 8 to 71 m2): in the kiosk's sector each override drops exactly one LoD2 run
 	# (0 leaves the box beside the pavilion, 2 would drop a neighbour), and today there is 1.
 	var kiosk_sector := MapBuilder.sector_of(441.0, -729.0)
 	var kiosk_built: Node3D = runtime.build_sector(kiosk_sector)

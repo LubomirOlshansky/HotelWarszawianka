@@ -13843,7 +13843,7 @@ func _build_buildings(st, keep: Array, marks) -> void:
 		var use := str(bld.get("u", ""))
 		if use != "" and SmallBuildings.draws(use) and not bld.has("pil") and not bld.has("cut") and mh < 0.5:
 			# Thin towers (F, 2026-11-07): a researched small building drawn as what it is.
-			SmallBuildings.build(self, st, use, poly, ground, h, hsh)
+			SmallBuildings.build(self, st, use, poly, ground, h, hsh, bld)
 			if SmallBuildings.solid(use):
 				for i in poly.size():
 					var a := poly[i]
@@ -14796,9 +14796,9 @@ func _build_lod2(walls, marks) -> Array:
 
 
 ## Small researched uses that LoD2 covers with a plain box but that small_buildings.gd draws as
-## what they are (the kiosk by Park Odkrywców, 441,-729): [index, outline bounds] of each OSM
-## building with one of these uses, 8 to 60 m2, that LoD2 did not leave to OSM.
-const SMALL_OVER_USES := ["kiosk", "pavilion", "staircase_or_lift_head"]
+## what they are (the kiosk by Park Odkrywców, 441,-729) or, for "none", that are gone:
+## [index, outline bounds] of each OSM building with one of these uses, 8 to 71 m2, that LoD2 did not leave to OSM.
+const SMALL_OVER_USES := ["kiosk", "kiosk_dark", "kiosk_ruch", "pavilion", "staircase_or_lift_head", "none"]
 var _small_hit: Array = []
 ## `_small_overrides` is read once per map data (a sector build or the whole city), not per run.
 var _small_over_cache: Array = []
@@ -14824,7 +14824,7 @@ func _small_overrides() -> Array:
 			continue
 		var poly := _pts(bld["p"])
 		var area := absf(_poly_area(poly))
-		if area < 8.0 or area > 60.0:
+		if area < 8.0 or area > 71.0:
 			continue
 		var lo := poly[0]
 		var hi := poly[0]
