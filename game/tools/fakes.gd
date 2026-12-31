@@ -806,6 +806,51 @@ class Calls extends "res://scripts/activity.gd":
 		_aim = aim
 
 
+## A real save with its atomic temporary file obstructed, as in check_garage.gd.
+class ShopWrite extends RefCounted:
+	var wallet := preload("res://scripts/wallet.gd").new()
+	var receipt := ConfigFile.new()
+	var changes: Array = []
+	var _before: PackedByteArray
+	var _writes: int
+
+	func _init(name: String, balance: int, respect := 0) -> void:
+		wallet.path = "user://check_shop_%s_%d.cfg" % [name, OS.get_process_id()]
+		wallet.zl = balance
+		wallet.respect = respect
+		wallet.changed.connect(_changed)
+
+	func block() -> void:
+		wallet.save()
+		assert(wallet.save_error == OK)
+		_before = FileAccess.get_file_as_bytes(wallet.path)
+		_writes = wallet.write_count()
+		var err := DirAccess.make_dir_absolute(wallet.path + ".tmp")
+		assert(err == OK)
+
+	func failed() -> bool:
+		return wallet.save_error != OK and wallet.write_count() == _writes + 1 \
+				and changes.is_empty() and FileAccess.get_file_as_bytes(wallet.path) == _before
+
+	func unblock() -> void:
+		var err := DirAccess.remove_absolute(wallet.path + ".tmp")
+		assert(err == OK)
+
+	func committed(balance: int, delta: int, publishes := true) -> bool:
+		var writes_ok: bool = wallet.save_error == OK and wallet.write_count() == _writes + 2 and wallet.zl == balance
+		if publishes:
+			return writes_ok and changes == [[balance, delta, balance]]
+		return writes_ok and changes.is_empty() and receipt.load(wallet.path) == OK
+
+	func close() -> void:
+		DirAccess.remove_absolute(wallet.path)
+		wallet.free()
+
+	func _changed(balance: int, _respect: int, delta: int) -> void:
+		var err := receipt.load(wallet.path)
+		changes.append([balance, delta, receipt.get_value("wallet", "zl", -1) if err == OK else -1])
+
+
 class Wallet extends Node:
 	## wallet.gd's: a job paid, inside the pay (first10.gd opens HELI on it).
 	signal job_paid(kind: String)
@@ -840,12 +885,24 @@ class Wallet extends Node:
 		payments.append([amount, gain, kind])
 		job_paid.emit(kind)
 
-	## wallet.gd's `spend`: false (and nothing taken) when there is not enough.
-	func spend(amount: int) -> bool:
-		if amount < 0 or amount > money:
-			return false
-		money -= amount
-		return true
+	## The in-memory purchase, as with a --nosave wallet.
+	func commit_shop(price: int, apply := Callable()) -> String:
+		if price < 0 or (price > 0 and price > money):
+			return "short"
+		money -= price
+		if apply.is_valid():
+			apply.call()
+		saves += 1
+		return ""
+
+	func commit_fine(price: int, loss: int, least: int) -> int:
+		var taken := clampi(respect - least, 0, maxi(loss, 0))
+		if price == 0 and taken == 0:
+			return 0
+		return taken if commit_shop(price, func() -> void: respect -= taken) == "" else -1
+
+	func keep_progress(key: String, value: Variant) -> void:
+		keep[key] = value
 
 	## wallet.gd's `best_time`: the best time under the key, -1.0 when there is none.
 	func best_time(key: String) -> float:

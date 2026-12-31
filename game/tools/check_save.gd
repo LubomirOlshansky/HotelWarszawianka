@@ -1662,17 +1662,17 @@ func _settlement() -> void:
 	w.pay(100, 0)
 	var before := w.write_count()
 	var old := _bytes(_scratch)
-	var bought: bool = w.settle(func() -> bool:
-		var paid := w.spend(30)
-		w.keep_set("settled_purchase", true)
+	var result: String = w.settle(func() -> String:
+		w.pay(30)
+		w.keep_set("settled_reward", true)
 		_expect(_bytes(_scratch) == old, "a settlement changed the disk before its callback returned")
-		return paid
+		return "paid"
 	)
-	_expect(bought and w.write_count() == before + 1, "a settlement returns its result and writes once")
+	_expect(result == "paid" and w.write_count() == before + 1, "a settlement returns its result and writes once")
 	var back := Wallet.new()
 	back.path = _scratch
 	back.load_save()
-	_expect(back.zl == 70 and back.keep.get("settled_purchase") == true, "the settlement reloads with both changes")
+	_expect(back.zl == 130 and back.keep.get("settled_reward") == true, "the settlement reloads with both changes")
 	back.free()
 	w.free()
 
