@@ -18,13 +18,16 @@ extends SceneTree
 ##     (`_stair_skipped`, so neither built nor painted) and is one the site builds (its middle on a
 ##     kit flight's plan); every kit flight the site builds lies in its footprints; a flight whose
 ##     foot (`ground_foot`) or top (`ground_top`) stands on the ground meets it within FLIGHT_TOL.
-## Invariants, no counts. ~40 s (the map's heights and the one site, no sectors).
+## Marszałkowska 138 also checks its individual shop and theatre thresholds without floor rings.
+## Invariants, no counts. ~40 s (the map's heights and the requested sites, no sectors).
 ##   godot --headless --path game --script res://tools/check_site_ground.gd [-- --without=km_]
 ## --without=PREFIX drops the SUNKEN floors whose key starts with it (the before picture: the grid alone).
+## --site=KEY runs only the named ground check.
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const Muranow := preload("res://scripts/landmarks/muranow.gd")
+const StreetSwietokrzyska := preload("res://scripts/landmarks/street_swietokrzyska.gd")
 const MeshProbe := preload("res://tools/mesh_probe.gd")
 const MeshQuality := preload("res://tools/check_mesh_quality.gd")  # the flights' riser and going ranges
 const MAP_PATH := "res://map/centrum.json"
@@ -45,6 +48,7 @@ const SITES := {
 
 var map: Node3D
 var _frames := 0
+var _only := ""
 var problems: Array[String] = []
 
 
@@ -53,6 +57,8 @@ func _initialize() -> void:
 	root.add_child(map)
 	map.setup_streamed(JSON.parse_string(FileAccess.get_file_as_string(INDEX_PATH)), ShaderMaterial.new(), ShaderMaterial.new())
 	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--site="):
+			_only = a.trim_prefix("--site=")
 		if a.begins_with("--without="):
 			var prefix := a.trim_prefix("--without=")
 			var kept: Array[Dictionary] = []
@@ -72,8 +78,11 @@ func _process(_delta: float) -> bool:
 	if _frames < 2:
 		return false
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MAP_PATH))
-	var marks = Landmarks.new(map, data)
+	var marks := Landmarks.new(map, data)
+	var checked := 0
 	for key: String in SITES:
+		if not _only.is_empty() and _only != key:
+			continue
 		var site: Dictionary = {}
 		for s: Dictionary in marks.sites:
 			if s["key"] == key:
@@ -85,9 +94,15 @@ func _process(_delta: float) -> bool:
 		var nf: int = marks.kit_flights.size()
 		marks.build(rec, Rect2(), key)
 		_check_site(key, SITES[key], site, rec, marks.kit_flights.slice(nf), data)
+		checked += 1
+	if _only.is_empty() or _only == "marsz138":
+		_check_marsz138_sills(marks)
+		checked += 1
+	if checked == 0 and problems.is_empty():
+		problems.append("no ground check for %s" % _only)
 	map.queue_free()
 	if problems.is_empty():
-		print("check_site_ground: OK (%d sites)" % SITES.size())
+		print("check_site_ground: OK (%d sites)" % checked)
 		quit(0)
 	else:
 		print("check_site_ground: %d problems" % problems.size())
@@ -95,6 +110,47 @@ func _process(_delta: float) -> bool:
 			print("  " + p)
 		quit(1)
 	return true
+
+
+## Each frame has its own sill. Read the bottom edge from the built mesh and compare both
+## ends and the middle to the pavement half a metre out from the building line.
+func _check_marsz138_sills(marks: Landmarks) -> void:
+	var rec := MeshProbe.Recorder.new()
+	marks.build(rec, Rect2(), "marsz138")
+	var ring := StreetSwietokrzyska.M138_OUTLINE
+	var worst := 0.0
+	var low := INF
+	var high := -INF
+	# Street edge index, name, distance south to north (negative for the centre), door half width.
+	for door: Array in [
+		[1, "KURTYNA", 5.2, 0.69], [3, "link entry", -1.0, 0.68], [5, "theatre", -1.0, 1.20],
+		[7, "ANTRAKT", 5.3, 0.69], [7, "PRASA I LOTTO", 13.0, 0.69],
+		[7, "WIELKI SZEF", 20.6, 0.69], [7, "house entry", 27.9, 0.68], [9, "24H", -1.0, 0.69],
+	]:
+		var a := ring[int(door[0])]
+		var b := ring[int(door[0]) + 1]
+		var along := a.direction_to(b)
+		var out := Vector2(along.y, -along.x)
+		var distance: float = door[2]
+		var centre := a + along * (a.distance_to(b) * 0.5 if distance < 0.0 else distance)
+		var hw: float = door[3]
+		var sill := INF
+		for vert: Vector3 in rec.pos:
+			var offset := Vector2(vert.x, vert.z) - centre
+			if absf(offset.dot(along)) <= hw + 0.004 and absf(offset.dot(out) - 0.03) < 0.002:
+				sill = minf(sill, vert.y)
+		if is_inf(sill):
+			problems.append("marsz138: %s has no frame on the door line" % door[1])
+			continue
+		low = minf(low, sill)
+		high = maxf(high, sill)
+		var error := 0.0
+		for u: float in [-hw, 0.0, hw]:
+			error = maxf(error, absf(_h(centre + along * u + out * 0.5) - sill))
+		worst = maxf(worst, error)
+		if error > SILL_TOL:
+			problems.append("marsz138: %s sill is %.3f m off the pavement" % [door[1], error])
+	print("check_site_ground: marsz138 sill heights %.2f–%.2f m, worst pavement difference %.3f m" % [low, high, worst])
 
 
 func _check_site(key: String, spec: Dictionary, site: Dictionary, rec, flights: Array, data: Dictionary) -> void:

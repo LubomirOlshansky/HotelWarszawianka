@@ -700,6 +700,7 @@ const BUDGET := {
 	"slominskiego5": 7925,  # 6604 measured + 20%
 	"roma_office": 5000, "nowogrodzka_urzad": 5000, "nowogrodzka_palac": 5000,
 	"marsz136": 2700,  # 2026-12-24 the portico house on the Świętokrzyska crossing (first_route.gd)
+	"marsz138": 6500,  # Two porticos, the theatre marquee and shops at the first left turn.
 	"wolf_marszalkowska": 5000, "pko_marszalkowska": 5000,  # Aleje offices, 2026-12-26
 	"marszalkowska_87": 6000, "marszalkowska_85": 6000, "wspolna_47": 4500,
 	"swieto30": 3500,  # 2026-12-24 the first customer's long block (first_route.gd)
