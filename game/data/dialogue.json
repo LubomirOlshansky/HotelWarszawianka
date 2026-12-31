@@ -9357,7 +9357,7 @@
     ["Trzysta metrów bez stuknięcia. Czat mówi, że nie dasz rady.", "300 metres without a hit. Chat says you can't.", {"only": "way_dare"}],
     ["Słyszałem aż tutaj. Liczymy od zera.", "I heard that from here. Back to zero.", {"only": "dare_knock"}],
     ["Trzysta! W Warszawie to już papiery na instruktora.", "300! In Warsaw that makes you a driving instructor.", {"only": "dare_won"}],
-    ["{m}/{goal} m", "{m}/{goal} m", {"only": "dare_count"}],
+    ["czysto {m} m", "clean {m} m", {"only": "dare_count"}],
     ["Trzymaj torbę prosto. Sos nie ma pasów.", "Keep the bag upright. The sauce has no seat belt.", {"only": "palm_bag"}],
     ["Pod Palmą zawsze biorę stolik na zewnątrz.", "At the Palm I always ask for a table outside.", {"only": "palm_guest"}],
     ["KEBAB U KEMALA", "KEBAB U KEMALA", {"only": "menu_title"}],

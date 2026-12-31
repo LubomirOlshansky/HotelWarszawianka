@@ -1379,7 +1379,7 @@ func _dare() -> void:
 	_expect(said == ["way_dare"] and t._dare and t._dare_m == 0.0, "his dare is the first line on the way: %s" % [said])
 	for i in 6:
 		t._run_tick(1.0)
-	_expect(is_equal_approx(t._dare_m, 100.0) and hud.count.contains("100/300") and is_equal_approx(hud.progress, 1.0 / 3.0),
+	_expect(is_equal_approx(t._dare_m, 100.0) and hud.count.contains(" 100 m") and is_equal_approx(hud.progress, 1.0 / 3.0),
 			"six seconds at 60 km/h are 100 m in the mission line (%s)" % hud.count)
 	hit.call(4.9, 4.9)
 	hit.call(12.0, 1.0)
@@ -1396,7 +1396,7 @@ func _dare() -> void:
 	_expect(said.count("dare_knock") == 1, "he remarks on the first knock only")
 	for i in 19:
 		t._run_tick(1.0)
-	_expect(not t._dare and said.count("dare_won") == 1 and hud.count.contains("300/300"),
+	_expect(not t._dare and said.count("dare_won") == 1 and hud.count.contains(" 300 m"),
 			"300 m clean: his word once and the full count (%s, %s)" % [said, hud.count])
 	hit.call(9.0, 9.0)
 	_expect(t._dare_m == Tajny.DARE_GOAL, "a knock after it takes nothing back")

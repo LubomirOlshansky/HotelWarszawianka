@@ -1389,7 +1389,7 @@ func _status(t: String, goal: Vector3, at: Vector3, heat: float) -> void:
 	var count := ""
 	var fill := heat if stage == Stage.TO_PALM else 0.0
 	if stage == Stage.TO_SHOP and (_dare or _dare_shown > 0.0):
-		count = _pick("dare_count").format({"m": floori(_dare_m), "goal": roundi(DARE_GOAL)})
+		count = _pick("dare_count").format({"m": floori(_dare_m)})
 		fill = _dare_m / DARE_GOAL
 	status(_pick("banner"), count, "%d m" % m, l, fill, Color(0, 0, 0, 0), "", icons)
 
