@@ -26,6 +26,12 @@ const FRAME_BOTTOM := 0.5
 
 func _init() -> void:
 	var problems: Array[String] = []
+	var game := Main.new()
+	game.flying = true
+	game.fcam.request(FollowCamera.VIEW_HIGH, false, "")
+	if game.eyes.owner(game, Vector3.ZERO, Vector4.ZERO, -30.0, -30.0, 0.0, 0.016) != "vehicle":
+		problems.append("takeoff during a view change must grant the helicopter the picture")
+	game.free()
 	var base: float = FollowCamera.HELI_START
 	# Build 20 (B20-13 with Astra's warning): the helicopter's view is its own, not the car's zoom ×
 	# 1.79, so the 40 m car start doesn't fly a 71 m view; its zoom steps are its own too.

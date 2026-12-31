@@ -138,6 +138,8 @@ var race_spots := false
 ## classic). Build 26 also offers 7 Behind and 6 Inside. Every save writes the view, so one from build 20 or 21 can't tell a chosen Wznosząca from
 ## the old start: it stays.
 var camera_view := FollowCamera.VIEW_NORMAL
+## The overhead choice still belongs to the player while a street view is saved.
+var camera_above := FollowCamera.VIEW_NORMAL
 ## F 2026-11-20: Promo Mode (promo_mode.gd), DEV → "Tryb promo · Promo mode", key "promo"; off by
 ## default. `promo_shots`: its saved frames, "x,y,z,yaw,pitch,size,hour,date" each.
 var promo := false
@@ -351,6 +353,8 @@ func load_file() -> void:
 		ghost_scale = 1.0
 	var saved_camera: Variant = cfg.get_value("display", "camera_view", FollowCamera.VIEW_NORMAL)
 	camera_view = FollowCamera.valid_view(saved_camera)
+	var above: Variant = cfg.get_value("display", "camera_above", FollowCamera.VIEW_NORMAL)
+	camera_above = camera_view if camera_view in [FollowCamera.VIEW_NORMAL, FollowCamera.VIEW_RISING] else FollowCamera.above(above)
 	if not saved_camera is int or saved_camera != camera_view:
 		pitch = FollowCamera.DEFAULT_PITCH
 	promo = bool(cfg.get_value("debug", "promo", promo))
@@ -449,6 +453,7 @@ func save() -> void:
 	cfg.set_value("display", "pitch", pitch)
 	cfg.set_value("display", "ghost_scale", ghost_scale)
 	cfg.set_value("display", "camera_view", camera_view)
+	cfg.set_value("display", "camera_above", camera_above)
 	cfg.set_value("debug", "promo", promo)
 	cfg.set_value("debug", "test_device", test_device)
 	cfg.set_value("debug", "tajny_on", tajny)

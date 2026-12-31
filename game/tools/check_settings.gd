@@ -147,6 +147,7 @@ func _initialize() -> void:
 	var bad := ConfigFile.new()
 	bad.set_value("game", "rivals", 9)
 	bad.set_value("display", "camera_view", 99)
+	bad.set_value("display", "camera_above", Main.FollowCamera.VIEW_CABIN)
 	bad.set_value("display", "pitch", 50.0)
 	bad.save(SCRATCH_OLD)
 	var br := Settings.new()
@@ -155,14 +156,15 @@ func _initialize() -> void:
 	if br.rivals != Settings.RIVALS_LEVELS - 1:
 		print("check_settings: a saved rivals 9 loads as %d" % br.rivals)
 		same = false
-	if Main.FollowCamera.camera_row(br.camera_view, br.pitch) != 0:
+	if Main.FollowCamera.camera_row(br.camera_view, br.pitch) != 0 or br.camera_above != Main.FollowCamera.VIEW_NORMAL:
 		print("check_settings: an invalid camera ID should load as Classic")
 		same = false
 	for mode: int in [Main.FollowCamera.VIEW_HIGH, Main.FollowCamera.VIEW_CABIN]:
+		a.camera_above = Main.FollowCamera.VIEW_RISING
 		a.camera_view = mode
 		a.save()
 		b.load_file()
-		if b.camera_view != mode or b.view != 40.0:
+		if b.camera_view != mode or b.camera_above != Main.FollowCamera.VIEW_RISING or b.view != 40.0:
 			print("check_settings: camera view %d and the overhead zoom should survive a save" % mode)
 			same = false
 	# H1: saves from before the „Charakter jazdy" slider: Sport is its right end, Cruise the new
@@ -506,6 +508,7 @@ func _restore_defaults() -> bool:
 	settings.nav_hints = Access.Hints.QUIET
 	game.settings = settings
 	game.top_down = game.fcam.set_mode(Main.FollowCamera.VIEW_CABIN)
+	settings.camera_above = Main.FollowCamera.VIEW_RISING
 	settings.camera_view = Main.FollowCamera.VIEW_CABIN
 	game._started = true
 	game.car = Main.Car.new()
@@ -521,7 +524,7 @@ func _restore_defaults() -> bool:
 	settings.grade = Grades.SETTING.find("neon")
 	game._on_setting("night_look", Grades.DEV_NIGHT.find("moon"), true)
 	game._on_setting("defaults", 1)
-	var ok := settings.writes == 1 and game.blips == 1 and settings.quality == Settings.AUTO \
+	var ok := settings.camera_above == Main.FollowCamera.VIEW_NORMAL and settings.writes == 1 and game.blips == 1 and settings.quality == Settings.AUTO \
 			and game.fcam.mode == Main.FollowCamera.VIEW_NORMAL and settings.camera_view == Settings.new().camera_view \
 			and is_equal_approx(settings.character, Settings.CHARACTER_DEFAULT) \
 			and settings.nav_hints == Access.Hints.BALANCED and Access.nav_hints == Access.Hints.BALANCED
@@ -529,6 +532,13 @@ func _restore_defaults() -> bool:
 		print("A27 Restore Defaults called save %d times and played %d blips" % [settings.writes, game.blips])
 	if settings.grade != Settings.new().grade or game.tod.grade != "moon":
 		print("Restore Defaults should reset Colours and keep the session's Moon override")
+		ok = false
+	var writes := settings.writes
+	game._on_setting("angle", 1)
+	game._set_view(Main.FollowCamera.VIEW_HIGH, true, true, "hud")
+	game._set_view(Main.FollowCamera.VIEW_CABIN, true, true, "hud")
+	if settings.writes != writes + 3 or settings.camera_above != Main.FollowCamera.VIEW_RISING or settings.camera_view != Main.FollowCamera.VIEW_CABIN:
+		print("Each camera choice should save once and remember the last overhead mode")
 		ok = false
 	ok = _check_night_picker(game) and ok
 	ok = _check_collision_picker(game) and ok

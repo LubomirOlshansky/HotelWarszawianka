@@ -188,7 +188,7 @@ func _open_world() -> void:
 		root.add_child(n)
 
 
-func _make(script: GDScript, flag := "") -> Node:
+func _make(script: GDScript, flag := "", loan: RaceBench.ViewLoan = null) -> Node:
 	var a: Node = script.new()
 	var ctx := GameCtx.new()
 	ctx.flags = {"closed_race_flag": "", "rally_flag": flag, "autopilot": false, "out_dir": ""}
@@ -202,7 +202,12 @@ func _make(script: GDScript, flag := "") -> Node:
 	ctx.soft_things = _soft
 	ctx.car = _car
 	ctx.vehicle = func() -> Array: return _here
-	ctx.lend_view = func(v: int) -> void: _views.append(v)
+	if loan != null:
+		loan.attach(ctx, root)
+	ctx.lend_view = func(v: int) -> void:
+		_views.append(v)
+		if loan != null:
+			loan._lend_view(v)
 	ctx.place_car = func(at: Vector3, yaw: float) -> void:
 		_car.position = at
 		_car.rotation.y = yaw
@@ -353,7 +358,8 @@ func _exits(row: Dictionary) -> void:
 	var spot := Vector2(row["spot"][0], row["spot"][1])
 	var density: float = _traffic.density
 	for how: String in ["quit_fade", "quit_set", "quit_count", "quit_race", "busted", "other_view", "freed"]:
-		var a := _make(Rally)
+		var loan := RaceBench.ViewLoan.new() if how == "other_view" else null
+		var a := _make(Rally, "", loan)
 		var director := _director(a)
 		_views.clear()
 		_soft.hits = Callable()
@@ -407,12 +413,16 @@ func _exits(row: Dictionary) -> void:
 			"other_view":
 				a._result(false)
 				a._braked = a.way.donuts[0]
-				a.settings.camera_view = Rally.FollowCamera.VIEW_HIGH  # the player drives the city from behind too
+				_expect(loan.preserves(int(row["view"])), "Karowa borrows Behind and preserves both preferences")
 				a.card_pressed(1)
 				_step(a, func() -> bool: return a.stage == Rally.Stage.RACE)
 				_expect(a._from_above and _views == [int(row["view"]), Rally.FollowCamera.VIEW_NORMAL] and a.attempt_name() == "rally_%s_above" % id, "R5 %s: the other view: %s %s" % [id, _views, a.attempt_name()])
 				_expect(a._braked == null and _hud.race_view, "R5 %s: the rematch inherits the brake cue or unlocks the phone" % id)
+				_expect(loan.preserves(Rally.FollowCamera.VIEW_NORMAL), "Karowa borrows Above without overwriting Rising")
 				a.drop(true)
+				_expect(loan.preserves(-1), "Karowa restores the saved seat after the rematch")
+				loan.hud.free()
+				loan.free()
 				_wallet.keep.erase(Rally.KEEP)
 			"freed":
 				a.free()

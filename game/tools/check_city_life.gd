@@ -445,6 +445,7 @@ class WalkerView extends Node3D:
 	var view_centre := Vector2.ZERO
 	var view_right := Vector2.DOWN
 	var view_ahead := Vector2.RIGHT
+	var view_switch := false
 	var view_half := Vector2(30.0, 20.0)
 	var player_pos := Vector3.ZERO
 	var player_vel := Vector3(12.0, 0.0, 0.0)
