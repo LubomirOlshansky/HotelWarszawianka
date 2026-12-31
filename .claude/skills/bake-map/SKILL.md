@@ -92,6 +92,11 @@ If the counts change on purpose (the map grows, a POI kind is added), update `EX
 `tools/check_map_data.py` and the numbers in DEVELOPMENT.md "Map data" in the same change, and say
 in the report what changed and why.
 
+A re-bake of the lane graph renumbers edges and moves lanes, so the cars that come out of driveways need
+their list again: `python3 -I tools/parking_moves.py`, then on the baked city
+`godot --headless --path game --script res://tools/parking_survey.gd -- --check` (its header says what to do
+when it finds a blocked place). `verify.sh --only=parkingmoves` fails until the list fits.
+
 ## Checks for roads, decks and the lane graph
 
 - **First, the whole-map check** (loop 3a): `python3 -I tools/check_roads.py` runs rules C1-C10

@@ -37,6 +37,7 @@ extends Node
 ##   flash (police.gd `trap_flashes`) on the way, finds E25.
 ## Nothing runs per frame but a timer: one tick every TICK s.
 
+const Chatter := preload("res://scripts/chatter.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
@@ -156,6 +157,7 @@ var _tick_n := 0
 var _last_honk := -100.0
 var _last_bubble := -100.0
 var _bubbled := {}
+var _passed_bubbles := {}
 ## Asked before the people at a stop beside the standing car speak, with where from (a Callable giving the
 ## point): true when it took the word (roof_tricks.gd: a taxi sign or a sofa on the roof).
 var first_word := Callable()
@@ -1128,7 +1130,11 @@ func _stop_mouth(st: Dictionary) -> Callable:
 
 
 func _stop_bubble(car: Vector2, kmh: float, flying: bool, hour: float) -> void:
-	if flying or kmh >= 1.0 or dialogue == null:
+	if flying or dialogue == null:
+		return
+	if kmh >= 1.0:
+		if kmh > Chatter.STREET_KMH and kmh <= Chatter.MUTE_KMH:
+			_pass_stop(car, hour)
 		return
 	for i: int in _near:
 		var st: Dictionary = stops[i]
@@ -1142,14 +1148,51 @@ func _stop_bubble(car: Vector2, kmh: float, flying: bool, hour: float) -> void:
 			return
 		if _now - float(_bubbled.get(i, -1000.0)) < BUBBLE_AGAIN:
 			continue
+		var night := not (hour >= DAY_FROM and hour < DAY_TO)
+		var street: bool = dialogue.has_method("street_speech") and dialogue.street_speech()
+		var anchor := _waiting_mouth(i) if street else _stop_mouth(st)
+		if not anchor.is_valid():
+			continue
+		var line: Array = dialogue.say_ambient(anchor, "", "bus_stop", "night" if night else "", 4.0, BUBBLE, 2.2, night)
+		if line.is_empty() and street:
+			continue
 		_bubbled[i] = _now
 		_last_bubble = _now
 		stop_bubbles += 1
-		var night := not (hour >= DAY_FROM and hour < DAY_TO)
-		dialogue.say_ambient(_stop_mouth(st), "", "bus_stop", "night" if night else "", 4.0, BUBBLE, 2.2, night)
 		if log_on:
 			print("buses: a bus_stop line at the stop at %.0f, %.0f" % [at.x, at.y])
 		return
+
+
+## Use the occupied stops already in the waiting-figure pool. The same pool
+## invalidates the mouth when the last rider boards or the stop streams out.
+func _pass_stop(car: Vector2, hour: float) -> void:
+	if not dialogue.has_method("passing_street") or not dialogue.passing_street():
+		return
+	for i: int in _near:
+		var figures: Array = _wait_fig.get(i, [])
+		if figures.is_empty() or _now - float(_passed_bubbles.get(i, -INF)) < BUBBLE_AGAIN:
+			continue
+		var at: Vector2 = figures[0][1]
+		if car.distance_squared_to(at) > Chatter.PASS_RANGE * Chatter.PASS_RANGE:
+			continue
+		var night := not (hour >= DAY_FROM and hour < DAY_TO)
+		if not dialogue.say_ambient(_waiting_mouth(i), "", "bus_stop", "night" if night else "", 4.0, BUBBLE, 2.2, night).is_empty():
+			_passed_bubbles[i] = _now
+			stop_bubbles += 1
+			return
+
+
+func _waiting_mouth(i: int) -> Callable:
+	var figures: Array = _wait_fig.get(i, [])
+	if figures.is_empty():
+		return Callable()
+	var at: Vector2 = figures[0][1]
+	var y: float = map.ground_height(at.x, at.y) if map != null else 0.0
+	var mouth := Vector3(at.x, y + 2.0, at.y)
+	return func() -> Vector3:
+		var waiting: Array = _wait_fig.get(i, [])
+		return mouth if not waiting.is_empty() and waiting[0][1] == at else Vector3.INF
 
 
 ## --bus-log: a line on the state.

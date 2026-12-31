@@ -421,6 +421,10 @@ func set_nav_turn_busy(busy: bool) -> void:
 	if busy:
 		_nav_turn_at = clock
 	nav_turn_busy = busy
+	if busy:
+		for i in range(_active.size() - 1, -1, -1):
+			if _active[i].get("street", false):
+				_retire(_active[i])
 	_update_attention()
 
 
@@ -518,6 +522,9 @@ func _update_attention() -> void:
 func contends(a: Dictionary, b: Dictionary) -> bool:
 	if a.channel in LINE and b.channel in LINE:
 		return true
+	if a.get("street", false) or b.get("street", false):
+		return (a.channel in LINE or a.channel in ["bubble", "coach"]) \
+				and (b.channel in LINE or b.channel in ["bubble", "coach"])
 	return attention != STOPPED and (a.channel in LINE or a.channel == "bubble") and (b.channel in LINE or b.channel == "bubble") \
 			and not (a.channel == "bubble" and b.channel == "bubble" and context == CHASE)
 
@@ -808,9 +815,21 @@ func _fits(q: Dictionary, words: int) -> bool:
 	return limit > 0 and (attention == STOPPED or q.words <= BURST) and spent + _reserved + words <= limit
 
 
+## Roadside speech has one chance to start, including at a stop. Leave the
+## slot alone until the current caption's fade ends or a required line takes it.
+func street_slot_open() -> bool:
+	return not street_interrupted() and _active.is_empty()
+
+
+func street_interrupted() -> bool:
+	return nav_turn_busy or airborne or _decision_up or (decision_up.is_valid() and bool(decision_up.call()))
+
+
 ## One moving caption. At a stop the independent rectangles may be used together. A protected
 ## broadcast keeps its whole reading window even when tune emits a synchronous station label.
 func _rule(q: Dictionary) -> int:
+	if q.get("street", false) and not street_slot_open():
+		return DROP
 	if q.has("availability") and not q.availability.call():
 		return DROP
 	# A queued caption may cross a stop or a language switch. Reprice it
@@ -866,7 +885,7 @@ func _rule(q: Dictionary) -> int:
 		if q.channel == "panel" and live.channel == "bubble":
 			continue
 		if live.slot == q.slot:
-			if q.channel == "bubble" and (attention == STOPPED or context == CHASE):
+			if q.channel == "bubble" and (attention == STOPPED or context == CHASE) and not live.get("street", false):
 				continue
 			if q.channel == "panel" and context == CHASE:
 				continue
