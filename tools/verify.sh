@@ -1238,11 +1238,11 @@ fi
 # side by side: from the title, in the view from behind, with the player's own collisions and fences.
 opening_play() {
 	local pick t0=$EPOCHREALTIME
-	local -a pids picks=(story boars)
+	local -a pids homes picks=(story boars)
 	for pick in $picks; do
 		# Each its own user folder: two games that start together make the same shader cache folder, and one fails.
-		mkdir -p $logs/opening-play-$pick-user
-		XDG_DATA_HOME=$logs/opening-play-$pick-user GODOT=$(command -v $GODOT) limited $STEP_LIMIT python3 -I tools/opening_play.py --pick=$pick > $logs/opening-play-$pick.log 2>&1 &
+		homes+=($(mktemp -d ${TMPDIR:-/tmp}/opening-play-XXXXXX))
+		XDG_DATA_HOME=$homes[-1] GODOT=$(command -v $GODOT) limited $STEP_LIMIT python3 -I tools/opening_play.py --pick=$pick > $logs/opening-play-$pick.log 2>&1 &
 		pids+=($!)
 	done
 	local i code
@@ -1257,6 +1257,7 @@ opening_play() {
 			row FAIL "opening-play $pick" $secs "exit $code: ${line:-no verdict line} ($logs/opening-play-$pick.log)"
 		fi
 	done
+	for i in $homes; do python3 -I tools/safe_rm.py --root ${TMPDIR:-/tmp} $i > /dev/null; done
 }
 
 skip_prebuilt() {
