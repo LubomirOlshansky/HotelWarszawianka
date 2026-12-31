@@ -1667,8 +1667,8 @@ static func bike_mesh() -> ArrayMesh:
 	var black := [Color("#202024"), Models.FIXED]
 	var parts := [dark, cream, grey, wood, skin, black, black, shirt, skin, hair, trousers, trousers, shirt]
 	var Z := [Vector3.ZERO, Vector3.ZERO]
-	var wf := Models.tyre_ring(Vector3(0, 0.33, -0.52), 0.64, 0.05)
-	var wr := Models.tyre_ring(Vector3(0, 0.33, 0.52), 0.64, 0.05)
+	var wf := Models.tyre_ring(Vector3(0, 0.33, -0.52), 0.64, 0.08)
+	var wr := Models.tyre_ring(Vector3(0, 0.33, 0.52), 0.64, 0.08)
 	var frame := [Vector3(0, 0.62, 0), Vector3(0.05, 0.06, 0.98)]
 	var basket := [Vector3(0, 0.85, -0.62), Vector3(0.36, 0.24, 0.3)]
 	var bar := [Vector3(0, 1.0, -0.46), Vector3(0.5, 0.04, 0.04)]
@@ -1682,7 +1682,7 @@ static func bike_mesh() -> ArrayMesh:
 	parts = tyres + parts
 	var commuter := wf + wr + [frame, Z, Z, Z, Z, bar, seat] + rider
 	var rowerilo := wf + wr + [Z, frame, basket, Z, Z, bar, seat] + rider
-	var cargo := Models.tyre_ring(Vector3(0, 0.25, -1.0), 0.5, 0.05) + wr + [[Vector3(0, 0.55, -0.25), Vector3(0.05, 0.06, 1.5)],
+	var cargo := Models.tyre_ring(Vector3(0, 0.25, -1.0), 0.5, 0.08) + wr + [[Vector3(0, 0.55, -0.25), Vector3(0.05, 0.06, 1.5)],
 			Z, Z, [Vector3(0, 0.62, -0.62), Vector3(0.62, 0.42, 0.62)], [Vector3(0, 0.98, -0.62), Vector3(0.2, 0.2, 0.2)],
 			bar, seat] + rider
 	var parked := wf + wr + [Z, frame, basket, Z, Z, bar, seat, Z, Z, Z, Z, Z, Z]
@@ -1750,7 +1750,7 @@ static func scooter_mesh() -> ArrayMesh:
 			for k in Models.TYRE_RING - 1:
 				wheels.append(Z)
 		ringed.append(wheels + shape.slice(2))
-	var round_wheels := Models.tyre_ring(Vector3(0, 0.34, -0.55), 0.68, 0.05) + Models.tyre_ring(Vector3(0, 0.34, 0.5), 0.68, 0.05)
+	var round_wheels := Models.tyre_ring(Vector3(0, 0.34, -0.55), 0.68, 0.08) + Models.tyre_ring(Vector3(0, 0.34, 0.5), 0.68, 0.08)
 	return Models.figure(family_mesh(tyres + parts.slice(2), [ringed[0], ringed[1], round_wheels + cyclist, ringed[2]]), "roller")
 
 

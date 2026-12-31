@@ -2689,17 +2689,18 @@ const TYRE_RING := 8
 
 ## A bicycle wheel of the light rider meshes, `d` m across and `w` wide: a ring of TYRE_RING boxes
 ## [centre, size] (top, bottom, front, back and four corners). A single box a wheel read as a flat
-## black slab by the rider's feet from behind the car (31 Dec 2026).
+## black slab by the rider's feet from behind the car (31 Dec 2026). The tyre is 0.3 of the radius
+## thick: at 0.2 a far wheel broke up into four black sticks.
 static func tyre_ring(centre: Vector3, d: float, w: float) -> Array:
 	var r := d * 0.5
-	var t := r * 0.2
+	var t := r * 0.3
 	var out: Array = []
 	for sgn: float in [-1.0, 1.0]:
 		out.append([centre + Vector3(0, sgn * (r - t * 0.5), 0), Vector3(w, t, r)])
 		out.append([centre + Vector3(0, 0, sgn * (r - t * 0.5)), Vector3(w, r, t)])
 	for y: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
-			out.append([centre + Vector3(0, y, z) * r * 0.62, Vector3(w, r * 0.34, r * 0.34)])
+			out.append([centre + Vector3(0, y, z) * r * 0.6, Vector3(w, r * 0.44, r * 0.44)])
 	return out
 
 

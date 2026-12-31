@@ -230,6 +230,8 @@ const STOP_AREA := 22.0
 const STOP_MAX := 12
 const STOP_EDGE := 0.9
 const STOP_APART := 0.75
+## A tram platform's person stands this far from a lamp post.
+const STOP_LAMP := 0.6
 ## F's LIM photos (2026-11-06): the Dworzec Centralny tram stop on Aleje Jerozolimskie, in front
 ## of Centrum LIM, is full at all hours (the station across the street). Its platforms (centres
 ## within STOP_CENTRALNY_REACH m of the point) get `stop` sites too, up to STOP_CENTRALNY_MAX
@@ -2336,12 +2338,16 @@ func _place_square(s: Dictionary) -> void:
 
 
 ## Whether a tram platform's person may stand at `p`: inside `poly`, `edge` m from its outline and
-## STOP_APART m from everybody in `slots`.
-static func stop_spot_ok(p: Vector2, poly: PackedVector2Array, slots: Array, edge := STOP_EDGE) -> bool:
+## STOP_APART m from everybody in `slots` and STOP_LAMP m from every lamp post in `posts`.
+static func stop_spot_ok(p: Vector2, poly: PackedVector2Array, slots: Array, edge := STOP_EDGE,
+		posts := PackedVector2Array()) -> bool:
 	if not Geometry2D.is_point_in_polygon(p, poly):
 		return false
 	for i in poly.size():
 		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])) < edge:
+			return false
+	for q in posts:
+		if p.distance_to(q) < STOP_LAMP:
 			return false
 	for o: Dictionary in slots:
 		if p.distance_to(o["p"]) < STOP_APART:
@@ -2363,6 +2369,7 @@ func _place_stop(s: Dictionary) -> void:
 		hi = hi.max(v)
 	var slots: Array = []
 	var cap := int(s["max"])
+	var posts: PackedVector2Array = map.lamps_in(Rect2(lo, hi - lo).grow(STOP_LAMP)) if map != null else PackedVector2Array()
 	# An island too narrow for STOP_EDGE still gets its people, along its middle.
 	for edge: float in [STOP_EDGE, STOP_EDGE * 0.5]:
 		var tries := 0
@@ -2375,7 +2382,7 @@ func _place_stop(s: Dictionary) -> void:
 			var yaw := rng.randf() * TAU
 			for i in g:
 				var p := mid + Vector2.from_angle(TAU * i / g + yaw) * 0.5
-				if slots.size() < cap * 2 and stop_spot_ok(p, poly, slots, edge):
+				if slots.size() < cap * 2 and stop_spot_ok(p, poly, slots, edge, posts):
 					var slot := {"p": p, "yaw": yaw + rng.randf_range(-0.6, 0.6), "shirt": BRIGHT[rng.randi() % BRIGHT.size()]}
 					if s.has("top"):
 						slot["y"] = float(s["top"])
