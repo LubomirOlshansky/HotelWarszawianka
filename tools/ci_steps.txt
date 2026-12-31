@@ -304,6 +304,7 @@ riverrace            smoke
 roadarrow            quick
 roadlayers           quick
 roadlife             quick
+roadposts            smoke
 roadprofiles         smoke
 roads                roads
 roadtruth            quick

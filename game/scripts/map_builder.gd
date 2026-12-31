@@ -17,6 +17,8 @@ const CityMaps := preload("res://scripts/city_maps.gd")
 ## Loop 2c: the parked cars' mesh and paints come from the vehicles' models (one source).
 const Models := preload("res://scripts/models.gd")
 const FurnitureModels := preload("res://scripts/furniture_models.gd")
+const RoadPosts := preload("res://scripts/road_posts.gd")
+var _posts := RoadPosts.Layout.new()
 const FURNITURE_KINDS := ["lamp.led.single", "sign.d6"]
 const FURNITURE_KEYS := ["furniture_kinds", "furniture", "furniture_heads", "furniture_suppressed",
 		"furniture_signs", "furniture_payloads"]
@@ -1318,6 +1320,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 				_build_landmark_signs(marks)
 		return
 	if not roofs_only:
+		_posts = RoadPosts.Layout.new()
 		var flat := _new_surface()
 		# Loop 3d-2a: the ground is built last, so it can leave out what the flat layers on it
 		# cover whole (`_cover_on`: they note their outlines while they are laid).
@@ -1483,6 +1486,8 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	if _cancelled():
 		return
 	_build_street_furniture()
+	_posts.save(_out)
+	_posts = RoadPosts.Layout.new()
 	if _cancelled():
 		return
 	_build_props()
@@ -5860,7 +5865,7 @@ func _build_rail_portals(st) -> void:
 ## a CATENARY_STEP grid line (so masts stand in step on parallel tracks and in every sector alike),
 ## on the track's outer side (the side with no other track within reach), its arm out over the
 ## track, and the contact wire along every track 5.6 m over the rails. Into the walls' surface
-## (no draw call of its own); not solid (the car never reaches the tracks' sides at that height).
+## (no draw call of its own); the feet also go in the roadside-post list.
 const CATENARY_STEP := 55.0
 const CATENARY_H := 5.6
 const MAST_H := 7.4
@@ -6369,6 +6374,7 @@ func _build_rail_signals(st) -> void:
 			_box_oriented(st, p3 + Vector3(0, 2.6, 0) + fwd * 0.09, basis, Vector3(0.34, 0.42, 0.03), SIGNAL_RIM)
 			_box_oriented(st, p3 + Vector3(0, 2.6, 0) + fwd * 0.1, basis, Vector3(0.34, 0.1, 0.03), SIGNAL_HEAD)
 			lenses = [5.25, 4.8, 4.35]
+			_posts.add(p3 + Vector3.UP * 0.1, 0.08, RoadPosts.SOLID_HIGH, RoadPosts.HOLD_MAST)
 		var mid := (h0 + h1) * 0.5
 		_box_oriented(st, p3 + Vector3(0, mid, 0), basis, Vector3(0.42, h1 - h0, 0.24), SIGNAL_HEAD)
 		_box_oriented(st, p3 + Vector3(0, mid, 0) + fwd * 0.13, basis, Vector3(0.66, h1 - h0 + 0.24, 0.03), SIGNAL_RIM)
@@ -6410,7 +6416,10 @@ func _gantry(st, row: Array) -> void:
 	var hi := y + CATENARY_H + 1.7
 	for p: Vector2 in [a, b]:
 		var foot := minf(terrain_height(p.x, p.y), y)
+		var before: int = st.vertex_count
 		_box_oriented(st, Vector3(p.x, (foot - 0.3 + hi + 0.2) * 0.5, p.y), basis, Vector3(0.45, hi + 0.5 - foot, 0.45), MAST_COL)
+		if st.vertex_count > before:
+			_posts.add(Vector3(p.x, foot - 0.3, p.y), 0.225, RoadPosts.SOLID_HIGH, RoadPosts.HOLD_MAST)
 		_box_oriented(st, Vector3(p.x, foot + 0.15, p.y), basis, Vector3(0.9, 0.5, 0.9), PORTAL_CONCRETE)
 	var c := (a + b) * 0.5
 	for h: float in [lo, hi]:
@@ -6452,7 +6461,10 @@ func _mast(st, p: Vector2, out: Vector2, d: Vector2, y: float) -> void:
 	# `out` is MAST_OUT long's multiple: longer where the foot steps past a platform (_mast_reach).
 	var reach := out.length() * MAST_OUT
 	var foot := p + out * MAST_OUT
+	var before: int = st.vertex_count
 	_box_oriented(st, Vector3(foot.x, y + MAST_H * 0.5 - 0.3, foot.y), basis, Vector3(0.32, MAST_H + 0.6, 0.32), MAST_COL)
+	if st.vertex_count > before:
+		_posts.add(Vector3(foot.x, y - 0.6, foot.y), 0.16, RoadPosts.SOLID_HIGH, RoadPosts.HOLD_MAST)
 	var arm := basis.rotated(Vector3.UP, 0.0)
 	var mid := p + out * MAST_OUT * 0.5
 	var sideways := Basis(Vector3.UP, atan2(-out.x, -out.y))
@@ -6660,7 +6672,11 @@ func _tram_pole_row(st, row: Array, tgrid: Dictionary, rgrid: Dictionary) -> voi
 ## A tubular steel tram pole at p, from `foot` to a little over the wire, on a concrete footing.
 func _tram_pole(st, p: Vector2, foot: float, wire: float) -> void:
 	var top := maxf(foot + TRAM_POLE_H, wire + 1.2)
+	# An outer pole can be beyond the row's owning sector. File it only if its shaft was drawn.
+	var before: int = st.vertex_count
 	_box_oriented(st, Vector3(p.x, (foot - 0.3 + top) * 0.5, p.y), Basis(), Vector3(0.24, top - foot + 0.3, 0.24), TRAM_POLE_COL)
+	if st.vertex_count > before:
+		_posts.add(Vector3(p.x, foot - 0.3, p.y), 0.12, RoadPosts.SOLID_HIGH, RoadPosts.HOLD_MAST)
 	_box_oriented(st, Vector3(p.x, foot + 0.12, p.y), Basis(), Vector3(0.42, 0.24, 0.42), PORTAL_CONCRETE)
 
 
@@ -9150,7 +9166,7 @@ var _exact_strip := false
 
 
 ## A polyline as a flat band; square caps overlap at the joints.
-func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, extend := true) -> void:
+func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, extend := true, post_road := false) -> void:
 	if Landmarks.era == 1930 and poly.size() > 0 and (col == COL["road"] or col == COL["road_minor"]) and _era_1930_at(poly[0]):
 		col = SETTS
 	var hw := width * 0.5
@@ -9173,6 +9189,8 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 			a -= dir * hw
 			b += dir * hw
 		var side := Vector2(-dir.y, dir.x) * hw
+		if post_road:
+			_posts.road(PackedVector2Array([a + side, b + side, b - side, a - side]))
 		if _drape_bias >= 0.0 and _drape_bias <= EXACT_STRIP_BIAS and _dk < 0 and _tn < 0 and not _t_h.is_empty():
 			# Loop 3b-2: a footway, cycle path or flight of steps on the ground follows the grid's
 			# own triangles (clipped to them, as the areas are), so it never sags under the area
@@ -10877,6 +10895,7 @@ func _build_roads(st) -> void:
 		# A lower depth bias (between the rail beds' and the roads') keeps it under every street.
 		_drape_bias = MINOR_ROAD_BIAS if minor and keep >= 0.0 else keep
 		_dk = int(r.get("dk", -1))
+		var post_road := _dk < 0 and not bool(r.get("bridge", false))
 		var full := _pts(r["p"])
 		var tapered: bool = r.has("wv")
 		var hide: Array = r.get("hide", [])
@@ -10904,7 +10923,7 @@ func _build_roads(st) -> void:
 					ws.append(ws[e])
 					cs.append(cs[e])
 				prof = [ws, cs]
-				_band_var(st, rp, prof[0], prof[1], y, col)
+				_band_var(st, rp, prof[0], prof[1], y, col, post_road)
 				var mid := _offset_var(rp, prof[1])
 				for i in rp.size():
 					if i > 0 and i < rp.size() - 1:
@@ -10914,6 +10933,8 @@ func _build_roads(st) -> void:
 						continue
 					# At a tapered join both ways are this wide: the patch only rounds the joint.
 					_disc(st, mid[i], prof[0][i] * 0.5, y, col)
+					if post_road:
+						_posts.road_disc(mid[i], prof[0][i] * 0.5)
 				continue
 			var poly := _offset(run[0], float(r.get("c", 0.0)))
 			# Smooth roads loop 6 (F's crop at Marszałkowska by Złota): the same half-width run
@@ -10924,7 +10945,7 @@ func _build_roads(st) -> void:
 			if run[2] and poly.size() >= 2:
 				var pe := poly.size() - 1
 				poly.append(poly[pe] + (poly[pe] - poly[pe - 1]).normalized() * w * 0.5)
-			_strip(st, poly, w, y, col, false)
+			_strip(st, poly, w, y, col, false, post_road)
 			# Round patches fill the gaps at the ends and wherever the road bends; not
 			# where an area takes over (the area has the exact shape there).
 			for i in poly.size():
@@ -10935,6 +10956,8 @@ func _build_roads(st) -> void:
 					continue
 				if bend > 0.12:
 					_disc(st, poly[i], w * 0.5, y, col)
+					if post_road:
+						_posts.road_disc(poly[i], w * 0.5)
 	_drape_bias = keep
 	_dk = -1
 	_layer = L_GROUND
@@ -11073,7 +11096,7 @@ static func _offset_var(poly: PackedVector2Array, off: PackedFloat32Array) -> Pa
 ## A band between two offset lines of `poly` (widths and centre offsets per point): one quad per
 ## piece, shared edges, so its width can change smoothly along it (cut into the 10 m pieces the
 ## draped strips use).
-func _band_var(st, poly: PackedVector2Array, ws: PackedFloat32Array, cs: PackedFloat32Array, y: float, col: Color) -> void:
+func _band_var(st, poly: PackedVector2Array, ws: PackedFloat32Array, cs: PackedFloat32Array, y: float, col: Color, post_road := false) -> void:
 	var lo := PackedFloat32Array()
 	var hi := PackedFloat32Array()
 	for i in poly.size():
@@ -11086,6 +11109,8 @@ func _band_var(st, poly: PackedVector2Array, ws: PackedFloat32Array, cs: PackedF
 		if d.length() < 0.01:
 			continue
 		_axis = d.normalized()
+		if post_road:
+			_posts.road(PackedVector2Array([right[i], right[i + 1], left[i + 1], left[i]]))
 		var pieces := maxi(1, ceili(d.length() / 10.0)) if _drape_bias >= 0.0 else 1
 		for k in pieces:
 			var t0 := float(k) / pieces
@@ -11132,16 +11157,22 @@ func _build_carriageways(st) -> void:
 		var road_col: Color = COL["road_minor"] if minor else COL["road"]
 		if c.has("tone"):
 			road_col = Color(c["tone"])  # a car park's own aisle tone (centralna_ground.py)
-		_fill(st, _pts(c["p"]), Y_ROAD - (0.005 if minor else 0.0), road_col)
+		var poly := _pts(c["p"])
+		if _dk < 0 and not bool(c.get("bridge", false)):
+			_posts.road(poly)
+		_fill(st, poly, Y_ROAD - (0.005 if minor else 0.0), road_col)
 	# Round 3 (F: "one clean asphalt surface"): the bare pockets walled in by roads where a
 	# driveway leaves a street (`asphalt_fills`, tools/road_smooth.py fill_pockets).
 	_drape_bias = MINOR_ROAD_BIAS if keep >= 0.0 else keep
 	for f in data.get("asphalt_fills", []):
+		var poly := _pts(f["p"])
+		if int(f.get("dk", -1)) < 0 and not bool(f.get("bridge", false)):
+			_posts.road(poly)
 		if f.has("g"):
 			# Laid on the terrain grid's own triangles: a wide sheet in a hollow (tools/karowa_road.py).
-			_fill_on_grid(st, _pts(f["p"]), Y_ROAD - 0.005, COL["road"])
+			_fill_on_grid(st, poly, Y_ROAD - 0.005, COL["road"])
 		else:
-			_fill(st, _pts(f["p"]), Y_ROAD - 0.005, COL["road"])
+			_fill(st, poly, Y_ROAD - 0.005, COL["road"])
 	_drape_bias = keep
 	_dk = -1
 	_layer = L_GROUND
@@ -15385,6 +15416,10 @@ const LEAFY_TREES := [
 
 
 func _build_trees() -> void:
+	var stems := PackedInt32Array()
+	var broad_posts := PackedInt32Array()
+	var needle_posts := PackedInt32Array()
+	var leafy_posts := PackedInt32Array()
 	var list: Array = data.get("trees", [])
 	var all_spots: Array[Transform3D] = []
 	var broad: Array[Transform3D] = []
@@ -15404,7 +15439,12 @@ func _build_trees() -> void:
 		var t := Transform3D(Basis(Vector3.UP, h * TAU).scaled(Vector3(s, s * (0.9 + h * 0.3), s)), Vector3(x, terrain_height(x, z) - 0.2, z))
 		all_spots.append(t)
 		var osm_kind := _tree_kind(x, z, 10.0 * s, 3.0 * s, 3.0 * s, int(list[i + 3]) == 1)
+		var sy := t.basis.get_scale().y
+		var top := (7.4 if osm_kind >= TreeKind.SPRUCE else 6.51) * sy
+		var row := _posts.tree(t.origin, top, s * RoadPosts.trunk_radius(0.3, 0.22, 2.8 * sy), 2.8 * sy) if _owns(Vector2(x, z)) else -1
+		stems.append(row)
 		if osm_kind >= TreeKind.SPRUCE:
+			needle_posts.append(row)
 			needle.append(t)
 			needle_col.append(_tree_colour(h))
 			needle_kind.append(_tree_custom(osm_kind, h))
@@ -15412,6 +15452,7 @@ func _build_trees() -> void:
 			broad.append(t)
 			broad_col.append(_tree_colour(h))
 			broad_kind.append(_tree_custom(osm_kind, h))
+			broad_posts.append(row)
 
 	# GUGiK trees from the 2023 laser scan: each crown is stretched to the tree's real
 	# radius and spans its real crown base to its top; the trunk fills the gap below.
@@ -15450,12 +15491,26 @@ func _build_trees() -> void:
 				foot + lean * Vector3(0, base - low * sy, 0))
 		# a re-sized tree keeps a fresh olive green (F's November photo of the oak), not seed 0's dark
 		var colour := _tree_colour(h) if set_one.is_empty() else Color(0.95, 1.12, 0.8)
+		var trunk_h := base + (top - base) * 0.3
+		var girth := clampf(0.55 + top / 28.0, 0.6, 1.7)
+		var radius_at_bumper := girth * RoadPosts.trunk_radius(0.3, 0.22, trunk_h)
+		var leafy_tree := not is_needle and not _leafy_tree_at(x, z).is_empty()
+		if leafy_tree:
+			trunk_h = base + 0.15
+			girth = 0.6 + top / 16.0
+			var y := clampf(0.8 * 2.8 / maxf(trunk_h, 0.01), 0.0, 2.8)
+			radius_at_bumper = girth * (lerpf(0.2, 0.13, y / 0.22) if y < 0.22 else lerpf(0.13, 0.11, clampf((y - 0.22) / 1.28, 0.0, 1.0)))
+		var stem_centre := foot if leafy_tree else foot + lean * Vector3(0, trunk_h * 0.5, 0)
+		var drawn := _owns(Vector2(x, z)) and _owns(Vector2(stem_centre.x, stem_centre.z))
+		var row := _posts.tree(foot, top, radius_at_bumper, trunk_h) if drawn else -1
 		# The mesh follows the kind (the needle flag only when no kind is stored).
-		if kind >= TreeKind.SPRUCE:
+		if is_needle:
+			needle_posts.append(row)
 			needle.append(t)
 			needle_col.append(colour)
 			needle_kind.append(_tree_custom(kind, h))
-		elif not _leafy_tree_at(x, z).is_empty():
+		elif leafy_tree:
+			leafy_posts.append(row)
 			leafy.append(t)
 			leafy_col.append(Color(1.13, 1.18, 0.88))  # golden, not the maples' orange
 			leafy_kind.append(_tree_custom(kind, h))
@@ -15468,10 +15523,10 @@ func _build_trees() -> void:
 			broad.append(t)
 			broad_col.append(colour)
 			broad_kind.append(_tree_custom(kind, h))
-		var trunk_h := base + (top - base) * 0.3
-		var girth := clampf(0.55 + top / 28.0, 0.6, 1.7)
+			broad_posts.append(row)
+		stems.append(row)
 		real_trunks.append(Transform3D(lean * Basis(Vector3.UP, h * TAU).scaled(Vector3(girth, trunk_h / 2.8, girth)),
-				foot + lean * Vector3(0, trunk_h * 0.5, 0)))
+				stem_centre))
 
 	_make_shared()
 	var lifted: Array[Transform3D] = []
@@ -15479,11 +15534,11 @@ func _build_trees() -> void:
 		lifted.append(Transform3D(t.basis, t.origin + Vector3(0, 1.4 * t.basis.get_scale().y, 0)))
 	lifted.append_array(real_trunks)
 	var no_colours: Array[Color] = []
-	_tree_multimesh(_shared["trunk"], _shared["trunk_mat"], lifted, no_colours)
-	_tree_multimesh(_shared["broadleaf"], leaf_material, broad, broad_col, broad_kind, null, &"", _shared["broadleaf_shadow"])
-	_tree_multimesh(_shared["conifer"], leaf_material, needle, needle_col, needle_kind)
-	_tree_multimesh(_shared["leafy_trunk"], _shared["trunk_mat"], leafy_trunks, no_colours)
-	_tree_multimesh(_shared["leafy"], leaf_material, leafy, leafy_col, leafy_kind, null, &"", _shared["broadleaf_shadow"])
+	_tree_multimesh(_shared["trunk"], _shared["trunk_mat"], lifted, no_colours, [], null, &"", null, [], stems, PackedInt32Array(), &"trunk")
+	_tree_multimesh(_shared["broadleaf"], leaf_material, broad, broad_col, broad_kind, null, &"", _shared["broadleaf_shadow"], [], broad_posts, PackedInt32Array(), &"crown")
+	_tree_multimesh(_shared["conifer"], leaf_material, needle, needle_col, needle_kind, null, &"", null, [], needle_posts, PackedInt32Array(), &"crown")
+	_tree_multimesh(_shared["leafy_trunk"], _shared["trunk_mat"], leafy_trunks, no_colours, [], null, &"", null, [], leafy_posts, PackedInt32Array(), &"trunk")
+	_tree_multimesh(_shared["leafy"], leaf_material, leafy, leafy_col, leafy_kind, null, &"", _shared["broadleaf_shadow"], [], leafy_posts, PackedInt32Array(), &"crown")
 
 
 ## Loop 3c: the materials and meshes of the trees, lamps, signals, parked cars, props, lamp
@@ -15792,7 +15847,8 @@ func _build_marks() -> void:
 
 func _tree_multimesh(mesh: Mesh, material: Material, spots: Array[Transform3D], colours: Array[Color],
 		custom: Array[Color] = [], parent: Node = null, tag := &"", shadow_mesh: Mesh = null,
-		tile_origins: Array[Vector3] = []) -> Array[MultiMeshInstance3D]:
+		tile_origins: Array[Vector3] = [], post_slots := PackedInt32Array(),
+		wet_offsets := PackedInt32Array(), post_kind := &"") -> Array[MultiMeshInstance3D]:
 	var made: Array[MultiMeshInstance3D] = []
 	# One MultiMesh per tile, so off-screen tiles are skipped.
 	var tiles := {}
@@ -15836,6 +15892,10 @@ func _tree_multimesh(mesh: Mesh, material: Material, spots: Array[Transform3D], 
 			twin.material_override = material
 			twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			(parent if parent != null else _out).add_child(twin)
+			if post_kind != &"":
+				twin.set_meta(RoadPosts.KIND_META, post_kind)
+			if not post_slots.is_empty():
+				_posts.draw(twin, members, post_slots, wet_offsets)
 		if tag != &"":
 			mmi.set_meta(tag, key)  # step 8a: the parked cars' tile (soft_things.gd moves a pushed one)
 		if note_solids:
@@ -15845,6 +15905,10 @@ func _tree_multimesh(mesh: Mesh, material: Material, spots: Array[Transform3D], 
 				placed.append(spots[i])
 			mmi.set_meta(&"r2_spots", placed)
 		(parent if parent != null else _out).add_child(mmi)
+		if post_kind != &"":
+			mmi.set_meta(RoadPosts.KIND_META, post_kind)
+		if not post_slots.is_empty():
+			_posts.draw(mmi, members, post_slots, wet_offsets)
 		made.append(mmi)
 	return made
 
@@ -16263,8 +16327,7 @@ func _place_styled_lamps(fixtures: Dictionary, heads: Array[Transform3D], glows:
 				heads.append(Transform3D(Basis(), t * head))
 				glows.append(glow)
 				supports.append(t.origin)
-		for mmi in _tree_multimesh(_shared[kind], _shared["fixture"], spots, [], lamp_glows):
-			mmi.add_to_group(SMALL_CASTERS, true)
+		_draw_post_lamps(kind, spots, lamp_glows, 0.074 if kind == "bent_arm" else 0.10)
 
 
 ## Add the pilot's owned single LED supports to the existing lamp batch.
@@ -16398,12 +16461,9 @@ func _build_street_furniture() -> void:
 		_collect_fixture_heads("lamp.led.single", t, heads, supports)
 	_build_resolved_furniture(spots, glows, heads, supports)
 	var none: Array[Color] = []
-	for mmi in _tree_multimesh(_shared["lamp"], _shared["fixture"], spots, none, glows):
-		mmi.add_to_group(SMALL_CASTERS, true)
-	for mmi in _tree_multimesh(_shared["lantern"], _shared["fixture"], lanterns, none, lantern_glows):
-		mmi.add_to_group(SMALL_CASTERS, true)
-	for mmi in _tree_multimesh(_shared["kp_lamp"], _shared["fixture"], kp, none, kp_glows):
-		mmi.add_to_group(SMALL_CASTERS, true)
+	_draw_post_lamps("lamp", spots, glows, 0.089)
+	_draw_post_lamps("lantern", lanterns, lantern_glows, 0.065)
+	_draw_post_lamps("kp_lamp", kp, kp_glows, 0.07)
 	for t in lanterns:
 		heads.append(Transform3D(Basis(), t * LANTERN_HEAD))
 		supports.append(t.origin)
@@ -16415,12 +16475,13 @@ func _build_street_furniture() -> void:
 	_place_styled_lamps(fixtures, heads, glows, supports)
 	_place_mdm_candelabras(heads, glows, supports)
 	_wet_lamps = _wet_lamp_records(heads, glows, supports)
+	var street_heads := heads.size()
 	## Use the registered head colour for the stadium crown in the existing lamp batch.
 	heads.append_array(_av_heads)
 	for t in _av_heads:
 		glows.append(_marks.aviation_colours.get(t.origin, AVIATION_GLOW))
 		supports.append(t.origin)
-	_build_lamp_halos(heads, glows, supports)
+	_build_lamp_halos(heads, glows, supports, street_heads)
 
 	spots = []
 	list = data.get("signals", [])
@@ -16429,8 +16490,11 @@ func _build_street_furniture() -> void:
 		var z := float(list[i + 1])
 		if Landmarks.era == 1930 and _era_1930_at(Vector2(x, z)):
 			continue
-		spots.append(Transform3D(Basis(Vector3.UP, float(list[i + 2])), Vector3(x, terrain_height(x, z), z)))
-	for mmi in _tree_multimesh(_shared["signal"], metal, spots, none):
+		var foot := Vector3(x, terrain_height(x, z), z)
+		spots.append(Transform3D(Basis(Vector3.UP, float(list[i + 2])), foot))
+		if _owns(Vector2(x, z)):
+			_posts.add(foot, 0.07, RoadPosts.SOLID_HIGH, RoadPosts.HOLD_MAST)
+	for mmi in _tree_multimesh(_shared["signal"], metal, spots, none, [], null, &"", null, [], PackedInt32Array(), PackedInt32Array(), &"signal"):
 		mmi.add_to_group(SMALL_CASTERS, true)
 
 	# Parked cars: one mesh per tile, with sRGB paint and a preset packed into colour alpha.
@@ -17801,14 +17865,38 @@ func _kp_facing(at: Vector2, segs: Array) -> Vector2:
 
 ## A soft glow round every lamp head (glow.gdshader, billboards; `heads` in world space),
 ## under a "LampHalos" node the game shows only when the lights are on. Each halo shares its pole's tile.
-func _build_lamp_halos(heads: Array[Transform3D], glows: Array[Color], supports: Array[Vector3]) -> void:
+func _draw_post_lamps(kind: String, spots: Array[Transform3D], glows: Array[Color], radius: float) -> void:
+	var slots := PackedInt32Array()
+	for t in spots:
+		if _owns(Vector2(t.origin.x, t.origin.z)):
+			var row := _posts.add(t.origin, radius, RoadPosts.SOLID_HIGH, RoadPosts.FALL_METAL)
+			_posts.lamps[t.origin] = row
+			slots.append(row)
+		else:
+			slots.append(-1)
+	for mmi in _tree_multimesh(_shared[kind], _shared["fixture"], spots, [], glows, null, &"", null, [], slots, PackedInt32Array(), &"lamp"):
+		mmi.add_to_group(SMALL_CASTERS, true)
+
+
+func _build_lamp_halos(heads: Array[Transform3D], glows: Array[Color], supports: Array[Vector3],
+		street_heads := 0) -> void:
 	var holder := Node3D.new()
 	holder.name = "LampHalos"
 	# Loop 3c: in the group main.gd shows at night, so every sector's halos follow the lights.
 	holder.add_to_group("night_lights", true)
 	_out.add_child(holder)
 	var none: Array[Color] = []
-	_tree_multimesh(_shared["halo_quad"], _shared["halo"], heads, glows, none, holder, &"", null, supports)
+	var slots := PackedInt32Array()
+	var wet_offsets := PackedInt32Array()
+	var wet := 0
+	for i in heads.size():
+		var t := supports[i]
+		var owned := _owns(Vector2(t.x, t.z))
+		slots.append(_posts.lamps.get(t, -1) if i < street_heads and owned else -1)
+		wet_offsets.append(wet)
+		if owned or note_reach != 0:
+			wet += 7  # same order and stride as _wet_lamp_records
+	_tree_multimesh(_shared["halo_quad"], _shared["halo"], heads, glows, none, holder, &"", null, supports, slots, wet_offsets)
 	for c in holder.get_children():
 		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
