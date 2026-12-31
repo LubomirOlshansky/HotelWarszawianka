@@ -480,10 +480,16 @@ func _sample(p: Vector3, heading: Vector2, speed: float, forward: float, clean: 
 		_interrupt()
 		return
 	var xz := Vector2(p.x, p.z)
-	var hit: Array = graph.snap(xz, 5.0, heading, true, true, true, true, p.y)
-	var edge := int(hit[0]) if not hit.is_empty() else -1
-	var sample := {"p": p, "xz": xz, "t": _clock, "kmh": speed, "clean": clean, "edge": edge}
 	var prev := _previous
+	var edge := -1
+	# The road graph is fixed. A stationary car at the same height and heading has the same snap.
+	if not prev.is_empty() and p == prev.p and heading == prev.heading:
+		edge = int(prev.edge)
+	else:
+		var hit: Array = graph.snap(xz, 5.0, heading, true, true, true, true, p.y)
+		if not hit.is_empty():
+			edge = int(hit[0])
+	var sample := {"p": p, "xz": xz, "t": _clock, "kmh": speed, "clean": clean, "edge": edge, "heading": heading}
 	_previous = sample
 	if prev.is_empty():
 		return

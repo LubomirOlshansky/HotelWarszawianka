@@ -4,12 +4,11 @@
 # file and runs the steps in this order; tools/ci_tier.py reads it and picks the groups a pull
 # request runs from the paths it changed; pushes to main run every group but `local`.
 #
-#   quick      no map needed, not even the sector split (game/map/index.json): the quick job has
-#              only what is committed; every code and content change (~8 min together)
-#   smoke      the prebuilt city (the phone's path) and the short map checks (~25 min)
-#   smokelong  smoke's three long steps, a shard of their own (finite, lanedrive, drift-quest; ~31 min)
+#   quick      three jobs on code and content changes, using only committed files
+#   smoke      the prebuilt city (the phone's path) and the short map checks
+#   smokelong  finite, lanedrive and drift-quest, balanced together with smoke across three jobs
 #   roads      road rules and the runtime drive (full set only)
-#   water      the runtime water check, a shard of its own (full set only)
+#   water      the runtime water check (full set only, sharded with landmarks)
 #   ground     drape and ground (full set only)
 #   landmarks  the landmark check (joins a landmark change; full set otherwise)
 #   through    drawn walls a car drives through, the whole map in four steps (joins a landmark change; ~15 min)
@@ -135,7 +134,9 @@ footroad             quick
 fountainshow         quick
 freecam              quick
 frontbodies          smoke     slow
-fronts               quick
+fronts1              quick
+fronts2              quick
+fronts3              quick
 fuelstations         quick
 furniture            quick
 gamepad              quick
@@ -201,6 +202,9 @@ meet                 quick
 meshq1               quick
 meshq2               quick
 meshq3               quick
+meshq4               quick
+meshq5               quick
+meshq6               quick
 messages             quick
 metropol             quick
 mixer                quick
@@ -208,7 +212,8 @@ models               quick
 monumentmesh         quick
 monuments            quick
 napkin               quick
-nightkit             quick
+nightkit1            quick
+nightkit2            quick
 nightsync            quick
 nighttour quick
 objects              quick
@@ -347,6 +352,7 @@ storyarc             quick
 storygoals           quick
 storypins            quick
 streaming            local     slow
+streampick           quick
 streamquit           smoke
 streamrace           smoke
 streetdetails        quick
@@ -403,6 +409,7 @@ wedding              quick
 weddingquest         quick
 wellness             quick
 wetstreaks           quick
+wheelspray           quick
 windscreen           quick
 workerbuild          smoke
 workskit             quick

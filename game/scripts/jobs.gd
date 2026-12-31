@@ -34,6 +34,7 @@ const Lang := preload("res://scripts/lang.gd")
 const MapIcons := preload("res://scripts/map_icons.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const Models := preload("res://scripts/models.gd")
+const FirstClient := preload("res://scripts/first_client.gd")
 const FirstSteps := preload("res://scripts/first_steps.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Messages := preload("res://scripts/messages.gd")
@@ -61,6 +62,8 @@ const ARRIVE_SPEED := StopAssist.STOP_SPEED
 ## as Łuber's does (rides.gd). It waited for OK: the playtest agent never pressed it, drove
 ## back to the customer still standing in the ring six times, and every beat of the guide waited.
 const RESULT_LIFE := 12.0
+## The first receipt when the full-screen WHAT NEXT? follows it: about 20 words to read.
+const FIRST_RECEIPT_LIFE := 6.0
 const RESULT_OFF := 25.0
 ## The order offered after LATER to Kebabulo's call: a short trip that ends near where it was offered.
 const SHORT_HOME := 550.0
@@ -249,6 +252,7 @@ var _indexed_graph: LaneGraph
 var _from_anchor := PackedByteArray()
 var _to_anchor := PackedByteArray()
 var _first_customer: Dictionary = {}
+var _first_client: FirstClient
 var _order: Dictionary = {}
 var _orders := 0
 ## PT-13: the seconds the order card's GO last showed (-1: not counted yet).
@@ -305,6 +309,7 @@ var choice_receipt_due := Callable()
 var opening_offer := Callable()
 var opening_answer := Callable()
 var _opening := {}
+var _choice_next := false  # WHAT NEXT? follows the receipt that is up
 ## The controls card holds pickups and hides the pinned stand's ring.
 var first_hold := false:
 	set(on):
@@ -1135,6 +1140,9 @@ func _process(dt: float) -> void:
 func _tick(dt: float) -> void:
 	# Astra bug hunt 2026-12-07 E24: idle ticks let the courier join abandoned route tasks.
 	courier.step(dt)
+	if _first_client != null and _first_client.step(dt, car.global_position):
+		_first_client.queue_free()
+		_first_client = null
 
 
 ## No call: a pull-in at a stand or a station starts a job (`_look_for_work`).
@@ -1151,7 +1159,7 @@ func _run_tick(dt: float) -> void:
 			_deliver_tick(dt)
 			_route_tick(dt)
 		Stage.RESULT:
-			var life := float(_opening.get("life", RESULT_LIFE))
+			var life := float(_opening.get("life", FIRST_RECEIPT_LIFE if _choice_next else RESULT_LIFE))
 			if _t > life or _flat(car.global_position, _result_at) > RESULT_OFF:
 				print("jobs: the result card went by itself (%s)" % ("%.0f s" % _t if _t > life else "drove off"))
 				_close_result()
@@ -1352,11 +1360,15 @@ func _claim() -> void:
 ## Back to idle (the kit took down the status line, the card and the ring): the calls ring again,
 ## the newcomers stand at their stations, the test run's ghost and the route go.
 func _ended() -> void:
+	if _first_client != null and not _first_client.handed_over:
+		_first_client.queue_free()
+		_first_client = null
 	if _first_receipt_open:
 		_first_receipt_open = false
 		first_receipt_changed.emit(false)
 	_next_offer = {}
 	_opening = {}
+	_choice_next = false
 	_cool_places_near_car()
 	stage = Stage.NONE
 	job = Job.NONE
@@ -2101,9 +2113,15 @@ func _go(source := "tap") -> void:
 	_help_n = 0
 	_left_t = 0.0
 	_missed = 0
-	_beacon.waving = true
+	var filmed := bool(_order.get("filmed", false))
+	_beacon.waving = not filmed
 	_beacon.recolour(KEBAB_COLOUR if job == Job.KEBAB else SLOIK_COLOUR)
-	_beacon.place(ring3, stop_reach() - 0.5)
+	_beacon.place(ring3, stop_reach() - 0.5, true, not filmed)
+	if filmed:
+		_first_client = FirstClient.new()
+		_first_client.parking = _ctx_ref.soft_things if _ctx_ref != null else null
+		add_child(_first_client)
+		_first_client.place(map, ring3, FirstClient.APPROACH, true, graph)
 	# Beta values: the way there on the minimap (the edge arrow alone points through the blocks).
 	_route_to(int(_order["edge"]), float(_order["s"]), ring3, bool(_order["reached"]), int(_order["finish"]))
 	if job == Job.KEBAB:
@@ -2280,16 +2298,18 @@ func _first_help(d: float, dt: float) -> bool:
 ## Moves the guided order's door to `closer_spot`. False when there is none or it saves too little.
 func _come_closer() -> bool:
 	var at := _car_at()
+	var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
 	if _flat(car.global_position, _order["ring"]) < COME_HERE:
 		if car.vel.length() >= ARRIVE_SPEED:
 			return false
 		_order["ring"] = car.global_position  # the car is in the ring now: the next look delivers
+		if _first_client != null:
+			_first_client.place(map, _order["ring"], heading, false, graph)
 		_comes += 1
 		_help_n += 1
 		first_helped.emit("closer")
 		print("jobs: the first customer walked up to the car")
 		return true
-	var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
 	var left := _route.road_left(at, heading)
 	var hit := _route.snap_car(at, heading, car.global_position.y)
 	var spot := {} if hit.is_empty() else closer_spot(graph, int(hit[0]), float(hit[2]))
@@ -2313,7 +2333,9 @@ func _come_closer() -> bool:
 	_reroute_n = 0
 	_road_t = 0.0
 	_stuck = 0.0
-	_beacon.place(_order["ring"], stop_reach() - 0.5)
+	_beacon.place(_order["ring"], stop_reach() - 0.5, true, not bool(_order.get("filmed", false)))
+	if _first_client != null:
+		_first_client.place(map, _order["ring"], graph.direction(edge, spot["s"]), false, graph)
 	_route_to(edge, float(spot["s"]), _order["ring"])
 	var line: Array = FirstSteps.words("fm_closer")
 	hud.toast(str(line[0]) % _order["customer"], str(line[1]) % _order["customer"], Messages.QUEST_LINE)
@@ -2418,6 +2440,9 @@ func heat_hint() -> Array:
 
 func _arrive() -> void:
 	_result_shown("done")
+	var filmed := bool(_order.get("filmed", false))
+	if _first_client != null and filmed:
+		_first_client.handed_over = true
 	hide_status()
 	_remove_ghost()
 	# The passenger's chatter stops: the last word is at the door.
@@ -2425,7 +2450,7 @@ func _arrive() -> void:
 	var ring3: Vector3 = _order["ring"]
 	# The customer (or the passenger, home at last) stands at the door.
 	_beacon.waving = false
-	_beacon.place(ring3, ARRIVE - 0.5, false, true)
+	_beacon.place(ring3, ARRIVE - 0.5, false, not filmed)
 	if job == Job.KEBAB:
 		_kebab_result()
 	else:
@@ -2457,7 +2482,9 @@ func _kebab_result() -> void:
 	var shop := Zaglebie.pay(zag, _night(), bool(_order.get("premium", false)))
 	var total := roundi((fare + tip) * bonus * shop)
 	var first := bool(_order.get("first", false))
-	if first or (choice_receipt_due.is_valid() and bool(choice_receipt_due.call())):
+	# Asked before the pay counts this delivery: the full-screen WHAT NEXT? comes after this receipt.
+	var choice := choice_receipt_due.is_valid() and bool(choice_receipt_due.call())
+	if first or choice:
 		_first_receipt_open = true
 		first_receipt_changed.emit(true)
 	# Snapshot the phone's visibility before the payment publishes the new eligibility.
@@ -2513,6 +2540,10 @@ func _kebab_result() -> void:
 		# His job stands right under the customer's words, in view without a scroll; the sum is the ticket's.
 		var ask: Array = _opening["line"]
 		body = [quote + str(ask[0]) + _unlock_line(0, was_locked), quote_en + str(ask[1]) + _unlock_line(1, was_locked)]
+	_choice_next = first and choice and _opening.is_empty()
+	if _choice_next:
+		# Two cards in a row, 12 s of waiting on this one: it is short and goes sooner. The ticket has the sum.
+		body = [quote.strip_edges() + _unlock_line(0, was_locked, false), quote_en.strip_edges() + _unlock_line(1, was_locked, false)]
 	var next_line: Array = []
 	if not _first_receipt_open:
 		var pin: Dictionary = chosen_pin.call() if chosen_pin.is_valid() else {}
@@ -2576,9 +2607,9 @@ func _receipt_ticket(first: bool, fare: int, tip: int, bonus: float, shop: float
 
 
 ## The v3 receipt announces the phone unlock once. Kebabulo’s settlement unlocks flight.
-func _unlock_line(lang: int, was_locked: bool) -> String:
+func _unlock_line(lang: int, was_locked: bool, last_word := true) -> String:
 	# First minute v3: the receipt's last word, unless Kebabulo's job is on it: one thing to do at a time.
-	var city := "\n" + str(FirstSteps.words("fm_city")[lang]) if _opening.is_empty() else ""
+	var city := "\n" + str(FirstSteps.words("fm_city")[lang]) if last_word and _opening.is_empty() else ""
 	if not was_locked:
 		return city
 	unlock_told = true

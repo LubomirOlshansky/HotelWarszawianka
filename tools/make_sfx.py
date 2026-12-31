@@ -28,6 +28,9 @@ levels (if their folder is given) to balance the buses against.
   rotor        a light helicopter: four-blade slap at ~18 Hz, turbine whine, tail rotor
   city_day / city_night   distant traffic beds (stereo)
   rain         a rain bed with droplets (stereo)
+  cabin_rain   close drops on roof metal and windscreen glass (loop)
+  wiper_rub    a soft half-stroke of wet rubber, four takes
+  wiper_knock  a small tap of the wiper linkage at either end
   fountain_water   Park Fontann's jets falling back into the pool: water wash, small splashes,
       a slow surge (city_sounds.gd `fountain`, 6 s loop)
   thump_soft / thump_hard / crash / clang   collisions (clang: a guard rail)
@@ -520,6 +523,43 @@ def rain(seconds, seed):
             out[i] *= 1.0 + 0.08 * math.sin(TAU * (2 * t + 0.3 * ch))
         chans.append(biquad(out, "hp", 120.0, 0.7, True))
     return chans
+
+
+def cabin_rain(seed):
+    """Patter through roof metal and glass, with impacts wrapped at the loop seam."""
+    rnd = random.Random(seed)
+    n = 3 * RATE
+    wash = biquad(noise(n, rnd), "bp", 900.0, 0.8, True)
+    drops = zeros(n)
+    for roof, count in ((True, 38), (False, 69)):
+        for _ in range(count):
+            f = rnd.uniform(320, 600) if roof else rnd.uniform(1150, 2200)
+            partials = [(f, 1.0, 0.009 if roof else 0.0035), (f * 2.1, 0.32, 0.003)]
+            drop = bell(int(0.030 * RATE), partials, 0.05, rnd)
+            place(drops, drop, rnd.randrange(n), rnd.uniform(0.12, 0.65) ** 1.5)
+    return mix((0.14, wash), (1.0, drops))
+
+
+def wiper_rub(seed):
+    """A brush of wet rubber that eases out as the blade reaches the end."""
+    rnd = random.Random(seed)
+    n = int(0.61 * RATE)
+    rough = biquad(noise(n, rnd), "bp", rnd.uniform(630.0, 930.0), 0.7)
+    grain = biquad(noise(n, rnd), "bp", rnd.uniform(1450.0, 1830.0), 2.0)
+    ripple = rnd.uniform(8.0, 17.0)
+    return array.array("d", (
+        math.sin(math.pi * i / n) ** 1.3 *
+        (0.82 + 0.18 * math.cos(TAU * ripple * i / RATE)) * (rough[i] + 0.22 * grain[i])
+        for i in range(n)
+    ))
+
+
+def wiper_knock(seed):
+    """The linkage's short, covered tap with a little roof resonance."""
+    rnd = random.Random(seed)
+    n = int(0.068 * RATE)
+    tap = bell(n, [(330.0, 1.0, 0.012), (860.0, 0.35, 0.004)], 0.20, rnd)
+    return fade(biquad(tap, "lp", 1450.0, 0.7), 0.002, 0.014)
 
 
 # --- one-shots ------------------------------------------------------------------------
@@ -2245,7 +2285,7 @@ def station_gong(seed):
 LOOPS = ["engine_idle", "engine_mid", "engine_high", "tyre_roll", "tyre_wet", "tyre_squeal", "rotor",
          "city_day", "city_night", "rain", "police_siren", "ambulance_siren", "fire_siren", "club_leak", "busker", "crowd_murmur", "fountain_water", "steps_guitar",
          "queue_chatter", "amb_river", "amb_park", "amb_square", "amb_yard", "fan_chant", "gong_bowls", "techno_thump",
-         "jazz_trio", "bike_roll", "bike_freewheel", "lift_hum", "pub_room", "boat_nitro_loop"]
+         "jazz_trio", "bike_roll", "bike_freewheel", "lift_hum", "pub_room", "boat_nitro_loop", "cabin_rain"]
 
 
 def loud_rev(seed):
@@ -2568,6 +2608,8 @@ def quack(seed):
 
 # Loop MW-5: the city's sounds (city_sounds.gd), made on their own with --only=.
 CITY = {"jackhammer": lambda: [jackhammer(229)],
+        "cabin_rain": lambda: [cabin_rain(152)], "wiper_rub": lambda: [wiper_rub(153)],
+        "wiper_knock": lambda: [wiper_knock(154)],
         "club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chime(72)],
         "traffic_brake_short": lambda: [traffic_brake_short(124)],
         "church_bell": lambda: [church_bell(73)], "busker": lambda: [busker(74)],
@@ -2638,7 +2680,8 @@ CITY = {"jackhammer": lambda: [jackhammer(229)],
 # (F, 2026-12-24: the "machine gun effect"). name -> (its maker, the shipped first take's seed);
 # take k is the same maker on the seed + (k - 1) * 1000. sfx.gd `_take` shuffles them.
 TAKES = {"smash_fence_metal": (smash_fence_metal, 112), "smash_fence_wood": (smash_fence_wood, 113),
-         "smash_hedge": (smash_hedge, 114), "smash_stone": (smash_stone, 115), "crash": (crash, 43)}
+         "smash_hedge": (smash_hedge, 114), "smash_stone": (smash_stone, 115), "crash": (crash, 43),
+         "wiper_rub": (wiper_rub, 153)}
 MAX_TAKES = 4  # sfx.gd MAX_TAKES
 
 
@@ -2714,7 +2757,7 @@ def _write_all(out_dir, made, radio_dir):
         with open(src, encoding="utf-8") as f:
             recorded = json.load(f)
     for name, chans in made.items():
-        if name in recorded:
+        if name in recorded and recorded[name].get("from") != "tools/make_sfx.py":
             print("skipped %s: recorded (%s)" % (name, recorded[name].get("from", "?")))
             continue
         path = os.path.join(out_dir, name + ".wav")

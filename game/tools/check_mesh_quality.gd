@@ -21,8 +21,9 @@ extends SceneTree
 ## Prints a line per site, then `check_mesh_quality: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_mesh_quality.gd [-- --site=KEY]
 ## `--part=I/N` judges every N-th site (sorted by key, I from 1) so CI can run the sites in N jobs
-## (verify steps meshq1..meshq3); the one-off checks (kit sampler, era sites, SUNKEN) go to
-## part 1 (SUNKEN, kit) and part N (era sites), each part judges its own sites' signs; with no `--part` the run does all of it.
+## (verify steps meshq1..meshq6). Part 1 runs the cabins and kit sampler, the last part runs
+## the extra era sites, and each part checks its sites' signs and SUNKEN entries. Part 1
+## also catches missing SUNKEN sites. With no `--part` the run does all of it.
 ## `--times` prints the seconds each site took (the slowest ten at the end) to find a slow one.
 ## `--era=YEAR` (with `--site=`) builds the reel's era sites (1930, 2030) for their check.
 ## `--site=KEY` judges that one site alone (budget, defects, signs; no sampler or SUNKEN checks): the
@@ -435,7 +436,7 @@ const BUDGET := {
 	"syrenka": 480,
 	"syrenka_powisle": 2300,  # 2026-12-23: the kneeling figure, a rough stone wall with three arches, two sett slopes (spec syrenka_powisle.md)
 	"dworzec_wodny": 310,
-	"dtc": 14900,  # 14758 on 2026-12-24 with the stores' own roof plant; 2026-12-02: Domy Towarowe rebuilt whole (links, plant, crowns, banners); measured
+	"dtc": 16258,  # 2026-12-31, was 14900: shop fronts with doors and displays along the first drive; 14758 on 2026-12-24 with the stores' own roof plant; 2026-12-02: Domy Towarowe rebuilt whole (links, plant, crowns, banners); measured
 	"europejski": 9900,  # 2026-12-11 courtyard refit from 3D Tiles (glazed skylight ridges + steel grid, facade-kit courtyard windows, glazed roof storey, east pavilion, roof HVAC; L3 exception in spec)
 	"flaga": 300,  # 2026-12-23 the braced mast on its V base (284 tris; 170 was a bare pole)
 	"forest": 8100,  # 2026-11-15: the real green roof (lawns, wavy corten beds, railing, pavilions, tent), measured 6739 (was 4260)
@@ -699,11 +700,12 @@ const BUDGET := {
 	"slominskiego7": 7406,  # 6171 measured + 20%
 	"slominskiego5": 7925,  # 6604 measured + 20%
 	"roma_office": 5000, "nowogrodzka_urzad": 5000, "nowogrodzka_palac": 5000,
-	"marsz136": 2700,  # 2026-12-24 the portico house on the Świętokrzyska crossing (first_route.gd)
+	"marsz136": 3240,  # 2026-12-31: framed shop bays, built signs and pavement detail (+20%).
+	"marsz138": 6500,  # Two porticos, the theatre marquee and shops at the first left turn.
 	"wolf_marszalkowska": 5000, "pko_marszalkowska": 5000,  # Aleje offices, 2026-12-26
 	"marszalkowska_87": 6000, "marszalkowska_85": 6000, "wspolna_47": 4500,
-	"swieto30": 3500,  # 2026-12-24 the first customer's long block (first_route.gd)
-	"pko_branch": 900,  # 2026-12-24 refit: piers, office floors, curved top floor, roof plant; 2026-11-09 photo rebuild (F): 162 tris (granite slab, glass bays, wings, courtyard)
+	"swieto30": 5600,  # Pavilion, totem and street frontage (first_route.gd)
+	"pko_branch": 4000,  # 2026-12-31, was 900: the street-level refit; 2026-12-24 refit: piers, office floors, curved top floor, roof plant; 2026-11-09 photo rebuild (F): 162 tris (granite slab, glass bays, wings, courtyard)
 	"dekalog_estate": 18000,
 	"inflancka_pools": 1409,  # 1174 measured + 20%
 	"spektrum": 3900,  # 2026-11-13 rebuild from F's photos (3567 tris): fin, podium, crown screens, the rooftop club THE WJU and its lounge; +0 draw calls
@@ -723,7 +725,7 @@ const BUDGET := {
 	"sienkiewicza3": 3200,  # 2026-11-24 the 1950s arcade block opposite: piers, arcade, balustrade, passage
 	"pijana": 2200,  # 2026-11-08 PIJANA CZEREŚNIA kiosk (F): 1806 tris (octagon, drum, painted windows, deck rail, string lights)
 	"zodiak": 1467,  # 2026-12-26: 1222 with the rooflight row and pale upstand, +20 %.
-	"cmarsz": 2500,  # 2249 on 2026-12-24 with the roof plant
+	"cmarsz": 5500,  # 2026-12-31, was 2500: the open arcade and shop line; 2249 on 2026-12-24 with the roof plant
 	"aleje2": 3350,
 	"aleje4": 2150,  # L2 pre-build allowance for the documented Smolna 11 ground-floor refit.
 	"aleje4a": 1600,
@@ -969,7 +971,7 @@ const BUDGET := {
 	"krolewska_45": 2306,
 	"zielna_45": 4130,
 	# --- twarda_houses ---
-	"swietokrzyska_32_34": 5047,  # 4388 measured
+	"swietokrzyska_32_34": 5804,  # 2026-12-31: east-end shop glazing, signs and terrace (+15%).
 	"twarda_1": 1295,  # 1126 measured
 	"emilii_plater_36": 1816,  # 1579 measured
 	"bagno_7": 4553,  # 3959 measured
