@@ -572,13 +572,14 @@ func _gf_signs(row: GroundRow, l: float, r: float, g: float, unit: Dictionary, m
 		_gf_awning(l, r, row.head, Color(unit.awning))
 	if unit.blade != "":
 		var half := 1.1 if unit.blade == "board" else 0.5
-		var y := minf(row.top - half, maxf(g + 2.68 + half, row.head - (0.36 if row.old else 0.68)))
+		# Below the names where there is headroom: at their height it hides the next shop's from the car.
+		var y := minf(row.top - half, maxf(g + 2.34 + half, row.head - (0.36 if row.old else 0.68)))
 		# Mount on the lintel instead if the pavement leaves no space below the capital.
 		if not row.old and not row.strip and absf(row.head - y) < 0.62:
 			y = minf(row.top - half, row.head + 0.12)
 		if shaded:
 			y = minf(row.top - half, row.head + 0.42)  # over the awning, which hides anything lower from the car
-		if y - half >= g + 2.65:
+		if y - half >= g + 2.32:
 			if not row.old and not row.strip and y < row.head - 0.62:
 				kit_face(f + 0.18)
 			kit_shop_blade(l - 0.19 if not row.strip else l + 0.16, y, unit.blade, unit.name, paint, ink, lit)
@@ -913,7 +914,7 @@ func _gf_klatka(row: GroundRow, l: float, r: float, g: float, unit: Dictionary, 
 	return Vector2(g, h)
 
 
-## The landing is above street level. The occasional ramp runs parallel to the shop window.
+## The landing is above street level, with steps up to the door.
 func _gf_blok(row: GroundRow, l: float, r: float, g: float, grade: float, unit: Dictionary, s: int) -> Vector2:
 	if unit.k == "door":
 		return _gf_klatka(row, l, r, g, unit, s)
@@ -932,12 +933,6 @@ func _gf_blok(row: GroundRow, l: float, r: float, g: float, grade: float, unit: 
 	_kquad(l + 0.085, door - 0.085, step + 0.26, h - 0.07, v + 0.035, GF_GLASS, mode)
 	_kquad(door - 0.21, door - 0.14, step + 0.92, step + 1.27, v + 0.08, row.trim)
 	_gf_stairs(row, l, door, ground, step, false)
-	if w > 3.8 and s % 6 == 0:
-		var end := g + grade * w * 0.5 + 0.025
-		var n := (_a * (step - end)) / (r - door)
-		_quad(_gf_point(door, step, f), _gf_point(door, step, f + 0.63),
-				_gf_point(r, end, f + 0.63), _gf_point(r, end, f), Vector3(n.x, 1, n.y).normalized(), row.stone)
-		_ktrap(door, row.foot, step, r, row.foot, end, f + 0.63, row.base)
 	var shut: bool = unit.shutter
 	var full := shut and s % 2 == 0
 	if full:
@@ -1082,7 +1077,9 @@ func _gf_biuro(row: GroundRow, l: float, r: float, g: float, grade: float, unit:
 	for i in range(1, n):
 		var x := l + i * w / n
 		if i % 3 == 0:
-			_gf_lip(x - 0.07, x + 0.07, v, row.face + 0.36, sill, row.head, frame)
+			# The fin ends under the name, or from the car it hides the last letter.
+			_gf_lip(x - 0.07, x + 0.07, v, row.face + 0.36, sill, row.head - 0.98, frame)
+			_kquad(x - 0.045, x + 0.045, row.head - 0.98, row.head, v + 0.075, frame)
 		else:
 			_kquad(x - 0.045, x + 0.045, sill, row.head, v + 0.075, frame)
 	var at := row.head - 0.64
