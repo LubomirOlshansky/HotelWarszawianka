@@ -55,6 +55,7 @@ extends Node3D
 ## more than ACTIVE_R m from the view's focus have no figures at all. The logic ticks at 2 Hz.
 ## The rules are static functions (check_crowds.gd runs them on synthetic clocks).
 
+const Chatter := preload("res://scripts/chatter.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const NorblinLife := preload("res://scripts/norblin_life.gd")
 const Models := preload("res://scripts/models.gd")
@@ -3048,6 +3049,11 @@ func tick(step: float) -> void:
 	var eye: Vector3 = focus.call() if focus.is_valid() else Vector3.ZERO
 	var eye2 := Vector2(eye.x, eye.z)
 	var veh: Array = vehicle.call() if vehicle.is_valid() else [Vector3.INF, 0.0, false]
+	var pass_car: Vector3 = veh[0]
+	var pass_speed: float = veh[1]
+	var can_pass: bool = not bool(veh[2]) and pass_speed > Chatter.STREET_KMH and pass_speed <= Chatter.MUTE_KMH \
+			and dialogue != null and dialogue.has_method("passing_street") and dialogue.passing_street()
+	var pass_clock := Time.get_ticks_msec() if can_pass else 0
 	# Astra bug hunt 2026-12-07 D21: the door and patrol share the evening's key after midnight.
 	var night := night_day(hour, weekday)
 	if night != _night_key:
@@ -3206,6 +3212,8 @@ func tick(step: float) -> void:
 			_meet_talk(s, step)
 		elif near and kind == "chill" and s.has("talk"):
 			_site_talk(s, step)
+		if can_pass and near and _pass_site(s, kind, pass_car, pass_clock):
+			can_pass = false
 	_publish_sites()
 	_redraw()
 	var previous_count := walkers.size()
@@ -3388,6 +3396,31 @@ func _office_talk(s: Dictionary, step: float, hour: float, rain: bool) -> void:
 	s["chat_t"] = _rng.randf_range(OFFICE_GAP.x, OFFICE_GAP.y)
 	office_lines += 1
 	_say(_anchor(s, _rng.randi() % maxi(int(s["n"]), 1)), "", "office", office_tag(hour, rain), BUBBLE)
+
+
+## Try one existing figure at a nearby pavement site on the regular crowd
+## tick. An invisible attempt leaves the site's next opportunity intact.
+func _pass_site(s: Dictionary, kind: String, car: Vector3, now: int) -> bool:
+	if int(s["n"]) < 2 or now < int(s.get("pass_until", 0)) or bool(s.get("muted", false)):
+		return false
+	var group := ""
+	if kind == "office" or kind == "kladka":
+		group = kind
+	elif kind == "chill" and (s.get("street", false) or s.get("pub", false) or s.get("campus", false)):
+		group = "pavement"
+	if group == "" or Vector2(car.x, car.z).distance_squared_to(s["at"]) > Chatter.PASS_RANGE * Chatter.PASS_RANGE:
+		return false
+	var figures: Array = s["inst"]
+	if figures.is_empty():
+		return false
+	var person: Array = figures[int(now / 250.0) % figures.size()]
+	var mouth := (person[0] as Vector3) + Vector3.UP * (1.4 if int(person[2]) == SIT else 2.0)
+	var anchor := func() -> Vector3:
+		return mouth if s["active"] and is_same(s["inst"], figures) else Vector3.INF
+	if dialogue.say_ambient(anchor, "", group, "", 4.0, BUBBLE).is_empty():
+		return false
+	s["pass_until"] = now + 45_000
+	return true
 
 
 ## Where the standing person nearest to `p` within `reach` m speaks from, on screen and on its level (the

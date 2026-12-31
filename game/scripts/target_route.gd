@@ -208,13 +208,15 @@ var _clear_ok := false
 
 
 func _init(the_hud: Node = null, lane_graph: LaneGraph = null, vehicle_at := Callable(),
-		to_screen := Callable(), camera: Camera3D = null) -> void:
+		to_screen := Callable(), camera: Camera3D = null, eyes: RefCounted = null) -> void:
 	hud = the_hud
 	graph = lane_graph
 	vehicle = vehicle_at
 	project = to_screen
 	if camera != null:
 		_camera = camera
+		if hud != null and hud.has_method("bind_street_camera"):
+			hud.bind_street_camera(camera, vehicle, project, eyes)
 		_turn_mark = TurnMark.new()
 		_attach_turn_mark.call_deferred()
 		project_entrance = _visible_entrance.bind(camera)

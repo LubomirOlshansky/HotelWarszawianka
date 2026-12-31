@@ -20,6 +20,8 @@ extends Control
 ## F 2026-11-11: a quest or police line (chatter.gd QUEST, POLICE) from a person carries their small
 ## face on the left (Portraits: the portrait, or their initial on a disc in their colour), so the
 ## player sees who is talking, not only a name; ambient chatter and shouts stay name-only.
+## Behind and Inside give street speakers paper captions measured and placed at admission.
+## They stay with the visible speaker, clear of the projected road and the windscreen instruments.
 
 const UiKit := preload("res://scripts/ui_kit.gd")  # the one look (docs/design/ui-kit.md)
 const Lang := preload("res://scripts/lang.gd")
@@ -66,12 +68,23 @@ const REACH := 150.0
 const CARD_BG := UiKit.CARD
 const INK := UiKit.INK
 const SUB := UiKit.SUB
+const PAPER := Color("#fff6dff5")
+const PAPER_INK := Color("#241f29")
+const PAPER_SHOUT := Color("#c03b29")
+const PAPER_PAD := Vector2(7.0, 5.0)
+const STREET_TAIL := 28.0
+## The tail of a driver who is on the road ahead: from his roof to the roadside.
+const STREET_TAIL_ROAD := 110.0
+const STREET_GAP := 6.0
 
 var _bubbles: Array[Dictionary] = []
 var _exposure_lines: Array[Array] = []
 var _tags: Array[Dictionary] = []
 var _panel: StyleBoxFlat
 var _tag_box: StyleBoxFlat
+var _paper_box: StyleBoxFlat
+## Set by the HUD that owns speech. Standalone tools still have Classic speech.
+var street_hud: CanvasLayer
 ## Loop 2e: where each bubble went in the last layout, and how many found no room (waiting).
 var rects: Array[Rect2] = []
 var overlaps := 0
@@ -94,6 +107,7 @@ func _ready() -> void:
 	_tag_box = StyleBoxFlat.new()
 	_tag_box.bg_color = CARD_BG
 	_tag_box.set_corner_radius_all(roundi(UiKit.R_SMALL * pt))
+	_paper_box = StyleBoxFlat.new()
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # the 256 px portraits drawn at ~30 pt
 
 
@@ -116,10 +130,20 @@ func say(anchor: Variant, speaker: String, line: String, subtitle := "", seconds
 		sync_messages.call()
 	var replacing := is_talking(anchor)
 	_sense()
+	_street_sense()
 	var other := count() - (1 if replacing else 0)
-	if not chatter.allows(kind, other, key):
+	var street := chatter.street_view and kind >= Chatter.REACTION
+	if not _allows_now(kind, other, key):
 		chatter.dropped[kind] += 1
 		return false
+	var paper: Dictionary = Messages.NOTHING_READY
+	if street:
+		paper = _prepare_street(anchor, height, speaker, line, subtitle, short, key)
+		if paper.is_empty():
+			return false
+		line = paper.pl
+		subtitle = paper.en
+		short = []
 	# At speed a speaker without a face (the navigation) talks on the message line too, with an initial: a bubble
 	# over the road would be a second place to look (F 2026-12-22).
 	var person := kind in [Chatter.QUEST, Chatter.POLICE] \
@@ -130,7 +154,8 @@ func say(anchor: Variant, speaker: String, line: String, subtitle := "", seconds
 	var verdict := messages.request({"channel": "panel" if person else "bubble", "priority": rank,
 			"text_pl": line, "text_en": subtitle, "speaker": speaker, "anchor": anchor, "seconds": seconds,
 			"accent": accent, "height": height, "kind": kind, "key": key, "small": small,
-			"objective_id": objective_id, "full_pl": line, "full_en": subtitle, "short": short})
+			"objective_id": objective_id, "full_pl": line, "full_en": subtitle, "short": short,
+			"street": street, "paper": paper})
 	if verdict == Messages.DROP:
 		chatter.dropped[kind] += 1
 	return verdict != Messages.DROP
@@ -155,6 +180,11 @@ func _render_speech(item: Dictionary) -> void:
 			"accent": Access.tint(item.get("accent", UiKit.GOLD)), "height": item.get("height", 0.0), "kind": kind,
 			"chase_reaction": chatter.context == Messages.CHASE and kind == Chatter.REACTION, "small": item.get("small", false),
 			"loud": item.get("key", "") in Chatter.LOUD_KEYS}
+	if item.get("street", false):
+		var paper: Dictionary = item.paper
+		b["paper"] = paper
+		b["typing"] = 0.0
+		b["life"] = Chatter.street_read(line, paper.passing) + FADE + Messages.SPEECH_IN
 	if item.channel == "panel":
 		b["face"] = true
 		b["tex"] = Portraits.face(speaker)
@@ -164,7 +194,8 @@ func _render_speech(item: Dictionary) -> void:
 	else:
 		hush(anchor)
 		_make_room()
-		b["wide"] = _measure(b, WIDTH)
+		if not b.has("paper"):
+			b["wide"] = _measure(b, WIDTH)
 		_bubbles.append(b)
 	chatter.admitted(kind, item.get("key", ""))
 	queue_redraw()
@@ -203,8 +234,9 @@ func _make_room() -> void:
 ## Phase 0.2: the whole budget is chatter.gd's (its STREET_KMH is this).
 const AMBIENT_MUTE_KMH := Chatter.STREET_KMH
 
-## Gives the player's speed in km/h (main.gd); unset means never muted.
+## Gives the player's signed speed in km/h (main.gd); unset means never muted.
 var kmh: Callable
+var _reverse := false
 ## Phase 0.2: true while the car struggles (main.gd: car.gd struggling() or the stuck offer up);
 ## ambient and reaction lines are dropped then and for Chatter.QUIET_AFTER s after.
 var struggle: Callable
@@ -217,14 +249,45 @@ var quiet_all := false
 
 
 func muted() -> bool:
-	return kmh.is_valid() and float(kmh.call()) > AMBIENT_MUTE_KMH
+	var limit := Chatter.MUTE_KMH if street_view() else AMBIENT_MUTE_KMH
+	return kmh.is_valid() and absf(float(kmh.call())) > limit
+
+
+func street_view() -> bool:
+	return street_hud != null and street_hud.street_speech_view() != 0
+
+
+## The source ticks can skip their passing work when this mode is closed.
+func passing_street() -> bool:
+	if not street_view():
+		return false
+	_sense()
+	_street_sense()
+	return chatter.passing() and _allows_now(Chatter.AMBIENT, count(), "")
+
+
+func _allows_now(kind: int, other: int, key: String) -> bool:
+	return chatter.allows(kind, other, key) \
+			and (not chatter.street_view or kind < Chatter.REACTION or messages.street_slot_open())
+
+
+func _street_sense() -> void:
+	chatter.street_view = street_view()
+	if chatter.street_view:
+		chatter.context = messages.context
+		chatter.new_player = messages.new_player_quiet()
+		chatter.street_blocked = quiet_all or not is_visible_in_tree() or _reverse or street_hud.reversing \
+				or street_hud.flying or not street_hud.street_control() or messages.street_interrupted()
 
 
 ## Whether a line of `kind` (chatter.gd) would show now; the dialogue asks before it uses a line up.
 ## A refusal counts as dropped (chatter.gd `dropped`, the summary).
 func allows(kind: int, key := "") -> bool:
+	if street_view() and sync_messages.is_valid():
+		sync_messages.call()
 	_sense()
-	if chatter.allows(kind, count(), key):
+	_street_sense()
+	if _allows_now(kind, count(), key):
 		return true
 	chatter.dropped[kind] += 1
 	return false
@@ -232,8 +295,10 @@ func allows(kind: int, key := "") -> bool:
 
 ## The budget's view of the game now: struggling, speed, a card up (the callables main.gd sets).
 func _sense() -> void:
+	var signed_speed := float(kmh.call()) if kmh.is_valid() else 0.0
+	_reverse = signed_speed < 0.0
 	chatter.sense(struggle.is_valid() and bool(struggle.call()),
-			float(kmh.call()) if kmh.is_valid() else 0.0, cards_up.is_valid() and bool(cards_up.call()))
+			absf(signed_speed), cards_up.is_valid() and bool(cards_up.call()))
 
 
 ## `say` for ambient chatter: dropped while the player drives fast (G16), while the car struggles,
@@ -330,6 +395,9 @@ func _erase_bubble(i: int) -> void:
 			if is_same(_exposure_lines[k][0], _bubbles[i]):
 				_end_exposure_line(k)
 	_bubbles.remove_at(i)
+	if _bubbles.is_empty():
+		rects.clear()
+		overlaps = 0
 
 
 func _end_exposure_line(i: int) -> void:
@@ -414,6 +482,8 @@ func _frame(dt: float) -> void:
 	_panel_step(dt)
 	if _bubbles.is_empty() and _tags.is_empty():
 		return
+	if not _bubbles.is_empty():
+		_street_sense()
 	if chatter.context >= Messages.CHASE:
 		# A chase began (messages.gd): the city's chatter already up goes, one voice stays.
 		for i in range(_bubbles.size() - 1, -1, -1):
@@ -424,28 +494,246 @@ func _frame(dt: float) -> void:
 		var b := _bubbles[i]
 		if messages.attention != Messages.STOPPED:
 			b.typing = 0.0
-		if chatter.kmh > Chatter.STREET_KMH and int(b["kind"]) >= Chatter.REACTION and not b["loud"]:
+		if b.has("paper"):
+			var paper: Dictionary = b.paper
+			if street_hud.street_speech_view() != paper.view or paper.language != Lang.code \
+					or (chatter.passing() and not paper.passing) or not chatter.street_open(b.kind, b.item.key) \
+					or not _street_point(_where(b.anchor, b.height), b.anchor, b.item.key, false).is_finite():
+				_drop_bubble(i)
+				continue
+		elif chatter.street_view and int(b["kind"]) >= Chatter.REACTION:
+			_drop_bubble(i)
+			continue
+		elif chatter.passing() and int(b["kind"]) >= Chatter.REACTION and not b["loud"]:
 			b["life"] = minf(b["life"], float(b["age"]) + FADE)  # the street's words stay behind
 		if b.get("waiting", false):
 			b["waited"] = float(b.get("waited", 0.0)) + dt
 		else:
 			b["age"] = float(b["age"]) + dt
 		if b["age"] >= b["life"] or float(b.get("waited", 0.0)) > Messages.EXPIRY.bubble \
-				or (b["anchor"] is Object and not is_instance_valid(b["anchor"])):
+				or (typeof(b["anchor"]) == TYPE_OBJECT and not is_instance_valid(b["anchor"])):
 			_drop_bubble(i)
 	queue_redraw()
 
 
 ## Resolve the tail's world position. Fixed points already include the speaker's height.
 func _where(anchor: Variant, height: float) -> Vector3:
+	if typeof(anchor) == TYPE_OBJECT:
+		if is_instance_valid(anchor) and anchor is Node3D:
+			return (anchor as Node3D).global_position + Vector3(0, height, 0)
+		return Vector3.INF
 	if anchor is Vector3:
 		var point: Vector3 = anchor
 		return point if point.is_finite() else Vector3.INF
 	if anchor is Callable:
-		return (anchor as Callable).call()
-	if anchor is Node3D and is_instance_valid(anchor):
-		return (anchor as Node3D).global_position + Vector3(0, height, 0)
+		return (anchor as Callable).call() if (anchor as Callable).is_valid() else Vector3.INF
 	return Vector3.INF
+
+
+## Admission prices the full reading window. Once visible, a line only needs
+## to stay ahead of the car and inside the lens until its own clock runs out.
+func _street_point(world: Vector3, anchor: Variant, key: String, admission: bool) -> Vector2:
+	if not street_view() or not world.is_finite():
+		return Vector2.INF
+	var offset := world - (street_hud.street_vehicle() as Vector3)
+	if not offset.is_finite():
+		return Vector2.INF
+	var delta := Vector2(offset.x, offset.z)
+	var heading: Vector2 = street_hud.minimap_heading()
+	var forward := delta.dot(heading)
+	if forward <= 0.0 or offset.y < -1.5 or offset.y > 4.5:
+		return Vector2.INF
+	if key != "bump":
+		var reach := Chatter.PASS_RANGE if chatter.passing() else Chatter.STREET_RANGE
+		if offset.length_squared() > reach * reach:
+			return Vector2.INF
+		if chatter.passing():
+			var side := absf(delta.cross(heading))
+			if side < Chatter.PASS_SIDE[0] or side > Chatter.PASS_SIDE[1]:
+				return Vector2.INF
+			if admission:
+				var velocity := _street_velocity(anchor)
+				var closing := chatter.kmh / 3.6 - Vector2(velocity.x, velocity.z).dot(heading)
+				if forward < Chatter.pass_lead(closing, Messages.SPEECH_IN + FADE):
+					return Vector2.INF
+	return street_hud.street_speaker_screen(world)
+
+
+## A bound traffic mouth still has its actual velocity. Most other
+## callables are fixed pavement points and have no movement of their own.
+static func _street_velocity(anchor: Variant) -> Vector3:
+	if anchor is Callable:
+		var actor := (anchor as Callable).get_object()
+		if is_instance_valid(actor) and actor.has_method("street_velocity"):
+			return actor.street_velocity()
+	if anchor is CharacterBody3D:
+		return (anchor as CharacterBody3D).velocity
+	return Vector3.ZERO
+
+
+## Measure the selected language once, at its entrance size. A paragraph
+## owns the wrapping used for both the admission test and the paint pass.
+func _prepare_street(anchor: Variant, height: float, speaker: String, pl: String, en: String, short: Array, key: String) -> Dictionary:
+	var world := _where(anchor, height)
+	var at := _street_point(world, anchor, key, true)
+	if not at.is_finite():
+		return Messages.NOTHING_READY
+	var passing := chatter.passing()
+	var shout := key in Chatter.LOUD_KEYS
+	var meters := world.distance_to(street_hud.street_vehicle())
+	var font := ThemeDB.fallback_font
+	var fs := _px(lerpf(15.0, 14.0, clampf((meters - 12.0) / 18.0, 0.0, 1.0)) * Access.text_scale)
+	var ns := _px(NAME_SIZE * Access.text_scale)
+	var name_h := font.get_height(ns) if speaker != "" else 0.0
+	var name_w := font.get_string_size(speaker, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x
+	var width := (210.0 if passing else 200.0) * pt - 2.0 * PAPER_PAD.x * pt
+	for cut in (1 if short.size() != 2 else 2):
+		var a := pl if cut == 0 else String(short[0])
+		var b := en if cut == 0 else String(short[1])
+		if shout:
+			a = _emphatic(a)
+			b = _emphatic(b)
+		var text := Lang.pick(a, b)
+		var within_ceiling := text.length() <= (Chatter.PASS_CHARS if passing else Chatter.STREET_CHARS)
+		if text.is_empty() or (passing and not within_ceiling):
+			continue
+		var para := TextParagraph.new()
+		para.width = width
+		para.add_string(text, font, fs)
+		var rows := para.get_line_count()
+		# A parked line can exceed 44 characters when it measures at two rows.
+		# Only a legacy line without an authored cut gets the third row.
+		var legacy_third := not passing and short.size() != 2 and rows == 3
+		if rows > (1 if passing else 2) and not legacy_third:
+			continue
+		var text_w := 0.0
+		for row in rows:
+			text_w = maxf(text_w, para.get_line_size(row).x)
+		var size_ := Vector2(maxf(name_w, text_w),
+				para.get_size().y + name_h) + 2.0 * PAPER_PAD * pt
+		if size_.x > width + 2.0 * PAPER_PAD.x * pt:
+			continue
+		if not _street_place(size_, at, _area()).has_area():
+			continue
+		if not street_hud.street_sightline(world):
+			return Messages.NOTHING_READY
+		return {"pl": a, "en": b, "passing": passing, "view": street_hud.street_speech_view(),
+				"language": Lang.code, "size": size_, "para": para, "fs": fs, "ns": ns, "name_h": name_h, "shout": shout}
+	return Messages.NOTHING_READY
+
+
+static func _emphatic(text: String) -> String:
+	return text if text.is_empty() or text.ends_with("!") else text.rstrip(".?!") + "!"
+
+
+## Both the body and a conservative bound round the drawn triangle must
+## clear the road, the car and the controls. A tail must reach its speaker.
+func _street_place(size_: Vector2, at: Vector2, area: Rect2) -> Rect2:
+	var road: PackedVector3Array = street_hud.street_road()
+	if road.is_empty():
+		return Rect2()
+	var car: Rect2 = street_hud.street_car_clear()
+	var obstacles: Array[Rect2] = street_hud.street_clear_rects()
+	if street_road_hit(Rect2(at, Vector2.ZERO), road):
+		# A driver ahead in the player's own lane answers from the roadside, with a longer tail across the lane.
+		# The kerb side first, always: which half of the road the car is on would flip it from frame to frame.
+		for right: bool in [true, false]:
+			for dy: float in [-20.0, -34.0, -6.0]:
+				var top := at.y + dy * pt - size_.y * 0.5
+				var edge := street_road_edge(top + size_.y, road, right)
+				var beside := Rect2(Vector2(edge + 2.0 * pt if right else edge - 2.0 * pt - size_.x, top), size_)
+				if _street_free(beside, at, area, road, car, obstacles, true):
+					return beside
+		return Rect2()
+	var left := at.x < road[0].x
+	for dy: float in [-9.0, -16.0, -24.0, 0.0, 9.0, 16.0]:
+		for bias: float in [0.22, 0.5, 0.78, -0.08]:
+			var x := at.x - size_.x * (1.0 - bias if left else bias)
+			var y := at.y + dy * pt - (size_.y if dy < 0.0 else size_.y * 0.5 if dy == 0.0 else 0.0)
+			var box := Rect2(Vector2(clampf(x, area.position.x, area.end.x - size_.x), y), size_)
+			if (left and box.end.x > road[0].x) or (not left and box.position.x < road[0].x):
+				continue
+			if _street_free(box, at, area, road, car, obstacles, false):
+				return box
+	return Rect2()
+
+
+## The paper stays off the road, the car and the HUD, and so does its tail; only the tail of a speaker who
+## is on the road himself (`over_road`) may cross it.
+func _street_free(box: Rect2, at: Vector2, area: Rect2, road: PackedVector3Array, car: Rect2, obstacles: Array[Rect2], over_road: bool) -> bool:
+	var gap := STREET_GAP * pt
+	if not area.encloses(box) or box.grow(3.0 * pt).has_point(at):
+		return false
+	if box.intersects(car) or street_road_hit(box, road) or _first_hit(box, obstacles, gap).has_area():
+		return false
+	var tri := street_tail(at, box, STREET_TAIL_ROAD if over_road else STREET_TAIL)
+	if tri.is_empty():
+		return false
+	var tail := Rect2(tri[0], Vector2.ZERO).expand(tri[1]).expand(tri[2])
+	return not (tail.intersects(car) or (not over_road and street_road_hit(tail, road)) or _first_hit(tail, obstacles, gap).has_area())
+
+
+## Where the road's right or left edge is at the height `y` of the screen.
+static func street_road_edge(y: float, road: PackedVector3Array, right: bool) -> float:
+	for i in range(1, road.size()):
+		if y <= road[i].y or i == road.size() - 1:
+			var at := road[i - 1].lerp(road[i], clampf(inverse_lerp(road[i - 1].y, road[i].y, y), 0.0, 1.0))
+			return at.x + (at.z if right else -at.z)
+	return 0.0
+
+
+## A road segment widens linearly. Its extreme left and right edges over the
+## rectangle's vertical span are sufficient to test intersection.
+static func street_road_hit(box: Rect2, road: PackedVector3Array) -> bool:
+	for i in range(1, road.size()):
+		var a := road[i - 1]
+		var b := road[i]
+		var y0 := maxf(a.y, box.position.y)
+		var y1 := minf(b.y, box.end.y)
+		if y0 > y1:
+			continue
+		var low := a.lerp(b, inverse_lerp(a.y, b.y, y0))
+		var high := a.lerp(b, inverse_lerp(a.y, b.y, y1))
+		if box.end.x >= minf(low.x - low.z, high.x - high.z) and box.position.x <= maxf(low.x + low.z, high.x + high.z):
+			return true
+	return false
+
+
+func street_tail(at: Vector2, box: Rect2, reach := STREET_TAIL) -> PackedVector2Array:
+	var foot := at.clamp(box.position, box.end)
+	var delta := at - foot
+	if delta.length() > (reach - 1.0) * pt:
+		return PackedVector2Array()
+	var side := Vector2(0, 4.0) * pt if absf(delta.x) > absf(delta.y) else Vector2(4.0, 0) * pt
+	foot = foot.clamp(box.position + side * 2.0, box.end - side * 2.0)
+	if maxf((foot - side).distance_to(at), (foot + side).distance_to(at)) > reach * pt:
+		return PackedVector2Array()
+	return PackedVector2Array([foot - side, foot + side, at])
+
+
+func _draw_street(b: Dictionary, font: Font, at: Vector2, rect: Rect2, m: Dictionary) -> void:
+	var alpha := clampf((float(b.life) - float(b.age)) / FADE, 0.0, 1.0) * clampf(float(b.age) / Messages.SPEECH_IN, 0.0, 1.0)
+	var edge := Color(PAPER_SHOUT if m.shout else PAPER_INK, alpha)
+	var ink := Color(PAPER_INK, alpha)
+	var paper := Color(PAPER, PAPER.a * alpha)
+	var stroke := (2.0 if m.shout else 1.5) * pt
+	var tri := street_tail(at, rect, STREET_TAIL_ROAD)
+	_paper_box.bg_color = paper
+	_paper_box.border_color = edge
+	_paper_box.set_corner_radius_all(roundi(9.0 * pt))
+	_paper_box.set_border_width_all(maxi(1, roundi(stroke)))
+	draw_style_box(_paper_box, rect)
+	# Cover the border at the join so body and tail read as one piece of paper.
+	var into := ((tri[0] + tri[1]) * 0.5 - at).normalized() * stroke
+	draw_colored_polygon(PackedVector2Array([tri[0] + into, tri[1] + into, tri[2]]), paper)
+	draw_line(tri[0] + into, tri[2], edge, stroke, true)
+	draw_line(tri[1] + into, tri[2], edge, stroke, true)
+	var top := rect.position + PAPER_PAD * pt
+	if b.speaker != "":
+		draw_string(font, top + Vector2(0.0, font.get_ascent(m.ns)), b.speaker, HORIZONTAL_ALIGNMENT_LEFT, -1, m.ns, ink)
+		top.y += m.name_h
+	var para: TextParagraph = m.para
+	para.draw(get_canvas_item(), top, ink)
 
 
 func _draw() -> void:
@@ -461,6 +749,10 @@ func _hud_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	if hud != null and hud.has_method("panel_rects"):
 		out.assign(hud.panel_rects())
+	if street_view():
+		var next: Rect2 = street_hud.street_next_rect()
+		if next.has_area():
+			out.append(next.grow(4.0 * pt))
 	return out
 
 
@@ -505,6 +797,18 @@ func layout() -> Array:
 			_observe_exposure_layout(out, Rect2())
 		return out
 	var area := _area()
+	if _bubbles.size() == 1 and _bubbles[0].has("paper"):
+		var b := _bubbles[0]
+		var at := _street_point(_where(b.anchor, b.height), b.anchor, b.item.key, false)
+		var rect := _street_place(b.paper.size, at, area) if at.is_finite() else Rect2()
+		if rect.has_area():
+			rects.append(rect)
+			out.append([b, at, rect, b.paper])
+			if not _exposure_lines.is_empty():
+				_observe_exposure_layout(out, area)
+		else:
+			messages.complete(b.item)
+		return out
 	var placed := _hud_rects()
 	var ahead := _hud_keep_clear()
 	var hard := _hud_hard_clear()
@@ -558,7 +862,7 @@ func layout() -> Array:
 
 
 func _paint() -> void:
-	if not project.is_valid():
+	if not project.is_valid() or (_bubbles.is_empty() and _tags.is_empty()):
 		return
 	var font := ThemeDB.fallback_font
 	var hud_rects := _hud_rects()
@@ -581,7 +885,10 @@ func _paint() -> void:
 	for item in layout():
 		if item[0].age > 0.0:
 			messages.displayed(item[0].item)
-		_draw_bubble(item[0], font, item[1], item[2], item[3])
+		if item[0].has("paper"):
+			_draw_street(item[0], font, item[1], item[2], item[3])
+		else:
+			_draw_bubble(item[0], font, item[1], item[2], item[3])
 
 
 ## The first rect in `list` that `r` (grown by `gap`) touches, or an empty one.
@@ -776,7 +1083,7 @@ func _panel_geometry() -> Array:
 	var size: Vector2 = m["size"]
 	var rect := Rect2(Vector2(area.position.x + (area.size.x - size.x) * 0.48, area.end.y - size.y - 4.0 * pt), size)
 	if slot.size.x > 0.0:
-		rect.position = Vector2(slot.position.x, slot.position.y - size.y)
+		rect = hud.line_slot_rect(size) if hud.has_method("line_slot_rect") else Rect2(Vector2(slot.position.x, slot.position.y - size.y), size)
 	return [rect, m]
 
 
