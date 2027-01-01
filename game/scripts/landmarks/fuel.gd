@@ -600,9 +600,9 @@ func _fu_dress(d: Array) -> void:
 				var leaves := maxi(2, roundi(along * 2.0 / 0.9))
 				var step := along * 2.0 / leaves
 				for k in leaves:
-					_kquad(k * step + 0.05, (k + 1) * step - 0.05, y + 0.25, y + high - 0.12, 0.02, FU_WHITE.darkened(0.14))
+					_kquad(k * step + 0.05, (k + 1) * step - 0.05, y + 0.25, y + high - 0.12, 0.05, FU_WHITE.darkened(0.14))
 					for r in 4:
-						_kquad(k * step + 0.18, (k + 1) * step - 0.18, y + high - 0.8 + r * 0.14, y + high - 0.73 + r * 0.14, 0.035, FU_NAVY)
+						_kquad(k * step + 0.18, (k + 1) * step - 0.18, y + high - 0.8 + r * 0.14, y + high - 0.73 + r * 0.14, 0.1, FU_NAVY)
 		"marker":
 			_lbox(at.x, at.y, 0.16, 0.16, y - 0.1, y + 1.0, _fu_brand)
 			_fu_side([at.x - 0.16, at.x + 0.16, at.y - 0.16, at.y + 0.16], "n")

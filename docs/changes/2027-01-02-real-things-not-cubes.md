@@ -2,4 +2,5 @@
 
 ## Backlog
 - fixed: F, 1 Jan: two plain cubes on Targowa (the lifts of Dworzec Wileński station), and every other cube like them on the map
-- found: about 940 small sheds, garages and substations follow their map tag only; no photo of each was looked at
+- fixed: seven houses beside slanting garages no longer vanish with the garage's old box (never released; `check_solids` S6 now looks at such a place)
+- found: about 880 small sheds, garages and substations follow their map tag only; no photo of each was looked at

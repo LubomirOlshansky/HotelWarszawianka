@@ -891,8 +891,8 @@ const BUDGET := {
 	"tarasy": 16091,  # Wave round 2: 13409 measured plus 20%, rounded up.
 	"tarasy_plaza": 2750,  # 2026-11-11: the sunken plaza by the station: walls, shopfronts, railings, treads, umbrellas (2290)
 	"mw_cen": 2100,  # 2026-11-26 (metro wells): the other stations' open wells, sunk; measured 1622 / 5530 / 2916 / 3048 / 1470 / 2353 / 824 in the order below
-	"mw_onz": 9900,  # 2026-12-24: folded glass, seven lifts, the island and the three wall adverts, 9605 measured
-	"mw_dasz": 4400,  # 2026-12-24: folded glass and four lifts, 4150 measured
+	"mw_onz": 10300,  # 2027-01-01: 2026-12-24's folded glass, island and three wall adverts, now with the shared street lift (seven), 10241 measured
+	"mw_dasz": 4550,  # 2027-01-01: folded glass and four of the shared street lift, 4492 measured
 	"mw_ratusz": 4000,
 	"mw_nsu": 1900,
 	"mw_poli": 3100,

@@ -1327,7 +1327,7 @@ func _tq_park(g: float) -> void:
 	_tq_box(92.8, 95.2, 280.8, 283.2, yp + 3.45, yp + 3.6, Color("#d75f52"))
 	_tq_box(93.4, 94.6, 281.4, 282.6, yp + 3.6, yp + 3.9, Color("#d75f52").darkened(0.12))
 	for k in 5:
-		_tq_box(93.5, 94.5, 282.96, 283.04, yp + 0.3 + k * 0.36, yp + 0.38 + k * 0.36, Color("#e8c94a"))
+		_tq_box(93.15, 94.85, 282.96, 283.04, yp + 0.3 + k * 0.36, yp + 0.38 + k * 0.36, Color("#e8c94a"))
 	_collide(_circle(_w(101.0, 281.5), 2.4, 5))
 	_collide(_tq_ring([93.0, 95.0, 276.6, 283.0]))
 	_tq_axes()
