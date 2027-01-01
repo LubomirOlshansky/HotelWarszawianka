@@ -125,10 +125,6 @@
     ["na Hożej", "on Hoża", {"only": "coffeechair_hoza"}]
   ],
   "radio_host": [
-    ["{street}: prawy pas zajęty. Przy młocie jeden, przy odbiorze dźwięku pięciu.", "{street}: right lane closed. One on the drill, five on sound duty.", {"only": "works", "short": ["{street}: prawy pas zajęty.", "{street}: right lane closed."]}],
-    ["{street}: prawy pas zajęty, termin podany. Dzień się zgadza, rok jeszcze ustalają.", "{street}: right lane closed, deadline set. They agree on the day. The year is in talks.", {"only": "works", "short": ["{street}: termin jest. Rok w toku.", "{street}: deadline day, year pending."]}],
-    ["{street}: prawy pas rozkopany. Ekipa znalazła dół, szukają zamawiającego.", "{street}: right lane dug up. The crew found the hole. Now for the customer.", {"only": "works", "short": ["{street}: wykop szuka klienta.", "{street}: trench seeks customer."]}],
-    ["{street}: prawy pas zajęty, wyszła rura. Na mapie w tym miejscu jest legenda.", "{street}: right lane closed, a pipe came up. On the map, that spot is the legend.", {"only": "works", "short": ["{street}: rura wyszła spod legendy.", "{street}: pipe pops up under map key."]}],
     ["Pozdrawiamy kierowcę, który woził Kebabula! Mówi, że jeździsz jak z Berlina. To komplement. Chyba.", "Hello to the driver who drove Kebabulo around! He says you drive like you're from Berlin. It's a compliment. Probably.", {"only": "mlask", "short": ["Jeździsz jak z Berlina. Chyba komplement.", "Berlin-style driving. Compliment, maybe."]}],
     ["Reklama! Warsztat u Mirka przy Emilii Plater: lakier, tuning silnika, auta na ośmiu piętrach. Mirek nie pyta, skąd masz złotówki.", "Ad break! Mirek's garage on Emilii Plater: paint, engine tuning, cars on eight floors. Mirek does not ask where your złoty came from.", {"only": "garage", "short": ["Mirek z Emilii Plater nie pyta, skąd kasa.", "Mirek, Emilii Plater: asks no questions."]}],
     ["Masz parę złotych w kieszeni? Mirek z Emilii Plater ma na nie pomysł. Szybszy pomysł.", "A few złoty in your pocket? Mirek on Emilii Plater has an idea for them. A faster idea.", {"only": "garage", "short": ["Masz złotówki? Mirek ma szybszy pomysł.", "Got złoty? Mirek has a faster idea."]}],
@@ -531,7 +527,11 @@
     ["Rysiek z Mokotowa zgłosił dziś sto czterdzieści aut na chodnikach. Chodniki dziękują, auta nie.", "Rysiek from Mokotów reported 140 cars on pavements today. The pavements say thanks, the cars don't.", {"short": ["Rysiek: 140 zgłoszeń. Chodniki dziękują.", "Rysiek: 140 reports. Pavements: thanks!"]}],
     ["Skrytkomat na rogu ma sześćdziesiąt skrytek. Działa jedna, ale za to jaka pewna siebie.", "The Skrytkomat on the corner has sixty lockers. One works, but it's very sure of itself.", {"short": ["60 skrytek, działa jedna. Pewna siebie.", "60 lockers, one works. And it's smug."]}],
     ["{street}: koniec pościgu. Pasatini stoi, silnik jeszcze gada.", "{street}: the chase is over. The Pasatini has stopped, its engine is still talking.", {"only": "caught", "short": ["{street}: po pościgu.", "{street}: chase over."]}],
-    ["{street}: drogówka dogoniła Pasatini. Kierowca twierdzi, że prowadził.", "{street}: traffic police caught up with a Pasatini. The driver says he was in the lead.", {"only": "caught", "short": ["{street}: złapali go.", "{street}: they got him."]}]
+    ["{street}: drogówka dogoniła Pasatini. Kierowca twierdzi, że prowadził.", "{street}: traffic police caught up with a Pasatini. The driver says he was in the lead.", {"only": "caught", "short": ["{street}: złapali go.", "{street}: they got him."]}],
+    ["{street}: prawy pas zajęty. Przy młocie jeden, przy odbiorze dźwięku pięciu.", "{street}: right lane closed. One on the drill, five on sound duty.", {"only": "works", "short": ["{street}: prawy pas zajęty.", "{street}: right lane closed."]}],
+    ["{street}: prawy pas zajęty, termin podany. Dzień się zgadza, rok jeszcze ustalają.", "{street}: right lane closed, deadline set. They agree on the day. The year is in talks.", {"only": "works", "short": ["{street}: termin jest. Rok w toku.", "{street}: deadline day, year pending."]}],
+    ["{street}: prawy pas rozkopany. Ekipa znalazła dół, szukają zamawiającego.", "{street}: right lane dug up. The crew found the hole. Now for the customer.", {"only": "works", "short": ["{street}: wykop szuka klienta.", "{street}: trench seeks customer."]}],
+    ["{street}: prawy pas zajęty, wyszła rura. Na mapie w tym miejscu jest legenda.", "{street}: right lane closed, a pipe came up. On the map, that spot is the legend.", {"only": "works", "short": ["{street}: rura wyszła spod legendy.", "{street}: pipe pops up under map key."]}]
   ],
   "kebab_order": [
     [
