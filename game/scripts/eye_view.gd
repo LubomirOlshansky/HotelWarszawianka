@@ -132,6 +132,12 @@ var _y := INF
 var _far_shadow := 900.0
 var _cabin: Cabin
 ## Parsed once by DevFlags, before the covered draw.
+## `--interiors=plain`, see cabin.gd `plain`.
+var plain_cabins := false:
+	set(value):
+		Cabin.plain = value
+	get:
+		return Cabin.plain
 var glass_mode := ""
 var _pane: Windscreen
 var _pane_model := ""

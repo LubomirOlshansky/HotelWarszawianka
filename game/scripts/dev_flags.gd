@@ -70,6 +70,8 @@ var _flag_pitch := false
 var camera_view := -1
 ## --glass=off|noblades|simple|debug exercises the cabin pane without changing weather.
 var glass := ""
+## --interiors=own|plain: plain leaves out each car's own dash, doors and joke (a phone's speed comparison).
+var interiors := ""
 var zone_cap_flag := -1
 ## --train=X,Z: a train put on the track nearest that point at the start (shots).
 var train_at := Vector2.INF
@@ -760,6 +762,7 @@ func parse() -> void:
 	parse_with(Release.game_args())
 	if glass != "":
 		m.eyes.glass_mode = glass
+	m.eyes.plain_cabins = interiors == "plain"
 
 
 ## --zajac: is yyyymmdd a Wednesday (Kolka's day)?
@@ -801,6 +804,8 @@ func parse_with(args: PackedStringArray) -> void:
 			var mode := arg.trim_prefix("--glass=")
 			if mode in ["off", "noblades", "simple", "debug"]:
 				glass = mode
+		elif arg.begins_with("--interiors="):
+			interiors = arg.trim_prefix("--interiors=")
 		elif arg == "--street-records=off":
 			street_records = false
 		elif arg == "--street-records=log":

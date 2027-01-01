@@ -5,7 +5,7 @@ const Cabin := preload("res://scripts/cabin.gd")
 const Shape := Cabin.Models.Shape
 const LOOK := {
 	"pad": Color("#332639"), "trim": Color("#fb529f"), "light": Color("#ff99ce"),
-	"header": [0.26, 0.33, 0.37, 0.33, 0.26], "pillar": 0.049,
+	"pillar": 0.049,
 	"left_pillar": 0.045, "sill_drop": 0.055,
 }
 const RIDGE := Color("#594760")
@@ -15,8 +15,6 @@ const AMBER := Color("#f2a71b")
 
 
 static func build(c: Cabin, s: Shape, paint: Color, _stripe: Color) -> void:
-	c.bonnet(s, [-1.0, -0.67, 0.67, 1.0], [c.finish(paint), c.finish(paint.darkened(0.47)), c.finish(paint)],
-			[0.186, 0.207, 0.207, 0.186])
 	## A light ridge hangs over the recessed knee panel. The passenger wedge meets it at the brace.
 	var join := [0.45, [-0.223, -1.016], [-0.201, -0.88], [-0.207, -0.726], [-0.212, -0.625],
 			[-0.280, -0.555], [-0.359, -0.518], [-0.82, -0.61]]
@@ -49,7 +47,7 @@ static func build(c: Cabin, s: Shape, paint: Color, _stripe: Color) -> void:
 	for i in frame.size():
 		frame[i] *= mirror_scale
 	_plate(s, c.mirror + Vector3.FORWARD * 0.002, frame, Vector3.FORWARD * 0.017, c.finish(DARK), c.finish(RIDGE))
-	c.beam(s, c.mirror + Vector3(0, 0.015, -0.008), c.mirror + Vector3(0, 0.032, -0.05), 0.014, c.finish(DARK))
+	c.mirror_arm(s, DARK)
 	c.mirror_glass(s, Vector2(0.178, 0.053))
 
 
@@ -129,7 +127,7 @@ static func _console(c: Cabin, s: Shape, paint: Color) -> void:
 	var metal := c.finish(METAL)
 	var throat := at + Vector3(0, -0.015, 0.023)
 	for side: float in [-1.0, 1.0]:
-		var wing := at + Vector3(side * (0.135 if side < 0 else 0.113), 0.057, -0.049)
+		var wing := at + Vector3(side * 0.108, 0.048 if side < 0 else 0.057, -0.049)
 		var join := throat + Vector3(side * 0.019, -0.007, 0.002)
 		s.quad(wing, wing + Vector3(side * 0.012, -0.023, -0.007),
 				join, throat, metal, Vector3.BACK)

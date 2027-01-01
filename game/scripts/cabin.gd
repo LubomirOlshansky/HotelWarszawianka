@@ -5,9 +5,9 @@ extends Node3D
 ## boar head and a car's own hanging charm move. All parts share the exterior's vertex format and material.
 ##
 ## A car's script (scripts/cabins/ID.gd) has:
-##   const LOOK := {pad, trim, light: its colours; pillar: metres wide; header: five lower edges of the roof, see
-##       header(); optional: left_pillar, pillar_trim, quarter (a second pillar this far behind the first), sill_drop,
-##       painted (pillars and sills in the car's paint), open (no roof), header_trim}
+##   const LOOK := {pad, trim, light: its colours; pillar: metres wide;
+##       optional: left_pillar, pillar_trim, quarter (a second pillar this far behind the first), sill_drop,
+##       painted (pillars and sills in the car's paint), open (no roof)}
 ##   static func build(c: Cabin, s: Shape, paint: Color, stripe: Color)   everything fixed to the car
 ##   static func wheel(c: Cabin, w: Shape)   the steering wheel, centred on the origin, facing +Z
 ##   static func charm(c: Cabin, h: Shape)   optional: what hangs under the mirror, pivot at the origin
@@ -42,6 +42,9 @@ const DOOR_WIDTH := 0.068
 ## The charm swings up to this many degrees, and hangs this far under the mirror's middle.
 const SWING := 16.0
 const HOOK := Vector3(0, -0.026, 0.004)
+
+## --interiors=plain (a phone's speed comparison, dev_flags.gd): glasshouse, wheel and boar only, without the car's own dash.
+static var plain := false
 
 var eye := Vector3.ZERO
 var rich := false
@@ -179,14 +182,16 @@ func fit(model: String, paint: Color, stripe: Color, toy := false, fine := detai
 	_linear = false
 	var shell := Models.Shape.new()
 	_glasshouse(shell, model, paint)
-	_car.build(self, shell, paint, stripe)
+	print("cabin: %s %s" % [model, "plain" if plain else "own"])
+	if not plain:
+		_car.build(self, shell, paint, stripe)
 	var wheel := Models.Shape.new()
 	_car.wheel(self, wheel)
 	_wheel.mesh = wheel.mesh()
 	# Leave the whole instrument above the rim, even as the spokes sweep past.
 	_wheel.position = eye + WHEEL
 	_head.visible = toy
-	_charm.visible = _car.has_method("charm")
+	_charm.visible = not plain and _car.has_method("charm")
 	reset_motion()
 	if _charm.visible:
 		var hung := Models.Shape.new()
@@ -250,10 +255,16 @@ func _glasshouse(s: Models.Shape, model: String, paint: Color) -> void:
 		var foot := Vector3(side * low.x, low.y, low.z)
 		var edge := Vector3(side * high.x, high.y, high.z)
 		var pillar: float = look.get("left_pillar", look.pillar) if side < 0 else look.pillar
-		beam(s, foot, edge, pillar, lining)
+		# A tall roof's pillar ends at the level roof edge, or it would stand in front of it.
+		var head := edge
+		if not open:
+			var rise := edge - foot
+			var over := (edge.y - eye.y) - ROOF_EDGE * (eye.z - edge.z)
+			head = edge - rise * clampf(over / (rise.y + ROOF_EDGE * rise.z), 0.0, 1.0)
+		beam(s, foot, head, pillar, lining)
 		if look.has("pillar_trim"):
 			var offset := Vector3(-side * 0.024, 0, 0.013)
-			beam(s, foot + offset, edge + offset, 0.014, finish(look.pillar_trim))
+			beam(s, foot + offset, head + offset, 0.014, finish(look.pillar_trim))
 		if look.has("quarter"):
 			beam(s, foot + Vector3.BACK * float(look.quarter), edge, 0.024, lining)
 		var drop: float = look.get("sill_drop", -0.025) if side < 0 else -0.025
@@ -268,15 +279,17 @@ func _glasshouse(s: Models.Shape, model: String, paint: Color) -> void:
 			# The panel fills only the view below the sill.
 			s.quad(a, b, Vector3(b.x, bottom, b.z), Vector3(a.x, bottom, a.z), finish(pad), Vector3.RIGHT)
 		if not open:
-			beam(s, edge, edge + Vector3.BACK, 0.054, lining)
+			# Its lower face stays at the roof's height, so no step shows beside the level front edge.
+			var rail := edge + Vector3.UP * 0.027
+			beam(s, rail, rail + Vector3.BACK, 0.054, finish(ROOF))
 		elif rich:
 			beam(s, foot + Vector3.UP * 0.032, edge, 0.015, finish(INK))
 	if open:
-		s.box(Vector3(0, high.y + 0.01, high.z), Vector3(1.44, 0.03, 0.035), lining, true)
+		s.box(Vector3(0, high.y + 0.01, high.z), Vector3(1.44, 0.03, 0.035), finish(ROOF), true)
 	else:
 		var overlap := ROOF_JOIN + 0.002
 		s.box(Vector3(0, high.y + 0.005, high.z + 0.44 - overlap * 0.5),
-				Vector3(high.x * 2, 0.034, 0.88 + overlap), finish(pad), true)
+				Vector3(high.x * 2, 0.034, 0.88 + overlap), finish(ROOF), true)
 		_header(s, high)
 	# The same place in every driver's view: right of the road, whole at every lens, just ahead of the roof's edge.
 	var ahead := eye.z - high.z - 0.022
@@ -288,30 +301,28 @@ func _glasshouse(s: Models.Shape, model: String, paint: Color) -> void:
 ## The mirror's middle and half size, per metre ahead of the eye.
 const MIRROR := Vector2(0.84, 0.31)
 const MIRROR_HALF := Vector2(0.20, 0.07)
-## Where the roof's five lower edges stand, per metre ahead of the eye and to the side of it.
-const HEADER_AT := [-1.18, -0.47, 0.0, 0.47, 1.18]
+## The roof's edge over the windscreen, per metre ahead of the eye: one level line in one quiet dark in every car (F,
+## 1 January 2027), just under the picture's top at rest, or at the roof itself where a body sits lower.
+const ROOF_EDGE := 0.415
+const ROOF := Color("#23252d")
 
 
-## The roof's edge over the windscreen: LOOK.header is its height at each HEADER_AT, per metre of viewing distance.
 func _header(s: Models.Shape, high: Vector3) -> void:
 	var depth := eye.z - high.z + ROOF_JOIN
-	var edges: Array[Vector3] = []
-	var shade := finish(look.pad)
-	for i in 5:
-		edges.append(eye + Vector3(HEADER_AT[i], minf(look.header[i], (high.y - eye.y) / depth), -1) * depth)
-	glass_opening.append_array(edges)
-	# Continue level past the picture and reach the roof rails even when the driver is off centre.
-	var left := minf(eye.x - depth * HEADER_REACH, -high.x)
-	var right := maxf(eye.x + depth * HEADER_REACH, high.x)
-	edges.push_front(Vector3(left, edges[0].y, edges[0].z))
-	edges.append(Vector3(right, edges[-1].y, edges[-1].z))
+	var level := eye.y + minf(ROOF_EDGE * depth, high.y - eye.y)
+	# Level past the picture, and out to the roof rails even when the driver is off centre.
+	var left := Vector3(minf(eye.x - depth * HEADER_REACH, -high.x), level, eye.z - depth)
+	var right := Vector3(maxf(eye.x + depth * HEADER_REACH, high.x), level, left.z)
+	glass_opening.append_array([left, right])
 	var rise := Vector3.UP * depth * 0.62
-	var trim := finish(look.get("header_trim", look.pad))
-	for i in range(1, edges.size()):
-		var prior := edges[i - 1]
-		var edge := edges[i]
-		s.quad(prior, edge, edge + rise, prior + rise, shade, Vector3.BACK)
-		beam(s, prior, edge, depth * 0.021, trim)
+	s.quad(left, right, right + rise, left + rise, finish(ROOF), Vector3.BACK)
+	beam(s, left, right, depth * 0.021, finish(ROOF))
+
+
+## The short stem from the mirror's top up to the roof.
+func mirror_arm(s: Models.Shape, colour: Color) -> void:
+	var ahead := eye.z - mirror.z
+	beam(s, mirror + Vector3(0, 0.05 * ahead, -0.010), mirror + Vector3(0, 0.15 * ahead, -0.010), 0.014, finish(colour))
 
 
 ## A dark street and a strip of sky in the mirror, so the glass is never an empty grey plate. Draw its frame around it.
@@ -319,10 +330,10 @@ func mirror_glass(s: Models.Shape, half := Vector2(0.18, 0.05)) -> void:
 	var ahead := eye.z - mirror.z
 	var w := half.x * 2.0 * ahead
 	var h := half.y * ahead
-	panel(s, mirror + Vector3(0, h * 0.55, 0), w, h * 0.9, finish(Color("#8fa6ba"), 0.05))
-	panel(s, mirror + Vector3(0, -h * 0.45, 0), w, h * 1.1, finish(Color("#4a5260"), 0.05))
+	panel(s, mirror + Vector3(0, h * 0.55, 0), w, h * 0.9, finish(Color("#6b8093"), 0.0))
+	panel(s, mirror + Vector3(0, -h * 0.45, 0), w, h * 1.1, finish(Color("#3b424e"), 0.0))
 	for at: float in [-0.36, -0.2, 0.17, 0.33]:
-		panel(s, mirror + Vector3(w * at, h * 0.28, 0.0006), w * 0.13, h * (0.9 if at < 0 else 0.6), finish(Color("#66707e"), 0.05))
+		panel(s, mirror + Vector3(w * at, h * 0.28, 0.0006), w * 0.13, h * (0.9 if at < 0 else 0.6), finish(Color("#525b68"), 0.0))
 
 
 ## The bonnet seen over the dash. `across` are stations from -1 to 1 of its half width, `finishes` one per strip between

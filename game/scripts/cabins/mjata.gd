@@ -13,7 +13,7 @@ const WOOD := Color("#bb7844")
 const CUP := Vector3(0.535, -0.193, -0.854)
 
 static func build(c: Cabin, s: Shape, paint: Color, _stripe: Color) -> void:
-	_windscreen(c, s, paint)
+	_windscreen(c, s)
 	_bonnet(c, s, paint)
 	_dash(c, s, paint)
 	_clocks(c, s)
@@ -24,7 +24,7 @@ static func build(c: Cabin, s: Shape, paint: Color, _stripe: Color) -> void:
 	_duck(c, s)
 
 ## Shave the inside edge of the windscreen bar along the glass to clear the road.
-static func _windscreen(c: Cabin, s: Shape, paint: Color) -> void:
+static func _windscreen(c: Cabin, s: Shape) -> void:
 	const CLEAR := 0.242
 	for i in s.pos.size():
 		var point := s.pos[i]
@@ -35,9 +35,10 @@ static func _windscreen(c: Cabin, s: Shape, paint: Color) -> void:
 				s.nrm[i] = Vector3(0, -1, -CLEAR).normalized()
 	for side: float in [-1.0, 1.0]:
 		var joint := Vector3(side * c.glass_high.x, c.glass_high.y + 0.002, c.glass_high.z + 0.004)
-		s.box(joint, Vector3(0.030, 0.029, 0.028), c.finish(paint))
+		s.box(joint, Vector3(0.030, 0.029, 0.028), c.finish(Cabin.ROOF))
 
-## The passenger lid follows the bonnet slope, with a bevel inside its panel gap.
+
+## The bonnet shows as one calm strip over the dash.
 static func _bonnet(c: Cabin, s: Shape, paint: Color) -> void:
 	const SLOPE := 0.150
 	const DROP := 0.038
@@ -45,19 +46,7 @@ static func _bonnet(c: Cabin, s: Shape, paint: Color) -> void:
 	c.bonnet(s, [-1.0, -0.58, 0.58, 1.0],
 			[c.finish(paint.darkened(0.07)), c.finish(paint), c.finish(paint.darkened(0.07))], [SLOPE, SLOPE, SLOPE, SLOPE])
 	s.xform = Transform3D.IDENTITY
-	var outline := Cabin.round_rim(8, 0.85, 0.91, 0.91)
-	var gap := c.finish(paint.darkened(0.56))
-	var lid := c.finish(paint.lightened(0.06))
-	var at := Vector3(0.607, c.eye.y - (c.eye.z + 1.26) * SLOPE - DROP + 0.001, -1.26)
-	var plane := Basis(Vector3.RIGHT * 0.151, Vector3(0, SLOPE, 1) * 0.167, Vector3.UP)
-	for i in outline.size():
-		var u := plane * outline[i]
-		var v := plane * outline[(i + 1) % outline.size()]
-		var top_a := u * 0.86 + Vector3.UP * (0.012 + u.z * 0.044)
-		var top_b := v * 0.86 + Vector3.UP * (0.012 + v.z * 0.044)
-		s.quad(at + u, at + v, at + v * 0.94, at + u * 0.94, gap, Vector3.UP)
-		s.quad(at + u * 0.94, at + v * 0.94, at + top_b, at + top_a, lid, Vector3.UP)
-		s.tri(at + Vector3.UP * 0.012, at + top_a, at + top_b, lid, Vector3.UP)
+
 
 ## A rolled brow over a painted face that swells into the radio and sweeps back at both doors.
 static func _dash(c: Cabin, s: Shape, paint: Color) -> void:

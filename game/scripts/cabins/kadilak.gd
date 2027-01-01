@@ -9,8 +9,9 @@ const CHERRY := Color("#9d304b")
 const WINE := Color("#702238")
 const LOOK := {
 	"pad": WINE, "trim": CREAM, "light": Color("#f6df98"),
-	"pillar": 0.047, "header": [0.31, 0.385, 0.385, 0.385, 0.31],
+	"pillar": 0.047,
 }
+
 
 static func build(c: Cabin, s: Shape, paint: Color, _stripe: Color) -> void:
 	_windscreen_trim(c, s)
@@ -21,30 +22,21 @@ static func build(c: Cabin, s: Shape, paint: Color, _stripe: Color) -> void:
 	_column(c, s)
 	_doors(c, s)
 	var depth := c.eye.z - c.mirror.z
-	var mount := c.mirror + Vector3(0, 0.017, -0.019)
-	c.beam(s, mount, mount + Vector3(0, 0.048, -0.027), 0.012, c.finish(CHROME.darkened(0.25)))
+	c.mirror_arm(s, CHROME.darkened(0.25))
 	s.box(c.mirror + Vector3.FORWARD * 0.014, Vector3(0.396, 0.140, 0.052) * depth, c.finish(CHROME.darkened(0.29)), true)
 	c.panel(s, c.mirror + Vector3.FORWARD * 0.0015, depth * 0.390, depth * 0.133, c.finish(CHROME))
 	c.mirror_glass(s, Vector2(0.181, 0.053))
 
 
-## One ribbon turns down both pillars so the bright edge has no exposed ends at the roof.
+## A thin chrome line down the inside of each pillar, from just under the roof.
 static func _windscreen_trim(c: Cabin, s: Shape) -> void:
-	var edge := c.glass_opening
-	var high := c.glass_high
 	var foot := c.glass_low + Vector3(-0.039, 0, 0.039)
-	var left := edge[0].lerp(edge[1], inverse_lerp(edge[0].x, edge[1].x, -high.x + 0.037))
-	var points := PackedVector3Array([foot * Vector3(-1, 1, 1), left, edge[1], edge[3], edge[4],
-			Vector3(high.x - 0.037, edge[4].y, edge[4].z), foot])
-	for i in range(1, points.size() - 1):
-		points[i] = Vector3(points[i].x, minf(points[i].y - 0.009, high.y - 0.018), points[i].z + 0.026)
-	var side := Vector3.ZERO
-	for i in points.size():
-		var along := points[mini(i + 1, points.size() - 1)] - points[maxi(i - 1, 0)]
-		var half := Vector3(-along.y, along.x, 0).normalized() * 0.0055
-		if i > 0:
-			s.quad(points[i - 1] - side, points[i] - half, points[i] + half, points[i - 1] + side, c.finish(CHROME), Vector3.BACK)
-		side = half
+	var head := c.glass_high + Vector3(-0.037, -0.030, 0.026)
+	var half := Vector3.RIGHT * 0.0055
+	for side: float in [-1.0, 1.0]:
+		var low := foot * Vector3(side, 1, 1)
+		var high := head * Vector3(side, 1, 1)
+		s.quad(low - half, high - half, high + half, low + half, c.finish(CHROME), Vector3.BACK)
 
 
 ## The padded crown sweeps toward the driver at the ends; the cream band dips into a waterfall in the middle.

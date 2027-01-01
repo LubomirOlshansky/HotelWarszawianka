@@ -6,7 +6,7 @@ const Cabin := preload("res://scripts/cabin.gd")
 const Shape := Cabin.Models.Shape
 const LOOK := {
 	"pad": Color("#6a4a37"), "trim": Color("#e1af71"), "light": Color("#c0e9cb"),
-	"pillar": 0.034, "header": [0.32, 0.40, 0.40, 0.40, 0.32],
+	"pillar": 0.034,
 }
 const LEATHER := Color("#a96842")
 const DARK := Color("#442c23")
@@ -25,7 +25,7 @@ static func build(c: Cabin, s: Shape, paint: Color, _stripe: Color) -> void:
 	_doors(c, s)
 	_spit(c, s)
 	var depth := c.eye.z - c.mirror.z
-	c.beam(s, c.mirror + Vector3(0, 0.026, -0.013), c.mirror + Vector3(0, 0.044, 0.046), 0.010, c.finish(BLACK))
+	c.mirror_arm(s, BLACK)
 	s.box(c.mirror + Vector3.FORWARD * 0.012, Vector3(0.386, 0.123, 0.045) * depth, c.finish(BLACK), true)
 	c.mirror_glass(s, Vector2(0.172, 0.043))
 

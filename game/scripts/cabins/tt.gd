@@ -7,7 +7,6 @@ const Shape := Cabin.Models.Shape
 const LOOK := {
 	"pad": Color("#353339"), "trim": Cabin.SILVER, "light": Color("#c6edff"),
 	"pillar": 0.055, "left_pillar": 0.042, "sill_drop": 0.055,
-	"header": [0.27, 0.36, 0.39, 0.36, 0.27],
 }
 const LEATHER := Color("#504e54")
 const DARK := Color("#252429")
@@ -120,7 +119,7 @@ static func _air(c: Cabin, s: Shape, at: Vector3) -> void:
 				c.finish(LOOK.trim.darkened(0.44)))
 
 
-## The tunnel slopes up to the radio. The two braces bear on its sides.
+## The tunnel slopes up to the dash. The two braces bear on its sides.
 static func _console(c: Cabin, s: Shape) -> void:
 	var at := c.eye + Vector3(0.348, -0.354, -0.680)
 	var slope := Basis(Vector3.RIGHT, 0.26)
@@ -135,11 +134,7 @@ static func _console(c: Cabin, s: Shape) -> void:
 	s.quad(b, e, e + Vector3.DOWN * 0.35, b + Vector3.DOWN * 0.35, lining, Vector3.RIGHT)
 	c.beam(s, a, d, 0.008, c.finish(DARK))
 	c.beam(s, b, e, 0.008, c.finish(DARK))
-	var radio := c.eye + Vector3(0.342, -0.325, -0.694)
-	s.box(radio, Vector3(0.171, 0.025, 0.043), lower)
-	c.panel(s, radio + Vector3(0, 0.004, 0.022), 0.087, 0.012, c.lamp(LOOK.light, 0.20))
 	for side: float in [-1.0, 1.0]:
-		c.pod(s, radio + Vector3(side * 0.064, 0, 0.023), 0.012, LOOK.trim, lower, 6)
 		var x := at.x + side * 0.172
 		var top := Vector3(x, c.eye.y - 0.275, c.eye.z - 0.676 + _seam(x - c.eye.x))
 		var foot := at + slope * Vector3(side * 0.116, -0.008, 0.09)
@@ -183,18 +178,9 @@ static func _doors(c: Cabin, s: Shape) -> void:
 			s.quad(far, near, near + card, far + card, c.finish(LOOK.pad), Vector3.LEFT)
 		var at := far.lerp(near, 0.42) + Vector3(side * 0.017, -0.104, 0)
 		c.beam(s, at, near + Vector3(side * 0.025, -0.103, 0), 0.028, c.finish(LOOK.pad))
-		var door := Basis(Vector3.UP, side * PI * 0.5)
-		var handle := far.lerp(near, 0.43) + Vector3(side * 0.004, -0.056, 0)
-		s.xform = Transform3D(door, handle)
-		c.pod(s, Vector3.ZERO, 0.028, LOOK.trim, c.finish(DARK), 8)
-		c.panel(s, Vector3.BACK * 0.007, 0.030, 0.007, c.finish(LOOK.trim))
-		if i == 0:
-			s.xform.origin = far.lerp(near, 0.33) + Vector3(0.004, -0.176, 0)
-			c.pod(s, Vector3.ZERO, 0.045, LOOK.trim, c.finish(DARK), 8)
-			c.pod(s, Vector3.BACK * 0.005, 0.023, LOOK.pad, c.finish(Cabin.INK), 6)
-			s.xform = Transform3D(Basis(Vector3.UP, 1.24), far.lerp(near, 0.35) + Vector3(0.018, -0.060, 0))
-			_air(c, s, Vector3.ZERO)
-		s.xform = Transform3D.IDENTITY
+		var pull := at + Vector3(side * 0.012, 0.030, 0)
+		c.beam(s, pull, pull + Vector3.BACK * 0.13, 0.013, c.finish(LOOK.trim))
+
 
 static func _band(s: Shape, foot: Vector3, r0: float, r1: float, h: float, n: int, f: Array, flute := 1.0) -> void:
 	for i in n:
@@ -246,7 +232,7 @@ static func _mirror(c: Cabin, s: Shape) -> void:
 			a.x *= side
 			b.x *= side
 			s.tri(end, end + a, end + b, frame, Vector3.BACK)
-	c.beam(s, mid + Vector3.FORWARD * 0.009, mid + Vector3(0, 0.031, -0.049), 0.020, frame)
+	c.mirror_arm(s, LEATHER)
 	c.mirror_glass(s, Vector2(0.153, 0.043))
 
 static func wheel(c: Cabin, w: Shape) -> void:

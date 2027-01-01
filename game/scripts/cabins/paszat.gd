@@ -6,7 +6,7 @@ const Cabin := preload("res://scripts/cabin.gd")
 const Shape := Cabin.Models.Shape
 const LOOK := {
 	"pad": Color("#505865"), "trim": Color("#aab6c2"), "light": Color("#519cff"),
-	"pillar": 0.049, "header": [0.36, 0.38, 0.38, 0.38, 0.36],
+	"pillar": 0.049,
 }
 const DARK := Color("#323944")
 const LOWER := Color("#908780")
@@ -133,7 +133,6 @@ static func _end_vent(c: Cabin, s: Shape, at: Vector3, width: float) -> void:
 ## The door pull stands off the card so a hand could fit behind it.
 static func _door(c: Cabin, s: Shape) -> void:
 	var at := Vector3(c.sills[0][0].x, c.eye.y - 0.30, c.eye.z - 0.645)
-	s.box(at + Vector3(0.010, 0.036, -0.051), Vector3(0.024, 0.013, 0.169), c.finish(WOOD))
 	s.box(at + Vector3(0.034, -0.065, -0.012), Vector3(0.087, 0.04, 0.252), c.finish(DARK))
 	var near := at + Vector3(0.056, -0.034, 0.039)
 	var far := at + Vector3(0.056, 0.006, -0.072)
@@ -175,6 +174,7 @@ static func _radio(c: Cabin, s: Shape) -> void:
 	var mic := c.eye + Vector3(0.757, -0.327, -0.708)
 	_microphone(c, s, mic)
 	var plug := at + Vector3(0.020, -0.025, 0.037)
+	c.pod(s, plug, 0.011, LOOK.pad, c.finish(DARK), 6)
 	var tip := mic + Vector3(0, -0.078, 0.001)
 	var half := Vector3.UP * 0.005
 	var tail := plug

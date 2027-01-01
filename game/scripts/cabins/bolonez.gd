@@ -7,7 +7,6 @@ const Shape := Cabin.Models.Shape
 const LOOK := {
 	"pad": Color("#704833"), "trim": Color("#cf9859"), "light": Color("#ffe098"),
 	"pillar": 0.043, "pillar_trim": Color("#cf9859"),
-	"header": [0.36, 0.40, 0.40, 0.40, 0.36],
 }
 const DARK := Color("#3d2820")
 const TAN := Color("#8d6044")

@@ -6,7 +6,7 @@ const Cabin := preload("res://scripts/cabin.gd")
 const Shape := Cabin.Models.Shape
 const LOOK := {
 	"pad": Color("#3b4447"), "trim": Color("#d9c5a2"), "light": Color("#ffebbf"),
-	"pillar": 0.037, "header": [0.23, 0.36, 0.40, 0.36, 0.23],
+	"pillar": 0.037,
 }
 const RUBBER := Color("#272c30")
 const RED := Color("#b43d35")
@@ -234,12 +234,9 @@ static func _door(c: Cabin, s: Shape) -> void:
 
 
 static func _mirror(c: Cabin, s: Shape) -> void:
-	## Back the centre seam where the two halves of the header meet.
-	c.panel(s, c.eye + Vector3(0, 0.188, -0.365), 0.49, 0.048, c.finish(LOOK.pad))
 	var d := c.eye.z - c.mirror.z
 	s.box(c.mirror + Vector3.FORWARD * 0.009, Vector3(0.403 * d, 0.127 * d, 0.016), c.finish(RUBBER), true)
-	c.beam(s, c.mirror + Vector3(0, 0.052 * d, -0.008),
-			c.mirror + Vector3(0, 0.115 * d, 0.007), 0.012, c.finish(RUBBER))
+	c.mirror_arm(s, RUBBER)
 	c.mirror_glass(s)
 
 

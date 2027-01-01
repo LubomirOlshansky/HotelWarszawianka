@@ -6,7 +6,7 @@ const Cabin := preload("res://scripts/cabin.gd")
 const Shape := Cabin.Models.Shape
 const LOOK := {
 	"pad": Color("#242531"), "trim": Color("#dc3534"), "light": Color("#fff5ef"),
-	"pillar": 0.042, "header": [0.30, 0.40, 0.43, 0.40, 0.30],
+	"pillar": 0.042,
 }
 const GRAPHITE := Color("#393c47")
 const STEEL := Color("#939ca5")
