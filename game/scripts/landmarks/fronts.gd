@@ -325,6 +325,7 @@ func _build_block(site: Dictionary) -> void:
 	var stood_out := PackedVector3Array()  # what the lift brought up to a bumper outside the outline
 	if fit != null:
 		_fit_open(site, fit, d, data, at)
+	var axes := _block_axes(d, data, at, plain, HouseTypes.bay_width(-seed if office else seed))
 	var wall_col := {}  # plaster colour -> area, for the pieces that close a gap under the roof
 	for grp: Dictionary in d["groups"]:
 		var col := Color(grp["color"])
@@ -372,6 +373,11 @@ func _build_block(site: Dictionary) -> void:
 				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, 0.0, false)
 			elif role == "facade":
 				_mode = -seed if office else seed
+				var axis: Array = axes.get(facade_i, [])
+				if not axis.is_empty():
+					ua.x = axis[1] + Vector2(q[0].x, q[0].z).dot(axis[0]) * axis[2]
+					ub.x = axis[1] + Vector2(q[1].x, q[1].z).dot(axis[0]) * axis[2]
+					uc.x = axis[1] + Vector2(q[2].x, q[2].z).dot(axis[0]) * axis[2]
 				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, top - _block_lift, false)
 			else:
 				_mode = pack_pane(pane_class, data[panes + i] / 256.0, fposmod(data[panes + i] * 0.618034, 1.0)) if role == "glass" else M_STONE
@@ -435,6 +441,66 @@ const BUMPER := 1.2
 ## How far the block being built stands over its lowest corner (`_stand_lift`), and its model's height.
 var _block_lift := 0.0
 var _block_top := 1.0
+
+
+## Where the window axes of a block's facade walls stand: facade triangle -> [the wall's direction, UV.x at its
+## zero, UV.x a metre]. Each flat stretch of wall gets a whole number of axes, as the measured houses do
+## (map_builder.gd `_bay_fit`). They used to stand on the map's own metres, so a corner cut through whatever
+## window was there and the window went on round it (F, 2027-01-01).
+func _block_axes(d: Dictionary, data: PackedByteArray, at: int, plain: Dictionary, bay: float) -> Dictionary:
+	var out := {}
+	if bay <= 0.0:
+		return out
+	var origin := Vector2(float(d["ox"]), float(d["oz"]))
+	var planes: Array = []  # [normal, distance along it, [[triangle, from, to], ...]]
+	var i := -1
+	for grp: Dictionary in d["groups"]:
+		var tris: int = grp["n"]
+		for k in tris if grp["role"] == "facade" else 0:
+			i += 1
+			if plain.has(i):
+				continue
+			var q: Array[Vector3] = []
+			for c in 3:
+				var o := at + k * 18 + c * 6
+				q.append(Vector3(data.decode_s16(o) * 0.01 + origin.x, data.decode_s16(o + 2) * 0.01, data.decode_s16(o + 4) * 0.01 + origin.y))
+			var up := (q[1] - q[0]).cross(q[2] - q[0])
+			if up.length_squared() < 1e-8 or absf(up.normalized().y) >= 0.3:
+				continue
+			var n := Vector2(up.x, up.z).normalized()
+			var away := Vector2(q[0].x, q[0].z).dot(n)
+			var plane: Array = []
+			for other: Array in planes:
+				if n.dot(other[0]) > 0.9995 and absf(Vector2(q[0].x, q[0].z).dot(other[0]) - float(other[1])) < 0.12:
+					plane = other
+					break
+			if plane.is_empty():
+				plane = [n, away, []]
+				planes.append(plane)
+			var along := Vector2(-(plane[0] as Vector2).y, (plane[0] as Vector2).x)
+			var span := Vector2(INF, -INF)
+			for v in q:
+				var s := Vector2(v.x, v.z).dot(along)
+				span = Vector2(minf(span.x, s), maxf(span.y, s))
+			(plane[2] as Array).append([i, span.x, span.y])
+		at += tris * (19 if grp["role"] == "glass" else 18)
+	for plane: Array in planes:
+		var along := Vector2(-(plane[0] as Vector2).y, (plane[0] as Vector2).x)
+		var rows: Array = plane[2]
+		rows.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1])
+		var first := 0
+		while first < rows.size():
+			var last := first + 1
+			var end: float = rows[first][2]
+			while last < rows.size() and float(rows[last][1]) <= end + 0.3:
+				end = maxf(end, rows[last][2])
+				last += 1
+			var start: float = rows[first][1]
+			var fit: Vector2 = map._bay_fit(absf(start) + absf(plane[1]), end - start, bay)
+			for r in range(first, last):
+				out[int(rows[r][0])] = [along, fit.x - start * fit.y, fit.y]
+			first = last
+	return out
 
 
 ## The height of a block model's point `h` over its own foot. The model was drawn on flat ground and stood
