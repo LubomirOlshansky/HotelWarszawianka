@@ -1213,7 +1213,10 @@ func _travel_say(key: String, anchor: Node3D, must := false) -> bool:
 	return bubbles.say(anchor, w("kebabulo")[0], l[0], l[1], 3.0, COLOUR)
 
 
+## The way is over: its lines go, and the street scene it asked for and did not get is not owed to the next drive.
 func _clear_travel_lines() -> void:
+	if is_inside_tree():
+		get_tree().call_group("street_scenes", "promise", [])
 	if bubbles != null:
 		bubbles.forget(w("kebabulo")[0])
 	if hud != null and hud.has_method("dismiss_toast"):

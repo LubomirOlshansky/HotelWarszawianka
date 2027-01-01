@@ -1670,6 +1670,8 @@ func _dare() -> void:
 		t._run_tick(1.0)
 		hit.call(9.0, 9.0)
 	_expect(t._dare and street.asked == [Tajny.TREAT], "a dare never won holds the scene back no longer than %d m: %s" % [Tajny.TREAT_AFTER, street.asked])
+	t._clear_travel_lines()
+	_expect(street.asked.back() == [], "the way over, the scene it asked for and did not get waits for no other drive")
 	street.queue_free()
 	# Unfinished at the door: the stop counts as always. Too short a way: no dare.
 	t._dare_reset()

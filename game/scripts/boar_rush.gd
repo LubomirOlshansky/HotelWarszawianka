@@ -134,6 +134,7 @@ var _sfx: Node
 var _traffic: Node3D
 var _police: Node
 var _place_car: Callable
+var _free_spot: Callable
 var _trailer: Trailer
 var _heli: Node3D
 var _take_off: Callable
@@ -203,6 +204,7 @@ func install(ctx: GameCtx) -> bool:
 	_traffic = ctx.traffic
 	_police = ctx.police
 	_place_car = ctx.place_car
+	_free_spot = ctx.free_spot
 	_heli = ctx.heli
 	_take_off = ctx.take_off
 	_step_down = ctx.step_down
@@ -484,7 +486,13 @@ func _set_up() -> void:
 func _put_car(from := "start", toward := "toward") -> void:
 	var at := Vector2(_place[from][0], _place[from][1])
 	var d := Vector2(_place[toward][0], _place[toward][1]) - at
-	_place_car.call(Vector3(at.x, _ground(at), at.y), atan2(-d.x, -d.y))
+	var spot := Vector3(at.x, _ground(at), at.y)
+	var yaw := atan2(-d.x, -d.y)
+	if from == "exit" and _free_spot.is_valid():  # a lane the traffic drives: beside whoever stands there, not in them
+		var free: Vector3 = _free_spot.call(spot, yaw)
+		if free != Vector3.INF:
+			spot = free
+	_place_car.call(spot, yaw)
 	car.reset_motion()
 	if _trailer != null:
 		_trailer.stand(car)

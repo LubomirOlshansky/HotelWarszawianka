@@ -12,7 +12,8 @@ player's defaults (tools/playtest.py PLAYER_FLAGS), presses what is on the scree
 On Linux it draws through xvfb: a headless game holds the street's events back (dev_flags.gd test_run).
 
 What it asks, and nothing about the order, the words, the pay or the length of a scene, because those change:
-  1. the title takes a tap, the pedals come, and the car moves and turns under the thumbs;
+  1. the title takes a tap, the pedals come, and the car moves under the thumbs; it turns under them too, in the
+     first delivery or in the picked quest (the first road is straight since 2027-01-01);
   2. while driving, the car has its physics, medium collisions and breakable fences, and the view drawn is
      the player's own, from behind;
   3. the first delivery is paid, once;
@@ -46,6 +47,7 @@ MOVES_MAX = 300
 MOVED_M = 20.0
 TURNED_DEG = 20.0
 AFTER_M = 60.0  # how far the player drives in the picked quest
+STRAIGHT_M = 1200.0  # and no farther than this without one bend
 ANYWHERE = (633.0, 300.0)  # the middle of the screen: the title and a film take a tap there
 HUD_ROW = 80.0
 PAID = 1  # Wallet.FIRST_WIN_PAID
@@ -94,6 +96,7 @@ class Player:
         self.behind = 0  # looks at the road from behind the car, the view in the player's own hands
         self.quest_from = 0.0
         self.headings: list[float] = []
+        self.bend = 0.0  # the widest turn of the first delivery
         self.zl = 0
         self.kebabs_before = 0
         self.looked = False  # the choice has been on the screen for a while: a press in its first moment picks nothing
@@ -155,8 +158,8 @@ class Player:
             if g["first_win"] != PAID or g["zl"] <= self.zl:
                 raise Stop(f"the first delivery ended without its pay ({self.zl} zł before, {g['zl']} zł now)")
             self.check_settlement(g)
-            if self.metres < MOVED_M or self.turned() < TURNED_DEG:
-                raise Stop(f"paid, but the player drove {self.metres:.0f} m and turned {self.turned():.0f}°")
+            if self.metres < MOVED_M:
+                raise Stop(f"paid, but the player drove {self.metres:.0f} m")
             if self.behind < 3:
                 raise Stop(f"paid, but the player had the view from behind in only {self.behind} moving drive replies")
             self.zl = g["zl"]
@@ -206,11 +209,16 @@ class Player:
         if self.stage == "picked" and mine and driving:
             self.reach("quest", t)
             self.quest_from = self.metres
+            self.bend = self.turned()
+            self.headings.clear()  # a film may have set the car down another way round: that is no turn
         if self.stage == "quest":
             if not mine:
                 raise Stop(f"the {self.pick} stopped by itself ('{g['activity']}' is on)")
-            if self.metres - self.quest_from > AFTER_M:
+            on = self.metres - self.quest_from
+            if on > AFTER_M and max(self.bend, self.turned()) >= TURNED_DEG:
                 return None
+            if on > STRAIGHT_M:
+                raise Stop(f"{self.metres:.0f} m driven and the car turned only {max(self.bend, self.turned()):.0f}°")
         if g["answers"]:
             return {"do": "tap", "what": g["answers"][0].split(" / ")[0]}
         if (g["card"] or not driving) and (on := ways_on(a)):
@@ -355,6 +363,15 @@ def selftest() -> int:
     run = [dict(a, game=dict(a["game"], x=0.0, z=0.0, heading_deg=0.0)) for a in _good("story")]
     if "the player drove 0 m" not in (got := _verdict("story", run)):
         bad.append(f"a standing car: {got}")
+    # A straight first road is fine when the quest bends, and a car that never turns is not, also after a film moved it.
+    straight = [dict(a, game=dict(a["game"], x=0.0, z=i * 60.0, heading_deg=0.0 if i < 7 else 90.0))
+                for i, a in enumerate(_good("story"))]
+    bend = dict(straight[-1], t=60, game=dict(straight[-1]["game"], z=600.0, heading_deg=150.0))
+    if (got := _verdict("story", straight + [bend])) != "OK":
+        bad.append(f"a bend only in the quest: {got}")
+    on = [dict(bend, t=55 + 5 * i, game=dict(bend["game"], z=500.0 + i * 80.0, heading_deg=90.0)) for i in range(20)]
+    if "turned only 0°" not in (got := _verdict("story", straight + on)):
+        bad.append(f"a car that never turns: {got}")
     run = [dict(a, game=dict(a["game"], camera="classic", camera_owner="mission")) for a in _good("story")]
     if "view from behind in only" not in (got := _verdict("story", run)):
         bad.append(f"a scene's camera all the way: {got}")

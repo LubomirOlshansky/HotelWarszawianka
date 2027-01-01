@@ -1,20 +1,21 @@
 extends PixelScene
 ## The end of the new player's first delivery (F 2027-01-01): after the strip of tape indoors, the real museum from the
-## street. The banner with his kebab drops down its white wall, the Palace stands behind it, phones flash, and the pay
+## street. His kebab slams on its white wall and a strip of tape holds it there, the Palace stands behind it, phones flash, and the pay
 ## comes up with it. A few seconds over the stopped game, like a pixel scene (activity.gd `_raise`), a tap ends it.
 ##
 ## It borrows the driver's own camera, so only a view from the street has it (`fits`); the game stands still under it and
 ## places the camera anew in its next frame, so nothing is given back but the lens's width and near end.
 
-const MuseumBanner := preload("res://scripts/museum_banner.gd")
+const MuseumExhibit := preload("res://scripts/museum_exhibit.gd")
 const FarPalace := preload("res://scripts/far_palace.gd")
 const Access := preload("res://scripts/access.gd")
 
 const TIME := 4.8
-const DROP := Vector2(0.55, 1.35)
+const DROP := Vector2(0.55, 1.2)
+const TAPED := Vector2(1.3, 1.52)
 const SAY := Vector2(1.9, 4.7)
 const FLASHES: Array[float] = [1.75, 2.15, 2.3, 2.9]
-## Above the roofs of lorries, which may stand right under it. The lens: metres from the cloth out from the wall and along it (towards Marszałkowska), its height, over the shot.
+## Above the roofs of lorries, which may stand right under it. The lens: metres from the exhibit out from the wall and along it (towards Marszałkowska), its height, over the shot.
 const FROM := Vector3(51.0, 49.5, 6.2)
 const TO := Vector3(48.0, 48.5, 7.4)
 ## What it looks at: along the wall towards Marszałkowska, and how high.
@@ -27,7 +28,7 @@ const REACH := 110.0
 
 var pay := 0
 var cue: Callable
-var _banner: MuseumBanner
+var _exhibit: MuseumExhibit
 var _cam: Camera3D
 var _palace: FarPalace
 var _ground := 0.0
@@ -40,11 +41,11 @@ var _heard := 0
 ## Whether the lens stands in the street near the museum: the driver's own view behind or inside the car.
 static func fits(cam: Camera3D, car: Vector3) -> bool:
 	return cam != null and cam.projection == Camera3D.PROJECTION_PERSPECTIVE \
-			and MuseumBanner.wall().distance_to(Vector2(car.x, car.z)) < REACH
+			and MuseumExhibit.wall().distance_to(Vector2(car.x, car.z)) < REACH
 
 
-func setup(banner: MuseumBanner, cam: Camera3D, palace: FarPalace, ground: float) -> void:
-	_banner = banner
+func setup(exhibit: MuseumExhibit, cam: Camera3D, palace: FarPalace, ground: float) -> void:
+	_exhibit = exhibit
 	_cam = cam
 	_palace = palace
 	_ground = ground
@@ -106,7 +107,7 @@ func _process(dt: float) -> void:
 		_end()
 		return
 	_pose(smoothstep(0.0, TIME, _t))
-	_banner.unroll(fallen(_t))
+	_exhibit.stick(fallen(_t), smoothstep(TAPED.x, TAPED.y, _t))
 	_hear(0, DROP.x, "carve")
 	_hear(1, DROP.y - 0.08, "sting")
 	_hear(2, FLASHES[0], "tick")
@@ -134,21 +135,21 @@ func _hear(n: int, at: float, what: String) -> void:
 			cue.call(what)
 
 
-## How much of the cloth hangs at `t`: it falls faster and faster, and bounces once at its foot.
+## How near the wall it is at `t`: it flies in faster and faster, and bounces off it a little.
 static func fallen(t: float) -> float:
 	var u := (t - DROP.x) / (DROP.y - DROP.x)
 	if u <= 0.0:
-		return 0.03
+		return 0.0
 	if u < 1.0:
-		return lerpf(0.03, 1.0, u * u)
+		return u * u
 	var after := t - DROP.y
-	return 1.0 - 0.05 * absf(sin(after * 11.0)) * exp(-after * 6.0) if after < 0.9 else 1.0
+	return 1.0 - 0.03 * absf(sin(after * 14.0)) * exp(-after * 6.0) if after < 0.9 else 1.0
 
 
 func _pose(u: float) -> void:
-	var out := MuseumBanner.out()
+	var out := MuseumExhibit.out()
 	var street := Vector2(-out.y, out.x)  # along the wall towards Marszałkowska
-	var wall := MuseumBanner.wall()
+	var wall := MuseumExhibit.wall()
 	var at := FROM.lerp(TO, u)
 	var from := wall + out * at.x + street * at.y
 	var to := wall + street * LOOK.x
@@ -163,7 +164,7 @@ func _pose(u: float) -> void:
 func _end() -> void:
 	if _over:
 		return
-	_banner.unroll(1.0)
+	_exhibit.stick(1.0, 1.0)
 	if is_instance_valid(_cam):
 		_cam.fov = _kept.x
 		_cam.near = _kept.y

@@ -99,7 +99,7 @@ const FIRST_FILMS: Array[String] = ["first_order", "first_hung"]
 ## The pictures of the second film up to the strip of tape: the rest is the museum itself, from the street
 ## (museum_reveal.gd), for a driver whose camera stands there.
 const TAPE_FRAMES := 15
-## `wallet.keep`: the seconds the museum's kebab took. Only that delivery writes it, so older saves have no banner.
+## `wallet.keep`: the seconds the museum's kebab took. Only that delivery writes it, so older saves have nothing there.
 const EXHIBIT_KEY := "museum_kebab"
 ## What the museum adds to a kebab's pay: an artist's fee (F's balance plan, 2027-01-01: about 100 zł for the first drive).
 const EXHIBIT_ZL := 16
@@ -307,7 +307,7 @@ var pinned := -1:
 var first_guided := false
 ## The scene before the first drive has been shown (this session).
 var _first_film_seen := false
-## The banner on the museum (museum_banner.gd), null before the first delivery there, and the ground under it.
+## The kebab on the museum (museum_exhibit.gd), null before the first delivery there, and the ground under it.
 var _exhibit: Node3D
 var _exhibit_ground := 0.0
 ## From GO to pickup, only the pinned stand takes the car.
@@ -2597,8 +2597,8 @@ func _kebab_result() -> void:
 			roundi(_heat * 100.0), "hot" if hot else "cold", total, wallet.zl])
 
 
-## The kebab goes on the museum's wall, then `then`: the tape indoors and the banner outside in one go for a driver in the
-## street; from above, or far from the museum, the whole film, and the banner simply hangs there.
+## The kebab goes on the museum's wall, then `then`: the tape indoors and the wall outside in one go for a driver in the
+## street; from above, or far from the museum, the whole film, and the kebab simply hangs there.
 func _hang_exhibit(pay: int, then: Callable) -> void:
 	_build_exhibit()
 	var cam := car.get_viewport().get_camera_3d()
@@ -2606,7 +2606,7 @@ func _hang_exhibit(pay: int, then: Callable) -> void:
 	if _exhibit == null or autopilot or replay_run or _ctx_ref == null or not _ctx_ref.live_up.is_valid() or not Reveal.fits(cam, car.global_position):
 		play_scenes([FIRST_FILMS[1]] as Array[String], then)
 		return
-	_exhibit.unroll(0.0)
+	_exhibit.stick(0.0, 0.0)
 	var outside := func() -> void:
 		var shot: PixelScene = Reveal.new([] as Array[String], dialogue)
 		shot.setup(_exhibit, cam, get_tree().get_first_node_in_group("far_palace"), _exhibit_ground)
@@ -2618,13 +2618,13 @@ func _hang_exhibit(pay: int, then: Callable) -> void:
 		pixel_scenes.first_frames = TAPE_FRAMES
 
 
-## The banner of a save that has delivered to the museum (museum_banner.gd).
+## The exhibit of a save that has delivered to the museum (museum_exhibit.gd).
 func _build_exhibit() -> void:
 	if _exhibit != null or wallet == null or not wallet.keep.has(EXHIBIT_KEY) or _world == null:
 		return
-	var Banner: GDScript = load("res://scripts/museum_banner.gd")
-	_exhibit = Banner.new()
-	var at: Vector2 = Banner.wall() + Banner.out() * 3.0
+	var Exhibit: GDScript = load("res://scripts/museum_exhibit.gd")
+	_exhibit = Exhibit.new()
+	var at: Vector2 = Exhibit.wall() + Exhibit.out() * 3.0
 	_exhibit_ground = map.terrain_height(at.x, at.y)
 	_world.add_child(_exhibit)
 	_exhibit.hang(_exhibit_ground, int(wallet.keep[EXHIBIT_KEY]))

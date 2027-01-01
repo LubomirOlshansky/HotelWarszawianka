@@ -3592,7 +3592,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.missions = missions
 	_ctx.graph = graph
 	_ctx.traffic = traffic
-	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.walkers = walkers; 
+	_ctx.place_car = _place_car; _ctx.free_spot = _free_car_spot; _ctx.fcam = fcam; _ctx.walkers = walkers; 
 	_ctx.lend_view = _lend_view
 	_ctx.car_view = func() -> float: return fcam.start_from(base_size, true, false)  # a line of its own: a lambda takes the rest of its line
 	_ctx.jobs = jobs

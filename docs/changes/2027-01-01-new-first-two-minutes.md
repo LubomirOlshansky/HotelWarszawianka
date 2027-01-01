@@ -1,5 +1,5 @@
 - A new start: you begin on Marszałkowska with the Palace at the end of the street, pick up a kebab and drive straight on to the Museum of Modern Art, with a tram beside you.
-- Your first kebab goes up on the museum: a banner with your own delivery time drops down its wall, and it stays there.
+- Your first kebab goes up on the museum: house high, held by one strip of silver tape, over a label with your own delivery time, and it stays there.
 - The first delivery pays 100 zł.
 
 ## Backlog
@@ -8,6 +8,8 @@
 - fixed: on "What next?" a thumb still resting on the steering opened Kebabulo's mission whatever you tapped (check_tajny)
 - fixed: the card after Kebabulo's chapter stood over the street until it was tapped; it goes after 25 s
 - fixed: a made-up pavilion off Świętokrzyska said MUZEUM 340 m from the real one; it is a GALERIA now
+- fixed: after the boars your car was put into the traffic's lane whoever stood there; it gets the nearest free place (check_boar_rush)
+- fixed: a street scene asked for by Kebabulo's chapter and not seen was owed to the next drive (check_tajny)
 - found: the museum's walls are almost white at night, and a lamp burns out its corner (not from this change)
 - found: the near advertising column by metro Świętokrzyska is blank by day and black at night (not from this change)
 

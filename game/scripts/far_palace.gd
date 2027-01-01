@@ -153,7 +153,7 @@ static func _make_mesh() -> ArrayMesh:
 					1.4 if i < 2 else 0.2, 0.2 if i < 2 else 1.4, 34.0, 118.0, STONE_DARK, 1.0, strip)
 	_block(st, 0.0, 0.0, 8.2, 8.2, 134.0, 164.0, STONE)
 	_block(st, 0.0, 0.0, 5.2, 5.2, 164.0, 183.0, STONE)  # the clock's floor
-	_block(st, 0.0, 0.0, 6.0, 6.0, 183.0, 197.0, STONE_DARK, 0.3)
+	_block(st, 0.0, 0.0, 5.2, 5.2, 183.0, 197.0, STONE_DARK, 0.35)  # no wider than its floor: from below an overhang is a gap
 	_block(st, 0.0, 0.0, 1.8, 1.8, 197.0, TALL, STONE_DARK, 0.3)
 	return st.commit()
 
