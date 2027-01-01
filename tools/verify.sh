@@ -1783,6 +1783,16 @@ for s in $want; do
 				0) row PASS "barriertiers" $secs "$(grep '^barrier_tiers: ' $logs/barriertiers.log | tail -1)" ;;
 				*) row FAIL "barriertiers" $secs "$(grep '^barrier_tiers: ' $logs/barriertiers.log | tail -1) ($logs/barriertiers.log)" ;;
 			esac ;;
+		# Powiśle's bollards still fit its roads and zebras (tools/bake_powisle_bollards.py).
+		powislebollards)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/bake_powisle_bollards.py --check > $logs/powislebollards.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "powislebollards" $secs "$(grep '^powisle_bollards: OK' $logs/powislebollards.log | tail -1)" ;;
+				*) row FAIL "powislebollards" $secs "$(grep -m1 'powisle_bollards' $logs/powislebollards.log) ($logs/powislebollards.log)" ;;
+			esac ;;
 		graftgraph)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/graft_graph.py --selftest > $logs/graftgraph.log 2>&1
@@ -2134,6 +2144,11 @@ for s in $want; do
 		cityzfight) check cityzfight '^check_city_zfight:' --script res://tools/check_city_zfight.gd ;;
 		railnet) check railnet '^check_rail_network: ' --script res://tools/check_rail_network.gd ;;
 		centralnataxis) skip_prebuilt centralnataxis || check centralnataxis '^check_centralna_taxis:' --script res://tools/check_centralna_taxis.gd ;;
+		# Roadside posts: sweep, restoration, six-body pool, city rows and physics timing.
+		roadposts) check roadposts '^check_road_posts:' --quit-after 18000 --script res://tools/check_road_posts.gd -- --nosave ;;
+		# No tree in a house: every drawn crown and trunk against the built sectors' walls (~2.5 min).
+		proproom) skip_prebuilt proproom || check proproom '^check_prop_room:' --quit-after 60000 --script res://tools/check_prop_room.gd -- --nosave ;;
+		treeroom) skip_prebuilt treeroom || check treeroom '^check_tree_room:' --quit-after 60000 --script res://tools/check_tree_room.gd -- --nosave ;;
 		softthings) skip_prebuilt softthings || check softthings '^check_soft_things:' --script res://tools/check_soft_things.gd ;;
 		panelstates) check panelstates '^check_panel_states:' --script res://tools/check_panel_states.gd ;;
 		deckxray) check deckxray '^check_deck_xray:' --script res://tools/check_deck_xray.gd ;;

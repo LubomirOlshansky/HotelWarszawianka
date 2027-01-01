@@ -2560,6 +2560,8 @@ func build_barriers(st) -> void:
 ## typed `look`: an OSM-mapped railing (railing_along), a wall's pieces off a sunken ring's edge or
 ## between stair gaps, or the line as one piece (_draw_piece).
 func _draw_line(st, l: Dictionary, pts: PackedVector2Array, style: Array, look: Dictionary, solid: bool, cls: StringName) -> void:
+	if l["k"] != "platform" and map.get("_prop_room") != null:
+		map._prop_room.line(pts, str(l["k"]))  # benches and bins keep out of what is drawn here
 	if look.is_empty() and style.size() > 3:
 		var open: Array = style[3]
 		# A railing OSM maps (tools/barrier_tags.py) has a post every `posts_mapped` m: 30 km of them.
@@ -3134,6 +3136,8 @@ func _pocket_hedges(st) -> void:
 			if map._in_sector and not map._sector_rect.has_point((a + b) * 0.5):
 				continue
 			wall_along(st, PackedVector2Array([a, b]), float(style[1]), float(style[2]), Color(style[0]), true, &"hedge")
+			if map.get("_prop_room") != null:
+				map._prop_room.line(PackedVector2Array([a, b]), "hedge")
 
 
 func _over_river(flat: Array) -> bool:
