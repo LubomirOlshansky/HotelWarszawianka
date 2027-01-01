@@ -33,8 +33,8 @@ const DAWDLE := 0.45
 const PACE := 13.9
 const HURRY := 1.45
 ## It acts when the player is this many seconds behind it at their speed, between LEAST.x and LEAST.y metres.
-const REACT := {&"stop": 4.2, &"turn": 3.2}
-const LEAST := Vector2(20.0, 52.0)
+const REACT := {&"stop": 3.0, &"turn": 3.2}
+const LEAST := Vector2(18.0, 44.0)
 ## Below this speed (km/h) of the player's nothing happens: behind a crawling car it is no joke.
 const SLOWEST := 22.0
 const STOPS := 6.0
@@ -223,7 +223,7 @@ func _follow(dt: float, v: Array) -> void:
 			life._log("kamikaze: says its line")
 	# Caught by a red light, or the player is already on its bumper: no fair surprise left in it. It drives on as
 	# the town does instead of holding them up, and the next one gets its turn.
-	if int(out["state"]) == 0 and ((d.v < 1.0 and float(out["age"]) > 3.0) or (along > 0.0 and away < LEAST.x * 0.7)):
+	if int(out["state"]) == 0 and ((d.v < 1.0 and float(out["age"]) > 3.0) or (along > 0.0 and away < LEAST.x)):
 		_over("held up")
 		return
 	if int(out["state"]) != 1 and (float(out["age"]) > LIFE or along < -BEHIND or away > FAR or life._quiet() or _at_work()):

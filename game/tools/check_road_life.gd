@@ -2332,12 +2332,12 @@ func _check_kamikaze(map: Node3D, digest: PackedStringArray) -> void:
 		_want(it.out["d"] == d and d.persistent and life.waits(), "kamikaze: not on the town's own taxi, or the beat not told")
 		it.step(RoadLife.TICK, driving)
 		_want(int(it.out["state"]) == 0, "kamikaze: it acts 90 m ahead")
-		for metres: float in [18.0, 34.0]:
+		for metres: float in [22.0, 34.0]:
 			d.pos = car.global_position + Vector3(metres, 0.0, 0.0)
 			traffic._update_view()
 			for i in ceili((Kamikaze.TURN_TRIES + 0.5) / RoadLife.TICK):
 				it.step(RoadLife.TICK, driving)
-			_want((int(it.out["state"]) == 1) == (metres > 20.0), "kamikaze: %.0f m ahead at 50 km/h it %s" % [metres, "acts" if metres < 20.0 else "does nothing"])
+			_want((int(it.out["state"]) == 1) == (metres > 28.0), "kamikaze: %.0f m ahead at 50 km/h it %s" % [metres, "acts" if metres < 28.0 else "does nothing"])
 		_want(it.out["act"] == &"stop" and d.speed_factor == 0.0 and d.indicator == Traffic.Indicator.HAZARDS, "kamikaze: it doesn't stand with its hazards on")
 		for i in ceili((Kamikaze.STOPS + 0.5) / RoadLife.TICK):
 			it.step(RoadLife.TICK, driving)
