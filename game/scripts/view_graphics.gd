@@ -68,7 +68,7 @@ static func resolve(level: int, blocks: bool, strong: bool, mode: View, projecti
 		profile.benches = float(Tiers.value(level, "lens_benches", 0.0, blocks))
 		profile.trees = float(Tiers.value(level, "lens_trees", -1.0, blocks))
 		if Tiers.android:
-			profile.trees = minf(profile.trees, 0.0)  # the rich crowns cost its phones 1.5 ms and more
+			profile.trees = minf(profile.trees, -1.0)  # the rich crowns cost its phones 1.5 ms and more
 		if profile.trees > 0.0 and mode == View.INSIDE:
 			profile.trees += 5.0
 	return profile

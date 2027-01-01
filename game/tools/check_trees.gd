@@ -163,7 +163,7 @@ func _check_blocks_crown(problems: Array[String]) -> void:
 ## These thresholds belong to the actual camera handoff, including the extra reach inside.
 func _check_street_profiles(problems: Array[String]) -> void:
 	var screen := Vector2(2400, 1080)
-	var reaches := [0.0, 0.0, 0.0, 60.0, 80.0]  # a rich batch is some 400 trees: too much for the phones' own levels
+	var reaches := [-1.0, -1.0, -1.0, 60.0, 80.0]  # a rich batch is some 400 trees: too much for the phones' own levels
 	var was := Tiers.android
 	Tiers.android = false
 	for q in reaches.size():
@@ -175,7 +175,7 @@ func _check_street_profiles(problems: Array[String]) -> void:
 					or classic.trees >= 0.0 or blocks.trees >= 0.0:
 				problems.append("wrong street tree ranges on tier %d, view %s" % [q, ViewGraphics.View.keys()[mode]])
 			Tiers.android = true
-			if ViewGraphics.resolve(q, false, false, mode, Camera3D.PROJECTION_PERSPECTIVE, screen, 480.0, 0.5).trees != 0.0:
+			if ViewGraphics.resolve(q, false, false, mode, Camera3D.PROJECTION_PERSPECTIVE, screen, 480.0, 0.5).trees >= 0.0:
 				problems.append("Android got the rich crowns on tier %d: 1.5 ms on the Galaxy A56" % q)
 			Tiers.android = false
 	Tiers.android = was
