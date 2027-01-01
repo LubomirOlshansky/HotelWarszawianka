@@ -263,7 +263,7 @@ static func _tree_suit(s: Models.Shape, way: float) -> void:
 	_bit(s, Vector3(0.05 * way, 1.62, -0.42), Vector3(0.3, 0.3, 0.2), SKINS[0])
 	_bit(s, Vector3(0.2 * way, 2.66, 0.0), Vector3(0.34, 0.34, 0.34), LAMP, Models.LIT_SIGN)
 	for x: float in [-1.0, 1.0]:
-		Square._leaning(s, Vector3(0.4 * x, 1.35, 0.0), Vector3(0.92 * x, 1.6 + 0.25 * way * x, 0.0), 0.16, Color("#d8202c"))
+		Square._leaning(s, Vector3(0.4 * x, 1.35, 0.0), Vector3(0.92 * x, 1.6 + 0.25 * way * x, 0.01), 0.16, Color("#d8202c"))
 
 
 ## The turoń, the carollers' shaggy beast: a man under a fur with horns and a red jaw that snaps.
