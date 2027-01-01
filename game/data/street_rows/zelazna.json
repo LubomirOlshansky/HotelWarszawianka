@@ -66,7 +66,7 @@
      "signs": [
        {"over": [1.5, 4.65], "text": "APTECZKA", "style": "green box, white letters"},
        {"over": [5.0, 8.3], "text": "WALUTY", "style": "red box, cream letters"},
-       {"over": [9.0, 14.4], "text": "ZASTAW", "style": "dark red painted panel, white letters"}
+       {"over": [9.0, 14.4], "text": "ZASTAW", "style": "dark red painted panel"}
      ],
      "awnings": [
        {"span": [1.65, 4.65], "color": "#24503a"}
@@ -86,11 +86,11 @@
        {"k": "door", "at": 24.9, "w": 0.9, "paint": "#61554b", "glazed": true}
      ],
      "signs": [
-       {"over": [7.75, 10.55], "text": "BUKIETY", "style": "white painted fascia, green letters"},
-       {"over": [10.8, 13.35], "text": "TELEFONY", "style": "navy painted fascia, cream letters"},
-       {"over": [15.85, 19.1], "text": "NA KANAPKĘ", "style": "black painted fascia, white letters"},
-       {"over": [19.05, 21.9], "text": "HERBATY", "style": "cream painted fascia, bronze letters"},
-       {"over": [21.95, 24.62], "text": "CIASTKA", "style": "yellow painted fascia, dark red letters"}
+       {"over": [7.75, 10.55], "text": "BUKIETY", "style": "white box, green letters"},
+       {"over": [10.8, 13.35], "text": "TELEFONY", "style": "navy painted fascia"},
+       {"over": [15.85, 19.1], "text": "NA KANAPKĘ", "style": "black painted fascia"},
+       {"over": [19.05, 21.9], "text": "HERBATY", "style": "cream painted fascia"},
+       {"over": [21.95, 24.62], "text": "CIASTKA", "style": "yellow box, dark red letters"}
      ],
      "awnings": [
        {"span": [16.25, 18.95], "color": "#eeeae0"},
@@ -122,7 +122,7 @@
        {"over": [11.05, 15.55], "text": "OSTRA BUŁKA", "style": "dark red box, cream letters"}
      ],
      "awnings": [],
-     "src": "survey S19, 2026-05", "sure": "high", "note": "survey S19: Cream tenement with two empty-looking white glazed bays, a tall double house door and a kebab display. The next arched opening is past b. Black bollards stand along the kerb."},
+     "src": "survey S19, 2026-05", "sure": "high", "note": "survey S19: Cream tenement with two empty-looking white glazed bays, a tall double house door and a kebab display. The first bay includes a door within the surveyed glazing span. The next arched opening is past b. Black bollards stand along the kerb."},
     {"id": "zelazna_08", "a": [-2209.9, 45.1], "b": [-2201.8, 65.8], "len": 22.2, "kit": "blok", "seed": 1908,
      "base": "#cfd0d2", "plinth": "#9c9da0", "frame": "#e4e3df",
      "units": [
@@ -156,7 +156,7 @@
        {"k": "door", "at": 11.1, "w": 1.4, "glazed": true, "paint": "#424a3b"}
      ],
      "signs": [
-       {"over": [8.9, 13.3], "text": "NA JUTRO", "style": "green painted fascia, white letters"}
+       {"over": [8.9, 13.3], "text": "NA JUTRO", "style": "green painted fascia"}
      ],
      "awnings": [
        {"span": [10.0, 12.4], "color": "#383b36"}
@@ -182,7 +182,7 @@
        {"k": "window", "at": 22.3, "w": 2.4, "dark": true, "paint": "#73716f"}
      ],
      "signs": [
-       {"over": [0.4, 4.45], "text": "OBIAD DNIA", "style": "white painted panel, black letters"},
+       {"over": [0.4, 4.45], "text": "OBIAD DNIA", "style": "white painted panel"},
        {"over": [6.1, 19.55], "text": "COŚ NA CIEPŁO", "style": "cream glass letters"}
      ],
      "awnings": [],
@@ -222,12 +222,12 @@
        {"k": "gate", "at": 50.875, "w": 2.45, "arch": false}
      ],
      "signs": [
-       {"over": [0.7, 6.2], "text": "AUTO RADIO", "style": "white painted strip, dark red letters"},
+       {"over": [0.7, 6.2], "text": "AUTO RADIO", "style": "white painted strip"},
        {"over": [12.45, 19.75], "text": "NA DESCE", "style": "cream letters"},
        {"over": [34.4, 37.3], "text": "SANITARIA", "style": "navy box, cream letters"},
-       {"over": [37.35, 40.95], "text": "FARBY", "style": "navy painted fascia, white letters"},
+       {"over": [37.35, 40.95], "text": "FARBY", "style": "navy painted panel"},
        {"over": [41.25, 45.1], "text": "OKUCIA", "style": "cream box, dark red letters"},
-       {"over": [45.35, 49.3], "text": "LAMPY", "style": "cream painted fascia, navy letters"}
+       {"over": [45.35, 49.3], "text": "LAMPY", "style": "white box, navy letters"}
      ],
      "awnings": [],
      "src": "survey S19, 2026-05", "sure": "high", "note": "survey S19: Post-war slab at 83/85. The wide grille and right-hand drive bracket a butcher, vacant blue-framed glazing and hardware services. Interior divisions in the empty glazing and hardware run are approximate within the surveyed spans. The small white shutter near a remains part of the pier."},
@@ -243,7 +243,7 @@
      ],
      "signs": [
        {"over": [3.4, 11.2], "text": "BRWI", "style": "navy letters"},
-       {"over": [17.35, 22.12], "text": "MISKA RYŻU", "style": "black painted fascia, yellow letters"}
+       {"over": [17.35, 22.12], "text": "MISKA RYŻU", "style": "black box, yellow letters"}
      ],
      "awnings": [],
      "src": "survey S19, 2026-05", "sure": "high", "note": "survey S19: Grooved frontage with salon glazing and two eye posters before the carriage passage. The Asian bar has an entrance after the passage and a display at b. Cars park nose-in beside the paved apron."},
@@ -252,7 +252,6 @@
      "units": [
        {"k": "door", "at": 0.975, "w": 1.15, "glazed": true, "paint": "#d8d1c1"},
        {"k": "window", "at": 2.7, "w": 1.7, "paint": "#d8d1c1"},
-       {"k": "door", "at": 4.55, "w": 1.4, "closed": "#83817b"},
        {"k": "shop", "at": 8.475, "w": 6.15, "trade": "fryzjer", "glazed": true, "paint": "#67594b", "blade": "comb"},
        {"k": "door", "at": 12.35, "w": 1.0, "glazed": true, "paint": "#67594b"},
        {"k": "window", "at": 14.1, "w": 1.9, "dark": true, "paint": "#5d554c"},
@@ -263,7 +262,7 @@
        {"over": [5.3, 12.95], "text": "CIĘCIE", "style": "white glass letters"}
      ],
      "awnings": [],
-     "src": "survey S19, 2026-05", "sure": "high", "note": "survey S19: Cream and ochre block at map address 75. The beauty salon, closed roller shutter, barber, unit with an unread logo and blue office posters run left to right. The shutter is represented by a closed bay; the entrances have one or two steps."},
+     "src": "survey S19, 2026-05", "sure": "high", "note": "survey S19: Cream and ochre block at map address 75. The beauty salon, closed roller shutter, barber, unit with an unread logo and blue office posters run left to right. The shutter at 3.8–5.3 m is in the blank span; the entrances have one or two steps."},
     {"id": "zelazna_17", "a": [-2314.7, -172.3], "b": [-2321.5, -189.9], "len": 18.9, "kit": "biuro", "seed": 1917,
      "base": "#8e8f91", "plinth": "#575557", "frame": "#746a6a",
      "units": [
@@ -274,7 +273,7 @@
        {"k": "shop", "at": 17.69, "w": 1.78, "trade": "spozywczy", "glazed": true, "paint": "#5a2a26", "poster": "#54775b"}
      ],
      "signs": [
-       {"over": [6.4, 11.0], "text": "KURS DNIA", "style": "blue painted fascia, white letters"},
+       {"over": [6.4, 11.0], "text": "KURS DNIA", "style": "blue painted fascia"},
        {"over": [11.7, 18.55], "text": "NA DZIŚ", "style": "green box, cream letters"}
      ],
      "awnings": [],
@@ -292,17 +291,17 @@
      "signs": [
        {"over": [5.95, 11.6], "text": "SZKŁA", "style": "blue letters"},
        {"over": [12.5, 20.5], "text": "MONETY", "style": "yellow box, navy letters"},
-       {"over": [19.9, 22.36], "text": "ZŁOTO", "style": "green painted fascia, white letters"}
+       {"over": [19.9, 22.36], "text": "ZŁOTO", "style": "green painted fascia"}
      ],
      "awnings": [],
-     "src": "survey S19, 2026-05", "sure": "high", "note": "survey S19: Continuation of the grey roughcast apartment base. The left glazed bay has no readable trade. The optician has a separate door, then the coin dealer and its door, then the edge of the pawnshop. Antiques is the closest catalogue display for the coin dealer."},
+     "src": "survey S19, 2026-05", "sure": "high", "note": "survey S19: Continuation of the grey roughcast apartment base. The left glazed bay includes a door and has no readable trade. The optician has a separate door, then the coin dealer and its door, then the edge of the pawnshop. Antiques is the closest catalogue display for the coin dealer."},
     {"id": "zelazna_19", "a": [-2247.2, 23.0], "b": [-2249.7, 16.5], "len": 7.0, "kit": "biuro", "seed": 1919,
      "base": "#dcdcda", "plinth": "#8a8578", "frame": "#a5a096",
      "units": [
        {"k": "shop", "at": 1.215, "w": 1.87, "trade": "spozywczy", "glazed": true, "paint": "#787165", "poster": "#c7c5b8", "blade": "apple"},
        {"k": "door", "at": 3.15, "w": 1.4, "glazed": true, "paint": "#777368"},
        {"k": "door", "at": 4.8, "w": 1.3, "glazed": true, "paint": "#777368"},
-       {"k": "shop", "at": 6.22, "w": 0.94, "trade": "spozywczy", "glazed": true, "paint": "#787165"}
+       {"k": "shop", "at": 6.18, "w": 1.02, "trade": "spozywczy", "glazed": true, "paint": "#787165"}
      ],
      "signs": [
        {"over": [0.3, 6.65], "text": "PEŁNA SIATKA", "style": "yellow box, blue letters"}
@@ -319,7 +318,7 @@
        {"k": "shop", "at": 16.51, "w": 2.02, "trade": "kebab", "glazed": true, "paint": "#3c5f8f"}
      ],
      "signs": [
-       {"over": [2.35, 7.35], "text": "INŻYNIERIA", "style": "white painted fascia, black letters"},
+       {"over": [2.35, 7.35], "text": "INŻYNIERIA", "style": "white painted fascia"},
        {"over": [9.2, 17.5], "text": "KEBAB", "style": "white box, red letters"}
      ],
      "awnings": [],
