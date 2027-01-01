@@ -866,7 +866,7 @@ func _check_works(map: Node3D, digest: PackedStringArray) -> void:
 		_want_beat(cs.seen(), "the far end did not count as visible")
 		player[0] = Vector3(finish + 141.0, 0.0, mid.y)
 		_scene_view(traffic, Vector3(900.0, 0.0, 0.0))
-		cs.step(240.0)
+		cs.step(CrashScenes.WORKS_FORGOTTEN * 0.5)
 		_want_beat(graph.has_lane_works(0), "the lane opened less than 150 m past the site")
 		_scene_view(traffic, Vector3(finish - 1.0, 0.0, mid.y))
 		player[0].x += 20.0
@@ -885,8 +885,24 @@ func _check_works(map: Node3D, digest: PackedStringArray) -> void:
 	cs.step(CrashScenes.TICK)
 	_want_beat(graph.has_lane_works(0), "no second works to turn off before")
 	player[0] = Vector3(from.x, 0.0, -(cs._works.LEFT + 5.0))
-	cs.step(240.0)
+	cs.step(CrashScenes.TICK)
 	_want_beat(cs.scene.is_empty() and not graph.has_lane_works(0), "works the player turned away from kept the lane closed")
+	# Nor does one who drives on near by: a minute out of the picture ends them, in the picture they stay.
+	for watched: bool in [true, false]:
+		cs.clear()
+		player[0] = Vector3(from.x, 0.0, from.y)
+		cs._recency = RoadRules.Recency.new()
+		cs.test_flag(flag, from, Vector2.RIGHT)
+		for i in 7:
+			cs._works.animate(0.016, player[0])
+		cs.step(CrashScenes.TICK)
+		player[0] = Vector3(from.x, 0.0, -200.0)
+		if watched:
+			_scene_view(traffic, Vector3(500.0, 0.0, 3.2))
+		for i in int(CrashScenes.WORKS_FORGOTTEN) + 2:
+			cs.step(1.0)
+		_want_beat(graph.has_lane_works(0) == watched, "works near a player who turned off: watched %s, closed %s" % [watched, graph.has_lane_works(0)])
+		_scene_view(traffic, Vector3(900.0, 0.0, 0.0))
 	cs.clear()
 
 	# A driver in the through lane uses an ordinary reserved gap back into the kerb lane.
@@ -927,7 +943,25 @@ func _check_works(map: Node3D, digest: PackedStringArray) -> void:
 	player[0] = Vector3(198.0, 0.0, 1.6)
 	cs.vehicle = func() -> Array: return [player[0], 45.0, false]
 	cs.step(0.1)
-	for room: bool in [true, false]:
+	# The shown route's points lie 190 m apart, so its usual 180 m end before the first place works may stand.
+	var pinned := Fakes.Hud.new()
+	root.add_child(pinned)
+	pinned.heading = Vector2.RIGHT
+	var guide := TargetRoute.new(pinned, graph)
+	root.add_child(guide)
+	guide.set_process(false)
+	for case: String in ["route", "free", "none"]:
+		var room := case != "none"
+		cs.guide = guide if case == "route" else null
+		if case == "route":
+			pinned.car_at = Vector2(player[0].x, player[0].z)
+			pinned.markers.set_target(Vector2(1100.0, 1.6), Color.WHITE)
+			var way := PackedVector2Array()
+			for x: float in [198.0, 388.0, 578.0, 768.0, 1100.0]:
+				way.append(Vector2(x, 1.6))
+			pinned.set_minimap_route(way, Color.WHITE, "jobs")
+			guide.tick(CrashScenes.TICK)
+			_want_beat(not guide.route_snapshot().is_empty(), "the guided works case has no route")
 		cs._recency = RoadRules.Recency.new()
 		cs.entrance_near = Callable() if room else func(_p: Vector2, _reach: float) -> bool: return true
 		cs._next_kind[true] = CrashScenes.WORKS
@@ -939,7 +973,7 @@ func _check_works(map: Node3D, digest: PackedStringArray) -> void:
 			cs.small_wait = 99.0
 			cs.step(4.0)
 		if room:
-			_want_beat(not cs._pending.is_empty(), "no works were found up an open street")
+			_want_beat(not cs._pending.is_empty(), "no works were found up an open street (%s)" % case)
 			if not cs._pending.is_empty():
 				_want_beat((cs._pending["lay"]["mid"] as Vector2).x - player[0].x > CrashScenes.WORKS_UNSEEN,
 						"works would appear in plain sight")
@@ -952,6 +986,7 @@ func _check_works(map: Node3D, digest: PackedStringArray) -> void:
 			cs.works_share = 0.0
 		cs.clear()
 		cs._cancel_prepared()
+	guide.free()
 	cs.entrance_near = Callable()
 	cs.vehicle = func() -> Array: return [player[0], 0.0, false]
 	traffic.cam.projection = view

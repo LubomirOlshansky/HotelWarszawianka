@@ -396,7 +396,9 @@ func _busy_table(town: Traffic, cam: Camera3D, sites: Array[Dictionary], data: D
 				base.wait, result.wait, result.inside, result.returns])
 		returned += int(result.returns)
 		_expect(result.inside == 0, "busy: a driver entered the closed strip on edge %d" % e)
-		_expect(result.past > 0, "busy: nobody drove past the works on edge %d" % e)
+		# One lane fewer may slow a street, not stop it (Okopowa keeps three quarters, the others all).
+		_expect(result.past > 0 and result.past >= int(base.past * 0.5),
+				"busy: %d cars passed the works on edge %d, %d without them" % [result.past, e, base.past])
 		_expect(result.wait <= maxf(BUSY_WAIT, base.wait), "busy: %.1f s standing with works on edge %d (open %.1f s)" % [result.wait, e, base.wait])
 		if lay["bus"]:
 			_expect(base.buses > 0 and result.buses >= base.buses - 1, "busy: buses could not pass on edge %d" % e)

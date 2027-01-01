@@ -99,6 +99,8 @@ const WORKS_SPAN := 36.0
 ## that much farther ahead than the other scenes.
 const WORKS_UNSEEN := 190.0
 const WORKS_REACH := 330.0
+## Works out of the picture for this long end, wherever the player went (s).
+const WORKS_FORGOTTEN := 60.0
 ## After this many searches without room the beat goes to another kind of big scene: a kind that had no room for
 ## minutes on end (a taxi check behind the car, works in the Old Town) kept all the others waiting.
 const MAJOR_TRIES := 6
@@ -599,7 +601,10 @@ func _warm_works() -> void:
 		_works.sfx = sfx
 		_works.entrance_near = entrance_near
 		add_child(_works)
-		var city: Variant = map.get("data")
+		# The whole city's lines and stops: while a sector is built on its thread, `data` is that sector's alone.
+		var city: Variant = map.get("index_data")
+		if not city is Dictionary or not city.has("trams"):
+			city = map.get("data")
 		_works.setup(city if city is Dictionary else {})
 	else:
 		_works_ready = _works.warm()
@@ -701,7 +706,7 @@ func step(dt: float) -> void:
 	var leaving := scene.has("release_at") or tow_stage == 1 or tow_stage == 2
 	var finished: bool = (scene["kind"] == "tow" and tow_stage == 3) \
 			or (scene["kind"] == "delivery" and scene.get("van") == null)
-	var end: bool = _works.passed(at) if works else expired or passed or missed or finished
+	var end: bool = (_works.passed(at) or _works_forgotten(dt, dist)) if works else expired or passed or missed or finished
 	if end and not seen() \
 			and (not leaving or dist > PASSED_DISTANCE * 2.0):
 		clear()
@@ -726,6 +731,16 @@ func step(dt: float) -> void:
 			_talk()
 	else:
 		scene["talk"] = minf(float(scene["talk"]), 0.8)
+
+
+## The player turned off and drives on near by: works nobody has seen for a minute end too, or the lane stays
+## closed and no other big scene gets its turn. Sight is asked for once a second.
+func _works_forgotten(dt: float, dist: float) -> bool:
+	var unseen: float = scene.get("unseen", 0.0)
+	if dist <= PASSED_DISTANCE or (floorf(unseen + dt) > floorf(unseen) and seen()):
+		unseen = -dt
+	scene["unseen"] = unseen + dt
+	return unseen + dt >= WORKS_FORGOTTEN
 
 
 ## The shared beat and retry clocks change only after a continuously readable action.
@@ -820,7 +835,8 @@ func _schedule(v: Array, moving: bool) -> void:
 		_start_works()
 		return
 	var speed := float(v[1]) / 3.6
-	var snapshot := guide.route_snapshot() if guide != null else {}
+	var far: bool = kind == WORKS and traffic.through_lens()
+	var snapshot := guide.route_snapshot(WORKS_REACH if far else RouteAhead.MAX_DISTANCE) if guide != null else {}
 	if van_due and (snapshot.is_empty() or speed <= Rules.PACING_SPEED):
 		_van_wait = RouteAhead.RETRY_SECONDS
 		return
@@ -848,7 +864,7 @@ func _schedule(v: Array, moving: bool) -> void:
 		_road_request.classes = 0b1111
 		_road_request.span = _works.SHORTEST * 0.5
 		_road_request.before = _works.SHORTEST * 0.5
-		if traffic.through_lens():
+		if far:
 			_road_request.reach = WORKS_REACH
 			_road_request.limit = WORKS_REACH
 			_road_request.sample = WORKS_SAMPLE

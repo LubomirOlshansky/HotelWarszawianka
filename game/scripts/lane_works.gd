@@ -227,11 +227,14 @@ func shown(lay: Dictionary, sees: Callable) -> bool:
 	var length: float = lay["span"]
 	var kerb: float = lay["kerb"]
 	var stations := ceili((length + BEFORE + 1.0) / STEP)
+	# The digger stands with the yard; until that is fitted, anywhere the yard may slide to.
+	var fitted: float = lay.get("yard", -1.0)
+	var tall := Vector2(maxf(fitted, Kit.YARD_AT) - 3.6, maxf(fitted if fitted >= 0.0 else length - Kit.YARD_ROOM, Kit.YARD_AT) + 8.4)
 	for i in range(stations + 1):
 		var at := lerpf(-BEFORE, length + 1.0, float(i) / stations)
 		for side: float in [-maxf(graph.e_lw[e], Kit.DEEP + 0.65), -1.0, 2.2]:
 			var p := graph.point_at(e, s + at, kerb + side)
-			var high := 5.2 if at >= 10.0 and at <= 22.0 else 2.6
+			var high := 5.2 if at >= tall.x and at <= tall.y else 2.6
 			if sees.call(_ground(p), high):
 				return true
 	return false
@@ -400,6 +403,7 @@ func prepare(lay: Dictionary, seed_value: int) -> bool:
 	var stations := _stations(e, s - BEFORE, end)
 	for at: float in stations:
 		line.append(graph.point_at(e, at, lay["kerb"]))
+	lay["yard"] = fittings["yard"]
 	_prepared = lay
 	fittings["stations"] = stations
 	fittings["origin"] = s
