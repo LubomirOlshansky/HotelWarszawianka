@@ -34,6 +34,7 @@ const BLADE_JUMP := 4.0
 const RESULT_CLOSE := 1
 const BOT_SPEED := 5.0
 const BOT_SWATH := 2.5
+const LOST := 30.0  # metres past the car park at which the arrow to the dump zone comes on
 
 var field_script: Script
 var surface_script: Script
@@ -232,6 +233,8 @@ func _begin() -> void:
 	_lent_winter = _weather.borrow_winter()
 	if _soft != null:
 		_soft.pin_parked(_parked_in_worksite)
+	if _mark != null:
+		_mark.visible = false  # the blue start ring would read as a second dump zone
 	_reset_try()
 
 
@@ -522,7 +525,8 @@ func target_by_road() -> bool:
 
 
 func target_arrow() -> bool:
-	return has_target() and (_patch.is_finite() or _field.load >= DUMP_SOON)
+	return has_target() and (_patch.is_finite() or _field.load >= DUMP_SOON
+			or not _bounds.grow(LOST).has_point(_xz(car.global_position)))  # far off, the arrow is the way back
 
 
 func target_arrow_near() -> int:
