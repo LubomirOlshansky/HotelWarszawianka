@@ -20,6 +20,10 @@ them with tools/sector_weight.json:
 
 SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, pieces 2, 64 KiB).
 
+2027-01-01, street shops (PR 2371, a cloud bake of the branch on batch 4): two sectors at the edge, bytes mostly. The walls of
+ordinary houses carry their shops' boards, signs and own windows: s_3_-5 2044157 -> 2299679, s_3_-6 945948 -> 1041915. No new
+pieces: all 120 sectors 7052 -> 7036.
+
 2027-01-01, map batch 4 (PR 2341, a cloud bake of the joined branch): 15 sectors, mostly nodes and pieces, recorded only where
 they passed the limit. Every sector with street ads draws them in one mesh more; the new bins, racks and bollards are one
 batch for each kind; and ground that was just under chunked_surface.gd's LIGHT line (10,000 corners) is now over it, so a
