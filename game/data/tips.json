@@ -34,7 +34,6 @@
 		{"tag": "kebab", "img": "hot_kebab", "pl": "Odbierz kebab od Zdzicha. Ciepły kurs lepiej płaci.", "en": "Pick up from Zdzich. A hot kebab pays better.", "kind": ["Dostawa", "Delivery"]},
 		{"tag": "old_tram", "img": "old_tram", "pl": "Stary tramwaj dzwoni po swojemu. Jedź kawałek za nim.", "en": "The vintage tram has its own bell. Follow it a while.", "kind": ["Tramwaj", "Tram"]},
 		{"tag": "garage", "img": "mirek", "pl": "U Mirka polakierujesz auto na kolor różowego pączka.", "en": "Mirek can paint your car doughnut pink.", "kind": ["Lakiernia", "Paint shop"]},
-		{"tag": "striker", "img": "striker", "pl": "Piłka leci w okienko. Brakuje tylko twojego napastnika.", "en": "The ball flies for the top corner. Bring your striker.", "kind": ["Piłka", "Football"]},
 		{"tag": "", "img": "kladka", "pl": "Kładka nad Wisłą. Najlepiej wygląda o zmierzchu.", "en": "The Vistula footbridge looks best at dusk.", "kind": ["Warszawa", "Warsaw"]},
 		{"tag": "flown", "pl": "Kebabulo pożyczy ci HELI. Ukończ jego rozdział, a zostanie twój.", "en": "Kebabulo lends you HELI. Finish his chapter to keep it.", "kind": ["Śmigłowiec", "Helicopter"]},
 		{"tag": "raced", "pl": "Sześciu rywali krąży po mieście. Pokonaj ich w dowolnej kolejności.", "en": "Six rivals cruise the city. Beat them in any order.", "kind": ["Wyścigi", "Races"]},
