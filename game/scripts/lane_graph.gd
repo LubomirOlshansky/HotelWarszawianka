@@ -521,23 +521,18 @@ func closed_at(e: int, s: float) -> bool:
 
 ## Works close lane `lane` of `edge` between two stations (endpoints included), for good or until
 ## `reopen_lane`. The traffic merges out before it, nothing spawns, parks or snaps to a target in it.
-## False, and nothing closed, where no lane would be left open along the whole edge. While cars drive,
-## the caller first asks traffic.gd `lane_free` from WORKS_ROOM before the works and stays out of the player's sight; buses do not know
-## of it, so never across a bus stop.
+## Leave an ordinary passing lane alongside and keep all closures on the same lane of the edge.
+## The stage checks the merge run-up, bus stops and sight before it calls this.
 func close_lane(edge: int, lane: int, from_s: float, to_s: float) -> bool:
 	if edge < 0 or edge >= e_lanes.size() or e_lanes[edge] < 2 or lane < 0 or lane >= e_lanes[edge] \
 			or not is_finite(from_s) or not is_finite(to_s) or from_s < e_s0[edge] \
-			or to_s > e_s1[edge] or from_s >= to_s:
+			or to_s > e_s1[edge] or from_s >= to_s or closed_at(edge, to_s):
 		return false
 	var spans: Array = _lane_closures.get(edge, [])
-	# Keeping one through lane for the whole edge also keeps its junction movements connected.
-	var used := 1 << lane
-	for span: Vector3 in spans:
-		used |= 1 << int(span.x)
-	var through := false
-	for k in e_lanes[edge]:
-		through = through or ((used & (1 << k)) == 0 and lane_available_for(edge, k, VehicleClass.ORDINARY))
-	if not through:
+	if not spans.is_empty() and int((spans[0] as Vector3).x) != lane:
+		return false
+	if not lane_available_for(edge, lane - 1, VehicleClass.ORDINARY) \
+			and not lane_available_for(edge, lane + 1, VehicleClass.ORDINARY):
 		return false
 	spans.append(Vector3(lane, from_s, to_s))
 	_lane_closures[edge] = spans

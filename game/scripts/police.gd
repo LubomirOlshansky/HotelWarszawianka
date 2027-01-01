@@ -1564,7 +1564,7 @@ func _clubs_tick() -> void:
 		var dist := p2.distance_to(c["car"])
 		var u = c["unit"]
 		if u == null:
-			if dist < TRAP_BAND and (clock < 3.0 or not traffic.on_screen(at, 2.0)):
+			if dist < TRAP_BAND and (clock < 3.0 or not traffic.on_screen(at, 2.0)) and not graph.works_at(c["car"], 3.0):
 				var e: int = c["e"]
 				var d = traffic.add_police(e, int(c["lane"]), clampf(float(c["s"]), graph.e_s0[e] + 1.0, graph.e_s1[e] - 1.0))
 				if d == null:
@@ -1586,7 +1586,7 @@ func _clubs_tick() -> void:
 ## goes round): shape 0 the patrol car, 2 the ambulance. A unit of role "crash" (lights on, sees
 ## nothing, starts nothing). The stadium's reserved car never joins a chase.
 func scene_car(e: int, lane: int, s: float, at: Vector3, yaw: float, shape: int, reserved_scene := false):
-	if not reserved_scene and _free.is_empty():
+	if (not reserved_scene and _free.is_empty()) or graph.works_at(Vector2(at.x, at.z), 3.0):
 		return null
 	var d = traffic.add_police(e, lane, s, shape, true) if reserved_scene else traffic.add_police(e, lane, s, shape)
 	if d == null:
@@ -1785,7 +1785,8 @@ func _spot_ahead(lo: float, hi: float) -> Array:
 		var s := graph.e_s1[e] - 6.0
 		if run >= lo and real >= 2 and s > graph.e_s0[e] + 2.0:
 			var q := graph.point_at(e, s)
-			if not traffic.on_screen(Vector3(q.x, graph.height(e, s), q.y), 2.0):
+			if not traffic.on_screen(Vector3(q.x, graph.height(e, s), q.y), 2.0) \
+					and not graph.works_at(q, graph.e_lw[e] * graph.e_lanes[e] + 3.0):
 				return [e, s]
 		var here := graph.direction(e, graph.e_s1[e])
 		var next := -1
@@ -2082,6 +2083,9 @@ func _traps_frame() -> void:
 
 
 func _spawn_trap_car(t: Dictionary) -> void:
+	var at: Vector2 = t["car"]
+	if graph.works_at(at, 3.0):
+		return
 	var e: int = t["edge"]
 	var d = traffic.add_police(e, graph.e_lanes[e] - 1, clampf(t["s"], graph.e_s0[e] + 1.0, graph.e_s1[e] - 1.0))
 	if d == null:
@@ -2090,7 +2094,6 @@ func _spawn_trap_car(t: Dictionary) -> void:
 	if u == null:
 		traffic.remove(d)
 		return
-	var at: Vector2 = t["car"]
 	traffic.park(d, e, t["s"], Vector3(at.x, map.ground_height(at.x, at.y), at.y), -deg_to_rad(t["heading"]))
 	t["unit"] = u
 	_officer(t, true)

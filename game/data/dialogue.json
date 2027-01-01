@@ -125,6 +125,10 @@
     ["na Hożej", "on Hoża", {"only": "coffeechair_hoza"}]
   ],
   "radio_host": [
+    ["{street}: prawy pas zajęty. Przy młocie jeden, przy odbiorze dźwięku pięciu.", "{street}: right lane closed. One on the drill, five on sound duty.", {"only": "works", "short": ["{street}: prawy pas zajęty.", "{street}: right lane closed."]}],
+    ["{street}: ekipa podała termin. Dzień się zgadza, rok jeszcze ustalają.", "{street}: the crew has a deadline. They agree on the day. The year is in talks.", {"only": "works", "short": ["{street}: termin jest. Rok w toku.", "{street}: deadline day, year pending."]}],
+    ["{street}: ktoś zamówił wykop. Ekipa znalazła dół, szukają zamawiającego.", "{street}: someone ordered a trench. The crew found the hole. Now for the customer.", {"only": "works", "short": ["{street}: wykop szuka klienta.", "{street}: trench seeks customer."]}],
+    ["{street}: spod asfaltu wyszła rura. Na mapie w tym miejscu jest legenda.", "{street}: a pipe came up under the asphalt. On the map, that spot is the legend.", {"only": "works", "short": ["{street}: rura wyszła spod legendy.", "{street}: pipe pops up under map key."]}],
     ["Pozdrawiamy kierowcę, który woził Kebabula! Mówi, że jeździsz jak z Berlina. To komplement. Chyba.", "Hello to the driver who drove Kebabulo around! He says you drive like you're from Berlin. It's a compliment. Probably.", {"only": "mlask", "short": ["Jeździsz jak z Berlina. Chyba komplement.", "Berlin-style driving. Compliment, maybe."]}],
     ["Reklama! Warsztat u Mirka przy Emilii Plater: lakier, tuning silnika, auta na ośmiu piętrach. Mirek nie pyta, skąd masz złotówki.", "Ad break! Mirek's garage on Emilii Plater: paint, engine tuning, cars on eight floors. Mirek does not ask where your złoty came from.", {"only": "garage", "short": ["Mirek z Emilii Plater nie pyta, skąd kasa.", "Mirek, Emilii Plater: asks no questions."]}],
     ["Masz parę złotych w kieszeni? Mirek z Emilii Plater ma na nie pomysł. Szybszy pomysł.", "A few złoty in your pocket? Mirek on Emilii Plater has an idea for them. A faster idea.", {"only": "garage", "short": ["Masz złotówki? Mirek ma szybszy pomysł.", "Got złoty? Mirek has a faster idea."]}],
@@ -9293,6 +9297,18 @@
     ["Biorę to! Genialne!", "I’m keeping it! Brilliant!", {"only": "film_yes", "short": ["Biorę to! Genialne!", "I’m keeping it! Brilliant!"]}],
     ["Tu miała być zatoka. Jest dla jednego pasażera.", "It’s a parking bay. Seats one.", {"only": "scooter", "short": ["Zatoka dla jednego.", "Parking for one."]}],
     ["Miejsce jest. Trzeba je tylko podnieść.", "There’s your space. Just have to lift it.", {"only": "scooter_lift", "short": ["Podnieś to miejsce.", "Pick up that parking space."]}]
+  ],
+  "works_scene": [
+    ["Piąty patrzy. Pan szósty?", "Five watching. Make it six?", {"only": "crew"}],
+    ["Zmiana warty przy dziurze.", "Changing the hole guard.", {"only": "crew"}],
+    ["Ty kopiesz, my asekurujemy.", "You dig. We stand by.", {"only": "crew"}],
+    ["Termin jest na odwrocie.", "Deadline's on the back.", {"only": "crew"}],
+    ["Kalendarz już zamówiony.", "Calendar's on order.", {"only": "crew"}],
+    ["Kto zamówił drugą dziurę?", "Who ordered a second hole?", {"only": "crew"}],
+    ["Zlecenie? Poszło pod piach.", "The work order? Buried it.", {"only": "crew"}],
+    ["Ta rura ma własną mapę.", "That pipe has its own map.", {"only": "crew"}],
+    ["Rura? W papierach tu trawa.", "Pipe? The plans say grass.", {"only": "crew"}],
+    ["Pan jej nie widzi. My też nie.", "You see no pipe. Nor do we.", {"only": "crew"}]
   ],
   "dig_scene": [
     ["Przerwa. Od rana.", "Break time. Since this morning.", {"only": "break"}],

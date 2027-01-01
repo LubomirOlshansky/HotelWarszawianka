@@ -21,6 +21,8 @@ class Request:
 	var arrival := Vector2(6.0, 12.0)
 	## Look at least this far ahead however slow the car (m): a street-level view sees a straight street's first 120 m.
 	var reach := 0.0
+	## No farther than this (m); only what may stand far up the street asks for more.
+	var limit := MAX_DISTANCE
 	var span := 0.0
 	var before := 0.0
 	var end_room := 0.0
@@ -53,7 +55,7 @@ static func candidates(graph: LaneGraph, route_snapshot: Dictionary, player_at: 
 	if not is_finite(speed) or speed <= 0.0 or not player_at.is_finite():
 		return result
 	var first := maxf(0.0, request.arrival.x * speed)
-	var end := minf(MAX_DISTANCE, maxf(request.arrival.y * speed, request.reach))
+	var end := minf(request.limit, maxf(request.arrival.y * speed, request.reach))
 	if first > end:
 		return result
 	var road := current_road(graph, player_at, heading)

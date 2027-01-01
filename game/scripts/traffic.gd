@@ -2368,10 +2368,10 @@ func beyond_sight(p: Vector3) -> bool:
 	return _lens and (p - _cam_o).dot(_cam_forward) > LENS_SEEN
 
 
-func on_screen(p: Vector3, height: float) -> bool:
+func on_screen(p: Vector3, height: float, full_depth := false) -> bool:
 	var r := p - _cam_o
 	if _lens:
-		return _in_lens(r, height)
+		return _in_lens(r, height, _far if full_depth else LENS_SEEN)
 	var at := Vector2(_view_mid.x + r.dot(_cam_x) * _cam_k, _view_mid.y - r.dot(_cam_y) * _cam_k)
 	var up := height * _cam_k
 	return _view.has_point(at) or _view.has_point(at + Vector2(_cam_x.y * up, -_cam_y.y * up))
@@ -3409,8 +3409,6 @@ func add_police(e: int, lane: int, s: float, shape := 0, reserved_scene := false
 ## never driven and keeps its body near the player (it is solid). It leaves every lane, or with
 ## `block_lane` (a lane of e) stands in that one at s, so the traffic there stops behind it.
 func park(d: Driver, e: int, s: float, at: Vector3, yaw: float, block_lane := -1) -> void:
-	if graph.works_at(Vector2(at.x, at.z), d.length * 0.5):
-		return
 	_lane_moves.detach(d)
 	if d.obstruction_reason != Manners.Obstruction.NONE:
 		Manners.clear_obstruction(d)
@@ -3494,7 +3492,7 @@ func _on_bike_down(id: int, at: Vector3, yaw: float) -> void:
 	if not _ready_done or _free.is_empty() or graph == null:
 		return
 	var hit := graph.snap(Vector2(at.x, at.z), WRECK_SNAP, Vector2.ZERO, false, false, false, false, at.y)
-	if hit.is_empty():
+	if hit.is_empty() or graph.works_at(Vector2(at.x, at.z), WRECK_SIZE.z * 0.5):
 		return
 	var d: Driver = _free.pop_back()
 	_clear_racer(d)
@@ -5812,6 +5810,8 @@ func _drive(d: Driver, dt: float) -> void:
 			works_room = maxf(end - d.s - half - Manners.LaneMoves.works_gap(d), 0.0)
 			_lane_moves.offer_works_merge(self, d, end)
 			d.v = minf(d.v, sqrt(2.0 * DECEL * works_room))
+		else:
+			_lane_moves.offer_works_return(self, d)
 	# Open roads can end at an ordinary finish or a ghost's leg handoff.
 	if boundary < INF and (arrive_at > boundary or graph.e_shut[e] < INF):
 		var brake := d.race_brake if d.race_brake > 0.0 else DECEL

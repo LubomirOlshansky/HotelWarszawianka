@@ -88,6 +88,7 @@ func _run() -> void:
 	_check_hazard_geometry()
 	_check_failed_fine()
 	_check_spots(g, digest)
+	await _check_works(map, digest)
 	await _check_startup(map)
 	await _check_minor(map, digest)
 	await _check_arguments(map, digest)
@@ -463,6 +464,17 @@ func _check_lines(digest: PackedStringArray) -> void:
 			_line_ok("radio_host", l, banned, 200)
 	if radio < 2:
 		problems.append("radio_host: %d crash lines (want 2+)" % radio)
+	var crew: Array = all.get("works_scene", [])
+	var works_radio := 0
+	for l: Array in crew:
+		_line_ok("works_scene", l, banned, 32)
+	for l: Array in all.get("radio_host", []):
+		if l.size() > 2 and (l[2] as Dictionary).get("only") == "works":
+			works_radio += 1
+			_line_ok("radio_host works", l, banned, 200)
+			_line_ok("radio_host works short", (l[2] as Dictionary).get("short", []), banned)
+	if crew.size() != 10 or works_radio != 4:
+		problems.append("works: expected ten crew lines and four tagged radio lines")
 	digest.append("lines %s, radio %d" % [by_tag, radio])
 
 
@@ -805,6 +817,7 @@ func _scenes(g: LaneGraph, traffic: Node3D, map: Node3D) -> CrashScenes:
 	root.add_child(dlg)
 	root.add_child(dlg.bubbles)
 	cs.dialogue = dlg
+	cs.works_share = 0.0
 	cs.taxi_share = 0.0  # the fender benders here; the taxi check and the tow are check_road_life's
 	cs.tow_share = 0.0
 	cs.wreck_tow_share = 0.0
@@ -812,6 +825,193 @@ func _scenes(g: LaneGraph, traffic: Node3D, map: Node3D) -> CrashScenes:
 	cs.set_process(false)
 	root.add_child(cs)
 	return cs
+
+
+## Exercise the actual lazy load before any test can have cached the stage or kit.
+func _check_works(map: Node3D, digest: PackedStringArray) -> void:
+	var made := _road(map)
+	var graph: LaneGraph = made[0]
+	var traffic: Traffic = made[1]
+	var cs := _scenes(graph, traffic, map)
+	var hud := Fakes.Hud.new()
+	root.add_child(hud)
+	cs.hud = hud
+	cs.setup(11)
+	var player := [Vector3(400.0, 0.0, 1.6)]
+	cs.vehicle = func() -> Array: return [player[0], 0.0, false]
+	var from := Vector2(400.0, 1.6)
+	var flag := "works,500,3.2"
+	_want_beat(not ResourceLoader.has_cached(CrashScenes.WORKS_SCRIPT) \
+			and not ResourceLoader.has_cached("res://scripts/works_kit.gd"), "works resources were loaded before they were due")
+	_scene_view(traffic, Vector3(900.0, 0.0, 0.0))
+	cs.test_flag(flag, from, Vector2.RIGHT)
+	for frame in 180:
+		await process_frame
+		cs._process(0.016)
+		if not cs.scene.is_empty():
+			break
+	_want_beat(not cs.scene.is_empty() and cs.scene.get("kind") == CrashScenes.WORKS, "hidden works did not appear")
+	_want_beat(graph.has_lane_works(0) and not cs.seen() and cs._works.kit.visible, "the hidden kit and lane closure did not start together")
+	_want_beat(traffic.scene_hint.edge == -1, "the works also set a parked-car queue hint")
+	_want_beat(cs.walkers.scenes.size() >= 4, "works opened without room for four crew members")
+	if not cs.scene.is_empty():
+		cs.step(CrashScenes.TICK)
+		_want_beat(hud.scene_mark.is_finite(), "the works have no minimap mark")
+		var lay: Dictionary = cs.scene["works_lay"]
+		var mid: Vector2 = lay["mid"]
+		var finish: float = float(lay["s0"]) + float(lay["span"])
+		# Show only the far end, then stay beyond it with the camera still looking back.
+		traffic.cam.size = 12.0
+		_scene_view(traffic, Vector3(finish - 1.0, 0.0, mid.y))
+		_want_beat(cs.seen(), "the far end did not count as visible")
+		player[0] = Vector3(finish + 141.0, 0.0, mid.y)
+		_scene_view(traffic, Vector3(900.0, 0.0, 0.0))
+		cs.step(240.0)
+		_want_beat(graph.has_lane_works(0), "the lane opened less than 150 m past the site")
+		_scene_view(traffic, Vector3(finish - 1.0, 0.0, mid.y))
+		player[0].x += 20.0
+		cs.step(CrashScenes.TICK)
+		_want_beat(graph.has_lane_works(0), "the site vanished with its far end still visible")
+		_scene_view(traffic, Vector3(900.0, 0.0, 0.0))
+		cs.step(CrashScenes.TICK)
+		_want_beat(cs.scene.is_empty() and not graph.has_lane_works(0) and not hud.scene_mark.is_finite(),
+				"the works did not reopen and clear together after passing")
+	# A player who turned off before the works never passes them: out of sight and far away also ends them.
+	player[0] = Vector3(from.x, 0.0, from.y)
+	cs._recency = RoadRules.Recency.new()
+	cs.test_flag(flag, from, Vector2.RIGHT)
+	for i in 7:
+		cs._works.animate(0.016, player[0])
+	cs.step(CrashScenes.TICK)
+	_want_beat(graph.has_lane_works(0), "no second works to turn off before")
+	player[0] = Vector3(from.x, 0.0, -(cs._works.LEFT + 5.0))
+	cs.step(240.0)
+	_want_beat(cs.scene.is_empty() and not graph.has_lane_works(0), "works the player turned away from kept the lane closed")
+	cs.clear()
+
+	# A driver in the through lane uses an ordinary reserved gap back into the kerb lane.
+	graph.close_lane(0, 1, 480.0, 516.0)
+	var passing := traffic.add_car(0, 0, 513.0, 0, Color.WHITE)
+	if passing != null:
+		passing.v = 12.0
+		for i in 480:
+			traffic._process(1.0 / 60.0)
+			if passing.lane == 1 and passing.s > 520.0:
+				break
+		_want_beat(passing.lane == 1 and passing.s > 520.0, "traffic did not return to the kerb lane after works")
+		traffic.remove(passing)
+	graph.reopen_lane(0, 1, 480.0, 516.0)
+
+	# A tree over the first yard moves the digger along the site; trees all the way leave a site without one.
+	for trees: bool in [false, true]:
+		map.tree_at = Vector2(493.0, 3.2)
+		map.tree_m = 4.0
+		map.under_crown = trees
+		cs._recency = RoadRules.Recency.new()
+		cs.test_flag(flag, from, Vector2.RIGHT)
+		var layout: Dictionary = cs._works.kit._fittings
+		_want_beat(not cs._pending.is_empty() and bool(layout.get("digger", true)) != trees,
+				"trees %s: the digger's place is wrong" % ("all along" if trees else "over one place"))
+		if not trees and not cs._pending.is_empty():
+			_want_beat(float(layout["yard"]) > cs._works.kit.YARD_AT, "the digger stayed under a tree")
+		cs.clear()
+	map.tree_m = 0.0
+	map.under_crown = false
+
+	# From behind the car an open street shows its first 190 m, so the works are sought beyond that; and where no
+	# street has room the beat goes to another scene instead of waiting for works for ever.
+	var view := traffic.cam.projection
+	traffic.cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	traffic.cam.look_at_from_position(Vector3(192.0, 3.0, 1.6), Vector3(300.0, 0.0, 1.6))
+	traffic._update_view()
+	player[0] = Vector3(198.0, 0.0, 1.6)
+	cs.vehicle = func() -> Array: return [player[0], 45.0, false]
+	cs.step(0.1)
+	for room: bool in [true, false]:
+		cs._recency = RoadRules.Recency.new()
+		cs.entrance_near = Callable() if room else func(_p: Vector2, _reach: float) -> bool: return true
+		cs._next_kind[true] = CrashScenes.WORKS
+		var tries := 0
+		while cs._pending.is_empty() and cs._next_kind[true] == CrashScenes.WORKS and tries < 40:
+			tries += 1
+			player[0].x += 1.0
+			cs.wait = 0.0
+			cs.small_wait = 99.0
+			cs.step(4.0)
+		if room:
+			_want_beat(not cs._pending.is_empty(), "no works were found up an open street")
+			if not cs._pending.is_empty():
+				_want_beat((cs._pending["lay"]["mid"] as Vector2).x - player[0].x > CrashScenes.WORKS_UNSEEN,
+						"works would appear in plain sight")
+		else:
+			_want_beat(tries <= CrashScenes.WORKS_TRIES + 1, "works without room kept every other big scene waiting")
+			_want_beat(cs._due_kind(true) != CrashScenes.WORKS, "works without room came up again at once")
+		cs.clear()
+		cs._cancel_prepared()
+	cs.entrance_near = Callable()
+	cs.vehicle = func() -> Array: return [player[0], 0.0, false]
+	traffic.cam.projection = view
+	_scene_view(traffic, Vector3(900.0, 0.0, 0.0))
+
+	# A point beside the end is within 35 m of the site and outside 35 m of its centre.
+	var door := Vector2(543.0, 3.2)
+	cs.entrance_near = func(p: Vector2, reach: float) -> bool: return p.distance_to(door) < reach
+	cs._works.entrance_near = cs.entrance_near
+	cs.test_flag(flag, from, Vector2.RIGHT)
+	_want_beat(cs._pending.is_empty() and not graph.has_lane_works(0), "works were prepared close to an entrance")
+	cs.entrance_near = Callable()
+	cs._works.entrance_near = Callable()
+	var bus := traffic.add_bus(0, 0, 420.0)
+	cs.test_flag(flag, from, Vector2.RIGHT)
+	_want_beat(cs._pending.is_empty() and not graph.has_lane_works(0), "works appeared ahead of a bus already on this edge")
+	if bus != null:
+		traffic.remove(bus)
+	cs.test_flag(flag, from, Vector2.RIGHT)
+	_want_beat(not cs._pending.is_empty() and not graph.has_lane_works(0) and not cs._works.kit.visible,
+			"failed placement test could not start with a hidden preparation")
+	for i in 6:
+		cs._works.animate(0.016, player[0])
+	# A solid prop arriving between preparation and commit must leave the lane open.
+	var pending: Dictionary = cs._pending.get("lay", {})
+	if not pending.is_empty():
+		var body := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		body.add_child(shape)
+		var mid: Vector2 = pending["mid"]
+		body.position = Vector3(mid.x, 0.5, mid.y)
+		root.add_child(body)
+		await physics_frame
+		await process_frame
+		_want_beat(not cs._place_prepared(cs._pending, from, CrashScenes.WORKS) and not cs._works.kit.visible \
+				and not graph.has_lane_works(0), "a late solid prop failed to veto the closure")
+		body.free()
+		await physics_frame
+		await process_frame
+	cs.clear()
+	_want_beat(not graph.has_lane_works(0), "a failed works placement left the lane closed")
+
+	player[0] = Vector3(from.x, 0.0, from.y)
+	for exits: bool in [false, true]:
+		cs._recency = RoadRules.Recency.new()
+		cs.test_flag("works" if exits else flag, from, Vector2.RIGHT)
+		for i in 7:
+			cs._works.animate(0.016, player[0])
+		cs.step(CrashScenes.TICK)
+		_want_beat(graph.has_lane_works(0), "works were missing before cleanup")
+		if exits:
+			print("check_crash_scenes: works first load peak %d us/frame" % cs._works_load_peak)
+			cs.free()
+		else:
+			cs.enabled = false
+			_want_beat(cs.scene.is_empty() and not cs._works.kit.visible, "disabling works kept its stage")
+			cs.enabled = true
+		_want_beat(not graph.has_lane_works(0), "disabling or freeing works kept its lane closure")
+	digest.append("works: hidden placement, entrances, bus, atomic cleanup")
+	traffic.queue_free()
+	hud.queue_free()
+	(made[2] as Node).queue_free()
+	await process_frame
 
 
 ## Exercise the launch flags on a road that can place a scene at startup, with or without hush.
