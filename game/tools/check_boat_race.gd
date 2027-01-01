@@ -432,6 +432,7 @@ func _fail_path(race: Node, hud: Fakes.Hud) -> void:
 func _skip_after_again(map: WaterMap, v2 := false) -> void:
 	var hud := Hud.new()
 	root.add_child(hud)
+	await process_frame  # the HUD builds its cards in _ready
 	var career := Wallet.new()
 	career.persistent = false
 	for id: String in QuestBook.StoryArc.ids():

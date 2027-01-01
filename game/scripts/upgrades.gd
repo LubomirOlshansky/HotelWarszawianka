@@ -1,4 +1,6 @@
 extends RefCounted
+
+const Models := preload("res://scripts/models.gd")
 ## G13 (F, 2026-11-01: "add some mechanic where with money you can buy upgrades, like a new
 ## fastest car, one should be like an Audi TT, or an improvement to the current car, nitro or
 ## what"): the rules and the numbers of the garage's second tab, "Części i auta" (Warsztat u Mirka,
@@ -105,7 +107,7 @@ const PARTS: Array[Dictionary] = [
 			"prices": [120, 220, 320], "top": 0.04, "pull": 0.08, "high": 0.1},
 ]
 ## These cars keep their factory wing when the player owns the GT wing.
-const OWN_WING := ["bawarka", "mruczelago"]
+const OWN_WING := Models.OWN_WING
 ## The looks: id, name, price (Mirek's words on them are dialogue.json "garage" tags `wing`, `neon`
 ## and `wing_buy`, `neon_buy`).
 const LOOKS: Array[Dictionary] = [

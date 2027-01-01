@@ -2021,7 +2021,7 @@ func _least_road(zag: String) -> float:
 func _order_ticket(o: Dictionary, zag: Dictionary) -> Dictionary:
 	var road: float = o["road"]
 	var z := String(zag.get("tag", ""))
-	var night := bool(o["night"])
+	var night := bool(o.get("night", _night()))
 	var pay := _hot_pay(road, z, night)
 	var chips: Array = [[JobPlaces.delivery_distance(road, true), JobPlaces.delivery_distance(road, false), road > JobPlaces.DELIVERY_MAX],
 			QuestBook.fmt("chip_minutes", [maxi(1, ceili(road / 8.3 / 60.0))])]

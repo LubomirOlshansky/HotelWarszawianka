@@ -27,7 +27,8 @@ const RoofLoads := preload("res://scripts/roof_loads.gd")  # Mirek's loads on th
 const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Access := preload("res://scripts/access.gd")
 const LorryModel := preload("res://scripts/lorry_model.gd")
-const Upgrades := preload("res://scripts/upgrades.gd")
+## The cars whose own body already carries a wing: the bought GT wing is not drawn on them.
+const OWN_WING: Array[String] = ["bawarka", "mruczelago"]
 
 const PAINT := 0.0
 const FIXED := 1.0
@@ -2578,7 +2579,7 @@ static var lent_bodies: Dictionary[String, Callable] = {}
 ## Road and garage use the current tier at build time. Car sheets request full detail.
 static func _player_bodies(paint: Array, stripes: Array, kind: String, wing: bool,
 		rich: bool) -> Array[ArrayMesh]:
-	wing = wing and kind.trim_prefix("player_") not in Upgrades.OWN_WING
+	wing = wing and kind.trim_prefix("player_") not in OWN_WING
 	if (rich or kind in ALWAYS_RICH) and has_rich_body(kind):
 		# A rich body takes ~30 ms to build on a desktop CPU (several times that on a weak phone),
 		# so each (kind, paint, stripes, wing) is built once and kept (audit 18 Dec, PR #1687).
