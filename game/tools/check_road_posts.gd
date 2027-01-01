@@ -83,17 +83,24 @@ func _bollards() -> void:
 	_expect(not Posts.sign_poles().is_empty() and Posts.bollard_mesh().get_aabb().size.y <= 1.0, "sign poles listed, bollard mesh in metres")
 
 
+## A builder draws past its sector's edge, so its masts are filed by where they stand: one sector each.
 func _merged_post_ownership() -> void:
-	var map := Map.new()
-	var st := Map.Chunked.new()
-	st.only = Rect2i(0, 0, Map.Chunked.PER_SECTOR, Map.Chunked.PER_SECTOR)
-	map._tram_pole(st, Vector2(514, 10), 0, 6)
-	map._mast(st, Vector2(511, 10), Vector2.RIGHT * 2, Vector2.UP, 0)
-	_expect(map._posts.rows.is_empty(), "a shaft clipped out of its sector does not get an invisible collider")
-	map._tram_pole(st, Vector2(510, 10), 0, 6)
-	map._mast(st, Vector2(505, 10), Vector2.RIGHT, Vector2.UP, 0)
-	_expect(map._posts.rows.size() == 2 * Posts.STRIDE, "drawn tram and railway masts both hold")
-	map.free()
+	var feet := {}
+	for side in 2:
+		var map := Map.new()
+		map._in_sector = true
+		map._sector_rect = Rect2(side * Map.SECTOR, 0, Map.SECTOR, Map.SECTOR)
+		var st := Map.Chunked.new()
+		for x: float in [500.0, 510.0, 514.0, 520.0]:
+			map._tram_pole(st, Vector2(x, 10), 0, 6)
+			map._mast(st, Vector2(x, 30), Vector2.RIGHT, Vector2.UP, 0)
+		for row in range(0, map._posts.rows.size(), Posts.STRIDE):
+			var foot := Vector2(map._posts.rows[row], map._posts.rows[row + 2])
+			_expect(map._sector_rect.has_point(foot), "sector %d files the mast at %s" % [side, foot])
+			_expect(not feet.has(foot), "the mast at %s is filed twice" % foot)
+			feet[foot] = true
+		map.free()
+	_expect(feet.size() == 8, "every mast by a border holds the car in one sector (%d of 8)" % feet.size())
 
 
 func _make_scene() -> void:

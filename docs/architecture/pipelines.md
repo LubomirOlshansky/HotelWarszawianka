@@ -24,6 +24,12 @@ sectors/weights.json                   (each sector's nodes, pieces, bytes)
 - A fresh clone runs `tools/setup_map.sh` once (`--full` with the GUGiK raw data).
 - After any re-bake: the whole chain, then `python3 -I tools/check_map_data.py`. New counts only on
   purpose, recorded in that script and the archive's "Map data" together.
+- Sector borders (verify step `sectorseams`, group smoke): a thing that reaches over a border is built
+  whole by both sectors and each keeps the triangles whose middle lies in it (`chunked_surface.gd`,
+  `_file_solids`). A builder in `map_builder.gd` skips a thing with `_draws(middle, reach)`, never with
+  `_owns`, which is for instances; a landmark reads the map's rows with `_mapped(key)`, because its
+  `data` holds only what `setup_streamed` hands over. `game/tools/check_sector_seams.gd` builds
+  neighbours and fails on anything one cut off and the other lacks.
 - Sector weight (TD-42, verify step `sectorweight`, group smoke): `tools/check_sector_weight.py`
   holds each prebuilt sector's nodes, own pieces and bytes against `tools/sector_weight.json`; a
   sector more than 10 % heavier fails. A change that is heavier on purpose runs

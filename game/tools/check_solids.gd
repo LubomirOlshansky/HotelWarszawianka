@@ -373,7 +373,9 @@ const TOTAL := 43589
 ## faces, in (-2, 0): 41957 → 41941 (-16), `--record` on the branch.
 ## 2027-01-01 (things in things, #2324): -438 (43293 → 42855), `--record` on a fresh bake: the parked cars that stood in a tree,
 ## a post, a bench or a rack are not built. By class, against batch 3, no other class moves.
-const TOTAL_TYPED := 42839
+## 2027-01-01 (sector seams, #2335): +10 (43293 -> 43303), faces that two neighbours used to lose on their border:
+## pockets +7 ((-2, 1) 4, (-2, 0) 2, (3, -1) 1), piers +3 in (1, -1). By class on the baked sectors.
+const TOTAL_TYPED := 42849
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).

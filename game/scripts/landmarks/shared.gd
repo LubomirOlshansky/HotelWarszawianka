@@ -2444,12 +2444,12 @@ static func _bar_plan(f: Array, seats: Array, standing: Array, staff: Array) -> 
 ## scattered loosely over the lawn (a fixed hash jitter, so the build and the crowd plan agree), never on a
 ## mapped path (2 m clear of its centreline) or closer than 1.6 m to another (F, 2026-12-10). Shared by the
 ## build and the crowd plan.
-static func palomka_lezaki(data: Dictionary, f: Array, hu: float) -> Array[Vector2]:
+static func palomka_lezaki(mapped: Dictionary, f: Array, hu: float) -> Array[Vector2]:
 	var o: Vector2 = f[0]
 	var a: Vector2 = f[1]
 	var b: Vector2 = f[2]
 	var segs: Array = []
-	for pth: Dictionary in data.get("paths", []):
+	for pth: Dictionary in mapped.get("paths", []):
 		var flat: Array = pth.get("p", [])
 		var clear: float = float(pth.get("w", 2.0)) * 0.5 + 1.0
 		for i in range(0, flat.size() - 3, 2):
