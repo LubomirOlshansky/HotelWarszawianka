@@ -3188,7 +3188,7 @@ const PASSENGER_SKIN := ["#e2b48c", "#c99a74", "#a77452", "#f0c9a5"]
 const PASSENGER_HAIR := ["#2a1f18", "#4a3426", "#8a6a3c", "#bdbab2", "#141414"]
 
 
-static func passengers(s: Shape, face: Array, u0: float, u1: float, v0: float, v1: float, seed: int) -> void:
+static func passengers(s: Shape, face: Array, u0: float, u1: float, v0: float, v1: float, seed: int, hair_gap := 0.002) -> void:
 	var c0: Vector3 = face[0]
 	var c1: Vector3 = face[1]
 	var c3: Vector3 = face[3]
@@ -3211,68 +3211,219 @@ static func passengers(s: Shape, face: Array, u0: float, u1: float, v0: float, v
 		s.pane(face, u - hu, u + hu, v0, v0 + 0.1 * dv + stand, shirt, 0.022)
 		var hh := 0.11 / length
 		s.pane(face, u - hh, u + hh, v0 + 0.1 * dv + stand, v0 + 0.2 * dv + stand, skin, 0.022)
-		s.pane(face, u - hh * 1.1, u + hh * 1.1, v0 + 0.18 * dv + stand, v0 + 0.225 * dv + stand, hair, 0.024)
+		s.pane(face, u - hh * 1.1, u + hh * 1.1, v0 + 0.18 * dv + stand, v0 + 0.225 * dv + stand, hair, 0.022 + hair_gap)
 
 
-## A tram car about 10.5 m long; `cab` adds a driver's cab at -Z. Warsaw colours: a yellow
-## body over a red skirt, a dark window band (lit at night) between the doors, a grey roof plate.
-## The rear car (`rear`, turned round by the trams) shows red tail lamps at its cab. Loop 2c:
-## built from the vehicles' shapes: the cab's big windscreen leans back over a rounded nose
-## with a destination display above it, two doors a side, dark gangways where the cars join,
-## an air-conditioning box on a cab car's roof and the pantograph on the middle car.
+## A 10.5 m CLASSIC car, with the cab at -Z. The last car uses the same outline and the trams
+## turn it around. Build the chamfered ends and glass as part of the car's one actor surface.
 static func tram_mesh(cab: bool, rear := false) -> ArrayMesh:
 	var s := Shape.new()
 	var yellow := fin(Color("#f4c430"))
 	var red := fin(Color("#c42f2a"))
-	var dark := fin(Color("#2b2c2f"))
-	var W := 1.2
+	var skirt := fin(Color("#24272c"))
+	var frame := fin(Color("#33383d"))
+	var glass := fin(GLASS, LIT_WINDOW)
 	var hl := 5.25
-	var nose := 0.22 if cab else 0.0
-	var zf := -hl - nose
-	var lower := PackedVector2Array([Vector2(-hl, 0.32), Vector2(zf, 0.62), Vector2(zf, 1.1), Vector2(hl, 1.1), Vector2(hl, 0.32)])
-	var lw := _widths(lower, W)
-	# The Rondo photos (2026-10-31): today's yellow tram has a black skirt and a red roof.
-	var skirt := fin(Color("#1d1e20"))
-	s.loft(lower, lw, [skirt, skirt, skirt, skirt, null], skirt)
-	var house := PackedVector2Array([Vector2(zf, 1.1), Vector2(zf + (0.38 if cab else 0.0), 3.2), Vector2(hl, 3.2), Vector2(hl, 1.1)])
-	var hw := PackedFloat32Array([W, W - 0.05, W - 0.05, W])
-	s.loft(house, hw, [yellow, yellow, yellow, null], yellow)
-	var front := s.edge_face(house, hw, 0)
+	var nose := -hl - (0.22 if cab else 0.0)
+	var waist := _tram_plan(1.2, nose, hl, 0.22)
+	var roof := _tram_plan(1.2, nose + (0.40 if cab else 0.0), hl, 0.22)
+	var bottom := _tram_plan(1.12, nose + 0.16, hl - 0.11, 0.20)
+	var crown := _tram_plan(1.10, roof[0].y + 0.12, hl - 0.13, 0.18)
+	var end_cap := _tram_plan(1.02, roof[0].y + 0.21, hl - 0.22, 0.16)
+	_tram_band(s, bottom, waist, 0.31, 0.60, skirt)
+	_tram_band(s, waist, waist, 0.60, 1.14, yellow)
+	_tram_band(s, waist, roof, 1.14, 3.13, yellow)
+	_tram_band(s, roof, crown, 3.13, 3.29, red)
+	_tram_band(s, crown, end_cap, 3.29, 3.33, red)
+	for k in range(1, end_cap.size() - 1):
+		s.tri(_tram_at(end_cap[0], 3.33), _tram_at(end_cap[k], 3.33), _tram_at(end_cap[k + 1], 3.33), red, Vector3.UP)
+		s.tri(_tram_at(bottom[0], 0.31), _tram_at(bottom[k], 0.31), _tram_at(bottom[k + 1], 0.31), skirt, Vector3.DOWN)
 	if cab:
-		s.pane(front, 0.04, 0.96, 0.1, 0.78, fin(GLASS))
-		s.pane(front, 0.15, 0.85, 0.83, 0.95, fin(Color("#f0c674"), LIT_SIGN))
-		var face := s.edge_face(lower, lw, 1)
-		for u: Vector2 in [Vector2(0.07, 0.24), Vector2(0.76, 0.93)]:
-			s.pane(face, u.x, u.y, 0.35, 0.75, fin(TAIL, TAIL_LAMP) if rear else fin(HEADLIGHT, HEAD_LAMP))
-		s.box(Vector3(0.0, 0.42, zf - 0.08), Vector3(0.5, 0.16, 0.2), dark)
+		var windscreen := _tram_face(waist, roof, 0, 1.14, 3.13)
+		_tram_recess(s, windscreen, Rect2(0.022, 0.075, 0.956, 0.69), Vector2(0.027, 0.035),
+				frame, fin(GLASS), true)
+		_tram_recess(s, windscreen, Rect2(0.155, 0.81, 0.69, 0.136), Vector2(0.023, 0.019),
+				skirt, fin(Color("#33362a")))
+		_tram_route(s, windscreen)
+		var lens := fin(TAIL, TAIL_LAMP) if rear else fin(HEADLIGHT, HEAD_LAMP)
+		for k: int in [1, 7]:
+			var corner := _tram_face(waist, waist, k, 0.60, 1.14)
+			_tram_recess(s, corner, Rect2(0.06, 0.16, 0.88, 0.55), Vector2(0.13, 0.105), skirt, lens)
+			var cheek := _tram_face(waist, roof, k, 1.14, 3.13)
+			_tram_recess(s, cheek, Rect2(0.08, 0.085, 0.84, 0.665), Vector2(0.08, 0.033),
+					frame, fin(GLASS), true)
+		var apron := _tram_face(waist, waist, 0, 0.60, 1.14)
+		s.pane(apron, 0.025, 0.975, 0.09, 0.19, skirt, 0.015)
+		for u: float in [0.11, 0.89]:
+			_tram_recess(s, apron, Rect2(u - 0.09, 0.17, 0.18, 0.53), Vector2(0.022, 0.10), skirt, lens)
+		s.box(Vector3(0, 0.595, nose - 0.024), Vector3(0.72, 0.31, 0.09), skirt, true)
+		var cover := PackedVector2Array([Vector2(nose - 0.18, 0.43), Vector2(nose - 0.18, 0.62),
+				Vector2(nose + 0.07, 0.70), Vector2(nose + 0.07, 0.40)])
+		s.loft(cover, PackedFloat32Array([0.19, 0.22, 0.29, 0.25]), [frame, frame, frame, frame], frame)
 	else:
-		s.pane(front, 0.2, 0.8, 0.02, 0.92, dark)
-	s.pane(s.edge_face(house, hw, 2), 0.2, 0.8, 0.08, 0.98, dark)
-	# Doors and the windows between them, both sides.
-	var doors := [-2.0, 2.7] if cab else [-2.6, 2.6]
-	var mid: float = (doors[0] + doors[1]) * 0.5
-	var panes := [Vector2(zf + 0.45, doors[0] - 0.75), Vector2(doors[0] + 0.75, mid - 0.06),
-			Vector2(mid + 0.06, doors[1] - 0.75), Vector2(doors[1] + 0.75, hl - 0.3)]
-	for sgn: float in [-1.0, 1.0]:
-		var side := s.side_face(house, hw, sgn)
-		for p: Vector2 in panes:
-			s.pane(side, (p.x - zf) / (hl - zf), (p.y - zf) / (hl - zf), 0.27, 0.78, fin(GLASS, LIT_WINDOW))
-			passengers(s, side, (p.x - zf) / (hl - zf), (p.y - zf) / (hl - zf), 0.27, 0.78,
-					int(p.x * 10.0) + (31 if sgn > 0.0 else 0) + (7 if cab else 0) + (3 if rear else 0))
-		for z: float in doors:
-			s.side_rect(sgn * (W + 0.014), sgn, 0.42, 2.78, z - 0.65, z + 0.65, fin(Color("#3a4048")))
+		s.pane(_tram_face(waist, roof, 0, 1.14, 3.13), 0.15, 0.85, 0.0, 0.97, skirt, 0.016)
+	s.pane(_tram_face(waist, roof, 4, 1.14, 3.13), 0.15, 0.85, 0.0, 0.97, skirt, 0.016)
+
+	## Keep the two doorway centres on each side and preserve the side window passenger pattern.
+	var doors := Vector2(-2.0, 2.7) if cab else Vector2(-2.6, 2.6)
+	var mid := (doors.x + doors.y) * 0.5
+	var panes := PackedVector2Array([Vector2(nose + 0.51, doors.x - 0.75),
+			Vector2(doors.x + 0.75, mid - 0.06), Vector2(mid + 0.06, doors.y - 0.75),
+			Vector2(doors.y + 0.75, hl - 0.31)])
+	for sign_x: float in [-1.0, 1.0]:
+		var x := 1.2 * sign_x
+		var z0 := nose + 0.45
+		var z1 := hl - 0.26
+		var side := [Vector3(x, 0.595, z0), Vector3(x, 0.595, z1), Vector3(x, 3.13, z1),
+				Vector3(x, 3.13, z0), Vector3.RIGHT * sign_x]
+		for pane: Vector2 in panes:
+			var u0 := inverse_lerp(z0, z1, pane.x)
+			var u1 := inverse_lerp(z0, z1, pane.y)
+			_tram_recess(s, side, Rect2(u0, 0.40, u1 - u0, 0.45), Vector2(0.005, 0.025), frame, glass, true)
+			var seats := [side[0] + Vector3.RIGHT * sign_x * 0.012, side[1] + Vector3.RIGHT * sign_x * 0.012,
+					side[2] + Vector3.RIGHT * sign_x * 0.012, side[3] + Vector3.RIGHT * sign_x * 0.012, side[4]]
+			passengers(s, seats, u0 + 0.005, u1 - 0.005, 0.425, 0.825,
+					int(pane.x * 10.0) + (31 if sign_x > 0.0 else 0) + (7 if cab else 0) + (3 if rear else 0), 0.014)
+		for z: float in [doors.x, doors.y]:
+			_tram_door(s, side, sign_x, z, z0, z1, frame, glass)
 	for z: float in [-3.2, 3.2]:
-		s.box(Vector3(0, 0.22, z), Vector3(2.0, 0.36, 1.8), fin(Color("#1c1c1e")))
-	# The grey roof plate down a yellow roof, as before.
-	s.box(Vector3(0.0, 3.25, 0.0), Vector3(2.2, 0.14, 2.0 * hl - 0.2), red)
-	if cab:
-		s.box(Vector3(0.0, 3.44, 1.2), Vector3(1.5, 0.3, 2.2), fin(Color("#8e8b85")))
-	else:
-		# Pantograph on the middle car.
-		s.box(Vector3(0, 3.5, 0), Vector3(1.4, 0.08, 0.5), dark)
-		s.box(Vector3(0, 3.75, 0), Vector3(0.1, 0.5, 0.1), dark)
-		s.box(Vector3(0, 4.0, 0), Vector3(1.2, 0.06, 0.12), dark)
+		s.box(Vector3(0, 0.22, z), Vector3(2.0, 0.36, 1.8), skirt, true)
+	var equipment := fin(Color("#777975"))
+	var vent := fin(Color("#454943"))
+	for z: float in [1.2, -2.8] if cab else [-2.7, 2.65]:
+		_tram_roof_box(s, z, 3.33, Vector2(1.36, 2.18 if z == 1.2 else 1.06), equipment, vent)
+	if not cab:
+		_tram_pantograph(s, -0.08, 3.33, skirt, equipment)
 	return s.mesh()
+
+
+## Amber matrix letters sit on the inset route display. The same pixel font is used on buses.
+static func _tram_route(s: Shape, face: Array) -> void:
+	const ROUTE := "24 CENTRUM"
+	const CELL := Vector2(0.0108, 0.0105)
+	var right := 0.5 + PixelFont.width(ROUTE) * CELL.x * 0.5
+	var ink := fin(Color("#f0c674"), LIT_SIGN)
+	for pixels: Rect2i in _text_rects(ROUTE):
+		var u0 := right - pixels.end.x * CELL.x
+		var u1 := right - pixels.position.x * CELL.x
+		var v0 := 0.918 - (pixels.end.y - PixelFont.BODY) * CELL.y
+		var v1 := 0.918 - (pixels.position.y - PixelFont.BODY) * CELL.y
+		s.pane(face, u0, u1, v0, v1, ink, 0.030)
+
+
+## Chamfered plan, starting on the driver's glass, so the rake meets both corners without seams.
+static func _tram_plan(w: float, nose: float, rear: float, cut: float) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(-w + cut, nose), Vector2(w - cut, nose), Vector2(w, nose + cut),
+			Vector2(w, rear - cut), Vector2(w - cut, rear), Vector2(-w + cut, rear),
+			Vector2(-w, rear - cut), Vector2(-w, nose + cut)])
+
+
+static func _tram_at(p: Vector2, y: float) -> Vector3:
+	return Vector3(p.x, y, p.y)
+
+
+## A face on consecutive plan stations, including the rake and roof bevel.
+static func _tram_face(a: PackedVector2Array, b: PackedVector2Array, k: int, y0: float, y1: float) -> Array:
+	var j := (k + 1) % a.size()
+	var edge := a[j] - a[k]
+	return [_tram_at(a[k], y0), _tram_at(a[j], y0), _tram_at(b[j], y1), _tram_at(b[k], y1),
+			Vector3(edge.y, 0, -edge.x)]
+
+
+static func _tram_band(s: Shape, a: PackedVector2Array, b: PackedVector2Array, y0: float, y1: float, f: Array) -> void:
+	for k in a.size():
+		var face := _tram_face(a, b, k, y0, y1)
+		s.quad(face[0], face[1], face[2], face[3], f, face[4])
+
+
+## Glass gets one broad sky reflection above a calm dark field. Interpolate vertex colour so the
+## transition does not need a shader and both triangles read as the same pane.
+static func _tram_glass(s: Shape, face: Array, rect: Rect2, lift: float, f: Array) -> void:
+	var v := lerpf(rect.position.y, rect.end.y, 0.77)
+	s.pane(face, rect.position.x, rect.end.x, rect.position.y, v, f, lift)
+	var start := s.pos.size()
+	s.pane(face, rect.position.x, rect.end.x, v, rect.end.y, f, lift)
+	var y := Shape.face_point(face, rect.end, lift).y
+	var base: Color = f[0]
+	for k in range(start, s.pos.size()):
+		if is_equal_approx(s.pos[k].y, y):
+			s.col[k] = base.lerp(Color("#9bafbe"), 0.52)
+
+
+## A continuous four-sided frame with short returns to the lower pane. Its edges sit 3.3 cm
+## above the insert, so a side-on look still sees a proper recess.
+static func _tram_recess(s: Shape, face: Array, rect: Rect2, inset: Vector2, frame: Array, fill: Array,
+		sky := false) -> void:
+	var inner := Rect2(rect.position + inset, rect.size - inset * 2.0)
+	var a := [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]
+	var b := [inner.position, Vector2(inner.end.x, inner.position.y), inner.end, Vector2(inner.position.x, inner.end.y)]
+	for k in 4:
+		var j := (k + 1) % 4
+		s.pane_quad(face, a[k], a[j], b[j], b[k], frame, 0.048)
+		var lo := Shape.face_point(face, b[k], 0.015)
+		var hi := Shape.face_point(face, b[j], 0.015)
+		var centre := Shape.face_point(face, inner.get_center(), 0.015)
+		s.quad(lo, hi, Shape.face_point(face, b[j], 0.048), Shape.face_point(face, b[k], 0.048),
+				frame, centre - (lo + hi) * 0.5)
+		s.quad(Shape.face_point(face, a[k]), Shape.face_point(face, a[j]),
+				Shape.face_point(face, a[j], 0.048), Shape.face_point(face, a[k], 0.048), frame,
+				(Shape.face_point(face, a[k]) + Shape.face_point(face, a[j])) * 0.5 - centre)
+	if sky:
+		_tram_glass(s, face, inner, 0.015, fill)
+	else:
+		s.pane(face, inner.position.x, inner.end.x, inner.position.y, inner.end.y, fill, 0.015)
+
+
+## Door leaves and rubber join sit under the yellow surround, with handrails out near the edges.
+static func _tram_door(s: Shape, side: Array, sign_x: float, z: float, z0: float, z1: float, frame: Array, glass: Array) -> void:
+	var u := inverse_lerp(z0, z1, z - 0.65)
+	var span := 1.30 / (z1 - z0)
+	var door := fin(Color("#4b5258"))
+	_tram_recess(s, side, Rect2(u, 0.014, span, 0.853), Vector2(0.005, 0.015), frame, door)
+	var x := 1.2 * sign_x
+	s.side_rect(x + sign_x * 0.030, sign_x, 0.68, 2.70, z - 0.015, z + 0.015, frame)
+	var rail := fin(Color("#af9b52"))
+	for leaf: float in [-0.3, 0.3]:
+		var c := z + leaf
+		var g := Rect2(inverse_lerp(z0, z1, c - 0.211), 0.375, 0.422 / (z1 - z0), 0.421)
+		_tram_glass(s, side, g, 0.030, glass)
+		s.box(Vector3(x + sign_x * 0.044, 1.55, z + leaf * 1.69), Vector3(0.044, 0.74, 0.039), rail, true)
+
+
+## Low, bevelled equipment casing with broad vent slots visible from the chase view.
+static func _tram_roof_box(s: Shape, z: float, y: float, size: Vector2, f: Array, vent: Array) -> void:
+	var w := size.x * 0.5
+	var l := size.y * 0.5
+	var box := PackedVector2Array([Vector2(z - l, y), Vector2(z - l + 0.10, y + 0.22),
+			Vector2(z + l - 0.10, y + 0.22), Vector2(z + l, y)])
+	s.loft(box, PackedFloat32Array([w, w - 0.09, w - 0.09, w]), [f, f, f, null], f)
+	for dz: float in [-0.21, 0.0, 0.21]:
+		var c := Vector3(0, y + 0.235, z + dz)
+		var u := Vector3.RIGHT * (w - 0.17)
+		var v := Vector3.BACK * 0.045
+		s.quad(c - u - v, c + u - v, c + u + v, c - u + v, vent, Vector3.UP)
+
+
+## The CLASSIC's single-arm linkage, crosshead and contact shoe stand on two insulated feet.
+static func _tram_pantograph(s: Shape, z: float, y: float, dark: Array, grey: Array) -> void:
+	s.box(Vector3(0, y + 0.05, z), Vector3(1.30, 0.15, 1.21), dark)
+	for x: float in [-0.23, 0.23]:
+		var foot := Vector3(x, y + 0.19, z + 0.40)
+		var elbow := Vector3(x, y + 0.58, z - 0.49)
+		var top := Vector3(x * 0.66, y + 0.91, z + 0.14)
+		s.box(foot - Vector3.UP * 0.065, Vector3(0.23, 0.15, 0.28), grey)
+		_tram_strut(s, foot, elbow, 0.076, dark)
+		_tram_strut(s, elbow, top, 0.046, dark)
+	_tram_strut(s, Vector3(0, y + 0.16, z - 0.34), Vector3(0, y + 0.87, z + 0.11), 0.041, dark)
+	s.box(Vector3(0, y + 0.92, z + 0.14), Vector3(0.52, 0.055, 0.24), dark, true)
+	s.box(Vector3(0, y + 0.97, z + 0.14), Vector3(1.38, 0.065, 0.106), grey, true)
+
+
+static func _tram_strut(s: Shape, a: Vector3, b: Vector3, width: float, f: Array) -> void:
+	var axis := b - a
+	s.xform = Transform3D(Basis.looking_at(axis.normalized(), Vector3.RIGHT), (a + b) * 0.5)
+	s.box(Vector3.ZERO, Vector3(width, width, axis.length() + width * 0.5), f, true)
+	s.xform = Transform3D.IDENTITY
 
 
 ## A pedestrian 1.75 m tall: trousers (palette), shirt (instance paint), skin, hair.
