@@ -1,0 +1,578 @@
+{
+  "street": "Aleja Solidarności",
+  "walls": [
+    {
+      "id": "solidarnosci_01",
+      "a": [-1304.8, -1332.4],
+      "b": [-1301.1, -1323.9],
+      "len": 9.3,
+      "kit": "blok",
+      "seed": 1,
+      "base": "#ada492",
+      "plinth": "#777467",
+      "frame": "#706b60",
+      "src": "Mapillary 2024-09 strip 3 and restaurant map point",
+      "sure": "medium",
+      "note": "Post-war slab with a low restaurant frontage. The strip shows glazing behind hedges and green parasols. The restaurant bay is centred on the mapped point and its width is approximate. The winter views mostly show parked vehicles.",
+      "units": [
+        {"k": "shop", "at": 4.25, "w": 6.6, "trade": "restauracja", "glazed": true, "paint": "#4f5742"}
+      ],
+      "signs": [
+        {"over": [1.1, 7.4], "text": "OBIADY", "style": "dark green painted, cream letters"}
+      ],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_02",
+      "a": [-1422.7, -1181.9],
+      "b": [-1418.1, -1173.3],
+      "len": 9.8,
+      "kit": "kamienica",
+      "seed": 2,
+      "base": "#b2a89a",
+      "plinth": "#80786d",
+      "frame": "#8b8780",
+      "courses": 0.38,
+      "src": "Mapillary 2022-12 strips 1 and 3, 2022-06 strip 2",
+      "sure": "medium",
+      "note": "Rusticated historic public wing at the inner bend. Three tall lower openings repeat under the balcony. The smaller openings beyond the corner continue on an adjoining wall.",
+      "units": [
+        {"k": "window", "at": 2.35, "w": 1.05},
+        {"k": "window", "at": 5.0, "w": 1.12},
+        {"k": "window", "at": 7.65, "w": 1.06}
+      ],
+      "signs": [],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_05",
+      "a": [-2463.5, -643.4],
+      "b": [-2493.3, -627.4],
+      "len": 33.8,
+      "kit": "kamienica",
+      "seed": 5,
+      "base": "#b9b2a4",
+      "plinth": "#807b70",
+      "frame": "#978e83",
+      "src": "Mapillary 2024-11 strips 1 and 2, pharmacy and exchange map points",
+      "sure": "medium",
+      "note": "Masonry street house at No. 149. Tall openings and the green pharmacy fascia survive the oblique blur. The address anchors the probable house door. Both shop points project near the right edge, so the pharmacy uses the lit bays and the exchange occupies one inferred end bay.",
+      "units": [
+        {"k": "window", "at": 1.9, "w": 1.4},
+        {"k": "window", "at": 5.1, "w": 1.4},
+        {"k": "window", "at": 8.8, "w": 1.6},
+        {"k": "window", "at": 12.2, "w": 1.45},
+        {"k": "door", "at": 15.9, "w": 1.65, "number": "149", "paint": "#4e4640"},
+        {"k": "window", "at": 19.0, "w": 1.55},
+        {"k": "window", "at": 22.4, "w": 1.8},
+        {"k": "window", "at": 25.2, "w": 1.8},
+        {"k": "shop", "at": 28.9, "w": 4.1, "trade": "apteka", "glazed": true, "paint": "#3a6250", "blade": "cross"},
+        {"k": "shop", "at": 32.4, "w": 1.8, "trade": "kantor", "glazed": true, "paint": "#665448", "band": ["#665448", "KANTOR"], "blade": "coin"}
+      ],
+      "signs": [
+        {"over": [26.85, 30.95], "text": "APTEKA", "style": "green box, cream letters"}
+      ],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_06",
+      "a": [-2456.0, -647.4],
+      "b": [-2462.8, -643.8],
+      "len": 7.7,
+      "kit": "mdm",
+      "seed": 6,
+      "base": "#c2b7a5",
+      "plinth": "#898274",
+      "frame": "#d0c8b9",
+      "src": "Map outline and neighbouring ground-floor types",
+      "sure": "low",
+      "note": "No strip. The short street segment belongs to the same housing block as walls 07 and 08. The two openings and warm stone palette are inferred from that building group.",
+      "units": [
+        {"k": "window", "at": 2.05, "w": 1.25},
+        {"k": "window", "at": 5.1, "w": 1.25}
+      ],
+      "signs": [],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_07",
+      "a": [-2446.8, -651.5],
+      "b": [-2455.6, -646.6],
+      "len": 10.1,
+      "kit": "mdm",
+      "seed": 7,
+      "base": "#c2b7a5",
+      "plinth": "#898274",
+      "frame": "#d0c8b9",
+      "src": "Map outline and No. 147 address point",
+      "sure": "low",
+      "note": "No strip. Two ordinary windows and a stair door near the address are inferred for the middle segment of the housing block.",
+      "units": [
+        {"k": "window", "at": 1.8, "w": 1.25},
+        {"k": "window", "at": 4.5, "w": 1.35},
+        {"k": "door", "at": 6.9, "w": 1.55, "number": "147", "paint": "#514941"}
+      ],
+      "signs": [],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_08",
+      "a": [-2439.6, -656.2],
+      "b": [-2447.1, -652.2],
+      "len": 8.5,
+      "kit": "mdm",
+      "seed": 8,
+      "base": "#c2b7a5",
+      "plinth": "#898274",
+      "frame": "#d0c8b9",
+      "src": "Map outline and neighbouring ground-floor types",
+      "sure": "low",
+      "note": "No strip. A short continuation of No. 147 with inferred window axes. The entrance for this frontage sits on wall 07.",
+      "units": [
+        {"k": "window", "at": 1.4, "w": 1.18},
+        {"k": "window", "at": 4.25, "w": 1.2},
+        {"k": "window", "at": 7.1, "w": 1.18}
+      ],
+      "signs": [],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_10",
+      "a": [-2381.4, -686.5],
+      "b": [-2401.0, -676.3],
+      "len": 22.1,
+      "kit": "mdm",
+      "seed": 10,
+      "base": "#c3b9ad",
+      "plinth": "#8c8479",
+      "frame": "#959086",
+      "src": "Mapillary 2024-11 strip 1, 2022-12 strip 3 and convenience map point",
+      "sure": "medium",
+      "note": "Early post-war stone-fronted block. Red-backed bays precede a green-signed grocer and a plain doorway. The winter view shifts the same glazing to the right, and strip 2 shows the neighbouring boarded building. Shop placement uses the clearer 2024 strip with the map point at its left side.",
+      "units": [
+        {"k": "window", "at": 1.35, "w": 1.45},
+        {"k": "window", "at": 3.55, "w": 1.55},
+        {"k": "window", "at": 6.35, "w": 1.6},
+        {"k": "shop", "at": 9.65, "w": 4.3, "trade": "spozywczy", "glazed": true, "paint": "#3e604d", "band": ["#3e604d", "SKLEP"], "blade": "apple"},
+        {"k": "door", "at": 16.7, "w": 1.3, "paint": "#484545"}
+      ],
+      "signs": [],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_11",
+      "a": [-2360.9, -696.4],
+      "b": [-2381.0, -685.7],
+      "len": 22.8,
+      "kit": "mdm",
+      "seed": 11,
+      "base": "#c3b9ad",
+      "plinth": "#8c8479",
+      "frame": "#959086",
+      "src": "Mapillary 2022-12 strips 1 to 3",
+      "sure": "medium",
+      "note": "Stone-fronted block. A narrow glazed left bay and a group of three tall dark openings are visible behind the cars. The broad middle opening is treated as a passage and the smaller raised right opening as a door. The tall red display at the far edge belongs to the retail group carried on wall 10.",
+      "units": [
+        {"k": "door", "at": 3.0, "w": 1.25, "glazed": true, "paint": "#565a52"},
+        {"k": "window", "at": 6.9, "w": 1.55, "dark": true},
+        {"k": "gate", "at": 9.15, "w": 2.15, "arch": false, "closed": "#434540"},
+        {"k": "window", "at": 11.15, "w": 1.25, "dark": true},
+        {"k": "door", "at": 15.1, "w": 1.35, "paint": "#4d453e"},
+        {"k": "window", "at": 16.9, "w": 0.95, "dark": true}
+      ],
+      "signs": [],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_12",
+      "a": [-2338.3, -709.2],
+      "b": [-2361.3, -697.1],
+      "len": 26.0,
+      "kit": "mdm",
+      "seed": 12,
+      "base": "#c3b9ad",
+      "plinth": "#8c8479",
+      "frame": "#959086",
+      "src": "Mapillary 2022-12 strips 1 to 3",
+      "sure": "medium",
+      "note": "Stone-fronted block. Signboards and a sequence of deep glazed bays can be seen across the tram tracks. Cars hide the thresholds and the trades are uncertain. The door positions follow the visible mullions and breaks.",
+      "units": [
+        {"k": "window", "at": 2.85, "w": 1.65},
+        {"k": "window", "at": 5.05, "w": 1.6},
+        {"k": "door", "at": 9.7, "w": 1.25, "glazed": true, "paint": "#605e55"},
+        {"k": "window", "at": 11.8, "w": 1.45},
+        {"k": "window", "at": 14.1, "w": 1.7},
+        {"k": "door", "at": 16.2, "w": 1.45, "paint": "#484641"},
+        {"k": "window", "at": 19.0, "w": 1.75},
+        {"k": "window", "at": 21.25, "w": 1.45}
+      ],
+      "signs": [],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_13",
+      "a": [-2318.0, -719.1],
+      "b": [-2338.0, -708.5],
+      "len": 22.6,
+      "kit": "mdm",
+      "seed": 13,
+      "base": "#c3b9ad",
+      "plinth": "#8c8479",
+      "frame": "#959086",
+      "src": "Mapillary 2024-11 strip 1, 2022-12 strips 2 and 3, and address map point",
+      "sure": "medium",
+      "note": "Stone-fronted block. The winter views show tall glazed bays to the left, a plain isolated door and a final signed display pair. The newer strip catches only the lit glazing around the bend. The visible plain door takes the mapped address.",
+      "units": [
+        {"k": "door", "at": 3.45, "w": 1.3, "glazed": true, "paint": "#55504b"},
+        {"k": "window", "at": 5.55, "w": 1.45},
+        {"k": "window", "at": 8.0, "w": 1.48},
+        {"k": "window", "at": 10.0, "w": 1.5},
+        {"k": "door", "at": 14.0, "w": 1.35, "number": "129/131", "paint": "#484440"},
+        {"k": "window", "at": 18.0, "w": 1.8},
+        {"k": "window", "at": 20.25, "w": 1.6}
+      ],
+      "signs": [],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_14",
+      "a": [-2278.9, -740.3],
+      "b": [-2318.3, -719.7],
+      "len": 44.5,
+      "kit": "mdm",
+      "seed": 14,
+      "base": "#c3b9ad",
+      "plinth": "#8c8479",
+      "frame": "#959086",
+      "src": "Mapillary 2024-11 strips 1 and 2, 2022-12 strip 3",
+      "sure": "medium",
+      "note": "Long stone-fronted block. The winter view establishes the blank stretch at left and the first pair of tall bays. The later oblique views resolve the shop glazing and the two isolated doorways farther along. Glass is retained where sign text or trade is uncertain.",
+      "units": [
+        {"k": "window", "at": 19.4, "w": 1.6},
+        {"k": "window", "at": 21.45, "w": 1.55},
+        {"k": "door", "at": 24.7, "w": 1.35, "paint": "#625850"},
+        {"k": "window", "at": 28.4, "w": 1.65},
+        {"k": "window", "at": 30.55, "w": 1.6},
+        {"k": "window", "at": 33.25, "w": 1.7},
+        {"k": "window", "at": 35.35, "w": 1.55},
+        {"k": "door", "at": 38.05, "w": 1.35, "paint": "#534943"},
+        {"k": "window", "at": 41.1, "w": 1.7},
+        {"k": "window", "at": 43.25, "w": 1.5}
+      ],
+      "signs": [],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_16",
+      "a": [-1922.7, -929.9],
+      "b": [-1968.1, -905.9],
+      "len": 51.4,
+      "kit": "mdm",
+      "seed": 16,
+      "base": "#aaa69a",
+      "plinth": "#7f7c70",
+      "frame": "#8b887c",
+      "src": "Mapillary 2022-12 strips 1 to 3, pharmacy and bank map points",
+      "sure": "medium",
+      "note": "Tall masonry housing range with a red pharmacy sign and three bank bays. The camera cut hides most of the left half, so the pharmacy follows its map point and the left stair door is inferred. The No. 113 point projects onto the bank glazing, with no separate numbered entry resolved there.",
+      "units": [
+        {"k": "window", "at": 2.35, "w": 1.45},
+        {"k": "door", "at": 5.45, "w": 1.4, "paint": "#57534c"},
+        {"k": "window", "at": 8.05, "w": 1.35},
+        {"k": "shop", "at": 11.8, "w": 4.3, "trade": "apteka", "glazed": true, "paint": "#775048"},
+        {"k": "window", "at": 16.45, "w": 1.5},
+        {"k": "window", "at": 19.4, "w": 1.55},
+        {"k": "door", "at": 25.8, "w": 2.35, "glazed": true, "paint": "#555950"},
+        {"k": "window", "at": 31.7, "w": 3.0},
+        {"k": "door", "at": 37.45, "w": 3.2, "glazed": true, "paint": "#534f47"},
+        {"k": "window", "at": 44.15, "w": 3.5}
+      ],
+      "signs": [
+        {"over": [9.7, 13.9], "text": "RECEPTY", "style": "dark red painted, cream letters"},
+        {"over": [34.95, 40.0], "text": "BANK", "style": "white box, dark red letters"}
+      ],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_17",
+      "a": [-1767.1, -1061.2],
+      "b": [-1749.8, -1070.6],
+      "len": 19.7,
+      "kit": "blok",
+      "seed": 17,
+      "base": "#b5ada9",
+      "plinth": "#79716e",
+      "frame": "#777f8b",
+      "src": "Mapillary 2021-03 strip 1 and No. 76 address point",
+      "sure": "low",
+      "note": "Post-war residential slab. A trunk covers the middle and the crop shows only the tops of the dark lower frames. Low windows and the numbered stair door are a conservative reconstruction.",
+      "units": [
+        {"k": "window", "at": 2.7, "w": 1.75},
+        {"k": "window", "at": 6.6, "w": 1.65},
+        {"k": "window", "at": 9.85, "w": 1.55},
+        {"k": "door", "at": 12.6, "w": 1.5, "number": "76", "paint": "#515864"},
+        {"k": "window", "at": 16.4, "w": 1.9}
+      ],
+      "signs": [],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_18",
+      "a": [-1450.7, -1244.8],
+      "b": [-1440.9, -1249.2],
+      "len": 10.7,
+      "kit": "pawilon",
+      "seed": 18,
+      "base": "#aaa397",
+      "plinth": "#706e62",
+      "frame": "#504d43",
+      "src": "Mapillary 2024-09 strips 1 to 3 and fast-food map point",
+      "sure": "high",
+      "note": "Low post-war retail base beneath housing. The photos agree on a broad glazed bar unit, with its entry to the left of the long display. The pavement parasol stands in front of the glass.",
+      "units": [
+        {"k": "door", "at": 3.55, "w": 1.65, "glazed": true, "paint": "#4a463b"},
+        {"k": "shop", "at": 7.2, "w": 5.1, "trade": "restauracja", "glazed": true, "paint": "#514f43"}
+      ],
+      "signs": [
+        {"over": [4.65, 9.95], "text": "BAR", "style": "bronze letters"}
+      ],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_19",
+      "a": [-1301.1, -1323.9],
+      "b": [-1292.9, -1327.3],
+      "len": 8.9,
+      "kit": "blok",
+      "seed": 19,
+      "base": "#ada492",
+      "plinth": "#777467",
+      "frame": "#706b60",
+      "src": "Mapillary 2026-08 strips 1 to 3 and restaurant map point",
+      "sure": "low",
+      "note": "Return of the same post-war slab and mapped restaurant as wall 01. Trees and cars hide the threshold and the photos show only a parasol edge. A single inferred glazed bay carries the restaurant around the corner.",
+      "units": [
+        {"k": "shop", "at": 2.45, "w": 3.8, "trade": "restauracja", "glazed": true, "paint": "#4f5742"}
+      ],
+      "signs": [],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_20",
+      "a": [-1291.2, -1328.0],
+      "b": [-1283.0, -1331.6],
+      "len": 9.0,
+      "kit": "blok",
+      "seed": 20,
+      "base": "#ada492",
+      "plinth": "#777467",
+      "frame": "#706b60",
+      "src": "Mapillary 2024-09 strip 3, 2025-07 strip 1, 2026-08 strip 2",
+      "sure": "medium",
+      "note": "Post-war slab. The 2024 view shows the broad glazing and a glazed leaf at right behind a planter. The later views show glazing too, though reflections, parked cars and the camera obscure the bottom.",
+      "units": [
+        {"k": "window", "at": 2.0, "w": 2.45},
+        {"k": "window", "at": 5.1, "w": 2.4},
+        {"k": "door", "at": 7.85, "w": 1.35, "glazed": true, "paint": "#a6a49a"}
+      ],
+      "signs": [],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_21",
+      "a": [-1439.0, -1163.0],
+      "b": [-1458.5, -1153.3],
+      "len": 21.8,
+      "kit": "kamienica",
+      "seed": 21,
+      "base": "#a9aaa0",
+      "plinth": "#7b7e74",
+      "frame": "#c0c1b7",
+      "src": "Mapillary 2022-12 strips 1 and 2",
+      "sure": "medium",
+      "note": "Historic plastered wing on the forecourt. A left-hand timber door and three low divided windows are visible. The last two windows continue that spacing into the cropped right end.",
+      "units": [
+        {"k": "door", "at": 2.2, "w": 1.6, "paint": "#51463d"},
+        {"k": "window", "at": 6.0, "w": 1.35},
+        {"k": "window", "at": 9.0, "w": 1.4},
+        {"k": "window", "at": 12.0, "w": 1.38},
+        {"k": "window", "at": 15.0, "w": 1.35},
+        {"k": "window", "at": 18.0, "w": 1.35}
+      ],
+      "signs": [],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_22",
+      "a": [-1415.7, -1185.1],
+      "b": [-1422.7, -1181.9],
+      "len": 7.7,
+      "kit": "kamienica",
+      "seed": 22,
+      "base": "#b2a89a",
+      "plinth": "#80786d",
+      "frame": "#8b8780",
+      "courses": 0.38,
+      "src": "Mapillary 2022-06 strip 1, 2022-12 strip 2, 2024-11 strip 3",
+      "sure": "medium",
+      "note": "Short return of the historic public building. Three narrow ground windows repeat in the stone courses. A sign and parked cars obscure the bottom of the wall. The entrance is on wall 23.",
+      "units": [
+        {"k": "window", "at": 1.35, "w": 1.0},
+        {"k": "window", "at": 3.05, "w": 1.05},
+        {"k": "window", "at": 4.8, "w": 1.03}
+      ],
+      "signs": [],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_23",
+      "a": [-1418.1, -1173.3],
+      "b": [-1437.8, -1163.0],
+      "len": 22.2,
+      "kit": "kamienica",
+      "seed": 23,
+      "base": "#b2a89a",
+      "plinth": "#80786d",
+      "frame": "#8b8780",
+      "courses": 0.38,
+      "src": "Mapillary 2022-12 strips 1 to 3",
+      "sure": "medium",
+      "note": "Main run of the historic public wing. Three views agree on a broad square entrance followed by smaller windows. A tree hides the end and the paler wing in the distance is a separate building.",
+      "units": [
+        {"k": "door", "at": 3.5, "w": 2.9, "glazed": true, "paint": "#4e4944"},
+        {"k": "window", "at": 7.55, "w": 1.27},
+        {"k": "window", "at": 10.15, "w": 1.28},
+        {"k": "window", "at": 13.2, "w": 1.28}
+      ],
+      "signs": [],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_24",
+      "a": [-1388.1, -1198.9],
+      "b": [-1415.7, -1185.1],
+      "len": 30.9,
+      "kit": "kamienica",
+      "seed": 24,
+      "base": "#ccb8a2",
+      "plinth": "#8d8075",
+      "frame": "#d5cdc0",
+      "courses": 0.35,
+      "src": "Mapillary 2024-11 strips 1 and 2, 2022-06 strip 3 and No. 75 address point",
+      "sure": "medium",
+      "note": "Historic rusticated frontage. The large arched passage sits below the iron balcony, between ranks of narrow barred windows. The recent strips give the rhythm from the end of the historic wall. The last two axes continue into the partly hidden end.",
+      "units": [
+        {"k": "window", "at": 2.15, "w": 1.0},
+        {"k": "window", "at": 4.25, "w": 1.02},
+        {"k": "window", "at": 6.3, "w": 1.1},
+        {"k": "window", "at": 8.3, "w": 1.05},
+        {"k": "window", "at": 10.0, "w": 0.95},
+        {"k": "gate", "at": 12.2, "w": 2.5, "arch": true, "number": "75", "paint": "#594b40"},
+        {"k": "window", "at": 15.85, "w": 1.12},
+        {"k": "window", "at": 18.0, "w": 1.14},
+        {"k": "window", "at": 20.15, "w": 1.14},
+        {"k": "window", "at": 22.35, "w": 1.14},
+        {"k": "window", "at": 24.55, "w": 1.1},
+        {"k": "window", "at": 26.75, "w": 1.1}
+      ],
+      "signs": [],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_25",
+      "a": [-1381.0, -1197.4],
+      "b": [-1388.1, -1198.9],
+      "len": 7.3,
+      "kit": "kamienica",
+      "seed": 25,
+      "base": "#ccb8a2",
+      "plinth": "#8d8075",
+      "frame": "#d5cdc0",
+      "courses": 0.35,
+      "src": "Mapillary 2024-09 strips 1 and 2",
+      "sure": "medium",
+      "note": "Short return of No. 75. One wide grilled opening is visible to the right of the masonry corner. The window beyond the corner belongs to the darker neighbouring building.",
+      "units": [
+        {"k": "window", "at": 5.25, "w": 2.75, "dark": true}
+      ],
+      "signs": [],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_26",
+      "a": [-1145.3, -1348.2],
+      "b": [-1123.9, -1362.7],
+      "len": 25.8,
+      "kit": "interwar",
+      "seed": 26,
+      "base": "#9c9790",
+      "plinth": "#706d67",
+      "frame": "#514e49",
+      "src": "Mapillary 2026-08 strips 1 to 3 and court outline",
+      "sure": "low",
+      "note": "The oblique views mostly show the planted slope and parked cars. A dark rectangular recess appears at the right edge. It is treated as a probable side door on the court wall, with plain inferred windows farther left.",
+      "units": [
+        {"k": "window", "at": 4.5, "w": 1.5},
+        {"k": "window", "at": 8.3, "w": 1.5},
+        {"k": "window", "at": 12.1, "w": 1.5},
+        {"k": "window", "at": 15.9, "w": 1.5},
+        {"k": "window", "at": 19.65, "w": 1.5},
+        {"k": "door", "at": 23.9, "w": 1.85, "paint": "#45433e"}
+      ],
+      "signs": [],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_28",
+      "a": [-733.5, -1398.3],
+      "b": [-734.1, -1407.0],
+      "len": 8.7,
+      "kit": "kamienica",
+      "seed": 28,
+      "base": "#b2907d",
+      "plinth": "#79716a",
+      "frame": "#9e998d",
+      "src": "Mapillary 2026-10 strips 1 and 2 and convenience and address map points",
+      "sure": "medium",
+      "note": "Historic house on the surface above the tunnel. The seam beside No. 83 separates the visible square grocer's display from the neighbouring arched cafe entry. The house door near the No. 85 map point is inferred beyond the crop.",
+      "units": [
+        {"k": "shop", "at": 2.9, "w": 2.7, "trade": "spozywczy", "glazed": true, "paint": "#79574d", "blade": "apple"},
+        {"k": "door", "at": 5.95, "w": 1.5, "number": "85", "paint": "#62524a"}
+      ],
+      "signs": [
+        {"over": [1.3, 4.65], "text": "SPOŻYWCZY", "style": "dark red painted, cream letters"}
+      ],
+      "awnings": []
+    },
+    {
+      "id": "solidarnosci_29",
+      "a": [-733.2, -1390.2],
+      "b": [-733.5, -1398.3],
+      "len": 8.1,
+      "kit": "kamienica",
+      "seed": 29,
+      "base": "#be987e",
+      "plinth": "#817469",
+      "frame": "#80786f",
+      "src": "Mapillary 2026-10 strips 1 and 2, plus the matching surface overlap in wall 28 strips 1 and 2",
+      "sure": "high",
+      "note": "Historic surface frontage at No. 83. The photographs together show the wide arched display, a small barred window and the stone-arched cafe entrance. The tunnel strip has no view of the house.",
+      "units": [
+        {"k": "shop", "at": 2.05, "w": 3.4, "trade": "kawa", "glazed": true, "paint": "#514942", "arch": true, "blade": "cup"},
+        {"k": "window", "at": 4.75, "w": 1.15, "dark": true},
+        {"k": "door", "at": 6.8, "w": 1.9, "arch": true, "glazed": true, "number": "83", "paint": "#514942"}
+      ],
+      "signs": [
+        {"over": [0.7, 4.15], "text": "KAWA", "style": "cream letters"}
+      ],
+      "awnings": []
+    }
+  ],
+  "skipped": [
+    {"id": "solidarnosci_03", "why": "All three 2022-12 strips show the W–Z tunnel. This is the tunnel-side wall of No. 85. The surface shop is represented on wall 28."},
+    {"id": "solidarnosci_04", "why": "All three 2022-12 strips show the W–Z tunnel. This is the tunnel-side wall of No. 83. The surface cafe is represented on wall 29."},
+    {"id": "solidarnosci_09", "why": "Mapped ruin. The 2024-11 strip shows a long boarded base beneath a protective canopy, with traces of upper openings. No active ground-floor frontage is visible."},
+    {"id": "solidarnosci_15", "why": "Two winter views show a nearly blank end stretch with a low stone foot. The 2024-11 view repeats the blue-signed pair and door seen farther along wall 14."},
+    {"id": "solidarnosci_27", "why": "All three strips show the blank tiled wall inside the W–Z tunnel. The mapped Senatorska address is above the road."}
+  ]
+}

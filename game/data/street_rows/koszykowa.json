@@ -1,0 +1,231 @@
+{
+  "street": "Koszykowa",
+  "walls": [
+    {"id": "koszykowa_04", "a": [-294.0, 1307.7], "b": [-276.2, 1320.4], "len": 21.9,
+     "kit": "blok", "seed": 4, "base": "#b7b9b6", "plinth": "#747572", "frame": "#343735",
+     "units": [
+       {"k": "window", "at": 1.2, "w": 1.65, "dark": true},
+       {"k": "window", "at": 3.85, "w": 1.8, "dark": true},
+       {"k": "door", "at": 5.9, "w": 1.35, "glazed": true, "paint": "#393d3a"},
+       {"k": "window", "at": 7.8, "w": 1.8, "dark": true},
+       {"k": "window", "at": 10.6, "w": 2.4, "dark": true},
+       {"k": "window", "at": 18.7, "w": 1.05, "dark": true}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2026-06, strips koszykowa_04_1/koszykowa_04_2; Mapillary 2023-01, strips koszykowa_04_3; walls.json", "sure": "medium", "note": "Slab-fronted apartment house. The left side has dark recessed glazing under a broad overhang. A glazed entry is inferred among the mullions. The right side is mostly pale wall with a small high opening; the foot is partly screened."},
+    {"id": "koszykowa_05", "a": [-277.4, 1322.0], "b": [-271.1, 1326.4], "len": 7.7,
+     "kit": "blok", "seed": 5, "base": "#b7b9b6", "plinth": "#747572", "frame": "#343735",
+     "units": [
+       {"k": "window", "at": 2.25, "w": 1.15, "dark": true},
+       {"k": "window", "at": 5.35, "w": 1.15, "dark": true}
+     ], "signs": [], "awnings": [],
+     "src": "walls.json", "sure": "low", "note": "Street-facing step in the same slab block as 04. Two restrained window bays continue the pale end of that wall. The split has no strip or pinned entry."},
+    {"id": "koszykowa_06", "a": [-271.1, 1326.4], "b": [-252.0, 1340.0], "len": 23.4,
+     "kit": "kamienica", "seed": 6, "base": "#c3b29c", "plinth": "#827a70", "frame": "#dad3c5",
+     "units": [
+       {"k": "window", "at": 1.55, "w": 1.18},
+       {"k": "window", "at": 4.45, "w": 1.24},
+       {"k": "gate", "at": 7.35, "w": 2.15, "arch": true},
+       {"k": "window", "at": 10.3, "w": 1.2},
+       {"k": "window", "at": 13.15, "w": 1.16},
+       {"k": "door", "at": 15.65, "w": 1.32, "number": "20", "paint": "#51483d"},
+       {"k": "window", "at": 18.65, "w": 1.24},
+       {"k": "window", "at": 21.6, "w": 1.23}
+     ], "signs": [], "awnings": [],
+     "src": "walls.json", "sure": "low", "note": "No strip. A tenement rhythm is inferred from the long residential footprint and inner court. The address point anchors the approximate stair entry; the passage position is a guess."},
+    {"id": "koszykowa_07", "a": [-249.8, 1341.7], "b": [-237.2, 1350.7], "len": 15.5,
+     "kit": "kamienica", "seed": 7, "base": "#c6bdb0", "plinth": "#8d8579", "frame": "#dcd6ca",
+     "units": [
+       {"k": "window", "at": 1.75, "w": 1.15},
+       {"k": "window", "at": 4.65, "w": 1.2},
+       {"k": "door", "at": 7.6, "w": 1.3, "paint": "#5f5547"},
+       {"k": "window", "at": 10.55, "w": 1.24},
+       {"k": "window", "at": 13.45, "w": 1.15}
+     ], "signs": [], "awnings": [],
+     "src": "walls.json", "sure": "low", "note": "No strip, address or use beyond a general building tag. A plain masonry street front with one inferred door follows the scale of adjoining houses."},
+    {"id": "koszykowa_09", "a": [-237.2, 1350.7], "b": [-222.6, 1361.0], "len": 17.9,
+     "kit": "biuro", "seed": 9, "base": "#b4b0a8", "plinth": "#6c6964", "frame": "#494a45",
+     "units": [
+       {"k": "window", "at": 2.55, "w": 2.9},
+       {"k": "window", "at": 6.4, "w": 2.8},
+       {"k": "door", "at": 10.1, "w": 2.7, "glazed": true, "number": "18", "paint": "#414542"},
+       {"k": "window", "at": 14.9, "w": 3.6}
+     ], "signs": [], "awnings": [],
+     "src": "walls.json", "sure": "low", "note": "No strip. Office glazing is a provisional fit for the office tag. One street entrance is placed at the projected address; the two shared side walls have no frontage."},
+    {"id": "koszykowa_11", "a": [-2049.0, 1137.1], "b": [-2037.8, 1138.0], "len": 11.2,
+     "kit": "biuro", "seed": 11, "base": "#d0cdca", "plinth": "#898780", "frame": "#50565b",
+     "units": [
+       {"k": "window", "at": 4.95, "w": 1.45, "dark": true}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2021-03, strips koszykowa_11_1; walls.json", "sure": "medium", "note": "University wing with a visible narrow vertical glass slot between white and buff panels. The foreground brick compound wall and shrubs hide the bottom and any entrance."},
+    {"id": "koszykowa_12", "a": [-2014.3, 1140.1], "b": [-1970.1, 1143.8], "len": 44.4,
+     "kit": "biuro", "seed": 12, "base": "#dad9d5", "plinth": "#787d7b", "frame": "#424e55",
+     "units": [
+       {"k": "door", "at": 8.7, "w": 2.6, "glazed": true, "paint": "#363e43"},
+       {"k": "window", "at": 12.65, "w": 1.1, "dark": true},
+       {"k": "window", "at": 15.75, "w": 0.98, "dark": true},
+       {"k": "window", "at": 17.5, "w": 0.95, "dark": true},
+       {"k": "window", "at": 19.25, "w": 0.96, "dark": true},
+       {"k": "window", "at": 21.2, "w": 0.95, "dark": true},
+       {"k": "window", "at": 23.1, "w": 0.96, "dark": true},
+       {"k": "window", "at": 25.0, "w": 0.96, "dark": true},
+       {"k": "window", "at": 27.0, "w": 1.02, "dark": true},
+       {"k": "window", "at": 31.8, "w": 2.4, "dark": true},
+       {"k": "window", "at": 35.1, "w": 1.4, "dark": true}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2021-03, strips koszykowa_12_1/koszykowa_12_2; Mapillary 2021-08, strips koszykowa_12_3; walls.json", "sure": "low", "note": "Modern university range behind the brick boundary. Visible vertical glazing guides the rhythm; ground-floor widths and the entrance in the larger left glazed bay are inferred. The small square holes in front belong to the boundary wall."},
+    {"id": "koszykowa_13", "a": [-1253.2, 1208.7], "b": [-1242.0, 1209.7], "len": 11.2,
+     "kit": "interwar", "seed": 13, "base": "#918279", "plinth": "#a7a39c", "frame": "#d9d8cf",
+     "units": [
+       {"k": "window", "at": 2.6, "w": 1.3, "grille": true},
+       {"k": "window", "at": 5.25, "w": 1.35, "grille": true},
+       {"k": "window", "at": 7.88, "w": 1.3, "grille": true},
+       {"k": "window", "at": 10.35, "w": 1.15, "grille": true}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2026-06, strips koszykowa_13_1/koszykowa_13_2; Mapillary 2021-03, strips koszykowa_13_3; walls.json", "sure": "high", "note": "Plain brick institutional frontage, with white barred casements over a grey basement band. The straight window view shows four full bays. The partial bay at the left tick and the portal in the older, offset view are omitted from this segment."},
+    {"id": "koszykowa_14", "a": [-1159.7, 1244.2], "b": [-1168.8, 1243.4], "len": 9.1,
+     "kit": "kamienica", "seed": 14, "base": "#ab9d86", "plinth": "#6f6759", "frame": "#e6e2d8",
+     "units": [
+       {"k": "window", "at": 1.55, "w": 1.45, "arch": true},
+       {"k": "window", "at": 4.65, "w": 1.45, "arch": true},
+       {"k": "window", "at": 7.73, "w": 1.45, "arch": true}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2026-06, strips koszykowa_14_1/koszykowa_14_2/koszykowa_14_3; koszyki_loop/hairpin.json", "sure": "medium", "note": "Historic university masonry, with a visible round-headed bay and heavy rustication behind the foreground railings. Tree cover breaks the sightline; the other axes follow the matching authored frontage."},
+    {"id": "koszykowa_15", "a": [-1145.9, 1245.5], "b": [-1155.0, 1244.6], "len": 9.1,
+     "kit": "kamienica", "seed": 15, "base": "#ab9d86", "plinth": "#6f6759", "frame": "#e6e2d8",
+     "units": [
+       {"k": "window", "at": 1.55, "w": 1.45, "arch": true},
+       {"k": "window", "at": 4.65, "w": 1.45, "arch": true},
+       {"k": "window", "at": 7.75, "w": 1.45, "arch": true}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2026-06, strips koszykowa_15_1/koszykowa_15_2; koszyki_loop/hairpin.json", "sure": "medium", "note": "Other end of the historic university front. The outer arched bays are visible through the trees and fence. The middle axis follows the adjoining measured rhythm where the trunk interrupts the view."},
+    {"id": "koszykowa_16", "a": [-1087.6, 1228.7], "b": [-1079.7, 1229.3], "len": 7.9,
+     "kit": "kamienica", "seed": 16, "base": "#a3927c", "plinth": "#817361", "frame": "#e3ddd0",
+     "units": [
+       {"k": "window", "at": 1.72, "w": 1.5},
+       {"k": "window", "at": 5.18, "w": 2.38, "arch": true}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2026-06, strips koszykowa_16_1/koszykowa_16_2/koszykowa_16_3; walls.json; koszyki_loop/hairpin.json", "sure": "low", "note": "The strip glass and canopy belong to the neighbouring modern hotel. The two raised windows come from the matching historic address 70 frontage in the street-level reference."},
+    {"id": "koszykowa_17", "a": [-1038.8, 1234.7], "b": [-1022.0, 1232.7], "len": 16.9,
+     "kit": "kamienica", "seed": 17, "base": "#d3c9bc", "plinth": "#a5a096", "frame": "#737971",
+     "units": [
+       {"k": "window", "at": 2.68, "w": 1.7},
+       {"k": "window", "at": 8.7, "w": 3.65, "dark": true},
+       {"k": "door", "at": 11.9, "w": 1.38, "glazed": true, "paint": "#535e55"},
+       {"k": "door", "at": 15.9, "w": 1.25, "paint": "#7e8177"}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2026-07, strips koszykowa_17_1; Mapillary 2026-04, strips koszykowa_17_2; Mapillary 2021-04, strips koszykowa_17_3; walls.json; koszyki_loop/hairpin.json", "sure": "low", "note": "The close strip shows pale coursing and recessed openings but is smeared. The wider strip shifts to a different frontage. Glazing and the two door positions follow the matching run in the street-level reference. No trade is established."},
+    {"id": "koszykowa_18", "a": [-1014.2, 1231.8], "b": [-987.6, 1228.3], "len": 26.8,
+     "kit": "interwar", "seed": 18, "base": "#c9c2ae", "plinth": "#8c887b", "frame": "#454947",
+     "units": [
+       {"k": "window", "at": 1.7, "w": 2.9},
+       {"k": "window", "at": 4.85, "w": 2.4},
+       {"k": "window", "at": 8.65, "w": 4.15},
+       {"k": "window", "at": 12.45, "w": 2.3},
+       {"k": "window", "at": 15.4, "w": 2.3},
+       {"k": "window", "at": 18.35, "w": 2.3},
+       {"k": "window", "at": 21.3, "w": 2.3},
+       {"k": "door", "at": 24.8, "w": 1.9, "glazed": true, "paint": "#444a49"}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2022-10, strips koszykowa_18_1/koszykowa_18_2; Mapillary 2021-08, strips koszykowa_18_3; walls.json; koszyki_loop/hairpin.json", "sure": "low", "note": "Two close strips are distorted and the long view is mostly screened by parked cars. The display-width office glazing and stair door come from the matching street-level reference. The interwar kit is an approximation for this pale office-like front."},
+    {"id": "koszykowa_19", "a": [-987.6, 1228.3], "b": [-976.9, 1226.9], "len": 10.8,
+     "kit": "kamienica", "seed": 19, "base": "#bcbab5", "plinth": "#83817c", "frame": "#dedcd6",
+     "units": [
+       {"k": "window", "at": 1.5, "w": 2.2},
+       {"k": "window", "at": 4.5, "w": 2.35},
+       {"k": "door", "at": 7.65, "w": 1.95, "number": "66A", "paint": "#625045"}
+     ], "signs": [], "awnings": [],
+     "src": "walls.json; koszyki_loop/koszykowa_east.json", "sure": "low", "note": "No strip. The first two windows and recessed door of the grey tenement are aligned to the adjoining street-level survey; the address is from the map."},
+    {"id": "koszykowa_20", "a": [-980.4, 1254.4], "b": [-988.7, 1253.6], "len": 8.3,
+     "kit": "kamienica", "seed": 20, "base": "#ad9d89", "plinth": "#847765", "frame": "#dbd8cb",
+     "units": [
+       {"k": "window", "at": 1.12, "w": 1.55},
+       {"k": "window", "at": 3.92, "w": 1.45},
+       {"k": "window", "at": 6.72, "w": 1.45}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2022-10, strips koszykowa_20_1/koszykowa_20_2/koszykowa_20_3; koszyki_loop/koszykowa_east.json", "sure": "medium", "note": "Three residential bays continue the end of the beige house. The upper parts of the low window row can be seen through the trees over parked cars; the surveyed frontage fixes the spacing."},
+    {"id": "koszykowa_21", "a": [-966.7, 1255.7], "b": [-980.4, 1254.4], "len": 13.8,
+     "kit": "kamienica", "seed": 21, "base": "#ad9d89", "plinth": "#847765", "frame": "#dbd8cb",
+     "units": [
+       {"k": "window", "at": 3.42, "w": 1.25},
+       {"k": "window", "at": 8.18, "w": 1.25},
+       {"k": "door", "at": 11.8, "w": 1.32, "number": "69", "paint": "#4c453b"}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2021-08, strips koszykowa_21_1/koszykowa_21_3; Mapillary 2022-10, strips koszykowa_21_2; walls.json", "sure": "medium", "note": "Two tall narrow windows in broad horizontal stone courses are clear in the closer strips. The right end is screened by the parking sign and street furniture. The stair door there is an inference from the address and the residential frontage."},
+    {"id": "koszykowa_22", "a": [-864.9, 1248.5], "b": [-853.6, 1249.6], "len": 11.4,
+     "kit": "blok", "seed": 22, "base": "#acaa9f", "plinth": "#777267", "frame": "#393c3c",
+     "units": [
+       {"k": "window", "at": 1.72, "w": 2.65, "dark": true},
+       {"k": "door", "at": 3.86, "w": 1.28, "glazed": true, "paint": "#4d5558"},
+       {"k": "window", "at": 5.82, "w": 1.85, "dark": true},
+       {"k": "window", "at": 8.88, "w": 2.3, "dark": true}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2021-08, strips koszykowa_22_1; koszyki_loop/koszykowa_east.json", "sure": "medium", "note": "A bank fascia and dark glazing are visible at the left under the slab balconies. The right end is mostly hidden by a tree and cars. The authored frontage supports the remaining glazed bays. The bank is represented by its frontage geometry."},
+    {"id": "koszykowa_24", "a": [-835.4, 1251.3], "b": [-824.1, 1252.3], "len": 11.3,
+     "kit": "blok", "seed": 24, "base": "#acaa9f", "plinth": "#777267", "frame": "#393c3c",
+     "units": [
+       {"k": "window", "at": 1.32, "w": 1.6},
+       {"k": "window", "at": 2.94, "w": 1.22},
+       {"k": "door", "at": 5.5, "w": 1.4, "glazed": true, "paint": "#514b43"},
+       {"k": "window", "at": 8.8, "w": 2.85, "dark": true}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2021-08, strips koszykowa_24_1/koszykowa_24_2; walls.json", "sure": "medium", "note": "Dark framed ground-floor glazing below balconies. Left bays appear in both views. The pole and parked cars interrupt the right sightline, so the doorway and last display width are approximate. Tenant signs are unreadable."},
+    {"id": "koszykowa_25", "a": [-783.9, 1273.1], "b": [-797.1, 1271.9], "len": 13.3,
+     "kit": "kamienica", "seed": 25, "base": "#6d6055", "plinth": "#585049", "frame": "#bcb3a0",
+     "units": [
+       {"k": "shop", "at": 1.82, "w": 2.85, "trade": "piekarnia", "arch": true, "paint": "#63584c", "blade": "pretzel"},
+       {"k": "door", "at": 5.98, "w": 2.65, "arch": true, "glazed": true, "paint": "#3b332c"},
+       {"k": "window", "at": 10.4, "w": 2.3, "arch": true, "dark": true}
+     ], "signs": [{"over": [0.35, 3.3], "text": "CHLEB", "style": "cream box, black letters"}], "awnings": [],
+     "src": "Mapillary 2021-08, strips koszykowa_25_1; walls.json; koszyki_loop/koszykowa_east.json", "sure": "medium", "note": "Two dark stone arches show through pavement furniture. The map puts the bakery in the left bay. The second glazed arch is treated as an entry; the last arch is beyond the image coverage and follows the authored stone frontage."},
+    {"id": "koszykowa_29", "a": [-280.4, 1340.5], "b": [-289.1, 1334.3], "len": 10.7,
+     "kit": "blok", "seed": 29, "base": "#c2b9a9", "plinth": "#8a8275", "frame": "#d8d4c8",
+     "units": [
+       {"k": "window", "at": 1.38, "w": 1.14},
+       {"k": "window", "at": 4.15, "w": 1.16},
+       {"k": "window", "at": 7.05, "w": 1.2},
+       {"k": "door", "at": 9.2, "w": 1.26, "paint": "#65615a"}
+     ], "signs": [], "awnings": [],
+     "src": "walls.json", "sure": "low", "note": "No strip. Street-facing short section of the same long apartment block as 32. A stair door is inferred near this end and the other bays are residential."},
+    {"id": "koszykowa_32", "a": [-244.5, 1366.5], "b": [-280.8, 1341.0], "len": 44.4,
+     "kit": "blok", "seed": 32, "base": "#c2b9a9", "plinth": "#8a8275", "frame": "#d8d4c8",
+     "units": [
+       {"k": "window", "at": 1.65, "w": 1.12},
+       {"k": "window", "at": 4.85, "w": 1.16},
+       {"k": "window", "at": 8.05, "w": 1.12},
+       {"k": "window", "at": 11.2, "w": 1.16},
+       {"k": "door", "at": 14.35, "w": 1.33, "paint": "#65615a"},
+       {"k": "window", "at": 17.55, "w": 1.16},
+       {"k": "window", "at": 20.75, "w": 1.13},
+       {"k": "window", "at": 23.95, "w": 1.22},
+       {"k": "window", "at": 27.1, "w": 1.15},
+       {"k": "window", "at": 30.3, "w": 1.16},
+       {"k": "door", "at": 33.45, "w": 1.31, "paint": "#65615a"},
+       {"k": "window", "at": 36.65, "w": 1.19},
+       {"k": "window", "at": 39.8, "w": 1.16},
+       {"k": "window", "at": 42.95, "w": 1.13}
+     ], "signs": [], "awnings": [],
+     "src": "walls.json", "sure": "low", "note": "No strip. The long unbroken apartment outline supports a post-war block rhythm as a fallback. Two inferred stair doors break up the low windows on this section."},
+    {"id": "koszykowa_33", "a": [-231.5, 1375.3], "b": [-240.9, 1368.6], "len": 11.5,
+     "kit": "kamienica", "seed": 33, "base": "#d1c2ae", "plinth": "#918579", "frame": "#e1d9c9",
+     "units": [
+       {"k": "window", "at": 1.45, "w": 1.22},
+       {"k": "door", "at": 4.35, "w": 1.42, "paint": "#5b5047"},
+       {"k": "window", "at": 7.15, "w": 1.22},
+       {"k": "window", "at": 10.02, "w": 1.14}
+     ], "signs": [], "awnings": [],
+     "src": "walls.json", "sure": "low", "note": "No strip. The short face of a deep residential footprint gets a provisional masonry row of windows and one house door."}
+  ],
+  "skipped": [
+    {"id": "koszykowa_01", "why": "Shared wall with the lower mapped wing. The ivy, windows and clinic signage in the strips are on the exposed frontage beyond this covered join."},
+    {"id": "koszykowa_02", "why": "Pale blank side wall overlooking the hotel yard in the matching street-level reference. The dark curtain glass in the strips belongs to the hotel across the yard."},
+    {"id": "koszykowa_03", "why": "Blind wall at the courtyard mouth in the matching street-level reference. The partial strip shows adjacent windows and an iron fence."},
+    {"id": "koszykowa_08", "why": "Party wall. The full edge is shared with the building behind frontage 07."},
+    {"id": "koszykowa_10", "why": "Party wall along the neighbouring office. Neither projected address places an entrance on this shared edge."},
+    {"id": "koszykowa_23", "why": "Set-back courtyard wall behind the two streetfront wings; the street-level reference identifies the rear wall."},
+    {"id": "koszykowa_26", "why": "Party wall against the neighbouring apartment footprint on the side of the white block."},
+    {"id": "koszykowa_27", "why": "Party wall behind the bakery house, whose footprint covers the full edge."},
+    {"id": "koszykowa_28", "why": "Party wall where the return of the slab-fronted building meets the footprint of address 20."},
+    {"id": "koszykowa_30", "why": "Party wall of address 20 against the building behind frontage 07. The address projection comes from the street side."},
+    {"id": "koszykowa_31", "why": "Same party line as 08, on the other building."}
+  ]
+}

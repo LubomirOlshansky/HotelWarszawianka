@@ -1,0 +1,340 @@
+{
+  "street": "Poznańska",
+  "walls": [
+    {
+      "id": "poznanska_01", "a": [-834.5, 927.0], "b": [-831.8, 935.3], "len": 8.7,
+      "kit": "kamienica", "seed": 201, "base": "#c9c8c1", "plinth": "#777e7e", "frame": "#d6d4cb",
+      "units": [
+        {"k": "window", "at": 2.9, "w": 2.2, "arch": true, "paint": "#4a463b"},
+        {"k": "shop", "at": 6.5, "w": 3.4, "trade": "piekarnia", "arch": true, "paint": "#58483a"}
+      ],
+      "signs": [{"over": [4.75, 8.25], "text": "BOCHENKI", "style": "blue neon"}],
+      "awnings": [],
+      "src": "Mapillary 2022-08, strips 01_1–3 and 02_1–3; map bakery point",
+      "sure": "medium",
+      "note": "Older corner tenement with pale courses and a grey base. The timber terrace and tree hide the left arch below its spring. The blue-lit bakery arch appears near the join with 02 and shifts across the strips. The bakery is drawn once, on this segment."
+    },
+    {
+      "id": "poznanska_02", "a": [-831.4, 935.4], "b": [-823.3, 962.2], "len": 28.0,
+      "kit": "kamienica", "seed": 201, "base": "#c9c8c1", "plinth": "#777e7e", "frame": "#d6d4cb",
+      "units": [
+        {"k": "door", "at": 14.7, "w": 2.8, "arch": true, "glazed": true, "paint": "#513d33", "number": "41"},
+        {"k": "window", "at": 19.7, "w": 2.5, "arch": true, "paint": "#4d4944"},
+        {"k": "window", "at": 24.1, "w": 2.0, "arch": true, "paint": "#56514b"}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2022-08, strips 02_1–3; map Hoża 41",
+      "sure": "medium",
+      "note": "Same tenement as 01. The first two strips show a long run of coursed wall and a tall arch near 14–16 m. Its use as an entrance is inferred. The smaller arch and right glazing shift or disappear behind traffic. The corner bakery seen again here belongs to 01."
+    },
+    {
+      "id": "poznanska_03", "a": [-823.3, 962.2], "b": [-815.1, 987.5], "len": 26.6,
+      "kit": "kamienica", "seed": 203, "base": "#c4b8b0", "plinth": "#837b76", "frame": "#d7cec3",
+      "units": [
+        {"k": "window", "at": 2.3, "w": 1.5, "paint": "#536468"},
+        {"k": "shop", "at": 7.8, "w": 3.7, "trade": "restauracja", "paint": "#51443b"},
+        {"k": "door", "at": 11.0, "w": 1.4, "glazed": true, "paint": "#51443b"},
+        {"k": "gate", "at": 17.3, "w": 3.2, "arch": false, "closed": "#3e3c3b"},
+        {"k": "window", "at": 23.1, "w": 1.7, "paint": "#5c5d57"}
+      ],
+      "signs": [{"over": [5.75, 11.75], "text": "DOKŁADKA", "style": "gold letters, lit"}],
+      "awnings": [],
+      "src": "Mapillary 2022-08, strips 03_1–3; map restaurant point",
+      "sure": "medium",
+      "note": "Coursed pink-grey tenement. The dining terrace and amber-lit frontage support the mapped restaurant. Cars obscure the sills and shift the apparent dark bay on the right. The flat gate, threshold and smaller openings are estimates."
+    },
+    {
+      "id": "poznanska_04", "a": [-815.1, 987.5], "b": [-806.7, 1013.4], "len": 27.2,
+      "kit": "kamienica", "seed": 204, "base": "#bdbcc0", "plinth": "#787983", "frame": "#d1cdd0",
+      "units": [
+        {"k": "window", "at": 1.6, "w": 1.3, "paint": "#55524e"},
+        {"k": "shop", "at": 4.8, "w": 3.4, "trade": "restauracja", "paint": "#414c40"},
+        {"k": "window", "at": 8.0, "w": 1.3, "paint": "#55524e"},
+        {"k": "window", "at": 11.0, "w": 1.4, "paint": "#55524e"},
+        {"k": "door", "at": 15.7, "w": 2.2, "glazed": true, "paint": "#3d4439"},
+        {"k": "window", "at": 20.4, "w": 1.4, "paint": "#55524e"},
+        {"k": "window", "at": 23.5, "w": 1.3, "paint": "#55524e"},
+        {"k": "window", "at": 26.1, "w": 1.2, "paint": "#55524e"}
+      ],
+      "signs": [{"over": [2.85, 6.75], "text": "KOLACJA", "style": "green box, cream letters"}],
+      "awnings": [],
+      "src": "Mapillary 2022-08, strip 04_1; map restaurant point",
+      "sure": "medium",
+      "note": "Likely tenement with a smooth lilac-grey base. The only view starts past 10 m and shows the upper part of a tall glazed bay. The car hides its threshold. The left restaurant is map evidence and the small windows are inferred."
+    },
+    {
+      "id": "poznanska_05", "a": [-806.7, 1013.4], "b": [-803.2, 1024.3], "len": 11.4,
+      "kit": "kamienica", "seed": 205, "base": "#b3b6b6", "plinth": "#737b7c", "frame": "#c8c9c5",
+      "units": [
+        {"k": "window", "at": 5.9, "w": 5.3, "dark": true, "paint": "#414442"}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2022-08, strips 05_1–2",
+      "sure": "medium",
+      "note": "First segment of the grey apartment front, treated as a tenement. One broad dark, flat-headed glazed bay is visible above the car. The sill, threshold and use are hidden."
+    },
+    {
+      "id": "poznanska_06", "a": [-803.2, 1024.3], "b": [-797.8, 1040.9], "len": 17.5,
+      "kit": "kamienica", "seed": 205, "base": "#b3b6b6", "plinth": "#737b7c", "frame": "#c8c9c5",
+      "units": [
+        {"k": "door", "at": 1.5, "w": 1.6, "glazed": true, "paint": "#b8bfba"},
+        {"k": "window", "at": 8.8, "w": 3.7, "paint": "#454b47"},
+        {"k": "window", "at": 15.1, "w": 3.2, "paint": "#454b47"}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2022-08, strips 06_1–3",
+      "sure": "medium",
+      "note": "The first strip shows a slim pale glazed frame to the left and a large picture panel on the grey wall. The third shows two dark rectangular glazed bays. Parked cars conceal the thresholds and the shop use is unclear."
+    },
+    {
+      "id": "poznanska_07", "a": [-797.8, 1040.9], "b": [-795.8, 1048.0], "len": 7.4,
+      "kit": "kamienica", "seed": 207, "base": "#dfded8", "plinth": "#999994", "frame": "#ebe8de",
+      "units": [
+        {"k": "window", "at": 3.8, "w": 5.4, "dark": true, "paint": "#484038"}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2022-08, strips 07_1–2 and 08_1",
+      "sure": "medium",
+      "note": "Short segment of the pale corner tenement. A broad dark opening is partly visible behind terrace seating and a freestanding parasol. Its division into leaves is hidden. The adjacent restaurant has one sign on 08."
+    },
+    {
+      "id": "poznanska_08", "a": [-795.3, 1047.7], "b": [-788.2, 1068.9], "len": 22.4,
+      "kit": "kamienica", "seed": 207, "base": "#dfded8", "plinth": "#999994", "frame": "#ebe8de",
+      "units": [
+        {"k": "shop", "at": 4.9, "w": 4.7, "trade": "restauracja", "paint": "#484038"},
+        {"k": "gate", "at": 14.1, "w": 5.0, "arch": false, "closed": "#373835"},
+        {"k": "window", "at": 20.3, "w": 1.65, "paint": "#d5d5cc"}
+      ],
+      "signs": [{"over": [2.35, 7.45], "text": "NA CIEPŁO", "style": "bronze painted"}],
+      "awnings": [],
+      "src": "Mapillary 2022-08, strips 08_1–3; map restaurant point",
+      "sure": "medium",
+      "note": "Pale tenement above a grey plinth. The warm shop opening sits left of a wide dark flat-headed entrance in strip 2. Strip 3 shows a pale sash to its right, close to the corner. Placement follows this order because the restaurant point projects towards the dark entrance."
+    },
+    {
+      "id": "poznanska_09", "a": [-751.7, 1174.5], "b": [-751.0, 1181.7], "len": 7.2,
+      "kit": "biuro", "seed": 209, "base": "#d9d7ce", "plinth": "#6e7772", "frame": "#4e6059",
+      "units": [
+        {"k": "window", "at": 2.0, "w": 2.8, "paint": "#3d5850"},
+        {"k": "door", "at": 5.4, "w": 2.1, "glazed": true, "paint": "#3d5850"}
+      ],
+      "signs": [{"over": [0.4, 6.8], "text": "POCZTA", "style": "dark red box, white letters"}],
+      "awnings": [],
+      "src": "Poznańska street-level survey; Mapillary 2022-08, strips 13_1–3 show the post office",
+      "sure": "medium",
+      "note": "Modern office frontage with a green-glazed post office and a red fascia. The existing street-level survey locates the service frontage here. Strips 09_1–3 show a different brown façade through parked cars, so the door position comes from the survey."
+    },
+    {
+      "id": "poznanska_11", "a": [-750.5, 1181.6], "b": [-749.7, 1188.8], "len": 7.2,
+      "kit": "biuro", "seed": 211, "base": "#cdd0c9", "plinth": "#737e77", "frame": "#53625d",
+      "units": [
+        {"k": "window", "at": 3.1, "w": 4.8, "paint": "#46605a"}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Poznańska street-level survey; Mapillary 2022-08, strips 11_1–3 for context",
+      "sure": "low",
+      "note": "Modern office, beginning of the low glazed frontage behind the columns. The strips show a crossing and a panelled end wall off-axis. The glazed bay comes from the existing street-level survey, with the entrance farther along on 13."
+    },
+    {
+      "id": "poznanska_13", "a": [-748.7, 1188.8], "b": [-747.7, 1199.4], "len": 10.6,
+      "kit": "biuro", "seed": 211, "base": "#cdd0c9", "plinth": "#737e77", "frame": "#53625d",
+      "units": [
+        {"k": "door", "at": 1.5, "w": 1.65, "glazed": true, "paint": "#46605a"},
+        {"k": "window", "at": 4.1, "w": 2.7, "paint": "#46605a"},
+        {"k": "shop", "at": 8.4, "w": 3.7, "trade": "restauracja", "blade": "cutlery", "paint": "#3e514b"}
+      ],
+      "signs": [{"over": [5.9, 10.35], "text": "OBIADY", "style": "cream letters, lit"}],
+      "awnings": [],
+      "src": "Poznańska street-level survey and map restaurant point; Mapillary 2022-08, strips 13_1–3 for context",
+      "sure": "low",
+      "note": "Modern office with a restaurant recessed behind the columns. The local survey supports glass and an entrance near the left. The map locates the restaurant towards the right. The photographed postal fascia belongs to 09."
+    },
+    {
+      "id": "poznanska_15", "a": [-825.6, 1051.0], "b": [-813.9, 1046.5], "len": 12.5,
+      "kit": "kamienica", "seed": 215, "base": "#c3b7a6", "plinth": "#8b8176", "frame": "#d9cfc0",
+      "units": [
+        {"k": "window", "at": 1.8, "w": 1.4},
+        {"k": "window", "at": 4.8, "w": 1.45},
+        {"k": "window", "at": 7.8, "w": 1.45},
+        {"k": "window", "at": 10.8, "w": 1.4}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Map footprint and restaurant point; no strip",
+      "sure": "low",
+      "note": "Probable tenement corner return. The openings and finish are inferred. The mapped restaurant also projects onto 23, where it is closer to the Poznańska frontage. The house entrance is on 23."
+    },
+    {
+      "id": "poznanska_16", "a": [-750.5, 1217.7], "b": [-758.1, 1217.3], "len": 7.6,
+      "kit": "biuro", "seed": 216, "base": "#dad5ca", "plinth": "#92938d", "frame": "#606a69",
+      "units": [
+        {"k": "window", "at": 1.5, "w": 1.8, "paint": "#5a6564"},
+        {"k": "door", "at": 3.3, "w": 1.3, "glazed": true, "paint": "#5a6564"},
+        {"k": "shop", "at": 5.8, "w": 3.1, "trade": "kawa", "band": ["#42677d", "KAWA"], "blade": "cup", "paint": "#4f5b5a"}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2022-08, strips 16_1–3 and matching 17_1–3; map café point",
+      "sure": "high",
+      "note": "Modern cream office on round grey columns. All three views show the blue-banded glazed café corner under the overhang. The second view gives the clearest left glazing, glazed door and warm glass on the right. The openings are projected in one plane here."
+    },
+    {
+      "id": "poznanska_19", "a": [-837.2, 974.0], "b": [-840.2, 964.5], "len": 10.0,
+      "kit": "interwar", "seed": 219, "base": "#c2c0b5", "plinth": "#82847c", "frame": "#d4d4c8",
+      "units": [
+        {"k": "window", "at": 2.1, "w": 1.4, "paint": "#626b65"},
+        {"k": "window", "at": 5.0, "w": 1.4, "paint": "#626b65"},
+        {"k": "window", "at": 7.9, "w": 1.5, "paint": "#626b65"}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2022-08, strips 19_1–2",
+      "sure": "medium",
+      "note": "The pale apartment frontage reads as restrained and horizontal. The interwar kit is a visual estimate. One lower sash is visible through leaves in strip 1. The other axes are inferred because the cars and trees obscure the base."
+    },
+    {
+      "id": "poznanska_20", "a": [-834.5, 982.3], "b": [-837.2, 974.0], "len": 8.7,
+      "kit": "interwar", "seed": 219, "base": "#c2c0b5", "plinth": "#82847c", "frame": "#d4d4c8",
+      "units": [
+        {"k": "window", "at": 1.5, "w": 1.3, "paint": "#626b65"},
+        {"k": "window", "at": 3.7, "w": 1.4, "paint": "#626b65"},
+        {"k": "door", "at": 5.9, "w": 1.45, "paint": "#424947", "number": "15"}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Map footprint and Poznańska 15 address; Mapillary 2022-08, strips 19_1–2 and 20_1 for context",
+      "sure": "low",
+      "note": "Same pale apartment building as 19. The strip for this wall is blurred behind foliage and parked cars. The entrance near 5.8 m follows the address point and the windows continue the adjacent rhythm."
+    },
+    {
+      "id": "poznanska_21", "a": [-831.5, 991.6], "b": [-834.5, 982.3], "len": 9.8,
+      "kit": "interwar", "seed": 219, "base": "#c2c0b5", "plinth": "#82847c", "frame": "#d4d4c8",
+      "units": [
+        {"k": "window", "at": 1.7, "w": 1.4, "paint": "#626b65"},
+        {"k": "shop", "at": 6.35, "w": 4.0, "trade": "restauracja", "paint": "#53514b"}
+      ],
+      "signs": [{"over": [4.15, 8.55], "text": "SOS OSOBNO", "style": "cream box, black letters"}],
+      "awnings": [],
+      "src": "Map restaurant point and adjacent strips 19_1–2; no strip for this wall",
+      "sure": "low",
+      "note": "The apartment frontage of 19 and 20 continues around this segment. A single restaurant bay follows the map point. Its width, window and dark shop paint are inferred."
+    },
+    {
+      "id": "poznanska_22", "a": [-822.7, 1019.2], "b": [-831.6, 991.7], "len": 28.9,
+      "kit": "kamienica", "seed": 222, "base": "#d3c5ae", "plinth": "#908477", "frame": "#e3d8c5",
+      "units": [
+        {"k": "door", "at": 1.8, "w": 1.35, "paint": "#615042"},
+        {"k": "window", "at": 4.7, "w": 1.4},
+        {"k": "shop", "at": 7.9, "w": 3.2, "trade": "piekarnia", "paint": "#674b36"},
+        {"k": "window", "at": 11.2, "w": 1.4},
+        {"k": "window", "at": 14.1, "w": 1.45},
+        {"k": "gate", "at": 17.6, "w": 2.75, "arch": true, "number": "13"},
+        {"k": "window", "at": 21.0, "w": 1.4},
+        {"k": "window", "at": 24.0, "w": 1.4},
+        {"k": "window", "at": 27.0, "w": 1.4}
+      ],
+      "signs": [{"over": [5.85, 9.95], "text": "PIECZYWO", "style": "bronze letters"}],
+      "awnings": [],
+      "src": "Map bakery point and Poznańska 13 address; no strip",
+      "sure": "low",
+      "note": "Low apartment frontage treated as a tenement. The bakery follows the map point and the address anchors the inferred yard gate. Window spacing, stair door and buff finish are estimates."
+    },
+    {
+      "id": "poznanska_23", "a": [-813.9, 1046.5], "b": [-822.7, 1019.2], "len": 28.7,
+      "kit": "kamienica", "seed": 215, "base": "#c3b7a6", "plinth": "#8b8176", "frame": "#d9cfc0",
+      "units": [
+        {"k": "window", "at": 2.5, "w": 1.5},
+        {"k": "shop", "at": 6.7, "w": 3.9, "trade": "restauracja", "paint": "#414c42"},
+        {"k": "window", "at": 10.9, "w": 1.4},
+        {"k": "gate", "at": 14.6, "w": 2.85, "arch": true, "number": "11"},
+        {"k": "window", "at": 18.0, "w": 1.5},
+        {"k": "window", "at": 21.0, "w": 1.4},
+        {"k": "window", "at": 24.0, "w": 1.4},
+        {"k": "door", "at": 27.0, "w": 1.35, "paint": "#554942"}
+      ],
+      "signs": [{"over": [4.6, 8.8], "text": "BISTRO", "style": "green painted"}],
+      "awnings": [],
+      "src": "Map restaurant point and Poznańska 11 address; no strip",
+      "sure": "low",
+      "note": "Long tenement frontage with an inferred rhythm of windows. The restaurant sits near the corner and uses the map point shared with 15. The address anchors an inferred yard gate and the far stair door and colour are estimates."
+    },
+    {
+      "id": "poznanska_24", "a": [-793.6, 1109.2], "b": [-796.9, 1098.7], "len": 11.0,
+      "kit": "kamienica", "seed": 224, "base": "#d6d7ce", "plinth": "#999d9c", "frame": "#e7e2d4",
+      "units": [
+        {"k": "door", "at": 2.15, "w": 1.5, "paint": "#363938"},
+        {"k": "window", "at": 4.6, "w": 1.3},
+        {"k": "window", "at": 7.1, "w": 1.3},
+        {"k": "shop", "at": 9.45, "w": 2.45, "trade": "kawa", "blade": "cup", "paint": "#485963"}
+      ],
+      "signs": [{"over": [7.95, 10.9], "text": "NAPAR", "style": "cream glass"}],
+      "awnings": [],
+      "src": "Poznańska street-level survey and map café point; no strip",
+      "sure": "low",
+      "note": "Corner segment of a light tenement. The existing survey puts the café entrance on the neighbouring chamfer. This row carries a café window close to the right end at the map point. The entrance and two residential windows at the left follow the survey."
+    },
+    {
+      "id": "poznanska_25", "a": [-790.8, 1118.1], "b": [-793.6, 1109.2], "len": 9.3,
+      "kit": "kamienica", "seed": 224, "base": "#d6d7ce", "plinth": "#999d9c", "frame": "#e7e2d4",
+      "units": [
+        {"k": "door", "at": 1.4, "w": 1.2, "paint": "#363938"},
+        {"k": "gate", "at": 4.6, "w": 3.1, "arch": true},
+        {"k": "gate", "at": 7.75, "w": 2.5, "arch": true, "closed": "#414443"}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Poznańska street-level survey and map footprint; no strip",
+      "sure": "low",
+      "note": "Light tenement with the small service door and paired arches of the existing street-level survey. The second arch has been shifted and narrowed slightly to fit the surveyed wall end."
+    },
+    {
+      "id": "poznanska_26", "a": [-785.4, 1134.8], "b": [-790.8, 1118.1], "len": 17.6,
+      "kit": "kamienica", "seed": 226, "base": "#d9d7ca", "plinth": "#9a9a92", "frame": "#eee7d7",
+      "units": [
+        {"k": "door", "at": 1.6, "w": 1.7, "glazed": true, "paint": "#3b3b37"},
+        {"k": "shop", "at": 5.0, "w": 2.45, "trade": "restauracja", "blade": "cutlery", "paint": "#554039"},
+        {"k": "window", "at": 7.9, "w": 1.3},
+        {"k": "window", "at": 10.7, "w": 2.6, "paint": "#4d4e46"},
+        {"k": "door", "at": 13.8, "w": 1.3, "paint": "#3a3933", "number": "5"},
+        {"k": "window", "at": 16.45, "w": 1.3}
+      ],
+      "signs": [{"over": [3.1, 6.9], "text": "GORĄCY RYŻ", "style": "white box, dark red letters"}],
+      "awnings": [],
+      "src": "Poznańska street-level survey and map restaurant point and Poznańska 5 address; no strip",
+      "sure": "low",
+      "note": "Tenement with two glazed display openings in the existing survey. The left display gets the mapped restaurant and the wider right bay is a window. The address goes on the smaller of the two surveyed doors."
+    },
+    {
+      "id": "poznanska_27", "a": [-776.2, 1163.8], "b": [-785.4, 1134.8], "len": 30.4,
+      "kit": "kamienica", "seed": 227, "base": "#e0d3bb", "plinth": "#a49b8d", "frame": "#eee6d5",
+      "units": [
+        {"k": "door", "at": 1.7, "w": 1.5, "paint": "#3b3b36"},
+        {"k": "window", "at": 5.1, "w": 1.35},
+        {"k": "window", "at": 8.45, "w": 1.35},
+        {"k": "window", "at": 11.85, "w": 1.35},
+        {"k": "window", "at": 15.2, "w": 1.35},
+        {"k": "gate", "at": 18.6, "w": 2.7, "arch": true, "number": "3"},
+        {"k": "window", "at": 22.0, "w": 1.35},
+        {"k": "window", "at": 25.35, "w": 1.35},
+        {"k": "window", "at": 28.75, "w": 1.35}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Poznańska street-level survey and map Poznańska 3 address; no strip",
+      "sure": "low",
+      "note": "Pale Art Nouveau tenement. The earlier street-level survey gives a small door to the left and an arch past the centre. The row follows those axes and places the address at the arch. The survey's tall sills are outside this form."
+    }
+  ],
+  "skipped": [
+    {"id": "poznanska_10", "why": "Overlaps 09 within 0.1 m and repeats the same strips. One street-facing row for the post office."},
+    {"id": "poznanska_12", "why": "Overlaps 11 within 0.2 m and repeats the same strips. Use the low frontage on 11."},
+    {"id": "poznanska_14", "why": "Overlaps 13 within 0.2 m and repeats its photos and map restaurant point. Use the low frontage on 13."},
+    {"id": "poznanska_17", "why": "Overlaps 16 within 0.3 m and repeats its photos and map café point. Use the low frontage on 16."},
+    {"id": "poznanska_18", "why": "Strips 18_1–3 show a ruined brick wall with boarded bays and a separate yard fence and gate. No usable frontage opening."}
+  ]
+}
