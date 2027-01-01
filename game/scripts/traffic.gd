@@ -54,6 +54,7 @@ const MotoModels := preload("res://scripts/moto_models.gd")
 const SirenWay := preload("res://scripts/siren_way.gd")
 const Lorries := preload("res://scripts/lorries.gd")
 const NearCars := preload("res://scripts/near_cars.gd")
+const LensFleet := preload("res://scripts/lens_fleet.gd")
 
 enum Kind { CAR, TAXI, VAN, BUS, POLICE, BIKE, NODE }
 ## Direction from the driver's seat. Hazards request both sides on the same local beat.
@@ -1268,6 +1269,8 @@ var _beam_mm: Array[MultiMesh] = []
 var _beam_mmi: Array[MultiMeshInstance3D] = []
 var _buf: Array[PackedFloat32Array] = []
 var _near_cars := NearCars.new()
+## The other kinds wear lens_fleet.gd's bodies (the street lens, every level with `lens_cars` over 0).
+var _fleet := false
 var _brake_visuals: Array[Driver] = []
 var _free_slots: Array[PackedInt32Array] = []
 var _scene_police_driver: Driver
@@ -1658,12 +1661,40 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 	bikes.way_clear = bike_way_clear
 	bikes.bike_cleared.connect(_on_bike_cleared)
 	add_child(bikes)
+	for k: int in LensFleet.MAKERS:
+		await LoadYield.tick("street fleet %d" % k)
+		LensFleet.mesh(k)
+		if k == Kind.BUS:
+			await LoadYield.tick("street fleet night bus")
+			LensFleet.mesh(k, true)
 	await LoadYield.tick("traffic bodies")
 	_build_lamps(data.get("signals", []))
 	if night_sign:
 		_apply_bus_sign()
 	_ready_done = true
 	refresh_body_detail(true)
+
+
+## What a kind wears now: the street lens's body, or the one of the view from above.
+func _body_mesh(kind: int) -> ArrayMesh:
+	var street: ArrayMesh = LensFleet.mesh(kind, night_sign) if _fleet else null
+	if street != null:
+		return street
+	if kind == Kind.BUS and night_sign:
+		return night_bus_mesh(_rich_bodies)
+	return _pilot_mesh(kind, _rich_bodies)
+
+
+## Swap once per change of view or level; the buffers and the draws stay the same.
+func _sync_fleet() -> void:
+	var on := street_view and _lens and not Tiers.blocks and not NearCars.off \
+			and int(Tiers.value(Tiers.level, "lens_cars", NearCars.LIMIT)) > 0
+	if on == _fleet or not _ready_done:
+		return
+	_fleet = on
+	for k: int in LensFleet.MAKERS:
+		if LensFleet.has(k):
+			_mm[k].mesh = _body_mesh(k)
 
 
 static func _pilot_mesh(kind: int, rich: bool) -> ArrayMesh:
@@ -1708,7 +1739,7 @@ func refresh_body_detail(stopped: bool) -> void:
 			night_bus_mesh(_rich_bodies)
 			_apply_bus_sign()
 		else:
-			_mm[k].mesh = _pilot_mesh(k, _rich_bodies)
+			_mm[k].mesh = _body_mesh(k)
 	for id: int in _fixed_body_builders.keys():
 		var body := instance_from_id(id) as MeshInstance3D
 		if body == null:
@@ -1733,6 +1764,7 @@ func _process(dt: float) -> void:
 			_cut_refresh.append(work)
 	_update_lamps()
 	_update_view()
+	_sync_fleet()
 	var mark := 0
 	if profile:
 		for key: String in costs:
@@ -8386,8 +8418,7 @@ static func body_alpha(kind: int, shape: int, lights := false, dress := DRESS_NO
 
 ## Apply the requested sign once the bus mesh exists, including requests made during setup.
 func _apply_bus_sign() -> void:
-	var day := Models.bus_mesh(_rich_bodies)
-	_mm[Kind.BUS].mesh = night_bus_mesh(_rich_bodies) if night_sign else day
+	_mm[Kind.BUS].mesh = _body_mesh(Kind.BUS)
 
 
 ## The four-by-five N, with contiguous pixels merged into two vertical bars.
