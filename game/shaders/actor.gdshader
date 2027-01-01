@@ -213,7 +213,8 @@ void vertex() {
 			siren = vec3(2.0, 0.5, 0.0);
 		}
 	} else if (part == 5) {
-		glow = vec3(1.0, 0.82, 0.55) * 0.75;
+		// Negative window UV.y dims the view into a rear saloon. Existing panes use full glow.
+		glow = vec3(1.0, 0.82, 0.55) * 0.75 * (UV.y < 0.0 ? -UV.y : 1.0);
 	} else if (part == 6) {
 		glow = c * 1.6;
 	} else if (part == 7 && UV.y > 9.5) {
