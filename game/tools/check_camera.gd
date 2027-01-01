@@ -1023,9 +1023,12 @@ func _rain_motion() -> void:
 
 
 func _camera_handoffs() -> void:
+	var screen := SubViewport.new()
+	screen.size = Vector2i(2400, 1080)
+	root.add_child(screen)
 	var game := LookGame.new()
 	game.process_mode = Node.PROCESS_MODE_DISABLED
-	root.add_child(game)
+	screen.add_child(game)
 	game.sv = SubViewport.new()
 	game.sv.size = Vector2i(1266, 585)
 	game.add_child(game.sv)
@@ -1133,9 +1136,42 @@ func _camera_handoffs() -> void:
 	_expect(game._camera_for_stats() == ["cabin", "player", false] and game.settings.camera_view == FollowCamera.VIEW_CABIN,
 			"the saved Inside choice returns after Fotka")
 	_flights(game, town)
+	_flight_budget(game)
 	_landing(game, world)
 	_bus_stop_yaw(game, town)
-	game.free()
+	screen.free()
+
+
+## The image budget and weather follow the projection on the very frame it changes.
+func _flight_budget(game: LookGame) -> void:
+	var saved := Main.Access.calm
+	Main.Access.calm = false
+	game.view = SubViewportContainer.new()
+	game.add_child(game.view)
+	game.quality = Tiers.LOW
+	game._set_view(FollowCamera.VIEW_RISING, false)
+	game._update_camera(0.016)
+	game._apply_style()
+	for target: int in [FollowCamera.VIEW_HIGH, FollowCamera.VIEW_RISING]:
+		game._set_view(target, false, true, "hud")
+		var handed_off := false
+		var before := game.cam.projection
+		var saw_handoff := false
+		for i in 120:
+			game._update_camera(1.0 / 60.0)
+			if not saw_handoff and game.cam.projection != before:
+				saw_handoff = true
+				handed_off = game.fcam.switching
+				var street := game.cam.projection == Camera3D.PROJECTION_PERSPECTIVE
+				var size := Vector2(game.get_viewport().get_visible_rect().size)
+				var shrink := Tiers.image_scale(size, Main.STYLES[game.style_index]["lines"], Tiers.LOW, street)
+				_expect(game.view.stretch_shrink == shrink, "Low uses the image budget of the newly drawn projection")
+				_expect(game.post_mat.get_shader_parameter("lens_weather") == street,
+						"Low updates lens weather on the first frame of the new projection")
+			if not game.fcam.switching:
+				break
+		_expect(handed_off, "the projection changed before the Low camera flight ended")
+	Main.Access.calm = saved
 
 
 ## A cinematic flight ends in the view from above. A street-level driver swings down from there on
@@ -1865,6 +1901,18 @@ func _clear_row() -> void:
 ## Backing up moves the high camera so that the road behind the car shows (F, 2026-12-31). A bounce off a wall does not,
 ## a stop halfway keeps the view, going forward ends it, and the lens never jumps on its way.
 func _reversing(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car: Car, world: Node) -> void:
+	var start := car.global_transform
+	car.braking = true
+	for i in 120:
+		car._physics_process(1.0 / 60.0)
+		eyes.release(cam, sun, true)
+		eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 1.0 / 60.0)
+	_expect(car.forward_speed < -EyeView.REVERSE_FROM and not car.brakes_on,
+			"physics backed up with the pedal held and the brake lamps off")
+	_expect(eyes._reverse > 0.9, "holding the brake to reverse engages the Behind reversing view")
+	car.braking = false
+	car.relocate(start)
+	eyes.release(cam, sun)
 	var seen := func() -> float:  # metres of road from the car's middle to the picture's lower edge
 		var foot := Vector2(cam.get_viewport().get_visible_rect().size) * Vector2(0.5, 1.0)
 		var from := cam.project_ray_origin(foot)
@@ -1874,7 +1922,7 @@ func _reversing(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car: Car,
 	var last := [Vector3.INF, Vector3.ZERO]
 	var drive := func(speed: float, braking: bool, time: float) -> void:
 		car.forward_speed = speed
-		car.brakes_on = braking
+		car.braking = braking
 		for i in roundi(time * 60.0):
 			eyes.release(cam, sun, true)  # as every frame of the game does
 			eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 1.0 / 60.0)
@@ -1934,7 +1982,7 @@ func _reversing(eyes: EyeView, cam: Camera3D, sun: DirectionalLight3D, car: Car,
 	world.remove_child(body)
 	body.free()
 	car.forward_speed = 0.0
-	car.brakes_on = false
+	car.braking = false
 	eyes.release(cam, sun)
 
 
@@ -1962,6 +2010,8 @@ func _thin_wires() -> void:
 	for file: String in ["res://shaders/building.gdshader", "res://shaders/old_adreno/building.gdshader", "res://shaders/blocks/building.gdshader"]:
 		var code := FileAccess.get_file_as_string(file)
 		_expect(code.count("VERTEX = thin_wire(VERTEX, UV,") == 1, "%s thins the wires near a street lens" % file)
+		var wire_guard := RegEx.create_from_string("void vertex\\(\\) \\{\\s*if \\(UV\\.y < -8000\\.0\\) \\{\\s*float away = distance[^;]+;\\s*VERTEX = thin_wire")
+		_expect(wire_guard.search(code) != null, "%s does wire distance and width work only for tagged vertices" % file)
 		_expect(code.count("clamp((away - THIN_NEAR.x)") == 1, "%s lets a wire fade out before the lens cuts it off in the air" % file)
 		_expect(code.count("max(1.0, THIN_PIXELS * pixel") == 1, "%s never draws a wire thinner than a pixel, a row of dashes" % file)
 

@@ -17389,12 +17389,14 @@ static func parked_faces(t: Transform3D) -> PackedVector3Array:
 	return out
 
 
-## `t` leaned to the ground under its four wheels, `half` m to each side and `reach` m to the front and back.
-func _on_slope(t: Transform3D, half: float, reach: float) -> Transform3D:
+## A parked car's drawing follows the ground under its four wheels, both at build and on a bay restore.
+static func parked_draw_pose(t: Transform3D, ground: Callable) -> Transform3D:
+	var half := 0.7
+	var reach := 1.35
 	var side := t.basis.x.normalized() * half
 	var fore := t.basis.z.normalized() * reach
 	var rise := func(d: Vector3) -> float:
-		return terrain_height(t.origin.x + d.x, t.origin.z + d.z) - terrain_height(t.origin.x - d.x, t.origin.z - d.z)
+		return float(ground.call(t.origin.x + d.x, t.origin.z + d.z)) - float(ground.call(t.origin.x - d.x, t.origin.z - d.z))
 	var x := (side * 2.0 + Vector3.UP * clampf(rise.call(side), -half, half)).normalized()
 	var z := (fore * 2.0 + Vector3.UP * clampf(rise.call(fore), -reach, reach)).normalized()
 	var up := z.cross(x).normalized()
@@ -17680,7 +17682,7 @@ func _build_street_furniture() -> void:
 	# (Tamka, 2026-12-31). The colliders and the soft things keep the level box.
 	var drawn: Array[Transform3D] = []
 	for t: Transform3D in spots:
-		drawn.append(_on_slope(t, 0.7, 1.35))
+		drawn.append(parked_draw_pose(t, terrain_height))
 	for mmi in _tree_multimesh(_shared["parked"], _shared["car_paint"], drawn, paints, [], null, PARKED_TILE):
 		mmi.add_to_group(SMALL_CASTERS, true)
 	# Parked cars are obstacles too: their colliders filed as ever (`Solid_parked`), so with the soft
@@ -19586,11 +19588,19 @@ func _build_props() -> void:
 		list.append_array([columns[i], columns[i + 1], columns[i + 2]])
 		tints.append(Color(POSTER[int(absf(float(columns[i]) * 7.0 + float(columns[i + 1]) * 3.0)) % POSTER.size()]))
 	_props(_shared["column"], metal, list, 0.0, tints)
-	var shelters := _open_prop_rows(data.get("shelters", []), plots)
+	var shelters := shelter_rows(data.get("shelters", []))
 	var glows: Array[Color] = []
 	glows.resize(shelters.size() / 3)
 	glows.fill(SHELTER_GLOW)
 	_props(_shared["shelter"], _shared["fixture"], shelters, 4.0, none, false, glows, [], &"shelter")
+
+
+## The shelter placements shared by the drawn city, its colliders and the bus stops.
+func shelter_rows(rows: Array) -> Array:
+	if rows.is_empty():
+		return rows
+	var plots: Array = _marks.prop_free if _marks != null else Landmarks.prop_exclusions(index_data.get("platforms", []))
+	return _open_prop_rows(rows, plots)
 
 
 ## Where the map's tree trunks and lamps stand, by cells of 8 m, for `_post_in_car`.

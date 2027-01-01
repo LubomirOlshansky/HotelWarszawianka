@@ -616,7 +616,7 @@ var _landmarks := {}
 ## The work a sector brings (`on_sector_ready`), in order: [sector, its root's id, Callable].
 var _steps: Array[Array] = []
 ## Every step is done at the next physics frame: a sector the game waited for came in.
-var _steps_now := false
+var _urgent_steps: Array[Array] = []
 ## What the steps of a sector that came in while driving may take of one frame (one always runs).
 ## In one go they were 2-10 ms in a frame in the cloud, and a jolt of 13-19 ms on the phones each
 ## time a sector came in (view-bench, 2026-12-31).
@@ -1186,9 +1186,9 @@ func on_sector_ready(root: Node3D, now := false) -> void:
 		for step in props:
 			step.call()
 		props.clear()
-	_steps_now = _steps_now or now
+	var queue := _urgent_steps if now else _steps
 	for step in props + _place_steps(key, root):
-		_steps.append([key, root.get_instance_id(), step])
+		queue.append([key, root.get_instance_id(), step])
 
 
 static func _root_key(root: Node3D) -> Vector2i:
@@ -1212,19 +1212,23 @@ func _root(key: Vector2i) -> Node3D:
 
 
 func _physics_process(_dt: float) -> void:
-	if _steps.is_empty():
+	if _steps.is_empty() and _urgent_steps.is_empty():
 		return
 	var t0 := Time.get_ticks_usec()
-	while not _steps.is_empty():
-		var step: Array = _steps.pop_front()
+	_drain_steps(_urgent_steps)
+	_drain_steps(_steps, Time.get_ticks_usec() + STEPS_USEC)
+	spent_usec += Time.get_ticks_usec() - t0
+
+
+## Only sectors the game waited for skip the ordinary physics-frame deadline.
+func _drain_steps(queue: Array[Array], deadline := 0) -> void:
+	while not queue.is_empty():
+		var step: Array = queue.pop_front()
 		# A sector that left meanwhile (or came in again: it has steps of its own) needs none.
 		if _root(step[0]) != null and int(_roots[step[0]]) == int(step[1]):
 			(step[2] as Callable).call()
-			if not _steps_now and Time.get_ticks_usec() - t0 >= STEPS_USEC:
+			if deadline > 0 and Time.get_ticks_usec() >= deadline:
 				break
-	if _steps.is_empty():
-		_steps_now = false
-	spent_usec += Time.get_ticks_usec() - t0
 
 
 ## A sector's sites on their walls, one a step (each takes up to ~20 rays), then what is drawn there.

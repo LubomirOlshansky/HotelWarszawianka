@@ -1326,12 +1326,18 @@ func _check_pedestrian_umbrellas() -> void:
 	people.set_stop(Pedestrians.SHELTERED, Vector3(5.0, 0.0, 0.0), 0.0, Color.RED, 0.5)
 	people._process(1.0 / 60.0)
 	var under := {4.0: -1.0, 5.0: -1.0}
+	var pose := {}
 	for k in people._mm.visible_instance_count:
 		var x := snappedf(people._mm.buffer[k * 16 + 3], 0.1)
 		if under.has(x):
 			under[x] = absf(twin.buffer[k * 16]) + absf(twin.buffer[k * 16 + 2])
+			pose[x] = fposmod(people._mm.buffer[k * 16 + 15], 16.0)
 	_expect(under[4.0] == 0.0 and under[5.0] > 0.5,
 			"rain at a bus stop: an umbrella under the shelter's roof, or none on the way to the bus")
+	var actor := FileAccess.get_file_as_string("res://shaders/actor.gdshader")
+	_expect(pose.get(4.0, 0.0) >= 8.0 and pose.get(5.0, 16.0) < 8.0
+			and actor.contains("umbrella_up && pose < 8.0"),
+			"rain at a bus stop: only the unsheltered passenger raises a hand for the umbrella")
 	people.clear_stop(0)
 	people.clear_stop(Pedestrians.SHELTERED)
 	people._process(1.0 / 60.0)

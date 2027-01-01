@@ -5876,9 +5876,6 @@ func _process(dt: float) -> void:
 	_update_camera(dt)
 	if traffic != null:
 		traffic.view_switch = fcam.travelling()
-	if not fcam.switching and _street_style != eyes.street():
-		_apply_style()
-		_stats.discard_load_frame()
 	hud.set_street_zoom(eyes.on, eyes.boar_visible(), eyes.inside(), eyes.street())
 	_stream_frame(dt)  # loop 3c: the sectors round the camera
 	if barrier_cull != null:
@@ -6976,6 +6973,11 @@ func _update_camera(dt: float) -> void:
 	if _camera_source != "player" and fcam.switching:
 		fcam.cancel()
 	if flown and not moments.playing() and not Access.calm and not flying: fcam.land(car.model)
+	# The projection can change before the camera flight has reached its destination.
+	if view != null and _street_style != eyes.street():
+		_apply_style()
+		if _stats != null:
+			_stats.discard_load_frame()
 	eyes.finish_frame(post_mat, weather)
 	if hud != null:
 		hud.allow_view(_camera_source == "player" and _started and title == null and not _view_lent and not car.in_water)

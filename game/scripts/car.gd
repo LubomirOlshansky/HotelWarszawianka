@@ -785,7 +785,7 @@ func _fit_reverse_strength() -> void:
 ## Separate on and off thresholds stop the draw from blinking as the car settles.
 func _sync_reversing() -> void:
 	var was := _reversing.visible
-	var on := not parked and _reversing.mesh != null and (forward_speed <= -0.1 if was else forward_speed < -0.3)
+	var on := not parked and not _sprung and _reversing.mesh != null and (forward_speed <= -0.1 if was else forward_speed < -0.3)
 	if on != was:
 		if on:
 			_fit_reverse_strength()

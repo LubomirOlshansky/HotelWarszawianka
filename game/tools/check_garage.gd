@@ -1073,6 +1073,11 @@ func _check_rear_lights(car: Car) -> void:
 	car.forward_speed = -0.2
 	car._sync_reversing()
 	_expect("reversing does not switch back on in the dead band", reverse.visible, false)
+	car.forward_speed = -2.0
+	car._sprung = true
+	car._sync_reversing()
+	_expect("a wall rebound leaves the reverse lights dark", reverse.visible, false)
+	car._sprung = false
 	car.vel = Vector3.FORWARD * 5.0
 	car.braking = true
 	car._physics_process(1.0 / 60.0)

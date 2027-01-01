@@ -1192,6 +1192,8 @@ func _show(p: Parked) -> void:
 	var xf := p.xf
 	if p.hidden:
 		xf = Transform3D(Basis.from_scale(Vector3(0.001, 0.001, 0.001)), p.bay.origin - Vector3(0, 20.0, 0))
+	elif p.state == BAY and ground_at.is_valid():
+		xf = MapBuilder.parked_draw_pose(p.bay, ground_at)
 	_set_parked_slot_transform(mm, p.slot, xf)
 
 
