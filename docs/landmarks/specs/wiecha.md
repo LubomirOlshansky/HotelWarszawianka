@@ -33,7 +33,7 @@ Widok 26 is a broad mechanical roof.
 | --- | --- | --- | --- | --- | --- |
 | Passage front | Pasaż Wiecha | 270 | refs/slab2/street/map_825999825002160.jpg, refs/slab3/street/map_564483238274903.jpg | yes | Separate shop doors and displays, loft gallery and cafés beneath the slab |
 | Chmielna square | Pasaż Wiecha crossing | 0 | refs/slab3/street/map_335733381224568.jpg | yes | Low freestanding retail block and glass around the corner |
-| Widok 26 south corner | Aleje Jerozolimskie and Widok | 0 | refs/slab4/street/map_1034407292275804.jpg | yes | Orange-brown clinker, black shop fascias and grey concrete |
+| Widok 26 south corner | Aleje Jerozolimskie and Widok | 0 | refs/slab4/street/map_1034407292275804.jpg | yes | Dark warm clinker courses, two corner display windows and a green coffee fascia below grey concrete |
 | Rear and northern returns | Service courts and Złota | 90 | none (parts are screened by the residential slabs and the theatre) | no | Pale upper band and the shorter return of the dark fascia |
 
 The passage fronts share the department stores' glazed door and display kit. Fitted
@@ -45,11 +45,16 @@ premises. The upper ribbon follows the mapped sides with a 1.5 m frame pitch.
 | 0, Złota 11 | STRYCH loft windows and grey porch, WEGE FUD and its AUREOLA TEA counter, recessed BLISKI ZACHÓD, SŁOICZEK, PIEROŻKARNIA, steel door 11, KEBAB 24H hatch | Grey stone, narrow strip window, loft gallery with iron rail and individual WEGE FUD letters |
 | 1, Chmielna | KISIEL SUSHI and adjoining glazing with doors, goods and sills | Existing strip window |
 | 2, link | Framed displays and doors | Existing strip window |
-| 3, Widok 26 | GWIEZDNY KUBEK round green sign, KURA Z PIECA red sign, PIZZA CHATKA counter and stacked round signs | Grey concrete top and two clinker interruptions in the upper windows |
+| 3, Widok 26 | GWIEZDNY KUBEK green boards and two wide windows on the corner, KURA Z PIECA red sign, PIZZA CHATKA counter and stacked round signs | Grey concrete top and two clinker interruptions in the upper windows |
 
-AUREOLA TEA shares the blue WEGE FUD frontage so Złota 11 has seven bays and retains
-the existing mapped shop order. BLISKI ZACHÓD has two cream parasols and a short
-festoon. Scena Relax is covered by its own site spec.
+AUREOLA TEA shares the glazed WEGE FUD frontage and has its own coloured board and
+blade. The seven leases have 0.70 m boards with warm lit lettering 0.45–0.5 m high.
+The boards and letters stand within 0.12 m of the fascia. Each lease has a
+double-sided square 0.8 m blade above 2.6 m, with a cup, jar, pieróg or kebab emblem
+facing along the passage. BLISKI ZACHÓD, SŁOICZEK and PIEROŻKARNIA have short awnings
+in their fascia colours with their front edges 2.5 m above the pavement.
+BLISKI ZACHÓD also has cream parasols and a short festoon. Scena Relax has its own
+site spec.
 
 ## 4. Roof
 
@@ -64,7 +69,7 @@ faces and pale coping.
 
 | Part | Colour | Material |
 | --- | --- | --- |
-| Shop glass and front | Dark frames, #a5522f clinker at Widok 26, and blue frames set in #a08c80 stone at WEGE FUD | M_PAVILION and M_STONE |
+| Shop glass and front | Dark frames, #8f4a2e clinker at Widok 26, and blue frames set in #a08c80 stone at WEGE FUD | M_PAVILION and M_STONE |
 | Upper band and parapet | #aaa79e at Widok 26 and Złota 11, #e9e8e3 on the two smaller pavilions | M_STONE |
 | Upper strip windows | #3b4753 | M_PAVILION + 0.5 |
 | Gravel and felt | #a3a19b, #5d6062, #595b60, #505359 | M_STONE |
@@ -74,8 +79,9 @@ faces and pale coping.
 ## 6. Ground
 
 The mapped pavilion outlines keep their collisions. Café seating sits at the sides
-of the passage. The two planted runs across from the cafés are part of the DTC
-site. Paving, movable café furniture and the white Y-masts use the first-scene mesh.
+of the passage. The two rows of planted boxes across from the cafés use the
+first-scene prop mesh with the café furniture and white Y-masts. The planting
+sits on the store side, clear of the six-metre driving lane.
 
 ## 7. Night and hours
 
@@ -89,16 +95,16 @@ Profile: retail_podium
 | --- | --- | --- | --- | --- |
 | screen | Shop displays and the kebab hatch above the serving counter | Warm amber with isolated cool panes | Evening trade, hatch through the night | Retail pavilion glass |
 | lobby | Shop glazing and upper ribbon | Warm below, subdued cool above | Dusk and night | M_PAVILION glass tones |
-| letters | Existing fascia and blade words | Shop colours and orange at the hatch | Evening and night | Existing sign atlas |
+| letters | Tenant fascia words and blade emblems | Warm cream on coloured boards | Evening and night | Shared M_LAMP mode |
 | edges | Bulb strings above the café fronts | Warm white | Evening | Existing festoon meshes |
 
 By day and in rain: west sun catches the pale roof edges while the dark roofs keep the rooftop plant legible. The wet passage picks up the shop displays and strings below the eaves.
 
 ## 8. Detail level and budget
 
-L3, with a budget of 7,500 triangles for the four pavilions. The refit measures 4,314
-triangles, up from 3,512 (flat-ground site check). The shopfronts, upper ribbon and roof
-profiles share the building surface.
+L3. Round 2 measures 6,570 triangles for the four pavilions, up from 4,314 after
+the passage refit. The flat-ground budget is 6,898 triangles (measured plus 5%,
+rounded down). The shopfronts, signs, upper ribbon and roof share the building surface.
 
 ## 9. Parts table
 
@@ -110,4 +116,7 @@ profiles share the building surface.
 | rooflight | `kit_shed_lantern` | 8 m ridge light with smaller lights in the group | Chmielna pavilion and link | M_GLASS_ROOF and M_STONE | Glass from above |
 | ducts | Footed L runs and box equipment | 0.65–1.18 m tall | Widok 26 | M_STONE | Mechanical yard |
 | roof-edge | `kit_roof_parapet_ring` | 0.35 m high | Roof perimeters | M_STONE | Inner edge and coping |
-| displays | Glazed quads, fascia and bulb strings | At shop-bay scale | Pavilion fronts | M_LAMP and existing sign atlas | Night activity |
+| displays | Glazed quads and bulb strings | At shop-bay scale | Pavilion fronts | M_PAVILION and M_LAMP | Night activity |
+| signs | Box fascias and perpendicular blades with emblems | 0.7 m fascias, 0.8 × 0.8 m blades | Seven Złota 11 leases | M_STONE and M_LAMP | Names and emblems from the driving view |
+| awnings | `kit_shop_awning` | 1.1 m projection, 2.5 m at the outer lip | Three Złota 11 leases | M_STONE | Coloured shelter over the displays |
+| clinker | `kit_slab_cladding` and course lines | 0.23–0.25 m course height | Widok 26 corner and returns | M_STONE | Dark fired brick around two large shop windows |

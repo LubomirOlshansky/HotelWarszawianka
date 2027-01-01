@@ -5255,7 +5255,7 @@ func _build_dtc(_site: Dictionary) -> void:
 		var store: Dictionary = shops.get(str(d["osm"]), {})
 		_dtc_banners(outline, top, g, store.get("banners", []))
 		_dtc_fronts(outline, shop, g, store.get("fronts", []), str(d["osm"]))
-		_dtc_rear(outline, shop, g, store)
+		_dtc_rear(outline, shop, g, store, d["osm"] == "Wars")
 		_dtc_props(outline, g, store.get("props", []))
 		_dtc_green(outline, g, store.get("roof_green", []))
 		_dtc_sign(outline, str(d["sign"]), g + DTC_BODY)
@@ -5270,7 +5270,6 @@ func _build_dtc(_site: Dictionary) -> void:
 		_dtc_link(masses[1]["outline"], float(masses[1]["g"]), masses[2]["outline"], float(masses[2]["g"]),
 				wars.get("east_link", {}))
 	_dtc_rear_sculptures()
-	_dtc_rear_gardens()
 	_mode = M_STONE
 	_dtc_relax()
 
@@ -5763,8 +5762,8 @@ func _dtc_fronts(outline: PackedVector2Array, shop: PackedVector2Array, g: float
 			var x := wall.dot(right)
 			span = Vector2(x - w * 0.5, x + w * 0.5)
 			edge = int(hit[2])
-			if bool(spec.get("two_storey", false)):
-				_dtc_front_mezzanine(spot, g, w, Color(str(spec.get("glass", "#bff2a8"))))
+		if bool(spec.get("two_storey", false)):
+			_dtc_front_mezzanine(outline, span, right, out, g, Color(str(spec.get("glass", "#bff2a8"))))
 		fronts.append({"span": span, "right": right, "out": out, "edge": edge, "spec": spec})
 
 	## Each accepted edge gets one collision path following the recessed door and pier returns.
@@ -5777,7 +5776,7 @@ func _dtc_fronts(outline: PackedVector2Array, shop: PackedVector2Array, g: float
 		var end := normal.dot(DTC_SOUTH)
 		var west_jog := w < 1.25 and (a.lerp(b, 0.5).dot(DTC_EAST) - street) < 3.0
 		var stone := (store == "Junior" and (west or absf(end) > 0.72 or west_jog)) \
-				or (store == "Sawa" and (west or absf(end) > 0.72))
+				or (store in ["Sawa", "Wars"] and (west or absf(end) > 0.72))
 		var pieces: Array[Dictionary] = []
 		for front: Dictionary in fronts:
 			var edge: int = front["edge"]
@@ -5793,7 +5792,7 @@ func _dtc_fronts(outline: PackedVector2Array, shop: PackedVector2Array, g: float
 			var u1 := minf(w - 0.19, projected.y)
 			if u1 - u0 > 0.65:
 				pieces.append({"a": u0, "b": u1, "span": projected, "spec": front["spec"],
-						"complete": edge == i})
+						"complete": edge == i or u1 - u0 > (projected.y - projected.x) * 0.5})
 		pieces.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p["a"] < q["a"])
 		for j in range(1, pieces.size()):
 			if float(pieces[j]["a"]) - float(pieces[j - 1]["b"]) < 0.32:
@@ -5810,7 +5809,7 @@ func _dtc_fronts(outline: PackedVector2Array, shop: PackedVector2Array, g: float
 			var spec: Dictionary = piece["spec"]
 			_dtc_shop_gap(last, u0, g, stone, path)
 			var at := lerpf(span.x, span.y, clampf(float(spec.get("door", 0.5)), 0.0, 1.0))
-			if bool(piece["complete"]):
+			if bool(piece["complete"]) and u1 - u0 >= 3.12:
 				at = clampf(at, u0 + 1.56, u1 - 1.56)
 			var door := at >= u0 + 1.55 and at <= u1 - 1.55
 			_dtc_shop_piece(u0, u1, at, door, g, spec, path, warm)
@@ -5845,11 +5844,27 @@ func _dtc_shop_gap(u0: float, u1: float, g: float, stone: bool, path: PackedVect
 
 ## Fit a single row of letters into an existing pane or sign band. Leave room for Polish marks.
 func _centre_front_word(word: String, span: Vector2, heights: Vector2, depth: float, ink: Color,
-		cap := 0.72, mode := M_LAMP) -> void:
+		cap := 0.72, mode := M_LAMP, heavy := false) -> void:
 	var width := maxf(1.0, PixelFont.width(word))
-	var h := minf(cap, minf((heights.y - heights.x) * 0.76, (span.y - span.x) * 6.3 / width))
+	var rows := _centre_ink_rows(word)
+	var h := minf(cap, minf((heights.y - heights.x - 0.04) * 7.0 / (rows.y - rows.x + 1.5),
+			(span.y - span.x) * 6.3 / width))
+	if h <= 0.0:
+		return
 	kit_face(depth)
-	kit_letters(word, (span.x + span.y) * 0.5, (heights.x + heights.y - h) * 0.5, h, ink, mode)
+	var baseline := 0.5 + (PixelFont.BODY + 3.0 - (rows.x + rows.y) * 0.5) / 7.0
+	kit_letters(word, (span.x + span.y) * 0.5, (heights.x + heights.y) * 0.5 - baseline * h, h, ink, mode, heavy)
+
+
+## Find the visible top and bottom of a line, including marks above and below the body rows.
+func _centre_ink_rows(word: String) -> Vector2i:
+	var first := PixelFont.BODY
+	var last := PixelFont.BODY + 6
+	for ch: String in word:
+		for pixel: Vector2i in PixelFont.pixels(ch):
+			first = mini(first, pixel.y)
+			last = maxi(last, pixel.y)
+	return Vector2i(first, last)
 
 
 ## A whole lease reads as glazing, dark joinery and a solid sign band. A piece on the far
@@ -5862,11 +5877,14 @@ func _dtc_shop_piece(u0: float, u1: float, at: float, door: bool, g: float, spec
 	var catalogue := str(spec.get("chain", ""))
 	var chain := ChainCatalogue.has(catalogue)
 	var lines: Array = [ChainCatalogue.sign(catalogue)] if chain else spec.get("lines", [])
-	var band := ChainCatalogue.fascia(catalogue) if chain else Color(str(spec.get("band", "#2b2f36")))
+	var band := ChainCatalogue.fascia(catalogue) if chain else Color("#2b2f36")
+	if spec.has("band"):
+		band = Color(str(spec["band"]))
 	band.a = 1.0
 	var ink := ChainCatalogue.tube(catalogue) if chain else Color(str(spec.get("ink", "#ffffff")))
 	var tint := Color(str(spec.get("glass", "#bca88c"))).lerp(Color("#8d7f6d"), 0.50)
-	if warm:
+	var lit_display := warm or spec.has("run")
+	if lit_display:
 		band = band.darkened(0.22)
 		ink = ink.lightened(0.38)
 		# The street front stands in its own slab's shade by day, so the display is lifted.
@@ -5878,11 +5896,13 @@ func _dtc_shop_piece(u0: float, u1: float, at: float, door: bool, g: float, spec
 	var threshold := maxf(door_grade.x, door_grade.y)
 	var top := minf(g + 4.52, maxf(maxf(grade.x, grade.y) + 4.0, threshold + 3.05))
 	var sign_top := g + DTC_BASE - 0.035
-	if warm:
+	if lit_display:
 		sign_top = g + DTC_BASE - 0.35
-		top = minf(sign_top - 0.5, maxf(sign_top - 1.4, threshold + 2.65))
+		top = minf(sign_top - 0.76, maxf(sign_top - 1.4, threshold + 2.65))
 	if passage:
 		top = minf(sign_top - 0.4, maxf(maxf(grade.x, grade.y) + 4.2, threshold + 2.75))
+	if finish == "posters":
+		top = minf(top, sign_top - 0.92)
 	var goods := bool(spec.get("goods", false))
 	var spans: Array = [Vector2(u0, at - door_half), Vector2(at + door_half, u1)] if door else [Vector2(u0, u1)]
 	var figure := 0
@@ -5891,7 +5911,7 @@ func _dtc_shop_piece(u0: float, u1: float, at: float, door: bool, g: float, spec
 		var count := maxi(1, ceili(width / (3.25 if passage else 2.5)))
 		var opaque := finish in ["frost", "recess", "posters", "heart", "wave"]
 		var pattern := -1 if opaque else roundi(u0) + figure
-		var sill := _dtc_display(span.x, span.y, top, tint, count, pattern, warm or passage)
+		var sill := _dtc_display(span.x, span.y, top, tint, count, pattern, lit_display or passage)
 		if passage:
 			_dtc_rear_glass(span, sill, top, count, finish, span.x > at)
 		if door and not opaque:
@@ -5905,29 +5925,31 @@ func _dtc_shop_piece(u0: float, u1: float, at: float, door: bool, g: float, spec
 			if goods:
 				figures = mini(figures, floori(width / 1.4))
 			for j in figures:
-				var x := lerpf(span.x + 0.28, span.y - 0.28, (j + 1.0) / (figures + 1.0))
 				if goods:
+					# Fit each shelf inside its own display bay, including at a clipped end.
+					var x := lerpf(span.x, span.y, (j + 0.5) / figures)
 					_dtc_display_goods(x, sill, band, ink)
 				else:
+					var x := lerpf(span.x + 0.28, span.y - 0.28, (j + 1.0) / (figures + 1.0))
 					_dtc_display_figure(x, sill, figure, band)
 				figure += 1
 		if not passage and width > 2.2 and (not door or span.x > at):
 			_kquad(span.y - 0.63, span.y - 0.18, sill + 0.55, sill + 1.36, 0.052, tint.lightened(0.42))
-			_kquad(span.y - 0.55, span.y - 0.26, sill + 1.14, sill + 1.23, 0.09, band.darkened(0.15))
+			_kquad(span.y - 0.55, span.y - 0.26, sill + 1.14, sill + 1.23, 0.076, band.darkened(0.15))
 
 	if door:
 		_dtc_shop_door(at, door_grade, top, tint, spec, path)
 	kit_face(0.0)
-	if warm:
+	if lit_display:
 		kit_wall(u0, u1, sign_top, g + DTC_BASE, DTC_SIGN_HEAD, 0.0)
-		kit_ledge(u0, u1, top, sign_top - top, band, 0.20)
+		kit_ledge(u0, u1, top, sign_top - top, band, 0.19)
 	else:
 		kit_proud_block(u0, u1, 0.20, top, sign_top, band, -1)
 	if passage:
 		if finish == "recess":
 			_dtc_rear_blades(u0, u1, threshold, str(lines[0]))
 		elif not lines.is_empty():
-			var on_glass := finish in ["letters", "posters", "wave"]
+			var on_glass := finish == "letters"
 			var cap := float(spec.get("sign_h", 0.68))
 			var mid := (u0 + u1) * 0.5
 			if finish == "wave":
@@ -5937,28 +5959,18 @@ func _dtc_shop_piece(u0: float, u1: float, at: float, door: bool, g: float, spec
 				var y := top - cap - 0.15 if on_glass else top + 0.05
 				var head := top - 0.02 if on_glass else sign_top
 				var depth := 0.10 if on_glass else 0.24
-				if finish == "posters":
-					depth = 0.17  # The discount-store lettering clears both red portal posts.
 				_centre_front_word(str(lines[0]), Vector2(u0, u1), Vector2(y, head), depth, ink, cap)
 	elif door and not lines.is_empty():
 		kit_face(0.20)
-		var line_h := minf(1.0 if warm else 0.56, (sign_top - top - 0.15) / lines.size())
+		var line_h := minf(1.0 if warm else 0.72, (sign_top - top - 0.09) / lines.size())
 		for i in lines.size():
 			var word := str(lines[i])
 			var h := minf(line_h, (u1 - u0 - 0.18) * 7.0 / maxf(1.0, PixelFont.width(word)))
 			var centre := (top + sign_top) * 0.5 + (float(lines.size() - 1) * 0.5 - i) * line_h
-			var baseline := 0.5
-			if warm:
-				# Centre the ink, including Polish marks outside the seven body rows.
-				var first_row := PixelFont.BODY
-				var last_row := PixelFont.BODY + 6
-				for ch: String in word:
-					for pixel: Vector2i in PixelFont.pixels(ch):
-						first_row = mini(first_row, pixel.y)
-						last_row = maxi(last_row, pixel.y)
-				baseline += (PixelFont.BODY + 3.0 - (first_row + last_row) * 0.5) / 7.0
-				var space := (sign_top - top - 0.04) / lines.size()
-				h = minf(h, space * 7.0 / (last_row - first_row + 1.5))
+			var rows := _centre_ink_rows(word)
+			var baseline := 0.5 + (PixelFont.BODY + 3.0 - (rows.x + rows.y) * 0.5) / 7.0
+			var space := (sign_top - top - 0.04) / lines.size()
+			h = minf(h, space * 7.0 / (rows.y - rows.x + 1.5))
 			kit_letters(word, (u0 + u1) * 0.5, centre - baseline * h, h, ink, M_LAMP, warm)
 	path.append(_w(u1, 0.0))
 
@@ -6004,7 +6016,7 @@ func _dtc_shop_door(at: float, grade: Vector2, top: float, tint: Color, spec: Di
 	_centre_pulls(at, sill, -0.24, DTC_ALU, true)
 	_mode = M_STONE
 	for side: float in [-1.0, 1.0]:
-		var u := at + 0.9 * side
+		var u := at + half * side
 		_wall(_w(u, -0.24), _w(u, 0.0), foot, top, _a * -side, trim)
 	path.append_array(PackedVector2Array([_w(u0, 0.0), _w(u0, -0.24), _w(u1, -0.24), _w(u1, 0.0)]))
 
@@ -6058,7 +6070,7 @@ func _dtc_east_span(s: Array, width: float, end_clearance: float) -> Vector2:
 
 ## The passage has its own shallow arcade in front of the mapped shop backing. The painted
 ## upper wall follows the slab, and the five stair faces interrupt the cantilever at its lip.
-func _dtc_rear(outline: PackedVector2Array, shop: PackedVector2Array, g: float, store: Dictionary) -> void:
+func _dtc_rear(outline: PackedVector2Array, shop: PackedVector2Array, g: float, store: Dictionary, wars: bool) -> void:
 	var first := INF
 	var last := -INF
 	var east := -INF
@@ -6069,8 +6081,16 @@ func _dtc_rear(outline: PackedVector2Array, shop: PackedVector2Array, g: float, 
 		if offset.dot(FirstScene.FRAME_T) > east - 1.1:
 			first = minf(first, offset.dot(FirstScene.FRAME_S))
 			last = maxf(last, offset.dot(FirstScene.FRAME_S))
+	var start := first + 0.4
+	if wars:
+		# The shop slab stops short of the cantilever at Widok. Move the start behind
+		# its end so the return meets the backing squarely, on the perpendicular ray.
+		var shop_end := INF
+		for p in shop:
+			shop_end = minf(shop_end, (p - FirstScene.FRAME_O).dot(FirstScene.FRAME_S))
+		start = maxf(start, shop_end + 0.6)
 	var origin := FirstScene.FRAME_O + FirstScene.FRAME_T * FirstScene.WIECHA_BACK_GLASS
-	var width := kit_front(origin + FirstScene.FRAME_S * (first + 0.4),
+	var width := kit_front(origin + FirstScene.FRAME_S * start,
 			origin + FirstScene.FRAME_S * minf(last - 0.4, FirstScene.PASAZ[1]))
 	var lip := east - FirstScene.WIECHA_BACK_GLASS
 	kit_night("retail")
@@ -6163,10 +6183,10 @@ func _dtc_rear_pane(u0: float, u1: float, y0: float, y1: float, depth: float, co
 	_mode = keep
 
 
-## Painted panels, one large mesh grid and a few near-wall details. The upper grid stays flat.
+## The mesh covering the stair enclosure reads between the heavier floor rails.
 func _dtc_rear_tower(span: Vector2, lip: float, g: float, index: int, path: PackedVector2Array) -> void:
-	var steel := Color("#23262a")
-	var mesh := Color("#42484c")
+	var steel := Color("#3a3e40")
+	var mesh := Color("#858d8d")
 	var silver := Color("#c9cccb")
 	var mid := (span.x + span.y) * 0.5
 	var front := lip + 0.065
@@ -6175,13 +6195,16 @@ func _dtc_rear_tower(span: Vector2, lip: float, g: float, index: int, path: Pack
 	var top := g + DTC_BODY + 0.55
 	_dtc_rear_returns(span, 0.0, front, g, steel)
 	_kquad(span.x, span.y, bottom, top, front, steel)
-	var spacing := (span.y - span.x) / roundf((span.y - span.x) / 2.2)
-	for k in range(1, roundi((span.y - span.x) / spacing)):
-		var u := span.x + spacing * k
-		_kquad(u - 0.037, u + 0.037, bottom, top, front + 0.032, mesh)
-	for k in 8:
-		var y := g + 2.15 * k + 0.62
-		_kquad(span.x, span.y, y, minf(top, y + 0.075), front + 0.036, mesh)
+	var columns := maxi(1, roundi((span.y - span.x) / 0.66))
+	for k in range(1, columns):
+		var u := lerpf(span.x, span.y, float(k) / columns)
+		_kquad(u - 0.017, u + 0.017, bottom, top, front + 0.03, mesh)
+	for k in range(1, floori((top - g) / 0.70) + 1):
+		var y := g + 0.70 * k
+		var rail := k % 5 == 0
+		var half := 0.058 if rail else 0.018
+		_kquad(span.x, span.y, y - half, y + half, front + 0.059,
+				mesh.lightened(0.29) if rail else mesh)
 
 	var door_grade := _centre_grade(mid - 0.9, mid + 0.9, front)
 	var sill := maxf(door_grade.x, door_grade.y)
@@ -6192,15 +6215,15 @@ func _dtc_rear_tower(span: Vector2, lip: float, g: float, index: int, path: Pack
 	_centre_pulls(mid, sill, front + 0.17, steel, true)
 	for k in 2 + index % 2:
 		var u := mid - 1.45 + k * 1.32
-		_kquad(u - 0.52, u + 0.52, g + 7.85, g + 9.08, front + 0.063, steel.darkened(0.25))
-		_dtc_rear_pane(u - 0.44, u + 0.44, g + 7.94, g + 9.0, front + 0.092, Color("#e6b977"), DTC_WARM_GLASS)
-		_kquad(u - 0.031, u + 0.031, g + 7.94, g + 9.0, front + 0.121, mesh)
+		_kquad(u - 0.52, u + 0.52, g + 7.85, g + 9.08, front + 0.09, steel.darkened(0.25))
+		_dtc_rear_pane(u - 0.44, u + 0.44, g + 7.94, g + 9.0, front + 0.12, Color("#e6b977"), DTC_WARM_GLASS)
+		_kquad(u - 0.031, u + 0.031, g + 7.94, g + 9.0, front + 0.15, mesh)
 	_kbox(mid + 2.65, mid + 3.7, front + 0.025, front + 0.26, g + 8.03, g + 8.77, silver.darkened(0.28))
 	for k in 4:
 		var y := g + 8.15 + k * 0.14
 		_kquad(mid + 2.76, mid + 3.57, y, y + 0.055, front + 0.289, mesh)
 
-	_dtc_tower_ivy(span, front, g, index)
+	_dtc_tower_ivy(span, front, maxf(grade.x, grade.y), top, index)
 	for offset: float in [-3.05, -1.88, 1.88, 3.05]:
 		var at := _w(mid + offset, front + 0.62)
 		var y: float = map.terrain_height(at.x, at.y)
@@ -6209,34 +6232,48 @@ func _dtc_rear_tower(span: Vector2, lip: float, g: float, index: int, path: Pack
 	path.append_array(PackedVector2Array([_w(span.x, front), _w(span.y, front), _w(span.y, 0.0)]))
 
 
-## Twelve folded patches per tower, climbing the sides and spreading near their top.
-## Only Wars south and Sawa north carry foliage to the roof.
-func _dtc_tower_ivy(span: Vector2, front: float, g: float, index: int) -> void:
-	var palette := [Color("#3f6b2f"), Color("#5b8a3a"), Color("#8b5941")]
-	var crown := 17.82 if index in [0, 4] else 14.2
+## Two curtains grow from opposite edges of the enclosure. Each row has two overlapping
+## leaves with a raised spine, at most 32 rows per curtain and 256 triangles per tower.
+func _dtc_tower_ivy(span: Vector2, front: float, ground: float, top: float, index: int) -> void:
+	var palette := [Color("#3d663b"), Color("#497644"), Color("#56804a"), Color("#8a4d3a")]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 683 + index
+	var mid := (span.x + span.y) * 0.5
 	var width := span.y - span.x
-	for k in 12:
-		var side := -1.0 if k < 6 else 1.0
-		var level := k % 6
-		var seed := index * 19 + k * 7
-		var u := (span.x + span.y) * 0.5 + side * (width * 0.32 + sin(seed) * 0.54 - level * 0.20)
-		var y := g + lerpf(2.45, crown - 1.42, level / 5.0) + cos(seed) * 0.29
-		var rx := 1.32 + 0.76 * (0.5 + 0.5 * sin(seed * 0.6)) + level * 0.10
-		var ry := 1.40 + 0.52 * (0.5 + 0.5 * cos(seed * 0.7))
-		var ring := PackedVector2Array()
-		for j in 10:
-			var t := TAU * j / 10.0
-			var r := 0.82 + 0.18 * sin(seed + j * 2.2)
-			ring.append(Vector2(clampf(u + cos(t) * rx * r, span.x + 0.09, span.y - 0.09),
-					minf(g + crown, y + sin(t) * ry * r)))
-		var colour: Color = palette[2 if k == (index + 2) % 6 else (k + index) % 2]
-		_dtc_rear_fan(ring, Vector2(u, y), front + 0.10 + (k % 4) * 0.034, 0.12, colour, true)
+	var normal := Vector3(_b.x, 0.0, _b.y)
+	_mode = M_STONE
+	for side: float in [-1.0, 1.0]:
+		var hanging := side == (1.0 if index % 2 == 0 else -1.0)
+		var height := minf(top - ground - 0.45, 13.1 + rng.randf() * 2.4)
+		var rows := mini(32, ceili(height / 0.46))
+		for row in rows:
+			var fraction := float(row) / (rows - 1)
+			var y := top - 0.24 - fraction * height if hanging else ground + 0.17 + fraction * height
+			var centre := mid + side * (width * 0.32 + 0.50 * sin(fraction * 8.0 + index) - 1.15 * fraction)
+			var spread := 0.39 + 0.16 * sin(fraction * 9.0 + index) - 0.14 * fraction
+			for leaf: float in [-1.0, 1.0]:
+				var u := centre + leaf * spread * 0.5 + rng.randf_range(-0.17, 0.17)
+				var cy := clampf(y + rng.randf_range(-0.17, 0.17), ground + 0.15, top - 0.18)
+				var rx := rng.randf_range(0.18, 0.34)
+				var ry := rng.randf_range(0.22, 0.35)
+				var depth := front + 0.095 + 0.085 * (row % 3) + (0.048 if leaf > 0.0 else 0.0)
+				depth += rng.randf_range(0.0, 0.015)
+				var lean := rng.randf_range(-0.17, 0.17)
+				var p := _w(u - lean, depth)
+				var q := _w(u + lean, depth + rng.randf_range(0.04, 0.09))
+				var left := _w(u - rx, depth)
+				var right := _w(u + rx, depth)
+				var a := Vector3(p.x, maxf(ground - 0.04, cy - ry), p.y)
+				var b := Vector3(q.x, minf(top, cy + ry), q.y)
+				var col: Color = palette[3 if rng.randf() < 0.065 else rng.randi_range(0, 2)]
+				_tri(a, b, Vector3(left.x, cy - 0.04, left.y), normal, col,
+						Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
+				_tri(b, a, Vector3(right.x, cy + 0.04, right.y), normal, col.darkened(0.09),
+						Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
 
 
-## Small painted shapes share the same fan as the folded ivy. Depth and colour do the work
-## that a texture would do, and every triangle stays in the landmark mesh.
-func _dtc_rear_fan(ring: PackedVector2Array, centre: Vector2, depth: float, fold: float, colour: Color,
-		shaded := false) -> void:
+## A flat or folded painted shape in the shared landmark mesh.
+func _dtc_rear_fan(ring: PackedVector2Array, centre: Vector2, depth: float, fold: float, colour: Color) -> void:
 	var mid := _w(centre.x, depth + fold)
 	var normal := Vector3(_b.x, 0.0, _b.y)
 	for j in ring.size():
@@ -6244,9 +6281,8 @@ func _dtc_rear_fan(ring: PackedVector2Array, centre: Vector2, depth: float, fold
 		var b := ring[(j + 1) % ring.size()]
 		var p := _w(a.x, depth)
 		var q := _w(b.x, depth)
-		var ink := colour.lightened(0.045 * (j % 3)) if shaded else colour
 		_tri(Vector3(mid.x, centre.y, mid.y), Vector3(p.x, a.y, p.y), Vector3(q.x, b.y, q.y),
-				normal, ink, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
+				normal, colour, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
 
 
 ## Printed glass film and small posters sit in front of the shop kit's opaque panes.
@@ -6364,30 +6400,25 @@ func _dtc_rear_sculptures() -> void:
 						Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0)
 
 
-## Both garden runs use the wall side of the passage. Keep planters and flowers out of the
-## six-metre lane, and break the row at the stair doors, café seats and both ends.
-func _dtc_rear_gardens() -> void:
-	var flowers := [Color("#d87f88"), Color("#e8b858"), Color("#e6d9ca")]
-	for s: float in [-160.0, -155.4, -146.0, -139.4, -130.4, -24.0, -21.0, -14.0, -9.5, -5.5, 5.0]:
-		var p := FirstScene.FRAME_O + FirstScene.FRAME_S * s + FirstScene.FRAME_T * 64.1
-		var y: float = map.terrain_height(p.x, p.y)
-		kit_front(p - FirstScene.FRAME_S, p + FirstScene.FRAME_S)
-		kit_hedge_planter(1.0, 0.0, y + 0.06, Vector2(1.8, 0.75), Color("#a19c92"), Color("#516e38"))
-		for k in 5:
-			var u := 0.44 + k * 0.28
-			var top := y + 0.98 + (k % 3) * 0.12
-			_kquad(u - 0.04, u + 0.035, y + 0.78, top, 0.09, Color("#70894d"))
-			_kquad(u - 0.09, u + 0.08, top - 0.015, top + 0.12, 0.10, flowers[(absi(roundi(s)) + k) % 3])
-
-
-## Wars keeps the existing coloured first-floor glazing above its two-storey shop.
-func _dtc_front_mezzanine(spot: Array, g: float, w: float, tint: Color) -> void:
-	var m: Vector2 = spot[0]
-	var along: Vector2 = spot[1]
-	var out: Vector2 = spot[2]
-	kit_front_out(m - along * w * 0.5, m + along * w * 0.5, out)
-	var y := g + DTC_BASE + DTC_FASCIA + 0.1
-	_kquad(0.0, w, y, y + 4.0, 0.08, tint.darkened(0.15), M_PAVILION)
+## The corner shop's upper glazing follows the same run on the outer cantilever.
+func _dtc_front_mezzanine(outline: PackedVector2Array, span: Vector2, right: Vector2, want: Vector2,
+		g: float, tint: Color) -> void:
+	for i in outline.size():
+		var a := outline[i]
+		var b := outline[(i + 1) % outline.size()]
+		var out := _out(outline, a, b)
+		if out.dot(want) < 0.94:
+			continue
+		var width := kit_front_out(a, b, out)
+		var projected := (span - Vector2.ONE * _o.dot(right)) / _a.dot(right)
+		var u0 := maxf(0.10, projected.x)
+		var u1 := minf(width - 0.10, projected.y)
+		if u1 - u0 > 0.6:
+			var y := g + DTC_BASE + DTC_FASCIA + 0.1
+			var columns := maxi(1, ceili((u1 - u0) / 2.8))
+			kit_face(0.08)
+			kit_curtain_grid(u0, u1, [y, y + 2.75, y + 4.0], columns, tint.darkened(0.15),
+					DTC_JOINERY, [], DTC_WARM_GLASS, 0.085, 0.075, true)
 
 
 ## F 2026-12-01, the aerial of Domy Towarowe Centrum: a continuous 2.5-3 m sedum run follows
@@ -8409,28 +8440,39 @@ const WIECHA_HATCH := Color("#ffb454")
 const WIECHA_WIDOK := 3  # Widok 26, on the corner by Aleje Jerozolimskie
 const WIECHA_FOOD := ["ATOMIK 24H", "KEBAB 24H", "PIZZA", "NOCNY", "KEBAB 24H"]
 const WIECHA_KEBAB_AT := 0   # the outline (in WIECHA_AT order) that carries the kebab hatch
-## The pasaż's real cafés and shops on the pavilions' fronts (F, 2026-11-22: "add the cafés and signs
-## that are there"), from OpenStreetMap's shops and F's and the opening night's photos, as parodies
-## (warsaw-tone): outline (WIECHA_AT order) -> [s (first_scene.gd's frame: metres north along
-## Marszałkowska), half width, word, tube colour, the lit display's colour, a string of bulbs]. A bay
-## inside a shop's span is always lit in its colour; the fascia carries its word instead of the
-## generic one. Złota 11's row, south to north: a loft restaurant, a vegan bar, a bubble-tea bar, a
-## Middle-Eastern grill, the home-cooking restaurant in jars (green neon), a pierogi bar and the
-## kebab hatch; Kiseki's sushi on the square at Chmielna.
-const WIECHA_SHOPS := {
-	0: [[-32.6, 2.4, "STRYCH", Color(1.0, 0.78, 0.4), Color("#f2c27a"), true],
-		[-27.6, 2.4, "WEGE FUD", Color(0.35, 1.0, 0.45), Color("#c8e8a0"), true],
-		[-22.6, 2.4, "AUREOLA TEA", Color(1.0, 0.45, 0.75), Color("#f2b8d0"), false],
-		[-13.2, 3.6, "BLISKI ZACHÓD", Color(1.0, 0.72, 0.2), Color("#f6d090"), true],
-		[-2.0, 4.4, "SŁOICZEK", Color(0.25, 1.0, 0.4), Color("#f6dcae"), true],
-		[9.2, 3.6, "PIEROŻKARNIA", Color(1.0, 0.35, 0.3), Color("#f2c27a"), true]],
-	1: [[-52.7, 7.0, "KISIEL SUSHI", Color(1.0, 0.25, 0.3), Color("#f0d8b0"), true]],
+## The Chmielna pavilion's café, in the FirstScene passage frame.
+const WIECHA_SHOPS := {1: [[-52.7, 7.0, "KISIEL SUSHI"]]}
+## Złota 11 tenant words, fascia colours, blade emblems and short awnings.
+const WIECHA_LEASES := {
+	"loft": ["STRYCH", Color("#645071"), "cup", false],
+	"blue": ["WEGE FUD", Color("#236786"), "jar", false],
+	"tea": ["AUREOLA TEA", Color("#823f68"), "cup", false],
+	"grill": ["BLISKI ZACHÓD", Color("#a0522c"), "kebab", true],
+	"jars": ["SŁOICZEK", Color("#416b49"), "jar", true],
+	"pierogi": ["PIEROŻKARNIA", Color("#9e304a"), "pierogi", true],
+	"kebab": ["KEBAB 24H", Color("#464c93"), "kebab", false],
+}
+const WIECHA_EMBLEMS := {
+	"cup": [Vector2(-0.84, 0.62), Vector2(0.42, 0.62), Vector2(0.42, 0.43), Vector2(0.9, 0.43),
+		Vector2(0.9, -0.20), Vector2(0.29, -0.35), Vector2(0.13, -0.65), Vector2(-0.58, -0.65)],
+	"jar": [Vector2(-0.6, 0.8), Vector2(0.6, 0.8), Vector2(0.6, 0.49), Vector2(0.76, 0.27),
+		Vector2(0.76, -0.60), Vector2(0.54, -0.80), Vector2(-0.54, -0.80), Vector2(-0.76, -0.60),
+		Vector2(-0.76, 0.27), Vector2(-0.6, 0.49)],
+	"pierogi": [Vector2(-1.0, 0.31), Vector2(-0.75, 0.53), Vector2(-0.43, 0.48), Vector2(-0.14, 0.61),
+		Vector2(0.16, 0.54), Vector2(0.48, 0.62), Vector2(0.79, 0.50), Vector2(1.0, 0.29),
+		Vector2(0.71, -0.35), Vector2(0.28, -0.62), Vector2(-0.28, -0.62), Vector2(-0.72, -0.34)],
+	"kebab": [Vector2(-0.68, 0.66), Vector2(-0.16, 0.72), Vector2(-0.16, 0.95), Vector2(0.16, 0.95),
+		Vector2(0.16, 0.72), Vector2(0.68, 0.66), Vector2(0.78, 0.28), Vector2(0.61, 0.03),
+		Vector2(0.67, -0.18), Vector2(0.4, -0.6), Vector2(0.15, -0.65), Vector2(0.15, -0.97),
+		Vector2(-0.15, -0.97), Vector2(-0.15, -0.65), Vector2(-0.4, -0.6), Vector2(-0.67, -0.18),
+		Vector2(-0.61, 0.03), Vector2(-0.78, 0.28)],
 }
 ## The kebab hatch's place on its outline, s in the same frame (Złota 11's kebab bar, OSM).
 const WIECHA_KEBAB_S := 21.4
 
 
-const WIECHA_CLINKER := Color("#a5522f")
+const WIECHA_CLINKER := Color("#8f4a2e")
+const WIECHA_COFFEE_CORNER := Vector2(-169.6, 75.5)  # s, t at Widok's passage entrance
 const WIECHA_STONE := Color("#aaa79e")
 # Złota 11 from south to north. The tea counter shares the blue shop's window, so
 # the existing OSM order fits seven fronts including the house door and hatch.
@@ -8462,10 +8504,14 @@ func _wiecha_ground(outline: PackedVector2Array, idx: int, g: float) -> void:
 		var b := outline[(i + 1) % outline.size()]
 		var out := _out(outline, a, b)
 		var width := kit_front_out(a, b, out)
+		if idx == WIECHA_WIDOK and _wiecha_coffee_edge(width):
+			_wiecha_coffee_corner(width, g)
+			continue
 		if not _wiecha_front_edge(out, width):
-			_mode = M_STONE if idx == WIECHA_WIDOK else M_PAVILION
-			_wall(a, b, g - 0.4, g + WIECHA_LOW, out, WIECHA_CLINKER if idx == WIECHA_WIDOK else WIECHA_SHOP)
-			_mode = M_STONE
+			if idx == WIECHA_WIDOK:
+				_wiecha_pier(0.0, width, g, WIECHA_CLINKER)
+			else:
+				_kquad(0.0, width, g - 0.4, g + WIECHA_LOW, 0.0, WIECHA_SHOP, M_PAVILION)
 			continue
 		kit_night("retail")
 		if idx == WIECHA_KEBAB_AT:
@@ -8484,8 +8530,6 @@ func _wiecha_span(s0: float, s1: float, width: float) -> Vector2:
 
 
 func _wiecha_zlota_front(width: float, g: float) -> void:
-	var leases: Array = WIECHA_SHOPS[0]
-	var words: Array = [leases[0][2], leases[1][2], leases[3][2], leases[4][2], leases[5][2], "11", "KEBAB 24H"]
 	var stone := Color("#796c64")
 	var u := 0.0
 	var previous := stone
@@ -8497,13 +8541,44 @@ func _wiecha_zlota_front(width: float, g: float) -> void:
 		var seam := (u + span.x) * 0.5
 		_wiecha_pier(u, seam, g, previous)
 		_wiecha_pier(seam, span.x, g, row[3])
-		_wiecha_unit(span, g, row[2], words[i], row[3], row[4])
+		var kind: String = row[2]
+		var lease: Array = WIECHA_LEASES.get(kind, [])
+		var word := "11" if lease.is_empty() else str(lease[0])
+		_wiecha_unit(span, g, kind, word, row[3], row[4])
 		previous = row[3]
-		if i == 1:
-			_dtc_words([leases[2][2]], _w(lerpf(span.x, span.y, 0.24), 0.08), _b, g + 1.85, g + 2.32,
-					(span.y - span.x) * 0.41, 0.29, Color("#f0d5e1"))
+		if kind == "blue":
+			var split := lerpf(span.x, span.y, 0.55)
+			_wiecha_lease_signs(Vector2(span.x, split - 0.12), g, "tea")
+			span.x = split + 0.12
+		if not lease.is_empty():
+			_wiecha_lease_signs(span, g, kind)
 		u = span.y
 	_wiecha_pier(u, width, g, previous)
+
+
+## The two faces at Widok's southwest corner meet at the passage entrance.
+func _wiecha_coffee_edge(width: float) -> bool:
+	var corner := FirstScene.FRAME_O + FirstScene.FRAME_S * WIECHA_COFFEE_CORNER.x \
+			+ FirstScene.FRAME_T * WIECHA_COFFEE_CORNER.y
+	return width > 3.0 and minf(_o.distance_to(corner), _w(width, 0.0).distance_to(corner)) < 0.6
+
+
+func _wiecha_coffee_corner(width: float, g: float) -> void:
+	var from_start := _b.dot(DTC_SOUTH) > 0.8
+	var corner_span := minf(width, 5.7)
+	var start := 0.0 if from_start else width - corner_span
+	var end := start + corner_span
+	var grade := _centre_grade(start, end, 0.0)
+	var foot := minf(grade.x, grade.y) - 0.35
+	_wiecha_pier(0.0, start, g, WIECHA_CLINKER)
+	_wiecha_pier(end, width, g, WIECHA_CLINKER)
+	_kquad(start, end, foot, g + WIECHA_LOW, 0.0, WIECHA_CLINKER.darkened(0.22))
+	kit_slab_cladding(start, end, foot, g + WIECHA_LOW, 0.23, 0.54,
+			[WIECHA_CLINKER, WIECHA_CLINKER.lightened(0.035), WIECHA_CLINKER.darkened(0.075)])
+	kit_face(0.05)
+	kit_display_window((start + end) * 0.5, maxf(grade.x, grade.y) + 0.47, 2.36,
+			corner_span * 0.5 - 0.38, WIECHA_FRAME, Color("#c2996e"), true, true)
+	_wiecha_board(Vector2(start + 0.16, end - 0.16), g, "GWIEZDNY KUBEK", Color("#285b46"))
 
 
 func _wiecha_widok_front(width: float, g: float) -> void:
@@ -8551,6 +8626,11 @@ func _wiecha_small_front(width: float, idx: int, g: float) -> void:
 func _wiecha_pier(u0: float, u1: float, g: float, colour: Color) -> void:
 	var grade := _centre_grade(u0, u1, 0.0)
 	_kquad(u0, u1, minf(grade.x, grade.y) - 0.35, g + WIECHA_LOW, 0.0, colour)
+	if colour == WIECHA_CLINKER:
+		# The joint quads lie between the brick face and the legacy display glass at 0.05 m.
+		kit_face(-0.008)
+		kit_bands(u0, u1, g, g + WIECHA_LOW, 0.25, WIECHA_CLINKER.darkened(0.08), true)
+		kit_face(0.0)
 
 
 ## A shop uses the same door, sill and display kit as the department stores across the passage.
@@ -8575,7 +8655,6 @@ func _wiecha_unit(span: Vector2, g: float, kind: String, word: String, stone: Co
 		interior = Color("#dbc49e")
 	elif kind == "loft":
 		interior = Color("#a5aeb2")
-	var sign_y := top + 0.025
 	if kind == "house":
 		var sill := _street_pavement(mid)
 		_kquad(span.x, span.y, foot, g + WIECHA_LOW, 0.0, stone)
@@ -8608,19 +8687,16 @@ func _wiecha_unit(span: Vector2, g: float, kind: String, word: String, stone: Co
 			_dtc_shop_door(at, door_grade, top, interior, {"portal": "#" + frame.to_html(false)}, PackedVector2Array())
 		_kquad(span.x, span.y, top, g + WIECHA_LOW, 0.035, frame)
 	_o = wall_origin
-	if not word.is_empty():
-		var sign_face := WIECHA_OVER + 0.04
-		var ink := Color("#f4f1e7")
-		if kind in ["chicken", "pizza", "blue"]:
-			_kquad(span.x, span.y, g + WIECHA_LOW + 0.025, g + WIECHA_LOW + WIECHA_FASCIA - 0.025, sign_face, frame)
-		if kind == "grill":
-			var a := _w(span.x + 0.3, 1.05)
-			var b := _w(span.y - 0.3, 1.05)
-			_pow_festoon(Vector3(a.x, g + 3.68, a.y), Vector3(b.x, g + 3.68, b.y), 0.32, 10)
-			sign_face = 0.06 - recess
-		var low := sign_y if kind == "grill" else g + WIECHA_LOW
-		var high := g + WIECHA_LOW + (0.0 if kind == "grill" else WIECHA_FASCIA)
-		_centre_front_word(word, span, Vector2(low, high), sign_face + 0.026, ink, 0.40)
+	if kind == "grill":
+		var a := _w(span.x + 0.3, 1.05)
+		var b := _w(span.y - 0.3, 1.05)
+		_pow_festoon(Vector3(a.x, g + 3.68, a.y), Vector3(b.x, g + 3.68, b.y), 0.32, 10)
+	if not word.is_empty() and not WIECHA_LEASES.has(kind):
+		if kind in ["coffee", "chicken", "pizza"]:
+			_wiecha_board(span, g, word, frame)
+		else:
+			_centre_front_word(word, span, Vector2(g + WIECHA_LOW, g + WIECHA_LOW + WIECHA_FASCIA),
+					WIECHA_OVER + 0.055, Color("#f4f1e7"), 0.40)
 	if kind == "loft":
 		_wiecha_loft(span, g)
 	if kind == "blue":
@@ -8665,8 +8741,6 @@ func _wiecha_hatch(span: Vector2, mid: float, top: float, g: float, kind: String
 			WIECHA_FRAME, [], DTC_WARM_GLASS, 0.10, 0.1, true)
 	_kbox(at - width * 0.5 - 0.07, at + width * 0.5 + 0.07, -0.16, 0.35, sill - 0.12, sill, Color("#9d9385"))
 	kit_face(0.0)
-	if kind == "kebab":
-		_blade(_w(at + width * 0.78, 0.0), _b, _a, g + 2.6, "KEBAB 24H", Color("#f19c62"))
 
 
 ## A tall iron rail only at the loft. The other upper windows keep their low continuous line.
@@ -8707,6 +8781,8 @@ func _wiecha_life(outline: PackedVector2Array, idx: int, g: float) -> void:
 				continue
 			var mid := bay * (k + 0.5)
 			var half := bay * 0.5 - 0.14
+			if idx == WIECHA_WIDOK and _wiecha_coffee_edge(width) and mid - half < 5.7:
+				continue
 			var ink: Color = WIECHA_DISPLAYS[(idx + i + k) % WIECHA_DISPLAYS.size()]
 			_kquad(mid - half, mid + half, g + 0.55, g + 2.60, 0.05, ink.darkened(0.40), M_LAMP)
 			_kquad(mid - half, mid + half, g + 1.25, g + 1.40, 0.08, WIECHA_FRAME)
@@ -8718,13 +8794,46 @@ func _wiecha_life(outline: PackedVector2Array, idx: int, g: float) -> void:
 	_mode = M_STONE
 
 
-## A blade sign at right angles to the wall at the bay's edge: one neon word, readable from one side.
-func _blade(at: Vector2, o: Vector2, d: Vector2, y: float, word: String, col: Color) -> void:
-	var k := minf(0.7 / (Neon.ROW_H * Neon.PIXEL), 2.0 / Neon.length_of(word))
-	var mid := at + o * (WIECHA_OVER + 0.2 + Neon.length_of(word) * k * 0.5)   # stands out from the fascia
-	# One face only: the neon quad shows through from behind, so a second, opposite face drew the
-	# word mirrored over the first (Mac night shot, 2026-11-19). Readable from the -d side (flipped 2026-11-19: the Mac shot from the pasaż still read it backwards).
-	signs.append([word, Vector3(mid.x, y, mid.y), Vector3(-d.x, 0.0, -d.y), k, col])
+## A lit fascia on the overhang, with a 0.70 m face and its letters 0.11 m out.
+func _wiecha_board(span: Vector2, g: float, word: String, colour: Color) -> void:
+	var y := g + WIECHA_LOW - 0.27
+	_kbox(span.x, span.y, WIECHA_OVER - 0.015, WIECHA_OVER + 0.07, y, y + 0.70, colour)
+	_centre_front_word(word, span, Vector2(y, y + 0.70), WIECHA_OVER + 0.07,
+			Color("#ffe8c8"), 0.49, M_LAMP, true)
+
+
+## A double-sided emblem faces walkers in both directions. The awning's outer lip
+## is 2.5 m above the pavement, with its rear edge seated in the shop front.
+func _wiecha_lease_signs(span: Vector2, g: float, kind: String) -> void:
+	var lease: Array = WIECHA_LEASES[kind]
+	var colour: Color = lease[1]
+	_wiecha_board(span, g, str(lease[0]), colour)
+	var u := span.x + minf(0.55, (span.y - span.x) * 0.24)
+	var wall := -0.38 if kind == "grill" else 0.0
+	var grade := _centre_grade(u, u, 0.50)
+	var y := maxf(grade.x, grade.y) + 2.67
+	_kbox(u - 0.028, u + 0.028, wall - 0.08, 0.59, y + 0.75, y + 0.86, WIECHA_FRAME)
+	_kbox(u - 0.045, u + 0.045, 0.16, 0.96, y, y + 0.80, colour)
+	var emblem := PackedVector2Array(WIECHA_EMBLEMS[lease[2]])
+	var triangles := Geometry2D.triangulate_polygon(emblem)
+	var keep := _mode
+	_mode = M_LAMP
+	for side: float in [-1.0, 1.0]:
+		var normal := Vector3(_a.x, 0.0, _a.y) * side
+		var points := PackedVector3Array()
+		for point: Vector2 in emblem:
+			var p := _w(u + side * 0.08, 0.56 + point.x * 0.27)
+			points.append(Vector3(p.x, y + 0.40 + point.y * 0.27, p.y))
+		for i in range(0, triangles.size(), 3):
+			_tri(points[triangles[i]], points[triangles[i + 1]], points[triangles[i + 2]], normal,
+					Color("#ffe8c8"), Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
+	_mode = keep
+	if bool(lease[3]):
+		var mid := (span.x + span.y) * 0.5
+		var grade_at_awning := _centre_grade(mid - 1.4, mid + 1.4, wall + 0.85)
+		kit_face(wall)
+		kit_shop_awning(mid, maxf(grade_at_awning.x, grade_at_awning.y) + 3.15,
+				minf(1.4, (span.y - span.x) * 0.32), colour)
 
 
 ## A rectangle on the ground plan: centre `c`, its long axis `d`, half sizes hu along and hv across.

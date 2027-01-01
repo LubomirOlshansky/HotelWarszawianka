@@ -65,10 +65,10 @@ const WSPOLNA_FRONT_PARTS := [
 ]
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
-	"dtc": 21718,  # Passage stair mesh, ivy, coloured panes, recessed leases and garden strips.
-	"wiecha": 7500,  # Fitted pavilion shopfronts, serving hatches and loft rail.
+	"dtc": 23984,  # Round 2 measured 22,842 triangles, with 5% headroom.
+	"wiecha": 6898,  # Round 2 measured 6,570 triangles, with 5% headroom.
 		"marsz138": 6500,
-		"marsz140": 9000,  # Full 158 m shopfront, four porticos and setback.
+		"marsz140": 11399,  # Round 2 frontage: 10,857 measured, with up to 5% headroom.
 		"wolf_marszalkowska": 5000, "pko_marszalkowska": 5000,
 		"marszalkowska_87": 6000, "marszalkowska_85": 6000, "wspolna_47": 4500,
 		"bulwar_kopernik": 7000, "statki_powisle": 7000,
@@ -3383,6 +3383,10 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 ## of building walls. Each collision quad contributes two triangles, walking one facade edge.
 func _check_wiecha_lane(key: String, walls: PackedVector3Array, first: int) -> void:
 	var clear := [Rect2(-172.0, 65.5, 288.0, 6.0), Rect2(42.5, 25.0, 25.0, 53.0)]
+	if key == "dtc":
+		for item: Array in FirstScene.ITEMS:
+			if item[0] == "garden" and float(item[2]) + FirstScene.WIECHA_GARDEN_HALF_DEPTH > clear[0].position.y:
+				problems.append("dtc: planted box at s %.1f reaches into the passage lane" % item[1])
 	for j in range(first, walls.size(), 6):
 		var a := Vector2(walls[j].x, walls[j].z) - FirstScene.FRAME_O
 		var b := Vector2(walls[j + 1].x, walls[j + 1].z) - FirstScene.FRAME_O

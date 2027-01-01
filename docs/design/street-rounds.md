@@ -80,6 +80,18 @@ Batches 9 to 11, one blind round over 35 views (16 tuned, 12 picked at random, 7
 modelled buildings or parks, which these batches leave alone. What is left, by reach: window size, spacing and cornice height
 run on from house to house although the colour changes; painted detail on blank walls has no shadow edge; shops share one dark glass.
 
+### Marszałkowska 140, round 2
+
+In the opening drive (`r590`, `r553`, `r520`) the view along the street compressed the tall shop bays into a grey-blue band.
+The pavement views (`h1`–`h3`) showed the long gap between signed shops in the north run and how little the portico posts stood out.
+The Mapillary views at s556 and s576 show yellow, green and red window dressing between the sandstone piers.
+The refit gives each shop a full fascia and a pair of poster colours. Eight recessed cases use the ground kit's lit back and trade goods.
+Three cloth awnings and four square signs give the west front colour and depth at an oblique angle. Two tenants occupy the north run,
+and 0.90 m portico posts, sandstone courses and a dark granite foot bring the base closer to the photos.
+
+The next visual check reprises the six supplied views with the new mesh, including the 40–60 m approach in Behind, day and night.
+Check that the projecting signs read southbound and that the cloth hems clear the pavement.
+
 ### Blank side walls
 
 Run the headless survey on the prebuilt sectors with
@@ -126,3 +138,21 @@ The contact sheet rasterizes the same four paint levels onto a flat orthographic
 stays in the reserved wall rectangle, with its bottom at least 2.5 m over the pavement. The site
 survey keeps murals at least 120 m apart and screens known heritage and sacred outlines, hand
 exclusions and baked sign geometry.
+
+
+### Pasaż Wiecha and Marszałkowska, Round 2
+
+The eight Behind views in `refs/round2/` show where continuous blue glass, small
+words and the corner wall hid the ground-floor leases. The shops follow the
+mapped recessed wall. Signs fit the ink, including Polish accents, inside their
+boards. The clinker corner has a display on each face. Low planting uses the
+first-scene mesh so the building fade leaves it solid. The building-wall check
+covers the six-metre passage and the Sawa–Junior crossing.
+
+Compare the same approaches in Behind by day and night. At 20 m, read
+SŁOICZEK, PIEROŻKARNIA and BLISKI ZACHÓD and check that their blades face the
+approach. From the south, check that the Wars return sits square, the two
+coffee windows read on the corner and the planters stay opaque as the car
+passes. On Marszałkowska, check the west run in both directions and the shop
+ends at the crossings. Repeat the views with the prebuilt sectors after the
+city bake.
