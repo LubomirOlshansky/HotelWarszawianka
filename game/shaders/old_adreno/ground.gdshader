@@ -870,7 +870,7 @@ void fragment() {
 		// Car parks (22, 23) are slush like the roads under a soft, uneven dusting (s_on below): driven
 		// over but never ploughed. Hard-edged patches read as a camouflage pattern on so wide a surface.
 		float s_lot = float(any(bvec2(id == 22, id == 23)));
-		float s_road = float(any(bvec4(id == 6, id == 7, id == 19, id == 21))) + s_lot;
+		float s_road = float(any(bvec4(id == 6, id == 7, id == 19, id == 21))) + float(id == 26) + s_lot;
 		// The road's edge that the surface map calls ground (a texel is wider than a kerb) is bank too:
 		// left bare it showed as a row of grey wedges along the kerb.
 		float s_bank = smoothstep(0.1, 0.5, surf.g) * step(surf.r, 0.0) * step(0.2, surf.b) * step(surf.b, 0.6);

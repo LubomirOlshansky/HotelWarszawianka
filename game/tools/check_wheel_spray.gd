@@ -28,7 +28,7 @@ class TestMap extends Fakes.FlatMap:
 	func in_tunnel(_x: float, _z: float, _y: float) -> bool:
 		return tunnel
 
-	func raise_at(_x: float, _z: float) -> float:
+	func raise_at(_x: float, _z: float, _include_trams := true) -> float:
 		return median
 
 
