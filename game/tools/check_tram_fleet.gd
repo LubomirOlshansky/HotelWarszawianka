@@ -101,7 +101,7 @@ func _check_meshes(digest: PackedStringArray) -> void:
 				if lit < 0.25:
 					problems.append("%s facing %s: %.1f%% lit side glass, want 25%%" % [id, view, lit * 100.0])
 				_check_sign(m, view, "24" if cab and not pair else "", id)
-			_check_sign(m, Vector3.FORWARD, ("24" if pair else "24 CENTRUM") if cab else "", id)
+			_check_sign(m, Vector3.FORWARD, "24" if cab else "", id)
 			_check_sign(m, Vector3.BACK, "", id)
 		vs.append("%s %d×%d" % [Fleet.label(kind), meshes.size(), most])
 	digest.append("cars of 1 surface (%s vertices)" % ", ".join(vs))

@@ -3442,7 +3442,8 @@ static func _tram_nose(s: Shape, face: Array, row: int, k: int, rear: bool, smil
 		for u: float in [0.36, 0.623]:
 			s.pane(face, u, u + 0.017, 0.23, 0.35, seam, 0.024)
 	if k == 0 and row == (3 if smile else 4):
-		_tram_letters(s, face, "24 CENTRUM", Rect2(0.12, 0.78 if smile else 0.18, 0.76, 0.12 if smile else 0.48))
+		# The line number alone, large enough to read from the car behind.
+		_tram_letters(s, face, "24", Rect2(0.35, 0.71, 0.30, 0.25) if smile else Rect2(0.35, 0.08, 0.30, 0.84))
 
 
 ## Each fold is a closed cross-section through the rubber. Lay ribs into the profile so the
