@@ -243,7 +243,8 @@ static func _party(d: Drawing, rng: RandomNumberGenerator, main: bool, at_ground
 		if profile != 4 and tall:
 			_brick(d, a, b, foot, brick_top, profile)
 
-	if main:
+	## A pipe comes down from the eaves: where the clear patch ends lower it would hang on the wall like a stick.
+	if main and tall and d.wall_top - r.end.y < 1.5:
 		var pipe := x + maxf(0.32, w * 0.055)
 		d.rib(pipe, y - FOOT if at_ground else y + 0.02, r.end.y, 0.07, -0.44)
 	if not tall:
