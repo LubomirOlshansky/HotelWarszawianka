@@ -459,7 +459,7 @@ func _same_heights(map: Node3D) -> bool:
 	# and pass): what a 10 m grid can step over (a platform's lift, a joint).
 	for v: StringName in [&"_sunk", &"_sunk_box", &"_deck_cells", &"_deck_any", &"_deck_joints", &"_deck_feet",
 			&"_cut_deck_cells", &"_cut_landings", &"_fine_cells", &"_fine_ready", &"_library_ring", &"_buw_looked",
-			&"_plat_index", &"_plat_polys", &"_plat_tops", &"_plat_tilts", &"_plat_decks", &"_plat_parts", &"_plat_ready",
+			&"_plat_index", &"_plat_polys", &"_plat_tops", &"_plat_profiles", &"_plat_decks", &"_plat_parts", &"_plat_ready",
 			&"_seams", &"_seam_cells", &"_lid_from", &"heights_version", &"_rail_state", &"_crown"]:
 		# JSON text, not var_to_str: a saved typed Array comes back untyped (the same values).
 		if JSON.stringify(map.get(v), "", true, true) != JSON.stringify(pre.get(v), "", true, true):

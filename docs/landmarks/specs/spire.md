@@ -29,7 +29,7 @@ World plan (x east, z south). Tower outline x `-2743.3..-2698.5`, z `171.1..232.
 `(-2721.3, 201.9)`, long axis rotated 26.4° E of N (`+axis` NNE toward Plac Europejski, `-axis` SSW
 toward Towarowa/Łucka forecourt).
 
-3D check: no 3D view, December quota used up, 2026-12-31; shape from street photos and map heights
+3D check: refs/europejski/3dtiles/europejski_top.png 2027-01-01; the tower, the two curved wings, the tent pavilion and the round garden agree.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |

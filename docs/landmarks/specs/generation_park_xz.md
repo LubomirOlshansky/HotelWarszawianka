@@ -37,7 +37,7 @@ them read as themselves from the iso camera:
 
 ## Massing
 
-3D check: no 3D view, December quota used up, 2026-12-31; shape from street photos and map heights
+3D check: refs/genpark/3dtiles/genpark_top.png 2027-01-01; building X agrees: a long slab with a wider north end and a brown roof; Z and Y are still a building pit in the tiles, so they stay on photos and map heights.
 
 | Volume | Map | 3D view / street survey | Verdict |
 | --- | --- | --- | --- |
