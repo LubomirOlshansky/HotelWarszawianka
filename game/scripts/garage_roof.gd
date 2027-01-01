@@ -262,7 +262,7 @@ func refresh() -> void:
 			"switch":
 				price.text = _words("yours")
 			_:
-				price.text = w.money(Upgrades.price(id, {}))
+				price.text = w.money(garage.price_now(id))
 		price.add_theme_color_override("font_color", UiKit.GO if r in ["gift", "worn", "switch"] else UiKit.SUB)
 		var boxes := UiKit.button_boxes(UiKit.Kind.SELECTED if id == item else UiKit.Kind.SECONDARY, pt, UiKit.R_CARD)
 		for st in ["normal", "hover", "pressed", "hover_pressed"]:
@@ -271,7 +271,7 @@ func refresh() -> void:
 	var trick := _words("trick_" + item)
 	_trick.text = trick
 	_trick.visible = trick != ""
-	var miss := Upgrades.price(item, {}) - int(w.zl)
+	var miss: int = garage.price_now(item) - int(w.zl)
 	match garage.item_rule_now(item):
 		"gift":
 			_set_action("take_free", "", true)
@@ -280,7 +280,7 @@ func refresh() -> void:
 		"switch":
 			_set_action("put_on", "", true)
 		"buy":
-			_set_action("buy_for", w.money(Upgrades.price(item, {})), true)
+			_set_action("buy_for", w.money(garage.price_now(item)), true)
 		_:
 			_set_action("save_off" if garage.goal() == item else "save_on", _words("save_short").replace("{zl}", w.money(miss)), false)
 
