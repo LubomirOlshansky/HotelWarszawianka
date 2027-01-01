@@ -391,6 +391,7 @@ tiers                quick
 toiletrun quick
 tour-run             local     slow
 tracker              quick
+tractor              quick
 trafficbodies        quick
 trafficlevels        smoke
 trafficsounds        quick

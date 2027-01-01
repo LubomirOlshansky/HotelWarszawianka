@@ -318,6 +318,8 @@ fails if a script is in neither page, so add a row when you add a file.
 | `tunnel_xray.gd` | The car seen through the ground in tunnels. |
 | `skids.gd`, `crash_fx.gd`, `splash.gd`, `money_pop.gd`, `haptics.gd` | Juice: tyre marks, sparks, splash, "+54 zł", vibration (every buzz goes through `haptics.gd`). |
 | `ogorek.gd` | The sightseeing bus's body, drawn onto `models.gd` shapes (`ogorek_meshes`, three draw calls), and its half size for `car.gd`'s collision box while it is driven. Not in the garage. |
+| `tractor.gd` | NIEDŹWIEDŹ 330, the snow-clearing loaner. `models.gd` caches its body and lamps in three surfaces. Its blade endpoints supply `car.gd`'s world-space `blade_segment()` and its footprint supplies the collision box. `eye_view.gd` gives it Above and Behind lenses. |
+| `tools/check_tractor.gd` | Drives the loaner on flat ground and checks its blade coordinates, mesh budget, collision box and return of the player's car. Verify step `tractor`. |
 
 ## 4. Activities: things the player does
 
