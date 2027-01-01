@@ -160,6 +160,9 @@ func _road(shell: PackedVector3Array, cabin: Cabin) -> void:
 			if _hits(shell, cabin.eye, Vector3(lerpf(ROAD[0], ROAD[2], i / 32.0), lerpf(ROAD[1], ROAD[3], j / 10.0), -1.0)):
 				misses += 1
 	_expect(misses == 0, "%d of 363 points of the road ahead are covered" % misses)
+	# The kerb on the right 9 m ahead and the lane 15 m ahead, also measured by check_camera.gd.
+	for point: Vector3 in [Vector3(1.4, 0, -9), Vector3(cabin.eye.x, 0, -15)]:
+		_expect(not _hits(shell, cabin.eye, point - cabin.eye), "the car covers the road or kerb at %s" % point)
 	if not cabin._charm.visible:
 		return
 	for i in 8:

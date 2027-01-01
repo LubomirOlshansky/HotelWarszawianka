@@ -138,6 +138,28 @@ static func has(model: String) -> bool:
 	return ResourceLoader.exists(CARS % model)
 
 
+## The cars read so far: a second visit to the garage costs nothing.
+static var _read := {}
+
+
+static func ready(model: String) -> bool:
+	return _read.has(model)
+
+
+## Read a car's script on a worker. The engine reads models.gd again for its types, 0.07 s in the cloud and longer on
+## a phone, so eye_view.gd waits for this behind the title's or the garage's cover. Taken a frame after it is in, or the
+## request's load token can stay in memory for good (load_yield.gd late_more, TD-22).
+static func read(model: String, tree: SceneTree) -> void:
+	var path := CARS % model
+	if ready(model) or ResourceLoader.load_threaded_request(path) != OK:
+		return
+	while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await tree.process_frame
+	await tree.process_frame
+	if not ready(model):  # a second request for the same car may have taken it
+		_read[model] = ResourceLoader.load_threaded_get(path)
+
+
 func fitted(model: String, paint: Color, stripe: Color, toy := false, fine := detailed()) -> bool:
 	return not _worn.is_empty() and _worn[0] == model and _worn[1] == paint and _worn[2] == stripe \
 			and _head.visible == toy and rich == fine
@@ -150,7 +172,9 @@ func fit(model: String, paint: Color, stripe: Color, toy := false, fine := detai
 	var equip := toy and not _head.visible
 	_worn = [model, paint, stripe]
 	rich = fine
-	_car = load(CARS % model)
+	if not ready(model):
+		_read[model] = load(CARS % model)
+	_car = _read[model]
 	look = _car.LOOK
 	_linear = false
 	var shell := Models.Shape.new()

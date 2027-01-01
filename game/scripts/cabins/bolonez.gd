@@ -46,7 +46,7 @@ static func build(c: Cabin, s: Shape, paint: Color, _stripe: Color) -> void:
 	for i in 6:
 		var a := Vector3.BACK.rotated(Vector3.RIGHT, TAU * i / 6.0) * 0.027
 		var b := Vector3.BACK.rotated(Vector3.RIGHT, TAU * (i + 1) / 6.0) * 0.027
-		var mid := tray + Vector3(-0.02, -0.004, 0.03)
+		var mid := tray + Vector3(-0.09, -0.004, 0.03)
 		s.quad(mid + a + Vector3.LEFT * 0.1, mid + b + Vector3.LEFT * 0.1, mid + b + Vector3.RIGHT * 0.06,
 				mid + a + Vector3.RIGHT * 0.06, c.finish(Color("#4a7d5b")), a + b)
 		s.quad(mid + a * 0.8 + Vector3.RIGHT * 0.06, mid + b * 0.8 + Vector3.RIGHT * 0.06, mid + b * 0.8 + Vector3.RIGHT * 0.105,

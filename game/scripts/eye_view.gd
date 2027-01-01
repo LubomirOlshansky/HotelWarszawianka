@@ -746,6 +746,10 @@ func _garage_look(_id: String, cam: Camera3D, car: Node3D, garage: Node) -> void
 func _draw_cabin(cam: Camera3D, car: Node3D, loading: bool) -> void:
 	if not Models.PLAYER_BODIES.has(car.model):
 		return
+	if not Cabin.ready(car.model):
+		await Cabin.read(car.model, cam.get_tree())
+		if not is_instance_valid(car) or not is_instance_valid(cam):
+			return
 	# Two look changes may arrive before the previous preview drew.
 	_finish_preview(cam)
 	var view := cam.get_viewport() as SubViewport

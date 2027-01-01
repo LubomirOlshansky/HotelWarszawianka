@@ -1108,7 +1108,7 @@ func _cabins() -> void:
 			problems.append("no cabin for " + id)
 			continue
 		for rich in [false, true]:
-			var limit := [3000, 700, 80, 300] if rich else [1900, 450, 40, 180]
+			var limit := [2100, 400, 80, 300, 120] if rich else [1500, 300, 40, 180, 120]  # shell, wheel, hand, boar, charm
 			c.fit(id, Color.RED, Color.WHITE, false, rich)
 			var shell: int = c._shell.mesh.surface_get_array_index_len(0) / 3
 			for toy in [false, true]:
@@ -1126,9 +1126,10 @@ func _cabins() -> void:
 					problems.append("%s: %d draws with boar %s" % [id, draws, toy])
 				var wheel: int = c._wheel.mesh.surface_get_array_index_len(0) / 3
 				var hand: int = c._needle.mesh.surface_get_array_index_len(0) / 3
-				var counts := [shell, wheel, hand, total - shell - wheel - hand]
+				var charm: int = c._charm.mesh.surface_get_array_index_len(0) / 3 if c._charm.visible else 0
+				var counts := [shell, wheel, hand, total - shell - wheel - hand - charm, charm]
 				for i in counts.size():
-					if counts[i] > limit[i] or (counts[i] <= 0 and (toy or i != 3)):
+					if counts[i] > limit[i] or (counts[i] <= 0 and i != 4 and (toy or i != 3)):
 						problems.append("%s: cabin triangles %s outside %s" % [id, counts, limit])
 				if toy:
 					print("cabin %s %s: %s = %d triangles, %d surfaces" % [id, "Medium+" if rich else "Low", counts, total, draws])
