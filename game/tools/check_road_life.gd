@@ -37,12 +37,16 @@ extends SceneTree
 ##      come from behind and pass the player close together, the Pasatini slowed by no siren, with no
 ##      toast, radio or respect; both cars leave out of sight, the emergency slot is theirs alone, none
 ##      sets off without a spare police unit, and one over in view puts its lights off first.
+##   9. boars and the column: lane braking and release, flee and timeout, both column endings,
+##      yielding, quiet, the police pool, respite and bilingual lines.
 ## Prints "check_road_life: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_road_life.gd [-- --verbose]
 
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const RoadLife := preload("res://scripts/road_life.gd")
 const Pursuit := preload("res://scripts/street_pursuit.gd")
+const BoarCrossing := preload("res://scripts/boar_crossing.gd")
+const Motorcade := preload("res://scripts/motorcade.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Rules := preload("res://scripts/road_rules.gd")
 const Ladder := preload("res://scripts/ladder.gd")
@@ -96,6 +100,9 @@ class Police extends Node:
 
 ## What road_life.gd's install reads (game_ctx.gd's fields it uses).
 class Ctx extends RefCounted:
+	var data := {}
+	var jobs: Node
+	var tod: Node
 	var traffic: Node3D
 	var police: Node
 	var graph: RefCounted
@@ -159,6 +166,8 @@ func _run() -> void:
 	await _check_sober(map, digest, 0.5, "stop", 120)
 	await _check_pursuit(map, digest)
 	await _check_pursuit_ends(map, digest)
+	await _check_boar_crossing(map, digest)
+	await _check_motorcade(map, digest)
 	await _check_wedding(map, digest)
 	await _check_elka(map, digest)
 	await _check_elka_stall(map, digest)
@@ -297,6 +306,11 @@ func _check_lines(digest: PackedStringArray) -> void:
 	var banned: Array = []
 	for k in ["names", "rejected"]:
 		banned.append_array(deny.get(k, []))
+	for group: String in ["boar_crossing", "motorcade"]:
+		var lines: Array = all.get(group, [])
+		_want(lines.size() >= 8, "%s needs at least eight bilingual lines" % group)
+		for line: Array in lines:
+			_line_ok(group, line, banned, 29 if group == "boar_crossing" else BUBBLE)
 	var counts := {}
 	for group: String in ["taxi_check", "tow_scene", "road_life", "delivery_scene", "sober_check", "caught_scene"]:
 		var by_tag := {}
@@ -416,11 +430,25 @@ func _check_taxi_spots(g: LaneGraph, digest: PackedStringArray) -> void:
 
 # --- 4. the taxi check in traffic ----------------------------------------------------------------
 
-func _road(map: Node3D) -> Array:
+func _road(map: Node3D, extra := false, reverse := false) -> Array:
 	var gd := {"nodes": [0.0, 0.0, 1200.0, 0.0], "scc": [1, 1], "ctrl": [], "poles": [], "portals": [],
 			"edges": [{"a": 0, "b": 1, "p": [0.0, 0.0, 1200.0, 0.0], "k": "primary", "n": 2, "lw": 3.25, "o": 1.6,
 				"v": 13.9, "s0": 1.0, "s1": 1199.0, "name": "Testowa"}]}
-	var g := LaneGraph.new(gd, map)
+	if extra:
+		gd["nodes"] = [0.0, 0.0, 395.0, 0.0, 1200.0, 0.0, 395.0, 65.0]
+		gd["scc"] = [1, 1, 1, 1]
+		gd["edges"][0]["p"] = [0.0, 0.0, 395.0, 0.0]
+		gd["edges"][0]["s1"] = 391.0
+		gd["edges"].append({"a": 1, "b": 2, "p": [395.0, 0.0, 1200.0, 0.0], "k": "primary", "n": 2,
+				"lw": 3.25, "o": 1.6, "v": 13.9, "s0": 4.0, "s1": 804.0})
+		gd["edges"].append({"a": 1, "b": 3, "p": [395.0, 0.0, 395.0, 65.0], "k": "secondary", "n": 1,
+				"lw": 3.25, "o": 1.6, "v": 11.1, "s0": 4.0, "s1": 64.0})
+	var city := {}
+	if reverse:
+		gd["edges"].append({"a": 1, "b": 0, "p": [1200.0, 0.0, 0.0, 0.0], "k": "primary", "n": 2,
+				"lw": 3.25, "o": 1.6, "v": 13.9, "s0": 1.0, "s1": 1199.0, "name": "Testowa"})
+		city = {"paths": [{"k": "zebra", "p": [402.0, -8.0, 402.0, 8.0], "w": 3.0}]}
+	var g := LaneGraph.new(gd, map, city)
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 40.0
@@ -564,8 +592,8 @@ func _check_taxi_traffic(map: Node3D, digest: PackedStringArray) -> void:
 # --- 5. the ambulance ----------------------------------------------------------------------------
 
 ## A road life on the test road with stand-ins; [road life, traffic, player car, wallet, hud, sfx, cam].
-func _life(map: Node3D, respect: int) -> Array:
-	var made := _road(map)
+func _life(map: Node3D, respect: int, branch := false, reverse := false) -> Array:
+	var made := _road(map, branch, reverse)
 	var traffic: Node3D = made[1]
 	var police := Police.new()
 	police.traffic = traffic
@@ -597,6 +625,8 @@ func _life(map: Node3D, respect: int) -> Array:
 	life.hospitals = [{"name": "Szpital Testowy", "pos": Vector3(1195.0, 0.0, 0.0), "children": false}]
 	life.honk_on = false
 	life.pursuit.on = false  # its own checks send it
+	life.crossing.on = false
+	life.motorcade.on = false
 	life.fire_share = 0.0
 	life.log_on = verbose
 	life.set_process(false)
@@ -1534,6 +1564,428 @@ func _check_pursuit_ends(map: Node3D, digest: PackedStringArray) -> void:
 ## The wedding convoy just ahead of the player on the test road: WED_CARS dressed cars in one
 ## column in the kerb lane, all to one church, never through a red; near the player they honk and
 ## shout; the player's horn by them is a guest's (+1, once).
+## A real traffic queue in both lanes, followed by a clean release. A player can flee the family
+## with the horn or by driving at it. A hitch can never keep the stop plane past the deadline.
+func _check_boar_crossing(map: Node3D, digest: PackedStringArray) -> void:
+	var bits := _life(map, 50, false, true)
+	await process_frame
+	var life: RoadLife = bits[0]
+	var traffic: Traffic = bits[1]
+	var car: Node3D = bits[2]
+	life.crossing.on = true
+	life.crossing.setup(traffic.get_world_3d(), {"trams": [{"p": [437.0, -12.0, 437.0, 12.0]}]})
+	_pursuit_frame(bits, 0.0)
+	_want(life.crossing._site(0, 402.0).is_empty(), "boars: staged on a zebra")
+	_want(life.crossing._site(0, 437.0).is_empty(), "boars: staged on the rails")
+	# A tree by either kerb would stand where the family turns: refused, and taken again without the tree.
+	var place := life.crossing._site(0, 370.0)
+	_want(not place.is_empty(), "boars: no open place to try a tree at")
+	for end: String in ["start", "finish"]:
+		if place.is_empty():
+			break
+		map.tree_at = Vector2(place[end].x + 1.5, place[end].z)
+		map.tree_m = 1.0
+		_want(life.crossing._site(0, 370.0).is_empty(), "boars: they step up into a tree at the %s" % end)
+		map.tree_m = 0.0
+	var v: Array = life.vehicle.call()
+	life.hushed = func() -> bool: return true
+	life._boar_now = true
+	life.step(0.25)
+	_want(life.crossing.sent == 0, "boars: forced crossing started during the hush")
+	life.hushed = Callable()
+	var front: Array[Traffic.Driver] = []
+	var back: Array[Traffic.Driver] = []
+	for e in 2:
+		for lane in 2:
+			var at := 338.0 if e == 0 else 818.0
+			var d := traffic.add_car(e, lane, at, 0, Color.WHITE)
+			var follower := traffic.add_car(e, lane, at - 9.0, 0, Color.WHITE)
+			d.v = 9.0
+			follower.v = 9.0
+			front.append(d)
+			back.append(follower)
+	life.step(1.0)
+	if not life.crossing.active():
+		problems.append("boars: no crossing staged on Testowa")
+		_free(bits)
+		return
+	var stops := traffic.crossing_lines.duplicate()
+	_want(stops.size() == 2, "boars: both directions must stop")
+	var age := 0.0
+	var saw_stop: Array[bool] = [false, false, false, false]
+	var saw_queue: Array[bool] = [false, false, false, false]
+	var safe := true
+	var costs := 0
+	while life.crossing.active() and age < BoarCrossing.HARD_END + 1.0:
+		age += 1.0 / 60.0
+		traffic.call("_process", 1.0 / 60.0)
+		var start := Time.get_ticks_usec()
+		life.crossing.frame(1.0 / 60.0)
+		costs += Time.get_ticks_usec() - start
+		if roundi(age * 60.0) % 15 == 0:
+			life.step(0.25)
+		for lane in front.size():
+			var stop: float = stops.get(front[lane].edge, INF)
+			saw_stop[lane] = saw_stop[lane] or (front[lane].v < 0.45 and front[lane].s > stop - 12.0)
+			if front[lane].s < stop and stops.has(front[lane].edge) and not traffic.crossing_lines.is_empty() and stop - front[lane].s < 40.0:
+				safe = safe and traffic.crossing_ahead(front[lane])  # so nobody swings out round the queue
+			saw_queue[lane] = saw_queue[lane] or (saw_stop[lane] and back[lane].v < 0.8 and back[lane].s > stop - 26.0)
+		for p in life.crossing.positions:
+			if not p.is_finite():
+				continue
+			safe = safe and p.distance_to(car.global_position) > 3.0
+			for d in front + back:
+				if p.distance_to(d.pos) < d.length * 0.5 + 0.8:
+					safe = false
+	_want(safe and age <= BoarCrossing.UNATTENDED_END + 1.0 / 60.0 and traffic.crossing_lines.is_empty(),
+			"boars: unattended crossing lasted %.2f s, bodies safe %s" % [age, safe])
+	_want(life.crossing._leave_at - life.crossing._pause_at <= BoarCrossing.WAIT_MAX + 1.0 / 60.0,
+			"boars: the unattended sow waited longer than six seconds")
+	_want(not saw_stop.has(false) and not saw_queue.has(false),
+			"boars: cars stopped %s and queued %s" % [saw_stop, saw_queue])
+	_want(is_equal_approx(life.crossing.ready_at - life._clock, 480.0) or life.crossing.ready_at - life._clock > 479.5,
+			"boars: crossing did not rest for eight minutes")
+	_want(not life.crossing.send(v, true, []), "boars: a second family started during its rest")
+	_want((bits[5].horns as Array).size() in [2, 3], "boars: the waiting drivers did not honk two or three times")
+	for i in 420:
+		traffic.call("_process", 1.0 / 60.0)
+	for d in front + back:
+		var stop: float = stops.get(d.edge, INF)
+		_want(d.s > stop and d.v > 1.0, "boars: driver stalled after release at %.1f of %.1f m, %.1f m/s" % [d.s, stop, d.v])
+		traffic.drop_parked(d)
+	var arrivals := PackedFloat32Array()
+	for kmh: float in [30.0, 50.0, 70.0]:
+		arrivals.append(_check_boar_approach(bits, kmh))
+	for kmh: float in [30.0, 50.0, 70.0, 90.0]:
+		_check_boar_bolt(bits, kmh)
+	_check_boar_horns(bits)
+	_check_boar_wait_limit(bits)
+	# A trunk on the line along the kerb: the run swings round it, on that side only.
+	if _send_boars(bits, 0.0):
+		var c: BoarCrossing = life.crossing
+		var hit := c._on_run(life.graph, 1, 0.0, 9.0)
+		c.end()
+		c._trees = PackedFloat32Array([hit.x, hit.y, 6.0, 2.0, 2.0, 0.0])
+		_want(_send_boars(bits, 0.0), "boars: no family for the tree test")
+		for i in 40:
+			c.frame(1.0 / 60.0)
+		_want(float(c._run["aside"][1]) != 0.0 and float(c._run["aside"][0]) == 0.0 and c._tree_i == -1,
+				"boars: the way off runs through a trunk: %s" % [c._run["aside"]])
+		c.end()
+		c._trees = PackedFloat32Array()
+	_want(_send_boars(bits, 0.0), "boars: no family for the hitch test")
+	life.crossing.frame(BoarCrossing.HARD_END)
+	_want(not life.crossing.active() and traffic.crossing_lines.is_empty(), "boars: stop plane survived the hard deadline")
+	digest.append("boars queue four lanes, arrival releases %s s, unattended %.2f s, %.1f µs/frame" % [arrivals,
+			age, costs / (age * 60.0)])
+	_pool_whole(traffic, "boars")
+	_free(bits)
+	await process_frame
+
+
+## Reuse the installed owner and advance its rest just as the wall clock would.
+func _send_boars(bits: Array, kmh: float) -> bool:
+	var life: RoadLife = bits[0]
+	life._clock = life.crossing.ready_at
+	_pursuit_frame(bits, 0.0)
+	_set_boar_player(bits, 300.0, kmh / 3.6)
+	return life.crossing.send(life.vehicle.call(), true, [])
+
+
+func _set_boar_player(bits: Array, x: float, speed: float) -> void:
+	var car: Node3D = bits[2]
+	var traffic: Traffic = bits[1]
+	car.position.x = x
+	traffic.player_pos = car.global_position
+	traffic.player_vel = Vector3(speed, 0.0, 0.0)
+	(bits[7] as Array)[0] = speed
+
+
+func _check_boar_approach(bits: Array, kmh: float) -> float:
+	var life: RoadLife = bits[0]
+	var crossing: BoarCrossing = life.crossing
+	var traffic: Traffic = bits[1]
+	var car: Node3D = bits[2]
+	if not _send_boars(bits, kmh):
+		problems.append("boars: no family for the %.0f km/h approach" % kmh)
+		return INF
+	var plane: float = crossing.site["mid"].x
+	var lane: float = car.position.z
+	var places: Dictionary = traffic.crossing_lines
+	var span: float = crossing.site["span"]
+	var tail := crossing._family.size() - 1
+	var speed := kmh / 3.6
+	var brake := 5.0
+	var dt := 1.0 / 60.0
+	var met := false
+	var sat := false
+	var doubled_back := false
+	var apart := INF
+	var bubbles: Fakes.Bubbles = life.dialogue.bubbles
+	var speech_before := bubbles.said.size()
+	var safe := true
+	# Stop at 27 m on the gentle approach. The others stop at 22 m, inside the moving cue.
+	var stop_at := 27.0 if kmh == 30.0 else 22.0
+	var backwards := false
+	var file := INF
+	var dwarf := false
+	var waiter := traffic.add_car(0, 0, plane - 8.0, 0, Color.WHITE)
+	waiter.held = true
+	for i in 720:
+		if not crossing.active():
+			break
+		var gap := plane - car.position.x
+		if gap <= stop_at + speed * speed / (2.0 * brake):
+			speed = move_toward(speed, 0.0, brake * dt)
+		_set_boar_player(bits, car.position.x + speed * dt, speed)
+		var before := crossing._cursor[tail]
+		crossing.frame(dt)
+		if not crossing.active():
+			break
+		if i % 15 == 0:
+			life.step(0.25)
+		var sow := crossing.positions[0]
+		met = met or (gap <= 30.0 and sow.is_finite() and absf(sow.z - lane) < 0.1 and not crossing.fleeing)
+		if is_finite(crossing._pause_at) and not is_finite(crossing._leave_at) and crossing.age > crossing._pause_at + 0.7:
+			var way: Vector3 = (crossing.site["finish"] - crossing.site["start"]).normalized()
+			for k in crossing._mm.visible_instance_count:
+				var ahead := Vector3(-crossing._buf[k * 16 + 2], 0.0, -crossing._buf[k * 16 + 10])
+				backwards = backwards or ahead.normalized().dot(way) < 0.9
+				dwarf = dwarf or ahead.length() < minf(BoarCrossing.PIGLET_SCALE, BoarCrossing.SOW_SCALE) * 0.9
+		# As they are drawn: some may be off the lanes already, on their way round the bend.
+		if crossing._mm.visible_instance_count == tail + 1 and is_finite(crossing._leave_at):
+			for k in range(2, tail + 1):
+				var one := (k - 1) * 16
+				var two := k * 16
+				file = minf(file, Vector2(crossing._buf[one + 3], crossing._buf[one + 11]).distance_to(
+						Vector2(crossing._buf[two + 3], crossing._buf[two + 11])))
+		if crossing.positions[tail].is_finite():
+			sat = sat or (int(crossing._buf[(crossing._mm.visible_instance_count - 1) * 16 + 15]) & 4) != 0
+		doubled_back = doubled_back or (is_finite(crossing._leave_at) and crossing._cursor[tail] < before)
+		_want(speed <= 0.65 or bubbles.said.size() == speech_before, "boars: the driver spoke before the player stopped")
+		for p in crossing.positions:
+			safe = safe and (not p.is_finite() or p.distance_to(car.position) > 4.0)
+		for k in range(1, tail + 1):
+			for j in k:
+				apart = minf(apart, crossing.positions[k].distance_to(crossing.positions[j]) if crossing.positions[k].is_finite()\
+						and crossing.positions[j].is_finite() else INF)
+	_want(not backwards and not dwarf, "boars: while the sow waits a piglet stands %s" % ("backwards" if backwards else "half grown"))
+	_want(file > 1.0, "boars: a piglet %.2f m behind the one in front, its nose inside it" % file)
+	_want(apart > 1.0, "boars: two of the family %.2f m apart, one inside the other" % apart)
+	_want(met and sat and doubled_back and bubbles.said.size() == speech_before + 1 and safe and not crossing.fleeing,
+			"boars: %.0f km/h met %s, sat %s, doubled back %s, lines %d, safe %s, fled %s" % [
+				kmh, met, sat, doubled_back, bubbles.said.size() - speech_before, safe, crossing.fleeing])
+	var release := crossing.age - crossing._arrive_at
+	_want(release > 0.0 and release <= 4.0 + dt and not crossing.active() and traffic.crossing_lines.is_empty()
+			and places.size() == 2 and crossing._cursor[tail] >= span - 0.05,
+			"boars: %.0f km/h approach cleared in %.2f s, last piglet at %.2f of %.2f m" % [kmh, release, crossing._cursor[tail], span])
+	traffic.drop_parked(waiter)
+	if crossing.active():
+		crossing.end()
+	# Across and off the lanes, they run on along the pavement: nobody vanishes at the kerb.
+	var last := PackedVector3Array()
+	var loose := INF
+	var behind_sow := INF
+	for i in 90:
+		crossing._look_t = 0.0  # there is no camera here: without this they are put away as unseen
+		crossing.run_off(dt)
+		var here := PackedVector3Array()
+		for k in crossing._mm.visible_instance_count:
+			here.append(Vector3(crossing._buf[k * 16 + 3], crossing._buf[k * 16 + 7], crossing._buf[k * 16 + 11]))
+		if here.size() != tail + 1:
+			problems.append("boars: %d of %d left on the pavement after the crossing" % [here.size(), tail + 1])
+			break
+		for k in last.size():
+			if here[k].distance_to(last[k]) > 0.2:
+				problems.append("boars: one jumped %.2f m on its way off" % here[k].distance_to(last[k]))
+				break
+		for k in range(1, here.size()):
+			behind_sow = minf(behind_sow, here[k].distance_to(here[0]))
+			for j in range(1, k):
+				loose = minf(loose, here[k].distance_to(here[j]))
+		last = here
+	_want(loose > 1.06 and behind_sow > 1.42, "boars: they ran up on each other round the bend: piglets %.2f m, sow %.2f m apart" % [
+			loose, behind_sow])
+	return release
+
+
+func _check_boar_bolt(bits: Array, kmh: float) -> void:
+	var crossing: BoarCrossing = bits[0].crossing
+	var traffic: Traffic = bits[1]
+	var car: Node3D = bits[2]
+	if not _send_boars(bits, kmh):
+		problems.append("boars: no family for the %.0f km/h bolt" % kmh)
+		return
+	_set_boar_player(bits, 300.0, 0.0)
+	var dt := 1.0 / 60.0
+	for i in 210:
+		crossing.frame(dt)
+	_want(is_finite(crossing._pause_at) and not is_finite(crossing._leave_at),
+			"boars: sow wasn't standing in the lane before the bolt")
+	var span: float = crossing.site["span"]
+	var plane: float = crossing.site["mid"].x
+	var escape := 0.0 if crossing._cursor[0] < span * 0.5 else span
+	var speed := kmh / 3.6
+	var bolted := 0.0
+	var moved := false
+	var safe := true
+	# Exercise flight with the sow still sitting, even as the driver enters the normal release zone.
+	_set_boar_player(bits, plane - 20.0, speed)
+	(bits[0] as RoadLife).honk(car.position)
+	for i in 270:
+		if not crossing.active():
+			break
+		_set_boar_player(bits, car.position.x + speed * dt, speed)
+		var old := crossing._cursor[0]
+		crossing.frame(dt)
+		if crossing.fleeing and bolted == 0.0:
+			bolted = plane - car.position.x
+		if crossing.active() and crossing.fleeing:
+			moved = moved or absf(escape - crossing._cursor[0]) < absf(escape - old)
+		for p in crossing.positions:
+			safe = safe and (not p.is_finite() or p.distance_to(car.position) > 4.0)
+	_want(bolted >= 12.0 - speed * dt and moved and safe and traffic.crossing_lines.is_empty(),
+			"boars: %.0f km/h bolt began %.1f m away, moved toward the nearer side %s, bodies safe %s" % [kmh, bolted, moved, safe])
+	if crossing.active():
+		crossing.end()
+
+
+func _check_boar_wait_limit(bits: Array) -> void:
+	var crossing: BoarCrossing = bits[0].crossing
+	if not _send_boars(bits, 0.0):
+		problems.append("boars: no family for the six-second wait")
+		return
+	var plane: float = crossing.site["mid"].x
+	var dt := 1.0 / 60.0
+	for i in 720:
+		if not crossing.active():
+			break
+		# A slow approach within 40 m that never stops or reaches the 24 m cue.
+		_set_boar_player(bits, plane - 38.0 + float(i) * 0.8 * dt, 0.8)
+		crossing.frame(dt)
+	var waited := crossing._leave_at - crossing._pause_at
+	_want(absf(waited - 6.0) <= dt * 1.1 and not crossing.active() and bits[1].crossing_lines.is_empty(),
+			"boars: slow approach waited %.2f s and cleared at %.2f s" % [waited, crossing.age])
+	if crossing.active():
+		crossing.end()
+
+
+func _check_boar_horns(bits: Array) -> void:
+	var life: RoadLife = bits[0]
+	var crossing: BoarCrossing = life.crossing
+	if not _send_boars(bits, 0.0):
+		problems.append("boars: no family for the two horns")
+		return
+	var dt := 1.0 / 60.0
+	for i in 210:
+		crossing.frame(dt)
+	var plane: float = crossing.site["mid"].x
+	_set_boar_player(bits, plane - 24.0, 0.0)
+	var at: Vector3 = bits[2].position
+	var held := crossing._cursor[0]
+	life.honk(at)
+	for i in 45:
+		crossing.frame(dt)
+	_want(not crossing.fleeing and not is_finite(crossing._leave_at) and crossing._cursor[0] == held,
+			"boars: first horn interrupted the sow's pause")
+	life.honk(at)
+	crossing.frame(dt)
+	_want(not crossing.fleeing and is_finite(crossing._leave_at) and crossing._cursor[0] > held,
+			"boars: second horn did not send the family onward")
+	for i in 240:
+		if not crossing.active():
+			break
+		crossing.frame(dt)
+	_want(not crossing.active() and bits[1].crossing_lines.is_empty(), "boars: horn left the lanes held")
+	if crossing.active():
+		crossing.end()
+
+	# Preserve the immediate flee from the existing near-horn guard as well.
+	if _send_boars(bits, 0.0):
+		crossing.frame(2.4)
+		life.honk(crossing.site["mid"])
+		_want(crossing.fleeing, "boars: a horn in the crossing did not make the family bolt")
+		crossing.end()
+	else:
+		problems.append("boars: no family for the close horn")
+
+
+func _check_motorcade(map: Node3D, digest: PackedStringArray) -> void:
+	for ending: int in [Motorcade.Ending.BUS, Motorcade.Ending.KEBAB]:
+		var bits := _life(map, 50, true)
+		await process_frame
+		var life: RoadLife = bits[0]
+		var traffic: Traffic = bits[1]
+		var car: Node3D = bits[2]
+		var v: Array = life.vehicle.call()
+		var police_slots: int = traffic._free_slots[Traffic.Kind.POLICE].size()
+		life.ambulance_on = false
+		life.wedding_on = false
+		life.motorcade.on = true
+		life.motorcade._bag.assign([ending])
+		life.motorcade.stands = PackedVector2Array([Vector2(390.0, 25.0)])
+		_pursuit_frame(bits, 0.0)
+		life.hushed = func() -> bool: return true
+		life._column_now = true
+		life.step(0.25)
+		_want(life.motorcade.sent == 0, "motorcade: forced column started during the hush")
+		life.hushed = Callable()
+		var town := traffic.add_car(0, 0, 321.0, 0, Color.WHITE)
+		life.step(1.0)
+		if not life.motorcade.active():
+			problems.append("motorcade: no column staged for ending " + str(ending))
+			_free(bits)
+			continue
+		_want(int(life.motorcade._ending["kind"]) == ending, "motorcade: requested ending did not stage")
+		var column := life.motorcade.cars.duplicate()
+		var answered := false
+		var yielded := false
+		var passed := false
+		var stopped := false
+		var turns := false
+		var speed := 0.0
+		var costs := 0
+		var t := 0.0
+		while life.motorcade.active() and t < Motorcade.LIFE + 2.0:
+			t += 1.0 / 60.0
+			traffic.call("_process", 1.0 / 60.0)
+			if roundi(t * 60.0) % 15 == 0:
+				var start := Time.get_ticks_usec()
+				life.step(0.25)
+				costs += Time.get_ticks_usec() - start
+			var lead: Traffic.Driver = column[0]
+			var limo: Traffic.Driver = column[Motorcade.LAST_LIMO]
+			var tail: Traffic.Driver = column[-1]
+			answered = answered or life.motorcade._answered
+			passed = passed or tail.pos.x > car.position.x
+			yielded = yielded or town.yield_t > 0.0
+			stopped = stopped or (lead.pos.x > car.position.x and lead.v < 0.6 and not answered)
+			turns = turns or (limo.edge == 2 and limo.halting and limo.indicator == Traffic.Indicator.HAZARDS)
+			speed = maxf(speed, lead.v)
+			for d: Traffic.Driver in column:
+				_want(not d.chase and d.kind == Traffic.Kind.CAR, "motorcade: a car counted as police or a chase")
+		_want(passed and yielded and answered, "motorcade: pass %s, pulled over %s, ending %s" % [passed, yielded, answered])
+		_want(stopped if ending == Motorcade.Ending.BUS else turns, "motorcade: ending %d did not play" % ending)
+		_want(traffic._free_slots[Traffic.Kind.POLICE].size() == police_slots and life.police.phase == 0,
+				"motorcade: the police pool or interest changed")
+		var sounds: Array = (bits[5] as Fakes.Sfx).played
+		_want(sounds.filter(func(cue: Array) -> bool: return cue[0] == "police_whoop").size() == 1 \
+				and bits[5].siren == Vector3.INF, "motorcade: expected a single whoop and no siren loop")
+		_want(bits[3].respect == 50 and (bits[4].toasts as Array).is_empty(), "motorcade: respect or HUD feedback changed")
+		_want(life.motorcade.ready_at - life._clock > 719.5 and not life.motorcade.send(v, true),
+				"motorcade: no 12 minute rest")
+		for d: Traffic.Driver in column:
+			if d.active:
+				_want(not d.lights and d.route.is_empty() and not d.persistent, "motorcade: released car kept its scene state")
+				traffic.drop_parked(d)
+		traffic.drop_parked(town)
+		_pool_whole(traffic, "motorcade")
+		digest.append("kolumna %s %.1f m/s, %.1f µs/frame" % ["bus" if ending == Motorcade.Ending.BUS else "kebab",
+				speed, costs / (t * 60.0)])
+		_free(bits)
+		await process_frame
+
+
 func _check_wedding(map: Node3D, digest: PackedStringArray) -> void:
 	var bits := _life(map, Ladder.threshold(1) + 40)
 	var life = bits[0]

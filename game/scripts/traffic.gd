@@ -179,6 +179,9 @@ const LEAN_MOST := 0.45
 const DRESS_NONE := 0
 const DRESS_ELKA := 1
 const DRESS_WEDDING := 2
+const DRESS_LIMO := 3
+const DRESS_ESCORT := 4
+const DRESS_LIMO_PARKED := 5
 const ELKA_CHANCE := 0.025
 const ELKA_PACE := 0.62
 const ELKA_ACCEL := 0.55
@@ -663,6 +666,7 @@ class Driver:
 	var body_slot := -1
 	var length := 4.2
 	var size := Vector3(1.8, 1.5, 4.2)
+	var width_scale := 1.0  ## Compact parked skit cars share the body and lamp meshes.
 	var upload_paint := Color.WHITE
 	var paint := Color.WHITE:
 		set(value):
@@ -1161,6 +1165,8 @@ signal hop_refused(d: Driver)
 
 ## Filled by the owners of the walkers, using their existing movement updates.
 var walker_index := WalkerIndex.new()
+## The boar crossing's directed edges and crossing metres. Empty while the road is free.
+var crossing_lines: Dictionary[int, float] = {}
 var _cut_refresh: Array[Callable] = []
 var _committed_cuts: Dictionary[Driver, bool] = {}
 var _cut_phase_seed := 0
@@ -1448,6 +1454,9 @@ const LENS_SEEN := 120.0
 const LENS_NEAR := 4.0
 ## Room for weighted lane slots past the clear lens, even on a one-way approach.
 const LENS_SPAWN_ROOM := 32.0
+## Through a street-level lens a person this far (m) is some 30 pixels tall on a phone: farther than that nobody
+## has "seen" a moment, though it stands in the picture.
+const LENS_READS := 70.0
 ## ... and the junction cars' ground positions, so the pair test rejects far pairs on a packed
 ## array instead of reading two drivers' properties.
 var _jc_at := PackedVector2Array()
@@ -2349,6 +2358,16 @@ func _update_view() -> void:
 	_view_mid = vp * 0.5
 
 
+## A street-level lens (behind the car, inside it) is on the camera.
+func through_lens() -> bool:
+	return _lens
+
+
+## Through a street-level lens `p` is past LENS_SEEN m: something new may stand there though it is in the picture.
+func beyond_sight(p: Vector3) -> bool:
+	return _lens and (p - _cam_o).dot(_cam_forward) > LENS_SEEN
+
+
 func on_screen(p: Vector3, height: float) -> bool:
 	var r := p - _cam_o
 	if _lens:
@@ -2384,6 +2403,8 @@ static func projected_moment(at: Vector3, camera: Camera3D, rect: Rect2, player_
 	if not at.is_finite() or absf(at.y - player_y) > BODY_LEVEL_GAP:
 		return false
 	var focus := at + Vector3.UP
+	if camera.projection == Camera3D.PROJECTION_PERSPECTIVE and camera.global_position.distance_to(focus) > LENS_READS:
+		return false
 	return camera.is_position_in_frustum(focus) and rect.has_point(camera.unproject_position(focus))
 
 
@@ -2574,7 +2595,8 @@ func _try_spawn(anywhere: bool) -> bool:
 	var lane := _rng.randi() % graph.e_lanes[e]
 	var s := clampf(_slot_s[k] + _rng.randf_range(-SLOT, SLOT) * 0.5, graph.e_s0[e] + 4.0, graph.e_s1[e] - 6.0)
 	if graph.closed_at(e, s + SHUT_ROOM) or graph.closed_at(e, s - SHUT_ROOM) \
-			or graph.lane_closed(e, lane, s - SHUT_ROOM, graph.e_s1[e]):
+			or graph.lane_closed(e, lane, s - SHUT_ROOM, graph.e_s1[e]) \
+			or (not crossing_lines.is_empty() and absf(s - crossing_lines.get(e, INF)) < 12.0):
 		return false
 	var q := graph.point_at(e, s, graph.lane_offset(e, lane))
 	if keep_out.is_valid() and keep_out.call(q):
@@ -2868,6 +2890,7 @@ var _spawn_generation := 0
 
 ## Puts a driver on a lane and clears transient state so a pooled driver starts fresh.
 func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, relocating := false) -> void:
+	d.width_scale = 1.0
 	_clear_hit(d)
 	_lane_moves.detach(d)
 	_committed_cuts.erase(d)
@@ -3548,12 +3571,16 @@ func wreck_count() -> int:
 ## A persistent pool car (a wreck from add_parked_car(), the fire engine, a wedding car) leaves, its
 ## driver back to the pool. remove() keeps a persistent driver out of it.
 func drop_parked(d: Driver) -> void:
-	if d == null or not d.active:
+	if d == null or (not d.active and (not d.persistent or d.node != null or d.kind >= Kind.NODE)):
 		return
 	d.persistent = false
 	d.parked = false
 	d.ghost = false  # an unseen one (ev_tow.gd's held lane) goes back to the pool too
-	_release(d)
+	if d.active:
+		_release(d)
+	else:
+		# _release already returned the rendered slot but kept the persistent driver with its owner.
+		_free.append(d)
 
 
 ## The crash scenes: true if lane (e, lane) has nobody from s0 to s1 (with `room` m either side).
@@ -3565,6 +3592,64 @@ func lane_free(e: int, lane: int, s0: float, s1: float, room: float) -> bool:
 		if ls > s0 - room and ls < s1 + room:
 			return false
 	return _lane_moves.claims_clear(e, lane, lane, Vector2(s0 - room, s1 + room))
+
+
+## The closest driver waiting on one of the crossing's approaches. Speech picks the one
+## nearest the player, while horns can alternate between the fronts of the queues.
+func crossing_waiter(except: Driver = null, near := Vector3.INF) -> Driver:
+	var best := INF
+	var driver: Driver
+	var by_player := near.is_finite()
+	for e: int in crossing_lines:
+		for lane in graph.e_lanes[e]:
+			for d: Driver in _lane_cars[graph.e_lane0[e] + lane]:
+				var gap := crossing_lines[e] - d.ls
+				if d == except or d.in_conn or d.v >= 1.0 or gap <= 0.0 or gap >= 32.0:
+					continue
+				var score := near.distance_squared_to(d.pos) if by_player else gap
+				if score < best:
+					best = score
+					driver = d
+	return driver
+
+
+## Whether `d` stands in the queue for a street crossing on its own road.
+func crossing_ahead(d: Driver) -> bool:
+	if crossing_lines.is_empty() or d.in_conn:
+		return false
+	var gap: float = crossing_lines.get(d.edge, -INF) - d.ls
+	return gap > 0.0 and gap < 60.0
+
+
+## Clearance from the crossing plane to traffic bodies. Admission leaves braking room, and a
+## displaced car entering the strip while the family is out makes the scene clear immediately.
+func crossing_clear(lines: Dictionary[int, float], approach: bool) -> bool:
+	for e: int in lines:
+		for lane in graph.e_lanes[e]:
+			if approach and not lane_free(e, lane, lines[e] - 7.0, lines[e] + 7.0, 0.0):
+				return false
+			for d: Driver in _lane_cars[graph.e_lane0[e] + lane]:
+				var at := graph.project(e, Vector2(d.pos.x, d.pos.z)) if d.hit_shift != Vector3.ZERO else d.ls
+				var gap := lines[e] - at
+				var brake := d.v * d.v / 14.0 + d.v * 0.25 if approach else 0.0
+				if gap > -d.length * 0.5 - 2.0 and gap < d.length * 0.5 + 2.0 + brake:
+					return false
+	return true
+
+
+## A nearby driver reacting to the column's lights. It speaks before pulling back into traffic.
+func yielding_near(e: int, s: float, at: Vector3) -> Driver:
+	var best := 48.0 * 48.0
+	var driver: Driver
+	for lane in graph.e_lanes[e]:
+		for d: Driver in _lane_cars[graph.e_lane0[e] + lane]:
+			if absf(d.ls - s) > 70.0 or d.yield_t <= 0.0 or not gives_way(d):
+				continue
+			var dist := d.pos.distance_squared_to(at)
+			if dist < best:
+				best = dist
+				driver = d
+	return driver
 
 
 ## An off-rail actor owns a handle for its lifetime and supplies its live footprint
@@ -3751,7 +3836,7 @@ func _give_way_to_sirens() -> void:
 ## A town vehicle that gives way to a siren: every kind of the band and the bikes, not the police
 ## (A07, 20 Dec: BIKE comes after POLICE, so `kind < POLICE` left the bikes out), nor the car it chases.
 static func gives_way(o: Driver) -> bool:
-	return (o.kind < Kind.POLICE or o.kind == Kind.BIKE) and not o.flees
+	return (o.kind < Kind.POLICE or o.kind == Kind.BIKE) and not o.flees and o.dress < DRESS_LIMO
 
 
 ## Loop 3g-1: moves to lane `k` of its road if it is free alongside (giving way).
@@ -5475,7 +5560,15 @@ func _drive(d: Driver, dt: float) -> void:
 		else:
 			d.cross_wait = 0.0
 		d.cross_ignore -= dt
-	var yield_gap := minf(d.tram_gap, walker_gap)
+	# The whole family uses a single stop plane across each carriageway. Like a tram or
+	# walker, it binds through the ordinary controlled yield and wins over recovery crawling.
+	var crossing_gap := INF
+	if not crossing_lines.is_empty() and not d.ghost:
+		var crossing_edge := d.next_edge if d.in_conn else e
+		var crossing := crossing_lines.get(crossing_edge, -INF) as float
+		if d.ls <= crossing:
+			crossing_gap = maxf(0.0, crossing - d.ls - d.length * 0.5 - 2.5)
+	var yield_gap := minf(minf(d.tram_gap, walker_gap), crossing_gap)
 	var cut_wait := ladder and (cut_yield or (d.on_cut and not d.in_conn and d.cut_wait > 0.0))
 	var merging := not racer and binding_lead != null and binding_lead.in_conn and binding_lead.edge != e \
 			and (d.in_conn or (binding_next and graph.e_s1[e] - d.s <= PATH_AHEAD))
@@ -5570,11 +5663,12 @@ func _drive(d: Driver, dt: float) -> void:
 	if d.back != BACK_NONE:
 		pass  # turning back: no pass, no lane change, no block
 	elif racer and d.halt_e < 0:
-		# (A patrol keeps behind the car it chases, street_pursuit.gd: it is no slow car to pass.)
-		var chased := d.lights and binding_lead != null and binding_lead.flees
-		_race_overtake(d, INF if chased else leader_gap, player_gap, dt)
-		if d.race_block > 0.0 and not d.craft:
-			_race_block(d, dt)
+		if d.dress < DRESS_LIMO:
+			# A patrol keeps behind the car it chases. The column also keeps its formation.
+			var chased := d.lights and binding_lead != null and binding_lead.flees
+			_race_overtake(d, INF if chased else leader_gap, player_gap, dt)
+			if d.race_block > 0.0 and not d.craft:
+				_race_block(d, dt)
 	elif not d.route.is_empty() and d.halt_e < 0 and Manners.known_kind(d.kind):
 		_overtake(d, leader_gap, dt)
 	elif not manners:
@@ -5785,7 +5879,7 @@ func _drive(d: Driver, dt: float) -> void:
 	elif d.in_conn:
 		along = step * d.conn_pace
 	# Walker clearance uses the curve's logical metres, including on a racing line.
-	along = minf(along, minf(walker_gap, crawl_room))
+	along = minf(minf(along, crossing_gap), minf(walker_gap, crawl_room))
 	if d.line_carry != Vector2.ZERO and crawl_room == INF:
 		d.line_carry = d.line_carry.move_toward(Vector2.ZERO, LINE_EASE * step)
 	if d.line_was != null:
@@ -8118,7 +8212,7 @@ func _write(dt := 0.0) -> void:
 		if z < 1.0:
 			# Keep the rear where it is while the front disappears.
 			o -= Vector3(-s, 0.0, -c) * (1.0 - z) * d.length * 0.5
-		buf[b] = c
+		buf[b] = c * d.width_scale
 		buf[b + 1] = 0.0
 		buf[b + 2] = s * z
 		buf[b + 3] = o.x
@@ -8126,7 +8220,7 @@ func _write(dt := 0.0) -> void:
 		buf[b + 5] = 1.0
 		buf[b + 6] = 0.0
 		buf[b + 7] = o.y
-		buf[b + 8] = -s
+		buf[b + 8] = -s * d.width_scale
 		buf[b + 9] = 0.0
 		buf[b + 10] = c * z
 		buf[b + 11] = o.z

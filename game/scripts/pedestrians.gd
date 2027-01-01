@@ -19,6 +19,8 @@ const FIXED := 12
 ## Loop MW-4: guests (city_life.gd: the dog walkers, runners, Kolka, the Hyrax loop, the dog's
 ## photographers) after the fixed people, written by their owner: +0 draw calls.
 const GUESTS := 48
+## The first stop rows: people waiting under a bus shelter's roof (buses.gd `WAIT_SLOTS`).
+const SHELTERED := 10
 ## The night-buses loop: people waiting at the bus stops (buses.gd `set_stop`), after the guests:
 ## +0 draw calls.
 const STOPS := 16
@@ -624,6 +626,18 @@ func take_guests(buf: PackedFloat32Array) -> void:
 	_guests_new = true
 
 
+## The umbrellas' copy of the drawn buffer: the people waiting under a bus shelter (the first
+## SHELTERED stop rows) have none, an open one stuck out of the roof (31 Dec 2026).
+func _no_umbrella_under_roofs(drawn: PackedFloat32Array) -> PackedFloat32Array:
+	var out := drawn.duplicate()
+	var first := MAX + FIXED + GUESTS
+	for k in _order.size():
+		if _order[k] >= first and _order[k] < first + SHELTERED:
+			for j: int in [0, 1, 2, 4, 5, 6, 8, 9, 10]:
+				out[k * 16 + j] = 0.0
+	return out
+
+
 ## The night-buses loop: stop figure `i` (0..STOPS-1) at `at` facing `yaw` (as set_fixed).
 func set_stop(i: int, at: Vector3, yaw: float, shirt: Color, trousers: float) -> void:
 	var b := i * 16
@@ -1009,7 +1023,7 @@ func _process(dt: float) -> void:
 	_mm.visible_instance_count = _order.size()
 	var wet := weather != null and bool(weather.raining())
 	if wet:
-		Models.rain_sync(_umb, _mmi, true, drawn)
+		Models.rain_sync(_umb, _mmi, true, _no_umbrella_under_roofs(drawn))
 	elif _umb.visible:
 		Models.rain_sync(_umb, _mmi, false)
 	last_usec = Time.get_ticks_usec() - t0

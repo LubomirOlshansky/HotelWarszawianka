@@ -13,6 +13,7 @@ const Activities := preload("res://scripts/activities.gd")
 const Trend := preload("res://scripts/trend_job.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Main := preload("res://scripts/main.gd")
+const Hud := preload("res://scripts/hud.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 const Activity := preload("res://scripts/activity.gd")
 const ChairRace := preload("res://scripts/chair_race.gd")
@@ -279,7 +280,7 @@ func _initialize() -> void:
 	var main := Main.new()
 	await process_frame
 	main.stories = s
-	main.hud = Main.Hud.new()
+	main.hud = Hud.new()
 	root.add_child(main.hud)
 	main.wallet = Main.Wallet.new()
 	main.wallet.persistent = false

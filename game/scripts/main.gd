@@ -53,7 +53,6 @@ const PedZones := preload("res://scripts/ped_zones.gd")
 const ScooterZones := preload("res://scripts/scooter_zones.gd")
 const LaneAssist := preload("res://scripts/lane_assist.gd")
 const Heli := preload("res://scripts/heli.gd")
-const Hud := preload("res://scripts/hud.gd")
 const Missions := preload("res://scripts/missions.gd")
 const Skids := preload("res://scripts/skids.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
@@ -918,13 +917,15 @@ const LOAD_MARKS: Array[float] = [0.1, 0.26, 0.53, 0.66, 0.67, 0.85, 0.99, 1.0]
 ## The threaded requests' paths, and what they loaded (held until the build has used them, so the
 ## streamer's own `load` takes them from the cache).
 var _preload_paths: PackedStringArray = []
+## With them, not a `preload`: its 10,000 lines were held beside all the others' at the launch's peak (34 MB, check_load_memory.gd).
+const HUD := "res://scripts/hud.gd"
 var _preloaded: Array[Resource] = []
 
 
 func _start_preloads() -> void:
 	if title == null or flags.monolithic or not ((flags.prebuilt or not OS.has_feature("editor")) and flags.solo_site == ""):
 		return
-	for path in [SectorStreamer.INDEX_SCENE, SectorStreamer.PROXY_SCENE]:
+	for path in [SectorStreamer.INDEX_SCENE, SectorStreamer.PROXY_SCENE, HUD]:
 		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path, "", true) == OK:
 			_preload_paths.append(path)
 
@@ -1645,7 +1646,7 @@ func _build_world() -> void:
 	weather.spray_world = world
 	add_child(weather)
 
-	hud = Hud.new()
+	hud = (load(HUD) as GDScript).new()
 	# Loop 2a: the HUD (and the settings panel in it) works while the game is paused.
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(hud)
@@ -3062,7 +3063,7 @@ func _build_buses(data: Dictionary, world: Node3D) -> void:
 ## pedestrians' scene figures. None with --no-traffic or --crash=0. (place_scenes.gd: not its flag.)
 ## Whether the driver's camera shows `at` as seen from `from` (the street scenes keep their changes out of sight).
 func _driver_sees(at: Vector3, from: Vector3) -> bool:
-	return fcam.shows(map, cam.global_transform.basis, cam.size, from, at, settings.ghost_scale)
+	return fcam.shows(map, cam, from, at, settings.ghost_scale)
 
 
 func _build_crash_scenes() -> void:
@@ -7251,6 +7252,7 @@ func _open_streamed_city(world: Node3D, flat_mat: ShaderMaterial) -> Dictionary:
 	streamer.city_experiments = flags._exp
 	add_child(streamer)
 	streamer.sector_ready.connect(_on_sector_ready)
+	streamer.blocking_load.connect(func() -> void: _waited_frame = Engine.get_process_frames())
 	var use_prebuilt := (flags.prebuilt or not OS.has_feature("editor")) and flags.solo_site == ""
 	flags.note_barrier_look(use_prebuilt)  # W2: the prebuilt city's barriers are the look it was baked in
 	var start_position := Callable()
@@ -7297,6 +7299,10 @@ func _add_sector_lists(root: Node3D) -> void:
 		panel_states.add_sector(root)
 
 
+## The last frame that waited for a sector (a jump, the start): its things then come at once.
+var _waited_frame := -1
+
+
 ## A sector's nodes take what the rest of the city has: the night-only ones shown with the
 ## lights, small casters' shadows as _apply_extras last set them (the quality, the governor's
 ## GPU level, the wide view; loop G1).
@@ -7304,7 +7310,7 @@ func _on_sector_ready(root: Node3D) -> void:
 	_add_sector_lists(root)
 	# Loop MW-2: the storefronts first (the neon atlas, a Neon holder of their own goes in below).
 	if storefronts != null:
-		storefronts.on_sector_ready(root)
+		storefronts.on_sector_ready(root, _waited_frame == Engine.get_process_frames())
 	if buses != null:
 		buses.on_sector_ready(root)  # the night-buses loop: the sector's shelters become stops
 	var lit := tod != null and tod.lit()
