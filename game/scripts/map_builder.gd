@@ -16077,7 +16077,7 @@ func _faces_road(mid: Vector2, out: Vector2) -> bool:
 ## Where a wall of `length` metres starts in the shader's UV.x, and the UV.x a metre of it takes: a whole number of
 ## window axes `bay` wide with its middle on the wall's middle, never stretched by more than a fifth. `seat` picks which
 ## axes they are (their doors, shops and lit rooms), so neighbours differ. A wall too narrow for an axis stays blank: all
-## of it lies on the strip of an axis between its panel joint and its opening (which ends 0.42 of the axis off its middle). It used to straddle
+## of it lies on the strip of an axis between its panel joint and its shop front (which ends 0.46 of the axis off its middle). It used to straddle
 ## two axes, which put the edge of a shop front on each side of a metre-wide return (Wilcza, 2027-01-01).
 static func _bay_fit(seat: float, length: float, bay: float) -> Vector2:
 	var count := floorf(length / bay + 0.35)
@@ -16089,7 +16089,7 @@ static func _bay_fit(seat: float, length: float, bay: float) -> Vector2:
 
 
 const NEON_SCALE := 0.7     # of Neon.PIXEL's letters: a shop's word fits between its board and the windows over it
-const BLANK_TO := 0.07       # how far into an axis nothing is drawn (building.gdshader: a shop front begins at 0.08)
+const BLANK_TO := 0.036      # how far into an axis nothing is drawn (building.gdshader: a shop front begins at 0.04)
 const BLANK_JOINT := 0.045   # m left before that strip, where the shader draws a panel joint
 const FOOT_REACH := 3.5   # m: a wall that starts this low stands on the ground (UV.y of its foot)
 const STAND_MAX := 5.0    # m between a building's lowest corner and its pavement
@@ -17820,13 +17820,15 @@ func _build_street_furniture() -> void:
 		var x := float(list[i])
 		var z := float(list[i + 1])
 		var at := Vector2(x, z)
-		var slide := _off_fence(fences, at, float(list[i + 2]))
-		if is_nan(slide) or _post_in_car(posts, at, float(list[i + 2])):
+		var yaw := float(list[i + 2])
+		var slide := _off_fence(fences, at, yaw)
+		if is_nan(slide):
+			continue
+		var stood := at + Vector2(sin(yaw), cos(yaw)) * slide  # every check below is of the place it stands on
+		if _post_in_car(posts, stood, yaw):
 			continue
 		if _parked_blocked(x, z) or (not authored.has(at) and not HouseTypes.keeps_parked(at)):
 			continue  # a landmark's clear spot, or a zone that parks thinner (house types)
-		var yaw := float(list[i + 2])
-		var stood := at + Vector2(sin(yaw), cos(yaw)) * slide
 		if _on_other_car(spots, near_spots, stood, yaw):
 			continue
 		spots.append(Transform3D(Basis(Vector3.UP, yaw), Vector3(stood.x, terrain_height(stood.x, stood.y), stood.y)))
