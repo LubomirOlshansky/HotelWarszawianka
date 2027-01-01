@@ -59,7 +59,7 @@
 		"next_call": 90
 	},
 	"street_moments": {
-		"_note": "The street's beat (road_rules.gd; docs/design/eventful-drives.md). Moving seconds since the last moment the player saw: major_gap between two big ones (police scenes, the ambulance, the wedding), small_gap between two small ones (a van, a bump, a club, a scooter's wipeout), apart between a big and a small one. kind_gap: a kind that was seen rests this long. A placed moment is met lookahead driving seconds later, so what the player meets is that much further apart than the gap. site_gap and site_metres: not again at the same place. roof_first and roof_quiet: a car with something odd on its roof (roof_cargo.gd) fills the street after roof_quiet moving seconds without any moment, at the soonest roof_first into the game.",
+		"_note": "The street's beat (road_rules.gd; docs/design/eventful-drives.md). Moving seconds since the last moment the player saw: major_gap between two big ones (police scenes, the ambulance, the wedding), small_gap between two small ones (a van, a bump, a club, a scooter's wipeout), apart between a big and a small one. kind_gap: a kind that was seen rests this long. A placed moment is met lookahead driving seconds later, so what the player meets is that much further apart than the gap. site_gap and site_metres: not again at the same place. roof_first and roof_quiet: a car with something odd on its roof (roof_cargo.gd) fills the street after roof_quiet moving seconds without any moment, at the soonest roof_first into the game. kamikaze_first, kamikaze_gap, kamikaze_quiet: a taxi that stops or turns in front of the player (kamikaze_taxi.gd), in moving seconds: the first, between two, and after any other moment.",
 		"major_gap": [70, 92],
 		"small_gap": [24, 34],
 		"apart": 12,
@@ -72,7 +72,10 @@
 		"boar_rest": 480,
 		"motorcade_rest": 720,
 		"roof_first": 12,
-		"roof_quiet": 23
+		"roof_quiet": 23,
+		"kamikaze_first": 75,
+		"kamikaze_gap": 190,
+		"kamikaze_quiet": 8
 	},
 	"place_scenes": {
 		"_note": "The scenes that belong to a place (place_scenes.gd). talk_gap: seconds between two lines of a scene the player is near. again: seconds before the same surprise may come again, a game day. The street_moments beat above decides the rest.",

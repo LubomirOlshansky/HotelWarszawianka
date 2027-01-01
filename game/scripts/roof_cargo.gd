@@ -96,6 +96,11 @@ func waiting() -> bool:
 	return (active() and not bool(out["seen"]) and float(out["age"]) < Rules.WAITING_SECONDS) or life._recency.moving - _met_at < Rules.APART
 
 
+## Something else has just been met: the quiet time starts again.
+func met() -> void:
+	_met_at = life._recency.moving
+
+
 ## Every frame: a load stands where its car is drawn.
 func frame() -> void:
 	if not out.is_empty():
@@ -125,7 +130,7 @@ func step(dt: float, v: Array) -> void:
 	if not on or (life._recency.moving < FIRST and forced == ""):
 		return
 	_wait -= dt
-	if _wait > 0.0 or bool(v[2]) or life._quiet() or not life._prepared_near.is_empty():
+	if _wait > 0.0 or bool(v[2]) or life._quiet() or not life._prepared_near.is_empty() or (life.kamikaze != null and life.kamikaze.waiting()):
 		return
 	_wait = LOOK
 	if not _prepare():

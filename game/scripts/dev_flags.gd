@@ -313,6 +313,8 @@ var pursuit_flag := ""
 var motorcade_flag := ""
 ## Road life (roof_cargo.gd): --roof=now or =<load> (a car with that on its roof at once, out of the beat), =0 (none), =on.
 var roof_flag := ""
+## Road life (kamikaze_taxi.gd): --kamikaze=now, =stop or =turn (one taxi after another, out of the beat), =0 (none), =on.
+var kamikaze_flag := ""
 ## The streak for daring driving (daring.gd): --daring=0 (none), =on (in a test run too), =log (on, with a line for each thing).
 var daring_flag := ""
 var boar_crossing_flag := ""
@@ -1558,6 +1560,8 @@ func parse_with(args: PackedStringArray) -> void:
 			motorcade_flag = arg.trim_prefix("--motorcade=")
 		elif arg.begins_with("--daring="):
 			daring_flag = arg.trim_prefix("--daring=")
+		elif arg.begins_with("--kamikaze="):
+			kamikaze_flag = arg.trim_prefix("--kamikaze=")
 		elif arg.begins_with("--roof="):
 			roof_flag = arg.trim_prefix("--roof=")
 		elif arg == "--elka=stall":

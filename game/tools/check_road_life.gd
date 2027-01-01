@@ -48,6 +48,7 @@ const Pursuit := preload("res://scripts/street_pursuit.gd")
 const BoarCrossing := preload("res://scripts/boar_crossing.gd")
 const Motorcade := preload("res://scripts/motorcade.gd")
 const RoofCargo := preload("res://scripts/roof_cargo.gd")
+const Kamikaze := preload("res://scripts/kamikaze_taxi.gd")
 const RoofModels := preload("res://scripts/roof_models.gd")
 const RiderModels := preload("res://scripts/rider_models.gd")
 const Hud := preload("res://scripts/hud.gd")
@@ -175,6 +176,7 @@ func _run() -> void:
 	await _check_elka(map, digest)
 	await _check_elka_stall(map, digest)
 	await _check_roof(map, digest)
+	await _check_kamikaze(map, digest)
 	await _check_passes(map)
 	if problems.is_empty():
 		print("check_road_life: OK (%s)" % " · ".join(digest))
@@ -2281,6 +2283,71 @@ func _check_roof(map: Node3D, digest: PackedStringArray) -> void:
 	if d.active:
 		traffic.remove(d)
 	_pool_whole(bits[1], "roof")
+	_free(bits)
+	await process_frame
+
+
+## The kamikaze taxi: never on a street that has just had its moment, acts only with room to brake, stands in its lane
+## with the hazards on, a turn with no road back becomes a stop, and it is an ordinary taxi again after.
+func _check_kamikaze(map: Node3D, digest: PackedStringArray) -> void:
+	var bits := _life(map, 0)
+	await process_frame
+	var life: RoadLife = bits[0]
+	var traffic: Traffic = bits[1]
+	var car: Node3D = bits[2]
+	var cam: Camera3D = bits[6]
+	var g := life.graph
+	life.roof = null
+	life.kamikaze = Kamikaze.new(life)
+	var it: Kamikaze = life.kamikaze
+	var at := g.point_at(0, 60.0, g.lane_offset(0, 0))
+	car.global_position = Vector3(at.x, 0.0, at.y)
+	car.rotation.y = -PI * 0.5
+	traffic.player_pos = car.global_position
+	cam.global_transform = Transform3D(Basis.IDENTITY, Vector3(at.x + 30.0, 50.0, at.y)).looking_at(Vector3(at.x + 30.0, 0.0, at.y), Vector3.FORWARD)
+	cam.size = 60.0
+	cam.reset_physics_interpolation()
+	traffic._update_view()
+	await process_frame  # a camera answers from where it was last drawn
+	var driving := [car.global_position, 50.0, false, 10.0]
+	var d := traffic.add_car(0, 0, 150.0, 0, Color.WHITE, Traffic.DRESS_NONE, Traffic.Kind.TAXI)
+	d.persistent = false
+	d.v = 8.0
+	life._recency.moving = 1000.0
+	life._recency._small_at = 1000.0 - Kamikaze.QUIET + 1.0
+	it.step(RoadLife.TICK, driving)
+	_want(not it.active(), "kamikaze: within the quiet time of another moment")
+	life._recency._small_at = -INF
+	it.forced = "turn"
+	it._wait = 0.0
+	it.step(RoadLife.TICK, driving)
+	if not it.active():
+		problems.append("kamikaze: none with a taxi ahead")
+	else:
+		_want(it.out["d"] == d and d.persistent and life.waits(), "kamikaze: not on the town's own taxi, or the beat not told")
+		it.step(RoadLife.TICK, driving)
+		_want(int(it.out["state"]) == 0, "kamikaze: it acts 90 m ahead")
+		for metres: float in [12.0, 34.0]:
+			d.pos = car.global_position + Vector3(metres, 0.0, 0.0)
+			traffic._update_view()
+			for i in ceili((Kamikaze.TURN_TRIES + 0.5) / RoadLife.TICK):
+				it.step(RoadLife.TICK, driving)
+			_want((int(it.out["state"]) == 1) == (metres > 20.0), "kamikaze: %.0f m ahead at 50 km/h it %s" % [metres, "acts" if metres < 20.0 else "does nothing"])
+		_want(it.out["act"] == &"stop" and d.speed_factor == 0.0 and d.indicator == Traffic.Indicator.HAZARDS, "kamikaze: it doesn't stand with its hazards on")
+		for i in ceili((Kamikaze.STOPS + 0.5) / RoadLife.TICK):
+			it.step(RoadLife.TICK, driving)
+		_want(d.speed_factor > 1.0 and d.indicator == Traffic.Indicator.OFF and not life.waits(), "kamikaze: it stands for good")
+		d.pos = car.global_position - Vector3(40.0, 0.0, 0.0)
+		it.step(RoadLife.TICK, driving)
+		_want(not it.active() and not d.persistent and d.speed_factor <= 1.1, "kamikaze: not let go behind the player")
+		it.forced = ""
+		it._wait = 0.0
+		it.step(RoadLife.TICK, driving)
+		_want(not it.active() and it._next_at > life._recency.moving + 60.0, "kamikaze: another at once")
+		digest.append("kamikaze: one stop")
+	if d.active:
+		traffic.remove(d)
+	_pool_whole(bits[1], "kamikaze")
 	_free(bits)
 	await process_frame
 

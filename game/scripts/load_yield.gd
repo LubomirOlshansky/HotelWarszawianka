@@ -54,7 +54,7 @@ const LATE: Array[String] = ["missions", "promo_mode", "rivals", "rides", "eggs"
 		"napkin", "tape", "landmarks/jarmark", "trend_job", "tajny_klient", "old_tram", "campus_cart", "street_meet", "boat_race",
 		"shisha", "ev_tow", "striker_lift", "cow_lift", "speaker_lift", "drift_event", "chair_race", "river_race",
 		"vipkac_shop", "vipkac_drop", "closed_race", "rally", "wedding", "bus_tour", "boar_rush", "toilet_run", "taken_way",
-		"story_quests", "bar_crawl", "roundup_job", "packs", "fans", "event_day", "wellness", "crash_scenes", "daring", "roof_cargo", "road_life"]
+		"story_quests", "bar_crawl", "roundup_job", "packs", "fans", "event_day", "wellness", "crash_scenes", "daring", "roof_cargo", "kamikaze_taxi", "road_life"]
 ## Two, so that the next is under way when the title's frame comes that asks for more; not all, as each
 ## would hold a worker while it waits for the one the engine compiles.
 const LATE_AT_ONCE := 2

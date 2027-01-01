@@ -232,6 +232,10 @@ var motorcade := Motorcade.new(self)
 var roof: RefCounted
 var roof_flag := ""
 var _roof_on := true
+## kamikaze_taxi.gd, loaded in `setup` too.
+var kamikaze: RefCounted
+var kamikaze_flag := ""
+var _kamikaze_on := true
 var _boar_now := false
 var _column_now := false
 var _column_loop := false
@@ -344,6 +348,8 @@ func install(ctx) -> bool:
 		_stall_now = f.elka_stall
 		roof_flag = f.roof_flag
 		_roof_on = roof_flag != "0" and (f._crash_auto or roof_flag != "")
+		kamikaze_flag = f.kamikaze_flag
+		_kamikaze_on = kamikaze_flag != "0" and (f._crash_auto or kamikaze_flag != "")
 	return true
 
 
@@ -363,6 +369,9 @@ func setup(seed_value := -1) -> void:
 		roof.forced = "" if roof_flag == "on" else roof_flag
 		if traffic.has_signal("bumped_driver"):
 			traffic.bumped_driver.connect(roof.bumped)
+	if _kamikaze_on:
+		kamikaze = (load("res://scripts/kamikaze_taxi.gd") as GDScript).new(self)
+		kamikaze.forced = "" if kamikaze_flag == "on" else kamikaze_flag
 	if crossing.on:
 		crossing.setup(traffic.get_world_3d(), _map_data)
 		_boar_next = _next_boar_try()
@@ -404,9 +413,9 @@ func _exit_tree() -> void:
 	if motorcade.active() and is_instance_valid(traffic):
 		motorcade.end()
 	if log_on:
-		_log("end (%d sent, %d of them fire engines, %d let through, %d blocked, %d hit, %d honks; %d convoys, %d guests, %d Elka lines, %d pursuits, %d roof loads, %d of them seen)" % [
+		_log("end (%d sent, %d of them fire engines, %d let through, %d blocked, %d hit, %d honks; %d convoys, %d guests, %d Elka lines, %d pursuits, %d roof loads, %d of them seen, %d kamikaze taxis)" % [
 				sent, fires, thanked, blocked, hits, honks, convoys, guests, elka_lines, pursuit.sent,
-				roof.sent if roof != null else 0, roof.seen if roof != null else 0])
+				roof.sent if roof != null else 0, roof.seen if roof != null else 0, kamikaze.acted if kamikaze != null else 0])
 
 
 ## One tick, `dt` seconds after the last.
@@ -435,7 +444,9 @@ func step(dt: float) -> void:
 			_convoy_step(dt, v)
 	if roof != null:
 		roof.step(dt, v)
-	if not _big_out() and stall.is_empty() and not _roof_waiting():
+	if kamikaze != null:
+		kamikaze.step(dt, v)
+	if not _big_out() and stall.is_empty() and not waits():
 		if _boar_now or _column_now:
 			_stage_now(v)
 		elif _pursuit_now and not _quiet() and not _peer_active():
@@ -454,11 +465,18 @@ func moment_status() -> Dictionary:
 	return _recency.status(crossing.active() or motorcade.active() or not convoy.is_empty() or pursuit.running() \
 			or not (run.is_empty() or bool(run["done"])),
 			(not stall.is_empty() and float(stall["t"]) >= 0.0), _prepared_near,
-			_roof_waiting())
+			waits())
 
 
-func _roof_waiting() -> bool:
-	return roof != null and roof.waiting()
+## The load on a roof or the taxi is on its way to the player.
+func waits() -> bool:
+	return (roof != null and roof.waiting()) or (kamikaze != null and kamikaze.waiting())
+
+
+## The taxi did its thing: the roof cargo, a filler, waits its quiet time again.
+func met_small() -> void:
+	if roof != null:
+		roof.met()
 
 
 ## A big moment of this owner's has its cars on the street.
@@ -1148,7 +1166,7 @@ func _stall_step(dt: float, v: Array) -> void:
 		_stall_play(dt, v)
 		return
 	_stall_wait -= dt
-	if _stall_wait > 0.0 or _big_out() or _roof_waiting() or not _prepared_near.is_empty() \
+	if _stall_wait > 0.0 or _big_out() or waits() or not _prepared_near.is_empty() \
 			or bool(v[2]) or car == null or _quiet():
 		return
 	_stall_wait = STALL_LOOK

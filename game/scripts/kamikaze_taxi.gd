@@ -1,0 +1,264 @@
+extends RefCounted
+## The kamikaze taxi (F, 2027-01-01): a tired liftback with a taxi sign, ahead of the player in free driving, that does
+## what nobody expects. It cuts into the player's lane and stops dead for a fare nobody else can see, or swings round across the street.
+## The wild taxis that race and cut in are crazy_drivers.gd's; this is the one who never looks in the mirror.
+##
+## road_life.gd owns it and steps it at 4 Hz. A town taxi going the player's way is taken, or one is put out where the
+## player can't see it appear. It dawdles until the player is REACT seconds of their own speed away, then acts, so there
+## is always room to brake or go round (never nearer than LEAST.x). Each act once before one comes again. No card and no
+## pay: getting past it closely is daring.gd's business. Then it drives off in a hurry as ordinary traffic.
+
+const RouteAhead := preload("res://scripts/route_ahead.gd")
+const LaneGraph := preload("res://scripts/lane_graph.gd")
+const Rules := preload("res://scripts/road_rules.gd")
+const Exposure := preload("res://scripts/street_exposure.gd")
+const Traffic := preload("res://scripts/traffic.gd")
+const Pacer := preload("res://scripts/pacer.gd")
+
+const ACTS: Array[StringName] = [&"stop", &"turn"]
+const FAMILY := &"kamikaze_taxi"
+## Moving seconds before the first one and between two.
+static var FIRST: float = Pacer.num("street_moments", "kamikaze_first")
+static var GAP: float = Pacer.num("street_moments", "kamikaze_gap")
+## The street has had no other moment for this long.
+static var QUIET: float = Pacer.num("street_moments", "kamikaze_quiet")
+const LOOK := 1.0
+## Where one is taken or put out, metres ahead.
+const AHEAD := Vector2(45.0, 120.0)
+const SIDE := 9.0
+## It is slower than the town until it acts, so the player catches up; then it is late.
+const DAWDLE := 0.45
+const HURRY := 1.45
+## It acts when the player is this many seconds behind it at their speed, between LEAST.x and LEAST.y metres.
+const REACT := {&"stop": 3.4, &"turn": 2.7}
+const LEAST := Vector2(20.0, 46.0)
+## Below this speed (km/h) of the player's nothing happens: behind a crawling car it is no joke.
+const SLOWEST := 22.0
+const STOPS := 6.0
+## It acts only with this much open road before it.
+const CLEAR := 24.0
+## The cut into the player's lane takes at most this long, then it stops where it is.
+const CUTS := 1.6
+const TURN_SPEED := 5.0
+## A turn that finds no room for this long becomes a stop.
+const TURN_TRIES := 2.0
+## It was never met: over after LIFE s, or once it is BEHIND m behind or FAR m off.
+const LIFE := 40.0
+const BEHIND := 15.0
+const FAR := 200.0
+const RETRY := 0.4
+const BUBBLE := Color("#f3c72b")
+## Sun-tired white, beige and grey.
+const PAINT: Array[String] = ["#d6d8da", "#cbbd9f", "#a9adb0"]
+
+var life: Node
+## An act a test asks for, at once and out of the beat ("" none, "now" any).
+var forced := ""
+## The one on the road: {d, generation, act, n, pace, age, t, state, try_at, spoke}; {}: none. `state` 0 comes, 1 acts, 2 leaves.
+var out := {}
+var sent := 0
+var acted := 0
+var _next_at := FIRST
+var _wait := 0.0
+var _last := &""
+
+
+func _init(owner: Node) -> void:
+	life = owner
+
+
+func active() -> bool:
+	return not out.is_empty()
+
+
+## Until it has acted no other small scene starts.
+func waiting() -> bool:
+	return active() and int(out["state"]) < 2
+
+
+func step(dt: float, v: Array) -> void:
+	if active():
+		_follow(dt, v)
+		return
+	_wait -= dt
+	if _wait > 0.0 or bool(v[2]) or float(v[1]) < SLOWEST or life._quiet():
+		return
+	_wait = LOOK
+	if forced == "" and (life._recency.moving < _next_at or not _room()):
+		return
+	_send(v)
+
+
+func _room() -> bool:
+	if life.waits() or not life._prepared_near.is_empty() or not life.stall.is_empty():
+		return false
+	for row: Dictionary in [life._recency.status(false)] + Rules.ask(life.peers):
+		if minf(float(row["small_age"]), float(row["major_age"])) < QUIET or bool(row["small_waiting"]) \
+				or not (row["prepared_near"] as Dictionary).is_empty():
+			return false
+	return true
+
+
+func _send(v: Array) -> void:
+	var me: Vector3 = v[0]
+	var b: Vector3 = life.car.global_basis.z
+	var way := -Vector2(b.x, b.z).normalized()
+	var d := _town_taxi(me, way)
+	var borrowed := d != null
+	if d == null:
+		d = _new_taxi(me, way, maxf(float(v[1]) / 3.6, 8.0))
+	if d == null:
+		return
+	sent += 1
+	var act := _pick(d)
+	out = {"d": d, "generation": d.generation, "act": act, "n": sent, "pace": d.speed_factor, "age": 0.0, "t": 0.0, "state": 0, "try_at": 0.0, "spoke": false}
+	_last = act
+	d.persistent = true
+	d.speed_factor = DAWDLE
+	life._log("kamikaze: %s by a taxi %s %d m ahead" % [act, "of the town's" if borrowed else "put there", roundi(d.pos.distance_to(me))])
+
+
+func _pick(d: Traffic.Driver) -> StringName:
+	if ACTS.has(StringName(forced)):
+		return StringName(forced)
+	return &"turn" if _last != &"turn" and life.graph.e_reverse[d.edge] >= 0 else &"stop"
+
+
+func _fits(d: Traffic.Driver) -> bool:
+	return d.kind == Traffic.Kind.TAXI and not (d.persistent or d.parked or d.ghost or d.in_conn) and d.crazy == 0 and d.node == null \
+			and d.race_accel <= 0.0 and d.tag == "" and d.edge >= 0 and life.graph.e_tn[d.edge] < 0
+
+
+func _town_taxi(me: Vector3, way: Vector2) -> Traffic.Driver:
+	var best: Traffic.Driver
+	var least := INF
+	for d: Traffic.Driver in life.traffic.drivers():
+		if not _fits(d) or absf(d.pos.y - me.y) > Traffic.BODY_LEVEL_GAP:
+			continue
+		var rel := Vector2(d.pos.x - me.x, d.pos.z - me.z)
+		var along := rel.dot(way)
+		if along < AHEAD.x or along > AHEAD.y or along > least or absf(rel.cross(way)) > SIDE or Vector2(-sin(d.yaw), -cos(d.yaw)).dot(way) < 0.9:
+			continue
+		least = along
+		best = d
+	return best
+
+
+func _new_taxi(me: Vector3, way: Vector2, speed: float) -> Traffic.Driver:
+	var ask := RouteAhead.Request.new()
+	ask.arrival = Vector2(AHEAD.x / speed, AHEAD.y / speed)
+	ask.reach = AHEAD.y
+	ask.surfaces = RouteAhead.Surface.GROUND
+	var traffic: Traffic = life.traffic
+	var graph: LaneGraph = life.graph
+	for c: Dictionary in RouteAhead.candidates(graph, {}, me, way, speed, ask):
+		var e: int = c["edge"]
+		var s: float = c["s"]
+		var lane: int = c["lane"]
+		var q := graph.point_at(e, s, graph.lane_offset(e, lane))
+		var at := Vector3(q.x, graph.height(e, s), q.y)
+		if (traffic.on_screen(at, 2.5) and not (traffic.through_lens() and at.distance_to(me) > 92.0)) \
+				or not traffic.lane_free(e, lane, s - 9.0, s + 9.0, 0.0):
+			continue
+		var d := traffic.add_car(e, lane, s, 0, Color(PAINT[life._rng.randi() % PAINT.size()]), Traffic.DRESS_NONE, Traffic.Kind.TAXI)
+		if d != null:
+			d.v = 6.0
+		return d
+	return null
+
+
+func _follow(dt: float, v: Array) -> void:
+	var d: Traffic.Driver = out["d"]
+	if not d.active or d.generation != int(out["generation"]):
+		_over("gone")
+		return
+	out["age"] = float(out["age"]) + dt
+	var me: Vector3 = v[0]
+	var b: Vector3 = life.car.global_basis.z
+	var way := -Vector2(b.x, b.z)
+	var rel := Vector2(d.pos.x - me.x, d.pos.z - me.z)
+	var along := rel.dot(way)
+	var away := d.pos.distance_to(me)
+	match int(out["state"]):
+		0:
+			var speed := float(v[1]) / 3.6
+			if away < clampf(speed * float(REACT[out["act"]]), LEAST.x, LEAST.y) and away > maxf(speed * 2.0, LEAST.x * 0.8) and along > 0.0 \
+					and absf(rel.cross(way)) < SIDE and Vector2(-sin(d.yaw), -cos(d.yaw)).dot(way) > 0.85 \
+					and not d.in_conn and d.v > 1.5 and _open_road(d) and life.traffic.moment_visible(d.pos, me.y):
+				_act(d, dt, float(v[1]))
+		1:
+			out["t"] = float(out["t"]) + dt
+			if out["act"] == &"stop" and d.speed_factor > 0.0 and (float(out["t"]) > CUTS or d.lane == _lane_of(d, me) and absf(d.off - d.off_target) < 0.5):
+				d.speed_factor = 0.0
+				d.indicator = Traffic.Indicator.HAZARDS
+			if not bool(out["spoke"]) and life._clock >= float(out["try_at"]):
+				out["try_at"] = life._clock + RETRY
+				out["spoke"] = _say(d)
+				if bool(out["spoke"]):
+					life._log("kamikaze: says its line")
+			if float(out["t"]) > (STOPS if out["act"] == &"stop" else 2.5):
+				out["state"] = 2
+				d.speed_factor = HURRY
+				d.indicator = Traffic.Indicator.OFF
+	if int(out["state"]) != 1 and (float(out["age"]) > LIFE or along < -BEHIND or away > FAR or life._quiet()):
+		_over("done" if int(out["state"]) == 2 else "not met")
+
+
+func _act(d: Traffic.Driver, dt: float, kmh: float) -> void:
+	if out["act"] == &"turn" and not _turn(d):
+		out["t"] = float(out["t"]) + dt
+		if float(out["t"]) < TURN_TRIES:
+			return
+		out["act"] = &"stop"
+	if out["act"] == &"stop":
+		var lane := _lane_of(d, life.car.global_position)
+		if lane != d.lane:
+			life.traffic._change_lane_to(d, lane)
+	out["state"] = 1
+	out["t"] = 0.0
+	acted += 1
+	life.met_small()
+	var generation := d.generation
+	Exposure.report(&"road_life", FAMILY, out["n"], Exposure.Stage.ACTION,
+			func() -> Variant: return d.pos if d.active and d.generation == generation else null, false, "", Exposure.Moment.SMALL)
+	life._log("kamikaze: %s %d m ahead at %d km/h" % [out["act"], roundi(d.pos.distance_to(life.car.global_position)), roundi(kmh)])
+
+
+## Nothing ahead of it to stop for: in a queue or at a red light its stop would be no surprise.
+func _open_road(d: Traffic.Driver) -> bool:
+	return life.traffic._red_gap(d) > CLEAR and life.traffic.lane_free(d.edge, d.lane, d.s + d.length * 0.5 + 1.0, d.s + CLEAR, 0.0)
+
+
+## The lane of the taxi's road that `at` is in, its own where that is no lane beside it.
+func _lane_of(d: Traffic.Driver, at: Vector3) -> int:
+	var graph: LaneGraph = life.graph
+	var right := Vector2(cos(d.yaw), -sin(d.yaw))
+	var k := roundi((d.off + Vector2(at.x - d.pos.x, at.z - d.pos.z).dot(right) - graph.lane_offset(d.edge, 0)) / graph.e_lw[d.edge])
+	return k if absi(k - d.lane) == 1 and k >= 0 and k < graph.e_lanes[d.edge] else d.lane
+
+
+func _turn(d: Traffic.Driver) -> bool:
+	var graph: LaneGraph = life.graph
+	var rev := graph.e_reverse[d.edge]
+	if rev < 0:
+		return false
+	return life.traffic.turn_round(d, rev, clampf(graph.e_len[d.edge] - d.s, graph.e_s0[rev] + 0.5, maxf(graph.e_s1[rev] - 1.0, graph.e_s0[rev] + 0.5)), TURN_SPEED)
+
+
+func _say(d: Traffic.Driver) -> bool:
+	return life.dialogue == null or not life.dialogue.say_reaction(d.speech_anchor(0.0), "", life.LINES, "kamikaze_%s" % out["act"], 3.2, BUBBLE,
+			d.size.y + 0.9, true, "crazy").is_empty()
+
+
+func _over(why: String) -> void:
+	var d: Traffic.Driver = out["d"]
+	if d.active and d.generation == int(out["generation"]):
+		d.speed_factor = out["pace"]
+		d.persistent = false
+		if d.indicator == Traffic.Indicator.HAZARDS:
+			d.indicator = Traffic.Indicator.OFF
+	if int(out["state"]) > 0:
+		Exposure.report(&"road_life", FAMILY, out["n"], Exposure.Stage.CLEARED)
+		_next_at = life._recency.moving + GAP * life._rng.randf_range(0.8, 1.3)
+	life._log("kamikaze: %s after %.0f s" % [why, out["age"]])
+	out = {}
