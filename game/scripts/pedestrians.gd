@@ -6,6 +6,7 @@ extends Node3D
 
 const ViewGraphics := preload("res://scripts/view_graphics.gd")
 const Models := preload("res://scripts/models.gd")
+const ScenePeople := preload("res://scripts/scene_people.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const MapBuilderStatic := preload("res://scripts/map_builder.gd")
@@ -24,8 +25,7 @@ const SHELTERED := 10
 ## The night-buses loop: people waiting at the bus stops (buses.gd `set_stop`), after the guests:
 ## +0 draw calls.
 const STOPS := 16
-## The crash scenes (crash_scenes.gd `set_scene`): the people at a crash, after the stop figures:
-## the two drivers, the officer, the paramedic and the onlookers filming. +0 draw calls.
+## Road and pavement casts share a separate batch, hidden between scenes.
 const SCENE := 7
 const CELL := 48.0
 const MARGIN := 20.0
@@ -166,7 +166,7 @@ var _alive_count := 0
 var _filled := false
 var _full_time := 0.0
 var _mm: MultiMesh
-## Which row of `_buf` each drawn place holds (instance_buffers.gd `living`): 143 slots, about 40 people.
+## Which row of `_buf` each drawn place holds (instance_buffers.gd `living`).
 var _order := PackedInt32Array()
 var _mmi: MultiMeshInstance3D
 ## The people's umbrellas (+1 draw call while it rains).
@@ -180,8 +180,11 @@ var guest_filter := Callable()
 ## The night-buses loop: the stop figures' instances (STOPS × 16), the buffer's tail.
 var _stop_buf := PackedFloat32Array()
 var _stops_new := false
-## The crash scenes: the scene's people (SCENE × 16), after the stop figures.
+## Scene slots keep their own buffer and fill one draw only while the scene stands.
 var _scene_buf := PackedFloat32Array()
+var _scene_order := PackedInt32Array()
+var _scene_mmi: MultiMeshInstance3D
+var _scene_dirty := false
 ## What `reserve` keeps clear of walkers: id -> (x, z, radius), and the footways' stretches in it.
 var _kept := {}
 var _kept_on := {}
@@ -376,10 +379,10 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 	InstanceBuffers.prepare(_mm)
 	_mm.mesh = Models.walker_family()
 	pose_low(POSE_STILL, Basis.IDENTITY)  # builds the dive's contact table now, not on the first dive (audit 20 Dec)
-	_mm.instance_count = MAX + FIXED + GUESTS + STOPS + SCENE
+	_mm.instance_count = MAX + FIXED + GUESTS + STOPS
 	# Loop MW-4: the whole demo map (the guests stand at Plac Zbawiciela, z 1600, and beyond).
 	_mm.custom_aabb = AABB(Vector3(-6000, -300, -6000), Vector3(12000, 900, 12000))
-	_buf.resize((MAX + FIXED + GUESTS + STOPS + SCENE) * 16)
+	_buf.resize((MAX + FIXED + GUESTS + STOPS) * 16)
 	_buf.fill(0.0)
 	_stop_buf.resize(STOPS * 16)
 	_stop_buf.fill(0.0)
@@ -394,6 +397,12 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 	add_child(mmi)
 	_mmi = mmi
 	_umb = Models.umbrella_twin(mmi)
+	_scene_mmi = MultiMeshInstance3D.new()
+	_scene_mmi.name = "ScenePeople"
+	_scene_mmi.material_override = mat
+	_scene_mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_scene_mmi.hide()
+	add_child(_scene_mmi)
 
 
 ## Loop 10a: nobody walks footway i: it crosses the water at ground level between its ends,
@@ -657,20 +666,51 @@ func clear_stop(i: int) -> void:
 	_stops_new = true
 
 
-## The crash scenes: scene person `i` (0..SCENE-1) at `at` facing `yaw` (as set_fixed).
+## Scene person `i` (0..SCENE-1) at `at` facing `yaw`. The alpha carries trousers, pose and outfit.
 func set_scene(i: int, at: Vector3, yaw: float, shirt: Color, trousers: float) -> void:
 	var c := cos(yaw)
 	var s := sin(yaw)
 	var row := PackedFloat32Array([c, 0.0, s, at.x, 0.0, 1.0, 0.0, at.y, -s, 0.0, c, at.z, shirt.r, shirt.g, shirt.b, trousers])
 	for k in 16:
 		_scene_buf[i * 16 + k] = row[k]
-	_stops_new = true
+	_queue_scene()
 
 
 func clear_scene(i: int) -> void:
+	if _scene_buf[i * 16 + 5] == 0.0:
+		return
 	for k in 12:
 		_scene_buf[i * 16 + k] = 0.0
-	_stops_new = true
+	_queue_scene()
+
+
+## Coalesce a cast's writes, including a clear and a new cast in the same tick.
+func _queue_scene() -> void:
+	if not _scene_dirty:
+		_scene_dirty = true
+		_draw_scene.call_deferred()
+
+
+func _draw_scene() -> void:
+	_scene_dirty = false
+	var drawn := InstanceBuffers.living(_scene_buf, _scene_order)
+	_scene_mmi.visible = not _scene_order.is_empty()
+	var mm := _scene_mmi.multimesh
+	if _scene_order.is_empty():
+		if mm != null:
+			mm.visible_instance_count = 0
+		return
+	if mm == null:
+		mm = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		InstanceBuffers.prepare(mm)
+		mm.mesh = ScenePeople.mesh(ScenePeople.Family.ROAD)
+		mm.instance_count = SCENE
+		mm.custom_aabb = _mm.custom_aabb
+		_scene_mmi.multimesh = mm
+	InstanceBuffers.send(mm.get_rid(), drawn)
+	mm.visible_instance_count = _scene_order.size()
 
 
 signal person_disturbed
@@ -1017,7 +1057,6 @@ func _process(dt: float) -> void:
 		_buf.resize((MAX + FIXED) * 16)
 		_buf.append_array(_guest_buf)
 		_buf.append_array(_stop_buf)
-		_buf.append_array(_scene_buf)
 	var drawn := InstanceBuffers.living(_buf, _order)
 	InstanceBuffers.send(_mm.get_rid(), drawn)
 	_mm.visible_instance_count = _order.size()

@@ -18,6 +18,7 @@ signal knocked(at: Vector3, gain: float, by_car: bool)
 
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
+const KerbModels := preload("res://scripts/kerb_models.gd")
 
 const CAP := 8
 const GRAVITY := 9.8
@@ -408,9 +409,4 @@ static func unit(mesh: ArrayMesh, size: Vector3) -> ArrayMesh:
 
 ## A unit carton: the instance's paint, a strip of bright tape over the top and round the ends, a label.
 static func box_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	Models.box(st, Vector3.ZERO, Vector3.ONE, Color.WHITE, Models.PAINT)
-	Models.box(st, Vector3.ZERO, Vector3(1.02, 1.02, 0.2), Color("#ffd23f"))
-	Models.box(st, Vector3(0.22, 0.0, 0.3), Vector3(0.36, 1.02, 0.28), Color("#f6f3ea"))
-	return st.commit()
+	return KerbModels.carton_mesh()

@@ -35,11 +35,12 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const LooseBoxes := preload("res://scripts/loose_boxes.gd")
 const StageProps := preload("res://scripts/stage_props.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
+const ScenePeople := preload("res://scripts/scene_people.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Props := preload("res://scripts/props.gd")
 
 const KINDS := ["parcels", "scooter_stop", "clamp", "dog", "tills", "dig", "manhole"]
-## Per kind: the hours it is on, the figures [their tag, shirt, trousers 0..1] (the first is the one the driver
+## Per kind: the hours it is on, the figures [their tag, shirt paint, trousers 0..1] (the first is the one the driver
 ## has to see), its lines (dialogue.json), and who talks: [figure, tag] in turn, before the turn and after it.
 const CAST := {
 	"parcels": {"hours": Vector2(8.0, 21.0), "people": [["courier", "#e0503a", 0.1]], "lines": "parcel_scene",
@@ -134,7 +135,7 @@ const WRITER_AT := Vector2(0.95, 1.35)
 const ROUND: Array[Vector2] = [Vector2(1.0, 0.25), Vector2(-1.3, 0.25)]
 const WALK := 1.1
 ## The lizak: over the ground, to the officer's side and ahead of him (m), its wave (rad) and pace.
-const LIZAK_HAND := Vector3(0.34, 1.35, 0.2)
+const LIZAK_HAND := Vector3(0.34, 1.39, 0.2)
 const LIZAK_WAVE := 0.22
 
 ## The clamp, along the car's way and from the kerb (m): the car's middle, the guard, the owner behind the car
@@ -168,7 +169,7 @@ const DOG_FROM := Vector2(-2.0, 0.8)
 const DOG_DASH := 0.5
 const DOG_COAT := Color("#c98a3c")
 ## The bag in the dog's mouth: ahead of his middle and over the ground (m).
-const DOG_MOUTH := Vector2(0.82, 0.62)
+const DOG_MOUTH := Vector2(0.87, 0.62)
 ## They run CHASE s, then both stand for a breath: the courier begs, the dog looks at him.
 const CHASE := 7.0
 const CHASE_REST := 1.6
@@ -220,7 +221,6 @@ const MANHOLE_RING := 0.2
 ## The lid's way up from the ring to the top of the risen helmet.
 const MANHOLE_HAT := 1.15
 const WORKS_TICK := 1.0 / 30.0
-const HARD_HATS := [Color("#ffce23"), Color("#ff6b20"), Color("#fff1d5")]
 const VESTS := [Color("#ff861c"), Color("#def13c")]
 const WORK_HOODIES := [Color("#2174a5"), Color("#8b5893"), Color("#2f6853")]
 enum Find { EARTH, BATHTUB, BOOT, KEBAB, TRAM_RAIL }
@@ -304,7 +304,7 @@ var _loot := Find.EARTH
 var _shown_loot := false
 var crew := 0
 var _shirts: Array[Color] = []
-var _helmets: Array[Color] = []
+var _outfits := PackedFloat32Array()
 var _machine := Color("#f7b718")
 var _hole_levels: Array[float] = []
 ## The pavement's height under the courier: he moves a step or two, and the lookup is too dear for every frame.
@@ -586,6 +586,11 @@ func place(lay: Dictionary, seed_value: int, viewer := Vector2.ZERO) -> void:
 		for row: Array in LINE_BEFORE:
 			_line.append(_line_spot(row))
 	_slope = 0.0
+	_shirts.clear()
+	_outfits.clear()
+	for row: Array in CAST[kind]["people"]:
+		_shirts.append(Color(str(row[1])))
+		_outfits.append(ScenePeople.outfit(ScenePeople.role(row[0]), float(row[2])))
 	if is_works(kind):
 		_set_up_works()
 	if kind == "parcels":
@@ -883,13 +888,13 @@ func _set_up_works() -> void:
 	var dig := kind == "dig"
 	crew = _works_rng.randi_range(2, 4) if dig else 2
 	(_lay["people"] as Array).resize(crew)
-	_shirts.clear()
-	_helmets.clear()
 	var first := _works_rng.randi_range(0, VESTS.size() - 1)
 	for i in crew:
 		var paint: Color = VESTS[(first + i) % VESTS.size()]
-		_shirts.append(WORK_HOODIES[_works_rng.randi_range(0, WORK_HOODIES.size() - 1)] if i == 0 and dig else paint)
-		_helmets.append(HARD_HATS[_works_rng.randi_range(0, HARD_HATS.size() - 1)])
+		if i == 0 and dig:
+			paint = WORK_HOODIES[_works_rng.randi_range(0, WORK_HOODIES.size() - 1)]
+		# Keep the crew's colour roll in the same place in the works seed.
+		_shirts[i] = paint.lightened(0.045 * _works_rng.randi_range(0, 2))
 	_machine = Color("#da3e2d") if _works_rng.randf() < 0.34 else Color("#f7b718")
 	_loot = _next_find()
 	_shown_loot = false
@@ -949,12 +954,12 @@ func _play_dig(watched: bool) -> void:
 			StageProps.BUCKET_FULL if bucket[1] else StageProps.BUCKET_EMPTY)
 	props.tilt(3, StageProps.HOLE, _spot(HOLE_AT), flat)
 	_draw_leaning_board()
-	_work_figure(0, _spot(DRIVER_AT) + Vector3.UP * (DRIVER_UP + shake), _face(_way), 0.0, false, 0)
+	_figure(0, _spot(DRIVER_AT) + Vector3.UP * (DRIVER_UP + shake), _face(_way), 0.0, Pedestrians.POSE_STILL)
 	for i in crew - 1:
 		var at := _spot(WATCHERS[i])
 		if beat == Beat.WAIT:
 			# A break: they talk to each other, their backs half to the hole.
-			_work_figure(i + 1, at, _face_way(Vector2(1.0 - i, -0.5)) + 0.2 * sin(_t * 0.8 + i * 2.0), 0.0, false, i + 1)
+			_figure(i + 1, at, _face_way(Vector2(1.0 - i, -0.5)) + 0.2 * sin(_t * 0.8 + i * 2.0), 0.0, Pedestrians.POSE_STILL)
 			continue
 		var u := _t / DIRECT
 		# The whole crew reacts to the lift. Then they direct towards the digger, road and heap.
@@ -962,11 +967,12 @@ func _play_dig(watched: bool) -> void:
 		var directs := turn < WATCHERS.size() and turn % (crew - 1) == i
 		var mine := beat == Beat.ACT and _t >= 0.42 or beat == Beat.AFTER and directs
 		var way := Vector2(((turn if beat == Beat.AFTER and directs else i) - 1) * 1.45, -0.75)
-		_work_figure(i + 1, at, _face_way(way), 0.28 * absf(sin(PI * u)) if mine else 0.0, mine, i + 1)
+		_figure(i + 1, at, _face_way(way), 0.28 * absf(sin(PI * u)) if mine else 0.0,
+				Pedestrians.POSE_LEAP if mine else Pedestrians.POSE_STILL)
 	if _shown_loot and _loot != Find.EARTH:
 		var at := _over(bucket[0]) + Vector3.UP * 0.26 if beat == Beat.ACT and _t < 1.5 \
 				else _spot(Vector2(1.44, 1.46)) + Vector3.UP * 0.58
-		_draw_find(4, at, _face(-_out()))
+		_draw_find(5, at, _face(-_out()))
 	props.send()
 
 
@@ -976,10 +982,8 @@ func _draw_leaning_board() -> void:
 		return
 	var foot: LooseBoxes.Box = soft.boxes.boxes[BARRIERS.size()]
 	var lean := foot.turn * Basis(Vector3.RIGHT, 0.49)
-	var stripe := (lean * Basis(Vector3.UP, PI * 0.5)).scaled_local(Vector3(0.68, 0.86, 0.23))
-	for k in 5:
-		var at := foot.at + lean * Vector3(0.0, 0.14 + k * 0.17, 0.0)
-		props.tilt(7 + k, StageProps.RAIL, at, stripe, StageProps.SIGNAL_WHITE if k % 2 else StageProps.SIGNAL_RED)
+	var board := lean.scaled_local(Vector3(0.42, 0.90, 0.6))
+	props.tilt(4, StageProps.WORK_BOARD, foot.at, board)
 
 
 ## Before the turn just a sliver of helmet. Four overlapping pops finish with both workers in the open.
@@ -1009,23 +1013,23 @@ func _play_manhole(watched: bool) -> void:
 			face = _face(_way if i == 0 else -_way) + 0.28 * sin(_t * 5.0)
 			bob = 0.07 * absf(sin(_t * 6.5 + i * 1.6))
 		var slot := i * 4
-		_round_prop(slot, at, yaw, Vector3(1.2, 1.29, 1.2), Color("#cbc4b4"))
-		_round_prop(slot + 1, at + Vector3.UP * (MANHOLE_RING - 0.03), yaw, Vector3(0.8, 0.3, 0.8), Color("#222129"))
+		props.put(slot, StageProps.OPEN_RING, at, yaw, Color("#b7b0a1"))
 		# The walkers draw a figure one frame after this, so what sits on its head follows the last frame's rise.
 		var seen := _crew_was[i]
 		_crew_was[i] = Vector2(MANHOLE_RISE * up + bob, face)
-		var lid := at + Vector3.UP * (MANHOLE_RING + 0.05 + seen.x * MANHOLE_HAT / MANHOLE_RISE)
-		var tilt := 0.1 * up  # worn like a hat: the arms-up pose throws the legs out through the ring
+		var lift := lerpf(0.086, MANHOLE_RING + 0.05 + MANHOLE_HAT, seen.x / MANHOLE_RISE)
+		var lid := at + Vector3.UP * lift
+		var tilt := 0.1 * up
 		if beat == Beat.AFTER:
-			# Leans on the ring's kerb side, where the driver sees it.
-			lid = at - Vector3(_out().x, 0.0, _out().y) * 0.7 + Vector3.UP * 0.38
+			# Stands at a lean on the ring's kerb side.
+			lid = at - Vector3(_out().x, 0.0, _out().y) * 0.7 + Vector3.UP * 0.459
 			tilt = -1.15
-		_round_prop(slot + 2, lid, yaw if beat == Beat.AFTER else seen.y, Vector3(0.84, 0.34, 0.84), Color("#848b95"), tilt)
+		props.tilt(slot + 2, StageProps.CAST_LID, lid, Basis(Vector3.UP, yaw if beat == Beat.AFTER else seen.y)
+				* Basis(Vector3.RIGHT, tilt), Color("#54575c"))
 		_where[i] = at
 		loot_bob = seen.x - MANHOLE_RISE
 		if up > 0.01:
 			_figure(i, at + Vector3.UP * (MANHOLE_DOWN + MANHOLE_RISE * up + bob), face, 0.0, Pedestrians.POSE_STILL)
-			_round_prop(slot + 3, at + Vector3.UP * (MANHOLE_DOWN + seen.x + 1.77), seen.y, Vector3(0.41, 0.59, 0.41), _helmets[i])
 			_where[i] = at
 		else:
 			walkers.clear_scene(i)
@@ -1035,24 +1039,13 @@ func _play_manhole(watched: bool) -> void:
 			_reveal_find()
 		if _shown_loot:
 			var at := _where[1] + Vector3.UP * (MANHOLE_RING + 1.06) + Vector3.UP * loot_bob
-			_draw_find(15, at, yaw)
+			_draw_find(9, at, yaw)
 	props.send()
 
 
 ## One stout striped board between the holes, in the same draw as the lids and the lamp lens.
 func _manhole_barrier(yaw: float) -> void:
-	var flat := Basis(Vector3.UP, yaw)
-	for side: int in [-1, 1]:
-		var post := flat * Basis(Vector3.RIGHT, PI * 0.5)
-		props.tilt(8 + int(side > 0), StageProps.RAIL, _spot(Vector2(side * 0.35, 0.31)) + Vector3.UP * 0.36,
-				post.scaled_local(Vector3(0.5, 0.68, 0.48)), Color("#555154"))
-	for n in 4:
-		var at := _spot(Vector2((n - 1.5) * 0.213, 0.31)) + Vector3.UP * 0.73
-		props.tilt(10 + n, StageProps.RAIL, at, flat.scaled_local(Vector3(0.8, 1.03, 0.11)),
-				StageProps.SIGNAL_WHITE if n % 2 else StageProps.SIGNAL_RED)
-	var lit := night and fposmod(_t, 0.88) > 0.37
-	_round_prop(14, _spot(Vector2(-0.35, 0.31)) + Vector3.UP * 0.94, yaw, Vector3(0.23, 0.65, 0.27),
-			Color("#ffca48") if lit else Color("#95602a"))
+	props.put(8, StageProps.WORK_BOARD, _spot(Vector2(0, 0.31)), yaw)
 
 
 func _round_prop(slot: int, at: Vector3, yaw: float, size: Vector3, paint: Color, tilt := 0.0) -> void:
@@ -1076,13 +1069,6 @@ func _draw_find(slot: int, at: Vector3, yaw: float) -> void:
 			_round_prop(slot + 2, at - way * 0.35 + Vector3.UP * 0.2, yaw, Vector3(0.46, 0.32, 0.46), Color("#87ad45"), 1.04)
 		Find.TRAM_RAIL:
 			props.tilt(slot, StageProps.RAIL, at, Basis(Vector3.UP, yaw + PI * 0.5) * Basis(Vector3.RIGHT, 0.28), Color("#ad6240"))
-
-
-func _work_figure(i: int, at: Vector3, yaw: float, hop: float, arms: bool, helmet_slot: int) -> void:
-	_figure(i, at, yaw, hop, Pedestrians.POSE_LEAP if arms else Pedestrians.POSE_STILL)
-	var head := Vector3(-sin(yaw), 0.0, -cos(yaw)) * (0.32 if arms else 0.0)
-	head.y = (1.68 if arms else 1.77) + hop
-	_round_prop(helmet_slot, at + head, yaw, Vector3(0.41, 0.59, 0.41), _helmets[i])
 
 
 ## Where the digger's bucket is at `share` of its round (along the way, over the ground), and whether it is full.
@@ -1147,10 +1133,8 @@ func speaker(turn: int) -> Array:
 ## Figure `i` in his place, in a walker's pose (-1: walking, his legs swing).
 func _figure(i: int, at: Vector3, yaw: float, hop := 0.0, pose := -1) -> void:
 	_where[i] = at
-	var who: Array = CAST[kind]["people"][i]
-	var trousers := float(who[2])
-	var paint := _shirts[i] if is_works(kind) else Color(who[1])
-	walkers.set_scene(i, at + Vector3.UP * hop, yaw, paint, trousers if pose < 0 else Pedestrians.pose_alpha(trousers, pose))
+	var outfit := _outfits[i]
+	walkers.set_scene(i, at + Vector3.UP * hop, yaw, _shirts[i], outfit if pose < 0 else Pedestrians.pose_alpha(outfit, pose))
 
 
 func _sound(n: String) -> void:
