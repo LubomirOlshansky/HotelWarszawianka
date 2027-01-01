@@ -15,6 +15,7 @@ extends SceneTree
 ##  - the nitro's top is ×1.15 (F's choice, 5 Dec) and, at every car's stage-3 top and in its
 ##    nitro, the rising chase at the start zoom shows at least the arcade stopping distance plus
 ##    REACTION s of road ahead;
+##  - every car for sale is worth its price (`_worth`);
 ##  - the garage's numbers are the car's own (upgrades.gd stats "high" → car.gd high_mult);
 ##  - the DEV „Strojenie jazdy" presets (feel_tune.gd, the driving feel rethink PR 1): step 0 is
 ##    today's car exactly; each speed step hits its 0-50 and 0-100 within TUNE_TOL; the new steering
@@ -54,9 +55,10 @@ const TUNE_TOL := 0.05
 const TURN_50 := Vector2(10.0, 11.5)
 const TURN_100 := Vector2(40.0, 48.0)
 const NITRO_GAIN := Vector2(10.0, 17.0)
-## ladder.gd car_class of each car at engine stage 0 and 3, pinned before the balance pass.
-const CLASSES := {"hatch": [0, 2], "bolonez": [0, 2], "paszat": [1, 3], "mjata": [1, 3], "kadilak": [1, 3],
-		"gr86": [2, 3], "tt": [3, 4], "porsza": [3, 4], "bawarka": [3, 4], "mruczelago": [3, 4]}
+## ladder.gd car_class of each car at engine stages 0 to 3, pinned before the balance pass (the middle
+## stages since 2027-01-01: a class that moves there changes the rivals and the pay of every owner).
+const CLASSES := {"hatch": [0, 1, 1, 2], "bolonez": [0, 0, 1, 2], "paszat": [1, 2, 2, 3], "mjata": [1, 2, 2, 3], "kadilak": [1, 2, 2, 3],
+		"gr86": [2, 3, 3, 3], "tt": [3, 3, 4, 4], "porsza": [3, 3, 4, 4], "bawarka": [3, 4, 4, 4], "mruczelago": [3, 4, 4, 4]}
 
 var _problems := 0
 
@@ -107,6 +109,11 @@ func _init() -> void:
 	for c: Dictionary in Upgrades.CARS:
 		var id := str(c["id"])
 		var runs: Array = []
+		# The classes stay where they were, at every stage.
+		var classes: Array = range(4).map(func(e: int) -> int:
+			var s := Upgrades.stats(id, {"engine": e}, false)
+			return Ladder.car_class(float(s["top_mult"]), float(s["pull"])))
+		_expect(classes == CLASSES[id], "%s: classes %s, pinned %s" % [id, classes, CLASSES[id]])
 		for stage: int in [0, 3]:
 			var car := _car(id, stage)
 			var r := _run(car)
@@ -126,10 +133,7 @@ func _init() -> void:
 			var under := car._pull(knee - Car.KNEE_BLEND - 0.1, car.top_speed(), 1.0, 0.01) - (knee - Car.KNEE_BLEND - 0.1)
 			var over := car._pull(knee + Car.KNEE_BLEND + 0.1, car.top_speed(), 1.0, 0.01) - (knee + Car.KNEE_BLEND + 0.1)
 			_expect(over >= KNEE_FLOOR * under, "%s s%d: the pull over the knee is %.0f %% of under it" % [id, stage, 100.0 * over / under])
-			# The classes stay where they were.
 			var st := Upgrades.stats(id, {"engine": stage}, false)
-			var cls := Ladder.car_class(float(st["top_mult"]), float(st["pull"]))
-			_expect(cls == int(CLASSES[id][0 if stage == 0 else 1]), "%s s%d: class %d, pinned %d" % [id, stage, cls, CLASSES[id][0 if stage == 0 else 1]])
 			_expect(is_equal_approx(car.high_mult, float(c.get("feel", {}).get("high", Car.FEEL_PLAIN["high"])) * float(st["high"])),
 					"%s s%d: the garage's top-end pull is the car's" % [id, stage])
 			if stage == 3:
@@ -146,6 +150,7 @@ func _init() -> void:
 		var t3: float = runs[1]["p98"][0] - runs[1][60][0]
 		_expect(t3 <= t0 * (1.0 - STAGE_GAIN), "%s: engine stage 3 cuts 60-to-top from %.2f to %.2f s (at least %d %%)" % [id, t0, t3, roundi(STAGE_GAIN * 100.0)])
 	_expect(is_equal_approx(Car.NITRO_TOP, 1.15), "the nitro's top is ×1.15 (F 2026-12-05)")
+	_worth()
 	_tyres()
 	_racers()
 	_tune_presets()
@@ -162,6 +167,41 @@ func _finish() -> void:
 	quit(0 if _problems == 0 else 1)
 
 
+## Every car for sale is worth its price (2027-01-01: the 300 zł Bolonez was slower than the free hatch in
+## everything, and the dearest car lost to a cheaper one over 1 km): each one beats the free hatch by 3 % at the
+## launch, to 100 km/h, over 1 km or in the circle; none is worse than a cheaper car in all of them; the dearest is the quickest over 1 km.
+func _worth() -> void:
+	var rows: Array = []
+	for c: Dictionary in Upgrades.CARS:
+		if bool(c.get("retired", false)):
+			continue
+		var id := str(c["id"])
+		var car := _car(id, 0)
+		var run := _run(car)
+		rows.append({"id": id, "price": int(c["price"]), "what": [float(run[50][0]), _kilometre(car), _circle(id, 0, true, 50.0 / 3.6), float(run[100][0])]})
+		car.free()
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["price"] < b["price"])
+	for r: Dictionary in rows:
+		print("worth %-10s %4d zł: 0-50 %.2f s, 0-100 %.2f s, 1 km %.1f s, circle %.1f m" % [r["id"], r["price"], r["what"][0], r["what"][3], r["what"][1], r["what"][2]])
+	for i in range(1, rows.size()):
+		_expect(range(4).any(func(k: int) -> bool: return rows[i]["what"][k] <= 0.97 * rows[0]["what"][k]), "%s is no better than the free car in anything" % rows[i]["id"])
+		for j in i:
+			_expect(range(4).any(func(k: int) -> bool: return rows[i]["what"][k] < rows[j]["what"][k]), "%s is no better than the cheaper %s in anything" % [rows[i]["id"], rows[j]["id"]])
+		_expect(i == rows.size() - 1 or rows[i]["what"][1] > rows[-1]["what"][1], "%s beats the dearest car over 1 km" % rows[i]["id"])
+
+
+## Seconds over 1 km from a standstill, full gas.
+func _kilometre(car: Car) -> float:
+	var v := 0.0
+	var t := 0.0
+	var d := 0.0
+	while d < 1000.0 and t < 90.0:
+		v = car._pull(v, car.top_speed(), 1.0, 1.0 / 120.0)
+		t += 1.0 / 120.0
+		d += v / 120.0
+	return t
+
+
 ## Mirek's tyres turn the car (whole-game audit 2026-12-21: three levels, 560 zł, left the turning circle as
 ## it was). The circle really driven at full lock, slide included (car.gd `_grounded_grip` in Realnie), gets
 ## smaller with every level, the first the most; at parking speed nothing changes. And a fast corner costs
@@ -173,7 +213,7 @@ func _tyres() -> void:
 			var last := INF
 			var said: Array[String] = []
 			for level in Upgrades.MAX_LEVEL + 1:
-				var r := _circle(level, realnie, kmh / 3.6)
+				var r := _circle("hatch", level, realnie, kmh / 3.6)
 				said.append("%.1f" % r)
 				var most := last * (0.94 if level == 1 else 0.98)
 				_expect(level == 0 or r <= most, "tyres %d, %s, %.0f km/h: a %.1f m turn (%.1f before)" % [level, what, kmh, r, last])
@@ -201,9 +241,9 @@ func _tyred(id: String, level: int, realnie: bool) -> Car:
 	return car
 
 
-## The radius (m) of the hatch's circle at full lock and a steady `v` m/s, once it has settled.
-func _circle(level: int, realnie: bool, v: float) -> float:
-	var car := _tyred("hatch", level, realnie)
+## The radius (m) of car `id`'s circle at full lock and a steady `v` m/s, once it has settled.
+func _circle(id: String, level: int, realnie: bool, v: float) -> float:
+	var car := _tyred(id, level, realnie)
 	var dt := 1.0 / 120.0
 	var nose := 0.0
 	var vel := Vector3(0.0, 0.0, -v)
