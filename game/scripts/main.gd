@@ -2318,7 +2318,8 @@ func _govern(was_switching := false) -> void:
 		print("%s · at %.1f s" % [line, now - _stress_t0 / 1000.0])
 	if was_wide != _wide or line != "":
 		_apply_extras()
-	_keep.frame(self, governor.sample_ms * 0.001, fcam.switching or fcam.eyed() and _camera_source != "player" and not _view_lent)
+	_keep.frame(self, governor.sample_ms * 0.001, fcam.switching or fcam.eyed() and _camera_source != "player" and not _view_lent,
+			fotka != null and fotka.is_open())
 	_keep.street_frame(self, governor.sample_ms * 0.001, not was_switching and not fcam.switching and eyes.street() and _camera_source == "player")
 	if governor.minute_line != "":
 		if flags._governor_log:

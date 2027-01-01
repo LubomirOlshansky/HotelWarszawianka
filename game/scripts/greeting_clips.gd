@@ -26,7 +26,7 @@ static func clips_for(parts: Dictionary) -> Array[String]:
 
 ## Starts the greeting; false when there is nothing to play (headless, no files). The radio turns
 ## down under it and swells back after (the mixer's "greeting" row, sfx.gd DUCKS).
-func start(_radio: Node, parts: Dictionary) -> bool:
+func start(radio: Node, parts: Dictionary) -> bool:
 	if DisplayServer.get_name() == "headless":
 		return false
 	_queue = clips_for(parts)
@@ -37,9 +37,16 @@ func start(_radio: Node, parts: Dictionary) -> bool:
 	_player.bus = &"Voice"
 	add_child(_player)
 	_player.finished.connect(_next)
+	_follow(radio)
 	Sfx.duck("greeting")
 	_next()
 	return true
+
+
+## Hand the mix back before the radio starts the new station.
+func _follow(radio: Node) -> void:
+	if radio != null:
+		radio.retuning.connect(_end, CONNECT_ONE_SHOT)
 
 
 func _next() -> void:
@@ -51,6 +58,11 @@ func _next() -> void:
 
 
 func _end() -> void:
+	if is_queued_for_deletion():
+		return
+	_queue.clear()
+	if _player != null:
+		_player.stop()
 	Sfx.release("greeting")
 	queue_free()
 

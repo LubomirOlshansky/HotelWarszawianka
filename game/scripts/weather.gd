@@ -520,8 +520,8 @@ func drive_view(dt: float, cam: Camera3D, focus: Vector3, eyes_on: bool, street:
 		if shift != _rain_shift:
 			_rain_shift = shift
 			post.set_shader_parameter(&"rain_shift", shift)
-	if _spray != null and _rain_look.is_empty() and not film and not _film_splash and snow <= 0.0 and driving \
-			and WheelSpray.eligible(street_lens, liquid, wet, _spray_cap, car):
+	if _spray != null and _rain_look.is_empty() and not film and not _film_splash and season != SEASON_WINTER and snow <= 0.0 and driving \
+			and WheelSpray.eligible(street_lens, wet, _spray_cap, car):
 		_spray.drive(dt, car, traffic, map, wet, tod.lights_on)
 	elif _spray != null:
 		_spray.clear()

@@ -44,6 +44,7 @@ const TargetRoute := preload("res://scripts/target_route.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const GameCtx := preload("res://scripts/game_ctx.gd")
 const Main := preload("res://scripts/main.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const BUBBLE := 70
 
@@ -88,6 +89,7 @@ func _run() -> void:
 	_check_hazard_geometry()
 	_check_failed_fine()
 	_check_spots(g, digest)
+	await _check_street_view_depth(map)
 	await _check_startup(map)
 	await _check_minor(map, digest)
 	await _check_arguments(map, digest)
@@ -927,6 +929,49 @@ func _check_startup(map: Node3D) -> void:
 	await process_frame
 
 
+## Both kinds of scenes stay visible through the clear stretch of road on High.
+func _check_street_view_depth(map: Node3D) -> void:
+	var made := _road(map)
+	var traffic: Traffic = made[1]
+	var cam: Camera3D = made[2]
+	await process_frame
+	var level := Tiers.level
+	Tiers.level = Tiers.HIGH
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	cam.global_position = Vector3(0.0, 2.0, 0.0)
+	cam.look_at(Vector3(150.0, 2.0, 0.0))
+	cam.make_current()
+	await process_frame
+	traffic.street_view = true
+	traffic._update_view()
+	var cs := CrashScenes.new()
+	cs.traffic = traffic
+	cs.map = map
+	for dist: float in [150.0, 200.0]:
+		var hidden := dist > 180.0
+		var plain := {"cars": [["hit", Vector3(dist, 0.0, 0.0)]], "people": []}
+		var skit := {"mid": Vector2(dist, 0.0), "along": Vector2.RIGHT, "out": Vector2.DOWN,
+				"skit_room": Vector2(8.0, 4.0), "height": 3.0}
+		var plain_hidden := cs._hidden(plain)
+		var skit_hidden := cs._hidden(skit)
+		if plain_hidden != hidden or skit_hidden != hidden:
+			problems.append("High street view: at %.0f m (reach %.0f), crash hidden %s, skit hidden %s" % [dist, traffic.lens_birth(), plain_hidden, skit_hidden])
+	Tiers.level = level
+	cs.free()
+	traffic.queue_free()
+	cam.queue_free()
+	await process_frame
+
+
+## Speech follows the current figure and keeps the callable used to hush the line.
+func _check_mouth(cs: CrashScenes, i: int, feet: Vector3) -> void:
+	var anchor := cs._anchor(i)
+	var mouth: Vector3 = anchor.call()
+	if mouth.y - feet.y < 1.5 or mouth.y - feet.y > 2.5 or anchor != cs._anchor(i):
+		problems.append("%s: speech anchor %.2f m above the figure" % [cs.scene["kind"], mouth.y - feet.y])
+
+
 func _check_traffic(map: Node3D, digest: PackedStringArray) -> void:
 	var made := _road(map)
 	var g: LaneGraph = made[0]
@@ -952,6 +997,7 @@ func _check_traffic(map: Node3D, digest: PackedStringArray) -> void:
 	cs.scene = {"e": 0, "lane": 1, "s0": 500.0, "mid": lay["mid"], "drivers": wrecks, "people": lay["people"],
 			"age": 0.0, "life": 100.0, "talk": 1.0, "turn": 0, "street": "Testowa",
 			"kind": "crash", "important": wrecks}
+	_check_mouth(cs, 0, lay["people"][0][0])
 	# Six town cars in the kerb lane behind it, 25 m apart, driving on (node drivers: they come back in
 	# at the start when they leave the far end).
 	var cars: Array[Traffic.Driver] = []
@@ -1212,6 +1258,7 @@ func _check_arguments(map: Node3D, digest: PackedStringArray) -> void:
 		if hud.scene_mark.is_finite() != (kind == "crash"):
 			problems.append("%s: unexpected minimap mark" % kind)
 		var arg: Dictionary = cs.scene["argument"]
+		_check_mouth(cs, 0, arg["at"][0])
 		var start: Array = arg["bases"]
 		arg["hug"] = kind == "minor_crash"
 		clear_view[0] = false
@@ -1623,6 +1670,8 @@ func _check_city_guard(cs: CrashScenes, g: LaneGraph, traffic: Traffic, walkers:
 		if not cs._place_prepared(spot, Vector2(440.0, 1.6), kind):
 			problems.append("%s: not placed" % name)
 			continue
+		if kind == "dog" and not left:
+			_check_mouth(cs, 0, stage.figure(0))
 		var inside := func(p: Vector3, deep: float) -> bool:
 			var rel := Vector2(p.x, p.z) - (lay["kerb"] as Vector2)
 			var v := rel.dot(lay["out"])

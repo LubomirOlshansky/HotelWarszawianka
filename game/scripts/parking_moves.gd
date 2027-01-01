@@ -16,6 +16,7 @@ extends Node
 ##
 ## Cost: a choice twice a second and at most MOVERS cars steered; ordinary cars get no new test.
 
+const FollowCamera := preload("res://scripts/follow_camera.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const RouteAhead := preload("res://scripts/route_ahead.gd")
 const Traffic := preload("res://scripts/traffic.gd")
@@ -248,6 +249,15 @@ func choose() -> int:
 	return -1
 
 
+## A driveway can appear within the clear view if a building covers the car's start.
+func _seen(p: Vector3) -> bool:
+	if not traffic.birth_visible(p, 1.6):
+		return false
+	if map == null or not traffic.through_lens():
+		return true
+	return not FollowCamera.screened(map, p + Vector3.UP * 1.6, traffic.cam.global_position)
+
+
 func _free(i: int) -> bool:
 	var row: Dictionary = rows[i]
 	if _clock - float(_last.get(i, -INF)) < 240.0:
@@ -260,8 +270,7 @@ func _free(i: int) -> bool:
 	var y := graph.height(e, float(row["s"]))
 	var from := Vector2(v[0], v[1])
 	var to := mouth(row)
-	if graph.closed_at(e, float(row["s"])) or traffic.on_screen(Vector3(from.x, y, from.y), 1.6) \
-			or traffic.on_screen(Vector3(to.x, y, to.y), 1.6):
+	if graph.closed_at(e, float(row["s"])) or _seen(Vector3(from.x, y, from.y)):
 		return false
 	if traffic.keep_out.is_valid() and traffic.keep_out.call(to):
 		return false
@@ -457,6 +466,8 @@ func _away(m: Mover) -> bool:
 	var rel := mouth(m.row) - Vector2(traffic.player_pos.x, traffic.player_pos.z)
 	var leaving := rel.length() > LEFT_BEHIND and Vector2(traffic.player_vel.x, traffic.player_vel.z).dot(rel) < 0.0
 	if not leaving and rel.length() < FAR and not (m.stage == Stage.YARD and _quiet()):
+		return false
+	if _seen(m.d.pos):
 		return false
 	_log("taken away at %s, %s after %.1f s%s" % [mouth(m.row), Stage.keys()[m.stage], m.waited, ", blocked" if m.blocked else ""])
 	traffic.drop_parked(m.d)

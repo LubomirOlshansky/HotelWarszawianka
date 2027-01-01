@@ -182,8 +182,14 @@ func take(id: String) -> bool:
 	if wallet == null or not by_id.has(id) or wallet.cassettes.has(id):
 		return false
 	var e: Dictionary = entries[by_id[id]]
-	wallet.cassettes[id] = Districts.today()
-	wallet.add_respect(respect)  # saves
+	var n: int = wallet.settle(func() -> int:
+		wallet.cassettes[id] = Districts.today()
+		wallet.add_respect(respect)
+		var track: int = radio.next_locked() if radio != null else 0
+		if track > 0:
+			radio.unlock_track(track, "cassette")
+		return track
+	)
 	var name: Array = e.get("name", ["", ""])
 	var line: Array = e.get("line", ["", ""])
 	if hud != null:
@@ -191,11 +197,6 @@ func take(id: String) -> bool:
 	if blip.is_valid():
 		blip.call()
 	Access.buzz(40, 0.4)
-	var n := 0
-	if radio != null:
-		n = radio.next_locked()
-		if n > 0:
-			radio.unlock_track(n, "cassette")
 	_build()
 	print("cassettes: took %s (%d/%d), +%d respect, PÓŁNOC FM track %s" % [id, wallet.cassettes.size(), entries.size(), respect,
 			str(n) if n > 0 else "none left"])

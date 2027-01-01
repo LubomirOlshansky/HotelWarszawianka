@@ -1462,6 +1462,17 @@ func _check_pursuit(map: Node3D, digest: PackedStringArray) -> void:
 	life.graph.e_lanes[0] = 1
 	_want(not life.pursuit.send(false), "pursuit: it set off where nobody can get past the player")
 	life.graph.e_lanes[0] = 2
+	var roaming := traffic.add_crazy(0, 1, 320.0, 3)
+	_want(traffic.birth_visible(roaming.pos, roaming.size.y, roaming.length * 0.5), "pursuit: roaming taxi fixture is out of view")
+	var rng_state := life._rng.state
+	_want(not life.pursuit.send(false), "pursuit: it started while a Pasatini was visible")
+	if not life.pursuit.out.is_empty():
+		_free(bits)
+		return
+	life._rng.state = rng_state
+	traffic.teleport(roaming, 0, 1, 900.0)
+	_want(not traffic.birth_visible(roaming.pos, roaming.size.y, roaming.length * 0.5), "pursuit: roaming taxi fixture is in view")
+	var generation := roaming.generation
 	# A slow town car in their way, which only the siren may move.
 	var town := traffic.add_car(0, 0, 420.0, 0, Color.WHITE)
 	town.speed_factor = 0.6
@@ -1469,6 +1480,12 @@ func _check_pursuit(map: Node3D, digest: PackedStringArray) -> void:
 		problems.append("pursuit: none set off on the test road")
 		_free(bits)
 		return
+	_want(not roaming.active or roaming.generation != generation, "pursuit: it left the unseen Pasatini on the road")
+	var pasats := 0
+	for d: Traffic.Driver in traffic.drivers():
+		if d.kind == Traffic.Kind.TAXI and d.shape == Models.TAXI_PASAT:
+			pasats += 1
+	_want(pasats == 1, "pursuit: more than one Pasatini on the road")
 	var runaway: Traffic.Driver = life.pursuit.out["runaway"]
 	var patrol: Traffic.Driver = life.pursuit.out["patrol"]
 	var paint: Color = life.pursuit.out["paint"]
@@ -1663,6 +1680,18 @@ func _check_boar_crossing(map: Node3D, digest: PackedStringArray) -> void:
 		var stop: float = stops.get(d.edge, INF)
 		_want(d.s > stop and d.v > 1.0, "boars: driver stalled after release at %.1f of %.1f m, %.1f m/s" % [d.s, stop, d.v])
 		traffic.drop_parked(d)
+	traffic.town_manners = false
+	traffic.player_on_road = true
+	_set_boar_player(bits, 340.0, 0.0)
+	var follower := traffic.add_car(0, 0, 323.0, 0, Color.WHITE)
+	follower.v = 5.0
+	traffic.crossing_lines[0] = 370.0
+	traffic._drive(follower, 1.0 / 60.0)
+	_want(follower.lane == 0, "boars: a follower passed the player's car while the crossing was active")
+	traffic.crossing_lines.clear()
+	traffic._drive(follower, 1.0 / 60.0)
+	_want(follower.lane == 1, "boars: a follower could not pass once the crossing cleared")
+	traffic.drop_parked(follower)
 	var arrivals := PackedFloat32Array()
 	for kmh: float in [30.0, 50.0, 70.0]:
 		arrivals.append(_check_boar_approach(bits, kmh))
