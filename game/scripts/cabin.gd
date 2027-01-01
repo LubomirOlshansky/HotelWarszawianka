@@ -143,6 +143,7 @@ static func has(model: String) -> bool:
 
 ## The cars read so far: a second visit to the garage costs nothing.
 static var _read := {}
+static var _reading := {}
 
 
 static func ready(model: String) -> bool:
@@ -154,13 +155,47 @@ static func ready(model: String) -> bool:
 ## request's load token can stay in memory for good (load_yield.gd late_more, TD-22).
 static func read(model: String, tree: SceneTree) -> void:
 	var path := CARS % model
+	# A second request for the same car waits for the first: each one to the engine needs its own answer taken.
+	while _reading.has(model):
+		await tree.process_frame
 	if ready(model) or ResourceLoader.load_threaded_request(path) != OK:
 		return
+	_reading[model] = true
 	while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		await tree.process_frame
 	await tree.process_frame
-	if not ready(model):  # a second request for the same car may have taken it
-		_read[model] = ResourceLoader.load_threaded_get(path)
+	_read[model] = ResourceLoader.load_threaded_get(path)
+	_reading.erase(model)
+
+
+## A flat board with the outline of this car's own dash, for `plain`: it hides the same road, so the comparison
+## measures the interior and not the street behind it.
+func _bare(s: Models.Shape, own: Models.Shape) -> void:
+	const STEP := 0.05
+	const DEPTH := 0.70
+	var tops := PackedFloat32Array()
+	tops.resize(53)
+	tops.fill(-1.3)
+	for i in range(0, own.pos.size(), 3):
+		var seen: Array[Vector2] = []
+		for k in 3:
+			var p := own.pos[i + k] - eye
+			if p.z > -0.1:
+				break
+			seen.append(Vector2(p.x, p.y) / -p.z)
+		if seen.size() < 3 or maxf(seen[0].y, maxf(seen[1].y, seen[2].y)) > 0.1:
+			continue  # behind the driver, or up at the roof
+		for k in 3:
+			var a := seen[k]
+			var b := seen[(k + 1) % 3]
+			for column in range(maxi(0, ceili((minf(a.x, b.x) + 1.1) / STEP)), mini(52, floori((maxf(a.x, b.x) + 1.1) / STEP)) + 1):
+				var t := 0.5 if is_equal_approx(a.x, b.x) else (column * STEP - 1.1 - a.x) / (b.x - a.x)
+				tops[column] = maxf(tops[column], lerpf(a.y, b.y, clampf(t, 0.0, 1.0)))
+	for i in tops.size() - 1:
+		var left := i * STEP - 1.1
+		var at := eye + Vector3.FORWARD * DEPTH
+		s.quad(at + Vector3(left, tops[i], 0) * DEPTH, at + Vector3(left + STEP, tops[i + 1], 0) * DEPTH,
+				at + Vector3(left + STEP, -1.3, 0) * DEPTH, at + Vector3(left, -1.3, 0) * DEPTH, finish(look.pad), Vector3.BACK)
 
 
 func fitted(model: String, paint: Color, stripe: Color, toy := false, fine := detailed()) -> bool:
@@ -184,8 +219,9 @@ func fit(model: String, paint: Color, stripe: Color, toy := false, fine := detai
 	_glasshouse(shell, model, paint)
 	print("cabin: %s %s" % [model, "plain" if plain else "own"])
 	if plain:
-		# A bare dash hides the same road, so the comparison measures the interior and not the street behind it.
-		shell.box(eye + Vector3(0.40, SHELF.x - 0.40, -0.87), Vector3(2.4, 0.80, 0.29), finish(look.pad))
+		var own := Models.Shape.new()
+		_car.build(self, own, paint, stripe)
+		_bare(shell, own)
 	else:
 		_car.build(self, shell, paint, stripe)
 	var wheel := Models.Shape.new()

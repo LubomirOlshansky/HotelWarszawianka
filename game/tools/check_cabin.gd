@@ -257,14 +257,17 @@ func _roof(faces: PackedVector3Array, eye: Vector3, open: bool) -> void:
 		_expect(not _hits(faces, eye, Vector3.UP), "roadster roof opening")
 		return
 	# One level roof edge (F, 1 January 2027: a bent or coloured one reads as something strange over the road).
-	var edge := INF
+	var lowest := INF
+	var highest := -INF
 	for i in 21:
 		var x := lerpf(-0.45, 0.30, i / 20.0)
 		var y := 0.26
 		while y < 0.6 and not _hits(faces, eye, Vector3(x, y, -1.0)):
 			y += 0.005
-		edge = minf(edge, y)
-		_expect(y - edge < 0.011 and y > 0.33, "roof edge level and high: %.3f m/m at %.2f, lowest %.3f" % [y, x, edge])
+		lowest = minf(lowest, y)
+		highest = maxf(highest, y)
+	_expect(highest - lowest < 0.011 and lowest > 0.33 and highest < 0.55,
+			"the roof's edge is level, high and there: %.3f to %.3f m/m" % [lowest, highest])
 	for side: float in [-1.0, 1.0]:
 		_expect(_hits(faces, eye, Vector3(side * REACH, 0.51, -1.0)), "header reaches %.2f m/m on side %d" % [REACH, side])
 	var misses := 0

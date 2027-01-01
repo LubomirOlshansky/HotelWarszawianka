@@ -143,6 +143,7 @@ var plain_cabins := false:
 	get:
 		return Cabin.plain
 var glass_mode := ""
+var _draws := 0
 var _pane: Windscreen
 var _pane_model := ""
 var _pane_dt := 0.0
@@ -741,26 +742,36 @@ func prepare_cabin(cam: Camera3D, car: Node3D, garage: Node) -> void:
 		var changed := _garage_look.bind(cam, car, garage)
 		garage.painted.connect(changed)
 		garage.upgraded.connect(changed)
-		garage.closed.connect(_finish_preview.bind(cam))
+		garage.closed.connect(_drop_preview.bind(cam))
 	LoadYield.warm_look()
 	await _draw_cabin(cam, car, true)
 
 
 func _garage_look(_id: String, cam: Camera3D, car: Node3D, garage: Node) -> void:
-	if not garage.is_open() or (is_instance_valid(_cabin) and _cabin.fitted(car.model, car.paint, car.stripe, car.dashboard_boar)):
+	if not garage.is_open():
+		return
+	if is_instance_valid(_cabin) and _cabin.fitted(car.model, car.paint, car.stripe, car.dashboard_boar):
+		if _preview == null:  # back to the car that is drawn: one still being read is no longer wanted
+			_draws += 1
+			garage.cabin_pending = false
 		return
 	garage.cabin_pending = true
+	var mine := _draws + 1
 	await _draw_cabin(cam, car, false)
-	if is_instance_valid(garage) and _preview == null:
+	if is_instance_valid(garage) and _draws == mine:
 		garage.cabin_pending = false
 
 
+## Only the newest request draws: an older one that was still reading its car's script gives up, or it would take the
+## camera back after the garage closed and leave the city's picture standing still.
 func _draw_cabin(cam: Camera3D, car: Node3D, loading: bool) -> void:
+	_draws += 1
+	var mine := _draws
 	if not Models.PLAYER_BODIES.has(car.model):
 		return
 	if not Cabin.ready(car.model):
 		await Cabin.read(car.model, cam.get_tree())
-		if not is_instance_valid(car) or not is_instance_valid(cam):
+		if mine != _draws or not is_instance_valid(car) or not is_instance_valid(cam):
 			return
 	# Two look changes may arrive before the previous preview drew.
 	_finish_preview(cam)
@@ -802,6 +813,11 @@ func _preview_frame(view: SubViewport, loading: bool) -> void:
 			await view.get_tree().process_frame
 		else:
 			await RenderingServer.frame_post_draw
+
+
+func _drop_preview(cam: Camera3D) -> void:
+	_draws += 1
+	_finish_preview(cam)
 
 
 ## A later paint or equipment change can supersede a pending preview.
