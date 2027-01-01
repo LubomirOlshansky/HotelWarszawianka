@@ -4,7 +4,7 @@
 
 ## Backlog
 - fixed: after driving behind the car, motorbikes kept their plain bodies in the view from above on Ultra and Max
-- found: the lens lift in ground.gdshader hides the lowest 14 cm of wheels near the camera behind the car
+- found: the lens lift in ground.gdshader hides the lowest 14 cm of wheels near the camera behind the car; the two-wheelers' street bodies stand 10 cm higher for it, cars and the cyclists (city_life.gd) don't
 
 ## Evidence
 

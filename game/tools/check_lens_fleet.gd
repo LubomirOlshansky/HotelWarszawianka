@@ -6,6 +6,7 @@ extends SceneTree
 
 const Models := preload("res://scripts/models.gd")
 const LensFleet := preload("res://scripts/lens_fleet.gd")
+const Bikes := preload("res://scripts/street_bikes.gd")
 const NearCars := preload("res://scripts/near_cars.gd")
 ## Room for mirrors, a ladder, a roof sign and the riders' elbows.
 const SPARE := {1: 0.14, 2: 0.3, 3: 0.5, 4: 0.3, 5: 0.35}
@@ -52,10 +53,11 @@ func _kind(kind: int, night: bool) -> void:
 	if mesh.get_surface_count() != 1 or total > int(LensFleet.MOST[kind]):
 		problems.append("kind %d: %d triangles, at most %d, one surface" % [kind, total, LensFleet.MOST[kind]])
 	for i in shapes.size():
-		_shape("kind %d %s" % [kind, sizes[i]["name"]], shapes[i], sizes[i]["size"], float(SPARE[kind]))
+		_shape("kind %d %s" % [kind, sizes[i]["name"]], shapes[i], sizes[i]["size"], float(SPARE[kind]), Bikes.LIFT if kind == 5 else 0.0)
 
 
-func _shape(id: String, s: Models.Shape, size: Vector3, spare: float) -> void:
+## `lift`: how high the body stands on purpose (street_bikes.gd LIFT).
+func _shape(id: String, s: Models.Shape, size: Vector3, spare: float, lift: float) -> void:
 	var box := AABB()
 	var first := true
 	var real := 0
@@ -80,7 +82,7 @@ func _shape(id: String, s: Models.Shape, size: Vector3, spare: float) -> void:
 	print("  %s: %d triangles, %.2f x %.2f x %.2f m" % [id, real, box.size.x, box.size.y, box.size.z])
 	if inward > 0:
 		problems.append("%s: %d faces look inward" % [id, inward])
-	if absf(box.position.y) > 0.03:
+	if absf(box.position.y - lift) > 0.03:
 		problems.append("%s: stands %.3f m off the ground" % [id, box.position.y])
 	if absf(box.size.z - size.z) > 0.25 or box.size.x > size.x + spare or box.size.x < size.x - 0.2:
 		problems.append("%s: footprint %.2f x %.2f, traffic reserves %.2f x %.2f" % [id, box.size.x, box.size.z, size.x, size.z])

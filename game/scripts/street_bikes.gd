@@ -21,6 +21,11 @@ const FEET := [
 ]
 
 
+## The street lens draws the road up to 14 cm higher than it lies (ground.gdshader LENS_LIFT): a car's tyre loses its
+## foot to that, a moped's small wheel half of itself. These bodies are seen through that lens only, so they stand higher.
+const LIFT := 0.1
+
+
 ## Keep the shape order even where frames are shared. The shader handles night and brake lights.
 static func shapes(_night: bool) -> Array[Models.Shape]:
 	var out: Array[Models.Shape] = []
@@ -36,6 +41,8 @@ static func shapes(_night: bool) -> Array[Models.Shape]:
 			Bikes.CHOPPER: _chopper(s)
 			_: _step_through(s, kind == Bikes.DOSTAWA)
 		_rider(s, kind, grip)
+		for i in s.pos.size():
+			s.pos[i].y += LIFT
 		out.append(s)
 	return out
 
