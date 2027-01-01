@@ -10,5 +10,6 @@
   "Stanisława Moniuszki": {"bus": [], "contraflow": ["bike", "scooter"]},
   "Warecka": {"bus": []},
   "Plac Jana Henryka Dąbrowskiego": {"bus": []}
- }
+ },
+ "on_foot": {"door_guard_carpet": "the guards of the star's limousine walk from its door round the back of the stopped car to the carpet; the lane is closed for the check-in", "rear_guard_carpet": "the guards of the star's limousine walk from its door round the back of the stopped car to the carpet; the lane is closed for the check-in"}
 }
