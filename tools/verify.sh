@@ -2147,6 +2147,8 @@ for s in $want; do
 		# F (2026-12-20, Kino Muranów "the cinema doors are buried"): a site's own floors put the ground at its
 		# doors' sill with no mound or step at their edges, and the site alone builds the flights it claims.
 		floorlevel) check floorlevel '^check_floor_level:' --script res://tools/check_floor_level.gd ;;
+		# Wall dress must still sit against its surveyed backing and fit the city's triangle budget.
+		blankwalls) skip_prebuilt blankwalls || check blankwalls '^check_blank_walls:' --quit-after 600 --script res://tools/check_blank_walls.gd -- --nosave ;;
 		siteground) check siteground '^check_site_ground:' --script res://tools/check_site_ground.gd ;;
 		# Entrance finder regression fixtures, independent of current city defects and map assets.
 		entrances) check entrances '^check_entrances:' --script res://tools/check_entrances.gd --quit-after 120 -- --nosave --gate ;;

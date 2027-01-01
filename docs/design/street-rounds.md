@@ -67,7 +67,62 @@ okrz 814.9,-1935,-53; zura -308.9,527.8,-72; mok -261,1700,-1.
 | 6 | the critic's list after 1 to 5 (6.0 to 7.9 of 12) | blocks of paint for letters look like a fault: real short words or nothing |
 | 7 | display windows two floors tall were white sheets at night | glass that leaves the function early misses the fix: look at every early `return` for the same material |
 | 8 | the second critic's list: flat upper windows, the same goods in every pane, one clean wall | a cut at a fixed height splits some window in two; decide by the pane's own top edge |
+| 9 | windows in one endless grid (`facade_sections.gd`, `house_relief.gd`) | bays and balconies alone changed 3 views of 16: the camera sees 3 to 10 m of wall. Cutting a 60 m wall into houses with their own plaster, axes and doors changed the street |
+| 10 | empty side walls (`blank_walls.gd`, 15 murals) | they belong to modelled blocks, and only rays from the chase camera find them; a line that ends in mid-air reads as a broken texture, so every joint, flue and pipe ends on something |
+| 11 | what 12 untuned streets still missed: post-war blocks, lost balconies | a balcony needs rails on its sides, a door and a window axis; hand-made houses keep their own colours and fronts |
 
 Blind scores, mean of 20 pairs: the 16 views after batch 5, 6.0 to 7.9; 12 streets picked at random after batch 7, 5.6 to 7.5, all 20 pairs
 better. What is left, by reach: windows stamped in a perfect grid, big blank walls at eye level, thin openings on modelled blocks, era
 told by colour more than by form. Those need geometry or data, not this shader, which is at 383 of 386.
+
+Batches 9 to 11, one blind round over 35 views (16 tuned, 12 picked at random, 7 along blank walls): 15 changed by more than
+1.2 % of their pixels, 6.7 to 8.3 on those, 12 better, 3 equal, none worse. The other 20 hold only
+modelled buildings or parks, which these batches leave alone. What is left, by reach: window size, spacing and cornice height
+run on from house to house although the colour changes; painted detail on blank walls has no shadow edge; shops share one dark glass.
+
+### Blank side walls
+
+Run the headless survey on the prebuilt sectors with
+`godot --headless --path game --quit-after 600 --script res://tools/find_blank_walls.gd -- --nosave`.
+Then run `godot --headless --path game --quit-after 600 --script res://tools/finish_blank_walls.gd -- --nosave`
+to survey the plinth runs and recheck the reviewed mural sites. Rebake the city with
+a renderer to pour the resulting data into its wall meshes. The guard checks
+the data against the base walls with or without the dressing already baked. Use
+`tools/verify.sh --only=blankwalls` or pass `--fixtures` to the guard to exercise the three kinds
+without sectors.
+
+Each compact row in `game/data/blank_walls.json` gives the midpoint X/Z, horizontal outward
+normal, width, pavement Y, top Y, up to three safe rectangles, bottom and top vertex colours,
+exposure, kind, seed, best view (car X/Z and heading), the OSM name if present, and whether the
+wall is close enough to a level road for service doors. A rectangle uses metres along the wall's
+tangent (-normal Z, normal X) from the midpoint and absolute Y. The finish field contains the separately backed plinth runs and, where present,
+the mural motif and reserved paint rectangle. A missing run means the strip could not be
+proved clear there. An override such as `"12.34,-56.78": {"skip": true}` or
+`"12.34,-56.78": {"kind": "block"}` stays in the file when the finder refreshes the rows.
+An `include` override keeps an owner-reviewed reference through the site and exposure filters.
+Its visible hits, clear rectangles and backing are still checked. A `mural` entry fixes the motif
+at a reviewed site. A `paint` entry fixes the rectangle that was visible from the chase camera.
+An `art_skip` entry keeps a wall out of mural selection, including heritage
+addresses with incomplete tags in the baked map.
+For parallel runs, give each disjoint `--sectors=s_X_Z,s_X_Z` list a separate `--out=FILE`.
+Run the finder with `--merge=FILE,FILE` to publish the combined rows with the city budget.
+For an unfinished local bake, the finder and guard accept `--exclude=s_X_Z` for a known bad sector file.
+
+Capture the top-ranked places first from behind the car, day and night, on both city paths. Use
+`SCAR_TONE`, `PLINTH`, `STOREY`, `PANEL_BAY`, `PANEL_JOINT`, `HALL_RIB` and
+`WINDOW_SHARE` in `blank_walls.gd` to tune the dressing. The finder samples both headings every
+10 m along carriageways and casts a 24 × 10 fan up to 60 m from the chase camera. The baked
+triangles become temporary, two-sided collision meshes. The nearest face decides whether a ray
+counts. A typed face can count where its window coordinates stay within a pier or a plain band
+above the ground floor. Exposure is the number of first hits inside the clear rectangles in the first 10 m above
+the pavement. The city publishes rows with at least 150 hits and keeps the owner-reviewed
+references that passed the geometry checks. One wall can spend up to 120 triangles below 200 m²
+and up to 260 otherwise, within
+30,000 for the city.
+
+Preview the six motifs with
+`godot --headless --path game --quit-after 600 --script res://tools/preview_blank_wall_murals.gd -- --nosave`.
+The contact sheet rasterizes the same four paint levels onto a flat orthographic view. The paint
+stays in the reserved wall rectangle, with its bottom at least 2.5 m over the pavement. The site
+survey keeps murals at least 120 m apart and screens known heritage and sacred outlines, hand
+exclusions and baked sign geometry.

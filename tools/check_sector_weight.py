@@ -20,6 +20,9 @@ them with tools/sector_weight.json:
 
 SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, pieces 2, 64 KiB).
 
+2027-01-01, facade batches 1 to 11 (a cloud bake of the joined branch): s_0_2 93 nodes and 75 pieces (from 86 and 67), bytes
+unchanged. It weighs the same before batches 9 to 11, which add triangles to meshes that are there. All 120 sectors: 6754 pieces.
+
 2027-01-01, batch 3 (PR 2331, a cloud bake of the joined branch): a light sector at the edge, nodes and pieces only.
 s_-3_3 48 nodes and 36 pieces (from 45 and 33): new ground floors in three materials.
 

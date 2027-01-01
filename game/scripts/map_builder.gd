@@ -11,7 +11,10 @@ const BlockCity := preload("res://scripts/block_city.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const FacadeKit := preload("res://scripts/facade_kit.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
+const BlankWalls := preload("res://scripts/blank_walls.gd")
 const Neon := preload("res://scripts/neon_signs.gd")
+const HouseRelief := preload("res://scripts/house_relief.gd")
+const FacadeSections := preload("res://scripts/facade_sections.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const CityMaps := preload("res://scripts/city_maps.gd")
 ## Loop 2c: the parked cars' mesh and paints come from the vehicles' models (one source).
@@ -442,6 +445,8 @@ var _chain_stores: Array = []
 
 func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial) -> Dictionary:
 	_out = self
+	_relief_roads.clear()
+	_facade_outlines.clear()
 	# The monolithic diagnostic reads the same layer that the splitter files by support.
 	var whole: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	_setup(whole, building_mat, flat_mat)
@@ -633,6 +638,8 @@ func setup_streamed(index: Dictionary, building_mat: ShaderMaterial, flat_mat: S
 	_setup(index, building_mat, flat_mat)
 	_check_furniture(true)
 	index_data = index
+	_relief_roads.clear()
+	_facade_outlines.clear()
 	# `areas`: the lawns of the University Library's roof garden (landmarks.gd _find_buw);
 	# `platforms`: Powiśle's canopies stand on its platforms (landmarks.gd _find_powisle).
 	# `kladka`: the footbridge's layout (tools/kladka.py; landmarks/kladka.gd).
@@ -1292,8 +1299,36 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 	return root
 
 
+var _facade_outlines := {}
+var _section_tiles := {}
+var _section_joints: Array[Array] = []
+var _section_cornices: Array[Array] = []
+var _section_uncut := {}
+var _section_stretches := 0
+var _section_count := 0
+var _section_triangles := 0
+var _section_longest := 0.0
+var _relief_counts := Vector4i.ZERO
+var _relief_metres := 0.0
+var _relief_jobs: Array[Array] = []
+var _relief_signs := {}
+var _relief_sign_reach := 0.0
+var _relief_roads := {}
+
+
 ## Loop 3c: everything but the colliders, in build order (one sector or the whole map).
 func _build_parts(marks, roofs_only: bool) -> void:
+	_section_stretches = 0
+	_section_count = 0
+	_section_triangles = 0
+	_section_longest = 0.0
+	_section_tiles.clear()
+	_section_joints.clear()
+	_section_cornices.clear()
+	_section_uncut.clear()
+	_relief_counts = Vector4i.ZERO
+	_relief_metres = 0.0
+	_relief_jobs.clear()
 	if solo_site != "":
 		if solo_site.begins_with("furniture:"):
 			return  # The dev harness puts a single fixture in the capture world.
@@ -1477,9 +1512,20 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	_build_shore()
 	if _cancelled():
 		return
+	_emit_sections(walls)
+	var neon_rows := _neon_rows(keep, marks)
+	_finish_wall_relief(walls, neon_rows)
+	if not _in_sector:
+		print("facade relief: %d bays, %d stair strips, %d balconies, %d triangles (%.1f per 20 m of eligible frontage)" % [
+				_relief_counts.x, _relief_counts.y, _relief_counts.z, _relief_counts.w,
+				20.0 * _relief_counts.w / maxf(_relief_metres, 1.0)])
+		print("facade sections: %d stretches, %d sections, %d net triangles, %.1f m longest uncut ordinary frontage" % [
+				_section_stretches, _section_count, _section_triangles, _section_longest])
+		print("facade uncut ordinary street stretches over 22 m: ", _section_uncut)
+	_dress_blank_walls(walls)
 	_add_mesh(walls, building_material, true)
 	_add_mesh(xmas, building_material, true, XMAS_SET)
-	_build_neon(keep, marks)
+	_build_neon(neon_rows)
 	_build_landmark_signs(marks)
 	_build_landmark_signs(marks, true)
 	if _cancelled():
@@ -1494,6 +1540,17 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	_build_props()
 	_build_chain_fronts()
 	_bridge_pockets(keep, marks)
+
+
+## One owner at the wall's midpoint, on the live city and when baking that same sector.
+func _dress_blank_walls(walls: Chunked) -> void:
+	for row: Array in _blank_wall_rows:
+		var p := BlankWalls.point(row)
+		if not _in_sector or sector_of(p.x, p.y) == _sector:
+			walls.add_overlay(Chunked.tile_of(Vector3(p.x, 0.0, p.y)), BlankWalls.mesh_arrays(row))
+
+
+var _blank_wall_rows: Array = []
 
 
 ## Loop 3c: a chunked surface keeping only the sector's tiles while one is built.
@@ -1553,6 +1610,7 @@ func _touches(a: Vector3, b: Vector3, c: Vector3, pad := 0.01) -> bool:
 func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMaterial,
 		terrain_path := "res://map/terrain.json") -> void:
 	building_material = building_mat
+	_blank_wall_rows = BlankWalls.read_data()["walls"]
 	flat_material = flat_mat
 	data = d
 	_resolved_furniture = false
@@ -14989,6 +15047,7 @@ func _build_buildings(st, keep: Array, marks) -> void:
 				var side := (poly[(i + 1) % poly.size()] - poly[i]).normalized()
 				feet.append(PackedVector2Array([poly[i], poly[(i + 1) % poly.size()], Vector2(side.y, -side.x)]))
 			levels = _pavement_levels(feet)
+		var fronts: Array[FacadeFront] = []
 		for i in poly.size():
 			var a := poly[i]
 			var b := poly[(i + 1) % poly.size()]
@@ -15021,12 +15080,35 @@ func _build_buildings(st, keep: Array, marks) -> void:
 				face.uv_hi.x = fit.x + length * fit.y
 				if mh < 0.5 and length >= 4.0:
 					_note_sign_line((a + b) * 0.5, Vector2(n.x, n.z), length, level, face.uv2.x)
-				if mh < 0.5 and length >= 4.0 and not st.none and _faces_road((a + b) * 0.5, Vector2(n.x, n.z)):
-					var extra := HouseEntrances.wall(a, edge / length, length, Vector2(n.x, n.z), level, fit, face.uv2.x,
-							ground + wall_h, terrain_height)
-					var keep_uv2 := _uv2
-					_emit_roof_dress(st, {"pos": PackedVector3Array(extra["pos"]), "nrm": extra["nrm"], "col": extra["col"]})
-					_uv2 = keep_uv2
+				if mh < 0.5 and length >= 1.5 and not st.none:
+					var front := FacadeFront.new()
+					front.a = a
+					front.dir = edge / length
+					front.n = Vector2(n.x, n.z)
+					front.length = length
+					front.level = level
+					front.top = ground + wall_h
+					front.eave = front.top
+					front.cornice = rise > 0.0 or roles.is_empty()
+					front.paint = wall
+					front.house_at = plan.get_center()
+					front.style = face.uv2.x
+					front.fit = fit
+					front.host = Chunked.tile_of((p0 + p1 + p2) / 3.0)
+					var mid := (a + b) * 0.5
+					front.entrances = length >= 4.0 and _faces_road(mid, front.n)
+					front.street = not bld.has("cut") and not bld.has("pil") and front.top - level > HouseRelief.MIN_HEIGHT \
+							and _relief_faces_road(a, front.dir, length, front.n)
+					front.protected = not front.street or not skin.is_empty() or wall.a < 0.75 or not HouseRelief.supports(front.style, maxf(length, HouseRelief.MIN_LENGTH)) \
+							or not _relief_clear(marks, mid, front.n, length)
+					var mapped := Color.TRANSPARENT
+					if not HouseTypes.replaces_osm(HouseTypes.zone_at(mid), bld["c"]):
+						mapped = Color.from_string(str(bld["c"]).replace("grey", "gray"), Color.TRANSPARENT)
+					if skin.is_empty() and not bld.has("cut") and not bld.has("pil"):
+						_prepare_facade(front, marks, mapped, HouseTypes.keeps_look(poly), true)
+					if front.entrances or not front.protected or not front.sections.is_empty():
+						face.front = front
+						fronts.append(front)
 			walls.append(face)
 			run += length
 			if mh < 2.0 and not _open_wall((a + b) * 0.5, open):
@@ -15035,6 +15117,8 @@ func _build_buildings(st, keep: Array, marks) -> void:
 				var g1 := ground + minf(5.0, h)
 				_solid(cls, [Vector3(a.x, g0, a.y), Vector3(b.x, g0, b.y), Vector3(b.x, g1, b.y),
 						Vector3(a.x, g0, a.y), Vector3(b.x, g1, b.y), Vector3(a.x, g1, a.y)], {"same": true, "h": wall_h})
+		_bent_facade_sections(fronts, true)
+		_wrap_facade_corners(fronts)
 		if rise > 0.0:
 			_pitched_gables(st, pitched, ground + wall_h, wall_h, wall, poly, roles)
 		_uv2 = Vector2(_uv2.x, -1.0)
@@ -15066,6 +15150,7 @@ class OsmWall:
 	var uv_lo: Vector2
 	var uv_hi: Vector2
 	var uv2: Vector2
+	var front: FacadeFront
 	## Its place in the drawing order (the last tie-break of `wins`).
 	var id := 0
 	## SHARED_PLANE's, for `wins` (a tie in height within it is a tie).
@@ -15177,6 +15262,8 @@ func _emit_osm_walls(st, walls: Array[OsmWall]) -> void:
 						covers.append(Rect2(s0, y0, s1 - s0, y1 - y0))
 		if covers.is_empty() or not share_osm_planes:
 			_osm_wall_piece(st, w, length, 0.0, length, w.lo, w.hi)
+			if w.front != null:
+				_facade_details(w.front, {}, st)
 			continue
 		var cuts: Array[float] = [0.0, length]
 		for c in covers:
@@ -15204,6 +15291,9 @@ func _emit_osm_walls(st, walls: Array[OsmWall]) -> void:
 			for f in free:
 				if f.y - f.x > SHARED_SLIVER:
 					_osm_wall_piece(st, w, length, s0, s1, f.x, f.y)
+
+		if w.front != null:
+			_facade_details(w.front, {}, st, covers)
 
 
 ## PT-82's roofs: parts mapped at one height whose outlines overlap (Kemal's block: three 20.8 m
@@ -15304,6 +15394,18 @@ func _osm_wall_piece(st, w: OsmWall, length: float, s0: float, s1: float, y0: fl
 	_uv2 = w.uv2
 	if log_osm_faces:
 		osm_wall_log.append([qa, qb, Vector2(w.n.x, w.n.z), y0, y1])
+	if w.front != null and not w.front.sections.is_empty():
+		var a := FacadeSections.WallVertex.new(p0, w.n, Vector2(ua, v0), w.uv2, c0, s0)
+		var b := FacadeSections.WallVertex.new(p1, w.n, Vector2(ub, v0), w.uv2, c0, s1)
+		var c := FacadeSections.WallVertex.new(p2, w.n, Vector2(ub, v1), w.uv2, c1, s1)
+		var d := FacadeSections.WallVertex.new(p3, w.n, Vector2(ua, v1), w.uv2, c1, s0)
+		if ((p1 - p0).cross(p2 - p0).dot(w.n) > 0.0) == CLOCKWISE_FRONT:
+			_cut_facade_tri(w.front, [a, c, b])
+			_cut_facade_tri(w.front, [a, d, c])
+		else:
+			_cut_facade_tri(w.front, [a, b, c])
+			_cut_facade_tri(w.front, [a, c, d])
+		return
 	_tri_shaded(st, p0, p1, p2, w.n, c0, c0, c1, Vector2(ua, v0), Vector2(ub, v0), Vector2(ub, v1))
 	_tri_shaded(st, p0, p2, p3, w.n, c0, c1, c1, Vector2(ua, v0), Vector2(ub, v1), Vector2(ua, v1))
 
@@ -15744,7 +15846,7 @@ func _build_lod2(walls, marks) -> Array:
 	small_runs_dropped = {}
 	# R4: each kept building's triangle run, typed after the historic districts' pass.
 	var building_runs: Array[Vector3i] = []
-	var standing: Array[Vector2i] = []  # every building's run, for _stand_lod2
+	var standing: Array[Array] = []  # each building's run and its centre, for _stand_lod2
 	var t0 := 0
 	var ri := 0
 	while t0 < count:
@@ -15793,7 +15895,7 @@ func _build_lod2(walls, marks) -> Array:
 			else:
 				pos = _shared_lod2_run(marks, pos, nrm, t0, t1, Rect2(lo, hi - lo), dropped)
 				building_runs.append(Vector3i(t0, t1, 0))
-		standing.append(Vector2i(t0, t1))
+		standing.append([Vector2i(t0, t1), (lo + hi) * 0.5])
 		t0 = t1
 	var facades := _tenement_facades(pos, nrm, col, uv2, dropped)
 	col = facades[0]
@@ -15804,13 +15906,14 @@ func _build_lod2(walls, marks) -> Array:
 	var dress: Dictionary = facades[2]
 	if not walls.none:
 		_roof_dress(pos, nrm, col, uv, uv2, building_runs, dress, repainted[2])
-		var stood := _stand_lod2(marks, pos, nrm, uv, uv2, dropped, standing, dress)
+		var stood := _stand_lod2(marks, pos, nrm, col, uv, uv2, dropped, standing, dress)
 		uv = stood[0]
 		uv2 = stood[1]
 	# Split into tiles by triangle, like the other city meshes (not on the roof pass).
 	var tiles := {}
+	var draw_cut: Dictionary = dress.get("draw_cut", {})
 	for t in range(0, count if not walls.none else 0, 3):
-		if dropped[t / 3]:
+		if dropped[t / 3] or draw_cut.has(t):
 			continue
 		var centre := (pos[t] + pos[t + 1] + pos[t + 2]) / 3.0
 		var key := Chunked.tile_of(centre)
@@ -15823,7 +15926,7 @@ func _build_lod2(walls, marks) -> Array:
 			(tile[2] as Array).append(col[t + k])
 			(tile[3] as Array).append(uv[t + k])
 			(tile[4] as Array).append(uv2[t + k])
-	# The Old Town's dormers and chimneys: extra triangles in the same tiles (no collision).
+	# Roof and facade dress: extra triangles in the same tiles, with the same building material.
 	var dress_pos: PackedVector3Array = dress["pos"]
 	for t in range(0, dress_pos.size() if not walls.none else 0, 3):
 		var key := Chunked.tile_of((dress_pos[t] + dress_pos[t + 1] + dress_pos[t + 2]) / 3.0)
@@ -15834,19 +15937,12 @@ func _build_lod2(walls, marks) -> Array:
 			(tile[0] as Array).append(dress_pos[t + k])
 			(tile[1] as Array).append((dress["nrm"] as PackedVector3Array)[t + k])
 			(tile[2] as Array).append((dress["col"] as PackedColorArray)[t + k])
-			(tile[3] as Array).append(Vector2(-1.0, -1.0))
-			(tile[4] as Array).append(Vector2(0.5, -1.0))
+			(tile[3] as Array).append((dress["uv"] as PackedVector2Array)[t + k])
+			(tile[4] as Array).append((dress["uv2"] as PackedVector2Array)[t + k])
 	# Loop 2b: into the walls' tile meshes (same material): one draw call per tile, not two.
 	for key in tiles:
 		var tile: Array = tiles[key]
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(tile[0])
-		arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(tile[1])
-		arrays[Mesh.ARRAY_COLOR] = PackedColorArray(tile[2])
-		arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array(tile[3])
-		arrays[Mesh.ARRAY_TEX_UV2] = PackedVector2Array(tile[4])
-		walls.add_arrays(key, arrays)
+		walls.add_arrays(key, _wall_arrays(tile[0], tile[1], tile[2], tile[3], tile[4]))
 	# Walls are what the car bumps into; roofs (and wall tops) are what the helicopter can't fly through.
 	# Loop 3b: not where a wall stands in a lane (`lod2_open`, tools/bake_structures.py).
 	var open: Array = data.get("lod2_open", [])
@@ -15889,15 +15985,28 @@ func _build_lod2(walls, marks) -> Array:
 	return keep
 
 
+## The unindexed attributes of one wall tile or an attachment to it, using the building material.
+static func _wall_arrays(pos: Array, nrm: Array, col: Array, uv: Array, uv2: Array) -> Array:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(pos)
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(nrm)
+	arrays[Mesh.ARRAY_COLOR] = PackedColorArray(col)
+	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array(uv)
+	arrays[Mesh.ARRAY_TEX_UV2] = PackedVector2Array(uv2)
+	return arrays
+
+
 ## A house's drawn floors stand on the pavement in front of its wall (F, 2026-12-31, Hoża: "the ground floor
 ## is sunk into the ground"). The shader draws doors and shops up from UV.y = 0, and that line was the
 ## building's lowest corner, its foot sunk 0.7 m more (tools/bake_gugik.py), so every ground floor lay 0.7 m
 ## under the pavement and the uphill ones up to 2 m. Now UV.y counts from the pavement: one level for all of a
 ## building's walls that face one way (`_pavement_levels`), so floors stay level along a front.
 ## [uv, uv2]; the walls themselves don't move.
-func _stand_lod2(marks, pos: PackedVector3Array, nrm: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array,
-		dropped: PackedByteArray, runs: Array[Vector2i], dress: Dictionary) -> Array:
-	for run in runs:
+func _stand_lod2(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray, uv: PackedVector2Array, uv2: PackedVector2Array,
+		dropped: PackedByteArray, runs: Array[Array], dress: Dictionary) -> Array:
+	for building in runs:
+		var run: Vector2i = building[0]
 		var feet: Array[PackedVector2Array] = []
 		var line := INF  # the height the bake counted from
 		var left := 0.0  # the run's lowest UV.x: a wall under its line with UV.x < 0 would read as a roof
@@ -15924,7 +16033,7 @@ func _stand_lod2(marks, pos: PackedVector3Array, nrm: PackedVector3Array, uv: Pa
 			for k in range(t, t + 3):
 				uv[k] = Vector2(uv[k].x - floorf(left), pos[k].y - level)
 				uv2[k].y += line - level
-		uv = _fit_lod2_bays(marks, pos, nrm, uv, uv2, dropped, run, dress)
+		uv = _fit_lod2_bays(marks, pos, nrm, col, uv, uv2, dropped, run, dress, building[1])
 	return [uv, uv2]
 
 
@@ -15932,8 +16041,8 @@ func _stand_lod2(marks, pos: PackedVector3Array, nrm: PackedVector3Array, uv: Pa
 ## began and ended with a sliver of a window at the corner. Each flat stretch of a building's wall gets a whole number of
 ## axes, set in its middle (`_bay_fit`). Two triangles that meet along a slanted edge are one wall even where the model
 ## bends it a little: with axes of their own, that edge cut windows and doors into wedges (Filtrowa, 2027-01-01).
-func _fit_lod2_bays(marks, pos: PackedVector3Array, nrm: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array,
-		dropped: PackedByteArray, run: Vector2i, dress: Dictionary) -> PackedVector2Array:
+func _fit_lod2_bays(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray, uv: PackedVector2Array, uv2: PackedVector2Array,
+		dropped: PackedByteArray, run: Vector2i, dress: Dictionary, house_at: Vector2) -> PackedVector2Array:
 	var planes: Array = []  # [normal, a point on it, UV2.x, triangles, their spans along it]
 	var slants := {}  # the middle of a slanted edge -> the triangles that meet there
 	var mids := {}    # triangle -> the middles of its slanted edges; the triangles still to place
@@ -15980,6 +16089,7 @@ func _fit_lod2_bays(marks, pos: PackedVector3Array, nrm: PackedVector3Array, uv:
 				for mate: int in slants[mid]:
 					waiting.append([mate, plane])
 			mids.erase(t)
+	var fronts: Array[FacadeFront] = []
 	for plane: Array in planes:
 		var bay := HouseTypes.bay_width(plane[2])
 		if bay <= 0.0:
@@ -16004,66 +16114,685 @@ func _fit_lod2_bays(marks, pos: PackedVector3Array, nrm: PackedVector3Array, uv:
 					var s := (Vector2(pos[k].x, pos[k].z) - (plane[1] as Vector2)).dot(tangent)
 					uv[k].x = fit.x + (s - wall.x) * fit.y
 				break
-		_wall_entrances(marks, pos, uv, plane, walls, bay, dress)
+		if marks != null:
+			fronts.append_array(_lod2_fronts(marks, pos, col, uv, plane, walls, bay, house_at))
+	_bent_facade_sections(fronts)
+	_wrap_facade_corners(fronts)
+	var roof: PackedVector3Array = (dress.get("eave_dress", {}) as Dictionary).get(run.x, PackedVector3Array())
+	for f in fronts:
+		f.cornice = (f.sections.size() > 1 or f.bend_section >= 0) and _free_eave(f, roof)
+		_facade_details(f, dress)
+		if f.sections.is_empty():
+			continue
+		var hidden: Dictionary = dress.get_or_add("draw_cut", {})
+		for t in f.triangles:
+			var tri: Array[FacadeSections.WallVertex] = []
+			for k in range(t, t + 3):
+				var p := pos[k]
+				var along := (Vector2(p.x, p.z) - f.a).dot(f.dir)
+				tri.append(FacadeSections.WallVertex.new(p, nrm[k], uv[k], uv2[k], col[k], along))
+			_cut_facade_tri(f, tri)
+			hidden[t] = true
 	return uv
 
 
-## The steps, canopies and awnings (HouseEntrances) of one plane of a LoD2 building's walls, on the stretches that
-## reach the pavement and face a street. Dobra's and Tamka's tenements have their own shop fronts (`_powisle_trim`).
-func _wall_entrances(marks, pos: PackedVector3Array, uv: PackedVector2Array, plane: Array, walls: Array[Vector2], bay: float,
-		dress: Dictionary) -> void:
+## Read the pavement and eave over the joined stretch. The lower measured corners need
+## not be at the same height, so the render pass keeps their original interpolated UV.y.
+func _lod2_fronts(marks, pos: PackedVector3Array, col: PackedColorArray, uv: PackedVector2Array, plane: Array,
+		walls: Array[Vector2], bay: float, house_at: Vector2) -> Array[FacadeFront]:
+	var fronts: Array[FacadeFront] = []
 	var n: Vector2 = plane[0]
 	var origin: Vector2 = plane[1]
 	var tangent := Vector2(-n.y, n.x)
 	for wall in walls:
-		var low := INF
-		var top := -INF
-		var level := 0.0
+		var f := FacadeFront.new()
+		f.n = n
+		f.dir = tangent
+		f.a = origin + tangent * wall.x
+		f.length = wall.y - wall.x
+		f.fit = _bay_fit(absf(wall.x) + absf(origin.dot(tangent)), f.length, bay)
+		f.style = plane[2]
+		f.house_at = house_at
+		f.low = INF
+		f.top = -INF
+		var near := INF
+		var far := -INF
+		var profile := PackedVector2Array()
 		for i in (plane[3] as Array).size():
 			var span: Vector2 = plane[4][i]
 			if span.x < wall.x or span.y > wall.y:
 				continue
-			for k in range(int(plane[3][i]), int(plane[3][i]) + 3):
-				low = minf(low, uv[k].y)
-				top = maxf(top, pos[k].y)
-				level = pos[k].y - uv[k].y
-		var length := wall.y - wall.x
-		var mid := origin + tangent * (wall.x + length * 0.5)
-		if low <= 0.3 and length >= 4.0:
-			_note_sign_line(mid, n, length, level, plane[2])
-		if low > 0.3 or length < 4.0 or not _faces_road(mid, n) or _street_distance(mid) < POWISLE_SHOP_REACH \
-				or marks.replaces(mid - n) or not marks.skin_at(Rect2(mid - n, Vector2.ZERO)).is_empty():
-			continue  # too high, no street, or a street set's own front stands before this wall
-		var fit := _bay_fit(absf(wall.x) + absf(origin.dot(tangent)), length, bay)
-		var extra := HouseEntrances.wall(origin + tangent * wall.x, tangent, length, n, level, fit, plane[2], top, terrain_height)
-		if not (extra["pos"] as Array).is_empty():
-			_add_dress(dress, {"pos": PackedVector3Array(extra["pos"]), "nrm": PackedVector3Array(extra["nrm"]),
-					"col": PackedColorArray(extra["col"])})
+			var t: int = plane[3][i]
+			f.triangles.append(t)
+			for k in range(t, t + 3):
+				f.low = minf(f.low, uv[k].y)
+				if pos[k].y > f.top:
+					f.top = pos[k].y
+					f.paint = col[k]
+				f.level = pos[k].y - uv[k].y
+				var delta := Vector2(pos[k].x, pos[k].z) - origin
+				profile.append(Vector2(delta.dot(tangent), pos[k].y))
+				near = minf(near, delta.dot(n))
+				far = maxf(far, delta.dot(n))
+		var mid := f.a + tangent * f.length * 0.5
+		if f.low <= 0.3 and f.length >= 4.0:
+			_note_sign_line(mid, n, f.length, f.level, f.style)
+		f.entrances = f.low <= 0.3 and f.length >= 4.0 and _faces_road(mid, n) and _street_distance(mid) >= POWISLE_SHOP_REACH \
+				and not marks.replaces(mid - n) and marks.skin_at(Rect2(mid - n, Vector2.ZERO)).is_empty()
+		f.street = f.low <= 1.1 and f.top - f.level > HouseRelief.MIN_HEIGHT and f.paint.a >= 0.75 \
+				and _relief_faces_road(f.a, tangent, f.length, n)
+		f.protected = not f.street or not HouseRelief.supports(f.style, maxf(f.length, HouseRelief.MIN_LENGTH)) or f.paint.a < 0.75 \
+				or not _relief_clear(marks, mid, n, f.length)
+		f.face = far
+		f.bend = far - near
+		var t := f.triangles[0]
+		f.host = Chunked.tile_of((pos[t] + pos[t + 1] + pos[t + 2]) / 3.0)
+		_prepare_facade(f, marks)
+		if not f.entrances and f.protected and f.sections.is_empty():
+			continue
+		f.eave = _relief_eave(profile) if f.street else f.top
+		fronts.append(f)
+	return fronts
 
 
-## True when a carriageway lies up to 22 m in front of a wall at `mid` facing `out` and no house stands between.
+## The render plan for one whole street-facing plane stretch. The source triangles continue
+## to own the roof and collision data, including where the new render mesh has section edges.
+class FacadeFront:
+	var a: Vector2
+	var dir: Vector2
+	var n: Vector2
+	var length: float
+	var level: float
+	var low: float
+	var top: float
+	var eave: float
+	var bend: float
+	var face: float
+	var fit: Vector2
+	var style: float
+	var paint: Color
+	var house_at: Vector2
+	var host: Vector2i
+	var protected: bool
+	var street: bool
+	var entrances: bool
+	var cornice: bool
+	var bend_section := -1
+	var shop_band := -INF
+	var awnings: Dictionary = {}
+	var triangles: Array[int] = []
+	var draw_counted := false
+	var sections: Array[FacadeSections.Section] = []
+
+
+## Index surveyed outline data only for the facade pass. Compact spatial lookup keeps long
+## front planning independent of the OSM building list's numbering in each sector.
+func _facade_context(f: FacadeFront) -> Dictionary:
+	if _facade_outlines.is_empty():
+		var buildings: Array = data.get("buildings", [])
+		# A long survey wall may meet an outline beyond this sector's margin. Both builds
+		# use the unsplit source, read once per builder and released after indexing.
+		if _in_sector and FileAccess.file_exists("res://map/centrum.json"):
+			var source: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+			if source is Dictionary:
+				buildings = source.get("buildings", buildings)
+		for building: Dictionary in buildings:
+			var poly := _pts(building["p"])
+			if poly.size() < 3:
+				continue
+			var box := HouseTypes.outline_bounds(poly)
+			var entry := [poly, box, building.get("c", ""), HouseTypes.keeps_look(poly)]
+			for x in range(floori(box.position.x / 32.0), floori(box.end.x / 32.0) + 1):
+				for z in range(floori(box.position.y / 32.0), floori(box.end.y / 32.0) + 1):
+					(_facade_outlines.get_or_add(Vector2i(x, z), []) as Array).append(entry)
+	var search := Rect2(f.a, Vector2.ZERO).expand(f.a + f.dir * f.length).grow(2.0)
+	var mid := f.a + f.dir * f.length * 0.5 - f.n * 0.9
+	var hints := PackedFloat32Array()
+	var mapped := Color.TRANSPARENT
+	var best := INF
+	var kept := false
+	for x in range(floori(search.position.x / 32.0), floori(search.end.x / 32.0) + 1):
+		for z in range(floori(search.position.y / 32.0), floori(search.end.y / 32.0) + 1):
+			for entry: Array in _facade_outlines.get(Vector2i(x, z), []):
+				var poly: PackedVector2Array = entry[0]
+				var box: Rect2 = entry[1]
+				if not box.intersects(search):
+					continue
+				var touches := Geometry2D.is_point_in_polygon(mid, poly)
+				for p in poly:
+					var delta := p - f.a
+					var s := delta.dot(f.dir)
+					if s > 1.0 and s < f.length - 1.0 and absf(delta.dot(f.n)) <= 1.65:
+						hints.append(s)
+						touches = true
+				if touches and bool(entry[3]):
+					kept = true
+				if Geometry2D.is_point_in_polygon(mid, poly):
+					var d := absf(box.get_area())
+					var c := Color.from_string(str(entry[2]).replace("grey", "gray"), Color.TRANSPARENT)
+					if not HouseTypes.replaces_osm(HouseTypes.zone_at(mid), entry[2]) \
+				and (d < best or d == best and c.to_html() < mapped.to_html()):
+						mapped = c
+						best = d
+	return {"hints": hints, "paint": mapped, "keep": kept}
+
+
+## Separate ownership of the host wall from the wider clearance around relief. A
+## neighboring site can touch a corner or protect a shop without owning the upper wall.
+func _prepare_facade(f: FacadeFront, marks, mapped := Color.TRANSPARENT, keep := false, osm := false) -> void:
+	if not HouseRelief.supports(f.style, maxf(f.length, HouseRelief.MIN_LENGTH)) or f.paint.a < 0.75:
+		return
+	var ordinary := HouseTypes.decode(HouseTypes.typed_style(f.style)) <= 5
+	var mid := f.a + f.dir * f.length * 0.5
+	if not f.street:
+		if not ordinary or f.length <= FacadeSections.MIN_STRETCH or not _relief_faces_road(f.a, f.dir, f.length, f.n):
+			return
+		# Tall upper walls just above a survey podium can change plaster and window
+		# rhythm without moving their pavement origin or adding street-level kit.
+		if f.top - f.level - maxf(0.0, f.low) <= HouseRelief.MIN_HEIGHT:
+			_uncut_facade(f, "below 8 m")
+			return
+		var first_floor := HouseTypes.facade_grid(HouseTypes.typed_style(f.style)).x
+		if f.low > maxf(2.3, first_floor + 0.35):
+			_uncut_facade(f, "raised above pavement")
+			return
+		f.street = true
+	if f.length <= FacadeSections.minimum_stretch(f.style):
+		if ordinary and not f.protected:
+			_section_longest = maxf(_section_longest, f.length)
+		return
+	var context := _facade_context(f)
+	var hints: PackedFloat32Array = context["hints"]
+	keep = keep or bool(context["keep"])
+	if not osm:
+		mapped = context["paint"]
+	if keep:
+		if ordinary:
+			_uncut_facade(f, "keep_look")
+		return
+	if f.protected:
+		for fraction: float in [0.15, 0.35, 0.5, 0.65, 0.85]:
+			var at := mid + f.dir * ((fraction - 0.5) * f.length)
+			var inside := at + f.n * (f.face - 0.75)
+			if _street_distance(at) < POWISLE_SHOP_REACH or _nowy_swiat(inside) or _historic(inside, 0.0):
+				if ordinary:
+					_uncut_facade(f, "surveyed street look")
+				return
+			if marks.replaces(inside) or not marks.skin_at(Rect2(inside, Vector2.ZERO)).is_empty():
+				if ordinary:
+					_uncut_facade(f, "landmark ownership")
+				return
+	var reserved := _placed_section_spans(f)
+	if f.protected and f.entrances:
+		f.awnings = HouseEntrances.wall(f.a, f.dir, f.length, f.n, f.level, f.fit, f.style, f.top, terrain_height)
+		reserved.append_array(f.awnings["awning_spans"])
+		if not f.awnings["awning_spans"].is_empty():
+			f.shop_band = HouseTypes.facade_grid(f.style).x
+	_plan_facade(f, hints, mapped, false, reserved)
+	if ordinary and f.sections.is_empty():
+		_uncut_facade(f, "no clear window pier")
+
+
+func _uncut_facade(f: FacadeFront, reason: String) -> void:
+	_section_uncut[reason] = int(_section_uncut.get(reason, 0)) + 1
+	_section_longest = maxf(_section_longest, f.length)
+
+
+## Project actual chain placements, including corner returns, into this wall's axes.
+## The small margin keeps the boundary trim clear of the hardware.
+func _placed_section_spans(f: FacadeFront) -> Array[Vector2]:
+	var reserved: Array[Vector2] = []
+	for store: Dictionary in _chain_stores:
+		var a := Vector2(store["a"][0], store["a"][1])
+		var b := Vector2(store["b"][0], store["b"][1])
+		_reserve_section_segment(f, a, b, reserved)
+		var fit: Dictionary = store["fit"]
+		var end := float(fit.get("corner_end", 0.0))
+		if end != 0.0:
+			var n := Vector2(store["n"][0], store["n"][1]).normalized()
+			var dir := Vector2(n.y, -n.x)
+			var start := (a + b) * 0.5 + dir * (a.distance_to(b) * end * 0.5)
+			var reach := minf(2.4, float(fit.get("corner_len", 2.4))) + 0.4
+			_reserve_section_segment(f, start, start + dir.rotated(-end * float(fit.get("corner_turn", PI * 0.5))) * (reach * end), reserved)
+	return reserved
+
+
+static func _reserve_section_segment(f: FacadeFront, a: Vector2, b: Vector2, reserved: Array[Vector2]) -> void:
+	var p := a - f.a
+	var q := b - f.a
+	if maxf(absf(p.dot(f.n) - f.face), absf(q.dot(f.n) - f.face)) > 1.65:
+		return
+	var lo := minf(p.dot(f.dir), q.dot(f.dir)) - 0.4
+	var hi := maxf(p.dot(f.dir), q.dot(f.dir)) + 0.4
+	if hi > 0.0 and lo < f.length:
+		reserved.append(Vector2(lo, hi))
+
+
+## Decide where the facade changes once, in its original fitted axis coordinates. Then fit
+## each tenement section afresh. Panel sections carry the block's original door/window axes.
+func _plan_facade(f: FacadeFront, hints: PackedFloat32Array, mapped: Color, keep: bool, reserved: Array[Vector2] = []) -> void:
+	if not f.street or f.top - f.level <= HouseRelief.MIN_HEIGHT \
+				or not HouseRelief.supports(f.style, maxf(f.length, HouseRelief.MIN_LENGTH)):
+		return
+	var typed := HouseTypes.typed_style(f.style)
+	var count := HouseTypes.decode(typed)
+	var cuts := PackedFloat32Array([0.0, f.length]) if keep else FacadeSections.boundaries(f.length, f.fit, typed, f.a, hints, reserved)
+	if cuts.size() <= 2:
+		return
+	var previous := Color.TRANSPARENT
+	var previous_style := -1.0
+	for i in cuts.size() - 1:
+		var start := cuts[i]
+		var length := cuts[i + 1] - start
+		var place := FacadeSections.place_seed(f.a + f.dir * (start + length * 0.5))
+		var style := f.style
+		var fit := Vector2(f.fit.x + start * f.fit.y, f.fit.y)
+		if count <= 5:
+			style = HouseTypes.encode(count, place)
+			if previous_style >= 0.0 and HouseTypes.facade_grid(style).distance_to(HouseTypes.facade_grid(previous_style)) < 0.075:
+				style = HouseTypes.encode(count, fposmod(place + 0.37, 1.0))
+			var bay := HouseTypes.facade_grid(style).z
+			fit = _bay_fit(absf((f.a + f.dir * start).dot(f.dir)), length, bay)
+			fit.x = roundf(fit.x / bay) * bay
+			fit.y = maxf(1.0, roundf(length * fit.y / bay)) * bay / length
+		var paint := FacadeSections.paint_for(typed, mapped if mapped.a > 0.0 else f.paint, mapped.a > 0.0, i,
+				place if count <= 5 else FacadeSections.place_seed(f.house_at), previous)
+		f.sections.append(FacadeSections.Section.new(Vector2(start, cuts[i + 1]), fit, style, paint))
+		previous = paint
+		previous_style = style
+
+
+## A long street frontage can make several shallow turns in the survey. Keep its
+## planes and turn the existing outline corners into boundaries between houses.
+func _bent_facade_sections(fronts: Array[FacadeFront], osm := false) -> void:
+	var candidates: Array[FacadeFront] = []
+	for f in fronts:
+		if f.protected or f.length < HouseRelief.MIN_LENGTH or f.length > FacadeSections.minimum_stretch(f.style) or not f.sections.is_empty():
+			continue
+		var type := HouseTypes.decode(HouseTypes.typed_style(f.style))
+		if (type in [1, 2, 3, 5] or type in [6, 7, 8, 9, 10]) and not _facade_context(f)["keep"] and _placed_section_spans(f).is_empty():
+			candidates.append(f)
+	var unvisited := {}
+	var next := {}
+	var preceding := {}
+	for f in candidates:
+		unvisited[f] = true
+		var end := f.a + f.dir * f.length
+		var best := 0.62
+		for other in candidates:
+			if f == other or f.n.dot(other.n) < 0.965 or f.style != other.style:
+				continue
+			# Gable tips and tiny recesses vary on adjacent measured planes. The
+			# shared pavement and a compatible upper wall identify the frontage.
+			if absf(f.level - other.level) > 0.85 or absf(f.top - other.top) > 3.5:
+				continue
+			var gap := end.distance_to(other.a)
+			if gap < best:
+				best = gap
+				next[f] = other
+		if next.has(f):
+			preceding[next[f]] = true
+	for first in candidates:
+		if preceding.has(first) or not unvisited.has(first) or not next.has(first):
+			continue
+		var chain: Array[FacadeFront] = []
+		var length := 0.0
+		var f := first
+		while f != null and unvisited.erase(f):
+			chain.append(f)
+			length += f.length
+			f = next.get(f)
+		if length <= FacadeSections.minimum_stretch(first.style) or chain.size() < 2:
+			continue
+		_section_stretches += 1
+		_section_count += chain.size()
+		var previous := Color.TRANSPARENT
+		var mapped: Color = _facade_context(first)["paint"]
+		for i in chain.size():
+			var part := chain[i]
+			var place := FacadeSections.place_seed(part.a + part.dir * (part.length * 0.5))
+			var type := HouseTypes.decode(HouseTypes.typed_style(part.style))
+			var panel := type in [6, 7, 8, 9, 10]
+			var style := part.style if panel else HouseTypes.encode(type, place)
+			var fit := part.fit
+			if not panel:
+				var bay := HouseTypes.bay_width(style)
+				fit = _bay_fit(absf(part.a.dot(part.dir)), part.length, bay)
+				fit.x = roundf(fit.x / bay) * bay
+				fit.y = maxf(1.0, roundf(part.length * fit.y / bay)) * bay / part.length
+			var paint := FacadeSections.paint_for(HouseTypes.typed_style(style), mapped if mapped.a > 0.0 else part.paint,
+					mapped.a > 0.0, i, FacadeSections.place_seed(part.house_at) if panel else place, previous)
+			part.sections.append(FacadeSections.full(part.length, fit, style, paint))
+			part.bend_section = i
+			if osm:
+				part.cornice = part.cornice and absf(part.eave - first.eave) < 0.4
+			previous = paint
+
+
+## Wrap the first or last paint field onto the short return of a corner house. A return
+## keeps its own window coordinates. Prefer the longest street front when two meet it.
+func _wrap_facade_corners(fronts: Array[FacadeFront]) -> void:
+	for short in fronts:
+		if short.protected or short.length > FacadeSections.MIN_STRETCH or not short.sections.is_empty():
+			continue
+		var best := 0.0
+		var colour := Color.TRANSPARENT
+		for long in fronts:
+			if (long.sections.size() < 2 and long.bend_section < 0) or long.length < best or absf(long.n.dot(short.n)) > 0.75:
+				continue
+			for side in 2:
+				var at := long.a + long.dir * (long.length if side == 1 else 0.0)
+				if minf(at.distance_to(short.a), at.distance_to(short.a + short.dir * short.length)) < 0.7:
+					colour = long.sections[-1 if side == 1 else 0].paint
+					best = long.length
+		if colour.a > 0.0 and not _facade_context(short)["keep"]:
+			short.sections.append(FacadeSections.full(short.length, short.fit, short.style, colour))
+
+
+## Sections share the same entrances and relief builder as a whole facade, with a local U
+## fit. The ground line, outward plane and original eave remain common to the entire stretch.
+func _facade_details(f: FacadeFront, dress: Dictionary, st = null, covers: Array[Rect2] = []) -> void:
+	var sections := f.sections
+	if sections.is_empty():
+		sections = [FacadeSections.full(f.length, f.fit, f.style, f.paint)]
+	var sectioned := sections.size() > 1 or f.bend_section >= 0
+	for i in sections.size():
+		var section := sections[i]
+		var covered := false
+		for cover in covers:
+			if section.span.x < cover.end.x and section.span.y > cover.position.x:
+				covered = true
+				break
+		if covered:
+			continue
+		var a := f.a + f.dir * section.span.x
+		var length := section.span.y - section.span.x
+		var at := a + f.dir * (length * 0.5)
+		var entrances := f.entrances or sections.size() > 1 and f.street and not f.protected and f.low <= 0.45
+		var kept_base := f.shop_band > 0.0 and sectioned
+		if sectioned and not kept_base and f.low <= 0.3 and length >= 4.0:
+			_note_sign_line(at, f.n, length, f.level, section.style, true)
+		if (kept_base and i == 0) or (not kept_base and entrances and length >= 4.0 \
+				and (not sectioned or not _on_chain_front(at, f.n, length * 0.5))):
+			var extra := f.awnings if kept_base else HouseEntrances.wall(a, f.dir, length, f.n, f.level, section.fit, section.style, f.top, terrain_height)
+			if not (extra["pos"] as Array).is_empty():
+				var solid := {"pos": PackedVector3Array(extra["pos"]), "nrm": PackedVector3Array(extra["nrm"]),
+						"col": PackedColorArray(extra["col"])}
+				if st == null:
+					_add_dress(dress, solid)
+				else:
+					_emit_roof_dress(st, solid)
+		var cornice := sectioned and f.cornice and f.bend <= HouseRelief.MAX_BEND \
+				and HouseTypes.decode(HouseTypes.typed_style(section.style)) <= 5 and f.eave - f.level > 4.0
+		if cornice:
+			var stone := posmod(f.bend_section if f.bend_section >= 0 else i + floori(FacadeSections.place_seed(f.a) * 2.0), 2) == 0
+			_section_cornices.append([f.host, a, f.dir, f.n, length, f.eave, f.face, section.paint, stone])
+		if f.street and not f.protected and f.bend <= HouseRelief.MAX_BEND and f.eave - f.level > HouseRelief.MIN_HEIGHT \
+				and HouseRelief.supports(section.style, length):
+			_relief_jobs.append([f.host, [a, f.dir, length, f.n, f.level, section.fit, section.style, f.eave, section.paint, f.house_at, f.face, f.style < 1.0, sections.size() > 1, cornice, f.bend_section >= 0]])
+		if (section.span.x > 0.0 or f.bend_section > 0) and f.bend <= HouseRelief.MAX_BEND \
+				and HouseTypes.decode(HouseTypes.typed_style(section.style)) <= 5:
+			_section_joints.append([f.host, a, f.dir, f.n, f.level, f.eave, f.face, section.paint, maxf(f.low, f.shop_band),
+					sections[i - 1].paint if i > 0 else section.paint])
+
+
+## Put each piece in its source triangle's tile. Account for the original triangle in
+## the batching threshold, so clipping cannot put a new tile or draw call on this wall.
+func _cut_facade_tri(f: FacadeFront, tri: Array[FacadeSections.WallVertex]) -> void:
+	if not f.draw_counted and f.sections.size() > 1:
+		f.draw_counted = true
+		_section_stretches += 1
+		_section_count += f.sections.size()
+	var key := Chunked.tile_of((tri[0].pos + tri[1].pos + tri[2].pos) / 3.0)
+	var tile: Array = _section_tiles.get_or_add(key, [[], [], [], [], [], 0])
+	var pieces := FacadeSections.pieces(tri, f.sections, f.paint, f.shop_band)
+	for p in pieces:
+		for attr in 5:
+			(tile[attr] as Array).append(p[attr])
+	var added := pieces.size() - 3
+	tile[5] += added
+	_section_triangles += added / 3
+
+
+func _emit_sections(st: Chunked) -> void:
+	for key: Vector2i in _section_tiles:
+		var tile: Array = _section_tiles[key]
+		st.add_arrays(key, _wall_arrays(tile[0], tile[1], tile[2], tile[3], tile[4]), tile[5])
+	_section_tiles.clear()
+
+
+## Parapets or other roof mesh near the wall's eave take precedence. Triangles set
+## back on the roof leave the cornice free, even when a chimney is on the same run.
+static func _free_eave(f: FacadeFront, roof: PackedVector3Array) -> bool:
+	for t in range(0, roof.size(), 3):
+		var lo := INF
+		var hi := -INF
+		var near := false
+		for v in 3:
+			var p := roof[t + v]
+			var delta := Vector2(p.x, p.z) - f.a
+			var x := delta.dot(f.dir)
+			lo = minf(lo, x)
+			hi = maxf(hi, x)
+			if absf(delta.dot(f.n) - f.face) <= 0.55 and absf(p.y - f.eave) <= 0.75:
+				near = true
+		if near and hi > 0.05 and lo < f.length - 0.05:
+			return false
+	return true
+
+
+## The highest level a stretch reaches throughout. Between projected vertices the triangle
+## edges are linear. Use the highest edge that runs at or above a height across each interval,
+## then take the lowest such height. A gable tip cannot set this height for the whole wall.
+static func _relief_eave(profile: PackedVector2Array) -> float:
+	var cuts := PackedFloat32Array()
+	for p in profile:
+		cuts.append(p.x)
+	cuts.sort()
+	var eave := INF
+	for i in cuts.size() - 1:
+		var left := cuts[i]
+		var right := cuts[i + 1]
+		if right - left < 0.001:
+			continue
+		var mid := (left + right) * 0.5
+		var high := -INF
+		for t in range(0, profile.size(), 3):
+			for k in 3:
+				var a := profile[t + k]
+				var b := profile[t + (k + 1) % 3]
+				if mid <= minf(a.x, b.x) or mid >= maxf(a.x, b.x):
+					continue
+				var slope := (b.y - a.y) / (b.x - a.x)
+				high = maxf(high, a.y + minf((left - a.x) * slope, (right - a.x) * slope))
+		eave = minf(eave, high)
+	return eave
+
+
+## A street set or measured shop front keeps the whole stretch clear of the generic kit.
+func _relief_clear(marks, mid: Vector2, n: Vector2, length: float) -> bool:
+	var along := Vector2(-n.y, n.x) * (length * 0.5)
+	for p: Vector2 in [mid - along, mid, mid + along]:
+		var inside := p - n
+		if _street_distance(p) < POWISLE_SHOP_REACH or _nowy_swiat(inside) or _historic(inside, 0.0) \
+				or marks.replaces(inside) or not marks.skin_at(Rect2(inside, Vector2.ZERO)).is_empty():
+			return false
+	# Test the host wall inside its corners. A photo front meeting the wall at a
+	# neighbour's corner does not own the rest of the stretch.
+	var inside_ends := along.limit_length(maxf(0.0, length * 0.5 - 0.35))
+	return not _overlaps_facade_site(PackedVector2Array([mid - inside_ends - n * 0.9, mid + inside_ends - n * 0.9,
+			mid + inside_ends - n * 0.08, mid - inside_ends - n * 0.08]), marks)
+
+
+## Resolve the wall jobs after the roof grid is complete, using the exact signs we will draw.
+## File each attachment under its existing host tile, including across a sector edge.
+func _finish_wall_relief(walls: Chunked, neon_rows: Array[Array]) -> void:
+	_relief_signs.clear()
+	_relief_sign_reach = 0.0
+	for row in neon_rows:
+		_index_relief_sign(row[1])
+	_reserve_chain_fronts()
+	var tiles := {}
+	for job in _relief_jobs:
+		var key: Vector2i = job[0]
+		if walls.only.has_area() and not walls.only.has_point(key):
+			continue
+		var extra: Dictionary = _relief_wall.callv(job[1])
+		if (extra["pos"] as Array).is_empty():
+			continue
+		if not tiles.has(key):
+			tiles[key] = [[], [], [], [], []]
+		var tile: Array = tiles[key]
+		(tile[0] as Array).append_array(extra["pos"])
+		(tile[1] as Array).append_array(extra["nrm"])
+		(tile[2] as Array).append_array(extra["col"])
+		(tile[3] as Array).append_array(extra["uv"])
+		(tile[4] as Array).append_array(extra["uv2"])
+	for key: Vector2i in tiles:
+		var tile: Array = tiles[key]
+		walls.add_arrays(key, _wall_arrays(tile[0], tile[1], tile[2], tile[3], tile[4]), tile[0].size())
+	for job in _section_joints:
+		var key: Vector2i = job[0]
+		if walls.only.has_area() and not walls.only.has_point(key):
+			continue
+		var at: Vector2 = job[1]
+		var dir: Vector2 = job[2]
+		var n: Vector2 = job[3]
+		var face: float = job[6]
+		# One piece from eave to pavement, or none: a pipe that stops over a shop board looks broken.
+		if float(job[8]) > 0.6 or not _relief_sign_spans(at - dir * 0.16, dir, 0.32, n, 0.0, face).is_empty():
+			continue
+		var front := at + n * (face + 0.12)
+		var bottom := terrain_height(front.x, front.y) + 0.1
+		var extra := HouseRelief.joint(at, dir, n, bottom, float(job[5]) - 0.05, face, job[7], job[9])
+		var count: int = extra["pos"].size()
+		if count > 0:
+			walls.add_arrays(key, _wall_arrays(extra["pos"], extra["nrm"], extra["col"], extra["uv"], extra["uv2"]), count)
+			_section_triangles += count / 3
+	_section_joints.clear()
+	for job in _section_cornices:
+		var key: Vector2i = job[0]
+		if walls.only.has_area() and not walls.only.has_point(key):
+			continue
+		var extra := HouseRelief.section_cornice(job[1], job[2], job[3], job[4], job[5], job[6], job[7], job[8])
+		var count: int = extra["pos"].size()
+		walls.add_arrays(key, _wall_arrays(extra["pos"], extra["nrm"], extra["col"], extra["uv"], extra["uv2"]), count)
+		_section_triangles += count / 3
+	_section_cornices.clear()
+	_relief_jobs.clear()
+	_relief_signs.clear()
+
+
+## Chain fascia and blade signs can also cross the first-floor band. Reserve the shop width
+## with enough height for its badge, blade or podium, so the rest of its host stays eligible.
+func _reserve_chain_fronts() -> void:
+	for store: Dictionary in _chain_stores:
+		var a := Vector2(store["a"][0], store["a"][1])
+		var b := Vector2(store["b"][0], store["b"][1])
+		var n := Vector2(store["n"][0], store["n"][1]).normalized()
+		var fit: Dictionary = store["fit"]
+		var foot := _chain_ground((a + b) * 0.5 + n * float(store["proud"]), n)
+		var height := maxf(float(fit.get("top", FrontKit.GLASS_TOP)) + 2.25, 6.0)
+		if bool(fit.get("pavilion", false)):
+			height = maxf(height, float(fit.get("h", 5.0)) + 0.5)
+		if str(fit.get("model", "")) == "podium_canopy":
+			height = maxf(height, float(fit.get("podium", [8.0])[0]) + 1.0)
+		var mid := (a + b) * 0.5
+		var width := a.distance_to(b)
+		# A corner return is also allowed to face the adjoining wall.
+		var corner := float(fit.get("corner_end", 0.0))
+		var at := Vector3(mid.x, foot, mid.y)
+		_index_relief_sign(Transform3D(Basis(Vector3(n.y, 0, -n.x) * (width + 0.4), Vector3.UP * height * 2.0,
+				Vector3(n.x, 0, n.y)), at))
+		if corner != 0.0:
+			var turn := corner * float(fit.get("corner_turn", PI * 0.5))
+			var across := Vector3(n.y, 0, -n.x)
+			var return_axis := across.rotated(Vector3.UP, turn)
+			var return_normal := Vector3(n.x, 0, n.y).rotated(Vector3.UP, turn)
+			var width_return := minf(2.4, float(fit.get("corner_len", 2.4)))
+			var centre := at + across * (corner * width * 0.5) + return_axis * (corner * (width_return * 0.5 + 0.05))
+			_index_relief_sign(Transform3D(Basis(return_axis * (width_return + 0.7), Vector3.UP * height * 2.0, return_normal), centre))
+
+
+func _index_relief_sign(sign: Transform3D) -> void:
+	_relief_sign_reach = maxf(_relief_sign_reach, sign.basis.x.length() * 0.5 + 2.0)
+	var at := sign.origin
+	var key := Vector2i(floori(at.x / 24.0), floori(at.z / 24.0))
+	if not _relief_signs.has(key):
+		_relief_signs[key] = []
+	(_relief_signs[key] as Array).append(sign)
+
+
+## Project nearby signs into this wall's local metres. Each span reserves just its own width.
+func _relief_wall(a: Vector2, dir: Vector2, length: float, n: Vector2, level: float, fit: Vector2,
+		style: float, eave: float, plaster: Color, house_at: Vector2, face := 0.0, plain := false, sectioned := false, cornice := false, joined_section := false) -> Dictionary:
+	var signs := _relief_sign_spans(a, dir, length, n, level, face)
+	var extra := HouseRelief.wall(a, dir, length, n, level, fit, style, eave, plaster, house_at, terrain_height, signs, face, plain, sectioned, cornice, joined_section)
+	_relief_metres += length
+	_relief_counts += extra["counts"] as Vector4i
+	return extra
+
+
+
+func _relief_sign_spans(a: Vector2, dir: Vector2, length: float, n: Vector2, level: float, face: float) -> Array[Vector3]:
+	var signs: Array[Vector3] = []
+	var search := Rect2(a, Vector2.ZERO).expand(a + dir * length).grow(_relief_sign_reach)
+	for x in range(floori(search.position.x / 24.0), floori(search.end.x / 24.0) + 1):
+		for z in range(floori(search.position.y / 24.0), floori(search.end.y / 24.0) + 1):
+			for sign: Transform3D in _relief_signs.get(Vector2i(x, z), []):
+				var delta := Vector2(sign.origin.x, sign.origin.z) - a
+				var normal := Vector2(sign.basis.z.x, sign.basis.z.z)
+				if n.dot(normal) < 0.85 or absf(delta.dot(n) - face) > 1.6:
+					continue
+				var mid := delta.dot(dir)
+				var half := sign.basis.x.length() * 0.5 + HouseRelief.NEON_GAP
+				if mid + half > 0.0 and mid - half < length:
+					signs.append(Vector3(mid - half, mid + half, sign.origin.y + sign.basis.y.length() * 0.5 - level))
+	return signs
+
+
+## Upper floors are visible past medians and little greens. Use the full road index so a
+## stretch on a sector fringe makes the same decision as it does in the whole city.
+func _relief_faces_road(a: Vector2, dir: Vector2, length: float, n: Vector2) -> bool:
+	if _relief_roads.is_empty():
+		var source := index_data if _in_sector else data
+		_relief_roads = _carriage_cells(source.get("roads", []))
+	for f: float in [0.5, 0.2, 0.8]:
+		if _road_in_reach(_relief_roads, a + dir * (f * length), n, 42):
+			return true
+	return false
+
+
+## The ground-floor kit needs a close carriageway in front of the midpoint.
 func _faces_road(mid: Vector2, out: Vector2) -> bool:
 	if not _data_streets.has(&"carriage"):
-		var cells := {}
-		for r in data.get("roads", []):
-			if bool(r.get("bridge", false)) or str(r.get("k", "")) in ["service", "footway", "path"]:
-				continue
-			var line: Array = r["p"]
-			for i in range(0, line.size() - 3, 2):
-				var a := Vector2(line[i], line[i + 1])
-				var b := Vector2(line[i + 2], line[i + 3])
-				var steps := maxi(1, ceili(a.distance_to(b) / 4.0))
-				for k in steps + 1:
-					var p := a.lerp(b, float(k) / steps)
-					var cell := Vector2i(floori(p.x / 8.0), floori(p.y / 8.0))
-					if not cells.has(cell):
-						cells[cell] = PackedVector2Array()
-					var points: PackedVector2Array = cells[cell]
-					points.append(p)
-					cells[cell] = points
-		_data_streets[&"carriage"] = [cells]
-	var near: Dictionary = _data_streets[&"carriage"][0]
-	for d: float in [5.0, 9.0, 13.0, 17.0, 21.0]:
+		_data_streets[&"carriage"] = [_carriage_cells(data.get("roads", []))]
+	return _road_in_reach(_data_streets[&"carriage"][0], mid, out, 22)
+
+
+func _carriage_cells(roads: Array) -> Dictionary:
+	var cells := {}
+	for r in roads:
+		if bool(r.get("bridge", false)) or str(r.get("k", "")) in ["service", "footway", "path"]:
+			continue
+		var line: Array = r["p"]
+		for i in range(0, line.size() - 3, 2):
+			var a := Vector2(line[i], line[i + 1])
+			var b := Vector2(line[i + 2], line[i + 3])
+			var steps := maxi(1, ceili(a.distance_to(b) / 4.0))
+			for k in steps + 1:
+				var p := a.lerp(b, float(k) / steps)
+				var cell := Vector2i(floori(p.x / 8.0), floori(p.y / 8.0))
+				if not cells.has(cell):
+					cells[cell] = PackedVector2Array()
+				var points: PackedVector2Array = cells[cell]
+				points.append(p)
+				cells[cell] = points
+	return cells
+
+
+func _road_in_reach(near: Dictionary, mid: Vector2, out: Vector2, reach: int) -> bool:
+	for d in range(5, reach, 4):
 		var q := mid + out * d
 		var cell := Vector2i(floori(q.x / 8.0), floori(q.y / 8.0))
 		for dz in range(-1, 2):
@@ -18136,16 +18865,19 @@ var _osm_house_colour := Color(0, 0, 0, 0)
 func _unowned_office(poly: PackedVector2Array, marks) -> bool:
 	if marks == null:
 		return false
+	return not _historic(_box_of_pts(poly).get_center(), 0.0) and not _overlaps_facade_site(poly, marks)
+
+
+## A measured site owns every part of its facade, including the short fronts on a long outline.
+func _overlaps_facade_site(poly: PackedVector2Array, marks) -> bool:
 	var box := _box_of_pts(poly)
-	if _historic(box.get_center(), 0.0):
-		return false
 	for site: Dictionary in marks.sites:
 		if not box.intersects(site["box"]):
 			continue
 		for ring: PackedVector2Array in site["zone"]:
 			if not Geometry2D.intersect_polygons(poly, ring).is_empty():
-				return false
-	return true
+				return true
+	return false
 
 
 ## The OSM-path house's house type (house types, PR 1; 0 untyped): today's R4 rule says whether it is a
@@ -18188,12 +18920,14 @@ func _osm_kept_look(bld: Dictionary, poly: PackedVector2Array, centre: Vector2, 
 			or not _tamka_look(bld, poly, centre, hsh).is_empty()
 
 
-## Pour roof detail with its existing solid-colour roof encoding into the wall tiles.
+## Pour dress into the wall tiles. Earlier dress keeps its solid-colour roof encoding.
 func _emit_roof_dress(st, extra: Dictionary) -> void:
-	st.set_uv(Vector2(-1.0, -1.0))
-	st.set_uv2(Vector2(0.5, -1.0))
 	var pos: PackedVector3Array = extra["pos"]
+	var uv: PackedVector2Array = extra.get("uv", PackedVector2Array())
+	var uv2: PackedVector2Array = extra.get("uv2", PackedVector2Array())
 	for k in pos.size():
+		st.set_uv(HouseRelief.SOLID_UV if uv.is_empty() else uv[k])
+		st.set_uv2(HouseRelief.SOLID_STYLE if uv2.is_empty() else uv2[k])
 		st.set_normal(extra["nrm"][k])
 		st.set_color(extra["col"][k])
 		st.add_vertex(pos[k])
@@ -18541,6 +19275,7 @@ func _roof_dress(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 		var extra := RoofDress.building(pos, nrm, col, uv, run.x, run.y, kind, _historic((lo + hi) * 0.5, 0.0),
 				district.has("pilot"), district.get("record", []))
 		if not (extra["pos"] as PackedVector3Array).is_empty():
+			(dress.get_or_add("eave_dress", {}) as Dictionary)[run.x] = extra["pos"]
 			_add_dress(dress, extra)
 	if not _in_sector:
 		print("roofs: %d parapet edges, %d chimneys, %d rooms, %d antennas, %d triangles (RF2-RF3)" % [RoofDress.parapets,
@@ -18614,7 +19349,8 @@ func _paint_zones(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col: 
 ## arrays are copies).
 func _tenement_facades(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray,
 		uv2: PackedVector2Array, dropped: PackedByteArray) -> Array:
-	var dress := {"pos": PackedVector3Array(), "nrm": PackedVector3Array(), "col": PackedColorArray()}
+	var dress := {"pos": PackedVector3Array(), "nrm": PackedVector3Array(), "col": PackedColorArray(),
+			"uv": PackedVector2Array(), "uv2": PackedVector2Array()}
 	var cell := 24.0
 	var grid := {}
 	var polys: Array[PackedVector2Array] = []
@@ -18934,12 +19670,25 @@ func _tile_colour(hsh: int) -> Color:
 	return col.lightened(shade) if shade > 0.0 else col.darkened(-shade)
 
 
-## Appends `extra` ("pos", "nrm", "col") to `dress`. Packed arrays are copies when read out of
-## a Dictionary, so they are written back.
+## Append dress with optional window coordinates, keeping one entry per vertex for each channel.
+## Release the dictionary's reference before appending so packed arrays can grow in place.
 func _add_dress(dress: Dictionary, extra: Dictionary) -> void:
 	for key: String in ["pos", "nrm", "col"]:
 		var merged = dress[key]
+		dress[key] = null
 		merged.append_array(extra[key])
+		dress[key] = merged
+	for key: String in ["uv", "uv2"]:
+		var merged: PackedVector2Array = dress[key]
+		dress[key] = null
+		if extra.has(key):
+			merged.append_array(extra[key])
+		else:
+			var start := merged.size()
+			merged.resize(start + extra["pos"].size())
+			var solid := HouseRelief.SOLID_UV if key == "uv" else HouseRelief.SOLID_STYLE
+			for k in range(start, merged.size()):
+				merged[k] = solid
 		dress[key] = merged
 
 
@@ -19392,14 +20141,15 @@ func _build_landmark_signs(marks, xmas := false) -> void:
 var _sign_lines := {}
 
 
-func _note_sign_line(mid: Vector2, n: Vector2, length: float, level: float, style: float) -> void:
+## A house cut from a longer wall (`section`) answers before the whole wall that it came from.
+func _note_sign_line(mid: Vector2, n: Vector2, length: float, level: float, style: float, section := false) -> void:
 	var grid := HouseTypes.facade_grid(HouseTypes.typed_style(style))
 	if grid.x <= 0.0:
 		return
 	var cell := Vector2i((mid / 16.0).floor())
 	if not _sign_lines.has(cell):
 		_sign_lines[cell] = []
-	(_sign_lines[cell] as Array).append([mid, n, length, level + sign_foot(grid.x, HouseEntrances.cover_top(style))])
+	(_sign_lines[cell] as Array).append([mid, n, length, level + sign_foot(grid.x, HouseEntrances.cover_top(style)), section])
 
 
 ## The foot of a neon word over the pavement: over the door covers, its letters just over a ground floor `storey` high.
@@ -19419,13 +20169,15 @@ func _sign_line(mid: Vector2, out: Vector2) -> float:
 				var away := mid - (w[0] as Vector2)
 				if n.dot(out) < 0.95 or absf(away.dot(n)) > 1.5 or absf(away.dot(n.orthogonal())) > float(w[2]) * 0.5 + 0.5:
 					continue
-				if away.length() < best:
-					best = away.length()
+				var rank := away.length() - (1000.0 if w[4] else 0.0)
+				if rank < best:
+					best = rank
 					height = w[3]
 	return height
 
 
-func _build_neon(keep: Array, marks) -> void:
+## One placement pass feeds the sign mesh and the facade clearances.
+func _neon_rows(keep: Array, marks) -> Array[Array]:
 	var streets := {}
 	for r in data["roads"]:
 		if String(r["k"]) in ["service", "footway", "path", "track"]:
@@ -19452,9 +20204,7 @@ func _build_neon(keep: Array, marks) -> void:
 		if float(bld["mh"]) < 0.5 and not bld.has("br"):
 			polys.append(_pts(bld["p"]))
 
-	var spots: Array[Transform3D] = []
-	var colours: Array[Color] = []
-	var custom: Array[Color] = []
+	var rows: Array[Array] = []
 	for poly in polys:
 		if poly.size() < 3:
 			continue
@@ -19502,13 +20252,23 @@ func _build_neon(keep: Array, marks) -> void:
 		if word == "" or _on_chain_front(best_mid, best_out, Neon.length_of(word) * NEON_SCALE * 0.5):
 			continue
 		var row := Neon.WORDS.find(word)
-		spots.append(Neon.place(word, Vector3(best_mid.x, _sign_line(best_mid, best_out), best_mid.y),
-				Vector3(best_out.x, 0.0, best_out.y), NEON_SCALE))
+		var sign := Neon.place(word, Vector3(best_mid.x, _sign_line(best_mid, best_out), best_mid.y),
+				Vector3(best_out.x, 0.0, best_out.y), NEON_SCALE)
 		var tone := fposmod(pick * 53.7, 1.0)
-		colours.append(Neon.colour_for(word, tone))
 		var width := float(Neon.word_width(word) + 2 * Neon.PAD) / Neon.ATLAS_W
 		var plate := 1.0 if fposmod(pick * 19.3, 1.0) < 0.45 else 0.0
-		custom.append(Color(row, width, plate, fposmod(pick * 71.9, 1.0)))
+		rows.append([word, sign, tone, Color(row, width, plate, fposmod(pick * 71.9, 1.0))])
+	return rows
+
+
+func _build_neon(rows: Array[Array]) -> void:
+	var spots: Array[Transform3D] = []
+	var colours: Array[Color] = []
+	var custom: Array[Color] = []
+	for row in rows:
+		spots.append(row[1])
+		colours.append(Neon.colour_for(row[0], row[2]))
+		custom.append(row[3])
 	if spots.is_empty():
 		return
 	_make_shared()
@@ -19973,11 +20733,7 @@ func _build_chain_fronts() -> void:
 		var base := (a + b) * 0.5 + n2 * float(r["proud"])
 		var n := Vector3(n2.x, 0.0, n2.y)
 		var x := Vector3.UP.cross(n).normalized()   # x along the wall, y up, z out to the street
-		var foot := base + n2 * CHAIN_FOOT
-		var y := ground_height(base.x, base.y)
-		var y_street := ground_height(foot.x, foot.y)
-		if absf(y - y_street) > 1.0:
-			y = y_street   # a house set in a slope or under a viaduct: its wall line is on the upper ground
+		var y := _chain_ground(base, n2)
 		var xf := Transform3D(Basis(x, Vector3.UP, n), Vector3(base.x, y, base.y) + n * 0.02)
 		var fit: Dictionary = r["fit"]
 		if body:
@@ -19994,6 +20750,14 @@ func _build_chain_fronts() -> void:
 	mi.material_override = _shared["chain_front"]
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_out.add_child(mi)
+
+
+## Match the shop build's ground reference, including units cut into a slope or viaduct.
+func _chain_ground(base: Vector2, n: Vector2) -> float:
+	var foot := base + n * CHAIN_FOOT
+	var y := ground_height(base.x, base.y)
+	var street := ground_height(foot.x, foot.y)
+	return street if absf(y - street) > 1.0 else y
 
 
 ## A kebab shop's body, `box` in its wall frame `xf`: four walls, so the car stops at the serving window's

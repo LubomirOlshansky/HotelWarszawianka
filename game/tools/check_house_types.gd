@@ -12,9 +12,12 @@ extends SceneTree
 ## rule (the game's own count is the build's `house types:` line).
 ##   godot --headless --path game --script res://tools/check_house_types.gd
 
+const FloorCheck := preload("res://tools/check_floor_level.gd")
+const FacadeSections := preload("res://scripts/facade_sections.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const FacadeKit := preload("res://scripts/facade_kit.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
+const HouseRelief := preload("res://scripts/house_relief.gd")
 
 ## Accuracy targets in basis points. The majority-host audit found 22/34 modern fronts
 ## (64.7059%) at the current baseline. Coverage is reported separately.
@@ -150,6 +153,8 @@ func _initialize() -> void:
 		_pilot_facades(map)
 	_overlap_examples()
 	_district_examples()
+	_house_relief()
+	_sections()
 	if failed == 0:
 		print("check_house_types: OK")
 	quit(1 if failed > 0 else 0)
@@ -829,10 +834,12 @@ func _whole_windows() -> void:
 		nrm.append_array([n, n, n])
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
+	var col := PackedColorArray()
 	for p in pos:
 		uv.append(Vector2(p.x, p.y))
 		uv2.append(Vector2(1.2026, 18.0))
-	uv = mb._fit_lod2_bays(null, pos, nrm, uv, uv2, PackedByteArray([0, 0]), Vector2i(0, 6), {})
+		col.append(Color.BEIGE)
+	uv = mb._fit_lod2_bays(null, pos, nrm, col, uv, uv2, PackedByteArray([0, 0]), Vector2i(0, 6), {}, Vector2.ZERO)
 	_expect(is_equal_approx(uv[0].x, uv[5].x) and is_equal_approx(uv[2].x, uv[3].x), "a bent wall keeps one row of windows across its slanted edge")
 	# A return too narrow for a window axis shows no slice of one (Wilcza: two shop fronts' edges on 1.7 m of wall).
 	var code := FileAccess.get_file_as_string("res://shaders/building.gdshader")
@@ -867,6 +874,413 @@ func _whole_windows() -> void:
 	for row: Array in [[0.0, true], [PI / 2.0, false]]:
 		var posts := {Vector2i.ZERO: MapBuilder._bench_points(Vector2(1.5, 0.0), row[0])}
 		_expect(MapBuilder._post_in_car(posts, Vector2.ZERO, 0.0) == bool(row[1]), "a bench 1.5 m from a car's middle, turned %.1f: in the car %s" % row)
+
+
+## Exercise the window-carrying faces on both UV directions and the cheap budget on each
+## frontage. The eave fixture includes a gable tip and the drive-by clearance follows a slope.
+func _house_relief() -> void:
+	var eave := MapBuilder._relief_eave(PackedVector2Array([
+		Vector2(0, 0), Vector2(21, 0), Vector2(21, 16),
+		Vector2(0, 0), Vector2(21, 16), Vector2(0, 16),
+		Vector2(0, 16), Vector2(10, 23), Vector2(21, 16),
+	]))
+	_expect(is_equal_approx(eave, 16.0), "relief eave follows the whole wall below a gable tip")
+	var outwards := Vector3.BACK
+	var terrain := func(x: float, z: float) -> float: return 0.015 * x + 0.02 * z
+	var total := Vector4i.ZERO
+	var sb := 0
+	var old_balconies := 0
+	var hoods := 0
+	var pilasters := 0
+	for type in range(1, 17):
+		for site in range(16):
+			var style := HouseTypes.encode(type, (site + 0.5) / 16.0)
+			var window := HouseTypes.facade_grid(style)
+			var row := HouseTypes.facade_row(style)
+			var length := [6.1, 20.0, 37.6, 51.2][site % 4] as float
+			var start := Vector2(3.1 * site, 0.0)
+			var house_at := start + Vector2(length * 0.5, -3.0)
+			var fit := MapBuilder._bay_fit(3.1 * site, length, window.z)
+			var regular := HouseRelief.wall(start, Vector2.RIGHT, length, Vector2.DOWN, 0.0, fit, style,
+					eave, Color.BEIGE, house_at, terrain, [], 0.12)
+			var reversed := HouseRelief.wall(start + Vector2.RIGHT * length, Vector2.LEFT, length, Vector2.DOWN, 0.0,
+					Vector2(fit.x + length * fit.y, -fit.y), style, eave, Color.BEIGE, house_at, terrain, [], 0.12)
+			var mirrored := HouseRelief.wall(start + Vector2.RIGHT * length, Vector2.LEFT, length, Vector2.DOWN,
+					0.0, fit, style, eave, Color.BEIGE, house_at, terrain, [], 0.12)
+			var counts: Vector4i = regular["counts"]
+			total += counts
+			if type >= 6 and type <= 10:
+				sb += counts.z
+			else:
+				old_balconies += counts.z
+			_expect(counts == reversed["counts"], "opposite u directions keep the same layout")
+			for parts: Dictionary in [regular, reversed, mirrored]:
+				var pos: Array = parts["pos"]
+				var nrm: Array = parts["nrm"]
+				var uv: Array = parts["uv"]
+				var uv2: Array = parts["uv2"]
+				var built: Vector4i = parts["counts"]
+				_expect(built.w <= maxi(48, floori(length * HouseRelief.TRIS_PER_METRE) + 10), "relief fits the local frontage triangle allowance")
+				if type == 4 or type >= 11:
+					_expect(built == Vector4i.ZERO, "type %d gets no relief" % type)
+				_expect(built.w * 3 == pos.size() and pos.size() == nrm.size() and pos.size() == uv.size()
+						and pos.size() == uv2.size(), "relief has complete per-vertex channels")
+				for t in range(0, pos.size(), 3):
+					var a: Vector3 = pos[t]
+					var b: Vector3 = pos[t + 1]
+					var c: Vector3 = pos[t + 2]
+					var normal: Vector3 = nrm[t]
+					var front_z := maxf(a.z, maxf(b.z, c.z))
+					var is_hood := type <= 5 and is_equal_approx(front_z, 0.31)
+					var is_pilaster := type <= 5 and is_equal_approx(front_z, 0.24)
+					hoods += int(is_hood)
+					pilasters += int(is_pilaster)
+					if is_hood:
+						var lintel := window.x + float(row[6]) + float(row[5]) + float(row[7])
+						_expect(minf(a.y, minf(b.y, c.y)) > lintel, "hood is above the first-floor surround")
+					_expect((c - a).cross(b - a).normalized().dot(normal) > 0.999, "relief draws clockwise for either u direction")
+					var windowed := (uv2[t] as Vector2).x >= 1.0
+					if windowed:
+						_expect(normal.dot(outwards) > 0.999, "relief windows face the street for either u direction")
+						if type <= 5:
+							var new_width := absf((uv[t + 1] as Vector2).x - (uv[t + 2] as Vector2).x)
+							new_width = maxf(new_width, absf((uv[t] as Vector2).x - (uv[t + 1] as Vector2).x))
+							var width_axes := (maxf(a.x, maxf(b.x, c.x)) - minf(a.x, minf(b.x, c.x))) * fit.y / window.z
+							_expect(absf(width_axes - roundf(width_axes)) < 0.001 and width_axes >= 1.999 and width_axes <= 3.001,
+									"the projecting bay is two or three whole host axes wide")
+							_expect(new_width < (width_axes - 0.65) * window.z,
+									"the bay's windows have a different spacing from the wall's")
+					for k in range(t, t + 3):
+						var p: Vector3 = pos[k]
+						_expect(p.y >= float(terrain.call(p.x, p.z)) + 2.9 and p.y <= eave, "relief clears the pavement and eave")
+						if not windowed:
+							_expect(uv[k] == Vector2(-1.0, -1.0) and uv2[k] == Vector2(0.5, -1.0), "returns keep solid dress UVs")
+						if is_pilaster or windowed and type <= 5:
+							var distance := p.x - start.x
+							var u := fit.x + (length - distance if is_same(parts, mirrored) else distance) * fit.y
+							var half := minf(float(row[4]), window.z * 0.45)
+							_expect(absf(fposmod(u, window.z) - window.z * 0.5) > half + float(row[7]),
+									"bay edge or pilaster meets plaster between windows and their surrounds")
+							if windowed:
+								_expect(absf(u / window.z - roundf(u / window.z)) < 0.001,
+										"each bay edge is at the middle of a drawn pier")
+								_expect((window.z * 0.5 - half - maxf(float(row[7]), 0.15)) / fit.y >= 0.20 - 0.001
+										and window.z * 0.5 - half >= 0.72 + 0.01 - 0.001,
+										"the bay has a 20 cm plaster margin and clears the painted unit")
+	_expect(total.x > 0 and total.y > 0 and sb > 0 and old_balconies > 0, "fixtures cover bays, strips and both balcony styles")
+	_expect(hoods > 0 and pilasters > 0, "fixtures exercise both hoods and pilasters")
+	_relief_neon()
+	print("house relief fixtures: %d bays, %d strips, %d balconies, %d triangles" % [total.x, total.y, total.z, total.w])
+
+
+## One sign should only lift the pieces over its width. The belt and first-floor pieces
+## alongside it can remain below the top edge of the sign.
+func _relief_neon() -> void:
+	var style := HouseTypes.encode(3, 0.15)
+	var grid := HouseTypes.facade_grid(style)
+	var fit := MapBuilder._bay_fit(7.0, 26.0, grid.z)
+	var terrain := func(_x: float, _z: float) -> float: return 0.0
+	var sign := Vector3(0.0, 7.0, 4.9)
+	var parts := HouseRelief.wall(Vector2.ZERO, Vector2.RIGHT, 26.0, Vector2.DOWN, 0.0, fit, style, 17.0,
+			Color.BEIGE, Vector2(11.0, 0.0), terrain, [sign])
+	var pos: Array = parts["pos"]
+	var beside := false
+	for t in range(0, pos.size(), 3):
+		var a: Vector3 = pos[t]
+		var b: Vector3 = pos[t + 1]
+		var c: Vector3 = pos[t + 2]
+		var y := minf(a.y, minf(b.y, c.y))
+		var left := minf(a.x, minf(b.x, c.x))
+		var right := maxf(a.x, maxf(b.x, c.x))
+		if left < sign.y - 0.001 and right > sign.x + 0.001:
+			_expect(y >= sign.z + HouseRelief.NEON_GAP - 0.001, "relief over the sign clears its top")
+		elif y < sign.z:
+			beside = true
+	_expect(beside, "a sign leaves adjacent first-floor relief at its ordinary height")
+
+
+## A sloping, two-triangle survey wall keeps its area, floor coordinates and shared
+## edge positions when a new facade cuts across the diagonal.
+func _sections() -> void:
+	var mb := MapBuilder.new()
+	var f := MapBuilder.FacadeFront.new()
+	f.a = Vector2(11.0, 4.0)
+	f.dir = Vector2.RIGHT
+	f.n = Vector2.DOWN
+	f.length = 57.0
+	f.top = 19.0
+	f.street = true
+	f.style = 0.48  # the shader's ordinary untyped wall
+	f.paint = Color("#c0ae94")
+	f.fit = MapBuilder._bay_fit(12.0, f.length, HouseTypes.bay_width(f.style))
+	mb._plan_facade(f, PackedFloat32Array([16.0, 30.7]), Color.TRANSPARENT, false)
+	_expect(f.sections.size() >= 3, "a long untyped facade is sectioned")
+	var previous: FacadeSections.Section
+	for section in f.sections:
+		var grid := HouseTypes.facade_grid(section.style)
+		var width := section.span.y - section.span.x
+		_expect(width >= 10.99 and width <= 20.01, "section lengths fit the frontage")
+		_expect(absf(section.fit.x / grid.z - roundf(section.fit.x / grid.z)) < 0.001 and
+				absf(width * section.fit.y / grid.z - roundf(width * section.fit.y / grid.z)) < 0.001,
+				"each section starts and ends between whole windows")
+		if previous != null:
+			_expect(FacadeSections.distinct(section.paint, previous.paint), "adjacent sections have visibly different plaster")
+			_expect(not is_equal_approx(section.style, previous.style), "neighbours have a different window seed")
+		previous = section
+	var a := _wall_corner(Vector3(0.0, -0.4, 0.0), f.paint.darkened(0.12))
+	var b := _wall_corner(Vector3(f.length, 0.0, 0.2), f.paint.darkened(0.12))
+	var c := _wall_corner(Vector3(f.length, 16.0, 0.02), f.paint)
+	var d := _wall_corner(Vector3(0.0, 19.0, 0.0), f.paint)
+	var area := (b.pos - a.pos).cross(c.pos - a.pos).length() + (c.pos - a.pos).cross(d.pos - a.pos).length()
+	var clipped := 0.0
+	var floor_length := 0.0
+	var diagonals: Array[Dictionary] = []
+	for pair: Array in [[a, c, b], [a, d, c]]:
+		var tris: Array[FacadeSections.WallVertex] = []
+		tris.assign(pair)
+		var pieces := FacadeSections.pieces(tris, f.sections, f.paint)
+		var seam := {}
+		for t in range(0, pieces.size(), 3):
+			var pa: Vector3 = pieces[t][0]
+			var pb: Vector3 = pieces[t + 1][0]
+			var pc: Vector3 = pieces[t + 2][0]
+			clipped += (pb - pa).cross(pc - pa).length()
+			var floor_segment := FloorCheck.floor_segment(PackedVector3Array([pa, pb, pc]),
+					PackedVector2Array([pieces[t][3], pieces[t + 1][3], pieces[t + 2][3]]), [0, 1, 2])
+			if floor_segment.size() == 2:
+				floor_length += floor_segment[0].distance_to(floor_segment[1])
+			for i in range(t, t + 3):
+				var p: Vector3 = pieces[i][0]
+				_expect(is_equal_approx((pieces[i][3] as Vector2).y, p.y), "section clipping keeps the original ground line")
+				if p.x > 0.01 and p.x < f.length - 0.01 and p.distance_to(a.pos.lerp(c.pos, p.x / f.length)) < 0.001:
+					seam[p] = true
+		diagonals.append(seam)
+	_expect(absf(clipped - area) < 0.001 and diagonals[0] == diagonals[1] and not diagonals[0].is_empty(),
+			"the two source triangles cover the same area and have identical intersections on the diagonal")
+	_expect(absf(floor_length - f.length) < 0.01, "floor checker measures the continuous pavement line across the new pieces")
+
+	f.sections.clear()
+	mb._plan_facade(f, PackedFloat32Array(), Color.TRANSPARENT, true)
+	_expect(f.sections.is_empty(), "keep_look frontages stay single")
+	f.length = 91.0
+	f.style = HouseTypes.encode(9, 0.53)
+	f.house_at = Vector2(800, -350)
+	f.fit = MapBuilder._bay_fit(18.0, f.length, HouseTypes.bay_width(f.style))
+	mb._plan_facade(f, PackedFloat32Array(), Color.TRANSPARENT, false)
+	var palette := {}
+	var last := Color.TRANSPARENT
+	for section in f.sections:
+		palette[section.paint] = true
+		_expect(is_equal_approx(section.style, f.style) and is_equal_approx(section.fit.x, f.fit.x + section.span.x * f.fit.y)
+				and is_equal_approx(section.fit.y, f.fit.y), "a post-war block retains its stair axes across paint fields")
+		_expect(last.a == 0.0 or absf(section.paint.v - last.v) >= 0.14 * maxf(section.paint.v, last.v),
+				"adjacent panel paint fields differ in value by at least 14 percent")
+		last = section.paint
+	_expect(palette.size() >= 2 and palette.size() <= 3, "one muted panel palette serves the whole block")
+	f.sections.clear()
+	f.length = 17.0
+	f.fit = MapBuilder._bay_fit(18.0, f.length, HouseTypes.bay_width(f.style))
+	mb._plan_facade(f, PackedFloat32Array(), Color.TRANSPARENT, false)
+	_expect(f.sections.size() >= 2, "a shorter panel block can still have more than one stair section")
+	f.sections.clear()
+	f.style = HouseTypes.encode(3, 0.15)
+	mb._plan_facade(f, PackedFloat32Array(), Color.TRANSPARENT, false)
+	_expect(f.sections.is_empty(), "a short ordinary street wall remains single")
+	_wide_balcony_fixture()
+	var original := Color("#a38571")
+	var style := HouseTypes.encode(3, 0.15)
+	var anchor := FacadeSections.paint_for(style, original, true, 0, 0.4, Color.TRANSPARENT)
+	var ink := FacadeSections.paint_for(style, original, true, 1, 0.4, anchor)
+	_expect(anchor == original and absf(ink.h - original.h) <= 0.056 and absf(ink.v - original.v) <= original.v * 0.12001,
+			"one section keeps the mapped plaster and the other stays within the hue and value allowance")
+	var grid := HouseTypes.facade_grid(style)
+	var length := 43.0
+	var fit := MapBuilder._bay_fit(7.0, length, grid.z)
+	var cuts := FacadeSections.boundaries(length, fit, style, Vector2.ZERO, PackedFloat32Array(), [Vector2(12.0, 19.0)])
+	_expect(cuts.size() > 2, "a shop can move the cut without preventing sections")
+	for j in range(1, cuts.size() - 1):
+		var axis := (fit.x + fit.y * cuts[j]) / grid.z
+		_expect((cuts[j] <= 12.0 or cuts[j] >= 19.0) and absf(axis - roundf(axis)) < 0.001,
+				"kept awnings lie inside one section and cut lines stay on their nearest clear piers")
+	_section_shop_band()
+	_section_cornices(original)
+	_bent_sections(mb, original)
+	var ground := func(_x: float, _z: float) -> float: return 0.0
+	var plain := HouseRelief.wall(Vector2.ZERO, Vector2.RIGHT, f.length, Vector2.DOWN, 0.0,
+			MapBuilder._bay_fit(7.0, f.length, HouseTypes.bay_width(0.48)), 0.48, 10.0, original, Vector2.ZERO, ground, [])
+	_expect(not (plain["pos"] as Array).is_empty(), "untyped ordinary walls receive first-floor relief")
+	var light := Color("#dad4c7")
+	var joint := HouseRelief.joint(Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, 2.9, 12.0, 0.0, original, light)
+	var pipe: Array = joint["pos"]
+	_expect(pipe.size() == 18 and is_equal_approx((pipe[0] as Vector3).z, 0.08)
+			and is_equal_approx(absf((pipe[1] as Vector3).x - (pipe[0] as Vector3).x), 0.10)
+			and is_equal_approx((joint["col"][0] as Color).v, light.v * 0.75),
+			"the pipe is 10 cm wide, 8 cm proud and shaded from the lighter plaster")
+	for pos: Vector3 in pipe:
+		_expect(pos.y >= 2.9 - 0.001 and pos.y <= 12.0, "boundary trim stays between pavement clearance and eave")
+
+	mb.free()
+
+
+## Match the slab to window centers including the frame, and check the rail and
+## leaf mesh in the same real-metre coordinates as a surveyed wall.
+func _wide_balcony_fixture() -> void:
+	var f := HouseRelief.Front.new()
+	f.style = HouseTypes.encode(1, 0.35)
+	f.row = HouseTypes.facade_row(f.style)
+	f.grid = HouseTypes.facade_grid(f.style)
+	f.pitch = f.grid.z
+	f.window_half = HouseRelief.opening_half(f.pitch, f.row)
+	f.length = f.pitch * 7.0
+	f.fit = Vector2(0.0, 1.0)
+	f.foot = HouseRelief.CLEARANCE
+	var span := HouseRelief._historic_stack(f, Vector2i(0, 7))
+	var frame: float = f.row[7]
+	var center := (span.x + span.y) * 0.5
+	var left := center - f.pitch * 0.5
+	var right := center + f.pitch * 0.5
+	_expect(absf(center / f.pitch - roundf(center / f.pitch)) < 0.001 and
+			absf(left - f.window_half - frame - span.x - 0.35) < 0.001 and
+			absf(span.y - right - f.window_half - frame - 0.35) < 0.001,
+			"double slabs contain two whole windows with 35 cm of clearance on each side")
+	var single := HouseRelief.balcony_span(f.axis(3.5), f.pitch, f.window_half + frame, 1)
+	_expect(is_equal_approx(single.x + single.y, 2.0 * f.axis(3.5)) and single.y - single.x >= 1.7 and single.y - single.x <= 2.0,
+			"single slabs are centered on the window, within the requested width")
+	_expect(HouseRelief.balcony_span(2.8, 1.4, 0.65, 2) == Vector2.ZERO,
+			"a double slab is rejected when it would cut the next window")
+	var leaves := PackedFloat32Array([left, right])
+	var balcony := HouseRelief.measured_balcony(Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, span, 4.0, 2.9,
+			leaves, f.window_half, 4.55, Color.BEIGE, 0.8)
+	var solid := HouseRelief.measured_balcony(Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, span, 4.0, 2.9,
+			leaves, f.window_half, 4.55, Color.BEIGE, 0.2)
+	var bars := Vector2i.ZERO
+	var lower_rails := 0
+	var panes := 0
+	var pos: Array = balcony["pos"]
+	for t in range(0, pos.size(), 3):
+		var a: Vector3 = pos[t]
+		var b: Vector3 = pos[t + 1]
+		var c: Vector3 = pos[t + 2]
+		var n: Vector3 = balcony["nrm"][t]
+		var height := maxf(a.y, maxf(b.y, c.y)) - minf(a.y, minf(b.y, c.y))
+		var bottom := minf(a.y, minf(b.y, c.y))
+		if balcony["col"][t] == HouseRelief.RAIL:
+			if absf(n.x) > 0.99 and height > 0.6:
+				var side_width := maxf(a.z, maxf(b.z, c.z)) - minf(a.z, minf(b.z, c.z))
+				_expect(side_width >= 0.05, "side bars have physical width")
+				if n.x < 0.0:
+					bars.x += 1
+				else:
+					bars.y += 1
+			elif absf(height - 0.05) < 0.001 and absf(bottom - 4.02) < 0.001:
+				lower_rails += 1
+		if balcony["col"][t] == HouseRelief.LEAF_GLASS:
+			panes += 1
+			_expect(absf(a.z - 0.32) < 0.001 and absf(bottom - 4.0) < 0.001 and absf(height - 0.55) < 0.001,
+					"glazed door leaves sit just in front of the wall and end at the sill")
+	_expect(bars == Vector2i(4, 4) and lower_rails == 6, "each return has two bars and all three sides have a bottom rail")
+	_expect(panes == 4 and solid["pos"].size() < pos.size(), "each opening has a glazed leaf and parapets save triangles")
+	var capped := 0
+	for k in solid["pos"].size():
+		var p: Vector3 = solid["pos"][k]
+		var tint: Color = solid["col"][k]
+		if tint == HouseRelief.RAIL:
+			_expect(p.y < 4.55, "the glazed leaves extend above the parapet and its handrail")
+		if is_equal_approx(p.z, 1.32) and is_equal_approx(tint.v, minf(Color.BEIGE.v * 1.12, 1.0)) and p.y > 4.0:
+			capped += 1
+	_expect(capped > 0, "the parapet faces are lighter plaster")
+
+
+## Two measured planes can be a single long street front, while a short return
+## at a real corner keeps its own axes.
+func _bent_sections(mb: Node3D, paint: Color) -> void:
+	var fronts: Array[MapBuilder.FacadeFront] = []
+	var start := Vector2.ZERO
+	for dir: Vector2 in [Vector2.RIGHT, Vector2.RIGHT.rotated(0.12), Vector2.DOWN]:
+		var front := MapBuilder.FacadeFront.new()
+		front.a = start
+		front.dir = dir
+		front.n = Vector2(-dir.y, dir.x)
+		front.length = 13.0
+		front.style = 0.41
+		front.paint = paint
+		front.eave = 15.0
+		front.fit = MapBuilder._bay_fit(7.0, front.length, HouseTypes.bay_width(front.style))
+		fronts.append(front)
+		start += dir * front.length
+	mb._bent_facade_sections(fronts)
+	_expect(fronts[0].sections.size() == 1 and fronts[1].sections.size() == 1 and fronts[2].sections.is_empty(),
+			"shallow bends split a 26 m frontage and leave a true corner to the short return")
+	if not fronts[0].sections.is_empty() and not fronts[1].sections.is_empty():
+		_expect(FacadeSections.distinct(fronts[0].sections[0].paint, fronts[1].sections[0].paint),
+				"two sections meeting at a shallow bend change plaster family")
+
+
+## The retained ground-floor band uses its original paint and window coordinates.
+## The horizontal clip and the seams above still cover the original face exactly.
+func _section_shop_band() -> void:
+	var paint := Color("#c4aa93")
+	var first := FacadeSections.full(10.0, Vector2(13.0, 1.0), 1.2, Color.BEIGE)
+	var second := FacadeSections.Section.new(Vector2(10.0, 20.0), Vector2(20.0, 1.0), 1.4, Color.ROSY_BROWN)
+	var a := _wall_corner(Vector3.ZERO, paint.darkened(0.12))
+	var b := _wall_corner(Vector3(20.0, 0.0, 0.0), paint.darkened(0.12))
+	var c := _wall_corner(Vector3(20.0, 10.0, 0.0), paint)
+	var pieces := FacadeSections.pieces([a, c, b], [first, second], paint, 3.2)
+	var area := 0.0
+	var ground_seams := 0
+	for t in range(0, pieces.size(), 3):
+		var p: Vector3 = pieces[t][0]
+		var q: Vector3 = pieces[t + 1][0]
+		var r: Vector3 = pieces[t + 2][0]
+		area += (q - p).cross(r - p).length() * 0.5
+		for j in range(t, t + 3):
+			var at: Vector3 = pieces[j][0]
+			if at.is_equal_approx(Vector3(10.0, 3.2, 0.0)):
+				ground_seams += 1
+			if at.y < 3.199:
+				_expect(is_equal_approx((pieces[j][3] as Vector2).x, at.x) and is_equal_approx((pieces[j][4] as Vector2).x, 0.48),
+						"the kept shop vertices retain their original UVs")
+	_expect(absf(area - 100.0) < 0.001 and ground_seams >= 4, "the shop band covers the original wall and meets both seams")
+
+
+func _section_cornices(paint: Color) -> void:
+	var eave_wall := MapBuilder.FacadeFront.new()
+	eave_wall.a = Vector2.ZERO
+	eave_wall.dir = Vector2.RIGHT
+	eave_wall.n = Vector2.DOWN
+	eave_wall.eave = 15.0
+	eave_wall.length = 12.0
+	var edge := PackedVector3Array([Vector3(2.0, 15.0, 0.0), Vector3(9.0, 15.0, 0.0), Vector3(9.0, 15.5, 0.0)])
+	var inset := PackedVector3Array([Vector3(2.0, 15.0, -2.0), Vector3(9.0, 15.0, -2.0), Vector3(9.0, 15.5, -2.0)])
+	_expect(not MapBuilder._free_eave(eave_wall, edge) and MapBuilder._free_eave(eave_wall, inset),
+			"a roof parapet keeps its eave clear but roof detail set back from it allows a cornice")
+	for dir: Vector2 in [Vector2.LEFT, Vector2.RIGHT]:
+		for stone: bool in [false, true]:
+			var trim := HouseRelief.section_cornice(Vector2.ZERO, dir, Vector2.DOWN, 12.0, 15.0, 0.0, paint, stone)
+			var pos: Array = trim["pos"]
+			var bottom := INF
+			var top := -INF
+			var near_end := INF
+			var far_end := -INF
+			for t in range(0, pos.size(), 3):
+				for j in range(t, t + 3):
+					var p: Vector3 = pos[j]
+					bottom = minf(bottom, p.y)
+					top = maxf(top, p.y)
+					near_end = minf(near_end, p.x * dir.x)
+					far_end = maxf(far_end, p.x * dir.x)
+				var a: Vector3 = pos[t]
+				var b: Vector3 = pos[t + 1]
+				var c: Vector3 = pos[t + 2]
+				_expect((c - a).cross(b - a).dot(trim["nrm"][t]) > 0.0, "cornice winding matches the outward normals")
+			_expect(pos.size() == 18 and absf(top - 14.96) < 0.001 and absf(top - bottom - (0.45 if stone else 0.25)) < 0.001,
+					"both cornice heights use the same eave and six triangles")
+			_expect(is_zero_approx(near_end) and is_equal_approx(far_end, eave_wall.length),
+					"the cornice meets both section ends")
+
+
+func _wall_corner(p: Vector3, c: Color) -> FacadeSections.WallVertex:
+	return FacadeSections.WallVertex.new(p, Vector3.BACK, Vector2(p.x, p.y), Vector2(0.48, 19.0), c, p.x)
 
 
 func _lod2_wall_arrays() -> Array:

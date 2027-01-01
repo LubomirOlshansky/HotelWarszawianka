@@ -160,17 +160,17 @@ func _walls(at: Transform3D, v: PackedVector3Array, nrm: PackedVector3Array, uv:
 			continue
 		if uv2[q[0]].y < 3.0 or absf(nrm[q[0]].y) > 0.2 or uv[q[0]].x < -0.5 and uv[q[0]].y < -0.5:
 			continue
-		q.sort_custom(func(i: int, k: int) -> bool: return v[i].y < v[k].y)
-		if absf(v[q[0]].y - v[q[1]].y) > 1.0 or uv[q[1]].y > 1.0:
+		var edge := floor_segment(v, uv, q)
+		if edge.size() != 2:
 			continue
-		var a := at * v[q[0]]
-		var b := at * v[q[1]]
+		var a := at * edge[0]
+		var b := at * edge[1]
 		var length := Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))
-		if length < 1.0:
+		if length < 0.03:
 			continue
 		var n := at.basis * nrm[q[0]]
 		var out := Vector2(n.x, n.z).normalized()
-		var line := a.y - uv[q[0]].y
+		var line := (at * v[q[0]]).y - uv[q[0]].y
 		var mid := Vector2(a.x + b.x, a.z + b.z) * 0.5
 		var street := false
 		for d in range(4, int(STREET), 3):
@@ -187,3 +187,27 @@ func _walls(at: Transform3D, v: PackedVector3Array, nrm: PackedVector3Array, uv:
 			worst = maxf(worst, under)
 		if worst >= DEEP:
 			walls.append([worst, length, mid.x, mid.y, uv2[q[0]].x])
+
+
+## Intersect the drawn triangles with the inherited UV.y = 0 line. Clipping a facade
+## can leave only one foot vertex on an individual triangle. Use both crossings so the
+## check counts the full floor line, including the pieces at section boundaries.
+static func floor_segment(v: PackedVector3Array, uv: PackedVector2Array, tri: Array) -> PackedVector3Array:
+	var edge := PackedVector3Array()
+	var high := maxf(uv[tri[0]].y, maxf(uv[tri[1]].y, uv[tri[2]].y))
+	if high <= 0.0:
+		return edge
+	var low := minf(uv[tri[0]].y, minf(uv[tri[1]].y, uv[tri[2]].y))
+	if low > 1.0:
+		return edge
+	var y := maxf(low, 0.0)
+	for i in 3:
+		var a: int = tri[i]
+		var b: int = tri[(i + 1) % 3]
+		var ya := uv[a].y
+		var yb := uv[b].y
+		if ya == y:
+			edge.append(v[a])
+		elif (ya < y and yb > y) or (ya > y and yb < y):
+			edge.append(v[a].lerp(v[b], (y - ya) / (yb - ya)))
+	return edge
