@@ -116,6 +116,10 @@ else
 	godot --path . --resolution 320x180 --script res://tools/bake_city.gd -- --barriers=typed
 fi
 
+# The launch's shaders, translated here instead of on the phone at its first start (about 2 minutes; opens a
+# window for a moment). addons/nw_android_export puts them into the app.
+python3 -I ../tools/bake_shaders.py --platform=Android
+
 # Godot writes .build_version before extracting the template. A matching version can still
 # lack the files Gradle needs after an interruption. Move that tree aside before reinstalling.
 template=(--install-android-build-template)

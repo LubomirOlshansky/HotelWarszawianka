@@ -838,6 +838,7 @@ func _ready() -> void:
 	Traffic.BikeRiders.wire(self)  # F 2026-12-20: the mopeds' share, their hits' answer and lines
 	await eyes.prepare(map, fcam.eyed())
 	await eyes.prepare_cabin(cam, car, garage)
+	LoadYield.settle()
 	LoadYield.finish()
 	if title != null:
 		LoadYield.warm_end()  # launch time PR 1: the pipeline counters the warm-up left
@@ -921,6 +922,7 @@ func _start_preloads() -> void:
 	for path in [SectorStreamer.INDEX_SCENE, SectorStreamer.PROXY_SCENE, HUD]:
 		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path, "", true) == OK:
 			_preload_paths.append(path)
+	LoadYield.late_start()
 
 
 func _wait_preloads() -> void:
@@ -941,6 +943,7 @@ func _wait_preloads() -> void:
 		if not busy:
 			break
 		frames += 1
+		LoadYield.late_more()
 		Boot.wait_frame()  # with no display nothing else paces this loop (boot.gd)
 		await get_tree().process_frame
 	if not _preload_paths.is_empty():
@@ -1631,6 +1634,7 @@ func _build_world() -> void:
 		tod.warm(quality, flags)
 		_update_camera(1.0)
 		LoadYield.warm_start(sv)
+		await eyes.prepare_beside(map, fcam.eyed())
 	await LoadYield.tick("time of day")
 	tod.lights_switched.connect(_show_night_nodes)
 	weather = Weather.new()

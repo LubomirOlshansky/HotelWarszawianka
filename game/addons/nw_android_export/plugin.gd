@@ -9,16 +9,49 @@ extends EditorPlugin
 ## the game (and the presets exclude it from the exported files).
 
 var _export: AndroidVulkanRequired
+var _shaders: ReadyShaders
 
 
 func _enter_tree() -> void:
 	_export = AndroidVulkanRequired.new()
 	add_export_plugin(_export)
+	_shaders = ReadyShaders.new()
+	add_export_plugin(_shaders)
 
 
 func _exit_tree() -> void:
 	remove_export_plugin(_export)
 	_export = null
+	remove_export_plugin(_shaders)
+	_shaders = null
+
+
+## Puts the shaders tools/bake_shaders.py translated (build/shader_set/PLATFORM) where the engine looks before
+## it translates one itself, so that a phone's first start doesn't (docs/changes/2026-12-31-ready-shaders.md).
+## No folder, no files: the app then translates them on the phone, as it did before.
+class ReadyShaders extends EditorExportPlugin:
+	const FROM := "../build/shader_set"
+	const TO := "res://.godot/shader_cache"
+
+	func _get_name() -> String:
+		return "NocnaWarszawaReadyShaders"
+
+	func _export_begin(features: PackedStringArray, _is_debug: bool, _path: String, _flags: int) -> void:
+		var platform := "Android" if features.has("android") else ("Linux" if features.has("linux") else "")
+		var from := ProjectSettings.globalize_path("res://").path_join(FROM).path_join(platform)
+		if platform.is_empty() or not DirAccess.dir_exists_absolute(from):
+			return
+		print("ready shaders: %d files" % _add(from, TO))
+
+	func _add(from: String, to: String) -> int:
+		var count := 0
+		for file in DirAccess.get_files_at(from):
+			if file.ends_with(".cache"):
+				add_file(to.path_join(file), FileAccess.get_file_as_bytes(from.path_join(file)), false)
+				count += 1
+		for folder in DirAccess.get_directories_at(from):
+			count += _add(from.path_join(folder), to.path_join(folder))
+		return count
 
 
 ## Writes a variant manifest, `android/build/src/standard<Debug|Release>/AndroidManifest.xml`,
