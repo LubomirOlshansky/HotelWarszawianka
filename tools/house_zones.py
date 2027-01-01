@@ -58,11 +58,11 @@ TYPES = {
 #   B: window half width, window height, window foot over the floor line, surround width (0 none)
 #   C: share of ground-floor axes with a shop window, ribbon (1 = one band of glass), panel joints
 #      (0..1), share of bays with a loggia
-#   D: rusticated ground floor (0/1), mix towards pale panel concrete (0..1), share of lit rooms
-#      at night (before the night clock; B3 reads N instead), roof (0 by the photo's colour, 1 tar
-#      paper, 2 membrane)
+#   D: rusticated ground floor (0/1), mix towards pale panel concrete (0..1), preview window height
+#      lost per storey (positive) or reduction of a pair's narrow half-width (negative), roof
+#      (0 by the photo's colour, 1 tar paper, 2 membrane). Only preview types read D.z.
 #   N: night class (0 homes, 1 work), share of the class's lit windows (NIGHT below), white window
-#      frames on every floor (0/1, WHITE_FRAMES below), 0
+#      frames on every floor (0/1, WHITE_FRAMES below), preview reveal depth in metres
 # Low houses (type 16, the tables' row 0, house_types.gd low_type): a zone's own wall colours by OpenStreetMap kind.
 # Jazdów from street photos (2026-12-22): board walls stained near black-brown, white windows, tar
 # roofs; the two-storey ward in the middle is red brick. A kind listed here is a low house in this
@@ -95,6 +95,10 @@ FACADE = {
  "15": [4.5, 4.5, 3.6, 0.5,  0.9, 2.6, 1.0, 0.15,    0.0, 0.0, 0.0, 0.0,   0.0, 0.0, 0.2, 1.0],
  "16": [3.6, 3.0, 2.9, 0.0,  0.55, 1.15, 0.95, 0.12, 0.0, 0.0, 0.0, 0.0,   0.6, 0.0, 0.34, 0.0],
 }
+WINDOW_PROFILE = {"1": 0.28, "2": 0.25, "5": 0.24, "6": -0.20, "7": -0.31, "8": -0.35, "9": -0.42, "10": -0.31}
+WINDOW_REVEAL = {"1": 0.34, "2": 0.31, "5": 0.33, "6": 0.19, "7": 0.13, "8": 0.10, "9": 0.09, "10": 0.11}
+for k, profile in WINDOW_PROFILE.items():
+	FACADE[k][14] = profile
 # Night build plan B3: each type's night, the fifth row HOUSE_N: (class: 0 homes, 1 work; the
 # share of the night clock's lit windows it takes; 0, 0). house_facade() and old_town_facade()
 # light a room while its rank < share x night_share's class column, so the offices empty by the
@@ -102,7 +106,7 @@ FACADE = {
 NIGHT = {"11": [1.0, 1.0], "12": [1.0, 1.0], "14": [1.0, 1.0], "15": [1.0, 0.5], "8": [0.0, 0.9], "4": [0.0, 0.8]}
 WHITE_FRAMES = {"16": 1.0}
 for k in FACADE:
-	FACADE[k] = FACADE[k][:16] + NIGHT.get(k, [0.0, 1.0]) + [WHITE_FRAMES.get(k, 0.0), 0.0]
+	FACADE[k] = FACADE[k][:16] + NIGHT.get(k, [0.0, 1.0]) + [WHITE_FRAMES.get(k, 0.0), WINDOW_REVEAL.get(k, 0.0)]
 for k, t in TYPES.items():
 	t["facade"] = FACADE[k]
 

@@ -26,11 +26,13 @@ const BLOCKS_BUILDING := "res://shaders/blocks/building.gdshader"
 const BLOCKS_GROUND := "res://shaders/blocks/ground.gdshader"
 const CHAIN_FRONT := "res://shaders/chain_front.gdshader"
 const BLOCKS_FRONT_DEFINE := "#define BLOCKS_FRONT"
+const WINDOW_PREVIEW_DEFINE := "#define HOUSE_WINDOW_PREVIEW"
 const Tiers := preload("res://scripts/tiers.gd")
 const GROUND := "res://shaders/ground.gdshader"
 const BUILDING_LITE_MODE := "render_mode cull_disabled, specular_disabled;"
 
 static var forced := false   ## --lite-shaders: the lite copies on any GPU (Mac shots of the look)
+static var window_preview := false  ## --house-windows: compile the fitted-street sample
 static var _lite := -1
 static var _blocks_front: Shader
 
@@ -72,7 +74,7 @@ static func apply_prebuilt_shaders(building: ShaderMaterial, ground: ShaderMater
 		if ground != null:
 			ground.shader = ground_shader()
 		return
-	if lite() and building.shader != null and building.shader.resource_path == BUILDING:
+	if (lite() or window_preview) and building.shader != null and building.shader.resource_path == BUILDING:
 		give_building(building)
 	if lite() and ground != null and ground.shader != null and ground.shader.resource_path == GROUND:
 		ground.shader = ground_shader()
@@ -96,7 +98,11 @@ static func ground_shader() -> Shader:
 
 ## The buildings' shader for this GPU.
 static func building_shader() -> Shader:
-	return load(BLOCKS_BUILDING if Tiers.blocks else (OLD_BUILDING if lite() else BUILDING)) as Shader
+	var shader := load(BLOCKS_BUILDING if Tiers.blocks else (OLD_BUILDING if lite() else BUILDING)) as Shader
+	if window_preview and not Tiers.blocks and not shader.code.contains(WINDOW_PREVIEW_DEFINE):
+		# Keep the resource identity used by baked materials and the Behind camera's shader cache.
+		shader.code = shader.code.replace(SPATIAL, SPATIAL + "\n" + WINDOW_PREVIEW_DEFINE)
+	return shader
 
 
 ## `shader` (the ground's or the buildings', either GPU's) for the camera behind the car: without the see-through

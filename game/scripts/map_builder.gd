@@ -16573,6 +16573,7 @@ func _section_house(f: FacadeFront, span: Vector2, datum: float, index: int, par
 			mapped.a > 0.0, index, facades.place_seed(f.house_at) if facades.is_block(f.style) else place, previous_paint)
 	var section: RefCounted = facades.fitted(span, fit, style, paint, floor_y, height, raised)
 	section.backed_eave = backed
+	section.window_preview = not f.protected and facades.window_preview_at(style, at)
 	return section
 
 

@@ -6272,6 +6272,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--glass=off\|noblades\|simple\|debug` | Inside windscreen checks on the cars in windscreen.gd FITS (all ten). Off hides the pane, simple takes Low's painted drops at any level (a cost comparison), noblades keeps the cleaning without drawing the rubber, and debug fills the visible opening with solid magenta. |
 | `--debug-ao` / `--no-ao` | show / switch off the baked ground shadows |
 | `--street-off=depth,frames,doors,shops` | 2026-12-31: the house walls behind the car without these parts, to measure what each costs (`gpu_quirks.gd`) |
+| `--house-windows` | Compare the fitted-wall window preview at Wilcza, Okrzei, Mokotowska, Ząbkowska, Nowolipki, Koszykowa, Hoża and Marszałkowska. The prebuilt city needs a fresh bake. |
 | `--lite-shaders` | 2026-11-08: the Adreno 6xx shaders on any GPU (`gpu_quirks.gd`: building.gdshader without its specular lobe), to see on the Mac what the Nothing Phone 1 draws |
 | `--stats=log\|send\|off` | the beta's play stats (play_stats.gd, docs/STATS.md): `log` prints each event as `play_stats: <event> <json>` and sends none (check `stats`), `send` sends from a debug build when `game/data/stats_key.json` is there (a device test), `off` none. Without it a debug build sends nothing |
 | `--heli` | start in the helicopter |

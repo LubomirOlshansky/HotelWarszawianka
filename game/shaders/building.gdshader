@@ -32,6 +32,9 @@ render_mode cull_disabled;
 #include "res://shaders/night.gdshaderinc"
 #include "res://shaders/ghost.gdshaderinc"
 #include "res://shaders/tunnel_cut.gdshaderinc"
+#ifdef HOUSE_WINDOW_PREVIEW
+#include "res://shaders/house_windows.gdshaderinc"
+#endif
 
 // Plac Zamkowy's Christmas tree switching on: progress 0..1, the foot's height, the tree's height (plac_zamkowy_life.gd); height 0 = no ramp, all lit.
 global uniform vec4 tree_light;
@@ -235,8 +238,8 @@ const float T_UNTYPED = 3.0;
 const vec4 HOUSE_A[16] = vec4[16](vec4(3.6, 3, 2.9, 0), vec4(4.4, 3.7, 2.8, 0.9), vec4(3.8, 3.4, 2.5, 0.6), vec4(3.4, 3.2, 3, 0), vec4(3.6, 3.2, 2.5, 0.8), vec4(6.2, 3.6, 2.6, 1.3), vec4(3, 2.9, 2.6, 0.35), vec4(3, 2.8, 3, 0), vec4(2.8, 2.8, 3.2, 0), vec4(2.8, 2.8, 3.2, 0), vec4(2.8, 2.8, 2.9, 0), vec4(3.8, 3.3, 1.5, 0), vec4(4.2, 3.5, 2.7, 0.3), vec4(3.6, 3, 3.4, 0), vec4(4.5, 3.7, 1.5, 0), vec4(4.5, 4.5, 3.6, 0.5));
 const vec4 HOUSE_B[16] = vec4[16](vec4(0.55, 1.15, 0.95, 0.12), vec4(0.55, 2.1, 0.85, 0.18), vec4(0.45, 1.9, 0.8, 0.12), vec4(0.75, 1.5, 0.95, 0), vec4(0.45, 1.6, 0.8, 0.15), vec4(0.55, 1.8, 0.9, 0.2), vec4(0.5, 1.5, 0.9, 0.1), vec4(0.75, 1.45, 0.9, 0), vec4(0.8, 1.4, 0.95, 0), vec4(0.8, 1.4, 0.95, 0), vec4(0.7, 1.4, 0.95, 0), vec4(0.7, 1.7, 0.9, 0), vec4(0.8, 1.6, 0.9, 0.08), vec4(1, 1.9, 0.3, 0), vec4(0.7, 2.65, 0.65, 0), vec4(0.9, 2.6, 1, 0.15));
 const vec4 HOUSE_C[16] = vec4[16](vec4(0, 0, 0, 0), vec4(0.75, 0, 0, 0), vec4(0.45, 0, 0, 0), vec4(0.4, 0, 0, 0.15), vec4(0.7, 0, 0, 0), vec4(0.9, 0, 0, 0), vec4(0.1, 0, 0, 0), vec4(0.3, 0, 0, 0.15), vec4(0.05, 0, 1, 0.35), vec4(0.05, 0, 0.1, 0.3), vec4(0.05, 0, 0.5, 0.45), vec4(0.9, 1, 0, 0), vec4(0.9, 0, 0, 0), vec4(0.4, 0, 0, 0.5), vec4(0.65, 1, 0, 0), vec4(0, 0, 0, 0));
-const vec4 HOUSE_D[16] = vec4[16](vec4(0.6, 0, 0.34, 0), vec4(1, 0, 0.34, 0), vec4(0, 0, 0.32, 0), vec4(0, 0, 0.34, 0), vec4(0, 0, 0.34, 0), vec4(1, 0, 0.34, 0), vec4(0, 0, 0.34, 1), vec4(0, 0.1, 0.34, 1), vec4(0, 0.35, 0.34, 1), vec4(0, 0, 0.34, 1), vec4(0, 0.2, 0.34, 1), vec4(0, 0, 0.42, 2), vec4(0, 0, 0.42, 2), vec4(0, 0, 0.34, 2), vec4(0, 0, 0.42, 2), vec4(0, 0, 0.2, 1));
-const vec4 HOUSE_N[16] = vec4[16](vec4(0, 1, 1, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 0.8, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 0.9, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(1, 1, 0, 0), vec4(1, 1, 0, 0), vec4(0, 1, 0, 0), vec4(1, 1, 0, 0), vec4(1, 0.5, 0, 0));
+const vec4 HOUSE_D[16] = vec4[16](vec4(0.6, 0, 0.34, 0), vec4(1, 0, 0.28, 0), vec4(0, 0, 0.25, 0), vec4(0, 0, 0.34, 0), vec4(0, 0, 0.34, 0), vec4(1, 0, 0.24, 0), vec4(0, 0, -0.2, 1), vec4(0, 0.1, -0.31, 1), vec4(0, 0.35, -0.35, 1), vec4(0, 0, -0.42, 1), vec4(0, 0.2, -0.31, 1), vec4(0, 0, 0.42, 2), vec4(0, 0, 0.42, 2), vec4(0, 0, 0.34, 2), vec4(0, 0, 0.42, 2), vec4(0, 0, 0.2, 1));
+const vec4 HOUSE_N[16] = vec4[16](vec4(0, 1, 1, 0), vec4(0, 1, 0, 0.34), vec4(0, 1, 0, 0.31), vec4(0, 1, 0, 0), vec4(0, 0.8, 0, 0), vec4(0, 1, 0, 0.33), vec4(0, 1, 0, 0.19), vec4(0, 1, 0, 0.13), vec4(0, 0.9, 0, 0.1), vec4(0, 1, 0, 0.09), vec4(0, 1, 0, 0.11), vec4(1, 1, 0, 0), vec4(1, 1, 0, 0), vec4(0, 1, 0, 0), vec4(1, 1, 0, 0), vec4(1, 0.5, 0, 0));
 // HOUSE_TYPES_END
 
 // The shade a lintel throws on the top of a modelled pane (`top` is the pane's own top edge; a home's window, below -99,
@@ -524,12 +527,13 @@ void ordinary_shop(vec2 m, float g, float sp, float px, float bay, float seed, f
 	light = tint * (on * lit * power);
 }
 
-vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, float px, float sf, float shop_kind, vec2 slant, out vec3 glow) {
+vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, float px, float sf, float shop_kind, vec2 slant, bool preview, out vec3 glow) {
 	vec4 pa = HOUSE_A[t];
 	vec4 pb = HOUSE_B[t];
 	vec4 pc = HOUSE_C[t];
 	vec4 pd = HOUSE_D[t];
-	float white = HOUSE_N[t].z;                            // white window frames
+	vec4 pn = HOUSE_N[t];
+	float white = pn.z;                            // white window frames
 	float s = clamp(seed / 0.96, 0.0, 0.999);
 	col = mix(col, srgb_to_linear(vec3(0.82, 0.81, 0.77)), pd.y);
 	float g = pa.x + 0.4 * (fract(s * 7.13) - 0.5);        // the ground floor
@@ -553,7 +557,7 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	float pane_pick = hash12(cell + s * 31.0);
 	vec3 glass_col = mix(glass_dark, glass_light, pane_pick * pane_pick);
 	float on = step(0.001, lights_on);
-	float room_on = on * step(hash12(cell * 1.37 + s * 59.0 + 7.7), HOUSE_N[t].y * mix(night_share.x, night_share.y, HOUSE_N[t].x) * mix(1.0, 0.35 + 1.3 * fract(s * 17.31), smoothstep(0.1, 0.4, night_share.x)) * lights_on);
+	float room_on = on * step(hash12(cell * 1.37 + s * 59.0 + 7.7), pn.y * mix(night_share.x, night_share.y, pn.x) * mix(1.0, 0.35 + 1.3 * fract(s * 17.31), smoothstep(0.1, 0.4, night_share.x)) * lights_on);
 	float dim = mix(1.0, mix(0.45, 1.0, daylight), on);
 	glass_col *= dim;
 	float office = step(1.5, pd.w);
@@ -602,6 +606,21 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	// A wall works out only the half this pixel is in: the ground floor or the floors over it. Together, for every
 	// pixel, they cost the A56 0.4 ms a frame (2026-12-31).
 	if (h > g) {
+	float window_height = pb.y;
+	float surround = pb.w;
+#ifdef HOUSE_WINDOW_PREVIEW
+	float triple;
+	float pair_field;
+#ifndef NO_DEPTH
+	float preview_depth = pn.w * near;
+#else
+	float preview_depth = 0.0;
+#endif
+	house_window_profile(preview, cell.y, fh, top - g - max(0.5, pa.w + 0.3), wb, pd.z,
+			bay, run_i * run_n, sp, dx, wy, preview_depth,
+			hw, window_height, surround, deep, triple, pair_field);
+	wt = wb + window_height;
+#endif
 	float loggia = step(hash12(vec2(bay, s * 19.0)), pc.w) * (1.0 - postwar * door_axis);
 	// A post-war block's stairwell: small panes half a floor up, lit most nights.
 	float stair = postwar * door_axis;
@@ -613,7 +632,7 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	float bars = 0.0;
 	vec3 reveal_col = col;
 	if (near * win > 0.0) {
-		vec2 in_wall = vec2(dx, wy) - clamp(slant * deep, -0.7 * vec2(hw, 0.5 * pb.y), 0.7 * vec2(hw, 0.5 * pb.y));
+		vec2 in_wall = vec2(dx, wy) - clamp(slant * deep, -0.7 * vec2(hw, 0.5 * window_height), 0.7 * vec2(hw, 0.5 * window_height));
 		float opening = win;
 		win *= step(abs(in_wall.x), hw) * step(wb, in_wall.y) * step(in_wall.y, wt);
 		reveal = opening - win;
@@ -621,15 +640,24 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 #ifndef NO_FRAMES
 		// The casement: a frame round the pane, a bar down the middle, a transom in the tall old ones.
 		float edge = min(hw - abs(in_wall.x), min(in_wall.y - wb, wt - in_wall.y));
-		float cross_at = min(abs(in_wall.x), mix(9.0, abs(in_wall.y - mix(wb, wt, 0.68)), step(1.55, pb.y)));
+		float vertical_bar = abs(in_wall.x);
+#ifdef HOUSE_WINDOW_PREVIEW
+		vertical_bar = mix(vertical_bar, abs(vertical_bar - hw / 3.0), triple);
+#endif
+		float cross_at = min(vertical_bar, mix(9.0, abs(in_wall.y - mix(wb, wt, 0.68)), step(1.55, window_height)));
 		bars = win * near * (1.0 - pc.y) * clamp((bar_w - min(edge - 0.02, cross_at)) / max(px, 0.004) + 0.5, 0.0, 1.0)
 				* clamp(1.6 * bar_w / max(px, 0.004), 0.0, 1.0);
 #endif
 	}
 	vec3 upper = col * (1.0 - 0.45 * float(t == T_MODERN_OFFICE));                             // dark office spandrels
 	float joint = max(step(wy, 0.05), step(sp * 0.5 - 0.04, ax));
-	upper = mix(upper, col * 0.72, joint * pc.z);                                              // panel joints
-	float frame = step(0.01, pb.w) * step(ax, hw + pb.w) * step(wb - pb.w, wy) * step(wy, wt + pb.w);
+	float panel_joint = joint * pc.z;
+#ifdef HOUSE_WINDOW_PREVIEW
+	float course = float(preview) * float(t == 5) * step(0.14, wy) * step(wy, 0.34);
+	panel_joint = max(panel_joint, course);
+#endif
+	upper = mix(upper, col * 0.72, panel_joint);                                               // panel joints
+	float frame = step(0.01, surround) * step(ax, hw + surround) * step(wb - surround, wy) * step(wy, wt + surround);
 	upper = mix(upper, mix(col * 1.07, WHITE_FRAME, white), frame);                                                     // the surround
 	// The sill's shadow, and under one window in three the streak that rain leaves below it.
 	float below = wb - 0.03 - wy;
@@ -643,20 +671,27 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 			- 0.10 * (1.0 - smoothstep(0.0, 2.2, y)) - 0.20 * smoothstep(top - 2.8, top - pa.w, h) * tall);
 	float recess = loggia * step(ax, sp * 0.47) * step(0.95, wy);                              // a loggia over its parapet
 	upper = mix(upper, col * 0.5, recess);
+#ifdef HOUSE_WINDOW_PREVIEW
+	upper *= mix(vec3(1.0), vec3(1.02, 0.76, 0.67), pair_field * (1.0 - stair));
+#endif
 	upper = mix(upper, reveal_col, reveal);
 	// The lintel and one jamb shade the pane.
 	float shade = mix(0.38, 1.0, smoothstep(0.02, 0.42, wt - wy)) * mix(0.72, 1.0, smoothstep(0.02, 0.16, hw - ax));
 	// Somebody lives there: net curtains at the sides, or a blind part of the way down, each house its own mix.
-	float cloth_on = max(step(fract(tell * 7.1), 0.30) * step(hw * (0.35 + 0.3 * tell), ax), step(0.74, fract(tell * 7.1)) * step(wt - wy, pb.y * (0.25 + 0.5 * tell))) * (1.0 - office);
+	float cloth_on = max(step(fract(tell * 7.1), 0.30) * step(hw * (0.35 + 0.3 * tell), ax), step(0.74, fract(tell * 7.1)) * step(wt - wy, window_height * (0.25 + 0.5 * tell))) * (1.0 - office);
 	vec3 pane_col = mix(glass, mix(vec3(0.46, 0.43, 0.37), vec3(0.30, 0.29, 0.27), step(0.5, fract(tell * 31.0))) * dim, 0.75 * cloth_on * (1.0 - room_on));
-	pane_glow *= mix(0.62, 1.12, clamp((wy - wb) / max(pb.y, 0.1), 0.0, 1.0)) * (1.0 - 0.35 * cloth_on);
+	pane_glow *= mix(0.62, 1.12, clamp((wy - wb) / max(window_height, 0.1), 0.0, 1.0)) * (1.0 - 0.35 * cloth_on);
 	upper = mix(upper, pane_col * mix(1.0, 0.8, loggia) * mix(shade, 1.0, room_on), win);
 	upper = mix(upper, bar_col * mix(1.0, 0.7, room_on), bars);
 	upper = mix(upper, col * 0.6, mullion);
 	upper = mix(upper, mix(glass, WARM_PALE * 0.9, step(0.5, stair_lit)), stair_win);
 	// Clutter (2b): an air conditioner beside a window, flower boxes on the pre-war sills,
 	// laundry and a dish on a loggia.
+#ifdef HOUSE_WINDOW_PREVIEW
+	if (all(bvec2(!preview, clutter * step(px, 0.3) > 0.0))) {
+#else
 	if (clutter * step(px, 0.3) > 0.0) {
+#endif
 	float ac = clutter * step(hash12(cell + 4.4), 0.07) * step(hw + 0.12, dx) * step(dx, hw + 0.72) * step(abs(wy - wb - 0.3), 0.24);
 	upper = mix(upper, srgb_to_linear(vec3(0.8, 0.8, 0.78)) * mix(1.0, 0.68, step(length(vec2(dx - hw - 0.36, wy - wb - 0.3)), 0.17)), ac);
 	float flowers = clutter * step(0.5, pa.w) * step(hash12(cell + 8.8), 0.18) * win * step(wy, wb + 0.26);
@@ -674,7 +709,7 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	}
 	// Far away a window is a pixel or two: fade the pattern (and its lit rooms) to their average.
 	float detail = 1.0 - smoothstep(1.0 * hw, 3.0 * hw, px);
-	float cover = clamp(2.0 * hw * pb.y / (sp * fh), 0.0, 0.9);
+	float cover = clamp(2.0 * hw * window_height / (sp * fh), 0.0, 0.9);
 	vec3 far_glass = mix(col * 0.45, mix(glass_dark, glass_light, 0.33) * dim, 0.7);
 	upper = mix(mix(col, far_glass, cover * 0.8), upper, detail);
 	c = mix(col * 1.12, upper, step(g + 0.3 * pd.x, h));  // the string course under the upper floors
@@ -2815,7 +2850,12 @@ void fragment() {
 			float overlay = step(style.y, -5.0);
 			float shop_schedule = step(style.y, -512.0);
 			float shop_kind = round((1.0 - COLOR.a) * mix(64.0, 128.0, shop_schedule)) * overlay - 1.0;
-			col = house_facade(t, col, UV.x, UV.y, sd, mix(style.y, -style.y - 512.0 * shop_schedule, overlay), px, sf, shop_kind, slant, glow);
+			bool preview = false;
+#ifdef HOUSE_WINDOW_PREVIEW
+			// FacadeSections tags only the upper polygons of fitted street samples.
+			preview = all(bvec2(style.y > 0.0, abs(COLOR.a - 224.0 / 255.0) < 0.5 / 255.0));
+#endif
+			col = house_facade(t, col, UV.x, UV.y, sd, mix(style.y, -style.y - 512.0 * shop_schedule, overlay), px, sf, shop_kind, slant, preview, glow);
 		}
 	} else if (windows > 0.5) {
 		col = facade(col, UV.x, UV.y, style_x, style.y, glow);

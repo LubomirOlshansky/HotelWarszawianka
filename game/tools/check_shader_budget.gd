@@ -80,6 +80,8 @@ func _init() -> void:
 					or not blocks.contains(definition) or not wall.contains(definition):
 				over.append("Blocks walls and storefronts must use the shared ghost discard threshold")
 		if f == building_file:
+			var preview := GPU_QUIRKS.WINDOW_PREVIEW_DEFINE + "\n"
+			variants[f + " (window preview)"] = preprocess(preview + code)
 			if code.count(GPU_QUIRKS.BUILDING_MODE) != 1:
 				over.append("%s must have exactly one lite anchor \"%s\"" % [f, GPU_QUIRKS.BUILDING_MODE])
 			else:
@@ -87,6 +89,7 @@ func _init() -> void:
 				if lite == code or not lite.contains(GPU_QUIRKS.BUILDING_LITE_MODE):
 					over.append("gpu_quirks.gd did not apply the lite render mode to %s" % f)
 				variants[f + " (lite)"] = preprocess(lite)
+				variants[f + " (lite window preview)"] = preprocess(preview + lite)
 				over.append_array(_glass_variant_problems(code, variants[f], variants[f + " (lite)"]))
 		for label: String in variants:
 			var source: String = variants[label]
@@ -127,10 +130,15 @@ func _init() -> void:
 	# the Nothing Phone 1 at exactly this cost).
 	for path: String in OLD_COSTS:
 		over.append_array(_table_problems(path))
-		var old_cost := fragment_cost(preprocess(_strip(_resolve(path, {}))))
-		print("%s: %d of %d (old Adrenos)" % [path.trim_prefix(DIR), old_cost, OLD_COSTS[path]])
-		if old_cost > int(OLD_COSTS[path]):
-			over.append("%s %d > %d" % [path, old_cost, OLD_COSTS[path]])
+		var source := _strip(_resolve(path, {}))
+		var variants := {path.trim_prefix(DIR): source}
+		if path == GPU_QUIRKS.OLD_BUILDING:
+			variants[path.trim_prefix(DIR) + " (window preview)"] = GPU_QUIRKS.WINDOW_PREVIEW_DEFINE + "\n" + source
+		for label: String in variants:
+			var old_cost := fragment_cost(preprocess(variants[label]))
+			print("%s: %d of %d (old Adrenos)" % [label, old_cost, OLD_COSTS[path]])
+			if old_cost > int(OLD_COSTS[path]):
+				over.append("%s %d > %d" % [label, old_cost, OLD_COSTS[path]])
 	over.append_array(_unknown_ground_ids())
 	if not GPU_QUIRKS.is_old_adreno("Adreno (TM) 642L") or not GPU_QUIRKS.is_old_adreno("adreno (tm) 642l") or GPU_QUIRKS.is_old_adreno("Adreno (TM) 740") \
 			or GPU_QUIRKS.is_old_adreno("Apple A13 GPU") or GPU_QUIRKS.is_old_adreno("Mali-G78"):
