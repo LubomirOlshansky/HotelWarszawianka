@@ -1326,6 +1326,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	_section_joints.clear()
 	_section_cornices.clear()
 	_section_uncut.clear()
+	_sign_lines.clear()  # a neighbour's walls, noted before, would answer for this sector's words
 	_relief_counts = Vector4i.ZERO
 	_relief_metres = 0.0
 	_relief_jobs.clear()
