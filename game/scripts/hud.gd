@@ -851,6 +851,7 @@ var _lesson_choice_fits := true
 var _lesson_title: Label
 var _lesson_next: Label
 var _lesson_touches := {}
+var _lesson_pass_click := false
 var _lesson_failed_geometry: Array = []
 var _lesson_size_failed := false
 var _lesson_failed_blocks: Array[Rect2] = []
@@ -7667,10 +7668,17 @@ func _draw_steer_tile(canvas: CanvasItem, arrows_: bool, tile: Rect2) -> void:
 
 ## Track outside taps until release. A floating stick can start on the same press.
 func _lesson_input(event: InputEvent) -> bool:
-	# The project emulates mouse clicks as screen touches. Leave the emulated touch to
-	# the pedal path, and keep the original click out of the buttons under the lesson.
+	# Pause keeps its whole click, including a release outside the button.
 	if event is InputEventMouseButton:
-		return event.button_index == MOUSE_BUTTON_LEFT and (lesson_step() >= 0 or _lesson_touches.has(0))
+		if event.button_index != MOUSE_BUTTON_LEFT:
+			return false
+		if event.pressed:
+			_lesson_pass_click = lesson_step() >= 0 and _gear.is_visible_in_tree() and _gear.get_global_rect().has_point(event.position)
+		if _lesson_pass_click:
+			if not event.pressed:
+				_lesson_pass_click = false
+			return false
+		return lesson_step() >= 0 or _lesson_touches.has(0)
 	if event is InputEventScreenDrag:
 		if _lesson_touches.has(event.index):
 			var gesture: Array = _lesson_touches[event.index]
@@ -7694,6 +7702,8 @@ func _lesson_input(event: InputEvent) -> bool:
 	if lesson_step() < 0:
 		return false
 	var p: Vector2 = event.position
+	if _gear.is_visible_in_tree() and _gear.get_global_rect().has_point(p):
+		return false
 	if _on_pedals(p) or _lesson_car_control(p) \
 			or (scheme == CLASSIC and not touch_off and not _arrows_on() and _on_strip_hint(p)):
 		return false

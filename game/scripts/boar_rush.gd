@@ -143,9 +143,11 @@ var _fcam: FollowCamera
 ## (Vector3) -> bool: on screen.
 var _seen: Callable
 var _lift: Lift
+var _quit_aloft := false
 var _caught := 0
 ## First10 banks the opening handoff with this run’s result.
 var opening_banked: Callable
+var _opening_refused: Callable
 var _aim_group := -1
 var _aim_best := INF
 ## The card at the gong, kept for after the flight ({"head", "body", "zl"}), empty once it has been shown.
@@ -260,19 +262,21 @@ func start_from_choice() -> bool:
 
 
 ## Resume the offer if the app closed on the story’s result before its boar button was answered.
-func offer_after_story(answered: Callable) -> void:
+func offer_after_story(taken: Callable, refused: Callable) -> void:
 	if phase != Phase.IDLE or str(start_blocker.call()) != "":
 		return
 	intent = "handoff"
 	_offer()
 	if phase == Phase.OFFER:
-		before_accept = answered
+		before_accept = taken
+		_opening_refused = refused
 
 
 ## A refusal or a normal timeout resolves the restored offer. Withdrawal leaves it pending.
 func _refused(_timed_out: bool) -> void:
-	if intent == "handoff" and before_accept.is_valid():
-		before_accept.call()
+	if intent == "handoff" and _opening_refused.is_valid():
+		_opening_refused.call()
+		_opening_refused = Callable()
 
 
 ## DEV's button and the flag: it starts unless the player is busy.
@@ -958,8 +962,10 @@ func _auto_button() -> int:
 
 ## However it ends: the player's car without the trailer, where it was hooked on, no horn, no dots, the city as it was.
 func _ended() -> void:
+	_opening_refused = Callable()
 	if stage == Stage.NONE:
 		return
+	_quit_aloft = stage in [Stage.FLY, Stage.LAWN]
 	_back_to_car()
 	stage = Stage.NONE
 	remove_from_group(GROUP)
@@ -1101,7 +1107,7 @@ func recover_player() -> bool:
 
 
 func _quit_words() -> Array:
-	return _say("quit_flight") if _lift != null else _say("quit")
+	return _say("quit_flight") if _quit_aloft else _say("quit")
 
 
 ## --boar-rush=bot: the wheel, the gas and the horn as a player would hold them, along the data's `bot` way

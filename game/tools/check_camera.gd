@@ -1166,7 +1166,7 @@ func _camera_handoffs() -> void:
 	_expect(game._camera_for_stats() == ["photo", "venue", false] and not game.eyes.on, "Fotka keeps ownership while open")
 	_expect(game.view.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST and game.view.material == null,
 			"the photo camera keeps the overhead filter")
-	game.fotka.close()
+	_photo_interrupts_look(game, world)
 	game._update_camera(0.016)
 	_expect(game._camera_for_stats() == ["cabin", "player", false] and game.settings.camera_view == FollowCamera.VIEW_CABIN,
 			"the saved Inside choice returns after Fotka")
@@ -1177,6 +1177,49 @@ func _camera_handoffs() -> void:
 	_bus_stop_yaw(game, town)
 	game.free()
 	root.size = window_size
+
+
+## Both a look requested by a new target in PHOTO and a look already playing must let Escape through.
+func _photo_interrupts_look(game: LookGame, world: Node3D) -> void:
+	game.moments = Main.CameraShots.new()
+	game.add_child(game.moments)
+	game.moments.setup(game.cam, world)
+	game.streamer = SectorStreamer.new()
+	game.add_child(game.streamer)
+	game.streamer.map = MapBuilder.new()
+	game.streamer.add_child(game.streamer.map)
+	var target := Vector3(1720, 0, 200)
+	var sector := Vector2i(3, 0)
+	game.streamer.keys.append(sector)
+	game.streamer._state[sector] = {"s": SectorStreamer.QUEUED}
+	game._queue_look(Vector3.ZERO, target)
+	_expect(game.streamer.expected_keys().has(sector), "the new target requests its sector in PHOTO")
+	game._look_queued[2] = Time.get_ticks_msec() - Main.LOOK_WAIT_MS
+	game._look_frame()
+	_expect(not game.moments.playing() and game._look_queued.is_empty()
+			and not game.streamer.expected_keys().has(sector), "PHOTO drops a newly queued look and its requests")
+	var back := InputEventKey.new()
+	back.keycode = KEY_ESCAPE
+	back.pressed = true
+	game.process_mode = Node.PROCESS_MODE_INHERIT
+	root.push_input(back, true)
+	_expect(not game.fotka.is_open(), "Escape leaves PHOTO after a new target")
+	if game.fotka.is_open():
+		game.fotka.close()
+	game.moments.stop()
+	game.moments.look_at_target(Vector3.ZERO, target, 0.0, -30.0, 100.0, 1.0)
+	game.moments.frame(Transform3D.IDENTITY, 100.0, 0.3)
+	game._open_fotka()
+	_expect(not game.moments.playing(), "opening PHOTO stops a look in progress")
+	root.push_input(back, true)
+	_expect(not game.fotka.is_open(), "Escape leaves PHOTO after interrupting a look")
+	if game.fotka.is_open():
+		game.fotka.close()
+	game.process_mode = Node.PROCESS_MODE_DISABLED
+	game.streamer.free()
+	game.streamer = null
+	game.moments.free()
+	game.moments = null
 
 
 ## VHS borrows the container material without losing the sharpened street

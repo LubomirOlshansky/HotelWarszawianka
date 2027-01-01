@@ -66,6 +66,12 @@ func _process(dt: float) -> void:
 			_show_ready(1.0)
 
 
+## Android Back uses the same dismissal and grace period as the on-screen button.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_visible_in_tree():
+		_press(DISMISS)
+
+
 ## Drop early presses before the GUI can arm a button for their eventual release.
 func _input(event: InputEvent) -> void:
 	if _quiet >= GRACE or not (event is InputEventScreenTouch or event is InputEventMouseButton

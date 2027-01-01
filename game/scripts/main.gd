@@ -1342,13 +1342,8 @@ func _on_title_dismissed() -> void:
 ## of the short fly-in. Due when the guide runs in a normal launch (a fresh save), or the shot alone by
 ## --cinematic=opening. While it plays the HUD is hidden and the guide's clock waits; both start when it ends.
 var _opening_on := false
+var _opening_cut := false
 var _opening_audio: Node
-
-func _opening_due() -> bool:
-	if flags._flag_cinematic == "opening":
-		return true
-	return flags.cinematic_flyin and not flying and flags._flag_cinematic == "" and first10 != null and first10.opening
-
 
 ## Camera loop: the fly-in from over the city down to the car (camera_shots.gd), or the opening on a first launch.
 func _fly_in() -> void:
@@ -1356,20 +1351,23 @@ func _fly_in() -> void:
 		_event_take()
 		return
 	var vehicle: Node3D = heli if flying else car
+	var opening_due := flags._flag_cinematic == "opening" or (flags.cinematic_flyin and not flying \
+			and flags._flag_cinematic == "" and first10 != null and first10.opening)
 	# First scene items 6-7: the start's trams where the first frame wants them when the camera lands.
-	_first_scene_trams(CameraShots.OPEN_TIME if _opening_due() else CameraShots.FLY_TIME)
-	if _opening_due():
+	_first_scene_trams(CameraShots.OPEN_TIME if opening_due else CameraShots.FLY_TIME)
+	if opening_due:
 		_opening_on = true
 		hud.visible = false
 		# Who the player is (F, 2026-12-31), then his car close up and home to his own view; a tap ends both.
 		var film := [] if flags._flag_cinematic == "opening" else ["hero_fired"]
 		PixelScene.play(self, film, dialogue, _pause, func(skipped: bool) -> void:
+			_opening_cut = skipped or Access.calm
 			moments.ended.connect(_on_opening_ended, CONNECT_ONE_SHOT)
 			_opening_audio = OpeningAudio.new()
 			_opening_audio.sounds = sfx
 			add_child(_opening_audio)
 			_opening_audio.start(radio)
-			moments.opening(vehicle.global_position, cam_yaw, camera_pitch, fcam.behind(), skipped or Access.calm))
+			moments.opening(vehicle.global_position, cam_yaw, camera_pitch, fcam.behind(), _opening_cut))
 		return
 	var ahead := -vehicle.global_transform.basis.z
 	moments.fly_in(vehicle.global_position, ahead, cam_yaw, camera_pitch, _view_size)
@@ -1399,7 +1397,7 @@ func _event_take() -> void:
 func _on_opening_ended(_what: String) -> void:
 	print("opening: ended (%s)" % _what)
 	if _opening_audio != null:
-		_opening_audio.flight_ended()
+		_opening_audio.flight_ended(_opening_cut or _what.contains("skipped") or _what.contains("stopped"))
 	if fcam.eyed() and not Access.calm:  # `land`: the swing down behind the car, then the first card over that view
 		await get_tree().process_frame
 		while fcam.travelling():
@@ -3155,7 +3153,7 @@ func _build_stories(world: Node3D) -> void:
 				"closed": ["„Rave? Dziś cisza. Lekti gra od czwartku do soboty, wpadnij wieczorem”",
 						"\"A rave? Nothing tonight. Lekti plays Thursday to Saturday, come by in the evening\""],
 				"at": Vector2(h.x, h.z) if h != Vector3.INF else Vector2.INF, "colour": Rave.COLOUR, "hours": Vector2(-1.0, -1.0), "days": [],
-				"call": func() -> bool: return rave.ring("rave"), "meet": func() -> bool: return rave.meet_in_person("rave"),
+				"call": func() -> bool: return rave.ring("rave"), "meet": rave.meet_in_person.bind("rave"),
 				"busy": func() -> bool: return rave.busy_kind("rave"), "idle": rave.idle})
 	if rave != null and not rave.smola.is_empty():
 		var sh: Vector3 = rave.smola_home["at"] if not rave.smola_home.is_empty() else Vector3.INF
@@ -3163,7 +3161,7 @@ func _build_stories(world: Node3D) -> void:
 				"hello": ["„Siema! Jedziemy na Smołę? Selekcja jak w Berlinie, ale ja mam patent: mów mało, patrz w dal. Wsiadam?”",
 						"\"Hey! Shall we hit Smoła? The door's Berlin-strict, but I've got a system: say little, stare into the distance. Can I get in?\""],
 				"at": Vector2(sh.x, sh.z) if sh != Vector3.INF else Vector2.INF, "colour": Rave.SMOLA_COLOUR, "hours": Vector2(-1.0, -1.0), "days": [],
-				"call": rave.ring.bind("smola"), "meet": func() -> bool: return rave.meet_in_person("smola"),
+				"call": rave.ring.bind("smola"), "meet": rave.meet_in_person.bind("smola"),
 				"busy": func() -> bool: return rave.busy_kind("smola"), "idle": rave.idle})
 	if dekalog_tour != null:
 		stories.add({"id": "dekalog", "pl": "Dekalog na kółkach", "en": "Dekalog on wheels", "who": ["Claire", "Claire"],
@@ -4402,6 +4400,7 @@ func _start_moment() -> void:
 func _open_fotka() -> void:
 	if fotka == null or not _started or title != null:
 		return
+	_drop_look()
 	car.vel = Vector3.ZERO
 	car.forward_speed = 0.0
 	if fcam.switching: cam.size = _view_size
@@ -5958,6 +5957,7 @@ func _process(dt: float) -> void:
 	else:
 		hud.set_speed(roundi(absf(car.forward_speed) * 3.6), -1, car.backing())  # backing up: HAMULEC reads WSTECZ
 	missions.tick(dt, pos, speed, flying)
+	tracking.tick(dt)
 	_show_target()
 	_stop_assist()
 	_main_line_tick(dt)
@@ -7378,8 +7378,21 @@ func _queue_look(from: Vector3, to: Vector3) -> void:
 	_look_queued = [from, to, Time.get_ticks_msec()]
 
 
+## Give up a look and its streaming requests when another camera takes over.
+func _drop_look() -> void:
+	if not _look_queued.is_empty():
+		streamer.drop_expected(_look_requests)
+		_look_requests.clear()
+		_look_queued = []
+	if moments != null and moments.playing() and not _opening_on:
+		moments.stop()
+
+
 ## Driving cancels the queued look or skips a look at a target already in progress.
 func _look_frame() -> void:
+	if _camera_source == "venue":
+		_drop_look()
+		return
 	if _look_queued.is_empty():
 		if flags._pass_kind == "" and moments != null and moments.moment == "look" and hud.driver_input():
 			moments.skip()

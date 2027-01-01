@@ -915,7 +915,8 @@ func _flight() -> void:
 	_q.card_pressed(0)
 	_ok(_q.stage == BoarRush.Stage.READY and not up[0] and _wallet.money == paid and _q.record() == kept,
 			"R12 AGAIN starts the ground run and keeps exactly the gong's pay and record")
-	_q.finish("done")
+	_q.drop(true)
+	_ok(_hud.toasts.back() == _q._say("quit")[0], "R12 quitting AGAIN on the ground uses the ground message")
 	# Too high over the ring for the whole rope: it says so.
 	_wallet.keep.clear()
 	_load_up()
@@ -932,7 +933,8 @@ func _flight() -> void:
 		_load_up()
 		var at_gong := _wallet.money
 		_until(heli, func() -> bool: return _q._lift.leg == leg, false, 90.0)
-		_q.finish("abort")
+		_q.drop(true)
+		_ok(_hud.toasts.back() == _q._say("quit_flight")[0], "R12 quitting during flight uses the flight message (%d)" % leg)
 		_ok(not up[0] and heli.sling == 0.0 and not heli.guide.is_valid() and not _q._trailer.visible and not _q._lift.sling.visible, "R12 dropped at leg %d the player stays in the air" % leg)
 		_ok(_wallet.money == at_gong and bool(_q.record()["flown"]) and int(_q.record()["n"]) == 14, "R12 dropped at leg %d: paid %d, record %s" % [leg, _wallet.money - at_gong, _q.record()])
 	_q._take_off = Callable()

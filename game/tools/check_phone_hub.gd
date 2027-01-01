@@ -794,11 +794,13 @@ func _food_search() -> void:
 	main.heli.position = Vector3(420, 40, 0)
 	var jobs := Jobs.new()
 	jobs.car = main.car
+	var flat := Fakes.FlatMap.new()
+	rig.add_child(flat)
 	var edge := {"a": 0, "b": 1, "p": [0, 0, 600, 0], "s0": 0, "s1": 600, "n": 1, "o": 1.75,
 			"lw": 3.5, "v": 13.9, "k": "residential"}
 	var island := edge.merged({"a": 2, "b": 3, "p": [0, 10, 600, 10]}, true)
 	jobs.graph = Jobs.LaneGraph.new({"nodes": [0, 0, 600, 0, 0, 10, 600, 10], "scc": [1, 1, 1, 1],
-			"edges": [edge, island], "ctrl": []}, null)
+			"edges": [edge, island], "ctrl": []}, flat)
 	jobs._route = RouteLine.new(jobs.graph)
 	jobs._stands.assign([
 		{"open": true, "cool": true, "ring": Vector3.ZERO, "name": "Declined"},
@@ -859,7 +861,7 @@ func _food_search() -> void:
 	(hub.find_child("take_glodno", true, false) as Button).pressed.emit()
 	_expect(main.quest_pin.get("at") == Vector2(40, 0) and not jobs.pointing(), "taking a GŁODNO offer replaces the NASTĘPNE route")
 	_expect(main.tracking.order_on(main.quest_pin) and hud.toasts.is_empty(), "an app order holds offers after close")
-	main.tracking._order_ms = maxi(0, main.tracking._order_ms - 1000)
+	main.tracking.tick(1.0)
 	var since := main.tracking._order_ms
 	main.car.position.x = 495
 	var pickup := Rules.model(phone.facts())
@@ -917,7 +919,7 @@ func _food_search() -> void:
 	hub.open(Rules.model(phone.facts()))
 	phone._app("work")
 	_expect(not phone._offers.has("glodno") and main.quest_pin == tour, "WORK offers no GŁODNO over a booked tour")
-	main.tracking._order_ms -= int((Lines.ORDER_HOLD + 1.0) * 1000.0)
+	main.tracking.tick(Lines.ORDER_HOLD + 1.0)
 	phone._app("work")
 	_expect(phone._offers.has("glodno") and main.quest_pin == tour, "after the tour hold expires, WORK can replace its route")
 	hub.close()

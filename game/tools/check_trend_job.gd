@@ -429,6 +429,21 @@ func _padel_replay_resume() -> void:
 	flying = false
 	_secs(Activity.RESUME_SETTLE + 1.0)
 	_ok(tj.padel_busy(), "an interrupted padel replay resumes or calls back after two minutes in the air")
+	for replay: bool in [true, false]:
+		_rig()
+		wallet.intro["qdone_padel"] = 1
+		_hour(12.0, 1)
+		var court := {}
+		tj.enter_padel = func(info: Dictionary) -> void: court.assign(info)
+		tj.intent = "replay" if replay else ""
+		_ok(tj.padel_play(), "the finished chapter can still be played")
+		if replay:
+			_ok(tj.order.get("customer") == "Kuba", "Kuba calls for his own replay")
+		_press(0)
+		_press(0)
+		_by(_terrain(GATE), 3.0)
+		_frame()
+		_ok(court.get("story") == replay, "the court uses the chapter match only for the replay (%s)" % replay)
 
 
 func _sec(name: String) -> void:
@@ -449,7 +464,7 @@ func _ok(cond: bool, what: String) -> void:
 
 ## A fresh world: the job as main.gd makes it, the director with a second, empty activity, Monday noon,
 ## the car at HOME, the three calls' clocks far away.
-func _rig(kept := {}) -> void:
+func _rig(kept := {}, saved: RealWallet = null) -> void:
 	if world != null:
 		world.free()
 	world = Node3D.new()
@@ -474,6 +489,8 @@ func _rig(kept := {}) -> void:
 	graph = PlayGraph.new()
 	for nd: Node in [hud, dlg, wallet, calls, rivals, rides, jobs, car, life, crowds, fronts]:
 		world.add_child(nd)
+	if saved != null:
+		world.add_child(saved)
 	life.slots_now = [_slot(2, 5, "DUBAJSKA"), _slot(6, 5, "MATCHA"), _slot(8, 5, "WKRÓTCE NOWE MIEJSCE")]
 	crowds.add(Crowds.PISTACJA_ID, PISTACJA, Vector2(0.0, 1.0))
 	crowds.add(Crowds.PADEL_ID, PADEL, Vector2(1.0, 0.0))
@@ -494,7 +511,7 @@ func _rig(kept := {}) -> void:
 	tj = Trend.new()
 	tj.hud = hud
 	tj.dialogue = dlg
-	tj.wallet = wallet
+	tj.wallet = wallet if saved == null else saved
 	tj.rivals = rivals
 	tj.jobs = jobs
 	tj.rides = rides
@@ -1759,11 +1776,15 @@ func _g_deska() -> void:
 	var seed0: int = court[0]["seed"]
 	(court[0]["on_game"] as Callable).call([1, 0])
 	(court[0]["on_game"] as Callable).call([1, 1])
-	_ok(wallet.keep.get(Trend.PADEL_GAMES_KEY) == [1, 1, seed0], "each open game is kept for a cold resume: %s" % [wallet.keep.get(Trend.PADEL_GAMES_KEY)])
+	var checkpoint: Array = wallet.keep.get(Trend.PADEL_GAMES_KEY, [])
+	_ok(checkpoint == [1, 1, seed0, {"road": road, "late": false, "flew": false}],
+			"each open game keeps the score, seed and visit terms for a cold resume: %s" % [checkpoint])
 	court.clear()
 	tj.order["seed"] = seed0 + 7  # the new session's DESKA call draws its own seed
+	tj.order["flew"] = true
 	tj._start_match()
 	_ok(court.size() == 1 and court[0].get("games", []) == [1, 1] and int(court[0]["seed"]) == seed0, "back on the court at 1:1 with the same match: %s" % [court])
+	_ok(not court[0]["flew"], "the resumed court receives the saved arrival mode")
 	tj.arcade_done(2, 1, {})
 	_ok(not wallet.keep.has(Trend.PADEL_GAMES_KEY), "the match's end forgets the games")
 	_press(0)
@@ -2494,7 +2515,60 @@ func _j_kawa() -> void:
 	_press(0)
 	_ok(tj.busy() and not tj.kawa_busy(), "kawa_busy() is false during a slot's run")
 	_abort()
+	_kawa_saved_debits()
 	_mark("J")
+
+
+## An interrupted run returns the coffees the wallet paid for, once, across a real reload.
+func _kawa_saved_debits() -> void:
+	const PATH := "user://check_trend_job_kawa.cfg"
+	const KEY := "kawa_paid"
+	const START_ZL := 500
+	for outcome: String in ["closed", "finished", "cancelled"]:
+		var saved := RealWallet.new()
+		saved.path = PATH
+		saved.zl = START_ZL
+		saved.save()
+		_rig({}, saved)
+		_hour(12.0, 1)
+		_ok(tj.kawa_meet(), "coffee refund: the run starts")
+		_by(_terrain(DOCK), 3.0)
+		_ok(_until(func() -> bool: return car.model == "bike", 0.7), "coffee refund: the bike is picked up")
+		tj._kawa_stamp()
+		tj._kawa_stamp()
+		var paid := int(CoffeeRun.STOPS[0]["price"]) + int(CoffeeRun.STOPS[1]["price"])
+		_ok(saved.zl == START_ZL - paid and saved.keep.get(KEY) == paid,
+				"coffee refund: two stamps save the debit and its refund together")
+		var expected := START_ZL
+		match outcome:
+			"finished":
+				tj._kawa_stamp()
+				tj._kawa_stamp()
+				tj._kawa_finish()
+				expected = START_ZL + CoffeeRun.THANKS
+			"cancelled":
+				_abort()
+				expected = START_ZL - paid
+		var loaded := RealWallet.new()
+		loaded.path = PATH
+		loaded.load_save()
+		_rig({}, loaded)
+		_ok(loaded.zl == expected and not loaded.keep.has(KEY), "coffee refund: %s reload settles the bill correctly" % outcome)
+		if outcome == "closed":
+			_ok(loaded.jobs.is_empty(), "coffee refund counts as no job")
+			hud.hide()
+			tj._tick(0.0)
+			_ok(hud.toasts.is_empty(), "the refund toast waits for the HUD")
+			hud.show()
+			tj._tick(0.0)
+			tj._tick(0.0)
+			_ok(hud.toasts.size() == 1 and hud.toasts_en[0].contains(str(paid)), "the HUD announces the refunded amount once")
+			var again := RealWallet.new()
+			again.path = PATH
+			again.load_save()
+			_rig({}, again)
+			_ok(again.zl == START_ZL and not again.keep.has(KEY), "coffee refund: a third setup pays nothing more")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 
 
 # --- K. one order over another -----------------------------------------------------------------------------
@@ -3692,7 +3766,45 @@ func _q_padel_story() -> void:
 	_q_handoff()
 	_q_palety()
 	_q_courts()
+	_padel_checkpoint_pay()
 	_mark("Q")
+
+
+## Closing on the result keeps the exact visit terms, while an old score-only save still settles.
+func _padel_checkpoint_pay() -> void:
+	const PATH := "user://check_trend_job_padel.cfg"
+	for legacy: bool in [false, true]:
+		var saved := RealWallet.new()
+		saved.path = PATH
+		_rig({}, saved)
+		tj.enter_padel = func(_info: Dictionary) -> void: pass
+		_ok(tj.padel_meet(), "DESKA: the match starts before the app closes")
+		tj.order.merge({"road": 6000.0, "late": false, "flew": true}, true)
+		var expected := tj.visit_pay(3)
+		if legacy:
+			saved.keep_set(Trend.PADEL_GAMES_KEY, [2, 0, 12345])
+		else:
+			tj._padel_game([2, 0])
+		var loaded := RealWallet.new()
+		loaded.path = PATH
+		loaded.load_save()
+		_rig({}, loaded)
+		var before_zl := loaded.zl
+		var before_respect := loaded.respect
+		var entered: Array[Dictionary] = []
+		tj.enter_padel = func(info: Dictionary) -> void: entered.append(info)
+		_deska_go(true)
+		tj.order.merge({"road": 400.0, "late": true, "flew": false}, true)
+		if legacy:
+			expected = tj.visit_pay(3)
+		tj._start_match()
+		_ok(entered.is_empty() and not loaded.keep.has(Trend.PADEL_GAMES_KEY), "DESKA: a finished checkpoint settles without opening the court")
+		_ok(loaded.zl - before_zl == expected["zl"] and loaded.respect - before_respect == expected["respect"],
+				"DESKA: the wallet receives the result's exact cash and respect (legacy %s)" % legacy)
+		var settled := loaded.zl
+		tj.arcade_done(2, 0, {})
+		_ok(loaded.zl == settled, "DESKA: accepting an already settled result never pays twice")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 
 
 ## A walk-in pays and settles Magda's own questline, even with Kuba's chapter next.

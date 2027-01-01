@@ -204,6 +204,8 @@ const ML_POUR := {"good": 0.0, "dry": -0.6, "jacket": -0.3}
 ## much play (s), again this long after a skip, the pay *guess*, the COTAM card's green, the sticker.
 const DZ_SITE := "dzemini_kebab"
 const DZ_KEEP := "dzemini_mlask"
+const KAWA_OWED := "kawa_paid"
+const Dialogue := preload("res://scripts/dialogue.gd")
 static var DZ_FIRST: float = Pacer.num("trend", "dz_first")
 static var DZ_COOL: float = Pacer.num("trend", "dz_cool")
 const DZ_BASE := 60
@@ -325,6 +327,7 @@ var _kawa_at := CoffeeRun.FIRST
 ## Session time before which Zuzia doesn't walk up again (set when a run ends: no fresh offer the
 ## moment you hand the bike back at the dock).
 var _kawa_rest := 0.0
+var _kawa_refund: Array[String] = []
 var _parked: Node3D
 var _line_t := 0.0
 ## The coffee run: the last café's joke [pl, en] and how long it still holds the status line (s).
@@ -499,6 +502,11 @@ func _padel_story() -> bool:
 	return wallet != null and "intro" in wallet and not StoryArc.is_done("padel", wallet.intro, wallet.jobs)
 
 
+## The chapter match includes a replay or a restored run, even after the chapter was banked.
+func _for_kuba() -> bool:
+	return _padel_story() or intent == "replay" or (phase == Phase.RUN and replay_run) or (_restoring and _resume_id == "padel")
+
+
 ## `install` hands in the nodes (hud, dialogue, wallet, rivals, jobs, rides, graph, map, car, life,
 ## crowds), the places and the clock's hour before this.
 func setup(world: Node3D) -> void:
@@ -510,6 +518,13 @@ func setup(world: Node3D) -> void:
 	offer_busy = false
 	card_life = OFFER_LIFE
 	super.setup(world)
+	if wallet != null:
+		var refund := int(wallet.keep.get(KAWA_OWED, 0))
+		if refund > 0:
+			wallet.keep_unset(KAWA_OWED)
+			wallet.pay(refund)
+			var line := Dialogue.words("coffee_run", "refund")
+			_kawa_refund = [str(line[0]) % refund, str(line[1]) % refund]
 	dz_done = wallet != null and bool(wallet.keep.get(DZ_KEEP, false))
 	if dz_done and crowds != null and crowds.has_method("dzemini_mlask"):
 		crowds.dzemini_mlask()
@@ -602,6 +617,9 @@ func _process(dt: float) -> void:
 ## Every frame, before the phase's own part: the play clock, the sticker's beat, and a call or a
 ## request withdrawn (the old OFFER state's first test).
 func _tick(dt: float) -> void:
+	if not _kawa_refund.is_empty() and hud != null and hud.visible:
+		hud.toast(_kawa_refund[0], _kawa_refund[1])
+		_kawa_refund.clear()
 	if not away:
 		_played += dt
 	if dz_done and _sticker == null and int(_t * 2.0) != int((_t - dt) * 2.0):
@@ -872,8 +890,8 @@ func offer_deski_call(force := false) -> bool:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = done * 7001 + 53 + roundi(_played)
 	var who: String = DESKI_CALLERS[rng.randi() % DESKI_CALLERS.size()]
-	if _padel_story():
-		who = "Kuba"  # the story's padel chapter (3 since 2026-12-10) is always Kuba's call (fix-plan v2 F4); repeats are anyone's
+	if _for_kuba():
+		who = "Kuba"
 	var hurt: String = DESKI_INJURED[rng.randi() % DESKI_INJURED.size()]
 	var gy: float = map.terrain_height(DESKI_GATE.x, DESKI_GATE.y)
 	var dist := Vector2(player_pos.x, player_pos.z).distance_to(DESKI_GATE)
@@ -1939,27 +1957,32 @@ func _start_match() -> void:
 		order["stage"] = "arcade"
 		_t = 0.0
 		_hide_own_card()
+		var kept: Variant = wallet.keep.get(_games_key()) if wallet != null else null
+		var games: Array[int] = []
+		if kept is Array and (kept as Array).size() >= 3:
+			# Restore the match and the visit it already quoted, including when only its pay is owed.
+			games = [int(kept[0]), int(kept[1])]
+			order["seed"] = int(kept[2])
+			if kept.size() >= 4 and kept[3] is Dictionary:
+				var terms: Dictionary = kept[3]
+				order["road"] = float(terms.get("road", order["road"]))
+				order["late"] = bool(terms.get("late", order.get("late", false)))
+				order["flew"] = bool(terms.get("flew", order.get("flew", false)))
+			if log_on:
+				print("trend job: DESKA arcade match resumes at games %d:%d" % games)
+			if maxi(games[0], games[1]) >= 2:
+				arcade_done(games[0], games[1], {})
+				return
 		var info := {"partner": str(order["customer"]), "rivals": ARCADE_RIVALS, "flew": bool(order.get("flew", false)),
 				"seed": int(order.get("seed", done)), "hour": float(hour_now.call()) if hour_now.is_valid() else 12.0,
-				"on_game": _padel_game, "indoor": _at_palety(), "story": not _at_palety() and _padel_story()}
+				"on_game": _padel_game, "indoor": _at_palety(), "story": not _at_palety() and _for_kuba()}
 		# The result screen says what the match is worth, by the same sum `_end_match` banks.
 		info["reward"] = func(us: int, them: int) -> Dictionary: return visit_pay(arcade_tier(us, them))
 		var nid := handoff_id() if run_story == "padel" else ""
 		if nid != "":
 			info["next"] = QuestBook.StoryArc.chapter(nid).get("friend", ["", ""])
-		var kept: Variant = wallet.keep.get(_games_key()) if wallet != null else null
-		if kept is Array and (kept as Array).size() == 3:
-			# Astra hunt A14: the app was closed mid-match; back at the games it had, same match.
-			info["games"] = [int(kept[0]), int(kept[1])]
-			info["seed"] = int(kept[2])
-			order["seed"] = int(kept[2])
-			if log_on:
-				print("trend job: DESKA arcade match resumes at games %d:%d" % [int(kept[0]), int(kept[1])])
-			if maxi(int(kept[0]), int(kept[1])) >= 2:
-				# The 3D court's result screen was open when the app closed (padel_door.gd): the match is
-				# over and only its pay is owed.
-				arcade_done(int(kept[0]), int(kept[1]), {})
-				return
+		if not games.is_empty():
+			info["games"] = games
 		enter_padel.call(info)
 		if log_on:
 			print("trend job: DESKA arcade match starts (%s)" % ("landed by helicopter" if bool(order["flew"]) else "by car"))
@@ -1982,9 +2005,7 @@ static func arcade_tier(g_us: int, g_them: int) -> int:
 	return 1 if g_us > 0 else 0
 
 
-## Astra hunt A14: the arcade match's games, kept after each game that leaves it open (padel_match.gd
-## `on_game`), so a match the OS closed under the player comes back at those games, not 0:0. The
-## original [games won, games lost, seed] key stays with DESKA, including older saves.
+## Store the games, seed and visit terms after each game. Older saves have the first three values.
 const PADEL_GAMES_KEY := "padel_games"
 
 
@@ -1998,7 +2019,8 @@ func _games_key() -> String:
 
 func _padel_game(g: Array) -> void:
 	if wallet != null and phase == Phase.RUN and str(order.get("stage", "")) == "arcade":
-		wallet.keep_set(_games_key(), [int(g[0]), int(g[1]), int(order.get("seed", done))])
+		var terms := {"road": float(order["road"]), "late": bool(order.get("late", false)), "flew": bool(order.get("flew", false))}
+		wallet.keep_set(_games_key(), [int(g[0]), int(g[1]), int(order.get("seed", done)), terms])
 
 
 func _forget_games(save_now: bool) -> void:
@@ -2201,6 +2223,8 @@ func _ended() -> void:
 		return
 	_ran = false
 	_kawa_car_back()
+	if _is_kawa() and wallet.keep.has(KAWA_OWED):
+		wallet.keep_set(KAWA_OWED, null)
 	_card_rest = _played + CARD_REST
 	order = {}
 
@@ -2303,7 +2327,7 @@ func padel_meet() -> bool:
 	var dist := Vector2(player_pos.x, player_pos.z).distance_to(DESKI_GATE)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = done * 7001 + 53 + roundi(_played)
-	_deski_order("Kuba" if _padel_story() else str(DESKI_CALLERS[rng.randi() % DESKI_CALLERS.size()]),
+	_deski_order("Kuba" if _for_kuba() else str(DESKI_CALLERS[rng.randi() % DESKI_CALLERS.size()]),
 			str(DESKI_INJURED[rng.randi() % DESKI_INJURED.size()]), gy, dist, rng.randi())
 	_met = true
 	start()
@@ -2474,13 +2498,14 @@ func _kawa_stamp() -> void:
 	var i := int(order["i"])
 	var st: Dictionary = CoffeeRun.STOPS[i]
 	var price := int(st["price"])
-	var refusal: String = wallet.commit_shop(price)
+	var paid := int(order["paid"]) + price
+	var refusal: String = wallet.commit_shop(price, func() -> void: wallet.keep_progress(KAWA_OWED, paid))
 	if refusal == "failed":
 		_hold = -1.0  # retry on a fresh stop, without writing continuously while parked
 		return
 	var own := refusal == ""
 	if own:
-		order["paid"] = int(order["paid"]) + price
+		order["paid"] = paid
 	var line: Array = st["line"]
 	# The stamp and the bill in the toast; the café's joke on the status line after it, for
 	# CoffeeRun.JOKE_HOLD s, where it stays put while the player rides on (F 2026-11-08).
@@ -2508,6 +2533,7 @@ func _kawa_finish() -> void:
 	_kawa_car_back()
 	var on_time := bool(order.get("on_time", false))
 	var r := CoffeeRun.pay(int(order["paid"]), on_time)
+	wallet.keep_unset(KAWA_OWED)
 	pay_result(int(r["zl"]), int(r["respect"]), "trend")
 	done += 1
 	stage = Stage.RESULT

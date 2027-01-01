@@ -1223,9 +1223,8 @@ func _look_for_work() -> void:
 			return
 
 
-## The stand or station the player is on the way to: a taken GŁODNO order's, or the one START on the map chose
-## (taken_way.gd); empty when there is none. Until the car is there no other one glows or takes the car (F 2026-12-27:
-## what is taken comes first).
+## The stand or station reserved by GŁODNO, START on the map or Kebabulo's short order.
+## Until the car is there no other one glows or takes the car (F 2026-12-27: what is taken comes first).
 func _held_place() -> Dictionary:
 	var pin: Dictionary = chosen_pin.call() if chosen_pin.is_valid() else {}
 	if pin.get("order", false):
@@ -1235,6 +1234,8 @@ func _held_place() -> Dictionary:
 		for place: Dictionary in _stands + _stations:
 			if Vector2(place["ring"].x, place["ring"].z).distance_to(pin["at"]) < 1.0 and bool(place.get("open", true)):
 				return place
+	if _short_stand >= 0 and _short_stand == next_stand and stand_open(_short_stand):
+		return _stands[_short_stand]
 	return _nowhere
 
 
@@ -1514,12 +1515,8 @@ func stand_trips(from: Vector2, air := false, only := -1, suggest := false) -> A
 		if graph == null or car == null:
 			return out
 		var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
-		# Match RouteLine.candidate so the preview and the drawn line start on the same lane.
-		hit = graph.snap(from, RouteLine.SNAP, heading, true)
-		if hit.is_empty():
-			hit = graph.snap(from + heading * RouteLine.AHEAD, RouteLine.SNAP, heading, true)
-		if hit.is_empty():
-			hit = graph.snap(from, RouteLine.SNAP * 1.5, Vector2.ZERO, true)
+		# Use the drawn route's lane lookup, including the car's level on stacked roads.
+		hit = _route.snap_car(from, heading, car.global_position.y)
 		if hit.is_empty():
 			return out
 		dist = graph.distances_from(graph.e_b[hit[0]], false)
@@ -2238,7 +2235,7 @@ func _progress(d: float, dt: float) -> bool:
 	if _road_t >= ROAD_SAMPLE and _route.active() and _route.goal_tail().distance_to(Vector2(door.x, door.z)) < 1.0:
 		_road_t = 0.0
 		var r := _route.road_left(Vector2(car.global_position.x, car.global_position.z),
-				Vector2(-sin(car.rotation.y), -cos(car.rotation.y)))
+				Vector2(-sin(car.rotation.y), -cos(car.rotation.y)), car.global_position.y)
 		if r < INF and _best_r == INF:
 			_best_r = r  # the first sample is only the baseline, not progress
 		elif r < _best_r - PROGRESS_STEP:
@@ -2322,7 +2319,7 @@ func _come_closer() -> bool:
 		first_helped.emit("closer")
 		print("jobs: the first customer walked up to the car")
 		return true
-	var left := _route.road_left(at, heading)
+	var left := _route.road_left(at, heading, car.global_position.y)
 	var hit := _route.snap_car(at, heading, car.global_position.y)
 	var spot := {} if hit.is_empty() else closer_spot(graph, int(hit[0]), float(hit[2]))
 	if spot.is_empty() or float(spot["ahead"]) > left - COME_GAIN:
