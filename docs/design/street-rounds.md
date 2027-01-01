@@ -114,6 +114,8 @@ okrz 814.9,-1935,-53; zura -308.9,527.8,-72; mok -261,1700,-1.
 | 9 | windows in one endless grid (`facade_sections.gd`, `house_relief.gd`) | bays and balconies alone changed 3 views of 16: the camera sees 3 to 10 m of wall. Cutting a 60 m wall into houses with their own plaster, axes and doors changed the street |
 | 10 | empty side walls (`blank_walls.gd`, 15 murals) | they belong to modelled blocks, and only rays from the chase camera find them; a line that ends in mid-air reads as a broken texture, so every joint, flue and pipe ends on something |
 | 11 | what 12 untuned streets still missed: post-war blocks, lost balconies | a balcony needs rails on its sides, a door and a window axis; hand-made houses keep their own colours and fronts |
+| 12 | shops: blank or cut boards, one dark glass, every shop the same (`ordinary_shop_dress.gd`) | a shop's word is judged along the approach, not from one point; a rule that asks every point to see it blanks a third of the boards |
+| 13 | windows and cornices running on from house to house | own axes, storeys and cornices per house help; steps of 25 to 35 cm in the front scored worse (7.2 to 5.4) because the new rows lose shops, so they stayed out |
 
 Blind scores, mean of 20 pairs: the 16 views after batch 5, 6.0 to 7.9; 12 streets picked at random after batch 7, 5.6 to 7.5, all 20 pairs
 better. What is left, by reach: windows stamped in a perfect grid, big blank walls at eye level, thin openings on modelled blocks, era
@@ -123,6 +125,9 @@ Batches 9 to 11, one blind round over 35 views (16 tuned, 12 picked at random, 7
 1.2 % of their pixels, 6.7 to 8.3 on those, 12 better, 3 equal, none worse. The other 20 hold only
 modelled buildings or parks, which these batches leave alone. What is left, by reach: window size, spacing and cornice height
 run on from house to house although the colour changes; painted detail on blank walls has no shadow edge; shops share one dark glass.
+
+Batches 12 and 13, one blind round over 52 pictures (day and night): the 22 that changed went from 6.1 to 8.5 of 12, all 22 better.
+The rest hold mostly hand-built houses. What is left: shops and doors that open onto grass, flat amber panes at night, rows that still read as one building.
 
 ### Blank side walls
 

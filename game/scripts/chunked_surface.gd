@@ -132,6 +132,18 @@ static func tile_of(p: Vector3) -> Vector2i:
 	return Vector2i(floori(p.x / TILE), floori(p.z / TILE))
 
 
+## The city builder surveys the drawn wall triangles, including the temporary sector halo.
+func triangle_batches() -> Array[PackedVector3Array]:
+	var batches: Array[PackedVector3Array] = []
+	for st: SurfaceTool in _tools.values():
+		batches.append(st.commit_to_arrays()[Mesh.ARRAY_VERTEX])
+	for tiles in [_extra, _overlays]:
+		for parts: Array in tiles.values():
+			for arrays: Array in parts:
+				batches.append(arrays[Mesh.ARRAY_VERTEX])
+	return batches
+
+
 ## A mesh per tile, or one for a WHOLE-sized block of tiles that is light enough not to need the
 ## cut. `indexed`: corners equal in every attribute are stored once and the triangles name them (the
 ## city's meshes: a third of the ground's vertices, two thirds of the houses', so as much less
@@ -144,6 +156,8 @@ func meshes(indexed := false) -> Array[ArrayMesh]:
 			keys.append(key)
 	var blocks := {}  # block key -> [[tile's arrays, ...], vertices]
 	for key: Vector2i in keys:
+		if only.has_area() and not only.has_point(key):
+			continue  # wall triangles temporarily kept for the sector's sign survey
 		var parts := []
 		if _tools.has(key):
 			parts.append((_tools[key] as SurfaceTool).commit_to_arrays())

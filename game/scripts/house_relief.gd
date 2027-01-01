@@ -5,8 +5,8 @@ extends RefCounted
 
 const FacadeSections := preload("res://scripts/facade_sections.gd")
 
-const MIN_LENGTH := 6.0
-const MIN_HEIGHT := 8.0
+const MIN_LENGTH := FacadeSections.MIN_DETAIL_LENGTH
+const MIN_HEIGHT := FacadeSections.LOW_HEIGHT
 const CLEARANCE := 2.9
 const NEON_GAP := 0.10
 const BAY_SHARE := 0.45
@@ -34,13 +34,12 @@ const LEAF_FRAME_WOOD := Color(0.36, 0.25, 0.18)
 const LEAF_GLASS := Color("#515e6c")
 const MAX_TIERS := 2
 const EMBED := 0.30
-const MAX_BEND := 0.28
 const CORNER_GAP := 0.11
 const SECTION_REACH := 11.0
 const TRIS_PER_METRE := 4.5
 const DETAIL_TRIANGLES_PER_METRE := 3.15
 const SECTION_TRIANGLES_PER_METRE := 2.85
-const CITY_LIMIT := 200000
+const CITY_LIMIT := 280000
 
 const SOLID_UV := Vector2(-1.0, -1.0)
 const SOLID_STYLE := Vector2(0.5, -1.0)
@@ -55,6 +54,8 @@ class Front:
 	var length: float
 	var fit: Vector2
 	var grid: Vector3
+	var section: FacadeSections.Section
+	var y_scale := 1.0
 	var row: Array
 	var style: float
 	var top: float
@@ -75,6 +76,8 @@ class Front:
 	var joined_section: bool
 	var sectioned: bool
 	var section_cornice: bool
+	var course_clear := 0.0
+	var course_top := 0.0
 	var out := {"pos": [], "nrm": [], "col": [], "uv": [], "uv2": [], "counts": Vector4i.ZERO}
 
 	func axis(k: float) -> float:
@@ -105,11 +108,20 @@ static func supports(style: float, length: float) -> bool:
 ## Signs are [left, right, top] in facade metres. Only pieces overlapping that span clear the sign.
 static func wall(a: Vector2, dir: Vector2, length: float, n: Vector2, level: float, fit: Vector2,
 		style: float, eave: float, plaster: Color, house_at: Vector2, ground: Callable,
-		signs: Array[Vector3], face := 0.0, plain := false, sectioned := false, cornice := false, joined_section := false) -> Dictionary:
+		signs: Array[Vector3], face := 0.0, plain := false, sectioned := false, cornice := false, joined_section := false,
+		section: FacadeSections.Section = null) -> Dictionary:
 	var f := Front.new()
 	f.top = eave - level - 0.04
-	if not supports(style, length) or plaster.a < 0.75 or eave - level <= MIN_HEIGHT or is_zero_approx(fit.y):
+	f.section = section if section != null and section.grid.x > 0.0 else null
+	var low := FacadeSections.is_ordinary(style) and (eave - level <= MIN_HEIGHT or HouseTypes.decode(style) == HouseTypes.LOW_HOUSE)
+	var low_course := low and length >= MIN_LENGTH and (f.section != null or cornice)
+	if (not supports(style, length) and not low_course) or plaster.a < 0.75 or is_zero_approx(fit.y):
 		return f.out
+	if eave - level <= MIN_HEIGHT and not low_course:
+		return f.out
+	f.course_top = eave - level - (0.76 if cornice else 0.04)
+	if f.section != null:
+		f.top = minf(f.top, section.cap)
 	plain = plain or style < 1.0
 	f.sectioned = sectioned
 	f.section_cornice = cornice
@@ -129,6 +141,10 @@ static func wall(a: Vector2, dir: Vector2, length: float, n: Vector2, level: flo
 	f.fit = fit
 	f.style = style
 	f.grid = HouseTypes.facade_grid(style)
+	if f.section != null:
+		f.grid.x = section.first_floor()
+		f.y_scale = section.scales.y
+		f.grid.y *= f.y_scale
 	f.row = HouseTypes.facade_row(style)
 	f.face = face
 	f.plaster = plaster
@@ -137,13 +153,17 @@ static func wall(a: Vector2, dir: Vector2, length: float, n: Vector2, level: flo
 	f.house_seed = HouseTypes.position_seed(house_at)
 	f.budget = maxi(40, floori(length * (SECTION_TRIANGLES_PER_METRE if sectioned else DETAIL_TRIANGLES_PER_METRE))) - (6 if cornice else 0)
 	f.foot = CLEARANCE
+	f.course_clear = 2.3
 	var samples := ceili(length)
 	for i in samples + 1:
 		var at := a + dir * (length * i / samples)
 		for depth: float in [0.0, 0.55, BALCONY_DEPTH]:
 			var p := at + n * (face + depth)
 			f.foot = maxf(f.foot, float(ground.call(p.x, p.y)) - level + CLEARANCE)
-	if f.top - f.foot < 0.35:
+		if f.section != null:
+			var p := at + n * (face + STRIP_DEPTH)
+			f.course_clear = maxf(f.course_clear, float(ground.call(p.x, p.y)) - level + 2.3)
+	if not low_course and f.top - f.foot < 0.35:
 		return f.out
 	f.first = ceili(fit.x / f.grid.z - 0.05)
 	f.last = floori((fit.x + length * fit.y) / f.grid.z + 0.05)
@@ -151,7 +171,7 @@ static func wall(a: Vector2, dir: Vector2, length: float, n: Vector2, level: flo
 	f.window_half = opening_half(f.grid.z, f.row) / fit.y
 	f.opening = f.window_half + maxf(float(f.row[7]), 0.15) / fit.y
 	var counts := Vector4i.ZERO
-	if plain:
+	if low_course or plain:
 		_plain_front(f)
 	elif HouseTypes.decode(style) <= 5:
 		counts = _historic_front(f)
@@ -209,7 +229,7 @@ static func _historic_front(f: Front) -> Vector4i:
 		_course(f)
 	var treatment := fposmod(f.house_seed * 3.73 + 0.21, 1.0)
 	# Alternate plaster relief and lintel detail by house, secondary to the first tier.
-	if treatment < 0.34:
+	if not f.section_cornice and treatment < 0.34:
 		var piers: Array[int] = []
 		for i in range(1, sections.size()):
 			piers.append(sections[i].x)
@@ -222,9 +242,10 @@ static func _historic_front(f: Front) -> Vector4i:
 			if f.pitch * 0.5 - f.opening >= 0.305 and not _overlaps(span, occupied) and f.top > bottom + 0.3 \
 					and f.spent() + 10 <= f.budget:
 				_solid(f, span, bottom, f.top, 0.12, f.plaster.darkened(0.12))
-	elif treatment < 0.68:
+	elif not f.section_cornice and treatment < 0.68:
 		_hoods(f, occupied)
-	counts.z += _stacks(f, stacks, false, 1, MAX_TIERS)
+	if not f.sectioned and not f.joined_section:
+		counts.z += _stacks(f, stacks, false, 1, MAX_TIERS)
 	if not f.section_cornice and float(f.row[3]) < 0.01 and f.top - 0.25 >= f.clear_at(Vector2(0.0, f.length)) and f.spent() + 6 <= f.budget:
 		_wedge(f, Vector2(0.0, f.length), f.top - 0.25, f.top, 0.25, f.plaster.darkened(0.08))
 	return counts
@@ -235,8 +256,10 @@ static func _historic_front(f: Front) -> Vector4i:
 static func _course(f: Front, plain := false) -> void:
 	var start := CORNER_GAP
 	var end := f.length - CORNER_GAP
-	var base := maxf(f.foot, f.grid.x)
-	if base + 0.30 > f.top:
+	var base := f.grid.x if f.section != null else maxf(f.grid.x, f.foot)
+	if f.section != null and base < f.course_clear:
+		return
+	if base + 0.30 > f.course_top:
 		return
 	var gaps: Array[Vector2] = []
 	for sign in f.signs:
@@ -251,10 +274,10 @@ static func _course(f: Front, plain := false) -> void:
 		start = maxf(start, gap.y)
 	if end - start > 0.2:
 		_course_piece(f, Vector2(start, end), base, plain)
-	elif gaps.size() > 0 and gaps[0].x <= CORNER_GAP and start >= end:
+	elif f.section == null and gaps.size() > 0 and gaps[0].x <= CORNER_GAP and start >= end:
 		# A sign spanning a very short front leaves the band above the sign.
 		var y := f.clear_at(Vector2(CORNER_GAP, end))
-		if y + 0.30 <= f.top:
+		if y + 0.30 <= f.course_top:
 			_course_piece(f, Vector2(CORNER_GAP, end), y, plain)
 
 
@@ -290,9 +313,9 @@ static func _bay(f: Front, section: Vector2i) -> Vector2:
 	var colour := f.plaster.darkened(0.095)
 	if f.house_seed >= BAY_SHARE * 0.5 and f.plaster.v <= 0.91:
 		colour = Color(f.plaster.r * 1.095, f.plaster.g * 1.095, f.plaster.b * 1.095, f.plaster.a)
-	var uv_y := f.grid.x + 0.33
+	var uv_y := (f.section.grid.x if f.section != null else f.grid.x) + 0.33
 	var rows := maxi(1, roundi((top - foot - 0.38) / f.grid.y))
-	var uv_h := rows * f.grid.y - 0.4
+	var uv_h := rows * f.grid.y / f.y_scale - 0.4
 	_box(f.out, f.frame, Rect2(span.x, foot + 0.36, span.y - span.x, top - foot - 0.48), f.face, BAY_DEPTH, colour,
 			Vector2(f.style, uv_y + uv_h + 1.3), Rect2((start + 31.0) * f.grid.z, uv_y, (width - 1) * f.grid.z, uv_h), 0.27)
 	_wedge(f, span, foot, foot + 0.36, BAY_DEPTH, colour.darkened(0.19))
@@ -315,8 +338,8 @@ static func _bay_pier_clear(f: Front) -> bool:
 
 ## Use the opening's own lintel and surround height, including their seeded storey line.
 static func _hoods(f: Front, occupied: Array[Vector2]) -> void:
-	var under := f.grid.x + float(f.row[6]) + float(f.row[5]) + float(f.row[7]) + 0.045
-	var height := minf(0.20, f.grid.x + f.grid.y + float(f.row[6]) - float(f.row[7]) - under - 0.03)
+	var under := f.grid.x + (float(f.row[6]) + float(f.row[5]) + float(f.row[7])) * f.y_scale + 0.045
+	var height := minf(0.20, f.grid.x + f.grid.y + (float(f.row[6]) - float(f.row[7])) * f.y_scale - under - 0.03)
 	if height < 0.08 or under + height > f.top:
 		return
 	var half := minf(f.pitch * 0.43, f.opening + 0.11)
@@ -338,12 +361,16 @@ static func _block_front(f: Front) -> Vector4i:
 		doors.append(axis)
 		var span := Vector2(maxf(CORNER_GAP, f.axis(axis)), minf(f.length - CORNER_GAP, f.axis(axis + 1)))
 		var bottom := f.clear_at(span)
+		if f.section != null:
+			bottom = f.grid.x + maxf(0.0, ceilf((bottom - f.grid.x) / f.grid.y)) * f.grid.y
 		if span.y - span.x < f.pitch * 0.65 or f.top - bottom < 0.55:
 			continue
 		var mid_u := (axis + 0.5) * f.grid.z
 		var u := Vector2(mid_u, mid_u) + (span * f.fit.y + Vector2.ONE * (f.fit.x - mid_u)) * 1.12
+		var v0 := f.section.uv_height(bottom) if f.section != null else bottom
+		var v1 := f.section.uv_height(f.top) if f.section != null else f.top
 		_box(f.out, f.frame, Rect2(span.x, bottom, span.y - span.x, f.top - bottom), f.face, STRIP_DEPTH,
-				f.plaster.darkened(STRIP_TONE), Vector2(f.style, f.top), Rect2(u.x, bottom, u.y - u.x, f.top - bottom))
+				f.plaster.darkened(STRIP_TONE), Vector2(f.style, v1), Rect2(u.x, v0, u.y - u.x, v1 - v0))
 		counts.y += 1
 	var stacks: Array[Vector2] = []
 	for section in _sections(f):
@@ -426,7 +453,7 @@ static func _stack_span(f: Front, section: Vector2i, stairs: Array[int], prefer_
 ## little; stop before it would leave too little room for the glazed extension.
 static func _stacks(f: Front, spans: Array[Vector2], block: bool, from := 0, to := MAX_TIERS) -> int:
 	var made := 0
-	var sill_first := f.grid.x + float(f.row[6])
+	var sill_first := f.grid.x + float(f.row[6]) * f.y_scale
 	var first := maxf(f.grid.x + 0.39, sill_first - 0.50)
 	var solid := block or f.house_seed < 0.50
 	for tier in range(from, to):
@@ -580,19 +607,57 @@ static func measured_balcony(a: Vector2, dir: Vector2, n: Vector2, span: Vector2
 	return f.out
 
 
-## Two cornice profiles share the same top line. The tapered underside and returns
-## make the deeper stone course legible from below and along the street.
+## A closed profile rises into the measured roof edge behind the street-facing lip.
+## Vary the visible courses below that edge, inside the depth and height of the eave.
 static func section_cornice(a: Vector2, dir: Vector2, n: Vector2, length: float, eave: float, face: float,
-		paint: Color, stone: bool) -> Dictionary:
-	var f := Front.new()
-	f.frame = Transform3D(Basis(Vector3(dir.x, 0.0, dir.y), Vector3.UP, Vector3(n.x, 0.0, n.y)),
+		paint: Color, variant: int, block: bool, bend: float, rise: Vector2, insets: Vector2) -> Dictionary:
+	var out := {"pos": [], "nrm": [], "col": [], "uv": [], "uv2": []}
+	var frame := Transform3D(Basis(Vector3(dir.x, 0.0, dir.y), Vector3.UP, Vector3(n.x, 0.0, n.y)),
 			Vector3(a.x, 0.0, a.y))
-	f.face = face
-	var top := eave - 0.04
-	var height := 0.45 if stone else 0.25
-	var tint := Color("#d9d2c0") if stone else paint
-	_wedge(f, Vector2(0.0, length), top - height, top, 0.29 if stone else 0.165, tint)
-	return f.out
+	face -= bend * 0.5
+	var back := face - bend * 0.5 - 0.025
+	var profile := PackedVector2Array()
+	var tint := paint.lerp(Color("#d9d2c0"), 0.38)
+	if block:
+		var drop := 0.035 + variant * 0.013
+		profile.append_array([Vector2(back, -drop - 0.12), Vector2(face + 0.17, -drop - 0.12),
+				Vector2(face + 0.17, -drop), Vector2(back, -0.01)])
+	else:
+		var depth: float = [0.28, 0.40, 0.53, 0.40][variant]
+		depth = clampf(depth, 0.25 + bend * 0.5, 0.55 - bend * 0.5)
+		var height: float = [0.34, 0.53, 0.75, 0.75][variant]
+		var drop: float = [0.05, 0.18, 0.34, 0.43][variant]
+		profile.append_array([Vector2(back, -height), Vector2(face + depth * 0.48, -height),
+				Vector2(face + depth * 0.48, -height + 0.11)])
+		if variant == 2:
+			profile.append_array([Vector2(face + depth * 0.76, -height + 0.11),
+					Vector2(face + depth * 0.76, -height + 0.22)])
+		profile.append_array([Vector2(face + depth, -height + (0.22 if variant == 2 else 0.11)), Vector2(face + depth, -drop)])
+		if variant == 3:
+			# A low, recessed parapet behind the top course, capped at the roof edge.
+			profile.append_array([Vector2(face + 0.09, -drop), Vector2(face + 0.09, -0.065)])
+		profile.append(Vector2(back, -0.01))
+	var start := insets.x
+	var end := length - insets.y
+	var y0 := eave + rise.x
+	var y1 := eave + rise.y
+	for i in profile.size():
+		var p := profile[i]
+		var q := profile[(i + 1) % profile.size()]
+		var normal := Vector3(0.0, p.x - q.x, q.y - p.y).normalized()
+		var colour := tint.darkened(0.20) if normal.y < -0.5 else tint
+		_quad(out, frame, Vector3(start, y0 + p.y, p.x), Vector3(end, y1 + p.y, p.x),
+				Vector3(end, y1 + q.y, q.x), Vector3(start, y0 + q.y, q.x), normal, colour)
+	var cap := Geometry2D.triangulate_polygon(profile)
+	for i in range(0, cap.size(), 3):
+		var p := profile[cap[i]]
+		var q := profile[cap[i + 1]]
+		var r := profile[cap[i + 2]]
+		_tri(out, frame, Vector3(start, y0 + p.y, p.x), Vector3(start, y0 + q.y, q.x),
+				Vector3(start, y0 + r.y, r.x), Vector3.LEFT, tint.darkened(0.10))
+		_tri(out, frame, Vector3(end, y1 + p.y, p.x), Vector3(end, y1 + q.y, q.x),
+				Vector3(end, y1 + r.y, r.x), Vector3.RIGHT, tint.darkened(0.10))
+	return out
 
 
 ## Use the lighter plaster as the value reference for the cool zinc finish.
