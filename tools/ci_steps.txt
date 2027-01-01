@@ -362,6 +362,7 @@ streaming            local     slow
 streampick           quick
 streamquit           smoke
 streamrace           smoke
+streetads            quick
 streetdetails        quick
 streetmesh           roads
 streetpass           quick

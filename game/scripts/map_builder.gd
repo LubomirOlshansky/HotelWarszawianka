@@ -44,6 +44,7 @@ const BarrierCull := preload("res://scripts/barrier_cull.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 ## W9 of the walls look: the marks on walls (graffiti, stains, ivy, slogans, banners) and their atlas.
 const WallMarks := preload("res://scripts/wall_marks.gd")
+const StreetAds := preload("res://scripts/street_ads.gd")
 ## Pasaż Wiecha's white Y masts stand in place of the map's lamps there (first_scene.gd PASAZ).
 const FirstScene := preload("res://scripts/first_scene.gd")
 const PalaceBasins := preload("res://scripts/palace_basins.gd")
@@ -209,6 +210,8 @@ const BROADLEAF_RES := "res://map/shared/broadleaf.res"
 ## The chain stores' fronts' material (chain_front.gdshader): main.gd _update_ghost gives it the
 ## occlusion ghost's values with the building's (kept in the prebuilt index like fade_materials).
 @export_storage var chain_front_material: ShaderMaterial
+## The parody ads' one material (street_ads.gd).
+@export_storage var street_ads_material: ShaderMaterial
 ## W9 of the walls look: the walls' slogans and banners (wall_mark.gdshader, `_build_marks`; null under
 ## classic). main.gd gives it the building material's see-through hole and ghost, so a word goes with
 ## the wall it is painted on.
@@ -17039,6 +17042,8 @@ func _make_shared() -> void:
 	chain_front_material = ShaderMaterial.new()
 	chain_front_material.shader = GpuQuirks.chain_front_shader()
 	_shared["chain_front"] = chain_front_material
+	street_ads_material = StreetAds.material()
+	_shared["street_ads"] = street_ads_material
 	_shared["panel_box"] = panel_box()
 	fade_materials.append(panel_material)
 	# W9: the walls' slogans and banners: wall_mark.gdshader with the atlas WallMarks draws (only under
@@ -20016,6 +20021,7 @@ func _build_props() -> void:
 	glows.resize(shelters.size() / 3)
 	glows.fill(SHELTER_GLOW)
 	_props(_shared["shelter"], _shared["fixture"], shelters, 4.0, none, false, glows, [], &"shelter")
+	StreetAds.build(self, shelters)
 
 
 ## The tram stops' own benches and bins that don't stand in a lamp or a fence, filed so that the map's keep off them.
@@ -20892,4 +20898,6 @@ func ghost_extras() -> Array[ShaderMaterial]:
 	var out: Array[ShaderMaterial] = []
 	if chain_front_material != null:
 		out.append(chain_front_material)
+	if street_ads_material != null:
+		out.append(street_ads_material)
 	return out
