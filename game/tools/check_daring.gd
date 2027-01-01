@@ -5,6 +5,13 @@ extends SceneTree
 
 const Daring := preload("res://scripts/daring.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Lang := preload("res://scripts/lang.gd")
+
+## The pill without the HUD it sizes itself by.
+class FakePill extends "res://scripts/daring_pill.gd":
+	var text := ""
+	func show_streak(name_: String, _n: int, what: String) -> void:
+		text = name_ + " " + what
 
 class Car extends CharacterBody3D:
 	signal impact(other: Object, speed: float)
@@ -154,6 +161,22 @@ func _initialize() -> void:
 	is_free[0] = false  # a chase begins between two looks
 	it.step(1.0 / 60.0)
 	_want(purse.zl == 0 and it.count == 0, "paid in the quarter second after the drive was no longer free")
+
+	_fresh()
+	var said := FakePill.new()
+	it.pill = said
+	var was := Lang.code
+	Lang.code = Lang.PL
+	it.step(0.1)
+	it.add("close")
+	it.add("close")
+	var polish := said.text
+	Lang.code = Lang.EN
+	it.step(1.0 / 60.0)
+	_want(polish != "" and said.text != polish, "the running pill stays in the old language")
+	Lang.code = was
+	it.pill = null
+	said.free()
 
 	_want(Daring.note(2) > Daring.note(1) and Daring.note(99) == Daring.note(11), "the notes don't rise, or never stop")
 

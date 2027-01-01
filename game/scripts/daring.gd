@@ -37,6 +37,9 @@ var banked := 0
 var lost := 0
 var best := 0
 var pill: Pill
+## The last thing done, and the language the pill says it in.
+var _last := ""
+var _said := ""
 var _clock := 0.0
 var _look := 0.0
 var _free := false
@@ -125,6 +128,8 @@ func step(dt: float) -> void:
 		left -= dt
 		if pill != null:
 			pill.left = clampf(left / float(rules["bank"]["calm"]), 0.0, 1.0)
+			if count >= 2 and _said != Lang.code:
+				_label()
 		if left <= 0.0:
 			_free = free_drive.call()  # a call or a chase may have begun since the last look
 			if _free:
@@ -220,7 +225,8 @@ func add(kind: String) -> void:
 	if car.has_method("nitro_add"):
 		car.nitro_add(float(rules["nitro"][kind]))
 	if count >= 2 and pill != null:
-		pill.show_streak(Lang.pick(tier()["pl"], tier()["en"]), count, _word(kind))
+		_last = kind
+		_label()
 	_log("%s, %d in a row, %d points" % [kind, count, points])
 
 
@@ -298,6 +304,12 @@ func _clear() -> void:
 	count = 0
 	points = 0
 	left = 0.0
+
+
+## The running pill in the language of now.
+func _label() -> void:
+	_said = Lang.code
+	pill.show_streak(Lang.pick(tier()["pl"], tier()["en"]), count, _word(_last))
 
 
 func _word(kind: String) -> String:

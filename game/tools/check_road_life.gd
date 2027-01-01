@@ -2285,6 +2285,17 @@ func _check_roof(map: Node3D, digest: PackedStringArray) -> void:
 	roof._wait = 0.0
 	roof.step(RoadLife.TICK, driving)
 	_want(not roof.active(), "roof: one within the quiet time of another moment")
+	# A scene a mission asked for, with no place yet: the load steps back for it, for a while.
+	life._recency._small_at = 1000.0 - RoofCargo.QUIET - 1.0
+	_want(roof._room(), "roof: no room on a quiet street")
+	var owes := Rules.Recency.new()
+	owes.moving = 1000.0
+	var held := life.peers
+	life.peers = [func() -> Dictionary: return owes.status(false, false, {}, false, true)] as Array[Callable]
+	_want(not roof._room(), "roof: a load takes the turn of a promised scene")
+	life._recency._small_at -= RoofCargo.PATIENCE
+	_want(roof._room(), "roof: a promised scene without a place keeps the street empty")
+	life.peers = held
 	life._recency._small_at = -INF
 	_want(roof._unread(d.pos, car.global_position), "roof: a car out of the picture counts as readable")
 	look.call(d.pos.x)
@@ -2339,6 +2350,7 @@ func _check_kamikaze(map: Node3D, digest: PackedStringArray) -> void:
 	life.roof = null
 	life.kamikaze = Kamikaze.new(life)
 	var it: Kamikaze = life.kamikaze
+	var at_s := 60.0
 	var at := g.point_at(0, 60.0, g.lane_offset(0, 0))
 	car.global_position = Vector3(at.x, 0.0, at.y)
 	car.rotation.y = -PI * 0.5
@@ -2397,6 +2409,25 @@ func _check_kamikaze(map: Node3D, digest: PackedStringArray) -> void:
 		it._wait = 0.0
 		it.step(RoadLife.TICK, driving)
 		_want(not it.active() and it._next_at > life._recency.moving + 60.0, "kamikaze: another at once")
+		# A lane shut ahead: stopping in the other one would close the street, also where the turn finds no road back.
+		var back: float = d.s
+		d.s = at_s + 90.0
+		d.pos = car.global_position + Vector3(90.0, 0.0, 0.0)
+		it.forced = "turn"
+		it._next_at = 0.0
+		it._wait = 0.0
+		it.step(RoadLife.TICK, driving)
+		_want(it.active() and not it._works_near(d), "kamikaze: none for the road works' case")
+		_want(g.close_lane(d.edge, d.lane + 1, d.s + 20.0, d.s + 40.0), "kamikaze: no lane to shut")
+		_want(it._works_near(d) and not it._open_road(d), "kamikaze: the street with a lane shut counts as open")
+		d.pos = car.global_position + Vector3(34.0, 0.0, 0.0)
+		d.v = 8.0
+		traffic._update_view()
+		var acted := it.acted
+		for i in ceili((Kamikaze.TURN_TRIES + 0.5) / RoadLife.TICK):
+			it.step(RoadLife.TICK, driving)
+		_want(not it.active() and it.acted == acted and d.speed_factor > 0.0, "kamikaze: it stops in the one open lane by the road works")
+		d.s = back
 		digest.append("kamikaze: one stop")
 	if d.active:
 		traffic.remove(d)

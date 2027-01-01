@@ -152,7 +152,7 @@ func _room() -> bool:
 	if not life.stall.is_empty() and minf(quiet, life._recency.moving) < QUIET + PATIENCE:
 		return false
 	for other: Dictionary in others:
-		if not (other["prepared_near"] as Dictionary).is_empty() or (bool(other["small_waiting"]) and minf(quiet, life._recency.moving) < QUIET + PATIENCE):
+		if not (other["prepared_near"] as Dictionary).is_empty() or ((bool(other["small_waiting"]) or bool(other.get("small_owed", false))) and minf(quiet, life._recency.moving) < QUIET + PATIENCE):
 			return false
 	return true
 

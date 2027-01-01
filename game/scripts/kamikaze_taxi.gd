@@ -42,6 +42,8 @@ const STOPS := 6.0
 const CLEAR := 16.0
 ## The cut into the player's lane takes at most this long, then it stops where it is.
 const CUTS := 1.6
+## No stop this near (m) to a lane shut by road works: the other lane would be the only way past.
+const WORKS := 60.0
 const TURN_SPEED := 5.0
 ## A turn that finds no room for this long becomes a stop.
 const TURN_TRIES := 2.0
@@ -209,6 +211,8 @@ func _follow(dt: float, v: Array) -> void:
 					and absf(rel.cross(way)) < SIDE and Vector2(-sin(d.yaw), -cos(d.yaw)).dot(way) > 0.85 \
 					and not d.in_conn and d.v > 1.5 and (out["act"] == &"turn" or _open_road(d)) and _in_the_way(d, me) and life.traffic.moment_visible(d.pos, me.y):
 				_act(d, dt, float(v[1]))
+				if not active():
+					return
 		1:
 			out["t"] = float(out["t"]) + dt
 			if out["act"] == &"stop" and d.speed_factor > 0.0 and (float(out["t"]) > CUTS or d.lane == _lane_of(d, me) and absf(d.off - d.off_target) < 0.5):
@@ -239,6 +243,9 @@ func _act(d: Traffic.Driver, dt: float, kmh: float) -> void:
 		if float(out["t"]) < TURN_TRIES:
 			return
 		out["act"] = &"stop"
+		if _works_near(d):
+			_over("not met")
+			return
 	if out["act"] == &"stop":
 		var lane := _lane_of(d, life.car.global_position)
 		if lane != d.lane:
@@ -255,7 +262,15 @@ func _act(d: Traffic.Driver, dt: float, kmh: float) -> void:
 
 ## Nothing ahead of it to stop for: in a queue or at a red light its stop would be no surprise.
 func _open_road(d: Traffic.Driver) -> bool:
-	return life.traffic._red_gap(d) > CLEAR and life.traffic.lane_free(d.edge, d.lane, d.s + d.length * 0.5 + 1.0, d.s + CLEAR, 0.0)
+	return not _works_near(d) and life.traffic._red_gap(d) > CLEAR and life.traffic.lane_free(d.edge, d.lane, d.s + d.length * 0.5 + 1.0, d.s + CLEAR, 0.0)
+
+
+## Road works shut a lane of its road beside it or soon after: whoever stops there closes the street.
+func _works_near(d: Traffic.Driver) -> bool:
+	for k in int(life.graph.e_lanes[d.edge]):
+		if life.graph.lane_closed(d.edge, k, d.s - d.length, d.s + WORKS):
+			return true
+	return false
 
 
 ## The player has it before them: on its road, in its lane or the next one, and nothing stands between the two.
