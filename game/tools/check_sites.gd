@@ -65,8 +65,8 @@ const WSPOLNA_FRONT_PARTS := [
 ]
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
-	"dtc": 23984,  # Round 2 measured 22,842 triangles, with 5% headroom.
-	"wiecha": 6898,  # Round 2 measured 6,570 triangles, with 5% headroom.
+	"dtc": 27500,  # Round 3 adds two display rows per store and denser ivy.
+	"wiecha": 7500,  # Round 3 fits the ribbon's panes and mullions into the wall.
 		"marsz138": 6500,
 		"marsz140": 11399,  # Round 2 frontage: 10,857 measured, with up to 5% headroom.
 		"wolf_marszalkowska": 5000, "pko_marszalkowska": 5000,

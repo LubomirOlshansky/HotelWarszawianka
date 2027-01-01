@@ -39,6 +39,8 @@ Widok 26 is a broad mechanical roof.
 The passage fronts share the department stores' glazed door and display kit. Fitted
 half-metre sills, individual fascia colours and piers divide the ground floor by
 premises. The upper ribbon follows the mapped sides with a 1.5 m frame pitch.
+Round 3 fits panes and mullions flush between two concrete bands to remove the
+proud strips above the toothed shadow in the Behind views.
 
 | Outline | Ground floor on the passage | Upper band |
 | --- | --- | --- |
@@ -53,8 +55,10 @@ The boards and letters stand within 0.12 m of the fascia. Each lease has a
 double-sided square 0.8 m blade above 2.6 m, with a cup, jar, pieróg or kebab emblem
 facing along the passage. BLISKI ZACHÓD, SŁOICZEK and PIEROŻKARNIA have short awnings
 in their fascia colours with their front edges 2.5 m above the pavement.
-BLISKI ZACHÓD also has cream parasols and a short festoon. Scena Relax has its own
-site spec.
+BLISKI ZACHÓD also has cream parasols and a short festoon. The dark wall at the
+north mouth is Scena Relax's west foyer. Its open stretch carries two lit KADR
+displays and a 0.55 m word on the board. Junior's MANGUSTA lights face it from
+the west side of the passage. Scena Relax has its own site spec.
 
 ## 4. Roof
 
@@ -102,9 +106,9 @@ By day and in rain: west sun catches the pale roof edges while the dark roofs ke
 
 ## 8. Detail level and budget
 
-L3. Round 2 measures 6,570 triangles for the four pavilions, up from 4,314 after
-the passage refit. The flat-ground budget is 6,898 triangles (measured plus 5%,
-rounded down). The shopfronts, signs, upper ribbon and roof share the building surface.
+L3. Round 3 measures 7,256 of 7,500 budgeted triangles for the four pavilions,
+including panes and mullions fitted into the upper ribbon. Round 2 measured 6,570.
+The shopfronts, signs, ribbon and roof share the existing building surface.
 
 ## 9. Parts table
 

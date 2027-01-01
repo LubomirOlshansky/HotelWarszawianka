@@ -1,5 +1,7 @@
 - Lit shop windows line Marszałkowska, and Pasaż Wiecha has ivy-covered stairs, café awnings and clearer shop signs.
 - A coffee shop wraps the Widok 26 brick corner, and the planted boxes stay solid as the car passes.
+- Dressed figures and lit sale banners fill the upper windows on Marszałkowska. A blue river picture wraps Wars's LED wall.
+- Pasaż Wiecha gains fuller ivy, lit corner signs and two KADR displays at Scena Relax.
 
 ## Roadmap
 
@@ -22,5 +24,11 @@ clinker courses at Widok 26. A flat mesh dump identified the affected layers.
 The offsets and shelf spacing were corrected without adding mesh parts.
 The chain check caught lowercase OBUWIE on Junior's banner. A static pass over
 the final data checked 69 sign lines against the font, catalogue and denylist.
-The corrected build still needs the mesh and chain checks and day and night
-Behind views after the city bake.
+
+Round 3 replaces the blank upper panels, fits the pavilion ribbon flush and
+lights HOP DO MISKI and the window strip below. The glass, signs and ivy
+use the existing surfaces, and the LED wall keeps its existing draw.
+The site and chain checks passed. The final mesh checks passed at 25,922 of
+27,500 triangles for DTC and 7,256 of 7,500 for Wiecha after separating two
+adjacent banners and overlapping ivy. Day and night Behind views are pending
+the city bake.

@@ -5253,6 +5253,7 @@ func _build_dtc(_site: Dictionary) -> void:
 			_dtc_crown(top, g + DTC_BODY)
 		_dtc_roof(outline, top, g + DTC_BODY, str(d["osm"]))
 		var store: Dictionary = shops.get(str(d["osm"]), {})
+		_dtc_upper_displays(outline, g, store.get("west_displays", []))
 		_dtc_banners(outline, top, g, store.get("banners", []))
 		_dtc_fronts(outline, shop, g, store.get("fronts", []), str(d["osm"]))
 		_dtc_rear(outline, shop, g, store, d["osm"] == "Wars")
@@ -5333,6 +5334,8 @@ func _dtc_link(north: PackedVector2Array, north_g: float, south: PackedVector2Ar
 			var path := PackedVector2Array([_w(span.x, 0.0)])
 			_dtc_shop_piece(span.x, span.y, (span.x + span.y) * 0.5, true, g, east_shop, path, false)
 			_collide(path, false)
+			_centre_front_word(ChainCatalogue.sign(str(east_shop["chain"])), span,
+					Vector2(g + 6.55, g + 8.05), 0.08, Color("#efe2cc"), 1.05)
 
 
 ## F 2026-12-01, the aerial of Domy Towarowe Centrum: the raised crown occurs only on Junior's
@@ -5701,10 +5704,110 @@ func _dtc_banners(outline: PackedVector2Array, top: PackedVector2Array, g: float
 		var p0 := m - dir * w * 0.5
 		var p1 := m + dir * w * 0.5
 		var col := Color(str(spec.get("bg", "#c8322e")))
-		_mode = M_STONE
+		_mode = M_MEMBRANE + 0.5
 		_quad(Vector3(q0.x, y0, q0.y), Vector3(q1.x, y0, q1.y), Vector3(q1.x, y1, q1.y), Vector3(q0.x, y1, q0.y), Vector3(o.x, 0, o.y), col)
+		_mode = M_STONE
 		_quad(Vector3(q0.x, y1, q0.y), Vector3(q1.x, y1, q1.y), Vector3(p1.x, y1, p1.y), Vector3(p0.x, y1, p0.y), Vector3.UP, col.darkened(0.2))
-		_dtc_words(spec.get("lines", []), m + o * 0.25, o, y0, y1, w, 2.4, Color(str(spec.get("ink", "#ffffff"))))
+		var lines: Array = spec.get("lines", [])
+		var ink := Color(str(spec.get("ink", "#ffffff")))
+		var emblem := str(spec.get("emblem", ""))
+		if not emblem.is_empty():
+			kit_front_out(p0, p1, o)
+			_dtc_banner_emblem(emblem, w, y0, y1)
+			y1 = lerpf(y0, y1, 0.34)
+		if bool(spec.get("thin", false)):
+			kit_front_out(p0, p1, o)
+			_centre_front_word(str(lines[0]), Vector2(0.0, w), Vector2(y0, y1),
+					0.26, ink, 1.32, M_MEMBRANE + 0.5)
+		else:
+			_dtc_words(lines, m + o * 0.25, o, y0, y1, w, 3.1, ink)
+
+
+## Original marks above the lettering, on the same surface as the printed banners.
+func _dtc_banner_emblem(emblem: String, w: float, y0: float, y1: float) -> void:
+	_mode = M_MEMBRANE + 0.5
+	if emblem == "pierogi":
+		for i in 3:
+			var centre := Vector2(w * (0.25 + i * 0.25), lerpf(y0, y1, 0.50 + i * 0.12))
+			var ring := PackedVector2Array()
+			for point: Vector2 in WIECHA_EMBLEMS["pierogi"]:
+				ring.append(centre + point * Vector2(w * 0.124, 1.0))
+			_dtc_rear_fan(ring, centre, 0.26, 0.0, Color("#fff7e9"))
+	elif emblem == "aperture":
+		var centre := Vector2(w * 0.5, lerpf(y0, y1, 0.64))
+		var radius := minf(w * 0.30, (y1 - y0) * 0.25)
+		var ring := PackedVector2Array()
+		for i in 16:
+			ring.append(centre + Vector2.from_angle(i * TAU / 16.0) * radius)
+		_dtc_rear_fan(ring, centre, 0.26, 0.0, Color("#4f9ce8"))
+		for i in 6:
+			var angle := i * TAU / 6.0
+			var outer := centre + Vector2.from_angle(angle) * radius * 0.77
+			var inner := centre + Vector2.from_angle(angle + 0.55) * radius * 0.27
+			var tip := centre + Vector2.from_angle(angle + 1.05) * radius * 0.69
+			_dtc_rear_fan(PackedVector2Array([outer, inner, tip]), (outer + inner + tip) / 3.0,
+					0.30, 0.0, Color("#122b54"))
+	_mode = M_STONE
+
+
+## Each store's display run is measured from the north end of its west slab. Clip at
+## mapped corners, then fit two rows of coloured shop windows below 12 m.
+func _dtc_upper_displays(outline: PackedVector2Array, g: float, run: Array) -> void:
+	if run.is_empty():
+		return
+	var start := INF
+	for point: Vector2 in outline:
+		start = minf(start, point.dot(DTC_SOUTH))
+	var light := M_MEMBRANE + 0.5
+	var backs := [Color("#bf8265"), Color("#789884"), Color("#9685aa"), Color("#60899f")]
+	var clothes: Array[Color] = [Color("#b94c58"), Color("#223e4a"), Color("#deb474"), Color("#f3dbb3")]
+	for i in outline.size():
+		var a := outline[i]
+		var b := outline[(i + 1) % outline.size()]
+		var out := _out(outline, a, b)
+		if out.dot(-DTC_EAST) < 0.95:
+			continue
+		var width := kit_front_out(a, b, out)
+		var offset := _o.dot(DTC_SOUTH) - start
+		var scale := _a.dot(DTC_SOUTH)
+		var lo := maxf(0.04, (float(run[0]) - offset) / scale)
+		var hi := minf(width - 0.04, (float(run[1]) - offset) / scale)
+		if hi - lo < 1.2:
+			continue
+		var columns := maxi(1, roundi((hi - lo) / 3.4))
+		_kquad(lo, hi, g + 6.53, g + 11.94, 0.14, DTC_JOINERY)
+		for row in 2:
+			var y := g + 6.62 + 2.65 * row
+			for column in columns:
+				var left := lerpf(lo, hi, float(column) / columns) + 0.04
+				var right := lerpf(lo, hi, float(column + 1) / columns) - 0.04
+				var index := column + row * 3 + roundi(offset)
+				var back: Color = backs[(column / 2 + row + roundi(offset)) % backs.size()]
+				var u := lerpf(left, right, 0.5 + 0.12 * sin(index * 1.9))
+				_kquad(left, right, y, y + 2.50, 0.19, back, light)
+				_kquad(left, right, y + 2.40, y + 2.50, 0.23, back.lightened(0.42), light)
+				_dtc_upper_figure(u, y + 0.23, index, clothes)
+
+
+## Two trousers or a skirt under a broad jacket, drawn on the lit backing like a shop mannequin.
+func _dtc_upper_figure(u: float, y: float, index: int, clothes: Array[Color]) -> void:
+	var light := M_MEMBRANE
+	var cloth := clothes[index % 3]
+	var dark := clothes[1]
+	var leg := 0.72 + 0.08 * (index % 3)
+	_kquad(u - 0.19, u - 0.028, y, y + leg, 0.25, dark, light)
+	_kquad(u + 0.028, u + 0.19, y, y + leg, 0.25, dark, light)
+	var centre := Vector2(u, y + leg)
+	var hem := 0.34 if index % 3 == 2 else 0.23
+	var trail := 0.35 if index % 3 == 2 else 0.0
+	var ring := PackedVector2Array([
+		centre + Vector2(-hem, -trail), centre + Vector2(hem, -trail),
+		centre + Vector2(0.37, 0.65), centre + Vector2(0.16, 0.85),
+		centre + Vector2(-0.16, 0.85), centre + Vector2(-0.36, 0.63)])
+	_mode = light
+	_dtc_rear_fan(ring, centre + Vector2(0.0, 0.38), 0.29, 0.0, cloth)
+	_mode = M_STONE
+	_kquad(u - 0.12, u + 0.12, y + leg + 0.85, y + leg + 1.14, 0.29, clothes[3], light)
 
 
 ## Sample the pavement at the two ends of a part, half a metre out from its wall.
@@ -5910,7 +6013,7 @@ func _dtc_shop_piece(u0: float, u1: float, at: float, door: bool, g: float, spec
 		var width := span.y - span.x
 		var count := maxi(1, ceili(width / (3.25 if passage else 2.5)))
 		var opaque := finish in ["frost", "recess", "posters", "heart", "wave"]
-		var pattern := -1 if opaque else roundi(u0) + figure
+		var pattern := -1 if opaque and finish != "wave" else roundi(u0) + figure
 		var sill := _dtc_display(span.x, span.y, top, tint, count, pattern, lit_display or passage)
 		if passage:
 			_dtc_rear_glass(span, sill, top, count, finish, span.x > at)
@@ -5960,6 +6063,21 @@ func _dtc_shop_piece(u0: float, u1: float, at: float, door: bool, g: float, spec
 				var head := top - 0.02 if on_glass else sign_top
 				var depth := 0.10 if on_glass else 0.24
 				_centre_front_word(str(lines[0]), Vector2(u0, u1), Vector2(y, head), depth, ink, cap)
+			if spec.has("end_sign"):
+				var end := minf(9.6, (u1 - u0) * 0.34)
+				var board := Vector2(u1 - end - 0.5, u1 - 0.5) if spec["end_sign"] == "north" \
+						else Vector2(u0 + 0.5, u0 + end + 0.5)
+				if finish == "wave":
+					_centre_front_word(str(lines[0]), board, Vector2(top + 0.04, sign_top),
+							0.24, ink, 0.67)
+				else:
+					_centre_front_word(str(lines[0]), board, Vector2(top - 0.95, top - 0.12),
+							0.13, ink, 0.67)
+	elif str(spec.get("face")) == "south" and not lines.is_empty():
+		# The mapped jog can put the door on a different piece of the return.
+		var word := str(lines[0])
+		if u1 - u0 >= PixelFont.width(word) * 0.45 / 6.3:
+			_centre_front_word(word, Vector2(u0, u1), Vector2(top, sign_top), 0.24, ink, 0.62)
 	elif door and not lines.is_empty():
 		kit_face(0.20)
 		var line_h := minf(1.0 if warm else 0.72, (sign_top - top - 0.09) / lines.size())
@@ -6186,7 +6304,7 @@ func _dtc_rear_pane(u0: float, u1: float, y0: float, y1: float, depth: float, co
 ## The mesh covering the stair enclosure reads between the heavier floor rails.
 func _dtc_rear_tower(span: Vector2, lip: float, g: float, index: int, path: PackedVector2Array) -> void:
 	var steel := Color("#3a3e40")
-	var mesh := Color("#858d8d")
+	var mesh := Color("#505958")
 	var silver := Color("#c9cccb")
 	var mid := (span.x + span.y) * 0.5
 	var front := lip + 0.065
@@ -6198,13 +6316,13 @@ func _dtc_rear_tower(span: Vector2, lip: float, g: float, index: int, path: Pack
 	var columns := maxi(1, roundi((span.y - span.x) / 0.66))
 	for k in range(1, columns):
 		var u := lerpf(span.x, span.y, float(k) / columns)
-		_kquad(u - 0.017, u + 0.017, bottom, top, front + 0.03, mesh)
+		_kquad(u - 0.009, u + 0.009, bottom, top, front + 0.03, mesh)
 	for k in range(1, floori((top - g) / 0.70) + 1):
 		var y := g + 0.70 * k
 		var rail := k % 5 == 0
-		var half := 0.058 if rail else 0.018
+		var half := 0.033 if rail else 0.009
 		_kquad(span.x, span.y, y - half, y + half, front + 0.059,
-				mesh.lightened(0.29) if rail else mesh)
+				mesh.lightened(0.12) if rail else mesh)
 
 	var door_grade := _centre_grade(mid - 0.9, mid + 0.9, front)
 	var sill := maxf(door_grade.x, door_grade.y)
@@ -6223,7 +6341,7 @@ func _dtc_rear_tower(span: Vector2, lip: float, g: float, index: int, path: Pack
 		var y := g + 8.15 + k * 0.14
 		_kquad(mid + 2.76, mid + 3.57, y, y + 0.055, front + 0.289, mesh)
 
-	_dtc_tower_ivy(span, front, maxf(grade.x, grade.y), top, index)
+	_dtc_tower_ivy(span, front, maxf(grade.x, grade.y), g + 11.95, index)
 	for offset: float in [-3.05, -1.88, 1.88, 3.05]:
 		var at := _w(mid + offset, front + 0.62)
 		var y: float = map.terrain_height(at.x, at.y)
@@ -6232,44 +6350,73 @@ func _dtc_rear_tower(span: Vector2, lip: float, g: float, index: int, path: Pack
 	path.append_array(PackedVector2Array([_w(span.x, front), _w(span.y, front), _w(span.y, 0.0)]))
 
 
-## Two curtains grow from opposite edges of the enclosure. Each row has two overlapping
-## leaves with a raised spine, at most 32 rows per curtain and 256 triangles per tower.
+## Three curtains fill the street-level part of each mesh enclosure. A folded backing
+## packs the dense foliage, with overlapping leaves breaking the outline and the middle.
 func _dtc_tower_ivy(span: Vector2, front: float, ground: float, top: float, index: int) -> void:
-	var palette := [Color("#3d663b"), Color("#497644"), Color("#56804a"), Color("#8a4d3a")]
+	var palette: Array[Color] = [Color("#3d663b"), Color("#497644"), Color("#56804a"), Color("#8a4d3a")]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 683 + index
-	var mid := (span.x + span.y) * 0.5
 	var width := span.y - span.x
 	var normal := Vector3(_b.x, 0.0, _b.y)
 	_mode = M_STONE
-	for side: float in [-1.0, 1.0]:
-		var hanging := side == (1.0 if index % 2 == 0 else -1.0)
-		var height := minf(top - ground - 0.45, 13.1 + rng.randf() * 2.4)
-		var rows := mini(32, ceili(height / 0.46))
-		for row in rows:
-			var fraction := float(row) / (rows - 1)
-			var y := top - 0.24 - fraction * height if hanging else ground + 0.17 + fraction * height
-			var centre := mid + side * (width * 0.32 + 0.50 * sin(fraction * 8.0 + index) - 1.15 * fraction)
-			var spread := 0.39 + 0.16 * sin(fraction * 9.0 + index) - 0.14 * fraction
-			for leaf: float in [-1.0, 1.0]:
-				var u := centre + leaf * spread * 0.5 + rng.randf_range(-0.17, 0.17)
-				var cy := clampf(y + rng.randf_range(-0.17, 0.17), ground + 0.15, top - 0.18)
-				var rx := rng.randf_range(0.18, 0.34)
-				var ry := rng.randf_range(0.22, 0.35)
-				var depth := front + 0.095 + 0.085 * (row % 3) + (0.048 if leaf > 0.0 else 0.0)
-				depth += rng.randf_range(0.0, 0.015)
-				var lean := rng.randf_range(-0.17, 0.17)
-				var p := _w(u - lean, depth)
-				var q := _w(u + lean, depth + rng.randf_range(0.04, 0.09))
-				var left := _w(u - rx, depth)
-				var right := _w(u + rx, depth)
-				var a := Vector3(p.x, maxf(ground - 0.04, cy - ry), p.y)
-				var b := Vector3(q.x, minf(top, cy + ry), q.y)
-				var col: Color = palette[3 if rng.randf() < 0.065 else rng.randi_range(0, 2)]
-				_tri(a, b, Vector3(left.x, cy - 0.04, left.y), normal, col,
-						Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
-				_tri(b, a, Vector3(right.x, cy + 0.04, right.y), normal, col.darkened(0.09),
-						Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
+	for curtain in 3:
+		var hanging := curtain == 1
+		var low := ground + (3.25 if hanging else 0.04)
+		var high := top - (0.0 if hanging else rng.randf_range(0.55, 1.65))
+		var centre := span.x + width * (0.18 + curtain * 0.32)
+		var edge_left := centre - width * 0.16 + 0.025
+		var edge_right := centre + width * 0.16 - 0.025
+		var backing := front + 0.13 + curtain * 0.05
+		var rows := maxi(2, ceili((high - low) / 0.76))
+		var last := PackedVector3Array()
+		var last_y := low
+		for row in rows + 1:
+			var f := float(row) / rows
+			var y := lerpf(low, high, f)
+			var mid := centre + 0.32 * sin(f * 8.0 + index + curtain)
+			# The tips thin at the open end, leaving the stair door clear.
+			var taper := smoothstep(0.70, 1.0, 1.0 - f if hanging else f)
+			var half := lerpf(1.72, 0.61, taper)
+			var left := maxf(edge_left + 0.18, mid - half + rng.randf_range(-0.20, 0.20))
+			var right := minf(edge_right - 0.18, mid + half + rng.randf_range(-0.20, 0.20))
+			var points := PackedVector3Array()
+			for u: float in [left, mid, right]:
+				var p := _w(u, backing + (0.055 if u == mid else 0.0))
+				points.append(Vector3(p.x, y, p.y))
+			if row > 0:
+				_quad(last[0], last[1], points[1], points[0], normal, palette[(row + curtain) % 2])
+				_quad(last[1], last[2], points[2], points[1], normal, palette[(row + curtain + 1) % 2])
+				var columns := clampi(floori((right - left) / 0.62) + 1, 2, 5)
+				for column in columns:
+					var u := lerpf(left, right, float(column) / (columns - 1)) + rng.randf_range(-0.12, 0.12)
+					u = clampf(u, edge_left + 0.18, edge_right - 0.18)
+					var cy := (last_y + y) * 0.5 + rng.randf_range(-0.16, 0.16)
+					# Adjacent leaves may overlap in elevation. Separate their folded planes.
+					var leaf_depth := front + 0.34 + (row % 2) * 0.17 + (column % 2) * 0.085
+					leaf_depth += curtain * 0.025
+					var rx := rng.randf_range(0.22, 0.39)
+					var ry := rng.randf_range(0.24, 0.40)
+					var lean := rng.randf_range(-0.16, 0.16)
+					var ring := PackedVector2Array([Vector2(u - lean, maxf(ground, cy - ry)),
+						Vector2(minf(u + rx, edge_right), cy + 0.02),
+						Vector2(u + lean, minf(top, cy + ry)),
+						Vector2(maxf(u - rx, edge_left), cy - 0.03)])
+					var colour := palette[3 if rng.randf() < 0.07 else rng.randi_range(0, 2)]
+					_dtc_rear_leaf(ring, leaf_depth, normal, colour)
+			last = points
+			last_y = y
+
+
+## One leaf with two facets along a lifted spine.
+func _dtc_rear_leaf(ring: PackedVector2Array, depth: float, normal: Vector3, colour: Color) -> void:
+	var points := PackedVector3Array()
+	for i in ring.size():
+		var point := ring[i]
+		var p := _w(point.x, depth + (0.05 if i % 2 == 0 else 0.0))
+		points.append(Vector3(p.x, point.y, p.y))
+	_tri(points[0], points[1], points[2], normal, colour, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
+	_tri(points[0], points[2], points[3], normal, colour.darkened(0.12),
+			Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
 
 
 ## A flat or folded painted shape in the shared landmark mesh.
@@ -6316,6 +6463,8 @@ func _dtc_rear_glass(span: Vector2, sill: float, top: float, bays: int, finish: 
 		_centre_front_word("WARSZAWO!", words, Vector2(y - 0.92, y), 0.088, Color("#a82b38"), 0.60, M_STONE)
 	elif finish == "posters" and width > 3.8:
 		var inks := [Color("#f0c94f"), Color("#bd493f"), Color("#f0ead5")]
+		_kquad(span.x + 0.18, span.y - 0.18, top - 0.29, top - 0.14, 0.12,
+				Color("#e8bd83"), M_MEMBRANE + 0.5)
 		# One poster on the south side of the entrance and two north of it.
 		var count := 2 if north_of_door else 1
 		for j in count:
@@ -6346,7 +6495,8 @@ func _dtc_rear_banner(span: Vector2, heights: Array, depth: float, g: float) -> 
 	var oat := Color("#f3d99f")
 	var red := Color("#792e33")
 	_kquad(span.x, span.y, low, high, depth, Color("#363438"))
-	_kquad(span.x + 0.15, span.y - 0.15, low + 0.15, high - 0.15, depth + 0.03, oat)
+	var lit := M_MEMBRANE + 0.5
+	_kquad(span.x + 0.15, span.y - 0.15, low + 0.15, high - 0.15, depth + 0.03, oat, lit)
 	var shapes := [
 		[Vector2(-2.85, 3.62), Vector2(-0.83, 4.79), Vector2(0.30, 4.76), Vector2(0.60, 4.02), Vector2(-1.34, 3.32)],
 		[Vector2(0.07, 4.08), Vector2(0.72, 5.46), Vector2(1.10, 5.13), Vector2(1.83, 4.79), Vector2(1.64, 4.45), Vector2(0.77, 4.44)],
@@ -6355,6 +6505,7 @@ func _dtc_rear_banner(span: Vector2, heights: Array, depth: float, g: float) -> 
 		[Vector2(0.00, 4.38), Vector2(0.51, 4.15), Vector2(1.34, 3.38), Vector2(2.45, 3.53), Vector2(2.56, 3.19), Vector2(1.12, 2.99), Vector2(0.33, 3.54)],
 		[Vector2(0.21, 2.40), Vector2(2.57, 2.40), Vector2(2.82, 1.56), Vector2(-0.08, 1.56)],
 	]
+	_mode = lit
 	for j in shapes.size():
 		var polygon := PackedVector2Array(shapes[j])
 		var triangles := Geometry2D.triangulate_polygon(polygon)
@@ -6367,8 +6518,9 @@ func _dtc_rear_banner(span: Vector2, heights: Array, depth: float, g: float) -> 
 				points.append(Vector3(p.x, low + point.y, p.y))
 			_tri(points[0], points[1], points[2], Vector3(_b.x, 0.0, _b.y), red,
 					Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
-	_kquad(mid + 0.08, mid + 2.65, low + 2.32, low + 2.49, depth + 0.212, Color("#c77541"))
-	_centre_front_word("HOP DO MISKI!", span, Vector2(low + 0.34, low + 1.34), depth + 0.06, red, 0.72, M_STONE)
+	_mode = M_STONE
+	_kquad(mid + 0.08, mid + 2.65, low + 2.32, low + 2.49, depth + 0.212, Color("#c77541"), lit)
+	_centre_front_word("HOP DO MISKI!", span, Vector2(low + 0.34, low + 1.34), depth + 0.07, red, 0.72, lit)
 
 
 ## Pale stones at the side of the lane, clear of the stair doors and the driving line.
@@ -8375,16 +8527,33 @@ func _build_wiecha(site: Dictionary) -> void:
 		# Złota 11 and Widok 26 have raw grey stone and concrete bands.
 		var roof_y := g + WIECHA_TOP
 		var cap := WIECHA_STONE if idx in [WIECHA_KEBAB_AT, WIECHA_WIDOK] else WIECHA_WHITE
-		_prism(outline, g + WIECHA_LOW + WIECHA_FASCIA, roof_y, cap, WIECHA_ROOFS[idx], M_STONE, M_STONE)
-		var strip := _largest(Geometry2D.offset_polygon(outline, 0.06, Geometry2D.JOIN_MITER))
-		if strip.size() >= 3:
-			_prism(strip, g + WIECHA_STRIP.x, g + WIECHA_STRIP.y, WIECHA_GLASS, none, M_PAVILION + 0.5)
-			_mullions(strip, g + WIECHA_STRIP.x, g + WIECHA_STRIP.y, 1.5, 0.03, WIECHA_FRAME)
+		_prism(outline, g + WIECHA_LOW + WIECHA_FASCIA, g + WIECHA_STRIP.x, cap, none, M_STONE)
+		_wiecha_gallery(outline, g)
+		_prism(outline, g + WIECHA_STRIP.y, roof_y, cap, WIECHA_ROOFS[idx], M_STONE, M_STONE)
 		kit_shaded_parapet_ring(outline, roof_y, 0.35, 0.28, cap.darkened(0.12))
 		_wiecha_roof(idx, roof_y)
 		_wiecha_life(outline, idx, g)
 		_collide(outline)
 	_mode = M_STONE
+
+
+## Put glass and mullions in the wall opening. The old 6 cm skin and its 3 cm
+## proud mullions cast fine shadows across the concrete directly below the ribbon.
+func _wiecha_gallery(outline: PackedVector2Array, g: float) -> void:
+	var low := g + WIECHA_STRIP.x
+	var high := g + WIECHA_STRIP.y
+	for i in outline.size():
+		var a := outline[i]
+		var b := outline[(i + 1) % outline.size()]
+		var width := kit_front_out(a, b, _out(outline, a, b))
+		var count := maxi(1, roundi(width / 1.5))
+		var left := 0.0
+		for k in range(1, count):
+			var mid := width * k / count
+			_kquad(left, mid - 0.055, low, high, 0.0, WIECHA_GLASS, M_PAVILION + 0.5)
+			_kquad(mid - 0.055, mid + 0.055, low, high, 0.0, WIECHA_FRAME)
+			left = mid + 0.055
+		_kquad(left, width, low, high, 0.0, WIECHA_GLASS, M_PAVILION + 0.5)
 
 
 ## Each roof has its own service layout. U runs along the marked edge of the roof in the

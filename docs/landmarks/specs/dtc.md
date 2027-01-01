@@ -119,10 +119,14 @@ follows the street side. The 2026-11-01 table above is the first model; this tab
   supplies the names and colours of HEJ BEJBE, SZAFISKO and ROSOMAK.
 - **Fascia (5.5-6.3 m)**: a plain light aluminium band all round (#c9cdcf), the slab's edge; the
   soffit under the cantilever the same aluminium.
-- **Middle (6.3-17 m)**: the curtain wall in dark blue-grey glass, M_SKIN S_EASTWALL (dark grey
-  mullions every 1.5 m, a thin spandrel line every 3.8 m, no silver bands), lit windows at night.
-- **Banners**: printed ads on the curtain wall, with a framed dog-and-bowl advert above
-  PÓŁ CENY on the passage face.
+- **Middle (6.3-16.6 m)**: pale green-grey glass between the two display rows and the banners.
+  Round 3 gives each west front a run of dressed figures, coloured backs and thin posts
+  from 6.5 to 11.9 m. The west ground-floor leases keep their existing layout.
+- **Banners**: from north to south, Junior's black shoe stack and pale green UNIKAT,
+  Sawa's three red PÓŁ CENY panels and two DRUGIE PÓŁ TEŻ strips, then Wars's
+  PIERÓG SPORT, blue PSTRYK emblem and the existing corner LED wall with a blue
+  Vistula scene. Pstryk also names a street-level tenant in Wars. HOP DO MISKI and the window strip
+  beneath it glow on the passage face.
 - **Shops and ads**: `game/data/eastern_wall_shops.json` places the banners, shops and furniture.
   The `interior` swatch sets the daylight display colour and `goods` selects shelves for small shops.
   The recessed fronts follow the mapped shop wall. The fascia stands 0.20 m proud of the glazing
@@ -142,7 +146,7 @@ follows the street side. The 2026-11-01 table above is the first model; this tab
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| west | Marszałkowska | 270 | refs/s1_dtcn/street/map_1069142070384686.jpg, refs/s1_dtcn/street/map_1547114349346042.jpg, refs/s1_dtcn/street/map_1889845351502999.jpg, refs/s1_pkos/street/map_398608398935953.jpg, refs/s1_pkos/street/map_1182216236373221.jpg | yes | Frosted glass box over the shaded arcade. Contiguous runs of fitted shops, slim mullions and displays under the white slab. |
+| west | Marszałkowska | 270 | refs/s1_dtcn/street/map_1069142070384686.jpg, refs/s1_dtcn/street/map_1547114349346042.jpg, refs/s1_dtcn/street/map_1889845351502999.jpg, refs/s1_pkos/street/map_398608398935953.jpg, refs/s1_pkos/street/map_1182216236373221.jpg | yes | Two display rows, banners and corner LED over the shaded arcade and street shops. |
 | south | Chmielna and Złota | 0 | refs/first_route/day/000.jpg, refs/first_route/day/005.jpg | yes | The curtain wall's end, banners and the shops wrapping the Widok corner |
 | north | Sienkiewicza | 180 | refs/s1_pkos/street/map_392727975492100.jpg | yes | The recessed shopfront returns around the corner. Slim dark frames divide full-height glazing. |
 | east | Pasaż Wiecha | 90 | none (F's written ground-floor survey, 2027-01-01) | no | Ivy stair towers, a shallow arcade, tenant glazing and four-row blocks of colour |
@@ -151,11 +155,12 @@ follows the street side. The 2026-11-01 table above is the first model; this tab
 
 The fronts use the surveyed `s` in `eastern_wall_shops.json`, measured north from
 `FirstScene.FRAME_O`. The glazing line is t 60.1. The #3a3e40 steel towers run from
-local grade to the parapet with a light grey grid about 0.7 m across and heavier
-horizontal floor rails. Four concrete tubs flank each pale double door. Two dense
-ivy curtains grow from the ground and hang from the top on each tower. Staggered,
-overlapping 0.3–0.7 m facets use three greens and scattered autumn red, with at
-most 256 ivy triangles on a tower. Wars's east front begins 0.6 m inside the
+local grade to the parapet with a dark, fine mesh about 0.7 m across. Four
+concrete tubs flank each pale double door. Three irregular curtains, roughly
+2–4 m wide with tapered tips, fill about half the face by area. The outer
+curtains grow from the ground and the centre descends from the top of the
+12 m treated zone above the door. Overlapping 0.4–0.8 m leaves use three greens
+and scattered autumn red. Wars's east front begins 0.6 m inside the
 south end of the recessed slab, where its return meets the backing squarely.
 
 | Store face | Stair tower s range (m) | Width (m) |
@@ -169,7 +174,8 @@ south end of the recessed slab, where its return meets the backing squarely.
 The west-to-east crossing between Sawa and Junior uses the mapped break around
 s 42–68. The toy and gift front at s 26–40 sits on Sawa's mapped slab. The shoe and
 clothes run crosses from the north end of Wars to the existing recessed Wars–Sawa
-link. The windows and entrances stay on their respective polygons.
+link. The link carries SZAFISKO on its glass and the north-mouth glazing carries
+MANGUSTA. Signs on the south returns identify the shop even across a mapped jog.
 
 | s (m) | Ground floor | Upper detail |
 | --- | --- | --- |
@@ -243,6 +249,8 @@ Profile: retail_podium for the site, retail for the recessed named shops.
 | --- | --- | --- | --- | --- |
 | lobby | four-row blocks above the passage shops | Own colour, softly lit | Dusk through dawn | Existing pavilion glass and diffuse glow modes |
 | lobby | the lower panes under the cantilever and their slatted ceiling | Warm glass behind fixed groups of panes | Dusk through dawn | `kit_curtain_grid`, `_dtc_ceiling` |
+| displays and boards | the two west rows, west banners and PÓŁ CENY's passage windows and dog board | Colour retained in backings, figures and prints | Dusk through dawn | M_MEMBRANE and neon atlas |
+| LED wall | Wars's corner facing Marszałkowska and Widok | Blue river, moon and bridge | Day and night | Existing `dtc_screen` |
 | letters | shop names and the hanging cube under the cantilever | Bright tenant lettering | Dusk through dawn | `kit_letters`, M_LAMP |
 | letters | JUNIOREK, SAWKA, WARSIK over each south end | Warm white | All night | Neon atlas (`_dtc_sign`) |
 
@@ -251,10 +259,11 @@ white arcade ceiling and the wet pavement under the cantilever carry the shops' 
 
 ## 7. Detail level and budget
 
-L2. Round 2 measures 22,842 triangles for three stores in one site, up from
-20,776 after the passage refit. The flat-ground budget is 23,984 triangles
-(measured plus 5%, rounded down). The same building surface carries the shopfronts,
-stair mesh and ivy.
+L2. Round 3 raises the flat-ground budget from 23,984 to 27,500 triangles
+for the two rows of figures and display backs on each store, the banner
+emblems and denser stair ivy. The mesh check measures 25,922 triangles.
+They share the existing building surface.
+The existing LED wall uses its one draw across both faces of the corner.
 
 ## 8. Parts table
 

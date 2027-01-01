@@ -62,6 +62,9 @@ func _check_eastern_shops(deny: Array[String]) -> void:
 	for store: String in data["stores"]:
 		var row: Dictionary = data["stores"][store]
 		var run_ends := {}
+		for banner: Dictionary in row.get("banners", []):
+			if banner.get("lines", []).is_empty() and banner.get("emblem", "") not in ["pierogi", "aperture"]:
+				problems.append("%s has a blank banner on its %s face" % [store, banner["face"]])
 		for front: Dictionary in row.get("fronts", []) + row.get("banners", []):
 			var lines: Array = front.get("lines", [])
 			if front.has("chain"):
@@ -71,7 +74,8 @@ func _check_eastern_shops(deny: Array[String]) -> void:
 				lines = [ChainCatalogue.sign(chain)]
 			for word: String in lines:
 				var neon_font := front.has("bg") and Storefronts.Neon.own_font(word)
-				if CheckPlaces._deny_hit(word, deny) != "" or (not neon_font and not PixelFont.missing(word).is_empty()):
+				if word.is_empty() or word != word.to_upper() or CheckPlaces._deny_hit(word, deny) != "" \
+						or (not neon_font and not PixelFont.missing(word).is_empty()):
 					problems.append("%s has an invalid sign %s" % [store, word])
 				if front.has("run") and word.length() > 12:
 					problems.append("%s has a shop sign longer than 12 characters: %s" % [store, word])

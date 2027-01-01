@@ -156,3 +156,18 @@ coffee windows read on the corner and the planters stay opaque as the car
 passes. On Marszałkowska, check the west run in both directions and the shop
 ends at the crossings. Repeat the views with the prebuilt sectors after the
 city bake.
+
+### Pasaż Wiecha and Marszałkowska, Round 3
+
+The 16 Behind views in `refs/round3/` show flat upper glazing and blank posters
+from Marszałkowska. Two rows of lit figures, the shoe stack, pale green UNIKAT,
+red sale run, two emblems and the blue picture on Wars's existing LED wall
+give the three stores distinct upper fronts.
+
+The passage views show unsigned corner fascias and link glass, sparse ivy
+against bright mesh, teeth below the pavilion ribbon, the blank Scena Relax
+foyer facing Junior's blue glass and an unlit dog board. The refit fills those
+fascias and the link, thickens the vine curtains, fits the gallery glazing
+flush, gives KADR two windows facing lit MANGUSTA glazing and lights HOP DO
+MISKI and the glass beneath. Repeat the views on both city paths by day and
+night after the city bake, checking the soffit edge and corner lettering.

@@ -2348,6 +2348,7 @@ func _build_scena_relax(site: Dictionary) -> void:
 	var g := _g
 	var concrete := Color("#b9b6ad")
 	_prism(ring, g - 0.3, g + 4.0, Color("#2e3c44"), concrete, M_STONE, M_STONE)
+	_relax_passage_windows(ring, g)
 	_prism(ring, g + 4.0, g + 5.2, concrete, concrete, M_STONE, M_STONE)
 	_prism(ring, g + 5.2, g + 14.0, Color("#918e87"), Color("#77756f"), M_STONE, M_STONE)
 	_o = Vector2(-889.4, 117.9)
@@ -2365,6 +2366,34 @@ func _build_scena_relax(site: Dictionary) -> void:
 	for k in 7:
 		_lbox(1.2 + k * (width - 2.4) / 6.0, 0.15, 0.12, 0.12, g, g + 3.9, concrete.darkened(0.2))
 	_collide_raw(site)
+
+
+## The dark west foyer wall at the north mouth of Pasaż Wiecha gets two lit displays.
+func _relax_passage_windows(ring: PackedVector2Array, g: float) -> void:
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		if out.dot(Vector2(-0.937, 0.349)) < 0.9 or a.distance_to(b) < 20.0:
+			continue
+		var end := kit_front_out(a, b, out) - 0.45
+		var start := end - 7.1
+		var sill := maxf(_street_pavement(start), _street_pavement(end)) + 0.48
+		var head := g + 2.92
+		_kquad(start, end, sill - 0.10, g + 3.83, 0.075, Color("#222830"))
+		for pane in 2:
+			var u := start + 0.18 + pane * 3.46
+			var tint := Color("#b8adb0") if pane == 0 else Color("#b68a68")
+			_kquad(u, u + 3.28, sill, head, 0.125, tint, M_MEMBRANE + 0.5)
+			_kquad(u + 0.12, u + 3.16, sill + 0.18, sill + 0.29, 0.18, Color("#393538"))
+			for card in 3:
+				var x := u + 0.40 + 0.94 * card
+				_kquad(x, x + 0.62, sill + 0.29, sill + 1.25 + 0.18 * (card % 2), 0.18,
+						tint.darkened(0.23 + 0.11 * card), M_MEMBRANE)
+			_kquad(u + 0.05, u + 3.23, head - 0.16, head - 0.07, 0.18, Color("#ecd2a4"), M_MEMBRANE + 0.5)
+		_kquad(start + 0.05, end - 0.05, g + 3.01, g + 3.83, 0.125, Color("#384a59"))
+		kit_face(0.18)
+		kit_letters("KADR", (start + end) * 0.5, g + 3.02, 0.55, Color("#f5e9d2"), M_LAMP)
 
 
 ## F's ask (2026-11-07, eleven photos: three drone views and a courtyard of the estate, five of the
