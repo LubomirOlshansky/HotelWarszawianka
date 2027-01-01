@@ -237,3 +237,18 @@ case. The second gains a warm display. Check both from Behind with the lit
 Widok and Chmielna fascia words, HOP DO MISKI and the windows below it.
 Flat-ground counts are 24,738 of 27,500 triangles for DTC and 7,161 of
 7,500 for Wiecha. Scena Relax uses 364 of 600.
+
+### Marszałkowska and Pasaż Wiecha, Round 5
+
+The Behind views in `refs/round5/` get solid lettering on the low west banners,
+three different Sawa sale panels, a signed shopfront on the Wars–Sawa link and
+DOKŁADKA beside POPIEL. MANGUSTA's end bays and two TAK MAKS bays glow at night.
+Widok 26 has two café windows and a door. No. 140's three cloth awnings clear the fascia boards.
+
+At r345 the tiled block at (−1072.5, −103.8) is the taller Świętokrzyska M2 air
+intake and exhaust shaft. Its street-facing louvres fit under the existing cap.
+The 6 m radius around the kebab pitch (−1124.5, −272) excludes trees, benches,
+parked cars, bollards and pedestrians.
+
+Flat-ground counts are 25,782 of 27,500 triangles for DTC, 6,685 of 7,500 for
+Wiecha and 10,857 of 11,399 for Marszałkowska 140.
