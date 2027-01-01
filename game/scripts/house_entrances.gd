@@ -48,7 +48,8 @@ static func is_door(bay: float, seed: float, row: Array) -> bool:
 ## `ground` is a Callable (x, z) -> height. {pos, nrm, col} as Arrays.
 static func wall(a: Vector2, dir: Vector2, length: float, n: Vector2, level: float, fit: Vector2, style: float, top: float,
 		ground: Callable) -> Dictionary:
-	var out := {"pos": [], "nrm": [], "col": []}
+	var awning_spans: Array[Vector2] = []
+	var out := {"pos": [], "nrm": [], "col": [], "awning_spans": awning_spans}
 	style = HouseTypes.typed_style(style)
 	var row: Array = HouseTypes.facade_row(style)
 	if row.size() < 19 or fit.y <= 0.0 or top - level < 5.0:
@@ -87,6 +88,8 @@ static func wall(a: Vector2, dir: Vector2, length: float, n: Vector2, level: flo
 				clear = minf(clear, hem_at - float(ground.call(under.x, under.y)))
 			if clear < AWNING_CLEAR:
 				continue  # a low ground floor (the panel blocks): the cloth would hang at a walker's chest
+			var along := (mid - a).dot(dir)
+			awning_spans.append(Vector2(along - half - 0.15, along + half + 0.15))
 			_awning(out, mid, dir, n, half, hem_at + AWNING_DROP, CLOTHS[int(_axis_pick(pair + 5.3, seed * 77.0) * 4.999)])
 	return out
 

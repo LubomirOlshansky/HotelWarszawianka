@@ -32,6 +32,7 @@ barrierrules         quick
 barriertiers         smoke
 beach                local     slow
 bikeriders           quick
+blankwalls           smoke
 blockeaves           quick
 boarrush quick
 boatrace             quick

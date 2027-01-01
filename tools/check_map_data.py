@@ -296,7 +296,7 @@ CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bi
                "scripts/pixel_font.gd", "scripts/fine_parts.gd", "scripts/index_pack.gd", "scripts/city_maps.gd",
                "tools/bake_city.gd", "tools/city_pack.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
                "scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/mlotek_lights.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd",
-               "scripts/house_types.gd", "scripts/house_entrances.gd", "scripts/block_fit.gd", "scripts/block_city.gd", "scripts/tiers.gd",
+               "scripts/house_types.gd", "scripts/house_entrances.gd", "scripts/blank_walls.gd", "scripts/blank_wall_murals.gd", "data/blank_walls.json", "data/venue_signs.json", "scripts/house_relief.gd", "scripts/facade_sections.gd", "scripts/block_fit.gd", "scripts/block_city.gd", "scripts/tiers.gd",
                "scripts/fence_answers.gd", "data/fence_answers.json", "data/house_types.json", "scripts/glass_profiles.gd", "data/glass_profiles.json",
                # 2026-12-01 (thread "Speed up CI"): the scripts the bake reaches that the list missed,
                # and the data files they read; --inputs fails when another one is missing.
