@@ -5,4 +5,3 @@
 - fixed: 55 poles and wires over the tram tracks that the laser scan took for trees
 - found: the old drawing of this stretch (`--tram-look=old`) is there for the phone measurement only and goes once the stretch has passed
 - found: the other tram stretches (gravel, green and slab beds) are written in `game/data/tram_beds.json` as batch 6 and switched off until after 7 January
-- found: the rail feel under the car takes a planted stretch for sleepers (`rail_feel.gd` asks the map's older grass list)
