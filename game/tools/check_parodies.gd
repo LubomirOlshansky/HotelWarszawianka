@@ -361,6 +361,25 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 				"Dworzec Wileński ref %s: %s not over its stair" % [m["ref"], m["form"]])
 			var room := _to_road(data["roads"], Vector2(m["at"].x, m["at"].z)) - Props.shard_half_width(m["form"]) - 0.18
 			_expect(room > -0.15, "Dworzec Wileński ref %s: %s stands %.1f m into the road" % [m["ref"], m["form"], -room])
+		# The central M2 stations' glass wings: on the numbered stairs of the table, off the road, and with
+		# no mapped cycle stand, bench, bin, lamp or shelter inside what stops the car.
+		if Storefronts.METRO_BUTTERFLIES.has(m["station"]):
+			var wings: Dictionary = Storefronts.METRO_BUTTERFLIES[m["station"]][1]
+			_expect((m["form"] == "butterfly") == wings.has(m["ref"]), "%s ref %s: form %s" % [m["station"], m["ref"], m["form"]])
+		if m["form"] in ["butterfly", "lift"]:
+			var stand := Storefronts._stand_xf(m)
+			for box: AABB in Props.metro_solids(m["form"], m["size"]):
+				for corner in 8:
+					var at3 := stand * box.get_endpoint(corner)
+					_expect(_to_road(data["roads"], Vector2(at3.x, at3.z)) > 0.3,
+							"%s ref %s: %s stands in the road at %.1f,%.1f" % [m["station"], m["ref"], m["form"], at3.x, at3.z])
+				for kind: Array in [["bikes", 3], ["benches", 3], ["bins", 3], ["lamps", 2], ["shelters", 3]]:
+					var rows: Array = data.get(kind[0], [])
+					for i in range(0, rows.size() - 1, kind[1]):
+						if absf(rows[i] - m["at"].x) + absf(rows[i + 1] - m["at"].z) > 30.0:
+							continue
+						var q := stand.affine_inverse() * Vector3(rows[i], m["at"].y, rows[i + 1])
+						_expect(not box.has_point(q), "%s ref %s: %s at %.1f,%.1f inside the %s" % [m["station"], m["ref"], kind[0], rows[i], rows[i + 1], m["form"]])
 		# Rondo ONZ's entrances are the mw_onz site's wells and OSM lift boxes: no generic tent, wall or
 		# lift prop of Storefronts stands in the station's box (F 2026-12-20, "unclear blocks").
 		if str(m["station"]) == "Rondo ONZ":
@@ -803,6 +822,11 @@ func _check_meshes() -> Array[int]:
 			_expect(entrance.get_surface_count() == 1 and size.z >= 11.0 and size.x >= 4.8 and size.y >= 4.5,
 					"Dworzec Gdański: expected one long, tall wedge")
 		rows.append([entrance, 250 if form == "wedge" else 900, "metro entrance " + form])
+	for form: Array in [["butterfly", 620], ["lift", 190]]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		Props.add_metro_entrance(st, Transform3D.IDENTITY, form[0])
+		rows.append([st.commit(), form[1], "metro entrance " + str(form[0])])
 	for row: Array in rows:
 		var m: ArrayMesh = row[0]
 		var n := 0
