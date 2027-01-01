@@ -399,9 +399,9 @@ static func quad() -> ArrayMesh:
 ## A sign's transform on a wall: `at` is the middle of its bottom edge on the
 ## wall face, `out` the wall's outward normal. Text reads left to right from
 ## outside: the quad's +X is (out.z, 0, -out.x).
-static func place(word: String, at: Vector3, out: Vector3) -> Transform3D:
-	var length := (word_width(word) + 2 * PAD) * PIXEL
-	var height := ROW_H * PIXEL
+static func place(word: String, at: Vector3, out: Vector3, scale := 1.0) -> Transform3D:
+	var length := (word_width(word) + 2 * PAD) * PIXEL * scale
+	var height := ROW_H * PIXEL * scale
 	var right := Vector3(out.z, 0.0, -out.x).normalized()
 	var basis := Basis(right * length, Vector3.UP * height, out.normalized())
 	return Transform3D(basis, at + Vector3.UP * height * 0.5 + out.normalized() * 0.14)

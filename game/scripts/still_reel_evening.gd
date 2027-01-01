@@ -10,7 +10,7 @@ const PeopleModels := preload("res://scripts/people_models.gd")
 const RiderModels := preload("res://scripts/rider_models.gd")
 const YELLOW := Color("#f2c21c")
 const BULB := Color("#ffd58a")
-const IDS := ["barrier0", "barrier1", "barrier2", "cafe_table", "cafe_sitter", "cafe_chair", "toaster", "dancer", "decks", "speaker", "festoon", "parked_bike", "club_flag", "candles", "glow_pool", "glow_beam"]
+const IDS := ["barrier0", "barrier1", "barrier2", "cafe_table", "cafe_sitter", "cafe_chair", "toaster", "dancer", "decks", "speaker", "festoon", "parked_bike", "club_flag", "candles", "glow_pool", "glow_beam", "stall", "wurst"]
 ## Drawn with the game's additive light material, only from dusk on.
 const GLOWS := ["glow_pool", "glow_beam"]
 
@@ -49,9 +49,34 @@ static func mesh(id: String) -> ArrayMesh:
 		"candles":
 			for k in 5:
 				s.box(Vector3(cos(k * 1.9) * 0.3, 0.12, sin(k * 1.9) * 0.3), Vector3(0.1, 0.2, 0.1), Models.fin(BULB, Models.LIT_SIGN))
+		"stall": _stall(s)
+		"wurst":  # a string of sausages from a mouth at +1.1 m down to the ground behind (+z)
+			for k in 8:
+				var at := Vector3(0.22 * sin(k * 1.9), maxf(1.1 - 0.22 * k, 0.12), 0.34 * k)
+				s.box(at, Vector3(0.24, 0.24, 0.36), Models.fin(Color("#d8301c")))
+				s.box(at + Vector3(0.0, -0.05, 0.19), Vector3(0.09, 0.09, 0.07), Models.fin(Color("#f6ead0")))
 		"glow_pool": return _pool()
 		"glow_beam": return ArrayMesh.new()  # `light` builds it with its instance
 	return s.mesh()
+
+
+## A fair stall 3.2 m along x, its counter towards +z: a striped awning in the instance's paint and white, which is
+## most of what a reel sees of it, and goods in bright heaps (St Florian's fair on Floriańska).
+static func _stall(s: Models.Shape) -> void:
+	var post := Models.fin(Color("#5a4632"))
+	for x: float in [-1.5, 1.5]:
+		for z: float in [-0.9, 0.9]:
+			s.box(Vector3(x, 1.2, z), Vector3(0.09, 2.4, 0.09), post)
+	s.box(Vector3(0.0, 0.45, 0.65), Vector3(3.0, 0.9, 0.6), Models.fin(Color("#d8c9a6")))
+	var goods := ["#c8432c", "#f2b32a", "#7a9c3c", "#8a4a82", "#f4efe2", "#2f7fa8"]
+	for k in 6:
+		s.box(Vector3(-1.25 + 0.5 * k, 1.02, 0.65), Vector3(0.36, 0.24, 0.42), Models.fin(Color(goods[k])))
+	for k in 8:  # stripes from front to back, each a little roof of two slopes
+		var x := -1.47 + 0.42 * k
+		var f := Models.fin(Color.WHITE, Models.PAINT) if k % 2 == 0 else Models.fin(Color("#f8f6ee"))
+		s.box(Vector3(x, 2.62, -0.52), Vector3(0.42, 0.1, 1.04), f)
+		s.box(Vector3(x, 2.5, 0.52), Vector3(0.42, 0.1, 1.04), f)
+		s.box(Vector3(x, 2.26, 1.07), Vector3(0.38, 0.36, 0.06), f)
 
 
 ## Draws a pool of light: the glow material, no shadow, and for a car's beam the traffic's own smooth fan.

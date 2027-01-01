@@ -11,13 +11,15 @@ const CROSSING_REVEAL := 0.45
 const CROSSING_JOINERY := Color("#45372f")
 const CROSSING_FRAME := Color("#e8dfcc")
 const CROSSING_WARM := Color("#657678")
+## `height` is the map's own (it finds the house); `roof` is the height measured in the 3D view where the
+## map is a storey short, and `crown` the blind wall above the top windows.
 const CROSSING_HOUSES := [
 	{"at": Vector2(-2041.85, -938.25), "height": 24.1, "base": 7.5, "spring": 4.85,
 		"stone": Color("#a8937c"), "wall": Color("#ddd2b8"), "upper": 4, "win": Vector2(1.3, 1.8)},
-	{"at": Vector2(-2145.2, -887.7), "height": 20.8, "base": 6.65, "spring": 4.55,
-		"stone": Color("#d9d1c0"), "wall": Color("#d9d1c0"), "upper": 3, "win": Vector2(1.25, 1.25)},
-	{"at": Vector2(-2107.7, -811.75), "height": 30.7, "base": 7.6, "spring": 5.65,
-		"stone": Color("#7d6b58"), "wall": Color("#7d6b58"), "upper": 7, "win": Vector2(1.16, 1.72)},
+	{"at": Vector2(-2145.2, -887.7), "height": 20.8, "roof": 24.3, "crown": 2.2, "base": 6.65, "spring": 4.55,
+		"stone": Color("#d9d1c0"), "wall": Color("#d9d1c0"), "upper": 4, "win": Vector2(1.25, 1.25)},
+	{"at": Vector2(-2107.7, -811.75), "height": 30.7, "roof": 34.4, "base": 7.6, "spring": 5.65,
+		"stone": Color("#7d6b58"), "wall": Color("#7d6b58"), "upper": 8, "win": Vector2(1.16, 1.72)},
 ]
 const CROSSING_SHOPS := [
 	[["KAWA", Color("#345c55"), "cup"], ["NITKA", Color("#475674"), "scissors"],
@@ -102,7 +104,7 @@ func _crossing_house(raw: PackedVector2Array, house_id: int) -> void:
 	_g = _ground_under(ring)
 	_night_site = house.at
 	var belt := _g + float(house.base)
-	var roof := _g + float(house.height)
+	var roof := _g + float(house.get("roof", house.height))
 	var wall: Color = house.wall
 	_cap(ring, roof, PAL_ROOF_DARK)
 	kit_ledge_ring(ring, roof - 0.47, 0.42, wall.lightened(0.17), 0.32)
@@ -110,8 +112,10 @@ func _crossing_house(raw: PackedVector2Array, house_id: int) -> void:
 	if house_id == 0:
 		kit_parapet_ring(_ring_out(ring, -0.08), roof, 0.55, 0.19, wall, CROSSING_FRAME)
 		_crossing_masts(roof)
+	elif house_id == 1:
+		kit_ledge_ring(ring, roof - 2.5, 0.3, wall.lightened(0.14), 0.2)
 	elif house_id == 2:
-		kit_ledge_ring(ring, _g + 23.72, 0.23, wall.lightened(0.18), 0.23)
+		kit_ledge_ring(ring, belt + _crossing_pitch(house, roof - belt) * 6.0, 0.23, wall.lightened(0.18), 0.23)
 	var arch_axis := 0
 	for i in ring.size():
 		var a := ring[i]
@@ -168,7 +172,7 @@ func _crossing_arcade(span: float, belt: float, house_id: int, first_axis: int,
 	var trim := stone.lightened(0.13)
 	var shop_list: Array = CROSSING_SHOPS[house_id]
 	var chicken_axis := 0 if _o.distance_to(CROSSING_CORNER) < _w(span, 0.0).distance_to(CROSSING_CORNER) else count - 1
-	kit_night("retail_podium", float(house.height))
+	kit_night("retail_podium", float(house.get("roof", house.height)))
 	var ground := CrossingGround.on(self)
 	kit_arch_wall(centres, 0.0, span, spring, belt, radius, CROSSING_REVEAL, stone, stone.darkened(0.27))
 	var collider := PackedVector2Array([_w(0.0, 0.0)])
@@ -245,14 +249,19 @@ func _crossing_yard_base(span: float, belt: float) -> void:
 		kit_panes([u], [_crossing_grade(u) + 1.08, belt - 2.1], 1.05, 1.0, PAL_GLASS_DARK)
 
 
+## One upper storey: the wall above the shops less the blind crown under the eaves.
+func _crossing_pitch(house: Dictionary, rise: float) -> float:
+	return (rise - float(house.get("crown", 0.0)) - 0.56) / int(house.upper)
+
+
 func _crossing_upper(span: float, belt: float, roof: float, house_id: int,
 		street: bool, curve: bool, banner: bool) -> void:
 	var house: Dictionary = CROSSING_HOUSES[house_id]
 	var wall: Color = house.wall
 	var floors: int = house.upper
 	var win: Vector2 = house.win
-	var pitch := (roof - belt - 0.56) / floors
-	kit_night("flats_warm", float(house.height))
+	var pitch := _crossing_pitch(house, roof - belt)
+	kit_night("flats_warm", float(house.get("roof", house.height)))
 	kit_flat(5.8, true)
 	if curve:
 		kit_wall(0.0, span, belt, roof, wall, 0.0)
@@ -266,7 +275,7 @@ func _crossing_upper(span: float, belt: float, roof: float, house_id: int,
 		var bottom := belt + pitch * r
 		var top := roof if r == floors - 1 else bottom + pitch
 		var sill := bottom + (0.91 if house_id != 1 else 1.18)
-		if house_id == 2 and r == 5:
+		if house_id == 2 and r == 6:
 			sill += 0.46
 		var left := 0.0
 		for c in centres.size():
