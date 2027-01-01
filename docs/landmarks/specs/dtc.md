@@ -121,18 +121,18 @@ follows the street side. The 2026-11-01 table above is the first model; this tab
   soffit under the cantilever the same aluminium.
 - **Middle (6.3-16.6 m)**: pale green-grey glass between the campaign posters and the banners.
   Campaign posters from street_ads.json (3.6 m wide) hang there from 6.5 to 11.9 m. The west ground-floor leases keep their existing layout.
-- **Banners**: from north to south, Junior's black shoe stack and pale green UNIKAT,
-  Sawa's three red PÓŁ CENY panels and two DRUGIE PÓŁ TEŻ strips, then Wars's
-  PIERÓG SPORT, blue PSTRYK emblem and the existing corner LED wall with a blue
-  Vistula scene. Pstryk also names a street-level tenant in Wars. HOP DO MISKI and the window strip
-  beneath it glow on the passage face.
+- **Banners**: Junior's cream UNIKAT / NOWA SERIA panel and Wars's PIERÓG SPORT
+  and PSTRYK emblems sit below 12 m, with solid printed strokes and gaps of at least 0.12 m. Sawa's red sale
+  panels read DRUGIE PÓŁ TEŻ, OSTATNIE SZTUKI and WSZYSTKO MUSI ODJECHAĆ in the
+  same cream lettering. The Wars corner retains its blue Vistula LED scene.
 - **Shops and ads**: `game/data/eastern_wall_shops.json` places the banners, shops and furniture.
   The `interior` swatch sets the daylight display colour and `goods` selects shelves for small shops.
   The recessed fronts follow the mapped shop wall. The fascia stands 0.20 m proud of the glazing
   and its letters are modelled with `kit_letters`. The glass starts 0.15 m above the higher
   pavement sample and runs to a high transom. A 1.80 m double entrance is set 0.24 m back from
   the display line. A `two_storey` entry still colours the curtain wall's first floor. The
-  TAK MAKS portals mark their recessed doors.
+  TAK MAKS portals mark their recessed doors. The Wars–Sawa link has a SZAFISKO
+  entrance and warm street displays. DOKŁADKA has a wider navy fascia beside POPIEL on Widok.
 - **Cornice (17-17.5 m)**: aluminium, the roof's edge.
 - **Top storey (17.5-20.5 m)**: pale panels in M_SKIN S_DARK (a fine dark grid), 3 m in from
   the edge on every side.
@@ -179,14 +179,14 @@ and are placed toward the passage approach. MANGUSTA faces the north mouth.
 
 | s (m) | Ground floor | Upper detail |
 | --- | --- | --- |
-| −165 to −134 | TAK MAKS, frosted pale green | Magenta, violet and pink near the south tower |
+| −165 to −134 | TAK MAKS, frosted pale green with two amber display bays and a lit red fascia near Widok | Magenta, violet and pink near the south tower |
 | −120 to −106 | Clear warm fashion displays | Magenta, violet and pink near the north tower |
 | −92 to −64 | BUCIK and SZAFISKO | Shop glazing continues on the recessed link |
 | −50 to −38 | MOJITKA, three figures on a low stage | Curtain wall |
 | −38 to −27 | Recessed TAK MAKS doors between vertical blades | Orange and white panes |
 | −13 to +12 | PÓŁ CENY, lit black fascia, warm displays behind three posters and a red entrance | Orange and yellow panes and the backlit HOP DO MISKI board |
 | +26 to +40 | LATAJĄCY KOT, white film, red heart and greeting | Curtain wall |
-| +72 to +112 | MANGUSTA, steel letters and white waves | Green panes |
+| +72 to +112 | MANGUSTA, steel letters and white waves over amber displays through the north entrance | Green panes |
 
 Two pale stone sculptures sit at s −133 and −18. The low planted boxes follow the
 shop side of the passage at t 64.1 in the first-scene prop mesh. Their outer edge
@@ -260,7 +260,7 @@ white arcade ceiling and the wet pavement under the cantilever carry the shops' 
 ## 7. Detail level and budget
 
 L2. Round 3 raises the flat-ground budget from 23,984 to 27,500 triangles
-for the banner emblems and denser stair ivy. Round 4 measures 24,738 triangles.
+for the banner emblems and denser stair ivy. Round 5 measures 25,782 triangles.
 They share the existing building surface.
 The existing LED wall uses its one draw across both faces of the corner.
 

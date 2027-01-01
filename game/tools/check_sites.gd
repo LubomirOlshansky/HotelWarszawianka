@@ -252,7 +252,7 @@ const BUDGET := {
 		"min_nauki": 3000,
 		"kiersnowska": 2750,
 		"architektura": 2800,
-		"srodmiescie": 780, "lussi": 135,
+		"srodmiescie": 2600, "lussi": 135,
 		"inz_srodowiska": 2400,
 		"krakowiacy": 1450,
 		"dom_oficerski": 1800,

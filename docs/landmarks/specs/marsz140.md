@@ -61,6 +61,7 @@ The ground-floor fascias span each shop's bays, with 1.0 m panels and 0.60 m cap
 Trees and the stop mask the tenants in the north-run openings in s598 and s620. The two new shops use the bank and bakery fallback. BANK NA STYK is “Bank on a Shoestring,” a nod to a budget stretched by Warsaw housing prices. BOCHEN Z ROGU is “Loaf Around the Corner.” The board words CHLEB, CIUCH, LEKI and LOTY mean bread, clothes, medicine and flights.
 
 The bakery has a red awning, the second-hand shop has ochre, and the café has teal. Their hems sit 2.6 m above the pavement at the 1.1 m projection. Four 0.90 m square hanging signs carry an emblem and a short word. Both faces are lettered, including the north face seen by southbound drivers.
+The three fascias above cloth keep at least 0.16 m between the board and the top of the awning.
 
 ## 7. Night and hours
 

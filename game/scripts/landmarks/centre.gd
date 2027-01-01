@@ -5189,6 +5189,14 @@ static func _dtc_dir(face: String) -> Vector2:
 
 
 func _find_dtc() -> void:
+	var pitch := FirstScene.KEBAB_PITCH
+	var radius := FirstScene.KEBAB_PITCH_RADIUS
+	# Circumscribe the clearance circle so the polygon also covers its edge.
+	var clear := _circle(pitch, radius / cos(PI / 24.0), 24)
+	var plot := [clear, _box_of([clear])]
+	tree_free.append([pitch, radius])
+	parked_free.append(plot)
+	prop_free.append(plot)
 	var zone: Array[PackedVector2Array] = []
 	for d: Dictionary in DTC:
 		var outline := _landmark(d["osm"])
@@ -5315,7 +5323,22 @@ func _dtc_link(north: PackedVector2Array, north_g: float, south: PackedVector2Ar
 	# F 2026-12-01 (the aerial at dusk): the link is a glass block the stores' full height, its
 	# own aluminium cornice, and the WARS SAWA letters on its street edge.
 	var h := DTC_BODY
-	_prism(link, g + 0.2, g + DTC_BASE, DTC_SHOP, Color(0, 0, 0, 0), M_PAVILION)
+	if east_shop.is_empty():
+		_prism(link, g + 0.2, g + DTC_BASE, DTC_SHOP, Color.TRANSPARENT, M_PAVILION)
+	else:
+		_mode = M_PAVILION
+		for i in range(1, link.size()):
+			var a := link[i]
+			var b := link[(i + 1) % link.size()]
+			_wall(a, b, g + 0.2, g + DTC_BASE, _out(link, a, b), DTC_SHOP)
+		_mode = M_STONE
+		var width := kit_front_out(link[0], link[1], -DTC_EAST)
+		kit_night("retail")
+		var path := PackedVector2Array([_w(0.0, 0.0)])
+		var west_shop := {"chain": east_shop["chain"], "goods": true}
+		_dtc_shop_gap(0.0, 0.35, g, true, path)
+		_dtc_shop_piece(0.35, width - 0.35, width * 0.5, true, g, west_shop, path, true)
+		_dtc_shop_gap(width - 0.35, width, g, true, path)
 	_prism(link, g + DTC_BASE, g + h - 0.7, DTC_GLASS.darkened(0.1), Color(0, 0, 0, 0), M_SKIN + float(S_EASTWALL) / 16.0)
 	_prism(link, g + h - 0.7, g + h, DTC_ALU, DTC_ROOF, M_STONE, M_STONE)
 	var word := "WARSIK SAWKA"
@@ -5714,10 +5737,13 @@ func _dtc_banners(outline: PackedVector2Array, top: PackedVector2Array, g: float
 			kit_front_out(p0, p1, o)
 			_dtc_banner_emblem(emblem, w, y0, y1)
 			y1 = lerpf(y0, y1, 0.34)
-		if bool(spec.get("thin", false)):
+		if bool(spec.get("print", false)) and not lines.is_empty():
 			kit_front_out(p0, p1, o)
-			_centre_front_word(str(lines[0]), Vector2(0.0, w), Vector2(y0, y1),
-					0.26, ink, 1.32, M_MEMBRANE + 0.5)
+			var row_h := (y1 - y0) / lines.size()
+			for i in lines.size():
+				var head := y1 - i * row_h
+				_centre_front_word(str(lines[i]), Vector2(w * 0.09, w * 0.91), Vector2(head - row_h, head),
+						0.26, ink, 1.45, M_MEMBRANE + 0.5)
 		else:
 			_dtc_words(lines, m + o * 0.25, o, y0, y1, w, 3.1, ink)
 
@@ -5953,7 +5979,13 @@ func _dtc_shop_piece(u0: float, u1: float, at: float, door: bool, g: float, spec
 		var count := maxi(1, ceili(width / (3.25 if passage else 2.5)))
 		var opaque := finish in ["frost", "recess", "posters", "heart", "wave"]
 		var pattern := -1 if finish in ["frost", "recess", "heart"] else roundi(u0) + figure
-		var sill := _dtc_display(span.x, span.y, top, tint, count, pattern, lit_display or passage)
+		var lit_bays := -1
+		if finish == "wave":
+			lit_bays = count
+		elif finish == "frost":
+			lit_bays = mini(count, 2) if span.x < at else 0
+		var sill := _dtc_display(span.x, span.y, top, tint, count, pattern, lit_display or passage,
+				0.15, DTC_JOINERY, Color.TRANSPARENT, lit_bays)
 		if passage:
 			_dtc_rear_glass(span, sill, top, count, finish, span.x > at)
 		if door and not opaque:
@@ -6017,13 +6049,17 @@ func _dtc_shop_piece(u0: float, u1: float, at: float, door: bool, g: float, spec
 				if finish == "wave":
 					_centre_front_word(str(lines[0]), board, Vector2(top + 0.04, sign_top),
 							0.24, ink, 0.67)
+				elif finish == "frost":
+					_kquad(board.x, board.y, top + 0.08, sign_top - 0.04, 0.24, Color("#a9262e"))
+					_centre_front_word(str(lines[0]), board, Vector2(top + 0.08, sign_top - 0.04),
+							0.26, ink, 0.72)
 				else:
 					_centre_front_word(str(lines[0]), board, Vector2(top - 0.95, top - 0.12),
 							0.13, ink, 0.67)
 	elif str(spec.get("face")) == "south" and not lines.is_empty():
 		# The mapped jog can put the door on a different piece of the return.
 		var word := str(lines[0])
-		if sign_span.y - sign_span.x >= PixelFont.width(word) * 0.45 / 6.3:
+		if sign_span.y - sign_span.x >= PixelFont.width(word) * 0.45 / 6.3 or spec.has("sign_at"):
 			_centre_front_word(word, sign_span, Vector2(top, sign_top), 0.24, ink,
 					minf(0.62, sign_height), M_LAMP, spec.has("sign_at"))
 	elif door and not lines.is_empty():
@@ -6044,13 +6080,16 @@ func _dtc_shop_piece(u0: float, u1: float, at: float, door: bool, g: float, spec
 ## Full-height panes have their own sill and transom. The shop's fixed occupied panes use the
 ## retail profile, with the warm pane itself forming the display backdrop behind the figures.
 func _dtc_display(u0: float, u1: float, top: float, tint: Color, count: int, pattern: int, warm: bool,
-		sill_h := 0.15, frame := DTC_JOINERY, plinth := Color.TRANSPARENT) -> float:
+		sill_h := 0.15, frame := DTC_JOINERY, plinth := Color.TRANSPARENT, lit_bays := -1) -> float:
 	var grade := _centre_grade(u0, u1, 0.0)
 	var sill := maxf(grade.x, grade.y) + sill_h
 	_centre_plinth(u0, u1, 0.0, grade, sill, plinth if plinth.a > 0.0 else frame)
 	kit_face(-0.065)
 	var rooms: Array[Vector2i] = []
-	if pattern >= 0:
+	if lit_bays >= 0:
+		for i in lit_bays:
+			rooms.append(Vector2i(i, 0))
+	elif pattern >= 0:
 		for i in count:
 			if (i + pattern) % 4 != 2:
 				rooms.append(Vector2i(i, 0))
@@ -8672,22 +8711,45 @@ func _wiecha_coffee_edge(width: float) -> bool:
 	return width > 3.0 and minf(_o.distance_to(corner), _w(width, 0.0).distance_to(corner)) < 0.6
 
 
+func _wiecha_coffee_span(width: float) -> Vector2:
+	var length := minf(width, 5.7)
+	return Vector2(0.0, length) if _b.dot(DTC_SOUTH) > 0.8 else Vector2(width - length, width)
+
+
 func _wiecha_coffee_corner(width: float, g: float) -> void:
-	var from_start := _b.dot(DTC_SOUTH) > 0.8
-	var corner_span := minf(width, 5.7)
-	var start := 0.0 if from_start else width - corner_span
-	var end := start + corner_span
-	var grade := _centre_grade(start, end, 0.0)
-	var foot := minf(grade.x, grade.y) - 0.35
-	_wiecha_pier(0.0, start, g, WIECHA_CLINKER)
-	_wiecha_pier(end, width, g, WIECHA_CLINKER)
-	_kquad(start, end, foot, g + WIECHA_LOW, 0.0, WIECHA_CLINKER.darkened(0.22))
-	kit_slab_cladding(start, end, foot, g + WIECHA_LOW, 0.23, 0.54,
-			[WIECHA_CLINKER, WIECHA_CLINKER.lightened(0.035), WIECHA_CLINKER.darkened(0.075)])
-	kit_face(0.05)
-	kit_display_window((start + end) * 0.5, maxf(grade.x, grade.y) + 0.47, 2.36,
-			corner_span * 0.5 - 0.38, WIECHA_FRAME, Color("#c2996e"), true, true)
-	_wiecha_board(Vector2(start + 0.16, end - 0.16), g, "GWIEZDNY KUBEK", Color("#285b46"))
+	var span := _wiecha_coffee_span(width)
+	var front_door := _b.dot(DTC_SOUTH) > 0.8
+	var window := Vector2(span.x + 0.24, span.y - (2.36 if front_door else 0.24))
+	var top := g + WIECHA_LOW - 0.28
+	var green := Color("#285b46")
+	var amber := Color("#cfa578")
+	_wiecha_pier(0.0, window.x, g, WIECHA_CLINKER)
+	if front_door:
+		var door := span.y - 1.13
+		_wiecha_pier(window.y, door - 0.9, g, WIECHA_CLINKER)
+		var grade := _centre_grade(door - 0.9, door + 0.9, -0.24)
+		_dtc_shop_door(door, grade, top, amber, {"portal": "#285b46"}, PackedVector2Array())
+		_kquad(door - 0.9, door + 0.9, top, g + WIECHA_LOW, 0.0, WIECHA_CLINKER)
+		_wiecha_pier(door + 0.9, width, g, WIECHA_CLINKER)
+	else:
+		_wiecha_pier(window.y, width, g, WIECHA_CLINKER)
+	kit_night("retail")
+	var sill := _dtc_display(window.x, window.y, top, amber, 1, 0, true, 0.53, green, WIECHA_CLINKER)
+	_kquad(window.x, window.y, top, g + WIECHA_LOW, 0.0, WIECHA_CLINKER)
+	var mid := (window.x + window.y) * 0.5
+	_kquad(window.x + 0.13, window.y - 0.13, sill, sill + 0.48, 0.028, Color("#573b2e"))
+	_kquad(window.x + 0.09, window.y - 0.09, sill + 0.48, sill + 0.60, 0.035, Color("#aa7754"))
+	for offset: float in [-0.52, -0.25, 0.36]:
+		var u := mid + offset
+		_kquad(u - 0.085, u + 0.085, sill + 0.60, sill + 0.80, 0.038, Color("#f3debc"))
+		_kquad(u + 0.085, u + 0.14, sill + 0.65, sill + 0.76, 0.038, Color("#cba783"))
+	var shade := sill + (top - sill) * 0.57
+	_kquad(mid - 0.025, mid + 0.025, shade + 0.16, top - 0.09, 0.042, WIECHA_FRAME)
+	_dtc_rear_fan(PackedVector2Array([Vector2(mid - 0.32, shade), Vector2(mid + 0.32, shade),
+			Vector2(mid + 0.13, shade + 0.18), Vector2(mid - 0.13, shade + 0.18)]),
+			Vector2(mid, shade + 0.07), 0.05, 0.0, Color("#92704b"))
+	_kquad(mid - 0.30, mid + 0.30, shade - 0.05, shade, 0.05, Color("#f4cf89"), M_LAMP)
+	_wiecha_board(Vector2(span.x + 0.16, span.y - 0.16), g, "GWIEZDNY KUBEK", green)
 
 
 func _wiecha_widok_front(width: float, g: float) -> void:
@@ -8893,6 +8955,7 @@ func _wiecha_life(outline: PackedVector2Array, idx: int, g: float) -> void:
 		var width := kit_front_out(a, b, out)
 		if width < 3.0 or _wiecha_front_edge(out, width):
 			continue
+		var coffee := _wiecha_coffee_span(width) if idx == WIECHA_WIDOK and _wiecha_coffee_edge(width) else Vector2.ZERO
 		var count := maxi(1, roundi(width / WIECHA_BAY))
 		var bay := width / count
 		for k in count:
@@ -8901,7 +8964,7 @@ func _wiecha_life(outline: PackedVector2Array, idx: int, g: float) -> void:
 				continue
 			var mid := bay * (k + 0.5)
 			var half := bay * 0.5 - 0.14
-			if idx == WIECHA_WIDOK and _wiecha_coffee_edge(width) and mid - half < 5.7:
+			if mid - half < coffee.y and mid + half > coffee.x:
 				continue
 			var ink: Color = WIECHA_DISPLAYS[(idx + i + k) % WIECHA_DISPLAYS.size()]
 			_kquad(mid - half, mid + half, g + 0.55, g + 2.60, 0.05, ink.darkened(0.40), M_LAMP)
