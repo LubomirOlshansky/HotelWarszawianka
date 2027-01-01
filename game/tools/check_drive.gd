@@ -394,6 +394,7 @@ func _check_tram_pose(builder: MapBuilder, tops: Dictionary,
 	var saved := index.instantiate() as MapBuilder
 	var trams := Trams.new()
 	var body := AnimatableBody3D.new()
+	body.sync_to_physics = false  # else a running tree hands back the old pose until the next physics step
 	body.add_child(Node3D.new())
 	trams.add_child(body)
 	root.add_child(trams)
