@@ -198,10 +198,11 @@ static func next_step(facts: Dictionary) -> Dictionary:
 		var call := words("next_call")
 		var sub: Array = [str(call[0]) % friend[0], str(call[1]) % friend[1]]
 		var line := sub
-		if bool(facts.story.get("resumes", false)):
+		var resumes := bool(facts.story.get("resumes", false))
+		if not ready and not (story.reason as Array).is_empty():
+			sub = words("story_land_resume") if resumes and facts.story.get("reason_key", "") == "story_land" else story.reason
+		elif resumes:
 			sub = words("story_underway")  # it goes on by itself: nobody has to be called
-		elif not ready:
-			sub = story.reason
 		if sub != line:
 			var why := words("next_blocked")
 			line = [str(why[0]) % [friend[0], sub[0]], str(why[1]) % [friend[1], sub[1]]]

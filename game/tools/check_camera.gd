@@ -1407,6 +1407,16 @@ func _cancel_look() -> void:
 	game._look_frame()
 	_expect(game.moments.moment == "opening" and not game.moments._skipped,
 			"held pad gas leaves the opening flyover playing past the skip grace")
+	game._opening_on = true
+	game.heli = Main.Heli.new()
+	game.add_child(game.heli)
+	game.car.lane_assist = false
+	game._read_input(1.0 / 60.0)
+	_expect(game.car.parked and game.car.throttle == 0.0,
+			"held pad gas leaves the car parked throughout the opening handoff")
+	game._opening_on = false
+	game._read_input(1.0 / 60.0)
+	_expect(not game.car.parked and game.car.throttle > 0.0, "the held trigger drives once the opening is over")
 	game.moments.stop()
 	game.moments.fly_in(Vector3.ZERO, Vector3.FORWARD, 0.0, -30.0, 100.0)
 	game.moments.frame(Transform3D.IDENTITY, 100.0, 0.3)

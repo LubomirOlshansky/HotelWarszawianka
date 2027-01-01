@@ -2443,6 +2443,8 @@ func _check_card_language() -> void:
 	var garage := Garage.new()
 	garage.hud = hud
 	garage.wallet = _wallet(119)
+	var eggs := [Garage.GOLD_EGGS - 1]
+	garage.eggs_found = func() -> int: return eggs[0]
 	var lang: GDScript = load("res://scripts/lang.gd")
 	var before: String = lang.code
 	lang.set_code("pl")
@@ -2456,6 +2458,16 @@ func _check_card_language() -> void:
 	var paint_name: Label = paint.find_child("name", true, false)
 	_expect("A24 reopened garage tab after switching to English", (garage.card._tabs["paint"] as Button).text, "PAINT")
 	_expect("A24 reopened garage paint after switching to English", paint_name.text, str(Garage.PAINTS[0]["name"][1]))
+	var gold: Button = garage.card._swatches["gold"]
+	var swatch := gold.find_child("art", true, false) as TextureRect
+	var locked := swatch.texture.get_image().get_data()
+	_expect("the gold paint starts locked", garage.rule_now("gold"), "locked")
+	garage.close_card()
+	eggs[0] += 1
+	garage.open_card()
+	garage.card._signs["paint"].pressed.emit()
+	_expect("the fifth secret opens gold on the cached tile", garage.card._swatches["gold"] == gold and garage.rule_now("gold") == "switch", true)
+	_expect("the gold swatch brightens when its paint unlocks", swatch.texture.get_image().get_data() != locked, true)
 	garage.close_card()
 	lang.set_code(before)
 	garage.wallet.free()

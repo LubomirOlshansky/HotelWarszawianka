@@ -79,6 +79,8 @@ extends Node
 ## Out: `pushed(id, at, dir, speed)` (main.gd: the knock, the counter, a bubble) and `car_returned(id)`.
 
 signal broke(id: String, panel: int, kind: StringName, at: Vector3, direction: Vector3, speed: float)
+## One player-driven smash per sweep, even when the car takes out several panels.
+signal player_smash(speed: float)
 signal repaired(id: String, panel: int)
 signal impact(sound: String, kind: StringName, at: Vector3, gain_db: float, buzz_ms: int, buzz_strength: float)
 ## Step 8a: a parked car was pushed (`at` where, `dir` the way it slides, `speed` the player's going in),
@@ -980,6 +982,8 @@ func _sweep(from: Transform3D, to: Transform3D, v: Vector2, dt: float, speed: fl
 			car.apply_soft_cost(1.0, Vector3(legacy_nudge.x, 0.0, legacy_nudge.y) * (Solidity.GRIND_NUDGE - out))
 	if impact_score >= 0.0:
 		_feedback(impact_kind, impact_pos, throw_dir, impact_mat, speed, impact_profile, creep)
+	if touched_n > 0:
+		player_smash.emit(speed)
 	if touched != "" and contacts != null and contacts.has_method("soft_touch"):
 		contacts.soft_touch(touched, touched_at, angle_seen, touched_n)
 

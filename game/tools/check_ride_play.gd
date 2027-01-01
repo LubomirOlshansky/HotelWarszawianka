@@ -1325,7 +1325,8 @@ func _d_pickup() -> void:
 			"the passenger waits at their spot, turned as the kerb says")
 	var colours: PackedColorArray = (q._rider_mesh.mesh as Mesh).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 	_ok(colours.has(r["shirt"]), "the passenger wears their shirt")
-	_ok(hud.route.size() > 1 and hud.route_colour == TEAL and hud.route[hud.route.size() - 1].is_equal_approx(_v2(pin)), "the minimap's route is teal and ends at the pin")
+	_ok(hud.route.size() > 1 and hud.route_colour == TEAL and hud.route[-1].is_equal_approx(_v2(r["board"])),
+			"the minimap's teal route ends at the boarding point")
 	_frame()
 	_ok(not dialogue.host_hold and not q.moments.held, "the host is free on the way to the passenger")
 	# The status line after one frame.
@@ -1652,6 +1653,9 @@ func _through_to_card(n: int) -> Dictionary:
 func _next_trip(n: int) -> void:
 	_rig()
 	q.story_line = func() -> Array: return []
+	q.force_story = "none"
+	var spacing := 1
+	q._deals_since_long_story = spacing
 	var count: int = q._offers
 	var old := _through_to_card(n)
 	var trip: Dictionary = q._next_ride.duplicate(true)
@@ -1660,12 +1664,22 @@ func _next_trip(n: int) -> void:
 		return
 	_ok(q._offers == count and q._ride.n == old.n and q.peeked.is_empty() and not q.can_request(),
 			"preview leaves the old ride and request counter alone")
+	_ok(q._deals_since_long_story == spacing, "a receipt preview leaves long-story spacing alone")
 	_ok(hud.body.contains(trip.dest) and hud.body_en.contains("%d m" % roundi(trip.road))
 			and q._new_area(_v2(trip.ring), _v2(old.ring)), "the receipt names another area and road distance")
 	jobs.no_address = true  # a second draw would find nothing
 	hud.press(1)
 	_ok(_in_stage(Rides.Stage.PICKUP) and q._ride.n == trip.n and q._ride.board == trip.board
 			and q._ride.ring == trip.ring and not hud.route.is_empty(), "the tap starts the displayed passenger and route")
+	_ok(q._offers == count + 1 and q._deals_since_long_story == spacing + 1, "taking the preview advances both counters once")
+	_rig()
+	q.force_story = "none"
+	q._deals_since_long_story = spacing
+	count = q._offers
+	_through_to_card(n)
+	_ok(not q._next_ride.is_empty(), "the dismiss case has a ride to preview")
+	hud.press(0)
+	_ok(_is_idle() and q._offers == count and q._deals_since_long_story == spacing, "dismissing the preview advances neither counter")
 	_rig()
 	_through_to_card(n)
 	var before := _toast_n()
@@ -3779,7 +3793,8 @@ func _p_hints() -> void:
 			"50 m from the passenger, %.0f m from the pin: %s, the target the passenger, %s" % [d_pin, hud.status, hud.distance])
 	_ok(hud.status_goal == r["board"] and hud.status_source == q.nav_source(), "the pickup status moves to the passenger with the arrow")
 	_ok(not hud.route.is_empty() and (hud.route[-1] as Vector2).is_equal_approx(board),
-			"C10: the pickup line runs past the passenger when the arrow points at them")
+			"C10: the pickup line reaches the passenger when the arrow points at them")
+	var boarding_route: PackedVector2Array = hud.route.duplicate()
 	_at(board + u * 20.0, 9.0)
 	_secs(3.0 / 60.0)
 	_ok(hud.status == pull_hint and hud.distance == "20 m", "20 m from the passenger: %s, %s" % [hud.status, hud.distance])
@@ -3789,8 +3804,8 @@ func _p_hints() -> void:
 	_at(board + u * 100.0, 9.0)
 	_secs(3.0 / 60.0)
 	_ok(hud.status == go_hint and q.target_position() == r["pin"], "100 m away: %s" % hud.status)
-	_ok(not hud.route.is_empty() and (hud.route[-1] as Vector2).is_equal_approx(pin),
-			"C10: the pickup line should return to the pin outside passenger guidance")
+	_ok(hud.route == boarding_route and hud.route_goal == r["pin"],
+			"the approximate pin keeps its own marker without adding metres to the boarding route")
 	_abort()
 	# A passenger at the pin: the pin hint is never theirs, and "pull up" starts at 25 m.
 	_rig()
@@ -4119,7 +4134,10 @@ func _t_stranded() -> void:
 	_ok(q.offer_stranded(at), "a stranded passenger's request came up")
 	_ok(_on_offer() and not q.stranded_on(), "the stranded request is on offer, not taken")
 	var r: Dictionary = q._ride.duplicate(true)
-	_ok(bool(r.get("stranded", false)) and float(r["away"]) == 0.0, "stranded: away %s" % r.get("away"))
+	var here: Array = q._car_lane()
+	var road := _graph.trip(_graph.distances_from(_graph.e_b[here[0]], false), here[0], here[2], r["p_e"], r["p_s"])
+	_ok(bool(r.get("stranded", false)) and is_finite(road) and road > 0.0 and is_equal_approx(float(r["away"]), road),
+			"stranded: distance %.1f m follows the road to the boarding lane (expected %.1f m)" % [r["away"], road])
 	_ok(_flat(r["pin"], Vector3(at.x, 0.0, at.y)) < 0.5, "the pin is where they stand: %s" % r["pin"])
 	_ok((r["story"] as Dictionary).is_empty() and not bool(r["offset"]), "no story, no offset")
 	_ok(hud.card == "Komentarz · NOWY KURS" and hud.card_en == "A comment · ŁUBER · New ride", "the title from podwozka_request stranded_title: %s / %s" % [hud.card, hud.card_en])
