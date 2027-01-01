@@ -2443,7 +2443,8 @@ func _look_for_start(dt: float) -> void:
 		_park_seba(first)
 	elif not want and _seba_waiting:
 		_release_seba()
-	var free: bool = _seba_waiting and called_out < 0 and not flying and bool(free_now.call()) \
+	var here := want and Vector2(car.global_position.x - final_route.start_pos.x, car.global_position.z - final_route.start_pos.z).length() < WAIT_UNSEEN
+	var free: bool = (_seba_waiting or here) and called_out < 0 and not flying and bool(free_now.call()) \
 			and str(start_blocker.call()) == ""
 	_marker(free)
 	if free:
@@ -2451,7 +2452,7 @@ func _look_for_start(dt: float) -> void:
 		var sp := final_route.start_pos
 		if Vector2(at.x - sp.x, at.z - sp.z).length() < START_RADIUS and absf(at.y - sp.y) < 6.0:
 			start_final()
-		elif Vector2(at.x - sp.x, at.z - sp.z).length() < 60.0 and _stage_t - _said[_seba] > 30.0 and not quiet:
+		elif _seba_waiting and Vector2(at.x - sp.x, at.z - sp.z).length() < 60.0 and _stage_t - _said[_seba] > 30.0 and not quiet:
 			_say(_seba, FINAL_LINES["wait"][0], FINAL_LINES["wait"][1], 4.0)
 
 

@@ -74,6 +74,13 @@ class ResultActivity extends Activity:
 	func _card_pressed(index: int) -> void:
 		picked = index
 
+
+class PadPhoto extends Main.Fotka:
+	var shots := 0
+	func shoot() -> String:
+		shots += 1
+		return ""
+
 var fails: Array[String] = []
 
 
@@ -427,6 +434,24 @@ func _ui() -> void:
 	await process_frame
 	if shut[0] != 1:
 		fails.append("P11 B closed the garage card %d times" % shut[0])
+	Gamepad.note(touch)
+	hud.set_pad_mode(false, false)
+	g.open_card()
+	await process_frame
+	_button(JOY_BUTTON_DPAD_DOWN, true)
+	_button(JOY_BUTTON_DPAD_DOWN, false)
+	var recovered := root.gui_get_focus_owner()
+	if recovered == null or not g.card.is_ancestor_of(recovered):
+		fails.append("IN-02 picking up a pad inside the garage must focus its card")
+	g.card._go_back()
+	var game := PadGame.new()
+	game.hud = hud
+	Gamepad.note(_press(JOY_BUTTON_DPAD_DOWN, true))
+	game._note_pad(_press(JOY_BUTTON_DPAD_DOWN, true))
+	if not hud.pad_mode:
+		fails.append("IN-02 the street HUD must catch up with pad use noted by the garage")
+	game.free()
+	await _pad_photo()
 
 	# P12
 	Gamepad.note(_press(JOY_BUTTON_BACK, true))
@@ -551,6 +576,34 @@ func _ui() -> void:
 
 
 ## Gamepad events through Main to the showing card, and from there to its real owner.
+func _pad_photo() -> void:
+	var photo := PadPhoto.new()
+	root.add_child(photo)
+	_button(JOY_BUTTON_A, true)
+	photo.open(Vector3.ZERO, 45.0, 30.0, 110.0)
+	photo._unhandled_input(_press(JOY_BUTTON_A, true))
+	if photo.shots != 0:
+		fails.append("IN-03 the A that opened Photo must not also shoot")
+	_button(JOY_BUTTON_A, false)
+	photo._unhandled_input(_press(JOY_BUTTON_A, false))
+	photo._unhandled_input(_press(JOY_BUTTON_A, true))
+	if photo.shots != 1:
+		fails.append("IN-03 A after release must take one photo")
+	var zoom: float = photo.zoom
+	photo._unhandled_input(_press(JOY_BUTTON_DPAD_UP, true))
+	if photo.zoom >= zoom:
+		fails.append("IN-03 D-pad up must zoom in on Photo")
+	var yaw: float = photo.yaw
+	_axis(JOY_AXIS_LEFT_X, 0.8)
+	photo._process(0.1)
+	_axis(JOY_AXIS_LEFT_X, 0.0)
+	if is_equal_approx(yaw, photo.yaw):
+		fails.append("IN-03 the left stick must orbit Photo")
+	photo.close()
+	photo.free()
+	await process_frame
+
+
 func _venue_cards(hud: CanvasLayer) -> void:
 	var game := PadGame.new()
 	game._started = true
@@ -575,6 +628,17 @@ func _venue_cards(hud: CanvasLayer) -> void:
 	if activity.picked >= 0 or not hud.card_is(activity):
 		fails.append("S2-8 X must leave a single-button card alone")
 	activity.close_card()
+	activity.show_side_card(["META", "FINISH"], ["", ""], PackedStringArray(["AGAIN", "FLY", "OK"]))
+	await process_frame
+	for i in 2:
+		_button(JOY_BUTTON_DPAD_DOWN, true)
+		_button(JOY_BUTTON_DPAD_DOWN, false)
+	_button(JOY_BUTTON_A, true)
+	_button(JOY_BUTTON_A, false)
+	if activity.picked != 2:
+		fails.append("CH-02 D-pad twice and A must choose the third button on a side card")
+	activity.close_card()
+	game.drive_commands.clear()
 	var rave := Rave.new()
 	game.add_child(rave)
 	rave.set_process(false)

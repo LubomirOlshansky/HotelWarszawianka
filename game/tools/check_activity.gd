@@ -58,6 +58,7 @@ const PlayStats := preload("res://scripts/play_stats.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Stories := preload("res://scripts/story_quests.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const StoryQuests := preload("res://scripts/story_quests.gd")
 const Tour := preload("res://scripts/tour.gd")
 const SCRATCH_BANK := "user://check_activity_settlement.cfg"
 const Pacer := preload("res://scripts/pacer.gd")
@@ -245,6 +246,7 @@ func _go() -> void:
 	await _resume()
 	_resume_kinds()
 	_cards()
+	_run_card_modal()
 	_target_and_end()
 	_refusals_and_looks()
 	_abort_and_limit()
@@ -254,6 +256,7 @@ func _go() -> void:
 	_director()
 	_focus_wiring()
 	_napkin_lines()
+	_napkin_reload()
 	_pacer_rules()
 	_offer_slot()
 	_opening_admission()
@@ -912,6 +915,26 @@ func _cards() -> void:
 	a.finish()
 
 
+## Only cards that stop a run take the D-pad automatically, and only when they need a third choice.
+func _run_card_modal() -> void:
+	var hud := _hud()
+	var a := _probe(hud)
+	a.meet()
+	for holds: bool in [true, false]:
+		a.cards_hold = holds
+		for size: int in [2, 3]:
+			var buttons := PackedStringArray(["ONE", "TWO", "THREE"])
+			buttons.resize(size)
+			for side: bool in [false, true]:
+				if side:
+					a.show_side_card(["KARTA", "CARD"], ["", ""], buttons)
+				else:
+					a.show_card(["KARTA", "CARD"], ["", ""], buttons)
+				_expect(hud.card_modal == (holds and size == 3),
+						"CH-02 the D-pad follows the run card's hold and choice count (side %s, holds %s, %d choices)" % [side, holds, size])
+	a.finish()
+
+
 func _target_and_end() -> void:
 	var hud := _hud()
 	var a := _probe(hud)
@@ -1527,6 +1550,40 @@ func _director() -> void:
 
 
 # --- the real HUD (TD-16) --------------------------------------------------------------------------
+
+## A save made on the result card restores exactly one note after the HUD is free.
+func _napkin_reload() -> void:
+	var save := Fakes.Wallet.new()
+	var reboot := Fakes.Wallet.new()
+	var story := StoryQuests.new()
+	story.wallet = save
+	story.mark_result("padel", false)
+	reboot.intro = save.intro.duplicate(true)
+	_expect(reboot.intro.get("qnap_due") == "padel", "CH-08 a banked result saves the pending napkin note")
+	var hud := _hud()
+	var d := Activities.new()
+	d.wallet = reboot
+	hud.show_card("WYNIK", "", PackedStringArray(["OK"]), Color.WHITE)
+	var restore := Callable(d, "restore_napkin")
+	if restore.is_valid():
+		restore.call(hud)
+	_expect(hud.notes.is_empty(), "CH-08 the note waits while a card is up")
+	hud.hide_card()
+	if restore.is_valid():
+		restore.call(hud)
+		restore.call(hud)
+	_expect(hud.notes.size() == 1 and not reboot.intro.has("qnap_due"), "CH-08 the saved note is shown once when the HUD is free")
+	var next := Activities.new()
+	save.intro = reboot.intro.duplicate(true)
+	next.wallet = save
+	var again := Callable(next, "restore_napkin")
+	if again.is_valid():
+		again.call(hud)
+	_expect(hud.notes.size() == 1, "CH-08 the next launch does not repeat the note")
+	story.free()
+	save.free()
+	reboot.free()
+
 
 ## The friends' napkin lines (story plan v3): a chapter's first finish (silver or gold) brings one note in
 ## its friend's hand and a `qnap_` mark; a replay, a gold after a silver, a run with no result, a drop,

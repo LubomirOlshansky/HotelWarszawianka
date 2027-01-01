@@ -946,7 +946,9 @@ func _poster() -> Dictionary:
 
 func _offer_card() -> Dictionary:
 	var body := w("offer_body_heli" if _earns_flight() else "offer_body")
-	if intent != "replay":
+	if intent == "replay":
+		body = w("offer_body_replay")
+	else:
 		if saved == Saved.TAKEN:
 			body = w("offer_taken")
 		elif saved >= Saved.BOUGHT:

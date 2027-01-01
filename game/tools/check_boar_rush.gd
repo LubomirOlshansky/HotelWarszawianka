@@ -55,8 +55,17 @@ const FAR := Vector3(-1500, 0, 400)
 
 
 class FlatMap extends Fakes.FlatMap:
+	var wall := Vector2.INF
+	var roofed := false
+
 	func drive_height(_x: float, _z: float, _near: float) -> float:
 		return 0.0
+
+	func top_height(x: float, z: float, radius := 0.0) -> float:
+		return 30.0 if roofed or wall.distance_to(Vector2(x, z)) <= radius else 0.0
+
+	func in_water(_x: float, _z: float, _y: float) -> bool:
+		return false
 
 
 class Car extends CharacterBody3D:
@@ -126,6 +135,7 @@ func _run() -> void:
 	_jokes()
 	_overboard()
 	_flight()
+	_blocked_flight()
 	_towing()
 	await _round_a_lamp()
 	_world.free()
@@ -942,12 +952,15 @@ func _flight() -> void:
 
 
 ## A try with the first `n` aboard and the time up, until it flies or the card is there. How many.
-func _load_up(n := 14) -> int:
+func _load_up(n := 14, beside_wall := false) -> int:
 	_start()
 	_go()
 	for i in n:
 		_q.herd.take(i)
 	_tick(1.0)
+	if beside_wall:
+		var at := _q._trailer.global_position
+		(_q.map as FlatMap).wall = Vector2(at.x + 2.0, at.z + 0.8)
 	_q.left = 0.01
 	_tick(1.6)
 	for i in 90:
@@ -955,6 +968,56 @@ func _load_up(n := 14) -> int:
 			break
 		_tick()
 	return _q._caught
+
+
+## A roof beside the trailer leaves room to move it. A covered block leaves only the paid result.
+func _blocked_flight() -> void:
+	var map := _q.map as FlatMap
+	var heli := Heli.new()
+	_world.add_child(heli)
+	heli.set_physics_process(false)
+	heli.bounds = Rect2(-4000, -4000, 8000, 8000)
+	heli.top_height = map.top_height
+	_q._heli = heli
+	var flights := [0]
+	_q._take_off = func() -> void: flights[0] += 1
+	_q._step_down = func() -> void: pass
+	_wallet.keep.clear()
+	_load_up(14, true)
+	_ok(_until(heli, func() -> bool: return _q._lift.leg == Lift.Leg.FLY, false, 12.0),
+			"M15-01 the helicopter cannot hook up beside the wall")
+	_q.drop(true)
+	map.wall = Vector2.INF
+	for auto: bool in [true, false]:
+		if auto:
+			_wallet.keep.clear()
+		map.roofed = auto
+		var launched: int = flights[0]
+		var record := _q.record()
+		var before := _wallet.money
+		var caught := _load_up()
+		var owed := _q._catch_pay(caught, int(record["n"]) == 0, caught > int(record["n"]))
+		if not auto:
+			_ok(_q._asks, "M15-01 the repeat catch offers FLY THEM")
+			map.roofed = true
+			_q.card_pressed(1)
+		_ok(_q.stage == BoarRush.Stage.RESULT and not _q._asks and _wallet.money - before == owed
+				and flights[0] == launched and not _hud.button_words_en.has("FLY THEM"),
+				"M15-01 no room should show the paid result without FLY THEM (automatic %s)" % auto)
+		_q.drop(true)
+		_wallet.keep[BoarRush.KEEP]["flown"] = true
+	map.roofed = false
+	_wallet.keep.clear()
+	_load_up()
+	var paid := _wallet.money
+	map.roofed = true
+	_ok(_until(heli, func() -> bool: return _q.stage == BoarRush.Stage.RESULT, false, 13.0)
+			and _q._lift.leg == Lift.Leg.OFF and not _q._asks and _wallet.money == paid,
+			"M15-01 a stalled descent ends with the paid result, once")
+	_q.drop(true)
+	map.roofed = false
+	_q._take_off = Callable()
+	heli.free()
 
 
 func _until(heli: Heli, done: Callable, hard: bool, most: float) -> bool:

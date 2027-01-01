@@ -37,6 +37,8 @@ func _init() -> void:
 	_code = _field(240)
 	_name.text_changed.connect(func(_t: String) -> void: queue_redraw())
 	_code.text_changed.connect(func(_t: String) -> void: queue_redraw())
+	_name.focus_entered.connect(func() -> void: focused = "name")
+	_code.focus_entered.connect(func() -> void: focused = "code")
 	resized.connect(queue_redraw)
 	visibility_changed.connect(cancel_motion)
 
@@ -63,11 +65,36 @@ func show_for(name: String, with_lap: Dictionary, alias_name: String, duel_on: b
 	cup_controls = show_cup_controls
 	_name.text = name
 	_name.placeholder_text = alias
+	_name.visible = from != "review"
 	_code.editable = from == "menu"
 	_code.text = Appeal.code_for(name if name != "" else alias, float(lap.get("time", 0.0)), lap.get("splits", [])) if from == "review" else ""
 	_notice = ""
 	visible = true
 	queue_redraw()
+
+
+## Tab visits the text fields before the sheet's drawn buttons.
+func focus_order() -> Array:
+	var order: Array = []
+	if _name.is_visible_in_tree():
+		order.append("name")
+	if _code.is_visible_in_tree():
+		order.append("code")
+	order.append_array(_hits.keys())
+	return order
+
+
+## A drawn button takes over the sheet's cursor and lets the text field go.
+func focus_field(id: String) -> bool:
+	if id == "name":
+		_name.grab_focus()
+		return true
+	if id == "code":
+		_code.grab_focus()
+		return true
+	_name.release_focus()
+	_code.release_focus()
+	return false
 
 
 func _rival() -> Dictionary:

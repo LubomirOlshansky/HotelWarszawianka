@@ -75,6 +75,8 @@ func _expect(what: String, ok: bool) -> void:
 
 
 func _initialize() -> void:
+	_expect("CH-09 the boat chapter describes rings and no laps",
+			"rings" in Main.STORY_BLURBS["boat"][1] and "lap" not in Main.STORY_BLURBS["boat"][1])
 	_expect("any time is open", Story.hours_ok(Vector2(-1, -1), 3.0))
 	_expect("7-22 open at noon", Story.hours_ok(Vector2(7, 22), 12.0))
 	_expect("7-22 closed at 23", not Story.hours_ok(Vector2(7, 22), 23.0))

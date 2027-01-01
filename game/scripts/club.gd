@@ -1047,6 +1047,11 @@ func _drop_room_focus() -> void:
 	Gamepad.focus_none(_ui)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and inside:
+		leave()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not inside or cam == null or _night_on:
 		return

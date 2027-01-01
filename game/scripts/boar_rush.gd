@@ -152,6 +152,7 @@ var _aim_group := -1
 var _aim_best := INF
 ## The card at the gong, kept for after the flight ({"head", "body", "zl"}), empty once it has been shown.
 var _told := {}
+var _last_catch := {}
 ## FLY THEM is on the card.
 var _asks := false
 var _lawn_t := 0.0
@@ -458,6 +459,7 @@ func _set_up() -> void:
 	_aim_best = INF
 	_caught = 0
 	_told = {}
+	_last_catch = {}
 	left = seconds
 	_horn = 0.0
 	_landed.clear()
@@ -574,6 +576,10 @@ func _can_fly() -> bool:
 
 ## The zoo's helicopter comes for the trailer; the player has it as soon as it hangs.
 func _fly() -> void:
+	var at := Lift.room(_trailer, map)
+	if not at.is_finite():
+		_no_flight()
+		return
 	stage = Stage.FLY
 	_lawn_t = 0.0
 	_bail_t = 0.0
@@ -593,10 +599,12 @@ func _fly() -> void:
 			if _sfx != null:
 				_sfx.play("boar_squeal"))
 		_lift.down.connect(_on_lawn)
+		_lift.stuck.connect(_no_flight)
 	var p := Vector2(_place["park"][0], _place["park"][1])
 	if _walkers != null and _walkers.has_method("reserve"):
 		_walkers.reserve(KEEP, p, LAWN_FREE)
 	_take_off.call()
+	_trailer.global_position = at
 	_lift.start(_heli, _trailer, herd, map, Vector3(p.x, _ground(p), p.y))
 	_fly_status(0.0)
 	_log("the helicopter comes for %d" % _caught)
@@ -892,6 +900,7 @@ func _bank() -> void:
 		opening_banked.call()
 	wallet.release_save()
 	_told = {"head": head, "body": body, "zl": zl}
+	_last_catch = _told
 	_log("result: %d of %d, %.1f s left, %d zl" % [n, herd.seats.size(), left, zl])
 
 
@@ -902,9 +911,15 @@ func _catch_pay(n: int, first: bool, better: bool) -> int:
 
 
 ## The card at the gong. With a load worth it the zoo's helicopter waits for a word.
-func _result() -> void:
-	var zl: int = _told["zl"]
-	_card(_told["head"], _told["body"], [[_say("pay"), "+" + Wallet.money(zl)]] if zl > 0 else [], _can_fly())
+func _result(offer_flight := true) -> void:
+	var zl: int = _last_catch["zl"]
+	_card(_last_catch["head"], _last_catch["body"], [[_say("pay"), "+" + Wallet.money(zl)]] if zl > 0 else [], offer_flight and _can_fly())
+
+
+## A failed pickup returns to the already paid catch, with no flight button.
+func _no_flight() -> void:
+	_back_to_car()
+	_result(false)
 
 
 ## The card on the lawn: who came along, and a bonus for each (half for those with an umbrella). After the first flight, which

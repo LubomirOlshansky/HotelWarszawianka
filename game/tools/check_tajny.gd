@@ -176,6 +176,7 @@ func _initialize() -> void:
 	_stand_exits()
 	_window_exits()
 	await process_frame  # The pixel tasting needs its viewport before opening.
+	_replay_offer()
 	_palm_exits()
 	await _first_call()
 	_checkpoint_callback()
@@ -200,6 +201,31 @@ func _initialize() -> void:
 		print("FAIL: " + problem)
 	print("check_tajny: %s" % ("OK (%d checks)" % checks if problems.is_empty() else "%d problems" % problems.size()))
 	quit(0 if problems.is_empty() else 1)
+
+
+## A repeat customer brings the same job, with no promise of a second advance.
+func _replay_offer() -> void:
+	var w := SaveWallet.new()
+	First10.prepare_career(w)
+	var hud := Fakes.Hud.new()
+	var dlg := Dialogue.new()
+	root.add_child(hud)
+	root.add_child(dlg)
+	var t := _opening_install(w, hud, dlg, StopProbe.new())
+	for line: String in t._offer_card()["body"]:
+		_expect("50" in line and "BLIP" in line, "M15-04 the first offer shows the advance in both languages")
+	Tajny.settle(w.intro, true)
+	t.intent = "replay"
+	t.replay_run = true
+	for line: String in t._offer_card()["body"]:
+		_expect("50" not in line and "BLIP" not in line, "M15-04 the replay offer does not promise another advance")
+	var before := w.zl
+	t.start()
+	_expect(t.phase == Tajny.Phase.RUN and w.zl == before, "M15-04 accepting a replay keeps the wallet balance")
+	t.free()
+	dlg.free()
+	hud.free()
+	w.free()
 
 
 func _expect(ok: bool, what: String) -> void:

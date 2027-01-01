@@ -205,6 +205,7 @@ var job := Job.NONE
 var last_usec := 0
 ## Set by the game each frame.
 var flying := false
+var _flew := false
 ## Testing: the kebab's starting heat (--heat=), jars already broken (--sloik=K).
 var start_heat := 1.0
 var start_broken := 0
@@ -1147,6 +1148,12 @@ func _tick(dt: float) -> void:
 
 ## No call: a pull-in at a stand or a station starts a job (`_look_for_work`).
 func _idle_tick(dt: float) -> void:
+	if flying and not _flew:
+		for stand: Dictionary in _stands:
+			stand["cool"] = false
+		for station: Dictionary in _stations:
+			station["cool"] = false
+	_flew = flying
 	_look_for_work()
 	_route_tick(dt)
 
@@ -1916,6 +1923,8 @@ func _begin_kebab(i: int, n: int) -> void:
 	stage = Stage.ORDER
 	start()
 	_order = o
+	var night_order := _night()
+	o["night"] = night_order
 	_go_left = -1
 	if bool(o.get("first", false)):
 		var offset: Vector3 = car.global_position - _stands[i]["ring"]
@@ -1936,7 +1945,7 @@ func _begin_kebab(i: int, n: int) -> void:
 	dialogue.say(stand, who, "kebab_vendor", vtag, 2.4, KEBAB_COLOUR, 5.2, vtag != "")
 	var where := "%s, %s" % [o["customer"], o["name"]]
 	var extra := " Across the river (\"basically the centre\")." if o["across"] else ""
-	var night := " Night pays ×%.1f." % NIGHT_BONUS if _night() else ""
+	var night := " Night pays ×%.1f." % NIGHT_BONUS if night_order else ""
 	var extra_pl := " Za rzeką: „w sumie to centrum”." if o["across"] else ""
 	# Discover jobs PR 4: a notebook place not found yet is near the door: the card says so.
 	if bool(o.get("near_place", false)):
@@ -1944,7 +1953,7 @@ func _begin_kebab(i: int, n: int) -> void:
 		if hint.size() >= 2:
 			extra_pl += " " + String(hint[0])
 			extra += " " + String(hint[1])
-	var night_pl := (" Nocą ×%s." % ("%.1f" % NIGHT_BONUS).replace(".", ",")) if _night() else ""
+	var night_pl := (" Nocą ×%s." % ("%.1f" % NIGHT_BONUS).replace(".", ",")) if night_order else ""
 	var zag: Dictionary = Zaglebie.shop(String(_stands[i]["zag"]))
 	_craft_t = 0.0
 	if bool(zag.get("craft", false)):
@@ -1972,15 +1981,15 @@ func _begin_kebab(i: int, n: int) -> void:
 		card_pressed(1 if craft_plain else 0)
 	# Loop jobs-2 (parodies.md 4.3): a courier waiting here may challenge (at night, 1 in 4).
 	courier.set_road(float(o["road"]))
-	courier.on_order(_stands[i]["at"], o["ring"], n, _night(), int(o["edge"]) if bool(o["reached"]) else -1, float(o["s"]), func() -> void:
+	courier.on_order(_stands[i]["at"], o["ring"], n, night_order, int(o["edge"]) if bool(o["reached"]) else -1, float(o["s"]), func() -> void:
 		if stage == Stage.ORDER and job == Job.KEBAB:
 			_go("courier"), i)
 
 
 ## What an order of `road` metres pays when it arrives hot (a Zagłębie shop's tag, or "" for a plain stand).
-func _hot_pay(road: float, zag := "") -> int:
-	var hot := 12.0 + road * 0.015 + (10.0 + road * 0.02) * Zaglebie.tip(zag)
-	return roundi(hot * (NIGHT_BONUS if _night() else 1.0) * Zaglebie.pay(zag, _night(), false))
+func _hot_pay(road: float, zag := "", night: bool = _night()) -> int:
+	var hot := roundi(12.0 + road * 0.015) + _tip(1.0, road, zag)
+	return roundi(hot * (NIGHT_BONUS if night else 1.0) * Zaglebie.pay(zag, night, false))
 
 
 ## The least and the most a hot kebab from `stand` brings now, by that shop's own pay, tip and shortest trip,
@@ -2012,12 +2021,13 @@ func _least_road(zag: String) -> float:
 func _order_ticket(o: Dictionary, zag: Dictionary) -> Dictionary:
 	var road: float = o["road"]
 	var z := String(zag.get("tag", ""))
-	var pay := _hot_pay(road, z)
+	var night := bool(o["night"])
+	var pay := _hot_pay(road, z, night)
 	var chips: Array = [[JobPlaces.delivery_distance(road, true), JobPlaces.delivery_distance(road, false), road > JobPlaces.DELIVERY_MAX],
 			QuestBook.fmt("chip_minutes", [maxi(1, ceili(road / 8.3 / 60.0))])]
 	if bool(o.get("near_place", false)):
 		chips.append(QuestBook.words("chip_discover") + [true])
-	if _night():
+	if night:
 		chips.append(QuestBook.fmt("chip_night", [[("%.1f" % NIGHT_BONUS).replace(".", ","), "%.1f" % NIGHT_BONUS]]) + [true])
 	return {"icon": QuestBook.icon("kebab"), "headline": ["%s · %s" % [o["customer"], o["name"]], "%s · %s" % [o["customer"], o["name"]]],
 			"sum": "+%d" % pay, "chips": chips, "body": bool(o["across"]) or (not zag.is_empty() and float(zag.get("pay", 1.0)) > 1.0)}
@@ -2487,8 +2497,9 @@ func _kebab_result() -> void:
 	var zag := String(_order.get("zag", ""))
 	var tip := _tip(_heat, road, zag)
 	var bag_tip := tip - _tip(_plain_heat, road, zag) if has_bag() else 0
-	var bonus := NIGHT_BONUS if _night() else 1.0
-	var shop := Zaglebie.pay(zag, _night(), bool(_order.get("premium", false)))
+	var night := bool(_order.get("night", _night()))
+	var bonus := NIGHT_BONUS if night else 1.0
+	var shop := Zaglebie.pay(zag, night, bool(_order.get("premium", false)))
 	var total := roundi((fare + tip) * bonus * shop)
 	var first := bool(_order.get("first", false))
 	# Asked before the pay counts this delivery: the full-screen WHAT NEXT? comes after this receipt.

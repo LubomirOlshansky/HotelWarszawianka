@@ -3794,6 +3794,9 @@ func _padel_checkpoint_pay() -> void:
 		var entered: Array[Dictionary] = []
 		tj.enter_padel = func(info: Dictionary) -> void: entered.append(info)
 		_deska_go(true)
+		_abort()
+		_ok(loaded.keep.has(Trend.PADEL_GAMES_KEY), "CH-01 aborting on the way back keeps a decided match")
+		_deska_go(true)
 		tj.order.merge({"road": 400.0, "late": true, "flew": false}, true)
 		if legacy:
 			expected = tj.visit_pay(3)
@@ -3805,6 +3808,10 @@ func _padel_checkpoint_pay() -> void:
 		tj.arcade_done(2, 0, {})
 		_ok(loaded.zl == settled, "DESKA: accepting an already settled result never pays twice")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	_rig({Trend.PADEL_GAMES_KEY: [1, 0, 12345]})
+	_deska_go(true)
+	_abort()
+	_ok(not wallet.keep.has(Trend.PADEL_GAMES_KEY), "CH-01 aborting an undecided visit clears its games")
 
 
 ## A walk-in pays and settles Magda's own questline, even with Kuba's chapter next.

@@ -270,6 +270,15 @@ func _tab_of(key: String) -> Dictionary:
 
 
 ## The items of the tab shown.
+## Leave a Collection detail without leaving QUESTS.
+func close_tile() -> bool:
+	if tab != "collection" or coll_open < 0:
+		return false
+	coll_open = -1
+	_fill()
+	return true
+
+
 func items() -> Array:
 	var t := _tab_of(tab)
 	return t.get("items", []) if not t.is_empty() else []
@@ -379,9 +388,7 @@ func _fill_hub() -> void:
 			var bw: Array = QuestBook.words("tab_collection")
 			var back_b := _button("‹ " + Lang.pick(str(bw[0]), str(bw[1])), false, MUTED)
 			back_b.name = "tile_back"
-			back_b.pressed.connect(func() -> void:
-				coll_open = -1
-				_fill())
+			back_b.pressed.connect(close_tile)
 			_buttons.add_child(back_b)
 			_detail_buttons.append(back_b)
 			_buttons.visible = true
@@ -1041,10 +1048,14 @@ func pad(button: int) -> bool:
 			if not list.is_empty():
 				tab = str(list[i]["key"])
 				pick = -1
+				coll_open = -1
 				_quit_armed = 0.0  # a new tab asks nothing more of the QUIT before it
 				_fill()
 		JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP:
-			if hub() and not _shown.is_empty():
+			if tab == "collection" and coll_open >= 0 and not items().is_empty():
+				coll_open = wrapi(coll_open + (1 if button == JOY_BUTTON_DPAD_DOWN else -1), 0, items().size())
+				_fill()
+			elif hub() and not _shown.is_empty():
 				var at := maxi(0, _shown.find(pick))
 				select(_shown[wrapi(at + (1 if button == JOY_BUTTON_DPAD_DOWN else -1), 0, _shown.size())])
 			elif not items().is_empty():

@@ -147,6 +147,7 @@ func _initialize() -> void:
 	await _take_after_close()
 	await _food_search()
 	await _modal_input(m)
+	await _history_focus(m)
 	await _phone_edges()
 	await _trip_decisions()
 	await _standing_search()
@@ -1120,6 +1121,46 @@ func _modal_input(model: Dictionary) -> void:
 
 	vp.queue_free()
 	await process_frame
+
+
+## The message history owns focus while a playable chapter sits under it.
+func _history_focus(model: Dictionary) -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	root.add_child(vp)
+	var hud := Hud.new()
+	hud.process_mode = Node.PROCESS_MODE_ALWAYS
+	vp.add_child(hud)
+	await process_frame
+	var hub := hud.phone_hub as PhoneHub
+	var facts := model.duplicate(true)
+	facts["friends"] = [{"id": "padel", "friend": ["Kuba", "Kuba"], "title": ["Padel", "Padel"], "playable": true}]
+	var started := [0]
+	hub.next_pressed.connect(func(_kind: String, _id: String) -> void: started[0] += 1)
+	var a := InputEventJoypadButton.new()
+	a.button_index = JOY_BUTTON_A
+	a.pressed = true
+	Gamepad.note(a)
+	hud.open_phone(facts)
+	hud.messages.unseen = 1
+	hub.show_people()
+	hub._focus_pad("unread")
+	hud._open_history()
+	await process_frame
+	var owner := vp.gui_get_focus_owner()
+	_expect(owner != null and hud._history_panel.is_ancestor_of(owner), "IN-12 history has its own controller focus")
+	var down := InputEventJoypadButton.new()
+	down.button_index = JOY_BUTTON_DPAD_DOWN
+	down.pressed = true
+	vp.push_input(down)
+	vp.push_input(a)
+	a.pressed = false
+	vp.push_input(a)
+	_expect(started[0] == 0, "IN-12 a controller cannot replay a chapter underneath history")
+	owner = vp.gui_get_focus_owner()
+	_expect(hud._history_panel == null and owner != null and hub.is_ancestor_of(owner),
+			"IN-12 A closes the history and restores handset focus")
+	vp.free()
 
 
 func _phone_edges() -> void:

@@ -21,6 +21,7 @@ signal opened
 signal closed
 
 const KADR_PATH := "res://data/kadr.json"
+const Gamepad := preload("res://scripts/gamepad.gd")
 const PHOTOS := "user://photos"
 const YAW_PER_PT := 0.45
 const PITCH_PER_PT := 0.3
@@ -75,6 +76,7 @@ var _hint_pl: Label
 var _hint_en: Label
 var _buttons := {}
 var _open := false
+var _shoot_armed := true
 var _touches := {}
 var _pinch := 0.0
 var _saved_left := 0.0
@@ -151,6 +153,7 @@ func open(at: Vector3, from_yaw: float, from_pitch: float, from_size: float) -> 
 		cam.near = 1.0
 		world.add_child(cam)
 	_open = true
+	_shoot_armed = not Input.is_action_pressed("ui_accept")
 	layer.visible = true
 	_saved.visible = false
 	if hud != null:
@@ -187,6 +190,11 @@ func close() -> void:
 	closed.emit()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _open:
+		close()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not _open:
 		return
@@ -196,6 +204,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			or (button != null and button.pressed and button.button_index in [JOY_BUTTON_B, JOY_BUTTON_BACK]):
 		close()
 		get_viewport().set_input_as_handled()
+	elif button != null:
+		if button.button_index == JOY_BUTTON_A:
+			if not button.pressed:
+				_shoot_armed = true
+			elif _shoot_armed:
+				shoot()
+			get_viewport().set_input_as_handled()
+		elif button.pressed and button.button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
+			zoom_by(1.0 / 1.25 if button.button_index == JOY_BUTTON_DPAD_UP else 1.25)
+			get_viewport().set_input_as_handled()
 
 
 func _place_camera() -> void:
@@ -219,6 +237,12 @@ func zoom_by(factor: float) -> void:
 
 
 func _process(dt: float) -> void:
+	if _open:
+		if not Input.is_action_pressed("ui_accept"):
+			_shoot_armed = true
+		var stick := Gamepad.stick()
+		if stick != Vector2.ZERO:
+			orbit(-stick.x * 90.0 * dt, stick.y * 45.0 * dt)
 	if _saved_left > 0.0:
 		_saved_left -= dt
 		if _saved_left <= 0.0:
