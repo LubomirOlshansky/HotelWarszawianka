@@ -17,6 +17,7 @@ ways: its own package id (never the Play one, so the player's game on a phone is
 statistics key (it sends nothing), and its flags come from a text file, one app for every run:
     /sdcard/Android/data/PACKAGE/files/args.txt       game flags, split at white space, no "--" (chmod 666)
     /sdcard/Android/data/PACKAGE/files/result.json    the fixed bench's result
+    /sdcard/Android/data/PACKAGE/files/frames.txt     with --frame-log: a line a frame
 The run is public, so the app is kept only encrypted (tools/release_github.py), and is signed there with a
 key made for the run; the Mac's test key never leaves the Mac.
 Exit codes: 0 done, 1 refused or failed, 2 usage.
@@ -40,16 +41,24 @@ WORKFLOW = "phone-app.yml"
 ARTIFACT = "phone-app"
 PLAY_PACKAGE = "com.olshanskysoft.nocnawarszawa"
 FILES = "/sdcard/Android/data/%s/files/"
-# Two changes to the test app's own copy of the game. Injected here and not kept in the game, so that no
+# Three changes to the test app's own copy of the game. Injected here and not kept in the game, so that no
 # player's build can ever read a file of flags, and a commit older than this tool can be measured too.
-# 1. release.gd's one reader of the command line reads args.txt; --nosave is always on.
+# 1. release.gd's one reader of the command line reads args.txt on the phone; --nosave is always on. The
+#    build's own steps (the bake, the shaders) start the same code on GitHub and keep their flags.
 READER = re.compile(r"^static func game_args\(\) -> PackedStringArray:\n(?:\t.*\n)+", re.M)
 ARGS = '''static func game_args() -> PackedStringArray:
+\tif OS.get_name() != "Android":
+\t\treturn pick(OS.get_cmdline_user_args(), OS.get_cmdline_args(), OS.is_debug_build(),
+\t\t\t\tOS.has_feature(SMOKE_FEATURE))
 \tvar file := FileAccess.open("%sargs.txt", FileAccess.READ)
 \tvar args := PackedStringArray(["--nosave"])
 \tif file != null:
 \t\targs.append_array(file.get_as_text().replace("\\n", " ").replace("\\t", " ").split(" ", false))
 \tprint("test args ", args)
+\tvar tree := Engine.get_main_loop() as SceneTree
+\tif "--frame-log" in args and tree != null and not Engine.has_meta("framelog"):
+\t\tEngine.set_meta("framelog", true)
+\t\ttree.root.add_child.call_deferred((load("res://scripts/zz_framelog.gd") as GDScript).new())
 \treturn args
 '''
 # 2. The fixed bench writes its result to a file beside it, with the count of frames over 33.3 ms.
@@ -61,6 +70,8 @@ RESULT = '''\tprint("view result ", JSON.stringify(report))
 \t\tresult_file.store_string(JSON.stringify(report))
 \t\tresult_file.close()
 '''
+# 3. The frame log of a guided drive, a script of its own.
+FRAME_LOG = Path(__file__).resolve().parent / "phone_frame_log.gd"
 
 
 def package_of(suffix: str) -> str:
@@ -98,6 +109,8 @@ def prepare(app: str, suffix: str) -> None:
             print("no fixed bench in this commit: no result.json")
             continue
         path.write_text(once(pattern, new % files, path.read_text(encoding="utf-8"), name), encoding="utf-8")
+    log = once("@FILES@", files, FRAME_LOG.read_text(encoding="utf-8").replace("fills in @FILES@", "fills in the folder"), "the frame log")
+    Path(app, "game", "scripts", "zz_framelog.gd").write_text(log, encoding="utf-8")
     if Path(app, "game", "data", "stats_key.json").exists():
         raise rg.Refused("a statistics key is in the checkout: a test app must send nothing")
     print("package: %s\nflags: %sargs.txt" % (package, files))
@@ -193,7 +206,7 @@ def selftest() -> None:
         prepare(tmp, "perfa")
         assert "\nDEV_PACKAGE=%s.perfa\n" % PLAY_PACKAGE in Path(tmp, "tools/export_android.sh").read_text()
         got = Path(tmp, "game/scripts/release.gd").read_text()
-        assert FILES % (PLAY_PACKAGE + ".perfa") + "args.txt" in got and "OS.get_cmdline" not in got and "static func pick(" in got
+        assert FILES % (PLAY_PACKAGE + ".perfa") + "args.txt" in got and 'OS.get_name() != "Android"' in got and "static func pick(" in got
         assert refused(lambda: prepare(tmp, "play.x"))
     # A player's build reads no file of flags: the change lives in the test app's copy alone.
     assert "args.txt" not in (root / "game/scripts/release.gd").read_text()

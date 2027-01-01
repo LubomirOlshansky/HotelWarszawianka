@@ -93,7 +93,7 @@ jobs:
       # An export packs a script that doesn't compile without failing.
       - name: Do the changed scripts compile?
         run: |
-          for name in release dev_harness; do
+          for name in release dev_harness zz_framelog; do
             test -f "game/scripts/$name.gd" || continue
             godot --headless --path game --check-only --script "res://scripts/$name.gd" > "$RUNNER_TEMP/check.log" 2>&1 || { cat "$RUNNER_TEMP/check.log"; exit 1; }
             if grep -E 'SCRIPT ERROR|Parse Error' "$RUNNER_TEMP/check.log"; then exit 1; fi
