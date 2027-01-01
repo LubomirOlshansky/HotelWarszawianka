@@ -15723,17 +15723,28 @@ func _stand_lod2(marks, pos: PackedVector3Array, nrm: PackedVector3Array, uv: Pa
 
 ## Whole windows on every wall (2026-12-31): the window axes ran on from wherever the bake's UV.x stood, so walls
 ## began and ended with a sliver of a window at the corner. Each flat stretch of a building's wall gets a whole number of
-## axes, set in its middle (`_bay_fit`).
+## axes, set in its middle (`_bay_fit`). Two triangles that meet along a slanted edge are one wall even where the model
+## bends it a little: with axes of their own, that edge cut windows and doors into wedges (Filtrowa, 2027-01-01).
 func _fit_lod2_bays(marks, pos: PackedVector3Array, nrm: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array,
 		dropped: PackedByteArray, run: Vector2i, dress: Dictionary) -> PackedVector2Array:
 	var planes: Array = []  # [normal, a point on it, UV2.x, triangles, their spans along it]
+	var slants := {}  # the middle of a slanted edge -> its plane
 	for t in range(run.x, run.y, 3):
 		if dropped[t / 3] or uv[t].x < 0.0 and uv[t].y < -0.5 or absf(nrm[t].y) > 0.2:
 			continue
 		var n := Vector2(nrm[t].x, nrm[t].z).normalized()
 		var at := Vector2(pos[t].x, pos[t].z)
 		var plane: Array = []
-		for q: Array in planes:
+		var mids: Array[Vector3] = []
+		for k in 3:
+			var a := pos[t + k]
+			var b := pos[t + (k + 1) % 3]
+			if absf(a.y - b.y) > 0.5 and Vector2(a.x - b.x, a.z - b.z).length() > 0.5:
+				mids.append((a + b).snappedf(0.02))
+				var mate: Array = slants.get(mids[-1], [])
+				if not mate.is_empty() and n.dot(mate[0]) > 0.98 and is_equal_approx(uv2[t].x, mate[2]):
+					plane = mate
+		for q: Array in (planes if plane.is_empty() else []):
 			if n.dot(q[0]) > 0.9995 and absf((at - (q[1] as Vector2)).dot(q[0])) < 0.12 and is_equal_approx(uv2[t].x, q[2]):
 				plane = q
 				break
@@ -15747,6 +15758,8 @@ func _fit_lod2_bays(marks, pos: PackedVector3Array, nrm: PackedVector3Array, uv:
 			span = Vector2(minf(span.x, s), maxf(span.y, s))
 		(plane[3] as Array).append(t)
 		(plane[4] as Array).append(span)
+		for mid in mids:
+			slants[mid] = plane
 	for plane: Array in planes:
 		var bay := HouseTypes.bay_width(plane[2])
 		if bay <= 0.0:
@@ -17571,16 +17584,19 @@ func _build_street_furniture() -> void:
 	for i in range(0, kerbside.size() - 2, 3):
 		list.append_array([kerbside[i], kerbside[i + 1], kerbside[i + 2], i % 97])
 	var posts := _posts_by_cell()
+	var fences := _fences_by_cell()
 	for i in range(0, list.size() - 3, 4):
 		var x := float(list[i])
 		var z := float(list[i + 1])
 		var at := Vector2(x, z)
-		if _post_in_car(posts, at, float(list[i + 2])):
+		var slide := _off_fence(fences, at, float(list[i + 2]))
+		if is_nan(slide) or _post_in_car(posts, at, float(list[i + 2])):
 			continue
 		if _parked_blocked(x, z) or (not authored.has(at) and not HouseTypes.keeps_parked(at)):
 			continue  # a landmark's clear spot, or a zone that parks thinner (house types)
 		var yaw := float(list[i + 2])
-		spots.append(Transform3D(Basis(Vector3.UP, yaw), Vector3(x, terrain_height(x, z), z)))
+		var stood := at + Vector2(sin(yaw), cos(yaw)) * slide
+		spots.append(Transform3D(Basis(Vector3.UP, yaw), Vector3(stood.x, terrain_height(stood.x, stood.y), stood.y)))
 		yaws.append(yaw)
 		var paint := Models.parked_paint(x, z, int(list[i + 3]))
 		paint.a = (255.0 - paint.a) / 255.0
@@ -19529,6 +19545,60 @@ static func _post_in_car(posts: Dictionary, at: Vector2, yaw: float) -> bool:
 				if absf(local.x) < 0.95 and absf(local.y) < 2.25:
 					return true
 	return false
+
+
+## The map's fences, walls and hedges as pieces [a, b], by cells of 8 m, for `_off_fence`.
+func _fences_by_cell() -> Dictionary:
+	var out := {}
+	for l: Dictionary in data.get("lines", []):
+		if str(l["k"]) == "platform":
+			continue
+		var line: Array = l["p"]
+		for i in range(0, line.size() - 3, 2):
+			var a := Vector2(line[i], line[i + 1])
+			var b := Vector2(line[i + 2], line[i + 3])
+			if _in_sector and not _sector_rect.grow(6.0).intersects(Rect2(a, Vector2.ZERO).expand(b).grow(0.1)):
+				continue
+			var steps := maxi(1, ceili(a.distance_to(b) / 6.0))
+			for k in steps:
+				var piece := PackedVector2Array([a.lerp(b, float(k) / steps), a.lerp(b, float(k + 1) / steps)])
+				var cell := Vector2i(((piece[0] + piece[1]) / 16.0).floor())
+				if not out.has(cell):
+					out[cell] = []
+				(out[cell] as Array).append(piece)
+	return out
+
+
+const FENCE_SLIDE := 0.8   # m a car parked through a fence may be moved; where that isn't enough its bay stays empty
+
+
+## How far along itself a car parked at `at` moves to stand clear of a fence that cuts its nose or tail, NAN when it
+## can't: 170 of the map's bays had a fence through them (Leszczyńska, 2027-01-01).
+static func _off_fence(fences: Dictionary, at: Vector2, yaw: float) -> float:
+	var home := Vector2i((at / 8.0).floor())
+	var slide := 0.0
+	for cx in range(-1, 2):
+		for cz in range(-1, 2):
+			for piece: PackedVector2Array in fences.get(home + Vector2i(cx, cz), []):
+				var a := (piece[0] - at).rotated(yaw)
+				var b := (piece[1] - at).rotated(yaw)
+				if minf(a.x, b.x) > 0.9 or maxf(a.x, b.x) < -0.9:
+					continue
+				if absf(b.x - a.x) > 0.01:   # only the part beside or in the body
+					var from := a
+					var d := b - a
+					a = from + d * clampf((-0.9 - from.x) / d.x, 0.0, 1.0)
+					b = from + d * clampf((0.9 - from.x) / d.x, 0.0, 1.0)
+				if minf(a.y, b.y) > 2.15 or maxf(a.y, b.y) < -2.15:
+					continue
+				var near := minf(absf(a.y), absf(b.y))
+				if a.y * b.y <= 0.0 or 2.25 - near > FENCE_SLIDE:
+					return NAN
+				var move := (near - 2.25) * signf(a.y)
+				if slide * move < 0.0:
+					return NAN   # a fence at each end
+				slide = move if absf(move) > absf(slide) else slide
+	return slide
 
 
 ## The benches (or, with `file`, the parked cars) put on streets where the map has none (tools/bake_street_seats.py), [x, z, yaw] flat
