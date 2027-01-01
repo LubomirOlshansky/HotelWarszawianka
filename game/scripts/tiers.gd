@@ -69,20 +69,26 @@ static func floor38_flag(tier: String) -> int:
 ## signals, parked cars, columns, shelters) cast sun shadows. Ultra (A17 Pro and newer by
 ## Auto) is High plus the 4096 map and 16 reflection steps, with a budget that keeps a
 ## 1.48 MP ×1 image (the iPhone 11's look before G1, for anyone who picks it).
+## `lens_trees`: how near (m) a tree batch gets the rich crowns through a street lens. 0: no batch, the street's own shading
+## on the plain shape. Below 0: the crown of the view from above. A batch is 256 m wide, so the rich crowns reach some 400 trees
+## at once: +1.5 ms on the Galaxy A56 at High and +2.6 ms on the Nothing Phone at Low (1 January 2027). The phones' own levels
+## keep the crown from above, which cost nothing there; the street's shading (0) waits for its own number on the A56.
+## `car_lamp` false (Low): the player's car has no real light at night, only its light fan and glowing lenses. Every surface paid
+## for the second light: 2.2 ms at the median and 4.3 at p95 on the Nothing Phone, for 0.2 % of the picture (1 January 2027).
 ## `lens_windscreen_full` lets Inside use the opaque screen copy and a second layer of drops. Missing means true.
 const QUALITY := [
-	{"name": "Low", "lens_budget": 0.26, "lens_weather": true, "lens_windscreen_full": false, "lens_benches": 40.0, "lens_sight": 140.0, "lens_shadow": 110.0, "lens_fine": 40.0, "lens_street": 140.0, "lens_people": 90.0, "lens_parked": 110.0, "glass_mode": 0, "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
+	{"name": "Low", "car_lamp": false, "lens_trees": -1.0, "lens_upscale": 1, "lens_outline": 0.6, "lens_birth": 120.0, "lens_budget": 0.26, "lens_weather": true, "lens_windscreen_full": false, "lens_benches": 40.0, "lens_sight": 140.0, "lens_shadow": 110.0, "lens_fine": 40.0, "lens_street": 140.0, "lens_people": 90.0, "lens_parked": 110.0, "glass_mode": 0, "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
 		"reflect": 0, "reflect_refine": 0, "streaks": 64, "wheel_spray": 24, "traffic": 0.55, "people": 24, "small_shadows": false, "tree_limbs": false, "panel_holes": true,
 		"street_props": 2, "simple_snow": true, "cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4, "boars": 3},
-	{"name": "Medium", "lens_sight": 170.0, "lens_shadow": 70.0, "lens_fine": 50.0, "lens_street": 170.0, "lens_people": 110.0, "lens_parked": 130.0, "glass_mode": 1, "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
+	{"name": "Medium", "lens_trees": -1.0, "lens_upscale": 1, "lens_outline": 0.64, "lens_birth": 140.0, "lens_benches": 55.0, "lens_sight": 170.0, "lens_shadow": 70.0, "lens_fine": 50.0, "lens_street": 170.0, "lens_people": 110.0, "lens_parked": 130.0, "glass_mode": 1, "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
 		"reflect": 6, "reflect_refine": 0, "streaks": 160, "wheel_spray": 48, "traffic": 0.8, "people": 40, "small_shadows": false, "panel_holes": true,
 		"simple_snow": true, "drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8, "boars": 4},
-	{"name": "High", "lens_sight": 300.0, "lens_shadow": 110.0, "lens_shadow_size": 1024, "lens_fine": 70.0, "lens_street": 190.0, "lens_people": 110.0, "lens_parked": 130.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0, "wheel_spray": 96,
+	{"name": "High", "lens_trees": -1.0, "lens_upscale": 2, "lens_outline": 0.7, "lens_birth": 180.0, "lens_benches": 80.0, "lens_sight": 300.0, "lens_shadow": 110.0, "lens_shadow_size": 1024, "lens_fine": 70.0, "lens_street": 190.0, "lens_people": 110.0, "lens_parked": 130.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0, "wheel_spray": 96,
 		"reflect": 10, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true},
-	{"name": "Ultra", "lens_sight": 380.0, "lens_shadow": 110.0, "lens_fine": 110.0, "lens_street": 230.0, "lens_people": 140.0, "lens_parked": 170.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0, "wheel_spray": 96, "fine_people": true,
+	{"name": "Ultra", "lens_trees": 60.0, "lens_upscale": 2, "lens_outline": 0.7, "lens_birth": 220.0, "lens_benches": 110.0, "lens_sight": 380.0, "lens_shadow": 110.0, "lens_fine": 110.0, "lens_street": 230.0, "lens_people": 140.0, "lens_parked": 170.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0, "wheel_spray": 96, "fine_people": true,
 		"reflect": 16, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true,
 		"msaa": Viewport.MSAA_4X, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "boars": 7},
-	{"name": "Max", "lens_sight": 440.0, "lens_shadow": 110.0, "lens_fine": 440.0, "lens_street": 340.0, "lens_people": 200.0, "lens_parked": 260.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 8192, "glow": true, "rain": 1.0, "wheel_spray": 96, "fine_people": true,
+	{"name": "Max", "lens_trees": 80.0, "lens_upscale": 2, "lens_outline": 0.7, "lens_birth": 260.0, "lens_benches": 140.0, "lens_sight": 440.0, "lens_shadow": 110.0, "lens_fine": 150.0, "lens_street": 340.0, "lens_people": 200.0, "lens_parked": 260.0, "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 8192, "glow": true, "rain": 1.0, "wheel_spray": 96, "fine_people": true,
 		"reflect": 16, "reflect_refine": 3, "streaks": 512, "traffic": 1.0, "people": 60, "small_shadows": true,
 		"fine_trees": true, "msaa": Viewport.MSAA_4X, "aniso": Viewport.ANISOTROPY_16X, "lod": 0.0,
 		"soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH, "boars": 7},
@@ -152,7 +158,7 @@ static var blocks := false
 ## in step. No level of its own: `drawn` says LOW for it.
 const BLOCKS := 5
 const BLOCKS_NAME := "Blocks"
-const BLOCKS_ROW := {"lens_benches": 25.0, "budget": 0.12, "rain": 0.25, "streaks": 0, "wheel_spray": 0, "traffic": 0.4, "people": 12, "street_props": 1,
+const BLOCKS_ROW := {"lens_trees": -1.0, "lens_upscale": 0, "lens_outline": 0.7, "lens_birth": 120.0, "lens_benches": 25.0, "budget": 0.12, "rain": 0.25, "streaks": 0, "wheel_spray": 0, "traffic": 0.4, "people": 12, "street_props": 1,
 		"drift_smoke": 12, "drift_crowd": 200, "drift_flames": 2, "boars": 2}
 
 ## A check can stand in for another platform. The iOS export ships without the baked Blocks pieces.
@@ -276,10 +282,10 @@ static func set_soft_filter(want: int) -> bool:
 static var overrides: Dictionary = {}
 
 
-static func value(quality: int, key: String, fallback: Variant = null) -> Variant:
+static func value(quality: int, key: String, fallback: Variant = null, blocks_on := blocks) -> Variant:
 	if overrides.has(key):
 		return overrides[key]
-	if blocks and quality == LOW and BLOCKS_ROW.has(key):
+	if blocks_on and quality == LOW and BLOCKS_ROW.has(key):
 		return BLOCKS_ROW[key]
 	var q: Dictionary = QUALITY[clampi(quality, 0, QUALITY.size() - 1)]
 	return q.get(key, fallback)
@@ -591,6 +597,30 @@ static func mac_scale(size: Vector2) -> int:
 	return k
 
 
+## Judge the device before Auto applies any saved or live demotion.
+static func strong_device(base: int, platform: String, mac_mode: bool) -> bool:
+	return base >= HIGH or mac_mode or platform in ["macOS", "Windows", "Linux", "FreeBSD", "NetBSD", "OpenBSD", "BSD"]
+
+
+## Only a hand-picked Blocks, Low or Medium can spend spare capacity on the street image.
+static func enhanced_street(level: int, choice: int, strong: bool, blocks_on: bool) -> bool:
+	if blocks_on:
+		return strong and choice == BLOCKS and level == LOW
+	return strong and choice == level and (level == LOW or level == MEDIUM)
+
+
+## A hand-picked Low on strong hardware uses the player's cap. Explicit tests still win.
+static func frame_cap(level: int, requested: int, enhanced: bool, forced: int, uncapped: bool) -> int:
+	if uncapped:
+		return 0
+	if forced >= 0:
+		return forced
+	var limit := int(value(level, "cap", 0))
+	if enhanced and level == LOW and not overrides.has("cap"):
+		limit = 0
+	return mini(requested, limit) if limit > 0 else requested
+
+
 ## Whole screen pixels per image pixel for a screen `size` (pixels), a style's `lines` and a
 ## quality level: the style's own scale, the level's step coarser, then coarser until the
 ## image (the screen's size divided by it, as SubViewportContainer.stretch_shrink rounds it)
@@ -601,18 +631,30 @@ static func mac_scale(size: Vector2) -> int:
 static var full_image := false
 
 
-static func image_scale(size: Vector2, lines: float, quality: int, street := false) -> int:
+static func image_scale(size: Vector2, lines: float, quality: int, street := false, enhanced := false,
+		blocks_on := blocks) -> int:
 	if (full_image or bool(value(quality, "full", false))) and not overrides.has("scale"):
 		return 1  # the screen's own pixels: no budget (Settings' Full, or --gfx=full=true)
 	if overrides.has("scale"):
 		return maxi(1, int(overrides["scale"]))
-	var k := own_scale(size, lines, quality)
-	if mac:
+	enhanced = enhanced and street
+	var step := int(value(quality, "step"))
+	if enhanced and quality == MEDIUM and not overrides.has("step"):
+		step = 0
+	var k := own_scale(size, lines, quality, step)
+	if mac and not enhanced:
 		return k  # the Mac's own budget (mac_scale)
-	var budget := float(value(quality, "budget")) * 1e6
-	# Keep Blocks' smaller budget. An explicit budget pins a controlled pair.
+	var budget := float(value(quality, "budget", null, blocks_on))
 	if street and not overrides.has("budget"):
-		budget = minf(budget, float(value(quality, "lens_budget", INF)) * 1e6)
+		if enhanced and quality == MEDIUM:
+			budget = 0.96
+		if enhanced and blocks_on:
+			budget = 0.26  # Low's ordinary street image: the cubes stay chunky, their edges stop crawling
+		var lens_budget := float(value(quality, "lens_budget", INF))
+		if enhanced and quality == LOW and not overrides.has("lens_budget"):
+			lens_budget = 0.50
+		budget = minf(budget, lens_budget)
+	budget *= 1e6
 	while k < 64 and floorf(size.x / k) * floorf(size.y / k) > budget:
 		k += 1
 	return k
@@ -620,7 +662,7 @@ static func image_scale(size: Vector2, lines: float, quality: int, street := fal
 
 ## Loop G1b: the style's own scale at a level, before the budget: the most whole screen pixels
 ## that keep the style's lines (at least 1), the level's step coarser.
-static func own_scale(size: Vector2, lines: float, quality: int) -> int:
+static func own_scale(size: Vector2, lines: float, quality: int, step := int(value(quality, "step"))) -> int:
 	if overrides.has("scale"):
 		return maxi(1, int(overrides["scale"]))
 	if full_image or bool(value(quality, "full", false)):
@@ -630,8 +672,8 @@ static func own_scale(size: Vector2, lines: float, quality: int) -> int:
 		# fps); on a phone Max is x2 (the perf thread's levels, 2026-11-20).
 		if quality == EXPERIMENTAL:
 			return 1
-		return mac_scale(size) + int(value(quality, "step"))
-	return maxi(1, floori(size.y / lines)) + int(value(quality, "step"))
+		return mac_scale(size) + step
+	return maxi(1, floori(size.y / lines)) + step
 
 
 ## A choice (AUTO or a level) by name or number for --quality= (-2: not one).

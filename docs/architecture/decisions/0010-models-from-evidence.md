@@ -14,6 +14,7 @@ six groups of giant columns, because the photo downloads were blocked, the brief
 the 3D views", 3D Tiles blur columns, and the builder scored its own work.
 
 ## Decision
+For a building modelled by hand, new or refit. An ordinary house dressed by a rule, a kit or data keeps its measured map shape (since 2027-01-01).
 - Shape first, from 3D (ADR-0009): storeys, setbacks, roofs and which parts are a neighbour's.
 - Night: the spec names the night photo and the light elements.
 - Every side a street or square sees has a street-level photo before the brief; hero sides
@@ -32,3 +33,4 @@ A building lane keeps hitting legacy lists for specs it did not mean to change.
 
 ## History
 - 2026-11-28: S5. 2026-11-29: S6. 2026-12-06: S7 (#1408); written (backfilled).
+- 2027-01-01: scope narrowed to modelled buildings (F, 2026-12-31: work on what is seen and rework more of the city instead of each house in depth; `docs/design/street-rounds.md`).

@@ -162,9 +162,10 @@ func _game_clock() -> void:
 	root.add_child(main.hud)
 	main.hud.full_map = fm
 	main.tod = t
-	main.stories = StoryQuests.new()
-	main.stories.clock = func() -> Array: return [t.local_clock()["hour"], t.local_clock()["weekday"]]
-	main.stories.defs = [{"id": "watch_test", "pl": "Wieczór", "en": "Evening", "who": ["Ada", "Ada"],
+	var stories := StoryQuests.new()
+	main.stories = stories
+	stories.clock = func() -> Array: return [t.local_clock()["hour"], t.local_clock()["weekday"]]
+	stories.defs = [{"id": "watch_test", "pl": "Wieczór", "en": "Evening", "who": ["Ada", "Ada"],
 			"at": Vector2(100, 0), "hours": Vector2(17, 22)}]
 	main._fill_map_list(main._quest_entries())
 	main._wire_full_map()

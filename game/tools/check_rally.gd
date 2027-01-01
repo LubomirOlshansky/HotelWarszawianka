@@ -493,7 +493,20 @@ func _parked_once(a: Node, id: String) -> void:
 	_expect(a._scene._parked[0].is_in_group(MapBuilder.SMALL_CASTERS) and (a._scene._parked[0].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON) == bool(Tiers.value(Tiers.level, "small_shadows", false)),
 			"R5 %s: the parked cars' shadows do not follow the graphics level" % id)
 	a._scene.seen_from(false)
-	_expect(a._scene._parked[0].visibility_range_end > 0.0, "R5 %s: from behind the car every parked car is drawn, however far" % id)
+	## Two cars spread across a lot exercise the mesh bounds, at creation and after a quality change.
+	a._scene.park(Transform3D(Basis.IDENTITY, Vector3(50.0, 0.0, 5.0)))
+	a._scene._draw_parked()
+	var lot: MeshInstance3D = a._scene._parked[0]
+	var radius := lot.mesh.get_aabb().size.length() * 0.5
+	var was := Tiers.level
+	_expect(radius > 20.0 and is_equal_approx(lot.visibility_range_end, RallyScene.reach("lens_parked") + radius),
+			"R5 %s: a new parked lot clipped its near edge" % id)
+	Tiers.level = Tiers.LOW if was == Tiers.EXPERIMENTAL else Tiers.EXPERIMENTAL
+	a._scene._process(0.0)
+	_expect(is_equal_approx(lot.visibility_range_end, RallyScene.reach("lens_parked") + radius),
+			"R5 %s: a tier change dropped the parked lot's radius" % id)
+	Tiers.level = was
+	a._scene.seen_from(false)
 	for m: float in [a._scene.stage.line_at, a._scene.stage.finish_at]:  # an arch and its word go together
 		var at: Vector2 = a._scene.stage.point(m)
 		var top: float = a._scene.stage.ys[a._scene.stage._i(m)] + RallyScene.ARCH_CLEAR - 1.0
