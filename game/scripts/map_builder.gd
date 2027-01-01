@@ -19731,10 +19731,27 @@ func _posts_by_cell() -> Dictionary:
 			if not out.has(cell):
 				out[cell] = []
 			(out[cell] as Array).append(p)
+	# A bench is longer than a post: its middle and both ends (13 of the map's benches stood inside a car).
+	var benches: Array = data.get("benches", [])
+	for i in range(0, benches.size() - 2, 3):
+		var mid := Vector2(benches[i], benches[i + 1])
+		if _in_sector and not _sector_rect.grow(6.0).has_point(mid):
+			continue
+		for p: Vector2 in _bench_points(mid, float(benches[i + 2])):
+			var cell := Vector2i((p / 8.0).floor())
+			if not out.has(cell):
+				out[cell] = []
+			(out[cell] as Array).append(p)
 	return out
 
 
-## Whether a trunk or a lamp stands inside the body of a car parked at `at`: about 160 of the map's own bays lie on
+## Where a bench at `at`, turned by `yaw`, must keep clear of a parked car: its middle and its two ends.
+static func _bench_points(at: Vector2, yaw: float) -> Array[Vector2]:
+	var along := Vector2(cos(yaw), -sin(yaw)) * 0.8
+	return [at, at + along, at - along]
+
+
+## Whether a trunk, a lamp, a bike rack or a bench stands inside the body of a car parked at `at`: about 160 of the map's own bays lie on
 ## one, and from behind the car the trunk grew out of a roof (2026-12-31). Such a bay stays empty.
 static func _post_in_car(posts: Dictionary, at: Vector2, yaw: float) -> bool:
 	var home := Vector2i((at / 8.0).floor())

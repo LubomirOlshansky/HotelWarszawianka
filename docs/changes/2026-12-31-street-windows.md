@@ -61,3 +61,4 @@
 - fixed: 125 of 434 modelled street blocks carry a stone band along the foot of their walls, up to 2.2 m high, and it covered the doors and shop windows their walls draw (`_foot_band` in `landmarks/fronts.gd`)
 - fixed: 61 pairs of the map's parked cars stood inside each other, others on a bike rack; the second one of a pair and those bays stay empty (`_on_other_car`, `_posts_by_cell`)
 - fixed: washing on loggias hung in the air as a row of bright flags; it hangs on a cord now, in washed-out colours, on half as many
+- fixed: 13 of the map's benches stood inside a parked car; a bay with a bench in it stays empty (`_bench_points`, held by `check_house_types.gd`)

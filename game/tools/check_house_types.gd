@@ -846,6 +846,10 @@ func _whole_windows() -> void:
 		_expect(inside == bool(row[1]), "a car %.1f m beside another: inside it %s" % [row[0], inside])
 		if not inside:
 			placed.append(Transform3D(Basis.IDENTITY, Vector3(row[0], 0.0, 0.0)))
+	# A bench across a car's side reaches into it with its end; the same bench along the side stays clear.
+	for row: Array in [[0.0, true], [PI / 2.0, false]]:
+		var posts := {Vector2i.ZERO: MapBuilder._bench_points(Vector2(1.5, 0.0), row[0])}
+		_expect(MapBuilder._post_in_car(posts, Vector2.ZERO, 0.0) == bool(row[1]), "a bench 1.5 m from a car's middle, turned %.1f: in the car %s" % row)
 
 
 func _lod2_wall_arrays() -> Array:
