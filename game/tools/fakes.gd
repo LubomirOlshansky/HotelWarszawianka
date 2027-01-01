@@ -1070,6 +1070,10 @@ class BuilderMap extends Node3D:
 				f["rim"] = 0.0
 			_sunk.append(mb.sunk_entry(f, 0.0, 10.0))
 
+	## No lanes here, so no traffic ever brushes a stop's railing.
+	func stop_rail_clear(_a: Vector2, _b: Vector2, _y: float) -> bool:
+		return true
+
 	## map_builder.gd's collider by class (step 1, solid classes): here one bag. The site's hint (`_drawn`, city objects
 	## step 4) is check_colliders.gd's, not the builders' checks'.
 	func _solid(_cls: StringName, faces: PackedVector3Array, _drawn := {}) -> void:
@@ -1105,7 +1109,7 @@ class BuilderMap extends Node3D:
 	func ground_height(_x: float, _z: float) -> float:
 		return 0.0
 
-	func platform_top(_x: float, _z: float) -> float:
+	func platform_top(_x: float, _z: float, _raised_only := false, _group := -1) -> float:
 		return NAN
 
 	func tunnel_floor_under(_x: float, _z: float) -> float:

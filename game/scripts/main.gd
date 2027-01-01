@@ -83,13 +83,10 @@ const Jobs := preload("res://scripts/jobs.gd")
 ## Loop 2d-1: Łuber, the app-taxi side job.
 const Rides := preload("res://scripts/rides.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
-const PlacZamkowyLife := preload("res://scripts/plac_zamkowy_life.gd")
 ## Loop MW-1: MOJA WARSZAWA, the city notebook.
 const Notebook := preload("res://scripts/notebook.gd")
 ## Loop MW-6: the eggs as notebook cards, KASETA and Fotka.
 const EggBook := preload("res://scripts/egg_book.gd")
-const Tape := preload("res://scripts/tape.gd")
-const Napkin := preload("res://scripts/napkin.gd")
 const Fotka := preload("res://scripts/fotka.gd")
 const PromoMode := preload("res://scripts/promo_mode.gd")
 ## Loop 3h slice 1: the demo's districts (discovery, "?" marks, completion).
@@ -114,7 +111,6 @@ const Dziki := preload("res://scripts/dziki.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
 const CoffeeRun := preload("res://scripts/coffee_run.gd")
-const RoundupJob := preload("res://scripts/roundup_job.gd")
 const Weather := preload("res://scripts/weather.gd")
 const Controls := preload("res://scripts/drive_controls.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")  # the gamepad loop
@@ -134,8 +130,6 @@ const Governor := preload("res://scripts/governor.gd")
 ## Loop 3g-1: the police (police.gd; its block below, "loop 3g-1: the police").
 const Police := preload("res://scripts/police.gd")
 const Buses := preload("res://scripts/buses.gd")
-const OldTram := preload("res://scripts/old_tram.gd")
-const CampusCart := preload("res://scripts/campus_cart.gd")
 const PlaceScenes := preload("res://scripts/place_scenes.gd")
 const RoadLife := preload("res://scripts/road_life.gd")
 const Rules := preload("res://scripts/road_rules.gd")
@@ -172,7 +166,6 @@ const StoryQuests := preload("res://scripts/story_quests.gd")
 ## THE TAPCZAN's door, room, beer pong and the tipsy drive after (tapczan.gd, F 2026-11-24).
 const Tapczan := preload("res://scripts/tapczan.gd")
 ## Bokiem na Narodowym's stadium (drift_stadium.gd) and the venue owner (venues.gd).
-const DriftStadium := preload("res://scripts/drift_stadium.gd")
 const Venues := preload("res://scripts/venues.gd")
 const LoudCars := preload("res://scripts/loud_cars.gd")
 const CrazyDrivers := preload("res://scripts/crazy_drivers.gd")
@@ -356,7 +349,7 @@ var dialogue: Dialogue
 var jobs: Jobs
 var eggs: Node3D
 ## 2026-11-10: Plac Zamkowy's tourists and pigeons (plac_zamkowy_life.gd), asleep unless the player is near.
-var zamkowy_life: PlacZamkowyLife
+var zamkowy_life: Node3D  # plac_zamkowy_life.gd, loaded as it is made (TD-55)
 ## Loop MW-1: the notebook and its flags: --notebook[=chapter|place id] (open it; "" none),
 ## --found=, --place=<id> (the car at the place), --notes-log.
 var notes: Notebook
@@ -367,7 +360,7 @@ var notes: Notebook
 ## a photo after 2 s), --fotka-shot=S (a photo S s after --fotka opens), --photo-log.
 var egg_book: EggBook
 ## The napkin, LISTA (napkin.gd): story-arc places where Warsaw lives, after chapter 1.
-var napkin: Napkin
+var napkin: Node  # napkin.gd, loaded as it is made (TD-55)
 ## Loop 3h slice 1: the districts (districts.gd) and their flags: --district=<id> (that district's
 ## "discovered" card at the first check), --districts=all|none|<id>[:jobs],... (the record, in
 ## memory), --districts-log.
@@ -392,7 +385,7 @@ var play_stats: PlayStats
 var street_records: Node
 static var _stats_launch := PlayStats.Launch.new()  # New Game reloads this scene in the same process.
 var _keep := QualityKeep.new()  # perf thread: manual levels kept, Experimental saved (quality_keep.gd)
-var tape: Tape
+var tape: Node3D  # tape.gd, loaded as it is made (TD-55)
 var fotka: Fotka
 ## F 2026-11-20: Promo Mode (promo_mode.gd), the trailer's framing tools; off by default.
 var promo: PromoMode
@@ -435,9 +428,9 @@ var buses: Buses
 var roof_tricks: Node  # what the load on the roof does in the city (roof_tricks.gd)
 ## The vintage-tram loop (old_tram.gd): the old two-car set on summer weekends, E39; flags
 ## --old-tram (the set now near the car; =follow: and the car kept behind it), --tram-log.
-var old_tram: OldTram
+var old_tram: Node  # old_tram.gd, loaded as it is made (TD-55)
 ## The University guards' cart round the main campus (campus_cart.gd, F 2026-11-15).
-var campus_cart: CampusCart
+var campus_cart: Node3D  # campus_cart.gd, loaded as it is made (TD-55)
 ## Crash scenes (crash_scenes.gd, 2026-11-01): a fender bender with a police car and an ambulance
 ## now and then on a road ahead; in a normal launch only (test runs repeat). Flags --crash=now (a
 ## scene 45-80 m ahead at the start, for shots), --crash=X,Z (one on the fitting road nearest that
@@ -458,7 +451,7 @@ var crawl: Activity
 var tapczan: Tapczan
 var chairs: Node  # the office-chair race (chair_race.gd): its QUESTS row and facts (PR 3b)
 ## The drift stadium (--drift=free, the DEV page's BOKIEM) and the scenes off the map that joined venues.gd.
-var drift: DriftStadium
+var drift: Activity
 var venues := Venues.new()
 ## Sekretny rave (rave.gd): flags --rave-call (LEKTI and Mati's call now), --rave-smola (Mati's
 ## Smoła night now), --rave=on / --rave=day (that rave on at any hour), --rave-spot=ID, --rave=0,
@@ -1910,7 +1903,7 @@ func _build_world() -> void:
 	# chain compiles, and those trees together are the launch's memory peak (check_load_memory.gd).
 	for flown: GDScript in [load("res://scripts/striker_lift.gd"), load("res://scripts/cow_lift.gd"), load("res://scripts/speaker_lift.gd")]: (func(a: Activity) -> void: _join(a, self, _ev_free.bind(a))).call(flown.new())  # flown from the air too
 	await LoadYield.tick("ev_tow")
-	drift = venues.join("stadium", _join(load("res://scripts/drift_event.gd").new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
+	drift = venues.join("stadium", _join(load("res://scripts/drift_event.gd").new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as Activity  # Darek's call; DEV asks in
 	chairs = venues.join("chairs", _join(load("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
 	venues.join("river", _join(load("res://scripts/river_race.gd").new(), world), "boat")  # DEV; loaded here, so the launch peak stays as it was
 	for v: Script in [load("res://scripts/vipkac_shop.gd"), load("res://scripts/vipkac_drop.gd"), load("res://scripts/closed_race.gd"), load("res://scripts/rally.gd"), load("res://scripts/wedding.gd"), load("res://scripts/bus_tour.gd"), load("res://scripts/boar_rush.gd"), load("res://scripts/toilet_run.gd"), load("res://scripts/taken_way.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go); the sightseeing bus
@@ -2586,7 +2579,7 @@ func _build_side_jobs(data: Dictionary, world: Node3D) -> void:
 	eggs.setup(nodes, data)
 	if flags.solo_site != "":
 		eggs.visible = false  # a landmark alone (--solo): no easter-egg markers
-	zamkowy_life = PlacZamkowyLife.new()
+	zamkowy_life = load("res://scripts/plac_zamkowy_life.gd").new()
 	world.add_child(zamkowy_life)
 	zamkowy_life.setup(map)
 	zamkowy_life.use_flags(flags)  # --pigeons-at (videos)
@@ -2665,7 +2658,7 @@ func _build_storefronts(data: Dictionary, world: Node3D) -> void:
 	# none without the side jobs), under main.gd in the frame just before jobs.gd, as when jobs.gd
 	# stepped it first. The director says when it may offer itself, with the round-up's own test for
 	# everything outside the kit (jobs.gd's: nothing else on, no kebab or słoiki of its own).
-	_add(_install(RoundupJob.new(), self, jobs.get_index() if jobs != null else -1),
+	_add(_install(load("res://scripts/roundup_job.gd").new(), self, jobs.get_index() if jobs != null else -1),
 			func() -> bool: return jobs._free() and not jobs.own_busy())
 
 
@@ -3696,7 +3689,7 @@ func _ev_free(a: Activity = null) -> bool:
 func _build_old_tram(world: Node3D) -> void:
 	if trams == null:
 		return
-	old_tram = OldTram.new()
+	old_tram = load("res://scripts/old_tram.gd").new()
 	old_tram.name = "OldTram"
 	old_tram.trams = trams
 	old_tram.sfx = sfx
@@ -3723,7 +3716,7 @@ func _build_old_tram(world: Node3D) -> void:
 func _build_campus_cart(world: Node3D) -> void:
 	if flags.solo_site != "":
 		return  # a landmark alone (--solo): no cart driving through its turntable
-	campus_cart = CampusCart.new()
+	campus_cart = load("res://scripts/campus_cart.gd").new()
 	campus_cart.name = "CampusCart"
 	campus_cart.map = map
 	campus_cart.dialogue = dialogue
@@ -4095,7 +4088,7 @@ func _build_moments(data: Dictionary, world: Node3D) -> void:
 		egg_book.probe = _egg_state
 		if flags.found_eggs != "":
 			egg_book.preset(flags.found_eggs)
-	napkin = Napkin.new()
+	napkin = load("res://scripts/napkin.gd").new()
 	napkin.name = "Napkin"
 	napkin.wallet = wallet
 	napkin.hud = hud
@@ -4104,7 +4097,7 @@ func _build_moments(data: Dictionary, world: Node3D) -> void:
 	napkin.skip_to = _story_skip_to; napkin.world_free = _world_free; napkin.dialogue = dialogue  # the cards; the city's words
 	add_child(napkin)
 	napkin.setup(places, data.get("origin", [52.234, 21.024]))
-	tape = Tape.new()
+	tape = load("res://scripts/tape.gd").new()
 	tape.name = "Tape"
 	tape.wallet = wallet
 	tape.hud = hud
@@ -4379,7 +4372,7 @@ func _start_moment() -> void:
 		if harness != null: harness._egg_place()
 	# A tape egg (E36, E37) plays its then card here too.
 	if flags.tape_flag != "" and tape != null:
-		var i := tape.index_of(flags.tape_flag)
+		var i: int = tape.index_of(flags.tape_flag)
 		if i >= 0:
 			_put_car_near(tape.spots[i]["at"], 20.0)
 			print("tape: --tape=%s, the car at %.1f, %.1f heading %.0f" % [flags.tape_flag, car.global_position.x, car.global_position.z,

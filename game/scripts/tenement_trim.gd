@@ -44,6 +44,7 @@ const CRENEL_STEP := 2.2
 
 ## Counts for the build's report: cornice edges, shop fronts, triangles added.
 static var balconies := 0
+const RAIL_DARK := 0.36         ## a rail darker than this is drawn as bars
 static var cornices := 0
 static var shops := 0
 static var triangles := 0
@@ -201,6 +202,12 @@ static func _slab_rail(out: Dictionary, a: Vector3, b: Vector3, n: Vector3, slab
 	RoofDress._tri2(out, a + o, b + o, b, up, up, up, inside - Vector3.UP * 3.0)
 	RoofDress._tri2(out, a + o, b, a, up, up, up, inside - Vector3.UP * 3.0)
 	var r := Vector3.UP * RAIL_H
+	if rail.get_luminance() < RAIL_DARK:
+		_bars(out, a + o, b + o, n, rail)
+		_bars(out, a, a + o, (a - b).normalized(), rail)
+		_bars(out, b, b + o, (b - a).normalized(), rail)
+		triangles += 4
+		return
 	RoofDress._tri2(out, a + o, b + o, b + o + r, rail, rail, rail, inside)
 	RoofDress._tri2(out, a + o, b + o + r, a + o + r, rail, rail, rail, inside)
 	RoofDress._tri2(out, a, a + o, a + o + r, rail, rail, rail, (a + b) * 0.5 + r * 0.5)
@@ -208,6 +215,23 @@ static func _slab_rail(out: Dictionary, a: Vector3, b: Vector3, n: Vector3, slab
 	RoofDress._tri2(out, b, b + o, b + o + r, rail, rail, rail, (a + b) * 0.5 + r * 0.5)
 	RoofDress._tri2(out, b, b + o + r, b + r, rail, rail, rail, (a + b) * 0.5 + r * 0.5)
 	triangles += 12
+
+
+## A dark rail from p to q at the slab's level: a handrail and upright bars, the wall seen between them. Closed, it was a
+## black box on the wall (F, 2026-12-31).
+static func _bars(out: Dictionary, p: Vector3, q: Vector3, n: Vector3, rail: Color) -> void:
+	var inside := (p + q) * 0.5 - n * 2.0
+	var along := (q - p).normalized() * 0.04
+	var count := maxi(1, roundi(p.distance_to(q) / 0.55))
+	var strips := [[p + Vector3.UP * (RAIL_H - 0.08), q + Vector3.UP * (RAIL_H - 0.08), 0.08]]
+	for k in count:
+		var at := p.lerp(q, (k + 0.5) / count)
+		strips.append([at - along, at + along, RAIL_H - 0.08])
+	for s: Array in strips:
+		var up: Vector3 = Vector3.UP * float(s[2])
+		RoofDress._tri2(out, s[0], s[1], s[1] + up, rail, rail, rail, inside)
+		RoofDress._tri2(out, s[0], s[1] + up, s[0] + up, rail, rail, rail, inside)
+		triangles += 2
 
 
 ## Tamka 10/12's attic (F's photo): a plain parapet band with a row of small dark square openings

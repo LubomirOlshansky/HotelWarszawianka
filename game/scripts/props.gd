@@ -1693,7 +1693,7 @@ static func add_kiosk(st: SurfaceTool, xf: Transform3D, graphite_counter := fals
 ## A round concrete planter (Warsaw's street bowls), 1.2 m across and 0.6 m tall, full of
 ## flowers of one colour among green leaves. ~110 tris.
 static func add_planter(st: SurfaceTool, xf: Transform3D, flower: Color, oblong := false) -> void:
-	var stone := Color("#b9b5ac")
+	var stone := Color("#8f8b84")
 	if oblong:
 		_xbox(st, xf, Vector3(0, 0.25, 0), Vector3(1.55, 0.5, 0.73), stone)
 		_xbox(st, xf, Vector3(0, 0.57, 0), Vector3(1.38, 0.2, 0.57), flower)

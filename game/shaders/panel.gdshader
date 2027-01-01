@@ -76,6 +76,7 @@ const vec2 BOARDS = vec2(0.6, 1.35);
 // W5: the pixel floors' cap, in widths of the pixel's narrow side on the panel (panel_rule.gd GRAZE).
 const float GRAZE = 2.0;
 
+const float WIRE = 0.14;
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 
 varying vec3 world_pos;
@@ -176,6 +177,12 @@ void fragment() {
 	float cell = CELL * exp2(max(ceil(log2(max(max(px, pxv) / CELL, 1e-6))), 0.0));
 	vec2 grid = floor(vec2(u, v) / cell);
 	float keep = step(hash12(grid + vec2(h_seed.y * 17.0, 0.0)), 1.0 - colour.a);
+	// From a car the stipple of a wire mesh fell apart into loose black specks: through the street lens it is crossed
+	// wires, WIRE m apart or more so that a gap stays a few pixels wide.
+	float weave = WIRE * exp2(max(ceil(log2(max(4.0 * max(px, pxv) / WIRE, 1e-6))), 0.0));
+	vec2 wires = abs(fract(vec2(u + v, u - v) / weave) - 0.5) * weave;
+	float mesh = step(min(wires.x, wires.y), 0.7 * MIN_PX * max(fpx, fpxv));
+	keep = mix(keep, mesh, (1.0 - PROJECTION_MATRIX[3].w) * (1.0 - leaf.a) * step(colour.a, 0.999));
 	float ribs = max(post_col.a, 1e-3);
 	float rib = step(0.001, post_col.a) * step(abs(fract(v / ribs + 0.5) - 0.5) * ribs, MIN_PX * fpxv * 0.5);
 	// W5: the leaves (a row with a leaf colour) on the stipple's cells under the leafy edge; a closed

@@ -15,7 +15,7 @@ extends "res://scripts/place.gd"
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
 const Pixel := preload("res://scripts/pixel_font.gd")
-const Chairs := preload("res://scripts/chair_race.gd")
+const Chairs := preload("res://scripts/chair_table.gd")
 
 ## The door's frame on the tower's south face (map x, z): the face runs along FACE (from the outline's
 ## points (-2720.2, 229.1) to (-2724.3, 230.8)), its outward normal towards the drive.
