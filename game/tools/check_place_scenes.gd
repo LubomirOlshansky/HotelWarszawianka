@@ -372,5 +372,14 @@ func _pavement() -> void:
 				people._walk(n, DT)
 		back = maxi(back, inside.call())
 	_expect(back > 0, "nobody walks there after the scene")
+	# One of two figures far from the map's middle leaves: the bounds stay with the other.
+	for i in 2:
+		for c in 12:
+			people._scene_buf[i * 16 + c] = [1.0, 0.0, 0.0, 900.0 + i, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 900.0][c]
+	people._draw_scene()
+	people.clear_scene(0)
+	people._draw_scene()
+	var box := people._scene_mmi.multimesh.custom_aabb
+	_expect(box.size.x < 10.0 and box.has_point(Vector3(901, 0, 900)), "an emptied place stretches the cast's bounds to %s" % box)
 	people.free()
 	map.free()
