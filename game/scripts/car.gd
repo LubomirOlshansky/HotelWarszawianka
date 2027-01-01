@@ -637,6 +637,13 @@ var tail_starts: Array[Vector3] = []
 var _spot: SpotLight3D
 const BEAMS_UP := 0.2
 var _low_lens := false
+## The level of graphics lets the car have its one real light (Tiers "car_lamp", set by view_graphics.gd). The light fan on
+## the road and the glowing lenses are meshes and stay without it.
+var real_lamp := true:
+	set(value):
+		real_lamp = value
+		if _spot != null:
+			_spot.visible = value and _headlight_level > 0.0
 ## Last applied headlight level, so small clock steps accumulate before changing the lights.
 var _headlight_level := 0.0
 var _flash := 0.0
@@ -730,7 +737,7 @@ func _apply_lights() -> void:
 func _apply_headlight_level() -> void:
 	_headlight_level = lights
 	_spot.light_energy = 3.0 * _headlight_level
-	_spot.visible = _headlight_level > 0.0
+	_spot.visible = real_lamp and _headlight_level > 0.0
 	if not _beams.visible:
 		_apply_headlight_emission()
 	if _reversing.visible:
