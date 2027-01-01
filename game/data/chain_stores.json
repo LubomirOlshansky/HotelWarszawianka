@@ -9225,15 +9225,13 @@
     -2441.6
    ],
    "fit": {
-    "arcade": true,
-    "dress": true,
     "h": 14.2,
     "look": "turquoise",
     "name": "WILCZY APETYT",
     "parking": 22.3,
     "pavilion": false,
     "room": 2.0,
-    "top": 3.2,
+    "top": 3.0,
     "unit": 2.5
    },
    "drawn": {
