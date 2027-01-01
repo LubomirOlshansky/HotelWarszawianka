@@ -412,6 +412,16 @@ func _build_foot(house: PackedVector2Array, low: float, level: float) -> void:
 			if level - float(map.terrain_height(at.x, at.y)) > 0.35:
 				_collide_span(ring, low - 0.8, level + 1.0)
 				return
+	# Or where the ground dips inside it, in a court the outline closes.
+	var box := Rect2(ring[0], Vector2.ZERO)
+	for at in ring:
+		box = box.expand(at)
+	for i in ceili(box.size.x / 4.0):
+		for j in ceili(box.size.y / 4.0):
+			var at := box.position + Vector2(i + 0.5, j + 0.5) * 4.0
+			if level - float(map.terrain_height(at.x, at.y)) > 0.35 and Geometry2D.is_point_in_polygon(at, ring):
+				_collide_span(ring, low - 0.8, level + 1.0)
+				return
 
 
 ## Sites whose drawn low walls stop a car wherever they stand outside the site's own colliders: a pedestal, a terrace,
