@@ -145,6 +145,12 @@ var _pt := 1.0
 var _last_h := 0.0
 
 
+## Off, it costs no frame.
+func _ready() -> void:
+	set_process(on)
+	set_process_input(on)
+
+
 ## Promo Mode on or off (settings.gd `promo`); the camera starts on the car either way.
 func set_on(value: bool) -> void:
 	if value == on:
