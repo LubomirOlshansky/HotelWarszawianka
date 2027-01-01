@@ -2231,6 +2231,8 @@ func _check_roof(map: Node3D, digest: PackedStringArray) -> void:
 	var d := traffic.add_car(0, 0, 130.0, 0, Color.WHITE)
 	d.persistent = false
 	d.speed_factor = 1.1
+	d.manner_profile = true
+	d.manner_base_speed = 0.9
 	traffic._process(1.0 / 60.0)
 	var ready := func() -> void:
 		for i in 400:
@@ -2259,7 +2261,7 @@ func _check_roof(map: Node3D, digest: PackedStringArray) -> void:
 		var kind: StringName = roof.out["kind"]
 		var node: Node3D = roof.out["node"]
 		_want(roof.out["d"] == d, "roof: not on the town's own car")
-		_want(d.persistent and is_equal_approx(d.speed_factor, RoofCargo.PACE), "roof: its car isn't held and slow")
+		_want(d.persistent and d.pace().is_equal_approx(Vector2.ONE * RoofCargo.PACE), "roof: its car isn't held and slow")
 		_want(bool(life.moment_status()["small_waiting"]), "roof: the beat not told")
 		look.call(d.pos.x)
 		await process_frame  # a camera answers from where it was last drawn
@@ -2270,13 +2272,13 @@ func _check_roof(map: Node3D, digest: PackedStringArray) -> void:
 		_want(bool(roof.out["answered"]), "roof: the horn beside it has no answer")
 		for i in ceili((RoofCargo.SHOWN + 1.0) / RoadLife.TICK):
 			roof.step(RoadLife.TICK, driving)
-		_want(roof.active() and is_equal_approx(d.speed_factor, RoofCargo.LEAVE), "roof: its car stays slow after it was seen")
+		_want(roof.active() and d.pace().is_equal_approx(Vector2.ONE * RoofCargo.LEAVE), "roof: its car stays slow after it was seen")
 		car.global_position.x = d.pos.x + 60.0
 		driving[0] = car.global_position
 		look.call(car.global_position.x + 30.0)
 		roof.step(RoadLife.TICK, driving)
 		await process_frame
-		_want(not roof.active() and not d.persistent and not is_instance_valid(node), "roof: not cleared behind the player")
+		_want(not roof.active() and not d.persistent and d.pace().is_equal_approx(Vector2(1.1, 0.9)) and not is_instance_valid(node), "roof: not cleared behind the player")
 		await ready.call()
 		_want(roof._next != kind, "roof: the same load twice in a row")
 		digest.append("roof: %s seen, %d triangles at most" % [kind, most])
@@ -2313,6 +2315,9 @@ func _check_kamikaze(map: Node3D, digest: PackedStringArray) -> void:
 	var d := traffic.add_car(0, 0, 150.0, 0, Color.WHITE, Traffic.DRESS_NONE, Traffic.Kind.TAXI)
 	d.persistent = false
 	d.v = 8.0
+	# A driver of the town's own: with its manners off `_drive` reads the other pace (2027-01-01: the taxi flashed and drove on).
+	d.manner_profile = true
+	d.manner_base_speed = 1.0
 	life._recency.moving = 1000.0
 	life._recency._small_at = 1000.0 - Kamikaze.QUIET + 1.0
 	it.step(RoadLife.TICK, driving)
@@ -2332,6 +2337,9 @@ func _check_kamikaze(map: Node3D, digest: PackedStringArray) -> void:
 		_want(it.out["d"] == d and d.persistent and life.waits(), "kamikaze: not on the town's own taxi, or the beat not told")
 		it.step(RoadLife.TICK, driving)
 		_want(int(it.out["state"]) == 0, "kamikaze: it acts 90 m ahead")
+		for i in 120:
+			traffic._drive(d, 1.0 / 60.0)
+		_want(d.v < g.e_speed[d.edge] * 0.6, "kamikaze: it doesn't wait for the player, %.1f m/s" % d.v)
 		for metres: float in [22.0, 34.0]:
 			d.pos = car.global_position + Vector3(metres, 0.0, 0.0)
 			traffic._update_view()
@@ -2339,12 +2347,15 @@ func _check_kamikaze(map: Node3D, digest: PackedStringArray) -> void:
 				it.step(RoadLife.TICK, driving)
 			_want((int(it.out["state"]) == 1) == (metres > 28.0), "kamikaze: %.0f m ahead at 50 km/h it %s" % [metres, "acts" if metres < 28.0 else "does nothing"])
 		_want(it.out["act"] == &"stop" and d.speed_factor == 0.0 and d.indicator == Traffic.Indicator.HAZARDS, "kamikaze: it doesn't stand with its hazards on")
+		for i in 240:
+			traffic._drive(d, 1.0 / 60.0)
+		_want(d.v < 0.5, "kamikaze: the hazards flash and it drives on, %.1f m/s" % d.v)
 		for i in ceili((Kamikaze.STOPS + 0.5) / RoadLife.TICK):
 			it.step(RoadLife.TICK, driving)
 		_want(d.speed_factor > 1.0 and d.indicator == Traffic.Indicator.OFF and not life.waits(), "kamikaze: it stands for good")
 		d.pos = car.global_position - Vector3(40.0, 0.0, 0.0)
 		it.step(RoadLife.TICK, driving)
-		_want(not it.active() and not d.persistent and d.speed_factor <= 1.1, "kamikaze: not let go behind the player")
+		_want(not it.active() and not d.persistent and d.speed_factor <= 1.1 and d.manner_base_speed == 1.0, "kamikaze: not let go behind the player")
 		it.forced = ""
 		it._wait = 0.0
 		it.step(RoadLife.TICK, driving)

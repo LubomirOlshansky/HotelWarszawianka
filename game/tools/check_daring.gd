@@ -144,6 +144,17 @@ func _initialize() -> void:
 	_want(purse.zl == 0 and it.count == 0 and it.lost == 1, "a card or a mission doesn't end it quietly")
 	it.smashed()
 	_want(it.count == 0, "a fence counts in a mission")
+
+	_fresh()
+	for i in 6:
+		it.add("close")
+	it.step(1.0 / 60.0)
+	it.left = 0.001
+	it._look = 1.0
+	is_free[0] = false  # a chase begins between two looks
+	it.step(1.0 / 60.0)
+	_want(purse.zl == 0 and it.count == 0, "paid in the quarter second after the drive was no longer free")
+
 	_want(Daring.note(2) > Daring.note(1) and Daring.note(99) == Daring.note(11), "the notes don't rise, or never stop")
 
 	_fresh()

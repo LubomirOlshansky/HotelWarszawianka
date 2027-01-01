@@ -214,11 +214,11 @@ func _send(v: Array) -> bool:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	life.traffic.add_child(node)
 	var towards := Vector2(-sin(d.yaw), -cos(d.yaw)).dot(way) < 0.0
-	out = {"d": d, "generation": d.generation, "kind": _next, "n": sent, "node": node, "pace": d.speed_factor, "age": 0.0, "seen": false,
+	out = {"d": d, "generation": d.generation, "kind": _next, "n": sent, "node": node, "pace": d.pace(), "age": 0.0, "seen": false,
 			"shown": 0.0, "spoke": false, "answered": false, "try_at": 0.0, "music": 0.0, "check": CHECK, "from": d.pos.distance_to(me), "flip": towards and _next != &"kayak" and _next != &"tree"}
 	_ready = null
 	d.persistent = true
-	d.speed_factor = PACE
+	d.set_pace(Vector2.ONE * PACE)
 	_watch.reset_action()
 	frame()
 	var generation := d.generation
@@ -300,7 +300,7 @@ func _follow(dt: float, v: Array) -> void:
 	if bool(out["seen"]):
 		out["shown"] = float(out["shown"]) + dt
 		if float(out["shown"]) > SHOWN:
-			d.speed_factor = LEAVE
+			d.set_pace(Vector2.ONE * LEAVE)
 		if visible and away < TALK:
 			if not bool(out["spoke"]) and life._clock >= float(out["try_at"]):
 				out["try_at"] = life._clock + RETRY
@@ -329,9 +329,9 @@ func honk(at: Vector3) -> void:
 	if not active() or bool(out["answered"]) or not bool(out["seen"]):
 		return
 	if (out["d"] as Traffic.Driver).pos.distance_to(at) < HORN:
-		out["answered"] = true
-		Exposure.report(&"road_life", _family(out["kind"]), sent, Exposure.Stage.RESPONDED, null, false, "honk")
-		_say("roof_honked")
+		out["answered"] = life.dialogue == null or _say("roof_honked")  # no room for the words now: the next honk may have them
+		if bool(out["answered"]):
+			Exposure.report(&"road_life", _family(out["kind"]), sent, Exposure.Stage.RESPONDED, null, false, "honk")
 
 
 ## The player ran into a car (traffic.gd `bumped_driver`).
@@ -366,7 +366,7 @@ func end(why: String) -> void:
 func _drop(load: Dictionary, why: String) -> void:
 	if _rides(load):
 		var d: Traffic.Driver = load["d"]
-		d.speed_factor = load["pace"]
+		d.set_pace(load["pace"])
 		d.persistent = false
 	(load["node"] as Node).queue_free()
 	Exposure.report(&"road_life", _family(load["kind"]), load["n"], Exposure.Stage.CLEARED)

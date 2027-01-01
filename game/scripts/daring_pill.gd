@@ -18,6 +18,7 @@ var left := 1.0
 var state := 0
 var _t := 0.0
 var _pt := 0.0
+var _top := 0.0
 var _box: Panel
 var _title: Label
 var _count: Label
@@ -27,6 +28,7 @@ var _line: ColorRect
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	process_mode = Node.PROCESS_MODE_PAUSABLE  # its end waits with the game, or the pause screen gives back a dead one
 	_box = Panel.new()
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_box)
@@ -88,13 +90,23 @@ func _place() -> void:
 	var size_ := Vector2(maxf(top, _word.size.x) + PAD * 2.0 * pt, HEIGHT * pt)
 	var safe: Rect2 = get_parent().safe_rect()
 	_box.size = size_
-	_box.position = Vector2(safe.get_center().x - size_.x * 0.5, safe.position.y + 7.0 * pt)
+	_box.position.x = safe.get_center().x - size_.x * 0.5
+	_row(safe.position.y + 7.0 * pt)
 	_box.pivot_offset = size_ * 0.5
 	var rows := _title.size.y * 0.5 if _word.text == "" else (_title.size.y + _word.size.y) * 0.5 + pt
 	_title.position = Vector2((size_.x - top) * 0.5, size_.y * 0.5 - rows - (0.0 if _word.text == "" else pt))
 	_count.position = Vector2(_title.position.x + _title.size.x + SPACE * pt, _title.position.y)
 	_word.position = Vector2((size_.x - _word.size.x) * 0.5, _title.position.y + _title.size.y - 3.0 * pt)
 	_run()
+
+
+## The top row, or under the context button (KASETA) while that is up in the same place.
+func _row(top: float) -> void:
+	_top = top
+	_box.position.y = top
+	var button: Control = get_parent().get("_pill")
+	if button != null and button.visible and button.get_global_rect().grow(4.0 * _pt).intersects(Rect2(_box.global_position, _box.size)):
+		_box.position.y = button.get_global_rect().end.y - global_position.y + 6.0 * _pt
 
 
 func _run() -> void:
@@ -114,6 +126,7 @@ func _process(dt: float) -> void:
 	if state != 0 and _t > stay:
 		away()
 		return
+	_row(_top)
 	_run()
 	_box.modulate.a = clampf((stay - _t) / 0.35, 0.0, 1.0) if state != 0 else 1.0
 	_box.scale = Vector2.ONE * (1.0 if Access.calm else 1.0 + 0.14 * maxf(0.0, 1.0 - _t / POP_S))

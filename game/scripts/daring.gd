@@ -126,7 +126,11 @@ func step(dt: float) -> void:
 		if pill != null:
 			pill.left = clampf(left / float(rules["bank"]["calm"]), 0.0, 1.0)
 		if left <= 0.0:
-			bank()
+			_free = free_drive.call()  # a call or a chase may have begun since the last look
+			if _free:
+				bank()
+			else:
+				drop()
 
 
 func _gather(me: Vector3) -> void:
@@ -198,7 +202,7 @@ func _slides(dt: float, fast: float) -> void:
 
 
 func smashed() -> void:
-	if _free and _clock - _smash_at > float(rules["smash"]["gap"]):
+	if _free and _clock - _smash_at > float(rules["smash"]["gap"]) and free_drive.call():
 		_smash_at = _clock
 		add("smash")
 

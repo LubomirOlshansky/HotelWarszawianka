@@ -119,10 +119,10 @@ func _send(v: Array) -> void:
 		return
 	sent += 1
 	var act := _pick(d)
-	out = {"d": d, "generation": d.generation, "act": act, "n": sent, "pace": d.speed_factor, "age": 0.0, "t": 0.0, "state": 0, "try_at": 0.0, "spoke": false}
+	out = {"d": d, "generation": d.generation, "act": act, "n": sent, "pace": d.pace(), "age": 0.0, "t": 0.0, "state": 0, "try_at": 0.0, "spoke": false}
 	_last = act
 	d.persistent = true
-	d.speed_factor = DAWDLE
+	d.set_pace(Vector2.ONE * DAWDLE)
 	life._log("kamikaze: %s by a taxi %s %d m ahead" % [act, "of the town's" if borrowed else "put there", roundi(d.pos.distance_to(me))])
 
 
@@ -199,6 +199,9 @@ func _follow(dt: float, v: Array) -> void:
 	var rel := Vector2(d.pos.x - me.x, d.pos.z - me.z)
 	var along := rel.dot(way)
 	var away := d.pos.distance_to(me)
+	if int(out["state"]) == 0 and _at_work():
+		_over("not met")  # before it can act: an order may have come since the last step
+		return
 	match int(out["state"]):
 		0:
 			var speed := float(v[1]) / 3.6
@@ -209,11 +212,11 @@ func _follow(dt: float, v: Array) -> void:
 		1:
 			out["t"] = float(out["t"]) + dt
 			if out["act"] == &"stop" and d.speed_factor > 0.0 and (float(out["t"]) > CUTS or d.lane == _lane_of(d, me) and absf(d.off - d.off_target) < 0.5):
-				d.speed_factor = 0.0
+				d.set_pace(Vector2.ZERO)
 				d.indicator = Traffic.Indicator.HAZARDS
-			if float(out["t"]) > (STOPS if out["act"] == &"stop" else 2.5):
+			if float(out["t"]) > (STOPS if out["act"] == &"stop" else 2.5) or (out["act"] == &"stop" and _at_work()):
 				out["state"] = 2
-				d.speed_factor = HURRY
+				d.set_pace(Vector2.ONE * HURRY)
 				d.indicator = Traffic.Indicator.OFF
 	# Also as it comes back towards the player: the turn itself is over in two seconds.
 	if int(out["state"]) != 0 and not bool(out["spoke"]) and life._clock >= float(out["try_at"]):
@@ -301,7 +304,7 @@ func _say(d: Traffic.Driver) -> bool:
 func _over(why: String) -> void:
 	var d: Traffic.Driver = out["d"]
 	if d.active and d.generation == int(out["generation"]):
-		d.speed_factor = out["pace"]
+		d.set_pace(out["pace"])
 		d.persistent = false
 		if d.indicator == Traffic.Indicator.HAZARDS:
 			d.indicator = Traffic.Indicator.OFF

@@ -5,3 +5,5 @@
 - found: while the radio's ticker is up, no driver or passer-by can be heard from behind the car (messages.gd `street_slot_open`), so about every third taxi acts without its line
 - found: pushing a car with the gas held gets no word from its driver (chatter.gd counts it as struggling)
 - found, older than this change, in the blind picture check: the mesh fence and handrail run into each other south of Plac Konstytucji, a street sign's two plates float apart at the far junction in Powiśle, a brown house there fades to black at night
+- fixed: a town car that a street scene borrows now really slows and stops (`Driver.set_pace` in traffic.gd): with the town's manners off `_drive` reads the other pace, so a borrowed taxi flashed its hazards and drove on
+- found: the cap on the streak's pay (three minutes) starts again with a new launch of the game; the streak's pill keeps its language until the next stunt

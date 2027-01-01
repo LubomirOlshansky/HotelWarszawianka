@@ -1134,6 +1134,15 @@ class Driver:
 
 	## Bind the identity as well as the height so recycling the driver releases
 	## its old caption, even when the next car gets the same slot and kind.
+	## Its share of the town's speed, for a street scene that borrows it: x with the town's manners on, y with them off
+	## (`_drive` reads only one of the two). A scene sets both and hands back what it found.
+	func pace() -> Vector2:
+		return Vector2(speed_factor, manner_base_speed)
+
+	func set_pace(share: Vector2) -> void:
+		speed_factor = share.x
+		manner_base_speed = share.y
+
 	func speech_anchor(height: float) -> Callable:
 		return _speech_mouth.bind(generation, slot, kind, height)
 
