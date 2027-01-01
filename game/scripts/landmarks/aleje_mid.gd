@@ -384,6 +384,11 @@ func _build_krucza51(site: Dictionary) -> void:
 	var b: Vector2 = K51_WIDOK[1]
 	var side := (b - a).normalized().orthogonal() * K51_WIDOK_HALF
 	var passage := kit_ccw(PackedVector2Array([a + side, b + side, b - side, a - side]))
+	# The raised block's foot leaves Widok open too: under the whole ring it walled the lane off.
+	if not _plinths.is_empty():
+		var foot: Array = _plinths.pop_back()
+		for part: PackedVector2Array in Geometry2D.clip_polygons(ring, passage):
+			_plinths.append([kit_ccw(part), foot[1], foot[2]])
 	var east_arcade := PackedVector2Array([_w(e0, -1.2), _w(e0 + 10.0, -1.2)])
 	var street := PackedVector2Array([se, ne])
 	var pharmacy := PackedVector2Array([north, end])
