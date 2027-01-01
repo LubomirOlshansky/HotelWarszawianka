@@ -3,5 +3,5 @@
 - found: closed races: an unknown course id in `--closed-race=go:course:ID` silently races the Palace loop
 
 ## Evidence
-Plan and research only, no game change. New tool `game/tools/course_scout.gd` measures a possible race lap on the lane graph without the city.
+Plan and research only, no game change. New tool `game/tools/course_scout.gd` measures a possible race lap, or a sprint from point to point, on the lane graph without the city, with its width.
 `godot --headless --path game --script res://tools/course_scout.gd -- --all`

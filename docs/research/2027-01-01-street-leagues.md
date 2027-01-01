@@ -46,6 +46,22 @@ Underground 2 one for its first 18 minutes), three Instagram reels by their text
   others want a driver to fit the car's stereotype and to flinch at a near crash
   ([reel](https://www.instagram.com/p/DhL_g3XhYuZ/), [earlier one](https://www.instagram.com/p/DgK4-IYh7V7/)).
 
+## Width, edges, barriers and nitro (second, short round)
+
+- A lane of 1.6 car widths, two lanes for three cars side by side, a shoulder of 50 to 75 % of a car
+  ([arcade track design](https://gamedeveloper.com/design/feature-the-fundamentals-of-arcade-style-racing-track-design)).
+- "Invisible walls are terrible"; not too narrow near the start; what is in the way is seen from afar
+  ([SuperTuxKart](https://supertuxkart.net/Making_Tracks:_Gameplay_Fundamentals)).
+- A dozen known places per city as points to steer by, and each district looks different
+  ([Midnight Club II diary](https://www.gamespot.com/articles/midnight-club-ii-designer-diary/1100-2911351/)).
+- Most Wanted closes its streets with lit arrows ([maker's interview](https://lparchive.org/Need-for-Speed-Most-Wanted/Update%2011)); a barrier costs a lot of speed there, and nitro
+  comes back while you drive ([guide](https://www.gamepressure.com/needforspeedmostwanted/the-basics-car-handling/zb1fd)).
+- Underground's walkthrough lets the outer wall turn the car at a right angle and pushes rivals into walls, which costs them more; nitro is kept for the last straight
+  ([GameSpot](https://www.gamespot.com/articles/need-for-speed-underground-walkthrough/1100-6085684/)).
+- In most games boost is given in exchange for something; best used out of a bend or to pass ([Giant Bomb](https://giantbomb.com/wiki/Concepts/Boost)). Burnout's makers chain it: a whole
+  bar burnt fills the next ([PlayStation Blog](https://blog.playstation.com/?p=209647)).
+- Not found: a maker's own numbers for speed lost at a wall, by angle. Ours are to be tuned by driving.
+
 ## What fits us
 
 1. Few streets, many races: the same corners again in a cup. The other way round only where our one-way streets allow it.
