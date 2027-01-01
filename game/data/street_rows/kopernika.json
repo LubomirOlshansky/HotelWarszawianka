@@ -1,0 +1,158 @@
+{
+  "street": "Mikołaja Kopernika",
+  "walls": [
+    {
+      "id": "kopernika_01", "a": [-178.0, -20.3], "b": [-175.7, -13.6], "len": 7.1, "kit": "interwar", "seed": 1401,
+      "base": "#b89a72", "plinth": "#817465", "frame": "#e4e0d7",
+      "units": [
+        {"k": "window", "at": 1.8, "w": 1.65},
+        {"k": "window", "at": 5.4, "w": 1.65}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "S14 b295, Street View 2026-06; map outline",
+      "sure": "low",
+      "note": "Stone-clad No. 4. S14 reports raised pale sashes in tan stone across this frontage. The two centres on this short section and the use of the interwar kit for the stone finish are estimates."
+    },
+    {
+      "id": "kopernika_02", "a": [-175.7, -13.6], "b": [-172.9, -4.8], "len": 9.2, "kit": "kamienica", "seed": 1402,
+      "base": "#c7bfb0", "plinth": "#8a8176", "frame": "#d9d3c8",
+      "units": [
+        {"k": "door", "at": 1.2, "w": 1.35, "paint": "#594438"},
+        {"k": "shop", "at": 3.6, "w": 2.2, "trade": "spozywczy", "glazed": true, "paint": "#4a5b50", "band": ["#4a5b50", "SYPKIE"]},
+        {"k": "shop", "at": 7.1, "w": 3.1, "trade": "restauracja", "glazed": true, "paint": "#57524a"}
+      ],
+      "signs": [{"over": [5.6, 8.6], "text": "SOS NA NOS", "style": "bronze letters, lit"}],
+      "awnings": [],
+      "src": "Map outline and convenience and restaurant points; no strip",
+      "sure": "low",
+      "note": "Short face of b9219 near Foksal. The two pins project only 0.4 m apart, with the grocery point deeper inside the building. The split into two bays, the house door, the age of the frontage and its paint are inferred."
+    },
+    {
+      "id": "kopernika_04", "a": [-295.4, -426.7], "b": [-302.8, -427.5], "len": 7.4, "kit": "biuro", "seed": 1404,
+      "base": "#b6b4ad", "plinth": "#54585c", "frame": "#414648",
+      "units": [
+        {"k": "window", "at": 4.55, "w": 0.95},
+        {"k": "window", "at": 6.08, "w": 0.95}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2021-03, 2021-07 and 2021-04, strips 04_1–3; hospital outline",
+      "sure": "medium",
+      "note": "Ribbed pale cladding on a low slate plinth. Strip 1 shows two tall dark sashes on the broad section after the bend; strip 2 is oblique and strip 3 shows cladding only. Opening centres near the bend are approximate. No entrance was identifiable on this short section."
+    },
+    {
+      "id": "kopernika_10", "a": [-235.5, -95.3], "b": [-222.2, -99.8], "len": 14.0, "kit": "kamienica", "seed": 1415,
+      "base": "#dcdcda", "plinth": "#828586", "frame": "#96999a",
+      "units": [
+        {"k": "window", "at": 2.1, "w": 1.3, "grille": true},
+        {"k": "window", "at": 5.2, "w": 1.35, "grille": true},
+        {"k": "window", "at": 8.2, "w": 1.35, "grille": true},
+        {"k": "window", "at": 11.5, "w": 1.4, "grille": true}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Map outline; S14 b7035 describes the main face",
+      "sure": "low",
+      "note": "Short south return of the house described as No. 11 in S14. The paint follows the measured main face. Side windows are inferred; the documented entrance is around the corner."
+    },
+    {
+      "id": "kopernika_11", "a": [-281.4, -386.6], "b": [-286.4, -400.3], "len": 14.6, "kit": "interwar", "seed": 1411,
+      "base": "#c3c0b7", "plinth": "#797975", "frame": "#646963",
+      "units": [
+        {"k": "window", "at": 1.85, "w": 1.25},
+        {"k": "window", "at": 4.6, "w": 1.35},
+        {"k": "window", "at": 7.5, "w": 1.35},
+        {"k": "door", "at": 10.7, "w": 1.65, "glazed": true},
+        {"k": "window", "at": 13.25, "w": 1.3}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Map hospital outline; Mapillary 2021-03 and 2021-04, strips 11_1–3",
+      "sure": "low",
+      "note": "All strips look out over the road. The steps at the right in strips 1 and 2 give no readable view of a doorway. The institutional palette, sashes and door are a provisional fit to this street face."
+    },
+    {
+      "id": "kopernika_12", "a": [-251.8, -262.4], "b": [-250.6, -279.0], "len": 16.6, "kit": "kamienica", "seed": 1412,
+      "base": "#ded6c6", "plinth": "#91897d", "frame": "#553c2e", "courses": 0.44,
+      "units": [
+        {"k": "shop", "at": 2.45, "w": 1.7, "trade": "restauracja", "glazed": true, "paint": "#79543b", "blade": "cutlery"},
+        {"k": "door", "at": 4.2, "w": 0.9, "glazed": true, "paint": "#79543b"},
+        {"k": "shop", "at": 6.6, "w": 1.6, "trade": "zegarmistrz", "glazed": true, "paint": "#50392d", "grille": true, "blade": "clock"},
+        {"k": "gate", "at": 9.1, "w": 1.4, "arch": true, "paint": "#4a1f1a", "number": "25"},
+        {"k": "door", "at": 11.45, "w": 1.5, "glazed": true, "paint": "#5d4031", "grille": true},
+        {"k": "window", "at": 14.3, "w": 2.2, "grille": true, "paint": "#604635"}
+      ],
+      "signs": [{"over": [1.65, 4.6], "text": "Z GARA", "style": "bronze box, cream letters"}, {"over": [5.8, 7.45], "text": "ZEGARY", "style": "dark red box, cream letters"}],
+      "awnings": [],
+      "src": "S14 b293, open 360 2025-11; Mapillary 2025-11 and 2021-03, strips 12_1–3; restaurant point",
+      "sure": "high",
+      "note": "No. 25. S14 separates the cream coursed wall from No. 23 and gives the bay widths. The amber front has a narrow separate door. The map puts food at that end, and S14 reads the watchmaker and the arched house gate. The two bays beyond the gate keep their grilles and are left unlettered because their trades are unclear."
+    },
+    {
+      "id": "kopernika_13", "a": [-253.3, -234.9], "b": [-251.8, -262.4], "len": 27.5, "kit": "kamienica", "seed": 1413,
+      "base": "#e6e3dc", "plinth": "#a1988b", "frame": "#8a5a30", "courses": 0.42,
+      "units": [
+        {"k": "door", "at": 1.25, "w": 1.1, "glazed": true, "paint": "#594236"},
+        {"k": "gate", "at": 3.95, "w": 1.9, "arch": false, "paint": "#825d43", "number": "23"},
+        {"k": "door", "at": 6.75, "w": 1.1, "glazed": true, "paint": "#77523b"},
+        {"k": "window", "at": 8.9, "w": 1.0},
+        {"k": "window", "at": 10.9, "w": 1.0},
+        {"k": "door", "at": 14.1, "w": 1.4, "glazed": true},
+        {"k": "window", "at": 17.15, "w": 1.5},
+        {"k": "window", "at": 20.25, "w": 1.7, "closed": "#a9a39a"},
+        {"k": "shop", "at": 23.4, "w": 1.8, "trade": "moda", "glazed": true, "paint": "#424447"},
+        {"k": "door", "at": 26.1, "w": 1.2, "glazed": true, "paint": "#53463b"}
+      ],
+      "signs": [{"over": [10.35, 21.1], "text": "WĘDRÓWKI", "style": "white box, navy letters"}, {"over": [22.4, 24.4], "text": "MANKIET", "style": "black glass"}, {"over": [25.25, 26.95], "text": "PÓŁBUTY", "style": "black letters"}],
+      "awnings": [],
+      "src": "S14 b286, Street View 2026-06 and open 360 2025-11; Mapillary 2025-11 strips 13_1–2",
+      "sure": "medium",
+      "note": "No. 23. The strips agree on the timber carriage gate and the sequence of doors and display glass but shift along the ruler. S14 supplies the full sequence and the widths. One shared sign spans the travel agency bays. The shoe entrance remains a door, and the display with the unreadable board stays unlettered."
+    },
+    {
+      "id": "kopernika_14", "a": [-229.0, -121.8], "b": [-236.0, -143.5], "len": 22.8, "kit": "kamienica", "seed": 1414,
+      "base": "#e2e1dd", "plinth": "#9a958d", "frame": "#dedbd6", "courses": 0.47,
+      "units": [
+        {"k": "garage", "at": 0.86, "w": 1.1, "paint": "#52352d"},
+        {"k": "window", "at": 3.45, "w": 1.8, "grille": true},
+        {"k": "window", "at": 6.4, "w": 1.6, "grille": true},
+        {"k": "gate", "at": 11.55, "w": 1.2, "arch": true, "paint": "#4a2a22", "number": "13"},
+        {"k": "window", "at": 16.1, "w": 1.6, "grille": true},
+        {"k": "door", "at": 19.05, "w": 1.6, "glazed": true, "paint": "#4e3b33"},
+        {"k": "window", "at": 21.75, "w": 1.5, "grille": true}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "S14 b3241, Street View 2024-08; map outline",
+      "sure": "medium",
+      "note": "No. 13. The narrow steel garage, two lattice sashes, recessed arched entrance and glazed right-hand door follow S14. The two raised slit windows are below the kit's minimum width and are omitted."
+    },
+    {
+      "id": "kopernika_15", "a": [-222.2, -99.8], "b": [-229.0, -121.8], "len": 23.0, "kit": "kamienica", "seed": 1415,
+      "base": "#dcdcda", "plinth": "#828586", "frame": "#96999a",
+      "units": [
+        {"k": "window", "at": 2.95, "w": 1.5, "grille": true},
+        {"k": "window", "at": 6.3, "w": 1.4, "grille": true},
+        {"k": "window", "at": 9.25, "w": 1.3, "grille": true},
+        {"k": "gate", "at": 12.0, "w": 3.4, "arch": true, "paint": "#51423a"},
+        {"k": "window", "at": 14.55, "w": 1.3, "grille": true},
+        {"k": "window", "at": 17.5, "w": 1.4, "grille": true},
+        {"k": "window", "at": 20.9, "w": 1.6, "grille": true}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "S14 b7035, Street View 2024-08; map outline",
+      "sure": "medium",
+      "note": "Probable No. 11. Six barred sashes flank the stone portal in S14; the trees screen the left group. The 3.4 m gate stands in for the columned portal and its narrow inset timber leaf."
+    }
+  ],
+  "skipped": [
+    {"id": "kopernika_03", "why": "The entire wall abuts b295. The shop points also project onto the exposed b9219 face at 02."},
+    {"id": "kopernika_05", "why": "The entire wall abuts No. 23. The restaurant point belongs on the exposed No. 25 face at 12."},
+    {"id": "kopernika_06", "why": "Party wall against the No. 21 office outline. The No. 23 entrance is on 13."},
+    {"id": "kopernika_07", "why": "Party wall shared by No. 15 and No. 13."},
+    {"id": "kopernika_08", "why": "Reverse of the No. 15 and No. 13 party wall at 07."},
+    {"id": "kopernika_09", "why": "Party wall shared by No. 13 and b7035."}
+  ]
+}

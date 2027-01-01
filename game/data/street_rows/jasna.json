@@ -1,0 +1,94 @@
+{
+  "street": "Jasna",
+  "walls": [
+    {"id": "jasna_01", "a": [-832.1, -61.0], "b": [-820.9, -35.8], "len": 27.6,
+     "kit": "kamienica", "seed": 1601, "base": "#e4d7b8", "plinth": "#9c9890", "frame": "#dfd6c3",
+     "head": "segment",
+     "units": [
+       {"k": "window", "at": 2.0, "w": 1.6, "dark": true},
+       {"k": "shop", "at": 7.25, "w": 3.55, "trade": "kawa", "glazed": true, "paint": "#526455", "band": ["#3d4d43", "PO ŁYKU"], "blade": "cup"},
+       {"k": "window", "at": 10.55, "w": 1.65},
+       {"k": "gate", "at": 13.6, "w": 2.75, "paint": "#625449"},
+       {"k": "window", "at": 16.7, "w": 1.75},
+       {"k": "door", "at": 19.6, "w": 1.35, "paint": "#625449"},
+       {"k": "window", "at": 22.25, "w": 1.6, "dark": true},
+       {"k": "shop", "at": 25.45, "w": 3.65, "trade": "restauracja", "glazed": true, "paint": "#5c4945", "blade": "cutlery"}
+     ], "signs": [{"over": [23.6, 27.3], "text": "STOLIK", "style": "dark red letters"}], "awnings": [],
+     "src": "walls.json, cafe and restaurant points; Harczyk landmark spec and colour note in docs/QUESTIONS.md", "sure": "low",
+     "note": "Early twentieth-century corner tenement. The existing photo notes support warm cream plaster, a grey plinth and arched openings. The map fixes the cafe and suggests a restaurant display near the corner. The restaurant point is set back, and the yard gate and stair positions are estimates for this map edge."},
+    {"id": "jasna_02", "a": [-810.5, -13.0], "b": [-805.9, -3.1], "len": 10.9,
+     "kit": "mdm", "seed": 1602, "base": "#b4aca0", "plinth": "#7f7d77", "frame": "#625d55",
+     "units": [
+       {"k": "window", "at": 1.85, "w": 1.45, "dark": true},
+       {"k": "window", "at": 4.85, "w": 1.55, "dark": true},
+       {"k": "window", "at": 7.95, "w": 1.5, "dark": true}
+     ], "signs": [], "awnings": [],
+     "src": "walls.json; former bank frontage identified in the NSA landmark spec", "sure": "low",
+     "note": "Short face of the old bank's lower stone range. Three institutional windows and the post-war stone palette are estimates. The inferred entry is on the other segment."},
+    {"id": "jasna_03", "a": [-803.6, 1.9], "b": [-799.1, 12.0], "len": 11.1,
+     "kit": "mdm", "seed": 1603, "base": "#b4aca0", "plinth": "#7f7d77", "frame": "#625d55",
+     "units": [
+       {"k": "window", "at": 2.0, "w": 1.45, "dark": true},
+       {"k": "door", "at": 5.55, "w": 1.85, "glazed": true, "paint": "#625d55"},
+       {"k": "window", "at": 8.65, "w": 1.6, "dark": true}
+     ], "signs": [], "awnings": [],
+     "src": "walls.json; former bank frontage identified in the NSA landmark spec", "sure": "low",
+     "note": "Second face of the lower bank range. A modest glazed entry breaks two dark bays. The entry position is inferred from the building type."},
+    {"id": "jasna_04", "a": [-769.9, 62.4], "b": [-764.3, 78.9], "len": 17.4,
+     "kit": "blok", "seed": 1604, "base": "#adaa9f", "plinth": "#817e77", "frame": "#676962",
+     "units": [
+       {"k": "window", "at": 1.15, "w": 0.9, "dark": true},
+       {"k": "window", "at": 2.85, "w": 0.95, "dark": true},
+       {"k": "window", "at": 4.55, "w": 0.9, "dark": true},
+       {"k": "window", "at": 6.25, "w": 0.9, "dark": true},
+       {"k": "window", "at": 8.0, "w": 0.95, "dark": true},
+       {"k": "window", "at": 13.45, "w": 0.95, "dark": true},
+       {"k": "window", "at": 15.15, "w": 0.9, "dark": true},
+       {"k": "window", "at": 16.55, "w": 0.9, "dark": true}
+     ], "signs": [], "awnings": [],
+     "src": "Mapillary 2021-03 and 2022-07, strips 04_1–3; WSA wing identified in the NSA landmark spec", "sure": "medium",
+     "note": "Stone-finned court wing. The close strip shows groups of narrow glazing with a plain stone panel between, but a passing car hides the foot of the facade. The oblique strips show the broad stepped portal around the corner and the cafe across the side street. The Jasna face keeps the narrow window groups and omits both."},
+    {"id": "jasna_05", "a": [-874.0, -108.3], "b": [-880.1, -123.1], "len": 16.0,
+     "kit": "blok", "seed": 1605, "base": "#c1b6ac", "plinth": "#89817a", "frame": "#635854",
+     "units": [
+       {"k": "window", "at": 2.6, "w": 1.75},
+       {"k": "window", "at": 5.75, "w": 1.6},
+       {"k": "window", "at": 8.9, "w": 1.65},
+       {"k": "door", "at": 13.55, "w": 1.8, "glazed": true, "paint": "#635854", "number": "7"}
+     ], "signs": [], "awnings": [],
+     "src": "walls.json, apartment footprint and Jasna 7 address point", "sure": "low",
+     "note": "Tall apartment range. The projected house number puts a possible stair door near the right end. The date, low window spacing and muted pink-grey finish are estimates."},
+    {"id": "jasna_06", "a": [-869.8, -98.0], "b": [-874.0, -108.3], "len": 11.1,
+     "kit": "blok", "seed": 1606, "base": "#b6bab3", "plinth": "#7c827d", "frame": "#535a57",
+     "units": [
+       {"k": "window", "at": 2.15, "w": 1.45},
+       {"k": "window", "at": 5.55, "w": 1.7},
+       {"k": "window", "at": 8.85, "w": 1.55}
+     ], "signs": [], "awnings": [],
+     "src": "walls.json; Moniuszki 6 address and apartment footprint in centrum.json", "sure": "low",
+     "note": "Short Jasna side of the neighbouring apartment building, addressed on Moniuszki. Low windows, a post-war block kit and cool plaster are provisional. The row assumes access is on the addressed side."},
+    {"id": "jasna_07", "a": [-825.5, 0.2], "b": [-829.0, -7.6], "len": 8.5,
+     "kit": "kamienica", "seed": 1607, "base": "#bfae9c", "plinth": "#827d73", "frame": "#d6c8b7",
+     "units": [
+       {"k": "window", "at": 1.55, "w": 1.35, "dark": true},
+       {"k": "window", "at": 4.25, "w": 1.45, "dark": true},
+       {"k": "window", "at": 7.0, "w": 1.35, "dark": true}
+     ], "signs": [], "awnings": [],
+     "src": "walls.json; street-side footprint in centrum.json", "sure": "low",
+     "note": "Short continuation of 08 at the end of the same court-shaped footprint. The tenement kit and regular openings are estimates. The longer face carries the inferred entry."},
+    {"id": "jasna_08", "a": [-817.1, 18.4], "b": [-825.5, 0.2], "len": 20.0,
+     "kit": "kamienica", "seed": 1608, "base": "#bfae9c", "plinth": "#827d73", "frame": "#d6c8b7",
+     "units": [
+       {"k": "window", "at": 1.6, "w": 1.35, "dark": true},
+       {"k": "door", "at": 4.45, "w": 1.4, "paint": "#50443b"},
+       {"k": "window", "at": 7.4, "w": 1.55},
+       {"k": "window", "at": 10.4, "w": 1.4},
+       {"k": "gate", "at": 13.55, "w": 2.6, "arch": false, "paint": "#50443b"},
+       {"k": "window", "at": 16.75, "w": 1.5},
+       {"k": "window", "at": 18.95, "w": 1.25}
+     ], "signs": [], "awnings": [],
+     "src": "walls.json; street-side footprint in centrum.json", "sure": "low",
+     "note": "Longer frontage of the building north of Dom pod Orłami. The footprint leaves space for an inner court. The position and shape of its yard gate, the stair door and the masonry finish are inferred."}
+  ],
+  "skipped": []
+}
