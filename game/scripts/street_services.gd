@@ -25,6 +25,7 @@ const TAIL := [Models.TAIL, Vector2(Models.TAIL_LAMP, Models.ROAD_LAMP_FACE)]
 const BACKUP := [Color("#bbc4c7"), Vector2(Models.FIXED, 0)]
 const CORNER := Vector2(0.10, 0.16)
 const LIFT := 0.014
+const BUS_DOOR := 0.54
 
 
 ## Only the buses change with the route schedule. Service liveries come from the instance paint.
@@ -244,7 +245,8 @@ static func glaze(s: Models.Shape, face: Array, finish: Array, sky: Color) -> vo
 
 ## The polygonal wheel opening is part of the side skin. The returns and backing hide the inner bay.
 static func base(s: Models.Shape, w: float, z0: float, z1: float, sill: float, belt: float,
-		axles: PackedFloat32Array, radius: float, tyre_width: float, finish: Array, doors := Vector2.ZERO) -> void:
+		axles: PackedFloat32Array, radius: float, tyre_width: float, finish: Array, doors := Vector2.ZERO, bus_doors := PackedFloat32Array()) -> void:
+	var bumper := TRIM if bus_doors.is_empty() else finish
 	var start := z0 + CORNER.y
 	var stop := z1 - CORNER.y
 	for side: float in [-1.0, 1.0]:
@@ -272,22 +274,38 @@ static func base(s: Models.Shape, w: float, z0: float, z1: float, sill: float, b
 			if axle == 0 and doors != Vector2.ZERO:
 				_skin(s, opening, doors.x, side * w, sill, belt, finish)
 				opening = PackedVector2Array([Vector2(doors.y, sill)])
-		_skin(s, opening, stop, side * w, sill, belt, finish)
+		if side > 0 and not bus_doors.is_empty():
+			var bay := PackedVector2Array([opening[0]])
+			var first := 1
+			for door in bus_doors:
+				while first < opening.size() and opening[first].x < door - BUS_DOOR:
+					bay.append(opening[first])
+					first += 1
+				_skin(s, bay, door - BUS_DOOR, w, sill, belt, finish)
+				bay = PackedVector2Array([Vector2(door + BUS_DOOR, sill)])
+			bay.append_array(opening.slice(first))
+			_skin(s, bay, stop, w, sill, belt, finish)
+		else:
+			_skin(s, opening, stop, side * w, sill, belt, finish)
 		for end: float in [-1.0, 1.0]:
 			var z := z0 if end < 0.0 else z1
 			var a := Vector3(side * (w - CORNER.x), sill, z)
 			var b := Vector3(side * w, sill, z - end * CORNER.y)
 			var cap := sill + 0.20
 			var out := Vector3(side, 0, end)
-			s.quad(a, b, b + Vector3.UP * 0.20, a + Vector3.UP * 0.20, TRIM, out)
+			s.quad(a, b, b + Vector3.UP * 0.20, a + Vector3.UP * 0.20, bumper, out)
 			s.quad(Vector3(a.x, cap, a.z), Vector3(b.x, cap, b.z),
 					Vector3(b.x, belt, b.z), Vector3(a.x, belt, a.z), finish, out)
-			s.tri(Vector3(a.x, belt, a.z), Vector3(b.x, belt, b.z), Vector3(0, belt, z), finish, Vector3.UP)
+			if bus_doors.is_empty():
+				s.tri(Vector3(a.x, belt, a.z), Vector3(b.x, belt, b.z), Vector3(0, belt, z), finish, Vector3.UP)
 	for end: float in [-1.0, 1.0]:
 		var z := z0 if end < 0.0 else z1
-		plate_bumper(s, end_face(z, w - CORNER.x, sill, sill + 0.20, end), end)
-	s.quad(Vector3(0, belt, z0), Vector3(w, belt, start), Vector3(w, belt, stop), Vector3(0, belt, z1), finish, Vector3.UP)
-	s.quad(Vector3(0, belt, z1), Vector3(-w, belt, stop), Vector3(-w, belt, start), Vector3(0, belt, z0), finish, Vector3.UP)
+		plate_bumper(s, end_face(z, w - CORNER.x, sill, sill + 0.20, end), end, bumper)
+		if not bus_doors.is_empty():
+			patch(s, end_face(z, w - CORNER.x, sill + 0.20, belt, end), UNIT, finish)
+	if bus_doors.is_empty():
+		s.quad(Vector3(0, belt, z0), Vector3(w, belt, start), Vector3(w, belt, stop), Vector3(0, belt, z1), finish, Vector3.UP)
+		s.quad(Vector3(0, belt, z1), Vector3(-w, belt, stop), Vector3(-w, belt, start), Vector3(0, belt, z0), finish, Vector3.UP)
 	var floor := w - tyre_width - 0.035
 	s.quad(Vector3(-floor, sill, start), Vector3(floor, sill, start),
 			Vector3(floor, sill, stop), Vector3(-floor, sill, stop), TRIM, Vector3.DOWN)
@@ -305,16 +323,16 @@ static func _skin(s: Models.Shape, outline: PackedVector2Array, end: float, x: f
 
 
 ## Split the EU stripe and plate edge-to-edge on a backing within the bumper.
-static func plate_bumper(s: Models.Shape, face: Array, end: float) -> void:
+static func plate_bumper(s: Models.Shape, face: Array, end: float, finish := TRIM) -> void:
 	var width: float = face[0].distance_to(face[1])
 	var half := 0.31 / width
 	patch(s, face, Rect2(0, 0.94, 1, 0.06), DARK)
 	var opening := Rect2(0.5 - half, 0.16, half * 2.0, 0.68)
-	var well := recess(s, subface(face, Rect2(0, 0, 1, 0.94)), opening, TRIM, 0.044, 0.025)
+	var well := recess(s, subface(face, Rect2(0, 0, 1, 0.94)), opening, finish, 0.044, 0.025)
 	patch(s, well, UNIT, DARK)
 	var split := 0.13 if end > 0.0 else 0.87
-	patch(s, well, Rect2(0.04, 0.13, split - 0.04, 0.74), PLATE_BLUE if end > 0.0 else PLATE, LIFT)
-	patch(s, well, Rect2(split, 0.13, 0.96 - split, 0.74), PLATE if end > 0.0 else PLATE_BLUE, LIFT)
+	patch(s, well, Rect2(0.04, 0.13, split - 0.04, 0.74), PLATE_BLUE if end > 0.0 else PLATE, LIFT if finish == TRIM else 0.024)
+	patch(s, well, Rect2(split, 0.13, 0.96 - split, 0.74), PLATE if end > 0.0 else PLATE_BLUE, LIFT if finish == TRIM else 0.024)
 	for u: float in [0.11, 0.89]:
 		patch(s, face, Rect2(u - 0.095 / width, 0.30, 0.19 / width, 0.21),
 				REFLECTOR if end > 0.0 else DARK, LIFT)
