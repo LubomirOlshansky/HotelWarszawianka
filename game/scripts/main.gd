@@ -2731,7 +2731,7 @@ func _build_crowds(data: Dictionary, world: Node3D) -> void:
 # --- the garage loop ---------------------------------------------------------------------------
 
 ## The first-10 polish: a run that will get the guide (a normal launch or --first10 on a fresh
-## save, with no other start asked for) starts at First10.START, facing north up Marszałkowska to
+## save, with no other start asked for) starts at First10.START, facing south down Marszałkowska to
 ## the first stand. Set before the city is built, so the sectors round it come in first.
 func _guide_start() -> void:
 	if start_at != Vector3.INF or start_heading != INF or not (flags.first10_flag or flags.show_title or flags.opening_drive):

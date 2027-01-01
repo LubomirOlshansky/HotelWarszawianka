@@ -73,6 +73,6 @@
 		{"id": "senatorska_26", "street": "Senatorska 26", "ll": [52.24306, 21.005538], "w": 5.5},
 		{"id": "kredytowa", "street": "Kredytowa 3", "ll": [52.237984, 21.011522], "w": 5.5},
 		{"id": "dobra", "street": "Dobra 87", "ll": [52.24604, 21.019592], "w": 5.5},
-		{"id": "marszalkowska_museum", "street": "Marszałkowska before Świętokrzyska, southbound (the first stand since 2027-01-01, ~35 m ahead of the new game's start, the museum straight on)", "ll": [52.236425, 21.007455], "w": 10.0}
+		{"id": "marszalkowska_museum", "street": "Marszałkowska before Świętokrzyska, southbound (the first stand since 2027-01-01, ~35 m ahead of the new game's start, the museum straight on)", "ll": [52.236535, 21.007389], "w": 10.0}
 	]
 }

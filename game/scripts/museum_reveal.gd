@@ -14,12 +14,12 @@ const TIME := 4.8
 const DROP := Vector2(0.55, 1.35)
 const SAY := Vector2(1.9, 4.7)
 const FLASHES: Array[float] = [1.75, 2.15, 2.3, 2.9]
-## The lens: metres from the cloth out from the wall and along it (towards Marszałkowska), its height, over the shot.
-const FROM := Vector3(51.0, 49.5, 2.0)
-const TO := Vector3(48.0, 48.5, 5.0)
+## Above the roofs of lorries, which may stand right under it. The lens: metres from the cloth out from the wall and along it (towards Marszałkowska), its height, over the shot.
+const FROM := Vector3(51.0, 49.5, 6.2)
+const TO := Vector3(48.0, 48.5, 7.4)
 ## What it looks at: along the wall towards Marszałkowska, and how high.
-const LOOK := Vector2(-1.0, 15.8)
-const WIDE := 54.0
+const LOOK := Vector2(-6.5, 15.8)
+const WIDE := 51.0
 ## The lens sees at least this far (m) in the shot, on the lowest level too: the Palace has to stand behind the museum.
 const SIGHT := 240.0
 ## Farther from the wall than this the shot stays out (the order was moved to another street, its houses may not stand).

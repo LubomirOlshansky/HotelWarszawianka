@@ -85,7 +85,7 @@ const BUMP_FREE := 3.0
 ## first customer is the Museum of Modern Art, straight on over the crossing (F 2027-01-01: "you take a kebab somewhere
 ## and drive up to the museum"). The museum's kerb is on the southbound carriageway only: until then the start was on the
 ## other one and a made-up pavilion on Świętokrzyska stood in for it.
-const FIRST_STAND := Vector2(-1124.5, -272.0)
+const FIRST_STAND := Vector2(-1129.0, -284.2)
 const FIRST_STAND_ID := "marszalkowska_museum"
 const FIRST_DOOR_ID := "msn"
 const FIRST_DOOR_NAME := "Muzeum"

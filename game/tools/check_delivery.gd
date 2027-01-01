@@ -531,8 +531,7 @@ func _check_first_leg(line: RouteLine, at: Vector2, heading: Vector2, goal_edge:
 			"%s: the first-delivery route must end at the ring" % label)
 	var track := RouteTrack.new(graph)
 	track.set_route(path, line.ids)
-	for cue in track.turns:  # the line's last metre bends to the kerb: that is the stop itself
-		_expect(metres - float(cue["at"]) < Jobs.ARRIVE, "%s: a navigation cue on the straight way to the museum (%s)" % [label, cue])
+	_expect(track.turns.is_empty(), "%s: a navigation cue on the straight way to the museum (%s)" % [label, track.turns])
 	for cue in track.turns:
 		_expect(absf(float(cue["deg"])) < RouteTrack.UTURN_DEG,
 				"%s: the first-delivery line bends back %.1f°" % [label, cue["deg"]])

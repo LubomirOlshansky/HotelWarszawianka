@@ -117,7 +117,7 @@ const DUE_GRACE := 120.0
 ## Modern Art straight on, 370 m away (F 2027-01-01, the new first two minutes: one straight road, no turn before the
 ## first pay). Until then it was northbound by Sienkiewicza, and the kebab went round the corner to a made-up pavilion.
 ## check_first10 and check_delivery hold this spot.
-const START := Vector2(-1131.1, -307.6)
+const START := Vector2(-1135.4, -319.6)
 ## Compass degrees (main.gd `start_heading`): along the carriageway, south-south-east.
 const START_HEADING := 160.2
 const FINGER_IDLE := 4.0
@@ -1423,11 +1423,8 @@ func _road_lesson(dt: float) -> int:
 ## The side of the turn STEER teaches now, 0 none (pure, for check_first10.gd): `turn` is the route's
 ## next one (target_route.gd `next_turn`). The last SLOW_NEAR m before the door belong to its own cue.
 static func steer_due(turn: Dictionary, speed: float, door_m: float) -> int:
-	var turn_m := float(turn.get("dist_m", INF))
-	if door_m < SLOW_NEAR or turn_m > clampf(speed * STEER_LEAD_S, STEER_NEAR, STEER_FAR):
+	if door_m < SLOW_NEAR or float(turn.get("dist_m", INF)) > clampf(speed * STEER_LEAD_S, STEER_NEAR, STEER_FAR):
 		return 0
-	if turn_m > door_m - Jobs.ARRIVE:
-		return 0  # the line's last bend, from the lane to the door's kerb: a stop, not a turn
 	return int(turn.get("side", 0))
 
 

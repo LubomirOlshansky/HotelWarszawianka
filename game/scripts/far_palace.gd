@@ -18,6 +18,12 @@ const ROAD_A := Vector2(-1178.0, -440.0)
 const ROAD_B := Vector2(-1012.0, 20.0)
 const ROAD_WIDE := 45.0
 const EASE_M := 45.0
+## The museum's wall on this road: it stands before the Palace for the driver, but this mesh is nearer than it. So the
+## Palace has gone by the time the haze (post.gdshader) lets this much of the museum through.
+const MUSEUM := Vector2(-1022.0, 24.0)
+const MUSEUM_SEEN := Vector2(0.08, 0.25)
+## Farther than this (m) the tower at the corner hides the museum, however far the lens sees.
+const MUSEUM_HID := 310.0
 ## Shares of the lens's far end: where it stands, and where the haze has all of it.
 const STAND := 0.68
 const STAND_SHOT := 0.56
@@ -65,6 +71,8 @@ static func share(p: Vector2, far: float) -> float:
 	var off := absf((p - ROAD_A).cross(road / long))
 	var ends := clampf(minf(along, long - along) / EASE_M, 0.0, 1.0)
 	var near := clampf((p.distance_to(AT) - far) / EASE_M, 0.0, 1.0)
+	var museum := 1.0 - smoothstep(0.45, 0.97, p.distance_to(MUSEUM) / far)
+	near = minf(near, maxf(1.0 - smoothstep(MUSEUM_SEEN.x, MUSEUM_SEEN.y, museum), (p.distance_to(MUSEUM) - MUSEUM_HID) / EASE_M))
 	return smoothstep(0.0, 1.0, ends * near * clampf((ROAD_WIDE - off) / 15.0, 0.0, 1.0))
 
 

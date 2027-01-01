@@ -7,6 +7,12 @@ items for the lanes. It is the look and the opening shot of the "first 10 minute
 docs/DEMO.md 6.2 and docs/design/loop-3h-handover.md item 6 (that item owns the hints, the
 first order and the first race; this plan owns the place and the camera's first seconds).
 
+> **Since 2027-01-01 the game starts farther north** (F: "you pick up a kebab somewhere and drive up to the museum"; "so that
+> the person sees where they are"): Marszałkowska past Królewska, heading south (`first10.gd` START), the stand 38 m ahead,
+> the museum 360 m on, one straight street. The Palace stands at its end (`far_palace.gd`, the city itself is not drawn that
+> far), the first kebab ends as a banner on the museum's wall (`museum_reveal.gd`), and the square below is where the first
+> drive arrives, no longer where it begins.
+
 ## 1. Where: Marszałkowska at Plac Defilad (the default; parked in QUESTIONS.md)
 
 | | Place | For | Against |

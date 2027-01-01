@@ -614,8 +614,7 @@ func _road_lesson() -> void:
 		hud.free()
 		w.free()
 	_expect(First10.steer_due({"dist_m": 90.0, "side": -1}, 10.0, 300.0) == 0 and First10.steer_due({"dist_m": 90.0, "side": -1}, 20.0, 300.0) == -1
-			and First10.steer_due({"dist_m": 140.0, "side": -1}, 40.0, 300.0) == 0 and First10.steer_due({}, 10.0, 300.0) == 0
-			and First10.steer_due({"dist_m": 46.0, "side": 1}, 20.0, 47.0) == 0,
+			and First10.steer_due({"dist_m": 140.0, "side": -1}, 40.0, 300.0) == 0 and First10.steer_due({}, 10.0, 300.0) == 0,
 			"road: a faster car gets the STEER cue sooner, never far from the turn")
 
 

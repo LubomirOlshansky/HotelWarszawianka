@@ -1,0 +1,12 @@
+- A new start: you begin on Marszałkowska with the Palace at the end of the street, pick up a kebab and drive straight on to the Museum of Modern Art, with a tram beside you.
+- Your first kebab goes up on the museum: a banner with your own delivery time drops down its wall, and it stays there.
+- The first delivery pays 100 zł.
+
+## Backlog
+- fixed: the first drive ended at a pavilion that no camera showed, with a left turn nobody could recognise
+- fixed: standing still after the pickup's film got no second hint about GAS
+- found: the museum's walls are almost white at night, and a lamp burns out its corner (not from this change)
+- found: the near advertising column by metro Świętokrzyska is blank by day and black at night (not from this change)
+
+## Evidence
+The far Palace costs one draw call and 390 triangles on the way to the museum (High, three spots: 141/141/144 draw calls with it, 140/140/143 with `--far-palace=0`).
