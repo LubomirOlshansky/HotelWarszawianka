@@ -64,6 +64,8 @@ can work from it. Tools: `area_pass.py --map`, `front_needs.py`.
 - Phones measure a map batch, not a single PR: one app, **a switch for every part**. A batch may add 0.25 ms (A56, median) and 1.0 ms (Nothing Phone, 95th percentile).
 - Every PR says what it adds to start memory; over 2 MB needs an equal cut. House data in JSON costs nothing there, a script loaded at the start about 5 KB a line.
 - No new material, light or draw call for a house.
+- First drive, westbound on Aleje at 15–40 m (j2–j4), sees the two Śródmieście pavilions with limestone courses, deep glazed bays, heavier cornices and standing roof letters.
+  The refit measures 2,594 triangles in the shared building mesh, with the cap raised from 780 to 2,600. Compare the approach by day and night on both city paths.
 
 ## 7. Cars, people, animals, props
 

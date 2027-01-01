@@ -816,7 +816,7 @@ const BUDGET := {
 	"monkey_love": 2400,
 	"stadion_pkp": 1900,
 	"wschodnia": 7000,
-	"srodmiescie": 780,
+	"srodmiescie": 2600,
 	"lussi": 135,
 	"wkd_srodmiescie": 460,
 	"wkd_ochota": 650,  # the stair has up to 40 steps on the real ground (6 on the flat stub)

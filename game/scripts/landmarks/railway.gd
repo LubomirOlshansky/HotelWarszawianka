@@ -2899,6 +2899,16 @@ const SRD_OSM := "PKP Warszawa Śródmieście"
 const SRD_STREET := Vector2(0.9455, -0.3256)  # east along the Aleje
 const SRD_ROOF := 5.60
 const SRD_PLINTH := 0.35
+const SRD_HEAD := 4.70
+const SRD_CORNICE := 5.24
+const SRD_PIER := 1.10
+const SRD_RECESS := -1.50
+const SRD_LIMESTONE := Color("#ad9f8f")
+const SRD_SLABS := [Color("#bfb3a2"), Color("#b8ac9c"), Color("#b4a99c")]
+const SRD_GRANITE := Color("#73706a")
+const SRD_IRON := Color("#292d2d")
+const SRD_GLASS := Color("#515a54")
+const SRD_GLAZING := M_PAVILION + 0.75
 const LUSSI_OSM := "Lussi"
 const LUSSI_AT := Vector2(-1108.5, 525.1)
 const LUSSI_HALF := Vector2(3.0, 1.4)
@@ -2943,67 +2953,183 @@ func _build_srodmiescie(site: Dictionary) -> void:
 		for p: Vector2 in ring:
 			base = minf(base, map.terrain_height(p.x, p.y))
 		_g = base
-		_lbox(0.0, 0.0, half.x, half.y, base - 0.6, base + SRD_PLINTH, PAL_GREY_GRANITE)
-		_lbox(0.0, 0.0, half.x - 0.32, half.y - 0.32, base + SRD_PLINTH, base + SRD_ROOF - 0.24, PAL_PALE_CONCRETE)
-		_lbox(0.0, 0.0, half.x + 0.13, half.y + 0.13, base + SRD_ROOF - 0.24, base + SRD_ROOF,
-				PAL_GREY_GRANITE, M_STONE, PAL_ROOF_GREY.lerp(PAL_ROOF_PALE, 0.40))
+		_lbox(0.0, 0.0, half.x, half.y, base - 0.6, base + SRD_PLINTH, SRD_GRANITE)
+		var shadow := _rect(0.0, 0.0, half.x + 0.08, half.y + 0.08)
+		var cornice := _rect(0.0, 0.0, half.x + 0.36, half.y + 0.36)
+		_prism(shadow, base + SRD_HEAD, base + 4.84, SRD_GRANITE, Color.TRANSPARENT, M_STONE)
+		_soffit(shadow, base + SRD_HEAD, SRD_LIMESTONE.darkened(0.35))
+		_prism(cornice, base + 4.84, base + SRD_CORNICE, SRD_SLABS[1], SRD_GRANITE, M_STONE, M_STONE)
+		_soffit(cornice, base + 4.84, SRD_LIMESTONE.darkened(0.22))
+		_lbox(0.0, 0.0, half.x - 0.22, half.y - 0.22, base + SRD_CORNICE, base + SRD_ROOF,
+				SRD_LIMESTONE, M_STONE, PAL_ROOF_GREY)
 		_lbox(0.0, 0.0, 0.8, half.y - 5.8, base + SRD_ROOF, base + SRD_ROOF + 0.36,
 				PAL_ROOF_GREY, M_STONE, PAL_ROOF_GREY)
 		for side: float in [-1.0, 1.0]:
 			_lbox(0.0, side * (half.y - 8.1), 0.67, 2.0, base + SRD_ROOF + 0.36,
 					base + SRD_ROOF + 0.49, PAL_ROOF_DARK, M_STONE, PAL_ROOF_DARK)
-		_srd_fronts(ring, _b)
+		_srd_fronts(ring, _a, _b, (hall[0] as Vector2).x > LUSSI_AT.x)
 		_collide(ring)
 	_build_srd_plaza()
 
 
-## The five stone bays on each long side and the glazed opening at either short end.
-func _srd_fronts(ring: PackedVector2Array, streetward: Vector2) -> void:
-	var wall_top := _g + SRD_ROOF - 0.24
-	var head := _g + 4.66
-	var wall := PAL_PALE_CONCRETE
+## Both pavilions have five bays on their long faces. Clad the east faces and the Aleje ends.
+func _srd_fronts(ring: PackedVector2Array, east: Vector2, streetward: Vector2, shop: bool) -> void:
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
 		var out := _out(ring, a, b)
-		var w := kit_front_out(a, b, out)
-		var long_side := absf(out.dot(streetward)) < 0.5
-		var street_end := out.dot(streetward) > 0.9
-		kit_face(-0.03)
-		kit_lesenes(0.0, w, head, wall_top, 1, wall, w)
-		kit_face(0.0)
-		var rhythm := [1, 1, 1, 1, 1] if long_side else [1]
-		var inset := w * 0.17 if long_side else 0.0
-		var centres := kit_rhythm(inset, w - inset, rhythm)
-		var glass_half := (w - 2.0 * inset) * 0.075 if long_side else w * 0.225
-		var pier_edge := glass_half + 0.16
-		# Return the end walls around the corners. The inner piers use the lean kit strips.
-		var corner := 0.402 if long_side else 0.0
-		kit_wall(corner, centres[0] - pier_edge, _g + SRD_PLINTH, head, wall)
-		kit_wall(centres[-1] + pier_edge, w - corner, _g + SRD_PLINTH, head, wall)
-		kit_face(-0.03)
-		for bay in range(1, centres.size()):
-			var left := centres[bay - 1] + pier_edge
-			var right := centres[bay] - pier_edge
-			kit_lesenes(left, right, _g + SRD_PLINTH, head, 1, wall, right - left)
-		kit_face(-0.32)
-		kit_night("public_dark")
-		var glass := PAL_GLASS_STEEL if street_end else PAL_GLASS_DARK
-		var pane_width := (glass_half - 0.10) * 2.0
-		for centre: float in centres:
-			kit_lesenes(centre - glass_half, centre + glass_half, _g + 0.44, _g + 4.54, 1, PAL_IRON, glass_half * 2.0)
-			if street_end:
-				kit_crown_band(_g + 0.55, _g + 2.35, glass, centre - pane_width * 0.5, centre + pane_width * 0.5)
-			else:
-				kit_panes([centre], [_g + 0.55], pane_width, 1.8, glass, 0.065, false)
-		kit_panes(centres, [_g + 2.46], pane_width, 1.94, glass, 0.065, false)
-		kit_face(-0.18)
-		for centre: float in centres:
-			var mullions := 1 if long_side else 2
-			kit_lesenes(centre - glass_half / 3.0, centre + glass_half / 3.0, _g + 0.55, _g + 4.40,
-					mullions, PAL_IRON, 0.10)
-		if street_end:
-			_usign("ŚRÓDMIEŚCIE", w * 0.5, -0.35, _g + 4.77, out, 4.6, 0.49, Color(0.25, 0.75, 1.0))
+		var width := kit_front_out(a, b, out)
+		if absf(out.dot(east)) > 0.9:
+			_srd_arcade(width, out.dot(east) > 0.9)
+		else:
+			var aleje := out.dot(streetward) > 0.9
+			_srd_portal(width, aleje, aleje and shop)
+
+
+## Stone cheeks and the two shaded returns to the recessed ironwork.
+func _srd_cheeks(width: float, left: float, right: float, recess: float, clad: bool) -> void:
+	var foot := _g + SRD_PLINTH
+	var head := _g + SRD_HEAD
+	kit_wall(0.0, left, foot, head, SRD_LIMESTONE, 0.0)
+	kit_wall(right, width, foot, head, SRD_LIMESTONE, 0.0)
+	if clad:
+		kit_slab_cladding(0.0, left, foot, head, 0.9, 3.6, SRD_SLABS)
+		kit_slab_cladding(right, width, foot, head, 0.9, 3.6, SRD_SLABS)
+	for u: float in [left, right]:
+		var normal := _a if u == left else -_a
+		_wall(_w(u, recess), _w(u, 0.0), foot, head, normal, SRD_LIMESTONE.darkened(0.22))
+
+
+## Four square piers stop short of the window wall, keeping the side reveals open.
+func _srd_arcade(width: float, lane_side: bool) -> void:
+	var left := width * 0.18
+	var right := width - left
+	var pitch := (right - left + SRD_PIER) / 5.0
+	var foot := _g + SRD_PLINTH
+	var head := _g + SRD_HEAD
+	_srd_cheeks(width, left, right, SRD_RECESS - 0.05, lane_side)
+	_kquad(left, right, foot, head, SRD_RECESS - 0.05, SRD_IRON)
+	for bay in 5:
+		var u0 := left + pitch * bay
+		var u1 := u0 + pitch - SRD_PIER
+		if bay < 4:
+			var pier := _rect(u1 + SRD_PIER * 0.5, -SRD_PIER * 0.5, SRD_PIER * 0.5, SRD_PIER * 0.5)
+			_prism(pier, foot, head, SRD_LIMESTONE, Color.TRANSPARENT, M_STONE)
+			if lane_side:
+				kit_slab_cladding(u1, u1 + SRD_PIER, foot, head, 0.9, 3.1, SRD_SLABS)
+		var mid := (u0 + u1) * 0.5
+		var v := SRD_RECESS
+		if lane_side:
+			_srd_panes(u0 + 0.12, u1 - 0.12, _g + 2.58, _g + 3.52, v, 2)
+		var upper_sill := _g + (3.61 if lane_side else 2.58)
+		_srd_panes(u0 + 0.12, u1 - 0.12, upper_sill, head - 0.15, v, 2)
+		if bay in [1, 3]:
+			_srd_panes(mid - 0.95, mid + 0.95, foot + 0.24, _g + 2.40, v + 0.037, 2)
+			_srd_panes(u0 + 0.12, mid - 1.04, foot + 0.14, _g + 2.48, v, 1)
+			_srd_panes(mid + 1.04, u1 - 0.12, foot + 0.14, _g + 2.48, v, 1)
+			if lane_side:
+				for dx: float in [-0.15, 0.15]:
+					_kquad(mid + dx - 0.08, mid + dx + 0.08, _g + 1.25, _g + 1.33, v + 0.08, PAL_ALUMINIUM)
+		else:
+			_srd_panes(u0 + 0.12, u1 - 0.12, foot + 0.30, _g + 2.48, v, 2)
+		if lane_side and bay in [0, 2]:
+			_srd_notice(mid - 1.0, v, bay == 2)
+
+
+## Size the glass inside each real iron opening. The gaps expose the dark frame.
+func _srd_panes(left: float, right: float, y0: float, y1: float, v: float, count: int) -> void:
+	var pitch := (right - left + 0.075) / count
+	for i in count:
+		var u := left + i * pitch
+		_kquad(u, u + pitch - 0.075, y0, y1, v, SRD_GLASS, SRD_GLAZING)
+
+
+## A departures board or an original poster inside the sash.
+func _srd_notice(u: float, v: float, timetable: bool) -> void:
+	var foot := _g + 0.99
+	var top := _g + 2.22
+	var paper := Color("#353d3e") if timetable else Color("#d9c7a2")
+	_kquad(u - 0.58, u + 0.58, foot, top, v + 0.045, SRD_IRON)
+	_kquad(u - 0.53, u + 0.53, foot + 0.06, top - 0.06, v + 0.079, paper)
+	if timetable:
+		_kquad(u - 0.47, u + 0.47, top - 0.32, top - 0.13, v + 0.112, Color("#426781"))
+		for i in 4:
+			var y := foot + 0.17 + i * 0.16
+			_kquad(u - 0.45, u - 0.29, y, y + 0.05, v + 0.112, Color("#dfb974"))
+			_kquad(u - 0.18, u + 0.43, y, y + 0.05, v + 0.112, Color("#ccc5b5"))
+	else:
+		var kit := MeasuredGroundKit.on(self)
+		kit._gf_poster(u - 0.51, u + 0.51, foot + 0.09, top - 0.09, v + 0.084, paper, 0)
+
+
+## The street portal has a stone frame, a pane grid, and a single wide granite step.
+func _srd_portal(width: float, aleje: bool, shop: bool) -> void:
+	var u := width * 0.5
+	var hw := width * 0.225
+	var left := u - hw
+	var right := u + hw
+	var foot := _g + (0.46 if aleje else SRD_PLINTH)
+	var head := _g + SRD_HEAD
+	var recess := -0.66
+	_srd_cheeks(width, left, right, recess - 0.05, aleje)
+	_kquad(left, right, foot, head, recess - 0.05, SRD_IRON)
+	if aleje:
+		var stone: Color = SRD_SLABS[1]
+		_kbox(left - 0.01, left + 0.22, -0.34, 0.07, foot, head, stone)
+		_kbox(right - 0.22, right + 0.01, -0.34, 0.07, foot, head, stone)
+		_kbox(left + 0.22, right - 0.22, -0.34, 0.07, head - 0.21, head, stone)
+		_kbox(left - 0.24, right + 0.24, -0.80, 0.81, _g - 0.18, foot, SRD_GRANITE)
+		_srd_roof_letters(u)
+	var rows := 4 if aleje else 1
+	var columns := 5 if aleje else 1
+	var pitch := (head - foot - 0.31) / rows
+	for row in rows:
+		var y := foot + 0.12 + pitch * row
+		_srd_panes(left + 0.27, right - 0.27, y, y + pitch - 0.07, recess, columns)
+	if shop:
+		_kbox(left + 0.28, right - 0.28, -0.57, -0.29, _g + 2.32, _g + 3.12, Color("#a32728"))
+		kit_face(-0.29)
+		kit_letters("LUZIK", u, _g + 2.46, 0.50, Color("#fff0c6"))
+
+
+## Cut metal letters on a rail, with the lit faces in the shared building material.
+func _srd_roof_letters(u: float) -> void:
+	const WORD := "ŚRÓDMIEŚCIE"
+	const PIXEL := 0.117
+	const INK := Color("#324e5f")
+	var span := PixelFont.width(WORD) * PIXEL
+	_kbox(u - span * 0.5 - 0.10, u + span * 0.5 + 0.10, -0.17, 0.01,
+			_g + SRD_CORNICE, _g + SRD_CORNICE + 0.10, SRD_IRON)
+	var left := _w(u - span * 0.5, -0.01)
+	var normal := Vector3(_b.x, 0.0, _b.y)
+	var origin := Vector3(left.x, _g + SRD_CORNICE + 0.10 + PixelFont.ROWS * PIXEL - PIXEL, left.y)
+	var back := -normal * 0.10
+	var right := Vector3(_a.x, 0.0, _a.y) * PIXEL
+	var down := Vector3.DOWN * PIXEL
+	for r in PixelFont.rects(WORD):
+		var a := origin + right * r.position.x + down * r.position.y
+		var b := right * r.size.x
+		var c := down * r.size.y
+		_mode = M_LAMP + 0.5
+		_quad(a, a + b, a + b + c, a + c, normal, INK)
+		_mode = M_STONE
+		_quad(a + back, a + b + back, a + b + c + back, a + c + back, -normal, INK)
+
+	var pixels: Dictionary[Vector2i, bool] = {}
+	PixelFont.each_pixel(WORD, 0, func(x: int, y: int) -> void: pixels[Vector2i(x, y)] = true)
+	for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		var along := Vector2i(absi(side.y), absi(side.x))
+		var edge_normal := (right * side.x + down * side.y).normalized()
+		var offset := Vector2i(maxi(0, side.x), maxi(0, side.y))
+		for p: Vector2i in pixels:
+			if pixels.has(p + side) or (pixels.has(p - along) and not pixels.has(p - along + side)):
+				continue
+			var end := p + along
+			while pixels.has(end) and not pixels.has(end + side):
+				end += along
+			var a := origin + right * (p.x + offset.x) + down * (p.y + offset.y)
+			var b := origin + right * (end.x + offset.x) + down * (end.y + offset.y)
+			_quad(a, b, b + back, a + back, edge_normal, INK.darkened(0.16))
 
 
 ## The mapped beds and the compass are surface decoration, with no roof or tap cells.
