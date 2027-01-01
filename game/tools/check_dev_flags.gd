@@ -383,9 +383,14 @@ func _barrier_flags() -> void:
 	fence.m = game
 	if fence.fence_v2:
 		_fails.append("fence v2 should be off by default")
-	fence.parse_with(PackedStringArray(["--fence-v2", "--barriers=20261111", "--barriers=typed"]))
-	if not fence.fence_v2 or fence.barrier_day != 20261111 or fence._flag_barriers != &"typed":
-		_fails.append("fence v2 must coexist with the barrier day and look")
+	var previous_answers := DevFlags.FenceAnswers._override
+	fence.parse_with(PackedStringArray(["--fence-v2", "--barriers=20261111", "--barriers=typed", "--fence-answers=off"]))
+	if not fence.fence_v2 or fence.barrier_day != 20261111 or fence._flag_barriers != &"typed" or DevFlags.FenceAnswers.enabled():
+		_fails.append("fence v2 and fence answers off must coexist with the barrier day and look")
+	fence.parse_with(PackedStringArray(["--fence-answers=on"]))
+	if not DevFlags.FenceAnswers.enabled():
+		_fails.append("--fence-answers=on must override off")
+	DevFlags.FenceAnswers._override = previous_answers
 	var cull := DevFlags.new()
 	cull.m = game
 	if cull.no_barrier_cull:

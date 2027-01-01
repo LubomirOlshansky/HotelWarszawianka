@@ -151,8 +151,8 @@ func _shader() -> void:
 		var m := RegEx.create_from_string("const float %s = ([0-9.]+);" % pair[0]).search(code)
 		if m == null or absf(float(m.get_string(1)) - float(pair[1])) > 1e-6:
 			problems.append("3 %s: %s is not panel_rule.gd's %s" % [SHADER, pair[0], pair[1]])
-	if code.count("exp2(max(ceil(log2(") != 2:
-		problems.append("3 %s: the bar spacing and the fill cell are not both exp2(max(ceil(log2(...)), 0))" % SHADER)
+	if code.count("exp2(max(ceil(log2(") != 3:
+		problems.append("3 %s: the bar spacing, the fill cell and the wire mesh are not all exp2(max(ceil(log2(...)), 0))" % SHADER)
 	if code.count("discard;") != 1 or code.count("if (") != 1:
 		problems.append("3 %s: one `if` and one discard, %d and %d" % [SHADER, code.count("if ("), code.count("discard;")])
 	if not code.contains("render_mode cull_disabled, specular_disabled;"):

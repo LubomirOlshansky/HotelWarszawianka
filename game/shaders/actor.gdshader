@@ -53,6 +53,9 @@ uniform float gait = 0.0;
 // Event flags (event_day.gd, 11 listopada): the cloth (UV.y = 2) ripples in the wind, more the
 // further it is from the pole; every other material leaves this at 0.
 uniform float sway = 0.0;
+// This instance's people hold umbrellas (models.gd rain_sync): the right forearm comes up to the
+// stick (the phone's forearm, models.gd LOOK_PHONE) and the bag that hung from that hand goes.
+instance uniform bool umbrella_up = false;
 varying vec3 world_pos;
 varying vec3 tint;
 varying vec3 glow;
@@ -75,6 +78,7 @@ const float NAME_ROWS = 12.0;
 // Street-lamp light inside a car, against 1.4 on everything in the open: a trace, so the dash still brightens
 // under each lamp. The full share lit the trim over the road itself.
 const float INDOOR_LAMPS = 0.12;
+const float LAMP_LUMA = 0.4;
 const vec3 TROUSERS[4] = vec3[](vec3(0.18, 0.22, 0.33), vec3(0.12, 0.12, 0.13), vec3(0.42, 0.40, 0.37), vec3(0.55, 0.45, 0.32));
 
 void vertex() {
@@ -278,6 +282,9 @@ void vertex() {
 		bool without = UV.y > 39.5;
 		int bit = int(UV.y - (without ? 40.0 : 20.0) + 0.5);
 		bool has = ((int(INSTANCE_CUSTOM.a / 16.0) >> bit) & 1) != 0;
+		if (umbrella_up && (bit == 4 || bit == 0)) {
+			has = bit == 4;
+		}
 		if (has == without) {
 			VERTEX = vec3(0.0);
 		}
@@ -359,7 +366,10 @@ void fragment() {
 			// On a little over half the time, about once a second.
 			g *= step(0.42, fract(TIME * 1.15 + blink - 1.0));
 		}
-		em += (g + lens * lamp_light(world_pos.xz) * (siren.z < -0.5 ? INDOOR_LAMPS : 1.4)) * lights_on;
+		// Under a lamp a near-white jacket or coat glowed like a lamp itself (31 Dec 2026): what the
+		// street lamps light up is held to LAMP_LUMA.
+		float cap = min(1.0, LAMP_LUMA / max(dot(lens, vec3(0.299, 0.587, 0.114)), 0.001));
+		em += (g + lens * lamp_light(world_pos.xz) * (siren.z < -0.5 ? INDOOR_LAMPS : 1.4) * cap) * lights_on;
 	}
 	EMISSION = em;
 }

@@ -1,0 +1,45 @@
+- Ordinary houses look lived in from behind the car: windows set into the wall with frames and bars, stairwell doors with a light over them, and painted shopfronts with a door, goods in the window and a lit board.
+- At night a lit window close by keeps its bars and curtains instead of turning into a flat yellow patch.
+- Houses that had only bare ledges on their street side show their windows again.
+- Houses stand on the pavement: on every slope the ground floors, doors and shop windows had been sunk into it, up to two metres on Hoża.
+- Side streets are lined with parked cars, on the pavement by the kerb.
+- Windows are whole: no wall begins or ends with a slice of a window at the corner.
+- Shopfronts wear quieter colours, a strong one now and then.
+- New benches on pavements that stood empty.
+- Wire fences look like wire mesh up close.
+- At night stop platforms, low walls and railings catch the street lamps, and far lamps are small points, not pale balls in the sky.
+- Zebras, cycle lanes and lane markings are whole from behind the car.
+- Lane arrows look like the real ones, with solid heads.
+- Ordinary houses have a step and a canopy at the stairwell door, and awnings over some of their shops.
+- Dark balconies have railings you can see through instead of closed black boxes.
+- Bus stop platforms no longer lie over the road, and no pale cracks run across the asphalt at bends.
+
+## Backlog
+- fixed: walls with no house type (parts of houses, yard houses) drew flat dark rectangles for windows; they take a house type's drawing now. Their share of lit rooms at night is the house type's own; before, any untyped wall over 35 m was lit like an office
+- fixed: 110 of 650 photo fronts stood behind the measured wall of their own house, so only their ledges showed (`photo_fronts_party.py --check` holds it)
+- fixed: pillars, steps and yard sheds had lit shop windows
+- fixed: the shader drew every plain house's ground floor from the foot of its wall, which the bake sinks 0.7 m into the ground, and street blocks and photo fronts stood on the lowest corner of their outline; all three now count from the pavement in front (`_stand_lod2`, `_stand_lift`; verify step `floorlevel` measures it in metres of wall)
+- fixed: behind the car the mapped walks lay on the grey pavement as pale stripes; one grey there now, unchanged from above
+- fixed: parked cars stood on 14 % of side-street length; `tools/bake_street_seats.py` adds rows where a pavement leaves 1.4 m to walk
+- fixed: a street's strip left an open wedge on the outside of every gentle bend (2,953 over 3 cm wide), a pale line across the road from behind the car (`_bend_wedge`; `floorlevel` counts them)
+- fixed: about half of the 392 stop platforms the map draws as lines lay up to a lane over the asphalt; they move behind the kerb (`_off_road`)
+- fixed: lane arrows were pixel shapes that read as crosses from a low eye (`_road_arrow`)
+- fixed: grass is a deeper green through the street lens; unchanged from above
+- fixed: parked cars stood level on slopes, one end in the pavement (1,218 of 18,913 by over 7 cm); they lean with the ground now (`_on_slope`)
+- fixed: wire-mesh fences fell apart into black specks near the car; through the street lens they are crossed wires (`panel.gdshader`)
+- fixed: some 200 of the map's parked cars stood on a tree trunk or a lamp; those bays stay empty (`_post_in_car`). The new rows also keep off the lamps `bake_lights.py` adds, the line people walk on, 4 m from a zebra and the way out of bays that stand across the street
+- fixed: window axes ran on from wherever the bake's UV stood, so walls ended in slices of windows; every flat stretch of wall gets a whole number of axes set in its middle (`_bay_fit`)
+- fixed: 110 hand-built sites stood on the lowest corner of their outline: 7.0 km of their glass and doors lay over 0.3 m in the ground, 0.9 km now. `game/data/stand_sites.json` lists them (`tools/pick_stand_sites.py` from two `check_entrances.gd --dump` runs); the low side gets a stone foot
+- found: 37 hand-built sites (2.4 km of openings, most of it the stadiums, NOHO, Wiecha and the Spire) can't be fixed by raising the whole house and stay in the list of `check_entrances.gd --report`
+- fixed: the first form of the new windows (729638b88) cost the A56 0.4 ms a frame at High: every wall pixel worked out the ground floor and the upper floors. It works out only its own half now, the hole and the frame close below 0.13 to 0.2 m of wall a pixel, and a wall costs what it did before (software renderer, one wall filling the picture: day 29 before, 38 first form, 28 now). `--street-off=depth,frames,doors,shops` leaves parts out for a measurement.
+- fixed: through the street lens road paint lay 8 mm over the asphalt's depth, less than long pieces sag, so zebras, cycle lanes and arrows broke up; paint and rails lie 4 cm higher there now (`PAINT_LIFT`)
+- found: on hilltops and dips the asphalt still lies 5 to 13 cm over road paint: about 1 % of the paint in six squares looked at, 3 % round Kopernika by Tamka, where a cycle lane shows angular holes. The paint would have to take its height from the asphalt's own triangles
+- found: two photo fronts (Solec 22, Bracka 16) have a wing over 1.5 m in front of them and stay hidden
+- found: `game/data/street_bollards.json` holds places for bollards; nothing draws them yet
+- fixed: 78 pairs of zebra crossings lay over each other (OSM draws some twice, or one long walk over the short ones at Spiska); the shorter crossing keeps its bars, the other leaves its own out (`_zebra_taken`; `check_zebras` counts every bar)
+- fixed: in winter a row of hard grey triangles showed through the snow along kerbs where the surface map, coarser than a kerb, calls the road's edge ground (`ground.gdshader`, `s_bank`)
+- fixed: ordinary houses were flat at the bottom from behind the car; each stairwell door on a street gets a step and a canopy and two shops in five an awning, by house type, on the axes the wall shader paints (`house_entrances.gd`; the shader picks doors and shops with `axis_pick`, because `hash12`'s last bits differ between a phone and the bake)
+- fixed: dark balcony rails were drawn as closed plates and read as black boxes; a rail darker than 0.36 is bars now (`RAIL_DARK` in `facade_kit.gd` and `tenement_trim.gd`). Above 6.5 m over the ground, and on the houses with no room in their triangle budget (`PLATE_SITES`), it stays one plate in a paler colour under a dark handrail
+- fixed: a tram stop slab moved off the road could stand up to 0.8 m over falling ground; it now stays where it was when the ground drops more than 0.15 m (`PLATFORM_BANK` in `city_barriers.gd`)
+- fixed: a raised house's stone foot could be driven through where it stands over 0.35 m out of the ground (`_build_plinths`)
+- found: `gfk_polonia` and `central_point` stay on their old level: raised, parts of them stood without a collider

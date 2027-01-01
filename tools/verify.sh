@@ -1795,11 +1795,13 @@ for s in $want; do
 		objecttypes)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/object_types.py --selftest > $logs/objecttypes.log 2>&1 && \
-				python3 -I $ROOT/tools/barrier_tiers.py --selftest >> $logs/objecttypes.log 2>&1
+				python3 -I $ROOT/tools/barrier_tiers.py --selftest >> $logs/objecttypes.log 2>&1 && \
+				python3 -I $ROOT/tools/fence_pass.py --selftest >> $logs/objecttypes.log 2>&1 && \
+				python3 -I $ROOT/tools/fence_pass.py --check >> $logs/objecttypes.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
-				0) row PASS "objecttypes" $secs "$(grep -E '^(object_types selftest|barrier_tiers): ' $logs/objecttypes.log | paste -sd ' ' -)" ;;
+				0) row PASS "objecttypes" $secs "$(grep -E '^(object_types selftest|barrier_tiers|fence_pass): ' $logs/objecttypes.log | paste -sd ' ' -)" ;;
 				*) row FAIL "objecttypes" $secs "$(tail -2 $logs/objecttypes.log | tr '\n' ' ') ($logs/objecttypes.log)" ;;
 			esac ;;
 		objects)
@@ -2144,6 +2146,7 @@ for s in $want; do
 		quaywalls) check quaywalls '^check_quay_walls:' --script res://tools/check_quay_walls.gd ;;
 		# F (2026-12-20, Kino Muranów "the cinema doors are buried"): a site's own floors put the ground at its
 		# doors' sill with no mound or step at their edges, and the site alone builds the flights it claims.
+		floorlevel) check floorlevel '^check_floor_level:' --script res://tools/check_floor_level.gd ;;
 		siteground) check siteground '^check_site_ground:' --script res://tools/check_site_ground.gd ;;
 		# Entrance finder regression fixtures, independent of current city defects and map assets.
 		entrances) check entrances '^check_entrances:' --script res://tools/check_entrances.gd --quit-after 120 -- --nosave --gate ;;

@@ -2912,6 +2912,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks._pick.fill(0)
 	marks._id = pick_id
 	var walls0 := map._wall_faces.size()
+	marks._r2 = {"site": key}  # as landmarks.gd sets it: the kit draws some sites their own way (PLATE_SITES)
 	match key:
 		"wolf_marszalkowska", "pko_marszalkowska", "dom_schichta":
 			marks.build(rec, Rect2(), key)

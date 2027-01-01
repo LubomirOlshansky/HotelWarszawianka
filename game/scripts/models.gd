@@ -2758,6 +2758,27 @@ static func _player_tails(kind: String, p: Dictionary, lower: PackedVector2Array
 	return tails.mesh()
 
 
+## How many boxes `tyre_ring` gives.
+const TYRE_RING := 8
+
+
+## A bicycle wheel of the light rider meshes, `d` m across and `w` wide: a ring of TYRE_RING boxes
+## [centre, size] (top, bottom, front, back and four corners). A single box a wheel read as a flat
+## black slab by the rider's feet from behind the car (31 Dec 2026). The tyre is 0.3 of the radius
+## thick: at 0.2 a far wheel broke up into four black sticks.
+static func tyre_ring(centre: Vector3, d: float, w: float) -> Array:
+	var r := d * 0.5
+	var t := r * 0.3
+	var out: Array = []
+	for sgn: float in [-1.0, 1.0]:
+		out.append([centre + Vector3(0, sgn * (r - t * 0.5), 0), Vector3(w, t, r)])
+		out.append([centre + Vector3(0, 0, sgn * (r - t * 0.5)), Vector3(w, r, t)])
+	for y: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			out.append([centre + Vector3(0, y, z) * r * 0.6, Vector3(w, r * 0.44, r * 0.44)])
+	return out
+
+
 ## The coffee run (coffee_run.gd): the player on a ROWERILO city bike, [body, head lamp, tail
 ## lamp] like the cars (three draw calls, the same material). Facing -Z, the rider's shirt is the
 ## hero paint (lit from within at night like the car), the helmet the stripes. The bike is drawn
@@ -2773,7 +2794,8 @@ static func player_bike_meshes(paint: Array, stripes: Array) -> Array[ArrayMesh]
 	var black := fin(Color("#202024"))
 	# Wheels: dark discs with light hubs, the cream step-through frame, mudguards, the basket.
 	for z: float in [-0.55, 0.55]:
-		s.box(Vector3(0, 0.34, z) * k, Vector3(0.07, 0.68, 0.68) * k, tyre)
+		for q: Array in tyre_ring(Vector3(0, 0.34, z), 0.68, 0.07):
+			s.box(q[0] * k, q[1] * k, tyre)
 		s.box(Vector3(0, 0.34, z) * k, Vector3(0.09, 0.18, 0.18) * k, grey)
 		s.box(Vector3(0, 0.7, z) * k, Vector3(0.12, 0.04, 0.5) * k, cream)
 	s.box(Vector3(0, 0.45, 0.0) * k, Vector3(0.07, 0.07, 1.0) * k, cream)
@@ -3262,10 +3284,13 @@ static func umbrella_mesh() -> ArrayMesh:
 	if _umbrella != null:
 		return _umbrella
 	var st := _begin()
-	box(st, Vector3(0.22, 1.66, 0.06), Vector3(0.035, 0.9, 0.035), Color("#1c1c22"), FIXED)
-	var top := Vector3(0.12, 2.24, 0.04)
+	# The stick stands in the raised hand (PERSON "phone_fore", which actor.gdshader's umbrella_up
+	# lifts in the rain), and the rim clears a cap.
+	var hand := umbrella_hand()
+	var top := Vector3(0.14, 2.32, hand.z + 0.02)
 	const R := 0.6
-	const RIM := 2.02
+	const RIM := 2.1
+	box(st, Vector3(hand.x, (hand.y - 0.1 + top.y) * 0.5, hand.z), Vector3(0.035, top.y - hand.y + 0.1, 0.035), Color("#1c1c22"), FIXED)
 	for k in 8:
 		var a0 := TAU * k / 8.0
 		var a1 := TAU * (k + 1) / 8.0
@@ -3289,6 +3314,17 @@ static func umbrella_mesh() -> ArrayMesh:
 	box(st, top + Vector3(0, 0.05, 0), Vector3(0.04, 0.1, 0.04), Color("#1c1c22"), FIXED)
 	_umbrella = st.commit()
 	return _umbrella
+
+
+## Where the raised forearm holds the umbrella's stick: the phone forearm's upper end, in the
+## standing figure.
+static func umbrella_hand() -> Vector3:
+	for p: Array in PERSON:
+		if p[0] == "phone_fore":
+			var at: Vector3 = p[1]
+			var size: Vector3 = p[2]
+			return at + Vector3(0.0, size.y * 0.5 - 0.04, 0.0)
+	return Vector3.ZERO
 
 
 ## A hidden twin of a people MultiMeshInstance3D (already in the tree) that draws umbrella_mesh
@@ -3326,6 +3362,7 @@ static func rain_sync(twin: MultiMeshInstance3D, src: MultiMeshInstance3D, raini
 	twin.multimesh.custom_aabb = src.multimesh.custom_aabb
 	if twin.visible != on:
 		twin.visible = on
+		src.set_instance_shader_parameter("umbrella_up", on)
 
 
 ## The pedestrian figure (F 2026-12-22, livelier-places A2; the A1 pilot sheet in PR #1895) as one
