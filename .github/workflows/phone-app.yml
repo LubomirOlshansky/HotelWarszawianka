@@ -12,9 +12,6 @@ permissions:
   contents: read
 
 on:
-  push:  # TRIAL ONLY, removed before the pull request
-    branches: [claude/project-thread-0zjmsh]
-    paths: [.github/workflows/phone-app.yml]
   workflow_dispatch:
     inputs:
       commit:
@@ -32,8 +29,8 @@ on:
 
 env:
   GODOT_VERSION: 4.7.2
-  COMMIT: ${{ inputs.commit || '548f4e24d24d17a775feac77b9e4d75d13c75772' }}
-  SUFFIX: ${{ inputs.suffix || 'perfgh' }}
+  COMMIT: ${{ inputs.commit }}
+  SUFFIX: ${{ inputs.suffix }}
 
 jobs:
   app:
