@@ -56,7 +56,7 @@ func _initialize() -> void:
 		var a := Vector2(s["a"][0], s["a"][1])
 		var b := Vector2(s["b"][0], s["b"][1])
 		var w := a.distance_to(b)
-		_expect(w >= 5.0 and w <= SHEET_WIDEST, "sheet %s: %.1f m wide" % [s.get("where", "?"), w])
+		_expect(w >= (3.5 if "front" in str(s.get("where", "")) else 5.0) and w <= SHEET_WIDEST, "sheet %s: %.1f m wide" % [s.get("where", "?"), w])
 		_expect(float(s["y0"]) >= 3.5, "sheet %s: its foot %.1f m hides the ground floor" % [s.get("where", "?"), s["y0"]])
 		_expect(int(s["ad"]) >= 0 and int(s["ad"]) < StreetAds.POSTERS, "sheet %s: poster %s" % [s.get("where", "?"), s["ad"]])
 		for k in mids.size():

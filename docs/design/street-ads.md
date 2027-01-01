@@ -9,6 +9,7 @@ ads like the real ones in the centre, and Warsaw's own talk of 2026 and 2027. Ru
 - A lit wall sheet on the tower at Świętokrzyska: jewellery and perfume, black ground. Ours: KOREK, Powie TAK.
 - The long store front from Świętokrzyska to Aleje: red half-price banners, shoe shops, sports marks, lit fashion windows. Ours: PÓŁ CENY, SPÓŹNIENI.
 - The corner at Chmielna: a big dark car sheet. Ours: NOWY SUW. The hotel wall at the rotunda: three people with hair to sell. Ours: NA BROKUŁ.
+- Between the store front's banners hang campaign posters 3.6 m wide (the sheets named "street front"), 15 different ones.
 - Everywhere: phones, flats, car buyers' yellow sheets, food. Ours: GOŁĄB 5G, 9 m², SKUP AUT, JAKI SOS?
 
 ## Warsaw's talk, 2026 and 2027

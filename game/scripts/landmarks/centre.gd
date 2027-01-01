@@ -5253,7 +5253,6 @@ func _build_dtc(_site: Dictionary) -> void:
 			_dtc_crown(top, g + DTC_BODY)
 		_dtc_roof(outline, top, g + DTC_BODY, str(d["osm"]))
 		var store: Dictionary = shops.get(str(d["osm"]), {})
-		_dtc_upper_displays(outline, g, store.get("west_displays", []))
 		_dtc_banners(outline, top, g, store.get("banners", []))
 		_dtc_fronts(outline, shop, g, store.get("fronts", []), str(d["osm"]))
 		_dtc_rear(outline, shop, g, store, d["osm"] == "Wars")
@@ -5748,66 +5747,6 @@ func _dtc_banner_emblem(emblem: String, w: float, y0: float, y1: float) -> void:
 			_dtc_rear_fan(PackedVector2Array([outer, inner, tip]), (outer + inner + tip) / 3.0,
 					0.30, 0.0, Color("#122b54"))
 	_mode = M_STONE
-
-
-## Each store's display run is measured from the north end of its west slab. Clip at
-## mapped corners, then fit two rows of coloured shop windows below 12 m.
-func _dtc_upper_displays(outline: PackedVector2Array, g: float, run: Array) -> void:
-	if run.is_empty():
-		return
-	var start := INF
-	for point: Vector2 in outline:
-		start = minf(start, point.dot(DTC_SOUTH))
-	var light := M_MEMBRANE + 0.5
-	var backs := [Color("#bf8265"), Color("#789884"), Color("#9685aa"), Color("#60899f")]
-	var clothes: Array[Color] = [Color("#b94c58"), Color("#223e4a"), Color("#deb474"), Color("#f3dbb3")]
-	for i in outline.size():
-		var a := outline[i]
-		var b := outline[(i + 1) % outline.size()]
-		var out := _out(outline, a, b)
-		if out.dot(-DTC_EAST) < 0.95:
-			continue
-		var width := kit_front_out(a, b, out)
-		var offset := _o.dot(DTC_SOUTH) - start
-		var scale := _a.dot(DTC_SOUTH)
-		var lo := maxf(0.04, (float(run[0]) - offset) / scale)
-		var hi := minf(width - 0.04, (float(run[1]) - offset) / scale)
-		if hi - lo < 1.2:
-			continue
-		var columns := maxi(1, roundi((hi - lo) / 3.4))
-		_kquad(lo, hi, g + 6.53, g + 11.94, 0.14, DTC_JOINERY)
-		for row in 2:
-			var y := g + 6.62 + 2.65 * row
-			for column in columns:
-				var left := lerpf(lo, hi, float(column) / columns) + 0.04
-				var right := lerpf(lo, hi, float(column + 1) / columns) - 0.04
-				var index := column + row * 3 + roundi(offset)
-				var back: Color = backs[(column / 2 + row + roundi(offset)) % backs.size()]
-				var u := lerpf(left, right, 0.5 + 0.12 * sin(index * 1.9))
-				_kquad(left, right, y, y + 2.50, 0.19, back, light)
-				_kquad(left, right, y + 2.40, y + 2.50, 0.23, back.lightened(0.42), light)
-				_dtc_upper_figure(u, y + 0.23, index, clothes)
-
-
-## Two trousers or a skirt under a broad jacket, drawn on the lit backing like a shop mannequin.
-func _dtc_upper_figure(u: float, y: float, index: int, clothes: Array[Color]) -> void:
-	var light := M_MEMBRANE
-	var cloth := clothes[index % 3]
-	var dark := clothes[1]
-	var leg := 0.72 + 0.08 * (index % 3)
-	_kquad(u - 0.19, u - 0.028, y, y + leg, 0.25, dark, light)
-	_kquad(u + 0.028, u + 0.19, y, y + leg, 0.25, dark, light)
-	var centre := Vector2(u, y + leg)
-	var hem := 0.34 if index % 3 == 2 else 0.23
-	var trail := 0.35 if index % 3 == 2 else 0.0
-	var ring := PackedVector2Array([
-		centre + Vector2(-hem, -trail), centre + Vector2(hem, -trail),
-		centre + Vector2(0.37, 0.65), centre + Vector2(0.16, 0.85),
-		centre + Vector2(-0.16, 0.85), centre + Vector2(-0.36, 0.63)])
-	_mode = light
-	_dtc_rear_fan(ring, centre + Vector2(0.0, 0.38), 0.29, 0.0, cloth)
-	_mode = M_STONE
-	_kquad(u - 0.12, u + 0.12, y + leg + 0.85, y + leg + 1.14, 0.29, clothes[3], light)
 
 
 ## Sample the pavement at the two ends of a part, half a metre out from its wall.
