@@ -16,6 +16,8 @@
 		{"script": "map_builder.gd", "func": "set_tree_detail",
 			"why": "the settings' fine trees, from main.gd on the main thread"},
 		{"script": "map_builder.gd", "func": "_block_trees",
-			"why": "the Blocks level's trees, called by set_tree_detail only"}
+			"why": "the Blocks level's trees, called by set_tree_detail only"},
+		{"script": "map_builder.gd", "func": "ghost_extras",
+			"why": "the camera's list of see-through materials, asked for by follow_camera.gd on the main thread; it loads the ads' one small material once"}
 	]
 }

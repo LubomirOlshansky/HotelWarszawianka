@@ -6,12 +6,12 @@ The east side of al. Jana Pawła II at (−2119.5, −1028.4) faces west-northwe
 
 ## 2. Massing
 
-3D check: refs/zaglebie_row/3dtiles/zaglebie_row_top.png 2027-01-01; true-scale frames refs/m_zag_top, m_zag_w and m_zag_e; the count, rhythm and heights of the roofs agree, the front line does not. Measured by laying the map outlines and a metre scale over straight-down and 20° views, to about 0.5 m in plan and 1 m in height; heights are over the street in front.
+3D check: refs/zaglebie_row/3dtiles/zaglebie_row_top.png 2027-01-01; true-scale frames refs/m_zag_top, m_zag_w and m_zag_e; the count, rhythm and heights of the roofs agree; the front line was 3.5 m too far back before 2027-01-01. Measured by laying the map outlines and a metre scale over straight-down and 20° views, to about 0.5 m in plan and 1 m in height; heights are over the street in front.
 
 | Volume | Map | 3D view | Verdict |
 | --- | --- | --- | --- |
 | Nowolipie end | Retail partitions about 22 m across, tagged 7.6 m | Two joined green hips, and a low dark-roofed return about 9 m past them to the north | Match in count: two hipped roofs; the return stays on the map partitions |
-| Seven pavilions | Tagged 7.6 m. Pitches follow the existing axis, (0.472, 0.882) | Green hips 5.0 to 5.3 m wide and about 11.3 m deep, eaves 5.9 to 6.2 m, ridge about 7.4 m. Their street fronts stand 3.2 to 3.8 m in front of the map outline | Differs in place: heights match (6.0 m eaves, 7.6 m tops), but roofs are up to 1 m too wide and 1 to 2 m off along the row, and the whole row stands about 3.5 m too far back from the avenue, because we kept the map street line |
+| Seven pavilions | Tagged 7.6 m. Pitches follow the existing axis, (0.472, 0.882) | Green hips 5.0 to 5.3 m wide and about 11.3 m deep, eaves 5.9 to 6.2 m, ridge about 7.4 m. Their street fronts stand 3.2 to 3.8 m in front of the map outline | Fixed in place: the front line stands 3.4 m in front of the map outline (`ROW_FORWARD`). Heights match (6.0 m eaves, 7.6 m tops); roofs are up to 1 m too wide and 1 to 2 m off along the row, because they keep the shops' measured spans |
 | Rear cover | Rear 5–7 m of the retail outlines | An open flat terrace with café tables between the roofs and the slab behind | Fixed as a plain dark cover within the retail envelope; the tables are left out |
 | Nowolipie 17B | Five-storey slab behind the row | A plain cream slab with a flat roof | Not ours, the adjacent slab has its own site |
 

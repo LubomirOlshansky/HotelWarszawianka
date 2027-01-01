@@ -3778,10 +3778,31 @@
       }
     ],
     [
-      "PRZYCZ.",
-      "GRIP",
+      "SKRĘT",
+      "TURNING",
       {
-        "only": "bar_grip"
+        "only": "bar_turn"
+      }
+    ],
+    [
+      "zniżka {off} %",
+      "{off}% off",
+      {
+        "only": "respect_off"
+      }
+    ],
+    [
+      "zniżka {off} % za szacunek",
+      "{off}% off for respect",
+      {
+        "only": "respect_top"
+      }
+    ],
+    [
+      "jeszcze {need} szacunku: zniżka {off} %",
+      "{need} more respect: {off}% off",
+      {
+        "only": "respect_next"
       }
     ],
     [

@@ -2149,7 +2149,7 @@ func _stadium_gates(st, segs: Array) -> void:
 					continue
 				for s: Array in segs:
 					var hit: Variant = Geometry2D.segment_intersects_segment(q[i], q[i + 1], s[0], s[1])
-					if not hit is Vector2 or (map._in_sector and not map._sector_rect.has_point(hit)):
+					if not hit is Vector2 or not map._draws(hit):
 						continue
 					var near := false
 					for p in at:
@@ -2560,6 +2560,8 @@ func build_barriers(st) -> void:
 ## typed `look`: an OSM-mapped railing (railing_along), a wall's pieces off a sunken ring's edge or
 ## between stair gaps, or the line as one piece (_draw_piece).
 func _draw_line(st, l: Dictionary, pts: PackedVector2Array, style: Array, look: Dictionary, solid: bool, cls: StringName) -> void:
+	if l["k"] != "platform" and map.get("_prop_room") != null:
+		map._prop_room.line(pts, str(l["k"]))  # benches and bins keep out of what is drawn here
 	if look.is_empty() and style.size() > 3:
 		var open: Array = style[3]
 		# A railing OSM maps (tools/barrier_tags.py) has a post every `posts_mapped` m: 30 km of them.
@@ -3121,8 +3123,8 @@ func _count_look(what: StringName) -> void:
 	look_counts[what] = int(look_counts.get(what, 0)) + 1
 
 
-## POCKET_HEDGES, each piece (two points) in the sector that holds its middle, so a runtime city
-## and the prebuilt sectors get every piece once.
+## POCKET_HEDGES, each piece (two points) in every sector it reaches: the surface and the solids
+## keep only the sector's own triangles, so nothing is drawn twice and nothing is lost at the edge.
 func _pocket_hedges(st) -> void:
 	var style := _placed("hedge")
 	if style.is_empty():
@@ -3131,9 +3133,11 @@ func _pocket_hedges(st) -> void:
 		for i in line.size() - 1:
 			var a: Vector2 = line[i]
 			var b: Vector2 = line[i + 1]
-			if map._in_sector and not map._sector_rect.has_point((a + b) * 0.5):
+			if not map._draws((a + b) * 0.5, a.distance_to(b)):
 				continue
 			wall_along(st, PackedVector2Array([a, b]), float(style[1]), float(style[2]), Color(style[0]), true, &"hedge")
+			if map.get("_prop_room") != null:
+				map._prop_room.line(PackedVector2Array([a, b]), "hedge")
 
 
 func _over_river(flat: Array) -> bool:
