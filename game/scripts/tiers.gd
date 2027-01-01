@@ -73,9 +73,11 @@ static func floor38_flag(tier: String) -> int:
 ## on the plain shape. Below 0: the crown of the view from above. A batch is 256 m wide, so the rich crowns reach some 400 trees
 ## at once: +1.5 ms on the Galaxy A56 at High and +2.6 ms on the Nothing Phone at Low (1 January 2027). The phones' own levels
 ## keep the crown from above, which cost nothing there; the street's shading (0) waits for its own number on the A56.
+## `car_lamp` false (Low): the player's car has no real light at night, only its light fan and glowing lenses. Every surface paid
+## for the second light: 2.2 ms at the median and 4.3 at p95 on the Nothing Phone, for 0.2 % of the picture (1 January 2027).
 ## `lens_windscreen_full` lets Inside use the opaque screen copy and a second layer of drops. Missing means true.
 const QUALITY := [
-	{"name": "Low", "lens_trees": -1.0, "lens_upscale": 1, "lens_outline": 0.6, "lens_birth": 120.0, "lens_budget": 0.26, "lens_weather": true, "lens_windscreen_full": false, "lens_benches": 40.0, "lens_sight": 140.0, "lens_shadow": 110.0, "lens_fine": 40.0, "lens_street": 140.0, "lens_people": 90.0, "lens_parked": 110.0, "glass_mode": 0, "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
+	{"name": "Low", "car_lamp": false, "lens_trees": -1.0, "lens_upscale": 1, "lens_outline": 0.6, "lens_birth": 120.0, "lens_budget": 0.26, "lens_weather": true, "lens_windscreen_full": false, "lens_benches": 40.0, "lens_sight": 140.0, "lens_shadow": 110.0, "lens_fine": 40.0, "lens_street": 140.0, "lens_people": 90.0, "lens_parked": 110.0, "glass_mode": 0, "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
 		"reflect": 0, "reflect_refine": 0, "streaks": 64, "wheel_spray": 24, "traffic": 0.55, "people": 24, "small_shadows": false, "tree_limbs": false, "panel_holes": true,
 		"street_props": 2, "simple_snow": true, "cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4, "boars": 3},
 	{"name": "Medium", "lens_trees": -1.0, "lens_upscale": 1, "lens_outline": 0.64, "lens_birth": 140.0, "lens_benches": 55.0, "lens_sight": 170.0, "lens_shadow": 70.0, "lens_fine": 50.0, "lens_street": 170.0, "lens_people": 110.0, "lens_parked": 130.0, "glass_mode": 1, "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,

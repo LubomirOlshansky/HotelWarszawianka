@@ -30,6 +30,7 @@ const SettingsPanel := preload("res://scripts/settings_panel.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
 const Main := preload("res://scripts/main.gd")
+const StoryQuests := preload("res://scripts/story_quests.gd")
 const Hud := preload("res://scripts/hud.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
@@ -507,7 +508,7 @@ func _menu_snapshot() -> void:
 	main.wallet.zl = 120
 	main.wallet.respect = 15
 	main.wallet.intro = {"tajny": 3, "qdone_tesla": 1}
-	main.stories = Main.StoryQuests.new()
+	main.stories = StoryQuests.new()
 	main.stories.wallet = main.wallet
 	var lesson_visible := [true]
 	main.stories.add({"id": "padel", "at": Vector2(900, 200), "shown": func() -> bool: return lesson_visible[0]})

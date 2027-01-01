@@ -25,7 +25,7 @@ to Opus (the task is not re-run a tier up).
 | 2 Orthophoto crops (Mac) | `overlay_ortho.py` | Sonnet |
 | 2e Target image (optional, once per block) | Codex image from the block's shot | Sonnet runs, F may veto |
 | 3 Audit: causes, verdicts, wanted models, look pass | reads the evidence, photos, shots | `street-unslopper` (Opus) |
-| 4 Fix: bake rule / overrides and `--apply` / wanted model | `bake_roads.py`, `street_pass.py --apply --write`, `object-modeler` | Opus / Sonnet / Sonnet, Opus accepts |
+| 4 Fix: bake rule / overrides and `--apply` / wanted model | `bake_roads.py`, `street_pass.py --apply --write`, a model job for Codex | Opus / Sonnet / Codex, Opus accepts |
 | 5 Re-bake (Mac), checks, after shots | `bake_all.sh --roads`, `--spots=` | Sonnet runs, Opus judges a rising class |
 | 6 The look, A/B calls | shot sheet, phone | Opus + F |
 
@@ -63,8 +63,7 @@ rule, verdict and model, and the history.
   model, and findings with causes. Never load centrum.json by hand to find these.
 - Orthophoto crops on the Mac (`tools/overlay_ortho.py`): the flight date is unknown, so say so
   and treat any `changed` zone as newer. Mapillary detections are 10-20 m off: evidence only.
-- Google Street View is allowed as reference (F 2026-11-26). Nothing from a photo is traced or
-  shipped.
+- Street View is allowed as reference, for Claude's eyes only. Nothing from a photo is traced or shipped.
 
 ## 2d-2e. Look pass, flags, target image
 
@@ -77,8 +76,8 @@ built item no fact supports is a **guess**, tagged template-default. Recipes: re
 
 Every object gets a verdict (KEEP, RETEXTURE, REPLACE, SOFTEN, REMOVE, CHECK, A/B) and a model
 id from `docs/models/library.json`. Reuse a model before asking for a new one; when none fits
-the id is a **wanted** model (`WANTED` in tools/model_library.py), built once by
-`object-modeler` from a spec from photos. Hand calls go into the street's `decisions`; a call
+the id is a **wanted** model (`WANTED` in tools/model_library.py), built once
+from a spec from photos (who builds: CLAUDE.md "Model routing"). Hand calls go into the street's `decisions`; a call
 made by hand twice becomes a rule in `classify()`. Signs, poles, junction boxes, cones and CCTV
 are logged, never placed. A/B feel calls go to F on the phone.
 
@@ -100,8 +99,7 @@ a failing `--check`; the table is in reference.md.
    script that re-applies it after a re-bake.
 2. **Trees and props on the drawn road**: a real median tree means the road surface is wrong.
 3. **Objects**: verdicts by stable id; `street_pass.py --apply` writes game/data/road_objects.json.
-4. **Buildings along the street**: landmarks the photo way, ordinary fronts by kit read from
-   fresh photos, the rest keeps the data baseline.
+4. **Buildings along the street**: by the plan and the order of means in `docs/design/street-rounds.md`.
 
 **Batch the rule changes; one bake per batch.** A bake rule ships with its check change and a
 tiny test in the same commit.

@@ -449,6 +449,9 @@ const DROWN := 2.0
 ## second (map_builder.kerb_feel says where; drive_height lifts the car onto them).
 const KERB_JOLT := 0.97
 const KERB_BOUNCE := 0.07
+## A tram rail at full strength: the body's rock (radians) and its hop (m, under tyres_down's limit).
+const RAIL_ROCK := 0.016
+const RAIL_HOP := 0.018
 const KERB_DRAG := 0.25
 ## The driving-feel loop: kerbs crossed within this long of the last jolt (s) are felt as one.
 const KERB_GAP := 0.5
@@ -637,6 +640,13 @@ var tail_starts: Array[Vector3] = []
 var _spot: SpotLight3D
 const BEAMS_UP := 0.2
 var _low_lens := false
+## The level of graphics lets the car have its one real light (Tiers "car_lamp", set by view_graphics.gd). The light fan on
+## the road and the glowing lenses are meshes and stay without it.
+var real_lamp := true:
+	set(value):
+		real_lamp = value
+		if _spot != null:
+			_spot.visible = value and _headlight_level > 0.0
 ## Last applied headlight level, so small clock steps accumulate before changing the lights.
 var _headlight_level := 0.0
 var _flash := 0.0
@@ -730,7 +740,7 @@ func _apply_lights() -> void:
 func _apply_headlight_level() -> void:
 	_headlight_level = lights
 	_spot.light_energy = 3.0 * _headlight_level
-	_spot.visible = _headlight_level > 0.0
+	_spot.visible = real_lamp and _headlight_level > 0.0
 	if not _beams.visible:
 		_apply_headlight_emission()
 	if _reversing.visible:
@@ -1786,6 +1796,20 @@ func _body_spring(speed: float, dt: float) -> void:
 ## Something heavy lands in the back: it goes down by `by` (radians) and the springs bring it up. Only the look.
 func squat(by: float) -> void:
 	_body.rotation.x += by
+
+
+## A tram rail under a wheel (rail_feel.gd): the body rocks by `pitch` (nose up over 0) and `roll`, -1 to 1,
+## and its springs settle it. Only the look, and nothing in the calm view.
+func rail_knock(pitch: float, roll: float) -> void:
+	if Access.calm:
+		return
+	if weighty:
+		_pitch_v += pitch * RAIL_ROCK * TAU * BODY_HZ
+		_roll_v += roll * RAIL_ROCK * TAU * BODY_HZ
+	else:
+		_body.rotation.x += pitch * RAIL_ROCK
+		_body.rotation.z += roll * RAIL_ROCK
+	_bounce = maxf(_bounce, RAIL_HOP * absf(pitch))
 
 
 ## The floating body has no floor collision. Use the driving step's contact and its kerb hop.

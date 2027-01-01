@@ -6,6 +6,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_heli_switch.gd
 const Heli := preload("res://scripts/heli.gd")
 const Main := preload("res://scripts/main.gd")
+const StoryQuests := preload("res://scripts/story_quests.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Missions := preload("res://scripts/missions.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -175,7 +176,7 @@ func _opening_skip_takeoff(bad: Array[String]) -> void:
 	var opening: Node = load("res://scripts/tajny_klient.gd").new()
 	opening.active = true
 	guide.link_tajny(opening)
-	var stories := Main.StoryQuests.new()
+	var stories := StoryQuests.new()
 	stories.wallet = game.wallet
 	stories.hud = hud
 	stories.opening_available = Main.First10.phone_available.bind(game.wallet)

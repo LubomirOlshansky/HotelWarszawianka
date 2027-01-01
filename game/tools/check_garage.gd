@@ -59,6 +59,7 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 const MirekCall := preload("res://scripts/mirek_call.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Main := preload("res://scripts/main.gd")
+const Rivals := preload("res://scripts/rivals.gd")
 const BusTour := preload("res://scripts/bus_tour.gd")
 const Hud := preload("res://scripts/hud.gd")
 const FullMap := preload("res://scripts/full_map.gd")
@@ -433,7 +434,7 @@ func _check_earning() -> void:
 		w.intro[MirekCall.StoryArc.OPENING_RULES] = 1
 		var m := _mirek(w, hud, [""])
 		if kind == "race":
-			var rival := Main.Rivals.new()
+			var rival := Rivals.new()
 			rival.wallet = w
 			rival._race_time = 45.0
 			rival._settle_win(0, 100, "race:1:Finish", true)

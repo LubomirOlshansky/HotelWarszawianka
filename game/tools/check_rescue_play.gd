@@ -459,7 +459,7 @@ func _map_requests_and_rescue_keys() -> void:
 	full.quest_picked.connect(game._on_quest_picked)
 	# A walk-up greeting belongs to StoryQuests, outside the activity director.
 	m.quiet_start(60.0)
-	var friend := game.stories.find("kino")
+	var friend: int = game.stories.find("kino")
 	var met := [false]
 	game.stories.defs[friend]["meet"] = func() -> bool:
 		met[0] = true

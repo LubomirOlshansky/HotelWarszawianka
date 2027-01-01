@@ -24,6 +24,7 @@ const DIR := "res://audio/sfx/"
 ## Build 19's gate: every sound is stopped and let go at the quit, so none leaks at exit.
 const QuietQuit := preload("res://scripts/quiet_quit.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
+const Access := preload("res://scripts/access.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 enum HornReason { PLAYER_BLOCK, NPC_STALL, BUMP, GREEN_WAIT, WEDDING, EMERGENCY, CRAZY, SCRIPTED, BOAR_CROSSING }
@@ -198,6 +199,7 @@ const BED_RATE := 0.8
 ## One-shots: level (dB).
 const SHOTS := {
 	WIPER_RUB: -21.0, WIPER_KNOCK: -26.0,
+	"rail_knock": -13.0,  # a tyre over a tram rail (rail_feel.gd)
 	"thump_soft": -8.0, "thump_hard": -6.0, "crash": -4.0, "clang": -9.0, "jar_clink": -12.0, "jar_break": -6.0,
 	"tram_bell": -8.0, "horn": -16.0, "horn_double": -16.0, "pigeons": -6.0,
 	"traffic_brake_short": -20.0,
@@ -292,6 +294,7 @@ const HIGH := 2
 const RULE_DEFAULT := [NORMAL, 2, 0.0]
 const SHOT_RULES := {
 	WIPER_RUB: [LOW, 1, 0.0], WIPER_KNOCK: [LOW, 1, 0.06],
+	"rail_knock": [LOW, 2, 0.05],
 	"crash": [HIGH, 1, 0.05], "thump_hard": [HIGH, 2, 0.06], "thump_soft": [NORMAL, 2, 0.08], "clang": [HIGH, 1, 0.05],
 	"jar_break": [HIGH, 1, 0.05], "jar_clink": [LOW, 1, 0.08], "scooter_clatter": [NORMAL, 1, 0.06],
 	"police_whoop": [HIGH, 1, 0.0], "megaphone": [HIGH, 1, 0.0], "whistle": [NORMAL, 1, 0.03], "stamp": [NORMAL, 1, 0.0],
@@ -793,10 +796,18 @@ static func set_levels(master: float, music: float, effects: float) -> void:
 		AudioServer.set_bus_volume_db(i, _bus_db(bus))
 
 
+## G13b: the nitro lights with a whoosh and a short strong buzz.
+func _nitro_lit() -> void:
+	play_at("nitro_whoosh", car.global_position)
+	Access.buzz(90, 0.8)
+
+
 func setup(data: Dictionary, view_now := Callable(), wiper_motion := Signal()) -> void:
 	_view_now = view_now
 	if not wiper_motion.is_null():
 		wiper_motion.connect(_wiper_motion)
+	if car != null and car.has_signal(&"nitro_started"):
+		car.connect(&"nitro_started", _nitro_lit)
 	_rng.seed = 909
 	for g in data.get("guards", []):
 		var p: Array = g["p"]
