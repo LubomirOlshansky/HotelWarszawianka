@@ -346,7 +346,7 @@ func _say(tag: String) -> bool:
 	if life.dialogue == null:
 		return false
 	var d: Traffic.Driver = out["d"]
-	var said: bool = not life.dialogue.say_reaction(d.speech_anchor(0.0), "", life.LINES, tag, 3.2, BUBBLE, d.size.y + 2.3, true, "street_skit").is_empty()
+	var said: bool = not life.dialogue.say_reaction(d.speech_anchor(d.size.y + 1.2), "", life.LINES, tag, 3.2, BUBBLE, d.size.y + 1.2, true, "street_skit").is_empty()
 	if said:
 		life._log("roof cargo: says %s" % tag)
 	return said

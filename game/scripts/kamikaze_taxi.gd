@@ -13,6 +13,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Rules := preload("res://scripts/road_rules.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Models := preload("res://scripts/models.gd")
 const Pacer := preload("res://scripts/pacer.gd")
 
 const ACTS: Array[StringName] = [&"stop", &"turn"]
@@ -30,7 +31,7 @@ const SIDE := 9.0
 const DAWDLE := 0.45
 const HURRY := 1.45
 ## It acts when the player is this many seconds behind it at their speed, between LEAST.x and LEAST.y metres.
-const REACT := {&"stop": 3.4, &"turn": 2.7}
+const REACT := {&"stop": 3.4, &"turn": 3.2}
 const LEAST := Vector2(20.0, 46.0)
 ## Below this speed (km/h) of the player's nothing happens: behind a crawling car it is no joke.
 const SLOWEST := 22.0
@@ -125,7 +126,7 @@ func _pick(d: Traffic.Driver) -> StringName:
 
 
 func _fits(d: Traffic.Driver) -> bool:
-	return d.kind == Traffic.Kind.TAXI and not (d.persistent or d.parked or d.ghost or d.in_conn) and d.crazy == 0 and d.node == null \
+	return d.kind == Traffic.Kind.TAXI and d.shape in [Models.TAXI_CITY, Models.TAXI_APP] and not (d.loud or d.persistent or d.parked or d.ghost or d.in_conn) and d.crazy == 0 and d.node == null \
 			and d.race_accel <= 0.0 and d.tag == "" and d.edge >= 0 and life.graph.e_tn[d.edge] < 0
 
 
@@ -184,22 +185,23 @@ func _follow(dt: float, v: Array) -> void:
 			var speed := float(v[1]) / 3.6
 			if away < clampf(speed * float(REACT[out["act"]]), LEAST.x, LEAST.y) and away > maxf(speed * 2.0, LEAST.x * 0.8) and along > 0.0 \
 					and absf(rel.cross(way)) < SIDE and Vector2(-sin(d.yaw), -cos(d.yaw)).dot(way) > 0.85 \
-					and not d.in_conn and d.v > 1.5 and _open_road(d) and life.traffic.moment_visible(d.pos, me.y):
+					and not d.in_conn and d.v > 1.5 and (out["act"] == &"turn" or _open_road(d)) and _in_the_way(d, me) and life.traffic.moment_visible(d.pos, me.y):
 				_act(d, dt, float(v[1]))
 		1:
 			out["t"] = float(out["t"]) + dt
 			if out["act"] == &"stop" and d.speed_factor > 0.0 and (float(out["t"]) > CUTS or d.lane == _lane_of(d, me) and absf(d.off - d.off_target) < 0.5):
 				d.speed_factor = 0.0
 				d.indicator = Traffic.Indicator.HAZARDS
-			if not bool(out["spoke"]) and life._clock >= float(out["try_at"]):
-				out["try_at"] = life._clock + RETRY
-				out["spoke"] = _say(d)
-				if bool(out["spoke"]):
-					life._log("kamikaze: says its line")
 			if float(out["t"]) > (STOPS if out["act"] == &"stop" else 2.5):
 				out["state"] = 2
 				d.speed_factor = HURRY
 				d.indicator = Traffic.Indicator.OFF
+	# Also as it comes back towards the player: the turn itself is over in two seconds.
+	if int(out["state"]) != 0 and not bool(out["spoke"]) and life._clock >= float(out["try_at"]):
+		out["try_at"] = life._clock + RETRY
+		out["spoke"] = _say(d)
+		if bool(out["spoke"]):
+			life._log("kamikaze: says its line")
 	if int(out["state"]) != 1 and (float(out["age"]) > LIFE or along < -BEHIND or away > FAR or life._quiet()):
 		_over("done" if int(out["state"]) == 2 else "not met")
 
@@ -229,11 +231,33 @@ func _open_road(d: Traffic.Driver) -> bool:
 	return life.traffic._red_gap(d) > CLEAR and life.traffic.lane_free(d.edge, d.lane, d.s + d.length * 0.5 + 1.0, d.s + CLEAR, 0.0)
 
 
+## The player has it before them: on its road, in its lane or the next one, and nothing stands between the two.
+## A turn shows over the roof of an ordinary car, so there only a van or a lorry hides it.
+func _in_the_way(d: Traffic.Driver, me: Vector3) -> bool:
+	var ahead := Vector2(d.pos.x - me.x, d.pos.z - me.z)
+	var far := ahead.length()
+	var way := ahead / far
+	if out["act"] == &"stop" and absf(_side(d, me)) > float(life.graph.e_lw[d.edge]) * 1.5:
+		return false
+	for o: Traffic.Driver in life.traffic.drivers():
+		if o == d or not o.active or o.parked or (out["act"] == &"turn" and o.size.y < 1.9) or absf(o.pos.x - me.x) > far or absf(o.pos.z - me.z) > far:
+			continue
+		var rel := Vector2(o.pos.x - me.x, o.pos.z - me.z)
+		var along := rel.dot(way)
+		if along > 3.0 and along < far and absf(rel.cross(way)) < 1.8 and Vector2(-sin(o.yaw), -cos(o.yaw)).dot(way) > 0.0:
+			return false
+	return true
+
+
+## Metres to the right of the taxi.
+static func _side(d: Traffic.Driver, at: Vector3) -> float:
+	return Vector2(at.x - d.pos.x, at.z - d.pos.z).dot(Vector2(cos(d.yaw), -sin(d.yaw)))
+
+
 ## The lane of the taxi's road that `at` is in, its own where that is no lane beside it.
 func _lane_of(d: Traffic.Driver, at: Vector3) -> int:
 	var graph: LaneGraph = life.graph
-	var right := Vector2(cos(d.yaw), -sin(d.yaw))
-	var k := roundi((d.off + Vector2(at.x - d.pos.x, at.z - d.pos.z).dot(right) - graph.lane_offset(d.edge, 0)) / graph.e_lw[d.edge])
+	var k := roundi((d.off + _side(d, at) - graph.lane_offset(d.edge, 0)) / graph.e_lw[d.edge])
 	return k if absi(k - d.lane) == 1 and k >= 0 and k < graph.e_lanes[d.edge] else d.lane
 
 
@@ -246,8 +270,8 @@ func _turn(d: Traffic.Driver) -> bool:
 
 
 func _say(d: Traffic.Driver) -> bool:
-	return life.dialogue == null or not life.dialogue.say_reaction(d.speech_anchor(0.0), "", life.LINES, "kamikaze_%s" % out["act"], 3.2, BUBBLE,
-			d.size.y + 0.9, true, "crazy").is_empty()
+	return life.dialogue == null or not life.dialogue.say_reaction(d.speech_anchor(d.size.y + 0.2), "", life.LINES, "kamikaze_%s" % out["act"], 3.2, BUBBLE,
+			d.size.y + 0.2, true, "crazy").is_empty()
 
 
 func _over(why: String) -> void:
