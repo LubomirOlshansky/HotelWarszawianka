@@ -311,9 +311,26 @@ func _check_places(g: LaneGraph, data: Dictionary, digest: PackedStringArray) ->
 		problems.append("bus stops: %d of %d shelters stand more than 3.5 m past the kerb lane (tools/snap_props.py)" % [off_kerb, n])
 	if n < 100 or not hub_stop:
 		problems.append("bus stops: %d of %d shelters (the hub's %s)" % [n, sh.size() / 3, hub_stop])
-	var text := '{"a": [1], "shelters": [1.5, 2.5, 0.3, 4, 5, 6], "x": [7]}'
-	if Buses.shelters_in(text) != [1.5, 2.5, 0.3, 4.0, 5.0, 6.0]:
-		problems.append("shelters_in: %s" % [Buses.shelters_in(text)])
+	# Sector by sector from the index's list: the same stops as all shelters at once, none before its sector.
+	var whole := Buses.new()
+	whole.graph = g
+	whole.setup({"shelters": sh})
+	var parts := Buses.new()
+	parts.graph = g
+	parts.setup({"shelter_footprints": sh})
+	if not parts.stops.is_empty():
+		problems.append("bus stops: %d before any sector is in" % parts.stops.size())
+	for key: Vector2i in parts._shelters:
+		var root := Node3D.new()
+		root.name = "s_%d_%d" % [key.x, key.y]
+		parts.on_sector_ready(root)
+		root.free()
+	if Buses.SECTOR != float(load("res://scripts/map_builder.gd").SECTOR):
+		problems.append("bus stops: SECTOR %.0f is not the map's" % Buses.SECTOR)
+	if parts.stops.size() != whole.stops.size() or whole.stops.is_empty():
+		problems.append("bus stops: %d with every sector in, %d from the whole list" % [parts.stops.size(), whole.stops.size()])
+	whole.free()
+	parts.free()
 	digest.append("hub 8 bays, %d bus stops of %d shelters" % [n, sh.size() / 3])
 
 
