@@ -68,7 +68,7 @@ const BUDGET := {
 	"dtc": 21718,  # Passage stair mesh, ivy, coloured panes, recessed leases and garden strips.
 	"wiecha": 7500,  # Fitted pavilion shopfronts, serving hatches and loft rail.
 		"marsz138": 6500,
-		"marsz140": 9000,  # Full 158 m shopfront, four porticos and setback.
+		"marsz140": 11399,  # Round 2 frontage: 10,857 measured, with up to 5% headroom.
 		"wolf_marszalkowska": 5000, "pko_marszalkowska": 5000,
 		"marszalkowska_87": 6000, "marszalkowska_85": 6000, "wspolna_47": 4500,
 		"bulwar_kopernik": 7000, "statki_powisle": 7000,

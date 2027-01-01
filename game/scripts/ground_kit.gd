@@ -479,20 +479,26 @@ func _gf_case(row: GroundRow, l: float, r: float, sill: float, rail: float, fram
 	if r - l < 0.1:
 		return
 	var v := row.glass
-	var back := v - 0.45
-	var lining := Color("#8b8173")
 	_kquad(l, r, row.foot, sill, v, frame)
-	_kquad(l, r, sill, rail, back, GF_GLASS, mode)
-	_gf_shelf(l, r, back, v, sill, 0, lining)
-	_gf_shelf(l, r, back, v, rail, 0, lining.darkened(0.23), false)
-	_gf_side(l, back, v, sill, rail, 1, lining)
-	_gf_side(r, back, v, sill, rail, -1, lining)
 	if row.old:
 		var panels := maxi(1, roundi((r - l) / 1.2))
 		for i in panels:
 			var x := lerpf(l, r, float(i) / panels)
 			_kquad(x + 0.11, x + (r - l) / panels - 0.11, sill - 0.37, sill - 0.095, v + 0.035, frame.lightened(0.15))
 		_kquad(l, r, sill - 0.075, sill, v + 0.065, frame.lightened(0.3))
+	kit_shop_display(l, r, sill, rail, v, trade, s, mode)
+
+
+## The case fits inside a measured opening, with a floor and a lit wall behind the goods.
+func kit_shop_display(l: float, r: float, sill: float, rail: float, v: float,
+		trade: String, s: int, mode: float, wall := GF_GLASS) -> void:
+	var back := v - 0.45
+	var lining := Color("#8b8173")
+	_kquad(l, r, sill, rail, back, wall, mode)
+	_gf_shelf(l, r, back, v, sill, 0, lining)
+	_gf_shelf(l, r, back, v, rail, 0, lining.darkened(0.23), false)
+	_gf_side(l, back, v, sill, rail, 1, lining)
+	_gf_side(r, back, v, sill, rail, -1, lining)
 	_gf_goods(l, r, sill, rail, back, v, trade, s)
 
 

@@ -80,6 +80,18 @@ Batches 9 to 11, one blind round over 35 views (16 tuned, 12 picked at random, 7
 modelled buildings or parks, which these batches leave alone. What is left, by reach: window size, spacing and cornice height
 run on from house to house although the colour changes; painted detail on blank walls has no shadow edge; shops share one dark glass.
 
+### Marszałkowska 140, round 2
+
+In the opening drive (`r590`, `r553`, `r520`) the view along the street compressed the tall shop bays into a grey-blue band.
+The pavement views (`h1`–`h3`) showed the long gap between signed shops in the north run and how little the portico posts stood out.
+The Mapillary views at s556 and s576 show yellow, green and red window dressing between the sandstone piers.
+The refit gives each shop a full fascia and a pair of poster colours. Eight recessed cases use the ground kit's lit back and trade goods.
+Three cloth awnings and four square signs give the west front colour and depth at an oblique angle. Two tenants occupy the north run,
+and 0.90 m portico posts, sandstone courses and a dark granite foot bring the base closer to the photos.
+
+The next visual check reprises the six supplied views with the new mesh, including the 40–60 m approach in Behind, day and night.
+Check that the projecting signs read southbound and that the cloth hems clear the pavement.
+
 ### Blank side walls
 
 Run the headless survey on the prebuilt sectors with

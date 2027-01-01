@@ -317,9 +317,9 @@ func _check_marsz140_sills(marks: Landmarks) -> void:
 		var a := ring[run.x]
 		var b := ring[run.y]
 		var pitch := a.distance_to(b) / run.z
-		for shop: Array in Marsz140.M140_SHOPS[i]:
-			var bay := int(shop[2])
-			doors.append([shop[3], a, b, pitch * (bay + 0.5), Marsz140.m140_bay_width(bay) * 0.5, -0.25])
+		for shop: Dictionary in Marsz140.M140_SHOPS[i]:
+			var bay := int(shop.door)
+			doors.append([shop.label, a, b, pitch * (bay + 0.5), Marsz140.m140_bay_width(bay) * 0.5, -0.25])
 	for i: int in Marsz140.M140_PORTICOS.size():
 		var ends := Marsz140.M140_PORTICOS[i]
 		var a := ring[ends.x]
