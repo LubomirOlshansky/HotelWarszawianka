@@ -5,6 +5,7 @@ ads like the real ones in the centre, and Warsaw's own talk of 2026 and 2027. Ru
 (`data/brand_denylist.json`), no real person, a meme is an idea drawn by us and never a copied picture, nothing about politicians or tragedies.
 
 ## Seen on Marszałkowska (open street photos, May to November 2026)
+- On a wall sheet only the foot shows from behind the car close up, so sheets take the posters with their words at the foot (1, 2, 5, 7, 8, 12, 15, 16, 18, 20).
 - A lit wall sheet on the tower at Świętokrzyska: jewellery and perfume, black ground. Ours: KOREK, Powie TAK.
 - The long store front from Świętokrzyska to Aleje: red half-price banners, shoe shops, sports marks, lit fashion windows. Ours: PÓŁ CENY, SPÓŹNIENI.
 - The corner at Chmielna: a big dark car sheet. Ours: NOWY SUW. The hotel wall at the rotunda: three people with hair to sell. Ours: NA BROKUŁ.
