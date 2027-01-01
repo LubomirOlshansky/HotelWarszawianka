@@ -123,6 +123,11 @@ const CORN_RUN_V := 5.0
 const CORN_FIST_T := 0.48
 const CORN_BOWL_DELAY := 0.26
 const CORN_BOWL_R2 := 16.0
+## On the ground they keep this far from the side of a car that stands or creeps (m), and step aside this fast (m/s).
+const CORN_CLEAR := 0.5
+const CORN_ASIDE_V := 6.0
+## Back on the deck, the gang can be hit again after this long (s).
+const GANG_AGAIN := 0.8
 ## Riders near the view by the hour: [from, to, count], with more in the afternoon and evening.
 const SCOOT_HOURS := [[0.0, 2.5, 2], [7.0, 14.0, 1], [14.0, 22.0, 4], [22.0, 24.0, 3]]
 ## 20-29 km/h on a path or a kerb, a little over a cyclist; an overtake goes up to SCOOT_TOP (50 km/h). F
@@ -226,6 +231,8 @@ const CLEAR := 3.0
 const CAR_HALF := Vector2(0.9, 2.0)
 ## The player's own half size now (car.gd `refitted`: the sightseeing bus is longer than a car).
 var _car_half := CAR_HALF
+## Which way it points.
+var _car_way := Vector2.UP
 ## clear_of_car's `reach` for the vehicle driven now, as it points now.
 var _car_long := Vector2.ZERO
 const BODY_R := 0.3
@@ -559,8 +566,21 @@ class CornCrash:
 	var run := 0.0
 	var shouted := false
 	var say_at := 0.0
+	var words := "fly_apart"
 	var speaker := Vector3.ZERO
 	var passenger_at := Vector3.ZERO
+	## Where the passenger and the scooter start from: a second hit finds them apart.
+	var from2 := Vector3.ZERO
+	var bike_from := Vector3.ZERO
+	var bike_at := Vector3.ZERO
+	var bike_down := false
+	## The corner each runs round on the way back to the scooter.
+	var corner := Vector3.ZERO
+	var corner2 := Vector3.ZERO
+	## Scooter, rider, passenger: the place by the plan, the step aside from the car and its side.
+	var spots := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+	var aside := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+	var sides := PackedFloat32Array([0.0, 0.0, 0.0])
 
 
 class Mover:
@@ -3378,9 +3398,11 @@ func _move(dt: float) -> void:
 	_car_kmh = float(veh[1]) if veh.size() > 1 else 0.0
 	_car_level = (veh[0] as Vector3).y
 	_car_long = Vector2.ZERO
-	if _car_half.y > CAR_HALF.y and veh.size() > 3:
+	if veh.size() > 3:
 		var car_yaw := float(veh[3])
-		_car_long = Vector2(-sin(car_yaw), -cos(car_yaw)) * (_car_half.y - CAR_HALF.y)
+		_car_way = Vector2(-sin(car_yaw), -cos(car_yaw))
+		if _car_half.y > CAR_HALF.y:
+			_car_long = _car_way * (_car_half.y - CAR_HALF.y)
 	_step_t = dt
 	var eye3: Vector3 = focus.call() if focus.is_valid() else Vector3.ZERO
 	var eye := Vector2(eye3.x, eye3.z)
@@ -3498,7 +3520,10 @@ func _step_list(list: Array[Mover], kd: int, dt: float, eye: Vector2, car2: Vect
 	for idx in list.size():
 		var m: Mover = list[idx]
 		if m.corn_crash != null:
-			_corn_step(m, dt, car2, ahead)
+			if _corn_hit(m.corn_crash, car2, has_car):
+				_corn_launch(m, car2, _car_kmh, false)
+			else:
+				_corn_step(m, dt, car2, ahead)
 			continue
 		if m.gang_ride != null:
 			if _scoot_hit(m, car2, has_car):
@@ -3521,7 +3546,7 @@ func _step_list(list: Array[Mover], kd: int, dt: float, eye: Vector2, car2: Vect
 				continue
 		var mdt := dt + m.acc
 		m.acc = 0.0
-		if ped and m.bump <= 0.0 and m.stun <= 0.0 and has_car and t - m.bump_t > BUMP_AGAIN \
+		if ped and m.bump <= 0.0 and m.stun <= 0.0 and has_car and t - m.bump_t > (GANG_AGAIN if scoot and _gangs_on else BUMP_AGAIN) \
 				and p0.distance_squared_to(car2) < _reach2 and bumped(m.p2 - car2, _car_v, _car_kmh, _car_half):
 			if not scoot or not _gangs_on:
 				_bump(m, car2)
@@ -5558,8 +5583,16 @@ func _write_scoots() -> void:
 func _scoot_hit(m: Mover, car2: Vector2, has_car: bool) -> bool:
 	var at := m.b3 if m.gang_ride != null else m.p3
 	var rel := Vector2(at.x, at.z) - car2
-	return has_car and t - m.bump_t > BUMP_AGAIN and rel.length_squared() < _reach2 \
+	return has_car and t - m.bump_t > GANG_AGAIN and rel.length_squared() < _reach2 \
 			and absf(at.y - _car_level) <= Pedestrians.DIVE_LEVEL and bumped(rel, _car_v, _car_kmh, _car_half)
+
+
+## Down on the ground or on the way back to the scooter they can be hit again.
+func _corn_hit(c: CornCrash, car2: Vector2, has_car: bool) -> bool:
+	if not has_car or c.e < c.air + CORN_SLIDE or absf(c.from.y - _car_level) > Pedestrians.DIVE_LEVEL:
+		return false
+	return bumped(Vector2(c.speaker.x, c.speaker.z) - car2, _car_v, _car_kmh, _car_half) \
+			or (c.passenger_at != Vector3.ZERO and bumped(Vector2(c.passenger_at.x, c.passenger_at.z) - car2, _car_v, _car_kmh, _car_half))
 
 
 static func corn_height(kmh: float) -> float:
@@ -5600,8 +5633,10 @@ func _corn_route_clear(from: Vector3, to: Vector3, reach: float) -> bool:
 ## The two trajectories diverge on the same side of the car's path, so neither lands in the lane it sweeps.
 func _corn_launch(m: Mover, source: Vector2, kmh: float, bowling: bool) -> void:
 	var c := CornCrash.new()
+	var before := m.corn_crash
 	m.corn_crash = c
-	_corn_crashes += 1
+	if before == null:
+		_corn_crashes += 1
 	m.bump_t = t
 	m.wheelie = false
 	m.hop = 0.0
@@ -5613,7 +5648,15 @@ func _corn_launch(m: Mover, source: Vector2, kmh: float, bowling: bool) -> void:
 		m.gang_ride.bowl = 0.0
 	c.from = m.b3 if m.trailed else m.p3
 	c.home = c.from
+	if before != null:
+		# Hit again: each flies from where he is now, and they still ride off from the same place.
+		c.from = _corn_ground(Vector3(before.speaker.x, before.from.y, before.speaker.z))
+		c.home = before.home
+	c.bike_from = c.from if before == null else before.bike_at
+	c.bike_down = before != null and before.e < before.fist_at
+	c.words = "bowling" if bowling else "fly_apart"
 	c.speaker = c.from
+	c.corner = c.from
 	var forward := _car_v.normalized() if _car_v.length_squared() > 0.1 else m.udir * m.dir
 	var right := Vector2(-forward.y, forward.x)
 	var beside := (Vector2(c.from.x, c.from.z) - source).dot(right)
@@ -5642,7 +5685,7 @@ func _corn_launch(m: Mover, source: Vector2, kmh: float, bowling: bool) -> void:
 	c.slide = _corn_end(c.from, way * dist, 0.64)
 	c.rider = c.from.lerp(c.slide, 0.91)
 	var bike_way := (right - forward * 0.40).normalized()
-	c.bike = _corn_end(c.from, bike_way * maxf(2.02, 0.92 * dist), 0.52)
+	c.bike = _corn_end(c.bike_from, bike_way * maxf(2.02, 0.92 * dist), 0.52)
 	c.rider_goal = c.bike - c.side
 	if not _corn_route_clear(c.bike, c.rider_goal, 0.28):
 		c.rider_goal = c.bike
@@ -5653,6 +5696,10 @@ func _corn_launch(m: Mover, source: Vector2, kmh: float, bowling: bool) -> void:
 		c.rider_via = first / maxf(0.01, far)
 	if m.base == SC_DUO:
 		var other := c.from + Vector3(-c.side.z, 0.0, c.side.x) * (0.43 / 0.37)
+		if before != null:
+			other = _corn_ground(Vector3(before.passenger_at.x, before.from.y, before.passenger_at.z))
+		c.from2 = other
+		c.corner2 = other
 		c.slide2 = _corn_end(other, (right + forward * 0.73).normalized() * dist, 0.64)
 		c.pillion = other.lerp(c.slide2, 0.91)
 		c.passenger_goal = c.bike + c.side
@@ -5665,13 +5712,12 @@ func _corn_launch(m: Mover, source: Vector2, kmh: float, bowling: bool) -> void:
 			c.passenger_via = first / maxf(0.01, length)
 		far = maxf(far, length)
 	c.stand_at = _corn_stand(c)
-	c.say_at = c.stand_at - CORN_RISE
+	# While he still sits: once he runs back past the car his bubble would be behind the driver.
+	c.say_at = c.air + CORN_SLIDE + 0.15
 	c.come = c.bike.distance_to(c.home) / CORN_RUN_V
 	# Around a wall they use the launch point as a waypoint and hurry on the longer return.
-	c.run = clampf(far / CORN_RUN_V, 0.20, 7.8 - c.stand_at - CORN_FIST_T - c.come)
-	c.fist_at = c.stand_at + c.run
-	c.back_at = c.fist_at + CORN_FIST_T
-	c.done_at = c.back_at + c.come
+	c.run = clampf(far / CORN_RUN_V, 0.20, maxf(0.20, 7.8 - c.stand_at - CORN_FIST_T - c.come))
+	_corn_times(c)
 	m.go = 0.0
 	if m.gang_ride != null:
 		m.gang_ride.velocity = Vector2.ZERO
@@ -5680,8 +5726,6 @@ func _corn_launch(m: Mover, source: Vector2, kmh: float, bowling: bool) -> void:
 		bumps += 1
 	_seen_sc = true
 	_scoot_exposure(m, &"scooter_bump", c.done_at, not bowling)
-	if bowling:
-		_scoot_say(m, "bowling", true)
 
 
 ## One queued fall per launch. The others brake while the next rider is catching up to the gag.
@@ -5704,6 +5748,12 @@ func _corn_bowl(m: Mover, kmh: float) -> void:
 		best.gang_ride.bowl_kmh = kmh
 
 
+static func _corn_times(c: CornCrash) -> void:
+	c.fist_at = c.stand_at + c.run
+	c.back_at = c.fist_at + CORN_FIST_T
+	c.done_at = c.back_at + c.come
+
+
 static func _corn_stand(c: CornCrash) -> float:
 	return c.air + CORN_SLIDE + c.sit + CORN_RISE
 
@@ -5721,9 +5771,13 @@ func _corn_step(m: Mover, dt: float, car2: Vector2, ahead: Vector2) -> void:
 		c.flight_share = 1.0
 		c.lift = 0.0
 	if c.e >= c.say_at and not c.shouted:
-		# Another bubble may be up as he gets to his feet: he tries again until he rides off.
+		# Another bubble may be up: he tries again until he rides off.
 		c.say_at = c.e + 0.5
-		c.shouted = _scoot_say(m, "fly_apart", true, m.base == SC_DUO and c.e >= c.fist_at)
+		c.shouted = _scoot_say(m, c.words, true, m.base == SC_DUO and c.e >= c.fist_at)
+	if c.e >= c.stand_at and c.e - dt < c.stand_at:
+		_corn_round_car(m, c, car2)
+	if c.e >= c.air:
+		_corn_aside(m, c, dt, car2)
 	if c.e >= c.back_at and not c.home_checked:
 		c.home_checked = true
 		_corn_clear_home(m, c, car2)
@@ -5732,12 +5786,74 @@ func _corn_step(m: Mover, dt: float, car2: Vector2, ahead: Vector2) -> void:
 	m.corn_crash = null
 	_corn_crashes -= 1
 	m.bump_t = t
-	m.b2 = Vector2(c.home.x, c.home.z)
-	m.b3 = c.home
+	m.b2 = Vector2(c.home.x, c.home.z) + c.aside[0]
+	m.b3 = Vector3(m.b2.x, c.home.y, m.b2.y)
 	m.trailed = true
 	if m.gang_ride == null and car2 != Vector2.INF and m.b2.distance_squared_to(car2) < _reach2:
 		_clear_mover(m, SCOOT_K, car2, ahead)
 		_trail(m, dt, car2, ahead)
+
+
+## The car stopped between him and his scooter: he runs round its nearer end.
+func _corn_round_car(m: Mover, c: CornCrash, car2: Vector2) -> void:
+	if car2 == Vector2.INF or _car_kmh >= BUMP_KMH:
+		return
+	var longest := 0.0
+	for passenger: bool in ([false, true] if m.base == SC_DUO else [false]):
+		var from := c.slide2 if passenger else c.slide
+		var goal := c.passenger_goal if passenger else c.rider_goal
+		if (c.passenger_via if passenger else c.rider_via) > 0.0:
+			continue
+		var side := Vector2(-_car_way.y, _car_way.x)
+		var a := Vector2(from.x, from.z) - car2
+		var b := Vector2(goal.x, goal.z) - car2
+		if a.dot(side) * b.dot(side) >= 0.0:
+			continue
+		var along := lerpf(a.dot(_car_way), b.dot(_car_way), absf(a.dot(side)) / (absf(a.dot(side)) + absf(b.dot(side))))
+		if absf(along) > _car_half.y + CORN_CLEAR:
+			continue
+		var at := car2 + _car_way * (1.0 if along >= 0.0 else -1.0) * (_car_half.y + 1.2)
+		var corner := Vector3(at.x, from.y, at.y)
+		if not _corn_route_clear(from, corner, 0.38) or not _corn_route_clear(corner, goal, 0.38):
+			continue
+		var first := from.distance_to(corner)
+		var far := first + corner.distance_to(goal)
+		longest = maxf(longest, far)
+		if passenger:
+			c.corner2 = corner
+			c.passenger_via = first / far
+		else:
+			c.corner = corner
+			c.rider_via = first / far
+	if longest > 0.0:
+		c.run = maxf(c.run, longest / CORN_RUN_V)
+		_corn_times(c)
+
+
+## On the ground each of them keeps out of a car that stands or creeps: it pushes them aside.
+func _corn_aside(m: Mover, c: CornCrash, dt: float, car2: Vector2) -> void:
+	var side := Vector2(-_car_way.y, _car_way.x)
+	var creeps := car2 != Vector2.INF and _car_kmh < BUMP_KMH and absf(c.from.y - _car_level) <= Pedestrians.DIVE_LEVEL
+	for part in (3 if m.base == SC_DUO else 2):
+		var want := Vector2.ZERO
+		if part > 0 and c.e >= c.back_at:
+			c.sides[part] = c.sides[0]  # together again on the deck
+		if creeps and c.spots[part] != Vector2.ZERO:
+			var rel := c.spots[part] - car2
+			var beyond := absf(rel.dot(_car_way)) - _car_half.y
+			var across := rel.dot(side)
+			if beyond < 1.2:
+				if c.sides[part] == 0.0:
+					c.sides[part] = 1.0 if across >= 0.0 else -1.0
+					var at := Vector3(c.spots[part].x, c.from.y, c.spots[part].y)
+					var out := side * (c.sides[part] * (_car_half.x + CORN_CLEAR) - across)
+					if not _corn_route_clear(at, at + Vector3(out.x, 0.0, out.y), 0.28):
+						c.sides[part] = -c.sides[part]
+				var need := (_car_half.x + CORN_CLEAR) * smoothstep(1.2, 0.0, beyond) - across * c.sides[part]
+				want = side * c.sides[part] * maxf(0.0, need)
+			else:
+				c.sides[part] = 0.0
+		c.aside[part] = c.aside[part].move_toward(want, CORN_ASIDE_V * dt)
 
 
 ## The car often stops where he was hit: he then sets off beside it, not through it.
@@ -5770,8 +5886,8 @@ func _corn_part(buf: PackedFloat32Array, i: int, m: Mover, part: int) -> Vector3
 		at = c.bike
 		bas = c.fallen
 		if e < c.air:
-			at = c.from.lerp(c.bike, u)
-			var roll := -c.turn * u + 1.42 * smoothstep(0.65, 1.0, u)
+			at = c.bike_from.lerp(c.bike, u)
+			var roll := -c.turn * u + 1.42 * (1.0 if c.bike_down else smoothstep(0.65, 1.0, u))
 			bas = Basis(Vector3.UP, c.yaw - sin(PI * u) * 1.4) * Basis(Vector3.BACK, roll)
 			at += _corn_deck_shift(bas, c.lift)
 		elif e >= c.back_at:
@@ -5783,15 +5899,17 @@ func _corn_part(buf: PackedFloat32Array, i: int, m: Mover, part: int) -> Vector3
 			at += _corn_deck_shift(bas, 0.0)
 		else:
 			at += c.fallen_shift
+		if e >= c.air:
+			c.spots[0] = Vector2(at.x, at.z)
+			at += Vector3(c.aside[0].x, 0.0, c.aside[0].y)
+		c.bike_at = Vector3(at.x, c.bike.y, at.z)
 		alpha = CORN_SCOOTER
 	else:
 		var passenger := part == 2
 		var land := c.pillion if passenger else c.rider
 		var slide := c.slide2 if passenger else c.slide
 		if e < c.air:
-			var from := c.from
-			if passenger:
-				from += Vector3(-c.side.z, 0.0, c.side.x) * (0.43 / 0.37)
+			var from := c.from2 if passenger else c.from
 			at = from.lerp(land, u)
 			bas = c.air_face * Basis(Vector3.BACK, c.air_cork * (0.30 if passenger else -0.27))
 			var pivot := Vector3.UP * 0.92
@@ -5823,9 +5941,7 @@ func _corn_part(buf: PackedFloat32Array, i: int, m: Mover, part: int) -> Vector3
 					var origin := slide
 					var via := c.passenger_via if passenger else c.rider_via
 					if via > 0.0:
-						var waypoint := c.from
-						if passenger:
-							waypoint += Vector3(-c.side.z, 0.0, c.side.x) * (0.43 / 0.37)
+						var waypoint := c.corner2 if passenger else c.corner
 						if progress < via:
 							goal = waypoint
 							progress /= via
@@ -5844,6 +5960,9 @@ func _corn_part(buf: PackedFloat32Array, i: int, m: Mover, part: int) -> Vector3
 					bas *= Basis(Vector3.BACK, 0.08 * sin((e - c.fist_at) * TAU * 4.0))
 		if pose == CORN_RUN or pose == CORN_FIST:
 			at.y += maxf(0.0, BikeRiders.box_reach(bas, Vector3.UP * 0.90, Vector3(0.36, 0.90, 0.58)))
+		if e >= c.air:
+			c.spots[part] = Vector2(at.x, at.z)
+			at += Vector3(c.aside[part].x, 0.0, c.aside[part].y)
 		alpha = (m.corn_look << 3) + CORN_PERSON + pose
 		if passenger:
 			c.passenger_at = at

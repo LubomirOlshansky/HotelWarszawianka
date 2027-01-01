@@ -785,6 +785,7 @@ func _check_flights(life: CityLife, dlg: Fakes.Dialogue) -> void:
 		_expect(m.corn_crash == null and recover <= 8.0 and spoken == 1,
 				"at %.0f km/h the cast didn't shout and remount in 8 s" % kmh)
 		metrics.append("%.0f km/h: %.2f m high, %.2f m far, %.2f s recovery" % [kmh, c.height, span, recover])
+	_check_down(life)
 	# A bubble that finds no room is tried again, and their hello doesn't use up the grumble after a hit.
 	var words := dlg.say_words
 	dlg.say_words = []
@@ -841,6 +842,53 @@ func _check_flights(life: CityLife, dlg: Fakes.Dialogue) -> void:
 
 
 ## Worst sustained step with a full cast and the legacy daytime cast on the same straight road.
+## Knocked down, they keep out of a car that stands on them (a brush of up to 0.2 s as they run passes), run round it, and fly again when it drives on.
+func _check_down(life: CityLife) -> void:
+	for duo: bool in [false, true]:
+		for spot: Vector2 in [Vector2(0.2, 0.0), Vector2(1.2, 0.5), Vector2(2.6, 0.0)]:
+			var m := _check_scooter(Vector2.ZERO, duo)
+			life._scoots.assign([m])
+			veh = [Vector3(-0.2, 0, 3.0), 15.0, false, 0.0, 0.0, Vector3(0, 0, -15.0 / 3.6)]
+			life._move(CityLife.MOVE_TICK)
+			var c := m.corn_crash
+			var placed := false
+			var car := Vector2.ZERO
+			var inside := 0
+			var late := 0.0
+			for k in 200:
+				if not placed and c.e >= c.air + CityLife.CORN_SLIDE:
+					placed = true
+					car = Vector2(c.slide.x, c.slide.z).lerp(Vector2(c.bike.x, c.bike.z), 0.5) + Vector2(spot.x - 1.2, spot.y)
+				veh = [Vector3(car.x, 0, car.y) if placed else Vector3.INF, 0.0, false, 0.0, 0.0, Vector3.ZERO]
+				life.t += CityLife.MOVE_TICK
+				life._move(CityLife.MOVE_TICK)
+				if m.corn_crash == null:
+					break
+				late += CityLife.MOVE_TICK if placed else 0.0
+				for at: Vector3 in ([c.speaker, c.passenger_at] if duo else [c.speaker]):
+					inside += int(late > 0.5 and absf(at.x - car.x) < life._car_half.x and absf(at.z - car.y) < life._car_half.y)
+			_expect(inside <= 3 and m.corn_crash == null, "knocked down by a standing car (%s, duo %s), they were inside it %d steps" % [spot, duo, inside])
+	var again := _check_scooter(Vector2.ZERO, true)
+	life._scoots.assign([again])
+	veh = [Vector3.INF, 0.0, false, 0.0, 0.0]
+	life._corn_launch(again, Vector2(-0.2, 3.0), 30.0, false)
+	var first := again.corn_crash
+	while first.e < first.stand_at:
+		life.t += CityLife.MOVE_TICK
+		life._move(CityLife.MOVE_TICK)
+	veh = [Vector3(first.speaker.x - 0.3, 0, first.speaker.z + 2.5), 25.0, false, 0.0, 0.0, Vector3(0, 0, -25.0 / 3.6)]
+	var was := first.speaker
+	life._move(CityLife.MOVE_TICK)
+	var second := again.corn_crash
+	_expect(second != first and second != null and second.from.distance_to(was) < 0.5 and life._corn_crashes == 1,
+			"driven at while getting up, he didn't fly again from where he was")
+	veh = [Vector3.INF, 0.0, false, 0.0, 0.0]
+	for k in 200:
+		life.t += CityLife.MOVE_TICK
+		life._move(CityLife.MOVE_TICK)
+	_expect(again.corn_crash == null and life._corn_crashes == 0, "after a second hit they did not ride on")
+
+
 func _check_corn_cost(life: CityLife) -> void:
 	life._mob.clear()
 	for group: Array[CityLife.Mover] in [life._dogs, life._riders, life._runners, life._pedziks, life._kerbers]:

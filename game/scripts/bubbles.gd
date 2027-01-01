@@ -638,9 +638,10 @@ func _prepare_street(anchor: Variant, height: float, speaker: String, pl: String
 	return Messages.NOTHING_READY
 
 
-## A line that has followed its living speaker long enough may finish in its last place.
+## A line that has followed its living speaker long enough may finish in its last place; so may the answer to
+## a hit from the start, since he runs about while he grumbles.
 func _street_holds(b: Dictionary) -> bool:
-	return b.has("last") and (float(b.age) >= STREET_FOLLOW or b.has("crossed")) and _where(b.anchor, b.height).is_finite()
+	return b.has("last") and (float(b.age) >= STREET_FOLLOW or b.has("crossed") or b.item.key in Chatter.LOUD_STANDING) and _where(b.anchor, b.height).is_finite()
 
 
 ## Whether the paper can follow its speaker for STREET_FOLLOW: he comes towards the car all that time, and one
