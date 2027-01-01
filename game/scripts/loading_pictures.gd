@@ -38,16 +38,18 @@ func _layer() -> Control:
 	return c
 
 
-## Puts `img` up over the one before; true when it is the first one. Read at once (`load`), not on a
+## Puts `img` up over the one before; true when the title needs to change layout. Read at once (`load`), not on a
 ## thread: a threaded request waits for the game's scripts to compile, so on the boot scene no
 ## picture showed until they had (measured 31 Dec); one decodes in some tens of ms, the logo's way.
 func put_up(img: String) -> bool:
-	if img == "" or img == picture or not ResourceLoader.exists(PICTURES % img):
+	if img == picture:
 		return false
+	if img.is_empty() or not ResourceLoader.exists(PICTURES % img):
+		return _clear()
 	var t0 := Time.get_ticks_msec()
 	var texture := load(PICTURES % img) as Texture2D
 	if texture == null:
-		return false
+		return _clear()
 	print("title: picture %s read in %d ms" % [img, Time.get_ticks_msec() - t0])
 	while _shots.get_child_count() > 1:
 		_drop_oldest()
@@ -65,6 +67,17 @@ func put_up(img: String) -> bool:
 	_place(shot)
 	_shade.visible = true
 	return first
+
+
+## A plain tip has no caption photograph or picture shade.
+func _clear() -> bool:
+	if picture.is_empty():
+		return false
+	while _shots.get_child_count() > 0:
+		_drop_oldest()
+	picture = ""
+	_shade.hide()
+	return true
 
 
 func redraw() -> void:
