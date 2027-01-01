@@ -24,6 +24,7 @@ const DIR := "res://audio/sfx/"
 ## Build 19's gate: every sound is stopped and let go at the quit, so none leaks at exit.
 const QuietQuit := preload("res://scripts/quiet_quit.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
+const Access := preload("res://scripts/access.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 enum HornReason { PLAYER_BLOCK, NPC_STALL, BUMP, GREEN_WAIT, WEDDING, EMERGENCY, CRAZY, SCRIPTED, BOAR_CROSSING }
@@ -795,10 +796,18 @@ static func set_levels(master: float, music: float, effects: float) -> void:
 		AudioServer.set_bus_volume_db(i, _bus_db(bus))
 
 
+## G13b: the nitro lights with a whoosh and a short strong buzz.
+func _nitro_lit() -> void:
+	play_at("nitro_whoosh", car.global_position)
+	Access.buzz(90, 0.8)
+
+
 func setup(data: Dictionary, view_now := Callable(), wiper_motion := Signal()) -> void:
 	_view_now = view_now
 	if not wiper_motion.is_null():
 		wiper_motion.connect(_wiper_motion)
+	if car != null and car.has_signal(&"nitro_started"):
+		car.connect(&"nitro_started", _nitro_lit)
 	_rng.seed = 909
 	for g in data.get("guards", []):
 		var p: Array = g["p"]
