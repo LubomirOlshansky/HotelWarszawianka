@@ -649,6 +649,7 @@ func _check_day_gang(life: CityLife, graph: LaneGraph) -> void:
 	life._gang_tick_road(vp, car, dir * 8.0, yaw, 28.8, 0.5)
 	_expect(not life._mob.is_empty() and not life._gang_toward, "the next natural gang did not ride toward the car")
 	_check_standing_car(life, graph, e, s)
+	_check_gang_works(life, graph, e, s)
 	var most_acc := 0.0
 	var most_turn := 0.0
 	var rounds := 0
@@ -755,6 +756,35 @@ func _check_standing_car(life: CityLife, graph: LaneGraph, e: int, s: float) -> 
 	life._car_kmh = was_kmh
 	life._car_level = was_level
 	life._car_v = was_v
+
+
+## Works close the kerb lane after the gang is out: nobody rides into them, and nobody stands in another.
+func _check_gang_works(life: CityLife, graph: LaneGraph, e: int, s: float) -> void:
+	veh = [Vector3.INF, 0.0, false, 0.0, 0.0]
+	for toward: bool in [false, true]:
+		life._mob.clear()
+		if not life._birth_gang(e, s, 5, 4.9, toward, true):
+			_expect(false, "no gang for the closed lane")
+			continue
+		var lane := graph.e_lanes[e] - 1
+		var at := s + (-30.0 if toward else 30.0)
+		var span: Array[float] = [minf(at, at + (-14.0 if toward else 14.0)), maxf(at, at + (-14.0 if toward else 14.0))]
+		_expect(graph.close_lane(e, lane, span[0], span[1]), "the check could not close the lane")
+		var inside := 0
+		for k in int(14.0 / CityLife.MOVE_TICK):
+			life._move(CityLife.MOVE_TICK)
+			for m in life._mob:
+				inside += int(graph.works_at(m.b2))
+		var least := INF
+		for i in life._mob.size():
+			for j in i:
+				least = minf(least, life._mob[i].b2.distance_to(life._mob[j].b2))
+		_expect(inside == 0 and least > 0.6, "at the closed lane the gang was inside for %d steps, two stood %.2f m apart (toward %s)" % [inside, least, toward])
+		life._mob.clear()
+		_expect(not life._birth_gang(e, at + (10.0 if toward else -10.0), 5, 4.9, toward, true), "a gang was born at the closed lane")
+		graph.reopen_lane(e, lane, span[0], span[1])
+	life._mob.clear()
+	life._look_for_works()
 
 
 ## The rider of a police scooter keeps his colours when he stops, and his phone.

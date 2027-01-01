@@ -582,6 +582,11 @@ func _works_street(e: int, from_s: float, to_s: float) -> bool:
 			and lane_available_for(e, e_lanes[e] - 2, VehicleClass.ORDINARY)
 
 
+## Whether any lane of the city is closed by works now.
+func any_works() -> bool:
+	return not _lane_closures.is_empty()
+
+
 ## Whether any part of the footprint in this lane meets works.
 func lane_closed(e: int, lane: int, from_s: float, to_s: float) -> bool:
 	if not _lane_closures.has(e):

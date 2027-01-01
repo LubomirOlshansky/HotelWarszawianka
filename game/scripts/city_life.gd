@@ -112,10 +112,15 @@ const GANG_SPACING := 2.55
 const GANG_IN := 0.7
 ## Round a standing car: seen from so far (m), this clear of its side, at most this far over.
 const GANG_LOOK := 15.0
+## Room a rider takes in the lane, lying down too (length, width).
+const GANG_BODY := Vector2(1.7, 0.9)
 const GANG_CLEAR := 0.75
 ## Beside a town car: an elbow's room, so that they squeeze by along the kerb.
 const GANG_TOWN_CLEAR := 0.5
 const GANG_CARS_R := 60.0
+## A closed lane: seen this far ahead, and the first rider stops this far before it (m).
+const GANG_WORKS_LOOK := 26.0
+const GANG_WORKS_ROOM := 5.0
 const GANG_LEAN_OUT := 4.0
 const GANG_CIRCLE_R := 1.16
 const GANG_CIRCLE_T := 9.6
@@ -705,6 +710,9 @@ var car: Node3D
 var view: Node
 var _walker_index: WalkerIndex
 var _bike_slots := PackedInt32Array()
+var _gang_slots := PackedInt32Array()
+## Where on its path the gang stops for a closed lane (m); INF with an open road.
+var _gang_stop := INF
 ## The view's focus, -> Vector3.
 var focus: Callable
 ## The game clock, -> {hour, weekday}.
@@ -3361,7 +3369,7 @@ func _publish_riders() -> void:
 	if not is_instance_valid(view) or view is not Traffic:
 		return
 	var count := _riders.size() + _pedziks.size() + _kerbers.size()
-	_trim_bike_slots(count)
+	_bike_slots = _trim_slots(_bike_slots, count)
 	var i := 0
 	for riders: Array[Mover] in [_riders, _pedziks, _kerbers]:
 		for m in riders:
@@ -3376,13 +3384,14 @@ func _publish_riders() -> void:
 			i += 1
 
 
-func _trim_bike_slots(count: int) -> void:
-	if _bike_slots.size() <= count:
-		return
+func _trim_slots(slots: PackedInt32Array, count: int) -> PackedInt32Array:
+	if slots.size() <= count:
+		return slots
 	if is_instance_valid(view) and view is Traffic:
-		for i in range(count, _bike_slots.size()):
-			view.remove_near_occupant(_bike_slots[i])
-	_bike_slots.resize(count)
+		for i in range(count, slots.size()):
+			view.remove_near_occupant(slots[i])
+	slots.resize(count)
+	return slots
 
 
 ## The movers' step (15 Hz near the view): each mover along its path and out of the car's way,
@@ -3429,6 +3438,7 @@ func _move(dt: float) -> void:
 	_publish_riders()
 	_step_list(_scoots, SCOOT_K, dt, eye, car2, ahead, corn_full)
 	_find_gang_cars()
+	_look_for_works()
 	_step_list(_mob, SCOOT_K, dt, eye, car2, ahead, corn_full, _scoots.size())
 	_publish_gang()
 	# Loop jobs-2: the chair goes where the man is.
@@ -4885,7 +4895,7 @@ func _keep_mob(eye: Vector2) -> void:
 		var m: Mover = _mob[i]
 		if m.corn_crash != null:
 			continue
-		var ended := m.gang_ride != null and m.s >= m.length - 2.0
+		var ended := m.gang_ride != null and (m.s >= m.length - 2.0 or (_gang_stop < INF and m.go < 0.1))
 		if m.p2.distance_to(eye) > NEAR_R or ((old or ended or m.v <= 0.0) and not _seen(m)):
 			_mob.remove_at(i)
 			_full = true
@@ -4993,6 +5003,8 @@ func _birth_gang(edge: int, at_s: float, n: int, speed: float, toward: bool, for
 	if path.length < 2.0 * span + 9.0:
 		return false
 	start = clampf(start, span + 1.0, path.length - span - 7.0)
+	if _gang_works(path, start - span, start + span + GANG_WORKS_LOOK) < INF:
+		return false
 	var duos := _rng.randi_range(1, 2)
 	for k in n:
 		var m := Mover.new()
@@ -5109,6 +5121,8 @@ func _gang_ride_step(m: Mover, dt: float, car2 := Vector2.INF) -> bool:
 		_gang_circle(m, dt)
 		return false
 	var left := maxf(0.0, m.length - m.s - 1.3)
+	if _gang_stop < INF and m.s < _gang_stop + GANG_WORKS_ROOM:
+		left = minf(left, maxf(0.0, _gang_queue_end(m) - m.s))
 	# Ease the pace toward the end of the checked kerb. Look through a joint before steering.
 	var pulse := minf(1.18, m.v * 0.35) * sin(0.62 * r.clock + r.phase)
 	var want := minf(m.v + pulse, sqrt(left * 2.8))
@@ -5229,6 +5243,52 @@ func _publish_gang() -> void:
 					var spot := c.spots[part] + c.aside[part]
 					town.street_riders.append(Vector3(spot.x, c.from.y, spot.y))
 					town.street_rider_v.append(Vector2.ZERO)
+	# The same places keep a car beside them from moving over: a lane change, a taxi that cuts in.
+	_gang_slots = _trim_slots(_gang_slots, town.street_riders.size())
+	for i in town.street_riders.size():
+		var v := town.street_rider_v[i]
+		var velocity := Vector3(v.x, 0.0, v.y)
+		var yaw := atan2(-v.x, -v.y)
+		if i == _gang_slots.size():
+			_gang_slots.append(town.add_near_occupant(town.street_riders[i], velocity, yaw, GANG_BODY))
+		else:
+			town.update_near_occupant(_gang_slots[i], town.street_riders[i], velocity, yaw, GANG_BODY)
+
+
+## The first metre of the gang's path between two stations that lies in a lane closed by works, or INF.
+func _gang_works(path: Mover, from: float, to: float) -> float:
+	if graph == null or not graph.any_works():
+		return INF
+	var k := 0
+	var s := maxf(from, 0.0)
+	while s <= minf(to, path.length):
+		while k < path.pts.size() - 2 and path.cum[k + 1] < s:
+			k += 1
+		var at := path.pts[k].move_toward(path.pts[k + 1], s - path.cum[k])
+		if graph.works_at(at, 0.5):
+			return s
+		s += 2.0
+	return INF
+
+
+## Works can come up after the gang is out: whoever is still before them stops there, one behind another.
+func _look_for_works() -> void:
+	_gang_stop = INF
+	if _mob.is_empty() or _mob[0].gang_ride == null or not graph.any_works():
+		return
+	var back := INF
+	var front := 0.0
+	for m in _mob:
+		back = minf(back, m.s)
+		front = maxf(front, m.s)
+	_gang_stop = _gang_works(_mob[0], back, front + GANG_WORKS_LOOK) - GANG_WORKS_ROOM
+
+
+func _gang_queue_end(m: Mover) -> float:
+	var ahead := 0
+	for other in _mob:
+		ahead += int(other.s > m.s and other.s < _gang_stop + GANG_WORKS_ROOM)
+	return _gang_stop - ahead * GANG_SPACING * 0.7
 
 
 ## Room inward from the kerb for the full circle, including the scooter's nose.
@@ -6375,7 +6435,8 @@ static func _corn_box_looks(parts: Array, shapes: Array, crash: bool) -> void:
 
 
 func _exit_tree() -> void:
-	_trim_bike_slots(0)
+	_bike_slots = _trim_slots(_bike_slots, 0)
+	_gang_slots = _trim_slots(_gang_slots, 0)
 	if _walker_index != null:
 		_walker_index.clear(WalkerIndex.Layer.CITY_LIFE)
 	if soak:
