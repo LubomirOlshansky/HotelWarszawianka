@@ -90,6 +90,12 @@ static func number(id: String) -> int:
 	return ids().find(id) + 1
 
 
+## The chapter whose note is still owed ("" when none).
+static func napkin_due(intro: Dictionary) -> String:
+	var n := int(intro.get(NAPKIN_DUE, 0))
+	return str(ids()[n - 1]) if n >= 1 and n <= ids().size() else ""
+
+
 ## The chapter's story hour (the hour DALEJ jumps to; -1 for an id that is not a chapter).
 static func hour(id: String) -> float:
 	var c := chapter(id)
@@ -254,7 +260,7 @@ static func napkin(id: String) -> Array:
 ## Save the next note with the result so closing on its card cannot lose it.
 static func defer_napkin(intro: Dictionary, id: String) -> void:
 	if number(id) >= 2 and not intro.has(NAPKIN_KEY + id):
-		intro[NAPKIN_DUE] = id
+		intro[NAPKIN_DUE] = number(id)  # the wallet keeps whole numbers in [intro]
 
 
 ## The chapter's friend writes their line now: true the first time (the save gains `qnap_<id>`, so a

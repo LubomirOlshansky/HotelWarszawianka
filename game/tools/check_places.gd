@@ -309,6 +309,13 @@ func _check_rules(book: Notebook) -> int:
 		book.record(str(p["id"]))
 	_expect("chapter pays once", wallet.zl, Notebook.CHAPTER_ZL)
 	_expect("found counts", book.found_in(0), list.size())
+	# A save with every card and no chapter reward is settled once.
+	wallet.chapters_done.clear()
+	wallet.zl = 0
+	book.settle_full_chapters()
+	book.settle_full_chapters()
+	_expect("a full chapter left unpaid is paid once at load", wallet.zl, Notebook.CHAPTER_ZL)
+	n += 1
 	# --found presets.
 	book.preset("none")
 	_expect("--found=none", book.found_total(), 0)

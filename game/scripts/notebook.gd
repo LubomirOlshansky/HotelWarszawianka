@@ -143,6 +143,7 @@ func setup(data: Dictionary, say := false) -> bool:
 	worst.reverse()
 	_build_grid()
 	ready_ok = true
+	settle_full_chapters()
 	var far := PackedStringArray()
 	for w in worst.slice(0, 3):
 		far.append("%s %.0f m" % [w[1], w[0]])
@@ -435,6 +436,21 @@ func chapter_places(ci: int) -> Array[Dictionary]:
 static func today() -> int:
 	var d := Time.get_date_dict_from_system()
 	return int(d["year"]) * 10000 + int(d["month"]) * 100 + int(d["day"])
+
+
+## Chapters whose cards are all in the save but whose reward is not: a save from build 27, closed
+## between the last card and the chapter. Paid once, quietly, at load.
+func settle_full_chapters() -> void:
+	if wallet == null:
+		return
+	for ci in chapters.size():
+		var cid := str(chapters[ci]["id"])
+		var total := chapter_places(ci).size()
+		if total == 0 or found_in(ci) < total or wallet.chapters_done.has(cid):
+			continue
+		wallet.settle(func() -> void:
+			wallet.chapters_done[cid] = today()
+			wallet.pay(CHAPTER_ZL, CHAPTER_RESPECT))
 
 
 ## A place found for the first time: the save, +5 respect, the toast, the sound, the buzz; a

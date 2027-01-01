@@ -223,7 +223,7 @@ func restore_napkin(hud: CanvasLayer) -> void:
 	if _napkin_checked or wallet == null or current() != null or not hud.visible or hud.cards_up():
 		return
 	_napkin_checked = true
-	var id := str(wallet.intro.get(StoryArc.NAPKIN_DUE, ""))
+	var id := StoryArc.napkin_due(wallet.intro)
 	if id != "":
 		_show_napkin(id, hud)
 
