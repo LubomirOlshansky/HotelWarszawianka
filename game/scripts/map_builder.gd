@@ -1380,6 +1380,8 @@ func _build_parts(marks, roofs_only: bool) -> void:
 		_posts = RoadPosts.Layout.new()
 		_prop_room = PropRoom.new()
 		var flat := _new_surface()
+		var tram_new := _new_surface()
+		var tram_old := _new_surface()
 		# Loop 3d-2a: the ground is built last, so it can leave out what the flat layers on it
 		# cover whole (`_cover_on`: they note their outlines while they are laid).
 		_cover_reset()
@@ -1439,7 +1441,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 		# Smooth roads loop 7: the sleepers over the tram bed, the crossings over them, and the
 		# cycle crossings (0.36) and kerbs over both.
 		_drape_bias = 0.35
-		_build_tram_sleepers(flat)
+		_build_tram_sleepers(flat, tram_old)
 		_drape_bias = 0.355
 		_build_tram_crossings(flat)
 		_drape_bias = 0.357
@@ -1459,7 +1461,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 		_build_crossings(flat)
 		_build_tactile(flat)
 		_drape_bias = 0.46
-		_build_trams(flat)
+		_build_trams(flat, tram_new, tram_old)
 		_build_rails(flat)
 		_drape_bias = -1.0
 		_dk = -1
@@ -1468,6 +1470,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 		if _flat_cancelled():
 			return
 		_add_mesh(flat, flat_material, false)
+		_add_tram_look(tram_new, tram_old, flat_material, "Ground")
 
 	var walls := _new_surface()
 	walls.none = roofs_only
@@ -1500,7 +1503,10 @@ func _build_parts(marks, roofs_only: bool) -> void:
 		_mark_crowns()
 	if roofs_only:
 		return
-	_build_platforms(walls)
+	var tram_new := _new_surface()
+	var tram_old := _new_surface()
+	_build_platforms(walls, tram_new, tram_old)
+	_add_tram_look(tram_new, tram_old, building_material, "Walls")
 	barriers.build_barriers(walls)
 	_build_panels()
 	_build_marks()
@@ -1692,6 +1698,7 @@ func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMateria
 	_load_decks()
 	_index_cut_decks()
 	_load_tunnels()
+	_prepare_tram_looks(d)
 
 
 ## `group`: a persistent group for the meshes (the prebuilt sector keeps it).
@@ -1704,6 +1711,34 @@ func _add_mesh(st, material: Material, shadows: bool, group := &"") -> void:
 		if group != &"":
 			mi.add_to_group(group, true)
 		_out.add_child(mi)
+
+
+## The OLD comparison copy goes when the stretch has passed its phone measure.
+func _add_tram_look(new_surface: Chunked, old_surface: Chunked, material: Material, suffix: String) -> void:
+	for surface: Chunked in [new_surface, old_surface]:
+		if surface.vertex_count == 0:
+			continue
+		var old := surface == old_surface
+		var group := TRAM_LOOK_OLD if old else TRAM_LOOK_NEW
+		for mesh in surface.sector_meshes():
+			var node := MeshInstance3D.new()
+			node.name = String(group) + ("" if suffix == "Ground" else suffix)
+			node.mesh = mesh
+			node.material_override = material
+			node.visible = old == tram_look_old
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if old or suffix == "Ground" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			node.process_mode = Node.PROCESS_MODE_DISABLED
+			node.add_to_group(group, true)
+			_out.add_child(node)
+
+
+## The streamer applies the same mode before any saved piece is added to the visible city.
+static func show_tram_look_in(root: Node3D) -> void:
+	for child: Node in root.get_children():
+		var old := child.is_in_group(TRAM_LOOK_OLD)
+		if old or child.is_in_group(TRAM_LOOK_NEW):
+			var piece := child as MeshInstance3D
+			piece.visible = old == tram_look_old
 
 
 ## The Christmas set is being built (common.gd `_xmas_begin`): its roof heights go into an empty grid.
@@ -2524,7 +2559,7 @@ func _grid_height(x: float, z: float) -> float:
 
 ## The top surface at a point: the terrain, or the highest bridge deck over it.
 func ground_height(x: float, z: float) -> float:
-	var h := terrain_height(x, z)
+	var h := deck_height(-1, x, z)
 	for d in _decks_at(x, z):
 		h = maxf(h, d)
 	return maxf(h, _seam_at(x, z, INF))  # a seam is a deck there (a start on PT-41's slit stands on it)
@@ -2572,7 +2607,7 @@ func _drive_level(x: float, z: float, near_y: float, kerbs := true) -> float:
 	if not is_nan(t):
 		return t
 	# Loop 3b-2: on a traffic island or a grass median the car rides KERB_UP higher.
-	if kerbs and on_ground and not _raise_cells.is_empty():
+	if kerbs and on_ground and not (_raise_cells.is_empty() and _tram_support_cells.is_empty()):
 		best += raise_at(x, z)
 	return best
 
@@ -2582,13 +2617,31 @@ func _drive_level(x: float, z: float, near_y: float, kerbs := true) -> float:
 ## Stored in the scene so the prebuilt city has them too. drive_height lifts the car
 ## onto a raised surface; the car (car.gd kerb_feel) loses a
 ## little speed with a bounce when it hops a kerb line and rolls slower on the raised ground.
-## Traffic keeps to its lanes (lane_graph heights) and never feels them.
+## Traffic uses the lane graph and crosses where the slab runs back to the road.
+## The temporary measuring switch is set before opening either city path.
+static var tram_look_old := false
+const L_TRAM_SLABS := 26.0
+const TRAM_HEIGHT_RATE := 8.0
+const TRAM_LOOK_NEW := &"TramLookNew"
+const TRAM_LOOK_OLD := &"TramLookOld"
+const TRAM_LOOK_MESH := &"tram_look_mesh"
+@export_storage var tram_height_profiles := {}
+@export_storage var _tram_kerb_start := 2147483647
+@export_storage var _tram_kerb_switch := -1
+@export_storage var _tram_support_switch := 0
+
 const RAISE_CELL := 8.0
 @export_storage var _raise_polys: Array[PackedVector2Array] = []
 @export_storage var _raise_heights := PackedFloat32Array()
 @export_storage var _raise_cells := {}
 @export_storage var _kerb_segs := PackedVector2Array()
 @export_storage var _kerb_cells := {}
+## The drawn bed's four corners per strip and the nearby road datum at its edges.
+const TRAM_ROAD_BLEND := 0.65
+## Keep the pavement datum on approach to the actual kerb before fading it into the street.
+const TRAM_ROAD_SHOULDER := 0.4
+@export_storage var _tram_support: Array[PackedVector3Array] = []
+@export_storage var _tram_support_cells := {}
 
 
 func _index_raised() -> void:
@@ -2597,6 +2650,8 @@ func _index_raised() -> void:
 	_raise_cells.clear()
 	_kerb_segs.clear()
 	_kerb_cells.clear()
+	_tram_support.clear()
+	_tram_support_cells.clear()
 	var raised: Array[PackedVector2Array] = []
 	# The outlines a car hops: a median is stored as a strip of quads (its height), but only the
 	# strip's own edge is a kerb, never the seams between its cross-sections.
@@ -2644,10 +2699,82 @@ func _index_raised() -> void:
 			continue
 		for i in ring.size():
 			_add_ring_kerb(ring[i], ring[(i + 1) % ring.size()])
+
 	for k in data.get("kerbs", []):
 		if int(k.get("dk", -1)) < 0:
 			for line in _road_kerb_runs(_pts(k["p"])):
 				_add_kerb_line(line)
+	_tram_kerb_start = _kerb_segs.size() / 2
+	# Keep the comparison's IDs at the end, so OLD can ignore only those entries.
+	_index_tram_support(false)
+	_tram_support_switch = _tram_support.size()
+	_index_tram_support(true)
+	_index_tram_kerbs(false)
+	_tram_kerb_switch = _kerb_segs.size() / 2
+	_index_tram_kerbs(true)
+	tram_height_profiles = {} if _tram_runs.is_empty() else _tram_planner.height_profiles(self, data)
+
+
+func _index_tram_kerbs(measured: bool) -> void:
+	for runs: Array in _tram_runs.values():
+		for run: RefCounted in runs:
+			if not run.bed or (run.batch == _tram_planner.MEASURE_BATCH) != measured:
+				continue
+			if run.kind == _tram_planner.Kind.OLD:
+				continue
+			for i in run.line.size() - 1:
+				if maxf(run.lift[i], run.lift[i + 1]) > 0.0:
+					_add_ring_kerb(run.outside[i], run.outside[i + 1])
+					_add_ring_kerb(run.inside[i], run.inside[i + 1])
+
+
+## Store the triangulated top and the cells that can reach it.
+func _index_tram_support(measured: bool) -> void:
+	for runs: Array in _tram_runs.values():
+		for run: RefCounted in runs:
+			if run.kind == _tram_planner.Kind.OLD or (run.batch == _tram_planner.MEASURE_BATCH) != measured:
+				continue
+			for quad: PackedVector3Array in _tram_planner.support(self, run):
+				var id := _tram_support.size()
+				_tram_support.append(quad)
+				var box := Rect2(Vector2(quad[0].x, quad[0].z), Vector2.ZERO)
+				for p in quad:
+					box = box.expand(Vector2(p.x, p.z))
+				box = box.grow(TRAM_ROAD_SHOULDER + TRAM_ROAD_BLEND)
+				for cz in range(floori(box.position.y / RAISE_CELL), floori(box.end.y / RAISE_CELL) + 1):
+					for cx in range(floori(box.position.x / RAISE_CELL), floori(box.end.x / RAISE_CELL) + 1):
+						var key := Vector2i(cx, cz)
+						var ids: PackedInt32Array = _tram_support_cells.get(key, PackedInt32Array())
+						ids.append(id)
+						_tram_support_cells[key] = ids
+
+
+## The bed (or its road datum near an edge) at one point, independent of any higher deck.
+func _tram_ground(x: float, z: float, base: float) -> float:
+	var ids: Variant = _tram_support_cells.get(Vector2i(floori(x / RAISE_CELL), floori(z / RAISE_CELL)))
+	if ids == null:
+		return base
+	var p := Vector2(x, z)
+	var h := base
+	for id: int in ids:
+		if tram_look_old and id >= _tram_support_switch:
+			break
+		var q := _tram_support[id]
+		var a := Vector2(q[0].x, q[0].z)
+		var b := Vector2(q[1].x, q[1].z)
+		var c := Vector2(q[2].x, q[2].z)
+		var d := Vector2(q[3].x, q[3].z)
+		var top := _tri_height(p, a, b, c, q[0].y, q[1].y, q[2].y)
+		if is_nan(top):
+			top = _tri_height(p, a, c, d, q[0].y, q[2].y, q[3].y)
+		if is_nan(top):
+			var dist := minf(p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)),
+					p.distance_to(Geometry2D.get_closest_point_to_segment(p, c, d)))
+			dist = minf(dist, p.distance_to(Geometry2D.get_closest_point_to_segment(p, b, c)))
+			dist = minf(dist, p.distance_to(Geometry2D.get_closest_point_to_segment(p, d, a)))
+			top = base + Y_ROAD * (1.0 - clampf((dist - TRAM_ROAD_SHOULDER) / TRAM_ROAD_BLEND, 0.0, 1.0))
+		h = maxf(h, top)
+	return h
 
 
 ## One edge of a raised outline as a kerb line, but for the stretches (RING_STEP m each) where the raised
@@ -2672,7 +2799,7 @@ func _level_across(a: Vector2, b: Vector2) -> bool:
 	for t: float in [0.2, 0.5, 0.8]:
 		var p := a.lerp(b, t)
 		var h := raise_at(p.x + off.x, p.y + off.y)
-		if h <= 0.0 or h != raise_at(p.x - off.x, p.y - off.y):
+		if h <= 0.0 or absf(h - raise_at(p.x - off.x, p.y - off.y)) > 0.002:
 			return false
 	return true
 
@@ -2697,22 +2824,27 @@ func _add_kerb_line(poly: PackedVector2Array) -> void:
 
 
 ## The amount a raised surface stands above the road at (x, z).
-func raise_at(x: float, z: float) -> float:
+func raise_at(x: float, z: float, include_trams := true) -> float:
 	var p := Vector2(x, z)
-	var ids: Variant = _raise_cells.get(Vector2i(floori(x / RAISE_CELL), floori(z / RAISE_CELL)))
-	if ids == null:
-		return 0.0
-	for id: int in ids:
-		if Geometry2D.is_point_in_polygon(p, _raise_polys[id]):
-			return _raise_heights[id] if id < _raise_heights.size() else KERB_UP
-	return 0.0
+	var cell := Vector2i(floori(x / RAISE_CELL), floori(z / RAISE_CELL))
+	var ids: Variant = _raise_cells.get(cell)
+	var old := 0.0
+	if ids != null:
+		for id: int in ids:
+			if Geometry2D.is_point_in_polygon(p, _raise_polys[id]):
+				old = _raise_heights[id] if id < _raise_heights.size() else KERB_UP
+				break
+	if not include_trams or not _tram_support_cells.has(cell):
+		return old
+	var base := terrain_height(x, z)
+	return maxf(old, _tram_ground(x, z, base) - base)
 
 
 ## Loop 3b-2: for a car that moved from `from` to `to` at height y: x = the raise under `to`
 ## (raise_at), y = 1 if the move crossed a kerb line. Nothing on a deck or in a tunnel (the car
 ## more than a little over or under the street).
 func kerb_feel(from: Vector2, to: Vector2, y: float) -> Vector2:
-	if _kerb_cells.is_empty() and _raise_cells.is_empty():
+	if _kerb_cells.is_empty() and _raise_cells.is_empty() and _tram_support_cells.is_empty():
 		return Vector2.ZERO
 	var g := terrain_height(to.x, to.y)
 	if y > g + KERB_UP + 0.4 or y < g - 0.4:
@@ -2723,6 +2855,8 @@ func kerb_feel(from: Vector2, to: Vector2, y: float) -> Vector2:
 	for cz in range(mini(c0.y, c1.y), maxi(c0.y, c1.y) + 1):
 		for cx in range(mini(c0.x, c1.x), maxi(c0.x, c1.x) + 1):
 			for id: int in _kerb_cells.get(Vector2i(cx, cz), PackedInt32Array()):
+				if tram_look_old and id >= (_tram_kerb_switch if _tram_kerb_switch >= 0 else _tram_kerb_start):
+					continue
 				if Geometry2D.segment_intersects_segment(from, to, _kerb_segs[id * 2], _kerb_segs[id * 2 + 1]) != null:
 					crossed = 1.0
 					break
@@ -3129,7 +3263,8 @@ func _deck_centre(g: int, p: Vector2) -> Vector2:
 ## (check_walk LEVEL). Every piece if the group has no road or tram piece near.
 func deck_height(g: int, x: float, z: float, lanes := false) -> float:
 	if g < 0:
-		return terrain_height(x, z)
+		var base := terrain_height(x, z)
+		return _tram_ground(x, z, base)
 	if _deck_cells.is_empty():
 		_index_decks()
 	var p := Vector2(x, z)
@@ -6845,13 +6980,15 @@ func _seg_near(grid: Dictionary, p: Vector2, reach: float, cell: float) -> bool:
 
 
 ## Where a tram pole may stand: clear of every track, off every road's asphalt and not through a stop's
-## shelter (Aleje Jerozolimskie by Centralna: the pole came out of the roof).
+## shelter or the green canopies over the stairs by Centralna (the pole came out of the roof).
 func _tram_pole_free(p: Vector2, tgrid: Dictionary, rgrid: Dictionary) -> bool:
 	var list: Array = data.get("shelters", [])
 	for i in range(0, list.size() - 2, 3):
 		var d := p - Vector2(list[i], list[i + 1])
 		if absf(d.x) < 4.0 and absf(d.y) < 4.0 and SHELTER_FOOTPRINT.grow(0.4).has_point(d.rotated(float(list[i + 2]))):
 			return false
+	if Landmarks.under_centralna_vault(p, 0.4):
+		return false
 	return not _seg_near(tgrid, p, TRAM_POLE_CLEAR, 8.0) and not _seg_near(rgrid, p, 0.3, 16.0)
 
 
@@ -9505,8 +9642,8 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 		# The ballast's street.y is the offset from the track's centre line, so ground.gdshader
 		# draws the two rails along it at any zoom (railway step 3: 0.2 m rail strips under a
 		# pixel read as dashes); its street.x the distance run along the track (`_along0`).
-		_across0 = (-a.x * dir.y + a.y * dir.x) if _layer == L_BALLAST or _layer == L_TRACK or _layer == L_GUTTER else 0.0
-		_along0 = (a.x * dir.x + a.y * dir.y - run) if _layer == L_BALLAST else 0.0
+		_across0 = (-a.x * dir.y + a.y * dir.x) if _layer == L_BALLAST or _layer == L_TRACK or _layer == L_GUTTER or _layer >= L_TRAM_SLABS else 0.0
+		_along0 = (a.x * dir.x + a.y * dir.y - run) if _layer == L_BALLAST or _layer == L_TRAM_SLABS else 0.0
 		run += d.length()
 		if extend:
 			a -= dir * hw
@@ -11664,6 +11801,9 @@ func _build_surfaces(st) -> void:
 			if green_track(middle):
 				_layer = L_GREEN
 				style = [COL["grass"], style[1]]
+			elif _green_bed(middle):
+				_layer = L_GREEN
+				style = [TRACK_GRASS, style[1]]
 			for part in _cut_out(_pts(a["p"]), platforms + _carriage_polys(a["p"])):
 				_fill_on_grid(st, part, y, Color(style[0]))
 		else:
@@ -12276,6 +12416,7 @@ const TRAM_XING := Color("#a9a69f")
 ## with the rails. Prosta from Żelazna to Rondo Daszyńskiego (aerial photos, 2026-12-23).
 const GREEN_TRACKS := [[[Vector2(-2169.7, 237.3), Vector2(-2254.6, 267.2), Vector2(-2308.7, 285.2), Vector2(-2362.2, 299.3),
 		Vector2(-2430.0, 317.6), Vector2(-2520.3, 347.5), Vector2(-2658.7, 394.2)], 9.0]]
+const KERB_MISS := 1.0
 const TRACK_GRASS := Color("#7d9150")  # a strip along the rails, drier than the bed's grass
 
 
@@ -12298,6 +12439,10 @@ static func green_track(p: Vector2) -> bool:
 				if (i > 0 or t >= 0.0) and (i < line.size() - 2 or t <= 1.0):
 					return true
 	return false
+
+
+## [box, line] of each kerb on the ground while a sector's planted beds are laid (_file_bed_kerbs).
+var _bed_kerbs: Array = []
 
 
 ## Dual-carriageway medians: raised grass, or the tram bed at road level where trams run.
@@ -12325,20 +12470,117 @@ func _build_medians(st) -> void:
 			var d := Vector3(s4[i + 4], y, s4[i + 5])
 			# The street's axes in UV2 (the slab joints run across the bed).
 			_axis = Vector2(d.x - a.x, d.z - a.z).normalized() if not grass else Vector2.ZERO
+			if not grass and _dk < 0:
+				var planted := _green_bed(Vector2(a.x + c.x, a.z + c.z) * 0.5)
+				_layer = L_GREEN if planted else L_GRAVEL
+				col = TRACK_GRASS if planted else TRAM_BED
+				if planted:
+					if _bed_kerbs.is_empty():
+						_file_bed_kerbs()
+					_planted_piece(st, a, b, c, d)
+					continue
 			_quad(st, a, b, c, d, Vector3.UP, col)
+	_bed_kerbs.clear()
 	_axis = Vector2.ZERO
 	_dk = -1
 	_layer = L_GROUND
 
 
+## The ground's kerbs with their boxes, for the planted beds being laid.
+func _file_bed_kerbs() -> void:
+	for k: Dictionary in data.get("kerbs", []):
+		var line := _pts(k["p"])
+		if int(k.get("dk", -1)) >= 0 or line.size() < 2:
+			continue
+		var box := Rect2(line[0], Vector2.ZERO)
+		for q in line:
+			box = box.expand(q)
+		_bed_kerbs.append([box.grow(0.01), line])
+
+
+## The footways across a planted stretch of track, a little longer than their panels: no kerb stands in them.
+func _green_walks() -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for x: Dictionary in data.get("tram_xings", []):
+		if x.get("k", "") != "walk":
+			continue
+		var line := _pts(x["p"])
+		var along := (line[line.size() - 1] - line[0]).normalized()
+		var aside := along.orthogonal() * (float(x["w"]) * 0.5)
+		var a := line[0] - along
+		var b := line[line.size() - 1] + along
+		# A stretch is a corridor along each track, so the middle between two tracks may lie in neither.
+		for t: float in [0.3, 0.5, 0.7]:
+			if _green_bed(a.lerp(b, t) + aside * 1.5) or _green_bed(a.lerp(b, t) - aside * 1.5):
+				out.append(PackedVector2Array([a + aside, b + aside, b - aside, a - aside]))
+				break
+	return out
+
+
+## A piece of a planted bed inside its kerbs: in metre rows where the map's edge is out on the road, since
+## a kerb may step aside within one piece.
+func _planted_piece(st, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	var box := Rect2(a.x, a.z, 0.0, 0.0)
+	for v: Vector3 in [b, c, d]:
+		box = box.expand(Vector2(v.x, v.z))
+	box = box.grow(KERB_MISS)
+	var kerbs := _bed_kerbs.filter(func(k: Array) -> bool: return box.intersects(k[0]))
+	var rows: Array[PackedVector3Array] = []  # [out on the road or the same, the bed's edges, out or the same]
+	var n := maxi(1, ceili(a.distance_to(d)))
+	var moved := false
+	for i in n + 1:
+		var p := a.lerp(d, float(i) / n)
+		var q := b.lerp(c, float(i) / n)
+		rows.append(PackedVector3Array([p, _inside_kerb(p, kerbs), _inside_kerb(q, kerbs), q]))
+		moved = moved or rows[i][1] != p or rows[i][2] != q
+	if not moved:
+		rows = [rows[0], rows[n]]
+	for i in rows.size() - 1:
+		var from := rows[i]
+		var to := rows[i + 1]
+		_layer = L_GREEN
+		_quad(st, from[1], from[2], to[2], to[1], Vector3.UP, TRACK_GRASS)
+		# The carriageway's own asphalt stops a hand short of the kerb: what the bed hid there is road.
+		_layer = L_ROAD
+		for side: int in [0, 2]:
+			if from[side] != from[side + 1] or to[side] != to[side + 1]:
+				_quad(st, from[side], from[side + 1], to[side + 1], to[side], Vector3.UP, COL["road"])
+
+
+## A bed's edge point that the map has up to KERB_MISS out on the carriageway, brought back under its
+## kerb (the road is on a kerb line's left). Stones there passed for dirt; a strip of grass doesn't.
+func _inside_kerb(v: Vector3, kerbs: Array) -> Vector3:
+	var p := Vector2(v.x, v.z)
+	var best := KERB_MISS
+	var to := p
+	for k: Array in kerbs:
+		var line: PackedVector2Array = k[1]
+		for i in line.size() - 1:
+			var a := line[i]
+			var b := line[i + 1]
+			var q := Geometry2D.get_closest_point_to_segment(p, a, b)
+			if q.distance_to(p) < best:
+				best = q.distance_to(p)
+				to = q + (b - a).normalized().orthogonal() * -0.05 if (b - a).cross(p - a) < 0.0 else p
+	return Vector3(to.x, v.y, to.y)
+
+
 func _build_kerbs(st) -> void:
 	_layer = L_ISLAND
 	# Baked edges: the outside (pavement, median) is on the line's right.
+	var walks := _green_walks()
 	for k in data.get("kerbs", []):
 		_dk = int(k.get("dk", -1))
 		var line := _pts(k["p"])
 		for run in _road_kerb_runs(line) if _dk < 0 else [line]:
-			_kerb(st, run, 1.0)
+			var parts: Array[PackedVector2Array] = [run]
+			for walk in walks if _dk < 0 else []:
+				var open: Array[PackedVector2Array] = []
+				for part in parts:
+					open.append_array(Geometry2D.clip_polyline_with_polygon(part, walk))
+				parts = open
+			for part in parts:
+				_kerb(st, part, 1.0)
 	# Islands: kerbed all round, the face looking out at the road.
 	for a in data.get("islands", []):
 		_dk = int(a.get("dk", -1))
@@ -12506,12 +12748,15 @@ func _line_sags(a: Vector2, b: Vector2, n: int) -> bool:
 
 ## A vertical face laid along the surface from a to b, between heights y0 and y1 above
 ## it, looking towards `facing` (so it shows from that side only).
-func _draped_wall(st, a: Vector2, b: Vector2, y0: float, y1: float, facing: Vector2, col: Color, span := 10.0) -> void:
+func _draped_wall(st, a: Vector2, b: Vector2, y0: float, y1: float, facing: Vector2, col: Color,
+		span := 10.0, end_low := NAN, end_high := NAN) -> void:
 	var n := maxi(1, ceili(a.distance_to(b) / span))
 	# Bent as often as the layers beside it (`_edge_sag`), or a kerb's face leaves its own top.
 	while _dk < 0 and _tn < 0 and n < 16 and _line_sags(a, b, n):
 		n *= 2
 	var normal := Vector3(facing.x, 0.0, facing.y).normalized()
+	var lo := y0 if is_nan(end_low) else end_low
+	var hi := y1 if is_nan(end_high) else end_high
 	for k in n:
 		var p := a.lerp(b, float(k) / n)
 		var q := a.lerp(b, float(k + 1) / n)
@@ -12519,7 +12764,10 @@ func _draped_wall(st, a: Vector2, b: Vector2, y0: float, y1: float, facing: Vect
 			continue  # loop 3c
 		var hp := _surface_height(p.x, p.y)
 		var hq := _surface_height(q.x, q.y)
-		var v := [Vector3(p.x, hp + y0, p.y), Vector3(q.x, hq + y0, q.y), Vector3(q.x, hq + y1, q.y), Vector3(p.x, hp + y1, p.y)]
+		var from := float(k) / n
+		var to := float(k + 1) / n
+		var v := [Vector3(p.x, hp + lerpf(y0, lo, from), p.y), Vector3(q.x, hq + lerpf(y0, lo, to), q.y),
+				Vector3(q.x, hq + lerpf(y1, hi, to), q.y), Vector3(p.x, hp + lerpf(y1, hi, from), p.y)]
 		for tri in [[0, 1, 2], [0, 2, 3]]:
 			var t0: Vector3 = v[tri[0]]
 			var t1: Vector3 = v[tri[1]]
@@ -13722,7 +13970,7 @@ func _powisle_platform_lights(st, poly: PackedVector2Array, top: float) -> void:
 	_uv2 = keep
 
 
-func _build_platforms(st) -> void:
+func _build_platforms(st, tram_new: Chunked = null, tram_old: Chunked = null) -> void:
 	_uv2 = Vector2(0.5, -1.0)
 	var roads := _platform_roads()
 	for a in data.get("platforms", []):
@@ -13738,13 +13986,13 @@ func _build_platforms(st) -> void:
 				_build_deck_platform(st, a, poly, deck, roads)
 			else:
 				for part: PackedVector2Array in _plat_parts.get(k, [poly]):
-					_build_ground_platform(st, a, part, _plat_tops[k], roads, _plat_level(k), _plat_profiles[k])
+					_build_ground_platform(st, a, part, _plat_tops[k], roads, _plat_level(k), _plat_profiles[k], tram_new, tram_old)
 			break
 	_uv2 = Vector2.ZERO
 
 
 func _build_ground_platform(st, a: Dictionary, poly: PackedVector2Array, top: float, roads: Array,
-		level := Callable(), profile := PackedFloat32Array()) -> void:
+		level := Callable(), profile := PackedFloat32Array(), tram_new: Chunked = null, tram_old: Chunked = null) -> void:
 	var h := float(a["h"])
 	var col := Color("#d4cfc5")
 	var rail := h >= 0.7  # a railway platform (OSM 0.9 m), not a tram or bus island
@@ -13753,7 +14001,16 @@ func _build_ground_platform(st, a: Dictionary, poly: PackedVector2Array, top: fl
 	for part in _profile_parts(profile, poly):
 		_fill(st, part, top, col, level)
 	if a.has("tram"):
-		_tram_island(st, a, poly, top, level, false, profile)
+		var stretch: Dictionary = {} if _tram_planner == null else _tram_planner.stretch_at(
+				_tram_bed_table["stretches"], _poly_box(poly).get_center())
+		if stretch.is_empty():
+			_tram_island(st, a, poly, top, level, false, profile)
+		elif int(stretch["batch"]) == _tram_planner.MEASURE_BATCH and tram_new != null:
+			if tram_old != null:
+				_tram_island(tram_old, a, poly, top, level, false, profile, false, false)
+			_tram_planner.island(self, tram_new, a, poly, top, level, profile)
+		else:
+			_tram_planner.island(self, st, a, poly, top, level, profile)
 	if rail:
 		_rail_platform_bands(st, poly, top)
 		if a.has("train_stop"):
@@ -13908,12 +14165,17 @@ const TRAM_RAILING_COL := Color("#22262a")
 
 
 func _tram_island(st, a: Dictionary, poly: PackedVector2Array, top: float, level := Callable(), on_deck := false,
-		profile := PackedFloat32Array()) -> void:
+		profile := PackedFloat32Array(), slabs := false, collide := true) -> void:
+	var edge := 0.34 if slabs else TRAM_EDGE_BAND
+	var inset := 0.72 if slabs else TRAM_TACTILE_IN + TRAM_TACTILE_W * 0.5
+	var edge_col := Color("#ece9e1") if slabs else TRAM_EDGE_COL
+	var tactile := Color("#d3aa3a") if slabs else TRAM_TACTILE_COL
+	var fence := TRAM_RAILING_COL
 	for flat: Array in a.get("te", []):
 		var run := _pts(flat)
-		_strip(st, _profile_run(profile, _inset_run(run, poly, TRAM_EDGE_BAND * 0.5)), TRAM_EDGE_BAND, top + 0.006, TRAM_EDGE_COL, false, level)
-		_strip(st, _profile_run(profile, _inset_run(run, poly, TRAM_TACTILE_IN + TRAM_TACTILE_W * 0.5)), TRAM_TACTILE_W, top + 0.008,
-				TRAM_TACTILE_COL, false, level)
+		_strip(st, _profile_run(profile, _inset_run(run, poly, edge * 0.5)), edge, top + 0.006, edge_col, false, level)
+		_strip(st, _profile_run(profile, _inset_run(run, poly, inset)), TRAM_TACTILE_W, top + 0.008,
+				tactile, false, level)
 	if on_deck:
 		return  # the deck platform's open edges already have railings
 	if _marks != null and _marks.platform_railings.has(poly[0]):
@@ -13923,11 +14185,50 @@ func _tram_island(st, a: Dictionary, poly: PackedVector2Array, top: float, level
 		for part in _rail_beside_lanes(run):
 			_prop_room.line(part, "fence")
 			if level.is_valid():
-				barriers.railing_along(st, part, 1.1, 0.0, TRAM_RAILING_COL, TRAM_RAILING_COL, true, &"platform", 2.0, NAN, NAN, level, top)
+				barriers.railing_along(st, part, 1.1, 0.0, fence, fence, collide, &"platform", 2.0, NAN, NAN, level, top)
 			else:
-				barriers.railing_along(st, part, 1.1, 0.0, TRAM_RAILING_COL, TRAM_RAILING_COL, true, &"platform", 2.0, top)
-			_rail_taper(part[0], part[1].direction_to(part[0]), poly, top, level)
-			_rail_taper(part[-1], part[-2].direction_to(part[-1]), poly, top, level)
+				barriers.railing_along(st, part, 1.1, 0.0, fence, fence, collide, &"platform", 2.0, top)
+			if collide:
+				_rail_taper(part[0], part[1].direction_to(part[0]), poly, top, level)
+				_rail_taper(part[-1], part[-2].direction_to(part[-1]), poly, top, level)
+
+
+## A board's case fits within the same platform polygon, clear of traffic and of the
+## mapped shelter's oriented roof (including a shelter moved onto its platform).
+func _tram_board_site(a: Dictionary, poly: PackedVector2Array, axis: Vector2, top: float, level: Callable) -> Vector2:
+	var shelters: Array = index_data.get("shelter_footprints", data.get("shelters", []))
+	var across := Vector2(axis.y, -axis.x)
+	for flat: Array in a.get("re", []):
+		var run := _inset_run(_pts(flat), poly, 1.0)
+		for i in run.size() - 1:
+			for fraction: float in [0.3, 0.6, 0.15, 0.8, 0.45]:
+				var p := run[i].lerp(run[i + 1], fraction)
+				var from := p - across * 1.0
+				var to := p + across * 1.0
+				var inside := true
+				for corner: Vector2 in [from - axis * 0.12, from + axis * 0.12, to - axis * 0.12, to + axis * 0.12]:
+					inside = inside and Geometry2D.is_point_in_polygon(corner, poly)
+				if not inside:
+					continue
+				var y := top + (float(level.call(p)) if level.is_valid() else 0.0)
+				if not stop_rail_clear(from, to, y):
+					continue
+				var clear := true
+				for j in range(0, shelters.size() - 2, 3):
+					var q := Vector2(shelters[j], shelters[j + 1])
+					if p.distance_squared_to(q) > 36.0:
+						continue
+					if is_nan(platform_top(q.x, q.y)):
+						q = _shelter_on_platform(q)
+					var yaw := float(shelters[j + 2])
+					var lo := (from - q).rotated(yaw)
+					var hi := (to - q).rotated(yaw)
+					if SHELTER_FOOTPRINT.grow(0.15).intersects(Rect2(lo.min(hi), (lo - hi).abs()).grow(0.18)):
+						clear = false
+						break
+				if clear:
+					return p
+	return Vector2.INF
 
 
 ## A solid railing that begins beside a lane met a car head on and stopped it dead (PT-1, 27 m/s at Centrum's north
@@ -14521,6 +14822,8 @@ func _tactile_pad(st, end: Vector2, out: Vector2, wide: float = TACTILE_WIDE) ->
 	for cz in range(c0.y, c1.y + 1):
 		for cx in range(c0.x, c1.x + 1):
 			for id: int in _kerb_cells.get(Vector2i(cx, cz), PackedInt32Array()):
+				if id >= _tram_kerb_start:
+					continue
 				var x: Variant = Geometry2D.segment_intersects_segment(from, to, _kerb_segs[id * 2], _kerb_segs[id * 2 + 1])
 				if x != null and (x as Vector2).distance_to(end) < best:
 					best = (x as Vector2).distance_to(end)
@@ -14530,7 +14833,7 @@ func _tactile_pad(st, end: Vector2, out: Vector2, wide: float = TACTILE_WIDE) ->
 	var a := hit + out * KERB_W
 	var b := a + out * TACTILE_DEEP
 	var mid := (a + b) * 0.5
-	_strip(st, PackedVector2Array([a, b]), wide, Y_MARK + raise_at(mid.x, mid.y), TACTILE_COL, false)
+	_strip(st, PackedVector2Array([a, b]), wide, Y_MARK + raise_at(mid.x, mid.y, false), TACTILE_COL, false)
 	_lowered_kerb(st, hit, out, wide)
 
 
@@ -14861,20 +15164,36 @@ func _dashes(st, poly: PackedVector2Array, offset: float, on: float, off: float,
 ## (`trams[].bed`, metres along it, tools/road_smooth.py tram_beds) a 2.4 m band of gravel under
 ## it that the shader (ground.gdshader, layer 21) cuts into sleepers every 0.6 m. Same mesh and
 ## material: no new draw call.
-func _build_tram_sleepers(st) -> void:
-	_layer = L_SLEEPERS
-	for t in data["trams"]:
+func _build_tram_sleepers(st, tram_old: Chunked = null) -> void:
+	for t: Dictionary in data["trams"]:
 		if not t.has("bed"):
 			continue
-		var poly := _pts(t["p"])
 		_dk = int(t.get("dk", -1))
-		for b in t["bed"]:
-			# A stretch laid in grass has no sleepers to show: a strip of drier grass instead.
-			for piece: Array in _track_pieces(_sub_poly(poly, float(b[0]), float(b[1]))):
-				_layer = L_GREEN if piece[1] else L_SLEEPERS
-				_strip(st, piece[0], TRAM_SLEEPER_W, Y_ROAD + 0.008, TRACK_GRASS if piece[1] else TRAM_GRAVEL, false)
+		var poly := _pts(t["p"])
+		var runs: Array = _tram_runs.get(poly, []) if _dk < 0 else []
+		if not runs.is_empty():
+			for span: Vector3 in _tram_legacy_spans(runs):
+				var surface = tram_old if span.z > 0.0 else st
+				if surface == null:
+					continue
+				for bed: Array in t["bed"]:
+					var from := maxf(span.x, float(bed[0]))
+					var to := minf(span.y, float(bed[1]))
+					if to > from:
+						_tram_sleepers(surface, _sub_poly(poly, from, to))
+		else:
+			for b: Array in t["bed"]:
+				_tram_sleepers(st, _sub_poly(poly, float(b[0]), float(b[1])))
 	_dk = -1
 	_layer = L_GROUND
+
+
+func _tram_sleepers(st, run: PackedVector2Array) -> void:
+	# A stretch laid in grass has no sleepers to show: a strip of drier grass instead.
+	var pieces := _track_pieces(run)
+	for piece: Array in pieces:
+		_layer = L_GREEN if piece[1] else L_SLEEPERS
+		_strip(st, piece[0], TRAM_SLEEPER_W, Y_ROAD + 0.008, TRACK_GRASS if piece[1] else TRAM_GRAVEL, false)
 
 
 ## A run of track cut where it goes into grass and out of it: [points, green] each, to about a metre.
@@ -14989,27 +15308,111 @@ func _sub_poly(poly: PackedVector2Array, s0: float, s1: float) -> PackedVector2A
 			var f1 := clampf((s1 - s) / length, 0.0, 1.0)
 			if out.is_empty():
 				out.append(a.lerp(b, f0))
-			out.append(a.lerp(b, f1))
+			var end := a.lerp(b, f1)
+			if not out[-1].is_equal_approx(end):
+				out.append(end)
 		s += length
+		if s >= s1:
+			break
 	return out
 
 
-func _build_trams(st) -> void:
-	_layer = L_RAIL
-	for t in data["trams"]:
-		var poly := _pts(t["p"])
+## The table and plans are shared by the monolithic city, the height index and the sector
+## worker. Sector files carry the same full source tram runs as the index.
+var _tram_bed_table := {}
+var _tram_runs := {}
+## Build only. The saved index stores plain heights and the sector scenes store meshes.
+var _tram_planner: GDScript
+
+
+## Whether the ground beside the tracks at p belongs to a stretch whose beds are planted: the
+## strips out to the kerbs are planted there too, not gravel (Marszałkowska by Królewska).
+func _green_bed(p: Vector2) -> bool:
+	return _tram_planner != null and _tram_planner.stretch_at(_tram_bed_table.get("stretches", []), p).get("kind") == "GREEN"
+
+
+func _prepare_tram_looks(whole: Dictionary, live_batch := -1) -> void:
+	if _tram_planner == null:
+		_tram_planner = load("res://scripts/tram_look.gd")
+	_tram_bed_table = _tram_planner.load_table(self, live_batch if live_batch >= 0 else _tram_planner.LIVE_BATCH)
+	_tram_runs.clear()
+	var crossings: Array = _tram_planner.crossings(self, whole, _tram_bed_table)
+	var bed_segments: Array[Vector4] = _tram_planner.ground_track_lines(self, whole)
+	for t: Dictionary in whole.get("trams", []):
+		var runs: Array = _tram_planner.runs(self, _tram_bed_table, t, crossings, bed_segments)
+		if not runs.is_empty():
+			_tram_runs[_pts(t["p"])] = runs
+
+
+func _build_trams(st, tram_new: Chunked = null, tram_old: Chunked = null) -> void:
+	var bias := _drape_bias
+	for t: Dictionary in data["trams"]:
 		_dk = int(t.get("dk", -1))
-		for side in [-0.72, 0.72]:
-			var rail := PackedVector2Array()
-			for i in poly.size():
-				var d: Vector2
-				if i < poly.size() - 1:
-					d = (poly[i + 1] - poly[i]).normalized()
-				else:
-					d = (poly[i] - poly[i - 1]).normalized()
-				rail.append(poly[i] + Vector2(-d.y, d.x) * side)
-			_strip(st, rail, TRAM_RAIL_W, Y_MARK + 0.005, TRAM_RAIL)
+		var poly := _pts(t["p"])
+		var runs: Array = _tram_runs.get(poly, []) if _dk < 0 else []
+		if not runs.is_empty():
+			for span: Vector3 in _tram_legacy_spans(runs):
+				var surface = tram_old if span.z > 0.0 else st
+				if surface != null:
+					_tram_legacy_rails(surface, poly, Vector2(span.x, span.y))
+			for run: RefCounted in runs:
+				if run.kind != _tram_planner.Kind.OLD:
+					var measured: bool = run.batch == _tram_planner.MEASURE_BATCH
+					_tram_planner.track(self, tram_new if measured and tram_new != null else st, run)
+		else:
+			_tram_legacy_rails(st, poly)
 	_dk = -1
+	_drape_bias = bias
+	_layer = L_RAIL
+
+
+## Recover the source strips for the comparison. A new ramp or crossing divides
+## the new finish, while the original sleepers and rails run through that join.
+func _tram_legacy_spans(runs: Array) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for run: RefCounted in runs:
+		var measured: bool = run.batch == _tram_planner.MEASURE_BATCH
+		if not measured and run.kind != _tram_planner.Kind.OLD:
+			continue
+		if not out.is_empty() and is_equal_approx(out[-1].y, float(run.from)) and out[-1].z == float(measured):
+			out[-1].y = run.to
+		else:
+			out.append(Vector3(run.from, run.to, float(measured)))
+	if not out.is_empty() and is_equal_approx(out[-1].y, float(runs[-1].to)):
+		out[-1].y = INF
+	return out
+
+
+func _tram_legacy_rails(st, poly: PackedVector2Array, span := Vector2(0.0, INF)) -> void:
+	if poly.size() < 2:
+		return
+	_layer = L_RAIL
+	for side: float in [-0.72, 0.72]:
+		var rail := PackedVector2Array()
+		for i in poly.size():
+			var d := poly[mini(i + 1, poly.size() - 1)] - poly[mini(i, poly.size() - 2)]
+			d = d.normalized()
+			rail.append(poly[i] + Vector2(-d.y, d.x) * side)
+		var piece := rail if span == Vector2(0.0, INF) else _tram_rail_slice(poly, rail, span)
+		_strip(st, piece, TRAM_RAIL_W, Y_MARK + 0.005, TRAM_RAIL)
+
+
+## Clip on distances along the source track, after placing the legacy rails.
+## Copy complete vertices so a change at one end cannot move the distant mesh.
+func _tram_rail_slice(poly: PackedVector2Array, rail: PackedVector2Array, span: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var s := 0.0
+	for i in poly.size() - 1:
+		var length := poly[i].distance_to(poly[i + 1])
+		var end := s + length
+		if length > 0.0 and end > span.x and s < span.y:
+			if out.is_empty():
+				out.append(rail[i] if span.x <= s else rail[i].lerp(rail[i + 1], (span.x - s) / length))
+			out.append(rail[i + 1] if span.y >= end else rail[i].lerp(rail[i + 1], (span.y - s) / length))
+		if end >= span.y:
+			break
+		s = end
+	return out
 
 
 ## Loop 3d-1: whether a wall at p stands in one of `lod2_open`'s boxes (a wall in a lane's
@@ -17330,6 +17733,35 @@ static func _osm_colour(value: Variant, fallback: Color, unmapped := Color.TRANS
 	return c.lerp(fallback, 0.3)
 
 
+## No trunk grows within a tram's width of its rails: the laser scan took 55 poles and wires over the
+## tracks for trees (one stood between the rails where the game starts, 2027-01-01). Built once, on the first ask.
+const TRACK_TREE_CLEAR := 2.2
+var _track_cells := {}
+
+
+func _on_tram_track(p: Vector2) -> bool:
+	if _track_cells.is_empty():
+		_track_cells[Vector2i.MAX] = PackedVector2Array()  # asked once, also in a map without trams
+		for t: Dictionary in data.get("trams", []):
+			if int(t.get("dk", -1)) >= 0:
+				continue
+			var line := _pts(t["p"])
+			for i in line.size() - 1:
+				var box := Rect2(line[i], Vector2.ZERO).expand(line[i + 1]).grow(TRACK_TREE_CLEAR)
+				for cz in range(floori(box.position.y / RAISE_CELL), floori(box.end.y / RAISE_CELL) + 1):
+					for cx in range(floori(box.position.x / RAISE_CELL), floori(box.end.x / RAISE_CELL) + 1):
+						var key := Vector2i(cx, cz)
+						var ends: PackedVector2Array = _track_cells.get(key, PackedVector2Array())
+						ends.append(line[i])
+						ends.append(line[i + 1])
+						_track_cells[key] = ends
+	var near: PackedVector2Array = _track_cells.get(Vector2i((p / RAISE_CELL).floor()), PackedVector2Array())
+	for i in range(0, near.size(), 2):
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, near[i], near[i + 1])) < TRACK_TREE_CLEAR:
+			return true
+	return false
+
+
 ## A landmark keeps this spot clear of trees (landmarks.gd tree_free: Powiśle's saucer).
 func _tree_blocked(x: float, z: float) -> bool:
 	# Not on the railway cutting's floor or at its banks' feet (rail_cut.gd).
@@ -17337,6 +17769,8 @@ func _tree_blocked(x: float, z: float) -> bool:
 		var c: Vector3 = _cut.at(x, z, _grid_height(x, z))
 		if c.y > 0.5 and c.y < 1.5 or (c.y > 1.5 and c.y < 2.5 and c.z < 2.0):
 			return true
+	if _on_tram_track(Vector2(x, z)):
+		return true
 	if _marks == null:
 		return false
 	for c: Array in _marks.tree_free:

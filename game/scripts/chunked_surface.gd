@@ -171,6 +171,29 @@ func meshes(indexed := false) -> Array[ArrayMesh]:
 	return out
 
 
+## Keep one indexed mesh per 512 m sector for an alternate drawing, even in the
+## monolithic comparison city. Tile ownership is already applied to these triangles.
+func sector_meshes() -> Array[ArrayMesh]:
+	var sectors := {}
+	var keys := _tools.keys()
+	for key in _extra:
+		if not _tools.has(key):
+			keys.append(key)
+	for key: Vector2i in keys:
+		var sector := Vector2i((Vector2(key) / PER_SECTOR).floor())
+		if not sectors.has(sector):
+			sectors[sector] = []
+		if _tools.has(key):
+			sectors[sector].append((_tools[key] as SurfaceTool).commit_to_arrays())
+		sectors[sector].append_array(_extra.get(key, []))
+	var out: Array[ArrayMesh] = []
+	for parts: Array in sectors.values():
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, index_arrays(_joined(parts)))
+		out.append(mesh)
+	return out
+
+
 ## Several plain triangle lists as one, in order.
 static func _joined(parts: Array) -> Array:
 	var arrays: Array = (parts[0] as Array).duplicate()
