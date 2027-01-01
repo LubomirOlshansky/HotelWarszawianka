@@ -14,9 +14,9 @@ city until F has seen the sheets and the map freeze (if any) is lifted.
 
 - Fronts are built INTO the host: on the wall the game draws (not the OSM outline), the sign at the
   top of the host's own ground-floor glass, never mid-window, never on the pavement or bike path.
-- The sign must be BIG enough to notice from the driving camera (30 deg, ~40 m): a 1.2 m sign box,
-  letters ~0.13 m a pixel, the chain's mark on a round badge that stands out above and below it,
-  a lit cube sign out from the wall when there is room.
+- The sign must be BIG enough to notice while driving: a 1.2 m sign box, letters ~0.13 m a pixel, capitals at least 0.35 m, the
+  chain's mark on a round badge that stands out above and below it. From behind the car a flat board is edge-on, so each store also gets a
+  lit cube or blade sign out over the pavement.
 - Look at each real store first (photos), then fit it individually. Standalone stores are built
   whole and, where photos are clear, modelled to look like the real building.
 - Parody only: our name, our mark. Colours may echo the real chain (F: "at our scale nobody will
@@ -50,7 +50,7 @@ city until F has seen the sheets and the map freeze (if any) is lifted.
    + trolleys when >= 9 m to the road). Where photos are clear, a model function like
    `_podium_canopy` (Niemcewicza 26) selected by `fit.model`; the data's "standalone" is often
    wrong (an office arcade, a block's podium): trust the photo.
-6. **Shots.** Prebuilt city, a stop per store (target 4 m out from the drawn wall, yaw =
+6. **Shots.** From the lane first (Behind, both ways, day and night). Then, prebuilt city, a stop per store (target 4 m out from the drawn wall, yaw =
    atan2(nx, nz) + 25 deg, pitch -35, size 24, 40 for standalone), day and night. Sheets: all
    stores day, all night, close-ups day|night of the standalone ones and three built-in, and for a
    modelled store the Mapillary photo beside the game shot.
