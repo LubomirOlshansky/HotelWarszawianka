@@ -3411,12 +3411,13 @@ static func _low_floor_tram(cab: bool, rear: bool, smile: bool) -> ArrayMesh:
 				var at := Vector3(side * 1.23, 2.56, spans[0].x + (1.00 if smile else 0.77))
 				s.box(at, Vector3(0.18, 0.055, 0.08), dark)
 				s.box(at + Vector3(side * 0.105, -0.055, 0.0), Vector3(0.075, 0.15, 0.12), dark)
-		elif not smile:
-			for k in 12:
-				var a := Vector3(side * 1.222, 1.03, 0.0)
-				var u := Vector3(0, cos(TAU * k / 12.0), sin(TAU * k / 12.0))
-				var v := Vector3(0, cos(TAU * (k + 1) / 12.0), sin(TAU * (k + 1) / 12.0))
-				s.quad(a + u * 0.28, a + v * 0.28, a + v * 0.23, a + u * 0.23, red, Vector3.RIGHT * side)
+			# The city's red ring, without a letter, on the long panel between the bogie and the second door.
+			if not smile:
+				var hub := Vector3(side * 1.222, 1.02, 0.45)
+				for k in 12:
+					var u := Vector3(0, cos(TAU * k / 12.0), sin(TAU * k / 12.0))
+					var v := Vector3(0, cos(TAU * (k + 1) / 12.0), sin(TAU * (k + 1) / 12.0))
+					s.quad(hub + u * 0.38, hub + v * 0.38, hub + v * 0.29, hub + u * 0.29, red, Vector3.RIGHT * side)
 	return s.mesh(true)
 
 

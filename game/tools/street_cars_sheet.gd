@@ -8,7 +8,7 @@ extends SceneTree
 ##
 ## Pictures: road.png and road_night.png (the player's view), close.png and close_night.png (the car larger),
 ## side.png, and cars_, taxis_, vans_, police_, buses_, parked_, trams_ and bikes_rear.png and _front.png,
-## train_0 to train_3 (each whole tram from the lane beside it) and train_N_night.png
+## train_0 to train_3 (each whole tram from the lane beside it), train_N_side.png and train_N_night.png
 
 const Models := preload("res://scripts/models.gd")
 const FleetLooks := preload("res://scripts/fleet_looks.gd")
@@ -151,7 +151,7 @@ func _others() -> void:
 	for night: bool in [false, true]:
 		for k in 4:
 			var label := "train_%d%s" % [k, "_night" if night else ""]
-			if not only.is_empty() and not label in only:
+			if not only.is_empty() and not label in only and not label + "_side" in only:
 				continue
 			_light(night)
 			_clear()
@@ -159,6 +159,10 @@ func _others() -> void:
 			cam.fov = EyeView.HIGH_FOV
 			cam.look_at_from_position(Vector3(3.6, 3.4, 9.5), Vector3(0.9, 1.2, -6.0), Vector3.UP)
 			await _shoot(label)
+			if not night:
+				cam.fov = 40.0
+				cam.look_at_from_position(Vector3(-25.0, 3.0, -25.0), Vector3(0, 1.7, -16.5), Vector3.UP)
+				await _shoot(label + "_side")
 	_light(false)
 	_clear()
 	var bikes := MultiMesh.new()
