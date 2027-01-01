@@ -2,7 +2,8 @@ extends SceneTree
 ## The tram fleet (scripts/tram_fleet.gd, 2026-11-06): the four looks on trams.gd's real tracks,
 ## headless, from the committed map data (map/centrum.json):
 ##   1. the meshes: each kind's cars are one surface each (made once: the same objects twice),
-##      at most 2.6 m wide, 4.6 m tall and their car length + 0.8 m long, at most 2,400 vertices;
+##      at most 2,300 vertices, glass fills at least 35% of each exposed end, lit panes fill at
+##      least 25% of each side band, and route signs read outwards;
 ##   2. the fleet: the eight trams carry FLEET's looks (tram 0 the newest, tram 1 the old pair),
 ##      every kind runs, each tram's shown cars match its look (3 for the newest and today's, 2
 ##      for a pair: never more mesh nodes than before), the collision boxes are its cars' length,
@@ -14,6 +15,8 @@ extends SceneTree
 ## Prints "check_tram_fleet: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_tram_fleet.gd
 
+const Models := preload("res://scripts/models.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 const Fleet := preload("res://scripts/tram_fleet.gd")
 const Trams := preload("res://scripts/trams.gd")
 const OldTram := preload("res://scripts/old_tram.gd")
@@ -59,6 +62,8 @@ func _run() -> void:
 
 func _check_meshes(digest: PackedStringArray) -> void:
 	var vs := PackedStringArray()
+	var min_glass := 1.0
+	var min_lit := 1.0
 	for kind in Fleet.Kind.values():
 		var meshes := Fleet.meshes(kind)
 		if Fleet.meshes(kind)[0] != meshes[0]:
@@ -68,7 +73,8 @@ func _check_meshes(digest: PackedStringArray) -> void:
 		if meshes.size() != (2 if pair else 3):
 			problems.append("%s: %d cars" % [Fleet.label(kind), meshes.size()])
 		var most := 0
-		for m: ArrayMesh in meshes:
+		for i in meshes.size():
+			var m: ArrayMesh = meshes[i]
 			var v := (m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 			most = maxi(most, v)
 			var box := m.get_aabb()
@@ -76,10 +82,131 @@ func _check_meshes(digest: PackedStringArray) -> void:
 				problems.append("%s: a car of %d surfaces" % [Fleet.label(kind), m.get_surface_count()])
 			if box.size.x > 2.8 or box.size.z > car + 0.8 or box.size.y > 4.6 or box.position.y < 0.0:
 				problems.append("%s: a car's box %s" % [Fleet.label(kind), box])
-			if v > 2400:
-				problems.append("%s: %d vertices (the cap 2400)" % [Fleet.label(kind), v])
+			var id := "%s car %d" % [Fleet.label(kind), i + 1]
+			if v > 2300:
+				problems.append("%s: %d vertices (cap 2300)" % [id, v])
+			var cab := pair or i != 1
+			if cab:
+				var ends := PackedVector3Array([Vector3.FORWARD, Vector3.BACK] if pair else [Vector3.FORWARD])
+				for view: Vector3 in ends:
+					var glass := _glass_share(m, view, Rect2(-1.4, 0, 2.8, 3.4), car * 0.5 - 1.2, false)
+					min_glass = minf(min_glass, glass)
+					if glass < 0.35:
+						problems.append("%s facing %s: %.1f%% exposed end glass, want 35%%" % [id, view, glass * 100.0])
+			var low := 1.42 if pair else (0.98 if kind == Fleet.Kind.SMILE else 1.55)
+			var high := 2.72 if pair else (2.99 if kind == Fleet.Kind.SMILE else 2.63)
+			for view: Vector3 in [Vector3.LEFT, Vector3.RIGHT]:
+				var lit := _glass_share(m, view, Rect2(-car * 0.5, low, car, high - low), 1.15, true)
+				min_lit = minf(min_lit, lit)
+				if lit < 0.25:
+					problems.append("%s facing %s: %.1f%% lit side glass, want 25%%" % [id, view, lit * 100.0])
+				_check_sign(m, view, "24" if cab and not pair else "", id)
+			_check_sign(m, Vector3.FORWARD, ("24" if pair else "24 CENTRUM") if cab else "", id)
+			_check_sign(m, Vector3.BACK, "", id)
 		vs.append("%s %d×%d" % [Fleet.label(kind), meshes.size(), most])
 	digest.append("cars of 1 surface (%s vertices)" % ", ".join(vs))
+	digest.append("at least %.1f%% end glass and %.1f%% lit side glass, route signs read outwards" %
+			[min_glass * 100.0, min_lit * 100.0])
+
+
+## Sample the visible body at 5 cm intervals. Depth keeps glass behind a wall out of the total.
+func _glass_share(mesh: ArrayMesh, view: Vector3, area: Rect2, near: float, side: bool) -> float:
+	const CELL := 0.05
+	var arrays := mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var depth := {}
+	var glazed := {}
+	var right := Vector3.UP.cross(view)
+	for k in range(0, indices.size(), 3):
+		var a := points[indices[k]]
+		var b := points[indices[k + 1]]
+		var c := points[indices[k + 2]]
+		var normal := (c - a).cross(b - a)
+		var facing := normal.dot(view)
+		if facing <= 0.000001:
+			continue
+		var finish := uv[indices[k]]
+		var glass := finish.x == Models.LIT_WINDOW
+		if not side:
+			glass = glass or (finish.x == Models.FIXED and finish.y == Models.SCREEN_TAG)
+		var p := Vector2(a.dot(right), a.y)
+		var q := Vector2(b.dot(right), b.y)
+		var r := Vector2(c.dot(right), c.y)
+		var bounds := Rect2(p, Vector2.ZERO).expand(q).expand(r).intersection(area)
+		if not bounds.has_area():
+			continue
+		var across := normal.dot(right)
+		for x in range(ceili(bounds.position.x / CELL), floori(bounds.end.x / CELL) + 1):
+			for y in range(ceili(bounds.position.y / CELL), floori(bounds.end.y / CELL) + 1):
+				var at := Vector2(x * CELL, y * CELL)
+				if not _inside(at, p, q, r):
+					continue
+				var z := a.dot(view) - (across * (at.x - p.x) + normal.y * (at.y - p.y)) / facing
+				var pixel := Vector2i(x, y)
+				if z >= near and z > depth.get(pixel, -INF):
+					depth[pixel] = z
+					glazed[pixel] = glass
+	return float(glazed.values().count(true)) / maxi(1, depth.size())
+
+
+## Orient projected triangles clockwise towards the viewer before using this edge test.
+func _inside(at: Vector2, a: Vector2, b: Vector2, c: Vector2) -> bool:
+	const EPS := 0.000001
+	return (b - a).cross(at - a) <= EPS and (c - b).cross(at - b) <= EPS and (a - c).cross(at - c) <= EPS
+
+
+## Compare the mesh's amber glyphs with the pixel font as seen from each outside direction.
+## Sampling both lit and unlit cells catches a mirrored number even when its bounds are identical.
+func _check_sign(mesh: ArrayMesh, view: Vector3, label: String, id: String) -> void:
+	var arrays := mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var ink := PackedVector2Array()
+	var right := Vector3.UP.cross(view)
+	for k in range(0, indices.size(), 3):
+		var index := indices[k]
+		if uv[index].x != Models.LIT_SIGN or normals[index].dot(view) < 0.65:
+			continue
+		for j in range(k, k + 3):
+			var p := points[indices[j]]
+			ink.append(Vector2(p.dot(right), p.y))
+	if label.is_empty() and ink.is_empty():
+		return
+	if label.is_empty() or ink.is_empty():
+		problems.append("%s: sign presence changed facing %s (expect %s)" % [id, view, label])
+		return
+	var bounds := Rect2(ink[0], Vector2.ZERO)
+	for p in ink:
+		bounds = bounds.expand(p)
+	var glyph := Models._text_rects(label)
+	if label == "N":
+		glyph.assign(Traffic.N_GLYPH)
+	# Some digits leave a blank outer column. Normalise to the occupied bounds on both sides.
+	var cells := glyph[0]
+	for rect in glyph:
+		cells = cells.merge(rect)
+	for x in range(cells.position.x, cells.end.x):
+		for y in range(cells.position.y, cells.end.y):
+			var expected := false
+			for rect in glyph:
+				expected = expected or rect.has_point(Vector2i(x, y))
+			var u := (x + 0.5 - cells.position.x) / cells.size.x
+			var v := (cells.end.y - y - 0.5) / cells.size.y
+			var at := bounds.position + Vector2(u, v) * bounds.size
+			var pixel := false
+			for k in range(0, ink.size(), 3):
+				if _inside(at, ink[k], ink[k + 1], ink[k + 2]):
+					pixel = true
+					break
+			if pixel != expected:
+				problems.append("%s: %s reads incorrectly facing %s at cell %d,%d" % [id, label, view, x, y])
+				return
+
+
 
 
 ## 5. the stops (2026-12-22, when `_find_halts` began to skip far pieces by their boxes): every platform
