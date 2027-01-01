@@ -24,6 +24,7 @@ const ATLAS_SIZE := Vector2(2048.0, 1320.0)
 ## A sheet is this much taller than it is wide (the cells' shape), and stands this far off its wall.
 const SHEET_SHAPE := 1.5
 const SHEET_PROUD := 0.14
+const SHEET_FRAME := 0.15
 const FRAME := Color("#2b2e33")
 const STEEL := Color("#8d9194")
 const LAMP := Color("#f4f1e8")
@@ -88,7 +89,7 @@ class Tile:
 		return out
 
 
-## game/data/street_ads.json: {"sheets": [{"ad", "a": [x, z], "b": [x, z], "y0", "where"}], "cases": [[x, z, yaw, ad]]}.
+## Sheets can name a hand-built wall whose base replaces the terrain datum.
 static func rows() -> Dictionary:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA))
 	if not parsed is Dictionary:
@@ -122,7 +123,7 @@ static func sheet(t: Tile, a: Vector2, b: Vector2, ground: float, y0: float, ad:
 	var h := w * SHEET_SHAPE
 	var m := (a + b) * 0.5
 	var mid := Vector3(m.x, ground + y0 + h * 0.5, m.y) + n * SHEET_PROUD
-	t.face(mid - n * 0.03, n, w + 0.3, h + 0.3, Rect2(), Color(FRAME, 1.0))
+	t.face(mid - n * 0.03, n, w + 2.0 * SHEET_FRAME, h + 2.0 * SHEET_FRAME, Rect2(), Color(FRAME, 1.0))
 	t.face(mid, n, w, h, cell(ad))
 	var right := Vector3.UP.cross(n)
 	for k: float in [-0.32, 0.0, 0.32]:
@@ -194,7 +195,7 @@ static func material() -> ShaderMaterial:
 
 ## The ads of what map_builder.gd is building (the whole city, or one sector of the prebuilt one):
 ## `shelters` is the list `_build_props` draws, [x, z, yaw] in a row.
-static func build(map, shelters: Array) -> void:
+static func build(map, shelters: Array, wall_ground := {}) -> void:
 	var tiles := {}
 	var stand := {}  # sector -> its cases as x, z, yaw, for check_prop_room.gd
 	var data := rows()
@@ -226,7 +227,10 @@ static func build(map, shelters: Array) -> void:
 		var m := (a + b) * 0.5
 		if only and sector_of(m.x, m.y) != key:
 			continue
-		var ground: float = minf(map.terrain_height(a.x, a.y), map.terrain_height(b.x, b.y))
+		var wall := str(row.get("wall", ""))
+		if not wall.is_empty() and not wall_ground.has(wall):
+			continue
+		var ground: float = float(wall_ground[wall]) if not wall.is_empty() else minf(map.terrain_height(a.x, a.y), map.terrain_height(b.x, b.y))
 		sheet(_tile(tiles, sector_of(m.x, m.y)), a, b, ground, float(row["y0"]), int(row["ad"]))
 	if tiles.is_empty():
 		return

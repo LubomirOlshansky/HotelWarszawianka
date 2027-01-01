@@ -7,6 +7,7 @@ const Chunked := preload("res://scripts/chunked_surface.gd")
 const Sections := preload("res://scripts/facade_sections.gd")
 
 const PATH := "res://data/street_rows/"
+const VENUE_SIGNS := &"street_row_venue_signs"
 const PROUD := 0.33
 const LINE_REACH := 1.6
 const FACING := 0.98
@@ -197,6 +198,7 @@ static func _rise(paints: Array, span: Vector2) -> float:
 func emit(walls: Chunked, ground: Callable, root: Node3D, in_sector: bool, sector: Vector2i, audit: Dictionary,
 		report_missing: bool) -> void:
 	var counts := {}
+	var venue_signs := {}
 	for row in _active:
 		var own := not in_sector or row.sector == sector
 		var id: String = row.spec["id"]
@@ -209,7 +211,7 @@ func emit(walls: Chunked, ground: Callable, root: Node3D, in_sector: bool, secto
 		var host := row.host
 		var start := host.a + host.axis * row.span.x
 		var width := row.span.y - row.span.x
-		var at := start + host.axis * (width * 0.5)
+		var at := (row.a + row.b) * 0.5
 		var fit := _mesh(row, start, width, ground)
 		var vertices: PackedVector3Array = fit.arrays[Mesh.ARRAY_VERTEX]
 		if vertices.is_empty():
@@ -227,10 +229,24 @@ func emit(walls: Chunked, ground: Callable, root: Node3D, in_sector: bool, secto
 				print("street_rows: %s has no wall mesh in its sector" % id)
 			continue
 		counts[id] = [host.kind, vertices.size() / 3]
+		for rec: Dictionary in fit.records:
+			if not rec.has("venue_sign"):
+				continue
+			var sign: Dictionary = rec.venue_sign
+			var box: Rect2 = sign.box
+			var centre := box.get_center()
+			var p := start + host.axis * centre.x + host.out * PROUD
+			var axis := Vector3(host.axis.x, 0.0, host.axis.y)
+			var normal := Vector3(host.out.x, 0.0, host.out.y)
+			venue_signs[sign.id] = Transform3D(
+					Basis(axis * box.size.x, Vector3.UP * box.size.y, normal),
+					Vector3(p.x, centre.y, p.y))
 		if audit.has(&"enabled"):
 			audit[id] = fit
 	if not counts.is_empty():
 		root.set_meta(&"street_rows", counts)
+	if not venue_signs.is_empty():
+		root.set_meta(VENUE_SIGNS, venue_signs)
 
 
 ## The measured unit centres, signs and awnings all use the same fit. Their thresholds use
@@ -252,6 +268,8 @@ func _mesh(row: Row, start: Vector2, width: float, ground: Callable) -> Dictiona
 	for unit: Dictionary in spec["units"]:
 		unit.at = float(unit.at) * scale
 		unit.w = float(unit.w) * scale
+		if unit.has("venue_sign"):
+			unit.venue_sign.w = float(unit.venue_sign.w) * scale
 		var p := start + host.axis * float(unit.at) + host.out * PROUD
 		levels.append(ground.call(p.x, p.y))
 	var arrays := _empty_arrays()

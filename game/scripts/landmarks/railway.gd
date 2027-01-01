@@ -3098,7 +3098,9 @@ func _srd_portal(width: float, aleje: bool, shop: bool) -> void:
 		_kbox(left - 0.01, left + 0.22, -0.34, 0.07, foot, head, stone)
 		_kbox(right - 0.22, right + 0.01, -0.34, 0.07, foot, head, stone)
 		_kbox(left + 0.22, right - 0.22, -0.34, 0.07, head - 0.21, head, stone)
-		_kbox(left - 0.24, right + 0.24, -0.80, 0.81, _g - 0.18, foot, SRD_GRANITE)
+		var step := _lrect(Rect2(left - 0.24, -0.80, right - left + 0.48, 1.61))
+		_prism(step, _g - 0.18, foot, SRD_GRANITE, SRD_GRANITE.darkened(0.1), M_STONE, M_STONE)
+		_collide_span(step, _g - 0.18, foot)
 		_srd_roof_letters(u)
 	var rows := 4 if aleje else 1
 	var columns := 5 if aleje else 1

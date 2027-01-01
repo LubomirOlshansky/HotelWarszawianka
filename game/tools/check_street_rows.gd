@@ -2,11 +2,14 @@ extends SceneTree
 ## Build only the sectors that meet surveyed rows. Verify the actual wall mesh triangles
 ## and their PackedScene round-trip, or the written sector scenes with --prebuilt. Two sectors, or every one with --all.
 ## godot --headless --path game --script res://tools/check_street_rows.gd --quit-after 1200 -- --nosave
+## `--in-memory` runs the fixtures and fitted catalogue without a split map.
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const StreetRows := preload("res://scripts/street_rows.gd")
 const GroundKit := preload("res://scripts/ground_kit.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
+const Storefronts := preload("res://scripts/storefronts.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const INDEX := "res://map/index.json"
 ## Each sector takes 10 to 30 s to build, so a run looks at a few; `--all` looks at every one (after a bake).
 const SAMPLE := 2
@@ -25,6 +28,12 @@ func _initialize() -> void:
 func _run() -> void:
 	_fixture()
 	_catalogue()
+	if "--in-memory" in OS.get_cmdline_user_args():
+		for issue in _problems:
+			print("FAIL: ", issue)
+		print("check_street_rows: %s (fixtures and fitted catalogue)" % ["OK" if _problems.is_empty() else "FAIL"])
+		quit(0 if _problems.is_empty() else 1)
+		return
 	var source: Variant = JSON.parse_string(FileAccess.get_file_as_string(INDEX)) if FileAccess.file_exists(INDEX) else null
 	if not source is Dictionary:
 		for issue in _problems:
@@ -123,6 +132,8 @@ func _catalogue() -> void:
 		total += vertices.size() / 3
 		_geometry(ground, id, fit, (row.spec.units as Array).size())
 		_details(id, fit.records)
+		_survey_details(row, fit)
+	_venue_fixture(registry)
 	if total > CATALOGUE_TRIANGLE_LIMIT:
 		_problems.append("all-row triangle budget exceeded")
 	print("street row catalogue: %d walls, %d fitted triangles (limit %d)" % [
@@ -155,26 +166,109 @@ func _details(id: String, records: Array) -> void:
 		previous_paint = board.paint
 
 
-## This wall crosses a sector edge. Both builders can see it, but only the sector
-## with the surveyed midpoint can append the whole row to its existing wall batch.
+## Both builders see this wall. Its shorter fit moves the centre across the seam.
 func _seam_fixture(registry: StreetRows, row: StreetRows.Row) -> void:
-	row.a += Vector2(506, 0)
-	row.b += Vector2(506, 0)
+	row.a = Vector2(500.0, 0.1)
+	row.b = Vector2(524.2, 0.1)
 	row.sector = MapBuilder.sector_of((row.a.x + row.b.x) * 0.5, 0.0)
 	var flat := func(_x: float, _z: float) -> float: return 0.0
 	for x in [0, 1]:
 		var key := Vector2i(x, 0)
 		var walls := Chunked.new()
 		walls.only = Rect2i(key * Chunked.PER_SECTOR, Vector2i.ONE * Chunked.PER_SECTOR)
-		for v: Vector3 in [Vector3(508, 0, 0), Vector3(518, 4.8, 0), Vector3(508 if x == 0 else 518, 4.8 if x == 0 else 0.0, 0)]:
+		for v: Vector3 in [Vector3(500, 0, 0), Vector3(523.7, 4.8, 0), Vector3(500 if x == 0 else 523.7, 4.8 if x == 0 else 0.0, 0)]:
 			walls.add_vertex(v)
 		registry.begin(Rect2(), [], [])
-		registry.offer(row.a, Vector2.RIGHT, Vector2.DOWN, 10.0, 4.8, 0.0, "fixture")
+		registry.offer(Vector2(500, 0), Vector2.RIGHT, Vector2.DOWN, 23.7, 4.8, 0.0, "fixture")
 		var sector := Node3D.new()
 		registry.emit(walls, flat, sector, true, key, {}, false)
 		if (walls.vertex_count > 3) != (key == row.sector):
 			_problems.append("the seam fixture put row triangles in the wrong sector")
 		sector.free()
+
+
+## These finishes should survive the fit, down to the material and pigment on the assembled bay.
+func _survey_details(row: StreetRows.Row, fit: Dictionary) -> void:
+	var records: Array = fit.records
+	var units: Array = row.spec.units
+	if records.size() != units.size():
+		return
+	var pos: PackedVector3Array = fit.arrays[Mesh.ARRAY_VERTEX]
+	var codes: PackedVector2Array = fit.arrays[Mesh.ARRAY_TEX_UV2]
+	var colours: PackedColorArray = fit.arrays[Mesh.ARRAY_COLOR]
+	for i in records.size():
+		var unit: Dictionary = units[i]
+		var rec: Dictionary = records[i]
+		var closed: Variant = unit.get("closed", false)
+		if row.spec.id == "wilcza_14" or (row.spec.id == "emilii_01" and unit.get("trade") == "spozywczy"):
+			if row.spec.id == "emilii_01":
+				if rec.has("board") or rec.get("interior", Vector2i.ZERO).x != 1:
+					_problems.append("emilii_01 must keep the grocer's display without a second name")
+			else:
+				var canopy := false
+				for v in pos.size():
+					var p := pos[v]
+					if p.x >= rec.u.x - EPS and p.x <= rec.u.y + EPS and p.z > StreetRows.PROUD + 0.5:
+						canopy = true
+						break
+				if not canopy:
+					_problems.append("wilcza_14 is missing the surveyed awning at %s" % rec.u)
+		if rec.kind not in ["shop", "window"] or (not closed and not unit.get("dark", false)):
+			continue
+		var finish := Color(closed) if closed is String else Color("#1c191e")
+		var mode := GroundKit.M_STONE if closed else GroundKit.GF_DARK
+		var present := false
+		for v in pos.size():
+			var p := pos[v]
+			if p.x >= rec.u.x - EPS and p.x <= rec.u.y + EPS and p.y >= rec.sill - EPS and p.y <= rec.head + EPS:
+				if colours[v].is_equal_approx(finish) and is_equal_approx(codes[v].x, mode):
+					present = true
+					break
+		if not present:
+			_problems.append("%s lost the dark or shuttered finish at %s" % [row.spec.id, rec.u])
+
+
+## The runtime actor uses the fascia position that survives packing the fitted row.
+func _venue_fixture(registry: StreetRows) -> void:
+	for row in registry.rows:
+		if row.spec.id != "wilcza_34":
+			continue
+		var axis := row.a.direction_to(row.b)
+		var start := row.a - row.out * 0.25
+		var width := row.a.distance_to(row.b) * 0.94
+		registry.begin(Rect2(), [], [])
+		registry.offer(start, axis, row.out, width, 4.2, 0.0, "fixture")
+		var walls := Chunked.new()
+		for v: Vector3 in [Vector3(start.x, 0, start.y), Vector3(start.x, 4.2, start.y),
+				Vector3(start.x + axis.x * width, 0, start.y + axis.y * width)]:
+			walls.add_vertex(v)
+		var sector := Node3D.new()
+		var flat := func(_x: float, _z: float) -> float: return 0.0
+		registry.emit(walls, flat, sector, true, row.sector, {}, false)
+		var packed := PackedScene.new()
+		packed.pack(sector)
+		sector.free()
+		var copy := packed.instantiate()
+		var signs: Dictionary = copy.get_meta(StreetRows.VENUE_SIGNS, {})
+		copy.free()
+		if not signs.has("shisha_chmurka"):
+			_problems.append("wilcza_34 lost the fitted CHMURKA sign position")
+			return
+		var sign: Transform3D = signs.shisha_chmurka
+		var storefronts := Storefronts.new()
+		storefronts.map = Fakes.FlatMap.new()
+		storefronts.venues = [{"id": "shisha_chmurka", "facade_sign": {}, "lines": ["CHMURKA"], "up": 2.8}]
+		storefronts._place_venue(0, null, sign)
+		var neon: Transform3D = storefronts.venues[0].xfs[0]
+		storefronts.map.free()
+		storefronts.free()
+		var depth := (Vector2(neon.origin.x, neon.origin.z) - start).dot(row.out)
+		var in_fascia := (is_equal_approx(neon.origin.y, sign.origin.y)
+				and neon.basis.x.length() <= sign.basis.x.length() + EPS
+				and neon.basis.y.length() <= sign.basis.y.length() + EPS)
+		if depth <= StreetRows.PROUD or depth > StreetRows.PROUD + 0.1 or not in_fascia:
+			_problems.append("CHMURKA does not fit in front of the row's fascia")
+		return
 
 
 ## Metadata describes placement. Count by finding the emitted triangles themselves in

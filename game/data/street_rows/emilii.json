@@ -6,7 +6,7 @@
       "base": "#d2ccc0", "plinth": "#79716b", "frame": "#e1dbcf", "courses": 0,
       "units": [
         {"k": "window", "at": 4.6, "w": 2.2, "sill": 0.6, "dark": true, "paint": "#4e6056"},
-        {"k": "shop", "at": 9.9, "w": 2.5, "trade": "spozywczy", "glazed": true, "paint": "#3c5448", "blade": "apple"}
+        {"k": "window", "at": 9.9, "w": 2.5, "trade": "spozywczy", "glazed": true, "paint": "#3c5448", "blade": "apple"}
       ],
       "signs": [],
       "awnings": [],

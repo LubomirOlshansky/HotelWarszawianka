@@ -51,6 +51,7 @@ const CAFE_FRONT_IDS := ["kawa_kropka", "glon_dobra", "kawa_storczyk", "kawa_man
 ## Cafés whose house model draws their shopfront and name (STORCZYK: Tamka 33, street_tamka.gd). They keep the
 ## venue's wall and door for the coffee run, but get no second front and no neon over the drawn fascia.
 const BUILT_IN_IDS := ["kawa_storczyk"]
+const StreetRows := preload("res://scripts/street_rows.gd")
 const CHAIN_FRONTS_PATH := "res://data/chain_fronts.json"
 ## The chain store table (tools/chain_stores.py): the real FROGS, built into their walls by the city
 ## builder (map_builder._build_chain_fronts); their doors are the stamp stops here.
@@ -1240,7 +1241,8 @@ func _place_steps(key: Vector2i, root: Node3D) -> Array[Callable]:
 	for i: int in b["venues"]:
 		out.append(func() -> void:
 			if int(venues[i]["state"]) == 0:
-				_place_venue(i, get_world_3d().direct_space_state))
+				var row_signs: Dictionary = root.get_meta(StreetRows.VENUE_SIGNS, {})
+				_place_venue(i, get_world_3d().direct_space_state, row_signs.get(venues[i].id, Transform3D.IDENTITY)))
 	for i: int in b["chains"]:
 		out.append(func() -> void: _place_chain(chains[i], get_world_3d().direct_space_state))
 	for build: Callable in [_build_shops, _build_cafe_fronts, _build_chain_fronts, _venue_neon]:
@@ -1377,7 +1379,7 @@ func _place_shop(i: int, space: PhysicsDirectSpaceState3D) -> void:
 		_add_scooter(Vector3(at.x, map.ground_height(at.x, at.z), at.z), _hash(s["road"]) * TAU, false, -1)
 
 
-func _place_venue(i: int, space: PhysicsDirectSpaceState3D) -> void:
+func _place_venue(i: int, space: PhysicsDirectSpaceState3D, row_sign := Transform3D.IDENTITY) -> void:
 	var v := venues[i]
 	# The site mesh carries these names. Keep the venue's wall and id for crowds and markers.
 	var sign_at: Dictionary = v["facade_sign"]
@@ -1400,7 +1402,12 @@ func _place_venue(i: int, space: PhysicsDirectSpaceState3D) -> void:
 		widest = maxi(widest, line_px(l))
 	var px := VENUE_PX
 	var w := {}
-	if v["id"] == "plan_c":
+	if row_sign != Transform3D.IDENTITY:
+		var face := row_sign.origin
+		px = minf(px, minf(row_sign.basis.x.length() / widest, row_sign.basis.y.length() / (Neon.ROW_H * lines.size())))
+		w = {"p": Vector3(face.x, map.terrain_height(face.x, face.z), face.z),
+				"n": row_sign.basis.z, "t": row_sign.basis.x.normalized()}
+	elif v["id"] == "plan_c":
 		var edge: Array = MapBuilderStatic.Landmarks.ZBP_PLAN_C_FACE
 		var mid: Vector2 = (edge[0] + edge[1]) * 0.5
 		var normal := (edge[0] as Vector2).direction_to(edge[1]).orthogonal()
@@ -1432,14 +1439,19 @@ func _place_venue(i: int, space: PhysicsDirectSpaceState3D) -> void:
 	var t: Vector3 = w["t"]
 	var p: Vector3 = w["p"]
 	var h := Neon.ROW_H * px
+	var offset := 0.14
+	var base := float(v["up"]) if VIADUKT.has(v["id"]) or v["id"] == "plan_c" else maxf(float(v["up"]), VENUE_CLEAR)
+	if row_sign != Transform3D.IDENTITY:
+		offset = 0.06
+		base = row_sign.origin.y - p.y - h * lines.size() * 0.5
 	var xfs: Array[Transform3D] = []
 	for k in lines.size():
 		var length := line_px(lines[k]) * px
-		var bottom := (float(v["up"]) if VIADUKT.has(v["id"]) or v["id"] == "plan_c" else maxf(float(v["up"]), VENUE_CLEAR)) + (lines.size() - 1 - k) * h
-		xfs.append(Transform3D(Basis(t * length, Vector3.UP * h, n), p + Vector3.UP * (bottom + h * 0.5) + n * 0.14))
+		var bottom := base + (lines.size() - 1 - k) * h
+		xfs.append(Transform3D(Basis(t * length, Vector3.UP * h, n), p + Vector3.UP * (bottom + h * 0.5) + n * offset))
 	v["xfs"] = xfs
 	v["px"] = px
-	v["off"] = 0.14
+	v["off"] = offset
 	v["wall"] = Vector2(p.x, p.z)
 	v["p"] = p
 	v["n"] = n

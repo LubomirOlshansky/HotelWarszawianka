@@ -34,6 +34,7 @@ const MapBuilder := preload("res://scripts/map_builder.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const MlotekLights := preload("res://scripts/mlotek_lights.gd")
+const Railway := preload("res://scripts/landmarks/railway.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
 ## The baseline held 1,503 keys on 2026-12-14; fewer than this many means the file was cut, not that sites went.
 const MIN_BASELINE_KEYS := 1000
@@ -2799,6 +2800,31 @@ func _check_railway_plaza(marks) -> void:
 		for ring: PackedVector2Array in kiosk_rings:
 			if not Geometry2D.intersect_polygons(pavilion, ring).is_empty():
 				problems.append("lussi: its zone overlaps a Śródmieście pavilion")
+	var rec := Recorder.new()
+	var first_face: int = marks.map._wall_faces.size()
+	marks.build(rec, Rect2(), pavilion_key)
+	var collision: PackedVector3Array = marks.map._wall_faces.slice(first_face)
+	var axis := Railway.SRD_STREET.normalized()
+	var out := Vector2(-axis.y, axis.x)
+	for site: Dictionary in railway:
+		for hall: Array in site.get("halls", []):
+			var centre: Vector2 = hall[0]
+			var half: Vector2 = hall[1]
+			var ends := PackedVector3Array()
+			for p: Vector3 in rec.pos:
+				var local := Vector2(p.x, p.z) - centre
+				if absf(local.dot(axis)) < half.x and local.dot(out) > half.y + 0.5 and p.y > 0.15 and p.y < 0.6:
+					ends.append(p)
+			var covered := not ends.is_empty()
+			for p: Vector3 in ends:
+				var matched := false
+				for q: Vector3 in collision:
+					if p.distance_squared_to(q) < 0.0001:
+						matched = true
+						break
+				covered = covered and matched
+			if not covered:
+				problems.append("srodmiescie: the projecting portal step at %s lacks a matching low collider" % centre)
 	for well: Dictionary in MapBuilder.SUNKEN:
 		if not String(well["key"]).begins_with("mw_cen_"):
 			continue
