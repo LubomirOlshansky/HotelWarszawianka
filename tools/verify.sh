@@ -2269,6 +2269,16 @@ for s in $want; do
 		# Loop MW-2: the storefronts and parodies (Frogs, venues, Leżaks, metro, stamps, eggs).
 		parodies) check parodies '^check_parodies:' --script res://tools/check_parodies.gd ;;
 		chainfronts) check chainfronts '^check_chain_fronts:' --script res://tools/check_chain_fronts.gd ;;
+		# Surveyed ground floors on drawn walls, with the same triangles in the packed sector.
+		streetrows)
+			if ! python3 -I $ROOT/tools/check_street_rows.py > $logs/streetrows-data.log 2>&1; then
+				row FAIL streetrows 0 "survey data ($logs/streetrows-data.log)"
+				continue
+			fi
+			local -a packed=()
+			[[ -f $GAME/map/index.res ]] && packed=(--prebuilt)
+			check streetrows '^check_street_rows:' --script res://tools/check_street_rows.gd --quit-after 1200 -- --nosave "${packed[@]}"
+			;;
 		# Petrol stations (2026-12-22): every modelled station's layout, its built colliders and its car routes.
 		fuelstations) check fuelstations '^check_fuel_stations:' --script res://tools/check_fuel_stations.gd ;;
 		# Loop jobs-2: the courier race, the Leżak round-up, the payphone and E40.

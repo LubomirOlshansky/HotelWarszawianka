@@ -369,6 +369,7 @@ streetdetails        quick
 streetmesh           roads
 streetpass           quick
 streetrecords        quick
+streetrows           smoke
 streets              roads
 streetskits          quick
 strikerlift          quick

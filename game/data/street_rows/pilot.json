@@ -1,0 +1,76 @@
+{
+  "street": "Wilcza",
+  "walls": [
+    {
+      "id": "wilcza_pilot_tenement",
+      "a": [-185.66, 887.68],
+      "b": [-209.33, 895.78],
+      "len": 25.02,
+      "kit": "kamienica",
+      "seed": 51,
+      "base": "#c6af95",
+      "plinth": "#887a70",
+      "frame": "#e9dbc5",
+      "units": [
+        {"k": "shop", "at": 3.0, "w": 3.7, "trade": "piekarnia", "band": ["#733b29", "PIEKARNIA"]},
+        {"k": "window", "at": 7.5, "w": 2.2},
+        {"k": "gate", "at": 11.2, "w": 2.6, "arch": true},
+        {"k": "shop", "at": 15.6, "w": 3.8, "trade": "ksiazki", "band": ["#445e52", "KSIĄŻKI"]},
+        {"k": "door", "at": 20.4, "w": 1.55, "paint": "#563e31"}
+      ],
+      "signs": [],
+      "awnings": [{"span": [1.15, 4.85], "color": "#995839", "text": ""}],
+      "src": "Drawn GUGiK LoD2 wall and map pavement",
+      "sure": "low",
+      "note": "Pilot on the ordinary Wilcza tenement frontage; indicative tenancies."
+    },
+    {
+      "id": "wilcza_pilot_block",
+      "a": [-671.47, 1034.42],
+      "b": [-658.34, 1029.68],
+      "len": 13.96,
+      "kit": "interwar",
+      "seed": 37,
+      "base": "#d5c4aa",
+      "plinth": "#706965",
+      "frame": "#c1aa89",
+      "units": [
+        {"k": "door", "at": 1.8, "w": 1.5, "glazed": true, "paint": "#394744"},
+        {"k": "shop", "at": 5.05, "w": 3.4, "trade": "moda", "band": ["#35505f", "MODA"]},
+        {"k": "window", "at": 8.4, "w": 1.5},
+        {"k": "window", "at": 11.4, "w": 1.6}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Drawn street-block facade and map pavement",
+      "sure": "low",
+      "note": "Pilot on the modelled Wilcza block; indicative tenancies."
+    },
+    {
+      "id": "wilcza_pilot_slope",
+      "a": [-52.05, 843.20],
+      "b": [-87.67, 855.31],
+      "len": 37.62,
+      "kit": "kamienica",
+      "seed": 82,
+      "base": "#cabbaa",
+      "plinth": "#7b7771",
+      "frame": "#e5d9c5",
+      "units": [
+        {"k": "window", "at": 2.6, "w": 2.1},
+        {"k": "door", "at": 7.0, "w": 1.55},
+        {"k": "shop", "at": 11.5, "w": 3.9, "trade": "kwiaty", "band": ["#3b5346", "KWIATY"]},
+        {"k": "window", "at": 16.1, "w": 2.25},
+        {"k": "gate", "at": 20.1, "w": 2.7, "arch": true},
+        {"k": "window", "at": 24.6, "w": 2.25},
+        {"k": "door", "at": 29.2, "w": 1.65, "glazed": true},
+        {"k": "window", "at": 34.1, "w": 2.6}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Drawn GUGiK LoD2 wall and mapped downhill pavement",
+      "sure": "low",
+      "note": "Pilot on the downhill leg of Wilcza; indicative tenancies."
+    }
+  ]
+}

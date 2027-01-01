@@ -26,3 +26,10 @@ Aleja Solidarności, Jana Pawła II, Kopernika, Mokotowska).
 - `sure`: high (seen in a photo), medium (part seen), low (only the map's points and the kind of house).
 
 `tools/check_street_rows.py` checks the files without the game.
+
+The drawn wall supplies the first-floor datum and the plane. A row needs the same facing, a line within 1.6 m, and at least 90% overlap.
+Unit widths, centres and signs scale together to the fitted span. Each unit takes its own pavement height. The sector containing the survey midpoint
+puts the whole row into an existing wall batch. Chain fronts, kebab stands and landmark sites keep their frontage.
+
+Run `tools/verify.sh --only=streetrows` to check the survey and the triangles in the owning sector's wall mesh. With a baked city present, the
+check compares those triangles against the saved sectors too.

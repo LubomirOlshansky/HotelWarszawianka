@@ -47,7 +47,7 @@ static func is_door(bay: float, seed: float, row: Array) -> bool:
 ## `level` (the pavement), the shader's UV.x being `fit.x` at `a` and growing by `fit.y` a metre, UV2.x `style`, its top at `top`.
 ## `ground` is a Callable (x, z) -> height. {pos, nrm, col} as Arrays.
 static func wall(a: Vector2, dir: Vector2, length: float, n: Vector2, level: float, fit: Vector2, style: float, top: float,
-		ground: Callable) -> Dictionary:
+		ground: Callable, allowed := Callable()) -> Dictionary:
 	var awning_spans: Array[Vector2] = []
 	var out := {"pos": [], "nrm": [], "col": [], "awning_spans": awning_spans}
 	style = HouseTypes.typed_style(style)
@@ -69,7 +69,8 @@ static func wall(a: Vector2, dir: Vector2, length: float, n: Vector2, level: flo
 		if absf(y - level) > 0.45:
 			continue  # the wall stands in a slope here: no way in
 		if is_door(bay, seed, row):
-			_door(out, at, dir, n, level, y, old, postwar)
+			if not allowed.is_valid() or allowed.call(at, 1.25 if postwar else 1.09):
+				_door(out, at, dir, n, level, y, old, postwar)
 		elif _is_shop(bay, seed, row):
 			var pair := floorf(bay * 0.5)
 			if _axis_pick(pair + 21.7, seed * 77.0) > (AWNING_SHARE_POSTWAR if postwar else AWNING_SHARE):
@@ -81,6 +82,8 @@ static func wall(a: Vector2, dir: Vector2, length: float, n: Vector2, level: flo
 				continue
 			var half := pitch * (0.96 if both else 0.46)
 			var mid := at + dir * (pitch * 0.5 if both else 0.0)
+			if allowed.is_valid() and not allowed.call(mid, half):
+				continue
 			var hem_at := level + grid.x - 0.68 - AWNING_DROP
 			var clear := INF
 			for side: float in [-1.0, 0.0, 1.0]:

@@ -326,6 +326,9 @@ func _build_block(site: Dictionary) -> void:
 	if fit != null:
 		_fit_open(site, fit, d, data, at)
 	var axes := _block_axes(d, data, at, plain, HouseTypes.bay_width(-seed if office else seed))
+	var row_faces := {}
+	var bounds: Rect2 = site["box"]
+	var street_rows: bool = map.has_method(&"street_rows_near") and map.street_rows_near(bounds.position, bounds.end)
 	var wall_col := {}  # plaster colour -> area, for the pieces that close a gap under the roof
 	for grp: Dictionary in d["groups"]:
 		var col := Color(grp["color"])
@@ -375,6 +378,8 @@ func _build_block(site: Dictionary) -> void:
 				_mode = -seed if office else seed
 				var axis: Array = axes.get(facade_i, [])
 				if not axis.is_empty():
+					if street_rows:
+						_note_block_row(row_faces, axis, q)
 					ua.x = axis[1] + Vector2(q[0].x, q[0].z).dot(axis[0]) * axis[2]
 					ub.x = axis[1] + Vector2(q[1].x, q[1].z).dot(axis[0]) * axis[2]
 					uc.x = axis[1] + Vector2(q[2].x, q[2].z).dot(axis[0]) * axis[2]
@@ -383,6 +388,8 @@ func _build_block(site: Dictionary) -> void:
 				_mode = pack_pane(pane_class, data[panes + i] / 256.0, fposmod(data[panes + i] * 0.618034, 1.0)) if role == "glass" else M_STONE
 				_tri(q[0], q[1], q[2], n, col, ua, ub, uc, 0.0, false)
 		at = panes + (tris if role == "glass" else 0)
+	if street_rows:
+		_offer_block_rows(row_faces, -seed if office else seed)
 	if piure:
 		_piure_strips(piure_wins)
 	if not plain.is_empty():
@@ -498,9 +505,40 @@ func _block_axes(d: Dictionary, data: PackedByteArray, at: int, plain: Dictionar
 			var start: float = rows[first][1]
 			var fit: Vector2 = map._bay_fit(absf(start) + absf(plane[1]), end - start, bay)
 			for r in range(first, last):
-				out[int(rows[r][0])] = [along, fit.x - start * fit.y, fit.y]
+				out[int(rows[r][0])] = [along, fit.x - start * fit.y, fit.y, Vector2(plane[1], start)]
 			first = last
 	return out
+
+
+## Keep only model triangles that were drawn, after the measured roof's clipping rules.
+func _note_block_row(faces: Dictionary, axis: Array, q: Array[Vector3]) -> void:
+	var dir: Vector2 = axis[0]
+	var n := Vector2(dir.y, -dir.x)
+	var key := Vector4(dir.x, dir.y, axis[3].x, axis[3].y)
+	var span: Array = faces.get_or_add(key, [INF, -INF, INF, -INF, INF, -INF])
+	for v in q:
+		var p := Vector2(v.x, v.z)
+		var u := p.dot(dir)
+		var away := p.dot(n)
+		span[0] = minf(span[0], u)
+		span[1] = maxf(span[1], u)
+		span[2] = minf(span[2], v.y)
+		span[3] = maxf(span[3], v.y)
+		span[4] = minf(span[4], away)
+		span[5] = maxf(span[5], away)
+
+
+## Block UV.y counts from the model's lifted foot, so use that same first-floor datum.
+func _offer_block_rows(faces: Dictionary, style: float) -> void:
+	var level := _g + _block_lift
+	for key: Vector4 in faces:
+		var span: Array = faces[key]
+		if span[2] > level + 0.3:
+			continue
+		var dir := Vector2(key.x, key.y)
+		var n := Vector2(dir.y, -dir.x)
+		var a := dir * float(span[0]) + n * float(span[5])
+		map.offer_street_wall(a, dir, n, span[1] - span[0], level, style, span[3], span[5] - span[4], "block")
 
 
 ## The height of a block model's point `h` over its own foot. The model was drawn on flat ground and stood
