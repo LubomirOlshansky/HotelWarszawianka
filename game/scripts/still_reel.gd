@@ -45,6 +45,7 @@ extends Node3D
 ## Plac Zamkowy's parade and procession: still_reel_square.gd IDS; Zamek Ujazdowski's hats, scarf and helicopter: still_reel_knit.gd IDS.
 ## Karowa's night rally: still_reel_rally.gd IDS; Hotel Warszawa's star and its roof snow: still_reel_hotel.gd IDS.
 ## Towarowa in a few years, its flying cars: still_reel_future.gd IDS.
+## Dworzec Wileński's lads, regulars and boar riders: still_reel_praga.gd IDS.
 ## "stride": metres of a mover whose mesh ends in "_a": its "_b" is drawn every other stride (a step, a fan that opens), with a bound of "bound" metres (0.28).
 ## "marks": [[x, z, x, z, ...], ...]: dark tyre marks on what one walks on there (a bridge's deck), each one brush of rubber.
 ## "door": true lets one walk into a house: its way ends inside a real doorway.
@@ -83,6 +84,7 @@ const Knit := preload("res://scripts/still_reel_knit.gd")
 const Rally := preload("res://scripts/still_reel_rally.gd")
 const Future := preload("res://scripts/still_reel_future.gd")
 const Hotel := preload("res://scripts/still_reel_hotel.gd")
+const Praga := preload("res://scripts/still_reel_praga.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const DIR := "res://data/still_reels/"
 ## Samples along a road (m), and how far a line's corners and the ground's kerb steps are eased (m).
@@ -638,6 +640,8 @@ static func _mesh(id: String) -> ArrayMesh:
 		return Rally.mesh(id)
 	if id in Future.IDS:
 		return Future.mesh(id)
+	if id in Praga.IDS:
+		return Praga.mesh(id)
 	if id in Hotel.IDS:
 		return Hotel.mesh(id)
 	if id.begins_with("show_"):  # the colourful cars made for the reels (show_cars.gd)
