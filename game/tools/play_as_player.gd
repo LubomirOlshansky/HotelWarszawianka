@@ -619,7 +619,11 @@ func _probe() -> Dictionary:
 
 ## When an opaque screen covers the city, the last street camera describes an older frame.
 static func viewed_camera(m: Node) -> Array[String]:
-	return ["covered", "covered"] if m._pause._covered else [m._camera_name, m._camera_source]
+	# A ternary of two array literals is untyped and cannot be returned as Array[String].
+	var out: Array[String] = ["covered", "covered"]
+	if not m._pause._covered:
+		out = [str(m._camera_name), str(m._camera_source)]
+	return out
 
 
 ## Samples the last frames of one running move, before its touch events are released.
