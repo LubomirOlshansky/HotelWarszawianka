@@ -324,6 +324,7 @@ fails if a script is in neither page, so add a row when you add a file.
 | `windscreen.gd` | Fits one wet pane to the cabin’s glasshouse. EyeView advances it only for the final Inside shot, using liquid rain from Weather. The pane stores the two latest half-strokes so the shader clears under both blades without a history texture. The covered cabin preview warms the full and simple variants. Check `check_windscreen`. |
 | `camera_shots.gd` | Cinematic moments on Phantom Camera. |
 | `tunnel_xray.gd` | The car seen through the ground in tunnels. |
+| `rail_feel.gd` | The car over tram rails: a knock per axle and track in the hand, the ear and the body's rock; a tremble on a track's own bed. Look, sound and buzz only; made by `main.gd` after `_build_sound`. |
 | `skids.gd`, `crash_fx.gd`, `splash.gd`, `money_pop.gd`, `haptics.gd` | Juice: tyre marks, sparks, splash, "+54 zł", vibration (every buzz goes through `haptics.gd`). |
 | `ogorek.gd` | The sightseeing bus's body, drawn onto `models.gd` shapes (`ogorek_meshes`, three draw calls), and its half size for `car.gd`'s collision box while it is driven. Not in the garage. |
 

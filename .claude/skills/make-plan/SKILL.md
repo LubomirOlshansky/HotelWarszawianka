@@ -36,7 +36,7 @@ A plan written from memory is wrong in the places that cost most.
   languages, both kinds of steering. Forgotten users of a shared system are the most common finding of our reviews.
 - **Put places on the map** (map and story work): coordinates checked against roads, footways and walls. Two past plans stood things on a pavement or flew through towers.
 - **Take the research with real references**: games, videos, places. What would we copy, what not, and why does it fit a small
-  car seen from above on a phone?
+  car seen from behind (the default) and from above on a phone?
 
 Each fact in the plan says how it is known: measured, played, read in `file:line`, or **assumed**. Assumed facts get checked in the first part.
 

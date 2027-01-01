@@ -67,6 +67,13 @@ const ARROW_TRIAL := [[0.0, 0.26], [0.08, 0.35], [0.16, 0.7], [0.25, 1.0]]
 const ARROW_FLIP_HOLD := 0.15
 const ARROW_FLIP_GAP := 0.2
 const ARROW_FLIP := 0.17
+## DEV „Czucie jazdy" bend (feel_tune.gd TRIAL, 2027-01-01): GAS held all through a street corner drove the
+## hatch from 30 to 75 km/h and 32 m wide, so every corner asked the thumb to let go in time. With this the
+## gas eases as the wheel turns: from BEND_FROM of full lock down to BEND_KMH at BEND_FULL, and it is whole
+## again as the wheel comes back. A tap of GAS, the brake and the nitro stay the player's.
+const BEND_FROM := 0.5
+const BEND_FULL := 0.9
+const BEND_KMH := 34.0
 var _arrow_flip := false
 var _held_dir := 0
 var _held_t := 0.0
@@ -86,6 +93,11 @@ static func arrow_share(t: float, trial := false, flip := false) -> float:
 		if at < float(b[0]):
 			return lerpf(float(a[1]), float(b[1]), (at - float(a[0])) / (float(b[0]) - float(a[0])))
 	return 1.0
+
+
+## The gas a held pedal gives with the wheel at `s` of full lock, for a car of top speed `top` m/s (BEND_FROM).
+static func bend_gas(s: float, top: float) -> float:
+	return lerpf(1.0, minf(BEND_KMH / 3.6 / maxf(top, 0.1), 1.0), smoothstep(BEND_FROM, BEND_FULL, absf(s)))
 
 
 ## Sets the car's controls from the stick (screen space, -1..1, y down; `stick_on` while its
@@ -134,7 +146,7 @@ func drive(car: Node, stick: Vector2, stick_on: bool, keys: Dictionary, gas: boo
 		car.steer = s
 		if "quick_release" in car:
 			car.quick_release = true  # car.gd RELEASE_LET: Classic only, Point and Fixed keep their own
-		car.throttle = 1.0 if gas or up else 0.0
+		car.throttle = (bend_gas(s, car.top_speed()) if FeelTune.trial.has("bend") and car.get("rally") == null else 1.0) if gas or up else 0.0
 		car.braking = brake or down or brake_key
 		held = false
 	else:
