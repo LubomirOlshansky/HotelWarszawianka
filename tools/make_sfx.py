@@ -590,6 +590,27 @@ def thump(seconds, seed, hard):
     return fade(saturate(out, 1.4), 0.0, 0.05)
 
 
+def rail_knock(seed):
+    """A tyre dropping over a tram rail: a short, low double thud (the rail's head, then its groove)
+    with a trace of steel under it."""
+    rnd = random.Random(seed)
+    n = int(0.17 * RATE)
+    out = zeros(n)
+    m = int(0.1 * RATE)
+    for at, gain in ((0.0, 1.0), (0.034, 0.6)):
+        exc = zeros(m)
+        for i in range(int(0.004 * RATE)):
+            exc[i] = rnd.uniform(-1, 1) + (1.2 if i < 40 else 0.0)
+        thud = mix((1.0, biquad(exc, "bp", 74.0, 2.0)), (0.7, biquad(exc, "bp", 148.0, 2.5)),
+                   (0.35, biquad(exc, "bp", 290.0, 2.5)))
+        place(out, biquad(thud, "lp", 900.0, 0.7), int(at * RATE), gain)
+    steel = bell(m, [(1180.0, 1.0, 0.014), (1910.0, 0.4, 0.008)], 0.1, rnd)
+    peak = max(abs(v) for v in out) or 1.0
+    out = [v / peak for v in out]
+    place(out, steel, int(0.002 * RATE), 0.06)
+    return fade(saturate(out, 1.3), 0.0, 0.05)
+
+
 def crash(seed):
     rnd = random.Random(seed)
     a = thump(1.1, seed, True)
@@ -2607,7 +2628,7 @@ def quack(seed):
 
 
 # Loop MW-5: the city's sounds (city_sounds.gd), made on their own with --only=.
-CITY = {"jackhammer": lambda: [jackhammer(229)],
+CITY = {"rail_knock": lambda: [rail_knock(1231)], "jackhammer": lambda: [jackhammer(229)],
         "cabin_rain": lambda: [cabin_rain(152)], "wiper_rub": lambda: [wiper_rub(153)],
         "wiper_knock": lambda: [wiper_knock(154)],
         "club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chime(72)],

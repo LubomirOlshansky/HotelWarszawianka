@@ -1827,6 +1827,7 @@ func _build_world() -> void:
 	if cam_test != "":
 		if harness != null: harness._start_cam_test()
 	_build_sound(data, world)
+	preload("res://scripts/rail_feel.gd").build(world, car, map, sfx, data)
 	await LoadYield.tick("_build_sound")
 	await _load_mark(0.67)
 	# Loop 3g-1: the police, on the traffic's lane graph (none with --no-police).
@@ -2171,10 +2172,6 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 	sfx.square_box = FIRST_SCENE  # first scene item 7: the square's talk at the start
 	world.add_child(sfx)
 	sfx.setup(data, eyes.effective.bind(fcam), eyes.wiper_motion)
-	# G13b: the nitro lights with a whoosh and a short strong buzz.
-	car.nitro_started.connect(func() -> void:
-		sfx.play_at("nitro_whoosh", car.global_position)
-		Access.buzz(90, 0.8))
 	if trams != null:
 		trams.bell.connect(sfx.tram_bell)
 	if traffic != null:

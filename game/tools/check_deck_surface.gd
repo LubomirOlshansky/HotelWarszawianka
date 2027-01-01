@@ -90,6 +90,13 @@ func _init() -> void:
 		_fail("night.gdshaderinc's lamp_pool lost its soft blend (ADR-0029)")
 	if not (ground.contains("lamp_pool(wp, FRAGCOORD.xy, 1.0, wetness)") and ground.contains("pool_bands(vec2(under_lamps, 0.0), FRAGCOORD.xy, 1.0, wetness)")):
 		_fail("ground.gdshader's lamp pools are banded again on some nights (ADR-0029, F 2026-12-10: smooth always)")
+	# The old Adreno's shaders take the same light without working out the bands that `soft` 1 throws away.
+	if not night.contains("POOL_LEVELS.w * mix(edge, (fall + edge) * 0.425, wet)"):
+		_fail("night.gdshaderinc's pool_smooth no longer gives pool_bands' light at soft 1")
+	for file: String in ["ground", "building"]:
+		var old := FileAccess.get_file_as_string("res://shaders/old_adreno/%s.gdshader" % file)
+		if not old.contains("pool_smooth(") or old.contains("pool_bands(") or old.contains("lamp_pool("):
+			_fail("old_adreno/%s.gdshader works out the pools' unseen bands again (part of 2 ms a night frame on the Nothing Phone)" % file)
 	# The wet pool dims where a lamp streak replaces it (ADR-0029, ADR-0036), less where none can
 	# stand; the wet pool's edge keeps half the dry curve so the road between lamps stays readable
 	# (lighting review 2026-12-13: a plain `fall` edge kept ~8% of the dry pool).
