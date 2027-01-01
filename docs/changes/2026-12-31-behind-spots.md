@@ -17,6 +17,7 @@
 - found: short wing walls between rail cover pieces also at the Andersa viaduct's south landing (-1917, -2651) and the Jana Pawła II viaduct (-2922, -2654)
 - fixed: 44 street stops with a flat slab on a sloping street lay up to 1.2 m under the pavement at one end (Centrum, Trasa W-Z, Muzeum Narodowe and others)
 - fixed: a street stop whose slab stood up to 1 m over a dip in its street, with an open road side, let a car roll inside it (Górczewska, Dworzec Wileński, Rondo ONZ and others); the slab now folds with the street and is nowhere higher than a kerb a car climbs; check_colliders kind T holds it
+- fixed: the WKD stop's stair walls stood across Towarowa at Plac Zawiszy
 - found: the garage ramp between Generation Park Z and X shows bare concrete walls and a dark mouth
 - found: the two northern corner houses of the Femina crossing carry a small round roof drum the models leave out (seen only from the air)
 
