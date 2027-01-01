@@ -1,6 +1,7 @@
 - The first street of the game looks like Marszałkowska: the long white house on the left has its porticos, lit shops, hanging signs and awnings.
 - Twenty-one new made-up ads in Warsaw's own style hang in the centre, from the lost beaver to summer 2027, and big campaign posters cover the fronts of Wars, Sawa and Junior.
 - Pasaż Wiecha behind Wars and Sawa has stair towers deep in ivy, cafés, and lit shops with signs you can read from the car.
+- The two pavilions of Warszawa Śródmieście station are stone again, with their name on the roof edge, and the houses across the tracks have lit shops.
 - Ordinary houses on 25 streets have real doors and gates, with lit shop windows and readable signs.
 
 ## Backlog

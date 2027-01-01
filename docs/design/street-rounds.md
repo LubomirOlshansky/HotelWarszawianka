@@ -64,8 +64,6 @@ can work from it. Tools: `area_pass.py --map`, `front_needs.py`.
 - Phones measure a map batch, not a single PR: one app, **a switch for every part**. A batch may add 0.25 ms (A56, median) and 1.0 ms (Nothing Phone, 95th percentile).
 - Every PR says what it adds to start memory; over 2 MB needs an equal cut. House data in JSON costs nothing there, a script loaded at the start about 5 KB a line.
 - No new material, light or draw call for a house.
-- First drive, westbound on Aleje at 15–40 m (j2–j4), sees the two Śródmieście pavilions with limestone courses, deep glazed bays, heavier cornices and standing roof letters.
-  Round 1 measured 2,594 triangles in the shared building mesh, with the cap raised from 780 to 2,600.
 
 ## 7. Cars, people, animals, props
 
@@ -126,26 +124,6 @@ Batches 9 to 11, one blind round over 35 views (16 tuned, 12 picked at random, 7
 modelled buildings or parks, which these batches leave alone. What is left, by reach: window size, spacing and cornice height
 run on from house to house although the colour changes; painted detail on blank walls has no shadow edge; shops share one dark glass.
 
-### Marszałkowska 140, round 2
-
-In the opening drive (`r590`, `r553`, `r520`) the view along the street compressed the tall shop bays into a grey-blue band.
-The pavement views (`h1`–`h3`) showed the long gap between signed shops in the north run and how little the portico posts stood out.
-The Mapillary views at s556 and s576 show yellow, green and red window dressing between the sandstone piers.
-The refit gives each shop a full fascia and a pair of poster colours. Eight recessed cases use the ground kit's lit back and trade goods.
-Three cloth awnings and four square signs give the west front colour and depth at an oblique angle. Two tenants occupy the north run,
-and 0.90 m portico posts, sandstone courses and a dark granite foot bring the base closer to the photos.
-
-The next visual check reprises the six supplied views with the new mesh, including the 40–60 m approach in Behind, day and night.
-Check that the projecting signs read southbound and that the cloth hems clear the pavement.
-
-### Aleje Jerozolimskie westbound, round 2
-
-Both east arcades gain pale panes and door frames, yellow departures and white arrivals, two posters, and 0.90 m station names.
-The east LUZIK fascia has a clear sightline in j4. Across the tracks, Nos. 53, 55 and 57 gain seven lit shop units and three
-awnings. FROGS at No. 53 and the KEBAB FM hoarding at No. 59 remain landmarks on the drive.
-The pavilion site uses 2,894 of 3,000 triangles and Luzik uses 130 of 135, in the shared building mesh.
-Reshoot j1–j4 in Behind by day and night on both city paths, checking the station at 35 m and the shops at 45 m.
-
 ### Blank side walls
 
 Run the headless survey on the prebuilt sectors with
@@ -193,62 +171,20 @@ stays in the reserved wall rectangle, with its bottom at least 2.5 m over the pa
 survey keeps murals at least 120 m apart and screens known heritage and sacred outlines, hand
 exclusions and baked sign geometry.
 
+### The first drive and Pasaż Wiecha (1 January 2027)
 
-### Pasaż Wiecha and Marszałkowska, Round 2
+Five rounds on the start's route (Marszałkowska from no. 140 to Aleje, then west) and the passage behind Wars and Sawa,
+each judged from Behind by day and night. A blind critic gave 23 pairs 6.4 of 12 before and 8.3 after, none worse.
+What made the difference, and holds for the next place:
 
-The eight Behind views in `refs/round2/` show where continuous blue glass, small
-words and the corner wall hid the ground-floor leases. The shops follow the
-mapped recessed wall. Signs fit the ink, including Polish accents, inside their
-boards. The clinker corner has a display on each face. Low planting uses the
-first-scene mesh so the building fade leaves it solid. The building-wall check
-covers the six-metre passage and the Sawa–Junior crossing.
+- A tall glass front seen along the street folds into one grey-blue band. Shops need a full-width fascia, two colours each
+  and something that stands out over the pavement: an awning, a square sign, a lit case.
+- Display windows with figures read as a tile chart from the car. Campaign posters 3.6 m wide read as a department store.
+- A name never has two blank neighbours: an empty fascia, panel or advert board looks unfinished at once.
+- A ledge less than a metre deep under a gallery throws a saw-tooth shadow. One flush fascia of 0.40 m has none.
+- Ivy is a closed curtain with a ragged edge, never strings of leaves on a bare mesh.
+- At night every second bay lit is not enough: one dark bay beside the lane looks broken.
+- A name on a low building must face the lane that drives towards it, not only the street it stands on (Śródmieście).
+- The 6 m round the kebab pitch (−1124.5, −272) stay free of trees, benches, parked cars, bollards and people.
 
-Compare the same approaches in Behind by day and night. At 20 m, read
-SŁOICZEK, PIEROŻKARNIA and BLISKI ZACHÓD and check that their blades face the
-approach. From the south, check that the Wars return sits square, the two
-coffee windows read on the corner and the planters stay opaque as the car
-passes. On Marszałkowska, check the west run in both directions and the shop
-ends at the crossings. Repeat the views with the prebuilt sectors after the
-city bake.
-
-### Pasaż Wiecha and Marszałkowska, Round 3
-
-The 16 Behind views in `refs/round3/` show flat upper glazing and blank posters
-from Marszałkowska. Two rows of lit figures (taken out again: from the car they read as a tile chart; 15 campaign posters hang there now), the shoe stack, pale green UNIKAT,
-red sale run, two emblems and the blue picture on Wars's existing LED wall
-give the three stores distinct upper fronts.
-
-The passage views show unsigned corner fascias and link glass, sparse ivy
-against bright mesh, teeth below the pavilion ribbon, the blank Scena Relax
-foyer facing Junior's blue glass and an unlit dog board. The refit fills those
-fascias and the link, thickens the vine curtains, fits the gallery glazing
-flush, gives KADR two windows facing lit MANGUSTA glazing and lights HOP DO
-MISKI and the glass beneath. Repeat the views on both city paths by day and
-night after the city bake, checking the soffit edge and corner lettering.
-
-### Pasaż Wiecha, Round 4
-
-The ten Behind views in `refs/round4/` show a toothed daylight shadow along
-the gallery ledge. The pavilion now has a flush 0.40 m charcoal fascia.
-The longest blank stretches in these views are the Scena Relax foyer near the
-north mouth (about 30 m before the old KADR bays) and the north side of the
-Złota 11 kebab hatch (about 13 m). The first gains shop bays and a poster
-case. The second gains a warm display. Check both from Behind with the lit
-Widok and Chmielna fascia words, HOP DO MISKI and the windows below it.
-Flat-ground counts are 24,738 of 27,500 triangles for DTC and 7,161 of
-7,500 for Wiecha. Scena Relax uses 364 of 600.
-
-### Marszałkowska and Pasaż Wiecha, Round 5
-
-The Behind views in `refs/round5/` get solid lettering on the low west banners,
-three different Sawa sale panels, a signed shopfront on the Wars–Sawa link and
-DOKŁADKA beside POPIEL. MANGUSTA's end bays and two TAK MAKS bays glow at night.
-Widok 26 has two café windows and a door. No. 140's three cloth awnings clear the fascia boards.
-
-At r345 the tiled block at (−1072.5, −103.8) is the taller Świętokrzyska M2 air
-intake and exhaust shaft. Its street-facing louvres fit under the existing cap.
-The 6 m radius around the kebab pitch (−1124.5, −272) excludes trees, benches,
-parked cars, bollards and pedestrians.
-
-Flat-ground counts are 25,782 of 27,500 triangles for DTC, 6,685 of 7,500 for
-Wiecha and 10,857 of 11,399 for Marszałkowska 140.
+Budgets, measured on flat ground: specs `dtc.md`, `wiecha.md`, `marsz140.md`, `scena_relax.md`, `srodmiescie.md`, `jerozolimskie_row.md`.

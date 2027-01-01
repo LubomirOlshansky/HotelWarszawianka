@@ -249,8 +249,8 @@ Profile: retail_podium for the site, retail for the recessed named shops.
 | --- | --- | --- | --- | --- |
 | lobby | four-row blocks above the passage shops | Own colour, softly lit | Dusk through dawn | Existing pavilion glass and diffuse glow modes |
 | lobby | the lower panes under the cantilever and their slatted ceiling | Warm glass behind fixed groups of panes | Dusk through dawn | `kit_curtain_grid`, `_dtc_ceiling` |
-| displays and boards | west banners and PÓŁ CENY's passage windows and dog board | Warm shop glass, backlit oat board and muted red print | Dusk through dawn | Existing pavilion glass, M_LAMP, M_MEMBRANE and neon atlas |
-| LED wall | Wars's corner facing Marszałkowska and Widok | Blue river, moon and bridge | Day and night | Existing `dtc_screen` |
+| lobby | west banners and PÓŁ CENY's passage windows and dog board | Warm shop glass, backlit oat board and muted red print | Dusk through dawn | Existing pavilion glass, M_LAMP, M_MEMBRANE and neon atlas |
+| screen | Wars's corner facing Marszałkowska and Widok | Blue river, moon and bridge | Day and night | Existing `dtc_screen` |
 | letters | shop names and the hanging cube under the cantilever | Bright tenant lettering | Dusk through dawn | `kit_letters`, M_LAMP |
 | letters | JUNIOREK, SAWKA, WARSIK over each south end | Warm white | All night | Neon atlas (`_dtc_sign`) |
 
@@ -259,7 +259,8 @@ white arcade ceiling and the wet pavement under the cantilever carry the shops' 
 
 ## 7. Detail level and budget
 
-L2. Round 3 raises the flat-ground budget from 23,984 to 27,500 triangles
+L2, triangle budget 27,500, an exception for three whole stores on the game's first street.
+Round 3 raised the flat-ground number from 23,984
 for the banner emblems and denser stair ivy. Round 5 measures 25,782 triangles.
 They share the existing building surface.
 The existing LED wall uses its one draw across both faces of the corner.

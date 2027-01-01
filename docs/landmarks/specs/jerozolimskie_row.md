@@ -100,7 +100,7 @@ By day and in rain: the fronts face north and stay in shade, so the red house an
 
 ## 8. Detail level and budget
 
-L2 with an exception for the decorated fronts and yard wings. The new doors, displays, letters and canvas
+L2, triangle budget 4600 a site at most, with an exception for the decorated fronts and yard wings. The new doors, displays, letters and canvas
 raise the caps from 4,400 to 4,600 at No. 53 (4,470 measured) and 2,900 to 3,100 at No. 55 (2,935 measured).
 At No. 57 the hoarding and its trim make way for the shops, which fit the 2,600 cap (2,460 measured).
 

@@ -73,16 +73,18 @@ Profile: flats_warm
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
-| lobby and displays | shop glazing and case backs | golden restaurant, violet escape room, warm white and amber shop panes and case backs | dusk to dawn | M_PAVILION shop glass |
+| lobby | shop glazing and case backs | golden restaurant, violet escape room, warm white and amber shop panes and case backs | dusk to dawn | M_PAVILION shop glass |
 | edges | pharmacy and passage | green cross and a short warm soffit strip | dusk to dawn | M_LAMP quads |
 
 The residential windows and the setback panes use the shared flats_warm schedule.
 
 By day the yellow fascia and painted panels break up the sandstone piers. In rain the warm display cases, the passage and the pharmacy cross provide separate accents.
 
+By day and in rain: the west sun lights the pale front in the afternoon; the awnings and lit cases mirror in the wet pavement.
+
 ## 8. Detail level and budget
 
-L2. The 158 m opening view measures 10,857 triangles on the flat-ground mesh probe, with a budget of 11,399 after allowing up to 5% headroom. The existing two city-mesh tiles and building material carry the frontage. All new details sit below 10 m. The portico refit resizes the existing posts.
+L2, triangle budget 11,399, an exception for a 158 m front on the game's first street. The 158 m opening view measures 10,857 triangles on the flat-ground mesh probe, with a budget of 11,399 after allowing up to 5% headroom. The existing two city-mesh tiles and building material carry the frontage. All new details sit below 10 m. The portico refit resizes the existing posts.
 
 ## 9. Parts table
 

@@ -108,7 +108,7 @@ By day and in rain: west sun catches the pale roof edges while the dark roofs ke
 
 ## 8. Detail level and budget
 
-L3. Round 5 measures 6,685 of 7,500 budgeted triangles for the four pavilions.
+L3, triangle budget 7500. Round 5 measures 6,685 of 7,500 budgeted triangles for the four pavilions.
 Round 4 measured 7,161. Round 3 measured 7,256. Round 2 measured 6,570.
 The shopfronts, signs, ribbon and roof share the existing building surface.
 
