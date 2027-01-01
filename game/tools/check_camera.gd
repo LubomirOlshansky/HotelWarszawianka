@@ -848,7 +848,7 @@ func _entry_tilted(cam: Camera3D) -> void:
 	_expect(cam.global_basis.is_conformal() and cam.global_basis.z.angle_to(turn.z) < 0.1, "the flight keeps its aim on a car thrown by a hit")
 
 
-class RoofRow extends RefCounted:
+class RoofRow extends Fakes.FlatMap:
 	func roof_height(_x: float, z: float) -> float:
 		return 20.0 if z > 8.0 and z < 30.0 else -1000.0
 
@@ -856,9 +856,10 @@ class RoofRow extends RefCounted:
 ## Coming down through a house on a narrow street, the lens draws from that house's wall on and always shows the car.
 func _narrow_street(cam: Camera3D) -> void:
 	var at := Vector3(0.0, 12.0, 18.0)
+	var row := RoofRow.new()
 	cam.set_perspective(60.0, 2.5, 200.0)
 	cam.look_at_from_position(at, Vector3.ZERO)
-	EyeView.new()._past_houses(cam, RoofRow.new(), at, 0.0, 1.0)
+	EyeView.new()._past_houses(cam, row, at, 0.0, 1.0)
 	var wall := at.length() * (at.z - 8.0) / at.z
 	var drawn := at.length() - cam.global_position.length() + cam.near
 	_expect(drawn > wall - 1.0 and drawn <= at.length() - EyeView.PAST_CAR + 1.0, "a house between the lens and the car is left out, drawn from %.1f m of %.1f" % [drawn, at.length()])
@@ -867,8 +868,9 @@ func _narrow_street(cam: Camera3D) -> void:
 	cam.set_perspective(60.0, 2.5, 200.0)
 	cam.near = 2.5
 	cam.look_at_from_position(Vector3(0.0, 6.0, 7.0), Vector3.ZERO)
-	EyeView.new()._past_houses(cam, RoofRow.new(), Vector3(0.0, 6.0, 7.0), 0.0, 1.0)
+	EyeView.new()._past_houses(cam, row, Vector3(0.0, 6.0, 7.0), 0.0, 1.0)
 	_expect(is_equal_approx(cam.near, 2.5) and is_equal_approx(cam.fov, 60.0), "an open street keeps its whole picture")
+	row.free()
 
 
 ## The flight's far camera looks past houses that the lens behind the car never sees. They leave over several frames: at
