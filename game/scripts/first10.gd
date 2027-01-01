@@ -1823,6 +1823,14 @@ func _show_delivery_choice() -> void:
 		_pick_delivery.call_deferred(DeliveryChoice.DISMISS)
 
 
+## The delivery choice owns Back even while it is waiting for the pedals to go quiet.
+func back() -> bool:
+	if _delivery_screen == null:
+		return false
+	_delivery_screen.back()
+	return true
+
+
 func _pick_delivery(index: int) -> void:
 	if _delivery_screen == null:
 		return

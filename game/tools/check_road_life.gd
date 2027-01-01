@@ -311,6 +311,16 @@ func _check_lines(digest: PackedStringArray) -> void:
 		_want(lines.size() >= 8, "%s needs at least eight bilingual lines" % group)
 		for line: Array in lines:
 			_line_ok(group, line, banned, 29 if group == "boar_crossing" else BUBBLE)
+	var motorcade := {}
+	for line: Array in all["motorcade"]:
+		var tag: String = line[2].get("only", "") if line.size() > 2 else ""
+		var fits: Array = motorcade.get(tag, [false, false])
+		var moving := Dialogue.caption(line, true)
+		for i in 2:
+			fits[i] = fits[i] or str(moving[i]).length() <= Dialogue.Chatter.PASS_CHARS
+		motorcade[tag] = fits
+	for tag: String in motorcade:
+		_want(motorcade[tag].all(func(fits: bool) -> bool: return fits), "LANG-03: motorcade %s needs a short caption in both languages" % tag)
 	var counts := {}
 	for group: String in ["taxi_check", "tow_scene", "road_life", "delivery_scene", "sober_check", "caught_scene"]:
 		var by_tag := {}

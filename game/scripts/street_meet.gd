@@ -1916,7 +1916,9 @@ func _run_tick(_dt: float) -> void:
 				_approach_talk()
 			if _crowd_due > 0 and meet_i == 1 and not _airborne and _gap_distance(_at) <= MEET_APPROACH_R:
 				_crowd_react()
-			_status("%s · SPOT" % String(m["name"][0]).to_upper(), "Stań w luce między autami", "Park in the gap between the cars",
+			var name_words: Array = m["name"]
+			var name_title := Lang.pick(str(name_words[0]), str(name_words[1])).to_upper()
+			_status("%s · SPOT" % name_title, "Stań w luce między autami", "Park in the gap between the cars",
 					_at, m["gap"], COLOUR)
 			if _arrived(_due, _at, _kmh, m["gap"], MEET_R):
 				if meet_i == 0 and _night_t <= _punctual:

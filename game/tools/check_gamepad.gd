@@ -50,6 +50,7 @@ const Activity := preload("res://scripts/activity.gd")
 const ChairLobby := preload("res://scripts/chair_lobby.gd")
 const ChairMatch := preload("res://scripts/chair_match.gd")
 const Lounge := preload("res://scripts/lounge.gd")
+const Club := preload("res://scripts/club.gd")
 const Rave := preload("res://scripts/rave.gd")
 const Fakes := preload("res://tools/fakes.gd")
 
@@ -545,6 +546,7 @@ func _ui() -> void:
 	await _venue_cards(hud)
 	_chairs()
 	await _lounge(hud)
+	await _club(hud)
 	_finish()
 
 
@@ -711,6 +713,35 @@ func _lounge(hud: CanvasLayer) -> void:
 	if lounge.inside:
 		fails.append("S3-50 B must leave the lounge")
 	lounge.free()
+
+
+## Back leaves each club layer in turn, and the room can also be left via its focused button.
+func _club(hud: CanvasLayer) -> void:
+	var club := Club.new()
+	club.hud = hud
+	root.add_child(club)
+	club.set_process(false)
+	for by_button: bool in [false, true]:
+		club.enter(club, "Smoła", "Smoła", -1)
+		await process_frame
+		_button(JOY_BUTTON_B, true)
+		_button(JOY_BUTTON_B, false)
+		if not club.inside or club._night_on:
+			fails.append("ACT-01: the first B must close Do świtu and leave the room open")
+		if by_button:
+			_button(JOY_BUTTON_DPAD_RIGHT, true)
+			_button(JOY_BUTTON_DPAD_RIGHT, false)
+			var focused := root.gui_get_focus_owner()
+			if not focused is Button or not club._ui.is_ancestor_of(focused):
+				fails.append("ACT-01: the D-pad must focus a club button")
+		var leave_button := JOY_BUTTON_A if by_button else JOY_BUTTON_B
+		_button(leave_button, true)
+		_button(leave_button, false)
+		await process_frame
+		if club.inside:
+			fails.append("ACT-01: the pad must leave the club room via %s" % ("WYJDŹ" if by_button else "B"))
+			club.leave()
+	club.free()
 
 
 ## P15: the pad's A presses the context button (hud.gd `press_pill`, main.gd `_primary`).

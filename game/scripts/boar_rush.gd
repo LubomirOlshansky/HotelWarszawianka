@@ -933,7 +933,7 @@ func _card(head: Array, body: Array, lines: Array, fly: bool) -> void:
 	hud.hide_banner()
 	_banner_t = 0.0
 	var title := boars_words(_caught)
-	card_ticket = {"big": Lang.pick(title[0], title[1]), "lines": lines, "body": true}
+	card_ticket = {"big": title, "lines": lines, "body": true}
 	hud.cue("win" if _caught > 0 else "fail")
 	var buttons := PackedStringArray(["%s|%s" % _say("again"), "OK"])
 	if fly:

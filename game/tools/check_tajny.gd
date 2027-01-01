@@ -1294,10 +1294,10 @@ func _delivery_choice() -> void:
 		_choice_fits(screen)
 		_choice_waits(guide, screen, i, game)
 		if i == ui.DISMISS:
-			game.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-			_expect(guide._delivery_screen == null and not paused and game.pause_requests == 0,
-					"Android Back dismisses the choice without opening Pause on the same press")
-		screen.buttons[i].pressed.emit()
+			_expect(guide.back() and guide._delivery_screen == null and not paused and game.pause_requests == 0,
+					"Back after the grace period dismisses the choice without opening Pause")
+		else:
+			screen.buttons[i].pressed.emit()
 		screen.buttons[i].pressed.emit()
 		_expect(not held[0] and not hud.alone_now() and guide._delivery_screen == null and beats.size() == 2,
 				"one shown event and one pick, even on a double press")
@@ -1364,7 +1364,7 @@ func _choice_fits(screen: First10.DeliveryChoice) -> void:
 ## The choice opens over the driving with a button where GAS was: a thumb that goes on tapping the pedal, or lets go of
 ## it late, picks nothing; a press after a moment's rest does.
 func _choice_waits(guide: First10, screen: First10.DeliveryChoice, i: int, game: DareGame) -> void:
-	game.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_expect(guide.back(), "the choice owns Back")
 	_expect(guide._delivery_screen == screen and paused and game.pause_requests == 0,
 			"Android Back has no effect inside the choice's grace period")
 	var down := InputEventMouseButton.new()

@@ -104,6 +104,8 @@ const PARTS: Array[Dictionary] = [
 			"blurb": ["Prędkość +4 %, start +8 %, ciąg w górze +10 % za poziom.", "Top speed +4 %, launch +8 %, top-end pull +10 % a level."],
 			"prices": [120, 220, 320], "top": 0.04, "pull": 0.08, "high": 0.1},
 ]
+## These cars keep their factory wing when the player owns the GT wing.
+const OWN_WING := ["bawarka", "mruczelago"]
 ## The looks: id, name, price (Mirek's words on them are dialogue.json "garage" tags `wing`, `neon`
 ## and `wing_buy`, `neon_buy`).
 const LOOKS: Array[Dictionary] = [

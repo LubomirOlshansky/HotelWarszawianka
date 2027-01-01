@@ -2711,8 +2711,11 @@ func _input(event: InputEvent) -> void:
 		var d := event as InputEventScreenDrag
 		if not _touches.has(d.index):
 			return
-		if d.index == _hold_index and d.position.distance_to(_hold_at) > HOLD_SLOP * pt:
-			_cancel_hold()  # a drag: a pan
+		if d.index == _hold_index:
+			if d.position.distance_to(_hold_at) > HOLD_SLOP * pt:
+				_cancel_hold()
+				_touches[d.index] = d.position  # pan from the point where the hold ended
+			return
 		if _touches.size() == 1:
 			centre -= (d.position - _touches[d.index]) / ppm
 			_touches[d.index] = d.position

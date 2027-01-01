@@ -111,6 +111,7 @@ func _run() -> void:
 	_forget_file()
 	_words()
 	_open()
+	_check_rival_swap()
 	_ways()
 	_phone()
 	for t: Dictionary in _q.tours:
@@ -120,6 +121,7 @@ func _run() -> void:
 	_bumped_clue()
 	_careless(_q.tours[0])
 	_lost(_q.tours[1])
+	_passed_last_stop()
 	_given_up(_q.tours[2])
 	_pinches()
 	_world.free()
@@ -424,6 +426,17 @@ func _bumped_clue() -> void:
 		_q.drop(true)
 
 
+## MY CAR keeps the starting car while a rival race is on.
+func _check_rival_swap() -> void:
+	const Rivals := preload("res://scripts/rivals.gd")
+	var rival := Rivals.new()
+	rival.state = Rivals.State.RACE
+	_ok(Garage.car_races(_car, null, rival), "MONEY-01: a rival race must block MY CAR")
+	rival.state = Rivals.State.CRUISE
+	_ok(not Garage.car_races(_car, null, rival), "MONEY-01: cruising rivals leave MY CAR available")
+	rival.free()
+
+
 func _get_in(t: Dictionary) -> void:
 	# Driven into at speed the circle asks by itself (start_circle.gd); after a no the button stays for a bus that stands.
 	_q.starts = StartCircle.new()
@@ -696,6 +709,28 @@ func _lost(t: Dictionary) -> void:
 	_tick()
 	_car.bumped.emit(null, 6.0)
 	_ok(_q.stars == 4, "B5 a hit in the tour before covers this one's (%d stars)" % _q.stars)
+	_q.drop(true)
+
+
+## The glass tour's last stop lies before the end of its ribbon.
+func _passed_last_stop() -> void:
+	var tour: Dictionary = _q.tours.filter(func(t: Dictionary) -> bool: return t["id"] == "szklo")[0]
+	_get_in(tour)
+	_q._stop = _q._stops().size() - 1
+	var stop_m := float(_q._stops()[_q._stop]["m"])
+	_q._aim()
+	_q._m = stop_m
+	_at(float(_q._ribbon.metres[-1]))
+	_kmh = 20.0
+	_tick(0.5)
+	var distance := _flat(_car.global_position).distance_to(_flat(_q.target_position()))
+	_ok(_q.stage == BusTour.Stage.DRIVE and not _q._off and distance > BusTour.QUEUE,
+			"ACT-02: the bus is past the final circle and still on the route")
+	_ok(absf(float(_hud.distance.trim_suffix(" m")) - distance) < 2.0,
+			"ACT-02: the status shows the distance back to the final stop")
+	_at(stop_m)
+	_stand()
+	_ok(_q.stage == BusTour.Stage.LAST, "ACT-02: returning to the circle still arrives")
 	_q.drop(true)
 
 

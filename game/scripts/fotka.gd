@@ -391,6 +391,11 @@ static func snap(vp: Viewport, cut: Rect2, out: Vector2i) -> Image:
 	return img
 
 
+## The ordinary photo result follows the file-write outcome in both languages.
+static func saved_words(path: String) -> Array:
+	return ["ZAPISANO", "SAVED"] if not path.is_empty() else ["NIE ZAPISANO ZDJĘCIA", "PHOTO NOT SAVED"]
+
+
 ## Takes the photo: the UI off for a frame, the screen saved as a PNG, a Kadr checked. Returns
 ## the path ("" when the screen gave no image: the headless runs).
 func shoot() -> String:
@@ -408,6 +413,7 @@ func shoot() -> String:
 		path = "%s/fotka_%04d%02d%02d_%02d%02d%02d_%03d.png" % [PHOTOS, t["year"], t["month"], t["day"], t["hour"],
 				t["minute"], t["second"], Time.get_ticks_msec() % 1000]
 		if img.save_png(path) != OK:
+			DirAccess.remove_absolute(path)
 			path = ""
 	last_path = path
 	if blip.is_valid():
@@ -417,7 +423,7 @@ func shoot() -> String:
 	if log_on:
 		print("fotka: saved %s (%dx%d)" % [ProjectSettings.globalize_path(path) if path != "" else "nothing (no image here)",
 				img.get_width() if img != null else 0, img.get_height() if img != null else 0])
-	var said := [Lang.pick("ZAPISANO", "SAVED"), ""]
+	var said := saved_words(path)
 	if not k.is_empty():
 		said = _kadr(k, path)
 	elif log_on:
