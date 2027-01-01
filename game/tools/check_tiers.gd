@@ -857,13 +857,7 @@ func _check_first_launch() -> void:
 	LoadYield.let_go()
 	if not held_back or not LoadYield._settlers.is_empty() or Time.get_ticks_msec() - LoadYield._settle_from > 2000:
 		problems.append("loading bar: the wait for the shaders does not hold, or outlives the game")
-	# The scripts read beside the build are there, and are what main.gd loads: a renamed one would be read twice.
-	for late: String in LoadYield.LATE:
-		var path := "res://scripts/%s.gd" % late
-		if not ResourceLoader.exists(path):
-			problems.append("loading bar: %s is to be read beside the build and is not there" % path)
-		elif not late.contains("/") and not main_text.contains("load(\"%s\")" % path):
-			problems.append("loading bar: main.gd does not load %s any more" % path)
+	_check_late_scripts(main_text)
 	# A saved pipelines file with bytes its header doesn't count is no file to the engine: it counts as none.
 	# Mending puts the last whole save back; without one it cuts the file, or drops it when most is missing
 	# (the A56, 2026-12-25). A whole, a half-written and a strange file stay. The note for the next start is
@@ -940,6 +934,51 @@ func _save_pipes(path: String, mark: int, told: int, more: int, driver: int) -> 
 	file.store_32(driver)
 	file.store_buffer(_zeros(LoadYield.PIPES_HEADER - 20 + told + more))
 	file.close()
+
+
+## Scan main.gd's load calls, including named script paths, so a new startup load needs a LATE entry
+## or an explicit reason it is outside the queue.
+func _check_late_scripts(main_text: String) -> void:
+	var exceptions := {
+		"hud": "already requested with the map files in _start_preloads",
+		"dev_harness": "test flags only",
+		"collider_view": "--colliders only",
+		"debug_roads": "--debug-roads only",
+		"club": "loaded on first entry, only entered during the build with a test flag",
+		"lounge": "loaded on first entry, only entered during the build with a test flag",
+	}
+	var indirect := {"landmarks/jarmark": true}  # _build_places calls jarmark_rides.gd, which loads the kit.
+	var paths := {}
+	var path_const := RegEx.create_from_string('(?m)^const ([A-Z_0-9]+)\\s*:?=\\s*"res://scripts/([\\w/]+)\\.gd"')
+	for hit: RegExMatch in path_const.search_all(main_text):
+		paths[hit.get_string(1)] = hit.get_string(2)
+	var loaded := {}
+	var preloaded := {}
+	var script_call := RegEx.create_from_string('#[^\\n]*|\\b(preload|load)\\s*\\(\\s*(?:"res://scripts/([\\w/]+)\\.gd"|([A-Z_0-9]+))\\s*\\)')
+	for hit: RegExMatch in script_call.search_all(main_text):
+		var name := hit.get_string(2)
+		if name.is_empty():
+			name = paths.get(hit.get_string(3), "")
+		if name.is_empty():
+			continue
+		if hit.get_string(1) == "preload":
+			preloaded[name] = true
+		else:
+			loaded[name] = true
+	for name: String in loaded:
+		if name not in LoadYield.LATE and not exceptions.has(name):
+			problems.append("loading bar: main.gd loads %s but it is missing from LoadYield.LATE" % name)
+	for hit: RegExMatch in RegEx.create_from_string('LoadYield\\.tick\\("[^"]*", "([^"]*)"\\)').search_all(main_text):
+		if hit.get_string(1) not in LoadYield.LATE:
+			problems.append("loading bar: main.gd waits for %s, which is not in LoadYield.LATE, so it doesn't wait" % hit.get_string(1))
+	for late: String in LoadYield.LATE:
+		var path := "res://scripts/%s.gd" % late
+		if preloaded.has(late):
+			problems.append("loading bar: main.gd preloads %s, which is also in LoadYield.LATE" % path)
+		if not ResourceLoader.exists(path):
+			problems.append("loading bar: %s is to be read beside the build and is not there" % path)
+		elif not loaded.has(late) and not indirect.has(late):
+			problems.append("loading bar: main.gd does not load %s any more" % path)
 
 
 func _zeros(n: int) -> PackedByteArray:

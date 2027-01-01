@@ -46,6 +46,7 @@ const Wallet := preload("res://scripts/wallet.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Main := preload("res://scripts/main.gd")
+const Missions := preload("res://scripts/missions.gd")
 const Activity := preload("res://scripts/activity.gd")
 const ChairLobby := preload("res://scripts/chair_lobby.gd")
 const ChairMatch := preload("res://scripts/chair_match.gd")
@@ -601,7 +602,7 @@ func _venue_cards(hud: CanvasLayer) -> void:
 		fails.append("S3-48 a call replacing the bouncer card must take input only for its own button")
 	hud.hide_card()
 	rave.close_card()
-	var rescue := Main.Missions.new()
+	var rescue := Missions.new()
 	game.add_child(rescue)
 	rescue.set_process(false)
 	rescue.hud = hud
@@ -610,8 +611,8 @@ func _venue_cards(hud: CanvasLayer) -> void:
 	rescue.add_child(rescue.map)
 	rescue._beacon = Node3D.new()
 	rescue.add_child(rescue._beacon)
-	rescue._pickup = Main.Missions.Beacon.new()
-	rescue._dropoff = Main.Missions.Beacon.new()
+	rescue._pickup = Missions.Beacon.new()
+	rescue._dropoff = Missions.Beacon.new()
 	for beacon: Node3D in [rescue._pickup, rescue._dropoff]:
 		rescue.add_child(beacon)
 		beacon.setup(Color.WHITE, Color.BLACK)
@@ -622,13 +623,13 @@ func _venue_cards(hud: CanvasLayer) -> void:
 	await process_frame
 	_button(JOY_BUTTON_X, true)
 	_button(JOY_BUTTON_X, false)
-	if rescue.state != Main.Missions.State.CLOSED or hud.card_showing():
+	if rescue.state != Missions.State.CLOSED or hud.card_showing():
 		fails.append("S3-49 X on rescue success must return to FREE ROAM")
 	rescue.accept()
 	rescue._time_left = 0.01
 	rescue.tick(0.02, Vector3.ZERO, 30.0, false)
 	await process_frame
-	if rescue.state != Main.Missions.State.RESULT or not hud.card_is(rescue):
+	if rescue.state != Missions.State.RESULT or not hud.card_is(rescue):
 		fails.append("S3-48 the moving rescue must time out with its result card up")
 	for button: JoyButton in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
 		_button(button, true)
@@ -639,7 +640,7 @@ func _venue_cards(hud: CanvasLayer) -> void:
 	_button(JOY_BUTTON_A, true)
 	_button(JOY_BUTTON_A, false)
 	_axis(JOY_AXIS_LEFT_X, 0.0)
-	if rescue.state != Main.Missions.State.PICKUP or hud.card_showing():
+	if rescue.state != Missions.State.PICKUP or hud.card_showing():
 		fails.append("S3-48 a steering flick while moving must leave A on TRY AGAIN")
 	game.free()
 
