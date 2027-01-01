@@ -43,6 +43,7 @@ var _next := 0
 
 
 func _ready() -> void:
+	add_to_group("money_pop")  # museum_reveal.gd shows the pay itself and hides these
 	for k in POPS:
 		var l := Label3D.new()
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED

@@ -28,6 +28,9 @@ const ASIDE := 0.2
 const STONE := Color("#a98f63")
 const STONE_DARK := Color("#7d6a50")
 
+## --far-palace=0 (a test run): the same road without it, for its cost.
+static var on := true
+
 var _stamp := -1
 
 
@@ -54,6 +57,8 @@ func _process(_dt: float) -> void:
 
 ## How much of it shows with the lens at `p` seeing `far` metres: 0 out of the corridor, 1 well inside it.
 static func share(p: Vector2, far: float) -> float:
+	if not on:
+		return 0.0
 	var road := ROAD_B - ROAD_A
 	var long := road.length()
 	var along := (p - ROAD_A).dot(road / long)

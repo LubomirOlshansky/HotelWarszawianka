@@ -9425,7 +9425,7 @@
     ["GOŚĆ WESELNY! +{n} RESPEKTU", "WEDDING GUEST! +{n} RESPECT", {"only": "wed_guest"}]
   ],
   "story_hooks": [
-    ["Cały czas prosto, do muzeum. Sos w prawo.", "Straight on, to the museum. Sauce goes right.", {"only": "first_turn"}],
+    ["Prosto do muzeum. Nie jedz po drodze.", "Straight on to the museum. No eating.", {"only": "first_turn"}],
     ["Zdzich z budki. Mam cię jako „Dowozi”. Kebabulo pyta o numer.", "Zdzich from the stand. Saved you as “Delivers”. Kebabulo wants your number.", {"only": "first_done"}],
     ["„Dowozi”? Tu Kebabulo. Zdzich mówi, że można na tobie polegać.", "“Delivers”? Kebabulo here. Zdzich says I can count on you.", {"only": "open_tajny"}],
     ["Bartek z liceum pyta na czacie, do ilu kilo dowozisz.", "Bartek from school is asking in chat how much weight you can deliver.", {"only": "close_tajny"}],
@@ -10711,7 +10711,7 @@
     ["CO TERAZ?", "WHAT NEXT?", {"only": "title"}],
     ["GŁÓWNA HISTORIA", "MAIN STORY", {"only": "main"}],
     ["HELIKOPTER KEBABULA", "KEBABULO’S HELICOPTER", {"only": "story_title"}],
-    ["Kup kebab u Kemala. Potem helikopter jest twój.", "Get a kebab at Kemal’s. Then it’s yours to fly.", {"only": "story_line"}],
+    ["Kebab od Kemala pod Palmę. Wracasz helikopterem.", "Kemal’s kebab to the Palm. You fly back.", {"only": "story_line"}],
     ["JADĘ DO KEMALA", "DRIVE TO KEMAL’S", {"only": "story_go"}],
     ["ZBIERZ DZIKI", "ROUND UP THE BOARS", {"only": "boars_title"}],
     ["60 sekund: zbierz ile się da, pobij wynik.", "60 seconds: grab all you can, beat your score.", {"only": "boars_line"}],

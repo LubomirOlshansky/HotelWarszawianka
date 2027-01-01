@@ -2203,7 +2203,7 @@ func _s_j_names() -> void:
 	_close_result()
 	q.start_kebab(fs)
 	_sync()
-	_ok(float(q._order["road"]) >= 400.0 and int(q.pinned) == -1, "J: after it was delivered, the next order there is an ordinary one (400 m or more)")
+	_ok(float(q._order["road"]) >= JobPlaces.DELIVERY_MIN and not bool(q._order.get("first", false)) and int(q.pinned) == -1, "J: after it was delivered, the next order there is an ordinary one (%.0f m)" % float(q._order["road"]))
 	_turn_down()
 	var other := 1 if fs != 1 else 0
 	q.pin_first(fs)

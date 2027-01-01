@@ -388,6 +388,7 @@ var _slow_last_d := INF  # the last tick's distance to the stand's ring: closing
 ## The guided door's cue: the last tick's distance, and told once this delivery.
 var _door_last_d := INF
 var _door_told := false
+var _door_still := 0.0  # s without moving on the way to the door
 ## Back after a long gap (`welcome_due`): armed at `begin`, spent on the cue or on the first drive.
 var _welcome := false
 ## --first-race: Janusz rolls up this many seconds into the run, whatever the guide (screenshots,
@@ -1422,8 +1423,11 @@ func _road_lesson(dt: float) -> int:
 ## The side of the turn STEER teaches now, 0 none (pure, for check_first10.gd): `turn` is the route's
 ## next one (target_route.gd `next_turn`). The last SLOW_NEAR m before the door belong to its own cue.
 static func steer_due(turn: Dictionary, speed: float, door_m: float) -> int:
-	if door_m < SLOW_NEAR or float(turn.get("dist_m", INF)) > clampf(speed * STEER_LEAD_S, STEER_NEAR, STEER_FAR):
+	var turn_m := float(turn.get("dist_m", INF))
+	if door_m < SLOW_NEAR or turn_m > clampf(speed * STEER_LEAD_S, STEER_NEAR, STEER_FAR):
 		return 0
+	if turn_m > door_m - Jobs.ARRIVE:
+		return 0  # the line's last bend, from the lane to the door's kerb: a stop, not a turn
 	return int(turn.get("side", 0))
 
 
@@ -1523,7 +1527,8 @@ func _door_tick() -> void:
 	var on: bool = jobs.first_on() and int(jobs.stage) == Jobs.Stage.DELIVER
 	var at: Vector3 = jobs.target_position() if on else Vector3.INF
 	if at == Vector3.INF:
-		if up in ["door_lift", "door_brake"]:
+		_door_still = 0.0
+		if up in ["door_lift", "door_brake", "door_go"]:
 			hud.coach_off(up)
 		_door_last_d = INF
 		_door_told = false  # told once per delivery, as the comment says (14 Dec review)
@@ -1531,7 +1536,16 @@ func _door_tick() -> void:
 	var d := Vector2(car.global_position.x - at.x, car.global_position.z - at.z).length()
 	var closing := d < _door_last_d
 	_door_last_d = d
-	var cue := door_cue(d, (car.vel as Vector3).length(), closing, up in ["door_lift", "door_brake"])
+	var speed := (car.vel as Vector3).length()
+	# Let go for the pickup's film and not pressed again since: GAS once more, for a car standing far from the door.
+	_door_still = _door_still + TICK if speed < MOVING else 0.0
+	if _door_still >= FIRST_FINGER_IDLE and d >= SLOW_NEAR:
+		hud.coach("door_go", _lesson_words(LESSON_STEPS[LessonSteps.LessonStep.GAS], false, 0), hud.gas_target(), 4.0)
+		return
+	if up == "door_go":
+		hud.coach_off(up)
+		return
+	var cue := door_cue(d, speed, closing, up in ["door_lift", "door_brake"])
 	if cue == "":
 		if up in ["door_lift", "door_brake"]:
 			hud.coach_off(up)

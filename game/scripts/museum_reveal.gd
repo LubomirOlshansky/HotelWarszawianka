@@ -49,6 +49,12 @@ func setup(banner: MuseumBanner, cam: Camera3D, palace: FarPalace, ground: float
 	_palace = palace
 	_ground = ground
 	_kept = Vector3(cam.fov, cam.near, cam.far)
+	_sums_up(cam, false)
+
+
+## The sum over the car (money_pop.gd) would stand in the picture beside the shot's own.
+static func _sums_up(cam: Camera3D, on: bool) -> void:
+	cam.get_tree().set_group("money_pop", "visible", on)
 
 
 func _ready() -> void:
@@ -161,6 +167,7 @@ func _end() -> void:
 		_cam.fov = _kept.x
 		_cam.near = _kept.y
 		_cam.far = _kept.z
+		_sums_up(_cam, true)
 	if is_instance_valid(_palace):
 		_palace.visible = false
 	super()

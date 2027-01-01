@@ -100,11 +100,11 @@ const PASAZ := [-172.0, 116.0, 63.0, 74.0]
 const PASAZ_MASTS := [[-139.53, 66.57], [-115.47, 67.32], [-106.25, 72.35], [-79.97, 68.27],
 		[-52.51, 72.75], [-40.61, 67.47], [-15.0, 68.0], [10.0, 68.0], [33.22, 68.94], [76.5, 69.06],
 		[100.0, 67.5]]
-## First scene item 6 (2026-11-02): Marszałkowska's two pavements from Widok to the tram stop north
-## of the museum, [s0, s1, t0, t1] in the frame above: the west one between the museum's edge and the
+## First scene item 6 (2026-11-02): Marszałkowska's two pavements from Widok to Królewska, past the
+## new start: [s0, s1, t0, t1] in the frame above: the west one between the museum's edge and the
 ## tree row, the east one from the kerb to the stores' arcades. Walkers there are denser while the
 ## view is on the start (pedestrians.gd set_busy).
-const BUSY_BANDS := [[-200.0, 330.0, -30.0, -13.0], [-200.0, 330.0, 22.0, 37.0]]
+const BUSY_BANDS := [[-200.0, 590.0, -30.0, -13.0], [-200.0, 590.0, 22.0, 37.0]]
 ## The round concrete tubs along the east kerb, the street's signature in every photo of 2024-26
 ## (31 Dec 2026), as `s` in the frame at t TUB_T: by Junior and by the towers' pavilions. Left out:
 ## the crossings, the kebab ring at s 151 with room to drive up to it, the lamps and the stop.
