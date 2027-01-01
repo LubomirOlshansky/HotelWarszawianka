@@ -82,7 +82,7 @@ static func late_more() -> void:
 			_late_in.append(ResourceLoader.load_threaded_get(path))
 		elif ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_late_done[path] = true
-	while not _late_left.is_empty() and _late_coming.size() < LATE_AT_ONCE:
+	while not _late_left.is_empty() and _late_coming.size() - _late_done.size() < LATE_AT_ONCE:
 		var path := "res://scripts/%s.gd" % _late_left.pop_front()
 		if ResourceLoader.load_threaded_request(path) == OK:
 			_late_coming.append(path)
