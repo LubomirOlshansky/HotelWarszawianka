@@ -1,0 +1,670 @@
+{
+  "street": "Targowa",
+  "walls": [
+    {
+      "id": "targowa_01",
+      "a": [683.4, -2440.2],
+      "b": [690.8, -2429.8],
+      "len": 12.8,
+      "kit": "kamienica",
+      "seed": 1,
+      "base": "#c6b3a7",
+      "plinth": "#80746d",
+      "frame": "#e6dbce",
+      "units": [
+        {"k": "gate", "at": 1.8, "w": 3.1, "arch": true, "number": "78"},
+        {"k": "door", "at": 8.05, "w": 1.65, "glazed": true, "paint": "#655b54"},
+        {"k": "shop", "at": 11.05, "w": 2.9, "trade": "optyk", "paint": "#b8aca0"}
+      ],
+      "signs": [
+        {"over": [6.25, 12.5], "text": "OKULARY", "style": "white box, dark red letters"}
+      ],
+      "awnings": [],
+      "src": "Mapillary 2026-06, strips 1–3; map address",
+      "sure": "medium",
+      "note": "Older rendered frontage. Strip 1 shows a segmental arch clipped at the left and an optician’s glazed door and display on the right. The other strips put different bays against the same ticks. The left arch span is approximate."
+    },
+    {
+      "id": "targowa_02",
+      "a": [1024.0, -1956.0],
+      "b": [1032.3, -1948.8],
+      "len": 11.0,
+      "kit": "kamienica",
+      "seed": 2,
+      "base": "#c3b499",
+      "plinth": "#8b7f70",
+      "frame": "#d8cbb6",
+      "units": [
+        {"k": "window", "at": 2.95, "w": 1.2},
+        {"k": "door", "at": 6.0, "w": 1.45, "paint": "#635344"},
+        {"k": "window", "at": 9.1, "w": 1.2}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Map outline and height; no strip",
+      "sure": "low",
+      "note": "First part of one shallow, low building (02–05). Older masonry is a working assumption. The door and bays are inferred, and there are no mapped trades."
+    },
+    {
+      "id": "targowa_03",
+      "a": [1032.3, -1948.8],
+      "b": [1039.3, -1942.6],
+      "len": 9.4,
+      "kit": "kamienica",
+      "seed": 3,
+      "base": "#c3b499",
+      "plinth": "#8b7f70",
+      "frame": "#d8cbb6",
+      "units": [
+        {"k": "window", "at": 1.1, "w": 1.15},
+        {"k": "window", "at": 4.2, "w": 1.2},
+        {"k": "window", "at": 7.3, "w": 1.2}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Map outline and height; no strip",
+      "sure": "low",
+      "note": "Middle segment of the same low building. The window axes continue across the map split. Openings and finish are unverified."
+    },
+    {
+      "id": "targowa_04",
+      "a": [1039.3, -1942.6],
+      "b": [1045.4, -1937.3],
+      "len": 8.1,
+      "kit": "kamienica",
+      "seed": 4,
+      "base": "#c3b499",
+      "plinth": "#8b7f70",
+      "frame": "#d8cbb6",
+      "units": [
+        {"k": "window", "at": 1.0, "w": 1.15},
+        {"k": "window", "at": 4.1, "w": 1.2},
+        {"k": "window", "at": 7.2, "w": 1.15}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Map outline and height; no strip",
+      "sure": "low",
+      "note": "Same building as 02–03. Three inferred window axes continue the frontage. There is no separate address or trade at this segment."
+    },
+    {
+      "id": "targowa_05",
+      "a": [1045.4, -1937.3],
+      "b": [1056.3, -1927.8],
+      "len": 14.5,
+      "kit": "kamienica",
+      "seed": 5,
+      "base": "#c3b499",
+      "plinth": "#8b7f70",
+      "frame": "#d8cbb6",
+      "units": [
+        {"k": "window", "at": 2.2, "w": 1.2},
+        {"k": "window", "at": 5.25, "w": 1.2},
+        {"k": "door", "at": 8.3, "w": 1.4, "paint": "#635344"},
+        {"k": "window", "at": 11.0, "w": 1.2},
+        {"k": "window", "at": 13.6, "w": 1.05}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Map outline and height; no strip",
+      "sure": "low",
+      "note": "Last segment of the low building. Assumed windows and a secondary door. The map puts no shop on this wall."
+    },
+    {
+      "id": "targowa_06",
+      "a": [1067.6, -1918.1],
+      "b": [1078.1, -1908.7],
+      "len": 14.1,
+      "kit": "kamienica",
+      "seed": 6,
+      "base": "#bbaa92",
+      "plinth": "#8d8071",
+      "frame": "#d4c8b8",
+      "units": [
+        {"k": "gate", "at": 1.9, "w": 2.9, "arch": false, "number": "48"},
+        {"k": "window", "at": 5.1, "w": 1.25},
+        {"k": "window", "at": 8.1, "w": 1.3},
+        {"k": "window", "at": 11.2, "w": 1.25}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Map outline, apartment use and address; no strip",
+      "sure": "low",
+      "note": "Older tenement is inferred from the footprint. The number is mapped near the left end. The position and square head of the passage are provisional."
+    },
+    {
+      "id": "targowa_07",
+      "a": [1119.0, -1871.9],
+      "b": [1134.3, -1858.4],
+      "len": 20.4,
+      "kit": "blok",
+      "seed": 7,
+      "base": "#a8ada9",
+      "plinth": "#656c6c",
+      "frame": "#c4c9c5",
+      "units": [
+        {"k": "window", "at": 2.0, "w": 2.4, "dark": true, "paint": "#465455"},
+        {"k": "window", "at": 6.15, "w": 2.55, "paint": "#596769"},
+        {"k": "door", "at": 10.4, "w": 2.65, "glazed": true, "paint": "#576468"},
+        {"k": "window", "at": 13.75, "w": 2.8, "paint": "#596769"},
+        {"k": "window", "at": 17.05, "w": 1.95, "dark": true, "paint": "#6f7a77"}
+      ],
+      "signs": [
+        {"over": [5.4, 13.6], "text": "BANK", "style": "white letters, lit"}
+      ],
+      "awnings": [],
+      "src": "Mapillary 2026-05, strips 1–3; map bank and two ATMs",
+      "sure": "medium",
+      "note": "Balcony slab block with a recessed bank below a broad pale canopy. Cars and a railing cut across the thresholds. Central glazing and right-hand machine bays are distinguishable, but their edges shift between strips. The two ATMs belong to the bank frontage."
+    },
+    {
+      "id": "targowa_08",
+      "a": [1139.3, -1853.9],
+      "b": [1153.7, -1841.1],
+      "len": 19.3,
+      "kit": "kamienica",
+      "seed": 8,
+      "base": "#c9c2b5",
+      "plinth": "#8b8478",
+      "frame": "#e2dfd5",
+      "units": [
+        {"k": "window", "at": 2.15, "w": 1.15, "paint": "#414942"},
+        {"k": "window", "at": 4.1, "w": 1.2},
+        {"k": "window", "at": 6.4, "w": 1.55},
+        {"k": "gate", "at": 9.25, "w": 2.55, "arch": true, "number": "40"},
+        {"k": "window", "at": 12.3, "w": 1.55, "paint": "#c5c4b7"},
+        {"k": "shop", "at": 14.6, "w": 1.75, "trade": "piekarnia", "blade": "pretzel", "paint": "#72766f"},
+        {"k": "window", "at": 16.95, "w": 1.65, "paint": "#c5c4b7"}
+      ],
+      "signs": [
+        {"over": [11.55, 17.85], "text": "PIEC CHLEBA", "style": "dark red box, cream letters"}
+      ],
+      "awnings": [],
+      "src": "Mapillary 2026-05, strips 1–2; map bakery",
+      "sure": "medium",
+      "note": "Older plastered tenement. The shallow entrance arch and red bakery fascia are clear. The bakery has separate glazed bays under one fascia. Trees and the road rail obscure the left bays and the bottoms of the shops. Strip 1 sets the positions."
+    },
+    {
+      "id": "targowa_09",
+      "a": [1198.2, -1801.6],
+      "b": [1210.3, -1791.5],
+      "len": 15.8,
+      "kit": "kamienica",
+      "seed": 9,
+      "base": "#c6b5a3",
+      "plinth": "#82766b",
+      "frame": "#ddd2c4",
+      "units": [
+        {"k": "window", "at": 1.9, "w": 1.25},
+        {"k": "window", "at": 4.9, "w": 1.25},
+        {"k": "door", "at": 7.9, "w": 1.5, "paint": "#594a41"},
+        {"k": "window", "at": 10.9, "w": 1.25},
+        {"k": "window", "at": 13.9, "w": 1.25}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Map outline and height; no strip",
+      "sure": "low",
+      "note": "The height and nearby older houses support a tenement rhythm. The entrance and finish are inferred. No trade is pinned to this wall."
+    },
+    {
+      "id": "targowa_10",
+      "a": [1344.7, -1709.0],
+      "b": [1350.2, -1703.7],
+      "len": 7.6,
+      "kit": "biuro",
+      "seed": 10,
+      "base": "#aab7ba",
+      "plinth": "#5d5650",
+      "frame": "#48433d",
+      "units": [
+        {"k": "shop", "at": 3.8, "w": 7.0, "trade": "moda", "paint": "#433832", "band": ["#a26844", "UBRANIA"]}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2025-11 and 2026-05, strips 1–3",
+      "sure": "high",
+      "note": "Modern glazed commercial building. Strip 1 shows one continuous clothing display behind dark mullions and a warm orange band. Strip 2 shows the curtain wall and another glimpse of the band. Strip 3 is roadway. The entrance cannot be located within this slice."
+    },
+    {
+      "id": "targowa_11",
+      "a": [1437.4, -1583.2],
+      "b": [1429.1, -1587.8],
+      "len": 9.5,
+      "kit": "biuro",
+      "seed": 11,
+      "base": "#b9b6ad",
+      "plinth": "#797872",
+      "frame": "#615e58",
+      "units": [
+        {"k": "window", "at": 1.55, "w": 1.85, "paint": "#514f49"},
+        {"k": "shop", "at": 4.4, "w": 2.95, "trade": "restauracja", "paint": "#45524e"},
+        {"k": "window", "at": 7.55, "w": 2.1, "paint": "#514f49"}
+      ],
+      "signs": [
+        {"over": [1.4, 7.6], "text": "MAKARON", "style": "cream letters, lit"}
+      ],
+      "awnings": [],
+      "src": "Mapillary 2025-10, strip 1 unusable; map restaurant",
+      "sure": "low",
+      "note": "The strip shows a vehicle and a cropped background. This is one segment of a multi-storey commercial footprint. The restaurant door and flanking glass are inferred from the point around 4.4 m. The finish is provisional."
+    },
+    {
+      "id": "targowa_12",
+      "a": [1447.2, -1577.8],
+      "b": [1440.7, -1581.4],
+      "len": 7.4,
+      "kit": "biuro",
+      "seed": 12,
+      "base": "#b9b6ad",
+      "plinth": "#797872",
+      "frame": "#615e58",
+      "units": [
+        {"k": "window", "at": 2.0, "w": 2.65, "paint": "#514f49"},
+        {"k": "window", "at": 5.35, "w": 2.65, "paint": "#514f49"}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2025-10, strip 1 unusable; map outline",
+      "sure": "low",
+      "note": "A car fills the strip. Same commercial footprint as 11, with no mapped trade on this segment. Two glazed bays and their finishes are provisional."
+    },
+    {
+      "id": "targowa_13",
+      "a": [1531.7, -1601.2],
+      "b": [1554.1, -1589.3],
+      "len": 25.4,
+      "kit": "biuro",
+      "seed": 13,
+      "base": "#b5aaa1",
+      "plinth": "#79756e",
+      "frame": "#575950",
+      "units": [
+        {"k": "window", "at": 1.95, "w": 1.25},
+        {"k": "window", "at": 4.95, "w": 1.3},
+        {"k": "window", "at": 7.85, "w": 1.4},
+        {"k": "shop", "at": 10.9, "w": 3.05, "trade": "spozywczy", "paint": "#5c6a55"},
+        {"k": "window", "at": 14.3, "w": 1.55},
+        {"k": "window", "at": 17.3, "w": 1.5},
+        {"k": "window", "at": 20.1, "w": 1.35},
+        {"k": "window", "at": 22.25, "w": 1.35},
+        {"k": "door", "at": 24.25, "w": 1.55, "glazed": true, "paint": "#526358"}
+      ],
+      "signs": [
+        {"over": [8.85, 13.25], "text": "SKLEPIK", "style": "green painted board"}
+      ],
+      "awnings": [],
+      "src": "Mapillary 2026-05, strips 1–3; map convenience shop, bank and ATM",
+      "sure": "medium",
+      "note": "Mixed-use block with a modern pale panelled corner. Right-hand glazing is partly visible. Motion blur, cars, trees and an advertising column obscure most of the wall. The convenience opening at 10.9 m and the bank entrance near the right end follow the map."
+    },
+    {
+      "id": "targowa_14",
+      "a": [1571.4, -1578.0],
+      "b": [1580.8, -1572.7],
+      "len": 10.8,
+      "kit": "kamienica",
+      "seed": 14,
+      "base": "#c6c2b6",
+      "plinth": "#888178",
+      "frame": "#d6d1c7",
+      "units": [
+        {"k": "window", "at": 1.45, "w": 1.2},
+        {"k": "window", "at": 4.25, "w": 1.2},
+        {"k": "window", "at": 7.1, "w": 1.15},
+        {"k": "window", "at": 9.85, "w": 1.05}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2026-05 and 2026-11, strips 1–3; map address and same-house strip 15",
+      "sure": "low",
+      "note": "The strips mostly show the modern building across Skaryszewska. The older building appears at the far right in strip 1 and is clearer in strip 15. The plaster and window rhythm follow that continuation. The projected address is no evidence of a door on this wall."
+    },
+    {
+      "id": "targowa_15",
+      "a": [1580.8, -1572.7],
+      "b": [1593.8, -1565.5],
+      "len": 14.9,
+      "kit": "kamienica",
+      "seed": 15,
+      "base": "#c6c2b6",
+      "plinth": "#888178",
+      "frame": "#d6d1c7",
+      "units": [
+        {"k": "door", "at": 1.95, "w": 1.0, "glazed": true, "paint": "#5e6357"},
+        {"k": "window", "at": 4.25, "w": 1.0},
+        {"k": "window", "at": 6.3, "w": 0.95},
+        {"k": "window", "at": 7.7, "w": 0.9},
+        {"k": "window", "at": 9.8, "w": 1.05},
+        {"k": "window", "at": 11.7, "w": 0.9},
+        {"k": "window", "at": 13.15, "w": 1.5}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2026-05 and 2026-11, strips 1–3; map footprint",
+      "sure": "high",
+      "note": "Older rendered frontage of the same house as 14. There is a square-headed door near the left and a run of plain glazed bays, with paired panes at the right. The traffic sign masks parts of the first bays. No trade sign is legible."
+    },
+    {
+      "id": "targowa_16",
+      "a": [773.3, -2176.7],
+      "b": [759.7, -2196.5],
+      "len": 24.0,
+      "kit": "kamienica",
+      "seed": 16,
+      "base": "#b6b5a8",
+      "plinth": "#7a7567",
+      "frame": "#cbc9ba",
+      "units": [
+        {"k": "door", "at": 1.85, "w": 1.4, "glazed": true, "paint": "#556056"},
+        {"k": "window", "at": 4.8, "w": 1.5, "paint": "#4c4d43"},
+        {"k": "shop", "at": 7.45, "w": 1.65, "trade": "ksiazki", "blade": "book", "paint": "#4c4d43"},
+        {"k": "door", "at": 10.3, "w": 1.4, "number": "71", "paint": "#544d44"},
+        {"k": "window", "at": 13.4, "w": 1.45},
+        {"k": "window", "at": 16.4, "w": 1.45},
+        {"k": "shop", "at": 20.6, "w": 2.4, "trade": "piekarnia", "blade": "pretzel", "paint": "#624640"},
+        {"k": "window", "at": 22.9, "w": 1.45, "paint": "#624640"}
+      ],
+      "signs": [
+        {"over": [3.8, 8.4], "text": "TOM I KROPKA", "style": "black letters"},
+        {"over": [17.4, 23.65], "text": "CHRUP SKÓRKĘ", "style": "dark red painted board"}
+      ],
+      "awnings": [],
+      "src": "Mapillary 2026-11, strips 1–3; map bakery and address",
+      "sure": "medium",
+      "note": "Jointed old tenement. Left-hand bookshop and right-hand bakery lettering are identifiable. Strip 1 sets the order. The shelter, a bus and passengers hide several thresholds and the other angles shift the bookshop against the ticks. The middle door and windows are inferred."
+    },
+    {
+      "id": "targowa_17",
+      "a": [778.7, -2168.6],
+      "b": [773.3, -2176.7],
+      "len": 9.7,
+      "kit": "kamienica",
+      "seed": 17,
+      "base": "#b9baaa",
+      "plinth": "#73766c",
+      "frame": "#c6c9bc",
+      "units": [
+        {"k": "window", "at": 0.8, "w": 0.9, "paint": "#6f5049"},
+        {"k": "window", "at": 2.6, "w": 0.95, "paint": "#6f5049"},
+        {"k": "door", "at": 4.95, "w": 1.75, "glazed": true, "paint": "#353f40"},
+        {"k": "window", "at": 7.4, "w": 0.95, "paint": "#6f5049"},
+        {"k": "window", "at": 8.95, "w": 0.95, "paint": "#6f5049"}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2026-11, strips 1–3",
+      "sure": "high",
+      "note": "Strip 1 shows a dark square-headed door beneath a blue plate and narrow red-topped bays either side. Strip 3 repeats part of the door and a flanking bay. The bus fills strip 2. The trade behind the glazing is unclear."
+    },
+    {
+      "id": "targowa_18",
+      "a": [786.2, -2157.2],
+      "b": [780.8, -2165.4],
+      "len": 9.8,
+      "kit": "kamienica",
+      "seed": 18,
+      "base": "#b9baaa",
+      "plinth": "#73766c",
+      "frame": "#c6c9bc",
+      "units": [
+        {"k": "window", "at": 1.65, "w": 1.1},
+        {"k": "window", "at": 4.6, "w": 1.1},
+        {"k": "window", "at": 7.65, "w": 0.95, "paint": "#6f5049"},
+        {"k": "window", "at": 9.0, "w": 0.95, "paint": "#6f5049"}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2026-11, strips 1–3; same map footprint as 17",
+      "sure": "medium",
+      "note": "A blue structure and vehicles obscure the left. The right shows the same jointed wall and red-topped glazing as 17. The two left window positions continue the house rhythm provisionally. No trade is established."
+    },
+    {
+      "id": "targowa_19",
+      "a": [798.5, -2139.7],
+      "b": [793.6, -2146.6],
+      "len": 8.5,
+      "kit": "kamienica",
+      "seed": 19,
+      "base": "#bbafa1",
+      "plinth": "#746c64",
+      "frame": "#d1c7b8",
+      "units": [
+        {"k": "window", "at": 1.15, "w": 1.15},
+        {"k": "shop", "at": 3.8, "w": 2.25, "trade": "apteka", "blade": "cross", "paint": "#65464c"},
+        {"k": "window", "at": 6.95, "w": 1.45, "paint": "#65464c"}
+      ],
+      "signs": [
+        {"over": [1.9, 6.45], "text": "RECEPTY", "style": "dark red box, white letters"}
+      ],
+      "awnings": [],
+      "src": "Mapillary 2026-11, strips 1–3; map pharmacy",
+      "sure": "low",
+      "note": "The blue structure hides most of the base. Strip 2 shows a sliver of pale jointed masonry and a red panel at the right edge. The pharmacy is placed at the map point, 3.8 m. Its threshold is hidden."
+    },
+    {
+      "id": "targowa_20",
+      "a": [1064.5, -1843.5],
+      "b": [1052.5, -1854.3],
+      "len": 16.1,
+      "kit": "blok",
+      "seed": 20,
+      "base": "#b8b4a7",
+      "plinth": "#89857a",
+      "frame": "#d3d0c3",
+      "units": [
+        {"k": "window", "at": 1.8, "w": 1.65},
+        {"k": "window", "at": 4.55, "w": 1.65},
+        {"k": "shop", "at": 7.9, "w": 3.0, "trade": "apteka", "paint": "#536557"},
+        {"k": "window", "at": 11.15, "w": 1.6},
+        {"k": "door", "at": 14.0, "w": 1.45, "paint": "#56605a"}
+      ],
+      "signs": [
+        {"over": [5.8, 10.0], "text": "APTEKA", "style": "green letters, lit"}
+      ],
+      "awnings": [],
+      "src": "Mapillary 2026-11, strip 1 unusable; map pharmacy",
+      "sure": "low",
+      "note": "The strip shows a vehicle interior. Block, stair and low windows are inferred from the height and repeated apartment frontage nearby. The pharmacy is pinned near 7.9 m. Colours are provisional."
+    },
+    {
+      "id": "targowa_21",
+      "a": [1072.0, -1837.1],
+      "b": [1066.2, -1842.3],
+      "len": 7.8,
+      "kit": "blok",
+      "seed": 21,
+      "base": "#bab5a5",
+      "plinth": "#878177",
+      "frame": "#ccc9bd",
+      "units": [
+        {"k": "window", "at": 1.5, "w": 1.55},
+        {"k": "door", "at": 3.9, "w": 1.35, "paint": "#51564e"},
+        {"k": "window", "at": 6.3, "w": 1.55}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2026-11, strip 1 unusable; map apartment footprint",
+      "sure": "low",
+      "note": "The strip shows a vehicle interior. The staggered outline and height suggest a slab block. One stair door and low windows are provisional for this part of the shared 21–22 footprint."
+    },
+    {
+      "id": "targowa_22",
+      "a": [1094.2, -1817.5],
+      "b": [1088.0, -1823.0],
+      "len": 8.3,
+      "kit": "blok",
+      "seed": 22,
+      "base": "#bab5a5",
+      "plinth": "#878177",
+      "frame": "#ccc9bd",
+      "units": [
+        {"k": "window", "at": 1.4, "w": 1.55},
+        {"k": "window", "at": 4.15, "w": 1.65},
+        {"k": "window", "at": 6.9, "w": 1.55}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2026-11, strips 1–2 unusable; map apartment footprint",
+      "sure": "low",
+      "note": "Vehicle interior in both strips. Same block as 21. This short projecting slice is treated as low windows between entries. The actual openings are unknown."
+    },
+    {
+      "id": "targowa_23",
+      "a": [1106.1, -1807.0],
+      "b": [1099.9, -1812.4],
+      "len": 8.2,
+      "kit": "blok",
+      "seed": 23,
+      "base": "#c0b7a9",
+      "plinth": "#8e8177",
+      "frame": "#d6c9be",
+      "units": [
+        {"k": "window", "at": 1.45, "w": 1.55},
+        {"k": "door", "at": 4.2, "w": 1.4, "paint": "#67544d"},
+        {"k": "window", "at": 6.85, "w": 1.55}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2026-11, strips 1–3 unusable; map apartment footprint",
+      "sure": "low",
+      "note": "Vehicle interior in all three strips. A stair door and two low windows are an inferred arrangement for this projecting block frontage."
+    },
+    {
+      "id": "targowa_24",
+      "a": [1128.2, -1787.6],
+      "b": [1122.1, -1792.9],
+      "len": 8.1,
+      "kit": "blok",
+      "seed": 24,
+      "base": "#b6b8ad",
+      "plinth": "#818880",
+      "frame": "#cbd0c5",
+      "units": [
+        {"k": "window", "at": 1.35, "w": 1.55},
+        {"k": "window", "at": 4.0, "w": 1.65},
+        {"k": "window", "at": 6.7, "w": 1.55}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2026-11, strips 1–2 unusable; map apartment footprint",
+      "sure": "low",
+      "note": "The vehicle interior hides the wall. This is one of three short sections of the 33 footprint. Low windows are provisional, with the stair entrance placed on 25."
+    },
+    {
+      "id": "targowa_25",
+      "a": [1140.2, -1777.1],
+      "b": [1134.0, -1782.6],
+      "len": 8.3,
+      "kit": "blok",
+      "seed": 25,
+      "base": "#b6b8ad",
+      "plinth": "#818880",
+      "frame": "#cbd0c5",
+      "units": [
+        {"k": "window", "at": 1.4, "w": 1.6},
+        {"k": "window", "at": 4.15, "w": 1.65},
+        {"k": "door", "at": 7.35, "w": 1.35, "number": "33", "paint": "#51635c"}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2026-11, strip 1 unusable; map address",
+      "sure": "low",
+      "note": "The vehicle interior hides the wall. The mapped number on this section of the shared 24–26 footprint puts an inferred stair entrance near the right edge."
+    },
+    {
+      "id": "targowa_26",
+      "a": [1148.2, -1770.0],
+      "b": [1141.6, -1775.8],
+      "len": 8.8,
+      "kit": "blok",
+      "seed": 26,
+      "base": "#b6b8ad",
+      "plinth": "#818880",
+      "frame": "#cbd0c5",
+      "units": [
+        {"k": "window", "at": 1.55, "w": 1.6},
+        {"k": "window", "at": 4.4, "w": 1.65},
+        {"k": "window", "at": 7.25, "w": 1.6}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2026-11, strip 1 unusable; map apartment footprint",
+      "sure": "low",
+      "note": "The vehicle interior hides the wall. This projecting section shares the 24–25 footprint, with no point for another entrance. The windows are inferred."
+    },
+    {
+      "id": "targowa_27",
+      "a": [1220.3, -1715.5],
+      "b": [1200.3, -1727.6],
+      "len": 23.4,
+      "kit": "kamienica",
+      "seed": 27,
+      "base": "#c1ad9a",
+      "plinth": "#81766d",
+      "frame": "#d8c9b8",
+      "units": [
+        {"k": "window", "at": 1.85, "w": 1.3},
+        {"k": "window", "at": 4.9, "w": 1.3},
+        {"k": "gate", "at": 8.05, "w": 2.6, "arch": false, "number": "23"},
+        {"k": "shop", "at": 11.3, "w": 3.35, "trade": "restauracja", "paint": "#76584e"},
+        {"k": "window", "at": 14.6, "w": 1.45},
+        {"k": "window", "at": 17.6, "w": 1.45},
+        {"k": "window", "at": 20.6, "w": 1.4}
+      ],
+      "signs": [
+        {"over": [9.55, 15.35], "text": "OBIADY", "style": "bronze box, cream letters"}
+      ],
+      "awnings": [],
+      "src": "Mapillary 2025-10, strip 1 unusable for openings; map restaurant and address",
+      "sure": "low",
+      "note": "The strip is inverted and mostly shows road, with a distant sliver of frontage. The older masonry kit and the positions of the gate and display are inferred. The restaurant point lies just to the right of the projected address."
+    },
+    {
+      "id": "targowa_28",
+      "a": [1263.7, -1688.1],
+      "b": [1245.7, -1699.4],
+      "len": 21.3,
+      "kit": "kamienica",
+      "seed": 28,
+      "base": "#989087",
+      "plinth": "#6e675f",
+      "frame": "#b0a89d",
+      "units": [
+        {"k": "window", "at": 1.55, "w": 2.55, "dark": true, "closed": "#8a7a69"},
+        {"k": "window", "at": 6.75, "w": 4.7, "dark": true, "closed": "#7e7a70"},
+        {"k": "gate", "at": 11.95, "w": 2.65, "arch": true, "closed": "#625b56", "number": "19"},
+        {"k": "window", "at": 17.45, "w": 4.95, "dark": true, "closed": "#736d65"}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2025-10 and 2025-11, strips 1–3; map address",
+      "sure": "high",
+      "note": "Old masonry beneath a steel canopy frame. Strip 1 shows boarded openings enclosing a central sealed arch. Strip 2 confirms the boarding, while strip 3 is inverted road footage. The opening order follows strip 1. There is no evidence of an operating shop."
+    },
+    {
+      "id": "targowa_29",
+      "a": [1302.3, -1664.1],
+      "b": [1291.8, -1670.5],
+      "len": 12.3,
+      "kit": "blok",
+      "seed": 29,
+      "base": "#bcb7a9",
+      "plinth": "#8b877f",
+      "frame": "#d1ccc1",
+      "units": [
+        {"k": "window", "at": 4.35, "w": 1.55},
+        {"k": "window", "at": 6.55, "w": 1.45},
+        {"k": "door", "at": 9.0, "w": 1.55, "glazed": true, "paint": "#494a42"}
+      ],
+      "signs": [],
+      "awnings": [],
+      "src": "Mapillary 2025-11, strips 1–3; map apartment footprint",
+      "sure": "medium",
+      "note": "Tall apartment wing with most of its base under construction sheeting. Strip 1 shows a dark glazed doorway near 9 m. Its permanent use is uncertain. The left bays and the wall colour are provisional, informed by the visible block next to the sheeting."
+    }
+  ],
+  "skipped": [
+    {"id": "targowa_30", "why": "Fenced wing at the courtyard edge of the 29–30 footprint. The November 2025 strips show fencing, scaffold mesh and site panels. No public ground-floor opening can be placed on this short wall."}
+  ]
+}
