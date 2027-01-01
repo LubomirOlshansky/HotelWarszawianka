@@ -15,50 +15,6 @@
       "note": "Smooth cream tenement base with two display bays. The tree and parked cars hide the thresholds. The convenience point falls between the bays. The right bay is assigned to the corner grocer, whose name band is already on the Wspólna face."
     },
     {
-      "id": "emilii_02", "a": [-1148.7, 932.1], "b": [-1144.6, 944.1], "len": 12.7, "kit": "kamienica", "seed": 3102,
-      "base": "#d2ccc0", "plinth": "#79716b", "frame": "#e1dbcf", "courses": 0,
-      "units": [
-        {"k": "window", "at": 2.85, "w": 2.65, "sill": 0.85, "dark": true, "paint": "#6b6b60"}
-      ],
-      "signs": [],
-      "awnings": [],
-      "src": "Mapillary 2026-07, strip 02_2; façade seam in 03_1",
-      "sure": "medium",
-      "note": "The cream continuation of Wspólna 73 shows a wide stepped louvre in strip 2, represented by a dark opening. The pink door and dental glazing in strips 2 and 3 belong to No. 20. Strip 1 looks up the roadway."
-    },
-    {
-      "id": "emilii_03", "a": [-1144.6, 944.1], "b": [-1134.6, 971.5], "len": 29.2, "kit": "kamienica", "seed": 3103,
-      "base": "#b39a91", "plinth": "#77716f", "frame": "#655e5e", "courses": 0,
-      "units": [
-        {"k": "door", "at": 4.3, "w": 2.45, "glazed": true, "paint": "#424247"},
-        {"k": "window", "at": 8.65, "w": 2.5, "sill": 0.85},
-        {"k": "window", "at": 12.95, "w": 2.5, "sill": 0.85, "dark": true},
-        {"k": "window", "at": 17.3, "w": 2.6, "sill": 0.85, "dark": true},
-        {"k": "window", "at": 21.55, "w": 2.55, "sill": 0.85},
-        {"k": "window", "at": 25.75, "w": 2.5, "sill": 0.85, "dark": true}
-      ],
-      "signs": [],
-      "awnings": [],
-      "src": "Mapillary 2026-04, strip 03_1; clinic glazing corroborated by 02_2–3",
-      "sure": "high",
-      "note": "Pink rendered tenement at No. 20. The strip shows a glazed clinic entrance and five low-set rectangular bays. Parked cars partly cover the base of the glazing. The dental lettering identifies a clinic."
-    },
-    {
-      "id": "emilii_05", "a": [-1047.0, 1217.5], "b": [-1041.4, 1233.2], "len": 16.7, "kit": "kamienica", "seed": 3105,
-      "base": "#c4b6a4", "plinth": "#898073", "frame": "#999186", "courses": 0.42,
-      "units": [
-        {"k": "window", "at": 2.15, "w": 1.15, "sill": 1.05, "dark": true},
-        {"k": "window", "at": 4.65, "w": 1.1, "sill": 1.05, "dark": true},
-        {"k": "door", "at": 7.2, "w": 1.2, "paint": "#49443e"},
-        {"k": "window", "at": 13.0, "w": 5.45, "sill": 0.4, "paint": "#527477", "dark": true}
-      ],
-      "signs": [],
-      "awnings": [],
-      "src": "Mapillary 2026-04, strip 05_2; corner context from 2026-07, strips 05_1 and 05_3",
-      "sure": "medium",
-      "note": "Coursed tenement base. Strip 2 shows two narrow openings and a tall dark opening treated as a door. A low blue-green glazed bay fills much of the right end. Its use is unclear."
-    },
-    {
       "id": "emilii_11", "a": [-1153.8, 967.4], "b": [-1162.2, 944.2], "len": 24.7, "kit": "kamienica", "seed": 3111,
       "base": "#b2a793", "plinth": "#777571", "frame": "#c3b6a1", "head": "segment", "courses": 0.42,
       "units": [
@@ -78,43 +34,6 @@
       "note": "Ornate stone tenement with shallow arches. The views agree on the order of the bays and the deep central passage but shift against the metre ticks. The pharmacy wording is visible on the left of the passage. The restaurant on the right has tables outside. The uses of the two end bays are unclear."
     },
     {
-      "id": "emilii_12", "a": [-1146.9, 1019.8], "b": [-1162.2, 977.9], "len": 44.6, "kit": "interwar", "seed": 3112,
-      "base": "#8e7d73", "plinth": "#66615f", "frame": "#b0a59d", "courses": 0.42,
-      "units": [
-        {"k": "window", "at": 1.05, "w": 1.5, "sill": 1.5},
-        {"k": "window", "at": 4.35, "w": 1.55, "sill": 1.5},
-        {"k": "window", "at": 7.65, "w": 1.55, "sill": 1.5},
-        {"k": "window", "at": 10.95, "w": 1.55, "sill": 1.5},
-        {"k": "window", "at": 14.25, "w": 1.55, "sill": 1.5},
-        {"k": "window", "at": 17.5, "w": 1.55, "sill": 1.5},
-        {"k": "door", "at": 20.85, "w": 1.6, "glazed": true, "paint": "#694e49"},
-        {"k": "window", "at": 24.05, "w": 1.55, "sill": 1.5},
-        {"k": "window", "at": 27.25, "w": 1.55, "sill": 1.5},
-        {"k": "window", "at": 30.5, "w": 1.55, "sill": 1.5},
-        {"k": "window", "at": 33.7, "w": 1.55, "sill": 1.5},
-        {"k": "window", "at": 36.95, "w": 1.55, "sill": 1.5},
-        {"k": "window", "at": 40.25, "w": 1.55, "sill": 1.5}
-      ],
-      "signs": [],
-      "awnings": [],
-      "src": "Mapillary 2026-04 and 2026-07, strips 12_1–3; hospital footprint",
-      "sure": "high",
-      "note": "Plain institutional masonry front with a regular run of lattice grilles and one red-brown door above broad exterior steps. Interwar kit chosen for the restrained masonry. The row records the door and raised sills."
-    },
-    {
-      "id": "emilii_13", "a": [-1064.7, 1218.8], "b": [-1067.7, 1210.0], "len": 9.3, "kit": "kamienica", "seed": 3113,
-      "base": "#b4a38d", "plinth": "#817361", "frame": "#d7c9b5", "courses": 0.42,
-      "units": [
-        {"k": "door", "at": 3.35, "w": 2.1, "glazed": true, "paint": "#4a3a31", "number": "70"},
-        {"k": "window", "at": 7.35, "w": 2.2, "sill": 1.1, "dark": true}
-      ],
-      "signs": [],
-      "awnings": [],
-      "src": "Mapillary 2026-07, strips 13_2–3; Koszykowa 70 address",
-      "sure": "medium",
-      "note": "Historic corner house under scaffolding. Strip 2 gives the clearest view of the timber double door and the raised glazing to its right. The door projects several metres farther right in strip 3. The layout follows strip 2 and the address point."
-    },
-    {
       "id": "emilii_14", "a": [-1061.6, 1227.9], "b": [-1064.7, 1218.8], "len": 9.6, "kit": "kamienica", "seed": 3114,
       "base": "#b4a38d", "plinth": "#817361", "frame": "#d7c9b5", "courses": 0.42,
       "units": [
@@ -130,6 +49,11 @@
     }
   ],
   "skipped": [
+    {"id": "emilii_02", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "emilii_03", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "emilii_05", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "emilii_12", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "emilii_13", "why": "too few shops: the painted ground floor reads livelier"},
     {"id": "emilii_04", "why": "the city draws no wall here"},
     {"id": "emilii_06", "why": "No evidence for a separate row on this return. The restaurant point also projects onto emilii_11, where the restaurant frontage is visible."},
     {"id": "emilii_07", "why": "Party wall shared for its full length with emilii_08. The photographed openings belong to the street faces."},

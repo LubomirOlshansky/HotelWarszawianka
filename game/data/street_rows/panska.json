@@ -1,67 +1,6 @@
 {
   "street": "Pańska",
   "walls": [
-    {"id": "panska_04", "a": [-2444.8, 387.6], "b": [-2434.1, 384.3], "len": 11.2, "kit": "kamienica", "seed": 1804, "base": "#c3b8a8", "plinth": "#8b8176", "frame": "#ddd5c7",
-     "units": [
-       {"k": "window", "at": 1.9, "w": 1.15},
-       {"k": "window", "at": 4.8, "w": 1.35},
-       {"k": "window", "at": 7.75, "w": 1.25},
-       {"k": "window", "at": 10.05, "w": 1.1}
-     ], "signs": [], "awnings": [],
-     "src": "Map footprint and nearby address, no strip", "sure": "low",
-     "note": "Short street-facing piece of No. 100A beside the older No. 100. Four provisional openings in an older masonry rhythm. The address point projects farther along No. 100A, so this piece has only windows. Paint is estimated."},
-    {"id": "panska_05", "a": [-2425.5, 381.3], "b": [-2406.2, 374.5], "len": 20.5, "kit": "kamienica", "seed": 1805, "base": "#b8b9b5", "plinth": "#858780", "frame": "#c6c8c1",
-     "units": [
-       {"k": "door", "at": 2.7, "w": 2.85, "paint": "#3f514e", "number": "100"},
-       {"k": "window", "at": 12.25, "w": 4.25, "dark": true}
-     ], "signs": [], "awnings": [],
-     "src": "Mapillary 2021-06, strip 1 and map address", "sure": "medium",
-     "note": "Rusticated older apartment frontage at No. 100. The strip shows a dark green panelled opening near the left and a broad recessed, divided dark opening from about 10 to 14.5 m. The bottoms are cut off. The left is treated as an entrance and the wider opening as glazing. A sliver at the right edge is too little to place another bay."},
-    {"id": "panska_06", "a": [-2433.0, 403.2], "b": [-2448.7, 408.6], "len": 16.6, "kit": "kamienica", "seed": 1806, "base": "#c5b5a5", "plinth": "#8b7d70", "frame": "#d6cabb",
-     "units": [
-       {"k": "window", "at": 1.5, "w": 1.2},
-       {"k": "window", "at": 4.25, "w": 1.25},
-       {"k": "door", "at": 7.1, "w": 1.5, "paint": "#56483e", "number": "99"},
-       {"k": "window", "at": 10.0, "w": 1.25},
-       {"k": "window", "at": 12.95, "w": 1.3},
-       {"k": "window", "at": 15.55, "w": 1.2}
-     ], "signs": [], "awnings": [],
-     "src": "Map footprint and address point, no strip", "sure": "low",
-     "note": "No. 99. The door is estimated from the address projection on the street face. Tenement spacing and finish are provisional. The nearby food point projects beyond this segment."},
-    {"id": "panska_08", "a": [-2324.6, 345.0], "b": [-2276.0, 328.6], "len": 51.3, "kit": "biuro", "seed": 1808, "base": "#c5c5bd", "plinth": "#93938e", "frame": "#51555a",
-     "units": [
-       {"k": "window", "at": 3.45, "w": 4.1, "dark": true},
-       {"k": "window", "at": 8.8, "w": 3.9, "dark": true},
-       {"k": "door", "at": 15.35, "w": 2.65, "glazed": true, "number": "96", "paint": "#41484a"},
-       {"k": "window", "at": 18.85, "w": 3.85, "dark": true},
-       {"k": "window", "at": 24.2, "w": 5.65, "dark": true},
-       {"k": "window", "at": 35.85, "w": 4.2, "dark": true},
-       {"k": "window", "at": 41.6, "w": 5.85, "dark": true},
-       {"k": "window", "at": 48.0, "w": 4.75, "dark": true}
-     ], "signs": [], "awnings": [],
-     "src": "Mapillary 2021-03, strips 1–3 and map footprint", "sure": "medium",
-     "note": "Strip 2 shows the No. 96 plaque, pale cladding and full-height printed glazing broken by pale piers. Strip 3 shows similar glazing behind a van. Strip 1 shows rough masonry from a different view and supplies no reliable bays for this wall. The entrance is inferred at the break in the left group of panes. Printed glazing alone gives no secure trade."},
-    {"id": "panska_09", "a": [-2296.9, 354.2], "b": [-2318.4, 361.4], "len": 22.7, "kit": "kamienica", "seed": 1809, "base": "#b9aa98", "plinth": "#80756a", "frame": "#d7cec1",
-     "units": [
-       {"k": "window", "at": 1.85, "w": 1.3},
-       {"k": "window", "at": 4.65, "w": 1.4},
-       {"k": "window", "at": 7.55, "w": 1.25},
-       {"k": "window", "at": 10.45, "w": 1.35},
-       {"k": "door", "at": 13.35, "w": 1.55, "paint": "#53483f"},
-       {"k": "window", "at": 16.3, "w": 1.3},
-       {"k": "window", "at": 19.15, "w": 1.35},
-       {"k": "window", "at": 21.65, "w": 1.15}
-     ], "signs": [], "awnings": [],
-     "src": "Map apartment footprint at Miedziana, no assigned strip", "sure": "low",
-     "note": "Low apartment corner at Miedziana. The older-house rhythm, palette and one secondary entrance are provisional. The mapped address and its approach are farther round the corner. No trade is attached to this face."},
-    {"id": "panska_10", "a": [-2237.0, 334.2], "b": [-2249.1, 338.3], "len": 12.8, "kit": "blok", "seed": 1810, "base": "#aaa9a2", "plinth": "#787973", "frame": "#474342",
-     "units": [
-       {"k": "window", "at": 1.9, "w": 1.65, "dark": true},
-       {"k": "door", "at": 5.75, "w": 2.0, "glazed": true, "paint": "#44403d"},
-       {"k": "window", "at": 9.25, "w": 2.55, "dark": true}
-     ], "signs": [], "awnings": [],
-     "src": "Map apartment footprint, Mapillary 2021-03 strip 1 for context", "sure": "low",
-     "note": "Short apartment face at the No. 81 corner. The close strip is mostly dark reflective glazing and appears to catch the neighbouring No. 81/83 entrance. It does not locate openings on this face. The block kit, one glazed stair door and dark windows are estimates."},
     {"id": "panska_11", "a": [-2066.4, 276.1], "b": [-2099.3, 287.8], "len": 34.9, "kit": "pawilon", "seed": 1811, "base": "#b9b8b0", "plinth": "#797a77", "frame": "#4f5557",
      "units": [
        {"k": "window", "at": 4.85, "w": 5.5, "dark": true},
@@ -81,57 +20,20 @@
        {"k": "window", "at": 18.6, "w": 2.3, "dark": true}
      ], "signs": [{"over": [11.55, 16.55], "text": "BEZ PLAM", "style": "navy box, cream letters"}], "awnings": [],
      "src": "Mapillary 2021-03, strips 1–2 and fast food map point", "sure": "medium",
-     "note": "Continuation under the same canopy. Strip 2 shows the dry cleaner's divided blue frontage and glazed door on the right near 15 m. Strip 1 is a close crop of divided glazing and posters. The takeout bay uses the map point near 5.6 m. The red panel in strip 2 lists several goods, so it does not confirm the food trade."},
-    {"id": "panska_13", "a": [-1993.9, 251.2], "b": [-2046.9, 269.3], "len": 56.0, "kit": "pawilon", "seed": 1813, "base": "#b4b1a7", "plinth": "#7c7c76", "frame": "#55595b",
-     "units": [
-       {"k": "shop", "at": 5.7, "w": 7.8, "trade": "apteka", "glazed": true, "paint": "#5a6760", "blade": "cross", "band": ["#496254", "LEKI I MAŚCI"]},
-       {"k": "window", "at": 13.4, "w": 4.3, "dark": true},
-       {"k": "door", "at": 19.5, "w": 2.2, "glazed": true, "paint": "#606461"},
-       {"k": "window", "at": 24.3, "w": 4.65, "dark": true},
-       {"k": "window", "at": 35.25, "w": 7.8, "dark": true},
-       {"k": "window", "at": 44.5, "w": 4.15, "dark": true},
-       {"k": "window", "at": 51.65, "w": 6.1, "dark": true}
-     ], "signs": [], "awnings": [],
-     "src": "Mapillary 2021-03, strips 1–3 and pharmacy map point", "sure": "medium",
-     "note": "Low retail pavilion. Strip 1 shows a glazed entrance between dark piers and broad glazing beyond. Strip 2 shows frosted panes mixed with brick and panel infill. Strip 3 shows printed panes and a glazed door at a different apparent offset. The pharmacy at the left comes from the map. The marked food glazing at the far right of strip 2 may be on the next run of the pavilion, so its trade is left open."},
-    {"id": "panska_14", "a": [-1955.4, 237.9], "b": [-1993.9, 251.1], "len": 40.7, "kit": "pawilon", "seed": 1814, "base": "#b4b1a7", "plinth": "#7c7c76", "frame": "#55595b",
-     "units": [
-       {"k": "shop", "at": 2.2, "w": 3.45, "trade": "restauracja", "glazed": true, "paint": "#5f5144"},
-       {"k": "window", "at": 8.35, "w": 5.5, "dark": true},
-       {"k": "shop", "at": 17.0, "w": 6.0, "trade": "restauracja", "glazed": true, "paint": "#49585b"},
-       {"k": "door", "at": 22.15, "w": 1.65, "glazed": true, "paint": "#535655"}
-     ], "signs": [
-       {"over": [0.55, 3.9], "text": "ZUPA DNIA", "style": "dark brown letters, lit"},
-       {"over": [14.05, 19.95], "text": "DRUGIE DANIE", "style": "grey box, cream letters"}
-     ], "awnings": [],
-     "src": "Mapillary 2021-03, strips 1–2 and two restaurant map points", "sure": "low",
-     "note": "The two restaurant bays are placed from the map. Strip 1 only shows a pale panelled wall with a housing-office plaque. Strip 2 shows hardware display glazing and a possible door to its right, but the scale cannot be reconciled with the panelled wall or the restaurant points. A broad display, one additional glazed door and a long bare interval are approximate. No hardware trade is assigned."},
-    {"id": "panska_15", "a": [-1615.4, 122.6], "b": [-1625.5, 126.1], "len": 10.7, "kit": "blok", "seed": 1815, "base": "#c3c8b8", "plinth": "#888d81", "frame": "#62695f",
-     "units": [
-       {"k": "window", "at": 2.25, "w": 1.55},
-       {"k": "window", "at": 5.45, "w": 1.8},
-       {"k": "window", "at": 8.75, "w": 1.55}
-     ], "signs": [], "awnings": [],
-     "src": "Map footprint and building colour, no strip", "sure": "low",
-     "note": "Street end of the deep slab at No. 7. The short face has an inferred row of low windows. The outline gives no clear ground-floor entrance on the end and the window spacing is provisional."},
-    {"id": "panska_16", "a": [-1565.7, 105.4], "b": [-1576.0, 109.0], "len": 10.9, "kit": "blok", "seed": 1816, "base": "#cbd1c6", "plinth": "#8b928b", "frame": "#606963",
-     "units": [
-       {"k": "window", "at": 2.35, "w": 1.9},
-       {"k": "window", "at": 5.75, "w": 1.65},
-       {"k": "window", "at": 9.1, "w": 1.55}
-     ], "signs": [], "awnings": [],
-     "src": "Map footprint and building colour, no strip", "sure": "low",
-     "note": "Street end of the deep slab at No. 5. The map gives a cool green-grey exterior. Opening positions are provisional and no entrance or shop is assigned to this end."},
-    {"id": "panska_17", "a": [-1515.8, 87.9], "b": [-1526.1, 91.5], "len": 10.9, "kit": "blok", "seed": 1817, "base": "#cdbf9f", "plinth": "#938874", "frame": "#66665b",
-     "units": [
-       {"k": "window", "at": 2.05, "w": 1.35},
-       {"k": "window", "at": 5.35, "w": 1.75},
-       {"k": "window", "at": 8.55, "w": 1.6}
-     ], "signs": [], "awnings": [],
-     "src": "Map footprint and building colour, no strip", "sure": "low",
-     "note": "Short street-facing end of a slab footprint. The map colour is sandy. The broad setbacks either side leave no clear front entrance here. The low windows are provisional."}
+     "note": "Continuation under the same canopy. Strip 2 shows the dry cleaner's divided blue frontage and glazed door on the right near 15 m. Strip 1 is a close crop of divided glazing and posters. The takeout bay uses the map point near 5.6 m. The red panel in strip 2 lists several goods, so it does not confirm the food trade."}
   ],
   "skipped": [
+    {"id": "panska_04", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "panska_05", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "panska_06", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "panska_08", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "panska_09", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "panska_10", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "panska_13", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "panska_14", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "panska_15", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "panska_16", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "panska_17", "why": "too few shops: the painted ground floor reads livelier"},
     {"id": "panska_07", "why": "the city draws no wall here"},
     {"id": "panska_20", "why": "the city draws no wall here"},
     {"id": "panska_01", "why": "The outline shares the full edge with No. 100. The oblique strip looks past the party wall and shows other exposed faces."},

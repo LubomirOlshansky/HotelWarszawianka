@@ -2,58 +2,6 @@
   "street": "Wspólna",
   "walls": [
     {
-      "id": "wspolna_02", "a": [-1238.5, 951.1], "b": [-1302.0, 974.5], "len": 67.7, "kit": "kamienica", "seed": 2202,
-      "base": "#c5a89c", "plinth": "#8a7264", "frame": "#e4ded3",
-      "units": [
-        {"k": "window", "at": 1.8, "w": 1.45},
-        {"k": "window", "at": 3.85, "w": 1.25},
-        {"k": "window", "at": 6.75, "w": 1.35},
-        {"k": "window", "at": 9.6, "w": 1.35},
-        {"k": "window", "at": 12.15, "w": 1.45},
-        {"k": "window", "at": 15.95, "w": 1.55},
-        {"k": "window", "at": 18.45, "w": 1.45},
-        {"k": "window", "at": 21.25, "w": 1.5},
-        {"k": "window", "at": 24.95, "w": 1.45},
-        {"k": "window", "at": 27.0, "w": 1.35},
-        {"k": "window", "at": 29.85, "w": 1.5},
-        {"k": "window", "at": 32.35, "w": 1.55},
-        {"k": "window", "at": 37.0, "w": 1.55},
-        {"k": "window", "at": 40.15, "w": 1.45},
-        {"k": "window", "at": 43.35, "w": 1.45},
-        {"k": "window", "at": 48.0, "w": 1.55},
-        {"k": "window", "at": 51.0, "w": 1.55},
-        {"k": "window", "at": 54.15, "w": 1.45},
-        {"k": "window", "at": 57.2, "w": 1.45},
-        {"k": "door", "at": 60.45, "w": 1.65, "glazed": true, "paint": "#6c5246"},
-        {"k": "window", "at": 63.65, "w": 1.45},
-        {"k": "window", "at": 66.1, "w": 1.3}
-      ],
-      "signs": [],
-      "awnings": [],
-      "src": "Mapillary 2022-10, strips 02_1–3; school outline",
-      "sure": "medium",
-      "note": "Long school wing with dusty pink render and tall white sashes. Parked cars hide the bases, and the spacing shifts slightly between strips. Strip 2 reaches about 53 m. The windows and one possible entrance beyond that point are inferred."
-    },
-    {
-      "id": "wspolna_03", "a": [-1179.8, 929.5], "b": [-1233.4, 949.2], "len": 57.1, "kit": "blok", "seed": 2203,
-      "base": "#c2b1a4", "plinth": "#666365", "frame": "#393c3b",
-      "units": [
-        {"k": "window", "at": 9.65, "w": 5.1},
-        {"k": "window", "at": 15.35, "w": 4.2},
-        {"k": "window", "at": 22.15, "w": 4.7},
-        {"k": "door", "at": 29.65, "w": 2.35, "glazed": true, "paint": "#454443"},
-        {"k": "window", "at": 34.0, "w": 4.4},
-        {"k": "window", "at": 41.4, "w": 4.8},
-        {"k": "window", "at": 48.0, "w": 5.0},
-        {"k": "window", "at": 54.3, "w": 4.45}
-      ],
-      "signs": [],
-      "awnings": [],
-      "src": "Mapillary 2026-07 and 2021-04, strips 03_1–3; corner context in 06_1",
-      "sure": "low",
-      "note": "Strip 2 shows dark glazing wrapping the corner and a sequence of broad bays. Trees, fence, blur and reflections obscure the threshold and exact bay divisions. The row carries the glazing around the corner without assigning tenants. The probable entrance and right-hand bay rhythm are approximate."
-    },
-    {
       "id": "wspolna_04", "a": [-1140.9, 915.1], "b": [-1153.5, 919.8], "len": 13.4, "kit": "kamienica", "seed": 2204,
       "base": "#e0d8cd", "plinth": "#646061", "frame": "#bfbab1",
       "units": [
@@ -65,41 +13,13 @@
       "src": "Mapillary 2026-07, strips 04_1–3; Wspólna 73 and convenience point",
       "sure": "medium",
       "note": "Rendered corner house at No. 73. Strip 1 shows the dark timber door at about 4.4 m; the green shop and broad glass are seen at changing positions as the views turn the corner. One glazed bay uses the mapped point. The green entrance appears on the return in strip 3."
-    },
-    {
-      "id": "wspolna_05", "a": [-1113.0, 905.1], "b": [-1134.8, 913.0], "len": 23.2, "kit": "kamienica", "seed": 2205,
-      "base": "#cfc5b2", "plinth": "#8d8375", "frame": "#e3dbcf",
-      "units": [
-        {"k": "window", "at": 2.15, "w": 1.35},
-        {"k": "window", "at": 5.1, "w": 1.4},
-        {"k": "window", "at": 8.15, "w": 1.4},
-        {"k": "window", "at": 11.1, "w": 1.35},
-        {"k": "gate", "at": 14.15, "w": 2.1, "arch": true, "paint": "#665145", "number": "71"},
-        {"k": "window", "at": 17.35, "w": 1.35},
-        {"k": "window", "at": 20.35, "w": 1.4}
-      ],
-      "signs": [],
-      "awnings": [],
-      "src": "Map outline and Wspólna 71 address; no strip",
-      "sure": "low",
-      "note": "The frontage of No. 71 is inferred as a rendered tenement. The address guides the carriage entrance; sashes follow a roughly 3 m rhythm. The palette is provisional."
-    },
-    {
-      "id": "wspolna_06", "a": [-1176.1, 939.4], "b": [-1179.8, 929.5], "len": 10.6, "kit": "blok", "seed": 2203,
-      "base": "#c2b1a4", "plinth": "#666365", "frame": "#393c3b",
-      "units": [
-        {"k": "window", "at": 3.75, "w": 2.65},
-        {"k": "door", "at": 6.35, "w": 1.45, "glazed": true, "paint": "#454443"},
-        {"k": "window", "at": 8.9, "w": 2.3}
-      ],
-      "signs": [],
-      "awnings": [],
-      "src": "Mapillary 2026-04 and 2026-07, strips 06_1–3; shared outline with 03",
-      "sure": "low",
-      "note": "Strip 1 shows ground-floor glass near the peach corner, behind a fence. Strip 2 mostly shows foliage and the crossing. Strip 3 has a clipped window and a gated recess, with no secure alignment to this edge. The corner glazing and glazed door are a low-confidence interpretation."
     }
   ],
   "skipped": [
+    {"id": "wspolna_02", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "wspolna_03", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "wspolna_05", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "wspolna_06", "why": "too few shops: the painted ground floor reads livelier"},
     {"id": "wspolna_01", "why": "The school end reads as a blank wall behind a tree in both strips. The two sashes at the far right of strip 1 appear beside the end of that wall, on the return."}
   ]
 }

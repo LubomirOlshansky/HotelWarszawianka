@@ -1,54 +1,6 @@
 {
   "street": "Żelazna",
   "walls": [
-    {"id": "zelazna_01", "a": [-2571.2, -777.1], "b": [-2567.6, -769.5], "len": 8.4, "kit": "kamienica", "seed": 1901,
-     "base": "#e6d9b0", "plinth": "#a9a293", "frame": "#d4cbb0", "courses": 0.42,
-     "units": [
-       {"k": "window", "at": 1.5, "w": 0.9, "paint": "#66635b"},
-       {"k": "window", "at": 3.6, "w": 0.9, "paint": "#66635b"},
-       {"k": "window", "at": 6.05, "w": 1.5, "paint": "#79776c"}
-     ],
-     "signs": [],
-     "awnings": [],
-     "src": "survey S19, 2026-04", "sure": "medium", "note": "survey S19: Rusticated hospital return with three raised windows and a lower basement tier behind railings. The 2021 strip shows the rustication and railings but only part of the wall. The two narrow openings are widened to the kit minimum. The side entrance is beyond a."},
-    {"id": "zelazna_02", "a": [-2564.8, -763.5], "b": [-2557.6, -748.3], "len": 16.8, "kit": "kamienica", "seed": 1902,
-     "base": "#e6d9b0", "plinth": "#a9a293", "frame": "#d4cbb0",
-     "units": [
-       {"k": "window", "at": 1.49, "w": 2.42, "paint": "#b6b0a0"},
-       {"k": "door", "at": 11.05, "w": 2.3, "paint": "#4c433b", "glazed": true},
-       {"k": "window", "at": 13.3, "w": 0.9, "paint": "#aea594"},
-       {"k": "gate", "at": 15.465, "w": 2.13, "arch": false, "closed": "#686961"}
-     ],
-     "signs": [],
-     "awnings": [],
-     "src": "survey S19, 2026-04", "sure": "medium", "note": "survey S19: Hospital side entrance above the outdoor stair. The door locates the porch; the stair, red tile roof and arched opening underneath are separate from the row. The right-hand opening is the fenced yard drive."},
-    {"id": "zelazna_03", "a": [-2536.3, -713.0], "b": [-2515.7, -672.9], "len": 45.1, "kit": "interwar", "seed": 1903,
-     "base": "#9a7a60", "plinth": "#625447", "frame": "#a68e76",
-     "units": [
-       {"k": "window", "at": 2.0, "w": 1.2, "paint": "#d9d3c7"},
-       {"k": "window", "at": 4.1, "w": 1.2, "paint": "#d9d3c7"},
-       {"k": "window", "at": 6.2, "w": 1.2, "paint": "#d9d3c7"},
-       {"k": "window", "at": 8.3, "w": 1.2, "paint": "#d9d3c7"},
-       {"k": "window", "at": 10.4, "w": 1.2, "paint": "#d9d3c7"},
-       {"k": "window", "at": 12.5, "w": 1.2, "paint": "#d9d3c7"},
-       {"k": "window", "at": 14.6, "w": 1.2, "paint": "#d9d3c7"},
-       {"k": "window", "at": 16.7, "w": 1.2, "paint": "#d9d3c7"},
-       {"k": "window", "at": 18.8, "w": 1.2, "paint": "#d9d3c7"},
-       {"k": "window", "at": 20.9, "w": 1.2, "paint": "#d9d3c7"},
-       {"k": "window", "at": 23.0, "w": 1.2, "paint": "#d9d3c7"},
-       {"k": "window", "at": 25.1, "w": 1.2, "paint": "#d9d3c7"},
-       {"k": "window", "at": 27.2, "w": 1.2, "paint": "#d9d3c7"},
-       {"k": "window", "at": 29.3, "w": 1.2, "paint": "#d9d3c7"},
-       {"k": "window", "at": 31.4, "w": 1.2, "paint": "#d9d3c7"},
-       {"k": "window", "at": 33.5, "w": 1.2, "paint": "#d9d3c7"},
-       {"k": "window", "at": 35.6, "w": 1.2, "paint": "#d9d3c7"},
-       {"k": "window", "at": 37.7, "w": 1.2, "paint": "#d9d3c7"},
-       {"k": "window", "at": 39.8, "w": 1.2, "paint": "#d9d3c7"},
-       {"k": "window", "at": 41.9, "w": 1.2, "paint": "#d9d3c7"}
-     ],
-     "signs": [],
-     "awnings": [],
-     "src": "survey S19, 2026-04", "sure": "medium", "note": "survey S19: Office wall. The survey regularises twenty barred windows at 2.1 m centres, with a cellar window under each. All three July strips show parts of the rhythm; trees and traffic hide the bottoms, and the projecting wing is oblique. No street entrance is recorded on this face."},
     {"id": "zelazna_04", "a": [-2494.9, -624.6], "b": [-2480.7, -594.8], "len": 33.0, "kit": "kamienica", "seed": 1904,
      "base": "#d6d3ca", "plinth": "#aaa394", "frame": "#b4ac9e",
      "units": [
@@ -98,17 +50,6 @@
        {"span": [22.05, 24.35], "color": "#eeeae0"}
      ],
      "src": "survey S19, 2026-05", "sure": "medium", "note": "survey S19: Tiled frontage of 74. The survey panoramas disagree by up to 2 m. The first bay appears to be a parcel or service point and the second has a neon drawing; their trades are unresolved. The map fast-food point falls on the surveyed cake-shop bay. The narrow door is widened to the kit minimum."},
-    {"id": "zelazna_06", "a": [-2330.6, -266.7], "b": [-2326.1, -254.8], "len": 12.7, "kit": "kamienica", "seed": 1906,
-     "base": "#cfc6ac", "plinth": "#827365", "frame": "#a79983", "number": "66",
-     "units": [
-       {"k": "gate", "at": 1.7, "w": 2.6, "closed": "#4a413a"},
-       {"k": "window", "at": 5.5, "w": 1.8, "closed": "#b9ae98", "dark": true},
-       {"k": "window", "at": 8.75, "w": 1.9, "closed": "#c4b99f", "dark": true},
-       {"k": "window", "at": 11.75, "w": 1.1, "dark": true, "paint": "#625041", "poster": "#9e9382"}
-     ],
-     "signs": [],
-     "awnings": [],
-     "src": "survey S19, 2026-05", "sure": "high", "note": "survey S19: Boarded tenement at 66. The grille is on the left, two openings are infilled with pale blocks, and the last has torn paper. The blue plate is just to the right of the gate. The rusty full-width protective canopy sits above the row."},
     {"id": "zelazna_07", "a": [-2311.8, -217.9], "b": [-2305.9, -202.7], "len": 16.3, "kit": "kamienica", "seed": 1907,
      "base": "#d9cda6", "plinth": "#9a8c74", "frame": "#c5b897",
      "units": [
@@ -123,30 +64,6 @@
      ],
      "awnings": [],
      "src": "survey S19, 2026-05", "sure": "high", "note": "survey S19: Cream tenement with two empty-looking white glazed bays, a tall double house door and a kebab display. The first bay includes a door within the surveyed glazing span. The next arched opening is past b. Black bollards stand along the kerb."},
-    {"id": "zelazna_08", "a": [-2209.9, 45.1], "b": [-2201.8, 65.8], "len": 22.2, "kit": "blok", "seed": 1908,
-     "base": "#cfd0d2", "plinth": "#9c9da0", "frame": "#e4e3df",
-     "units": [
-       {"k": "window", "at": 2.65, "w": 1.9, "paint": "#e3e2dd"},
-       {"k": "window", "at": 5.8, "w": 2.0, "paint": "#e3e2dd"},
-       {"k": "window", "at": 8.75, "w": 1.7, "paint": "#e3e2dd"},
-       {"k": "window", "at": 11.6, "w": 1.6, "paint": "#e3e2dd"},
-       {"k": "window", "at": 14.55, "w": 2.1, "paint": "#e3e2dd", "dark": true, "poster": "#aea9a1"},
-       {"k": "window", "at": 17.8, "w": 2.0, "paint": "#e3e2dd"},
-       {"k": "window", "at": 21.265, "w": 1.33, "paint": "#e3e2dd"}
-     ],
-     "signs": [],
-     "awnings": [],
-     "src": "survey S19, 2026-05", "sure": "medium", "note": "survey S19: Paired windows, with the last in the balcony section. Parked cars mask the lowest metre; a low cellar opening or door could be hidden. No retail is recorded."},
-    {"id": "zelazna_09", "a": [-1962.1, 677.8], "b": [-1957.3, 689.9], "len": 13.0, "kit": "biuro", "seed": 1909,
-     "base": "#6a6b6d", "plinth": "#aaa9a4", "frame": "#797b7c", "courses": 0.34,
-     "units": [
-       {"k": "window", "at": 4.35, "w": 1.3, "paint": "#d6d4ce"},
-       {"k": "door", "at": 8.65, "w": 1.7, "glazed": true, "paint": "#333335", "number": "73B"},
-       {"k": "window", "at": 11.25, "w": 0.9, "paint": "#d6d4ce"}
-     ],
-     "signs": [],
-     "awnings": [],
-     "src": "survey S19, 2026-09", "sure": "medium", "note": "survey S19: Grooved stone base with two barred windows and a deep glazed entry. Shrubs mask part of the base. Number 73B is the Chmielna map address; the survey read only the street plate."},
     {"id": "zelazna_10", "a": [-1937.1, 743.0], "b": [-1932.2, 756.0], "len": 13.9, "kit": "biuro", "seed": 1910,
      "base": "#7a6a58", "plinth": "#61594d", "frame": "#978979",
      "units": [
@@ -296,32 +213,17 @@
        {"over": [9.2, 17.5], "text": "KEBAB", "style": "white box, red letters"}
      ],
      "awnings": [],
-     "src": "survey S19, 2026-05", "sure": "high", "note": "survey S19: Grey granite and blue frames. Glazed engineering office to the left, one kebab shop with two display bays and a door to the right. The yellow grille is left of a, outside the wall."},
-    {"id": "zelazna_21", "a": [-2198.2, 128.2], "b": [-2202.8, 116.0], "len": 13.0, "kit": "kamienica", "seed": 1921,
-     "base": "#d6d5d0", "plinth": "#a5a39e", "frame": "#b8b7b3", "courses": 0.46,
-     "units": [
-       {"k": "window", "at": 4.6, "w": 2.0, "paint": "#eeece5"},
-       {"k": "window", "at": 10.25, "w": 2.1, "paint": "#eeece5"}
-     ],
-     "signs": [],
-     "awnings": [],
-     "src": "survey S19, 2026-05", "sure": "high", "note": "survey S19: Pale rusticated wall with two white casements with grey surrounds and sills about 1.5 m up. No door or retail is recorded."},
-    {"id": "zelazna_22", "a": [-1991.9, 660.9], "b": [-2000.4, 638.9], "len": 23.6, "kit": "kamienica", "seed": 1922,
-     "base": "#9c9688", "plinth": "#6b6257", "frame": "#898176",
-     "units": [
-       {"k": "window", "at": 0.73, "w": 0.9, "closed": "#63584d", "dark": true},
-       {"k": "window", "at": 5.0, "w": 1.8, "closed": "#706356", "dark": true},
-       {"k": "door", "at": 9.2, "w": 1.8, "closed": "#3e3732"},
-       {"k": "door", "at": 12.95, "w": 1.3, "closed": "#4e4640", "poster": "#a69a89"},
-       {"k": "window", "at": 16.15, "w": 1.7, "closed": "#65584b", "poster": "#a29481"},
-       {"k": "door", "at": 19.4, "w": 1.8, "paint": "#3d3a37", "dark": true},
-       {"k": "window", "at": 22.605, "w": 1.41, "dark": true, "paint": "#4a443d"}
-     ],
-     "signs": [],
-     "awnings": [],
-     "src": "survey S19, 2026-05", "sure": "high", "note": "survey S19: Derelict brick tenement on the west side. The first two 2021 strips show its timber protective canopy, posts and dark or barred openings; the third mostly shows the adjacent light building. Use the survey positions for the boarded bays and three doors. The canopy posts stand at roughly 3.5 m intervals near the kerb."}
+     "src": "survey S19, 2026-05", "sure": "high", "note": "survey S19: Grey granite and blue frames. Glazed engineering office to the left, one kebab shop with two display bays and a door to the right. The yellow grille is left of a, outside the wall."}
   ],
   "skipped": [
+    {"id": "zelazna_01", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "zelazna_02", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "zelazna_03", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "zelazna_06", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "zelazna_08", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "zelazna_09", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "zelazna_21", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "zelazna_22", "why": "too few shops: the painted ground floor reads livelier"},
     {"id": "zelazna_11", "why": "the city draws no wall here"},
     {"id": "zelazna_13", "why": "the city draws no wall here"}]
 }

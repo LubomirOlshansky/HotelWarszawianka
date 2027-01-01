@@ -2,29 +2,6 @@
   "street": "Stefana Okrzei",
   "walls": [
     {
-      "id": "okrzei_06", "a": [782.8, -1899.5], "b": [754.5, -1878.7], "len": 35.1,
-      "kit": "kamienica", "seed": 2506, "base": "#baaa97", "plinth": "#8e8176", "frame": "#d4c7b1",
-      "courses": 0.42,
-      "units": [
-        {"k": "shop", "at": 3.6, "w": 2.75, "trade": "restauracja", "glazed": true, "paint": "#535957", "blade": "cutlery"},
-        {"k": "door", "at": 6.95, "w": 1.45, "paint": "#54463d", "number": "26"},
-        {"k": "window", "at": 10.1, "w": 1.25, "sill": 1.18},
-        {"k": "window", "at": 13.02, "w": 1.25, "sill": 1.18},
-        {"k": "window", "at": 15.83, "w": 1.2, "sill": 1.18},
-        {"k": "gate", "at": 18.8, "w": 2.6, "arch": true},
-        {"k": "window", "at": 21.81, "w": 1.25, "sill": 1.2},
-        {"k": "window", "at": 24.71, "w": 1.2, "sill": 1.2},
-        {"k": "window", "at": 27.7, "w": 1.25, "sill": 1.2},
-        {"k": "window", "at": 30.68, "w": 1.25, "sill": 1.2},
-        {"k": "window", "at": 33.56, "w": 1.2, "sill": 1.2}
-      ],
-      "signs": [{"over": [1.85, 5.36], "text": "ZUPA I SOS", "style": "white box, dark red letters"}],
-      "awnings": [],
-      "src": "Map building, restaurant and address; no strip",
-      "sure": "low",
-      "note": "The mapped tenement at No. 26 has a restaurant point near the left. Its one shop is set beside the inferred stair door. Window rhythm, central yard passage and masonry colours are estimates."
-    },
-    {
       "id": "okrzei_08", "a": [899.9, -1974.8], "b": [891.0, -1975.0], "len": 8.9,
       "kit": "biuro", "seed": 2508, "base": "#d9cfbb", "plinth": "#77706a", "frame": "#938779",
       "courses": 0,
@@ -37,21 +14,11 @@
       "src": "Map ATM and bank points; refs/facts/S16.md b1796, adjoining Targowa face",
       "sure": "low",
       "note": "The facts sheet describes a 1990s block with cream tiles, a grey-brown ground floor and small finance bays along Targowa. It informs the palette here. The cash-machine bay and glazed door on this short return are placed from the two map points."
-    },
-    {
-      "id": "okrzei_15", "a": [560.3, -1758.3], "b": [581.8, -1773.8], "len": 26.5,
-      "kit": "biuro", "seed": 2515, "base": "#bdb7a8", "plinth": "#5c5449", "frame": "#414744",
-      "courses": 0.48,
-      "units": [
-        {"k": "window", "at": 9.34, "w": 8.55, "sill": 1.8, "paint": "#343c3b", "dark": true}
-      ],
-      "signs": [], "awnings": [],
-      "src": "Mapillary 2026-05, strips 15_1–2; map address",
-      "sure": "high",
-      "note": "Modern corner flats at Sierakowskiego 6. Strip 1 shows one long recessed dark window over a tall plinth and low basement slots. Horizontal joints read clearly in the pale cladding. Strip 2 is blurred and partly blocked near the corner. No street doorway is visible in either strip."
     }
   ],
   "skipped": [
+    {"id": "okrzei_06", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "okrzei_15", "why": "too few shops: the painted ground floor reads livelier"},
     {"id": "okrzei_01", "why": "the city draws no wall here"},
     {"id": "okrzei_02", "why": "the city draws no wall here"},
     {"id": "okrzei_05", "why": "the city draws no wall here"},
