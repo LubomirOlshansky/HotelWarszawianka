@@ -216,10 +216,16 @@ const BIKE_PULL := 0.8
 const BUS_TOP := 15.3
 const BUS_PULL := 0.5
 const BUS_TURN := 0.8
+## NIEDŹWIEDŹ 330: a slow pull, low diesel note and close turns at ploughing speed.
+const TRACTOR_TOP := 28.0 / 3.6
+const TRACTOR_PULL := 0.32
+const TRACTOR_NOTE := 0.60
+const TRACTOR_FEEL := {"turn": 1.22, "steer": 1.25, "onset": 0.75, "fade": 0.48}
 ## The portable toilets' tractor (toilet_rig.gd): half its box.
 const TOILET_RIG_HALF := Vector2(1.2, 3.4)
 ## What the player drives for a job and doesn't own: no nitro, no underglow, none of the car's own tuning.
-const BORROWED := {"bike": [BIKE_TOP, BIKE_PULL], "ogorek": [BUS_TOP, BUS_PULL], "rajdowka": [27.0, 1.0], "toilet_truck": [25.0, 0.7]}
+const BORROWED := {"bike": [BIKE_TOP, BIKE_PULL], "ogorek": [BUS_TOP, BUS_PULL], "rajdowka": [27.0, 1.0],
+		"toilet_truck": [25.0, 0.7], "tractor": [TRACTOR_TOP, TRACTOR_PULL]}
 ## A rally stage's handling (rally_drive.gd; rally.gd lends it with the car "rajdowka" and takes it back), null: the car's own.
 var rally: RefCounted
 ## A trailer for a job (boar_rush.gd): the most any car drives with it (m/s), 0 none. The player's own car then pulls,
@@ -230,7 +236,7 @@ var tow_top := 0.0:
 		tow_top = v
 		if was != (v > 0.0):
 			_apply_handling()
-## Half the collision box, across and along (m): the car's, and the bus's while it is driven. `refitted` says it changed.
+## Half the collision box, across and along (m). `refitted` reports a change when a different body is fitted.
 const HALF := Vector2(0.9, 2.0)
 var half := HALF
 signal refitted(half: Vector2)
@@ -675,6 +681,7 @@ func _ready() -> void:
 	_body = _make_body()
 	add_child(_body)
 	_beams = _make_beams()
+	_beams.position.z = HALF.y - half.y
 	_body.add_child(_beams)
 	_flame = _make_flame()
 	_body.add_child(_flame)
@@ -703,7 +710,7 @@ func _ready() -> void:
 	_spot.spot_angle = 34.0
 	_spot.spot_attenuation = 0.8
 	_spot.shadow_enabled = false
-	_spot.position = Vector3(0, 1.0, -2.2)
+	_spot.position = Vector3(0, 1.0, -half.y - 0.2)
 	_spot.rotation.x = deg_to_rad(-14.0)
 	_body.add_child(_spot)
 	_apply_lights()
@@ -2038,11 +2045,12 @@ func _apply_handling() -> void:
 	drift_grip *= _tyres()
 	# The car's own feel (C1a): the turn and the steering's lag always; the tail's grip only as far
 	# as the slider lets it slide at all (b.y), so the calm half stays planted in every car.
-	# With a job's trailer on it is the plain hatch's instead (`tow_top`); the engine keeps its own sound.
-	var own: Dictionary = FEEL_PLAIN if tow_top > 0.0 else feel
+	# The tractor and the trailer have their own handling while the player's tuning is held for the swap back.
+	var fixed_feel := tow_top > 0.0 or model == "tractor"
+	var own: Dictionary = TRACTOR_FEEL if model == "tractor" else (FEEL_PLAIN if fixed_feel else feel)
 	var tf := float(own.get("turn", 1.0))
 	turn_cap *= tf
-	turn_pull *= tf * (1.0 if tow_top > 0.0 else turn_mult)
+	turn_pull *= tf * (1.0 if fixed_feel else turn_mult)
 	pivot *= tf
 	steer_time *= float(own.get("steer", 1.0))
 	onset = clampf(onset * float(own.get("onset", 1.0)), 0.05, 1.0)
@@ -2303,7 +2311,7 @@ func set_tuning(top: float, pull: float, grip_x: float, high := 1.0, turn_x := 1
 
 ## The tyres' share of the grip: the garage's, or the plain hatch's with a job's trailer on.
 func _tyres() -> float:
-	return 1.0 if tow_top > 0.0 else grip_mult
+	return 1.0 if tow_top > 0.0 or model == "tractor" else grip_mult
 
 
 ## How much harder than the plain hatch this car corners (its own `feel.turn` and the tyres). The jobs that
@@ -2320,7 +2328,10 @@ func set_tune(t: Dictionary) -> void:
 
 ## G13: the model on the road: the three body meshes are made again once (a swap, no new node).
 func set_model(id: String) -> void:
+	var was_tractor := model == "tractor"
 	model = id if id in Models.PLAYER_BODIES or id in BORROWED else "hatch"
+	if was_tractor != (model == "tractor"):
+		_apply_handling()
 	_fit_box()
 	_clear_snow_motion()
 	if _night_beams != null:
@@ -2337,6 +2348,16 @@ func set_model(id: String) -> void:
 		_fit_film()
 	if _neon_pad != null:
 		_neon_pad.visible = neon and not borrowed()  # no underglow under the ROWERILO bike
+
+
+## The plough's cutting edge, left to right in travel direction and projected onto world X/Z.
+func blade_segment() -> Array:
+	if model != "tractor":
+		return []
+	var pose := global_transform if is_inside_tree() else transform
+	var left := pose * Models.Tractor.BLADE_LEFT
+	var right := pose * Models.Tractor.BLADE_RIGHT
+	return [Vector2(left.x, left.z), Vector2(right.x, right.z)]
 
 
 ## Videos only (--film-car): film_car.gd's close-up Bolonez over the game's own body, which stays
@@ -2374,13 +2395,17 @@ func levelled() -> bool:
 
 
 func _tune_note() -> void:
-	engine_note = float(feel.get("note", 1.0)) * (BUS_NOTE if model == "ogorek" else 1.0)
+	engine_note = TRACTOR_NOTE if model == "tractor" else float(feel.get("note", 1.0)) * (BUS_NOTE if model == "ogorek" else 1.0)
 
 
 ## The collision box, the lamps' cones and the real light follow the body's length.
 func _fit_box() -> void:
 	_tune_note()
-	var want: Vector2 = Models.Ogorek.HALF if model == "ogorek" else (TOILET_RIG_HALF if model == "toilet_truck" else HALF)
+	var want := HALF
+	match model:
+		"ogorek": want = Models.Ogorek.HALF
+		"toilet_truck": want = TOILET_RIG_HALF
+		"tractor": want = Models.Tractor.HALF
 	if want == half:
 		return
 	half = want

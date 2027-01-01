@@ -2,7 +2,7 @@ extends SceneTree
 ## The car turntable: every shop car (models.gd PLAYER_BODIES) from five sides on one PNG sheet,
 ## alone on a grey floor, so a builder and F can check the garage's cars without a city run.
 ##
-##   godot --path game --resolution 640x360 --script res://tools/car_sheet.gd -- [--out=PATH]
+##   godot --path game --resolution 640x360 --quit-after 1200 --script res://tools/car_sheet.gd -- --nosave [--out=PATH]
 ##       [--paint=#d8432f] [--stripe=#f4efe4] [--cars=hatch,tt,...] [--wing] [--roof=ID] [--mix]
 ## --roof: a load of upgrades.gd ROOFS on every car's roof, or `all` for one row a load.
 ## --mix: each car in a different paint of the garage's (MIX), to see them as a line-up.
@@ -136,9 +136,11 @@ func _run(cars: Array, paint: Color, stripe: Color, wing: bool, out: String, mix
 			var yaw := deg_to_rad(float(v[0]))
 			var pitch := deg_to_rad(float(v[1]))
 			var d := float(v[2]) * (1.8 if kind == "player_ogorek" else 1.0)  # twice a car's length
+			if kind == "player_tractor":
+				d *= 1.30  # keep the plough and beacon in frame together
 			# Yaw 0 looks at the nose (the car faces -Z): the camera stands at -Z.
 			var dir := Vector3(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
-			var target := Vector3(0.0, 0.6, 0.0)
+			var target := Vector3(0.0, 1.1 if kind == "player_tractor" else 0.6, 0.0)
 			cam.global_position = target + dir * d
 			if float(v[1]) > 85.0:
 				cam.look_at_from_position(target + Vector3(0, d, 0.001), target, Vector3(0, 0, -1))

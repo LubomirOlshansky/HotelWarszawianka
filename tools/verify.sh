@@ -2344,6 +2344,8 @@ for s in $want; do
 		cabin) check cabin '^check_cabin:' --script res://tools/check_cabin.gd --quit-after 3600 -- --nosave ;;
 		# Car balance (camera rework PR 4): launch, reach, knee, engine stages, pinned classes, sight at top and in nitro.
 		carbalance) check carbalance '^check_car_balance:' --script res://tools/check_car_balance.gd ;;
+		# Snow-clearing loaner: cached geometry, collision and blade footprint, driving and hand-back on flat ground.
+		tractor) check tractor '^check_tractor:' --quit-after 1200 --script res://tools/check_tractor.gd -- --nosave ;;
 		riverrace)
 			if python3 -I "$ROOT/tools/river_course.py" --check > "$logs/riverrace-course.log" 2>&1; then
 				check riverrace '^check_river_race:' --script res://tools/check_river_race.gd --quit-after 1200 -- --nosave
