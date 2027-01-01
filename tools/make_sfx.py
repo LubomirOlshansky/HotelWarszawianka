@@ -75,6 +75,7 @@ levels (if their folder is given) to balance the buses against.
   train_horn     our own two-tone horn, 622 then 523 Hz, 1.5 s (a train out of a tunnel mouth)
   station_gong   our own four-tone platform gong (G4 C5 E5 C5), 2.6 s (a train pulling in)
   church_bell    one toll of a church bell (the hour is struck by repeating it)
+  roof_piano     the pianist on a car's roof (roof_cargo.gd): the first bars of a Chopin nocturne, 6 s
   busker         an original street-guitar loop for the Patelnia at 19:00 (9.6 s)
   crowd_murmur   loop MW-3 (crowds.gd): a crowd talking, fourteen formant-noise voices in
       syllables and phrases, two soft laughs (an 8 s loop)
@@ -1096,6 +1097,33 @@ def church_bell(seed):
              (f * 2.52, 0.25, 0.6), (f * 3.0, 0.15, 0.45), (f * 4.07, 0.08, 0.3)]
     out = bell(n, parts, 0.3, rnd)
     return fade(echo(biquad(out, "lp", 2800.0, 0.7), [(0.18, 0.25), (0.42, 0.12)], 0.0), 0.002, 0.4)
+
+
+def roof_piano(seed):
+    """The pianist on a car's roof (roof_cargo.gd): the first bars of Chopin's Nocturne op. 9 no. 2 (1832, free of
+    rights), our own notes on a small synthetic piano: hammered partials that die away, the high ones first."""
+    rnd = random.Random(seed)
+    step = 0.17  # an eighth of its 12/8, a little quicker than the recitals
+    tune = [(0, 70, 1), (1, 79, 4), (5, 77, 1), (6, 79, 1), (7, 77, 3), (10, 75, 2), (12, 70, 1), (13, 79, 2), (15, 72, 1),
+            (16, 84, 2), (18, 79, 1), (19, 82, 3), (22, 80, 2), (24, 79, 6)]
+    left = []
+    for bar, (low, chord) in enumerate([(39, (55, 63, 67)), (39, (58, 63, 67)), (41, (56, 62, 65)), (39, (55, 58, 63)),
+                                        (44, (56, 60, 68)), (36, (58, 64, 67)), (41, (56, 60, 65)), (46, (58, 62, 68)), (39, (55, 58, 63))]):
+        at = 1 + bar * 3
+        left += [(at, low, 2, 0.5)] + [(at + 1, c, 1, 0.22) for c in chord] + [(at + 2, c, 1, 0.2) for c in chord]
+    n = int((30 * step + 1.0) * RATE)
+    out = zeros(n)
+    for at, note, length, loud in [(a, m, l, 1.0) for a, m, l in tune] + left:
+        f = 440.0 * 2.0 ** ((note - 69) / 12.0)
+        start = int((at * step + rnd.uniform(0.0, 0.012)) * RATE)
+        last = min(n - start, int((length * step + 0.5) * RATE))
+        for h in range(1, 7):
+            g = loud * 0.9 ** (h - 1) / h ** 1.35
+            w = 2.0 * math.pi * f * h * math.sqrt(1.0 + 0.0004 * h * h) / RATE
+            fall = (1.1 + 0.9 * h + f / 500.0) / RATE
+            for i in range(last):
+                out[start + i] += g * math.sin(w * i) * math.exp(-fall * i) * min(1.0, i / 90.0) * min(1.0, (last - i) / 4000.0)
+    return fade(echo(biquad(out, "lp", 4200.0, 0.7), [(0.05, 0.14), (0.11, 0.08)], 0.0), 0.002, 0.5)
 
 
 def busker(seed):
@@ -2633,7 +2661,7 @@ CITY = {"rail_knock": lambda: [rail_knock(1231)], "jackhammer": lambda: [jackham
         "wiper_knock": lambda: [wiper_knock(154)],
         "club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chime(72)],
         "traffic_brake_short": lambda: [traffic_brake_short(124)],
-        "church_bell": lambda: [church_bell(73)], "busker": lambda: [busker(74)],
+        "church_bell": lambda: [church_bell(73)], "busker": lambda: [busker(74)], "roof_piano": lambda: [roof_piano(75)],
         # Loop MW-3: the crowds' (city_sounds.gd add_crowd).
         "crowd_murmur": lambda: [crowd_murmur(75)], "steps_guitar": lambda: [steps_guitar(76)],
         # Park Fontann's jets (city_sounds.gd `fountain`).

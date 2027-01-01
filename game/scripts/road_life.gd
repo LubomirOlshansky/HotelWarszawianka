@@ -49,6 +49,8 @@ extends Node
 ## **Pościg** (street_pursuit.gd, 2026-12-24): a share of the emergency runs is the police after
 ## someone else, in the same slot, so never beside an ambulance, a fire engine or the wedding.
 ##
+## **Roof cargo** (roof_cargo.gd, 2027-01-01): a car with something odd on its roof, when the street has been quiet.
+##
 ## The emergency vehicles use the police MultiMesh. The work is a tick at TICK (4 Hz)
 ## and one shortest-path table per hospital, made the first
 ## time that hospital is wanted and kept.
@@ -226,6 +228,10 @@ var run := {}
 var pursuit := Pursuit.new(self)
 var crossing := BoarCrossing.new(self)
 var motorcade := Motorcade.new(self)
+## roof_cargo.gd, loaded in `setup`: nothing asks for it before the first drive.
+var roof: RefCounted
+var roof_flag := ""
+var _roof_on := true
 var _boar_now := false
 var _column_now := false
 var _column_loop := false
@@ -336,6 +342,8 @@ func install(ctx) -> bool:
 		_wed_now = f.wedding_flag == "now"
 		elka_on = f._crash_auto or f.elka_flag > 0.0 or f.elka_stall
 		_stall_now = f.elka_stall
+		roof_flag = f.roof_flag
+		_roof_on = roof_flag != "0" and (f._crash_auto or roof_flag != "")
 	return true
 
 
@@ -350,6 +358,11 @@ func setup(seed_value := -1) -> void:
 	_recency.vary(posmod(_rng.state, 1000) / 999.0)
 	_honk_wait = 30.0
 	wed_wait = _rng.randf_range(WED_FIRST.x, WED_FIRST.y)
+	if _roof_on:
+		roof = (load("res://scripts/roof_cargo.gd") as GDScript).new(self)
+		roof.forced = "" if roof_flag == "on" else roof_flag
+		if traffic.has_signal("bumped_driver"):
+			traffic.bumped_driver.connect(roof.bumped)
 	if crossing.on:
 		crossing.setup(traffic.get_world_3d(), _map_data)
 		_boar_next = _next_boar_try()
@@ -373,6 +386,8 @@ func _process(dt: float) -> void:
 		crossing.frame(dt)
 	elif crossing.leaving():
 		crossing.run_off(dt)
+	if roof != null:
+		roof.frame()
 	_t += dt
 	if _t >= TICK:
 		step(_t)
@@ -384,11 +399,14 @@ func _exit_tree() -> void:
 	if crossing.active() and is_instance_valid(traffic):
 		crossing.end()
 	crossing.dispose()
+	if roof != null:
+		roof.dispose()
 	if motorcade.active() and is_instance_valid(traffic):
 		motorcade.end()
 	if log_on:
-		_log("end (%d sent, %d of them fire engines, %d let through, %d blocked, %d hit, %d honks; %d convoys, %d guests, %d Elka lines, %d pursuits)" % [
-				sent, fires, thanked, blocked, hits, honks, convoys, guests, elka_lines, pursuit.sent])
+		_log("end (%d sent, %d of them fire engines, %d let through, %d blocked, %d hit, %d honks; %d convoys, %d guests, %d Elka lines, %d pursuits, %d roof loads, %d of them seen)" % [
+				sent, fires, thanked, blocked, hits, honks, convoys, guests, elka_lines, pursuit.sent,
+				roof.sent if roof != null else 0, roof.seen if roof != null else 0])
 
 
 ## One tick, `dt` seconds after the last.
@@ -415,7 +433,9 @@ func step(dt: float) -> void:
 			wed_wait -= dt
 		else:
 			_convoy_step(dt, v)
-	if not _big_out() and stall.is_empty():
+	if roof != null:
+		roof.step(dt, v)
+	if not _big_out() and stall.is_empty() and not _roof_waiting():
 		if _boar_now or _column_now:
 			_stage_now(v)
 		elif _pursuit_now and not _quiet() and not _peer_active():
@@ -433,7 +453,12 @@ func step(dt: float) -> void:
 func moment_status() -> Dictionary:
 	return _recency.status(crossing.active() or motorcade.active() or not convoy.is_empty() or pursuit.running() \
 			or not (run.is_empty() or bool(run["done"])),
-			not stall.is_empty() and float(stall["t"]) >= 0.0, _prepared_near)
+			(not stall.is_empty() and float(stall["t"]) >= 0.0), _prepared_near,
+			_roof_waiting())
+
+
+func _roof_waiting() -> bool:
+	return roof != null and roof.waiting()
 
 
 ## A big moment of this owner's has its cars on the street.
@@ -1123,7 +1148,7 @@ func _stall_step(dt: float, v: Array) -> void:
 		_stall_play(dt, v)
 		return
 	_stall_wait -= dt
-	if _stall_wait > 0.0 or _big_out() or not _prepared_near.is_empty() \
+	if _stall_wait > 0.0 or _big_out() or _roof_waiting() or not _prepared_near.is_empty() \
 			or bool(v[2]) or car == null or _quiet():
 		return
 	_stall_wait = STALL_LOOK
@@ -1251,6 +1276,8 @@ func _stall_over(why: String) -> void:
 ## wedding convoy near makes the player a guest (once a convoy) and honks back.
 func honk(at: Vector3) -> void:
 	crossing.honk(at)
+	if roof != null:
+		roof.honk(at)
 	var me := Vector2(at.x, at.z)
 	if elka_on and _clock - _elka_honk_at > 6.0:
 		for o in traffic.drivers():
