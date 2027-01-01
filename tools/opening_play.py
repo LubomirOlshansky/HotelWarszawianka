@@ -43,8 +43,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import playtest  # noqa: E402
 
 # Seconds of play from one stage to the next. Wide on purpose: they say "stuck", not "slow".
-LIMITS = {"title": 90.0, "drive": 420.0, "paid": 60.0, "picked": 90.0, "story": 420.0,
-          "to_boars": 40.0, "boars": 40.0, "retry": 15.0, "to_story": 60.0,
+LIMITS = {"title": 90.0, "drive": 420.0, "paid": 60.0, "picked": 90.0, "story": 600.0,
+          "to_boars": 40.0, "boars": 40.0, "retry": 15.0, "to_story": 150.0,
           "boar_round": 100.0, "retry_round": 100.0, "free_drive": 30.0}
 IDLE_S = 30.0
 STALL_S = 45.0
@@ -110,8 +110,24 @@ def screen_number(answer: dict, texts: list[str], slot: str) -> int | None:
 
 
 def screen_label(answer: dict, texts: list[str]) -> dict | None:
+    said = {text.casefold() for text in texts}  # a card's head is drawn in capitals
     return next((item for item in answer["screen"] if not item["off"] and not item["button"]
-                 and item["text"].split(" / ")[0] in texts), None)
+                 and item["text"].split(" / ")[0].casefold() in said), None)
+
+
+def panel_label(answer: dict, texts: list[str]) -> dict | None:
+    """A painted panel's label. Its box can reach far below the screen while its words are on it (the
+    counter's wrapped labels), so only the box's top has to be in sight."""
+    return next((item for item in answer["screen"] if not item["button"] and item["text"].split(" / ")[0] in texts
+                 and (not item["off"] or item.get("rect", (0, -1))[1] >= 0)), None)
+
+
+def panel_at(item: dict) -> list:
+    """The middle of the words' top lines: the box's centre can be off the screen."""
+    if not item.get("rect"):
+        return item["at"]
+    x, y, w, h = item["rect"]
+    return [x + w // 2, y + min(h, 60) // 2]
 
 
 class Player:
@@ -123,6 +139,9 @@ class Player:
         self.since = 0.0
         self.last_t = 0.0
         self.idle = 0.0
+        self.goal = False
+        self.flying = False
+        self.invite_seen = False
         self.stall = 0.0
         self.drove = False  # the last move was a drive
         self.anchor: tuple[float, float] | None = None
@@ -176,6 +195,8 @@ class Player:
     def read(self, a: dict) -> dict | None:
         """Checks one answer and names the next move; None when the run is done."""
         g, t = a["game"], a["t"]
+        self.goal = bool(g.get("goal_source"))
+        self.flying = bool(g.get("flying"))
         passed, self.last_t = t - self.last_t, t
         if a["errors"]:
             raise Stop("the game printed an error: " + a["errors"][0])
@@ -260,10 +281,17 @@ class Player:
                 return None
             invite = [head.split("\n")[0] for head in words("tajny_head", "invites")]
             if screen_label(a, invite) and (go := button(a, words("tajny_go", "invites"))):
+                if not self.invite_seen:  # a new card takes no press in its first moment
+                    self.invite_seen = True
+                    return {"do": "wait", "s": 1.5}
+                self.invite_seen = False
                 return touch(go["at"])
             if "kebabulo" in g["card"].casefold() and (go := button(a, words("btn_answer", "tajny_klient"))):
                 return touch(go["at"])
             if g["activity"] == STORY and (go := button(a, words("btn_in", "tajny_klient"))):
+                return touch(go["at"])
+            # Another friend's invitation (Mirek's garage after the boars) is put off, as a player would.
+            if go := button(a, words("invite_later", "garage")):
                 return touch(go["at"])
             return {"do": "wait", "s": 1.0}
         if self.stage == "free_drive":
@@ -315,8 +343,8 @@ class Player:
     def counter(self, a: dict) -> dict:
         """The counter's gold actions are painted as panels with labels, touched at their centres."""
         for key in ("dish_0", "sauce_0", "who_0", "btn_pour", "btn_leave"):
-            if item := screen_label(a, words(key, "kebab_stand")):
-                return touch(item["at"], 1.4 if key == "btn_pour" else 0.0)
+            if item := panel_label(a, words(key, "kebab_stand")):
+                return touch(panel_at(item), 1.4 if key == "btn_pour" else 0.0)
         return {"do": "wait", "s": 1.0}
 
     def boars(self, a: dict, driving: bool, t: float) -> dict:
@@ -369,7 +397,12 @@ class Player:
 
     def waited(self, move: dict, passed: float) -> dict:
         """Time with nothing to press and nowhere to drive. A film that plays is allowed until IDLE_S."""
-        self.idle = self.idle + passed if move["do"] == "wait" or move.get("x") == ANYWHERE[0] else 0.0
+        # Between the boars and Kebabulo the game holds his call back for a while; with an arrow up the
+        # player is not idle, and 'to_story' has its own limit.
+        waiting = move["do"] == "wait" or move.get("x") == ANYWHERE[0]
+        # Nor is a player idle on Kebabulo's flight, which flies itself.
+        busy = self.flying or self.stage == "to_story" and self.goal
+        self.idle = self.idle + passed if waiting and not busy else 0.0
         if self.idle > IDLE_S and self.stage not in ("title", "boar_round", "retry_round"):
             raise Stop(f"nothing to press and nowhere to drive for {IDLE_S:.0f} s at '{self.stage}'")
         return move
@@ -472,7 +505,7 @@ def _good(pick: str) -> list[dict]:
     if pick == "story":
         run += [_answer(t, goal_source=""), _answer(t + 3, x=21.0, goal_source="")]
     else:
-        invite = shown(t, "Go undercover / for a kebab", card="invite", pedals=False)
+        invite = shown(t, "GO UNDERCOVER / FOR A KEBAB", card="invite", pedals=False)
         invite["screen"].append({"text": "I'M IN!", "at": [200, 100], "button": True, "off": False})
         run += [invite, _answer(t + 1, activity=STORY)]
     return run
@@ -538,6 +571,19 @@ def selftest() -> int:
     run[5]["screen"].pop()
     if "without its button" not in (got := _verdict("story", run)):
         bad.append(f"one button of two: {got}")
+    # The counter's wrapped labels: a box that runs off the screen is pressed at its top.
+    tall = _answer(1)
+    tall["screen"] = [{"text": words("dish_0", "kebab_stand")[1] + " / 24 zł", "at": [704, 746], "button": False,
+                       "off": True, "rect": [636, 500, 135, 492]}]
+    if (got := Player("story").counter(tall)) != touch([703, 530]):
+        bad.append(f"a tall counter label: {got}")
+    # Mirek's invitation between the boars and Kebabulo is put off.
+    mirek = _answer(1, card="MIREK|")
+    mirek["screen"] = [{"text": words("invite_later", "garage")[1], "at": [500, 400], "button": True, "off": False}]
+    waiting = Player("boars")
+    waiting.stage = "to_story"
+    if (got := waiting.quest(mirek, True, 1.0)) != touch([500, 400]):
+        bad.append(f"another friend's card: {got}")
     # The boar label is a complete action, even though it is also the start of the story label.
     polish = _answer(40, ("story_go", "boars_go"), zl=50, first_win=PAID)
     for i, key in enumerate(("story_go", "boars_go")):
