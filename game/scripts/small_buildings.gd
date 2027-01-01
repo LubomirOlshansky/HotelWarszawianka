@@ -17,6 +17,7 @@
 ## windows. Its researched wall, sign colour and sign word come in `uc`, `ut` and `us`.
 
 const PixelLetters := preload("res://scripts/pixel_font.gd")
+const Props := preload("res://scripts/props.gd")
 
 const M_STONE := 3.0
 const M_PAVILION := 8.0
@@ -34,12 +35,15 @@ const GOODS := [Color("#c8402f"), Color("#e2b53c"), Color("#2f6fa5"), Color("#e9
 const AWNINGS := [Color("#b23a33"), Color("#2f6a4c"), Color("#2c5d8c"), Color("#c98a2c")]
 ## Walls of the sheds nobody photographed: plaster, grey board, green steel, brown timber, brick.
 const SHED_WALLS := [Color(0.62, 0.58, 0.51), Color(0.55, 0.57, 0.58), Color(0.36, 0.45, 0.40), Color(0.44, 0.34, 0.26), Color(0.55, 0.36, 0.29)]
+## A garage's walls: grey and sandy plaster, red and yellow brick, white lime brick.
+const GARAGE_WALLS := [Color(0.60, 0.60, 0.57), Color(0.72, 0.66, 0.53), Color(0.55, 0.33, 0.26), Color(0.74, 0.73, 0.69), Color(0.66, 0.55, 0.38)]
 const GARAGE_DOORS := [Color("#3f6b4a"), Color("#6b4a36"), Color("#5b6670"), Color("#7a3a32"), Color("#8a8d8c")]
 
 ## [walls colour, roof colour, height m] per use; height is the default when the research
 ## gave none.
 const LOOK := {
-	"lift": [Color(0.55, 0.66, 0.70), Color(0.30, 0.32, 0.35), 3.6],
+	## A street lift in its station's glass (props.gd add_metro_lift); the wall colour is the glass's.
+	"lift": [Color(0.55, 0.66, 0.70), Color(0.30, 0.32, 0.35), 4.0],
 	"metro_vent": [Color(0.62, 0.62, 0.60), Color(0.40, 0.41, 0.42), 4.0],
 	"metro_vent_tower": [Color(0.50, 0.36, 0.26), Color(0.30, 0.26, 0.24), 5.5],
 	"metro_entrance_roof": [Color(0.70, 0.72, 0.74), Color(0.36, 0.38, 0.42), 3.2],
@@ -75,6 +79,8 @@ const LOOK := {
 	## (`_pavilion`), not a metro lift. The one by Park Odkrywców (441,-729) is the reel's kiosk.
 	"staircase_or_lift_head": [Color(0.90, 0.88, 0.82), Color(0.30, 0.31, 0.34), 3.2],
 	"historic": [Color(0.80, 0.74, 0.62), Color(0.45, 0.32, 0.26), 4.0],
+	## A stone porter's lodge beside a gate (the pair at Frascati): a cornice, a parapet, one door.
+	"gatehouse": [Color(0.88, 0.86, 0.80), Color(0.50, 0.50, 0.50), 4.2],
 	"annex": [Color(0.66, 0.63, 0.58), Color(0.36, 0.36, 0.38), 4.0],
 	"unknown": [Color(0.62, 0.60, 0.56), Color(0.36, 0.36, 0.38), 2.8],
 }
@@ -96,7 +102,7 @@ static func solid(use: String) -> bool:
 ## the pavement before its front, so no door is under the ground, and the roof is at least ROOF_CLEAR
 ## above the ground at its highest corner, so no car drives up the bank onto it. `low` is the ground
 ## at the lowest corner. The uses in LOW_STAND keep that (walls and boats on a bank).
-const LOW_STAND := ["historic", "boathouse", "houseboat", "pier", "monument_structure", "annex", "canopy", "bus_tram_shelter", "metro_entrance_roof"]
+const LOW_STAND := ["historic", "boathouse", "houseboat", "pier", "monument_structure", "annex", "gatehouse", "canopy", "bus_tram_shelter", "metro_entrance_roof"]
 const ROOF_CLEAR := 1.2
 const STAND_REACH := 0.8
 const CLIFF := 3.3
@@ -157,6 +163,8 @@ static func build(mb, st, use: String, poly: PackedVector2Array, ground: float, 
 	else:
 		if use == "shed":
 			wall = SHED_WALLS[hsh % SHED_WALLS.size()]
+		elif use == "garage":
+			wall = GARAGE_WALLS[(hsh / 7) % GARAGE_WALLS.size()]
 		wall = Color(wall.r * jitter, wall.g * jitter, wall.b * jitter)
 	if h <= 0.5:
 		h = float(look[2])
@@ -178,13 +186,9 @@ static func build(mb, st, use: String, poly: PackedVector2Array, ground: float, 
 		"staircase_or_lift_head":
 			_pavilion(mb, st, poly, ground, h, wall, roof)
 		"lift":
-			# A glazed box in a steel frame on a thin plinth under an overhanging slab (the metro lifts' glass shafts).
-			_prism(mb, st, poly, ground - 0.4, ground + 0.3, Color(0.42, 0.43, 0.45), M_STONE, h)
-			_prism(mb, st, poly, ground + 0.3, top - 0.35, wall, M_GLASS, h)
-			_frame(mb, st, poly, ground + 0.3, top - 0.35, STEEL, 0.12)
-			_slab(mb, st, poly, 0.25, top - 0.35, top, roof)
-			if front >= 0:
-				_leaf(mb, st, Face.new(poly, front), 0.0, 1.0, ground + 0.05, ground + 2.15, Color(0.62, 0.66, 0.68))
+			_lift(mb, st, poly, ground, h, wall, front)
+		"gatehouse":
+			_gatehouse(mb, st, poly, ground, h, wall, roof, front)
 		"guard_booth", "ticket_booth":
 			_booth(mb, st, poly, ground, h, wall, roof, front)
 		"kiosk", "kiosk_dark", "kiosk_wood":
@@ -313,6 +317,70 @@ static func _frame(mb, st, poly: PackedVector2Array, y0: float, y1: float, col: 
 			continue
 		_pane(mb, st, f, -f.length * 0.5, -f.length * 0.5 + wide, y0, y1, 0.03, col)
 		_pane(mb, st, f, f.length * 0.5 - wide, f.length * 0.5, y0, y1, 0.03, col)
+
+
+## Warsaw's street lift over the outline `poly`, `h` metres tall on `ground`, its door on the wall
+## `front`, its panes in the station's `glass`: props.gd's own model, which every stop and station shares,
+## as [corners, normals, colours] of its triangles. It draws with the engine's SurfaceTool, which the
+## city's walls don't, so each caller puts the triangles into its own surface.
+static func lift_faces(poly: PackedVector2Array, front: int, ground: float, h: float, glass: Color) -> Array:
+	var f := Face.new(poly, front)
+	var box := _lift_box(poly, f)
+	var own := SurfaceTool.new()
+	own.begin(Mesh.PRIMITIVE_TRIANGLES)
+	Props.add_metro_lift(own, Vector3(box.position.x, ground, box.position.y), f.out,
+			Vector3(box.size.x, box.size.y, h), glass, false)
+	var arrays := own.commit_to_arrays()
+	return [arrays[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_NORMAL], arrays[Mesh.ARRAY_COLOR]]
+
+
+## The lift's middle on the ground and its (width, depth) on the outline, seen from its front `f`.
+static func _lift_box(poly: PackedVector2Array, f: Face) -> Rect2:
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for p in poly:
+		var q := Vector2((p - f.mid).dot(f.along), (p - f.mid).dot(f.out))
+		lo = lo.min(q)
+		hi = hi.max(q)
+	var mid := (lo + hi) * 0.5
+	return Rect2(f.mid + f.along * mid.x + f.out * mid.y, (hi - lo).max(Vector2(1.7, 1.7)))
+
+
+static func _lift(mb, st, poly: PackedVector2Array, ground: float, h: float, glass: Color, front: int) -> void:
+	front = maxi(front, 0)
+	var faces := lift_faces(poly, front, ground, h, glass)
+	var at: PackedVector3Array = faces[0]
+	mb._uv2 = Vector2(M_STONE, ground + h)
+	for i in range(0, at.size(), 3):
+		mb._tri(st, at[i], at[i + 1], at[i + 2], faces[1][i], faces[2][i])
+	# The cabin's light over the door, after dusk.
+	var f := Face.new(poly, front)
+	var box := _lift_box(poly, f)
+	var mid := box.position + f.out * box.size.y * 0.5
+	var door := Face.new(PackedVector2Array([mid - f.along, mid + f.along]), 0)
+	_pane(mb, st, door, -0.45, 0.45, ground + 2.34, ground + 2.5, 0.03, GLASS, M_COOL)
+
+
+static func _gatehouse(mb, st, poly: PackedVector2Array, ground: float, h: float, wall: Color, roof: Color, front: int) -> void:
+	var top := ground + h
+	_prism(mb, st, _inset(poly, -0.06), ground - 0.4, ground + 0.55, wall.darkened(0.22), M_STONE, h)
+	_prism(mb, st, poly, ground + 0.55, top - 0.9, wall, M_STONE, h)
+	_slab(mb, st, poly, 0.12, top - 1.15, top - 1.0, wall.lightened(0.08))
+	_slab(mb, st, poly, 0.34, top - 0.72, top - 0.5, wall.lightened(0.08))
+	_prism(mb, st, poly, top - 1.0, top - 0.72, wall, M_STONE, h)
+	_prism(mb, st, _inset(poly, 0.1), top - 0.5, top, wall, M_STONE, h)
+	mb._uv2 = Vector2(M_STONE, -1.0)
+	mb._fill(st, _inset(poly, 0.1), top, roof)
+	_frame(mb, st, poly, ground + 0.55, top - 1.15, wall.lightened(0.1), 0.35)
+	for i in poly.size():
+		var f := Face.new(poly, i)
+		if f.length < 2.2:
+			continue
+		if i == front:
+			_leaf(mb, st, f, 0.0, 1.1, ground + 0.1, ground + 2.3, Color(0.17, 0.15, 0.14))
+			continue
+		_pane(mb, st, f, -0.55, 0.55, ground + 1.1, ground + 2.5, 0.03, wall.lightened(0.12))
+		_pane(mb, st, f, -0.42, 0.42, ground + 1.2, ground + 2.4, 0.05, GLASS, M_DARK)
 
 
 ## A single door leaf `wide` metres round `u`, in a frame, with its handle.
@@ -509,13 +577,34 @@ static func _plain(mb, st, use: String, poly: PackedVector2Array, ground: float,
 	_prism(mb, st, poly, ground - 0.4, ground + 0.35, wall.darkened(0.2), M_STONE, h)
 	_prism(mb, st, poly, ground + 0.35, top - 0.2, wall, M_STONE, h)
 	_slab(mb, st, poly, 0.15 if use != "substation" else 0.3, top - 0.2, top, roof)
-	if front < 0 or use in ["monument_structure", "historic"]:
+	if use == "historic" or use == "monument_structure":
+		# Old masonry: pilasters at the corners, a cornice, a blind niche in each wall that has the room.
+		if h < 1.8:
+			return
+		_frame(mb, st, poly, ground + 0.35, top - 0.2, wall.lightened(0.1), 0.3)
+		_slab(mb, st, poly, 0.1, top - 0.62, top - 0.5, wall.lightened(0.14))
+		for i in poly.size():
+			var side := Face.new(poly, i)
+			if side.length < 1.5:
+				continue
+			var bays := clampi(int((side.length - 0.6) / 1.9), 1, 6)
+			var step := (side.length - 0.6) / bays
+			var half := minf(step * 0.5 - 0.22, 0.62)
+			for k in bays:
+				var u := (k - (bays - 1) * 0.5) * step
+				if i == front and k == bays / 2 and h > 2.9:
+					_leaf(mb, st, side, u, minf(1.1, half * 2.0), ground + 0.05, ground + 2.2, Color(0.20, 0.17, 0.15))
+					continue
+				_pane(mb, st, side, u - half, u + half, ground + 0.7, top - 0.95, 0.025, wall.darkened(0.2))
+				_pane(mb, st, side, u - half * 0.6, u + half * 0.6, top - 0.95, top - 0.78, 0.025, wall.darkened(0.2))
+		return
+	if front < 0:
 		return
 	var f := Face.new(poly, front)
 	var high := minf(2.15, h - 0.45)
 	match use:
 		"garage":
-			_doors(mb, st, f, ground, high, GARAGE_DOORS[hsh % GARAGE_DOORS.size()], 2.35, 12)
+			_garage(mb, st, poly, f, ground, top, high, wall, roof, GARAGE_DOORS[hsh % GARAGE_DOORS.size()])
 		"substation":
 			# Steel louvred double doors with the yellow warning plate, a grille on the sides.
 			_doors(mb, st, f, ground, high, STEEL.lightened(0.08), 1.7, 3)
@@ -541,6 +630,30 @@ static func _plain(mb, st, use: String, poly: PackedVector2Array, ground: float,
 				var u := side.length * 0.22 if i == front else 0.0
 				_pane(mb, st, side, u - 0.5, u + 0.5, ground + 1.15, minf(ground + 1.95, top - 0.4), 0.03, Color(0.88, 0.87, 0.82))
 				_pane(mb, st, side, u - 0.42, u + 0.42, ground + 1.23, minf(ground + 1.87, top - 0.48), 0.05, GLASS, M_DARK)
+
+
+## A garage's or a garage row's walls: doors on the front and on every wall beside it that looks the
+## same way (a stepped row has one wall for each box), and on the blind walls, which the street often
+## sees, a pier between the boxes, an air grille in each, and a tin edge along the roof.
+static func _garage(mb, st, poly: PackedVector2Array, front: Face, ground: float, top: float, high: float,
+		wall: Color, roof: Color, door: Color) -> void:
+	for i in poly.size():
+		var f := Face.new(poly, i)
+		if f.length < 1.5:
+			continue
+		if f.out.dot(front.out) > 0.94 and f.length > 2.2:
+			_doors(mb, st, f, ground, high, door, 2.35, 12)
+			continue
+		var boxes := maxi(1, roundi(f.length / 2.9))
+		var step := f.length / boxes
+		for k in boxes + 1:
+			var u := clampf((k - boxes * 0.5) * step, -f.length * 0.5 + 0.16, f.length * 0.5 - 0.16)
+			_brick(mb, st, f, u - 0.16, u + 0.16, ground, top - 0.2, 0.0, 0.08, wall.darkened(0.16))
+		for k in boxes:
+			var u := (k - (boxes - 1) * 0.5) * step
+			if step > 1.6:
+				_pane(mb, st, f, u - 0.34, u + 0.34, top - 0.72, top - 0.46, 0.03, roof.darkened(0.35))
+				_pane(mb, st, f, u - 0.34, u + 0.34, top - 0.61, top - 0.57, 0.045, wall.lightened(0.1))
 
 
 ## Walls of `poly` from y0 to y1 in one material (UV = metres along / up, UV2 = (mode, top)).

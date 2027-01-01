@@ -8669,8 +8669,16 @@ func _pv_bar(side: int, s: float) -> bool:
 	return false
 
 
+## How far a garage ramp's hood runs back from its shutter, and its roof's height over the street there.
+const RAMP_HOOD := 6.0
+const RAMP_HOOD_LOW := 0.9
+const RAMP_ROOF := Color("#686c70")
+
+
 ## Loop 3b: a garage door at each ramp top where R9 ended a service way (`garage_doors`): a
-## concrete frame and a grey roller shutter across the way, solid.
+## concrete frame with a ribbed grey roller shutter, a lit strip and a blue P, solid. Where no house
+## stands behind it the ramp gets its hood, side walls under a roof that falls with the ramp, so the
+## door never stands alone in a yard (F, 2027-01-01).
 func _build_garage_doors(st) -> void:
 	_uv2 = Vector2(0.5, -1.0)
 	for g: Dictionary in data.get("garage_doors", []):
@@ -8683,18 +8691,111 @@ func _build_garage_doors(st) -> void:
 		var side := Vector2(-d.y, d.x)
 		var w := float(g["w"])
 		var y := float(g["y"])
-		var basis := Basis(Vector3.UP, atan2(-d.x, -d.y))
 		var at := c + d * 0.6
+		var ground := terrain_height(c.x, c.y)
+		if y - ground > 0.5:
+			y = ground  # the ground was dug out after the door was placed: it stands on it, not over it
+		var basis := Basis(Vector3.UP, atan2(-d.x, -d.y))
 		_box_oriented(st, Vector3(at.x, y + 1.2, at.y), basis, Vector3(w, 2.4, 0.15), Color("#8e9196"))
+		var face := at - d * 0.09
+		for k in 5:
+			_box_oriented(st, Vector3(face.x, y + 0.35 + k * 0.42, face.y), basis, Vector3(w, 0.05, 0.05), Color("#6f7277"))
 		_box_oriented(st, Vector3(at.x, y + 2.65, at.y), basis, Vector3(w + 0.8, 0.5, 0.4), PORTAL_CONCRETE)
+		var strip := at - d * 0.21
+		_box_oriented(st, Vector3(strip.x, y + 2.46, strip.y), basis, Vector3(w - 1.2, 0.07, 0.04), Color("#ffe3a6"))
+		_mouth_p(st, Vector3(strip.x, y + 3.15, strip.y), basis, 0.6)
 		for sgn in [-1.0, 1.0]:
 			var p: Vector2 = at + side * sgn * (w * 0.5 + 0.2)
-			_box_oriented(st, Vector3(p.x, y + 1.2, p.y), basis, Vector3(0.4, 2.4, 0.4), PORTAL_CONCRETE)
+			_box_oriented(st, Vector3(p.x, y + 1.0, p.y), basis, Vector3(0.4, 2.8, 0.4), PORTAL_CONCRETE)
+			var stripe := p - d * 0.21
+			for k in 4:
+				_box_oriented(st, Vector3(stripe.x, y + 0.2 + k * 0.3, stripe.y), basis, Vector3(0.3, 0.3, 0.03),
+						MOUTH_HAZARD if k % 2 == 0 else MOUTH_DARK)
 		var a := at - side * (w * 0.5 + 0.4)
 		var b := at + side * (w * 0.5 + 0.4)
 		_solid(&"garage_door", [Vector3(a.x, y - 0.5, a.y), Vector3(b.x, y - 0.5, b.y), Vector3(b.x, y + 2.9, b.y),
 				Vector3(a.x, y - 0.5, a.y), Vector3(b.x, y + 2.9, b.y), Vector3(a.x, y + 2.9, a.y)])
+		var reach := _ramp_hood_reach(at, d)
+		if reach > 0.0:
+			_ramp_hood(st, a, b, d, y, reach)
 	_uv2 = Vector2.ZERO
+
+
+## How far a garage door's ramp may have its hood, 0 for none: no house behind the door, no way through.
+func _ramp_hood_reach(at: Vector2, d: Vector2) -> float:
+	for deep: float in [RAMP_HOOD, RAMP_HOOD * 0.55]:
+		if _ramp_hood_fits(at, d, deep):
+			return deep
+	return 0.0
+
+
+func _ramp_hood_fits(at: Vector2, d: Vector2, deep: float) -> bool:
+	for bld: Dictionary in data["buildings"]:
+		var flat: Array = bld["p"]
+		if flat.size() < 6 or absf(float(flat[0]) - at.x) > 150.0 or absf(float(flat[1]) - at.y) > 150.0:
+			continue
+		var poly := _pts(flat)
+		for reach: float in [0.5, deep * 0.5, deep]:
+			if Geometry2D.is_point_in_polygon(at + d * reach, poly):
+				return false
+	for r: Dictionary in data["roads"]:
+		var line := _pts(r["p"])
+		for i in line.size() - 1:
+			for reach: float in [maxf(3.0, deep * 0.5), deep]:
+				var q := at + d * reach
+				if Geometry2D.get_closest_point_to_segment(q, line[i], line[i + 1]).distance_to(q) < float(r["w"]) * 0.5 + 0.8:
+					if _ends_by_garage(line, at):
+						break  # the garage's other lane, which goes under the same roof
+					return false
+	return true
+
+
+## Whether the service way `line` stops dead within 14 m of the garage door at `at`.
+func _ends_by_garage(line: PackedVector2Array, at: Vector2) -> bool:
+	for tip: Vector2 in [line[0], line[line.size() - 1]]:
+		if tip.distance_to(at) > 14.0:
+			continue
+		var on := 0
+		for r: Dictionary in data["roads"]:
+			for q in _pts(r["p"]):
+				if q.distance_squared_to(tip) < 0.25:
+					on += 1
+					break
+		if on == 1:
+			return true
+	return false
+
+
+## The hood over a garage ramp, from its door's edge a-b in along `d`: two walls down to the dug
+## ground, a low back wall and the roof that falls from the door's lintel to knee height, solid.
+func _ramp_hood(st, a: Vector2, b: Vector2, d: Vector2, y: float, deep: float) -> void:
+	var back_a := a + d * deep
+	var back_b := b + d * deep
+	var high := y + 2.85
+	var low := y + RAMP_HOOD_LOW
+	var foot := minf(minf(terrain_height(back_a.x, back_a.y), terrain_height(back_b.x, back_b.y)), y) - 0.4
+	var side := (b - a).normalized()
+	var wall := PORTAL_CONCRETE.darkened(0.08)
+	for s: Array in [[a, back_a, -side], [b, back_b, side], [back_a, back_b, d]]:
+		var p: Vector2 = s[0]
+		var q: Vector2 = s[1]
+		var n: Vector2 = s[2]
+		var yp := low if p == back_a else high
+		var corners := [Vector3(p.x, foot, p.y), Vector3(q.x, foot, q.y), Vector3(q.x, low, q.y), Vector3(p.x, yp, p.y)]
+		_quad(st, corners[0], corners[1], corners[2], corners[3], Vector3(n.x, 0.0, n.y), wall)
+		_solid(&"garage_door", [corners[0], corners[1], corners[2], corners[0], corners[2], corners[3]])
+	# The roof, a slab with a lip over the walls.
+	var lip := side * 0.12
+	var t := [a - lip, b + lip, back_b + lip + d * 0.12, back_a - lip + d * 0.12]
+	var top := [Vector3(t[0].x, high + 0.06, t[0].y), Vector3(t[1].x, high + 0.06, t[1].y),
+			Vector3(t[2].x, low + 0.06, t[2].y), Vector3(t[3].x, low + 0.06, t[3].y)]
+	var slope := Vector3(d.x * (high - low), deep, d.y * (high - low)).normalized()
+	_quad(st, top[0], top[1], top[2], top[3], slope, RAMP_ROOF)
+	for e: Array in [[0, 3, -side], [1, 2, side], [3, 2, d]]:
+		var p: Vector3 = top[e[0]]
+		var q: Vector3 = top[e[1]]
+		var n: Vector2 = e[2]
+		_quad(st, p - Vector3.UP * 0.2, q - Vector3.UP * 0.2, q, p, Vector3(n.x, 0.0, n.y), RAMP_ROOF.darkened(0.2))
 
 
 ## Open car-park ramps whose way OSM maps on, between its walls, to a mouth the map doesn't
@@ -16999,7 +17100,11 @@ func _pavement_levels(feet: Array[PackedVector2Array]) -> Dictionary:
 ## Small researched uses that LoD2 covers with a plain box but that small_buildings.gd draws as
 ## what they are (the kiosk by Park Odkrywców, 441,-729) or, for "none", that are gone:
 ## [index, outline bounds] of each OSM building with one of these uses, 8 to 71 m2, that LoD2 did not leave to OSM.
-const SMALL_OVER_USES := ["kiosk", "kiosk_dark", "kiosk_ruch", "pavilion", "staircase_or_lift_head", "none"]
+const SMALL_OVER_USES := ["kiosk", "kiosk_dark", "kiosk_ruch", "pavilion", "staircase_or_lift_head", "none",
+		"garage", "guard_booth", "substation"]
+## The largest footprint (m2) such a use may replace: a row of garages is longer than a kiosk.
+const SMALL_OVER_AREA := {"garage": 160.0, "substation": 90.0, "annex": 120.0}
+const SMALL_OVER_JUDGED := ["shed", "annex", "metro_vent_tower"]
 var _small_hit: Array = []
 ## `_small_overrides` is read once per map data (a sector build or the whole city), not per run.
 var _small_over_cache: Array = []
@@ -17019,13 +17124,15 @@ func _small_overrides() -> Array:
 	var list: Array = data.get("buildings", [])
 	for i in list.size():
 		var bld: Dictionary = list[i]
-		if bld.has("keep") or not SMALL_OVER_USES.has(str(bld.get("u", ""))):
+		# A row with a wall colour of its own was judged from a photo: it says more than LoD2's plain box.
+		var judged := bld.has("uc") and str(bld.get("u", "")) in SMALL_OVER_JUDGED
+		if bld.has("keep") or not (judged or SMALL_OVER_USES.has(str(bld.get("u", "")))):
 			continue
 		if float(bld["h"]) <= float(bld["mh"]):
 			continue
 		var poly := _pts(bld["p"])
 		var area := absf(_poly_area(poly))
-		if area < 8.0 or area > 71.0:
+		if area < (2.5 if judged else 8.0) or area > float(SMALL_OVER_AREA.get(str(bld["u"]), 71.0)):
 			continue
 		var lo := poly[0]
 		var hi := poly[0]
@@ -17038,13 +17145,19 @@ func _small_overrides() -> Array:
 
 
 ## The index of the small building whose outline is what the LoD2 run spanning lo..hi draws
-## (the run is no bigger than the outline plus 2 m), or -1.
+## (the run is no bigger than the outline plus 2 m; of several, as in a row of garages, the one it
+## stands on), or -1.
 func _small_override_at(over: Array, lo: Vector2, hi: Vector2) -> int:
+	var found := -1
+	var best := INF
 	for o: Array in over:
 		var r: Rect2 = (o[1] as Rect2).grow(2.0)
 		if r.has_point((lo + hi) * 0.5) and (hi - lo).x <= r.size.x and (hi - lo).y <= r.size.y:
-			return int(o[0])
-	return -1
+			var away := r.get_center().distance_squared_to((lo + hi) * 0.5)
+			if away < best:
+				best = away
+				found = int(o[0])
+	return found
 
 
 ## Loop 3c: the LoD2 vertex ranges [t0, t1, ...] read from lod2.bin: [vertex count, the
