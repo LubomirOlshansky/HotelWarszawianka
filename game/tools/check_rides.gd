@@ -142,6 +142,10 @@ func _deal() -> void:
 		q._offer_here()
 		_expect("self-ringing checks the boarding lane", q.shown.is_empty(), true)
 		_expect("phone peek checks the boarding lane", q.peek().is_empty(), true)
+	q._played = Rides.FIRST_OFFER
+	q._offer_in = 0.0
+	q._idle_tick(0.1)
+	_expect("a due request that finds nobody asks again soon, not a whole wait later", q._offer_in, Rides.TRY_AGAIN)
 	q.boarding = [[1, 100.0], [0, 275.0]]
 	q._offer_here()
 	_expect("self-ringing retries and reports the boarding trip", q.shown.get("away", -1.0), 275.0)

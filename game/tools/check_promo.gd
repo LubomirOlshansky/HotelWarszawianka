@@ -81,6 +81,7 @@ func _run() -> void:
 	_promo()
 	_video_rigs()
 	_still_reels()
+	_bare_winter_crown()
 	_light_dances()
 	_riders_back()
 	await _touches_reach_the_panel()
@@ -231,6 +232,16 @@ func _still_reels() -> void:
 ## Every light choreography of the Młotek reel (data/promo/mlotek_*.json): it reads, each cue finds a light
 ## of a kind the rig has and starts inside the loop, no light jumps at the loop's seam, and no store build
 ## carries the files.
+## A winter reel's trees are boughs built with map_builder.gd's own `_limb` (still_reel_winter.gd). A change of
+## that function's arguments once left every winter reel with bare poles, and only a script error in the log said so.
+func _bare_winter_crown() -> void:
+	var map: Node = (load("res://scripts/map_builder.gd") as GDScript).new()
+	var arrays: Array = (load("res://scripts/still_reel_winter.gd") as GDScript).call("_bare_crown", map)
+	_expect(arrays.size() > Mesh.ARRAY_VERTEX and arrays[Mesh.ARRAY_VERTEX] != null
+			and (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() > 500, "a winter reel's trees have no boughs")
+	map.free()
+
+
 func _light_dances() -> void:
 	var dance_script := load("res://scripts/promo_dance.gd") as GDScript
 	var kinds := ["tower", "smolna", "offices", "head", "gates", "shop", "sign", "station", "belfry_s", "belfry_n",
