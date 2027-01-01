@@ -124,20 +124,6 @@ static func _slash(c: Cabin, s: Shape, tip: Vector3) -> void:
 ## The metal Y ties the two dash wings to the raised tunnel under the radio.
 static func _console(c: Cabin, s: Shape, paint: Color) -> void:
 	var at := c.eye + Vector3(0.397, -0.270, -0.571)
-	var metal := c.finish(METAL)
-	var throat := at + Vector3(0, -0.015, 0.023)
-	for side: float in [-1.0, 1.0]:
-		var wing := at + Vector3(side * 0.108, 0.048 if side < 0 else 0.057, -0.049)
-		var join := throat + Vector3(side * 0.019, -0.007, 0.002)
-		s.quad(wing, wing + Vector3(side * 0.012, -0.023, -0.007),
-				join, throat, metal, Vector3.BACK)
-		s.quad(wing, wing + Vector3.FORWARD * 0.092, throat + Vector3.FORWARD * 0.038,
-				throat, c.finish(RIDGE), Vector3.UP)
-		var foot := at + Vector3(-0.036 + side * 0.016, -0.029, 0.069)
-		var spine := at + Vector3(-0.036, -0.025, 0.068)
-		s.quad(throat, join, foot, spine, c.finish(METAL.darkened(0.14) if side < 0 else METAL), Vector3.UP)
-		s.quad(join, join + Vector3.DOWN * 0.016, foot + Vector3.DOWN * 0.009, foot,
-				c.finish(RIDGE), Vector3(side, 0, 0))
 	var radio := at + Vector3(0.012, 0.042, -0.047)
 	var bezel := PackedVector2Array([Vector2(-0.062, 0.009), Vector2(-0.046, 0.025), Vector2(0.046, 0.025),
 			Vector2(0.062, 0.009), Vector2(0.049, -0.022), Vector2(-0.049, -0.022)])

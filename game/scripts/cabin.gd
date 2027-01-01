@@ -330,15 +330,21 @@ func mirror_arm(s: Models.Shape, colour: Color) -> void:
 	beam(s, mirror + Vector3(0, 0.05 * ahead, -0.010), mirror + Vector3(0, 0.15 * ahead, -0.010), 0.014, finish(colour))
 
 
-## A dark street and a strip of sky in the mirror, so the glass is never an empty grey plate. Draw its frame around it.
+## The street behind in the mirror: sky, a row of houses and the road running away. Draw the mirror's frame around it.
 func mirror_glass(s: Models.Shape, half := Vector2(0.18, 0.05)) -> void:
 	var ahead := eye.z - mirror.z
 	var w := half.x * 2.0 * ahead
 	var h := half.y * ahead
-	panel(s, mirror + Vector3(0, h * 0.55, 0), w, h * 0.9, finish(Color("#6b8093"), 0.0))
-	panel(s, mirror + Vector3(0, -h * 0.45, 0), w, h * 1.1, finish(Color("#3b424e"), 0.0))
-	for at: float in [-0.36, -0.2, 0.17, 0.33]:
-		panel(s, mirror + Vector3(w * at, h * 0.28, 0.0006), w * 0.13, h * (0.9 if at < 0 else 0.6), finish(Color("#525b68"), 0.0))
+	panel(s, mirror + Vector3(0, h * 0.45, 0), w, h * 1.1, finish(Color("#6b8093"), 0.0))
+	panel(s, mirror + Vector3(0, -h * 0.55, 0), w, h * 0.9, finish(Color("#4b535d"), 0.0))
+	var houses := finish(Color("#465060"), 0.0)
+	for block: Vector3 in [Vector3(-0.41, 0.18, 0.72), Vector3(-0.245, 0.15, 0.46), Vector3(-0.11, 0.12, 0.24),
+			Vector3(0.12, 0.10, 0.20), Vector3(0.25, 0.16, 0.52), Vector3(0.415, 0.17, 0.66)]:
+		panel(s, mirror + Vector3(w * block.x, h * (block.z * 0.5 - 0.1), 0.0006), w * block.y, h * block.z, houses)
+	var road := finish(Color("#2c323b"), 0.0)
+	var far := mirror + Vector3(0, -h * 0.1, 0.0007)
+	s.quad(far + Vector3.LEFT * w * 0.03, far + Vector3.RIGHT * w * 0.03, mirror + Vector3(w * 0.30, -h, 0.0007),
+			mirror + Vector3(-w * 0.30, -h, 0.0007), road, Vector3.BACK)
 
 
 ## The bonnet seen over the dash. `across` are stations from -1 to 1 of its half width, `finishes` one per strip between
