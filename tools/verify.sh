@@ -2281,6 +2281,8 @@ for s in $want; do
 		# real lane graph, the pay twists and Szlak Szpili.
 		zaglebie) check zaglebie '^check_zaglebie:' --script res://tools/check_zaglebie.gd ;;
 		workskit) check workskit '^check_works_kit:' --script res://tools/check_works_kit.gd ;;
+		# Snow clearing's city-free sweep, mass accounting and surface update budget.
+		snowfield) check snowfield '^check_snow_field:' --quit-after 600 --script res://tools/check_snow_field.gd -- --nosave ;;
 		crashes) check crashes '^check_crash_scenes:' --script res://tools/check_crash_scenes.gd ;;
 		# The place scenes: their files, clips, the car through them, when a surprise may come, the pavement they take.
 		placescenes) check placescenes '^check_place_scenes:' --script res://tools/check_place_scenes.gd ;;
