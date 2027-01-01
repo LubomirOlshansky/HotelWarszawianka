@@ -99,10 +99,12 @@ const WORKS_SPAN := 36.0
 ## that much farther ahead than the other scenes.
 const WORKS_UNSEEN := 190.0
 const WORKS_REACH := 330.0
-## After this many searches without room the beat goes to another kind of scene: whole districts have no street wide enough.
-const WORKS_TRIES := 10
-## Each place found on the way is also tried a few metres on and back (m): between a stop and a crossing room is tight.
-const WORKS_SLIDES: Array[float] = [0.0, 5.0, -5.0]
+## After this many searches without room the beat goes to another kind of big scene: a kind that had no room for
+## minutes on end (a taxi check behind the car, works in the Old Town) kept all the others waiting.
+const MAJOR_TRIES := 6
+## Between a crossing and a stop the room is a few metres long, so the way is read this finely (m).
+const WORKS_SAMPLE := 7.5
+const WORKS_PLACES := 14
 
 const TICK := 0.5
 ## The share of scenes that are a taxi check (the rest are fender benders).
@@ -361,7 +363,13 @@ var _works_loaded_at := -1
 var _works_ready := false
 var _works_test: Array = []
 var _works_load_peak := 0
-var _works_misses := 0
+## The big kind waiting for room: its searches so far, and the one that gave up last (not drawn next).
+var _major_misses := 0
+var _no_room := ""
+## Works that were drawn and had no room keep looking, every other search, beside the kind drawn after them: long
+## blocks are rare in the centre, and a turn that ends before one comes would hardly ever bring works.
+var _works_owed := false
+var _works_turn := false
 var _skit_search_at := 0
 ## The longest single search for a place this drive (us), for --crash-log.
 var search_peak := 0
@@ -449,6 +457,8 @@ func install(ctx) -> void:
 		_parking_flag = f.parking_flag
 		_parking_log = f.parking_log
 		_normal = f._crash_auto
+		if f.lane_works_flag >= 0.0:
+			works_share = f.lane_works_flag
 		if f.parcels_flag >= 0.0:
 			# A bench of the avalanche: no other scene beside the kerb takes its place.
 			parcels_share = f.parcels_flag
@@ -832,11 +842,17 @@ func _schedule(v: Array, moving: bool) -> void:
 	_road_request.reach = LENS_REACH if traffic.through_lens() else 0.0
 	_road_request.arrival = Rules.LOOKAHEAD
 	_road_request.limit = RouteAhead.MAX_DISTANCE
+	_road_request.sample = RouteAhead.SAMPLE_DISTANCE
+	_road_request.most = RouteAhead.MAX_CANDIDATES
 	if kind == WORKS:
 		_road_request.classes = 0b1111
+		_road_request.span = _works.SHORTEST * 0.5
+		_road_request.before = _works.SHORTEST * 0.5
 		if traffic.through_lens():
 			_road_request.reach = WORKS_REACH
 			_road_request.limit = WORKS_REACH
+			_road_request.sample = WORKS_SAMPLE
+			_road_request.most = WORKS_PLACES
 			_road_request.arrival.x = (WORKS_UNSEEN + WORKS_SPAN * 0.5 + _works.BEFORE) / maxf(speed, 1.0)
 	# The place too: not where one of this size was just seen.
 	_road_request.suitable = func(at: Vector3) -> bool:
@@ -854,9 +870,12 @@ func _schedule(v: Array, moving: bool) -> void:
 				return  # the same stretch a few metres on, next tick: a whole search is too long for one frame
 		Exposure.no_room(&"crash_scenes", _exposure_family(kind))
 		_retry(van_due, _is_major(kind))
-		if kind == WORKS:
-			_works_misses += 1
-			if _works_misses >= WORKS_TRIES:
+		if _is_major(kind) and not van_due and _next_kind[true] == kind:
+			_major_misses += 1
+			if _major_misses >= MAJOR_TRIES:
+				_major_misses = 0
+				_no_room = _exposure_family(kind)
+				_works_owed = _works_owed or kind == WORKS
 				_next_kind[true] = ""
 		if not van_due:
 			# Most blocks have no spot for a scene, so the road ahead is read without gaps.
@@ -1428,6 +1447,10 @@ func caught_paint(paint: Color) -> void:
 func _due_kind(major: bool) -> String:
 	if major and _clock < _caught_until and _recency.rested(_exposure_family(CAUGHT)):
 		return CAUGHT
+	if major and _works_owed and works_share > 0.0 and _recency.rested(_exposure_family(WORKS)):
+		_works_turn = not _works_turn
+		if _works_turn:
+			return WORKS
 	var queued: String = _next_kind[major]
 	if not queued.is_empty():
 		var now := float(hour.call()) if hour.is_valid() else 12.0
@@ -1440,10 +1463,13 @@ func _due_kind(major: bool) -> String:
 	if major:
 		var crash_share := maxf(0.0, 1.0 - taxi_share - tow_share - delivery_share - minor_share)
 		var other := maxf(0.001, taxi_share + tow_share + crash_share)
-		var works := works_share if _works_misses < WORKS_TRIES else 0.0
-		_works_misses = 0
-		var share := (1.0 - works) / other
-		shares = {"taxi": taxi_share * share, "tow": tow_share * share, "crash": crash_share * share, WORKS: works}
+		var share := (1.0 - works_share) / other
+		shares = {"taxi": taxi_share * share, "tow": tow_share * share, "crash": crash_share * share, WORKS: works_share}
+		for kind: String in shares:
+			if _exposure_family(kind) == _no_room or (kind == WORKS and _works_owed):
+				shares[kind] = 0.0
+		_no_room = ""
+		_major_misses = 0
 	var picked := _draw_family(shares, shares.keys())
 	if major and picked != WORKS and sobers == 0 and is_night(float(hour.call()) if hour.is_valid() else 12.0) \
 			and _rng.randf() < sober_share:
@@ -1593,15 +1619,14 @@ func _works_spot(from: Vector2, heading: Vector2, at: Vector2, candidates: Array
 				"route_generation": 0, "route_revision": 0}]
 	for candidate: Dictionary in candidates:
 		var e: int = candidate["edge"]
-		for slide: float in WORKS_SLIDES:
-			var length := _rng.randf_range(32.0, 40.0)
-			var middle := float(candidate["s"]) + slide
-			var lay: Dictionary = _works.find(e, middle - length * 0.5, length)
-			if lay.is_empty():
-				lay = _works.find(e, middle - 16.0)
-			if not lay.is_empty() and _hidden(lay) and _works.prepare(lay, _rng.randi()):
-				return {"lay": lay, "e": e, "lane": lay["lane"], "s0": lay["s0"], "span": lay["span"],
-						"route_generation": candidate["route_generation"], "route_revision": candidate["route_revision"]}
+		var length := _rng.randf_range(32.0, 40.0)
+		var middle: float = candidate["s"]
+		var lay: Dictionary = _works.find(e, middle - length * 0.5, length)
+		if lay.is_empty():
+			lay = _works.find(e, middle - 16.0)
+		if not lay.is_empty() and _hidden(lay) and _works.prepare(lay, _rng.randi()):
+			return {"lay": lay, "e": e, "lane": lay["lane"], "s0": lay["s0"], "span": lay["span"],
+					"route_generation": candidate["route_generation"], "route_revision": candidate["route_revision"]}
 	return {}
 
 
@@ -1772,6 +1797,7 @@ func _place_prepared(spot: Dictionary, from: Vector2, kind: String) -> bool:
 		if not _works.commit():
 			_finish_exposure(kind)
 			return false
+		_works_owed = false
 		lay = {"cars": [], "people": [], "mid": lay["mid"]}
 	var e: int = spot["e"]
 	var lane: int = spot["lane"]

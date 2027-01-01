@@ -2,7 +2,7 @@ extends Node3D
 ## The kit of road works that take a lane (F, 31 Dec 2026: "study how road works look"): what stands on the ground,
 ## drawn from real Warsaw sites of 2026 (Solidarności / Jana Pawła II, rondo de Gaulle'a, plac Zawiszy). A
 ## curved row of water barriers, red and white by turns, leads the lane away from the kerb; striped boards on
-## rubber feet stand outside it, one leans and one has been knocked flat; a yellow line runs along it and the old
+## rubber feet stand outside it, one leans; a yellow line runs along it and the old
 ## white dashes before it are crossed out; mesh fence along the pavement; a sand heap, a trench, pipes, a digger
 ## that digs, one man with a jackhammer and the rest of the crew watching him.
 ##
@@ -36,11 +36,11 @@ const LEAD_IN := 9.0
 const LEAD_OUT := 4.5
 ## The yellow line keeps this far outside the row (m), and LIFT over the ground: the drawn road stands up to
 ## about 0.2 m over it (closed_course_scene.gd PAINT_Y).
-const LINE_OUT := 0.68
+const LINE_OUT := 0.76
 const LINE_WIDE := 0.14
 const LIFT := 0.24
 const BOARD_EVERY := 5
-const BOARD_OUT := 0.47
+const BOARD_OUT := 0.56
 const FENCE_AT := 1.75
 const PANEL := 3.5
 const CREW := 6
@@ -292,7 +292,7 @@ func step(dt: float, player: Vector3, figure: Callable) -> void:
 		if i > 0 and not stared:
 			yaw += 0.18 * sin(_t * 0.7 + i * 2.1)
 		if figure.is_valid():
-			figure.call(i, crew[i], yaw, hop, Pedestrians.POSE_CATCH if i == 0 and not stared else Pedestrians.POSE_STILL, VESTS[i])
+			figure.call(i, crew[i], yaw, hop, Pedestrians.POSE_STILL, VESTS[i])
 		_put_at(FLOW, _hats + i, HELMET, crew[i] + Vector3.UP * hop, Basis(Vector3.UP, yaw), HATS[i])
 	_send(FLOW)
 	if _has_digger:
@@ -347,7 +347,7 @@ func _row(pick: int) -> void:
 		if (i * 5 + pick) % 7 != 0:
 			red = not red
 		_put(BARRIER, (ground[i - 1] + ground[i]) * 0.5, _along(ground[i - 1], ground[i]) * Basis(Vector3.UP, slip * 0.05), RED if red else WHITE)
-	# Boards on the traffic's side, close together where the lane is led away; one leans, one lies.
+	# Boards on the traffic's side, close together where the lane is led away; one leans back.
 	var boards: Array[Vector3] = []
 	var i := 1
 	while i < pts.size() - 1:
@@ -355,14 +355,10 @@ func _row(pick: int) -> void:
 		boards.append(spot(pts[i] + Vector2(side.y, -side.x) * BOARD_OUT))
 		i += 2 if pts[i].x < LEAD_IN else BOARD_EVERY
 	var leans := 1 + pick % 3
-	var lies := boards.size() - 2 - (pick / 7) % 2
 	for k in boards.size():
 		var turn := Basis(Vector3.UP, _yaw_at(k * 1.0))
 		if k == leans:
-			turn = turn * Basis(Vector3.FORWARD, 0.42)
-		elif k == lies:
-			turn = turn * Basis(Vector3.UP, 0.7) * Basis(Vector3.RIGHT, -1.5)
-			boards[k].y += 0.12
+			turn = turn * Basis(Vector3.RIGHT, -0.2)
 		_put(BOARD, boards[k], turn, WHITE)
 	# What a car meets: the row in stretches of three modules.
 	i = 0
@@ -785,7 +781,7 @@ static func _boom(s: Models.Shape) -> void:
 					Vector3(0.14 * side, a.y + a.z, a.x), paint, Vector3(side, 0, 0))
 			s.quad(Vector3(-0.14, a.y + a.z * side, a.x), Vector3(0.14, a.y + a.z * side, a.x), Vector3(0.14, b.y + b.z * side, b.x),
 					Vector3(-0.14, b.y + b.z * side, b.x), paint, Vector3(0, side, 0))
-	s.box(Vector3(0, 0.66, -BOOM * 0.62), Vector3(0.12, 0.12, BOOM * 0.5), Models.fin(STEEL))
+	s.box(Vector3(0, 0.57, -BOOM * 0.44), Vector3(0.12, 0.12, BOOM * 0.3), Models.fin(STEEL))
 
 
 ## The stick and the bucket; the paint is what lies in the bucket.

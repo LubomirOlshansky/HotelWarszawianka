@@ -944,8 +944,12 @@ func _check_works(map: Node3D, digest: PackedStringArray) -> void:
 				_want_beat((cs._pending["lay"]["mid"] as Vector2).x - player[0].x > CrashScenes.WORKS_UNSEEN,
 						"works would appear in plain sight")
 		else:
-			_want_beat(tries <= CrashScenes.WORKS_TRIES + 1, "works without room kept every other big scene waiting")
-			_want_beat(cs._due_kind(true) != CrashScenes.WORKS, "works without room came up again at once")
+			_want_beat(tries <= CrashScenes.MAJOR_TRIES + 1, "works without room kept every other big scene waiting")
+			cs.works_share = CrashScenes.WORKS_SHARE
+			var turns: Array[String] = [cs._due_kind(true), cs._due_kind(true)]
+			_want_beat(turns.count(CrashScenes.WORKS) == 1, "works without room don't take turns with another scene: %s" % [turns])
+			cs._works_owed = false
+			cs.works_share = 0.0
 		cs.clear()
 		cs._cancel_prepared()
 	cs.entrance_near = Callable()
@@ -1040,6 +1044,19 @@ func _check_startup(map: Node3D) -> void:
 	var game := StartupMain.new()
 	game.process_mode = Node.PROCESS_MODE_DISABLED
 	root.add_child(game)
+	for share: float in [0.0, 1.0]:
+		var flags := Main.DevFlags.new()
+		flags.m = game
+		flags.parse_with(PackedStringArray(["--crash=on", "--lane-works=%d" % int(share)]))
+		ctx.flags = flags
+		var switched := CrashScenes.new()
+		switched.install(ctx)
+		for draw in 12:
+			switched._next_kind[true] = ""
+			if (switched._due_kind(true) == CrashScenes.WORKS) != (share > 0.0):
+				problems.append("--lane-works=%d is not obeyed" % int(share))
+				break
+		switched.free()
 	for test: Array in [
 		# A headless check is a test run (dev_flags `_crash_auto` false; only dev_flags.gd sets it), so
 		# the third column records that and the empty flag is the N01 case: no forced scene.
