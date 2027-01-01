@@ -3618,27 +3618,6 @@ static func _tram_letters(s: Shape, face: Array, label: String, ink: Rect2) -> v
 		s.pane(face, p.x, p.x + r.size.x * unit.x, p.y, p.y + r.size.y * unit.y, finish, 0.024)
 
 
-## Amber matrix letters sit on the inset route display. The same pixel font is used on buses.
-static func _tram_route(s: Shape, face: Array) -> void:
-	const ROUTE := "24 CENTRUM"
-	const CELL := Vector2(0.0108, 0.0105)
-	var right := 0.5 + PixelFont.width(ROUTE) * CELL.x * 0.5
-	var ink := fin(Color("#f0c674"), LIT_SIGN)
-	for pixels: Rect2i in _text_rects(ROUTE):
-		var u0 := right - pixels.end.x * CELL.x
-		var u1 := right - pixels.position.x * CELL.x
-		var v0 := 0.918 - (pixels.end.y - PixelFont.BODY) * CELL.y
-		var v1 := 0.918 - (pixels.position.y - PixelFont.BODY) * CELL.y
-		s.pane(face, u0, u1, v0, v1, ink, 0.030)
-
-
-## Chamfered plan, starting on the driver's glass, so the rake meets both corners without seams.
-static func _tram_plan(w: float, nose: float, rear: float, cut: float) -> PackedVector2Array:
-	return PackedVector2Array([Vector2(-w + cut, nose), Vector2(w - cut, nose), Vector2(w, nose + cut),
-			Vector2(w, rear - cut), Vector2(w - cut, rear), Vector2(-w + cut, rear),
-			Vector2(-w, rear - cut), Vector2(-w, nose + cut)])
-
-
 static func _tram_at(p: Vector2, y: float) -> Vector3:
 	return Vector3(p.x, y, p.y)
 
@@ -3649,66 +3628,6 @@ static func _tram_face(a: PackedVector2Array, b: PackedVector2Array, k: int, y0:
 	var edge := a[j] - a[k]
 	return [_tram_at(a[k], y0), _tram_at(a[j], y0), _tram_at(b[j], y1), _tram_at(b[k], y1),
 			Vector3(edge.y, 0, -edge.x)]
-
-
-static func _tram_band(s: Shape, a: PackedVector2Array, b: PackedVector2Array, y0: float, y1: float, f: Array) -> void:
-	for k in a.size():
-		var face := _tram_face(a, b, k, y0, y1)
-		s.quad(face[0], face[1], face[2], face[3], f, face[4])
-
-
-## Glass gets one broad sky reflection above a calm dark field. Interpolate vertex colour so the
-## transition does not need a shader and both triangles read as the same pane.
-static func _tram_glass(s: Shape, face: Array, rect: Rect2, lift: float, f: Array) -> void:
-	var v := lerpf(rect.position.y, rect.end.y, 0.77)
-	s.pane(face, rect.position.x, rect.end.x, rect.position.y, v, f, lift)
-	var start := s.pos.size()
-	s.pane(face, rect.position.x, rect.end.x, v, rect.end.y, f, lift)
-	var y := Shape.face_point(face, rect.end, lift).y
-	var base: Color = f[0]
-	for k in range(start, s.pos.size()):
-		if is_equal_approx(s.pos[k].y, y):
-			s.col[k] = base.lerp(Color("#9bafbe"), 0.52)
-
-
-## A continuous four-sided frame with short returns to the lower pane. Its edges sit 3.3 cm
-## above the insert, so a side-on look still sees a proper recess.
-static func _tram_recess(s: Shape, face: Array, rect: Rect2, inset: Vector2, frame: Array, fill: Array,
-		sky := false) -> void:
-	var inner := Rect2(rect.position + inset, rect.size - inset * 2.0)
-	var a := [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]
-	var b := [inner.position, Vector2(inner.end.x, inner.position.y), inner.end, Vector2(inner.position.x, inner.end.y)]
-	for k in 4:
-		var j := (k + 1) % 4
-		s.pane_quad(face, a[k], a[j], b[j], b[k], frame, 0.048)
-		var lo := Shape.face_point(face, b[k], 0.015)
-		var hi := Shape.face_point(face, b[j], 0.015)
-		var centre := Shape.face_point(face, inner.get_center(), 0.015)
-		s.quad(lo, hi, Shape.face_point(face, b[j], 0.048), Shape.face_point(face, b[k], 0.048),
-				frame, centre - (lo + hi) * 0.5)
-		s.quad(Shape.face_point(face, a[k]), Shape.face_point(face, a[j]),
-				Shape.face_point(face, a[j], 0.048), Shape.face_point(face, a[k], 0.048), frame,
-				(Shape.face_point(face, a[k]) + Shape.face_point(face, a[j])) * 0.5 - centre)
-	if sky:
-		_tram_glass(s, face, inner, 0.015, fill)
-	else:
-		s.pane(face, inner.position.x, inner.end.x, inner.position.y, inner.end.y, fill, 0.015)
-
-
-## Door leaves and rubber join sit under the yellow surround, with handrails out near the edges.
-static func _tram_door(s: Shape, side: Array, sign_x: float, z: float, z0: float, z1: float, frame: Array, glass: Array) -> void:
-	var u := inverse_lerp(z0, z1, z - 0.65)
-	var span := 1.30 / (z1 - z0)
-	var door := fin(Color("#4b5258"))
-	_tram_recess(s, side, Rect2(u, 0.014, span, 0.853), Vector2(0.005, 0.015), frame, door)
-	var x := 1.2 * sign_x
-	s.side_rect(x + sign_x * 0.030, sign_x, 0.68, 2.70, z - 0.015, z + 0.015, frame)
-	var rail := fin(Color("#af9b52"))
-	for leaf: float in [-0.3, 0.3]:
-		var c := z + leaf
-		var g := Rect2(inverse_lerp(z0, z1, c - 0.211), 0.375, 0.422 / (z1 - z0), 0.421)
-		_tram_glass(s, side, g, 0.030, glass)
-		s.box(Vector3(x + sign_x * 0.044, 1.55, z + leaf * 1.69), Vector3(0.044, 0.74, 0.039), rail, true)
 
 
 ## Low, bevelled equipment casing with broad vent slots visible from the chase view.
@@ -3734,21 +3653,6 @@ static func _tram_single_arm(s: Shape, z: float, y: float, finish: Array, shoe: 
 		_tram_strut(s, Vector3(side * 0.22, y + 0.11, z + 0.39), elbow, 0.074, finish)
 	_tram_strut(s, elbow, head, 0.065, finish)
 	s.box(head + Vector3.UP * 0.026, Vector3(1.38, 0.052, 0.106), shoe, true)
-
-
-## The CLASSIC's single-arm linkage, crosshead and contact shoe stand on two insulated feet.
-static func _tram_pantograph(s: Shape, z: float, y: float, dark: Array, grey: Array) -> void:
-	s.box(Vector3(0, y + 0.05, z), Vector3(1.30, 0.15, 1.21), dark)
-	for x: float in [-0.23, 0.23]:
-		var foot := Vector3(x, y + 0.19, z + 0.40)
-		var elbow := Vector3(x, y + 0.58, z - 0.49)
-		var top := Vector3(x * 0.66, y + 0.91, z + 0.14)
-		s.box(foot - Vector3.UP * 0.065, Vector3(0.23, 0.15, 0.28), grey)
-		_tram_strut(s, foot, elbow, 0.076, dark)
-		_tram_strut(s, elbow, top, 0.046, dark)
-	_tram_strut(s, Vector3(0, y + 0.16, z - 0.34), Vector3(0, y + 0.87, z + 0.11), 0.041, dark)
-	s.box(Vector3(0, y + 0.92, z + 0.14), Vector3(0.52, 0.055, 0.24), dark, true)
-	s.box(Vector3(0, y + 0.97, z + 0.14), Vector3(1.38, 0.065, 0.106), grey, true)
 
 
 static func _tram_strut(s: Shape, a: Vector3, b: Vector3, width: float, f: Array) -> void:
