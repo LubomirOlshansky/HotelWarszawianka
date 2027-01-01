@@ -981,6 +981,9 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg.begins_with("--street-off="):
 			for part in arg.trim_prefix("--street-off=").split(",", false):
 				GpuQuirks.street_off += "\n#define NO_" + part.to_upper()
+		elif arg.begins_with("--night-off="):
+			for part in arg.trim_prefix("--night-off=").split(",", false):
+				GpuQuirks.night_off(part)
 		elif arg == "--nohud":
 			hide_hud = true
 		elif arg == "--no-circles":

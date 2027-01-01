@@ -115,6 +115,27 @@ const SPATIAL := "shader_type spatial;"
 static var _street := {}
 ## Parts of the houses' windows left out of that view, to measure what each costs (`--street-off=depth,frames,doors,shops`).
 static var street_off := ""
+static var _kept: Array[Shader] = []  # a shader nobody holds is read again from its file
+
+
+## Measuring only (`--night-off=`): one part of the night's picture off: columns, beams, halos or pools.
+static func night_off(part: String) -> void:
+	if part == "columns":  # the lamps' reflections on the river; dry ground carries their code too
+		_swap(ground_shader(), "		if (id == 3) {\n			// In the rain (F's night reel", "		if (false) {\n			// In the rain (F's night reel")
+	elif part == "pools":
+		for shader: Shader in [ground_shader()]:
+			_swap(shader, "	if (lights_on > 0.001) {", "	if (false) {")
+	else:
+		_swap(load("res://shaders/glow.gdshader"), "	POSITION = PROJECTION_MATRIX * view;",
+				"	POSITION = PROJECTION_MATRIX * view;\n	if (%sbillboard) {\n		POSITION = vec4(2.0, 2.0, 2.0, 1.0);\n	}" % ("" if part == "halos" else "!"))
+	print("night-off: ", part)
+
+
+static func _swap(shader: Shader, from: String, to: String) -> void:
+	if not shader.code.contains(from):
+		push_error("night-off: text not found in " + shader.resource_path)
+	shader.code = shader.code.replace(from, to)
+	_kept.append(shader)
 
 
 ## Gives `material` the buildings' shader for this GPU, and the old copy its house rows: that one takes
