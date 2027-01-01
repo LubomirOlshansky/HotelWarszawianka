@@ -185,6 +185,7 @@ func _initialize() -> void:
 	_way_home()
 	_receipt_job()
 	_delivery_choice()
+	_next_expires()
 	_restored_boar_offer()
 	_travel_lines()
 	_dare()
@@ -1226,6 +1227,7 @@ func _delivery_choice() -> void:
 				t._window_done({})
 				_expect(t._boars_button >= 0 and not StoryArc.presented(w.intro, "tesla"),
 						"the story's result offers boars and leaves TESŁO available to call")
+				_expect(is_equal_approx(t._card_life, Tajny.NEXT_LIFE), "the story's result leaves the street by itself")
 				t.card_pressed(t._boars_button)
 				_expect(boars.stage == BoarRush.Stage.READY and guide._delivery_pick() == pick.DONE,
 						"the result's boar button starts the hunt directly")
@@ -1292,6 +1294,29 @@ func _choice_waits(guide: First10, screen: First10.DeliveryChoice, i: int) -> vo
 	screen.buttons[i].pressed.emit()
 	_expect(guide._delivery_screen == screen, "the last of those presses, let go late, picks nothing (button %d)" % i)
 	screen._input(down)
+
+
+## CO DALEJ that nobody touches goes as JEŻDŻĘ would: no flight, no hunt, no chapter.
+func _next_expires() -> void:
+	for boars: bool in [true, false]:
+		var t := Tajny.new()
+		var hud := Fakes.Hud.new()
+		t.hud = hud
+		root.add_child(t)
+		var said: Array[String] = []
+		t.boars_reply = func(taken: bool) -> void: said.append("boars:%s" % taken)
+		t.fly_now = func() -> void: said.append("fly")
+		t.open_quests = func() -> void: said.append("quests")
+		t.step = "next"
+		t._next_flies = true
+		t._boars_button = 1 if boars else -1
+		t._card_expired()
+		var want: Array[String] = []
+		if boars:
+			want.append("boars:false")
+		_expect(said == want and not t.active, "an untouched CO DALEJ chose something: %s" % [said])
+		t.free()
+		hud.free()
 
 
 ## Closing the app on the restored offer keeps it pending until there is an answer or a timeout.

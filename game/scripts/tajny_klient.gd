@@ -1348,6 +1348,8 @@ const DARE_AFTER := 80.0
 const DARE_ROOM := 400.0
 ## How long he may take to remark on a hit before it is old news, and how long the full count stays up (s).
 const DARE_KNOCK_LIFE := 4.0
+## CO DALEJ stands over half the street: untouched for this long (s) it goes, as if JEŻDŻĘ were pressed.
+const NEXT_LIFE := 25.0
 const DARE_SHOWN := 5.0
 ## The sure laugh of this drive, once: a car with a whole pizza (kebab, pieróg) on its roof, asked of the street
 ## (crash_scenes.gd `promise`) when the dare is won, or this many metres after he said it if it isn't.
@@ -1616,6 +1618,8 @@ func _card_pressed(index: int) -> void:
 func _card_expired() -> void:
 	if step == "bribe":
 		_bribe_answer(-1)
+	elif step == "next":
+		_card_pressed(-1)  # nobody chose: on with the drive, never up in the air or into a chapter by itself
 	else:
 		_card_pressed(0)
 
@@ -2525,7 +2529,7 @@ func _window_done(r: Dictionary) -> void:
 		buttons.append("%s|%s" % all)
 	if _next_flies:
 		card_ticket = {"gold": true, "close": buttons.size()}
-	show_card(w("heli_open" if opens_flight else "next_title"), body, buttons, 0.0, true)
+	show_card(w("heli_open" if opens_flight else "next_title"), body, buttons, NEXT_LIFE, true)
 
 
 ## This first clear is what opens the helicopter (pure, for the check; first10.gd `heli_available`:
