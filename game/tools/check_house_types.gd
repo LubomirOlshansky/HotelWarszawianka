@@ -853,6 +853,13 @@ func _whole_windows() -> void:
 		_expect(inside == bool(row[1]), "a car %.1f m beside another: inside it %s" % [row[0], inside])
 		if not inside:
 			placed.append(Transform3D(Basis.IDENTITY, Vector3(row[0], 0.0, 0.0)))
+	# A neon word hangs over the door covers of its house on every type of wall, and under the first floor's windows
+	# where the ground floor is high enough to leave a strip there.
+	for type in range(1, 17):
+		var style := HouseTypes.encode(type, 0.5)
+		var storey := HouseTypes.facade_grid(style).x
+		var foot: float = MapBuilder.sign_foot(storey, HouseEntrances.cover_top(style))
+		_expect(foot > HouseEntrances.cover_top(style) and (storey < 3.7 or foot < storey), "type %d: the neon's foot is at %.2f m, its ground floor %.2f m high" % [type, foot, storey])
 	# A bench across a car's side reaches into it with its end; the same bench along the side stays clear.
 	for row: Array in [[0.0, true], [PI / 2.0, false]]:
 		var posts := {Vector2i.ZERO: MapBuilder._bench_points(Vector2(1.5, 0.0), row[0])}

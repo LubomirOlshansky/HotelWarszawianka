@@ -14,6 +14,8 @@ const AWNING_DROP := 0.70       ## from the wall down to the hem
 const AWNING_CLEAR := 2.10      ## the hem hangs at least this over the pavement at both ends and the middle, or no awning
 const CLOTHS: Array[Color] = [Color("#9b3a32"), Color("#2f5a4c"), Color("#c9a24a"), Color("#35506e"), Color("#d8cfb8")]
 const EDGE := 0.002  ## a pick this near its limit may fall the other way in the shader's 32 bits: no canopy there
+const COVER_POSTWAR := 0.16  ## how thick a door's cover is
+const COVER_OLD := 0.2
 const CONCRETE := Color("#a7a49d")
 const STONE := Color("#b9b1a1")
 
@@ -93,15 +95,25 @@ static func _is_shop(bay: float, seed: float, row: Array) -> bool:
 	return _axis_pick(bay, seed * 77.0) <= float(row[8]) - EDGE
 
 
+## How high over the pavement the cover of a door hangs: its foot, and the top of the thickest one on this type of house.
+static func _cover_foot(old: bool) -> float:
+	return (2.75 if old else 2.35) + 0.28
+
+
+static func cover_top(style: float) -> float:
+	var row: Array = HouseTypes.facade_row(HouseTypes.typed_style(style))
+	return _cover_foot(row.size() > 3 and float(row[3]) > 0.5) + maxf(COVER_POSTWAR, COVER_OLD)
+
+
 ## A step at the door and a cover over it: a concrete slab on a post-war block, a stone hood on an old house.
 static func _door(out: Dictionary, at: Vector2, dir: Vector2, n: Vector2, level: float, ground: float, old: bool, postwar: bool) -> void:
 	var half := 0.75 if old else 0.62
-	var over := level + (2.75 if old else 2.35) + 0.28
+	var over := level + _cover_foot(old)
 	_box(out, at, dir, n, half + 0.3, 0.5, minf(ground, level) - 0.15, level + STEP_H, CONCRETE if postwar else STONE, false)
 	if postwar:
-		_box(out, at, dir, n, half + 0.5, 1.05, over, over + 0.16, CONCRETE.lightened(0.12), true)
+		_box(out, at, dir, n, half + 0.5, 1.05, over, over + COVER_POSTWAR, CONCRETE.lightened(0.12), true)
 	else:
-		_box(out, at, dir, n, half + 0.34, 0.42, over, over + 0.2, STONE.lightened(0.1), true)
+		_box(out, at, dir, n, half + 0.34, 0.42, over, over + COVER_OLD, STONE.lightened(0.1), true)
 
 
 ## A cloth on a slope, 0.95 m out and 0.5 m down, with a short valance.

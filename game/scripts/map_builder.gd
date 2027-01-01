@@ -15019,6 +15019,8 @@ func _build_buildings(st, keep: Array, marks) -> void:
 				var fit := _bay_fit(run, length, bay)
 				face.uv_lo.x = fit.x
 				face.uv_hi.x = fit.x + length * fit.y
+				if mh < 0.5 and length >= 4.0:
+					_note_sign_line((a + b) * 0.5, Vector2(n.x, n.z), length, level, face.uv2.x)
 				if mh < 0.5 and length >= 4.0 and not st.none and _faces_road((a + b) * 0.5, Vector2(n.x, n.z)):
 					var extra := HouseEntrances.wall(a, edge / length, length, Vector2(n.x, n.z), level, fit, face.uv2.x,
 							ground + wall_h, terrain_height)
@@ -16027,6 +16029,8 @@ func _wall_entrances(marks, pos: PackedVector3Array, uv: PackedVector2Array, pla
 				level = pos[k].y - uv[k].y
 		var length := wall.y - wall.x
 		var mid := origin + tangent * (wall.x + length * 0.5)
+		if low <= 0.3 and length >= 4.0:
+			_note_sign_line(mid, n, length, level, plane[2])
 		if low > 0.3 or length < 4.0 or not _faces_road(mid, n) or _street_distance(mid) < POWISLE_SHOP_REACH \
 				or marks.replaces(mid - n) or not marks.skin_at(Rect2(mid - n, Vector2.ZERO)).is_empty():
 			continue  # too high, no street, or a street set's own front stands before this wall
@@ -16084,6 +16088,7 @@ static func _bay_fit(seat: float, length: float, bay: float) -> Vector2:
 	return Vector2((floorf(fposmod(seat, 900.0) / bay) + 1.0) * bay - (length * scale - count * bay) * 0.5, scale)
 
 
+const NEON_SCALE := 0.7     # of Neon.PIXEL's letters: a shop's word fits between its board and the windows over it
 const BLANK_TO := 0.07       # how far into an axis nothing is drawn (building.gdshader: a shop front begins at 0.08)
 const BLANK_JOINT := 0.045   # m left before that strip, where the shader draws a panel joint
 const FOOT_REACH := 3.5   # m: a wall that starts this low stands on the ground (UV.y of its foot)
@@ -19379,6 +19384,45 @@ func _build_landmark_signs(marks, xmas := false) -> void:
 		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+## Where a shop's neon goes on a painted house wall: its foot over the door covers and across the top of the shop
+## board, so the word lights the strip under the first floor's windows. [the wall's middle, normal, length, height], by
+## cells of 16 m, noted as the walls are drawn (`_sign_line`).
+var _sign_lines := {}
+
+
+func _note_sign_line(mid: Vector2, n: Vector2, length: float, level: float, style: float) -> void:
+	var grid := HouseTypes.facade_grid(HouseTypes.typed_style(style))
+	if grid.x <= 0.0:
+		return
+	var cell := Vector2i((mid / 16.0).floor())
+	if not _sign_lines.has(cell):
+		_sign_lines[cell] = []
+	(_sign_lines[cell] as Array).append([mid, n, length, level + sign_foot(grid.x, HouseEntrances.cover_top(style))])
+
+
+## The foot of a neon word over the pavement: over the door covers, its letters just over a ground floor `storey` high.
+static func sign_foot(storey: float, cover: float) -> float:
+	return maxf(storey - Neon.PAD * Neon.PIXEL * NEON_SCALE - 0.05, cover + 0.05)
+
+
+## The height of the word's foot on the wall at `mid` facing `out`; over a plain ground floor where no wall is noted.
+func _sign_line(mid: Vector2, out: Vector2) -> float:
+	var home := Vector2i((mid / 16.0).floor())
+	var best := INF
+	var height := terrain_height(mid.x, mid.y) + 3.5
+	for cx in range(-2, 3):
+		for cz in range(-2, 3):
+			for w: Array in _sign_lines.get(home + Vector2i(cx, cz), []):
+				var n: Vector2 = w[1]
+				var away := mid - (w[0] as Vector2)
+				if n.dot(out) < 0.95 or absf(away.dot(n)) > 1.5 or absf(away.dot(n.orthogonal())) > float(w[2]) * 0.5 + 0.5:
+					continue
+				if away.length() < best:
+					best = away.length()
+					height = w[3]
+	return height
+
+
 func _build_neon(keep: Array, marks) -> void:
 	var streets := {}
 	for r in data["roads"]:
@@ -19450,14 +19494,14 @@ func _build_neon(keep: Array, marks) -> void:
 		var word := ""
 		for attempt in 4:
 			var w: String = Neon.WORDS[int(fposmod(pick * 97.0 + attempt * 3.0, 1.0) * Neon.WORDS.size()) % Neon.WORDS.size()]
-			if Neon.length_of(w) + 1.5 <= best:
+			if Neon.length_of(w) * NEON_SCALE + 1.5 <= best:
 				word = w
 				break
-		if word == "" or _on_chain_front(best_mid, best_out, Neon.length_of(word) * 0.5):
+		if word == "" or _on_chain_front(best_mid, best_out, Neon.length_of(word) * NEON_SCALE * 0.5):
 			continue
 		var row := Neon.WORDS.find(word)
-		var ground := terrain_height(best_mid.x, best_mid.y)
-		spots.append(Neon.place(word, Vector3(best_mid.x, ground + 2.7, best_mid.y), Vector3(best_out.x, 0.0, best_out.y)))
+		spots.append(Neon.place(word, Vector3(best_mid.x, _sign_line(best_mid, best_out), best_mid.y),
+				Vector3(best_out.x, 0.0, best_out.y), NEON_SCALE))
 		var tone := fposmod(pick * 53.7, 1.0)
 		colours.append(Neon.colour_for(word, tone))
 		var width := float(Neon.word_width(word) + 2 * Neon.PAD) / Neon.ATLAS_W
