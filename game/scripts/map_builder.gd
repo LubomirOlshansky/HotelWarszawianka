@@ -1337,6 +1337,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	_section_joints.clear()
 	_section_cornices.clear()
 	_section_uncut.clear()
+	_sign_lines.clear()  # a neighbour's walls, noted before, would answer for this sector's words
 	_relief_counts = Vector4i.ZERO
 	_relief_metres = 0.0
 	_relief_jobs.clear()
@@ -1557,11 +1558,12 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	_bridge_pockets(keep, marks)
 
 
-## One owner at the wall's midpoint, on the live city and when baking that same sector.
+## One owner at the wall's midpoint, on the live city and when baking that same sector. With
+## `note_reach` the tiles round the sector come too: `add_overlay` turns down any other.
 func _dress_blank_walls(walls: Chunked) -> void:
 	for row: Array in _blank_wall_rows:
 		var p := BlankWalls.point(row)
-		if not _in_sector or sector_of(p.x, p.y) == _sector:
+		if not _in_sector or note_reach != 0 or sector_of(p.x, p.y) == _sector:
 			walls.add_overlay(Chunked.tile_of(Vector3(p.x, 0.0, p.y)), BlankWalls.mesh_arrays(row))
 
 
