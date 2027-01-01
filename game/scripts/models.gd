@@ -2415,10 +2415,14 @@ static func _parked_saloon(profile: Array) -> Shape:
 		for side: float in [-1.0, 1.0]:
 			var mirror := Vector3(side, 1.0, 1.0)
 			s.quad(lower[i] * mirror, lower[i + 1] * mirror, b * mirror, a * mirror,
-					trim, Vector3(side, 0.0, 0.0))
+					body, Vector3(side, 0.0, 0.0))
 	for i in [0, 5]:
 		var end := Vector3(0.0, 0.0, signf(lengths[i]))
-		s.quad(lower[i], upper[i], _parked_left(upper[i]), _parked_left(lower[i]), trim, end)
+		# The bumper tag turns to body paint at 0.5 m, vertex by vertex: both its rows stay below that,
+		# so the bumper is one flat colour and doesn't fade up the car.
+		var lip := Vector3(widths[i], 0.49, lengths[i])
+		s.quad(lower[i], lip, _parked_left(lip), _parked_left(lower[i]), trim, end)
+		s.quad(lip, upper[i], _parked_left(upper[i]), _parked_left(lip), body, end)
 	for i in [0, 1, 4]:
 		var next: int = 4 if i == 1 else i + 1
 		s.quad(lower[i], lower[next], _parked_left(lower[next]), _parked_left(lower[i]), trim, Vector3.DOWN)

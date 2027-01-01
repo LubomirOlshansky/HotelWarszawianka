@@ -1009,7 +1009,7 @@ func _parked_mesh() -> void:
 	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var triangles := indices.size() / 3
-	_expect(mesh.get_surface_count() == 1 and triangles <= 170, "parked mesh: one surface within 170 triangles")
+	_expect(mesh.get_surface_count() == 1 and triangles <= 176, "parked mesh: one surface within 176 triangles")
 	for i in uv.size():
 		_expect((uv[i].x >= -36.0 and uv[i].x <= -32.0 or uv[i].x == Models.FIXED) and colours[i].a == 1.0,
 				"parked mesh: parked paint roles and fixed, unlit details")
