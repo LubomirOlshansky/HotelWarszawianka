@@ -5,12 +5,15 @@ extends SceneTree
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const StreetRows := preload("res://scripts/street_rows.gd")
+const GroundKit := preload("res://scripts/ground_kit.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const INDEX := "res://map/index.json"
 ## Each sector takes 10 to 30 s to build, so a run looks at a few; `--all` looks at every one (after a bake).
 const SAMPLE := 2
 const EPS := 0.001
 const PAVEMENT_TOL := 0.1
+## The same fitted-wall fixture emitted 61,493 triangles at de7bdfba.
+const CATALOGUE_TRIANGLE_LIMIT := 76866
 
 var _problems: Array[String] = []
 
@@ -21,9 +24,12 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_fixture()
+	_catalogue()
 	var source: Variant = JSON.parse_string(FileAccess.get_file_as_string(INDEX)) if FileAccess.file_exists(INDEX) else null
 	if not source is Dictionary:
-		print("check_street_rows: FAIL (missing split map)")
+		for issue in _problems:
+			print("FAIL: ", issue)
+		print("check_street_rows: FAIL (sector check needs the split map)")
 		quit(1)
 		return
 	var map := MapBuilder.new()
@@ -84,11 +90,69 @@ func _fixture() -> void:
 	var ground := func(x: float, _z: float) -> float: return x * 0.08
 	var fit := registry._mesh(row, Vector2(2, 0), row.span.y - row.span.x, ground)
 	_geometry(ground, "8% slope fixture", fit, 2)
+	var spans := registry.replaced_spans(Vector2(12.0, -0.9), Vector2.LEFT, 12.0, Vector2.DOWN)
+	if spans.size() != 1 or spans[0].distance_to(Vector2(0.9, 10.0)) > EPS:
+		_problems.append("fixture did not clear old trim on a recessed wall with reversed axes")
 	registry.begin(Rect2(), [{"a": [5.0, 0.0], "b": [7.0, 0.0]}], [])
 	registry.offer(Vector2(2, 0), Vector2.RIGHT, Vector2.DOWN, 9.1, 4.8, 0.0, "chain wall")
 	if row.host != null or row.status.is_empty():
 		_problems.append("fixture dressed a wall owned by a chain")
 	_seam_fixture(registry, row)
+
+
+## Check the whole catalogue even on a checkout without the split map. Use a shorter
+## host so spacing is tested in fitted metres, and give it two finishes and first-floor lines.
+func _catalogue() -> void:
+	var registry := StreetRows.new()
+	registry.read()
+	var total := 0
+	for row in registry.rows:
+		var id: String = row.spec.id
+		var full := row.a.distance_to(row.b)
+		var width := full * 0.91
+		var host := StreetRows.Host.new()
+		host.axis = Vector2.RIGHT
+		host.out = Vector2.DOWN
+		host.top = 4.2
+		host.paints = [[0.0, width * 0.55, Color("#9c9284"), 0.0], [width * 0.55, width, Color("#606557"), 0.2]]
+		row.host = host
+		row.span = Vector2(0.0, width)
+		var ground := func(x: float, _z: float) -> float: return 0.015 * x
+		var fit := registry._mesh(row, Vector2.ZERO, width, ground)
+		var vertices: PackedVector3Array = fit.arrays[Mesh.ARRAY_VERTEX]
+		total += vertices.size() / 3
+		_geometry(ground, id, fit, (row.spec.units as Array).size())
+		_details(id, fit.records)
+	if total > CATALOGUE_TRIANGLE_LIMIT:
+		_problems.append("all-row triangle budget exceeded")
+	print("street row catalogue: %d walls, %d fitted triangles (limit %d)" % [
+			registry.rows.size(), total, CATALOGUE_TRIANGLE_LIMIT])
+
+
+
+func _details(id: String, records: Array) -> void:
+	var previous_end := -INF
+	var previous_paint := Color.TRANSPARENT
+	var previous_interior := Vector2i(-1, -1)
+	for rec: Dictionary in records:
+		if rec.kind == "shop" and not rec.has("board"):
+			_problems.append("%s shop at %s has no board" % [id, rec.u])
+		if rec.has("interior"):
+			var interior: Vector2i = rec.interior
+			if interior == previous_interior:
+				_problems.append("%s repeats a window interior at %s" % [id, rec.u])
+			previous_interior = interior
+		if not rec.has("board"):
+			continue
+		var board: Dictionary = rec.board
+		if board.u.x < rec.u.x or board.u.y > rec.u.y or board.u.x - previous_end < 0.5 - EPS:
+			_problems.append("%s board extends past its bay or crowds its neighbour at %s" % [id, rec.u])
+		if GroundKit._shop_contrast(GroundKit._shop_luminance(board.paint), GroundKit._shop_luminance(board.ink)) < 4.5 - EPS:
+			_problems.append("%s board lettering has low contrast at %s" % [id, rec.u])
+		if previous_paint.a > 0.0 and GroundKit._gf_paints_close(previous_paint, board.paint):
+			_problems.append("%s repeats a board colour at %s" % [id, rec.u])
+		previous_end = board.u.y
+		previous_paint = board.paint
 
 
 ## This wall crosses a sector edge. Both builders can see it, but only the sector
@@ -134,6 +198,7 @@ func _sector(map: MapBuilder, key: Vector2i, owned: Array, prebuilt: bool) -> vo
 			continue
 		var fit: Dictionary = map.street_row_audit[id]
 		_geometry(map.terrain_height, id, fit, (row.spec.units as Array).size())
+		_details(id, fit.records)
 		var vertices: PackedVector3Array = fit.arrays[Mesh.ARRAY_VERTEX]
 		var tris := {}
 		for i in range(0, vertices.size(), 3):

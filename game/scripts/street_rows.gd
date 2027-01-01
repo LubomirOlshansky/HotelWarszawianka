@@ -40,14 +40,10 @@ var rows: Array[Row] = []
 var _active: Array[Row] = []
 var _cells: Dictionary[Vector2i, Array] = {}
 var _kebab_booths := PackedVector2Array()
-var _trades: Dictionary = {}
 
 
 ## One small index shared by the builder's sequential sector jobs. Each build resets its matches.
 func read() -> void:
-	var shops: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/shopfronts.json"))
-	if shops is Dictionary:
-		_trades = shops.get("trades", {})
 	var catalogue: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/chain_stores.json"))
 	if catalogue is Dictionary:
 		for store: Dictionary in catalogue.get("stores", []):
@@ -243,8 +239,7 @@ func _mesh(row: Row, start: Vector2, width: float, ground: Callable) -> Dictiona
 	var host := row.host
 	var spec := row.spec.duplicate(true)
 	var scale := width / row.a.distance_to(row.b)
-	if spec.has("split"):
-		spec.split = float(spec.split) * scale
+	spec.street_row = true
 	_dress(row, spec, width)
 	for field: String in ["signs", "awnings"]:
 		for detail: Dictionary in spec.get(field, []):
@@ -257,13 +252,6 @@ func _mesh(row: Row, start: Vector2, width: float, ground: Callable) -> Dictiona
 	for unit: Dictionary in spec["units"]:
 		unit.at = float(unit.at) * scale
 		unit.w = float(unit.w) * scale
-		if unit.get("k") == "shop" and unit.has("name") and not unit.has("band") and not unit.has("neon") \
-				and not _board_over(float(unit.at), spec.get("signs", [])):
-			unit.band = [unit.get("paint", "#444138"), unit.name]
-		if unit.get("k") == "shop" and unit.get("blade", false):
-			var emblem := str((_trades.get(unit.get("trade", ""), {}) as Dictionary).get("blade", ""))
-			var blade: Dictionary = {"blade": unit.at, "text": unit.get("name", ""), "style": "iron", "kind": emblem if not emblem.is_empty() else "disc"}
-			(spec.get_or_add("signs", []) as Array).append(blade)
 		var p := start + host.axis * float(unit.at) + host.out * PROUD
 		levels.append(ground.call(p.x, p.y))
 	var arrays := _empty_arrays()
@@ -307,12 +295,13 @@ func _mesh(row: Row, start: Vector2, width: float, ground: Callable) -> Dictiona
 		var over := (float(p[3]) if p.size() > 3 else 0.0) - _rise(host.paints, row.span)
 		if to - from < 0.05 or over < 0.04:
 			continue
-		var wall := _under(paint, p[2])
+		var wall := _under(Color(row.spec.get("base", "#c9b79c")), p[2])
 		kit._kquad(from, to, host.top, host.top + over, -0.02, wall)
 		kit._gf_shelf(from, to, -PROUD - host.inset - 0.01, -0.02, host.top + over, 0.0, wall.lightened(0.14))
 		for x: float in [from, to]:
 			kit._gf_side(x, -PROUD - host.inset - 0.01, -0.02, host.top, host.top + over, -1.0 if x == from else 1.0, wall)
 		closed = maxf(closed, host.top + over)
+	fit.top = closed
 	var raw := st.commit_to_arrays()
 	var vertices: PackedVector3Array = raw[Mesh.ARRAY_VERTEX]
 	for i in range(0, vertices.size(), 3):
@@ -335,8 +324,7 @@ func _mesh(row: Row, start: Vector2, width: float, ground: Callable) -> Dictiona
 	return fit
 
 
-## What the survey leaves open follows the house: its ground floor is a shade of the wall drawn over it, not a strip of
-## another house's colour, a tenement's stone lies in beds, and a flat's window has its sill over a passer-by's waist.
+## Each paint field follows the wall above it. The plinth runs continuously under the whole row.
 func _dress(row: Row, spec: Dictionary, width: float) -> void:
 	var kit := str(spec.get("kit", ""))
 	if COURSES.has(kit) and not spec.has("courses"):
@@ -345,30 +333,33 @@ func _dress(row: Row, spec: Dictionary, width: float) -> void:
 	for unit: Dictionary in spec["units"]:
 		if unit.get("k") == "window" and not unit.has("trade") and not unit.has("sill"):
 			unit.sill = SILLS.get(kit, 0.9)
-	var seen: Array = []  # the wall colours over this row: [where it starts, colour]
+	var base := Color(spec.get("base", "#c9b79c"))
+	var plinth := Color(spec.get("plinth", "#877d73"))
+	var paints: Array = []
 	for p: Array in row.host.paints:
 		var from := maxf(float(p[0]) - row.span.x, 0.0)
-		if minf(float(p[1]) - row.span.x, width) - from > 1.5:
-			seen.append([from, p[2]])
-	if seen.is_empty():
-		return
-	var base := Color(spec.get("base", "#c9b79c"))
-	spec.base = "#" + _under(base, seen[0][1]).to_html(false)
-	if seen.size() > 1 and not spec.has("split"):
-		spec.split = float(seen[1][0])
-		spec.base2 = "#" + _under(base, seen[1][1]).to_html(false)
+		var to := minf(float(p[1]) - row.span.x, width)
+		if to <= from:
+			continue
+		var paint := _under(base, p[2])
+		paints.append([from, to, paint])
+		plinth = _cap_luminance(plinth, GroundKit._shop_luminance(paint))
+	if not paints.is_empty():
+		spec.base = paints[0][2]
+	spec.plinth = plinth
+	spec.wall_paints = paints
 
 
 static func _under(base: Color, wall: Color) -> Color:
-	return base.lerp(Color(wall, 1.0), WALL_SHARE)
+	wall.a = 1.0
+	return _cap_luminance(base.lerp(wall, WALL_SHARE), GroundKit._shop_luminance(wall) * 0.90)
 
 
-## A shop with its own fascia uses that board in place of another sign on its glass.
-static func _board_over(at: float, signs: Array) -> bool:
-	for signboard: Dictionary in signs:
-		if signboard.has("over") and absf((float(signboard.over[0]) + float(signboard.over[1])) * 0.5 - at) < 0.4:
-			return true
-	return false
+static func _cap_luminance(paint: Color, ceiling: float) -> Color:
+	var luminance := GroundKit._shop_luminance(paint)
+	if luminance <= ceiling:
+		return paint
+	return Color((paint.srgb_to_linear() * (ceiling / luminance)).linear_to_srgb(), paint.a)
 
 
 ## Keep the deeper display boxes and passage backs in front of the original wall.
@@ -470,10 +461,35 @@ func overlaps(a: Vector2, b: Vector2, facing: Vector2, reach: float, one_side :=
 
 
 func near_wall(a: Vector2, b: Vector2) -> bool:
-	for key in _keys(Rect2(a, Vector2.ZERO).expand(b)):
+	for key in _keys(Rect2(a, Vector2.ZERO).expand(b).grow(LINE_REACH)):
 		if _cells.has(key):
 			return true
 	return false
+
+
+## Project the resolved row spans onto an older painted front. Its canopy, step and
+## belt may still reach the new face when their axes sit on a parallel plane behind it.
+func replaced_spans(a: Vector2, dir: Vector2, length: float, facing: Vector2) -> Array[Vector2]:
+	var spans: Array[Vector2] = []
+	var seen := {}
+	for key in _keys(Rect2(a, Vector2.ZERO).expand(a + dir * length).grow(LINE_REACH)):
+		for row: Row in _cells.get(key, []):
+			var host := row.host
+			if seen.has(row) or host == null or host.out.dot(facing) <= FACING:
+				continue
+			seen[row] = true
+			var left := host.a + host.axis * row.span.x - a
+			var right := host.a + host.axis * row.span.y - a
+			var p := left.dot(dir)
+			var q := right.dot(dir)
+			var lo := maxf(minf(p, q), 0.0)
+			var hi := minf(maxf(p, q), length)
+			if hi <= lo:
+				continue
+			var t := ((lo + hi) * 0.5 - p) / (q - p)
+			if absf(left.lerp(right, t).dot(facing)) <= LINE_REACH:
+				spans.append(Vector2(lo, hi))
+	return spans
 
 
 static func point(pair: Array) -> Vector2:

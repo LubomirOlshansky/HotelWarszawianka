@@ -63,6 +63,7 @@ class Front:
 	var plaster: Color
 	var jamb: Color
 	var signs: Array[Vector3]
+	var replaced: Array[Vector2]
 	var first: int
 	var last: int
 	var pitch: float
@@ -105,7 +106,8 @@ static func supports(style: float, length: float) -> bool:
 ## Signs are [left, right, top] in facade metres. Only pieces overlapping that span clear the sign.
 static func wall(a: Vector2, dir: Vector2, length: float, n: Vector2, level: float, fit: Vector2,
 		style: float, eave: float, plaster: Color, house_at: Vector2, ground: Callable,
-		signs: Array[Vector3], face := 0.0, plain := false, sectioned := false, cornice := false, joined_section := false) -> Dictionary:
+		signs: Array[Vector3], face := 0.0, plain := false, sectioned := false, cornice := false, joined_section := false,
+		replaced: Array[Vector2] = []) -> Dictionary:
 	var f := Front.new()
 	f.top = eave - level - 0.04
 	if not supports(style, length) or plaster.a < 0.75 or eave - level <= MIN_HEIGHT or is_zero_approx(fit.y):
@@ -121,8 +123,11 @@ static func wall(a: Vector2, dir: Vector2, length: float, n: Vector2, level: flo
 		fit = Vector2(fit.x + length * fit.y, -fit.y)
 		for sign in signs:
 			f.signs.append(Vector3(length - sign.y, length - sign.x, sign.z))
+		for span in replaced:
+			f.replaced.append(Vector2(length - span.y, length - span.x))
 	else:
 		f.signs = signs
+		f.replaced = replaced
 	f.frame = Transform3D(Basis(Vector3(dir.x, 0.0, dir.y), Vector3.UP, Vector3(n.x, 0.0, n.y)),
 			Vector3(a.x, level, a.y))
 	f.length = length
@@ -238,7 +243,7 @@ static func _course(f: Front, plain := false) -> void:
 	var base := maxf(f.foot, f.grid.x)
 	if base + 0.30 > f.top:
 		return
-	var gaps: Array[Vector2] = []
+	var gaps: Array[Vector2] = f.replaced.duplicate()
 	for sign in f.signs:
 		if base < sign.z + NEON_GAP:
 			gaps.append(Vector2(sign.x, sign.y))
@@ -251,7 +256,7 @@ static func _course(f: Front, plain := false) -> void:
 		start = maxf(start, gap.y)
 	if end - start > 0.2:
 		_course_piece(f, Vector2(start, end), base, plain)
-	elif gaps.size() > 0 and gaps[0].x <= CORNER_GAP and start >= end:
+	elif f.replaced.is_empty() and gaps.size() > 0 and gaps[0].x <= CORNER_GAP and start >= end:
 		# A sign spanning a very short front leaves the band above the sign.
 		var y := f.clear_at(Vector2(CORNER_GAP, end))
 		if y + 0.30 <= f.top:

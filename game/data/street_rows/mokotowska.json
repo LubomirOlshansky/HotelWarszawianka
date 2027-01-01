@@ -23,6 +23,7 @@
       "base": "#b0a097", "plinth": "#786d65", "frame": "#393a3a",
       "units": [
         {"k": "door", "at": 3.6, "w": 1.8, "glazed": true, "paint": "#443b38", "number": "52"},
+        {"k": "poster_case", "at": 6.89, "w": 1.1, "sure": "low"},
         {"k": "shop", "at": 11.9, "w": 5.25, "trade": "restauracja", "paint": "#4a4139", "glazed": true, "blade": "cutlery"},
         {"k": "shop", "at": 17.7, "w": 3.6, "trade": "piekarnia", "paint": "#605046", "glazed": true, "blade": "pretzel"}
       ],
