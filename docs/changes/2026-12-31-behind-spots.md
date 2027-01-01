@@ -3,7 +3,7 @@
 - Glass vaults cover the tram stops at Ratusz-Arsenał, and the pavilion on Plac Europejski has its glowing entrance and terrace.
 - The offices on Plac Europejski have columns, shop windows, awnings and hedges at street level.
 - Tram platforms at Dworzec Gdański and Most Poniatowskiego sit on their bridges, so the streets underneath are clear.
-- Bar a Boo on Inflancka has its white shell with two tall light funnels at the back.
+- Bar a Buu on Plac Europejski has its white shell with two tall light funnels at the back.
 - Tram stops follow the slope of their street, so the islands at Centrum, Rondo ONZ, Ratusz-Arsenał and dozens more stand above the road from end to end.
 
 ## Backlog
