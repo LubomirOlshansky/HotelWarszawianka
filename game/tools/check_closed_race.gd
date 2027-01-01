@@ -634,6 +634,7 @@ func _detail(c: ClosedCourse, scene: CourseScene) -> void:
 		for n in scene._fine:
 			_expect(n.visibility_range_end > last["lens_fine"] and n.visibility_range_end < last["lens_fine"] + FineParts.CELL * 2.0,
 					"C3b %s: a thin part is drawn to %.0f m at %s" % [c.id, n.visibility_range_end, Tiers.QUALITY[level]["name"]])
+	_expect(is_equal_approx(last["lens_fine"], 150.0), "C3b: Max's thin parts must use the 150 m street reach")
 	Tiers.level = was
 	scene._process(0.0)
 
@@ -1371,11 +1372,50 @@ func _exits() -> void:
 			_expect(bus.route == open_way, "C6 %s: the bus still goes by the shut town's streets" % how)
 			_expect(told[0] == (0 if how == "quit_fade" else 2), "C6 %s: the keepers of distances were told %d times" % [how, told[0]])
 			a.free()
+	_clear_race_relocation(traffic, cam, car, c)
 	_views(hud, wallet, world, traffic, police, car)
 	_spots(traffic, police, wallet, hud, car, world)
 	for n: Node in [traffic, cam, police, wallet, hud, car, world]:
 		n.free()
 	_notes.append("9 ways out, the town as it was · the street drawn in both views")
+
+
+## A town rival left inside the course waits to be sent away until it is outside the clear street lens.
+func _clear_race_relocation(traffic: Traffic, cam: Camera3D, car: RaceCar, course: ClosedCourse) -> void:
+	var edge := course.shut[0]
+	var driver := traffic.add_car(edge, 0, (_graph.e_s0[edge] + _graph.e_s1[edge]) * 0.5, 0, Color.WHITE)
+	var node := Node3D.new()
+	root.add_child(node)
+	driver.node = node
+	_graph.close_streets(course.shut)
+	var race := ClosedRace.new()
+	race.traffic = traffic
+	race.graph = _graph
+	race.car = car
+	var was := Tiers.level
+	var projection := cam.projection
+	var pose := cam.global_transform
+	Tiers.level = Tiers.HIGH
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	cam.global_transform = Transform3D(Basis.IDENTITY, driver.pos + Vector3(0.0, 1.0, 150.0))
+	traffic.street_view = true
+	traffic._update_view()
+	driver.visible = false
+	race._send_off(false)
+	_expect(driver.edge == edge, "C6: a town rival jumped away in the clear street lens")
+	cam.position.z -= 175.0
+	traffic._update_view()
+	race._send_off(false)
+	_expect(not _graph.closed.has(driver.edge), "C6: a town rival blocked the course after leaving the lens")
+	traffic.remove(driver)
+	node.free()
+	race.free()
+	_graph.open_streets()
+	traffic.street_view = false
+	Tiers.level = was
+	cam.projection = projection
+	cam.global_transform = pose
+	traffic._update_view()
 
 
 func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D, world: Node3D) -> void:

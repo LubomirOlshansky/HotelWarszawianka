@@ -67,6 +67,8 @@ const Storefronts := preload("res://scripts/storefronts.gd")
 const Zaglebie := preload("res://scripts/zaglebie.gd")
 const Vipkac := preload("res://scripts/vipkac.gd")
 const LoudCars := preload("res://scripts/loud_cars.gd")
+const Tiers := preload("res://scripts/tiers.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 
 ## Seconds between two ticks of the logic.
 const TICK := 0.5
@@ -74,8 +76,10 @@ const TICK := 0.5
 const SITE_SLICES := 10
 ## The sector size: one still crowd MultiMesh per cell.
 const CELL := 512.0
-## A crowd has figures only while the view's focus is this near its place (m).
+## The normal site and interaction radius. Long street views draw more sites with some exit room.
 const ACTIVE_R := 350.0
+const STREET_REACH := {Tiers.ULTRA: 400.0, Tiers.EXPERIMENTAL: 460.0}
+const STREET_EXIT := 30.0
 ## The walkers move this often (s), while the dawn crowd is near the view.
 const WALK_TICK := 0.1
 const QUEUE_GAP := 0.7
@@ -658,6 +662,7 @@ var _weekday_now := 0
 var _month_now := 7
 ## The view's focus (the camera's), -> Vector3.
 var focus: Callable
+var _street_traffic: Traffic
 ## The game clock, -> {hour, weekday} (time_of_day.gd local_clock).
 var clock: Callable
 ## The calendar, -> {live: bool, month, date (yyyymmdd or 0), look (TimeOfDay.NAMES), rain: bool,
@@ -1332,6 +1337,7 @@ func _init(powisle_reel := false) -> void:
 func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
 	add_to_group("map_focus_cuts")
 	var traffic := on_screen.get_object()
+	_street_traffic = traffic as Traffic
 	if traffic != null and "walker_index" in traffic:
 		_walker_index = traffic.get("walker_index") as WalkerIndex
 		_walker_index.add_publisher(_publish_now)
@@ -3107,6 +3113,23 @@ func _process(dt: float) -> void:
 	spent_usec += Time.get_ticks_usec() - t0
 
 
+## The drive camera sees crowds beyond the interaction band at the two longest street sights.
+func _site_reach() -> float:
+	if is_instance_valid(_street_traffic) and _street_traffic.street_view and is_instance_valid(_street_traffic.cam) \
+			and _street_traffic.cam.projection == Camera3D.PROJECTION_PERSPECTIVE:
+		return STREET_REACH.get(Tiers.level, ACTIVE_R)
+	return ACTIVE_R
+
+
+## The river steps are long enough to enter the view by either half.
+func _site_distance(site: Dictionary, eye: Vector2, steps: bool) -> float:
+	var distance := eye.distance_to(site["at"])
+	if steps and distance > ACTIVE_R:
+		for centre: Vector2 in site.get("step_centres", []):
+			distance = minf(distance, eye.distance_to(centre))
+	return distance
+
+
 ## A single clock and set of shared levels for a round, even when it spans several frames.
 class SiteRound:
 	var started_at: float
@@ -3200,6 +3223,7 @@ func _run_sites(first: int, end: int, eye2: Vector2, manual_step := -1.0) -> voi
 	var rain := _round.rain
 	var live := _round.live
 	var k := _round.amount
+	var reach := _site_reach()
 	var veh: Array = vehicle.call() if vehicle.is_valid() else [Vector3.INF, 0.0, false]
 	for i in range(first, end):
 		var s := sites[i]
@@ -3315,12 +3339,9 @@ func _run_sites(first: int, end: int, eye2: Vector2, manual_step := -1.0) -> voi
 			if g != bool(s.get("guitar_on", false)):
 				s["guitar_on"] = g
 				s["dirty"] = true
-		var near := eye2.distance_to(s["at"]) <= ACTIVE_R
-		if kind == "steps" and not near:
-			for centre: Vector2 in s.get("step_centres", []):
-				if eye2.distance_to(centre) <= ACTIVE_R:
-					near = true
-					break
+		var distance := _site_distance(s, eye2, kind == "steps")
+		var talking := distance <= ACTIVE_R
+		var near := distance <= reach + (STREET_EXIT if reach > ACTIVE_R and bool(s["active"]) else 0.0)
 		if near != bool(s["active"]):
 			s["active"] = near
 			s["dirty"] = true
@@ -3337,17 +3358,17 @@ func _run_sites(first: int, end: int, eye2: Vector2, manual_step := -1.0) -> voi
 				_ring.visible = lit
 				if log_on:
 					print("night: Level 26's band of light %s" % ("on" if lit else "off"))
-		if near and kind == "queue":
+		if talking and kind == "queue":
 			_door(s, step, veh)
-		elif near and kind in ["steps", "plan_c"]:
+		elif talking and kind in ["steps", "plan_c"]:
 			_chatter(s, step, veh)
-		elif near and kind == "trend":
+		elif talking and kind == "trend":
 			_trend_talk(s, step)
-		elif near and kind == "office":
+		elif talking and kind == "office":
 			_office_talk(s, step, hour, rain)
-		elif near and kind == "meet":
+		elif talking and kind == "meet":
 			_meet_talk(s, step)
-		elif near and kind == "chill" and s.has("talk"):
+		elif talking and kind == "chill" and s.has("talk"):
 			_site_talk(s, step)
 		if _round.can_pass and near and _pass_site(s, kind, veh[0], Time.get_ticks_msec()):
 			_round.can_pass = false
