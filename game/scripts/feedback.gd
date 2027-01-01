@@ -30,6 +30,8 @@ const GAP := 20.0
 var where := ""
 var pt := 1.0
 var safe := Rect2()
+## check_feedback.gd stands a phone's keyboard in here (viewport units); 0 in the game.
+var fake_keyboard := 0.0
 
 var _http: HTTPRequest
 var _text: TextEdit
@@ -163,6 +165,8 @@ func _hide_keyboard() -> void:
 
 ## The keyboard's height in viewport units (0 on desktop and when it is down).
 func _keyboard_height() -> float:
+	if fake_keyboard > 0.0:
+		return fake_keyboard
 	# Desktop and headless have no on-screen keyboard (and warn when asked about one).
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
 		return 0.0
@@ -190,23 +194,34 @@ func _layout() -> void:
 	var focused := get_viewport().gui_get_focus_owner()
 	var was_compact := not _lead.visible
 	if compact != was_compact:
-		_card.add_theme_stylebox_override("panel", UiKit.card(pt, 6.0 if compact else 14.0))
+		_card.add_theme_stylebox_override("panel", _panel(6.0 if compact else 14.0))
 	_lead.visible = not compact
 	_note.visible = not compact
-	var show_status := _status.text != "" and not _status.visible
 	_status.visible = _status.text != ""
-	_text.custom_minimum_size.y = (52.0 if compact else 130.0) * pt
-	var header := _card.get_combined_minimum_size()
+	# With an answer up the message box gives its room away, so the note under it stays whole.
+	_text.custom_minimum_size.y = (52.0 if compact else 80.0 if _status.visible else 100.0) * pt
+	var header := _card.get_combined_minimum_size()  # the title row, the buttons and the answer
 	var height := minf(header.y + _form.get_combined_minimum_size().y, area.size.y - 12.0 * pt)
 	_card.size = Vector2(minf(440.0 * pt, area.size.x - 24.0 * pt), maxf(header.y, height))
 	var pos := area.get_center() - _card.size * 0.5
 	if compact:
 		pos.y = area.position.y + clampf(area.size.y - _card.size.y, 0.0, 6.0 * pt)
 	_card.position = pos
-	if show_status:
-		_form_scroll.ensure_control_visible.call_deferred(_status)
-	elif compact and not was_compact and (focused == _email or focused == _text):
+	if compact and not was_compact and (focused == _email or focused == _text):
 		_form_scroll.ensure_control_visible.call_deferred(focused)
+
+
+## The card, not see-through: the settings behind it showed through the message box.
+func _panel(margin: float) -> StyleBoxFlat:
+	var s := UiKit.card(pt, margin)
+	s.bg_color.a = 1.0
+	return s
+
+
+## A writing field with room between its edge and the words.
+func _field(edit: Control) -> void:
+	var s := UiKit.row(pt, false, 8.0)
+	edit.add_theme_stylebox_override("normal", s)
 
 
 func _build() -> void:
@@ -226,7 +241,7 @@ func _build() -> void:
 				close())
 	add_child(shade)
 	_card = PanelContainer.new()
-	_card.add_theme_stylebox_override("panel", UiKit.card(pt, 14.0))
+	_card.add_theme_stylebox_override("panel", _panel(14.0))
 	_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_card)
 	var col := VBoxContainer.new()
@@ -245,6 +260,7 @@ func _build() -> void:
 	_send.text = w("send")
 	_send.custom_minimum_size = Vector2.ONE * UiKit.HIT_MIN * pt
 	UiKit.style_button(_send, UiKit.Kind.PRIMARY, pt, UiKit.T_META)
+	_send.custom_minimum_size.x = _send.get_minimum_size().x + 24.0 * pt  # room beside the word
 	_send.pressed.connect(send)
 	head.add_child(_send)
 	var back := Button.new()
@@ -255,6 +271,13 @@ func _build() -> void:
 	back.pressed.connect(close)
 	head.add_child(back)
 
+	# The answer to SEND sits under the buttons, outside the scrolled form: as the form's last line
+	# it was below the card's edge on a small screen and SEND seemed to do nothing (2027-01-01).
+	_status = _label("", UiKit.T_META, UiKit.GOLD)
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.visible = false
+	col.add_child(_status)
+
 	_form_scroll = ScrollContainer.new()
 	_form_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_form_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -263,7 +286,12 @@ func _build() -> void:
 	_form = VBoxContainer.new()
 	_form.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_form.add_theme_constant_override("separation", _px(8.0))
-	_form_scroll.add_child(_form)
+	var gutter := MarginContainer.new()  # keeps the fields off the scroll bar
+	gutter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gutter.add_theme_constant_override("margin_right", _px(8.0))
+	gutter.add_theme_constant_override("margin_left", _px(3.0))  # the focused field's edge
+	_form_scroll.add_child(gutter)
+	gutter.add_child(_form)
 
 	_lead = _label(w("lead"), UiKit.T_META, UiKit.SUB)
 	_lead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -272,11 +300,12 @@ func _build() -> void:
 	_text = TextEdit.new()
 	_text.placeholder_text = w("placeholder")
 	_text.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	_text.custom_minimum_size = Vector2(0.0, 130.0 * pt)
+	_text.custom_minimum_size = Vector2(0.0, 100.0 * pt)
 	_text.add_theme_font_size_override("font_size", _px(15.0))
 	_text.text_changed.connect(func():
 		if _text.text.length() > MESSAGE_MAX:
 			_text.text = _text.text.left(MESSAGE_MAX))
+	_field(_text)
 	_form.add_child(_text)
 
 	_email = LineEdit.new()
@@ -286,15 +315,12 @@ func _build() -> void:
 	_email.custom_minimum_size.y = UiKit.HIT_MIN * pt
 	_email.add_theme_font_size_override("font_size", _px(15.0))
 	_email.text_submitted.connect(func(_t: String): _hide_keyboard())  # the return key puts the keyboard away
+	_field(_email)
 	_form.add_child(_email)
 
 	_note = _label(w("note"), UiKit.T_META, UiKit.FAINT)
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_form.add_child(_note)
-
-	_status = _label("", UiKit.T_META, UiKit.GOLD)
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_form.add_child(_status)
 
 	_http = HTTPRequest.new()
 	_http.timeout = 15.0
