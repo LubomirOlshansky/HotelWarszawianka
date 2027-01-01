@@ -156,7 +156,8 @@ The UI font is IBM Plex Sans (OFL) in `game/fonts/ui/` with its licence. It has 
 Ukrainian letter. Read it with `UiKit.font_for(weight)` and measure text only with
 `UiKit.measure_text`, so a layout measures what it draws. It must stay out of `addons/`, because
 `addons/autopilot` is left out of every export. Pixelify Sans is planned only for short caps
-titles and the big speed number, never for numbers inside text (its 5 reads as S).
+titles and the big speed number, never for numbers inside text (Plex reads easier there).
+Its 5 is ours, redrawn so that 57 no longer reads as S7 (`game/fonts/title/FONTLOG.txt`).
 `tools/check_ui_kit.py` checks the tokens, the font files, licence, import, letters and export
 filter.
 

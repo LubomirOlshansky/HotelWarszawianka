@@ -559,11 +559,13 @@ func _step_aside(live: Dictionary, q: Dictionary) -> void:
 		_missed(live)
 
 
-## Reading admission combines the opening's single slot with the current caption budget.
-func attention_ok() -> bool:
+## Reading admission combines the opening's single slot with the current caption budget. `quest_word`: words the
+## quest can't do without need a calm moment, not room in the last minute's reading (QUEST_LINE costs none).
+func attention_ok(quest_word := false) -> bool:
 	if _exclusive_opening() and (_decision_up or not _active.is_empty()):
 		return false
-	return attention == STOPPED or spent + _reserved < int(BUDGET[attention])
+	var room := int(BUDGET[attention])
+	return attention == STOPPED or (room > 0 if quest_word else spent + _reserved < room)
 
 
 ## A ringing card waits for free play outside the opening holds and live turns. Callers own
