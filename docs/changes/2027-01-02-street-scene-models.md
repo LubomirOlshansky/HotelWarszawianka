@@ -2,11 +2,12 @@
 
 ## Backlog
 - fixed: the people of street scenes were one box figure in different colours, and their props stacks of boxes, which showed once the camera moved behind the car
-- found: next to the new figures the ordinary passers-by and riders look like boxes (`models.gd` `walker_family`)
+- found: next to the new figures the riders on bikes and scooters look like boxes
+- found: people in the doughnut queue and the road crew don't jump away from the car (`pavement_scenes.gd` never had a dodge)
 - found: the `tow_owner` cast has no room for its owner if it is ever switched on
 
 ## Evidence
 `game/tools/street_events_sheet.gd` photographs every scene on a flat street in under a minute (`--out=DIR --close --day --only=a,b`).
 Static memory of the scene code and meshes, headless: about 3.5 MB more, all of it at the start, since every mesh is built in the load
-(1.5 MB scripts, 2 MB meshes). `check_load_memory` on this branch: 773 MB before and after.
+(1.5 MB scripts, 2 MB meshes). `check_load_memory` on this branch: 773 MB before and after; 721 MB with #2343.
 Building all the meshes takes as long as before: the old family packer was replaced by `prop_family.gd`.
