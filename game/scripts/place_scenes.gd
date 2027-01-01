@@ -10,6 +10,7 @@ extends Node3D
 ## guide) or from the helicopter there is only the loop.
 
 const Cast := preload("res://scripts/scene_cast.gd")
+const QueueCast := preload("res://scripts/queue_cast.gd")
 const Rules := preload("res://scripts/road_rules.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const Pacer := preload("res://scripts/pacer.gd")
@@ -36,6 +37,9 @@ const HORN_NEAR := 22.0
 const HORN_GAP := 5.0
 ## This many people off their feet and the scene goes off by itself.
 const SPOILED := 3
+## Beyond FAR m a scene's people move FAR_TICK s at a time.
+const FAR := 70.0
+const FAR_TICK := 1.0 / 10.0
 ## Over the whole group, balloons and all: at head height the box hid the people it belongs to.
 const BUBBLE_UP := 5.0
 const BUBBLE := Color("#ffc21a")
@@ -59,6 +63,8 @@ class Show:
 	var turn := 0
 	var exposure := 0
 	var pose_t := 0.0
+	## Metres to the player.
+	var dist := INF
 	## Member -> where they are, for the bubbles: one speaker keeps one anchor.
 	var mouths := {}
 
@@ -82,6 +88,8 @@ var held := {}
 var log_on := false
 ## The bench: every scene awake and going, wherever the player is.
 var forced := false
+## crowds.gd, whose people on the same pavement ("instead") stand aside while a scene is awake.
+var crowds: Node
 
 var shows: Array[Show] = []
 var spent_usec := 0
@@ -89,6 +97,8 @@ var spent_usec := 0
 var acts := 0
 var provoked := 0
 
+## The queues still to be built, one a tick once the game runs: not in the loading.
+var _later: Array[Dictionary] = []
 var _recency := Rules.Recency.new()
 var _prepared := {}
 var _prepared_show: Show
@@ -103,7 +113,7 @@ var _rng := RandomNumberGenerator.new()
 
 
 ## The scenes under `parent`, or null when they are off for this run.
-static func make(ctx: Object, parent: Node, people: Node3D, driver_sees: Callable) -> Node:
+static func make(ctx: Object, parent: Node, people: Node3D, driver_sees: Callable, still_crowds: Node = null) -> Node:
 	var f: Variant = ctx.flags
 	var flag: String = f.place_scenes_flag if f != null else ""
 	if ctx.traffic == null or flag == "0" or (flag == "" and f != null and not f._crash_auto):
@@ -113,6 +123,7 @@ static func make(ctx: Object, parent: Node, people: Node3D, driver_sees: Callabl
 	for key: String in ["traffic", "map", "dialogue", "sfx", "weather", "hour", "vehicle"]:
 		out.set(key, ctx.get(key))
 	out.walkers = people
+	out.crowds = still_crowds
 	out.sees = driver_sees
 	out.forced = flag == "all"
 	out.log_on = flag == "log"
@@ -133,12 +144,13 @@ func setup(seed_value := -1) -> void:
 			continue
 		for entry: Dictionary in file["scenes"]:
 			add(entry)
+	_later = QueueCast.entries()
 
 
 func add(entry: Dictionary) -> Show:
 	var show := Show.new()
 	show.id = StringName(entry["id"])
-	show.cast = Cast.new()
+	show.cast = QueueCast.new() if entry.has("queue") else Cast.new()
 	add_child(show.cast)
 	show.cast.setup(entry, map.ground_height if entry["surface"] == "top" else map.terrain_height)
 	shows.append(show)
@@ -170,7 +182,7 @@ func _process(dt: float) -> void:
 		if show.stage == Stage.ASLEEP:
 			continue
 		show.pose_t += dt
-		if show.pose_t >= POSE_TICK and (show.stage == Stage.ACT or _on_screen(show)):
+		if show.pose_t >= (POSE_TICK if show.dist < FAR else FAR_TICK) and (show.stage == Stage.ACT or _on_screen(show)):
 			_advance(show, show.pose_t)
 			show.pose_t = 0.0
 	spent_usec += Time.get_ticks_usec() - t0
@@ -178,6 +190,8 @@ func _process(dt: float) -> void:
 
 ## The clips move on by `dt`: the act's cues, its end.
 func _advance(show: Show, dt: float) -> void:
+	if show.cast is QueueCast:
+		show.cast.wet = weather != null and weather.raining()
 	show.cast.pose(minf(dt, 0.25))
 	if show.stage != Stage.ACT:
 		return
@@ -204,6 +218,8 @@ func _cue(show: Show, cue: Array) -> void:
 ## One tick, `dt` seconds after the last.
 func step(dt: float) -> void:
 	_clock += dt
+	if not _later.is_empty():
+		add(_later.pop_back())
 	var v: Array = vehicle.call() if vehicle.is_valid() else [Vector3.ZERO, 0.0, false]
 	var player: Vector3 = v[0]
 	var flying := bool(v[2])
@@ -214,6 +230,7 @@ func step(dt: float) -> void:
 	_recency.advance(dt, not flying and float(v[1]) > Rules.PACING_SPEED * 3.6)
 	for show in shows:
 		var dist := Vector2(player.x, player.z).distance_to(Vector2(show.cast.middle.x, show.cast.middle.z))
+		show.dist = dist
 		if show.stage == Stage.ASLEEP:
 			if (dist < WAKE or forced) and _open(show) and not _on_screen(show):
 				_wake(show)
@@ -232,15 +249,18 @@ func step(dt: float) -> void:
 	_surprise(player, flying, dt)
 
 
-## Daylight and dry: a scene keeps its hours, and people in their best clothes go home in the rain.
+## A scene keeps its hours (a club's run over midnight), and people in their best clothes go home in the rain;
+## a queue puts up its umbrellas.
 func _open(show: Show) -> bool:
 	if held.has(show.id):
 		return false
 	if forced:
 		return true
 	var h := float(hour.call()) if hour.is_valid() else 12.0
-	var hours: Array = show.cast.spec["hours"]
-	return h >= float(hours[0]) and h < float(hours[1]) and (weather == null or not weather.raining())
+	var from := float(show.cast.spec["hours"][0])
+	var to := float(show.cast.spec["hours"][1])
+	var on := h >= from and h < to if from < to else h >= from or h < to
+	return on and (show.cast.spec.get("rain", false) or weather == null or not weather.raining())
 
 
 func _wake(show: Show) -> void:
@@ -251,6 +271,7 @@ func _wake(show: Show) -> void:
 	show.cast.wake()
 	if walkers != null:
 		walkers.reserve(show.id, _flat(show), float(show.cast.spec["radius"]))
+	_make_room(show, true)
 	_log("%s wakes" % show.id)
 
 
@@ -263,7 +284,14 @@ func _sleep(show: Show) -> void:
 	show.cast.sleep()
 	if walkers != null:
 		walkers.release(show.id)
+	_make_room(show, false)
 	_log("%s sleeps" % show.id)
+
+
+func _make_room(show: Show, on: bool) -> void:
+	var group: String = show.cast.spec.get("instead", "")
+	if crowds != null and group != "":
+		crowds.stand_aside(group, on)
 
 
 ## The scene the driver has in view gets its surprise: booked in the beat on one tick, started on the next.

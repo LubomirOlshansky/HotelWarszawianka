@@ -3064,7 +3064,7 @@ func _driver_sees(at: Vector3, from: Vector3) -> bool:
 
 
 func _build_crash_scenes() -> void:
-	place_scenes = PlaceScenes.make(_build_ctx(), self, walkers, _driver_sees) as PlaceScenes
+	place_scenes = PlaceScenes.make(_build_ctx(), self, walkers, _driver_sees, crowds) as PlaceScenes
 	if traffic == null or flags.crash_flag == "0":
 		return
 	crash_scenes = load("res://scripts/crash_scenes.gd").new()  # the same

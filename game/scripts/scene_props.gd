@@ -11,7 +11,7 @@ const Models := preload("res://scripts/models.gd")
 const POSES := {"walk": 0, "stand": 0, "up": 1, "leap": 2, "down": 3}
 const SKIT_POSES := {"walk": 0, "stand": 0, "up": 1, "point": 2, "sit": 3, "run": 8}
 ## Both arms up: a wave, a cheer, pointing at the sky.
-const ARMS_UP := {"arm_l": Vector3(-8, 0, 158), "arm_r": Vector3(-8, 0, -158)}
+const ARMS_UP := SKIT_ARMS_UP
 const SKIT_ARMS_UP := {"upper_l": Vector3(8, 0, -155), "upper_r": Vector3(8, 0, 155)}
 const SKIT_POINT := {"upper_r": Vector3(78, 0, 5), "fore_r": Vector3(-62, 0, 0)}
 
@@ -31,6 +31,8 @@ const SETS := {
 	"wedding_photo": ["bride", "veil", "pigeon", "hat"],
 	"piano": ["piano", "hoist", "sheet", "puff"],
 	"brama": ["rope", "sweets"],
+	"queue_club": ["post", "boar", "trolley", "phone"],
+	"queue_day": ["board", "croissant", "tower", "kebab"],
 	"skit_food": ["pizza", "kebab", "pierog", "bag"],
 	"skit_market": ["block", "locker", "canopy", "melon"],
 	"skit_set": ["block", "sofa", "camera", "scooter"],
@@ -70,6 +72,9 @@ static func things(id: String) -> ArrayMesh:
 				s.keep_if(one == other, Vector3(0, 0.5, 0))
 				if other == "locker":
 					_locker_sign(s)
+				if other == "phone":
+					# The screen shines on its owner's face at night.
+					s.box(Vector3(0, 0, 0.02), Vector3(0.13, 0.22, 0.02), Models.fin(Color("#bfe6ff"), Models.LIT_SIGN), true)
 				for row: Array in boxes(other):
 					s.box(row[0], row[1], Models.fin(Color.WHITE, Models.PAINT) if row[2] == "" else Models.fin(Color(str(row[2]))), true)
 			shapes.append(s)
@@ -94,6 +99,8 @@ static func boxes(id: String) -> Array:
 			return _food_boxes(id)
 		"locker", "canopy", "melon":
 			return _market_boxes(id)
+		"post", "boar", "trolley", "phone", "board", "croissant", "tower":
+			return _queue_boxes(id)
 		"sofa", "camera", "scooter":
 			return _set_boxes(id)
 		"bride":
@@ -228,6 +235,62 @@ static func _food_boxes(id: String) -> Array:
 			return rows
 	return [[Vector3(0, 0.35, 0), Vector3(0.7, 0.7, 0.49), ""],
 			[Vector3(0, 0.39, 0), Vector3(0.72, 0.13, 0.51), "#eee5cc"]]
+
+
+## What stands in a queue at a door (queue_cast.gd).
+static func _queue_boxes(id: String) -> Array:
+	match id:
+		"post":
+			# A brass post and half a red rope to each side: in a row they join.
+			return [[Vector3(0, 0.03, 0), Vector3(0.34, 0.06, 0.34), "#8f6f2a"], [Vector3(0, 0.5, 0), Vector3(0.08, 0.95, 0.08), "#e0b64a"],
+				[Vector3(0, 1.0, 0), Vector3(0.14, 0.12, 0.14), "#f2cf6b"], [Vector3(-0.22, 0.83, 0), Vector3(0.38, 0.09, 0.08), "#c22a3a"],
+				[Vector3(0.22, 0.83, 0), Vector3(0.38, 0.09, 0.08), "#c22a3a"], [Vector3(-0.6, 0.72, 0), Vector3(0.4, 0.09, 0.08), "#c22a3a"],
+				[Vector3(0.6, 0.72, 0), Vector3(0.4, 0.09, 0.08), "#c22a3a"]]
+		"boar":
+			return [[Vector3(0, 0.56, 0.06), Vector3(0.5, 0.52, 0.98), "#5a4636"], [Vector3(0, 0.68, -0.28), Vector3(0.54, 0.56, 0.44), "#4b3a2d"],
+				[Vector3(0, 0.96, -0.12), Vector3(0.14, 0.2, 0.84), "#2c2320"], [Vector3(0, 0.56, -0.62), Vector3(0.36, 0.38, 0.36), "#5a4636"],
+				[Vector3(0, 0.47, -0.88), Vector3(0.22, 0.22, 0.28), "#8a6a5a"], [Vector3(0, 0.47, -1.03), Vector3(0.2, 0.18, 0.05), "#c98a86"],
+				[Vector3(-0.15, 0.82, -0.56), Vector3(0.12, 0.18, 0.08), "#2c2320"], [Vector3(0.15, 0.82, -0.56), Vector3(0.12, 0.18, 0.08), "#2c2320"],
+				[Vector3(-0.13, 0.42, -0.94), Vector3(0.05, 0.14, 0.05), "#fff7e0"], [Vector3(0.13, 0.42, -0.94), Vector3(0.05, 0.14, 0.05), "#fff7e0"],
+				[Vector3(-0.17, 0.16, -0.3), Vector3(0.13, 0.34, 0.14), "#2c2320"], [Vector3(0.17, 0.16, -0.3), Vector3(0.13, 0.34, 0.14), "#2c2320"],
+				[Vector3(-0.17, 0.16, 0.4), Vector3(0.13, 0.34, 0.14), "#2c2320"], [Vector3(0.17, 0.16, 0.4), Vector3(0.13, 0.34, 0.14), "#2c2320"],
+				[Vector3(0, 0.66, 0.6), Vector3(0.05, 0.26, 0.07), "#2c2320"],
+				# A red bow tie: dressed for the night.
+				[Vector3(0, 0.4, -0.52), Vector3(0.4, 0.16, 0.06), "#e23b3b"]]
+		"trolley":
+			# A granny's shopping trolley, tartan, a leek out of its top.
+			return [[Vector3(0, 0.5, 0), Vector3(0.42, 0.7, 0.32), "#b5343c"], [Vector3(0, 0.5, 0), Vector3(0.44, 0.1, 0.34), "#f0e2c0"],
+				[Vector3(0, 0.5, 0), Vector3(0.1, 0.72, 0.34), "#f0e2c0"], [Vector3(0, 0.95, -0.14), Vector3(0.34, 0.5, 0.05), STEEL],
+				[Vector3(-0.19, 0.1, 0), Vector3(0.06, 0.2, 0.2), DARK], [Vector3(0.19, 0.1, 0), Vector3(0.06, 0.2, 0.2), DARK],
+				[Vector3(0.06, 0.98, 0.04), Vector3(0.1, 0.34, 0.1), "#eef2d8"], [Vector3(0.06, 1.22, 0.04), Vector3(0.24, 0.24, 0.1), "#4c9a45"]]
+		"phone":
+			return [[Vector3(0, 0, 0), Vector3(0.15, 0.25, 0.03), DARK]]
+		"board":
+			# The board on the pavement: two leaves, chalk on both.
+			var list := [[Vector3(0, 0.95, 0), Vector3(0.66, 0.08, 0.14), "#b98a55"], [Vector3(0, 0.5, -0.14), Vector3(0.66, 0.92, 0.05), "#b98a55"],
+				[Vector3(0, 0.5, 0.14), Vector3(0.66, 0.92, 0.05), "#b98a55"], [Vector3(0, 0.54, -0.17), Vector3(0.54, 0.72, 0.03), "#2b3330"],
+				[Vector3(0, 0.54, 0.17), Vector3(0.54, 0.72, 0.03), "#2b3330"]]
+			for z: float in [-0.19, 0.19]:
+				list.append_array([[Vector3(0, 0.78, z), Vector3(0.4, 0.09, 0.02), "#ffe08a"], [Vector3(-0.05, 0.6, z), Vector3(0.3, 0.05, 0.02), WHITE],
+					[Vector3(0.03, 0.48, z), Vector3(0.34, 0.05, 0.02), WHITE], [Vector3(-0.07, 0.36, z), Vector3(0.24, 0.05, 0.02), WHITE]])
+			return list
+		"croissant":
+			# As wide as the door, held overhead: a stepped crescent with its ridges.
+			var list := []
+			var widths := [0.2, 0.32, 0.44, 0.54, 0.6, 0.54, 0.44, 0.32, 0.2]
+			for i in 9:
+				var x := (i - 4) * 0.23
+				list.append([Vector3(x, widths[i] * 0.5, absf(i - 4.0) * absf(i - 4.0) * -0.03), Vector3(0.25, widths[i], widths[i] * 0.95),
+						"#e8a548" if i % 2 == 0 else "#c67a2b"])
+			return list
+		"tower":
+			# Boxes of doughnuts up to over the head, tied with a string.
+			var list := []
+			for i in 7:
+				list.append([Vector3((i % 3 - 1) * 0.04, 0.12 + i * 0.24, 0), Vector3(0.56, 0.22, 0.56), "#fbf3e6" if i % 2 == 0 else "#f2a7b8"])
+				list.append([Vector3((i % 3 - 1) * 0.04, 0.12 + i * 0.24, 0), Vector3(0.58, 0.08, 0.12), "#8a4a2b"])
+			return list
+	return []
 
 
 static func _locker_sign(s: Models.Shape) -> void:
