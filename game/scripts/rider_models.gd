@@ -352,8 +352,10 @@ class Body:
 	func wheel(at: Vector3, r: float, thick: float, turn: float, y := 0.0, disc := false) -> void:
 		if lite:
 			# Eight sides preserve the contact patch in all four keys. Leave the inside open.
-			var side := thick * 0.7
-			var inner := r - thick * 1.75
+			# The tyre is bolder than the detailed one: a thinner one breaks into dashes at a phone's low
+			# render scale.
+			var side := maxf(thick * 0.8, 0.024)
+			var inner := r - maxf(thick * 2.2, 0.075)
 			var xf := Transform3D(Basis(Vector3.BACK, -PI * 0.5), at)
 			turned(xf, [[-side, inner, inner], [0.0, r, r], [side, inner, inner]], 8, Models.fin(TYRE, Models.FIXED, y), 0.0)
 			return

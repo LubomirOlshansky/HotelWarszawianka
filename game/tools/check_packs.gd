@@ -626,7 +626,8 @@ func _check_lite_shapes(limits: Dictionary) -> void:
 						low = minf(low, (basis * v).y + ground)
 					_expect(low >= -0.01001, "%s crosses the ground at %.1f degrees" % [label, angle])
 			else:
-				_expect(bounds.position.y >= -0.01001, "%s crosses the ground" % label)
+				var surface := FigureDetail.SURFACE if what in FigureDetail.ON_WHEELS else 0.0
+				_expect(bounds.position.y >= surface - 0.01001, "%s sinks into the road" % label)
 			var outward := true
 			for at in range(0, s.pos.size(), 3):
 				var normal := (s.pos[at + 2] - s.pos[at]).cross(s.pos[at + 1] - s.pos[at])
