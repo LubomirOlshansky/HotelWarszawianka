@@ -264,7 +264,7 @@ static func _bare_crown(map: Node) -> Array:
 	var middle := Vector3(0.0, 4.3, 0.0)
 	var half := Vector3(2.4, 2.6, 2.4)
 	var foot := Vector3(0.0, 1.7, 0.0)
-	map.call("_limb", st, foot - Vector3(0.0, 0.4, 0.0), Vector3(0.05, 4.4, 0.0), 0.17, 0.09)
+	map.call("_limb", st, foot - Vector3(0.0, 0.4, 0.0), Vector3(0.05, 4.4, 0.0), 0.17, 0.09, 1.0)
 	for k in 9:  # boughs, the last two nearly upright
 		var yaw := k * 2.399963
 		var rise := lerpf(-0.12, 0.95, k / 8.0)
@@ -272,18 +272,18 @@ static func _bare_crown(map: Node) -> Array:
 		var from := Vector3(0.0, 2.0 + 0.27 * k, 0.0)
 		var tip := middle + dir * half * 0.93
 		var elbow := from.lerp(tip, 0.48) + Vector3(0.0, 0.16, 0.0)
-		map.call("_limb", st, from, elbow, 0.1, 0.07)
-		map.call("_limb", st, elbow, tip, 0.07, 0.035)
+		map.call("_limb", st, from, elbow, 0.1, 0.07, 1.0)
+		map.call("_limb", st, elbow, tip, 0.07, 0.035, 1.0)
 		for j in 5:  # branches off the bough, each with two twigs
 			var root := from.lerp(elbow, 0.75) if j == 0 else elbow.lerp(tip, 0.1 + 0.2 * (j - 1))
 			var turn := (0.75 + 0.12 * (j % 3)) * (1.0 if j % 2 == 0 else -1.0)
 			var out := (dir.rotated(Vector3.UP, turn) + Vector3(0.0, 0.3 - 0.15 * (j % 3), 0.0)).normalized()
 			var end := _inside(root + out * (1.45 - 0.13 * j), middle, half)
-			map.call("_limb", st, root, end, 0.05, 0.028)
+			map.call("_limb", st, root, end, 0.05, 0.028, 1.0)
 			for side: float in [-1.0, 1.0]:
 				var twig := (out.rotated(Vector3.UP, 0.7 * side) + Vector3(0.0, 0.25 * side, 0.0)).normalized()
 				var start := root.lerp(end, 0.55 + 0.12 * side)
-				map.call("_limb", st, start, _inside(start + twig * 0.75, middle, half), 0.032, 0.022)
+				map.call("_limb", st, start, _inside(start + twig * 0.75, middle, half), 0.032, 0.022, 1.0)
 	return st.commit().surface_get_arrays(0)
 
 

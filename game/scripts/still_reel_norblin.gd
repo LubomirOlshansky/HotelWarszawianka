@@ -5,15 +5,12 @@ extends RefCounted
 ## walks out singing, with carollers in costume among them (F 2026-12-26: the choir's people all looked the same, make
 ## them more fun than the summer's). Videos only, like the rig itself (F 2026-12-24: every frame gets a summer and a winter reel).
 ##
-## A figure faces -z with the ground at y 0. PAINT parts take the mover's own "paint". A pair "_a" and "_b" makes a step.
+## A figure faces -z with the ground at y 0. PAINT parts take the mover's own "paint". A step is seven poses, "_p0" (all to the left)
+## to "_p6" (all to the right), which still_reel.gd runs through with "swing": two poses flickered.
 
 const Models := preload("res://scripts/models.gd")
 const Square := preload("res://scripts/still_reel_square.gd")
-const IDS := ["conga_a", "conga_b", "conga_lady_a", "conga_lady_b", "conga_hat_a", "conga_hat_b", "conga_lead_a", "conga_lead_b",
-		"gospel_clap_a", "gospel_clap_b", "gospel_afro_a", "gospel_afro_b", "gospel_hat_a", "gospel_hat_b", "gospel_lamp_a", "gospel_lamp_b",
-		"gospel_santa_a", "gospel_santa_b", "gospel_snowman_a", "gospel_snowman_b", "gospel_tree_a", "gospel_tree_b", "gospel_goat_a", "gospel_goat_b",
-		"gospel_angel_a", "gospel_angel_b", "gospel_devil_a", "gospel_devil_b", "gospel_king_a", "gospel_king_b", "gospel_star_a", "gospel_star_b",
-		"gospel_ginger_a", "gospel_ginger_b", "gospel_deer_a", "gospel_deer_b", "gospel_tuba_a", "gospel_tuba_b"]
+const PROPS := ["plough_lights_a", "plough_lights_b", "fresh_snow", "ploughed", "heart_light", "spark"]
 
 const SKINS: Array[Color] = [Color("#e2b48c"), Color("#b9794f")]
 const STRAW := Color("#f0d48a")
@@ -23,15 +20,46 @@ const WHITE := Color("#f8f8f4")
 const LAMP := Color("#ffb648")
 
 
+static func owns(id: String) -> bool:
+	return id.begins_with("conga") or id.begins_with("gospel") or id in PROPS
+
+
 static func mesh(id: String) -> ArrayMesh:
 	var s := Models.Shape.new()
-	var way := 1.0 if id.ends_with("_a") else -1.0
-	var who := id.trim_suffix("_a").trim_suffix("_b")
+	if id in PROPS:
+		_prop(s, id)
+		return s.mesh()
+	var way := 1.0
+	var who := id.trim_suffix("_a")
+	if id.right(2).begins_with("p"):
+		way = (id.right(1).to_int() - 3) / 3.0
+		who = id.left(-3)
 	if who.begins_with("conga"):
 		_conga(s, who, way)
 	else:
 		_caroller(s, who.trim_prefix("gospel_"), way)
 	return s.mesh()
+
+
+## The plough's lamps (the amber ones on in "_a", off in "_b"), the snow on the crossing, and a metre of street behind the blade.
+static func _prop(s: Models.Shape, id: String) -> void:
+	match id:
+		"plough_lights_a", "plough_lights_b":
+			for x: float in [-0.8, 0.8]:
+				_bit(s, Vector3(x, 1.25, -3.5), Vector3(0.5, 0.34, 0.14), Color("#fff3cf"), Models.LIT_SIGN)
+				_bit(s, Vector3(x, 1.3, 3.6), Vector3(0.34, 0.26, 0.1), Color("#ff3326"), Models.LIT_SIGN)
+				if id.ends_with("_a"):
+					_bit(s, Vector3(x, 3.0, -2.4), Vector3(0.62, 0.5, 0.62), Color("#ffa51f"), Models.LIT_SIGN)
+		"fresh_snow":
+			_bit(s, Vector3(0.0, 0.05, 0.0), Vector3(4.3, 0.1, 4.3), Color("#f4f6fb"))
+		"heart_light":  # the same metre once the heart is closed and lights up
+			_bit(s, Vector3(0.0, 0.2, 0.0), Vector3(1.9, 0.1, 1.5), Color("#ff3b52"), Models.LIT_SIGN)
+			for x: float in [-1.4, 1.4]:
+				_bit(s, Vector3(x, 0.22, 0.0), Vector3(0.42, 0.3, 0.42), LAMP, Models.LIT_SIGN)
+		"spark":  # gold paper that catches the lamps
+			_bit(s, Vector3.ZERO, Vector3(0.3, 0.06, 0.24), Color("#ffd66b"), Models.LIT_SIGN)
+		"ploughed":  # the bare street
+			_bit(s, Vector3(0.0, 0.08, 0.0), Vector3(3.3, 0.1, 1.5), Color("#3a3640"))
 
 
 ## One of the conga: hips out to one side, the free leg kicked to the other, both hands on whoever is ahead.
@@ -40,7 +68,7 @@ static func _conga(s: Models.Shape, who: String, way: float) -> void:
 	var skin := SKINS[1] if who == "conga_hat" else SKINS[0]
 	var hip := Vector3(0.12 * way, 0.9, 0.0)
 	Square._leaning(s, hip + Vector3(-0.1 * way, 0.0, 0.0), Vector3(-0.08 * way, 0.02, 0.0), 0.19, skin if lady else WHITE)
-	Square._leaning(s, hip + Vector3(0.1 * way, 0.0, 0.0), Vector3(0.62 * way, 0.3, -0.12), 0.19, skin if lady else WHITE)
+	Square._leaning(s, hip + Vector3(0.1 * way, 0.0, 0.0), Vector3(0.62 * way, lerpf(0.04, 0.3, absf(way)), -0.12), 0.19, skin if lady else WHITE)
 	if lady:  # a wide skirt that swings to the kick
 		for k: Array in [[0.98, 0.5, 0.0], [0.82, 0.78, 0.05], [0.64, 1.04, 0.12]]:
 			s.box(Vector3((0.12 + k[2]) * way, k[0], 0.0), Vector3(k[1], 0.17, k[1] * 0.86), Models.fin(Color.WHITE, Models.PAINT))
@@ -67,7 +95,7 @@ static func _conga(s: Models.Shape, who: String, way: float) -> void:
 
 
 ## One of the winter ring, in step with everybody: a chorister in a robe (PAINT) with a golden stole, or a caroller
-## dressed up. All lean and kick to one side in "_a" and to the other in "_b"; the silhouettes are what tells them apart.
+## dressed up. All lean and kick to one side and then to the other; the silhouettes are what tells them apart.
 static func _caroller(s: Models.Shape, who: String, way: float) -> void:
 	var was: Transform3D = s.xform
 	s.xform = was * Transform3D(Basis(Vector3.BACK, 0.16 * way), Vector3.ZERO)
@@ -92,7 +120,7 @@ static func _bit(s: Models.Shape, at: Vector3, size: Vector3, col: Color, part :
 ## Two legs, one of them kicked out to the side, in the colour of the suit.
 static func _legs(s: Models.Shape, way: float, col: Color, w := 0.24) -> void:
 	Square._leaning(s, Vector3(-0.13 * way, 0.85, 0.0), Vector3(-0.16 * way, 0.02, 0.0), w, col)
-	Square._leaning(s, Vector3(0.13 * way, 0.85, 0.0), Vector3(0.62 * way, 0.34, -0.12), w, col)
+	Square._leaning(s, Vector3(0.13 * way, 0.85, 0.0), Vector3(0.62 * way, lerpf(0.04, 0.34, absf(way)), -0.12), w, col)
 
 
 ## Both arms up and waving, the far one higher.
