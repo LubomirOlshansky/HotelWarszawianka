@@ -11,7 +11,7 @@ Marszałkowska 140 stands on the east side of Marszałkowska, centred at game x,
 
 ## 2. Massing
 
-3D check: refs/marsz140/marsz140_top.png 2027-01-01, local top view from the GUGiK LoD2 height grid. The Mapillary obliques show the façade relief and the returns.
+3D check: refs/marsz140/3dtiles/marsz140_h090.png 2027-01-01, with marsz140_h270.png from the yard: one long flat-roofed body, its top storey set back behind a terrace, four porticos on the street. A top view from the GUGiK LoD2 height grid (marsz140_top.png) gave the levels, and the Mapillary obliques show the façade relief and the returns.
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
