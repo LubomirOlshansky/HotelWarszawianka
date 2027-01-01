@@ -16548,8 +16548,6 @@ func _real_crown(real: Array, crowns: Array, kinds: Array, i: int) -> Array:
 		radius = float(leafy[2])
 		base = float(leafy[3])
 		kind = TreeKind.MAPLE
-	if kind != TreeKind.SPRUCE and kind != TreeKind.PINE:
-		base = TreeRoom.stem(base, top)
 	# Clear of the houses (tree_room.gd): the crown narrower, the foot a step off the wall, or no tree.
 	_use_tree_room(real)
 	if _tree_room.twin(i):

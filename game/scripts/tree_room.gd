@@ -19,8 +19,6 @@ const TRUNK := 0.45
 const INSIDE := 2.5  # deeper in an outline than this: a yard's hole or a house that is gone
 const CELL := 24.0
 const POLE := 1.6  # a tree this near to a taller tree grows through it: the scan often splits one crown in two (Targowa)
-const STEM := 1.5  # a small tree shows this much trunk, or its crown sits on the grass like a bush (Koszykowa)
-const STEM_SHARE := 0.36  # of its height at the most
 const LAMP := 1.6  # nearer to a lamp's pole than this the two look grown together, by day and by night
 const REACH := 12.0
 const LEAF := 0.65  # leaves to a pole: Krakowskie's lamps carry baskets half a metre wide
@@ -204,11 +202,6 @@ func _in_pole(at: Vector2) -> bool:
 ## A tree the data lists twice: only its first row grows. `i` is the row's place in `trees`.
 func twin(i: int) -> bool:
 	return _twins.has(i)
-
-
-## Where the crown of a tree `top` metres tall starts: no lower than a trunk one can see.
-static func stem(base: float, top: float) -> float:
-	return maxf(base, minf(STEM, top * STEM_SHARE))
 
 
 func _around(near: Dictionary, x: float, z: float, trees: Array) -> Array[int]:

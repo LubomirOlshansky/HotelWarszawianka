@@ -85,8 +85,6 @@ func _run() -> void:
 					for other: Vector2 in feet.get(cell + Vector2i(a, b), []):
 						twins += int(other.distance_to(row_at) < TWIN)
 			feet.get_or_add(cell, []).append(row_at)
-			if one[6] != Map.TreeKind.SPRUCE and one[6] != Map.TreeKind.PINE and float(one[3]) < 1.0 and float(one[4]) > 3.0:
-				through["crown on the grass"] = int(through.get("crown on the grass", 0)) + 1
 			if map._tree_room.off_rail(foot).length() > 0.1:
 				through["trunk in a fence"] = int(through.get("trunk in a fence", 0)) + 1
 			if float(one[3]) < TreeRoom.POLE_HIGH:
@@ -119,8 +117,8 @@ func _run() -> void:
 	print("check_tree_room: %s" % through)
 	if int(through.get("pole in a crown", 0)) > POLES_LEFT or int(through.get("trunk in a fence", 0)) > RAILS_LEFT:
 		problems.append("more crowns with a pole through them (%d allowed) or trunks in a fence (%d): %s" % [POLES_LEFT, RAILS_LEFT, through])
-	if twins > 0 or through.has("crown on the grass"):
-		problems.append("%d pairs of trunks under %.1f m apart, %d crowns with no trunk to see" % [twins, TWIN, int(through.get("crown on the grass", 0))])
+	if twins > 0:
+		problems.append("%d pairs of trunks under %.1f m apart" % [twins, TWIN])
 	if "--write" in args:
 		_write(rows)
 		problems = _rule()
@@ -193,8 +191,16 @@ func _rule() -> PackedStringArray:
 	if room.twin(18) or not room.twin(24):
 		bad.append("a tree listed twice doesn't grow once")
 	bad.append_array(_beside())
-	if TreeRoom.stem(0.9, 3.9) < 1.3 or TreeRoom.stem(2.5, 9.0) != 2.5:
-		bad.append("a small tree has no trunk to see, or a tall one's crown moved")
+	# Three trunks in a chain, each within reach of the next: the same one stays whatever the rows' order.
+	for chain: Array in [[0.0, 12.0, 1.4, 10.0, 2.8, 8.0], [2.8, 8.0, 1.4, 10.0, 0.0, 12.0]]:
+		var trees: Array = []
+		for i in range(0, 6, 2):
+			trees.append_array([60.0 + float(chain[i]), 5.0, chain[i + 1], 2.0, 3.0, 0])
+		var row := TreeRoom.new()
+		row.use([], [], [], PackedFloat32Array(), trees)
+		var left := [60.0, 61.4, 62.8].filter(func(x: float) -> bool: return not row.fit(Vector2(x, 5), 3, 8, 2, Vector2.ZERO).is_empty())
+		if left != [60.0]:
+			bad.append("of three trunks in a row %s stay" % [left])
 	var far := room.fit(Vector2(20, 5), 4, 10, 3, Vector2.ZERO)
 	if far != [20.0, 5.0, 10.0, 3.0]:
 		bad.append("a tree in the open changed: %s" % [far])
