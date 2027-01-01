@@ -3206,14 +3206,14 @@
     ["Bulwar jest dla wszystkich. Ławki też.", "The boulevard is for everyone. Benches too.", {"only": "straz"}]
   ],
   "dog_walkers": [
-    ["Panie kierowniku, przerwę na trawnik już mieliśmy.", "Boss, we already took our lawn break.", {"only": "tiny"}],
-    ["On wybiera trasę. Ja jestem od noszenia kluczy.", "He picks the route. I carry the keys.", {"only": "tiny"}],
-    ["Kolego, na Marszałkowskiej obowiązuje też hamulec.", "Mate, we use the brakes on Marszałkowska too.", {"only": "pull"}],
-    ["Miał być spacer. Wyszło szkolenie z trzymania się.", "It was meant to be a walk. Now it's a lesson in hanging on.", {"only": "pull"}],
-    ["Panowie, kierunek ustalamy przed skrzyżowaniem.", "Gentlemen, pick a direction before the junction.", {"only": "pair"}],
-    ["Jeden chce nad Wisłę, drugi już wraca. Negocjuję.", "One wants the river, one's heading home. I'm in talks.", {"only": "pair"}],
-    ["Dobra, zespół. Kto dziś prowadzi odprawę przy drzewie?", "Right, team. Who's chairing the meeting by the tree?", {"only": "pack"}],
-    ["Cztery nosy, jeden grafik. Mokotów, damy radę.", "Four noses, one schedule. We've got this, Mokotów.", {"only": "pack"}],
+    ["Panie kierowniku, przerwę na trawnik już mieliśmy.", "Boss, we already took our lawn break.", {"only": "tiny", "short": ["Trawnik już zaliczony.", "Lawn break? Already done."]}],
+    ["On wybiera trasę. Ja jestem od noszenia kluczy.", "He picks the route. I carry the keys.", {"only": "tiny", "short": ["On prowadzi, ja mam klucze.", "He leads, I carry the keys."]}],
+    ["Kolego, na Marszałkowskiej obowiązuje też hamulec.", "Mate, we use the brakes on Marszałkowska too.", {"only": "pull", "short": ["Tu też działa hamulec!", "We have brakes here too!"]}],
+    ["Miał być spacer. Wyszło szkolenie z trzymania się.", "It was meant to be a walk. Now it's a lesson in hanging on.", {"only": "pull", "short": ["To spacer? To holowanie!", "A walk? More like a tow!"]}],
+    ["Panowie, kierunek ustalamy przed skrzyżowaniem.", "Gentlemen, pick a direction before the junction.", {"only": "pair", "short": ["Panowie, w którą stronę?", "Gentlemen, which way?"]}],
+    ["Jeden chce nad Wisłę, drugi już wraca. Negocjuję.", "One wants the river, one's heading home. I'm in talks.", {"only": "pair", "short": ["Jeden nad Wisłę, drugi nie.", "One wants the river, one no."]}],
+    ["Dobra, zespół. Kto dziś prowadzi odprawę przy drzewie?", "Right, team. Who's chairing the meeting by the tree?", {"only": "pack", "short": ["Zespół, odprawa pod drzewem!", "Team meeting by the tree!"]}],
+    ["Cztery nosy, jeden grafik. Mokotów, damy radę.", "Four noses, one schedule. We've got this, Mokotów.", {"only": "pack", "short": ["Cztery nosy, jeden grafik.", "Four noses, one schedule."]}],
     [
       "On nie gryzie. On tylko ocenia.",
       "He doesn't bite. He just judges.",

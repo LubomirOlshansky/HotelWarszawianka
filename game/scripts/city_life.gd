@@ -925,6 +925,14 @@ static func _in_window(window: Array, hour: float) -> bool:
 	return (hour >= a and hour < b) if a <= b else (hour >= a or hour < b)
 
 
+## A dog walker's figure and dog scales, [walker, dog]: a big guy's broad frame and tiny dog, or
+## the plain walker and the walkers' dog size.
+static func dog_scales(big: bool) -> Array:
+	if big:
+		return [BIG_SCALE, Vector3.ONE * DOG_SCALE * TINY_DOG]
+	return [Vector3.ONE, Vector3.ONE * DOG_SCALE]
+
+
 ## How many dog walkers by the view at `hour` (zone: the view in Powiśle or round Plac
 ## Zbawiciela), `k` the amount.
 static func dog_count(hour: float, zone: bool, k := 1.0) -> int:
@@ -2669,8 +2677,9 @@ func _dress_dog(m: Mover, room: int, has_pack: bool) -> void:
 	if m.shape == FLUFFY:
 		m.dog_scale *= FLUFFY_DOG
 	if m.dog_cast == TINY:
-		m.person_scale = BIG_SCALE
-		m.dog_scale = Vector3.ONE * DOG_SCALE * TINY_DOG
+		var big := dog_scales(true)
+		m.person_scale = big[0]
+		m.dog_scale = big[1]
 		m.shape = FLUFFY
 		m.coat = Color(TINY_COATS[_rng.randi() % TINY_COATS.size()])
 		m.shirt = Color(BIG_SHIRTS[_rng.randi() % BIG_SHIRTS.size()])
