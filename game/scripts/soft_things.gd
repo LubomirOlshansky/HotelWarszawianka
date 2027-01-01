@@ -95,6 +95,8 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
 const LooseBoxes := preload("res://scripts/loose_boxes.gd")
+const RoadPosts := preload("res://scripts/road_posts.gd")
+const Release := preload("res://scripts/release.gd")
 
 ## The cell hash's cell (m).
 const CELL := 8.0
@@ -152,7 +154,11 @@ const TOUCH_GAP := 0.3
 enum { BAY, SLIDING, MOVED, TOWED }
 
 ## The player's car (car.gd) this node watches; main.gd swaps it with the vehicle.
-var car: CharacterBody3D
+var car: CharacterBody3D:
+	set(value):
+		car = value
+		if posts != null:
+			posts.watch_car(car)
 ## The camera, for rule B's "out of view" (none: everything counts as out of view).
 var camera: Camera3D
 ## Where the player is for rule B (the car, or the helicopter while flying); the car's position
@@ -168,6 +174,9 @@ var contacts: RefCounted
 var no_soft := false
 ## A street scene's cartons (loose_boxes.gd).
 var boxes: LooseBoxes
+## The trunks and posts filed by the city builder, with an optional debug override.
+var posts: RoadPosts
+var _posts_override := -1
 ## Microseconds spent making a sector's fences hard (on the main thread when a sector comes in with
 ## the fences hard, or at a toggle; TD-26: a layer flip on the builder's bodies, `harden` only for a
 ## sector without them), for the bench and the check.
@@ -282,6 +291,14 @@ var _cleared := {}
 func _ready() -> void:
 	# After the car's own step (car.gd runs at the default 0): its motion this frame is done.
 	process_physics_priority = 100
+	_posts_override = RoadPosts.flag_override(Release.game_args())
+	posts = RoadPosts.new()
+	posts.name = "RoadPosts"
+	posts.hull_for = swept_hull
+	posts.hit = _on_post_hit
+	add_child(posts)
+	posts.watch_car(car)
+	posts.set_enabled(not no_soft if _posts_override < 0 else _posts_override == 1)
 	boxes = LooseBoxes.new()
 	boxes.name = "LooseBoxes"
 	boxes.ground_at = func(x: float, z: float) -> float: return float(ground_at.call(x, z)) if ground_at.is_valid() else 0.0
@@ -294,7 +311,11 @@ func _ready() -> void:
 ## into the hash; with `no_soft`, its colliders back instead (the runtime builder makes the soft list
 ## either way; with --no-soft it files them itself with CityBarriers.soft_off and has no list).
 func add_sector(root: Node3D) -> void:
-	if root == null or not (root.has_meta(&"soft") or root.has_meta(&"soft_cars")):
+	if root == null:
+		return
+	if posts != null:
+		posts.add_sector(root)
+	if not (root.has_meta(&"soft") or root.has_meta(&"soft_cars")):
 		return
 	var key := _key_of(root)
 	if _roots.has(key) and is_same(_roots[key], root):
@@ -360,6 +381,8 @@ func set_soft(on: bool) -> int:
 	if on == not no_soft:
 		return 0
 	no_soft = not on
+	if posts != null and _posts_override < 0:
+		posts.set_enabled(on)
 	_have_prev = false
 	var n := 0
 	for key: Vector2i in _roots.keys():
@@ -375,7 +398,7 @@ func set_soft(on: bool) -> int:
 			_clear_root(root)
 		n += 1
 	if no_soft:
-		reset()
+		_reset_fences_and_cars()
 		_sectors.clear()
 		_tiered_sectors.clear()
 		_tiered_ids.clear()
@@ -521,6 +544,9 @@ func _harden_root(key: Vector2i, root: Node3D) -> void:
 
 ## The sector's soft list is gone with its root (an unload).
 func remove_sector(key: Vector2i) -> void:
+	if posts != null:
+		var root: Variant = _roots.get(key)
+		posts.remove_sector(root.name if is_instance_valid(root) else StringName(MapBuilder.sector_name(key)))
 	_unsweep(key)
 	_unwatch_cars(key)
 
@@ -710,6 +736,8 @@ func _physics_process(dt: float) -> void:
 ## One physics frame (the checks call it themselves).
 func step(dt: float) -> void:
 	_clock += dt
+	if posts != null and posts.enabled:
+		posts.step(_clock, _dawns)
 	_debris_wait -= dt
 	if _debris != null and _debris.visible:
 		_debris_left -= dt
@@ -1028,6 +1056,8 @@ func _player_at() -> Vector3:
 
 ## Rule B, once a REPAIR_EVERY s: every entry far, out of view and old enough (or a dawn ago) goes.
 func _repair_tick() -> void:
+	if posts != null and posts.has_fallen():
+		posts.repair_old(_clock, _dawns, _player_at(), _in_view, REPAIR_AFTER, REPAIR_FAR)
 	if _broken.is_empty():
 		return
 	# Step 8a: a towed car (it would have rested in a lane) goes once out of view, as if the tow took it.
@@ -1061,7 +1091,7 @@ func is_broken(id: String, panel: int) -> bool:
 
 ## Every broken panel within `r` m of `point` stands again (an activity making its scene whole).
 func repair_near(point: Vector3, r: float) -> int:
-	var n := 0
+	var n := posts.repair_near(point, r) if posts != null else 0
 	for key: String in _broken.keys():
 		var at: Vector3 = _broken[key][2]
 		if Vector2(at.x - point.x, at.z - point.z).length() <= r:
@@ -1072,6 +1102,12 @@ func repair_near(point: Vector3, r: float) -> int:
 
 ## A new game (or Continue): the city whole again, the clock and the cap from zero.
 func reset() -> void:
+	if posts != null:
+		posts.reset()
+	_reset_fences_and_cars()
+
+
+func _reset_fences_and_cars() -> void:
 	for key: String in _broken.keys():
 		_repair(key)
 	_car_rest.clear()
@@ -1082,6 +1118,8 @@ func reset() -> void:
 ## The car was put somewhere new (a tow, a new route's car): its next frame sweeps nothing.
 func reset_motion() -> void:
 	_have_prev = false
+	if posts != null:
+		posts.reset_motion()
 
 
 ## How many panels are down now.
@@ -1954,6 +1992,15 @@ func car_count() -> int:
 
 func off_bay_count() -> int:
 	return _off_bay.size()
+
+
+## A fall takes one fence-sized share of speed, in the same rolling cap as the fences.
+func _on_post_hit(at: Vector3, dir: Vector3, kind: int, speed: float) -> void:
+	var tree := kind == RoadPosts.FALL_TREE
+	var take := cap_take(_window, _clock, Solidity.DEFAULT_SMASH)
+	car.apply_soft_cost(1.0 - take, Vector3.ZERO)
+	_feedback(&"tree" if tree else &"post", at, dir, "wood" if tree else "metal", speed,
+			Solidity.SOFT_LIGHT if speed >= MIN_SPEED else Solidity.SOFT_CREEP, speed < MIN_SPEED)
 
 
 ## Both tiered hit paths use the same cooldown for the burst, sound and buzz.

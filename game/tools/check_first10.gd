@@ -1805,7 +1805,7 @@ func _words() -> void:
 	_expect(stake == 60 and Ladder.WIN_GAIN == 100, "the reward is 60 zł and 100 respect (the ladder's data)")
 	var bs: PackedStringArray = cw["buttons"]
 	_expect(bs.size() == 3 and bs[0] == "ŚCIGAJ SIĘ · +%d zł|START RACE · +%d zł" % [stake, stake], "START RACE button: %s" % [bs])
-	_expect(bs[1] == "Łuber · od %d zł|Give a lift · from %d zł" % [int(Rules.BASE), int(Rules.BASE)] and int(Rules.BASE) == 15, "the ride chip is from Rules.BASE: %s" % [bs])
+	_expect(bs[1] == "Łuber · od %d zł|Give a lift · from %d zł" % [int(Rules.BASE), int(Rules.BASE)] and int(Rules.BASE) == 25, "the ride chip is from Rules.BASE: %s" % [bs])
 	_expect(bs[2] == "Lot ratunkowy|Helicopter rescue", "the fly chip names the existing rescue: %s" % [bs])
 	_expect(First10.choice_words(-1.0)["body"][1].contains("? km"), "an unknown route reads as ? km, never an invented number")
 	for l: Array in [cw["body"], cw["title"]]:

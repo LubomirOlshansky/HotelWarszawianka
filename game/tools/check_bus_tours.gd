@@ -430,10 +430,13 @@ func _bumped_clue() -> void:
 func _check_rival_swap() -> void:
 	const Rivals := preload("res://scripts/rivals.gd")
 	var rival := Rivals.new()
+	_car.get_parent().add_child(rival)
+	rival.add_to_group(&"rivals")  # _ready does it in the game
+	rival.set_process(false)
 	rival.state = Rivals.State.RACE
-	_ok(Garage.car_races(_car, null, rival), "MONEY-01: a rival race must block MY CAR")
+	_ok(Garage.car_races(_car, null), "MONEY-01: a rival race must block MY CAR")
 	rival.state = Rivals.State.CRUISE
-	_ok(not Garage.car_races(_car, null, rival), "MONEY-01: cruising rivals leave MY CAR available")
+	_ok(not Garage.car_races(_car, null), "MONEY-01: cruising rivals leave MY CAR available")
 	rival.free()
 
 

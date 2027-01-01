@@ -4863,7 +4863,7 @@ func _wire_full_map() -> void:
 		hud.settings_panel.show_notebook(target)
 		_open_settings.call_deferred())
 	hud.full_map.my_car.connect(_open_my_car)  # G2: MOJE AUTO
-	hud.full_map.my_car_block = func() -> Array: return ["Najpierw dokończ jazdę", "Finish this drive first"] if Garage.car_races(car, meet, rivals) else []
+	hud.full_map.my_car_block = func() -> Array: return ["Najpierw dokończ jazdę", "Finish this drive first"] if Garage.car_races(car, meet) else []
 	hud.full_map.seen.connect(func(id: String) -> void:
 		if wallet != null and wallet.intro.erase(QuestBook.NEW_KEY + QuestBook.line_id(id)):
 			wallet.save())  # a questline that invited the player was looked at in QUESTS
@@ -4874,7 +4874,7 @@ func _wire_full_map() -> void:
 ## MOJE AUTO from the map. Code review 13 Dec: not while a drag holds the car's tuning (a switch of car would be
 ## overwritten by the first car's saved multipliers when the drag ends).
 func _open_my_car() -> void:
-	if Garage.car_races(car, meet, rivals):
+	if Garage.car_races(car, meet):
 		return  # the map already said why (`my_car_block`)
 	garage.open_my_car()
 

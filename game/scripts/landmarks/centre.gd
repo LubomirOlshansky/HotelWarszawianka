@@ -3394,7 +3394,9 @@ func _sq_paving_detail(pieces: Array) -> void:
 			v += 1.5
 
 
-## Builds the road-side raised kerb, flush pavement border and bollards; F 2026-12-01, the plaza should not look like a sticker.
+## Builds the road-side raised kerb and flush pavement border; F 2026-12-01, the plaza should not look like a sticker.
+## The kerb stays under drive_through.gd's LOW over the ground, so a car takes it. No bollards along it: the game
+## never had them (the sectors drew no road here until 2027-01-01), and posts a car drives through are worse than none.
 ## Only the north/east road edge stands proud of its neighbours.
 func _sq_edges(ring: PackedVector2Array) -> void:
 	for i in ring.size():
@@ -3412,23 +3414,11 @@ func _sq_edges(ring: PackedVector2Array) -> void:
 			if Geometry2D.is_polygon_clockwise(clipped):
 				clipped.reverse()
 			if road_side:
-				_drape_prism(clipped, SQ_LIFT + 0.12 + 0.03 * float(i % 2), SQ_EDGE.darkened(0.08), SQ_EDGE.lightened(0.1))
+				_drape_prism(clipped, SQ_LIFT + 0.07 + 0.03 * float(i % 2), SQ_EDGE.darkened(0.08), SQ_EDGE.lightened(0.1))
 			else:
 				_drape_prism(clipped, SQ_LIFT + 0.02 + 0.03 * float(i % 2), SQ_EDGE.darkened(0.12), SQ_EDGE.darkened(0.06))  # 2 cm over the paving cap: coplanar tops flickered
-		if not road_side:
-			continue
-		var length := a.distance_to(b)
-		var count := floori(length / 1.5)
-		var along := (b - a) / length
-		for k in count:
-			var p := a + along * (0.75 + 1.5 * float(k)) + inward * 0.42
-			if _sq_by_well(p, 1.2):
-				continue  # F 2026-12-01: posts fell into the underpass stairs
-			var g: float = map.terrain_height(p.x, p.y) + SQ_LIFT
-			_prism(_square(p, 0.075), g, g + 0.9, Color("#292d31"), Color("#3a3e42"), M_STONE, M_STONE)
 
 
-## Whether `p` is within `margin` m of one of the square's two stairwells (RONDO_WELLS 1 and 11).
 ## The whole paved floor's outline (world x, z): from the Metropol front east past the pavilion to
 ## Marszałkowska and from the rondo's carriageway south to the street behind the pavilion. The
 ## carriageways and the buildings cut it.
@@ -3448,13 +3438,13 @@ func _sq_whole_area(seed_ring: PackedVector2Array) -> PackedVector2Array:
 			pieces.append(m)
 	var box := _box_of(pieces).grow(2.0)
 	_sq_road.clear()
-	for c in data.get("carriage", []):
+	for c in _mapped("carriage"):
 		var q := _pts(c["p"])
 		if q.size() >= 3 and box.intersects(_box_of([q])):
 			_sq_road.append(q)
 	# The roads themselves (the rondo draws its carriageway from them, not from `carriage`): each
 	# drivable way's band, half its width either side.
-	for rd in data.get("roads", []):
+	for rd in _mapped("roads"):
 		if str(rd.get("k", "")) in ["foot", "footway", "path", "steps", "pedestrian", "cycleway", "service"]:
 			continue
 		var rp := _pts(rd["p"])
@@ -3465,7 +3455,8 @@ func _sq_whole_area(seed_ring: PackedVector2Array) -> PackedVector2Array:
 				_sq_road.append(band)
 	var cuts: Array = _sq_road.duplicate()
 	var cep := _landmark(CEP_OSM)
-	for bd in data.get("buildings", []):
+	# All of them: in a sector `data` has only the sites' own. (A check's stand-in map has none.)
+	for bd in map.data.get("buildings", data.get("buildings", [])):
 		if float(bd.get("h", 0.0)) < 3.0:
 			continue
 		var q := _pts(bd["p"])
@@ -3491,7 +3482,7 @@ func _sq_whole_area(seed_ring: PackedVector2Array) -> PackedVector2Array:
 	return keep
 
 
-## The roads beside the floor (carriageways and road bands): an edge along one is a kerb with bollards.
+## The roads beside the floor (carriageways and road bands): an edge along one is a raised kerb.
 var _sq_road: Array = []
 func _sq_by_road(a: Vector2, b: Vector2) -> bool:
 	var m := (a + b) * 0.5
@@ -3500,18 +3491,6 @@ func _sq_by_road(a: Vector2, b: Vector2) -> bool:
 		for i in n:
 			if Geometry2D.get_closest_point_to_segment(m, q[i], q[(i + 1) % n]).distance_to(m) < 0.8:
 				return true
-	return false
-
-
-func _sq_by_well(p: Vector2, margin: float) -> bool:
-	for i in RONDO_WELLS.size():
-		var w: Array = RONDO_WELLS[i]
-		var c := Vector2(float(w[0]), float(w[1]))
-		var up := Vector2(float(w[2]), float(w[3]))
-		var sd := Vector2(-up.y, up.x)
-		var d := p - c
-		if absf(d.dot(up)) <= float(w[4]) * 0.5 + margin and absf(d.dot(sd)) <= float(w[5]) * 0.5 + margin:
-			return true
 	return false
 
 
@@ -3670,7 +3649,7 @@ var _rondo_roads: Array = []
 func _rondo_carriage() -> Array:
 	var out: Array = []
 	_rondo_roads.clear()
-	for rd in data.get("roads", []):
+	for rd in _mapped("roads"):
 		if str(rd.get("k", "")) in ["foot", "footway", "path", "steps", "pedestrian", "cycleway"]:
 			continue
 		var rp := _pts(rd["p"])
@@ -3680,7 +3659,7 @@ func _rondo_carriage() -> Array:
 			if q.distance_to(RONDO_C) < 140.0:
 				_rondo_roads.append([rp, float(rd.get("w", 6.0))])
 				break
-	for cw in data.get("carriage", []):
+	for cw in _mapped("carriage"):
 		var q := _pts(cw["p"])
 		if q.size() < 3:
 			continue
@@ -4236,7 +4215,7 @@ func _onz_border(lawn: PackedVector2Array, by: Array) -> void:
 ## The mapped tracks. The landmarks' own `data` carries them in a whole-map build only; in the streamed
 ## city they are the sector's (map.data).
 func _tram_lines() -> Array:
-	return data["trams"] if data.has("trams") else map.data.get("trams", [])
+	return _mapped("trams")
 
 
 ## The mapped tram track that passes nearest to `at`, its points within the island's reach.

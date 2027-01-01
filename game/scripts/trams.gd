@@ -211,15 +211,21 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, data: Dictionary) -> void:
 func _tail_glow() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var c := Vector3(0.0, 0.15, CAR * 0.5 + 1.2)
-	var n := 12
-	for k in n:
-		var a0 := TAU * k / n
-		var a1 := TAU * (k + 1) / n
-		for v in [[c, 0.3], [c + Vector3(cos(a0) * 2.0, 0.0, sin(a0) * 1.6), 0.0], [c + Vector3(cos(a1) * 2.0, 0.0, sin(a1) * 1.6), 0.0]]:
-			st.set_color(Color(1.0, 0.08, 0.05, v[1]))
-			st.set_normal(Vector3.UP)
-			st.add_vertex(v[0])
+	# It starts under the bumper and fades in two steps: one straight fade shows its rim as a red oval on the rails.
+	var c := Vector3(0.0, 0.15, CAR * 0.5 + 0.5)
+	var rings := [[0.0, 0.24], [0.45, 0.075], [1.0, 0.0]]
+	const N := 12
+	for k in N:
+		var a0 := Vector3(cos(TAU * k / N) * 1.9, 0.0, sin(TAU * k / N) * 2.3)
+		var a1 := Vector3(cos(TAU * (k + 1) / N) * 1.9, 0.0, sin(TAU * (k + 1) / N) * 2.3)
+		for r in 2:
+			var near: Array = rings[r]
+			var far: Array = rings[r + 1]
+			for v in [[a0 * near[0], near[1]], [a0 * far[0], far[1]], [a1 * far[0], far[1]],
+					[a0 * near[0], near[1]], [a1 * far[0], far[1]], [a1 * near[0], near[1]]]:
+				st.set_color(Color(1.0, 0.08, 0.05, v[1]))
+				st.set_normal(Vector3.UP)
+				st.add_vertex(c + v[0])
 	return st.commit()
 
 
