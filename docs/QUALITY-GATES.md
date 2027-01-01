@@ -22,8 +22,8 @@ The green `gate` and the audit stay as they are; this page comes on top.
 2. **It stands beside the best of its kind.** Lay it next to the example F accepted (table below) and let the reviewer of your kind of
    work (skill `critique`, section 1) answer: level or better, or weaker, and at which second or in which corner? Weaker is not shown to F and not merged.
 3. **Sample first, then wide.** Work that a rule repeats (shops, windows, fences, signs, trees, a batch of scenes) starts with 12 to 16 different
-   places or the 2 hardest items. Fix the **cause** of each fault, take a **second, different** sample, and only when that one passes do the rest.
-   Then count the whole: how many of all have the fault. The count becomes a check whose number may only go down.
+   places or the 2 hardest items, and a **second, different** sample passes before the rest is done. The steps and the score: `docs/design/street-rounds.md`
+   section 4. Then count the whole: how many of all have the fault. The count becomes a check whose number may only go down.
 
 ## By kind of work
 

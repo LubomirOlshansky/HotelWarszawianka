@@ -913,8 +913,7 @@ void fragment() {
 			float under_lamps = surf.r > 0.0 ? 0.0 : surf.g * (255.0 / 160.0);
 			// F 2026-12-10 ("the lamps' light too"): the pools are smooth on every night, dry too,
 			// like the cars' headlights (#1486); the bands are gone from the ground.
-			vec4 pool = under_deck ? pool_bands(vec2(under_lamps, 0.0), FRAGCOORD.xy, 1.0, wetness)
-					: lamp_pool(wp, FRAGCOORD.xy, 1.0, wetness);
+			vec4 pool = pool_smooth(under_deck ? vec2(under_lamps, 0.0) : city_light_at(wp) * (255.0 / 160.0), wetness);
 			// Wet asphalt shows the lamps more as streaks than as pools (look D, F 2026-12-08): the soft
 			// pool dims a little and the streak below brightens. Only where a streak can stand (road and
 			// paving out from under a deck, wet_streaks.gdshader's land mask) the full dimming; grass and the road

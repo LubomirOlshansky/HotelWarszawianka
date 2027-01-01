@@ -1714,7 +1714,7 @@ void fragment() {
 	} else if (all(bvec4(lights_on > 0.001, style_x == 0.5, style.y < -0.5, !walls))) {
 		// A kerb-high platform, a low wall, a railing or a hedge (UV2 0.5, -1: the prop path) stands in the lamps' pools
 		// like the pavement round it: without them a bus stop's slab was a dark blue strip on a warm street (2026-12-31).
-		EMISSION = pool_glow(ALBEDO, pool_bands(lm, FRAGCOORD.xy, 1.0, 0.0), false) * lights_on;
+		EMISSION = pool_glow(ALBEDO, pool_smooth(lm, 0.0), false) * lights_on;
 	}
 
 	if (!IN_SHADOW_PASS) {

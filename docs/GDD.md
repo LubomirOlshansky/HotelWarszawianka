@@ -6,7 +6,7 @@ two differ, update both in the same change.
 
 ## 1. Overview
 
-**Around Warsaw is a free isometric arcade drive through the real centre of Warsaw, where the city is the main character and every job, race and joke happens at a real place.** You arrive a *słoik* (an out-of-towner) and by dawn six Warsaw friends would save you a seat.
+**Around Warsaw is a free arcade drive through the real centre of Warsaw, where the city is the main character and every job, race and joke happens at a real place.** You arrive a *słoik* (an out-of-towner) and by dawn six Warsaw friends would save you a seat.
 
 This GDD is the master page: what the game is and is meant to be. Each section gives the decisions and points to the repo file that holds the detail. How it is built (engine, architecture, performance budgets, testing) lives in the technical design document, [`docs/TECHNICAL_DESIGN.md`](TECHNICAL_DESIGN.md) ([shared doc](https://claude.ai/artifact/SCkbYF6hgYTdgXKHiFeSpc)).
 
@@ -14,7 +14,7 @@ This GDD is the master page: what the game is and is meant to be. Each section g
 | --- | --- |
 | Title | Around Warsaw (formerly Nocna Warszawa) |
 | Genre | Open-city arcade driving with story chapters, jobs, races and minigames |
-| View | Isometric, small car; helicopter, bike, boat and on-foot scenes |
+| View | Behind the car by default (since 31 Dec 2026), from above and from inside one tap away; helicopter, bike, boat and on-foot scenes. See the [core design](https://claude.ai/artifact/KyiGE7BN8eZNBhmxe5g2G3) |
 | Platforms | iPhone first (Metal), Android; a Mac version after v1.0 |
 | Engine | Godot 4.7.2, Mobile renderer |
 | Setting | Central Warsaw from OpenStreetMap and GUGiK open data, about 20 km², 96 sectors |
@@ -236,7 +236,7 @@ This GDD is the master page: what the game is and is meant to be. Each section g
 
 ## 10. Art, UI and audio direction
 
-**The look is the real city in a clean isometric miniature, with a vaporwave night; the screen stays quiet so the city is what you see.**
+**The look is the real city in a clean low-poly miniature, with a vaporwave night; the screen stays quiet so the city is what you see.**
 
 **Art.** Buildings read as the real ones at the driving zoom: shape from the 3D view first, then the real bay rhythm, balconies and three colours from photos (`docs/design/facade-kit.md`). Signs, neons and shop fronts use a Polish uppercase pixel font. Portraits and 2D art are pixel art. The logo and end card are synthwave.
 
