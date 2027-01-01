@@ -52,8 +52,9 @@ func setup(banner: MuseumBanner, cam: Camera3D, palace: FarPalace, ground: float
 	_sums_up(cam, false)
 
 
-## The sum over the car (money_pop.gd) would stand in the picture beside the shot's own.
+## The sum over the car (money_pop.gd) would stand in the picture beside the shot's own, and once more after it.
 static func _sums_up(cam: Camera3D, on: bool) -> void:
+	cam.get_tree().call_group("money_pop", "drop")
 	cam.get_tree().set_group("money_pop", "visible", on)
 
 

@@ -111,6 +111,14 @@ func pop(amount: int) -> void:
 	set_process(true)
 
 
+## Ends the pops now: their sum was shown elsewhere (the game stands still in a film, so they would come after it).
+func drop() -> void:
+	_age.fill(LIFE)
+	for l in _labels:
+		l.visible = false
+	set_process(false)
+
+
 func _process(dt: float) -> void:
 	var live := false
 	for k in POPS:
