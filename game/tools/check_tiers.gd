@@ -408,6 +408,12 @@ func _check_street_look() -> void:
 ## F 2026-11-10: Experimental is opt-in (Auto never picks it, on any model id or screen), draws the
 ## screen's own pixels at every style, and only it carries the trailer's extras.
 func _check_experimental() -> void:
+	# The car's one real light costs every surface round it a second light: off at Low only, and the level must reach the car.
+	for level in [Tiers.LOW, Tiers.HIGH]:
+		if bool(Tiers.value(level, "car_lamp", true)) != (level != Tiers.LOW):
+			problems.append("car_lamp: the car's real light is for every level but Low (4.3 ms at p95 on the Nothing Phone)")
+	if not FileAccess.get_file_as_string("res://scripts/view_graphics.gd").contains("m.car.real_lamp = bool(Tiers.value(m.quality, \"car_lamp\", true))"):
+		problems.append("car_lamp: view_graphics.gd no longer gives the level's choice to the car")
 	for model: String in SCREENS:
 		if Tiers.for_model(model) == Tiers.EXPERIMENTAL:
 			problems.append("Auto picks Experimental on %s" % model)
