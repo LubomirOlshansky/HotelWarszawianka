@@ -2,28 +2,6 @@
   "street": "Nowolipki",
   "walls": [
     {
-      "id": "nowolipki_02", "a": [-2577.8, -988.9], "b": [-2608.1, -972.6], "len": 34.4, "kit": "mdm", "seed": 3302,
-      "base": "#c4bcaa", "plinth": "#8d887a", "frame": "#d8d5c5", "courses": 0,
-      "units": [
-        {"k": "window", "at": 1.7, "w": 1.45},
-        {"k": "window", "at": 4.45, "w": 1.5},
-        {"k": "door", "at": 7.4, "w": 1.55, "paint": "#5a554b"},
-        {"k": "window", "at": 10.55, "w": 1.55},
-        {"k": "shop", "at": 14.8, "w": 3.7, "trade": "apteka", "glazed": true, "paint": "#4b6354"},
-        {"k": "window", "at": 19.25, "w": 1.6},
-        {"k": "window", "at": 21.75, "w": 1.55},
-        {"k": "door", "at": 24.6, "w": 1.55, "paint": "#5a554b", "number": "25"},
-        {"k": "window", "at": 27.4, "w": 1.55},
-        {"k": "window", "at": 30.3, "w": 1.65},
-        {"k": "window", "at": 32.9, "w": 1.45}
-      ],
-      "signs": [{"over": [12.85, 16.75], "text": "PO LEKI", "style": "white box, green letters"}],
-      "awnings": [],
-      "src": "walls.json, pharmacy map point and No. 25 address",
-      "sure": "low",
-      "note": "No. 25. Probable early post-war apartment block. The pharmacy is centred on its point; the address is a building label beside the pharmacy, so the stair doors are spaced separately. The pale render, window widths and entrance locations are inferred."
-    },
-    {
       "id": "nowolipki_03", "a": [-2566.8, -994.7], "b": [-2577.8, -988.9], "len": 12.4, "kit": "mdm", "seed": 3303,
       "base": "#c4bcaa", "plinth": "#8d887a", "frame": "#d8d5c5", "courses": 0,
       "units": [
@@ -36,42 +14,11 @@
       "src": "walls.json, convenience map point and shared footprint with wall 02",
       "sure": "low",
       "note": "The short continuation of No. 25 has its own grocery point, distinct from the pharmacy. Two residential bays carry the rhythm into this segment; their positions and the grocery width are estimates."
-    },
-    {
-      "id": "nowolipki_07", "a": [-2141.5, -1253.2], "b": [-2077.2, -1287.5], "len": 72.9, "kit": "mdm", "seed": 3307,
-      "base": "#c9c6b8", "plinth": "#a5a295", "frame": "#e1ded2", "courses": 0,
-      "units": [
-        {"k": "window", "at": 2.15, "w": 1.35},
-        {"k": "window", "at": 5.25, "w": 1.55},
-        {"k": "window", "at": 8.45, "w": 1.35},
-        {"k": "window", "at": 11.6, "w": 1.45},
-        {"k": "window", "at": 14.65, "w": 1.55},
-        {"k": "window", "at": 17.8, "w": 1.35},
-        {"k": "window", "at": 20.95, "w": 1.45},
-        {"k": "window", "at": 24.0, "w": 1.55},
-        {"k": "window", "at": 27.15, "w": 1.35},
-        {"k": "window", "at": 30.35, "w": 1.4},
-        {"k": "window", "at": 33.55, "w": 1.55},
-        {"k": "window", "at": 36.6, "w": 1.4},
-        {"k": "window", "at": 39.65, "w": 1.45},
-        {"k": "window", "at": 42.8, "w": 1.5},
-        {"k": "window", "at": 45.95, "w": 1.35},
-        {"k": "window", "at": 49.1, "w": 1.55},
-        {"k": "window", "at": 52.2, "w": 1.4},
-        {"k": "window", "at": 55.35, "w": 1.5},
-        {"k": "window", "at": 58.45, "w": 1.4},
-        {"k": "window", "at": 61.6, "w": 1.5},
-        {"k": "window", "at": 64.7, "w": 1.35},
-        {"k": "window", "at": 68.05, "w": 1.35}
-      ],
-      "signs": [],
-      "awnings": [],
-      "src": "Mapillary 2022-05, strips 07_1–3; No. 10 address",
-      "sure": "low",
-      "note": "No. 10. The pale early post-war elevation shows closely spaced low window tops over a continuous hedge. Cars and the hedge hide the foot of the wall, and the wall end shifts markedly against the ruler between views. The photo supplies the window rhythm and colour; positions and the unseen stretch are estimated, with no evidenced street entrance."
     }
   ],
   "skipped": [
+    {"id": "nowolipki_02", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "nowolipki_07", "why": "too few shops: the painted ground floor reads livelier"},
     {"id": "nowolipki_08", "why": "the city draws no wall here"},
     {"id": "nowolipki_01", "why": "no evidence"},
     {"id": "nowolipki_04", "why": "no evidence"},

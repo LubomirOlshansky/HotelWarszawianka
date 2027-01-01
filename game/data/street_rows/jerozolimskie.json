@@ -1,31 +1,15 @@
 {
   "street": "Aleje Jerozolimskie",
   "walls": [
-    {"id": "jerozolimskie_01", "a": [-2330.5, 1043.8], "b": [-2337.9, 1046.4], "len": 7.8, "kit": "interwar", "seed": 1901, "base": "#c3b9ab", "plinth": "#8b8074", "frame": "#605c55",
-     "units": [
-       {"k": "window", "at": 1.4, "w": 1.3},
-       {"k": "window", "at": 3.95, "w": 1.5},
-       {"k": "window", "at": 6.45, "w": 1.4}
-     ], "signs": [], "awnings": [],
-     "src": "Map apartment footprint and pharmacy point, no strip", "sure": "low",
-     "note": "Short avenue-facing part of the Raszyńska 3 corner house. The pharmacy point lies 12.6 m behind this wall and much closer to the Raszyńska side, so it is not assigned an avenue entrance. The older apartment kit, window positions and muted stone finish are provisional."},
     {"id": "jerozolimskie_02", "a": [-2041.6, 902.5], "b": [-2049.2, 905.3], "len": 8.1, "kit": "blok", "seed": 1902, "base": "#a9aca0", "plinth": "#7c8076", "frame": "#515851",
      "units": [
        {"k": "window", "at": 1.55, "w": 1.75, "dark": true},
        {"k": "shop", "at": 5.45, "w": 4.6, "trade": "restauracja", "glazed": true, "paint": "#4d5950"}
      ], "signs": [{"over": [3.25, 7.7], "text": "CIEPŁE DANIE", "style": "dark green box, cream letters"}], "awnings": [],
      "src": "Map restaurant point, Mapillary 2026-02 strip 1 for context", "sure": "low",
-     "note": "The oblique strip shows a pale gridded block behind parked cars. The ground level is indistinct and its alignment with this short retail face is uncertain. The single restaurant bay and dull green-grey finish are estimates. The restaurant point projects at 6.2 m and is 10.8 m back from the edge."},
-    {"id": "jerozolimskie_03", "a": [-1836.5, 831.3], "b": [-1867.4, 842.3], "len": 32.8, "kit": "interwar", "seed": 1903, "base": "#b6a48f", "plinth": "#77726a", "frame": "#454e4d",
-     "units": [
-       {"k": "shop", "at": 6.25, "w": 11.2, "trade": "spozywczy", "glazed": true, "paint": "#51634f", "blade": "apple", "band": ["#416747", "CHLEB I MLEKO"]},
-       {"k": "door", "at": 14.65, "w": 2.6, "glazed": true, "paint": "#3f4b4c"},
-       {"k": "window", "at": 18.15, "w": 3.7, "dark": true},
-       {"k": "window", "at": 23.6, "w": 6.35, "dark": true},
-       {"k": "window", "at": 29.5, "w": 4.25, "dark": true}
-     ], "signs": [], "awnings": [],
-     "src": "Mapillary 2026-05, strips 1–3 and convenience map point", "sure": "medium",
-     "note": "Sand-coloured apartment frontage with projecting upper bays and a dark glazed base. The photos show a green convenience fascia on the left, an apparent glazed entrance just beyond it and darker display bays farther right. The convenience point anchors the left-hand group. The apparent right boundary shifts between strips, so the other widths are fitted to the footprint. The kiosk and stone offices beyond that boundary belong to the adjoining frontage."}
+     "note": "The oblique strip shows a pale gridded block behind parked cars. The ground level is indistinct and its alignment with this short retail face is uncertain. The single restaurant bay and dull green-grey finish are estimates. The restaurant point projects at 6.2 m and is 10.8 m back from the edge."}
   ],
-  "skipped": []
+  "skipped": [
+    {"id": "jerozolimskie_01", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "jerozolimskie_03", "why": "too few shops: the painted ground floor reads livelier"}]
 }

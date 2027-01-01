@@ -1,8 +1,0 @@
-{
-  "street": "Tamka",
-  "walls": [
-    
-  ],
-  "skipped": [
-    {"id": "tamka_01", "why": "the city draws no wall here"}]
-}

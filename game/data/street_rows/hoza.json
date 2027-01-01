@@ -2,68 +2,6 @@
   "street": "Hoża",
   "walls": [
     {
-      "id": "hoza_02", "a": [-1101.8, 1003.1], "b": [-1063.4, 989.3], "len": 40.8,
-      "kit": "blok", "seed": 1553, "base": "#c6bdab", "plinth": "#868277", "frame": "#d8d1c4",
-      "units": [
-        {"k": "window", "at": 2.2, "w": 1.6},
-        {"k": "window", "at": 5.5, "w": 1.65},
-        {"k": "door", "at": 8.5, "w": 1.45, "paint": "#534d43"},
-        {"k": "window", "at": 11.8, "w": 1.6},
-        {"k": "window", "at": 15.1, "w": 1.65},
-        {"k": "window", "at": 18.4, "w": 1.6},
-        {"k": "window", "at": 21.8, "w": 1.65},
-        {"k": "door", "at": 25.3, "w": 1.6, "paint": "#534d43", "number": "76/78"},
-        {"k": "window", "at": 28.8, "w": 1.65},
-        {"k": "window", "at": 32.0, "w": 1.6},
-        {"k": "window", "at": 35.4, "w": 1.65},
-        {"k": "window", "at": 38.6, "w": 1.5}
-      ],
-      "signs": [], "awnings": [],
-      "src": "City map apartment outline and Hoża 76/78 address; no strip",
-      "sure": "low",
-      "note": "The long rectangular apartment range is treated as a postwar block. The address projection anchors the right stair door. The other stair position, low window rhythm and warm render are estimates."
-    },
-    {
-      "id": "hoza_03", "a": [-1012.9, 970.7], "b": [-1001.1, 966.6], "len": 12.5,
-      "kit": "blok", "seed": 1556, "base": "#bfc3b8", "plinth": "#7d827a", "frame": "#d7dbd1",
-      "units": [
-        {"k": "door", "at": 2.3, "w": 1.4, "paint": "#47534f", "number": "70"},
-        {"k": "window", "at": 5.35, "w": 1.55},
-        {"k": "window", "at": 8.25, "w": 1.6},
-        {"k": "window", "at": 11.1, "w": 1.35}
-      ],
-      "signs": [], "awnings": [],
-      "src": "City map apartment outline and Hoża 70 address; no strip",
-      "sure": "low",
-      "note": "A short run of the apartment frontage. The postwar kit and paint are provisional. One stair door follows the address projection, with low windows to its right."
-    },
-    {
-      "id": "hoza_04", "a": [-1036.8, 997.0], "b": [-1045.8, 1000.3], "len": 9.6,
-      "kit": "kamienica", "seed": 12791, "base": "#c2b29e", "plinth": "#82776e", "frame": "#d4c6b5",
-      "units": [
-        {"k": "gate", "at": 1.75, "w": 2.7, "arch": true, "number": "55"},
-        {"k": "window", "at": 4.85, "w": 1.25},
-        {"k": "window", "at": 7.85, "w": 1.3}
-      ],
-      "signs": [], "awnings": [],
-      "src": "City map Hoża 55 outline and address; yard chapel spec; no strip",
-      "sure": "low",
-      "note": "Tenement treatment inferred for the deep, irregular apartment range. The yard chapel spec establishes a yard behind no. 55. The carriage gate is provisional and sits near the mapped address approach at the left end."
-    },
-    {
-      "id": "hoza_05", "a": [-1024.3, 992.6], "b": [-1032.2, 995.3], "len": 8.3,
-      "kit": "kamienica", "seed": 12791, "base": "#c2b29e", "plinth": "#82776e", "frame": "#d4c6b5",
-      "units": [
-        {"k": "window", "at": 1.35, "w": 1.2},
-        {"k": "window", "at": 4.25, "w": 1.25},
-        {"k": "window", "at": 7.2, "w": 1.2}
-      ],
-      "signs": [], "awnings": [],
-      "src": "City map Hoża 55 outline; no strip",
-      "sure": "low",
-      "note": "The other street-facing segment of no. 55. Three estimated domestic bays carry the tenement rhythm up to the break in the outline."
-    },
-    {
       "id": "hoza_06", "a": [-970.2, 973.6], "b": [-981.7, 977.6], "len": 12.2,
       "kit": "pawilon", "seed": 3088, "base": "#b8b6aa", "plinth": "#787a74", "frame": "#c8c7bc",
       "units": [
@@ -104,18 +42,6 @@
       "note": "Same stone-toned tenement as 07. Strip 2 shows narrow arched openings at both sides and red light above a glazed bay. Parked cars hide the sills and the glazed bay shifts across the strips, so the pharmacy follows the map point. The broad pale arch to its right is left as masonry."
     },
     {
-      "id": "hoza_09", "a": [-793.1, 911.2], "b": [-801.8, 914.1], "len": 9.2,
-      "kit": "kamienica", "seed": 12734, "base": "#c2bdb2", "plinth": "#777d78", "frame": "#d8d2c6",
-      "units": [
-        {"k": "window", "at": 2.0, "w": 3.3, "dark": true, "paint": "#55463c"},
-        {"k": "window", "at": 5.55, "w": 2.45, "dark": true, "paint": "#55463c"}
-      ],
-      "signs": [], "awnings": [],
-      "src": "Mapillary 2022-11, strips 09_1 and 09_3; 2022-08, strip 09_2",
-      "sure": "medium",
-      "note": "The August strip shows two broad brown-framed glazed panels and a pale end pier. The left panel is clipped and the other views are blocked by trees and cars. The panels read as display glass. Their trade and entrance could not be identified."
-    },
-    {
       "id": "hoza_10", "a": [-777.1, 905.7], "b": [-793.1, 911.2], "len": 16.9,
       "kit": "kamienica", "seed": 12734, "base": "#c2bdb2", "plinth": "#777d78", "frame": "#d8d2c6",
       "units": [
@@ -129,46 +55,17 @@
       "src": "Mapillary 2022-08, strips 10_1–2; 2022-11, strip 10_3",
       "sure": "medium",
       "note": "Older textured render with a grey-green base. The second strip shows a vertical flower sign at the broad middle bay and a narrow glazed bay to its right. The first shows a dark opening farther left. Its use as a house door and the low left window are estimates, with trees and cars covering the lower jambs."
-    },
-    {
-      "id": "hoza_11", "a": [-653.3, 841.2], "b": [-646.5, 838.7], "len": 7.2,
-      "kit": "biuro", "seed": 414, "base": "#85847f", "plinth": "#575d5e", "frame": "#59656a",
-      "units": [
-        {"k": "door", "at": 1.55, "w": 2.25, "glazed": true, "paint": "#485357", "number": "76"},
-        {"k": "window", "at": 4.85, "w": 3.1, "dark": true}
-      ],
-      "signs": [], "awnings": [],
-      "src": "City map office outline and Marszałkowska 76 address; Mapillary 2022-11, strip 11_1",
-      "sure": "low",
-      "note": "Modern office corner. The strip is filled by a car. A single glazed entrance near the left address projection is provisional, with the grey palette taken from the adjoining 12 segment."
-    },
-    {
-      "id": "hoza_12", "a": [-646.7, 838.1], "b": [-637.5, 834.6], "len": 9.8,
-      "kit": "biuro", "seed": 414, "base": "#85847f", "plinth": "#575d5e", "frame": "#59656a",
-      "units": [
-        {"k": "window", "at": 4.05, "w": 4.5, "dark": true, "paint": "#414c50"},
-        {"k": "window", "at": 8.7, "w": 1.65, "dark": true, "paint": "#414c50"}
-      ],
-      "signs": [], "awnings": [],
-      "src": "Mapillary 2022-11, strips 12_1–2; 2022-08, strip 12_3",
-      "sure": "medium",
-      "note": "The office base has a deep grey overhang with pale supports and dark recessed bays. Strip 1 gives the clearest pier spacing. Branches, shadow and car roofs mask the lower glass, so the row represents the recesses with two dark glazed openings."
-    },
-    {
-      "id": "hoza_13", "a": [-186.7, 701.7], "b": [-194.1, 704.1], "len": 7.8,
-      "kit": "blok", "seed": 1416, "base": "#af9993", "plinth": "#807573", "frame": "#c4b3aa",
-      "units": [
-        {"k": "window", "at": 1.75, "w": 2.75, "dark": true, "paint": "#474c44"},
-        {"k": "door", "at": 5.6, "w": 2.6, "glazed": true, "paint": "#474c44"}
-      ],
-      "signs": [],
-      "awnings": [{"span": [2.2, 7.55], "color": "#77845d", "text": "", "short": true}],
-      "src": "Mapillary 2026-01, strips 13_1–2; city map Hoża 5/7 apartment outline",
-      "sure": "medium",
-      "note": "Plain muted pink base with a pale green and cream striped awning. Strip 1 shows a deep dark bay and a glazed bay to the right of a pier. The right bay is treated as a door. The snow-covered car in strip 2 hides the sill and the exact use is unclear."
     }
   ],
   "skipped": [
+    {"id": "hoza_02", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "hoza_03", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "hoza_04", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "hoza_05", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "hoza_09", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "hoza_11", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "hoza_12", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "hoza_13", "why": "too few shops: the painted ground floor reads livelier"},
     {"id": "hoza_01", "why": "Side wall shared with the neighbouring apartment block in the city map. Strip 1 is clipped to a pale surface without any visible opening."},
     {"id": "hoza_14", "why": "Side of a set-back yard outbuilding, perpendicular to Hoża. The city map places the cafe on 06, and this return has no strip or street-facing entrance evidence."}
   ]

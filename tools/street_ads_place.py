@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Where the lit ad cases stand: writes the "cases" of game/data/street_ads.json (street_ads.gd draws them).
 
-    python3 -I tools/street_ads_place.py
+    python3 -I tools/street_ads_place.py [--spread]
 
 A case stands by the kerb of a main street with its two faces up and down the road, at most one every
 SPACING m, clear of lanes, carriageways, trees, tram tracks, houses, junctions, crossings' kerb drops, cycle paths,
@@ -24,6 +24,7 @@ STREETS = {"primary": 0, "secondary": 1, "tertiary": 2}
 NO_ADS = {"Krakowskie Przedmieście", "Senatorska", "Miodowa", "Podwale", "Kozia", "Brzozowa", "Aleje Ujazdowskie"}
 REACH_X, REACH_Z = 2600.0, 2300.0  # the driven centre
 SPACING, FROM_SHELTER, FROM_JUNCTION = 70.0, 30.0, 16.0
+POSTERS, APART, START = 21, 350.0, (-1077.0, -164.0)  # street_ads.gd's POSTERS; Marszałkowska by Świętokrzyska
 BACK = 1.4  # from the kerb to the case's middle
 LANE = 2.3  # from the middle of a lane: half a bus, half the case, and a hand's width
 CAP = 220
@@ -177,8 +178,24 @@ def place(d):
         if any(inside(p, poly) for poly in boxes.get((int(x // 64), int(z // 64)), ())):
             continue
         near_cases.add(p, p, SPACING)
-        out.append([x, z, yaw, len(out) % 6])
+        out.append([x, z, yaw, 0])
     return sorted(out)
+
+
+def spread(data):
+    """Each case its poster: from the game's first street outwards, the one used least so far and not within APART m.
+    A case shows poster `ad` on one side and `ad` + 3 on the other (street_ads.gd)."""
+    used, count = [], [0] * POSTERS
+    for s in data["sheets"]:
+        used.append(((s["a"][0] + s["b"][0]) / 2, (s["a"][1] + s["b"][1]) / 2, s["ad"]))
+        count[s["ad"]] += 1
+    for c in sorted(data["cases"], key=lambda c: (math.dist(c[:2], START), c)):
+        near = {ad for x, z, ad in used if math.dist((x, z), c[:2]) < APART}
+        c[3] = min(range(POSTERS), key=lambda a: (
+            10 * (a in near) + 5 * ((a + 3) % POSTERS in near) + count[a] + count[(a + 3) % POSTERS], a))
+        for ad in (c[3], (c[3] + 3) % POSTERS):
+            used.append((c[0], c[1], ad))
+            count[ad] += 1
 
 
 def write(data):
@@ -193,6 +210,12 @@ def write(data):
 
 
 def main():
+    if "--spread" in sys.argv:  # only the posters, for a new set of them: no case moves
+        with open(DATA, encoding="utf-8") as f:
+            data = json.load(f)
+        spread(data)
+        write(data)
+        return
     with open(MAP, encoding="utf-8") as f:
         d = json.load(f)
     data = {"sheets": []}
@@ -200,6 +223,7 @@ def main():
         with open(DATA, encoding="utf-8") as f:
             data = json.load(f)
     data["cases"] = place(d)
+    spread(data)
     write(data)
     print("street_ads_place: %d cases, %d sheets" % (len(data["cases"]), len(data["sheets"])))
 

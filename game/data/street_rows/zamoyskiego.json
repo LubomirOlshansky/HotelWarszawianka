@@ -2,50 +2,6 @@
   "street": "Jana Zamoyskiego",
   "walls": [
     {
-      "id": "zamoyskiego_02", "a": [1115.7, -1560.1], "b": [1132.7, -1559.0], "len": 17.0,
-      "kit": "kamienica", "seed": 2402, "base": "#c6b497", "plinth": "#a39a8b", "frame": "#d3c3a8",
-      "head": "segment", "courses": 0.42,
-      "units": [
-        {"k": "window", "at": 0.83, "w": 1.1, "sill": 1.15, "paint": "#58463a"},
-        {"k": "window", "at": 5.0, "w": 1.4, "sill": 1.15, "paint": "#58463a"},
-        {"k": "window", "at": 8.23, "w": 1.3, "sill": 1.12, "paint": "#58463a"},
-        {"k": "window", "at": 11.4, "w": 1.25, "sill": 1.12, "paint": "#58463a"},
-        {"k": "window", "at": 14.51, "w": 1.25, "sill": 1.1, "paint": "#58463a"}
-      ],
-      "signs": [], "awnings": [],
-      "src": "Mapillary 2021-03, strip 02_2; map building use",
-      "sure": "high",
-      "note": "Historic fire-station wing with warm ruled render and deep brown sash. Shallow segment heads stand over the windows. The left opening is partly masked by a pole, and a sliver of the next surround at the right edge is outside the usable run. No entrance appears on this wall. The 2026 strip shows the road and verge."
-    },
-    {
-      "id": "zamoyskiego_03", "a": [1162.8, -1556.4], "b": [1189.0, -1554.5], "len": 26.3,
-      "kit": "kamienica", "seed": 2403, "base": "#cec9b4", "plinth": "#919391", "frame": "#bfb8a1",
-      "courses": 0,
-      "units": [
-        {"k": "window", "at": 1.03, "w": 1.2, "sill": 0.9, "paint": "#655146", "dark": true}
-      ],
-      "signs": [], "awnings": [],
-      "src": "Mapillary 2021-03, strip 03_2; map building use",
-      "sure": "medium",
-      "note": "Low fire-station wing. A narrow window is visible on the left before a downpipe. Smooth pale wall and a cool grey plinth fill the rest of the visible stretch. The strip cuts off at about 15 m, so the right end has no conjectural openings. The 2026 strip shows the verge."
-    },
-    {
-      "id": "zamoyskiego_04", "a": [1243.2, -1556.4], "b": [1270.5, -1552.6], "len": 27.6,
-      "kit": "interwar", "seed": 2404, "base": "#63594e", "plinth": "#554b42", "frame": "#d2ccc0",
-      "courses": 0,
-      "units": [
-        {"k": "window", "at": 9.9, "w": 1.65, "sill": 1.7},
-        {"k": "window", "at": 13.08, "w": 1.7, "sill": 1.7},
-        {"k": "window", "at": 16.3, "w": 1.7, "sill": 1.68},
-        {"k": "window", "at": 19.53, "w": 1.65, "sill": 1.65},
-        {"k": "door", "at": 22.35, "w": 1.35, "paint": "#514740", "number": "27"}
-      ],
-      "signs": [], "awnings": [],
-      "src": "Mapillary 2021-03, strip 04_1; map address",
-      "sure": "medium",
-      "note": "Interwar-looking flats with a dark textured face, raised white-framed windows over basement vents and a pale entrance recess on the right. A tree screens the first window and a passer-by partly masks the entrance. The light frontage at the left is uncertain, and the final metres are out of frame."
-    },
-    {
       "id": "zamoyskiego_09", "a": [1757.5, -1512.4], "b": [1774.3, -1510.9], "len": 16.9,
       "kit": "biuro", "seed": 2409, "base": "#b5ada0", "plinth": "#817971", "frame": "#5c5a58",
       "courses": 0,
@@ -61,27 +17,13 @@
       "src": "Map ATM and bank points; Mapillary 2026-05, strip 09_1 unusable",
       "sure": "low",
       "note": "The bank door and ATM recess sit at their separate map points. Plain flanking glazing and muted colours are estimates for the tall apartment building. The strip shows roadway and railings."
-    },
-    {
-      "id": "zamoyskiego_10", "a": [1758.3, -1465.8], "b": [1736.3, -1467.6], "len": 22.1,
-      "kit": "blok", "seed": 2410, "base": "#c0b9ae", "plinth": "#898078", "frame": "#dad3c7",
-      "courses": 0,
-      "units": [
-        {"k": "window", "at": 2.5, "w": 1.65, "sill": 1.2},
-        {"k": "door", "at": 5.4, "w": 1.55, "paint": "#60564f", "number": "26A"},
-        {"k": "window", "at": 8.35, "w": 1.65, "sill": 1.2},
-        {"k": "shop", "at": 12.9, "w": 4.2, "trade": "restauracja", "glazed": true, "paint": "#6b4d43", "blade": "cutlery"},
-        {"k": "window", "at": 17.38, "w": 1.8, "sill": 1.2},
-        {"k": "window", "at": 20.25, "w": 1.7, "sill": 1.2}
-      ],
-      "signs": [{"over": [10.55, 15.25], "text": "CIEPŁY KĘS", "style": "bronze box, cream letters"}],
-      "awnings": [],
-      "src": "Map restaurant and address; Mapillary 2026-10, strip 10_1 unusable for openings",
-      "sure": "low",
-      "note": "The map places a restaurant near the middle and the address farther left. The stair door beside the numbered bay, residential window rhythm and muted palette are estimates. The strip is dominated by the road, parked cars and trees."
     }
   ],
   "skipped": [
+    {"id": "zamoyskiego_02", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "zamoyskiego_03", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "zamoyskiego_04", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "zamoyskiego_10", "why": "too few shops: the painted ground floor reads livelier"},
     {"id": "zamoyskiego_01", "why": "no evidence"},
     {"id": "zamoyskiego_05", "why": "no evidence"},
     {"id": "zamoyskiego_06", "why": "no evidence"},

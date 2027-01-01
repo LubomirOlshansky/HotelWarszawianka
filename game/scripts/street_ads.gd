@@ -16,10 +16,11 @@ const DATA := "res://data/street_ads.json"
 const CASES_META := &"ad_cases"
 const ATLAS := "res://art/ads/posters.png"
 const SHADER := "res://shaders/street_ads.gdshader"
-## The atlas's cells, in tools/ads_atlas.py's order: blocks of three across and two down, side by side.
-const POSTERS := 12
-const CELL := Vector2(336.0, 504.0)
-const ATLAS_SIZE := Vector2(2048.0, 1024.0)
+## The atlas's cells, in tools/ads_atlas.py's order: seven across and three down.
+const POSTERS := 21
+const ACROSS := 7
+const CELL := Vector2(292.0, 438.0)
+const ATLAS_SIZE := Vector2(2048.0, 1320.0)
 ## A sheet is this much taller than it is wide (the cells' shape), and stands this far off its wall.
 const SHEET_SHAPE := 1.5
 const SHEET_PROUD := 0.14
@@ -99,7 +100,7 @@ static func rows() -> Dictionary:
 ## Poster `i`'s place in the atlas, a texel and a half in from its edges (the mipmaps).
 static func cell(i: int) -> Rect2:
 	var k := posmod(i, POSTERS)
-	var at := Vector2(k / 6 * 3 + k % 3, k % 6 / 3) * CELL
+	var at := Vector2(k % ACROSS, k / ACROSS) * CELL
 	return Rect2((at + Vector2(1.5, 1.5)) / ATLAS_SIZE, (CELL - Vector2(3.0, 3.0)) / ATLAS_SIZE)
 
 

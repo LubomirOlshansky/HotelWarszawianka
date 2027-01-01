@@ -2,19 +2,6 @@
   "street": "Marszałkowska",
   "walls": [
     {
-      "id": "marszalkowska_01", "a": [-1137.7, -441.8], "b": [-1134.0, -433.5], "len": 9.1,
-      "kit": "biuro", "seed": 1, "base": "#c2bfb5", "plinth": "#8c8679", "frame": "#494d4e",
-      "units": [
-        {"k": "window", "at": 1.9, "w": 2.65, "paint": "#494e51", "band": ["#873f3d", ""]},
-        {"k": "door", "at": 5.7, "w": 2.2, "glazed": true, "paint": "#494e51", "band": ["#873f3d", "KASA"]}
-      ],
-      "signs": [],
-      "awnings": [],
-      "src": "Mapillary 2024-09, strips 01_1–3; city map address",
-      "sure": "medium",
-      "note": "Modern stone-clad office base at no. 142. The bank has muted red fascias and broad glazing. Strip 3 shows the right-hand end pier and gives the two bay positions. The right glazed bay is used as the entry. Cars obscure its threshold."
-    },
-    {
       "id": "marszalkowska_02", "a": [-1129.0, -419.2], "b": [-1125.4, -409.1], "len": 10.7,
       "kit": "mdm", "seed": 2, "base": "#cfc6ae", "plinth": "#938878", "frame": "#a7a28e",
       "units": [
@@ -26,63 +13,13 @@
       "src": "Mapillary 2024-09, strips 02_1–3; city map restaurant point",
       "sure": "medium",
       "note": "Short end of the postwar stone-faced base shared with 03. Strip 3 shows a narrow upper axis and, to its right, a signed restaurant with lit glass. The lower left opening follows the upper axis because the parasols and cars hide it. The strip shows freestanding grey parasols."
-    },
-    {
-      "id": "marszalkowska_03", "a": [-1124.5, -409.4], "b": [-1112.7, -377.3], "len": 34.2,
-      "kit": "mdm", "seed": 3, "base": "#c9c5b7", "plinth": "#797b77", "frame": "#4c5551",
-      "units": [
-        {"k": "window", "at": 9.7, "w": 2.2},
-        {"k": "window", "at": 15.3, "w": 2.45},
-        {"k": "window", "at": 19.5, "w": 2.1},
-        {"k": "window", "at": 23.35, "w": 1.75, "dark": true},
-        {"k": "window", "at": 26.4, "w": 2.2},
-        {"k": "door", "at": 32.1, "w": 1.45, "glazed": true, "paint": "#514b44"}
-      ],
-      "signs": [],
-      "awnings": [],
-      "src": "Mapillary 2024-09, strips 03_1–3 and 02_3",
-      "sure": "medium",
-      "note": "Long continuation of the stone base. Tall glazed openings sit between broad stone piers. The trees and glazed stop shelter hide several lower jambs, so the upper glazing guides their positions. Strip 3 shows a narrow opening below a yellow fascia near the right end. Its use and threshold are unclear. The restaurant serving the terrace at the left is on 02."
-    },
-    {
-      "id": "marszalkowska_05", "a": [-376.2, 1618.0], "b": [-364.3, 1651.0], "len": 35.1,
-      "kit": "mdm", "seed": 5, "base": "#d1c2a8", "plinth": "#8d8171", "frame": "#60594f",
-      "units": [
-        {"k": "window", "at": 2.1, "w": 2.15},
-        {"k": "window", "at": 5.9, "w": 2.1},
-        {"k": "window", "at": 9.8, "w": 1.85},
-        {"k": "window", "at": 13.7, "w": 2.05},
-        {"k": "shop", "at": 17.6, "w": 2.65, "trade": "apteka", "glazed": true, "paint": "#526651"},
-        {"k": "window", "at": 21.55, "w": 2.2},
-        {"k": "door", "at": 25.4, "w": 1.4, "glazed": true, "paint": "#4b443b"},
-        {"k": "window", "at": 29.3, "w": 1.95},
-        {"k": "window", "at": 33.1, "w": 1.8}
-      ],
-      "signs": [{"over": [16.25, 18.95], "text": "LEKI", "style": "green letters"}],
-      "awnings": [],
-      "src": "City map pharmacy point and footprint; Plac Zbawiciela facade survey and model schedule",
-      "sure": "low",
-      "note": "Postwar MDM wing opposite the church. No photo strip for this wall. The existing survey describes a rectilinear cream wing with a low stone base, and its model schedules nine axes. The pharmacy sits at the map point projected to the wall. The opening widths, stair bay and colours are provisional."
-    },
-    {
-      "id": "marszalkowska_06", "a": [-440.9, 1525.7], "b": [-447.6, 1507.4], "len": 19.5,
-      "kit": "kamienica", "seed": 6, "base": "#baa08a", "plinth": "#8a7d73", "frame": "#a99a8a",
-      "units": [
-        {"k": "window", "at": 3.1, "w": 1.2, "dark": true},
-        {"k": "window", "at": 6.05, "w": 1.15, "dark": true},
-        {"k": "window", "at": 9.05, "w": 1.1, "dark": true},
-        {"k": "window", "at": 12.15, "w": 1.1, "dark": true},
-        {"k": "window", "at": 14.65, "w": 1.05, "dark": true},
-        {"k": "gate", "at": 17.65, "w": 2.65, "arch": true, "number": "41"}
-      ],
-      "signs": [],
-      "awnings": [],
-      "src": "Mapillary 2026-06, strips 06_1–2; Mapillary 2022-08, strip 06_3 for comparison; city map address and Plac Zbawiciela facade survey",
-      "sure": "medium",
-      "note": "Nineteenth-century tenement, with a warm rendered base. Strip 1 gives the arch toward the right and the narrow rectangular openings to its left. The tree, road sign and hoarding hide the lower wall. Left bays follow the tenement rhythm and the gate threshold is inferred. Strip 3 shows a colonnaded building elsewhere in the square."
     }
   ],
   "skipped": [
+    {"id": "marszalkowska_01", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "marszalkowska_03", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "marszalkowska_05", "why": "too few shops: the painted ground floor reads livelier"},
+    {"id": "marszalkowska_06", "why": "too few shops: the painted ground floor reads livelier"},
     {"id": "marszalkowska_04", "why": "All three strips show the sloping green glass of the Świętokrzyska metro canopy. The city map places the entrance on this footprint, in front of the separate masonry frontage."}
   ]
 }
