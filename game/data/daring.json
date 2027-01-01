@@ -1,0 +1,25 @@
+{
+	"_note": "The streak for daring driving (daring.gd). Distances in metres, speeds in m/s, times in seconds. Every number a tuner may want is here; the pay is Balance's table of 1 January 2027: never the best way to earn, only when banked, capped over cap_window.",
+	"close": {
+		"_note": "Passing something that drives: gap between the two sides, at least `closing` faster than it or against it, and the player at `speed` or more. oncoming_gap when they meet head on. rest: the same driver doesn't count again for this long.",
+		"gap": 1.1, "oncoming_gap": 1.25, "closing": 4.5, "oncoming": 15.0, "speed": 9.0, "rest": 12.0
+	},
+	"drift": {"_note": "The car slides sideways at `slip` for `hold`; a long one counts again after `again`.", "slip": 3.2, "speed": 8.0, "hold": 0.55, "again": 1.6},
+	"smash": {"_note": "Fences and the like, one in `gap` s.", "gap": 1.2},
+	"points": {"close": 1, "oncoming": 2, "drift": 1, "smash": 1},
+	"bank": {"_note": "Calm driving for this long banks it. A hit harder than `hit` loses it.", "calm": 7.0, "hit": 4.5},
+	"tiers": [
+		{"points": 2, "zl": 5, "respect": 0, "pl": "FANTAZJA", "en": "BRAVADO"},
+		{"points": 4, "zl": 10, "respect": 1, "pl": "UŁAŃSKA FANTAZJA", "en": "CAVALRY SPIRIT"},
+		{"points": 7, "zl": 20, "respect": 3, "pl": "KOZAK", "en": "LEGEND"}
+	],
+	"cap": {"window": 180, "zl": 40, "respect": 5},
+	"nitro": {"_note": "Bottles given back at once to a car that has the kit.", "close": 0.1667, "oncoming": 0.25, "drift": 0.25, "smash": 0.1},
+	"words": {
+		"close": ["TUŻ OBOK", "THAT WAS CLOSE"],
+		"oncoming": ["POD PRĄD", "HEAD-ON"],
+		"drift": ["BOKIEM", "SIDEWAYS"],
+		"smash": ["PO PŁOCIE", "FENCE GONE"],
+		"lost": ["PO FANTAZJI", "SO MUCH FOR THAT"]
+	}
+}

@@ -2560,6 +2560,12 @@ func _burn_len() -> float:
 	return TUNE_NITRO_BURN if tune.get("nitro", false) and _drag_free() else nitro_burn_s
 
 
+## Give back a part of a bottle at once (daring.gd): only to the road kit, and not while one burns.
+func nitro_add(bottles: float) -> void:
+	if nitro_owned and not nitro_on and _nitro_burn <= 0.0 and _road_nitro.is_empty():
+		nitro_charge = minf(1.0, nitro_charge + bottles / float(maxi(1, nitro_bottles)))
+
+
 ## The burn ends now and the bottle is gone (the drag: a bottle in a low gear is wheelspin).
 func nitro_cancel() -> void:
 	_nitro_burn = 0.0

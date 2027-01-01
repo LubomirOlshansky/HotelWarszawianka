@@ -75,6 +75,8 @@ levels (if their folder is given) to balance the buses against.
   train_horn     our own two-tone horn, 622 then 523 Hz, 1.5 s (a train out of a tunnel mouth)
   station_gong   our own four-tone platform gong (G4 C5 E5 C5), 2.6 s (a train pulling in)
   church_bell    one toll of a church bell (the hour is struck by repeating it)
+  daring_note, daring_pass, daring_bank, daring_lost   the streak for daring driving (daring.gd): its note, a car's
+                 rush past, the banked chord, the flat end
   roof_piano     the pianist on a car's roof (roof_cargo.gd): the first bars of a Chopin nocturne, 6 s
   busker         an original street-guitar loop for the Patelnia at 19:00 (9.6 s)
   crowd_murmur   loop MW-3 (crowds.gd): a crowd talking, fourteen formant-noise voices in
@@ -1097,6 +1099,42 @@ def church_bell(seed):
              (f * 2.52, 0.25, 0.6), (f * 3.0, 0.15, 0.45), (f * 4.07, 0.08, 0.3)]
     out = bell(n, parts, 0.3, rnd)
     return fade(echo(biquad(out, "lp", 2800.0, 0.7), [(0.18, 0.25), (0.42, 0.12)], 0.0), 0.002, 0.4)
+
+
+def daring_note():
+    """The streak (daring.gd): one soft mallet note at C5; the game plays it higher each time."""
+    n = int(0.55 * RATE)
+    return fade(bell(n, [(523.25, 1.0, 0.16), (523.25 * 4.0, 0.22, 0.05), (523.25 * 9.9, 0.06, 0.02)]), 0.002, 0.15)
+
+
+def daring_pass(seed):
+    """A car's flank rushing past a hand's width away: a swell of air that falls in pitch, 0.4 s."""
+    n = int(0.4 * RATE)
+    white = noise(n, random.Random(seed))
+    high, low = biquad(white, "bp", 1900.0, 0.9), biquad(white, "bp", 520.0, 0.8)
+    out = zeros(n)
+    for i in range(n):
+        t = i / n
+        out[i] = (high[i] * (1.0 - t) + 1.5 * low[i] * t) * (math.sin(math.pi * t ** 0.7) ** 2)
+    return fade(out, 0.004, 0.05)
+
+
+def daring_bank():
+    """The streak is safe: three mallet notes up and the octave over them, 0.9 s."""
+    out = zeros(int(0.95 * RATE))
+    for at, f, g in ((0.0, 523.25, 0.8), (0.07, 659.26, 0.8), (0.14, 783.99, 0.9), (0.22, 1046.5, 1.0)):
+        start = int(at * RATE)
+        place(out, bell(len(out) - start, [(f, 1.0, 0.2), (f * 4.0, 0.16, 0.05)]), start, g)
+    return fade(out, 0.002, 0.2)
+
+
+def daring_lost():
+    """The streak is gone: two low notes, the second a flat step under, 0.6 s."""
+    out = zeros(int(0.65 * RATE))
+    for at, f in ((0.0, 311.13), (0.15, 277.18)):
+        start = int(at * RATE)
+        place(out, bell(len(out) - start, [(f, 1.0, 0.13), (f * 1.03, 0.45, 0.11), (f * 3.0, 0.14, 0.04)]), start, 1.0)
+    return fade(out, 0.002, 0.15)
 
 
 def roof_piano(seed):
@@ -2662,6 +2700,7 @@ CITY = {"rail_knock": lambda: [rail_knock(1231)], "jackhammer": lambda: [jackham
         "club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chime(72)],
         "traffic_brake_short": lambda: [traffic_brake_short(124)],
         "church_bell": lambda: [church_bell(73)], "busker": lambda: [busker(74)], "roof_piano": lambda: [roof_piano(75)],
+        "daring_note": lambda: [daring_note()], "daring_pass": lambda: [daring_pass(76)], "daring_bank": lambda: [daring_bank()], "daring_lost": lambda: [daring_lost()],
         # Loop MW-3: the crowds' (city_sounds.gd add_crowd).
         "crowd_murmur": lambda: [crowd_murmur(75)], "steps_guitar": lambda: [steps_guitar(76)],
         # Park Fontann's jets (city_sounds.gd `fountain`).

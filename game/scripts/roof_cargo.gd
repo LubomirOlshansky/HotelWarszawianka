@@ -152,13 +152,13 @@ func _room() -> bool:
 
 ## The next load's triangles are being made or ready. False: not yet.
 func _prepare() -> bool:
+	if _task >= 0:
+		if not WorkerThreadPool.is_task_completed(_task):
+			return false  # `_ready` is the worker's until then
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
 	if _ready != null and _watch.rested(_family(_next)):
 		return true
-	if _task >= 0:
-		if WorkerThreadPool.is_task_completed(_task):
-			WorkerThreadPool.wait_for_task_completion(_task)
-			_task = -1
-		return _ready != null
 	_ready = null
 	_next = _pick()
 	if _next != &"":

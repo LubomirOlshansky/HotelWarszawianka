@@ -73,9 +73,9 @@ static func _draw(kind: StringName, b: Body, a: float) -> void:
 ## Two bars across the roof. They reach down into it, since not every roof is flat.
 static func _rack(b: Body) -> void:
 	for z: float in [-0.5, 0.5]:
-		_box(b, Vector3(0, 0.05, z), Vector3(1.5, 0.05, 0.07), STEEL)
+		_box(b, Vector3(0, 0.03, z), Vector3(1.5, 0.09, 0.12), STEEL)
 		for x: float in [-0.66, 0.66]:
-			_box(b, Vector3(x, -0.04, z), Vector3(0.07, 0.18, 0.09), INK)
+			_box(b, Vector3(x, -0.05, z), Vector3(0.14, 0.18, 0.2), INK)
 
 
 static func _box(b: Body, at: Vector3, size: Vector3, colour: Color, part := Models.FIXED) -> void:
