@@ -1017,7 +1017,7 @@ func street_height(x: float, z: float) -> float:
 ## TD-31: the version of the saved height stores. A prebuilt index made before them (or with another
 ## set) is stale: hydrate_heights says so and makes them again, so a stale index on a dev machine
 ## still drives; the bake and check_map_data's stamps keep the shipped one current.
-const HEIGHTS_VERSION := 5
+const HEIGHTS_VERSION := 6
 @export_storage var heights_version := 0
 
 

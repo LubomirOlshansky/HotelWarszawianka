@@ -3370,9 +3370,9 @@ func _build_wkd_ochota(_site: Dictionary) -> void:
 		var wall := PackedVector2Array([_w(u0, v - 0.15), _w(u1, v - 0.15), _w(u1, v + 0.15), _w(u0, v + 0.15)])
 		_prism(wall, ground, under - 0.05, WKD_OCH_GREY, WKD_OCH_GREY.lightened(0.08), M_STONE, M_STONE)
 	# A totem with the logo at the stair head.
-	_lbox(u1 + 0.8, 1.9, 0.12, 0.12, ground, pt + rise + 2.6, WKD_BOARD, M_STONE, WKD_BOARD)
+	_lbox(u1 - 0.4, -0.95, 0.12, 0.12, ground, pt + rise + 2.6, WKD_BOARD, M_STONE, WKD_BOARD)
 	var face := _b if _b.dot(BEHIND_FACE) > 0.0 else -_b
-	_wkd_logo(_w(u1 + 0.8, 1.9) + face * 0.12, pt + rise + 2.1, face, 0.45)
+	_wkd_logo(_w(u1 - 0.4, -0.95) + face * 0.12, pt + rise + 2.1, face, 0.45)
 
 
 ## The kiosk row on the slab (the 2026-12-06 photo notes: dark flat roofs, glass shopfronts, white
