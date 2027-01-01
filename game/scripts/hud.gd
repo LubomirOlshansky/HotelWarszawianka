@@ -532,6 +532,12 @@ var zoom_held := false
 var _street_zoom := false
 var _boar_visible := false
 var _inside_view := false
+var _street_speech := false
+var _street_camera: Camera3D
+var _street_vehicle: Callable
+var _street_project: Callable
+var _street_eyes: RefCounted
+var _street_ray: PhysicsRayQueryParameters3D
 const PINCH_KNOWN := 3
 var _pinch_steps := 0
 ## Mirek's shop, "saving for": after the payment the money's place shows the goal for GOAL_TIME s, then
@@ -1344,8 +1350,8 @@ func highlight_view(choice: int) -> void:
 
 
 ## Perspective lenses have a fixed zoom. Keep the sightseeing bus's hold independent.
-func set_street_zoom(on: bool, boar := false, inside := false) -> void:
-	if _street_zoom != on or _boar_visible != boar or _inside_view != inside:
+func set_street_zoom(on: bool, boar := false, inside := false, street_speech := false) -> void:
+	if _street_zoom != on or _boar_visible != boar or _inside_view != inside or _street_speech != street_speech:
 		if _inside_view != inside:
 			_inside_view = inside
 			_ticker_label.set_meta("base_pt", UiKit.T_SUB if inside else LINE_TEXT)
@@ -1355,6 +1361,7 @@ func set_street_zoom(on: bool, boar := false, inside := false) -> void:
 			_pad.queue_redraw()
 		_boar_visible = boar
 		_street_zoom = on
+		_street_speech = street_speech
 		_mark()
 
 
@@ -1707,6 +1714,8 @@ func _layout() -> void:
 const LINE_W := 360.0
 const LINE_MIN_W := 236.0
 const LINE_ICON := 28.0
+## How far (pt) the car may drift against a line behind it before the line is placed again.
+const LINE_DRIFT := 3.0
 ## From the box's left edge to its words (the mark and its margins), and the margin on the right.
 const LINE_LEFT := LINE_ICON + 18.0
 const LINE_RIGHT := 12.0
@@ -1732,6 +1741,33 @@ func line_slot() -> Rect2:
 		half = minf(half, (r.position.x - cx if r.get_center().x > cx else cx - r.end.x) - GAP * pt)
 	half = maxf(half, LINE_MIN_W * 0.5 * pt)
 	return Rect2(roundf(cx - half), _bottom_y, roundf(half * 2.0), 0.0)
+
+
+## Both the painted portrait and the line boxes use their measured heights.
+## A line that would touch the bumper goes lower, down to the safe edge. One too tall even for that covers a
+## strip of the car's back: never the road, where the next car is.
+func line_slot_rect(size_: Vector2) -> Rect2:
+	var slot := line_slot()
+	var box := Rect2(Vector2(slot.position.x, slot.position.y - size_.y), size_)
+	var car := street_car_clear()
+	if car.has_area() and box.intersects(car):
+		box.position.y = _under_car(car, size_.y)
+	return box
+
+
+func _under_car(car: Rect2, height: float) -> float:
+	return ceilf(minf(car.end.y, _safe.end.y - 4.0 * pt - height))
+
+
+## Camera motion can move a visible line between the bumper and roof without
+## rebuilding the other HUD rectangles on each idle frame. A warning that went to the top centre is not in the
+## slot, so the car can't push it; and a drift under LINE_DRIFT is left alone, inside the room round the car.
+func _rear_line_moved(box: Control, car: Rect2) -> bool:
+	if not box.visible or not bool(box.get_meta("in_slot", false)):
+		return false
+	var usual := Rect2(Vector2(box.position.x, _bottom_y - box.size.y), box.size)
+	var y := _under_car(car, box.size.y) if usual.intersects(car) else usual.position.y
+	return absf(box.position.y - y) > LINE_DRIFT * pt
 
 
 ## The same box for every speaker: a round mark on the left says who talks, the words beside it.
@@ -2064,8 +2100,9 @@ func _place_cabin_radio() -> int:
 func _place_line(c: Control, s: Vector2) -> int:
 	if _inside_view and c == _ticker:
 		return _place_cabin_radio()
+	c.set_meta("in_slot", false)
 	var slot := line_slot()
-	var r := Rect2(slot.position.x, slot.position.y - s.y, s.x, s.y)
+	var r := line_slot_rect(s)
 	var k := Access.text_scale
 	while k > 1.001 and r.intersects(car_zone()):
 		# Large text: a long line steps its words down, as far as the normal size, before it covers the car.
@@ -2073,11 +2110,12 @@ func _place_line(c: Control, s: Vector2) -> int:
 		_scale_text(c, k)
 		_fit_scale[c] = k
 		s = Vector2(s.x, c.get_combined_minimum_size().y)
-		r = Rect2(slot.position.x, slot.position.y - s.y, s.x, s.y)
+		r = line_slot_rect(s)
 	for other: Control in _placed:
 		if (_placed[other] as Rect2).intersects(r.grow(GAP * pt)):
 			var warning: bool = c == _toast_box and int(_toast_item.get("priority", Messages.INFO)) == Messages.ALERT
 			return _place(c, s, [[Vector2(slot.position.x, _top_y), DOWN]]) if warning else -1
+	c.set_meta("in_slot", true)
 	c.position = r.position
 	c.size = s
 	_placed[c] = r
@@ -2202,8 +2240,10 @@ func instrument_zone() -> Rect2:
 
 ## Loop 2e: where the bubbles may go: inside the safe area, under the top row.
 func bubble_area() -> Rect2:
-	return Rect2(_safe.position.x + 4.0 * pt, (ROW_Y + ROW_H + 4.0) * pt, _safe.size.x - 8.0 * pt,
-			_safe.end.y - 4.0 * pt - (ROW_Y + ROW_H + 4.0) * pt)
+	var top := (ROW_Y + ROW_H + 4.0) * pt
+	if _street_speech:
+		top = maxf(_top_y, _safe.position.y + top)
+	return Rect2(_safe.position.x + 4.0 * pt, top, _safe.size.x - 8.0 * pt, _safe.end.y - 4.0 * pt - top)
 
 
 ## Loop 2e, for tools/check_hud.gd: the safe area, and the panels the layout found no room for.
@@ -4637,6 +4677,7 @@ func _climb_pads() -> bool:
 ## pointer used to draw over every bubble and the banner.
 func add_speech(b: Bubbles) -> void:
 	speech = b
+	b.street_hud = self
 	b.messages = messages
 	b.sync_messages = _sync_messages
 	add_child(b)
@@ -4739,6 +4780,11 @@ func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int,
 	_nav_inside = inside
 	if car_screen.is_finite():
 		set_nav_car_screen(car_screen)
+		if _street_speech and not _inside_view:
+			var rear := street_car_clear()
+			if _rear_line_moved(_toast_box, rear) or _rear_line_moved(_note, rear) \
+					or _rear_line_moved(_info_card, rear) or _rear_line_moved(_ticker, rear):
+				_mark()
 	var route_look := _road_arrow()
 	var hide_m := 0.0 if Access.nav_hints == Access.Hints.CLEAR else TURN_HIDE_M
 	var anchor := roof if roof.is_finite() else car_screen
@@ -4773,7 +4819,8 @@ func set_guide(ok: bool, dir: Vector2, on_route: bool, road_m: float, side: int,
 
 ## The tickets and target overlay can need a vehicle projection before a route exists.
 func needs_nav_car_screen() -> bool:
-	return _target_visible or _spot != "" or not _lesson_failed_blocks.is_empty() or (_card_optional and card_showing())
+	return (_street_speech and not _inside_view) or _target_visible or _spot != "" \
+			or not _lesson_failed_blocks.is_empty() or (_card_optional and card_showing())
 
 
 ## Track real vehicle clearance even between routes and in flight.
@@ -4801,6 +4848,107 @@ func _nav_car_box(overhead: Vector2) -> Rect2:
 		return Rect2(_nav_roof - Vector2(span, 3.0 * pt), Vector2(span * 2.0, span * 1.65))
 	var size := overhead * pt
 	return Rect2(_car_screen - size * 0.5, size)
+
+
+## The route owner already has the rendered lens and vehicle, even with no destination.
+func bind_street_camera(camera: Camera3D, vehicle: Callable, projection: Callable, eyes: RefCounted = null) -> void:
+	_street_camera = camera
+	_street_vehicle = vehicle
+	_street_project = projection
+	_street_eyes = eyes
+	_street_ray = PhysicsRayQueryParameters3D.new()
+	_street_ray.collision_mask = 1
+
+
+## Speak only in the rendered street lens. A borrowed or overhead camera can take over mid-line.
+func street_speech_view() -> int:
+	if not _street_speech or not _street_vehicle.is_valid() or not _street_project.is_valid() \
+			or not is_instance_valid(_street_camera) or _street_camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
+		return 0
+	return 6 if _inside_view else 7
+
+
+func street_vehicle() -> Vector3:
+	return _street_vehicle.call()
+
+
+## Behind's bumper is below the generic HUD car zone. Inside has no exterior car.
+func street_car_clear() -> Rect2:
+	if not _street_speech or _inside_view or not _nav_roof.is_finite() or not _car_screen.is_finite():
+		return Rect2()
+	return _nav_car_box(CAR_ZONE).grow(8.0 * pt)
+
+
+func _street_dash_y() -> float:
+	if _street_eyes != null:
+		var point: Vector3 = _street_eyes.street_dash()
+		if point.is_finite():
+			return (_street_project.call(point) as Vector2).y
+	return _screen.y * CABIN_ROAD_END
+
+
+## Follow the lens pitch through a dip or a deck. Each pair of edges is
+## interpolated between height-scaled widths, from the horizon to the car or dash.
+func street_road() -> PackedVector3Array:
+	var heading := minimap_heading()
+	var origin := _street_camera.get_camera_transform().origin
+	var horizon: Vector2 = _street_project.call(origin + Vector3(heading.x, 0.0, heading.y) * 1000.0)
+	var scale_ := _screen.y / 390.0
+	var car := street_car_clear()
+	var bottom := _street_dash_y() if _inside_view else car.end.y - 8.0 * pt
+	if not horizon.is_finite() or bottom <= horizon.y or (not _inside_view and not car.has_area()):
+		return PackedVector3Array()
+	var end_x := horizon.x if _inside_view else _car_screen.x
+	if _inside_view:
+		var near_road: Vector2 = _street_project.call(street_vehicle() + Vector3(heading.x, 0.0, heading.y) * 8.0)
+		if near_road.is_finite() and near_road.y > horizon.y:
+			end_x = lerpf(horizon.x, near_road.x, inverse_lerp(horizon.y, near_road.y, bottom))
+		return PackedVector3Array([Vector3(horizon.x, horizon.y, 32.0 * scale_), Vector3(end_x, bottom, 150.0 * scale_)])
+	return PackedVector3Array([
+		Vector3(horizon.x, horizon.y, 32.0 * scale_),
+		Vector3(lerpf(horizon.x, end_x, 1.0 / 3.0), lerpf(horizon.y, bottom, 1.0 / 3.0), 55.0 * scale_),
+		Vector3(lerpf(horizon.x, end_x, 2.0 / 3.0), lerpf(horizon.y, bottom, 2.0 / 3.0), 95.0 * scale_),
+		Vector3(end_x, bottom, 130.0 * scale_)])
+
+
+## Reject the reflected rear points used by HUD arrows before they can be clamped.
+func street_speaker_screen(world: Vector3) -> Vector2:
+	if not world.is_finite() or _street_camera.is_position_behind(world):
+		return Vector2.INF
+	var at: Vector2 = _street_project.call(world)
+	if not _safe.has_point(at) or (_inside_view and (at.y > _street_dash_y() \
+			or (_street_eyes != null and not _street_eyes.street_through_glass(world)))):
+		return Vector2.INF
+	return at
+
+
+## Static city geometry can hide a projected mouth. Query it once at admission;
+## a live line follows its speaker without touching the physics space again.
+func street_sightline(world: Vector3) -> bool:
+	_street_ray.from = _street_camera.get_camera_transform().origin
+	_street_ray.to = world
+	return _street_camera.get_world_3d().direct_space_state.intersect_ray(_street_ray).is_empty()
+
+
+## Leave out the generic centre reservation, which is replaced by the actual car.
+func street_clear_rects() -> Array[Rect2]:
+	var obstacles := nav_rects()
+	var old_car := car_zone()
+	for rect in panel_rects():
+		if rect != old_car:
+			obstacles.append(rect)
+	var next := street_next_rect()
+	if next.has_area():
+		obstacles.append(next.grow(2.0 * pt))  ## Street speech adds the other 6 pt.
+	if _inside_view:
+		obstacles.append(instrument_zone())
+		if _boar_visible:
+			obstacles.append(boar_zone())
+	return obstacles
+
+
+func street_next_rect() -> Rect2:
+	return _next_plate.get_rect() if _next_plate.visible else Rect2()
 
 
 ## Whether street guidance belongs in the current HUD view.

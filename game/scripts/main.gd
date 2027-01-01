@@ -53,7 +53,6 @@ const PedZones := preload("res://scripts/ped_zones.gd")
 const ScooterZones := preload("res://scripts/scooter_zones.gd")
 const LaneAssist := preload("res://scripts/lane_assist.gd")
 const Heli := preload("res://scripts/heli.gd")
-const Hud := preload("res://scripts/hud.gd")
 const Missions := preload("res://scripts/missions.gd")
 const Skids := preload("res://scripts/skids.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
@@ -84,13 +83,10 @@ const Jobs := preload("res://scripts/jobs.gd")
 ## Loop 2d-1: Łuber, the app-taxi side job.
 const Rides := preload("res://scripts/rides.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
-const PlacZamkowyLife := preload("res://scripts/plac_zamkowy_life.gd")
 ## Loop MW-1: MOJA WARSZAWA, the city notebook.
 const Notebook := preload("res://scripts/notebook.gd")
 ## Loop MW-6: the eggs as notebook cards, KASETA and Fotka.
 const EggBook := preload("res://scripts/egg_book.gd")
-const Tape := preload("res://scripts/tape.gd")
-const Napkin := preload("res://scripts/napkin.gd")
 const Fotka := preload("res://scripts/fotka.gd")
 const PromoMode := preload("res://scripts/promo_mode.gd")
 ## Loop 3h slice 1: the demo's districts (discovery, "?" marks, completion).
@@ -115,7 +111,6 @@ const Dziki := preload("res://scripts/dziki.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
 const CoffeeRun := preload("res://scripts/coffee_run.gd")
-const RoundupJob := preload("res://scripts/roundup_job.gd")
 const Weather := preload("res://scripts/weather.gd")
 const Controls := preload("res://scripts/drive_controls.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")  # the gamepad loop
@@ -135,8 +130,6 @@ const Governor := preload("res://scripts/governor.gd")
 ## Loop 3g-1: the police (police.gd; its block below, "loop 3g-1: the police").
 const Police := preload("res://scripts/police.gd")
 const Buses := preload("res://scripts/buses.gd")
-const OldTram := preload("res://scripts/old_tram.gd")
-const CampusCart := preload("res://scripts/campus_cart.gd")
 const PlaceScenes := preload("res://scripts/place_scenes.gd")
 const RoadLife := preload("res://scripts/road_life.gd")
 const Rules := preload("res://scripts/road_rules.gd")
@@ -173,10 +166,7 @@ const StoryQuests := preload("res://scripts/story_quests.gd")
 ## THE TAPCZAN's door, room, beer pong and the tipsy drive after (tapczan.gd, F 2026-11-24).
 const Tapczan := preload("res://scripts/tapczan.gd")
 ## Bokiem na Narodowym's stadium (drift_stadium.gd) and the venue owner (venues.gd).
-const DriftStadium := preload("res://scripts/drift_stadium.gd")
 const Venues := preload("res://scripts/venues.gd")
-## 11 listopada (event_day.gd): the Independence Day crowd, barriers and lights round the rondo.
-const EventDay := preload("res://scripts/event_day.gd")
 const LoudCars := preload("res://scripts/loud_cars.gd")
 const CrazyDrivers := preload("res://scripts/crazy_drivers.gd")
 ## The garage loop: Warsztat u Mirka and its paint jobs (garage.gd, its card garage_card.gd).
@@ -193,6 +183,7 @@ const MapTrack := preload("res://scripts/map_track.gd")
 const PlayStats := preload("res://scripts/play_stats.gd")
 const PlayStart := preload("res://scripts/play_start.gd")
 const QualityKeep := preload("res://scripts/quality_keep.gd")
+const ViewGraphics := preload("res://scripts/view_graphics.gd")
 const StopAssist := preload("res://scripts/stop_assist.gd")
 const MainLine := preload("res://scripts/main_line.gd")
 const MainNudge := preload("res://scripts/main_nudge.gd")
@@ -350,7 +341,6 @@ var radio: Radio
 var title: Title
 ## True while the title on screen is the one the boot scene put up (boot.gd, TD-15).
 var _title_from_boot := false
-var _vhs_mat: ShaderMaterial
 var env: Environment
 var sun: DirectionalLight3D
 ## v0.65: the wallet (and save), everybody's lines, the side jobs, the easter eggs.
@@ -359,7 +349,7 @@ var dialogue: Dialogue
 var jobs: Jobs
 var eggs: Node3D
 ## 2026-11-10: Plac Zamkowy's tourists and pigeons (plac_zamkowy_life.gd), asleep unless the player is near.
-var zamkowy_life: PlacZamkowyLife
+var zamkowy_life: Node3D  # plac_zamkowy_life.gd, loaded as it is made (TD-55)
 ## Loop MW-1: the notebook and its flags: --notebook[=chapter|place id] (open it; "" none),
 ## --found=, --place=<id> (the car at the place), --notes-log.
 var notes: Notebook
@@ -370,7 +360,7 @@ var notes: Notebook
 ## a photo after 2 s), --fotka-shot=S (a photo S s after --fotka opens), --photo-log.
 var egg_book: EggBook
 ## The napkin, LISTA (napkin.gd): story-arc places where Warsaw lives, after chapter 1.
-var napkin: Napkin
+var napkin: Node  # napkin.gd, loaded as it is made (TD-55)
 ## Loop 3h slice 1: the districts (districts.gd) and their flags: --district=<id> (that district's
 ## "discovered" card at the first check), --districts=all|none|<id>[:jobs],... (the record, in
 ## memory), --districts-log.
@@ -395,7 +385,7 @@ var play_stats: PlayStats
 var street_records: Node
 static var _stats_launch := PlayStats.Launch.new()  # New Game reloads this scene in the same process.
 var _keep := QualityKeep.new()  # perf thread: manual levels kept, Experimental saved (quality_keep.gd)
-var tape: Tape
+var tape: Node3D  # tape.gd, loaded as it is made (TD-55)
 var fotka: Fotka
 ## F 2026-11-20: Promo Mode (promo_mode.gd), the trailer's framing tools; off by default.
 var promo: PromoMode
@@ -438,9 +428,9 @@ var buses: Buses
 var roof_tricks: Node  # what the load on the roof does in the city (roof_tricks.gd)
 ## The vintage-tram loop (old_tram.gd): the old two-car set on summer weekends, E39; flags
 ## --old-tram (the set now near the car; =follow: and the car kept behind it), --tram-log.
-var old_tram: OldTram
+var old_tram: Node  # old_tram.gd, loaded as it is made (TD-55)
 ## The University guards' cart round the main campus (campus_cart.gd, F 2026-11-15).
-var campus_cart: CampusCart
+var campus_cart: Node3D  # campus_cart.gd, loaded as it is made (TD-55)
 ## Crash scenes (crash_scenes.gd, 2026-11-01): a fender bender with a police car and an ambulance
 ## now and then on a road ahead; in a normal launch only (test runs repeat). Flags --crash=now (a
 ## scene 45-80 m ahead at the start, for shots), --crash=X,Z (one on the fitting road nearest that
@@ -461,7 +451,7 @@ var crawl: Activity
 var tapczan: Tapczan
 var chairs: Node  # the office-chair race (chair_race.gd): its QUESTS row and facts (PR 3b)
 ## The drift stadium (--drift=free, the DEV page's BOKIEM) and the scenes off the map that joined venues.gd.
-var drift: DriftStadium
+var drift: Activity
 var venues := Venues.new()
 ## Sekretny rave (rave.gd): flags --rave-call (LEKTI and Mati's call now), --rave-smola (Mati's
 ## Smoła night now), --rave=on / --rave=day (that rave on at any hour), --rave-spot=ID, --rave=0,
@@ -539,7 +529,7 @@ var crazy_drivers: CrazyDrivers
 var fans: Node3D
 ## --event-day forces the 11 listopada event on (any date), --event-day=0 turns it off, --event-smoke=0
 ## leaves out its glow and haze, --event-log prints its summary.
-var event_day: EventDay
+var event_day: Node3D  # event_day.gd, loaded as it is made (TD-55)
 ## Wellness circles (wellness.gd); flags --wellness=0 (none), --wellness-now (every spot on at any hour), --wellness-log.
 var wellness: Node3D
 ## The garage loop (garage.gd): Warsztat u Mirka on Emilii Plater; flags --paint=<id> (the car starts in
@@ -599,8 +589,7 @@ var _sv_aniso := Viewport.ANISOTROPY_4X
 var auto_quality := Tiers.HIGH
 var model_name := ""
 ## The quality line last printed (the `quality:` line comes again only when it changes).
-var _quality_line := ""
-var _street_style := false
+var _view_graphics := ViewGraphics.new()
 ## Loop G1: the frame governor (governor.gd) and the fixed view rule: in a view wider than
 ## WIDE_VIEW metres (back under 0.9 of it) or flying, the small things' sun shadows are off
 ## (lamps, signals, parked cars, columns, shelters: a pixel or two wide there, and a shadow-pass
@@ -848,6 +837,8 @@ func _ready() -> void:
 	Traffic.BikeRiders.wire(self)  # F 2026-12-20: the mopeds' share, their hits' answer and lines
 	await eyes.prepare(map, fcam.eyed())
 	await eyes.prepare_cabin(cam, car, garage)
+	await _view_graphics.warm(view)
+	LoadYield.settle()
 	LoadYield.finish()
 	if title != null:
 		LoadYield.warm_end()  # launch time PR 1: the pipeline counters the warm-up left
@@ -870,7 +861,7 @@ func _ready() -> void:
 		title.auto_go = _new_game_pending or BlockSwap.auto_go()
 		_new_game_pending = false
 		_title_wait_t = Time.get_ticks_msec()
-		_title_pending = CameraShots.preload_opening(streamer, _opening_due(), get_viewport().get_visible_rect().size, car.global_position.y, cam_yaw, cam.global_transform, _view_size)
+		_title_pending = 0 if streamer == null else streamer.pending()
 	else:
 		radio.now_playing()
 		if first10 != null and not _opening_on: first10.begin()
@@ -920,15 +911,18 @@ const LOAD_MARKS: Array[float] = [0.1, 0.26, 0.53, 0.66, 0.67, 0.85, 0.99, 1.0]
 ## The threaded requests' paths, and what they loaded (held until the build has used them, so the
 ## streamer's own `load` takes them from the cache).
 var _preload_paths: PackedStringArray = []
+## With them, not a `preload`: its 10,000 lines were held beside all the others' at the launch's peak (34 MB, check_load_memory.gd).
+const HUD := "res://scripts/hud.gd"
 var _preloaded: Array[Resource] = []
 
 
 func _start_preloads() -> void:
 	if title == null or flags.monolithic or not ((flags.prebuilt or not OS.has_feature("editor")) and flags.solo_site == ""):
 		return
-	for path in [SectorStreamer.INDEX_SCENE, SectorStreamer.PROXY_SCENE]:
+	for path in [SectorStreamer.INDEX_SCENE, SectorStreamer.PROXY_SCENE, HUD]:
 		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path, "", true) == OK:
 			_preload_paths.append(path)
+	LoadYield.late_start()
 
 
 func _wait_preloads() -> void:
@@ -949,6 +943,7 @@ func _wait_preloads() -> void:
 		if not busy:
 			break
 		frames += 1
+		LoadYield.late_more()
 		Boot.wait_frame()  # with no display nothing else paces this loop (boot.gd)
 		await get_tree().process_frame
 	if not _preload_paths.is_empty():
@@ -1343,10 +1338,9 @@ func _on_title_dismissed() -> void:
 	play_stats.begin(false, _opening_on)
 
 
-## The opening flyover (docs/design/opening-flyover.md): the first launch's camera flight over
-## Plac Defilad down to the car, in place of the short fly-in. Due when the guide runs in a normal
-## launch (a fresh save), or forced by --cinematic=opening. While it plays the HUD is hidden and
-## the guide's clock waits; both start when it ends (done or skipped by a tap).
+## The opening (docs/design/opening-flyover.md): the first launch's film and the shot of the car after it, in place
+## of the short fly-in. Due when the guide runs in a normal launch (a fresh save), or the shot alone by
+## --cinematic=opening. While it plays the HUD is hidden and the guide's clock waits; both start when it ends.
 var _opening_on := false
 var _opening_audio: Node
 
@@ -1356,8 +1350,7 @@ func _opening_due() -> bool:
 	return flags.cinematic_flyin and not flying and flags._flag_cinematic == "" and first10 != null and first10.opening
 
 
-## Camera loop: the fly-in from over the city down to the car (camera_shots.gd), or the opening
-## flyover on a first launch.
+## Camera loop: the fly-in from over the city down to the car (camera_shots.gd), or the opening on a first launch.
 func _fly_in() -> void:
 	if flags._flag_cinematic == "event":
 		_event_take()
@@ -1368,18 +1361,15 @@ func _fly_in() -> void:
 	if _opening_due():
 		_opening_on = true
 		hud.visible = false
-		moments.ended.connect(_on_opening_ended, CONNECT_ONE_SHOT)
-		_opening_audio = OpeningAudio.new()
-		_opening_audio.sounds = sfx
-		add_child(_opening_audio)
-		_opening_audio.start(radio)
-		# The morning (F, 2026-11-16): the city wakes up while the camera flies in. It loaded in the
-		# Day look under the title (the shadows' pipelines are warm); the night comes at the tap.
-		# F, 2026-11-20: it stays, and ends on the game clock's 11:00 (no jump to 14:00 after it).
-		tod.wake(CameraShots.OPEN_TIME)
-		print("opening: the first launch's flyover over Plac Defilad (%.0f s)" % CameraShots.OPEN_TIME)
-		moments.opening(vehicle.global_position, cam_yaw, camera_pitch,
-				PackedStringArray(["Śródmieście · Plac Defilad", "the centre of Warsaw"]))
+		# Who the player is (F, 2026-12-31), then his car close up and home to his own view; a tap ends both.
+		var film := [] if flags._flag_cinematic == "opening" else ["hero_fired"]
+		PixelScene.play(self, film, dialogue, _pause, func(skipped: bool) -> void:
+			moments.ended.connect(_on_opening_ended, CONNECT_ONE_SHOT)
+			_opening_audio = OpeningAudio.new()
+			_opening_audio.sounds = sfx
+			add_child(_opening_audio)
+			_opening_audio.start(radio)
+			moments.opening(vehicle.global_position, cam_yaw, camera_pitch, fcam.behind(), skipped or Access.calm))
 		return
 	var ahead := -vehicle.global_transform.basis.z
 	moments.fly_in(vehicle.global_position, ahead, cam_yaw, camera_pitch, _view_size)
@@ -1409,8 +1399,6 @@ func _event_take() -> void:
 func _on_opening_ended(_what: String) -> void:
 	_opening_on = false
 	print("opening: ended (%s)" % _what)
-	CameraShots.drop_opening(streamer)  # hunt B-22: a skip no longer keeps the flight's sectors wanted
-	tod.end_wake()  # a skip: the day comes in over a second
 	if _opening_audio != null:
 		_opening_audio.flight_ended()
 	if fcam.eyed() and not Access.calm:  # `land`: the swing down behind the car, then the first card over that view
@@ -1646,6 +1634,7 @@ func _build_world() -> void:
 		tod.warm(quality, flags)
 		_update_camera(1.0)
 		LoadYield.warm_start(sv)
+		await eyes.prepare_beside(map, fcam.eyed())
 	await LoadYield.tick("time of day")
 	tod.lights_switched.connect(_show_night_nodes)
 	weather = Weather.new()
@@ -1654,7 +1643,7 @@ func _build_world() -> void:
 	weather.spray_world = world
 	add_child(weather)
 
-	hud = Hud.new()
+	hud = (load(HUD) as GDScript).new()
 	# Loop 2a: the HUD (and the settings panel in it) works while the game is paused.
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(hud)
@@ -1709,7 +1698,7 @@ func _build_world() -> void:
 	# Speech bubbles (anyone can talk) and everybody's lines.
 	bubbles = Bubbles.new()
 	bubbles.pt = hud.pt
-	bubbles.kmh = func() -> float: return absf(car.forward_speed) * 3.6
+	bubbles.kmh = func() -> float: return car.forward_speed * 3.6
 	# Phase 0.2 (docs/GAMEPLAY_PLAN.md): one chatter budget (chatter.gd). Quiet while the car
 	# struggles or the stuck offer is up; ambient lines wait while a card is up; a driver's shout
 	# at a bump needs a real hit (car.bumped's closing speed); the level is the setting.
@@ -1918,7 +1907,7 @@ func _build_world() -> void:
 	# chain compiles, and those trees together are the launch's memory peak (check_load_memory.gd).
 	for flown: GDScript in [load("res://scripts/striker_lift.gd"), load("res://scripts/cow_lift.gd"), load("res://scripts/speaker_lift.gd")]: (func(a: Activity) -> void: _join(a, self, _ev_free.bind(a))).call(flown.new())  # flown from the air too
 	await LoadYield.tick("ev_tow")
-	drift = venues.join("stadium", _join(load("res://scripts/drift_event.gd").new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
+	drift = venues.join("stadium", _join(load("res://scripts/drift_event.gd").new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as Activity  # Darek's call; DEV asks in
 	chairs = venues.join("chairs", _join(load("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
 	venues.join("river", _join(load("res://scripts/river_race.gd").new(), world), "boat")  # DEV; loaded here, so the launch peak stays as it was
 	for v: Script in [load("res://scripts/vipkac_shop.gd"), load("res://scripts/vipkac_drop.gd"), load("res://scripts/closed_race.gd"), load("res://scripts/rally.gd"), load("res://scripts/wedding.gd"), load("res://scripts/bus_tour.gd"), load("res://scripts/boar_rush.gd"), load("res://scripts/toilet_run.gd"), load("res://scripts/taken_way.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go); the sightseeing bus
@@ -2120,7 +2109,7 @@ func _build_places(data: Dictionary, world: Node3D) -> void:
 		"clock": tod.local_clock,
 		"focus": func() -> Vector3: return cam_focus,
 		"vehicle": vehicle_now, "parked": soft_things.add_parked,
-		"logs": {"tamka": flags.tamka_log, "front_study": flags.front_study}, "weather": weather, "life": flags.life_flag > 0, "film_cast": flags.film_cast,
+		"logs": {"tamka": flags.tamka_log, "front_study": flags.front_study}, "weather": weather, "life": flags.life_flag > 0, "film_cast": flags.film_cast, "low": Tiers.drawn(quality_choice, auto_quality) <= Tiers.LOW,
 	}
 	await places.build(map, ctx, flags.solo_site)
 
@@ -2256,7 +2245,7 @@ func _set_quality(choice: int, save_now := true) -> void:
 	tod.refresh()
 	weather.apply_level(quality)
 	governor.apply_level(quality, _clock_s(), continuing)
-	_apply_fps()  # the level's own cap (Low: 30) on every path: the panel, U, Auto (quality audit 2026-12-04)
+	_apply_fps()  # the level's cap applies on every path: the panel, U and Auto
 	_apply_extras()
 	if hud != null:
 		_apply_style()
@@ -2275,7 +2264,7 @@ func _apply_experimental() -> void:
 
 ## Apply only the extras the level, governor and view still allow.
 func _apply_extras() -> void:
-	if map != null: map.update_fine(cam.size, governor.street_props(governor.gpu))
+	if map != null: map.update_fine(ViewGraphics.overhead_size(cam), governor.street_props(governor.gpu))
 	post_mat.set_shader_parameter("reflect_steps", governor.reflection_steps(governor.gpu))
 	post_mat.set_shader_parameter("reflect_refine", clampi(int(Tiers.value(quality, "reflect_refine")), 0, 3))
 	wet_streaks.set_cap(int(Tiers.value(quality, "streaks", 256)))  # ADR-0036
@@ -2309,22 +2298,24 @@ func _clock_s() -> float:
 
 ## Loop G1: once a frame (in the game loop's own time): the fixed view rule and the governor (fed
 ## the last frame's time and CPU work from bench.gd), held where it should be.
-func _govern() -> void:
+func _govern(was_switching := false) -> void:
 	if sv.render_target_update_mode == SubViewport.UPDATE_DISABLED: return  # the city is covered
 	var was_wide := _wide
-	_wide = flying or cam.size > (WIDE_VIEW * 0.9 if _wide else WIDE_VIEW)
+	var zoom := ViewGraphics.overhead_size(cam)
+	_wide = ViewGraphics.wide_view(zoom, flying, _wide, WIDE_VIEW)
 	governor.held = not flags._governor_on or title != null or _opening_on or _phone_bench or ((flags.bench or flags.probe) or QualityKeep.holds_governor(quality_choice, quality)) and flags._flag_governor != 1
 	var now := _clock_s()
 	governor.wetness = weather.shader_wetness if weather != null else 0.0
 	governor.frame(_stats.take_frame_ms(), _stats.last_cpu)
 	var line := governor.tick(now, _wide, sun != null and sun.visible and sun.shadow_enabled)
 	if was_wide != _wide:
-		print("governor: view %s (%.0f m) · %s" % ["wide" if _wide else "back in", cam.size, governor.state()])
+		print("governor: view %s (%.0f m) · %s" % ["wide" if _wide else "back in", zoom, governor.state()])
 	if line != "":
 		print("%s · at %.1f s" % [line, now - _stress_t0 / 1000.0])
 	if was_wide != _wide or line != "":
 		_apply_extras()
 	_keep.frame(self, governor.sample_ms * 0.001, fcam.switching or fcam.eyed() and _camera_source != "player" and not _view_lent)
+	_keep.street_frame(self, governor.sample_ms * 0.001, not was_switching and not fcam.switching and eyes.street() and _camera_source == "player")
 	if governor.minute_line != "":
 		if flags._governor_log:
 			print("governor %s · at %.1f s" % [governor.minute_line, now - _stress_t0 / 1000.0])
@@ -2396,14 +2387,11 @@ func _update_perf(dt: float) -> void:
 ## (display/window/ios/allow_high_refresh_rate = false: a ProMotion phone would run at 120 and
 ## warm up), and 60 is left to it: measured on an iPhone 16 Pro Max, Engine.max_fps = 60 on top
 ## of it paced worse (7.8 % of frames a little late against 4.6 %); 30 uses Engine.max_fps.
-func _apply_fps() -> void:
-	var cap: int = settings.fps
-	var lv := int(Tiers.value(quality, "cap", 0))  # perf thread: Low runs at 30 (tiers.gd `cap`)
-	if lv > 0 and cap > lv: cap = lv
-	if flags._flag_fps >= 0:
-		cap = flags._flag_fps
-	if flags.bench or flags.probe or DisplayServer.get_name() == "headless":
-		cap = 0
+func _apply_fps(keep_window := false) -> void:
+	var cap := Tiers.frame_cap(quality, settings.fps, not _phone_bench and _keep.enhanced_street(quality_choice, quality),
+			flags._flag_fps, flags.bench or flags.probe or DisplayServer.get_name() == "headless")
+	if keep_window and _cap == cap:
+		return
 	if play_stats != null and _cap != cap: play_stats.camera_cut()
 	_cap = cap
 	Engine.max_fps = 0 if cap == 60 and OS.has_feature("ios") else cap
@@ -2510,6 +2498,7 @@ func _start_phone_bench() -> void:
 	cam_focus = car.global_position
 	_bench_ghost = traffic.add_ghost(hit[0], hit[1], hit[2])
 	_phone_bench = true
+	_apply_fps(true)
 	_clear_bench_result()
 	_set_perf(show_perf)
 	_stats.header = _bench_header("BENCH button")
@@ -2537,6 +2526,7 @@ func _phone_bench_frame() -> void:
 
 func _end_phone_bench(done: bool) -> void:
 	_phone_bench = false
+	_apply_fps(true)
 	if _bench_ghost != null:
 		traffic.remove(_bench_ghost)
 		_bench_ghost = null
@@ -2576,7 +2566,7 @@ func _end_phone_bench(done: bool) -> void:
 func _build_side_jobs(data: Dictionary, world: Node3D) -> void:
 	# Install deliveries first for the addresses. Join rides first for the director's input order.
 	jobs = _install(Jobs.new(), self) as Jobs
-	target_route = TargetRoute.new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return eyes.spot(cam, p) * float(view.stretch_shrink), cam)
+	target_route = TargetRoute.new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return eyes.spot(cam, p) * float(view.stretch_shrink), cam, eyes)
 	add_child(target_route)
 	rides = _install(Rides.new(), self) as Rides
 	jobs.pickup_failed.connect(_on_quest_picked.bind({}))
@@ -2594,7 +2584,7 @@ func _build_side_jobs(data: Dictionary, world: Node3D) -> void:
 	eggs.setup(nodes, data)
 	if flags.solo_site != "":
 		eggs.visible = false  # a landmark alone (--solo): no easter-egg markers
-	zamkowy_life = PlacZamkowyLife.new()
+	zamkowy_life = load("res://scripts/plac_zamkowy_life.gd").new()
 	world.add_child(zamkowy_life)
 	zamkowy_life.setup(map)
 	zamkowy_life.use_flags(flags)  # --pigeons-at (videos)
@@ -2673,7 +2663,7 @@ func _build_storefronts(data: Dictionary, world: Node3D) -> void:
 	# none without the side jobs), under main.gd in the frame just before jobs.gd, as when jobs.gd
 	# stepped it first. The director says when it may offer itself, with the round-up's own test for
 	# everything outside the kit (jobs.gd's: nothing else on, no kebab or słoiki of its own).
-	_add(_install(RoundupJob.new(), self, jobs.get_index() if jobs != null else -1),
+	_add(_install(load("res://scripts/roundup_job.gd").new(), self, jobs.get_index() if jobs != null else -1),
 			func() -> bool: return jobs._free() and not jobs.own_busy())
 
 
@@ -2832,7 +2822,7 @@ func _build_fans(data: Dictionary, world: Node3D) -> void:
 func _build_event_day(data: Dictionary, world: Node3D) -> void:
 	if flags.event_flag == 0:
 		return
-	event_day = EventDay.new()
+	event_day = load("res://scripts/event_day.gd").new()
 	event_day.name = "EventDay"
 	event_day.map = map
 	event_day.hud = hud
@@ -3070,7 +3060,7 @@ func _build_buses(data: Dictionary, world: Node3D) -> void:
 ## pedestrians' scene figures. None with --no-traffic or --crash=0. (place_scenes.gd: not its flag.)
 ## Whether the driver's camera shows `at` as seen from `from` (the street scenes keep their changes out of sight).
 func _driver_sees(at: Vector3, from: Vector3) -> bool:
-	return fcam.shows(map, cam.global_transform.basis, cam.size, from, at, settings.ghost_scale)
+	return fcam.shows(map, cam, from, at, settings.ghost_scale)
 
 
 func _build_crash_scenes() -> void:
@@ -3704,7 +3694,7 @@ func _ev_free(a: Activity = null) -> bool:
 func _build_old_tram(world: Node3D) -> void:
 	if trams == null:
 		return
-	old_tram = OldTram.new()
+	old_tram = load("res://scripts/old_tram.gd").new()
 	old_tram.name = "OldTram"
 	old_tram.trams = trams
 	old_tram.sfx = sfx
@@ -3731,7 +3721,7 @@ func _build_old_tram(world: Node3D) -> void:
 func _build_campus_cart(world: Node3D) -> void:
 	if flags.solo_site != "":
 		return  # a landmark alone (--solo): no cart driving through its turntable
-	campus_cart = CampusCart.new()
+	campus_cart = load("res://scripts/campus_cart.gd").new()
 	campus_cart.name = "CampusCart"
 	campus_cart.map = map
 	campus_cart.dialogue = dialogue
@@ -4103,7 +4093,7 @@ func _build_moments(data: Dictionary, world: Node3D) -> void:
 		egg_book.probe = _egg_state
 		if flags.found_eggs != "":
 			egg_book.preset(flags.found_eggs)
-	napkin = Napkin.new()
+	napkin = load("res://scripts/napkin.gd").new()
 	napkin.name = "Napkin"
 	napkin.wallet = wallet
 	napkin.hud = hud
@@ -4112,7 +4102,7 @@ func _build_moments(data: Dictionary, world: Node3D) -> void:
 	napkin.skip_to = _story_skip_to; napkin.world_free = _world_free; napkin.dialogue = dialogue  # the cards; the city's words
 	add_child(napkin)
 	napkin.setup(places, data.get("origin", [52.234, 21.024]))
-	tape = Tape.new()
+	tape = load("res://scripts/tape.gd").new()
 	tape.name = "Tape"
 	tape.wallet = wallet
 	tape.hud = hud
@@ -4387,7 +4377,7 @@ func _start_moment() -> void:
 		if harness != null: harness._egg_place()
 	# A tape egg (E36, E37) plays its then card here too.
 	if flags.tape_flag != "" and tape != null:
-		var i := tape.index_of(flags.tape_flag)
+		var i: int = tape.index_of(flags.tape_flag)
 		if i >= 0:
 			_put_car_near(tape.spots[i]["at"], 20.0)
 			print("tape: --tape=%s, the car at %.1f, %.1f heading %.0f" % [flags.tape_flag, car.global_position.x, car.global_position.z,
@@ -4431,6 +4421,7 @@ func _open_fotka() -> void:
 	if play_stats != null:
 		play_stats.camera_cut()
 	fotka.open(_vehicle_position(), _view_yaw, camera_pitch, cam.size)
+	if view != null: _apply_style()
 	_update_tunnel_cut(_vehicle_position())
 
 
@@ -4599,15 +4590,7 @@ func _show_night_nodes(on: bool) -> void:
 ## The VHS overlay runs on the container that scales the pixel image up to the
 ## screen, so its scanlines are sharp screen pixels.
 func _set_vhs(on: bool) -> void:
-	if on:
-		if _vhs_mat == null:
-			_vhs_mat = ShaderMaterial.new()
-			_vhs_mat.shader = load("res://shaders/vhs.gdshader")
-		var screen := get_viewport().get_visible_rect().size
-		_vhs_mat.set_shader_parameter("line_px", maxf(2.0, roundf(screen.y / 360.0)))
-		view.material = _vhs_mat
-	else:
-		view.material = null
+	_view_graphics.set_vhs(view, on, get_viewport().get_visible_rect().size.y)
 
 
 ## The menus' blip (sfx.gd UI).
@@ -5270,7 +5253,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			settings.traffic = traffic_level
 			_apply_traffic()
 		"quality":
-			_set_quality(int(value) - 1, not batch)  # with the level's own cap (Low: 30)
+			_set_quality(int(value) - 1, not batch)
 		"image":  # perf thread (F 2026-11-20): Obraz Piksel / Pełny, the screen's own pixels on any level
 			settings.image_full = int(value) == 1
 			Tiers.full_image = settings.image_full
@@ -5349,9 +5332,9 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			settings.handling = clampi(int(value), 0, 1)
 			car.set_character(settings.character, settings.handling == 1)
 		"collide":
-			var trial := int(value) == Settings.COLLIDE_PRESETS  # the DEV-only Mid2 trial row, never saved
+			var trial := int(value) == Settings.COLLIDE_PRESETS  # the DEV-only row, the old Medium, never saved
 			settings.collide = settings.collide if trial else clampi(int(value), 0, Settings.COLLIDE_PRESETS - 1)
-			_apply_collide(Car.CollideRules.MID2 if trial else Car.CollideRules.PRESETS[settings.collide])
+			_apply_collide(Car.CollideRules.PRESETS[Settings.COLLIDE_PRESETS if trial else settings.collide])
 		"soft_fences":
 			settings.soft_fences = int(value) == 1
 			_apply_soft_fences(settings.soft_fences)
@@ -5496,8 +5479,8 @@ func _soft_on() -> bool:
 	return settings.soft_fences if settings.persistent else false
 
 
-## Settings rows: the collision answer for the run (--collide=, else the setting; mid by default
-## since F 2026-11-16). A `--nosave` run keeps v1, the measured baseline, unless --collide= asks.
+## Settings rows: the collision answer for the run (--collide=, else the setting; mid2 by default
+## since 2026-12-31). A `--nosave` run keeps v1, the measured baseline, unless --collide= asks.
 func _collide_preset() -> StringName:
 	if flags._flag_collide != &"":
 		return flags._flag_collide
@@ -5688,7 +5671,7 @@ func _water_frame(dt: float) -> void:
 
 ## All cues share the tier of the contact episode's first hit (crash_fx.gd says what is metal).
 func _on_collision_feedback(collider: Object, tier: Car.CollideRules.Feedback, point: Vector3, normal: Vector3, incoming: Vector3) -> void:
-	crash_fx.dust_k = 0.4 if hud.race_view else 1.0
+	crash_fx.dust_k = 0.4 if hud.race_view or eyes.on else 1.0
 	crash_fx.crash(point, normal, incoming, tier, car.global_position.y, CrashFx.is_metal(collider, point, sfx))
 	if sfx != null: sfx.impact(Car.CollideRules.FEEDBACK[tier])
 	Haptics.knock(Car.CollideRules.FEEDBACK[tier].get("buzz", Vector2.ZERO))
@@ -5842,25 +5825,8 @@ func _paused_frame() -> void:
 
 func _apply_style() -> void:
 	if play_stats != null: play_stats.camera_cut()
-	_street_style = eyes.street()
-	if traffic != null: traffic.street_view = _street_style
-	var style: Dictionary = STYLES[style_index]
-	var screen := get_viewport().get_visible_rect().size
-	screen = Vector2(maxf(screen.x, screen.y), minf(screen.x, screen.y))  # Promo Mode's VERTICAL: the landscape image
-	if flags.lines_override > 0:
-		view.stretch_shrink = maxi(1, floori(screen.y / flags.lines_override))
-	else:
-		view.stretch_shrink = Tiers.image_scale(screen, style["lines"], quality, _street_style)
-	post_mat.set_shader_parameter("lens_weather", _street_style and bool(Tiers.value(quality, "lens_weather", false)))
-	post_mat.set_shader_parameter("outline_strength", style["outline"])
-	post_mat.set_shader_parameter("levels", style["levels"])
-	post_mat.set_shader_parameter("saturation", style["saturation"])
+	_view_graphics.apply(self, STYLES[style_index])
 	governor.track = flags._governor_log
-	var line := Tiers.describe(quality_choice, quality, model_name, view.stretch_shrink)
-	line += " · image %dx%d" % [int(screen.x) / view.stretch_shrink, int(screen.y) / view.stretch_shrink]
-	if line != _quality_line:
-		_quality_line = line
-		print("quality: " + line)
 
 
 func _process(dt: float) -> void:
@@ -5891,10 +5857,7 @@ func _process(dt: float) -> void:
 	_update_camera(dt)
 	if traffic != null:
 		traffic.view_switch = fcam.travelling()
-	if not fcam.switching and _street_style != eyes.street():
-		_apply_style()
-		_stats.discard_load_frame()
-	hud.set_street_zoom(eyes.on, eyes.boar_visible(), eyes.inside())
+	hud.set_street_zoom(eyes.on, eyes.boar_visible(), eyes.inside(), eyes.street())
 	_stream_frame(dt)  # loop 3c: the sectors round the camera
 	if barrier_cull != null:
 		barrier_cull.update(cam)
@@ -5993,7 +5956,7 @@ func _process(dt: float) -> void:
 	if flying:
 		hud.set_speed(roundi(speed * 3.6), roundi(heli.height_above))
 	else:
-		hud.set_speed(roundi(absf(car.forward_speed) * 3.6), -1, car.forward_speed < -0.3)  # backing up: HAMULEC reads WSTECZ
+		hud.set_speed(roundi(absf(car.forward_speed) * 3.6), -1, car.backing())  # backing up: HAMULEC reads WSTECZ
 	missions.tick(dt, pos, speed, flying)
 	_show_target()
 	_stop_assist()
@@ -6008,8 +5971,8 @@ func _process(dt: float) -> void:
 	if play_stats != null and (switching or last_camera != _camera_name or last_owner != _camera_source or last_lean != eyes.lean_active()):
 		play_stats.camera_cut()
 	_rotor_wash()
-	if map != null: map.lens_benches(cam.global_position, float(Tiers.value(quality, "lens_benches", 0.0)) if _street_style else 0.0); map.update_fine(cam.size)
-	hud.set_car_marker(eyes.spot(cam, pos + Vector3(0, 4.5 if flying else 2.0, 0)) * float(view.stretch_shrink), cam.size > 55.0 and not eyes.on)
+	_view_graphics.update_city(map, cam)
+	hud.set_car_marker(eyes.spot(cam, pos + Vector3(0, 4.5 if flying else 2.0, 0)) * float(view.stretch_shrink), not eyes.on and cam.size > 55.0)
 
 	frame += 1
 	if harness != null: harness._stop_step()
@@ -6022,7 +5985,7 @@ func _process(dt: float) -> void:
 		_honk()  # the night-buses loop: --honk=F
 	if frame in shots:
 		if harness != null: harness._capture(frame)
-	_govern()
+	_govern(switching)
 	if harness != null: harness._frame(dt)
 	_main_usec = Time.get_ticks_usec() - t_main
 	# Loop G1, --stress=cpu: after the game loop's own time is taken (the load isn't the game's).
@@ -6984,7 +6947,7 @@ func _note_pad(event: InputEvent) -> void:
 
 func _update_camera(dt: float) -> void:
 	eyes.release(cam, sun, true)
-	var flown := moments != null and moments.playing()
+	var flown := moments != null and moments.playing() and not moments.on_street()
 	_pose_camera(dt)
 	if _camera_source in ["mission", "venue"]:
 		eyes.recheck_tunnel()
@@ -6992,6 +6955,7 @@ func _update_camera(dt: float) -> void:
 		fcam.cancel()
 	if flown and not moments.playing() and not Access.calm and not flying: fcam.land(car.model)
 	eyes.finish_frame(post_mat, weather)
+	if view != null: _view_graphics.sync(self, sv, cam, eyes.effective(fcam), fcam.switching)
 	if hud != null:
 		hud.allow_view(_camera_source == "player" and _started and title == null and not _view_lent and not car.in_water)
 
@@ -7117,6 +7081,8 @@ func _pose_camera(dt: float) -> void:
 		cam.far = _camera_far(maxf(FollowCamera.CAMERA_DISTANCE, cam.size * 1.6), size, driving, pitch)
 	if lens and (fcam.eyed() or fcam.switching):
 		_view_yaw = eyes.drive(fcam, cam, sun, car, quality, dt, map, streamer)
+		if moments != null: moments.street_frame(cam, car.get_global_transform_interpolated().origin)
+		if crash_fx != null: crash_fx.shake_lens(cam, eyes.inside())
 	else:
 		fcam.street_yaw = INF
 	var mode := FollowCamera.VIEW_TOP_DOWN if top_down else eyes.effective(fcam)
@@ -7168,7 +7134,7 @@ func _update_free_camera() -> void:
 ## A point moved onto the pixel grid of a view `size` m tall turned `basis` (across and up the
 ## screen), so the city doesn't shimmer while the camera moves.
 func _snap_to_pixels(p: Vector3, basis: Basis, size: float) -> Vector3:
-	var texel := size / float(maxi(sv.size.y, 1))
+	var texel := size / float(_view_graphics.overhead_lines(view, sv))
 	var r := p.dot(basis.x)
 	var u := p.dot(basis.y)
 	return p - basis.x * (r - snappedf(r, texel)) - basis.y * (u - snappedf(u, texel))
@@ -7283,6 +7249,7 @@ func _open_streamed_city(world: Node3D, flat_mat: ShaderMaterial) -> Dictionary:
 	streamer.city_experiments = flags._exp
 	add_child(streamer)
 	streamer.sector_ready.connect(_on_sector_ready)
+	streamer.blocking_load.connect(func() -> void: _waited_frame = Engine.get_process_frames())
 	var use_prebuilt := (flags.prebuilt or not OS.has_feature("editor")) and flags.solo_site == ""
 	flags.note_barrier_look(use_prebuilt)  # W2: the prebuilt city's barriers are the look it was baked in
 	var start_position := Callable()
@@ -7329,6 +7296,10 @@ func _add_sector_lists(root: Node3D) -> void:
 		panel_states.add_sector(root)
 
 
+## The last frame that waited for a sector (a jump, the start): its things then come at once.
+var _waited_frame := -1
+
+
 ## A sector's nodes take what the rest of the city has: the night-only ones shown with the
 ## lights, small casters' shadows as _apply_extras last set them (the quality, the governor's
 ## GPU level, the wide view; loop G1).
@@ -7336,7 +7307,7 @@ func _on_sector_ready(root: Node3D) -> void:
 	_add_sector_lists(root)
 	# Loop MW-2: the storefronts first (the neon atlas, a Neon holder of their own goes in below).
 	if storefronts != null:
-		storefronts.on_sector_ready(root)
+		storefronts.on_sector_ready(root, _waited_frame == Engine.get_process_frames())
 	if buses != null:
 		buses.on_sector_ready(root)  # the night-buses loop: the sector's shelters become stops
 	var lit := tod != null and tod.lit()

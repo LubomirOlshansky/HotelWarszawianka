@@ -25,6 +25,7 @@ const Heli := preload("res://scripts/heli.gd")
 const DT := 1.0 / 60.0
 const MIN_SHARE := 0.35
 const Main := preload("res://scripts/main.gd")
+const Hud := preload("res://scripts/hud.gd")
 ## The stop from full speed, as seconds of that speed (14 m and 18 m at the old 35 m/s top; build 20
 ## made the top 50 m/s, so the limit is the time it takes, not a fixed distance).
 const STOP_LIMIT := 0.4
@@ -305,7 +306,7 @@ func _push_into_wall() -> void:
 ## 8: drive Main's player input path and the same follow-camera path used in flight.
 func _heading_steering() -> void:
 	var game := Main.new()
-	game.hud = Main.Hud.new()
+	game.hud = Hud.new()
 	var h := _heli()
 	game.heli = h
 	h.place(Vector3(0, Heli.CRUISE, 500), 0.0, Heli.CRUISE)
@@ -365,7 +366,7 @@ func _heading_steering() -> void:
 ## 4: brake from full speed, then reverse. Read a small analogue input from rest.
 func _reverse() -> void:
 	var game := Main.new()
-	game.hud = Main.Hud.new()
+	game.hud = Hud.new()
 	var h := _heli()
 	game.heli = h
 	h.place(Vector3(0, Heli.CRUISE, 500), 0.0, Heli.CRUISE)

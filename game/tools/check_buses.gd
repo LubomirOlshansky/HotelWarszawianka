@@ -24,6 +24,10 @@ const Pedestrians := preload("res://scripts/pedestrians.gd")
 const EggBook := preload("res://scripts/egg_book.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Hud := preload("res://scripts/hud.gd")
+const Bubbles := preload("res://scripts/bubbles.gd")
+const Dialogue := preload("res://scripts/dialogue.gd")
+const Messages := preload("res://scripts/messages.gd")
 
 
 var problems: Array[String] = []
@@ -45,6 +49,7 @@ func _run() -> void:
 	var g := LaneGraph.new(data["graph"], null)
 	_check_places(g, data, digest)
 	_check_people(digest)
+	await _check_passing_stop(digest)
 	_check_service(digest)
 	_check_horn(digest)
 	await _check_horn_reaction()
@@ -306,9 +311,26 @@ func _check_places(g: LaneGraph, data: Dictionary, digest: PackedStringArray) ->
 		problems.append("bus stops: %d of %d shelters stand more than 3.5 m past the kerb lane (tools/snap_props.py)" % [off_kerb, n])
 	if n < 100 or not hub_stop:
 		problems.append("bus stops: %d of %d shelters (the hub's %s)" % [n, sh.size() / 3, hub_stop])
-	var text := '{"a": [1], "shelters": [1.5, 2.5, 0.3, 4, 5, 6], "x": [7]}'
-	if Buses.shelters_in(text) != [1.5, 2.5, 0.3, 4.0, 5.0, 6.0]:
-		problems.append("shelters_in: %s" % [Buses.shelters_in(text)])
+	# Sector by sector from the index's list: the same stops as all shelters at once, none before its sector.
+	var whole := Buses.new()
+	whole.graph = g
+	whole.setup({"shelters": sh})
+	var parts := Buses.new()
+	parts.graph = g
+	parts.setup({"shelter_footprints": sh})
+	if not parts.stops.is_empty():
+		problems.append("bus stops: %d before any sector is in" % parts.stops.size())
+	for key: Vector2i in parts._shelters:
+		var root := Node3D.new()
+		root.name = "s_%d_%d" % [key.x, key.y]
+		parts.on_sector_ready(root)
+		root.free()
+	if Buses.SECTOR != float(load("res://scripts/map_builder.gd").SECTOR):
+		problems.append("bus stops: SECTOR %.0f is not the map's" % Buses.SECTOR)
+	if parts.stops.size() != whole.stops.size() or whole.stops.is_empty():
+		problems.append("bus stops: %d with every sector in, %d from the whole list" % [parts.stops.size(), whole.stops.size()])
+	whole.free()
+	parts.free()
 	digest.append("hub 8 bays, %d bus stops of %d shelters" % [n, sh.size() / 3])
 
 
@@ -336,12 +358,93 @@ func _check_people(digest: PackedStringArray) -> void:
 		by_day = maxi(by_day, w.stops.size())
 		if w.stops.size() > Buses.WAIT_SLOTS or w.stops.size() < b._near.size():
 			problems.append("stop figures at %.1f: %d for %d stops (cap %d)" % [h, w.stops.size(), b._near.size(), Buses.WAIT_SLOTS])
+	# Under the shelter, clear of its frame and of each other, whatever the crowd (F, 31 Dec 2026:
+	# people merged with one another and with the red posts). The frame: end posts 2.13 m either way
+	# along, front posts 0.78 m out; the bench 0.43 m back.
+	for full in range(1, 6):
+		var spots: Array[Vector2] = []
+		for k in full:
+			var q := Vector2(Buses.wait_along(k, full), Buses.wait_depth(k))
+			if absf(q.x) > 1.75 or q.y + 0.05 > 0.55 or q.y - 0.05 < -0.25:
+				problems.append("stop of %d: waiting person %d at %s is in the shelter's frame or bench" % [full, k, q])
+			for o in spots:
+				if o.distance_to(q) < 0.8:
+					problems.append("stop of %d: two waiting people %.2f m apart" % [full, o.distance_to(q)])
+			spots.append(q)
 	b._stop_figures(23.0)
 	if not w.stops.is_empty():
 		problems.append("stop figures at 23:00 with no ring: %d" % w.stops.size())
 	b.free()
 	w.free()
 	digest.append("stops 2-5 people by day, ≤ %d waiting figures (%d seen)" % [Buses.WAIT_SLOTS, by_day])
+
+
+## A stop with waiting figures gets a moving opportunity through the real HUD,
+## dialogue and director. The occupied pool also owns the line's lifetime.
+func _check_passing_stop(digest: PackedStringArray) -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(844, 390)
+	view.own_world_3d = true
+	root.add_child(view)
+	var hud := Hud.new()
+	var cam := Camera3D.new()
+	view.add_child(hud)
+	view.add_child(cam)
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	cam.rotation_degrees.x = -4.0
+	cam.fov = 56.0
+	var speech := Bubbles.new()
+	speech.pt = hud.pt
+	speech.project = cam.unproject_position
+	speech.kmh = func() -> float: return 40.0
+	hud.add_speech(speech)
+	speech.set_process(false)
+	var dialogue := Dialogue.new()
+	dialogue.bubbles = speech
+	view.add_child(dialogue)
+	var buses := Buses.new()
+	var walkers := Fakes.Walkers.new()
+	view.add_child(walkers)
+	view.add_child(buses)
+	buses.walkers = walkers
+	buses.dialogue = dialogue
+	var car := [Vector3(0.0, 0.0, -80.0)]
+	hud.bind_street_camera(cam, func() -> Vector3: return car[0], speech.project)
+	hud.set_street_zoom(true, false, true, true)
+	hud.set_speed(40)
+	hud.messages.driven = Messages.NEW_PLAYER_S
+	cam.position = car[0] + Vector3(0, 1.35, 0.55)
+	cam.force_update_transform()
+	await process_frame
+	buses.stops.append({"at": Vector2(11.0, -40.0), "key": 5, "side": Vector2.RIGHT})
+	buses._pick_stops(Vector2.ZERO)
+	buses._stop_figures(12.0)
+	buses._stop_bubble(Vector2(0.0, -80.0), 40.0, false, 12.0)
+	car[0] = Vector3.ZERO
+	cam.position = Vector3(0, 1.35, 0.55)
+	cam.force_update_transform()
+	buses._stop_figures(23.0)
+	buses._stop_bubble(Vector2.ZERO, 40.0, false, 23.0)
+	if speech.count() != 0 or not buses._passed_bubbles.is_empty():
+		problems.append("a rear or empty bus stop took the passing slot")
+	buses._stop_figures(12.0)
+	buses._stop_bubble(Vector2.ZERO, 40.0, false, 12.0)
+	var rows := speech.layout()
+	if rows.size() != 1 or (rows[0][3].para as TextParagraph).get_line_count() != 1:
+		problems.append("occupied bus stop did not speak readably at 40 km/h")
+	buses._stop_figures(23.0)
+	speech._frame(0.0)
+	if speech.count() != 0:
+		problems.append("the empty stop kept speaking")
+	speech.chatter.clock += 60.0
+	hud.messages.tick(60.0, Messages.FREE, 40.0)
+	buses._now += Buses.BUBBLE_GAP + 1.0
+	buses._stop_figures(12.0)
+	buses._stop_bubble(Vector2.ZERO, 40.0, false, 12.0)
+	if speech.count() != 0:
+		problems.append("repeat pass ignored the stop's own cooldown")
+	view.free()
+	digest.append("40 km/h pass, rear and empty stops, repeat cooldown")
 
 
 func _check_horn(digest: PackedStringArray) -> void:

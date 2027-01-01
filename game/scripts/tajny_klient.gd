@@ -997,6 +997,11 @@ func grounded() -> Array:
 
 # --- the run --------------------------------------------------------------------------------------
 
+## Why he needs somebody nobody knows: with a new order only, never when a job goes on.
+func _intro_film() -> String:
+	return "tajny_intro" if pays_advance(saved) else ""
+
+
 func _begin() -> void:
 	_beat("accepted", str(declines))
 	var new_order := replay_run or pays_advance(saved)
@@ -1061,6 +1066,7 @@ func _to_shop() -> void:
 	_shop_other = stops[-1]
 	_shop_from = here.distance_to(stop)
 	_shop_said = 0
+	_dare_reset()
 	set_target(stop, false, Vector3.INF, SHOP_R)  # the ring is the zone `_arrived` tests
 	_log("to KEBAB U KEMALA: %.0f m, %s" % [_shop_from, "his own kerb" if stop.distance_to(Vector2(r.x, r.z)) < ARRIVE_R else "across the street"])
 
@@ -1178,11 +1184,12 @@ func _flight_status(at: Vector3) -> void:
 
 
 ## The shared caption director gives the turn and objective instructions their reading time.
-func _travel_say(key: String, anchor: Node3D) -> bool:
+## `must`: not an aside but part of the run, so words read a moment ago don't hold it back.
+func _travel_say(key: String, anchor: Node3D, must := false) -> bool:
 	if bubbles == null or bubbles.panel_busy():
 		return false
 	var messages: Messages = hud.messages
-	if messages.nav_turn_waiting() or messages.pending_dialogue() > 0 or not messages.attention_ok():
+	if messages.nav_turn_waiting() or messages.pending_dialogue() > 0 or not messages.attention_ok(must):
 		return false
 	var l := w(key)
 	return bubbles.say(anchor, w("kebabulo")[0], l[0], l[1], 3.0, COLOUR)
@@ -1266,8 +1273,9 @@ func _run_tick(dt: float) -> void:
 		Stage.FLIGHT:
 			_fly_tick(dt, v)
 		Stage.TO_SHOP:
+			_dare_tick(dt, kmh, v[2])
 			_status("st_shop", _target, at, 0.0)
-			_shop_lines(Vector2(at.x, at.z).distance_to(Vector2(_target.x, _target.z)))
+			_dare_lines(Vector2(at.x, at.z).distance_to(Vector2(_target.x, _target.z)))
 			if _arrived(dt, at, kmh, v[2], _target, _shop_other, SHOP_R):
 				_counter()
 		Stage.TO_PALM:
@@ -1302,7 +1310,7 @@ var _palm_said := 0
 
 func _shop_lines(left: float) -> void:
 	if _hello_due:
-		_hello_due = not _travel_say("way_hello", car)
+		_hello_due = not _travel_say("way_hello", car, true)
 		return
 	_shop_said = _drive_lines(SHOP_LINES, _shop_said, _shop_from, left)
 
@@ -1314,11 +1322,88 @@ func _drive_lines(lines: Array, said: int, from: float, left: float) -> int:
 	return said + 1 if left <= at and _travel_say(lines[said], car) else said
 
 
+## His dare on the way to Kemal's, the longest quiet drive of the opening: DARE_GOAL m without a hit. He says it once
+## the player has driven DARE_AFTER m, only while the way left has room for it (DARE_ROOM, straight line), and his
+## saying it starts the count. A knock of BUMP_SPEED
+## of the player's own (`_on_impact`) starts the metres again. For fun only: no money, no save, no part in the
+## grade, and nothing waits for it.
+const DARE_GOAL := 300.0
+const DARE_AFTER := 80.0
+const DARE_ROOM := 400.0
+## How long he may take to remark on a hit before it is old news, and how long the full count stays up (s).
+const DARE_KNOCK_LIFE := 4.0
+const DARE_SHOWN := 5.0
+## Not said yet: `_dare_m` is then the way driven so far.
+var _dare_due := false
+var _dare := false
+var _dare_m := 0.0
+var _dare_knocks := 0
+var _dare_say := ""
+var _dare_say_t := 0.0
+var _dare_shown := 0.0
+
+
+func _dare_reset() -> void:
+	_dare_due = true
+	_dare = false
+	_dare_m = 0.0
+	_dare_knocks = 0
+	_dare_say = ""
+	_dare_shown = 0.0
+
+
+func _dare_tick(dt: float, kmh: float, flying: bool) -> void:
+	_dare_shown = maxf(0.0, _dare_shown - dt)
+	_dare_say_t -= dt
+	if _dare_say != "" and (_dare_say_t <= 0.0 or _travel_say(_dare_say, car, true)):
+		_dare_say = ""
+	if flying or not (_dare or _dare_due):
+		return
+	_dare_m += absf(kmh) / 3.6 * dt  # by speed, so a tow or a respawn adds nothing
+	if _dare_due or _dare_m < DARE_GOAL:
+		return
+	_dare = false
+	_dare_m = DARE_GOAL
+	_dare_shown = DARE_SHOWN
+	_dare_say = "dare_won"
+	_dare_say_t = INF
+	hud.cue("checkpoint")
+	_beat("dare", "won|%d" % _dare_knocks)
+
+
+## A knock: the metres start again at once. He remarks on the first one only.
+func _dare_knock() -> void:
+	if not _dare:
+		return
+	_dare_m = 0.0
+	_dare_knocks += 1
+	hud.cue("fail")
+	if _dare_knocks == 1:
+		_dare_say = "dare_knock"
+		_dare_say_t = DARE_KNOCK_LIFE
+
+
+## The lines on the way with the dare among them: his word on a knock or the win goes before the next aside.
+func _dare_lines(left: float) -> void:
+	if _dare_say != "":
+		return
+	_shop_lines(left)
+	if _dare_due and not _hello_due and _dare_m >= DARE_AFTER and left >= DARE_ROOM and _travel_say("way_dare", car, true):
+		_dare_due = false
+		_dare = true
+		_dare_m = 0.0
+
+
 func _status(t: String, goal: Vector3, at: Vector3, heat: float) -> void:
 	var m := roundi(Vector2(at.x, at.z).distance_to(Vector2(goal.x, goal.z)))
 	var l := w(t)
 	var icons := {"heat": heat} if stage == Stage.TO_PALM else {}
-	status(_pick("banner"), "", "%d m" % m, l, heat if stage == Stage.TO_PALM else 0.0, Color(0, 0, 0, 0), "", icons)
+	var count := ""
+	var fill := heat if stage == Stage.TO_PALM else 0.0
+	if stage == Stage.TO_SHOP and (_dare or _dare_shown > 0.0):
+		count = _pick("dare_count").format({"m": floori(_dare_m)})
+		fill = _dare_m / DARE_GOAL
+	status(_pick("banner"), count, "%d m" % m, l, fill, Color(0, 0, 0, 0), "", icons)
 
 
 ## PT-73: the map's QUESTS and NEXT use the current driving objective because Tajny replaces the guide.
@@ -1673,6 +1758,8 @@ func _park_porsza(k: Dictionary) -> void:
 func _on_impact(_collider: Object, speed: float) -> void:
 	if stage == Stage.TO_PALM and speed >= BUMP_SPEED:
 		bumps += 1
+	elif stage == Stage.TO_SHOP and car.last_hit_own >= BUMP_SPEED:
+		_dare_knock()  # his own share: a car that runs into him doesn't cost him the metres
 	elif stage == Stage.RACE and _count <= 0.0 and _porsza != null and car != null \
 			and car.last_hit_own > CollideRules.IMPACT_SPEED \
 			and _porsza.global_position.distance_to(car.global_position) < BUMP_NEAR:

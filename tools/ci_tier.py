@@ -86,7 +86,7 @@ CONTENT_DATA = [
 # Rules and numbers of the gameplay: the same size of run as the script that reads them.
 CODE_DATA = [
     "chair_race", "dawn", "drift_tracks", "kebab_stand", "kebab_stands", "pacing",
-    "padel3d_motion", "pixel_scenes", "story_arc", "tapczan", "turn_gaps",
+    "padel3d_motion", "parking_moves", "pixel_scenes", "story_arc", "tapczan", "turn_gaps",
 ]
 CONTENT = ["game/dialogue/*", "game/audio/*", "game/art/*", "game/icon.png"] + [
     "game/data/%s.json" % name for name in CONTENT_DATA
@@ -170,7 +170,7 @@ STEP_SECONDS: dict[str, int] = {
     "colliders": 501, "drift-quest": 268, "drive-prebuilt": 32, "drivelog": 117, "finite": 155, "frontbodies": 159,
     "heightthreads": 68, "lanedrive": 689, "lots": 68, "offerpairs-moments": 188, "offerpairs-runs": 367,
     "oldtowndrive": 170, "opening-drive": 40, "opening-play": 223, "panelstates": 242, "quaywalls": 50, "railnet": 349,
-    "railsignals": 54, "siteground": 68, "softthings": 252, "solids": 439, "streamquit": 123, "trafficlevels": 66,
+    "railsignals": 54, "siteground": 68, "floorlevel": 200, "softthings": 252, "solids": 439, "streamquit": 123, "trafficlevels": 66,
     "walk": 266,  # 158 s plus the 108 s walk-selftest in the same verify.sh arm.
     "water-prebuilt": 103, "workerbuild": 60,
     # Roads and drive

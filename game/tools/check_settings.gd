@@ -18,6 +18,7 @@ extends SceneTree
 const Lang := preload("res://scripts/lang.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
 const Main := preload("res://scripts/main.gd")
+const Hud := preload("res://scripts/hud.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Access := preload("res://scripts/access.gd")
 const Tiers := preload("res://scripts/tiers.gd")
@@ -253,12 +254,12 @@ func _initialize() -> void:
 	var sc := Settings.new()
 	sc.path = SCRATCH_OLD
 	sc.load_file()
-	# The DEV row appends the session-only trial after the saved choices.
+	# The DEV row appends the old Medium, session-only, after the saved choices.
 	var collide_ok := sc.collide == Settings.COLLIDE_PRESETS - 1 and not sc.soft_fences \
 			and CollideRules.PRESETS[0] == CollideRules.V1 \
-			and CollideRules.PRESETS.find(CollideRules.MID2) == Settings.COLLIDE_PRESETS \
+			and CollideRules.PRESETS.find(CollideRules.MID) == Settings.COLLIDE_PRESETS \
 			and SettingsPanel.COLLIDE.size() == CollideRules.PRESETS.size() \
-			and CollideRules.PRESETS[Settings.DEFAULT_COLLIDE] == CollideRules.MID
+			and CollideRules.PRESETS[Settings.DEFAULT_COLLIDE] == CollideRules.MID2
 	print("collision preset from a hand-edited file: %s (%d, fences %s)" % ["OK" if collide_ok else "WRONG", sc.collide,
 			"breakable" if sc.soft_fences else "hard"])
 	ok = ok and collide_ok
@@ -419,7 +420,7 @@ func _check_live_light_settings(A: GDScript, was: Array, src: String) -> bool:
 		A.calm = calm
 		var turns := {}
 		for k in 7:
-			turns[Main.Hud.lights_flip(100)] = true
+			turns[Hud.lights_flip(100)] = true
 			OS.delay_msec(37)
 		car.flash_lights()
 		good = good and turns.size() == (1 if calm else 2) and (float(car._flash) > 0.0) != calm
@@ -523,7 +524,7 @@ func _restore_defaults() -> bool:
 	game._started = true
 	game.car = Main.Car.new()
 	root.add_child(game.car)
-	game.hud = Main.Hud.new()
+	game.hud = Hud.new()
 	root.add_child(game.hud)
 	game.sv = SubViewport.new()
 	game.weather = Main.Weather.new()
@@ -583,7 +584,7 @@ func _camera_launch() -> bool:
 	player.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH_OLD))
 	for row: Array in [
-		[["--collide=mid", "--soft", "--quality=low", "--governor=off"], Main.FollowCamera.VIEW_HIGH],
+		[["--collide=mid2", "--soft", "--quality=low", "--governor=off"], Main.FollowCamera.VIEW_HIGH],
 		[["--notitle"], Main.FollowCamera.VIEW_NORMAL],
 		[["--bench"], Main.FollowCamera.VIEW_NORMAL],
 		[["--notitle", "--camview=6"], Main.FollowCamera.VIEW_CABIN],
@@ -602,18 +603,18 @@ func _camera_launch() -> bool:
 	return ok
 
 
-## The DEV trial changes the live car and leaves the saved chooser index on Medium.
+## DEV's old Medium changes the live car and leaves the saved chooser index on Medium.
 func _check_collision_picker(game: DefaultsGame) -> bool:
 	var panel: Control = game.hud.settings_panel
 	panel.set_page("dev")
 	panel.show_dev_group(0)
-	var trial := CollideRules.PRESETS.find(CollideRules.MID2)
+	var trial := CollideRules.PRESETS.find(CollideRules.MID)
 	panel._groups["collide"][trial].pressed.emit()
-	var ok: bool = game.car.collide == CollideRules.MID2 and game.settings.collide == Settings.DEFAULT_COLLIDE \
-			and game._collide_preset() == CollideRules.MID
+	var ok: bool = game.car.collide == CollideRules.MID and game.settings.collide == Settings.DEFAULT_COLLIDE \
+			and game._collide_preset() == CollideRules.MID2
 	panel._groups["collide"][Settings.DEFAULT_COLLIDE].pressed.emit()
-	ok = ok and game.car.collide == CollideRules.MID
-	print("DEV collision picker: %s" % ("Mid2 live, Medium saved and selectable" if ok else "WRONG"))
+	ok = ok and game.car.collide == CollideRules.MID2
+	print("DEV collision picker: %s" % ("old Medium live, Medium saved and selectable" if ok else "WRONG"))
 	return ok
 
 
@@ -718,7 +719,7 @@ func _check_howto() -> bool:
 	vp.size = Vector2i(2532, 1170)
 	vp.disable_3d = true
 	root.add_child(vp)
-	var hud := Main.Hud.new()
+	var hud := Hud.new()
 	vp.add_child(hud)
 	var panel: Control = hud.settings_panel
 	panel.open({"controls": 1, "follow": true, "pads": 1})
@@ -774,7 +775,7 @@ func _check_howto() -> bool:
 	small.size = Vector2i(1334, 750)
 	small.disable_3d = true
 	root.add_child(small)
-	var small_hud := Main.Hud.new()
+	var small_hud := Hud.new()
 	small.add_child(small_hud)
 	var little: Control = small_hud.settings_panel
 	little.open({"controls": 1, "pads": 1})

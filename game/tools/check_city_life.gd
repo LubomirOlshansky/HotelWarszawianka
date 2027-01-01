@@ -15,7 +15,7 @@ extends SceneTree
 ##   7. the eggs E16 E18 E19 E20 E27 E28 E29 E30 on synthetic inputs, each only with its conditions,
 ##      each reward once;
 ##   8. the meshes (each dog ≤ 120 triangles), the car's clearance, and the real city: walkers at
-##      Plac Zbawiciela at 07:30, none at 15:00, the dock, Kolka's route, the tick's cost;
+##      Plac Zbawiciela at 07:30 and 15:00, the dock, Kolka's route, the tick's cost;
 ##   9. loop jobs-2: the armchair man (E34): one day in three, there and back, his two ends on a
 ##      synthetic street; on the real map his way on Mokotowska, his guest and the chair near the
 ##      view (none far), incremental guest transforms, the car beside him counted; E34 an event egg, once.
@@ -27,6 +27,7 @@ const Bubbles := preload("res://scripts/bubbles.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const CityLife := preload("res://scripts/city_life.gd")
+const Models := preload("res://scripts/models.gd")
 const Pacer := preload("res://scripts/pacer.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
 const Crowds := preload("res://scripts/crowds.gd")
@@ -41,6 +42,7 @@ const Norblin := preload("res://scripts/norblin_life.gd")
 const NorblinLane := preload("res://scripts/norblin_lane.gd")
 const Jarmark := preload("res://scripts/jarmark_life.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 const Governor := preload("res://scripts/governor.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Tiers := preload("res://scripts/tiers.gd")
@@ -126,22 +128,23 @@ func _run() -> void:
 # 1. -------------------------------------------------------------------------------------------
 
 func _check_rules() -> void:
-	# [hour, zone, want walkers]
-	for row: Array in [[5.0, false, 0], [6.49, true, 0], [6.5, false, 5], [7.5, true, 10], [8.99, false, 5], [9.0, true, 6],
-			[9.01, false, 3], [12.49, true, 6], [12.5, true, 10], [12.51, false, 5], [13.0, true, 10], [14.49, true, 10],
-			[14.5, true, 0], [18.99, false, 0], [19.0, false, 5], [22.49, true, 10], [22.5, true, 0], [2.0, true, 0]]:
-		var n := CityLife.dog_count(row[0], row[1])
-		_expect(n == int(row[2]), "dog walkers at %.2f (zone %s): %d (want %d)" % [row[0], row[1], n, row[2]])
-	for zone in [false, true]:
-		var n := CityLife.dog_count(11.0, zone)
-		_expect(n > 0 and n == roundi(0.6 * CityLife.dog_count(7.5, zone)), "11:00 dog walkers at 60%% (zone %s): %d" % [zone, n])
-	_expect(is_equal_approx(CityLife.hours_weight(CityLife.DOG_HOURS, 11.0), 0.6), "late-morning dog walker weight is 0.6")
-	_expect(CityLife.in_hours(CityLife.DOG_HOURS, 11.0) and not CityLife.in_hours(CityLife.DOG_HOURS, 15.0),
-			"in_hours accepts the weighted dog windows")
-	_expect(CityLife.dog_count(7.5, true, 0.5) == 5, "the Low tier halves the walkers: %d" % CityLife.dog_count(7.5, true, 0.5))
-	_expect(CityLife.dog_count(7.5, true, 2.0) <= CityLife.DOGS_MAX * 2 and CityLife.DOGS_MAX * 2 + 3 <= CityLife.DOG_CAP,
-			"--life=2: %d walkers, the cap %d (+3 for the barriers' and the ball's room)" % [CityLife.dog_count(7.5, true, 2.0), CityLife.DOG_CAP])
-	_expect(CityLife.dog_count(7.5, false, 0.0) == 0, "--life=0 still has walkers")
+	# Hour, previous weight, new weight, sampled on both sides of each change.
+	for row: Array in [[0.0, 0, 0.4], [0.99, 0, 0.4], [1.0, 0, 0], [6.49, 0, 0], [6.5, 1, 1], [8.99, 1, 1],
+			[9.0, 0.6, 0.6], [12.49, 0.6, 0.6], [12.5, 1, 1], [14.49, 1, 1], [14.5, 0, 0.7], [18.99, 0, 0.7],
+			[19.0, 1, 1], [22.49, 1, 1], [22.5, 0, 0.4], [23.99, 0, 0.4]]:
+		for zone: bool in [false, true]:
+			var mult := 2.0 if zone else 1.0
+			_expect(CityLife.dog_count(row[0], zone) == roundi(9.0 * mult * row[2]), "dog hours at %s, zone %s" % [row[0], zone])
+			_expect(CityLife.dog_count(row[0], zone, 2.0) <= 24, "dog count over cap")
+			for weak: float in [0.0, 0.25, 0.5]:
+				var before := roundi(5.0 * mult * weak * row[1])
+				_expect(CityLife.dog_count(row[0], zone, weak) <= before * 1.3, "weak dog count at %s, zone %s, amount %s" % [row[0], zone, weak])
+	var cast := [0, 0, 0, 0, 0]
+	for roll in 120:
+		cast[CityLife.dog_cast(roll, 4, false)] += 1
+		_expect(CityLife.DOG_GROUP[CityLife.dog_cast(roll, 1, false)] == 1 and CityLife.dog_cast(roll, 4, true) != CityLife.PACK,
+				"dog draw exceeds room or takes a second professional")
+	_expect(cast == [64, 20, 15, 15, 6], "dog cast from 120 rolls: %s" % [cast])
 	# Riders: 06-22, twice at rush hours.
 	for row: Array in [[5.5, 0], [6.5, 4], [8.0, 8], [12.0, 4], [17.0, 8], [21.9, 4], [22.0, 0]]:
 		var n := CityLife.rider_count(row[0])
@@ -447,6 +450,7 @@ class WalkerView extends Node3D:
 	var view_ahead := Vector2.RIGHT
 	var view_switch := false
 	var view_half := Vector2(30.0, 20.0)
+	var birth_front := 0.0
 	var player_pos := Vector3.ZERO
 	var player_vel := Vector3(12.0, 0.0, 0.0)
 	var player_on_road := true
@@ -456,6 +460,9 @@ class WalkerView extends Node3D:
 		if screen_override.is_valid():
 			return screen_override.call(p)
 		return absf(p.x - view_centre.x) <= 22.0 and absf(p.z - view_centre.y) <= 32.0
+
+	func birth_visible(p: Vector3, height: float) -> bool:
+		return on_screen(p, height)
 
 
 class WalkerProbe extends Pedestrians:
@@ -501,6 +508,61 @@ class WalkerProbe extends Pedestrians:
 		super._place_walker(n, i, s, off, pos, dir, speed)
 
 
+## A real street lens must protect both ordinary and group births, and both ways of trimming the pool.
+func _check_clear_walkers(people: WalkerProbe, camera: Camera3D, view: WalkerView) -> void:
+	var before := camera.global_transform
+	var projection := camera.projection
+	var was := Tiers.level
+	Tiers.level = Tiers.HIGH
+	var lens := Traffic.new()
+	lens.cam = camera
+	lens.street_view = true
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	camera.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 1.0, 153.0)).looking_at(Vector3(0.0, 1.0, 3.0), Vector3.UP)
+	lens._update_view()
+	people.traffic = lens
+	var centre := Vector2(10.0, 0.0)
+	var band := Vector2(30.0, 200.0)
+	var dice := people._rng.state
+	people._spawn_on(0, 100.0, centre, Vector2.RIGHT, Vector2.UP, band, false)
+	people._spawn_ahead(0, 100.0, 2, 0.0, centre, Vector2.RIGHT, Vector2.UP, band)
+	_expect(people.alive_count() == 0, "a walker was born 150 m down the clear High lens")
+	people._spawn_on(0, 100.0, centre, Vector2.RIGHT, Vector2.UP, band, true)
+	people._cull_far(Vector2(0.0, -80.0), Vector2.RIGHT, Vector2.UP, Vector2.ZERO)
+	people._trim(0, Vector2.ZERO, Vector2.UP, false)
+	_expect(people.alive_count() == 1 and people._rear_walker(Vector2(0.0, -60.0), Vector2.UP) == -1,
+			"a clear walker was culled, trimmed or selected for recycling")
+	camera.position.z -= 175.0
+	lens._update_view()
+	people._trim(0, Vector2.ZERO, Vector2.UP, false)
+	_expect(people.alive_count() == 0, "an off-screen walker could not be trimmed")
+	people._spawn_on(0, 100.0, centre, Vector2.RIGHT, Vector2.UP, band, false)
+	_expect(people.alive_count() == 1, "an off-screen walker could not spawn nearby")
+	if people._alive[0] == 1:
+		people._kill(0)
+	Tiers.level = Tiers.EXPERIMENTAL
+	lens.player_pos = Vector3(0.0, 0.0, 3.0)
+	camera.global_transform = Transform3D(Basis.IDENTITY, Vector3(-11.5, 6.5, 3.0)).looking_at(Vector3(10.0, 0.0, 3.0), Vector3.UP)
+	lens._update_view()
+	var half := lens.view_half + Vector2.ONE * Pedestrians.MARGIN
+	for attempt in 32:
+		people._try_spawn_ahead(lens.player_pos, Vector2.RIGHT * 10.0, Vector2.RIGHT,
+				lens.view_centre, lens.view_right, lens.view_ahead, half, 1)
+		if people.alive_count() > 0:
+			break
+	people._cull_far(lens.view_centre, lens.view_right, lens.view_ahead, half, lens.birth_front)
+	_expect(people.alive_count() == 1 and not lens.birth_visible(people._pos[0], 1.8),
+			"the forward pavement beyond the Max lens could not seed and retain an unseen walker")
+	if people._alive[0] == 1:
+		people._kill(0)
+	people._rng.state = dice
+	people.traffic = view
+	lens.free()
+	camera.projection = projection
+	camera.global_transform = before
+	Tiers.level = was
+
+
 func _check_walkers_ahead() -> void:
 	var car := Vector2(10.0, 20.0)
 	var axis := Vector2.DOWN
@@ -520,6 +582,7 @@ func _check_walkers_ahead() -> void:
 	var map := WalkerMap.new()
 	var view := WalkerView.new()
 	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL  # `size` is the overhead zoom only here
 	root.add_child(map)
 	root.add_child(view)
 	root.add_child(people)
@@ -531,6 +594,7 @@ func _check_walkers_ahead() -> void:
 		{"k": "foot", "p": [-100, -7, 1200, -7], "w": 3.0},
 		{"k": "foot", "p": [-100, 0, 1200, 0], "w": 3.0, "dk": 0},
 	]})
+	_check_clear_walkers(people, camera, view)
 	var band := view.view_half + Vector2.ONE * Pedestrians.MARGIN
 	var pick := people._ahead_footway(Vector2(30.0, 0.0), Vector2.ZERO, Vector2.RIGHT, 0.0,
 			Vector2.ZERO, view.view_right, view.view_ahead, band)
@@ -912,7 +976,19 @@ func _check_meshes() -> void:
 	_expect(tris <= 120, "a dog has %d triangles (want ≤ 120)" % tris)
 	var bm := CityLife.bike_mesh()
 	var btris := bm.surface_get_array_index_len(0) / 3 if bm.surface_get_array_index_len(0) > 0 else bm.surface_get_array_len(0) / 3
-	_expect(btris <= 200, "a bike has %d triangles" % btris)
+	# Round wheels (models.gd tyre_ring, 31 Dec 2026): 16 boxes a bike instead of two solid squares.
+	_expect(btris <= 350, "a bike has %d triangles" % btris)
+	# No rider's tyre is one solid plate (31 Dec 2026: black slabs at the riders' feet).
+	for mesh: ArrayMesh in [bm, CityLife.scooter_mesh(), Props.pedzik_rider()]:
+		var arrays := mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var widest := 0.0
+		for t in range(0, idx.size(), 3):
+			if colours[idx[t]].is_equal_approx(Models.TYRE):
+				widest = maxf(widest, (verts[idx[t + 1]] - verts[idx[t]]).cross(verts[idx[t + 2]] - verts[idx[t]]).length() * 0.5)
+		_expect(widest < 0.05, "a rider's tyre has a %.2f m² face: a slab, not a wheel" % widest)
 	_expect(dm.get_surface_count() == 1 and bm.get_surface_count() == 1, "a mesh with more than one surface (a draw call each)")
 	_summary["tris"] = tris
 
@@ -964,13 +1040,12 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 		if str(p["id"]) == "plac_zbawiciela":
 			plac = p["at"]
 	eye = Vector3(plac.x, 0.0, plac.y)
-	# The index is built in a worker thread: wait for it (no clock: by the condition).
-	var waited := 0
-	while life.get("_index_task") >= 0 and waited < 6000:
+	# The index is built in a worker thread: wait for it. Not a count of frames: empty ones pass faster than it works.
+	var give_up := Time.get_ticks_msec() + 60000
+	while life.get("_index_task") >= 0 and Time.get_ticks_msec() < give_up:
 		if WorkerThreadPool.is_task_completed(life.get("_index_task")):
 			break
 		await process_frame
-		waited += 1
 	life._process(0.001)
 	_expect(bool(life.get("_ready")), "the index never finished")
 	var kolka: Dictionary = life.get("_kolka")
@@ -1010,14 +1085,52 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 		for k in 10:
 			life.call("_move", CityLife.MOVE_TICK)
 	var per_s := (Time.get_ticks_usec() - t0) / 10.0
-	# 15:00: the walkers go home (the ones off screen at once).
+	# With the driver looking east every rider, courier, scooter and runner is born behind him, and one whose
+	# road ends in the picture stays there.
+	life.on_screen = func(p: Vector3, _h: float) -> bool: return p.x > eye.x
+	var movers := {}
+	for list_name: String in ["_riders", "_pedziks", "_kerbers", "_runners", "_scoots"]:
+		(life.get(list_name) as Array).clear()
+	for i in 12:
+		life.tick(0.5)
+	for list_name: String in ["_riders", "_pedziks", "_kerbers", "_runners", "_scoots"]:
+		for m: CityLife.Mover in life.get(list_name):
+			movers[list_name] = int(movers.get(list_name, 0)) + 1
+			_expect(m.p2.x <= eye.x, "%s: born in front of the driver" % list_name)
+	_expect(movers.has("_riders") and movers.has("_pedziks"), "nobody born out of view: %s" % movers)
+	if not (life.get("_riders") as Array).is_empty():
+		var ended: CityLife.Mover = life.get("_riders")[0]
+		ended.v = 0.0
+		life.on_screen = func(_p: Vector3, _h: float) -> bool: return true
+		life.tick(0.5)
+		_expect(ended in life.get("_riders"), "a rider vanished in front of the driver at his road's end")
+	# The afternoon and late shift thin out, then the walkers go home at 01:00.
 	now = {"hour": 15.0, "weekday": 5}
 	var ftest := func(_p: Vector3, _h: float) -> bool: return false
 	life.on_screen = ftest
 	for i in 4:
 		life.tick(0.5)
 	var left: int = (life.get("_dogs") as Array).size()
-	_expect(left == 0, "walkers at 15:00: %d (want 0)" % left)
+	_expect(left == CityLife.dog_count(15.0, true), "walkers at 15:00: %d" % left)
+	for hour: float in [23.0, 0.5, 1.0]:
+		now["hour"] = hour
+		life.tick(0.5)
+		_expect(dogs.size() == CityLife.dog_count(hour, true), "walkers at hour %.1f: %d" % [hour, dogs.size()])
+	# At double density, actual groups consume the shared allocation on both full and moving writes.
+	now["hour"] = 7.5
+	life.amount = 2.0
+	for i in 20:
+		life.tick(0.5)
+	var dogs_drawn := 0
+	var packs := 0
+	for d in dogs:
+		dogs_drawn += int(CityLife.DOG_GROUP[d.dog_cast])
+		packs += int(d.dog_cast == CityLife.PACK)
+	for i in 16:
+		life._move(CityLife.MOVE_TICK)
+	_expect(dogs.size() < dogs_drawn and dogs_drawn <= CityLife.DOG_CAP and packs <= 1 and life._dn <= life._dog_buf.size() / 16,
+			"dog allocation: %d dogs, %d professional walkers, %d slots" % [dogs_drawn, packs, life._dn])
+	life.amount = 1.0
 	# Loop jobs-2: the armchair man on Mokotowska (forced out), the view on him: his guest, the chair.
 	var arm: Dictionary = life.get("_arm")
 	_expect(not arm.is_empty() and float(arm.get("len", 0.0)) > 150.0, "the armchair man has no way on Mokotowska (%s)" % [arm.get("len", "none")])
@@ -1115,8 +1228,7 @@ func _check_armchair_guest_slots(life: CityLife, fake: FakeWalkers) -> void:
 	var moved := [false, false]
 	for i in movers.size():
 		var m: CityLife.Mover = movers[i]
-		var scale := CityLife.BIG_SCALE if m.big else Vector3.ONE
-		var expected := Transform3D(Basis(Vector3.UP, m.yaw) * Basis.from_scale(scale), m.p3)
+		var expected := Transform3D(Basis(Vector3.UP, m.yaw) * Basis.from_scale(m.person_scale), m.p3)
 		var actual := fake.guest_transform(first + i)
 		_expect(actual.is_equal_approx(expected), "incremental guest %d with the armchair man: %s (want %s)" % [i, actual, expected])
 		if not previous[i].origin.is_equal_approx(m.p3):

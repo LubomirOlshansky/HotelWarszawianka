@@ -26,7 +26,7 @@ const QuietQuit := preload("res://scripts/quiet_quit.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
-enum HornReason { PLAYER_BLOCK, NPC_STALL, BUMP, GREEN_WAIT, WEDDING, EMERGENCY, CRAZY, SCRIPTED }
+enum HornReason { PLAYER_BLOCK, NPC_STALL, BUMP, GREEN_WAIT, WEDDING, EMERGENCY, CRAZY, SCRIPTED, BOAR_CROSSING }
 const HORN_GAP := 2.5
 const NPC_HORN_RANGE := 38.0
 const NPC_HORN_GAP := 4.0
@@ -208,6 +208,8 @@ const SHOTS := {
 	# Loop 3g-2 (police.md 10, tools/make_sfx.py): the police's and the guards' own sounds, each
 	# set to land where its 3g-1 placeholder sat (by the files' RMS).
 	"police_whoop": -26.0, "megaphone": -14.0, "whistle": -18.0, "scribble": -14.0, "stamp": -17.0, "clank": -9.0,
+	# Road works (works_kit.gd, tools/make_sfx.py): one burst of the jackhammer.
+	"jackhammer": -13.0,
 	# Loop MW-4 (city_life.gd, tools/make_sfx.py): the barks in three sizes, the bike bell, the
 	# running watch, the phone's shutter and the café's door bell.
 	"bark_small": -12.0, "bark_mid": -11.0, "bark_big": -10.0,
@@ -293,7 +295,7 @@ const SHOT_RULES := {
 	"crash": [HIGH, 1, 0.05], "thump_hard": [HIGH, 2, 0.06], "thump_soft": [NORMAL, 2, 0.08], "clang": [HIGH, 1, 0.05],
 	"jar_break": [HIGH, 1, 0.05], "jar_clink": [LOW, 1, 0.08], "scooter_clatter": [NORMAL, 1, 0.06],
 	"police_whoop": [HIGH, 1, 0.0], "megaphone": [HIGH, 1, 0.0], "whistle": [NORMAL, 1, 0.03], "stamp": [NORMAL, 1, 0.0],
-	"scribble": [LOW, 1, 0.0], "clank": [NORMAL, 1, 0.04],
+	"scribble": [LOW, 1, 0.0], "clank": [NORMAL, 1, 0.04], "jackhammer": [LOW, 1, 0.05],
 	"coin": [NORMAL, 2, 0.0], "horn_player": [NORMAL, 1, 0.0], "truck_horn": [NORMAL, 1, 0.0], "rig_horn": [NORMAL, 1, 0.0], "truck_air": [NORMAL, 1, 0.05], "toilet_yell": [NORMAL, 1, 0.06], "toilet_land": [NORMAL, 3, 0.12], "nitro_whoosh": [NORMAL, 1, 0.04],
 	"door_swish": [NORMAL, 1, 0.0], "lift_ding": [NORMAL, 1, 0.0],
 	"birds_a": [LOW, 1, 0.06], "birds_b": [LOW, 1, 0.06], "siren_far": [LOW, 1, 0.0], "dog_far": [LOW, 1, 0.08],
@@ -1255,8 +1257,8 @@ func try_traffic_horn(at: Vector3, two_tone: bool, gain_db: float, reason: int) 
 
 
 func _admit_traffic_horn(at: Vector3, reason: int) -> bool:
-	# The wedding cadence and scripted crazy-driver cues belong to their callers.
-	if reason == HornReason.WEDDING or reason == HornReason.CRAZY:
+	# These short scenes own the cadence of their horns.
+	if reason in [HornReason.WEDDING, HornReason.CRAZY, HornReason.BOAR_CROSSING]:
 		return true
 	if _t < _horn_ready_at:
 		return false

@@ -104,6 +104,27 @@ func _initialize() -> void:
 	_run()
 
 
+## The big speed's 5 must not read as an S (57 km/h read as S7): its top left corner is square, the S's is cut.
+func _check_speed_five() -> void:
+	var ts := TextServerManager.get_primary_interface()
+	var font := FontFile.new()  # on its own: the kit's font lists its fallback as well
+	font.data = (load(UiKit.TITLE_FONT) as FontFile).data
+	font.get_string_size("5S", HORIZONTAL_ALIGNMENT_LEFT, -1, 64)
+	var rid: RID = font.get_rids()[0]
+	var square := []
+	for letter: String in ["5", "S"]:
+		var glyph := ts.font_get_glyph_index(rid, 64, letter.unicode_at(0), 0)
+		var points: PackedVector3Array = ts.font_get_glyph_contours(rid, 64, glyph)["points"]
+		var box := Rect2(points[0].x, points[0].y, 0.0, 0.0)
+		for p in points:
+			box = box.expand(Vector2(p.x, p.y))
+		var tops := [box.position, Vector2(box.position.x, box.end.y)]
+		square.append(Array(points).any(func(p: Vector3) -> bool:
+			return tops.any(func(c: Vector2) -> bool: return c.distance_to(Vector2(p.x, p.y)) < 0.5)))
+	if square != [true, false]:
+		problems.append("the title font's 5 has the S's corners: the speed reads as a letter")
+
+
 ## Design system v2 phase 1: the UI font loads from the game's own folder (a phone build leaves
 ## addons/autopilot out), each weight is its own face, Polish and Ukrainian letters have their own
 ## glyphs, and measure_text agrees with the font a Label draws with.
@@ -354,6 +375,21 @@ func _check_radar_plate(hud: CanvasLayer, tag: String) -> void:
 	hud._frame(0.7)
 	if hud._speed_plate.border_color != normal:
 		problems.append(tag + ": photo border did not restore")
+
+
+## The brake's word, also while the car backs up, stays inside the pedal's rim in both languages.
+func _check_brake_words(hud: CanvasLayer, pt: float, tag: String) -> void:
+	var label: Label = hud._brake_label
+	var old_lang := Lang.code
+	for code: String in ["pl", "en"]:
+		Lang.code = code
+		for key: String in ["lesson_backing", "lesson_brake_title"]:
+			var word: String = (hud as Hud).HintWords.words_of(key)
+			var w := label.get_theme_font("font").get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1,
+					label.get_theme_font_size("font_size")).x
+			if w > hud._brake_plate_rect().size.x - 6.0 * pt:
+				problems.append("%s: the brake's word %s is wider than its pedal" % [tag, word])
+	Lang.code = old_lang
 
 
 ## The first delivery's payout, phone unlock and last line use the real 330 pt receipt.
@@ -1407,8 +1443,10 @@ func _run() -> void:
 	await _check_mac_map_zoom()
 	for screen in SCREENS:
 		states += await _check_screen(screen)
+	await _check_street_speech()
 	await _check_auto_tier()
 	_check_kit_font()
+	_check_speed_five()
 	_check_android_points()
 	_check_feedback_lines()
 	_check_flight_status()
@@ -2444,6 +2482,7 @@ func _check_screen(screen: Vector2i) -> int:
 		await _check_first_receipt(hud, safe, tag)
 		await _check_receipt_offer(hud, safe, tag)
 		_check_radar_plate(hud, tag)
+		_check_brake_words(hud, pt, tag)
 	await _check_lounge(hud, safe, pt, tag)
 	await _check_drift_numbers(hud, pt, tag)
 	# The settings panel, every tab, and the bench card.
@@ -4145,6 +4184,197 @@ func _check_radio_hold(hud: CanvasLayer) -> void:
 ## into the corner), in the car and the helicopter, with a short and a long
 ## line, and checks every bubble that gets a place against the minimap, the zoom buttons, the
 ## wallet and the top row.
+## Sweep the two requested phone layouts with an actual perspective camera.
+## The body and the tail are both part of the reservation and must render.
+func _check_street_speech() -> void:
+	var saved_scale := Access.text_scale
+	var saved_lang := Lang.code
+	for phone: Vector2i in [Vector2i(667, 375), Vector2i(844, 390)]:
+		var vp := SubViewport.new()
+		vp.size = phone
+		vp.own_world_3d = true
+		root.add_child(vp)
+		var hud := Hud.new()
+		vp.add_child(hud)
+		var cam := Camera3D.new()
+		vp.add_child(cam)
+		cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		cam.make_current()
+		var bubbles := Bubbles.new()
+		bubbles.pt = hud.pt
+		bubbles.project = cam.unproject_position
+		hud.add_speech(bubbles)
+		bubbles.set_process(false)
+		var route := TargetRoute.new(hud, null, func() -> Vector3: return Vector3.ZERO, bubbles.project, cam)
+		vp.add_child(route)
+		await process_frame
+		hud.messages.driven = Messages.NEW_PLAYER_S
+		hud.set_next_line(["Kebab · 228 m", "Kebab · 228 m"])
+		var moving_speaker := CharacterBody3D.new()
+		vp.add_child(moving_speaker)
+		moving_speaker.velocity = Vector3(0.0, 0.0, -3.0)
+		for inside: bool in [false, true]:
+			cam.fov = 56.0 if inside else 50.0
+			cam.near = 0.05 if inside else 2.5
+			cam.position = Vector3(0, 1.35, 0.55) if inside else Vector3(0, 6.5, 11.5)
+			cam.rotation_degrees.x = -4.0 if inside else -17.0
+			cam.force_update_transform()
+			hud.set_street_zoom(true, inside, inside, true)
+			route._to_hud(Vector2.ZERO, Vector2.INF, 0.0)
+			var road := hud.street_road()
+			var expected_horizon := cam.unproject_position(cam.position + Vector3.FORWARD * 1000.0)
+			if road.is_empty() or not Vector2(road[0].x, road[0].y).is_equal_approx(expected_horizon):
+				problems.append("street phone %s: corridor lost the real horizon" % [phone])
+			for left: bool in [false, true]:
+				hud.set_left_handed(left)
+				for language: String in ["pl", "en"]:
+					Lang.set_code(language)
+					for scale_: float in [1.0, Access.LARGE_TEXT]:
+						Access.text_scale = scale_
+						hud._mark()
+						for kph: float in [0.0, 10.0, 40.0]:
+							bubbles.clear()
+							bubbles.chatter.clock += 70.0
+							bubbles.chatter.sense(false, kph, false)
+							bubbles.kmh = func() -> float: return kph
+							hud.set_speed(int(kph))
+							hud.messages.tick(70.0, Messages.FREE, kph)
+							var label := "%s Inside %s left %s %s x%.2f at %.0f" % [phone, inside, left, language, scale_, kph]
+							var at := Vector3(-11.0 if left else 11.0, 2.0, -39.0 if kph > 15.0 else -18.0)
+							var speaker: Variant = at
+							if kph == 40.0 and scale_ > 1.0:
+								## A stationary speaker at this speed has too little time at large text.
+								moving_speaker.position = at - Vector3.UP * 2.6
+								speaker = moving_speaker
+							if not bubbles.say_ambient(speaker, "", "Kebab na skróty!", "Shortcut to kebab!"):
+								problems.append(label + ": eligible speaker refused")
+								continue
+							var rows := bubbles.layout()
+							if rows.size() != 1:
+								problems.append(label + ": accepted line has no layout")
+								continue
+							var row: Array = rows[0]
+							var body: Rect2 = row[2]
+							var tri := bubbles.street_tail(row[1], body)
+							var ink: TextParagraph = row[3].para
+							if ink.get_line_count() > (1 if kph > 15.0 else 2) or not hud.bubble_area().encloses(body) or tri.size() != 3:
+								problems.append(label + ": bubble does not fit")
+								continue
+							var tail := Rect2(tri[0], Vector2.ZERO).expand(tri[1]).expand(tri[2])
+							var car := hud.street_car_clear()
+							for part: Rect2 in [body, tail]:
+								if part.intersects(car) or Bubbles.street_road_hit(part, road):
+									problems.append(label + ": bubble or tail covers the projected car or road")
+								for taken in hud.street_clear_rects():
+									if part.grow(6.0 * hud.pt).intersects(taken):
+										problems.append(label + ": bubble or tail covers HUD")
+							if (tri[0] - tri[2]).length() > 28.0 * hud.pt or (tri[1] - tri[2]).length() > 28.0 * hud.pt:
+								problems.append(label + ": street tail exceeds 28 pt")
+			# A driver bumped in the player's own lane answers from beside the road; only the tail crosses it.
+			for metres: float in [9.0, 14.0]:
+				for lane: float in [-3.0, 0.0, 3.0]:
+					bubbles.clear()
+					bubbles.chatter.clock += 70.0
+					bubbles.kmh = func() -> float: return 36.0
+					hud.messages.tick(70.0, Messages.FREE, 36.0)
+					bubbles.chatter.hit(30.0)
+					var driver := "%s Inside %s: driver %.0f m ahead, %.0f m aside" % [phone, inside, metres, lane]
+					if not bubbles.say_reaction(Vector3(lane, 1.9, -metres), "", "Stoję tu od samej Pragi!", "Hey, I'm stuck here!", 3.0, Color.WHITE, 2.6, "bump"):
+						problems.append(driver + ": the answer to a bump was refused")
+						continue
+					var answer: Array = bubbles.layout()[0]
+					if Bubbles.street_road_hit(answer[2], hud.street_road()) or (answer[2] as Rect2).intersects(hud.street_car_clear()):
+						problems.append(driver + ": the answer covers the road or the car")
+			bubbles.clear()
+			if not inside:
+				var car_box := hud.street_car_clear()
+				var slot := hud.line_slot()
+				for tall: float in [44.0, 64.0, 100.0]:
+					var line := hud.line_slot_rect(Vector2(slot.size.x, tall * hud.pt))
+					if not car_box.has_area() or line.position.y < car_box.get_center().y or line.end.y > hud._safe.end.y:
+						problems.append("Behind %s: a %.0f pt line covers the road or leaves the screen" % [phone, tall])
+					if tall < 70.0 and line.intersects(car_box.grow(-8.0 * hud.pt)):
+						problems.append("Behind %s: a two-row line (%.0f pt) touches the car" % [phone, tall])
+				# A warning sent to the top centre, its slot taken, is no line behind the car: following it there
+				# laid the whole HUD out again on every frame.
+				var warning := hud._toast_box
+				var was := [hud._toast_item, hud._placed.duplicate(), warning.visible]
+				var high := Vector2(slot.size.x, 44.0 * hud.pt)
+				var other := Control.new()
+				hud._toast_item = {"priority": Messages.ALERT}
+				hud._placed = {other: hud.line_slot_rect(high)}
+				warning.visible = true
+				hud._place_line(warning, high)
+				if warning.position.y > car_box.position.y or hud._rear_line_moved(warning, car_box):
+					problems.append("Behind %s: a warning at the top keeps the layout dirty" % [phone])
+				hud._placed = {}
+				hud._place_line(warning, high)
+				var settled := not hud._rear_line_moved(warning, car_box)
+				warning.position.y -= 20.0 * hud.pt
+				if not settled or not hud._rear_line_moved(warning, car_box):
+					problems.append("Behind %s: a line behind the car does not follow its slot" % [phone])
+				other.free()
+				hud._toast_item = was[0]
+				hud._placed = was[1]
+				warning.visible = was[2]
+				hud._mark()
+				bubbles.say(Vector3.ZERO, "Kebabulo", "Zawróć, jak tylko będziesz mógł.", "Turn back when you can.")
+				if not bubbles.panel_busy() or bubbles.dialogue_rect().position.y < car_box.get_center().y - 4.0 * hud.pt:
+					problems.append("Behind: portrait unavailable or over the road with no route")
+				bubbles.clear()
+		_check_street_variants(vp, hud, bubbles)
+		vp.free()
+	Lang.set_code(saved_lang)
+	Access.text_scale = saved_scale
+
+
+## Prove selection in each language, the whole-line hold, and retirement
+## when crossing the speed boundary with a line in its entrance.
+func _check_street_variants(vp: SubViewport, hud: Hud, bubbles: Bubbles) -> void:
+	var dialogue := Dialogue.new()
+	dialogue.bubbles = bubbles
+	vp.add_child(dialogue)
+	var group := "street_fit"
+	dialogue.lines[group] = [["Pełne zdanie ma za dużo słów na szybki przejazd.", "It ends in kebab!",
+			{"short": ["Skrót po kebab!", "More kebab!"]}]]
+	Access.text_scale = 1.0
+	for language: String in ["pl", "en"]:
+		Lang.set_code(language)
+		hud.set_speed(40)
+		bubbles.kmh = func() -> float: return 40.0
+		bubbles.chatter.clock += 65.0
+		hud.messages.tick(65.0, Messages.FREE, 40.0)
+		var last: Dictionary = dialogue._last.duplicate()
+		var ahead := Vector3(11.0, 2.0, -39.0)
+		if not dialogue.say_ambient(-ahead, "", group).is_empty() or dialogue._last != last:
+			problems.append("street %s: an invisible speaker spent its catalogue line" % language)
+		if dialogue.say_ambient(ahead, "Dostawca", group).is_empty():
+			problems.append("street %s: eligible catalogue cut refused" % language)
+			continue
+		var paper: Dictionary = bubbles._bubbles[0]
+		var want := "Skrót po kebab!" if language == "pl" else "It ends in kebab!"
+		if paper.line != want or paper.speaker != "" or paper.typing != 0.0 or not is_equal_approx(paper.life, 2.97):
+			problems.append("street %s: wrong cut, heading or reading time" % language)
+		bubbles.kmh = func() -> float: return 40.01
+		bubbles._frame(0.0)
+		if bubbles.count() != 0:
+			problems.append("street %s: speech survived above 40 km/h" % language)
+	hud.set_speed(0)
+	bubbles.kmh = func() -> float: return 0.0
+	bubbles.chatter.clock += 65.0
+	hud.messages.tick(65.0, Messages.FREE)
+	var long_line := "The shopping stays in the boot, the car stays in the jam. Wish them both luck."
+	if not bubbles.say_ambient(Vector3(-11, 2, -25), "", long_line, long_line):
+		problems.append("street %s: a parked legacy three-row line was lost" % vp.size)
+	elif bubbles._bubbles[0].paper.para.get_line_count() != 3 or bubbles._bubbles[0].line != long_line:
+		problems.append("street: a parked legacy line was shortened or wrapped beyond three rows")
+	bubbles.kmh = func() -> float: return 15.01
+	bubbles._frame(0.0)
+	if bubbles.count() != 0:
+		problems.append("street: a parked line survived into passing mode")
+	dialogue.free()
+
+
 func _check_bubble_sweep(hud: CanvasLayer, bubbles: Control, screen: Vector2i, tag: String) -> void:
 	var lines := [["Lewa wolna! Lewa! No dobra, chodnik jest jeden.", "On your left! Left! Fine, there's only one pavement."],
 			["Tak.", ""]]

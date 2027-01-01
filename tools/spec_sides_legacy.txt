@@ -114,7 +114,6 @@ foksal.md
 forest.md
 fort_legionow.md
 franciszkanki_piwna.md
-generation_park_xz.md
 gfk_polonia.md
 gis.md
 gmach_chemii.md
@@ -243,7 +242,6 @@ m38.md
 m39.md
 m4.md
 m40.md
-m5.md
 m6.md
 m8.md
 m9.md
@@ -499,7 +497,6 @@ zabkowska_north_targowa.md
 zabkowska_south_brzeska.md
 zabkowska_south_targowa.md
 zachodni_brzezek.md
-zaglebie_row.md
 zamek.md
 zegar.md
 zielonoswiatkowy.md

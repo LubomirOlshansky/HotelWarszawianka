@@ -414,6 +414,9 @@ static func _free_stall(lead: Traffic.Driver) -> bool:
 
 ## The rolling approach and the stopped negotiation use the same intention.
 static func _try_bypass(traffic: Traffic, d: Traffic.Driver, gap: float, room: float) -> void:
+	# Everybody waits for the animals: nobody swings out round the car that stopped for them.
+	if traffic.crossing_ahead(d):
+		return
 	if traffic.graph.clock >= d.attempt_ready_at and d.route.is_empty():
 		traffic._lane_moves.request(traffic, d, MoveReason.OBSTACLE, -1, room, gap)
 
@@ -868,7 +871,8 @@ class LaneMoves:
 		var now := traffic.graph.clock
 		if d.move_state >= Move.SIGNAL_AND_CHECK:
 			return d.move_reason == reason and d.move_state <= Move.SETTLE
-		if now < d.move_retry or not _eligible(traffic, d):
+		var works := reason == MoveReason.MERGE and _ends_at_works(traffic.graph, d, d.lane)
+		if now < d.move_retry or not _eligible(traffic, d, works):
 			return false
 		if d.move_request >= 0:
 			if reason < d.move_reason:
@@ -892,13 +896,13 @@ class LaneMoves:
 		d.move_state = Move.PREPARE
 		return true
 
-	func _eligible(traffic: Traffic, d: Traffic.Driver) -> bool:
+	func _eligible(traffic: Traffic, d: Traffic.Driver, works := false) -> bool:
 		return d.active and d.reg >= 0 and not d.parked and not d.in_conn and not d.held \
 				and (not d.on_cut or traffic.recovery_lane_in_view(d)) \
 				and not d.arrived and not d.halting and d.back == Traffic.BACK_NONE and d.daze <= 0.0 \
 				and d.stun <= 0.0 and d.nervous_stop_until <= traffic.graph.clock \
 				and traffic.graph.e_lanes[d.edge] > 1 \
-				and (in_brake_view(traffic, d) or traffic.recovery_lane_in_view(d)) \
+				and (works or in_brake_view(traffic, d) or traffic.recovery_lane_in_view(d)) \
 				and absf(d.off - d.off_target) < 0.04
 
 	## The observed episode can outlive a rejected gap. The passing objective cannot.
@@ -1075,7 +1079,8 @@ class LaneMoves:
 		return o.v < STOPPED_V or o.parked or o.held or o.halting
 
 	static func _is_bypass(d: Traffic.Driver) -> bool:
-		return d.move_reason == MoveReason.OBSTACLE or (d.move_reason == MoveReason.OVERTAKE and d.ovt_service)
+		return d.move_reason == MoveReason.OBSTACLE or (d.move_reason == MoveReason.OVERTAKE and d.ovt_service) \
+				or (d.move_reason == MoveReason.MERGE and d.move_obstacle_at < INF)
 
 	static func _obeys_control(traffic: Traffic, d: Traffic.Driver) -> bool:
 		var look := maxf(10.0, d.v * OVT_FREE_SECONDS)
@@ -1325,6 +1330,28 @@ class LaneMoves:
 		return OvertakeStage.GAP_INCENTIVE if target - current - d.politeness * cost >= OVT_INCENTIVE[profile] \
 				else OvertakeStage.FREE_TRAVEL
 
+	static func _ends_at_works(g: LaneGraph, d: Traffic.Driver, lane: int) -> bool:
+		return g.lane_end(d.edge, lane, d.s - d.length * 0.5) < INF
+
+	## A part-lane ending uses the same swept gap and reservation as a baked lane reduction, and the
+	## same steering arc as a way round a parked car: a car that stood still for a gap can still get out.
+	## The first in the queue goes first: one behind it that took the gap would stand across both lanes,
+	## held up by the first one, whose own way out it had reserved.
+	func offer_works_merge(traffic: Traffic, d: Traffic.Driver, end: float) -> void:
+		if end - d.s > maxf(45.0, d.v * 5.0 + 15.0) or d.move_state != Move.FOLLOW:
+			return
+		var g := traffic.graph
+		for o: Traffic.Driver in traffic._lane_cars[g.e_lane0[d.edge] + d.lane]:
+			if o != d and not o.parked and o.s > d.s and o.s < end and o.edge == d.edge and o.move_state < Move.CROSS:
+				return
+		var lane := g.open_lane(d.edge, d.lane, d.s - d.length * 0.5, g.e_s1[d.edge], vehicle_class(d))
+		if lane >= 0 and absi(lane - d.lane) == 1:
+			request(traffic, d, MoveReason.MERGE, lane, 0.0, end - d.s - d.length * 0.5)
+
+	## How near its nose may come to the works: room for the arc, and less once it steers.
+	static func works_gap(d: Traffic.Driver) -> float:
+		return MIN_BYPASS_GAP if d.move_state >= Move.CROSS and d.move_state <= Move.SETTLE else APPROACH_GAP
+
 	## S5m supplies the verified outgoing landing. Use the aligned adjacent lane
 	## which feeds that same landing and leave the selected road to the connector.
 	func offer_merge(traffic: Traffic, d: Traffic.Driver) -> void:
@@ -1447,7 +1474,8 @@ class LaneMoves:
 						or (d.move_wait_since == first.move_wait_since and d.generation < first.generation))):
 					first = d
 			_remove_request(first)
-			if uses_lane_reservation(traffic, first) and _eligible(traffic, first):
+			var works := first.move_reason == MoveReason.MERGE and _ends_at_works(traffic.graph, first, first.lane)
+			if (works or uses_lane_reservation(traffic, first)) and _eligible(traffic, first, works):
 				# Cold tables get one warmup frame. Rejected intentions get a staggered retry.
 				if traffic.graph.road_rules_ready(first.edge):
 					_cancel(traffic, first)
@@ -1557,7 +1585,9 @@ class LaneMoves:
 					_audit_protection(traffic, d, lane, span, before, after)
 				continue
 			stage = maxi(stage, OvertakeStage.PERMITTED_LANE) as OvertakeStage
-			if d.next_edge >= 0 and not graph.lane_allows(e, lane, d.next_edge):
+			# Out of a lane that ends at works a car may turn from the lane that is left.
+			if d.next_edge >= 0 and not graph.lane_allows(e, lane, d.next_edge) \
+					and not (d.move_reason == MoveReason.MERGE and _ends_at_works(graph, d, d.lane)):
 				if passing and audit and traffic.census_overtake_road.is_valid():
 					traffic.census_overtake_road.call(PackedStringArray(["turn_only_lane"]))
 				continue
@@ -1690,7 +1720,8 @@ class LaneMoves:
 			return
 		if d.move_state == Move.DISPLACED:
 			return
-		if not uses_lane_reservation(traffic, d) or d.daze > 0.0 or d.back != Traffic.BACK_NONE:
+		var works_merge := d.move_reason == MoveReason.MERGE and _ends_at_works(graph, d, d.move_from_lane)
+		if not (works_merge or uses_lane_reservation(traffic, d)) or d.daze > 0.0 or d.back != Traffic.BACK_NONE:
 			interrupt(traffic, d, true)
 			return
 		if d.move_state != Move.SIGNAL_AND_CHECK:
@@ -1743,10 +1774,14 @@ class LaneMoves:
 
 	## Check the complete body span against the box margins and the graph's lane rules.
 	static func _legal(graph: LaneGraph, d: Traffic.Driver, from: int, to: int, span: Vector2) -> bool:
+		if graph.lane_closed(d.edge, to, span.x, graph.e_s1[d.edge]):
+			return false
 		if town_approach(d):
 			return graph.lateral_move_allowed(d.edge, from, to, span.x, span.y, vehicle_class(d), false, false, d.v)
 		if in_junction(graph, d.edge, span):
 			return false
+		if d.move_reason == MoveReason.MERGE and _ends_at_works(graph, d, from):
+			return graph.lateral_move_allowed(d.edge, from, to, span.x, span.y, vehicle_class(d), false, false, -1.0, true)
 		var ahead := graph.next_restriction(d.edge, from, span.x)
 		if ahead.x <= span.y - span.x and ahead.y == LaneGraph.Restriction.JUNCTION_APPROACH:
 			return false

@@ -32,6 +32,7 @@ extends SceneTree
 ## Use `--pairs-part=starts` for just the reserved bus, counter and rival arrivals after the handoff.
 ## Use `--pairs-part=handoff` for the restored boar offer alone, without loading the city.
 
+const PauseReasons := preload("res://scripts/pause_reasons.gd")
 const Activity := preload("res://scripts/activity.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Rules := preload("res://scripts/phone_rules.gd")
@@ -49,6 +50,7 @@ const Napkin := preload("res://scripts/napkin.gd")
 const First10 := preload("res://scripts/first10.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Main := preload("res://scripts/main.gd")
+const Hud := preload("res://scripts/hud.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const PlayNow := preload("res://scripts/play_now.gd")
 const PlayStart := preload("res://scripts/play_start.gd")
@@ -172,7 +174,7 @@ func _restored_boar_offer() -> void:
 	var game := Main.new()
 	var rig := Node3D.new()
 	root.add_child(rig)
-	game.hud = Main.Hud.new()
+	game.hud = Hud.new()
 	game.map = Fakes.FlatMap.new()
 	game.car = Main.Car.new()
 	game.heli = Main.Heli.new()
@@ -431,6 +433,10 @@ func _clear() -> void:
 		g._set_flying(false)
 	_put(home)
 	_hush()
+	# A film outlived its run and kept the game stopped behind it (2026-12-31).
+	if g._pause.held(PauseReasons.SCENE) and acts.current() == null:
+		_fail("a run ended", "its film still holds the game's pause")
+		g._pause.release(PauseReasons.SCENE)
 	for i in SETTLE:
 		await process_frame
 		if _on().is_empty():

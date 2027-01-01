@@ -208,13 +208,15 @@ var _clear_ok := false
 
 
 func _init(the_hud: Node = null, lane_graph: LaneGraph = null, vehicle_at := Callable(),
-		to_screen := Callable(), camera: Camera3D = null) -> void:
+		to_screen := Callable(), camera: Camera3D = null, eyes: RefCounted = null) -> void:
 	hud = the_hud
 	graph = lane_graph
 	vehicle = vehicle_at
 	project = to_screen
 	if camera != null:
 		_camera = camera
+		if hud != null and hud.has_method("bind_street_camera"):
+			hud.bind_street_camera(camera, vehicle, project, eyes)
 		_turn_mark = TurnMark.new()
 		_attach_turn_mark.call_deferred()
 		project_entrance = _visible_entrance.bind(camera)
@@ -296,14 +298,15 @@ func tick(dt: float) -> void:
 func _search(at: Vector2, height: float, lane_fallback := false) -> void:
 	_goal = at
 	var hit := graph.snap(at, SNAP_M, Vector2.ZERO, true, false, false, false, height)
-	if hit.is_empty() and lane_fallback:
+	var off_road := hit.is_empty()
+	if off_road and lane_fallback:
 		hit = graph.snap_far(at, height)
 		if hit.is_empty():
 			hit = graph.snap_far(at)
-		if not hit.is_empty():
-			_lane_goal = graph.point_at(hit[0], hit[2], graph.lane_offset(hit[0], hit[1]))
 	if hit.is_empty():
 		return
+	if off_road or graph.works_at(at):
+		_lane_goal = graph.point_at(hit[0], hit[2], graph.lane_offset(hit[0], hit[1]))
 	searches += 1
 	_jumped = true
 	_arrow_jump = true

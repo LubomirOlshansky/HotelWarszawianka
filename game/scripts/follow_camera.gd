@@ -94,6 +94,8 @@ const GATE_TOP := 240.0
 ## Its step along the view ray, m (2.6 m over the ground: under a roof-grid cell, map_builder.gd
 ## ROOF_CELL 4 m, so no cell on the line is stepped over).
 const GATE_STEP := 3.0
+## Crowns within this of a street-level camera are cleared out of its way (m, as far as the car: lens_clear.gdshaderinc).
+const EYE_CLEARS := 13.0
 ## It starts this far along the ray (about 5 m out over the ground): the 4 m cells beside the
 ## vehicle may hold the wall it drives along, which doesn't hide it (a car in plain sight beside
 ## a 33 m block opened the window with 2.5 m); a block standing in front still holds the ray here.
@@ -321,6 +323,11 @@ func sighted() -> bool:
 ## Whether the view is one of eye_view.gd's street-level ones.
 func eyed() -> bool:
 	return mode == VIEW_CHASE or mode == VIEW_CABIN or mode == VIEW_HIGH
+
+
+## The driver's view stands behind the car in the street.
+func behind() -> bool:
+	return mode == VIEW_CHASE or mode == VIEW_HIGH
 
 
 ## The camera's pitch this frame (main.gd's sign: minus degrees over the ground): the rising
@@ -901,14 +908,39 @@ static func crowned(roofs: Object, points: Array[Vector3], back: Vector3) -> boo
 ## ghost.gdshaderinc's `ghost_region` with a plain rim; `scale` is the setting's (settings.gd ghost_scale).
 ## A tree crown's own hole is a car wide, so a crown over the point hides it. The frame's edge is the
 ## caller's test; `basis` and `size` are the camera's. A pavement scene waits for it (pavement_scenes.gd): on a side street most of the way ahead
-## is behind the roofs.
-func shows(roofs: Object, basis: Basis, size: float, pos: Vector3, at: Vector3, scale: float) -> bool:
+## is behind the roofs. Behind the car or inside it (a perspective lens, eye_view.gd) the way to the eye is walked
+## instead, there is no window, and a point asked from itself (`pos` = `at`: "could anybody see it?") is seen.
+func shows(roofs: Object, cam: Camera3D, pos: Vector3, at: Vector3, scale: float) -> bool:
 	if travelling():
 		return false  # Delay pavement placement and scene sightings until the picture settles.
+	if cam.projection == Camera3D.PROJECTION_PERSPECTIVE:
+		return pos == at or not screened(roofs, at + Vector3.UP, cam.global_position, true)
+	var basis := cam.global_transform.basis
+	var size := cam.size
 	var points: Array[Vector3] = [at + Vector3.UP]
 	if crowned(roofs, points, basis.z):
 		return false
 	return not covered(roofs, points, basis.z) or in_window(basis, size, pos, pos + peek_off, points[0], scale)
+
+
+## Whether a house (or, with `leaves`, a tree crown) stands between `at` and a street-level camera at `eye`. The
+## crowns nearest to the camera don't count: the view clears them.
+static func screened(roofs: Object, at: Vector3, eye: Vector3, leaves := false) -> bool:
+	var way := eye - at
+	var far := way.length()
+	if far <= GATE_NEAR:
+		return false
+	way /= far
+	var crowns := leaves and roofs.has_method(&"crown_covers")
+	var t := GATE_NEAR
+	while t < far:
+		var q := at + way * t
+		if float(roofs.roof_height(q.x, q.z)) >= q.y:
+			return true
+		if crowns and far - t > EYE_CLEARS and roofs.crown_covers(q.x, q.y, q.z):
+			return true
+		t += GATE_STEP
+	return false
 
 
 ## Whether `at` lies in the see-through window's ellipse, swept from the vehicle to the peek's point.

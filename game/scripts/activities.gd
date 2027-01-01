@@ -290,6 +290,10 @@ func may_start(a: Activity, retry := false) -> bool:
 		return false
 	if retry:
 		return automatic_admitted(a) and (not player_world_block.is_valid() or str(player_world_block.call(null, false)) == "")
+	# A run cut short by a closed app is the player's own, not an offer: the pause between offers held it for 15-40 s
+	# while the screen said to call the friend (2027-01-01).
+	if a.resume_due and not _own_world.has(a) and player_world_block.is_valid():
+		return str(player_world_block.call(null, false)) == ""
 	var world: Callable = _own_world.get(a, world_free)
 	return bool(world.call())
 
