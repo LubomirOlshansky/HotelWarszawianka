@@ -273,6 +273,8 @@ var _near_gen := -1
 var _cars_gen := 0
 ## The solid of the hard cars that stay while `keep_clear` holds the others of their sector away.
 const KEPT_BODY := "KeptClear_parked"
+## A work site may keep its parked cars at their authored transforms while the player works around them.
+var _pinned_bays: Callable
 ## `keep_clear`: {} or {"hits": Callable, "slots": [[MultiMesh, slot, its own transform]], "cars": Array of Parked}.
 var _cleared := {}
 
@@ -408,6 +410,20 @@ func keep_clear(hits: Callable, gone := Callable()) -> void:
 	for root: Node3D in _roots.values():
 		if is_instance_valid(root):
 			_clear_root(root)
+
+
+## The snow job needs the cars and its snow holes in the same places, even after an earlier push.
+func pin_parked(hits: Callable) -> void:
+	_pinned_bays = hits
+	if not hits.is_valid():
+		return
+	for p: Parked in _off_bay.duplicate():
+		if bool(hits.call(Vector2(p.bay.origin.x, p.bay.origin.z))):
+			_return_car(p.id)
+	for id: String in _car_rest.keys():
+		var bay := id.split(":")
+		if bay.size() == 3 and bool(hits.call(Vector2(float(bay[1]), float(bay[2])))):
+			_return_car(id)
 
 
 ## `keep_clear` on one sector.
@@ -1517,6 +1533,8 @@ func _car_in_way(p: Parked, xf: Transform3D, d: Vector2, upto: float) -> Array:
 ## face it was hit), toward a rest the lane rule allows. False (and `p` as it was) when the only rest
 ## out of the lanes is within PUSH_WEDGED m short of where friction would take it: it cannot move.
 func _start_slide(p: Parked, d: Vector2, speed: float, lever: float) -> bool:
+	if _pinned_bays.is_valid() and bool(_pinned_bays.call(Vector2(p.bay.origin.x, p.bay.origin.z))):
+		return false
 	var was := [p.dir, p.speed, p.speed0, p.gone, p.spin]
 	p.dir = d
 	p.speed = speed
