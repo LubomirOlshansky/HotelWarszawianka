@@ -279,7 +279,8 @@ static func _bay(f: Front, section: Vector2i) -> Vector2:
 		return Vector2.ZERO
 	var start := first + roundi((last - first - width) * (0.38 + f.seed * 0.30))
 	var span := Vector2(f.axis(start), f.axis(start + width))
-	var foot := maxf(f.grid.x, f.clear_at(span))
+	# A sign or a high pavement lifts the bay by whole storeys: its foot never cuts a window.
+	var foot := f.grid.x + maxf(0.0, ceilf((f.clear_at(span) - f.grid.x) / f.grid.y - 0.02)) * f.grid.y
 	var top := f.top - maxf(0.22, float(f.row[3]) + 0.10)
 	var upper := f.grid.x + floorf((top - f.grid.x) / f.grid.y) * f.grid.y
 	if upper - foot >= f.grid.y + 0.4:

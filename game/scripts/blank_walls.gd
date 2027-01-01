@@ -233,17 +233,21 @@ static func _party(d: Drawing, rng: RandomNumberGenerator, main: bool, at_ground
 		var peak := 0.5 if stepped else rng.randf_range(0.35, 0.62)
 		roof.append(Vector2(lerpf(a, b, peak), ridge))
 	roof.append(Vector2(a, eaves))
-	d.face(roof, SCAR_DEPTH, tone)
+	## A low wall has no room for a gable: its trace would read as stray rectangles.
+	var tall := h >= 6.9
+	if tall:
+		d.face(roof, SCAR_DEPTH, tone)
 	## Derive this independently so changing the brick does not reroll the approved flues and windows.
 	if at_ground and rng.randf() < 0.79:
 		var brick_top := minf(d.pavement + rng.randf_range(3.2, 4.0), eaves)
-		# A low wall has no room for the gable that explains the bricks, so they would read as a patch.
-		if profile != 4 and h >= 6.9:
+		if profile != 4 and tall:
 			_brick(d, a, b, foot, brick_top, profile)
 
 	if main:
 		var pipe := x + maxf(0.32, w * 0.055)
-		d.rib(pipe, y + 0.02, r.end.y, 0.07, -0.44)
+		d.rib(pipe, y - FOOT if at_ground else y + 0.02, r.end.y, 0.07, -0.44)
+	if not tall:
+		return
 	## The pulled-down house's floors: thin lines across the scar. The flues stand on the upper one.
 	var slab := INF
 	for i in range(1, 6):

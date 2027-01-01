@@ -16631,6 +16631,7 @@ func _finish_wall_relief(walls: Chunked, neon_rows: Array[Array]) -> void:
 	_relief_sign_reach = 0.0
 	for row in neon_rows:
 		_index_relief_sign(row[1])
+	_reserve_venue_signs()
 	_reserve_chain_fronts()
 	var tiles := {}
 	for job in _relief_jobs:
@@ -16681,6 +16682,18 @@ func _finish_wall_relief(walls: Chunked, neon_rows: Array[Array]) -> void:
 	_section_cornices.clear()
 	_relief_jobs.clear()
 	_relief_signs.clear()
+
+
+## The bars' and shops' own names hang on walls that the running game finds with rays, after this build.
+## tools/survey_venue_signs.gd writes those places down, so that no bay or belt covers a name.
+func _reserve_venue_signs() -> void:
+	var rows: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/venue_signs.json"))
+	if not rows is Dictionary:
+		return
+	for id: String in rows:
+		var r: Array = rows[id]
+		var n := Vector3(r[2], 0.0, r[3]).normalized()
+		_index_relief_sign(Transform3D(Basis(Vector3(n.z, 0.0, -n.x) * float(r[4]), Vector3.UP * 0.01, n), Vector3(r[0], r[5], r[1])))
 
 
 ## Chain fascia and blade signs can also cross the first-floor band. Reserve the shop width
