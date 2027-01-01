@@ -5229,6 +5229,7 @@ func _build_dtc(_site: Dictionary) -> void:
 			continue
 		_g = _ground_under(outline)
 		var g := _g
+		ad_wall_ground[d["osm"]] = g
 		masses.append({"outline": outline, "g": g})
 		# shop: the dark glazed ground floor, its mapped outline (the piers are its jogs) kept at
 		# least DTC_RECESS in from the edge (the photo check: 4-5 m under the cantilever).
@@ -9380,6 +9381,7 @@ func _find_central_point(outline: PackedVector2Array) -> void:
 func _build_central_point(site: Dictionary) -> void:
 	var zone: PackedVector2Array = site["zone"][0]
 	_g = _ground_under(zone)
+	ad_wall_ground["central_point"] = _g
 	_mode = M_STONE
 	for part: Dictionary in site["parts"]:
 		var ring := _pts(part["p"])

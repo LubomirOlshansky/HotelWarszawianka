@@ -21075,7 +21075,7 @@ func _build_props() -> void:
 	glows.resize(shelters.size() / 3)
 	glows.fill(SHELTER_GLOW)
 	_props(_shared["shelter"], _shared["fixture"], shelters, 4.0, none, false, glows, [], &"shelter")
-	StreetAds.build(self, shelters)
+	StreetAds.build(self, shelters, _marks.ad_wall_ground)
 
 
 ## The tram stops' own benches and bins that don't stand in a lamp or a fence, filed so that the map's keep off them.

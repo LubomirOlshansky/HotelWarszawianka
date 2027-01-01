@@ -2908,7 +2908,10 @@ const SRD_SLABS := [Color("#bfb3a2"), Color("#b8ac9c"), Color("#b4a99c")]
 const SRD_GRANITE := Color("#73706a")
 const SRD_IRON := Color("#292d2d")
 const SRD_GLASS := Color("#515a54")
+const SRD_EAST_FRAME := Color("#d7d5c9")
+const SRD_EAST_GLASS := Color("#a1b1ad")
 const SRD_GLAZING := M_PAVILION + 0.75
+const SRD_NAME := "ŚRÓDMIEŚCIE"
 const LUSSI_OSM := "Lussi"
 const LUSSI_AT := Vector2(-1108.5, 525.1)
 const LUSSI_HALF := Vector2(3.0, 1.4)
@@ -3008,7 +3011,9 @@ func _srd_arcade(width: float, lane_side: bool) -> void:
 	var foot := _g + SRD_PLINTH
 	var head := _g + SRD_HEAD
 	_srd_cheeks(width, left, right, SRD_RECESS - 0.05, lane_side)
-	_kquad(left, right, foot, head, SRD_RECESS - 0.05, SRD_IRON)
+	var frame := SRD_EAST_FRAME if lane_side else SRD_IRON
+	var glass := SRD_EAST_GLASS if lane_side else SRD_GLASS
+	_kquad(left, right, foot, head, SRD_RECESS - 0.05, frame)
 	for bay in 5:
 		var u0 := left + pitch * bay
 		var u1 := u0 + pitch - SRD_PIER
@@ -3020,46 +3025,61 @@ func _srd_arcade(width: float, lane_side: bool) -> void:
 		var mid := (u0 + u1) * 0.5
 		var v := SRD_RECESS
 		if lane_side:
-			_srd_panes(u0 + 0.12, u1 - 0.12, _g + 2.58, _g + 3.52, v, 2)
+			_srd_panes(u0 + 0.12, u1 - 0.12, _g + 2.62, _g + 3.49, v, 2, glass, 0.12)
 		var upper_sill := _g + (3.61 if lane_side else 2.58)
-		_srd_panes(u0 + 0.12, u1 - 0.12, upper_sill, head - 0.15, v, 2)
+		_srd_panes(u0 + 0.12, u1 - 0.12, upper_sill, head - 0.15, v, 2, glass)
 		if bay in [1, 3]:
-			_srd_panes(mid - 0.95, mid + 0.95, foot + 0.24, _g + 2.40, v + 0.037, 2)
-			_srd_panes(u0 + 0.12, mid - 1.04, foot + 0.14, _g + 2.48, v, 1)
-			_srd_panes(mid + 1.04, u1 - 0.12, foot + 0.14, _g + 2.48, v, 1)
+			var door_half := 1.10 if lane_side else 0.95
+			var door_sill := foot + (0.14 if lane_side else 0.24)
+			var door_head := _g + (2.38 if lane_side else 2.40)
+			var side_sill := foot + (0.38 if lane_side else 0.14)
+			_srd_panes(mid - door_half, mid + door_half, door_sill, door_head, v + 0.037, 2, glass)
+			_srd_panes(u0 + 0.12, mid - door_half - 0.09, side_sill, _g + 2.48, v, 1, glass)
+			_srd_panes(mid + door_half + 0.09, u1 - 0.12, side_sill, _g + 2.48, v, 1, glass)
 			if lane_side:
-				for dx: float in [-0.15, 0.15]:
-					_kquad(mid + dx - 0.08, mid + dx + 0.08, _g + 1.25, _g + 1.33, v + 0.08, PAL_ALUMINIUM)
+				for side: float in [-1.0, 1.0]:
+					var handle := mid + side * 0.29
+					_kquad(handle - 0.045, handle + 0.045, _g + 1.14, _g + 1.53, v + 0.08, SRD_IRON)
 		else:
-			_srd_panes(u0 + 0.12, u1 - 0.12, foot + 0.30, _g + 2.48, v, 2)
-		if lane_side and bay in [0, 2]:
-			_srd_notice(mid - 1.0, v, bay == 2)
+			_srd_panes(u0 + 0.12, u1 - 0.12, foot + 0.30, _g + 2.48, v, 2, glass)
+		if lane_side:
+			if bay == 2:
+				_srd_timetable(mid - 1.02, v, Color("#e9bf38"))
+				_srd_timetable(mid + 1.02, v, Color("#f4f0e5"))
+			elif bay in [0, 4]:
+				_srd_poster(mid - 0.55, v, 1 if bay == 0 else 4)
+	if lane_side:
+		_srd_east_letters(width * 0.5)
 
 
 ## Size the glass inside each real iron opening. The gaps expose the dark frame.
-func _srd_panes(left: float, right: float, y0: float, y1: float, v: float, count: int) -> void:
-	var pitch := (right - left + 0.075) / count
+func _srd_panes(left: float, right: float, y0: float, y1: float, v: float, count: int,
+		glass := SRD_GLASS, gap := 0.075) -> void:
+	var pitch := (right - left + gap) / count
 	for i in count:
 		var u := left + i * pitch
-		_kquad(u, u + pitch - 0.075, y0, y1, v, SRD_GLASS, SRD_GLAZING)
+		_kquad(u, u + pitch - gap, y0, y1, v, glass, SRD_GLAZING)
 
 
-## A departures board or an original poster inside the sash.
-func _srd_notice(u: float, v: float, timetable: bool) -> void:
-	var foot := _g + 0.99
-	var top := _g + 2.22
-	var paper := Color("#353d3e") if timetable else Color("#d9c7a2")
-	_kquad(u - 0.58, u + 0.58, foot, top, v + 0.045, SRD_IRON)
-	_kquad(u - 0.53, u + 0.53, foot + 0.06, top - 0.06, v + 0.079, paper)
-	if timetable:
-		_kquad(u - 0.47, u + 0.47, top - 0.32, top - 0.13, v + 0.112, Color("#426781"))
-		for i in 4:
-			var y := foot + 0.17 + i * 0.16
-			_kquad(u - 0.45, u - 0.29, y, y + 0.05, v + 0.112, Color("#dfb974"))
-			_kquad(u - 0.18, u + 0.43, y, y + 0.05, v + 0.112, Color("#ccc5b5"))
-	else:
-		var kit := MeasuredGroundKit.on(self)
-		kit._gf_poster(u - 0.51, u + 0.51, foot + 0.09, top - 0.09, v + 0.084, paper, 0)
+## Yellow departures and white arrivals, with large ruled rows visible through the arcade.
+func _srd_timetable(u: float, v: float, paper: Color) -> void:
+	var foot := _g + 1.03
+	_kquad(u - 0.94, u + 0.94, foot, foot + 1.40, v + 0.045, SRD_IRON)
+	_kquad(u - 0.86, u + 0.86, foot + 0.08, foot + 1.32, v + 0.079, paper)
+	_kquad(u - 0.73, u + 0.73, foot + 1.01, foot + 1.21, v + 0.112, SRD_IRON)
+	for row in 3:
+		var y := foot + 0.23 + row * 0.24
+		_kquad(u - 0.72, u - 0.45, y, y + 0.075, v + 0.112, SRD_IRON)
+		_kquad(u - 0.28, u + 0.70, y, y + 0.075, v + 0.112, SRD_IRON)
+
+
+func _srd_poster(u: float, v: float, motif: int) -> void:
+	var foot := _g + 0.84
+	var paper := Color("#eee1c1")
+	_kquad(u - 0.79, u + 0.79, foot, foot + 1.62, v + 0.045, SRD_IRON)
+	_kquad(u - 0.71, u + 0.71, foot + 0.08, foot + 1.54, v + 0.079, paper)
+	MeasuredGroundKit.on(self)._gf_poster(u - 0.68, u + 0.68, foot + 0.10, foot + 1.52,
+			v + 0.083, paper, motif)
 
 
 ## The street portal has a stone frame, a pane grid, and a single wide granite step.
@@ -3078,7 +3098,9 @@ func _srd_portal(width: float, aleje: bool, shop: bool) -> void:
 		_kbox(left - 0.01, left + 0.22, -0.34, 0.07, foot, head, stone)
 		_kbox(right - 0.22, right + 0.01, -0.34, 0.07, foot, head, stone)
 		_kbox(left + 0.22, right - 0.22, -0.34, 0.07, head - 0.21, head, stone)
-		_kbox(left - 0.24, right + 0.24, -0.80, 0.81, _g - 0.18, foot, SRD_GRANITE)
+		var step := _lrect(Rect2(left - 0.24, -0.80, right - left + 0.48, 1.61))
+		_prism(step, _g - 0.18, foot, SRD_GRANITE, SRD_GRANITE.darkened(0.1), M_STONE, M_STONE)
+		_collide_span(step, _g - 0.18, foot)
 		_srd_roof_letters(u)
 	var rows := 4 if aleje else 1
 	var columns := 5 if aleje else 1
@@ -3092,12 +3114,22 @@ func _srd_portal(width: float, aleje: bool, shop: bool) -> void:
 		kit_letters("LUZIK", u, _g + 2.46, 0.50, Color("#fff0c6"))
 
 
+## Raised cut faces on a rail, in front of the pale cornice on the westbound approach.
+func _srd_east_letters(u: float) -> void:
+	const HEIGHT := 0.90
+	var span := PixelFont.width(SRD_NAME) * HEIGHT / 7.0
+	var foot := _g + 4.74
+	_kbox(u - span * 0.5, u + span * 0.5, 0.04, 0.46, foot - 0.045, foot, SRD_GRANITE)
+	kit_face(0.40)
+	kit_letters(SRD_NAME, u, foot, HEIGHT, Color("#263741"), M_LAMP + 0.5)
+	kit_face(0.0)
+
+
 ## Cut metal letters on a rail, with the lit faces in the shared building material.
 func _srd_roof_letters(u: float) -> void:
-	const WORD := "ŚRÓDMIEŚCIE"
 	const PIXEL := 0.117
 	const INK := Color("#324e5f")
-	var span := PixelFont.width(WORD) * PIXEL
+	var span := PixelFont.width(SRD_NAME) * PIXEL
 	_kbox(u - span * 0.5 - 0.10, u + span * 0.5 + 0.10, -0.17, 0.01,
 			_g + SRD_CORNICE, _g + SRD_CORNICE + 0.10, SRD_IRON)
 	var left := _w(u - span * 0.5, -0.01)
@@ -3106,7 +3138,7 @@ func _srd_roof_letters(u: float) -> void:
 	var back := -normal * 0.10
 	var right := Vector3(_a.x, 0.0, _a.y) * PIXEL
 	var down := Vector3.DOWN * PIXEL
-	for r in PixelFont.rects(WORD):
+	for r in PixelFont.rects(SRD_NAME):
 		var a := origin + right * r.position.x + down * r.position.y
 		var b := right * r.size.x
 		var c := down * r.size.y
@@ -3116,7 +3148,7 @@ func _srd_roof_letters(u: float) -> void:
 		_quad(a + back, a + b + back, a + b + c + back, a + c + back, -normal, INK)
 
 	var pixels: Dictionary[Vector2i, bool] = {}
-	PixelFont.each_pixel(WORD, 0, func(x: int, y: int) -> void: pixels[Vector2i(x, y)] = true)
+	PixelFont.each_pixel(SRD_NAME, 0, func(x: int, y: int) -> void: pixels[Vector2i(x, y)] = true)
 	for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 		var along := Vector2i(absi(side.y), absi(side.x))
 		var edge_normal := (right * side.x + down * side.y).normalized()
@@ -3208,6 +3240,7 @@ func _build_lussi(_site: Dictionary) -> void:
 			_g + LUSSI_ROOF, PAL_ROOF_DARK, M_STONE, PAL_ROOF_DARK)
 	_collide_span(ring, _g - 0.35, _g + LUSSI_ROOF)
 	var streetward := _b
+	var east := _a
 	var w := kit_front_out(ring[3], ring[2], streetward)
 	kit_night("glass_lantern")
 	var bays := kit_rhythm(0.62, w - 0.50, [2, 1, -1])
@@ -3227,6 +3260,13 @@ func _build_lussi(_site: Dictionary) -> void:
 		kit_lesenes(u, u + 0.33, _g + 2.045, _g + 2.615, 1, PAL_SIGNAL_RED, 0.33)
 	_usign("LUZIK", 2.57, -0.27, _g + 2.185, streetward, 2.8, 0.50, Color.WHITE)
 	_usign("ZAPIEKANKI", 2.57, -0.27, _g + 2.015, streetward, 2.8, 0.27, Color.WHITE)
+	# The approach first sees the short east end of the stall.
+	w = kit_front_out(ring[1], ring[2], east)
+	_kquad(0.06, w - 0.06, _g + 0.12, _g + 1.98, 0.028, Color("#a32728"))
+	_kquad(0.06, w - 0.06, _g + 1.98, _g + 2.62, 0.028, PAL_IRON)
+	kit_face(0.028)
+	# Bias the word towards the street end of the fascia, clear of the foreground post in j4.
+	kit_letters("LUZIK", w * 0.41, _g + 2.08, 0.46, Color("#fff0c6"), M_LAMP)
 
 
 ## The WKD commuter line's two stops on the map, built from F's Mac photo gather (Commons photos

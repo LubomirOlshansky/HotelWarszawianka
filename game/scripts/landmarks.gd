@@ -3793,6 +3793,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 	pocket_rings.clear()
 	fp_openings.clear()
 	fp_storeys.clear()
+	ad_wall_ground.clear()
 	aviation.clear()
 	aviation_colours.clear()
 	_aviation_keep.clear()

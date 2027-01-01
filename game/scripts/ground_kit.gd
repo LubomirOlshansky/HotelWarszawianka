@@ -689,8 +689,7 @@ func _gf_grade(units: Array[Dictionary], levels: Array[float], i: int, x: float)
 
 
 ## Narrow highlights on broad roller slats read at a distance without individual corrugations.
-func _gf_shutter(l: float, r: float, y: float, h: float, v: float) -> void:
-	var metal := Color("#889497")
+func _gf_shutter(l: float, r: float, y: float, h: float, v: float, metal := Color("#889497")) -> void:
 	_kquad(l, r, y, h, v, metal)
 	var n := maxi(1, roundi((h - y) / 0.24))
 	for i in n:
@@ -1430,9 +1429,15 @@ func _gf_display(row: GroundRow, l: float, r: float, y: float, h: float, unit: D
 	var v := row.glass
 	var mid := (l + r) * 0.5
 	var paint := Color(unit.get("paint", "#302829"))
+	var shut: Variant = unit.get("closed", false)
+	if row.street_row and shut:
+		_gf_shutter(l, r, y, h, v, Color(shut) if shut is String else paint)
+		return
 	var transom: bool = unit.get("transom", s % 2 == 0) or unit.has("band") or unit.has("neon")
 	var rail := h - 0.49 if transom else h
-	if row.street_row:
+	if row.street_row and unit.get("dark", false):
+		_kquad(l, r, y, h, v, Color("#1c191e"), GF_DARK)
+	elif row.street_row:
 		_gf_row_interior(row, l, r, y, rail, h, unit, trade, s, transom)
 	elif trade.is_empty() and unit.has("poster"):
 		_kquad(l - 0.04, r + 0.04, y - 0.04, h + 0.04, v - 0.03, Color(unit.poster))
@@ -1857,10 +1862,10 @@ func _gf_bay(row: GroundRow, l: float, r: float, g: float, unit: Dictionary, hea
 	else:
 		var wall := _gf_wall_paint(row, l)
 		var mode := _lit_flat((l + r) * 0.5, y) if trade.is_empty() else kit_shop_glass(trade, s)
-		if row.street_row:
-			mode = GF_ROW_GLASS[int(unit.get("interior", 0)) % 3]
-		elif unit.get("dark", false) or unit.get("closed", false):
+		if unit.get("dark", false) or unit.get("closed", false):
 			mode = GF_DARK
+		elif row.street_row:
+			mode = GF_ROW_GLASS[int(unit.get("interior", 0)) % 3]
 		if rise > 0.0:
 			_gf_arch(row, l, r, spring, rise, row.glass, GF_IRON, mode)
 		else:
@@ -1970,7 +1975,12 @@ func _gf_measured(row: GroundRow, l: float, r: float, levels: Array[float], spec
 		var rec := _gf_bay(row, a, b, g, unit, spec.get("head", "flat"), trade, s)
 		if row.street_row:
 			var source: Dictionary = sources.get(i, {})
-			if unit.k == "shop" or not source.is_empty():
+			if unit.has("venue_sign"):
+				var sign_width := float(unit.venue_sign.w)
+				var sign_height := minf(row.sign_h, row.sign_top - row.head - 0.025)
+				rec.venue_sign = {"id": unit.venue_sign.id,
+						"box": Rect2(u - sign_width * 0.5, row.sign_top - sign_height, sign_width, sign_height)}
+			elif unit.k == "shop" or not source.is_empty():
 				var board := _gf_row_board(row, rec.u, unit, source, s, previous)
 				rec.board = board
 				previous = board.paint
@@ -2000,7 +2010,7 @@ func _gf_measured(row: GroundRow, l: float, r: float, levels: Array[float], spec
 	if row.street_row:
 		for awning: Dictionary in awnings:
 			for rec in records:
-				if not rec.has("board"):
+				if rec.kind not in ["window", "shop", "door"]:
 					continue
 				var from := maxf(float(awning.span[0]), rec.u.x - l)
 				var to := minf(float(awning.span[1]), rec.u.y - l)
