@@ -2002,6 +2002,9 @@ func _pf_painted(width: float, h: float, gf: float, fh: float, bays: int, wall: 
 	var y_top := h - 0.05
 	var floors_top := gf - 0.25 + floorf((h - gf) / fh) * fh
 	var rows: Array = [] if own_ground else [[0.0, gf - 0.25, 0.0, grid.x, base]]
+	if not own_ground and map.has_method("_note_photo_shop_line"):
+		map._note_photo_shop_line(st, pa, _a, _b, width, Vector2(u0, (u1 - u0) / width),
+				code, base, _g, gf - 0.25, h)
 	rows.append([gf - 0.25, minf(floors_top, y_top), grid.x, grid.x + (minf(floors_top, y_top) - gf + 0.25) / fh * grid.y, wall])
 	for r: Array in rows:
 		_quad(Vector3(pa.x, _g + r[0], pa.y), Vector3(pb.x, _g + r[0], pb.y), Vector3(pb.x, _g + r[1], pb.y), Vector3(pa.x, _g + r[1], pa.y),

@@ -2667,13 +2667,15 @@ var _shared_vars: Array[StringName] = []  # the instance state the parts share (
 
 
 ## The part scripts, loaded in order the first time (main thread: Landmarks.new runs there).
-static func part_scripts() -> Dictionary:
+static func part_scripts(needed: Array = PARTS) -> Dictionary:
 	_part_lock.lock()
-	if _part_scripts.is_empty():
-		for name in PARTS:
+	var scripts := {}
+	for name: String in needed:
+		if not _part_scripts.has(name):
 			_part_scripts[name] = load(PART_DIR + name + ".gd")
+		scripts[name] = _part_scripts[name]
 	_part_lock.unlock()
-	return _part_scripts
+	return scripts
 
 
 ## One object of every part, and which part answers which function. A name two parts define is
@@ -2722,6 +2724,17 @@ func _run(fn: StringName, args: Array = []) -> Variant:
 			o.set(n, type_convert(null, typeof(v)))
 	v = null
 	return r
+
+## Recover the prop exclusions from saved map data when a packed city has no landmark builder.
+static func prop_exclusions(platforms: Array) -> Array:
+	var scripts := part_scripts(["ratusz_stops", "marszalkowska_slabs"])
+	var ratusz: RefCounted = scripts["ratusz_stops"].new()
+	ratusz.data = {"platforms": platforms}
+	ratusz._find_ratusz_stops()
+	var slabs: RefCounted = scripts["marszalkowska_slabs"].new()
+	slabs._find_marszalkowska_slabs()
+	return ratusz.prop_free + slabs.prop_free
+
 
 func _init(builder, map_data: Dictionary) -> void:
 	map = builder

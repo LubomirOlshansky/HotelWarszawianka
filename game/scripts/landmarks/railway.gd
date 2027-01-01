@@ -103,15 +103,6 @@ const CEN_STEPS := 6     # profile pieces per half bay
 const CEN_FOLDS := [[-42.6, -65.7, 66.1, 18.0], [-20.6, -69.9, 70.2, 16.7], [0.4, -68.5, 68.7, 17.9],
 		[21.2, -70.0, 70.1, 16.7], [43.2, -65.9, 66.1, 18.0]]
 const CEN_VAULT := Color("#64896a")
-## The six stairs of the passage under the avenue: middle, direction down, half length.
-const CEN_VAULTS := [
-	[Vector2(-1467.3, 672.8), Vector2(-0.9423, 0.3348), 7.0],
-	[Vector2(-1463.4, 685.3), Vector2(-0.9423, 0.3348), 7.0],
-	[Vector2(-1366.8, 639.5), Vector2(0.9423, -0.3348), 7.0],
-	[Vector2(-1363.8, 648.8), Vector2(0.9423, -0.3348), 7.0],
-	[Vector2(-1357.3, 669.2), Vector2(0.9423, -0.3348), 7.0],
-	[Vector2(-1469.4, 652.2), Vector2(-0.9423, 0.3348), 7.0],
-]
 const CEN_END := Color("#b9b7b0")  # the shells' end faces, grey under the white fascia
 
 ## The station hall's glass box under the flat overhanging slab, and under the slab the roof's
@@ -178,7 +169,7 @@ func _build_centralna(site: Dictionary) -> void:
 ## 2026): a barrel of ribbed sheet 14 m long on fat round posts, a low stone wall under the glass on
 ## three sides, posters towards the pavement. The middle of the plan, then the direction down the stair.
 func _centralna_vault(at: Vector2, down: Vector2, half: float) -> void:
-	const HW := 2.7
+	const HW := CEN_VAULT_W
 	var side := Vector2(-down.y, down.x)
 	var foot := _ground_under(_oriented_box(at, down, side, half, HW))
 	_mode = M_STONE
@@ -187,11 +178,11 @@ func _centralna_vault(at: Vector2, down: Vector2, half: float) -> void:
 	for k in 5:
 		var p: Vector2 = arc[k]
 		var q: Vector2 = arc[k + 1]
-		var a := at + side * (p.x * (HW + 0.35))
-		var b := at + side * (q.x * (HW + 0.35))
+		var a := at + side * (p.x * (HW + CEN_VAULT_OVER))
+		var b := at + side * (q.x * (HW + CEN_VAULT_OVER))
 		var e := down * (half + 0.4)
 		var n2 := side * (p.y - q.y) * -1.0
-		var normal := Vector3(-n2.x, (q.x - p.x) * (HW + 0.35), -n2.y).normalized()
+		var normal := Vector3(-n2.x, (q.x - p.x) * (HW + CEN_VAULT_OVER), -n2.y).normalized()
 		var tone := CEN_VAULT.lightened([0.0, 0.05, 0.12, 0.07, 0.02][k])
 		var v0 := Vector3(a.x - e.x, foot + p.y, a.y - e.y)
 		var v1 := Vector3(a.x + e.x, foot + p.y, a.y + e.y)

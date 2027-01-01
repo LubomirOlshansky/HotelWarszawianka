@@ -1244,11 +1244,10 @@ fi
 # side by side: from the title, in the view from behind, with the player's own collisions and fences.
 opening_play() {
 	local pick t0=$EPOCHREALTIME
-	local -a pids homes picks=(story boars)
+	local -a pids picks=(story boars)
 	for pick in $picks; do
-		# Each its own user folder: two games that start together make the same shader cache folder, and one fails.
-		homes+=($(mktemp -d ${TMPDIR:-/tmp}/opening-play-XXXXXX))
-		XDG_DATA_HOME=$homes[-1] GODOT=$(command -v $GODOT) limited $STEP_LIMIT python3 -I tools/opening_play.py --pick=$pick > $logs/opening-play-$pick.log 2>&1 &
+		# playtest.py gives each game its own user data folder.
+		GODOT=$(command -v $GODOT) limited $STEP_LIMIT python3 -I tools/opening_play.py --pick=$pick > $logs/opening-play-$pick.log 2>&1 &
 		pids+=($!)
 	done
 	local i code
@@ -1263,7 +1262,6 @@ opening_play() {
 			row FAIL "opening-play $pick" $secs "exit $code: ${line:-no verdict line} ($logs/opening-play-$pick.log)"
 		fi
 	done
-	for i in $homes; do python3 -I tools/safe_rm.py --root ${TMPDIR:-/tmp} $i > /dev/null; done
 }
 
 skip_prebuilt() {
@@ -2461,6 +2459,8 @@ for s in $want; do
 		campus) check campus '^check_campus:' --script res://tools/check_campus.gd ;;
 		# The tram fleet: the newest tram, the old pairs and today's, on the real tracks.
 		tramfleet) check tramfleet '^check_tram_fleet:' --script res://tools/check_tram_fleet.gd ;;
+		# The gravel and green track profiles in the ground surface, including their end ramps.
+		trambeds) check trambeds '^check_tram_beds:' --quit-after 120 --script res://tools/check_tram_beds.gd -- --nosave ;;
 		# The railway (docs/design/railway.md T1): the trains on the rail tracks.
 		trains) check trains '^check_trains:' --script res://tools/check_trains.gd ;;
 		# Random rain showers (weather.gd, F 2026-12-05): the envelope, the gaps, the hold, the modes, the flags.

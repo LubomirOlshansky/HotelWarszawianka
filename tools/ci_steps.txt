@@ -401,6 +401,7 @@ trafficbodies        quick
 trafficlevels        smoke
 trafficsounds        quick
 trains               quick
+trambeds             quick
 tramfleet            quick
 tramstops            quick
 treepaths            smoke

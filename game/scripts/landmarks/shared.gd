@@ -1415,6 +1415,31 @@ const MK_APPROACH := 13.0
 
 # --- the plan, shared with map_builder.gd and city_barriers.gd ---------------------------------
 
+## Centralna's green canopies (railway.gd _centralna_vault draws them; map_builder.gd asks here).
+## The six stairs of the passage under the avenue: middle, direction down, half length.
+const CEN_VAULTS := [
+	[Vector2(-1467.3, 672.8), Vector2(-0.9423, 0.3348), 7.0],
+	[Vector2(-1463.4, 685.3), Vector2(-0.9423, 0.3348), 7.0],
+	[Vector2(-1366.8, 639.5), Vector2(0.9423, -0.3348), 7.0],
+	[Vector2(-1363.8, 648.8), Vector2(0.9423, -0.3348), 7.0],
+	[Vector2(-1357.3, 669.2), Vector2(0.9423, -0.3348), 7.0],
+	[Vector2(-1469.4, 652.2), Vector2(-0.9423, 0.3348), 7.0],
+]
+const CEN_VAULT_W := 2.7  # from a canopy's middle to its walls; the roof reaches CEN_VAULT_OVER past them
+const CEN_VAULT_OVER := 0.35
+
+
+## Whether a point lies under one of the green canopies, or within `room` of it (map_builder.gd keeps
+## the tram poles out of them).
+static func under_centralna_vault(p: Vector2, room: float) -> bool:
+	for row: Array in CEN_VAULTS:
+		var d: Vector2 = p - row[0]
+		var down: Vector2 = row[1]
+		if absf(d.dot(down)) < float(row[2]) + 0.4 + room and absf(d.cross(down)) < CEN_VAULT_W + CEN_VAULT_OVER + room:
+			return true
+	return false
+
+
 ## Whether plan point p lies on the viaduct's ring (grown by `grow` metres all round): the bake's
 ## own structures there are left to this model.
 static func mk_covers(p: Vector2, grow := 0.0) -> bool:

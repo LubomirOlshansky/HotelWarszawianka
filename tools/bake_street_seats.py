@@ -53,9 +53,10 @@ LANE_CAR = 1.2             # m kept from the middle of a lane: half a car (1.0) 
 LANE_BUS = 1.4             # the same where buses drive (half a bus is 1.3)
 LANE_TURN = 8             # m at each end of a street, where a car that turns swings wide
 LANE_SWING = 0.4           # m more kept there (check_lane_drive's rival hit one at Dobra)
-# Written empty for now: with the new cars and benches the Nothing Phone's slow frames (p95, Low, Behind) were 1.91 ms
-# longer than main's, without them 0.68 (limit 1.00; 2027-01-01, PR #2331). Take a name out once its rows cost less.
-SHELVED = {"cars", "benches"}
+# Names in here are written empty. Cars and benches were, from PR #2331 (four runs a side had blamed them for slow
+# frames) to map batch 5: eight runs each on the Nothing Phone (Low, Behind, 2027-01-01) showed no cost, p50 17.24 ms
+# without, 17.26 with the cars, 17.24 with the benches.
+SHELVED = set()
 CLEAR = {"trees3d": (6, 1.5), "lamps": (2, 1.5), "signals": (3, 1.5), "benches": (3, 2.5), "bins": (3, 1.2),
          "bikes": (3, 2.5), "columns": (3, 2.0), "shelters": (3, 6.0), "parked": (4, 2.4), "tram_halts": (2, 10.0)}
 

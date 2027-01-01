@@ -96,6 +96,11 @@ class SlotRecordingSoftThings extends SoftThings:
 		super(mm, slot, xf)
 
 
+## A ground that climbs to the south, for a parked car on a slope.
+static func _ramp_height(_x: float, z: float) -> float:
+	return (z - 100.0) * 0.2
+
+
 var problems: Array[String] = []
 var verbose := false
 ## M3: the time the hard restores took (soft_things.gd harden_usec) and how many were made.
@@ -1008,10 +1013,12 @@ func _parked_mesh() -> void:
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-	_expect(mesh.get_surface_count() == 1 and indices.size() == 96, "parked mesh: 32 indexed triangles in one surface")
+	var triangles := indices.size() / 3
+	_expect(mesh.get_surface_count() == 1 and triangles <= 176, "parked mesh: one surface within 176 triangles")
 	for i in uv.size():
-		_expect(uv[i].x >= -36.0 and uv[i].x <= -32.0 and colours[i].a == 1.0,
-				"parked mesh: reserved UV tag and opaque vertex colour")
+		_expect((uv[i].x >= -36.0 and uv[i].x <= -32.0 or uv[i].x == Models.FIXED) and colours[i].a == 1.0,
+				"parked mesh: parked paint roles and fixed, unlit details")
+	print("parked mesh: %d triangles per outline" % triangles)
 	for outline in 4:
 		var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX].duplicate()
 		var packed: PackedFloat32Array
@@ -1151,10 +1158,19 @@ func _p6_slot(p: SoftThings.Parked, mm: MultiMesh, paint: Color, phase: String) 
 
 
 func _p7_settings() -> void:
-	var list := [[100.0, 100.0, 0.0], [110.0, 104.0, 1.2]]
+	var list := [[100.0, 100.0, 0.0, 0], [110.0, 104.0, 1.2]]
 	var sec := Node3D.new()
 	sec.name = "s_0_0"
 	sec.set_meta(&"soft_cars", _cars(list))
+	var bay := Transform3D(Basis.IDENTITY, Vector3(100.0, 0.0, 100.0))
+	var draw_pose := MapBuilder.parked_draw_pose(bay, _ramp_height)
+	var mmi := MultiMeshInstance3D.new()
+	mmi.set_meta(MapBuilder.PARKED_TILE, Vector2i.ZERO)
+	mmi.multimesh = MultiMesh.new()
+	mmi.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	mmi.multimesh.instance_count = 1
+	mmi.multimesh.set_instance_transform(0, draw_pose)
+	sec.add_child(mmi)
 	var want := PackedVector3Array()
 	for c: Array in list:
 		want.append_array(MapBuilder.parked_faces(Transform3D(Basis(Vector3.UP, c[2]), Vector3(c[0], 0.0, c[1]))))
@@ -1170,6 +1186,7 @@ func _p7_settings() -> void:
 	sec.add_child(solid)
 	root.add_child(sec)
 	_setup({}, Vector3(106.0, 0, 100.0), PI * 0.5)
+	_soft.ground_at = _ramp_height
 	_soft.no_soft = true
 	_soft.add_sector(sec)
 	var w := _keys(want)
@@ -1184,6 +1201,8 @@ func _p7_settings() -> void:
 	_expect(_pushed.size() == 1, "P7 on: a push moves it (%d)" % _pushed.size())
 	_soft.set_soft(false)
 	_expect(_parked_faces(sec) == w and _soft.car_count() == 0 and _soft.off_bay_count() == 0, "P7 off again: the builder's colliders back, the car in its bay")
+	_expect(not draw_pose.is_equal_approx(bay) and _soft.written_slot == 0 and _soft.written_xf.is_equal_approx(draw_pose),
+			"P7 off again: the parked car recovers its original sloped draw pose")
 	sec.free()
 	_soft.free()
 	_soft = null

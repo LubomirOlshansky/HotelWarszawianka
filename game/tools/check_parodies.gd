@@ -32,6 +32,8 @@ const PixelFont := preload("res://scripts/pixel_font.gd")
 const Neon := preload("res://scripts/neon_signs.gd")
 const Props := preload("res://scripts/props.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
+const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 
 ## Two older kebab_order lines (loop 2b) over the Polish bubbles' 70: not this loop's words to
 ## change (BACKLOG "From loop MW-2").
@@ -142,9 +144,11 @@ func _run() -> void:
 	_check_fields(lines)
 	_check_glow()
 	var wall := await _check_wall(sf)
+	await _check_venue_surveys(sf)
 	var tick_us := _check_hooks(sf, dlg, hud, wallet, eggs)
 	var tris := _check_meshes()
 	await _check_sector_steps(sf)
+	_check_sector_budget(sf)
 	await _check_signs_reader(sf)
 	if problems.is_empty():
 		print("check_parodies: OK (stamp card, detour once, couriers; %d Frogs, %d at 2 triple corners, %d venues, %d Leżaks in %d zones, %d metro entrances, %d Rowerilo docks; no brand, lines ≤ 70, font; wall %.2f m; stamps, free hot dog once, knock, eggs easter_rechotka easter_lezak once; setup %.0f ms, hook %.1f µs a frame; Frogs %d, Leżak %d, Pędzik %d, wedge %d triangles)" % [
@@ -291,22 +295,6 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 		_expect(ok, "venue %s: no building's wall within reach of %.0f, %.0f" % [v["id"], road.x, road.y])
 	# The tired tube hashes its seed: interpolated, it differs in the last bits and the word breaks up into dots.
 	_expect(FileAccess.get_file_as_string("res://shaders/neon.gdshader").contains("varying flat vec4 info"), "neon.gdshader: the sign's seed isn't flat")
-	# The builder keeps bays and belts clear of these names by data/venue_signs.json: a name that is new, moved or longer
-	# than its row would hang behind a bay (CYGARNIA on Wilcza, 2027-01-01). Run tools/survey_venue_signs.gd again.
-	var surveyed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/venue_signs.json"))
-	_expect(surveyed is Dictionary, "data/venue_signs.json can't be read")
-	for v in sf.venues:
-		if not surveyed is Dictionary or not (v["facade_sign"] as Dictionary).is_empty() or v["id"] in NO_WALL:
-			continue
-		var row: Array = (surveyed as Dictionary).get(v["id"], [])
-		_expect(row.size() == 6, "venue %s: no row in data/venue_signs.json" % v["id"])
-		if row.size() != 6:
-			continue
-		var widest := 0
-		for l: String in v["lines"]:
-			widest = maxi(widest, Storefronts.line_px(l))
-		_expect(float(row[4]) >= widest * Storefronts.VENUE_PX_MIN - 0.01, "venue %s: its name is wider than its row in data/venue_signs.json" % v["id"])
-		_expect(Vector2(row[0], row[1]).distance_to(v["road"]) <= Storefronts.CORNER_FAR + 5.0, "venue %s: its row in data/venue_signs.json is for another place" % v["id"])
 	# OP21-F2: no chain store's front stands on a venue's wall stretch (the FROGS built over U WUJKA
 	# ERDALA's neon and door): a venue's wall ray within a sign's reach of a placed table front.
 	var table: Variant = JSON.parse_string(FileAccess.get_file_as_string(Storefronts.CHAIN_STORES_PATH))
@@ -381,6 +369,25 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 				"Dworzec Wileński ref %s: %s not over its stair" % [m["ref"], m["form"]])
 			var room := _to_road(data["roads"], Vector2(m["at"].x, m["at"].z)) - Props.shard_half_width(m["form"]) - 0.18
 			_expect(room > -0.15, "Dworzec Wileński ref %s: %s stands %.1f m into the road" % [m["ref"], m["form"], -room])
+		# The central M2 stations' glass wings: on the numbered stairs of the table, off the road, and with
+		# no mapped cycle stand, bench, bin, lamp or shelter inside what stops the car.
+		if Storefronts.METRO_BUTTERFLIES.has(m["station"]):
+			var wings: Dictionary = Storefronts.METRO_BUTTERFLIES[m["station"]][1]
+			_expect((m["form"] == "butterfly") == wings.has(m["ref"]), "%s ref %s: form %s" % [m["station"], m["ref"], m["form"]])
+		if m["form"] in ["butterfly", "lift"]:
+			var stand := Storefronts._stand_xf(m)
+			for box: AABB in Props.metro_solids(m["form"], m["size"]):
+				for corner in 8:
+					var at3 := stand * box.get_endpoint(corner)
+					_expect(_to_road(data["roads"], Vector2(at3.x, at3.z)) > 0.3,
+							"%s ref %s: %s stands in the road at %.1f,%.1f" % [m["station"], m["ref"], m["form"], at3.x, at3.z])
+				for kind: Array in [["bikes", 3], ["benches", 3], ["bins", 3], ["lamps", 2], ["shelters", 3]]:
+					var rows: Array = data.get(kind[0], [])
+					for i in range(0, rows.size() - 1, kind[1]):
+						if absf(rows[i] - m["at"].x) + absf(rows[i + 1] - m["at"].z) > 30.0:
+							continue
+						var q := stand.affine_inverse() * Vector3(rows[i], m["at"].y, rows[i + 1])
+						_expect(not box.has_point(q), "%s ref %s: %s at %.1f,%.1f inside the %s" % [m["station"], m["ref"], kind[0], rows[i], rows[i + 1], m["form"]])
 		# Rondo ONZ's entrances are the mw_onz site's wells and OSM lift boxes: no generic tent, wall or
 		# lift prop of Storefronts stands in the station's box (F 2026-12-20, "unclear blocks").
 		if str(m["station"]) == "Rondo ONZ":
@@ -673,17 +680,51 @@ func _check_sector_steps(sf: Storefronts) -> void:
 		if made.size() == 2:
 			sector.free()
 		var frames := 0
-		while not sf._steps.is_empty() and frames < 1000:
+		while (not sf._steps.is_empty() or not sf._urgent_steps.is_empty()) and frames < 1000:
 			sf._physics_process(1.0 / 60.0)
 			frames += 1
-		_expect(sf._steps.is_empty(), "sector steps: %d left after 1,000 frames" % sf._steps.size())
+		_expect(sf._steps.is_empty() and sf._urgent_steps.is_empty(), "sector steps: work remains after 1,000 frames")
 		_expect(not now or frames == 1, "sector steps: %d frames for a sector the game waits for" % frames)
 		if made.size() == 2:
-			return
+			break
 		var props := sector.get_node_or_null("StreetProps") as MeshInstance3D
 		made.append(props.mesh.get_aabb() if props != null else AABB())
 		sector.free()
 	_expect(most > 0 and made[0] == made[1] and (made[0] as AABB).size.length() > 1.0, "sector steps: other props in steps %s than at once %s" % made)
+
+
+## Force a second sector while ordinary work already exceeds a physics frame's budget.
+func _check_sector_budget(sf: Storefronts) -> void:
+	var keys: Array = sf._by_key.keys()
+	var ordinary := Node3D.new()
+	var forced := Node3D.new()
+	for sector: Node3D in [ordinary, forced]:
+		var key: Vector2i = keys.pop_back()
+		sector.name = "s_%d_%d" % [key.x, key.y]
+		root.add_child(sector)
+	sf.on_sector_ready(ordinary)
+	var regular: Callable = sf._steps[0][2]
+	sf._steps[0][2] = func() -> void:
+		var until := Time.get_ticks_usec() + Storefronts.STEPS_USEC
+		regular.call()
+		while Time.get_ticks_usec() < until:
+			pass
+	var deferred := [false]
+	sf._steps.append([Storefronts._root_key(ordinary), ordinary.get_instance_id(),
+			func() -> void: deferred[0] = true])
+	sf.on_sector_ready(forced, true)
+	sf._physics_process(1.0 / 60.0)
+	_expect(not deferred[0], "a forced sector leaves ordinary work over budget for the next physics frame")
+	_expect(sf._urgent_steps.is_empty() and sf._steps.all(func(step: Array) -> bool: return step[1] == ordinary.get_instance_id()),
+			"the forced sector finishes in the first physics frame")
+	for i in 1000:
+		if sf._steps.is_empty():
+			break
+		sf._physics_process(1.0 / 60.0)
+	_expect(deferred[0], "ordinary work resumes after the forced sector")
+	ordinary.free()
+	forced.free()
+	sf._physics_process(1.0 / 60.0)
 
 
 ## The answer with a sector's baked signs: it adds the new ones, and it may come after the sector has
@@ -704,6 +745,108 @@ func _check_signs_reader(sf: Storefronts) -> void:
 		if not leaves:
 			_expect(mmi.multimesh.instance_count == 2, "signs: %d after the read of one and one more (want 2)" % mmi.multimesh.instance_count)
 			mmi.free()
+
+
+## Resolve the same rays as the game, with the prebuilt heights and colliders beside the
+## venue approaches. Compare the reservation with the actual line transforms after fitting.
+func _check_venue_surveys(sf: Storefronts) -> void:
+	var surveyed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/venue_signs.json"))
+	_expect(surveyed is Dictionary, "data/venue_signs.json can't be read")
+	if not surveyed is Dictionary:
+		return
+	var rows: Dictionary = surveyed.duplicate()
+	var can_resolve := ResourceLoader.exists(SectorStreamer.INDEX_SCENE)
+	var keys := {}
+	for venue: Dictionary in sf.venues:
+		if not (venue["facade_sign"] as Dictionary).is_empty():
+			continue
+		var id: String = venue.id
+		var row: Array = rows.get(id, [])
+		_expect(id in NO_WALL or row.size() == 7, "venue %s: no row in data/venue_signs.json" % id)
+		_expect(row.is_empty() or row.size() == 7 and Array(row[6]) == Array(venue.lines), "venue %s: its words differ from data/venue_signs.json" % id)
+		var road: Vector2 = venue.road
+		if not can_resolve:
+			if row.size() == 7:
+				var widest := 0
+				for line: String in venue.lines:
+					widest = maxi(widest, Storefronts.line_px(line))
+				_expect(float(row[4]) >= widest * Storefronts.VENUE_PX_MIN - 0.01, "venue %s: its name outgrew its survey" % id)
+				_expect(Vector2(row[0], row[1]).distance_to(road) <= Storefronts.CORNER_FAR + 5.0,
+						"venue %s: its surveyed wall is out of reach" % id)
+			continue
+		var reach := Storefronts.CORNER_FAR + 12.0
+		var lo := MapBuilder.sector_of(road.x - reach, road.y - reach)
+		var hi := MapBuilder.sector_of(road.x + reach, road.y + reach)
+		for x in range(lo.x, hi.x + 1):
+			for z in range(lo.y, hi.y + 1):
+				keys[Vector2i(x, z)] = true
+	if not can_resolve:
+		print("venue sign survey: transform check skipped (no prebuilt sectors)")
+		return
+	var map: Node3D = (load(SectorStreamer.INDEX_SCENE) as PackedScene).instantiate()
+	root.add_child(map)
+	map.data = map.index_data
+	map.hydrate_heights()
+	for key in keys:
+		var path := "res://map/sectors/%s.scn" % MapBuilder.sector_name(key)
+		if not ResourceLoader.exists(path):
+			continue
+		var sector := (load(path) as PackedScene).instantiate()
+		for child in sector.get_children():
+			if not child is StaticBody3D or child.is_in_group(MapBuilder.XMAS_SET):
+				child.free()
+		map.add_child(sector)
+	await physics_frame
+	await physics_frame
+	var flat := sf.map
+	sf.map = map
+	var space := map.get_world_3d().direct_space_state
+	var checked := 0
+	for i in sf.venues.size():
+		var venue: Dictionary = sf.venues[i]
+		if not (venue["facade_sign"] as Dictionary).is_empty():
+			continue
+		var id: String = venue.id
+		var row: Array = rows.get(id, [])
+		rows.erase(id)
+		sf.venues[i] = venue.duplicate()
+		sf._place_venue(i, space)
+		var signs: Array = sf.venues[i].get("xfs", [])
+		sf.venues[i] = venue
+		if signs.is_empty():
+			_expect(id in NO_WALL and row.is_empty(), "venue %s: its recorded sign has no resolved wall" % id)
+			continue
+		checked += 1
+		var actual := _venue_rectangle(signs)
+		_expect(_same_venue_rectangle(row.slice(0, 6), actual),
+				"venue %s: venue_signs.json %s differs from resolved %s" % [id, row, actual])
+	for id: String in rows:
+		_expect(false, "venue %s: unused row in data/venue_signs.json" % id)
+	sf.map = flat
+	map.free()
+	print("venue sign survey: %d resolved rectangles checked" % checked)
+
+
+static func _venue_rectangle(signs: Array) -> Array:
+	var first: Transform3D = signs[0]
+	var normal := first.basis.z
+	var wall := first.origin - normal * Neon.WALL_OFFSET
+	var width := 0.0
+	var top := -INF
+	for sign: Transform3D in signs:
+		width = maxf(width, sign.basis.x.length())
+		top = maxf(top, sign.origin.y + sign.basis.y.length() * 0.5)
+	return [wall.x, wall.z, normal.x, normal.z, width, top]
+
+
+static func _same_venue_rectangle(row: Array, actual: Array) -> bool:
+	if row.size() != actual.size():
+		return false
+	for i in row.size():
+		var tolerance := 0.0002 if i in [2, 3] else 0.012
+		if absf(float(row[i]) - float(actual[i])) > tolerance:
+			return false
+	return true
 
 
 # 5. ------------------------------------------------------------------------------------------
@@ -823,6 +966,11 @@ func _check_meshes() -> Array[int]:
 			_expect(entrance.get_surface_count() == 1 and size.z >= 11.0 and size.x >= 4.8 and size.y >= 4.5,
 					"Dworzec Gdański: expected one long, tall wedge")
 		rows.append([entrance, 250 if form == "wedge" else 900, "metro entrance " + form])
+	for form: Array in [["butterfly", 620], ["lift", 270]]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		Props.add_metro_entrance(st, Transform3D.IDENTITY, form[0])
+		rows.append([st.commit(), form[1], "metro entrance " + str(form[0])])
 	for row: Array in rows:
 		var m: ArrayMesh = row[0]
 		var n := 0

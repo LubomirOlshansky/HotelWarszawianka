@@ -304,6 +304,7 @@ func _sector(map: MapBuilder, key: Vector2i, owned: Array, prebuilt: bool) -> vo
 		if not owned.any(func(row: StreetRows.Row) -> bool: return row.spec.id == id):
 			_problems.append("%s drawn in a second sector %s" % [id, key])
 	_entrances(map, key)
+	_ordinary_shops(map, key)
 	var foreign := {}
 	for id: String in map.street_row_audit.get(&"foreign", {}):
 		var fit: Dictionary = map.street_row_audit[&"foreign"][id]
@@ -432,3 +433,18 @@ func _entrances(map: MapBuilder, sector: Vector2i) -> void:
 			if rows.overlaps(at, at, batch[0], 1.15):
 				_problems.append("%s retained a generic entrance at %s" % [sector, p])
 				return
+
+
+## The collected shops feed boards, blades, glazing and neon. Their whole footprint must clear the rows.
+func _ordinary_shops(map: MapBuilder, sector: Vector2i) -> void:
+	var rows := map._street_rows as StreetRows
+	var blade_half: float = map._shop_dress.BLADE_WIDTH * 0.5
+	for shop: Dictionary in map.street_row_audit.get(&"shops", []):
+		var mid: Vector2 = shop.mid
+		var dir: Vector2 = shop.dir
+		var piers: Vector2 = shop.piers
+		var start := mid + dir * (piers.x - blade_half)
+		var length := piers.y - piers.x + 2.0 * blade_half
+		if not rows.replaced_spans(start, dir, length, shop.normal).is_empty():
+			_problems.append("%s retained an ordinary shop overlapping a street row at %s" % [sector, mid])
+			return
