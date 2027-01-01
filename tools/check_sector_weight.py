@@ -20,6 +20,9 @@ them with tools/sector_weight.json:
 
 SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, pieces 2, 64 KiB).
 
+2027-01-01, things in things (PR 2324, a cloud bake of the whole city on batch 3): a light sector at the edge, pieces only.
+s_3_-6 38 pieces (from 34), drawn as batches of their own in a sector with few others; its bytes stay under the record.
+
 2027-01-01, batch 3 (PR 2331, a cloud bake of the joined branch): a light sector at the edge, nodes and pieces only.
 s_-3_3 48 nodes and 36 pieces (from 45 and 33): new ground floors in three materials.
 

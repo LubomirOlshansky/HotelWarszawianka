@@ -371,7 +371,9 @@ const TOTAL := 43589
 ## cars of street_cars.json add about 2950 more once bake_street_seats.py writes them again. Fence answers off.
 ## 2026-12-31 (the street boxes): two little buildings that are gone north-east of Rondo Dmowskiego leave their walls'
 ## faces, in (-2, 0): 41957 → 41941 (-16), `--record` on the branch.
-const TOTAL_TYPED := 43277
+## 2027-01-01 (things in things, #2324): -438 (43293 → 42855), `--record` on a fresh bake: the parked cars that stood in a tree,
+## a post, a bench or a rack are not built. By class, against batch 3, no other class moves.
+const TOTAL_TYPED := 42839
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).
