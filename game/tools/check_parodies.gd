@@ -142,6 +142,8 @@ func _run() -> void:
 	var wall := await _check_wall(sf)
 	var tick_us := _check_hooks(sf, dlg, hud, wallet, eggs)
 	var tris := _check_meshes()
+	await _check_sector_steps(sf)
+	await _check_signs_reader(sf)
 	if problems.is_empty():
 		print("check_parodies: OK (stamp card, detour once, couriers; %d Frogs, %d at 2 triple corners, %d venues, %d Leżaks in %d zones, %d metro entrances, %d Rowerilo docks; no brand, lines ≤ 70, font; wall %.2f m; stamps, free hot dog once, knock, eggs easter_rechotka easter_lezak once; setup %.0f ms, hook %.1f µs a frame; Frogs %d, Leżak %d, Pędzik %d, wedge %d triangles)" % [
 				sf.shops.size(), _triple_n, sf.venues.size(), sf.scooters.size(), sf.zones.size(), sf.metros.size(), sf.docks.size(), wall,
@@ -623,6 +625,65 @@ func _check_wall(sf: Storefronts) -> float:
 	_expect(w2.is_empty(), "wall: a 2 m wall taken for a shop's %.1f m" % (Storefronts.SHOP_SIDE * 2.0))
 	sector.queue_free()
 	return off
+
+
+## A sector that comes in while driving gets its sites over some frames, one that the game waits for
+## at once; one that leaves half-way leaves nothing behind. And neither owner reads a MultiMesh back
+## the plain way when a sector comes in: that waits for the graphics chip (a jolt of 10 ms and more
+## on the phones at every sector, 2026-12-31; headless there is no chip, so the source is read).
+func _check_sector_steps(sf: Storefronts) -> void:
+	for path in ["res://scripts/storefronts.gd", "res://scripts/buses.gd"]:
+		var source := FileAccess.get_file_as_string(path)
+		_expect(not source.is_empty() and not source.contains(".get_instance_transform("), "%s reads a MultiMesh's instances back" % path)
+	var key := Vector2i.ZERO
+	var most := 0
+	for k: Vector2i in sf._by_key:
+		var n: int = (sf._by_key[k]["metros"] as Array).size()
+		if n > most:
+			most = n
+			key = k
+	var made := []
+	for now: bool in [false, true, false]:
+		var sector := Node3D.new()
+		sector.name = "s_%d_%d" % [key.x, key.y]
+		root.add_child(sector)
+		await physics_frame
+		sf.on_sector_ready(sector, now)
+		_expect((sector.get_node_or_null("StreetProps") != null) == now, "sector steps: the props %s" % ("wait although the game waits for the sector" if now else "are all made in the frame the sector comes in"))
+		if made.size() == 2:
+			sector.free()
+		var frames := 0
+		while not sf._steps.is_empty() and frames < 1000:
+			sf._physics_process(1.0 / 60.0)
+			frames += 1
+		_expect(sf._steps.is_empty(), "sector steps: %d left after 1,000 frames" % sf._steps.size())
+		_expect(not now or frames == 1, "sector steps: %d frames for a sector the game waits for" % frames)
+		if made.size() == 2:
+			return
+		var props := sector.get_node_or_null("StreetProps") as MeshInstance3D
+		made.append(props.mesh.get_aabb() if props != null else AABB())
+		sector.free()
+	_expect(most > 0 and made[0] == made[1] and (made[0] as AABB).size.length() > 1.0, "sector steps: other props in steps %s than at once %s" % made)
+
+
+## The answer with a sector's baked signs: it adds the new ones, and it may come after the sector has
+## left (a script error then, which verify.sh counts as a failure; PR #2332 had one).
+func _check_signs_reader(sf: Storefronts) -> void:
+	var adds: Array[Array] = [[Transform3D.IDENTITY, Color.WHITE, Color.WHITE]]
+	var had := PackedFloat32Array()
+	had.resize(Storefronts.SIGN_FLOATS)
+	for leaves: bool in [false, true]:
+		var mmi := MultiMeshInstance3D.new()
+		mmi.material_override = ShaderMaterial.new()
+		sf._add_signs(mmi, PackedFloat32Array(), adds)
+		var read := sf._signs_reader(mmi, adds)
+		if leaves:
+			mmi.free()
+		read.call(had.to_byte_array())
+		await process_frame
+		if not leaves:
+			_expect(mmi.multimesh.instance_count == 2, "signs: %d after the read of one and one more (want 2)" % mmi.multimesh.instance_count)
+			mmi.free()
 
 
 # 5. ------------------------------------------------------------------------------------------

@@ -46,7 +46,7 @@
     ["Było sucho!", "It was dry!", {"only": "towels"}],
     ["Jeszcze jedno! Oj.", "One more! Oops.", {"only": "selfie"}],
     ["Szach i chlup!", "Check and splash!", {"only": "chess"}],
-    ["Ja tylko zawracam!", "Just turning round!", {"only": "scooter"}],
+    ["Ja tylko zawracam!", "Just turning round!", {"only": "scooter", "short": ["Zatoka dla jednego.", "Parking for one."]}],
     ["Azor, zostaw łódkę!", "Azor, leave the boat!", {"only": "frisbee"}],
     ["Po lewej zabytek!", "A monument on the left!", {"only": "bus"}],
     ["Moje gacie!", "My pants!", {"only": "washing"}],
@@ -69,8 +69,8 @@
     ["My też się ścigamy!", "We're racing too!", {"only": "kayak"}],
     ["Lewa! Druga lewa!", "Left! Your other left!", {"only": "kayak"}],
     ["Pierogi płyną z prądem!", "Pierogi go with the flow!", {"only": "pierog"}],
-    ["Kanapa była wolna!", "The sofa was free!", {"only": "sofa"}],
-    ["Pilot! Kto ma pilota?", "The remote! Who has it?", {"only": "sofa"}]
+    ["Kanapa była wolna!", "The sofa was free!", {"only": "sofa", "short": ["Na planie wchodzi.", "Fits on the floor plan."]}],
+    ["Pilot! Kto ma pilota?", "The remote! Who has it?", {"only": "sofa", "short": ["Na planie wchodzi.", "Fits on the floor plan."]}]
   ],
   "dekalog_claire": [
     ["Bonjour! Claire, z Lyonu. Piszę pracę o „Dekalogu”, a prawa jazdy nie mam.", "Bonjour! Claire, from Lyon. I'm writing about the Dekalog and I can't drive.", {"only": "hello"}],
@@ -3206,6 +3206,14 @@
     ["Bulwar jest dla wszystkich. Ławki też.", "The boulevard is for everyone. Benches too.", {"only": "straz"}]
   ],
   "dog_walkers": [
+    ["Panie kierowniku, przerwę na trawnik już mieliśmy.", "Boss, we already took our lawn break.", {"only": "tiny", "short": ["Trawnik już zaliczony.", "Lawn break? Already done."]}],
+    ["On wybiera trasę. Ja jestem od noszenia kluczy.", "He picks the route. I carry the keys.", {"only": "tiny", "short": ["On prowadzi, ja mam klucze.", "He leads, I carry the keys."]}],
+    ["Kolego, na Marszałkowskiej obowiązuje też hamulec.", "Mate, we use the brakes on Marszałkowska too.", {"only": "pull", "short": ["Tu też działa hamulec!", "We have brakes here too!"]}],
+    ["Miał być spacer. Wyszło szkolenie z trzymania się.", "It was meant to be a walk. Now it's a lesson in hanging on.", {"only": "pull", "short": ["To spacer? To holowanie!", "A walk? More like a tow!"]}],
+    ["Panowie, kierunek ustalamy przed skrzyżowaniem.", "Gentlemen, pick a direction before the junction.", {"only": "pair", "short": ["Panowie, w którą stronę?", "Gentlemen, which way?"]}],
+    ["Jeden chce nad Wisłę, drugi już wraca. Negocjuję.", "One wants the river, one's heading home. I'm in talks.", {"only": "pair", "short": ["Jeden nad Wisłę, drugi nie.", "One wants the river, one no."]}],
+    ["Dobra, zespół. Kto dziś prowadzi odprawę przy drzewie?", "Right, team. Who's chairing the meeting by the tree?", {"only": "pack", "short": ["Zespół, odprawa pod drzewem!", "Team meeting by the tree!"]}],
+    ["Cztery nosy, jeden grafik. Mokotów, damy radę.", "Four noses, one schedule. We've got this, Mokotów.", {"only": "pack", "short": ["Cztery nosy, jeden grafik.", "Four noses, one schedule."]}],
     [
       "On nie gryzie. On tylko ocenia.",
       "He doesn't bite. He just judges.",
@@ -4794,6 +4802,16 @@
       "Dziękuję! Podnoszę ceny, zanim fani dojadą.",
       "Thank you! Raising prices before the fans arrive."
     ]
+  ],
+  "crash_argument": [
+    ["Panie, ja panu zostawiłem miejsce. Na oddech!", "I left you room, mate. Enough to breathe!", {"only": "argue"}],
+    ["Ja hamowałem! Nawet radio przestało grać.", "I braked! Even the radio went quiet.", {"only": "argue"}],
+    ["Mój zderzak pana poznaje. Ja jeszcze nie.", "My bumper knows you. I don't think we've met.", {"only": "argue"}],
+    ["Dwie minuty do domu. Teraz obaj tu mieszkamy.", "Two minutes from home. Now we both live here.", {"only": "argue"}],
+    ["Pan tak macha, że zaraz nam tramwaj stanie.", "Keep waving like that and a tram will stop for us.", {"only": "argue"}],
+    ["To było puknięcie. Echo dorobiło resztę.", "It was a tap. The echo made it sound worse.", {"only": "argue"}],
+    ["Zderzaki się przywitały. To teraz my.", "The bumpers said hello. Our turn.", {"only": "hug"}],
+    ["No chodź pan. Mam herbatę w termosie.", "Come here, mate. I've got a flask of tea.", {"only": "hug"}]
   ],
   "crash_scene": [
     [
@@ -9256,21 +9274,46 @@
     ["Zawsze wybiorę tę wolniejszą.", "I always pick the slower one.", {"only": "cheated"}],
     ["Ona ma turbo w tych kapciach?", "Has she got a turbo in those slippers?", {"only": "cheated"}]
   ],
+  "street_skits": [
+    ["Na Pragę. Z dodatkami na dachu.", "To Praga. Toppings ride on the roof.", {"only": "pizza_car", "short": ["Na Pragę, z dodatkami!", "To Praga. Extra toppings!"]}],
+    ["Trzecia rano, a on dalej na wynos.", "Three in the morning and the kebab still wants out.", {"only": "kebab_car", "short": ["Kebab o trzeciej!", "Three a.m. kebab!"]}],
+    ["Słoiki w bagażniku, pieróg na dachu.", "Słoiki jars in the boot, pieróg on the roof.", {"only": "pierog_car", "short": ["Słoiki w bagażniku!", "Słoiki jars in the boot!"]}],
+    ["Pod Rotundą. Aplikacja pokazuje trzy.", "Meet at the Rotunda. The app shows three.", {"only": "couriers", "short": ["Pod którą Rotundą?", "Which Rotunda?"]}],
+    ["Tylko na minutkę! Karton już liczy.", "Just a minute! The parcel is already counting.", {"only": "minute", "short": ["Tylko na minutkę!", "Just a minute!"]}],
+    ["Skrytkomat. Odbiór przesyłki, odbiór auta później.", "Skrytkomat. Pick up the parcel. Pick up the car later.", {"only": "locker_large", "short": ["Paczka większa od auta!", "Bigger than the car!"]}],
+    ["Mój kod. Chyba cała klatka też ma.", "My code. Seems the whole building has it too.", {"only": "locker_doors", "short": ["Kod dla całej klatki?", "A code for the whole block?"]}],
+    ["Na lewy brzeg! Tam są droższe!", "To the left bank! They cost more there!", {"only": "melons", "short": ["Arbuz na lewy brzeg!", "Melon to the left bank!"]}],
+    ["Z Pragi wrócił. Pewnie most stoi.", "Back from Praga. Bridge must be jammed.", {"only": "melons_back", "short": ["Wrócił z Pragi!", "Back from Praga!"]}],
+    ["Spokojnie. Na planie wchodzi.", "Easy. It fits on the floor plan.", {"only": "sofa", "short": ["Na planie wchodzi.", "Fits on the floor plan."]}],
+    ["Na czwarte. Ja będę mówił, gdzie skręcić.", "Fourth floor. I’ll tell you when to turn.", {"only": "sofa_lift", "short": ["Na czwarte!", "Up to the fourth floor!"]}],
+    ["Na machanie łopatą macie osobne pozwolenie?", "Do you have a separate permit for waving those shovels?", {"only": "inspector", "short": ["A pozwolenie na łopatę?", "Got a permit for that spade?"]}],
+    ["Skoro już pan jedzie, to podrzuci mnie pan na Pragę?", "Since you’re going, can you drop me in Praga?", {"only": "tow_aboard", "short": ["Podrzuci pan na Pragę?", "A lift to Praga?"]}],
+    ["Kebab o trzeciej? Dorzucę sos, opuści pan o pół metra.", "Three a.m. kebab? Extra sauce if you lower the car a bit.", {"only": "tow_trade", "short": ["Kebab za opuszczenie?", "Kebab for lowering it?"]}],
+    ["STOP! Znowu ktoś wjechał w kadr!", "CUT! Someone drove into the shot again!", {"only": "film_stop", "short": ["Stop! Wjechał w kadr!", "Cut! A car in the shot!"]}],
+    ["Biorę to! Genialne!", "I’m keeping it! Brilliant!", {"only": "film_yes", "short": ["Biorę to! Genialne!", "I’m keeping it! Brilliant!"]}],
+    ["Tu miała być zatoka. Jest dla jednego pasażera.", "It’s a parking bay. Seats one.", {"only": "scooter", "short": ["Zatoka dla jednego.", "Parking for one."]}],
+    ["Miejsce jest. Trzeba je tylko podnieść.", "There’s your space. Just have to lift it.", {"only": "scooter_lift", "short": ["Podnieś to miejsce.", "Pick up that parking space."]}]
+  ],
   "dig_scene": [
     ["Przerwa. Od rana.", "Break time. Since this morning.", {"only": "break"}],
     ["Dziura jest. Połowa planu wykonana.", "We have a hole. That's half the plan done.", {"only": "break"}],
     ["Czekamy na papier. Papier czeka na nas.", "We're waiting for a permit. The permit is waiting for us.", {"only": "break"}],
     ["Kopać każdy umie. Patrzeć trzeba umieć.", "Anyone can dig. Watching takes skill.", {"only": "break"}],
     ["Kierownik jedzie! Kopać, kopać!", "The boss is coming! Dig, dig!", {"only": "boss"}],
-    ["Czterech ludzi, jedna koparka. Reszta to nadzór.", "Four people, one digger. The rest is supervision.", {"only": "boss"}],
+    ["Jedna koparka. Nadzór się nie zmieścił.", "One digger. No room in it for management.", {"only": "boss"}],
     ["Skończymy w terminie. Nie mówię, w którym.", "We'll finish on schedule. I'm not saying which one.", {"only": "boss"}],
     ["Lewiej! To drugie lewiej!", "Left a bit! The other left!", {"only": "adviser"}],
     ["Głębiej! Albo nie. Zasyp.", "Deeper! Or no. Fill it in.", {"only": "adviser"}],
     ["Ja bym to zrobił inaczej. Ale nie zrobię.", "I'd do it differently. But I won't.", {"only": "adviser"}],
     ["Tej rury nie ma w planach. Udajemy, że jej nie ma.", "That pipe isn't on the plans. We never saw it.", {"only": "adviser"}],
-    ["Trzech mówi, jeden kopie. Demokracja.", "Three talk, one digs. Democracy.", {"only": "operator"}],
+    ["Wy mówicie, ja kopię. Demokracja.", "You lot talk, I dig. Democracy.", {"only": "operator"}],
     ["Wczoraj to zasypałem. Dziś odkopuję.", "I filled this in yesterday. Today I'm digging it up.", {"only": "operator"}],
     ["Znalazłem! A nie, to moja wczorajsza łopata.", "Found it! Oh, no, it's my spade from yesterday.", {"only": "operator"}]
+  ],
+  "manhole_scene": [
+    ["Mówiłem: drugą studzienką!", "I said the other manhole!", {"only": "worker"}],
+    ["Tu jest wejście. Wyjście pan zajmuje.", "This is the way in. You're standing in the way out.", {"only": "worker"}],
+    ["Niech pan nie trzaska. Na dole się niesie.", "Easy on the lid. It echoes down there.", {"only": "worker"}]
   ],
   "caught_scene": [
     ["Lewy pas, sto dziesięć, zero kierunkowskazów. Zgadza się?", "Left lane, a hundred and ten, no indicators. Correct?", {"only": "officer"}],
@@ -9304,6 +9347,28 @@
     ["0,00 ‰ · SZEROKOŚCI! +{n} RESPEKTU", "0.00 ‰ · DRIVE SAFE! +{n} RESPECT", {"only": "toast_sober"}],
     ["{p} ‰ · MANDAT {zl} ZŁ · −{n} RESPEKTU", "{p} ‰ · {zl} ZŁ FINE · −{n} RESPECT", {"only": "toast_drunk"}],
     ["KONTROLA POMINIĘTA · −{n} RESPEKTU", "SKIPPED THE CHECK · −{n} RESPECT", {"only": "toast_passed"}]
+  ],
+  "boar_crossing": [
+    ["Dziki mają pierwszeństwo.", "Boars have right of way."],
+    ["To nie korek. To rodzina.", "Family crossing. We wait."],
+    ["Mały, trzymaj się mamy.", "Stay with Mum, little one."],
+    ["Powiśle. Rodzinny spacer.", "Powiśle. Family outing."],
+    ["Pani dzikowa, proszę.", "After you, Mrs Boar."],
+    ["Maluch zamyka kolumnę.", "Tiny tail guard."],
+    ["Na Dmowskiego też stoją.", "Dmowskiego's backed up too."],
+    ["Przerwa na żołędzie.", "Acorn break."]
+  ],
+  "motorcade": [
+    ["Pewnie po kebaba.", "Probably off for a kebab."],
+    ["Ja też się spieszę, a nie wyję.", "I'm in a hurry too. You don't hear me howling."],
+    ["Kolumna. Na rondzie i tak się spotkamy.", "The convoy. I'll see them at the roundabout anyway."],
+    ["Drugi raz koło Palmy. Liczę.", "Second lap past the Palm. I'm counting."],
+    ["Pod Belwederem kiedyś autobus ich przytrzymał.", "A bus once held them up by Belweder."],
+    ["Na Marszałkowskiej i błękitne stoją.", "On Marszałkowska even blue lights wait."],
+    ["Kiedyś też tak wiozłem słoiki od mamy.", "I once escorted Mum's jars home like that."],
+    ["Jeszcze Syrenka im pomacha.", "Even the Warsaw Mermaid will wave them past."],
+    ["Ostry. Tylko cebuli nie dawaj.", "Hot sauce. Hold the onion.", {"only": "kebab"}],
+    ["Trzy mieszane. Do ostatniego auta.", "Three mixed. For the last car.", {"only": "kebab"}]
   ],
   "road_life": [
     ["KARETKA Z TYŁU · ZJEDŹ NA BOK", "AMBULANCE BEHIND · PULL ASIDE", {"only": "amb_behind"}],
@@ -10646,7 +10711,7 @@
     ["Kup kebab u Kemala. Potem helikopter jest twój.", "Get a kebab at Kemal’s. Then it’s yours to fly.", {"only": "story_line"}],
     ["JADĘ DO KEMALA", "DRIVE TO KEMAL’S", {"only": "story_go"}],
     ["ZBIERZ DZIKI", "ROUND UP THE BOARS", {"only": "boars_title"}],
-    ["60 sekund: zbierz jak najwięcej i pobij swój wynik.", "60 seconds: grab all you can and beat your score.", {"only": "boars_line"}],
+    ["60 sekund: zbierz ile się da, pobij wynik.", "60 seconds: grab all you can, beat your score.", {"only": "boars_line"}],
     ["JADĘ", "LET’S DRIVE", {"only": "boars_go"}],
     ["do %d zł", "up to %d zł", {"only": "pay"}],
     ["Pojeżdżę sobie ✕", "Just drive ✕", {"only": "drive"}],

@@ -3055,7 +3055,7 @@ func _build_buses(data: Dictionary, world: Node3D) -> void:
 ## pedestrians' scene figures. None with --no-traffic or --crash=0. (place_scenes.gd: not its flag.)
 ## Whether the driver's camera shows `at` as seen from `from` (the street scenes keep their changes out of sight).
 func _driver_sees(at: Vector3, from: Vector3) -> bool:
-	return fcam.shows(map, cam.global_transform.basis, cam.size, from, at, settings.ghost_scale)
+	return fcam.shows(map, cam, from, at, settings.ghost_scale)
 
 
 func _build_crash_scenes() -> void:
@@ -7270,6 +7270,7 @@ func _open_streamed_city(world: Node3D, flat_mat: ShaderMaterial) -> Dictionary:
 	streamer.city_experiments = flags._exp
 	add_child(streamer)
 	streamer.sector_ready.connect(_on_sector_ready)
+	streamer.blocking_load.connect(func() -> void: _waited_frame = Engine.get_process_frames())
 	var use_prebuilt := (flags.prebuilt or not OS.has_feature("editor")) and flags.solo_site == ""
 	flags.note_barrier_look(use_prebuilt)  # W2: the prebuilt city's barriers are the look it was baked in
 	var start_position := Callable()
@@ -7316,6 +7317,10 @@ func _add_sector_lists(root: Node3D) -> void:
 		panel_states.add_sector(root)
 
 
+## The last frame that waited for a sector (a jump, the start): its things then come at once.
+var _waited_frame := -1
+
+
 ## A sector's nodes take what the rest of the city has: the night-only ones shown with the
 ## lights, small casters' shadows as _apply_extras last set them (the quality, the governor's
 ## GPU level, the wide view; loop G1).
@@ -7323,7 +7328,7 @@ func _on_sector_ready(root: Node3D) -> void:
 	_add_sector_lists(root)
 	# Loop MW-2: the storefronts first (the neon atlas, a Neon holder of their own goes in below).
 	if storefronts != null:
-		storefronts.on_sector_ready(root)
+		storefronts.on_sector_ready(root, _waited_frame == Engine.get_process_frames())
 	if buses != null:
 		buses.on_sector_ready(root)  # the night-buses loop: the sector's shelters become stops
 	var lit := tod != null and tod.lit()

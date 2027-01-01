@@ -355,6 +355,47 @@ func _classic_sight() -> void:
 	_expect(FollowCamera.road_ahead(FollowCamera.VIEWS[0]) / top >= 0.7, "the closest zoom shows %.2f s of road at 108 km/h" % (FollowCamera.road_ahead(FollowCamera.VIEWS[0]) / top))
 
 
+## A street with one house (30 m tall, z -60 to -40) and, with `tree`, a crown.
+class Street extends Fakes.FlatMap:
+	var tree := Vector2.INF
+
+	func roof_height(x: float, z: float) -> float:
+		return 30.0 if absf(x - 20.0) < 8.0 and z > -60.0 and z < -40.0 else 0.0
+
+	func crown_covers(x: float, y: float, z: float) -> bool:
+		return y > 2.0 and y < 9.0 and Vector2(x, z).distance_to(tree) < 3.0
+
+
+## What the driver sees from behind the car: the way to the eye counts, not the roofs under an overhead ray. A house
+## past the eye hides nothing, one between does, and so does a crown that isn't right before the lens.
+func _street_sight() -> void:
+	var fcam := FollowCamera.new()
+	var lens := Camera3D.new()
+	root.add_child(lens)
+	lens.global_position = Vector3(0.0, 6.5, 11.5)
+	var street := Street.new()
+	var car := Vector3.ZERO
+	var rows := [["down the open street", Vector3(0.0, 0.0, -100.0), Vector2.INF, true],
+			["beside the house's front", Vector3(8.0, 0.0, -50.0), Vector2.INF, true],
+			["behind the house", Vector3(24.0, 0.0, -66.0), Vector2.INF, false],
+			["behind a crown", Vector3(0.0, 0.0, -60.0), Vector2(0.0, -40.0), false],
+			["with a crown right before the lens", Vector3(0.0, 0.0, -60.0), Vector2(0.0, 0.0), true]]
+	for row: Array in rows:
+		street.tree = row[2]
+		_expect(fcam.shows(street, lens, car, row[1], 1.0) == bool(row[3]), "seen from behind the car %s: want %s" % [row[0], row[3]])
+	street.tree = Vector2.INF
+	# From above the same place in front of the house stays behind its roof, as before.
+	var above := Camera3D.new()
+	above.projection = Camera3D.PROJECTION_ORTHOGONAL
+	above.size = 60.0
+	root.add_child(above)
+	above.look_at_from_position(Vector3(20.0, 60.0, 20.0), Vector3(20.0, 0.0, -66.0), Vector3.UP)
+	_expect(not fcam.shows(street, above, Vector3(0.0, 0.0, 200.0), Vector3(20.0, 0.0, -62.0), 1.0), "from above a roof still hides the street behind it")
+	lens.queue_free()
+	above.queue_free()
+	street.free()
+
+
 ## The fixed view as main.gd steps it for a plain drive: `kmh` for `secs` from the player's zoom `view`; the
 ## picture's height each frame.
 func _plain(cam: FollowCamera, view: float, kmh: float, secs: float, size: float) -> PackedFloat32Array:
@@ -1437,6 +1478,7 @@ func _street_views() -> void:
 	garage.close_card()
 	_expect(garage.is_open() and garage.cabin_pending, "a fast exit keeps the garage cover through the draw")
 	await process_frame
+	_street_sight()
 	await process_frame
 	_expect(not garage.is_open() and not garage.cabin_pending, "closing resumes after the newest draw")
 	_expect(world.get_camera_3d() == cam and not eyes._cabin.visible

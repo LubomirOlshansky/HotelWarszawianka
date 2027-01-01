@@ -613,7 +613,17 @@ var _roots := {}
 var _triple_placed := {}
 ## The landmarks' outlines (landmark_index): a Frogs wall inside one is refused (wall_ok).
 var _landmarks := {}
-var _pending: Array[Vector2i] = []
+## The work a sector brings (`on_sector_ready`), in order: [sector, its root's id, Callable].
+var _steps: Array[Array] = []
+## Every step is done at the next physics frame: a sector the game waited for came in.
+var _steps_now := false
+## What the steps of a sector that came in while driving may take of one frame (one always runs).
+## In one go they were 2-10 ms in a frame in the cloud, and a jolt of 13-19 ms on the phones each
+## time a sector came in (view-bench, 2026-12-31).
+const STEPS_USEC := 500
+## A neon sign in its MultiMesh's buffer: the transform's rows, the colour, the custom data.
+const SIGN_FLOATS := 20
+var _rd: RenderingDevice = RenderingServer.get_rendering_device()
 var _shop_mesh: ArrayMesh
 var _cafe_mesh: ArrayMesh
 var _chain_mesh: ArrayMesh
@@ -726,7 +736,7 @@ func setup(data: Dictionary, places: Array) -> void:
 	if holder != null:
 		for r in holder.get_children():
 			if r is Node3D and (r as Node3D).visible:
-				on_sector_ready(r)
+				on_sector_ready(r, true)
 
 
 func _add_to_key(kind: String, key: Vector2i, i: int) -> void:
@@ -1152,8 +1162,10 @@ func _upgrade(m: ShaderMaterial) -> void:
 # --- a sector comes in ----------------------------------------------------------------------------
 
 ## main.gd's _on_sector_ready, first: the neon materials take the atlas; when the sector is in
-## (visible), its Leżaks and street props now, its walls' rays at the next physics frame.
-func on_sector_ready(root: Node3D) -> void:
+## (visible), its Leżaks now, then its street props and its walls' rays in small steps over the next
+## physics frames. `now`: the game waited for this sector (a jump), or nothing ticks (a pause):
+## the props at once, the rest at the next physics frame.
+func on_sector_ready(root: Node3D, now := false) -> void:
 	for holder in ["Neon", "LandmarkSigns", "LandmarkSignsXmas"]:
 		var h := root.get_node_or_null(holder)
 		if h != null:
@@ -1168,9 +1180,15 @@ func on_sector_ready(root: Node3D) -> void:
 	if key == Vector2i(-99999, -99999) or not _by_key.has(key):
 		return
 	_roots[key] = root.get_instance_id()
-	_build_props(key, root)
 	_write_lezaks(key)
-	_pending.append(key)
+	var props := _prop_steps(key, root)
+	if now or not can_process():
+		for step in props:
+			step.call()
+		props.clear()
+	_steps_now = _steps_now or now
+	for step in props + _place_steps(key, root):
+		_steps.append([key, root.get_instance_id(), step])
 
 
 static func _root_key(root: Node3D) -> Vector2i:
@@ -1194,32 +1212,41 @@ func _root(key: Vector2i) -> Node3D:
 
 
 func _physics_process(_dt: float) -> void:
-	if _pending.is_empty():
+	if _steps.is_empty():
 		return
 	var t0 := Time.get_ticks_usec()
-	var space := get_world_3d().direct_space_state
-	var keys := _pending.duplicate()
-	_pending.clear()
-	for key in keys:
-		var root := _root(key)
-		if root == null:
-			continue
-		var b: Dictionary = _by_key[key]
-		for i: int in b["shops"]:
-			if int(shops[i]["state"]) == 0:
-				_place_shop(i, space)
-		for i: int in b["venues"]:
-			if int(venues[i]["state"]) == 0:
-				_place_venue(i, space)
-		for i: int in b["chains"]:
-			_place_chain(chains[i], space)
-		_build_shops(key, root)
-		_build_cafe_fronts(key, root)
-		_build_chain_fronts(key, root)
-		_venue_neon(key, root)
-		_write_lezaks(key)
-	_index_doors()
+	while not _steps.is_empty():
+		var step: Array = _steps.pop_front()
+		# A sector that left meanwhile (or came in again: it has steps of its own) needs none.
+		if _root(step[0]) != null and int(_roots[step[0]]) == int(step[1]):
+			(step[2] as Callable).call()
+			if not _steps_now and Time.get_ticks_usec() - t0 >= STEPS_USEC:
+				break
+	if _steps.is_empty():
+		_steps_now = false
 	spent_usec += Time.get_ticks_usec() - t0
+
+
+## A sector's sites on their walls, one a step (each takes up to ~20 rays), then what is drawn there.
+func _place_steps(key: Vector2i, root: Node3D) -> Array[Callable]:
+	var out: Array[Callable] = []
+	var b: Dictionary = _by_key[key]
+	for i: int in b["shops"]:
+		out.append(func() -> void:
+			if int(shops[i]["state"]) == 0:
+				_place_shop(i, get_world_3d().direct_space_state))
+	for i: int in b["venues"]:
+		out.append(func() -> void:
+			if int(venues[i]["state"]) == 0:
+				_place_venue(i, get_world_3d().direct_space_state))
+	for i: int in b["chains"]:
+		out.append(func() -> void: _place_chain(chains[i], get_world_3d().direct_space_state))
+	for build: Callable in [_build_shops, _build_cafe_fronts, _build_chain_fronts, _venue_neon]:
+		out.append(build.bind(key, root))
+	out.append(func() -> void:
+		_write_lezaks(key)
+		_index_doors())
+	return out
 
 
 ## A ray along the ground at RAY_UP to the city's walls: {p, n (horizontal, towards `from`)} or {}.
@@ -1570,24 +1597,51 @@ func _venue_neon(key: Vector2i, root: Node3D) -> void:
 		mmi.material_override = _neon_mat
 		holder.add_child(mmi)
 	var old := mmi.multimesh
+	if old == null or old.instance_count == 0:
+		_add_signs(mmi, PackedFloat32Array(), adds)
+		return
+	# The signs baked there are on the graphics chip only. Asking for them the plain way
+	# (`MultiMesh.buffer`, `get_instance_*`) makes the game wait for every frame in flight, 10 ms and
+	# more on a phone; asked for ahead, they come two or three frames later (as panel_states.gd does).
+	var rid := RenderingServer.multimesh_get_buffer_rd_rid(old.get_rid()) if _rd != null else RID()
+	if not rid.is_valid() or _rd.buffer_get_data_async(rid, _signs_reader(mmi, adds)) != OK:
+		_add_signs(mmi, old.buffer, adds)
+
+
+## What takes the read signs of `mmi` and puts `adds` to them. It holds the node's id, not the node:
+## the sector can leave, and its nodes with it, before the answer comes.
+func _signs_reader(mmi: MultiMeshInstance3D, adds: Array[Array]) -> Callable:
+	var id := mmi.get_instance_id()
+	return func(data: PackedByteArray) -> void: _on_signs_read.call_deferred(data, id, adds)
+
+
+func _on_signs_read(data: PackedByteArray, id: int, adds: Array[Array]) -> void:
+	var mmi := instance_from_id(id) as MultiMeshInstance3D
+	if mmi == null:
+		return  # the sector left meanwhile
+	var had := data.to_float32_array()
+	_add_signs(mmi, had if had.size() == mmi.multimesh.instance_count * SIGN_FLOATS else mmi.multimesh.buffer, adds)
+
+
+## The holder's signs `had` (their MultiMesh's buffer) and `adds` ([transform, colour, custom]) in one.
+func _add_signs(mmi: MultiMeshInstance3D, had: PackedFloat32Array, adds: Array[Array]) -> void:
+	var old := mmi.multimesh
+	var buf := had.duplicate()
+	var box := old.custom_aabb if old != null and old.custom_aabb.size != Vector3.ZERO else AABB((adds[0][0] as Transform3D).origin, Vector3.ZERO)
+	for a: Array in adds:
+		var t: Transform3D = a[0]
+		var c: Color = a[1]
+		var d: Color = a[2]
+		buf.append_array([t.basis.x.x, t.basis.y.x, t.basis.z.x, t.origin.x, t.basis.x.y, t.basis.y.y, t.basis.z.y, t.origin.y,
+				t.basis.x.z, t.basis.y.z, t.basis.z.z, t.origin.z, c.r, c.g, c.b, c.a, d.r, d.g, d.b, d.a])
+		box = box.expand(t.origin)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.use_custom_data = true
 	mm.mesh = old.mesh if old != null else Neon.quad()
-	var n0 := old.instance_count if old != null else 0
-	mm.instance_count = n0 + adds.size()
-	var box := old.custom_aabb if old != null and old.custom_aabb.size != Vector3.ZERO else AABB((adds[0][0] as Transform3D).origin, Vector3.ZERO)
-	for k in n0:
-		mm.set_instance_transform(k, old.get_instance_transform(k))
-		mm.set_instance_color(k, old.get_instance_color(k) if old.use_colors else Color.WHITE)
-		mm.set_instance_custom_data(k, old.get_instance_custom_data(k) if old.use_custom_data else Color())
-	for k in adds.size():
-		var a: Array = adds[k]
-		mm.set_instance_transform(n0 + k, a[0])
-		mm.set_instance_color(n0 + k, a[1])
-		mm.set_instance_custom_data(n0 + k, a[2])
-		box = box.expand((a[0] as Transform3D).origin)
+	mm.instance_count = buf.size() / SIGN_FLOATS
+	mm.buffer = buf
 	mm.custom_aabb = box.grow(6.0)
 	mmi.multimesh = mm
 	_upgrade(mmi.material_override as ShaderMaterial)
@@ -1951,41 +2005,36 @@ func _pick_payphone(at: Dictionary) -> void:
 
 
 ## The sector's street props (metro entrances and the zones' paint): one mesh under its root.
-func _build_props(key: Vector2i, root: Node3D) -> void:
+func _prop_steps(key: Vector2i, root: Node3D) -> Array[Callable]:
 	var b: Dictionary = _by_key[key]
-	var phone: bool = not payphone.is_empty() and payphone["key"] == key
-	if (b["metros"] as Array).is_empty() and (b["zones"] as Array).is_empty() and (b["docks"] as Array).is_empty() and not phone:
-		return
+	var out: Array[Callable] = []
 	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var box := AABB()
-	var first := true
 	for i: int in b["metros"]:
 		var m := metros[i]
-		if m["form"] == "none":
-			continue
-		Props.add_metro_entrance(st, Transform3D(Basis(Vector3.UP, float(m["yaw"])), m["at"]), m["form"], m["lift"])
-		box = AABB(m["at"], Vector3.ZERO) if first else box.expand(m["at"])
-		first = false
+		if m["form"] != "none":
+			out.append(func() -> void: Props.add_metro_entrance(st, _stand_xf(m), m["form"], m["lift"]))
 	for i: int in b["zones"]:
-		var z := zones[i]
-		Props.add_scooter_zone(st, Transform3D(Basis(Vector3.UP, float(z["yaw"])), z["at"]))
-		box = AABB(z["at"], Vector3.ZERO) if first else box.expand(z["at"])
-		first = false
+		out.append(func() -> void: Props.add_scooter_zone(st, _stand_xf(zones[i])))
 	for i: int in b["docks"]:
-		var d := docks[i]
-		Props.add_bike_dock(st, Transform3D(Basis(Vector3.UP, float(d["yaw"])), d["at"]), int(d["n"]))
-		box = AABB(d["at"], Vector3.ZERO) if first else box.expand(d["at"])
-		first = false
-	if phone:
-		Props.add_payphone(st, Transform3D(Basis(Vector3.UP, float(payphone["yaw"])), payphone["at"]))
-	var mi := MeshInstance3D.new()
-	mi.name = "StreetProps"
-	mi.mesh = st.commit()
-	mi.material_override = Models.material()
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	root.add_child(mi)
+		out.append(func() -> void: Props.add_bike_dock(st, _stand_xf(docks[i]), int(docks[i]["n"])))
+	if not payphone.is_empty() and payphone["key"] == key:
+		out.append(func() -> void: Props.add_payphone(st, _stand_xf(payphone)))
+	if out.is_empty():
+		return out
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	out.append(func() -> void:
+		var mi := MeshInstance3D.new()
+		mi.name = "StreetProps"
+		mi.mesh = st.commit()
+		mi.material_override = Models.material()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		root.add_child(mi))
+	return out
+
+
+static func _stand_xf(site: Dictionary) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, float(site["yaw"])), site["at"])
 
 
 # --- kebab boards and billboards ------------------------------------------------------------------

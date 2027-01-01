@@ -10,10 +10,18 @@ const Gamepad := preload("res://scripts/gamepad.gd")
 const ART := ["res://art/delivery_choice/kebabulo.png", "res://art/delivery_choice/boars.png"]
 const BOARD := Vector2(1000, 450)
 const DISMISS := 2
+## The screen can open over the driving, with GAS under "JADĘ" (2027-01-01: a tapped pedal started the boars). A press
+## counts only if it began after this many seconds without one, so a thumb still tapping the pedal picks nothing.
+const GRACE := 1.0
+const WAITING_ALPHA := 0.5
 
 var safe_area: Callable
 var _board: Control
 var buttons: Array[Button] = []
+## Seconds since the screen opened, or since the last press that came too soon.
+var _quiet := 0.0
+## The press that is down now came too soon: letting go picks nothing, however late.
+var _too_soon := false
 
 
 static func words(key: String) -> Array:
@@ -47,9 +55,40 @@ func open(zl: int) -> void:
 		buttons[i].focus_neighbor_right = buttons[(i + 1) % buttons.size()].get_path()
 		buttons[i].focus_neighbor_top = buttons[DISMISS if i < DISMISS else 0].get_path()
 		buttons[i].focus_neighbor_bottom = buttons[0 if i == DISMISS else DISMISS].get_path()
+	_wait()
 	resized.connect(_layout)
 	_layout()
 	buttons[0].grab_focus()
+
+
+func _process(dt: float) -> void:
+	if _quiet < GRACE:
+		_quiet += minf(dt, 0.1)  # a stalled frame is no time to look
+		if _quiet >= GRACE:
+			_show_ready(1.0)
+
+
+func _input(event: InputEvent) -> void:
+	if event.is_pressed() and not event.is_echo() and (event is InputEventScreenTouch or event is InputEventMouseButton
+			or event is InputEventJoypadButton or event is InputEventKey):
+		_too_soon = _quiet < GRACE
+		if _too_soon:
+			_wait()
+
+
+func _wait() -> void:
+	_quiet = 0.0
+	_show_ready(WAITING_ALPHA)
+
+
+func _show_ready(alpha: float) -> void:
+	for b in buttons:
+		b.modulate.a = alpha
+
+
+func _press(index: int) -> void:
+	if not _too_soon and _quiet >= GRACE:
+		picked.emit(index)
 
 
 func _layout() -> void:
@@ -111,7 +150,7 @@ func _button(parent: Control, rect: Rect2, title: String, index: int, primary: b
 	b.text = title
 	b.position = rect.position
 	b.size = rect.size
-	b.pressed.connect(picked.emit.bind(index))
+	b.pressed.connect(_press.bind(index))
 	buttons.append(b)
 
 
@@ -122,4 +161,4 @@ static func _pick(line: Array) -> String:
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and (event.is_action_pressed("ui_cancel") or Gamepad.closes(event)):
 		get_viewport().set_input_as_handled()
-		picked.emit(DISMISS)
+		_press(DISMISS)

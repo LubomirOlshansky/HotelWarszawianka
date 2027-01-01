@@ -15,7 +15,7 @@ extends SceneTree
 ##   7. the eggs E16 E18 E19 E20 E27 E28 E29 E30 on synthetic inputs, each only with its conditions,
 ##      each reward once;
 ##   8. the meshes (each dog ≤ 120 triangles), the car's clearance, and the real city: walkers at
-##      Plac Zbawiciela at 07:30, none at 15:00, the dock, Kolka's route, the tick's cost;
+##      Plac Zbawiciela at 07:30 and 15:00, the dock, Kolka's route, the tick's cost;
 ##   9. loop jobs-2: the armchair man (E34): one day in three, there and back, his two ends on a
 ##      synthetic street; on the real map his way on Mokotowska, his guest and the chair near the
 ##      view (none far), incremental guest transforms, the car beside him counted; E34 an event egg, once.
@@ -127,22 +127,23 @@ func _run() -> void:
 # 1. -------------------------------------------------------------------------------------------
 
 func _check_rules() -> void:
-	# [hour, zone, want walkers]
-	for row: Array in [[5.0, false, 0], [6.49, true, 0], [6.5, false, 5], [7.5, true, 10], [8.99, false, 5], [9.0, true, 6],
-			[9.01, false, 3], [12.49, true, 6], [12.5, true, 10], [12.51, false, 5], [13.0, true, 10], [14.49, true, 10],
-			[14.5, true, 0], [18.99, false, 0], [19.0, false, 5], [22.49, true, 10], [22.5, true, 0], [2.0, true, 0]]:
-		var n := CityLife.dog_count(row[0], row[1])
-		_expect(n == int(row[2]), "dog walkers at %.2f (zone %s): %d (want %d)" % [row[0], row[1], n, row[2]])
-	for zone in [false, true]:
-		var n := CityLife.dog_count(11.0, zone)
-		_expect(n > 0 and n == roundi(0.6 * CityLife.dog_count(7.5, zone)), "11:00 dog walkers at 60%% (zone %s): %d" % [zone, n])
-	_expect(is_equal_approx(CityLife.hours_weight(CityLife.DOG_HOURS, 11.0), 0.6), "late-morning dog walker weight is 0.6")
-	_expect(CityLife.in_hours(CityLife.DOG_HOURS, 11.0) and not CityLife.in_hours(CityLife.DOG_HOURS, 15.0),
-			"in_hours accepts the weighted dog windows")
-	_expect(CityLife.dog_count(7.5, true, 0.5) == 5, "the Low tier halves the walkers: %d" % CityLife.dog_count(7.5, true, 0.5))
-	_expect(CityLife.dog_count(7.5, true, 2.0) <= CityLife.DOGS_MAX * 2 and CityLife.DOGS_MAX * 2 + 3 <= CityLife.DOG_CAP,
-			"--life=2: %d walkers, the cap %d (+3 for the barriers' and the ball's room)" % [CityLife.dog_count(7.5, true, 2.0), CityLife.DOG_CAP])
-	_expect(CityLife.dog_count(7.5, false, 0.0) == 0, "--life=0 still has walkers")
+	# Hour, previous weight, new weight, sampled on both sides of each change.
+	for row: Array in [[0.0, 0, 0.4], [0.99, 0, 0.4], [1.0, 0, 0], [6.49, 0, 0], [6.5, 1, 1], [8.99, 1, 1],
+			[9.0, 0.6, 0.6], [12.49, 0.6, 0.6], [12.5, 1, 1], [14.49, 1, 1], [14.5, 0, 0.7], [18.99, 0, 0.7],
+			[19.0, 1, 1], [22.49, 1, 1], [22.5, 0, 0.4], [23.99, 0, 0.4]]:
+		for zone: bool in [false, true]:
+			var mult := 2.0 if zone else 1.0
+			_expect(CityLife.dog_count(row[0], zone) == roundi(9.0 * mult * row[2]), "dog hours at %s, zone %s" % [row[0], zone])
+			_expect(CityLife.dog_count(row[0], zone, 2.0) <= 24, "dog count over cap")
+			for weak: float in [0.0, 0.25, 0.5]:
+				var before := roundi(5.0 * mult * weak * row[1])
+				_expect(CityLife.dog_count(row[0], zone, weak) <= before * 1.3, "weak dog count at %s, zone %s, amount %s" % [row[0], zone, weak])
+	var cast := [0, 0, 0, 0, 0]
+	for roll in 120:
+		cast[CityLife.dog_cast(roll, 4, false)] += 1
+		_expect(CityLife.DOG_GROUP[CityLife.dog_cast(roll, 1, false)] == 1 and CityLife.dog_cast(roll, 4, true) != CityLife.PACK,
+				"dog draw exceeds room or takes a second professional")
+	_expect(cast == [64, 20, 15, 15, 6], "dog cast from 120 rolls: %s" % [cast])
 	# Riders: 06-22, twice at rush hours.
 	for row: Array in [[5.5, 0], [6.5, 4], [8.0, 8], [12.0, 4], [17.0, 8], [21.9, 4], [22.0, 0]]:
 		var n := CityLife.rider_count(row[0])
@@ -977,13 +978,12 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 		if str(p["id"]) == "plac_zbawiciela":
 			plac = p["at"]
 	eye = Vector3(plac.x, 0.0, plac.y)
-	# The index is built in a worker thread: wait for it (no clock: by the condition).
-	var waited := 0
-	while life.get("_index_task") >= 0 and waited < 6000:
+	# The index is built in a worker thread: wait for it. Not a count of frames: empty ones pass faster than it works.
+	var give_up := Time.get_ticks_msec() + 60000
+	while life.get("_index_task") >= 0 and Time.get_ticks_msec() < give_up:
 		if WorkerThreadPool.is_task_completed(life.get("_index_task")):
 			break
 		await process_frame
-		waited += 1
 	life._process(0.001)
 	_expect(bool(life.get("_ready")), "the index never finished")
 	var kolka: Dictionary = life.get("_kolka")
@@ -1023,14 +1023,52 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 		for k in 10:
 			life.call("_move", CityLife.MOVE_TICK)
 	var per_s := (Time.get_ticks_usec() - t0) / 10.0
-	# 15:00: the walkers go home (the ones off screen at once).
+	# With the driver looking east every rider, courier, scooter and runner is born behind him, and one whose
+	# road ends in the picture stays there.
+	life.on_screen = func(p: Vector3, _h: float) -> bool: return p.x > eye.x
+	var movers := {}
+	for list_name: String in ["_riders", "_pedziks", "_kerbers", "_runners", "_scoots"]:
+		(life.get(list_name) as Array).clear()
+	for i in 12:
+		life.tick(0.5)
+	for list_name: String in ["_riders", "_pedziks", "_kerbers", "_runners", "_scoots"]:
+		for m: CityLife.Mover in life.get(list_name):
+			movers[list_name] = int(movers.get(list_name, 0)) + 1
+			_expect(m.p2.x <= eye.x, "%s: born in front of the driver" % list_name)
+	_expect(movers.has("_riders") and movers.has("_pedziks"), "nobody born out of view: %s" % movers)
+	if not (life.get("_riders") as Array).is_empty():
+		var ended: CityLife.Mover = life.get("_riders")[0]
+		ended.v = 0.0
+		life.on_screen = func(_p: Vector3, _h: float) -> bool: return true
+		life.tick(0.5)
+		_expect(ended in life.get("_riders"), "a rider vanished in front of the driver at his road's end")
+	# The afternoon and late shift thin out, then the walkers go home at 01:00.
 	now = {"hour": 15.0, "weekday": 5}
 	var ftest := func(_p: Vector3, _h: float) -> bool: return false
 	life.on_screen = ftest
 	for i in 4:
 		life.tick(0.5)
 	var left: int = (life.get("_dogs") as Array).size()
-	_expect(left == 0, "walkers at 15:00: %d (want 0)" % left)
+	_expect(left == CityLife.dog_count(15.0, true), "walkers at 15:00: %d" % left)
+	for hour: float in [23.0, 0.5, 1.0]:
+		now["hour"] = hour
+		life.tick(0.5)
+		_expect(dogs.size() == CityLife.dog_count(hour, true), "walkers at hour %.1f: %d" % [hour, dogs.size()])
+	# At double density, actual groups consume the shared allocation on both full and moving writes.
+	now["hour"] = 7.5
+	life.amount = 2.0
+	for i in 20:
+		life.tick(0.5)
+	var dogs_drawn := 0
+	var packs := 0
+	for d in dogs:
+		dogs_drawn += int(CityLife.DOG_GROUP[d.dog_cast])
+		packs += int(d.dog_cast == CityLife.PACK)
+	for i in 16:
+		life._move(CityLife.MOVE_TICK)
+	_expect(dogs.size() < dogs_drawn and dogs_drawn <= CityLife.DOG_CAP and packs <= 1 and life._dn <= life._dog_buf.size() / 16,
+			"dog allocation: %d dogs, %d professional walkers, %d slots" % [dogs_drawn, packs, life._dn])
+	life.amount = 1.0
 	# Loop jobs-2: the armchair man on Mokotowska (forced out), the view on him: his guest, the chair.
 	var arm: Dictionary = life.get("_arm")
 	_expect(not arm.is_empty() and float(arm.get("len", 0.0)) > 150.0, "the armchair man has no way on Mokotowska (%s)" % [arm.get("len", "none")])
@@ -1128,8 +1166,7 @@ func _check_armchair_guest_slots(life: CityLife, fake: FakeWalkers) -> void:
 	var moved := [false, false]
 	for i in movers.size():
 		var m: CityLife.Mover = movers[i]
-		var scale := CityLife.BIG_SCALE if m.big else Vector3.ONE
-		var expected := Transform3D(Basis(Vector3.UP, m.yaw) * Basis.from_scale(scale), m.p3)
+		var expected := Transform3D(Basis(Vector3.UP, m.yaw) * Basis.from_scale(m.person_scale), m.p3)
 		var actual := fake.guest_transform(first + i)
 		_expect(actual.is_equal_approx(expected), "incremental guest %d with the armchair man: %s (want %s)" % [i, actual, expected])
 		if not previous[i].origin.is_equal_approx(m.p3):

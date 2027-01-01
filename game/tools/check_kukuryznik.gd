@@ -432,6 +432,8 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 	_check_bumps(life, dlg)
 	# 8. How they all ride.
 	_check_ride(life)
+	# Nobody is born in the picture, so the driver looks away while the mob forms.
+	life.on_screen = func(_p: Vector3, _h: float) -> bool: return false
 	# 6. 23:30: the mob and the gang.
 	now = {"hour": 23.5, "weekday": 5}
 	var day: int = life.days_now()
@@ -605,7 +607,12 @@ func _check_ride(life: Node3D) -> void:
 	for name: String in ["_riders", "_pedziks", "_kerbers", "_scoots"]:
 		(life.get(name) as Array).clear()
 	life.set("_full", true)
+	# Nobody is born in the picture: the driver looks away while they arrive, then watches them all.
+	var watching: Callable = life.on_screen
+	life.on_screen = func(_p: Vector3, _h: float) -> bool: return false
 	life.tick(0.5)
+	life.on_screen = watching
+	life.tick(0.5)  # who is in the picture is read here; the unseen ride in longer steps
 	# What each kind may do at most (m/s).
 	var tops := {"_riders": 6.0, "_pedziks": CityLife.PEDZIK_V.y, "_kerbers": CityLife.PEDZIK_V.y, "_scoots": CityLife.SCOOT_V.y}
 	var was := {}
@@ -648,7 +655,8 @@ func _check_ride(life: Node3D) -> void:
 				was[id] = [at, m.byaw, slot, m.pace(), f, float(m.turn) > 0.0, kept]
 	# A step can be a frame longer than MOVE_TICK.
 	var step := CityLife.MOVE_TICK + dt
-	_expect(watched > RIDE_S * 5.0, "only %.0f rider seconds watched" % watched)
+	# Nobody new arrives under the driver's eyes, so the first few riders are the whole sample.
+	_expect(watched > RIDE_S * 3.0, "only %.0f rider seconds watched" % watched)
 	_expect(worst["turn"] <= CityLife.TRAIL_TURN * step + 0.01, "a rider turned %.0f degrees in one step (want %.0f at most)" % [
 			rad_to_deg(worst["turn"]), rad_to_deg(CityLife.TRAIL_TURN * step)])
 	_expect(worst["jump"] <= RIDE_SLACK, "a rider jumped %.2f m further than he rides between two frames" % worst["jump"])
