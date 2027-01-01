@@ -1,0 +1,142 @@
+# The Android test app for the phone measurements, of any commit, by hand only (tools/phone_app.py says
+# how to start it and how the Mac opens it; docs/build-train.md "Test apps for the phones"). It is no
+# release: nothing here uploads to a store, and release.yml knows nothing of it.
+# The repo is public, so its logs and artifacts are public too: the app is kept only encrypted for the
+# Mac. No secret is used here; the app is signed with a key made for the run and thrown away, and the Mac
+# signs it again with its own test key. Never add a secret, a schedule or a pull request trigger: this
+# job runs the code of the commit it is given.
+name: phone-app
+run-name: phone app ${{ inputs.commit }} ${{ inputs.suffix }} ${{ inputs.tag }}
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "The commit to build, all 40 letters"
+        type: string
+        required: true
+      suffix:
+        description: "The end of the test package id (two apps of a pair: two suffixes)"
+        type: string
+        default: dev
+      tag:
+        description: "Set by phone_app.py, to find its own run"
+        type: string
+        default: ""
+
+env:
+  GODOT_VERSION: 4.7.2
+  COMMIT: ${{ inputs.commit }}
+  SUFFIX: ${{ inputs.suffix }}
+
+jobs:
+  app:
+    name: Android test app
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: The commit's full name
+        run: '[[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "give the full 40-letter sha"; exit 1; }'
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+
+      # The tools of the workflow's own version, so an older commit can be built too.
+      - uses: actions/checkout@v4
+        with:
+          path: .kit
+          sparse-checkout: tools
+          persist-credentials: false
+
+      - name: Watch memory and disk
+        run: nohup python3 -I .kit/tools/runner_usage.py watch "$RUNNER_TEMP/usage.txt" > /dev/null 2>&1 &
+
+      - name: The test app's package id and its flags from a file
+        run: |
+          test "$(git rev-parse HEAD)" = "$COMMIT"
+          touch .kit/.gdignore
+          python3 -I .kit/tools/phone_app.py prepare --app=. --suffix="$SUFFIX" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: zsh, Godot, its Android template and the map pack
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q zsh xvfb mesa-vulkan-drivers
+          sums="$GITHUB_WORKSPACE/.kit/tools/godot_checksums.txt"
+          mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
+          f="Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -sSfL --retry 4 -o "$f" "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/$f"
+          grep "  $f\$" "$sums" | sha256sum -c -
+          unzip -q "$f" && rm "$f" && mv Godot_v* godot && chmod +x godot
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          cd "$GITHUB_WORKSPACE" && python3 -I tools/map_pack.py fetch
+          templates="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          for m in android_source.zip android_release.apk android_debug.apk; do
+            python3 -I .kit/tools/release_template.py --version "$GODOT_VERSION" --member "$m" --dest "$templates"
+            (cd "$templates" && grep "  $m\$" "$sums" | sha256sum -c -)
+          done
+          mkdir -p ~/.config/godot
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' \
+            "$ANDROID_HOME" "$JAVA_HOME_17_X64" > ~/.config/godot/editor_settings-4.7.tres
+
+      - name: Import the project
+        run: godot --headless --path game --import > "$RUNNER_TEMP/import.log" 2>&1 || { tail -30 "$RUNNER_TEMP/import.log"; exit 1; }
+
+      # Always a fresh bake from this commit, with Android's fences, as release.yml does.
+      - name: Bake the city
+        run: |
+          python3 -I tools/bake_sectors.py game/map > /dev/null
+          xvfb-run -a -s "-screen 0 1280x720x24" godot --path game --resolution 320x180 --script res://tools/bake_city.gd -- --barriers=typed > "$RUNNER_TEMP/bake.log" 2>&1 || { tail -30 "$RUNNER_TEMP/bake.log"; exit 1; }
+          grep '^bake_city' "$RUNNER_TEMP/bake.log" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -I tools/check_map_data.py --fresh --barriers=typed
+
+      - name: Build the app (throwaway key)
+        run: |
+          set -o pipefail
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$RUNNER_TEMP/throwaway.jks" GODOT_ANDROID_KEYSTORE_DEBUG_USER=test
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=$(openssl rand -hex 16)
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD
+          keytool -genkeypair -keystore "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" -alias test -storepass:env GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD \
+            -keyalg RSA -keysize 2048 -validity 2 -dname "CN=throwaway test key" 2> /dev/null
+          zsh tools/export_android.sh --skip-city --release-apk 2>&1 | tee "$RUNNER_TEMP/export.log" | tail -40
+          { echo '```'; tail -5 "$RUNNER_TEMP/export.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      # The file itself, not what the steps above meant to make.
+      - name: Is it the test app?
+        run: |
+          apk=build/android/nocnawarszawa-release-test.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/[0-9]* | grep -v -- - | sort -V | tail -1)
+          name=$("$tools/aapt2" dump packagename "$apk")
+          test "$name" = "com.olshanskysoft.nocnawarszawa.$SUFFIX" || { echo "wrong package: $name"; exit 1; }
+          "$tools/apksigner" verify "$apk"
+          if unzip -l "$apk" | grep -q stats_key; then echo "the statistics key is in the app"; exit 1; fi
+          mv "$apk" "$RUNNER_TEMP/aw-${COMMIT:0:9}-$SUFFIX.apk"
+
+      - name: Encrypt the app for the Mac
+        env:
+          PUBLIC_KEY: ${{ vars.RELEASE_PUBLIC_KEY }}
+        run: |
+          test -n "$PUBLIC_KEY" || { echo "no RELEASE_PUBLIC_KEY variable: run release_github.py setup on the Mac"; exit 1; }
+          printf '%s\n' "$PUBLIC_KEY" > "$RUNNER_TEMP/public.pem"
+          python3 -I .kit/tools/phone_app.py pack --public-key="$RUNNER_TEMP/public.pem" --out="$RUNNER_TEMP/phone" \
+            --commit="$COMMIT" "$RUNNER_TEMP/aw-${COMMIT:0:9}-$SUFFIX.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phone-app
+          path: ${{ runner.temp }}/phone
+          retention-days: 5
+          compression-level: 0
+
+      - name: What failed
+        if: failure()
+        run: grep -nE 'ERROR|FAILURE|error:|wrong' "$RUNNER_TEMP/export.log" | head -40 || true
+
+      - name: Peak memory and disk
+        if: always()
+        run: python3 -I .kit/tools/runner_usage.py report "$RUNNER_TEMP/usage.txt" | tee -a "$GITHUB_STEP_SUMMARY"

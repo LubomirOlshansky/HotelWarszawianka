@@ -1,0 +1,232 @@
+"""The Android test app GitHub builds for the phone measurements (.github/workflows/phone-app.yml).
+
+Usage (from the repository root):
+    python3 -I tools/phone_app.py start --commit=FULL_SHA [--suffix=dev] [--workflow-ref=main]
+        anywhere with GitHub access: starts a build of that commit, prints "run=ID"
+    python3 -I tools/phone_app.py fetch --run=ID --commit=FULL_SHA --dir=DIR --keystore=JKS --alias=NAME
+        on the Mac: waits for the run, downloads, opens and re-signs the app with the Mac's own test key
+        (password in AW_TEST_KEYSTORE_PASSWORD), prints "apk=PATH" and "package=ID". It installs nothing.
+    python3 -I tools/phone_app.py prepare --app=CHECKOUT --suffix=dev
+        in the workflow only: turns a checkout of any commit into the test app's source (package id, flags from a file)
+    python3 -I tools/phone_app.py pack --public-key=PEM --out=DIR --commit=SHA FILE
+        in the workflow only: FILE encrypted for the Mac
+    python3 -I tools/phone_app.py --selftest
+
+The app is the release template's, so its times are a player's. It differs from a store build in three
+ways: its own package id (never the Play one, so the player's game on a phone is not touched), no
+statistics key (it sends nothing), and its flags come from a text file, one app for every run:
+    /sdcard/Android/data/PACKAGE/files/flags.txt      game flags, split at white space, no "--"
+The run is public, so the app is kept only encrypted (tools/release_github.py), and is signed there with a
+key made for the run; the Mac's test key never leaves the Mac.
+Exit codes: 0 done, 1 refused or failed, 2 usage.
+"""
+import argparse
+import glob
+import os
+import re
+import secrets
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import release_github as rg  # noqa: E402
+from safe_rm import safe_rmtree  # noqa: E402
+
+WORKFLOW = "phone-app.yml"
+ARTIFACT = "phone-app"
+PLAY_PACKAGE = "com.olshanskysoft.nocnawarszawa"
+FLAGS = "/sdcard/Android/data/%s/files/flags.txt"
+# release.gd's one reader of the command line, replaced in the test app's own copy. Injected here and not
+# kept in the game, so that no player's build can ever read a file of flags, and a commit older than this
+# tool can be measured too.
+READER = re.compile(r"^static func game_args\(\) -> PackedStringArray:\n(?:\t.*\n)+", re.M)
+INJECTED = '''static func game_args() -> PackedStringArray:
+\tvar file := FileAccess.open("%s", FileAccess.READ)
+\tvar text := file.get_as_text() if file != null else ""
+\tvar args := PackedStringArray()
+\tfor word in text.replace("\\n", " ").replace("\\r", " ").replace("\\t", " ").split(" ", false):
+\t\targs.append(word)
+\tif not _flags_said:
+\t\t_flags_said = true
+\t\tprint("phone app: flags ", " ".join(args) if file != null else "(no file)")
+\treturn args
+
+
+static var _flags_said := false
+'''
+
+
+def package_of(suffix: str) -> str:
+    if not re.fullmatch(r"[a-z][a-z0-9]{0,19}", suffix):
+        raise rg.Refused("a suffix is 1 to 20 of a-z and 0-9, a letter first: %r" % suffix)
+    return PLAY_PACKAGE + "." + suffix
+
+
+def full_sha(text: str) -> str:
+    if not re.fullmatch(r"[0-9a-f]{40}", text):
+        raise rg.Refused("give the commit's full 40-letter sha, not %r" % text)
+    return text
+
+
+def once(pattern, new: str, text: str, what: str) -> str:
+    out, count = re.subn(pattern, lambda _m: new, text)
+    if count != 1:
+        raise rg.Refused("%s: found %d times, expected once" % (what, count))
+    return out
+
+
+def prepare(app: str, suffix: str) -> None:
+    package = package_of(suffix)
+    export = Path(app, "tools", "export_android.sh")
+    script = export.read_text(encoding="utf-8")
+    if "--release-apk)" not in script:
+        raise rg.Refused("this commit's export_android.sh has no --release-apk (it came on 2026-12-27, PR #2251)")
+    export.write_text(once(r"(?m)^DEV_PACKAGE=.*$", "DEV_PACKAGE=" + package, script, "the test package id"), encoding="utf-8")
+    release = Path(app, "game", "scripts", "release.gd")
+    release.write_text(once(READER, INJECTED % (FLAGS % package), release.read_text(encoding="utf-8"),
+                            "release.gd's game_args()"), encoding="utf-8")
+    if Path(app, "game", "data", "stats_key.json").exists():
+        raise rg.Refused("a statistics key is in the checkout: a test app must send nothing")
+    print("package: %s\nflags: %s" % (package, FLAGS % package))
+
+
+def start(commit: str, suffix: str, ref: str) -> int:
+    package_of(suffix)
+    tag = secrets.token_hex(4)
+    began = time.strftime("%Y-%m-%dT%H:%M", time.gmtime(time.time() - 120))
+    rg.run(["gh", "api", "-X", "POST", "repos/%s/actions/workflows/%s/dispatches" % (rg.REPO, WORKFLOW),
+            "-f", "ref=" + ref, "-f", "inputs[commit]=" + full_sha(commit), "-f", "inputs[suffix]=" + suffix,
+            "-f", "inputs[tag]=" + tag], timeout=120)
+    for _ in range(30):
+        time.sleep(5)
+        for r in rg.gh_json("repos/%s/actions/workflows/%s/runs?event=workflow_dispatch&created=%%3E%s&per_page=50"
+                            % (rg.REPO, WORKFLOW, began))["workflow_runs"]:
+            if tag in r.get("display_title", ""):
+                return r["id"]
+    raise rg.Refused("GitHub shows no run after the start: look at the Actions tab")
+
+
+def wait(run_id: int, minutes: int = 120) -> None:
+    for i in range(minutes):
+        r = rg.gh_json("repos/%s/actions/runs/%d" % (rg.REPO, run_id))
+        if r["path"].split("@")[0] != ".github/workflows/" + WORKFLOW:
+            raise rg.Refused("run %d is not a run of %s" % (run_id, WORKFLOW))
+        if r["status"] == "completed":
+            if r["conclusion"] != "success":
+                raise rg.Refused("run %d ended %s: %s" % (run_id, r["conclusion"], r["html_url"]))
+            return
+        if i % 5 == 0:
+            print("  waiting for %s (%d min)" % (r["html_url"], i), file=sys.stderr, flush=True)
+        time.sleep(60)
+    raise rg.Refused("run %d is not done after %d min" % (run_id, minutes))
+
+
+def build_tool(name: str) -> str:
+    """The newest installed Android build tool of that name."""
+    home = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or os.path.expanduser("~/Library/Android/sdk")
+    found = [p for p in glob.glob(os.path.join(home, "build-tools", "*", name)) if "-" not in Path(p).parent.name]
+    if not found:
+        raise rg.Refused("no %s under %s/build-tools (set ANDROID_HOME)" % (name, home))
+    return max(found, key=lambda p: [int(n) for n in re.findall(r"\d+", Path(p).parent.name)])
+
+
+def resign(apk: str, keystore: str, alias: str) -> None:
+    if not os.environ.get("AW_TEST_KEYSTORE_PASSWORD"):
+        raise rg.Refused("set AW_TEST_KEYSTORE_PASSWORD")
+    signer = build_tool("apksigner")
+    rg.run([signer, "sign", "--ks", keystore, "--ks-key-alias", alias,
+            "--ks-pass", "env:AW_TEST_KEYSTORE_PASSWORD", apk])
+    rg.run([signer, "verify", apk])
+
+
+def check_package(apk: str) -> str:
+    """The package id inside the app itself; refuses the Play one, whatever the run said."""
+    said = rg.run([build_tool("aapt2"), "dump", "packagename", apk]).strip()
+    if not said.startswith(PLAY_PACKAGE + "."):
+        raise rg.Refused("%s is %r, no test app: don't install it" % (apk, said))
+    return said
+
+
+def fetch(a) -> None:
+    if not os.path.exists(rg.PRIVATE_KEY):
+        raise rg.Refused("no %s: run `release_github.py setup` on this Mac first" % rg.PRIVATE_KEY)
+    wait(a.run)
+    os.makedirs(a.dir, exist_ok=True)
+    src = os.path.join(a.dir, "download-%d" % a.run)
+    safe_rmtree(src, a.dir)  # an earlier try's download
+    rg.run(["gh", "run", "download", str(a.run), "--repo", rg.REPO, "--name", ARTIFACT, "--dir", src], timeout=1800)
+    apk = rg.unpack(rg.PRIVATE_KEY, src, a.dir, full_sha(a.commit))["path"]
+    safe_rmtree(src, a.dir)
+    package = check_package(apk)
+    resign(apk, a.keystore, a.alias)
+    print("apk=%s\npackage=%s\nflags=%s" % (apk, package, FLAGS % package))
+
+
+def selftest() -> None:
+    def refused(fn) -> bool:
+        try:
+            fn()
+        except rg.Refused:
+            return True
+        return False
+    for bad in ("", "Dev", "a.b", "1a", "x;rm", "a" * 21, "dev\n"):
+        assert refused(lambda: package_of(bad)), bad
+    assert refused(lambda: full_sha("abc")) and full_sha("a" * 40)
+    root = Path(__file__).resolve().parent.parent
+    with tempfile.TemporaryDirectory() as tmp:
+        for name in ("tools/export_android.sh", "game/scripts/release.gd"):
+            Path(tmp, name).parent.mkdir(parents=True, exist_ok=True)
+            Path(tmp, name).write_text((root / name).read_text(encoding="utf-8"), encoding="utf-8")
+        prepare(tmp, "perfa")
+        assert "\nDEV_PACKAGE=%s.perfa\n" % PLAY_PACKAGE in Path(tmp, "tools/export_android.sh").read_text()
+        got = Path(tmp, "game/scripts/release.gd").read_text()
+        assert FLAGS % (PLAY_PACKAGE + ".perfa") in got and "OS.get_cmdline" not in got and "static func pick(" in got
+        assert refused(lambda: prepare(tmp, "play.x"))
+    # A player's build reads no file of flags: the change lives in the test app's copy alone.
+    assert "flags.txt" not in (root / "game/scripts/release.gd").read_text()
+    print("phone_app: OK")
+
+
+def main(argv: list) -> int:
+    if argv == ["--selftest"]:
+        selftest()
+        return 0
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="command", required=True)
+    s = sub.add_parser("start")
+    s.add_argument("--workflow-ref", default="main")
+    f = sub.add_parser("fetch")
+    f.add_argument("--run", type=int, required=True)
+    for name in ("--dir", "--keystore", "--alias"):
+        f.add_argument(name, required=True)
+    p = sub.add_parser("prepare")
+    p.add_argument("--app", required=True)
+    k = sub.add_parser("pack")
+    k.add_argument("--public-key", required=True)
+    k.add_argument("--out", required=True)
+    k.add_argument("file")
+    for x in (s, f, k):
+        x.add_argument("--commit", required=True)
+    for x in (s, p):
+        x.add_argument("--suffix", default="dev")
+    a = ap.parse_args(argv)
+    try:
+        if a.command == "start":
+            print("run=%d" % start(a.commit, a.suffix, a.workflow_ref))
+        elif a.command == "fetch":
+            fetch(a)
+        elif a.command == "prepare":
+            prepare(a.app, a.suffix)
+        else:
+            rg.pack(a.public_key, a.out, full_sha(a.commit), "", "", a.file)
+    except (rg.Refused, OSError, subprocess.TimeoutExpired) as why:
+        print("phone_app: %s" % why, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
