@@ -5,7 +5,7 @@
 - fixed: a bin through a bench (Świętokrzyska), bins and a bench in the tram stop's fence (al. Solidarności)
 - fixed: a tree growing out of the metro stairs and a post in the lane at Ratusz, short railings left on the tram island there
 - fixed: lamp posts coming out of tree crowns, conifers sticking out of broad crowns, trunks in fences
-- fixed: one tree drawn as two trunks a metre apart (Targowa, about 750 trees in the city)
+- fixed: one tree drawn as two trunks a metre apart (Targowa, 538 trees fewer in the city)
 - fixed: café tables under parked cars by the railway arcade
 - fixed: bins, bike racks and tree grates of Nowy Świat and Szpitalna that stood in the lanes, flower tubs round a lamp's foot, doubled lamps
 - found: three people of wilenski_square.gd stand in the lanes of Targowa (738, -2323)
