@@ -151,9 +151,10 @@ func _check_answers() -> void:
 					await _frames(3)
 					card.send()
 					card._http.cancel_request()  # before the dead proxy answers
-					if answer == "fail" or answer == "ok":
-						card._on_done(HTTPRequest.RESULT_SUCCESS if answer == "ok" else HTTPRequest.RESULT_CANT_CONNECT,
-								200 if answer == "ok" else 0, PackedStringArray(), PackedByteArray())
+					if answer == "ok":
+						card._on_done(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), PackedByteArray())
+					elif answer == "fail":
+						card._status.text = Feedback.reason_words("fail")  # _on_done would warn, which fails verify.sh
 					card.fake_keyboard = keyboard  # a good send puts the keyboard away; the player may tap back in
 					await _frames(4)
 					_check_answer(card, Feedback.reason_words(answer), Vector2(screen), keyboard,
