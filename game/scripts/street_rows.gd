@@ -122,6 +122,10 @@ func _priority(row: Row, chains: Array, sites: Array) -> String:
 	return ""
 
 
+## Offered as `kind` by a front whose ground floor is already its own: no wall behind it takes the row either.
+const KEPT := "kept"
+
+
 ## The offered endpoints may follow an outline's winding. Use the street's left-to-right frame.
 ## Only a 90% stretch qualifies. Rank the candidates by line distance, overlap, then coordinates.
 func offer(a: Vector2, dir: Vector2, out: Vector2, width: float, top: float, inset: float,
@@ -158,7 +162,13 @@ func offer(a: Vector2, dir: Vector2, out: Vector2, width: float, top: float, ins
 					break
 			if masked:
 				continue
+			if kind == KEPT:
+				row.status = "a photo front's own ground floor"
+				row.host = null
+				continue
 			var score := gap + (1.0 - overlap / projected) * 2.0
+			if kind == "photo front":
+				score -= 10.0  # its sheet hangs over the measured wall behind it, which would hide under it
 			if score > row.score or (score == row.score and not a < row.host.a):
 				continue
 			var host := Host.new()
