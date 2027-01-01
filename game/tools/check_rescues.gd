@@ -14,6 +14,8 @@ extends SceneTree
 
 const Jobs := preload("res://scripts/jobs.gd")
 const RescuePlaces := preload("res://scripts/rescue_places.gd")
+const Missions := preload("res://scripts/missions.gd")
+const Fakes := preload("res://tools/fakes.gd")
 
 var problems: Array[String] = []
 
@@ -40,6 +42,7 @@ func _run() -> void:
 	var flats := _check_stations(data)
 	var roof := _check_peacock(data)
 	_check_lines()
+	_wet_pickup()
 	if problems.is_empty():
 		print("check_rescues: OK (Gdański: %d Muranów flats in the window; peacock: %s)" % [flats, roof])
 		quit(0)
@@ -47,6 +50,37 @@ func _run() -> void:
 		for p in problems:
 			print("check_rescues: FAIL " + p)
 		quit(1)
+
+
+## The pickup needs a stopped car on ground, even when the river is level with the ring.
+func _wet_pickup() -> void:
+	var m := Missions.new()
+	var hud := Fakes.Hud.new()
+	m.hud = hud
+	m._pickup = Missions.Beacon.new()
+	m._dropoff = Missions.Beacon.new()
+	m.add_child(m._pickup)
+	m.add_child(m._dropoff)
+	m._pickup.setup(Color.WHITE, Color.WHITE)
+	m._dropoff.setup(Color.WHITE, Color.WHITE)
+	m._mission = {"pos": Vector3.ZERO, "heli": false, "short_pl": "Brzeg", "hospital": {"pos": Vector3(30, 0, 0), "name": "Szpital"}}
+	m.phase = Missions.Phase.RUN
+	m.state = Missions.State.PICKUP
+	m.calls_off = true
+	m._time_left = 60.0
+	root.add_child(m)
+	if "wet" in m:
+		m.set("wet", true)
+	for i in 12:
+		m._run_tick(0.25)
+	_expect(m.state == Missions.State.PICKUP, "PC10 a stopped car in the water cannot pick anyone up")
+	if "wet" in m:
+		m.set("wet", false)
+	for i in 6:
+		m._run_tick(0.25)
+	_expect(m.state == Missions.State.DROPOFF, "PC10 a dry car in the same ring can pick up")
+	m.free()
+	hud.free()
 
 
 func _check_stations(data: Dictionary) -> int:

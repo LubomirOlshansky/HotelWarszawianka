@@ -348,6 +348,7 @@ func _go() -> void:
 	_s_c_order()
 	_s_d_drive()
 	_s_e_results()
+	_kebab_across_dawn()
 	_s_f_zag()
 	_s_g_sloik()
 	_s_i_hub()
@@ -1062,6 +1063,11 @@ func _s_b_idle() -> void:
 	_f()
 	_ok(_stage() == 1, "B: back in the ring: an order")
 	_press(1)
+	_fly = true
+	_f()
+	_ok(not bool(_stand(i)["cool"]) and not q.stand_trips(Vector2(ring.x, ring.z), true, i).is_empty(),
+			"LS05 taking off after NOT NOW makes the stand available again")
+	_fly = false
 	# the same at a station
 	_rig()
 	q = r.q
@@ -1700,6 +1706,25 @@ func _s_e_results() -> void:
 
 
 ## The stand nearest the car by the roads (the check's own search, never the links off the map), and the metres.
+## The hot-delivery total follows the clock printed on the ticket in both directions.
+func _kebab_across_dawn() -> void:
+	for night: bool in [true, false]:
+		_rig()
+		r.tod.mode = TOD.LIVE
+		r.tod.lights_on = 1.0 if night else 0.0
+		_find(0, _plain_day(), "a plain order across dawn or dusk")
+		var quote := str(r.hud.card_ticket.get("sum", "")).to_int()
+		_press(0)
+		_drive_far(60)
+		r.q.heat_frozen = true
+		r.q._heat = 1.0
+		r.tod.lights_on = 0.0 if night else 1.0
+		var before: int = r.wallet.money
+		_arrive_now()
+		_ok(quote > 0 and r.wallet.money - before == quote,
+				"LS02 the payout matches the hot ticket across the change of light (ordered at night %s)" % night)
+
+
 func _nearest_stand(p: Vector2, heading: Vector2, height: float) -> Array:
 	var hit := _graph.snap(p, 40.0, heading, true, false, false, false, height)
 	if hit.is_empty():

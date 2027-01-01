@@ -887,6 +887,24 @@ func _pad_over_sheet() -> void:
 	if _floor.phase != Floor.Phase.MENU or not _floor.inside or not _floor.board.visible:
 		_fails.append("the pad's A, B or Start acted through the open Promotion List (phase %d, inside %s)" % [_floor.phase, _floor.inside])
 	_floor.board.visible = false
+	var sheet: Control = _floor.sheet
+	sheet.show_for("", {}, "Lunch Fairy", false)
+	sheet._hits.assign({"close": Rect2(), "go": Rect2(), "duel": Rect2()})
+	var tab := InputEventKey.new()
+	tab.physical_keycode = KEY_TAB
+	tab.pressed = true
+	for id: String in ["name", "code", "close", "go", "duel", "name"]:
+		_floor._input(tab)
+		var owner := _floor.get_viewport().gui_get_focus_owner()
+		var field: bool = owner == sheet._name if id == "name" else owner == sheet._code
+		var good: bool = field if id in ["name", "code"] else owner == null and sheet.focused == id
+		if not good:
+			_fails.append("IN-06 Tab must reach %s on Form 38A" % id)
+	tab.shift_pressed = true
+	_floor._input(tab)
+	if sheet.focused != "duel":
+		_fails.append("IN-06 Shift-Tab must go back from the name to the last button")
+	sheet.visible = false
 
 
 ## Payouts remain separate scroll rows beneath the result's reserved stamp.

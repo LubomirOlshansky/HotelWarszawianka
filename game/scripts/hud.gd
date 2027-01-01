@@ -693,6 +693,7 @@ var _brake_more := {}
 var nitro_owned := false
 var nitro_charge := 1.0
 var nitro_held := false
+var _nitro_press := false
 var capture_nitro_taps := false
 var _nitro_taps := 0
 ## N1: the kit's bottles (the ring's segments) and whether one burns now (the disc lights).
@@ -2737,6 +2738,10 @@ func _open_history() -> void:
 	timer.timeout.connect(_history_times.bind(headers))
 	_history_panel.add_child(timer)
 	timer.start(1.0)
+	phone_hub.lock_focus(true)
+	if Gamepad.in_use():
+		Gamepad.focus_all(_history_panel, pt)
+		close.grab_focus()
 
 
 func _size_history() -> void:
@@ -2789,6 +2794,7 @@ func _close_history() -> void:
 	if _history_hid_speech:
 		speech.show()
 	messages.mark_all_seen()
+	phone_hub.lock_focus(false)
 	phone_hub.refresh_home()
 
 
@@ -6707,6 +6713,7 @@ func set_nitro(owned: bool, charge: float, bottles := 2, burning := false) -> vo
 	nitro_burning = burning
 	if not owned:
 		_nitro_taps = 0
+		_nitro_press = false
 		nitro_held = false
 		_nitro_index = -1
 	nitro_owned = owned
@@ -6831,9 +6838,17 @@ func hold_pedal(which: String) -> void:
 	_pad.queue_redraw()
 
 
+## Consume a touch that may already have been released before the next input frame.
+func take_nitro_press() -> bool:
+	var pressed := _nitro_press
+	_nitro_press = false
+	return pressed
+
+
 ## Lets go of everything held (the settings panel opened over the game).
 func release_all() -> void:
 	_nitro_taps = 0
+	_nitro_press = false
 	_drop_arrows()
 	_stick_index = -1
 	_strip_anchor = false
@@ -7025,8 +7040,11 @@ func _input(event: InputEvent) -> void:
 				_climb_index = touch.index
 				climb = 1.0 if touch.position.distance_to(_climb_centre(1)) < touch.position.distance_to(_climb_centre(-1)) else -1.0
 			elif _on_nitro(touch.position):
-				if capture_nitro_taps and not nitro_held:
-					_nitro_taps += 1
+				if not nitro_held:
+					if capture_nitro_taps:
+						_nitro_taps += 1
+					else:
+						_nitro_press = true
 				_nitro_index = touch.index
 				nitro_held = true
 				_pad.queue_redraw()
@@ -7161,8 +7179,11 @@ func _input(event: InputEvent) -> void:
 				var on_n := _on_nitro(drag.position)
 				if on_n and _nitro_index == -1:
 					_nitro_index = drag.index
-					if capture_nitro_taps:
-						_nitro_taps += 1
+					if not nitro_held:
+						if capture_nitro_taps:
+							_nitro_taps += 1
+						else:
+							_nitro_press = true
 					nitro_held = true
 					_pad.queue_redraw()
 				elif not on_n and _nitro_index == drag.index:

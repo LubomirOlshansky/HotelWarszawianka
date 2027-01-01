@@ -955,6 +955,45 @@ func _check_locked_heli() -> void:
 	hud.queue_free()
 
 
+## Even a complete tap in one frame queues a road bottle, and the boat keeps its own tap.
+func _check_quick_nitro() -> void:
+	var hud := Hud.new()
+	root.add_child(hud)
+	hud.set_scheme(Hud.CLASSIC)
+	hud.set_nitro(true, 1.0)
+	var at := hud._nitro_centre()
+	var take := Callable(hud, "take_nitro_press")
+	for capture: bool in [false, true]:
+		hud.capture_nitro_taps = capture
+		hud._input(_touch(0, at, true))
+		hud._input(_touch(0, at, false))
+		var latched := bool(take.call()) if take.is_valid() else false
+		var twice := bool(take.call()) if take.is_valid() else false
+		if latched == capture or twice or hud.consume_nitro_taps() != int(capture):
+			problems.append("PC04 a tap between frames must register once with its vehicle (boat %s)" % capture)
+	hud.capture_nitro_taps = false
+	var game: Node = load("res://scripts/main.gd").new()
+	game.hud = hud
+	for held: bool in [false, true]:
+		var car: Node = game.Car.new()
+		game.car = car
+		car.nitro_owned = true
+		var burns := [0]
+		car.nitro_started.connect(func() -> void: burns[0] += 1)
+		hud._input(_touch(0, at, true))
+		if not held:
+			hud._input(_touch(0, at, false))
+		for i in 2:
+			game._read_input(1.0 / 60.0)
+			car._nitro_tick(1.0 / 60.0)
+		if burns[0] != 1 or car.nitro_queued > 0.0:
+			problems.append("PC04 two input frames must fire exactly one bottle (held %s)" % held)
+		hud.release_all()
+		car.free()
+	game.free()
+	hud.free()
+
+
 ## 13 Dec (onboarding quick fixes): only a steer or gas takes the ghost finger away and counts as the
 ## guide's "finger met"; a key that does not drive (a menu, a toast, Skip) leaves it on screen.
 func _check_finger_drive_only() -> void:
@@ -1459,6 +1498,7 @@ func _run() -> void:
 	_check_toast_language()
 	_check_locked_heli()
 	_check_finger_drive_only()
+	_check_quick_nitro()
 	_check_coach()
 	_check_drive_lesson_input()
 	await _check_next_line()
@@ -3671,6 +3711,27 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 		await process_frame
 		if scr.coll_open != 0:
 			problems.append("%s: pad A did not open the picked KOLEKCJA tile (%d)" % [where, scr.coll_open])
+		_pad_press(fm, JOY_BUTTON_DPAD_DOWN)
+		if scr.coll_open != 1:
+			problems.append("IN-05 down on an open detail must show the next Collection tile")
+		_pad_press(fm, JOY_BUTTON_B)
+		if scr.coll_open != -1 or not scr.visible or not fm.visible:
+			problems.append("IN-05 B on a Collection detail must go back to the grid")
+		_pad_press(fm, JOY_BUTTON_B)
+		if scr.visible or not fm.visible:
+			problems.append("IN-05 a second B must return to the map")
+		fm.open_screen("collection")
+		scr.select(0)
+		_pad_press(fm, JOY_BUTTON_A)
+		_pad_press(fm, JOY_BUTTON_RIGHT_SHOULDER)
+		_pad_press(fm, JOY_BUTTON_LEFT_SHOULDER)
+		if scr.tab != "collection" or scr.coll_open != -1:
+			problems.append("IN-05 changing tabs must return to Collection on its grid")
+		scr.select(0)
+		_pad_press(fm, JOY_BUTTON_A)
+		fm.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		if scr.coll_open != -1 or not scr.visible or not fm.visible:
+			problems.append("IN-05 Android Back on a Collection detail must keep the grid open")
 	hud_pad(false)
 	# The quest under way: the NOW line, QUIT tapped twice closes the map and emits quit_quest.
 	var now := L.entry("now", "now", L.Line.CAR, "Teraz · zlecenie na czasie", "Now · on-trend job", Vector2(-600, 200),

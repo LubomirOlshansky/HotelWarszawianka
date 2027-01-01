@@ -3077,9 +3077,10 @@ func _check_first_false_rematch() -> void:
 	_hud.press(0)
 	_ok(m.stage == Meet.Stage.LINE and not QuestBook.is_done(bank.intro, "meet"),
 			"a first false start leaves the chapter open and REMATCH starts a new countdown")
+	m._drag_end(false, "off")
 	var reboot := _reload_rematch(bank)
 	_ok(reboot.meet_rematch() == {"stake": 100, "earned": false} and QuestBook.cut_short(reboot.intro, "meet")
-			and not QuestBook.is_done(reboot.intro, "meet"), "the first rematch is saved without a medal or payout")
+			and not QuestBook.is_done(reboot.intro, "meet"), "CH-05 the unearned rematch stays saved after its second void")
 	_airborne = true
 	_frames(0.2)
 	m._session = Activity.RESUME_GIVE_UP + 1.0
@@ -3088,7 +3089,12 @@ func _check_first_false_rematch() -> void:
 	_airborne = false
 	_ok(_until(_in.bind(Meet.Stage.LINE), Activity.RESUME_SETTLE + 2.0) and m.pot == 100 and reboot.zl == bank.zl,
 			"landing after the deadline restarts the countdown with the full stake")
-	_hud.abort_pressed.emit()
+	if m.stage == Meet.Stage.LINE:
+		m._drag_end(false, "off")
+		_hud.press(1)
+		_ok(reboot.meet_rematch().is_empty() and reboot.meet_night().is_empty()
+				and not QuestBook.cut_short(reboot.intro, "meet") and reboot.zl == 0,
+				"CH-05 DONE closes the void rematch, night and run mark without a payout")
 	_director.wallet = _wallet
 	m.wallet = _wallet
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(bank.path))

@@ -1326,6 +1326,17 @@ func _check_seba_call_out_at_nightfall() -> void:
 func _h_final() -> void:
 	_check_final_chase()
 	_check_seba_call_out_at_nightfall()
+	_new_world(false)
+	_rv.preset_ladder(6)
+	_car.global_position = _rv.final_route.start_pos + Vector3(30.0, 0.0, 0.0)
+	_run_frames(30)
+	_tod.mode = NIGHT
+	_run_frames(30)
+	_ok(not _rv._seba_waiting and _rv.start_marker() == _start_xz(),
+			"LS03 nightfall opens the nearby final while Seba stays out of sight")
+	_car.global_position = _rv.final_route.start_pos
+	_run_frames(30)
+	_ok(_rv.racing() and _rv.final_on, "LS03 entering the marked ring calls Seba to his lane and starts the final")
 	_new_world(false, WIN_PACE, true)
 	_rv.preset_ladder(6)
 	_ok(_rv.final_route != null, "the map has a route for Trzy mosty")

@@ -261,8 +261,9 @@ func set_mode(m: int) -> void:
 
 ## The settings row (main.gd `_on_setting`): 0 Lato, 1 Zima; kept in the settings.
 func set_season(v: int) -> void:
-	_ice_due = clampi(v, 0, 1) == SEASON_WINTER and season != SEASON_WINTER
-	_set_season(clampi(v, 0, 1))
+	var next := clampi(v, 0, 1)
+	_ice_due = next == SEASON_WINTER and (season != SEASON_WINTER or _ice_due)
+	_set_season(next)
 	if _settings != null:
 		_settings.set("season", season)
 
@@ -272,7 +273,9 @@ func set_season(v: int) -> void:
 var _ice_due := false
 
 func ice_note(hud: Object, flying: bool) -> void:
-	if _ice_due and not flying:
+	if flying:
+		return
+	if _ice_due:
 		var w: Array = Dialogue.words("settings", "ice_note")
 		hud.toast(str(w[0]), str(w[1]))
 	_ice_due = false

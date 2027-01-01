@@ -458,6 +458,8 @@ func _run() -> void:
 	await _primary_reply()
 	_caution_date()
 	await _part_two()
+	_zone_levels()
+	_zone_reverse()
 	if _cases == 0:
 		problems.append("no cases ran (police.gd didn't load?)")
 	if problems.is_empty():
@@ -468,6 +470,50 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_police: %d problems" % problems.size())
 		quit(1)
+
+
+class ZoneMap extends Fakes.FlatMap:
+	func in_tunnel(_x: float, _z: float, y: float) -> bool:
+		return y < -2.0
+
+
+## A tunnel's floor and the pedestrian street above it share the polygon, but only one has a cap.
+func _zone_levels() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	var zones := PedZones.new(data["ped_zones"])
+	var map := ZoneMap.new()
+	var guards := Guards.new()
+	guards.police = Police.new()
+	guards.zone_cap = true
+	var street := Vector3(-707.55, 0.0, -1405.55)
+	guards.zone = zones.at_road(street - Vector3.UP * 6.0, map)
+	_case("PC08 tunnel below the zone", guards.zone.is_empty() and guards.pill().is_empty(),
+			"the tunnel floor gives neither cap nor zone pill")
+	guards.zone = zones.at_road(street, map)
+	_case("PC08 street in the zone", guards.zone == "oldtown" and not guards.pill().is_empty(),
+			"the street gives both the cap and zone pill")
+	for n: Node in [guards.police, guards, map]:
+		n.free()
+
+
+## Brake into reverse for five seconds both with and without the pedestrian area's cap.
+func _zone_reverse() -> void:
+	var road_car := Car.new()
+	root.add_child(road_car)
+	road_car.set_physics_process(false)
+	for handling: int in [Car.Handling.CRUISE, Car.Handling.GROUNDED]:
+		road_car.set_handling(handling)
+		for cap: float in [PedZones.CAP, INF]:
+			road_car.reset_motion()
+			road_car.zone_cap = cap
+			road_car.braking = true
+			for i in 300:
+				road_car._step(DT)
+			var expected := minf(cap, road_car.reverse_speed)
+			_case("PC09 reverse with zone cap %.2f, handling %d" % [cap, handling],
+					is_equal_approx(-road_car.forward_speed, expected),
+					"reverse %.2f m/s, want %.2f m/s" % [-road_car.forward_speed, expected])
+	road_car.free()
 
 
 func _check_halos() -> void:
@@ -2512,6 +2558,7 @@ func _part_two() -> void:
 	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
 	_case("zone cap off by default", not Settings.new().zone_cap and not p.zone_cap and p.guards.pill().is_empty()
 			and g0.role() == "post" and p.guards._whistled.is_empty() and g0.slot >= 0
+			and main_src.contains("ped_zones.at_road(pos, map)")
 			and main_src.contains("car.zone_cap = PedZones.CAP if zone != \"\" and zone_cap_on else INF"),
 			"setting %s, pill %s, guard %s (shown %s), whistles %d" % [Settings.new().zone_cap, p.guards.pill(), g0.role(),
 			g0.slot >= 0, p.guards._whistled.size()])

@@ -52,6 +52,7 @@ const Wallet := preload("res://scripts/wallet.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Characters := preload("res://scripts/characters.gd")
 const Portraits := preload("res://scripts/portraits.gd")
+const Main := preload("res://scripts/main.gd")
 
 ## The keys the code asks for besides the ones built from ids (tab_*, job_*, step_*_about ...).
 const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "quit", "quit_sure", "quit_blocked", "empty", "busy",
@@ -196,6 +197,7 @@ func _initialize() -> void:
 	_palety()
 	_jobs(f)
 	_rivals(f)
+	_final_at_dusk()
 	_heli(f)
 	_appeal(f)
 	_play_now(f)
@@ -309,6 +311,38 @@ func _words() -> void:
 		_expect(str(w[0]).count("%") == str(w[1]).count("%") and str(w[0]).count("%") >= 1, "%s takes its argument in both languages: %s" % [k, w])
 	var inv := QuestBook.fmt("invite", [["Sekretny rave", "Secret rave"]])
 	_expect(str(inv[1]).contains("Secret rave") and str(inv[0]).contains("Sekretny rave"), "the call card's invite line: %s" % [inv])
+
+
+## Build the real map's race facts while the lamps are on and the race still needs night.
+func _final_at_dusk() -> void:
+	var game := Main.new()
+	game.hud = Hud.new()
+	game.car = Main.Car.new()
+	game.tod = Main.TimeOfDay.new()
+	game.rivals = Main.Rivals.new()
+	game.wallet = Wallet.new()
+	game.wallet.persistent = false
+	for n: Node in [game.hud, game.car]:
+		root.add_child(n)
+	var full := preload("res://scripts/full_map.gd").new()
+	game.hud.add_child(full)
+	game.hud.full_map = full
+	game.rivals.wallet = game.wallet
+	game.rivals.ladder = Ladder.new()
+	game.rivals.ladder.wallet = game.wallet
+	game.rivals.ladder.preset(6)
+	game.rivals.night_now = func() -> void: pass
+	game.rivals.tod = game.tod
+	game.tod.mode = Main.TimeOfDay.LIVE
+	game.tod.lights_on = 0.15
+	game._fill_map_list([])
+	var items: Array = _tab(game.hud.full_map.tabs, "rivals").get("items", [])
+	var final: Dictionary = items.back() if not items.is_empty() else {}
+	_expect(final.get("id") == "final" and game.tod.lit() and not game.rivals.night() and (final.get("buttons", []) as Array).any(
+			func(b: Dictionary) -> bool: return b["entry"]["action"] == Lines.NIGHT),
+			"LS04 the final's Night action is available at golden hour")
+	for n: Node in [game.hud, game.car, game.tod, game.rivals, game.wallet, game]:
+		n.free()
 
 
 func _facts() -> Dictionary:

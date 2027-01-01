@@ -148,6 +148,7 @@ var bays: Array[Dictionary] = []
 ## The gathering now: {key, plan [[arrive, wait]...], t0 (game s at the slot), forced, buses
 ## [{d, slot, state: "due" / "coming" / "parked" / "gone"}], bubble}.
 var ring := {}
+var _last_key := -1
 ## The race to the Palm (E25): {d, slot, t0, flashes}.
 var race := {}
 ## The called bus (E24): {d, slot, stop, t0}.
@@ -526,9 +527,9 @@ func _hub_tick(hour: float, day: int, view: Vector2, car: Vector2, flying: bool)
 			ring["buses"].append({"d": null, "slot": -1, "state": "due"})
 		if log_on:
 			print("buses: --night-hub: a gathering of %d now" % ring["plan"].size())
-	elif sl.x >= 0 and (ring.is_empty() or int(ring["key"]) != day * 100 + int(sl.x)) and not bool(ring.get("forced", false)):
-		_end_ring()
-		ring = {"key": day * 100 + int(sl.x), "plan": ring_plan(day, int(sl.x)), "t0": _now - sl.y, "forced": false,
+	elif sl.x >= 0 and ring.is_empty() and day * 100 + int(sl.x) != _last_key:
+		_last_key = day * 100 + int(sl.x)
+		ring = {"key": _last_key, "plan": ring_plan(day, int(sl.x)), "t0": _now - minf(sl.y, ARRIVE), "forced": false,
 				"buses": [], "bubble": false}
 		for i in ring["plan"].size():
 			ring["buses"].append({"d": null, "slot": -1, "state": "due"})
@@ -581,6 +582,9 @@ func _hub_tick(hour: float, day: int, view: Vector2, car: Vector2, flying: bool)
 					traffic.remove(d)
 					b["d"] = null
 					b["state"] = "due"
+	if list.all(func(b: Dictionary) -> bool: return b["state"] == "gone"):
+		_end_ring()
+		return
 	var n := standing_now()
 	if hub_moment(car, flying, n):
 		if not bool(ring["bubble"]):

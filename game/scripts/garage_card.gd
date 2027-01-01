@@ -952,8 +952,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if visible and (event.is_action_pressed("ui_cancel") or Gamepad.closes(event)):
 		get_viewport().set_input_as_handled()
 		_go_back()
-	elif visible and Gamepad.in_use() and get_viewport().gui_get_focus_owner() == null:
-		if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+	elif visible and (event is InputEventJoypadButton or event is InputEventJoypadMotion):
+		Gamepad.note(event)
+		if Gamepad.in_use() and get_viewport().gui_get_focus_owner() == null:
 			_focus_for_tab()
 
 

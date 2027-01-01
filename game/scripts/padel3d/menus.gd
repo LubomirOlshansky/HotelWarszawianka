@@ -1848,6 +1848,9 @@ func _act(w: W) -> void:
 				_emit(&"quit_match")
 			else:
 				_sure = true
+				for e: Dictionary in _press.values():
+					if e["w"] == w:
+						e["mode"] = &"cancel"
 				w.text = _w("quit_sure").to_upper()
 				w.queue_redraw()
 		&"highlight":

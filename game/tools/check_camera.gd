@@ -1170,6 +1170,7 @@ func _camera_handoffs() -> void:
 	game._update_camera(0.016)
 	_expect(game._camera_for_stats() == ["cabin", "player", false] and game.settings.camera_view == FollowCamera.VIEW_CABIN,
 			"the saved Inside choice returns after Fotka")
+	_camera_shortcuts(game)
 	_flights(game, town)
 	_upscale_vhs(game)
 	_flight_budget(game)
@@ -1177,6 +1178,57 @@ func _camera_handoffs() -> void:
 	_bus_stop_yaw(game, town)
 	game.free()
 	root.size = window_size
+
+
+## Only the overhead view takes camera shortcuts. Settings always takes an explicit choice.
+func _camera_shortcuts(game: LookGame) -> void:
+	var q := InputEventKey.new()
+	q.physical_keycode = KEY_Q
+	q.pressed = true
+	var c := InputEventKey.new()
+	c.physical_keycode = KEY_C
+	c.pressed = true
+	var flick := InputEventJoypadMotion.new()
+	flick.axis = JOY_AXIS_RIGHT_X
+	var old_scheme := game.controls.scheme
+	var old_follow := game.follow
+	var old_classic := game.settings.classic_follow
+	var old_yaw := game.cam_yaw_target
+	game.controls.scheme = Main.Controls.CLASSIC
+	for mode: int in [FollowCamera.VIEW_CABIN, FollowCamera.VIEW_HIGH, FollowCamera.VIEW_NORMAL]:
+		game._set_view(mode, false)
+		game._update_camera(0.016)
+		var street := mode != FollowCamera.VIEW_NORMAL
+		_expect(game.eyes.on == street, "PC03 the requested camera must own the view for mode %d" % mode)
+		game.follow = true
+		game.settings.classic_follow = true
+		var yaw := game.cam_yaw_target
+		var toast: Dictionary = game.hud._toast_item.duplicate()
+		game._unhandled_key_input(q)
+		_expect(game.follow == street and game.settings.classic_follow == street and (not street or game.cam_yaw_target == yaw),
+				"PC03 Q should turn the overhead camera only")
+		game.follow = false
+		game.settings.classic_follow = false
+		game._unhandled_key_input(c)
+		_expect(game.follow == not street and game.settings.classic_follow == not street,
+				"PC03 C should toggle Follow only in the overhead view")
+		game.follow = true
+		game.settings.classic_follow = true
+		flick.axis_value = 0.0
+		game._unhandled_input(flick)
+		flick.axis_value = 1.0
+		game._unhandled_input(flick)
+		_expect(game.follow == street and game.settings.classic_follow == street and (not street or toast == game.hud._toast_item),
+				"PC03 the right stick should turn the overhead camera only, with no street-view toast")
+		game._on_setting("camera", 1 if game.follow else 0)
+		_expect(game.follow == not street and game.settings.classic_follow == not street,
+				"PC03 Settings changes Follow explicitly in every view")
+	game.follow = old_follow
+	game.settings.classic_follow = old_classic
+	game.cam_yaw_target = old_yaw
+	game.controls.scheme = old_scheme
+	game._set_view(FollowCamera.VIEW_CABIN, false)
+	game._update_camera(0.016)
 
 
 ## Both a look requested by a new target in PHOTO and a look already playing must let Escape through.

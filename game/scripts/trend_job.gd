@@ -2017,6 +2017,12 @@ func _games_key() -> String:
 	return "palety_games" if _at_palety() else PADEL_GAMES_KEY
 
 
+## A decided match is an unpaid result, even if the journey back is cancelled.
+func _decided_kept() -> bool:
+	var kept: Variant = wallet.keep.get(_games_key()) if wallet != null else null
+	return kept is Array and kept.size() >= 3 and maxi(int(kept[0]), int(kept[1])) >= 2
+
+
 func _padel_game(g: Array) -> void:
 	if wallet != null and phase == Phase.RUN and str(order.get("stage", "")) == "arcade":
 		var terms := {"road": float(order["road"]), "late": bool(order.get("late", false)), "flew": bool(order.get("flew", false))}
@@ -2209,7 +2215,7 @@ func _fail(words: Array, how := "failed") -> void:
 ## more (the old `_withdraw`), and `order` stays as it was.
 func _ended() -> void:
 	_close_counter()
-	if _ran and not _keep_games and _is_cz() and (bool(order.get("call", false)) or _at_palety()):
+	if _ran and not _keep_games and _is_cz() and (bool(order.get("call", false)) or _at_palety()) and not _decided_kept():
 		_forget_games(true)
 	stage = Stage.NONE
 	_met = false

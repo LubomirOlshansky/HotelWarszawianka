@@ -706,9 +706,35 @@ func _check_visible_bays() -> void:
 	b._bring(0, arriving, false)
 	if arriving["state"] != "parked":
 		problems.append("night bus: could not park in a bay outside the picture")
+	if arriving["d"] != null:
+		traffic.remove(arriving["d"])
+	_hub_departure(b)
 	Tiers.level = level
 	for node: Node in [b, traffic, cam, map]:
 		node.free()
+
+
+## The game's clock rolls past several slots while a parked bus still has its real-time wait.
+func _hub_departure(b: Buses) -> void:
+	b.bays[0]["east"] = true
+	b._palm = Vector2(600.0, 0.0)
+	var book := EggBook.new()
+	book.load_eggs()
+	b.egg_book = book
+	var first_key := -1
+	var cut_short := false
+	for second in 301:
+		var hour := Buses.SLOT_FIRST + second * 30.0 / 3600.0
+		b._now = float(second)
+		b._hub_tick(fmod(hour, 24.0), 1 + int(hour >= 24.0), Buses.HUB, Buses.HUB, false)
+		if second == 0:
+			first_key = int(b.ring.get("key", -1))
+		if second > 55 and second < int(Buses.WAIT.x):
+			cut_short = cut_short or int(b.ring.get("key", -1)) != first_key or b.standing_now() == 0
+	if cut_short or b.race.is_empty():
+		problems.append("LS01 the next slot must let the waiting bus depart naturally and start the race")
+	b.egg_book = null
+	book.free()
 
 
 ## F 2026-12-17 (buses "stuck in the middle of the road"), on the real lane graph with a stalled car:
