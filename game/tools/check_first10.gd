@@ -555,7 +555,6 @@ func _road_lesson() -> void:
 		guide._lesson_frame(STEP)
 		_expect(hud.lesson_step() == -1 and guide._lesson_step == LessonSteps.LessonStep.STEER,
 				"road %s: STEER waits for its turn" % case)
-		_expect(not jobs.turn_line_ok.call(), "road %s: the vendor leaves the turn to the STEER cue" % case)
 		hud.toast("Na skrzyżowaniu w lewo.", "Left at the junction.", Messages.QUEST_LINE)
 		hud.messages.set_nav_turn_busy(true)
 		if case == "known":
@@ -568,7 +567,6 @@ func _road_lesson() -> void:
 		if case == "known":
 			_expect(hud.lesson_step() == -1 and guide._lesson_step == -1 and "lesson_steer:known" in events and not "lesson_steer:shown" in events,
 					"road known: a player who steers already sees no STEER cue %s" % [events])
-			_expect(jobs.turn_line_ok.call(), "road known: the vendor may say the turn again")
 		else:
 			var id := "lesson_%s_%s" % ["right" if side > 0 else "left", "arrows" if case == "arrows" else "gas"]
 			_expect(hud.lesson_step() == LessonSteps.LessonStep.STEER and hud._coach_words.text == First10.Hints.words_of(id)
@@ -2009,11 +2007,10 @@ func _first_win_runs() -> void:
 ##   while the call gate (300 s after a turned-down call) is still shut.
 ## - B20-8: the rivals' RACE prompts wait while Kebabulo's call is due and not answered.
 func _first_win_v2() -> void:
-	# The start: the stand ~40 m straight ahead. F 2026-12-14: the start is the one new players had
-	# before build 20 (Marszałkowska between Złota and Sienkiewicza); a closer stand moves to it, the
-	# start does not move to a stand.
-	_expect(First10.START.distance_to(Vector2(-961.6, 95.0)) < 5.0,
-			"the new game's start moved to %s: F keeps it on Marszałkowska by Złota; move the first stand instead" % First10.START)
+	# The start: the stand ~40 m straight ahead, and the museum farther on along the same street, so the first
+	# delivery drives towards the Palace (F 2027-01-01: pick a kebab up somewhere, drive up to the museum).
+	_expect((Jobs.FIRST_DOOR - Jobs.FIRST_STAND).normalized().dot((Jobs.FIRST_STAND - First10.START).normalized()) > 0.9,
+			"start, stand and museum lie along one straight street")
 	var stand := Jobs.FIRST_STAND
 	var heading := Vector2(sin(deg_to_rad(First10.START_HEADING)), -cos(deg_to_rad(First10.START_HEADING)))
 	var to := stand - First10.START
@@ -2735,8 +2732,8 @@ func _first_minute() -> void:
 			and g.first_win_waits() and hud.toasts.is_empty(),
 			"parked after JEDŹMY! for 3 min: objective and ring live, no pickup text or lure (%s)" % [hud.toasts])
 	# Driving away from the stand delays the pickup instruction.
-	car.position = Vector3(First10.START.x, 0.0, First10.START.y + 40.0)  # behind the start: never closing
-	car.velocity = Vector3(0, 0, 6.0)
+	car.position = Vector3(First10.START.x, 0.0, First10.START.y - 40.0)  # behind the start: never closing
+	car.velocity = Vector3(0, 0, -6.0)
 	_win_clock(g, 900.0 + First10.DRIVE_FREE_S - 0.6)
 	_expect(g.phase == "drive" and g.hint_shown() and hud.toasts.is_empty(), "no pickup text before %.0f s driven" % First10.DRIVE_FREE_S)
 	_win_clock(g, 900.0 + First10.DRIVE_FREE_S + 0.4)

@@ -15,6 +15,7 @@ extends Node
 ## camera's turn, so the stick means the same direction on screen during a moment.
 ## Between moments the host isn't run at all (main.gd moves the camera itself): no cost.
 
+const FarPalace := preload("res://scripts/far_palace.gd")
 const PCamHost := preload("res://addons/phantom_camera/scripts/phantom_camera_host/phantom_camera_host.gd")
 const PCam := preload("res://addons/phantom_camera/scripts/phantom_camera/phantom_camera_3d.gd")
 const PCamTween := preload("res://addons/phantom_camera/scripts/resources/tween_resource.gd")
@@ -45,7 +46,7 @@ const SKIP_GRACE := 0.25
 ## 12 s flight over the city (F, 2026-12-31): the player sees his car and has it, and nothing far away has to load.
 ## Two ways home: `street_view` for a driver behind the car (a perspective lens that goes round it), `open_view` for
 ## one who drives from above.
-const OPEN_TIME := 2.0
+const OPEN_TIME := 2.8
 ## The first picture from above: the view's size in m, the turn from the follow camera's in degrees, the pitch.
 const OPEN_SIZE := 17.0
 const OPEN_TURN := 40.0
@@ -57,6 +58,10 @@ const STREET_UP := 1.3
 const STREET_TURN := 62.0
 const STREET_AIM := 0.9
 const STREET_NEAR := 0.3
+## Where the Palace shows over the street (far_palace.gd: a new player's start) the opening begins with it: the lens stands
+## on the car's other side, low, with the Palace in its true size over it at the end of the street.
+const PALACE_TURN := -18.0
+const PALACE_LOOK := 2.6
 
 ## The 11 listopada video (--cinematic=event, docs/design/event-11-listopad-15s.md): one take of
 ## EVENT_TIME s, no cuts, through EVENT_KEYS. Each key: t (s), a ground point x/z, its height above
@@ -114,6 +119,9 @@ var _aspect := 2.0
 var _follow_size := 80.0
 ## The opening ends behind the car, on the driver's own camera.
 var street := false
+## The Palace beyond the lens's far end, and whether this opening begins with it.
+var palace: FarPalace
+var _from_palace := false
 
 
 ## The host under `cam` (main.gd's camera) and the three views in `world`.
@@ -124,6 +132,9 @@ func setup(cam: Camera3D, world: Node3D) -> void:
 	follow_pcam = _make_pcam("CameraFollow", 10, world)
 	shot_pcam = _make_pcam("CameraShot", 0, world)
 	mid_pcam = _make_pcam("CameraMid", 0, world)
+	palace = FarPalace.new()
+	palace.add_to_group("far_palace")
+	world.add_child(palace)
 
 
 func _make_pcam(node_name: String, priority: int, world: Node3D) -> Node3D:
@@ -439,21 +450,28 @@ static func open_view(u: float, car: Vector3, follow_xf: Transform3D, follow_siz
 
 
 ## The opening from the street at `u`: the lens goes round the car from its side to `behind`, the driver's own pose, and
-## looks at the car all the way. At u = 1 it is `behind`.
-static func street_view(u: float, car: Vector3, behind: Transform3D) -> Transform3D:
+## looks at the car all the way. At u = 1 it is `behind`. `from_palace`: from the other side, with the Palace over the car.
+static func street_view(u: float, car: Vector3, behind: Transform3D, from_palace := false) -> Transform3D:
 	var flat := Vector2(behind.origin.x - car.x, behind.origin.z - car.z)
-	var yaw := atan2(flat.x, flat.y) + deg_to_rad(STREET_TURN) * (1.0 - u)
+	var yaw := atan2(flat.x, flat.y) + deg_to_rad(PALACE_TURN if from_palace else STREET_TURN) * (1.0 - u)
 	var back := lerpf(STREET_BACK, flat.length(), u)
 	var from := Vector3(car.x + sin(yaw) * back, lerpf(car.y + STREET_UP, behind.origin.y, u), car.z + cos(yaw) * back)
 	var home := behind.origin - behind.basis.z * flat.length()
-	return Transform3D(Basis.looking_at((car + Vector3.UP * STREET_AIM).lerp(home, u) - from), from)
+	return Transform3D(Basis.looking_at((car + Vector3.UP * (PALACE_LOOK if from_palace else STREET_AIM)).lerp(home, u) - from), from)
 
 
-## Moves the driver's own camera, just placed behind the car, along the opening's way there. Nothing without one.
-func street_frame(cam: Camera3D, car: Vector3) -> void:
+## Moves the driver's own camera, just placed behind the car, along the opening's way there. `driving`: the
+## view behind the car, at rest: the far Palace shows in no other.
+func street_frame(cam: Camera3D, car: Vector3, driving := true) -> void:
+	var u := 1.0
 	if state == OPEN and street:
+		u = open_share(_leg)
+		if _leg == 0.0 or not _from_palace:
+			_from_palace = FarPalace.share(Vector2(car.x, car.z), cam.far) > 0.9
 		cam.near = STREET_NEAR
-		cam.global_transform = street_view(open_share(_leg), car, cam.global_transform)
+		cam.global_transform = street_view(u, car, cam.global_transform, _from_palace)
+	if palace != null:
+		palace.follow(cam, FarPalace.share(Vector2(car.x, car.z), cam.far) if driving else 0.0, car.y, 1.0 - u)
 
 
 ## The opening's picture is the driver's own camera (behind the car), not a cinematic one.

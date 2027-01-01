@@ -91,9 +91,18 @@ const FIRST_DOOR_ID := "msn"
 const FIRST_DOOR_NAME := "Muzeum"
 ## The museum's corner on Marszałkowska, by the kerb: the stop ring is on the kerb lane beside it.
 const FIRST_DOOR := Vector2(-1009.0, 43.0)
+## The vendor's one line on the way comes this far (m) from the museum: the car rolls by then, and the street is straight.
+const FIRST_LINE_M := 250.0
 ## Who waits there on the guided first order: the curator of the two pixel scenes round it (F 2026-12-26).
 const FIRST_DOOR_CUSTOMER := "Borys"
 const FIRST_FILMS: Array[String] = ["first_order", "first_hung"]
+## The pictures of the second film up to the strip of tape: the rest is the museum itself, from the street
+## (museum_reveal.gd), for a driver whose camera stands there.
+const TAPE_FRAMES := 15
+## `wallet.keep`: the seconds the museum's kebab took. Only that delivery writes it, so older saves have no banner.
+const EXHIBIT_KEY := "museum_kebab"
+## What the museum adds to a kebab's pay: an artist's fee (F's balance plan, 2027-01-01: about 100 zł for the first drive).
+const EXHIBIT_ZL := 16
 ## The short-order preference for alternate stands.
 const FIRST_STREET := "Marszałkowska"
 const FIRST_ROAD := 300.0
@@ -298,6 +307,9 @@ var pinned := -1:
 var first_guided := false
 ## The scene before the first drive has been shown (this session).
 var _first_film_seen := false
+## The banner on the museum (museum_banner.gd), null before the first delivery there, and the ground under it.
+var _exhibit: Node3D
+var _exhibit_ground := 0.0
 ## From GO to pickup, only the pinned stand takes the car.
 var first_only := false
 ## True while Kebabulo's opening call is owed and not yet rung (tajny_klient.gd `win_call_pending`,
@@ -446,12 +458,12 @@ func setup(world: Node3D) -> void:
 				var door: Array = p["door"]
 				_addresses.append({"name": p["name"], "door": Vector2(door[0], door[1]), "at": Vector2(p["x"], p["z"]),
 						"office": p.has("o"), "d": String(p.get("d", ""))})
-	if stands_path != "":  # the checks' rigs without the stands file have no guided stand to come from
-		_add_first_customer()
+	_add_first_customer()
 	if not _station_near(Vector2(GDANSKI["x"], GDANSKI["z"])):
 		_add_station(GDANSKI, world)
 	_index_addresses()
 	_world = world
+	_build_exhibit()
 	_stand_mesh = stand_mesh
 	var tp := Time.get_ticks_usec()
 	if map != null and "landmark_info" in map:
@@ -1430,15 +1442,10 @@ func _route_tick(dt: float) -> void:
 		publish_route(_route.points, target_colour(), "jobs", _route.ids, target_position())
 		_route_on = true
 		if first_guided and stage == Stage.DELIVER and not _order.get("turn_spoken", false) \
-				and "pawilon" in str(_order.get("name", "")).to_lower() and first_turn_due(first_turn()):
+				and _order.get("id") == FIRST_DOOR_ID and _flat(car.global_position, target_position()) <= FIRST_LINE_M:
 			_order["turn_spoken"] = true
-			if not turn_line_ok.is_valid() or bool(turn_line_ok.call()):
-				var cue := StoryArc.words("first_turn")
-				hud.toast(cue[0], cue[1], Messages.QUEST_LINE)
-
-
-## Whether the vendor may say the first turn: false while first10.gd's STEER cue owns it.
-var turn_line_ok := Callable()
+			var cue := StoryArc.words("first_turn")
+			hud.toast(cue[0], cue[1], Messages.QUEST_LINE)
 
 
 ## The next turn of the delivery's own route (target_route.gd `next_turn`), {} while another is shown.
@@ -1448,11 +1455,6 @@ func first_turn() -> Dictionary:
 		return {}
 	var shown: PackedVector2Array = guide.call("shown_route")
 	return guide.call("next_turn") if not shown.is_empty() and shown[-1] == _route.goal_tail() else {}
-
-
-## The Pawilon cue requires a nearby left from the current directed route.
-static func first_turn_due(turn: Dictionary) -> bool:
-	return turn.get("side") == -1 and turn.get("exit") == 0 and float(turn.get("dist_m", INF)) <= 60.0
 
 
 ## The route to `ring3` on lane point (e, s), or (not `reached`, over the river) to node `last`.
@@ -2493,6 +2495,10 @@ func _kebab_result() -> void:
 	var shop := Zaglebie.pay(zag, _night(), bool(_order.get("premium", false)))
 	var total := roundi((fare + tip) * bonus * shop)
 	var first := bool(_order.get("first", false))
+	var filmed := bool(_order.get("filmed", false))
+	if filmed:
+		total += EXHIBIT_ZL
+		wallet.keep_progress(EXHIBIT_KEY, maxi(1, int(_clock)))  # written with the pay, in one save
 	# Asked before the pay counts this delivery: the full-screen WHAT NEXT? comes after this receipt.
 	var choice := choice_receipt_due.is_valid() and bool(choice_receipt_due.call())
 	if first or choice:
@@ -2583,12 +2589,45 @@ func _kebab_result() -> void:
 		show_card(head, body, _opening.get("buttons", result_buttons(first, not _next_offer.is_empty())), 0.0, false, KEBAB_COLOUR if hot or first else Color("#7fb8de"))
 	# The pay, the first win and Kebabulo's owed call are saved by now: the scene holds back only the receipt, so an app
 	# closed during it doesn't start the opening again (code review 2026-12-27, O2).
-	if bool(_order.get("filmed", false)):
-		play_scenes([FIRST_FILMS[1]] as Array[String], shown)
+	if filmed:
+		_hang_exhibit(wallet.zl - zl_before, shown)
 	else:
 		shown.call()
 	print("kebab delivered: %s in %.1f s, heat %d%%, %s, paid %d zł (wallet %d zł)" % [_order["name"], _clock,
 			roundi(_heat * 100.0), "hot" if hot else "cold", total, wallet.zl])
+
+
+## The kebab goes on the museum's wall, then `then`: the tape indoors and the banner outside in one go for a driver in the
+## street; from above, or far from the museum, the whole film, and the banner simply hangs there.
+func _hang_exhibit(pay: int, then: Callable) -> void:
+	_build_exhibit()
+	var cam := car.get_viewport().get_camera_3d()
+	var Reveal: GDScript = load("res://scripts/museum_reveal.gd")
+	if _exhibit == null or autopilot or replay_run or _ctx_ref == null or not _ctx_ref.live_up.is_valid() or not Reveal.fits(cam, car.global_position):
+		play_scenes([FIRST_FILMS[1]] as Array[String], then)
+		return
+	_exhibit.unroll(0.0)
+	var outside := func() -> void:
+		var shot: PixelScene = Reveal.new([] as Array[String], dialogue)
+		shot.setup(_exhibit, cam, get_tree().get_first_node_in_group("far_palace"), _exhibit_ground)
+		shot.pay = pay
+		shot.cue = func(what: String) -> void: hud.cue(what)
+		_raise(shot, then, _ctx_ref.live_up)
+	play_scenes([FIRST_FILMS[1]] as Array[String], outside)
+	if pixel_scenes != null:
+		pixel_scenes.first_frames = TAPE_FRAMES
+
+
+## The banner of a save that has delivered to the museum (museum_banner.gd).
+func _build_exhibit() -> void:
+	if _exhibit != null or wallet == null or not wallet.keep.has(EXHIBIT_KEY) or _world == null:
+		return
+	var Banner: GDScript = load("res://scripts/museum_banner.gd")
+	_exhibit = Banner.new()
+	var at: Vector2 = Banner.wall() + Banner.out() * 3.0
+	_exhibit_ground = map.terrain_height(at.x, at.y)
+	_world.add_child(_exhibit)
+	_exhibit.hang(_exhibit_ground, int(wallet.keep[EXHIBIT_KEY]))
 
 
 ## Screens v3 (mock 6-paragon): the receipt's parts: the sum big with the heat's stars, the fare and

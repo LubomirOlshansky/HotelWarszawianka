@@ -9982,6 +9982,18 @@
    ]
   },
   {
+   "id": "k_marszalkowska_museum",
+   "chain": "kebab",
+   "state": "skipped",
+   "why": "card_skip",
+   "x": -1128.0,
+   "z": -268.1,
+   "fit": {
+    "look": "red",
+    "name": "PROSTO Z ROŻNA"
+   }
+  },
+  {
    "id": "k_marszalkowska_start",
    "chain": "kebab",
    "state": "placed",

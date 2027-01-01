@@ -7064,7 +7064,7 @@ func _pose_camera(dt: float) -> void:
 		cam.far = _camera_far(maxf(FollowCamera.CAMERA_DISTANCE, cam.size * 1.6), size, driving, pitch)
 	if lens and (fcam.eyed() or fcam.switching):
 		_view_yaw = eyes.drive(fcam, cam, sun, car, quality, dt, map, streamer)
-		if moments != null: moments.street_frame(cam, car.get_global_transform_interpolated().origin)
+		if moments != null: moments.street_frame(cam, car.get_global_transform_interpolated().origin, fcam.behind() and not fcam.switching)
 		if crash_fx != null: crash_fx.shake_lens(cam, eyes.inside())
 	else:
 		fcam.street_yaw = INF

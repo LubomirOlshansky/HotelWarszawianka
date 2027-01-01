@@ -447,6 +447,14 @@
     "pavilion": false
    }
   },
+  "k_marszalkowska_museum": {
+   "real": "the pavement by the Marszałkowska lawn before Świętokrzyska, no house near: a booth (the first stand since 2027-01-01)",
+   "fit": {
+    "skip": true,
+    "look": "red",
+    "name": "PROSTO Z ROŻNA"
+   }
+  },
   "k_marszalkowska_start": {
    "real": "the first stand, ground floor on Marszałkowska",
    "fit": {

@@ -1,0 +1,123 @@
+extends MeshInstance3D
+## The Palace of Culture over the roofs, for the driver behind the car on Marszałkowska between Królewska and the museum
+## (F 2027-01-01, the new first two minutes: "so that the person sees where they are"). The lens there draws 140 to 440 m
+## (tiers.gd `lens_sight`) and the Palace stands 560 to 300 m away, so the city's own one never shows on this road.
+##
+## One small mesh without a shadow, put before the lens's far end every frame of the corridor (camera_shots.gd
+## `street_frame`, after the camera has its pose) and made as small as it has to be there. The haze of post.gdshader goes
+## by depth, so a mesh near the far end is almost sky: that is also how it fades in and out. It hides in every other view,
+## in the flight between two views, and where the real Palace comes within reach of the lens.
+##
+## Two things are not as on a map, on purpose: the spire is let down until it fits under the picture's top, and the bearing
+## is drawn towards the road, out from behind the tower at the corner and from under the job's panel (HUD, top right).
+
+const AT := Vector2(-1214.0, 247.0)
+const TALL := 237.0
+## The corridor: the road's middle from Królewska to the museum, and how far off it still counts.
+const ROAD_A := Vector2(-1178.0, -440.0)
+const ROAD_B := Vector2(-1012.0, 20.0)
+const ROAD_WIDE := 45.0
+const EASE_M := 45.0
+## Shares of the lens's far end: where it stands, and where the haze has all of it.
+const STAND := 0.68
+const STAND_SHOT := 0.56
+const GONE := 0.96
+## The spire's top over the horizon while driving (degrees), and how much of the true angle off the road is kept.
+const TOP_DEG := 7.2
+const ASIDE := 0.2
+const STONE := Color("#a98f63")
+const STONE_DARK := Color("#7d6a50")
+
+var _stamp := -1
+
+
+func _ready() -> void:
+	name = "FarPalace"
+	visible = false
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	mesh = _make_mesh()
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 1.0
+	m.emission_enabled = true  # its floodlights: at night the sun leaves it dark
+	m.emission = Color("#c98a45")
+	m.emission_energy_multiplier = 0.34
+	material_override = m
+
+
+## Nobody placed it for the frame before: the view is another one.
+func _process(_dt: float) -> void:
+	if visible and Engine.get_process_frames() - _stamp > 1:
+		visible = false
+
+
+## How much of it shows with the lens at `p` seeing `far` metres: 0 out of the corridor, 1 well inside it.
+static func share(p: Vector2, far: float) -> float:
+	var road := ROAD_B - ROAD_A
+	var long := road.length()
+	var along := (p - ROAD_A).dot(road / long)
+	var off := absf((p - ROAD_A).cross(road / long))
+	var ends := clampf(minf(along, long - along) / EASE_M, 0.0, 1.0)
+	var near := clampf((p.distance_to(AT) - far) / EASE_M, 0.0, 1.0)
+	return smoothstep(0.0, 1.0, ends * near * clampf((ROAD_WIDE - off) / 15.0, 0.0, 1.0))
+
+
+## Puts it before `cam`, `shown` of it out of the haze; `ground`: the street's height there. `tall`: 0 let down as the driver
+## sees it, 1 its true size (a shot with a pitch of its own). `true_way`: in its own direction, not the driver's.
+func follow(cam: Camera3D, shown: float, ground: float, tall := 0.0, true_way := false) -> void:
+	_stamp = Engine.get_process_frames()
+	visible = shown > 0.01 and cam.projection == Camera3D.PROJECTION_PERSPECTIVE
+	if not visible:
+		return
+	var p := cam.global_position
+	var to := AT - Vector2(p.x, p.z)
+	var road := (ROAD_B - ROAD_A).angle()
+	var way := Vector2.from_angle(road + angle_difference(road, to.angle()) * (1.0 if true_way else ASIDE))
+	var ahead := -cam.global_basis.z
+	var facing := maxf(Vector2(ahead.x, ahead.z).normalized().dot(way), 0.35)
+	var reach := cam.far * lerpf(GONE, lerpf(STAND, STAND_SHOT, tall), shown) / facing
+	var real := reach / to.length()
+	var up := p.y - ground
+	var low := (up + reach * tan(deg_to_rad(TOP_DEG))) / TALL
+	var k := lerpf(minf(low, real), real, tall)
+	# The ground it stands on goes down with the size, as far ground does.
+	global_transform = Transform3D(Basis(Vector3.UP, 0.352).scaled(Vector3.ONE * k), Vector3(p.x + way.x * reach, ground + lerpf(0.0, up * (1.0 - k), tall), p.z + way.y * reach))
+
+
+static func _make_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_block(st, 0.0, 0.0, 66.0, 50.0, 0.0, 28.0, STONE)
+	for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		_block(st, s.x * 30.0, s.y * 26.0, 12.0, 12.0, 28.0, 62.0, STONE)
+		_block(st, s.x * 20.0, s.y * 20.0, 5.0, 5.0, 124.0, 138.0, STONE_DARK)
+	_block(st, 0.0, 0.0, 22.0, 22.0, 28.0, 124.0, STONE)
+	for i in 4:  # the dark strips of windows that draw it tall
+		for x: float in [-15.0, -9.0, -3.0, 3.0, 9.0, 15.0]:
+			_block(st, x if i < 2 else (22.1 if i == 2 else -22.1), (22.1 if i == 0 else -22.1) if i < 2 else x,
+					1.4 if i < 2 else 0.2, 0.2 if i < 2 else 1.4, 34.0, 118.0, STONE_DARK)
+	_block(st, 0.0, 0.0, 15.0, 15.0, 124.0, 150.0, STONE)
+	_block(st, 0.0, 0.0, 11.0, 11.0, 150.0, 168.0, STONE)
+	_block(st, 0.0, 0.0, 7.0, 7.0, 168.0, 180.0, STONE_DARK)
+	_block(st, 0.0, 0.0, 4.0, 4.0, 180.0, 190.0, STONE)
+	_block(st, 0.0, 0.0, 2.6, 2.6, 190.0, TALL, STONE_DARK, 0.3)
+	return st.commit()
+
+
+## A block with half sides `hx`, `hz` from `y0` to `y1`, its top `top` of its foot.
+static func _block(st: SurfaceTool, x: float, z: float, hx: float, hz: float, y0: float, y1: float, col: Color, top := 1.0) -> void:
+	var c: Array[Vector2] = [Vector2(-hx, -hz), Vector2(hx, -hz), Vector2(hx, hz), Vector2(-hx, hz)]
+	st.set_color(col)
+	for i in 4:
+		var a := c[i]
+		var b := c[(i + 1) % 4]
+		var n := Vector3(a.x + b.x, 0.0, a.y + b.y).normalized()
+		var q: Array[Vector3] = [Vector3(x + a.x, y0, z + a.y), Vector3(x + b.x, y0, z + b.y),
+				Vector3(x + b.x * top, y1, z + b.y * top), Vector3(x + a.x * top, y1, z + a.y * top)]
+		for k: int in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(n)
+			st.add_vertex(q[k])
+	for k: int in [0, 1, 2, 0, 2, 3]:
+		st.set_normal(Vector3.UP)
+		st.add_vertex(Vector3(x + c[k].x * top, y1, z + c[k].y * top))

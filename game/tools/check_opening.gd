@@ -1,7 +1,7 @@
 extends SceneTree
 ## The opening's shot of the car (camera_shots.gd, docs/design/opening-flyover.md), without the map: sampled at 60
 ## frames a second for a car at the guide's start, from above (`open_view`) and from the street (`street_view`):
-## - it is short: OPEN_TIME at most MAX_TIME s (PLAN-v3, 31 Dec 2026);
+## - it is short: OPEN_TIME at most MAX_TIME s (2 in PLAN-v3; 3 since the Palace opens it, 1 Jan 2027);
 ## - its last picture is exactly the driver's own view: no cut at the hand-off;
 ## - it is smooth: no frame moves the lens more than MAX_STEP m or turns it more than MAX_TURN degrees, and the first
 ##   and last frames hardly move;
@@ -13,7 +13,7 @@ const Shots := preload("res://scripts/camera_shots.gd")
 const First10 := preload("res://scripts/first10.gd")
 const Eyes := preload("res://scripts/eye_view.gd")
 const FPS := 60.0
-const MAX_TIME := 2.0
+const MAX_TIME := 3.0
 const MAX_STEP := 0.4
 const MAX_TURN := 2.5
 const NEAREST := 3.5

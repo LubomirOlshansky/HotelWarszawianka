@@ -741,9 +741,6 @@ func install(ctx: GameCtx, director: Activities, opening_story: Node) -> void:
 		elif guide or first_win:
 			_lesson_step = LessonSteps.LessonStep.GAS
 	director.race_committed.connect(_on_lesson_race_committed)
-	if jobs != null and "turn_line_ok" in jobs:
-		# The STEER cue says the turn itself; the vendor's line would hold its reading slot.
-		jobs.turn_line_ok = func() -> bool: return _lesson_step != LessonSteps.LessonStep.STEER
 	if opening_story != null:
 		link_tajny(opening_story)
 	if ctx.flags.end_card_flag:
