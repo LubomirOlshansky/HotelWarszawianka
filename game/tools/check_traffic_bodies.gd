@@ -747,10 +747,85 @@ func _check_spawn_contract(data: Dictionary, map: Node3D, cam: Camera3D) -> void
 		if repeat == 0:
 			first = digests[1]
 			_check_unseen_parked(traffic)
+			_check_clear_lens(traffic, cam)
 		elif digests[1] != first:
 			problems.append("same-seed traffic looks diverged after pool reuse")
 		traffic.free()
 	print("traffic spawn digest %s; same-seed paint digest %s" % [PARENT_SPAWN_DIGEST, first])
+
+
+## The same road slot must be rejected down the clear lens and accepted just off screen.
+## A stalled car at that slot goes back to the pool only once it leaves the picture.
+func _check_clear_lens(t: Traffic, cam: Camera3D) -> void:
+	var before := cam.global_transform
+	var was := Tiers.level
+	Tiers.level = Tiers.HIGH
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	t.street_view = true
+	var slot := t._slot_e.size() >> 1
+	var e := t._slot_e[slot]
+	var s := t._slot_s[slot]
+	var q := t.graph.point_at(e, s)
+	var at := Vector3(q.x, t.graph.height(e, s), q.y)
+	cam.global_transform = Transform3D(Basis.IDENTITY, at + Vector3(0.0, 1.0, 150.0))
+	t.player_pos = cam.global_position
+	t._update_view()
+	t._slot_e = PackedInt32Array([e])
+	t._slot_s = PackedFloat32Array([s])
+	t._slot_sum = PackedFloat32Array([1.0])
+	var rolls := t._rng.state
+	if t.on_screen(at, 1.8) or not t.birth_visible(at, 1.8) or t._try_spawn(false):
+		problems.append("High street allowed a birth 150 m down the clear lens or raised the simulation sight")
+	var off_screen := Vector3(35.0, 0.0, -175.0)
+	cam.position += off_screen
+	t.player_pos = cam.global_position
+	t._update_view()
+	t._rng.state = rolls
+	if not t._try_spawn(false):
+		problems.append("High street rejected the same nearby off-screen road slot")
+	else:
+		var d := t.drivers().back() as Traffic.Driver
+		d.still = 46.0
+		d.visible = false
+		t.density = 0.0
+		cam.position -= off_screen
+		t._update_view()
+		t._manage()
+		if not d.active:
+			problems.append("High street recycled a stalled car 150 m down the clear lens")
+		else:
+			cam.position += off_screen
+			t._update_view()
+			t._manage()
+			if d.active:
+				problems.append("High street held the stalled car after it left the lens")
+	_check_long_spawn_band(t, cam)
+	t.street_view = false
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.global_transform = before
+	Tiers.level = was
+
+
+## The clear Max lens reaches past the normal band on Marszałkowska. There must still be lane
+## samples beyond it, with the same population target as the normal band.
+func _check_long_spawn_band(t: Traffic, cam: Camera3D) -> void:
+	Tiers.level = Tiers.EXPERIMENTAL
+	t.density = 0.22
+	t.player_pos = Vector3(-756.0, 0.0, 713.0)
+	cam.global_transform = Transform3D(Basis.IDENTITY, t.player_pos + Vector3(0.0, 6.5, 11.5))
+	t._update_view()
+	var target := t._count_target()
+	var far := false
+	for k in range(t._local_slots, t._slot_e.size()):
+		var e := t._slot_e[k]
+		var s := t._slot_s[k]
+		var p := t.graph.point_at(e, s)
+		if (Vector3(p.x, t.graph.height(e, s), p.y) - cam.global_position).dot(-cam.global_basis.z) > 265.0:
+			far = true
+			break
+	t.birth_front = 0.0
+	if not far or t._count_target() != target:
+		problems.append("Max street needs slots beyond the clear lens with the original density target")
 
 
 ## A lane held by an unseen parked car (ev_tow.gd `_hold_lane`) gives its driver back: each one kept made the

@@ -15,6 +15,7 @@ uniform float fade_radius = 7.5;
 uniform float ghost_keep = 0.0;
 const float BLOCK_TAG = -4000.0;   // block_city.gd TAG
 const vec3 PANE = vec3(0.045, 0.085, 0.13);
+const vec3 STREET_PANE = vec3(0.060, 0.105, 0.155);
 const vec3 GLASS_LOW = vec3(0.10, 0.24, 0.36);
 const vec3 GLASS_HIGH = vec3(0.22, 0.38, 0.50);
 const vec3 LIT_WARM = vec3(1.0, 0.62, 0.20);
@@ -84,7 +85,7 @@ void fragment() {
 	float metres = max(pixel.x, max(pixel.y, pixel.z));
 	float near = block_near(metres);
 	if (kind < 0.5 || (kind < 3.5 && wall < 0.5)) {
-		col *= mix(1.0, block_edge(wall < 0.5 ? grid_pos.xz : vec2(along, world_pos.y)), near);
+		col *= mix(1.0, block_edge(wall < 0.5 ? grid_pos.xz : vec2(along, world_pos.y), BLOCK_LOOK(0.88, 0.92)), near);
 	}
 	col *= block_grain(floor(inside / TEXEL), 0.10 * near);
 	if (kind > 0.5 && kind < 3.5) {
@@ -140,7 +141,7 @@ void fragment() {
 		pane *= step(0.0, h);
 		vec3 room = vec3(bay, story, floor(foot) + abs(gn.x) * 40.0 + floor(dot(inside.xz, abs(gn.xz)) * 0.5));
 		float pick = block_hash(room);
-		vec3 glass = PANE * (0.8 + 0.8 * pick) * (0.25 + 0.75 * daylight);
+		vec3 glass = BLOCK_LOOK(PANE, STREET_PANE) * (0.8 + 0.8 * pick) * (0.25 + 0.75 * daylight);
 		if (kind > 1.5 && kind < 2.5) {
 			// each pane its own blue, paler towards the top, one glint in its corner
 			glass = mix(GLASS_LOW, GLASS_HIGH, clamp(h / 60.0, 0.0, 0.7) + 0.3 * pick);
@@ -156,7 +157,7 @@ void fragment() {
 		col = mix(col, SNOW * 0.92 * block_grain(floor(inside / TEXEL), 0.07 * near),
 				step(block_hash(floor(inside / 2.0) + 11.0), snow_cover * 1.1));
 	}
-	vec3 lit_col = col * block_light(n) * (wall < 0.5 ? mix(0.7, 1.0, daylight) : 1.0);
+	vec3 lit_col = col * block_light(n, BLOCK_LOOK(0.14, 0.20)) * (wall < 0.5 ? mix(0.7, 1.0, daylight) : 1.0);
 	if (lights_on > 0.001) {
 		float low = 1.0 - smoothstep(0.5, 12.0, world_pos.y - foot - 1.0);
 		if (wall > 0.5 && low > 0.0) {

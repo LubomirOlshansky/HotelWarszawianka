@@ -183,6 +183,7 @@ const MapTrack := preload("res://scripts/map_track.gd")
 const PlayStats := preload("res://scripts/play_stats.gd")
 const PlayStart := preload("res://scripts/play_start.gd")
 const QualityKeep := preload("res://scripts/quality_keep.gd")
+const ViewGraphics := preload("res://scripts/view_graphics.gd")
 const StopAssist := preload("res://scripts/stop_assist.gd")
 const MainLine := preload("res://scripts/main_line.gd")
 const MainNudge := preload("res://scripts/main_nudge.gd")
@@ -340,7 +341,6 @@ var radio: Radio
 var title: Title
 ## True while the title on screen is the one the boot scene put up (boot.gd, TD-15).
 var _title_from_boot := false
-var _vhs_mat: ShaderMaterial
 var env: Environment
 var sun: DirectionalLight3D
 ## v0.65: the wallet (and save), everybody's lines, the side jobs, the easter eggs.
@@ -589,8 +589,7 @@ var _sv_aniso := Viewport.ANISOTROPY_4X
 var auto_quality := Tiers.HIGH
 var model_name := ""
 ## The quality line last printed (the `quality:` line comes again only when it changes).
-var _quality_line := ""
-var _street_style := false
+var _view_graphics := ViewGraphics.new()
 ## Loop G1: the frame governor (governor.gd) and the fixed view rule: in a view wider than
 ## WIDE_VIEW metres (back under 0.9 of it) or flying, the small things' sun shadows are off
 ## (lamps, signals, parked cars, columns, shelters: a pixel or two wide there, and a shadow-pass
@@ -838,6 +837,7 @@ func _ready() -> void:
 	Traffic.BikeRiders.wire(self)  # F 2026-12-20: the mopeds' share, their hits' answer and lines
 	await eyes.prepare(map, fcam.eyed())
 	await eyes.prepare_cabin(cam, car, garage)
+	await _view_graphics.warm(view)
 	LoadYield.settle()
 	LoadYield.finish()
 	if title != null:
@@ -2245,7 +2245,7 @@ func _set_quality(choice: int, save_now := true) -> void:
 	tod.refresh()
 	weather.apply_level(quality)
 	governor.apply_level(quality, _clock_s(), continuing)
-	_apply_fps()  # the level's own cap (Low: 30) on every path: the panel, U, Auto (quality audit 2026-12-04)
+	_apply_fps()  # the level's cap applies on every path: the panel, U and Auto
 	_apply_extras()
 	if hud != null:
 		_apply_style()
@@ -2264,7 +2264,7 @@ func _apply_experimental() -> void:
 
 ## Apply only the extras the level, governor and view still allow.
 func _apply_extras() -> void:
-	if map != null: map.update_fine(cam.size, governor.street_props(governor.gpu))
+	if map != null: map.update_fine(ViewGraphics.overhead_size(cam), governor.street_props(governor.gpu))
 	post_mat.set_shader_parameter("reflect_steps", governor.reflection_steps(governor.gpu))
 	post_mat.set_shader_parameter("reflect_refine", clampi(int(Tiers.value(quality, "reflect_refine")), 0, 3))
 	wet_streaks.set_cap(int(Tiers.value(quality, "streaks", 256)))  # ADR-0036
@@ -2298,22 +2298,24 @@ func _clock_s() -> float:
 
 ## Loop G1: once a frame (in the game loop's own time): the fixed view rule and the governor (fed
 ## the last frame's time and CPU work from bench.gd), held where it should be.
-func _govern() -> void:
+func _govern(was_switching := false) -> void:
 	if sv.render_target_update_mode == SubViewport.UPDATE_DISABLED: return  # the city is covered
 	var was_wide := _wide
-	_wide = flying or cam.size > (WIDE_VIEW * 0.9 if _wide else WIDE_VIEW)
+	var zoom := ViewGraphics.overhead_size(cam)
+	_wide = ViewGraphics.wide_view(zoom, flying, _wide, WIDE_VIEW)
 	governor.held = not flags._governor_on or title != null or _opening_on or _phone_bench or ((flags.bench or flags.probe) or QualityKeep.holds_governor(quality_choice, quality)) and flags._flag_governor != 1
 	var now := _clock_s()
 	governor.wetness = weather.shader_wetness if weather != null else 0.0
 	governor.frame(_stats.take_frame_ms(), _stats.last_cpu)
 	var line := governor.tick(now, _wide, sun != null and sun.visible and sun.shadow_enabled)
 	if was_wide != _wide:
-		print("governor: view %s (%.0f m) · %s" % ["wide" if _wide else "back in", cam.size, governor.state()])
+		print("governor: view %s (%.0f m) · %s" % ["wide" if _wide else "back in", zoom, governor.state()])
 	if line != "":
 		print("%s · at %.1f s" % [line, now - _stress_t0 / 1000.0])
 	if was_wide != _wide or line != "":
 		_apply_extras()
 	_keep.frame(self, governor.sample_ms * 0.001, fcam.switching or fcam.eyed() and _camera_source != "player" and not _view_lent)
+	_keep.street_frame(self, governor.sample_ms * 0.001, not was_switching and not fcam.switching and eyes.street() and _camera_source == "player")
 	if governor.minute_line != "":
 		if flags._governor_log:
 			print("governor %s · at %.1f s" % [governor.minute_line, now - _stress_t0 / 1000.0])
@@ -2385,14 +2387,11 @@ func _update_perf(dt: float) -> void:
 ## (display/window/ios/allow_high_refresh_rate = false: a ProMotion phone would run at 120 and
 ## warm up), and 60 is left to it: measured on an iPhone 16 Pro Max, Engine.max_fps = 60 on top
 ## of it paced worse (7.8 % of frames a little late against 4.6 %); 30 uses Engine.max_fps.
-func _apply_fps() -> void:
-	var cap: int = settings.fps
-	var lv := int(Tiers.value(quality, "cap", 0))  # perf thread: Low runs at 30 (tiers.gd `cap`)
-	if lv > 0 and cap > lv: cap = lv
-	if flags._flag_fps >= 0:
-		cap = flags._flag_fps
-	if flags.bench or flags.probe or DisplayServer.get_name() == "headless":
-		cap = 0
+func _apply_fps(keep_window := false) -> void:
+	var cap := Tiers.frame_cap(quality, settings.fps, not _phone_bench and _keep.enhanced_street(quality_choice, quality),
+			flags._flag_fps, flags.bench or flags.probe or DisplayServer.get_name() == "headless")
+	if keep_window and _cap == cap:
+		return
 	if play_stats != null and _cap != cap: play_stats.camera_cut()
 	_cap = cap
 	Engine.max_fps = 0 if cap == 60 and OS.has_feature("ios") else cap
@@ -2499,6 +2498,7 @@ func _start_phone_bench() -> void:
 	cam_focus = car.global_position
 	_bench_ghost = traffic.add_ghost(hit[0], hit[1], hit[2])
 	_phone_bench = true
+	_apply_fps(true)
 	_clear_bench_result()
 	_set_perf(show_perf)
 	_stats.header = _bench_header("BENCH button")
@@ -2526,6 +2526,7 @@ func _phone_bench_frame() -> void:
 
 func _end_phone_bench(done: bool) -> void:
 	_phone_bench = false
+	_apply_fps(true)
 	if _bench_ghost != null:
 		traffic.remove(_bench_ghost)
 		_bench_ghost = null
@@ -4420,6 +4421,7 @@ func _open_fotka() -> void:
 	if play_stats != null:
 		play_stats.camera_cut()
 	fotka.open(_vehicle_position(), _view_yaw, camera_pitch, cam.size)
+	if view != null: _apply_style()
 	_update_tunnel_cut(_vehicle_position())
 
 
@@ -4588,15 +4590,7 @@ func _show_night_nodes(on: bool) -> void:
 ## The VHS overlay runs on the container that scales the pixel image up to the
 ## screen, so its scanlines are sharp screen pixels.
 func _set_vhs(on: bool) -> void:
-	if on:
-		if _vhs_mat == null:
-			_vhs_mat = ShaderMaterial.new()
-			_vhs_mat.shader = load("res://shaders/vhs.gdshader")
-		var screen := get_viewport().get_visible_rect().size
-		_vhs_mat.set_shader_parameter("line_px", maxf(2.0, roundf(screen.y / 360.0)))
-		view.material = _vhs_mat
-	else:
-		view.material = null
+	_view_graphics.set_vhs(view, on, get_viewport().get_visible_rect().size.y)
 
 
 ## The menus' blip (sfx.gd UI).
@@ -5259,7 +5253,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			settings.traffic = traffic_level
 			_apply_traffic()
 		"quality":
-			_set_quality(int(value) - 1, not batch)  # with the level's own cap (Low: 30)
+			_set_quality(int(value) - 1, not batch)
 		"image":  # perf thread (F 2026-11-20): Obraz Piksel / Pełny, the screen's own pixels on any level
 			settings.image_full = int(value) == 1
 			Tiers.full_image = settings.image_full
@@ -5831,25 +5825,8 @@ func _paused_frame() -> void:
 
 func _apply_style() -> void:
 	if play_stats != null: play_stats.camera_cut()
-	_street_style = eyes.street()
-	if traffic != null: traffic.street_view = _street_style
-	var style: Dictionary = STYLES[style_index]
-	var screen := get_viewport().get_visible_rect().size
-	screen = Vector2(maxf(screen.x, screen.y), minf(screen.x, screen.y))  # Promo Mode's VERTICAL: the landscape image
-	if flags.lines_override > 0:
-		view.stretch_shrink = maxi(1, floori(screen.y / flags.lines_override))
-	else:
-		view.stretch_shrink = Tiers.image_scale(screen, style["lines"], quality, _street_style)
-	post_mat.set_shader_parameter("lens_weather", _street_style and bool(Tiers.value(quality, "lens_weather", false)))
-	post_mat.set_shader_parameter("outline_strength", style["outline"])
-	post_mat.set_shader_parameter("levels", style["levels"])
-	post_mat.set_shader_parameter("saturation", style["saturation"])
+	_view_graphics.apply(self, STYLES[style_index])
 	governor.track = flags._governor_log
-	var line := Tiers.describe(quality_choice, quality, model_name, view.stretch_shrink)
-	line += " · image %dx%d" % [int(screen.x) / view.stretch_shrink, int(screen.y) / view.stretch_shrink]
-	if line != _quality_line:
-		_quality_line = line
-		print("quality: " + line)
 
 
 func _process(dt: float) -> void:
@@ -5994,8 +5971,8 @@ func _process(dt: float) -> void:
 	if play_stats != null and (switching or last_camera != _camera_name or last_owner != _camera_source or last_lean != eyes.lean_active()):
 		play_stats.camera_cut()
 	_rotor_wash()
-	if map != null: map.lens_benches(cam.global_position, float(Tiers.value(quality, "lens_benches", 0.0)) if _street_style else 0.0); map.update_fine(cam.size)
-	hud.set_car_marker(eyes.spot(cam, pos + Vector3(0, 4.5 if flying else 2.0, 0)) * float(view.stretch_shrink), cam.size > 55.0 and not eyes.on)
+	_view_graphics.update_city(map, cam)
+	hud.set_car_marker(eyes.spot(cam, pos + Vector3(0, 4.5 if flying else 2.0, 0)) * float(view.stretch_shrink), not eyes.on and cam.size > 55.0)
 
 	frame += 1
 	if harness != null: harness._stop_step()
@@ -6008,7 +5985,7 @@ func _process(dt: float) -> void:
 		_honk()  # the night-buses loop: --honk=F
 	if frame in shots:
 		if harness != null: harness._capture(frame)
-	_govern()
+	_govern(switching)
 	if harness != null: harness._frame(dt)
 	_main_usec = Time.get_ticks_usec() - t_main
 	# Loop G1, --stress=cpu: after the game loop's own time is taken (the load isn't the game's).
@@ -6977,12 +6954,8 @@ func _update_camera(dt: float) -> void:
 	if _camera_source != "player" and fcam.switching:
 		fcam.cancel()
 	if flown and not moments.playing() and not Access.calm and not flying: fcam.land(car.model)
-	# The projection can change before the camera flight has reached its destination.
-	if view != null and _street_style != eyes.street():
-		_apply_style()
-		if _stats != null:
-			_stats.discard_load_frame()
 	eyes.finish_frame(post_mat, weather)
+	if view != null: _view_graphics.sync(self, sv, cam, eyes.effective(fcam), fcam.switching)
 	if hud != null:
 		hud.allow_view(_camera_source == "player" and _started and title == null and not _view_lent and not car.in_water)
 
@@ -7161,7 +7134,7 @@ func _update_free_camera() -> void:
 ## A point moved onto the pixel grid of a view `size` m tall turned `basis` (across and up the
 ## screen), so the city doesn't shimmer while the camera moves.
 func _snap_to_pixels(p: Vector3, basis: Basis, size: float) -> Vector3:
-	var texel := size / float(maxi(sv.size.y, 1))
+	var texel := size / float(_view_graphics.overhead_lines(view, sv))
 	var r := p.dot(basis.x)
 	var u := p.dot(basis.y)
 	return p - basis.x * (r - snappedf(r, texel)) - basis.y * (u - snappedf(u, texel))

@@ -711,14 +711,16 @@ static func _span(k: int, m: int, part: int, solid: PackedByteArray, foot: Packe
 static func crown() -> Array:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for part: Array in [[Vector3(0, 3.1, 0), Vector3(5.0, 2.4, 5.0)], [Vector3(0, 5.0, 0), Vector3(3.6, 1.6, 3.6)],
-			[Vector3(0, 6.3, 0), Vector3(1.8, 1.2, 1.8)]]:
+	var tiers: Array[Array] = [[Vector3(0, 3.1, 0), Vector3(5.0, 2.4, 5.0)], [Vector3(0, 5.0, 0), Vector3(3.6, 1.6, 3.6)],
+			[Vector3(0, 6.3, 0), Vector3(1.8, 1.2, 1.8)]]
+	for tier in tiers.size():
+		var part := tiers[tier]
 		var at: Vector3 = part[0]
 		var h: Vector3 = (part[1] as Vector3) * 0.5
 		for axis in 3:
 			for sgn: float in [-1.0, 1.0]:
-				if axis == 1 and sgn < 0.0:
-					continue  # nobody looks up into a crown
+				if axis == 1 and sgn < 0.0 and tier > 0:
+					continue  # only the lowest underside is exposed to a street camera
 				var normal := Vector3.ZERO
 				normal[axis] = sgn
 				var u := Vector3.ZERO
