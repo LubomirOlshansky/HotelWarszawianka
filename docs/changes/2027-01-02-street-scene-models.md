@@ -7,6 +7,6 @@
 
 ## Evidence
 `game/tools/street_events_sheet.gd` photographs every scene on a flat street in under a minute (`--out=DIR --close --day --only=a,b`).
-Static memory of the scene code and meshes, headless: about 2 MB more at the start (1.5 MB scripts, 0.5 MB meshes), up to 1.7 MB more
-once every kind of scene has been met. `check_load_memory`: 773 MB before and after.
+Static memory of the scene code and meshes, headless: about 3.5 MB more, all of it at the start, since every mesh is built in the load
+(1.5 MB scripts, 2 MB meshes). `check_load_memory` on this branch: 773 MB before and after.
 Building all the meshes takes as long as before: the old family packer was replaced by `prop_family.gd`.

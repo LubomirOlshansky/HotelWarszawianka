@@ -402,6 +402,16 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 	_scene_mmi.material_override = mat
 	_scene_mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_scene_mmi.hide()
+	# Here, in the load: reading the shared figures back is too much for a driving frame.
+	var scene_mm := MultiMesh.new()
+	scene_mm.transform_format = MultiMesh.TRANSFORM_3D
+	scene_mm.use_custom_data = true
+	InstanceBuffers.prepare(scene_mm)
+	scene_mm.mesh = ScenePeople.mesh(ScenePeople.Family.ROAD)
+	scene_mm.instance_count = SCENE
+	scene_mm.visible_instance_count = 0
+	scene_mm.custom_aabb = _mm.custom_aabb
+	_scene_mmi.multimesh = scene_mm
 	add_child(_scene_mmi)
 
 
@@ -697,18 +707,8 @@ func _draw_scene() -> void:
 	_scene_mmi.visible = not _scene_order.is_empty()
 	var mm := _scene_mmi.multimesh
 	if _scene_order.is_empty():
-		if mm != null:
-			mm.visible_instance_count = 0
+		mm.visible_instance_count = 0
 		return
-	if mm == null:
-		mm = MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true
-		InstanceBuffers.prepare(mm)
-		mm.mesh = ScenePeople.mesh(ScenePeople.Family.ROAD)
-		mm.instance_count = SCENE
-		mm.custom_aabb = _mm.custom_aabb
-		_scene_mmi.multimesh = mm
 	InstanceBuffers.send(mm.get_rid(), drawn)
 	mm.visible_instance_count = _scene_order.size()
 
