@@ -25,6 +25,7 @@ extends SceneTree
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/check_drift_event.gd
 
 const DriftStars := preload("res://scripts/drift_stars.gd")
+const Models := preload("res://scripts/models.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const DriftLine := preload("res://scripts/drift_line.gd")
 const Body := preload("res://scripts/drift_body.gd")
@@ -510,9 +511,11 @@ func _e4_final() -> void:
 	var looks: Array = []
 	for c: Node3D in [ev.drive.car, ev.drive.rival]:
 		looks.append((((c.get("_body_mesh") as MeshInstance3D).mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_COLOR] as PackedColorArray))
+	# Painted metal only: both cars carry the same blue stripe on their plates.
+	var metal: PackedVector2Array = ((ev.drive.rival.get("_body_mesh") as MeshInstance3D).mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
 	var same := 0
 	for i in (looks[0] as PackedColorArray).size():
-		same += int(looks[0][i] == looks[1][i] and looks[0][i].v > 0.4 and looks[0][i].v < 0.9 and looks[0][i].s > 0.5 and looks[0][i].h > 0.5 and looks[0][i].h < 0.7)
+		same += int(metal[i].x == Models.HERO and looks[0][i] == looks[1][i] and looks[0][i].v > 0.4 and looks[0][i].v < 0.9 and looks[0][i].s > 0.5 and looks[0][i].h > 0.5 and looks[0][i].h < 0.7)
 	_expect(looks[0] != looks[1] and same == 0, "E4: Hrabia's car wears the player's blue (%d points)" % same)
 	ev._bar_frame()
 	_expect(ev._ui.bar_on and not ev._ui.retry_on, "PT-105: the final shows the battle's totals, and no PONÓW")

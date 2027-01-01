@@ -28,6 +28,8 @@ var none := false
 
 var _tools := {}  # Vector2i -> SurfaceTool
 var _extra := {}  # Vector2i -> Array of mesh arrays added whole
+var _attachments: Dictionary[Vector2i, int] = {}
+var _overlays: Dictionary[Vector2i, Array] = {}  # dress in existing tiles, outside the tile split heuristic
 var vertex_count := 0
 var _colour := Color.WHITE
 var _normal := Vector3.UP
@@ -90,14 +92,40 @@ func add_vertex(vertex: Vector3) -> void:
 
 
 ## Non-indexed triangles with the same attributes this tool writes (vertex, normal, colour,
-## UV, UV2), for the tile `key`.
-func add_arrays(key: Vector2i, arrays: Array) -> void:
+## UV, UV2), for the tile `key`. Attached corners share a host's batch without changing its
+## split threshold. The caller files them under a tile already occupied by the host.
+func add_arrays(key: Vector2i, arrays: Array, attached_vertices := 0) -> void:
 	if none or (only.has_area() and not only.has_point(key)):
 		return
 	vertex_count += (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	if not _extra.has(key):
 		_extra[key] = []
 	(_extra[key] as Array).append(arrays)
+	if attached_vertices > 0:
+		_attachments[key] = _attachments.get(key, 0) + attached_vertices
+
+
+## Keep a wall's dress together in its middle's sector, even when the wall crosses a tile edge.
+## Only existing tiles can take an overlay. Preserve the original light-block decision in meshes().
+func add_overlay(key: Vector2i, arrays: Array) -> bool:
+	if none or (only.has_area() and not only.has_point(key)):
+		return false
+	var tile := key
+	if not _tools.has(tile) and not _extra.has(tile):
+		var start := Vector2i(floori(float(key.x) / PER_SECTOR), floori(float(key.y) / PER_SECTOR)) * PER_SECTOR
+		var best := INF
+		for x in range(start.x, start.x + PER_SECTOR):
+			for z in range(start.y, start.y + PER_SECTOR):
+				var at := Vector2i(x, z)
+				var distance := key.distance_squared_to(at)
+				if distance < best and (_tools.has(at) or _extra.has(at)):
+					tile = at
+					best = distance
+		if best == INF:
+			return false
+	(_overlays.get_or_add(tile, []) as Array).append(arrays)
+	vertex_count += (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	return true
 
 
 static func tile_of(p: Vector3) -> Vector2i:
@@ -120,12 +148,17 @@ func meshes(indexed := false) -> Array[ArrayMesh]:
 		if _tools.has(key):
 			parts.append((_tools[key] as SurfaceTool).commit_to_arrays())
 		parts.append_array(_extra.get(key, []))
-		var arrays := _joined(parts)
+		var base := _joined(parts)
+		var arrays := base
+		if _overlays.has(key):
+			var with_dress: Array = [base]
+			with_dress.append_array(_overlays[key])
+			arrays = _joined(with_dress)
 		var block := Vector2i(floori(key.x * TILE / WHOLE), floori(key.y * TILE / WHOLE))
 		if not blocks.has(block):
 			blocks[block] = [[], 0]
 		(blocks[block][0] as Array).append(arrays)
-		blocks[block][1] += (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		blocks[block][1] += (base[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() - _attachments.get(key, 0)
 	var out: Array[ArrayMesh] = []
 	for block: Array in blocks.values():
 		var tiles: Array = block[0]

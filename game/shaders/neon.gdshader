@@ -19,7 +19,9 @@ global uniform float lights_on;
 uniform sampler2D words : filter_nearest, repeat_disable;
 uniform float rows = 9.0;
 
-varying vec4 info;
+// Flat: the tired tube below hashes its seed, and the last bits of an interpolated one differ from pixel to
+// pixel, so the word broke up into dots instead of dropping out whole.
+varying flat vec4 info;
 varying vec3 tube;
 
 void vertex() {

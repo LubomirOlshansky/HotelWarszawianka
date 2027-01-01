@@ -39,6 +39,7 @@ extends SceneTree
 ## run (docs/DEVELOPMENT.md "Sectors and streaming"); tools/verify.sh runs 3 minutes.
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const HouseRelief := preload("res://scripts/house_relief.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Models := preload("res://scripts/models.gd")
 const Solidity := preload("res://scripts/solidity.gd")
@@ -677,6 +678,10 @@ func _identity() -> void:
 	root.add_child(whole)
 	whole.build("res://map/centrum.json", ShaderMaterial.new(), ShaderMaterial.new())
 	var t_whole := Time.get_ticks_msec() - t0
+	var relief: Vector4i = whole._relief_counts
+	var facade_triangles: int = relief.w + whole._section_triangles
+	if relief.w <= 0 or facade_triangles > HouseRelief.CITY_LIMIT or facade_triangles > whole._relief_metres * HouseRelief.TRIS_PER_METRE:
+		problems.append("identity: facades added %d triangles along %.1f m of eligible walls" % [facade_triangles, whole._relief_metres])
 	var a := {}
 	var faces_a := {}
 	_collect(whole, whole, a, faces_a)
