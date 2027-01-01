@@ -1219,6 +1219,18 @@ func _delivery_choice() -> void:
 	root.add_child(dlg)
 	var ui := First10.DeliveryChoice
 	var pick := First10.DeliveryPick
+	var language := Lang.code
+	for code: String in Lang.CODES:
+		Lang.set_code(code)
+		var labels := First10.DeliveryChoice.new()
+		root.add_child(labels)
+		labels.open(60)
+		var story_label := labels.buttons[0].text.strip_edges().to_lower()
+		var boar_label := labels.buttons[1].text.get_slice("   ·   ", 0).strip_edges().to_lower()
+		_expect(not story_label.is_empty() and not boar_label.is_empty() and story_label != boar_label,
+				"the two opening choice buttons have distinct action labels in %s" % code)
+		labels.free()
+	Lang.set_code(language)
 	for i in 3:
 		var t := _heli_probe(0, hud, dlg)
 		var w := t.wallet as SaveWallet
@@ -1506,7 +1518,7 @@ func _dare_contacts() -> void:
 		car._report_contacts(1, Vector3.RIGHT * 8.0, 8.0, false, 1.0 / 60.0)
 		_expect(t._dare_m == 0.0 and t._dare_knocks == 1, "a hard contact during the light hit cooldown resets the streak")
 
-	game.flags._flag_soft = true
+	game.flags.parse_with(PackedStringArray(["--soft"]))
 	game._build_soft_things(world)
 	game.soft_things.set_physics_process(false)
 	game.soft_things.car = car
@@ -1762,6 +1774,8 @@ func _receipt_job() -> void:
 		var saved := _opening_reload(w)
 		_expect(paid > 0 and saved.zl == paid and saved.keep.has(Tajny.WIN_CALL_KEY) and not StoryArc.presented(saved.intro, StoryArc.TAJNY_KEY),
 				at + "the pay and the owed call are saved while it is up, so a closed app gets his call")
+		_expect(w.jobs.get("kebab", 0) == 1 and saved.jobs.get("kebab", 0) == 1,
+				at + "exactly one kebab was paid and saved before the receipt closed")
 		if how == "choice":
 			_expect(jobs._opening.is_empty() and guide._first_receipt and guide._delivery_pending()
 					and saved.intro.get(Wallet.DELIVERY_CHOICE_KEY) == First10.DeliveryPick.PENDING,

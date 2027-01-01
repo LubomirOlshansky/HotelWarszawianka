@@ -28,6 +28,7 @@ const Models := preload("res://scripts/models.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const BusTour := preload("res://scripts/bus_tour.gd")
 const Weather := preload("res://scripts/weather.gd")
+const PlayAsPlayer := preload("res://tools/play_as_player.gd")
 
 
 ## Hold the worker so the asynchronous request spans two jump-window frames.
@@ -983,6 +984,30 @@ func _steady_cuts(car: Car, cam: Camera3D, sun: DirectionalLight3D, town: Decks)
 	_expect(absf(cam.global_position.y - car.position.y - EyeView.UP) < 0.001, "Behind starts at the low lens height under a deck")
 	eyes.release(cam, sun)
 	town.top = INF
+	_playtest_gap(car, cam, sun, town)
+
+
+## The playtest's blocked clock and screenshot readbacks must not reset a camera mid-turn.
+func _playtest_gap(car: Car, cam: Camera3D, sun: DirectionalLight3D, town: Decks) -> void:
+	var continuous: Array[Transform3D] = []
+	for interrupted: bool in [false, true]:
+		var eyes := EyeView.new()
+		car.relocate(Transform3D(Basis.IDENTITY, Vector3(60, 0, 0)))
+		car.forward_speed = 7.0
+		for i in 8:
+			if interrupted and i == 4:
+				var overhead := int(EyeView.LENS_GAP * 1000000.0) + 1000
+				eyes._last_driver_us -= overhead  # Model time passing without a game frame.
+				PlayAsPlayer.discount_pause(eyes, overhead)
+			car.position += Vector3(0.03 * i, 0, -0.1)
+			eyes.release(cam, sun, true)
+			eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.08 * i, Tiers.LOW, 1.0 / 60.0, town)
+			if interrupted:
+				_expect(cam.global_transform.is_equal_approx(continuous[i]),
+						"paused playtest frame %d keeps the continuous chase pose" % i)
+			else:
+				continuous.append(cam.global_transform)
+		eyes.release(cam, sun)
 
 
 ## Exercise the live camera owner with the same saved preference through temporary pictures.

@@ -126,6 +126,7 @@ if [[ -d android/build ]]; then
 	[[ ! -f android/.build_version ]] || had=$(cat android/.build_version)
 	if [[ $had == $engine && -s android/build/build.gradle && -s android/build/settings.gradle \
 		&& -s android/build/config.gradle && -s android/build/gradlew && -x android/build/gradlew \
+		&& -s android/build/assetPackInstallTime/build.gradle \
 		&& -s android/build/gradle/wrapper/gradle-wrapper.jar \
 		&& -s android/build/gradle/wrapper/gradle-wrapper.properties ]] \
 		&& unzip -tq android/build/gradle/wrapper/gradle-wrapper.jar > /dev/null 2>&1; then
