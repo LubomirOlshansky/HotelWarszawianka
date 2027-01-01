@@ -418,7 +418,7 @@ static func _arm(b: Body, sh: Vector3, el: Vector3, wr: Vector3, sleeve: Array, 
 	fat *= BOLD
 	var long := share > 0.9
 	if long:
-		b.limb(sh, el, wr, [-0.04, 0.056 * fat, 0.06 * fat], [0.053 * fat, 0.057 * fat], [0.0, 0.042 * fat, 0.046 * fat], sleeve, sleeve, not b.lite)
+		b.limb(sh, el, wr, [-0.04, 0.056 * fat, 0.06 * fat], [0.053 * fat, 0.057 * fat], [0.0, 0.042 * fat, 0.046 * fat], sleeve, sleeve, true)
 	else:
 		b.prism(Body.along(sh, el), [[-0.04, 0.0, 0.0], [-0.04, 0.056 * fat, 0.06 * fat], [sh.distance_to(el) * share, 0.054 * fat, 0.058 * fat]], sleeve)
 		b.limb(sh, el, wr, [0.0, 0.042 * fat, 0.045 * fat], [0.042 * fat, 0.045 * fat], [0.0, 0.036 * fat, 0.039 * fat], skin, skin)
@@ -555,7 +555,7 @@ static func _runner(b: Body, k: int) -> void:
 			var bare := _look(SKIN, Run.LONG, false)
 			var long := _look(Color.WHITE, Run.LONG, true, Models.PAINT)
 			b.limb(sh, el, wr, [0.0, 0.044, 0.052], [0.042, 0.049], [0.04, 0.033, 0.037], skin, bare)
-			b.prism(Body.along(sh, el), [[-0.04, 0.064, 0.069], [0.2, 0.06, 0.065]], short)
+			b.prism(Body.along(sh, el), [[-0.04, 0.0, 0.0], [-0.04, 0.064, 0.069], [0.2, 0.06, 0.065]], short)
 			b.tube(el, wr, 0.062, long, 4, 0.054)
 			b.prism(Body.along(el, wr), [[0.27, 0.032, 0.039], [0.36, 0.03, 0.036], [0.36, 0.0, 0.0]], skin)
 		else:
@@ -703,7 +703,8 @@ static func _roadie(b: Body, k: int) -> void:
 ## A helmet's shell on the skull.
 static func _dome(b: Body, at: Transform3D, f: Array) -> void:
 	if b.lite:
-		b.prism(at, [[-0.01, 0.112, 0.138], [0.135, 0.06, 0.08], [0.135, 0.0, 0.0]], f, 0.35)
+		# Without the middle ring the crown is wider, or the hair under it comes through the slope.
+		b.prism(at, [[-0.01, 0.114, 0.14], [0.14, 0.086, 0.112], [0.14, 0.0, 0.0]], f, 0.35)
 		return
 	b.prism(at, [[-0.01, 0.0, 0.0], [-0.01, 0.112, 0.138], [0.065, 0.106, 0.13], [0.135, 0.06, 0.08], [0.135, 0.0, 0.0]], f, 0.35)
 
