@@ -203,6 +203,7 @@ listed in the archive's flags table. Every run passes `--nosave` and quits.
   TestFlight builds use the release template, which reads no flags (`release.gd`).
 - Android: `tools/export_android.sh` (signed Play AAB).
 - Both on GitHub, by hand and without a store key: `.github/workflows/release.yml` (docs/build-train.md section 4).
+- A test app of any commit for the phones, by hand: `.github/workflows/phone-app.yml`, `tools/phone_app.py` (same section).
 - Device runs (skill `device-run`) only when F says so for the current loop.
 - Never overlap `export_ios.sh` and `xcodebuild`; turn Autopilot off before exports.
 
