@@ -50,7 +50,7 @@ void vertex() {
 	vec3 off = VERTEX * vec3(s, up, s);
 	cleared = 0.0;
 	if (lens_fade > 0.5 && PROJECTION_MATRIX[3][3] < 0.5) {
-		cleared = 1.0 - lens_keep((VIEW_MATRIX * vec4(at, 1.0)).xyz, car_view, mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0));
+		cleared = 1.0 - lens_keep((VIEW_MATRIX * MODEL_MATRIX[3]).xyz, mat3(VIEW_MATRIX) * MODEL_MATRIX[1].xyz, car_view, mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0));
 		off *= step(cleared, 0.999);
 	}
 	off.xz = from_grid(off.xz);

@@ -2017,15 +2017,18 @@ func _clear_row() -> void:
 	var number := func(key: String) -> float:
 		var at := rule.find("const float %s = " % key)
 		return rule.substr(at).get_slice("= ", 1).get_slice(";", 0).to_float() if at >= 0 else INF
-	var side := maxf(number.call("LENS_SIDE"), number.call("LENS_SIDE_CAR")) + float(number.call("LENS_FADE"))
+	var side := maxf(number.call("LENS_SIDE"), number.call("LENS_SIDE_CAR"))
 	_expect(side < 4.0, "a tree 4 m beside the lens's line stays whole (cleared to %.1f m)" % side)
 	# The strip closes behind LENS_END of the way to the car: no tree further down the road goes.
-	var shut: float = (float(number.call("LENS_END")) - 1.0) * EyeView.HIGH_BACK + side / float(number.call("LENS_CLOSE"))
-	_expect(shut < 6.0, "no tree more than 6 m before the car is cleared (%.1f m)" % shut)
+	var shut: float = (float(number.call("LENS_END")) - 1.0) * EyeView.HIGH_BACK + side * float(number.call("LENS_CLOSE")) + float(number.call("LENS_FADE"))
+	_expect(shut < 8.0, "no tree more than 8 m before the car is cleared (%.1f m)" % shut)
+	# A drive carries a tree past at the same side distance: a fade measured to the side leaves it half see-through.
+	_expect(rule.contains("return smoothstep(0.0, LENS_FADE, dot(foot, ahead) - gone);"), "a tree fades along the drive, so none hangs half see-through before the car")
 	for file: String in ["res://shaders/foliage.gdshader", "res://shaders/blocks/foliage.gdshader"]:
 		var code := FileAccess.get_file_as_string(file)
 		_expect(code.count("lens_keep(") == 1 and code.contains("lens_clear.gdshaderinc"), "%s clears the lens's trees by the shared rule" % file)
 		var drawn := code.substr(code.find("void fragment()"))
+		_expect(code.contains("lens_keep((VIEW_MATRIX * MODEL_MATRIX[3]).xyz, mat3(VIEW_MATRIX) * MODEL_MATRIX[1].xyz, car_view"), "%s clears crown and trunk from one foot" % file)
 		_expect(not code.contains("*= lens_keep"), "%s never changes a tree's size" % file)
 		_expect(drawn.count("lens_fade") == 1 and drawn.contains("PROJECTION_MATRIX[3][3] > 0.5 && lens_fade < 0.5 &&"), "%s draws no hole round the car through a lens" % file)
 		_expect(code.count("PROJECTION_MATRIX[3][3] < 0.5") == 1, "%s keeps the shadow of a tree that is cleared" % file)

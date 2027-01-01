@@ -264,7 +264,7 @@ void vertex() {
 	VERTEX.z += w * 0.45 * cos(TIME * 15.0 + world_pos.z * 1.3);
 	cleared = 0.0;
 	if (lens_fade > 0.5 && PROJECTION_MATRIX[3][3] < 0.5) {  // the picture alone: its shadow stays
-		cleared = 1.0 - lens_keep((VIEW_MATRIX * MODEL_MATRIX[3]).xyz, car_view, mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0));
+		cleared = 1.0 - lens_keep((VIEW_MATRIX * MODEL_MATRIX[3]).xyz, mat3(VIEW_MATRIX) * MODEL_MATRIX[1].xyz, car_view, mat3(VIEW_MATRIX) * vec3(0.0, 1.0, 0.0));
 		VERTEX *= step(cleared, 0.999);  // gone: no pixel of it is worked out
 	}
 	// The tunnel cutaway (tunnel_cut.gdshaderinc): a tree standing over the opened ground goes.
