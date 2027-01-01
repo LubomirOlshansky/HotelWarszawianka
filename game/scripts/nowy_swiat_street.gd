@@ -8,6 +8,7 @@ const Furniture := preload("res://scripts/furniture_models.gd")
 const DATA := "res://data/places/nowy_swiat_street.json"
 const CELL := preload("res://scripts/map_builder.gd").INSTANCE_CELL
 const IRON := Color("#292d30")
+const BIN_SIDES := 12
 const RIM := Color("#424344")
 const LEAF := Color("#466049")
 ## The kinds a car must not drive through: the walls of each, as drawn below (width, height, depth).
@@ -130,16 +131,34 @@ func _bench(st: SurfaceTool, xf: Transform3D) -> void:
 
 
 func _bin(st: SurfaceTool, xf: Transform3D, wheelie: bool) -> void:
-	var size := Vector3(0.58, 0.96, 0.67) if wheelie else Vector3(0.41, 0.71, 0.41)
-	var col := Color("#49554a") if wheelie else IRON
-	var lift := 0.05 if wheelie else 0.0  # the wheels touch the ground, not the box
-	_box(st, xf, Vector3.UP * (size.y + lift) * 0.5, size - Vector3(0, lift, 0), col)
-	_box(st, xf, Vector3.UP * size.y, Vector3(size.x + 0.10, 0.07, size.z + 0.10), col.lightened(0.10))
 	if wheelie:
+		var size := Vector3(0.58, 0.96, 0.67)
+		var col := Color("#49554a")
+		_box(st, xf, Vector3.UP * (size.y + 0.05) * 0.5, size - Vector3(0, 0.05, 0), col)  # the wheels touch the ground
+		_box(st, xf, Vector3.UP * size.y, Vector3(size.x + 0.10, 0.07, size.z + 0.10), col.lightened(0.10))
 		for x: float in [-0.235, 0.235]:
 			_box(st, xf, Vector3(x, 0.08, 0.27), Vector3(0.13, 0.16, 0.13), IRON)
-	else:
-		_box(st, xf, Vector3(0, 0.63, -0.25), Vector3(0.29, 0.09, 0.015), Color("#191b1c"))
+		return
+	# The street's own round bin of steel slats (street photos, 2023 and 2026): the slats by turns lighter and darker,
+	# a pale rim, a black mouth.
+	for i in BIN_SIDES:
+		var a := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / BIN_SIDES)
+		var b := Vector3.RIGHT.rotated(Vector3.UP, TAU * (i + 1) / BIN_SIDES)
+		var out := (xf.basis * (a + b)).normalized()
+		var slat := IRON.lightened(0.22 if i % 2 == 0 else 0.04)
+		_side(st, xf, a * 0.25, b * 0.25, 0.0, 0.86, out, slat)
+		_side(st, xf, a * 0.28, b * 0.28, 0.86, 0.92, out, RIM.lightened(0.25))
+		for ring: Array in [[0.0, 0.17, Color("#111314")], [0.17, 0.28, RIM.lightened(0.25)]]:
+			var up := Vector3.UP * 0.92
+			Props.tri(st, xf * (a * ring[0] + up), xf * (a * ring[1] + up), xf * (b * ring[1] + up), xf.basis.y, ring[2])
+			if ring[0] > 0.0:
+				Props.tri(st, xf * (a * ring[0] + up), xf * (b * ring[1] + up), xf * (b * ring[0] + up), xf.basis.y, ring[2])
+
+
+## One upright side between a and b, from y0 to y1.
+func _side(st: SurfaceTool, xf: Transform3D, a: Vector3, b: Vector3, y0: float, y1: float, out: Vector3, col: Color) -> void:
+	Props.tri(st, xf * (a + Vector3.UP * y0), xf * (b + Vector3.UP * y0), xf * (b + Vector3.UP * y1), out, col)
+	Props.tri(st, xf * (a + Vector3.UP * y0), xf * (b + Vector3.UP * y1), xf * (a + Vector3.UP * y1), out, col)
 
 
 func _rack(st: SurfaceTool, xf: Transform3D) -> void:

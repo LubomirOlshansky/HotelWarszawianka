@@ -1,6 +1,12 @@
 {
   "_about": "tools/street_pass.py --apply: per-barrier verdicts from the street records (docs/streets/), read by city_barriers.gd build_barriers (OBJECT_OVERRIDES). Do not edit `items` by hand: change the street's record or its `decisions` in docs/streets/streets.json and re-run. `hard_lines` ({stable id: reason}) is kept by hand and carried over by --apply: fences and hedges the bake classed S that stay hard wherever they are (the city objects plan, step 7: the `check_lane_drive.gd --wander` run's traps, rule R6). `types` ({stable id: [type, reason]}) is a line's type (`ty`) by id, read by tools/object_types.py fix_types: the hand-kept entries (W3 of the walls look: the stadium's lines, city objects plan 4) are carried over, and the entries whose reason starts with 'street pass ' are written from the wall sweeps' TYPE decisions in docs/streets/streets.json (W10; raise tools/object_types.py VERSION after a change so the guarded pass types the map). `point_fixes` keeps photo-matched lamp, parking and bollard positions by street.",
   "point_fixes": {
+    "nowogrodzka": {
+      "source": "the cycle track by Marszalkowska ends at the kerb (map batch 4, 2027-01-01)",
+      "path_ends": [
+        [-836.2, 587.3, -829.2, 588.7]
+      ]
+    },
     "frascati": {
       "source": "July 2026 street views of the Wiejska gate, Frascati and the Nullo bend",
       "remove_lamps": [

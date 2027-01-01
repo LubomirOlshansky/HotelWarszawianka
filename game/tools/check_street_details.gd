@@ -28,7 +28,9 @@ func _init() -> void:
 		var details := StreetDetails.new()
 		details.map = city
 		details.build()
-		_expect(details.count == items.size(), "street details build every item on the shared map without a roof grid")
+		# A bollard that falls is drawn in its sector instead (road_posts.gd).
+		var here := items.filter(func(item: Array) -> bool: return not StreetDetails.RoadPosts.falls_apart(item[0], str(item[4])))
+		_expect(details.count == here.size(), "street details build every item on the shared map without a roof grid")
 		details.free()
 		city.free()
 	var seen := {}
