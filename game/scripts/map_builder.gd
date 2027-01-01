@@ -17047,6 +17047,19 @@ func _tree_multimesh(mesh: Mesh, material: Material, spots: Array[Transform3D], 
 			(parent if parent != null else _out).add_child(twin)
 		if tag != &"":
 			mmi.set_meta(tag, key)  # step 8a: the parked cars' tile (soft_things.gd moves a pushed one)
+		if tag == PARKED_TILE:
+			var rows := PackedFloat32Array()
+			rows.resize(members.size() * PARKED_ROW_SIZE)
+			for slot in members.size():
+				var i: int = members[slot]
+				var b := slot * PARKED_ROW_SIZE
+				write_parked_pose(rows, b, spots[i])
+				var paint := colours[i]
+				rows[b + 12] = paint.r
+				rows[b + 13] = paint.g
+				rows[b + 14] = paint.b
+				rows[b + 15] = paint.a
+			mmi.set_meta(PARKED_ROWS, rows)
 		if note_solids:
 			# Step 4: the instances for check_colliders.gd (a headless run keeps no MultiMesh data).
 			var placed: Array[Transform3D] = []
@@ -17468,7 +17481,35 @@ const PARKED_HIGH := 1.5
 ## spot in this sector: drawn and swept here), its INSTANCE_CELL's x and z, its instance in that cell's
 ## MultiMesh (-1: drawn by another sector).
 const PARKED_TILE := &"parked_tile"
+## The original slope and sRGB paint rows, saved with a tile so its first lens swap needs no readback.
+const PARKED_ROWS := &"parked_rows"
+const PARKED_ROW_SIZE := 16
+
+
+## MultiMesh's three matrix rows, with one translation component at the end of each.
+static func write_parked_pose(buf: PackedFloat32Array, b: int, xf: Transform3D) -> void:
+	buf[b] = xf.basis.x.x
+	buf[b + 1] = xf.basis.y.x
+	buf[b + 2] = xf.basis.z.x
+	buf[b + 3] = xf.origin.x
+	buf[b + 4] = xf.basis.x.y
+	buf[b + 5] = xf.basis.y.y
+	buf[b + 6] = xf.basis.z.y
+	buf[b + 7] = xf.origin.y
+	buf[b + 8] = xf.basis.x.z
+	buf[b + 9] = xf.basis.y.z
+	buf[b + 10] = xf.basis.z.z
+	buf[b + 11] = xf.origin.z
+
 const CAR_STRIDE := 8
+
+## Read a saved draw pose with its full slope, for tiles transformed by their parent.
+static func parked_pose(buf: PackedFloat32Array, b: int) -> Transform3D:
+	return Transform3D(Vector3(buf[b], buf[b + 4], buf[b + 8]),
+			Vector3(buf[b + 1], buf[b + 5], buf[b + 9]), Vector3(buf[b + 2], buf[b + 6], buf[b + 10]),
+			Vector3(buf[b + 3], buf[b + 7], buf[b + 11]))
+
+
 ## Step 8a: the parked cars of the last build (one sector, or the whole map), CAR_STRIDE numbers each.
 var _soft_cars := PackedFloat64Array()
 ## Step 8a: the parked cars of the last build kept hard by the landmark guard (CAR_STRIDE numbers
