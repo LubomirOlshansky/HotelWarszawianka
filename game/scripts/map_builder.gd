@@ -12270,6 +12270,10 @@ static func green_track(p: Vector2) -> bool:
 	return false
 
 
+## [box, line] of each kerb on the ground while a sector's planted beds are laid (_file_bed_kerbs).
+var _bed_kerbs: Array = []
+
+
 ## Dual-carriageway medians: raised grass, or the tram bed at road level where trams run.
 func _build_medians(st) -> void:
 	var sw := -1
@@ -12300,12 +12304,27 @@ func _build_medians(st) -> void:
 				_layer = L_GREEN if planted else L_GRAVEL
 				col = TRACK_GRASS if planted else TRAM_BED
 				if planted:
+					if _bed_kerbs.is_empty():
+						_file_bed_kerbs()
 					_planted_piece(st, a, b, c, d)
 					continue
 			_quad(st, a, b, c, d, Vector3.UP, col)
+	_bed_kerbs.clear()
 	_axis = Vector2.ZERO
 	_dk = -1
 	_layer = L_GROUND
+
+
+## The ground's kerbs with their boxes, for the planted beds being laid.
+func _file_bed_kerbs() -> void:
+	for k: Dictionary in data.get("kerbs", []):
+		var line := _pts(k["p"])
+		if int(k.get("dk", -1)) >= 0 or line.size() < 2:
+			continue
+		var box := Rect2(line[0], Vector2.ZERO)
+		for q in line:
+			box = box.expand(q)
+		_bed_kerbs.append([box.grow(0.01), line])
 
 
 ## The footways across a planted stretch of track, a little longer than their panels: no kerb stands in them.
@@ -12330,13 +12349,18 @@ func _green_walks() -> Array[PackedVector2Array]:
 ## A piece of a planted bed inside its kerbs: in metre rows where the map's edge is out on the road, since
 ## a kerb may step aside within one piece.
 func _planted_piece(st, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	var box := Rect2(a.x, a.z, 0.0, 0.0)
+	for v: Vector3 in [b, c, d]:
+		box = box.expand(Vector2(v.x, v.z))
+	box = box.grow(KERB_MISS)
+	var kerbs := _bed_kerbs.filter(func(k: Array) -> bool: return box.intersects(k[0]))
 	var rows: Array[PackedVector3Array] = []  # [out on the road or the same, the bed's edges, out or the same]
 	var n := maxi(1, ceili(a.distance_to(d)))
 	var moved := false
 	for i in n + 1:
 		var p := a.lerp(d, float(i) / n)
 		var q := b.lerp(c, float(i) / n)
-		rows.append(PackedVector3Array([p, _inside_kerb(p), _inside_kerb(q), q]))
+		rows.append(PackedVector3Array([p, _inside_kerb(p, kerbs), _inside_kerb(q, kerbs), q]))
 		moved = moved or rows[i][1] != p or rows[i][2] != q
 	if not moved:
 		rows = [rows[0], rows[n]]
@@ -12354,17 +12378,15 @@ func _planted_piece(st, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
 
 ## A bed's edge point that the map has up to KERB_MISS out on the carriageway, brought back under its
 ## kerb (the road is on a kerb line's left). Stones there passed for dirt; a strip of grass doesn't.
-func _inside_kerb(v: Vector3) -> Vector3:
+func _inside_kerb(v: Vector3, kerbs: Array) -> Vector3:
 	var p := Vector2(v.x, v.z)
 	var best := KERB_MISS
 	var to := p
-	for k: Dictionary in data.get("kerbs", []):
-		if int(k.get("dk", -1)) >= 0:
-			continue
-		var line: Array = k["p"]
-		for i in range(0, line.size() - 3, 2):
-			var a := Vector2(line[i], line[i + 1])
-			var b := Vector2(line[i + 2], line[i + 3])
+	for k: Array in kerbs:
+		var line: PackedVector2Array = k[1]
+		for i in line.size() - 1:
+			var a := line[i]
+			var b := line[i + 1]
 			var q := Geometry2D.get_closest_point_to_segment(p, a, b)
 			if q.distance_to(p) < best:
 				best = q.distance_to(p)

@@ -155,6 +155,21 @@ func _check_rails(fails: Array[String]) -> void:
 		var flush := _over_rails(bed, Vector2(-6.0, -8.0), Vector2(6.0, 8.0), 6.0, 0.0, false, 1, [xing])
 		if flush[0] != 2 or flush[2] != 0:
 			fails.append("J9 a paved crossing over a bed: %s" % [flush])
+	# The phone's city has only the game's index: the crossings must be in it, and smooth, as on the whole map.
+	var whole: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	var phone := Fakes.phone_map(whole)
+	var feel: Node = RailFeel.new()
+	feel.pave(phone.data.get("tram_xings", []))
+	var rough := 0
+	for x: Dictionary in whole["tram_xings"]:
+		var line: Array = x["p"]
+		var at := (Vector2(line[0], line[1]) + Vector2(line[line.size() - 2], line[line.size() - 1])) * 0.5
+		if line.size() == 4 and not x.has("foot") and not feel._on_paving(at):
+			rough += 1
+	if rough > 0 or whole["tram_xings"].is_empty():
+		fails.append("J9 on the phone's map %d crossings over the tracks feel like sleepers" % rough)
+	feel.free()
+	phone.free()
 	var stay := _over_rails(bed, Vector2(0.0, -30.0), Vector2(0.0, 58.0), 10.0)
 	if stay[2] < 3 or stay[2] > ceili(RailFeel.BED_HAND_S / RailFeel.BED_GAP) or stay[3] < 2 * stay[2]:
 		fails.append("J9 a stay on a track's bed: %s" % [stay])
