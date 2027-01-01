@@ -264,7 +264,8 @@ static func _bare_crown(map: Node) -> Array:
 	var middle := Vector3(0.0, 4.3, 0.0)
 	var half := Vector3(2.4, 2.6, 2.4)
 	var foot := Vector3(0.0, 1.7, 0.0)
-	map.call("_limb", st, foot - Vector3(0.0, 0.4, 0.0), Vector3(0.05, 4.4, 0.0), 0.17, 0.09)
+	# The last number of each limb, 1.0, is map_builder's classic limb (its bark mark).
+	map.call("_limb", st, foot - Vector3(0.0, 0.4, 0.0), Vector3(0.05, 4.4, 0.0), 0.17, 0.09, 1.0)
 	for k in 9:  # boughs, the last two nearly upright
 		var yaw := k * 2.399963
 		var rise := lerpf(-0.12, 0.95, k / 8.0)
@@ -272,18 +273,18 @@ static func _bare_crown(map: Node) -> Array:
 		var from := Vector3(0.0, 2.0 + 0.27 * k, 0.0)
 		var tip := middle + dir * half * 0.93
 		var elbow := from.lerp(tip, 0.48) + Vector3(0.0, 0.16, 0.0)
-		map.call("_limb", st, from, elbow, 0.1, 0.07)
-		map.call("_limb", st, elbow, tip, 0.07, 0.035)
+		map.call("_limb", st, from, elbow, 0.1, 0.07, 1.0)
+		map.call("_limb", st, elbow, tip, 0.07, 0.035, 1.0)
 		for j in 5:  # branches off the bough, each with two twigs
 			var root := from.lerp(elbow, 0.75) if j == 0 else elbow.lerp(tip, 0.1 + 0.2 * (j - 1))
 			var turn := (0.75 + 0.12 * (j % 3)) * (1.0 if j % 2 == 0 else -1.0)
 			var out := (dir.rotated(Vector3.UP, turn) + Vector3(0.0, 0.3 - 0.15 * (j % 3), 0.0)).normalized()
 			var end := _inside(root + out * (1.45 - 0.13 * j), middle, half)
-			map.call("_limb", st, root, end, 0.05, 0.028)
+			map.call("_limb", st, root, end, 0.05, 0.028, 1.0)
 			for side: float in [-1.0, 1.0]:
 				var twig := (out.rotated(Vector3.UP, 0.7 * side) + Vector3(0.0, 0.25 * side, 0.0)).normalized()
 				var start := root.lerp(end, 0.55 + 0.12 * side)
-				map.call("_limb", st, start, _inside(start + twig * 0.75, middle, half), 0.032, 0.022)
+				map.call("_limb", st, start, _inside(start + twig * 0.75, middle, half), 0.032, 0.022, 1.0)
 	return st.commit().surface_get_arrays(0)
 
 
@@ -296,7 +297,7 @@ static func _inside(p: Vector3, middle: Vector3, half: Vector3) -> Vector3:
 ## One shovelful of snow as its lumps, each a "cast" row of its own: 20 of different sizes that spread as they fall and
 ## fine powder that hangs behind them. Snow on snow is invisible, so throw it past a dark or shaded wall.
 ## `row`: "id" and "throw": {"start": second, "at": [x, z], "y": roof height, "to": [x, z] metres a second, "drop": metres
-## down to where it lands, "lumps", "powder"}.
+## down to where it lands, "lumps", "powder"}. "air": true where it flies off something that stands in it (a wheel's spray).
 static func thrown(row: Dictionary) -> Array[Dictionary]:
 	var way: Dictionary = row["throw"]
 	var rng := RandomNumberGenerator.new()
@@ -328,5 +329,5 @@ static func thrown(row: Dictionary) -> Array[Dictionary]:
 		keys.append([start + step * 0.02, at.x, at.y, spin * step * 0.02, 0, maxf(high, -float(way["drop"]))])
 		out.append({"id": "%s_%d" % [row["id"], i], "mesh": "snowball", "y": way["y"], "linear": true, "keys": keys,
 				"scale": rng.randf_range(0.45, 0.8) if fine else rng.randf_range(1.0, 2.6), "hide": [keys[-1][0], keys[0][0]],
-				"behind": "thrown snow leaves the shovel and lands on snow"})
+				"behind": "thrown snow leaves the shovel and lands on snow", "air": bool(row.get("air", false))})
 	return out
