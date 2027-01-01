@@ -33,7 +33,23 @@ Photo pass (F, 2026-11-08): the 98 still unknown were checked again on the Mac w
 | Metro entrance roof | 1 | roof on posts |
 | Chapel / shrine | 1 | walls and a pyramid roof |
 
+## The street boxes (F, 2026-12-31)
+
+**On a slope** the floor lies on the pavement before the front (`uf`), a stone footing closes the
+downhill side, and the roof stays 1.2 m above the highest ground at the walls, so no door is buried and
+no car drives onto the roof (`SmallBuildings.stand`). Historic walls, piers and canopies keep the
+lowest corner.
+
+F, about a cream cube beside the road works on aleja Jana Pawła II: rebuild such cubes as what really stands there, or take them out. The first passes had only covered buildings without a height tag, so some 380 more small houses near a street, alone or in a little row, were still drawn as a plain block with a guessed 4.3 m.
+
+- Every one now has a row in `game/data/small_buildings.json`: about 80 were judged from street photos (Mapillary, Street View; `src`), the rest from their OpenStreetMap kind (`conf` low). Nine that are gone or drawn elsewhere are `none`.
+- A row may carry `c` (wall colour), `t` (sign colour), `s` (the word on the sign: a trade, never a firm's name; empty for a kiosk whose front its site draws) and `f` (the wall that is the front). Without `f`, `tools/building_heights.py` turns the front to the nearest street, or takes the longest wall when no street is near.
+- An unresearched building whose `building=` kind already says what it is (kiosk, toilets, booth, guardhouse) gets that use by itself (`KIND_USES`), and the check `heights` fails when one is left as a block. A row wins over the kind.
+- Kiosks have a counter, lit goods, an awning and a word; pavilions a glass front with a door; garages their doors; substations steel doors and grilles; sheds a door and a window. All in the city's one buildings mesh: no new draw calls, materials or textures.
+
 ## Every building
+
+The rows of the first two passes; later ones are only in the data file.
 
 x z are map metres (outline centre); OSM is the way id.
 

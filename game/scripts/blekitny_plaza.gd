@@ -93,7 +93,7 @@ func build() -> void:
 
 	# Grounded warm bollard lamps guiding pedestrians from Błękitny portals to metro ref 4 & ref 3.
 	for lp: Array in [
-		[-6.5, 4.5], [-10.5, -3.5], [14.0, 6.2], [21.5, 9.2],
+		[-6.5, 4.5], [14.0, 6.2], [21.5, 9.2],
 		[38.5, 4.8], [52.0, 4.5], [69.0, 5.2], [79.0, 5.2],
 		[70.0, 10.2], [78.0, 10.2],
 	]:
