@@ -3,6 +3,7 @@ extends SceneTree
 ##   godot --path game --quit-after 300 --script res://tools/kit_sheet.gd -- --nosave --out=build/kit
 ## Add --headless for triangle budgets and bounds. --out is a directory, relative to the project.
 
+const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Props := preload("res://scripts/props.gd")
 const Furniture := preload("res://scripts/furniture_models.gd")
 const Barriers := preload("res://scripts/city_barriers.gd")
@@ -33,9 +34,9 @@ func _run() -> void:
 		pieces.append(["butterfly " + ref, _metro("butterfly", sw[1][ref], sw[0]), 620, actor])
 	pieces.append_array([
 		["lift", _metro("lift"), 270, actor],
-		["shelter", Furniture.shelter(Builder.SHELTER_POSTER), 560, fixture],
+		["shelter", Furniture.shelter(Builder.SHELTER_POSTER), 540, fixture],
 		["stop rail (one frame)", _rail(), 30, building],
-		["bench", Furniture.street_bench(), 96, fixture],
+		["bench", Furniture.street_bench(), 66, fixture],
 		["ad column", Furniture.ad_column(), 200, fixture],
 		["bollard", _bollard(), 30, actor],
 	])
@@ -112,8 +113,6 @@ func _rail() -> ArrayMesh:
 ## Assemble one image per light setting. Each cell has the same camera and ground and draws
 ## the sample in isolation, so neighbours cannot mask a profile or cast shadows on it.
 func _picture(pieces: Array[Array], path: String, night: bool) -> Error:
-	RenderingServer.global_shader_parameter_set("lights_on", 1.0 if night else 0.0)
-	RenderingServer.global_shader_parameter_set("daylight", 0.0 if night else 1.0)
 	var rows := ceili(pieces.size() / float(COLUMNS))
 	var sheet := Image.create(CELL.x * COLUMNS, CELL.y * rows, false, Image.FORMAT_RGB8)
 	sheet.fill(Color("#5e656b") if night else Color("#b6bbbe"))
@@ -137,6 +136,14 @@ func _picture(pieces: Array[Array], path: String, night: bool) -> Error:
 	sun.light_energy = 0.18 if night else 0.85
 	sun.shadow_enabled = true
 	view.add_child(sun)
+	# The game's own clock turns the shaders' lamps on (check_night_sync a: nobody else writes them);
+	# it gets a light and a sky of its own, so the sheet keeps its plain studio light.
+	var clock := TimeOfDay.new()
+	var clock_sun := DirectionalLight3D.new()
+	clock.setup(Environment.new(), clock_sun, ShaderMaterial.new(), -52.0)
+	root.add_child(clock)
+	clock.set_process(false)
+	clock.set_mode(TimeOfDay.NIGHT if night else TimeOfDay.DAY, true)
 	var camera := Camera3D.new()
 	camera.fov = 42.0
 	view.add_child(camera)
@@ -164,6 +171,8 @@ func _picture(pieces: Array[Array], path: String, night: bool) -> Error:
 		sheet.blit_rect(shot, Rect2i(Vector2i.ZERO, CELL), cell * CELL)
 		sample.free()
 	view.free()
+	clock.free()
+	clock_sun.free()
 	return sheet.save_png(path)
 
 

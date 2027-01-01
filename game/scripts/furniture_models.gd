@@ -264,12 +264,16 @@ static func double_pendant() -> ArrayMesh:
 	return _pendant(true)
 
 
-static func _box(st: SurfaceTool, centre: Vector3, size: Vector3, col: Color) -> void:
+## `hidden`: the faces nobody sees, by normal, left out (a pile of one prop over 5,000 triangles a tile is
+## drawn in four, map_builder.gd INSTANCE_SPLIT).
+static func _box(st: SurfaceTool, centre: Vector3, size: Vector3, col: Color, hidden: Array[Vector3] = []) -> void:
 	var h := size * 0.5
 	for axis in 3:
 		for sgn in [-1.0, 1.0]:
 			var n := Vector3.ZERO
 			n[axis] = sgn
+			if n in hidden:
+				continue
 			var u := Vector3.ZERO
 			u[(axis + 1) % 3] = h[(axis + 1) % 3]
 			var v := Vector3.ZERO
@@ -460,21 +464,23 @@ static func _drum(st: SurfaceTool, r: float, y0: float, y1: float, n: int, glass
 
 
 
-## Three seat slats and two back slats with 4 cm gaps. The raked steel legs cradle both
+## Three seat slats, told apart by their shade, and two back slats with a 4 cm gap. The raked steel legs cradle both
 ## the seat and the back within the original 1.7 by 0.5 m footprint.
 static func street_bench() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var wood := Color("#9a6a3c")
 	var black := Color("#2b2f33")
-	for z: float in [-0.18, 0.0, 0.18]:
-		_box(st, Vector3(0, 0.45, z), Vector3(1.7, 0.07, 0.14), wood)
-	for y: float in [0.71, 0.89]:
-		_box(st, Vector3(0, y, 0.215), Vector3(1.7, 0.14, 0.07), wood.darkened(0.04))
+	var gap: Array[Vector3] = [Vector3.DOWN, Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]
+	_box(st, Vector3(0, 0.45, -0.166), Vector3(1.7, 0.07, 0.168), wood, [Vector3.DOWN, Vector3.BACK])
+	_box(st, Vector3(0, 0.45, 0.0), Vector3(1.7, 0.07, 0.168), wood.darkened(0.12), gap)
+	_box(st, Vector3(0, 0.45, 0.166), Vector3(1.7, 0.07, 0.168), wood, [Vector3.DOWN, Vector3.FORWARD])
+	_box(st, Vector3(0, 0.71, 0.215), Vector3(1.7, 0.14, 0.07), wood.darkened(0.04), [Vector3.DOWN, Vector3.UP])
+	_box(st, Vector3(0, 0.89, 0.215), Vector3(1.7, 0.14, 0.07), wood.darkened(0.04), [Vector3.DOWN])
 	for x: float in [-0.74, 0.66]:
 		_furniture_prism(st, [Vector3(x, 0, -0.09), Vector3(x, 0, 0.015),
 				Vector3(x, 0.94, 0.246), Vector3(x, 0.94, 0.161), Vector3(x, 0.43, -0.065)],
-				Vector3.RIGHT * 0.08, black)
+				Vector3.RIGHT * 0.08, black, true)
 	return st.commit()
 
 
@@ -550,7 +556,7 @@ static func shelter(poster: Array, flag := true) -> ArrayMesh:
 	_box(st, Vector3(2.08, 0.72, 0.1), Vector3(0.35, 0.1, 0.8), poster[1])
 
 	for z: float in [0.48, 0.62, 0.76]:
-		_box(st, Vector3(-0.30, 0.46, z), Vector3(2.4, 0.06, 0.10), Color("#9a6a3c"))
+		_box(st, Vector3(-0.30, 0.46, z), Vector3(2.4, 0.06, 0.10), Color("#9a6a3c"), [Vector3.DOWN])
 	for x: float in [-1.3, 0.7]:
 		_furniture_prism(st, [Vector3(x, 0.43, 0.46), Vector3(x, 0.43, 0.95), Vector3(x, 0.19, 0.95)],
 				Vector3.RIGHT * 0.07, silver)
@@ -591,9 +597,6 @@ static func _shelter_portal(st: SurfaceTool, x: float, colour: Color) -> void:
 			var c := rings[i + 1][j]
 			var d := rings[i + 1][k]
 			_quad(st, a, b, c, d, (c - a).cross(b - a).normalized(), colour)
-	for i in [0, rings.size() - 1]:
-		var r := rings[i]
-		_quad(st, r[0], r[1], r[2], r[3], Vector3.DOWN, colour)
 
 
 ## The street flag reads in both directions along the road. Its timetable is below it,
@@ -602,7 +605,6 @@ static func _shelter_stop_flag(st: SurfaceTool, dark: Color, white: Color) -> vo
 	var pole := Vector3(-2.55, 0, -0.72)
 	var blue := Color("#213b60")
 	_fixture_course(st, pole, 0, 3.20, 0.053, 0.047, 8, dark)
-	_fixture_cap(st, pole, 0, 0.053, 8, Vector3.DOWN, dark)
 	_fixture_cap(st, pole, 3.20, 0.047, 8, Vector3.UP, dark)
 	_box(st, Vector3(-2.55, 2.90, -0.56), Vector3(0.05, 0.66, 0.90), blue)
 	_box(st, Vector3(-2.55, 2.90, -0.56), Vector3(0.096, 0.55, 0.79), white)
@@ -622,14 +624,15 @@ static func _fixture_cap(st: SurfaceTool, at: Vector3, y: float, radius: float, 
 
 
 ## A solid convex extrusion closes sloping plates and brackets without adding another surface.
-static func _furniture_prism(st: SurfaceTool, face: Array[Vector3], depth: Vector3, colour: Color) -> void:
+## `on_ground`: its first edge stands on the ground, so that side is left out.
+static func _furniture_prism(st: SurfaceTool, face: Array[Vector3], depth: Vector3, colour: Color, on_ground := false) -> void:
 	var normal := (face[1] - face[0]).cross(face[2] - face[0]).normalized()
 	var hand := 1.0 if normal.dot(depth) < 0.0 else -1.0
 	normal *= hand
 	for i in range(1, face.size() - 1):
 		_tri(st, face[0], face[i], face[i + 1], normal, colour)
 		_tri(st, face[0] + depth, face[i] + depth, face[i + 1] + depth, -normal, colour)
-	for i in face.size():
+	for i in range(1 if on_ground else 0, face.size()):
 		var a := face[i]
 		var b := face[(i + 1) % face.size()]
 		_quad(st, a, b, b + depth, a + depth, depth.cross(b - a).normalized() * hand, colour)
