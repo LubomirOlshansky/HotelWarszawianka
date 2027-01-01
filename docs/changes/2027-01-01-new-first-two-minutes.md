@@ -7,6 +7,7 @@
 - fixed: standing still after the pickup's film got no second hint about GAS
 - fixed: on "What next?" a thumb still resting on the steering opened Kebabulo's mission whatever you tapped (check_tajny)
 - fixed: the card after Kebabulo's chapter stood over the street until it was tapped; it goes after 25 s
+- fixed: a made-up pavilion off Świętokrzyska said MUZEUM 340 m from the real one; it is a GALERIA now
 - found: the museum's walls are almost white at night, and a lamp burns out its corner (not from this change)
 - found: the near advertising column by metro Świętokrzyska is blank by day and black at night (not from this change)
 

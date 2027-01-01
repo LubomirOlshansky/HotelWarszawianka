@@ -614,10 +614,11 @@ func _s30_gallery(u0: float, u1: float, foot: float, posts: Array) -> void:
 ## `stretch` widens the letters where the driver sees the wall at a slant, like words painted on a road.
 func _s30_gallery_name(u: float, foot: float, stretch := 1.0) -> void:
 	const HEIGHT := 1.2
-	var half := (PixelFont.width("MUZEUM") * HEIGHT / 7.0) * 0.5 * stretch + 0.35
+	const NAME := "GALERIA"  # not MUZEUM: since 2027-01-01 the first kebab goes to the real museum, 340 m on
+	var half := (PixelFont.width(NAME) * HEIGHT / 7.0) * 0.5 * stretch + 0.35
 	_kbox(u - half, u + half, 0.70, 0.92, foot + 4.45, foot + 6.10, S30_YELLOW)
 	_kquad(u - half, u + half, foot + 4.45, foot + 6.10, 0.945, S30_YELLOW, S30_FLOOD)
-	_s30_letters("MUZEUM", u, foot + 4.68, HEIGHT, stretch, 0.955)
+	_s30_letters(NAME, u, foot + 4.68, HEIGHT, stretch, 0.955)
 
 
 func _s30_letters(text: String, u: float, y: float, height: float, stretch: float, face: float) -> void:

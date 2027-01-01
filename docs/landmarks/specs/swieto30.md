@@ -9,7 +9,7 @@ FROGS keeps the wall line and store record in `chain_stores.json`.
 
 1. A long grey-white block of flats with pale two-bay balconies and white three-part windows.
 2. A stone retail podium with red shop frames to the west, a passage gate, pale awnings and olive parasols.
-3. Pawilon Muzeum at the podium's east end, with a yellow portal and a giant taped kebab on a white gallery wall.
+3. The gallery (its board says GALERIA since 2027-01-01, before that MUZEUM, which drivers took for the museum) at the podium's east end, with a yellow portal and a giant taped kebab on a white gallery wall.
 4. A tall yellow-tipped sign and the curator beside the road ring on the filmed first delivery.
 
 ## 2. Massing
