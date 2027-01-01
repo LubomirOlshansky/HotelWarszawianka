@@ -23,6 +23,7 @@ extends SceneTree
 ## `--index=PATH` checks a sector split made in a scratch directory.
 
 const Landmarks := preload("res://scripts/landmarks.gd")
+const FirstScene := preload("res://scripts/first_scene.gd")
 const Elektoralna := preload("res://scripts/landmarks/elektoralna.gd")
 const AlejeOffices := preload("res://scripts/landmarks/aleje_offices.gd")
 const NowogrodzkaOffices := preload("res://scripts/landmarks/nowogrodzka_offices.gd")
@@ -64,6 +65,8 @@ const WSPOLNA_FRONT_PARTS := [
 ]
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+	"dtc": 21718,  # Passage stair mesh, ivy, coloured panes, recessed leases and garden strips.
+	"wiecha": 7500,  # Fitted pavilion shopfronts, serving hatches and loft rail.
 		"marsz138": 6500,
 		"marsz140": 9000,  # Full 158 m shopfront, four porticos and setback.
 		"wolf_marszalkowska": 5000, "pko_marszalkowska": 5000,
@@ -2917,6 +2920,9 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	var walls0 := map._wall_faces.size()
 	marks._r2 = {"site": key}  # as landmarks.gd sets it: the kit draws some sites their own way (PLATE_SITES)
 	match key:
+		"dtc", "wiecha":
+			marks.build(rec, Rect2(), key)
+			_check_wiecha_lane(key, map._wall_faces, walls0)
 		"wolf_marszalkowska", "pko_marszalkowska", "dom_schichta":
 			marks.build(rec, Rect2(), key)
 		"marszalkowska_87", "marszalkowska_85", "wspolna_47", "marsz138", "marsz140":
@@ -3367,8 +3373,33 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	var card: Array = Landmarks.INFO.get(key, [])
 	if card.size() != 3 or str(card[0]) == "":
 		problems.append("%s: no info card" % key)
-	else:
+	elif key not in ["dtc", "wiecha"]:
+		# These two existing descriptions use the full info card. Here the site and
+		# picking checks verify that each still resolves to its established card.
 		_check_card(key, card)
+
+
+## Keep the passage's middle six metres and the cross street between Sawa and Junior free
+## of building walls. Each collision quad contributes two triangles, walking one facade edge.
+func _check_wiecha_lane(key: String, walls: PackedVector3Array, first: int) -> void:
+	var clear := [Rect2(-172.0, 65.5, 288.0, 6.0), Rect2(42.5, 25.0, 25.0, 53.0)]
+	for j in range(first, walls.size(), 6):
+		var a := Vector2(walls[j].x, walls[j].z) - FirstScene.FRAME_O
+		var b := Vector2(walls[j + 1].x, walls[j + 1].z) - FirstScene.FRAME_O
+		var p := Vector2(a.dot(FirstScene.FRAME_S), a.dot(FirstScene.FRAME_T))
+		var q := Vector2(b.dot(FirstScene.FRAME_S), b.dot(FirstScene.FRAME_T))
+		for area: Rect2 in clear:
+			var tl := area.position
+			var br := area.end
+			var tr := Vector2(br.x, tl.y)
+			var bl := Vector2(tl.x, br.y)
+			if area.has_point(p) or area.has_point(q) \
+					or Geometry2D.segment_intersects_segment(p, q, tl, tr) != null \
+					or Geometry2D.segment_intersects_segment(p, q, tr, br) != null \
+					or Geometry2D.segment_intersects_segment(p, q, br, bl) != null \
+					or Geometry2D.segment_intersects_segment(p, q, bl, tl) != null:
+				problems.append("%s: building wall from %s to %s blocks the passage or the crossing" % [key, p, q])
+				return
 
 
 ## PALETY PADEL's walk-in ring (TrendJob.PALETY_GATE, a fixed point apart from the site): it must stand

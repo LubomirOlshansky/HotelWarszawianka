@@ -17,6 +17,8 @@ const Models := preload("res://scripts/models.gd")
 const FRAME_O := Vector2(-937.0, 210.1)
 const FRAME_S := Vector2(-0.34917, -0.93706)
 const FRAME_T := Vector2(0.93706, -0.34917)
+## The passage side of the department stores, shared with the Christmas curtains.
+const WIECHA_BACK_GLASS := 60.1
 ## [kind, s, t, extra]: extra is a colour for planters, parasols and the column. Each faces the
 ## street's middle (t 8, the tram tracks). Only where the first frame sees them: the stores'
 ## own fronts hide behind their 17 m boxes from the game's camera, so the first frame's furniture
@@ -68,23 +70,14 @@ const ITEMS := [
 	["plates", -67.5, 68.2, "PASAŻ WIECHA|CHMIELNA"],
 	["plates", -60.4, 73.5, "SKWER BROWNE'A"],
 	["stone", -63.2, 74.1, ""],
-	# Pasaż Wiecha behind the stores (items 4-5, 2026-11-02, the Mac photo report dt_pawilony):
-	# café gardens under white parasols in front of the pavilions (landmarks.gd `wiecha`), planters
-	# and black bollards across both ends. The pasaż runs between the stores' backs (t 62) and the
-	# pavilions' fronts (t 72-77; 93 by the square at Chmielna). Its white Y masts are PASAZ below.
-	["planter", 80.5, 70.2, "#e8a6b8"],
-	["cafe", 84.0, 69.6, "#f4f2ec"], ["cafe", 90.0, 69.6, "#f4f2ec"], ["cafe", 96.0, 69.6, "#f4f2ec"],
-	["planter", 101.0, 70.2, "#ffd23f"],
-	["planter", -1.0, 74.6, "#f4a261"],
-	["cafe", 3.0, 74.0, "#f4f2ec"], ["cafe", 9.0, 74.0, "#f4f2ec"], ["cafe", 15.0, 74.0, "#f4f2ec"],
-	["planter", 20.0, 74.6, "#e63946"],
+	# Pasaż Wiecha. Keep the café tables against the walls, outside the middle six metres.
+	["planter", 80.5, 74.1, "#e8a6b8"],
+	["cafe", 84.0, 74.0, "#f4f2ec"], ["cafe", 90.0, 74.0, "#f4f2ec"], ["cafe", 96.0, 74.0, "#f4f2ec"],
+	["planter", 101.0, 74.1, "#ffd23f"],
+	["cafe", -16.5, 73.9, "#f4f2ec"], ["cafe", -10.5, 73.9, "#f4f2ec"],
 	["cafe", -57.0, 89.5, "#f4f2ec"], ["cafe", -51.0, 89.5, "#f4f2ec"], ["cafe", -45.5, 89.5, "#f4f2ec"],
 	["planter", -48.0, 85.0, "#9b5de5"],
-	# Widok 26's café terrace on the pasaż (F's photos, 2026-11-19): parasols and planters in front of
-	# the dark-brown fast-food fronts at the corner of Aleje Jerozolimskie.
-	["planter", -132.0, 70.4, "#e07a5f"],
-	["cafe", -137.0, 69.8, "#f4f2ec"], ["cafe", -143.0, 69.8, "#f4f2ec"], ["cafe", -149.0, 69.8, "#f4f2ec"],
-	["planter", -154.0, 70.4, "#ffd23f"], ["planter", -160.0, 70.4, "#9b5de5"],
+	["cafe", -136.0, 73.2, "#f4f2ec"], ["cafe", -143.0, 64.1, "#f4f2ec"], ["cafe", -149.0, 64.1, "#f4f2ec"],
 	["bollards_x", -167.0, 67.5, ""], ["bollards_x", 113.0, 67.5, ""],
 ]
 ## Pasaż Wiecha in the frame above, [s0, s1, t0, t1]: from Aleje Jerozolimskie to the north end
