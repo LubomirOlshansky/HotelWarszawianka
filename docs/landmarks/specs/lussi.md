@@ -18,7 +18,7 @@ The fitted box follows the Aleje at an east-north-east angle. In the top and obl
 
 ## Facade
 
-The pavement face has a wide service hatch, a smaller display panel, and solid end cheeks. Its rhythm is `[2, 1, -1]` from west to east. Use a recessed warm ribbon for the hatch, a short sill, a dark menu board and a pair of red accents. The sign has two lines, LUZIK above ZAPIEKANKI, on the black fascia. The other three faces are painted panels.
+The pavement face has a wide service hatch, a smaller display panel, and solid end cheeks. Its rhythm is `[2, 1, -1]` from west to east. Use a recessed warm ribbon for the hatch, a short sill, a dark menu board and a pair of red accents. The black fascia reads LUZIK above ZAPIEKANKI. The east return has a red panel and a second LUZIK fascia, as seen along the approach in `refs/srodm3/map_2959989730995896.jpg`.
 
 ## Roof
 
@@ -43,13 +43,14 @@ Profile: glass_lantern
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
 | letters | two lines on the pavement-side fascia | neutral white | all night | landmark neon LUZIK and ZAPIEKANKI |
+| letters | east fascia | warm white | dusk to dawn | `kit_letters` with `M_LAMP` |
 | lobby | serving hatch | warm amber-white | all night | `kit_ribbon` with `glass_lantern` |
 
 By day and in rain: Low sun picks out the red cheeks and sill. Wet paving catches the light from the hatch and the white sign.
 
 ## Detail level and budget
 
-L2, budget 135 triangles. `facade_budget.py` plans 110 triangles including shell, counter, signboard and roof. Check the top view and the pavement-facing day, dusk, night and dead-of-night closeups.
+L2, 130 triangles with the east fascia and lettering in the 135-triangle budget. The j4 sightline reaches the east fascia at about 33 m with both station footprints clear along the ray. Check the top view, the lane and the pavement-facing closeups by day and night.
 
 ## Parts table
 

@@ -18,7 +18,7 @@ Two 1963 stair pavilions frame the square below the Palace of Culture. The stree
 
 ## Facade
 
-The long faces have five openings between broad end cheeks. Four 1.10 m square freestanding piers stop 0.40 m short of glazing set 1.50 m behind the outer wall line. Ironwork divides the tall windows and frames two pairs of glazed doors per face. On each east face a departures board and one original poster sit inside the ironwork. The Aleje portal has a projecting frame, a wide granite step and a five-column, four-row pane grid. The east pavilion carries the red LUZIK shop fascia with 0.50 m lettering.
+The long faces have five openings between broad end cheeks. Four 1.10 m square freestanding piers stop 0.40 m short of glazing set 1.50 m behind the outer wall line. On each east face, pale frames pick out two 2.20 m glazed double doors. Two 1.88 × 1.40 m boards pair yellow departures with white arrivals in the middle bay. Original 1.58 × 1.62 m posters flank them in the outer bays. The Aleje portal has a projecting frame, a wide granite step and a five-column, four-row pane grid. The east pavilion carries the red LUZIK shop fascia with 0.50 m lettering.
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
@@ -29,11 +29,11 @@ The long faces have five openings between broad end cheeks. Four 1.10 m square f
 
 ## Roof
 
-The projecting stone cornice has an underside and a darker shadow course. The attic sets back 0.22 m from the wall line. The flat grey deck and its low raised rooflight strip follow the existing roof survey. Separate cut-metal ŚRÓDMIEŚCIE letters stand on a low rail above each Aleje portal, with 0.82 m capitals.
+The projecting stone cornice has an underside and a darker shadow course. The attic sets back 0.22 m from the wall line. The flat grey deck and its low raised rooflight strip follow the existing roof survey. Cut-metal ŚRÓDMIEŚCIE letters stand on a low rail above each Aleje portal with 0.82 m capitals. A second rail above each east arcade carries 0.90 m capitals in front of the pale cornice, facing the westbound approach.
 
 ## Colour and material
 
-Warm grey limestone uses three close slab tones in roughly 0.9 m courses with fine dark joints on the east faces and Aleje ends. The plinth and portal steps are dark granite. Smoke-grey glazing and charcoal ironwork sit in shadow below the cornice. The walls, glazing and letter faces use existing material modes in the merged building mesh.
+Warm grey limestone uses three close slab tones in roughly 0.9 m courses with fine dark joints on the east faces and Aleje ends. The plinth and portal steps are dark granite. Light grey-green glass and off-white frames face the westbound approach. The other sides have smoke-grey glass and charcoal ironwork. The walls, glazing and letter faces use existing material modes in the merged building mesh.
 
 ## Ground
 
@@ -49,23 +49,23 @@ Profile: public_dark
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
-| letters | on each roof edge above Aleje | blue | dusk to dawn | shared `M_LAMP + 0.5` |
+| letters | each Aleje roof edge and east cornice | blue | dusk to dawn | shared `M_LAMP + 0.5` |
 | lobby | five long bays and the end portals | warm gold | dusk to dawn | shared `M_PAVILION + 0.75` |
 
-By day and in rain: The cornice and reveals shade the iron glazing. The freestanding dark blue letters read against the sky. At night the blue letters and warm glazing mark both entrances.
+By day and in rain: The pale east frames and glass separate the doors from the shaded reveals. Dark east-facing letters read against the limestone. At night the blue letters and warm glazing mark both entrances.
 
 ## Detail level and budget
 
-L2, budget 2,600 triangles for both pavilions and the existing plaza decoration. The detail mesh measures 2,594 triangles in the existing building mesh and its material modes. Review the westbound approach in Behind by day and night on both city paths, then the top and close views.
+L2, 2,894 triangles for both pavilions and the existing plaza decoration. The budget rises from 2,600 to 3,000 for the east names, boards and second posters. Review the westbound approach in Behind by day and night on both city paths, then the top and close views.
 
 ## Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
 | plinths | fitted rectangular slabs | about 42 × 9 × 0.35 m above base | mapped pavilion footprints | dark granite | low continuous foot |
-| bays | stone cheeks, square piers and pane grids | five bays per long face, 1.50 m recess | between the blind wall ends | warm limestone, iron, M_PAVILION | dark arcade and warm station glazing |
+| bays | stone cheeks, square piers and pane grids | five bays per long face, 1.50 m recess | between the blind wall ends | warm limestone, framed M_PAVILION glass | pale east arcade and warm night glazing |
 | portals | stone frame, pane grid and granite step | about 4.1 × 4.2 m | Aleje ends | limestone, iron, M_PAVILION | stair portal and LUZIK fascia on the east pavilion |
 | cornices | projecting slab and stepped attic | 0.36 m projection and 0.22 m setback from wall line | around each roof | limestone and graphite grey | heavy overhang and shadow course |
 | rooflights | shallow strip with dark sections | about 31 × 1.6 × 0.4 m per roof | on the flat grey decks | PAL_ROOF_GREY, PAL_ROOF_DARK | roof silhouette |
-| letters | individual cut-metal letters | about 7.1 m across | on both Aleje roof edges | M_STONE, M_LAMP | station name |
+| letters | individual cut-metal faces on rails | 0.82 m Aleje and 0.90 m east capitals | above the portals and east arcades | M_STONE, M_LAMP | station name |
 | beds and compass | ground fans | about 12 m per bed, about 10 m compass | plaza between the pavilions | M_STONE | existing plaza decoration |

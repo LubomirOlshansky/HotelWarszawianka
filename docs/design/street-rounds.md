@@ -65,7 +65,7 @@ can work from it. Tools: `area_pass.py --map`, `front_needs.py`.
 - Every PR says what it adds to start memory; over 2 MB needs an equal cut. House data in JSON costs nothing there, a script loaded at the start about 5 KB a line.
 - No new material, light or draw call for a house.
 - First drive, westbound on Aleje at 15–40 m (j2–j4), sees the two Śródmieście pavilions with limestone courses, deep glazed bays, heavier cornices and standing roof letters.
-  The refit measures 2,594 triangles in the shared building mesh, with the cap raised from 780 to 2,600. Compare the approach by day and night on both city paths.
+  Round 1 measured 2,594 triangles in the shared building mesh, with the cap raised from 780 to 2,600.
 
 ## 7. Cars, people, animals, props
 
@@ -137,6 +137,14 @@ and 0.90 m portico posts, sandstone courses and a dark granite foot bring the ba
 
 The next visual check reprises the six supplied views with the new mesh, including the 40–60 m approach in Behind, day and night.
 Check that the projecting signs read southbound and that the cloth hems clear the pavement.
+
+### Aleje Jerozolimskie westbound, round 2
+
+Both east arcades gain pale panes and door frames, yellow departures and white arrivals, two posters, and 0.90 m station names.
+The east LUZIK fascia has a clear sightline in j4. Across the tracks, Nos. 53, 55 and 57 gain seven lit shop units and three
+awnings. FROGS at No. 53 and the KEBAB FM hoarding at No. 59 remain landmarks on the drive.
+The pavilion site uses 2,894 of 3,000 triangles and Luzik uses 130 of 135, in the shared building mesh.
+Reshoot j1–j4 in Behind by day and night on both city paths, checking the station at 35 m and the shops at 45 m.
 
 ### Blank side walls
 
