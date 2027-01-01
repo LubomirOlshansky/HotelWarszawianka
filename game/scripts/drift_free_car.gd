@@ -60,20 +60,40 @@ func dress(id: String) -> void:
 
 
 ## Another livery on the same body: `colours` is {the model's own paint (hex): the new one}. The Bawarka's stripes are
-## the model's, so car.gd's two paints don't change them.
+## the model's, so car.gd's two paints don't change them. A panel the model draws in a darker shade of its paint
+## (the sills, the bumpers) keeps that shade of the new one.
 func wear(colours: Dictionary) -> void:
 	var was := _body_mesh.mesh as ArrayMesh
 	var arrays := was.surface_get_arrays(0)
 	var paint_: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var finish: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var known := {}  # each colour of the model is looked up once
 	for i in paint_.size():
-		var to: Variant = colours.get(paint_[i].to_html(false))
+		var from := paint_[i]
+		var key := [from.to_html(false), finish[i].x == Models.HERO]
+		if not known.has(key):
+			known[key] = _livery(colours, from, key[1])
+		var to: Variant = known[key]
 		if to is Color:
-			paint_[i] = Color(to as Color, paint_[i].a)
+			paint_[i] = Color(to as Color, from.a)
 	arrays[Mesh.ARRAY_COLOR] = paint_
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, was.surface_get_material(0))
 	_body_mesh.mesh = mesh
+
+
+## The new colour for `from`: its own entry, or for painted metal the same share of the entry it is a darker shade of.
+static func _livery(colours: Dictionary, from: Color, painted: bool) -> Variant:
+	var own: Variant = colours.get(from.to_html(false))
+	if own is Color or not painted:
+		return own
+	for hex: String in colours:
+		var base := Color(hex)
+		var share := from.v / maxf(base.v, 0.01)
+		if share < 1.0 and Vector3(from.r - base.r * share, from.g - base.g * share, from.b - base.b * share).length() < 0.012:
+			return (colours[hex] as Color).darkened(1.0 - share)
+	return null
 
 
 func _step(dt: float) -> void:

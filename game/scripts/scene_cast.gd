@@ -9,7 +9,7 @@ extends Node3D
 ## "things" a set of scene_props.gd, "lines" its group in dialogue.json, "loop" and "act" seconds, "cues"
 ## [second of the act, "sound", name] or [second, "say", member, tag], "talk" and "talk_after" [member, tag] in
 ## turn, "solid" [along, across, width, height, depth] one box a car hits.
-## A member of "cast": "id", "thing" (none: a person), "paint", "trousers" 0..1, "size", "held" (whose hand it is in),
+## A member of "cast": "id", "thing" (none: a person), "role", "paint", "trousers" 0..1, "size", "held" (whose hand),
 ## "escape" [[along, across]...] where it leaps to, "fall" (its act is not eased), and the clips "loop", "act",
 ## "after" and "leave" (a goodbye, played once like the act; none: the loop), each a list of keys
 ##   [second, along, across, turn, pose, up, lean]
@@ -18,8 +18,11 @@ extends Node3D
 ## around the forward axis if the member has "roll". A clip starts from
 ## wherever its member is, so a surprise can start at any moment.
 
+const MapBuilder := preload("res://scripts/map_builder.gd")
 const Models := preload("res://scripts/models.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const Props := preload("res://scripts/scene_props.gd")
+const ScenePeople := preload("res://scripts/scene_people.gd")
 const Walkers := preload("res://scripts/pedestrians.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 
@@ -71,13 +74,16 @@ var _local_escape: Array[PackedVector2Array] = []
 var _stretch := PackedVector3Array()
 var _mount := PackedVector3Array()
 var _skit := false
+## Drawn by scene_people.gd's figures.
+var _remodel := false
 var _is_person := PackedByteArray()
 var _slot := PackedInt32Array()
 var _size := PackedFloat32Array()
 var _held := PackedInt32Array()
 var _fall := PackedByteArray()
 var _roll := PackedByteArray()
-var _tr := PackedFloat32Array()
+var _outfit := PackedFloat32Array()
+var _still_outfit := PackedFloat32Array()
 var _escape: Array[PackedVector2Array] = []
 ## Where each one is drawn now: [position, turn, pose, up, lean].
 var _pos := PackedVector3Array()
@@ -109,6 +115,7 @@ func setup(entry: Dictionary, height := Callable()) -> void:
 	name = str(spec["id"]).to_pascal_case()
 	var cast: Array = spec["cast"]
 	var n := cast.size()
+	_remodel = _skit or (spec.has("surface") and _fits_people(cast))
 	for i in n:
 		_ids[cast[i]["id"]] = i
 	for member: String in spec.get("follow", []):
@@ -132,7 +139,6 @@ func setup(entry: Dictionary, height := Callable()) -> void:
 		_held.append(int(_ids[row["held"]]) if row.has("held") else -1)
 		_fall.append(int(row.get("fall", false)))
 		_roll.append(int(row.get("roll", false)))
-		_tr.append(float(row.get("trousers", 0.1)))
 		var out := PackedVector2Array()
 		for p: Array in row.get("escape", []):
 			out.append(Vector2(p[0], p[1]))
@@ -159,13 +165,20 @@ func setup(entry: Dictionary, height := Callable()) -> void:
 	_leap_t.resize(n)
 	var walk := Models.material().duplicate() as ShaderMaterial
 	walk.set_shader_parameter("walk", 0.16)
-	_people = _mesh(Props.people(_skit), people, walk)
+	_people = _mesh(Props.people(_skit, _remodel) if people > 0 else null, people, walk)
 	_things = _mesh(Props.things(spec["things"]), things, Models.material())
 	_people_buf.resize(people * 16)
 	_things_buf.resize(things * 16)
 	for i in n:
-		var paint := Color(str(cast[i].get("paint", "#ffffff")))
-		var buf := _people_buf if _is_person[i] == 1 else _things_buf
+		var row: Dictionary = cast[i]
+		var person := _is_person[i] == 1
+		var style := ScenePeople.role(str(row.get("role", row["id"]))) if person and _remodel else []
+		var paint := Color(str(row["paint"])) if row.has("paint") else (style[2] as Color if not style.is_empty() else Color.WHITE)
+		var trousers := float(row.get("trousers", -1.0))
+		var outfit := ScenePeople.outfit(style, trousers) if not style.is_empty() else float(row.get("trousers", 0.1))
+		_outfit.append(outfit)
+		_still_outfit.append(Walkers.pose_alpha(outfit, 0))
+		var buf := _people_buf if person else _things_buf
 		var b := _slot[i] * 16
 		buf[b + 12] = paint.r
 		buf[b + 13] = paint.g
@@ -175,6 +188,10 @@ func setup(entry: Dictionary, height := Callable()) -> void:
 			_people_buf = buf
 		else:
 			_things_buf = buf
+	if _remodel and not _skit:
+		# Here, in the load: a landing asks for them in a driving frame.
+		ScenePeople.low(ScenePeople.Pose.LEAP, Basis.IDENTITY)
+		ScenePeople.low(ScenePeople.Pose.CATCH, Basis.IDENTITY)
 	if spec.has("solid"):
 		_solid(spec["solid"])
 	visible = false
@@ -406,7 +423,7 @@ func _step_away(i: int, dt: float, home: Vector3, home_turn: float, home_pose: i
 			return
 		var kind := Walkers.DiveKind.ATHLETIC if _is_person[i] == 1 else Walkers.DiveKind.UNIMPRESSED
 		var sample := Walkers.dive_sample(e, kind)
-		var x := Walkers.dive_place(sample, turn)
+		var x := Walkers.dive_place(sample, turn, _remodel)
 		var shape: int = {Walkers.POSE_LEAP: Props.POSES["leap"], Walkers.POSE_CATCH: Props.POSES["down"]}.get(int(sample[0]), 0)
 		_pos[i] = spot
 		_turn[i] = turn
@@ -450,7 +467,7 @@ func _put(i: int, to: Vector3, turn: float, pose_now: int, up: float, lean: floa
 		bas = Basis.from_scale(Vector3.ZERO)
 	var foot := to + Vector3.UP * up
 	if not _skit and (pose_now == Props.POSES["leap"] or pose_now == Props.POSES["down"]):
-		foot.y += maxf(0.0, Walkers.pose_low(pose_now, bas))
+		foot.y += maxf(0.0, ScenePeople.low(ScenePeople.POSES[ScenePeople.Family.PLACE][pose_now], bas) if _remodel else Walkers.pose_low(pose_now, bas))
 	_write(i, Transform3D(bas * Basis.from_scale(_stretch[i] * _size[i]), foot), pose_now, walking)
 
 
@@ -464,10 +481,7 @@ func _write(i: int, x: Transform3D, shape: int, walking: bool) -> void:
 		buf[b + r * 4 + 2] = x.basis.z[r]
 		buf[b + r * 4 + 3] = x.origin[r]
 	if person:
-		# actor.gdshader: the shape is the alpha rounded (its low two bits), the trousers its fraction, and the
-		# legs swing below 2.
-		var f := _tr[i] if _tr[i] < 0.5 else _tr[i] - 1.0
-		buf[b + 15] = (0.0 if walking else 4.0 + (shape if shape != GONE else 0)) + f
+		buf[b + 15] = _outfit[i] if walking else _still_outfit[i] + (shape if shape != GONE else 0)
 
 
 ## Member `i`'s place in the current clip: [position, turn, pose, up, lean].
@@ -507,6 +521,18 @@ static func sample(keys: PackedFloat32Array, t: float, period: float, round_and_
 			lerp_angle(keys[p + 4], keys[q + 4], u), int(keys[p + 5]), lerpf(keys[p + 6], keys[q + 6], u), lerpf(keys[p + 7], keys[q + 7], u)]
 
 
+## A fixed cast uses the place family if all its people use the poses it can draw.
+static func _fits_people(cast: Array) -> bool:
+	for row: Dictionary in cast:
+		if row.has("thing"):
+			continue
+		for clip_name: String in CLIP_KEYS:
+			for key: Array in row.get(clip_name, []):
+				if key.size() > 4 and key[4] not in ["", "gone"] and not Props.POSES.has(key[4]):
+					return false
+	return true
+
+
 ## Local metre keys, with numeric poses and radians, kept for every later bind.
 func _compile(rows: Array, height_indices: Dictionary) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
@@ -544,8 +570,11 @@ func _mesh(mesh: ArrayMesh, count: int, material: Material) -> MultiMeshInstance
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = material
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	# Their shadows follow the quality level with the lamps' and signs' (main.gd _apply_extras).
+	mmi.add_to_group(MapBuilder.SMALL_CASTERS)
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(Tiers.value(Tiers.level, "small_shadows", false)) \
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)
 	return mmi
 

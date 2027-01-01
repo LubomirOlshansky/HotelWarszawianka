@@ -101,6 +101,10 @@ void vertex() {
 		instance_bits = int(abs(INSTANCE_CUSTOM.a + 0.5));
 		siren_mode = float((instance_bits & 31) >> 2);
 		shape = (instance_bits & 31) % 4;
+		// A figure that walks is always shape 0: the code of light trousers would round up to the next pose.
+		if (walk > 0.0 && mod(INSTANCE_CUSTOM.a, 16.0) < 2.0) {
+			shape = 0;
+		}
 		if (gait > 0.0) {
 			// The one curve of two harmonics through the four keys: a pedal's circle stays a circle.
 			// An alpha of 4 or more under its look's 16s holds the pose.
@@ -213,7 +217,8 @@ void vertex() {
 			siren = vec3(2.0, 0.5, 0.0);
 		}
 	} else if (part == 5) {
-		glow = vec3(1.0, 0.82, 0.55) * 0.75;
+		// Negative window UV.y dims the view into a rear saloon. Existing panes use full glow.
+		glow = vec3(1.0, 0.82, 0.55) * 0.75 * (UV.y < 0.0 ? -UV.y : 1.0);
 	} else if (part == 6) {
 		glow = c * 1.6;
 	} else if (part == 7 && UV.y > 9.5) {

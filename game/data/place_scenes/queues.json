@@ -2,17 +2,17 @@
 	"_about": "The queues at doors (queue_cast.gd writes a place scene from each row; docs/design/street-queues.md). queues: door [x, z] on the pavement at the wall, tail the way the line runs, out from the wall to the road, n people, kind, hours, gags (one a visit), instead: the crowds.gd group on the same pavement that stands aside while it is there. kinds and gags are in metres from the door: [second, along the line, out from the wall, turn (0 faces the road, 90 down the line), pose, metres up, lean].",
 	"act": 7.5,
 	"queues": [
-		{"id": "queue_mazowiecka", "door": [-746.8, -441.7], "tail": [-0.153, -0.988], "out": [-0.988, 0.153], "n": 12, "kind": "club", "hours": [21, 4.5], "gags": ["boar", "granny"], "instead": "club_maz_room"},
-		{"id": "queue_nowogrodzka", "door": [-634.2, 510.4], "tail": [0.942, -0.335], "out": [0.335, 0.942], "n": 12, "kind": "club", "hours": [21, 4.5], "gags": ["boar", "granny"], "instead": "pub_nowo_23"},
-		{"id": "queue_poznanska", "door": [-829.8, 997.2], "tail": [-0.308, -0.951], "out": [0.951, -0.308], "n": 12, "kind": "club", "hours": [21, 4.5], "gags": ["boar", "granny"]},
-		{"id": "queue_nowy_swiat", "door": [-369.9, -168.3], "tail": [0.243, 0.97], "out": [-0.97, 0.243], "n": 10, "kind": "cafe", "hours": [7.5, 19], "gags": ["croissant", "tower"]},
-		{"id": "queue_aleje", "door": [-476.5, 314.0], "tail": [-0.947, 0.323], "out": [0.323, 0.947], "n": 9, "kind": "cafe", "hours": [7.5, 19], "gags": ["croissant", "tower"]},
-		{"id": "queue_marszalkowska", "door": [-577.7, 1080.3], "tail": [0.341, 0.94], "out": [-0.94, 0.341], "n": 12, "kind": "cafe", "hours": [7.5, 19], "gags": ["croissant", "tower"]},
-		{"id": "queue_zbawiciela", "door": [-384.8, 1610.1], "tail": [0.357, 0.934], "out": [-0.934, 0.357], "n": 10, "kind": "cafe", "hours": [7.5, 19], "gags": ["croissant", "tower"]},
-		{"id": "queue_krucza", "door": [-543.6, 204.9], "tail": [0.593, 0.805], "out": [-0.805, 0.593], "n": 10, "kind": "cafe", "hours": [7.5, 19], "gags": ["croissant", "tower"]},
-		{"id": "queue_sos_mieszany", "door": [-1059.7, -232.1], "tail": [0.342, 0.94], "out": [-0.94, 0.342], "n": 10, "kind": "kebab", "hours": [11, 2], "gags": ["giant"]},
-		{"id": "queue_nadgodziny", "door": [-2979.9, -130.5], "tail": [-0.276, -0.961], "out": [0.961, -0.276], "n": 10, "kind": "kebab", "hours": [11, 2], "gags": ["giant"]},
-		{"id": "queue_targowa", "door": [786.2, -2157.2], "tail": [-0.55, -0.835], "out": [0.835, -0.55], "n": 10, "kind": "kebab", "hours": [11, 2], "gags": ["giant"]}
+		{"id": "queue_mazowiecka", "door": [-746.8, -441.7], "tail": [-0.153, -0.988], "out": [-0.988, 0.153], "n": 11, "kind": "club", "hours": [21, 4.5], "gags": ["boar", "granny"], "instead": "club_maz_room"},
+		{"id": "queue_nowogrodzka", "door": [-634.2, 510.4], "tail": [0.942, -0.335], "out": [0.335, 0.942], "n": 11, "kind": "club", "hours": [21, 4.5], "gags": ["boar", "granny"], "instead": "pub_nowo_23"},
+		{"id": "queue_poznanska", "door": [-829.8, 997.2], "tail": [-0.308, -0.951], "out": [0.951, -0.308], "n": 11, "kind": "club", "hours": [21, 4.5], "gags": ["boar", "granny"]},
+		{"id": "queue_nowy_swiat", "door": [-369.9, -168.3], "tail": [0.243, 0.97], "out": [-0.97, 0.243], "n": 9, "kind": "cafe", "hours": [7.5, 19], "gags": ["croissant", "tower"]},
+		{"id": "queue_aleje", "door": [-476.5, 314.0], "tail": [-0.947, 0.323], "out": [0.323, 0.947], "n": 8, "kind": "cafe", "hours": [7.5, 19], "gags": ["croissant", "tower"]},
+		{"id": "queue_marszalkowska", "door": [-577.7, 1080.3], "tail": [0.341, 0.94], "out": [-0.94, 0.341], "n": 11, "kind": "cafe", "hours": [7.5, 19], "gags": ["croissant", "tower"]},
+		{"id": "queue_zbawiciela", "door": [-384.8, 1610.1], "tail": [0.357, 0.934], "out": [-0.934, 0.357], "n": 9, "kind": "cafe", "hours": [7.5, 19], "gags": ["croissant", "tower"]},
+		{"id": "queue_krucza", "door": [-543.6, 204.9], "tail": [0.593, 0.805], "out": [-0.805, 0.593], "n": 9, "kind": "cafe", "hours": [7.5, 19], "gags": ["croissant", "tower"]},
+		{"id": "queue_sos_mieszany", "door": [-1059.7, -232.1], "tail": [0.342, 0.94], "out": [-0.94, 0.342], "n": 9, "kind": "kebab", "hours": [11, 2], "gags": ["giant"]},
+		{"id": "queue_nadgodziny", "door": [-2979.9, -130.5], "tail": [-0.276, -0.961], "out": [0.961, -0.276], "n": 9, "kind": "kebab", "hours": [11, 2], "gags": ["giant"]},
+		{"id": "queue_targowa", "door": [786.2, -2157.2], "tail": [-0.55, -0.835], "out": [0.835, -0.55], "n": 9, "kind": "kebab", "hours": [11, 2], "gags": ["giant"]}
 	],
 	"kinds": {
 		"club": {
@@ -30,6 +30,7 @@
 			"cast": [
 				{
 					"id": "doorman",
+					"role": "guest",
 					"paint": "#141416",
 					"trousers": 0.3,
 					"size": 1.1,
@@ -102,6 +103,7 @@
 			"cast": [
 				{
 					"id": "granny",
+					"role": "lady",
 					"paint": "#7a3f8f",
 					"trousers": 0.55,
 					"size": 0.9,
@@ -113,7 +115,7 @@
 				},
 				{
 					"id": "trolley",
-					"thing": "trolley",
+					"thing": "granny_trolley",
 					"held": "granny",
 					"mount": [0.35, 0, 0.35],
 					"loop": [[0, 0, 0, 0]]
@@ -129,6 +131,7 @@
 			"cast": [
 				{
 					"id": "baker",
+					"role": "seller",
 					"paint": "#f8f8f4",
 					"trousers": 0.4,
 					"size": 1.03,

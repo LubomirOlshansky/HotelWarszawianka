@@ -13,8 +13,12 @@ extends "res://scripts/scene_cast.gd"
 
 const FILE := "res://data/place_scenes/queues.json"
 ## Metres from one person to the next, and from the door to the first.
-const GAP := 0.84
+const GAP := 0.98
 const FIRST := 1.15
+## Nobody stands quite behind the next one: every other person is this far (m) towards the road or the wall.
+const ASIDE := 0.15
+## Who queues (scene_people.gd ROLES): their hair, hats and coats. The colour is the kind's own.
+const LOOKS := ["guest", "lady", "customer", "actor", "courier", "guest", "customer", "actor", "lady", "passenger"]
 ## The line moves up every TURN s, one after the other RIPPLE s apart, each step STEP_T s long.
 const TURN := 5.5
 const RIPPLE := 0.22
@@ -71,8 +75,6 @@ var _gags := {}
 var _only := PackedStringArray()
 var _react := Vector2(-1.0, -1.0)
 var _umbrellas: MultiMeshInstance3D
-## Member -> his look (models.gd person_look: a bag, a coat, long hair), as the 16s of his alpha.
-var _looks := PackedFloat32Array()
 
 
 static func data() -> Dictionary:
@@ -102,6 +104,7 @@ static func entry(row: Dictionary, file: Dictionary) -> Dictionary:
 	var at := Vector2(row["door"][0], row["door"][1]) + tail * half
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(row["id"]))
+	var rng_from := rng.randi() % LOOKS.size()
 	var cast: Array = []
 	var place := func(keys: Array) -> Array:
 		return keys.map(func(k: Array) -> Array:
@@ -112,7 +115,8 @@ static func entry(row: Dictionary, file: Dictionary) -> Dictionary:
 	for k in n:
 		var colours: Array = kind["clothes"]
 		var a := FIRST + GAP * k
-		cast.append({"id": "q%d" % k, "queue": true, "paint": colours[rng.randi() % colours.size()], "trousers": rng.randf_range(0.05, 0.45),
+		cast.append({"id": "q%d" % k, "queue": true, "paint": colours[rng.randi() % colours.size()], "trousers": rng.randf_range(0.05, 0.7),
+				"role": LOOKS[(k + rng_from) % LOOKS.size()],
 				"size": rng.randf_range(0.93, 1.07), "loop": place.call([[0, a, wall + rng.randf_range(-0.08, 0.12), -90, "stand"]]),
 				"escape": [[side * (a - half - 2.6), 0.15], [side * (a - half + 2.6), 0.15]]})
 	var gags := {}
@@ -142,7 +146,7 @@ static func entry(row: Dictionary, file: Dictionary) -> Dictionary:
 			k += 1
 	for k: int in kind.get("phones", []):
 		if k < n:
-			cast.append({"id": "phone%d" % k, "thing": "phone", "held": "q%d" % k, "mount": [0.2, 1.42, -0.2], "loop": [[0, 0, 0, 0]]})
+			cast.append({"id": "phone%d" % k, "thing": "phone", "held": "q%d" % k, "mount": [0.3, 0.98, -0.16], "loop": [[0, 0, 0, 0]]})
 	var first: Dictionary = gags[row["gags"][0]]
 	return {"id": row["id"], "queue": n, "at": [at.x, at.y], "along": [tail.x * side, tail.y * side], "surface": row.get("surface", "ground"), "bubble_up": 3.4,
 			"radius": half + 4.6, "look": [side * (1.2 - half), SEEN_OUT, 1.7], "far_look": [side * half, SEEN_OUT, 1.7], "hours": row["hours"], "rain": true,
@@ -156,13 +160,6 @@ func setup(scene: Dictionary, height := Callable()) -> void:
 	_gags = scene["gags"]
 	for m: Dictionary in scene["cast"]:
 		_only.append(str(m.get("only", "")))
-	var key := hash(str(scene["id"]))
-	for i in _only.size():
-		var look := Models.person_look(key + i) & ~(1 << Models.LOOK_PHONE) if i < _n else 0
-		_looks.append(16.0 * look)
-	for m: Dictionary in scene["cast"]:
-		if str(m.get("thing", "")) == "phone":
-			_looks[int(str(m["held"]).trim_prefix("q"))] += 16.0 * (1 << Models.LOOK_PHONE)
 	super(scene, height)
 	for i in _only.size():
 		var moves: bool = _is_person[i] == 1 or _held[i] >= 0 or _clips[i][Clip.LOOP].size() > STRIDE or not _clips[i][Clip.ACT].is_empty()
@@ -281,12 +278,6 @@ func _settled(i: int) -> bool:
 	return place >= 0 and (mine > STEP_T + 0.1 or mine < -0.1)
 
 
-func _write(i: int, x: Transform3D, shape: int, walking: bool) -> void:
-	super(i, x, shape, walking)
-	if _looks[i] > 0.0:
-		_people_buf[_slot[i] * 16 + 15] += _looks[i]
-
-
 func _sample(i: int) -> Array:
 	var out := _sample_member(i)
 	# Nobody in the line spins on the spot in one frame.
@@ -304,10 +295,10 @@ func _sample_member(i: int) -> Array:
 	var u := line_clock - turn * TURN
 	var place := posmod(i - turn, _n) - _away
 	if place < 0:
-		return _going_back((-1 - place) * TURN + u)
+		return _going_back((-1 - place) * TURN + u, i)
 	# In the line: a step towards the door when the one in front has gone.
 	var v := smoothstep(0.0, 1.0, (u - RIPPLE * place) / STEP_T)
-	var at := _slots[place + 1].lerp(_slots[place], v)
+	var at := _slots[place + 1].lerp(_slots[place], v) + _aside(i)
 	# 1 while he stands, 0 through his own step.
 	var mine := fposmod(u - RIPPLE * place, TURN)
 	var still := smoothstep(STEP_T, STEP_T + 0.5, mine) * (1.0 - smoothstep(TURN - 0.5, TURN, mine))
@@ -335,10 +326,16 @@ func _cheer(at: Vector3, since: float) -> Array:
 	return [at, lerp_angle(_head_turn, _road_turn, 0.35), Props.POSES["up"], 0.12 * absf(sin(since * 7.0)), 0.0]
 
 
+## Where `i` stands beside the line's middle.
+func _aside(i: int) -> Vector3:
+	return Vector3(_across.x, 0.0, _across.y) * (ASIDE if i % 2 == 0 else -ASIDE)
+
+
 ## `t` s after leaving the head of the line: at the door, inside, and back along the line to its end.
-func _going_back(t: float) -> Array:
+func _going_back(t: float, i: int) -> Array:
 	if t < AT_DOOR:
-		return [_back[0].lerp(_back[1], smoothstep(0.0, AT_DOOR, t)), _head_turn, 0, 0.0, 0.0]
+		var go := smoothstep(0.0, AT_DOOR, t)
+		return [_back[0].lerp(_back[1], go) + _aside(i) * (1.0 - go), _head_turn, 0, 0.0, 0.0]
 	if t < INSIDE:
 		return [_back[1].lerp(_back[2], (t - AT_DOOR) / (INSIDE - AT_DOOR)), _road_turn + PI, 0, 0.0, 0.0]
 	if t < OUT:
@@ -353,4 +350,4 @@ func _going_back(t: float) -> Array:
 	if clip == Clip.ACT and clock > _react.x and clock < _react.y and _halted:
 		return _cheer(_back[k - 1].lerp(_back[k], u), clock - _react.x)
 	var facing := atan2(-way.x, -way.z)
-	return [_back[k - 1].lerp(_back[k], u), facing, 0, 0.0, 0.0]
+	return [_back[k - 1].lerp(_back[k], u) + _aside(i) * minf(1.0, steps_in / maxf(_leg, 0.001)), facing, 0, 0.0, 0.0]

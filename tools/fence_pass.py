@@ -30,6 +30,10 @@ ANSWERS = GAME / "data/fence_answers.json"
 LINE_KEYS = set("k p ty tc sc hs h ft g ge fv2 hz st m src".split())
 KEEP_TYPES = set("stadium_fence rail_tram parapet_concrete deck_railing rail_waterfront "
                  "guard_rail low_wall hoarding basin_rim removed".split())
+# A mapped railing between tram tracks this short, with no other one near its ends, closes nothing: from
+# behind the car it reads as scrap left on the pavement (Ratusz, 2026-12-31). STAIR: its reason is a flight of steps.
+LOOSE_TYPES = {"rail_tram", "rail_street", "bars_black"}
+LOOSE, LOOSE_RUN, LOOSE_GAP, TRACK, STAIR = 12.0, 24.0, 8.0, 8.0, 4.0
 
 
 class Segments:
@@ -93,6 +97,7 @@ class Line:
     metres: float
     height: float
     eligible: bool
+    loose: bool
     tagged: bool
     drawn: bool
 
@@ -112,11 +117,12 @@ def barrier_rows(data, overrides, hard):
         metres = length(pts)
         default_height = LOOKS.get(ty, {}).get("h", KEEP_HEIGHT.get(ty, 1.9 if kind == "wall" else 0.0))
         height = line.get("h") or line.get("hs") or default_height
-        eligible = (len(pts) >= 2 and drawn and sid not in protected and site is None and not line.keys() - LINE_KEYS
-                    and not line.keys() & {"hz", "st"} and line.get("tc") not in {"photo", "override"}
-                    and ty not in KEEP_TYPES and not ty.startswith("balustrade") and not stadium_line(line, pts)
+        free = (len(pts) >= 2 and drawn and sid not in protected and site is None and not line.keys() - LINE_KEYS
+                and not line.keys() & {"hz", "st"} and line.get("tc") not in {"photo", "override"})
+        loose = free and line.get("ft") == "railing" and ty in LOOSE_TYPES and metres < LOOSE
+        eligible = (free and ty not in KEEP_TYPES and not ty.startswith("balustrade") and not stadium_line(line, pts)
                     and (kind == "fence" or (kind == "wall" and metres < 6.0)))
-        yield Line(sid, kind, ty or "(untyped)", pts, metres, height, eligible, line.get("tc") == "tag", drawn)
+        yield Line(sid, kind, ty or "(untyped)", pts, metres, height, eligible, loose, line.get("tc") == "tag", drawn)
 
 
 def double_witness(other, row, removed):
@@ -156,6 +162,29 @@ def evidence(i, rows, barriers, houses, roads, removed):
     return witnesses, rules
 
 
+def loose_railings(data, rows, barriers):
+    """The short railings by the tram tracks that belong to nothing longer."""
+    tracks, stairs = Segments(), Segments()
+    for flat in data.get("trams", []):
+        tracks.add(pairs(flat["p"] if isinstance(flat, dict) else flat), None, TRACK)
+    for flight in data.get("steps", []):
+        stairs.add(pairs(flight["p"]), None, STAIR)
+    out = set()
+    for i, row in enumerate(rows):
+        if not row.loose:
+            continue
+        near = {s[2] for end in (row.pts[0], row.pts[-1]) for s in barriers.near(end, LOOSE_GAP)
+                if s[2] != i and seg_dist(end, s[0], s[1]) < LOOSE_GAP}
+        if (all(rows[j].kind == "fence" for j in near)
+                and all(seg_dist(end, s[0], s[1]) > 1.5 for end in (row.pts[0], row.pts[-1])
+                        for s in barriers.near(end, 1.5) if s[2] != i)
+                and row.metres + sum(rows[j].metres for j in near) < LOOSE_RUN
+                and any(seg_dist(row.pts[0], s[0], s[1]) < TRACK for s in tracks.near(row.pts[0]))
+                and not any(seg_dist(end, s[0], s[1]) < STAIR for end in row.pts for s in stairs.near(end))):
+            out.add(i)
+    return out
+
+
 def plan(data, overrides, hard):
     rows = list(barrier_rows(data, overrides, hard))
     barriers, houses, roads = Segments(), Segments(), Segments()
@@ -172,12 +201,19 @@ def plan(data, overrides, hard):
         if not road.get("bridge") and not road.get("tunnel"):
             half_width = road["w"] / 2
             roads.add(pairs(road["p"]), half_width, half_width)
+    loose = loose_railings(data, rows, barriers)
     removed = {}
     retained = set()
     report = defaultdict(lambda: [0, 0.0])
+    for sid, indices in groups.items():
+        if all(i in loose for i in indices):
+            removed[sid] = ["loose", round(sum(rows[i].metres for i in indices), 2)]
+            for i in indices:
+                report["loose", rows[i].type][0] += 1
+                report["loose", rows[i].type][1] += rows[i].metres
     # Shorter lines give way first. A witness of a removed duplicate must survive the whole pass.
     for sid, indices in sorted(groups.items(), key=lambda group: (min(rows[i].metres for i in group[1]), group[0])):
-        if sid in retained or not all(rows[i].eligible for i in indices):
+        if sid in removed or sid in retained or not all(rows[i].eligible for i in indices):
             continue
         tests = [evidence(i, rows, barriers, houses, roads, removed) for i in indices]
         common = set.intersection(*(rules for _, rules in tests))
@@ -198,7 +234,7 @@ def blocked(data, overrides, answers):
     """The listed ids that a protected line carries today. An id that left the map does no harm."""
     listed = answers["remove"]
     return sorted({row.id for row in barrier_rows(data, overrides, answers["hard"])
-                   if row.id in listed and row.drawn and not row.eligible})
+                   if row.id in listed and row.drawn and not (row.eligible or row.loose)})
 
 
 def selftest():
@@ -241,6 +277,13 @@ def selftest():
     listed = {"remove": {sid(road): ["road", 13.0], "barrier:fence:9:9": ["crumb", 1.0]}, "hard": {}}
     assert not blocked(dict(data, lines=[road]), {}, listed)
     assert blocked(dict(data, lines=[dict(road, hz="drop")]), {}, listed) == [sid(road)]
+    piece = dict(k="fence", p=[0, 0, 9, 0], ty="rail_tram", ft="railing", tc="tag")
+    by_track = {"lines": [piece], "trams": [[-20, 3, 40, 3]]}
+    assert plan(by_track, {}, {})[0] == {sid(piece): ["loose", 9.0]}, "a railing alone between the tracks"
+    assert not plan(dict(by_track, trams=[]), {}, {})[0], "no track"
+    assert not plan(dict(by_track, steps=[{"p": [10, 0, 12, 0]}]), {}, {})[0], "a stair's railing"
+    assert not plan(dict(by_track, lines=[piece, dict(piece, p=[12, 0, 40, 0])]), {}, {})[0], "a gap in a long row"
+    assert not blocked(by_track, {}, {"remove": {sid(piece): ["loose", 9.0]}, "hard": {}})
     start = SITE_WALLS[0][0]
     assert not plan({"lines": [fence([*start, start[0] + 4, start[1]])]}, {}, {})[0], "site wall"
     print("fence_pass: selftest OK")

@@ -70,8 +70,11 @@ const SHOP_LIMITS := {
 	"zag_pitapan": Vector2(60.75, 66.4), "zag_rozen": Vector2(68.2, 74.65),
 }
 
-const ROW_FRONT := Vector2(-2119.5, -1028.4)
+## The pavilions' street front, by the 3D view: ROW_FORWARD metres towards the avenue from the map's
+## outlines, which end at the back of the glazed halls.
+const ROW_FORWARD := 3.4
 const ROW_AXIS := Vector2(0.472, 0.882)
+const ROW_FRONT := Vector2(-2119.5, -1028.4) + Vector2(-0.882, 0.472) * ROW_FORWARD
 const FEMINA_ENTRANCE := Vector2(-1995.35, -890.35)
 const FEMINA_OUT := Vector2(-0.4495, -0.8933)
 const WACZEK_FRONT := Vector2(-2027.845, -868.0)
