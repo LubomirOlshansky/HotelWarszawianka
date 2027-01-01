@@ -54,6 +54,7 @@ const Fakes := preload("res://tools/fakes.gd")
 const Characters := preload("res://scripts/characters.gd")
 const Portraits := preload("res://scripts/portraits.gd")
 const Main := preload("res://scripts/main.gd")
+const Rivals := preload("res://scripts/rivals.gd")
 
 ## The keys the code asks for besides the ones built from ids (tab_*, job_*, step_*_about ...).
 const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "quit", "quit_sure", "quit_blocked", "empty", "busy",
@@ -320,7 +321,7 @@ func _final_at_dusk() -> void:
 	game.hud = Hud.new()
 	game.car = Main.Car.new()
 	game.tod = Main.TimeOfDay.new()
-	game.rivals = Main.Rivals.new()
+	game.rivals = Rivals.new()
 	game.wallet = Wallet.new()
 	game.wallet.persistent = false
 	for n: Node in [game.hud, game.car]:

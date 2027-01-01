@@ -7114,13 +7114,16 @@ func _change_lane(d: Driver, room_needed: float, near := 18.0) -> bool:
 			var rel := Vector2(player_pos.x, player_pos.z) - graph.point_at(e, at, graph.lane_offset(e, k))
 			if absf(rel.cross(way)) < graph.e_lw[e] * 0.5 + player_wide * 0.5:
 				var al := rel.dot(way)
-				if al > -(player_long + d.length) * 0.5 - 4.0:
+				# One coming up from behind is there by the end of the slide: look back as far as
+				# it closes in that time.
+				var closing := maxf(Vector2(player_vel.x, player_vel.z).dot(way) - d.v, 0.0) \
+						* graph.e_lw[e] / TOWN_LANE_SPEED
+				if al > -(player_long + d.length) * 0.5 - 4.0 - closing:
 					room = minf(room, al - player_tow - (player_long + d.length) * 0.5)
 					if Vector2(player_vel.x, player_vel.z).length_squared() < STANDING_V * STANDING_V and al < BEHIND_CLEAR:
 						room = 0.0  # nor into the lane of a standing car not far ahead
 		var off := graph.lane_offset(e, k)
-		# The player counts here too: the gap above looks only 4 m back, the sweep at where they will be.
-		if room > best_room and lateral_occupancy_clear(d, k, off, absf(d.off - off) / TOWN_LANE_SPEED):
+		if room > best_room and lateral_occupancy_clear(d, k, off, absf(d.off - off) / TOWN_LANE_SPEED, false):
 			best_room = room
 			best = k
 	if best < 0:
