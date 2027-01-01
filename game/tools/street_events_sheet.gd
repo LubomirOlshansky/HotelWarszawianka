@@ -32,6 +32,13 @@ const KINDS := ["crash", "taxi", "tow", "delivery", "sober", "minor_crash"]
 const SETTLE := 20
 const PLAYED := 110
 
+
+## The shared flat map, with a shore: every point is 10 m inland.
+class InlandMap extends Fakes.FlatMap:
+	func shore_distance(_x: float, _z: float) -> float:
+		return -10.0
+
+
 var out := "user://street_events"
 var only := PackedStringArray()
 var near := 9.0
@@ -41,7 +48,7 @@ var cam := Camera3D.new()
 var env := Environment.new()
 var sun := DirectionalLight3D.new()
 var tod := TimeOfDay.new()
-var map := Fakes.FlatMap.new()
+var map := InlandMap.new()
 var traffic := Traffic.new()
 var crashes := Crashes.new()
 var walkers := Pedestrians.new()

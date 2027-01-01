@@ -285,8 +285,6 @@ var _paint := Color.WHITE
 var _clamp_side := -1.0
 ## The lizak's disc is turned to the camera: edge on it is a line.
 var _viewer_yaw := 0.0
-## The manhole crew as last drawn: the rise out of the hole (m) and the yaw.
-var _crew_was: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 ## The digger's body for the player's car, its box off while there is no dig; the cones' mesh.
 var _solid: StaticBody3D
 var _solid_box: CollisionShape3D
@@ -1014,20 +1012,18 @@ func _play_manhole(watched: bool) -> void:
 			bob = 0.07 * absf(sin(_t * 6.5 + i * 1.6))
 		var slot := i * 4
 		props.put(slot, StageProps.OPEN_RING, at, yaw, Color("#b7b0a1"))
-		# The walkers draw a figure one frame after this, so what sits on its head follows the last frame's rise.
-		var seen := _crew_was[i]
-		_crew_was[i] = Vector2(MANHOLE_RISE * up + bob, face)
-		var lift := lerpf(0.086, MANHOLE_RING + 0.05 + MANHOLE_HAT, seen.x / MANHOLE_RISE)
+		var rise := MANHOLE_RISE * up + bob
+		var lift := lerpf(0.086, MANHOLE_RING + 0.05 + MANHOLE_HAT, rise / MANHOLE_RISE)
 		var lid := at + Vector3.UP * lift
 		var tilt := 0.1 * up
 		if beat == Beat.AFTER:
 			# Stands at a lean on the ring's kerb side.
 			lid = at - Vector3(_out().x, 0.0, _out().y) * 0.7 + Vector3.UP * 0.459
 			tilt = -1.15
-		props.tilt(slot + 2, StageProps.CAST_LID, lid, Basis(Vector3.UP, yaw if beat == Beat.AFTER else seen.y)
+		props.tilt(slot + 2, StageProps.CAST_LID, lid, Basis(Vector3.UP, yaw if beat == Beat.AFTER else face)
 				* Basis(Vector3.RIGHT, tilt), Color("#54575c"))
 		_where[i] = at
-		loot_bob = seen.x - MANHOLE_RISE
+		loot_bob = rise - MANHOLE_RISE
 		if up > 0.01:
 			_figure(i, at + Vector3.UP * (MANHOLE_DOWN + MANHOLE_RISE * up + bob), face, 0.0, Pedestrians.POSE_STILL)
 			_where[i] = at
