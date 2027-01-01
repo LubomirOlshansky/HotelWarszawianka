@@ -124,7 +124,7 @@ follows the street side. The 2026-11-01 table above is the first model; this tab
 - **Banners**: Junior's cream UNIKAT / NOWA SERIA panel and Wars's PIERÓG SPORT
   and PSTRYK emblems sit below 12 m, with solid printed strokes and gaps of at least 0.12 m. Sawa's red sale
   panels read DRUGIE PÓŁ TEŻ, OSTATNIE SZTUKI and WSZYSTKO MUSI ODJECHAĆ in the
-  same cream lettering. The Wars corner retains its blue Vistula LED scene.
+  same cream lettering. The Wars corner keeps its LED screen and the loop it plays.
 - **Shops and ads**: `game/data/eastern_wall_shops.json` places the banners, shops and furniture.
   The `interior` swatch sets the daylight display colour and `goods` selects shelves for small shops.
   The recessed fronts follow the mapped shop wall. The fascia stands 0.20 m proud of the glazing
@@ -250,7 +250,7 @@ Profile: retail_podium for the site, retail for the recessed named shops.
 | lobby | four-row blocks above the passage shops | Own colour, softly lit | Dusk through dawn | Existing pavilion glass and diffuse glow modes |
 | lobby | the lower panes under the cantilever and their slatted ceiling | Warm glass behind fixed groups of panes | Dusk through dawn | `kit_curtain_grid`, `_dtc_ceiling` |
 | lobby | west banners and PÓŁ CENY's passage windows and dog board | Warm shop glass, backlit oat board and muted red print | Dusk through dawn | Existing pavilion glass, M_LAMP, M_MEMBRANE and neon atlas |
-| screen | Wars's corner facing Marszałkowska and Widok | Blue river, moon and bridge | Day and night | Existing `dtc_screen` |
+| screen | Wars's corner facing Marszałkowska and Widok | The colours of its loop (tiles, Christmas window, washes, the permit board) | Day and night | Existing `dtc_screen` |
 | letters | shop names and the hanging cube under the cantilever | Bright tenant lettering | Dusk through dawn | `kit_letters`, M_LAMP |
 | letters | JUNIOREK, SAWKA, WARSIK over each south end | Warm white | All night | Neon atlas (`_dtc_sign`) |
 

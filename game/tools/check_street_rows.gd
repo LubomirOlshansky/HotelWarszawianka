@@ -19,6 +19,8 @@ const PAVEMENT_TOL := 0.1
 const CATALOGUE_TRIANGLE_LIMIT := 76866
 
 var _problems: Array[String] = []
+var _dropped := 0
+var _bare_drops := 0
 
 
 func _initialize() -> void:
@@ -69,6 +71,7 @@ func _run() -> void:
 	map.free()
 	for issue in _problems:
 		print("FAIL: ", issue)
+	print("ordinary shops left out for a row: %d, %d of them reach past it" % [_dropped, _bare_drops])
 	print("check_street_rows: %s (%d rows, %d sectors, %s)" % [
 			"OK" if _problems.is_empty() else "FAIL", rows.rows.size(), keys.size(),
 			"prebuilt scenes" if prebuilt else "PackedScene round-trip"])
@@ -448,3 +451,14 @@ func _ordinary_shops(map: MapBuilder, sector: Vector2i) -> void:
 		if not rows.replaced_spans(start, dir, length, shop.normal).is_empty():
 			_problems.append("%s retained an ordinary shop overlapping a street row at %s" % [sector, mid])
 			return
+	# A dropped shop loses its board and glass dress. Name those that reach out past the row: plain wall may show there.
+	for shop: Dictionary in map.street_row_audit.get(&"dropped", []):
+		_dropped += 1
+		var mid: Vector2 = shop.mid
+		var half: float = shop.half
+		var bare := half * 2.0
+		for span: Vector2 in rows.replaced_spans(mid - (shop.dir as Vector2) * half, shop.dir, half * 2.0, shop.normal):
+			bare -= minf(span.y, half * 2.0) - maxf(span.x, 0.0)
+		if bare > 1.0:
+			_bare_drops += 1
+			print("dropped shop at %.1f, %.1f keeps %.1f of %.1f m beside a row" % [mid.x, mid.y, bare, half * 2.0])

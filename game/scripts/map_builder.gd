@@ -21310,6 +21310,8 @@ func _neon_rows(walls: Chunked, marks, keep: Array, wall_tiles: Rect2i) -> Array
 			var start := at + dir * (piers.x - margin)
 			var length := piers.y - piers.x + 2.0 * margin
 			if street_rows_near(start, start + dir * length) and not _street_rows.replaced_spans(start, dir, length, n).is_empty():
+				if street_row_audit.has(&"enabled"):
+					(street_row_audit.get_or_add(&"dropped", []) as Array).append(shop)
 				continue
 		shops.append(shop)
 	_sign_lines.clear()
