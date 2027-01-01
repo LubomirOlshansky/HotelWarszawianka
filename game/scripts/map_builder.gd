@@ -12245,6 +12245,7 @@ const TRAM_XING := Color("#a9a69f")
 ## with the rails. Prosta from Żelazna to Rondo Daszyńskiego (aerial photos, 2026-12-23).
 const GREEN_TRACKS := [[[Vector2(-2169.7, 237.3), Vector2(-2254.6, 267.2), Vector2(-2308.7, 285.2), Vector2(-2362.2, 299.3),
 		Vector2(-2430.0, 317.6), Vector2(-2520.3, 347.5), Vector2(-2658.7, 394.2)], 9.0]]
+const KERB_MISS := 1.0
 const TRACK_GRASS := Color("#7d9150")  # a strip along the rails, drier than the bed's grass
 
 
@@ -12298,20 +12299,95 @@ func _build_medians(st) -> void:
 				var planted := _green_bed(Vector2(a.x + c.x, a.z + c.z) * 0.5)
 				_layer = L_GREEN if planted else L_GRAVEL
 				col = TRACK_GRASS if planted else TRAM_BED
+				if planted:
+					_planted_piece(st, a, b, c, d)
+					continue
 			_quad(st, a, b, c, d, Vector3.UP, col)
 	_axis = Vector2.ZERO
 	_dk = -1
 	_layer = L_GROUND
 
 
+## The footways across a planted stretch of track, a little longer than their panels: no kerb stands in them.
+func _green_walks() -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for x: Dictionary in data.get("tram_xings", []):
+		if x.get("k", "") != "walk":
+			continue
+		var line := _pts(x["p"])
+		var along := (line[line.size() - 1] - line[0]).normalized()
+		var aside := along.orthogonal() * (float(x["w"]) * 0.5)
+		var a := line[0] - along
+		var b := line[line.size() - 1] + along
+		# A stretch is a corridor along each track, so the middle between two tracks may lie in neither.
+		for t: float in [0.3, 0.5, 0.7]:
+			if _green_bed(a.lerp(b, t) + aside * 1.5) or _green_bed(a.lerp(b, t) - aside * 1.5):
+				out.append(PackedVector2Array([a + aside, b + aside, b - aside, a - aside]))
+				break
+	return out
+
+
+## A piece of a planted bed inside its kerbs: in metre rows where the map's edge is out on the road, since
+## a kerb may step aside within one piece.
+func _planted_piece(st, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	var rows: Array[PackedVector3Array] = []  # [out on the road or the same, the bed's edges, out or the same]
+	var n := maxi(1, ceili(a.distance_to(d)))
+	var moved := false
+	for i in n + 1:
+		var p := a.lerp(d, float(i) / n)
+		var q := b.lerp(c, float(i) / n)
+		rows.append(PackedVector3Array([p, _inside_kerb(p), _inside_kerb(q), q]))
+		moved = moved or rows[i][1] != p or rows[i][2] != q
+	if not moved:
+		rows = [rows[0], rows[n]]
+	for i in rows.size() - 1:
+		var from := rows[i]
+		var to := rows[i + 1]
+		_layer = L_GREEN
+		_quad(st, from[1], from[2], to[2], to[1], Vector3.UP, TRACK_GRASS)
+		# The carriageway's own asphalt stops a hand short of the kerb: what the bed hid there is road.
+		_layer = L_ROAD
+		for side: int in [0, 2]:
+			if from[side] != from[side + 1] or to[side] != to[side + 1]:
+				_quad(st, from[side], from[side + 1], to[side + 1], to[side], Vector3.UP, COL["road"])
+
+
+## A bed's edge point that the map has up to KERB_MISS out on the carriageway, brought back under its
+## kerb (the road is on a kerb line's left). Stones there passed for dirt; a strip of grass doesn't.
+func _inside_kerb(v: Vector3) -> Vector3:
+	var p := Vector2(v.x, v.z)
+	var best := KERB_MISS
+	var to := p
+	for k: Dictionary in data.get("kerbs", []):
+		if int(k.get("dk", -1)) >= 0:
+			continue
+		var line: Array = k["p"]
+		for i in range(0, line.size() - 3, 2):
+			var a := Vector2(line[i], line[i + 1])
+			var b := Vector2(line[i + 2], line[i + 3])
+			var q := Geometry2D.get_closest_point_to_segment(p, a, b)
+			if q.distance_to(p) < best:
+				best = q.distance_to(p)
+				to = q + (b - a).normalized().orthogonal() * -0.05 if (b - a).cross(p - a) < 0.0 else p
+	return Vector3(to.x, v.y, to.y)
+
+
 func _build_kerbs(st) -> void:
 	_layer = L_ISLAND
 	# Baked edges: the outside (pavement, median) is on the line's right.
+	var walks := _green_walks()
 	for k in data.get("kerbs", []):
 		_dk = int(k.get("dk", -1))
 		var line := _pts(k["p"])
 		for run in _road_kerb_runs(line) if _dk < 0 else [line]:
-			_kerb(st, run, 1.0)
+			var parts: Array[PackedVector2Array] = [run]
+			for walk in walks if _dk < 0 else []:
+				var open: Array[PackedVector2Array] = []
+				for part in parts:
+					open.append_array(Geometry2D.clip_polyline_with_polygon(part, walk))
+				parts = open
+			for part in parts:
+				_kerb(st, part, 1.0)
 	# Islands: kerbed all round, the face looking out at the road.
 	for a in data.get("islands", []):
 		_dk = int(a.get("dk", -1))
