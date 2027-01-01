@@ -13,3 +13,6 @@ Now one small copy of each kind is drawn before the drive (`LoadYield.draw_kinds
 title instead of later. Cloud, the same 21 s of driving: the frames in which a pipeline is asked for fall from 6 to 1. The
 one left is the tape's ghost, a mesh of its own built near a tape (frame 959). That the phone's stop is gone, and what the
 41 pipelines cost its start, only the phone can say; `--no-kinds` gives the old start to compare with.
+
+Six scripts that main.gd stopped preloading with city batch 3 (2,800 lines: tape, napkin, the old tram and others) join
+the list read on a worker during the title (`LoadYield.LATE`), and the eggs move to where the build asks for them, first.
