@@ -543,6 +543,8 @@ const VIADUKT := {
 ## A venue sign's letter pixel (m) and the smallest it shrinks to on a short wall.
 const VENUE_PX := 0.12
 const VENUE_PX_MIN := 0.08
+## m over the pavement: a name hangs over the shop windows and door covers of the house it is on, not across them.
+const VENUE_CLEAR := 3.7
 const KNOCK_R := 1.2
 const KNOCK_GAP := 60.0
 const LEZAK_CELL := 16.0
@@ -1406,7 +1408,7 @@ func _place_venue(i: int, space: PhysicsDirectSpaceState3D) -> void:
 	var xfs: Array[Transform3D] = []
 	for k in lines.size():
 		var length := line_px(lines[k]) * px
-		var bottom := float(v["up"]) + (lines.size() - 1 - k) * h
+		var bottom := (float(v["up"]) if VIADUKT.has(v["id"]) or v["id"] == "plan_c" else maxf(float(v["up"]), VENUE_CLEAR)) + (lines.size() - 1 - k) * h
 		xfs.append(Transform3D(Basis(t * length, Vector3.UP * h, n), p + Vector3.UP * (bottom + h * 0.5) + n * 0.14))
 	v["xfs"] = xfs
 	v["px"] = px

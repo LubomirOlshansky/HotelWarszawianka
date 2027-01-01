@@ -149,7 +149,6 @@ func _initialize() -> void:
 		_wall_roles(map)
 		_pilot_facades(map)
 	_overlap_examples()
-	_whole_windows()
 	_district_examples()
 	if failed == 0:
 		print("check_house_types: OK")
@@ -725,6 +724,8 @@ func _district_examples() -> void:
 	_expect(HouseTypes.service_type({"kind": "yes"}, "3333", 4.3, false) == 0, "unknown stays unknown without yard evidence")
 	_expect(HouseTypes.service_type({"kind": "garage"}, "", 4.3, false) == 0, "garage classification stays in the district")
 	_closed_court()
+	_awnings()
+	_whole_windows()
 	_boundary_run()
 
 
@@ -796,8 +797,27 @@ func _boundary_run() -> void:
 	mb.free()
 
 
+## No awning hangs lower than 2.10 m over the pavement (house_entrances.gd): a panel block's low ground floor gets none,
+## an old house's shops keep some. Flat ground, every type, 200 walls each.
+func _awnings() -> void:
+	var with_cloth := {}
+	for type in HouseTypes.ROWS:
+		for i in 200:
+			var style := HouseTypes.encode(type, (i + 0.5) / 200.0)
+			var parts := HouseEntrances.wall(Vector2.ZERO, Vector2.RIGHT, 60.0, Vector2.DOWN, 0.0, Vector2(0.0, 1.0), style, 20.0,
+					func(_x: float, _z: float) -> float: return 0.0)
+			for at: int in (parts["pos"] as Array).size():
+				if not HouseEntrances.CLOTHS.has(parts["col"][at]):
+					continue
+				with_cloth[type] = true
+				_expect((parts["pos"][at] as Vector3).y >= HouseEntrances.AWNING_CLEAR, "type %d: an awning hangs at %.2f m" % [
+						type, (parts["pos"][at] as Vector3).y])
+	_expect(not with_cloth.has(8), "a panel block's low shops have awnings")
+	_expect(not with_cloth.is_empty(), "no type has an awning at all")
+
+
 ## A house wall that bends a little between its two triangles keeps one row of windows (with two, the slanted edge cut
-## them into wedges).
+## them into wedges), and a car parked through a fence moves off it or its bay stays empty.
 func _whole_windows() -> void:
 	var mb: Node3D = MapBuilder.new()
 	mb.data = {}
@@ -825,6 +845,28 @@ func _whole_windows() -> void:
 			_expect(from > 0.04 and from + length * fit.y < bay * (0.5 - front) and fit.y > 0.0,
 					"a %.1f m return with %.1f m axes stays blank" % [length, bay])
 	mb.free()
+	for row: Array in [[3.0, 0.0], [1.9, -0.35], [-1.9, 0.35], [0.5, NAN]]:
+		var fence := {Vector2i.ZERO: [PackedVector2Array([Vector2(-3, row[0]), Vector2(3, row[0])])]}
+		var slide: float = MapBuilder._off_fence(fence, Vector2.ZERO, 0.0)
+		_expect(is_nan(slide) if is_nan(row[1]) else absf(slide - float(row[1])) < 0.01, "a car %.1f m from a fence slides %.2f m, not %.2f" % [row[0], row[1], slide])
+	var placed: Array = []
+	var cells := {}
+	for row: Array in [[0.0, false], [1.0, true], [2.4, false]]:
+		var inside: bool = MapBuilder._on_other_car(placed, cells, Vector2(row[0], 0.0), 0.0)
+		_expect(inside == bool(row[1]), "a car %.1f m beside another: inside it %s" % [row[0], inside])
+		if not inside:
+			placed.append(Transform3D(Basis.IDENTITY, Vector3(row[0], 0.0, 0.0)))
+	# A neon word hangs over the door covers of its house on every type of wall, and under the first floor's windows
+	# where the ground floor is high enough to leave a strip there.
+	for type in range(1, 17):
+		var style := HouseTypes.encode(type, 0.5)
+		var storey := HouseTypes.facade_grid(style).x
+		var foot: float = MapBuilder.sign_foot(storey, HouseEntrances.cover_top(style))
+		_expect(foot > HouseEntrances.cover_top(style) and (storey < 3.7 or foot < storey), "type %d: the neon's foot is at %.2f m, its ground floor %.2f m high" % [type, foot, storey])
+	# A bench across a car's side reaches into it with its end; the same bench along the side stays clear.
+	for row: Array in [[0.0, true], [PI / 2.0, false]]:
+		var posts := {Vector2i.ZERO: MapBuilder._bench_points(Vector2(1.5, 0.0), row[0])}
+		_expect(MapBuilder._post_in_car(posts, Vector2.ZERO, 0.0) == bool(row[1]), "a bench 1.5 m from a car's middle, turned %.1f: in the car %s" % row)
 
 
 func _lod2_wall_arrays() -> Array:
