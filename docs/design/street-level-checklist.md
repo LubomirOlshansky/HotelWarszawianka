@@ -3,7 +3,7 @@
 One list for the five skills that build the street a driver sees: `street-fronts` (ordinary houses),
 `model-from-photos` (one-off buildings), `street-pass` (lane to kerb), `area-pass` (kerb to
 threshold, squares) and `place-match` (the second look). Each skill keeps its own steps and gates;
-what all five need stands here once. Leave out a row only with the reason written down.
+what all five need stands here once (what to build first and the loop: `street-rounds.md`). Leave out a row only with the reason written down.
 
 **The unit is a stretch, not a house**: one drive from turn to turn, both sides, up to the doors.
 
@@ -18,7 +18,7 @@ what all five need stands here once. Leave out a row only with the reason writte
 | 7 | Behind and Inside | The stretch is driven both ways, by day and by night, with `--camview=7` and `--camview=6`, and the log shows that view was really on (skill `screenshot-review`) | clip or frames, with the log line |
 | 8 | From above | The same stretch from the helicopter and the Classic view: roofs and outline unchanged | one frame each |
 | 9 | Both cities | Runtime build and `--prebuilt` show the same | a pair |
-| 10 | Frame cost | Same route, resolution, level and view, before and after: draw calls, triangles, p50 and p95, with the phone or renderer named | the numbers in the PR |
+| 10 | Frame cost | Same route, resolution, level and view, before and after: draw calls, triangles, p50 and p95, with the phone or renderer named. The phone measures a map batch, with a switch for each part (`street-rounds.md` section 6) | the numbers in the PR |
 | 11 | Price | Accepted fronts or fixes, runs and rework, written down after the first stretch and used to choose the next | the ledger |
 
 Why rows 2, 3 and 6 are here: F, 31 December 2026, on ground floors sunk in a slope. The checks for ordinary
