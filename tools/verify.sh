@@ -544,6 +544,8 @@
 # footbridge over Nowogrodzka and the gallery along Oxford Tower level at the gallery's height, not pinned
 # to the ground at its ends, on columns clear of the lanes, one flight up, the three car parks surfaced;
 # the deck's height over the ground and the road needs terrain.json from the map pack).
+# `railcovers` checks the bridge covers and samples Zawiszy's terrain and drive heights at 1 m
+# intervals with the railway cutting loaded (needs terrain.json from the map pack).
 # The obelisk's semicircle north of the Palace (F, 2026-11-17): `defiladobelisk` runs
 # tools/defilad_obelisk.py --check (no mapped wall loop, service ramp, zebra or garage door left on it;
 # no map beyond centrum.json, CI too).
@@ -1665,7 +1667,7 @@ for s in $want; do
 			esac ;;
 		railcovers)
 			t0=$EPOCHREALTIME
-			python3 -I $ROOT/tools/rail_covers.py --check > $logs/railcovers.log 2>&1
+			GODOT=$GODOT python3 -I $ROOT/tools/rail_covers.py --check > $logs/railcovers.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
@@ -1793,11 +1795,13 @@ for s in $want; do
 		objecttypes)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/object_types.py --selftest > $logs/objecttypes.log 2>&1 && \
-				python3 -I $ROOT/tools/barrier_tiers.py --selftest >> $logs/objecttypes.log 2>&1
+				python3 -I $ROOT/tools/barrier_tiers.py --selftest >> $logs/objecttypes.log 2>&1 && \
+				python3 -I $ROOT/tools/fence_pass.py --selftest >> $logs/objecttypes.log 2>&1 && \
+				python3 -I $ROOT/tools/fence_pass.py --check >> $logs/objecttypes.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
-				0) row PASS "objecttypes" $secs "$(grep -E '^(object_types selftest|barrier_tiers): ' $logs/objecttypes.log | paste -sd ' ' -)" ;;
+				0) row PASS "objecttypes" $secs "$(grep -E '^(object_types selftest|barrier_tiers|fence_pass): ' $logs/objecttypes.log | paste -sd ' ' -)" ;;
 				*) row FAIL "objecttypes" $secs "$(tail -2 $logs/objecttypes.log | tr '\n' ' ') ($logs/objecttypes.log)" ;;
 			esac ;;
 		objects)
@@ -2142,6 +2146,7 @@ for s in $want; do
 		quaywalls) check quaywalls '^check_quay_walls:' --script res://tools/check_quay_walls.gd ;;
 		# F (2026-12-20, Kino Muranów "the cinema doors are buried"): a site's own floors put the ground at its
 		# doors' sill with no mound or step at their edges, and the site alone builds the flights it claims.
+		floorlevel) check floorlevel '^check_floor_level:' --script res://tools/check_floor_level.gd ;;
 		siteground) check siteground '^check_site_ground:' --script res://tools/check_site_ground.gd ;;
 		# Entrance finder regression fixtures, independent of current city defects and map assets.
 		entrances) check entrances '^check_entrances:' --script res://tools/check_entrances.gd --quit-after 120 -- --nosave --gate ;;
@@ -2279,6 +2284,8 @@ for s in $want; do
 		crashes) check crashes '^check_crash_scenes:' --script res://tools/check_crash_scenes.gd ;;
 		# The place scenes: their files, clips, the car through them, when a surprise may come, the pavement they take.
 		placescenes) check placescenes '^check_place_scenes:' --script res://tools/check_place_scenes.gd ;;
+		# Street skits: clip, car and escape footprints, bilingual cues, time windows, reuse and rollback.
+		streetskits) check streetskits '^check_street_skits:' --quit-after 4200 --fixed-fps 60 --script res://tools/check_street_skits.gd -- --nosave ;;
 		roadlife) check roadlife '^check_road_life:' --script res://tools/check_road_life.gd ;;
 		# Sekretny rave: LEKTI's lines, the door's questions, the rigs and the club's room, the spots on the real graph.
 		rave) check rave '^check_rave:' --script res://tools/check_rave.gd ;;

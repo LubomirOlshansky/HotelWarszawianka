@@ -220,6 +220,9 @@ func _co_teraz_rules() -> void:
 	_expect(Rules.next_step({"story": told, "trip": trip}).line[1] == "Call Kebabulo", "next step: the story comes first")
 	var grounded := Rules.next_step({"story": told.merged({"action": "blocked", "reason_key": "story_land"}, true), "trip": trip})
 	_expect(not grounded.ready and grounded.sub[1] == "Land to call." and grounded.line[1].contains("Land to call."), "next step: a blocked call says why")
+	for action: String in ["resume", "blocked"]:
+		var back := Rules.next_step({"story": told.merged({"action": action, "resumes": true}, true), "trip": trip})
+		_expect(back.line[1] == "Kebabulo: Chapter in progress", "next step: a run that goes on by itself asks for no call (%s: %s)" % [action, back.line])
 	for held: Dictionary in [{"story": told, "story_held": true, "trip": trip}, {"story": told.merged({"action": "complete"}, true), "trip": trip}]:
 		_expect(Rules.next_step(held).kind == "trip" and Rules.next_step(held).line[1].contains("120 m"), "next step: the nearest job by road")
 	var g := Rules.model({"busy": false, "garage_buy": ["Nitro", "Nitro"], "trip": trip})

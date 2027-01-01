@@ -86,7 +86,7 @@ BOUNDARIES = [
 # The scripts whose code a sector's build runs on the streamer's worker, and the calls that wait for
 # the main thread there (comments and strings blanked; `preload` is compile time and passes).
 WORKER_SCRIPTS = {"landmarks.gd", "facade_kit.gd", "city_barriers.gd", "house_types.gd", "map_builder.gd", "front_kit.gd",
-                  "chain_catalogue.gd", "furniture_models.gd"}
+                  "chain_catalogue.gd", "furniture_models.gd", "fence_answers.gd"}
 WORKER_CALL = re.compile(r"(?<![\w.])load\s*\(|\bResourceLoader\.load\s*\(|\b(?:surface_get_arrays|get_image|get_faces)\s*\(")
 WORKER_LIST = "game/tools/worker_main_thread.json"
 # 5. Script chains (2026-12-06): how deep and how long one `extends` chain may be.
@@ -664,7 +664,7 @@ def selftest() -> int:
                 "game/scripts/eggs.gd preloads the part landmarks/river.gd"),
             ("main.gd", "\nconst _SELFTEST_LATE := preload(\"res://scripts/lounge.gd\")\n", "any:game/scripts/main.gd preloads lounge.gd"),
             ("lang.gd", "\nconst _SELFTEST_LATE := preload(\"res://scripts/chair_match.gd\")\n",
-                "any:game/scripts/lang.gd preloads chair_match.gd, and the start loads it (main.gd -> "),
+                "any:game/scripts/lang.gd preloads chair_match.gd, and the start loads it ("),
             ("chair_match.gd", "\nconst _SELFTEST_LATE := preload(\"res://scripts/pong_match.gd\")\n", ""),
             ("main.gd", "\nconst _SELFTEST_RACE := preload(\"res://scripts/street_parts.gd\")\n", "any:game/scripts/main.gd preloads street_parts.gd"),
             ("landmarks/row_237.gd", "\n# preload(\"res://scripts/landmarks/centre.gd\") in a comment\n", ""),

@@ -15,6 +15,24 @@ extends "res://scripts/landmarks/common.gd"
 ## What goes here: a name a second part, landmarks.gd or another script uses. Moved as it was,
 ## grouped by the part it came from.
 
+## The mapped Generation Park shutter whose mesh and collision are built by gpxz.
+const GPXZ_GARAGE_AT := Vector2(-2641.7, 260.0)
+
+## The backing and the Plac Europejski shopfront use the same Wronia 31 plinth and lobby bay.
+func _wronia31_plinth(outline: PackedVector2Array) -> PackedVector2Array:
+	var ring := PackedVector2Array()
+	for q in outline:
+		if ring.is_empty() or (q.distance_to(ring[-1]) > 1.2 and q.distance_to(ring[0]) > 1.2):
+			ring.append(q)
+	return ring
+
+
+func _wronia31_lobby_span(width: float) -> Vector2:
+	if _w(0.0, 0.0).x > _w(width, 0.0).x:
+		return Vector2(0.06, 5.25)
+	return Vector2(width - 5.204, width - 0.06)
+
+
 ## Sample pavement at the current face, independently of the building's roof datum.
 func _street_pavement(u: float, depth := 0.5) -> float:
 	var at := _w(u, _face + depth)
@@ -963,7 +981,7 @@ const SKINS := [
 	{"key": "powszechny", "osm": "Teatr Powszechny", "model": true, "mode": M_STONE, "wall": "#ebe8df", "roof": "#b9babc"},
 	{"key": "mostowski", "osm": "Pałac Mostowskich", "model": true, "mode": M_STONE, "wall": "#eee3c9", "roof": "#9a9ba2"},
 	# The unnamed OSM retail partitions include the terrace behind the pavilion roofs.
-	{"key": "zaglebie_row", "model": true, "mode": M_STONE, "wall": "#663137", "roof": "#71917d",
+	{"key": "zaglebie_row", "model": true, "mode": M_STONE, "wall": "#8e4a3a", "roof": "#6f8f7c",
 			"photo_front": "b7134",
 			# The concave north outline's vertex mean sits outside its own ring.
 			"run": [-2117.55, -1032.12],

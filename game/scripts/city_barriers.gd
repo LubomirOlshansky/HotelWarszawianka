@@ -30,6 +30,7 @@ extends RefCounted
 
 const Solidity := preload("res://scripts/solidity.gd")
 const BarrierRules := preload("res://scripts/barrier_rules.gd")
+const FenceAnswers := preload("res://scripts/fence_answers.gd")
 const PanelRule := preload("res://scripts/panel_rule.gd")
 const BarrierCull := preload("res://scripts/barrier_cull.gd")
 ## W9 of the walls look: graffiti, stains, ivy, slogans and banners (called from build_barriers).
@@ -64,6 +65,9 @@ const LOW_WALLS := [Vector2(-820.1, 345.4), Vector2(-807.1, 378.0), Vector2(-162
 ## (1.7 m of invisible wall, twisting across the median). A barrier drawn lower than this is a kerb
 ## the car climbs, like the stop platforms and the islands' own kerbs: drawn, not solid.
 const BARRIER_SOLID_MIN := 0.3
+## A kerb made of a fence follows the ground: looked at every KERB_STEP m, a point where it is off by KERB_OFF m.
+const KERB_STEP := 1.0
+const KERB_OFF := 0.05
 
 ## Stairs across the city (2026-11-07): the walls by the stairs. Every OSM wall stood 1.9 m high,
 ## so a basin's rim or a planter's edge by a flight read as a grey drum (Kino Muranów's fountain
@@ -404,6 +408,85 @@ static func _sized(id: StringName, h: float) -> Array:
 	return out
 
 
+const PLATFORM_KERB := 0.25   # m of kerb left between the road and a stop's platform
+const PLATFORM_ASIDE := 2.7   # m: a line further out in the road is no pavement stop (a tram's, an island's)
+const PLATFORM_BANK := 0.15   # m: with the ground behind the kerb this much higher or lower the slab would stand off it
+var _road_cells: Dictionary[Vector2i, Array] = {}
+var _kerb_cells: Dictionary[Vector2i, Array] = {}
+
+
+## A stop's platform line as flat x, z, moved off the carriageway. The map draws many of them along the kerb, and a
+## slab `half` m to each side of it lay over the asphalt with the real kerb showing beside it (2026-12-31, half of
+## the city's 392). Moved away from the road as a whole, and only when that brings it into no other road.
+func _off_road(line: PackedVector2Array, half: float) -> PackedFloat32Array:
+	var flat := PackedFloat32Array()
+	var need := 0.0
+	var away := Vector2.ZERO
+	var points := PackedVector2Array()
+	for i in line.size() - 1:
+		var n := maxi(1, ceili(line[i].distance_to(line[i + 1]) / 3.0))
+		for k in n + int(i == line.size() - 2):
+			points.append(line[i].lerp(line[i + 1], float(k) / n))
+	for p in points:
+		var road := _road_gap(p)
+		if half + PLATFORM_KERB - road.z > need:
+			need = half + PLATFORM_KERB - road.z
+			away = Vector2(road.x, road.y)
+	if need > 0.0 and need <= PLATFORM_ASIDE:
+		for p in points:
+			var back := p + away * (need + half)
+			if _road_gap(p + away * need).z < minf(half, _road_gap(p).z + 0.01) \
+					or absf(map.terrain_height(back.x, back.y) - map.terrain_height(p.x, p.y)) > PLATFORM_BANK:
+				away = Vector2.ZERO
+				break
+	else:
+		away = Vector2.ZERO
+	for p in line:
+		flat.append_array([p.x + away.x * need, p.y + away.y * need])
+	return flat
+
+
+## The way out of the nearest road at `p` (x, y) and how far its edge is (z, negative on the asphalt).
+func _road_gap(p: Vector2) -> Vector3:
+	if _road_cells.is_empty():
+		for r: Dictionary in map.data["roads"]:
+			if r["k"] == "service":
+				continue  # a driveway runs under the platform's end either way
+			var q: PackedVector2Array = map._pts(r["p"])
+			for i in q.size() - 1:
+				var box := Rect2(q[i], Vector2.ZERO).expand(q[i + 1]).grow(12.0)
+				for x in range(floori(box.position.x / 24.0), floori(box.end.x / 24.0) + 1):
+					for y in range(floori(box.position.y / 24.0), floori(box.end.y / 24.0) + 1):
+						(_road_cells.get_or_add(Vector2i(x, y), []) as Array).append([q[i], q[i + 1], float(r["w"]) * 0.5])
+		for k: Dictionary in map.data["kerbs"]:
+			var q: PackedVector2Array = map._pts(k["p"])
+			for i in q.size() - 1:
+				var box := Rect2(q[i], Vector2.ZERO).expand(q[i + 1]).grow(8.0)
+				for x in range(floori(box.position.x / 24.0), floori(box.end.x / 24.0) + 1):
+					for y in range(floori(box.position.y / 24.0), floori(box.end.y / 24.0) + 1):
+						(_kerb_cells.get_or_add(Vector2i(x, y), []) as Array).append([q[i], q[i + 1]])
+	var cell := Vector2i((p / 24.0).floor())
+	var best := Vector3(0.0, 0.0, 99.0)
+	var middle := Vector2.ZERO
+	for s: Array in _road_cells.get(cell, []):
+		var on := Geometry2D.get_closest_point_to_segment(p, s[0], s[1])
+		var gap := p.distance_to(on) - float(s[2])
+		if gap < best.z:
+			var out := (p - on).normalized()
+			best = Vector3(out.x, out.y, gap)
+			middle = on
+	# The real kerb, where one is drawn: a carriageway is often wider than its way's lanes.
+	var way := Vector2(best.x, best.y)
+	var nearest := 16.0
+	for s: Array in _kerb_cells.get(cell, []):
+		var hit: Variant = Geometry2D.segment_intersects_segment(middle + way, p + way * 7.0, s[0], s[1])
+		if hit != null:
+			nearest = minf(nearest, middle.distance_to(hit))
+	if nearest < 16.0:
+		best.z = p.distance_to(middle) - nearest
+	return best
+
+
 ## A solid along a polyline whose foot follows the terrain: hedges, fences, walls,
 ## platforms drawn as lines. Goes into the building meshes (UV.x < 0: no windows).
 func wall_along(st, poly: PackedVector2Array, width: float, height: float, col: Color, collide: bool, cls: StringName) -> void:
@@ -561,22 +644,21 @@ static func soft_hard_faces(soft: Dictionary, rect: Rect2) -> Dictionary:
 ## a fence, hedge, wall or stair's balustrade (`cls` SOFT_CLASSES) the bake classed S
 ## (tools/object_types.py `sc`; the game decides no class), not kept hard by id
 ## (game/data/road_objects.json: a street's HARD verdict, or "hard_lines": the `--wander` run's
-## traps), and not within LANDMARK_GUARD m of a landmark site.
+## traps). Unprotected shipping lines can also break by a landmark with fence answers on.
 ## Low walls (F, 2026-12-03): object_types v7 classes S every wall, tram railing and balustrade of
 ## 1.2 m or lower with no drop, water, deck or railway behind it, and walls and balustrades break
 ## here as fences do; the styles of HARD_RAILS no longer keep an S line hard (the bake keeps the
 ## tram beds' and stairs' railings H where something is behind them, and the landmark sites' looks).
-func _is_soft(l: Dictionary, _style: Array, cls: StringName, solid: bool) -> bool:
+func _is_soft(l: Dictionary, cls: StringName, solid: bool, bid: String, ignore_guard: bool) -> bool:
 	if soft_off or not solid or str(l.get("sc", "")) != "S" or not cls in SOFT_CLASSES:
 		return false
-	var bid := barrier_id(l["k"], l["p"])
 	if _hard_lines.has(bid):
 		return false
 	if not _object_overrides.is_empty():
 		var o: Variant = _object_overrides.get(bid)
 		if o is Array and str(o[0]) == "HARD":
 			return false
-	return not near_landmark(l["p"])
+	return ignore_guard or not near_landmark(l["p"])
 
 
 ## Step 7: whether a line (flat x, z points) runs inside or within LANDMARK_GUARD m of a landmark
@@ -657,7 +739,7 @@ func _begin_soft(l: Dictionary, pts: PackedVector2Array, cls: StringName) -> voi
 ## also the map's own: the cutting's fence, a deck's railing, a tram island's railing).
 ## It collides like a wall of the same height, so driving stays as it was.
 func railing_along(st, poly: PackedVector2Array, height: float, upstand: float, up_col: Color, rail_col: Color, collide: bool,
-		cls: StringName, post_every := 2.0, base := NAN, base_end := NAN) -> void:
+		cls: StringName, post_every := 2.0, base := NAN, base_end := NAN, level := Callable(), lift := 0.0) -> void:
 	if not _barrier_record.is_empty():
 		upstand = minf(upstand, height)
 	if upstand > 0.0:
@@ -680,6 +762,9 @@ func railing_along(st, poly: PackedVector2Array, height: float, upstand: float, 
 		# `base`: the railing stands on a slab at that height (a tram island), not on the ground.
 		var ga: float = map.terrain_height(a.x, a.y) if is_nan(base) else base
 		var gb: float = map.terrain_height(b.x, b.y) if is_nan(base) else (base if is_nan(base_end) else base_end)
+		if level.is_valid():
+			ga = float(level.call(a)) + lift
+			gb = float(level.call(b)) + lift
 		var n := Vector3(side.x, 0, side.y).normalized()
 		for h in [low, height - 0.05]:
 			for sgn in [1.0, -1.0]:
@@ -2176,13 +2261,30 @@ func build_barriers(st) -> void:
 	mark_counts = {}
 	slogan_log = []
 	var typed_on := Solidity.barrier_look() != &"classic"
+	var answers_on := FenceAnswers.enabled()
 	# W4: panels, unless this GPU gets the typed look instead (gpu_quirks.gd).
 	var panels_on := Solidity.barrier_look() == &"panels" and GpuQuirks.panels()
 	_stairs_for_walls()
 	var gate_segs: Array = []
-	for l in map.data.get("lines", []):
+	for l: Dictionary in map.data.get("lines", []):
 		if str(l.get("ty", "")) == "removed":
 			continue  # fence check 2026-12-03: a line typed `removed` (class G, tools/object_types.py) stands nowhere, in every look
+		var source := l
+		if l["k"] == "platform" or (l.get("ty") == "rail_tram" and l.get("hz") == "deck"):
+			var line: PackedVector2Array = map._pts(l["p"])
+			var mid := (line[0] + line[-1]) * 0.5
+			if l["k"] == "platform":
+				if not is_nan(map.platform_top(mid.x, mid.y, true)):
+					continue  # the elevated island draws this kerb
+			else:
+				var deck: Vector2i = map._platform_deck(line, true, {})
+				if deck.y == 1:
+					var level := func(p: Vector2) -> float:
+						var top: float = map.platform_top(p.x, p.y, true, deck.x)
+						return map._deck_platform_level(deck, p) if is_nan(top) else top
+					railing_along(st, line, float(l.get("hs", 1.15)), 0.0, Color("#b8b2a7"), Color("#22262a"),
+							true, &"guard_deck", 2.0, NAN, NAN, level)
+					continue
 		# Retain the far ends of the lines that cross the stone boulevard limits.
 		# Work on a copy. The full map lines are shared by adjacent sector builds.
 		if l["k"] in ["wall", "fence"] and (l["p"] as Array).size() >= 4:
@@ -2203,6 +2305,10 @@ func build_barriers(st) -> void:
 			elif start.distance_to(Vector2(-366.7, -1628.5)) < 0.1:  # 1512
 				l = l.duplicate()
 				l["p"] = [-339.5, -1588.4] + flat.slice(2)
+		if l["k"] == "platform":
+			var aside := _off_road(map._pts(l["p"]), float(_s(&"platform")[1]) * 0.5)
+			l = l.duplicate()
+			l["p"] = aside
 		var site_wall: Array = _site_wall(l["p"]) if l["k"] == "wall" or l["k"] == "fence" else []
 		if not site_wall.is_empty() and str(site_wall[1]) == "":
 			continue
@@ -2222,6 +2328,7 @@ func build_barriers(st) -> void:
 			continue  # the cutting's own walls and fences stand there (map_builder.gd in_cutting)
 		var style: Array = _placed(str(l["k"]))
 		var placed_style := &""
+		var palace_style := false
 		# W2: whether the chain below ends at the kind's own row or what _mapped_style makes of it.
 		var generic := not style.is_empty()
 		if style.is_empty():
@@ -2245,6 +2352,7 @@ func build_barriers(st) -> void:
 			elif _in_pkin_zone(l["p"]):
 				placed_style = &"balustrade" if _by_steps(l["p"]) else &"pkin_wall"
 				style = _s(placed_style)
+				palace_style = true
 				generic = false
 			elif l.has("h"):
 				var wh := float(l["h"])
@@ -2259,7 +2367,8 @@ func build_barriers(st) -> void:
 				placed_style = &"balustrade_rail"
 				generic = false
 		style = _mapped_style(l, style)
-		if stadium_fence_line(l):
+		var stadium := stadium_fence_line(l)
+		if stadium:
 			style = _placed("stadium_fence")
 			placed_style = &"stadium_fence"
 			var gp: PackedVector2Array = map._pts(l["p"])
@@ -2273,10 +2382,11 @@ func build_barriers(st) -> void:
 		if site_wall.is_empty() and l.has("st") and is_style(str(l["st"])):
 			style = _placed(str(l["st"]))
 			placed_style = StringName(str(l["st"]))
+			palace_style = false
 			generic = false
 		var street_id := ""
 		var street_hard := false
-		if l["k"] != "platform" and (fence_v2 or not _object_overrides.is_empty()):
+		if l["k"] != "platform":
 			street_id = barrier_id(l["k"], l["p"])
 			var o: Variant = _object_overrides.get(street_id)
 			if o is Array:
@@ -2287,6 +2397,16 @@ func build_barriers(st) -> void:
 					style = _placed(str(o[1]))
 					placed_style = StringName(str(o[1]))
 					generic = false
+		var source_id := ""
+		if answers_on and not street_id.is_empty():
+			source_id = street_id if is_same(l, source) else barrier_id(source["k"], source["p"])
+		var owner_hard := answers_on and (FenceAnswers.kept_hard(source_id) or FenceAnswers.kept_hard(street_id))
+		var eligible := not source_id.is_empty() and not l.has("hz") and site_wall.is_empty() and not stadium \
+				and not owner_hard and not _hard_lines.has(street_id) and not _hard_lines.has(source_id) \
+				and not _object_overrides.has(street_id) and not _object_overrides.has(source_id) \
+				and (is_same(l, source) or _site_wall(source["p"]).is_empty())
+		if eligible and FenceAnswers.removed(source_id):
+			continue
 		var record := {}
 		var hard_reason := ""
 		if fence_v2 and l["k"] != "platform":
@@ -2318,16 +2438,30 @@ func build_barriers(st) -> void:
 						hard_reason = "construction/%s" % record["type"]
 		# W2: the typed drawing ({}: `style` as ever; draw none: left out, as REMOVE is).
 		var look := {}
+		var row_ty := StringName(str(record.get("type", l.get("ty", ""))))
 		if typed_on:
 			look = _typed(l, generic, record)
 			if look.get("draw", &"") == &"none":
 				continue
 			# W5: the stadium's railing (#808) keeps its look under typed; under panels it is
 			# panels of its row at its types row's height, colliding as railing_along does.
-			var row_ty := StringName(str(record.get("type", l.get("ty", ""))))
 			if panels_on and look.is_empty() and style == _placed("stadium_fence") and PanelRule.is_panel(&"stadium_fence"):
 				row_ty = &"stadium_fence"
 				look = {"draw": &"rail", "row": Solidity.look_row(row_ty), "h": float(style[2]), "colour": Color(style[0])}
+		var has_typed_look := not look.is_empty()
+		var pts: PackedVector2Array = map._pts(l["p"])
+		var basin := false
+		var kerb := false
+		if eligible and not fence_v2:
+			basin = generic and look.is_empty() and l["k"] == "wall" and row_ty == &"basin_rim"
+			var long_palace_rail := palace_style and placed_style == &"balustrade" and line_length(pts) > 15.0
+			if basin:
+				style = _s(&"basin_rim")
+			elif not _encloses(source["p"]) and FenceAnswers.is_kerb(l, placed_style, long_palace_rail, float(look.get("h", style[2]))):
+				style = FenceAnswers.kerb_style()
+				look = {}
+				kerb = true
+		if typed_on and not kerb:
 			# W4: a row marked `panel` is drawn as panel pieces (panel_along).
 			var fixed_kit: bool = (look.get("hard", {}) as Dictionary).has("kit")
 			if panels_on and not fixed_kit and not look.is_empty() and bool((look["row"] as Dictionary).get("panel", false)):
@@ -2343,7 +2477,6 @@ func build_barriers(st) -> void:
 				mesh_light[str(row_ty)] = int(mesh_light.get(str(row_ty), 0)) + 1
 		if style == _s(&"barrier_default"):
 			default_lines += 1
-		var pts: PackedVector2Array = map._pts(l["p"])
 		var cls := barrier_class(l)
 		var solid := false
 		_barrier_record = record
@@ -2357,7 +2490,7 @@ func build_barriers(st) -> void:
 		else:
 			solid = l["k"] != "platform" and float(style[2]) >= BARRIER_SOLID_MIN
 			# The shipping answer is decided on the classic style, even in a typed city.
-			if _is_soft(l, style, cls, solid or style.size() > 3):
+			if not owner_hard and not kerb and _is_soft(l, cls, solid or style.size() > 3, street_id, eligible):
 				_begin_soft(l, pts, cls)
 			if not look.is_empty():
 				solid = l["k"] != "platform" and float(look["h"]) >= BARRIER_SOLID_MIN
@@ -2383,7 +2516,7 @@ func build_barriers(st) -> void:
 		# indices) carried on from where the piece starts, then its gate posts and leaves.
 		# A landmark's own ground (landmarks.gd site_free) is open in every look, by the same pieces.
 		var site_gaps := _site_gaps(pts) if l["k"] != "platform" else []
-		var gated: bool = typed_on and not look.is_empty() and not stadium_fence_line(l) and (drawing.has("g") or drawing.has("ge"))
+		var gated: bool = has_typed_look and not stadium and (drawing.has("g") or drawing.has("ge"))
 		var audit_line := not hard_reason.is_empty()
 		var vertices_before := int(st.vertex_count) if audit_line else 0
 		var panels_before := panel_pieces
@@ -2398,7 +2531,8 @@ func build_barriers(st) -> void:
 			if gated:
 				gate_counts["lines"] += 1
 				gate_counts["gaps"] += gaps.size()
-				_gate_kit(st, drawing, pts, style, look, cls)
+				if not kerb:
+					_gate_kit(st, drawing, pts, style, look, cls)
 		else:
 			_draw_line(st, drawing, pts, style, look, solid, cls)
 		if audit_line and (int(st.vertex_count) > vertices_before or panel_pieces > panels_before):
@@ -2413,8 +2547,10 @@ func build_barriers(st) -> void:
 		_soft_line = {}
 		_barrier_record = {}
 		# W9: the line's marks (graffiti, stains, ivy, slogans, banners) where it has a typed look.
-		if marks_on and typed_on and not look.is_empty() and look["draw"] == &"slab" and not stadium_fence_line(l):
+		if marks_on and typed_on and not look.is_empty() and look["draw"] == &"slab" and not stadium:
 			WallMarks.draw(self, st, drawing, pts, look, record, _mark_gaps)
+	_road_cells.clear()
+	_kerb_cells.clear()
 	_pocket_hedges(st)
 	_stadium_gates(st, gate_segs)
 	map._uv2 = Vector2.ZERO
@@ -2459,6 +2595,50 @@ func _draw_line(st, l: Dictionary, pts: PackedVector2Array, style: Array, look: 
 		_draw_cut_pieces(st, _stair_gaps(pts), line_length(pts), style, look, solid, cls)
 		return
 	_draw_piece(st, pts, style, look, solid, cls)
+
+
+## A line that comes back to its own start stands round something (a planted bed, a market stall, a block of
+## seats): it stays a wall, because the car would roll into what it encloses. The driver goes round it.
+static func _encloses(flat: Array) -> bool:
+	return flat.size() > 6 and Vector2(flat[0], flat[1]).distance_to(Vector2(flat[-2], flat[-1])) < 0.5
+
+
+## `pts` with a point added wherever the ground leaves the straight line between two of them by more than
+## KERB_OFF m: a kerb the car rolls over lies on the ground, where a 60 m piece between two corners would
+## stand up to the bonnet over a dip.
+func _on_ground(pts: PackedVector2Array, dips := false) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in pts.size() - 1:
+		out.append(pts[i])
+		_ground_points(pts[i], pts[i + 1], out, dips)
+	out.append(pts[-1])
+	return out
+
+
+## With `dips` only the hollows count: a stop's slab climbing each raised bed beside the street stood over the bonnet.
+func _ground_points(a: Vector2, b: Vector2, out: PackedVector2Array, dips := false) -> void:
+	var steps := int(a.distance_to(b) / KERB_STEP)
+	if steps < 2:
+		return
+	var ga: float = map.terrain_height(a.x, a.y)
+	var gb: float = map.terrain_height(b.x, b.y)
+	var worst := 0
+	var most := KERB_OFF
+	for k in range(1, steps):
+		var t := float(k) / steps
+		var p := a.lerp(b, t)
+		var off := lerpf(ga, gb, t) - float(map.terrain_height(p.x, p.y))
+		if not dips:
+			off = absf(off)
+		if off > most:
+			most = off
+			worst = k
+	if worst == 0:
+		return
+	var mid := a.lerp(b, float(worst) / steps)
+	_ground_points(a, mid, out, dips)
+	out.append(mid)
+	_ground_points(mid, b, out, dips)
 
 
 static func _mapped_posts(l: Dictionary) -> bool:
@@ -2511,7 +2691,10 @@ func _draw_piece(st, piece: PackedVector2Array, style: Array, look: Dictionary, 
 			k["base"] = h - minf(float(band["h"]), h * 0.30)
 		_kit_draw(st, piece, k)
 	if look.is_empty():
-		wall_along(st, piece, float(style[1]), float(style[2]), Color(style[0]), solid, cls)
+		# A kerb, and a bus stop's slab the car climbs: one straight 25 m slab stood up to the bonnet over a dip.
+		var low := not solid and (cls == &"platform" or style == FenceAnswers.kerb_style())
+		var run := _on_ground(piece, cls == &"platform") if low else piece
+		wall_along(st, run, float(style[1]), float(style[2]), Color(style[0]), solid, cls)
 	elif look.has("panel"):
 		panel_along(st, piece, look, solid, cls)
 	elif look["draw"] == &"slab":

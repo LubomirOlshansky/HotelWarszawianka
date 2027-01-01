@@ -103,11 +103,24 @@ func _build_wronia31(site: Dictionary) -> void:
 	var outline: PackedVector2Array = site["zone"][0]
 	_g = _ground_under(outline)
 	var g := _g
-	var low := PackedVector2Array()
-	for q in outline:
-		if low.is_empty() or (q.distance_to(low[-1]) > 1.2 and q.distance_to(low[0]) > 1.2):
-			low.append(q)
-	_prism(low, g - 0.4, g + 5.0, WRONIA_FRAME, WRONIA_FRAME, M_PAVILION, M_STONE)
+	var low := _wronia31_plinth(outline)
+	var shell := PackedVector2Array()
+	var south := _edge_facing(low, Vector2(0.27, 0.96), 20.0)
+	for i in low.size():
+		var a := low[i]
+		shell.append(a)
+		if i != south:
+			continue
+		var b := low[(i + 1) % low.size()]
+		var width := kit_front_out(a, b, _out(low, a, b))
+		var lobby := _wronia31_lobby_span(width)
+		var recess := PackedVector2Array([_w(lobby.x, 0.0), _w(lobby.x, -2.84),
+			_w(lobby.y, -2.84), _w(lobby.y, 0.0)])
+		if a.distance_squared_to(_o) > 0.01:
+			recess.reverse()
+		shell.append_array(recess)
+		_kquad(lobby.x, lobby.y, g + 4.5, g + 5.0, 0.0, WRONIA_FRAME, M_PAVILION)
+	_prism(shell, g - 0.4, g + 5.0, WRONIA_FRAME, WRONIA_FRAME, M_PAVILION, M_STONE)
 	_prism(low, g + 5.0, g + WRONIA_LOW - 2.4, WRONIA_GLASS, WRONIA_DECK, M_GLASS, M_STONE)
 	_prism(low, g + WRONIA_LOW - 2.4, g + WRONIA_LOW, WRONIA_METAL, WRONIA_DECK, M_STONE, M_STONE)
 	_parapet(low, g + WRONIA_LOW, 0.9, WRONIA_METAL)

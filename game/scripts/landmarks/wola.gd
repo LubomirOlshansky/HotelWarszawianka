@@ -3575,15 +3575,11 @@ const GPXZ_BACK := Color("#232a32")         # dark recessed backing and thin mul
 const GPXZ_GLASS := Color("#33506f")        # office glazing for X and Z body (matches Y)
 const GPXZ_GLASS_TOP := Color("#2b4560")    # darker office glazing on Z's 53.8 m top
 const GPXZ_BAND1 := Color("#4f6f64")        # X first-floor green-tinted glass band
-const GPXZ_GROUND := Color("#3d4146")       # X recessed dark grey ground floor
-const GPXZ_DOOR := Color("#5a5f64")         # X grey garage and service doors
 const GPXZ_ROOF := Color("#8d969c")         # flat light grey roof membrane (matches Y)
 const GPXZ_PLANT := Color("#6f767b")        # low rooftop plant boxes
 const GPXZ_CANOPY := Color("#c9ccce")       # Z lobby thin flat canopy
-const GPXZ_SHOP := Color("#2e4860")         # ground-floor shopfront and double-height lobby glass
 const GPXZ_SIGN_BG := Color("#1e2328")      # dark fascia panel behind roof and café signs
 const GPXZ_WHITE := Color("#f4f6f8")        # white parody bank name `cyti` (M_LAMP)
-const GPXZ_CAFE_TXT := Color("#ffe6b8")     # warm cream parody café sign `KAWKA` (M_LAMP)
 ## Terrace centres drawn by `gpy` (skyline.gd): rooftop plant boxes stay well clear (> 3 m).
 const GPXZ_TERRACES := [Vector2(-2605.0, 300.0), Vector2(-2654.0, 268.0), Vector2(-2687.0, 286.0)]
 ## Simplified stroke definitions for lowercase `cyti` and uppercase `KAWKA` built in M_LAMP geometry
@@ -3635,6 +3631,8 @@ func _find_gpxz() -> void:
 		sites[-1]["x_raw"] = x_raw
 		sites[-1]["z_raw"] = z_raw
 		sites[-1]["z_top_raw"] = z_top_raw
+		var box: Rect2 = sites[-1]["box"]
+		sites[-1]["box"] = box.expand(Vector2(-2724.0, 263.0)).expand(Vector2(-2601.0, 228.0))
 
 
 ## Starts a kit_front along edge a->b oriented so _b points along outward normal `out`.
@@ -3846,13 +3844,135 @@ func _gpxz_word(word: String, u_mid: float, y_base: float, h: float, col: Color,
 	_mode = keep
 
 
-## Draws a shop bay and its scheduled glass face 3 cm in front.
-func _gpxz_shop(u: float, y0: float, y1: float, hw: float, trim: Color, glass: Color) -> void:
-	kit_shop_bay(u, y0, y1, hw, trim, glass)
-	var keep := _mode
-	_mode = _retail_glass(u, y0)
-	_wall(_w(u - hw + 0.04, _face + 0.08), _w(u + hw - 0.04, _face + 0.08), y0 + 0.04, y1 - 0.02, _b, glass)
-	_mode = keep
+## Recessed display panes take the repeated bays; the shared ground row furnishes the tenancies.
+func _gpxz_ground(w: float, top: float, names: Dictionary) -> void:
+	var count := maxi(1, roundi(w / GPXZ_BAY))
+	var step := w / count
+	var silver := Color("#bcc4c8")
+	var lobby := Vector2(-1.0, -1.0)
+	for i in count:
+		var l := i * step
+		var r := l + step
+		var u := (l + r) * 0.5
+		var at := _w(u, -0.5)
+		var y: float = map.terrain_height(at.x, at.y)
+		var tenancy: Array = names.get(i, [])
+		if tenancy.is_empty():
+			kit_face(-0.55)
+			kit_display_window(u, y + 0.08, top - 0.12, step * 0.5, silver, Color("#334d60"))
+			_kquad(l, r, y - 0.43, y + 0.08, -0.52, GPXZ_STONE.darkened(0.24))
+			_kquad(l, r, top - 0.12, top, -0.52, silver)
+			continue
+		kit_face(-0.39)
+		var units := [{"k": "door", "w": step}] if tenancy[0] == "" else [
+			{"k": "shop", "w": step, "trade": tenancy[1], "name": "", "sign": "letters", "awning": "", "blade": ""}]
+		var records := _pavement_shop_row(l, r, top, {"kit": "biuro", "units": units,
+			"stone": GPXZ_STONE, "plinth": GPXZ_STONE.darkened(0.14), "frame": silver})
+		if tenancy[0] == "":
+			if not records.is_empty():
+				lobby = records[0].u
+			_kbox(u - step * 0.41, u + step * 0.41, -0.46, 1.25, top - 0.62, top - 0.36, GPXZ_CANOPY)
+			_kquad(u - step * 0.36, u + step * 0.36, top - 0.59, top - 0.46, 1.28, GPXZ_WHITE, M_LAMP)
+		else:
+			var half := minf(step * 0.42, 1.85)
+			var base := top - 0.99
+			_kbox(u - half, u + half, -0.41, -0.08, base, base + 0.84, GPXZ_SIGN_BG)
+			var dress := MeasuredGroundKit.on(self)
+			dress.kit_face(-0.047)
+			dress.kit_shop_sign(u - half, u + half, base + 0.04, base + 0.80,
+				tenancy[0], "neon", GPXZ_SIGN_BG, GPXZ_WHITE, true)
+	kit_face(0.0)
+	for i in count + 1:
+		var u := i * step
+		var a := maxf(u - 0.27, 0.0)
+		var b := minf(u + 0.27, w)
+		var at := _w(u, 0.0)
+		var y: float = map.terrain_height(at.x, at.y)
+		var bottom := y - 0.45
+		_kquad(a, b, bottom, top - 0.025, 0.0, GPXZ_STONE)
+		if i > 0:
+			_wall(_w(a, -0.46), _w(a, 0.0), bottom, top - 0.025, -_a, GPXZ_STONE.darkened(0.16))
+		if i < count:
+			_wall(_w(b, 0.0), _w(b, -0.46), bottom, top - 0.025, _a, GPXZ_STONE.darkened(0.16))
+		_kquad(a + 0.008, b - 0.008, y + 0.66, y + 0.685, 0.022, GPXZ_STONE.darkened(0.28))
+		_collide(PackedVector2Array([_w(a, -0.51), _w(a, 0.0), _w(b, 0.0), _w(b, -0.51)]), false)
+	var wall := PackedVector2Array([_w(0.0, -0.51)])
+	if lobby.x >= 0.0:
+		wall.append_array(PackedVector2Array([_w(lobby.x, -0.51), _w(lobby.x, -0.39),
+			_w(lobby.y, -0.39), _w(lobby.y, -0.51)]))
+	wall.append(_w(w, -0.51))
+	_collide(wall, false)
+
+
+## Forecourts follow the planted Łucka islands. The interruptions are the existing access lanes.
+## `trees`: metres along the row where a street tree stands; the planters stop short of its trunk.
+func _gpxz_hedge(a: Vector2, b: Vector2, trees: Array[float] = []) -> void:
+	var dir := (b - a).normalized()
+	var from := 0.0
+	for t: float in trees + [a.distance_to(b) + 0.6]:
+		if t - 0.6 - from > 1.4:
+			_gpxz_planters(a + dir * from, a + dir * (t - 0.6))
+		from = t + 0.6
+
+
+func _gpxz_planters(a: Vector2, b: Vector2) -> void:
+	var dir := (b - a).normalized()
+	var road := Vector2(dir.y, -dir.x)
+	var count := maxi(1, ceili(a.distance_to(b) / 5.0))
+	for k in count:
+		var p := a.lerp(b, (k + 0.5) / count)
+		var length := a.distance_to(b) / count
+		var bed := _oriented_box(p, dir, road, length * 0.5 - 0.14, 0.55)
+		var y := _ground_under(bed)
+		_prism(bed, y - 0.16, y + 0.23, GPXZ_STONE, GPXZ_STONE, M_STONE, M_STONE)
+		var hedge := _oriented_box(p, dir, road, length * 0.5 - 0.23, 0.43)
+		var crown := _oriented_box(p, dir, road, length * 0.5 - 0.35, 0.33)
+		_frustum(hedge, y + 0.20, crown, y + 0.9, Color("#35563b"), Color("#527649"))
+		_collide_span(bed, y - 0.16, y + 0.23)
+		_collide_span(hedge, y + 0.23, y + 0.81)
+
+
+## One row just behind the mapped kerb, stopping clear of the service-road cuts.
+func _gpxz_bollards(a: Vector2, b: Vector2) -> void:
+	var dir := (b - a).normalized()
+	for k in floori(a.distance_to(b) / 3.0) + 1:
+		var at := a + dir * (k * 3.0)
+		var y: float = map.terrain_height(at.x, at.y)
+		var post := _square(at, 0.09)
+		_prism(post, y - 0.08, y + 0.87, PAL_IRON, PAL_DARK_STEEL, M_STONE, M_STONE)
+		_collide_span(post, y - 0.08, y + 0.87)
+
+
+## The mapped garage shutter is rebuilt in its own lane frame.
+func _gpxz_garage() -> void:
+	var direction := Vector2(0.269, 0.963).normalized()
+	var across := Vector2(-direction.y, direction.x)
+	var c := GPXZ_GARAGE_AT + direction * 0.60
+	kit_front_out(c - across * 2.35, c + across * 2.35, -direction)
+	var gate_y: float = map.terrain_height(c.x, c.y)
+	_kbox(0.26, 4.44, -0.40, -0.29, gate_y - 0.3, gate_y + 3.1, Color("#202527"))
+	for k in 10:
+		var y := gate_y + 0.12 + k * 0.29
+		_kquad(0.28, 4.42, y, y + 0.072, -0.262, Color("#3d4344"))
+	_collide_span(PackedVector2Array([_w(0.26, -0.29), _w(4.44, -0.29)]), gate_y - 0.3, gate_y + 3.1, false)
+	for u: float in [0.0, 4.44]:
+		var post := PackedVector2Array([_w(u, -0.62), _w(u + 0.26, -0.62), _w(u + 0.26, 1.4), _w(u, 1.4)])
+		var y := _ground_under(post)
+		_prism(post, y - 0.4, gate_y + 3.34, GPXZ_STONE, GPXZ_STONE, M_STONE, M_STONE)
+		_collide_span(post, y - 0.4, gate_y + 3.34)
+	_kbox(-0.09, 4.79, -0.65, 2.26, gate_y + 3.4, gate_y + 3.7, GPXZ_CANOPY)
+	_kbox(0.05, 4.65, -0.52, 2.12, gate_y + 3.7, gate_y + 3.91, Color("#53734a"))
+	_kquad(0.36, 4.34, gate_y + 3.47, gate_y + 3.56, 2.29, GPXZ_WHITE, M_LAMP)
+	# Raised barrier arm and ticket post stand on the verge, outside the clear approach.
+	var pad := _w(0.04, 1.73)
+	var y: float = map.terrain_height(pad.x, pad.y)
+	_kbox(-0.13, 0.15, 1.57, 1.89, y - 0.05, y + 1.15, PAL_IRON)
+	_collide_span(_square(pad, 0.14), y - 0.05, y + 1.15)
+	_kquad(-0.06, 0.08, y + 0.90, y + 1.06, 1.92, Color("#84bd88"), M_LAMP)
+	for k in 7:
+		var u := 0.015 + k * 0.045
+		var base := y + 1.05 + k * 0.36
+		_kbox(u, u + 0.13, 1.62, 1.77, base, base + 0.36, Color("#b8393b") if k % 2 else GPXZ_WHITE)
 
 
 ## Main builder for Generation Park X and Z (`gpxz`).
@@ -3863,17 +3983,13 @@ func _build_gpxz(site: Dictionary) -> void:
 	var z_top_raw: PackedVector2Array = site.get("z_top_raw", PackedVector2Array())
 	if x_raw.size() >= 3:
 		_gpxz_build_x(x_raw)
-		_collide(x_raw)
 	if z_raw.size() >= 3:
 		_gpxz_build_z(z_raw, z_top_raw)
-		_collide(z_raw)
+		_gpxz_garage()
 	_mode = M_STONE
 
 
-## Builds Generation Park X: inset dark ground floor with garage doors every ~9 m and tall glazed
-## entrances, flush green-tinted first-floor glass band, nine storeys of light stone grid over
-## paired blue-grey panes, top-storey SE corner `cyti` signs on both faces, flat roof at +37.3 m
-## with 1.0 m stone parapet and low plant boxes clear of Y's terrace.
+## X has an inset retail base, green first-floor band and pale stone grid.
 func _gpxz_build_x(x_raw: PackedVector2Array) -> void:
 	var ring := _gpxz_clean(x_raw, 1.35)
 	var g := _ground_under(x_raw)
@@ -3883,12 +3999,6 @@ func _gpxz_build_x(x_raw: PackedVector2Array) -> void:
 	var roof_y := g + GPXZ_X_H
 	var g_top := g + GPXZ_GROUND_H
 	var f1_top := g + GPXZ_FIRST_H
-	# Ground floor inset 1.2 m in dark grey (#3d4146) under the overhanging first-floor soffit.
-	var ground_ring := _largest(Geometry2D.offset_polygon(ring, -1.2, Geometry2D.JOIN_MITER))
-	if ground_ring.size() < 3:
-		ground_ring = ring
-	_mode = M_STONE
-	_prism(ground_ring, g - 0.5, g_top, GPXZ_GROUND, Color(0, 0, 0, 0), M_STONE)
 	_soffit(ring, g_top, GPXZ_STONE.darkened(0.24))
 	# Upper body prism (4.3-37.3 m): dark charcoal backing wall so recessed panes and thin mullions pop,
 	# capped cleanly at exact roof slab top g + 37.3 m in roof membrane #8d969c.
@@ -3907,60 +4017,28 @@ func _gpxz_build_x(x_raw: PackedVector2Array) -> void:
 		office_sills.append(y_line + GPXZ_BAND_H + 0.05)
 	kit_ledge_ring(ring, roof_y - GPXZ_BAND_H, GPXZ_BAND_H, GPXZ_STONE, GPXZ_BAND_PROUD)
 	var pane_h := GPXZ_STOREY - GPXZ_BAND_H - 0.1
-	# Ground-floor band at 4.3 m drawn per edge so the 6 m tall south entrance passes cleanly through it.
+	# The street-level row meets the original first-floor band and stone grid.
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
 		var out := _out(ring, a, b)
-		var ln := a.distance_to(b)
-		if ln < 1.5:
-			continue
 		var w := _gpxz_front_edge(a, b, out)
-		var ent_skip := Vector2(-1.0, -1.0)
+		if w > 0.9:
+			kit_ledge(0.35, w - 0.35, g_top, GPXZ_BAND_H, GPXZ_STONE, GPXZ_BAND_PROUD)
+		_gpxz_x_band1(a, b, out, g_top + GPXZ_BAND_H + 0.04, f1_top - 0.04)
+		_gpxz_face_grid(a, b, out, office_sills, pane_h, g_top + 0.05, roof_y - 0.05, GPXZ_GLASS)
+		var bays := maxi(1, roundi(w / GPXZ_BAY))
+		var names := {}
 		if i == south_i:
-			# Tall 6 m x 8 m glazed entrance at the south end (Prosta face).
-			var ec := w * 0.5
-			ent_skip = Vector2(ec - 4.0, ec + 4.0)
-			# Flush stone portal cheeks back to the recessed ground wall so the entrance sits solid.
-			_kbox(ec - 4.45, ec - 4.0, -1.25, 0.2, g - 0.5, g + 6.3, GPXZ_STONE)
-			_kbox(ec + 4.0, ec + 4.45, -1.25, 0.2, g - 0.5, g + 6.3, GPXZ_STONE)
-			_kbox(ec - 4.45, ec + 4.45, -1.25, 0.2, g + 6.0, g + 6.3, GPXZ_STONE)
-			_gpxz_shop(ec, g, g + 6.0, 3.9, GPXZ_STONE, GPXZ_SHOP)
-			# Split 4.3 m band either side of the entrance.
-			if ec - 4.45 > 0.45:
-				kit_ledge(0.35, ec - 4.45, g_top, GPXZ_BAND_H, GPXZ_STONE, GPXZ_BAND_PROUD)
-			if w - (ec + 4.45) > 0.45:
-				kit_ledge(ec + 4.45, w - 0.35, g_top, GPXZ_BAND_H, GPXZ_STONE, GPXZ_BAND_PROUD)
-		else:
-			if w > 0.9:
-				kit_ledge(0.35, w - 0.35, g_top, GPXZ_BAND_H, GPXZ_STONE, GPXZ_BAND_PROUD)
-		# First-floor green-tinted glass band (4.3-7.6 m) and 9 office storeys above (7.6-37.3 m).
-		_gpxz_x_band1(a, b, out, g_top + GPXZ_BAND_H + 0.04, f1_top - 0.04, ent_skip)
-		_gpxz_face_grid(a, b, out, office_sills, pane_h, g_top + 0.05, roof_y - 0.05, GPXZ_GLASS, ent_skip, f1_top)
-		# Ground-floor substantial full-depth stone piers framing recessed garage bays (sv_x bottom row).
-		if ln >= 8.0:
-			var n_sup := maxi(2, roundi(w / 9.0))
-			for k in range(1, n_sup):
-				var su := w * float(k) / float(n_sup)
-				if ent_skip.x < ent_skip.y and su > ent_skip.x - 1.2 and su < ent_skip.y + 1.2:
-					continue
-				_kbox(su - 0.55, su + 0.55, -1.24, 0.25, g - 0.5, g_top - 0.03, GPXZ_STONE)
-			# End return piers anchoring the recessed corners cleanly back to the ground wall.
-			if i != south_i:
-				_kbox(0.05, 1.15, -1.24, 0.25, g - 0.5, g_top - 0.03, GPXZ_STONE)
-				_kbox(w - 1.15, w - 0.05, -1.24, 0.25, g - 0.5, g_top - 0.03, GPXZ_STONE)
-		# East (Wronia) face: wide recessed grey garage doors every 9 m plus a glazed north-end lobby bay.
-		if i == east_i:
-			var n_gar := maxi(1, floori((w - 14.0) / 9.0))
-			kit_face(-1.2)
-			for k in n_gar:
-				var du := 5.5 + float(k) * 9.0
-				if du + 3.4 < w - 10.0:
-					kit_door(du, g, 3.2, 2.9, GPXZ_GROUND.darkened(0.18), GPXZ_DOOR)
-			# Glazed north-end street entrance on Wronia (Street View sv_x bottom-right).
-			if w > 18.0:
-				_gpxz_shop(w - 6.0, g, g_top - 0.2, 3.4, GPXZ_STONE, GPXZ_SHOP)
-			kit_face(0.0)
+			names[bays / 2] = [""]
+		elif i == east_i:
+			names[2] = ["LUSTRO", "fryzjer"]
+			names[bays / 2] = ["MENAŻKA", "bar_mleczny"]
+			names[bays - 2] = [""]
+		_gpxz_ground(w, g_top, names)
+	_gpxz_hedge(Vector2(-2625.8, 240.7), Vector2(-2614.9, 237.7), [8.3])
+	_gpxz_hedge(Vector2(-2612.6, 237.0), Vector2(-2603.5, 234.5), [8.1])
+	_gpxz_bollards(Vector2(-2631.0, 236.75), Vector2(-2603.0, 228.94))
 	# Parody bank name `cyti` (white, lowercase, M_LAMP, 1.75 m tall) on a dark top-storey frieze
 	# panel at the SE corner (both Prosta south face and Wronia east face, sv_x top & 3D Tiles h315).
 	var sign_y := roof_y - 2.25
@@ -3986,10 +4064,7 @@ func _gpxz_build_x(x_raw: PackedVector2Array) -> void:
 	_gpxz_plant(base_o + ua * 48.5 + vb * 56.0, roof_y, 3.5, 6.5, 2.0)
 
 
-## Builds Generation Park Z: 13-storey body (43.9 m) stepping to 16 storeys (53.8 m) at the west
-## part, light stone grid over paired blue panes (darker on the top 3 storeys), clear M_PAVILION
-## shopfronts all round, double-height glazed lobby with thin flat canopy and tie-rods on the plaza
-## corner, `KAWKA` café sign, flat roofs at +43.9 m and +53.8 m with parapets and plant boxes.
+## Z has a recessed retail base beneath its original two stepped stone-grid volumes.
 func _gpxz_build_z(z_raw: PackedVector2Array, z_top_raw: PackedVector2Array) -> void:
 	var ring := _gpxz_clean(z_raw, 1.35)
 	var top_ring := _gpxz_clean(z_top_raw, 0.5) if z_top_raw.size() >= 3 else PackedVector2Array()
@@ -3998,39 +4073,15 @@ func _gpxz_build_z(z_raw: PackedVector2Array, z_top_raw: PackedVector2Array) -> 
 	var ua := GPXZ_U.normalized()
 	var vb := GPXZ_V.normalized()
 	var g_top := g + GPXZ_GROUND_H
-	var f1_top := g + GPXZ_FIRST_H
 	var roof_y := g + GPXZ_Z_H
 	var top_g := _ground_under(z_top_raw) if z_top_raw.size() >= 3 else g
 	var top_roof_y := top_g + GPXZ_Z_TOP_H
-	# Main Z prism (0-43.9 m) capped cleanly at exact roof slab top g + 43.9 m.
 	_mode = M_STONE
-	_prism(ring, g - 0.5, roof_y, GPXZ_BACK, GPXZ_ROOF, M_STONE, M_STONE)
-	_gpxz_corners(ring, g - 0.5, roof_y - 0.08)
-	# Identify main street/plaza faces: west Towarowa face (out ~ -u, len ~33 m) and south plaza
-	# lobby face (longest south-facing edge with largest v, i.e. the SW plaza front ~25.6 m).
+	_prism(ring, g_top, roof_y, GPXZ_BACK, GPXZ_ROOF, M_STONE, M_STONE)
+	_gpxz_corners(ring, g_top + 0.02, roof_y - 0.08)
 	var west_i := _edge_facing(ring, -ua, 20.0)
-	var lobby_i := -1
-	var lobby_v := -INF
-	var south_cafe_i := -1
-	for i in ring.size():
-		var a := ring[i]
-		var b := ring[(i + 1) % ring.size()]
-		var ln := a.distance_to(b)
-		if ln < 12.0:
-			continue
-		var out := _out(ring, a, b)
-		if out.dot(vb) > 0.8:
-			var mv := ((a + b) * 0.5).dot(vb)
-			if mv > lobby_v:
-				lobby_v = mv
-				lobby_i = i
-	for i in ring.size():
-		if i == lobby_i:
-			continue
-		var a := ring[i]
-		var b := ring[(i + 1) % ring.size()]
-		if a.distance_to(b) >= 18.0 and _out(ring, a, b).dot(vb) > 0.8:
-			south_cafe_i = i
+	var south_i := _edge_facing(ring, vb, 18.0)
+	var north_i := _edge_facing(ring, -vb, 35.0)
 	# Storey bands for Z body (floors 2..12: 7.6 to 40.6 m) plus the 43.9 m roof edge band.
 	var body_sills: Array[float] = [g_top + GPXZ_BAND_H + 0.05]
 	for fl in range(1, 12):
@@ -4038,77 +4089,25 @@ func _gpxz_build_z(z_raw: PackedVector2Array, z_top_raw: PackedVector2Array) -> 
 		kit_ledge_ring(ring, y_line, GPXZ_BAND_H, GPXZ_STONE, GPXZ_BAND_PROUD)
 		body_sills.append(y_line + GPXZ_BAND_H + 0.05)
 	var pane_h := GPXZ_STOREY - GPXZ_BAND_H - 0.1
-	# Dress every face of Z body: ground-floor shopfronts, double-height lobby + canopy, café sign, grid.
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
 		var out := _out(ring, a, b)
-		var ln := a.distance_to(b)
-		if ln < 1.5:
-			continue
 		var w := _gpxz_front_edge(a, b, out)
-		var lobby_skip := Vector2(-1.0, -1.0)
-		if i == lobby_i:
-			# Double-height (0-7.6 m) glazed lobby across the central/west 16 m of the plaza face,
-			# with a thin 1.5 m deep, 0.3 m thick flat canopy and diagonal tie-rods over the doors.
-			var l0 := maxf(1.2, w * 0.5 - 8.0)
-			var l1 := minf(w - 1.2, w * 0.5 + 8.0)
-			lobby_skip = Vector2(l0, l1)
-			var lb_bays := 3
-			var lb_step := (l1 - l0) / float(lb_bays)
-			for k in lb_bays:
-				var uc := l0 + (float(k) + 0.5) * lb_step
-				_gpxz_shop(uc, g, f1_top - 0.05, lb_step * 0.46, GPXZ_STONE, GPXZ_SHOP)
-			# Thin flat canopy (#c9ccce, 1.8 m deep, 0.32 m thick) and diagonal tie-rods (sv_z top row).
-			var c0 := l0 + 0.3
-			var c1 := l1 - 0.3
-			_kbox(c0, c1, 0.02, 1.82, g + 3.8, g + 4.12, GPXZ_CANOPY, M_STONE)
-			var n_rods := 6
-			for k in n_rods:
-				var ru := lerpf(c0 + 0.6, c1 - 0.6, float(k) / float(n_rods - 1))
-				var p_out := _w(ru, 1.66)
-				var p_wall := _w(ru, 0.04)
-				_beam(Vector3(p_out.x, g + 4.12, p_out.y), Vector3(p_wall.x, g + 6.0, p_wall.y), 0.07, GPXZ_CANOPY, false)
-			# Split 4.3 m storey band on the non-lobby portions of this face.
-			if l0 > 0.5:
-				kit_ledge(0.35, l0 - 0.05, g_top, GPXZ_BAND_H, GPXZ_STONE, GPXZ_BAND_PROUD)
-			if w - l1 > 0.5:
-				kit_ledge(l1 + 0.05, w - 0.35, g_top, GPXZ_BAND_H, GPXZ_STONE, GPXZ_BAND_PROUD)
-		else:
-			if i == west_i and w > 14.0:
-				# Towarowa face: double-height lobby return on its southmost bay, shopfronts & café on the rest.
-				var south_at_start := _w(0.0, 0.0).dot(vb) > _w(w, 0.0).dot(vb)
-				var r0 := 0.55 if south_at_start else w - 7.5
-				var r1 := 7.5 if south_at_start else w - 0.55
-				lobby_skip = Vector2(r0, r1)
-				_gpxz_shop((r0 + r1) * 0.5, g, f1_top - 0.05, (r1 - r0) * 0.46, GPXZ_STONE, GPXZ_SHOP)
-				_kbox(r0 + 0.3, r1 - 0.3, 0.02, 1.52, g + 3.8, g + 4.12, GPXZ_CANOPY, M_STONE)
-				if south_at_start:
-					kit_ledge(r1 + 0.05, w - 0.35, g_top, GPXZ_BAND_H, GPXZ_STONE, GPXZ_BAND_PROUD)
-				else:
-					kit_ledge(0.35, r0 - 0.05, g_top, GPXZ_BAND_H, GPXZ_STONE, GPXZ_BAND_PROUD)
-			elif w > 0.9:
-				kit_ledge(0.35, w - 0.35, g_top, GPXZ_BAND_H, GPXZ_STONE, GPXZ_BAND_PROUD)
-		# Ground-floor glazed shopfronts (kit_shop_bay + M_PAVILION) in every non-lobby bay.
-		var margin := 0.55
-		var usable := w - 2.0 * margin
-		if usable >= 1.4:
-			var bays := maxi(1, roundi(usable / GPXZ_BAY))
-			var step := usable / float(bays)
-			for k in bays:
-				var bc := margin + (float(k) + 0.5) * step
-				if lobby_skip.x < lobby_skip.y and bc > lobby_skip.x - 0.1 and bc < lobby_skip.y + 0.1:
-					continue
-				_gpxz_shop(bc, g, g_top - 0.25, maxf(0.4, (step - GPXZ_PIER_W - 0.12) * 0.5), GPXZ_STONE, GPXZ_SHOP)
-		# Parody café sign `KAWKA` over a bay on Towarowa (sv_z bottom) and on the south Prosta-side face.
-		if i == west_i and w > 16.0:
-			var mid_u := w * 0.55 if _w(0.0, 0.0).dot(vb) > _w(w, 0.0).dot(vb) else w * 0.45
-			_gpxz_word("KAWKA", mid_u, g + 3.35, 0.9, GPXZ_CAFE_TXT, GPXZ_BAND_PROUD)
-		elif i == south_cafe_i:
-			_gpxz_word("KAWKA", w * 0.5, g + 3.35, 0.9, GPXZ_CAFE_TXT, GPXZ_BAND_PROUD)
-		# Office grid (4.3-43.9 m) with piers running down to ground between shop bays.
-		_gpxz_face_grid(a, b, out, body_sills, pane_h, g_top + 0.05, roof_y - 0.05, GPXZ_GLASS,
-				lobby_skip, f1_top, true, g - 0.5)
+		if w > 0.9:
+			kit_ledge(0.35, w - 0.35, g_top, GPXZ_BAND_H, GPXZ_STONE, GPXZ_BAND_PROUD)
+		_gpxz_face_grid(a, b, out, body_sills, pane_h, g_top + 0.05, roof_y - 0.05, GPXZ_GLASS)
+		var bays := maxi(1, roundi(w / GPXZ_BAY))
+		var names := {}
+		if i == west_i or i == south_i:
+			names[bays / 2] = ["KAWKA", "kawa"]
+		elif i == north_i:
+			names[bays / 2] = [""]
+		_gpxz_ground(w, g_top, names)
+	_gpxz_hedge(Vector2(-2716.7, 266.0), Vector2(-2709.8, 264.0), [2.6])
+	_gpxz_hedge(Vector2(-2707.0, 263.3), Vector2(-2698.1, 260.8), [4.8, 5.7])
+	_gpxz_hedge(Vector2(-2696.4, 260.3), Vector2(-2689.0, 258.3), [6.4])
+	_gpxz_bollards(Vector2(-2722.5, 262.0), Vector2(-2689.5, 252.95))
 	# Parapet on Z's exposed 43.9 m roof edges (clipped against Z's 53.8 m top so nothing z-fights).
 	_gpxz_parapet(ring, roof_y, top_ring)
 	# Z's 53.8 m top part (storeys 14-16, 43.9-53.8 m) with the same stone grid and darker glass #2b4560.

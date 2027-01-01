@@ -860,7 +860,8 @@ VIEWER_UNIFORMS = {'lights_on', 'daylight', 'sky_colour', 'night_sky', 'night_sh
 # What the viewer's vertex shader writes for each of the game's varyings (GLB attributes: position, uv, uv2).
 VARYING_SOURCES = {'world_pos': 'uOff + position * uScale', 'style': 'uv2', 'style_x': 'uv2.x'}
 # Godot's names in the ported fragment(), as the viewer has them (nW: the face's world normal).
-FRAGMENT_NAMES = {'COLOR': 'vC', 'UV': 'vUv', 'NORMAL': 'nW', 'world_n': 'nW', 'TIME': 'uTime', 'FRAGCOORD': 'gl_FragCoord'}
+FRAGMENT_NAMES = {'COLOR': 'vC', 'UV': 'vUv', 'NORMAL': 'nW', 'world_n': 'nW', 'TIME': 'uTime', 'FRAGCOORD': 'gl_FragCoord',
+                  'VIEW': 'normalize(cameraPosition - vW)'}  # world space, as INV_VIEW_MATRIX is the identity here
 
 
 def strip_block(src, head):
@@ -894,6 +895,7 @@ def game_shader():
     for k, v in FRAGMENT_NAMES.items():
         frag_body = re.sub(r'\b%s\b' % k, v, frag_body)
     frag_body = frag_body.replace('INV_VIEW_MATRIX', 'mat4(1.0)')
+    frag_body = re.sub(r'\bPROJECTION_MATRIX\b', 'mat4(0.0)', frag_body)  # a perspective camera: [3].w is 0
     vin, vout, vset = [], [], []
     for flat, typ, name in re.findall(r'^varying\s+(flat\s+)?(\w+)\s+(\w+)\s*;', src, re.M):
         if name == 'world_n':

@@ -291,7 +291,19 @@ class Map:
         self.shape = map_shape.of(self.d)   # map north: the bounds without what is `outside`
         # Loop 3a: the approaches correct the ground under their corridors (map_builder
         # terrain_height: the higher of the grid and the fill).
-        self.fills = Pieces([dict(f, g=k) for k, f in enumerate(self.d.get("fills", []))])
+        fills = self.d.get("fills", [])
+        self.fills = Pieces([dict(f, g=k) for k, f in enumerate(fills) if "plate" not in f])
+        self.plates = []
+        for f in fills:
+            if "plate" not in f:
+                continue
+            a, b = pairs(f["p"])
+            length = math.dist(a, b)
+            direction = ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
+            ring = pairs(f["plate"])
+            xs, zs = zip(*ring)
+            self.plates.append((a, direction, length, ring, (min(xs), min(zs), max(xs), max(zs)),
+                                f["h"][0], f["blend"]))
         self.fill_cells = defaultdict(list)
         for i, d in enumerate(self.fills.p):
             reach = max(d["l"], d["r"]) + 0.5
@@ -316,7 +328,7 @@ class Map:
                 for cx in range(math.floor((x0 - reach) / 16.0), math.floor((x0 + reach) / 16.0) + 1):
                     self.apron_cells[(cx, cz)].append(k)
 
-    def terrain(self, x, z):
+    def terrain(self, x, z, *, plate=True):
         """map_builder terrain_height: the grid, raised to any approach whose corridor holds the
         point; loop 3e: a ground profile's ("s" fills) level where one holds it (the nearest)."""
         h = self.grid(x, z)
@@ -379,6 +391,11 @@ class Map:
             if 0.0 <= along <= ln and out < APRON_TAPER:
                 target = min(h, ha) if along < inner else ha + (h - ha) * ((along - inner) / (ln - inner))
                 h = target if out <= 0.0 else target + (h - target) * (out / APRON_TAPER)
+        for a, direction, length, ring, box, level, (north, south) in self.plates if plate else ():
+            if box[0] <= x <= box[2] and box[1] <= z <= box[3] and point_in_poly(x, z, ring):
+                along = (x - a[0]) * direction[0] + (z - a[1]) * direction[1]
+                weight = max(0.0, min(1.0, along / north, (length - along) / south))
+                h += max(0.0, level - h) * weight
         return h
 
     def grid(self, x, z):
@@ -447,7 +464,7 @@ class Map:
         v = min(max((z - z0) / sub, 0.0), 1.0)
 
         def c(px, pz):
-            g, t = self.grid(px, pz), self.terrain(px, pz)
+            g, t = self.grid(px, pz), self.terrain(px, pz, plate=False)
             if self.set_hit and t < g - 0.001:
                 t -= SET_SINK   # loop 3e: map_builder _drawn_corner
             return min(g, t)

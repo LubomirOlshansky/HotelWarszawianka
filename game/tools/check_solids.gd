@@ -2,7 +2,7 @@ extends SceneTree
 ## The city objects plan, step 1 (docs/design/city-objects-plan.md; build plan item 0): every
 ## collider face of the city knows its class (scripts/solidity.gd, data/object_palette.json).
 ##   S1 in each of SECTORS, the faces per class are the same on the runtime path (map_builder.gd
-##      build_sector) and the prebuilt path (map/sectors/s_<i>_<j>.scn), and their total is
+##      build_sector) and the prebuilt path (map/sectors/s_<i>_<j>.scn). The baseline total with fence answers off is
 ##      TOTAL_TYPED in the default look (panels since the walls look's switch-on, 2026-12-05) or
 ##      `--barriers=typed`, TOTAL with `--barriers=classic` (the prebuilt city baked in that look);
 ##   S2 every StaticBody3D in those sectors is a class's body: named Solid_<class> (or, TD-26, the
@@ -17,7 +17,7 @@ extends SceneTree
 ##   S7 the Christmas set (map_builder.gd XMAS_SET) goes whole and comes back whole on both paths: with it
 ##      away its bodies are off and its meshes hidden, nothing solid, drawn, on the roof grid or tappable is left
 ##      where the tree, the light basilisk, the skate hire and the market's tree stand.
-## TOTAL_TYPED and TOTAL move only with the map (a re-bake, a collider added or taken out on purpose):
+## TOTAL_TYPED and TOTAL move only with the baseline map (a re-bake, a collider added or taken out on purpose):
 ## record the new number here with the reason (`--record` prints it, under the look's own name). Since
 ## 2026-12-05 verify runs TOTAL_TYPED (the default look); a change measures it with its own `--record`
 ## run, never from TOTAL's delta, and TOTAL with `--record --barriers=classic` on a classic bake.
@@ -26,6 +26,7 @@ extends SceneTree
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
+const FenceAnswers := preload("res://scripts/fence_answers.gd")
 const Solidity := preload("res://scripts/solidity.gd")
 const EdgeRoadworks := preload("res://scripts/edge_roadworks.gd")
 const StreetDetails := preload("res://scripts/street_details.gd")
@@ -364,7 +365,11 @@ const TOTAL := 43589
 ## 2026-12-31 (Marszałkowska's street fronts, #2292, in the map train #2284): +552 landmark faces, all in (-2, 0)
 ## (41405 → 41957): the walls of the shop fronts, the arcade's line, kiosk and columns, and the paths kept open
 ## round the banks. `--record` on the join; Tamka (#2284) and Świętokrzyska (#2291) move no face in SECTORS.
-const TOTAL_TYPED := 41957
+## 2027-01-01 (batch 3, #2331): +1336 (41957 → 43293), by class on the baked sectors: landmarks +750 (raised houses'
+## feet and low walls stop a car, Bar a Buu), tram and bus stops +724 (their road railings are solid and end in
+## lead-ins), buildings +8, the map's own parked cars that stood on a trunk or a lamp the rest (fewer). The kerbside
+## cars of street_cars.json add about 2950 more once bake_street_seats.py writes them again. Fence answers off.
+const TOTAL_TYPED := 43293
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).
@@ -406,6 +411,8 @@ func _initialize() -> void:
 		problems.append("S1 no prebuilt city (map/index.res): run tools/setup_map.sh")
 	# S1, S2: the sectors on both paths.
 	var total := 0
+	var baseline_total := 0
+	var compare_off := FenceAnswers.enabled() and not CityBarriers.fence_v2
 	var soft_total := 0
 	var classes_seen := {}
 	for key in SECTORS:
@@ -430,11 +437,24 @@ func _initialize() -> void:
 			problems.append("S1 %s: faces per class differ: runtime %s, prebuilt %s" % [key, a, b])
 		if verbose:
 			print("  %s: %s" % [key, a])
+		if compare_off:
+			# Keep the exact baseline guard while comparing the shipping colliders on both paths.
+			var saved := FenceAnswers._override
+			FenceAnswers.set_override("off")
+			var baseline: Node3D = runtime.build_sector(key)
+			FenceAnswers._override = saved
+			var faces := _faces(baseline, "fence answers off %s" % key)
+			baseline.free()
+			for cls: StringName in faces:
+				if not String(cls).begins_with("soft:"):
+					baseline_total += int(faces[cls])
 	var want := TOTAL_TYPED if Solidity.barrier_look() != &"classic" else TOTAL
-	total -= _kebab_faces()
+	var kebab_faces := _kebab_faces()
+	total -= kebab_faces
+	baseline_total = baseline_total - kebab_faces if compare_off else total
 	var name := "TOTAL_TYPED" if Solidity.barrier_look() != &"classic" else "TOTAL"
-	if not CityBarriers.fence_v2 and total != want:
-		problems.append("S1 the sectors' faces: %d, recorded %d (a re-bake or a collider change: record it in %s)" % [total, want, name])
+	if not CityBarriers.fence_v2 and baseline_total != want:
+		problems.append("S1 the sectors' baseline faces: %d, recorded %d (a re-bake or a collider change: record it in %s)" % [baseline_total, want, name])
 	# S6 (PR 1799 audit): the small uses LoD2 covers that map_builder.gd draws from OSM instead
 	# (SMALL_OVER_USES, 8 to 60 m2): in the kiosk's sector each override drops exactly one LoD2 run
 	# (0 leaves the box beside the pavilion, 2 would drop a neighbour), and today there is 1.
@@ -474,7 +494,7 @@ func _initialize() -> void:
 		node.free()
 	dressing += await _runtime_bodies()
 	if record:
-		print("solids: --record: %s := %d" % ["TOTAL_TYPED" if Solidity.barrier_look() != &"classic" else "TOTAL", total])
+		print("solids: --record: %s := %d" % [name, baseline_total])
 	var names := classes_seen.keys()
 	names.sort()
 	var per := PackedStringArray()

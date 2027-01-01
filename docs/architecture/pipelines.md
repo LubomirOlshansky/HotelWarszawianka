@@ -107,7 +107,7 @@ compression and auto-LODs off, so the codes in UV2 survive). No .blend is commit
    crowds, city life, police. The activities' scripts are read on a worker meanwhile
    (`LoadYield.LATE`: a script `main.gd` loads during the build belongs on that list), as are the
    sectors round the start that the title waits for (`SectorStreamer._read_early`), and on a
-   first launch the shaders compile beside the build (ADR-0028, ADR-0056).
+   first launch the shaders compile beside the build (ADR-0028, ADR-0057).
 5. Title dismissed: the camera fly-in, the HUD, the guide (`first10.gd`) on a fresh save.
 
 The place scripts (first scene, the Patelnia, Tamka ...) are one step, `_build_places`, which builds the rows of `Places.TABLE` in order with a tick after each and then merges their dressing per sector; a new place is a table row, not a step. A new system adds its `_build_x` at the right place in this list. Anything that reads another

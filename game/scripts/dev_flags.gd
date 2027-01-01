@@ -7,6 +7,7 @@
 extends RefCounted
 
 const Release := preload("res://scripts/release.gd")
+const FenceAnswers := preload("res://scripts/fence_answers.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Lorries := preload("res://scripts/lorries.gd")
@@ -311,6 +312,8 @@ var wedding_flag := ""
 ## Road life (street_pursuit.gd): --pursuit=now (the police after someone else, from close behind, then
 ## on the timer), =loop (one after another), =0 (none), =on (on the timer in a test run too).
 var pursuit_flag := ""
+var motorcade_flag := ""
+var boar_crossing_flag := ""
 var elka_flag := -1.0
 var elka_stall := false
 ## F 2026-12-20 (bike_riders.gd): --bikes=X, that share of the band's town cars are mopeds and
@@ -749,6 +752,9 @@ func note_barrier_look(use_prebuilt: bool) -> void:
 	if baked != Solidity.barrier_look():
 		print("barriers: the prebuilt city is baked %s; %s is ignored on this path" % [baked,
 				"--barriers" if _flag_barriers != &"" else "the palette's barrier_look"])
+	if stamp is Dictionary and stamp.has(FenceAnswers.STAMP_KEY) and stamp[FenceAnswers.STAMP_KEY] != FenceAnswers.enabled():
+		print("fence answers: the prebuilt city is baked with answers %s; rebuild to change them" %
+				("on" if stamp[FenceAnswers.STAMP_KEY] else "off"))
 
 
 ## Reads the command line: main.gd's `_ready`, first thing.
@@ -974,6 +980,9 @@ func parse_with(args: PackedStringArray) -> void:
 			no_ao = true
 		elif arg == "--lite-shaders":
 			GpuQuirks.forced = true  # the Adreno 6xx shaders on any GPU (gpu_quirks.gd)
+		elif arg.begins_with("--street-off="):
+			for part in arg.trim_prefix("--street-off=").split(",", false):
+				GpuQuirks.street_off += "\n#define NO_" + part.to_upper()
 		elif arg == "--nohud":
 			hide_hud = true
 		elif arg == "--no-circles":
@@ -1040,6 +1049,8 @@ func parse_with(args: PackedStringArray) -> void:
 			no_barrier_cull = true
 		elif arg == "--fence-v2":
 			fence_v2 = true
+		elif arg.begins_with(FenceAnswers.FLAG):
+			FenceAnswers.set_override(arg.trim_prefix(FenceAnswers.FLAG))
 		elif arg.begins_with("--barriers="):
 			var value := arg.trim_prefix("--barriers=")
 			if value.is_valid_int():
@@ -1423,7 +1434,7 @@ func parse_with(args: PackedStringArray) -> void:
 			# PR 3a: --chairs=door puts the car on the Spire's staff-door ring (chair_race.gd RING), facing
 			# east along the service drive, unless --at= says otherwise.
 			if chairs_flag.get_slice(":", 0) == "door" and not _has_arg("--at="):
-				var ring: Vector2 = preload("res://scripts/chair_race.gd").RING
+				var ring: Vector2 = preload("res://scripts/chair_table.gd").RING
 				m.start_at = Vector3(ring.x, 0.0, ring.y)
 				if not _has_arg("--heading="):
 					m.start_heading = 76.0
@@ -1541,6 +1552,8 @@ func parse_with(args: PackedStringArray) -> void:
 			wedding_flag = arg.trim_prefix("--wedding=")
 		elif arg.begins_with("--pursuit="):
 			pursuit_flag = arg.trim_prefix("--pursuit=")
+		elif arg.begins_with("--motorcade="):
+			motorcade_flag = arg.trim_prefix("--motorcade=")
 		elif arg == "--elka=stall":
 			elka_stall = true
 		elif arg.begins_with("--elka="):
@@ -1647,7 +1660,9 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--life-log":
 			life_log = true
 		elif arg.begins_with("--boars="):
-			boars_flag = {"off": 0, "auto": 1, "force": 2, "show": 3}.get(arg.trim_prefix("--boars="), 1)
+			var boars := arg.trim_prefix("--boars=")
+			boar_crossing_flag = boars if boars in ["now", "0", "off"] else ""
+			boars_flag = {"off": 0, "0": 0, "now": 0, "auto": 1, "force": 2, "show": 3}.get(boars, 1)
 		elif arg.begins_with("--boar-site="):
 			boar_site = arg.trim_prefix("--boar-site=")
 		elif arg == "--boar-log":
