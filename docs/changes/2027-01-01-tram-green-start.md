@@ -1,5 +1,6 @@
 - The tram tracks where you start on Marszałkowska run through a green bed with steel rails, paved at the crossings, and the stop there has stone paving, a yellow line, a fence and a departure board. The car climbs the bed and feels its edge.
 - Trees no longer grow between tram rails anywhere in the city.
+- Tram masts no longer stand through the green canopies over the platform stairs by Centralna.
 
 ## Backlog
 - fixed: 55 poles and wires over the tram tracks that the laser scan took for trees

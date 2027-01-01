@@ -22,10 +22,24 @@ func _initialize() -> void:
 		for shape: String in ["straight", "curved", "sloped"]:
 			_check_run(kind, shape)
 	_check_crossings()
+	_check_canopies()
 	for problem in failures:
 		print("FAIL: ", problem)
 	print("check_tram_beds: ", "OK" if failures.is_empty() else "FAIL")
 	quit(0 if failures.is_empty() else 1)
+
+
+## No tram mast stands through one of the green canopies by Centralna.
+func _check_canopies() -> void:
+	var map := TestMap.new()
+	for row: Array in Builder.Landmarks.CEN_VAULTS:
+		var at: Vector2 = row[0]
+		var down: Vector2 = row[1]
+		for along: float in [-7.0, 0.0, 7.0]:
+			for aside: float in [-3.0, 0.0, 3.0]:
+				_need(not map._tram_pole_free(at + down * along + down.orthogonal() * aside, {}, {}), "a mast may stand in the canopy at %s" % at)
+		_need(map._tram_pole_free(at + down * 9.0, {}, {}), "no mast may stand past the canopy at %s" % at)
+	map.free()
 
 
 func _check_run(kind: Look.Kind, shape: String) -> void:

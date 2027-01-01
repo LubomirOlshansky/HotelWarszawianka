@@ -6980,13 +6980,15 @@ func _seg_near(grid: Dictionary, p: Vector2, reach: float, cell: float) -> bool:
 
 
 ## Where a tram pole may stand: clear of every track, off every road's asphalt and not through a stop's
-## shelter (Aleje Jerozolimskie by Centralna: the pole came out of the roof).
+## shelter or the green canopies over the stairs by Centralna (the pole came out of the roof).
 func _tram_pole_free(p: Vector2, tgrid: Dictionary, rgrid: Dictionary) -> bool:
 	var list: Array = data.get("shelters", [])
 	for i in range(0, list.size() - 2, 3):
 		var d := p - Vector2(list[i], list[i + 1])
 		if absf(d.x) < 4.0 and absf(d.y) < 4.0 and SHELTER_FOOTPRINT.grow(0.4).has_point(d.rotated(float(list[i + 2]))):
 			return false
+	if Landmarks.under_centralna_vault(p, 0.4):
+		return false
 	return not _seg_near(tgrid, p, TRAM_POLE_CLEAR, 8.0) and not _seg_near(rgrid, p, 0.3, 16.0)
 
 
