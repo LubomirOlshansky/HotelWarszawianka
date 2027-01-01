@@ -17609,6 +17609,7 @@ func _build_street_furniture() -> void:
 		list.append_array([kerbside[i], kerbside[i + 1], kerbside[i + 2], i % 97])
 	var posts := _posts_by_cell()
 	var fences := _fences_by_cell()
+	var near_spots := {}  # cell of 6 m -> places in `spots`, for `_on_other_car`
 	for i in range(0, list.size() - 3, 4):
 		var x := float(list[i])
 		var z := float(list[i + 1])
@@ -17620,6 +17621,8 @@ func _build_street_furniture() -> void:
 			continue  # a landmark's clear spot, or a zone that parks thinner (house types)
 		var yaw := float(list[i + 2])
 		var stood := at + Vector2(sin(yaw), cos(yaw)) * slide
+		if _on_other_car(spots, near_spots, stood, yaw):
+			continue
 		spots.append(Transform3D(Basis(Vector3.UP, yaw), Vector3(stood.x, terrain_height(stood.x, stood.y), stood.y)))
 		yaws.append(yaw)
 		var paint := Models.parked_paint(x, z, int(list[i + 3]))
@@ -19545,7 +19548,7 @@ func _build_props() -> void:
 ## Where the map's tree trunks and lamps stand, by cells of 8 m, for `_post_in_car`.
 func _posts_by_cell() -> Dictionary:
 	var out := {}
-	for source: Array in [[data.get("trees3d", []), 6], [data.get("lamps", []), 2], [Array(_extra_lamps), 3]]:
+	for source: Array in [[data.get("trees3d", []), 6], [data.get("lamps", []), 2], [Array(_extra_lamps), 3], [data.get("bikes", []), 3]]:
 		var rows: Array = source[0]
 		for i in range(0, rows.size() - 1, int(source[1])):
 			var p := Vector2(rows[i], rows[i + 1])
@@ -19568,6 +19571,29 @@ static func _post_in_car(posts: Dictionary, at: Vector2, yaw: float) -> bool:
 				var local := (p - at).rotated(yaw)
 				if absf(local.x) < 0.95 and absf(local.y) < 2.25:
 					return true
+	return false
+
+
+## Whether a car at `at` would stand inside one placed already (the map has 61 such pairs); if not, it takes its place
+## in `cells` as the next of `spots`.
+static func _on_other_car(spots: Array, cells: Dictionary, at: Vector2, yaw: float) -> bool:
+	var home := Vector2i((at / 6.0).floor())
+	var mine: Array[Vector2] = [Vector2(sin(yaw), cos(yaw)), Vector2(cos(yaw), -sin(yaw))]
+	for cx in range(-1, 2):
+		for cz in range(-1, 2):
+			for i: int in cells.get(home + Vector2i(cx, cz), []):
+				var t: Transform3D = spots[i]
+				var away := Vector2(t.origin.x, t.origin.z) - at
+				var theirs: Array[Vector2] = [Vector2(t.basis.z.x, t.basis.z.z), Vector2(t.basis.x.x, t.basis.x.z)]
+				var gap := -INF
+				for axis: Vector2 in [mine[0], mine[1], theirs[0], theirs[1]]:
+					gap = maxf(gap, absf(away.dot(axis)) - 2.15 * (absf(mine[0].dot(axis)) + absf(theirs[0].dot(axis)))
+							- 0.88 * (absf(mine[1].dot(axis)) + absf(theirs[1].dot(axis))))
+				if gap < -0.1:
+					return true
+	if not cells.has(home):
+		cells[home] = []
+	(cells[home] as Array).append(spots.size())
 	return false
 
 

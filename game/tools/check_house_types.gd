@@ -839,6 +839,13 @@ func _whole_windows() -> void:
 		var fence := {Vector2i.ZERO: [PackedVector2Array([Vector2(-3, row[0]), Vector2(3, row[0])])]}
 		var slide: float = MapBuilder._off_fence(fence, Vector2.ZERO, 0.0)
 		_expect(is_nan(slide) if is_nan(row[1]) else absf(slide - float(row[1])) < 0.01, "a car %.1f m from a fence slides %.2f m, not %.2f" % [row[0], row[1], slide])
+	var placed: Array = []
+	var cells := {}
+	for row: Array in [[0.0, false], [1.0, true], [2.4, false]]:
+		var inside: bool = MapBuilder._on_other_car(placed, cells, Vector2(row[0], 0.0), 0.0)
+		_expect(inside == bool(row[1]), "a car %.1f m beside another: inside it %s" % [row[0], inside])
+		if not inside:
+			placed.append(Transform3D(Basis.IDENTITY, Vector3(row[0], 0.0, 0.0)))
 
 
 func _lod2_wall_arrays() -> Array:

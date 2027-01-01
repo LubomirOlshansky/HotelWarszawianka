@@ -599,9 +599,13 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	float flowers = clutter * step(0.5, pa.w) * step(hash12(cell + 8.8), 0.18) * win * step(wy, wb + 0.26);
 	vec3 bloom = mix(srgb_to_linear(vec3(0.25, 0.42, 0.18)), srgb_to_linear(vec3(0.78, 0.16, 0.14)), step(0.55, fract(dx * 3.1)));
 	upper = mix(upper, mix(srgb_to_linear(vec3(0.35, 0.22, 0.15)), bloom, step(wb + 0.11, wy)), flowers);
-	float wash = clutter * recess * step(hash12(cell + 6.6), 0.4) * step(abs(wy - 1.45), 0.2) * step(fract(dx * 2.2), 0.72);
-	vec3 cloth = mix(mix(vec3(0.85), srgb_to_linear(vec3(0.3, 0.45, 0.75)), step(0.33, fract(dx * 0.7 + s))), srgb_to_linear(vec3(0.8, 0.35, 0.4)), step(0.7, fract(dx * 0.7 + s)));
-	upper = mix(upper, cloth * dim, wash);
+	// Washing on a line: pieces of their own length, in washed-out colours, each pinned to the cord over it.
+	float piece = floor(dx * 2.6);
+	float bit = fract(piece * 0.37 + s * 7.0 + cell.y * 0.23);
+	float hung = clutter * recess * step(hash12(cell + 6.6), 0.2);
+	float wash = hung * step(1.62 - 0.2 - 0.45 * bit, wy) * step(wy, 1.62) * step(0.12, fract(dx * 2.6)) * step(0.25, fract(bit * 5.3));
+	vec3 cloth = mix(mix(vec3(0.56, 0.54, 0.48), vec3(0.16, 0.21, 0.30), step(0.5, bit)), vec3(0.34, 0.17, 0.13), step(0.82, bit));
+	upper = mix(upper, mix(vec3(0.10), cloth, wash) * dim, max(wash, hung * step(abs(wy - 1.63), 0.014)));
 	float dish = clutter * postwar * recess * step(hash12(cell + 2.9), 0.1) * step(length(vec2(dx - sp * 0.25, wy - 1.7)), 0.3);
 	upper = mix(upper, srgb_to_linear(vec3(0.85, 0.85, 0.83)), dish);
 	}

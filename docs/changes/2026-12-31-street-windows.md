@@ -20,6 +20,7 @@
 - Awnings hang above a walker's head.
 - No more pale patches and wedges of pavement in the asphalt.
 - Upstairs there are curtains and blinds, and lit rooms are brighter under their ceilings.
+- Shop windows and doors of many street blocks are no longer hidden behind a stone band a metre and a half high.
 
 ## Backlog
 - fixed: walls with no house type (parts of houses, yard houses) drew flat dark rectangles for windows; they take a house type's drawing now. Their share of lit rooms at night is the house type's own; before, any untyped wall over 35 m was lit like an office
@@ -57,3 +58,6 @@
 - fixed: asphalt followed the ground at its corners only and sank up to 0.6 m into it over a crest (`_edge_sag` in `map_builder.gd`); between a kerb and the road's ribbon bare pavement showed (`_build_road_gaps`)
 - fixed: about 2 % of the measured house walls bend a little, and their two halves each got window axes of their own, so a slanted edge cut windows and doors into wedges; halves that share such an edge are one wall now (`_fit_lod2_bays`; `check_house_types.gd` holds it)
 - fixed: 170 of the map's parked cars stood through a fence, wall or hedge; they move up to 0.8 m along themselves, or the bay stays empty (`_off_fence`)
+- fixed: 125 of 434 modelled street blocks carry a stone band along the foot of their walls, up to 2.2 m high, and it covered the doors and shop windows their walls draw (`_foot_band` in `landmarks/fronts.gd`)
+- fixed: 61 pairs of the map's parked cars stood inside each other, others on a bike rack; the second one of a pair and those bays stay empty (`_on_other_car`, `_posts_by_cell`)
+- fixed: washing on loggias hung in the air as a row of bright flags; it hangs on a cord now, in washed-out colours, on half as many
