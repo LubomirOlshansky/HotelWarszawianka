@@ -739,6 +739,12 @@ func _check_first_launch() -> void:
 	# What was asked for is collected after the build, whichever view the player keeps, and when the game goes.
 	LoadYield._late_left = LoadYield.LATE.slice(0, 1)
 	LoadYield.late_more()
+	# A script is taken a frame after it is in, never in the same one (the engine's load token, TD-22).
+	while ResourceLoader.load_threaded_get_status(LoadYield._late_coming[0]) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		OS.delay_msec(5)
+	LoadYield.late_more()
+	if LoadYield._late_coming.is_empty():
+		problems.append("loading bar: a script read beside the build is taken in the frame it comes in")
 	for i in 2000:
 		if LoadYield._late_coming.is_empty():
 			break

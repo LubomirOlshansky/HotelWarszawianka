@@ -58,6 +58,8 @@ const LATE: Array[String] = ["tajny_klient", "landmarks/jarmark", "shisha", "ev_
 const LATE_AT_ONCE := 2
 static var _late_left: Array[String] = []
 static var _late_coming: Array[String] = []
+## Those of them that were in a frame ago.
+static var _late_done := {}
 ## Held until the build is done, or a script would be let go before the build asks for it.
 static var _late_in: Array[Resource] = []
 
@@ -68,12 +70,18 @@ static func late_start() -> void:
 	late_more()
 
 
-## Take what came in and ask for more: every frame of the title.
+## Take what came in and ask for more: every frame of the title. A script is taken a frame after it is in: the
+## engine's worker lets go of its note of the request (a load token) a moment after it says so, and when the build
+## had waited for that script too, the worker was sometimes the last to let go and the note stayed in memory for good
+## (Godot 4.7.2 `_run_load_task`; 16 of 1,200 on a busy machine, none of 1,200 a frame later; tech-debt TD-22).
 static func late_more() -> void:
 	for path: String in _late_coming.duplicate():
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		if _late_done.has(path):
+			_late_done.erase(path)
 			_late_coming.erase(path)
 			_late_in.append(ResourceLoader.load_threaded_get(path))
+		elif ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_late_done[path] = true
 	while not _late_left.is_empty() and _late_coming.size() < LATE_AT_ONCE:
 		var path := "res://scripts/%s.gd" % _late_left.pop_front()
 		if ResourceLoader.load_threaded_request(path) == OK:
@@ -576,6 +584,7 @@ static func let_go() -> void:
 	for path: String in _late_coming:
 		ResourceLoader.load_threaded_get(path)
 	_late_coming.clear()
+	_late_done.clear()
 	_late_in.clear()
 
 
