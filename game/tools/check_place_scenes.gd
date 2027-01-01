@@ -20,6 +20,7 @@ const PlaceScenes := preload("res://scripts/place_scenes.gd")
 const Cast := preload("res://scripts/scene_cast.gd")
 const QueueCast := preload("res://scripts/queue_cast.gd")
 const Props := preload("res://scripts/scene_props.gd")
+const ScenePeople := preload("res://scripts/scene_people.gd")
 const Models := preload("res://scripts/models.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 const Rules := preload("res://scripts/road_rules.gd")
@@ -124,6 +125,9 @@ func _go() -> void:
 			_file(one, lines)
 		if not problems.is_empty():
 			break
+		# The look's bits mean other clothes to each figure: a queue once dressed by the walkers' bits wore berets.
+		for row: Dictionary in entry["cast"]:
+			_expect(row.has("thing") or ScenePeople.ROLES.has(row.get("role", row["id"])) or ScenePeople.TAG_ROLES.has(row["id"]), "%s: %s has no clothes" % [entry["id"], row["id"]])
 		_queue(entry, city)
 		for gag: String in entry["gags"]:
 			if not gags.has(gag + entry["things"]):
