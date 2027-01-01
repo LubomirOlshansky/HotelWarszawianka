@@ -448,6 +448,8 @@ func _run() -> void:
 	_flow()
 	_sources()
 	_check_report()
+	_trap_levels()
+	_first_contact_retry()
 	await _check_halos()
 	await _machine()
 	await _chase_regressions()
@@ -1663,6 +1665,35 @@ func _roadblock() -> void:
 ## Police on the minimap (F 2026-12-22): only a car that can see an offence is a patrol's shield, a
 ## radar shows its strip only while it could stop the car, the V is one mark with its two cars apart
 ## from the chasers' dots, and the limit sign is up and red only when the police near would act.
+## A radar only stops drivers on the officer's level, and authored traps snap to open roads.
+func _trap_levels() -> void:
+	_fresh(true)
+	var city: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	var fake_graph: LaneGraph = p.graph
+	p.graph = LaneGraph.new(city["graph"], map)
+	var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Police.TRAPS_PATH))
+	for row: Dictionary in rows["traps"]:
+		if not row.has("officer"):
+			continue
+		var trap: Dictionary = p._trap_from(row)
+		_case("open radar road %d" % row["id"], not trap.is_empty() and p.graph.e_tn[trap["edge"]] < 0,
+				"the officer must snap to an open road")
+	p.graph = fake_graph
+	var u: Unit = _patrol(525.0)
+	u.set_role("trap")
+	var t := {"id": 9, "car": Vector2(525.0, 9.0), "officer": Vector2(522.0, 9.0), "dir": Vector2.RIGHT,
+			"limit": 13.9, "rearm": 0.0, "unit": u, "slot": -1, "known": true, "waving": false}
+	p.traps = [t]
+	car.vel = Vector3(100.0 / 3.6, 0.0, 0.0)
+	car.position.y = -8.0
+	p._traps_frame()
+	_case("radar above another road", p.calm() and p.trap_flashes == 0, "a radar measured through the ceiling")
+	car.position.y = 0.0
+	p._traps_frame()
+	_case("radar on the same road", p.phase == Police.Phase.LIZAK and p.trap_flashes == 1,
+			"an officer on the driver's road should wave the lizak")
+
+
 func _police_map() -> void:
 	_fresh()
 	# A street race sends the patrols home: the traffic level read at every look round must not call them back.
@@ -2583,6 +2614,30 @@ func _part_two() -> void:
 	_world.free()
 	_world = null
 	print("P14 part two: %d cases" % (_cases - before))
+
+
+## A short dead end exhausts the quick retries. A later open road still gets the first contact.
+func _first_contact_retry() -> void:
+	var road := {"nodes": [480.0, 0.0, 540.0, 0.0, 600.0, 0.0, 2000.0, 0.0],
+			"scc": [1, 1, 1, 1], "ctrl": [], "poles": [], "portals": [], "edges": [
+				{"a": 0, "b": 1, "p": [480.0, 0.0, 540.0, 0.0], "k": "primary", "n": 2, "lw": 3.25,
+					"o": 1.6, "v": 13.9, "s0": 1.0, "s1": 59.0, "name": "Krótka"},
+				{"a": 2, "b": 3, "p": [600.0, 0.0, 2000.0, 0.0], "k": "primary", "n": 2, "lw": 3.25,
+					"o": 1.6, "v": 13.9, "s0": 1.0, "s1": 1399.0, "name": "Długa"}]}
+	_fresh(false, road)
+	traffic.screen = false
+	p._edge = 0
+	p._s = 20.0
+	p._first_wait = 0.0
+	for i in Police.FIRST_TRIES + 1:
+		p._first_frame(2.1)
+	var waiting: bool = p._first.is_empty() and p.first_armed() and is_equal_approx(p._first_wait, Police.FIRST_RETRY)
+	car.position.x = 800.0
+	p._edge = 1
+	p._s = 200.0
+	p._first_frame(Police.FIRST_RETRY + 0.1)
+	_case("first contact retries", waiting and not p._first.is_empty() and p._first_tries == 0,
+			"a dead end spent the first contact's placement retries")
 
 
 ## Use the existing gamepad command when Dialogue Manager offers two actual replies.

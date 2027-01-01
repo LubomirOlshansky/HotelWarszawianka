@@ -576,7 +576,7 @@ func _hub_tick(hour: float, day: int, view: Vector2, car: Vector2, flying: bool)
 			"parked":
 				if age >= leave:
 					_leave(i, b, car, flying)
-				elif far and not d.visible:
+				elif far and not _in_picture(d.pos):
 					d.persistent = false
 					traffic.remove(d)
 					b["d"] = null
@@ -605,13 +605,18 @@ func standing_now() -> int:
 	return n
 
 
+## A parked or arriving bus stays out of the clear view, including its overhang.
+func _in_picture(p: Vector3) -> bool:
+	return traffic.birth_visible(p, 3.2, 6.0)
+
+
 ## A ring bus for bay i: an out-of-sight traffic bus taken over, or one from the pool; parked at
 ## the bay (out of sight, or a --night-hub gathering: `at_once`) or driven in from upstream.
 func _bring(i: int, b: Dictionary, at_once: bool) -> void:
 	var bay: Dictionary = bays[i]
 	var at: Vector3 = bay["at"]
 	at.y = map.ground_height(at.x, at.z) if map != null else 0.0
-	var park: bool = at_once or not traffic.on_screen(at, 3.2)
+	var park: bool = at_once or not _in_picture(at)
 	var e: int = bay["e"]
 	var lane: int = bay["lane"]
 	var s: float = bay["s"]
@@ -624,7 +629,7 @@ func _bring(i: int, b: Dictionary, at_once: bool) -> void:
 			var ue: int = up[0]
 			var us := clampf(float(up[1]), graph.e_s0[ue] + 2.0, graph.e_s1[ue] - 2.0)
 			var q := graph.point_at(ue, us, graph.lane_offset(ue, graph.e_lanes[ue] - 1))
-			if not traffic.on_screen(Vector3(q.x, at.y, q.y), 3.2) and traffic._lane_clear(ue, graph.e_lanes[ue] - 1, us, 16.0, q):
+			if not _in_picture(Vector3(q.x, at.y, q.y)) and traffic._lane_clear(ue, graph.e_lanes[ue] - 1, us, 16.0, q):
 				from = [ue, graph.e_lanes[ue] - 1, us]
 				break
 		if from.is_empty():
@@ -658,7 +663,8 @@ func _bring(i: int, b: Dictionary, at_once: bool) -> void:
 ## A traffic bus out of sight and doing nothing for us, or null.
 func _recruit() -> Traffic.Driver:
 	for d: Traffic.Driver in traffic.buses():
-		if d.tag == "" and not d.visible and not d.parked and not d.persistent and d.halt_e < 0:
+		if d.tag == "" and not d.parked and not d.persistent and d.halt_e < 0 \
+				and not traffic.birth_visible(d.pos, d.size.y, d.length * 0.5):
 			return d
 	return null
 
@@ -687,7 +693,7 @@ func _end_ring() -> void:
 	for b: Dictionary in ring["buses"]:
 		var d: Traffic.Driver = b["d"]
 		if d != null and Traffic.same(d, Traffic.Kind.BUS, int(b["slot"])) and d.tag == "hub":
-			if d.parked and not d.visible:
+			if d.parked and not _in_picture(d.pos):
 				d.persistent = false
 				traffic.remove(d)
 			elif d.parked:
@@ -825,7 +831,7 @@ func _call_bus(i: int, car3: Vector3) -> void:
 			var ue: int = up[0]
 			var us := clampf(float(up[1]), graph.e_s0[ue] + 2.0, graph.e_s1[ue] - 2.0)
 			var q := graph.point_at(ue, us, graph.lane_offset(ue, graph.e_lanes[ue] - 1))
-			if not traffic.on_screen(Vector3(q.x, car3.y, q.y), 3.2) and traffic._lane_clear(ue, graph.e_lanes[ue] - 1, us, 16.0, q):
+			if not _in_picture(Vector3(q.x, car3.y, q.y)) and traffic._lane_clear(ue, graph.e_lanes[ue] - 1, us, 16.0, q):
 				pick = traffic.add_bus(ue, graph.e_lanes[ue] - 1, us)
 				if pick != null:
 					pick.v = graph.e_speed[ue] * 0.6
@@ -920,6 +926,11 @@ func _stop_figures(hour: float) -> void:
 			sig += "%d:%d," % [i, n]
 	if sig == _figures_sig:
 		return
+	# The boarders still own the waiting slots from the last layout.
+	for ss: Dictionary in sessions:
+		for f: Dictionary in ss["board"]:
+			if not f.get("done", false):
+				return
 	_figures_sig = sig
 	_wait_fig.clear()
 	var slot := 0
@@ -1040,17 +1051,25 @@ func _begin_session(d: Traffic.Driver, i: int) -> void:
 	var pax := passengers(int(st["key"]), d.slot, visit, waiting.size())
 	if not _near.has(i) or walkers == null:
 		return  # nobody in sight: the stand is just a stand
-	var ss := {"d": d, "slot": d.slot, "stop": i, "t0": _now, "off": [], "board": [], "used": []}
+	var ss := {"d": d, "slot": d.slot, "stop": i, "t0": _now, "off": [], "board": []}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(st["key"]) * 7 + visit
 	var along := Vector2(-(st["side"] as Vector2).y, (st["side"] as Vector2).x)
 	var away := along * (1.0 if rng.randf() < 0.5 else -1.0)
+	var held := {}
+	for live: Dictionary in sessions:
+		for f: Dictionary in live["off"]:
+			if not f.get("done", false):
+				held[f["slot"]] = true
+	var slot := WAIT_SLOTS
 	for k in pax.x:
-		var slot := WAIT_SLOTS + k
+		while held.has(slot):
+			slot += 1
 		if slot >= Pedestrians.STOPS:
 			break
 		(ss["off"] as Array).append({"slot": slot, "t0": _now + 0.8 + 0.7 * k, "dur": WALK_AWAY / WALK_PACE, "away": away * (WALK_AWAY + rng.randf_range(-1.0, 2.0)),
 				"side": rng.randf_range(0.0, 0.8), "shirt": Color(Pedestrians.SHIRTS[rng.randi() % Pedestrians.SHIRTS.size()]), "tr": rng.randf(), "from": null})
+		slot += 1
 	# The last waiting figures board once the passengers are off (about 40% into the stand).
 	var begin := _now + maxf(3.0, d.halt_wait * 0.4)
 	for k in pax.y:
@@ -1067,7 +1086,8 @@ func _end_session(k: int) -> void:
 	if walkers == null:
 		return
 	for f: Dictionary in ss["off"]:
-		walkers.clear_stop(int(f["slot"]))
+		if not f.get("done", false):
+			walkers.clear_stop(int(f["slot"]))
 	_figures_sig = ""
 
 
@@ -1082,7 +1102,7 @@ func _session_tick() -> void:
 		var door := Vector2(d.pos.x, d.pos.z) + fwd * (d.length * 0.5 - DOOR_BACK) + right * DOOR_OUT
 		for f: Dictionary in ss["off"]:
 			var t := _now - float(f["t0"])
-			if t < 0.0:
+			if t < 0.0 or f.get("done", false):
 				continue
 			if f["from"] == null:
 				f["from"] = door
@@ -1092,6 +1112,7 @@ func _session_tick() -> void:
 			var u := t / float(f["dur"])
 			if u >= 1.0:
 				walkers.clear_stop(int(f["slot"]))
+				f["done"] = true
 				continue
 			var q := a.lerp(to, u)
 			var dir := (to - a).normalized()

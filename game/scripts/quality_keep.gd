@@ -488,9 +488,12 @@ func _street_sample(dt: float, moving: bool, temperature: int) -> String:
 
 
 ## Once a frame, from main.gd `_govern`: the guard's clearing and the heavy level's one note.
-func frame(m: Object, dt: float, temporary_camera := false) -> void:
+func frame(m: Object, dt: float, temporary_camera := false, photo := false) -> void:
 	# The bench clock can span a load or a suspended app. Never score that as slow play.
 	if dt <= 0.0 or dt >= Governor.GAP:
+		_live_reset()
+		return
+	if photo:
 		_live_reset()
 		return
 	# Astra bug hunt 2026-12-07 D06: credit play frames, with a cap so one stall cannot clear the guard.
