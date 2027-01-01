@@ -1449,6 +1449,7 @@ func _run() -> void:
 	_check_speed_five()
 	_check_android_points()
 	_check_feedback_lines()
+	_check_photo_save_words()
 	_check_flight_status()
 	_check_quest_mark()
 	_check_full_quest_mark()
@@ -1852,6 +1853,7 @@ func _check_quiet_hud(hud: Hud) -> void:
 	if taps[0] != 1 or not hud.gas or hud._free_touches.has(1):
 		problems.append("switching view loses a held pedal, doubles a tap or starts a pinch")
 	_press(hud, 0, hud._gas_centre(), false)
+	_check_shared_pedals(hud)
 	var maps := [0]
 	var opened := func() -> void: maps[0] += 1
 	hud.map_pressed.connect(opened)
@@ -1893,6 +1895,41 @@ func _check_quiet_hud(hud: Hud) -> void:
 	hud.open_radio()
 	hud._relayout()
 	_check_view_row(hud)
+
+
+## Either finger can leave a shared pedal while the other keeps it held.
+func _check_shared_pedals(hud: Hud) -> void:
+	for pedal: String in ["gas", "brake"]:
+		var at := hud._gas_centre() if pedal == "gas" else hud._brake_centre()
+		for first_up: int in [0, 1]:
+			_press(hud, 0, at, true)
+			_press(hud, 1, at, true)
+			_press(hud, first_up, at, false)
+			if not bool(hud.get(pedal)):
+				problems.append("MENU-08: %s dropped while finger %d still held it" % [pedal, 1 - first_up])
+			_press(hud, 1 - first_up, at, false)
+			if bool(hud.get(pedal)):
+				problems.append("MENU-08: %s stayed down after both releases" % pedal)
+		_press(hud, 0, at, true)
+		_press(hud, 1, at, true)
+		hud.release_all()
+		if bool(hud.get(pedal)):
+			problems.append("MENU-08: %s survived release_all" % pedal)
+		_press(hud, 0, at, true)
+		_press(hud, 0, at, false)
+		if bool(hud.get(pedal)):
+			problems.append("MENU-08: %s kept a stale finger after release_all" % pedal)
+	var gas_at := hud._gas_centre()
+	_press(hud, 0, gas_at, true)
+	_press(hud, 1, hud._brake_centre(), true)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 1
+	drag.position = gas_at
+	hud._input(drag)
+	_press(hud, 1, gas_at, false)
+	if not hud.gas or hud.brake:
+		problems.append("MENU-08: sliding from brake to held gas dropped the original gas finger")
+	_press(hud, 0, gas_at, false)
 
 
 func _check_view_row(hud: Hud) -> void:
@@ -2890,9 +2927,12 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 		e.position = at
 		return e
 	ev.call(touch.call(0, mid, true))
-	ev.call(drag.call(0, mid + Vector2(100.0, 0.0)))
-	ev.call(touch.call(0, mid + Vector2(100.0, 0.0), false))
-	var moved: float = (c0 - fm.centre).x * ppm0
+	var pan_start := mid + Vector2(20.0 * pt, 0.0)
+	ev.call(drag.call(0, pan_start))
+	var pan_centre: Vector2 = fm.centre
+	ev.call(drag.call(0, pan_start + Vector2(100.0, 0.0)))
+	ev.call(touch.call(0, pan_start + Vector2(100.0, 0.0), false))
+	var moved: float = (pan_centre - fm.centre).x * ppm0
 	if absf(moved - 100.0) > 1.0:
 		problems.append("%s: a 100 px pan moved the map %.1f px" % [where, moved])
 	# iPhone 14 Dec: zoomed in, a pan stops at the city's edge (no band of off-map colour).
@@ -3671,6 +3711,23 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 		await process_frame
 		if quits.size() != 1 or fm.visible:
 			problems.append("%s: the second tap on QUIT did not quit and close the map" % where)
+	hud_pad(true)
+	reopen.call()
+	fm.open_screen()
+	await process_frame
+	await _check_screen_layout(scr, where + " now with pad", pt, safe)
+	var pad_quit := scr.find_child("quit_quest", true, false) as Button
+	if pad_quit == null or not pad_quit.text.begins_with(scr.Gamepad.key("y")):
+		problems.append("%s MENU-04: the QUIT button needs its Y hint" % where)
+	if not scr.pad(JOY_BUTTON_Y) or quits.size() != 1 or not fm.visible:
+		problems.append("%s MENU-04: the first Y should arm QUIT" % where)
+	if not scr.pad(JOY_BUTTON_Y) or quits.size() != 2 or fm.visible:
+		problems.append("%s MENU-04: the second Y should quit and close the map" % where)
+	fm.quit_what = []
+	scr.quit_what = []
+	if scr.pad(JOY_BUTTON_Y):
+		problems.append("%s MENU-04: Y should be free without a quest to quit" % where)
+	hud_pad(false)
 	fm.quit_quest.disconnect(on_quit)
 	fm.quit_what = []
 	f["now"] = {}
@@ -3832,7 +3889,7 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 			fm._process(0.05)
 			t += 0.05
 	var cases := [["let go early", 0.3, "early"], ["dragged", 1.0, "drag"], ["two fingers", 1.0, "two"],
-			["refused", 1.0, "refused"], ["held", 1.0, "held"], ["C07 MY CAR held", 1.0, "car"],
+			["refused", 1.0, "refused"], ["held", 1.0, "held"], ["finger drifts", 1.0, "drift"], ["C07 MY CAR held", 1.0, "car"],
 			["MAC-5 interrupted hold", 1.0, "focus"], ["MAC-5 interrupted pinch", 1.0, "pause"]]
 	for c: Array in cases:
 		hud.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array())
@@ -3849,11 +3906,17 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 				problems.append("%s hold C07: MY CAR is not over a teleportable spot" % where)
 		var want: Vector2 = fm.to_map(at)
 		touch.call(0, at, true)
-		if c[2] == "drag":
+		if c[2] in ["drag", "drift"]:
 			var d := InputEventScreenDrag.new()
 			d.index = 0
-			d.position = mid + Vector2(30.0 * pt, 0.0)
+			d.position = mid + Vector2((30.0 if c[2] == "drag" else 10.0) * pt, 0.0)
+			var before: Vector2 = fm.centre
 			fm._input(d)
+			if c[2] == "drag":
+				d.position += Vector2(20.0 * pt, 0.0)
+				fm._input(d)
+				if not fm.centre.is_equal_approx(before - Vector2(20.0 * pt / fm.ppm, 0.0)):
+					problems.append("%s MENU-07: a pan jumped when leaving hold slop" % where)
 		elif c[2] == "two":
 			touch.call(1, mid + Vector2(80.0 * pt, 0.0), true)
 		elif c[2] == "focus":
@@ -3876,12 +3939,12 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 						problems.append("%s hold: the note and %s overlap" % [where, k])
 		touch.call(0, at, false)
 		touch.call(1, mid, false)
-		var want_n := 1 if c[2] == "held" else 0
+		var want_n := 1 if c[2] in ["held", "drift"] else 0
 		if got.size() != want_n:
 			problems.append("%s hold %s: teleport emitted %d times (want %d)" % [where, c[0], got.size(), want_n])
 		elif want_n == 1:
 			if got[0].distance_to(want) > 0.5:
-				problems.append("%s hold: teleported to %s, the finger was over %s" % [where, got[0], want])
+				problems.append("%s MENU-07 hold: teleported to %s, the finger began over %s" % [where, got[0], want])
 			if fm.visible:
 				problems.append("%s hold: the map stayed open after the teleport" % where)
 		if fm.visible:
@@ -3909,6 +3972,15 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 	fm.teleport.disconnect(on_jump)
 	fm.can_teleport = Callable()
 	return 1
+
+
+## An ordinary photo without a file must report a failure in either language.
+func _check_photo_save_words() -> void:
+	var failed := Fotka.saved_words("")
+	var saved := Fotka.saved_words("user://photo.png")
+	for i in 2:
+		if str(failed[i]).is_empty() or failed[i] == saved[i]:
+			problems.append("MOB-03: Photo Mode claims success without a saved path")
 
 
 ## Loop MW-6: Fotka open (the HUD hidden): its buttons 44 pt and inside the safe area, nothing

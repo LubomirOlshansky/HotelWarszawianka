@@ -27,6 +27,7 @@ const RoofLoads := preload("res://scripts/roof_loads.gd")  # Mirek's loads on th
 const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Access := preload("res://scripts/access.gd")
 const LorryModel := preload("res://scripts/lorry_model.gd")
+const Upgrades := preload("res://scripts/upgrades.gd")
 
 const PAINT := 0.0
 const FIXED := 1.0
@@ -2577,6 +2578,7 @@ static var lent_bodies: Dictionary[String, Callable] = {}
 ## Road and garage use the current tier at build time. Car sheets request full detail.
 static func _player_bodies(paint: Array, stripes: Array, kind: String, wing: bool,
 		rich: bool) -> Array[ArrayMesh]:
+	wing = wing and kind.trim_prefix("player_") not in Upgrades.OWN_WING
 	if (rich or kind in ALWAYS_RICH) and has_rich_body(kind):
 		# A rich body takes ~30 ms to build on a desktop CPU (several times that on a weak phone),
 		# so each (kind, paint, stripes, wing) is built once and kept (audit 18 Dec, PR #1687).
@@ -2657,9 +2659,8 @@ static func _player_bodies(paint: Array, stripes: Array, kind: String, wing: boo
 						s.box(Vector3(sgn * (W + 0.02), wy0 + sin(a) * rr, z + cos(a) * rr), Vector3(0.05, 0.1, 0.16), paint)
 			var cap_at := Vector3(W + 0.035, float(p["belt_y"]) - 0.16, float(p["axle_r"]) - 0.05)
 			s.box(cap_at, Vector3(0.02, 0.13, 0.13), fin(Color("#d4d7dc")))
-	# The bought GT wing: on the hatch over the tailgate's top, on the others over the boot lid;
-	# the Bawarka keeps its own wing.
-	if wing and kind != "player_bawarka":
+	# The bought GT wing: over the hatch's tailgate or the other cars' boot lids.
+	if wing:
 		var hatchy := kind in ["player", "player_bolonez", "player_paszat"]
 		var wy: float = roof_y + 0.28 if hatchy else tail_y + 0.42
 		var wz: float = float(p["roof_z1"]) + 0.02 if hatchy else tail_z - 0.3
@@ -4191,7 +4192,7 @@ static func _sculpt_meshes(kind: String, paint: Array, stripes: Array, wing: boo
 					s.box(Vector3(sgn * 0.97, 0.46, z - e * 0.15), Vector3(0.06, 0.2, 0.3), chrome)
 				_plate(s, Vector3(0.0, 0.46, z + e * 0.072), Vector2(0.5, 0.11), Vector3(0, 0, e), fin(PLATE))
 	# The bought GT wing, on the cars that have no wing of their own (over the boot or the roof's end).
-	if wing and kind not in ["player_bawarka", "player_mruczelago"]:
+	if wing:
 		var hatchy := kind in ["player_bolonez", "player_paszat"]
 		var wz: float = (float(c["house"][c["house"].size() - 2][0]) + 0.05) if hatchy else (zr - 0.3)
 		var foot: float = float(c["house"][c["house"].size() - 2][2]) if hatchy else _top_y(c, zr - 0.3, 0.5)

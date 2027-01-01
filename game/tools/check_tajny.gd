@@ -1277,8 +1277,13 @@ func _delivery_choice() -> void:
 		if screen == null:
 			continue
 		_choice_fits(screen)
+		if i == ui.DISMISS:
+			_expect(guide.back() and guide._delivery_pick() == pick.PENDING, "Back during the choice grace period picks nothing")
 		_choice_waits(guide, screen, i)
-		screen.buttons[i].pressed.emit()
+		if i == ui.DISMISS:
+			_expect(guide.back(), "Back after the grace period dismisses the choice")
+		else:
+			screen.buttons[i].pressed.emit()
 		screen.buttons[i].pressed.emit()
 		_expect(not held[0] and not hud.alone_now() and guide._delivery_screen == null and beats.size() == 2,
 				"one shown event and one pick, even on a double press")

@@ -770,7 +770,7 @@ func take_peeked(offer: Dictionary = {}) -> bool:
 
 func _take_ride(r: Dictionary, source: String) -> bool:
 	var preview := source == "handoff"
-	if r.is_empty() or not (idle() and _free() if preview else can_request()) or r["n"] != _base + _offers + int(preview) \
+	if r.is_empty() or not can_request() or r["n"] != _base + _offers + int(preview) \
 			or (preview and chosen_pin.is_valid() and not chosen_pin.call().is_empty()) or not _can_board(r, _car_lane()):
 		offer_step("phone", "blocked", source)
 		return false

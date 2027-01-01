@@ -3757,6 +3757,13 @@
       }
     ],
     [
+      "Ten wóz ma swój spojler. GT założysz na inne auta.",
+      "This car keeps its wing. The GT fits your other cars.",
+      {
+        "only": "wing_own"
+      }
+    ],
+    [
       "Świeci! Teraz każdy parking to pokaz. Sąsiedzi zachwyceni.",
       "It glows! Every car park is a show now. The neighbours love it.",
       {
@@ -9368,8 +9375,8 @@
     ["Na Marszałkowskiej i błękitne stoją.", "On Marszałkowska even blue lights wait."],
     ["Kiedyś też tak wiozłem słoiki od mamy.", "I once escorted Mum's jars home like that."],
     ["Jeszcze Syrenka im pomacha.", "Even the Warsaw Mermaid will wave them past."],
-    ["Ostry. Tylko cebuli nie dawaj.", "Hot sauce. Hold the onion.", {"only": "kebab"}],
-    ["Trzy mieszane. Do ostatniego auta.", "Three mixed. For the last car.", {"only": "kebab"}]
+    ["Ostry. Tylko cebuli nie dawaj.", "Hot sauce. Hold the onion.", {"only": "kebab", "short": ["Ostry, bez cebuli.", "Hot sauce, no onion."]}],
+    ["Trzy mieszane. Do ostatniego auta.", "Three mixed. For the last car.", {"only": "kebab", "short": ["Trzy mieszane na wynos.", "Three mixed to go."]}]
   ],
   "road_life": [
     ["KARETKA Z TYŁU · ZJEDŹ NA BOK", "AMBULANCE BEHIND · PULL ASIDE", {"only": "amb_behind"}],

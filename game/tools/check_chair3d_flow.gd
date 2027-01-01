@@ -905,6 +905,18 @@ func _slip_rows() -> void:
 		for i in 4:
 			if rows[i][0][1] != "%+d %s" % [[1, 2, 3, -1][i], Words.w("pln")]:
 				_fails.append("payout %d lost its value or its own row" % i)
+	var before := Lang.code
+	var spent: Array = Hud.Sim.ui("slip_spent")
+	for code: String in Lang.CODES:
+		Lang.set_code(code)
+		var entry := [[Lang.pick(spent[0], spent[1]), ""]]
+		for paid_out: bool in [false, true]:
+			_floor.slip["spent"] = paid_out
+			var displayed: Array = []
+			hud._payout_rows(displayed)
+			if displayed.size() != rows.size() + int(paid_out) or displayed.has(entry) != paid_out:
+				_fails.append("MONEY-06: the slip must show the spent line exactly when the flag is set, in " + code)
+	Lang.set_code(before)
 	_floor.slip = slip
 	hud.free()
 

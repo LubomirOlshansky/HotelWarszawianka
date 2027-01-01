@@ -317,6 +317,7 @@ func _initialize() -> void:
 	ok = _camera_launch() and ok
 	ok = _restore_defaults() and ok
 	ok = await _check_retap() and ok
+	ok = await _check_wheel() and ok
 	ok = await _check_confirms() and ok
 	ok = await _check_howto() and ok
 	ok = _check_padel_3d() and ok
@@ -697,6 +698,39 @@ func _check_retap() -> bool:
 	stats.free()
 	vp.queue_free()
 	await process_frame
+	return good
+
+
+## Scrolling over an input leaves its value and the open panel alone.
+func _check_wheel() -> bool:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var panel := SettingsPanel.new()
+	vp.add_child(panel)
+	panel.open({"traffic": 1, "master": 1.0})
+	await process_frame
+	var changed: Array[String] = []
+	panel.changed.connect(func(key: String, _value: Variant) -> void: changed.append(key))
+	var targets: Array[Control] = [panel._stepbars["traffic"], panel._bars["master"]]
+	var shade := panel.get_child(0) as ColorRect
+	var press := InputEventMouseButton.new()
+	press.pressed = true
+	for button: MouseButton in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		press.button_index = button
+		for target: Control in targets:
+			target.gui_input.emit(press)
+		shade.gui_input.emit(press)
+	var good := changed.is_empty() and panel.visible
+	changed.clear()
+	panel.open({"traffic": 1, "master": 1.0})
+	press.button_index = MOUSE_BUTTON_LEFT
+	for target: Control in targets:
+		target.gui_input.emit(press)
+	good = good and changed == ["traffic", "master"]
+	vp.free()
+	print("settings wheel routing: %s" % ("OK" if good else "WRONG"))
 	return good
 
 

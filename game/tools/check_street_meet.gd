@@ -455,6 +455,7 @@ func _run() -> void:
 	_check_meshes(digest)
 	_check_lines(digest)
 	_check_rules(digest)
+	_check_meet_status_language()
 	_check_pack_pace()
 	_check_drag(digest)
 	await _check_real_car(digest)
@@ -1511,6 +1512,25 @@ func _check_race_rules(goal: Vector3) -> void:
 	_ok(comparable, "NM19: player rank reads the session's shortcut-aware distance field")
 	rr.d.pos = rival_before
 	_park_at(before)
+
+
+## The second meet's driving status uses the player's language.
+func _check_meet_status_language() -> void:
+	var meet := Meet.new()
+	var hud := PlayHud.new()
+	meet.hud = hud
+	meet.meets.assign(Meet.MEETS.duplicate(true))
+	meet.meets[1]["gap"] = Vector3(100.0, 0.0, 100.0)
+	meet.meet_i = 1
+	meet.stage = Meet.Stage.TO_MEET
+	meet._due = DT
+	var language := Meet.Lang.code
+	Meet.Lang.set_code(Meet.Lang.EN)
+	meet._run_tick(DT)
+	_ok(hud.status_title.begins_with("THE LAWN BY ALEJE"), "LANG-04: the second meet uses its English status title")
+	Meet.Lang.set_code(language)
+	meet.free()
+	hud.free()
 
 
 func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:

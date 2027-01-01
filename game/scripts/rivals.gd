@@ -278,6 +278,8 @@ var bubbles: Control
 var state := State.CRUISE
 ## Rival in the current prompt or race.
 var rival := -1
+## The class used for this session's pace and finish payout.
+var _start_class := 0
 ## Testing (--autopilot, the kit's `autopilot`): the player's car follows a ghost driver in
 ## races, and tails `tail` (a rival index) before one.
 ## The autopilot's speed factor in a race (main.gd --ghost-pace): 1.8 an average player; over 10
@@ -794,7 +796,7 @@ func final_target() -> Vector3:
 
 ## The L key / FLASH LIGHTS button: challenge the rival in front.
 func flash() -> void:
-	if state != State.PROMPT:
+	if state != State.PROMPT or flying:
 		return
 	# The slot can be taken before the next prompt tick.
 	if not bool(free_now.call()):
@@ -932,12 +934,13 @@ func _tuning() -> Array:
 func _new_session(legs: PackedInt32Array) -> void:
 	var tuning := _tuning()
 	var rung: int = tuning[0]
+	_start_class = player_class()
 	_race_session = RaceSession.new()
 	_race_session.setup(graph, traffic, _planner, _cuts, _dist_to)
 	_race_session.course(legs, _finish_at(), RaceSession.FINISH_RADIUS)
 	_racer = _race_session.add(_drivers[rival], String(RIVALS[rival]["name"]),
 			Ladder.at_level(Ladder.FIRST_RACER if tuning[1] else Ladder.racer(rung), tuning[3], tuning[1], first_race),
-			Ladder.pace(rung), {"top": Ladder.class_top(Ladder.race_class(rung), player_class()), "ease": tuning[2], "cuts_of": Ladder.racer(rung)})
+			Ladder.pace(rung), {"top": Ladder.class_top(Ladder.race_class(rung), _start_class), "ease": tuning[2], "cuts_of": Ladder.racer(rung)})
 	_ends = _race_session.ends
 
 
@@ -1140,7 +1143,7 @@ func _idle_tick(dt: float) -> void:
 				_lost_sight += dt
 			else:
 				_lost_sight = 0.0
-			if _prompt_blocked() or _lost_sight > 1.2:
+			if flying or _prompt_blocked() or _lost_sight > 1.2:
 				state = State.CRUISE
 				hud.hide_challenge()
 			_out_tick(dt)
@@ -1481,8 +1484,8 @@ func _finish_race(won: bool, why: String) -> void:
 		if share < 1.0:
 			stake = roundi(stake * share)
 			var cut := roundi((1.0 - share) * 100.0)
-			bonus_pl = " · TWOJA KLASA %s: −%d %%" % [Ladder.CLASS_NAMES[player_class()], cut]
-			bonus_en = " · YOUR CLASS %s: −%d %%" % [Ladder.CLASS_NAMES[player_class()], cut]
+			bonus_pl = " · TWOJA KLASA %s: −%d %%" % [Ladder.CLASS_NAMES[_start_class], cut]
+			bonus_en = " · YOUR CLASS %s: −%d %%" % [Ladder.CLASS_NAMES[_start_class], cut]
 		if escape_bonus:
 			var base := stake
 			stake = roundi(stake * ESCAPE_BONUS)
@@ -1709,7 +1712,7 @@ func player_class() -> int:
 
 ## R1: the pay's share for this car above rung `rung`'s class (ladder.gd over_pay).
 func over_pay(rung: int) -> float:
-	return Ladder.over_pay(Ladder.race_class(rung), player_class())
+	return Ladder.over_pay(Ladder.race_class(rung), _start_class)
 
 
 ## The player's car's top speed (m/s, its model and engine; nitro left out), as police.gd's chase_top.
@@ -2436,11 +2439,12 @@ func _look_for_start(dt: float) -> void:
 	var first := _first_look
 	_first_look = false
 	var want := final_open() and night()
-	if want and not _seba_waiting:
+	if want and not _seba_waiting and called_out != _seba:
 		_park_seba(first)
 	elif not want and _seba_waiting:
 		_release_seba()
-	var free: bool = _seba_waiting and called_out < 0 and not flying and bool(free_now.call())
+	var free: bool = _seba_waiting and called_out < 0 and not flying and bool(free_now.call()) \
+			and str(start_blocker.call()) == ""
 	_marker(free)
 	if free:
 		var at := car.global_position

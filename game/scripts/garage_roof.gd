@@ -195,6 +195,7 @@ func open() -> void:
 	visible = true
 	_shutter_t = 0.0 if garage.mode == "remote" else INF
 	_shutter.visible = _shutter_t < INF
+	_action.disabled = _shutter.visible
 	_fade(_shutter.visible)
 	if _shutter.visible:
 		Sfx.ui("ratchet")
@@ -220,6 +221,7 @@ func _process(dt: float) -> void:
 	if _shutter_t >= SHUTTER_DOWN + SHUTTER_UP:
 		_shutter_t = INF
 		_shutter.visible = false
+		_action.disabled = false
 	_shutter.queue_redraw()
 
 
@@ -296,6 +298,9 @@ func _set_action(tag: String, more: String, gold: bool) -> void:
 		low.text = more
 		low.visible = true
 	card.chip_kind(_action, UiKit.Kind.PRIMARY if gold else UiKit.Kind.SECONDARY)
+	if _action.disabled:
+		# The action keeps its usual appearance as the shutter reveals the card.
+		_action.add_theme_stylebox_override("disabled", _action.get_theme_stylebox("normal"))
 	for label: Label in _action.get_child(0).get_children():
 		label.add_theme_font_override("font", UiKit.caps_font(700, 1.2, pt))
 	card.fit_button(_action)
@@ -303,7 +308,7 @@ func _set_action(tag: String, more: String, gold: bool) -> void:
 
 
 func _on_action() -> void:
-	if _wait > 0.0:
+	if _wait > 0.0 or _shutter_t < INF:
 		return
 	match garage.item_rule_now(item):
 		"worn":
