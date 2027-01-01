@@ -365,7 +365,10 @@ const TOTAL := 43589
 ## 2026-12-31 (Marszałkowska's street fronts, #2292, in the map train #2284): +552 landmark faces, all in (-2, 0)
 ## (41405 → 41957): the walls of the shop fronts, the arcade's line, kiosk and columns, and the paths kept open
 ## round the banks. `--record` on the join; Tamka (#2284) and Świętokrzyska (#2291) move no face in SECTORS.
-const TOTAL_TYPED := 41957
+## 2027-01-01 (batch 3, #2331): +4284 (41957 → 46241), by class on the baked sectors: parked cars +2810 (the kerbside cars of
+## street_cars.json, 8 faces each), landmarks +750 (raised houses' feet and low walls stop a car, Bar a Buu), tram and
+## bus stops +726 (their road railings are solid and end in lead-ins), buildings +8. Both paths agree, fence answers off.
+const TOTAL_TYPED := 46241
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).
