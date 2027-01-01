@@ -431,6 +431,21 @@ static func done_tags(wallet: Object) -> PackedStringArray:
 	for k: Variant in keep:
 		if str(k).begins_with("chair_first_"):
 			out.append("chairs")
+	var jobs: Dictionary = wallet.get("jobs") if wallet.get("jobs") is Dictionary else {}
+	for pair: Array in [["kebab", "kebab"], ["ev_tow", "tesla"], ["meet_drag", "meet"], ["boat_race", "boat"]]:
+		if int(jobs.get(pair[0], 0)) > 0 and not out.has(pair[1]):
+			out.append(pair[1])
+	var best: Variant = wallet.get("best")
+	if best is Dictionary and float(best.get("boat_szprotka", -1.0)) > 0.0 and not out.has("boat"):
+		out.append("boat")
+	var eggs: Variant = wallet.get("eggs")
+	if eggs is Dictionary and eggs.has("e39"):
+		out.append("old_tram")
+	if int(intro.get("tajny", 0)) >= 3:
+		out.append("tajny")
+	var paints: Variant = wallet.get("paints")
+	if paints is Dictionary and not paints.is_empty():
+		out.append("garage")
 	return out
 
 
