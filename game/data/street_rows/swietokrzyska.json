@@ -1,0 +1,49 @@
+{
+  "street": "Świętokrzyska",
+  "walls": [
+    {
+      "id": "swietokrzyska_04", "a": [-319.7, -369.6], "b": [-309.7, -372.8], "len": 10.5,
+      "kit": "interwar", "seed": 2433, "base": "#bbb1a9", "plinth": "#65686d", "frame": "#c8bfb7",
+      "units": [
+        {"k": "window", "at": 8.1, "w": 1.2, "dark": true},
+        {"k": "window", "at": 9.65, "w": 1.0, "dark": true}
+      ],
+      "signs": [], "awnings": [],
+      "src": "Mapillary 2026-07, strips 04_1–2; 2025-11, strip 04_3; city map hospital footprint",
+      "sure": "medium",
+      "note": "Pale institutional stone over a slate-grey plinth. The interwar kit approximates the restrained square openings. A dark stone panel with hospital lettering separates the blank left stretch from tall recessed windows. Their positions drift across the strips, so two bays are placed near the right end. The photos show no threshold at the stone panel."
+    },
+    {
+      "id": "swietokrzyska_05", "a": [-309.7, -372.8], "b": [-295.1, -379.9], "len": 16.2,
+      "kit": "interwar", "seed": 2433, "base": "#bbb1a9", "plinth": "#65686d", "frame": "#c8bfb7",
+      "units": [
+        {"k": "window", "at": 1.65, "w": 1.2, "dark": true},
+        {"k": "window", "at": 4.1, "w": 1.25, "dark": true},
+        {"k": "window", "at": 5.85, "w": 1.25, "dark": true}
+      ],
+      "signs": [], "awnings": [],
+      "src": "Mapillary 2026-07, strips 05_1–3; city map hospital footprint and entrance point",
+      "sure": "medium",
+      "note": "Continuation of the hospital wing. Strip 1 shows three narrow square-headed bays. The other views show a long solid stretch of stone and steps wrapping to the right by a planted recess. The crops disagree on the corner position, so the bays follow strip 1. The mapped hospital entrance is on the yard side."
+    },
+    {
+      "id": "swietokrzyska_06", "a": [-294.8, -380.3], "b": [-281.4, -386.6], "len": 14.8,
+      "kit": "interwar", "seed": 10229, "base": "#b5b3ad", "plinth": "#6d6d68", "frame": "#d2d0c8",
+      "units": [
+        {"k": "window", "at": 2.2, "w": 1.2, "dark": true},
+        {"k": "window", "at": 5.45, "w": 1.25, "dark": true},
+        {"k": "window", "at": 8.85, "w": 1.25, "dark": true},
+        {"k": "window", "at": 12.1, "w": 1.25, "dark": true}
+      ],
+      "signs": [], "awnings": [],
+      "src": "City map hospital outline; Kopernika facts S14; adjacent Mapillary strips 05_2–3; no direct strip",
+      "sure": "low",
+      "note": "S14 places this wing in the hospital complex north of the Kopernika roundabout. The neighbouring views glimpse small rectangular windows beyond the stone wing. The window count, axes and cooler finish are provisional."
+    }
+  ],
+  "skipped": [
+    {"id": "swietokrzyska_01", "why": "Strips 1 and 3 show opaque cladding and a poster board without an opening. The older arched windows in strip 2 conflict with those views and could not be assigned to this wall."},
+    {"id": "swietokrzyska_02", "why": "Green sloping glazing and escalators in the strips match the mapped Świętokrzyska metro entrance. The canopy is outside the building row form."},
+    {"id": "swietokrzyska_03", "why": "The street-facing hospital plinth reads as solid stone below the upper windows. Strip 2 shows a small aperture on a jog at the far left, with no identifiable ground-floor opening on the straight run."}
+  ]
+}
