@@ -480,9 +480,18 @@ func prepare(map: Object, starts_low: bool) -> void:
 	print("view from behind: shaders ready in %d ms" % (Time.get_ticks_msec() - t0))
 
 
+## A first launch asks for them early too, as the warm-up starts: the workers then compile them while the build
+## goes on, and `prepare` at its end finds them done. At the end alone they were two frames of 7.2 and 5.3 s on
+## the Nothing Phone and 6.1 and 5.2 s on the A56 (2026-12-31). The first frame asks for the shaders from above.
+func prepare_beside(map: Object, starts_low: bool) -> void:
+	if LoadYield.beside():
+		await LoadYield.step("the first look")
+		await prepare(map, starts_low)
+
+
 ## The ground and the houses take their shaders for this view once those are ready, and give them back with the lens.
 func _dress(map: Object) -> void:
-	if _prepared.is_empty() or on == _dressed:
+	if _prepared.is_empty() or on == _dressed or (on and not LoadYield.settled()):
 		return
 	_dressed = on
 	var changed := 0

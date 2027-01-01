@@ -104,7 +104,10 @@ compression and auto-LODs off, so the codes in UV2 survive). No .blend is commit
 3. Wallet (the save), then the city: runtime build or prebuilt sectors (`sector_streamer.gd`).
 4. Every system in a fixed order of `_build_*` calls, each followed by `LoadYield.tick` so the
    loading bar moves; then `traffic.setup`, `trams.setup`, `trains.setup`, walkers, rivals,
-   crowds, city life, police.
+   crowds, city life, police. The activities' scripts are read on a worker meanwhile
+   (`LoadYield.LATE`: a script `main.gd` loads during the build belongs on that list), as are the
+   sectors round the start that the title waits for (`SectorStreamer._read_early`), and on a
+   first launch the shaders compile beside the build (ADR-0028, ADR-0057).
 5. Title dismissed: the camera fly-in, the HUD, the guide (`first10.gd`) on a fresh save.
 
 The place scripts (first scene, the Patelnia, Tamka ...) are one step, `_build_places`, which builds the rows of `Places.TABLE` in order with a tick after each and then merges their dressing per sector; a new place is a table row, not a step. A new system adds its `_build_x` at the right place in this list. Anything that reads another
