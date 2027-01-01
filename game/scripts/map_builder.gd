@@ -1271,6 +1271,7 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 	# The lazy cache filled from `data`, which is this sector's file: kept from an earlier sector it would
 	# hold that sector's roads and make the result depend on the build order (check_sector_order.gd).
 	_data_streets.clear()
+	_track_cells.clear()
 	_scratch_roof.resize(_roof.size())
 	_scratch_roof.fill(NO_ROOF)
 	if proxy_colours:
@@ -1312,6 +1313,7 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 	_xmas_solids.clear()
 	_wet_lamps = PackedFloat32Array()
 	_data_streets.clear()
+	_track_cells.clear()
 	data = whole
 	_out = self
 	_in_sector = false
@@ -17736,7 +17738,7 @@ static func _osm_colour(value: Variant, fallback: Color, unmapped := Color.TRANS
 ## No trunk grows within a tram's width of its rails: the laser scan took 55 poles and wires over the
 ## tracks for trees (one stood between the rails where the game starts, 2027-01-01). Built once, on the first ask.
 const TRACK_TREE_CLEAR := 2.2
-var _track_cells := {}
+var _track_cells := {}  # of one sector's `data`: build_sector clears it
 
 
 func _on_tram_track(p: Vector2) -> bool:
