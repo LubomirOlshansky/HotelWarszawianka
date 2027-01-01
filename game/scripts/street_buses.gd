@@ -9,15 +9,14 @@ const Body := preload("res://scripts/street_services.gd")
 const W := 1.25
 const UPPER := 1.20
 const SILL := 0.35
-const BELT := 1.15
+const BELT := 1.06
+const WINDOW := 1.53
 const EAVE := 2.88
 const RED := [Color("#bc292e"), Vector2(Models.FIXED, 0)]
 const YELLOW := [Color("#eac23d"), Vector2(Models.FIXED, 0)]
 const FIRE := [Models.FIRE_RED, Vector2(Models.FIXED, 0)]
 const AC := [Color("#d2d0c7"), Vector2(Models.FIXED, 0)]
-const GLASS := [Color("#24313e"), Vector2(Models.LIT_WINDOW, 0)]
-const SKY := Color("#5c6e7e")
-const SIGN := [Color("#16171b"), Vector2(Models.FIXED, 0)]
+const GLASS := [Models.PANE_BLUE, Vector2(Models.LIT_WINDOW, 0)]
 const ROUTE := [Color("#ffb21e"), Vector2(Models.LIT_SIGN, 0)]
 const VENT := [Color("#59616a"), Vector2(Models.FIXED, 0)]
 const SHUTTER := [Color("#9ba1a5"), Vector2(Models.FIXED, 0)]
@@ -29,162 +28,154 @@ static func shapes(night: bool) -> Array[Models.Shape]:
 	return [_city_bus(false, night), _city_bus(true, night), _fire_engine(), _lorry()]
 
 
-## Both buses use the same street hardware and inset glass. The two bodies meet the bellows at 3.0/3.7 m.
+## Keep the axle and door locations on the 12 m and 18 m bodies.
 static func _city_bus(solo: bool, night: bool) -> Models.Shape:
 	var s := Models.Shape.new()
 	var front := -6.0 if solo else -9.0
 	var back := -front
-	var first_end := back if solo else 3.0
 	var route := "180" if solo else "175"
 	var axles := PackedFloat32Array([-3.3, 2.6] if solo else [-6.9, 0.4])
 	var doors := PackedFloat32Array([-5.0, -0.6, 4.25] if solo else [-8.0, -3.6])
-	_bus_section(s, front, first_end, axles, doors, true, solo, route, night)
+	_bus_section(s, front, back if solo else 3.0, axles, doors)
 	if not solo:
-		_bus_section(s, 3.7, back, PackedFloat32Array([7.4]), PackedFloat32Array([4.8]), false, true, route, night)
+		_bus_section(s, 3.7, back, PackedFloat32Array([7.4]), PackedFloat32Array([4.8]))
 		_bellows(s)
 	_bus_front(s, front, route, night)
 	_bus_back(s, back, route, night)
+	for side: float in [-1.0, 1.0]:
+		_route_plate(s, Body.side_face(side * W, front + 1.94, front + 2.96, 2.29, 2.62, side), route, night)
 	Body.mirrors(s, UPPER, 1.78, front + 0.20, 0.29)
 	return s
 
 
-## Keep the bend cover's original surfaces, finish and location so it still meets both body sections.
+## A pleated sleeve follows the joint from the skirt over the roof.
 static func _bellows(s: Models.Shape) -> void:
-	s.box(Vector3(0.0, 1.95, 3.35), Vector3(2.3, 2.1, 0.8), Models.fin(Color("#1c1d20")))
-	s.box(Vector3(0.0, 0.62, 3.35), Vector3(2.3, 0.5, 0.8), Body.TRIM)
-	for side: float in [-1.0, 1.0]:
-		for z: float in [3.2, 3.5]:
-			s.side_rect(side * 1.164, side, 0.88, 2.99, z, z + 0.045, Models.fin(Color("#34363b")))
+	var finish := Models.fin(Color("#676361"))
+	var rim := PackedVector2Array([Vector2(1.11, 0.39), Vector2(1.11, 2.72), Vector2(0.99, 2.87),
+		Vector2(-0.99, 2.87), Vector2(-1.11, 2.72), Vector2(-1.11, 0.39)])
+	for i in 14:
+		var z0 := 3.0 + i * 0.05
+		var z1 := z0 + 0.05
+		var a := 1.0 if i % 2 == 0 else 0.96
+		var b := 1.96 - a
+		for k in rim.size():
+			var p := rim[k]
+			var q := rim[(k + 1) % rim.size()]
+			var out := Vector3(q.y - p.y, p.x - q.x, 0)
+			s.quad(Vector3(p.x * a, lerpf(1.60, p.y, a), z0), Vector3(q.x * a, lerpf(1.60, q.y, a), z0),
+					Vector3(q.x * b, lerpf(1.60, q.y, b), z1), Vector3(p.x * b, lerpf(1.60, p.y, b), z1), finish, out)
 
 
-## The glass band is recessed into each bay. Full-height doors interrupt it only on the boarding side.
+## The same sill, waist and glass heights carry around the chamfered plan. The two
+## yellow stripes and the black window band are the shell itself.
 static func _bus_section(s: Models.Shape, front: float, back: float, axles: PackedFloat32Array,
-		doors: PackedFloat32Array, nose: bool, tail: bool, route: String, night: bool) -> void:
-	Body.base(s, W, front, back, SILL, BELT, axles, 0.48, 0.33, RED)
-	var z0 := front + 0.09 if nose else front
-	var z1 := back - 0.09 if tail else back
-	for side: float in [-1.0, 1.0]:
-		var from := z0
-		if side > 0.0:
-			for z in doors:
-				_window_bays(s, side, from, z - 0.59)
-				_bus_door(s, z)
-				from = z + 0.59
-		_window_bays(s, side, from, z1)
-		if nose:
-			var sign := Body.side_face(side * (UPPER + Body.LIFT), front + 1.94, front + 2.96, 2.03, 2.43, side)
-			_route_plate(s, sign, route, night)
-	Body.roof(s, UPPER, z0, z1, EAVE, 2.98, 0.085, YELLOW)
-	_roof_air(s, lerpf(front, back, 0.54), minf(2.8, (back - front) * 0.47))
-	if not nose:
-		Body.patch(s, Body.end_face(front, UPPER, BELT, EAVE, -1.0), Body.UNIT, YELLOW)
-		Body.patch(s, Body.end_face(front, W - Body.CORNER.x, SILL + 0.2, BELT, -1.0), Body.UNIT, RED)
-	if not tail:
-		Body.patch(s, Body.end_face(back, UPPER, BELT, EAVE, 1.0), Body.UNIT, YELLOW)
-		Body.patch(s, Body.end_face(back, W - Body.CORNER.x, SILL + 0.2, BELT, 1.0), Body.UNIT, RED)
+		doors: PackedFloat32Array) -> void:
+	Body.base(s, W, front, back, SILL, BELT, axles, 0.48, 0.33, RED, Vector2.ZERO, doors)
+	var corner := Body.CORNER
+	var plan := PackedVector2Array([Vector2(-W + corner.x, front), Vector2(W - corner.x, front),
+			Vector2(W, front + corner.y), Vector2(W, back - corner.y), Vector2(W - corner.x, back),
+			Vector2(-W + corner.x, back), Vector2(-W, back - corner.y), Vector2(-W, front + corner.y)])
+	var top := plan.duplicate()
+	for k in plan.size():
+		top[k] -= Vector2(signf(plan[k].x) * 0.083, signf(plan[k].y - (front + back) * 0.5) * 0.083)
+	for k in plan.size():
+		if k != 2:
+			var face := Models._tram_face(plan, plan, k, BELT, WINDOW)
+			s.pane(face, 0, 1, 0, 1, YELLOW, 0.0)
+			face = Models._tram_face(plan, plan, k, WINDOW, EAVE)
+			if k == 6:
+				s.pane(face, 0, 1, 0, 1, GLASS, 0.0)
+			else:
+				Models._windscreen(s, face, Body.UNIT, WINDOW, EAVE)
+				if k == 0 or k == 4:
+					for u: float in [0.023, 0.977]:
+						s.pane(face, u - 0.010, u + 0.010, 0, 1, Body.DARK, 0.024)
+		var shoulder := Models._tram_face(plan, top, k, EAVE, 2.98)
+		s.pane(shoulder, 0, 1, 0, 1, YELLOW, 0.0)
+	for k in range(1, top.size() - 1):
+		s.tri(Models._tram_at(top[0], 2.98), Models._tram_at(top[k], 2.98),
+				Models._tram_at(top[k + 1], 2.98), YELLOW, Vector3.UP)
+	var from := front + corner.y
+	for z in doors:
+		_window_bays(s, from, z - Body.BUS_DOOR)
+		_bus_door(s, z)
+		from = z + Body.BUS_DOOR
+	_window_bays(s, from, back - corner.y)
+	var start := front + corner.y
+	var end := back - corner.y
+	var count := roundi((end - start) / 2.0)
+	for k in range(1, count):
+		var z := lerpf(start, end, float(k) / count)
+		s.side_rect(-W - 0.023, -1, WINDOW, EAVE, z - 0.016, z + 0.016, Body.DARK)
+	_roof_air(s, lerpf(front, back, 0.54), minf(3.5, (back - front) * 0.53))
 
 
-static func _window_bays(s: Models.Shape, side: float, z0: float, z1: float) -> void:
-	var count := maxi(1, roundi((z1 - z0) / 2.18))
-	var face := Body.side_face(side * UPPER, z0, z1, BELT, EAVE, side)
-	var margin := minf(0.08 / (z1 - z0), 0.08)
-	var glass := Body.recess(s, face, Rect2(margin, 0.24, 1.0 - margin * 2.0, 0.62),
-			YELLOW, 0.039, 0.019)
-	Body.glaze(s, glass, GLASS, SKY)
-	var pillar := 0.064 / (z1 - z0)
-	for i in range(1, count):
-		var u := float(i) / count - pillar * 0.5
-		Body.patch(s, glass, Rect2(u, 0, pillar, 1), Body.TRIM, Body.LIFT)
+## Thin mullions belong to the dark band. Full-height doors replace the waist on the boarding side.
+static func _window_bays(s: Models.Shape, from: float, to: float) -> void:
+	s.side_rect(W, 1, BELT, WINDOW, from, to, YELLOW)
+	s.side_rect(W, 1, WINDOW, EAVE, from, to, GLASS)
+	var count := roundi((to - from) / 2.0)
+	for k in range(1, count):
+		var z := lerpf(from, to, float(k) / count)
+		s.side_rect(W + 0.023, 1, WINDOW, EAVE, z - 0.016, z + 0.016, Body.DARK)
 
 
 static func _bus_door(s: Models.Shape, z: float) -> void:
-	var frame := Body.side_face(UPPER, z - 0.59, z + 0.59, BELT, EAVE, 1.0)
-	var leaves := Body.recess(s, frame, Rect2(0.032, 0.00, 0.936, 0.88), YELLOW, 0.027, 0.017)
-	Body.patch(s, leaves, Rect2(0.46, 0, 0.08, 1), Body.DARK)
-	for leaf: Rect2 in [Rect2(0, 0, 0.46, 1), Rect2(0.54, 0, 0.46, 1)]:
-		var panel := Body.subface(leaves, leaf)
-		var glass := Body.recess(s, panel, Rect2(0.064, 0.07, 0.872, 0.88), Body.TRIM, 0.020, 0.014)
-		Body.glaze(s, glass, GLASS, SKY)
-	var lower := Body.side_face(W + Body.LIFT, z - 0.55, z + 0.55, SILL + 0.08, BELT - 0.016, 1.0)
-	Body.patch(s, lower, Body.UNIT, Body.DARK)
-	for leaf: Rect2 in [Rect2(0.024, 0.05, 0.44, 0.92), Rect2(0.536, 0.05, 0.44, 0.92)]:
-		Body.patch(s, lower, leaf, Body.TRIM, Body.LIFT)
+	s.side_rect(W, 1, SILL, EAVE, z - Body.BUS_DOOR, z - 0.018, GLASS)
+	s.side_rect(W, 1, SILL, EAVE, z - 0.018, z + 0.018, Body.DARK)
+	s.side_rect(W, 1, SILL, EAVE, z + 0.018, z + Body.BUS_DOOR, GLASS)
 
 
-## Separate destination glass, windscreen and intake into three calm front surfaces.
+## The front lenses wrap the lower corners. The display rests within the black windscreen.
 static func _bus_front(s: Models.Shape, z: float, route: String, night: bool) -> void:
-	var main := z + 0.09
-	var top := Body.end_face(main, UPPER, 2.54, EAVE, -1.0)
-	var sign := Body.recess(s, top, Rect2(0.15, 0.10, 0.70, 0.81), YELLOW, 0.031, 0.014)
-	_route_plate(s, sign, route, night)
-	var screen := Body.end_face(main, UPPER, BELT, 2.54, -1.0)
-	var glass := Body.recess(s, screen, Rect2(0.045, 0.045, 0.91, 0.91), YELLOW, 0.041, 0.025)
-	Body.glaze(s, glass, Body.GLASS, Body.SKY)
-	Body.patch(s, glass, Rect2(0.44, 0.061, 0.34, 0.029), Body.TRIM, Body.LIFT)
-	var lower := Body.end_face(z, W - Body.CORNER.x, SILL + 0.2, BELT, -1.0)
-	var intake := Body.recess(s, lower, Rect2(0.27, 0.26, 0.46, 0.44), RED, 0.048, 0.026)
-	Body.patch(s, intake, Body.UNIT, Body.DARK)
-	Body.patch(s, intake, Rect2(0.08, 0.42, 0.84, 0.15), VENT, Body.LIFT)
-	Body.clusters(s, W, z, Vector2(0.76, 0.27), 0.30, true, Body.CORNER)
+	var screen := Body.end_face(z, W - Body.CORNER.x, WINDOW, EAVE, -1.0)
+	_route_plate(s, Body.subface(screen, Rect2(0.18, 0.74, 0.64, 0.23)), route, night)
+	Models._windscreen_wiper(s, screen, 0.39, 0.10, 0.32, 0.15)
+	var apron := Body.end_face(z, W - Body.CORNER.x, SILL + 0.20, BELT, -1.0)
+	Body.patch(s, apron, Rect2(0.30, 0.30, 0.40, 0.24), Body.DARK, 0.024)
+	Body.clusters(s, W, z, Vector2(0.74, 0.24), 0.29, true, Body.CORNER)
 
 
-## A wide rear window and a lower engine hatch give the back a bus silhouette before the lamps read.
+## The rear is read from the glass down to the plate. Each outer lamp is a vertical stack.
 static func _bus_back(s: Models.Shape, z: float, route: String, night: bool) -> void:
-	var main := z - 0.09
-	var top := Body.end_face(main, UPPER, 2.51, EAVE, 1.0)
-	var sign := Body.recess(s, top, Rect2(0.28, 0.11, 0.44, 0.79), YELLOW, 0.034, 0.015)
-	_route_plate(s, sign, route, night)
-	var rear := Body.end_face(main, UPPER, 1.75, 2.51, 1.0)
-	var glass := Body.recess(s, rear, Rect2(0.085, 0.045, 0.83, 0.91), YELLOW, 0.043, 0.023)
-	Body.glaze(s, glass, Body.GLASS, Body.SKY)
-	Body.patch(s, glass, Rect2(0.40, 0.83, 0.20, 0.068), Body.TAIL, Body.LIFT)
-	var hatch := Body.end_face(main, UPPER, BELT, 1.75, 1.0)
-	var engine := Body.recess(s, hatch, Rect2(0.18, 0.13, 0.64, 0.74), YELLOW, 0.036, 0.028)
-	Body.patch(s, engine, Body.UNIT, RED)
-	Body.patch(s, engine, Rect2(0.075, 0.40, 0.85, 0.43), Body.DARK, Body.LIFT)
-	for y: float in [0.49, 0.66]:
-		Body.patch(s, engine, Rect2(0.11, y, 0.78, 0.08), VENT, Body.LIFT * 2.0)
-	Body.patch(s, engine, Rect2(0.43, 0.15, 0.14, 0.085), Body.TRIM, Body.LIFT)
-	var lower := Body.end_face(z, W - Body.CORNER.x, SILL + 0.2, BELT, 1.0)
-	Body.patch(s, lower, Body.UNIT, RED)
-	Body.patch(s, lower, Rect2(0.19, 0.68, 0.62, 0.068), Body.TRIM, Body.LIFT)
-	Body.clusters(s, W, z, Vector2(0.72, 0.63), 0.185, false, Body.CORNER)
-	## Above the lower skirt the upper body is inset 9 cm, so the tall lamps need a closed rear pillar.
-	for side: float in [-1.0, 1.0]:
-		var edge := side * (W - Body.CORNER.x)
-		var inboard := edge - side * 0.28
-		var a := Vector3(edge, BELT, z)
-		var b := Vector3(side * W, BELT, z - Body.CORNER.y)
-		var c := Vector3(side * UPPER, BELT, main)
-		var d := Vector3(inboard, BELT, z)
-		var up := Vector3.UP * 0.25
-		s.quad(d, a, a + up, d + up, RED, Vector3.BACK)
-		s.quad(a, b, b + up, a + up, RED, Vector3(side, 0, 1))
-		s.quad(b, c, c + up, b + up, RED, Vector3(side, 0, -1))
-		s.quad(d, d + up, d + up + Vector3.FORWARD * 0.09, d + Vector3.FORWARD * 0.09, RED, Vector3(-side, 0, 0))
-		s.quad(d + up, a + up, b + up, c + up, RED, Vector3.UP)
+	var edge := W - Body.CORNER.x
+	var screen := Body.end_face(z, edge, WINDOW, EAVE, 1.0)
+	Models._windscreen(s, screen, Rect2(0.075, 0.075, 0.85, 0.40), WINDOW, EAVE, true, 0.024)
+	_route_plate(s, Body.subface(screen, Rect2(0.24, 0.76, 0.52, 0.22)), route, night)
+	Body.word(s, Body.subface(screen, Rect2(0.76, 0.80, 0.16, 0.12), 0.010),
+			"2416" if route == "180" else "5162", 0.86, 0.67, YELLOW)
+	var hatch := Body.end_face(z, edge, BELT, WINDOW, 1.0)
+	Body.patch(s, hatch, Rect2(0.21, 0.12, 0.58, 0.024), VENT, 0.024)
+	var tail := Body.end_face(z, edge, 0.63, 1.43, 1.0)
+	for u: float in [0.055, 0.945]:
+		var lamp := Body.subface(tail, Rect2(u - 0.031, 0.0, 0.062, 1.0), 0.022)
+		Body.patch(s, lamp, Body.UNIT, Body.DARK)
+		var indicator := Models.fin(Models.HAZARD.darkened(0.22), Models.TRAFFIC_SIGNAL, 3 if u < 0.5 else 4)
+		for cell: int in 3:
+			Body.patch(s, lamp, Rect2(0.15, 0.055 + cell * 0.31, 0.7, 0.26),
+					[Body.TAIL, indicator, Body.BACKUP][cell], 0.024)
 
 
-## The four night signs use Traffic's existing N mask and lit tag. Day displays use the same type as the fleet lettering.
+## The night schedule retains its N mask. Day uses the same amber pixel lettering.
 static func _route_plate(s: Models.Shape, face: Array, route: String, night: bool) -> void:
-	Body.patch(s, face, Body.UNIT, SIGN)
+	var sign := Body.subface(face, Body.UNIT, 0.010)
 	if night:
-		var out: Vector3 = face[4]
+		var edge: Vector3 = sign[1] - sign[0]
 		var glyph: Array[Rect2i] = []
 		glyph.assign(Traffic.N_GLYPH)
-		Body.glyphs(s, face, glyph, Vector2(4, 5), 0, Rect2(0.39, 0.12, 0.22, 0.76),
-				ROUTE, out.x > 0.5 or out.z < -0.5)
+		Body.glyphs(s, sign, glyph, Vector2(4, 5), 0, Rect2(0.39, 0.12, 0.22, 0.76),
+				ROUTE, edge.dot(Vector3.UP.cross(Models.Shape.face_normal(sign))) < 0.0)
 	else:
-		Body.word(s, face, route, 0.52, 0.76, ROUTE)
+		Body.word(s, sign, route, 0.52, 0.76, ROUTE)
 
 
-## One broad rooftop cooler per section, with a rake and rear vent instead of a square white lid.
+## A low cooling box follows the length of the flat roof.
 static func _roof_air(s: Models.Shape, z: float, length: float) -> void:
-	var points := PackedVector2Array([Vector2(z - length * 0.5, 2.963), Vector2(z - length * 0.38, 3.19),
-			Vector2(z + length * 0.38, 3.19), Vector2(z + length * 0.5, 2.963)])
-	var widths := PackedFloat32Array([0.79, 0.72, 0.72, 0.79])
+	var points := PackedVector2Array([Vector2(z - length * 0.5, 2.98), Vector2(z - length * 0.43, 3.16),
+			Vector2(z + length * 0.43, 3.16), Vector2(z + length * 0.5, 2.98)])
+	var widths := PackedFloat32Array([0.76, 0.69, 0.69, 0.76])
 	s.loft(points, widths, [AC, AC, AC, null], AC)
-	s.pane(s.edge_face(points, widths, 2), 0.14, 0.86, 0.26, 0.73, VENT, Body.LIFT)
+	s.pane(s.edge_face(points, widths, 2), 0.14, 0.86, 0.26, 0.73, VENT, 0.024)
 
 
 ## The apparatus body sits higher than the cab; its shutter and steps carry the rear composition.

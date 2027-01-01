@@ -7,7 +7,8 @@ extends SceneTree
 ##       -- --nosave --out=DIR [--far] [--brake] [--lean] [--car=hatch] [--paint=#d8432f] [--stripe=#f4efe4] [--only=road,...]
 ##
 ## Pictures: road.png and road_night.png (the player's view), close.png and close_night.png (the car larger),
-## side.png, and cars_, taxis_, vans_, police_, buses_, parked_, trams_ and bikes_rear.png and _front.png
+## side.png, and cars_, taxis_, vans_, police_, buses_, parked_, trams_ and bikes_rear.png and _front.png,
+## train_0 to train_3 (each whole tram from the lane beside it) and train_N_night.png
 
 const Models := preload("res://scripts/models.gd")
 const FleetLooks := preload("res://scripts/fleet_looks.gd")
@@ -147,6 +148,18 @@ func _others() -> void:
 		# The three-part trams turn their rear cab round.
 		mi.transform = Transform3D(Basis(Vector3.UP, PI if bodies.size() == 3 else 0.0), Vector3((k - 1.5) * 3.4, 0, 0))
 	await _both("trams", 21.0)
+	for night: bool in [false, true]:
+		for k in 4:
+			var label := "train_%d%s" % [k, "_night" if night else ""]
+			if not only.is_empty() and not label in only:
+				continue
+			_light(night)
+			_clear()
+			_train(fleet, k)
+			cam.fov = EyeView.HIGH_FOV
+			cam.look_at_from_position(Vector3(3.6, 3.4, 9.5), Vector3(0.9, 1.2, -6.0), Vector3.UP)
+			await _shoot(label)
+	_light(false)
 	_clear()
 	var bikes := MultiMesh.new()
 	bikes.transform_format = MultiMesh.TRANSFORM_3D
@@ -161,6 +174,20 @@ func _others() -> void:
 		bikes.set_instance_custom_data(i, Color(c.r, c.g, c.b, float(i)))
 	_add_lot(bikes)
 	await _both("bikes", 7.0)
+
+
+## A whole tram of kind `k` with its rear at the origin, as trams.gd strings its cars.
+func _train(fleet: GDScript, k: int) -> void:
+	var bodies: Array = fleet.meshes(k)
+	var pair := bodies.size() == 2
+	var long: float = fleet.PAIR_CAR if pair else 10.5
+	var gap: float = fleet.PAIR_JOINT if pair else 0.7
+	for i in bodies.size():
+		var mi := MeshInstance3D.new()
+		mi.mesh = bodies[i]
+		mi.material_override = Models.material()
+		stage.add_child(mi)
+		mi.transform = Transform3D(Basis(Vector3.UP, PI if i == 2 else 0.0), Vector3(0, 0, -long * 0.5 - (bodies.size() - 1 - i) * (long + gap)))
 
 
 func _add_lot(mm: MultiMesh) -> void:
