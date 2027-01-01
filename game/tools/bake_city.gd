@@ -42,7 +42,7 @@ const BUILDER_ONLY := ["site_parts", "kerbs", "medians", "islands", "shore", "fi
 ## tools/check_map_data.py CITY_INPUTS is the same list, in the same order (--inputs checks both).
 const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bin", "map/lots.json", "map/lights.bin", "map/water.bin",
 		"scripts/map_builder.gd", "scripts/street_trees.gd", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/furniture_dressing.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd", "scripts/landmarks.gd",
-		"scripts/sector_proxies.gd", "scripts/models.gd", "scripts/ogorek.gd", "scripts/fleet_looks.gd", "scripts/lorry_model.gd", "scripts/roof_loads.gd", "scripts/pixel_font.gd", "scripts/fine_parts.gd", "scripts/index_pack.gd",
+		"scripts/sector_proxies.gd", "scripts/models.gd", "scripts/light_people.gd", "scripts/ogorek.gd", "scripts/fleet_looks.gd", "scripts/lorry_model.gd", "scripts/roof_loads.gd", "scripts/pixel_font.gd", "scripts/fine_parts.gd", "scripts/index_pack.gd",
 		"scripts/city_maps.gd", "tools/bake_city.gd", "tools/city_pack.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
 		"scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/mlotek_lights.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd", "scripts/house_types.gd", "scripts/house_entrances.gd", "scripts/block_fit.gd", "scripts/block_city.gd", "scripts/tiers.gd",
 		"scripts/fence_answers.gd", "data/fence_answers.json",
