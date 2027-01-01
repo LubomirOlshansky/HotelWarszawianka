@@ -236,6 +236,8 @@ var _roof_on := true
 var kamikaze: RefCounted
 var kamikaze_flag := ""
 var _kamikaze_on := true
+## Whether the player just drives about: no job, order, mission or chase (daring.gd's rule, set as it is made). Unset: yes.
+var free_drive: Callable
 var _boar_now := false
 var _column_now := false
 var _column_loop := false

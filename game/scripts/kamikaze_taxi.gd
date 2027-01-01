@@ -29,15 +29,17 @@ const AHEAD := Vector2(45.0, 120.0)
 const SIDE := 9.0
 ## It is slower than the town until it acts, so the player catches up; then it is late.
 const DAWDLE := 0.45
+## What the town's traffic does, m/s.
+const PACE := 13.9
 const HURRY := 1.45
 ## It acts when the player is this many seconds behind it at their speed, between LEAST.x and LEAST.y metres.
-const REACT := {&"stop": 3.4, &"turn": 3.2}
-const LEAST := Vector2(20.0, 46.0)
+const REACT := {&"stop": 4.2, &"turn": 3.2}
+const LEAST := Vector2(20.0, 52.0)
 ## Below this speed (km/h) of the player's nothing happens: behind a crawling car it is no joke.
 const SLOWEST := 22.0
 const STOPS := 6.0
 ## It acts only with this much open road before it.
-const CLEAR := 24.0
+const CLEAR := 16.0
 ## The cut into the player's lane takes at most this long, then it stops where it is.
 const CUTS := 1.6
 const TURN_SPEED := 5.0
@@ -82,12 +84,17 @@ func step(dt: float, v: Array) -> void:
 		_follow(dt, v)
 		return
 	_wait -= dt
-	if _wait > 0.0 or bool(v[2]) or float(v[1]) < SLOWEST or life._quiet():
+	if _wait > 0.0 or bool(v[2]) or float(v[1]) < SLOWEST or life._quiet() or _at_work():
 		return
 	_wait = LOOK
 	if forced == "" and (life._recency.moving < _next_at or not _room()):
 		return
 	_send(v)
+
+
+## Never while the player carries an order or is on a job: the delay would cost them.
+func _at_work() -> bool:
+	return life.free_drive.is_valid() and not bool(life.free_drive.call())
 
 
 func _room() -> bool:
@@ -104,7 +111,7 @@ func _send(v: Array) -> void:
 	var me: Vector3 = v[0]
 	var b: Vector3 = life.car.global_basis.z
 	var way := -Vector2(b.x, b.z).normalized()
-	var d := _town_taxi(me, way)
+	var d := _town_taxi(me, way, maxf(float(v[1]) / 3.6, 8.0))
 	var borrowed := d != null
 	if d == null:
 		d = _new_taxi(me, way, maxf(float(v[1]) / 3.6, 8.0))
@@ -130,7 +137,7 @@ func _fits(d: Traffic.Driver) -> bool:
 			and d.race_accel <= 0.0 and d.tag == "" and d.edge >= 0 and life.graph.e_tn[d.edge] < 0
 
 
-func _town_taxi(me: Vector3, way: Vector2) -> Traffic.Driver:
+func _town_taxi(me: Vector3, way: Vector2, speed: float) -> Traffic.Driver:
 	var best: Traffic.Driver
 	var least := INF
 	for d: Traffic.Driver in life.traffic.drivers():
@@ -138,11 +145,23 @@ func _town_taxi(me: Vector3, way: Vector2) -> Traffic.Driver:
 			continue
 		var rel := Vector2(d.pos.x - me.x, d.pos.z - me.z)
 		var along := rel.dot(way)
-		if along < AHEAD.x or along > AHEAD.y or along > least or absf(rel.cross(way)) > SIDE or Vector2(-sin(d.yaw), -cos(d.yaw)).dot(way) < 0.9:
+		if along < AHEAD.x or along > AHEAD.y or along > least or absf(rel.cross(way)) > SIDE or Vector2(-sin(d.yaw), -cos(d.yaw)).dot(way) < 0.9 \
+				or not _runway(d.edge, d.s, along, speed):
 			continue
 		least = along
 		best = d
 	return best
+
+
+## Whether it can be caught up with before its next stop line: a light would only put it in a queue.
+func _runway(e: int, s: float, away: float, speed: float) -> bool:
+	var pace := PACE * DAWDLE
+	var goes := maxf(away - LEAST.y, 0.0) * pace / maxf(speed - pace, 2.0)
+	var stops: PackedFloat32Array = life.graph.e_stops[e]
+	for k in range(0, stops.size(), 3):
+		if stops[k] > s:
+			return stops[k] - s > goes + CLEAR
+	return true
 
 
 func _new_taxi(me: Vector3, way: Vector2, speed: float) -> Traffic.Driver:
@@ -159,7 +178,7 @@ func _new_taxi(me: Vector3, way: Vector2, speed: float) -> Traffic.Driver:
 		var q := graph.point_at(e, s, graph.lane_offset(e, lane))
 		var at := Vector3(q.x, graph.height(e, s), q.y)
 		if (traffic.on_screen(at, 2.5) and not (traffic.through_lens() and at.distance_to(me) > 92.0)) \
-				or not traffic.lane_free(e, lane, s - 9.0, s + 9.0, 0.0):
+				or not traffic.lane_free(e, lane, s - 9.0, s + 9.0, 0.0) or not _runway(e, s, at.distance_to(me), speed):
 			continue
 		var d := traffic.add_car(e, lane, s, 0, Color(PAINT[life._rng.randi() % PAINT.size()]), Traffic.DRESS_NONE, Traffic.Kind.TAXI)
 		if d != null:
@@ -202,7 +221,12 @@ func _follow(dt: float, v: Array) -> void:
 		out["spoke"] = _say(d)
 		if bool(out["spoke"]):
 			life._log("kamikaze: says its line")
-	if int(out["state"]) != 1 and (float(out["age"]) > LIFE or along < -BEHIND or away > FAR or life._quiet()):
+	# Caught by a red light, or the player is already on its bumper: no fair surprise left in it. It drives on as
+	# the town does instead of holding them up, and the next one gets its turn.
+	if int(out["state"]) == 0 and ((d.v < 1.0 and float(out["age"]) > 3.0) or (along > 0.0 and away < LEAST.x * 0.7)):
+		_over("held up")
+		return
+	if int(out["state"]) != 1 and (float(out["age"]) > LIFE or along < -BEHIND or away > FAR or life._quiet() or _at_work()):
 		_over("done" if int(out["state"]) == 2 else "not met")
 
 

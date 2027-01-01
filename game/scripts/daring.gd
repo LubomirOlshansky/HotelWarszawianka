@@ -70,6 +70,8 @@ static func make(game: Node) -> Node:
 				and String(game.activities.player_world_block.call(null, false)) == "" \
 				and not game.activities.automatic_offers_held() \
 				and not (game.fotka != null and game.fotka.is_open()) and not (game.promo != null and game.promo.holds_car())
+	if game.road_life != null:
+		game.road_life.free_drive = it.free_drive
 	it.setup(read())
 	for owner: Node in [game.walkers, game.life, game.fans]:
 		if owner != null:

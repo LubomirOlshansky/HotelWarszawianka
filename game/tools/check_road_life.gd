@@ -2320,6 +2320,11 @@ func _check_kamikaze(map: Node3D, digest: PackedStringArray) -> void:
 	life._recency._small_at = -INF
 	it.forced = "turn"
 	it._wait = 0.0
+	life.free_drive = func() -> bool: return false
+	it.step(RoadLife.TICK, driving)
+	_want(not it.active(), "kamikaze: sent while the player has a job")
+	life.free_drive = Callable()
+	it._wait = 0.0
 	it.step(RoadLife.TICK, driving)
 	if not it.active():
 		problems.append("kamikaze: none with a taxi ahead")
@@ -2327,7 +2332,7 @@ func _check_kamikaze(map: Node3D, digest: PackedStringArray) -> void:
 		_want(it.out["d"] == d and d.persistent and life.waits(), "kamikaze: not on the town's own taxi, or the beat not told")
 		it.step(RoadLife.TICK, driving)
 		_want(int(it.out["state"]) == 0, "kamikaze: it acts 90 m ahead")
-		for metres: float in [12.0, 34.0]:
+		for metres: float in [18.0, 34.0]:
 			d.pos = car.global_position + Vector3(metres, 0.0, 0.0)
 			traffic._update_view()
 			for i in ceili((Kamikaze.TURN_TRIES + 0.5) / RoadLife.TICK):
