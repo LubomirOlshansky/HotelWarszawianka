@@ -1340,13 +1340,13 @@ func street_rows_near(a: Vector2, b: Vector2) -> bool:
 
 ## Landmarks/fronts.gd offers the same spans used for the model's window axes.
 func offer_street_wall(a: Vector2, dir: Vector2, n: Vector2, length: float, level: float, style: float,
-		top: float, inset: float, kind: String, covers: Array[Rect2] = [], first := -INF) -> void:
+		top: float, inset: float, kind: String, covers: Array[Rect2] = [], first := -INF, paints: Array = []) -> void:
 	if _street_rows == null:
 		return
 	if first == -INF:
 		first = HouseTypes.facade_grid(HouseTypes.typed_style(style)).x
 	if first > 0.0 and level + first <= top + 0.015:
-		_street_rows.offer(a, dir, n, length, level + first, inset, kind, covers)
+		_street_rows.offer(a, dir, n, length, level + first, inset, kind, covers, paints)
 
 
 ## A section's new palette can also change its painted storey height. Clear the lowest
@@ -1358,6 +1358,14 @@ static func _row_first_floor(f: FacadeFront) -> float:
 	for section in f.sections:
 		line = minf(line, HouseTypes.facade_grid(HouseTypes.typed_style(section.style)).x)
 	return line
+
+
+## The wall colours over a row, left to right along the front: [from, to, colour].
+static func _row_paints(f: FacadeFront) -> Array:
+	var out: Array = []
+	for section in f.sections:
+		out.append([section.span.x, section.span.y, section.paint])
+	return out if not out.is_empty() else [[0.0, f.length, f.paint]]
 
 
 var _facade_outlines := {}
@@ -15440,8 +15448,8 @@ func _emit_osm_walls(st, walls: Array[OsmWall]) -> void:
 		if covers.is_empty() or not share_osm_planes:
 			_osm_wall_piece(st, w, length, 0.0, length, w.lo, w.hi)
 			if w.front != null:
-				_offer_osm_front(w.front)
 				_facade_details(w.front, {}, st)
+				_offer_osm_front(w.front)
 			continue
 		var cuts: Array[float] = [0.0, length]
 		for c in covers:
@@ -15471,8 +15479,8 @@ func _emit_osm_walls(st, walls: Array[OsmWall]) -> void:
 					_osm_wall_piece(st, w, length, s0, s1, f.x, f.y)
 
 		if w.front != null:
+			_facade_details(w.front, {}, st, covers)  # first: it gives the house its painted sections
 			_offer_osm_front(w.front, covers)
-			_facade_details(w.front, {}, st, covers)
 
 
 ## Shared OSM walls can only host a row where the ground-storey face was drawn.
@@ -15481,7 +15489,7 @@ func _offer_osm_front(f: FacadeFront, covers: Array[Rect2] = []) -> void:
 	for cover in covers:
 		if cover.end.y > f.level:
 			ground_covers.append(cover)
-	offer_street_wall(f.a, f.dir, f.n, f.length, f.level, f.style, f.top, 0.0, "OSM", ground_covers, _row_first_floor(f))
+	offer_street_wall(f.a, f.dir, f.n, f.length, f.level, f.style, f.top, 0.0, "OSM", ground_covers, _row_first_floor(f), _row_paints(f))
 
 
 ## PT-82's roofs: parts mapped at one height whose outlines overlap (Kemal's block: three 20.8 m
@@ -16309,10 +16317,10 @@ func _fit_lod2_bays(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col
 	var roof: PackedVector3Array = (dress.get("eave_dress", {}) as Dictionary).get(run.x, PackedVector3Array())
 	for f in fronts:
 		f.cornice = (f.sections.size() > 1 or f.bend_section >= 0) and _free_eave(f, roof)
+		_facade_details(f, dress)
 		if f.row_ceiling > -INF:
 			offer_street_wall(f.a + f.n * f.face, f.dir, f.n, f.length, f.level, f.style, f.row_ceiling,
-					f.bend, "LoD2", [], _row_first_floor(f))
-		_facade_details(f, dress)
+					f.bend, "LoD2", [] as Array[Rect2], _row_first_floor(f), _row_paints(f))
 		if f.sections.is_empty():
 			continue
 		var hidden: Dictionary = dress.get_or_add("draw_cut", {})

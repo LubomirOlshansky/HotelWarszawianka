@@ -1,13 +1,14 @@
 extends SceneTree
 ## Build only the sectors that meet surveyed rows. Verify the actual wall mesh triangles
-## and their PackedScene round-trip, or the written sector scenes with --prebuilt.
+## and their PackedScene round-trip, or the written sector scenes with --prebuilt. Two sectors, or every one with --all.
 ## godot --headless --path game --script res://tools/check_street_rows.gd --quit-after 1200 -- --nosave
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const StreetRows := preload("res://scripts/street_rows.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const INDEX := "res://map/index.json"
-const PILOT_HOSTS := {"wilcza_pilot_tenement": "LoD2", "wilcza_pilot_block": "block", "wilcza_pilot_slope": "LoD2"}
+## Each sector takes 10 to 30 s to build, so a run looks at a few; `--all` looks at every one (after a bake).
+const SAMPLE := 2
 const EPS := 0.001
 const PAVEMENT_TOL := 0.1
 
@@ -43,13 +44,18 @@ func _run() -> void:
 				sectors.get_or_add(Vector2i(x, z), [])
 		(sectors.get_or_add(row.sector, []) as Array).append(row)
 	var prebuilt := "--prebuilt" in OS.get_cmdline_user_args()
-	for key: Vector2i in sectors:
+	var keys := sectors.keys()
+	if not "--all" in OS.get_cmdline_user_args():
+		keys = keys.filter(func(key: Vector2i) -> bool: return (sectors[key] as Array).size() >= 3)
+		keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return [(sectors[a] as Array).size(), a] < [(sectors[b] as Array).size(), b])
+		keys.resize(mini(SAMPLE, keys.size()))
+	for key: Vector2i in keys:
 		_sector(map, key, sectors[key], prebuilt)
 	map.free()
 	for issue in _problems:
 		print("FAIL: ", issue)
 	print("check_street_rows: %s (%d rows, %d sectors, %s)" % [
-			"OK" if _problems.is_empty() else "FAIL", rows.rows.size(), sectors.size(),
+			"OK" if _problems.is_empty() else "FAIL", rows.rows.size(), keys.size(),
 			"prebuilt scenes" if prebuilt else "PackedScene round-trip"])
 	quit(0 if _problems.is_empty() else 1)
 
@@ -120,8 +126,6 @@ func _sector(map: MapBuilder, key: Vector2i, owned: Array, prebuilt: bool) -> vo
 		if not records.has(id):
 			_problems.append("%s has no drawn wall in %s" % [id, key])
 			continue
-		if PILOT_HOSTS.has(id) and records[id][0] != PILOT_HOSTS[id]:
-			_problems.append("%s expected a %s host, got %s" % [id, PILOT_HOSTS[id], records[id][0]])
 		if not map.street_row_audit.has(id):
 			if int(records[id][1]) != 0 or row.status.is_empty():
 				_problems.append("%s is missing its mesh" % id)

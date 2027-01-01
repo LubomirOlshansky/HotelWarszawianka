@@ -12,6 +12,9 @@ const LINE_REACH := 1.6
 const FACING := 0.98
 const BUMPER := 1.2
 const MAX_BUMPER_REACH := 0.5
+const WALL_SHARE := 0.65  # how much of a row's colour comes from the wall over it
+const COURSES := {"kamienica": 0.56, "mdm": 0.62}  # m between two beds of stone
+const SILLS := {"kamienica": 1.1, "interwar": 1.1, "mdm": 0.8, "blok": 1.25, "biuro": 0.45, "pawilon": 0.45}  # m over the pavement
 
 class Row:
 	var spec: Dictionary
@@ -31,15 +34,20 @@ class Host:
 	var top: float
 	var inset: float
 	var kind: String
+	var paints: Array  # [from, to, colour] along the wall, in this frame
 
 var rows: Array[Row] = []
 var _active: Array[Row] = []
 var _cells: Dictionary[Vector2i, Array] = {}
 var _kebab_booths := PackedVector2Array()
+var _trades: Dictionary = {}
 
 
 ## One small index shared by the builder's sequential sector jobs. Each build resets its matches.
 func read() -> void:
+	var shops: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/shopfronts.json"))
+	if shops is Dictionary:
+		_trades = shops.get("trades", {})
 	var catalogue: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/chain_stores.json"))
 	if catalogue is Dictionary:
 		for store: Dictionary in catalogue.get("stores", []):
@@ -106,8 +114,8 @@ func _priority(row: Row, chains: Array, sites: Array) -> String:
 	var band := PackedVector2Array([a + row.out * 0.12, b + row.out * 0.12, b - row.out * 1.45, a - row.out * 1.45])
 	var bounds := Rect2(a, Vector2.ZERO).expand(b).grow(1.5)
 	for site: Dictionary in sites:
-		if site.has("block") or not bounds.intersects(site["box"]):
-			continue  # ordinary modelled blocks are hosts
+		if site.has("block") or site.has("fronts") or not bounds.intersects(site["box"]):
+			continue  # ordinary modelled blocks and plain photo fronts are hosts
 		for ring: PackedVector2Array in site["zone"]:
 			if not Geometry2D.intersect_polygons(band, ring).is_empty():
 				return "landmark %s" % site["key"]
@@ -117,7 +125,7 @@ func _priority(row: Row, chains: Array, sites: Array) -> String:
 ## The offered endpoints may follow an outline's winding. Use the street's left-to-right frame.
 ## Only a 90% stretch qualifies. Rank the candidates by line distance, overlap, then coordinates.
 func offer(a: Vector2, dir: Vector2, out: Vector2, width: float, top: float, inset: float,
-		kind: String, covers: Array[Rect2] = []) -> void:
+		kind: String, covers: Array[Rect2] = [], paints: Array = []) -> void:
 	if _cells.is_empty():
 		return
 	var b := a + dir * width
@@ -160,6 +168,10 @@ func offer(a: Vector2, dir: Vector2, out: Vector2, width: float, top: float, ins
 			host.top = top
 			host.inset = inset
 			host.kind = kind
+			host.paints = paints
+			if reversed:
+				host.paints = paints.map(func(p: Array) -> Array: return [width - p[1], width - p[0], p[2]])
+				host.paints.reverse()
 			row.host = host
 			row.span = span
 			row.score = score
@@ -213,6 +225,7 @@ func _mesh(row: Row, start: Vector2, width: float, ground: Callable) -> Dictiona
 	var scale := width / row.a.distance_to(row.b)
 	if spec.has("split"):
 		spec.split = float(spec.split) * scale
+	_dress(row, spec, width)
 	for field: String in ["signs", "awnings"]:
 		for detail: Dictionary in spec.get(field, []):
 			for key: String in ["over", "span"]:
@@ -228,7 +241,8 @@ func _mesh(row: Row, start: Vector2, width: float, ground: Callable) -> Dictiona
 				and not _board_over(float(unit.at), spec.get("signs", [])):
 			unit.band = [unit.get("paint", "#444138"), unit.name]
 		if unit.get("k") == "shop" and unit.get("blade", false):
-			var blade: Dictionary = {"blade": unit.at, "text": unit.get("name", ""), "style": "iron"}
+			var emblem := str((_trades.get(unit.get("trade", ""), {}) as Dictionary).get("blade", ""))
+			var blade: Dictionary = {"blade": unit.at, "text": unit.get("name", ""), "style": "iron", "kind": emblem if not emblem.is_empty() else "disc"}
 			(spec.get_or_add("signs", []) as Array).append(blade)
 		var p := start + host.axis * float(unit.at) + host.out * PROUD
 		levels.append(ground.call(p.x, p.y))
@@ -285,6 +299,34 @@ func _mesh(row: Row, start: Vector2, width: float, ground: Callable) -> Dictiona
 	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array(parts[3])
 	arrays[Mesh.ARRAY_TEX_UV2] = PackedVector2Array(parts[4])
 	return fit
+
+
+## What the survey leaves open follows the house: its ground floor is a shade of the wall drawn over it, not a strip of
+## another house's colour, a tenement's stone lies in beds, and a flat's window has its sill over a passer-by's waist.
+func _dress(row: Row, spec: Dictionary, width: float) -> void:
+	var kit := str(spec.get("kit", ""))
+	if COURSES.has(kit) and not spec.has("courses"):
+		spec.courses = COURSES[kit]
+		spec.course_shade = 0.2  # finer than a surveyed front's: on a long wall the full lines shimmer far off
+	for unit: Dictionary in spec["units"]:
+		if unit.get("k") == "window" and not unit.has("trade") and not unit.has("sill"):
+			unit.sill = SILLS.get(kit, 0.9)
+	var seen: Array = []  # the wall colours over this row: [where it starts, colour]
+	for p: Array in row.host.paints:
+		var from := maxf(float(p[0]) - row.span.x, 0.0)
+		if minf(float(p[1]) - row.span.x, width) - from > 1.5:
+			seen.append([from, p[2]])
+	if seen.is_empty():
+		return
+	var base := Color(spec.get("base", "#c9b79c"))
+	spec.base = "#" + _under(base, seen[0][1]).to_html(false)
+	if seen.size() > 1 and not spec.has("split"):
+		spec.split = float(seen[1][0])
+		spec.base2 = "#" + _under(base, seen[1][1]).to_html(false)
+
+
+static func _under(base: Color, wall: Color) -> Color:
+	return base.lerp(Color(wall, 1.0), WALL_SHARE)
 
 
 ## A shop with its own fascia uses that board in place of another sign on its glass.

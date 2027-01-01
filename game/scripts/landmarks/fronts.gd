@@ -379,7 +379,7 @@ func _build_block(site: Dictionary) -> void:
 				var axis: Array = axes.get(facade_i, [])
 				if not axis.is_empty():
 					if street_rows:
-						_note_block_row(row_faces, axis, q)
+						_note_block_row(row_faces, axis, q, col)
 					ua.x = axis[1] + Vector2(q[0].x, q[0].z).dot(axis[0]) * axis[2]
 					ub.x = axis[1] + Vector2(q[1].x, q[1].z).dot(axis[0]) * axis[2]
 					uc.x = axis[1] + Vector2(q[2].x, q[2].z).dot(axis[0]) * axis[2]
@@ -511,11 +511,11 @@ func _block_axes(d: Dictionary, data: PackedByteArray, at: int, plain: Dictionar
 
 
 ## Keep only model triangles that were drawn, after the measured roof's clipping rules.
-func _note_block_row(faces: Dictionary, axis: Array, q: Array[Vector3]) -> void:
+func _note_block_row(faces: Dictionary, axis: Array, q: Array[Vector3], col: Color) -> void:
 	var dir: Vector2 = axis[0]
 	var n := Vector2(dir.y, -dir.x)
 	var key := Vector4(dir.x, dir.y, axis[3].x, axis[3].y)
-	var span: Array = faces.get_or_add(key, [INF, -INF, INF, -INF, INF, -INF])
+	var span: Array = faces.get_or_add(key, [INF, -INF, INF, -INF, INF, -INF, col])
 	for v in q:
 		var p := Vector2(v.x, v.z)
 		var u := p.dot(dir)
@@ -531,6 +531,7 @@ func _note_block_row(faces: Dictionary, axis: Array, q: Array[Vector3]) -> void:
 ## Block UV.y counts from the model's lifted foot, so use that same first-floor datum.
 func _offer_block_rows(faces: Dictionary, style: float) -> void:
 	var level := _g + _block_lift
+	var no_covers: Array[Rect2] = []
 	for key: Vector4 in faces:
 		var span: Array = faces[key]
 		if span[2] > level + 0.3:
@@ -538,7 +539,7 @@ func _offer_block_rows(faces: Dictionary, style: float) -> void:
 		var dir := Vector2(key.x, key.y)
 		var n := Vector2(dir.y, -dir.x)
 		var a := dir * float(span[0]) + n * float(span[5])
-		map.offer_street_wall(a, dir, n, span[1] - span[0], level, style, span[3], span[5] - span[4], "block")
+		map.offer_street_wall(a, dir, n, span[1] - span[0], level, style, span[3], span[5] - span[4], "block", no_covers, -INF, [[0.0, span[1] - span[0], span[6]]])
 
 
 ## The height of a block model's point `h` over its own foot. The model was drawn on flat ground and stood
@@ -1943,6 +1944,12 @@ func _pf_front(f: Dictionary, d: Dictionary) -> void:
 	_pf_extras(f, d, width, h, gf, fh, bay, bays, floors, trim)
 	if painted:
 		_pf_painted(width, h, gf, fh, bays, wall, base, style, own_ground)
+		# A surveyed row may take the ground floor, unless this front already has its own shops, board or awning there.
+		var sheet := _w(0.0, 0.30)
+		if not (own_ground or shops or f.has("sign") or d.has("sign") or f.has("awning")) and map.has_method(&"street_rows_near") \
+				and map.street_rows_near(sheet, _w(width, 0.30)):
+			var no_covers: Array[Rect2] = []
+			map.offer_street_wall(sheet, _a, _b, width, _g, 1.0, _g + h, 0.0, "photo front", no_covers, gf - 0.27, [[0.0, width, wall]])
 	for i in floors:
 		var y := g + gf + 0.7 + i * fh
 		if painted:

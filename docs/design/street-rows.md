@@ -20,9 +20,11 @@ Aleja Solidarności, Jana Pawła II, Kopernika, Mokotowska).
 - `kit`: kamienica, mdm, pawilon, interwar, blok or biuro (docs/design/shopfronts.md says which house is which).
 - `units`, left to right, each with `k` (shop, door, gate, window, garage), `at` (its middle, metres from `a`) and `w` (width, 0.9 or more).
   Between units is wall. At least 0.15 m between two units and 0.25 m to either end. A shop has a `trade` from shopfronts.json; it may have
-  `name`, `band: [paint, WORD]`, `blade` (a hanging sign), `glazed`, `arch`, `paint`, `dark`, `closed`, `number`.
+  `sill` (a window's, metres over the pavement; else the kit's usual one), `name`, `band: [paint, WORD]`, `blade` (a hanging sign), `glazed`, `arch`, `paint`, `dark`, `closed`, `number`.
 - `signs`: `{"over": [from, to], "text": "PIEKARNIA", "style": "red letters, lit"}`. `awnings`: `{"span": [from, to], "color": "#...", "text": "..."}`.
 - Words are Polish, plain trades or our own jokes, never a real shop's name. At most one name sign a shop.
+- The colour drawn is 65 % the wall over it and 35 % `base`: the game's houses have colours of their own, and a ground floor in the photo's colour
+  read as a strip pasted in front. Tenement and MDM rows get beds of stone (`courses`) unless the data says otherwise.
 - `sure`: high (seen in a photo), medium (part seen), low (only the map's points and the kind of house).
 
 `tools/check_street_rows.py` checks the files without the game.

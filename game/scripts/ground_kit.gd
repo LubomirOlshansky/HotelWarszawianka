@@ -1326,7 +1326,7 @@ func _gf_ashlar(row: GroundRow, l: float, r: float, g: float, spec: Dictionary) 
 	var bed := row.head - pitch
 	var i := 0
 	while bed > plinth + 0.06:
-		_kquad(l, r, bed - 0.03, bed, v, col.darkened(0.35))
+		_kquad(l, r, bed - 0.03, bed, v, col.darkened(spec.get("course_shade", 0.35)))
 		if spec.get("blocks", false):
 			var x := l + (0.36 if i % 2 else 0.83)
 			while x < r - 0.06:
@@ -1527,7 +1527,7 @@ func _gf_boards(row: GroundRow, l: float, r: float, spec: Dictionary, records: A
 		if signboard.has("blade"):
 			var y := row.top - 0.76
 			if y >= highest + 3.0:
-				kit_shop_blade(l + signboard.blade, y, "disc", word, _gf_colour(words, GF_IRON), GF_CREAM, true)
+				kit_shop_blade(l + signboard.blade, y, signboard.get("kind", "disc"), word, _gf_colour(words, GF_IRON), GF_CREAM, true)
 			continue
 		var u: float = l + (signboard.over[0] + signboard.over[1]) * 0.5
 		var style := "painted"
@@ -1627,7 +1627,7 @@ func _gf_bay(row: GroundRow, l: float, r: float, g: float, unit: Dictionary, hea
 				"clear_head": height, "spring": height}
 	var gate := kind == "gate"
 	var entry := gate or kind == "door"
-	var sill := g if entry else g + 0.59
+	var sill := g if entry else g + float(unit.get("sill", 0.59))
 	var y := g + 0.12 if entry else sill
 	var h := minf(row.head, g + 3.49)
 	var rise := 0.0
