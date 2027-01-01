@@ -6,13 +6,13 @@ Al. Solidarności 82 (−2042, −938) is the northeast house, facing south-sout
 
 ## 2. Massing
 
-3D check: refs/femina_crossing/3dtiles/femina_crossing_top.png 2027-01-01; true-scale frames refs/m_fem_top, m_fem_n, m_fem_s and m_fem_w; all three plans agree, two of the heights do not (an earlier version of this line said they did, from looking only). Measured by laying the map outlines and a metre scale over straight-down and 20° views, to about 0.5 m in plan and 1 m in height; heights are over the street in front.
+3D check: refs/femina_crossing/3dtiles/femina_crossing_top.png 2027-01-01; true-scale frames refs/m_fem_top, m_fem_n, m_fem_s and m_fem_w; all three plans agree, two of the map heights are a storey short and the model uses the measured ones. Measured by laying the map outlines and a metre scale over straight-down and 20° views, to about 0.5 m in plan and 1 m in height; heights are over the street in front.
 
 | Volume | Map footprint bounds (x, z) | 3D view | Verdict |
 | --- | --- | --- | --- |
 | Northeast | −2081…−2003, −967…−909, 24.1 m | Plan within 0.5 m, roof edge about 24.5 m, six storeys, curved southwest end; a round roof drum about 8 m across | Match in plan and height, corner radius fixed at 6 m; the drum is left out (seen only from the air) |
-| Northwest | −2176…−2114, −926…−850, 20.8 m | Plan within 0.5 m, roof edge about 24 to 25 m under a heavy cornice; a round roof drum about 8 m across | Differs: the map height is 3 to 4 m too low, about one storey; the drum is left out |
-| Southwest | −2139…−2076, −835…−789, 30.7 m | Plan within 0.5 m, cornice top about 34 to 35 m, long block with a stepped courtyard wall | Differs: the map height is about 4 m too low, about one storey |
+| Northwest | −2176…−2114, −926…−850, 20.8 m | Plan within 0.5 m, roof edge about 24 to 25 m under a heavy cornice; a round roof drum about 8 m across | Fixed: 24.3 m with four upper rows and a 2.5 m crown over the map outline; the drum is left out |
+| Southwest | −2139…−2076, −835…−789, 30.7 m | Plan within 0.5 m, cornice top about 34 to 35 m, long block with a stepped courtyard wall | Fixed: 34.4 m with eight upper rows over the map outline |
 
 ## 3. Facade
 
