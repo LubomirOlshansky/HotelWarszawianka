@@ -8517,6 +8517,15 @@
    "src": "site",
    "why": "thin free post by the halls, read as an air shaft",
    "c": "#8d8f8c"
+  },
+  {
+   "x": 48.3,
+   "z": -263.4,
+   "u": "shed",
+   "h": 4.4,
+   "conf": "low",
+   "src": "site",
+   "why": "storeroom cut into the slope: its roof clears the bank behind it"
   }
  ]
 }
