@@ -37,6 +37,13 @@ The pasaż behind the Eastern Wall dressed for Christmas: what makes it read, in
 | Flat neon firs on Wars | -109.2, -134 | 4.5 m |
 | Heart, cane, ring | -141, -151, -162 | 2.4 m on posts |
 
+3D check: refs/dtc/3dtiles/dtc_top.png 2026-12-01 (the 3D view was flown in summer, so it shows the passage without its decorations; their sizes come from F's six night photos)
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| decorations | none mapped (set up for one season) | an empty paved passage between the stores and Złota 11 | match: nothing permanent is added, every piece stands on the open paving |
+| LED curtains | none mapped | the stores' flat back glass | match: flat on the glass of `dtc`, no volume of their own |
+
 ## 3. Facade: cafés and signs (parodies, warsaw-tone)
 
 Złota 11's row (outline 0), south to north from OSM: STRYCH (a loft restaurant), WEGE FUD (the
@@ -46,6 +53,13 @@ real kebab bar. KISIEL SUSHI on Kiseki's pavilion (outline 1). Words on fronts n
 PO CZESKU (the Czech pub under the tower), WŁOSKI ZASTÓJ, KAWIARNIA RELAKS (Scena Relax's strip),
 KOSMOSIK (the café on Zgoda). A named shop's bays are always lit in its colour, a string of warm
 bulbs under the fascia where the photos show one.
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| looking south | the walk towards Widok | 0 | refs/pasaz-wiecha-2026/f-photos/IMG_8435.jpg, refs/pasaz-wiecha-2026/f-photos/IMG_8434.jpg | yes | The fir, the orange ball and the gold half-bauble by Wars, stars on the masts. |
+| looking north | the walk towards Świętokrzyska | 180 | refs/pasaz-wiecha-2026/f-photos/IMG_8433.jpg | yes | The blue tinsel frame, LED curtains on the stores' glass, the cafés' lit fronts on the other side. |
+| the frame and the tunnel | the middle of the passage | 0 | refs/pasaz-wiecha-2026/f-photos/IMG_8429.jpg, refs/pasaz-wiecha-2026/f-photos/IMG_8425.jpg | yes | The three stores' photo frame, the five neon outlines of the gingerbread man. |
+| the bauble bench | the beds by Złota 11 | 90 | refs/pasaz-wiecha-2026/f-photos/IMG_8432.jpg | no | The purple and gold ball on its platform. |
 
 ## 4. Roof
 
@@ -71,6 +85,23 @@ the fir's round dark base ringed in red, the bauble benches' dark platforms; eve
 cable runs down its mast's face to the foot. By night every M_LAMP part glows (the stars, tubes,
 curtains, the cafés' bays); by day the same colours read as painted. Always on until the seasons
 plan (S0) switches them after 6 January.
+
+## Night and hours
+
+Night check: refs/pasaz-wiecha-2026/f-photos/IMG_8433.jpg 2026-11-22
+
+Family: neon and letters, screens and shop glass
+
+Profile: glass_lantern
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| letters | the shooting stars on every Y mast | cool white with a gold heart | dusk to dawn | `M_LAMP` strands |
+| letters | the tunnel, the fir and the frames in the middle of the passage | five tube colours, yellow, red, blue | dusk to dawn | `M_LAMP` tubes |
+| screen | LED curtains on the stores' back glass | cool white | dusk to dawn | `M_LAMP` glow quad and strands |
+| lobby | café fronts and strings under the fascias of Złota 11 | warm white | dusk to dawn | `M_LAMP` bulbs |
+
+By day and in rain: the same colours read as painted, and wet paving doubles the lights.
 
 ## 8. People
 
