@@ -1429,7 +1429,7 @@ func _scene_stats() -> String:
 	var vertices := 0
 	var instances := 0
 	for c in _city_nodes():  # loop 3c: the map's own nodes and the loaded sectors'
-		if c is MeshInstance3D and c.mesh.get_surface_count() > 0:
+		if c is MeshInstance3D and c.mesh != null and c.mesh.get_surface_count() > 0:
 			vertices += c.mesh.surface_get_array_len(0)
 		elif c is MultiMeshInstance3D:
 			instances += c.multimesh.instance_count

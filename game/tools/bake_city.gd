@@ -41,7 +41,7 @@ const BUILDER_ONLY := ["site_parts", "kerbs", "medians", "islands", "shore", "fi
 ## runs. The tangent pass records the shader sources it inspects in the stamp separately.
 ## tools/check_map_data.py CITY_INPUTS is the same list, in the same order (--inputs checks both).
 const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bin", "map/lots.json", "map/lights.bin", "map/water.bin",
-		"scripts/map_builder.gd", "scripts/street_trees.gd", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/furniture_dressing.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd", "scripts/landmarks.gd",
+		"scripts/map_builder.gd", "scripts/tram_look.gd", "scripts/tram_beds.gd", "data/tram_beds.json", "scripts/street_trees.gd", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/furniture_dressing.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd", "scripts/landmarks.gd",
 		"scripts/sector_proxies.gd", "scripts/models.gd", "scripts/ogorek.gd", "scripts/fleet_looks.gd", "scripts/lorry_model.gd", "scripts/roof_loads.gd", "scripts/pixel_font.gd", "scripts/fine_parts.gd", "scripts/index_pack.gd",
 		"scripts/city_maps.gd", "tools/bake_city.gd", "tools/city_pack.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
 		"scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/mlotek_lights.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd", "scripts/house_types.gd", "scripts/house_entrances.gd", "scripts/block_fit.gd", "scripts/block_city.gd", "scripts/tiers.gd",
@@ -252,6 +252,17 @@ func _save_pieces(root: Node3D, key: Vector2i, building: Material) -> int:
 			res = (node as CollisionShape3D).shape  # the collider's patches (map_builder.gd COLLIDER_CHUNK)
 		if res == null or res.resource_path != "":
 			continue  # shared (map/shared/) or saved already
+		# The temporary OLD comparison is an optional asset, outside the normal piece gate.
+		# Keep it off the scene's dependency list so default phone startup allocates no OLD mesh.
+		if node.is_in_group(MapBuilder.TRAM_LOOK_OLD):
+			var optional := dir + String(node.name) + ".res"
+			var save_err := ResourceSaver.save(res, optional, ResourceSaver.FLAG_COMPRESS)
+			if save_err != OK:
+				push_error("bake_city: %s: %s" % [optional, error_string(save_err)])
+				return -1
+			node.set_meta(MapBuilder.TRAM_LOOK_MESH, optional)
+			(node as MeshInstance3D).mesh = null
+			continue
 		var path := dir + "%d.res" % n
 		var err := ResourceSaver.save(res, path, ResourceSaver.FLAG_COMPRESS)
 		if err != OK:
@@ -460,7 +471,8 @@ func _same_heights(map: Node3D) -> bool:
 	for v: StringName in [&"_sunk", &"_sunk_box", &"_deck_cells", &"_deck_any", &"_deck_joints", &"_deck_feet",
 			&"_cut_deck_cells", &"_cut_landings", &"_fine_cells", &"_fine_ready", &"_library_ring", &"_buw_looked",
 			&"_plat_index", &"_plat_polys", &"_plat_tops", &"_plat_profiles", &"_plat_decks", &"_plat_parts", &"_plat_ready",
-			&"_seams", &"_seam_cells", &"_lid_from", &"heights_version", &"_rail_state", &"_crown"]:
+			&"_seams", &"_seam_cells", &"_lid_from", &"heights_version", &"_rail_state", &"_crown",
+			&"_tram_support", &"_tram_support_cells", &"_tram_kerb_start", &"tram_height_profiles"]:
 		# JSON text, not var_to_str: a saved typed Array comes back untyped (the same values).
 		if JSON.stringify(map.get(v), "", true, true) != JSON.stringify(pre.get(v), "", true, true):
 			push_error("bake_city: the prebuilt index's %s is not the map's (TD-31: saved with @export_storage, made in _freeze_heights)" % v)

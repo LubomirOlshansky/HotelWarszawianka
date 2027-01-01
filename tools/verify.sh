@@ -2433,6 +2433,8 @@ for s in $want; do
 		campus) check campus '^check_campus:' --script res://tools/check_campus.gd ;;
 		# The tram fleet: the newest tram, the old pairs and today's, on the real tracks.
 		tramfleet) check tramfleet '^check_tram_fleet:' --script res://tools/check_tram_fleet.gd ;;
+		# The gravel and green track profiles in the ground surface, including their end ramps.
+		trambeds) check trambeds '^check_tram_beds:' --quit-after 120 --script res://tools/check_tram_beds.gd -- --nosave ;;
 		# The railway (docs/design/railway.md T1): the trains on the rail tracks.
 		trains) check trains '^check_trains:' --script res://tools/check_trains.gd ;;
 		# Random rain showers (weather.gd, F 2026-12-05): the envelope, the gaps, the hold, the modes, the flags.
