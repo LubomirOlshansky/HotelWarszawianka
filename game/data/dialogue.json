@@ -9425,7 +9425,7 @@
     ["GOŚĆ WESELNY! +{n} RESPEKTU", "WEDDING GUEST! +{n} RESPECT", {"only": "wed_guest"}]
   ],
   "story_hooks": [
-    ["Na skrzyżowaniu w lewo na Pawilon. Sos w prawo.", "Left at the junction. Sauce goes right.", {"only": "first_turn"}],
+    ["Cały czas prosto, do muzeum. Sos w prawo.", "Straight on, to the museum. Sauce goes right.", {"only": "first_turn"}],
     ["Zdzich z budki. Mam cię jako „Dowozi”. Kebabulo pyta o numer.", "Zdzich from the stand. Saved you as “Delivers”. Kebabulo wants your number.", {"only": "first_done"}],
     ["„Dowozi”? Tu Kebabulo. Zdzich mówi, że można na tobie polegać.", "“Delivers”? Kebabulo here. Zdzich says I can count on you.", {"only": "open_tajny"}],
     ["Bartek z liceum pyta na czacie, do ilu kilo dowozisz.", "Bartek from school is asking in chat how much weight you can deliver.", {"only": "close_tajny"}],

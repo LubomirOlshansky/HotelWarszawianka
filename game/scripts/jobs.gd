@@ -81,14 +81,16 @@ const NIGHT_BONUS := 1.5
 const BRAKE_FREE := 16.0
 const CORNER_FREE := 14.0
 const BUMP_FREE := 3.0
-## The guided stand is ~35 m ahead of First10.START. Its first customer is at the pavilion
-## reached by turning left from Marszałkowska onto Świętokrzyska.
-const FIRST_STAND := Vector2(-965.2, 59.0)
-const FIRST_STAND_ID := "marszalkowska_start"
-const FIRST_DOOR_ID := "n1272611815"
-## The museum's own pavilion is made up (F 2026-12-26: somebody orders a kebab for the Museum of Modern Art as an exhibit). The museum
-## itself is across the road from the stand: getting to its kerb takes a turn back that the route can't show yet.
-const FIRST_DOOR_NAME := "Pawilon Muzeum"
+## The guided stand is ~35 m ahead of First10.START, on the southbound side of Marszałkowska before Świętokrzyska. Its
+## first customer is the Museum of Modern Art, straight on over the crossing (F 2027-01-01: "you take a kebab somewhere
+## and drive up to the museum"). The museum's kerb is on the southbound carriageway only: until then the start was on the
+## other one and a made-up pavilion on Świętokrzyska stood in for it.
+const FIRST_STAND := Vector2(-1124.5, -272.0)
+const FIRST_STAND_ID := "marszalkowska_museum"
+const FIRST_DOOR_ID := "msn"
+const FIRST_DOOR_NAME := "Muzeum"
+## The museum's corner on Marszałkowska, by the kerb: the stop ring is on the kerb lane beside it.
+const FIRST_DOOR := Vector2(-1009.0, 43.0)
 ## Who waits there on the guided first order: the curator of the two pixel scenes round it (F 2026-12-26).
 const FIRST_DOOR_CUSTOMER := "Borys"
 const FIRST_FILMS: Array[String] = ["first_order", "first_hung"]
@@ -444,8 +446,8 @@ func setup(world: Node3D) -> void:
 				var door: Array = p["door"]
 				_addresses.append({"name": p["name"], "door": Vector2(door[0], door[1]), "at": Vector2(p["x"], p["z"]),
 						"office": p.has("o"), "d": String(p.get("d", ""))})
-			"food":
-				_add_first_customer(p)
+	if stands_path != "":  # the checks' rigs without the stands file have no guided stand to come from
+		_add_first_customer()
 	if not _station_near(Vector2(GDANSKI["x"], GDANSKI["z"])):
 		_add_station(GDANSKI, world)
 	_index_addresses()
@@ -882,12 +884,9 @@ func _add_stand(p: Dictionary, _mesh: ArrayMesh, world: Node3D) -> void:
 		_stands[-1]["cart"] = p["cart"]
 
 
-## The pavilion's commerce POI supplies the road point for the guided delivery ring.
-func _add_first_customer(p: Dictionary) -> void:
-	if p.get("id") != FIRST_DOOR_ID:
-		return
-	var door: Array = p["door"]
-	var at := Vector2(door[0], door[1])
+## The museum is a landmark, not a shop of the map's data: the guided delivery's ring is found from its corner.
+func _add_first_customer() -> void:
+	var at := FIRST_DOOR
 	var hit := graph.snap(at, 30.0, Vector2.ZERO, true, true, true)
 	if hit.is_empty():
 		return
@@ -1665,7 +1664,7 @@ func _make_kebab_order(i: int, n: int, first := false) -> Dictionary:
 	# Across the river the customer's line says so; elsewhere any line that fits.
 	var l: Array = dialogue.line("kebab_order", kind, across)
 	var customer: String = dialogue.notes(l).get("customer", CUSTOMERS[rng.randi() % CUSTOMERS.size()])
-	# The kebab for the museum's wall: that story is only true at its pavilion.
+	# The kebab for the museum's wall: that story is only true at the museum.
 	pick["filmed"] = first and first_guided and pick.get("id") == FIRST_DOOR_ID
 	pick["customer"] = FIRST_DOOR_CUSTOMER if pick["filmed"] else customer
 	pick["line"] = l
@@ -2965,7 +2964,7 @@ func _auto_button() -> int:
 ## --kebab=N: puts the car in stand (N mod stands)'s ring and starts order N.
 # --- loop 3h slice 4: the guided first order (first10.gd) ----------------------------------
 
-## The stand nearest FIRST_STAND (Marszałkowska by Sienkiewicza, ahead of the start), or -1 (none within
+## The stand nearest FIRST_STAND (Marszałkowska before Świętokrzyska, ahead of the start), or -1 (none within
 ## 120 m).
 func first_stand() -> int:
 	var best := -1
@@ -2980,7 +2979,7 @@ func first_stand() -> int:
 	return best
 
 
-## The guided first order goes to the pavilion when reached from the opening stand. Alternate
+## The guided first order goes to the museum when reached from the opening stand. Alternate
 ## stands keep the short-order search around FIRST_ROAD metres.
 func first_pick(i: int) -> Dictionary:
 	if i < 0 or i >= _stands.size():

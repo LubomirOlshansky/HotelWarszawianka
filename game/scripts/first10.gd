@@ -112,16 +112,14 @@ const WINDOWS := {
 const DUE_ON := {"garage": "Mirek's sells the wallet a car and no story chapter waits (garage.gd can_buy)"}
 ## Seconds a due beat may wait for the guide's pacing (a job since the last intro, NEXT_GAP s free).
 const DUE_GRACE := 120.0
-## Where a guided run starts (main.gd `_guide_start`): the northbound carriageway of Marszałkowska
-## between Złota and Sienkiewicza, facing north up the street, the first stand (jobs.gd FIRST_STAND)
-## ~35 m ahead on the right-hand pavement. Build 20 T1 (B20-4, F 2026-12-08: "the first kebab stand
-## ~20 m in front of the player") moved the START to (-1068.2, -195.4) beside the Świętokrzyska stand;
-## F 2026-12-14 (build 21 test): the start stays where it was, the STAND moves to it (kebab_stands.json
-## "marszalkowska_start"; check_first10 holds this spot). The map's spawn (centrum.json) faces south;
-## the bench and the other test runs keep that one.
-const START := Vector2(-961.6, 95.0)
-## Compass degrees (main.gd `start_heading`): along the carriageway, north-north-west.
-const START_HEADING := 339.8
+## Where a guided run starts (main.gd `_guide_start`): the southbound carriageway of Marszałkowska between Królewska
+## and Świętokrzyska, the first stand (jobs.gd FIRST_STAND) ~35 m ahead on the right-hand pavement and the Museum of
+## Modern Art straight on, 370 m away (F 2027-01-01, the new first two minutes: one straight road, no turn before the
+## first pay). Until then it was northbound by Sienkiewicza, and the kebab went round the corner to a made-up pavilion.
+## check_first10 and check_delivery hold this spot.
+const START := Vector2(-1131.1, -307.6)
+## Compass degrees (main.gd `start_heading`): along the carriageway, south-south-east.
+const START_HEADING := 160.2
 const FINGER_IDLE := 4.0
 ## Onboarding phase 2 (13 Dec): on the first-win path the finger comes sooner (the car already faces
 ## the stand; a new player who does nothing for 2 s needs the controls, not the skyline).
