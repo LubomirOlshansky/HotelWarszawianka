@@ -123,6 +123,8 @@ func apply(m: Object, style: Dictionary) -> void:
 		if m._stats != null:
 			m._stats.discard_load_frame()
 	_filter(view)
+	if m.car != null:
+		m.car.real_lamp = bool(Tiers.value(m.quality, "car_lamp", true))
 	if m.traffic != null:
 		m.traffic.street_view = mode != View.CLASSIC
 	var post: ShaderMaterial = m.post_mat
