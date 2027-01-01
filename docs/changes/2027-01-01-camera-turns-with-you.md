@@ -9,9 +9,9 @@ A 90-degree corner on the real car script (Realnie), the camera's largest angle 
 
 | Into the corner at | before | after |
 |---|---|---|
-| 25 km/h | 36 degrees | 10 |
-| 40 km/h | 27 degrees | 9 |
-| 60 km/h | 19 degrees | 9 |
+| 25 km/h | 36 degrees | 12 |
+| 40 km/h | 27 degrees | 11 |
+| 60 km/h | 19 degrees | 10 |
 
 GAS held all through the corner, metres aside before the car points down the new street:
 
@@ -20,3 +20,6 @@ GAS held all through the corner, metres aside before the car points down the new
 | 30 km/h | 32 m | 9 m |
 | 40 km/h | 45 m | 8 m |
 | 50 km/h | 58 m | 9 m |
+
+The same drive with touches in the real game (Wilcza, Poznańska, Hoża), the car on the same path to the centimetre both times.
+Start memory: no new file, picture or preload; one function and eight constants. No draw calls.

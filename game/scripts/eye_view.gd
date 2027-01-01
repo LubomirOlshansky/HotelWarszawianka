@@ -1099,7 +1099,8 @@ func drive(f: FollowCamera, cam: Camera3D, sun: DirectionalLight3D, car: Car,
 	else:
 		var turn := f.turn
 		f.turn = _street_turn
-		f.street_yaw = f.follow_street(f.street_yaw, heading, rad_to_deg(car.yaw_rate), dt)
+		f.street_yaw = f.follow_street(f.street_yaw, heading,
+				rad_to_deg(car.yaw_rate) if car.forward_speed > 0.0 else 0.0, dt)  # backing up, the calm old turn
 		_street_turn = f.turn
 		f.turn = turn
 	if f.switching:
